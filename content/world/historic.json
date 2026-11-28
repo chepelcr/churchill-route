@@ -139,6 +139,176 @@
         "osm_market_232393978"
       ],
       "_dropParcels": "el cuadro beige de la Antigua Fábrica de Hielo Gutiérrez que OSM dibujó al norte de la curva: es suelo del recinto del Matadero (el autor: «borrá el cuadro de la fábrica para llenar el matadero completo»)"
+    },
+    {
+      "id": "municipalidad",
+      "name": "Municipalidad de Puntarenas",
+      "use": "civic",
+      "body": "municipalidad",
+      "_history": "el edificio de dos pisos de concreto y celosía que fue del OIJ y hoy es el Palacio Municipal. En OSM: way/232194006 (`amenity=townhall`, `building:levels=2`) y su jardín (relation/7512352). La cuadra entera es suya, entre Calle 9, Avenida Centenario, Calle 11 y Avenida 2",
+      "anchorLL": [
+        9.9765,
+        -84.8363
+      ],
+      "front": "Avenida 2",
+      "side": "Calle 9",
+      "_frame": "la esquina de Avenida 2 y Calle 9: `u` corre al OESTE por la avenida, `v` entra al NORTE. La huella de OSM cae en u 2,3–30,6 y v 10,2–69,5 de este marco: cabe a escala 1:1 y sólo se aprieta el jardín del sur (`gen_municipalidad_body.py → SHIFT_V`)",
+      "lotM": [
+        33.0,
+        72.0
+      ],
+      "sideSlope": -0.0324,
+      "dropNamed": [
+        "Municipalidad de Puntarenas"
+      ],
+      "drive": [],
+      "mouths": []
+    },
+    {
+      "id": "sanrafael",
+      "name": "Clínica San Rafael",
+      "use": "civic",
+      "body": "sanrafael",
+      "_history": "la CCSS, Área de Salud San Rafael de Puntarenas, en la cuadra doble entre Calle 9, Avenida 2, Calle 13 y el Paseo de los Turistas, donde estuvo el Hospital San Rafael de principios del siglo XX (la postal, `logs/sanrafael/u03-postal-1900.png`, es contexto: no se reconstruye). Adentro, la Capilla San Rafael y los pabellones del patio; en la esquina de Avenida 2 y Calle 13, el CEN-CINAI. En OSM: way/232194056 (`amenity=hospital`, sin `building`, por eso el mundo no le daba parcela), los pabellones way/1263879619…626, el CEN-CINAI way/775108907 y su jardín relation/15936277",
+      "anchorLL": [
+        9.9753,
+        -84.8375
+      ],
+      "front": "Calle 13",
+      "side": "Paseo de Los Turistas",
+      "_frame": "UN SOLO LOTE PARA TODA LA CUADRA DOBLE, con la esquina en Calle 13 y el Paseo: `u` corre al NORTE por Calle 13 y `v` entra al ESTE. En tres lotes cada costura cortaba un edificio (la nave verde en L, el complejo blanco del sur). El CEN-CINAI va adentro del mismo cuerpo, con su nombre en su techo",
+      "lotM": [
+        96.0,
+        163.0
+      ],
+      "sideSlope": 0.0225,
+      "dropParcels": [
+        "osm_kinder_775108907",
+        "patio_1137_778"
+      ],
+      "dropNamed": [
+        "Clínica San Rafael",
+        "CCSS - Área de Salud San Rafael de Puntarenas",
+        "CEN-CINAI"
+      ],
+      "dropRoads": [
+        {
+          "cls": "service",
+          "nearLL": [
+            9.9755209,
+            -84.8373619
+          ],
+          "_": "el pasillo del parqueo de OSM (way/1189076305, `service=parking_aisle`): era calzada de tráfico; lo que se maneja lo pone `drive`, detrás del portón"
+        }
+      ],
+      "drive": [
+        {
+          "id": "pasillo0",
+          "rectM": [
+            23.02,
+            0.0,
+            29.02,
+            36.95
+          ],
+          "_": "el pasillo entra por el portón: la boca y el primer tramo tienen el mismo ancho"
+        },
+        {
+          "id": "pasillo1",
+          "rectM": [
+            22.34,
+            29.45,
+            29.84,
+            38.86
+          ]
+        },
+        {
+          "id": "pasillo2",
+          "rectM": [
+            23.03,
+            31.9,
+            34.14,
+            39.4
+          ]
+        },
+        {
+          "id": "pasillo3",
+          "rectM": [
+            26.64,
+            32.91,
+            51.11,
+            40.41
+          ]
+        },
+        {
+          "id": "pasillo4",
+          "rectM": [
+            44.39,
+            33.37,
+            51.89,
+            43.54
+          ]
+        },
+        {
+          "id": "pasillo5",
+          "rectM": [
+            45.34,
+            36.04,
+            52.84,
+            70.05
+          ]
+        },
+        {
+          "id": "pasillo6",
+          "rectM": [
+            45.49,
+            63.57,
+            55.61,
+            71.07
+          ]
+        },
+        {
+          "id": "pasillo7",
+          "rectM": [
+            48.11,
+            64.61,
+            73.38,
+            72.11
+          ]
+        },
+        {
+          "id": "parkingN",
+          "rectM": [
+            29.9,
+            26.78,
+            49.14,
+            51.18
+          ]
+        },
+        {
+          "id": "parkingSW",
+          "rectM": [
+            7.82,
+            0.33,
+            26.6,
+            26.44
+          ]
+        }
+      ],
+      "mouths": [
+        {
+          "id": "c13",
+          "street": "Calle 13",
+          "fromM": 23.02,
+          "toM": 29.02
+        }
+      ],
+      "gates": [
+        {
+          "id": "c13",
+          "mouth": "c13",
+          "kind": "ccssSwing"
+        }
+      ]
     }
   ]
 }

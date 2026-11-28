@@ -85,7 +85,8 @@ class HistoricRegistry(unittest.TestCase):
 
     def test_the_generator_reproduces_the_recipe(self):
         # cada generador arma sus recetas al importarse y sólo escribe bajo `__main__`
-        for tool, bodies in (("gen_acon_body", {"acon": "body"}), ("gen_matadero_body", {"matadero": "hall", "matadero_muro": "muro"})):
+        for tool, bodies in (("gen_acon_body", {"acon": "body"}), ("gen_matadero_body", {"matadero": "hall", "matadero_muro": "muro"}),
+                             ("gen_municipalidad_body", {"municipalidad": "body"}), ("gen_sanrafael_body", {"sanrafael": "body"})):
             mod = load_tool(tool)
             for key, attr in bodies.items():
                 self.assertEqual(json.loads(json.dumps(getattr(mod, attr))), self.props["bodies"][key],
@@ -195,3 +196,92 @@ class HistoricRegistry(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HistoricOnOSM(unittest.TestCase):
+    """LA CLÍNICA SAN RAFAEL Y LA MUNICIPALIDAD: calcadas sobre lo que OSM trae (como la Catedral) y validadas
+    con la cámara de cada vista de calle (como la ACON). Lo que se fija: el calco cuadra con OSM, la cámara
+    ajustada cuadra con la esquina de OSM, el camino interno salió de la calzada, y el portón está en su boca."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.doc = load("content", "world", "historic.json")
+        cls.manifest = load("src", "world2d", "manifest.json")
+        cls.props = load("src", "assets", "world-props.json")
+        cls.muni = load_tool("gen_municipalidad_body")
+        cls.sr = load_tool("gen_sanrafael_body")
+
+    def place(self, pid):
+        return next(p for p in self.doc["places"] if p["id"] == pid)
+
+    def test_the_aerials_sit_on_osm(self):
+        # la aérea se registra contra la huella (la Municipalidad) o la propiedad (la Clínica) de OSM
+        self.assertLess(self.muni.AERIAL_RES, 1.5, "la aérea de la Municipalidad no casa con su huella de OSM")
+        self.assertLess(self.sr.AERIAL_RES, 1.5, "la aérea de la Clínica no casa con la propiedad de OSM")
+
+    def test_the_fitted_camera_lands_on_the_osm_corner(self):
+        # la vista de Calle 9, con su GPS corregido, pone la esquina sureste de OSM a menos de 3 px de la foto
+        fit = self.muni.FITS["sv-este-sur"]
+        self.assertLess(fit["residualPx"], 3.0, f"la cámara de Calle 9 no cuadra con OSM: {fit}")
+        self.assertLess(abs(fit["dE"]) + abs(fit["dN"]), 12, f"el GPS del pano se corre demasiado: {fit}")
+        # dos cámaras distintas, la misma cornisa
+        self.assertTrue(9.0 < self.muni.Z_PARAPET < 11.5, self.muni.Z_PARAPET)
+
+    def test_the_municipalidad_building_is_osm_at_full_size(self):
+        # la huella de OSM cabe a escala 1:1: la planta del cuerpo mide lo que mide la de OSM
+        P = self.muni
+        w = ((P.NE[0] - P.NW[0]) ** 2 + (P.NE[1] - P.NW[1]) ** 2) ** 0.5
+        d = ((P.SE[0] - P.NE[0]) ** 2 + (P.SE[1] - P.NE[1]) ** 2) ** 0.5
+        self.assertAlmostEqual(w, 26.8, delta=1.0)
+        self.assertAlmostEqual(d, 59.0, delta=1.0)
+
+    def test_the_clinic_fits_its_lot(self):
+        self.assertTrue(0.8 < self.sr.FIT.su < 1.0 and 0.8 < self.sr.FIT.sv < 1.0, (self.sr.FIT.su, self.sr.FIT.sv))
+
+    def test_every_osm_reference_exists(self):
+        import re
+        import xml.etree.ElementTree as ET
+        refs = set()
+        for t in json.load(open(os.path.join(ROOT, "tools", "sanrafael_trace.json"), encoding="utf-8"))["elements"]:
+            refs.update(re.findall(r"way/(\d+)", t.get("osm", "")))
+        refs.update(str(v) for v in json.load(open(os.path.join(ROOT, "tools", "municipalidad_trace.json"), encoding="utf-8"))["osm"].values())
+        found = set()
+        for _, el in ET.iterparse(os.path.join(ROOT, "docs", "map.osm")):
+            if el.tag == "way" and el.get("id") in refs:
+                found.add(el.get("id"))
+            if el.tag in ("way", "relation", "node"):
+                el.clear()
+        self.assertEqual(refs - found, set(), "un calco cita una huella que docs/map.osm no tiene")
+
+    def test_the_parking_aisle_left_the_roadway(self):
+        # `dropRoads`: el pasillo del parqueo era calzada de tráfico; ya no está en el tile
+        t = load("src", "world2d", "tiles", "11_7.json")
+        P = next(p for p in self.manifest["parcels"] if p["id"] == "hist_sanrafael")
+        for rd in t["roads"]:
+            if rd.get("cls") == "service" and not rd.get("name"):
+                xs, ys = rd["pts"][0::2], rd["pts"][1::2]
+                inside = sum(P["x0"] < x < P["x1"] and P["y0"] < y < P["y1"] for x, y in zip(xs, ys))
+                self.assertLess(inside, len(xs) / 2, "el pasillo del parqueo de la Clínica sigue en las calles del tile")
+
+    def test_the_gate_stands_in_its_mouth(self):
+        P = self.place("sanrafael")
+        rec = next(p for p in self.manifest["parcels"] if p["id"] == "hist_sanrafael")
+        self.assertEqual([g["id"] for g in rec["gates"]], [g["id"] for g in P["gates"]])
+        g = rec["gates"][0]
+        self.assertIn(g["kind"], self.props["gates"], "el portón nombra un tipo que el registro no tiene")
+        mo = next(m for m in P["mouths"] if m["id"] == P["gates"][0]["mouth"])
+        x0, y0, x1, y1 = g["pts"]
+        span = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5 / self.manifest["meta"]["pxPerMeter"]
+        self.assertAlmostEqual(span, mo["toM"] - mo["fromM"], delta=0.2, msg="el portón no mide lo que mide su boca")
+        self.assertAlmostEqual(g["in"][0] ** 2 + g["in"][1] ** 2, 1.0, delta=1e-3)
+        # la boca cae sobre el primer tramo del pasillo: el portón da al parqueo
+        first = next(d for d in P["drive"] if d["id"] == "pasillo0")["rectM"]
+        self.assertTrue(first[0] <= mo["fromM"] and mo["toM"] <= first[2], "la boca del portón no da al pasillo del parqueo")
+
+    def test_a_gate_kind_says_how_it_moves(self):
+        for kind, K in self.props["gates"].items():
+            if kind.startswith("_"):
+                continue
+            self.assertLess(K["openM"], K["closeM"], f"gates.{kind}: sin histéresis el portón tiembla en el borde")
+            for key in ("swingDeg", "secs", "heightM", "leafTM", "postM", "postHM", "inks", "shade"):
+                self.assertIn(key, K, f"gates.{kind}: le falta `{key}`")

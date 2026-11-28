@@ -63,7 +63,7 @@ The procedure is three steps and it is not optional:
 | **las máquinas, sus cuatro mejoras y su economía** | `src/content/railway/catalog.json` |
 | **un tramo del corredor Pacífico–Puntarenas** | `src/content/railway/levels/*.json` — el perfil lo escribe `tools/gen_railway_profile.py` |
 | **el Parque Mora y Cañas y la manzana de la Catedral** — su piso, sus bocas, el tanque, el Palacio, la Catedral, una banca | `content/world/centro.json` (METROS, en el marco de cada cuadra) → `pnpm world:centro`; tintas en `materials.json` → `centro`; pintor `c2d/centro.js` |
-| **un edificio histórico que OSM no tiene** — la Bomba y Repuestos ACON, el Antiguo Matadero (su salón y su recinto): su lote, lo manejable, sus bocas, la parcela de OSM que reemplaza | `content/world/historic.json` (METROS desde el borde de adentro de las dos aceras de su esquina, o de una sola calle con `side: null` + `cornerLL`; `dropParcels`) → `pnpm world:historic` (`tools/emit_historic.py`; preview `pnpm preview:historic`); su cuerpo lo escribe `tools/gen_<id>_body.py` desde `tools/<id>_trace.json` → `world-props.json → bodies.<id>` |
+| **un edificio histórico que OSM no tiene, o que tiene sin parcela** — la Bomba y Repuestos ACON, el Antiguo Matadero (su salón y su recinto), la Municipalidad, la Clínica San Rafael con el CEN-CINAI: su lote, lo manejable, sus bocas, **un portón que se abre solo** (`gates` → `world-props.json → gates.<tipo>`, `src/game/gates.js`), un camino interno de OSM que sale de la calzada (`dropRoads`), la parcela de OSM que reemplaza | `content/world/historic.json` (METROS desde el borde de adentro de las dos aceras de su esquina, o de una sola calle con `side: null` + `cornerLL`; `dropParcels`) → `pnpm world:historic` (`tools/emit_historic.py`; preview `pnpm preview:historic`); su cuerpo lo escribe `tools/gen_<id>_body.py` desde `tools/<id>_trace.json` → `world-props.json → bodies.<id>`; **apoyado en OSM** (huellas por id, aérea registrada, cámara de Street View): `tools/historic_osm.py` |
 | **algo que se levanta «como los edificios nuevos» sin venir del mundo** — la Capitanía, un quiosco, los cañones, **la UTN** | `src/assets/world-props.json` → `bodies` (bloques en METROS; tintas `$x` las pone el hito en `landmarks[*].inks`; `faces` cambia pared/bandas/ventanas por arista); una PARCELA que es ella misma lo nombra por su id en `parcels.byId` (la UTN: `tools/gen_utn_body.py` escribe su receta); pintor `c2d/bodies.js`, geometría `c2d/bodyGeometry.js` (la misma que emite el centro cívico) |
 | **las graderías de un estadio en 3D** — qué es cada lado (gradería que vuela sobre la calle, tribuna techada), sus pilotes, sus torres de luz | `src/assets/world-props.json` → `stadiums3d.<id del hito>`; pintor `c2d/stadium3d.js`, sobre las gradas que el mundo estampa (`lm.stands.quads`) |
 | **the ground of one manzana or one parcel** | `content/world/blocks.json` → `manzanas` (BY GEO) / `parcels` (by id) |
@@ -2044,6 +2044,26 @@ corrida anterior antes de estampar. Corre AL FINAL de `world:build`, después de
 * **EL FONDO SE APRIETA, LA FACHADA NO.** El salón mide 21,5 x 33 m y la tierra entre la avenida y el estero
   llega a 27: el calco aprieta el fondo (y con él cuánto pasa la nave la línea de la fachada) y deja la
   fachada al 92 % y las alturas como en la foto.
+
+**LA MUNICIPALIDAD Y LA CLÍNICA SAN RAFAEL: CALCADAS SOBRE OSM Y VALIDADAS CON LA CÁMARA** (`tools/historic_osm.py`,
+`gen_municipalidad_body.py`, `gen_sanrafael_body.py`). Lo que vale para el próximo lugar que OSM sí tiene:
+
+* **La planta es OSM, la aérea se REGISTRA contra OSM** (las cuatro esquinas de la huella o de la propiedad,
+  con su residuo en metros: 0,23 y 0,69) y lo que OSM no trae se calca encima. Las huellas de OSM quedan como
+  la capa de prueba del `--overlay`; donde no casan con el techo, manda el techo y el `_` lo dice.
+* **`90y` EN UNA URL DE STREET VIEW ES EL CAMPO VERTICAL.** Leído como horizontal ninguna pose cuadra (100 px);
+  como vertical, 0,8 px. Y **el GPS de un pano yerra metros** (6 en Calle 9): `fit_pose` corrige posición y
+  rumbo contra esquinas y pies de pared de OSM. Sin una esquina visible no se ajusta — el del norte de la
+  Municipalidad no bajaba de 38 px porque su esquina está detrás del anexo.
+* **UNA CUADRA DE VARIOS EDIFICIOS VA EN UN SOLO LOTE** cuando las costuras de varios lotes cortarían edificios:
+  la propiedad real se lleva al lote con `GameFit` (una afín por ejes, cada cosa en su sitio, encogida lo justo).
+* **`capText` SÓLO SOBRE UNA TAPA PLANA**: sobre un techo de faldones el techo se pinta encima y lo tapa. El
+  nombre va en la fachada (`decal`).
+* **UN GENERADOR DE ASSET CONSTRUYE SU RUTA SIN `ROOT`** (`os.path.dirname(os.path.dirname(__file__))`), como
+  el del Matadero: con `ROOT` `tests/test_game_root.py` lo cuenta como un cruce del builder hacia el juego.
+* **EL PORTÓN NO SE ESTAMPA.** Abre a `openM` y cierra pasado `closeM` (el mismo radio de los dos lados),
+  cerrado choca como una pared, y se dibuja exagerado porque desde arriba una lámina real es una raya.
+  `pnpm smoke:gate` contra `vite preview`.
 
 ## EL TREN AL PUERTO — el segundo juego dentro del juego
 

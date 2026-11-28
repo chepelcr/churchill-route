@@ -24,6 +24,7 @@
     "smoke:boat": "node tools/smoke_boat.mjs",
     "smoke:crossing": "node tools/smoke_crossing.mjs",
     "smoke:passage": "node tools/smoke_passage.mjs",
+    "smoke:gate": "node tools/smoke-gate.mjs",
     "smoke:screens": "node tools/smoke-screens.mjs",
     "smoke:curves": "node tools/smoke-curves.mjs",
     "smoke:feria": "node tools/smoke-feria.mjs",

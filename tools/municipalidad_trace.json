@@ -1,0 +1,220 @@
+{
+  "_note": "EL CALCO DE LA MUNICIPALIDAD DE PUNTARENAS (el antiguo edificio del OIJ), en PÍXELES de cada imagen de `logs/municipalidad/`. La planta es la huella de OSM (way/232194006, `building:levels=2`); la aérea se registra contra sus cuatro esquinas y da lo que OSM no trae (el anexo norte, el tragaluz, el retiro de la entrada, los anexos bajos del sur, los árboles). Las alturas salen de las vistas de calle con su cámara (`tools/historic_osm.py → SVCamera`): la posición del pano, el rumbo y la inclinación de su URL, `90y` como campo VERTICAL y la cámara del auto a 2,5 m; la de Calle 9 se ajusta a la esquina de OSM (`fitPose`). `gen_municipalidad_body.py --overlay` vuelve a dibujar todo encima de las fotos.",
+  "osm": {
+    "building": 232194006,
+    "garden": 518943109
+  },
+  "aerial": {
+    "image": "u02-aereo.webp",
+    "_": "la aérea de la cuadra (norte arriba). Las cuatro esquinas del techo PRINCIPAL —la franja baja del sur (y 1140–1235) es un anexo que OSM no incluye— contra las cuatro de la huella, en el orden de OSM: NO, NE, SE, SO",
+    "osmCorners": [
+      [405, 335],
+      [777, 328],
+      [800, 1140],
+      [425, 1142]
+    ],
+    "annexNorth": [380, 225, 525, 295],
+    "skylight": [515, 640, 600, 880],
+    "entryRecess": [735, 600, 790, 700],
+    "annexSouthWest": [412, 1140, 560, 1235],
+    "annexSouthEast": [560, 1140, 800, 1180],
+    "rooftopNorth": [405, 330, 775, 370],
+    "trees": [
+      {
+        "at": [620, 150],
+        "k": "almendro",
+        "s": 1.15,
+        "_": "las copas grandes del norte, sobre el anexo"
+      },
+      {
+        "at": [735, 255],
+        "k": "almendro",
+        "s": 0.8
+      },
+      {
+        "at": [330, 1335],
+        "k": "almendro",
+        "s": 0.95,
+        "_": "el jardín del sur, hacia Calle 11"
+      },
+      {
+        "at": [640, 1265],
+        "k": "almendro",
+        "s": 0.9
+      },
+      {
+        "at": [845, 1290],
+        "k": "palma",
+        "s": 1.0,
+        "_": "la palmera de la esquina de Calle 9"
+      },
+      {
+        "at": [850, 560],
+        "k": "almendro",
+        "s": 0.7,
+        "_": "los almendros del frente de Calle 9 (sv-este-norte)"
+      },
+      {
+        "at": [850, 840],
+        "k": "palma",
+        "s": 0.85
+      },
+      {
+        "at": [860, 1010],
+        "k": "almendro",
+        "s": 0.7
+      },
+      {
+        "at": [330, 610],
+        "k": "almendro",
+        "s": 0.75,
+        "_": "los del costado de Calle 11, sobre el parqueo"
+      },
+      {
+        "at": [330, 960],
+        "k": "almendro",
+        "s": 0.7
+      }
+    ]
+  },
+  "cameras": {
+    "sv-este-sur": {
+      "ll": [9.9764253, -84.8361046],
+      "heading": 265,
+      "tilt": 98,
+      "fov": 90,
+      "fitPose": {
+        "points": [
+          [
+            "SE",
+            0,
+            [357, 385]
+          ]
+        ],
+        "onEdge": [
+          [
+            [700, 388],
+            "SE",
+            "NE"
+          ],
+          [
+            [500, 387],
+            "SE",
+            "NE"
+          ]
+        ]
+      },
+      "marks": {
+        "parapet": {
+          "px": [357, 218],
+          "edge": ["SE", "NE"]
+        },
+        "bandBottom": {
+          "px": [357, 247],
+          "edge": ["SE", "NE"]
+        },
+        "celUpperTop": {
+          "px": [600, 237],
+          "edge": ["SE", "NE"]
+        },
+        "celUpperBottom": {
+          "px": [600, 297],
+          "edge": ["SE", "NE"]
+        },
+        "celLowerTop": {
+          "px": [610, 323],
+          "edge": ["SE", "NE"]
+        }
+      },
+      "along": {
+        "edge": ["SE", "NE"],
+        "footY": 387,
+        "celUpper": [572, 628],
+        "celLower": [578, 640],
+        "joints": [440, 568]
+      }
+    },
+    "sv-este-entrada": {
+      "ll": [9.9767073, -84.836119],
+      "heading": 250,
+      "tilt": 98,
+      "fov": 90,
+      "ground": {
+        "foot": [435, 376],
+        "marks": {
+          "panelTop": [435, 222],
+          "glassTop": [440, 328],
+          "parapet": [300, 250],
+          "celTop": [330, 270],
+          "celBottom": [330, 312]
+        }
+      },
+      "panelX": [362, 508],
+      "glassX": [385, 500]
+    },
+    "sv-norte": {
+      "ll": [9.9771003, -84.8363276],
+      "heading": 190,
+      "tilt": 98,
+      "fov": 90,
+      "marks": {
+        "parapet": {
+          "px": [400, 268],
+          "edge": ["NW", "NE"]
+        },
+        "celUpperBottom": {
+          "px": [400, 300],
+          "edge": ["NW", "NE"]
+        },
+        "celLowerTop": {
+          "px": [400, 325],
+          "edge": ["NW", "NE"]
+        },
+        "towerTop": {
+          "px": [540, 255],
+          "edge": ["NW", "NE"]
+        }
+      },
+      "ground": {
+        "foot": [680, 398],
+        "marks": {
+          "annexTop": [680, 297]
+        }
+      },
+      "_": "sin ajuste de pose: la esquina noroeste queda detrás del anexo y no hay con qué atarla (el ajuste no baja de 38 px); sus medidas se toman sobre el pie que se ve"
+    },
+    "sv-oeste-norte": {
+      "ll": [9.9768589, -84.8366144],
+      "heading": 110,
+      "tilt": 98,
+      "fov": 90,
+      "ground": {
+        "foot": [400, 382],
+        "marks": {
+          "serviceTop": [400, 310],
+          "doorTop": [300, 333]
+        }
+      }
+    },
+    "sv-oeste-sur": {
+      "ll": [9.9764535, -84.8365519],
+      "heading": 60,
+      "tilt": 98,
+      "fov": 90,
+      "ground": {
+        "foot": [380, 400],
+        "marks": {
+          "annexTop": [380, 298],
+          "celTop": [448, 200],
+          "celBottom": [448, 320]
+        }
+      }
+    },
+    "sv-sur": {
+      "ll": [9.9761826, -84.8362656],
+      "heading": 0,
+      "tilt": 95,
+      "fov": 90
+    }
+  }
+}

@@ -25,6 +25,7 @@ import { updateDayCycle , wetGrip } from "./daynight.js";
 import { tornadoPull, updateTornado } from "./tornado.js";
 import { updateTide } from "./tides.js";
 import { updateEditorTriggers } from "./editorGameplay.js";
+import { collideGates, updateGates } from "./gates.js";
 import { activeEditorBoost, tickEditorBoosts } from "./editorContent.js";
 
 //: TECHO DE SUB-PASOS POR CUADRO. El sub-paso está para que un cuadro lento no
@@ -710,6 +711,12 @@ export function update(dt) {
         state.carrying.melt + state.carrying.total * AT.meltPenalty);
     }
   }
+
+  // LOS PORTONES QUE SE ABREN SOLOS (`gates.js`): el reloj primero —abre si el jugador llegó a la boca,
+  // de afuera o de adentro— y después el choque de las hojas en el ángulo de este cuadro. Como las
+  // atracciones, no existen para el ráster: el choque vive sólo aquí.
+  updateGates(dt, p, !afloat);
+  if (collideGates(p)) state.cam.shake = Math.max(state.cam.shake, 2);
 
   // Barrier collisions (explore mode locked districts)
   // TWO SHAPES OF BARRIER, because they fence two different things.

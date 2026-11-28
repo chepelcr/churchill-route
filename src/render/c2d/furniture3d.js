@@ -438,3 +438,40 @@ function drawPlateSign3d(S, x, y, ang0, vars = null) {
     });
   });
 }
+
+
+/**
+ * UN PORTÓN QUE SE ABRE SOLO (`game/gates.js`): dos hojas de lámina que giran sobre su bisagra hacia
+ * adentro, con sus postes. `G` es el portón del mundo (la línea de la boca y hacia dónde queda adentro),
+ * `leaves` las dos hojas en su ángulo de hoy (`gateLeaves`) y `K` su tipo (`world-props.json → gates`).
+ * Las medidas son METROS del registro; la hoja mide lo que mide la boca.
+ */
+export function drawGate3d(G, leaves, K) {
+  const ppm = PX_PER_M, I = K.inks, H = K.heightM, T = K.leafTM, ang = Math.atan2(G.dy, G.dx);
+  const c = Math.cos(ang), s = Math.sin(ang);
+  // en el marco de la boca: +u de una bisagra a la otra; ¿adentro es +v o -v?
+  const sIn = Math.sign(G.inx * -s + G.iny * c) || 1;
+  const S = G.span / ppm, L = S / 2, top = Math.max(H, K.postHM);
+  const leafInk = { top: I.leaf, side: I.leaf, bottom: I.frame };
+  rigged(G.mx, G.my, ang, top, K, (S + 2) * ppm, (R) => {
+    for (const [k, Lf] of leaves.entries()) {
+      const hu = k === 0 ? -S / 2 : S / 2;
+      const phi = k === 0 ? sIn * Lf.th : Math.PI - sIn * Lf.th;
+      const cu = hu + Math.cos(phi) * L / 2, cv = Math.sin(phi) * L / 2;
+      R.at(H, () => {
+        R.box(cu, cv, 0.08, H, L, T, leafInk, phi);
+        // el marco de arriba y las filas de rombos en relieve, como en la foto
+        R.box(cu, cv, H - K.frameM, H + 0.02, L, T + 0.04, I.frame, phi);
+        for (let r = 0; r < K.reliefRows; r++) {
+          const z = 0.4 + (H - 0.8) * (r + 0.5) / K.reliefRows;
+          R.box(cu, cv, z - 0.05, z + 0.05, L * 0.9, T + 0.03, I.relief, phi);
+        }
+      });
+    }
+    for (const hu of [-S / 2 - K.postM / 2, S / 2 + K.postM / 2]) {
+      R.at(K.postHM, () => {
+        R.box(hu, 0, 0, K.postHM, K.postM, K.postM, { top: I.postTop, side: I.post, bottom: I.post });
+      });
+    }
+  });
+}

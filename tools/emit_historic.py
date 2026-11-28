@@ -21,6 +21,13 @@ Lo que escribe `--emit` (la física ve lo que se dibuja):
   nombre, las huellas y los puntos de OSM de `dropNamed` que quedan al lado («Repuestos Acón» es la
   bomba: su huella caía al este, donde están unos techos que no son de ella). El lote no agrega un punto
   propio: la parcela lleva su píldora;
+* `dropRoads`: un camino INTERNO que OSM trae como calzada —el de servicio que entra a la Clínica San
+  Rafael por Calle 13— sale de las calles del tile, y sus celdas de asfalto vuelven a ser suelo (dentro de
+  los lotes) o acera (en el anillo de afuera). Las calles del tile no traen id de OSM, así que se nombra por
+  su clase y un punto por donde pasa (`nearLL`). Lo que de verdad se maneja lo pone después `drive`;
+* `gates`: un portón en una boca. NO se estampa —el ráster y la red manejable no lo ven, igual que una
+  atracción de la feria—: la parcela lleva la línea de la boca y hacia dónde queda adentro, y el juego lo
+  abre y lo cierra (`src/game/gates.js`);
 * lo manejable (`drive`) pasa a `boulevard` —transitable y lento, el piso de concreto de una bomba—, y
   cada `mouth` abre la acera hasta el asfalto, que es por donde se entra. Se comprueba que cada boca
   LLEGUE: del asfalto al piso sin una celda de pared en medio.
@@ -260,6 +267,81 @@ def mouth_pts(world, F, P, mo):
     raise SystemExit(f"[historic] {P['id']}/{mo['id']}: la boca nombra «{mo['street']}», que no es ni `front` ni `side`")
 
 
+def seg_dist(x, y, ax, ay, bx, by):
+    L2 = (bx - ax) ** 2 + (by - ay) ** 2 or 1
+    f = max(0.0, min(1.0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2))
+    return math.hypot(x - (ax + (bx - ax) * f), y - (ay + (by - ay) * f))
+
+
+def poly_dist(x, y, p):
+    return min(seg_dist(x, y, p[k], p[k + 1], p[k + 2], p[k + 3]) for k in range(0, len(p) - 3, 2))
+
+
+#: un camino de `dropRoads` tiene que pasar a menos de esto (px) de su `nearLL`
+DROP_ROAD_NEAR = 12
+
+
+def drop_roads(world, specs, lots, bump):
+    """`dropRoads`: saca de los tiles el camino interno que OSM dibujó como calzada.
+
+    Se busca por su clase y un punto por donde pasa (`nearLL`). Sus celdas de asfalto se devuelven: a
+    suelo si caen en un lote del lugar, a acera si caen en el anillo de afuera (hasta la acera + dos
+    celdas) y no las pinta ninguna otra calle —la punta del camino llega al eje de la calle de afuera, y
+    esa calzada no es de él—. No se deshace sin `world:build`: el camino ya no está en el tile para
+    volver a estamparlo.
+    """
+    ring = world.acera + 2 * world.cell
+    for sp in specs:
+        nx, ny = world.ll(*sp["nearLL"])
+        hit = None
+        for key in {world.key(nx + dx, ny + dy) for dx in (-ring, ring) for dy in (-ring, ring)}:
+            T = world.tile(key)
+            for rd in (T["t"].get("roads", []) if T else []):
+                if rd.get("cls") == sp["cls"] and not rd.get("name") and poly_dist(nx, ny, rd["pts"]) < DROP_ROAD_NEAR:
+                    hit = rd
+        if hit is None:
+            # ya salió en una corrida anterior: repetir da el mismo mundo
+            bump("caminos ya quitados")
+            continue
+        pts, hw = hit["pts"], hit["w"] / 2
+        others = [rd for rd in world.roads_near(nx, ny, STREET_REACH) if rd is not hit and json.dumps(rd["pts"]) != json.dumps(pts)]
+        xs, ys = pts[0::2], pts[1::2]
+        x0, y0, x1, y1 = min(xs) - hw, min(ys) - hw, max(xs) + hw, max(ys) + hw
+        box = [x0, y0, x1, y0, x1, y1, x0, y1]
+        for (x, y) in world.cells_in(box):
+            if world.cls(x, y) != ROAD or poly_dist(x, y, pts) > hw + world.cell / 2:
+                continue
+            if any(inside(x, y, lot) for lot in lots):
+                if world.put(x, y, LAND):
+                    bump("camino interno -> suelo")
+            elif min(poly_dist(x, y, lot + lot[:2]) for lot in lots) <= ring \
+                    and not any(poly_dist(x, y, rd["pts"]) <= rd["w"] / 2 + world.cell / 2 for rd in others):
+                if world.put(x, y, ACERA):
+                    bump("camino interno -> acera")
+        for key in {world.key(px, py) for px, py in zip(xs, ys)}:
+            T = world.tile(key)
+            if T and hit in T["t"].get("roads", []):
+                T["t"]["roads"] = [rd for rd in T["t"]["roads"] if rd is not hit and rd.get("pts") != pts]
+                T["dirty"] = True
+        bump("caminos internos quitados")
+
+
+def gate_rec(world, F, P, g):
+    """un portón: la línea de su boca, sobre el borde del lote, y hacia dónde queda adentro"""
+    mo = next((m for m in P.get("mouths", []) if m["id"] == g["mouth"]), None)
+    if mo is None:
+        raise SystemExit(f"[historic] {P['id']}/{g['id']}: el portón nombra la boca «{g['mouth']}», que no existe")
+    a, b = mo["fromM"], mo["toM"]
+    if mo["street"] == P["front"]:
+        (ax, ay), (bx, by), (ix, iy) = at(world, F, a, 0), at(world, F, b, 0), at(world, F, (a + b) / 2, 1)
+    else:
+        (ax, ay), (bx, by), (ix, iy) = at(world, F, 0, a), at(world, F, 0, b), at(world, F, 1, (a + b) / 2)
+    mx, my = (ax + bx) / 2, (ay + by) / 2
+    L = math.hypot(ix - mx, iy - my) or 1
+    return {"id": g["id"], "kind": g["kind"], "pts": [round(ax, 1), round(ay, 1), round(bx, 1), round(by, 1)],
+            "in": [round((ix - mx) / L, 4), round((iy - my) / L, 4)]}
+
+
 def main():
     emit = "--emit" in sys.argv
     doc = json.load(open(os.path.join(ROOT, "content", "world", "historic.json"), encoding="utf-8"))
@@ -278,6 +360,21 @@ def main():
     man["parcels"] = [p for p in man["parcels"] if p["id"] not in gone]
     if n0 != len(man["parcels"]):
         bump("parcelas reemplazadas", n0 - len(man["parcels"]))
+
+    # LOS CAMINOS INTERNOS SALEN ANTES DE VALIDAR NINGÚN LOTE: un lote no puede tener calzada adentro, y el
+    # camino de servicio de la Clínica cruza tres. Los lotes se miden aquí con el mismo marco que abajo
+    lots_by_id = {}
+    for P in doc["places"]:
+        if P.get("draft"):
+            continue
+        F0 = frame_of(world, P)
+        F0["useSlope"] = P.get("sideSlope", 0.0)
+        lots_by_id[P["id"]] = lot_pts(world, F0, 0, 0, *P["lotM"])
+    for P in doc["places"]:
+        if P.get("draft") or not P.get("dropRoads"):
+            continue
+        for sp in P["dropRoads"]:
+            drop_roads(world, [sp], [lots_by_id[i] for i in sp.get("withinLots", [P["id"]])], bump)
 
     for P in doc["places"]:
         pid = PREFIX + P["id"]
@@ -398,6 +495,8 @@ def main():
             "drive": [[round(v, 1) for v in poly] for poly in drive],
             "mouths": [[round(v, 1) for v in poly] for poly in mouths],
         }
+        if P.get("gates"):
+            rec["gates"] = [gate_rec(world, F, P, g) for g in P["gates"]]
         parcels.append(rec)
         man["parcels"].append(rec)
         # los puntos de OSM que nombran lo que ahora es el lote salen: los que caen adentro y los de

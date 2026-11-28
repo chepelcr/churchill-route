@@ -1,6 +1,7 @@
 // Game facade + main loop. Wires the simulation (physics) to the render
 // backend and exposes the public API the React UI drives. Also mirrors the
 // facade onto window.Game for the dev tweaks/deck host and debugging.
+import { collideGates, gateLeaves, gateOpen, worldGates } from "./gates.js";
 import { state, traffic, pedestrians, gulls, boats, schools } from "./state.js";
 import { VEHICLES } from "./vehicles.js";
 import { startArcade, startStage, startExplore, startTutorial, setWeather, setVehicle,
@@ -89,6 +90,9 @@ export const Game = {
   // AFIRMAR EL LUGAR además del hecho — un punto del mundo se ancla en la ruta
   // que el mundo emite, nunca en un píxel escrito a mano.
   crossTheEstero, declinePassage, esteroMuelles,
+  // LOS PORTONES QUE SE ABREN SOLOS (`gates.js`): su estado vive en el módulo, así que un check de tools/
+  // (`smoke-gate.mjs`) no tiene otra manera de afirmar que abrió, que cerró y que choca
+  gates: { list: worldGates, open: gateOpen, leaves: gateLeaves, collide: collideGates },
   attachCanvas, attachTouch, setAttract,
   pause: () => { state.paused = !state.paused; },
   quit: () => { state.running = false; state.over = false; state.won = false; },

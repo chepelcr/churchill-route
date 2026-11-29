@@ -59,8 +59,13 @@ export function queueFlag(fl, FL, t, paintCloth, windDeg = FL.windDeg) {
   }
   const ph = t * (FL.flapHz || 1.4) * Math.PI * 2 + fl.y * 0.01 + fl.x * 0.007;
   // `lift` dice si el punto se levanta con la cámara (el paño) o se tumba con el sol (su sombra)
+  // LA ONDA: una ola larga que corre del asta a la punta y una corta, más rápida, que cruza la tela en diagonal
+  // (`rippleK`). Las dos crecen desde el asta (× u) y la inclinación `tilt` también: el borde del asta se queda
+  // PEGADO al mástil —con `tilt · v` sin × u, vista de frente la bandera se despegaba del palo—
+  const rk = FL.rippleK ?? 0.35;
+  const wave = (u, v) => Math.sin(ph - u * 3.2) + rk * Math.sin(ph * 2.3 - u * 7.5 + v * 1.8);
   const at = (u, v, lift) => {
-    const flap = Math.sin(ph - u * 3.2) * FL.flapM * fp * u + tilt * v, droop = u * u * (FL.droopM || 0);
+    const flap = (wave(u, v) * FL.flapM * fp + tilt * v) * u, droop = u * u * (FL.droopM || 0);
     const px = fl.x + wx * fwM * fp * u - wy * flap, py = fl.y + wy * fwM * fp * u + wx * flap, h = FL.poleM - fhM * v - droop;
     const o = lift(px, py, h);
     return [px + o.dx, py + o.dy];
@@ -80,8 +85,17 @@ export function queueFlag(fl, FL, t, paintCloth, windDeg = FL.windDeg) {
     ctx.beginPath(); ctx.moveTo(fl.x, fl.y); ctx.lineTo(fl.x + top.dx, fl.y + top.dy); ctx.stroke();
     const cloth = (u, v) => at(u, v, cam);
     paintCloth(cloth, N);
-    // el canto del paño, para que se lea aunque la cámara lo vea de filo
-    ctx.strokeStyle = FL.edge; ctx.lineWidth = 0.8; traceFlagShape(ctx, cloth, N); ctx.stroke();
+    // LOS PLIEGUES: cada franja se oscurece o se aclara según hacia dónde gira la tela en ese punto de la onda
+    // (la derivada de la ola larga), así se lee que se mueve. `foldK`: cuánto
+    const fk = FL.foldK ?? 0.22;
+    if (fk > 0) for (let k = 0; k < N; k++) {
+      const u0 = k / N, u1 = (k + 1) / N, d = Math.cos(ph - (u0 + u1) * 1.6) * Math.min(1, (u0 + u1) * 1.5);
+      ctx.fillStyle = d > 0 ? `rgba(0,0,0,${(fk * d).toFixed(3)})` : `rgba(255,255,255,${(fk * -d * 0.6).toFixed(3)})`;
+      const a = cloth(u0, 0), b = cloth(u1, 0), c = cloth(u1, 1), e = cloth(u0, 1);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(e[0], e[1]); ctx.fill();
+    }
+    // el canto del paño, sólo si el tamaño lo pide (`edge`): oscuro alrededor se leía como un borde negro
+    if (FL.edge) { ctx.strokeStyle = FL.edge; ctx.lineWidth = 0.8; traceFlagShape(ctx, cloth, N); ctx.stroke(); }
     if (FL.finial) { ctx.fillStyle = FL.finial; ctx.beginPath(); ctx.arc(fl.x + top.dx, fl.y + top.dy, polePx * 0.9, 0, Math.PI * 2); ctx.fill(); }   // el remate, si el tamaño lo trae
   } });
 }

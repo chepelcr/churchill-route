@@ -529,15 +529,11 @@ for i in range(int((_pu1 - _pu0) / 0.9)):
 for (u, v, h) in ((SE[0] + 4.0, avg(REC_V0, REC_V1) + 1.0, 6.5), (avg(NE[0], NW[0]) + 3, NE[1] - 12, 4.5)):
     tiers.append({"box": [0.3, 0.3], "at": B(u, v), "z": [Z_PARAPET, r2(Z_PARAPET + h)], "wall": "muMast", "cap": "muMast", "noShadow": True})
 # LA BANDERA DE COSTA RICA, EN SU MÁSTIL DEL PISO (la foto del usuario): a la derecha de la puerta del anexo vista desde la
-# calle —al norte—, delante de su ventana; sube hasta pasar la cornisa
+# calle —al norte—, delante de su ventana. Es LA BANDERA DE LA CASA (`flag3d.js`, `materials.json → flags`), de tamaño
+# `civica`: ondea como las del muelle
 ANX_DOOR_V = r2(avg(REC_V0, ANX_V1) - 0.6)
-fu, fv = r2(ue - 0.7), r2(ANX_DOOR_V + 1.3)
-FLAG_TOP = r2(Z_PARAPET + 2.6)
-tiers.append({"_": "el mástil de la bandera de Costa Rica, en el jardín, a la derecha de la puerta del anexo (foto del usuario)",
-              "box": [0.14, 0.14], "at": B(fu, fv), "z": [0, FLAG_TOP], "wall": "muMast", "cap": "muMast"})
-tiers.append({"box": [0.05, 1.9], "at": B(fu, fv + 1.0), "z": [r2(FLAG_TOP - 1.3), r2(FLAG_TOP - 0.1)],
-              "wall": "muFlagBlue", "cap": "muFlagBlue", "noShadow": True,
-              "bands": [[0.167, 0.333, "muFlagWhite"], [0.333, 0.667, "muFlagRed"], [0.667, 0.833, "muFlagWhite"]]})
+FLAGS = [{"_": "la bandera de Costa Rica en su mástil del jardín, a la derecha de la puerta del anexo (foto del usuario)",
+          "atM": B(r2(ue - 0.7), r2(ANX_DOOR_V + 1.3)), "country": "CR", "size": "civica"}]
 
 # los anexos (la segunda aérea): la casa de bombas del norte, pegada a la pérgola, y los cuerpos bajos del sur
 # EL ANEXO DEL NORTE (sv-norte): la casa de bombas, un cuerpo bajo y más chico que el edificio, de concreto claro con sus
@@ -806,7 +802,7 @@ def grown(q, m):
 body = {
     "_note": "LA MUNICIPALIDAD DE PUNTARENAS, el antiguo edificio del OIJ, y su cuadra entera: la huella y el jardín de OSM llevados de cuadrilátero a cuadrilátero a la cuadra del juego (el edificio con una semejanza pareja), las dos aéreas registradas contra la huella, la bahía de Calle 11 como la del Paseo y las alturas medidas con la cámara de cada vista de calle. Receta de `tools/gen_municipalidad_body.py` con el calco de `tools/municipalidad_trace.json`.",
     "perspective": True,
-    "tiers": tiers, "low": low, "under": under, "placeM": [0, 0],
+    "tiers": tiers, "low": low, "under": under, "flags": FLAGS, "placeM": [0, 0],
     "trees": [{"atM": B(*tree_at(t["at"])), "k": t["k"], "s": t["s"], **({"_": t["_"]} if "_" in t else {})} for t in AE["trees"]],
     "ground": {"polyM": poly_of(grown(GQ, 1.2)), "ink": "muLawn", "extra": ground_extra, "overAcera": acera_ring(),
                "pavers": {"joint": "muPaverJoint", "rowM": 0.45, "brickM": 0.9, "jointM": 0.06,

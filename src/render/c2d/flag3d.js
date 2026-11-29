@@ -4,7 +4,7 @@
 // con los cuerpos, encima de la gente. La usan las banderas del Muelle de Cruceros (`punta.js`) y los
 // rótulos de los kioscos (`landmarks.js`): la geometría es una, lo que cambia es qué se pinta en el paño.
 //
-// `FL` es un registro de `materials.json` (`flag`, `kioskFlag`): `poleM`, `sizeM`, `windDeg`, `flapM`,
+// `FL` es un registro de `materials.json` (`flags` vía `flagSpec(tamaño)`, o el `kioskFlag` de los kioscos): `poleM`, `sizeM`, `windDeg`, `flapM`,
 // `flapHz`, `droopM`, `segments`, `polePx`, `finialM`, y las tintas `pole`, `shadow`, `edge`, `finial`.
 // `tiltM` (opcional) corre el canto de abajo del paño de lado, como cuando el viento lo levanta: es lo que
 // le da cara vista desde arriba a un paño que tiene que leerse.
@@ -12,11 +12,33 @@ import { ctx } from "./gfx.js";
 import { sunShadow } from "./shadows.js";
 import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
-import { traceFlagShape } from "./cruiseFlags.js";
+import { CRUISE_FLAGS, traceFlagShape } from "./cruiseFlags.js";
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { state } from "../../game/state.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 
 const RAD = Math.PI / 180;
+const SPECS = {};
+
+/** LA BANDERA DE LA CASA EN UN TAMAÑO (`materials.json → flags`): la base con lo que el tamaño le cambia */
+export function flagSpec(size = "muelle") {
+  if (!SPECS[size]) {
+    const F = MATERIALS.flags;
+    if (!F.sizes[size]) throw new Error(`[flag3d] no hay bandera de tamaño «${size}» en materials.json → flags.sizes`);
+    SPECS[size] = { ...F.base, ...F.sizes[size] };
+  }
+  return SPECS[size];
+}
+
+/** el paño de un país (`cruise-flags.json`): lo que `queueFlag` le pasa a `paintCloth` */
+export function countryCloth(country) {
+  return (cloth, N) => {
+    for (const { ink, points } of CRUISE_FLAGS[country] ?? CRUISE_FLAGS.CR) {
+      ctx.fillStyle = ink;
+      traceFlagShape(ctx, cloth, N, points); ctx.fill();
+    }
+  };
+}
 
 /**
  * Encola una bandera parada en (`fl.x`, `fl.y`). `paintCloth(cloth, segments)` pinta el paño:
@@ -53,14 +75,14 @@ export function queueFlag(fl, FL, t, paintCloth, windDeg = FL.windDeg) {
     ctx.restore();
   }
   queueBodyLike({ x: fl.x, y: fl.y, paint: () => {
-    const top = cam(fl.x, fl.y, FL.poleM + (FL.finialM || 0.3));
+    const top = cam(fl.x, fl.y, FL.poleM + (FL.finialM ?? 0.3));
     ctx.lineCap = "round"; ctx.lineWidth = polePx; ctx.strokeStyle = FL.pole;
     ctx.beginPath(); ctx.moveTo(fl.x, fl.y); ctx.lineTo(fl.x + top.dx, fl.y + top.dy); ctx.stroke();
     const cloth = (u, v) => at(u, v, cam);
     paintCloth(cloth, N);
     // el canto del paño, para que se lea aunque la cámara lo vea de filo
     ctx.strokeStyle = FL.edge; ctx.lineWidth = 0.8; traceFlagShape(ctx, cloth, N); ctx.stroke();
-    ctx.fillStyle = FL.finial; ctx.beginPath(); ctx.arc(fl.x + top.dx, fl.y + top.dy, polePx * 0.9, 0, Math.PI * 2); ctx.fill();
+    if (FL.finial) { ctx.fillStyle = FL.finial; ctx.beginPath(); ctx.arc(fl.x + top.dx, fl.y + top.dy, polePx * 0.9, 0, Math.PI * 2); ctx.fill(); }   // el remate, si el tamaño lo trae
   } });
 }
 

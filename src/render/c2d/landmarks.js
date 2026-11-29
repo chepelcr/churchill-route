@@ -19,12 +19,12 @@ import { shadowInk, sunShadow } from "./shadows.js";
 import { centroOwnsLandmark } from "./centro.js";
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { queueStadium3d, stadiumTowerSpots } from "./stadium3d.js";
-import { paintClothSprite, queueFlag } from "./flag3d.js";
+import { countryCloth, flagSpec, paintClothSprite, queueFlag } from "./flag3d.js";
 import { drawGate3d } from "./furniture3d.js";
 import { gateLeaves, worldGates } from "../../game/gates.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
-const PUNTA_FLAG = MATERIALS.punta.flag;
+const PUNTA_FLAG = flagSpec("muelle");
 
 // El Faro at La Punta — paved plaza on the rocky point: riprap armor on the
 // water side, red crescent shade benches, palms and the red/white tower.
@@ -388,6 +388,11 @@ function drawParcels(view) {
       for (const tr of spec.trees || []) {
         const [tu, tv] = tr.atM, x = bx + (tu * ca - tv * sa) * ppm, y = by + (tu * sa + tv * ca) * ppm;
         queueBodyLike({ x, y, paint: () => paintTree({ x, y, k: tr.k, s: tr.s }) });
+      }
+      // SUS BANDERAS (`flags`: [{atM, country, size}]): la bandera de la casa (`flag3d.js`), del tamaño que pide
+      for (const f of spec.flags || []) {
+        const [fu, fv] = f.atM, x = bx + (fu * ca - fv * sa) * ppm, y = by + (fu * sa + fv * ca) * ppm;
+        queueFlag({ x, y }, flagSpec(f.size), lastT / 1000, countryCloth(f.country));
       }
       // LOS PORTONES DE SU BOCA (`game/gates.js`): las hojas en el ángulo de este cuadro
       if (P.gates) for (const G of worldGates()) if (G.id.startsWith(`${P.id}:`)) drawGate3d(G, gateLeaves(G), G.K);

@@ -23,8 +23,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { aabbInView, blendPalette, ctx, flatAABB, flatPath, hash01, textureScale, upright, weatherColors } from "./gfx.js";
 import { overlayTexture } from "./materials.js";
 import { sunShadow } from "./shadows.js";
-import { CRUISE_FLAGS, traceFlagShape } from "./cruiseFlags.js";
-import { queueFlag } from "./flag3d.js";
+import { countryCloth, flagSpec, queueFlag } from "./flag3d.js";
 import { drawWaterAll } from "./ground.js";
 import { CANO_PX } from "./streets.js";
 import { paintDiffuseGlow, paintMaleconPattern, rgba } from "./systemShapes.js";
@@ -781,15 +780,10 @@ function drawPuntaGates(view, t = 0) {
   if (!P || !P.gates) return;
   // LAS BANDERAS DEL MUELLE, en 2.5D (`flag3d.js`): asta, paño que vuela con el viento y flamea, su
   // sombra al sol. Cada asta lleva el país que el mundo le emitió (`cruiseFlags.js`).
-  const FL = M.flag;
+  const FL = flagSpec("muelle");
   for (const fl of P.flags || []) {
     if (fl.x < view.x0 - 60 || fl.x > view.x1 + 60 || fl.y < view.y0 - 60 || fl.y > view.y1 + 60) continue;
-    queueFlag(fl, FL, t, (cloth, N) => {
-      for (const { ink, points } of CRUISE_FLAGS[fl.country] ?? CRUISE_FLAGS.CR) {
-        ctx.fillStyle = ink;
-        traceFlagShape(ctx, cloth, N, points); ctx.fill();
-      }
-    });
+    queueFlag(fl, FL, t, countryCloth(fl.country));
   }
   // LOS ARCOS, EN 3D (`gate3d.js`): postes y tablero con su grosor, el letrero sobre la cara que mira a
   // la cámara y su sombra al sol

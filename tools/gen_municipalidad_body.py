@@ -363,6 +363,11 @@ tiers = [{
 # la altura de la lámina de la foto, desde arriba se leía como un cuadro montado en el techo
 # EL ANEXO VA PEGADO A LA ESQUINA (el usuario): de la entrada principal hasta el ala norte, sin hueco entre los dos
 ANX_V1 = r2(EF[1][1])
+# …UN POCO MÁS CHICO, PROPORCIONAL (el usuario): el mismo rectángulo al 80 %, pegado a la esquina del ala norte y a la
+# pared del retiro, así se despega de la entrada principal y del frente
+ANX_K = 0.8
+ue = r2(eb[2] - ANX_K * (eb[2] - ue))
+REC_V0 = r2(ANX_V1 - ANX_K * (ANX_V1 - REC_V0))
 blk = [(ue, REC_V0), (ue, ANX_V1), (eb[2], ANX_V1), (eb[2], REC_V0)]
 Z_ENTRY = r2(Z_SLAB + 1.0)                         # un piso, con su franja de piedra encima de la puerta
 # EL ANEXO DE LA ENTRADA VA ENTRE LOS DOS PISOS DEL EDIFICIO: a su altura de un piso, se pinta después de la planta baja

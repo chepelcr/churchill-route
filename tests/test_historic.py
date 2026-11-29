@@ -244,7 +244,7 @@ class HistoricOnOSM(unittest.TestCase):
         M = P.MEASURES
         self.assertGreater(M["eastLawn"], 3.5, "el césped de Calle 9 desapareció")
         self.assertGreater(M["southGarden"], 4.5, "el jardín del sur desapareció")   # ~8 m reales, al 80 % de la cuadra
-        self.assertLess(abs(M["northGarden"]), 0.6, "el anexo del norte tiene que llegar a la acera de Avenida Centenario")
+        self.assertTrue(0.5 < M["northGarden"] < 2.5, "el anexo del norte se queda poco antes de la acera de Avenida Centenario, sin pisarla")
         self.assertGreater(M["parking"], 6.0, "el parqueo de atrás no deja pasar un carro")
         mouths = self.place("municipalidad")["mouths"]
         self.assertEqual(sorted(m["id"] for m in mouths), ["entradaNorte", "entradaSur"])

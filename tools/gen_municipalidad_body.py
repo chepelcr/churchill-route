@@ -301,8 +301,10 @@ openings = []
 openings += celosia(SEGS["alaSur"], span(main_poly, SEGS["alaSur"], *cu), Z_CEL_UP, L("alaSur"))
 openings += celosia(SEGS["alaSur"], span(main_poly, SEGS["alaSur"], *cl), (0.5, Z_CEL_LOW_TOP), L("alaSur"))
 # el TRAMO A, a la izquierda de la lámina (u18 `celSouthUpper`/`celSouthLower`), y el B, más hondo (`celSouthFar`)
-openings += celosia(SEGS["tramoA"], [0.08, 0.92], (Z_CEL_E[0] + 0.4, Z_BAND - 0.3), L("tramoA"))
-openings += celosia(SEGS["tramoA"], [0.30, 0.92], (0.5, Z_SLAB - 0.4), L("tramoA"))
+# EL TRAMO BAJO EL TECHITO ES LA ENTRADA PRINCIPAL (u18): la puerta de vidrio de marco café abajo; encima, la lámina de
+# piedra con el nombre y el escudo (más abajo, junto al techito)
+openings += [{"edge": SEGS["tramoA"], "f": [0.14, 0.86], "z": [0, Z_GLASS], "ink": "muGlass", "rim": ["muDoorFrame", 0.14]},
+             {"edge": SEGS["tramoA"], "f": [0.495, 0.505], "z": [0, Z_GLASS], "ink": "muDoorFrame"}]
 openings += celosia(SEGS["tramoB"], [0.15, 0.75], (Z_CEL_UP[0] + 0.6, Z_BAND - 0.6), L("tramoB"))
 # el ALA NORTE (u18, a la derecha): la puerta blanca y las ventanas abajo, la losa ocre, la rejilla grande arriba
 openings += celosia(SEGS["alaNorte"], [0.08, 0.86], (Z_SLAB + 0.6, Z_BAND - 0.25), L("alaNorte"))
@@ -371,12 +373,12 @@ entry.append({
     "openings": [{"edge": 0, "f": [0.47, 0.53], "z": [0, Z_GLASS], "ink": "muDoorFrame"}],
 })
 entry.append({
-    "_": "…y arriba la franja de travertino, a ras del ala norte, con el escudo —su silueta, sin su dibujo— y el nombre en su estampado",
-    "poly": poly_of(blk), "z": [Z_GLASS, Z_ENTRY], "wall": "muStone", "cap": "muRoofLow", "sortM": Z_ENTRY,
-    "bands": [[0.0, 0.06, "muStoneEdge"]], "decal": {"edges": [0], "key": "muni"},
+    "_": "…y arriba su franja de concreto, a ras del ala norte (el nombre y el escudo van en la entrada principal, bajo el techito)",
+    "poly": poly_of(blk), "z": [Z_GLASS, Z_ENTRY], "wall": "muWall", "cap": "muRoofLow", "sortM": Z_ENTRY,
+    "bands": [[0.0, 0.08, "muSlab"], [0.8, 1, "muBand"]],
 })
 for k, vv in enumerate((REC_V0 + 0.35, REC_V1 - 0.35)):
-    entry.append({**({"_": "las dos columnas de la entrada (u18 `columns`)"} if k == 0 else {}),
+    entry.append({**({"_": "las dos columnas del anexo"} if k == 0 else {}),
                   "box": [0.45, 0.45], "at": B(ue - 0.25, vv), "z": [0, Z_GLASS], "wall": "muStone", "cap": "muStoneCap"})
 # los equipos del aire pegados a la fachada (u18 `acUnits`)
 for (uu, vv, zz) in ((east_at(REC_V1 + 1.2) - 0.25, REC_V1 + 1.2, Z_WING_SLAB[0] - 0.3), (ue + 1.6, REC_V0 + 1.2, 0.4)):
@@ -462,10 +464,7 @@ east_s = [(fold_n[0], vS0, FOLD)] + [(u, v, RIM) for (u, v) in south_pts[:-2]] +
 tiers.append({"_": "EL TRAMO SUR: el agua del oeste, hasta su pliegue (roofLines: «tramo sur: pliegue en diagonal»), a la altura del techo norte",
               "facet": [at_wall(p) for p in west_s], "ink": "muRoof", "ink2": "muRoofShade", "sortM": ROOF_SORT})
 _cu = avg(fold_n[0], east_at(vS1 + 1))
-tiers.append({"_": "…y el agua grande, con el nombre", "facet": [at_wall(p) for p in east_s], "ink": "muRoof", "ink2": "muRoofShade", "sortM": ROOF_SORT,
-              "capText": {"lines": ["MUNICIPALIDAD", "DE PUNTARENAS"], "atM": B(_cu + 1.2, avg(vS0, vS1) - 1.0), "heightM": 1.15,
-                          "maxWM": r2(0.42 * abs(west_at(vS1) - east_at(vS1 + 1))), "ink": "muRoofText", "rotDeg": 180,
-                          "zM": r2((RIM + FOLD) / 2)}})
+tiers.append({"_": "…y el agua grande", "facet": [at_wall(p) for p in east_s], "ink": "muRoof", "ink2": "muRoofShade", "sortM": ROOF_SORT})
 # EL TECHITO DE LA ENTRADA (roofLines: el triángulo de adelante, el de atrás y la cumbrera). SUS ESQUINAS SON LAS DE LA
 # FACHADA: las de adelante, las dos puntas del tramo de Calle 9 entre el anexo y el escalón del sur (la fachada escalonada,
 # `EF`); las de atrás, la esquina del anexo y la del escalón. Las dos puntas, al centro de ese tramo, a la misma altura.
@@ -482,6 +481,21 @@ for pts, note in (([(*_FT, EAVE_E), (*_FB, EAVE_E), (*_A, ZR)], "EL TECHITO DE L
                   ([(*_FT, EAVE_E), (*_A, ZR), (*_C, ZR), (*_BT, EAVE_E)], "…el faldón del norte, de la cumbrera a las esquinas de adelante y de atrás (en sombra en la aérea)"),
                   ([(*_FB, EAVE_E), (*_BB, EAVE_E), (*_C, ZR), (*_A, ZR)], "…y el del sur")):
     tiers.append({"_": note, "facet": [at_wall(p) for p in pts], "ink": "muRoof", "ink2": "muRoofShade", "sortM": r2(ZR + 0.1)})
+
+# LA ENTRADA PRINCIPAL, BAJO EL TECHITO (u18): la lámina de travertino delante del tramo, con el nombre y el escudo
+# (estampado `muni`, en las fracciones de la foto), sobre dos columnas, y la puerta de vidrio abajo. Se pinta después de
+# la planta alta (`sortM`), porque la pared que tiene detrás es más alta
+_va, _vb = sorted((_FT[1], _FB[1]))
+PANEL_Z = (r2(Z_GLASS + 0.2), r2(P0 - 0.3))
+_pu0, _pu1 = _FT[0] - 0.55, _FT[0] - 0.05
+tiers.append({"_": "LA LÁMINA DE LA ENTRADA PRINCIPAL: travertino, con el escudo —su silueta, sin su dibujo— y MUNICIPALIDAD DE PUNTARENAS",
+              "poly": poly_of([(_pu0, _va + 0.35), (_pu0, _vb - 0.35), (_pu1, _vb - 0.35), (_pu1, _va + 0.35)]),
+              "z": list(PANEL_Z), "wall": "muStone", "cap": "muStoneCap", "sortM": r2(P0 + 0.2),
+              "bands": [[0.0, 0.03, "muStoneEdge"]], "decal": {"edges": [0], "key": "muni"}})
+for k, vv in enumerate((_va + 0.6, _vb - 0.6)):
+    tiers.append({**({"_": "las dos columnas de la entrada principal (u18 `columns`)"} if k == 0 else {}),
+                  "box": [0.45, 0.45], "at": B(_pu0 + 0.2, vv), "z": [0, PANEL_Z[0]], "wall": "muStone", "cap": "muStoneCap", "sortM": r2(P0 + 0.2)})
+PANEL_FACE = (r2(_vb - _va - 0.7), r2(PANEL_Z[1] - PANEL_Z[0]))
 
 lw = rect_of(ab2, A2["lightwell"])
 tiers.append({"_": "el tragaluz del medio del techo (la segunda aérea: la caja larga entre los dos paños)",
@@ -521,16 +535,42 @@ tiers.append({"box": [0.05, 1.7], "at": B(fu, fv + 0.9), "z": [r2(Z_PARAPET + 3.
               "bands": [[0.167, 0.333, "muFlagWhite"], [0.333, 0.667, "muFlagRed"], [0.667, 0.833, "muFlagWhite"]]})
 
 # los anexos (la segunda aérea): la casa de bombas del norte, pegada a la pérgola, y los cuerpos bajos del sur
-an = rect_of(ab2, A2["annexNorth"])
-an = (an[0], max(NW[1], NE[1]) - 0.05, an[2], r2(_kerb_n - 0.3))     # del edificio a la acera de Avenida Centenario
-tiers.append({"_": f"EL ANEXO DEL NORTE (la segunda aérea; sv-norte): la casa de bombas a {Z_ANNEX_N} m, del edificio a la acera de Avenida Centenario, con aletas, celosía y la tubería roja contra incendios",
-              "poly": quad(*an), "z": [0, Z_ANNEX_N], "wall": "muWall", "cap": "muRoofLow", "bands": [[0.86, 1, "muBand"]],
-              "windows": {"z": [0.2, r2(Z_ANNEX_N - 0.5)], "wM": 0.4, "everyM": 2.2, "ink": "muJoint"},
-              "openings": [cel(2, [0.15, 0.32], (1.0, r2(Z_ANNEX_N - 1.2))), cel(2, [0.55, 0.72], (1.0, r2(Z_ANNEX_N - 1.2)))]})
-for k, du in enumerate((0.3, 0.75)):
+# EL ANEXO DEL NORTE (sv-norte): la casa de bombas, un cuerpo bajo y más chico que el edificio, de concreto claro con sus
+# ALETAS ROJAS de bomberos y las tomas rojas contra incendios. Va del edificio hacia Avenida Centenario y se queda
+# metro y medio antes de la acera
+_an0 = rect_of(ab2, A2["annexNorth"])
+_anw = (_an0[2] - _an0[0]) * 0.8
+an = (r2(_an0[2] - _anw), r2(max(NW[1], NE[1]) - 0.05), r2(_an0[2]), 0.0)
+an = (an[0], an[1], an[2], r2(min(north_v(an[0]), north_v(an[2])) + (_kerb_n - avg(NW[1], NE[1])) - 1.5))
+an = (an[0], an[1], an[2], r2(min(an[3], _kerb_n - 1.5)))
+tiers.append({"_": f"EL ANEXO DEL NORTE (la segunda aérea; sv-norte): la casa de bombas a {Z_ANNEX_N} m, de concreto claro con sus aletas rojas de bomberos, "
+                   "la celosía y la tubería roja contra incendios; metro y medio antes de la acera de Avenida Centenario",
+              "poly": quad(*an), "z": [0, Z_ANNEX_N], "wall": "muWall", "cap": "muRoofLow", "bands": [[0, 0.06, "muPlinth"], [0.88, 1, "muFireRed"]],
+              "windows": {"z": [0.0, Z_ANNEX_N], "wM": 0.35, "everyM": 1.9, "ink": "muFireRed"},
+              "openings": [cel(2, [0.2, 0.42], (1.1, r2(Z_ANNEX_N - 1.0))), cel(2, [0.58, 0.8], (1.1, r2(Z_ANNEX_N - 1.0)))]})
+for k, du in enumerate((0.25, 0.5, 0.75)):
     u = an[0] + (an[2] - an[0]) * du
-    tiers.append({"box": [0.35, 0.5], "at": B(u, an[3] - 0.3), "z": [0.6, 1.4], "wall": "muPipe", "cap": "muPipe", "noShadow": True,
-                  **({"_": "las bocas rojas de la tubería contra incendios"} if k == 0 else {})})
+    tiers.append({"box": [0.3, 0.45], "at": B(u, an[3] + 0.18), "z": [0.5, 1.3], "wall": "muPipe", "cap": "muPipe", "noShadow": True,
+                  **({"_": "las tomas rojas de la tubería contra incendios, en la cara norte"} if k == 0 else {})})
+# LA PARADA DE AUTOBUSES de Avenida Centenario (sv-norte; OSM: «Puntarenas-Esparza (por Cruce de Barranca)», amenity=bus_station):
+# en la acera, frente al jardín del norte. Techo blanco largo sobre postes blancos, la banca, y encima sus dos rótulos
+# —«Cultura Gastronómica» e «Histórico», pintados, sin sus fotos—. Va en `under`: lo de la calle, bajo los árboles
+_bsx, _bsy = 28920, 19054                          # el punto de OSM, en px de mundo (manifest → pois)
+_bsu, _ = FR.from_world(_bsx, _bsy)
+_bsu = r2(min(max(_bsu, 2.0 + 5.5), LU - 7.5))
+_bsv = r2(_kerb_n + ACERA * 0.55)
+_bl = 10.0
+under = []
+under.append({"_": "LA PARADA DE AUTOBUSES de Avenida Centenario: el techo blanco, largo, sobre sus postes",
+              "poly": quad(_bsu - _bl / 2, _bsv - 0.95, _bsu + _bl / 2, _bsv + 0.95), "z": [2.55, 2.75], "wall": "muBusRoof", "cap": "muBusRoofTop"})
+for k in range(5):
+    uu = _bsu - _bl / 2 + 0.4 + (_bl - 0.8) * k / 4
+    under.append({"box": [0.14, 0.14], "at": B(uu, _bsv + 0.7), "z": [0, 2.55], "wall": "muBusPost", "cap": "muBusPost"})
+under.append({"_": "la banca", "poly": quad(_bsu - _bl / 2 + 0.6, _bsv + 0.35, _bsu + _bl / 2 - 0.6, _bsv + 0.8), "z": [0.4, 0.5], "wall": "muBusPost", "cap": "muBusBench"})
+for k, (du, key) in enumerate(((-2.4, "busA"), (2.4, "busB"))):
+    under.append({**({"_": "los dos rótulos de la parada, encima del techo, mirando a la calle"} if k == 0 else {}),
+                  "box": [3.6, 0.12], "at": B(_bsu + du, _bsv + 0.95), "z": [2.75, 3.35], "wall": "muBusSign", "cap": "muBusSign",
+                  "decal": {"edges": [2], "key": key}})
 # LA PARTE BAJA DEL SUR VA A LA ESCALA DEL EDIFICIO (es el mismo edificio): estirada hasta Avenida 2 salía un techo
 # plano enorme. Lo que sobra es el jardín del sur, que en la aérea mide ~15 m con sus almendros grandes
 def south_edge(y):
@@ -562,7 +602,11 @@ for a_, b_ in zip(_rect, _rect[1:] + _rect[:1]):
                       "box": [0.28, 0.28], "at": B(u, v), "z": [Z_PARAPET, Z_HIGH], "wall": "muPergolaPost", "cap": "muPergolaPost"})
         k += 1
 tiers.append({"_": f"EL TECHO ELEVADO DEL SUR: una losa sobre sus pilotes a {Z_HIGH} m (las rayitas negras de la aérea son su sombra)",
-              "poly": poly_of(_rect), "z": [Z_HIGH, r2(Z_HIGH + 0.3)], "wall": "muRoofEdge", "cap": "muRoof"})
+              "poly": poly_of(_rect), "z": [Z_HIGH, r2(Z_HIGH + 0.3)], "wall": "muRoofEdge", "cap": "muRoof",
+              # EL NOMBRE VA EN EL TECHO FLOTANTE (el usuario): plano, el más alto de la cuadra, donde se lee entero
+              "capText": {"lines": ["MUNICIPALIDAD", "DE PUNTARENAS"], "atM": B(avg(*[p[0] for p in _rect]), avg(*[p[1] for p in _rect])),
+                          "heightM": r2(min(1.3, 0.3 * abs(_rb - _ra))), "maxWM": r2(0.8 * abs(_rect[1][0] - _rect[0][0])),
+                          "ink": "muRoofText", "rotDeg": 180}})
 tiers.append({"_": "su sombra sobre el techo del tramo sur, a lo largo de su borde norte",
               "poly": quad(east_at(_rb + 0.8) + 0.2, _rb + 0.1, west_at(_rb + 0.8) - 0.2, _rb + 1.1),
               "z": [r2(RIM + 0.03), r2(RIM + 0.05)], "wall": "muRoofGap", "cap": "muRoofGap", "noShadow": True, "sortM": r2(ROOF_SORT + 0.05)})
@@ -627,7 +671,7 @@ for a_, b_ in ways:
 # césped) y va de la fachada al borde de la acera, sin meterse en ella
 PZ0, PZ1 = r2(min(_FT[1], _FB[1]) - 0.3), r2(max(_FT[1], _FB[1]) + 0.3)
 low.append({"_": "el camino de ladrillo de la entrada: todo el ancho del tramo bajo el techito, de la fachada a la acera (el trazo del usuario)",
-            "poly": quad(0.0, PZ0, _FT[0] + 0.1, PZ1), "z": [0, 0.03], "wall": "muBrick", "cap": "muBrick", "noShadow": True})
+            "poly": quad(0.5, PZ0, _FT[0] + 0.1, PZ1), "z": [0, 0.03], "wall": "muBrick", "cap": "muBrick", "noShadow": True})
 # EL DESVÍO AL ANEXO: corto y angosto, pegado a su frente
 BR_U0 = r2(ue - 1.6)
 BR_V1 = r2(avg(REC_V0, REC_V1) + 0.4)
@@ -640,34 +684,43 @@ bl = rect_of(ag, G["brightLawn"])
 low.append({"_": "el césped claro del jardín del norte (la aérea)", "poly": quad(*bl), "z": [0, 0.02], "wall": "muLawnBright", "cap": "muLawnBright", "noShadow": True})
 
 
-def planters(p0, p1, first=False):
-    """las maceteras de arcos de los cuadros de césped de la entrada (sv-este-entrada). Las de las orillas de la
-    cuadra no van: desde arriba se leían como una raya blanca alrededor de toda la cuadra"""
+def planters(p0, p1, first=False, every=3.0, length=1.5):
+    """LAS BANCAS DE ARCO (sv-este-entrada, sv-sur): bloques sueltos de concreto, cada uno con dos arcos, de metro y
+    medio, puestos cada `every` metros. Seguidas se leían desde arriba como una raya blanca alrededor de la cuadra"""
     L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
-    if L < 0.8:
+    if L < length:
         return
-    n = max(1, int(L / 0.7))
     ux, uy = (p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L
-    nx, ny = -uy * 0.22, ux * 0.22
-    t = {"poly": [B(p0[0] - nx, p0[1] - ny), B(p1[0] - nx, p1[1] - ny), B(p1[0] + nx, p1[1] + ny), B(p0[0] + nx, p0[1] + ny)],
-         "z": [0, 0.45], "wall": "muPlanter", "cap": "muPlanterTop",
-         "openings": [{"f": [r2((k + 0.18) / n), r2((k + 0.82) / n)], "z": [0, 0.3], "ink": "muPlanterShade", "shape": "arch"} for k in range(n)]}
-    if first:
-        t["_"] = planters.__doc__.split("\n")[0].strip()
-    low.append(t)
+    nx, ny = -uy * 0.3, ux * 0.3
+    n = max(1, int((L - length) / every) + 1)
+    pad = (L - length - (n - 1) * every) / 2
+    for i in range(n):
+        a = pad + i * every
+        q0 = (p0[0] + ux * a, p0[1] + uy * a)
+        q1 = (q0[0] + ux * length, q0[1] + uy * length)
+        t = {"poly": [B(q0[0] - nx, q0[1] - ny), B(q1[0] - nx, q1[1] - ny), B(q1[0] + nx, q1[1] + ny), B(q0[0] + nx, q0[1] + ny)],
+             "z": [0, 0.6], "wall": "muPlanter", "cap": "muPlanterTop",
+             "openings": [{"edge": e, "f": f, "z": [0, 0.4], "ink": "muPlanterShade", "shape": "arch"} for e in (0, 2) for f in ([0.1, 0.45], [0.55, 0.9])]}
+        if first and i == 0:
+            t["_"] = planters.__doc__.split("\n")[0].strip()
+        low.append(t)
 
 
-# LAS MACETERAS BORDEAN EL CAMINO: al sur, de la acera a la fachada; al norte, de la acera hasta el desvío, y ahí doblan
-# por su borde de afuera hasta donde termina
-planters((0.15, PZ0 - 0.25), (_FT[0] - 0.1, PZ0 - 0.25), True)
-planters((0.15, PZ1_PATH + 0.25), (BR_U0 - 0.25, PZ1_PATH + 0.25))
-planters((BR_U0 - 0.25, PZ1_PATH + 0.25), (BR_U0 - 0.25, BR_V1))
+# LAS BANCAS BORDEAN EL CAMINO: al sur, de la acera a la fachada; al norte, de la acera hasta el desvío, y ahí doblan
+planters((0.6, PZ0 - 0.35), (_FT[0] - 0.1, PZ0 - 0.35), True, every=2.6)
+planters((0.6, PZ1_PATH + 0.35), (BR_U0 - 0.35, PZ1_PATH + 0.35), every=2.6)
+planters((BR_U0 - 0.35, PZ1_PATH + 0.35), (BR_U0 - 0.35, BR_V1), every=2.6)
+# …y LOS JARDINES: el césped de Calle 9, el jardín del sur sobre Avenida 2 y el del norte sobre Avenida Centenario
+planters((0.7, 2.5), (0.7, MOTO0 - 1.2))
+planters((0.7, PZ1 + 1.2), (0.7, an[1] - 0.5))
+planters((2.5, 0.7), (WALL_W(0.7) + 0.5, 0.7))
+planters((2.5, _kerb_n - 0.7), (an[0] - 1.0, _kerb_n - 0.7))
 
 # los arbustos al pie de las fachadas (sv-este-sur, sv-sur): verdes, con ixoras en flor de vez en cuando
 k = 0
 v = SE[1] + 1.5
 while v < NE[1] - 1.0:
-    if not (MOTO0 - 0.6 < v < PZ1 + 0.6):
+    if not (MOTO0 - 0.6 < v < max(PZ1, REC_V1) + 0.8):       # ni en el camino ni delante del anexo de la entrada
         low.append({**({"_": "los arbustos al pie de las fachadas: verdes, con ixoras rojas de a ratos (sv-este-sur, sv-sur)"} if k == 0 else {}),
                     "disc": 0.55, "n": 8, "at": B(east_at(v) - 0.95, v), "z": [0, 0.8], "wall": "muShrub", "cap": "muIxora" if k % 3 == 1 else "muShrubTop"})
         k += 1
@@ -715,7 +768,7 @@ def grown(q, m):
 body = {
     "_note": "LA MUNICIPALIDAD DE PUNTARENAS, el antiguo edificio del OIJ, y su cuadra entera: la huella y el jardín de OSM llevados de cuadrilátero a cuadrilátero a la cuadra del juego (el edificio con una semejanza pareja), las dos aéreas registradas contra la huella, la bahía de Calle 11 como la del Paseo y las alturas medidas con la cámara de cada vista de calle. Receta de `tools/gen_municipalidad_body.py` con el calco de `tools/municipalidad_trace.json`.",
     "perspective": True,
-    "tiers": tiers, "low": low, "placeM": [0, 0],
+    "tiers": tiers, "low": low, "under": under, "placeM": [0, 0],
     "trees": [{"atM": B(*tree_at(t["at"])), "k": t["k"], "s": t["s"], **({"_": t["_"]} if "_" in t else {})} for t in AE["trees"]],
     "ground": {"polyM": poly_of(grown(GQ, 1.2)), "ink": "muLawn",
                "_": "EL PISO ES LA CUADRA ENTERA, el cuadrilátero de sus cuatro cordones crecido bajo las aceras (como el de la ACON): sin la cuña de tierra que dejaba el lote rectangular contra Calle 11"},

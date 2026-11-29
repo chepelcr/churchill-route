@@ -542,13 +542,55 @@ function paintOwnGround(P, G) {
   // `extra`: LO DEL PISO QUE TIENE QUE IR BAJO LAS ACERAS Y BAJO EL EDIFICIO —un camino de ladrillo, un parqueo—,
   // cada uno con su tinta. En `low` se pintaba después de la acera (o la pisaba o había que dejarle un hilo de
   // césped) y después de la orilla del techo que la perspectiva corre sobre él
-  for (const X of G.extra || []) {
-    ctx.fillStyle = MATERIALS.centro.inks[X.ink] || MATERIALS.centro.missing;
-    ctx.beginPath();
-    X.polyM.forEach(([u, v], k) => (k ? ctx.lineTo(u * ppm, v * ppm) : ctx.moveTo(u * ppm, v * ppm)));
-    ctx.fill();
-  }
+  for (const X of G.extra || []) paintGroundPoly(X, G.pavers, ppm);
   ctx.restore();
+}
+
+// UNA SUPERFICIE DEL PISO DE UN LOTE, en metros de su marco (ya trasladado y girado): su tinta y, si lo pide
+// (`pavers: true`), el ADOQUÍN del lote (`ground.pavers`: tinta de la junta, `rowM` entre hiladas, `brickM` por
+// adoquín) — juntas a trabazón, recortadas al polígono, en UN solo trazo
+function paintGroundPoly(X, PV, ppm) {
+  ctx.fillStyle = MATERIALS.centro.inks[X.ink] || MATERIALS.centro.missing;
+  const path = new Path2D();
+  X.polyM.forEach(([u, v], k) => (k ? path.lineTo(u * ppm, v * ppm) : path.moveTo(u * ppm, v * ppm)));
+  ctx.fill(path);
+  if (!X.pavers || !PV) return;
+  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+  for (const [u, v] of X.polyM) { u0 = Math.min(u0, u); v0 = Math.min(v0, v); u1 = Math.max(u1, u); v1 = Math.max(v1, v); }
+  const row = PV.rowM * ppm, brick = PV.brickM * ppm;
+  const m = ctx.getTransform(), zoom = Math.hypot(m.a, m.b) / (globalThis.devicePixelRatio || 1);
+  if (row * zoom < 2.5) return;                            // de lejos no se ven (en px de PANTALLA): no se trazan
+  ctx.save(); ctx.clip(path);
+  ctx.strokeStyle = MATERIALS.centro.inks[PV.joint] || MATERIALS.centro.missing;
+  ctx.lineWidth = Math.max(0.5, PV.jointM * ppm);
+  ctx.beginPath();
+  const along = (u1 - u0) >= (v1 - v0);                    // las hiladas corren a lo largo de la franja
+  const [a0, a1, b0, b1] = along ? [u0, u1, v0, v1] : [v0, v1, u0, u1];
+  let k = 0;
+  for (let b = Math.floor(b0 * ppm / row) * row; b <= b1 * ppm; b += row, k++) {
+    const P = (a, bb) => (along ? [a, bb] : [bb, a]);
+    ctx.moveTo(...P(a0 * ppm, b)); ctx.lineTo(...P(a1 * ppm, b));
+    for (let a = Math.floor(a0 * ppm / brick) * brick + (k % 2) * brick / 2; a <= a1 * ppm; a += brick) {
+      ctx.moveTo(...P(a, b)); ctx.lineTo(...P(a, b + row));
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// LO QUE UN LOTE PINTA SOBRE SU ACERA (`bodies.<x>.ground.overAcera`): el adoquín de la acera de la Municipalidad.
+// Va después de la banda de la acera y antes del asfalto (`paintRoads → afterAcera`)
+function paintOwnOverAcera(view) {
+  for (const P of W.PARCELS || []) {
+    const own = PROPS.parcels.byId?.[P.id], G = own && PROPS.bodies[own.body]?.ground;
+    if (!G?.overAcera) continue;
+    const B = P._paintBox || (P._paintBox = paintBox(P));
+    if (B.x1 + 40 < view.x0 || B.x0 - 40 > view.x1 || B.y1 + 40 < view.y0 || B.y0 - 40 > view.y1) continue;
+    const F = parcelFrame(P);
+    ctx.save(); ctx.translate(F.cx, F.cy); ctx.rotate(F.ang);
+    for (const X of G.overAcera) paintGroundPoly(X, G.pavers, PX_PER_M);
+    ctx.restore();
+  }
 }
 
 // A calle peatonal: light-grey paving in a running-bond stone pattern, laid in
@@ -612,7 +654,7 @@ function paintRoads(roads, view) {
     pathFor: roadPath,
     dashPathFor: dashPath,
     beforeAcera: () => paintParcels(view),
-    afterAcera: () => paintStadiumCuadras(view),
+    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); },
     depth: roadDepth(),
   });
 }

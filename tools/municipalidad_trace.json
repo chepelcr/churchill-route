@@ -417,5 +417,276 @@
       [925, 560, 980, 595]
     ],
     "flag": [1340, 50, 1390, 190]
+  },
+  "roofLines": {
+    "_": "EL CALCO DE LOS TECHOS EN LÍNEAS, sobre la segunda aérea (u20, 1228 x 2700) — para revisarlo ANTES de construir. Cada línea es [nombre, tipo, [[x, y], …]] en píxeles de esa aérea; `gen_municipalidad_body.py --overlay` la dibuja sobre las dos aéreas (la primera, por la afín de las dos contra la huella de OSM). Tipos: `contorno` (lo que se ve desde arriba), `pliegue` (donde se doblan dos aguas de un techo casi plano), `escalon` (donde cambia la altura), `borde` (orilla de un cuerpo), `camino` (piso).",
+    "_lectura": "LO QUE SE LEE: el edificio de DOS PISOS tiene el techo casi plano detrás de su pretil, en tres tramos. El NORTE (y 850–1150), con un pliegue en diagonal de su esquina noreste al tragaluz; el del MEDIO (1150–1455), llano, con el TRAGALUZ (x 623–695) y un escalón a cada lado (x 560 y x 705); y el SUR (1455–1765), MÁS ALTO que el techo de los dos pisos (lo dice el usuario y lo muestran las rayitas negras de su borde sur y este: la sombra y los apoyos bajo el vuelo), con su pliegue de la esquina del tragaluz a la esquina suroeste. En el centro de la fachada de Calle 9, un TECHITO A CUATRO AGUAS sobre el tramo entre el anexo de la entrada y el escalón del sur (ver `_entrada`). Desaguan hacia el tragaluz. Sobre el borde norte, la PÉRGOLA. Al sur sigue el MISMO edificio con el techo más bajo, de lado a lado (1765–1850), y un alero angosto (1850–1880). El cuerpito suelto del suroeste es «Código Bech». Al norte, el ANEXO blanco de un piso llega a la acera. En Calle 9, el ANEXO DE LA ENTRADA, de un piso, delante del retiro; el camino de ladrillo va al centro de la entrada y se desvía un poco hacia el anexo",
+    "lines": [
+      [
+        "contorno del edificio de dos pisos",
+        "contorno",
+        [
+          [490, 797],
+          [940, 797],
+          [940, 1144],
+          [883, 1144],
+          [883, 1263],
+          [918, 1263],
+          [918, 1381],
+          [886, 1381],
+          [886, 1489],
+          [960, 1489],
+          [958, 1770],
+          [505, 1775],
+          [490, 797]
+        ]
+      ],
+      [
+        "pérgola del borde norte",
+        "borde",
+        [
+          [490, 797],
+          [935, 797],
+          [935, 850],
+          [490, 850],
+          [490, 797]
+        ]
+      ],
+      [
+        "postes de la pérgola",
+        "borde",
+        [
+          [540, 797],
+          [540, 850],
+          [590, 850],
+          [590, 797],
+          [640, 797],
+          [640, 850],
+          [690, 850],
+          [690, 797],
+          [740, 797],
+          [740, 850],
+          [790, 850],
+          [790, 797],
+          [840, 797],
+          [840, 850],
+          [890, 850],
+          [890, 797]
+        ]
+      ],
+      [
+        "tramo norte: su orilla sur",
+        "escalon",
+        [
+          [490, 1150],
+          [883, 1150]
+        ]
+      ],
+      [
+        "tramo norte: pliegue en diagonal",
+        "pliegue",
+        [
+          [935, 858],
+          [820, 1000],
+          [700, 1150]
+        ]
+      ],
+      [
+        "tragaluz",
+        "borde",
+        [
+          [623, 1165],
+          [695, 1165],
+          [695, 1455],
+          [623, 1455],
+          [623, 1165]
+        ]
+      ],
+      [
+        "tragaluz: ranuras oscuras",
+        "borde",
+        [
+          [640, 1215],
+          [680, 1215],
+          [680, 1240],
+          [640, 1240],
+          [640, 1215],
+          [640, 1380],
+          [680, 1380],
+          [680, 1410],
+          [640, 1410],
+          [640, 1380]
+        ]
+      ],
+      [
+        "tramo medio: escalón oeste",
+        "escalon",
+        [
+          [560, 1180],
+          [560, 1440]
+        ]
+      ],
+      [
+        "tramo medio: escalón este",
+        "escalon",
+        [
+          [705, 1180],
+          [705, 1440]
+        ]
+      ],
+      [
+        "tramo sur: su orilla norte",
+        "escalon",
+        [
+          [505, 1455],
+          [886, 1455]
+        ]
+      ],
+      [
+        "tramo sur: pliegue en diagonal",
+        "pliegue",
+        [
+          [700, 1470],
+          [600, 1620],
+          [510, 1760]
+        ]
+      ],
+      [
+        "parte baja del sur (el mismo edificio, un piso)",
+        "contorno",
+        [
+          [505, 1775],
+          [958, 1770],
+          [958, 1850],
+          [500, 1850],
+          [505, 1775]
+        ]
+      ],
+      [
+        "alero angosto del sur",
+        "borde",
+        [
+          [600, 1850],
+          [880, 1850],
+          [880, 1880],
+          [600, 1880],
+          [600, 1850]
+        ]
+      ],
+      [
+        "cuerpo bajo del suroeste",
+        "contorno",
+        [
+          [500, 1850],
+          [600, 1850],
+          [600, 1900],
+          [500, 1900],
+          [500, 1850]
+        ]
+      ],
+      [
+        "Código Bech (cuerpito suelto)",
+        "contorno",
+        [
+          [520, 1940],
+          [600, 1940],
+          [600, 1990],
+          [520, 1990],
+          [520, 1940]
+        ]
+      ],
+      [
+        "anexo norte (un piso, hasta la acera)",
+        "contorno",
+        [
+          [485, 700],
+          [663, 700],
+          [663, 794],
+          [485, 794],
+          [485, 700]
+        ]
+      ],
+      [
+        "anexo de la entrada (un piso)",
+        "contorno",
+        [
+          [883, 1182],
+          [953, 1182],
+          [953, 1263],
+          [883, 1263],
+          [883, 1182]
+        ]
+      ],
+      [
+        "camino de ladrillo: al centro de la entrada",
+        "camino",
+        [
+          [1000, 1203],
+          [953, 1203]
+        ]
+      ],
+      [
+        "camino de ladrillo: el desvío al anexo",
+        "camino",
+        [
+          [975, 1203],
+          [960, 1222]
+        ]
+      ],
+      [
+        "tramo sur ELEVADO: su borde sur, con las rayitas (sombra y apoyos bajo el vuelo)",
+        "escalon",
+        [
+          [515, 1762],
+          [955, 1758]
+        ]
+      ],
+      [
+        "tramo sur ELEVADO: su borde este, con la misma sombra",
+        "escalon",
+        [
+          [955, 1758],
+          [955, 1462]
+        ]
+      ],
+      [
+        "techito de la entrada: el triángulo de adelante (raya azul, esquina con esquina adelante)",
+        "pliegue",
+        [
+          [916, 1264],
+          [870, 1318],
+          [916, 1372]
+        ]
+      ],
+      [
+        "techito de la entrada: el de atrás (raya verde, esquina con esquina atrás)",
+        "pliegue",
+        [
+          [883, 1263],
+          [823, 1318],
+          [886, 1381]
+        ]
+      ],
+      [
+        "techito de la entrada: la cumbrera que une las dos puntas, al centro",
+        "pliegue",
+        [
+          [870, 1318],
+          [823, 1318]
+        ]
+      ],
+      [
+        "techito de la entrada: el faldón norte, en sombra",
+        "borde",
+        [
+          [916, 1264],
+          [883, 1263],
+          [823, 1318],
+          [870, 1318],
+          [916, 1264]
+        ]
+      ]
+    ],
+    "_entrada": "EL TECHITO DE LA ENTRADA, sobre el segundo trazo del usuario (`u23-triangulo-trazo-2.jpg`, calibrado con el cuadro del anexo de la entrada: 3,57 px del trazo por px de aérea). La RAYA AZUL une las dos esquinas de adelante, sobre la línea de la fachada (916, 1264)–(916, 1372), con su punta en (870, 1318); la VERDE une las dos de atrás —la esquina del anexo (883, 1263) y el escalón del sur (886, 1381)— con su punta en (823, 1318). Las dos puntas van a la MISMA altura, en el centro del tramo, unidas por la cumbrera. Los dos faldones que miran al norte están en sombra en la aérea; los del sur, claros"
   }
 }

@@ -234,11 +234,13 @@ class HistoricOnOSM(unittest.TestCase):
         self.assertTrue(9.0 < self.muni.Z_PARAPET < 11.5, self.muni.Z_PARAPET)
 
     def test_the_municipalidad_keeps_its_gardens_and_parking(self):
-        # el edificio es la huella de OSM encogida PAREJO (no se deforma) y deja los jardines y el parqueo de atrás
+        # el edificio va con LA MISMA transformación que la cuadra: ocupa en el juego la proporción que ocupa en la foto
         P = self.muni
-        w = ((P.NE[0] - P.NW[0]) ** 2 + (P.NE[1] - P.NW[1]) ** 2) ** 0.5
-        d = ((P.SE[0] - P.NE[0]) ** 2 + (P.SE[1] - P.NE[1]) ** 2) ** 0.5
-        self.assertAlmostEqual(w / d, 26.8 / 59.0, delta=0.02, msg="la planta de OSM se deformó")
+        for k in ("NW", "NE", "SE", "SW"):
+            q = P.QUAD(*P.real(P.C[k]))
+            b = P.bld(P.real(P.C[k]))
+            self.assertAlmostEqual(q[0], b[0], delta=1e-6, msg=f"la esquina {k} del edificio no sigue a la cuadra")
+            self.assertAlmostEqual(q[1], b[1], delta=1e-6, msg=f"la esquina {k} del edificio no sigue a la cuadra")
         M = P.MEASURES
         self.assertGreater(M["eastLawn"], 3.5, "el césped de Calle 9 desapareció")
         self.assertGreater(M["southGarden"], 4.5, "el jardín del sur desapareció")   # ~8 m reales, al 80 % de la cuadra

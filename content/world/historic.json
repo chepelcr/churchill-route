@@ -152,7 +152,7 @@
       ],
       "front": "Avenida 2",
       "side": "Calle 9",
-      "_frame": "la esquina de Avenida 2 y Calle 9: `u` corre al OESTE por la avenida, `v` entra al NORTE. La huella de OSM cae en u 2,3–30,6 y v 10,2–69,5 de este marco: cabe a escala 1:1 y sólo se aprieta el jardín del sur (`gen_municipalidad_body.py → SHIFT_V`)",
+      "_frame": "la esquina de Avenida 2 y Calle 9: `u` corre al OESTE por la avenida, `v` entra al NORTE. La cuadra real (el jardín de OSM, 49 x 91 m) no cabe en la del juego (33 x 72): el edificio se encoge parejo y los jardines y el parqueo se acomodan con la afín de la cuadra (`gen_municipalidad_body.py → BS`, `FIT`). El parqueo de atrás entra desde Calle 11 por sus dos bocas (`edge: u1`)",
       "lotM": [
         33.0,
         72.0
@@ -161,8 +161,90 @@
       "dropNamed": [
         "Municipalidad de Puntarenas"
       ],
-      "drive": [],
-      "mouths": []
+      "drive": [
+        {
+          "id": "parqueo0",
+          "rectM": [
+            23.38,
+            16.24,
+            29.7,
+            23.16
+          ],
+          "_": "el parqueo de atrás, adentro del lote"
+        },
+        {
+          "id": "parqueo1",
+          "rectM": [
+            23.2,
+            23.16,
+            30.36,
+            30.07
+          ]
+        },
+        {
+          "id": "parqueo2",
+          "rectM": [
+            23.02,
+            30.07,
+            31.02,
+            36.99
+          ]
+        },
+        {
+          "id": "parqueo3",
+          "rectM": [
+            22.85,
+            36.99,
+            31.68,
+            43.9
+          ]
+        },
+        {
+          "id": "parqueo4",
+          "rectM": [
+            22.67,
+            43.9,
+            32.34,
+            50.82
+          ]
+        },
+        {
+          "id": "entradaSur",
+          "rectM": [
+            29.2,
+            16.24,
+            33.0,
+            22.24
+          ]
+        },
+        {
+          "id": "entradaNorte",
+          "rectM": [
+            31.92,
+            44.82,
+            33.0,
+            50.82
+          ]
+        }
+      ],
+      "mouths": [
+        {
+          "id": "entradaSur",
+          "street": "Calle 11",
+          "edge": "u1",
+          "fromM": 16.24,
+          "toM": 22.24,
+          "inM": 3.6
+        },
+        {
+          "id": "entradaNorte",
+          "street": "Calle 11",
+          "edge": "u1",
+          "fromM": 44.82,
+          "toM": 50.82,
+          "inM": 0.88
+        }
+      ]
     },
     {
       "id": "sanrafael",

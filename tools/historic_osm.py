@@ -121,6 +121,62 @@ class GameFit:
         return self.U0 + (u - self.u0) * self.su, self.V0 + (v - self.v0) * self.sv
 
 
+class GameQuad:
+    """LA CUADRA REAL → LA DEL JUEGO, DE CUADRILÁTERO A CUADRILÁTERO (bilineal). La afín por ejes (`GameFit`) supone
+    que las cuatro calles corren a escuadra; la de la Municipalidad no: Calle 11 se abre de 28 m de ancho al sur a
+    35 al norte, y un lote rectangular dejaba una cuña de tierra a la vista. Cada esquina de la cuadra real (OSM) va
+    a la misma esquina de la del juego (el borde de adentro de sus aceras), y lo de en medio, en proporción.
+    Orden de las esquinas, en los dos: (s, t) = (0, 0), (1, 0), (1, 1), (0, 1)."""
+
+    def __init__(self, src, dst):
+        self.src, self.dst = src, dst
+
+    @staticmethod
+    def _bil(q, s, t):
+        (a, b, c, d) = q
+        return ((1 - s) * (1 - t) * a[0] + s * (1 - t) * b[0] + s * t * c[0] + (1 - s) * t * d[0],
+                (1 - s) * (1 - t) * a[1] + s * (1 - t) * b[1] + s * t * c[1] + (1 - s) * t * d[1])
+
+    def st(self, u, v):
+        s, t = 0.5, 0.5
+        for _ in range(30):
+            x, y = self._bil(self.src, s, t)
+            e = 1e-5
+            xs, ys = self._bil(self.src, s + e, t)
+            xt, yt = self._bil(self.src, s, t + e)
+            j = ((xs - x) / e, (xt - x) / e, (ys - y) / e, (yt - y) / e)
+            det = j[0] * j[3] - j[1] * j[2]
+            ds = ((u - x) * j[3] - (v - y) * j[1]) / det
+            dt = (j[0] * (v - y) - j[2] * (u - x)) / det
+            s, t = s + ds, t + dt
+            if abs(ds) + abs(dt) < 1e-9:
+                break
+        return s, t
+
+    def __call__(self, u, v):
+        return self._bil(self.dst, *self.st(u, v))
+
+
+def block_quad(place, streets, anchor_uv):
+    """las cuatro esquinas de una cuadra del juego en el marco del lote: donde se cruzan los bordes de adentro de
+    las aceras de sus cuatro calles (`streets` en orden alrededor de la cuadra), el mismo cálculo que hace la esquina
+    de un lote en `emit_historic.frame_of`. También devuelve, por calle, su recta de cordón y su medio ancho"""
+    W = world()
+    F = Frame(place)
+    ax, ay = F.to_world(*anchor_uv)
+    lines, info = {}, {}
+    for name in streets:
+        st = EH.nearest_on(W, name, ax, ay)
+        p, d, n = EH.kerb_line(W, st, ax, ay)
+        lines[name] = (p, d)
+        info[name] = {"halfM": st[5] / W.ppm, "aceraM": W.acera / W.ppm}
+    out = []
+    for a, b in zip(streets, streets[1:] + streets[:1]):
+        x, y = EH.intersect(lines[a][0], lines[a][1], lines[b][0], lines[b][1])
+        out.append(F.from_world(x, y))
+    return out, info
+
+
 # ---------------------------------------------------------------------------------------------- la cámara
 
 class SVCamera:

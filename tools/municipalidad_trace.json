@@ -21,61 +21,168 @@
     "rooftopNorth": [405, 330, 775, 370],
     "trees": [
       {
-        "at": [620, 150],
+        "at": [620, 140],
         "k": "almendro",
-        "s": 1.15,
-        "_": "las copas grandes del norte, sobre el anexo"
+        "s": 1.4,
+        "_": "EL JARDÍN DEL NORTE: la copa grande y oscura sobre Avenida Centenario (un mango; el registro de flora no tiene mango y se pinta con el almendro)"
       },
       {
-        "at": [735, 255],
+        "at": [440, 205],
         "k": "almendro",
         "s": 0.8
       },
       {
-        "at": [330, 1335],
+        "at": [745, 265],
         "k": "almendro",
-        "s": 0.95,
-        "_": "el jardín del sur, hacia Calle 11"
+        "s": 0.6
       },
       {
-        "at": [640, 1265],
+        "at": [215, 250],
+        "k": "almendro",
+        "s": 0.85,
+        "_": "la franja verde de Calle 11, entre el parqueo y la calle"
+      },
+      {
+        "at": [240, 430],
+        "k": "almendro",
+        "s": 0.95
+      },
+      {
+        "at": [250, 575],
+        "k": "almendro",
+        "s": 0.75
+      },
+      {
+        "at": [255, 770],
+        "k": "almendro",
+        "s": 0.85
+      },
+      {
+        "at": [265, 960],
+        "k": "almendro",
+        "s": 0.85
+      },
+      {
+        "at": [280, 1130],
+        "k": "almendro",
+        "s": 0.75
+      },
+      {
+        "at": [360, 400],
+        "k": "almendro",
+        "s": 0.6,
+        "_": "los árboles contra la pared oeste, detrás del anexo de servicio"
+      },
+      {
+        "at": [355, 520],
+        "k": "almendro",
+        "s": 0.55
+      },
+      {
+        "at": [825, 190],
+        "k": "almendro",
+        "s": 0.85,
+        "_": "los almendros del césped de Calle 9 (sv-este-norte, sv-este-entrada)"
+      },
+      {
+        "at": [832, 420],
+        "k": "almendro",
+        "s": 0.8
+      },
+      {
+        "at": [838, 555],
+        "k": "almendro",
+        "s": 0.8
+      },
+      {
+        "at": [838, 755],
+        "k": "almendro",
+        "s": 0.75
+      },
+      {
+        "at": [840, 1080],
+        "k": "almendro",
+        "s": 0.8
+      },
+      {
+        "at": [835, 905],
+        "k": "palma",
+        "s": 0.65
+      },
+      {
+        "at": [836, 1240],
+        "k": "palma",
+        "s": 0.95,
+        "_": "las dos palmeras de coco de la esquina de Calle 9 y Avenida 2 (sv-este-sur)"
+      },
+      {
+        "at": [815, 1325],
+        "k": "palma",
+        "s": 1.0
+      },
+      {
+        "at": [803, 612],
+        "k": "palma",
+        "s": 0.45,
+        "_": "las palmitas de los cuadros de césped de la entrada (sv-este-entrada)"
+      },
+      {
+        "at": [803, 692],
+        "k": "palma",
+        "s": 0.45
+      },
+      {
+        "at": [350, 1300],
+        "k": "almendro",
+        "s": 1.15,
+        "_": "EL JARDÍN DEL SUR: los almendros grandes (sv-sur, la aérea)"
+      },
+      {
+        "at": [600, 1262],
         "k": "almendro",
         "s": 0.9
       },
       {
-        "at": [845, 1290],
+        "at": [725, 1300],
+        "k": "almendro",
+        "s": 0.8
+      },
+      {
+        "at": [480, 1335],
         "k": "palma",
-        "s": 1.0,
-        "_": "la palmera de la esquina de Calle 9"
-      },
-      {
-        "at": [850, 560],
-        "k": "almendro",
-        "s": 0.7,
-        "_": "los almendros del frente de Calle 9 (sv-este-norte)"
-      },
-      {
-        "at": [850, 840],
-        "k": "palma",
-        "s": 0.85
-      },
-      {
-        "at": [860, 1010],
-        "k": "almendro",
-        "s": 0.7
-      },
-      {
-        "at": [330, 610],
-        "k": "almendro",
-        "s": 0.75,
-        "_": "los del costado de Calle 11, sobre el parqueo"
-      },
-      {
-        "at": [330, 960],
-        "k": "almendro",
-        "s": 0.7
+        "s": 0.6
       }
-    ]
+    ],
+    "garden": {
+      "_": "los jardines y el parqueo, en píxeles de la misma aérea (la aérea y las vistas de calle). Real: al este un césped de ~5 m entre la pared y la acera de Calle 9, con almendros; atrás (Calle 11) el parqueo de ~9 m con sus dos entradas desde la calle y la franja verde con árboles; al norte el jardín del árbol grande y el anexo; al sur el jardín de los almendros. Todo bordeado de maceteras de arcos",
+      "westParking": [288, 600, 398, 1300],
+      "c11Driveways": [
+        [600, 668],
+        [1232, 1300]
+      ],
+      "plaza": [785, 585, 858, 715],
+      "motoStrip": [790, 718, 858, 795],
+      "brightLawn": [650, 222, 780, 328],
+      "shrubsEast": {
+        "x": 795,
+        "y": [
+          [345, 575],
+          [725, 1130]
+        ],
+        "every": 42
+      },
+      "shrubsSouth": {
+        "y": 1250,
+        "x": [425, 800],
+        "every": 50
+      },
+      "shrubsNorth": [
+        [700, 300],
+        [760, 300],
+        [690, 250],
+        [350, 320]
+      ]
+    }
   },
   "cameras": {
     "sv-este-sur": {
@@ -215,6 +322,100 @@
       "heading": 0,
       "tilt": 95,
       "fov": 90
+    },
+    "sv-este-entrada-ala": {
+      "ll": [9.9767073, -84.836119],
+      "heading": 250,
+      "tilt": 98,
+      "fov": 90,
+      "image": "sv-este-entrada",
+      "_": "la misma vista de la entrada, medida sobre el pie del ALA NORTE, que está más cerca que la lámina",
+      "ground": {
+        "foot": [650, 410],
+        "marks": {
+          "wingSlabBottom": [650, 330],
+          "wingSlabTop": [650, 305]
+        }
+      }
     }
+  },
+  "aerial2": {
+    "image": "u20-aereo-2.jpg",
+    "_": "la segunda aérea (la manda el usuario; 1228 x 2700, norte arriba), más nítida en los techos. Registrada igual, contra las cuatro esquinas de la huella de OSM: la franja de la pérgola va adentro de la huella, como en la primera",
+    "osmCorners": [
+      [490, 797],
+      [930, 797],
+      [955, 1770],
+      [505, 1775]
+    ],
+    "pergola": [494, 797, 929, 850],
+    "pergolaPostEveryPx": 50,
+    "roofShadeNorth": [
+      [937, 858],
+      [945, 1140],
+      [703, 1148]
+    ],
+    "roofShadeSouth": [
+      [703, 1471],
+      [510, 1761],
+      [505, 1471]
+    ],
+    "lightwell": [623, 1165, 695, 1455],
+    "lightwellSlot": [640, 1210, 680, 1410],
+    "acSouth": {
+      "y": 1765,
+      "x": [540, 930],
+      "n": 8
+    },
+    "annexNorth": [485, 700, 663, 794],
+    "annexSouth": [500, 1777, 961, 1890],
+    "annexSouthWest": [500, 1890, 735, 1987],
+    "_annexSouthWest": "el cuerpo bajo del suroeste; Google marca ahí «Código Bech». Sin foto de su fachada no se le pinta rótulo",
+    "eastFacade": [
+      [940, 797],
+      [940, 1144],
+      [883, 1144],
+      [883, 1263],
+      [918, 1263],
+      [918, 1381],
+      [886, 1381],
+      [886, 1489],
+      [960, 1489],
+      [958, 1770]
+    ],
+    "_eastFacade": "LA FACHADA DE CALLE 9, de norte a sur, sobre el TRAZO DEL USUARIO (`u21-fachada-trazo.jpg`: su acercamiento de la aérea con cuadrícula de 100 px, calibrado con el pin de la Municipalidad, 0,54 px de aérea por px del trazo): el ala norte al frente (x 940); el retiro (883); el BLOQUE DE LA ENTRADA —el cuadro azul, x 883–953, y 1182–1263—, que sale hasta la línea del ala norte y cuyo frente es la lámina de piedra; un tramo a media hondura (918); uno más hondo (886); y el ala sur, que sale más que la norte (960)",
+    "entranceBlock": [883, 1182, 953, 1263]
+  },
+  "entrancePhoto": {
+    "image": "u18-c9-entrada.webp",
+    "_": "LA ENTRADA, en la foto de alta del usuario (2000 x 831). Las cajas son [x0, y0, x1, y1] en píxeles; la LÁMINA se toma en su canto izquierdo (arriba 215, abajo 465) y en el derecho (arriba 115, abajo 455), porque la foto la ve en escorzo. Todo lo de la lámina se pasa a FRACCIONES de su ancho y de su alto, y así va en su estampado",
+    "panel": {
+      "leftX": 620,
+      "rightX": 1050,
+      "leftY": [215, 465],
+      "rightY": [115, 455]
+    },
+    "emblem": [655, 310, 715, 390],
+    "_emblem": "el escudo: sólo su silueta en el gris de las letras, sin su dibujo",
+    "lettersTop": [725, 285, 995, 335],
+    "lettersBottom": [725, 315, 990, 370],
+    "glass": [680, 475, 1000, 590],
+    "columns": [
+      [655, 470, 680, 590],
+      [990, 470, 1005, 590]
+    ],
+    "celSouthUpper": [455, 320, 620, 425],
+    "celSouthLower": [505, 460, 645, 590],
+    "celSouthFar": [350, 320, 450, 370],
+    "celNorthUpper": [1055, 215, 1290, 345],
+    "celNorthLower": [1040, 460, 1120, 600],
+    "northSlab": [1080, 395, 1650, 445],
+    "northDoor": [1150, 495, 1270, 640],
+    "northWindows": [1310, 490, 1420, 615],
+    "acUnits": [
+      [1080, 380, 1140, 415],
+      [925, 560, 980, 595]
+    ],
+    "flag": [1340, 50, 1390, 190]
   }
 }

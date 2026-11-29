@@ -61,6 +61,12 @@ class HistoricRegistry(unittest.TestCase):
                 u0, v0, u1, v1 = d["rectM"]
                 self.assertTrue(0 <= u0 < u1 <= LU and 0 <= v0 < v1 <= LV, f"{P['id']}/{d['id']}: se sale del lote {LU} x {LV}")
             for mo in P.get("mouths", []):
+                if mo.get("edge"):
+                    # una boca en la calle de atrás: el borde de enfrente de la esquina del lote
+                    self.assertIn(mo["edge"], ("u1", "v1"), f"{P['id']}/{mo['id']}: `edge` es u1 o v1")
+                    span = LV if mo["edge"] == "u1" else LU
+                    self.assertTrue(0 <= mo["fromM"] < mo["toM"] <= span, f"{P['id']}/{mo['id']}: la boca se sale del borde del lote")
+                    continue
                 self.assertIn(mo["street"], (P["front"], P["side"]), f"{P['id']}/{mo['id']}: una boca va a una de las dos calles")
                 span = LU if mo["street"] == P["front"] else LV
                 self.assertTrue(0 <= mo["fromM"] < mo["toM"] <= span, f"{P['id']}/{mo['id']}: la boca se sale del frente del lote")
@@ -227,13 +233,20 @@ class HistoricOnOSM(unittest.TestCase):
         # dos cámaras distintas, la misma cornisa
         self.assertTrue(9.0 < self.muni.Z_PARAPET < 11.5, self.muni.Z_PARAPET)
 
-    def test_the_municipalidad_building_is_osm_at_full_size(self):
-        # la huella de OSM cabe a escala 1:1: la planta del cuerpo mide lo que mide la de OSM
+    def test_the_municipalidad_keeps_its_gardens_and_parking(self):
+        # el edificio es la huella de OSM encogida PAREJO (no se deforma) y deja los jardines y el parqueo de atrás
         P = self.muni
         w = ((P.NE[0] - P.NW[0]) ** 2 + (P.NE[1] - P.NW[1]) ** 2) ** 0.5
         d = ((P.SE[0] - P.NE[0]) ** 2 + (P.SE[1] - P.NE[1]) ** 2) ** 0.5
-        self.assertAlmostEqual(w, 26.8, delta=1.0)
-        self.assertAlmostEqual(d, 59.0, delta=1.0)
+        self.assertAlmostEqual(w / d, 26.8 / 59.0, delta=0.02, msg="la planta de OSM se deformó")
+        M = P.MEASURES
+        self.assertGreater(M["eastLawn"], 3.5, "el césped de Calle 9 desapareció")
+        self.assertGreater(M["southGarden"], 4.5, "el jardín del sur desapareció")   # ~8 m reales, al 80 % de la cuadra
+        self.assertLess(abs(M["northGarden"]), 0.6, "el anexo del norte tiene que llegar a la acera de Avenida Centenario")
+        self.assertGreater(M["parking"], 6.0, "el parqueo de atrás no deja pasar un carro")
+        mouths = self.place("municipalidad")["mouths"]
+        self.assertEqual(sorted(m["id"] for m in mouths), ["entradaNorte", "entradaSur"])
+        self.assertTrue(all(m["edge"] == "u1" and m["street"] == "Calle 11" for m in mouths))
 
     def test_the_clinic_fits_its_lot(self):
         self.assertTrue(0.8 < self.sr.FIT.su < 1.0 and 0.8 < self.sr.FIT.sv < 1.0, (self.sr.FIT.su, self.sr.FIT.sv))

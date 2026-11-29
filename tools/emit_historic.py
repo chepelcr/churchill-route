@@ -260,6 +260,16 @@ def mouth_pts(world, F, P, mo):
     """la boca: de la línea del lote, a través de la acera, hasta un poco dentro del asfalto"""
     reach = (world.acera + 2 * world.cell) / world.ppm          # metros hacia afuera del lote
     a, b = mo["fromM"], mo["toM"]
+    # UNA BOCA EN LA CALLE DE ATRÁS (`edge`: "u1" o "v1"): el borde de enfrente del lote, el que no es de su
+    # esquina. El parqueo de la Municipalidad entra desde Calle 11, que no es ni `front` ni `side`
+    LU, LV = P["lotM"]
+    # `inM`: la boca arranca este tanto ADENTRO del borde del lote —donde termina el piso manejable—, para una calle
+    # que no corre paralela al lote (Calle 11 se abre de 28 a 35 m: en la punta angosta la acera empieza antes)
+    i_ = mo.get("inM", 0.0)
+    if mo.get("edge") == "u1":
+        return lot_pts(world, F, LU - i_ - 0.5, a, LU + reach, b)
+    if mo.get("edge") == "v1":
+        return lot_pts(world, F, a, LV - i_ - 0.5, b, LV + reach)
     if mo["street"] == P["front"]:
         return lot_pts(world, F, a, -reach, b, 0.5)
     if mo["street"] == P["side"]:
@@ -440,7 +450,11 @@ def main():
             # tiene que LLEGAR: del medio de la boca, hacia la calle, todo transitable hasta el asfalto
             a, b = mo["fromM"], mo["toM"]
             m = (a + b) / 2
-            if mo["street"] == P["front"]:
+            if mo.get("edge") == "u1":
+                sx, sy, dx, dy = P["lotM"][0] - mo.get("inM", 0.0) - 0.4, m, 1.0, 0.0
+            elif mo.get("edge") == "v1":
+                sx, sy, dx, dy = m, P["lotM"][1] - mo.get("inM", 0.0) - 0.4, 0.0, 1.0
+            elif mo["street"] == P["front"]:
                 sx, sy, dx, dy = m, 0.4, 0.0, -1.0
             else:
                 sx, sy, dx, dy = 0.4, m, -1.0, 0.0

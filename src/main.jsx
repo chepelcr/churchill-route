@@ -1,3 +1,4 @@
+import "./render/lowCamera.js";   // primero: `?camaraBaja=` baja el pinhole antes de que lo copie ningún pintor
 import React from "react";
 import ReactDOM from "react-dom/client";
 // Self-hosted fonts (bundled woff2 — the game works fully offline / in the APK)

@@ -2057,6 +2057,13 @@ corrida anterior antes de estampar. Corre AL FINAL de `world:build`, después de
   Municipalidad no bajaba de 38 px porque su esquina está detrás del anexo.
 * **UNA CUADRA DE VARIOS EDIFICIOS VA EN UN SOLO LOTE** cuando las costuras de varios lotes cortarían edificios:
   la propiedad real se lleva al lote con `GameFit` (una afín por ejes, cada cosa en su sitio, encogida lo justo).
+* **LA HUELLA A ESCALA 1:1 SE COME LA CUADRA.** La de la Municipalidad cabía entera en su lote del juego, y por
+  eso mismo no quedaban jardines a los lados ni el parqueo de atrás, que son la mitad de lo que se ve de esa
+  cuadra. Los jardines van con la afín de la cuadra y el edificio con una semejanza (`BS`, pareja, para no
+  deformarlo); el ancho se reparte como lo muestra la aérea, no como el anillo de OSM. Una boca puede dar a la
+  calle de ATRÁS del lote (`edge: "u1"`/`"v1"`).
+* **UN ÁRBOL CON EL PIE SOBRE OTRO CUERPO NO SE PLANTA** (`flora.js → buildingFit`), y un arbusto del `low` es
+  un cuerpo: los almendros de Calle 9 desaparecían sobre la fila de arbustos de la fachada.
 * **`capText` SÓLO SOBRE UNA TAPA PLANA**: sobre un techo de faldones el techo se pinta encima y lo tapa. El
   nombre va en la fachada (`decal`).
 * **UN GENERADOR DE ASSET CONSTRUYE SU RUTA SIN `ROOT`** (`os.path.dirname(os.path.dirname(__file__))`), como

@@ -121,11 +121,17 @@ function capPath(T, z) {
 const decalOf = (T) => VARS && (T.decal.key ? VARS[`_decal_${T.decal.key}`] : VARS._decal);
 function paintDecal(T, i, lo, hi, lit) {
   const D = decalOf(T), [bx, by, bw, bh] = D.box, pts = T.pts, j = (i + 2) % pts.length;
-  const ex = pts[j] - pts[i], ey = pts[j + 1] - pts[i + 1];
+  let ex = pts[j] - pts[i], ey = pts[j + 1] - pts[i + 1];
   const hx = hi[0] - lo[0], hy = hi[1] - lo[1];
   if (Math.hypot(hx, hy) < M.decalMinPx) return;
+  // EL CARTEL SE LEE DE IZQUIERDA A DERECHA MIRANDO LA CARA DESDE AFUERA, y eso no depende del sentido en que se
+  // recorre la huella: la pared se ve tendida, del pie (`lo`) a la tapa (`hi`), y el ancho del cartel tiene que
+  // girar hacia el pie como el x de un texto gira hacia su y. Si no, se arranca de la otra punta. Bajando la
+  // cámara (`?camaraBaja=`) el nombre de la Municipalidad salía en espejo
+  let x0 = pts[i], y0 = pts[i + 1];
+  if (ex * (-hy) - ey * (-hx) < 0) { x0 = pts[j]; y0 = pts[j + 1]; ex = -ex; ey = -ey; }
   const m = M.decalMargin;   // el cartel no toca las esquinas ni el zócalo
-  const ox = pts[i] + ex * m + lo[0] + hx * (1 - m), oy = pts[i + 1] + ey * m + lo[1] + hy * (1 - m);
+  const ox = x0 + ex * m + lo[0] + hx * (1 - m), oy = y0 + ey * m + lo[1] + hy * (1 - m);
   const ux = ex * (1 - 2 * m) / bw, uy = ey * (1 - 2 * m) / bw;            // una unidad del cartel a lo ancho
   const vx = -hx * (1 - 2 * m) / bh, vy = -hy * (1 - 2 * m) / bh;          // …y a lo alto (+y del cartel = hacia el pie)
   ctx.save();

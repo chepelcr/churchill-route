@@ -539,6 +539,15 @@ function paintOwnGround(P, G) {
     const [u0, v0, u1, v1] = G.rectM;
     ctx.fillRect(u0 * ppm, v0 * ppm, (u1 - u0) * ppm, (v1 - v0) * ppm);
   }
+  // `extra`: LO DEL PISO QUE TIENE QUE IR BAJO LAS ACERAS Y BAJO EL EDIFICIO —un camino de ladrillo, un parqueo—,
+  // cada uno con su tinta. En `low` se pintaba después de la acera (o la pisaba o había que dejarle un hilo de
+  // césped) y después de la orilla del techo que la perspectiva corre sobre él
+  for (const X of G.extra || []) {
+    ctx.fillStyle = MATERIALS.centro.inks[X.ink] || MATERIALS.centro.missing;
+    ctx.beginPath();
+    X.polyM.forEach(([u, v], k) => (k ? ctx.lineTo(u * ppm, v * ppm) : ctx.moveTo(u * ppm, v * ppm)));
+    ctx.fill();
+  }
   ctx.restore();
 }
 

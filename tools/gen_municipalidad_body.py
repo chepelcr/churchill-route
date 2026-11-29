@@ -625,18 +625,19 @@ wu = west_at(avg(sv0, sv1))
 WALL_W = lambda v: west_at(v) + 0.3                 # el andén al pie de la pared
 # arranca donde ya cabe un carro: Calle 11 se angosta hacia Avenida 2
 PK_V0 = r2(_vpk)
-PK_V1 = r2(min(NW[1], an[1]) - 0.8)                 # hasta el anexo de bombas del norte
+PK_V1 = r2(north_v(NW[0]) - PERG_D - 1.2)         # hasta antes de la pérgola: más al norte se montaba en la esquina del edificio
 lot_pts = [(WALL_W(PK_V0), PK_V0), (kerb11(PK_V0), PK_V0), (kerb11(PK_V1), PK_V1), (WALL_W(PK_V1), PK_V1)]
 low = []
-low.append({"_": "EL PARQUEO DE ATRÁS (la aérea, sv-oeste-norte): asfalto entre la pared oeste y la acera de Calle 11, que sigue a la calle en su inclinación; lo que se maneja (`drive`, bulevar)",
-            "poly": poly_of(lot_pts), "z": [0, 0.025], "wall": "muAsphalt", "cap": "muAsphalt", "noShadow": True})
+ground_extra = []      # lo del piso que va bajo las aceras y bajo el edificio (`ground.extra`, `streets.js → paintOwnGround`)
+ground_extra.append({"_": "EL PARQUEO DE ATRÁS (la aérea, sv-oeste-norte): asfalto entre la pared oeste y la acera de Calle 11, metido bajo la acera; lo que se maneja (`drive`, bulevar)",
+                     "polyM": poly_of([(WALL_W(PK_V0) - 0.3, PK_V0), (kerb11(PK_V0) + 1.0, PK_V0), (kerb11(PK_V1) + 1.0, PK_V1), (WALL_W(PK_V1) - 0.3, PK_V1)]), "ink": "muAsphalt"})
 # LAS DOS ENTRADAS VAN EN LAS DOS PUNTAS DEL PARQUEO (la aérea: un corte del cordón en cada punta), cada una de un
 # carril, y los cajones parejos entre ellas, contra la pared: se entra por una punta, se recorre el pasillo y se sale
 # por la otra
 WAY_W = 6.0
 ways = [(PK_V0, r2(PK_V0 + WAY_W)), (r2(PK_V1 - WAY_W), PK_V1)]
 for k, (a_, b_) in enumerate(ways):
-    low.append({**({"_": "las dos entradas del parqueo, en sus dos puntas, por la acera de Calle 11 (la acera se abre: `mouths`)"} if k == 0 else {}),
+    low.append({**({"_": "las dos entradas del parqueo: el corte del cordón, sobre la acera de Calle 11 hasta la calzada"} if k == 0 else {}),
                 "poly": poly_of([(kerb11(a_) - 0.3, a_), (kerb11(a_) + ACERA + 0.4, a_), (kerb11(b_) + ACERA + 0.4, b_), (kerb11(b_) - 0.3, b_)]),
                 "z": [0, 0.026], "wall": "muAsphalt", "cap": "muAsphalt", "noShadow": True})
 STALL_D = 4.6
@@ -670,18 +671,18 @@ for a_, b_ in ways:
 # el camino cubre TODO el ancho del tramo bajo el techito (un poco más, para que nada de la entrada quede sobre el
 # césped) y va de la fachada al borde de la acera, sin meterse en ella
 PZ0, PZ1 = r2(min(_FT[1], _FB[1]) - 0.3), r2(max(_FT[1], _FB[1]) + 0.3)
-low.append({"_": "el camino de ladrillo de la entrada: todo el ancho del tramo bajo el techito, de la fachada a la acera (el trazo del usuario)",
-            "poly": quad(0.5, PZ0, _FT[0] + 0.1, PZ1), "z": [0, 0.03], "wall": "muBrick", "cap": "muBrick", "noShadow": True})
+ground_extra.append({"_": "el camino de ladrillo de la entrada: todo el ancho del tramo bajo el techito, de la acera a la fachada (el trazo del usuario); bajo la acera y bajo la fachada, así llega justo a las dos",
+                     "polyM": quad(-1.0, PZ0, _FT[0] + 0.6, PZ1), "ink": "muBrick"})
 # EL DESVÍO AL ANEXO: corto y angosto, pegado a su frente
 BR_U0 = r2(ue - 1.6)
 BR_V1 = r2(avg(REC_V0, REC_V1) + 0.4)
-low.append({"_": "…y su desvío corto al anexo de la entrada, pegado a su frente",
-            "poly": quad(BR_U0, PZ1 - 0.1, ue + 0.1, BR_V1), "z": [0, 0.03], "wall": "muBrick", "cap": "muBrick", "noShadow": True})
+ground_extra.append({"_": "…y su desvío corto al anexo de la entrada, pegado a su frente",
+                     "polyM": quad(BR_U0, PZ1 - 0.1, ue + 0.4, BR_V1), "ink": "muBrick"})
 MOTO0 = PZ0
 PZ1_PATH = PZ1
 PZ1 = r2(max(PZ1, BR_V1))
 bl = rect_of(ag, G["brightLawn"])
-low.append({"_": "el césped claro del jardín del norte (la aérea)", "poly": quad(*bl), "z": [0, 0.02], "wall": "muLawnBright", "cap": "muLawnBright", "noShadow": True})
+# (el cuadro de césped claro del jardín norte se quitó: con el edificio a su tamaño real caía sobre el techo)
 
 
 def planters(p0, p1, first=False, every=3.0, length=1.5):
@@ -707,8 +708,8 @@ def planters(p0, p1, first=False, every=3.0, length=1.5):
 
 
 # LAS BANCAS BORDEAN EL CAMINO: al sur, de la acera a la fachada; al norte, de la acera hasta el desvío, y ahí doblan
-planters((0.6, PZ0 - 0.35), (_FT[0] - 0.1, PZ0 - 0.35), True, every=2.6)
-planters((0.6, PZ1_PATH + 0.35), (BR_U0 - 0.35, PZ1_PATH + 0.35), every=2.6)
+planters((0.4, PZ0 - 0.35), (_FT[0] - 0.1, PZ0 - 0.35), True, every=2.6)
+planters((0.4, PZ1_PATH + 0.35), (BR_U0 - 0.35, PZ1_PATH + 0.35), every=2.6)
 planters((BR_U0 - 0.35, PZ1_PATH + 0.35), (BR_U0 - 0.35, BR_V1), every=2.6)
 # …y LOS JARDINES: el césped de Calle 9, el jardín del sur sobre Avenida 2 y el del norte sobre Avenida Centenario
 planters((0.7, 2.5), (0.7, MOTO0 - 1.2))
@@ -717,21 +718,26 @@ planters((2.5, 0.7), (WALL_W(0.7) + 0.5, 0.7))
 planters((2.5, _kerb_n - 0.7), (an[0] - 1.0, _kerb_n - 0.7))
 
 # los arbustos al pie de las fachadas (sv-este-sur, sv-sur): verdes, con ixoras en flor de vez en cuando
+# LOS ARBUSTOS VAN EN EL CUERPO DEL EDIFICIO, no en `low`: el cuerpo se ordena por altura y quedan detrás de sus paredes;
+# en la capa del piso se pintaban después del edificio y la perspectiva los ponía sobre la orilla del techo
 k = 0
 v = SE[1] + 1.5
 while v < NE[1] - 1.0:
     if not (MOTO0 - 0.6 < v < max(PZ1, REC_V1) + 0.8):       # ni en el camino ni delante del anexo de la entrada
-        low.append({**({"_": "los arbustos al pie de las fachadas: verdes, con ixoras rojas de a ratos (sv-este-sur, sv-sur)"} if k == 0 else {}),
+        tiers.append({**({"_": "los arbustos al pie de las fachadas: verdes, con ixoras rojas de a ratos (sv-este-sur, sv-sur)"} if k == 0 else {}),
                     "disc": 0.55, "n": 8, "at": B(east_at(v) - 0.95, v), "z": [0, 0.8], "wall": "muShrub", "cap": "muIxora" if k % 3 == 1 else "muShrubTop"})
         k += 1
     v += 2.6
 u = SE[0] + 1.2
 while u < SW[0] - 6.0:
-    low.append({"disc": 0.55, "n": 8, "at": B(u, SOUTH_FACE - 0.95), "z": [0, 0.8], "wall": "muShrub", "cap": "muIxora" if k % 3 == 1 else "muShrubTop"})
+    tiers.append({"disc": 0.55, "n": 8, "at": B(u, SOUTH_FACE - 0.95), "z": [0, 0.8], "wall": "muShrub", "cap": "muIxora" if k % 3 == 1 else "muShrubTop"})
     k += 1
     u += 2.6
 for px in G["shrubsNorth"]:
-    low.append({"disc": 0.9, "n": 9, "at": B(*ag(*px)), "z": [0, 1.0], "wall": "muShrub", "cap": "muShrubTop"})
+    su, sv = ag(*px)
+    if sv < max(NW[1], NE[1]) + 0.8 or (an[0] - 0.8 < su < an[2] + 0.8 and sv < an[3] + 0.8):
+        continue                                    # ninguno sobre el edificio ni sobre la casa de bombas
+    tiers.append({"disc": 0.9, "n": 9, "at": B(su, sv), "z": [0, 1.0], "wall": "muShrub", "cap": "muShrubTop"})
 
 
 def tree_at(px):
@@ -770,7 +776,7 @@ body = {
     "perspective": True,
     "tiers": tiers, "low": low, "under": under, "placeM": [0, 0],
     "trees": [{"atM": B(*tree_at(t["at"])), "k": t["k"], "s": t["s"], **({"_": t["_"]} if "_" in t else {})} for t in AE["trees"]],
-    "ground": {"polyM": poly_of(grown(GQ, 1.2)), "ink": "muLawn",
+    "ground": {"polyM": poly_of(grown(GQ, 1.2)), "ink": "muLawn", "extra": ground_extra,
                "_": "EL PISO ES LA CUADRA ENTERA, el cuadrilátero de sus cuatro cordones crecido bajo las aceras (como el de la ACON): sin la cuña de tierra que dejaba el lote rectangular contra Calle 11"},
 }
 

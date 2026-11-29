@@ -396,6 +396,15 @@ def Vy(y):
     return ab2(700, y)[1]
 
 
+def north_v(u):
+    """la v del borde norte del edificio (la arista NE→NW de OSM) a la altura `u`"""
+    return NE[1] + (NW[1] - NE[1]) * (u - NE[0]) / (NW[0] - NE[0])
+
+
+#: LA PÉRGOLA SE APOYA EN EL BORDE NORTE DEL EDIFICIO, de pared a pared; su fondo es el de la aérea (797 → 850 px)
+PERG_D = r2(abs(Vy(797) - Vy(850)))
+
+
 def X(x, y, z):
     """un punto del calco del techo → el cuerpo. LAS ORILLAS SE APOYAN EN LAS PAREDES DEL EDIFICIO: una x del borde oeste
     del calco va a la pared oeste (OSM) y una del borde este a la fachada escalonada a esa altura; calcadas sobre la
@@ -407,6 +416,9 @@ def X(x, y, z):
         u = east_at(v)
     else:
         u = ab2(x, y)[0]
+    if y <= 852:                                    # la orilla norte del techo: el borde de adentro de la pérgola
+        v = north_v(u) - PERG_D
+        u = west_at(v) if x <= 515 else (east_at(v) if x >= 930 else u)
     return [*B(u, v), r2(z)]
 
 
@@ -424,63 +436,68 @@ tiers.append(facet([(490, 850, RIM), (940, 850, RIM), (700, 1144, FOLD), (490, 1
                    "EL TRAMO NORTE: el agua del oeste, del borde alto al pliegue en diagonal (roofLines: «tramo norte: pliegue en diagonal»)"))
 tiers.append(facet([(940, 850, RIM), (940, 1143, RIM), (700, 1144, FOLD)], "…y el agua del este"))
 # el tramo del MEDIO: llano; afuera de los dos escalones el techo va un poco más alto
-for xa, xb, note in ((490, 560, "el tramo del medio: el escalón del oeste (roofLines: «tramo medio: escalón oeste»)"), (705, 880, "…y el del este")):
+for xa, xb, note in ((490, 560, "el tramo del medio: el escalón del oeste (roofLines: «tramo medio: escalón oeste»)"), (705, 815, "…y el del este, hasta la punta de atrás del techito de la entrada")):
     va, vb = Vy(1455), Vy(1150)
     ua = west_at((va + vb) / 2) if xa <= 515 else ab2(xa, 1300)[0]
     ub = ab2(xb, 1300)[0]
     tiers.append({"_": note, "poly": quad(ub, va, ua, vb), "z": [P0, r2(P0 + 0.25)], "wall": "muRoofShade", "cap": "muRoof", "noShadow": True})
-# el tramo SUR, ELEVADO: una losa sobre apoyos con la MISMA planta que el ala sur del edificio (su fachada escalonada
-# incluida), el vuelo en sombra debajo, y sus dos aguas con el pliegue
-S_GAP = 1.2
-SZ = r2(P0 + S_GAP)
+# el tramo SUR: A LA MISMA ALTURA QUE EL NORTE (lo corrigió el usuario: lo elevado es el rectángulo de más al sur, no
+# este), con su pliegue de la esquina del tragaluz a la esquina suroeste; el nombre va en su agua grande
 vS0, vS1 = Vy(1455), SW[1]
 south_pts = [(east_at(vS0 + 0.01), vS0)] + [p for p in EF if vS1 - 0.01 <= p[1] <= vS0 - 0.01] + [SW, (west_at(vS0), vS0)]
-south_pts = sorted(set(south_pts), key=lambda p: 0) if False else south_pts
-tiers.append({"_": f"EL TRAMO SUR, MÁS ALTO que el techo de los dos pisos: una losa sobre apoyos a {SZ} m con la planta del ala sur, el vuelo en sombra (las rayitas negras de la aérea)",
-              "poly": poly_of(south_pts), "z": [SZ, r2(SZ + 0.18)], "wall": "muRoofEdge", "cap": "muRoof"})
-k = 0
-for a_, b_ in zip(south_pts, south_pts[1:] + south_pts[:1]):
-    L = math.hypot(b_[0] - a_[0], b_[1] - a_[1])
-    n = max(1, int(L / 2.8))
-    for t in range(n):
-        u, v = a_[0] + (b_[0] - a_[0]) * t / n, a_[1] + (b_[1] - a_[1]) * t / n
-        tiers.append({**({"_": "los apoyos de la losa del tramo sur, a lo largo de sus bordes"} if k == 0 else {}),
-                      "box": [0.22, 0.22], "at": B(u, v), "z": [P0, SZ], "wall": "muPergolaPost", "cap": "muPergolaPost"})
-        k += 1
-SR, SF = SZ + 0.18 + 0.4, SZ + 0.18 + 0.05
 fold_n, fold_s = (ab2(700, 1458)[0], vS0), (west_at(vS1), vS1)
-west_s = [(west_at(vS0), vS0, SR), (fold_n[0], vS0, SF), (fold_s[0], vS1, SF)]
-east_s = [(fold_n[0], vS0, SF)] + [(u, v, SR) for (u, v) in south_pts[:-2]] + [(fold_s[0], vS1, SF)]
-tiers.append({"_": "el agua del oeste del tramo sur, hasta su pliegue (roofLines: «tramo sur: pliegue en diagonal»)",
+west_s = [(west_at(vS0), vS0, RIM), (fold_n[0], vS0, FOLD), (fold_s[0], vS1, FOLD)]
+east_s = [(fold_n[0], vS0, FOLD)] + [(u, v, RIM) for (u, v) in south_pts[:-2]] + [(fold_s[0], vS1, FOLD)]
+tiers.append({"_": "EL TRAMO SUR: el agua del oeste, hasta su pliegue (roofLines: «tramo sur: pliegue en diagonal»), a la altura del techo norte",
               "facet": [at_wall(p) for p in west_s], "ink": "muRoof", "ink2": "muRoofShade"})
 _cu = avg(fold_n[0], east_at(vS1 + 1))
 tiers.append({"_": "…y el agua grande, con el nombre", "facet": [at_wall(p) for p in east_s], "ink": "muRoof", "ink2": "muRoofShade",
               "capText": {"lines": ["MUNICIPALIDAD", "DE PUNTARENAS"], "atM": B(_cu + 1.2, avg(vS0, vS1) - 1.0), "heightM": 1.15,
-                          "maxWM": r2(0.42 * abs(west_at(vS1) - east_at(vS1 + 1))), "ink": "muRoofText", "rotDeg": 180, "zM": r2((SR + SF) / 2 + 0.1)}})
-# EL TECHITO DE LA ENTRADA (roofLines: el triángulo de adelante, el de atrás y la cumbrera): aleros a la altura del pretil
-FT, FB, A_, C_, BT, BB = (916, 1264), (916, 1372), (870, 1318), (823, 1318), (883, 1263), (886, 1381)
-ZR = r2(P0 + 1.3)
-tiers.append(facet([(*FT, P0), (*FB, P0), (*A_, ZR)], "EL TECHITO DE LA ENTRADA: el triángulo de adelante, entre las dos esquinas de la fachada"))
-tiers.append(facet([(*FT, P0), (*A_, ZR), (*C_, ZR), (*BT, P0)], "…el faldón del norte, de la cumbrera a las esquinas de adelante y de atrás (en sombra en la aérea)"))
-tiers.append(facet([(*FB, P0), (*BB, P0), (*C_, ZR), (*A_, ZR)], "…y el del sur"))
+                          "maxWM": r2(0.42 * abs(west_at(vS1) - east_at(vS1 + 1))), "ink": "muRoofText", "rotDeg": 180,
+                          "zM": r2((RIM + FOLD) / 2)}})
+# EL TECHITO DE LA ENTRADA (roofLines: el triángulo de adelante, el de atrás y la cumbrera). SUS ESQUINAS SON LAS DE LA
+# FACHADA: las de adelante, las dos puntas del tramo de Calle 9 entre el anexo y el escalón del sur (la fachada escalonada,
+# `EF`); las de atrás, la esquina del anexo y la del escalón. Las dos puntas, al centro de ese tramo, a la misma altura.
+# Va SOBRE el techo del medio —aleros sobre el escalón, cumbrera arriba— y se pinta después de él
+_FT, _FB = EF[4], EF[5]                              # (918, 1263) y (918, 1381): el frente del tramo
+_BT, _BB = EF[3], EF[6]                              # (883, 1263) y (886, 1381): las esquinas de atrás
+_vc = (_FT[1] + _FB[1]) / 2
+_depth = abs(ab2(870, 1322)[0] - ab2(918, 1322)[0])  # del frente a la punta de adelante (la aérea)
+_back = abs(ab2(823, 1322)[0] - ab2(918, 1322)[0])   # …y a la de atrás
+_A = (_FT[0] + _depth, _vc)
+_C = (_FT[0] + _back, _vc)
+EAVE_E, ZR = r2(P0 + 0.3), r2(P0 + 1.5)
+for pts, note in (([(*_FT, EAVE_E), (*_FB, EAVE_E), (*_A, ZR)], "EL TECHITO DE LA ENTRADA: el triángulo de adelante, entre las dos esquinas del tramo de la fachada"),
+                  ([(*_FT, EAVE_E), (*_A, ZR), (*_C, ZR), (*_BT, EAVE_E)], "…el faldón del norte, de la cumbrera a las esquinas de adelante y de atrás (en sombra en la aérea)"),
+                  ([(*_FB, EAVE_E), (*_BB, EAVE_E), (*_C, ZR), (*_A, ZR)], "…y el del sur")):
+    tiers.append({"_": note, "facet": [at_wall(p) for p in pts], "ink": "muRoof", "ink2": "muRoofShade", "sortM": r2(ZR + 0.1)})
 
 lw = rect_of(ab2, A2["lightwell"])
 tiers.append({"_": "el tragaluz del medio del techo (la segunda aérea: la caja larga entre los dos paños)",
               "poly": quad(*lw), "z": [r2(Z_PARAPET - 0.2), r2(Z_PARAPET + 0.9)], "wall": "muWall", "cap": "muRoofLight", "bands": [[0.3, 0.85, "muGlass"]]})
 sl = rect_of(ab2, A2["lightwellSlot"])
 tiers.append({"poly": quad(*sl), "z": [r2(Z_PARAPET + 0.9), r2(Z_PARAPET + 0.95)], "wall": "muGlass", "cap": "muGlass", "noShadow": True})
-pg = rect_of(ab2, A2["pergola"])
+# LA PÉRGOLA (la segunda aérea): postes blancos y vigas de madera en el borde norte, APOYADA EN ÉL de pared a pared
+_pu0, _pu1 = east_at(north_v(east_at(NE[1] - 1)) - 1), west_at(north_v(NW[0]) - 1)
+
+
+def perg(u, dv):
+    return (u, north_v(u) - dv)
+
+
 n_post = max(4, int((A2["pergola"][2] - A2["pergola"][0]) / A2["pergolaPostEveryPx"]))
 for i in range(n_post + 1):
-    u = pg[0] + (pg[2] - pg[0]) * i / n_post
-    tiers.append({**({"_": "LA PÉRGOLA DEL BORDE NORTE (la segunda aérea): postes blancos y vigas de madera a lo largo de toda la cornisa"} if i == 0 else {}),
-                  "box": [0.3, 0.3], "at": B(u, pg[3] - 0.3), "z": [Z_PARAPET, r2(Z_PARAPET + 1.0)], "wall": "muPergolaPost", "cap": "muPergolaPost"})
-for (va, vb) in ((pg[3] - 0.45, pg[3] - 0.15), (pg[1] + 0.15, pg[1] + 0.45)):
-    tiers.append({"poly": quad(pg[0], va, pg[2], vb), "z": [r2(Z_PARAPET + 0.85), r2(Z_PARAPET + 1.05)], "wall": "muPergolaBeam", "cap": "muPergolaBeam"})
-for i in range(int((pg[2] - pg[0]) / 0.9)):
-    u = pg[0] + 0.45 + i * 0.9
-    tiers.append({"poly": quad(u - 0.07, pg[1] + 0.15, u + 0.07, pg[3] - 0.15), "z": [r2(Z_PARAPET + 1.05), r2(Z_PARAPET + 1.15)],
-                  "wall": "muPergolaBeam", "cap": "muPergolaBeam", "noShadow": True})
+    u = _pu0 + 0.25 + (_pu1 - _pu0 - 0.5) * i / n_post
+    for dv in (0.25, PERG_D - 0.25):
+        tiers.append({**({"_": "LA PÉRGOLA DEL BORDE NORTE (la segunda aérea): postes blancos y vigas de madera, de pared a pared"} if i == 0 and dv == 0.25 else {}),
+                      "box": [0.28, 0.28], "at": B(*perg(u, dv)), "z": [Z_PARAPET, r2(Z_PARAPET + 1.0)], "wall": "muPergolaPost", "cap": "muPergolaPost"})
+for dv0, dv1 in ((0.1, 0.4), (PERG_D - 0.4, PERG_D - 0.1)):
+    tiers.append({"poly": poly_of([perg(_pu0, dv0), perg(_pu1, dv0), perg(_pu1, dv1), perg(_pu0, dv1)]),
+                  "z": [r2(Z_PARAPET + 0.85), r2(Z_PARAPET + 1.05)], "wall": "muPergolaBeam", "cap": "muPergolaBeam"})
+for i in range(int((_pu1 - _pu0) / 0.9)):
+    u = _pu0 + 0.45 + i * 0.9
+    tiers.append({"poly": poly_of([perg(u - 0.07, 0.1), perg(u + 0.07, 0.1), perg(u + 0.07, PERG_D - 0.1), perg(u - 0.07, PERG_D - 0.1)]),
+                  "z": [r2(Z_PARAPET + 1.05), r2(Z_PARAPET + 1.15)], "wall": "muPergolaBeam", "cap": "muPergolaBeam", "noShadow": True})
 # las antenas
 for (u, v, h) in ((SE[0] + 4.0, avg(REC_V0, REC_V1) + 1.0, 6.5), (avg(NE[0], NW[0]) + 3, NE[1] - 12, 4.5)):
     tiers.append({"box": [0.3, 0.3], "at": B(u, v), "z": [Z_PARAPET, r2(Z_PARAPET + h)], "wall": "muMast", "cap": "muMast", "noShadow": True})
@@ -510,9 +527,19 @@ def south_edge(y):
 
 
 asw = rect_of(ab2, A2["annexSouth"])
-tiers.append({"_": f"LA PARTE SUR DEL MISMO EDIFICIO (la segunda aérea, sv-sur, sv-oeste-sur): no es otro edificio, es el mismo con el techo más bajo, a {Z_ANNEX_S} m; la misma pared, su zócalo y su cornisa ocre, y el techo blanco",
-              "poly": quad(asw[0], asw[1], asw[2], SE[1] + 0.2), "z": [0, Z_ANNEX_S], "wall": "muWall", "cap": "muRoof", "bands": [[0, 0.03, "muPlinth"], [0.82, 1, "muBand"]],
-              "openings": [{"edge": 0, "f": [0.55, 0.75], "z": [0.3, r2(Z_ANNEX_S - 0.9)], "ink": "muOchre"}]})
+# EL RECTÁNGULO ELEVADO (el usuario; las rayitas negras de la aérea son su sombra sobre el techo del tramo sur): el
+# mismo edificio, de pared a pared, con el techo MÁS ALTO que el de los dos pisos
+Z_HIGH = r2(Z_PARAPET + 1.7)
+_ra, _rb = asw[1], SW[1] + 0.05
+tiers.append({"_": f"EL RECTÁNGULO ELEVADO DEL SUR: el mismo edificio, de pared a pared, con su techo a {Z_HIGH} m —más alto que el de los dos pisos—, "
+                   "la misma pared, su zócalo y su cornisa ocre",
+              "poly": poly_of([(east_at(_ra + 0.01), _ra), (west_at(_ra), _ra), (west_at(_rb), _rb), (east_at(_rb - 0.01), _rb)]),
+              "z": [0, Z_HIGH], "wall": "muWall", "cap": "muRoof",
+              "bands": [[0, 0.03, "muPlinth"], [r2(Z_SLAB / Z_HIGH), r2((Z_SLAB + 0.35) / Z_HIGH), "muSlab"], [r2(Z_BAND / Z_HIGH), 1, "muBand"]],
+              "openings": [{"edge": 0, "f": [0.55, 0.75], "z": [0.3, r2(Z_SLAB - 0.4)], "ink": "muOchre"}]})
+tiers.append({"_": "su sombra sobre el techo del tramo sur, a lo largo de su borde norte (las rayitas negras de la aérea)",
+              "poly": quad(east_at(_rb + 0.8) + 0.2, _rb + 0.1, west_at(_rb + 0.8) - 0.2, _rb + 1.1),
+              "z": [r2(RIM + 0.03), r2(RIM + 0.05)], "wall": "muRoofGap", "cap": "muRoofGap", "noShadow": True})
 a2w = rect_of(ab2, A2["annexSouthWest"])
 tiers.append({"_": "…y su escalón más bajo del suroeste, el mismo edificio (la segunda aérea; ahí marca Google «Código Bech»: sin foto de su fachada, sin rótulo)",
               "poly": quad(a2w[0], a2w[1], a2w[2], asw[1] + 0.2), "z": [0, 3.6], "wall": "muWall", "cap": "muRoof", "bands": [[0, 0.04, "muPlinth"], [0.8, 1, "muBand"]],

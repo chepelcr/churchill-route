@@ -675,7 +675,7 @@ ground_extra.append({"_": "el camino de ladrillo de la entrada: todo el ancho de
                      "polyM": quad(-1.0, PZ0, _FT[0] + 0.6, PZ1), "ink": "muBrick"})
 # EL DESVÍO AL ANEXO: corto y angosto, pegado a su frente
 BR_U0 = r2(ue - 1.6)
-BR_V1 = r2(avg(REC_V0, REC_V1) + 0.4)
+BR_V1 = r2(REC_V1 - 0.3)                           # hasta el otro lado de la puerta del anexo: la cubre entera
 ground_extra.append({"_": "…y su desvío corto al anexo de la entrada, pegado a su frente",
                      "polyM": quad(BR_U0, PZ1 - 0.1, ue + 0.4, BR_V1), "ink": "muBrick"})
 MOTO0 = PZ0

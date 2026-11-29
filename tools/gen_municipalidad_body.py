@@ -537,8 +537,14 @@ for (u, v, h) in ((SE[0] + 4.0, avg(REC_V0, REC_V1) + 1.0, 6.5), (avg(NE[0], NW[
 # calle —al norte—, delante de su ventana. Es LA BANDERA DE LA CASA (`flag3d.js`, `materials.json → flags`), de tamaño
 # `civica`: ondea como las del muelle
 ANX_DOOR_V = r2(avg(REC_V0, ANX_V1) - 0.6)
-FLAGS = [{"_": "la bandera de Costa Rica en su mástil del jardín, a la derecha de la puerta del anexo (foto del usuario)",
-          "atM": B(r2(ue - 0.7), r2(ANX_DOOR_V + 1.3)), "country": "CR", "size": "civica"}]
+# el mástil queda en el CÉSPED, metro y medio fuera del camino gris del anexo (que va de ANX_DOOR_V ± 0,8): a medio metro
+# su pie se leía sobre ese camino
+FLAG_V = r2(ANX_DOOR_V + 0.8 + 1.5)
+# …y hacia la calle, en el césped de delante: el paño (2,6 m) vuela al oeste, hacia el anexo, así que el mástil va a algo
+# más que el largo del paño de su frente (`ue`); a 0,7 m el paño entero quedaba sobre el techo del anexo
+FLAG_U = r2(ue - 2.9)
+FLAGS = [{"_": "la bandera de Costa Rica en su mástil del jardín, a la derecha de la puerta del anexo (foto del usuario), en el césped y fuera del camino del anexo",
+          "atM": B(FLAG_U, FLAG_V), "country": "CR", "size": "civica"}]
 
 # los anexos (la segunda aérea): la casa de bombas del norte, pegada a la pérgola, y los cuerpos bajos del sur
 # EL ANEXO DEL NORTE (sv-norte): la casa de bombas, un cuerpo bajo y más chico que el edificio, de concreto claro con sus

@@ -342,7 +342,15 @@ def gate_rec(world, F, P, g):
     if mo is None:
         raise SystemExit(f"[historic] {P['id']}/{g['id']}: el portón nombra la boca «{g['mouth']}», que no existe")
     a, b = mo["fromM"], mo["toM"]
-    if mo["street"] == P["front"]:
+    LU, LV = P["lotM"]
+    # en la calle de ATRÁS (`edge`) el portón se para donde arranca la boca —`inM` adentro del borde—, y adentro
+    # queda hacia el borde de enfrente: el portón de Avenida 2 de la Clínica
+    i_ = mo.get("inM", 0.0)
+    if mo.get("edge") == "u1":
+        (ax, ay), (bx, by), (ix, iy) = at(world, F, LU - i_, a), at(world, F, LU - i_, b), at(world, F, LU - i_ - 1, (a + b) / 2)
+    elif mo.get("edge") == "v1":
+        (ax, ay), (bx, by), (ix, iy) = at(world, F, a, LV - i_), at(world, F, b, LV - i_), at(world, F, (a + b) / 2, LV - i_ - 1)
+    elif mo["street"] == P["front"]:
         (ax, ay), (bx, by), (ix, iy) = at(world, F, a, 0), at(world, F, b, 0), at(world, F, (a + b) / 2, 1)
     else:
         (ax, ay), (bx, by), (ix, iy) = at(world, F, 0, a), at(world, F, 0, b), at(world, F, 1, (a + b) / 2)
@@ -492,7 +500,9 @@ def main():
                 T["dirty"] = True
             for kind in ("trees", "palms", "lamps"):
                 lst = t.get(kind) or []
-                kept = [o for o in lst if not (inside(o["x"], o["y"], lot) and world.cls(o["x"], o["y"]) in (LAND, BOULEVARD))]
+                # …y lo que quedó parado en una BOCA: un poste de luz en medio de la entrada del portón de Avenida 2
+                kept = [o for o in lst if not ((inside(o["x"], o["y"], lot) and world.cls(o["x"], o["y"]) in (LAND, BOULEVARD))
+                                               or any(inside(o["x"], o["y"], mp) for mp in mouths))]
                 if len(kept) != len(lst):
                     bump(f"{P['id']}: {kind} fuera", len(lst) - len(kept))
                     t[kind] = kept

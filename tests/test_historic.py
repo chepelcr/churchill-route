@@ -14,6 +14,7 @@ sin reconstruir, y un cuerpo de receta que escribe su generador desde su calco. 
 import importlib.util
 import json
 import os
+import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -279,19 +280,33 @@ class HistoricOnOSM(unittest.TestCase):
                 self.assertLess(inside, len(xs) / 2, "el pasillo del parqueo de la Clínica sigue en las calles del tile")
 
     def test_the_gate_stands_in_its_mouth(self):
+        """los dos portones de la Clínica —el de Calle 13 y el de Avenida 2— miden lo que su boca y dan a lo manejable"""
         P = self.place("sanrafael")
         rec = next(p for p in self.manifest["parcels"] if p["id"] == "hist_sanrafael")
         self.assertEqual([g["id"] for g in rec["gates"]], [g["id"] for g in P["gates"]])
-        g = rec["gates"][0]
-        self.assertIn(g["kind"], self.props["gates"], "el portón nombra un tipo que el registro no tiene")
-        mo = next(m for m in P["mouths"] if m["id"] == P["gates"][0]["mouth"])
-        x0, y0, x1, y1 = g["pts"]
-        span = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5 / self.manifest["meta"]["pxPerMeter"]
-        self.assertAlmostEqual(span, mo["toM"] - mo["fromM"], delta=0.2, msg="el portón no mide lo que mide su boca")
-        self.assertAlmostEqual(g["in"][0] ** 2 + g["in"][1] ** 2, 1.0, delta=1e-3)
-        # la boca cae sobre el primer tramo del pasillo: el portón da al parqueo
-        first = next(d for d in P["drive"] if d["id"] == "pasillo0")["rectM"]
-        self.assertTrue(first[0] <= mo["fromM"] and mo["toM"] <= first[2], "la boca del portón no da al pasillo del parqueo")
+        self.assertEqual(sorted(g["id"] for g in P["gates"]), ["av2", "c13"])
+        LU, LV = P["lotM"]
+        for g, spec in zip(rec["gates"], P["gates"]):
+            self.assertIn(g["kind"], self.props["gates"], "el portón nombra un tipo que el registro no tiene")
+            mo = next(m for m in P["mouths"] if m["id"] == spec["mouth"])
+            x0, y0, x1, y1 = g["pts"]
+            span = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5 / self.manifest["meta"]["pxPerMeter"]
+            self.assertAlmostEqual(span, mo["toM"] - mo["fromM"], delta=0.2, msg=f"{g['id']}: el portón no mide lo que mide su boca")
+            self.assertAlmostEqual(g["in"][0] ** 2 + g["in"][1] ** 2, 1.0, delta=1e-3)
+            # la boca cae sobre un tramo manejable que llega al borde del lote: el portón da al parqueo
+            if mo.get("edge") == "u1":
+                hit = [d for d in P["drive"] if d["rectM"][1] <= mo["fromM"] and mo["toM"] <= d["rectM"][3] and d["rectM"][2] >= LU - 0.01]
+            else:
+                hit = [d for d in P["drive"] if d["rectM"][0] <= mo["fromM"] and mo["toM"] <= d["rectM"][2] and d["rectM"][1] <= 0.01]
+            self.assertTrue(hit, f"la boca del portón {g['id']} no da a un tramo manejable")
+
+    def test_the_clinic_buildings_do_not_overlap(self):
+        """NADA SE MONTA SOBRE OTRA COSA: el generador se niega a escribir dos edificios que se pisen (los que se veían
+        «superpuestos»); esto lo vuelve a correr y comprueba que la receta escrita es la que sale"""
+        import subprocess
+        out = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "gen_sanrafael_body.py"), "--check"], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertNotIn("se pisan", out.stdout + out.stderr)
 
     def test_a_gate_kind_says_how_it_moves(self):
         for kind, K in self.props["gates"].items():

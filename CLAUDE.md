@@ -2068,9 +2068,14 @@ corrida anterior antes de estampar. Corre AL FINAL de `world:build`, después de
   nombre va en la fachada (`decal`).
 * **UN GENERADOR DE ASSET CONSTRUYE SU RUTA SIN `ROOT`** (`os.path.dirname(os.path.dirname(__file__))`), como
   el del Matadero: con `ROOT` `tests/test_game_root.py` lo cuenta como un cruce del builder hacia el juego.
+* **UN EDIFICIO NO SE PISA CON OTRO** (`gen_sanrafael_body.py → overlaps()`): cada huella se rasteriza sobre la aérea y el
+  generador no escribe dos que se monten; lo que se veía «superpuesto» en la Clínica eran pasillos y muros corriendo por
+  dentro de los pabellones. Los pasillos techados (`walk`) y el piso manejable se RECORTAN contra lo que ya está parado.
+  Una L con un solo techo es `lbody` (seis `facet`): con dos cajas con `roof` la cumbrera de una corre atravesada.
 * **EL PORTÓN NO SE ESTAMPA.** Abre a `openM` y cierra pasado `closeM` (el mismo radio de los dos lados),
   cerrado choca como una pared, y se dibuja exagerado porque desde arriba una lámina real es una raya.
-  `pnpm smoke:gate` contra `vite preview`.
+  Una boca en la calle de atrás (`edge`) también lleva portón (el de Avenida 2), y el emit quita el poste
+  que quede en una boca. `pnpm smoke:gate` contra `vite preview`, con el carro a lo largo de la boca: atravesado no cabe.
 
 ## EL TREN AL PUERTO — el segundo juego dentro del juego
 

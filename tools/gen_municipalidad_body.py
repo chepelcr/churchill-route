@@ -623,13 +623,19 @@ for a_, b_ in ways:
 # ── EL PISO ──────────────────────────────────────────────────────────────────────────────────────────────────
 # EL CAMINO DE LADRILLO VA AL CENTRO DE LA ENTRADA PRINCIPAL: del tramo de la fachada bajo el techito (`_FT`–`_FB`) a la
 # acera de Calle 9, de su mismo ancho; y una desviación corta al anexo, en su frente
-PZ0, PZ1 = r2(min(_FT[1], _FB[1]) + 0.4), r2(max(_FT[1], _FB[1]) - 0.4)
-low.append({"_": "el camino de ladrillo de la entrada, al centro del tramo bajo el techito, de la fachada a la acera (el trazo del usuario)",
-            "poly": quad(-0.8, PZ0, _FT[0] + 0.1, PZ1), "z": [0, 0.03], "wall": "muBrick", "cap": "muBrick", "noShadow": True})
-low.append({"_": "…y su desviación al anexo de la entrada",
-            "poly": quad(0.6, PZ1 - 0.1, ue + 0.1, r2(avg(REC_V0, REC_V1) + 0.6)), "z": [0, 0.03], "wall": "muBrick", "cap": "muBrick", "noShadow": True})
+# el camino cubre TODO el ancho del tramo bajo el techito (un poco más, para que nada de la entrada quede sobre el
+# césped) y va de la fachada al borde de la acera, sin meterse en ella
+PZ0, PZ1 = r2(min(_FT[1], _FB[1]) - 0.3), r2(max(_FT[1], _FB[1]) + 0.3)
+low.append({"_": "el camino de ladrillo de la entrada: todo el ancho del tramo bajo el techito, de la fachada a la acera (el trazo del usuario)",
+            "poly": quad(0.0, PZ0, _FT[0] + 0.1, PZ1), "z": [0, 0.03], "wall": "muBrick", "cap": "muBrick", "noShadow": True})
+# EL DESVÍO AL ANEXO: corto y angosto, pegado a su frente
+BR_U0 = r2(ue - 1.6)
+BR_V1 = r2(avg(REC_V0, REC_V1) + 0.4)
+low.append({"_": "…y su desvío corto al anexo de la entrada, pegado a su frente",
+            "poly": quad(BR_U0, PZ1 - 0.1, ue + 0.1, BR_V1), "z": [0, 0.03], "wall": "muBrick", "cap": "muBrick", "noShadow": True})
 MOTO0 = PZ0
-PZ1 = r2(max(PZ1, avg(REC_V0, REC_V1) + 0.6))
+PZ1_PATH = PZ1
+PZ1 = r2(max(PZ1, BR_V1))
 bl = rect_of(ag, G["brightLawn"])
 low.append({"_": "el césped claro del jardín del norte (la aérea)", "poly": quad(*bl), "z": [0, 0.02], "wall": "muLawnBright", "cap": "muLawnBright", "noShadow": True})
 
@@ -651,8 +657,11 @@ def planters(p0, p1, first=False):
     low.append(t)
 
 
-planters((0.3, PZ0 - 0.25), (ue - 0.6, PZ0 - 0.25), True)
-planters((0.3, PZ1 + 0.25), (ue - 0.6, PZ1 + 0.25))
+# LAS MACETERAS BORDEAN EL CAMINO: al sur, de la acera a la fachada; al norte, de la acera hasta el desvío, y ahí doblan
+# por su borde de afuera hasta donde termina
+planters((0.15, PZ0 - 0.25), (_FT[0] - 0.1, PZ0 - 0.25), True)
+planters((0.15, PZ1_PATH + 0.25), (BR_U0 - 0.25, PZ1_PATH + 0.25))
+planters((BR_U0 - 0.25, PZ1_PATH + 0.25), (BR_U0 - 0.25, BR_V1))
 
 # los arbustos al pie de las fachadas (sv-este-sur, sv-sur): verdes, con ixoras en flor de vez en cuando
 k = 0

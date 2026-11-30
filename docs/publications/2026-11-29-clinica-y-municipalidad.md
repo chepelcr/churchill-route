@@ -16,7 +16,7 @@ Al lado del Paseo de los Turistas llegó la Clínica San Rafael:
 🪨 el tramo de Calle 9 en adoquín hexagonal
 🚗 y tres portones que se abren solos cuando llegás
 
-Todo lo del video se grabó dentro del juego, recorriendo las dos cuadras. Las mapeamos con imágenes satelitales, vistas de calle y fotos de cerca de cada pasillo.
+Todo lo del video se grabó dentro del juego: en moto, rodeando la Muni hasta su parqueo y cruzando la clínica de portón en portón. Las mapeamos con imágenes satelitales, vistas de calle y fotos de cerca de cada pasillo.
 
 ¿Cuál de las dos reconociste primero? Contanos en los comentarios. 👇
 
@@ -27,6 +27,6 @@ Recorré el puerto en churchill.jcampos.dev (enlace en el perfil).
 
 ## La pieza
 
-- **Reel vertical** 1080 × 1920, 36 s, con la radio del juego: `trailer/publicaciones/clinica-municipalidad/Reel_Clinica_y_Municipalidad.mp4` (fuera de git, como el resto de `trailer/`), y en el sitio de publicaciones (`trailer/publicaciones/sitio/dist`, ficha `#post-reel-clinica-municipalidad`) con el texto para descargar.
+- **Reel vertical** 1080 × 1920, 42 s, con la pista techno del tráiler, dos tomas de la moto grabadas en el juego (`logs/drive-reel.mjs`): `trailer/publicaciones/clinica-municipalidad/Reel_Clinica_y_Municipalidad.mp4` (fuera de git, como el resto de `trailer/`), y en el sitio de publicaciones (`trailer/publicaciones/sitio/dist`, ficha `#post-reel-clinica-municipalidad`) con el texto para descargar.
 - **Procedencia**: once capturas del juego (`logs/live-shots-v.mjs`, sin HUD, de día y de noche) sobre la rama `feature/clinica-municipalidad`.
 - **Cómo se hizo**: el proyecto de Remotion del reel de El Cocal, copiado a `trailer/publicaciones/clinica-municipalidad/reel/` con sus capturas y textos; `npx remotion render src/index.jsx ClinicaMunicipalidad`.

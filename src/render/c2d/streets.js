@@ -549,11 +549,12 @@ function paintOwnGround(P, G) {
 // UNA SUPERFICIE DEL PISO DE UN LOTE, en metros de su marco (ya trasladado y girado): su tinta y, si lo pide
 // (`pavers: true`), el ADOQUÍN del lote (`ground.pavers`: tinta de la junta, `rowM` entre hiladas, `brickM` por
 // adoquín) — juntas a trabazón, recortadas al polígono, en UN solo trazo
-function paintGroundPoly(X, PV, ppm) {
+function paintGroundPoly(X, PV, ppm, HX) {
   ctx.fillStyle = MATERIALS.centro.inks[X.ink] || MATERIALS.centro.missing;
   const path = new Path2D();
   X.polyM.forEach(([u, v], k) => (k ? path.lineTo(u * ppm, v * ppm) : path.moveTo(u * ppm, v * ppm)));
   ctx.fill(path);
+  if (X.hex && HX) { paintHexJoints(X, HX, ppm, path); return; }
   if (!X.pavers || !PV) return;
   let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
   for (const [u, v] of X.polyM) { u0 = Math.min(u0, u); v0 = Math.min(v0, v); u1 = Math.max(u1, u); v1 = Math.max(v1, v); }
@@ -578,6 +579,32 @@ function paintGroundPoly(X, PV, ppm) {
   ctx.restore();
 }
 
+// EL ADOQUÍN HEXAGONAL (`hex: true` y `ground.hexPavers`: tinta de la junta, `sizeM` de radio, `jointM`): las juntas
+// de una retícula de hexágonos de punta, armadas UNA vez en el marco del lote (`X._hex`) y trazadas en un solo
+// `stroke` recortado al polígono —son mil hexágonos en una cuadra y rehacerlos cada cuadro no vale lo que cuesta—
+function paintHexJoints(X, HX, ppm, path) {
+  const r = HX.sizeM * ppm;
+  const m = ctx.getTransform(), zoom = Math.hypot(m.a, m.b) / (globalThis.devicePixelRatio || 1);
+  if (r * zoom < 2.5) return;                              // de lejos no se ven: no se trazan
+  if (!X._hex) {
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (const [u, v] of X.polyM) { u0 = Math.min(u0, u); v0 = Math.min(v0, v); u1 = Math.max(u1, u); v1 = Math.max(v1, v); }
+    const hp = new Path2D(), w = Math.sqrt(3) * r, h = 1.5 * r;
+    for (let row = 0, y = v0 * ppm - r; y <= v1 * ppm + r; y += h, row++) {
+      for (let x = u0 * ppm - w + (row % 2) * w / 2; x <= u1 * ppm + w; x += w) {
+        // tres aristas por hexágono: las otras tres las pone el vecino
+        hp.moveTo(x - w / 2, y - r / 2); hp.lineTo(x, y - r); hp.lineTo(x + w / 2, y - r / 2); hp.lineTo(x + w / 2, y + r / 2);
+      }
+    }
+    X._hex = hp;
+  }
+  ctx.save(); ctx.clip(path);
+  ctx.strokeStyle = MATERIALS.centro.inks[HX.joint] || MATERIALS.centro.missing;
+  ctx.lineWidth = Math.max(0.5, HX.jointM * ppm);
+  ctx.stroke(X._hex);
+  ctx.restore();
+}
+
 // LO QUE UN LOTE PINTA SOBRE SU ACERA (`bodies.<x>.ground.overAcera`): el adoquín de la acera de la Municipalidad.
 // Va después de la banda de la acera y antes del asfalto (`paintRoads → afterAcera`)
 function paintOwnOverAcera(view) {
@@ -589,6 +616,21 @@ function paintOwnOverAcera(view) {
     const F = parcelFrame(P);
     ctx.save(); ctx.translate(F.cx, F.cy); ctx.rotate(F.ang);
     for (const X of G.overAcera) paintGroundPoly(X, G.pavers, PX_PER_M);
+    ctx.restore();
+  }
+}
+
+// LO QUE UN LOTE PINTA SOBRE LA CALZADA (`bodies.<x>.ground.overRoad`): el adoquín hexagonal de Calle 9 frente a la
+// Clínica San Rafael. Va después del asfalto y de sus rayas (`paintRoads → afterRoads`)
+function paintOwnOverRoad(view) {
+  for (const P of W.PARCELS || []) {
+    const own = PROPS.parcels.byId?.[P.id], G = own && PROPS.bodies[own.body]?.ground;
+    if (!G?.overRoad) continue;
+    const B = P._paintBox || (P._paintBox = paintBox(P));
+    if (B.x1 + 120 < view.x0 || B.x0 - 120 > view.x1 || B.y1 + 120 < view.y0 || B.y0 - 120 > view.y1) continue;
+    const F = parcelFrame(P);
+    ctx.save(); ctx.translate(F.cx, F.cy); ctx.rotate(F.ang);
+    for (const X of G.overRoad) paintGroundPoly(X, G.pavers, PX_PER_M, G.hexPavers);
     ctx.restore();
   }
 }
@@ -655,6 +697,7 @@ function paintRoads(roads, view) {
     dashPathFor: dashPath,
     beforeAcera: () => paintParcels(view),
     afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); },
+    afterRoads: () => paintOwnOverRoad(view),
     depth: roadDepth(),
   });
 }

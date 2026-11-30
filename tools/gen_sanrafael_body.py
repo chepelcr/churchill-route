@@ -84,9 +84,38 @@ def _affine():
 AFF_U, AFF_V, AERIAL_RES = _affine()
 
 
-def aerial(px, py):
-    """un píxel de la aérea → metros del lote del juego"""
+def aerial_raw(px, py):
+    """un píxel de la aérea → metros del lote del juego, con la afín tal cual (el leve giro de la foto incluido)"""
     return FIT(float(AFF_U @ [px, py, 1]), float(AFF_V @ [px, py, 1]))
+
+
+# UNA SOLA RETÍCULA, A ESCUADRA CON EL LOTE: la fila de la aérea da `u` y la columna da `v`, cada una por su lado
+# (medidas al centro del lote). Con la afín tal cual, la foto viene girada unos décimos de grado: un pasillo de 85 m
+# derivaba casi un metro de una punta a la otra mientras los pabellones de sus dos lados ya iban a escuadra, y uno
+# quedaba pegado y el otro no. Así lo calcado en la misma fila cae en la misma `u`, por largo que sea
+AX_C, AY_C = 1055.0, 770.0
+
+
+def aerial(px, py):
+    """un píxel de la aérea → metros del lote del juego, en la retícula a escuadra"""
+    return aerial_raw(AX_C, py)[0], aerial_raw(px, AY_C)[1]
+
+
+_NS = T["walls"]["av2SetbackM"]
+
+
+def n_set(v):
+    """cuánto se mete el borde norte del lote en la acera de Avenida 2, en `v` (metros, interpolado)"""
+    f = max(0.0, min(1.0, v / LV))
+    for (fa, ma), (fb, mb) in zip(zip(_NS["at"], _NS["m"]), zip(_NS["at"][1:], _NS["m"][1:])):
+        if fa <= f <= fb:
+            return max(0.0, ma + (mb - ma) * (f - fa) / (fb - fa))
+    return max(0.0, _NS["m"][-1])
+
+
+def u_north(v, margin=0.5):
+    """lo más al norte que puede llegar algo en `v`: el borde de adentro de la acera de Avenida 2, menos un margen"""
+    return LU - n_set(v) - margin
 
 
 def aerial_box(r):
@@ -97,7 +126,14 @@ def aerial_box(r):
     eu, ev = se[0] - sw[0], se[1] - sw[1]
     w, d = math.hypot(du, dv), math.hypot(eu, ev)
     c = aerial((x0 + x1) / 2, (y0 + y1) / 2)
-    return c, w, d, math.degrees(math.atan2(dv, du))
+    # A ESCUADRA CON LA CUADRA, NO CON LA AÉREA: el giro de cada caja salía del calco (~1°) y el lote del juego es un
+    # paralelogramo (`sideSlope`, 1,3°). Cada edificio quedaba torcido distinto, y el brazo largo de la arcada se
+    # acercaba 2 m al muro del Paseo de una punta a la otra. Lo largo a lo largo de `u` corre con Calle 13/Calle 9
+    # (giro 0); lo largo a lo largo de `v`, con el Paseo y Avenida 2 (el corte del paralelogramo)
+    return c, w, d, 0.0
+
+
+ROT_V = -math.degrees(math.atan(FR.slope))     # el giro de una caja que corre con el Paseo, en el marco del cuerpo
 
 
 # ── LA AÉREA AL REVÉS: metros del lote del juego → píxel de la aérea ───────────────────────────────────────────
@@ -105,10 +141,13 @@ import numpy as np  # noqa: E402
 _MI = np.linalg.inv(np.array([[AFF_U[0], AFF_U[1]], [AFF_V[0], AFF_V[1]]]))
 
 
+_U0, _U1 = aerial(0, 0)[0], aerial(0, 1)[0]
+_V0, _V1 = aerial(0, 0)[1], aerial(1, 0)[1]
+
+
 def to_px(U, V):
-    u, v = FIT.u0 + (U - FIT.U0) / FIT.su, FIT.v0 + (V - FIT.V0) / FIT.sv
-    x, y = _MI @ np.array([u - AFF_U[2], v - AFF_V[2]])
-    return float(x), float(y)
+    """la inversa de `aerial`: metros del lote → píxel de la aérea (la retícula es una afín por ejes)"""
+    return float((V - _V0) / (_V1 - _V0)), float((U - _U0) / (_U1 - _U0))
 
 
 # ── LA PLANTA EN PÍXELES: lo que ocupa cada edificio, para que nada se monte encima de otra cosa ─────────────────
@@ -269,27 +308,92 @@ def solid(e, foot, z0, z1, edge_len, n_edges, top_extra=None):
 
 
 def box_foot(px):
-    (cu, cv), w, d, rot = aerial_box(px)
-    return {"box": [r2(w), r2(d)], "at": B(cu, cv), "rotDeg": r2(rot)}, {0: w, 1: d, 2: w, 3: d}, (cu, cv, w, d, rot)
+    """la huella de un edificio calcado: el rectángulo del LOTE (`quad`, con el corte del paralelogramo), así sus
+    lados corren exactamente con las calles y con los pasillos de al lado; un `quad` lleva techo como una `box`"""
+    x0, y0, x1, y1 = px
+    u0, u1 = sorted((aerial(x0, y1)[0], aerial(x0, y0)[0]))
+    v0, v1 = sorted((aerial(x0, y0)[1], aerial(x1, y0)[1]))
+    u1 = min(u1, u_north(v0, 1.5), u_north(v1, 1.5))  # nada se asoma sobre la acera de Avenida 2, y queda aire hasta el muro
+    w, d = u1 - u0, v1 - v0
+    return {"quad": lot_poly(u0, v0, u1, v1)}, {0: w, 1: d, 2: w, 3: d}, ((u0 + u1) / 2, (v0 + v1) / 2, w, d, 0.0)
+
+
+def vault_px(x0, y0, x1, y1, zs, rise, inks, note_=None, across="y"):
+    """UN TECHO CURVO (bóveda de cañón) sobre un rectángulo de la aérea: el arco va de norte a sur y cada tira corre
+    de este a oeste, plana, con su propio tono (claro en la cresta). Con la luz de dos caras se leía como dos
+    triángulos (la entrada del CEN-CINAI); con un tono por tira se lee curvo"""
+    n, out = len(inks), []
+    zt = lambda t: r2(zs + rise * math.sin(math.pi * t))
+    for i in range(n):
+        ta, tb = i / n, (i + 1) / n
+        if across == "y":                       # el arco de norte a sur: tiras de este a oeste
+            ya, yb = y1 + (y0 - y1) * ta, y1 + (y0 - y1) * tb
+            quad = [(x0, ya, ta), (x1, ya, ta), (x1, yb, tb), (x0, yb, tb)]
+        else:                                   # el arco de oeste a este: tiras de norte a sur (un pasillo que baja)
+            xa, xb = x0 + (x1 - x0) * ta, x0 + (x1 - x0) * tb
+            quad = [(xa, y1, ta), (xa, y0, ta), (xb, y0, tb), (xb, y1, tb)]
+        out.append({**({"_": note_} if note_ and i == 0 else {}),
+                    "facet": [[*B(*aerial(x, y)), zt(t)] for x, y, t in quad],
+                    "ink": inks[i], "ink2": inks[i], "seam": False})
+    return out
+
+
+def vault_lot(u0, v0, u1, v1, zs, rise, inks, note_=None):
+    """…el mismo techo curvo en metros del lote, con el arco de oeste a este (la calle techada del portón amarillo,
+    que corre de sur a norte)"""
+    n, out = len(inks), []
+    zt = lambda t: r2(zs + rise * math.sin(math.pi * t))
+    for i in range(n):
+        ta, tb = i / n, (i + 1) / n
+        va, vb = v0 + (v1 - v0) * ta, v0 + (v1 - v0) * tb
+        out.append({**({"_": note_} if note_ and i == 0 else {}),
+                    "facet": [[*B(u0, va), zt(ta)], [*B(u1, va), zt(ta)], [*B(u1, vb), zt(tb)], [*B(u0, vb), zt(tb)]],
+                    "ink": inks[i], "ink2": inks[i], "seam": False})
+    return out
+
+
+def lot_poly(u0, v0, u1, v1):
+    """un rectángulo en metros del LOTE → la huella del cuerpo, con el corte del paralelogramo: sus lados corren
+    exactamente con las cuatro calles. Orden SO, NO, NE, SE: aristas 0 oeste, 1 norte, 2 este, 3 sur, como una `box`"""
+    return [B(u0, v0), B(u1, v0), B(u1, v1), B(u0, v1)]
+
+
+BLD = []        # (id, (u0, v0, u1, v1) en el lote, alero, [sus bloques]): para esconder las paredes compartidas
+PARTS = []      # las PIEZAS del lugar (`parts`): cada edificio, cada tramo de pasillo y de muro, por su cuenta en la cola
+
+
+def as_part(ts):
+    if ts:
+        PARTS.append(list(ts))
 
 
 def lbody(e):
-    """UNA L CON UN SOLO TECHO (`kind: lbody`): dos brazos del mismo ancho que salen de una esquina, cada uno a
-    cuatro aguas con faldón en su punta, limatesa en la esquina de afuera y limahoya en la de adentro. Las caras
-    del techo son `facet` (un plano por cara, cada vértice a su altura): con dos cajas con `roof` la cumbrera de la
-    arcada corría ATRAVESADA y salía un hastial de 13 m de alto a lo largo del Paseo"""
+    """UNA L CON UN SOLO TECHO (`kind: lbody`): dos brazos que salen de una esquina, cada uno a cuatro aguas (o con
+    hastial, `ends: gable`), limatesa en la esquina de afuera y limahoya en la de adentro. TODO EN METROS DEL LOTE,
+    a escuadra con las calles: calcada en la aérea, el brazo del Paseo corría 1° torcido y se le acercaba 2 m al muro
+    de una punta a la otra. El borde de afuera del brazo largo sale de su punta lejana (`hEnd`), la que toca el
+    edificio de al lado, así los dos guardan el mismo retiro de la calle. Las caras del techo son `facet`"""
     cx, cy = e["corner"]
     w = e["w"]
     E_, R_ = z(e["eave"]), z(e["rise"])
     T_ = E_ + R_
     yE, xE = e["vEnd"], e["hEnd"]
     sy, sx = (1 if yE > cy else -1), (1 if xE > cx else -1)
-    xi, yi, xc, yc = cx + sx * w, cy + sy * w, cx + sx * w / 2, cy + sy * w / 2
-    yr, xr = yE - sy * w / 2, xE - sx * w / 2
-    armV = (min(cx, xi), min(cy, yE), max(cx, xi), max(cy, yE))
-    armH = (min(xi, xE), min(cy, yi), max(xi, xE), max(cy, yi))
-    for name, r, spec in (("V", armV, e["armV"]), ("H", armH, e["armH"])):
-        foot, el, (cu, cv, w_, d_, rot) = box_foot(r)
+    xi, yi = cx + sx * w, cy + sy * w
+    Uc, Ui = aerial(xE, cy)[0], aerial(xE, yi)[0]                       # los bordes del brazo largo (u)
+    Vc, Vi = aerial(cx, (cy + yE) / 2)[1], aerial(xi, (cy + yE) / 2)[1]  # los del brazo de la esquina (v)
+    UE, VE = aerial((cx + xi) / 2, yE)[0], aerial(xE, (cy + yi) / 2)[1]  # sus puntas
+    su, sv = (1 if UE > Uc else -1), (1 if VE > Vi else -1)
+    um, vm = (Uc + Ui) / 2, (Vc + Vi) / 2
+    gable = e.get("ends") == "gable"
+    ur = UE if gable else UE - su * abs(Vc - Vi) / 2
+    vr = VE if gable else VE - sv * abs(Ui - Uc) / 2
+    armV = (min(Uc, UE), min(Vi, Vc), max(Uc, UE), max(Vi, Vc))
+    armH = (min(Uc, Ui), min(VE, Vi), max(Uc, Ui), max(VE, Vi))
+    arm_ts, face_ts = {}, []
+    for name, (u0, v0, u1, v1), spec in (("V", armV, e["armV"]), ("H", armH, e["armH"])):
+        foot = {"poly": lot_poly(u0, v0, u1, v1)}
+        el = {0: u1 - u0, 1: v1 - v0, 2: u1 - u0, 3: v1 - v0}
         sp = {**spec, "cap": e["roofInk"]}
         if name == "V" and e.get("_"):
             sp["_"] = e["_"]
@@ -299,25 +403,42 @@ def lbody(e):
             for o in spec["openings"]:
                 o = dict(o)
                 if "py" in o:                # a lo largo de la arista del este, de norte a sur
-                    o["f"] = [r2((o["py"][0] - r[1]) / (r[3] - r[1])), r2((o["py"][1] - r[1]) / (r[3] - r[1]))]
+                    ua, ub = aerial(cx, o["py"][0])[0], aerial(cx, o["py"][1])[0]
+                    o["f"] = [r2((u1 - ua) / (u1 - u0)), r2((u1 - ub) / (u1 - u0))]
                 ops.append(o)
             sp["openings"] = ops
-        tiers.extend(solid(sp, foot, 0.0, E_, el, 4))
-        add_foot(f"{e['id']}{name}", rect_pts(r))
+        ts = solid(sp, foot, 0.0, E_, el, 4)
+        tiers.extend(ts)
+        arm_ts[name] = ts
+        BLD.append((f"{e['id']}{name}", (u0, v0, u1, v1), E_, ts))
+        xs = sorted([cx, xi]) if name == "V" else sorted([xi, xE])
+        ys = sorted([cy, yE]) if name == "V" else sorted([cy, yi])
+        add_foot(f"{e['id']}{name}", rect_pts((xs[0], ys[0], xs[1], ys[1])))
 
-    def P(x, y, zz):
-        return [*B(*aerial(x, y)), r2(zz)]
+    def P(u, v, zz):
+        return [*B(u, v), r2(zz)]
     faces = [
-        [(cx, cy, E_), (cx, yE, E_), (xc, yr, T_), (xc, yc, T_)],          # el brazo largo de la esquina, cara de afuera
-        [(xi, yi, E_), (xc, yc, T_), (xc, yr, T_), (xi, yE, E_)],          # …y la de adentro, hasta la limahoya
-        [(cx, yE, E_), (xi, yE, E_), (xc, yr, T_)],                        # su faldón de la punta
-        [(cx, cy, E_), (xc, yc, T_), (xr, yc, T_), (xE, cy, E_)],          # el otro brazo, cara de afuera
-        [(xi, yi, E_), (xE, yi, E_), (xr, yc, T_), (xc, yc, T_)],          # …y la de adentro
-        [(xE, cy, E_), (xE, yi, E_), (xr, yc, T_)],                        # su faldón
+        [(Uc, Vc, E_), (UE, Vc, E_), (ur, vm, T_), (um, vm, T_)],          # el brazo de la esquina, cara de afuera
+        [(Ui, Vi, E_), (um, vm, T_), (ur, vm, T_), (UE, Vi, E_)],          # …y la de adentro, hasta la limahoya
+        [(UE, Vc, E_), (UE, Vi, E_), (ur, vm, T_)],                        # su punta
+        [(Uc, Vc, E_), (um, vm, T_), (um, vr, T_), (Uc, VE, E_)],          # el brazo largo, cara de afuera
+        [(Ui, Vi, E_), (Ui, VE, E_), (um, vr, T_), (um, vm, T_)],          # …y la de adentro
+        [(Uc, VE, E_), (Ui, VE, E_), (um, vr, T_)],                        # su punta
     ]
     for k, f in enumerate(faces):
-        tiers.append({**({"_": f"el techo de la L: seis caras, alero a {E_} m y cumbrera a {r2(T_)} m"} if k == 0 else {}),
-                      "facet": [P(*p) for p in f], "ink": e["roofInk"], "ink2": e["roofInk2"]})
+        t = {**({"_": f"el techo de la L: alero a {E_} m y cumbrera a {r2(T_)} m" + (", hastial en las dos puntas" if gable else ", faldón en las dos puntas")} if k == 0 else {}),
+             "facet": [P(*p) for p in f], "ink": e["roofInk"], "ink2": e["roofInk2"]}
+        if gable and k in (2, 5):                  # la punta es un hastial: pared hasta la cumbrera
+            t.update({"ink": e["armV" if k == 2 else "armH"]["wall"], "wallFacet": True})
+        if k == 3 and e.get("roofText"):
+            # EL NOMBRE SOBRE LA TEJA: en la cara de afuera del brazo largo, a media agua, corriendo con él
+            RT = e["roofText"]
+            t["capText"] = {"lines": RT["lines"], "atM": B((Uc + um) / 2, (Vi + VE) / 2), "heightM": RT["heightM"],
+                            "maxWM": r2(abs(VE - Vi) * 0.6), "ink": RT["ink"], "rotDeg": 90, "zM": r2(E_ + R_ / 2)}
+        tiers.append(t)
+        face_ts.append(t)
+    as_part(arm_ts["V"] + face_ts[:3])            # el brazo de la esquina con sus tres caras…
+    as_part(arm_ts["H"] + face_ts[3:])            # …y el brazo largo con las suyas
 
 
 def ground_rect(r, ink, note_=None):
@@ -329,6 +450,7 @@ ELS = [e for e in T["elements"] if not e["id"].startswith("_")]
 PORCH_CUTS = []        # (lado, f0, f1): donde un portal abre el cerco de enfrente
 for e in ELS:
     k = e["kind"]
+    _s0 = len(tiers)
     if k == "lbody":
         lbody(e)
     elif k in ("box", "poly"):
@@ -354,7 +476,13 @@ for e in ELS:
                               "maxWM": r2(max(4.0, wid * 0.85)), "ink": "srRoofText", "rotDeg": 90}
         if e.get("signEdge") == "south":
             top["decal"] = {"edges": [3] if k == "box" else [len(e["px"]) - 4], "key": "srSign"}
-        tiers.extend(solid(e, foot, z0, z1, edge_len, len(pts_px), top))
+        ts = solid(e, foot, z0, z1, edge_len, len(pts_px), top)
+        tiers.extend(ts)
+        if k == "box" and z1 > 1.2:
+            BLD.append((e["id"], (cu - w / 2, cv - d / 2, cu + w / 2, cv + d / 2), z1, ts))
+        if e.get("vault") and k == "box":
+            x0_, y0_, x1_, y1_ = e["px"]
+            tiers.extend(vault_px(x0_, y0_, x1_, y1_, z1, e["vault"]["rise"], e["vault"]["inks"], "su techo curvo de lámina"))
         if z1 > 1.2:
             add_foot(e["id"], pts_px)
         if e.get("stripes"):
@@ -406,6 +534,36 @@ for e in ELS:
             for s in ((-1, 1) if min(w, d) > 2.5 else (0,)):
                 ou, ov = (du, dv + s * (d / 2 - 0.25)) if long_u else (du + s * (w / 2 - 0.25), dv)
                 tiers.append({"box": [0.2, 0.2], "at": B(cu + ou * ca - ov * sa, cv + ou * sa + ov * ca), "z": [0, r2(z0)], "wall": "srPost", "cap": "srPost"})
+    if k in ("box", "poly", "porch", "vault", "slab"):
+        as_part(tiers[_s0:])                     # cada edificio, su pieza (la L ya puso las suyas)
+
+
+# ── LAS PAREDES COMPARTIDAS ─────────────────────────────────────────────────────────────────────────────────────
+# Dos edificios pegados levantaban cada uno su pared del medio. Desde arriba no se nota; VISTO DE LADO, la del que se
+# pinta después cae sobre el techo del vecino y la fila sale escalonada, como cajas apiladas (los pabellones
+# amarillos, la administración). Una pared que da entera contra otro cuerpo igual o más alto no se pinta (`hideEdges`)
+def shared_edges():
+    for na, (a0, b0, a1, b1), za, ta in BLD:
+        hide = []
+        for nb, (c0, d0, c1, d1), zb, _ in BLD:
+            if nb == na or zb < za - 0.05:
+                continue
+            ov_u = min(a1, c1) - max(a0, c0)                        # cuánto se tocan a lo largo de u
+            ov_v = min(b1, d1) - max(b0, d0)                        # …y a lo largo de v
+            if abs(b1 - d0) < 0.4 and ov_u >= 0.8 * (a1 - a0):
+                hide.append(2)                                     # su este contra el oeste del otro
+            if abs(b0 - d1) < 0.4 and ov_u >= 0.8 * (a1 - a0):
+                hide.append(0)
+            if abs(a1 - c0) < 0.4 and ov_v >= 0.8 * (b1 - b0):
+                hide.append(1)                                     # su norte contra el sur del otro
+            if abs(a0 - c1) < 0.4 and ov_v >= 0.8 * (b1 - b0):
+                hide.append(3)
+        if hide:
+            for t in ta:
+                t["hideEdges"] = sorted(set(hide))
+
+
+shared_edges()
 
 
 # ── LOS PASILLOS TECHADOS: de pared a pared, recortados contra lo que ya está parado ────────────────────────────
@@ -415,8 +573,12 @@ for e in ELS:
 # lote, bajo todo), sus postes a los dos lados, con sombra, y su lámina, y llega justo a la pared que une
 WALK_Z = (2.75, 2.9)
 WALK_POST = 3.0
+WALKS = [(e["id"], tuple(e["px"])) for e in ELS if e["kind"] == "walk"]
 for e in [e for e in ELS if e["kind"] == "walk"]:
     x0, y0, x1, y1 = e["px"]
+    ulim = min(u_north(aerial(x0, AY_C)[1]), u_north(aerial(x1, AY_C)[1]))
+    if aerial(x0, y0)[0] > ulim:                  # un pasillo que llega a Avenida 2 termina antes de su acera
+        y0 = int(math.ceil(to_px(ulim, 0)[1]))
     along_x = (x1 - x0) >= (y1 - y0)
     if along_x:
         busy = OCC[y0 + 2:y1 - 2, x0:x1].any(axis=0)
@@ -431,24 +593,47 @@ for e in [e for e in ELS if e["kind"] == "walk"]:
                 runs.append((s0, i))
             s0 = None
     first = True
-    for a, b in runs:
-        r = (x0 + a, y0, x0 + b, y1) if along_x else (x0, y0 + a, x1, y0 + b)
-        ground_rect(r, "srPath", note(e) + " — su piso de concreto" if first else None)
-        (cu, cv), w, d, rot = aerial_box(r)
-        tiers.append({**({"_": note(e)} if first else {}), "box": [r2(w + (0 if along_x else 0.3)), r2(d + (0.3 if along_x else 0))], "at": B(cu, cv), "rotDeg": r2(rot),
-                      "z": list(WALK_Z), "wall": e["ink"], "cap": e["ink"]})
-        L_, Wd = (d, w) if along_x else (w, d)
-        n = max(1, int(round(L_ / WALK_POST)))
-        ca, sa = math.cos(math.radians(rot)), math.sin(math.radians(rot))
-        for i in range(n + 1):
-            f = -0.5 + i / n
-            for s in (-1, 1):
-                if along_x:
-                    ou, ov = s * (Wd / 2 - 0.2), f * (L_ - 0.4)
-                else:
-                    ou, ov = f * (L_ - 0.4), s * (Wd / 2 - 0.2)
-                tiers.append({"box": [0.2, 0.2], "at": B(cu + ou * ca - ov * sa, cv + ou * sa + ov * ca), "z": [0, WALK_Z[0]], "wall": "srPost", "cap": "srPost"})
-        first = False
+    for a0, b0 in runs:
+        rr = (x0 + a0, y0, x0 + b0, y1) if along_x else (x0, y0 + a0, x1, y0 + b0)
+        ground_rect(rr, "srPath", note(e) + " — su piso de concreto" if first else None)
+        # EN TRAMOS DE A LO SUMO 10 m, cada uno su pieza: la cola ordena cada tramo con el edificio que tiene al lado
+        nseg = max(1, math.ceil((b0 - a0) / 110))
+        for q in range(nseg):
+          a, b = a0 + (b0 - a0) * q / nseg, a0 + (b0 - a0) * (q + 1) / nseg
+          r = (x0 + a, y0, x0 + b, y1) if along_x else (x0, y0 + a, x1, y0 + b)
+          s0_ = len(tiers)
+          (cu, cv), w, d, rot = aerial_box(r)
+          if e.get("vault"):
+              tiers.extend(vault_px(*r, WALK_Z[0], e["vault"]["rise"], e["vault"]["inks"], note(e) if first else None, "y" if along_x else "x"))
+          else:
+              tiers.append({**({"_": note(e)} if first else {}), "box": [r2(w + (0 if along_x else 0.3)), r2(d + (0.3 if along_x else 0))], "at": B(cu, cv), "rotDeg": r2(rot),
+                            "z": list(WALK_Z), "wall": e["ink"], "cap": e["ink"]})
+          # LOS POSTES, a los dos lados y cada ~3 m, en píxeles del tramo; NINGUNO donde llega otro pasillo —en una
+          # unión quedaban dos filas de postes encimadas, y uno en medio de la boca del que llegaba—
+          rx0, ry0, rx1, ry1 = r
+          L_ = (rx1 - rx0) if along_x else (ry1 - ry0)
+          n = max(1, int(round(L_ * 0.091 / WALK_POST)))
+          for i in range(n + (1 if q == nseg - 1 else 0)):
+              f = i / n
+              for sg in (0, 1):
+                  if along_x:
+                      ppx, ppy = rx0 + 2 + (rx1 - rx0 - 4) * f, (ry0 + 2, ry1 - 2)[sg]
+                  else:
+                      ppx, ppy = (rx0 + 2, rx1 - 2)[sg], ry0 + 2 + (ry1 - ry0 - 4) * f
+                  if any(ox0 - 3 <= ppx <= ox1 + 3 and oy0 - 3 <= ppy <= oy1 + 3 for oid, (ox0, oy0, ox1, oy1) in WALKS if oid != e["id"]):
+                      continue
+                  # …ni del lado que va pegado a un edificio: ahí la lámina se apoya en la pared, y el poste, más
+                  # bajo que el techo de al lado y pintado con el pasillo, salía encima de ese techo
+                  ix, iy = int(ppx), int(ppy)
+                  if along_x:
+                      side = OCC[iy - 10:iy - 1, ix] if sg == 0 else OCC[iy + 2:iy + 11, ix]
+                  else:
+                      side = OCC[iy, ix - 10:ix - 1] if sg == 0 else OCC[iy, ix + 2:ix + 11]
+                  if side.any():
+                      continue
+                  tiers.append({"box": [0.2, 0.2], "at": B(*aerial(ppx, ppy)), "z": [0, WALK_Z[0]], "wall": "srPost", "cap": "srPost"})
+          as_part(tiers[s0_:])
+          first = False
 
 for e in ELS:
     k = e["kind"]
@@ -495,8 +680,12 @@ for e in ELS:
                 ("srFlagBlue", [[0.167, 0.333, "srFlagWhite"], [0.333, 0.667, "srFlagRed"], [0.667, 0.833, "srFlagWhite"]]),
                 ("srFlagNavy", []))):
             pu = cu + (i - 1) * 2.6
+            _f0 = len(tiers)
             tiers.append({**({"_": note(e)} if i == 0 else {}), "box": [0.14, 0.14], "at": B(pu, cv), "z": [0, H_], "wall": "srPost", "cap": "srPost"})
             tiers.append({"box": [0.05, 1.6], "at": B(pu, cv - 0.85), "z": [r2(H_ - 1.15), r2(H_ - 0.1)], "wall": inks, "cap": inks, "noShadow": True, **({"bands": bands} if bands else {})})
+            # CADA ASTA SU PIEZA: en el cuerpo del lote se ordenaba por el centro de la cuadra, y el pabellón de al lado
+            # —más cerca de la cámara— le pintaba encima el pie: parecía salir del techo
+            as_part(tiers[_f0:])
 
 
 # ── EL PARQUEO: el pasillo de OSM, los parqueos de la aérea y la salida a Avenida 2 ────────────────────────────
@@ -568,10 +757,35 @@ for r in RD["list"]:
     ref[f"{r['id']}.u0"], ref[f"{r['id']}.u1"] = rect[0], rect[2]
 mouths.append({"id": "c13", "street": "Calle 13", "fromM": ref["gate.u0"], "toM": ref["gate.u1"]})
 gates.append({"id": "c13", "mouth": "c13", "kind": "ccssSwing"})
-N_ = next(r for r in RD["list"] if r.get("gate"))
-GV0, GV1 = N_["rectM"][1], N_["rectM"][3]
-mouths.append({"id": "av2", "street": N_["gate"], "edge": "u1", "fromM": GV0, "toM": GV1})
-gates.append({"id": "av2", "mouth": "av2", "kind": "ccssSwing"})
+overhead = []
+GATE_SIDE_CUTS = {}
+INSET_N = 0.25           # el muro va a 25 cm del borde (el de `EL CERCO`)
+for r in RD["list"]:
+    if not r.get("gate"):
+        continue
+    u0_, v0_, u1_, v1_ = next(t["rectM"] for t in drive if t["id"] == r["id"])
+    if r["gate"] == P["side"]:                     # en el Paseo: la boca corre a lo largo de v, en u = 0
+        mid = "paseo"
+        mouths.append({"id": mid, "street": r["gate"], "fromM": v0_, "toM": v1_})
+        GATE_SIDE_CUTS["paseo"] = (v0_ / LV, v1_ / LV)
+    else:                                          # en Avenida 2, la calle de atrás
+        mid = "av2"
+        GV0, GV1 = v0_, v1_
+        mouths.append({"id": mid, "street": r["gate"], "edge": "u1", "fromM": v0_, "toM": v1_,
+                       "inM": r2(INSET_N + n_set((v0_ + v1_) / 2))})   # el portón, en la línea del muro
+        GATE_SIDE_CUTS["av2"] = (v0_ / LV, v1_ / LV)
+    gates.append({"id": mid, "mouth": mid, "kind": r.get("gateKind", "ccssSwing")})
+    if r.get("vault"):
+        # UNA CALLE TECHADA: el techo curvo va ENCIMA DEL CARRO (`overhead`, se pinta al final de todo) y sus palos de
+        # metal a los dos lados, afuera de lo que se maneja
+        V = r["vault"]
+        vu1 = ref[V["toM"]] if isinstance(V.get("toM"), str) else V.get("toM", u1_)
+        overhead.extend(vault_lot(u0_ + 0.3, v0_ - 0.25, vu1, v1_ + 0.25, V["springM"], V["riseM"], V["inks"], r["_"]))
+        n = max(2, int((vu1 - u0_) / 3.5))
+        for i in range(n + 1):
+            uu = u0_ + 0.6 + (vu1 - u0_ - 1.2) * i / n
+            for vv in (v0_ - 0.15, v1_ + 0.15):
+                tiers.append({"box": [0.14, 0.14], "at": B(uu, vv), "z": [0, V["springM"]], "wall": "srMeshPost", "cap": "srMeshPost"})
 for t in drive:
     if clear_of_buildings(t["rectM"], keep_u=True) != t["rectM"]:
         raise SystemExit(f"[sanrafael] el tramo «{t['id']}» {t['rectM']} pisa un edificio: corré el tramo o el edificio en el calco")
@@ -598,7 +812,7 @@ runs = [r for r in T["walls"]["runs"]]
 # el Paseo: bloque hasta pasada la nave, mural de ahí a Calle 9 (u09 contra u05–u07)
 runs = [r for r in runs if r["side"] != "paseo"] + [{"side": "paseo", "from": 0.0, "to": 0.27, "kind": "block"}, {"side": "paseo", "from": 0.27, "to": 1.0, "kind": "mural"}]
 # dónde corta cada portón su muro: en fracción del lado
-CUTS = {"c13": [((GATE_U - GATE_HALF) / LU, (GATE_U + GATE_HALF) / LU)], "av2": [(GV0 / LV, GV1 / LV)]}
+CUTS = {"c13": [((GATE_U - GATE_HALF) / LU, (GATE_U + GATE_HALF) / LU)], **{k: [v] for k, v in GATE_SIDE_CUTS.items()}}
 for side_, f0_, f1_ in PORCH_CUTS:                 # …y donde un portal abre la malla (la entrada del CEN-CINAI)
     CUTS.setdefault(side_, []).append((f0_, f1_))
 
@@ -606,8 +820,14 @@ for side_, f0_, f1_ in PORCH_CUTS:                 # …y donde un portal abre l
 def side_uv(side, f):
     (a, b), (c, d), axis = SIDES[side]
     if axis == "v":          # corre a lo largo de u: (v fija, u)
-        return (b + (d - b) * f, a)
-    return (b, a + (c - a) * f)
+        u = b + (d - b) * f
+        if side == "c9":     # …y termina donde dobla el muro de Avenida 2, en el borde de adentro de su acera
+            u = min(u, LU - INSET - n_set(LV))
+        return (u, a)
+    v = a + (c - a) * f
+    if side == "av2":        # Avenida 2 no es paralela: el muro va en el borde de adentro de su acera
+        return (b - n_set(v), v)
+    return (b, v)
 
 
 def wall_piece(side, f0, f1, kind, first):
@@ -651,16 +871,32 @@ for r in runs:
     for g0, g1 in CUTS.get(r["side"], []):
         pieces = [q for a, b in pieces for q in ((a, min(b, g0)), (max(a, g1), b)) if q[1] - q[0] > 1e-6] if any(a < g1 and g0 < b for a, b in pieces) else pieces
     for a, b in pieces:
-        wall_piece(r["side"], a, b, r["kind"], first)
-        first = False
+        # EN TRAMOS DE A LO SUMO 8 m: un muro largo es una sola pieza ordenada por su centro, y cerca de una punta el
+        # edificio de al lado quedaba detrás de él —el muro le pasaba por encima del techo en vez de por su costado—
+        Ls = (b - a) * (LU if SIDES[r["side"]][2] == "v" else LV)
+        nseg = max(1, math.ceil(Ls / 8.0))
+        for q in range(nseg):
+            _w0 = len(tiers)
+            wall_piece(r["side"], a + (b - a) * q / nseg, a + (b - a) * (q + 1) / nseg, r["kind"], first)
+            as_part(tiers[_w0:])
+            first = False
+
+# LA CALLE COLONIAL (`overRoad`): el adoquín hexagonal de Calle 9, encima del asfalto, de bocacalle a bocacalle
+OR = T["overRoad"]
+(_vs, _vn), _w, _ue = OR["vOffM"], OR["wM"], OR["uExtM"]
+over_road = [{"_": OR["_"], "polyM": [B(-_ue, LV + _vs), B(LU + _ue, LV + _vn), B(LU + _ue, LV + _vn + _w), B(-_ue, LV + _vs + _w)], "ink": OR["ink"], "hex": True}]
+
+_parted = {id(t) for p_ in PARTS for t in p_}
+main_tiers = [t for t in tiers if id(t) not in _parted]
 
 body = {
     "_note": "LA CLÍNICA SAN RAFAEL (CCSS) Y EL CEN-CINAI: la propiedad de OSM, la aérea registrada contra ella, la cuadra real ajustada al lote del juego y las alturas medidas con la cámara de cada vista de calle donde la hubo. Receta de `tools/gen_sanrafael_body.py` con el calco de `tools/sanrafael_trace.json`.",
     "perspective": True,
-    "tiers": tiers, "low": low, "placeM": [0, 0],
+    "tiers": main_tiers, "parts": PARTS, "low": low, "overhead": overhead, "placeM": [0, 0],
     "trees": [{"atM": B(*aerial(*t["at"])), "k": t["k"], "s": t["s"], **({"_": t["_"]} if "_" in t else {})} for t in T["trees"]],
     "ground": {"polyM": [B(-0.3, -0.3), B(LU + 0.3, -0.3), B(LU + 0.3, LV + 0.3), B(-0.3, LV + 0.3)], "ink": "srGrass",
-               "extra": ground_extra,
+               "extra": ground_extra, "overRoad": over_road,
+               "hexPavers": {"joint": "srHexJoint", "sizeM": 0.55, "jointM": 0.07, "_": "el adoquín hexagonal de Calle 9 (c16): un poco más grande que el de verdad para que se lea desde la cámara"},
                "_": "la grama de la cuadra, por debajo de las aceras; encima, en el piso del lote y bajo todo lo que se levanta, los céspedes, los senderos, el piso de los pasillos techados, la cancha y el asfalto"},
 }
 

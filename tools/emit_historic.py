@@ -508,6 +508,33 @@ def main():
                     t[kind] = kept
                     T["dirty"] = True
 
+        # 4b) `lampSetbackM`: un poste de luz de la acera pegado al lote se corre hacia el cordón. A 2 m del muro de la
+        # Clínica, con la perspectiva, el poste se pintaba encima del muro y de su malla
+        sb = P.get("lampSetbackM")
+        if sb:
+            sbp = sb * world.ppm
+            for key in {world.key(x, y) for x in (x0 - margin, x1 + margin) for y in (y0 - margin, y1 + margin)}:
+                T = world.tile(key)
+                if T is None:
+                    continue
+                for o in T["t"].get("lamps") or []:
+                    if inside(o["x"], o["y"], lot):
+                        continue
+                    best = None
+                    for j in range(0, len(lot), 2):
+                        ax, ay, bx, by = lot[j], lot[j + 1], lot[(j + 2) % len(lot)], lot[(j + 3) % len(lot)]
+                        L2 = (bx - ax) ** 2 + (by - ay) ** 2 or 1
+                        f = max(0.0, min(1.0, ((o["x"] - ax) * (bx - ax) + (o["y"] - ay) * (by - ay)) / L2))
+                        fx, fy = ax + (bx - ax) * f, ay + (by - ay) * f
+                        d = math.hypot(o["x"] - fx, o["y"] - fy)
+                        if best is None or d < best[0]:
+                            best = (d, fx, fy)
+                    d, fx, fy = best
+                    if 0.01 < d < sbp - 0.5:
+                        o["x"], o["y"] = round(fx + (o["x"] - fx) / d * sbp, 1), round(fy + (o["y"] - fy) / d * sbp, 1)
+                        T["dirty"] = True
+                        bump(f"{P['id']}: postes corridos al cordón")
+
         # 5) la parcela
         rec = {
             "id": pid, "name": P["name"], "use": P["use"],

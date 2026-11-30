@@ -1,4 +1,4 @@
-// LOS PORTONES QUE SE ABREN SOLOS — los dos de la Clínica San Rafael, el de Calle 13 y el de Avenida 2, manejados de verdad.
+// LOS PORTONES QUE SE ABREN SOLOS — los tres de la Clínica San Rafael (Calle 13, Avenida 2 y el amarillo del Paseo), manejados de verdad.
 //
 //   node tools/smoke-gate.mjs [url]          # contra `vite preview` (:8799), como las de producción
 //
@@ -33,7 +33,7 @@ await page.goto(url, { waitUntil: "load" });
 await page.waitForFunction(() => window.Game?.state && window.WORLD2D, null, { timeout: 90000 });
 await page.waitForTimeout(1500);
 
-const GATES = ["hist_sanrafael:c13", "hist_sanrafael:av2"];
+const GATES = ["hist_sanrafael:c13", "hist_sanrafael:av2", "hist_sanrafael:paseo"];
 for (const id of GATES) {
 const r = await page.evaluate(async (id) => {
   const G = window.Game, S = G.state, W = window.WORLD2D;
@@ -70,10 +70,12 @@ const r = await page.evaluate(async (id) => {
   o.far = await put(-K.closeM - 10, 1500);             // afuera, lejos: cerrado
   o.near = await put(-K.openM + 3, (K.secs + 0.8) * 1000);   // afuera, cerca: abre
   o.through = await put(4, 600);                        // pasando: sigue abierto
-  o.behind = await put(K.closeM + 8, (K.secs + 1.0) * 1000); // adentro, lejos: se cierra detrás
+  // adentro, lejos: se cierra detrás. A closeM + 3 y no más: la calle del portón amarillo dobla a los 22 m y el
+  // carro del juego (8 m de largo) puesto en la esquina choca con el césped y la física lo devuelve al portón
+  o.behind = await put(K.closeM + 3, (K.secs + 1.0) * 1000);
   o.back = await put(K.openM - 3, (K.secs + 0.8) * 1000);    // adentro, cerca: abre otra vez
   // y se deja lejos, para que el siguiente portón arranque cerrado
-  await put(K.closeM + 30, (K.secs + 1.0) * 1000);
+  await put(K.closeM + 3, (K.secs + 1.0) * 1000);
   o.K = { openM: K.openM, closeM: K.closeM, secs: K.secs, span: gate.span / ppm };
   return o;
 }, id);
@@ -127,5 +129,5 @@ if (!route.reached) fail(`el carro no pasa por las calles de adentro de un port�
 
 if (errors.length) fail("errores de la página:\n   " + errors.join("\n   "));
 await browser.close();
-console.log(bad ? `[gate] ${bad} fallo(s)` : "[gate] OK — los dos portones abren al llegar, son pared cerrados, se cierran detrás y abren desde adentro");
+console.log(bad ? `[gate] ${bad} fallo(s)` : "[gate] OK — los tres portones abren al llegar, son pared cerrados, se cierran detrás y abren desde adentro");
 process.exit(bad ? 1 : 0);

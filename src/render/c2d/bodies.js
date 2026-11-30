@@ -596,7 +596,11 @@ function paintStructure(S, ppm, pill = null) {
     // lo que se corre por el CENTRO del bloque (la cúpula, la celosía, las manchas de la tapa)
     const [tcx, tcy] = polyCenter(T.pts);
     const at = (z) => OFF(tcx, tcy, z);
-    const vis = S.perspective ? visibleEdges(T.pts, cam) : ro.dx || ro.dy ? facingEdges(T.pts, ro.dx, ro.dy) : [];
+    let vis = S.perspective ? visibleEdges(T.pts, cam) : ro.dx || ro.dy ? facingEdges(T.pts, ro.dx, ro.dy) : [];
+    // UNA PARED COMPARTIDA NO SE VE (`hideEdges`, por arista): dos pabellones pegados a la misma altura levantaban
+    // cada uno su pared del medio, y vista de lado esa pared se pintaba sobre el techo del vecino —los techos
+    // salían escalonados, como cajas apiladas—. La pared que da a otro cuerpo igual o más alto no se pinta
+    if (T.hideEdges) vis = vis.filter((i) => !T.hideEdges.includes(i / 2));
     const sunlit = new Set(facingEdges(T.pts, sun.dx, sun.dy));
     paintTier(T, at, vis, sunlit, sun, ppm);
     if (z0 != null) T.z0 = z0;

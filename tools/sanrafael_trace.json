@@ -263,12 +263,12 @@
       "capilla-costado: los faldones en tijera bajan casi al suelo"
     ],
     "officeEave": [
-      4.6,
-      "sv-c9-urgencias (a la derecha): el pabellón blanco del rótulo ÁREA DE SALUD, techo de zinc a cuatro aguas"
+      4.4,
+      "sv-c9-urgencias (a la derecha): el pabellón blanco del rótulo; a la altura del pabellón de ribete azul de al lado, para que la fila del noreste quede pareja (el usuario)"
     ],
     "officeRise": [
-      2.2,
-      "sv-c9-urgencias"
+      1.8,
+      "sv-c9-urgencias: el mismo faldón que el pabellón de al lado"
     ],
     "hallEave": [
       4.4,
@@ -397,14 +397,27 @@
       "id": "cinaiCanopy",
       "kind": "walk",
       "px": [
-        476,
+        488,
         250,
-        501,
+        513,
         512
       ],
       "ink": "srRoofWhite",
       "src": "a",
-      "_": "el pasillo techado del CEN-CINAI (c13: la franja crema de su costado este), de Avenida 2 al pabellón de teja; va libre del alero del edificio, no debajo"
+      "_": "el pasillo techado del CEN-CINAI (c13), de Avenida 2 al pabellón de teja, con su techo curvo: a dos metros del alero, que con la perspectiva le pintaba encima",
+      "vault": {
+        "rise": 0.5,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      }
     },
     {
       "id": "cinaiShed",
@@ -425,7 +438,7 @@
       "id": "cinaiYard",
       "kind": "lawn",
       "px": [
-        494,
+        513,
         252,
         700,
         505
@@ -497,26 +510,9 @@
       },
       "osm": "way/1263879626",
       "src": "a",
-      "_": "LA NAVE DE TECHO VERDE EN L (c02, c03, c04, c08, c09): el brazo de Avenida 2 al sur, junto al jardín del CEN-CINAI, y el brazo del sur hacia el oeste, de lámina verde a dos aguas con su cumbrera al medio. La esquina asoma apenas al este (`tealStub`). way/1263879626; la aérea la pone 4 m más al oeste",
-      "_unverified": true
-    },
-    {
-      "id": "tealStub",
-      "kind": "box",
-      "px": [
-        765,
-        690,
-        792,
-        750
-      ],
-      "z": [
-        0,
-        3.3
-      ],
-      "wall": "srCream",
-      "cap": "srTealRoof",
-      "src": "a",
-      "_": "la punta de la L que asoma al este de la esquina (c02, c03, c04: un tercio del ancho del brazo)"
+      "_": "LA NAVE DE TECHO VERDE EN L (c02, c03, c04, c08, c09): el brazo de Avenida 2 al sur, junto al jardín del CEN-CINAI, y el brazo del sur hacia el oeste, de lámina verde a dos aguas con su cumbrera al medio. Un solo techo de punta a punta, con hastial en las dos puntas: con faldones se leía como dos edificios (el usuario). way/1263879626; la aérea la pone 4 m más al oeste",
+      "_unverified": true,
+      "ends": "gable"
     },
     {
       "id": "skylit",
@@ -525,7 +521,7 @@
         165,
         700,
         330,
-        990
+        978
       ],
       "z": "low",
       "wall": "srWhite",
@@ -620,8 +616,8 @@
       "kind": "box",
       "px": [
         497,
-        1295,
-        580,
+        1280,
+        555,
         1333
       ],
       "z": "annexTop",
@@ -649,7 +645,7 @@
           "ink": "srRedDoor"
         }
       ],
-      "_": "el anexo de las puertas rojas, al lado de la nave"
+      "_": "el anexo gris de las puertas rojas, al lado de la nave: alineado con el frente de la nave y con la casita blanca de atrás (el usuario)"
     },
     {
       "id": "whiteShed",
@@ -810,7 +806,7 @@
         1323
       ],
       "w": 135,
-      "vEnd": 805,
+      "vEnd": 795,
       "hEnd": 955,
       "eave": [
         "urgEave",
@@ -887,7 +883,15 @@
       },
       "osm": "way/1263879625 + way/1263879623",
       "src": "m",
-      "_": "URGENCIAS Y LA ARCADA DEL PASEO SON UNA SOLA L DE TEJA (c06, c07, c11, sv-c9-urgencias, sv-c9-esquina-se): el brazo de Calle 9, blanco con zócalo y pilastras azules, la banda de lunetos y la entrada al norte; el brazo del Paseo, de muros azules con sus arcos grandes. Cuatro aguas con limatesa en la esquina de afuera y limahoya en la de adentro, y faldón en las dos puntas. El alero es el promedio de las dos medidas que la tocan (Urgencias 5,45 m y la arcada 4,5 m, cada una desde su vista de calle)"
+      "_": "URGENCIAS Y LA ARCADA DEL PASEO SON UNA SOLA L DE TEJA (c06, c07, c11, sv-c9-urgencias, sv-c9-esquina-se): el brazo de Calle 9, blanco con zócalo y pilastras azules, la banda de lunetos y la entrada al norte; el brazo del Paseo, de muros azules con sus arcos grandes. Cuatro aguas con limatesa en la esquina de afuera y limahoya en la de adentro, y faldón en las dos puntas. El alero es el promedio de las dos medidas que la tocan (Urgencias 5,45 m y la arcada 4,5 m, cada una desde su vista de calle) A escuadra con la cuadra y con el mismo retiro del Paseo que el edificio del rótulo, de punta a punta (el usuario). El brazo de Calle 9 llega hasta el pabellón blanco del norte y el pasillo de Urgencias, sin césped entre ellos (el usuario).",
+      "roofText": {
+        "lines": [
+          "CLÍNICA SAN RAFAEL"
+        ],
+        "heightM": 2.4,
+        "ink": "srRoofName",
+        "_": "el nombre sobre la teja del brazo del Paseo, en letras, sin logo (el usuario)"
+      }
     },
     {
       "id": "urgCanopy",
@@ -912,7 +916,7 @@
       "kind": "flags",
       "at": [
         1925,
-        770
+        725
       ],
       "src": "f",
       "_": "las tres astas de la entrada: Costa Rica, Puntarenas y la CCSS (sv-c9-urgencias). Banderas lisas en sus colores, sin escudos"
@@ -962,27 +966,13 @@
       "_": "EL PABELLÓN DE LA ADMINISTRACIÓN sobre Calle 9 (sv-c9-urgencias a la derecha, u16): blanco, techo de zinc a cuatro aguas, el rótulo azul. El punto de OSM «CCSS - Área de Salud» cae encima"
     },
     {
-      "id": "officeStrip",
-      "kind": "box",
-      "px": [
-        1900,
-        230,
-        1935,
-        360
-      ],
-      "z": "low",
-      "wall": "srWhite",
-      "cap": "srRoofWhite",
-      "src": "a"
-    },
-    {
       "id": "hall",
       "kind": "box",
       "px": [
         1550,
         410,
         1695,
-        770
+        795
       ],
       "z": "hallEave",
       "roof": {
@@ -1013,43 +1003,57 @@
       },
       "osm": "way/1263879625",
       "src": "f",
-      "_": "EL PABELLÓN BLANCO DE RIBETE AZUL (in-edificio-blanco): ventanas de arco altas, escalinata con baranda hacia el jardín de la capilla"
+      "_": "EL PABELLÓN BLANCO DE RIBETE AZUL (in-edificio-blanco): ventanas de arco altas, escalinata con baranda hacia el jardín de la capilla Pegado al pasillo de Urgencias, con el césped detrás (el usuario)."
     },
     {
       "id": "corridorE",
       "kind": "walk",
       "px": [
-        1696,
+        1697,
         200,
-        1724,
-        780
+        1722,
+        795
       ],
       "ink": "srRoofWhite",
       "src": "a",
-      "_": "el pasillo techado del pabellón de la administración"
+      "_": "el pasillo techado del pabellón de la administración",
+      "vault": {
+        "rise": 0.5,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      }
     },
     {
       "id": "greyBlock",
       "kind": "box",
       "px": [
-        1580,
+        1550,
         270,
-        1690,
+        1695,
         410
       ],
       "z": "low",
       "wall": "srWhite",
       "cap": "srRoofGrey",
       "src": "a",
-      "_unverified": true
+      "_unverified": true,
+      "_": "el cuerpo gris al norte del pabellón blanco, al mismo ancho que él (una sola columna con el pabellón y el cuerpo blanco)"
     },
     {
       "id": "whiteBox",
       "kind": "box",
       "px": [
-        1585,
+        1550,
         215,
-        1675,
+        1695,
         270
       ],
       "z": "low",
@@ -1062,10 +1066,10 @@
       "id": "southHip",
       "kind": "box",
       "px": [
-        1730,
-        655,
+        1725,
+        670,
         1900,
-        785
+        795
       ],
       "z": "officeEave",
       "roof": {
@@ -1085,16 +1089,17 @@
         ]
       ],
       "osm": "way/1263879625",
-      "src": "a"
+      "src": "a",
+      "_": "Pegado al pasillo de Urgencias, con el césped detrás (el usuario)."
     },
     {
       "id": "westWing",
       "kind": "box",
       "px": [
         1390,
-        660,
+        675,
         1550,
-        780
+        795
       ],
       "z": "hallEave",
       "roof": {
@@ -1113,7 +1118,8 @@
         ]
       ],
       "osm": "way/1263879625",
-      "src": "a"
+      "src": "a",
+      "_": "Pegado al pasillo de Urgencias, con el césped detrás (el usuario)."
     },
     {
       "id": "capilla",
@@ -1126,12 +1132,11 @@
       ],
       "z": "chapelWall",
       "roof": {
-        "kind": "gable",
-        "rise": "chapelRise",
+        "kind": "hip",
+        "rise": 1.4,
         "ink": "srChapelRoof",
         "ink2": "srChapelRoofShade",
-        "axis": "x",
-        "cross": "srChapelCross"
+        "axis": "x"
       },
       "wall": "srChapelWall",
       "cap": "srChapelRoof",
@@ -1142,122 +1147,19 @@
           "srChapelTrim"
         ]
       ],
-      "openings": [
-        {
-          "edge": 1,
-          "f": [
-            0.14,
-            0.34
-          ],
-          "z": [
-            0,
-            2.6
-          ],
-          "ink": "srArchDark",
-          "shape": "arch"
-        },
-        {
-          "edge": 1,
-          "f": [
-            0.4,
-            0.6
-          ],
-          "z": [
-            0,
-            2.8
-          ],
-          "ink": "srArchDark",
-          "shape": "arch"
-        },
-        {
-          "edge": 1,
-          "f": [
-            0.66,
-            0.86
-          ],
-          "z": [
-            0,
-            2.6
-          ],
-          "ink": "srArchDark",
-          "shape": "arch"
-        },
-        {
-          "edge": 0,
-          "f": [
-            0.2,
-            0.28
-          ],
-          "z": [
-            1.6,
-            2.4
-          ],
-          "ink": "srChapelCel"
-        },
-        {
-          "edge": 0,
-          "f": [
-            0.45,
-            0.53
-          ],
-          "z": [
-            1.6,
-            2.4
-          ],
-          "ink": "srChapelCel"
-        },
-        {
-          "edge": 0,
-          "f": [
-            0.7,
-            0.78
-          ],
-          "z": [
-            1.6,
-            2.4
-          ],
-          "ink": "srChapelCel"
-        },
-        {
-          "edge": 2,
-          "f": [
-            0.22,
-            0.3
-          ],
-          "z": [
-            1.6,
-            2.4
-          ],
-          "ink": "srChapelCel"
-        },
-        {
-          "edge": 2,
-          "f": [
-            0.47,
-            0.55
-          ],
-          "z": [
-            1.6,
-            2.4
-          ],
-          "ink": "srChapelCel"
-        },
-        {
-          "edge": 2,
-          "f": [
-            0.72,
-            0.8
-          ],
-          "z": [
-            1.6,
-            2.4
-          ],
-          "ink": "srChapelCel"
-        }
-      ],
-      "osm": "Google Maps: Capilla San Rafael (9.9756754, -84.8365683); OSM no la trae",
+      "openings": [],
+      "osm": "",
       "src": "f",
-      "_": "LA CAPILLA SAN RAFAEL (capilla-frente, capilla-costado, capilla-cruz): hastial crema con su triángulo café, óculo y fecha, celosías cuadradas, tres arcos abajo; los faldones bajan casi al suelo y la cruz blanca corona el hastial, que mira al norte, al portón de Avenida 2 frente a Calle 11"
+      "_": "el pabellón crema de techo café junto al jardín (la aérea): un piso a cuatro aguas como sus vecinos. NO es la Capilla San Rafael (el usuario): sin cruz ni hastial",
+      "windows": {
+        "z": [
+          1.0,
+          2.4
+        ],
+        "wM": 1.2,
+        "everyM": 3.0,
+        "ink": "srWindow"
+      }
     },
     {
       "id": "chapelPav",
@@ -1388,7 +1290,7 @@
         920,
         545,
         1020,
-        690
+        740
       ],
       "z": [
         0,
@@ -1414,7 +1316,7 @@
       },
       "osm": "way/1263879624",
       "src": "a",
-      "_": "el bloque de techo verde oscuro frente al parqueo de adentro (way/1263879624)",
+      "_": "el bloque de techo verde oscuro junto a la calle del norte (way/1263879624), alargado hasta el frente de la nave de teja de al lado (el usuario); el cuerpo blanco de su frente se quitó",
       "_unverified": true
     },
     {
@@ -1448,10 +1350,10 @@
       "id": "whiteStrip",
       "kind": "box",
       "px": [
-        935,
+        920,
         740,
         1150,
-        790
+        795
       ],
       "z": [
         0,
@@ -1467,33 +1369,28 @@
         ]
       ],
       "src": "a",
-      "_unverified": true
-    },
-    {
-      "id": "whiteSmall",
-      "kind": "box",
-      "px": [
-        920,
-        690,
-        1020,
-        722
-      ],
-      "z": [
-        0,
-        3.2
-      ],
-      "wall": "srWhite",
-      "cap": "srRoofWhite",
-      "src": "a",
-      "_unverified": true
+      "vault": {
+        "rise": 0.8,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      },
+      "_": "LA SALA DE ESPERA (el usuario): techo curvo de lámina, alineada con el bloque verde oscuro y pegada al techo del pasillo que viene de Urgencias"
     },
     {
       "id": "pav1",
       "kind": "box",
       "px": [
         1200,
-        960,
-        1305,
+        955,
+        1310,
         1095
       ],
       "z": "pavEave",
@@ -1543,14 +1440,13 @@
       },
       "osm": "way/1263879625",
       "src": "f",
-      "_": "LOS PABELLONES AMARILLOS DEL PATIO (in-patio-central): dos pisos, ventanas de arco en marco café, la banda de celosía bajo el alero",
-      "floors": 2
+      "_": "LOS PABELLONES AMARILLOS DEL PATIO (in-patio-central): tres pabellones de dos pisos EN UNA SOLA FILA, del mismo fondo y la misma altura, asentados en el piso (el usuario); ventanas de arco en marco café, la banda de celosía bajo el alero. Un solo bloque del piso al alero: partidos en dos, el pasillo curvo de enfrente les pintaba encima la planta baja y parecían flotar"
     },
     {
       "id": "pav2",
       "kind": "box",
       "px": [
-        1305,
+        1310,
         955,
         1430,
         1095
@@ -1601,17 +1497,16 @@
         "ink": "srArchTrim"
       },
       "osm": "way/1263879625",
-      "src": "f",
-      "floors": 2
+      "src": "f"
     },
     {
       "id": "pav3",
       "kind": "box",
       "px": [
         1430,
-        900,
+        955,
         1550,
-        1080
+        1095
       ],
       "z": "pavEave",
       "roof": {
@@ -1651,7 +1546,7 @@
       },
       "osm": "way/1263879625",
       "src": "f",
-      "floors": 2
+      "_": "el primero de los pabellones amarillos desde Urgencias: aquí está la Capilla San Rafael (el usuario), sin ninguna seña por fuera"
     },
     {
       "id": "pavCream",
@@ -1679,23 +1574,35 @@
           "srRedTrim"
         ]
       ],
-      "porch": "south",
       "src": "f",
-      "_": "el pabellón crema de corredor (in-pabellon-crema): dos aguas con su borde rojo, corredor sobre postes, la jardinera de ladrillo",
+      "_": "el pabellón crema (in-pabellon-crema): dos aguas con su borde rojo y la jardinera de ladrillo; su corredor es la línea de pasillos que pasa por delante",
       "_unverified": true
     },
     {
       "id": "corridorN",
       "kind": "walk",
       "px": [
-        955,
+        916,
         795,
-        1650,
+        1765,
         820
       ],
       "ink": "srRoofWhite",
       "src": "f",
-      "_": "LOS PASILLOS TECHADOS (c05, c08, in-jardin-pasillo, in-pasillo-techado): lámina sobre postes, de pared a pared. El del norte del patio corre de los consultorios hasta el pabellón crema"
+      "_": "EL PASILLO QUE VIENE DE URGENCIAS (c05, c08, el usuario): techo curvo de lámina sobre postes, de la pared de Urgencias hasta la calle del parqueo; los pabellones del lado de Urgencias se le pegan",
+      "vault": {
+        "rise": 0.55,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      }
     },
     {
       "id": "corridorW",
@@ -1703,47 +1610,164 @@
       "px": [
         956,
         820,
-        980,
-        1098
+        981,
+        1096
       ],
       "ink": "srRoofWhite",
       "src": "f",
-      "_": "el del oeste del patio, pegado a los consultorios y al edificio del rótulo"
+      "_": "el del oeste del patio, pegado a los consultorios y al edificio del rótulo",
+      "vault": {
+        "rise": 0.5,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      }
     },
     {
       "id": "corridorD",
       "kind": "walk",
       "px": [
-        1240,
+        1253,
         820,
-        1290,
-        960
+        1278,
+        955
       ],
       "ink": "srRoofWhite",
+      "vault": {
+        "rise": 0.5,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      },
       "src": "a",
-      "_": "el que baja del pasillo del norte al primer pabellón amarillo"
+      "_": "el que baja del pasillo de Urgencias al primer pabellón amarillo, por el centro de la cuadra"
     },
     {
       "id": "corridorS",
       "kind": "walk",
       "px": [
-        980,
-        1074,
-        1200,
-        1098
+        956,
+        1096,
+        1655,
+        1121
       ],
       "ink": "srRoofWhite",
       "src": "a",
-      "_": "el del sur del patio, hasta el primer pabellón (c05: la franja de lámina entre el patio y los árboles del Paseo)"
+      "_": "el del sur del patio y de los pabellones amarillos, en una sola línea hasta el pasillo que baja de Urgencias (el usuario)",
+      "vault": {
+        "rise": 0.5,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      }
+    },
+    {
+      "id": "corridorC2",
+      "kind": "walk",
+      "px": [
+        1712,
+        820,
+        1737,
+        905
+      ],
+      "ink": "srRoofWhite",
+      "vault": {
+        "rise": 0.5,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      },
+      "src": "f",
+      "_": "LA LÍNEA DE PASILLOS (el usuario): del pasillo de Urgencias baja junto a su pared…"
+    },
+    {
+      "id": "corridorC3",
+      "kind": "walk",
+      "px": [
+        1630,
+        905,
+        1737,
+        930
+      ],
+      "ink": "srRoofWhite",
+      "vault": {
+        "rise": 0.5,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      },
+      "src": "f",
+      "_": "…dobla al oeste por delante del pabellón crema y baja al pasillo del sur de los pabellones amarillos"
+    },
+    {
+      "id": "corridorC4",
+      "kind": "walk",
+      "px": [
+        1630,
+        930,
+        1655,
+        1096
+      ],
+      "ink": "srRoofWhite",
+      "vault": {
+        "rise": 0.5,
+        "inks": [
+          "srVault0",
+          "srVault1",
+          "srVault2",
+          "srVault3",
+          "srVault4",
+          "srVault5",
+          "srVault6",
+          "srVault7"
+        ]
+      },
+      "src": "f",
+      "_": "el que sube del pasillo del sur de los pabellones amarillos hasta el corredor del pabellón crema"
     },
     {
       "id": "patio",
       "kind": "lawn",
       "px": [
-        980,
+        981,
         820,
         1200,
-        1074
+        1096
       ],
       "ink": "srLawn",
       "_": "el patio central: césped, senderos de concreto, ixoras"
@@ -1785,7 +1809,7 @@
         ],
         [
           1090,
-          1074
+          1096
         ]
       ],
       "wM": 1.4
@@ -1812,14 +1836,15 @@
       "pts": [
         [
           1330,
-          650
+          663
         ],
         [
           1700,
-          650
+          663
         ]
       ],
-      "wM": 1.6
+      "wM": 1.6,
+      "_": "el sendero de concreto entre el pabellón crema y los pabellones del sur, por fuera de los dos"
     },
     {
       "id": "ixoras",
@@ -1957,12 +1982,12 @@
     },
     {
       "at": [
-        577,
-        1124
+        517,
+        1112
       ],
       "k": "higueron",
       "s": 1.15,
-      "_": "el árbol grande del parqueo (c10, c15): en el césped al sur del pasillo de entrada, entre el parqueo y la casita blanca; ni sobre el pasillo ni pegado a un edificio (con la copa sin espacio el juego no lo planta)"
+      "_": "el árbol grande del parqueo (c10, c15): al centro de la casita blanca, por su lado norte (el usuario), fuera de las calles"
     },
     {
       "at": [
@@ -1999,15 +2024,15 @@
     },
     {
       "at": [
-        1620,
-        900
+        1600,
+        960
       ],
       "k": "almendro",
       "s": 0.85
     },
     {
       "at": [
-        1660,
+        1705,
         1010
       ],
       "k": "almendro",
@@ -2119,8 +2144,9 @@
       {
         "side": "av2",
         "from": 0.66,
-        "to": 0.93,
-        "kind": "block"
+        "to": 1.0,
+        "kind": "block",
+        "_": "hasta la esquina de Calle 9 (el usuario: faltaba el pedazo de la esquina)"
       },
       {
         "side": "c9",
@@ -2133,8 +2159,32 @@
         "from": 0.92,
         "to": 1.0,
         "kind": "block"
+      },
+      {
+        "side": "c9",
+        "from": 0.475,
+        "to": 0.92,
+        "kind": "block",
+        "_": "el muro de Calle 9 frente a la administración (el usuario): las tres astas de la entrada quedan adentro"
       }
-    ]
+    ],
+    "av2SetbackM": {
+      "at": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ],
+      "m": [
+        0.0,
+        0.72,
+        1.58,
+        2.44,
+        2.55
+      ],
+      "_": "AVENIDA 2 NO CORRE PARALELA AL PASEO: el borde norte del lote (a 96 m del Paseo) se mete en su acera, nada en Calle 13 y 2,55 m en Calle 9 (medido en el mundo emitido: eje de la avenida + media calzada + la acera, contra el borde del lote). El muro, la boca del portón y lo que se acerca a la avenida se quedan detrás del borde de adentro de la acera (el usuario: el muro estaba a media acera)"
+    }
   },
   "roads": {
     "_": "LA RED DE ADENTRO, EN METROS DEL LOTE (u al norte desde el Paseo, v al este desde Calle 13): rectángulos a escuadra que se juntan al ras, de 7,5 m —lo que pide el carro del juego—. El pasillo de OSM (way/1189076305) da dónde entra por Calle 13 (el portón) y por dónde corre; sus quiebres de un metro dejaban los tramos escalonados y salidos (c15, el usuario). Cada uno lo comprueba `clear_of_buildings`",
@@ -2176,9 +2226,9 @@
           42.3,
           51.0,
           49.2,
-          69.0
+          68.5
         ],
-        "_": "el carril entre los consultorios y la nave verde, hasta la calle del norte: 7,3 m (los consultorios se recortaron por detrás)"
+        "_": "el carril entre los consultorios y la nave verde, hasta la calle del norte: 7,3 m (los consultorios se recortaron por detrás); termina al ras de la calle del norte"
       },
       {
         "id": "carrilNorte",
@@ -2192,15 +2242,43 @@
         "gate": "Avenida 2"
       },
       {
-        "id": "orillaNorte",
+        "id": "paseoAmarillo",
         "rectM": [
-          55.0,
-          58.3,
-          73.0,
-          61.0
+          0.0,
+          36.6,
+          "entrada.u1",
+          44.1
         ],
-        "_": "la orilla de los carros parqueados contra la L verde (c03, c04, c09)"
+        "gate": "Paseo de Los Turistas",
+        "gateKind": "ccssYellow",
+        "vault": {
+          "springM": 3.5,
+          "riseM": 1.3,
+          "inks": [
+            "srClear0",
+            "srClear1",
+            "srClear2",
+            "srClear3",
+            "srClear4",
+            "srClear5",
+            "srClear6",
+            "srClear7"
+          ],
+          "toM": "entrada.u0"
+        },
+        "_": "LA CALLE TECHADA DEL PORTÓN AMARILLO (u08, el usuario): del Paseo al pasillo de entrada, entre la casita blanca y el edificio del rótulo, bajo un techo curvo de láminas semitransparentes sobre palos de metal; el carro pasa por debajo (`overhead`); el asfalto sigue hasta el borde del parqueo, al ras con el pasillo de entrada"
       }
     ]
-  }
+  },
+  "overRoad": {
+    "_": "LA CALLE COLONIAL: Calle 9 frente a Urgencias y a la Universidad Hispanoamericana es de adoquín gris HEXAGONAL (c16, el usuario), sólo ese tramo. Se pinta encima del asfalto (`ground.overRoad`), de cordón a cordón y de una bocacalle a la otra. Medido en el mundo emitido: el cordón de Calle 9 queda a 3,9 m del borde del lote en el Paseo y a 5,3 m en Avenida 2, y la calzada mide 13,1 m",
+    "vOffM": [
+      3.9,
+      5.3
+    ],
+    "wM": 12.6,
+    "uExtM": 4.8,
+    "ink": "srHexPaver"
+  },
+  "walkRule": "LA RED DE PASILLOS (el usuario): todos del mismo ancho (2,5 m); en cada unión el pasillo de este a oeste SIGUE DE LARGO por la esquina y el de norte a sur termina justo en su borde, así ninguna esquina queda sin techo y ningún techo se monta sobre otro; y no se para un poste donde llega otro pasillo"
 }

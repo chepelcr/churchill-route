@@ -52,7 +52,7 @@ function footprint(t, base, rot) {
     // un muro curvo: el arco de afuera de ida y el de adentro de vuelta
     const { rM, wM, a0, a1, n = 10 } = t.ring, arc = (r, k) => { const a = (a0 + (a1 - a0) * k / n) * RAD; return [Math.cos(a) * r, Math.sin(a) * r]; };
     loc = [...Array.from({ length: n + 1 }, (_, k) => arc(rM, k)), ...Array.from({ length: n + 1 }, (_, k) => arc(rM - wM, n - k))];
-  } else if (t.poly) loc = t.poly;
+  } else if (t.poly || t.quad) loc = t.poly || t.quad;
   else throw new Error(`[centro] cuerpo sin huella: ${JSON.stringify(t).slice(0, 80)}`);
   const tr = (t.rotDeg || 0) * RAD, ct = Math.cos(tr), st = Math.sin(tr);
   const c = Math.cos(rot), s = Math.sin(rot);
@@ -70,7 +70,8 @@ export function ridgeOf(t, uv) {
   const cen = uv.reduce((q, p) => [q[0] + p[0] / uv.length, q[1] + p[1] / uv.length], [0, 0]);
   if (R.kind === "pyramid") return [cen, cen];
   if (R.kind === "fan") { const m = mid(uv[0], uv[uv.length - 1]); return [m, m]; }   // el centro del arco
-  if (!t.box) throw new Error(`[centro] un techo ${R.kind} pide una huella \`box\``);
+  // UN `quad` (cuatro esquinas en el orden de una `box`) lleva techo como una caja: un lote en paralelogramo
+  if (!t.box && !t.quad) throw new Error(`[centro] un techo ${R.kind} pide una huella \`box\` o \`quad\``);
   if (R.kind === "shed") {
     // A UN AGUA: la cumbrera ES la arista alta (`high`: n/e/s/w en el marco de la caja) y el techo baja
     // de ahí hasta la arista de enfrente — las naves de los lados de la Aduana, que bajan hacia la calle
@@ -78,7 +79,7 @@ export function ridgeOf(t, uv) {
     if (!side) throw new Error(`[centro] un techo a un agua pide \`high\`: n, e, s o w`);
     return [uv[side[0]], uv[side[1]]];
   }
-  const [w, d] = t.box, alongX = R.axis === "x" || (R.axis === "long" ? w >= d : R.axis === "short" ? w < d : w >= d);
+  const [w, d] = t.box || [Math.hypot(uv[1][0] - uv[0][0], uv[1][1] - uv[0][1]), Math.hypot(uv[2][0] - uv[1][0], uv[2][1] - uv[1][1])], alongX = R.axis === "x" || (R.axis === "long" ? w >= d : R.axis === "short" ? w < d : w >= d);
   // los puntos medios de los dos lados cortos de la cumbrera
   let a = alongX ? mid(uv[3], uv[0]) : mid(uv[0], uv[1]);
   let b = alongX ? mid(uv[1], uv[2]) : mid(uv[2], uv[3]);
@@ -156,6 +157,11 @@ export function buildBody(spec, base, rot, F) {
       const n = o.pts.length / 2;
       o.decal = { roof: !!t.decal.roof, edges: t.decal.edges.map((e) => (flip ? (n - 2 - e + n) % n : e)), ...(t.decal.key ? { key: t.decal.key } : {}) };
     }
+    if (t.hideEdges) {
+      // las paredes que no se pintan (`bodies.js`): índices de arista, re-numerados si el giro se invirtió
+      const n = o.pts.length / 2;
+      o.hideEdges = t.hideEdges.map((e) => (flip ? (n - 2 - e + n) % n : e));
+    }
     if (t.faces) {
       // una cara distinta por arista (`bodies.js`), re-numerada como `openings` si el giro se invirtió
       const n = o.pts.length / 2;
@@ -186,7 +192,10 @@ export function buildBody(spec, base, rot, F) {
     return o;
   });
   tiersOut.sort((a, b) => (a.sortZ ?? a.z1) - (b.sortZ ?? b.z1));       // lo más alto, al final: tapa lo de abajo
-  const [cx, cy] = F.at(base), all = tiersOut.reduce((b, t) => bbox(t.pts, b), bbox([]));
+  const all = tiersOut.reduce((b, t) => bbox(t.pts, b), bbox([]));
+  // `anchor: "centroid"`: el cuerpo se ordena en la cola por el centro de lo que ocupa y no por su base —una PIEZA
+  // de un lugar grande (un pabellón, un tramo de pasillo de la Clínica) tiene la base del lote entero—
+  const [cx, cy] = spec.anchor === "centroid" ? [(all.x0 + all.x1) / 2, (all.y0 + all.y1) / 2] : F.at(base);
   return { perspective: !!spec.perspective, noFade: !!spec.noFade, ...(spec.under ? { under: true } : {}), x: r1(cx), y: r1(cy), zMax: Math.max(...tiersOut.map((t) => t.z1 + (t.roof?.rise || 0) + (t.truss?.h || 0))),
     x0: Math.floor(all.x0), y0: Math.floor(all.y0), x1: Math.ceil(all.x1), y1: Math.ceil(all.y1), tiers: tiersOut };
 }

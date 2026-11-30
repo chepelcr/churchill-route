@@ -544,7 +544,7 @@ function endpointDiscs(g, road, color, radius) {
 /** The game's complete multi-pass road/intersection ribbon. */
 export function paintRoadNetwork(g, roads, {
   materials, sidewalkPx, canoPx, pathFor, dashPathFor,
-  beforeAcera, afterAcera, textures, depth,
+  beforeAcera, afterAcera, afterRoads, textures, depth,
 } = {}) {
   const street = materials.street;
   const roadway = materials.streets.roadway;
@@ -690,6 +690,9 @@ export function paintRoadNetwork(g, roads, {
     g.setLineDash([]);
   }
   g.lineCap = "butt";
+  // LO QUE UN LUGAR PINTA SOBRE LA CALZADA (`afterRoads`): el adoquín de una calle colonial, encima del asfalto y de
+  // sus rayas —una calle así no las tiene—, y debajo de todo lo que anda por ella
+  afterRoads?.();
 }
 
 /** The clipped baldosa mosaic shared by the real malecón and its fixture. */

@@ -374,6 +374,14 @@ function drawParcels(view) {
       const ang = F.ang + (spec.turnDeg || 0) * Math.PI / 180;
       queueBody(bodyAt(spec, bx, by, ang, P.id), own.inks || null,
         own.pill ? { text: own.pill, fg: PARCELS.labelFg, bg: U.tone || PARCELS.defaultTone } : null);
+      // `parts`: UN LUGAR DE MUCHOS EDIFICIOS VA EN PIEZAS. Dentro de un cuerpo los bloques se ordenan sólo por su
+      // altura, y en ángulo un pabellón alto se pintaba encima del pasillo bajo que tiene delante (la Clínica). Cada
+      // pieza —un edificio, un tramo de pasillo, un tramo de muro— entra a la cola por su cuenta y la cola las
+      // ordena de lejos a cerca de la cámara, como a dos edificios cualesquiera
+      if (spec.parts) {
+        if (!spec._parts) spec._parts = spec.parts.map((tiers) => ({ tiers, perspective: spec.perspective, anchor: "centroid" }));
+        spec._parts.forEach((ps, i) => queueBody(bodyAt(ps, bx, by, ang, `${P.id}:p${i}`), own.inks || null));
+      }
       // LO BAJO Y LO VERDE DEL LOTE: `low` es un cuerpo aparte de menos de un metro (las maceteras), que
       // la cola pinta antes que todo; `trees` se siembran EN la cola, ordenados con el edificio por la
       // cámara — sembrados con los demás árboles, el edificio y las maceteras les pintaban encima.

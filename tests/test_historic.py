@@ -280,11 +280,11 @@ class HistoricOnOSM(unittest.TestCase):
                 self.assertLess(inside, len(xs) / 2, "el pasillo del parqueo de la Clínica sigue en las calles del tile")
 
     def test_the_gate_stands_in_its_mouth(self):
-        """los dos portones de la Clínica —el de Calle 13 y el de Avenida 2— miden lo que su boca y dan a lo manejable"""
+        """los tres portones de la Clínica —Calle 13, Avenida 2 y el amarillo del Paseo— miden lo que su boca y dan a lo manejable"""
         P = self.place("sanrafael")
         rec = next(p for p in self.manifest["parcels"] if p["id"] == "hist_sanrafael")
         self.assertEqual([g["id"] for g in rec["gates"]], [g["id"] for g in P["gates"]])
-        self.assertEqual(sorted(g["id"] for g in P["gates"]), ["av2", "c13"])
+        self.assertEqual(sorted(g["id"] for g in P["gates"]), ["av2", "c13", "paseo"])
         LU, LV = P["lotM"]
         for g, spec in zip(rec["gates"], P["gates"]):
             self.assertIn(g["kind"], self.props["gates"], "el portón nombra un tipo que el registro no tiene")
@@ -296,6 +296,8 @@ class HistoricOnOSM(unittest.TestCase):
             # la boca cae sobre un tramo manejable que llega al borde del lote: el portón da al parqueo
             if mo.get("edge") == "u1":
                 hit = [d for d in P["drive"] if d["rectM"][1] <= mo["fromM"] and mo["toM"] <= d["rectM"][3] and d["rectM"][2] >= LU - 0.01]
+            elif mo["street"] == P["side"]:
+                hit = [d for d in P["drive"] if d["rectM"][1] <= mo["fromM"] and mo["toM"] <= d["rectM"][3] and d["rectM"][0] <= 0.01]
             else:
                 hit = [d for d in P["drive"] if d["rectM"][0] <= mo["fromM"] and mo["toM"] <= d["rectM"][2] and d["rectM"][1] <= 0.01]
             self.assertTrue(hit, f"la boca del portón {g['id']} no da a un tramo manejable")

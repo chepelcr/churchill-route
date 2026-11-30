@@ -320,9 +320,9 @@
             42.3,
             51.0,
             49.2,
-            69.0
+            68.5
           ],
-          "_": "el carril entre los consultorios y la nave verde, hasta la calle del norte: 7,3 m (los consultorios se recortaron por detrás)"
+          "_": "el carril entre los consultorios y la nave verde, hasta la calle del norte: 7,3 m (los consultorios se recortaron por detrás); termina al ras de la calle del norte"
         },
         {
           "id": "carrilNorte",
@@ -335,14 +335,14 @@
           "_": "la calle del norte, entre la L verde y el bloque verde oscuro, hasta Avenida 2 y su portón (el usuario)"
         },
         {
-          "id": "orillaNorte",
+          "id": "paseoAmarillo",
           "rectM": [
-            55.0,
-            58.3,
-            73.0,
-            61.0
+            0.0,
+            36.6,
+            29.77,
+            44.1
           ],
-          "_": "la orilla de los carros parqueados contra la L verde (c03, c04, c09)"
+          "_": "LA CALLE TECHADA DEL PORTÓN AMARILLO (u08, el usuario): del Paseo al pasillo de entrada, entre la casita blanca y el edificio del rótulo, bajo un techo curvo de láminas semitransparentes sobre palos de metal; el carro pasa por debajo (`overhead`); el asfalto sigue hasta el borde del parqueo, al ras con el pasillo de entrada"
         }
       ],
       "mouths": [
@@ -357,7 +357,14 @@
           "street": "Avenida 2",
           "edge": "u1",
           "fromM": 61.0,
-          "toM": 68.5
+          "toM": 68.5,
+          "inM": 1.48
+        },
+        {
+          "id": "paseo",
+          "street": "Paseo de Los Turistas",
+          "fromM": 36.6,
+          "toM": 44.1
         }
       ],
       "gates": [
@@ -370,8 +377,15 @@
           "id": "av2",
           "mouth": "av2",
           "kind": "ccssSwing"
+        },
+        {
+          "id": "paseo",
+          "mouth": "paseo",
+          "kind": "ccssYellow"
         }
-      ]
+      ],
+      "lampSetbackM": 3.6,
+      "_lampSetbackM": "los postes de luz de la acera a menos de esto del borde del lote se corren hacia el cordón: a 2,2 m, con la perspectiva, el poste se pintaba sobre el muro con su malla (el usuario)"
     }
   ]
 }

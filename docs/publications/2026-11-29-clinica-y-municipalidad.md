@@ -9,6 +9,8 @@ Reel de dos cuadras de Puntarenas, grabado dentro del juego en una sola toma des
 
 La Municipalidad de Puntarenas y la Clínica San Rafael llegan a La Ruta del Churchill. ¿Cuál reconociste primero?
 
+👀 Fijate en el túnel. Ahí se asoma el 3D que vamos a empezar a pulir.
+
 💛 Dale like si alguna vez pasaste por ahí y compartí este reel con alguien que se sabe Puntarenas de memoria.
 
 🎮 Jugá en churchill.jcampos.dev (enlace en el perfil).

@@ -1,0 +1,122 @@
+import { CanvasTexture, Mesh, PlaneGeometry, SRGBColorSpace } from "three";
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import PROPS from "../../assets/world-props.json" with { type: "json" };
+import { WORLD2D as W } from "../../world2d/index.js";
+import { tunnelBounds, tunnelSections, tunnelHalfWidth, tunnelTerrainOpen } from "../../game/municipalTunnel.js";
+
+const PALETTE = MATERIALS.captureTerrain;
+
+const size = W.TILE_PX / W.PX_PER_M;
+const T = MATERIALS.terrain;
+const M = MATERIALS.centro;
+const colors = [PALETTE.water, PALETTE.land, PALETTE.beach, MATERIALS.street.asphalt, PALETTE.promenade,
+  PALETTE.deck, MATERIALS.street.acera, M.floors.adoquin.fill, T.barro || PALETTE.dirt, T.gravel || PALETTE.gravel, PALETTE.sand]
+  .map(hex => Number.parseInt(hex.slice(1), 16));
+const centrePlaces = W.CENTRO?.places ?? [];
+
+export function trace(ctx, pts) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+}
+
+function fill(ctx, pts, color) {
+  trace(ctx, pts);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+}
+
+function paintGround(tile, ctx, pools) {
+  const raster = ctx.createImageData(tile.cols, tile.rows);
+  const { data } = raster;
+  for (let i = 0; i < tile.grid.length; i++) {
+    const color = colors[tile.grid[i]] || colors[1];
+    const variation = ((i * 23) ^ (i >> 2)) % 7 - 3;
+    data[4 * i] = (color >> 16) + variation;
+    data[4 * i + 1] = ((color >> 8) & 255) + variation;
+    data[4 * i + 2] = (color & 255) + variation;
+    data[4 * i + 3] = 255;
+  }
+  ctx.putImageData(raster, 0, 0);
+  ctx.setTransform(1 / W.CELL, 0, 0, 1 / W.CELL, -tile.x / W.CELL, -tile.y / W.CELL);
+  for (const place of centrePlaces) {
+    if (!overlaps(tile, place)) continue;
+    fill(ctx, place.own, M.lawn[place.lawn] || M.lawn.lawn);
+    for (const f of place.footpaths || []) {
+      trace(ctx, f.pts);
+      ctx.lineWidth = f.w;
+      ctx.strokeStyle = M.footpath;
+      ctx.stroke();
+    }
+    for (const r of place.rivers || []) {
+      trace(ctx, r.pts);
+      ctx.lineWidth = r.w;
+      ctx.strokeStyle = M.river.water;
+      ctx.stroke();
+    }
+    for (const paved of place.paved) fill(ctx, paved.pts, M.floors[paved.floor].fill);
+    for (const bridge of place.bridges || []) fill(ctx, bridge.pts, M.bridge.deck || PALETTE.bridge);
+  }
+  for (const p of W.PARCELS) {
+    if (!overlaps(tile, p)) continue;
+    const spec = PROPS.bodies[PROPS.parcels.byId[p.id]?.body], g = spec?.ground;
+    if (!g) continue;
+    const ang = p.ang + (spec.turnDeg || 0) * Math.PI / 180, c = Math.cos(ang) * W.PX_PER_M, s = Math.sin(ang) * W.PX_PER_M;
+    const [du, dv] = spec.placeM || [0, 0], ppm = W.PX_PER_M;
+    const x = p.cx + (du * Math.cos(p.ang) - dv * Math.sin(p.ang)) * ppm, y = p.cy + (du * Math.sin(p.ang) + dv * Math.cos(p.ang)) * ppm;
+    const at = (pts) => pts.flatMap(([u, v]) => [x + u * c - v * s, y + u * s + v * c]);
+    if (g.polyM) fill(ctx, at(g.polyM), M.inks[g.ink] || M.lawn.lawn);
+    for (const e of g.extra || []) if (e.polyM) fill(ctx, at(e.polyM), M.inks[e.ink] || M.lawn.lawn);
+  }
+  ctx.lineWidth = 1.1;
+  ctx.setLineDash([11, 16]);
+  ctx.strokeStyle = PALETTE.stripe;
+  for (const road of tile.roads) {
+    if (road.w < 40 || road.barro || road.cls === "path" || road.cls === "footway") continue;
+    trace(ctx, road.pts);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  ctx.globalCompositeOperation = "destination-out";
+  for (const pool of pools) fill(ctx, pool.pts, PALETTE.mask);
+  if (overlaps(tile, tunnelBounds)) {
+    for (let i = 1; i < tunnelSections.length; i++) {
+      const a = tunnelSections[i - 1], b = tunnelSections[i];
+      if (!tunnelTerrainOpen(a, b)) continue;
+      const side = (p, dir) => [p.x + p.nx * dir * tunnelHalfWidth, p.y + p.ny * dir * tunnelHalfWidth];
+      fill(ctx, [...side(a, -1), ...side(b, -1), ...side(b, 1), ...side(a, 1)], PALETTE.mask);
+    }
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
+export function overlaps(tile, box) {
+  return box.x1 >= tile.x && box.y1 >= tile.y && box.x0 <= tile.x + W.TILE_PX && box.y0 <= tile.y + W.TILE_PX;
+}
+
+export function buildTerrain(tile, material, pools) {
+  const canvas = document.createElement("canvas");
+  canvas.width = tile.cols;
+  canvas.height = tile.rows;
+  paintGround(tile, canvas.getContext("2d"), pools);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  const mat = material.clone();
+  mat.map = texture;
+  const segments = tile.zCols || 24;
+  const geometry = new PlaneGeometry(size, size, segments, segments);
+  geometry.rotateX(-Math.PI / 2);
+  const pos = geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = tile.x + (pos.getX(i) + size / 2) * W.PX_PER_M;
+    const y = tile.y + (pos.getZ(i) + size / 2) * W.PX_PER_M;
+    pos.setY(i, W.groundZAt(x, y));
+  }
+  geometry.computeVertexNormals();
+  const mesh = new Mesh(geometry, mat);
+  mesh.position.set(tile.x / W.PX_PER_M + size / 2, 0, tile.y / W.PX_PER_M + size / 2);
+  return mesh;
+}

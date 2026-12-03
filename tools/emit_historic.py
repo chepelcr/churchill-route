@@ -414,13 +414,15 @@ def main():
 
         # 1) lo que la corrida anterior estampó, de vuelta a como estaba
         prev = old.get(pid) or {}
-        for poly in prev.get("drive", []):
-            for (x, y) in world.cells_in(poly):
-                if world.cls(x, y) == BOULEVARD and world.put(x, y, LAND):
-                    bump("deshecho")
+        # La boca también cubre parte del acceso interior. Restaurá la acera
+        # primero para que el rectángulo del acceso no la convierta en tierra.
         for poly in prev.get("mouths", []):
             for (x, y) in world.cells_in(poly):
                 if world.cls(x, y) == BOULEVARD and world.put(x, y, ACERA):
+                    bump("deshecho")
+        for poly in prev.get("drive", []):
+            for (x, y) in world.cells_in(poly):
+                if world.cls(x, y) == BOULEVARD and world.put(x, y, LAND):
                     bump("deshecho")
 
         # 2) el lote tiene que ser cuadra: ni calzada ni agua adentro, ni encima de otra parcela

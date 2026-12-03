@@ -684,7 +684,13 @@ export function flushBodies() {
   // `under`: va con lo bajo aunque sea alto — el mobiliario de la calle que los árboles cubren (las paradas del
   // Mercado), que si entrara por distancia saldría encima de las copas cuando la cámara está del otro lado
   const low = (q) => (!q.other && (q.S.under || q.S.zMax <= M.lowM) ? 0 : 1);
-  queue.sort((a, b) => low(a) - low(b) || Math.hypot(b.S.x - cam.x, b.S.y - cam.y) - Math.hypot(a.S.x - cam.x, a.S.y - cam.y));
+  // UNA PIEZA DE UN LUGAR GRANDE (`near`) se mide por su punto MÁS CERCANO a la cámara, no por su centro: el muro del
+  // Paseo, delgado y pegado a la arcada larga, quedaba «más cerca» que el centro de la arcada aunque estuviera detrás,
+  // y desde arriba se pintaba sobre su techo. Empate: el centro
+  const dist = (S) => (S.near
+    ? Math.hypot(Math.max(S.x0 - cam.x, 0, cam.x - S.x1), Math.max(S.y0 - cam.y, 0, cam.y - S.y1)) + 1e-3 * Math.hypot(S.x - cam.x, S.y - cam.y)
+    : Math.hypot(S.x - cam.x, S.y - cam.y));
+  queue.sort((a, b) => low(a) - low(b) || dist(b.S) - dist(a.S));
   ctx.lineJoin = "round";
   for (const q of queue) if (!q.other) paintShadow(q.S);
   for (const q of queue) {

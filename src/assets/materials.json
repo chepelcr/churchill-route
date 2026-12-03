@@ -1709,6 +1709,12 @@
       "tint": "rgba(190,205,225,0.08)"
     }
   },
+  "tunnel2d": {"rampEdge": "#817b6b", "roofEdge": "#b4a18a", "rampFloor": "#51545a", "insideFloor": "#3d3c3b", "paint": "#c5a160", "cell": "#222326", "bar": "#b9a78c", "portal": "#373631", "portalStripe": "#e0c074"},
+  "tunnel3d": {"walls": "#8f816d", "ceiling": "#4d4945", "floor": "#525b62", "paint": "#b99150", "cell": "#272829", "bars": "#a49a86", "barRail": "#8b8070", "light": "#fff3bf"},
+  "captureTerrain": {"water": "#469cbb", "land": "#d8cba5", "beach": "#f1d497", "promenade": "#f9dc93", "deck": "#909097", "dirt": "#91704f", "gravel": "#bdb5a5", "sand": "#e9d4b0", "bridge": "#9c7957", "stripe": "#d6c77d", "mask": "#000000"},
+  "captureObjects": {"poolWall": "#70bdc9", "poolFloor": "#92dce1", "poolWater": "#43b7d3", "palm": "#4f8747", "tree": "#4e8147", "bark": "#806649", "frond": "#6a9c4a", "leaves": "#649652", "treeShade": "#3d7041"},
+  "captureLighting": {"day": "#a9dced", "night": "#343c58", "overcast": "#a0a9ae", "skyBounce": "#eaf8ff", "landBounce": "#d8bda2", "sun": "#fff1d7", "white": "#ffffff"},
+  "captureVehicles": {"trafficBody": "#a35d45", "trafficGlass": "#4d6369", "trafficRoof": "#c98766"},
   "terrain": {
     "_note": "Presets for an editor-authored patch of ground. They overlap the surface registry on purpose and are NOT the same question: surfaces.json says what class 8 looks like everywhere, this says what swatch the editor offers when somebody paints a region by hand. The browns are deliberately the road vectors' browns, so an authored patch of barro and the calle de barro beside it are one surface to the eye as well as to the car.",
     "cuadra": "#edd188",

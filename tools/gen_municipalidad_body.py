@@ -638,45 +638,8 @@ WALL_W = lambda v: west_at(v) + 0.3                 # el andén al pie de la par
 # arranca donde ya cabe un carro: Calle 11 se angosta hacia Avenida 2
 PK_V0 = r2(_vpk)
 PK_V1 = r2(north_v(NW[0]) - PERG_D - 1.2)         # hasta antes de la pérgola: más al norte se montaba en la esquina del edificio
-lot_pts = [(WALL_W(PK_V0), PK_V0), (kerb11(PK_V0), PK_V0), (kerb11(PK_V1), PK_V1), (WALL_W(PK_V1), PK_V1)]
 low = []
 ground_extra = []      # lo del piso que va bajo las aceras y bajo el edificio (`ground.extra`, `streets.js → paintOwnGround`)
-ground_extra.append({"_": "EL PARQUEO DE ATRÁS (la aérea, sv-oeste-norte): asfalto entre la pared oeste y la acera de Calle 11, metido bajo la acera; lo que se maneja (`drive`, bulevar)",
-                     "polyM": poly_of([(WALL_W(PK_V0) - 0.3, PK_V0), (kerb11(PK_V0) + 1.0, PK_V0), (kerb11(PK_V1) + 1.0, PK_V1), (WALL_W(PK_V1) - 0.3, PK_V1)]), "ink": "muAsphalt"})
-# LAS DOS ENTRADAS VAN EN LAS DOS PUNTAS DEL PARQUEO (la aérea: un corte del cordón en cada punta), cada una de un
-# carril, y los cajones parejos entre ellas, contra la pared: se entra por una punta, se recorre el pasillo y se sale
-# por la otra
-WAY_W = 6.0
-ways = [(PK_V0, r2(PK_V0 + WAY_W)), (r2(PK_V1 - WAY_W), PK_V1)]
-for k, (a_, b_) in enumerate(ways):
-    low.append({**({"_": "las dos entradas del parqueo: el corte del cordón, sobre la acera de Calle 11 hasta la calzada"} if k == 0 else {}),
-                "poly": poly_of([(kerb11(a_) - 0.3, a_), (kerb11(a_) + ACERA + 0.4, a_), (kerb11(b_) + ACERA + 0.4, b_), (kerb11(b_) - 0.3, b_)]),
-                "z": [0, 0.026], "wall": "muAsphalt", "cap": "muAsphalt", "noShadow": True})
-STALL_D = 4.6
-s0, s1 = ways[0][1], ways[1][0]
-n_st = max(1, int((s1 - s0) / 2.6))
-first = True
-for i in range(n_st + 1):
-    v = s0 + (s1 - s0) * i / n_st
-    low.append({**({"_": f"los {n_st} cajones, parejos de una entrada a la otra y de frente a la pared (sv-oeste-norte)"} if first else {}),
-                "poly": poly_of([(WALL_W(v) + 0.1, v - 0.06), (WALL_W(v) + STALL_D, v - 0.06), (WALL_W(v) + STALL_D, v + 0.06), (WALL_W(v) + 0.1, v + 0.06)]),
-                "z": [0.025, 0.035], "wall": "muStripe", "cap": "muStripe", "noShadow": True})
-    first = False
-# lo que se maneja (rectángulos del lote, escalonados con la calle) y las dos bocas, que arrancan donde termina el
-# asfalto: en la punta angosta de Calle 11 la acera empieza antes que el borde del lote (`inM`)
-drive, steps = [], 5
-for i in range(steps):
-    va, vb = PK_V0 + (PK_V1 - PK_V0) * i / steps, PK_V0 + (PK_V1 - PK_V0) * (i + 1) / steps
-    u0 = r2(max(WALL_W(va), WALL_W(vb)) + 0.1)
-    u1 = r2(min(kerb11(va), kerb11(vb), LU))
-    drive.append({"id": f"parqueo{i}", "rectM": [u0, r2(va), u1, r2(vb)], **({"_": "el parqueo de atrás, adentro del lote"} if i == 0 else {})})
-mouths = []
-for a_, b_ in ways:
-    name = "entradaSur" if a_ < avg(PK_V0, PK_V1) else "entradaNorte"
-    k0 = min(kerb11(a_), kerb11(b_))
-    drive.append({"id": name, "rectM": [r2(min(k0 - 0.5, LU - 0.5)), a_, LU, b_]})
-    mouths.append({"id": name, "street": "Calle 11", "edge": "u1", "fromM": a_, "toM": b_, "inM": r2(max(0.0, LU - k0 + 0.3))})
-
 # ── EL PISO ──────────────────────────────────────────────────────────────────────────────────────────────────
 # EL CAMINO DE LADRILLO VA AL CENTRO DE LA ENTRADA PRINCIPAL: del tramo de la fachada bajo el techito (`_FT`–`_FB`) a la
 # acera de Calle 9, de su mismo ancho; y una desviación corta al anexo, en su frente
@@ -757,10 +720,7 @@ def tree_at(px):
     u, v = ag(*px)
     u, v = min(max(u, 0.8), kerb11(v) + ACERA * 0.55), min(max(v, 0.8), LV - 0.8)
     if u > WALL_W(v) - 0.3 and PK_V0 - 0.5 < v < PK_V1 + 0.5:
-        u = kerb11(v) + ACERA * 0.55                # árboles de acera, en su cajuela: el parqueo llega hasta el cordón
-        for a_, b_ in ways:
-            if a_ - 1.8 < v < b_ + 1.8:
-                v = b_ + 2.0 if a_ <= PK_V0 + 0.1 else a_ - 2.0
+        u = kerb11(v) + ACERA * 0.55                # árboles de acera, en su cajuela
     if u < min(SE[0], NE[0]) + 1 and MOTO0 - 2.0 < v < PZ1 + 2.0:   # ninguno sobre el camino de ladrillo
         v = MOTO0 - 2.4 if v < avg(MOTO0, PZ1) else PZ1 + 2.4
     if u < min(SE[0], NE[0]) and SOUTH_FACE - 0.8 < v < an[3] + 0.8:
@@ -828,8 +788,6 @@ if FITS["sv-este-sur"]["residualPx"] > 3:
     raise SystemExit(f"[municipalidad] la cámara de Calle 9 no casa con la esquina de OSM: {FITS['sv-este-sur']}")
 if not (8.5 < Z_PARAPET < 12):
     raise SystemExit(f"[municipalidad] la cornisa sale a {Z_PARAPET} m: alguna cámara está mal puesta")
-if min(kerb11(PK_V0) - WALL_W(PK_V0), kerb11(PK_V1) - WALL_W(PK_V1)) < 6.0:
-    raise SystemExit("[municipalidad] el parqueo de atrás no deja pasar un carro")
 for t in tiers:
     for u, v in (t.get("poly") or []):
         if not (abs(u) < LU / 2 + abs(FR.slope) * LV / 2 + 4.0 and abs(v) < LV / 2 + 1.0):
@@ -838,7 +796,6 @@ for t in tiers:
 MEASURES = {"parapet": Z_PARAPET, "band": Z_BAND, "slab": Z_SLAB, "panel": Z_PANEL, "glass": Z_GLASS,
             "annexN": Z_ANNEX_N, "annexS": Z_ANNEX_S, "service": Z_SERVICE, "aerialResM": [r2(AERIAL_RES), r2(AERIAL2_RES)], "fits": FITS,
             "BS": BS, "quad": [[r2(a), r2(b)] for a, b in GQ], "eastLawn": r2(min(SE[0], NE[0])),
-            "parking": r2(min(kerb11(PK_V0) - WALL_W(PK_V0), kerb11(PK_V1) - WALL_W(PK_V1))), "parkingV": [PK_V0, PK_V1],
             "southGarden": r2(SOUTH_FACE), "northGarden": r2(LV - an[3])}
 
 
@@ -895,8 +852,7 @@ if __name__ == "__main__":
     if "--check" not in sys.argv:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(text)
-        # el parqueo y sus entradas desde Calle 11 salen de la aérea: el lote los lleva escritos
-        P["drive"], P["mouths"] = drive, mouths
+        P["drive"], P["mouths"] = [], []
         with open(HIST_PATH, "w", encoding="utf-8") as fh:
             json.dump(HIST, fh, ensure_ascii=False, indent=2)
             fh.write("\n")

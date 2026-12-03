@@ -234,7 +234,7 @@ class HistoricOnOSM(unittest.TestCase):
         # dos cámaras distintas, la misma cornisa
         self.assertTrue(9.0 < self.muni.Z_PARAPET < 11.5, self.muni.Z_PARAPET)
 
-    def test_the_municipalidad_keeps_its_gardens_and_parking(self):
+    def test_the_municipalidad_keeps_its_gardens_without_parking(self):
         # el edificio va con LA MISMA transformación que la cuadra: ocupa en el juego la proporción que ocupa en la foto
         P = self.muni
         for k in ("NW", "NE", "SE", "SW"):
@@ -246,10 +246,9 @@ class HistoricOnOSM(unittest.TestCase):
         self.assertGreater(M["eastLawn"], 3.5, "el césped de Calle 9 desapareció")
         self.assertGreater(M["southGarden"], 4.5, "el jardín del sur desapareció")   # ~8 m reales, al 80 % de la cuadra
         self.assertTrue(0.5 < M["northGarden"] < 2.5, "el anexo del norte se queda poco antes de la acera de Avenida Centenario, sin pisarla")
-        self.assertGreater(M["parking"], 6.0, "el parqueo de atrás no deja pasar un carro")
-        mouths = self.place("municipalidad")["mouths"]
-        self.assertEqual(sorted(m["id"] for m in mouths), ["entradaNorte", "entradaSur"])
-        self.assertTrue(all(m["edge"] == "u1" and m["street"] == "Calle 11" for m in mouths))
+        place = self.place("municipalidad")
+        self.assertFalse(place["drive"], "no debe quedar la superficie del parqueo")
+        self.assertFalse(place["mouths"], "los portales pertenecen al túnel")
 
     def test_the_clinic_fits_its_lot(self):
         self.assertTrue(0.8 < self.sr.FIT.su < 1.0 and 0.8 < self.sr.FIT.sv < 1.0, (self.sr.FIT.su, self.sr.FIT.sv))
@@ -315,5 +314,7 @@ class HistoricOnOSM(unittest.TestCase):
             if kind.startswith("_"):
                 continue
             self.assertLess(K["openM"], K["closeM"], f"gates.{kind}: sin histéresis el portón tiembla en el borde")
-            for key in ("swingDeg", "secs", "heightM", "leafTM", "postM", "postHM", "inks", "shade"):
+            for key in ("slideDir", "trackInsetM", "secs", "heightM", "leafTM", "postM", "postHM", "inks", "shade"):
                 self.assertIn(key, K, f"gates.{kind}: le falta `{key}`")
+            self.assertIn(K["slideDir"], (-1, 1), f"gates.{kind}: el riel tiene dos sentidos")
+            self.assertGreater(K["trackInsetM"], (K["postM"] + K["leafTM"]) / 2, f"gates.{kind}: el panel pega con el poste")

@@ -720,12 +720,7 @@
       },
       "osm": "way/1263879623",
       "src": "f",
-      "signEdge": "south",
-      "capText": [
-        "ÁREA DE SALUD",
-        "SAN RAFAEL"
-      ],
-      "_": "EL EDIFICIO DEL RÓTULO (u06, u07): dos pisos blancos sobre la planta baja azul, ventanas corridas arriba y el rótulo ÁREA DE SALUD SAN RAFAEL hacia el Paseo, en letras, sin el logo",
+      "_": "EL EDIFICIO BLANCO DEL PASEO (u06, u07): dos pisos blancos sobre la planta baja azul y ventanas corridas arriba",
       "floors": 2
     },
     {
@@ -891,6 +886,13 @@
         "heightM": 2.4,
         "ink": "srRoofName",
         "_": "el nombre sobre la teja del brazo del Paseo, en letras, sin logo (el usuario)"
+      },
+      "gallery": {
+        "wM": 3.4,
+        "everyM": 3.4,
+        "archM": 1.7,
+        "ink": "srWhite",
+        "_": "los pasillos de arcos por los lados de adentro de la L (el usuario), con su piso a la vista"
       }
     },
     {
@@ -2277,7 +2279,8 @@
       5.3
     ],
     "wM": 12.6,
-    "uExtM": 4.8,
+    "south": "Paseo de Los Turistas",
+    "north": "Avenida 2",
     "ink": "srHexPaver"
   },
   "walkRule": "LA RED DE PASILLOS (el usuario): todos del mismo ancho (2,5 m); en cada unión el pasillo de este a oeste SIGUE DE LARGO por la esquina y el de norte a sur termina justo en su borde, así ninguna esquina queda sin techo y ningún techo se monta sobre otro; y no se para un poste donde llega otro pasillo"

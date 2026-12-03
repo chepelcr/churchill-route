@@ -70,6 +70,7 @@ export const state = {
   //: y no magnitud: una cuesta que se siente igual de frente y de espaldas no es
   //: una cuesta. Suavizada, porque el campo se muestrea cada 32 m.
   grade: 0,
+  inMunicipalTunnel: false,
 };
 
 // ----- World entities (advanced by physics, drawn by the renderer) ----------

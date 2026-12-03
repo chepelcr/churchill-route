@@ -40,6 +40,11 @@ The map is an 8800 × 1400 world-space canvas representing the actual Puntarenas
 - **Puente de Mata de Limón** — suspension bridge crossing the estuary; narrow deck, towers, catenary cables.
 - **Estero de Mata de Limón** — mangrove lagoon cut into the mainland; counts as water (slows + hazard).
 - **Hills** behind Mata de Limón/Caldera visible as a background band.
+- **Túnel de la Municipalidad** — paso ficticio inspirado en el antiguo OIJ. Conecta Calle 11 con Avenida 2 por debajo de la cuadra. Tiene dos rampas, tres celdas laterales y un paso vehicular de 9 m de ancho por 3,8 m de alto. En la vista cenital se abre un corte sobre el paso al entrar. La cota del túnel se aplica únicamente al vehículo que entra por una rampa.
+
+### Cámara de grabación
+
+La cámara del juego es cenital. En Vite local, `?capture3d` permite grabar desde el vehículo o colocar una cámara libre sobre los mismos mosaicos de terreno. `Game.setCaptureView("driver")` sigue el vehículo. `Game.setCaptureView({ eye: [x,y,z], aim: [x,y,z] })` encuadra una toma fija, con las coordenadas horizontales del mundo y `z` en metros. `Game.setCaptureView(null)` vuelve a la cenital. La compilación pública excluye ese control y el render de perspectiva.
 
 ---
 

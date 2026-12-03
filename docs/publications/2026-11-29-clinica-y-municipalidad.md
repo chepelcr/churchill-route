@@ -5,18 +5,11 @@ Reel de dos lugares nuevos del puerto, grabado dentro del juego.
 ## Texto (Facebook e Instagram)
 
 ```text
-🏥🏛️ Dos esquinas nuevas del puerto ya se pueden recorrer.
+🏥🏛️ Dos cuadras del puerto. Un túnel y tres portones corredizos.
 
-La Municipalidad de Puntarenas, en el antiguo edificio del OIJ, ya está en La Ruta del Churchill: su fachada escalonada sobre Calle 9, la entrada con su nombre, los jardines, el parqueo de atrás y la bandera ondeando en su mástil.
+En el próximo recorrido de La Ruta del Churchill, bajamos en moto por el túnel que imaginamos bajo la Municipalidad, en el antiguo OIJ, y salimos a Avenida 2. En la Clínica San Rafael se ven la galería de arcos con piso de mosaico, el muro de colores del Paseo y el adoquín de Calle 9.
 
-Al lado del Paseo de los Turistas llegó la Clínica San Rafael:
-🧱 Urgencias y la arcada del Paseo, con su techo de teja
-🌿 los patios, los pabellones amarillos y los pasillos techados
-🧸 el CEN-CINAI con su patio de juegos
-🪨 el tramo de Calle 9 en adoquín hexagonal
-🚗 y tres portones que se abren solos cuando llegás
-
-Todo lo del video se grabó dentro del juego, recorriendo las dos cuadras. Las mapeamos con imágenes satelitales, vistas de calle y fotos de cerca de cada pasillo.
+Los portones de la Clínica se corren solos al acercarte. Entrá por Avenida 2, salí por Calle 13, volvé a entrar por el Paseo y salí otra vez por Avenida 2.
 
 ¿Cuál de las dos reconociste primero? Contanos en los comentarios. 👇
 
@@ -25,8 +18,21 @@ Recorré el puerto en churchill.jcampos.dev (enlace en el perfil).
 #LaRutaDelChurchill #Puntarenas #PuertoDePuntarenas #CostaRica #HechoEnCostaRica
 ```
 
+## Guion de 30 segundos
+
+| Tiempo | Imagen y montaje | Locución |
+| --- | --- | --- |
+| 00:00–00:01.4 | Abrí en movimiento sobre Calle 9. Marca de Pacific Code Labs y barquito de carga sobre la toma. | «Dos cuadras. Tres portones.» |
+| 00:01.4–00:03.8 | Pasada de norte a sur sobre Calle 9. Fachada, jardines y bandera de la Municipalidad. | «La Municipalidad, en el antiguo OIJ.» |
+| 00:03.8–00:08.5 | La moto toma la rampa. La cámara baja a primera persona, pasa junto a las celdas y vuelve a la cenital cuando la moto toma Avenida 2. | «Bajá por el túnel y salí a Avenida Dos.» |
+| 00:08.5–00:10.5 | Barrido de oeste a este por la Clínica San Rafael y su muro de colores. | «En San Rafael, el muro del Paseo.» |
+| 00:10.5–00:12.2 | Patio de la Clínica. Mostrá el piso de mosaico bajo la galería de arcos. | «Y sus arcos con piso de mosaico.» |
+| 00:12.2–00:13 | Detalle del adoquín hexagonal de Calle 9. Cortá a la moto. | «Calle Nueve.» |
+| 00:13–00:28 | Una sola toma en moto. Acelerá los enlaces y dejá a velocidad normal la apertura y el cruce de cada portón. Los rótulos cambian antes de cada cruce. | «Entrá por Avenida Dos. Salí por Calle Trece. Volvé a entrar por el Paseo. Salí otra vez por Avenida Dos.» |
+| 00:28–00:30 | Cierre con «Date una vuelta por el puerto» y `churchill.jcampos.dev`. Bajá la música y dejá oír las olas. | Olas del juego. |
+
 ## La pieza
 
-- **Reel vertical** 1080 × 1920, 36 s, con la radio del juego: `trailer/publicaciones/clinica-municipalidad/Reel_Clinica_y_Municipalidad.mp4` (fuera de git, como el resto de `trailer/`), y en el sitio de publicaciones (`trailer/publicaciones/sitio/dist`, ficha `#post-reel-clinica-municipalidad`) con el texto para descargar.
-- **Procedencia**: once capturas del juego (`logs/live-shots-v.mjs`, sin HUD, de día y de noche) sobre la rama `feature/clinica-municipalidad`.
-- **Cómo se hizo**: el proyecto de Remotion del reel de El Cocal, copiado a `trailer/publicaciones/clinica-municipalidad/reel/` con sus capturas y textos; `npx remotion render src/index.jsx ClinicaMunicipalidad`.
+- **Montaje en Remotion Studio.** `ClinicaMunicipalidad30` dura exactamente 30 s, en vertical a 1080 × 1920 y 30 fps. La vista previa usa los rótulos, la música tropical y las olas del juego. La perspectiva del túnel se grabó con la cámara de desarrollo.
+- **Fuente editable.** [Composición](source/2026-11-29-clinica-y-municipalidad/reel-30.jsx), [captura en Vite](source/capture-clinica-municipalidad.mjs) y [ajuste de velocidad de la moto](source/2026-11-29-clinica-y-municipalidad/retime-portones.mjs). El ajuste usa los tiempos de los cuatro cruces que imprime la captura.
+- **Proyecto local.** En `trailer/publicaciones/clinica-municipalidad/reel/`, copiá `reel-30.jsx` y `reel-30-portones.json` a `src/`, las tomas a `public/video/reel-30/` y los audios a `public/musica/`. Abrí `npx remotion studio src/reel-30.jsx`.

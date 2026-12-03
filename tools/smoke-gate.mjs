@@ -60,15 +60,22 @@ const r = await page.evaluate(async (id) => {
   o.inside = W.surfaceAt(...at(2));
   o.mouth = W.surfaceAt(...at(-2));
   o.road = [3, 5, 7, 9, 12, 15].some((m) => W.surfaceAt(...at(-m)) === 3);
-  // CERRADO ES PARED: un carro puesto sobre la hoja cerrada sale empujado
-  const L = G.gates.leaves(gate)[0];
+  // El portón tiene un solo panel, del ancho de la boca y paralelo al riel.
+  const closed = G.gates.leaves(gate, 0);
+  const L = closed[0], M = G.gates.leaves(gate, 0.5)[0], E = G.gates.leaves(gate, 1)[0];
   const fake = { x: (L.hx + L.ex) / 2, y: (L.hy + L.ey) / 2, vx: gate.inx * 50, vy: gate.iny * 50 };
+  o.panelCount = closed.length;
+  o.slideM = ((E.hx - L.hx) * gate.dx + (E.hy - L.hy) * gate.dy) / ppm;
+  o.parallel = [L, M, E].every((p) => Math.abs(p.ex - p.hx - gate.dx * gate.span) < 0.01
+    && Math.abs(p.ey - p.hy - gate.dy * gate.span) < 0.01);
+  o.onRail = Math.hypot(M.hx - (L.hx + E.hx) / 2, M.hy - (L.hy + E.hy) / 2) < 0.01;
   o.closedAtStart = G.gates.open(gate.id);
   o.pushed = G.gates.collide(fake);
   o.pushOut = Math.hypot(fake.x - (L.hx + L.ex) / 2, fake.y - (L.hy + L.ey) / 2) / ppm;
   S.paused = false;
   o.far = await put(-K.closeM - 10, 1500);             // afuera, lejos: cerrado
   o.near = await put(-K.openM + 3, (K.secs + 0.8) * 1000);   // afuera, cerca: abre
+  o.clearMouth = !G.gates.collide({ x: (L.hx + L.ex) / 2, y: (L.hy + L.ey) / 2, vx: 0, vy: 0 });
   o.through = await put(4, 600);                        // pasando: sigue abierto
   // adentro, lejos: se cierra detrás. A closeM + 3 y no más: la calle del portón amarillo dobla a los 22 m y el
   // carro del juego (8 m de largo) puesto en la esquina choca con el césped y la física lo devuelve al portón
@@ -86,7 +93,9 @@ else {
   if (r.inside !== 7) fail(`${id}: adentro de la boca no hay bulevar (clase ${r.inside})`);
   if (!r.road) fail(`${id}: afuera de la boca no aparece el asfalto de su calle`);
   if (!(r.closedAtStart < 0.01)) fail(`${id}: el portón no arranca cerrado (${r.closedAtStart})`);
-  if (!r.pushed || r.pushOut < 0.2) fail(`${id}: una hoja cerrada no empuja al carro: no es pared`);
+  if (r.panelCount !== 1 || !r.parallel || !r.onRail || Math.abs(r.slideM) < r.K.span) fail(`${id}: no se desliza un panel entero en el riel`);
+  if (!r.pushed || r.pushOut < 0.2) fail(`${id}: el panel cerrado no empuja al carro`);
+  if (!r.clearMouth) fail(`${id}: el panel todavía toca al carro en la boca abierta`);
   if (!(r.far < 0.05)) fail(`${id}: lejos de afuera debería estar cerrado (${r.far})`);
   if (!(r.near > 0.95)) fail(`${id}: al llegar de afuera no abrió (${r.near})`);
   if (!(r.through > 0.95)) fail(`${id}: pasando por la boca se cerró (${r.through})`);

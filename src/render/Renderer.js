@@ -20,9 +20,7 @@
 // WebView del APK es peor. Se enciende con `?pixi` o localStorage churchill_renderer = "pixi" (el día
 // que se le migre algo, es encenderla por defecto otra vez); `?canvas` sigue apagándola.
 //
-// LA VISTA 2.5D se retiró el 2026-11-17: el volumen lo pinta Canvas por
-// paralaje (`c2d/depth.js`, alturas en los registros). El código de three.js
-// vive en el tag `3d-attempt-2026-09-29`.
+// La perspectiva del mapa sólo se carga en una sesión de captura del servidor de desarrollo.
 import {
   setupCanvas as c2dSetup, render as c2dRender, setPixiLandmarks, paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./canvas2d.js";
@@ -42,8 +40,29 @@ export { paintVehicle, paintVehicleModel, vehicleModelBounds };
 
 // …y se importa sólo si se pide: estática, todo Pixi viajaba en el bundle y se parseaba al arrancar
 let renderPixi = null;
+let canvas = null, perspective = null, pendingPerspective = null;
+let captureView = null, visibleView = null, fade = 0, lastTime = null;
+const captureAllowed = import.meta.env.DEV
+  && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
+  && new URLSearchParams(window.location.search).has("capture3d");
+
+export function setCaptureView(view) {
+  if (!captureAllowed) return false;
+  const validPoint = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+  const driver = view?.driver === true && Number.isFinite(view.yaw);
+  if (view !== null && view !== "driver" && !driver && !(validPoint(view?.eye) && validPoint(view?.aim))) return false;
+  captureView = view;
+  if (view && canvas && !perspective && !pendingPerspective) {
+    pendingPerspective = import("./three/index.js").then((three) => {
+      perspective = three.setupPerspective(canvas);
+    }).catch(error => console.error("No se pudo iniciar la cámara de grabación", error));
+  }
+  return true;
+}
 export function setupCanvas(canvasEl) {
+  canvas = canvasEl;
   c2dSetup(canvasEl);
+  if (captureAllowed) setCaptureView("driver");
   if (PIXI_LM && !renderPixi) {
     setPixiLandmarks(true);
     import("./pixi/index.js").then((pixi) => {
@@ -57,8 +76,19 @@ export function render(tSeconds) {
   const prof = typeof window !== "undefined" ? window.__prof : null;
   const started = prof ? performance.now() : 0;
   const camera = beginCameraFrame();
-  c2dRender(tSeconds, camera);
-  if (renderPixi) renderPixi(tSeconds, camera);
+  let opacity = 1;
+  if (captureAllowed && perspective) {
+    const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
+    lastTime = tSeconds;
+    if (captureView) visibleView = captureView;
+    fade = Math.max(0, Math.min(1, fade + (captureView ? 1 : -1) * dt / 0.58));
+    if (fade > 0 && perspective.draw(camera, fade, dt, visibleView === "driver" ? null : visibleView)) {
+      opacity = 1 - fade * fade * (3 - 2 * fade);
+    } else if (fade === 0) perspective.hide();
+    if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
+  }
+  if (opacity > 0) c2dRender(tSeconds, camera);
+  if (renderPixi && opacity === 1) renderPixi(tSeconds, camera);
   if (prof) {
     prof.render = (prof.render || 0) + performance.now() - started;
     prof.frames = (prof.frames || 0) + 1;

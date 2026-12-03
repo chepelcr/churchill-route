@@ -284,6 +284,7 @@ export function startStage(stageIdx, vehicleKey) {
   state.deliveries = 0; state.perfect = 0;
   state.carrying = null; state.pendingOrder = null;
   state.floats = []; state.particles = []; state.arcadeCoins = [];
+  state.inMunicipalTunnel = false;
   state.over = false; state.won = false; state.running = true; state.paused = false;
   state.usedAdContinue = false;
   // A CROSSING STAGE STARTS AT THE BERTH, AS THE BOAT. There is no kiosk to
@@ -378,6 +379,7 @@ export function startArcade(opts = {}) {
   state.deliveries = 0; state.perfect = 0;
   state.carrying = null; state.pendingOrder = null;
   state.floats = []; state.particles = []; state.arcadeCoins = [];
+  state.inMunicipalTunnel = false;
   state.over = false; state.won = false; state.running = true; state.paused = false;
   state.usedAdContinue = false;
   const k0 = W.landmarkById("kios_paseo1");
@@ -440,6 +442,7 @@ export function startExplore(opts = {}) {
   state.deliveries = 0; state.perfect = 0;
   state.carrying = null; state.pendingOrder = null;
   state.floats = []; state.particles = []; state.arcadeCoins = [];
+  state.inMunicipalTunnel = false;
   state.over = false; state.won = false; state.running = true; state.paused = false;
   state.usedAdContinue = false;
   // Spawn on the faro muelle by default. The world editor may provide an exact
@@ -503,6 +506,7 @@ export function startTutorial(opts = {}) {
   state.deliveries = 0; state.perfect = 0;
   state.carrying = null; state.pendingOrder = null;
   state.floats = []; state.particles = []; state.arcadeCoins = [];
+  state.inMunicipalTunnel = false;
   state.over = false; state.won = false; state.running = true; state.paused = false;
   state.usedAdContinue = false;
   const k0 = W.landmarkById("kios_paseo1");

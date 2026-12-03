@@ -402,8 +402,8 @@ function drawParcels(view) {
         const [fu, fv] = f.atM, x = bx + (fu * ca - fv * sa) * ppm, y = by + (fu * sa + fv * ca) * ppm;
         queueFlag({ x, y }, flagSpec(f.size), lastT / 1000, countryCloth(f.country));
       }
-      // LOS PORTONES DE SU BOCA (`game/gates.js`): las hojas en el ángulo de este cuadro
-      if (P.gates) for (const G of worldGates()) if (G.id.startsWith(`${P.id}:`)) drawGate3d(G, gateLeaves(G), G.K);
+      // El panel corredizo se dibuja en su posición de este cuadro.
+      if (P.gates) for (const G of worldGates()) if (G.id.startsWith(`${P.id}:`)) drawGate3d(G, gateLeaves(G)[0], G.K);
       continue;
     }
     // A catalog prop scaled to the lot — the parroquia. `fit` is the half-width

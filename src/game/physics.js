@@ -2,6 +2,7 @@
 // (cuadras, buildings, barriers, traffic, pedestrians), delivery proximity,
 // melt, camera follow, and entity advancement.
 import { WORLD2D as W } from "../world2d/index.js";
+import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
 import { GAME_MODE, GEOMETRY_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat } from "./state.js";
 import { isTimed } from "./timers.js";
@@ -233,15 +234,18 @@ export function update(dt) {
   updateDayCycle(dt);          // the sky, when the mode asked for a clock
   updateTide(dt);              // …and the water under it, always
   updateTornado(dt);           // …y el tornado, que sólo existe en las bravas
-  const surf = W.surfaceAt(p.x, p.y);
+  const afloat = veh.medium === VEHICLE_MEDIUM.WATER;
+  const tunnelHere = afloat ? null : tunnelDriveAt(p.x, p.y);
+  const inTunnel = !!tunnelHere && (state.inMunicipalTunnel || tunnelMouthAt(p.x, p.y));
+  const surf = inTunnel ? SURFACE.ROAD : W.surfaceAt(p.x, p.y);
   const onRoad = surf === SURFACE.ROAD || surf === SURFACE.BRIDGE; // road or bridge deck
   const onSand = surf === SURFACE.BEACH;
   const inWater = surf === SURFACE.WATER;
   // A BOAT'S GOOD SURFACE IS THE ONE A CAR DROWNS IN. The water multiplier
   // stays exactly what it is — it describes a CAR in the sea, and a car can
   // still end up there off a deck — but for a hull the estero is the road.
-  const afloat = veh.medium === VEHICLE_MEDIUM.WATER;
-  const surfaceMul = aboard ? 1.0                       // steel deck
+  const surfaceMul = inTunnel ? 0.55
+    : aboard ? 1.0                                     // steel deck
     : afloat ? (surf === SURFACE.WATER ? 1.0 : 0.5)     // aground: she barely moves
     : SURFACE_MUL[surf] !== undefined ? SURFACE_MUL[surf] : 0.78;
   // EL ASFALTO MOJADO, y era casi mentira: `state.weather === "storm" ? 0.92 : 1`
@@ -281,6 +285,11 @@ export function update(dt) {
   // UNCONDITIONAL, not `aboard && …`: gating it on already being aboard is a
   // chicken-and-egg, since the ramp you board across is itself deck.
   const isWall = (x, y) => {
+    if (inTunnel) {
+      const t = tunnelAt(x, y);
+      if (t && t.distance <= tunnelHalfWidth) return false;
+      if (t?.grade > 0.85) return true;
+    }
     if (deckAt(x, y)) return false;
     if (W.driveUnderAt(x, y)) return false;
     // LA ARENA ES PARED PARA UN CARRO (2026-11-14). Fue manejable un tiempo —el
@@ -664,7 +673,7 @@ export function update(dt) {
   // Las Brisas, the Parroquia del Carmen. It is drawn at its true outline
   // (a landmark you cannot recognise is not a landmark) but it must not be a
   // wall, or the hotels would fence off the street they stand on.
-  for (const b of W.buildingsNear(p.x, p.y)) {
+  for (const b of inTunnel && tunnelDriveAt(p.x, p.y) ? [] : W.buildingsNear(p.x, p.y)) {
     if (b.ghost) continue;
     const a = b.aabb;
     if (p.x < a.x0 - 9 || p.x > a.x1 + 9 || p.y < a.y0 - 9 || p.y > a.y1 + 9) continue;
@@ -808,10 +817,13 @@ export function update(dt) {
   // Y ES LA PENDIENTE FIRMADA EN LA DIRECCIÓN EN QUE VA, no la magnitud: una
   // cuesta que se siente igual de frente y de espaldas no es una cuesta, es un
   // parche de asfalto lento. Por eso se proyecta el gradiente sobre el rumbo.
+  const tunnelEnd = inTunnel ? tunnelDriveAt(p.x, p.y) : null;
+  state.inMunicipalTunnel = !!tunnelEnd;
   const gr = W.groundGradeAt(p.x, p.y);
   const along = gr.dzdx * Math.cos(p.a) + gr.dzdy * Math.sin(p.a);
-  state.zM = W.groundZAt(p.x, p.y);
-  state.grade += (along - state.grade) * Math.min(1, dt * SIM.grade.smoothing);
+  state.zM = tunnelEnd ? tunnelFloor(W, tunnelEnd) : W.groundZAt(p.x, p.y);
+  const slope = tunnelEnd ? tunnelGradeAlong(tunnelEnd, p.a) : along;
+  state.grade += (slope - state.grade) * Math.min(1, dt * SIM.grade.smoothing);
 
   // Drift sparks — dust off a sliding tyre, and SPRAY off a hull that is
   // crabbing. Same emitter, different material: the sandy tan that reads as
@@ -906,7 +918,8 @@ export function update(dt) {
     if (state.comboTimer <= 0) state.combo = 1;
   }
 
-  advanceEntities(dt, true);
+  // Las entidades de calle siguen avanzando cuando el jugador pasa por debajo.
+  advanceEntities(dt, (tunnelEnd?.grade || 0) < 1.4);
 
   sfx.engine(p.speed / (veh.top || 1), !!input.boost, state.vehicleKey);
   sfx.drift(p.drift > 0.4 && p.speed > 80 ? p.drift : 0);

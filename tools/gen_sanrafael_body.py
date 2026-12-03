@@ -255,7 +255,7 @@ def note(e):
     return out
 
 
-def solid(e, foot, z0, z1, edge_len, n_edges, top_extra=None):
+def solid(e, foot, z0, z1, edge_len):
     """las paredes de un edificio sobre su huella (`foot`: las llaves `box`/`at`/`rotDeg` o `poly`), con sus bandas,
     ventanas y vanos en metros absolutos. Uno de DOS PISOS (`floors: 2`) se parte en planta baja y piso de arriba,
     como la Municipalidad: el bloque entero, del piso al alero, le pintaba encima a todo lo bajo que se le arrima
@@ -301,8 +301,6 @@ def solid(e, foot, z0, z1, edge_len, n_edges, top_extra=None):
                         t["roof"][kk] = R[kk]
             if e.get("decal"):
                 t["decal"] = {"edges": [e["decal"]["edge"]], "key": e["decal"]["key"]}
-            if top_extra:
-                t.update(top_extra)
         out.append(t)
     return out
 
@@ -388,8 +386,26 @@ def lbody(e):
     gable = e.get("ends") == "gable"
     ur = UE if gable else UE - su * abs(Vc - Vi) / 2
     vr = VE if gable else VE - sv * abs(Ui - Uc) / 2
-    armV = (min(Uc, UE), min(Vi, Vc), max(Uc, UE), max(Vi, Vc))
-    armH = (min(Uc, Ui), min(VE, Vi), max(Uc, Ui), max(VE, Vi))
+    armV = [min(Uc, UE), min(Vi, Vc), max(Uc, UE), max(Vi, Vc)]
+    armH = [min(Uc, Ui), min(VE, Vi), max(Uc, Ui), max(VE, Vi)]
+    GAL = e.get("gallery")
+    su_in, sv_in = (1 if Ui > Uc else -1), (1 if Vi > Vc else -1)
+    if GAL:
+        # LA GALERÍA DE ARCOS (el usuario; como el balcón de la Capitanía): por los lados de adentro de la L la pared se
+        # retira `wM` bajo el mismo techo, y queda un corredor abierto con su piso, sus pilares y sus arcos
+        G = GAL["wM"]
+        if sv_in > 0:
+            armV[3] = Vi - G
+        else:
+            armV[1] = Vi + G
+        if su_in > 0:
+            armH[2] = Ui - G
+        else:
+            armH[0] = Ui + G
+        if sv_in > 0:                              # el brazo largo cierra la esquina que dejó libre el retiro
+            armH[3] = max(armH[3], Vi - G)
+        else:
+            armH[1] = min(armH[1], Vi + G)
     arm_ts, face_ts = {}, []
     for name, (u0, v0, u1, v1), spec in (("V", armV, e["armV"]), ("H", armH, e["armH"])):
         foot = {"poly": lot_poly(u0, v0, u1, v1)}
@@ -407,7 +423,7 @@ def lbody(e):
                     o["f"] = [r2((u1 - ua) / (u1 - u0)), r2((u1 - ub) / (u1 - u0))]
                 ops.append(o)
             sp["openings"] = ops
-        ts = solid(sp, foot, 0.0, E_, el, 4)
+        ts = solid(sp, foot, 0.0, E_, el)
         tiers.extend(ts)
         arm_ts[name] = ts
         BLD.append((f"{e['id']}{name}", (u0, v0, u1, v1), E_, ts))
@@ -437,8 +453,58 @@ def lbody(e):
                             "maxWM": r2(abs(VE - Vi) * 0.6), "ink": RT["ink"], "rotDeg": 90, "zM": r2(E_ + R_ / 2)}
         tiers.append(t)
         face_ts.append(t)
-    as_part(arm_ts["V"] + face_ts[:3])            # el brazo de la esquina con sus tres caras…
-    as_part(arm_ts["H"] + face_ts[3:])            # …y el brazo largo con las suyas
+    gal = {"V": [], "H": []}
+    floors = []
+    if GAL:
+        G, every, ink_ = GAL["wM"], GAL["everyM"], GAL["ink"]
+        zs = r2(E_ - GAL["archM"])                  # donde arranca cada arco
+        floor_z = 0.22
+        mosaic = {"everyM": 0.8, "inks": ["mosaicCream", "mosaicRed", "mosaicDark", "mosaicOchre"]}
+
+        def bays(arm, s0, s1):
+            """los arcos de un lado: `s` corre a lo largo del borde de adentro (v en el brazo largo, u en el otro)"""
+            n = max(1, round(abs(s1 - s0) / every))
+            inward = su_in if arm == "H" else sv_in
+            outer = Ui if arm == "H" else Vi
+
+            def face(s, zz, depth=0):
+                edge = outer - inward * depth
+                return P(edge, s, zz) if arm == "H" else P(s, edge, zz)
+
+            def panel(profile, ink, depth=0):
+                gal[arm].append({"facet": [face(s, zz, depth) for s, zz in profile],
+                                 "ink": ink, "ink2": ink, "wallFacet": True, "seam": False})
+
+            for i in range(n + 1):
+                sp = s0 + (s1 - s0) * i / n
+                pu, pv = (Ui - su_in * 0.25, sp) if arm == "H" else (sp, Vi - sv_in * 0.25)
+                gal[arm].append({"box": [0.5, 0.5], "at": B(pu, pv), "z": [floor_z, zs], "wall": ink_, "cap": ink_})
+            for i in range(n):
+                a, b = s0 + (s1 - s0) * i / n, s0 + (s1 - s0) * (i + 1) / n
+                sc, r = (a + b) / 2, abs(b - a) / 2 - 0.25
+                rz = min(r, E_ - 0.35 - zs)
+                curve = [(sc - r * math.cos(t * math.pi / 10) * (1 if b > a else -1),
+                          zs + rz * math.sin(t * math.pi / 10)) for t in range(11)]
+                profile = [(b, E_), (a, E_), (a, zs), *curve, (b, zs)]
+                panel(profile, "srVault2", 0.45)
+                for left, right in zip(curve, curve[1:]):
+                    gal[arm].append({"facet": [face(*left), face(*right), face(*right, 0.45), face(*left, 0.45)],
+                                     "ink": "srVault1", "ink2": "srVault1", "wallFacet": True, "seam": False})
+                panel(profile, ink_)
+
+        bays("H", VE, Vi)
+        bays("V", Ui, UE)
+        # El escalón sale al patio y deja ver el mosaico bajo el borde del techo.
+        u_back, u_step = Ui - su_in * G, Ui + su_in * 0.95
+        v_back, v_step = Vi - sv_in * G, Vi + sv_in * 0.95
+        for a, b, c, d in [(u_back, VE, u_step, v_step), (u_step, v_back, UE, v_step)]:
+            floors.append({"poly": lot_poly(min(a, c), min(b, d), max(a, c), max(b, d)),
+                           "z": [0, floor_z], "wall": "srOldConcreteDark", "cap": "mosaicCream",
+                           "mosaic": mosaic, "noShadow": True})
+        tiers.extend(floors + gal["V"] + gal["H"])
+    # Los dos brazos comparten techo. Ordenar todos sus paños juntos evita que
+    # la pared de un brazo se pinte encima del faldón del otro.
+    as_part(floors + arm_ts["V"] + arm_ts["H"] + gal["V"] + gal["H"] + face_ts)
 
 
 def ground_rect(r, ink, note_=None):
@@ -456,7 +522,6 @@ for e in ELS:
     elif k in ("box", "poly"):
         zr = e["z"]
         z0, z1 = (0.0, z(zr)) if not isinstance(zr, list) else (z(zr[0]), z(zr[1]))
-        top = {}
         if k == "box":
             foot, edge_len, (cu, cv, w, d, rot) = box_foot(e["px"])
             pts_px = rect_pts(e["px"])
@@ -464,19 +529,7 @@ for e in ELS:
             pts = [aerial(*p) for p in e["px"]]
             foot, edge_len = {"poly": [B(*p) for p in pts]}, {}
             pts_px = [tuple(p) for p in e["px"]]
-        # UN NOMBRE EN EL TECHO SÓLO SOBRE UNA TAPA PLANA: sobre un techo de faldones el techo se pinta encima
-        # y lo tapa (el de Urgencias, el del CEN-CINAI); ésos llevan su rótulo en la fachada (`decal`)
-        if e.get("capText") and not e.get("roof"):
-            if k == "box":
-                at, wid = B(cu, cv), d
-            else:
-                cuv = (avg(*[p[0] for p in pts]), avg(*[p[1] for p in pts]))
-                at, wid = B(*cuv), 0.7 * (max(p[1] for p in pts) - min(p[1] for p in pts))
-            top["capText"] = {"lines": e["capText"], "atM": at, "heightM": 1.6 if len(e["capText"][0]) > 9 else 1.9,
-                              "maxWM": r2(max(4.0, wid * 0.85)), "ink": "srRoofText", "rotDeg": 90}
-        if e.get("signEdge") == "south":
-            top["decal"] = {"edges": [3] if k == "box" else [len(e["px"]) - 4], "key": "srSign"}
-        ts = solid(e, foot, z0, z1, edge_len, len(pts_px), top)
+        ts = solid(e, foot, z0, z1, edge_len)
         tiers.extend(ts)
         if k == "box" and z1 > 1.2:
             BLD.append((e["id"], (cu - w / 2, cv - d / 2, cu + w / 2, cv + d / 2), z1, ts))
@@ -866,6 +919,7 @@ def wall_piece(side, f0, f1, kind, first):
 
 
 first = True
+mural = []
 for r in runs:
     pieces = [(r["from"], r["to"])]
     for g0, g1 in CUTS.get(r["side"], []):
@@ -878,21 +932,42 @@ for r in runs:
         for q in range(nseg):
             _w0 = len(tiers)
             wall_piece(r["side"], a + (b - a) * q / nseg, a + (b - a) * (q + 1) / nseg, r["kind"], first)
-            as_part(tiers[_w0:])
+            if r["kind"] == "mural":
+                mural.extend(tiers[_w0:])
+            else:
+                as_part(tiers[_w0:])
             first = False
 
-# LA CALLE COLONIAL (`overRoad`): el adoquín hexagonal de Calle 9, encima del asfalto, de bocacalle a bocacalle
+# El adoquín de Calle 9 termina en el borde de cada calzada transversal.
 OR = T["overRoad"]
-(_vs, _vn), _w, _ue = OR["vOffM"], OR["wM"], OR["uExtM"]
-over_road = [{"_": OR["_"], "polyM": [B(-_ue, LV + _vs), B(LU + _ue, LV + _vn), B(LU + _ue, LV + _vn + _w), B(-_ue, LV + _vs + _w)], "ink": OR["ink"], "hex": True}]
+(_vs, _vn), _w = OR["vOffM"], OR["wM"]
 
-_parted = {id(t) for p_ in PARTS for t in p_}
+
+def paver_end(street, u, v):
+    W = H.world()
+    anchor = FR.to_world(u, v)
+    road = H.EH.nearest_on(W, street, *anchor)
+    sidewalk, direction, normal = H.EH.kerb_line(W, road, *anchor)
+    # Retirar la acera del cálculo deja el cordón de la calzada.
+    curb = tuple(p - n * W.acera for p, n in zip(sidewalk, normal))
+    point = H.EH.intersect(FR.to_world(0, v), FR.F["u"], curb, direction)
+    return B(*FR.from_world(*point))
+
+
+over_road = [{"_": OR["_"], "hex": True, "ink": OR["ink"], "polyM": [
+    paver_end(OR["south"], 0, LV + _vs),
+    paver_end(OR["north"], LU, LV + _vn),
+    paver_end(OR["north"], LU, LV + _vn + _w),
+    paver_end(OR["south"], 0, LV + _vs + _w),
+]}]
+
+_parted = {id(t) for p_ in [*PARTS, mural] for t in p_}
 main_tiers = [t for t in tiers if id(t) not in _parted]
 
 body = {
     "_note": "LA CLÍNICA SAN RAFAEL (CCSS) Y EL CEN-CINAI: la propiedad de OSM, la aérea registrada contra ella, la cuadra real ajustada al lote del juego y las alturas medidas con la cámara de cada vista de calle donde la hubo. Receta de `tools/gen_sanrafael_body.py` con el calco de `tools/sanrafael_trace.json`.",
     "perspective": True,
-    "tiers": main_tiers, "parts": PARTS, "low": low, "overhead": overhead, "placeM": [0, 0],
+    "tiers": main_tiers, "parts": PARTS, "low": low, "under": mural, "overhead": overhead, "placeM": [0, 0],
     "trees": [{"atM": B(*aerial(*t["at"])), "k": t["k"], "s": t["s"], **({"_": t["_"]} if "_" in t else {})} for t in T["trees"]],
     "ground": {"polyM": [B(-0.3, -0.3), B(LU + 0.3, -0.3), B(LU + 0.3, LV + 0.3), B(-0.3, LV + 0.3)], "ink": "srGrass",
                "extra": ground_extra, "overRoad": over_road,

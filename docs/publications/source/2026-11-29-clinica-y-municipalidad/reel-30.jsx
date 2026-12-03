@@ -1,16 +1,20 @@
 import React from "react";
 import { Audio, Video } from "@remotion/media";
 import {
-  AbsoluteFill, Composition, Img, Sequence, interpolate, registerRoot, staticFile,
+  AbsoluteFill, Composition, Freeze, Sequence, interpolate, registerRoot, staticFile,
   useCurrentFrame, useVideoConfig,
 } from "remotion";
 import { BrandEndLink, BrandReveal, BrandSignature, BrandSubtitle, BrandWash } from "../public/brand/remotion.jsx";
 
 const introFrames = 130;
 const rideFrames = 770;
-const cocalLeadFrames = 46;
-const cocalSequenceFrames = 193;
-const outroFrames = cocalSequenceFrames - cocalLeadFrames;
+const turnFrame = 848;
+const waveFrames = 49;
+const cocalWaveStart = 58;
+const cocalFullCover = 150;
+const cocalEnd = 193;
+const cocalAudioFrames = 147;
+const outroFrames = waveFrames + cocalEnd - cocalFullCover;
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" };
 
 function Place({ title, detail }) {
@@ -45,7 +49,8 @@ function Ride() {
   const { fps } = useVideoConfig();
   const at = seconds => Math.round(seconds * fps);
   const technoStart = at(11.45);
-  const technoFrames = rideFrames - technoStart;
+  const technoFade = turnFrame - introFrames - technoStart;
+  const technoFrames = technoFade + at(0.48);
   return <AbsoluteFill>
     <Video src={staticFile("video/reel-30/recorrido-continuo.mp4")} muted premountFor={fps}
       style={{ width: "100%", height: "100%", objectFit: "cover" }} />
@@ -73,23 +78,26 @@ function Ride() {
     </Sequence>
     <Sequence name="Radio de noche · Tecno" from={technoStart} durationInFrames={technoFrames} premountFor={fps}>
       <Audio src={staticFile("musica/techno.wav")} trimBefore={at(3)} premountFor={fps}
-        volume={f => interpolate(f, [0, at(2.65), technoFrames - at(0.35), technoFrames - 1],
+        volume={f => interpolate(f, [0, at(2.65), technoFade, technoFrames - 1],
           [0, 0.81, 0.81, 0], clamp)} />
     </Sequence>
   </AbsoluteFill>;
 }
 
 function Outro() {
+  const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  // La ola termina de cubrir la calle antes del último cuadro de la captura.
+  const endCardFrame = frame < waveFrames
+    ? Math.round(interpolate(frame, [0, waveFrames], [cocalWaveStart, cocalFullCover], clamp))
+    : cocalFullCover + frame - waveFrames;
   return <AbsoluteFill>
-    <Img src={staticFile("video/reel-30/ultimo-cuadro-del-paseo.png")}
-      style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-    <Sequence name="Ola y firma de Documentando El Cocal" from={-cocalLeadFrames}
-      durationInFrames={cocalSequenceFrames}>
+    <Freeze frame={endCardFrame}>
       <CocalEnd />
-    </Sequence>
-    <Audio src={staticFile("musica/cierre-cocal-completo.wav")} premountFor={fps}
-      volume={f => interpolate(f, [0, 5], [0, 1], clamp)} />
+    </Freeze>
+    <Audio src={staticFile("musica/cierre-cocal-completo.wav")}
+      trimBefore={cocalAudioFrames - outroFrames} premountFor={fps}
+      volume={f => interpolate(f, [0, 10], [0, 1], clamp)} />
   </AbsoluteFill>;
 }
 
@@ -103,7 +111,7 @@ function Reel() {
     <Sequence name="Recorrido continuo · mañana a noche" from={introFrames} durationInFrames={rideFrames} premountFor={fps}>
       <Ride />
     </Sequence>
-    <Sequence name="Cierre · Nos vemos en el puerto" from={introFrames + rideFrames}
+    <Sequence name="Cierre · Nos vemos en el puerto" from={turnFrame}
       durationInFrames={outroFrames} premountFor={fps}>
       <Outro />
     </Sequence>
@@ -111,4 +119,4 @@ function Reel() {
 }
 
 registerRoot(() => <Composition id="ClinicaMunicipalidad30" component={Reel}
-  durationInFrames={introFrames + rideFrames + outroFrames} fps={30} width={1080} height={1920} />);
+  durationInFrames={turnFrame + outroFrames} fps={30} width={1080} height={1920} />);

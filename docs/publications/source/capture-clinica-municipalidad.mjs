@@ -6,9 +6,10 @@ import { once } from "node:events";
 import { mkdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-const [origin, out, only] = process.argv.slice(2);
-const takes = ["clinica-lateral", "clinica-galeria", "clinica-adoquin", "muni-norte-sur", "muni-tunel", "clinica-portones", "olas"];
-if (!origin || !out || (only && !takes.includes(only))) {
+const [origin, out, only, mode] = process.argv.slice(2);
+const check = mode === "--check";
+const takes = ["clinica-lateral", "clinica-galeria", "clinica-adoquin", "muni-norte-sur", "muni-tunel", "clinica-portones", "recorrido-continuo", "olas"];
+if (!origin || !out || (only && !takes.includes(only)) || (mode && (!check || only !== "recorrido-continuo"))) {
   throw new Error(`Indique la URL de Vite, la carpeta de salida y, opcionalmente, una toma: ${takes.join(", ")}`);
 }
 
@@ -48,23 +49,30 @@ async function captureSurf() {
     "highpass=f=75,loudnorm=I=-18:TP=-3:LRA=8", "-ar", "48000", join(out, "olas.wav")], { input: Buffer.from(bytes) });
 }
 
-async function captureTunnel() {
+const clinicRouteM = [[106, 64.75], [46, 64.75], [46, 52], [40, 40], [26.02, 38],
+  [26.02, -11.36], [-9, -11.36], [-9, 40.35],
+  [26.02, 40.35], [40, 40.35], [46, 52], [46, 64.75], [106, 64.75]];
+
+async function captureTunnel({ take, clinicRouteM, check }) {
+  const continuous = take === "recorrido-continuo";
   const G = window.Game, S = G.state, W = window.WORLD2D;
   const { tunnelAt, tunnelFloor, tunnelGradeAlong, tunnelLength, tunnelPoints, tunnelSection } =
     await window.importGameModule("/src/game/municipalTunnel.js");
   const { render } = await window.importGameModule("/src/render/Renderer.js");
+  const { updateGates, resetGates } = await window.importGameModule("/src/game/gates.js");
+  const { setDayCycle, nightLevel } = await window.importGameModule("/src/game/daynight.js");
   const output = document.createElement("canvas");
   const original = document.querySelector("#game-canvas");
   output.width = original.width; output.height = original.height;
   const paste = output.getContext("2d");
   const start = tunnelPoints[0], end = tunnelPoints.at(-1);
   await W.ready(...start);
-  G.setCaptureView("driver");
-  for (let frame = 0; !document.querySelector("#game-perspective") && frame < 300; frame++) {
+  if (!check) G.setCaptureView("driver");
+  for (let frame = 0; !check && !document.querySelector("#game-perspective") && frame < 300; frame++) {
     await new Promise(resolve => setTimeout(resolve, 30));
   }
   const scene = document.querySelector("#game-perspective");
-  if (!scene) throw new Error("No se abrió la cámara de grabación WebGL");
+  if (!check && !scene) throw new Error("No se abrió la cámara de grabación WebGL");
   G.setCaptureView(null);
   S.attract = false;
   S.pendingOrder = S.carrying = null;
@@ -86,10 +94,67 @@ async function captureTunnel() {
   };
   const approach = [[start[0] - 14, start[1] - 38], [start[0] - 19, start[1] - 12],
     [start[0] - 9, start[1] + 1.3], start];
-  const exit = [end, [end[0] + 0.4, end[1] + 19],
-    [end[0] + 22, end[1] + 19.5], [end[0] + 80, end[1] + 19.5]];
+  const exit = continuous ? [end, [end[0] + 0.4, end[1] + 22],
+    [end[0] - 27, end[1] + 22], [end[0] - 70, end[1] + 24.5]]
+    : [end, [end[0] + 0.4, end[1] + 19], [end[0] + 22, end[1] + 19.5], [end[0] + 80, end[1] + 19.5]];
   const approachPx = 47, exitPx = 82;
-  const frames = 255;
+  const tunnelFrames = continuous ? 175 : 255;
+  const frames = continuous ? 770 : tunnelFrames;
+  const clipEnds = { tunnel: tunnelFrames / 30, clinic: 16.9, ride: frames / 30 };
+  const crossings = [], gates = G.gates.list().filter(g => g.id.startsWith("hist_sanrafael:"));
+  const gateSides = new Map(), expected = ["av2:entra", "c13:sale", "paseo:entra", "av2:sale"];
+  const lane = (x, y) => W.surfaceAt(x, y);
+  const nearestGate = (v) => Math.min(...gates.map(g => Math.hypot(v[0] - g.mx, v[1] - g.my))) / W.PX_PER_M;
+  const { cx, cy, ang, slope, hw, hh } = W.PARCELS.find(p => p.id === "hist_sanrafael");
+  const clinic = clinicRouteM.map(([u, v]) => {
+    const x = u - hw / W.PX_PER_M + slope * (v - hh / W.PX_PER_M), y = v - hh / W.PX_PER_M;
+    return [cx + W.PX_PER_M * (x * Math.cos(ang) - y * Math.sin(ang)),
+      cy + W.PX_PER_M * (x * Math.sin(ang) + y * Math.cos(ang))];
+  });
+
+  // La velocidad baja antes de cada portón. La posición y la apertura usan el
+  // mismo reloj de trayecto, aun cuando los enlaces se aceleren para el reel.
+  const buildRoute = (points, watchGates) => {
+    const path = [points[0]], distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    for (let i = 1; i < points.length - 1; i++) {
+      const [prev, b, next] = points.slice(i - 1, i + 2);
+      const a = middle(b, prev, Math.min(0.4, 14 / distance(b, prev)));
+      const c = middle(b, next, Math.min(0.4, 14 / distance(b, next)));
+      for (let j = 0; j <= 10; j++) {
+        const f = j / 10;
+        path.push(middle(middle(a, b, f), middle(b, c, f), f));
+      }
+    }
+    path.push(points.at(-1));
+    const samples = [{ point: path[0], time: 0 }];
+    let time = 0;
+    for (let i = 1; i < path.length; i++) {
+      const length = distance(path[i - 1], path[i]), steps = Math.max(1, Math.ceil(length / 2));
+      for (let j = 1; j <= steps; j++) {
+        const point = middle(path[i - 1], path[i], j / steps);
+        const speed = watchGates ? lerp(5.1, 42, smooth(10, 20, nearestGate(point))) : 25;
+        time += length / (steps * speed * W.PX_PER_M);
+        const surface = lane(...point);
+        if (surface !== 3 && surface !== 7) throw new Error(`El recorrido sale de la calzada (${surface}) en ${point.map(n => n.toFixed(1))}`);
+        samples.push({ point, time });
+      }
+    }
+    return { samples, time };
+  };
+  const routeAt = (route, t) => {
+    const time = Math.max(0, Math.min(route.time, t));
+    const i = route.samples.findIndex(s => s.time >= time);
+    if (i <= 0) return route.samples[0].point;
+    const a = route.samples[i - 1], b = route.samples[i];
+    return middle(a.point, b.point, (time - a.time) / (b.time - a.time || 1));
+  };
+  await W.ready(28680, 19450, 1400, 1450);
+  resetGates();
+  const throughClinic = continuous && buildRoute([exit.at(-1), [28741, 19377], ...clinic], true);
+  const around = continuous && buildRoute([clinic.at(-1), [28635, 19382], [28797, 19372],
+    [28778, 19215], [28759, 19062], [28942, 19045], [28958, 19361], [28970, 19726],
+    [28852, 19731], [28653, 19743]], false);
+  let routeTime = 0, nightAt = null;
   const surface = (distance) => {
     if (distance < 0 || distance > tunnelLength) {
       const [x, y] = distance < 0 ? cubic(approach, Math.max(0, 1 + distance / approachPx))
@@ -110,13 +175,47 @@ async function captureTunnel() {
   let view = false;
   for (let frame = 0; frame < frames; frame++) {
     const seconds = frame / 30;
-    const distance = lerp(-approachPx + 0.01, tunnelLength + exitPx - 0.01, frame / (frames - 1));
-    const [x, y, zM] = surface(distance);
-    const delta = headingAt(distance) - S.p.a;
+    const distance = lerp(-approachPx + 0.01, tunnelLength + exitPx - 0.01,
+      Math.min(1, frame / (tunnelFrames - 1)));
+    const inTown = continuous && frame >= tunnelFrames;
+    let pose = surface(distance), yaw = headingAt(distance);
+    const deltaT = 1 / 30;
+    if (inTown) {
+      const inClinic = seconds < clipEnds.clinic;
+      const route = inClinic ? throughClinic : around;
+      const startT = inClinic ? clipEnds.tunnel : clipEnds.clinic;
+      const duration = (inClinic ? clipEnds.clinic : clipEnds.ride) - startT;
+      const time = (seconds - startT) * route.time / duration;
+      const pos = routeAt(route, time), ahead = routeAt(route, time + 0.055), back = routeAt(route, time - 0.055);
+      yaw = Math.atan2(ahead[1] - back[1], ahead[0] - back[0]);
+      pose = [...pos, W.groundZAt(...pos)];
+      const gateDt = inClinic ? Math.max(deltaT, time - routeTime) : deltaT;
+      routeTime = time;
+      updateGates(gateDt, { x: pos[0], y: pos[1] });
+      for (const g of gates) {
+        const dx = pos[0] - g.mx, dy = pos[1] - g.my;
+        const side = Math.sign(dx * g.inx + dy * g.iny), lateral = Math.abs(dx * g.dx + dy * g.dy);
+        if (side && gateSides.has(g.id) && gateSides.get(g.id) !== side && lateral < g.span * 0.45) {
+          const event = g.id.split(":").at(-1) + (side > 0 ? ":entra" : ":sale");
+          if (event !== expected[crossings.length] || G.gates.open(g.id) < 0.9 || G.gates.collide({ x: pos[0], y: pos[1], vx: 0, vy: 0 })) {
+            throw new Error(`Cruce inesperado o cerrado: ${event}, apertura ${G.gates.open(g.id)}`);
+          }
+          crossings.push([event, +seconds.toFixed(2)]);
+        }
+        if (side) gateSides.set(g.id, side);
+      }
+    }
+    const [x, y, zM] = pose;
+    const delta = yaw - S.p.a;
     S.p.a += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.32;
+    if (continuous) {
+      const hour = lerp(0.23, 0.55, smooth(0, 13.3, seconds)) + 0.24 * smooth(10.3, 23.0, seconds);
+      setDayCycle(true, hour);
+      if (nightAt === null && nightLevel() >= 0.5) nightAt = +seconds.toFixed(2);
+    }
     S.p.vx = (x - S.p.x) * 30; S.p.vy = (y - S.p.y) * 30;
     Object.assign(S.p, { x, y, speed: Math.hypot(S.p.vx, S.p.vy) });
-    S.inMunicipalTunnel = distance > 0 && distance < tunnelLength;
+    S.inMunicipalTunnel = !inTown && distance > 0 && distance < tunnelLength;
     S.zM = zM;
     const sample = S.inMunicipalTunnel ? tunnelAt(x, y) : null;
     S.grade = sample ? tunnelGradeAlong(sample, S.p.a) : 0;
@@ -132,9 +231,19 @@ async function captureTunnel() {
     const eye = [aim[0] + Math.cos(orbit) * radius, aim[1] + Math.sin(orbit) * radius,
       lerp(zM + overhead, tail[2] + 2.62, level)];
     const target = [aim[0], aim[1], lerp(zM, aim[2] + 1.08, level)];
-    S.cam.x = aim[0];
-    S.cam.y = aim[1];
-    const desired = distance > -45 && distance < tunnelLength + 59;
+    if (inTown) {
+      const inClinic = seconds < clipEnds.clinic;
+      const ahead = inClinic ? 12 : 28;
+      const frameZoom = inClinic ? lerp(2.1, 3.15, 1 - smooth(4, 19, nearestGate([x, y]))) : 1.8;
+      S.cam.x += (x + Math.cos(S.p.a) * ahead - S.cam.x) * 0.27;
+      S.cam.y += (y + Math.sin(S.p.a) * ahead - S.cam.y) * 0.27;
+      S.cam.zoom += (frameZoom - S.cam.zoom) * 0.15;
+    } else {
+      S.cam.x = aim[0];
+      S.cam.y = aim[1];
+    }
+    if (check) continue;
+    const desired = !inTown && distance > -45 && distance < tunnelLength + 59;
     if (desired) G.setCaptureView({ eye, aim: target });
     else if (view) G.setCaptureView(null);
     view = desired;
@@ -149,10 +258,11 @@ async function captureTunnel() {
     await window.writeReelFrame(output.toDataURL("image/jpeg", 0.9));
   }
   S.inMunicipalTunnel = false;
-  return { crossings: [], end: frames / 30 };
+  if (continuous && crossings.length !== expected.length) throw new Error(JSON.stringify({ expected, crossings }));
+  return { crossings, nightAt, end: frames / 30 };
 }
 
-async function captureTake(take) {
+async function captureTake({ take, clinicRouteM }) {
   const G = window.Game, S = G.state, W = window.WORLD2D;
   const { updateGates, resetGates } = await window.importGameModule("/src/game/gates.js");
   const { render } = await window.importGameModule("/src/render/Renderer.js");
@@ -164,9 +274,7 @@ async function captureTake(take) {
             cy + ppm * (x * Math.sin(ang) + y * Math.cos(ang))];
   };
 
-  const clinic = [[106, 64.75], [46, 64.75], [46, 52], [40, 40], [26.02, 38],
-    [26.02, -11.36], [-9, -11.36], [-9, 40.35],
-    [26.02, 40.35], [40, 40.35], [46, 52], [46, 64.75], [106, 64.75]].map(([u, v]) => at(u, v));
+  const clinic = clinicRouteM.map(([u, v]) => at(u, v));
   const routes = {
     "clinica-lateral": { points: [[28415, 19640], [28915, 19610]], duration: 5.5, zoom: 1.07 },
     "clinica-galeria": { points: [[28815, 19581], [28858, 19602]], duration: 3.5, zoom: 2.8 },
@@ -285,6 +393,11 @@ async function captureVideos() {
   });
 
   for (const take of only ? [only] : takes.slice(0, -1)) {
+    const tunnelTake = take === "muni-tunel" || take === "recorrido-continuo";
+    if (check) {
+      console.log(await page.evaluate(captureTunnel, { take, clinicRouteM, check }));
+      continue;
+    }
     console.log(`Grabando ${take}`);
     const output = join(out, `${take}.mp4`);
     const temporary = join(out, `${take}.part.mp4`);
@@ -293,12 +406,12 @@ async function captureVideos() {
       { stdio: ["pipe", "ignore", "inherit"] });
     const encoded = once(encoder, "close");
     try {
-      const result = await page.evaluate(take === "muni-tunel" ? captureTunnel : captureTake, take);
+      const result = await page.evaluate(tunnelTake ? captureTunnel : captureTake, { take, clinicRouteM, check });
       encoder.stdin.end();
       const [code] = await encoded;
       if (code !== 0) throw new Error(`FFmpeg terminó con código ${code} en ${take}`);
       await rename(temporary, output);
-      console.log(take, `${result.end.toFixed(2)} s`, result.crossings);
+      console.log(take, `${result.end.toFixed(2)} s`, result.crossings, result.nightAt != null ? `noche: ${result.nightAt}s` : "");
     } catch (error) {
       encoder.stdin.end();
       await encoded.catch(() => {});

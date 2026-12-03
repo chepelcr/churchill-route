@@ -401,7 +401,7 @@ function render(t, sharedCamera = null) { // t en SEGUNDOS (ver src/game/index.j
       if (window.__prof) window.__prof.minimap = (window.__prof.minimap || 0)
         + performance.now() - _miniT0;
     }
-    drawCompass(vw, vh, camera);
+    if (window.__perfFlags?.compass !== false) drawCompass(vw, vh, camera);
     drawCrossingHud(vw, vh);
   }
   phase("overlays");

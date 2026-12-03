@@ -5,17 +5,15 @@ Reel de dos cuadras de Puntarenas, grabado dentro del juego en una sola toma des
 ## Texto (Facebook e Instagram)
 
 ```text
-🏍️ De la mañana a la noche, una sola vuelta por el puerto.
+🏍️ Si sos del puerto, estas dos cuadras te van a sonar.
 
-En el próximo recorrido de La Ruta del Churchill, la moto baja desde Calle 11 por el túnel que imaginamos bajo la Municipalidad, en el antiguo OIJ. Sale a Avenida 2 y cruza los tres portones corredizos de la Clínica San Rafael.
+La Municipalidad de Puntarenas y la Clínica San Rafael llegan a La Ruta del Churchill. ¿Cuál reconociste primero?
 
-Con las luces encendidas, seguimos por detrás de la Municipalidad y volvemos por Calle 9, frente a las dos fachadas. La radio pasa de música de bits a tecno y cerramos junto al Paseo con el sonido de las olas.
+💛 Dale like si alguna vez pasaste por ahí y compartí este reel con alguien que se sabe Puntarenas de memoria.
 
-¿Cuál parte del recorrido reconociste primero? 👇
+🎮 Jugá en churchill.jcampos.dev (enlace en el perfil).
 
-Recorré el puerto en churchill.jcampos.dev (enlace en el perfil).
-
-#LaRutaDelChurchill #Puntarenas #PuertoDePuntarenas #CostaRica #HechoEnCostaRica
+#LaRutaDelChurchill #Puntarenas #CostaRica
 ```
 
 ## Guion de 31,3 segundos

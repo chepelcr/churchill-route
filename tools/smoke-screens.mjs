@@ -95,8 +95,8 @@ await seen(".title-tools .tool-pill", 4, "title (la fila de herramientas es el m
 report.push("title");
 
 // ---- settings / supporters / shop ----------------------------------------
-await page.locator(".title-tools .tool-pill").last().click();      // mute
-await page.locator(".title-tools .tool-pill").nth(4).click();      // gear
+await page.locator(".more-items .tool-pill").last().click();        // mute
+await page.locator(".more-items .tool-pill").nth(1).click();        // gear
 await page.waitForTimeout(600);
 if (await count(".set-row")) {
   await seen(".set-group", 3, "settings (los tres grupos son regiones)");
@@ -104,7 +104,7 @@ if (await count(".set-row")) {
   report.push("settings");
   await click(".page-head .btn.secondary");
 }
-await page.locator(".title-tools .tool-pill").nth(3).click();      // heart
+await page.locator(".more-items .tool-pill").first().click();      // heart
 await page.waitForTimeout(600);
 if (await count(".page-card")) {
   const tiers = await count(".sup-groups"), empty = await count(".sup-empty");

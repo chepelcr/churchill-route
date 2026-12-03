@@ -30,8 +30,10 @@ export default function TitleScreen({ editorConfig, onPickMode, onRailway, onSet
   const t = useT();
   const [muted, setMuted] = useState(sfx.muted);
   const [info, setInfo] = useState(false);
+  const [more, setMore] = useState(false);
   const [iosHint, setIosHint] = useState(needsIosFullscreenHint());
   const infoRef = useRef(null);
+  const moreRef = useRef(null);
   const firstRun = !tutorialDone();
   const pick = (id) => { sfx.play("menu_select"); if(id === "pacific-railway")onRailway();else onPickMode(id); };
   const [idx, setIdx] = useMenuNav({
@@ -47,6 +49,22 @@ export default function TitleScreen({ editorConfig, onPickMode, onRailway, onSet
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
   }, [info]);
+
+  useEffect(() => {
+    if (!more) return;
+    const onDown = (e) => { if (!moreRef.current?.contains(e.target)) setMore(false); };
+    const onEscape = (e) => {
+      if (e.key !== "Escape") return;
+      setMore(false);
+      moreRef.current?.querySelector(".more-toggle")?.focus();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [more]);
 
   const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
@@ -110,7 +128,7 @@ export default function TitleScreen({ editorConfig, onPickMode, onRailway, onSet
   return (
     <div className="page-card title-page">
       <div className="page-head">
-        <span className="title-pill"><span className="dot"></span>{t("title.pill")}</span>
+        <span className="title-pill"><span className="dot"></span><span>{t("title.pill")}</span></span>
         <div className="title-tools">
               <div className="info-wrap" ref={infoRef}>
                 <button className="tool-pill" onClick={() => { sfx.play("menu_move"); setInfo((v) => !v); }}
@@ -126,17 +144,25 @@ export default function TitleScreen({ editorConfig, onPickMode, onRailway, onSet
                 onClick={() => pick("tutorial")} aria-label={t("mode.tutorial")}><Icon name="cap" /></button>
               <button className="tool-pill coin-tool" onClick={() => { sfx.play("menu_move"); onShop(); }}
                 aria-label={t("shop.title")}><Icon name="cart" /> <CoinIcon size={14} /> {economy.coins.toLocaleString()}</button>
-              <button className="tool-pill" onClick={() => { sfx.play("menu_move"); onSupporters(); }}
-                aria-label={t("sup.title")}><Icon name="heart" /></button>
-              <button className="tool-pill" onClick={() => { sfx.play("menu_move"); onSettings(); }}
-                aria-label={t("settings.title")}><Icon name="gear" /></button>
-          <button className="tool-pill" onClick={() => setMuted(sfx.toggleMuted())}
-            aria-label={t("settings.muted")}><Icon name={muted ? "mute" : "sound"} /></button>
+              <div className={"more-wrap" + (more ? " open" : "")} ref={moreRef}>
+                <button className="tool-pill more-toggle" onClick={() => { sfx.play("menu_move"); setMore((v) => !v); }}
+                  aria-label={t("title.more")} aria-expanded={more} aria-controls="title-more-items">{more ? "✕" : "☰"}</button>
+                <div className="more-items" id="title-more-items">
+                  <button className="tool-pill" onClick={() => { sfx.play("menu_move"); setMore(false); onSupporters(); }}
+                    aria-label={t("sup.title")}><Icon name="heart" /><span className="more-label">{t("sup.title")}</span></button>
+                  <button className="tool-pill" onClick={() => { sfx.play("menu_move"); setMore(false); onSettings(); }}
+                    aria-label={t("settings.title")}><Icon name="gear" /><span className="more-label">{t("settings.title")}</span></button>
+                  <button className="tool-pill" onClick={() => setMuted(sfx.toggleMuted())}
+                    aria-label={t("settings.muted")} aria-pressed={muted}><Icon name={muted ? "mute" : "sound"} /><span className="more-label">{t("settings.muted")}</span></button>
+                </div>
+              </div>
         </div>
       </div>
       <div className="page-body">
+        <div className="center-stack">
           {slot("main")}
           {slot("footer")}
+        </div>
       </div>
     </div>
   );

@@ -4,10 +4,11 @@ import {
   AbsoluteFill, Composition, Sequence, interpolate, registerRoot, staticFile,
   useCurrentFrame, useVideoConfig,
 } from "remotion";
-import { BrandEndLink, BrandWash } from "../public/brand/remotion.jsx";
+import { BrandEndLink, BrandReveal, BrandSignature, BrandSubtitle, BrandWash } from "../public/brand/remotion.jsx";
 
 const introFrames = 130;
 const rideFrames = 770;
+const cocalEndFrames = 193;
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" };
 
 function Place({ title, detail }) {
@@ -21,6 +22,21 @@ function Place({ title, detail }) {
     <div style={{ font: "46px/1.10 var(--lrc-font-display)" }}>{title}</div>
     {detail && <div style={{ marginTop: 9, font: "700 32px/1.1 var(--lrc-font-body)", color: "var(--lrc-gold)" }}>{detail}</div>}
   </div>;
+}
+
+function CocalEnd() {
+  return <>
+    <style>{".ocean-wash{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}"}</style>
+    <BrandWash />
+    <BrandReveal delay={110} distance={32} style={{ position: "absolute", left: 76, top: 547 }}>
+      <BrandSignature layout="stack" style={{ color: "var(--lrc-text-muted)", fontSize: 27, marginBottom: 19 }} />
+      <div style={{ font: "84px/1.07 var(--lrc-font-display)", color: "var(--lrc-text)" }}>
+        Nos vemos<br /><span style={{ color: "var(--lrc-gold)" }}>en el puerto.</span>
+      </div>
+      <BrandEndLink style={{ marginTop: 45 }} />
+      <BrandSubtitle style={{ fontSize: 30, fontWeight: 700, marginTop: 15 }}>Enlace en el perfil</BrandSubtitle>
+    </BrandReveal>
+  </>;
 }
 
 function Ride() {
@@ -47,15 +63,9 @@ function Ride() {
     <Sequence name="Vuelta nocturna por Calle 9" from={at(19.8)} durationInFrames={at(2.55)} premountFor={fps}>
       <Place title="Calle 9 de noche" detail="La Municipalidad y la Clínica" />
     </Sequence>
-    <Sequence name="Ola animada original de Cómo entrar y recorrer" from={rideFrames - 165}
-      durationInFrames={165} premountFor={fps}>
-      <style>{".ocean-wash{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}"}</style>
-      <BrandWash />
-    </Sequence>
-    <Sequence name="Cierre sobre el Paseo" from={at(23.3)} durationInFrames={rideFrames - at(23.3)} premountFor={fps}>
-      <div style={{ position: "absolute", bottom: 250, left: 72, textShadow: "0 2px 13px var(--lrc-harbor)" }}>
-        <BrandEndLink />
-      </div>
+    <Sequence name="Cierre de Documentando El Cocal" from={rideFrames - cocalEndFrames}
+      durationInFrames={cocalEndFrames} premountFor={fps}>
+      <CocalEnd />
     </Sequence>
     <Sequence name="Radio de la mañana · Bits" durationInFrames={at(14.1)} premountFor={fps}>
       <Audio src={staticFile("musica/radio-8bit.m4a")} trimBefore={at(4)} premountFor={fps}
@@ -65,9 +75,10 @@ function Ride() {
       <Audio src={staticFile("musica/techno.wav")} trimBefore={at(3)} premountFor={fps}
         volume={f => interpolate(f / fps, [0, 2.65, 10.9, 12.35], [0, 0.81, 0.81, 0], clamp)} />
     </Sequence>
-    <Sequence name="Olas originales de Cómo entrar y recorrer" from={rideFrames - at(2.8)}
-      durationInFrames={at(2.8)} premountFor={fps}>
-      <Audio src={staticFile("musica/olas-recorrer.wav")} premountFor={fps} />
+    <Sequence name="Audio del cierre de Documentando El Cocal" from={rideFrames - at(3)}
+      durationInFrames={at(3)} premountFor={fps}>
+      <Audio src={staticFile("musica/cierre-cocal.wav")} premountFor={fps}
+        volume={f => interpolate(f, [0, 8], [0, 1], clamp)} />
     </Sequence>
   </AbsoluteFill>;
 }

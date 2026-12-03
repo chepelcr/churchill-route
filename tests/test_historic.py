@@ -249,6 +249,8 @@ class HistoricOnOSM(unittest.TestCase):
         place = self.place("municipalidad")
         self.assertFalse(place["drive"], "no debe quedar la superficie del parqueo")
         self.assertFalse(place["mouths"], "los portales pertenecen al túnel")
+        self.assertTrue(all(P.clear_of_ramp(tier) for tier in P.body["low"]))
+        self.assertTrue(all(not P.blocks_ramp(*tree["atM"], 2.4 * tree["s"]) for tree in P.body["trees"]))
 
     def test_the_clinic_fits_its_lot(self):
         self.assertTrue(0.8 < self.sr.FIT.su < 1.0 and 0.8 < self.sr.FIT.sv < 1.0, (self.sr.FIT.su, self.sr.FIT.sv))

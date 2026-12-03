@@ -11,7 +11,7 @@ export const tunnelPoints = lot ? SPEC.pointsM.map(([u, v]) => [
   lot.cy + (u * sn + v * c) * PX_PER_M,
 ]) : [];
 const points = tunnelPoints;
-const pad = tunnelHalfWidth + 2 * W.CELL;
+const pad = tunnelHalfWidth + 3 * W.CELL;
 const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
 export const tunnelBounds = { x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad,
   y0: Math.min(...ys) - pad, y1: Math.max(...ys) + pad };
@@ -24,6 +24,16 @@ export const tunnelSegments = points.slice(1).map(([x1, y1], i) => {
   return segment;
 });
 export const tunnelLength = run;
+export const tunnelPortals = [
+  W.PX_PER_M * SPEC.rampM[0] * 0.88,
+  tunnelLength - W.PX_PER_M * SPEC.rampM[1] * 0.88,
+];
+
+export function nearOpenRamp(x, y, paddingM = 0) {
+  const sample = tunnelAt(x, y);
+  return !!sample && (sample.s <= tunnelPortals[0] || sample.s >= tunnelPortals[1])
+    && sample.distance <= tunnelHalfWidth + paddingM * PX_PER_M;
+}
 
 export function tunnelAt(x, y) {
   const { x0, y0, x1, y1 } = tunnelBounds;
@@ -88,11 +98,18 @@ export function tunnelTerrainOpen(a, b) {
 
 export function tunnelDriveAt(x, y) {
   const sample = tunnelAt(x, y);
-  return sample?.distance <= tunnelHalfWidth ? sample : null;
+  if (!sample || sample.distance > tunnelHalfWidth) return null;
+  if ((sample.s === 0 && sample.projection < 0)
+    || (sample.s === tunnelLength && sample.projection > sample.seg.length)) return null;
+  return sample;
 }
 
 export function tunnelMouthAt(x, y) {
-  const sample = tunnelDriveAt(x, y);
-  if (!sample) return false;
-  return sample.s < 4 * PX_PER_M || tunnelLength - sample.s < 4 * PX_PER_M;
+  const sample = tunnelAt(x, y);
+  if (!sample || (sample.s > 4 * PX_PER_M && tunnelLength - sample.s > 4 * PX_PER_M)) return false;
+  const { seg, projection } = sample;
+  const lateral = Math.abs((x - seg.x) * seg.dy - (y - seg.y) * seg.dx);
+  const outside = Math.max(0, -projection, projection - seg.length);
+  // Autoriza el paso antes de que la trompa del vehículo toque el cordón.
+  return lateral <= tunnelHalfWidth && outside <= 6 * PX_PER_M;
 }

@@ -73,30 +73,70 @@ async function captureTunnel() {
   S.cam.zoom = 1.48;
   Object.assign(S.p, { a: 0, x: start[0] - 9, y: start[1], vx: 0, vy: 0, speed: 0 });
   Object.assign(S.cam, { x: S.p.x, y: S.p.y });
+  const smooth = (a, b, v) => {
+    const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const middle = (a, b, t) => a.map((n, i) => lerp(n, b[i], t));
+  const cubic = (points, t) => {
+    const [a, b, c, d] = points;
+    const ab = middle(a, b, t), bc = middle(b, c, t), cd = middle(c, d, t);
+    return middle(middle(ab, bc, t), middle(bc, cd, t), t);
+  };
+  const approach = [[start[0] - 14, start[1] - 38], [start[0] - 19, start[1] - 12],
+    [start[0] - 9, start[1] + 1.3], start];
+  const exit = [end, [end[0] + 0.4, end[1] + 19],
+    [end[0] + 22, end[1] + 19.5], [end[0] + 80, end[1] + 19.5]];
+  const approachPx = 47, exitPx = 82;
+  const frames = 255;
+  const surface = (distance) => {
+    if (distance < 0 || distance > tunnelLength) {
+      const [x, y] = distance < 0 ? cubic(approach, Math.max(0, 1 + distance / approachPx))
+        : cubic(exit, Math.min(1, (distance - tunnelLength) / exitPx));
+      return [x, y, W.groundZAt(x, y)];
+    }
+    const q = tunnelSection(distance);
+    return [q.x, q.y, tunnelFloor(W, q)];
+  };
+  const headingAt = (s) => {
+    const a = surface(s - 1), b = surface(s + 1);
+    return Math.atan2(b[1] - a[1], b[0] - a[0]);
+  };
+  const [x0, y0, z0] = surface(-approachPx);
+  Object.assign(S.p, { x: x0, y: y0, a: headingAt(-approachPx), vx: 0, vy: 0, speed: 0 });
+  Object.assign(S.cam, { x: x0, y: y0, zoom: 3.65 });
+  S.zM = z0;
   let view = false;
-  for (let frame = 0; frame < 195; frame++) {
+  for (let frame = 0; frame < frames; frame++) {
     const seconds = frame / 30;
-    // La moto sale a la derecha de pantalla por Avenida 2.
-    const distance = (tunnelLength + 52) * frame / 194 - 9;
-    const q = tunnelSection(distance), past = Math.max(0, distance - tunnelLength);
-    let x = q.x + Math.min(0, distance), y = q.y;
-    if (past > 0) { x = end[0] + Math.max(0, past - 8); y = end[1] + Math.min(8, past); }
-    const a = Math.atan2(y - S.p.y, x - S.p.x);
-    const delta = a - S.p.a;
-    S.p.a += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.27;
+    const distance = lerp(-approachPx + 0.01, tunnelLength + exitPx - 0.01, frame / (frames - 1));
+    const [x, y, zM] = surface(distance);
+    const delta = headingAt(distance) - S.p.a;
+    S.p.a += Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.32;
     S.p.vx = (x - S.p.x) * 30; S.p.vy = (y - S.p.y) * 30;
     Object.assign(S.p, { x, y, speed: Math.hypot(S.p.vx, S.p.vy) });
     S.inMunicipalTunnel = distance > 0 && distance < tunnelLength;
-    S.zM = S.inMunicipalTunnel ? tunnelFloor(W, q) : W.groundZAt(x, y);
+    S.zM = zM;
     const sample = S.inMunicipalTunnel ? tunnelAt(x, y) : null;
     S.grade = sample ? tunnelGradeAlong(sample, S.p.a) : 0;
-    S.cam.x += (x - S.cam.x) * 0.19;
-    S.cam.y += (y - S.cam.y) * 0.19;
-    const desired = distance > 28 && distance < tunnelLength - 21;
-    if (desired) {
-      const peek = Math.max(0, 1 - Math.abs(distance / W.PX_PER_M - 34) / 7);
-      G.setCaptureView({ driver: true, yaw: 0.58 * peek * peek * (3 - 2 * peek) });
-    } else if (view) G.setCaptureView(null);
+    const level = smooth(-34, 39, distance) * (1 - smooth(tunnelLength + 10, tunnelLength + 58, distance));
+    const aim = surface(distance + 15 * level);
+    const tail = surface(distance - 23);
+    const lowAngle = Math.atan2(tail[1] - aim[1], tail[0] - aim[0]);
+    const overheadAngle = Math.PI / 2;
+    const turn = (lowAngle - overheadAngle + 2 * Math.PI) % (2 * Math.PI);
+    const orbit = overheadAngle + turn * level;
+    const radius = lerp(0.7, Math.hypot(tail[0] - aim[0], tail[1] - aim[1]), level);
+    const overhead = (S.cam.vh || 960) / (2 * S.cam.zoom * W.PX_PER_M * Math.tan(Math.PI * 66 / 360));
+    const eye = [aim[0] + Math.cos(orbit) * radius, aim[1] + Math.sin(orbit) * radius,
+      lerp(zM + overhead, tail[2] + 2.62, level)];
+    const target = [aim[0], aim[1], lerp(zM, aim[2] + 1.08, level)];
+    S.cam.x = aim[0];
+    S.cam.y = aim[1];
+    const desired = distance > -45 && distance < tunnelLength + 59;
+    if (desired) G.setCaptureView({ eye, aim: target });
+    else if (view) G.setCaptureView(null);
     view = desired;
     render(10 + seconds);
     const opacity = Number(original.style.opacity || 1);
@@ -109,7 +149,7 @@ async function captureTunnel() {
     await window.writeReelFrame(output.toDataURL("image/jpeg", 0.9));
   }
   S.inMunicipalTunnel = false;
-  return { crossings: [], end: 195 / 30 };
+  return { crossings: [], end: frames / 30 };
 }
 
 async function captureTake(take) {

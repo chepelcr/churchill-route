@@ -23,10 +23,10 @@ Recorré el puerto en churchill.jcampos.dev (enlace en el perfil).
 | Tiempo | Imagen y montaje | Locución |
 | --- | --- | --- |
 | 00:00–00:01.4 | Abrí en movimiento sobre Calle 9. Marca de Pacific Code Labs y barquito de carga sobre la toma. | «Dos cuadras. Tres portones.» |
-| 00:01.4–00:03.8 | Pasada de norte a sur sobre Calle 9. Fachada, jardines y bandera de la Municipalidad. | «La Municipalidad, en el antiguo OIJ.» |
-| 00:03.8–00:08.5 | La moto toma la rampa. La cámara baja a primera persona, pasa junto a las celdas y vuelve a la cenital cuando la moto toma Avenida 2. | «Bajá por el túnel y salí a Avenida Dos.» |
-| 00:08.5–00:10.5 | Barrido de oeste a este por la Clínica San Rafael y su muro de colores. | «En San Rafael, el muro del Paseo.» |
-| 00:10.5–00:12.2 | Patio de la Clínica. Mostrá el piso de mosaico bajo la galería de arcos. | «Y sus arcos con piso de mosaico.» |
+| 00:01.4–00:03.5 | Pasada de norte a sur sobre Calle 9. Fachada, jardines y bandera de la Municipalidad. | «La Municipalidad, en el antiguo OIJ.» |
+| 00:03.5–00:09.1 | La moto gira desde Calle 11 y toma la rampa al borde de la acera. En una toma continua, la cámara desciende desde arriba a una vista de seguimiento detrás de la moto, pasa junto a las celdas y vuelve a la cenital al salir por Avenida 2. | «Bajá por el túnel y salí a Avenida Dos.» |
+| 00:09.1–00:10.7 | Barrido de oeste a este por la Clínica San Rafael y su muro de colores. | «En San Rafael, el muro del Paseo.» |
+| 00:10.7–00:12.2 | Patio de la Clínica. Mostrá el piso de mosaico bajo la galería de arcos. | «Y sus arcos con piso de mosaico.» |
 | 00:12.2–00:13 | Detalle del adoquín hexagonal de Calle 9. Cortá a la moto. | «Calle Nueve.» |
 | 00:13–00:28 | Una sola toma en moto. Acelerá los enlaces y dejá a velocidad normal la apertura y el cruce de cada portón. Los rótulos cambian antes de cada cruce. | «Entrá por Avenida Dos. Salí por Calle Trece. Volvé a entrar por el Paseo. Salí otra vez por Avenida Dos.» |
 | 00:28–00:30 | Cierre con «Date una vuelta por el puerto» y `churchill.jcampos.dev`. Bajá la música y dejá oír las olas. | Olas del juego. |

@@ -1,6 +1,6 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { Group } from "three";
-import { tunnelPoints } from "../../game/municipalTunnel.js";
+import { nearOpenRamp, tunnelPoints } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { addBody, addMapBuilding, addParcelBodies, inTile } from "./bodies.js";
 import { Faces, polygonPoints, surfacePoint } from "./geometry.js";
@@ -60,8 +60,8 @@ export function buildTile(tile, materials) {
     for (const s of place.shrubs || []) if (inTile(tile, s.x, s.y)) plant(figures, s.x, s.y, Math.max(0.1, s.r / 19), false);
   }
   addParcelBodies(figures, tile, plants);
-  for (const p of plants) plant(figures, p.x, p.y, p.s || 0.95, false);
-  for (const p of tile.palms) plant(figures, p.x, p.y, p.s || 1, true);
+  for (const p of plants) if (!nearOpenRamp(p.x, p.y, 2.3)) plant(figures, p.x, p.y, p.s || 0.95, false);
+  for (const p of tile.palms) if (!nearOpenRamp(p.x, p.y, 1.6)) plant(figures, p.x, p.y, p.s || 1, true);
   if (tunnelPoints.length && inTile(tile, ...tunnelPoints[0])) addTunnel(figures);
   for (const p of surveyedPools) if (inTile(tile, p.pts[0], p.pts[1])) addPool(figures, wet, p);
   if (figures.positions.length) group.add(figures.mesh(materials.structures));

@@ -1,5 +1,6 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import PROPS from "../../assets/world-props.json" with { type: "json" };
+import { tunnelDriveAt, tunnelFloor, tunnelSpec } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { buildBody } from "../c2d/bodyGeometry.js";
 import { polygonPoints, surfacePoint } from "./geometry.js";
@@ -42,7 +43,42 @@ function details(mesh, tier, base, a, b, edge, wallInk) {
   }
 }
 
-export function addBody(mesh, body) {
+
+// Cuando un faldón de la planta baja cruza la rampa, la abertura sigue su
+// gálibo. Se conserva la fachada por encima del dintel.
+function cutFacade(mesh, a, b, ax, bx, wall) {
+  const segments = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) * 4));
+  const opening = (f) => {
+    const [x, , y] = lerp(a, b, f, 0);
+    const tunnel = tunnelDriveAt(x * W.PX_PER_M, y * W.PX_PER_M);
+    return tunnel ? Math.max(a[1], Math.min(ax[1], tunnelFloor(W, tunnel) + tunnelSpec.insideHeightM)) : null;
+  };
+  const cut = Array.from({ length: segments + 1 }, (_, i) => opening(i / segments));
+  if (!cut.some(z => z > a[1])) return false;
+  const wallSpan = (f, g, start, end) => {
+    mesh.quad(lerp(a, b, f, start), lerp(ax, bx, f, ax[1]),
+      lerp(ax, bx, g, ax[1]), lerp(a, b, g, end), wall);
+  };
+  for (const [i, start] of cut.slice(0, -1).entries()) {
+    const end = cut[i + 1], f = i / segments, g = (i + 1) / segments;
+    if ((start === null) === (end === null)) {
+      wallSpan(f, g, start ?? a[1], end ?? a[1]);
+      continue;
+    }
+    let lo = f, hi = g;
+    for (let iteration = 0; iteration < 9; iteration++) {
+      const mid = (lo + hi) / 2;
+      if ((opening(mid) === null) === (start === null)) lo = mid;
+      else hi = mid;
+    }
+    const boundary = (lo + hi) / 2;
+    wallSpan(f, boundary, start ?? a[1], opening(lo) ?? a[1]);
+    wallSpan(boundary, g, opening(hi) ?? a[1], end ?? a[1]);
+  }
+  return true;
+}
+
+export function addBody(mesh, body, municipal = false) {
   const base = W.groundZAt(body.x, body.y);
   for (const tier of body.tiers) {
     if (tier.shadowOnly) continue;
@@ -56,6 +92,7 @@ export function addBody(mesh, body) {
       if (tier.hideEdges?.includes(i)) continue;
       const j = (i + 1) % low.length;
       const wall = ink(tier.faces?.[i]?.wall || tier.wall);
+      if (municipal && tier.z0 < 4 && cutFacade(mesh, low[i], low[j], top[i], top[j], wall)) continue;
       mesh.quad(low[i], top[i], top[j], low[j], wall);
       details(mesh, tier, base, low[i], low[j], i, wall);
     }
@@ -94,7 +131,7 @@ export function addParcelBodies(mesh, tile, plants) {
     const at = ([u, v]) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm];
     const tiers = [...(spec.tiers || []), ...(spec.parts || []).flat(),
       ...(spec.low || []), ...(spec.under || []), ...(spec.overhead || [])];
-    addBody(mesh, buildBody({ ...spec, tiers }, [0, 0], 0, { ppm, ang, at }));
+    addBody(mesh, buildBody({ ...spec, tiers }, [0, 0], 0, { ppm, ang, at }), P.id === tunnelSpec.parcel);
     for (const tree of spec.trees || []) {
       const [tx, ty] = at(tree.atM);
       plants.push({ ...tree, x: tx, y: ty });

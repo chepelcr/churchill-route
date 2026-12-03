@@ -22,13 +22,17 @@ try {
     await WORLD2D.ready(...tunnelPoints[0]);
     const { state, VEHICLES } = Game;
     const runs = [];
+    const mouthSurfaces = [1, -1].map(dir => {
+      const p = tunnelSection(dir > 0 ? 0 : tunnelLength);
+      return [-4.5, 4.5].map(d => WORLD2D.surfaceAt(p.x + p.ny * d * dir, p.y - p.nx * d * dir));
+    });
     for (const [key, vehicle] of Object.entries(VEHICLES).filter(([, v]) => v.medium === "land")) {
       for (const direction of [1, -1]) {
-        const start = direction > 0 ? 2 : tunnelLength - 2;
+        const start = direction > 0 ? 0 : tunnelLength;
         const at = tunnelSection(start);
         const heading = Math.atan2(-at.nx, at.ny) + (direction > 0 ? 0 : Math.PI);
         Game.setAttract(false);
-        Game.startExplore({ x: at.x, y: at.y, angle: heading, weather: "sunny" });
+        Game.startExplore({ x: at.x - Math.cos(heading) * 16, y: at.y - Math.sin(heading) * 16, angle: heading, weather: "sunny" });
         Object.assign(state, { running: false, veh: vehicle, vehicleKey: key, barriers: [], grade: 0 });
         let deepest = 0, entered = false, reached = false, exitTurn = false, track = start;
         for (let frame = 0; frame < 1900; frame++) {
@@ -39,8 +43,9 @@ try {
           const target = tunnelSection(track + direction * 10);
           if (entered && (direction === 1 ? track > tunnelLength - 2 : track < 2)) exitTurn = true;
           const [ex, ey] = direction === 1 ? tunnelPoints.at(-1) : tunnelPoints[0];
-          const tx = exitTurn ? ex + (direction === 1 ? 45 : 0) : target.x;
-          const ty = exitTurn ? ey + (direction === 1 ? 0 : -45) : target.y;
+          const onStreet = exitTurn && (direction === 1 ? p.y > ey + 9 : p.x < ex - 9);
+          const tx = exitTurn ? ex + (direction === 1 ? (onStreet ? 45 : 0) : -11) : target.x;
+          const ty = exitTurn ? ey + (direction === 1 ? 11 : (onStreet ? -45 : 0)) : target.y;
           const aim = Math.atan2(ty - p.y, tx - p.x);
           const error = Math.atan2(Math.sin(aim - p.a), Math.cos(aim - p.a));
           keys.w = p.speed < 25;
@@ -50,7 +55,7 @@ try {
           if (state.inMunicipalTunnel) {
             entered = true;
             deepest = Math.max(deepest, WORLD2D.groundZAt(state.p.x, state.p.y) - state.zM);
-          } else if (exitTurn) {
+          } else if (exitTurn && WORLD2D.surfaceAt(p.x, p.y) === 3) {
             reached = true;
             break;
           }
@@ -59,9 +64,10 @@ try {
       }
     }
     keys.w = keys.a = keys.d = false;
-    return { runs, clearance: tunnelSpec.insideHeightM, publicCanvas: !document.querySelector("#game-perspective") };
+    return { runs, mouthSurfaces, clearance: tunnelSpec.insideHeightM, publicCanvas: !document.querySelector("#game-perspective") };
   });
   console.log(runs.runs);
+  assert.deepEqual(runs.mouthSurfaces, [[3, 6], [3, 6]], "both ramps must start directly at the road-facing sidewalk edge");
   assert.ok(runs.publicCanvas, "the tunnel must play on Canvas without loading WebGL");
   assert.ok(runs.runs.every(r => r.reached && r.deepest >= 4), "every land vehicle must traverse both ways");
   await page.goto(new URL("?capture3d", dev).href);

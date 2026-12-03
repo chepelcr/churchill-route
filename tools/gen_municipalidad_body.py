@@ -37,8 +37,10 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import historic_osm as H  # noqa: E402
+from churchill.world.config import GAME_ROOT  # noqa: E402
 
 T = json.load(open(os.path.join(ROOT, "tools", "municipalidad_trace.json"), encoding="utf-8"))
 HIST_PATH = os.path.join(ROOT, "content", "world", "historic.json")
@@ -770,11 +772,50 @@ def grown(q, m):
     return out
 
 
+# El borde y el fondo de las dos rampas vienen de la misma rasante que usa el juego.
+with open(os.path.join(GAME_ROOT, "src", "assets", "municipal-tunnel.json"), encoding="utf-8") as source:
+    TUNNEL = json.load(source)
+TUNNEL_POINTS = TUNNEL["pointsM"]
+TUNNEL_LENGTH = sum(math.dist(a, b) for a, b in zip(TUNNEL_POINTS, TUNNEL_POINTS[1:]))
+
+
+def blocks_ramp(x, y, margin):
+    """La rampa a cielo abierto y un margen para que no le cuelguen copas ni bancas encima."""
+    run = 0
+    for (ax, ay), (bx, by) in zip(TUNNEL_POINTS, TUNNEL_POINTS[1:]):
+        length = math.hypot(bx - ax, by - ay)
+        f = max(0, min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (length * length)))
+        at = run + f * length
+        if ((at <= 0.88 * TUNNEL["rampM"][0] or TUNNEL_LENGTH - at <= 0.88 * TUNNEL["rampM"][1])
+                and math.hypot(x - ax - f * (bx - ax), y - ay - f * (by - ay)) <= TUNNEL["insideWidthM"] / 2 + margin):
+            return True
+        run += length
+    return False
+
+
+def clear_of_ramp(tier):
+    for x, y in tier.get("poly", []):
+        if blocks_ramp(x, y, 0.9):
+            return False
+    if "disc" in tier:
+        return not blocks_ramp(*tier["at"], tier["disc"] + 0.75)
+    return True
+
+
+low = [tier for tier in low if clear_of_ramp(tier)]
+tiers = [tier for tier in tiers if not tier.get("wall") == "muShrub" or clear_of_ramp(tier)]
+trees = []
+for t in AE["trees"]:
+    at = B(*tree_at(t["at"]))
+    if not blocks_ramp(*at, 2.4 * t["s"]):
+        trees.append({"atM": at, "k": t["k"], "s": t["s"], **({"_": t["_"]} if "_" in t else {})})
+
+
 body = {
     "_note": "LA MUNICIPALIDAD DE PUNTARENAS, el antiguo edificio del OIJ, y su cuadra entera: la huella y el jardín de OSM llevados de cuadrilátero a cuadrilátero a la cuadra del juego (el edificio con una semejanza pareja), las dos aéreas registradas contra la huella, la bahía de Calle 11 como la del Paseo y las alturas medidas con la cámara de cada vista de calle. Receta de `tools/gen_municipalidad_body.py` con el calco de `tools/municipalidad_trace.json`.",
     "perspective": True,
     "tiers": tiers, "low": low, "under": under, "flags": FLAGS, "placeM": [0, 0],
-    "trees": [{"atM": B(*tree_at(t["at"])), "k": t["k"], "s": t["s"], **({"_": t["_"]} if "_" in t else {})} for t in AE["trees"]],
+    "trees": trees,
     "ground": {"polyM": poly_of(grown(GQ, 1.2)), "ink": "muLawn", "extra": ground_extra, "overAcera": acera_ring(),
                "pavers": {"joint": "muPaverJoint", "rowM": 0.45, "brickM": 0.9, "jointM": 0.06,
                           "_": "el adoquín rojizo de la acera y de la entrada principal (la foto del usuario), a trabazón"},

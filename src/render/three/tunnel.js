@@ -1,5 +1,5 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { tunnelFloor, tunnelHalfWidth, tunnelSection, tunnelSections, tunnelSpec, tunnelTerrainOpen } from "../../game/municipalTunnel.js";
+import { tunnelFloor, tunnelHalfWidth, tunnelPortals, tunnelSection, tunnelSections, tunnelSpec, tunnelTerrainOpen } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { surfacePoint } from "./geometry.js";
 
@@ -27,6 +27,10 @@ export function addTunnel(faces) {
       const bottom = cell ? 2.72 : 0;
       faces.quad(offset(a, sign * w, bottom), offset(a, sign * w, capA),
         offset(b, sign * w, capB), offset(b, sign * w, bottom), concrete);
+      if (!onRoof) {
+        faces.quad(offset(a, sign * w, capA), offset(a, sign * (w + 0.23), capA),
+          offset(b, sign * (w + 0.23), capB), offset(b, sign * w, capB), PALETTE.ledge);
+      }
       if (!cell && capA > 0.6 && capB > 0.6) {
         faces.quad(offset(a, sign * (w - 0.018), 0.04), offset(a, sign * (w - 0.018), 0.32),
           offset(b, sign * (w - 0.018), 0.32), offset(b, sign * (w - 0.018), 0.04), trim);
@@ -35,6 +39,16 @@ export function addTunnel(faces) {
         offset(b, sign * 3.99, 0.014), offset(a, sign * 3.99, 0.014), PALETTE.paint);
     }
     if (onRoof) faces.quad(offset(a, -w, h), offset(a, w, h), offset(b, w, h), offset(b, -w, h), trim);
+  }
+  for (const s of tunnelPortals) {
+    const rim = tunnelSection(s);
+    faces.quad(offset(rim, -w - 0.23, h), offset(rim, w + 0.23, h),
+      offset(rim, w + 0.23, h + 0.42), offset(rim, -w - 0.23, h + 0.42), PALETTE.ledge);
+  }
+  for (let s = px * 2.1; s < tunnelSections.at(-1).s - px; s += px * 2.6) {
+    if (s > tunnelPortals[0] && s < tunnelPortals[1]) continue;
+    const a = tunnelSection(s), b = tunnelSection(s + 0.09 * px);
+    faces.quad(offset(a, -w, 0.015), offset(a, w, 0.015), offset(b, w, 0.015), offset(b, -w, 0.015), PALETTE.runoff);
   }
   // Nichos al costado del paso. El relieve de las rejas queda fuera del gálibo.
   for (const distance of tunnelSpec.cellsM) {

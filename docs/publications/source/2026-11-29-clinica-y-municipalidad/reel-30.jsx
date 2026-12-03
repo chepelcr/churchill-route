@@ -85,19 +85,19 @@ function Reel() {
   const at = (seconds) => Math.round(seconds * fps);
   return <AbsoluteFill style={{ background: "var(--lrc-harbor)" }}>
     <Sequence name="Dos cuadras, tres portones" durationInFrames={at(1.4)} premountFor={fps}><Hook /></Sequence>
-    <Sequence name="La Municipalidad de norte a sur" from={at(1.4)} durationInFrames={at(2.4)} premountFor={fps}>
-      <Footage name="muni-norte-sur" trimBefore={0.15} rate={1.75} />
+    <Sequence name="La Municipalidad de norte a sur" from={at(1.4)} durationInFrames={at(2.1)} premountFor={fps}>
+      <Footage name="muni-norte-sur" trimBefore={0.15} rate={1.8} />
       <Caption title="La Municipalidad" caption="El antiguo OIJ" />
     </Sequence>
-    <Sequence name="Entrada al túnel y salida por Avenida 2" from={at(3.8)} durationInFrames={at(4.7)} premountFor={fps}>
-      <Footage name="muni-tunel" rate={1.37} />
+    <Sequence name="Entrada al túnel y salida por Avenida 2" from={at(3.5)} durationInFrames={at(5.6)} premountFor={fps}>
+      <Footage name="muni-tunel" rate={1.50} />
       <Caption title="Bajo la Municipalidad" caption="El túnel del antiguo OIJ" top />
     </Sequence>
-    <Sequence name="La Clínica de oeste a este" from={at(8.5)} durationInFrames={at(2)} premountFor={fps}>
+    <Sequence name="La Clínica de oeste a este" from={at(9.1)} durationInFrames={at(1.6)} premountFor={fps}>
       <Footage name="clinica-lateral" rate={2.2} />
       <Caption title="Clínica San Rafael" caption="El muro de colores del Paseo" />
     </Sequence>
-    <Sequence name="Arcos y piso de la galería" from={at(10.5)} durationInFrames={at(1.7)} premountFor={fps}>
+    <Sequence name="Arcos y piso de la galería" from={at(10.7)} durationInFrames={at(1.5)} premountFor={fps}>
       <Footage name="clinica-galeria" trimBefore={0.35} rate={1.58} />
       <Caption title="Bajo la teja" caption="Arcos y piso de mosaico" top />
     </Sequence>

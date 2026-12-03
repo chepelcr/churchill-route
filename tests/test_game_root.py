@@ -41,6 +41,9 @@ BOUNDARY = {
         ("src", "domain", "vocabulary.generated.js"),      # publica
         ("src", "assets", "vocabulary.generated.json"),    # publica
     },
+    os.path.join("tools", "gen_municipalidad_body.py"): {
+        ("src", "assets", "municipal-tunnel.json"), # lee: aberturas para despejar las rampas
+    },
     os.path.join("tools", "world_snapshot.py"): {
         ("src", "world2d"),                      # verifica lo emitido
     },

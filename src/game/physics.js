@@ -236,7 +236,7 @@ export function update(dt) {
   updateTornado(dt);           // …y el tornado, que sólo existe en las bravas
   const afloat = veh.medium === VEHICLE_MEDIUM.WATER;
   const tunnelHere = afloat ? null : tunnelDriveAt(p.x, p.y);
-  const inTunnel = !!tunnelHere && (state.inMunicipalTunnel || tunnelMouthAt(p.x, p.y));
+  const inTunnel = !afloat && (tunnelMouthAt(p.x, p.y) || (state.inMunicipalTunnel && !!tunnelHere));
   const surf = inTunnel ? SURFACE.ROAD : W.surfaceAt(p.x, p.y);
   const onRoad = surf === SURFACE.ROAD || surf === SURFACE.BRIDGE; // road or bridge deck
   const onSand = surf === SURFACE.BEACH;

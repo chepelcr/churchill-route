@@ -8,7 +8,7 @@ import { BrandEndLink, BrandReveal, BrandSignature, BrandSubtitle, BrandWash } f
 
 const introFrames = 130;
 const rideFrames = 770;
-const cocalEndFrames = 193;
+const cocalEndFrames = 165;
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" };
 
 function Place({ title, detail }) {

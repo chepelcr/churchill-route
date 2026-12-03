@@ -86,7 +86,7 @@ export function setupPerspective(canvas) {
     if (width !== w || height !== h) {
       width = w;
       height = h;
-      renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+      renderer.setPixelRatio(Math.min(2, canvas.width / w));
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();

@@ -219,7 +219,7 @@ async function captureTunnel({ take, clinicRouteM, check }) {
     S.zM = zM;
     const sample = S.inMunicipalTunnel ? tunnelAt(x, y) : null;
     S.grade = sample ? tunnelGradeAlong(sample, S.p.a) : 0;
-    const level = smooth(-34, 39, distance) * (1 - smooth(tunnelLength + 10, tunnelLength + 58, distance));
+    const level = smooth(-26, 39, distance) * (1 - smooth(tunnelLength + 10, tunnelLength + 58, distance));
     const aim = surface(distance + 15 * level);
     const tail = surface(distance - 23);
     const lowAngle = Math.atan2(tail[1] - aim[1], tail[0] - aim[0]);
@@ -234,19 +234,24 @@ async function captureTunnel({ take, clinicRouteM, check }) {
     if (inTown) {
       const inClinic = seconds < clipEnds.clinic;
       const ahead = inClinic ? 12 : 28;
-      const frameZoom = inClinic ? lerp(2.1, 3.15, 1 - smooth(4, 19, nearestGate([x, y]))) : 1.8;
+      const sea = smooth(21.8, 25.0, seconds);
+      const frameZoom = inClinic ? lerp(2.1, 3.15, 1 - smooth(4, 19, nearestGate([x, y]))) : lerp(1.8, 1.62, sea);
       S.cam.x += (x + Math.cos(S.p.a) * ahead - S.cam.x) * 0.27;
-      S.cam.y += (y + Math.sin(S.p.a) * ahead - S.cam.y) * 0.27;
+      S.cam.y += (y + Math.sin(S.p.a) * ahead + 150 * sea - S.cam.y) * 0.27;
       S.cam.zoom += (frameZoom - S.cam.zoom) * 0.15;
     } else {
       S.cam.x = aim[0];
       S.cam.y = aim[1];
     }
     if (check) continue;
-    const desired = !inTown && distance > -45 && distance < tunnelLength + 59;
-    if (desired) G.setCaptureView({ eye, aim: target });
-    else if (view) G.setCaptureView(null);
-    view = desired;
+    // El fundido toma la misma planta, zoom y rumbo arriba. Siempre se
+    // actualiza la toma hasta que deja de verse, incluso durante la salida.
+    const blend = !inTown
+      ? smooth(-45, -12, distance) * (1 - smooth(tunnelLength + 46, tunnelLength + 80, distance))
+      : 0;
+    if (blend > 0 || view) G.setCaptureView({ eye, aim: target, blend });
+    else if (frame > 0) G.setCaptureView(null);
+    view = blend > 0;
     render(10 + seconds);
     const opacity = Number(original.style.opacity || 1);
     if (opacity < 1) paste.drawImage(scene, 0, 0, output.width, output.height);

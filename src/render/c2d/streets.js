@@ -677,7 +677,7 @@ function roadDepth() {
   return { about: [state.cam.x, state.cam.y], aceraK: SD.kerbM / camH, canoK: SD.canoM / camH, face: SD.face, wall: SD.wall };
 }
 
-function paintRoads(roads, view) {
+function paintRoads(roads, view, flat = false) {
   // Parcelas van antes de la acera y los estadios entre acera y asfalto. Esas
   // dos callbacks son geometría mundial; todas las pasadas de la calle viven en
   // el compositor compartido que también ejecuta el fixture del editor.
@@ -698,7 +698,7 @@ function paintRoads(roads, view) {
     beforeAcera: () => paintParcels(view),
     afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); },
     afterRoads: () => paintOwnOverRoad(view),
-    depth: roadDepth(),
+    depth: flat ? null : roadDepth(),
   });
 }
 

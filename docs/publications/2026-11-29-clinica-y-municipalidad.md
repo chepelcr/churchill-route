@@ -26,7 +26,7 @@ Recorré el puerto en churchill.jcampos.dev (enlace en el perfil).
 | 00:04.33–00:10.17 | La moto gira desde Calle 11 y entra al túnel. La cámara baja de la cenital a una vista detrás de la moto y vuelve a subir al salir a Avenida 2. Suena la música de bits de la mañana. |
 | 00:10.17–00:21.23 | La misma toma sigue por Avenida 2, Calle 13, el Paseo y de nuevo Avenida 2. El cielo pasa por el atardecer y el tecno entra al encenderse el alumbrado. |
 | 00:21.23–00:27.20 | Vuelta nocturna por Calle 11 detrás de la Municipalidad, Avenida Centenario y Calle 9 frente a la Municipalidad y la Clínica. |
-| 00:27.20–00:30 | La moto dobla al Paseo. El tecno baja y se oyen las olas del cierre de «Cómo entrar y recorrer». |
+| 00:27.20–00:30 | La moto dobla al Paseo y la cámara abre hacia la costa. Entra la ola animada de «Cómo entrar y recorrer» junto con su oleaje original. |
 
 ## Fuentes
 

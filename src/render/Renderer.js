@@ -51,6 +51,7 @@ export function setCaptureView(view) {
   const validPoint = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
   const driver = view?.driver === true && Number.isFinite(view.yaw);
   if (view !== null && view !== "driver" && !driver && !(validPoint(view?.eye) && validPoint(view?.aim))) return false;
+  if (view?.blend !== undefined && (!Number.isFinite(view.blend) || view.blend < 0 || view.blend > 1)) return false;
   captureView = view;
   if (view && canvas && !perspective && !pendingPerspective) {
     pendingPerspective = import("./three/index.js").then((three) => {
@@ -81,7 +82,7 @@ export function render(tSeconds) {
     const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
     lastTime = tSeconds;
     if (captureView) visibleView = captureView;
-    fade = Math.max(0, Math.min(1, fade + (captureView ? 1 : -1) * dt / 0.58));
+    fade = captureView?.blend ?? Math.max(0, Math.min(1, fade + (captureView ? 1 : -1) * dt / 0.58));
     if (fade > 0 && perspective.draw(camera, fade, dt, visibleView === "driver" ? null : visibleView)) {
       opacity = 1 - fade * fade * (3 - 2 * fade);
     } else if (fade === 0) perspective.hide();

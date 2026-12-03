@@ -53,6 +53,15 @@ function setupCanvas(c) {
   document.addEventListener("webkitfullscreenchange", () => setTimeout(resize, 60));
 }
 
+
+/** Dibuja una capa en otra superficie sin redimensionar el lienzo del juego. */
+export function withCanvasContext(target, draw) {
+  const previous = ctx;
+  ctx = target;
+  try { return draw(); }
+  finally { ctx = previous; }
+}
+
 // ---- EL CIELO ES UN CONTINUO, no cuatro estados -----------------------------
 //
 // `apply()` sólo actuaba al cruzar una frontera de fase, así que el atardecer

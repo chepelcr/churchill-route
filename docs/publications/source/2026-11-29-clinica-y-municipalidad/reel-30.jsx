@@ -4,7 +4,7 @@ import {
   AbsoluteFill, Composition, Sequence, interpolate, registerRoot, staticFile,
   useCurrentFrame, useVideoConfig,
 } from "remotion";
-import { BrandEndLink } from "../public/brand/remotion.jsx";
+import { BrandEndLink, BrandWash } from "../public/brand/remotion.jsx";
 
 const introFrames = 130;
 const rideFrames = 770;
@@ -46,6 +46,11 @@ function Ride() {
     </Sequence>
     <Sequence name="Vuelta nocturna por Calle 9" from={at(19.8)} durationInFrames={at(2.55)} premountFor={fps}>
       <Place title="Calle 9 de noche" detail="La Municipalidad y la Clínica" />
+    </Sequence>
+    <Sequence name="Ola animada original de Cómo entrar y recorrer" from={rideFrames - 165}
+      durationInFrames={165} premountFor={fps}>
+      <style>{".ocean-wash{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}"}</style>
+      <BrandWash />
     </Sequence>
     <Sequence name="Cierre sobre el Paseo" from={at(23.3)} durationInFrames={rideFrames - at(23.3)} premountFor={fps}>
       <div style={{ position: "absolute", bottom: 250, left: 72, textShadow: "0 2px 13px var(--lrc-harbor)" }}>

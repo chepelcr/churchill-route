@@ -44,7 +44,7 @@ The map is an 8800 × 1400 world-space canvas representing the actual Puntarenas
 
 ### Cámara de grabación
 
-La cámara del juego es cenital. En Vite local, `?capture3d` permite grabar desde el vehículo o colocar una cámara libre sobre los mismos mosaicos de terreno. `Game.setCaptureView("driver")` sigue el vehículo. `Game.setCaptureView({ eye: [x,y,z], aim: [x,y,z] })` encuadra una toma fija, con las coordenadas horizontales del mundo y `z` en metros. `Game.setCaptureView(null)` vuelve a la cenital. La compilación pública excluye ese control y el render de perspectiva.
+La cámara del juego es cenital. La sesión de grabación se abre con `?capture3d` en el sitio oficial o en Vite local. Desde la consola, `Game.setCaptureView("driver")` sigue el vehículo. `Game.setCaptureView({ eye: [x,y,z], aim: [x,y,z] })` encuadra una toma fija, con las coordenadas horizontales del mundo y `z` en metros. `Game.setCaptureView(null)` vuelve a la cenital. El juego normal y el APK arrancan en 2D con la cámara de grabación desactivada.
 
 ---
 

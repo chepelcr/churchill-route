@@ -12,6 +12,7 @@ const lerp = (a, b, t, z) => [a[0] + (b[0] - a[0]) * t, z, a[2] + (b[2] - a[2]) 
 function details(mesh, tier, base, a, b, edge, wallInk) {
   const bottom = base + tier.z0, top = base + tier.z1, height = top - bottom;
   const n = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  if (n < 1e-8) return;
   const nx = (b[2] - a[2]) / n * 0.022, nz = (a[0] - b[0]) / n * 0.022;
   const wallPoint = (f, z) => {
     const p = lerp(a, b, f, z);

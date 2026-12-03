@@ -20,7 +20,7 @@
 // WebView del APK es peor. Se enciende con `?pixi` o localStorage churchill_renderer = "pixi" (el día
 // que se le migre algo, es encenderla por defecto otra vez); `?canvas` sigue apagándola.
 //
-// La perspectiva del mapa sólo se carga en una sesión de captura del servidor de desarrollo.
+// La perspectiva del mapa sólo se carga en una sesión de grabación explícita.
 import {
   setupCanvas as c2dSetup, render as c2dRender, setPixiLandmarks, paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./canvas2d.js";
@@ -42,9 +42,10 @@ export { paintVehicle, paintVehicleModel, vehicleModelBounds };
 let renderPixi = null;
 let canvas = null, perspective = null, pendingPerspective = null;
 let captureView = null, visibleView = null, fade = 0, lastTime = null;
-const captureAllowed = import.meta.env.DEV
-  && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
-  && new URLSearchParams(window.location.search).has("capture3d");
+const { origin, hostname, search } = window.location;
+export const captureAllowed = new URLSearchParams(search).has("capture3d")
+  && !window.Capacitor?.isNativePlatform?.()
+  && (origin === "https://churchill.jcampos.dev" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname));
 
 export function setCaptureView(view) {
   if (!captureAllowed) return false;

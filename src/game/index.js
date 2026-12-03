@@ -14,7 +14,7 @@ import { setAttract, attractTick } from "./attract.js";
 import { channels, esteroThings, laneAt } from "./crossing.js";
 import { setTide } from "./tides.js";
 import { loadProgress, saveProgress, rebuildBarriers } from "./progress.js";
-import { setupCanvas, render, setCaptureView } from "../render/Renderer.js";
+import { setupCanvas, render, captureAllowed, setCaptureView } from "../render/Renderer.js";
 import { tuning } from "./tuning.js";
 
 // Progression is loaded once at module init (before any mode start).
@@ -68,7 +68,7 @@ function attachCanvas(c) {
 
 export const Game = {
   state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
-  ...(import.meta.env.DEV ? { setCaptureView } : {}),
+  ...(captureAllowed ? { setCaptureView } : {}),
   // The estero's contents, for the console and for the checks in tools/. The
   // obstacles are a module array rather than state, so without this the only
   // way to assert anything about the tide is to infer it from the boat.

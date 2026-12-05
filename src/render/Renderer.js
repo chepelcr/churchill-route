@@ -26,6 +26,8 @@ import {
 } from "./canvas2d.js";
 import { beginCameraFrame } from "./camera.js";
 import { updateTunnelVeil } from "./tunnelVeil.js";
+import { setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
+import { state } from "../game/state.js";
 
 const PIXI_LM = (() => {
   try {
@@ -48,6 +50,21 @@ export const captureAllowed = new URLSearchParams(search).has("capture3d")
   && !window.Capacitor?.isNativePlatform?.()
   && (origin === "https://churchill.jcampos.dev" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname));
 
+function ensurePerspective() {
+  if (canvas && !perspective && !pendingPerspective) {
+    pendingPerspective = import("./three/index.js").then((three) => {
+      perspective = three.setupPerspective(canvas);
+    }).catch(error => console.error("No se pudo iniciar la cámara de grabación", error));
+  }
+}
+
+/** Un modo de cámara (`cameras/index.js`): `game`, `follow`, `drone` (con `plan` o palancas). Sólo en grabación. */
+export function setCameraMode(id, opts = {}) {
+  if (!captureAllowed) return false;
+  if (id !== "game") ensurePerspective();
+  return setDirectorMode(id, opts);
+}
+
 export function setCaptureView(view) {
   if (!captureAllowed) return false;
   const validPoint = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
@@ -55,11 +72,7 @@ export function setCaptureView(view) {
   if (view !== null && view !== "driver" && !driver && !(validPoint(view?.eye) && validPoint(view?.aim))) return false;
   if (view?.blend !== undefined && (!Number.isFinite(view.blend) || view.blend < 0 || view.blend > 1)) return false;
   captureView = view;
-  if (view && canvas && !perspective && !pendingPerspective) {
-    pendingPerspective = import("./three/index.js").then((three) => {
-      perspective = three.setupPerspective(canvas);
-    }).catch(error => console.error("No se pudo iniciar la cámara de grabación", error));
-  }
+  if (view) ensurePerspective();
   return true;
 }
 export function setupCanvas(canvasEl) {
@@ -83,7 +96,20 @@ export function render(tSeconds) {
   // de grabación, y con la grabación encima el lienzo ni se pinta
   updateTunnelVeil(tSeconds);
   let opacity = 1;
-  if (captureAllowed && perspective) {
+  // EL DIRECTOR DE CÁMARAS, si hay un modo activo (o un paso en curso): manda la pose y cuánto se desvanece
+  // el lienzo. Sin modo, la cámara de grabación de siempre (`setCaptureView`)
+  const directed = captureAllowed ? updateCameras({
+    frame: camera, state, t: tSeconds,
+    dt: lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime)),
+  }) : null;
+  if (directed && perspective) {
+    const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
+    lastTime = tSeconds;
+    fade = directed.blend;
+    if (fade > 0 && perspective.draw(camera, fade, dt, directed.pose, tSeconds)) opacity = 1 - fade;
+    else perspective.hide();
+    if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
+  } else if (captureAllowed && perspective) {
     const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
     lastTime = tSeconds;
     if (captureView) visibleView = captureView;

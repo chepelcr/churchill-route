@@ -10,6 +10,7 @@ import { surfacePoint } from "./geometry.js";
 import { buildTile, disposeTile } from "./world.js";
 import { createCollector } from "./collector.js";
 import { collectAround } from "./collect.js";
+import { createGroundDetail } from "./ground.js";
 import { veilAlpha } from "../tunnelVeil.js";
 
 const PALETTE = MATERIALS.captureLighting;
@@ -47,6 +48,9 @@ export function setupPerspective(canvas) {
   // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira
   const collector = createCollector(materials);
   scene.add(collector.group);
+  // el suelo de cerca, pintado por el compositor del lienzo en trozos de 80 m
+  const groundDetail = createGroundDetail();
+  scene.add(groundDetail.group);
   const camera = new PerspectiveCamera(66, 1, 0.09, range + 35);
   const resident = new Map();
   let width = 0, height = 0, heading = null;
@@ -82,9 +86,20 @@ export function setupPerspective(canvas) {
     return nearby.some(t => resident.has(t) && x >= t.x && y >= t.y && x < t.x + W.TILE_PX && y < t.y + W.TILE_PX);
   }
 
+  // DÓNDE MIRA LA CÁMARA EN EL SUELO: el rayo del ojo al punto que mira, prolongado hasta la cota del suelo
+  // (nunca más de ~140 m adelante). Ahí se traen los mosaicos y ahí se recolecta lo que se levanta
+  function focusOf(shot, p) {
+    if (!shot?.eye) return [p.x, p.y];
+    const [ex, ey, ez] = shot.eye, [ax, ay, az] = shot.aim, dz = az - ez;
+    const flatM = Math.hypot(ax - ex, ay - ey) / W.PX_PER_M;
+    let k = dz < -1e-3 ? (W.groundZAt(ax, ay) - ez) / dz : 140 / Math.max(1, flatM);
+    k = clamp(k, 0, 140 / Math.max(1, flatM));
+    return [ex + (ax - ex) * k, ey + (ay - ey) * k];
+  }
+
   function draw(frame, amount, dt, shot, tSeconds = 0) {
     const { p } = state;
-    const focusX = shot?.aim?.[0] ?? p.x, focusY = shot?.aim?.[1] ?? p.y;
+    const [focusX, focusY] = focusOf(shot, p);
     if (lost || !stream(focusX, focusY)) {
       hide();
       return false;
@@ -108,6 +123,9 @@ export function setupPerspective(canvas) {
     const high = mix(37, eye, eased);
     if (shot?.eye) {
       camera.position.set(...surfacePoint(...shot.eye));
+      // `up` en ejes de mundo (x, y, z): en three es (x, z, y). A plomo, sin él, lookAt no sabe dónde es arriba
+      if (shot.up) camera.up.set(shot.up[0], shot.up[2], shot.up[1]); else camera.up.set(0, 1, 0);
+      if (shot.fovDeg && Math.abs(camera.fov - shot.fovDeg) > 1e-3) { camera.fov = shot.fovDeg; camera.updateProjectionMatrix(); }
       camera.lookAt(...surfacePoint(...shot.aim));
     } else {
       camera.position.set(x - fx * back, state.zM + high, y - fy * back);
@@ -122,7 +140,9 @@ export function setupPerspective(canvas) {
     sky.intensity = mix(2.3, 0.95, Math.max(nightLevel(), stormLevel() / 2));
     sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(1.6, 0.12, Math.max(nightLevel(), stormLevel()));
     materials.veiled.opacity = veilAlpha();
+    groundDetail.update(focusX, focusY, tSeconds);
     collectAround(collector, tSeconds, frame, focusX, focusY, COLLECT_R * W.PX_PER_M);
+    if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats };
     // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve
     collector.setPlayerVisible(!state.attract && (!!shot?.eye || amount < 0.91));
     layer.style.visibility = "visible";

@@ -702,6 +702,16 @@
     "wallMixLit": 0.3,
     "wallMixDark": 0.65
   },
+  "_view3d": "LA VISTA 3D Y SUS CÁMARAS (`src/render/cameras/`, `src/game/drone.js`). Una cámara es un MODO que devuelve una pose —ojo, punto que mira, arriba y apertura— o nada (la vista del juego, a plomo, que es la de siempre). `game` es la pose equivalente a la vista del juego: el ojo a `parallax.cameraHeightM` sobre el centro y la apertura que encuadra el mismo suelo, que es justo la cámara que el pinhole del lienzo dibuja a mano — por eso cruzar del 2D al 3D no salta; si esa apertura pasa de `maxFovDeg` se sube el ojo. `follow` va detrás del vehículo. `drone` es un modelo de vuelo (como `boat.js`, puro): consignas de velocidad con aceleración y respuesta limitadas, giro y cabeceo del gimbal con su propio límite, y un piso de `minAglM` sobre el suelo; el piloto automático sigue un plan de vuelo (puntos con tiempo, a cuántos metros sobre el suelo, y a qué mirar) generando las MISMAS consignas que daría una persona, y `gainP` es cuánto corrige el desvío del plan. `transition` es lo que dura y cómo se mezcla el paso de un modo a otro; `crossfade` es la parte del paso en que el lienzo se desvanece mientras la cámara todavía está en la pose del juego.",
+  "view3d": {
+    "cameras": {
+      "game": {"maxFovDeg": 100, "minFovDeg": 30},
+      "follow": {"backM": 7.5, "upM": 3.2, "lookAheadM": 12, "fovDeg": 62},
+      "drone": {"maxSpeed": 14, "maxClimb": 5, "maxAccel": 6, "responseS": 0.55, "maxYawRateDeg": 70, "yawResponseS": 0.35,
+        "maxPitchRateDeg": 60, "pitchResponseS": 0.3, "minPitchDeg": -90, "maxPitchDeg": 20, "minAglM": 2.2, "gainP": 1.6, "fovDeg": 66}
+    },
+    "transition": {"durationS": 2.2, "crossfade": 0.28}
+  },
   "_resolution": "LA RESOLUCIÓN DEL LIENZO, que el jugador escoge en Ajustes (`tuning.resolution` → `c2d/gfx.js → setupCanvas`). Es CUÁNTOS píxeles de lienzo hay por píxel CSS, con el `devicePixelRatio` del aparato como techo: un teléfono en horizontal mide ~900x400 CSS y a 2× el juego rasteriza 1,4 millones de píxeles por cuadro — todo relleno, sombra y trazo cuesta en proporción a eso, y en un WebView de gama media es lo que más pesa. A 1,5× es el 56 % de los píxeles y a 1× el 25 %. NO toca el encuadre ni la geometría, sólo la nitidez: el mundo es el mismo y se ve un poco más suave. El APK arranca en `defaultNative` porque ahí el cuadro es lo que se nota; la web en `defaultWeb`, que es lo que siempre tuvo.",
   "resolution": {
     "levels": {

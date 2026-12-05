@@ -146,7 +146,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     // buildings + palms/trees (replaces the corridor's global-array drawers).
     drawWorld2D(view, t);
     drawEditorWorld(view, "districts");
-    drawPoiTags(view, ZOOM);   // real business names, small, over the ground
+    if (!COLLECT) drawPoiTags(view, ZOOM);   // real business names, small, over the ground
   }
   phase("world");
   // Hand-drawn set pieces the painterly pass doesn't cover: the Muelle de
@@ -274,15 +274,15 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // EL TÚNEL BAJO LA MUNICIPALIDAD, por el velo: sólo con el carro DEBAJO del edificio, sólo dentro de su
   // huella y antes del carro; el edificio traslúcido y su oficina van encima (`flushOverBodies`)
   drawTunnelUnderside(view);
-  // Arcade collectable coins on the streets
-  if (!state.attract && state.arcadeCoins && state.arcadeCoins.length) {
+  // Arcade collectable coins on the streets (en la pasada de recolección no: se hornearían en el suelo)
+  if (!COLLECT && !state.attract && state.arcadeCoins && state.arcadeCoins.length) {
     for (const c of state.arcadeCoins) {
       if (c.x < view.x0 - 20 || c.x > view.x1 + 20 || c.y < view.y0 - 20 || c.y > view.y1 + 20) continue;
       drawArcadeCoin(c, t);
     }
   }
   // Particles
-  for (const pt of state.particles) {
+  if (!COLLECT) for (const pt of state.particles) {
     ctx.globalAlpha = Math.max(0, pt.life);
     ctx.fillStyle = pt.c;
     ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();

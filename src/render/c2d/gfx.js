@@ -204,10 +204,17 @@ function aabbInView(a, view, pad) {
 // renderer keeps calling `label(x, y, …)` exactly as before. `primitives.js`
 // takes the context as its first argument, which is what lets `shapes.js` label
 // onto whatever surface its caller handed it.
+// SIN RÓTULOS cuando el lienzo se pinta como TEXTURA de suelo para la vista 3D (`three/ground.js`): un nombre
+// pintado en el piso se leería como una calcomanía tirada en la calle
+let labelsOff = false;
+/** Apaga (o vuelve a prender) las píldoras y los nombres de área mientras se pinta una textura. */
+export function setLabelsOff(on) { const was = labelsOff; labelsOff = !!on; return was; }
 function label(x, y, text, fg, bg, size = 10) {
+  if (labelsOff) return null;
   return rawLabel(ctx, x, y, text, fg, bg, size);
 }
 function areaLabel(x0, y0, x1, y1, text, fg, bg) {
+  if (labelsOff) return null;
   return rawAreaLabel(ctx, x0, y0, x1, y1, text, fg, bg);
 }
 // …and the third one, for the drawers that write text without a pill: a sign

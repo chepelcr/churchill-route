@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "pcl-admin": {
+      "type": "http",
+      "url": "https://admin-api.pacific-code-labs.jcampos.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer ${PCL_ADMIN_API_KEY:-proxy}"
+      }
+    }
+  }
+}

@@ -64,6 +64,7 @@ function chunkMesh(i, j, tex) {
     map: tex, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
   });
   const mesh = new Mesh(geo, mat);
+  mesh.receiveShadow = true;
   mesh.position.set(cx / ppm, 0, cy / ppm);
   mesh.matrixAutoUpdate = false;
   mesh.updateMatrix();
@@ -78,16 +79,17 @@ export function createGroundDetail() {
   const free = (key, c) => { group.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh.material.dispose(); c.tex.dispose(); chunks.delete(key); };
   const stats = { chunks: 0, painted: 0, ms: 0 };
 
-  function update(fx, fy, tSeconds) {
+  // `farM`: hasta dónde se pinta (la vista del juego sabe cuánto suelo encuadra); de cerca, siempre `NEAR_M`
+  function update(fx, fy, tSeconds, farM = FAR_M) {
     const t0 = performance.now();
     const want = [];
-    const r = Math.ceil(FAR_M / CHUNK_M), ci = Math.floor(fx / CHUNK_PX), cj = Math.floor(fy / CHUNK_PX);
+    const r = Math.ceil(farM / CHUNK_M), ci = Math.floor(fx / CHUNK_PX), cj = Math.floor(fy / CHUNK_PX);
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
       const d = Math.hypot((i + 0.5) * CHUNK_PX - fx, (j + 0.5) * CHUNK_PX - fy) / ppm;
-      if (d > FAR_M) continue;
+      if (d > farM + CHUNK_M * 0.71) continue;
       // un trozo cuyo mosaico no ha llegado se pintaría en blanco: se espera
       if (!W.tileResident || !W.tileResident((i + 0.5) * CHUNK_PX, (j + 0.5) * CHUNK_PX)) continue;
-      want.push({ key: `${i},${j}`, i, j, d, size: d <= NEAR_M ? NEAR_TEX : FAR_TEX });
+      want.push({ key: `${i},${j}`, i, j, d, size: d <= Math.max(NEAR_M, farM * 0.75) ? NEAR_TEX : FAR_TEX });
     }
     want.sort((a, b) => a.d - b.d);
     let built = 0;
@@ -104,7 +106,7 @@ export function createGroundDetail() {
     }
     for (const [key, c] of chunks) {
       const d = Math.hypot((c.i + 0.5) * CHUNK_PX - fx, (c.j + 0.5) * CHUNK_PX - fy) / ppm;
-      if (d > KEEP_M) free(key, c);
+      if (d > Math.max(KEEP_M, farM + 60)) free(key, c);
     }
     stats.chunks = chunks.size;
     stats.painted += built;

@@ -152,6 +152,7 @@ export function buildTerrain(tile, material, pools) {
   }
   geometry.computeVertexNormals();
   const mesh = new Mesh(geometry, mat);
+  mesh.receiveShadow = true;
   mesh.position.set(tile.x / W.PX_PER_M + size / 2, 0, tile.y / W.PX_PER_M + size / 2);
   return mesh;
 }

@@ -26,7 +26,7 @@ import {
 } from "./canvas2d.js";
 import { beginCameraFrame } from "./camera.js";
 import { updateTunnelVeil } from "./tunnelVeil.js";
-import { setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
+import { gamePose, setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
 import { state } from "../game/state.js";
 
 const PIXI_LM = (() => {
@@ -43,6 +43,22 @@ export { paintVehicle, paintVehicleModel, vehicleModelBounds };
 
 // …y se importa sólo si se pide: estática, todo Pixi viajaba en el bundle y se parseaba al arrancar
 let renderPixi = null;
+// EL MUNDO EN 3D, la vista del juego (`?render=3d` o la preferencia guardada `churchill_render = "3d"`): la
+// misma escena que la cámara de grabación vista con la pose EQUIVALENTE a la cámara del juego —el ojo a la
+// altura del pinhole del lienzo, la apertura que encuadra el mismo suelo—, así que el suelo cae en el mismo
+// píxel, el tacto y la física no se enteran, y lo alto se levanta como siempre pero con luz y sombra de
+// verdad. El lienzo queda ENCIMA y transparente, con lo que es de la pantalla. Sin WebGL2, el juego de siempre.
+export const world3dRequested = (() => {
+  try {
+    const q = new URLSearchParams(window.location.search).get("render");
+    if (q) return q === "3d";
+    return localStorage.getItem("churchill_render") === "3d";
+  } catch { return false; }
+})();
+/** Guarda la preferencia del mundo 3D (se aplica al recargar). */
+export function setWorld3d(on) {
+  try { localStorage.setItem("churchill_render", on ? "3d" : "2d"); } catch { /* modo privado */ }
+}
 let canvas = null, perspective = null, pendingPerspective = null;
 let captureView = null, visibleView = null, fade = 0, lastTime = null;
 const { origin, hostname, search } = window.location;
@@ -119,7 +135,16 @@ export function render(tSeconds) {
     } else if (fade === 0) perspective.hide();
     if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   }
-  if (opacity > 0) c2dRender(tSeconds, camera);
+  let screenOnly = false;
+  if (world3dRequested && !directed && !captureView && fade === 0) {
+    ensurePerspective();
+    if (perspective) {
+      const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
+      lastTime = tSeconds;
+      screenOnly = perspective.draw(camera, 1, dt, { ...gamePose(camera), world: true }, tSeconds);
+    }
+  }
+  if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true } : null);
   if (renderPixi && opacity === 1) renderPixi(tSeconds, camera);
   if (prof) {
     prof.render = (prof.render || 0) + performance.now() - started;

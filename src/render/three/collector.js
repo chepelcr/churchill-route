@@ -40,6 +40,7 @@ export function createCollector(materials) {
   let frame = 0, dyn = new Faces();
   const dynMesh = new Mesh(new BufferGeometry(), materials.structures);
   dynMesh.frustumCulled = false;
+  dynMesh.castShadow = dynMesh.receiveShadow = true;
   dynMesh.name = "dinámico";
   group.add(dynMesh);
   // EL JUGADOR VA APARTE (`mark("player")` desde el compositor): en primera persona su vehículo rodea la cámara
@@ -47,6 +48,7 @@ export function createCollector(materials) {
   let playerFaces = new Faces(), tag = null;
   const playerMesh = new Mesh(new BufferGeometry(), materials.structures);
   playerMesh.frustumCulled = false;
+  playerMesh.castShadow = playerMesh.receiveShadow = true;
   playerMesh.name = "jugador";
   group.add(playerMesh);
   const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };
@@ -57,7 +59,7 @@ export function createCollector(materials) {
     into.positions.push(...f.positions); into.colors.push(...f.colors); into.normals.push(...f.normals);
   };
   const dispose = (mesh) => { group.remove(mesh); mesh.geometry.dispose(); };
-  const freeze = (mesh) => { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); return mesh; };
+  const freeze = (mesh) => { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.castShadow = mesh.receiveShadow = true; return mesh; };
 
   // una pieza quieta o que se mueve: decide si va a malla propia o al búfer dinámico
   function commit(key, faces, { stable = false } = {}) {

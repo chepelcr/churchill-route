@@ -73,6 +73,10 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // lienzo de un píxel; lo que se levanta se entrega en metros y lo plano no importa. Termina con el mundo:
   // ni gaviotas en pantalla, ni lluvia, ni noche, ni minimapa — eso es de la vista, no de la escena
   const COLLECT = !!opts?.collect;
+  // …y LA PASADA DE PANTALLA, para cuando el mundo lo pinta three (`?render=3d`): el lienzo queda transparente
+  // encima de la escena y sólo lleva lo que es de la vista —gaviotas que cruzan, los textos que el juego dice, el
+  // tornado, la noche con sus pozos de luz, la lluvia, el minimapa y la brújula—, con el mismo marco de cámara
+  const SCREEN_ONLY = !!opts?.screenOnly;
   const prof = window.__prof;
   let phaseT = prof ? performance.now() : 0;
   const phase = (key) => {
@@ -114,6 +118,8 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
 
   // World transform (zoomed), resolved once for every backend by camera.js.
   ctx.setTransform(...cameraAffine(camera, dpr));
+  world: {
+  if (SCREEN_ONLY) break world;
   // Los rótulos se contragiran para seguir siendo LEGIBLES: un nombre de calle
   // de lado no es un nombre de calle. Antes el ángulo viajaba de aquí en
   // `ctx.__worldRot`, y ese canal sólo sabía del giro de la CÁMARA: un rótulo
@@ -305,6 +311,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // True over-player layer. Covered lanes and stadium roofs live here while
   // physics independently decides whether the vehicle may drive below them.
   drawEditorWorld(view, "roofs");
+  }
   if (COLLECT) return;
   // Gulls above
   if (!OVERLAY) for (const g of gulls) {

@@ -1,7 +1,7 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import {
   Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MeshBasicMaterial,
-  MeshLambertMaterial, PerspectiveCamera, Scene, WebGLRenderer,
+  MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
@@ -12,11 +12,13 @@ import { createCollector } from "./collector.js";
 import { collectAround } from "./collect.js";
 import { createGroundDetail } from "./ground.js";
 import { veilAlpha } from "../tunnelVeil.js";
+import { sunDirection3, sunlight } from "../sun.js";
 
 const PALETTE = MATERIALS.captureLighting;
 
 const range = 560;
 const COLLECT_R = 220;   // m alrededor de lo que se mira: más allá la niebla ya se lo come
+const SHADOW_M = 120;    // m del mapa de sombras a cada lado del punto que se mira
 const day = new Color(PALETTE.day), night = new Color(PALETTE.night), storm = new Color(PALETTE.overcast);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -29,14 +31,24 @@ export function setupPerspective(canvas) {
   const context = layer.getContext("webgl2", { alpha: false, antialias: true });
   if (!context) return null;
   const renderer = new WebGLRenderer({ canvas: layer, context });
+  // LA SOMBRA LA TIRA EL SOL DEL JUEGO (`sun.js`): el mismo rayo que las sombras del lienzo, ahora con un mapa
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFSoftShadowMap;
   canvas.before(layer);
   const scene = new Scene();
   scene.background = day.clone();
-  scene.fog = new Fog(day, 115, range);
+  const fog = new Fog(day, 115, range);
+  scene.fog = fog;
   const sky = new HemisphereLight(PALETTE.skyBounce, PALETTE.landBounce, 2.4);
   const sun = new DirectionalLight(PALETTE.sun, 1.6);
   sun.position.set(-28, 60, -17);
-  scene.add(sky, sun);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.05;
+  Object.assign(sun.shadow.camera, { left: -SHADOW_M, right: SHADOW_M, top: SHADOW_M, bottom: -SHADOW_M, near: 1, far: 900 });
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sky, sun, sun.target);
   const materials = {
     ground: new MeshLambertMaterial({ color: PALETTE.white, alphaTest: 0.52, side: DoubleSide }),
     structures: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
@@ -136,12 +148,22 @@ export function setupPerspective(canvas) {
     }
     skyColor.copy(day).lerp(storm, stormLevel() * 0.65).lerp(night, nightLevel() * 0.9);
     scene.background.copy(skyColor);
-    scene.fog.color.copy(skyColor);
+    fog.color.copy(skyColor);
     sky.intensity = mix(2.3, 0.95, Math.max(nightLevel(), stormLevel() / 2));
     sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(1.6, 0.12, Math.max(nightLevel(), stormLevel()));
+    // el sol, donde lo pone el juego: su rayo (x, y, z) es hacia donde cae la sombra; la luz viene del otro lado
+    const ray = sunDirection3(), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
+    sun.target.position.set(FX, fz, FZ);
+    sun.position.set(FX - ray.x * 400, fz + ray.z * 400, FZ - ray.y * 400);
+    sun.target.updateMatrixWorld();
+    sun.shadow.intensity = clamp(ray.shadowAlpha * 2.2, 0, 1) * clamp(sunlight(), 0, 1);
     materials.veiled.opacity = veilAlpha();
-    groundDetail.update(focusX, focusY, tSeconds);
-    collectAround(collector, tSeconds, frame, focusX, focusY, COLLECT_R * W.PX_PER_M);
+    // la vista del juego en 3D mira a plomo un rectángulo conocido: se trae y se recolecta sólo eso, sin niebla
+    const worldView = !!shot?.world;
+    const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12 : COLLECT_R;
+    scene.fog = worldView ? null : fog;
+    groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined);
+    collectAround(collector, tSeconds, frame, focusX, focusY, reachM * W.PX_PER_M);
     if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats };
     // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve
     collector.setPlayerVisible(!state.attract && (!!shot?.eye || amount < 0.91));

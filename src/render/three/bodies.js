@@ -2,6 +2,9 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { tunnelDriveAt, tunnelFloor, tunnelSpec } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { polygonPoints, surfacePoint } from "./geometry.js";
+import { hash01 } from "../c2d/primitives.js";
+
+const MURAL = MATERIALS.centro.mural;
 
 const inks = MATERIALS.centro.inks;
 // LAS TINTAS `$x` las pone quien encola el cuerpo (el color de cada quiosco, las ventanas de un edificio): las
@@ -27,6 +30,23 @@ function details(mesh, tier, base, a, b, edge, wallInk) {
   );
   for (const [low, high, tone] of tier.faces?.[edge]?.bands ?? tier.bands ?? []) {
     band(0, 1, bottom + low * height, bottom + high * height, inkOf(tone));
+  }
+  const lenM = n;   // las coordenadas de three ya están en metros
+  // EL MURAL (`wall: "mural"`, como el de los muros del tanque): paños de color a lo largo del muro, estables por
+  // posición, con la MISMA cuenta que `c2d/bodies.js → paintTier`
+  const F = tier.faces && tier.faces[edge];
+  if ((F && F.wall ? F.wall : tier.wall) === "mural" && lenM > MURAL.minM) {
+    const pts = tier.pts, i = edge * 2, cols = Math.max(1, Math.round(lenM / MURAL.everyM));
+    for (let k = 0; k < cols; k++) {
+      const ink = MURAL.inks[Math.floor(hash01(pts[i] * 0.31 + pts[i + 1] * 0.17 + k * 7.7) * MURAL.inks.length)];
+      band((k + 0.06) / cols, (k + 0.94) / cols, bottom + height * 0.14, bottom + height * 0.9, ink);
+    }
+  }
+  // LAS VENTANAS (`windows`, o las de la cara): una fila de vanos a lo largo del muro
+  const Wn = F && "windows" in F ? F.windows : tier.windows;
+  if (Wn && lenM > Wn.wM * 1.6) {
+    const cnt = Math.max(1, Math.floor(lenM / Wn.everyM)), hw = Wn.wM / 2 / lenM, ink = inkOf(Wn.ink);
+    for (let k = 0; k < cnt; k++) { const c = (k + 0.5) / cnt; band(c - hw, c + hw, base + Wn.z[0], base + Wn.z[1], ink); }
   }
   for (const opening of tier.openings ?? []) {
     if (opening.edge !== edge) continue;
@@ -95,11 +115,19 @@ function addTiers(mesh, body, municipal) {
       continue;
     }
     if (!tier.pts || tier.pts.length < 6) continue;
-    const low = polygonPoints(tier.pts, base + tier.z0), top = polygonPoints(tier.pts, base + tier.z1);
+    const low = polygonPoints(tier.pts, base + tier.z0);
+    let top = polygonPoints(tier.pts, base + tier.z1);
+    // UN PISO REDONDO QUE SE ANGOSTA (`round`: [radio de abajo, radio de arriba], la cúpula del tanque): la tapa,
+    // la huella achicada hacia su centro
+    if (tier.round && tier.round[0] > 0) {
+      const k = tier.round[1] / tier.round[0], cx = top.reduce((a, p) => a + p[0], 0) / top.length, cz = top.reduce((a, p) => a + p[2], 0) / top.length;
+      top = top.map((p) => [cx + (p[0] - cx) * k, p[1], cz + (p[2] - cz) * k]);
+    }
     for (let i = 0; i < low.length; i++) {
       if (tier.hideEdges?.includes(i)) continue;
       const j = (i + 1) % low.length;
-      const wall = inkOf(tier.faces?.[i]?.wall || tier.wall);
+      const wallKey = tier.faces?.[i]?.wall || tier.wall;
+      const wall = inkOf(wallKey === "mural" ? "white" : wallKey);
       if (municipal && tier.z0 < 4 && cutFacade(mesh, low[i], low[j], top[i], top[j], wall)) continue;
       mesh.quad(low[i], top[i], top[j], low[j], wall);
       details(mesh, tier, base, low[i], low[j], i, wall);

@@ -32,6 +32,7 @@ import { drawAttractions, drawFeriaNightEffects } from "./c2d/attractions.js";
 import { drawPuntaGates, drawPuntaNight } from "./c2d/punta.js";
 import { drawCentroStructures } from "./c2d/centro.js";
 import { drawMunicipalTunnel, drawTunnelUnderside } from "./c2d/municipalTunnel.js";
+import { sink3d } from "./sink3d.js";
 import { beginFloraBatch, endFloraBatch } from "./c2d/flora.js";
 import { flushOverBodies } from "./c2d/bodies.js";
 import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
@@ -66,8 +67,12 @@ function setPixiLandmarks(v) { PIXI_LANDMARKS = !!v; }
 // until the Pixi landmark path is verified.
 const PIXI_MIGRATED = new Set();
 
-function render(t, sharedCamera = null) { // t en SEGUNDOS (ver src/game/index.js)
+function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src/game/index.js)
   if (!ctx) return;
+  // LA PASADA DE RECOLECCIÓN (`three/collector.js`): los mismos pintores con el sumidero 3D puesto y un
+  // lienzo de un píxel; lo que se levanta se entrega en metros y lo plano no importa. Termina con el mundo:
+  // ni gaviotas en pantalla, ni lluvia, ni noche, ni minimapa — eso es de la vista, no de la escena
+  const COLLECT = !!opts?.collect;
   const prof = window.__prof;
   let phaseT = prof ? performance.now() : 0;
   const phase = (key) => {
@@ -119,7 +124,7 @@ function render(t, sharedCamera = null) { // t en SEGUNDOS (ver src/game/index.j
   if (!OVERLAY) {
     // Sky/water everywhere (drawn in world coords across viewport)
     const _pt0 = performance.now();
-    drawWaterAll(view, t);
+    if (!COLLECT) drawWaterAll(view, t);
     if (window.__prof) { window.__prof.water += performance.now() - _pt0; window.__prof.n++; }
     // Boats (behind land) — the Balneario boat is drawn LATER, above its
     // inner-water fill (which drawWorld2D paints), or it'd be hidden.
@@ -287,8 +292,11 @@ function render(t, sharedCamera = null) { // t en SEGUNDOS (ver src/game/index.j
   // Hybrid: Pixi draws the player body/shadow; only the carrying bar stays.
   if (!state.attract) {
     drawTargetCustomer(t);
+    const SK = sink3d();
+    if (SK) SK.mark("player");
     if (OVERLAY) drawPlayerCarrying(state.p, state.veh);
     else drawPlayer(state.p, state.veh);
+    if (SK) SK.mark(null);
   }
   split("ePlayer");
   // los toldos de los quioscos: el carro entra DEBAJO a recoger (`bodies.js → flushOverBodies`)
@@ -297,6 +305,7 @@ function render(t, sharedCamera = null) { // t en SEGUNDOS (ver src/game/index.j
   // True over-player layer. Covered lanes and stadium roofs live here while
   // physics independently decides whether the vehicle may drive below them.
   drawEditorWorld(view, "roofs");
+  if (COLLECT) return;
   // Gulls above
   if (!OVERLAY) for (const g of gulls) {
     if (g.x < view.x0 - 30 || g.x > view.x1 + 30

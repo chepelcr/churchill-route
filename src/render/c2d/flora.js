@@ -24,6 +24,7 @@ import { sunVector } from "../../game/daynight.js";
 import { buildingHeightM, sunShadow } from "./shadows.js";
 import { depthKey, parallaxOffset } from "./depth.js";
 import { standingFootprints, standingVersion } from "./bodies.js";
+import { sink3d } from "../sink3d.js";
 import {
   floraSeed, paintFloraSpecies, resolveFloraMixSpecies,
 } from "./floraShapes.js";
@@ -224,6 +225,7 @@ function leanClear(near, fx, fy, dx, dy, R) {
 function paintFlora(sp, frame) {
   const form = FLORA.forms[sp.form], kind = F25.enabled ? topdownKind(TOP, form) : null;
   if (!kind) {
+    if (sink3d()) return;   // sólo los árboles con receta desde arriba tienen cuerpo en 3D
     standing(ctx, frame.x, frame.y, (solar) => paintFloraSpecies(ctx, sp, form, { ...frame, solar }));
     return;
   }
@@ -252,6 +254,14 @@ function paintFlora(sp, frame) {
     k *= leanClear(FITR.near, x + (lean?.dx || 0), y + (lean?.dy || 0), raw.dx * k * hMid, raw.dy * k * hMid, R);
   }
   const spin = TOP.spin[kind] && frame.tMs != null ? Math.sin(frame.tMs * 0.001 * TOP.swaySpeed + (frame.phase || 0)) * TOP.swayRad : 0;
+  // CON EL SUMIDERO 3D, el árbol se entrega con su receta: especie, forma, tamaño ya acomodado al edificio
+  // de al lado (`fit`), tronco, inclinación y tintas — el mismo árbol, armado en metros
+  const SK = sink3d();
+  if (SK) {
+    SK.tree({ sp, kind, P, x, y, s, seed: frame.seed, hTop, hBase, lean, inks: trunkInks(sp, P),
+      rPx: sp.r * s * (TOP.radiusMul[kind] ?? 1), ppm });
+    return;
+  }
   const args = {
     x, y, s, seed: frame.seed, q: textureScale(), spin, ppm, hTop, hBase, lean,
     lift: { dx: raw.dx * k, dy: raw.dy * k },

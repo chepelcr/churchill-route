@@ -88,7 +88,7 @@ export function render(tSeconds) {
     lastTime = tSeconds;
     if (captureView) visibleView = captureView;
     fade = captureView?.blend ?? Math.max(0, Math.min(1, fade + (captureView ? 1 : -1) * dt / 0.58));
-    if (fade > 0 && perspective.draw(camera, fade, dt, visibleView === "driver" ? null : visibleView)) {
+    if (fade > 0 && perspective.draw(camera, fade, dt, visibleView === "driver" ? null : visibleView, tSeconds)) {
       opacity = 1 - fade * fade * (3 - 2 * fade);
     } else if (fade === 0) perspective.hide();
     if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);

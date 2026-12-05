@@ -18,6 +18,7 @@ import { PX_PER_M } from "../../domain/units.js";
 import { ctx, hash01 } from "./gfx.js";
 import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
+import { sink3d } from "../sink3d.js";
 
 const P3 = ACTORS.person3d;
 const WALKER = ACTORS.actors.walker;
@@ -60,6 +61,8 @@ function facingOf(pe) {
  * Sin nada de eso, la persona de siempre: ni un número cambia.
  */
 export function paintPerson3d(pe, look = {}) {
+  const SK = sink3d();
+  if (SK) { SK.person(pe, look, facingOf(pe)); return; }
   const ppm = PX_PER_M, S = P3, k = Number(pe.scale || 1);
   const x = pe.x, y = pe.y, a = facingOf(pe), ca = Math.cos(a), sa = Math.sin(a);
   const hue = Number.isFinite(pe.hue) ? pe.hue : 200;

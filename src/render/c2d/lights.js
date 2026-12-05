@@ -22,6 +22,7 @@ import { paintDiffuseGlow, paintLuminaire } from "./systemShapes.js";
 import { registerLampSource } from "./nightlights.js";
 import { parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
+import { sink3d } from "../sink3d.js";
 import { hasSurfaceRole, LANDMARK_TYPE } from "../../domain/vocabulary.generated.js";
 
 const TYPES = LIGHTS.types;
@@ -123,6 +124,13 @@ function paintStanding(type, spec, x, y, opts) {
   const side = S.armM ? armSide(opts.lamp || { x, y }, ang, G.armProbeM * ppm) : 0;
   const nx = -Math.sin(ang) * side, ny = Math.cos(ang) * side, arm = S.armM * ppm;
   const hx0 = x + nx * arm, hy0 = y + ny * arm;            // la cabeza, en planta
+  // CON EL SUMIDERO 3D, la luminaria se entrega en metros: pie, poste, brazo y cabeza, con sus tintas
+  const SK = sink3d();
+  if (SK) {
+    SK.lamp({ x, y, hx: hx0, hy: hy0, heightM: H, postM: S.postPx / ppm, headM: S.headM, ang: S.armM ? ang : ang + Math.PI / 2,
+      baseM: opts.baseM || 0, lensDropM: S.lensDropM || 0, post: S.post, housing: S.housing, core: spec.core, lamps: S.lamps || 1 });
+    return;
+  }
   const top = parallaxOffset(state.cam, x, y, H, ppm), hd = parallaxOffset(state.cam, hx0, hy0, H, ppm);
   const tx = x + top.dx, ty = y + top.dy, hx = hx0 + hd.dx, hy = hy0 + hd.dy;
   const [hl, hw] = S.headM.map((m) => m * ppm);

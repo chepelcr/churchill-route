@@ -8,12 +8,14 @@ import { state } from "../../game/state.js";
 import { nightLevel, stormLevel } from "../../game/daynight.js";
 import { surfacePoint } from "./geometry.js";
 import { buildTile, disposeTile } from "./world.js";
-import { vehicleScene } from "./vehicles.js";
+import { createCollector } from "./collector.js";
+import { collectAround } from "./collect.js";
 import { veilAlpha } from "../tunnelVeil.js";
 
 const PALETTE = MATERIALS.captureLighting;
 
 const range = 560;
+const COLLECT_R = 220;   // m alrededor de lo que se mira: más allá la niebla ya se lo come
 const day = new Color(PALETTE.day), night = new Color(PALETTE.night), storm = new Color(PALETTE.overcast);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -42,8 +44,9 @@ export function setupPerspective(canvas) {
     veiled: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 1, depthWrite: false }),
     veiledDepth: new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }),
   };
-  const vehicles = vehicleScene(materials.structures);
-  scene.add(vehicles.group);
+  // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira
+  const collector = createCollector(materials);
+  scene.add(collector.group);
   const camera = new PerspectiveCamera(66, 1, 0.09, range + 35);
   const resident = new Map();
   let width = 0, height = 0, heading = null;
@@ -79,7 +82,7 @@ export function setupPerspective(canvas) {
     return nearby.some(t => resident.has(t) && x >= t.x && y >= t.y && x < t.x + W.TILE_PX && y < t.y + W.TILE_PX);
   }
 
-  function draw(frame, amount, dt, shot) {
+  function draw(frame, amount, dt, shot, tSeconds = 0) {
     const { p } = state;
     const focusX = shot?.aim?.[0] ?? p.x, focusY = shot?.aim?.[1] ?? p.y;
     if (lost || !stream(focusX, focusY)) {
@@ -119,7 +122,9 @@ export function setupPerspective(canvas) {
     sky.intensity = mix(2.3, 0.95, Math.max(nightLevel(), stormLevel() / 2));
     sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(1.6, 0.12, Math.max(nightLevel(), stormLevel()));
     materials.veiled.opacity = veilAlpha();
-    vehicles.renderVehicles(amount, shot?.eye);
+    collectAround(collector, tSeconds, frame, focusX, focusY, COLLECT_R * W.PX_PER_M);
+    // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve
+    collector.setPlayerVisible(!state.attract && (!!shot?.eye || amount < 0.91));
     layer.style.visibility = "visible";
     renderer.render(scene, camera);
     return true;

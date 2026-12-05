@@ -28,6 +28,7 @@ import { buildBody } from "./bodyGeometry.js";
 import { paintAt } from "./shapes.js";
 import { state } from "../../game/state.js";
 import { nightLevel } from "../../game/daynight.js";
+import { sink3d } from "../sink3d.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 
@@ -619,11 +620,16 @@ const queue = [];
  *  `alpha` — traslúcido, no transparente —, y antes se pinta `inside()`, lo que se ve adentro por el velo
  *  (`tunnelVeil.js`; implica `over`). */
 export function queueBody(S, vars = null, pill = null, over = false, veil = null) {
+  // con el sumidero 3D, el cuerpo se ENTREGA (los árboles igual lo recuerdan para no meterle la copa)
+  const SK = sink3d();
+  if (SK) { remember(S); SK.body(S, vars, veil); if (veil?.inside) veil.inside(); return; }
   queue.push({ S, vars, pill, over: over || !!veil, veil }); remember(S);
 }
 
 /** Pinta un cuerpo YA, con su perspectiva y sin sombra: lo de adentro de un edificio velado (`interior.js`). */
 export function paintBodyNow(S, vars = null) {
+  const SK = sink3d();
+  if (SK) { SK.body(S, vars, null); return; }
   VARS = vars;
   paintStructure(S, W.PX_PER_M);
   VARS = null;
@@ -661,11 +667,17 @@ export function standingVersion() { return footprintVersion; }
 const overQueue = [];
 
 /** Encola cualquier otra cosa que se pinta con los cuerpos (un asta): `{x, y, paint(ppm)}`. */
-export function queueBodyLike(o) { queue.push({ S: o, other: true }); }
+export function queueBodyLike(o) {
+  if (sink3d()) { o.paint(W.PX_PER_M); return; }   // con el sumidero, lo que pinta entrega lo suyo ya
+  queue.push({ S: o, other: true });
+}
 
 /** …y lo mismo, pero ENCIMA del carro: un arco de entrada bajo el que el carro pasa (`gate3d.js`).
  *  Encolado con los cuerpos, el carro le pasaba POR ENCIMA al rótulo de la feria y al del muelle. */
-export function queueOverLike(o, top = false) { (top ? overTop : overQueue).push({ S: o, other: true }); }
+export function queueOverLike(o, top = false) {
+  if (sink3d()) { o.paint(W.PX_PER_M); return; }
+  (top ? overTop : overQueue).push({ S: o, other: true });
+}
 // …y lo que va encima de TODO lo de encima del carro: las torres de luz de un estadio, paradas sobre su
 // gradería. Las graderías 3D entran a `overQueue` recién durante `flushBodies`, o sea DESPUÉS de lo que
 // se encoló directo allí, y les pasaban por encima a las torres.

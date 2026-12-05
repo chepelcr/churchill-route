@@ -1,0 +1,136 @@
+// EL APAREJO EN MALLA — el mismo contrato que `c2d/rig3d.js → makeRig`, pero en vez de proyectar a la
+// pantalla del lienzo arma TRIÁNGULOS en metros de mundo para three.js. Con esto la MISMA receta
+// (`form(R)`) de una banca, un semáforo, un carro, una góndola de la feria o el ferri se levanta en 3D sin
+// escribirse dos veces: lo que el aparejo del lienzo pinta cara por cara aquí son caras de verdad, con su
+// normal, y las sombrea la luz de la escena.
+//
+// Lo que cambia respecto del lienzo, a propósito:
+//   * no hay cámara: se arman TODAS las caras (`faces()` siempre es verdad) y el z-buffer decide;
+//   * no hay tope de perspectiva ni pinhole: eso era una cámara a plomo pintada a mano;
+//   * la tinta es la del registro, sin el oscurecido de costado: ése lo pone el sol de three.
+//
+// Coordenadas: un punto del aparejo es (u, v, h) en METROS en el marco de su pieza (parada en x, y de
+// mundo y girada `rot`); el de three es [X, Y, Z] = [x/ppm + u·c − v·s, cota + h, y/ppm + u·s + v·c] —
+// el mismo que `three/geometry.js → surfacePoint`.
+import { ShapeUtils, Vector2 } from "three";
+
+const TAU = Math.PI * 2;
+const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** Un aparejo vacío: lo que el lienzo pide en "sun"/"sil" (la sombra la tira la luz de la escena). */
+export function nullRig(x, y, rot, ppm) {
+  const c = Math.cos(rot), s = Math.sin(rot);
+  const R = {
+    ppm, C: [0, 0, 1e6], shadow: true, items: [], silhouette: null,
+    P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
+    ink: (k) => k, at() {}, flush() {}, line() {}, poly() {}, dot() {}, obox() {}, box() {}, text() {},
+    circle: (o, e1, e2, r, n = 20, a0 = 0) => circlePts(o, e1, e2, r, n, a0),
+    faces: () => true,
+  };
+  return R;
+}
+
+function circlePts(o, e1, e2, r, n = 20, a0 = 0) {
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const a = a0 + k / n * TAU, ca = Math.cos(a) * r, sa = Math.sin(a) * r;
+    out.push([o[0] + e1[0] * ca + e2[0] * sa, o[1] + e1[1] * ca + e2[1] * sa, o[2] + e1[2] * ca + e2[2] * sa]);
+  }
+  return out;
+}
+
+/**
+ * Un aparejo que arma su pieza en `faces` (un `Faces` de `three/geometry.js`), parado en (x, y) px de mundo,
+ * girado `rot`, con el suelo a `baseZ` metros. `onFlush()` se llama cuando el pintor termina (`R.flush()`).
+ */
+export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null) {
+  const c = Math.cos(rot), s = Math.sin(rot), X0 = x / ppm, Z0 = y / ppm;
+  const W = (p) => [X0 + p[0] * c - p[1] * s, baseZ + p[2], Z0 + p[0] * s + p[1] * c];
+  const items = [];
+  const tri = (a, b, d, ink) => faces.triangle(W(a), W(b), W(d), ink);
+  const quad = (a, b, d, e, ink) => { tri(a, b, d, ink); tri(a, d, e, ink); };
+
+  // un polígono 3D cualquiera (plano o casi): se triangula en el plano de su normal (Newell)
+  function polygon(pts, ink) {
+    if (pts.length < 3) return;
+    if (pts.length === 3) { tri(pts[0], pts[1], pts[2], ink); return; }
+    let nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      nx += (p[1] - q[1]) * (p[2] + q[2]); ny += (p[2] - q[2]) * (p[0] + q[0]); nz += (p[0] - q[0]) * (p[1] + q[1]);
+    }
+    const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+    const to2 = az >= ax && az >= ay ? (p) => new Vector2(p[0], p[1]) : ax >= ay ? (p) => new Vector2(p[1], p[2]) : (p) => new Vector2(p[0], p[2]);
+    let tris;
+    try { tris = ShapeUtils.triangulateShape(pts.map(to2), []); } catch { tris = []; }
+    if (!tris.length) for (let i = 1; i + 1 < pts.length; i++) tris.push([0, i, i + 1]);
+    for (const [a, b, d] of tris) tri(pts[a], pts[b], pts[d], ink);
+  }
+
+  // una caja orientada: centro `o`, semiejes a, b, d (vectores en metros del marco de la pieza)
+  function obox(o, a, b, d, ink) {
+    const inks = typeof ink === "string" || !ink ? { top: ink, side: ink, bottom: ink } : ink;
+    const P = (i, j, k) => [o[0] + a[0] * i + b[0] * j + d[0] * k, o[1] + a[1] * i + b[1] * j + d[1] * k, o[2] + a[2] * i + b[2] * j + d[2] * k];
+    const ax = [a, b, d];
+    for (let i = 0; i < 3; i++) for (const sg of [-1, 1]) {
+      const n = norm(ax[i]).map((v) => v * sg);
+      const col = n[2] > 0.7 ? inks.top : n[2] < -0.7 ? (inks.bottom || inks.side) : inks.side;
+      const corner = (j, k) => {
+        const idx = [0, 0, 0]; idx[i] = sg; idx[(i + 1) % 3] = j; idx[(i + 2) % 3] = k;
+        return P(idx[0], idx[1], idx[2]);
+      };
+      quad(corner(1, 1), corner(1, -1), corner(-1, -1), corner(-1, 1), col);
+    }
+  }
+
+  // un trazo con grosor: un prisma cuadrado por tramo (un punto en cada unión tapa la junta)
+  function line(pts, wM, ink) {
+    const r = Math.max(0.025, (wM || 0.05) / 2);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const p = pts[i], q = pts[i + 1];
+      const h = [(q[0] - p[0]) / 2, (q[1] - p[1]) / 2, (q[2] - p[2]) / 2];
+      const L = Math.hypot(h[0], h[1], h[2]);
+      if (L < 1e-4) continue;
+      const t = norm(h);
+      let side = cross(t, [0, 0, 1]);
+      if (Math.hypot(side[0], side[1], side[2]) < 1e-3) side = [1, 0, 0];
+      side = norm(side);
+      const up = norm(cross(side, t));
+      obox([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], h,
+        side.map((v) => v * r), up.map((v) => v * r), ink);
+    }
+  }
+
+  // un punto: un octaedro de radio `rM`
+  function dot(p, rM, ink) {
+    const r = Math.max(0.03, rM || 0.05);
+    const v = [[r, 0, 0], [-r, 0, 0], [0, r, 0], [0, -r, 0], [0, 0, r], [0, 0, -r]].map((d) => [p[0] + d[0], p[1] + d[1], p[2] + d[2]]);
+    for (const zi of [4, 5]) for (const [a, b] of [[0, 2], [2, 1], [1, 3], [3, 0]]) tri(v[a], v[b], v[zi], ink);
+  }
+
+  const R = {
+    ppm, C: [0, 0, 1e6], shadow: false, items, silhouette: null,
+    P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
+    ink: (k) => k,
+    at(h, fn) { items.push([h, items.length, fn]); },
+    flush(keep = null) {
+      items.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      for (const it of items) if (!keep || keep(it[0])) it[2]();
+      items.length = 0;
+      if (onFlush) onFlush();
+    },
+    line, dot,
+    poly(pts, ink) { polygon(pts, ink); },
+    circle: circlePts,
+    obox,
+    box(u, v, z0, z1, w, d, ink, ang = 0) {
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      obox([u, v, (z0 + z1) / 2], [ca * w / 2, sa * w / 2, 0], [-sa * d / 2, ca * d / 2, 0], [0, 0, (z1 - z0) / 2], ink);
+    },
+    // un rótulo pintado sobre una cara: en 3D todavía no (es una calcomanía; la sombra no lo necesita)
+    text() {},
+    faces: () => true,
+  };
+  return R;
+}

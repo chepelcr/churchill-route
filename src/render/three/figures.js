@@ -1,0 +1,214 @@
+// LO QUE EL SUMIDERO 3D RECIBE QUE NO ES UN APAREJO: la gente, los árboles y los faroles, armados en metros
+// para three.js con las MISMAS medidas y tintas que los pinta el lienzo.
+//
+//   * la gente es `people3d.js → paintPerson3d` letra por letra: piernas, torso con la camisa de su tono,
+//     brazos (arriba, saludando, tecleando, al teléfono, con papeles), cabeza y pelo o sombrero
+//     (`actors.json → person3d`);
+//   * un árbol es su receta desde arriba (`effects.json → flora25.topdown`): tronco hasta el arranque de la
+//     copa y la copa por su forma — lóbulos de una frondosa, frondas de una palmera, pisos de un pino o de
+//     un ciprés, ramas peladas —, con la paleta de su especie (`flora.json`);
+//   * un farol es `lights.json → stand25`: pie, poste, brazo hacia la calzada y la cabeza con su lente.
+import ACTORS from "../../assets/actors.json" with { type: "json" };
+import { hslHex } from "../c2d/people3d.js";
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
+
+const P3 = ACTORS.person3d;
+const WALKER = ACTORS.actors.walker;
+const TAU = Math.PI * 2;
+
+// ── utilidades: una caja orientada y un elipsoide de veinte caras, en coordenadas de three ──────────────
+function boxW(faces, W, cu, cv, z0, z1, hw, hd, top, side) {
+  // W(fu, fv, z) lleva un punto del marco de la figura a three; la caja va de z0 a z1, ±hd a lo largo, ±hw de lado
+  const c = [[-hd, -hw], [hd, -hw], [hd, hw], [-hd, hw]].map(([u, v]) => [cu + u, cv + v]);
+  const lo = c.map(([u, v]) => W(u, v, z0)), hi = c.map(([u, v]) => W(u, v, z1));
+  faces.quad(hi[0], hi[1], hi[2], hi[3], top);
+  faces.quad(lo[3], lo[2], lo[1], lo[0], side);
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; faces.quad(lo[i], lo[j], hi[j], hi[i], side); }
+}
+function tube(faces, a, b, r, ink) {
+  // un tramo con grosor entre dos puntos de three (prisma cuadrado)
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d);
+  if (L < 1e-4) return;
+  const t = d.map((x) => x / L);
+  let s = [t[2], 0, -t[0]];
+  if (Math.hypot(...s) < 1e-3) s = [1, 0, 0];
+  const sl = Math.hypot(...s); s = s.map((x) => x / sl * r);
+  const u = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]];
+  const ul = Math.hypot(...u) || 1, up = u.map((x) => x / ul * r);
+  const corner = (p, i, j) => [p[0] + s[0] * i + up[0] * j, p[1] + s[1] * i + up[1] * j, p[2] + s[2] * i + up[2] * j];
+  const ring = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+  for (let k = 0; k < 4; k++) {
+    const [i0, j0] = ring[k], [i1, j1] = ring[(k + 1) % 4];
+    faces.quad(corner(a, i0, j0), corner(a, i1, j1), corner(b, i1, j1), corner(b, i0, j0), ink);
+  }
+}
+const PHI = (1 + Math.sqrt(5)) / 2;
+const ICO_V = [[-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0], [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI],
+  [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1]].map((v) => { const l = Math.hypot(...v); return v.map((x) => x / l); });
+const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+  [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+/** Un elipsoide de veinte caras centrado en `o` (three) con radios rx, ry (alto), rz; `inkOf(n)` por cara. */
+function blob(faces, o, rx, ry, rz, inkOf) {
+  const v = ICO_V.map(([x, y, z]) => [o[0] + x * rx, o[1] + y * ry, o[2] + z * rz]);
+  for (const [a, b, c] of ICO_F) {
+    const ny = (ICO_V[a][1] + ICO_V[b][1] + ICO_V[c][1]) / 3;
+    faces.triangle(v[a], v[b], v[c], inkOf(ny));
+  }
+}
+// pseudoazar estable por semilla (nunca Math.random: el mismo árbol en el mismo lugar cada cuadro)
+const rand = (seed, k) => { const x = Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+const pick = (seed, k, [a, b]) => a + (b - a) * rand(seed, k);
+
+// ── la gente ─────────────────────────────────────────────────────────────────────────────────────────────
+/** `people3d.js → paintPerson3d` en malla: `faces` destino, la persona, su `look`, hacia dónde mira y su cota. */
+export function personMesh(faces, pe, look, facing, baseZ, ppm) {
+  const S = P3, k = Number(pe.scale || 1);
+  const ca = Math.cos(facing), sa = Math.sin(facing), X0 = pe.x / ppm, Z0 = pe.y / ppm;
+  const W = (fu, fv, z) => [X0 + fu * ca - fv * sa, baseZ + z, Z0 + fu * sa + fv * ca];
+  const hue = Number.isFinite(pe.hue) ? pe.hue : 200;
+  const skin = look.skin || WALKER.skin;
+  const shirt = look.body || hslHex(hue, look.shirt || WALKER.shirt);
+  const ph = pe.ph || 0;
+  const jump = look.jump ? Math.abs(Math.sin(ph * S.jumpRate)) * look.jump : Math.abs(Math.sin(ph)) * S.bobM;
+  const floorZ = look.baseM || 0, seat = look.seat;
+  const [lw, ld, lh] = S.legsM.map((v) => v * k), [tw, td, th] = S.torsoM.map((v) => v * k);
+  const hr = S.headM * k, z1 = floorZ + (seat ? seat.zM * k : jump + lh), z2 = z1 + th, zh = z2 + hr * 0.9;
+  if (!seat) boxW(faces, W, 0, 0, floorZ + jump, z1, lw / 2, ld / 2, S.pants, S.pants);
+  if (look.bag) boxW(faces, W, 0, (tw / 2 + S.bagM[0] / 2) * k, floorZ + jump + lh * 0.45, z1 + th * 0.2, S.bagM[0] * k / 2, S.bagM[1] * k / 2, look.bag, look.bag);
+  boxW(faces, W, 0, 0, z1, z2, tw / 2, td / 2, shirt, shirt);
+  const armR = Math.max(0.05, S.armM * k / 2);
+  const reach = (side, fu, fv, z) => {
+    const a = W(0, side * tw / 2, z2 - 0.05), b = W(fu, fv, z);
+    tube(faces, a, b, armR, skin);
+    blob(faces, b, armR * 1.4, armR * 1.4, armR * 1.4, () => skin);
+  };
+  const arm = (side, up) => reach(side, up ? 0.1 : 0.15, side * (tw / 2 + (up ? 0.25 : 0.05)), up ? z2 + S.raiseM : z1 + 0.1);
+  if (look.raised) { arm(-1, true); arm(1, true); }
+  else if (look.wave) arm(1, Math.sin(ph * 3) > -0.2);
+  if (seat) {
+    const tap = Math.sin(ph) * 0.06 * k, fu = seat.reachM * k, z = floorZ + seat.handZM * k;
+    reach(-1, fu + tap, -tw * 0.22, z);
+    reach(1, fu - tap, tw * 0.22, z);
+  }
+  if (look.carry) {
+    const fu = td / 2 + 0.28 * k, zc = z1 + th * 0.45;
+    boxW(faces, W, fu, 0, zc, zc + 0.06 * k, 0.31 * k, 0.25 * k, look.carry, look.carry);
+    reach(-1, fu - 0.05 * k, -0.24 * k, zc);
+    reach(1, fu - 0.05 * k, 0.24 * k, zc);
+  }
+  if (look.phone) reach(1, 0.12 * k, hr * 0.95, zh);
+  if (look.rod) {
+    const out = Math.atan2(pe.ny || 0, pe.nx || 1) - facing;
+    const b = [0.2 + Math.cos(out) * S.rodM, 0.25 + Math.sin(out) * S.rodM];
+    tube(faces, W(0.2, 0.25, z1 + 0.2), W(b[0], b[1], z2 + 1.2), 0.03, look.rod);
+  }
+  blob(faces, W(0, 0, zh), hr, hr, hr, () => skin);
+  if (look.hat) {
+    blob(faces, W(0, 0, zh + 0.08 + hr * 0.5), hr * 1.6, hr * 0.12, hr * 1.6, () => look.hat.brim);
+    blob(faces, W(0, 0, zh + 0.16 + hr * 0.6), hr * 0.85, hr * 0.45, hr * 0.85, () => look.hat.crown);
+  } else {
+    const hair = look.hair || S.hair[Math.floor(hashHue(hue) * S.hair.length)];
+    blob(faces, W(-hr * 0.35, 0, zh + 0.06 + hr * 0.3), hr * 0.85, hr * 0.62, hr * 0.85, () => hair);
+  }
+}
+// el mismo pelo que el lienzo (`hash01(hue * 0.13 + 3.1)` en people3d.js), sin importar gfx.js
+function hashHue(hue) { const x = Math.sin((hue * 0.13 + 3.1) * 12.9898) * 43758.5453; return x - Math.floor(x); }
+
+// ── los árboles ──────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * Un árbol de la receta desde arriba: `t` es lo que entrega `flora.js → paintFlora` (especie, forma, `rPx`
+ * radio de copa, `hTop`/`hBase` metros, `lean` px, tintas del tronco). `faces` destino, `baseZ` su cota.
+ */
+export function treeMesh(faces, t, baseZ) {
+  const { sp, kind, P, x, y, hTop, hBase, seed, ppm } = t;
+  const R = Math.max(0.6, t.rPx / ppm), X = x / ppm, Z = y / ppm;
+  const lx = (t.lean?.dx || 0) / ppm, lz = (t.lean?.dy || 0) / ppm;
+  const missing = MATERIALS.centro.missing;
+  const canopy = sp.canopy && sp.canopy.length ? sp.canopy : [missing];
+  const trunkInk = t.inks?.lit || t.inks?.trunk || sp.trunk || missing;
+  const shade = (ny) => canopy[Math.max(0, Math.min(canopy.length - 1, Math.round((ny * 0.5 + 0.5) * (canopy.length - 1))))];
+  const trunkTop = kind === "palm" || kind === "fan" ? hTop * (P.trunkFrac ?? 0.9) : Math.max(hBase, hTop * 0.2);
+  const tw = Math.max(0.12, (P.trunkWM ?? 0.4) * 0.5 * (t.s || 1));
+  const at = (h) => { const f = hTop ? h / hTop : 0; return [X + lx * f, baseZ + h, Z + lz * f]; };
+  tube(faces, at(0), at(trunkTop), tw, trunkInk);
+  if (kind === "palm" || kind === "fan") {
+    // las frondas: hojas largas que salen de la corona y caen
+    const n = Math.round(pick(seed, 1, P.fronds || P.leaves || [8, 10]));
+    const top = at(trunkTop);
+    blob(faces, top, R * (P.heartR ?? 0.15), R * 0.12, R * (P.heartR ?? 0.15), () => canopy[0]);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + rand(seed, 10 + i) * 0.5;
+      const len = R * pick(seed, 30 + i, P.len || [0.82, 1.0]), w = R * (P.widthR?.[0] ?? 0.18);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const mid = [top[0] + ca * len * 0.55, top[1] + R * 0.12, top[2] + sa * len * 0.55];
+      const tip = [top[0] + ca * len, top[1] - R * 0.35, top[2] + sa * len];
+      const side = [-sa * w, 0, ca * w];
+      const ink = canopy[1 + (i % Math.max(1, canopy.length - 1))] || canopy[0];
+      faces.triangle(top, [mid[0] + side[0], mid[1], mid[2] + side[2]], [mid[0] - side[0], mid[1], mid[2] - side[2]], ink);
+      faces.triangle([mid[0] + side[0], mid[1], mid[2] + side[2]], tip, [mid[0] - side[0], mid[1], mid[2] - side[2]], ink);
+    }
+    return;
+  }
+  if (kind === "conifer" || kind === "pine") {
+    // pisos de cono, del más ancho abajo al más chico arriba
+    const rings = P.rings || P.tiers || 4, shrink = P.shrink ?? P.tierShrink ?? 0.62;
+    let r = R, h0 = Math.max(trunkTop * 0.6, hTop * 0.12);
+    const step = (hTop - h0) / rings;
+    for (let i = 0; i < rings; i++) {
+      const c = at(h0 + step * i), tip = at(h0 + step * (i + 1.6));
+      const sides = 8, ink = canopy[Math.min(canopy.length - 1, i)];
+      for (let k = 0; k < sides; k++) {
+        const a0 = k / sides * TAU, a1 = (k + 1) / sides * TAU;
+        faces.triangle([c[0] + Math.cos(a0) * r, c[1], c[2] + Math.sin(a0) * r], tip, [c[0] + Math.cos(a1) * r, c[1], c[2] + Math.sin(a1) * r], ink);
+        faces.triangle([c[0] + Math.cos(a1) * r, c[1], c[2] + Math.sin(a1) * r], [c[0], c[1] - r * 0.05, c[2]], [c[0] + Math.cos(a0) * r, c[1], c[2] + Math.sin(a0) * r], canopy[0]);
+      }
+      r *= shrink;
+    }
+    return;
+  }
+  if (kind === "bare") {
+    const n = Math.round(pick(seed, 1, P.limbs || [5, 7]));
+    const top = at(trunkTop);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + rand(seed, 20 + i);
+      const len = R * pick(seed, 40 + i, P.limbLen || [0.34, 0.44]) * 2;
+      tube(faces, top, [top[0] + Math.cos(a) * len, top[1] + len * 0.6, top[2] + Math.sin(a) * len], tw * 0.5, trunkInk);
+    }
+    return;
+  }
+  // frondosa: un núcleo y lóbulos alrededor, la copa de `hBase` a `hTop`
+  const cy = (hBase + hTop) / 2, ry = Math.max(0.8, (hTop - hBase) / 2);
+  const core = at(cy);
+  blob(faces, core, R * (P.coreR ?? 0.62), ry * 0.85, R * (P.coreR ?? 0.62), shade);
+  const lobes = Math.round(pick(seed, 1, P.lobes || [6, 8]));
+  for (let i = 0; i < lobes; i++) {
+    const a = i / lobes * TAU + rand(seed, 50 + i) * (P.jitter ?? 0.5);
+    const d = R * pick(seed, 60 + i, P.lobeDist || [0.42, 0.58]), lr = R * pick(seed, 70 + i, P.lobeR || [0.36, 0.5]);
+    const h = cy + (rand(seed, 80 + i) - 0.4) * ry * 0.8;
+    const o = at(h);
+    blob(faces, [o[0] + Math.cos(a) * d, o[1], o[2] + Math.sin(a) * d], lr, lr * 0.8, lr, shade);
+  }
+  const tops = Math.round(pick(seed, 2, P.topLobes || [4, 6]));
+  for (let i = 0; i < tops; i++) {
+    const a = i / tops * TAU + rand(seed, 90 + i);
+    const d = R * pick(seed, 100 + i, P.topDist || [0.14, 0.3]), lr = R * pick(seed, 110 + i, P.topR || [0.22, 0.32]);
+    const o = at(cy + ry * 0.55);
+    blob(faces, [o[0] + Math.cos(a) * d, o[1], o[2] + Math.sin(a) * d], lr, lr * 0.75, lr, (ny) => canopy[Math.min(canopy.length - 1, canopy.length - 1 - (ny < 0 ? 1 : 0))]);
+  }
+}
+
+// ── los faroles ──────────────────────────────────────────────────────────────────────────────────────────
+/** `lights.js → paintStanding` en malla: `l` es lo que entrega el sumidero. */
+export function lampMesh(faces, l, baseZ, ppm) {
+  const X = l.x / ppm, Z = l.y / ppm, HX = l.hx / ppm, HZ = l.hy / ppm;
+  const r = Math.max(0.06, l.postM / 2), H = l.heightM;
+  const foot = [X, baseZ + (l.baseM || 0), Z], top = [X, baseZ + H, Z], head = [HX, baseZ + H, HZ];
+  if (!(l.baseM > 0)) blob(faces, [X, baseZ + 0.15, Z], r * 2.2, 0.15, r * 2.2, () => l.post);
+  tube(faces, foot, top, r, l.post);
+  if (Math.hypot(HX - X, HZ - Z) > 0.05) tube(faces, top, head, r * 0.8, l.post);
+  const [hl, hw] = l.headM;
+  const ca = Math.cos(l.ang), sa = Math.sin(l.ang);
+  const W = (fu, fv, z) => [HX + fu * ca - fv * sa, baseZ + z, HZ + fu * sa + fv * ca];
+  boxW(faces, W, 0, 0, H - 0.18, H + 0.05, hw / 2, hl / 2, l.housing, l.housing);
+  boxW(faces, W, 0, 0, H - 0.22 - (l.lensDropM || 0) * 0.2, H - 0.18, hw * 0.42, hl * 0.46, l.core, l.core);
+}

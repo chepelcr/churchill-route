@@ -2,8 +2,26 @@ import {
   BufferGeometry, Color, Float32BufferAttribute, Mesh, ShapeUtils, Vector2,
 } from "three";
 import { PX_PER_M } from "../../domain/units.js";
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
 const colors = new Map();
+// una tinta del registro → un Color de three. `rgba(...)` pierde su alfa (three la ignora y avisa por cada una);
+// una tinta que falta sale con la de lo que falta (`centro.missing`, chillona a propósito), no rompe la malla
+function colorOf(ink) {
+  let color = colors.get(ink);
+  if (color) return color;
+  let css = typeof ink === "string" && ink ? ink : MATERIALS.centro.missing;
+  const m = /^rgba\(([^,]+),([^,]+),([^,]+),[^)]*\)$/.exec(css.replace(/\s+/g, ""));
+  if (m) css = `rgb(${m[1]},${m[2]},${m[3]})`;
+  try { color = new Color(css); } catch { color = new Color(MATERIALS.centro.missing); }
+  colors.set(ink, color);
+  return color;
+}
+// la FIRMA de lo armado: un hash barato de cada triángulo (al centímetro) y su tinta. Dos pasadas que arman
+// lo mismo dan la misma firma, y entonces la malla de la pasada anterior se reusa sin subir nada a la GPU
+const quant = (v) => Math.round(v * 100) | 0;
+const inkIds = new Map();
+const inkId = (ink) => { let id = inkIds.get(ink); if (id === undefined) { id = inkIds.size + 1; inkIds.set(ink, id); } return id; };
 
 export function surfacePoint(x, y, height) {
   return [x / PX_PER_M, height, y / PX_PER_M];
@@ -20,12 +38,12 @@ export class Faces {
   colors = [];
   normals = [];
 
+  sig = 0;
+
   triangle(a, b, c, ink) {
-    let color = colors.get(ink);
-    if (!color) {
-      color = new Color(ink);
-      colors.set(ink, color);
-    }
+    const color = colorOf(ink);
+    this.sig = (Math.imul(this.sig, 31) + (quant(a[0]) * 73856093 ^ quant(a[1]) * 19349663 ^ quant(a[2]) * 83492791
+      ^ quant(b[0]) * 2654435761 ^ quant(c[2]) * 40503 ^ inkId(ink))) | 0;
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;

@@ -1,0 +1,194 @@
+// EL RECOLECTOR — el sumidero 3D (`../sink3d.js`) del lado de three.js.
+//
+// Una pasada de recolección corre los pintores del lienzo con el sumidero puesto: cada cosa que se
+// levanta le llega aquí en metros y se vuelve malla. Lo que importa es no rehacer la escena entera en
+// cada cuadro, así que cada entrega lleva una CLAVE (dónde está y de qué tamaño) y una FIRMA (un hash de
+// los triángulos que armó, `geometry.js → Faces.sig`):
+//
+//   * lo QUIETO (un edificio, una banca, un árbol, un farol) se arma una vez y su malla se reusa mientras
+//     la firma no cambie — un aparejo nuevo pasa un cuadro en el búfer dinámico y, si el siguiente sale
+//     igual, se queda con malla propia;
+//   * lo que SE MUEVE (la gente, el tráfico, el jugador, la góndola que gira) cambia de clave o de firma
+//     cada cuadro y va al BÚFER DINÁMICO: una sola malla que se rellena en cada pasada;
+//   * lo que dejó de entregarse se esconde, y si no vuelve en un rato se libera.
+//
+// Los cuerpos (`queueBody`) se reconocen por su identidad: `bodyAt`/`buildingBody` ya los cachean.
+import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, Mesh } from "three";
+import { WORLD2D as W } from "../../world2d/index.js";
+import { tunnelBounds } from "../../game/municipalTunnel.js";
+import { Faces } from "./geometry.js";
+import { meshRig, nullRig } from "./rigMesh.js";
+import { addBody } from "./bodies.js";
+import { lampMesh, personMesh, treeMesh } from "./figures.js";
+
+const ppm = W.PX_PER_M;
+const KEEP_FRAMES = 240;   // lo que no se entrega en este tanto de cuadros se libera
+
+/**
+ * `materials`: { structures, veiled, veiledDepth } de `three/index.js`. Devuelve { group, sink, begin, end,
+ * stats } — `begin()`/`end()` encierran cada pasada de recolección.
+ */
+export function createCollector(materials) {
+  const group = new Group();
+  group.name = "recolector";
+  const statics = new Map();      // clave → { mesh, sig, seen, extra }
+  const candidates = new Map();   // clave → { sig, frame } (un aparejo visto una vez, esperando la segunda)
+  const bodies = new WeakMap();   // cuerpo → { mesh, depth, key }
+  const seenBodies = new Set();
+  const keyCount = new Map();
+  const pending = [];
+  let frame = 0, dyn = new Faces();
+  const dynMesh = new Mesh(new BufferGeometry(), materials.structures);
+  dynMesh.frustumCulled = false;
+  dynMesh.name = "dinámico";
+  group.add(dynMesh);
+  // EL JUGADOR VA APARTE (`mark("player")` desde el compositor): en primera persona su vehículo rodea la cámara
+  // y hay que poder esconderlo sin esconder el tráfico
+  let playerFaces = new Faces(), tag = null;
+  const playerMesh = new Mesh(new BufferGeometry(), materials.structures);
+  playerMesh.frustumCulled = false;
+  playerMesh.name = "jugador";
+  group.add(playerMesh);
+  const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };
+
+  const keyOf = (base) => { const n = keyCount.get(base) || 0; keyCount.set(base, n + 1); return n ? `${base}#${n}` : base; };
+  const append = (into, f) => {
+    if (!f.positions.length) return;
+    into.positions.push(...f.positions); into.colors.push(...f.colors); into.normals.push(...f.normals);
+  };
+  const dispose = (mesh) => { group.remove(mesh); mesh.geometry.dispose(); };
+  const freeze = (mesh) => { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); return mesh; };
+
+  // una pieza quieta o que se mueve: decide si va a malla propia o al búfer dinámico
+  function commit(key, faces, { stable = false } = {}) {
+    if (!faces.positions.length) return;
+    if (tag === "player") { append(playerFaces, faces); return; }
+    const it = statics.get(key);
+    if (it && it.sig === faces.sig) { it.seen = frame; it.mesh.visible = true; return; }
+    const cand = candidates.get(key);
+    if (stable || (cand && cand.sig === faces.sig && cand.frame === frame - 1)) {
+      if (it) dispose(it.mesh);
+      const mesh = freeze(faces.mesh(materials.structures));
+      group.add(mesh);
+      statics.set(key, { mesh, sig: faces.sig, seen: frame });
+      candidates.delete(key);
+      stats.built++;
+      return;
+    }
+    candidates.set(key, { sig: faces.sig, frame });
+    if (it) it.mesh.visible = false;
+    append(dyn, faces);
+  }
+
+  const sink = {
+    rig(x, y, rot, rigPpm, mode) {
+      if (mode !== "cam") return nullRig(x, y, rot, rigPpm);
+      const faces = new Faces();
+      const key = keyOf(`r${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(rot * 500)}`);
+      const job = { key, faces, done: false };
+      pending.push(job);
+      return meshRig(faces, x, y, rot, rigPpm, W.groundZAt(x, y), () => { if (!job.done) { job.done = true; commit(key, faces); } });
+    },
+    body(S, vars, veil) {
+      if (!S || !S.tiers) return;
+      seenBodies.add(S);
+      let it = bodies.get(S);
+      const want = veil ? "veil" : "plain";
+      if (!it || it.kind !== want || it.vars !== vars) {
+        if (it) { dispose(it.mesh); if (it.depth) dispose(it.depth); }
+        const faces = new Faces();
+        const municipal = S.x1 >= tunnelBounds.x0 && S.x0 <= tunnelBounds.x1 && S.y1 >= tunnelBounds.y0 && S.y0 <= tunnelBounds.y1;
+        addBody(faces, S, municipal, vars);
+        if (!faces.positions.length) { bodies.set(S, { kind: want, vars, mesh: new Mesh(), depth: null, seen: frame }); return; }
+        const mesh = freeze(faces.mesh(veil ? materials.veiled : materials.structures));
+        let depth = null;
+        if (veil) {
+          // el velo: primero la profundidad, después el color traslúcido (sólo la cara más cercana)
+          depth = freeze(new Mesh(mesh.geometry, materials.veiledDepth));
+          depth.renderOrder = 1; mesh.renderOrder = 2;
+          group.add(depth);
+        }
+        group.add(mesh);
+        it = { kind: want, vars, mesh, depth, seen: frame };
+        bodies.set(S, it);
+        stats.built++;
+      }
+      it.seen = frame;
+      it.mesh.visible = true;
+      if (it.depth) it.depth.visible = true;
+    },
+    person(pe, look, facing) {
+      personMesh(tag === "player" ? playerFaces : dyn, pe, look || {}, facing, W.groundZAt(pe.x, pe.y), ppm);
+    },
+    /** Lo que se entregue hasta el próximo `mark(null)` es del jugador. */
+    mark(t) {
+      if (t === "player") for (const job of pending) if (!job.done) { job.done = true; commit(job.key, job.faces); }
+      if (t === null && tag === "player") for (const job of pending) if (!job.done) { job.done = true; commit(job.key, job.faces); }
+      tag = t;
+    },
+    tree(t) {
+      const faces = new Faces();
+      treeMesh(faces, t, W.groundZAt(t.x, t.y));
+      commit(keyOf(`t${Math.round(t.x * 4)},${Math.round(t.y * 4)}`), faces, { stable: true });
+    },
+    lamp(l) {
+      const faces = new Faces();
+      lampMesh(faces, l, W.groundZAt(l.x, l.y), ppm);
+      commit(keyOf(`l${Math.round(l.x * 4)},${Math.round(l.y * 4)}`), faces, { stable: true });
+    },
+  };
+
+  const liveBodies = new Set();   // los cuerpos con malla, para esconder los que no se entregaron
+  function begin() {
+    frame++;
+    keyCount.clear();
+    pending.length = 0;
+    seenBodies.clear();
+    dyn = new Faces();
+    playerFaces = new Faces();
+    tag = null;
+  }
+  const upload = (mesh, f) => {
+    const g = new BufferGeometry();
+    if (f.positions.length) {
+      g.setAttribute("position", new Float32BufferAttribute(f.positions, 3).setUsage(DynamicDrawUsage));
+      g.setAttribute("normal", new Float32BufferAttribute(f.normals, 3).setUsage(DynamicDrawUsage));
+      g.setAttribute("color", new Float32BufferAttribute(f.colors, 3).setUsage(DynamicDrawUsage));
+    }
+    mesh.geometry.dispose();
+    mesh.geometry = g;
+  };
+  function end() {
+    // un aparejo que el pintor no vació con `flush()` se entrega igual
+    for (const job of pending) if (!job.done) { job.done = true; commit(job.key, job.faces); }
+    pending.length = 0;
+    for (const [key, it] of statics) {
+      if (it.seen === frame) continue;
+      it.mesh.visible = false;
+      if (frame - it.seen > KEEP_FRAMES) { dispose(it.mesh); statics.delete(key); }
+    }
+    for (const [key, c] of candidates) if (frame - c.frame > 2) candidates.delete(key);
+    // los cuerpos: visibles sólo si se entregaron en esta pasada
+    for (const S of seenBodies) liveBodies.add(S);
+    for (const S of liveBodies) {
+      const it = bodies.get(S);
+      if (!it) { liveBodies.delete(S); continue; }
+      const on = seenBodies.has(S);
+      it.mesh.visible = on;
+      if (it.depth) it.depth.visible = on;
+      if (!on && frame - it.seen > KEEP_FRAMES) {
+        dispose(it.mesh); if (it.depth) dispose(it.depth);
+        bodies.delete(S); liveBodies.delete(S);
+      }
+    }
+    // el búfer dinámico y el del jugador, de una vez
+    upload(dynMesh, dyn);
+    upload(playerMesh, playerFaces);
+    stats.statics = statics.size;
+    stats.bodies = liveBodies.size;
+    stats.dynamicTris = dyn.positions.length / 9;
+  }
+
+  const setPlayerVisible = (on) => { playerMesh.visible = !!on; };
+  return { group, sink, begin, end, stats, setPlayerVisible };
+}

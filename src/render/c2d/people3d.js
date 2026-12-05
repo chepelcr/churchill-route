@@ -52,7 +52,12 @@ function facingOf(pe) {
  * Una persona de pie en (pe.x, pe.y). `look`: lo que la hace SUYA —
  *   shirt [s, l] o body (color fijo), skin, raised (brazos arriba), wave (un brazo saluda),
  *   bag (bolso al costado), hat {brim, crown} (en vez del pelo), rod {ink} (caña hacia nx, ny),
- *   jump (cuánto brinca, en metros).
+ *   jump (cuánto brinca, en metros), hair (color fijo del pelo).
+ * Y lo de ADENTRO de un edificio (`interior.js`, la oficina que se ve por el velo del túnel):
+ *   baseM (el piso en que está, en metros), noShadow (bajo techo no hay sol), seat {zM, reachM, handZM}
+ *   (sentada: sin piernas a la vista —van bajo el escritorio— y las manos al teclado, que golpean con `ph`),
+ *   phone (una mano a la oreja), carry (la tinta de unos papeles que lleva enfrente, con las dos manos).
+ * Sin nada de eso, la persona de siempre: ni un número cambia.
  */
 export function paintPerson3d(pe, look = {}) {
   const ppm = PX_PER_M, S = P3, k = Number(pe.scale || 1);
@@ -64,7 +69,8 @@ export function paintPerson3d(pe, look = {}) {
   const ph = pe.ph || 0;
   const jump = look.jump ? Math.abs(Math.sin(ph * S.jumpRate)) * look.jump : Math.abs(Math.sin(ph)) * S.bobM;
   // el tope de la perspectiva se reparte sobre la estatura: la persona entera se encoge igual
-  const top = S.topM * k;
+  const floorZ = look.baseM || 0, seat = look.seat;
+  const top = S.topM * k + floorZ;
   const raw = parallaxOffset(state.cam, x, y, top, ppm, UNCAPPED);
   const len = Math.hypot(raw.dx, raw.dy), cap = PAR.maxOffsetPx || 0;
   const q = (cap > 0 && len > cap ? cap / len : 1) / top;
@@ -89,25 +95,45 @@ export function paintPerson3d(pe, look = {}) {
   const line = (p0, p1, wM, ink) => { ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, wM * ppm); ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); };
 
   const [lw, ld, lh] = S.legsM.map((v) => v * k), [tw, td, th] = S.torsoM.map((v) => v * k);
-  const hr = S.headM * k, z1 = jump + lh, z2 = z1 + th, zh = z2 + hr * 0.9;
+  const hr = S.headM * k, z1 = floorZ + (seat ? seat.zM * k : jump + lh), z2 = z1 + th, zh = z2 + hr * 0.9;
 
   // la sombra: de los pies hacia donde la tira el sol, del largo de su estatura
-  const sh = sunShadow(top);
-  if (sh.alpha > 0) {
+  const sh = look.noShadow ? null : sunShadow(top);
+  if (sh && sh.alpha > 0) {
     ctx.save(); ctx.globalAlpha = sh.alpha;
     line([x, y], [x + sh.dx, y + sh.dy], S.shadowWM * k, look.shadow || WALKER.shadow);
     ctx.restore();
   }
-  box(rect(lw, ld), jump, z1, S.pants, S.pantsSide);
-  if (look.bag) box(rect(S.bagM[0] * k, S.bagM[1] * k, 0, (tw / 2 + S.bagM[0] / 2) * k), jump + lh * 0.45, z1 + th * 0.2, look.bag, look.bag);
+  if (!seat) box(rect(lw, ld), floorZ + jump, z1, S.pants, S.pantsSide);
+  if (look.bag) box(rect(S.bagM[0] * k, S.bagM[1] * k, 0, (tw / 2 + S.bagM[0] / 2) * k), floorZ + jump + lh * 0.45, z1 + th * 0.2, look.bag, look.bag);
   box(rect(tw, td), z1, z2, shirt, shirtSide);
   const arm = (side, up) => {
     const sp = at(0, side * tw / 2, z2 - 0.05), hp = at(up ? 0.1 : 0.15, side * (tw / 2 + (up ? 0.25 : 0.05)), up ? z2 + S.raiseM : z1 + 0.1);
     line(sp, hp, S.armM * k, skin);
     ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(hp[0], hp[1], Math.max(0.6, S.armM * k * 0.8 * ppm), 0, TAU); ctx.fill();
   };
+  // una mano llevada a un punto (adelante `fu`, al costado `fv`, a la altura `z`) desde su hombro
+  const reach = (side, fu, fv, z) => {
+    const sp = at(0, side * tw / 2, z2 - 0.05), hp = at(fu, fv, z);
+    line(sp, hp, S.armM * k, skin);
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(hp[0], hp[1], Math.max(0.6, S.armM * k * 0.8 * ppm), 0, TAU); ctx.fill();
+  };
   if (look.raised) { arm(-1, true); arm(1, true); }
   else if (look.wave) arm(1, Math.sin(ph * 3) > -0.2);
+  if (seat) {
+    // tecleando: las dos manos al teclado, una arriba cuando la otra abajo
+    const tap = Math.sin(ph) * 0.06 * k, fu = seat.reachM * k, z = floorZ + seat.handZM * k;
+    reach(-1, fu + tap, -tw * 0.22, z);
+    reach(1, fu - tap, tw * 0.22, z);
+  }
+  if (look.carry) {
+    // los papeles enfrente, a la altura del pecho, con las dos manos
+    const fu = td / 2 + 0.28 * k, zc = z1 + th * 0.45;
+    box(rect(0.5 * k, 0.62 * k, fu), zc, zc + 0.06 * k, look.carry, look.carry);
+    reach(-1, fu - 0.05 * k, -0.24 * k, zc);
+    reach(1, fu - 0.05 * k, 0.24 * k, zc);
+  }
+  if (look.phone) reach(1, 0.12 * k, hr * 0.95, zh);
   if (look.rod) {
     const base = at(0.2, 0.25, z1 + 0.2), out = Math.atan2(pe.ny || 0, pe.nx || 1);
     const tip = [base[0] + Math.cos(out) * S.rodM * ppm, base[1] + Math.sin(out) * S.rodM * ppm];
@@ -116,7 +142,7 @@ export function paintPerson3d(pe, look = {}) {
   }
   disc(0, 0, zh, hr, skin);
   if (look.hat) { disc(0, 0, zh + 0.08, hr * 1.6, look.hat.brim); disc(0, 0, zh + 0.16, hr * 0.85, look.hat.crown); }
-  else disc(-hr * 0.35, 0, zh + 0.06, hr * 0.78, S.hair[Math.floor(hash01(hue * 0.13 + 3.1) * S.hair.length)]);
+  else disc(-hr * 0.35, 0, zh + 0.06, hr * 0.78, look.hair || S.hair[Math.floor(hash01(hue * 0.13 + 3.1) * S.hair.length)]);
 }
 
 /**

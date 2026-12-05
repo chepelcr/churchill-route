@@ -21,7 +21,7 @@
 // Las tintas son llaves de `materials.json → centro.inks` (la paleta de todos
 // los cuerpos); una llave `$x` la pone quien encola (el color de cada quiosco).
 import { WORLD2D as W } from "../../world2d/index.js";
-import { ctx, hash01, label, mixColor } from "./gfx.js";
+import { ctx, hash01, label, lastT, mixColor, withCanvasContext } from "./gfx.js";
 import { sunShadow } from "./shadows.js";
 import { facingEdges, parallaxOffset } from "./depth.js";
 import { buildBody } from "./bodyGeometry.js";
@@ -614,8 +614,20 @@ function paintStructure(S, ppm, pill = null) {
 // ───────────────────────────── la cola ─────────────────────────────
 const queue = [];
 
-/** Encola un cuerpo ya armado. `vars`: sus tintas `$x`. `pill`: {text, fg, bg} sobre su techo. */
-export function queueBody(S, vars = null, pill = null, over = false) { queue.push({ S, vars, pill, over }); remember(S); }
+/** Encola un cuerpo ya armado. `vars`: sus tintas `$x`. `pill`: {text, fg, bg} sobre su techo.
+ *  `veil` ({alpha, inside}): el cuerpo va ENCIMA del carro, entero en un lienzo propio que se compone con
+ *  `alpha` — traslúcido, no transparente —, y antes se pinta `inside()`, lo que se ve adentro por el velo
+ *  (`tunnelVeil.js`; implica `over`). */
+export function queueBody(S, vars = null, pill = null, over = false, veil = null) {
+  queue.push({ S, vars, pill, over: over || !!veil, veil }); remember(S);
+}
+
+/** Pinta un cuerpo YA, con su perspectiva y sin sombra: lo de adentro de un edificio velado (`interior.js`). */
+export function paintBodyNow(S, vars = null) {
+  VARS = vars;
+  paintStructure(S, W.PX_PER_M);
+  VARS = null;
+}
 
 // LO QUE SE LEVANTA, RECORDADO PARA LOS ÁRBOLES. Los cuerpos de receta —la Catedral, el Mercado, la
 // UTN, lo del centro cívico— no viven en los tiles: se arman y se encolan cada cuadro. Un árbol que se
@@ -703,22 +715,86 @@ export function flushBodies() {
   queue.length = 0;
 }
 
+// EL VELO: un cuerpo entero en su propio lienzo, compuesto con un alfa. Pintado cara por cara con
+// `globalAlpha`, cada pared se vería a través del techo —un esqueleto de rayos X, no un edificio
+// traslúcido—; en su lienzo se tapa a sí mismo como siempre y lo que se vela es el conjunto. El lienzo es
+// del tamaño del de juego pero sólo se limpia y se compone la caja del cuerpo en pantalla.
+let veilCanvas = null;
+function paintVeiled(q, alpha, ppm) {
+  const g = ctx, S = q.S;
+  if (!(alpha < 0.999) || typeof document === "undefined" || !g.canvas) {
+    VARS = q.vars; paintStructure(S, ppm, q.pill); VARS = null;
+    return;
+  }
+  const m = g.getTransform(), cam = state.cam;
+  // la caja del cuerpo en el mundo, crecida por lo más que puede correrse su tapa (sin tope: peor caso)
+  let lean = 0;
+  for (const [x, y] of [[S.x0, S.y0], [S.x1, S.y0], [S.x1, S.y1], [S.x0, S.y1]]) {
+    lean = Math.max(lean, Math.hypot(x - cam.x, y - cam.y) * S.zMax / PAR.cameraHeightM);
+  }
+  const pad = Math.min(lean, 400) + 4;
+  let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+  for (const [x, y] of [[S.x0 - pad, S.y0 - pad], [S.x1 + pad, S.y0 - pad], [S.x1 + pad, S.y1 + pad], [S.x0 - pad, S.y1 + pad]]) {
+    const c = m.transformPoint({ x, y });
+    bx0 = Math.min(bx0, c.x); by0 = Math.min(by0, c.y); bx1 = Math.max(bx1, c.x); by1 = Math.max(by1, c.y);
+  }
+  const W0 = g.canvas.width, H0 = g.canvas.height;
+  const x0 = Math.max(0, Math.floor(bx0)), y0 = Math.max(0, Math.floor(by0));
+  const x1 = Math.min(W0, Math.ceil(bx1)), y1 = Math.min(H0, Math.ceil(by1));
+  if (x1 <= x0 || y1 <= y0) return;
+  if (!veilCanvas) veilCanvas = document.createElement("canvas");
+  if (veilCanvas.width !== W0 || veilCanvas.height !== H0) { veilCanvas.width = W0; veilCanvas.height = H0; }
+  const lg = veilCanvas.getContext("2d");
+  lg.setTransform(1, 0, 0, 1, 0, 0);
+  lg.clearRect(x0, y0, x1 - x0, y1 - y0);
+  lg.save();
+  lg.beginPath(); lg.rect(x0, y0, x1 - x0, y1 - y0); lg.clip();
+  lg.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+  lg.lineJoin = "round";
+  VARS = q.vars;
+  withCanvasContext(lg, () => paintStructure(S, ppm, q.pill));
+  VARS = null;
+  lg.restore();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha;
+  g.drawImage(veilCanvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+  g.restore();
+}
+
+// LOS TOLDOS SE DESVANECEN, NO SALTAN: cuánto está el carro bajo cada uno, por cuerpo, caminando hacia 0 o 1
+// en `overUnderFadeS` segundos. Con el reloj del render (`lastT`, ms), no con el del sim: en pausa, quieto.
+const underLevel = new WeakMap();
+let underT = null;
+const easeIn = (k) => k * k * (3 - 2 * k);
+
 /** Pinta lo que va encima del carro (ver `queueBody(…, over)`). */
 export function flushOverBodies() {
   if (!overQueue.length && !overTop.length) return;
   const ppm = W.PX_PER_M;
   ctx.lineJoin = "round";
+  const dt = underT === null ? 0 : Math.max(0, Math.min(0.1, (lastT - underT) / 1000));
+  underT = lastT;
+  const step = M.overUnderFadeS > 0 ? dt / M.overUnderFadeS : 1;
   // CON EL CARRO DEBAJO, EL TOLDO SE VUELVE TRANSLÚCIDO: el jugador tiene que verse recogiendo
   const p = state.p, pad = M.overUnderPadPx;
   for (const q of overQueue) {
     if (q.other) { q.S.paint(ppm); continue; }
+    // EL VELO (`tunnelVeil.js`): primero lo de adentro, después el edificio entero encima, traslúcido
+    if (q.veil) {
+      if (q.veil.inside) q.veil.inside();
+      paintVeiled(q, q.veil.alpha, ppm);
+      continue;
+    }
     VARS = q.vars;
     // `noFade`: un cuerpo del tamaño de un estadio no se vuelve translúcido entero porque el carro esté
     // en algún lugar de su caja — eso es para un toldo de quiosco, bajo el que el carro recoge
     const under = !q.S.noFade && p && p.x > q.S.x0 - pad && p.x < q.S.x1 + pad && p.y > q.S.y0 - pad && p.y < q.S.y1 + pad;
-    if (under) { ctx.save(); ctx.globalAlpha = M.overUnderAlpha; }
-    paintStructure(q.S, ppm, under ? null : q.pill);
-    if (under) { ctx.restore(); if (q.pill) { const S = q.S; label(S.x, S.y0 - (q.pill.size || 10), q.pill.text, q.pill.fg, q.pill.bg, q.pill.size || 10); } }
+    const was = underLevel.get(q.S) || 0;
+    const k = under ? Math.min(1, was + step) : Math.max(0, was - step);
+    underLevel.set(q.S, k);
+    const fade = k > 0;
+    if (fade) { ctx.save(); ctx.globalAlpha = 1 - easeIn(k) * (1 - M.overUnderAlpha); }
+    paintStructure(q.S, ppm, fade ? null : q.pill);
+    if (fade) { ctx.restore(); if (q.pill) { const S = q.S; label(S.x, S.y0 - (q.pill.size || 10), q.pill.text, q.pill.fg, q.pill.bg, q.pill.size || 10); } }
   }
   VARS = null;
   overQueue.length = 0;

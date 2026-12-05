@@ -18,6 +18,9 @@ import { drawParada, paintProp, propParts } from "./props.js";
 import { shadowInk, sunShadow } from "./shadows.js";
 import { centroOwnsLandmark } from "./centro.js";
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
+import { lotBodyPose } from "./bodyGeometry.js";
+import { interiorPainter } from "./interior.js";
+import { veilAlpha, veilLevel, veilParcelId } from "../tunnelVeil.js";
 import { queueStadium3d, stadiumTowerSpots } from "./stadium3d.js";
 import { countryCloth, flagSpec, paintClothSprite, queueFlag } from "./flag3d.js";
 import { drawGate3d } from "./furniture3d.js";
@@ -368,19 +371,22 @@ function drawParcels(view) {
     if (own && PROPS.bodies[own.body]) {
       // `placeM`: el cuerpo puede ir corrido del centro del lote, en metros de su marco — la UTN llena su
       // CUADRA, y el lote del campus es un rectángulo inscrito más chico y corrido
-      const F = parcelFrame(P), spec = PROPS.bodies[own.body], [du, dv] = spec.placeM || [0, 0];
-      const ppm = W.PX_PER_M, c = Math.cos(F.ang), s = Math.sin(F.ang);
-      const bx = F.cx + (du * c - dv * s) * ppm, by = F.cy + (du * s + dv * c) * ppm;
-      const ang = F.ang + (spec.turnDeg || 0) * Math.PI / 180;
+      const spec = PROPS.bodies[own.body], ppm = W.PX_PER_M;
+      const pose = lotBodyPose(parcelFrame(P), spec, ppm), bx = pose.x, by = pose.y, ang = pose.ang;
+      // EL VELO (`tunnelVeil.js`): con el carro bajo el edificio por su túnel, el edificio va ENCIMA del carro,
+      // traslúcido, y antes se pinta lo de adentro (`interior.js`). Con el carro afuera, el cuerpo de siempre
+      const veil = P.id === veilParcelId && veilLevel() > 0
+        ? { alpha: veilAlpha(), inside: interiorPainter(own.body, pose) } : null;
       queueBody(bodyAt(spec, bx, by, ang, P.id), own.inks || null,
-        own.pill ? { text: own.pill, fg: PARCELS.labelFg, bg: U.tone || PARCELS.defaultTone } : null);
+        own.pill ? { text: own.pill, fg: PARCELS.labelFg, bg: U.tone || PARCELS.defaultTone } : null, false, veil);
       // `parts`: UN LUGAR DE MUCHOS EDIFICIOS VA EN PIEZAS. Dentro de un cuerpo los bloques se ordenan sólo por su
       // altura, y en ángulo un pabellón alto se pintaba encima del pasillo bajo que tiene delante (la Clínica). Cada
       // pieza —un edificio, un tramo de pasillo, un tramo de muro— entra a la cola por su cuenta y la cola las
       // ordena de lejos a cerca de la cámara, como a dos edificios cualesquiera
       if (spec.parts) {
         if (!spec._parts) spec._parts = spec.parts.map((tiers) => ({ tiers, perspective: spec.perspective, anchor: "centroid" }));
-        spec._parts.forEach((ps, i) => queueBody(bodyAt(ps, bx, by, ang, `${P.id}:p${i}`), own.inks || null));
+        spec._parts.forEach((ps, i) => queueBody(bodyAt(ps, bx, by, ang, `${P.id}:p${i}`), own.inks || null, null, false,
+          veil && { alpha: veil.alpha }));
       }
       // LO BAJO Y LO VERDE DEL LOTE: `low` es un cuerpo aparte de menos de un metro (las maceteras), que
       // la cola pinta antes que todo; `trees` se siembran EN la cola, ordenados con el edificio por la
@@ -392,7 +398,7 @@ function drawParcels(view) {
       // patio—, un cuerpo aparte que la cola pinta después del jugador y vuelve translúcido cuando el carro
       // pasa debajo (`flushOverBodies`). En el cuerpo de siempre el carro salía pintado ENCIMA de la marquesina
       if (spec.overhead) queueBody(bodyAt(spec._overhead || (spec._overhead = { tiers: spec.overhead, perspective: spec.perspective }), bx, by, ang, `${P.id}:overhead`), own.inks || null, null, true);
-      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const ca = pose.ca, sa = pose.sa;
       for (const tr of spec.trees || []) {
         const [tu, tv] = tr.atM, x = bx + (tu * ca - tv * sa) * ppm, y = by + (tu * sa + tv * ca) * ppm;
         queueBodyLike({ x, y, paint: () => paintTree({ x, y, k: tr.k, s: tr.s }) });

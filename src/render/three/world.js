@@ -1,5 +1,5 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { Group } from "three";
+import { Group, Mesh } from "three";
 import { nearOpenRamp, tunnelPoints } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { addBody, addMapBuilding, addParcelBodies, inTile } from "./bodies.js";
@@ -49,7 +49,7 @@ function plant(faces, x, y, s, palm) {
 export function buildTile(tile, materials) {
   const group = new Group();
   group.add(buildTerrain(tile, materials.ground, surveyedPools));
-  const figures = new Faces(), wet = new Faces(), plants = [...tile.trees, ...tile.mangroves];
+  const figures = new Faces(), wet = new Faces(), veiled = new Faces(), plants = [...tile.trees, ...tile.mangroves];
   for (const b of tile.buildings) {
     const x = (b.aabb.x0 + b.aabb.x1) / 2, y = (b.aabb.y0 + b.aabb.y1) / 2;
     if (inTile(tile, x, y)) addMapBuilding(figures, b, x, y);
@@ -59,13 +59,20 @@ export function buildTile(tile, materials) {
     for (const s of place.structures) if (inTile(tile, s.x, s.y)) addBody(figures, s);
     for (const s of place.shrubs || []) if (inTile(tile, s.x, s.y)) plant(figures, s.x, s.y, Math.max(0.1, s.r / 19), false);
   }
-  addParcelBodies(figures, tile, plants);
+  addParcelBodies(figures, tile, plants, veiled);
   for (const p of plants) if (!nearOpenRamp(p.x, p.y, 2.3)) plant(figures, p.x, p.y, p.s || 0.95, false);
   for (const p of tile.palms) if (!nearOpenRamp(p.x, p.y, 1.6)) plant(figures, p.x, p.y, p.s || 1, true);
   if (tunnelPoints.length && inTile(tile, ...tunnelPoints[0])) addTunnel(figures);
   for (const p of surveyedPools) if (inTile(tile, p.pts[0], p.pts[1])) addPool(figures, wet, p);
   if (figures.positions.length) group.add(figures.mesh(materials.structures));
   if (wet.positions.length) group.add(wet.mesh(materials.water));
+  if (veiled.positions.length) {
+    // EL VELO EN 3D: primero sólo la profundidad, después el color traslúcido que pasa sólo donde está la cara más
+    // cercana — sin la primera pasada, cada pared se veía a través del techo, rayos X y no un edificio traslúcido
+    const depth = veiled.mesh(materials.veiledDepth), color = new Mesh(depth.geometry, materials.veiled);
+    depth.renderOrder = 1; color.renderOrder = 2;
+    group.add(depth, color);
+  }
   return group;
 }
 

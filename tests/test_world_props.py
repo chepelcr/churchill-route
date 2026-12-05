@@ -439,3 +439,129 @@ class WorldPropTests(unittest.TestCase):
             if rec.get("prop"):
                 self.assertIsInstance(rec.get("fit"), (int, float),
                                       f"{use} has a prop and no `fit`")
+
+
+INTERIOR_JS = os.path.join(ROOT, "src", "render", "c2d", "interior.js")
+MATERIALS = os.path.join(ROOT, "src", "assets", "materials.json")
+
+
+def _inside(poly, x, y):
+    c = False
+    for i in range(len(poly)):
+        (xi, yi), (xj, yj) = poly[i], poly[i - 1]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            c = not c
+    return c
+
+
+def _edge(poly, x, y):
+    import math
+    d = float("inf")
+    for i in range(len(poly)):
+        (ax, ay), (bx, by) = poly[i - 1], poly[i]
+        vx, vy = bx - ax, by - ay
+        L = vx * vx + vy * vy or 1
+        t = max(0.0, min(1.0, ((x - ax) * vx + (y - ay) * vy) / L))
+        d = min(d, math.hypot(x - ax - t * vx, y - ay - t * vy))
+    return d
+
+
+def _corners(t, base, face):
+    """Las esquinas de un bloque de mobiliario en el marco del cuerpo (como `bodyGeometry.footprint`)."""
+    import math
+    c, s = math.cos(math.radians(face)), math.sin(math.radians(face))
+    du, dv = t.get("at", [0, 0])
+    tr = math.radians(t.get("rotDeg", 0))
+    if "box" in t:
+        w, d = t["box"]
+        loc = [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)]
+    elif "disc" in t:
+        r = t["disc"]
+        loc = [(r * math.cos(k * math.pi / 4), r * math.sin(k * math.pi / 4)) for k in range(8)]
+    else:
+        loc = t["poly"]
+    out = []
+    for x, y in loc:
+        lx = du + x * math.cos(tr) - y * math.sin(tr)
+        ly = dv + x * math.sin(tr) + y * math.cos(tr)
+        out.append((base[0] + lx * c - ly * s, base[1] + lx * s + ly * c))
+    return out
+
+
+class InteriorTests(unittest.TestCase):
+    """LO DE ADENTRO DE UN EDIFICIO VELADO (`interiors`, `c2d/interior.js`).
+
+    Lo que se ve por la Municipalidad traslúcida cuando el carro pasa por su túnel.
+    Tres cosas lo rompen sin avisar: una pose que el pintor no conoce (la persona
+    se queda de pie, quieta, donde debía teclear), una tinta que no existe (sale
+    `missing`, magenta) y algo parado fuera de las paredes —por el velo se vería
+    flotando sobre el césped—."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(PROPS, encoding="utf-8") as fh:
+            cls.props = json.load(fh)
+        with open(MATERIALS, encoding="utf-8") as fh:
+            cls.materials = json.load(fh)
+        with open(INTERIOR_JS, encoding="utf-8") as fh:
+            cls.painter = fh.read()
+        cls.interiors = {k: v for k, v in cls.props.get("interiors", {}).items() if not k.startswith("_")}
+
+    def test_there_is_an_interior_and_it_names_a_body(self):
+        self.assertIn("municipalidad", self.interiors)
+        for name in self.interiors:
+            self.assertIn(name, self.props["bodies"], f"interiors.{name}: no hay cuerpo con ese nombre")
+
+    def test_every_pose_is_a_verb_the_painter_implements(self):
+        from churchill.world.enums import InteriorPose
+        poses = {p.value for p in InteriorPose}
+        for member in InteriorPose:
+            self.assertIn(f"INTERIOR_POSE.{member.name}", self.painter,
+                          f"la pose «{member.value}» está en el vocabulario y `interior.js` no la pinta")
+        for name, I in self.interiors.items():
+            for i, s in enumerate(I["staff"]):
+                self.assertIn(s["pose"], poses, f"interiors.{name}.staff[{i}]: pose «{s['pose']}» desconocida")
+                if s["pose"] == InteriorPose.CAMINA:
+                    self.assertGreaterEqual(len(s.get("pathM") or []), 2, f"interiors.{name}.staff[{i}] camina sin camino")
+                    self.assertGreater(s.get("speedM", 0), 0, f"interiors.{name}.staff[{i}] camina sin velocidad")
+
+    def test_every_ink_exists(self):
+        inks = self.materials["centro"]["inks"]
+        for name, I in self.interiors.items():
+            tiers = [t for kit in I.get("kits", {}).values() for t in kit]
+            tiers += [f for f in I["furniture"] if "kit" not in f]
+            for t in tiers:
+                for key in ("wall", "cap"):
+                    self.assertIn(t[key], inks, f"interiors.{name}: tinta «{t[key]}» sin color")
+            for s in I["staff"]:
+                if "carry" in s.get("look", {}):
+                    self.assertIn(s["look"]["carry"], inks, f"interiors.{name}: «{s['look']['carry']}» sin color")
+            for f in I["furniture"]:
+                if "kit" in f:
+                    self.assertIn(f["kit"], I["kits"], f"interiors.{name}: no hay juego «{f['kit']}»")
+
+    def test_everything_stands_inside_its_walls(self):
+        """Mobiliario y gente adentro de las paredes del piso en que están, con aire contra la pared."""
+        for name, I in self.interiors.items():
+            body, floor = self.props["bodies"][name], I["floorM"]
+            walls = [t["poly"] for t in body["tiers"]
+                     if "poly" in t and "z" in t and t["z"][0] <= floor + 1e-6 < t["z"][1]]
+            self.assertTrue(walls, f"interiors.{name}: ningún bloque de {name} tiene piso a {floor} m")
+
+            def clearance(x, y):
+                return max([_edge(w, x, y) for w in walls if _inside(w, x, y)] or [-1])
+            for f in I["furniture"]:
+                tiers = I["kits"][f["kit"]] if "kit" in f else [f]
+                for t in tiers:
+                    for x, y in _corners(t, f.get("atM", (0, 0)), f.get("faceDeg", 0)):
+                        self.assertGreater(clearance(x, y), 0.2, f"interiors.{name}: un mueble sale de la pared en ({x:.2f}, {y:.2f})")
+            for s in I["staff"]:
+                for x, y in s.get("pathM") or [s["atM"]]:
+                    self.assertGreater(clearance(x, y), 0.8, f"interiors.{name}: alguien está pegado o fuera de la pared en ({x}, {y})")
+
+    def test_the_veil_is_translucent_not_transparent(self):
+        V = self.materials["tunnelVeil"]
+        self.assertTrue(0.2 <= V["alpha"] < 1, "el velo deja al edificio entre traslúcido y macizo, nunca transparente")
+        self.assertGreater(V["rampM"], 0)
+        self.assertGreater(V["fadeS"], 0.2, "el cambio tiene que ser suave, no de un cuadro al otro")
+        self.assertGreater(self.materials["centro"]["overUnderFadeS"], 0)

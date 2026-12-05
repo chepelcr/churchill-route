@@ -31,7 +31,7 @@ import { drawLandmark, drawLote, drawParcels } from "./c2d/landmarks.js";
 import { drawAttractions, drawFeriaNightEffects } from "./c2d/attractions.js";
 import { drawPuntaGates, drawPuntaNight } from "./c2d/punta.js";
 import { drawCentroStructures } from "./c2d/centro.js";
-import { drawMunicipalTunnel } from "./c2d/municipalTunnel.js";
+import { drawMunicipalTunnel, drawTunnelUnderside } from "./c2d/municipalTunnel.js";
 import { beginFloraBatch, endFloraBatch } from "./c2d/flora.js";
 import { flushOverBodies } from "./c2d/bodies.js";
 import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
@@ -266,10 +266,9 @@ function render(t, sharedCamera = null) { // t en SEGUNDOS (ver src/game/index.j
   // Nunca tapa lo que está delante, porque un cuerpo sólo se corre alejándose de la cámara.
   drawCentroStructures(view);   // el tanque, el Palacio, la Catedral y lo demás que se levanta
   split("eCentro");
-  if (state.inMunicipalTunnel) {
-    drawMunicipalTunnel(view, false);
-    drawMunicipalTunnel(view, true);
-  }
+  // EL TÚNEL BAJO LA MUNICIPALIDAD, por el velo: sólo con el carro DEBAJO del edificio, sólo dentro de su
+  // huella y antes del carro; el edificio traslúcido y su oficina van encima (`flushOverBodies`)
+  drawTunnelUnderside(view);
   // Arcade collectable coins on the streets
   if (!state.attract && state.arcadeCoins && state.arcadeCoins.length) {
     for (const c of state.arcadeCoins) {

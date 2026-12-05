@@ -126,6 +126,20 @@ function capTextOf(C, base, rot, F) {
   return { ...C, x: r1(p[0]), y: r1(p[1]), ang: +ang.toFixed(4), ppm: Math.hypot(q[0] - p[0], q[1] - p[1]) };
 }
 
+/**
+ * DÓNDE SE PARA EL CUERPO DE UN LOTE (`world-props.json → parcels.byId`): en el centro del lote, corrido
+ * `placeM` metros en su marco y girado `turnDeg` más que él. `F` es el marco del lote ({cx, cy, ang}); devuelve
+ * el punto, el ángulo y `at` (metros del cuerpo → px de mundo). Lo piden el lienzo (`landmarks.js →
+ * drawParcels`), la capa 3D (`three/bodies.js`) y el velo del túnel (`tunnelVeil.js`): escrito tres veces, el
+ * velo miraría la huella de un edificio que no es el que se pinta.
+ */
+export function lotBodyPose(F, spec, ppm) {
+  const [du, dv] = spec.placeM || [0, 0], c = Math.cos(F.ang), s = Math.sin(F.ang);
+  const x = F.cx + (du * c - dv * s) * ppm, y = F.cy + (du * s + dv * c) * ppm;
+  const ang = F.ang + (spec.turnDeg || 0) * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
+  return { x, y, ang, ca, sa, at: ([u, v]) => [x + (u * ca - v * sa) * ppm, y + (u * sa + v * ca) * ppm] };
+}
+
 export function buildBody(spec, base, rot, F) {
   const ppm = F.ppm;
   const flat = (uv) => uv.flatMap((p) => F.at(p).map(r1));

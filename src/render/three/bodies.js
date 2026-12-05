@@ -2,7 +2,7 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import PROPS from "../../assets/world-props.json" with { type: "json" };
 import { tunnelDriveAt, tunnelFloor, tunnelSpec } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
-import { buildBody } from "../c2d/bodyGeometry.js";
+import { buildBody, lotBodyPose } from "../c2d/bodyGeometry.js";
 import { polygonPoints, surfacePoint } from "./geometry.js";
 
 const inks = MATERIALS.centro.inks;
@@ -120,21 +120,22 @@ export function inTile(tile, x, y) {
   return x >= tile.x && y >= tile.y && x < tile.x + W.TILE_PX && y < tile.y + W.TILE_PX;
 }
 
-export function addParcelBodies(mesh, tile, plants) {
+// `veiled`: la malla aparte del cuerpo que se VELA cuando el carro pasa por el túnel de abajo (`tunnelVeil.js`):
+// su material lleva la opacidad del velo; lo bajo del lote (maceteras, la parada) se queda con los demás
+export function addParcelBodies(mesh, tile, plants, veiled = null) {
   for (const P of W.PARCELS) {
     const spec = PROPS.bodies[PROPS.parcels.byId[P.id]?.body];
     if (!spec || !inTile(tile, P.cx, P.cy)) continue;
-    const ang = P.ang + (spec.turnDeg || 0) * Math.PI / 180;
-    const [du, dv] = spec.placeM || [0, 0];
-    const ppm = W.PX_PER_M, c = Math.cos(ang), s = Math.sin(ang);
-    const x = P.cx + (du * Math.cos(P.ang) - dv * Math.sin(P.ang)) * ppm;
-    const y = P.cy + (du * Math.sin(P.ang) + dv * Math.cos(P.ang)) * ppm;
-    const at = ([u, v]) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm];
-    const tiers = [...(spec.tiers || []), ...(spec.parts || []).flat(),
-      ...(spec.low || []), ...(spec.under || []), ...(spec.overhead || [])];
-    addBody(mesh, buildBody({ ...spec, tiers }, [0, 0], 0, { ppm, ang, at }), P.id === tunnelSpec.parcel);
+    const ppm = W.PX_PER_M, pose = lotBodyPose({ cx: P.cx, cy: P.cy, ang: P.ang }, spec, ppm);
+    const frame = { ppm, ang: pose.ang, at: pose.at }, municipal = P.id === tunnelSpec.parcel;
+    const main = [...(spec.tiers || []), ...(spec.parts || []).flat()];
+    const rest = [...(spec.low || []), ...(spec.under || []), ...(spec.overhead || [])];
+    if (municipal && veiled) {
+      addBody(veiled, buildBody({ ...spec, tiers: main }, [0, 0], 0, frame), true);
+      if (rest.length) addBody(mesh, buildBody({ ...spec, tiers: rest }, [0, 0], 0, frame), true);
+    } else addBody(mesh, buildBody({ ...spec, tiers: [...main, ...rest] }, [0, 0], 0, frame), municipal);
     for (const tree of spec.trees || []) {
-      const [tx, ty] = at(tree.atM);
+      const [tx, ty] = pose.at(tree.atM);
       plants.push({ ...tree, x: tx, y: ty });
     }
   }

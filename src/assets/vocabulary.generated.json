@@ -271,6 +271,12 @@
       "route",
       "stationary"
     ],
+    "INTERIOR_POSE": [
+      "sentado",
+      "de-pie",
+      "camina",
+      "telefono"
+    ],
     "HOST_KIND": [
       "cuadra",
       "parcel",

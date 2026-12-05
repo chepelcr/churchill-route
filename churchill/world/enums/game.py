@@ -209,6 +209,23 @@ class EsteroEncounterKind(StrEnum):
     BANCO = "banco"
 
 
+class InteriorPose(StrEnum):
+    """What a person INSIDE a building is doing — the office of the Municipalidad,
+    seen through the building when the car drives under it by its tunnel and the
+    building turns translucent (`src/render/tunnelVeil.js`).
+
+    `world-props.json → interiors.<body>.staff[].pose` chooses among these and
+    `src/render/c2d/interior.js` implements each one: `sentado` types at a desk
+    (hands on the keyboard, beating with the clock), `de-pie` stands turning a
+    little (with `wave`, it is the one speaking at the Concejo), `telefono` has a
+    hand at the ear, and `camina` goes back and forth along its `pathM`. Nobody
+    is simulated: no physics reads them, so a pose is drawing, not movement."""
+    SENTADO = "sentado"
+    DE_PIE = "de-pie"
+    CAMINA = "camina"
+    TELEFONO = "telefono"
+
+
 class NpcMovement(StrEnum):
     """How a person GETS ABOUT — the algorithm `physics.js` advances them with.
 

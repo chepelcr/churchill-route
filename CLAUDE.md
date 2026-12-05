@@ -64,6 +64,8 @@ The procedure is three steps and it is not optional:
 | **un tramo del corredor Pacífico–Puntarenas** | `src/content/railway/levels/*.json` — el perfil lo escribe `tools/gen_railway_profile.py` |
 | **el Parque Mora y Cañas y la manzana de la Catedral** — su piso, sus bocas, el tanque, el Palacio, la Catedral, una banca | `content/world/centro.json` (METROS, en el marco de cada cuadra) → `pnpm world:centro`; tintas en `materials.json` → `centro`; pintor `c2d/centro.js` |
 | **un edificio histórico que OSM no tiene, o que tiene sin parcela** — la Bomba y Repuestos ACON, el Antiguo Matadero (su salón y su recinto), la Municipalidad, la Clínica San Rafael con el CEN-CINAI: su lote, lo manejable, sus bocas, **un portón que se abre solo** (`gates` → `world-props.json → gates.<tipo>`, `src/game/gates.js`), un camino interno de OSM que sale de la calzada (`dropRoads`), la parcela de OSM que reemplaza | `content/world/historic.json` (METROS desde el borde de adentro de las dos aceras de su esquina, o de una sola calle con `side: null` + `cornerLL`; `dropParcels`) → `pnpm world:historic` (`tools/emit_historic.py`; preview `pnpm preview:historic`); su cuerpo lo escribe `tools/gen_<id>_body.py` desde `tools/<id>_trace.json` → `world-props.json → bodies.<id>`; **apoyado en OSM** (huellas por id, aérea registrada, cámara de Street View): `tools/historic_osm.py` |
+| **lo de ADENTRO de un edificio que se vuelve traslúcido** — la oficina de la Municipalidad que se ve cuando el carro pasa por su túnel: el Concejo, los escritorios, la Alcaldía, el archivo y su gente | `src/assets/world-props.json` → `interiors.<cuerpo>` (METROS del marco del cuerpo sobre su losa `floorM`; `kits` de bloques, `furniture`, `staff`); qué sabe hacer la gente es el vocabulario `InteriorPose` (`churchill/world/enums/game.py` → `pnpm vocabulary`); tintas `materials.json → centro.inks.of*`; pintor `c2d/interior.js` sobre `people3d.js → paintPerson3d` (`baseM`, `seat`, `phone`, `carry`) |
+| **el velo de la Municipalidad** — cuánto se deja ver el edificio con el carro debajo, desde cuándo y qué tan rápido | `src/assets/materials.json` → `tunnelVeil` (`alpha`, `rampM`, `fadeS`, `standM`, `floor`); lo mide `src/render/tunnelVeil.js`, lo pintan `c2d/bodies.js → flushOverBodies`, `c2d/municipalTunnel.js → drawTunnelUnderside` y `three/` |
 | **algo que se levanta «como los edificios nuevos» sin venir del mundo** — la Capitanía, un quiosco, los cañones, **la UTN** | `src/assets/world-props.json` → `bodies` (bloques en METROS; tintas `$x` las pone el hito en `landmarks[*].inks`; `faces` cambia pared/bandas/ventanas por arista); una PARCELA que es ella misma lo nombra por su id en `parcels.byId` (la UTN: `tools/gen_utn_body.py` escribe su receta); pintor `c2d/bodies.js`, geometría `c2d/bodyGeometry.js` (la misma que emite el centro cívico) |
 | **las graderías de un estadio en 3D** — qué es cada lado (gradería que vuela sobre la calle, tribuna techada), sus pilotes, sus torres de luz | `src/assets/world-props.json` → `stadiums3d.<id del hito>`; pintor `c2d/stadium3d.js`, sobre las gradas que el mundo estampa (`lm.stands.quads`) |
 | **the ground of one manzana or one parcel** | `content/world/blocks.json` → `manzanas` (BY GEO) / `parcels` (by id) |
@@ -131,10 +133,10 @@ stopped being one.
   clean. `sunVector()` sweeps in the same breath, which is what makes it read as
   a real regression. **LAS SMOKES QUE IMPORTAN MÓDULOS FUENTE VAN CONTRA UN SERVIDOR FRESCO**, en
   otro puerto (`pnpm dev --port 8736 --strictPort`), nunca contra un `:8734` que
-  lleve un ciclo de edición encima. Son **ocho** y se reconocen porque hacen
+  lleve un ciclo de edición encima. Son **nueve** y se reconocen porque hacen
   `import("/src/…")`: `smoke:sky`, `smoke:shadows`, `smoke:sceneshadows`,
-  `smoke:standshadow`, `smoke:feria`, `smoke:grade`, `smoke:relief` y
-  `smoke:clouds`. Las de producción
+  `smoke:standshadow`, `smoke:feria`, `smoke:grade`, `smoke:relief`,
+  `smoke:clouds` y `smoke:tunnelveil`. Las de producción
   (`smoke`, `boat`, `crossing`, `theme`, `sponsor`, `night`) toman
   `vite preview` y no les afecta.
 
@@ -2076,6 +2078,31 @@ corrida anterior antes de estampar. Corre AL FINAL de `world:build`, después de
   cerrado choca como una pared, y se dibuja exagerado porque desde arriba una lámina real es una raya.
   Una boca en la calle de atrás (`edge`) también lleva portón (el de Avenida 2), y el emit quita el poste
   que quede en una boca. `pnpm smoke:gate` contra `vite preview`, con el carro a lo largo de la boca: atravesado no cabe.
+
+**EL VELO DE LA MUNICIPALIDAD: TRASLÚCIDO, NO TRANSPARENTE, Y SÓLO CON EL CARRO DEBAJO**
+(`src/render/tunnelVeil.js`, `materials.json → tunnelVeil`; `pnpm smoke:tunnelveil` contra un servidor FRESCO).
+El túnel corre bajo el edificio y el lienzo pinta al carro después de los cuerpos, así que sin nada iría
+manejando sobre el techo. Lo que había era un CORTE: apenas `state.inMunicipalTunnel` —que ya es verdad en la
+rampa— se repintaba el túnel entero encima del edificio y el edificio desaparecía de golpe donde pasa el túnel,
+antes de estar debajo. Ahora:
+
+* **el velo empieza cuando la trompa entra bajo la huella** (lo que se levanta `standM` o más), crece con lo
+  que el carro se mete (`rampM`) y nunca va más rápido que `fadeS`; el edificio se compone con un alfa que no
+  baja de `alpha`. Entra y sale igual, y al salir vuelve a ser macizo;
+* **la profundidad se mide contra la UNIÓN de la huella**, un campo de distancias rasterizado una vez. Medida
+  bloque por bloque, en cada junta (el cuerpo principal con el tramo del sur, ése con el escalón del suroeste)
+  caía a cero con el carro todavía bajo techo, y el velo se iba y volvía: lo cazó la prueba en el sentido
+  sur→oeste;
+* **el edificio velado se pinta ENTERO en su propio lienzo y se compone con alfa** (`bodies.js → paintVeiled`).
+  Cara por cara con `globalAlpha`, cada pared se ve a través del techo: un esqueleto de rayos X, no un edificio
+  traslúcido. En la cámara de grabación es lo mismo con una pasada previa de profundidad;
+* **debajo del velo va lo que hay bajo el edificio, recortado a su huella** (`drawTunnelUnderside`: el piso
+  `floor`, las rampas y el túnel cubierto) y, encima del carro, **la oficina de arriba con su gente**
+  (`interiors.municipalidad`, `c2d/interior.js`): treinta y una personas tecleando, hablando en el Concejo, al
+  teléfono, llevando papeles. Se pintan ANTES del edificio y dentro del velo, así que se ven semitransparentes
+  sin alfa propio. El pasillo de la oficina abierta queda libre a propósito: corre encima del túnel y por ahí
+  se ve pasar el carro. Nadie está simulado; todo sale del reloj del render y del índice de cada uno;
+* **los toldos de los quioscos también se desvanecen** (`centro.overUnderFadeS`) en vez de saltar al alfa.
 
 ## EL TREN AL PUERTO — el segundo juego dentro del juego
 

@@ -21,7 +21,7 @@ from .features import (
     RoadClass, SignKind, Weather,
 )
 from .game import (
-    CoinType, CrossingOutcome, EsteroEncounterKind, GameMode, NpcMovement,
+    CoinType, CrossingOutcome, EsteroEncounterKind, GameMode, InteriorPose, NpcMovement,
     RendererBackend, StageKind, UIScreen, VehicleKind, VehicleMedium,
 )
 from .surface import CLASS_NAMES, Surface, SurfaceName
@@ -29,7 +29,7 @@ from .surface import CLASS_NAMES, Surface, SurfaceName
 __all__ = [
     "CLASS_NAMES", "COURT_SPORTS", "CoinType", "CrossingOutcome",
     "EditorOperation", "EsteroEncounterKind", "FieldSport", "GameMode",
-    "GeometryKind", "GreenType", "HostKind", "IslandKind", "LandmarkType",
+    "GeometryKind", "GreenType", "HostKind", "InteriorPose", "IslandKind", "LandmarkType",
     "BlockLayout", "LineEnd", "NpcMovement", "ParcelUse", "PathSurface", "PierStyle",
     "RENDER_RANK", "RendererBackend", "RoadClass", "SignKind", "StageKind",
     "Surface", "SurfaceName", "TRAFFIC_MAIN", "UIScreen", "VehicleKind",

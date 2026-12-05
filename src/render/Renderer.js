@@ -25,6 +25,7 @@ import {
   setupCanvas as c2dSetup, render as c2dRender, setPixiLandmarks, paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./canvas2d.js";
 import { beginCameraFrame } from "./camera.js";
+import { updateTunnelVeil } from "./tunnelVeil.js";
 
 const PIXI_LM = (() => {
   try {
@@ -78,6 +79,9 @@ export function render(tSeconds) {
   const prof = typeof window !== "undefined" ? window.__prof : null;
   const started = prof ? performance.now() : 0;
   const camera = beginCameraFrame();
+  // el velo de la Municipalidad, UNA vez por cuadro y antes de los dos pintores: lo leen el lienzo y la cámara
+  // de grabación, y con la grabación encima el lienzo ni se pinta
+  updateTunnelVeil(tSeconds);
   let opacity = 1;
   if (captureAllowed && perspective) {
     const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));

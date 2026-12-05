@@ -308,6 +308,14 @@ export const NPC_MOVEMENT = Object.freeze({
 });
 export const NPC_MOVEMENT_VALUES = Object.freeze(["rail", "bounded-random", "route", "stationary"]);
 
+export const INTERIOR_POSE = Object.freeze({
+  SENTADO: "sentado",
+  DE_PIE: "de-pie",
+  CAMINA: "camina",
+  TELEFONO: "telefono",
+});
+export const INTERIOR_POSE_VALUES = Object.freeze(["sentado", "de-pie", "camina", "telefono"]);
+
 export const HOST_KIND = Object.freeze({
   CUADRA: "cuadra",
   PARCEL: "parcel",

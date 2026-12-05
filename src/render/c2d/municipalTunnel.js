@@ -4,6 +4,7 @@ import {
   tunnelBounds, tunnelPortals, tunnelTerrainOpen,
 } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
+import { veilFloorInk, veilGround, veilLevel } from "../tunnelVeil.js";
 import { ctx, mixColor } from "./gfx.js";
 
 const PALETTE = MATERIALS.tunnel2d;
@@ -80,4 +81,29 @@ export function drawMunicipalTunnel(view, inside) {
     strip(a, b, -half - 2, -half + 0.3, PALETTE.portalStripe);
     strip(a, b, half - 0.3, half + 2, PALETTE.portalStripe);
   }
+}
+
+/**
+ * EL TÚNEL VISTO POR EL VELO (`tunnelVeil.js`): con el carro DEBAJO de la Municipalidad, lo que hay bajo el
+ * edificio —su piso, las rampas y el túnel cubierto— se pinta DENTRO de su huella y antes del carro; el
+ * edificio traslúcido va encima (`bodies.js → flushOverBodies`). Recortado a la huella, nada de esto puede
+ * asomar fuera del edificio; y con el carro afuera no se pinta: antes se repintaba el túnel entero encima del
+ * edificio apenas el carro tocaba la rampa, y el edificio desaparecía de golpe donde pasa el túnel.
+ */
+export function drawTunnelUnderside(view) {
+  if (!(veilLevel() > 0)) return;
+  const ground = veilGround();
+  if (!ground.length) return;
+  ctx.save();
+  ctx.beginPath();
+  for (const pts of ground) {
+    ctx.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  }
+  ctx.clip();
+  ctx.fillStyle = veilFloorInk;
+  ctx.fill();
+  drawMunicipalTunnel(view, false);
+  drawMunicipalTunnel(view, true);
+  ctx.restore();
 }

@@ -9,6 +9,7 @@ import { nightLevel, stormLevel } from "../../game/daynight.js";
 import { surfacePoint } from "./geometry.js";
 import { buildTile, disposeTile } from "./world.js";
 import { vehicleScene } from "./vehicles.js";
+import { veilAlpha } from "../tunnelVeil.js";
 
 const PALETTE = MATERIALS.captureLighting;
 
@@ -37,6 +38,9 @@ export function setupPerspective(canvas) {
     ground: new MeshLambertMaterial({ color: PALETTE.white, alphaTest: 0.52, side: DoubleSide }),
     structures: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
     water: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.72 }),
+    // la Municipalidad, que se vela con el carro debajo (`tunnelVeil.js`): la misma opacidad que en el lienzo
+    veiled: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 1, depthWrite: false }),
+    veiledDepth: new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }),
   };
   const vehicles = vehicleScene(materials.structures);
   scene.add(vehicles.group);
@@ -114,6 +118,7 @@ export function setupPerspective(canvas) {
     scene.fog.color.copy(skyColor);
     sky.intensity = mix(2.3, 0.95, Math.max(nightLevel(), stormLevel() / 2));
     sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(1.6, 0.12, Math.max(nightLevel(), stormLevel()));
+    materials.veiled.opacity = veilAlpha();
     vehicles.renderVehicles(amount, shot?.eye);
     layer.style.visibility = "visible";
     renderer.render(scene, camera);

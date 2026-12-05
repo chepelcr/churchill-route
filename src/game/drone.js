@@ -121,6 +121,10 @@ export function autopilot(d, plan, t, groundAt = () => 0, targets = {}, K = DRON
     const dx = L[0] - d.x, dy = L[1] - d.y, dz = L[2] - d.z, flat = Math.hypot(dx, dy);
     if (flat > 0.05) yaw = Math.atan2(dy, dx);
     pitch = Math.atan2(dz, Math.max(0.05, flat));
+    // `pitchMinDeg` del tramo: el gimbal no baja de ahí. Siguiendo algo que pasa por debajo, la cámara PANEA
+    // en vez de clavar la vista en el piso — es lo que haría quien vuela
+    const pts = plan.points, k = here.k, floor = pts[Math.min(pts.length - 1, k + 1)]?.pitchMinDeg ?? pts[k]?.pitchMinDeg;
+    if (floor != null) pitch = Math.max(pitch, floor * Math.PI / 180);
   }
   return { velocity, yaw, pitch };
 }

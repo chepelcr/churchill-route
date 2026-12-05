@@ -13,6 +13,7 @@ import { collectAround } from "./collect.js";
 import { createGroundDetail } from "./ground.js";
 import { veilAlpha } from "../tunnelVeil.js";
 import { sunDirection3, sunlight } from "../sun.js";
+import EFFECTS from "../../assets/effects.json" with { type: "json" };
 
 const PALETTE = MATERIALS.captureLighting;
 
@@ -167,6 +168,9 @@ export function setupPerspective(canvas) {
     if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats };
     // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve
     collector.setPlayerVisible(!state.attract && (!!shot?.eye || amount < 0.91));
+    // en cámara libre, el vehículo a una proporción más real (`view3d.cameras.drone.vehicleScale`)
+    const free = shot?.eye && !shot.world && !shot.game ? (shot.free ?? 1) : 0;
+    collector.setPlayerScale(mix(1, EFFECTS.view3d.cameras.drone.vehicleScale, free), surfacePoint(state.p.x, state.p.y, state.zM ?? 0));
     layer.style.visibility = "visible";
     renderer.render(scene, camera);
     return true;

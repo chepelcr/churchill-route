@@ -21,6 +21,7 @@ import { drawCentro, drawCentroStreetside } from "./centro.js";
 import { drawFeriaDeck } from "./attractions.js";
 import { paintRelief } from "./relief.js";
 import { paintSkyCover } from "./skycover.js";
+import { sink3d } from "../sink3d.js";
 import { drawStreetLabels2D, medianPairs, paintRoads, paintTileMedians, paintTileRails } from "./streets.js";
 import { drawPiers, paintBuilding, paintBuildingsInView } from "./structures.js";
 
@@ -70,7 +71,10 @@ function drawWorld2D(view, t) {
   // el asfalto es plano cuando el cerro no lo es; y sombrear DESPUÉS de los
   // edificios les pasaría la ladera por la fachada, que ya tienen su propia
   // sombra solar.
-  paintRelief(ctx, view);
+  // con el sumidero 3D puesto el suelo se pinta como TEXTURA de la escena 3D: ni relieve, ni rótulos de calle, ni
+  // sombra de nubes horneados en él (la escena tiene su propia luz, y una nube quieta en el piso no es una nube)
+  const texture = !!sink3d();
+  if (!texture) paintRelief(ctx, view);
   phase("worldStreets");
   // LOS EDIFICIOS, DE LEJOS A CERCA. Se pintaban en orden de TILE, que daba
   // igual mientras eran rellenos planos — pero con pared, una que se extiende
@@ -111,12 +115,12 @@ function drawWorld2D(view, t) {
   // luz lo abre el compositor de noche (`nightlights.js`); esto es la lámpara.
   endFloraBatch();
   drawStreetLamps(view);
-  drawStreetLabels2D(roads, view);
+  if (!texture) drawStreetLabels2D(roads, view);
   // LA SOMBRA DE LAS NUBES, al final del pase del mundo: una nube tapa el suelo,
   // los techos y los árboles por igual, y es eso lo que la hace leerse como algo
   // que está ENTRE el sol y el pueblo. No alcanza al carro ni al HUD a propósito
   // — el jugador tiene que poder verse siempre.
-  paintSkyCover(ctx, view, t, textureScale());
+  if (!texture) paintSkyCover(ctx, view, t, textureScale());
   phase("worldFlora");
 }
 

@@ -192,5 +192,10 @@ export function createCollector(materials) {
   }
 
   const setPlayerVisible = (on) => { playerMesh.visible = !!on; };
-  return { group, sink, begin, end, stats, setPlayerVisible };
+  // el vehículo del jugador escalado `k` alrededor de su punto `P` (metros de three): v' = P + k·(v − P)
+  const setPlayerScale = (k, P) => {
+    playerMesh.scale.setScalar(k);
+    playerMesh.position.set(P[0] * (1 - k), P[1] * (1 - k), P[2] * (1 - k));
+  };
+  return { group, sink, begin, end, stats, setPlayerVisible, setPlayerScale };
 }

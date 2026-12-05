@@ -133,6 +133,8 @@ export function updateCameras(ctx) {
     pose = {
       eye: lerp3(A.eye, B.eye, e), aim: lerp3(A.aim, B.aim, e),
       up: lerp3(A.up, B.up, e), fovDeg: lerp(A.fovDeg, B.fovDeg, e),
+      // cuánto de «cámara libre» tiene la pose (0 = la del juego): con eso se achica el vehículo de a poco
+      free: T.fromGame ? e : T.toGame ? 1 - e : 1,
     };
     if (T.fromGame) blend = smooth(Math.min(1, k / T.crossfade));
     if (T.toGame) blend = Math.min(blend, 1 - smooth(Math.max(0, (k - (1 - T.crossfade)) / T.crossfade)));

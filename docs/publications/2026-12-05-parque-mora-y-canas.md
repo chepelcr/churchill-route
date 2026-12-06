@@ -25,7 +25,7 @@ La moto llega por Avenida 1, entra al parque y la cámara despega en 3D: pasa ju
   (rama `ccr-0c515e92-vcvcph` de chepelcr/churchill-trailer): montaje en Remotion (`src/index.jsx`), coreografía
   de la moto y plan de vuelo del dron (`captura/`), música, y las tomas y el MP4 terminado partidos en
   `publicaciones/entregables/`.
-- **Revisión del juego grabada**: `7c55bb9a02b73d50e30f65bfd39efe9baa7ba9ec` (anotada en `juego.json` del proyecto).
+- **Revisión del juego grabada**: `2388ca78cd88c1145113f35969dc8ca3cde22207` (anotada en `juego.json` del proyecto).
 - **Cómo se hizo**: la moto sigue una ruta por calle y adoquín del parque, comprobada contra la superficie del
   juego; la cámara es el dron del juego (`src/game/drone.js`) con su piloto automático, que despega desde la pose
   equivalente a la vista del juego y vuelve a ella; la escena 3D sale de los mismos pintores del lienzo

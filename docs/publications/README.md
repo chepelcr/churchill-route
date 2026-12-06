@@ -14,7 +14,7 @@ separaron el 2026-08-17, porque son dos cosas distintas:
 
 | archivo | estado | de qué habla |
 |---|---|---|
-| `2026-12-05-parque-mora-y-canas.md` | 📝 preparada, sin publicar | reel del Parque Mora y Cañas: de la vista del juego al dron en 3D, en una sola toma |
+| `2026-12-05-parque-mora-y-canas.md` | 📝 preparada, sin publicar | reel del Parque Mora y Cañas: todo en 3D, de la vista de arriba del juego al dron y de vuelta, en una sola toma |
 | `2026-11-29-clinica-y-municipalidad.md` | 📝 preparada, sin publicar | reel de la Municipalidad y la Clínica San Rafael, grabado en el juego |
 | `2026-11-12-las-playitas.md` | 📝 preparada, sin publicar | afiche y brochure con tres versiones de Las Playitas |
 | `2026-07-24-puntarenas-real.md` | ✅ **PUBLICADA** | 1160 negocios reales con nombre, 308 huellas reales |

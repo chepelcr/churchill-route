@@ -86,12 +86,12 @@ The procedure is three steps and it is not optional:
 | **cómo se ve un puesto según lo que vende** | `src/assets/world-props.json` → `landmarks["kiosk:<product>"]` |
 | **how a shadow answers the sun; how tall a building is** — y **cuánto sol hay para tirarla** (de noche, ninguna) | `src/assets/effects.json` → `sunShadow` (`phaseLight`) / `buildingHeight` |
 | **el relieve del terreno y la sombra de las nubes** | `src/assets/effects.json` → `terrainShadow` / `skyCover` (verbos: `c2d/relief.js`, `c2d/skycover.js`) |
-| what a vehicle DOES: wake, shadow, turn wind, **headlights** | `src/assets/effects.json` |
+| what a vehicle DOES: wake, shadow, turn wind, **headlights**, **la inclinación de una moto en la curva** (`bank`: se acuesta y gira el manubrio — las cajas con `steer` de `body3d`) | `src/assets/effects.json` → `vehicle` (el cálculo, `systemShapes.js → vehicleBank`; el aparejo lo aplica con `makeRig → roll`) |
 | landmarks, signs, parcel props, scenes | `src/assets/world-props.json` — una señal de poste con placa (ALTO, CEDA, VELOCIDAD, UNA VÍA, NO HAY PASO, PARADA, NO ESTACIONAR) es `signs.<tipo>.stand3d.plate` (`face` = su dibujo); la zebra, `signs.crossing.zebra`; DÓNDE va cada una lo decide el builder (`service/signs.py`, `finish.settle_altos`) |
 | the world's palettes: estero, malecón, structures, streets, weather, piers | `src/assets/materials.json` |
 | the HUD, the minimap, the crossing card, the tide bar | `src/assets/hud.json` |
 | trees and wood mixes | `src/assets/flora.json` |
-| **cómo se ve un árbol desde ARRIBA** — lóbulos, palma en estrella, ramas peladas; **en 3D**: tronco, a qué altura va cada capa de la copa, raíces del mangle, inclinación de la palmera, su sombra desde el pie | `src/assets/effects.json` → `flora25.topdown` (`kinds.*.trunkFrac/trunkWM/layerH/layerMaxR`, `byForm.*.roots`; trazos: `c2d/floraTop.js`, pinhole y sol: `c2d/flora.js → paintFlora`); los árboles de acera se apagan en `flora.json` → `roadside`. Hoja: `pnpm shot:trees3d` |
+| **cómo se ve un árbol desde ARRIBA** — lóbulos, palma en estrella, ramas peladas; **en 3D**: tronco, a qué altura va cada capa de la copa, raíces del mangle, inclinación de la palmera, su sombra desde el pie; **la sombrilla del guanacaste en la vista 3D** (`byForm.guanacaste_umbrella.umbrella3d`) | `src/assets/effects.json` → `flora25.topdown` (`kinds.*.trunkFrac/trunkWM/layerH/layerMaxR`, `byForm.*.roots`; trazos: `c2d/floraTop.js`, pinhole y sol: `c2d/flora.js → paintFlora`); los árboles de acera se apagan en `flora.json` → `roadside`. Hoja: `pnpm shot:trees3d` |
 | the feria's rides and its defaults | `src/render/c2d/feriaAssets.json` (verbs: `c2d/feriaShapes.js`); **su vista 2.5D**: `$view3d`, y por pieza `liftM`/`baseM`; lo que se MUEVE en 3D (rueda, martillo, barco, tómbola, casa del terror, escenario del DJ, carrito chocón) es una `view3d.form` con sus medidas y tintas, armada por `c2d/feriaRigs.js` sobre el aparejo `c2d/rig3d.js`; las guirnaldas cuelgan con `materials.json → feria.lighting` (`hangM`, `sagM`) |
 | spawn rates, buses, tides, the day cycle | `src/content/simulation.json` |
 | unlocks, the tutorial, **the MVP gate** | `src/content/progression.json` |
@@ -2159,6 +2159,15 @@ antes de estar debajo. Ahora:
   —el mismo polígono de siempre— y una esfera en 3D, donde el disco horizontal no se veía de costado.
 * **LAS ASTAS** del parque (`c2d/centro.js → paintPole`) se arman con el aparejo cuando hay sumidero: pintadas a mano en
   el lienzo de recolección, en 3D no salían.
+* **UN ÁRBOL EN 3D NO ES UNA BOLA SOBRE UN PALO** (`three/figures.js → treeMesh`). El icosaedro de las copas no llega a
+  su radio en vertical (sus vértices de arriba y de abajo quedan a 0,85), así que una copa medida «de `hBase` a
+  `hTop`» flotaba casi dos metros sobre el tronco. Hoy el tronco de una frondosa sube hasta el centro de la copa, la
+  copa baja hasta la horqueta con una falda de lóbulos y ramas, y lo que tiene que tocar algo se mide con esa
+  constante. Las formas peladas (indio desnudo, seco) llevan sus racimos de hojas como en el lienzo —sin ellos eran
+  un palo vacío—, y el guanacaste es una sombrilla (`umbrella3d`: tronco corto y grueso, copa ancha y aplanada).
+* **LA MOTO SE ACUESTA EN LA CURVA** (`effects.json → vehicle.bank`): el aparejo entero gira alrededor de la línea de las
+  ruedas (`makeRig → roll`, también en `three/rigMesh.js`) y las cajas con `steer` giran con el manubrio, las manos del
+  chofer incluidas. Con `roll` en 0 el aparejo es el de antes: la hoja del tráfico sale idéntica.
 * **Las sombras de sol en 3D** salen del mismo rayo y la misma fuerza que las del lienzo (`sun.js →
   sunDirection3`, `sunlight()`); de noche no hay.
 

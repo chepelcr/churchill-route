@@ -54,6 +54,9 @@ PAINTERS = {
     "wake": (SYSTEM_SHAPES, "export function paintWake(", "\n}"),
     "shadow": (SYSTEM_SHAPES, "export function paintVehicleShadow(", "\n}"),
     "heel": (SYSTEM_SHAPES, "export function applyVehicleHeel(", "\n}"),
+    # La inclinación de una moto o una bici no pinta: da dos ángulos que el
+    # aparejo aplica (`rig3d.makeRig → roll`, las cajas con `steer`).
+    "bank": (SYSTEM_SHAPES, "export function vehicleBank(", "\n}"),
     "speedLines": (SYSTEM_SHAPES, "export function paintSpeedLines(", "\n}"),
     # Los faros son DOS pintores porque los usan tres cosas distintas: el
     # jugador por la vía de efectos, y el tráfico y las lanchas llamando
@@ -167,6 +170,18 @@ class RegistryTests(unittest.TestCase):
                 self.assertIn(v["medium"], media,
                               f"'{key}' is a {v['medium']} vehicle carrying '{eid}', "
                               f"which is for {media}")
+
+    def test_a_part_that_steers_belongs_to_a_vehicle_that_banks(self):
+        """`steer` en una caja de `body3d` sólo se mueve si el vehículo lleva `bank`: en otro sería un dato
+        que no hace nada. Y una moto que se acuesta sin nada que gire con el manubrio se ve rígida."""
+        for key, v in self.veh.items():
+            steers = [b for b in (v.get("body3d") or []) if b.get("steer")]
+            banks = "bank" in (v.get("effects") or {})
+            if steers:
+                self.assertTrue(banks, f"'{key}' tiene piezas con `steer` y no lleva el efecto `bank`")
+            if banks:
+                self.assertTrue(steers, f"'{key}' se acuesta en la curva pero nada gira con su manubrio")
+                self.assertEqual(v.get("kind"), "bike", f"'{key}': sólo una de dos ruedas se acuesta en la curva")
 
     def test_every_vehicle_has_a_shadow(self):
         # Not decoration: without one a vehicle floats with nothing under it,

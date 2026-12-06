@@ -25,8 +25,8 @@ function boxW(faces, W, cu, cv, z0, z1, hw, hd, top, side) {
   faces.quad(lo[3], lo[2], lo[1], lo[0], side);
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; faces.quad(lo[i], lo[j], hi[j], hi[i], side); }
 }
-function tube(faces, a, b, r, ink) {
-  // un tramo con grosor entre dos puntos de three (prisma cuadrado)
+function tube(faces, a, b, r, ink, r1 = r) {
+  // un tramo con grosor entre dos puntos de three (prisma cuadrado): `r` al pie, `r1` arriba (un tronco se afina)
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d);
   if (L < 1e-4) return;
   const t = d.map((x) => x / L);
@@ -35,11 +35,12 @@ function tube(faces, a, b, r, ink) {
   const sl = Math.hypot(...s); s = s.map((x) => x / sl * r);
   const u = [t[1] * s[2] - t[2] * s[1], t[2] * s[0] - t[0] * s[2], t[0] * s[1] - t[1] * s[0]];
   const ul = Math.hypot(...u) || 1, up = u.map((x) => x / ul * r);
-  const corner = (p, i, j) => [p[0] + s[0] * i + up[0] * j, p[1] + s[1] * i + up[1] * j, p[2] + s[2] * i + up[2] * j];
+  const k1 = r1 / r;
+  const corner = (p, i, j, k = 1) => [p[0] + (s[0] * i + up[0] * j) * k, p[1] + (s[1] * i + up[1] * j) * k, p[2] + (s[2] * i + up[2] * j) * k];
   const ring = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
   for (let k = 0; k < 4; k++) {
     const [i0, j0] = ring[k], [i1, j1] = ring[(k + 1) % 4];
-    faces.quad(corner(a, i0, j0), corner(a, i1, j1), corner(b, i1, j1), corner(b, i0, j0), ink);
+    faces.quad(corner(a, i0, j0), corner(a, i1, j1), corner(b, i1, j1, k1), corner(b, i0, j0, k1), ink);
   }
 }
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -128,10 +129,15 @@ export function treeMesh(faces, t, baseZ) {
   const trunkInk = t.inks?.lit || t.inks?.trunk || sp.trunk || missing;
   const shade = (ny) => canopy[Math.max(0, Math.min(canopy.length - 1, Math.round((ny * 0.5 + 0.5) * (canopy.length - 1))))];
   const trunkTop = kind === "palm" || kind === "fan" ? hTop * (P.trunkFrac ?? 0.9) : Math.max(hBase, hTop * 0.2);
-  const tw = Math.max(0.12, (P.trunkWM ?? 0.4) * 0.5 * (t.s || 1));
+  const tw = Math.max(0.12, (P.trunkWM ?? 0.4) * 0.5 * (t.s || 1)), taper = P.trunkTaper ?? 0.75;
   const at = (h) => { const f = hTop ? h / hTop : 0; return [X + lx * f, baseZ + h, Z + lz * f]; };
-  tube(faces, at(0), at(trunkTop), tw, trunkInk);
+  // EL ICOSAEDRO NO LLEGA A SU RADIO EN VERTICAL: sus vértices de arriba y de abajo están a 0,85 de él. Una copa
+  // medida «de `hBase` a `hTop`» con un radio a ojo quedaba casi dos metros arriba de donde terminaba el tronco
+  // (en el guanacaste del parque): se veía el palo, un hueco y la copa flotando. Lo que tiene que tocar algo se
+  // dimensiona con esto
+  const ICO_Y = ICO_V[0][1];
   if (kind === "palm" || kind === "fan") {
+    tube(faces, at(0), at(trunkTop), tw, trunkInk, tw * taper);
     // las frondas: hojas largas que salen de la corona y caen
     const n = Math.round(pick(seed, 1, P.fronds || P.leaves || [8, 10]));
     const top = at(trunkTop);
@@ -150,6 +156,7 @@ export function treeMesh(faces, t, baseZ) {
     return;
   }
   if (kind === "conifer" || kind === "pine") {
+    tube(faces, at(0), at(trunkTop), tw, trunkInk, tw * taper);
     // pisos de cono, del más ancho abajo al más chico arriba
     const rings = P.rings || P.tiers || 4, shrink = P.shrink ?? P.tierShrink ?? 0.62;
     let r = R, h0 = Math.max(trunkTop * 0.6, hTop * 0.12);
@@ -167,26 +174,100 @@ export function treeMesh(faces, t, baseZ) {
     return;
   }
   if (kind === "bare") {
+    // RAMAS PELADAS NO ES UN PALO: el indio desnudo y el árbol seco llevan en el lienzo sus racimos de hojas
+    // (`leaves`, `leafKeep`, `leafPer`), y en 3D salían sólo tronco y cinco varas — un palo vacío. Aquí cada rama
+    // se abre en horquilla (`shrink`) y en la punta de cada brote, según su semilla, va un racimo de hojas
+    tube(faces, at(0), at(trunkTop), tw, trunkInk, tw * taper);
     const n = Math.round(pick(seed, 1, P.limbs || [5, 7]));
-    const top = at(trunkTop);
+    const top = at(trunkTop), leafInks = P.leaves && P.leaves.length ? P.leaves : canopy;
+    const leafR = (P.leafR ? (P.leafR[0] + P.leafR[1]) / 2 : 0.1) * R * 2.2;
+    const tuft = (p, k) => {
+      if (rand(seed, 300 + k) > (P.leafKeep ?? 0.9)) return;
+      const m = Math.max(1, Math.round(pick(seed, 320 + k, P.leafPer || [4, 6]) / 2));
+      for (let j = 0; j < m; j++) {
+        const a = rand(seed, 340 + k * 7 + j) * TAU, d = R * (P.leafSpread ?? 0.16) * rand(seed, 360 + k * 7 + j);
+        const lr = leafR * (0.75 + 0.5 * rand(seed, 380 + k * 7 + j)), ink = leafInks[(k + j) % leafInks.length];
+        blob(faces, [p[0] + Math.cos(a) * d, p[1] + lr * 0.2, p[2] + Math.sin(a) * d], lr, lr * 0.7, lr, () => ink);
+      }
+    };
     for (let i = 0; i < n; i++) {
-      const a = i / n * TAU + rand(seed, 20 + i);
+      const a = i / n * TAU + (rand(seed, 20 + i) - 0.5) * (P.jitter ?? 0.6);
       const len = R * pick(seed, 40 + i, P.limbLen || [0.34, 0.44]) * 2;
-      tube(faces, top, [top[0] + Math.cos(a) * len, top[1] + len * 0.6, top[2] + Math.sin(a) * len], tw * 0.5, trunkInk);
+      const end = [top[0] + Math.cos(a) * len, top[1] + len * 0.6, top[2] + Math.sin(a) * len];
+      tube(faces, top, end, tw * 0.5, trunkInk, tw * 0.32);
+      const k2 = pick(seed, 60 + i, P.shrink || [0.6, 0.76]);
+      for (const sg of [-1, 1]) {
+        const b = a + sg * 0.55, l2 = len * k2;
+        const tip = [end[0] + Math.cos(b) * l2, end[1] + l2 * 0.5, end[2] + Math.sin(b) * l2];
+        tube(faces, end, tip, tw * 0.3, trunkInk, tw * 0.18);
+        tuft(tip, i * 2 + (sg > 0 ? 1 : 0));
+      }
     }
     return;
   }
-  // frondosa: un núcleo y lóbulos alrededor, la copa de `hBase` a `hTop`
+  if (P.umbrella3d) {
+    // UNA SOMBRILLA (el guanacaste, `byForm.*.umbrella3d`): tronco corto y grueso hasta la horqueta, ramas que se
+    // abren casi horizontales hacia el borde, y la copa ANCHA y aplanada por abajo: un lóbulo central bajo y
+    // lóbulos achatados en anillo, todos con la panza a la misma altura, y unos pocos arriba para el domo
+    const U = P.umbrella3d, H = hTop * (U.heightK ?? 0.62), RU = R * (U.widthK ?? 1.5);
+    const under = H * (U.underK ?? 0.36), thick = H - under, tk = tw * (U.trunkK ?? 1.6);
+    const fork = under * 0.82;
+    tube(faces, at(0), at(fork), tk, trunkInk, tk * 0.8);
+    const limbs = Math.round(pick(seed, 3, U.limbs || [5, 7]));
+    for (let i = 0; i < limbs; i++) {
+      const a = (i + rand(seed, 130 + i) * 0.7) / limbs * TAU, d = RU * pick(seed, 140 + i, [0.45, 0.7]);
+      const o = at(fork), end = [o[0] + Math.cos(a) * d, o[1] + (under - fork) + thick * 0.15, o[2] + Math.sin(a) * d];
+      tube(faces, o, end, tk * 0.55, trunkInk, tk * 0.22);
+    }
+    const flat = U.flatK ?? 0.42;   // cuánto más baja que ancha es cada pieza de la copa
+    blob(faces, at(under + thick * 0.5), RU * 0.62, thick * 0.5 / ICO_Y, RU * 0.62, shade);
+    const ring = Math.round(pick(seed, 1, P.lobes || [8, 10]));
+    for (let i = 0; i < ring; i++) {
+      const a = (i + rand(seed, 150 + i) * 0.5) / ring * TAU;
+      const d = RU * pick(seed, 160 + i, P.lobeDist || [0.5, 0.66]), lr = RU * pick(seed, 170 + i, P.lobeR || [0.36, 0.5]) * 0.85;
+      const ry = lr * flat, o = at(under + ry * ICO_Y + thick * 0.04 * rand(seed, 180 + i));
+      blob(faces, [o[0] + Math.cos(a) * d, o[1], o[2] + Math.sin(a) * d], lr, ry, lr, shade);
+    }
+    // un anillo a media altura: sin él, entre la falda y la cima se veía un escalón — dos pisos y no un domo
+    const mid = Math.max(3, Math.round(ring / 2));
+    for (let i = 0; i < mid; i++) {
+      const a = (i + 0.5 + rand(seed, 220 + i) * 0.5) / mid * TAU;
+      const d = RU * pick(seed, 230 + i, [0.3, 0.42]), lr = RU * pick(seed, 240 + i, [0.3, 0.38]);
+      const o = at(under + thick * 0.5);
+      blob(faces, [o[0] + Math.cos(a) * d, o[1], o[2] + Math.sin(a) * d], lr, lr * flat * 1.3, lr, shade);
+    }
+    const tops = Math.round(pick(seed, 2, P.topLobes || [4, 6]));
+    for (let i = 0; i < tops; i++) {
+      const a = i / tops * TAU + rand(seed, 190 + i), d = RU * pick(seed, 200 + i, [0.1, 0.3]), lr = RU * pick(seed, 210 + i, [0.24, 0.32]);
+      const o = at(H - lr * flat * ICO_Y);
+      blob(faces, [o[0] + Math.cos(a) * d, o[1], o[2] + Math.sin(a) * d], lr, lr * flat, lr, (ny) => canopy[Math.min(canopy.length - 1, canopy.length - 1 - (ny < 0 ? 1 : 0))]);
+    }
+    return;
+  }
+  // FRONDOSA: el tronco SUBE HASTA EL CENTRO DE LA COPA —se pierde adentro, como en un árbol de verdad— y la
+  // copa baja hasta donde el tronco se abre (`hBase`), con lóbulos abajo alrededor del tronco y unas ramas que
+  // van del tronco a ellos: vista desde abajo se lee como un árbol, no como una bola sobre un palo
   const cy = (hBase + hTop) / 2, ry = Math.max(0.8, (hTop - hBase) / 2);
-  const core = at(cy);
-  blob(faces, core, R * (P.coreR ?? 0.62), ry * 0.85, R * (P.coreR ?? 0.62), shade);
+  tube(faces, at(0), at(cy), tw, trunkInk, tw * taper);
+  const bottom = hBase - ry * 0.12, cc = (bottom + hTop) / 2, cr = (hTop - bottom) / 2 / ICO_Y;
+  blob(faces, at(cc), R * (P.coreR ?? 0.62), cr, R * (P.coreR ?? 0.62), shade);
   const lobes = Math.round(pick(seed, 1, P.lobes || [6, 8]));
   for (let i = 0; i < lobes; i++) {
     const a = i / lobes * TAU + rand(seed, 50 + i) * (P.jitter ?? 0.5);
     const d = R * pick(seed, 60 + i, P.lobeDist || [0.42, 0.58]), lr = R * pick(seed, 70 + i, P.lobeR || [0.36, 0.5]);
-    const h = cy + (rand(seed, 80 + i) - 0.4) * ry * 0.8;
+    const h = cy + (rand(seed, 80 + i) - 0.5) * ry * 0.8;
     const o = at(h);
     blob(faces, [o[0] + Math.cos(a) * d, o[1], o[2] + Math.sin(a) * d], lr, lr * 0.8, lr, shade);
+  }
+  // abajo: la falda de la copa, pegada al tronco, y las ramas que la sostienen
+  const skirt = 3 + Math.round(rand(seed, 200));
+  for (let i = 0; i < skirt; i++) {
+    const a = (i + rand(seed, 210 + i) * 0.6) / skirt * TAU, lr = R * pick(seed, 220 + i, P.lobeR || [0.36, 0.5]) * 0.8;
+    const d = R * 0.28, h = hBase + lr * 0.55;
+    const o = at(h), c = [o[0] + Math.cos(a) * d, o[1], o[2] + Math.sin(a) * d];
+    blob(faces, c, lr, lr * 0.7, lr, shade);
+    const fork = at(hBase - ry * 0.05);
+    tube(faces, fork, [c[0], c[1] - lr * 0.3, c[2]], tw * 0.45, trunkInk, tw * 0.25);
   }
   const tops = Math.round(pick(seed, 2, P.topLobes || [4, 6]));
   for (let i = 0; i < tops; i++) {

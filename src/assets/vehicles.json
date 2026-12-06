@@ -526,7 +526,7 @@
       "name": "Bicicleta repartidora",
       "heightM": 1.6,
       "realM": [1.75, 0.6],
-      "body3d": [{"at": [0.68, 0], "size": [0.5, 0.1], "z": [0, 0.75], "ink": "#1d1f24"}, {"at": [-0.68, 0], "size": [0.5, 0.1], "z": [0, 0.75], "ink": "#1d1f24"}, {"_": "el cuadro", "at": [0, 0], "size": [0.95, 0.1], "z": [0.65, 0.8], "ink": "$color"}, {"_": "el sillín", "at": [-0.3, 0], "size": [0.2, 0.16], "z": [0.85, 0.95], "ink": "#2a2a30"}, {"_": "el manubrio", "at": [0.5, 0], "size": [0.08, 0.62], "z": [1.0, 1.08], "ink": "#3a3a40"}],
+      "body3d": [{"_": "la rueda de adelante", "at": [0.68, 0], "size": [0.5, 0.1], "z": [0, 0.75], "ink": "#1d1f24", "steer": true}, {"at": [-0.68, 0], "size": [0.5, 0.1], "z": [0, 0.75], "ink": "#1d1f24"}, {"_": "el cuadro", "at": [0, 0], "size": [0.95, 0.1], "z": [0.65, 0.8], "ink": "$color"}, {"_": "el sillín", "at": [-0.3, 0], "size": [0.2, 0.16], "z": [0.85, 0.95], "ink": "#2a2a30"}, {"_": "el manubrio", "at": [0.5, 0], "size": [0.08, 0.62], "z": [1.0, 1.08], "ink": "#3a3a40", "steer": true}],
       "driver": {"at": [-0.22, 0], "seatM": 0.95, "hands": [0.5, 0.28, 1.05], "helmet": "$roof"},
       "cargoM": 1.6,
       "kind": "bike",
@@ -567,6 +567,7 @@
         "headlights": {},
         "shadow": {},
         "turnWind": {},
+        "bank": {},
         "speedLines": {}
       },
       "cargo": {
@@ -583,7 +584,7 @@
       "name": "Scooter retro",
       "heightM": 1.5,
       "realM": [1.9, 0.72],
-      "body3d": [{"at": [0.72, 0], "size": [0.4, 0.12], "z": [0, 0.6], "ink": "#1d1f24"}, {"at": [-0.72, 0], "size": [0.4, 0.12], "z": [0, 0.6], "ink": "#1d1f24"}, {"_": "el piso", "at": [0, 0], "size": [0.75, 0.34], "z": [0.25, 0.55], "ink": "$color"}, {"_": "el escudo de adelante", "at": [0.45, 0], "size": [0.14, 0.5], "z": [0.25, 1.15], "ink": "$color"}, {"_": "la cola", "at": [-0.5, 0], "size": [0.42, 0.4], "z": [0.4, 0.85], "ink": "$color"}, {"_": "el asiento", "at": [-0.28, 0], "size": [0.45, 0.32], "z": [0.85, 0.95], "ink": "#2a2a30"}, {"_": "el manubrio", "at": [0.55, 0], "size": [0.08, 0.7], "z": [1.15, 1.25], "ink": "#3a3a40"}, {"at": [0.66, 0], "size": [0.04, 0.2], "z": [0.95, 1.1], "ink": "#fffbe8", "face": [1, 0]}],
+      "body3d": [{"_": "la rueda de adelante", "at": [0.72, 0], "size": [0.4, 0.12], "z": [0, 0.6], "ink": "#1d1f24", "steer": true}, {"at": [-0.72, 0], "size": [0.4, 0.12], "z": [0, 0.6], "ink": "#1d1f24"}, {"_": "el piso", "at": [0, 0], "size": [0.75, 0.34], "z": [0.25, 0.55], "ink": "$color"}, {"_": "el escudo de adelante", "at": [0.45, 0], "size": [0.14, 0.5], "z": [0.25, 1.15], "ink": "$color"}, {"_": "la cola", "at": [-0.5, 0], "size": [0.42, 0.4], "z": [0.4, 0.85], "ink": "$color"}, {"_": "el asiento", "at": [-0.28, 0], "size": [0.45, 0.32], "z": [0.85, 0.95], "ink": "#2a2a30"}, {"_": "el manubrio", "at": [0.55, 0], "size": [0.08, 0.7], "z": [1.15, 1.25], "ink": "#3a3a40", "steer": true}, {"_": "el faro", "at": [0.66, 0], "size": [0.04, 0.2], "z": [0.95, 1.1], "ink": "#fffbe8", "face": [1, 0], "steer": true}],
       "driver": {"at": [-0.2, 0], "seatM": 0.95, "hands": [0.55, 0.3, 1.2], "helmet": "$roof"},
       "cargoM": 1.4,
       "kind": "bike",
@@ -648,6 +649,7 @@
         "headlights": {},
         "shadow": {},
         "turnWind": {},
+        "bank": {},
         "speedLines": {}
       },
       "cargo": {

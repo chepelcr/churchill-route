@@ -151,6 +151,27 @@
         "swellSpaceNote": "the swell is a function of WHERE she is as well as when, so two boats a hundred metres apart are not bobbing in lockstep"
       }
     },
+    "bank": {
+      "name": "Inclinación en la curva",
+      "layer": "transform",
+      "space": "body",
+      "medium": [
+        "land"
+      ],
+      "note": "UNA MOTO O UNA BICI SE ACUESTA HACIA LA CURVA Y GIRA EL MANUBRIO. Sin esto la moto doblaba como un carrito de supermercado: el cuerpo entero giraba sobre su centro, derecho como una tabla, y en las tomas del dron se veía conducida por un robot. Sale de lo mismo que la escora de una lancha —cuánto está girando (`av`)— pero no deforma el dibujo: `systemShapes.js → vehicleBank` da dos ángulos que el aparejo aplica a las piezas (`rig3d.makeRig → roll`, y las cajas con `steer` de `body3d`), así que se acuesta igual en la vista de siempre, en su sombra y en 3D, y el chofer se acuesta con ella.",
+      "params": {
+        "maxDeg": 26,
+        "maxRate": 2.4,
+        "refSpeed": 140,
+        "steerDeg": 24,
+        "steerFade": 0.7,
+        "steerAt": 0.6,
+        "maxDegNote": "lo más que se acuesta, en grados, girando a `maxRate` o más",
+        "refSpeedNote": "px/s desde donde se acuesta entera: parada no se acuesta, sólo gira el manubrio",
+        "steerFadeNote": "cuánto MENOS gira el manubrio a toda velocidad (0 = igual que parada, 1 = nada): rápido se dobla acostándose, no girando la rueda",
+        "steerAtNote": "dónde está la pipa del manubrio, en fracción del medio largo — la misma medida que `at` en `body3d`"
+      }
+    },
     "_order": "THE KEY ORDER OF THIS OBJECT IS THE PAINT ORDER, and it is deliberate: the swirls and the wash go down first and the shadow lies over them, which is how the shipped renderer had it. A vehicle's own `effects` map is a SELECTION, not a z-order — sorting it differently must not change the frame."
   },
   "cargo": {
@@ -491,7 +512,19 @@
             0.5,
             0.66
           ],
-          "rimLeaves": 24
+          "rimLeaves": 24,
+          "umbrella3d": {
+            "widthK": 1.55,
+            "heightK": 0.54,
+            "underK": 0.34,
+            "trunkK": 1.7,
+            "flatK": 0.42,
+            "limbs": [
+              5,
+              7
+            ],
+            "_note": "EL GUANACASTE ES UNA SOMBRILLA (la foto del autor, 2026-12-06): tronco corto y grueso, unas ramas que se abren casi horizontales y una copa mucho más ANCHA que alta, aplanada por abajo. Sólo en la vista 3D (`three/figures.js → treeMesh`); desde arriba el lienzo ya lo pinta con sus lóbulos. `widthK`: el radio de la copa, en veces el del dibujo de arriba; `heightK`: el alto, en veces el de su especie; `underK`: a qué fracción de ese alto va la panza de la copa; `trunkK`: cuánto más grueso es su tronco que el de una frondosa; `flatK`: cuánto más baja que ancha es cada pieza de la copa; `limbs`: cuántas ramas salen de la horqueta."
+          }
         },
         "cedro_open": {
           "branches": {

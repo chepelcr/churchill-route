@@ -31,11 +31,11 @@ const TAU = Math.PI * 2;
  * `shade`: { side, litK, darkK, bottomK, shadow } — las mezclas de las caras, del registro.
  * `topM`: lo más alto del juego; el tope de perspectiva se reparte sobre esa altura.
  */
-export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK = 1 } = {}) {
+export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK = 1, roll = 0 } = {}) {
   // CON EL SUMIDERO 3D PUESTO (`sink3d.js`) el aparejo no pinta: arma la pieza en metros para three.js, con la
   // MISMA receta (`form(R)`), y su sombra la tira la luz de la escena — en "sun"/"sil" devuelve uno vacío
   const SK = sink3d();
-  if (SK) return SK.rig(x, y, rot, ppm, mode, shade, topM, { leanK });
+  if (SK) return SK.rig(x, y, rot, ppm, mode, shade, topM, { leanK, roll });
   const c = Math.cos(rot), s = Math.sin(rot);
   // EL TOPE DE LA PERSPECTIVA SE APLICA AL JUEGO ENTERO, NO A CADA PUNTO. Recortado punto por punto
   // (como un edificio, que es UNA altura), todo lo que pasa de cierta altura cae al mismo corrimiento
@@ -47,6 +47,13 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
   // e inclinada —las hojas de la Concha— el pinhole entero la estira; ver `materials.json → shell._leanK`
   const squash = (cap > 0 && rawLen * leanK > cap ? cap / (rawLen * leanK) : 1) * leanK;
   const ground = (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm];
+  // LA PIEZA ACOSTADA (`roll`, radianes): gira entera alrededor de su eje largo, por la línea donde toca el piso
+  // —una moto en la curva, `systemShapes.js → vehicleBank`—. Es lineal (el eje pasa por el origen), así que la
+  // misma `T` lleva puntos y vectores; se aplica a lo que entra por la API y nunca dos veces: `path` y `P`
+  // reciben lo ya acostado
+  const cr = Math.cos(roll), sr = Math.sin(roll);
+  const T = roll ? (p) => [p[0], p[1] * cr + p[2] * sr, -p[1] * sr + p[2] * cr] : (p) => p;
+  const lay = roll ? (pts) => pts.map(T) : (pts) => pts;
   const sun1 = sunShadow(1);
   // "sil": la SOMBRA, pero juntada en un camino en vez de pintada pieza por pieza (ver `silhouette` abajo)
   const collect = mode === "sil";
@@ -97,13 +104,14 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
   };
 
   const R = {
-    P, ppm, C, shadow: sh, items, silhouette: sil,
+    P: roll ? (u, v, h) => { const q = T([u, v, h]); return P(q[0], q[1], q[2]); } : P, ppm, C, shadow: sh, items, silhouette: sil,
     ink: (k) => (sh ? shade.shadow : k),
     /** encola un dibujo a la altura `h` (se pinta de lo bajo a lo alto) */
     at(h, fn) { items.push([h, items.length, fn]); },
     /** pinta lo encolado de lo bajo a lo alto; `keep(h)` elige qué alturas pinta esta vez */
     flush(keep = null) { items.sort((a, b) => a[0] - b[0] || a[1] - b[1]); for (const it of items) if (!keep || keep(it[0])) it[2](); items.length = 0; },
     line(pts, wM, ink) {
+      pts = lay(pts);
       if (collect) {
         const r = Math.max(0.6, wM * ppm) / 2, Q = pts.map((p) => P(p[0], p[1], p[2]));
         for (let i = 0; i < Q.length; i++) {
@@ -119,11 +127,13 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
       path(pts); g.stroke();
     },
     poly(pts, ink, edge = null, edgeM = 0.08) {
+      pts = lay(pts);
       if (collect) { addPoly(pts.map((p) => P(p[0], p[1], p[2]))); return; }
       path(pts); g.closePath(); g.fillStyle = R.ink(ink); g.fill();
       if (edge && !sh) { g.strokeStyle = edge; g.lineWidth = Math.max(0.5, edgeM * ppm); g.stroke(); }
     },
     dot(p, rM, ink) {
+      p = T(p);
       const q = P(p[0], p[1], p[2]);
       if (collect) { addDisc(q[0], q[1], Math.max(0.7, rM * ppm)); return; }
       g.fillStyle = R.ink(ink); g.beginPath(); g.arc(q[0], q[1], Math.max(0.7, rM * ppm), 0, TAU); g.fill();
@@ -146,6 +156,7 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
      * Se pintan sólo las caras que miran a la cámara (en sombra, todas).
      */
     obox(o, a, b, d, ink) {
+      if (roll) { o = T(o); a = T(a); b = T(b); d = T(d); }
       if (collect) {
         const Q = [];
         for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1])
@@ -181,6 +192,7 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
      */
     text(o, e, str, hM, maxM, ink, font) {
       if (sh || !str) return;
+      o = T(o); e = T(e);
       const a = P(o[0], o[1], o[2]), b = P(o[0] + e[0], o[1] + e[1], o[2]);
       const m = g.getTransform();
       let ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -197,7 +209,7 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
       g.restore();
     },
     /** ¿la cara con normal `n` que pasa por `p` mira a la cámara? */
-    faces(p, n) { return sh || (C[0] - p[0]) * n[0] + (C[1] - p[1]) * n[1] + (C[2] - p[2]) * n[2] > 0; },
+    faces(p, n) { p = T(p); n = T(n); return sh || (C[0] - p[0]) * n[0] + (C[1] - p[1]) * n[1] + (C[2] - p[2]) * n[2] > 0; },
   };
   return R;
 }

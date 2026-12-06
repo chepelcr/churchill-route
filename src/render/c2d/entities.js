@@ -12,7 +12,7 @@ import { npcArt } from "../../game/npcs.js";
 import { paintParts } from "./shapes.js";
 import {
   applyVehicleHeel, paintHeadlights as paintSystemHeadlights,
-  paintTurnWind, paintVehicleShadow, paintWake,
+  paintTurnWind, paintVehicleShadow, paintWake, vehicleBank,
 } from "./systemShapes.js";
 import { actorAnimationValues, paintActor, paintActorForm, resolveActorRecord } from "./actorShapes.js";
 import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
@@ -234,18 +234,26 @@ function rigShadow(build) {
 
 /** Una receta de cajas (`body3d`) sobre el aparejo: `at`/`size` en fracciones del vehículo, `z` en
  *  metros, y lo pegado a una cara sólo si esa cara mira a la cámara. La comparten el tráfico y el
- *  vehículo del jugador. */
-function rigBoxes(R, recipe, hwM, hhM, color, zk = 1) {
+ *  vehículo del jugador. `steer` ({ ang, at }): las cajas con `steer` —la rueda de adelante, el manubrio—
+ *  giran `ang` sobre la pipa, que está en `at` del medio largo (`effects.json → vehicle.bank`). */
+function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
+  const sc = steer ? Math.cos(steer.ang) : 1, ss = steer ? Math.sin(steer.ang) : 0, pu = steer ? steer.at * hwM : 0;
   for (const b of recipe) {
-    const z0 = b.z[0] * zk, z1 = b.z[1] * zk;
-    if (b.face && !R.faces([b.at[0] * hwM, b.at[1] * hhM, (z0 + z1) / 2], [b.face[0], b.face[1], 0])) continue;
+    const z0 = b.z[0] * zk, z1 = b.z[1] * zk, turn = steer && b.steer;
+    let u = b.at[0] * hwM, v = b.at[1] * hhM, face = b.face;
+    if (turn) {
+      const du = u - pu;
+      u = pu + du * sc - v * ss; v = du * ss + v * sc;
+      if (face) face = [face[0] * sc - face[1] * ss, face[0] * ss + face[1] * sc];
+    }
+    if (face && !R.faces([u, v, (z0 + z1) / 2], [face[0], face[1], 0])) continue;
     const ink = { top: color(b.top || b.ink), side: color(b.side || b.ink) };
-    R.at(b.key ?? z1, () => R.box(b.at[0] * hwM, b.at[1] * hhM, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink));
+    R.at(b.key ?? z1, () => R.box(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0));
   }
 }
 
 /** El vehículo del jugador EN 3D: su receta de cajas y su chofer, donde está el carro (x, y). */
-function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true } = {}) {
+function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true, bank = null } = {}) {
   const ppm = PX_PER_M, topM = (veh.heightM || 1.5) + 1.5;
   // EN LA CÁMARA LIBRE (el dron) EL VEHÍCULO TIENE SUS PROPORCIONES DE VERDAD. Su arte de juego es largo a propósito
   // —un scooter de siete metros, para que se lea desde arriba— y sus alturas son reales, así que de costado salía
@@ -259,14 +267,17 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true 
     ? { ...veh.driver, seatM: veh.driver.seatM * zk, ...(veh.driver.hands ? { hands: [veh.driver.hands[0], veh.driver.hands[1], veh.driver.hands[2] * zk] } : {}) }
     : veh.driver;
   const ink = (spec) => partColor(spec, veh);
+  // EN LA CURVA (`bank`, de `systemShapes.js → vehicleBank`): todo el aparejo se acuesta —piezas, chofer y
+  // sombra— y lo que tiene `steer` gira con el manubrio, las manos del chofer incluidas
+  const roll = bank ? bank.roll : 0, steer = bank && bank.steer ? { ang: bank.steer, at: bank.steerAt } : null;
   const build = (R) => {
-    if (body && veh.body3d) rigBoxes(R, veh.body3d, hwM, hhM, ink, zk);
-    if (rider && driver) paintRider(R, driver, VEHICLE_REG.driver3d, ink, hwM, hhM);
+    if (body && veh.body3d) rigBoxes(R, veh.body3d, hwM, hhM, ink, zk, steer);
+    if (rider && driver) paintRider(R, driver, VEHICLE_REG.driver3d, ink, hwM, hhM, steer);
     R.flush();
   };
   // la sombra es la de sus piezas y la de su chofer
-  if (shadow) rigShadow((m) => { const R = makeRig(ctx, x, y, a, ppm, state.cam, m, V3D.shade, topM); build(R); return R; });
-  build(makeRig(ctx, x, y, a, ppm, state.cam, "cam", V3D.shade, topM));
+  if (shadow) rigShadow((m) => { const R = makeRig(ctx, x, y, a, ppm, state.cam, m, V3D.shade, topM, { roll }); build(R); return R; });
+  build(makeRig(ctx, x, y, a, ppm, state.cam, "cam", V3D.shade, topM, { roll }));
 }
 
 /** La sombra de una lancha del jugador: su SILUETA, corrida por el sol a la altura de su borda, y la
@@ -633,7 +644,8 @@ function drawPlayer(p, veh) {
   // UN VEHÍCULO CON RECETA 3D es su receta de cajas y su chofer; la carga va donde va (`cargoM`)
   if (veh.body3d) {
     ctx.restore();
-    paintPlayer3d(p.x + ux, p.y + uy, p.a, veh);
+    const bank = effects.find((e) => e.id === "bank");
+    paintPlayer3d(p.x + ux, p.y + uy, p.a, veh, { bank: bank ? vehicleBank(p, bank.cfg) : null });
     if (state.carrying) {
       ctx.save(); ctx.translate(p.x + ux, p.y + uy); ctx.rotate(p.a);
       const ro = bodyLift(p, veh, veh.cargoM); ctx.translate(ro[0], ro[1]);

@@ -310,6 +310,26 @@ export function applyVehicleHeel(g, player, vehicle, timeMs, config) {
   g.scale(1, 1 - Math.abs(heel) * config.squash + swell * config.swellSquash);
 }
 
+/**
+ * LA INCLINACIÓN EN LA CURVA de una moto o una bici (`effects.json → vehicle.bank`). Sale, como la escora
+ * de una lancha, de cuánto está girando (`av`, rad/s), pero no deforma el dibujo: devuelve dos ángulos que
+ * el aparejo aplica a las piezas, así se acuesta igual en el lienzo y en la vista 3D.
+ *   · `roll`: cuánto se acuesta hacia la curva, alrededor de la línea donde las ruedas tocan el piso
+ *     (`rig3d.makeRig → roll`). Parada no se acuesta: crece con la velocidad hasta `refSpeed`.
+ *   · `steer`: cuánto gira el manubrio y la rueda de adelante (las piezas con `steer` en `body3d`, sobre la
+ *     pipa en `steerAt` del medio largo). Despacio se gira mucho el manubrio; rápido, casi nada.
+ */
+export function vehicleBank(player, config) {
+  const turn = Math.max(-1, Math.min(1, (player.av || 0) / config.maxRate));
+  const pace = Math.min(1, Math.abs(player.speed || 0) / config.refSpeed);
+  const RAD = Math.PI / 180;
+  return {
+    roll: turn * pace * config.maxDeg * RAD,
+    steer: turn * (1 - config.steerFade * pace) * config.steerDeg * RAD,
+    steerAt: config.steerAt,
+  };
+}
+
 export function paintSpeedLines(g, width, height, config, speed = Infinity, random = Math.random) {
   if (speed <= config.minSpeed) return;
   g.strokeStyle = `rgba(${config.color},${config.alpha})`;

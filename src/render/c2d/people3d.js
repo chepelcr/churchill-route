@@ -153,7 +153,7 @@ export function paintPerson3d(pe, look = {}) {
  * que camina por el puerto, sentada en `d.at` con el asiento a `d.seatM` y las manos en `d.hands`.
  * `D` es el registro del chofer (`vehicles.json → driver3d`); `ink` resuelve `$color`/`$roof`.
  */
-export function paintRider(R, d, D, ink, hwM, hhM) {
+export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
   const k = d.scale || 1, u = d.at[0] * hwM, v = d.at[1] * hhM, z0 = d.seatM;
   const [td, tw, th] = D.torsoM.map((x) => x * k), hr = D.headM * k;
   const zl = d.standing ? D.legsM[2] * k : 0;
@@ -164,7 +164,12 @@ export function paintRider(R, d, D, ink, hwM, hhM) {
     const [hu, hv, hz] = d.hands;
     R.at(zs + 0.01, () => {
       for (const s of [-1, 1]) {
-        const hand = [hu * hwM, s * hv * hhM, hz];
+        let hand = [hu * hwM, s * hv * hhM, hz];
+        // con el manubrio girado (`steer`: { ang, at } — la pipa en `at` del medio largo) las manos van con él
+        if (steer) {
+          const pu = steer.at * hwM, du = hand[0] - pu, c = Math.cos(steer.ang), sn = Math.sin(steer.ang);
+          hand = [pu + du * c - hand[1] * sn, du * sn + hand[1] * c, hz];
+        }
         R.line([[u + td * 0.2, v + s * tw * 0.45, zs - 0.12], hand], D.armM * k, D.skin);
         R.dot(hand, D.armM * k * 0.8, D.skin);
       }

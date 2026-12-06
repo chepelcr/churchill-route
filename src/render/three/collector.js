@@ -86,13 +86,13 @@ export function createCollector(materials) {
   }
 
   const sink = {
-    rig(x, y, rot, rigPpm, mode) {
+    rig(x, y, rot, rigPpm, mode, shade, topM, { roll = 0 } = {}) {
       if (mode !== "cam") return nullRig(x, y, rot, rigPpm);
       const faces = new Faces();
       const key = keyOf(`r${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(rot * 500)}`);
       const job = { key, faces, done: false };
       pending.push(job);
-      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), () => { if (!job.done) { job.done = true; commit(key, faces); } });
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), () => { if (!job.done) { job.done = true; commit(key, faces); } }, { roll });
     },
     body(S, vars, veil) {
       if (!S || !S.tiers) return;

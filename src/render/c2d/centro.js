@@ -100,7 +100,7 @@ function drawCentro(view) {
       const p = s.pts;
       for (let k = 0; k < s.n; k++) {
         const a = k / s.n, b = (k + 1) / s.n;
-        ctx.fillStyle = k % 2 ? M.steps.dark : M.steps.lite;
+        ctx.fillStyle = k % 2 ? INK.stepDark : INK.stepLite;
         ctx.beginPath();
         ctx.moveTo(p[0] + (p[6] - p[0]) * a, p[1] + (p[7] - p[1]) * a);
         ctx.lineTo(p[2] + (p[4] - p[2]) * a, p[3] + (p[5] - p[3]) * a);

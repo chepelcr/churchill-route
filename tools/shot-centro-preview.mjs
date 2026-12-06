@@ -39,6 +39,7 @@ const { geo, pxPerMeter: ppm, tilePx, cell: CELL, aceraPx } = manifest.meta;
 const C = { water: 0, land: 1, road: 3, acera: 6, boulevard: 7 };
 const RAD = Math.PI / 180;
 const r1 = (v) => Math.round(v * 10) / 10;
+const r2 = (v) => Math.round(v * 100) / 100;   // en METROS, al centímetro: un peldaño mide 17 cm
 
 // ───────────────────────────── geometría ─────────────────────────────
 const inside = (x, y, pts) => {
@@ -125,7 +126,8 @@ for (const P of doc.places) {
     return { id: s.id, floor: s.floor, pts: wound(F.flat(uv)) };
   });
   place.footpaths = (P.footpaths || []).map((s) => ({ pts: F.flat(s.line), w: r1(s.wM * ppm) }));
-  place.steps = (P.steps || []).map((s) => ({ pts: F.flat(footprint({ box: s.size, rotDeg: s.rotDeg }, s.at, 0)), n: s.n }));
+  // unas gradas SIN `riseM` son franjas en el piso; con él son un cuerpo (abajo, con las estructuras)
+  place.steps = (P.steps || []).filter((s) => !s.riseM).map((s) => ({ pts: F.flat(footprint({ box: s.size, rotDeg: s.rotDeg }, s.at, 0)), n: s.n }));
 
   // las bocas: de la acera al asfalto, medidas contra la calle de verdad
   place.mouths = P.mouths.map((mo) => {
@@ -185,6 +187,25 @@ for (const P of doc.places) {
     if (S0.name && !S0.kit && !/^(norte_|mural_)/.test(st.id)) pois.push({ x: Math.round(cx), y: Math.round(cy), name: S0.name, cat: "centro" });
     else if (S0.name && S0.kit && S0.kit !== "bench") pois.push({ x: Math.round(cx), y: Math.round(cy), name: S0.name, cat: "centro" });
     count("estructuras");
+  }
+  // LAS GRADAS CON ALTURA (`riseM`): una pila de losas, una por peldaño. La losa k va de la nariz de su peldaño
+  // hasta el fondo de las gradas, entre k y k+1 contrahuellas — así su pared de adelante ES la contrahuella, su
+  // tapa la huella, y la de arriba tapa a la de abajo como en un cuerpo cualquiera (el lienzo y la vista 3D las
+  // arman con el mismo `buildBody`). Suben desde el lado de `from`; son macizas: no se manejan
+  for (const [i, s] of (P.steps || []).entries()) {
+    if (!s.riseM) continue;
+    const [w, d] = s.size, n = s.n, rot = (s.rotDeg || 0) * RAD, run = d / n, rise = s.riseM / n;
+    // de qué lado queda `from`, en el eje del fondo (+v de la caja): ése es el pie, el alto es el de enfrente
+    const [fu, fv] = s.from, ly = -(fu - s.at[0]) * Math.sin(rot) + (fv - s.at[1]) * Math.cos(rot), high = ly > 0 ? -1 : 1;
+    const tiers = Array.from({ length: n }, (_, k) => ({
+      box: [w, r2(d - k * run)], at: [0, r2(high * k * run / 2)], z: [r2(k * rise), r2((k + 1) * rise)],
+      wall: s.riser || "stepDark", cap: s.tread || "stepLite", edge: "cementEdge",
+    }));
+    const B0 = buildBody({ tiers }, s.at, rot, { at: F.at, ang: F.ang, ppm });
+    place.structures.push({ id: s.id || `gradas_${i}`, kind: "steps", x: B0.x, y: B0.y, zMax: B0.zMax,
+      x0: B0.x0, y0: B0.y0, x1: B0.x1, y1: B0.y1, tiers: B0.tiers });
+    for (const t of B0.tiers) if (t.z0 === 0) solids.push(t.pts);
+    count("gradas");
   }
 
   // las astas, en arco

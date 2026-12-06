@@ -200,6 +200,37 @@ class CentroRegistryTests(unittest.TestCase):
             mouth = next(m for m in place["mouths"] if m["id"] == mid)
             self.assertIn("from", mouth, f"{pid}/{mid}: sin `from` la boca sale a escuadra de la calle")
 
+    def test_the_steps_rise_and_the_northwest_exit_clears_them(self):
+        """Las gradas del parque tienen ALTURA (`riseM`, desde el lado de `from`) y la salida del noroeste arranca
+        más abajo que las de la plataforma: no se monta en ellas (pedido 2026-12-06)."""
+        mora = next(p for p in self.doc["places"] if p["id"] == "mora")
+        exit_ = next(s for s in mora["paved"] if s["id"] == "noroeste")
+        (ax, ay), (bx, by) = exit_["line"]
+        length = math.hypot(bx - ax, by - ay)
+        ux, uy = (bx - ax) / length, (by - ay) / length
+
+        def clearance(pu, pv):           # del borde del sendero a un punto, en metros (negativo: adentro)
+            t = max(0.0, min(length, (pu - ax) * ux + (pv - ay) * uy))
+            return math.hypot(pu - ax - ux * t, pv - ay - uy * t) - exit_["wM"] / 2
+
+        platform = next(s for s in mora["structures"] if s.get("id") == "plataforma")
+        self.assertGreater(ay, platform["at"][1] + platform["tiers"][0]["box"][1] / 2,
+                           "la salida del noroeste vuelve a nacer a la altura de la plataforma")
+        for st in mora["steps"]:
+            self.assertGreater(st.get("riseM", 0), 0, f"{st.get('id')}: gradas sin altura se ven planas")
+            self.assertGreaterEqual(st["n"], 2)
+            self.assertLessEqual(st["riseM"] / st["n"], 0.22, f"{st['id']}: un peldaño de más de 22 cm")
+            self.assertIn("from", st, f"{st['id']}: sin `from` no se sabe de qué lado se sube")
+            a = math.radians(st.get("rotDeg", 0))
+            w, d = st["size"]
+            for cu, cv in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)):
+                pu = st["at"][0] + cu * math.cos(a) - cv * math.sin(a)
+                pv = st["at"][1] + cu * math.sin(a) + cv * math.cos(a)
+                self.assertGreater(clearance(pu, pv), 1.0, f"la salida del noroeste se monta en {st['id']}")
+        side = next(s for s in mora["steps"] if s["id"] == "gradas_plataforma")
+        self.assertAlmostEqual(side["riseM"], platform["tiers"][0]["z"][1], 2,
+                               msg="las gradas de la plataforma suben hasta su losa")
+
     def test_the_build_chain_runs_centro_after_punta(self):
         scripts = json.load(open(os.path.join(ROOT, "package.json"), encoding="utf-8"))["scripts"]
         for name in ("world:build", "world:punta"):
@@ -239,7 +270,9 @@ class CentroEmittedWorldTests(unittest.TestCase):
         self.assertEqual([p["id"] for p in centro["places"]], [p["id"] for p in self.doc["places"]])
         for src, out in zip(self.doc["places"], centro["places"]):
             self.assertEqual(len(out["paved"]), len(src["paved"]), f"{src['id']}: el registro cambió y no se emitió")
-            self.assertEqual(len(out["structures"]), len(src["structures"]))
+            # las gradas con altura (`riseM`) salen como un cuerpo más, detrás de las estructuras autoradas
+            risen = sum(1 for s in src.get("steps", []) if s.get("riseM"))
+            self.assertEqual(len(out["structures"]), len(src["structures"]) + risen)
             self.assertEqual(len(out["mouths"]), len(src["mouths"]))
 
     def test_the_old_parcels_are_gone(self):
@@ -285,6 +318,38 @@ class CentroEmittedWorldTests(unittest.TestCase):
                     seen.add(self.cls_at(x0 + ux * s, y0 + uy * s))
                     s += cell / 2
                 self.assertLessEqual(seen, {ROAD, BOULEVARD}, f"{place['id']}/{mo['id']}: hay pared entre la calle y el piso")
+
+    def test_a_diagonal_exit_ends_under_the_sidewalk_in_the_asphalt(self):
+        """Las dos salidas en diagonal LLEGAN HASTA DENTRO DE LA CALZADA: la acera se pinta encima, así que el
+        sendero termina al ras del cordón, con el ángulo de la calle, y no a escuadra de sí mismo."""
+        mora = self.place("mora")
+        for sid in ("diagonal", "noroeste"):
+            pts = next(s for s in mora["paved"] if s["id"] == sid)["pts"]
+            # una línea sale como caja: los dos vértices del medio son su punta
+            ends = [(pts[2 * i], pts[2 * i + 1]) for i in range(4)]
+            far = max(ends, key=lambda q: math.hypot(q[0] - mora["ox"], q[1] - mora["oy"]))
+            tip = [q for q in ends if math.hypot(q[0] - far[0], q[1] - far[1]) < 25 * self.meta["pxPerMeter"]]
+            ex, ey = sum(q[0] for q in tip) / len(tip), sum(q[1] for q in tip) / len(tip)
+            self.assertEqual(self.cls_at(ex, ey), ROAD, f"{sid}: la punta del sendero no llega a la calzada")
+
+    def test_the_risen_steps_are_a_stack_on_solid_ground(self):
+        """Las gradas con `riseM` son un cuerpo: una losa por peldaño, cada una sobre la anterior hasta la altura
+        autorada, y macizas — no se manejan, como la plataforma."""
+        src = next(p for p in self.doc["places"] if p["id"] == "mora")
+        out = self.place("mora")
+        for st in (s for s in src["steps"] if s.get("riseM")):
+            body = next((s for s in out["structures"] if s["id"] == st["id"]), None)
+            self.assertIsNotNone(body, f"{st['id']}: las gradas no salieron como cuerpo")
+            self.assertEqual(body["kind"], "steps")
+            tiers = body["tiers"]
+            self.assertEqual(len(tiers), st["n"])
+            self.assertEqual(tiers[0]["z0"], 0)
+            for lo, hi in zip(tiers, tiers[1:]):
+                self.assertAlmostEqual(hi["z0"], lo["z1"], 2, msg=f"{st['id']}: un peldaño flota o se hunde")
+            self.assertAlmostEqual(tiers[-1]["z1"], st["riseM"], 2)
+            pts = tiers[-1]["pts"]                       # la losa de arriba es la más chica: su centro, sobre las gradas
+            cx, cy = sum(pts[0::2]) / (len(pts) / 2), sum(pts[1::2]) / (len(pts) / 2)
+            self.assertEqual(self.cls_at(cx, cy), LAND, f"{st['id']}: las gradas se pueden atravesar")
 
     def test_the_sidewalk_ring_survives_outside_the_mouths(self):
         """La acera se abre SÓLO en las bocas: el resto del anillo sigue siendo acera."""

@@ -2105,10 +2105,6 @@
         "_note": "la losa de piedra del atrio de la Catedral"
       }
     },
-    "steps": {
-      "lite": "#ece8dd",
-      "dark": "#bcb6a8"
-    },
     "mouth": {
       "paint": false,
       "edge": "#f1ecdf",
@@ -2226,6 +2222,9 @@
       "cement": "#cfcbc2",
       "cementDark": "#9f9b92",
       "cementEdge": "rgba(90,86,78,0.55)",
+      "stepLite": "#ece8dd",
+      "stepDark": "#bcb6a8",
+      "_step": "LAS GRADAS: la huella clara y la contrahuella oscura. Con `riseM` son un cuerpo (tapa y pared); sin él, franjas en el piso",
       "granite": "#3d3e44",
       "platform": "#80828a",
       "bronze": "#5a4a3c",

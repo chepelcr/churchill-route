@@ -639,16 +639,16 @@
           "floor": "adoquin",
           "line": [
             [
-              -9.5,
-              -67.5
+              -3,
+              -50
             ],
             [
-              -23.5,
-              -75.5
+              -28.2,
+              -82.6
             ]
           ],
           "wM": 6,
-          "_note": "LA SALIDA EN DIAGONAL a la izquierda de los bustos (pedido 2026-12-06, la aérea): de la plazoleta hacia la Avenida 3 por el lado de la Calle 11, pasando al pie de la primera asta. Ocupa el sendero de OSM (way/1178476003) que antes eran gradas."
+          "_note": "LA SALIDA EN DIAGONAL a la izquierda de los bustos (pedido 2026-12-06, la aérea): sale del PASEO CENTRAL por debajo de la plazoleta —más abajo que las gradas de la plataforma, para no montarse en ellas— y sube al noroeste hasta la Avenida 3, por el lado de la Calle 11. Como la diagonal de la Calle 9, LLEGA HASTA DENTRO DE LA CALZADA: la acera se pinta encima, así que el sendero termina al ras del cordón, con el ángulo de la calle y no a escuadra de sí mismo."
         }
       ],
       "mouths": [
@@ -694,22 +694,23 @@
         {
           "id": "noroeste",
           "at": [
-            -23.5,
-            -75.5
+            -23.2,
+            -76.1
           ],
           "wM": 8,
           "from": [
-            -9.5,
-            -67.5
+            -3,
+            -50
           ],
-          "_note": "la boca de la salida del noroeste en la Avenida 3, siguiendo el rumbo de su sendero"
+          "_note": "la boca de la salida del noroeste en la Avenida 3: donde su sendero entra a la acera, siguiendo su rumbo"
         }
       ],
       "steps": [
         {
+          "id": "gradas_ne",
           "at": [
-            13.5,
-            -74
+            14,
+            -74.3
           ],
           "rotDeg": 62,
           "size": [
@@ -717,20 +718,31 @@
             6.5
           ],
           "n": 5,
-          "_note": "…y las del otro lado (way/1178476004)"
+          "riseM": 0.85,
+          "from": [
+            0,
+            -66
+          ],
+          "_note": "…y las del otro lado (way/1178476004). CON ALTURA (`riseM`): cinco peldaños de 17 cm que suben de la plazoleta hacia el noreste, con su respaldo atrás — en el lienzo y en 3D son un cuerpo, no franjas pintadas. Corridas 0,6 m al noreste de donde estaban para no montarse sobre la última asta y su arbusto."
         },
         {
+          "id": "gradas_plataforma",
           "at": [
-            -8.2,
-            -68.5
+            -8.05,
+            -69.5
           ],
-          "rotDeg": 0,
+          "rotDeg": 90,
           "size": [
-            2.6,
-            5
+            5,
+            2.6
           ],
           "n": 4,
-          "_note": "las gradas de la plataforma, del lado de la Calle 11"
+          "riseM": 0.8,
+          "from": [
+            -12,
+            -69.5
+          ],
+          "_note": "las gradas de la plataforma, del lado de la Calle 11: cuatro peldaños de 20 cm que suben del piso a su losa (0,8 m). Giradas 90°: las huellas corren de norte a sur y se sube hacia el este."
         }
       ],
       "structures": [

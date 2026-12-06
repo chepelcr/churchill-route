@@ -872,7 +872,7 @@
           "_osm": "way/1178451782: 12 x 10 m. La torre de las fotos: base cuadrada de dos cuerpos con portones de hierro abajo y vanos ochavados arriba, aletas escalonadas en las esquinas, las gotas colgantes bajo el balcón, el balcón con baranda, el tanque cilíndrico con su cornisa, la cúpula y su remate escalonado.",
           "tiers": [
             {
-              "_": "LA TORRE, de dos cuerpos: abajo los dos portones de hierro de cada cara, con su reja de marcos concéntricos y su fila de cuadros arriba, entre jambas escalonadas y bajo su cornisa (foto del portón); arriba los dos vanos OCHAVADOS de cada cara con su marco escalonado (foto de la torre); entre los dos cuerpos la banda clara, y bajo el balcón la gota colgante de en medio",
+              "_": "LA TORRE, de dos cuerpos y HUECA (`hollow`: por los portones y los vanos `through` se ve de lado a lado, como en la foto del portón, con el parque al otro lado): abajo los dos portones de hierro de cada cara, con su reja de marcos concéntricos y su fila de cuadros arriba, entre jambas escalonadas y bajo su cornisa (foto del portón); arriba los dos vanos OCHAVADOS de cada cara con su marco escalonado (foto de la torre); entre los dos cuerpos la banda clara, y bajo el balcón la gota colgante de en medio",
               "box": [
                 7.8,
                 7.8
@@ -931,7 +931,8 @@
                     "gapM": 0.1,
                     "hM": 0.24,
                     "depthM": 0.22
-                  }
+                  },
+                  "through": true
                 },
                 {
                   "f": [
@@ -968,7 +969,8 @@
                     "gapM": 0.1,
                     "hM": 0.24,
                     "depthM": 0.22
-                  }
+                  },
+                  "through": true
                 },
                 {
                   "f": [
@@ -993,7 +995,8 @@
                       0.18,
                       0.05
                     ]
-                  ]
+                  ],
+                  "through": true
                 },
                 {
                   "f": [
@@ -1018,7 +1021,8 @@
                       0.18,
                       0.05
                     ]
-                  ]
+                  ],
+                  "through": true
                 }
               ],
               "drops": {
@@ -1028,7 +1032,21 @@
                 "at": [
                   0.5
                 ]
+              },
+              "hollow": {
+                "wallM": 0.35
               }
+            },
+            {
+              "_": "LA COLUMNA de adentro, el tubo que baja del tanque: lo que se ve en medio por los portones y los vanos (foto de la torre)",
+              "disc": 0.5,
+              "n": 16,
+              "z": [
+                0,
+                11.5
+              ],
+              "wall": "concreteDark",
+              "cap": "concreteDark"
             },
             {
               "_": "LAS ALETAS de las cuatro esquinas, ART DECÓ: el pilar sube 2,6 m sobre el balcón y a cada lado baja en tres escalones hacia el tanque (foto de la cúpula)",

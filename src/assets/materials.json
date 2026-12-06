@@ -2183,7 +2183,7 @@
       "maxAlpha": 0.3,
       "maxElevDeg": 38
     },
-    "_detail3d": "LO QUE EL LIENZO NO DIBUJA Y LA VISTA 3D SÍ (`three/bodies.js`): cuánto sale de la pared un marco de vano y el cerco de un vano (`rim`), el grueso de un barrote de reja, de un poste y del pasamanos de una baranda, de un tirante de la celosía del Palacio, y en cuántos anillos se cierra una cúpula. METROS.",
+    "_detail3d": "LO QUE EL LIENZO NO DIBUJA Y LA VISTA 3D SÍ (`three/bodies.js`): cuánto sale de la pared un marco de vano y el cerco de un vano (`rim`), el grueso de un barrote de reja, de un poste y del pasamanos de una baranda, de un tirante de la celosía del Palacio, el grueso de la pared de un cuerpo hueco (`hollow`, la torre del tanque) y en cuántos anillos se cierra una cúpula. METROS.",
     "detail3d": {
       "rimDepthM": 0.04,
       "frameDepthM": 0.06,
@@ -2191,6 +2191,7 @@
       "railPostM": 0.035,
       "railBarM": 0.025,
       "trussM": 0.11,
+      "hollowWallM": 0.35,
       "domeRings": 8
     },
     "pole": {

@@ -2144,7 +2144,9 @@ antes de estar debajo. Ahora:
 * **LO QUE EL LIENZO NO DIBUJA Y LA VISTA 3D SÍ** (`three/bodies.js`, medidas en `materials.json → centro.detail3d`):
   un bloque de cuerpo puede traer, además de lo de siempre, `taper` (se angosta: el obelisco, un pedestal en talud),
   `stones` (mampostería de piezas de colores), `railing` (baranda de postes y pasamanos), `drops` (las gotas colgantes
-  bajo una losa), y en cada vano `shape: "chamfer"`, `frames` (marcos escalonados), `grille` (la reja) y `cornice`. La
+  bajo una losa), `hollow` (un CASCARÓN: cada pared es cara de afuera y de adentro con los huecos de sus vanos
+  `through` recortados de verdad, así por los portones de la torre del tanque se ve de lado a lado), y en cada vano
+  `shape: "chamfer"`, `frames` (marcos escalonados), `grille` (la reja) y `cornice`. La
   cúpula se cierra en anillos y la celosía del Palacio (`truss`) tiene tirantes. **Un vano sin `edge` va en TODAS las
   paredes**, como en el lienzo — en 3D se saltaba y el tanque no tenía portones. El lienzo pinta lo mismo a su medida
   (`c2d/bodies.js`). Un bloque con `sculpt` (un busto, el paño de una columna, una corona) es una forma, no una caja:

@@ -99,7 +99,7 @@ function wallBox(mesh, WP, u0, u1, z0, z1, d, ink) {
 // UN VANO: sus marcos escalonados (de afuera hacia adentro, cada uno sale más), el vano mismo delante del
 // último, su reja y su cornisa. `frames`: [[tinta, crece m, sale m], …]; `grille`: {ink, everyM, rings, insetM};
 // `cornice`: {ink, growM, gapM, hM, depthM}.
-function paintOpening(mesh, WP, op, base, wallInk, edgeInk) {
+function paintOpening(mesh, WP, op, base, wallInk, edgeInk, thick = 0) {
   const color = inkOf(op.ink, wallInk);
   const frames = [...(op.frames || []), ...(op.rim ? [[op.rim[0], op.rim[1], DETAIL.rimDepthM]] : [])]
     .sort((a, b) => b[1] - a[1]);
@@ -113,9 +113,12 @@ function paintOpening(mesh, WP, op, base, wallInk, edgeInk) {
     off = front;
   }
   const hole = openingOutline(op, WP.lenM, base, 0);
-  if (frames.length) wallReturn(mesh, WP, hole, off, off + 0.004, color);
-  const face = off + 0.006;
-  mesh.polygon(hole.map(([u, z]) => WP.P(u, z, face)), color, true);
+  // UN VANO QUE ATRAVIESA (`through`, en un cuerpo hueco): no lleva placa, la pared tiene el hueco de verdad
+  // (`holedWall`) y se ve de lado a lado; su reja queda a media pared
+  const through = op.through && thick > 0;
+  if (frames.length && !through) wallReturn(mesh, WP, hole, off, off + 0.004, color);
+  const face = through ? -thick / 2 - 0.012 : off + 0.006;
+  if (!through) mesh.polygon(hole.map(([u, z]) => WP.P(u, z, face)), color, true);
   const G = op.grille;
   if (G) {
     // LA REJA: barrotes de arriba abajo y marcos concéntricos, delante del vano
@@ -193,7 +196,7 @@ function details(mesh, tier, base, WP, edge, wallInk) {
   // LOS VANOS: un vano sin `edge` va en TODAS las paredes, como en el lienzo (`c2d/bodies.js → paintTier`)
   for (const opening of tier.openings ?? []) {
     if (opening.edge != null && opening.edge !== edge) continue;
-    paintOpening(mesh, WP, opening, base, wallInk, inkOf(tier.cap || tier.wall));
+    paintOpening(mesh, WP, opening, base, wallInk, inkOf(tier.cap || tier.wall), tier.hollow ? hollowOf(tier) : 0);
   }
   // LAS GOTAS bajo una losa (`drops`: {ink, z, rM, at: [f…]}): las bolas colgantes del tanque, entre vano y vano
   const D = tier.drops;
@@ -204,6 +207,29 @@ function details(mesh, tier, base, WP, edge, wallInk) {
     wallReturn(mesh, WP, pts, 0, r, inkOf(D.ink));
     mesh.polygon(pts.map(([pu, pz]) => WP.P(pu, pz, r)), inkOf(D.ink), true);
   }
+}
+
+
+// UN CUERPO HUECO (`hollow`: {wallM}): la torre del tanque, que de verdad es un cascarón con portones y vanos que
+// la atraviesan. Cada pared es dos caras —la de afuera y la de adentro, a `wallM`— con los huecos de sus vanos
+// `through` recortados de verdad, y el canto de cada hueco cerrando el grueso: por un portón se ve el interior y,
+// por el de enfrente, el parque del otro lado.
+const hollowOf = (tier) => tier.hollow.wallM ?? DETAIL.hollowWallM;
+function wallFace(mesh, WP, outer, holes, off, ink) {
+  const toV = (pts) => pts.map(([u, z]) => new Vector2(u, z)), all = [...outer, ...holes.flat()];
+  for (const [a, b, c] of ShapeUtils.triangulateShape(toV(outer), holes.map(toV))) {
+    mesh.triangle(WP.P(all[a][0], all[a][1], off), WP.P(all[b][0], all[b][1], off), WP.P(all[c][0], all[c][1], off), ink);
+  }
+}
+function holedWall(mesh, WP, tier, base, edge, wallInk) {
+  const t = hollowOf(tier), L = WP.lenM, zb = base + tier.z0, zt = base + tier.z1, e = 0.02;
+  const outer = [[0, zb], [L, zb], [L, zt], [0, zt]];
+  // un hueco tiene que quedar ADENTRO de su pared: el que llega al piso (un portón) arranca un pelo arriba
+  const holes = (tier.openings || []).filter((op) => op.through && (op.edge == null || op.edge === edge))
+    .map((op) => openingOutline(op, L, base, 0).map(([u, z]) => [Math.min(L - e, Math.max(e, u)), Math.min(zt - e, Math.max(zb + e, z))]));
+  wallFace(mesh, WP, outer, holes, 0, wallInk);
+  wallFace(mesh, WP, outer, holes, -t, wallInk);
+  for (const h of holes) wallReturn(mesh, WP, h, 0, -t, wallInk);
 }
 
 
@@ -303,8 +329,9 @@ function addTiers(mesh, body, municipal) {
       const wallKey = tier.faces?.[i]?.wall || tier.wall;
       const wall = inkOf(wallKey === "mural" ? "white" : wallKey);
       if (municipal && tier.z0 < 4 && cutFacade(mesh, low[i], low[j], top[i], top[j], wall)) continue;
-      mesh.quad(low[i], top[i], top[j], low[j], wall);
       const WP = wallPlane(low[i], low[j], top[i], top[j]);
+      if (tier.hollow && WP) holedWall(mesh, WP, tier, base, i, wall);
+      else mesh.quad(low[i], top[i], top[j], low[j], wall);
       if (WP) details(mesh, tier, base, WP, i, wall);
     }
     const roof = tier.roof;

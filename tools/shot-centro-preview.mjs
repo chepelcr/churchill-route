@@ -205,6 +205,10 @@ for (const P of doc.places) {
     count("astas", A.count);
   }
   place.labels = (P.labels || []).map((l) => { const [x, y] = F.at(l.at); return { x: Math.round(x), y: Math.round(y), text: l.text }; });
+  // LA ACERA EN EL PISO DEL LUGAR (`sidewalk`) y LAS LOMAS DE SUS ISLAS (`relief`, el recorte en px de mundo):
+  // las dos las resuelve el cliente (`c2d/centro.js`, `render/centroRelief.js`), el mundo sólo las lleva
+  if (P.sidewalk) place.sidewalk = { floor: P.sidewalk.floor };
+  if (P.relief) place.relief = { heightM: P.relief.heightM, slopeM: P.relief.slopeM, clip: F.flat(P.relief.clip) };
   for (const [id, uv] of Object.entries(P.landmarks || {})) lmMoves[id] = F.at(uv).map(Math.round);
 
   for (const tr of P.trees || []) { const [x, y] = F.at(tr.at).map(Math.round); flora.trees.push({ x, y, s: tr.s, k: tr.k }); }

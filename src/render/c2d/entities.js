@@ -23,6 +23,7 @@ import { drawCart3d } from "./furniture3d.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { hullOutline, paintHullSides } from "./vesselRigs.js";
+import { sink3d } from "../sink3d.js";
 import PRODUCTS_JSON from "../../../content/world/products.json" with { type: "json" };
 
 // actors.json is the visual source of truth. This file only maps simulation
@@ -234,21 +235,33 @@ function rigShadow(build) {
 /** Una receta de cajas (`body3d`) sobre el aparejo: `at`/`size` en fracciones del vehículo, `z` en
  *  metros, y lo pegado a una cara sólo si esa cara mira a la cámara. La comparten el tráfico y el
  *  vehículo del jugador. */
-function rigBoxes(R, recipe, hwM, hhM, color) {
+function rigBoxes(R, recipe, hwM, hhM, color, zk = 1) {
   for (const b of recipe) {
-    if (b.face && !R.faces([b.at[0] * hwM, b.at[1] * hhM, (b.z[0] + b.z[1]) / 2], [b.face[0], b.face[1], 0])) continue;
+    const z0 = b.z[0] * zk, z1 = b.z[1] * zk;
+    if (b.face && !R.faces([b.at[0] * hwM, b.at[1] * hhM, (z0 + z1) / 2], [b.face[0], b.face[1], 0])) continue;
     const ink = { top: color(b.top || b.ink), side: color(b.side || b.ink) };
-    R.at(b.key ?? b.z[1], () => R.box(b.at[0] * hwM, b.at[1] * hhM, b.z[0], b.z[1], b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink));
+    R.at(b.key ?? z1, () => R.box(b.at[0] * hwM, b.at[1] * hhM, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink));
   }
 }
 
 /** El vehículo del jugador EN 3D: su receta de cajas y su chofer, donde está el carro (x, y). */
 function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true } = {}) {
-  const ppm = PX_PER_M, hwM = veh.w / 2 / ppm, hhM = veh.h / 2 / ppm, topM = (veh.heightM || 1.5) + 1.5;
+  const ppm = PX_PER_M, topM = (veh.heightM || 1.5) + 1.5;
+  // EN LA CÁMARA LIBRE (el dron) EL VEHÍCULO TIENE SUS PROPORCIONES DE VERDAD. Su arte de juego es largo a propósito
+  // —un scooter de siete metros, para que se lea desde arriba— y sus alturas son reales, así que de costado salía
+  // chato como un trineo. `realM` es su largo y su ancho de verdad; con la exageración de la gente del puerto
+  // (`view3d.cameras.drone.vehicleRealK`, la misma de `person3d`) se escalan las tres medidas por igual, el
+  // asiento y las manos del chofer incluidos. `vehicleReal` (0…1) lo pone la vista 3D según cuán libre va la cámara.
+  const real = veh.realM ? sink3d()?.vehicleReal || 0 : 0, K = EFFECTS.view3d.cameras.drone.vehicleRealK;
+  const mixK = (a, b) => a + (b - a) * real, zk = mixK(1, K);
+  const hwM = mixK(veh.w / 2 / ppm, real ? veh.realM[0] * K / 2 : 0), hhM = mixK(veh.h / 2 / ppm, real ? veh.realM[1] * K / 2 : 0);
+  const driver = veh.driver && zk !== 1
+    ? { ...veh.driver, seatM: veh.driver.seatM * zk, ...(veh.driver.hands ? { hands: [veh.driver.hands[0], veh.driver.hands[1], veh.driver.hands[2] * zk] } : {}) }
+    : veh.driver;
   const ink = (spec) => partColor(spec, veh);
   const build = (R) => {
-    if (body && veh.body3d) rigBoxes(R, veh.body3d, hwM, hhM, ink);
-    if (rider && veh.driver) paintRider(R, veh.driver, VEHICLE_REG.driver3d, ink, hwM, hhM);
+    if (body && veh.body3d) rigBoxes(R, veh.body3d, hwM, hhM, ink, zk);
+    if (rider && driver) paintRider(R, driver, VEHICLE_REG.driver3d, ink, hwM, hhM);
     R.flush();
   };
   // la sombra es la de sus piezas y la de su chofer

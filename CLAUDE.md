@@ -62,11 +62,12 @@ The procedure is three steps and it is not optional:
 | **el modo Tren al Puerto: una máquina, un rizo, un paisaje, una época** | `src/assets/railway-art.json` (lo que se ve) · `src/assets/railway-sim.json` (lo que la física hace) |
 | **las máquinas, sus cuatro mejoras y su economía** | `src/content/railway/catalog.json` |
 | **un tramo del corredor Pacífico–Puntarenas** | `src/content/railway/levels/*.json` — el perfil lo escribe `tools/gen_railway_profile.py` |
-| **el Parque Mora y Cañas y la manzana de la Catedral** — su piso, sus bocas, el tanque, el Palacio, la Catedral, una banca | `content/world/centro.json` (METROS, en el marco de cada cuadra) → `pnpm world:centro`; tintas en `materials.json` → `centro`; pintor `c2d/centro.js` |
+| **el Parque Mora y Cañas y la manzana de la Catedral** — su piso, sus bocas, el tanque, el Palacio, la Catedral, una banca; **las lomas de sus islas** (`relief`), **su acera en el adoquín de adentro** (`sidewalk`), **un busto o el monumento de 1918** (`sculpt`, `stones`) | `content/world/centro.json` (METROS, en el marco de cada cuadra) → `pnpm world:centro`; tintas en `materials.json` → `centro`; pintor `c2d/centro.js`; las lomas `render/centroRelief.js`; las esculturas en 3D `three/sculpture.js` |
 | **un edificio histórico que OSM no tiene, o que tiene sin parcela** — la Bomba y Repuestos ACON, el Antiguo Matadero (su salón y su recinto), la Municipalidad, la Clínica San Rafael con el CEN-CINAI: su lote, lo manejable, sus bocas, **un portón que se abre solo** (`gates` → `world-props.json → gates.<tipo>`, `src/game/gates.js`), un camino interno de OSM que sale de la calzada (`dropRoads`), la parcela de OSM que reemplaza | `content/world/historic.json` (METROS desde el borde de adentro de las dos aceras de su esquina, o de una sola calle con `side: null` + `cornerLL`; `dropParcels`) → `pnpm world:historic` (`tools/emit_historic.py`; preview `pnpm preview:historic`); su cuerpo lo escribe `tools/gen_<id>_body.py` desde `tools/<id>_trace.json` → `world-props.json → bodies.<id>`; **apoyado en OSM** (huellas por id, aérea registrada, cámara de Street View): `tools/historic_osm.py` |
 | **lo de ADENTRO de un edificio que se vuelve traslúcido** — la oficina de la Municipalidad que se ve cuando el carro pasa por su túnel: el Concejo, los escritorios, la Alcaldía, el archivo y su gente | `src/assets/world-props.json` → `interiors.<cuerpo>` (METROS del marco del cuerpo sobre su losa `floorM`; `kits` de bloques, `furniture`, `staff`); qué sabe hacer la gente es el vocabulario `InteriorPose` (`churchill/world/enums/game.py` → `pnpm vocabulary`); tintas `materials.json → centro.inks.of*`; pintor `c2d/interior.js` sobre `people3d.js → paintPerson3d` (`baseM`, `seat`, `phone`, `carry`) |
 | **el velo de la Municipalidad** — cuánto se deja ver el edificio con el carro debajo, desde cuándo y qué tan rápido | `src/assets/materials.json` → `tunnelVeil` (`alpha`, `rampM`, `fadeS`, `standM`, `floor`); lo mide `src/render/tunnelVeil.js`, lo pintan `c2d/bodies.js → flushOverBodies`, `c2d/municipalTunnel.js → drawTunnelUnderside` y `three/` |
 | **algo que se levanta «como los edificios nuevos» sin venir del mundo** — la Capitanía, un quiosco, los cañones, **la UTN** | `src/assets/world-props.json` → `bodies` (bloques en METROS; tintas `$x` las pone el hito en `landmarks[*].inks`; `faces` cambia pared/bandas/ventanas por arista); una PARCELA que es ella misma lo nombra por su id en `parcels.byId` (la UTN: `tools/gen_utn_body.py` escribe su receta); pintor `c2d/bodies.js`, geometría `c2d/bodyGeometry.js` (la misma que emite el centro cívico) |
+| **cómo vuela la cámara 3D y cómo entra y sale de la vista del juego** — el dron (velocidad, aceleración, giro, gimbal, piso, cuánto corrige el plan, cuánto se achica el vehículo), la cámara detrás del vehículo, la apertura máxima de la pose del juego, lo que dura el paso entre cámaras | `src/assets/effects.json` → `view3d` (`cameras.game/follow/drone`, `transition`); modelo `src/game/drone.js`, director `src/render/cameras/index.js` |
 | **las graderías de un estadio en 3D** — qué es cada lado (gradería que vuela sobre la calle, tribuna techada), sus pilotes, sus torres de luz | `src/assets/world-props.json` → `stadiums3d.<id del hito>`; pintor `c2d/stadium3d.js`, sobre las gradas que el mundo estampa (`lm.stands.quads`) |
 | **the ground of one manzana or one parcel** | `content/world/blocks.json` → `manzanas` (BY GEO) / `parcels` (by id) |
 | **who stands on a pitch** | `content/world/blocks.json` → `crowd`; what a type IS → `src/game/npcTypes.json` |
@@ -308,11 +309,11 @@ renderer (the "view") lives behind a seam so backends can be swapped.
   **A BIG AUTHORED SET IS CULLED PIECE BY PIECE, never by its outer box**:
   `W.PUNTA` is 10 000 x 1 400 px and `drawPunta` used to paint all of it the
   moment any corner touched the view (`punta.js → seenPts/seenDisc`, each piece
-  caches its `_box`). `W.CENTRO` already did this per place and per structure. **THERE IS NO three.js LAYER
-  ANY MORE — the 2.5D is Canvas's own, and it is the only mode** (2026-11-17).
-  The opt-in three.js view (`?render=3d`, Ajustes → «Vista 2.5D (beta)») was
-  retired with its setting: the code lives at the tag `3d-attempt-2026-09-29`
-  (the first attempt at `3d-attempt-2026-08-26`). What gives the world volume
+  caches its `_box`). `W.CENTRO` already did this per place and per structure. **THE 2.5D IS CANVAS'S OWN
+  AND IT IS STILL THE DEFAULT** — the two earlier three.js views (tags `3d-attempt-2026-08-26`,
+  `3d-attempt-2026-09-29`) were retired on 2026-11-17. **The 3D that came back (2026-12-05) does not repaint
+  anything: it RE-USES these painters** through the 3D sink (see «EL MUNDO EN 3D» below), as an opt-in view of
+  the game (`?render=3d`) and as the recording camera (`?capture3d`). What gives the world volume in 2D
   is the Canvas pinhole of `c2d/depth.js`, and everything that stands up is
   built on it:
   * **`c2d/rig3d.js` — el aparejo**: points `(u, v, h)` in METRES in a thing's
@@ -2103,6 +2104,61 @@ antes de estar debajo. Ahora:
   sin alfa propio. El pasillo de la oficina abierta queda libre a propósito: corre encima del túnel y por ahí
   se ve pasar el carro. Nadie está simulado; todo sale del reloj del render y del índice de cada uno;
 * **los toldos de los quioscos también se desvanecen** (`centro.overUnderFadeS`) en vez de saltar al alfa.
+
+## EL MUNDO EN 3D — los mismos pintores, entregando en vez de pintar
+
+`src/render/sink3d.js`, `src/render/three/`, `src/render/cameras/`, `src/game/drone.js`; perillas en
+`effects.json → view3d`. Lo que hay hoy y por qué tiene esta forma:
+
+* **EL SUMIDERO 3D.** Todo lo que se levanta pasa por cinco cuellos de botella del lienzo: el aparejo
+  (`rig3d.makeRig`), la cola de cuerpos (`bodies.queueBody`, `paintBodyNow`), la gente (`paintPerson3d`), los
+  árboles (`flora.paintFlora`) y los faroles (`lights.paintStanding`). Con un sumidero puesto, cada uno ENTREGA lo
+  que iba a pintar —en metros, con su receta— y no pinta; sin sumidero es una comparación con null y el lienzo no
+  cambia. **Un pintor nuevo que se levanta por uno de esos cinco caminos aparece solo en 3D**; uno que pinta su
+  volumen a mano (las escenas de `shapes.js` con `heightM`, la tela de las banderas, los barcos de `vesselRigs`)
+  todavía sale plano en la textura del suelo — ésa es la lista de lo que falta migrar.
+* **LA PASADA DE RECOLECCIÓN** (`three/collect.js`) corre el compositor entero (`canvas2d.render(t, marco,
+  { collect: true })`) sobre un lienzo de UN píxel alrededor de lo que mira la cámara; termina con el mundo (sin
+  gaviotas, monedas, partículas, noche ni HUD). **El recolector** (`three/collector.js`) cachea por clave y firma
+  (`Faces.sig`): lo quieto se reusa, lo que se mueve va a un búfer dinámico por cuadro, el vehículo del jugador va
+  aparte (`mark("player")`, para esconderlo en primera persona y achicarlo en cámara libre).
+* **EL SUELO DE CERCA** (`three/ground.js`): trozos de 80 m pintados con el MISMO compositor como textura, con un
+  sumidero que descarta lo que se levanta, los rótulos apagados (`gfx.setLabelsOff`) y, porque el suelo es textura
+  de una escena con luz propia, **sin relieve, sin rótulos de calle y sin sombra de nubes** (`world.js`, si hay
+  sumidero): una nube quieta horneada en el piso se veía como una mancha negra al caer a 3D.
+* **LAS CÁMARAS SON MODOS** (`cameras/index.js`): una pose (ojo, punto que mira, arriba, apertura) o nada (la vista
+  del juego). `gamePose(frame)` es la clave de todo: el ojo a `parallax.cameraHeightM` sobre el centro y la apertura
+  que encuadra el mismo suelo — **es exactamente la cámara que el pinhole del lienzo dibuja a mano**, así que el
+  suelo cae en el mismo píxel y lo alto se levanta igual. El director mezcla el paso entre dos modos y desvanece el
+  lienzo mientras la cámara sigue en la pose del juego.
+* **LO CINEMATOGRÁFICO ES UN DRON** (`src/game/drone.js`, puro como `boat.js`): consignas de velocidad con
+  aceleración, respuesta, giro y gimbal limitados, piso sobre el suelo, y un piloto automático que sigue un plan de
+  vuelo (puntos con tiempo, alturas sobre el suelo, a qué mirar, `pitchMinDeg` por tramo) dando las mismas
+  consignas que una persona con palancas. Si una toma no se siente bien se corrige el plan o la perilla, no la toma.
+  El reel del Parque Mora y Cañas (Churchill Tráiler) es su primer vuelo.
+* **LA VISTA 3D DEL JUEGO** (`?render=3d` o `churchill_render = "3d"`, por defecto sigue el 2D): la escena vista con
+  `gamePose`, sin niebla, y el lienzo ENCIMA y transparente con lo que es de la pantalla
+  (`canvas2d.render { screenOnly }`). El tacto y la física no se enteran porque el suelo registra. Sin WebGL2, el
+  juego de siempre. **Falta para volverla el modo por defecto**: medirla en un teléfono, los rótulos (píldoras,
+  nombres de calle) sobre la escena, las escenas con `heightM` y las banderas en volumen.
+* **LO QUE EL LIENZO NO DIBUJA Y LA VISTA 3D SÍ** (`three/bodies.js`, medidas en `materials.json → centro.detail3d`):
+  un bloque de cuerpo puede traer, además de lo de siempre, `taper` (se angosta: el obelisco, un pedestal en talud),
+  `stones` (mampostería de piezas de colores), `railing` (baranda de postes y pasamanos), `drops` (las gotas colgantes
+  bajo una losa), y en cada vano `shape: "chamfer"`, `frames` (marcos escalonados), `grille` (la reja) y `cornice`. La
+  cúpula se cierra en anillos y la celosía del Palacio (`truss`) tiene tirantes. **Un vano sin `edge` va en TODAS las
+  paredes**, como en el lienzo — en 3D se saltaba y el tanque no tenía portones. El lienzo pinta lo mismo a su medida
+  (`c2d/bodies.js`). Un bloque con `sculpt` (un busto, el paño de una columna, una corona) es una forma, no una caja:
+  `bodyGeometry.buildBody` le deja su centro y hacia dónde mira, y `three/sculpture.js` la arma; en bronce, la cara
+  pulida (`inkLite`) contra el pelo y la barba oscuros es lo que distingue a Mora de Cañas.
+* **EL VEHÍCULO DEL JUGADOR, EN EL DRON, CON SUS PROPORCIONES** (`vehicles.json → realM`,
+  `view3d.cameras.drone.vehicleRealK`): su arte de juego mide siete metros de largo para leerse desde arriba y sus
+  alturas son reales, así que de costado era un trineo. En cámara libre largo, ancho y alto se escalan parejo (con la
+  exageración de la gente del puerto), y la cabeza del chofer es una BOLA del aparejo (`R.ball`): un disco en el lienzo
+  —el mismo polígono de siempre— y una esfera en 3D, donde el disco horizontal no se veía de costado.
+* **LAS ASTAS** del parque (`c2d/centro.js → paintPole`) se arman con el aparejo cuando hay sumidero: pintadas a mano en
+  el lienzo de recolección, en 3D no salían.
+* **Las sombras de sol en 3D** salen del mismo rayo y la misma fuerza que las del lienzo (`sun.js →
+  sunDirection3`, `sunlight()`); de noche no hay.
 
 ## EL TREN AL PUERTO — el segundo juego dentro del juego
 

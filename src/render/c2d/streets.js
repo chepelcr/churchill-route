@@ -21,6 +21,7 @@ import { drawBarricade3d, drawBench3d, drawGantrySignal3d, drawPoleSign3d } from
 import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
 import { sunShadow } from "./shadows.js";
+import { paintCentroSidewalks } from "./centro.js";
 
 //: LA SEÑALIZACIÓN, keyed by SignKind — see the note above `drawSign`.
 const SIGNS = PROPS.signs;
@@ -696,7 +697,7 @@ function paintRoads(roads, view, flat = false) {
     pathFor: roadPath,
     dashPathFor: dashPath,
     beforeAcera: () => paintParcels(view),
-    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); },
+    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, flat ? null : roadDepth()); },
     afterRoads: () => paintOwnOverRoad(view),
     depth: flat ? null : roadDepth(),
   });

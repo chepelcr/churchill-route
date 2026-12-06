@@ -20,9 +20,12 @@ import { Faces } from "./geometry.js";
 import { meshRig, nullRig } from "./rigMesh.js";
 import { addBody } from "./bodies.js";
 import { lampMesh, personMesh, treeMesh } from "./figures.js";
+import { reliefAt } from "../centroRelief.js";
 
 const ppm = W.PX_PER_M;
-const KEEP_FRAMES = 240;   // lo que no se entrega en este tanto de cuadros se libera
+const KEEP_FRAMES = 240;
+// la cota de lo que se para en el suelo: la del terreno, más la loma de una isla verde (`render/centroRelief.js`)
+const ground = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);   // lo que no se entrega en este tanto de cuadros se libera
 
 /**
  * `materials`: { structures, veiled, veiledDepth } de `three/index.js`. Devuelve { group, sink, begin, end,
@@ -89,7 +92,7 @@ export function createCollector(materials) {
       const key = keyOf(`r${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(rot * 500)}`);
       const job = { key, faces, done: false };
       pending.push(job);
-      return meshRig(faces, x, y, rot, rigPpm, W.groundZAt(x, y), () => { if (!job.done) { job.done = true; commit(key, faces); } });
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), () => { if (!job.done) { job.done = true; commit(key, faces); } });
     },
     body(S, vars, veil) {
       if (!S || !S.tiers) return;
@@ -120,7 +123,7 @@ export function createCollector(materials) {
       if (it.depth) it.depth.visible = true;
     },
     person(pe, look, facing) {
-      personMesh(tag === "player" ? playerFaces : dyn, pe, look || {}, facing, W.groundZAt(pe.x, pe.y), ppm);
+      personMesh(tag === "player" ? playerFaces : dyn, pe, look || {}, facing, ground(pe.x, pe.y), ppm);
     },
     /** Lo que se entregue hasta el próximo `mark(null)` es del jugador. */
     mark(t) {
@@ -130,12 +133,12 @@ export function createCollector(materials) {
     },
     tree(t) {
       const faces = new Faces();
-      treeMesh(faces, t, W.groundZAt(t.x, t.y));
+      treeMesh(faces, t, ground(t.x, t.y));
       commit(keyOf(`t${Math.round(t.x * 4)},${Math.round(t.y * 4)}`), faces, { stable: true });
     },
     lamp(l) {
       const faces = new Faces();
-      lampMesh(faces, l, W.groundZAt(l.x, l.y), ppm);
+      lampMesh(faces, l, ground(l.x, l.y), ppm);
       commit(keyOf(`l${Math.round(l.x * 4)},${Math.round(l.y * 4)}`), faces, { stable: true });
     },
   };

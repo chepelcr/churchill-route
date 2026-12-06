@@ -171,9 +171,10 @@ export function paintRider(R, d, D, ink, hwM, hhM) {
     });
   }
   R.at(zh + hr, () => {
-    R.poly(R.circle([u, v, zh], [1, 0, 0], [0, 1, 0], hr, 14), d.helmet ? ink(d.helmet) : D.skin);
-    if (!d.helmet) R.poly(R.circle([u - hr * 0.3, v, zh + 0.06], [1, 0, 0], [0, 1, 0], hr * 0.78, 12), D.hair);
-    else R.poly(R.circle([u + hr * 0.45, v, zh - 0.05], [1, 0, 0], [0, 1, 0], hr * 0.45, 10), D.skin);
+    // la cabeza, el pelo (o el casco y la cara que asoma): bolas — discos en el lienzo, esferas en 3D
+    R.ball([u, v, zh], hr, d.helmet ? ink(d.helmet) : D.skin, 14);
+    if (!d.helmet) R.ball([u - hr * 0.3, v, zh + 0.06], hr * 0.78, D.hair, 12);
+    else R.ball([u + hr * 0.45, v, zh - 0.05], hr * 0.45, D.skin, 10);
   });
 }
 

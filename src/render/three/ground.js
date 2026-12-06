@@ -15,6 +15,7 @@ import { render as paintCanvas } from "../canvas2d.js";
 import { dpr, setLabelsOff, withCanvasContext } from "../c2d/gfx.js";
 import { withSink3d } from "../sink3d.js";
 import { nullRig } from "./rigMesh.js";
+import { reliefAt, reliefPending, reliefTouches } from "../centroRelief.js";
 
 const ppm = W.PX_PER_M;
 const CHUNK_PX = W.TILE_PX / 10;   // 80 m: diez por mosaico, así un trozo nunca cruza el borde de uno
@@ -23,6 +24,7 @@ const NEAR_TEX = 1024, FAR_TEX = 512;
 const NEAR_M = 70, FAR_M = 175, KEEP_M = 230;
 const PER_FRAME = 2;
 const LIFT_M = 0.03;
+const RELIEF_STEP_M = 0.75;   // la malla de un trozo con lomas (`render/centroRelief.js`): un vértice cada tanto
 
 // lo que se levanta no se pinta en el suelo: lo pone el recolector
 const DISCARD = {
@@ -52,12 +54,15 @@ function paintChunk(i, j, size, tSeconds) {
 }
 
 function chunkMesh(i, j, tex) {
-  const n = 8, geo = new PlaneGeometry(CHUNK_M, CHUNK_M, n, n);
+  // LAS LOMAS DE LAS ISLAS VERDES levantan el suelo: el trozo que las toca se arma fino y cada vértice sube lo
+  // que sube su césped, así la textura del parque —senderos, adoquín, césped— se dobla con la loma
+  const hilly = reliefTouches(i * CHUNK_PX, j * CHUNK_PX, (i + 1) * CHUNK_PX, (j + 1) * CHUNK_PX);
+  const n = hilly ? Math.ceil(CHUNK_M / RELIEF_STEP_M) : 8, geo = new PlaneGeometry(CHUNK_M, CHUNK_M, n, n);
   geo.rotateX(-Math.PI / 2);
   const cx = (i + 0.5) * CHUNK_PX, cy = (j + 0.5) * CHUNK_PX, pos = geo.attributes.position;
   for (let v = 0; v < pos.count; v++) {
     const x = cx + pos.getX(v) * ppm, y = cy + pos.getZ(v) * ppm;
-    pos.setY(v, W.groundZAt(x, y) + LIFT_M);
+    pos.setY(v, W.groundZAt(x, y) + LIFT_M + (hilly ? reliefAt(x, y) : 0));
   }
   geo.computeVertexNormals();
   const mat = new MeshLambertMaterial({
@@ -89,6 +94,8 @@ export function createGroundDetail() {
       if (d > farM + CHUNK_M * 0.71) continue;
       // un trozo cuyo mosaico no ha llegado se pintaría en blanco: se espera
       if (!W.tileResident || !W.tileResident((i + 0.5) * CHUNK_PX, (j + 0.5) * CHUNK_PX)) continue;
+      // …y uno con lomas espera a que la loma se pueda medir
+      if (reliefPending(i * CHUNK_PX, j * CHUNK_PX, (i + 1) * CHUNK_PX, (j + 1) * CHUNK_PX)) continue;
       want.push({ key: `${i},${j}`, i, j, d, size: d <= Math.max(NEAR_M, farM * 0.75) ? NEAR_TEX : FAR_TEX });
     }
     want.sort((a, b) => a.d - b.d);

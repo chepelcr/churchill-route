@@ -164,12 +164,15 @@ export function setupPerspective(canvas) {
     const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12 : COLLECT_R;
     scene.fog = worldView ? null : fog;
     groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined);
+    // en cámara libre (el dron) el vehículo del jugador sale con sus proporciones de verdad (`entities.js →
+    // paintPlayer3d`): cuánto de libre tiene la pose, de 0 (la del juego) a 1
+    const free = shot?.eye && !shot.world && !shot.game ? (shot.free ?? 1) : 0;
+    collector.sink.vehicleReal = free;
     collectAround(collector, tSeconds, frame, focusX, focusY, reachM * W.PX_PER_M);
     if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats };
     // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve
     collector.setPlayerVisible(!state.attract && (!!shot?.eye || amount < 0.91));
-    // en cámara libre, el vehículo a una proporción más real (`view3d.cameras.drone.vehicleScale`)
-    const free = shot?.eye && !shot.world && !shot.game ? (shot.free ?? 1) : 0;
+    // …y a la escala que pida el dron (`view3d.cameras.drone.vehicleScale`)
     collector.setPlayerScale(mix(1, EFFECTS.view3d.cameras.drone.vehicleScale, free), surfacePoint(state.p.x, state.p.y, state.zM ?? 0));
     layer.style.visibility = "visible";
     renderer.render(scene, camera);

@@ -128,6 +128,9 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
       if (collect) { addDisc(q[0], q[1], Math.max(0.7, rM * ppm)); return; }
       g.fillStyle = R.ink(ink); g.beginPath(); g.arc(q[0], q[1], Math.max(0.7, rM * ppm), 0, TAU); g.fill();
     },
+    /** UNA BOLA (una cabeza, el pelo, un casco): en el lienzo, el disco que se ve desde arriba —el mismo
+     *  polígono de siempre—; en la vista 3D (`three/rigMesh.js`), una esfera */
+    ball(o, r, ink, n = 14) { R.poly(R.circle(o, [1, 0, 0], [0, 1, 0], r, n), ink); },
     /** puntos de un círculo de radio `r` alrededor de `o`, en el plano de los ejes unitarios e1, e2 */
     circle(o, e1, e2, r, n = 20, a0 = 0) {
       const out = [];

@@ -91,7 +91,7 @@ export function ridgeOf(t, uv) {
   return [a, b];
 }
 
-// las alas del Palacio: cada una tres cuerpos que vuelan uno sobre otro en la punta
+// las alas del Palacio: cada una tres cuerpos que vuelan uno sobre otro en la punta, y el techo de su ala arriba
 export function armTiers(A) {
   const tiers = [], F = A.floorsM, n = F.length - 1;
   for (const arm of A.list) {
@@ -100,7 +100,9 @@ export function armTiers(A) {
       const top = k === n - 1;
       tiers.push({
         box: [len, arm.wM], at: [Math.cos(a) * mid, Math.sin(a) * mid], rotDeg: arm.dirDeg, z: [F[k], F[k + 1]],
-        wall: A.wall, cap: A.cap, bands: A.bands, ...(top ? { truss: A.truss, stains: A.stains } : {}),
+        wall: A.wall, cap: A.cap, bands: A.bands,
+        // el último piso lleva la celosía —salvo un ala con techo (`truss: false`)— y el techo de su ala
+        ...(top ? { ...(arm.truss === false ? {} : { truss: A.truss }), stains: A.stains, ...(arm.roof ? { roof: arm.roof } : {}) } : {}),
       });
     }
   }
@@ -165,7 +167,16 @@ export function buildBody(spec, base, rot, F) {
     if (t.sortM != null) o.sortZ = t.sortM;
     const flip = area2(o.pts) < 0;
     if (flip) o.pts = wound(o.pts);
-    for (const k of ["edge", "bands", "windows", "parapet", "stains", "mosaic", "shadowOnly", "noShadow", "roll"]) if (t[k]) o[k] = t[k];
+    for (const k of ["edge", "bands", "windows", "parapet", "stains", "mosaic", "shadowOnly", "noShadow", "roll", "railing", "taper", "stones", "drops"]) if (t[k]) o[k] = t[k];
+    if (t.sculpt) {
+      // UNA ESCULTURA (`three/sculpture.js`): su centro en el mundo y hacia dónde MIRA — el +v de su bloque,
+      // girado con él y con la estructura — más el ancho y el fondo de su huella, en metros
+      const [du, dv] = t.at || [0, 0], c = Math.cos(rot), sn = Math.sin(rot);
+      const cen = [base[0] + du * c - dv * sn, base[1] + du * sn + dv * c], tr = rot + (t.rotDeg || 0) * RAD;
+      const p = F.at(cen), q = F.at([cen[0] - Math.sin(tr), cen[1] + Math.cos(tr)]);
+      o.sculpt = { ...t.sculpt, x: r1(p[0]), y: r1(p[1]), ang: +Math.atan2(q[1] - p[1], q[0] - p[0]).toFixed(4),
+        w: t.box ? t.box[0] : t.disc * 2, d: t.box ? t.box[1] : t.disc * 2, ppm };
+    }
     if (t.decal) {
       // el estampado: en qué paredes va (índices de vértice, como `openings.edge`), re-numeradas si el giro se invirtió
       const n = o.pts.length / 2;

@@ -24,7 +24,7 @@ export function nullRig(x, y, rot, ppm) {
   const R = {
     ppm, C: [0, 0, 1e6], shadow: true, items: [], silhouette: null,
     P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
-    ink: (k) => k, at() {}, flush() {}, line() {}, poly() {}, dot() {}, obox() {}, box() {}, text() {},
+    ink: (k) => k, at() {}, flush() {}, line() {}, poly() {}, dot() {}, ball() {}, obox() {}, box() {}, text() {},
     circle: (o, e1, e2, r, n = 20, a0 = 0) => circlePts(o, e1, e2, r, n, a0),
     faces: () => true,
   };
@@ -122,6 +122,15 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null) {
     },
     line, dot,
     poly(pts, ink) { polygon(pts, ink); },
+    // UNA BOLA: en el lienzo es el disco que se ve desde arriba; aquí una esfera (la cabeza del chofer, de costado,
+    // era un disco de canto: no se veía)
+    ball(o, r, ink) {
+      const nu = 12, nv = 7, at = (i, j) => {
+        const th = i / nu * TAU, ph = -Math.PI / 2 + j / nv * Math.PI;
+        return [o[0] + Math.cos(ph) * Math.cos(th) * r, o[1] + Math.cos(ph) * Math.sin(th) * r, o[2] + Math.sin(ph) * r];
+      };
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), ink);
+    },
     circle: circlePts,
     obox,
     box(u, v, z0, z1, w, d, ink, ang = 0) {

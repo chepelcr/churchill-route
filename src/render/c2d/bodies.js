@@ -50,19 +50,27 @@ function wallQuad(T, i, f0, f1, za, zb) {
   const pts = T.pts, j = (i + 2) % pts.length;
   const px = pts[i], py = pts[i + 1], ex = pts[j] - px, ey = pts[j + 1] - py;
   const x0 = px + ex * f0, y0 = py + ey * f0, x1 = px + ex * f1, y1 = py + ey * f1;
-  const a0 = OFF(x0, y0, za), a1 = OFF(x1, y1, za), b0 = OFF(x0, y0, zb), b1 = OFF(x1, y1, zb);
-  ctx.moveTo(x0 + a0[0], y0 + a0[1]);
-  ctx.lineTo(x1 + a1[0], y1 + a1[1]);
-  ctx.lineTo(x1 + b1[0], y1 + b1[1]);
-  ctx.lineTo(x0 + b0[0], y0 + b0[1]);
+  const A0 = TP(T, x0, y0, za), A1 = TP(T, x1, y1, za), B0 = TP(T, x0, y0, zb), B1 = TP(T, x1, y1, zb);
+  const a0 = OFF(A0[0], A0[1], za), a1 = OFF(A1[0], A1[1], za), b0 = OFF(B0[0], B0[1], zb), b1 = OFF(B1[0], B1[1], zb);
+  ctx.moveTo(A0[0] + a0[0], A0[1] + a0[1]);
+  ctx.lineTo(A1[0] + a1[0], A1[1] + a1[1]);
+  ctx.lineTo(B1[0] + b1[0], B1[1] + b1[1]);
+  ctx.lineTo(B0[0] + b0[0], B0[1] + b0[1]);
   ctx.closePath();
+}
+// UN CUERPO QUE SE ANGOSTA (`taper`, la fracción de su huella que queda arriba): el punto (x, y) de la
+// huella, a `z` metros, corrido hacia el centro — el obelisco de piedra, el pedestal en talud de un busto
+function TP(T, x, y, z) {
+  if (!T.taper || T.taper === 1) return [x, y];
+  const c = T._c || (T._c = polyCenter(T.pts)), k = 1 + (T.taper - 1) * Math.max(0, Math.min(1, (z - T.z0) / ((T.z1 - T.z0) || 1)));
+  return [c[0] + (x - c[0]) * k, c[1] + (y - c[1]) * k];
 }
 const shade = (color, lit) => (lit ? mixColor(color, M.wall.lit, M.wall.litMix) : mixColor(color, M.wall.dark, M.wall.darkMix));
 
 // un punto de la pared `i`: `f` a lo largo de la arista (0…1) y `z` metros de alto, ya corrido por el pinhole
 function wallPt(T, i, f, z) {
   const pts = T.pts, j = (i + 2) % pts.length;
-  const x = pts[i] + (pts[j] - pts[i]) * f, y = pts[i + 1] + (pts[j + 1] - pts[i + 1]) * f, o = OFF(x, y, z);
+  const [x, y] = TP(T, pts[i] + (pts[j] - pts[i]) * f, pts[i + 1] + (pts[j + 1] - pts[i + 1]) * f, z), o = OFF(x, y, z);
   return [x + o[0], y + o[1]];
 }
 // EL CONTORNO DE UN VANO en la pared `i` (`openings`): un rectángulo, o —con `shape`— un ARCO (el
@@ -80,6 +88,9 @@ function openingPath(T, i, op, lenM, grow) {
     const r = (f1 - f0) * lenM / 2 + g, rf = r / lenM, zs = Math.max(z0 - g, z1 + g - r);
     pts = [P(fc - rf, z0 - g), P(fc + rf, z0 - g)];
     for (let k = 0; k <= ARC_N; k++) { const a = (k / ARC_N) * Math.PI; pts.push(P(fc + rf * Math.cos(a), zs + r * Math.sin(a))); }
+  } else if (op.shape === "chamfer") {     // OCHAVADO: las dos esquinas de arriba cortadas a 45° (los vanos del tanque)
+    const w = (f1 - f0) * lenM, c = Math.min(op.chamferM ?? w * 0.22, w / 2, (z1 - z0) / 2), cf = c / lenM;
+    pts = [P(f0 - gf, z0 - g), P(f1 + gf, z0 - g), P(f1 + gf, z1 + g - c), P(f1 + gf - cf, z1 + g), P(f0 - gf + cf, z1 + g), P(f0 - gf, z1 + g - c)];
   } else {                                    // "disc"
     const a = (f1 - f0) * lenM / 2 + g, b = (z1 - z0) / 2 + g, zc = (z0 + z1) / 2;
     pts = [];
@@ -106,8 +117,8 @@ function rolledDown() {
 function capPath(T, z) {
   const p = new Path2D(), pts = T.pts;
   for (let i = 0; i < pts.length; i += 2) {
-    const o = OFF(pts[i], pts[i + 1], z);
-    if (i) p.lineTo(pts[i] + o[0], pts[i + 1] + o[1]); else p.moveTo(pts[i] + o[0], pts[i + 1] + o[1]);
+    const [x, y] = TP(T, pts[i], pts[i + 1], z), o = OFF(x, y, z);
+    if (i) p.lineTo(x + o[0], y + o[1]); else p.moveTo(x + o[0], y + o[1]);
   }
   p.closePath();
   return p;
@@ -259,6 +270,7 @@ function polyCenter(points) {
 
 function paintTier(T, at, vis, sunlit, sun, ppm) {
   if (T.facet) { paintFacet(T, at, sun); return; }
+  if (T.sculpt) { paintSculpt(T, sun); return; }
   if (T.round) { paintRoundTier(T, at, sun); return; }
   const h = T.z1 - T.z0, o1 = at(T.z1), pts = T.pts, n = pts.length;
   const zAt = (f) => T.z0 + h * f;
@@ -276,6 +288,7 @@ function paintTier(T, at, vis, sunlit, sun, ppm) {
       ctx.fillStyle = shade(ink(key), lit);
       ctx.beginPath(); wallQuad(T, i, 0, 1, zAt(f0), zAt(f1)); ctx.fill();
     }
+    if (T.stones) paintStones(T, i, lit, ppm);
     if (T.roll && T.roll.slat) {
       // las tablillas quedan del tamaño que tienen: se cuentan desde la caja hacia abajo, no se aprietan
       const every = M.roll.slatEveryM, w = M.roll.slatM;
@@ -312,8 +325,18 @@ function paintTier(T, at, vis, sunlit, sun, ppm) {
       // `rim`: [tinta, metros] — el marco que rodea el vano (el cerco blanco de un óculo ciego), el mismo
       // contorno crecido, pintado antes
       if (op.rim) { ctx.fillStyle = shade(ink(op.rim[0]), lit); ctx.beginPath(); openingPath(T, i, op, lenM, op.rim[1]); ctx.fill(); }
+      // `frames`: los marcos escalonados, el de más afuera primero (en 3D cada uno sale un poco más)
+      if (op.frames) for (const fr of [...op.frames].sort((a, b) => b[1] - a[1])) {
+        ctx.fillStyle = shade(ink(fr[0]), lit); ctx.beginPath(); openingPath(T, i, op, lenM, fr[1]); ctx.fill();
+      }
       ctx.fillStyle = shade(ink(op.ink), lit);
       ctx.beginPath(); openingPath(T, i, op, lenM, 0); ctx.fill();
+      // `cornice`: la moldura que vuela sobre el dintel
+      const Cn = op.cornice;
+      if (Cn && lenM > 0) {
+        const g = (Cn.growM ?? 0.2) / lenM, za = op.z[1] + (Cn.gapM ?? 0.1);
+        ctx.fillStyle = shade(ink(Cn.ink), lit); ctx.beginPath(); wallQuad(T, i, op.f[0] - g, op.f[1] + g, za, za + (Cn.hM ?? 0.2)); ctx.fill();
+      }
     }
   }
   // ---- la tapa
@@ -346,6 +369,58 @@ function paintTier(T, at, vis, sunlit, sun, ppm) {
   if (R && R.kind === "dome") paintDome(T, R, at);
   else if (R && R.ridge) paintRidgeRoof(T, R, at, sun, sunlit);
   if (T.truss) paintTruss(T, at);
+  if (T.railing) paintRailing(T);
+}
+
+// LA PIEDRA (`stones`): la mampostería de colores del obelisco, en las paredes que miran a la cámara — la misma
+// cuenta que `three/bodies.js → paintStones`, a la medida de lo que se alcanza a ver desde arriba
+function paintStones(T, i, lit, ppm) {
+  const S = T.stones, pts = T.pts, j = (i + 2) % pts.length;
+  const lenM = Math.hypot(pts[j] - pts[i], pts[j + 1] - pts[i + 1]) / ppm, h = T.z1 - T.z0, size = S.sizeM || 0.35;
+  const rows = Math.max(1, Math.round(h / size)), seed = pts[i] * 0.13 + pts[i + 1] * 0.07 + i / 2;
+  for (let r = 0; r < rows; r++) {
+    const cols = Math.max(1, Math.round(lenM / size)), shift = (r % 2) * 0.5;
+    for (let k = -1; k < cols; k++) {
+      const hh = hash01(seed * 0.37 + r * 7.31 + k * 3.17);
+      const fa = Math.max(0, (k + shift + hh * 0.18) / cols), fb = Math.min(1, (k + 1 + shift - 0.08 + hh * 0.12) / cols);
+      if (fb - fa < 0.02) continue;
+      ctx.fillStyle = shade(ink(S.inks[Math.floor(hash01(seed + r * 13.7 + k * 5.9) * S.inks.length)]), lit);
+      ctx.beginPath(); wallQuad(T, i, fa, fb, T.z0 + h * (r + 0.1) / rows, T.z0 + h * (r + 0.92) / rows); ctx.fill();
+    }
+  }
+}
+
+// LA BARANDA de un balcón (`railing`): el pasamanos —la tapa repetida a su alto— y un poste cada tanto
+function paintRailing(T) {
+  const R = T.railing, z = T.z1 + (R.hM ?? 1), pts = T.pts, n = pts.length;
+  ctx.strokeStyle = ink(R.ink); ctx.lineWidth = 0.8; ctx.lineCap = "round";
+  ctx.stroke(capPath(T, z));
+  ctx.beginPath();
+  for (let i = 0; i < n; i += 4) {
+    const [x, y] = TP(T, pts[i], pts[i + 1], T.z1), a = OFF(x, y, T.z1), b = OFF(x, y, z);
+    ctx.moveTo(x + a[0], y + a[1]); ctx.lineTo(x + b[0], y + b[1]);
+  }
+  ctx.stroke();
+}
+
+// UNA ESCULTURA DESDE ARRIBA (`sculpt`): en 3D tiene su forma (`three/sculpture.js`); en el lienzo se ve lo que
+// se ve desde un dron alto — un busto son sus hombros y su cabeza, un paño o una corona su anillo
+function paintSculpt(T, sun) {
+  const S = T.sculpt, H = T.z1 - T.z0, ppm = W.PX_PER_M, ca = Math.cos(S.ang), sa = Math.sin(S.ang);
+  const at = (z) => OFF(S.x, S.y, T.z0 + z), color = ink(S.ink || T.wall);
+  if (S.kind === "bust") {
+    const o = at(H * 0.4), oh = at(H * 0.86);
+    ctx.fillStyle = shade(color, false);
+    ctx.beginPath(); ctx.ellipse(S.x + o[0], S.y + o[1], S.w / 2 * ppm, S.d / 2 * ppm, S.ang + Math.PI / 2, 0, 6.283); ctx.fill();
+    // la cabeza, corrida un poco al frente, con su lado de sol
+    const hx = S.x + oh[0] + ca * 0.03 * H * ppm, hy = S.y + oh[1] + sa * 0.03 * H * ppm, r = 0.2 * H * ppm;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(hx, hy, r, 0, 6.283); ctx.fill();
+    ctx.fillStyle = shade(color, true); ctx.beginPath(); ctx.arc(hx - sun.dx * 0.12, hy - sun.dy * 0.12, r * 0.55, 0, 6.283); ctx.fill();
+    return;
+  }
+  const o = at(H);
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(S.x + o[0], S.y + o[1], S.w / 2 * ppm, 0, 6.283); ctx.fill();
 }
 
 // EL NOMBRE PINTADO SOBRE EL TECHO (`capText`: {lines, atM, heightM, ink, maxWM?, weight?, rotDeg?, zM?}), sin píldora —

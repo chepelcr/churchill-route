@@ -24,98 +24,6 @@
         }
       ]
     },
-    "bust": {
-      "_note": "pedestal blanco en talud con su banda de granito negro arriba, y el busto encima",
-      "tiers": [
-        {
-          "box": [
-            2.38,
-            2.38
-          ],
-          "z": [
-            0,
-            0.3
-          ],
-          "wall": "granite",
-          "cap": "granite"
-        },
-        {
-          "box": [
-            1.88,
-            1.88
-          ],
-          "z": [
-            0.3,
-            1.7
-          ],
-          "wall": "white",
-          "cap": "granite",
-          "bands": [
-            [
-              0.82,
-              1,
-              "granite"
-            ]
-          ]
-        },
-        {
-          "disc": 0.62,
-          "n": 8,
-          "z": [
-            1.7,
-            2.5
-          ],
-          "wall": "bronze",
-          "cap": "bronzeLite"
-        }
-      ]
-    },
-    "statue": {
-      "_note": "la figura del medio, más alta que los bustos",
-      "tiers": [
-        {
-          "box": [
-            2.5,
-            2.5
-          ],
-          "z": [
-            0,
-            0.3
-          ],
-          "wall": "granite",
-          "cap": "granite"
-        },
-        {
-          "box": [
-            2.0,
-            2.0
-          ],
-          "z": [
-            0.3,
-            1.9
-          ],
-          "wall": "white",
-          "cap": "granite",
-          "bands": [
-            [
-              0.84,
-              1,
-              "granite"
-            ]
-          ]
-        },
-        {
-          "disc": 0.74,
-          "n": 8,
-          "z": [
-            1.9,
-            3.4
-          ],
-          "wall": "statueStone",
-          "cap": "statueStoneLite"
-        }
-      ]
-    },
     "virgen": {
       "_note": "la Virgen con el Niño, en bronce oscuro sobre su roca",
       "tiers": [
@@ -187,6 +95,290 @@
           ],
           "wall": "shrubDark",
           "cap": "shrub"
+        }
+      ]
+    },
+    "busto_mora": {
+      "_note": "EL PRESIDENTE JUAN RAFAEL MORA: el pelo abundante peinado hacia atrás y la barba que le corre por la quijada hasta el mentón, sin bigote; saco y corbatín: el pedestal como quedó (foto de Cañas): basa gris en talud, fuste blanco que se angosta con la placa de bronce de arco arriba, la losa gris de remate, y encima el busto de bronce ESCULPIDO (`sculpt`, `three/sculpture.js`). Mira al parque (+v). La basa arranca en el suelo, bajo la plataforma.",
+      "tiers": [
+        {
+          "box": [
+            2.1,
+            2.1
+          ],
+          "z": [
+            0,
+            1.05
+          ],
+          "taper": 0.92,
+          "wall": "pedestalGrey",
+          "cap": "pedestalGrey"
+        },
+        {
+          "box": [
+            1.6,
+            1.6
+          ],
+          "z": [
+            1.05,
+            2.45
+          ],
+          "taper": 0.84,
+          "wall": "white",
+          "cap": "white",
+          "openings": [
+            {
+              "edge": 2,
+              "f": [
+                0.25,
+                0.75
+              ],
+              "z": [
+                1.32,
+                2.22
+              ],
+              "ink": "plaque",
+              "shape": "arch",
+              "rim": [
+                "pedestalGrey",
+                0.03
+              ]
+            }
+          ]
+        },
+        {
+          "box": [
+            1.75,
+            1.75
+          ],
+          "z": [
+            2.45,
+            2.65
+          ],
+          "wall": "pedestalGrey",
+          "cap": "pedestalGrey"
+        },
+        {
+          "box": [
+            1.15,
+            0.55
+          ],
+          "z": [
+            2.65,
+            3.75
+          ],
+          "wall": "bronze",
+          "cap": "bronzeLite",
+          "sculpt": {
+            "kind": "bust",
+            "hair": "full",
+            "tie": "bow",
+            "ink": "bronze",
+            "beard": "chin",
+            "inkLite": "bronzeLite"
+          }
+        }
+      ]
+    },
+    "busto_canas": {
+      "_note": "EL GENERAL JOSÉ MARÍA CAÑAS: la frente despejada, el pelo sólo atrás y a los lados, afeitado; saco y corbatín: el pedestal como quedó (foto de Cañas): basa gris en talud, fuste blanco que se angosta con la placa de bronce de arco arriba, la losa gris de remate, y encima el busto de bronce ESCULPIDO (`sculpt`, `three/sculpture.js`). Mira al parque (+v). La basa arranca en el suelo, bajo la plataforma.",
+      "tiers": [
+        {
+          "box": [
+            2.1,
+            2.1
+          ],
+          "z": [
+            0,
+            1.05
+          ],
+          "taper": 0.92,
+          "wall": "pedestalGrey",
+          "cap": "pedestalGrey"
+        },
+        {
+          "box": [
+            1.6,
+            1.6
+          ],
+          "z": [
+            1.05,
+            2.45
+          ],
+          "taper": 0.84,
+          "wall": "white",
+          "cap": "white",
+          "openings": [
+            {
+              "edge": 2,
+              "f": [
+                0.25,
+                0.75
+              ],
+              "z": [
+                1.32,
+                2.22
+              ],
+              "ink": "plaque",
+              "shape": "arch",
+              "rim": [
+                "pedestalGrey",
+                0.03
+              ]
+            }
+          ]
+        },
+        {
+          "box": [
+            1.75,
+            1.75
+          ],
+          "z": [
+            2.45,
+            2.65
+          ],
+          "wall": "pedestalGrey",
+          "cap": "pedestalGrey"
+        },
+        {
+          "box": [
+            1.15,
+            0.55
+          ],
+          "z": [
+            2.65,
+            3.75
+          ],
+          "wall": "bronze",
+          "cap": "bronzeLite",
+          "sculpt": {
+            "kind": "bust",
+            "hair": "receding",
+            "tie": "bow",
+            "ink": "bronze",
+            "inkLite": "bronzeLite"
+          }
+        }
+      ]
+    },
+    "monumento": {
+      "_note": "EL MONUMENTO DE 1918 (fotos de la placa y del remate): un obelisco de piedra de río y concha pegada con mortero, en talud, con la lápida de mármol en su cara al parque —«A la memoria de los beneméritos de la patria generales Juan Rafael Mora y José María Cañas, muertos en este lugar…»—, y encima, sobre su bocel, la columna truncada con el paño que le cuelga, la corona y el remate redondo. La piedra (`stones`), el paño y la corona (`sculpt`) los arma la vista 3D.",
+      "tiers": [
+        {
+          "box": [
+            2.7,
+            2.7
+          ],
+          "z": [
+            0,
+            3.4
+          ],
+          "taper": 0.4,
+          "wall": "mortar",
+          "cap": "rubble3",
+          "stones": {
+            "inks": [
+              "rubble1",
+              "rubble2",
+              "rubble3",
+              "rubble4",
+              "shell",
+              "rubble2"
+            ],
+            "sizeM": 0.32,
+            "gapM": 0.05,
+            "reliefM": 0.06
+          },
+          "openings": [
+            {
+              "edge": 2,
+              "f": [
+                0.2,
+                0.8
+              ],
+              "z": [
+                1.0,
+                3.0
+              ],
+              "ink": "marble",
+              "rim": [
+                "marbleEdge",
+                0.05
+              ]
+            }
+          ]
+        },
+        {
+          "disc": 0.42,
+          "n": 16,
+          "z": [
+            3.35,
+            3.55
+          ],
+          "wall": "columnStone",
+          "cap": "columnStoneLite",
+          "sculpt": {
+            "kind": "torus",
+            "ink": "columnStone"
+          }
+        },
+        {
+          "disc": 0.28,
+          "n": 14,
+          "z": [
+            3.5,
+            4.75
+          ],
+          "wall": "columnStone",
+          "cap": "columnStoneLite"
+        },
+        {
+          "disc": 0.34,
+          "n": 16,
+          "z": [
+            4.1,
+            4.75
+          ],
+          "wall": "columnStoneLite",
+          "cap": "columnStoneLite",
+          "sculpt": {
+            "kind": "drape",
+            "folds": 7,
+            "hemM": 0.3,
+            "depth": 0.14,
+            "ink": "columnStoneLite"
+          }
+        },
+        {
+          "disc": 0.36,
+          "n": 16,
+          "z": [
+            4.75,
+            4.95
+          ],
+          "wall": "wreath",
+          "cap": "wreath",
+          "sculpt": {
+            "kind": "torus",
+            "lumps": 12,
+            "ink": "wreath"
+          }
+        },
+        {
+          "disc": 0.3,
+          "n": 14,
+          "z": [
+            4.95,
+            5.1
+          ],
+          "wall": "columnStone",
+          "cap": "columnStoneLite",
+          "roof": {
+            "kind": "dome",
+            "riseM": 0.38,
+            "ink": "columnStoneLite",
+            "ink2": "columnStone"
+          }
         }
       ]
     }
@@ -441,6 +633,22 @@
               34.5
             ]
           ]
+        },
+        {
+          "id": "noroeste",
+          "floor": "adoquin",
+          "line": [
+            [
+              -9.5,
+              -67.5
+            ],
+            [
+              -23.5,
+              -75.5
+            ]
+          ],
+          "wM": 6,
+          "_note": "LA SALIDA EN DIAGONAL a la izquierda de los bustos (pedido 2026-12-06, la aérea): de la plazoleta hacia la Avenida 3 por el lado de la Calle 11, pasando al pie de la primera asta. Ocupa el sendero de OSM (way/1178476003) que antes eran gradas."
         }
       ],
       "mouths": [
@@ -482,22 +690,22 @@
             -20
           ],
           "_note": "`from`: de dónde viene el sendero. La boca sigue ESE rumbo en vez de salir a escuadra de la calle."
+        },
+        {
+          "id": "noroeste",
+          "at": [
+            -23.5,
+            -75.5
+          ],
+          "wM": 8,
+          "from": [
+            -9.5,
+            -67.5
+          ],
+          "_note": "la boca de la salida del noroeste en la Avenida 3, siguiendo el rumbo de su sendero"
         }
       ],
       "steps": [
-        {
-          "at": [
-            -13.5,
-            -74
-          ],
-          "rotDeg": -62,
-          "size": [
-            5,
-            6.5
-          ],
-          "n": 5,
-          "_note": "las gradas que bajan de los bustos a la Avenida 3 (way/1178476003)"
-        },
         {
           "at": [
             13.5,
@@ -661,9 +869,10 @@
           "rotDeg": 0,
           "solid": true,
           "label": "TANQUE",
-          "_osm": "way/1178451782: 12 x 10 m. La torre de las fotos: base cuadrada de dos cuerpos con portones de hierro abajo y vanos ochavados arriba, aletas en las esquinas, el balcón, el tanque cilíndrico y su cúpula.",
+          "_osm": "way/1178451782: 12 x 10 m. La torre de las fotos: base cuadrada de dos cuerpos con portones de hierro abajo y vanos ochavados arriba, aletas escalonadas en las esquinas, las gotas colgantes bajo el balcón, el balcón con baranda, el tanque cilíndrico con su cornisa, la cúpula y su remate escalonado.",
           "tiers": [
             {
+              "_": "LA TORRE, de dos cuerpos: abajo los dos portones de hierro de cada cara, con su reja de marcos concéntricos y su fila de cuadros arriba, entre jambas escalonadas y bajo su cornisa (foto del portón); arriba los dos vanos OCHAVADOS de cada cara con su marco escalonado (foto de la torre); entre los dos cuerpos la banda clara, y bajo el balcón la gota colgante de en medio",
               "box": [
                 7.8,
                 7.8
@@ -694,9 +903,35 @@
                   ],
                   "z": [
                     0,
-                    5.4
+                    5.2
                   ],
-                  "ink": "gate"
+                  "ink": "gateBack",
+                  "frames": [
+                    [
+                      "concreteLite",
+                      0.42,
+                      0.05
+                    ],
+                    [
+                      "concrete",
+                      0.22,
+                      0.05
+                    ]
+                  ],
+                  "grille": {
+                    "ink": "gateIron",
+                    "everyM": 0.24,
+                    "rings": 3,
+                    "insetM": 0.2,
+                    "transomM": 0.55
+                  },
+                  "cornice": {
+                    "ink": "concreteLite",
+                    "growM": 0.55,
+                    "gapM": 0.1,
+                    "hM": 0.24,
+                    "depthM": 0.22
+                  }
                 },
                 {
                   "f": [
@@ -705,9 +940,35 @@
                   ],
                   "z": [
                     0,
-                    5.4
+                    5.2
                   ],
-                  "ink": "gate"
+                  "ink": "gateBack",
+                  "frames": [
+                    [
+                      "concreteLite",
+                      0.42,
+                      0.05
+                    ],
+                    [
+                      "concrete",
+                      0.22,
+                      0.05
+                    ]
+                  ],
+                  "grille": {
+                    "ink": "gateIron",
+                    "everyM": 0.24,
+                    "rings": 3,
+                    "insetM": 0.2,
+                    "transomM": 0.55
+                  },
+                  "cornice": {
+                    "ink": "concreteLite",
+                    "growM": 0.55,
+                    "gapM": 0.1,
+                    "hM": 0.24,
+                    "depthM": 0.22
+                  }
                 },
                 {
                   "f": [
@@ -718,7 +979,21 @@
                     7.0,
                     10.3
                   ],
-                  "ink": "void"
+                  "ink": "void",
+                  "shape": "chamfer",
+                  "chamferM": 0.5,
+                  "frames": [
+                    [
+                      "concreteLite",
+                      0.36,
+                      0.05
+                    ],
+                    [
+                      "concrete",
+                      0.18,
+                      0.05
+                    ]
+                  ]
                 },
                 {
                   "f": [
@@ -729,14 +1004,37 @@
                     7.0,
                     10.3
                   ],
-                  "ink": "void"
+                  "ink": "void",
+                  "shape": "chamfer",
+                  "chamferM": 0.5,
+                  "frames": [
+                    [
+                      "concreteLite",
+                      0.36,
+                      0.05
+                    ],
+                    [
+                      "concrete",
+                      0.18,
+                      0.05
+                    ]
+                  ]
                 }
-              ]
+              ],
+              "drops": {
+                "ink": "concrete",
+                "z": 11.35,
+                "rM": 0.22,
+                "at": [
+                  0.5
+                ]
+              }
             },
             {
+              "_": "LAS ALETAS de las cuatro esquinas, ART DECÓ: el pilar sube 2,6 m sobre el balcón y a cada lado baja en tres escalones hacia el tanque (foto de la cúpula)",
               "box": [
-                1.3,
-                1.3
+                1.2,
+                1.2
               ],
               "at": [
                 -3.9,
@@ -744,47 +1042,111 @@
               ],
               "z": [
                 0,
-                13.2
+                14.1
               ],
               "wall": "concrete",
               "cap": "concreteLite"
             },
             {
               "box": [
-                1.3,
-                1.3
+                0.36,
+                0.75
               ],
               "at": [
-                3.9,
+                -3.12,
                 -3.9
               ],
               "z": [
-                0,
-                13.2
+                11.0,
+                13.5
               ],
               "wall": "concrete",
               "cap": "concreteLite"
             },
             {
               "box": [
-                1.3,
-                1.3
+                0.75,
+                0.36
               ],
               "at": [
-                3.9,
-                3.9
+                -3.9,
+                -3.12
               ],
               "z": [
-                0,
-                13.2
+                11.0,
+                13.5
               ],
               "wall": "concrete",
               "cap": "concreteLite"
             },
             {
               "box": [
-                1.3,
-                1.3
+                0.32,
+                0.6
+              ],
+              "at": [
+                -2.78,
+                -3.9
+              ],
+              "z": [
+                11.0,
+                12.95
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.6,
+                0.32
+              ],
+              "at": [
+                -3.9,
+                -2.78
+              ],
+              "z": [
+                11.0,
+                12.95
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.28,
+                0.45
+              ],
+              "at": [
+                -2.48,
+                -3.9
+              ],
+              "z": [
+                11.0,
+                12.45
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.45,
+                0.28
+              ],
+              "at": [
+                -3.9,
+                -2.48
+              ],
+              "z": [
+                11.0,
+                12.45
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                1.2,
+                1.2
               ],
               "at": [
                 -3.9,
@@ -792,55 +1154,439 @@
               ],
               "z": [
                 0,
-                13.2
+                14.1
               ],
               "wall": "concrete",
               "cap": "concreteLite"
             },
             {
+              "box": [
+                0.36,
+                0.75
+              ],
+              "at": [
+                -3.12,
+                3.9
+              ],
+              "z": [
+                11.0,
+                13.5
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.75,
+                0.36
+              ],
+              "at": [
+                -3.9,
+                3.12
+              ],
+              "z": [
+                11.0,
+                13.5
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.32,
+                0.6
+              ],
+              "at": [
+                -2.78,
+                3.9
+              ],
+              "z": [
+                11.0,
+                12.95
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.6,
+                0.32
+              ],
+              "at": [
+                -3.9,
+                2.78
+              ],
+              "z": [
+                11.0,
+                12.95
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.28,
+                0.45
+              ],
+              "at": [
+                -2.48,
+                3.9
+              ],
+              "z": [
+                11.0,
+                12.45
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.45,
+                0.28
+              ],
+              "at": [
+                -3.9,
+                2.48
+              ],
+              "z": [
+                11.0,
+                12.45
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                1.2,
+                1.2
+              ],
+              "at": [
+                3.9,
+                -3.9
+              ],
+              "z": [
+                0,
+                14.1
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.36,
+                0.75
+              ],
+              "at": [
+                3.12,
+                -3.9
+              ],
+              "z": [
+                11.0,
+                13.5
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.75,
+                0.36
+              ],
+              "at": [
+                3.9,
+                -3.12
+              ],
+              "z": [
+                11.0,
+                13.5
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.32,
+                0.6
+              ],
+              "at": [
+                2.78,
+                -3.9
+              ],
+              "z": [
+                11.0,
+                12.95
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.6,
+                0.32
+              ],
+              "at": [
+                3.9,
+                -2.78
+              ],
+              "z": [
+                11.0,
+                12.95
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.28,
+                0.45
+              ],
+              "at": [
+                2.48,
+                -3.9
+              ],
+              "z": [
+                11.0,
+                12.45
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.45,
+                0.28
+              ],
+              "at": [
+                3.9,
+                -2.48
+              ],
+              "z": [
+                11.0,
+                12.45
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                1.2,
+                1.2
+              ],
+              "at": [
+                3.9,
+                3.9
+              ],
+              "z": [
+                0,
+                14.1
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.36,
+                0.75
+              ],
+              "at": [
+                3.12,
+                3.9
+              ],
+              "z": [
+                11.0,
+                13.5
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.75,
+                0.36
+              ],
+              "at": [
+                3.9,
+                3.12
+              ],
+              "z": [
+                11.0,
+                13.5
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.32,
+                0.6
+              ],
+              "at": [
+                2.78,
+                3.9
+              ],
+              "z": [
+                11.0,
+                12.95
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.6,
+                0.32
+              ],
+              "at": [
+                3.9,
+                2.78
+              ],
+              "z": [
+                11.0,
+                12.95
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.28,
+                0.45
+              ],
+              "at": [
+                2.48,
+                3.9
+              ],
+              "z": [
+                11.0,
+                12.45
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "box": [
+                0.45,
+                0.28
+              ],
+              "at": [
+                3.9,
+                2.48
+              ],
+              "z": [
+                11.0,
+                12.45
+              ],
+              "wall": "concrete",
+              "cap": "concreteLite"
+            },
+            {
+              "_": "EL BALCÓN: la losa que vuela alrededor del tanque, con su baranda de tubo de tres pasamanos",
               "disc": 4.7,
               "n": 24,
               "z": [
                 11.5,
-                11.9
+                11.85
               ],
               "wall": "concreteDark",
               "cap": "concreteLite",
-              "edge": "rail"
+              "edge": "rail",
+              "railing": {
+                "ink": "rail",
+                "hM": 1.0,
+                "everyM": 1.25,
+                "rails": 3
+              }
             },
             {
+              "_": "EL TANQUE: el cilindro de concreto manchado",
               "disc": 4.0,
-              "n": 24,
+              "n": 32,
               "z": [
-                11.9,
-                17.6
+                11.85,
+                16.8
               ],
               "wall": "tank",
               "cap": "tankTop",
-              "bands": [
-                [
-                  0.9,
-                  1,
-                  "concreteDark"
-                ]
-              ],
               "stains": "tankStain"
             },
             {
-              "disc": 4.0,
-              "n": 24,
+              "_": "LA CORNISA que corona el cilindro, un poco más ancha, y el escalón donde nace la cúpula",
+              "disc": 4.15,
+              "n": 32,
               "z": [
-                17.6,
-                17.6
+                16.8,
+                17.2
+              ],
+              "wall": "concreteLite",
+              "cap": "concreteLite"
+            },
+            {
+              "disc": 3.85,
+              "n": 32,
+              "z": [
+                17.2,
+                17.35
+              ],
+              "wall": "concrete",
+              "cap": "dome"
+            },
+            {
+              "_": "LA CÚPULA, redonda (en 3D se cierra en anillos, no en cono)",
+              "disc": 3.75,
+              "n": 32,
+              "z": [
+                17.35,
+                17.35
               ],
               "wall": "tankTop",
               "cap": "dome",
               "roof": {
                 "kind": "dome",
-                "riseM": 3.3,
+                "riseM": 2.45,
                 "ink": "dome",
                 "ink2": "domeLite"
               }
+            },
+            {
+              "_": "EL REMATE ESCALONADO de la clave: cuatro discos, cada uno más angosto",
+              "disc": 0.55,
+              "n": 12,
+              "z": [
+                19.7,
+                19.85
+              ],
+              "wall": "concrete",
+              "cap": "concreteDark"
+            },
+            {
+              "disc": 0.4,
+              "n": 12,
+              "z": [
+                19.85,
+                20.0
+              ],
+              "wall": "concrete",
+              "cap": "concreteDark"
+            },
+            {
+              "disc": 0.27,
+              "n": 10,
+              "z": [
+                20.0,
+                20.15
+              ],
+              "wall": "concrete",
+              "cap": "concreteDark"
+            },
+            {
+              "disc": 0.15,
+              "n": 8,
+              "z": [
+                20.15,
+                20.3
+              ],
+              "wall": "concrete",
+              "cap": "concreteDark"
             }
           ]
         },
@@ -878,7 +1624,7 @@
           ]
         },
         {
-          "kit": "bust",
+          "kit": "busto_canas",
           "id": "busto_canas",
           "name": "General José María Cañas",
           "at": [
@@ -888,16 +1634,16 @@
           "_osm": "node/10947647668"
         },
         {
-          "kit": "statue",
+          "kit": "monumento",
           "id": "estatua",
-          "name": "Monumento",
+          "name": "Monumento a Mora y Cañas (1918)",
           "at": [
             0,
             -70.4
           ]
         },
         {
-          "kit": "bust",
+          "kit": "busto_mora",
           "id": "busto_mora",
           "name": "Presidente Juan Rafael Mora",
           "at": [
@@ -915,7 +1661,7 @@
             -71
           ],
           "rotDeg": 0,
-          "_osm": "way/545111073 (`building=ruins`, 6 niveles): una X de cuatro alas de ~22 m con el cilindro de la escalera al centro; el ala del noreste es más ancha. Acá a 0,75 para caber en el lóbulo de la cuadra del juego. De las fotos: cada piso vuela sobre el de abajo en la punta del ala, bandas celestes entre losas de concreto, y la celosía de concreto coronando el techo.",
+          "_osm": "way/545111073 (`building=ruins`, 6 niveles): una X de cuatro alas de ~22 m; el ala del noreste es más ancha. Acá a 0,75 para caber en el lóbulo de la cuadra del juego. De las fotos: cada piso vuela sobre el de abajo en la punta del ala, bandas celestes entre losas de concreto, y la celosía de concreto coronando el techo. De la aérea (2026-12-06): un cuadrado al centro con techo de PIRÁMIDE, las alas del suroeste y del noreste también en pirámide, la del noroeste a DOS AGUAS de teja roja a lo largo del ala, la del sureste PLANA con su celosía, y CUATRO CILINDROS pequeños en las esquinas internas de la cruz.",
           "arms": {
             "_note": "las cuatro alas de la X, IGUALES: mismo ancho, misma altura, y NO SE MONTAN — cada una arranca donde ya no toca a su vecina. Así ninguna queda pintada encima de otra, que era lo que las hacía verse de alturas distintas.",
             "reachM": 16.5,
@@ -974,26 +1720,120 @@
               },
               {
                 "dirDeg": 135,
-                "wM": 9
+                "wM": 9,
+                "roof": {
+                  "kind": "pyramid",
+                  "riseM": 2.4,
+                  "ink": "paTile",
+                  "ink2": "paTileLite"
+                },
+                "truss": false
               },
               {
                 "dirDeg": 225,
-                "wM": 9
+                "wM": 9,
+                "roof": {
+                  "kind": "gable",
+                  "riseM": 2.0,
+                  "ink": "paTileRed",
+                  "ink2": "paTileRedLite"
+                },
+                "truss": false
               },
               {
                 "dirDeg": 315,
-                "wM": 9
+                "wM": 9,
+                "roof": {
+                  "kind": "pyramid",
+                  "riseM": 2.4,
+                  "ink": "paTile",
+                  "ink2": "paTileLite"
+                },
+                "truss": false
               }
-            ]
+            ],
+            "_roof": "EL TECHO DE CADA ALA (`list[].roof`, en el último piso), de la aérea: pirámide al suroeste y al noreste, dos aguas de teja roja a lo largo del ala al noroeste; el ala del sureste queda plana con su celosía (`truss: false` se la quita a las que llevan techo)."
           },
           "tiers": [
             {
-              "_": "UN solo cilindro —la escalera— en el cruce: llega a la altura de los techos, las alas lo abrazan y ASOMA en cada esquina interna de la X",
-              "disc": 8.6,
-              "n": 32,
+              "_": "EL CRUCE: un cuadrado del ancho de las alas, con su techo de pirámide (la aérea), donde antes iba un solo cilindro",
+              "box": [
+                9.2,
+                9.2
+              ],
+              "rotDeg": 45,
               "z": [
                 0,
-                13.7
+                13.8
+              ],
+              "wall": "paConcrete",
+              "cap": "paRoof",
+              "roof": {
+                "kind": "pyramid",
+                "riseM": 2.6,
+                "ink": "paTile",
+                "ink2": "paTileLite"
+              }
+            },
+            {
+              "_": "LOS CUATRO CILINDROS, pequeños, en las esquinas internas de la cruz: tocan las dos alas que los abrazan y asoman sobre su losa",
+              "disc": 1.75,
+              "n": 20,
+              "at": [
+                8.5,
+                0
+              ],
+              "z": [
+                0,
+                14.4
+              ],
+              "wall": "paTower",
+              "cap": "paTowerLite",
+              "stains": "paStain",
+              "edge": "paTruss"
+            },
+            {
+              "disc": 1.75,
+              "n": 20,
+              "at": [
+                0,
+                8.5
+              ],
+              "z": [
+                0,
+                14.4
+              ],
+              "wall": "paTower",
+              "cap": "paTowerLite",
+              "stains": "paStain",
+              "edge": "paTruss"
+            },
+            {
+              "disc": 1.75,
+              "n": 20,
+              "at": [
+                -8.5,
+                0
+              ],
+              "z": [
+                0,
+                14.4
+              ],
+              "wall": "paTower",
+              "cap": "paTowerLite",
+              "stains": "paStain",
+              "edge": "paTruss"
+            },
+            {
+              "disc": 1.75,
+              "n": 20,
+              "at": [
+                0,
+                -8.5
+              ],
+              "z": [
+                0,
+                14.4
               ],
               "wall": "paTower",
               "cap": "paTowerLite",
@@ -1292,7 +2132,34 @@
           ],
           "text": "PARQUE MORA Y CAÑAS"
         }
-      ]
+      ],
+      "sidewalk": {
+        "floor": "adoquin",
+        "_note": "LA ACERA DEL PARQUE va en el adoquín de adentro, como la de la Municipalidad (pedido 2026-12-06): la misma banda que pintan las calles, recortada a la cuadra (`c2d/centro.js → paintCentroSidewalks`)."
+      },
+      "relief": {
+        "heightM": 1.1,
+        "slopeM": 4.5,
+        "clip": [
+          [
+            -50,
+            -56
+          ],
+          [
+            38.5,
+            -56
+          ],
+          [
+            38.5,
+            72
+          ],
+          [
+            -50,
+            72
+          ]
+        ],
+        "_note": "LAS ISLAS VERDES NO SON PLANAS (foto desde la calle): cada una es una loma de césped de un metro que baja en talud hacia los senderos y la acera. Se mide la distancia al borde del césped (`render/centroRelief.js`): la vista 3D levanta el suelo y lo que crece en él, y el lienzo la sombrea con el sol. `clip`: sólo el cuerpo del parque — la plazoleta de los bustos, las astas y el lóbulo del Palacio quedan a ras."
+      }
     },
     {
       "id": "catedral",

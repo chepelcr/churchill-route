@@ -111,14 +111,26 @@ export function render(tSeconds) {
   // el velo de la Municipalidad, UNA vez por cuadro y antes de los dos pintores: lo leen el lienzo y la cámara
   // de grabación, y con la grabación encima el lienzo ni se pinta
   updateTunnelVeil(tSeconds);
-  let opacity = 1;
+  let opacity = 1, screenOnly = false;
   // EL DIRECTOR DE CÁMARAS, si hay un modo activo (o un paso en curso): manda la pose y cuánto se desvanece
   // el lienzo. Sin modo, la cámara de grabación de siempre (`setCaptureView`)
   const directed = captureAllowed ? updateCameras({
     frame: camera, state, t: tSeconds,
     dt: lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime)),
   }) : null;
-  if (directed && perspective) {
+  if (directed && perspective && world3dRequested) {
+    // CON EL MUNDO EN 3D NO HAY NADA QUE FUNDIR: la vista del juego y la cámara libre son la MISMA escena, así
+    // que la escena se pinta siempre y el paso entre las dos es sólo un movimiento de cámara —despegar de la
+    // vista cenital del juego y volver a ella—. Lo único que se desvanece con `blend` es lo que es de la
+    // pantalla del juego (la pasada `screenOnly`: gaviotas que cruzan, la noche con sus pozos de luz, la
+    // lluvia), que sólo vale para esa vista
+    const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
+    lastTime = tSeconds;
+    fade = directed.blend;
+    if (perspective.draw(camera, 1, dt, directed.pose, tSeconds)) { screenOnly = true; opacity = 1 - fade; }
+    else perspective.hide();
+    if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
+  } else if (directed && perspective) {
     const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
     lastTime = tSeconds;
     fade = directed.blend;
@@ -135,7 +147,6 @@ export function render(tSeconds) {
     } else if (fade === 0) perspective.hide();
     if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   }
-  let screenOnly = false;
   if (world3dRequested && !directed && !captureView && fade === 0) {
     ensurePerspective();
     if (perspective) {

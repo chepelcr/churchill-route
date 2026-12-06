@@ -18,6 +18,10 @@ import EFFECTS from "../../assets/effects.json" with { type: "json" };
 const PALETTE = MATERIALS.captureLighting;
 
 const range = 560;
+// LA NIEBLA ES DE LA CÁMARA LIBRE: empieza a `FOG_NEAR_M` del ojo. La vista del juego mira a plomo un rectángulo
+// conocido y no tiene — la niebla se corre más allá del plano lejano (`FOG_CLEAR_M`) en vez de quitarse, así el
+// paso entre la vista del juego y el dron la abre de a poco y ningún material se recompila al despegar
+const FOG_NEAR_M = 115, FOG_CLEAR_M = 2400;
 const COLLECT_R = 220;   // m alrededor de lo que se mira: más allá la niebla ya se lo come
 const SHADOW_M = 120;    // m del mapa de sombras a cada lado del punto que se mira
 const day = new Color(PALETTE.day), night = new Color(PALETTE.night), storm = new Color(PALETTE.overcast);
@@ -38,7 +42,7 @@ export function setupPerspective(canvas) {
   canvas.before(layer);
   const scene = new Scene();
   scene.background = day.clone();
-  const fog = new Fog(day, 115, range);
+  const fog = new Fog(day, FOG_NEAR_M, range);
   scene.fog = fog;
   const sky = new HemisphereLight(PALETTE.skyBounce, PALETTE.landBounce, 2.4);
   const sun = new DirectionalLight(PALETTE.sun, 1.6);
@@ -164,11 +168,15 @@ export function setupPerspective(canvas) {
     // la vista del juego en 3D mira a plomo un rectángulo conocido: se trae y se recolecta sólo eso, sin niebla
     const worldView = !!shot?.world;
     const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12 : COLLECT_R;
-    scene.fog = worldView ? null : fog;
     groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined);
     // en cámara libre (el dron) el vehículo del jugador sale con sus proporciones de verdad (`entities.js →
     // paintPlayer3d`): cuánto de libre tiene la pose, de 0 (la del juego) a 1
     const free = shot?.eye && !shot.world && !shot.game ? (shot.free ?? 1) : 0;
+    // …y con la misma medida se abre la niebla: ninguna en la vista del juego, entera en la cámara libre; la del
+    // chofer (sin ojo propio) la lleva siempre
+    const haze = worldView || shot?.game ? 0 : shot?.eye ? clamp(free, 0, 1) : 1;
+    fog.near = mix(FOG_CLEAR_M, FOG_NEAR_M, haze);
+    fog.far = mix(FOG_CLEAR_M + 1, range, haze);
     collector.sink.vehicleReal = free;
     collectAround(collector, tSeconds, frame, focusX, focusY, reachM * W.PX_PER_M);
     if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats };

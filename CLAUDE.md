@@ -2130,7 +2130,12 @@ antes de estar debajo. Ahora:
   del juego). `gamePose(frame)` es la clave de todo: el ojo a `parallax.cameraHeightM` sobre el centro y la apertura
   que encuadra el mismo suelo — **es exactamente la cámara que el pinhole del lienzo dibuja a mano**, así que el
   suelo cae en el mismo píxel y lo alto se levanta igual. El director mezcla el paso entre dos modos y desvanece el
-  lienzo mientras la cámara sigue en la pose del juego.
+  lienzo mientras la cámara sigue en la pose del juego. **Con el mundo en 3D (`?render=3d`) no hay nada que fundir**
+  (`Renderer.js`): la vista del juego y la cámara libre son la MISMA escena, así que la escena se pinta siempre y
+  `blend` sólo desvanece la pasada de pantalla (`screenOnly`); despegar de la vista de arriba y volver a ella es un
+  movimiento de cámara. La niebla se abre con `free` (`three/index.js`), la misma medida que da al vehículo sus
+  proporciones reales: ninguna en la pose del juego, entera en la cámara libre, y se corre más allá del plano lejano
+  en vez de quitarse, para que ningún material se recompile al despegar.
 * **LO CINEMATOGRÁFICO ES UN DRON** (`src/game/drone.js`, puro como `boat.js`): consignas de velocidad con
   aceleración, respuesta, giro y gimbal limitados, piso sobre el suelo, y un piloto automático que sigue un plan de
   vuelo (puntos con tiempo, alturas sobre el suelo, a qué mirar, `pitchMinDeg` por tramo) dando las mismas

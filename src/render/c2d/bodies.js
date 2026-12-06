@@ -573,11 +573,11 @@ function paintRidgeRoof(T, R, at, sun, sunlit) {
   }
 }
 
-// la celosía de concreto del Palacio: dos cuerdas y su zigzag, sobre los lados largos
+// la celosía de concreto del Palacio: dos cuerdas y su zigzag, sobre los lados largos (o los de `edges`)
 function paintTruss(T, at) {
   const pts = T.pts, lo = at(T.z1), hi = at(T.z1 + T.truss.h);
   ctx.strokeStyle = ink(T.truss.ink); ctx.lineWidth = 1.3; ctx.lineJoin = "round"; ctx.lineCap = "round";
-  for (const i of [0, 4]) {
+  for (const i of (T.truss.edges || [0, 2]).map((e) => e * 2)) {
     const j = (i + 2) % pts.length, px = pts[i], py = pts[i + 1], ex = pts[j] - px, ey = pts[j + 1] - py;
     const cnt = Math.max(2, Math.round(Math.hypot(ex, ey) / T.truss.every));
     ctx.beginPath();

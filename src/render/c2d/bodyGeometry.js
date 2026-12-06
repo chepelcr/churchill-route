@@ -119,6 +119,8 @@ export function armTiers(A) {
       tiers.push({
         box: [len, arm.wM], at: [Math.cos(a) * mid, Math.sin(a) * mid], rotDeg: arm.dirDeg, z: [F[k], F[k + 1]],
         wall: A.wall, cap: A.cap, bands: A.bands, ...(k === 1 && A.pilotis ? { soffit: true } : {}),
+        // `hideInner`: la punta de adentro (arista 3) toca el cruce — es la misma pared, y pintada se montaba en su techo
+        ...(A.hideInner ? { hideEdges: [3] } : {}),
         // el último piso lleva la celosía —salvo un ala con techo (`truss: false`)— y el techo de su ala
         ...(top ? { ...(arm.truss === false ? {} : { truss: A.truss }), stains: A.stains, ...(arm.roof ? { roof: arm.roof } : {}) } : {}),
       });
@@ -217,7 +219,8 @@ export function buildBody(spec, base, rot, F) {
       o.openings = t.openings.map((op) => (op.edge == null || !flip ? op : { ...op, edge: (n - 2 - op.edge + n) % n, f: [1 - op.f[1], 1 - op.f[0]] }));
     }
     if (t.capText) o.capText = capTextOf(t.capText, base, rot, F);
-    if (t.truss) o.truss = { ink: t.truss.ink, h: t.truss.hM, every: r1(t.truss.everyM * ppm) };
+    // `edges`: en qué lados de la huella va (índices de arista); sin decirlo, los dos largos de una caja (0 y 2)
+    if (t.truss) o.truss = { ink: t.truss.ink, h: t.truss.hM, every: r1(t.truss.everyM * ppm), ...(t.truss.edges ? { edges: t.truss.edges } : {}) };
     if (t.roof) {
       const rg = ridgeOf(t, uv);
       o.roof = { kind: t.roof.kind, rise: t.roof.riseM, ink: t.roof.ink, ink2: t.roof.ink2 };

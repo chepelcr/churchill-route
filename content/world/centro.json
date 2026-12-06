@@ -772,8 +772,41 @@
                 0,
                 2.3
               ],
-              "wall": "mural",
-              "cap": "white"
+              "wall": "white",
+              "cap": "white",
+              "faces": {
+                "11": {
+                  "wall": "mural"
+                },
+                "12": {
+                  "wall": "mural"
+                },
+                "13": {
+                  "wall": "mural"
+                },
+                "14": {
+                  "wall": "mural"
+                },
+                "15": {
+                  "wall": "mural"
+                },
+                "16": {
+                  "wall": "mural"
+                },
+                "17": {
+                  "wall": "mural"
+                },
+                "18": {
+                  "wall": "mural"
+                },
+                "19": {
+                  "wall": "mural"
+                },
+                "20": {
+                  "wall": "mural"
+                },
+                "_": "EL ARTE VA DEL LADO DEL TANQUE (pedido 2026-12-06): en una huella `ring` las aristas n+1…2n son el arco de adentro, el que mira al tanque; el de afuera y los cantos quedan blancos"
+              }
             }
           ],
           "_note": "LOS MURALES SON CUATRO ARCOS, concéntricos con el tanque: cada uno ocupa el hueco entre dos entradas de la rotonda y sigue su ángulo, de canto a canto (`a0`…`a1`, medidos desde el centro del tanque; el `at` del cuerpo devuelve el arco a ese centro)."
@@ -804,8 +837,41 @@
                 0,
                 2.3
               ],
-              "wall": "mural",
-              "cap": "white"
+              "wall": "white",
+              "cap": "white",
+              "faces": {
+                "11": {
+                  "wall": "mural"
+                },
+                "12": {
+                  "wall": "mural"
+                },
+                "13": {
+                  "wall": "mural"
+                },
+                "14": {
+                  "wall": "mural"
+                },
+                "15": {
+                  "wall": "mural"
+                },
+                "16": {
+                  "wall": "mural"
+                },
+                "17": {
+                  "wall": "mural"
+                },
+                "18": {
+                  "wall": "mural"
+                },
+                "19": {
+                  "wall": "mural"
+                },
+                "20": {
+                  "wall": "mural"
+                },
+                "_": "EL ARTE VA DEL LADO DEL TANQUE (pedido 2026-12-06): en una huella `ring` las aristas n+1…2n son el arco de adentro, el que mira al tanque; el de afuera y los cantos quedan blancos"
+              }
             }
           ]
         },
@@ -835,8 +901,41 @@
                 0,
                 2.3
               ],
-              "wall": "mural",
-              "cap": "white"
+              "wall": "white",
+              "cap": "white",
+              "faces": {
+                "11": {
+                  "wall": "mural"
+                },
+                "12": {
+                  "wall": "mural"
+                },
+                "13": {
+                  "wall": "mural"
+                },
+                "14": {
+                  "wall": "mural"
+                },
+                "15": {
+                  "wall": "mural"
+                },
+                "16": {
+                  "wall": "mural"
+                },
+                "17": {
+                  "wall": "mural"
+                },
+                "18": {
+                  "wall": "mural"
+                },
+                "19": {
+                  "wall": "mural"
+                },
+                "20": {
+                  "wall": "mural"
+                },
+                "_": "EL ARTE VA DEL LADO DEL TANQUE (pedido 2026-12-06): en una huella `ring` las aristas n+1…2n son el arco de adentro, el que mira al tanque; el de afuera y los cantos quedan blancos"
+              }
             }
           ]
         },
@@ -866,8 +965,41 @@
                 0,
                 2.3
               ],
-              "wall": "mural",
-              "cap": "white"
+              "wall": "white",
+              "cap": "white",
+              "faces": {
+                "11": {
+                  "wall": "mural"
+                },
+                "12": {
+                  "wall": "mural"
+                },
+                "13": {
+                  "wall": "mural"
+                },
+                "14": {
+                  "wall": "mural"
+                },
+                "15": {
+                  "wall": "mural"
+                },
+                "16": {
+                  "wall": "mural"
+                },
+                "17": {
+                  "wall": "mural"
+                },
+                "18": {
+                  "wall": "mural"
+                },
+                "19": {
+                  "wall": "mural"
+                },
+                "20": {
+                  "wall": "mural"
+                },
+                "_": "EL ARTE VA DEL LADO DEL TANQUE (pedido 2026-12-06): en una huella `ring` las aristas n+1…2n son el arco de adentro, el que mira al tanque; el de afuera y los cantos quedan blancos"
+              }
             }
           ]
         },
@@ -1695,7 +1827,7 @@
           "arms": {
             "_note": "las cuatro alas de la X, IGUALES: mismo ancho, misma altura, y NO SE MONTAN — cada una arranca donde ya no toca a su vecina. Y SON RECTAS (pedido 2026-12-06, `stepM` 0): ningún piso sobresale del de abajo.",
             "reachM": 16.5,
-            "fromM": 4.6,
+            "fromM": 4.5,
             "stepM": 0,
             "floorsM": [
               0,
@@ -1756,8 +1888,7 @@
                   "riseM": 2.4,
                   "ink": "paTile",
                   "ink2": "paTileLite"
-                },
-                "truss": false
+                }
               },
               {
                 "dirDeg": 225,
@@ -1767,8 +1898,7 @@
                   "riseM": 2.0,
                   "ink": "paTileRed",
                   "ink2": "paTileRedLite"
-                },
-                "truss": false
+                }
               },
               {
                 "dirDeg": 315,
@@ -1778,23 +1908,24 @@
                   "riseM": 2.4,
                   "ink": "paTile",
                   "ink2": "paTileLite"
-                },
-                "truss": false
+                }
               }
             ],
-            "_roof": "EL TECHO DE CADA ALA (`list[].roof`, en el último piso), de la aérea: pirámide al suroeste y al noreste, dos aguas de teja roja a lo largo del ala al noroeste; el ala del sureste queda plana con su celosía (`truss: false` se la quita a las que llevan techo).",
+            "_roof": "EL TECHO DE CADA ALA (`list[].roof`, en el último piso), de la aérea: pirámide al suroeste y al noreste, dos aguas de teja roja a lo largo del ala al noroeste, y el ala del sureste plana. LA CELOSÍA VA EN TODAS (pedido 2026-12-06): corre por los dos bordes largos de cada ala y por los cuatro lados del cruce, de punta a punta de cada barra de la X.",
             "pilotis": {
               "columnM": 0.7,
               "everyM": 6.0
             },
-            "_pilotis": "LA PLANTA BAJA ES HUECA (pedido 2026-12-06): vacía, sólo columnas por el borde de cada ala que sostienen los pisos de arriba (`bodyGeometry.armTiers → pilotisTiers`). Las columnas del extremo de adentro de cada ala caen en las esquinas del cruce, que también arranca en el primer piso y descansa en ellas."
+            "_pilotis": "LA PLANTA BAJA ES HUECA (pedido 2026-12-06): vacía, sólo columnas por el borde de cada ala que sostienen los pisos de arriba (`bodyGeometry.armTiers → pilotisTiers`). Las columnas del extremo de adentro de cada ala caen en las esquinas del cruce, que también arranca en el primer piso y descansa en ellas.",
+            "hideInner": true,
+            "_hideInner": "LA PARED DE ADENTRO DE CADA ALA Y LAS DEL CRUCE NO SE PINTAN (`hideEdges`): son la misma pared, vista desde dos cuerpos que se tocan, y en el lienzo cada una se pintaba sobre el techo del vecino — un ala salía más baja"
           },
           "tiers": [
             {
-              "_": "EL CRUCE: un cuadrado del ancho de las alas, con su techo de pirámide (la aérea), donde antes iba un solo cilindro. Arranca en el primer piso: abajo, como en las alas, sólo columnas (las del extremo de adentro de cada ala caen en sus esquinas)",
+              "_": "EL CRUCE: un cuadrado del ancho de las alas, con su techo de pirámide (la aérea). Arranca en el primer piso (abajo sólo las columnas del extremo de cada ala) y lleva la celosía en sus cuatro lados: es por donde la de cada barra pasa de lado a lado",
               "box": [
-                9.2,
-                9.2
+                9.0,
+                9.0
               ],
               "rotDeg": 45,
               "z": [
@@ -1809,67 +1940,111 @@
                 "ink": "paTile",
                 "ink2": "paTileLite"
               },
-              "soffit": true
-            },
+              "soffit": true,
+              "truss": {
+                "ink": "paTruss",
+                "hM": 2.4,
+                "everyM": 2.6,
+                "edges": [
+                  0,
+                  1,
+                  2,
+                  3
+                ]
+              },
+              "hideEdges": [
+                0,
+                1,
+                2,
+                3
+              ]
+            }
+          ]
+        },
+        {
+          "id": "palacio_cilindro_este",
+          "at": [
+            52.5,
+            -71
+          ],
+          "rotDeg": 0,
+          "_": "UN CILINDRO DEL PALACIO, en una esquina interna de la cruz: tocan las dos alas que los abrazan y suben hasta lo alto de la celosía. CADA UNO ES SU PROPIO CUERPO (pedido 2026-12-06): dentro del cuerpo del Palacio el lienzo ordena por la altura de la tapa, y un cilindro o se pintaba encima de los techos o quedaba metido en el edificio; suelto, la cola lo ordena de lejos a cerca y el del frente tapa lo de atrás",
+          "tiers": [
             {
-              "_": "LOS CUATRO CILINDROS, pequeños, en las esquinas internas de la cruz: tocan las dos alas que los abrazan y asoman sobre su losa",
               "disc": 1.75,
               "n": 20,
-              "at": [
-                8.5,
-                0
-              ],
               "z": [
                 0,
-                14.4
+                16.2
               ],
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
               "edge": "paTruss"
-            },
+            }
+          ]
+        },
+        {
+          "id": "palacio_cilindro_sur",
+          "at": [
+            44,
+            -62.5
+          ],
+          "rotDeg": 0,
+          "_": "el cilindro del sur (ver `palacio_cilindro_este`)",
+          "tiers": [
             {
               "disc": 1.75,
               "n": 20,
-              "at": [
-                0,
-                8.5
-              ],
               "z": [
                 0,
-                14.4
+                16.2
               ],
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
               "edge": "paTruss"
-            },
+            }
+          ]
+        },
+        {
+          "id": "palacio_cilindro_oeste",
+          "at": [
+            35.5,
+            -71
+          ],
+          "rotDeg": 0,
+          "_": "el cilindro del oeste (ver `palacio_cilindro_este`)",
+          "tiers": [
             {
               "disc": 1.75,
               "n": 20,
-              "at": [
-                -8.5,
-                0
-              ],
               "z": [
                 0,
-                14.4
+                16.2
               ],
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
               "edge": "paTruss"
-            },
+            }
+          ]
+        },
+        {
+          "id": "palacio_cilindro_norte",
+          "at": [
+            44,
+            -79.5
+          ],
+          "rotDeg": 0,
+          "_": "el cilindro del norte (ver `palacio_cilindro_este`)",
+          "tiers": [
             {
               "disc": 1.75,
               "n": 20,
-              "at": [
-                0,
-                -8.5
-              ],
               "z": [
                 0,
-                14.4
+                16.2
               ],
               "wall": "paTower",
               "cap": "paTowerLite",
@@ -1882,14 +2057,6 @@
           "kit": "bench",
           "at": [
             -5.9,
-            -22
-          ],
-          "rotDeg": 90
-        },
-        {
-          "kit": "bench",
-          "at": [
-            5.9,
             -22
           ],
           "rotDeg": 90

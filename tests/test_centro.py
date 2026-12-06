@@ -166,31 +166,43 @@ class CentroRegistryTests(unittest.TestCase):
         self.assertGreater(west_tip - west_edge, 13, "el ábside vuelve a quedar sobre la acera de la Calle 7")
 
     def test_the_park_is_as_the_author_described_it(self):
-        """Cuatro murales en arco alrededor del tanque, y en el Palacio CUATRO cilindros pequeños en las esquinas
-        internas de la cruz —no uno grande al centro— con el cruce en pirámide (la aérea del 2026-12-06)."""
+        """Cuatro murales en arco alrededor del tanque, con el arte del lado del tanque; y en el Palacio CUATRO cilindros
+        pequeños en las esquinas internas de la cruz —no uno grande al centro— con el cruce en pirámide (la aérea del
+        2026-12-06), las alas rectas y la planta baja sobre columnas."""
         mora = next(p for p in self.doc["places"] if p["id"] == "mora")
         murals = [s for s in mora["structures"] if str(s.get("id", "")).startswith("mural_")]
         self.assertEqual(len(murals), 4)
         for m in murals:                                  # …arcos concéntricos con el tanque
             tier = m["tiers"][0]
             self.assertIn("ring", tier, f"{m['id']}: un mural es un muro curvo")
+            n = tier["ring"]["n"]                         # el arte, sólo en el arco de adentro (aristas n+1…2n)
+            art = sorted(int(e) for e, f in tier.get("faces", {}).items() if not e.startswith("_") and f.get("wall") == "mural")
+            self.assertEqual(art, list(range(n + 1, 2 * n + 1)), f"{m['id']}: el mural va del lado del tanque, no atrás")
+            self.assertNotEqual(tier["wall"], "mural", f"{m['id']}: la espalda del mural es blanca")
             self.assertEqual([m["at"][0] + tier["at"][0], m["at"][1] + tier["at"][1]], [0, 0],
                              f"{m['id']}: el arco no está centrado en el tanque")
         palacio = next(s for s in mora["structures"] if s.get("id") == "palacio")
         arms = palacio["arms"]
-        discs = [t for t in palacio["tiers"] if "disc" in t]
-        self.assertEqual(len(discs), 4, "el Palacio lleva cuatro cilindros pequeños")
-        for t in discs:
-            u, v = t["at"]
+        # LOS CILINDROS SON CUERPOS PROPIOS (dentro del Palacio el lienzo los pintaba sobre los techos o metidos en él)
+        self.assertFalse([t for t in palacio["tiers"] if "disc" in t], "un cilindro dentro del cuerpo del Palacio")
+        towers = [s for s in mora["structures"] if str(s.get("id", "")).startswith("palacio_cilindro_")]
+        self.assertEqual(len(towers), 4, "el Palacio lleva cuatro cilindros pequeños")
+        lattice_top = arms["floorsM"][-1] + arms["truss"]["hM"]
+        for tw in towers:
+            t = tw["tiers"][0]
+            u, v = tw["at"][0] - palacio["at"][0], tw["at"][1] - palacio["at"][1]
             r = (u * u + v * v) ** 0.5
             self.assertLess(t["disc"], 2.5, "un cilindro de esquina es pequeño")
-            self.assertLess(t["z"][1] - arms["floorsM"][-1], 3, "el cilindro va ENTRE las alas, no encima")
+            self.assertAlmostEqual(t["z"][1], lattice_top, 1, msg="el cilindro sube hasta lo alto de la celosía")
             # en la esquina interna: sobre la bisectriz entre dos alas, pasando la esquina del cruce
-            self.assertTrue(min(abs(u), abs(v)) < 0.01, f"{t['at']}: un cilindro va entre dos alas")
+            self.assertTrue(min(abs(u), abs(v)) < 0.01, f"{tw['id']}: un cilindro va entre dos alas")
             self.assertGreater(r, arms["fromM"] * 2 ** 0.5, "…afuera del cuadrado del cruce")
         cross = next(t for t in palacio["tiers"] if "box" in t)
         self.assertEqual(cross["roof"]["kind"], "pyramid", "el cruce lleva techo de pirámide")
         self.assertLessEqual(abs(cross["box"][0] / 2 - arms["fromM"]), 0.1, "las alas nacen de la pared del cruce")
+        self.assertEqual(arms["stepM"], 0, "las alas son rectas: ningún piso sobresale del de abajo")
+        self.assertIn("pilotis", arms, "la planta baja es hueca, sobre columnas")
+        self.assertTrue(all("truss" not in a for a in arms["list"]), "la celosía va en todas las alas")
         kinds = sorted((a.get("roof") or {}).get("kind", "plana") for a in arms["list"])
         self.assertEqual(kinds, ["gable", "plana", "pyramid", "pyramid"], "dos alas en pirámide, una a dos aguas, una plana")
 

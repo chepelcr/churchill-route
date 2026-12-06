@@ -285,7 +285,7 @@ function railing(mesh, top, R) {
 // la misma cuenta que `c2d/bodies.js → paintTruss`
 function truss(mesh, top, T) {
   const ink = inkOf(T.ink), h = T.h, every = T.every / W.PX_PER_M, r = DETAIL.trussM;
-  for (const i of [0, 2]) {
+  for (const i of T.edges || [0, 2]) {
     const a = top[i], b = top[(i + 1) % top.length];
     if (!a || !b) continue;
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]), cnt = Math.max(2, Math.round(len / every));

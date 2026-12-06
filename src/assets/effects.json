@@ -740,7 +740,7 @@
     "cameras": {
       "game": {"maxFovDeg": 100, "minFovDeg": 30},
       "follow": {"backM": 7.5, "upM": 3.2, "lookAheadM": 12, "fovDeg": 62},
-      "drone": {"maxSpeed": 14, "maxClimb": 5, "maxAccel": 6, "responseS": 0.55, "maxYawRateDeg": 70, "yawResponseS": 0.35,
+      "drone": {"maxSpeed": 14, "maxClimb": 8, "maxAccel": 6, "responseS": 0.55, "maxYawRateDeg": 70, "yawResponseS": 0.35,
         "maxPitchRateDeg": 60, "pitchResponseS": 0.3, "minPitchDeg": -90, "maxPitchDeg": 20, "minAglM": 2.2, "gainP": 1.6, "fovDeg": 66, "vehicleScale": 1, "vehicleRealK": 1.8}
     },
     "transition": {"durationS": 2.2, "crossfade": 0.28}

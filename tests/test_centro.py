@@ -39,11 +39,21 @@ def tiers_of(doc, structure):
     arms = structure.get("arms")
     out = list(structure.get("tiers", []))
     if arms:
-        out.append({"wall": arms["wall"], "cap": arms["cap"], "bands": arms["bands"],
-                    "truss": arms["truss"], "stains": arms["stains"], "z": [0, arms["floorsM"][-1]], "box": [1, 1]})
-        for arm in arms["list"]:                 # el techo de cada ala (`bodyGeometry.armTiers`)
+        # las alas se arman piso por piso con la receta de cada cara (`bodyGeometry.armTiers`): acá basta un bloque
+        # por receta que lleve sus tintas —antepecho, pared, alero, panza, aletas, ventanas y sus marcos—
+        z, fr, sd, gr = [0, arms["floorsM"][-1]], arms["front"], arms["side"], arms["ground"]
+        out.append({"wall": sd["strip"], "cap": arms["cap"], "stains": arms["stains"], "truss": arms["truss"], "z": z, "box": [1, 1],
+                    "bands": [[0, 1, fr["parapet"][2]], [0, 1, fr["fascia"][1]], [0, 1, fr["skirt"]], [0, 1, fr["fins"]["ink"]]],
+                    "faces": {"1": {"wall": fr["strip"]}},
+                    "openings": [{"ink": sd["windows"]["ink"], "rim": sd["windows"]["frame"]}]})
+        out.append({"wall": gr["wall"], "z": z, "box": [1, 1],
+                    "bands": [[0, 1, sd["parapet"][2]], [0, 1, sd["fascia"][1]], [0, 1, sd["skirt"]], [0, 1, gr["plinth"][1]]],
+                    "openings": [{"ink": gr["windows"]["ink"], "rim": gr["windows"]["frame"]}]})
+        if (arms.get("center") or {}).get("roof"):
+            out.append({"roof": arms["center"]["roof"], "z": z, "box": [1, 1]})
+        for arm in arms["list"]:                 # el techo de cada ala
             if arm.get("roof"):
-                out.append({"roof": arm["roof"], "z": [0, arms["floorsM"][-1]], "box": [1, 1]})
+                out.append({"roof": arm["roof"], "z": z, "box": [1, 1]})
     return out
 
 
@@ -186,6 +196,7 @@ class CentroRegistryTests(unittest.TestCase):
         # los cilindros van en el cuerpo del Palacio, que en el lienzo se ordena por cercanía (`sortNear`): por la altura
         # de su tapa un cilindro en la esquina de dos alas se pintaba sobre los techos o metido en el edificio
         self.assertTrue(palacio.get("sortNear"), "el Palacio se pinta por cercanía de sus piezas")
+        self.assertTrue(palacio.get("solid"), "el Palacio es macizo: su piso de cemento no lo vuelve transitable")
         discs = [t for t in palacio["tiers"] if "disc" in t]
         self.assertEqual(len(discs), 4, "el Palacio lleva cuatro cilindros pequeños")
         lattice_top = arms["floorsM"][-1] + arms["truss"]["hM"]
@@ -193,18 +204,38 @@ class CentroRegistryTests(unittest.TestCase):
             u, v = t["at"]
             r = (u * u + v * v) ** 0.5
             self.assertLess(t["disc"], 2.5, "un cilindro de esquina es pequeño")
-            self.assertAlmostEqual(t["z"][1], lattice_top, 1, msg="el cilindro sube hasta lo alto de la celosía")
+            top = t["z"][1] + (t.get("roof") or {}).get("riseM", 0)
+            self.assertLess(abs(top - lattice_top), 0.5, "el cilindro sube hasta lo alto de la celosía, con su remate")
             # en la esquina interna: sobre la bisectriz entre dos alas, pasando la esquina del cruce
             self.assertTrue(min(abs(u), abs(v)) < 0.01, f"{t['at']}: un cilindro va entre dos alas")
-            self.assertGreater(r, arms["fromM"] * 2 ** 0.5, "…afuera del cuadrado del cruce")
-        cross = next(t for t in palacio["tiers"] if "box" in t)
-        self.assertEqual(cross["roof"]["kind"], "pyramid", "el cruce lleva techo de pirámide")
-        self.assertLessEqual(abs(cross["box"][0] / 2 - arms["fromM"]), 0.1, "las alas nacen de la pared del cruce")
-        self.assertEqual(arms["stepM"], 0, "las alas son rectas: ningún piso sobresale del de abajo")
-        self.assertIn("pilotis", arms, "la planta baja es hueca, sobre columnas")
-        self.assertTrue(all("truss" not in a for a in arms["list"]), "la celosía va en todas las alas")
+            self.assertGreater(r, arms["widthM"] / 2 * 2 ** 0.5, "…afuera del cuadrado del cruce")
+        self.assertEqual(arms["center"]["roof"]["kind"], "pyramid", "el cruce lleva techo de pirámide")
+        # LAS FOTOS (2026-12-06): cada piso más ancho y más largo que el de abajo, con la panza en chaflán; la planta
+        # baja cerrada (oficinas abandonadas, no columnas); al frente franjas con aletas, a los costados ventanas cuadradas
+        self.assertGreater(arms["stepM"], 0, "las alas son salidas: cada piso llega más lejos que el de abajo")
+        self.assertGreater(arms["widenM"], 0, "…y es más ancho")
+        self.assertGreater(arms["skirtM"], 0, "lo que sobresale lleva la panza en chaflán")
+        self.assertNotIn("pilotis", arms, "la planta baja es cerrada: son oficinas, no columnas")
+        self.assertIn("windows", arms["ground"], "las oficinas de la planta baja tienen sus ventanales")
+        win = arms["side"]["windows"]
+        self.assertLess(abs(win["wM"] - (win["z"][1] - win["z"][0])), 0.1, "las ventanas de los costados son cuadradas")
+        self.assertIn("fins", arms["front"], "al frente, las aletas bajo cada franja")
+        self.assertGreater(arms["truss"]["tipM"], 0, "la celosía vuela sobre la punta del ala")
         kinds = sorted((a.get("roof") or {}).get("kind", "plana") for a in arms["list"])
         self.assertEqual(kinds, ["gable", "plana", "pyramid", "pyramid"], "dos alas en pirámide, una a dos aguas, una plana")
+
+    def test_the_palace_grounds_are_fenced_and_parked_like_the_faro(self):
+        """La cerca del Palacio (calcada de la aérea) lo rodea, cerrada, con sus matas; y su parqueo es una bahía como la
+        del Faro y la del Parque Marino: asfalto pegado a la Calle 9, la acera por detrás (pedido 2026-12-06)."""
+        mora = next(p for p in self.doc["places"] if p["id"] == "mora")
+        fence = next(f for f in mora["fences"] if f["id"] == "palacio")
+        self.assertEqual(fence["line"][0], fence["line"][-1], "la cerca da la vuelta completa")
+        self.assertIn("matas", fence)
+        floor = next(s for s in mora["paved"] if s["id"] == "palacio")
+        self.assertEqual(floor["floor"], "cemento", "el piso del Palacio es de cemento")
+        bay = next(b for b in mora["bays"] if b["id"] == "parqueo_palacio")
+        self.assertGreater(bay["roadU"][1] - bay["roadU"][0], bay["kerbU"][1] - bay["kerbU"][0], "las puntas de la bahía van en diagonal")
+        self.assertTrue(bay["cars"], "en el parqueo hay carros")
 
     def test_a_diagonal_mouth_names_where_its_path_comes_from(self):
         for pid, mid in (("mora", "diagonal"), ("mora", "noroeste"), ("catedral", "sur")):
@@ -298,11 +329,11 @@ class CentroEmittedWorldTests(unittest.TestCase):
                 pts = shape["pts"]
                 cx = sum(pts[0::2]) / (len(pts) / 2)
                 cy = sum(pts[1::2]) / (len(pts) / 2)
-                if (place["id"], shape["id"]) in (("mora", "tanque"), ("mora", "bustos")):
-                    # en el centro de estas dos rotondas hay algo macizo (el tanque, la plataforma
-                    # de los bustos): no se atraviesa, pero 9 m al sur el piso sí se recorre
+                if (place["id"], shape["id"]) in (("mora", "tanque"), ("mora", "bustos"), ("mora", "palacio")):
+                    # en el centro de estas tres hay algo macizo (el tanque, la plataforma de los bustos, el Palacio):
+                    # no se atraviesa, pero al sur de las rotondas —y al norte del Palacio, junto a su caseta— sí
                     self.assertEqual(self.cls_at(cx, cy), LAND, f"{shape['id']}: lo macizo del centro se atraviesa")
-                    south = 9 * self.meta["pxPerMeter"]
+                    south = (-16 if shape["id"] == "palacio" else 9) * self.meta["pxPerMeter"]
                     cx, cy = cx - math.sin(place["ang"]) * south, cy + math.cos(place["ang"]) * south
                 self.assertEqual(self.cls_at(cx, cy), BOULEVARD, f"{place['id']}/{shape['id']}: el piso no se puede recorrer")
         # una isla verde del parque y el jardín norte de la Catedral: pared

@@ -225,6 +225,76 @@ for (const P of doc.places) {
     }
     count("astas", A.count);
   }
+  // LA CERCA (`fences`): su línea en px de mundo, sus portones (cerrados: centro y ancho) y sus MATAS, sembradas por
+  // dentro cada `everyM` con huecos estables (`skip`), nunca frente a un portón ni contra lo macizo (el Palacio, la
+  // caseta). Es pared: sus celdas vuelven a tierra (abajo, con lo macizo)
+  place.fences = [];
+  place.matas = [];
+  const fenceLines = [];
+  const hash = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const nearSolid = (x, y, m) => solids.some((sp) => {
+    if (inside(x, y, sp)) return true;
+    for (let i = 0, j = sp.length - 2; i < sp.length; j = i, i += 2) {
+      const ax = sp[j], ay = sp[j + 1], bx = sp[i], by = sp[i + 1], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const f = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
+      if (Math.hypot(x - ax - (bx - ax) * f, y - ay - (by - ay) * f) < m * ppm) return true;
+    }
+    return false;
+  });
+  for (const fe of P.fences || []) {
+    const pts = F.flat(fe.line), gates = (fe.gates || []).map((g) => ({ x: r1(F.at(g.at)[0]), y: r1(F.at(g.at)[1]), w: r1(g.wM * ppm) }));
+    place.fences.push({ id: fe.id, pts, hM: fe.hM, baseM: fe.baseM, postEveryM: fe.postEveryM, gates });
+    fenceLines.push(pts);
+    const Mt = fe.matas;
+    if (!Mt) continue;
+    const L = fe.line, poly = L.flat();
+    let k = 0;
+    for (let i = 0; i + 1 < L.length; i++) {
+      const [au, av] = L[i], [bu, bv] = L[i + 1], len = Math.hypot(bu - au, bv - av), tu = (bu - au) / len, tv = (bv - av) / len;
+      // la normal que entra: la que deja el punto adentro del contorno
+      let nu = -tv, nv = tu;
+      if (!inside(au + tu * len / 2 + nu * 0.5, av + tv * len / 2 + nv * 0.5, poly)) { nu = -nu; nv = -nv; }
+      for (let s = Mt.everyM / 2; s < len; s += Mt.everyM, k++) {
+        if (hash(k + i * 31) < Mt.skip) continue;
+        const [x, y] = F.at([au + tu * s + nu * Mt.insetM, av + tv * s + nv * Mt.insetM]);
+        if (gates.some((g) => Math.hypot(x - g.x, y - g.y) < g.w / 2 + 1.2 * ppm)) continue;
+        if (nearSolid(x, y, 1.0)) continue;
+        place.matas.push({ x: r1(x), y: r1(y), r: +(0.85 + hash(k * 7 + 3) * 0.3).toFixed(2), k: Math.floor(hash(k * 13 + 5) * 3) });
+      }
+    }
+    count("cerca", fe.line.length - 1);
+    count("matas", place.matas.length);
+  }
+  // LAS BAHÍAS DE PARQUEO (`bays`), con la receta de la del Faro y la del Parque Marino (`shot-punta-preview.mjs`): un
+  // trapecio de asfalto pegado a su calle —es calzada—, con las puntas en diagonal y los cajones en batería contra su
+  // fondo; la acera de la calle pasa POR DETRÁS (`ring`, su mismo ancho) y su caño sigue el canto. El marco: el borde
+  // del asfalto frente a `at`, `u` a lo largo de la calle y `v` hacia la cuadra, en metros. La bahía se estampa calzada
+  // ANTES de rehacer la cuadra, así el anillo de acera se arma solo alrededor de ella
+  place.bays = [];
+  place.parked = [];
+  const bayPolys = [];
+  for (const B of P.bays || []) {
+    const [ax, ay] = F.at(B.at), st = nearestStreet(ax, ay);
+    if (!st || st.d > 20 * ppm) throw new Error(`[centro] la bahía ${P.id}/${B.id} no encuentra calle`);
+    let nx = (ax - st.qx) / st.d, ny = (ay - st.qy) / st.d;          // de la calle hacia la cuadra
+    const tx = st.tx, ty = st.ty, ex = st.qx + nx * st.w / 2, ey = st.qy + ny * st.w / 2;
+    const at = ([u, v]) => [ex + (tx * u + nx * v) * ppm, ey + (ty * u + ny * v) * ppm], R = (pts) => pts.flatMap(at).map(r1);
+    const w = aceraPx / ppm, K = B.depthM, ringV = K + w, o = 0.3;
+    const side = (r, k, sgn) => { const du = k - r, Ln = Math.hypot(du, K), nu = sgn * K / Ln, nv = Math.abs(du) / Ln, p0 = [r + nu * w, nv * w]; return (v) => p0[0] + du * (v - p0[1]) / K; };
+    const uW = side(B.roadU[0], B.kerbU[0], -1), uE = side(B.roadU[1], B.kerbU[1], 1);
+    const bay = R([[B.roadU[0], -o], [B.roadU[1], -o], [B.kerbU[1], K], [B.kerbU[0], K]]);
+    const stalls = Array.from({ length: B.stalls.count + 1 }, (_, k) => { const u = B.stalls.u[0] + (B.stalls.u[1] - B.stalls.u[0]) * k / B.stalls.count; return R([[u, K - B.stallM], [u, K]]); });
+    place.bays.push({ id: B.id, bay, stallLines: stalls,
+      ring: R([[uW(-o), -o], [uW(ringV), ringV], [uE(ringV), ringV], [uE(-o), -o]]),
+      cano: R([[B.roadU[0], -o], [B.kerbU[0], K], [B.kerbU[1], K], [B.roadU[1], -o]]),
+      canoClip: R([[uW(0), 0], [uW(ringV), ringV], [uE(ringV), ringV], [uE(0), 0]]) });
+    bayPolys.push(bay);
+    for (const car of B.cars || []) {
+      const u = B.stalls.u[0] + (B.stalls.u[1] - B.stalls.u[0]) * (car.stall + 0.5) / B.stalls.count, [x, y] = at([u, K - B.carM[0] / 2 - 0.35]);
+      place.parked.push({ x: r1(x), y: r1(y), ang: +Math.atan2(ny, nx).toFixed(4), kind: car.kind || "car", color: car.color, w: r1(B.carM[0] * ppm), h: r1(B.carM[1] * ppm) });
+    }
+    count("bahías"); count("estacionados", (B.cars || []).length);
+  }
   place.labels = (P.labels || []).map((l) => { const [x, y] = F.at(l.at); return { x: Math.round(x), y: Math.round(y), text: l.text }; });
   // LA ACERA EN EL PISO DEL LUGAR (`sidewalk`) y LAS LOMAS DE SUS ISLAS (`relief`, el recorte en px de mundo):
   // las dos las resuelve el cliente (`c2d/centro.js`, `render/centroRelief.js`), el mundo sólo las lleva
@@ -241,7 +311,7 @@ for (const P of doc.places) {
   for (const st of place.structures) bbox([st.x0, st.y0, st.x1, st.y1], B);
   for (const fu of place.fused) bbox(fu.pts, B);
   Object.assign(place, { x0: Math.floor(B.x0), y0: Math.floor(B.y0), x1: Math.ceil(B.x1), y1: Math.ceil(B.y1) });
-  stamps.push({ place, own, B: bbox(own), solids, bodies });
+  stamps.push({ place, own, B: bbox(own), solids, bodies, fences: fenceLines, bays: bayPolys });
 }
 
 // ───────────────────────────── el ráster ─────────────────────────────
@@ -250,7 +320,25 @@ for (const P of doc.places) {
 const near = Math.ceil(aceraPx / CELL);
 const disc = [];
 for (let dy = -near; dy <= near; dy++) for (let dx = -near; dx <= near; dx++) if (dx * dx + dy * dy <= near * near) disc.push([dx, dy]);
-for (const { place, own, B, solids, bodies } of stamps) {
+for (const { place, own, B, solids, bodies, fences, bays } of stamps) {
+  // 0) las bahías de parqueo son calzada: se estampan antes, y la cuadra arma su anillo de acera alrededor
+  for (const bp of bays) {
+    const bb = bbox(bp);
+    for (let y = Math.floor(bb.y0 / CELL) * CELL + CELL / 2; y < bb.y1; y += CELL) for (let x = Math.floor(bb.x0 / CELL) * CELL + CELL / 2; x < bb.x1; x += CELL) {
+      if (!inside(x, y, bp)) continue;
+      const q = cellAt(x, y);
+      if (q.T.g[q.i] !== C.road) { q.T.g[q.i] = C.road; q.T.dirty = true; count(`${place.id}: bahía`); }
+    }
+  }
+  // a menos de una celda de la línea de una cerca: pared
+  const onFence = (x, y) => fences.some((fp) => {
+    for (let i = 0; i + 3 < fp.length; i += 2) {
+      const ax = fp[i], ay = fp[i + 1], bx = fp[i + 2], by = fp[i + 3], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const f = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
+      if (Math.hypot(x - ax - (bx - ax) * f, y - ay - (by - ay) * f) < CELL * 0.75) return true;
+    }
+    return false;
+  });
   const cells = [];
   for (let y = Math.floor(B.y0 / CELL) * CELL + CELL / 2; y < B.y1; y += CELL) {
     for (let x = Math.floor(B.x0 / CELL) * CELL + CELL / 2; x < B.x1; x += CELL) {
@@ -270,7 +358,7 @@ for (const { place, own, B, solids, bodies } of stamps) {
   for (const c of cells) {
     if (c.cls === C.land && place.paved.some((s) => inside(c.x, c.y, s.pts))) c.cls = C.boulevard;
     if (place.mouths.some((mo) => inside(c.x, c.y, mo.stamp))) c.cls = C.boulevard;
-    if (c.cls === C.boulevard && solids.some((s) => inside(c.x, c.y, s))) c.cls = C.land;
+    if (c.cls === C.boulevard && (solids.some((s) => inside(c.x, c.y, s)) || onFence(c.x, c.y))) c.cls = C.land;
   }
   for (const c of cells) {
     if (c.q.T.g[c.q.i] !== c.cls) { c.q.T.g[c.q.i] = c.cls; c.q.T.dirty = true; count("celdas cambiadas"); }
@@ -310,6 +398,9 @@ manifest.parcels = manifest.parcels.filter((p) => !dropParcel.some((id) => (id.e
 count("parcelas fuera", before - manifest.parcels.length);
 manifest.pois = (manifest.pois || []).filter((p) => !inOwn(p.x, p.y)).concat(pois);
 manifest.signs = (manifest.signs || []).filter((s) => !(s.kind === "banca" && interior(s)));
+// lo que la acera vieja tenía donde ahora va una bahía de parqueo —una señal, un farol, un árbol— estorba un cajón
+const inBay = (o) => stamps.some((st) => st.bays.some((bp) => inside(o.x, o.y, bp)));
+{ const n0 = manifest.signs.length; manifest.signs = manifest.signs.filter((q) => !inBay(q)); count("señales fuera de las bahías", n0 - manifest.signs.length); }
 for (const lm of manifest.landmarks) if (lmMoves[lm.id]) [lm.x, lm.y] = lmMoves[lm.id];
 for (const T of tiles.values()) {
   const t = T.t;
@@ -320,7 +411,8 @@ for (const T of tiles.values()) {
   t.buildings = t.buildings.filter((b) => { const c = centroid(b.pts); return !inOwn(c.x, c.y); });
   t.trees = t.trees.filter((o) => !interior(o));
   t.palms = t.palms.filter((o) => !interior(o));
-  t.lamps = (t.lamps || []).filter((o) => !interior(o));
+  t.lamps = (t.lamps || []).filter((o) => !interior(o) && !inBay(o));
+  t.trees = t.trees.filter((o) => !inBay(o)); t.palms = t.palms.filter((o) => !inBay(o));
   count("edificios fuera", n0[0] - t.buildings.length);
   count("árboles fuera", n0[1] - t.trees.length + n0[2] - t.palms.length);
   if ([t.buildings, t.trees, t.palms, t.lamps].some((l, k) => l.length !== n0[k])) T.dirty = true;

@@ -104,6 +104,12 @@ export function personMesh(faces, pe, look, facing, baseZ, ppm) {
     tube(faces, W(0.2, 0.25, z1 + 0.2), W(b[0], b[1], z2 + 1.2), 0.03, look.rod);
   }
   blob(faces, W(0, 0, zh), hr, hr, hr, () => skin);
+  // LA CARA (`person3d.face`): dos ojos y la boca al frente, hacia donde mira — la gente miraba con la nuca
+  const Fc = S.face;
+  if (Fc) {
+    for (const s of [-1, 1]) blob(faces, W(hr * 0.88, s * hr * 0.34, zh + hr * 0.06), hr * Fc.eyeK, hr * Fc.eyeK, hr * Fc.eyeK, () => Fc.eye);
+    blob(faces, W(hr * 0.9, 0, zh - hr * 0.34), hr * Fc.mouthK, hr * Fc.mouthK * 0.7, hr * Fc.mouthK, () => Fc.mouth);
+  }
   if (look.hat) {
     blob(faces, W(0, 0, zh + 0.08 + hr * 0.5), hr * 1.6, hr * 0.12, hr * 1.6, () => look.hat.brim);
     blob(faces, W(0, 0, zh + 0.16 + hr * 0.6), hr * 0.85, hr * 0.45, hr * 0.85, () => look.hat.crown);

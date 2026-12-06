@@ -239,6 +239,17 @@ function rigShadow(build) {
 function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
   const sc = steer ? Math.cos(steer.ang) : 1, ss = steer ? Math.sin(steer.ang) : 0, pu = steer ? steer.at * hwM : 0;
   for (const b of recipe) {
+    if (b.tube) {
+      // UN TUBO (`tube`: [[u, v, z], [u, v, z]], el cuadro de la bici): en el lienzo un trazo, en 3D un prisma. Con `steer`
+      // gira sobre la pipa como las cajas
+      const P = b.tube.map(([tu, tv, tz]) => {
+        let u = tu * hwM, v = tv * hhM;
+        if (steer && b.steer) { const du = u - pu; [u, v] = [pu + du * sc - v * ss, du * ss + v * sc]; }
+        return [u, v, tz * zk];
+      });
+      R.at(b.key ?? Math.max(P[0][2], P[1][2]), () => R.line(P, (b.wM || 0.05) * zk, color(b.ink)));
+      continue;
+    }
     const z0 = b.z[0] * zk, z1 = b.z[1] * zk, turn = steer && b.steer;
     let u = b.at[0] * hwM, v = b.at[1] * hhM, face = b.face;
     if (turn) {
@@ -248,7 +259,9 @@ function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
     }
     if (face && !R.faces([u, v, (z0 + z1) / 2], [face[0], face[1], 0])) continue;
     const ink = { top: color(b.top || b.ink), side: color(b.side || b.ink) };
-    R.at(b.key ?? z1, () => R.box(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0));
+    R.at(b.key ?? z1, () => (b.wheel
+      ? R.wheel(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0, V3D.hub, V3D.hubK)
+      : R.box(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0)));
   }
 }
 
@@ -263,8 +276,11 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   const real = veh.realM ? sink3d()?.vehicleReal || 0 : 0, K = EFFECTS.view3d.cameras.drone.vehicleRealK;
   const mixK = (a, b) => a + (b - a) * real, zk = mixK(1, K);
   const hwM = mixK(veh.w / 2 / ppm, real ? veh.realM[0] * K / 2 : 0), hhM = mixK(veh.h / 2 / ppm, real ? veh.realM[1] * K / 2 : 0);
+  const Lg = veh.driver && veh.driver.legs;
   const driver = veh.driver && zk !== 1
-    ? { ...veh.driver, seatM: veh.driver.seatM * zk, ...(veh.driver.hands ? { hands: [veh.driver.hands[0], veh.driver.hands[1], veh.driver.hands[2] * zk] } : {}) }
+    ? { ...veh.driver, seatM: veh.driver.seatM * zk, ...(veh.driver.hands ? { hands: [veh.driver.hands[0], veh.driver.hands[1], veh.driver.hands[2] * zk] } : {}),
+      ...(Lg ? { legs: { knee: [Lg.knee[0], Lg.knee[1], Lg.knee[2] * zk], foot: [Lg.foot[0], Lg.foot[1], Lg.foot[2] * zk],
+        ...(Lg.pedal ? { pedal: [Lg.pedal[0], Lg.pedal[1] * zk] } : {}) } } : {}) }
     : veh.driver;
   const ink = (spec) => partColor(spec, veh);
   // EN LA CURVA (`bank`, de `systemShapes.js → vehicleBank`): todo el aparejo se acuesta —piezas, chofer y

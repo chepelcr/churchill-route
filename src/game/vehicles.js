@@ -55,6 +55,9 @@ export const VEHICLES = Object.fromEntries(
     w: v.w,
     h: v.h,
     heightM: v.heightM,
+    // su largo y ancho DE VERDAD: con ellos el dron lo arma en sus proporciones (`entities.js → paintPlayer3d`). Sin
+    // copiarlo aquí la cámara libre nunca lo veía y la moto salía de siete metros, chata como un trineo
+    realM: v.realM,
     body3d: v.body3d,
     driver: v.driver,
     cargoM: v.cargoM,

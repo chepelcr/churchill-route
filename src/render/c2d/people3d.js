@@ -159,6 +159,22 @@ export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
   const zl = d.standing ? D.legsM[2] * k : 0;
   if (d.standing) R.at(z0 + zl, () => R.box(u, v, z0, z0 + zl, D.legsM[0] * k, D.legsM[1] * k, D.pants));
   const zt = z0 + zl, zs = zt + th, zh = zs + hr * 0.9;
+  // SENTADO EN UN VEHÍCULO ABIERTO SE LE VEN LAS PIERNAS (`legs`): del asiento a la rodilla, de la rodilla al pie, y
+  // el zapato. En la bici (`pedal`) un pie va adelante y abajo, el otro atrás y arriba, como en los pedales
+  if (d.legs && !d.standing) {
+    const Lg = d.legs, lw = (D.legWM || 0.3) * k, [pdu, pdz] = Lg.pedal || [0, 0];
+    R.at(zt + 0.02, () => {
+      for (const s of [-1, 1]) {
+        const off = Lg.pedal ? -s : 0;
+        const hip = [u + td * 0.15, v + s * tw * 0.24, zt + lw * 0.5];
+        const knee = [(Lg.knee[0] + off * pdu * 0.5) * hwM, s * Lg.knee[1] * hhM, Lg.knee[2] - off * pdz * 0.5];
+        const foot = [(Lg.foot[0] + off * pdu) * hwM, s * Lg.foot[1] * hhM, Lg.foot[2] - off * pdz];
+        R.line([hip, knee], lw, D.pants);
+        R.line([knee, foot], lw * 0.9, D.pants);
+        R.box(foot[0] + lw * 0.35, foot[1], foot[2] - lw * 0.25, foot[2] + lw * 0.3, lw * 1.6, lw * 0.95, D.shoe);
+      }
+    });
+  }
   R.at(zs, () => R.box(u, v, zt, zs, td, tw, D.shirt));
   if (d.hands) {
     const [hu, hv, hz] = d.hands;
@@ -176,10 +192,16 @@ export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
     });
   }
   R.at(zh + hr, () => {
-    // la cabeza, el pelo (o el casco y la cara que asoma): bolas — discos en el lienzo, esferas en 3D
-    R.ball([u, v, zh], hr, d.helmet ? ink(d.helmet) : D.skin, 14);
-    if (!d.helmet) R.ball([u - hr * 0.3, v, zh + 0.06], hr * 0.78, D.hair, 12);
-    else R.ball([u + hr * 0.45, v, zh - 0.05], hr * 0.45, D.skin, 10);
+    // la cabeza con su cara al frente, y el pelo o el casco como un casquete corrido atrás y arriba: bolas —discos en
+    // el lienzo, esferas en 3D—. El casco era la bola entera y la cara quedaba adentro: se veía un casco sin nadie
+    R.ball([u, v, zh], hr, D.skin, 14);
+    R.ball([u - hr * 0.32, v, zh + hr * 0.24], hr * (d.helmet ? 0.98 : 0.84), d.helmet ? ink(d.helmet) : D.hair, 12);
+    // LA CARA, sólo en 3D (desde arriba no se ve): los ojos y la boca de la gente del puerto (`person3d.face`)
+    if (sink3d()) {
+      const Fc = P3.face;
+      for (const s of [-1, 1]) R.dot([u + hr * 0.9, v + s * hr * 0.34, zh + hr * 0.08], hr * Fc.eyeK, Fc.eye);
+      R.dot([u + hr * 0.92, v, zh - hr * 0.34], hr * Fc.mouthK, Fc.mouth);
+    }
   });
 }
 

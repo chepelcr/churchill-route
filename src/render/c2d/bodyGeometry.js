@@ -91,40 +91,112 @@ export function ridgeOf(t, uv) {
   return [a, b];
 }
 
-// las alas del Palacio: un cuerpo por piso (con `stepM` cada piso vuela sobre el de abajo en la punta), y el techo
-// de su ala arriba. Con `pilotis` la planta baja no es un cuerpo: es HUECA, columnas (`columnM` de lado, a no más de
-// `everyM` una de otra) por el borde del ala que sostienen los pisos de arriba, y el primero de ésos lleva su cara de
-// abajo (`soffit`) — vista desde el suelo, sin ella se veía el interior de la caja
-function pilotisTiers(A, arm, len, mid, F) {
-  const P = A.pilotis, c = P.columnM, a = arm.dirDeg * RAD, ca = Math.cos(a), sa = Math.sin(a);
-  // de punta a punta de un lado de largo L, en tramos de no más de `everyM`
-  const along = (L) => { const n = Math.max(1, Math.ceil(L / P.everyM)); return Array.from({ length: n + 1 }, (_, i) => -L / 2 + L * i / n); };
-  const U = along(len - c), V = along(arm.wM - c);
-  const at = [];
-  for (const u of U) for (const v of [V[0], V.at(-1)]) at.push([u, v]);
-  for (const v of V.slice(1, -1)) for (const u of [U[0], U.at(-1)]) at.push([u, v]);
-  return at.map(([u, v]) => ({
-    box: [c, c], at: [ca * (mid + u) - sa * v, sa * (mid + u) + ca * v], rotDeg: arm.dirDeg, z: [F[0], F[1]],
-    wall: P.ink || A.wall, cap: A.cap,
-  }));
-}
+// LAS ALAS DEL PALACIO (`arms`), piso por piso, como en las fotos: CADA PISO MÁS ANCHO Y MÁS LARGO QUE EL DE
+// ABAJO —`widenM` por lado y `stepM` en la punta—, de modo que el último mide `widthM` × `reachM` y la planta
+// baja queda metida debajo de todo. Cada piso es una caja por ala más el cuadrado del cruce (`center`), del
+// ancho de su piso, y lo que sobresale de un piso sobre el de abajo tiene la PANZA EN CHAFLÁN (`skirtM`): una
+// cara inclinada del borde del piso de abajo al del de arriba, en la tinta de su cara. El lienzo no la ve
+// —desde arriba es panza— y la vista 3D sí (`only3d`).
+//
+// Cada piso se dibuja con la receta de SU cara, todo en metros desde el piso de su planta (`floorsM`):
+//   * `front` —la punta del ala—: el antepecho en franja (`parapet`: [desde, hasta, tinta, sale]), el resto
+//     de vidrio (`strip`) con sus ALETAS de concreto (`fins`), y el alero arriba del último piso (`fascia`);
+//   * `side` —los dos costados—: el antepecho de concreto, la pared clara y sus VENTANAS CUADRADAS (`windows`,
+//     con su marco);
+//   * `ground` —la planta baja, de las cuatro caras—: el zócalo y las oficinas cerradas, con sus ventanales.
+// Las cajas de un piso arrancan un chaflán más arriba de su piso (la caja de abajo sube hasta ahí), así la
+// panza tapa en 3D el pedazo de pared que queda detrás de ella y en el lienzo cada piso apoya en el de abajo.
+export const alongWall = (lenM, everyM, wM, marginM = 0) => {
+  // ventanas o aletas a lo largo de una pared: tantas como quepan a `everyM`, centradas, sin tocar las puntas
+  const n = Math.max(0, Math.floor((lenM - 2 * marginM - wM) / everyM) + 1);
+  if (!n) return [];
+  const start = (lenM - (n - 1) * everyM) / 2;
+  return Array.from({ length: n }, (_, i) => [(start + i * everyM - wM / 2) / lenM, (start + i * everyM + wM / 2) / lenM]);
+};
 
 export function armTiers(A) {
-  const tiers = [], F = A.floorsM, n = F.length - 1;
+  const tiers = [], F = A.floorsM, n = F.length - 1, c = A.skirtM || 0;
+  const width = (arm, k) => (arm.wM ?? A.widthM) - 2 * (A.widenM || 0) * (n - 1 - k);
+  const reachOf = (k) => A.reachM - (A.stepM || 0) * (n - 1 - k);
+  const lo = (k) => (k === 0 ? F[0] : F[k] + c), hi = (k) => (k === n - 1 ? F[n] : F[k + 1] + c);
+  const r2 = (v) => Math.round(v * 1000) / 1000;
+  // [desde, hasta, tinta(, sale)] en metros absolutos → la franja de la caja que va de z0 a z1, en fracciones
+  const bandsIn = (z0, z1, list) => list.flatMap(([a, b, ink, out]) => {
+    const p = Math.max(a, z0), q = Math.min(b, z1);
+    return q - p > 0.01 ? [[r2((p - z0) / (z1 - z0)), r2((q - z0) / (z1 - z0)), ink, ...(out ? [out] : [])]] : [];
+  });
+  // las franjas de cada cara en la caja del piso `k`: su antepecho, el del piso de arriba que la caja alcanza,
+  // y el alero del último
+  // el alero (`fascia`: [alto, tinta, sale]) puede SALIR de la pared: las aletas del último piso cuelgan de él
+  const faceBands = (S, k) => {
+    const out = [];
+    if (k > 0) out.push([F[k] + S.parapet[0], F[k] + S.parapet[1], S.parapet[2]]);
+    if (k < n - 1) out.push([F[k + 1] + S.parapet[0], F[k + 1] + S.parapet[1], S.parapet[2]]);
+    else if (S.fascia) out.push([F[n] - S.fascia[0], F[n], S.fascia[1], S.fascia[2]]);
+    return out;
+  };
+  const G = A.ground, Fr = A.front, Sd = A.side;
   for (const arm of A.list) {
+    const a = arm.dirDeg * RAD, ca = Math.cos(a), sa = Math.sin(a);
+    const P = (u, v, z) => [r2(ca * u - sa * v), r2(sa * u + ca * v), r2(z)];
     for (let k = 0; k < n; k++) {
-      const reach = A.reachM - A.stepM * (n - 1 - k), len = reach - A.fromM, mid = A.fromM + len / 2, a = arm.dirDeg * RAD;
-      const top = k === n - 1;
-      if (k === 0 && A.pilotis) { tiers.push(...pilotisTiers(A, arm, len, mid, F)); continue; }
+      const w = width(arm, k), from = w / 2, reach = reachOf(k), len = reach - from, mid = from + len / 2;
+      const z0 = lo(k), z1 = hi(k), top = k === n - 1;
+      // la cara de un costado y la de la punta: su pared, sus franjas y lo que se abre en ella
+      const sideBands = k === 0 ? bandsIn(z0, z1, [[0, G.plinth[0], G.plinth[1]], ...faceBands(Sd, k)]) : bandsIn(z0, z1, faceBands(Sd, k));
+      const frontBands = k === 0 ? bandsIn(z0, z1, [[0, G.plinth[0], G.plinth[1]], ...faceBands(Fr, k)]) : bandsIn(z0, z1, faceBands(Fr, k));
+      const side = { wall: k === 0 ? G.wall : Sd.strip, bands: sideBands };
+      const openings = [];
+      if (k === 0) {
+        // LA PLANTA BAJA: oficinas cerradas —abandonadas—, un ventanal tras otro en las dos caras largas y la punta
+        const Wn = G.windows;
+        for (const [e, L] of [[0, len], [1, w], [2, len]]) {
+          for (const f of alongWall(L, Wn.everyM, Wn.wM, Wn.marginM || 0)) openings.push({ edge: e, f, z: Wn.z, ink: Wn.ink, rim: Wn.frame });
+        }
+      } else {
+        // LOS COSTADOS: ventanas cuadradas con su marco, sobre el antepecho de cada piso
+        const Wn = Sd.windows, z = [r2(F[k] + Wn.z[0]), r2(F[k] + Wn.z[1])];
+        for (const e of [0, 2]) for (const f of alongWall(len, Wn.everyM, Wn.wM, Wn.marginM || 0)) openings.push({ edge: e, f, z, ink: Wn.ink, rim: Wn.frame });
+      }
+      // EN EL LIENZO LOS PISOS DE UN ALA SE ORDENAN COMO UNO (`near`: la huella del último): de lejos a cerca por
+      // su propia huella, la planta baja —que llega más adentro del cruce— salía más cerca de la cámara que el último
+      // piso y le pintaba la tapa encima del techo
+      const wTop = width(arm, n - 1), lenTop = A.reachM - wTop / 2;
       tiers.push({
-        box: [len, arm.wM], at: [Math.cos(a) * mid, Math.sin(a) * mid], rotDeg: arm.dirDeg, z: [F[k], F[k + 1]],
-        wall: A.wall, cap: A.cap, bands: A.bands, ...(k === 1 && A.pilotis ? { soffit: true } : {}),
-        // `hideInner`: la punta de adentro (arista 3) toca el cruce — es la misma pared, y pintada se montaba en su techo
-        ...(A.hideInner ? { hideEdges: [3] } : {}),
-        // el último piso lleva la celosía —salvo un ala con techo (`truss: false`)— y el techo de su ala
-        ...(top ? { ...(arm.truss === false ? {} : { truss: A.truss }), stains: A.stains, ...(arm.roof ? { roof: arm.roof } : {}) } : {}),
+        box: [r2(len), r2(w)], at: P(mid, 0, 0).slice(0, 2), rotDeg: arm.dirDeg, z: [r2(z0), r2(z1)],
+        near: { box: [r2(lenTop), r2(wTop)], at: P(wTop / 2 + lenTop / 2, 0, 0).slice(0, 2), rotDeg: arm.dirDeg },
+        wall: side.wall, cap: A.cap, bands: side.bands,
+        // la punta (arista 1) con su propia receta; los costados (0 y 2) con la de la caja. La de adentro (3) toca el
+        // cruce: es la misma pared vista desde dos cuerpos, y pintada se montaba en su techo
+        faces: { 1: { wall: k === 0 ? G.wall : Fr.strip, bands: frontBands } }, hideEdges: [3],
+        ...(openings.length ? { openings } : {}),
+        // LAS ALETAS, de punta a punta de la cara del frente: ménsulas bajo la panza del piso de arriba —su canto de
+        // arriba sube con ella (`riseM` en lo que sale la aleta)— o, en el último, bajo el alero
+        ...(k > 0 && Fr.fins ? { fins: { ...Fr.fins, edges: [1], z: [r2(F[k] + Fr.parapet[1]), r2(top ? F[n] - (Fr.fascia ? Fr.fascia[0] : 0) : F[k + 1])],
+          riseM: top ? 0 : r2(c * Fr.fins.depthM / (A.stepM || 1)) } } : {}),
+        // el último piso lleva la celosía —volando `tipM` más allá de la punta— y el techo de su ala
+        ...(top ? { stains: A.stains, ...(arm.roof ? { roof: arm.roof } : {}),
+          ...(A.truss ? { truss: { ...A.truss, edges: [0, 2], extM: { 0: [0, A.truss.tipM || 0], 2: [A.truss.tipM || 0, 0] } } } : {}) } : {}),
       });
+      // LA PANZA EN CHAFLÁN, del borde del piso de abajo (en su techo) al de éste (un chaflán más arriba)
+      if (k > 0 && c > 0) {
+        const wl = width(arm, k - 1), fl = wl / 2, rl = reachOf(k - 1), zl = F[k], zu = F[k] + c;
+        const facet = (pts, ink) => tiers.push({ facet: pts, ink, ink2: ink, only3d: true, wallFacet: true });
+        facet([P(rl, -wl / 2, zl), P(rl, wl / 2, zl), P(reach, w / 2, zu), P(reach, -w / 2, zu)], Fr.skirt);
+        facet([P(fl, -wl / 2, zl), P(rl, -wl / 2, zl), P(reach, -w / 2, zu), P(from, -w / 2, zu)], Sd.skirt);
+        facet([P(rl, wl / 2, zl), P(fl, wl / 2, zl), P(from, w / 2, zu), P(reach, w / 2, zu)], Sd.skirt);
+      }
     }
+  }
+  // EL CRUCE: un cuadrado por piso, del ancho del piso, que las cuatro alas tapan por sus cuatro lados. El último
+  // lleva su techo y la celosía en sus cuatro lados: por ahí pasa la de cada barra de la X, de lado a lado
+  const C = A.center;
+  if (C) for (let k = 0; k < n; k++) {
+    const w = width({}, k), top = k === n - 1;
+    const wTop = width({}, n - 1);
+    tiers.push({ box: [r2(w), r2(w)], rotDeg: 45, z: [r2(lo(k)), r2(hi(k))], wall: Sd.strip, cap: A.cap, hideEdges: [0, 1, 2, 3],
+      near: { box: [r2(wTop), r2(wTop)], rotDeg: 45 },
+      ...(top ? { ...(C.roof ? { roof: C.roof } : {}), ...(A.truss ? { truss: { ...A.truss, edges: [0, 1, 2, 3] } } : {}) } : {}) });
   }
   return tiers;
 }
@@ -177,7 +249,7 @@ export function buildBody(spec, base, rot, F) {
       const zs = p3.map((p) => p[2]);
       return { facet: p3, pts: p3.flatMap((p) => [p[0], p[1]]), z0: Math.min(...zs), z1: Math.max(...zs), sortZ: Math.min(...zs) + 0.01,
         ink: t.ink, ink2: t.ink2, wallFacet: !!t.wallFacet, ...(t.sortM != null ? { sortZ: t.sortM } : {}),
-        ...(t.noShadow ? { noShadow: true } : {}), ...(t.seam === false ? { noSeam: true } : {}),
+        ...(t.noShadow ? { noShadow: true } : {}), ...(t.seam === false ? { noSeam: true } : {}), ...(t.only3d ? { only3d: true } : {}),
         ...(t.capText ? { capText: capTextOf(t.capText, base, rot, F) } : {}) };
     }
     const uv = footprint(t, base, rot), o = { pts: flat(uv), z0: t.z[0], z1: t.z[1], wall: t.wall, cap: t.cap };
@@ -187,7 +259,7 @@ export function buildBody(spec, base, rot, F) {
     if (t.sortM != null) o.sortZ = t.sortM;
     const flip = area2(o.pts) < 0;
     if (flip) o.pts = wound(o.pts);
-    for (const k of ["edge", "bands", "windows", "parapet", "stains", "mosaic", "shadowOnly", "noShadow", "roll", "railing", "taper", "stones", "drops", "hollow", "soffit"]) if (t[k]) o[k] = t[k];
+    for (const k of ["edge", "bands", "windows", "parapet", "stains", "mosaic", "shadowOnly", "noShadow", "roll", "railing", "taper", "stones", "drops", "hollow", "soffit", "fins", "only3d"]) if (t[k]) o[k] = t[k];
     if (t.sculpt) {
       // UNA ESCULTURA (`three/sculpture.js`): su centro en el mundo y hacia dónde MIRA — el +v de su bloque,
       // girado con él y con la estructura — más el ancho y el fondo de su huella, en metros
@@ -219,8 +291,17 @@ export function buildBody(spec, base, rot, F) {
       o.openings = t.openings.map((op) => (op.edge == null || !flip ? op : { ...op, edge: (n - 2 - op.edge + n) % n, f: [1 - op.f[1], 1 - op.f[0]] }));
     }
     if (t.capText) o.capText = capTextOf(t.capText, base, rot, F);
+    // `near`: la huella con la que el lienzo ordena este bloque de lejos a cerca (`bodies.js → nearOrder`)
+    if (t.near) o.nearPts = wound(flat(footprint(t.near, base, rot)));
     // `edges`: en qué lados de la huella va (índices de arista); sin decirlo, los dos largos de una caja (0 y 2)
-    if (t.truss) o.truss = { ink: t.truss.ink, h: t.truss.hM, every: r1(t.truss.everyM * ppm), ...(t.truss.edges ? { edges: t.truss.edges } : {}) };
+    // `extM` ({arista: [antes, después]} en metros): cuánto vuela la cuerda de arriba más allá de cada punta de su
+    // arista, re-numerada como las demás si el giro se invirtió (y entonces sus dos puntas se cambian de lado)
+    if (t.truss) {
+      const n = o.pts.length / 2, ext = t.truss.extM && Object.fromEntries(Object.entries(t.truss.extM).map(([e, [a, b]]) =>
+        (flip ? [(n - 2 - +e + n) % n, [r1(b * ppm), r1(a * ppm)]] : [+e, [r1(a * ppm), r1(b * ppm)]])));
+      o.truss = { ink: t.truss.ink, h: t.truss.hM, every: r1(t.truss.everyM * ppm),
+        ...(t.truss.edges ? { edges: flip ? t.truss.edges.map((e) => (n - 2 - e + n) % n) : t.truss.edges } : {}), ...(ext ? { ext } : {}) };
+    }
     if (t.roof) {
       const rg = ridgeOf(t, uv);
       o.roof = { kind: t.roof.kind, rise: t.roof.riseM, ink: t.roof.ink, ink2: t.roof.ink2 };

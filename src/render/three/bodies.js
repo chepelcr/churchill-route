@@ -5,6 +5,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { polygonPoints } from "./geometry.js";
 import { hash01 } from "../c2d/primitives.js";
 import { sculptMesh } from "./sculpture.js";
+import { alongWall } from "../c2d/bodyGeometry.js";
 
 const MURAL = MATERIALS.centro.mural;
 const DETAIL = MATERIALS.centro.detail3d;
@@ -173,8 +174,27 @@ function details(mesh, tier, base, WP, edge, wallInk) {
   const bottom = base + tier.z0, height = tier.z1 - tier.z0;
   const band = (ua, ub, z0, z1, color, off) => mesh.quad(WP.P(ua, z0, off), WP.P(ua, z1, off), WP.P(ub, z1, off), WP.P(ub, z0, off), color);
   const lenM = WP.lenM;   // las coordenadas de three ya están en metros
-  for (const [low, high, tone] of tier.faces?.[edge]?.bands ?? tier.bands ?? []) {
-    band(0, lenM, bottom + low * height, bottom + high * height, inkOf(tone));
+  // una franja con un cuarto valor SALE de la pared esos metros (el antepecho celeste del Palacio, con las aletas
+  // debajo): es una caja pegada a la pared, no un color sobre ella
+  for (const [low, high, tone, out] of tier.faces?.[edge]?.bands ?? tier.bands ?? []) {
+    if (out) wallBox(mesh, WP, 0, lenM, bottom + low * height, bottom + high * height, out, inkOf(tone));
+    else band(0, lenM, bottom + low * height, bottom + high * height, inkOf(tone));
+  }
+  // LAS ALETAS (`fins`): placas de concreto perpendiculares a la pared, bajo el antepecho de arriba — el perfil de
+  // las fotos: salen `depthM` arriba y abajo la punta se corta en diagonal
+  const Fn = tier.fins;
+  if (Fn && Fn.edges.includes(edge)) {
+    const zt = base + Fn.z[1], zb = base + Fn.z[0], d = Fn.depthM, cut = (zt - zb) * (Fn.cutK ?? 0.4), ink = inkOf(Fn.ink);
+    const prof = [[0, zt], [d, zt + (Fn.riseM || 0)], [d, zb + cut], [d * (Fn.tipK ?? 0.35), zb], [0, zb]];
+    for (const [f0, f1] of alongWall(lenM, Fn.everyM, Fn.wM, Fn.marginM || 0)) {
+      const at = (u, [o, z]) => WP.P(u, z, o + 0.022), ua = f0 * lenM, ub = f1 * lenM;
+      mesh.polygon(prof.map((q) => at(ua, q)), ink, true);
+      mesh.polygon(prof.map((q) => at(ub, q)), ink, true);
+      for (let k = 0; k < prof.length; k++) {
+        const p = prof[k], q = prof[(k + 1) % prof.length];
+        mesh.quad(at(ua, p), at(ub, p), at(ub, q), at(ua, q), ink);
+      }
+    }
   }
   if (tier.stones) paintStones(mesh, WP, tier.stones, (tier.pts[edge * 2] || 0) * 0.13 + (tier.pts[edge * 2 + 1] || 0) * 0.07 + edge);
   // EL MURAL (`wall: "mural"`, como el de los muros del tanque): paños de color a lo largo del muro, estables por
@@ -290,7 +310,13 @@ function truss(mesh, top, T) {
     if (!a || !b) continue;
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]), cnt = Math.max(2, Math.round(len / every));
     const up = (p) => [p[0], p[1] + h, p[2]];
-    rod(mesh, a, b, r, ink); rod(mesh, up(a), up(b), r, ink);
+    // `ext`: la cuerda de arriba vuela más allá de las puntas y baja en diagonal a la de abajo (el remate en V)
+    const [ea, eb] = (T.ext && T.ext[i] ? T.ext[i] : [0, 0]).map((v) => v / W.PX_PER_M);
+    const ux = (b[0] - a[0]) / (len || 1), uz = (b[2] - a[2]) / (len || 1);
+    const A2 = [a[0] - ux * ea, a[1], a[2] - uz * ea], B2 = [b[0] + ux * eb, b[1], b[2] + uz * eb];
+    rod(mesh, a, b, r, ink); rod(mesh, up(A2), up(B2), r, ink);
+    if (ea) rod(mesh, a, up(A2), r, ink);
+    if (eb) rod(mesh, b, up(B2), r, ink);
     for (let k = 0; k < cnt; k++) {
       const p0 = lerp3(a, b, k / cnt), pm = up(lerp3(a, b, (k + 0.5) / cnt)), p1 = lerp3(a, b, (k + 1) / cnt);
       rod(mesh, p0, pm, r * 0.8, ink); rod(mesh, pm, p1, r * 0.8, ink);

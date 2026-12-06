@@ -30,7 +30,9 @@ import { aabbInView, ctx, flatPath, hash01, label, mixColor } from "./gfx.js";
 import { sunShadow } from "./shadows.js";
 import { parallaxOffset } from "./depth.js";
 import { flushBodies, queueBody, queueBodyLike } from "./bodies.js";
+import { fillRigShadow, makeRig } from "./rig3d.js";
 import { paintMaleconPattern } from "./systemShapes.js";
+import { CANO_PX } from "./streets.js";
 import { state } from "../../game/state.js";
 import { sink3d } from "../sink3d.js";
 import { reliefFields } from "../centroRelief.js";
@@ -94,6 +96,14 @@ function drawCentro(view) {
     for (const f of floors) {
       const F = M.floors[f.floor];
       paintMaleconPattern(ctx, f.band, view, F, f.path, F.tileM * ppm, "nonzero");
+    }
+    // LA ACERA QUE RODEA UNA BAHÍA DE PARQUEO (`place.bays`): antes de las calles, como la del Faro, y en el piso de la
+    // acera del lugar (el adoquín del parque) para que siga de la calle a la bahía sin costura
+    for (const b of place.bays || []) {
+      if (!b._ringP) b._ringP = flatPath(b.ring, true);
+      const F = place.sidewalk && M.floors[place.sidewalk.floor];
+      ctx.fillStyle = F ? sidewalkPattern(place, F) : MATERIALS.street.acera;
+      ctx.fill(b._ringP);
     }
     // las gradas: franjas claras y oscuras a lo largo de su fondo
     for (const s of place.steps || []) {
@@ -241,6 +251,17 @@ function drawCentroStreetside(view) {
     if (!aabbInView(place, view, 40)) continue;
     // la franja pegada a una calle peatonal: la misma piedra de esa calle, sobre su acera y su caño
     for (const fu of place.fused || []) { ctx.fillStyle = MATERIALS.streets.roadway.boulevard; ctx.fill(pathOf(fu)); }
+    // LA BAHÍA DE PARQUEO, después de las calles (la receta de `punta.js → drawPuntaStreetside`): el caño sigue su
+    // canto —una banda más oscura trazada antes del asfalto, recortada a la acera—, el asfalto y las rayas de sus cajones
+    for (const b of place.bays || []) {
+      if (!b._bayP) { b._bayP = flatPath(b.bay, true); b._canoP = flatPath(b.cano, false); b._canoClip = flatPath(b.canoClip, true); }
+      ctx.save(); ctx.clip(b._canoClip); ctx.lineCap = "butt"; ctx.lineJoin = "miter";
+      ctx.strokeStyle = MATERIALS.street.cano; ctx.lineWidth = 2 * CANO_PX; ctx.stroke(b._canoP); ctx.restore();
+      ctx.fillStyle = MATERIALS.street.asphalt; ctx.fill(b._bayP);
+      ctx.strokeStyle = M.parking.ink; ctx.lineWidth = M.parking.wM * W.PX_PER_M; ctx.lineCap = "butt"; ctx.beginPath();
+      for (const [x0, y0, x1, y1] of b.stallLines) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
+      ctx.stroke(); ctx.lineCap = "round";
+    }
     // LAS BOCAS SON TRANSPARENTES: la acera se queda como es y el carro pasa por encima. `mouth.paint`
     // las vuelve a pintar con el piso del lugar, entre dos cordones, si hace falta verlas.
     if (!M.mouth.paint) continue;
@@ -283,6 +304,85 @@ function paintPole(p, ppm) {
   ctx.fillStyle = M.pole.finial; ctx.beginPath(); ctx.arc(p.x + ro.dx, p.y + ro.dy, M.pole.widthPx * 0.75, 0, 6.283); ctx.fill();
 }
 
+// UNA PIEZA ARMADA CON EL APAREJO (`rig3d.js`): a la cola de cuerpos, con su sombra en UN relleno —como el
+// mobiliario de la calle—. Con el sumidero 3D entrega su receta y la sombra la tira la luz de la escena
+function rigItem(x, y, ang, topM, form, box = null) {
+  const ppm = W.PX_PER_M, sun = sunShadow(1), V = M.fence;
+  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * V.shadowAlpha, V.shade.shadow, (m) => {
+    const R = makeRig(ctx, x, y, ang, ppm, state.cam, m, V.shade, topM); form(R); R.flush(); return R;
+  });
+  queueBodyLike({ x, y, ...(box ? { ...box, near: true } : {}), paint: () => {
+    const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", V.shade, topM); form(R); R.flush();
+  } });
+}
+
+// LA CERCA (`place.fences`), partida en tramos —cada tramo su pieza en la cola, para que se ordene de lejos a cerca
+// como lo demás— y cortada en sus portones
+function fencePieces(f) {
+  if (f._pieces) return f._pieces;
+  const out = [], P = f.pts;
+  for (let i = 0; i + 3 < P.length; i += 2) {
+    const ax = P[i], ay = P[i + 1], bx = P[i + 2], by = P[i + 3], L = Math.hypot(bx - ax, by - ay);
+    if (L < 1) continue;
+    const ux = (bx - ax) / L, uy = (by - ay) / L, ang = Math.atan2(uy, ux), cuts = [];
+    for (const g of f.gates || []) {
+      const s = (g.x - ax) * ux + (g.y - ay) * uy, d = Math.abs((g.x - ax) * uy - (g.y - ay) * ux);
+      if (d < 3 && s > 0 && s < L) cuts.push([Math.max(0, s - g.w / 2), Math.min(L, s + g.w / 2)]);
+    }
+    const piece = (kind, s0, s1) => {
+      const cx = ax + ux * (s0 + s1) / 2, cy = ay + uy * (s0 + s1) / 2;
+      out.push({ kind, x: cx, y: cy, len: s1 - s0, ang,
+        box: { x0: Math.min(ax + ux * s0, ax + ux * s1) - 2, y0: Math.min(ay + uy * s0, ay + uy * s1) - 2,
+          x1: Math.max(ax + ux * s0, ax + ux * s1) + 2, y1: Math.max(ay + uy * s0, ay + uy * s1) + 2 } });
+    };
+    let s0 = 0;
+    for (const [c0, c1] of cuts.sort((a, b) => a[0] - b[0])) { if (c0 - s0 > 1) piece("run", s0, c0); piece("gate", c0, c1); s0 = c1; }
+    if (L - s0 > 1) piece("run", s0, L);
+  }
+  return (f._pieces = out);
+}
+
+// un tramo: el murete de bloques y su tapa, los postes amarillos sobre él, el tubo oxidado de arriba y la malla —en el
+// lienzo un velo; con el sumidero 3D su rombo de alambre—. El portón no tiene murete: su marco del mismo tubo, más su
+// travesaño de abajo, y la malla de piso a tubo
+function paintFencePiece(f, p, R) {
+  const V = M.fence, Lm = p.len / W.PX_PER_M, h = f.hM, run = p.kind === "run", z0 = run ? f.baseM : 0.12;
+  const u0 = -Lm / 2, u1 = Lm / 2, n = Math.max(1, Math.round(Lm / f.postEveryM));
+  if (run) R.at(f.baseM, () => R.box(0, 0, 0, f.baseM, Lm, V.wallTM, { top: V.blockTop, side: V.block }));
+  R.at(h, () => {
+    for (let k = 0; k <= n; k++) { const u = u0 + Lm * k / n; R.line([[u, 0, run ? f.baseM : 0], [u, 0, h]], V.postWM, run ? V.post : V.gate); }
+    R.line([[u0, 0, h], [u1, 0, h]], V.railWM, V.rail);
+    if (!run) R.line([[u0, 0, z0], [u1, 0, z0]], V.railWM, V.gate);
+  });
+  if (R.shadow) return;                  // la malla no tira una sombra que valga la pena
+  if (!sink3d()) { R.at(h - 0.01, () => R.poly([[u0, 0, z0], [u1, 0, z0], [u1, 0, h], [u0, 0, h]], V.mesh2d)); return; }
+  const H = h - z0, e = V.meshEveryM;
+  R.at(h - 0.01, () => {
+    for (let s = -H; s < Lm; s += e) {
+      // las dos diagonales que arrancan en `s`: una sube hacia +u, la otra hacia -u (desde s + H)
+      const a = Math.max(0, s), c = Math.min(Lm, s + H);
+      if (c - a > 0.02) {
+        R.line([[u0 + a, 0, z0 + (a - s)], [u0 + c, 0, z0 + (c - s)]], V.wireWM, V.wire);
+        R.line([[u0 + a, 0, z0 + (s + H - a)], [u0 + c, 0, z0 + (s + H - c)]], V.wireWM, V.wire);
+      }
+    }
+  });
+}
+
+// UNA MATA (`place.matas`): dos o tres bolas de follaje y sus flores rojas
+function paintMata(m, R) {
+  const V = M.mata, r = V.rM[0] + (V.rM[1] - V.rM[0]) * ((m.r - 0.85) / 0.3), ink = V.inks[m.k % V.inks.length];
+  R.at(r * 1.7, () => {
+    R.ball([0, 0, r * 0.75], r, V.dark);
+    R.ball([r * 0.32, -r * 0.24, r * 1.05], r * 0.74, ink);
+    R.ball([-r * 0.36, r * 0.22, r * 0.98], r * 0.62, ink);
+    if (!R.shadow) for (let i = 0; i < V.flowers; i++) {
+      const a = i * 2.4 + m.k, d = r * (0.35 + 0.1 * (i % 3));
+      R.dot([Math.cos(a) * d, Math.sin(a) * d, r * 1.45], 0.11, V.flower);
+    }
+  });
+}
+
 function drawCentroStructures(view) {
   const C = W.CENTRO;
   if (!C || !aabbInView(C, view, 60)) { flushBodies(); return; }
@@ -295,6 +395,16 @@ function drawCentroStructures(view) {
   // todo a la cola de cuerpos (`bodies.js`): ahí se ordena —lo bajo primero, después de lejos a
   // cerca— y se pinta con las sombras antes que los cuerpos, junto con la Capitanía y los quioscos
   for (const S of list) { if (S.tiers) queueBody(S); else queueBodyLike({ x: S.x, y: S.y, paint: (p) => paintPole(S, p) }); }
+  const inView = (b, m = 20) => b.x1 > view.x0 - m && b.x0 < view.x1 + m && b.y1 > view.y0 - m && b.y0 < view.y1 + m;
+  for (const place of C.places) {
+    if (!aabbInView(place, view, 60)) continue;
+    for (const f of place.fences || []) for (const p of fencePieces(f)) {
+      if (inView(p.box)) rigItem(p.x, p.y, p.ang, f.hM, (R) => paintFencePiece(f, p, R), p.box);
+    }
+    for (const m of place.matas || []) {
+      if (m.x > view.x0 - 20 && m.x < view.x1 + 20 && m.y > view.y0 - 20 && m.y < view.y1 + 20) rigItem(m.x, m.y, 0, 2, (R) => paintMata(m, R));
+    }
+  }
   flushBodies();
   for (const place of C.places) for (const l of place.labels || []) {
     if (l.x > view.x0 && l.x < view.x1 && l.y > view.y0 && l.y < view.y1) label(l.x, l.y, l.text, M.label.fg, M.label.place, 10);

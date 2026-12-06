@@ -649,6 +649,61 @@
           ],
           "wM": 6,
           "_note": "LA SALIDA EN DIAGONAL a la izquierda de los bustos (pedido 2026-12-06, la aérea): sale del PASEO CENTRAL por debajo de la plazoleta —más abajo que las gradas de la plataforma, para no montarse en ellas— y sube al noroeste hasta la Avenida 3, por el lado de la Calle 11. Como la diagonal de la Calle 9, LLEGA HASTA DENTRO DE LA CALZADA: la acera se pinta encima, así que el sendero termina al ras del cordón, con el ángulo de la calle y no a escuadra de sí mismo."
+        },
+        {
+          "id": "palacio",
+          "floor": "cemento",
+          "poly": [
+            [
+              25.0,
+              -85.0
+            ],
+            [
+              30.0,
+              -86.0
+            ],
+            [
+              35.0,
+              -87.9
+            ],
+            [
+              40.0,
+              -88.9
+            ],
+            [
+              60.0,
+              -88.9
+            ],
+            [
+              60.0,
+              -60.8
+            ],
+            [
+              59.3,
+              -56.9
+            ],
+            [
+              53.4,
+              -54.5
+            ],
+            [
+              48.4,
+              -53.5
+            ],
+            [
+              42.4,
+              -52.5
+            ],
+            [
+              39.0,
+              -50.7
+            ],
+            [
+              25.0,
+              -50.7
+            ]
+          ],
+          "_note": "EL PISO DEL PALACIO ES DE CEMENTO (pedido 2026-12-06): todo lo que encierra su cerca. Se estampa piso como los demás, pero el Palacio es macizo y la cerca lo cierra: no se entra"
         }
       ],
       "mouths": [
@@ -1823,66 +1878,119 @@
             -71
           ],
           "rotDeg": 0,
-          "_osm": "way/545111073 (`building=ruins`, 6 niveles): una X de cuatro alas de ~22 m; el ala del noreste es más ancha. Acá a 0,75 para caber en el lóbulo de la cuadra del juego. De las fotos: bandas celestes entre losas de concreto y la celosía de concreto coronando el techo; las alas son rectas y la planta baja queda abierta, sobre columnas (pedido del autor, 2026-12-06). De la aérea (2026-12-06): un cuadrado al centro con techo de PIRÁMIDE, las alas del suroeste y del noreste también en pirámide, la del noroeste a DOS AGUAS de teja roja a lo largo del ala, la del sureste PLANA con su celosía, y CUATRO CILINDROS pequeños en las esquinas internas de la cruz.",
+          "solid": true,
+          "_osm": "way/545111073 (`building=ruins`, 6 niveles): una X de cuatro alas de ~22 m; el ala del noreste es más ancha. Acá a 0,75 para caber en el lóbulo de la cuadra del juego. De la aérea (2026-12-06): un cuadrado al centro con techo de PIRÁMIDE, las alas del suroeste y del noreste también en pirámide, la del noroeste a DOS AGUAS de teja roja a lo largo del ala, la del sureste PLANA, cuatro CILINDROS en las esquinas internas de la cruz y dos celosías por barra de la X que pasan de punta a punta. De las fotos de calle (2026-12-06): cada piso MÁS ANCHO Y MÁS LARGO que el de abajo, con la panza de lo que sobresale en chaflán; en la punta de cada ala las franjas celestes con aletas de concreto bajo cada una; a los costados, ventanas cuadradas sobre antepechos de concreto; la planta baja, oficinas cerradas y abandonadas con sus ventanales; la celosía vuela sobre la punta del ala y remata en V.",
           "arms": {
-            "_note": "las cuatro alas de la X, IGUALES: mismo ancho, misma altura, y NO SE MONTAN — cada una arranca donde ya no toca a su vecina. Y SON RECTAS (pedido 2026-12-06, `stepM` 0): ningún piso sobresale del de abajo.",
+            "_note": "LAS CUATRO ALAS DE LA X, piso por piso (`bodyGeometry.armTiers`): cada piso `widenM` más ancho por lado y `stepM` más largo en la punta que el de abajo, hasta el último, de `widthM` × `reachM`. Lo que sobresale lleva la PANZA EN CHAFLÁN (`skirtM` de alto), que sólo se ve en 3D. Pedido del autor con las fotos (2026-12-06): «las alas sí son salidas», el frente con sus franjas y curvas y cada piso más ancho, a los lados ventanas cuadradas, y la planta baja cerrada.",
             "reachM": 16.5,
-            "fromM": 4.5,
-            "stepM": 0,
+            "widthM": 9,
+            "stepM": 0.6,
+            "widenM": 0.3,
+            "skirtM": 0.5,
             "floorsM": [
               0,
-              4.6,
-              9.2,
-              13.8
+              3.4,
+              6.0,
+              8.6,
+              11.2,
+              14.2
             ],
-            "wall": "paConcrete",
+            "_floors": "la planta baja (3,4 m) y cuatro pisos de 2,6 m; el último, de 3 m, lleva el alero",
             "cap": "paRoof",
-            "bands": [
-              [
+            "stains": "paStain",
+            "front": {
+              "_": "LA PUNTA DE CADA ALA (las fotos de abajo hacia arriba): el antepecho celeste de cada piso, el vidrio detrás y las ALETAS de concreto como ménsulas bajo la panza del piso de arriba; el alero del último sale y de él cuelgan las suyas",
+              "parapet": [
                 0,
-                0.2,
+                1.0,
                 "paBlue"
               ],
-              [
-                0.2,
-                0.42,
-                "paWindow"
+              "strip": "paWindow",
+              "fins": {
+                "everyM": 1.35,
+                "wM": 0.24,
+                "depthM": 0.45,
+                "marginM": 0.3,
+                "ink": "paFin"
+              },
+              "fascia": [
+                0.6,
+                "paBlue",
+                0.45
               ],
-              [
-                0.42,
-                0.5,
+              "skirt": "paBlue"
+            },
+            "side": {
+              "_": "LOS COSTADOS: el antepecho de concreto de cada piso y, encima, la pared clara con sus VENTANAS CUADRADAS en su marco (la foto del ala de la Avenida 3)",
+              "parapet": [
+                0,
+                1.0,
                 "paConcrete"
               ],
-              [
-                0.5,
-                0.7,
-                "paBlue"
+              "strip": "paSide",
+              "windows": {
+                "wM": 1.15,
+                "everyM": 1.9,
+                "z": [
+                  1.15,
+                  2.3
+                ],
+                "marginM": 0.7,
+                "ink": "paWindow",
+                "frame": [
+                  "paFrame",
+                  0.12
+                ]
+              },
+              "fascia": [
+                0.6,
+                "paSide"
               ],
-              [
-                0.7,
-                0.92,
-                "paWindow"
+              "skirt": "paConcrete"
+            },
+            "ground": {
+              "_": "LA PLANTA BAJA NO ES ABIERTA (pedido 2026-12-06): son oficinas cerradas, abandonadas — concreto, su zócalo y ventanales de vidrio oscuro con el marco oxidado, en las tres caras de cada ala",
+              "wall": "paConcrete",
+              "plinth": [
+                0.4,
+                "paPlinth"
               ],
-              [
-                0.92,
-                1,
-                "paConcrete"
-              ]
-            ],
+              "windows": {
+                "wM": 2.1,
+                "everyM": 3.0,
+                "z": [
+                  0.75,
+                  2.75
+                ],
+                "marginM": 0.5,
+                "ink": "paGlass",
+                "frame": [
+                  "paFrameRust",
+                  0.12
+                ]
+              }
+            },
             "truss": {
               "ink": "paTruss",
               "hM": 2.4,
-              "everyM": 2.6
+              "everyM": 2.6,
+              "tipM": 1.6,
+              "_": "LA CELOSÍA va en los dos costados de cada ala y en los cuatro lados del cruce: dos por barra de la X, de punta a punta. Vuela `tipM` sobre la punta del ala y remata en V"
             },
-            "stains": "paStain",
+            "center": {
+              "roof": {
+                "kind": "pyramid",
+                "riseM": 2.6,
+                "ink": "paTile",
+                "ink2": "paTileLite"
+              }
+            },
             "list": [
               {
-                "dirDeg": 45,
-                "wM": 9
+                "dirDeg": 45
               },
               {
                 "dirDeg": 135,
-                "wM": 9,
                 "roof": {
                   "kind": "pyramid",
                   "riseM": 2.4,
@@ -1892,7 +2000,6 @@
               },
               {
                 "dirDeg": 225,
-                "wM": 9,
                 "roof": {
                   "kind": "gable",
                   "riseM": 2.0,
@@ -1902,7 +2009,6 @@
               },
               {
                 "dirDeg": 315,
-                "wM": 9,
                 "roof": {
                   "kind": "pyramid",
                   "riseM": 2.4,
@@ -1911,122 +2017,172 @@
                 }
               }
             ],
-            "_roof": "EL TECHO DE CADA ALA (`list[].roof`, en el último piso), de la aérea: pirámide al suroeste y al noreste, dos aguas de teja roja a lo largo del ala al noroeste, y el ala del sureste plana. LA CELOSÍA VA EN TODAS (pedido 2026-12-06): corre por los dos bordes largos de cada ala y por los cuatro lados del cruce, de punta a punta de cada barra de la X.",
-            "pilotis": {
-              "columnM": 0.7,
-              "everyM": 6.0
-            },
-            "_pilotis": "LA PLANTA BAJA ES HUECA (pedido 2026-12-06): vacía, sólo columnas por el borde de cada ala que sostienen los pisos de arriba (`bodyGeometry.armTiers → pilotisTiers`). Las columnas del extremo de adentro de cada ala caen en las esquinas del cruce, que también arranca en el primer piso y descansa en ellas.",
-            "hideInner": true,
-            "_hideInner": "LA PARED DE ADENTRO DE CADA ALA Y LAS DEL CRUCE NO SE PINTAN (`hideEdges`): son la misma pared, vista desde dos cuerpos que se tocan, y en el lienzo cada una se pintaba sobre el techo del vecino — un ala salía más baja"
+            "_roof": "EL TECHO DE CADA ALA (`list[].roof`, en el último piso), de la aérea: pirámide al suroeste y al noreste, dos aguas de teja roja a lo largo del ala al noroeste, y el ala del sureste plana. El cruce, en pirámide (`center`)."
           },
           "tiers": [
             {
-              "_": "EL CRUCE: un cuadrado del ancho de las alas, con su techo de pirámide (la aérea). Arranca en el primer piso (abajo sólo las columnas del extremo de cada ala) y lleva la celosía en sus cuatro lados: es por donde la de cada barra pasa de lado a lado",
-              "box": [
-                9.0,
-                9.0
+              "_": "LOS CUATRO CILINDROS, las escaleras, en las esquinas internas de la cruz: tocan los pisos de arriba de las dos alas que los abrazan —abajo, más angostos, les dejan aire— y suben hasta lo alto de la celosía con su remate redondo",
+              "disc": 1.9,
+              "n": 24,
+              "at": [
+                8.2,
+                0
               ],
-              "rotDeg": 45,
               "z": [
-                4.6,
-                13.8
+                0,
+                15.8
               ],
-              "wall": "paConcrete",
-              "cap": "paRoof",
+              "wall": "paTower",
+              "cap": "paTowerLite",
+              "stains": "paStain",
               "roof": {
-                "kind": "pyramid",
-                "riseM": 2.6,
-                "ink": "paTile",
-                "ink2": "paTileLite"
-              },
-              "soffit": true,
-              "truss": {
-                "ink": "paTruss",
-                "hM": 2.4,
-                "everyM": 2.6,
-                "edges": [
-                  0,
-                  1,
-                  2,
-                  3
-                ]
-              },
-              "hideEdges": [
-                0,
-                1,
-                2,
-                3
-              ]
+                "kind": "dome",
+                "riseM": 0.5,
+                "ink": "paTowerLite",
+                "ink2": "paTowerCap"
+              }
             },
             {
-              "disc": 1.75,
-              "n": 20,
+              "disc": 1.9,
+              "n": 24,
+              "at": [
+                0,
+                8.2
+              ],
               "z": [
                 0,
-                16.2
+                15.8
               ],
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
-              "edge": "paTruss",
+              "roof": {
+                "kind": "dome",
+                "riseM": 0.5,
+                "ink": "paTowerLite",
+                "ink2": "paTowerCap"
+              }
+            },
+            {
+              "disc": 1.9,
+              "n": 24,
               "at": [
-                8.5,
+                -8.2,
                 0
               ],
-              "_": "LOS CUATRO CILINDROS, pequeños, en las esquinas internas de la cruz: tocan las dos alas que los abrazan y suben hasta lo alto de la celosía"
-            },
-            {
-              "disc": 1.75,
-              "n": 20,
               "z": [
                 0,
-                16.2
+                15.8
               ],
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
-              "edge": "paTruss",
-              "at": [
-                0,
-                8.5
-              ]
+              "roof": {
+                "kind": "dome",
+                "riseM": 0.5,
+                "ink": "paTowerLite",
+                "ink2": "paTowerCap"
+              }
             },
             {
-              "disc": 1.75,
-              "n": 20,
+              "disc": 1.9,
+              "n": 24,
+              "at": [
+                0,
+                -8.2
+              ],
               "z": [
                 0,
-                16.2
+                15.8
               ],
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
-              "edge": "paTruss",
-              "at": [
-                -8.5,
-                0
-              ]
-            },
-            {
-              "disc": 1.75,
-              "n": 20,
-              "z": [
-                0,
-                16.2
-              ],
-              "wall": "paTower",
-              "cap": "paTowerLite",
-              "stains": "paStain",
-              "edge": "paTruss",
-              "at": [
-                0,
-                -8.5
-              ]
+              "roof": {
+                "kind": "dome",
+                "riseM": 0.5,
+                "ink": "paTowerLite",
+                "ink2": "paTowerCap"
+              }
             }
           ],
           "sortNear": true,
           "_sortNear": "EN EL LIENZO, CADA BLOQUE SE PINTA POR LO CERCA QUE ESTÁ SU HUELLA DEL PUNTO BAJO LA CÁMARA (`sortNear`, de lejos a cerca; empatados, de abajo hacia arriba). Por la altura de su tapa —lo de siempre— un cilindro metido en la esquina de dos alas quedaba encima de los techos, o debajo de todo; suelto, como cuerpo propio, la cola lo ordenaba por su centro y según el lado se pintaba sobre el ala que tenía delante. Así cada pared tapa lo que de verdad tiene detrás."
+        },
+        {
+          "id": "caseta",
+          "name": "Caseta del Palacio",
+          "at": [
+            42.0,
+            -86.3
+          ],
+          "rotDeg": -1.5,
+          "solid": true,
+          "_": "LA CASETA BLANCA de la foto desde la Avenida 3: un cuarto chico de paredes blancas con su techo plano que vuela, al lado del portón",
+          "tiers": [
+            {
+              "box": [
+                3.0,
+                2.2
+              ],
+              "z": [
+                0,
+                2.5
+              ],
+              "wall": "boothWall",
+              "cap": "boothWall",
+              "openings": [
+                {
+                  "edge": 0,
+                  "f": [
+                    0.12,
+                    0.42
+                  ],
+                  "z": [
+                    0,
+                    2.0
+                  ],
+                  "ink": "boothDoor"
+                },
+                {
+                  "edge": 0,
+                  "f": [
+                    0.56,
+                    0.9
+                  ],
+                  "z": [
+                    1.0,
+                    1.9
+                  ],
+                  "ink": "boothWindow"
+                },
+                {
+                  "edge": 1,
+                  "f": [
+                    0.25,
+                    0.75
+                  ],
+                  "z": [
+                    1.0,
+                    1.9
+                  ],
+                  "ink": "boothWindow"
+                }
+              ]
+            },
+            {
+              "box": [
+                3.6,
+                2.8
+              ],
+              "z": [
+                2.5,
+                2.72
+              ],
+              "wall": "boothRoof",
+              "cap": "boothRoof"
+            }
+          ]
         },
         {
           "kit": "bench",
@@ -2276,12 +2432,12 @@
         },
         {
           "at": [
-            64.5,
-            -61
+            57.2,
+            -87.4
           ],
           "s": 1.3,
           "k": "almendro",
-          "_note": "los de la esquina del Palacio. Corrido 2,5 m a la esquina: con las alas rectas la planta baja (sus columnas) llega hasta la punta del ala"
+          "_note": "el árbol grande de la esquina de la Avenida 3 y la Calle 9 (la aérea), del lado de adentro de la cerca: la bahía del parqueo y su acera se llevaron la esquina"
         }
       ],
       "palms": [
@@ -2337,7 +2493,130 @@
           ]
         ],
         "_note": "LAS ISLAS VERDES NO SON PLANAS (foto desde la calle): cada una es una loma de césped de un metro que baja en talud hacia los senderos y la acera. Se mide la distancia al borde del césped (`render/centroRelief.js`): la vista 3D levanta el suelo y lo que crece en él, y el lienzo la sombrea con el sol. `clip`: sólo el cuerpo del parque — la plazoleta de los bustos, las astas y el lóbulo del Palacio quedan a ras."
-      }
+      },
+      "fences": [
+        {
+          "id": "palacio",
+          "_": "LA CERCA DEL PALACIO, calcada de la aérea del autor (2026-12-06): corre por detrás de la acera de la Avenida 3, baja por el costado del parqueo —paralela a la Calle 9—, sigue la curva de la calle y cierra contra el parque por el sur y el oeste. De las fotos: un murete de bloques, postes amarillos, la malla y un tubo oxidado arriba, y matas por dentro. En la Avenida 3 su portón, cerrado. Es maciza (no se entra), y la malla se ve: en el lienzo, un velo; en 3D, su rombo de alambre",
+          "line": [
+            [
+              25.0,
+              -85.0
+            ],
+            [
+              30.0,
+              -86.0
+            ],
+            [
+              35.0,
+              -87.9
+            ],
+            [
+              40.0,
+              -88.9
+            ],
+            [
+              60.0,
+              -88.9
+            ],
+            [
+              60.0,
+              -60.8
+            ],
+            [
+              59.3,
+              -56.9
+            ],
+            [
+              53.4,
+              -54.5
+            ],
+            [
+              48.4,
+              -53.5
+            ],
+            [
+              42.4,
+              -52.5
+            ],
+            [
+              39.0,
+              -50.7
+            ],
+            [
+              25.0,
+              -50.7
+            ],
+            [
+              25.0,
+              -85.0
+            ]
+          ],
+          "hM": 2.1,
+          "baseM": 0.85,
+          "postEveryM": 2.6,
+          "gates": [
+            {
+              "at": [
+                48.4,
+                -88.9
+              ],
+              "wM": 4.4
+            }
+          ],
+          "matas": {
+            "everyM": 2.3,
+            "insetM": 1.1,
+            "skip": 0.22,
+            "_": "las matas por dentro de la cerca: una cada tanto, con huecos, nunca contra el Palacio ni frente al portón"
+          }
+        }
+      ],
+      "bays": [
+        {
+          "id": "parqueo_palacio",
+          "_": "EL PARQUEO DEL PALACIO, al lado derecho (la aérea del autor), con la MISMA receta que la bahía del Faro y la del Parque Marino (`content/world/punta.json`): un trapecio de asfalto pegado a la Calle 9 —es parte de la calle— con sus dos puntas en diagonal y los cajones en batería contra su fondo; la ACERA no lo cruza: pasa por detrás, con su ancho y su caño, y sus puntas siguen el ángulo de las de la bahía. `at` es un punto de la acera de enfrente; el marco: `u` a lo largo de la calle, `v` desde el borde del asfalto hacia la cuadra, en metros. Los estacionados, de trompa contra la cerca",
+          "at": [
+            70.5,
+            -75.0
+          ],
+          "depthM": 6.4,
+          "roadU": [
+            -15.5,
+            15.5
+          ],
+          "kerbU": [
+            -11.5,
+            11.5
+          ],
+          "stalls": {
+            "count": 5,
+            "u": [
+              -11.0,
+              11.0
+            ]
+          },
+          "stallM": 5.0,
+          "carM": [
+            5.8,
+            3.1
+          ],
+          "cars": [
+            {
+              "stall": 0,
+              "color": "#d8dcdf"
+            },
+            {
+              "stall": 2,
+              "color": "#8c2f2b"
+            },
+            {
+              "stall": 3,
+              "color": "#2f4c6e"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "catedral",

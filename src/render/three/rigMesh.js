@@ -24,7 +24,7 @@ export function nullRig(x, y, rot, ppm) {
   const R = {
     ppm, C: [0, 0, 1e6], shadow: true, items: [], silhouette: null,
     P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
-    ink: (k) => k, at() {}, flush() {}, line() {}, poly() {}, dot() {}, ball() {}, obox() {}, box() {}, text() {},
+    ink: (k) => k, at() {}, flush() {}, line() {}, poly() {}, dot() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {},
     circle: (o, e1, e2, r, n = 20, a0 = 0) => circlePts(o, e1, e2, r, n, a0),
     faces: () => true,
   };
@@ -141,6 +141,23 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     box(u, v, z0, z1, w, d, ink, ang = 0) {
       const ca = Math.cos(ang), sa = Math.sin(ang);
       obox([u, v, (z0 + z1) / 2], [ca * w / 2, sa * w / 2, 0], [-sa * d / 2, ca * d / 2, 0], [0, 0, (z1 - z0) / 2], ink);
+    },
+    // UNA RUEDA ES REDONDA: un cilindro del alto de su caja (`z1 - z0` de diámetro, apoyado en `z0`), con su eje a lo
+    // ancho (`d`, el `v` de la caja girado `ang`: la rueda de adelante dobla con el manubrio) y su masa clara en cada
+    // cara. El largo de la caja (`w`) no cuenta: desde arriba la rueda del lienzo es esa caja, de costado es un círculo
+    wheel(u, v, z0, z1, w, d, ink, ang = 0, hub = null, hubK = 0.42) {
+      const r = (z1 - z0) / 2, hw = d / 2, ca = Math.cos(ang), sa = Math.sin(ang), n = 16;
+      const ax = [-sa, ca, 0], e1 = [ca, sa, 0], e2 = [0, 0, 1], o = [u, v, z0 + r];
+      const tone = typeof ink === "string" || !ink ? ink : ink.side || ink.top;
+      const rim = (side, rad) => circlePts([o[0] + ax[0] * hw * side, o[1] + ax[1] * hw * side, o[2]], e1, e2, rad, n);
+      const A = rim(-1, r), B = rim(1, r);
+      for (let k = 0; k < n; k++) { const j = (k + 1) % n; quad(A[k], B[k], B[j], A[j], tone); }
+      polygon(A.slice().reverse(), tone); polygon(B, tone);
+      if (hub) for (const side of [-1, 1]) {
+        // la masa: un disco más chico, un pelo afuera de la cara
+        const H = circlePts([o[0] + ax[0] * (hw + 0.012) * side, o[1] + ax[1] * (hw + 0.012) * side, o[2]], e1, e2, r * hubK, 10);
+        polygon(side > 0 ? H : H.slice().reverse(), hub);
+      }
     },
     // un rótulo pintado sobre una cara: en 3D todavía no (es una calcomanía; la sombra no lo necesita)
     text() {},

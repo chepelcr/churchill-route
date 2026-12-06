@@ -24,7 +24,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { ctx, hash01, label, lastT, mixColor, withCanvasContext } from "./gfx.js";
 import { sunShadow } from "./shadows.js";
 import { facingEdges, parallaxOffset } from "./depth.js";
-import { buildBody } from "./bodyGeometry.js";
+import { alongWall, buildBody } from "./bodyGeometry.js";
 import { paintAt } from "./shapes.js";
 import { state } from "../../game/state.js";
 import { nightLevel } from "../../game/daynight.js";
@@ -316,6 +316,15 @@ function paintTier(T, at, vis, sunlit, sun, ppm) {
       for (let k = 0; k < cnt; k++) { const c = (k + 0.5) / cnt; wallQuad(T, i, c - hw, c + hw, za, zb); }
       ctx.fill();
     }
+    // LAS ALETAS (`fins`): placas de concreto bajo el antepecho, a lo largo de la cara. Desde arriba se les ve el
+    // canto, una franja por aleta en la pared; en 3D salen de verdad (`three/bodies.js`)
+    const Fn = T.fins;
+    if (Fn && Fn.edges.includes(i / 2)) {
+      ctx.fillStyle = shade(ink(Fn.ink), lit);
+      ctx.beginPath();
+      for (const f of alongWall(lenM, Fn.everyM, Fn.wM, Fn.marginM || 0)) wallQuad(T, i, f[0], f[1], Fn.z[0], Fn.z[1]);
+      ctx.fill();
+    }
     if (T.decal && decalOf(T) && T.decal.edges.includes(i / 2)) {
       const mx = (pts[i] + pts[j]) / 2, my = (pts[i + 1] + pts[j + 1]) / 2;
       paintDecal(T, i, OFF(mx, my, T.z0), OFF(mx, my, T.z1), lit);
@@ -574,15 +583,21 @@ function paintRidgeRoof(T, R, at, sun, sunlit) {
 }
 
 // la celosía de concreto del Palacio: dos cuerdas y su zigzag, sobre los lados largos (o los de `edges`)
+// LA CELOSÍA (`truss`): las dos cuerdas y su zigzag sobre las aristas que diga. Con `ext` ({arista: [antes,
+// después]} px) la cuerda de arriba VUELA más allá de la punta y baja en diagonal hasta la de abajo — el remate
+// en V de las celosías del Palacio, que pasan de largo sobre la punta de cada ala
 function paintTruss(T, at) {
-  const pts = T.pts, lo = at(T.z1), hi = at(T.z1 + T.truss.h);
+  const pts = T.pts, lo = at(T.z1), hi = at(T.z1 + T.truss.h), X = T.truss.ext || {};
   ctx.strokeStyle = ink(T.truss.ink); ctx.lineWidth = 1.3; ctx.lineJoin = "round"; ctx.lineCap = "round";
   for (const i of (T.truss.edges || [0, 2]).map((e) => e * 2)) {
     const j = (i + 2) % pts.length, px = pts[i], py = pts[i + 1], ex = pts[j] - px, ey = pts[j + 1] - py;
-    const cnt = Math.max(2, Math.round(Math.hypot(ex, ey) / T.truss.every));
+    const L = Math.hypot(ex, ey) || 1, ux = ex / L, uy = ey / L, [ea, eb] = X[i / 2] || [0, 0];
+    const cnt = Math.max(2, Math.round(L / T.truss.every));
     ctx.beginPath();
     ctx.moveTo(px + lo[0], py + lo[1]); ctx.lineTo(px + ex + lo[0], py + ey + lo[1]);
-    ctx.moveTo(px + hi[0], py + hi[1]); ctx.lineTo(px + ex + hi[0], py + ey + hi[1]);
+    ctx.moveTo(px - ux * ea + hi[0], py - uy * ea + hi[1]); ctx.lineTo(px + ex + ux * eb + hi[0], py + ey + uy * eb + hi[1]);
+    if (ea) { ctx.moveTo(px + lo[0], py + lo[1]); ctx.lineTo(px - ux * ea + hi[0], py - uy * ea + hi[1]); }
+    if (eb) { ctx.moveTo(px + ex + lo[0], py + ey + lo[1]); ctx.lineTo(px + ex + ux * eb + hi[0], py + ey + uy * eb + hi[1]); }
     ctx.moveTo(px + lo[0], py + lo[1]);
     for (let k = 0; k < cnt; k++) {
       ctx.lineTo(px + ex * (k + 0.5) / cnt + hi[0], py + ey * (k + 0.5) / cnt + hi[1]);
@@ -608,7 +623,7 @@ function paintShadow(S) {
   for (const T of S.tiers) {
     // `noShadow`: lo tapa la sombra de otro (los escalones de una grada, que tira su sombra de una vez
     // con un bloque `shadowOnly`): cientos de caras con su barrido cada una costaban milisegundos
-    if (T.noShadow) continue;
+    if (T.noShadow || T.only3d) continue;
     if (T.roll && rolledDown() <= 0.002) continue;      // la cortina enrollada en su caja
     const top = T.z1 + (T.roof ? T.roof.rise * 0.6 : 0);
     if (top < M.shadowMinM) continue;
@@ -653,7 +668,7 @@ export function bodyTopOffset(S, cam, ppm) {
 // ala), de abajo hacia arriba
 function nearOrder(S, cam) {
   const far = (T) => {
-    const p = T.pts;
+    const p = T.nearPts || T.pts;
     if (!p || p.length < 6) return 0;
     let inside = false, d = Infinity;
     for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
@@ -665,7 +680,7 @@ function nearOrder(S, cam) {
     return inside ? 0 : d;
   };
   // al píxel: así dos pisos de la misma huella empatan y el orden es transitivo
-  return S.tiers.map((T, i) => [T, Math.round(far(T)), i])
+  return S.tiers.filter((T) => !T.only3d).map((T, i) => [T, Math.round(far(T)), i])
     .sort((a, b) => b[1] - a[1] || (a[0].sortZ ?? a[0].z1) - (b[0].sortZ ?? b[0].z1) || a[2] - b[2])
     .map((e) => e[0]);
 }
@@ -686,6 +701,7 @@ function paintStructure(S, ppm, pill = null) {
   const sun = sunShadow(S.zMax);
   for (const T of S.sortNear ? nearOrder(S, cam) : S.tiers) {
     if (T.shadowOnly) continue;          // sólo existe para tirar la sombra (`paintShadow`)
+    if (T.only3d) continue;              // la panza de un piso que vuela: desde arriba no se ve (`three/bodies.js`)
     let z0 = null;
     if (T.roll) {                        // la cortina: su borde de abajo baja desde la caja con el atardecer
       const c = rolledDown();

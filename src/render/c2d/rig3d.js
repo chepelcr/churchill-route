@@ -179,6 +179,9 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
       faces.sort((m, k) => m[0] - k[0]);
       for (const [, pts, col] of faces) { path(pts); g.closePath(); g.fillStyle = col; g.fill(); }
     },
+    /** UNA RUEDA (`wheel: true` en una receta de cajas): desde arriba es su caja —el lienzo la pinta así—; la vista 3D
+     *  la arma redonda (`three/rigMesh.js → wheel`) */
+    wheel(u, v, z0, z1, w, d, ink, ang = 0) { R.box(u, v, z0, z1, w, d, ink, ang); },
     /** la caja de siempre: centro (u, v), de z0 a z1, `w` a lo largo de u, `d` a lo largo de v, girada `ang` */
     box(u, v, z0, z1, w, d, ink, ang = 0) {
       const ca = Math.cos(ang), sa = Math.sin(ang);

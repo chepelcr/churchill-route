@@ -2103,7 +2103,32 @@
         "tileM": 2.1,
         "angDeg": 0,
         "_note": "la losa de piedra del atrio de la Catedral"
+      },
+      "cemento": {
+        "fill": "#b3aea4",
+        "joint": "rgba(70,64,54,0.24)",
+        "inlay": "rgba(255,255,255,0.05)",
+        "tileM": 3.2,
+        "angDeg": 0,
+        "_note": "el piso de cemento del Palacio, en paños grandes"
       }
+    },
+    "parking": {
+      "_note": "LAS RAYAS DE LOS CAJONES de una bahía de parqueo (`place.bays`, como la del Faro): blancas, `wM` de ancho",
+      "ink": "#ebe7db",
+      "wM": 0.14
+    },
+    "fence": {
+      "_note": "LA CERCA DEL PALACIO (`place.fences`, `c2d/centro.js → paintFence`): el murete de bloques con su tapa, los postes amarillos, el tubo oxidado de arriba y la malla — en el lienzo un velo (`mesh2d`), en 3D su rombo de alambre cada `meshEveryM`. El portón, del mismo tubo",
+      "block": "#a7a298", "blockTop": "#bfbab0", "post": "#c8a13c", "rail": "#7b4b2f", "gate": "#8b5b3b",
+      "mesh2d": "rgba(176,184,186,0.38)", "wire": "#a0a7a8",
+      "wallTM": 0.22, "postWM": 0.1, "railWM": 0.08, "wireWM": 0.03, "meshEveryM": 0.55,
+      "shadowAlpha": 0.5,
+      "shade": { "side": "#2d2a26", "litK": 0.12, "darkK": 0.34, "bottomK": 0.5, "shadow": "#000000" }
+    },
+    "mata": {
+      "_note": "LAS MATAS por dentro de la cerca: dos o tres bolas de follaje y unas flores rojas (las ixoras de la foto del jardín). En el lienzo discos, en 3D esferas",
+      "inks": ["#3d7a38", "#4b8f43", "#58a04c"], "dark": "#2c6430", "flower": "#de4f3b", "rM": [0.5, 0.85], "flowers": 5
     },
     "mouth": {
       "paint": false,
@@ -2260,6 +2285,16 @@
       "paTileLite": "#a5654f",
       "paTileRed": "#7a3a33",
       "paTileRedLite": "#924a40",
+      "paSide": "#c4ccd3",
+      "paFin": "#b7b1a6",
+      "paFrame": "#dfe3e4",
+      "paFrameRust": "#6e4b36",
+      "paGlass": "#373c43",
+      "paPlinth": "#8c877d",
+      "boothWall": "#ebe9e2",
+      "boothRoof": "#f6f5f0",
+      "boothDoor": "#757b83",
+      "boothWindow": "#46505b",
       "gateIron": "#26292b",
       "gateBack": "#3c4a42",
       "pedestalGrey": "#5e6063",

@@ -183,19 +183,19 @@ class CentroRegistryTests(unittest.TestCase):
                              f"{m['id']}: el arco no está centrado en el tanque")
         palacio = next(s for s in mora["structures"] if s.get("id") == "palacio")
         arms = palacio["arms"]
-        # LOS CILINDROS SON CUERPOS PROPIOS (dentro del Palacio el lienzo los pintaba sobre los techos o metidos en él)
-        self.assertFalse([t for t in palacio["tiers"] if "disc" in t], "un cilindro dentro del cuerpo del Palacio")
-        towers = [s for s in mora["structures"] if str(s.get("id", "")).startswith("palacio_cilindro_")]
-        self.assertEqual(len(towers), 4, "el Palacio lleva cuatro cilindros pequeños")
+        # los cilindros van en el cuerpo del Palacio, que en el lienzo se ordena por cercanía (`sortNear`): por la altura
+        # de su tapa un cilindro en la esquina de dos alas se pintaba sobre los techos o metido en el edificio
+        self.assertTrue(palacio.get("sortNear"), "el Palacio se pinta por cercanía de sus piezas")
+        discs = [t for t in palacio["tiers"] if "disc" in t]
+        self.assertEqual(len(discs), 4, "el Palacio lleva cuatro cilindros pequeños")
         lattice_top = arms["floorsM"][-1] + arms["truss"]["hM"]
-        for tw in towers:
-            t = tw["tiers"][0]
-            u, v = tw["at"][0] - palacio["at"][0], tw["at"][1] - palacio["at"][1]
+        for t in discs:
+            u, v = t["at"]
             r = (u * u + v * v) ** 0.5
             self.assertLess(t["disc"], 2.5, "un cilindro de esquina es pequeño")
             self.assertAlmostEqual(t["z"][1], lattice_top, 1, msg="el cilindro sube hasta lo alto de la celosía")
             # en la esquina interna: sobre la bisectriz entre dos alas, pasando la esquina del cruce
-            self.assertTrue(min(abs(u), abs(v)) < 0.01, f"{tw['id']}: un cilindro va entre dos alas")
+            self.assertTrue(min(abs(u), abs(v)) < 0.01, f"{t['at']}: un cilindro va entre dos alas")
             self.assertGreater(r, arms["fromM"] * 2 ** 0.5, "…afuera del cuadrado del cruce")
         cross = next(t for t in palacio["tiers"] if "box" in t)
         self.assertEqual(cross["roof"]["kind"], "pyramid", "el cruce lleva techo de pirámide")

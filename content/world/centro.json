@@ -1958,18 +1958,7 @@
                 2,
                 3
               ]
-            }
-          ]
-        },
-        {
-          "id": "palacio_cilindro_este",
-          "at": [
-            52.5,
-            -71
-          ],
-          "rotDeg": 0,
-          "_": "UN CILINDRO DEL PALACIO, en una esquina interna de la cruz: tocan las dos alas que los abrazan y suben hasta lo alto de la celosía. CADA UNO ES SU PROPIO CUERPO (pedido 2026-12-06): dentro del cuerpo del Palacio el lienzo ordena por la altura de la tapa, y un cilindro o se pintaba encima de los techos o quedaba metido en el edificio; suelto, la cola lo ordena de lejos a cerca y el del frente tapa lo de atrás",
-          "tiers": [
+            },
             {
               "disc": 1.75,
               "n": 20,
@@ -1980,19 +1969,13 @@
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
-              "edge": "paTruss"
-            }
-          ]
-        },
-        {
-          "id": "palacio_cilindro_sur",
-          "at": [
-            44,
-            -62.5
-          ],
-          "rotDeg": 0,
-          "_": "el cilindro del sur (ver `palacio_cilindro_este`)",
-          "tiers": [
+              "edge": "paTruss",
+              "at": [
+                8.5,
+                0
+              ],
+              "_": "LOS CUATRO CILINDROS, pequeños, en las esquinas internas de la cruz: tocan las dos alas que los abrazan y suben hasta lo alto de la celosía"
+            },
             {
               "disc": 1.75,
               "n": 20,
@@ -2003,19 +1986,12 @@
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
-              "edge": "paTruss"
-            }
-          ]
-        },
-        {
-          "id": "palacio_cilindro_oeste",
-          "at": [
-            35.5,
-            -71
-          ],
-          "rotDeg": 0,
-          "_": "el cilindro del oeste (ver `palacio_cilindro_este`)",
-          "tiers": [
+              "edge": "paTruss",
+              "at": [
+                0,
+                8.5
+              ]
+            },
             {
               "disc": 1.75,
               "n": 20,
@@ -2026,19 +2002,12 @@
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
-              "edge": "paTruss"
-            }
-          ]
-        },
-        {
-          "id": "palacio_cilindro_norte",
-          "at": [
-            44,
-            -79.5
-          ],
-          "rotDeg": 0,
-          "_": "el cilindro del norte (ver `palacio_cilindro_este`)",
-          "tiers": [
+              "edge": "paTruss",
+              "at": [
+                -8.5,
+                0
+              ]
+            },
             {
               "disc": 1.75,
               "n": 20,
@@ -2049,9 +2018,15 @@
               "wall": "paTower",
               "cap": "paTowerLite",
               "stains": "paStain",
-              "edge": "paTruss"
+              "edge": "paTruss",
+              "at": [
+                0,
+                -8.5
+              ]
             }
-          ]
+          ],
+          "sortNear": true,
+          "_sortNear": "EN EL LIENZO, CADA BLOQUE SE PINTA POR LO CERCA QUE ESTÁ SU HUELLA DEL PUNTO BAJO LA CÁMARA (`sortNear`, de lejos a cerca; empatados, de abajo hacia arriba). Por la altura de su tapa —lo de siempre— un cilindro metido en la esquina de dos alas quedaba encima de los techos, o debajo de todo; suelto, como cuerpo propio, la cola lo ordenaba por su centro y según el lado se pintaba sobre el ala que tenía delante. Así cada pared tapa lo que de verdad tiene detrás."
         },
         {
           "kit": "bench",

@@ -242,6 +242,6 @@ export function buildBody(spec, base, rot, F) {
   // `anchor: "centroid"`: el cuerpo se ordena en la cola por el centro de lo que ocupa y no por su base —una PIEZA
   // de un lugar grande (un pabellón, un tramo de pasillo de la Clínica) tiene la base del lote entero—
   const [cx, cy] = spec.anchor === "centroid" ? [(all.x0 + all.x1) / 2, (all.y0 + all.y1) / 2] : F.at(base);
-  return { perspective: !!spec.perspective, noFade: !!spec.noFade, ...(spec.under ? { under: true } : {}), ...(spec.anchor === "centroid" ? { near: true } : {}), x: r1(cx), y: r1(cy), zMax: Math.max(...tiersOut.map((t) => t.z1 + (t.roof?.rise || 0) + (t.truss?.h || 0))),
+  return { perspective: !!spec.perspective, noFade: !!spec.noFade, ...(spec.under ? { under: true } : {}), ...(spec.sortNear ? { sortNear: true } : {}), ...(spec.anchor === "centroid" ? { near: true } : {}), x: r1(cx), y: r1(cy), zMax: Math.max(...tiersOut.map((t) => t.z1 + (t.roof?.rise || 0) + (t.truss?.h || 0))),
     x0: Math.floor(all.x0), y0: Math.floor(all.y0), x1: Math.ceil(all.x1), y1: Math.ceil(all.y1), tiers: tiersOut };
 }

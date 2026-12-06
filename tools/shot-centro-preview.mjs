@@ -178,7 +178,7 @@ for (const P of doc.places) {
     const B0 = buildBody(S0.kit ? kit : S0, S0.at, rot, { at: F.at, ang: F.ang, ppm });
     const tiersOut = B0.tiers;
     const st = { id: S0.id || `${S0.kit}_${place.structures.length}`, kind: S0.kit || "building", x: B0.x, y: B0.y,
-      zMax: B0.zMax, x0: B0.x0, y0: B0.y0, x1: B0.x1, y1: B0.y1, tiers: tiersOut };
+      zMax: B0.zMax, x0: B0.x0, y0: B0.y0, x1: B0.x1, y1: B0.y1, tiers: tiersOut, ...(B0.sortNear ? { sortNear: true } : {}) };
     const [cx, cy] = F.at(S0.at);
     if (S0.label) st.label = S0.label;
     place.structures.push(st);

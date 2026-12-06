@@ -647,6 +647,29 @@ export function bodyTopOffset(S, cam, ppm) {
     : parallaxOffset(cam, S.x, S.y, S.zMax, ppm);
 }
 
+// UN CUERPO CON PIEZAS QUE SE ABRAZAN (`sortNear`: el Palacio, sus alas en X y los cilindros en las esquinas de adentro):
+// por la altura de su tapa un cilindro se pintaba sobre los techos o quedaba debajo de todo. Visto desde arriba, una
+// pieza se pinta antes que otra si su huella está MÁS LEJOS del punto bajo la cámara; empatadas (los pisos de una misma
+// ala), de abajo hacia arriba
+function nearOrder(S, cam) {
+  const far = (T) => {
+    const p = T.pts;
+    if (!p || p.length < 6) return 0;
+    let inside = false, d = Infinity;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+      const ax = p[j], ay = p[j + 1], bx = p[i], by = p[i + 1];
+      if ((ay > cam.y) !== (by > cam.y) && cam.x < (bx - ax) * (cam.y - ay) / (by - ay) + ax) inside = !inside;
+      const ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey || 1, f = Math.max(0, Math.min(1, ((cam.x - ax) * ex + (cam.y - ay) * ey) / L2));
+      d = Math.min(d, Math.hypot(cam.x - ax - ex * f, cam.y - ay - ey * f));
+    }
+    return inside ? 0 : d;
+  };
+  // al píxel: así dos pisos de la misma huella empatan y el orden es transitivo
+  return S.tiers.map((T, i) => [T, Math.round(far(T)), i])
+    .sort((a, b) => b[1] - a[1] || (a[0].sortZ ?? a[0].z1) - (b[0].sortZ ?? b[0].z1) || a[2] - b[2])
+    .map((e) => e[0]);
+}
+
 function paintStructure(S, ppm, pill = null) {
   // UN GRUPO DE CUERPOS PEGADOS SE INCLINA JUNTO: quien lo arma le pone a cada uno el MISMO vector
   // por metro (`leanPerM`), así la pared que comparten dos vecinos sube a la par y ninguno le monta
@@ -661,7 +684,7 @@ function paintStructure(S, ppm, pill = null) {
     OFF = (x, y, z) => { const k = z / H * sq; return [(x - cam.x) * k, (y - cam.y) * k]; };
   } else OFF = (x, y, z) => { const k = z / S.zMax; return [ro.dx * k, ro.dy * k]; };
   const sun = sunShadow(S.zMax);
-  for (const T of S.tiers) {
+  for (const T of S.sortNear ? nearOrder(S, cam) : S.tiers) {
     if (T.shadowOnly) continue;          // sólo existe para tirar la sombra (`paintShadow`)
     let z0 = null;
     if (T.roll) {                        // la cortina: su borde de abajo baja desde la caja con el atardecer

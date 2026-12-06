@@ -12,7 +12,7 @@
 import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { render as paintCanvas } from "../canvas2d.js";
-import { dpr, setLabelsOff, withCanvasContext } from "../c2d/gfx.js";
+import { dpr, setLabelsOff, weatherColors, withCanvasContext } from "../c2d/gfx.js";
 import { withSink3d } from "../sink3d.js";
 import { nullRig } from "./rigMesh.js";
 import { reliefAt, reliefPending, reliefTouches } from "../centroRelief.js";
@@ -23,6 +23,10 @@ const CHUNK_M = CHUNK_PX / ppm;
 const NEAR_TEX = 1024, FAR_TEX = 512;
 const NEAR_M = 70, FAR_M = 175, KEEP_M = 230;
 const PER_FRAME = 2;
+// LA HORA DEL SUELO: un trozo se pinta con la paleta del cielo de ese momento (`weatherColors`, que se mezcla con
+// el día). Pintado con la de otra hora —al arrancar, antes de que el reloj llegue; o con el día que pasa— la
+// tierra quedaba de otro color que la del lienzo, así que un trozo con otra paleta se vuelve a pintar
+const tone = () => weatherColors().land;
 const LIFT_M = 0.03;
 const RELIEF_STEP_M = 0.75;   // la malla de un trozo con lomas (`render/centroRelief.js`): un vértice cada tanto
 
@@ -100,15 +104,16 @@ export function createGroundDetail() {
     }
     want.sort((a, b) => a.d - b.d);
     let built = 0;
+    const pk = tone();
     for (const w of want) {
       const c = chunks.get(w.key);
-      if (c && c.size >= w.size) continue;
+      if (c && c.size >= w.size && c.pk === pk) continue;
       if (built >= PER_FRAME) break;
       const tex = paintChunk(w.i, w.j, w.size, tSeconds);
       if (c) free(w.key, c);
       const mesh = chunkMesh(w.i, w.j, tex);
       group.add(mesh);
-      chunks.set(w.key, { mesh, tex, size: w.size, i: w.i, j: w.j });
+      chunks.set(w.key, { mesh, tex, size: w.size, i: w.i, j: w.j, pk });
       built++;
     }
     for (const [key, c] of chunks) {
@@ -126,7 +131,7 @@ export function createGroundDetail() {
       const d = Math.hypot((i + 0.5) * CHUNK_PX - fx, (j + 0.5) * CHUNK_PX - fy) / ppm;
       if (d > FAR_M) continue;
       const c = chunks.get(`${i},${j}`);
-      if (!c || c.size < (d <= NEAR_M ? NEAR_TEX : FAR_TEX)) return false;
+      if (!c || c.size < (d <= NEAR_M ? NEAR_TEX : FAR_TEX) || c.pk !== tone()) return false;
     }
     return true;
   }

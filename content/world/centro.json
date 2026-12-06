@@ -1691,12 +1691,12 @@
             -71
           ],
           "rotDeg": 0,
-          "_osm": "way/545111073 (`building=ruins`, 6 niveles): una X de cuatro alas de ~22 m; el ala del noreste es más ancha. Acá a 0,75 para caber en el lóbulo de la cuadra del juego. De las fotos: cada piso vuela sobre el de abajo en la punta del ala, bandas celestes entre losas de concreto, y la celosía de concreto coronando el techo. De la aérea (2026-12-06): un cuadrado al centro con techo de PIRÁMIDE, las alas del suroeste y del noreste también en pirámide, la del noroeste a DOS AGUAS de teja roja a lo largo del ala, la del sureste PLANA con su celosía, y CUATRO CILINDROS pequeños en las esquinas internas de la cruz.",
+          "_osm": "way/545111073 (`building=ruins`, 6 niveles): una X de cuatro alas de ~22 m; el ala del noreste es más ancha. Acá a 0,75 para caber en el lóbulo de la cuadra del juego. De las fotos: bandas celestes entre losas de concreto y la celosía de concreto coronando el techo; las alas son rectas y la planta baja queda abierta, sobre columnas (pedido del autor, 2026-12-06). De la aérea (2026-12-06): un cuadrado al centro con techo de PIRÁMIDE, las alas del suroeste y del noreste también en pirámide, la del noroeste a DOS AGUAS de teja roja a lo largo del ala, la del sureste PLANA con su celosía, y CUATRO CILINDROS pequeños en las esquinas internas de la cruz.",
           "arms": {
-            "_note": "las cuatro alas de la X, IGUALES: mismo ancho, misma altura, y NO SE MONTAN — cada una arranca donde ya no toca a su vecina. Así ninguna queda pintada encima de otra, que era lo que las hacía verse de alturas distintas.",
+            "_note": "las cuatro alas de la X, IGUALES: mismo ancho, misma altura, y NO SE MONTAN — cada una arranca donde ya no toca a su vecina. Y SON RECTAS (pedido 2026-12-06, `stepM` 0): ningún piso sobresale del de abajo.",
             "reachM": 16.5,
             "fromM": 4.6,
-            "stepM": 0.9,
+            "stepM": 0,
             "floorsM": [
               0,
               4.6,
@@ -1782,18 +1782,23 @@
                 "truss": false
               }
             ],
-            "_roof": "EL TECHO DE CADA ALA (`list[].roof`, en el último piso), de la aérea: pirámide al suroeste y al noreste, dos aguas de teja roja a lo largo del ala al noroeste; el ala del sureste queda plana con su celosía (`truss: false` se la quita a las que llevan techo)."
+            "_roof": "EL TECHO DE CADA ALA (`list[].roof`, en el último piso), de la aérea: pirámide al suroeste y al noreste, dos aguas de teja roja a lo largo del ala al noroeste; el ala del sureste queda plana con su celosía (`truss: false` se la quita a las que llevan techo).",
+            "pilotis": {
+              "columnM": 0.7,
+              "everyM": 6.0
+            },
+            "_pilotis": "LA PLANTA BAJA ES HUECA (pedido 2026-12-06): vacía, sólo columnas por el borde de cada ala que sostienen los pisos de arriba (`bodyGeometry.armTiers → pilotisTiers`). Las columnas del extremo de adentro de cada ala caen en las esquinas del cruce, que también arranca en el primer piso y descansa en ellas."
           },
           "tiers": [
             {
-              "_": "EL CRUCE: un cuadrado del ancho de las alas, con su techo de pirámide (la aérea), donde antes iba un solo cilindro",
+              "_": "EL CRUCE: un cuadrado del ancho de las alas, con su techo de pirámide (la aérea), donde antes iba un solo cilindro. Arranca en el primer piso: abajo, como en las alas, sólo columnas (las del extremo de adentro de cada ala caen en sus esquinas)",
               "box": [
                 9.2,
                 9.2
               ],
               "rotDeg": 45,
               "z": [
-                0,
+                4.6,
                 13.8
               ],
               "wall": "paConcrete",
@@ -1803,7 +1808,8 @@
                 "riseM": 2.6,
                 "ink": "paTile",
                 "ink2": "paTileLite"
-              }
+              },
+              "soffit": true
             },
             {
               "_": "LOS CUATRO CILINDROS, pequeños, en las esquinas internas de la cruz: tocan las dos alas que los abrazan y asoman sobre su losa",
@@ -2128,12 +2134,12 @@
         },
         {
           "at": [
-            62,
-            -62
+            64.5,
+            -61
           ],
           "s": 1.3,
           "k": "almendro",
-          "_note": "los de la esquina del Palacio"
+          "_note": "los de la esquina del Palacio. Corrido 2,5 m a la esquina: con las alas rectas la planta baja (sus columnas) llega hasta la punta del ala"
         }
       ],
       "palms": [

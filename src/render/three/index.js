@@ -57,6 +57,8 @@ export function setupPerspective(canvas) {
     // la Municipalidad, que se vela con el carro debajo (`tunnelVeil.js`): la misma opacidad que en el lienzo
     veiled: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 1, depthWrite: false }),
     veiledDepth: new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }),
+    // el remolino de giro del vehículo (`collector.swirl`): blanco traslúcido, sin escribir profundidad
+    fx: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.45, depthWrite: false }),
   };
   // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira
   const collector = createCollector(materials);

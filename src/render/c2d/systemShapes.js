@@ -207,22 +207,39 @@ export function paintWaterCurrents(g, box, t, {
   g.restore();
 }
 
-export function paintTurnWind(g, player, vehicle, t, config, elevationPx = 0) {
+/**
+ * EL REMOLINO DE GIRO, como geometría: los arcos que dan vuelta alrededor del vehículo cuando gira rápido
+ * (`effects.json → vehicle.turnWind`). Lo pintan el lienzo (`paintTurnWind`) y la vista 3D (cintas que el
+ * sumidero arma con estos mismos arcos), así que cuándo sale, cuántos son y cómo crecen se dice una vez.
+ * Devuelve null si no gira lo bastante; si no, `{ arcs: [{ r, a0, a1, alpha }], width, color, ccw }` en px
+ * de mundo, centrados en el vehículo.
+ */
+export function turnWindArcs(player, vehicle, t, config) {
   const rate = Math.abs(player.av || 0);
-  if (rate < config.minRate) return;
+  if (rate < config.minRate) return null;
   const direction = Math.sign(player.av);
   const strength = Math.min(1, (rate - config.minRate) / config.rampRate);
   const radius = Math.max(vehicle.w, vehicle.h) * config.radiusK + config.radiusPad;
-  g.save();
-  g.translate(player.x, player.y - elevationPx);
-  g.lineCap = "round";
+  const arcs = [];
   for (let i = 0; i < config.arcs; i += 1) {
     const base = player.a + direction * (0.5 + i * 0.7) + t * config.drift * direction;
     const span = config.span + strength * config.spanK;
+    arcs.push({ r: radius + i * config.arcGap, a0: base, a1: base + direction * span, alpha: config.alpha + strength * config.alphaK });
+  }
+  return { arcs, width: config.width, color: config.color, ccw: direction < 0 };
+}
+
+export function paintTurnWind(g, player, vehicle, t, config, elevationPx = 0) {
+  const W = turnWindArcs(player, vehicle, t, config);
+  if (!W) return;
+  g.save();
+  g.translate(player.x, player.y - elevationPx);
+  g.lineCap = "round";
+  for (const arc of W.arcs) {
     g.beginPath();
-    g.arc(0, 0, radius + i * config.arcGap, base, base + direction * span, direction < 0);
-    g.strokeStyle = `rgba(${config.color},${(config.alpha + strength * config.alphaK).toFixed(3)})`;
-    g.lineWidth = config.width;
+    g.arc(0, 0, arc.r, arc.a0, arc.a1, W.ccw);
+    g.strokeStyle = `rgba(${W.color},${arc.alpha.toFixed(3)})`;
+    g.lineWidth = W.width;
     g.stroke();
   }
   g.restore();

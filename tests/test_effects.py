@@ -50,7 +50,8 @@ PAINTERS = {
     # These painters are shared with the editor's animated labs. The runtime
     # wrappers in entities/canvas2d provide state; the canonical algorithm —
     # and therefore every parameter read — lives in systemShapes.js.
-    "turnWind": (SYSTEM_SHAPES, "export function paintTurnWind(", "\n}"),
+    # El remolino se calcula una vez (`turnWindArcs`) y lo pintan el lienzo y la vista 3D.
+    "turnWind": (SYSTEM_SHAPES, "export function turnWindArcs(", "\n}"),
     "wake": (SYSTEM_SHAPES, "export function paintWake(", "\n}"),
     "shadow": (SYSTEM_SHAPES, "export function paintVehicleShadow(", "\n}"),
     "heel": (SYSTEM_SHAPES, "export function applyVehicleHeel(", "\n}"),

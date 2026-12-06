@@ -91,16 +91,34 @@ export function ridgeOf(t, uv) {
   return [a, b];
 }
 
-// las alas del Palacio: cada una tres cuerpos que vuelan uno sobre otro en la punta, y el techo de su ala arriba
+// las alas del Palacio: un cuerpo por piso (con `stepM` cada piso vuela sobre el de abajo en la punta), y el techo
+// de su ala arriba. Con `pilotis` la planta baja no es un cuerpo: es HUECA, columnas (`columnM` de lado, a no más de
+// `everyM` una de otra) por el borde del ala que sostienen los pisos de arriba, y el primero de ésos lleva su cara de
+// abajo (`soffit`) — vista desde el suelo, sin ella se veía el interior de la caja
+function pilotisTiers(A, arm, len, mid, F) {
+  const P = A.pilotis, c = P.columnM, a = arm.dirDeg * RAD, ca = Math.cos(a), sa = Math.sin(a);
+  // de punta a punta de un lado de largo L, en tramos de no más de `everyM`
+  const along = (L) => { const n = Math.max(1, Math.ceil(L / P.everyM)); return Array.from({ length: n + 1 }, (_, i) => -L / 2 + L * i / n); };
+  const U = along(len - c), V = along(arm.wM - c);
+  const at = [];
+  for (const u of U) for (const v of [V[0], V.at(-1)]) at.push([u, v]);
+  for (const v of V.slice(1, -1)) for (const u of [U[0], U.at(-1)]) at.push([u, v]);
+  return at.map(([u, v]) => ({
+    box: [c, c], at: [ca * (mid + u) - sa * v, sa * (mid + u) + ca * v], rotDeg: arm.dirDeg, z: [F[0], F[1]],
+    wall: P.ink || A.wall, cap: A.cap,
+  }));
+}
+
 export function armTiers(A) {
   const tiers = [], F = A.floorsM, n = F.length - 1;
   for (const arm of A.list) {
     for (let k = 0; k < n; k++) {
       const reach = A.reachM - A.stepM * (n - 1 - k), len = reach - A.fromM, mid = A.fromM + len / 2, a = arm.dirDeg * RAD;
       const top = k === n - 1;
+      if (k === 0 && A.pilotis) { tiers.push(...pilotisTiers(A, arm, len, mid, F)); continue; }
       tiers.push({
         box: [len, arm.wM], at: [Math.cos(a) * mid, Math.sin(a) * mid], rotDeg: arm.dirDeg, z: [F[k], F[k + 1]],
-        wall: A.wall, cap: A.cap, bands: A.bands,
+        wall: A.wall, cap: A.cap, bands: A.bands, ...(k === 1 && A.pilotis ? { soffit: true } : {}),
         // el último piso lleva la celosía —salvo un ala con techo (`truss: false`)— y el techo de su ala
         ...(top ? { ...(arm.truss === false ? {} : { truss: A.truss }), stains: A.stains, ...(arm.roof ? { roof: arm.roof } : {}) } : {}),
       });
@@ -167,7 +185,7 @@ export function buildBody(spec, base, rot, F) {
     if (t.sortM != null) o.sortZ = t.sortM;
     const flip = area2(o.pts) < 0;
     if (flip) o.pts = wound(o.pts);
-    for (const k of ["edge", "bands", "windows", "parapet", "stains", "mosaic", "shadowOnly", "noShadow", "roll", "railing", "taper", "stones", "drops", "hollow"]) if (t[k]) o[k] = t[k];
+    for (const k of ["edge", "bands", "windows", "parapet", "stains", "mosaic", "shadowOnly", "noShadow", "roll", "railing", "taper", "stones", "drops", "hollow", "soffit"]) if (t[k]) o[k] = t[k];
     if (t.sculpt) {
       // UNA ESCULTURA (`three/sculpture.js`): su centro en el mundo y hacia dónde MIRA — el +v de su bloque,
       // girado con él y con la estructura — más el ancho y el fondo de su huella, en metros

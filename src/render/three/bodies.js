@@ -334,6 +334,8 @@ function addTiers(mesh, body, municipal) {
       else mesh.quad(low[i], top[i], top[j], low[j], wall);
       if (WP) details(mesh, tier, base, WP, i, wall);
     }
+    // UNA LOSA EN EL AIRE (`soffit`: el primer piso sobre la planta baja de columnas) lleva su cara de abajo
+    if (tier.soffit && tier.z0 > 0) mesh.polygon([...low].reverse(), inkOf(tier.cap || tier.wall));
     const roof = tier.roof;
     if (roof?.ridge && top.length === 4) {
       const [r0, r1] = polygonPoints(roof.ridge, base + tier.z1 + roof.rise);

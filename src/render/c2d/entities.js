@@ -12,7 +12,7 @@ import { npcArt } from "../../game/npcs.js";
 import { paintParts } from "./shapes.js";
 import {
   applyVehicleHeel, paintHeadlights as paintSystemHeadlights,
-  paintTurnWind, paintVehicleShadow, paintWake, vehicleBank,
+  paintTurnWind, paintVehicleShadow, paintWake, turnWindArcs, vehicleBank,
 } from "./systemShapes.js";
 import { actorAnimationValues, paintActor, paintActorForm, resolveActorRecord } from "./actorShapes.js";
 import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
@@ -558,6 +558,18 @@ function drawCarriedCargo(g, key, veh, carrying) {
 // overrides merged over them (`vehicleEffects`). Every number that used to be
 // a literal in this function is one of its keys.
 function drawTurnWind(p, veh, t, c) {
+  // EN 3D el remolino son cintas alrededor del vehículo (`three/collector.js → swirl`), con los mismos arcos. Con el
+  // vehículo en sus proporciones de verdad (el dron) el remolino se achica con él. Un sumidero sin `swirl` —el que
+  // pinta el suelo de cerca— no lo recibe: pintado en el lienzo quedaría horneado en la textura del piso
+  const SK = sink3d();
+  if (SK) {
+    const W3 = SK.swirl && turnWindArcs(p, veh, t, c);
+    if (!W3) return;
+    const real = veh.realM ? SK.vehicleReal || 0 : 0, K = EFFECTS.view3d.cameras.drone.vehicleRealK;
+    const scale = 1 + (real ? veh.realM[0] * K / (veh.w / PX_PER_M) - 1 : 0) * real;
+    SK.swirl({ x: p.x, y: p.y, ...W3, scale });
+    return;
+  }
   paintTurnWind(ctx, p, veh, t, c, (state.elev || 0) * 7);
 }
 

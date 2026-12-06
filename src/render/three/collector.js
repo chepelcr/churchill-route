@@ -23,6 +23,7 @@ import { lampMesh, personMesh, treeMesh } from "./figures.js";
 import { reliefAt } from "../centroRelief.js";
 
 const ppm = W.PX_PER_M;
+const SWIRL_HM = 0.45;   // a qué altura va el remolino de giro: la del cubo de las ruedas
 const KEEP_FRAMES = 240;
 // la cota de lo que se para en el suelo: la del terreno, más la loma de una isla verde (`render/centroRelief.js`)
 const ground = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);   // lo que no se entrega en este tanto de cuadros se libera
@@ -49,6 +50,13 @@ export function createCollector(materials) {
   // EL JUGADOR VA APARTE (`mark("player")` desde el compositor): en primera persona su vehículo rodea la cámara
   // y hay que poder esconderlo sin esconder el tráfico
   let playerFaces = new Faces(), tag = null;
+  // EL REMOLINO DE GIRO (`swirl`): cintas blancas traslúcidas alrededor del vehículo, rehechas cada cuadro
+  let fxFaces = new Faces();
+  const fxMesh = new Mesh(new BufferGeometry(), materials.fx);
+  fxMesh.frustumCulled = false;
+  fxMesh.renderOrder = 2;
+  fxMesh.name = "remolino";
+  group.add(fxMesh);
   const playerMesh = new Mesh(new BufferGeometry(), materials.structures);
   playerMesh.frustumCulled = false;
   playerMesh.castShadow = playerMesh.receiveShadow = true;
@@ -131,6 +139,20 @@ export function createCollector(materials) {
       if (t === null && tag === "player") for (const job of pending) if (!job.done) { job.done = true; commit(job.key, job.faces); }
       tag = t;
     },
+    /** El remolino de giro (`systemShapes.js → turnWindArcs`): cada arco, una cinta horizontal a la altura del cubo
+     *  de las ruedas, del ancho del trazo del lienzo; `scale` lo achica con el vehículo en sus proporciones reales. */
+    swirl({ x, y, arcs, width, color, ccw, scale = 1 }) {
+      const X = x / ppm, Z = y / ppm, h = ground(x, y) + SWIRL_HM * scale, w = Math.max(0.08, width / ppm * scale) / 2;
+      const ink = `rgb(${color})`;
+      for (const arc of arcs) {
+        let span = arc.a1 - arc.a0;
+        if (ccw && span > 0) span -= Math.PI * 2;
+        if (!ccw && span < 0) span += Math.PI * 2;
+        const r = arc.r / ppm * scale, n = Math.max(3, Math.ceil(Math.abs(span) / 0.12));
+        const at = (k, rr) => { const a = arc.a0 + span * k / n; return [X + Math.cos(a) * rr, h, Z + Math.sin(a) * rr]; };
+        for (let k = 0; k < n; k++) fxFaces.quad(at(k, r - w), at(k + 1, r - w), at(k + 1, r + w), at(k, r + w), ink);
+      }
+    },
     tree(t) {
       const faces = new Faces();
       treeMesh(faces, t, ground(t.x, t.y));
@@ -151,6 +173,7 @@ export function createCollector(materials) {
     seenBodies.clear();
     dyn = new Faces();
     playerFaces = new Faces();
+    fxFaces = new Faces();
     tag = null;
   }
   const upload = (mesh, f) => {
@@ -189,6 +212,7 @@ export function createCollector(materials) {
     // el búfer dinámico y el del jugador, de una vez
     upload(dynMesh, dyn);
     upload(playerMesh, playerFaces);
+    upload(fxMesh, fxFaces);
     stats.statics = statics.size;
     stats.bodies = liveBodies.size;
     stats.dynamicTris = dyn.positions.length / 9;

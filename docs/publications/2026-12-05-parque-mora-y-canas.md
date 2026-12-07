@@ -9,13 +9,11 @@ publicaciones.
 ## Texto (Facebook e Instagram)
 
 ```text
-🏍️ Entrá al Parque Mora y Cañas como nunca lo habías visto.
+🌳 El Parque Mora y Cañas: si sos de Puntarenas, lo conocés.
 
-La moto entra al parque y la cámara baja en 3D, en una sola toma: rodea el tanque, con sus portones de hierro y su cúpula, mira el adoquín del piso y pasa despacio frente a los bustos de Cañas y de Mora y al monumento de 1918. En la Avenida 3 se cruza con un tuktuk, sube despacio por detrás del Antiguo Palacio Municipal, piso por piso hasta la celosía, se da vuelta para ver todo el parque desde atrás y termina arriba, sobre el tanque, con la cuadra entera.
+Está en el centro del puerto, con el tanque y sus murales, los bustos de Juan Rafael Mora y José María Cañas, héroes de la Campaña Nacional de 1856, y el Antiguo Palacio Municipal al lado. Ahora también está en La Ruta del Churchill, en 3D, para recorrerlo en moto, en tuktuk o en bici.
 
-👀 Es el mundo de La Ruta del Churchill en 3D, grabado dentro del juego. La moto, el tuktuk y la bici los podés manejar.
-
-💛 Etiquetá a alguien que se sentaba en las bancas del parque.
+💛 ¿Qué recuerdo te trae? Etiquetá a alguien que se sentaba en sus bancas.
 
 🎮 Jugá en churchill.jcampos.dev (enlace en el perfil).
 

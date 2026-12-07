@@ -23,7 +23,9 @@ const range = 560;
 // paso entre la vista del juego y el dron la abre de a poco y ningún material se recompila al despegar
 const FOG_NEAR_M = 115, FOG_CLEAR_M = 2400;
 const COLLECT_R = 220;   // m alrededor de lo que se mira: más allá la niebla ya se lo come
-const SHADOW_M = 120;    // m del mapa de sombras a cada lado del punto que se mira
+const SHADOW_M = 120;    // m del mapa de sombras a cada lado del punto que se mira (de cerca)
+const SHADOW_MAX_M = 260; // …y lo más que se estira para la vista de arriba
+const TALLEST_M = 40;    // lo más alto que se levanta cerca de la cámara (la torre del tanque, el Palacio, una iglesia)
 const day = new Color(PALETTE.day), night = new Color(PALETTE.night), storm = new Color(PALETTE.overcast);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -64,12 +66,13 @@ export function setupPerspective(canvas) {
     // el remolino de giro del vehículo (`collector.swirl`): blanco traslúcido, sin escribir profundidad
     fx: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.45, depthWrite: false }),
   };
-  // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira
-  const collector = createCollector(materials);
-  scene.add(collector.group);
-  // el suelo de cerca, pintado por el compositor del lienzo en trozos de 80 m
-  const groundDetail = createGroundDetail();
+  // el suelo de cerca, pintado por el compositor del lienzo en trozos de 80 m, con la calzada un cordón más abajo
+  const groundDetail = createGroundDetail(materials.structures);
   scene.add(groundDetail.group);
+  // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira; lo que anda
+  // por la calzada baja con ella
+  const collector = createCollector(materials, { dropAt: groundDetail.dropAt });
+  scene.add(collector.group);
   const camera = new PerspectiveCamera(66, 1, 0.09, range + 35);
   const resident = new Map();
   let width = 0, height = 0, heading = null;
@@ -153,6 +156,20 @@ export function setupPerspective(canvas) {
       camera.lookAt(x + Math.cos(heading + yaw) * distance, state.zM + mix(0, eye - 1.15 + state.grade * 10, eased),
         y + Math.sin(heading + yaw) * distance);
     }
+    // EL PLANO CERCANO SIGUE A LA ALTURA DEL OJO: a ras del suelo tiene que ser de centímetros (la gente pasa a un
+    // metro del lente), pero con la vista de arriba a 200-300 m esos centímetros se comen la precisión de la
+    // profundidad y el suelo de cerca, el cordón y el pie de cada pared titilan. Nada de lo que se levanta pasa de
+    // `TALLEST_M`, así que lo que está más cerca que eso del ojo no existe
+    const above = camera.position.y - W.groundZAt(camera.position.x * W.PX_PER_M, camera.position.z * W.PX_PER_M);
+    const near = clamp((above - TALLEST_M) * 0.5, 0.09, 40);
+    if (Math.abs(camera.near - near) > 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
+    // …y LA SOMBRA CUBRE LO QUE SE VE: de cerca, `SHADOW_M` a cada lado del punto que se mira; desde arriba, el suelo
+    // que encuadra la apertura (si no, de la vista de toda la cuadra los bordes salían sin sombras)
+    const span = clamp(1.25 * Math.max(0, above) * Math.tan(camera.fov / 2 * Math.PI / 180) * Math.max(1, camera.aspect), SHADOW_M, SHADOW_MAX_M);
+    if (Math.abs(sun.shadow.camera.right - span) > 1) {
+      Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
+      sun.shadow.camera.updateProjectionMatrix();
+    }
     skyColor.copy(day).lerp(storm, stormLevel() * 0.65).lerp(night, nightLevel() * 0.9);
     scene.background.copy(skyColor);
     fog.color.copy(skyColor);
@@ -183,7 +200,8 @@ export function setupPerspective(canvas) {
     // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve
     collector.setPlayerVisible(!state.attract && (!!shot?.eye || amount < 0.91));
     // …y a la escala que pida el dron (`view3d.cameras.drone.vehicleScale`)
-    collector.setPlayerScale(mix(1, EFFECTS.view3d.cameras.drone.vehicleScale, free), surfacePoint(state.p.x, state.p.y, state.zM ?? 0));
+    collector.setPlayerScale(mix(1, EFFECTS.view3d.cameras.drone.vehicleScale, free),
+      surfacePoint(state.p.x, state.p.y, (state.zM ?? 0) + groundDetail.dropAt(state.p.x, state.p.y)));
     layer.style.visibility = "visible";
     renderer.render(scene, camera);
     return true;

@@ -9,8 +9,11 @@ const px = W.PX_PER_M;
 const concrete = PALETTE.walls;
 const trim = PALETTE.ceiling;
 
+// el túnel es calzada: arranca donde la calle, un cordón por debajo de la acera (`ground.js`, `street.depth.kerbM`)
+const KERB_M = MATERIALS.street.depth?.kerbM || 0;
+
 function offset(p, u, elevation) {
-  return surfacePoint(p.x + p.nx * u * px, p.y + p.ny * u * px, tunnelFloor(W, p) + elevation);
+  return surfacePoint(p.x + p.nx * u * px, p.y + p.ny * u * px, tunnelFloor(W, p) - KERB_M + elevation);
 }
 
 export function addTunnel(faces) {

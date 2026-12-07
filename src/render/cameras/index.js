@@ -32,6 +32,54 @@ const smooth = (k) => k * k * (3 - 2 * k);
 const lerp = (a, b, k) => a + (b - a) * k;
 const lerp3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 
+// ── LA ORIENTACIÓN SE MEZCLA GIRANDO, NO PROMEDIANDO VECTORES ────────────────────────────────────────────────
+// Promediar el «arriba» de dos poses sirve mientras se parezcan: entre una cámara que mira al sur y la vista de
+// arriba con el norte arriba los dos «arriba» son opuestos, su promedio pasa por cero a mitad del paso y la imagen
+// salta media vuelta en un cuadro. Cada pose se vuelve una rotación (sus ejes: derecha, arriba, atrás, en metros) y
+// el paso las mezcla con un slerp: la cámara GIRA de una a otra por el camino más corto
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const len3 = (a) => Math.hypot(a[0], a[1], a[2]);
+const unit3 = (a) => { const l = len3(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const metres = (p) => [p[0] / ppm, p[1] / ppm, p[2]];
+function frameOf(pose) {
+  const d = sub3(metres(pose.aim), metres(pose.eye)), f = unit3(d);
+  let r = cross3(f, pose.up || [0, 0, 1]);
+  if (len3(r) < 1e-6) r = cross3(f, Math.abs(f[2]) < 0.9 ? [0, 0, 1] : [0, -1, 0]);
+  r = unit3(r);
+  return { r, u: cross3(r, f), b: [-f[0], -f[1], -f[2]], dist: len3(d) };
+}
+function quatOf({ r, u, b }) {
+  // la matriz de columnas r, u, b
+  const [m00, m10, m20] = r, [m01, m11, m21] = u, [m02, m12, m22] = b, tr = m00 + m11 + m22;
+  if (tr > 0) { const s = Math.sqrt(tr + 1) * 2; return [(m21 - m12) / s, (m02 - m20) / s, (m10 - m01) / s, s / 4]; }
+  if (m00 > m11 && m00 > m22) { const s = Math.sqrt(1 + m00 - m11 - m22) * 2; return [s / 4, (m01 + m10) / s, (m02 + m20) / s, (m21 - m12) / s]; }
+  if (m11 > m22) { const s = Math.sqrt(1 + m11 - m00 - m22) * 2; return [(m01 + m10) / s, s / 4, (m12 + m21) / s, (m02 - m20) / s]; }
+  const s = Math.sqrt(1 + m22 - m00 - m11) * 2; return [(m02 + m20) / s, (m12 + m21) / s, s / 4, (m10 - m01) / s];
+}
+function slerp(a, b, k) {
+  let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+  if (dot < 0) { b = b.map((v) => -v); dot = -dot; }
+  if (dot > 0.9995) { const q = a.map((v, i) => v + (b[i] - v) * k), l = Math.hypot(...q); return q.map((v) => v / l); }
+  const th = Math.acos(dot), s = Math.sin(th), wa = Math.sin((1 - k) * th) / s, wb = Math.sin(k * th) / s;
+  return a.map((v, i) => v * wa + b[i] * wb);
+}
+function axesOf([x, y, z, w]) {
+  return {
+    u: [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)],
+    b: [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)],
+  };
+}
+/** La pose a mitad de camino: el ojo en línea recta, la orientación girando (slerp), la apertura en línea recta. */
+function blendPose(A, B, e) {
+  const eye = lerp3(A.eye, B.eye, e), fa = frameOf(A), fb = frameOf(B);
+  const { u, b } = axesOf(slerp(quatOf(fa), quatOf(fb), e)), dist = lerp(fa.dist, fb.dist, e), m = metres(eye);
+  return {
+    eye, aim: [(m[0] - b[0] * dist) * ppm, (m[1] - b[1] * dist) * ppm, m[2] - b[2] * dist],
+    up: u, fovDeg: lerp(A.fovDeg, B.fovDeg, e),
+  };
+}
+
 /** La pose equivalente a la vista del juego para el marco `frame` (`camera.js → beginCameraFrame`). */
 export function gamePose(frame) {
   const gz = W.groundZAt(frame.x, frame.y);
@@ -67,8 +115,11 @@ const modes = {
   drone: {
     // `opts`: { plan } para el piloto automático (puntos en metros de mundo, `h` sobre el suelo), `targets()`
     // para lo que se mueve (la moto), o `input()` para las palancas; arranca donde esté la pose actual
+    // `opts.start` (una pose): dónde arranca el dron si no es la pose de la que se viene — con el mundo en 3D la vista
+    // del juego mira desde muy alto, y bajar de ahí a la velocidad del dron tomaría veinte segundos: el aparato
+    // arranca más abajo y el paso del director (`durationS`) lleva la cámara de una pose a la otra
     start(ctx, opts = {}, from = null) {
-      const P = from || gamePose(ctx.frame);
+      const P = opts.start || from || gamePose(ctx.frame);
       const dx = P.aim[0] - P.eye[0], dy = P.aim[1] - P.eye[1], dz = P.aim[2] - P.eye[2];
       const flat = Math.hypot(dx, dy) / ppm;
       this.drone = createDrone({
@@ -129,10 +180,8 @@ export function updateCameras(ctx) {
   let pose = modes[active].update(ctx), blend = 1;
   if (transition) {
     const T = transition, k = Math.min(1, (ctx.t - T.t0) / Math.max(1e-3, T.durationS)), e = smooth(k);
-    const A = T.from, B = pose;
     pose = {
-      eye: lerp3(A.eye, B.eye, e), aim: lerp3(A.aim, B.aim, e),
-      up: lerp3(A.up, B.up, e), fovDeg: lerp(A.fovDeg, B.fovDeg, e),
+      ...blendPose(T.from, pose, e),
       // cuánto de «cámara libre» tiene la pose (0 = la del juego): con eso se achica el vehículo de a poco
       free: T.fromGame ? e : T.toGame ? 1 - e : 1,
     };

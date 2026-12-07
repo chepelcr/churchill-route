@@ -26,13 +26,16 @@ const ppm = W.PX_PER_M;
 const SWIRL_HM = 0.45;   // a qué altura va el remolino de giro: la del cubo de las ruedas
 const KEEP_FRAMES = 240;
 // la cota de lo que se para en el suelo: la del terreno, más la loma de una isla verde (`render/centroRelief.js`)
-const ground = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);   // lo que no se entrega en este tanto de cuadros se libera
+const terrainZ = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
 
 /**
  * `materials`: { structures, veiled, veiledDepth } de `three/index.js`. Devuelve { group, sink, begin, end,
- * stats } — `begin()`/`end()` encierran cada pasada de recolección.
+ * stats } — `begin()`/`end()` encierran cada pasada de recolección. `dropAt(x, y)`: cuánto más abajo está el
+ * suelo en ese punto que la cota del terreno — la calzada, un cordón por debajo de la acera (`ground.js`) —, así
+ * lo que anda por la calle baja con ella y lo que se para en la acera se queda arriba.
  */
-export function createCollector(materials) {
+export function createCollector(materials, { dropAt = null } = {}) {
+  const ground = dropAt ? (x, y) => terrainZ(x, y) + dropAt(x, y) : terrainZ;
   const group = new Group();
   group.name = "recolector";
   const statics = new Map();      // clave → { mesh, sig, seen, extra }

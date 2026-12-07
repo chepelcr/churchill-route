@@ -2185,6 +2185,27 @@ antes de estar debajo. Ahora:
   en el dron con su arte de juego, de siete metros, chata como un trineo, aunque el código para achicarla existía.
 * **Las sombras de sol en 3D** salen del mismo rayo y la misma fuerza que las del lienzo (`sun.js →
   sunDirection3`, `sunlight()`); de noche no hay.
+* **LA ACERA SUBE SOBRE LA CALZADA, Y EL CORDÓN ES UNA PARED DE VERDAD** (`three/ground.js`,
+  `materials.json → street.depth.kerbM`). Cada trozo del suelo de cerca son DOS pisos de la misma textura: el de arriba
+  con la calzada y su caño recortados (`destination-out` del trazo de cada calle a `w + 2·CANO_PX`, lo mismo que el
+  lienzo pinta de calle) y el de abajo entero, `kerbM` más abajo; entre los dos, la pared del cordón, por marching
+  squares sobre la máscara de la calzada (con los dos casos de silla). Lo que anda por la calzada baja con ella: el
+  recolector suma `dropAt` a su suelo, y con eso bajan el jugador, el tráfico y la gente que cruza. El terreno de fondo
+  se hunde `kerbM + 0,2` para no asomarse por la calzada, y el piso del túnel baja lo mismo. Puentes, muelles, barro y
+  lastre (`flatRoad`) quedan a ras: no tienen cordón. **Y el `roadDepth` del lienzo se apaga con un sumidero puesto**:
+  corría la acera de la textura con el pinhole de la cámara del juego, y la calzada hundida dejaba de calzar con ella.
+* **LA APERTURA DE ARRIBA ESTÁ TOPADA EN 50°** (`view3d.cameras.game.maxFovDeg`). Con el ojo a los 60 m del pinhole,
+  una pantalla vertical pide más de 100°, y con eso lo alto al borde del cuadro se tumba hacia afuera hasta el doble de
+  su largo: el tanque se veía alargado. El lienzo topa el corrimiento por objeto (`parallax.maxOffsetPx`) y una cámara
+  de verdad no puede, así que el ojo SUBE hasta que la apertura cabe: el suelo encuadra lo mismo y lo alto se inclina
+  menos. Con el ojo a cientos de metros, el plano cercano y el mapa de sombras siguen a la altura (`three/index.js`: el
+  cercano a la mitad de lo que sobra sobre `TALLEST_M`, la sombra hasta `SHADOW_MAX_M`); sin eso el suelo titila y los
+  bordes de la cuadra salen sin sombra.
+* **EL PASO ENTRE DOS CÁMARAS GIRA, NO PROMEDIA** (`cameras/index.js → blendPose`): cada pose se vuelve una rotación y el
+  paso las mezcla con un slerp. Promediar el «arriba» de dos poses opuestas —un dron que mira al sur contra la vista de
+  arriba con el norte arriba— lo hace pasar por cero a mitad de camino, y la imagen salta media vuelta en un cuadro. El
+  dron, además, puede arrancar en otra pose que la de la que se viene (`opts.start`): desde la vista de arriba, bajar a
+  la velocidad del aparato tomaría veinte segundos, así que arranca abajo y el paso del director lleva la cámara.
 
 ## EL TREN AL PUERTO — el segundo juego dentro del juego
 

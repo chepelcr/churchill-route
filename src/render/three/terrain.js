@@ -126,6 +126,11 @@ function paintOverview(tile, ctx) {
 
 }
 
+// EL MOSAICO VA UN POCO MÁS ABAJO que el suelo de cerca: ése hunde la calzada un cordón (`ground.js`,
+// `street.depth.kerbM`), y con el mosaico a la cota del terreno la calle hundida quedaba debajo de él y no se veía.
+// De lejos, donde no hay suelo de cerca, medio metro no se nota
+const SINK_M = (MATERIALS.street.depth?.kerbM || 0) + 0.2;
+
 export function overlaps(tile, box) {
   return box.x1 >= tile.x && box.y1 >= tile.y && box.x0 <= tile.x + W.TILE_PX && box.y0 <= tile.y + W.TILE_PX;
 }
@@ -148,7 +153,7 @@ export function buildTerrain(tile, material, pools) {
   for (let i = 0; i < pos.count; i++) {
     const x = tile.x + (pos.getX(i) + size / 2) * W.PX_PER_M;
     const y = tile.y + (pos.getZ(i) + size / 2) * W.PX_PER_M;
-    pos.setY(i, W.groundZAt(x, y));
+    pos.setY(i, W.groundZAt(x, y) - SINK_M);
   }
   geometry.computeVertexNormals();
   const mesh = new Mesh(geometry, mat);

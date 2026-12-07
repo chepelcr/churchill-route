@@ -9,12 +9,26 @@
 //
 // Dos niveles: a menos de `NEAR_M` un trozo va a `NEAR_TEX` (≈13 px/m), hasta `FAR_M` a `FAR_TEX`. Se pintan
 // a lo sumo `PER_FRAME` por cuadro, de más cerca a más lejos, y los que quedan lejos se liberan.
+//
+// LA CALZADA VA MÁS ABAJO QUE LA ACERA (`materials.json → street.depth.kerbM`, el mismo cordón que el lienzo
+// dibuja con su pinhole). Cada trozo son DOS pisos con la misma textura: el de arriba con la calzada y su caño
+// recortados (la misma geometría con que el lienzo los pinta: cada calle trazada a `w + 2 · caño`, con sus
+// remates redondos) y el de abajo, entero, un cordón más abajo — por el recorte se ve la calle hundida. Entre
+// los dos va la PARED DEL CORDÓN, sacada del borde del recorte con marching squares, así que sigue cada esquina
+// redondeada y cada calle que entra a otra sin dibujar paredes dentro de un cruce. Lo que anda por la calle
+// —el tráfico, el jugador, quien cruza— baja con ella (`dropAt`, que el recolector suma a la cota del suelo);
+// lo que se para en la acera, en una parcela o en el parque se queda donde estaba. Las calles de tierra, de
+// lastre y los puentes quedan a ras, como en el lienzo.
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { render as paintCanvas } from "../canvas2d.js";
-import { dpr, setLabelsOff, weatherColors, withCanvasContext } from "../c2d/gfx.js";
+import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext } from "../c2d/gfx.js";
+import { roadPath } from "../c2d/cache.js";
+import { CANO_PX } from "../c2d/streets.js";
 import { withSink3d } from "../sink3d.js";
 import { nullRig } from "./rigMesh.js";
+import { Faces, surfacePoint } from "./geometry.js";
 import { reliefAt, reliefPending, reliefTouches } from "../centroRelief.js";
 
 const ppm = W.PX_PER_M;
@@ -29,6 +43,12 @@ const PER_FRAME = 2;
 const tone = () => weatherColors().land;
 const LIFT_M = 0.03;
 const RELIEF_STEP_M = 0.75;   // la malla de un trozo con lomas (`render/centroRelief.js`): un vértice cada tanto
+// el cordón: cuánto baja la calzada, en qué tinta va su pared, y la retícula con que se le busca el borde
+const KERB = MATERIALS.street.depth || {};
+export const KERB_M = KERB.kerbM || 0;
+const KERB_STEP_M = 0.25;
+const KERB_N = Math.round(CHUNK_M / KERB_STEP_M);
+const flatRoad = (road) => road.bridge || road.cls === "bridge" || road.barro || road.gravel;
 
 // lo que se levanta no se pinta en el suelo: lo pone el recolector
 const DISCARD = {
@@ -51,22 +71,93 @@ function paintChunk(i, j, size, tSeconds) {
   try {
     withCanvasContext(g, () => withSink3d(DISCARD, () => paintCanvas(tSeconds, frame, { collect: true })));
   } finally { setLabelsOff(was); }
+  return canvas;
+}
+
+const texture = (canvas) => {
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
+};
+
+// las calles de un trozo que llevan cordón (las de tierra, lastre y los puentes no)
+function chunkRoads(i, j) {
+  const x0 = i * CHUNK_PX, y0 = j * CHUNK_PX, view = { x0, y0, x1: x0 + CHUNK_PX, y1: y0 + CHUNK_PX };
+  const roads = [], seen = new Set();
+  for (const tile of W.visibleTiles(x0 - 200, y0 - 200, x0 + CHUNK_PX + 200, y0 + CHUNK_PX + 200)) {
+    for (const r of tile.roads || []) {
+      if (seen.has(r) || flatRoad(r) || !aabbInView(r.aabb, view, r.w / 2 + CANO_PX + 4)) continue;
+      seen.add(r);
+      roads.push(r);
+    }
+  }
+  return roads;
 }
 
-function chunkMesh(i, j, tex) {
+// la calzada con su caño, en el marco de un lienzo de `n` px que cubre el trozo: el trazo del lienzo con remates
+// redondos (que es lo que dan los discos de `endpointDiscs` sobre un remate recto)
+function strokeCarriageway(g, roads, i, j, n) {
+  const k = n / CHUNK_PX;
+  g.setTransform(k, 0, 0, k, -i * CHUNK_PX * k, -j * CHUNK_PX * k);
+  g.lineJoin = "round";
+  g.lineCap = "round";
+  // sólo cuenta el alfa (es una máscara o un corte `destination-out`): cualquier tinta opaca del registro sirve
+  g.strokeStyle = KERB.face;
+  for (const road of roads) {
+    g.lineWidth = road.w + 2 * CANO_PX;
+    g.stroke(roadPath(road));
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+// LA PARED DEL CORDÓN: marching squares sobre la máscara de la calzada (alfa en `mask`, `KERB_N` por lado, cada
+// muestra en el centro de su celda); cada tramo del borde es un cuadro vertical del piso de abajo al de arriba
+function kerbWalls(mask, i, j, hilly) {
+  const n = KERB_N, step = CHUNK_PX / n, x0 = i * CHUNK_PX, y0 = j * CHUNK_PX, T = 128;
+  const faces = new Faces();
+  const v = (a, b) => mask[b * n + a];
+  const at = (a, b) => [x0 + (a + 0.5) * step, y0 + (b + 0.5) * step];
+  const cut = (a0, b0, a1, b1) => {
+    const va = v(a0, b0), vb = v(a1, b1), t = (T - va) / (vb - va), p = at(a0, b0), q = at(a1, b1);
+    return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  };
+  const top = (x, y) => W.groundZAt(x, y) + LIFT_M + (hilly ? reliefAt(x, y) : 0);
+  const low = (x, y) => W.groundZAt(x, y) + LIFT_M - KERB_M;
+  const wall = (p, q) => faces.quad(
+    surfacePoint(p[0], p[1], low(p[0], p[1])), surfacePoint(q[0], q[1], low(q[0], q[1])),
+    surfacePoint(q[0], q[1], top(q[0], q[1])), surfacePoint(p[0], p[1], top(p[0], p[1])), KERB.face);
+  for (let b = 0; b < n - 1; b++) {
+    for (let a = 0; a < n - 1; a++) {
+      const A = v(a, b) > T, B = v(a + 1, b) > T, C = v(a + 1, b + 1) > T, Dd = v(a, b + 1) > T;
+      if (A === B && B === C && C === Dd) continue;
+      const pts = [];   // en orden: arriba, derecha, abajo, izquierda
+      if (A !== B) pts.push(cut(a, b, a + 1, b));
+      if (B !== C) pts.push(cut(a + 1, b, a + 1, b + 1));
+      if (C !== Dd) pts.push(cut(a, b + 1, a + 1, b + 1));
+      if (Dd !== A) pts.push(cut(a, b, a, b + 1));
+      if (pts.length === 2) wall(pts[0], pts[1]);
+      else if (pts.length === 4) {
+        // una silla: el centro decide qué esquinas se tocan
+        const center = (v(a, b) + v(a + 1, b) + v(a + 1, b + 1) + v(a, b + 1)) / 4 > T;
+        if (center === A) { wall(pts[0], pts[1]); wall(pts[2], pts[3]); } else { wall(pts[0], pts[3]); wall(pts[1], pts[2]); }
+      }
+    }
+  }
+  return faces;
+}
+
+function chunkMesh(i, j, tex, hilly, drop = 0) {
   // LAS LOMAS DE LAS ISLAS VERDES levantan el suelo: el trozo que las toca se arma fino y cada vértice sube lo
-  // que sube su césped, así la textura del parque —senderos, adoquín, césped— se dobla con la loma
-  const hilly = reliefTouches(i * CHUNK_PX, j * CHUNK_PX, (i + 1) * CHUNK_PX, (j + 1) * CHUNK_PX);
-  const n = hilly ? Math.ceil(CHUNK_M / RELIEF_STEP_M) : 8, geo = new PlaneGeometry(CHUNK_M, CHUNK_M, n, n);
+  // que sube su césped, así la textura del parque —senderos, adoquín, césped— se dobla con la loma. El piso de
+  // abajo (la calzada) no tiene lomas
+  const fine = hilly && !drop;
+  const n = fine ? Math.ceil(CHUNK_M / RELIEF_STEP_M) : 8, geo = new PlaneGeometry(CHUNK_M, CHUNK_M, n, n);
   geo.rotateX(-Math.PI / 2);
   const cx = (i + 0.5) * CHUNK_PX, cy = (j + 0.5) * CHUNK_PX, pos = geo.attributes.position;
   for (let v = 0; v < pos.count; v++) {
     const x = cx + pos.getX(v) * ppm, y = cy + pos.getZ(v) * ppm;
-    pos.setY(v, W.groundZAt(x, y) + LIFT_M + (hilly ? reliefAt(x, y) : 0));
+    pos.setY(v, W.groundZAt(x, y) + LIFT_M - drop + (fine ? reliefAt(x, y) : 0));
   }
   geo.computeVertexNormals();
   const mat = new MeshLambertMaterial({
@@ -80,13 +171,60 @@ function chunkMesh(i, j, tex) {
   return mesh;
 }
 
-/** El suelo de cerca: `update(x, y, t)` con el punto que mira la cámara (px de mundo), una vez por cuadro. */
-export function createGroundDetail() {
+/**
+ * El suelo de cerca: `update(x, y, t)` con el punto que mira la cámara (px de mundo), una vez por cuadro.
+ * `wallMaterial`: el de las paredes del cordón (colores por vértice, como las estructuras).
+ */
+export function createGroundDetail(wallMaterial) {
   const group = new Group();
   group.name = "suelo de cerca";
   const chunks = new Map();
-  const free = (key, c) => { group.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh.material.dispose(); c.tex.dispose(); chunks.delete(key); };
-  const stats = { chunks: 0, painted: 0, ms: 0 };
+  const free = (key, c) => {
+    for (const m of c.meshes) { group.remove(m); m.geometry.dispose(); if (m !== c.walls) m.material.dispose(); }
+    for (const t of c.texs) t.dispose();
+    chunks.delete(key);
+  };
+  const stats = { chunks: 0, painted: 0, ms: 0, kerbWalls: 0 };
+
+  function build(w, tSeconds) {
+    const hilly = reliefTouches(w.i * CHUNK_PX, w.j * CHUNK_PX, (w.i + 1) * CHUNK_PX, (w.j + 1) * CHUNK_PX);
+    const canvas = paintChunk(w.i, w.j, w.size, tSeconds);
+    const roads = KERB_M > 0 ? chunkRoads(w.i, w.j) : [];
+    if (!roads.length) {
+      const tex = texture(canvas), mesh = chunkMesh(w.i, w.j, tex, hilly);
+      group.add(mesh);
+      return { meshes: [mesh], texs: [tex], mask: null };
+    }
+    // el piso de arriba: la misma textura con la calzada recortada
+    const upper = document.createElement("canvas");
+    upper.width = upper.height = w.size;
+    const ug = upper.getContext("2d");
+    ug.drawImage(canvas, 0, 0);
+    ug.globalCompositeOperation = "destination-out";
+    strokeCarriageway(ug, roads, w.i, w.j, w.size);
+    // la máscara chica: para la pared y para saber qué baja (`dropAt`)
+    const mc = document.createElement("canvas");
+    mc.width = mc.height = KERB_N;
+    const mg = mc.getContext("2d", { willReadFrequently: true });
+    strokeCarriageway(mg, roads, w.i, w.j, KERB_N);
+    const rgba = mg.getImageData(0, 0, KERB_N, KERB_N).data, mask = new Uint8Array(KERB_N * KERB_N);
+    for (let p = 0; p < mask.length; p++) mask[p] = rgba[p * 4 + 3];
+    const texUp = texture(upper), texDown = texture(canvas);
+    const up = chunkMesh(w.i, w.j, texUp, hilly), down = chunkMesh(w.i, w.j, texDown, hilly, KERB_M);
+    const faces = kerbWalls(mask, w.i, w.j, hilly);
+    const meshes = [up, down];
+    let walls = null;
+    if (faces.positions.length) {
+      walls = faces.mesh(wallMaterial);
+      walls.castShadow = walls.receiveShadow = true;
+      walls.matrixAutoUpdate = false;
+      walls.updateMatrix();
+      meshes.push(walls);
+      stats.kerbWalls += faces.positions.length / 9;
+    }
+    for (const m of meshes) group.add(m);
+    return { meshes, texs: [texUp, texDown], mask, walls };
+  }
 
   // `farM`: hasta dónde se pinta (la vista del juego sabe cuánto suelo encuadra); de cerca, siempre `NEAR_M`
   function update(fx, fy, tSeconds, farM = FAR_M) {
@@ -109,11 +247,9 @@ export function createGroundDetail() {
       const c = chunks.get(w.key);
       if (c && c.size >= w.size && c.pk === pk) continue;
       if (built >= PER_FRAME) break;
-      const tex = paintChunk(w.i, w.j, w.size, tSeconds);
+      const made = build(w, tSeconds);
       if (c) free(w.key, c);
-      const mesh = chunkMesh(w.i, w.j, tex);
-      group.add(mesh);
-      chunks.set(w.key, { mesh, tex, size: w.size, i: w.i, j: w.j, pk });
+      chunks.set(w.key, { ...made, size: w.size, i: w.i, j: w.j, pk });
       built++;
     }
     for (const [key, c] of chunks) {
@@ -135,5 +271,14 @@ export function createGroundDetail() {
     }
     return true;
   }
-  return { group, update, settled, stats };
+  /** Cuánto baja lo que se para en (x, y) px: el cordón si cae en una calzada de un trozo ya pintado, si no 0. */
+  function dropAt(x, y) {
+    if (!(KERB_M > 0)) return 0;
+    const i = Math.floor(x / CHUNK_PX), j = Math.floor(y / CHUNK_PX), c = chunks.get(`${i},${j}`);
+    if (!c || !c.mask) return 0;
+    const a = Math.min(KERB_N - 1, Math.max(0, Math.floor((x - i * CHUNK_PX) / CHUNK_PX * KERB_N)));
+    const b = Math.min(KERB_N - 1, Math.max(0, Math.floor((y - j * CHUNK_PX) / CHUNK_PX * KERB_N)));
+    return c.mask[b * KERB_N + a] > 128 ? -KERB_M : 0;
+  }
+  return { group, update, settled, dropAt, stats };
 }

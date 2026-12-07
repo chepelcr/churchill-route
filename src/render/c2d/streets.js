@@ -22,6 +22,7 @@ import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
 import { sunShadow } from "./shadows.js";
 import { paintCentroSidewalks } from "./centro.js";
+import { sink3d } from "../sink3d.js";
 
 //: LA SEÑALIZACIÓN, keyed by SignKind — see the note above `drawSign`.
 const SIGNS = PROPS.signs;
@@ -672,9 +673,12 @@ function paintStone(path, P) {
 // LA PROFUNDIDAD DE LA CALLE (`materials.json → street.depth`): cuánto sube la acera y cuánto se hunde
 // el caño, en METROS, convertido a la fracción de la altura de la cámara que es lo que el pinhole
 // escala.
+// En 3D NO: lo que se pinta para la vista 3D (el suelo de cerca, la recolección) es la TEXTURA del piso, plana, y el
+// cordón lo levantan de verdad sus mallas (`three/ground.js`); el pinhole alrededor de la cámara del juego corría la
+// acera de la textura medio metro, y la calzada hundida dejaba de calzar con ella.
 function roadDepth() {
   const SD = MATERIALS.street.depth, camH = EFFECTS.parallax?.cameraHeightM;
-  if (!SD || !camH) return null;
+  if (!SD || !camH || sink3d()) return null;
   return { about: [state.cam.x, state.cam.y], aceraK: SD.kerbM / camH, canoK: SD.canoM / camH, face: SD.face, wall: SD.wall };
 }
 

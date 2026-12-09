@@ -1,8 +1,8 @@
 // Remote content layer — supporters (greetings page), server NPCs and
 // sponsored lotes come from ONE JSON endpoint so they can change without an
 // app release. Today that "server" is a static file deployed with the site
-// (public/content.json → https://churchill.jcampos.dev/content.json, editable
-// on its own); later a real API can serve the SAME schema at the same URL.
+// (public/content.json), served by each web deployment and fetched from
+// production by the native app.
 //
 // Schema (version 1):
 // {
@@ -17,12 +17,12 @@
 // long-term plan: ALL NPCs come from the server). `line` ≤ 26 chars (delivery
 // float truncates). Offline behavior: last good copy from localStorage, else
 // the checked-in default — the game must always work with no network.
+import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { WORLD2D as W } from "../world2d/index.js";
 import DEFAULT_CONTENT from "./default.json";
 import SERVICES from "./services.json" with { type: "json" };
 
 // THE ONE THING FETCHED RATHER THAN BUNDLED — see `services.json`.
-const CONTENT_URL = SERVICES.content.url;
 const CACHE_KEY = "churchill_content_v1";
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // re-fetch after 6h (and on every boot)
 const FETCH_TIMEOUT_MS = 6000;
@@ -42,6 +42,27 @@ function loadCache() {
 }
 function saveCache(body) {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), body })); } catch { /* private */ }
+}
+
+async function fetchContent() {
+  if (Capacitor.isNativePlatform()) {
+    const res = await CapacitorHttp.get({
+      url: SERVICES.content.url,
+      responseType: "json",
+      connectTimeout: FETCH_TIMEOUT_MS,
+      readTimeout: FETCH_TIMEOUT_MS,
+    });
+    return res.status >= 200 && res.status < 300 ? res.data : null;
+  }
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(SERVICES.content.webUrl, { signal: ctrl.signal, cache: "no-cache" });
+    return res.ok ? await res.json() : null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Project a content item to world coords: accepts explicit x/y, or lat/lon
@@ -164,12 +185,7 @@ export const content = {
       if (ok) { data = ok; emit(); }
     }
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
-      const res = await fetch(CONTENT_URL, { signal: ctrl.signal, cache: "no-cache" });
-      clearTimeout(timer);
-      if (!res.ok) return;
-      const body = await res.json();
+      const body = await fetchContent();
       const ok = sanitize(body);
       if (ok) { data = ok; saveCache(body); emit(); }
     } catch { /* offline / timeout — cache or default already active */ }

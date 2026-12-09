@@ -64,6 +64,7 @@
   "content": {
     "_note": "The runtime content endpoint — sponsors, the theme, authored copy and now authored sounds. THE ONE THING IN THIS GAME THAT IS FETCHED RATHER THAN BUNDLED: everything else, including all 640 world tiles and every registry, is compiled into the bundle at build time.",
     "url": "https://churchill.jcampos.dev/content.json",
+    "webUrl": "/content.json",
     "_integrity": "Because it is fetched, it is the only surface where what the game runs is not what the build produced. `remote.js` validates every field it reads — colours are length-capped, strings are truncated, a sound's steps are clamped to a safe range — rather than trusting the payload."
   },
   "links": {

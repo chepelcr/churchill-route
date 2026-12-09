@@ -109,8 +109,10 @@ renderer (the "view") lives behind a seam so backends can be swapped.
   justice; its owner registry is currently empty, so Canvas still paints them.
   Escape hatch: `?canvas` or
   `localStorage.churchill_renderer = "canvas"` disables the Pixi layer.
-  The default 3D renderer lazy-loads `src/render/three/`. Settings stores the
-  player's 2D or 3D preference. `?render=2d` loads the game without Three.
+  The default automatic mode uses Canvas outside the zones in
+  `src/content/render-zones.json` and lazy-loads `src/render/three/` on entry.
+  Settings can force either renderer everywhere. `?render=2d` loads the game
+  without Three.
 - `src/ui/` — React: `App.jsx` (screen state machine), `screens/*`
   (Title, StageSelect, HUD, Pause, Results, StageBrief), `TouchControls.jsx`,
   `GameTweaks.jsx`, `tweaks/TweaksPanel.jsx` (reusable dev panel + host bridge).

@@ -20,13 +20,14 @@
 // WebView del APK es peor. Se enciende con `?pixi` o localStorage churchill_renderer = "pixi" (el día
 // que se le migre algo, es encenderla por defecto otra vez); `?canvas` sigue apagándola.
 //
-// La perspectiva del mapa sólo se carga en una sesión de grabación explícita.
+// Three se carga bajo demanda: al entrar en una zona automática, al forzar 3D o al grabar.
 import {
   setupCanvas as c2dSetup, render as c2dRender, setPixiLandmarks, paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./canvas2d.js";
 import { beginCameraFrame } from "./camera.js";
 import { updateTunnelVeil } from "./tunnelVeil.js";
 import { updateFerryVeils } from "./ferryVeil.js";
+import { autoRenderZoneAt } from "./worldRenderZones.js";
 import { gamePose, setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
 import { state } from "../game/state.js";
 
@@ -44,24 +45,29 @@ export { paintVehicle, paintVehicleModel, vehicleModelBounds };
 
 // …y se importa sólo si se pide: estática, todo Pixi viajaba en el bundle y se parseaba al arrancar
 let renderPixi = null;
-// EL MUNDO EN 3D, la vista del juego (`?render=3d` o la preferencia guardada `churchill_render = "3d"`): la
-// misma escena que la cámara de grabación vista con la pose EQUIVALENTE a la cámara del juego —el ojo a la
-// altura del pinhole del lienzo, la apertura que encuadra el mismo suelo—, así que el suelo cae en el mismo
-// píxel, el tacto y la física no se enteran, y lo alto se levanta como siempre pero con luz y sombra de
-// verdad. El lienzo queda ENCIMA y transparente, con lo que es de la pantalla. Sin WebGL2, el juego de siempre.
-export let world3dRequested = (() => {
+export const WORLD_RENDER_MODES = Object.freeze(["auto", "2d", "3d"]);
+const renderPreferenceKey = "churchill_render";
+
+export let worldRenderMode = (() => {
+  const query = new URLSearchParams(window.location.search);
+  const mode = query.get("render");
+  if (WORLD_RENDER_MODES.includes(mode)) return mode;
+  if (query.has("canvas") || query.has("pixi")) return "2d";
   try {
-    const query = new URLSearchParams(window.location.search);
-    const mode = query.get("render");
-    if (mode === "3d" || mode === "2d") return mode === "3d";
-    if (query.has("canvas") || query.has("pixi")) return false;
-    return localStorage.getItem("churchill_render") !== "2d";
-  } catch { return true; }
+    const saved = localStorage.getItem(renderPreferenceKey);
+    if (WORLD_RENDER_MODES.includes(saved)) return saved;
+  } catch { /* modo privado */ }
+  return "auto";
 })();
-/** Aplica la preferencia del mundo 3D y la guarda para la próxima visita. */
-export function setWorld3d(on) {
-  world3dRequested = on;
-  try { localStorage.setItem("churchill_render", on ? "3d" : "2d"); } catch { /* modo privado */ }
+
+let activeAutoZone = null;
+
+/** Aplica la preferencia y la guarda para la próxima visita. */
+export function setWorldRenderMode(mode) {
+  if (!WORLD_RENDER_MODES.includes(mode)) return;
+  worldRenderMode = mode;
+  activeAutoZone = null;
+  try { localStorage.setItem(renderPreferenceKey, mode); } catch { /* modo privado */ }
   const url = new URL(window.location.href);
   for (const key of ["render", "canvas", "pixi"]) url.searchParams.delete(key);
   if (url.href !== window.location.href) {
@@ -117,6 +123,10 @@ export function render(tSeconds) {
   const prof = typeof window !== "undefined" ? window.__prof : null;
   const started = prof ? performance.now() : 0;
   const camera = beginCameraFrame();
+  activeAutoZone = worldRenderMode === "auto" && !state.attract
+    ? autoRenderZoneAt(state.p.x, state.p.y, activeAutoZone)
+    : null;
+  const world3dRequested = worldRenderMode === "3d" || activeAutoZone !== null;
   // el velo de la Municipalidad, UNA vez por cuadro y antes de los dos pintores: lo leen el lienzo y la cámara
   // de grabación, y con la grabación encima el lienzo ni se pinta
   updateTunnelVeil(tSeconds);

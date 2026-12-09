@@ -5,7 +5,7 @@ import { useT, getLang, setLang } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { iap } from "../../monetize/iap.js";
 import { tuning } from "../../game/tuning.js";
-import { setWorld3d, world3dRequested } from "../../render/Renderer.js";
+import { setWorldRenderMode, worldRenderMode, WORLD_RENDER_MODES } from "../../render/Renderer.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 
@@ -22,7 +22,7 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
   const [spd, setSpd] = useState(Math.round(tuning.speed * 100));
   const [zoom, setZoom] = useState(Math.round(tuning.zoom * 100));
   const [poi, setPoi] = useState(tuning.poiNames);
-  const [world3d, setWorld3dEnabled] = useState(world3dRequested);
+  const [renderMode, setRenderMode] = useState(worldRenderMode);
   const [res, setRes] = useState(tuning.resolutionLevel());
   const [fps, setFps] = useState(tuning.frameRateCap());
   const [confirming, setConfirming] = useState(false);
@@ -149,17 +149,17 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
     ),
     world3d: () => (
       <div className="set-row">
-        <span className="set-lbl">{t("settings.world3d")}</span>
-        <button className={"btn " + (world3d ? "gold" : "secondary")}
-          type="button" role="switch" aria-checked={world3d} aria-label={t("settings.world3d")}
-          onClick={() => {
-            const enabled = !world3d;
-            setWorld3d(enabled);
-            setWorld3dEnabled(enabled);
-            sfx.play("menu_select");
-          }}>
-          {world3d ? t("select.yes") : t("select.no")}
-        </button>
+        <span className="set-lbl" id="settings-world-render">{t("settings.world3d")}</span>
+        <div className="lang-toggle" role="group" aria-labelledby="settings-world-render">
+          {WORLD_RENDER_MODES.map((mode) => (
+            <button key={mode} type="button" aria-pressed={renderMode === mode}
+              className={"btn " + (renderMode === mode ? "gold" : "secondary")}
+              onClick={() => { setWorldRenderMode(mode); setRenderMode(mode); sfx.play("menu_select"); }}>
+              {t(`settings.world3d.${mode}`)}
+            </button>
+          ))}
+        </div>
+        <span className="set-desc">{t("settings.world3d.desc")}</span>
       </div>
     ),
     resolution: () => (

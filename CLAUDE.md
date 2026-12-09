@@ -322,8 +322,8 @@ renderer (the "view") lives behind a seam so backends can be swapped.
   caches its `_box`). `W.CENTRO` already did this per place and per structure. **THE 2.5D IS CANVAS'S OWN
   AND IT IS STILL THE DEFAULT** — the two earlier three.js views (tags `3d-attempt-2026-08-26`,
   `3d-attempt-2026-09-29`) were retired on 2026-11-17. **The 3D that came back (2026-12-05) does not repaint
-  anything: it RE-USES these painters** through the 3D sink (see «EL MUNDO EN 3D» below), as the default view of
-  the game and as the recording camera (`?capture3d`). What gives the world volume in 2D
+  anything: it RE-USES these painters** through the 3D sink (see «EL MUNDO EN 3D» below), for the selected 3D
+  zones and as the recording camera (`?capture3d`). What gives the world volume in 2D
   is the Canvas pinhole of `c2d/depth.js`, and everything that stands up is
   built on it:
   * **`c2d/rig3d.js` — el aparejo**: points `(u, v, h)` in METRES in a thing's
@@ -2151,12 +2151,11 @@ antes de estar debajo. Ahora:
   vuelo (puntos con tiempo, alturas sobre el suelo, a qué mirar, `pitchMinDeg` por tramo) dando las mismas
   consignas que una persona con palancas. Si una toma no se siente bien se corrige el plan o la perilla, no la toma.
   El reel del Parque Mora y Cañas (Churchill Tráiler) es su primer vuelo.
-* **LA VISTA 3D DEL JUEGO** se activa por defecto. Ajustes guarda la preferencia en `churchill_render`.
-  `?render=2d` y `?render=3d` permiten abrir una vista concreta. La escena se ve con
-  `gamePose`, sin niebla, y el lienzo ENCIMA y transparente con lo que es de la pantalla
-  (`canvas2d.render { screenOnly }`). El tacto y la física no se enteran porque el suelo registra. Sin WebGL2, el
-  juego de siempre. **Falta para volverla el modo por defecto**: medirla en un teléfono, los rótulos (píldoras,
-  nombres de calle) sobre la escena, las escenas con `heightM` y las banderas en volumen.
+* **LA VISTA DEL JUEGO** abre en modo automático. `src/content/render-zones.json` delimita el Parque Mora y Cañas
+  y la Municipalidad por el eje de sus calles, con el ancho de cada tramo. Dentro de esos perímetros se carga
+  Three.js y se usa `gamePose`; afuera pinta Canvas. Ajustes guarda `auto`, `2d` o `3d` en `churchill_render`; los dos
+  últimos eligen el motor para todo el mapa. `?render=auto`, `?render=2d` y `?render=3d` prevalecen para esa visita.
+  Sin WebGL2 se sigue pintando con Canvas.
 * **LO QUE EL LIENZO NO DIBUJA Y LA VISTA 3D SÍ** (`three/bodies.js`, medidas en `materials.json → centro.detail3d`):
   un bloque de cuerpo puede traer, además de lo de siempre, `taper` (se angosta: el obelisco, un pedestal en talud),
   `stones` (mampostería de piezas de colores), `railing` (baranda de postes y pasamanos), `drops` (las gotas colgantes

@@ -5,7 +5,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { polygonPoints } from "./geometry.js";
 import { hash01 } from "../c2d/primitives.js";
 import { sculptMesh } from "./sculpture.js";
-import { alongWall } from "../c2d/bodyGeometry.js";
+import { alongWall, grilleStrips, openingOutline } from "../c2d/bodyGeometry.js";
 
 const MURAL = MATERIALS.centro.mural;
 const DETAIL = MATERIALS.centro.detail3d;
@@ -52,27 +52,6 @@ function wallPlane(a, b, ta, tb) {
     return [p[0] + nx * off, z, p[2] + nz * off];
   };
   return { P, lenM, bottom, height };
-}
-
-// el contorno de un vano en la pared, en (u, z): rectángulo, arco de medio punto, óculo u OCHAVADO (las
-// esquinas de arriba cortadas a 45°, los vanos de la torre del tanque). `grow` lo agranda parejo: un marco.
-const ARC_N = 12;
-function openingOutline(op, lenM, base, grow = 0) {
-  const u0 = op.f[0] * lenM - grow, u1 = op.f[1] * lenM + grow, z0 = base + op.z[0] - grow, z1 = base + op.z[1] + grow;
-  if (op.shape === "arch") {
-    const r = (u1 - u0) / 2, uc = (u0 + u1) / 2, spring = Math.max(z0, z1 - r), out = [[u0, z0], [u1, z0]];
-    for (let k = 0; k <= ARC_N; k++) { const a = Math.PI * k / ARC_N; out.push([uc + r * Math.cos(a), spring + r * Math.sin(a)]); }
-    return out;
-  }
-  if (op.shape === "disc") {
-    const a = (u1 - u0) / 2, b = (z1 - z0) / 2, uc = (u0 + u1) / 2, zc = (z0 + z1) / 2;
-    return Array.from({ length: ARC_N * 2 }, (_, k) => { const t = k / (ARC_N * 2) * Math.PI * 2; return [uc + a * Math.cos(t), zc + b * Math.sin(t)]; });
-  }
-  if (op.shape === "chamfer") {
-    const c = Math.min(op.chamferM ?? (u1 - u0) * 0.22, (u1 - u0) / 2, (z1 - z0) / 2);
-    return [[u0, z0], [u1, z0], [u1, z1 - c], [u1 - c, z1], [u0 + c, z1], [u0, z1 - c]];
-  }
-  return [[u0, z0], [u1, z0], [u1, z1], [u0, z1]];
 }
 
 // un ANILLO en la pared: lo que queda entre dos contornos, a `off` metros afuera (el frente de un marco)
@@ -122,24 +101,11 @@ function paintOpening(mesh, WP, op, base, wallInk, edgeInk, thick = 0) {
   if (!through) mesh.polygon(hole.map(([u, z]) => WP.P(u, z, face)), color, true);
   const G = op.grille;
   if (G) {
-    // LA REJA: barrotes de arriba abajo y marcos concéntricos, delante del vano
-    const gi = inkOf(G.ink), u0 = op.f[0] * WP.lenM, u1 = op.f[1] * WP.lenM, z0 = base + op.z[0], z1 = base + op.z[1];
-    const bar = G.barM ?? DETAIL.grilleBarM, gOff = face + 0.012;
-    const strip = (ua, ub, za, zb) => mesh.quad(WP.P(ua, za, gOff), WP.P(ub, za, gOff), WP.P(ub, zb, gOff), WP.P(ua, zb, gOff), gi);
-    const n = Math.max(2, Math.round((u1 - u0) / (G.everyM || 0.25)));
-    const topZ = op.shape === "chamfer" ? z1 - Math.min(op.chamferM ?? (u1 - u0) * 0.22, (u1 - u0) / 2) : z1;
-    for (let k = 1; k < n; k++) { const u = u0 + (u1 - u0) * k / n; strip(u - bar / 2, u + bar / 2, z0, topZ); }
-    for (let r = 0; r <= (G.rings || 0); r++) {
-      const i = r * (G.insetM ?? 0.18), a = u0 + i, b = u1 - i, c = z0 + i, d = (G.transomM ? z1 - G.transomM : topZ) - i;
-      if (b - a < bar * 3 || d - c < bar * 3) break;
-      strip(a, b, c, c + bar); strip(a, b, d - bar, d); strip(a, a + bar, c, d); strip(b - bar, b, c, d);
-    }
-    if (G.transomM) {
-      const zt = z1 - G.transomM;
-      strip(u0, u1, zt - bar, zt);
-      const cells = Math.max(2, Math.round((u1 - u0) / G.transomM));
-      for (let k = 1; k < cells; k++) { const u = u0 + (u1 - u0) * k / cells; strip(u - bar / 2, u + bar / 2, zt, z1); }
-    }
+    const gi = inkOf(G.ink), gOff = face + 0.012;
+    grilleStrips(op, WP.lenM, G.barM ?? DETAIL.grilleBarM, (ua, ub, za, zb) => {
+      mesh.quad(WP.P(ua, base + za, gOff), WP.P(ub, base + za, gOff),
+        WP.P(ub, base + zb, gOff), WP.P(ua, base + zb, gOff), gi);
+    });
   }
   const C = op.cornice;
   if (C) {

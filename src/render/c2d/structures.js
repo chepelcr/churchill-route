@@ -21,6 +21,8 @@ import { lightLevel } from "../../game/daynight.js";
 import { registerLampSource } from "./nightlights.js";
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { ferryForm } from "./vesselRigs.js";
+import { ferryVeilAlpha } from "../ferryVeil.js";
+import { sink3d } from "../sink3d.js";
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { drawBridgeTower3d, drawRaisedStroke3d } from "./furniture3d.js";
 import { SURFACE } from "../../domain/vocabulary.generated.js";
@@ -793,17 +795,32 @@ function drawFerry(f, view) {
   // EL FERRY ES UN CUERPO (`vesselRigs.js`): la sombra entera de una vez, el casco y la cubierta a ras
   // del suelo (el carro sube a ella), y lo que se levanta sobre la cubierta, con los cuerpos
   const dims = { L: L / ppm, B: B / ppm, M };
-  const run = (g, mode, keep) => { const R = makeRig(g, f.x, f.y, f.a, ppm, state.cam, mode, M.shade, M.gantryM + M.mastM); ferryForm(R, dims); R.flush(keep); return R; };
+  const rig = (g, mode, options) => makeRig(g, f.x, f.y, f.a, ppm, state.cam, mode, M.shade, M.gantryM + M.mastM, options);
+  const run = (mode, keep) => {
+    const R = rig(ctx, mode);
+    ferryForm(R, dims);
+    R.flush(keep);
+    return R;
+  };
   const sun = sunShadow(1);
   // la sombra en UN relleno, ya, antes del casco bajo que se pinta en la línea de abajo (`rig3d.js → fillRigShadow`)
-  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * M.shadowAlpha, M.shade.shadow, (m) => run(ctx, m));
-  run(ctx, "cam", (h) => h <= M.splitM);
-  // LA CUBIERTA DE PASAJEROS (`model.upper`) se desvanece cuando el jugador va abajo con su carro:
-  // se pinta opaca en su propia capa y se compone a `fadeK`, así no se transparenta pieza contra pieza
-  const fadeFrom = M.superTopM + 0.02, under = M.upper && state.aboard != null && state.aboard === f.id;
+  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * M.shadowAlpha, M.shade.shadow, (m) => run(m));
+  run("cam", (h) => h <= M.splitM);
   queueBodyLike({ x: f.x, y: f.y, paint: () => {
-    run(ctx, "cam", (h) => h > M.splitM && (!under || h < fadeFrom));
-    if (under) withShadowLayer(ctx, f.x, f.y, (L + M.rampM * ppm) * 1.7, M.upper.fadeK, (g) => run(g, "cam", (h) => h >= fadeFrom), true);
+    const alpha = ferryVeilAlpha(f.id);
+    const raised = (h) => h > M.splitM;
+    if (alpha === 1) run("cam", raised);
+    else {
+      // Canvas compone la losa como una sola imagen. Three recoge las mismas piezas en el velo.
+      const paintCanopy = (g, options) => {
+        const base = rig(ctx, "cam"), canopy = rig(g, "cam", options);
+        ferryForm(base, dims, canopy);
+        base.flush(raised);
+        canopy.flush();
+      };
+      if (sink3d()) paintCanopy(ctx, { veil: { id: f.id, alpha } });
+      else withShadowLayer(ctx, f.x, f.y, (L + M.rampM * ppm) * 1.7, alpha, paintCanopy, true);
+    }
     label(f.x, f.y - f.dw / 2 - 14, (f.vesselName || f.name).toUpperCase(), S.ferry.nameFg, S.ferry.nameBg);
   } });
 }

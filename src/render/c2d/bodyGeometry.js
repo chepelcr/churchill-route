@@ -35,6 +35,46 @@ export const wound = (pts) => {
 };
 
 
+// el contorno de un vano en la pared, en (u, z): rectángulo, arco de medio punto, óculo u OCHAVADO (las
+// esquinas de arriba cortadas a 45°, los vanos de la torre del tanque). `grow` lo agranda parejo: un marco.
+export function openingOutline(op, lenM, base, grow = 0, segments = 12) {
+  const u0 = op.f[0] * lenM - grow, u1 = op.f[1] * lenM + grow, z0 = base + op.z[0] - grow, z1 = base + op.z[1] + grow;
+  if (op.shape === "arch") {
+    const r = (u1 - u0) / 2, uc = (u0 + u1) / 2, spring = Math.max(z0, z1 - r), out = [[u0, z0], [u1, z0]];
+    for (let k = 0; k <= segments; k++) { const a = Math.PI * k / segments; out.push([uc + r * Math.cos(a), spring + r * Math.sin(a)]); }
+    return out;
+  }
+  if (op.shape === "disc") {
+    const a = (u1 - u0) / 2, b = (z1 - z0) / 2, uc = (u0 + u1) / 2, zc = (z0 + z1) / 2;
+    return Array.from({ length: segments * 2 }, (_, k) => { const t = k / (segments * 2) * Math.PI * 2; return [uc + a * Math.cos(t), zc + b * Math.sin(t)]; });
+  }
+  if (op.shape === "chamfer") {
+    const c = Math.min(op.chamferM ?? (u1 - u0) * 0.22, (u1 - u0) / 2, (z1 - z0) / 2);
+    return [[u0, z0], [u1, z0], [u1, z1 - c], [u1 - c, z1], [u0 + c, z1], [u0, z1 - c]];
+  }
+  return [[u0, z0], [u1, z0], [u1, z1], [u0, z1]];
+}
+
+// Barrotes y marcos de una reja, en el plano de la pared (metros).
+export function grilleStrips(op, lenM, bar, strip) {
+  const G = op.grille, u0 = op.f[0] * lenM, u1 = op.f[1] * lenM;
+  const [z0, z1] = op.z;
+  const n = Math.max(2, Math.round((u1 - u0) / (G.everyM || 0.25)));
+  const topZ = op.shape === "chamfer" ? z1 - Math.min(op.chamferM ?? (u1 - u0) * 0.22, (u1 - u0) / 2) : z1;
+  for (let k = 1; k < n; k++) { const u = u0 + (u1 - u0) * k / n; strip(u - bar / 2, u + bar / 2, z0, topZ); }
+  for (let r = 0; r <= (G.rings || 0); r++) {
+    const i = r * (G.insetM ?? 0.18), a = u0 + i, b = u1 - i, c = z0 + i, d = (G.transomM ? z1 - G.transomM : topZ) - i;
+    if (b - a < bar * 3 || d - c < bar * 3) break;
+    strip(a, b, c, c + bar); strip(a, b, d - bar, d); strip(a, a + bar, c, d); strip(b - bar, b, c, d);
+  }
+  if (G.transomM) {
+    const zt = z1 - G.transomM;
+    strip(u0, u1, zt - bar, zt);
+    const cells = Math.max(2, Math.round((u1 - u0) / G.transomM));
+    for (let k = 1; k < cells; k++) { const u = u0 + (u1 - u0) * k / cells; strip(u - bar / 2, u + bar / 2, zt, z1); }
+  }
+}
+
 export // una huella en metros, en el marco de su estructura (`at`, `rotDeg`) → [[u, v]…] del lugar
 function footprint(t, base, rot) {
   const [du, dv] = t.at || [0, 0];

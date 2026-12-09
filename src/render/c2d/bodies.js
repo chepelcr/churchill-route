@@ -21,10 +21,10 @@
 // Las tintas son llaves de `materials.json → centro.inks` (la paleta de todos
 // los cuerpos); una llave `$x` la pone quien encola (el color de cada quiosco).
 import { WORLD2D as W } from "../../world2d/index.js";
-import { ctx, hash01, label, lastT, mixColor, withCanvasContext } from "./gfx.js";
+import { ctx, flatPath, hash01, label, lastT, mixColor, withCanvasContext } from "./gfx.js";
 import { sunShadow } from "./shadows.js";
 import { facingEdges, parallaxOffset } from "./depth.js";
-import { alongWall, buildBody } from "./bodyGeometry.js";
+import { alongWall, buildBody, grilleStrips, openingOutline } from "./bodyGeometry.js";
 import { paintAt } from "./shapes.js";
 import { state } from "../../game/state.js";
 import { nightLevel } from "../../game/daynight.js";
@@ -46,17 +46,17 @@ const ink = (key) => (key && key[0] === "$" ? VARS && VARS[key.slice(1)] : INK[k
 
 // ───────────────────────────── las estructuras ─────────────────────────────
 // una pared: el tramo [f0, f1] de la arista `i`, levantado de za a zb
-function wallQuad(T, i, f0, f1, za, zb) {
+function wallQuad(T, i, f0, f1, za, zb, path = ctx) {
   const pts = T.pts, j = (i + 2) % pts.length;
   const px = pts[i], py = pts[i + 1], ex = pts[j] - px, ey = pts[j + 1] - py;
   const x0 = px + ex * f0, y0 = py + ey * f0, x1 = px + ex * f1, y1 = py + ey * f1;
   const A0 = TP(T, x0, y0, za), A1 = TP(T, x1, y1, za), B0 = TP(T, x0, y0, zb), B1 = TP(T, x1, y1, zb);
   const a0 = OFF(A0[0], A0[1], za), a1 = OFF(A1[0], A1[1], za), b0 = OFF(B0[0], B0[1], zb), b1 = OFF(B1[0], B1[1], zb);
-  ctx.moveTo(A0[0] + a0[0], A0[1] + a0[1]);
-  ctx.lineTo(A1[0] + a1[0], A1[1] + a1[1]);
-  ctx.lineTo(B1[0] + b1[0], B1[1] + b1[1]);
-  ctx.lineTo(B0[0] + b0[0], B0[1] + b0[1]);
-  ctx.closePath();
+  path.moveTo(A0[0] + a0[0], A0[1] + a0[1]);
+  path.lineTo(A1[0] + a1[0], A1[1] + a1[1]);
+  path.lineTo(B1[0] + b1[0], B1[1] + b1[1]);
+  path.lineTo(B0[0] + b0[0], B0[1] + b0[1]);
+  path.closePath();
 }
 // UN CUERPO QUE SE ANGOSTA (`taper`, la fracción de su huella que queda arriba): el punto (x, y) de la
 // huella, a `z` metros, corrido hacia el centro — el obelisco de piedra, el pedestal en talud de un busto
@@ -68,37 +68,48 @@ function TP(T, x, y, z) {
 const shade = (color, lit) => (lit ? mixColor(color, M.wall.lit, M.wall.litMix) : mixColor(color, M.wall.dark, M.wall.darkMix));
 
 // un punto de la pared `i`: `f` a lo largo de la arista (0…1) y `z` metros de alto, ya corrido por el pinhole
-function wallPt(T, i, f, z) {
+function wallPt(T, i, f, z, inset = 0) {
   const pts = T.pts, j = (i + 2) % pts.length;
-  const [x, y] = TP(T, pts[i] + (pts[j] - pts[i]) * f, pts[i + 1] + (pts[j + 1] - pts[i + 1]) * f, z), o = OFF(x, y, z);
-  return [x + o[0], y + o[1]];
+  const dx = pts[j] - pts[i], dy = pts[j + 1] - pts[i + 1], d = inset / (Math.hypot(dx, dy) || 1);
+  const [x, y] = TP(T, pts[i] + dx * f - dy * d, pts[i + 1] + dy * f + dx * d, z);
+  const [ox, oy] = OFF(x, y, z);
+  return [x + ox, y + oy];
 }
-// EL CONTORNO DE UN VANO en la pared `i` (`openings`): un rectángulo, o —con `shape`— un ARCO (el
-// rectángulo coronado por su medio punto: el radio es medio ancho del vano y la clave queda en `z[1]`) o
-// un DISCO (el óculo, inscrito en su caja). Se arma en metros de la pared —el ancho del vano en metros,
-// con el largo de la arista— y cada punto se lleva a la pantalla como las esquinas de `wallQuad`, así un
-// medio punto sigue siendo redondo en una pared en escorzo. `grow` lo agranda parejo: el marco.
-const ARC_N = 14;
-function openingPath(T, i, op, lenM, grow) {
-  const [f0, f1] = op.f, [z0, z1] = op.z, g = grow || 0, gf = g / (lenM || 1);
-  if (!op.shape || op.shape === "rect" || !(lenM > 0)) { wallQuad(T, i, f0 - gf, f1 + gf, z0 - g, z1 + g); return; }
-  const fc = (f0 + f1) / 2, P = (f, z) => wallPt(T, i, f, z);
-  let pts;
-  if (op.shape === "arch") {
-    const r = (f1 - f0) * lenM / 2 + g, rf = r / lenM, zs = Math.max(z0 - g, z1 + g - r);
-    pts = [P(fc - rf, z0 - g), P(fc + rf, z0 - g)];
-    for (let k = 0; k <= ARC_N; k++) { const a = (k / ARC_N) * Math.PI; pts.push(P(fc + rf * Math.cos(a), zs + r * Math.sin(a))); }
-  } else if (op.shape === "chamfer") {     // OCHAVADO: las dos esquinas de arriba cortadas a 45° (los vanos del tanque)
-    const w = (f1 - f0) * lenM, c = Math.min(op.chamferM ?? w * 0.22, w / 2, (z1 - z0) / 2), cf = c / lenM;
-    pts = [P(f0 - gf, z0 - g), P(f1 + gf, z0 - g), P(f1 + gf, z1 + g - c), P(f1 + gf - cf, z1 + g), P(f0 - gf + cf, z1 + g), P(f0 - gf, z1 + g - c)];
-  } else {                                    // "disc"
-    const a = (f1 - f0) * lenM / 2 + g, b = (z1 - z0) / 2 + g, zc = (z0 + z1) / 2;
-    pts = [];
-    for (let k = 0; k < ARC_N * 2; k++) { const t = (k / (ARC_N * 2)) * Math.PI * 2; pts.push(P(fc + (a / lenM) * Math.cos(t), zc + b * Math.sin(t))); }
+
+function trace(path, points) {
+  path.moveTo(...points[0]);
+  for (let k = 1; k < points.length; k++) path.lineTo(...points[k]);
+  path.closePath();
+}
+
+function openingPoints(T, i, op, lenM, grow = 0, inset = 0) {
+  return openingOutline(op, lenM, 0, grow, 14).map(([u, z]) => wallPt(T, i, u / lenM, z, inset));
+}
+
+function openingPath(T, i, op, lenM, grow, path = ctx) {
+  trace(path, openingPoints(T, i, op, lenM, grow));
+}
+
+function paintOpenGate(T, i, op, lenM, lit, ppm) {
+  const inset = (T.hollow.wallM ?? M.detail3d.hollowWallM) * ppm;
+  const front = openingPoints(T, i, op, lenM), back = openingPoints(T, i, op, lenM, 0, inset);
+  ctx.save();
+  ctx.beginPath(); trace(ctx, front); ctx.clip();
+  for (let k = 0; k < front.length; k++) {
+    const j = (k + 1) % front.length;
+    ctx.fillStyle = shade(ink(T.wall), lit && k === 0);
+    ctx.beginPath(); trace(ctx, [front[k], front[j], back[j], back[k]]); ctx.fill();
   }
-  ctx.moveTo(pts[0][0], pts[0][1]);
-  for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
-  ctx.closePath();
+  if (op.grille) {
+    ctx.fillStyle = ink(op.grille.ink);
+    // El hierro conserva una lectura mínima en la vista cenital a escala de juego.
+    const bar = Math.max(0.075, op.grille.barM ?? M.detail3d.grilleBarM);
+    grilleStrips(op, lenM, bar, (a, b, z0, z1) => {
+      const point = (u, z) => wallPt(T, i, u / lenM, z, inset / 2);
+      ctx.beginPath(); trace(ctx, [point(a, z0), point(b, z0), point(b, z1), point(a, z1)]); ctx.fill();
+    });
+  }
+  ctx.restore();
 }
 
 // LA CORTINA QUE SE ENROLLA CON EL DÍA (`tiers[].roll`: {slat}): un bloque delgado —la cortina del
@@ -268,11 +279,14 @@ function polyCenter(points) {
   return [x / (points.length / 2), y / (points.length / 2)];
 }
 
-function paintTier(T, at, vis, sunlit, sun, ppm) {
-  if (T.facet) { paintFacet(T, at, sun); return; }
-  if (T.sculpt) { paintSculpt(T, sun); return; }
-  if (T.round) { paintRoundTier(T, at, sun); return; }
-  const h = T.z1 - T.z0, o1 = at(T.z1), pts = T.pts, n = pts.length;
+const onWall = (op, i) => op.edge == null || op.edge * 2 === i;
+const edgeLength = (pts, i) => {
+  const j = (i + 2) % pts.length;
+  return Math.hypot(pts[j] - pts[i], pts[j + 1] - pts[i + 1]);
+};
+
+function paintWalls(T, vis, sunlit, ppm) {
+  const h = T.z1 - T.z0, pts = T.pts, n = pts.length;
   const zAt = (f) => T.z0 + h * f;
   // ---- las paredes que miran a la cámara
   if (h > 0) for (const i of vis) {
@@ -282,6 +296,15 @@ function paintTier(T, at, vis, sunlit, sun, ppm) {
     const F = T.faces && T.faces[i / 2];
     const wall = F && F.wall ? F.wall : T.wall, bands = F && F.bands ? F.bands : T.bands;
     const mural = wall === "mural";
+    const j = (i + 2) % n, lenM = edgeLength(pts, i) / ppm;
+    const openings = (T.openings || []).filter((op) => onWall(op, i));
+    const through = T.hollow && openings.filter((op) => op.through);
+    if (through?.length) {
+      const wallPath = new Path2D();
+      wallQuad(T, i, 0, 1, T.z0, T.z1, wallPath);
+      for (const op of through) openingPath(T, i, op, lenM, 0, wallPath);
+      ctx.save(); ctx.clip(wallPath, "evenodd");
+    }
     ctx.fillStyle = shade(ink(mural ? "white" : wall), lit);
     ctx.beginPath(); wallQuad(T, i, 0, 1, T.z0, T.z1); ctx.fill();
     for (const [f0, f1, key] of bands || []) {
@@ -297,7 +320,6 @@ function paintTier(T, at, vis, sunlit, sun, ppm) {
       for (let z = T.z1 - every; z > T.z0 + w; z -= every) wallQuad(T, i, 0, 1, z - w, z);
       ctx.fill();
     }
-    const j = (i + 2) % n, len = Math.hypot(pts[j] - pts[i], pts[j + 1] - pts[i + 1]), lenM = len / ppm;
     if (mural && lenM > M.mural.minM) {
       // el mural: paños de color a lo largo del muro, estables por posición. Un muro recto se parte
       // en paños; en uno curvo cada tramo del arco ya es un paño.
@@ -329,8 +351,7 @@ function paintTier(T, at, vis, sunlit, sun, ppm) {
       const mx = (pts[i] + pts[j]) / 2, my = (pts[i + 1] + pts[j + 1]) / 2;
       paintDecal(T, i, OFF(mx, my, T.z0), OFF(mx, my, T.z1), lit);
     }
-    for (const op of T.openings || []) {
-      if (op.edge != null && op.edge * 2 !== i) continue;
+    for (const op of openings) {
       // `rim`: [tinta, metros] — el marco que rodea el vano (el cerco blanco de un óculo ciego), el mismo
       // contorno crecido, pintado antes
       if (op.rim) { ctx.fillStyle = shade(ink(op.rim[0]), lit); ctx.beginPath(); openingPath(T, i, op, lenM, op.rim[1]); ctx.fill(); }
@@ -338,8 +359,10 @@ function paintTier(T, at, vis, sunlit, sun, ppm) {
       if (op.frames) for (const fr of [...op.frames].sort((a, b) => b[1] - a[1])) {
         ctx.fillStyle = shade(ink(fr[0]), lit); ctx.beginPath(); openingPath(T, i, op, lenM, fr[1]); ctx.fill();
       }
-      ctx.fillStyle = shade(ink(op.ink), lit);
-      ctx.beginPath(); openingPath(T, i, op, lenM, 0); ctx.fill();
+      if (!T.hollow || !op.through) {
+        ctx.fillStyle = shade(ink(op.ink), lit);
+        ctx.beginPath(); openingPath(T, i, op, lenM, 0); ctx.fill();
+      }
       // `cornice`: la moldura que vuela sobre el dintel
       const Cn = op.cornice;
       if (Cn && lenM > 0) {
@@ -347,7 +370,33 @@ function paintTier(T, at, vis, sunlit, sun, ppm) {
         ctx.fillStyle = shade(ink(Cn.ink), lit); ctx.beginPath(); wallQuad(T, i, op.f[0] - g, op.f[1] + g, za, za + (Cn.hM ?? 0.2)); ctx.fill();
       }
     }
+    if (through?.length) {
+      ctx.restore();
+      for (const op of through) paintOpenGate(T, i, op, lenM, lit, ppm);
+    }
   }
+}
+
+function paintTier(T, at, vis, sunlit, sun, ppm, paintInterior = null) {
+  if (T.facet) { paintFacet(T, at, sun); return; }
+  if (T.sculpt) { paintSculpt(T, sun); return; }
+  if (T.round) { paintRoundTier(T, at, sun); return; }
+  const o1 = at(T.z1), pts = T.pts, n = pts.length;
+  if (T.hollow && vis.length) {
+    const openings = new Path2D();
+    for (const i of vis) {
+      const lenM = edgeLength(pts, i) / ppm;
+      for (const op of T.openings || []) if (op.through && onWall(op, i)) openingPath(T, i, op, lenM, 0, openings);
+    }
+    // El piso y las caras del fondo se ven por los vanos del frente.
+    ctx.save(); ctx.clip(openings);
+    ctx.fillStyle = ink(T.wall); ctx.fill(capPath(T, T.z0));
+    const far = Array.from({ length: n / 2 }, (_, k) => k * 2).filter((i) => !vis.includes(i));
+    paintWalls(T, far, sunlit, ppm);
+    paintInterior?.();
+    ctx.restore();
+  }
+  paintWalls(T, vis, sunlit, ppm);
   // ---- la tapa
   const cap = capPath(T, T.z1);
   ctx.fillStyle = ink(T.cap); ctx.fill(cap);
@@ -685,6 +734,20 @@ function nearOrder(S, cam) {
     .map((e) => e[0]);
 }
 
+const hollowInteriors = new WeakMap();
+
+function interiorTiers(S, shell) {
+  if (hollowInteriors.has(shell)) return hollowInteriors.get(shell);
+  const outline = flatPath(shell.pts, true);
+  // Prueba en el sistema del mundo: las huellas todavía no están proyectadas.
+  ctx.save(); ctx.resetTransform();
+  const inside = S.tiers.filter((T) => T !== shell && T.z0 >= shell.z0 && T.z1 <= shell.z1 &&
+    T.pts.every((x, i) => i % 2 || ctx.isPointInPath(outline, x, T.pts[i + 1])));
+  ctx.restore();
+  hollowInteriors.set(shell, inside);
+  return inside;
+}
+
 function paintStructure(S, ppm, pill = null) {
   // UN GRUPO DE CUERPOS PEGADOS SE INCLINA JUNTO: quien lo arma le pone a cada uno el MISMO vector
   // por metro (`leanPerM`), así la pared que comparten dos vecinos sube a la par y ninguno le monta
@@ -699,13 +762,14 @@ function paintStructure(S, ppm, pill = null) {
     OFF = (x, y, z) => { const k = z / H * sq; return [(x - cam.x) * k, (y - cam.y) * k]; };
   } else OFF = (x, y, z) => { const k = z / S.zMax; return [ro.dx * k, ro.dy * k]; };
   const sun = sunShadow(S.zMax);
-  for (const T of S.sortNear ? nearOrder(S, cam) : S.tiers) {
-    if (T.shadowOnly) continue;          // sólo existe para tirar la sombra (`paintShadow`)
-    if (T.only3d) continue;              // la panza de un piso que vuela: desde arriba no se ve (`three/bodies.js`)
+  const shell = S.tiers.find((T) => T.hollow);
+  const interior = shell ? interiorTiers(S, shell) : [];
+  const paintPart = (T, paintInside) => {
+    if (T.shadowOnly || T.only3d) return;
     let z0 = null;
     if (T.roll) {                        // la cortina: su borde de abajo baja desde la caja con el atardecer
       const c = rolledDown();
-      if (c <= 0.002) continue;
+      if (c <= 0.002) return;
       z0 = T.z0; T.z0 = T.z1 - (T.z1 - z0) * c;
     }
     // lo que se corre por el CENTRO del bloque (la cúpula, la celosía, las manchas de la tapa)
@@ -717,11 +781,17 @@ function paintStructure(S, ppm, pill = null) {
     // salían escalonados, como cajas apiladas—. La pared que da a otro cuerpo igual o más alto no se pinta
     if (T.hideEdges) vis = vis.filter((i) => !T.hideEdges.includes(i / 2));
     const sunlit = new Set(facingEdges(T.pts, sun.dx, sun.dy));
-    paintTier(T, at, vis, sunlit, sun, ppm);
+    paintTier(T, at, vis, sunlit, sun, ppm, paintInside);
     if (z0 != null) T.z0 = z0;
+  };
+  for (const T of S.sortNear ? nearOrder(S, cam) : S.tiers) {
+    if (!interior.includes(T)) paintPart(T, T === shell ? () => interior.forEach((piece) => paintPart(piece)) : null);
   }
   const top = OFF(S.x, S.y, S.zMax);
-  if (S.label) label(S.x + top[0], S.y0 + top[1] - 9, S.label, M.label.fg, M.label.bg, 9);
+  if (S.label) {
+    const labelY = S.y0 + (shell ? Math.min(0, top[1]) : top[1]) - 9;
+    label(S.x + top[0], labelY, S.label, M.label.fg, M.label.bg, 9);
+  }
   if (pill) label(S.x + top[0], S.y0 + top[1] - (pill.size || 10), pill.text, pill.fg, pill.bg, pill.size || 10);
 }
 

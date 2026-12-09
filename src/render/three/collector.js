@@ -40,6 +40,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
   group.name = "recolector";
   const statics = new Map();      // clave → { mesh, sig, seen, extra }
   const candidates = new Map();   // clave → { sig, frame } (un aparejo visto una vez, esperando la segunda)
+  const rigVeils = new Map();
   const bodies = new WeakMap();   // cuerpo → { mesh, depth, key }
   const seenBodies = new Set();
   const keyCount = new Map();
@@ -75,6 +76,34 @@ export function createCollector(materials, { dropAt = null } = {}) {
   const dispose = (mesh) => { group.remove(mesh); mesh.geometry.dispose(); };
   const freeze = (mesh) => { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.castShadow = mesh.receiveShadow = true; return mesh; };
 
+  // Primero profundidad, después el color translúcido de la cara más cercana.
+  function addVeilDepth(mesh) {
+    const depth = freeze(new Mesh(mesh.geometry, materials.veiledDepth));
+    depth.castShadow = false;
+    depth.frustumCulled = mesh.frustumCulled;
+    depth.renderOrder = 1;
+    mesh.renderOrder = 2;
+    group.add(depth);
+    return depth;
+  }
+
+  function collectVeil({ id, alpha }, faces) {
+    if (!faces.positions.length) return;
+    let entry = rigVeils.get(id);
+    if (!entry) {
+      const mesh = freeze(new Mesh(new BufferGeometry(), materials.veiled.clone()));
+      mesh.name = `velo:${id}`;
+      mesh.frustumCulled = false;
+      entry = { mesh, depth: addVeilDepth(mesh), frame: 0 };
+      rigVeils.set(id, entry);
+      group.add(mesh);
+    }
+    entry.mesh.material.opacity = alpha;
+    if (entry.frame !== frame) entry.faces = new Faces();
+    entry.frame = frame;
+    append(entry.faces, faces);
+  }
+
   // una pieza quieta o que se mueve: decide si va a malla propia o al búfer dinámico
   function commit(key, faces, { stable = false } = {}) {
     if (!faces.positions.length) return;
@@ -97,13 +126,19 @@ export function createCollector(materials, { dropAt = null } = {}) {
   }
 
   const sink = {
-    rig(x, y, rot, rigPpm, mode, shade, topM, { roll = 0 } = {}) {
+    rig(x, y, rot, rigPpm, mode, shade, topM, { roll = 0, veil = null } = {}) {
       if (mode !== "cam") return nullRig(x, y, rot, rigPpm);
       const faces = new Faces();
       const key = keyOf(`r${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(rot * 500)}`);
-      const job = { key, faces, done: false };
-      pending.push(job);
-      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), () => { if (!job.done) { job.done = true; commit(key, faces); } }, { roll });
+      let done = false;
+      const flush = () => {
+        if (done) return;
+        done = true;
+        if (veil) collectVeil(veil, faces);
+        else commit(key, faces);
+      };
+      pending.push(flush);
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll });
     },
     body(S, vars, veil) {
       if (!S || !S.tiers) return;
@@ -117,13 +152,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
         addBody(faces, S, municipal, vars);
         if (!faces.positions.length) { bodies.set(S, { kind: want, vars, mesh: new Mesh(), depth: null, seen: frame }); return; }
         const mesh = freeze(faces.mesh(veil ? materials.veiled : materials.structures));
-        let depth = null;
-        if (veil) {
-          // el velo: primero la profundidad, después el color traslúcido (sólo la cara más cercana)
-          depth = freeze(new Mesh(mesh.geometry, materials.veiledDepth));
-          depth.renderOrder = 1; mesh.renderOrder = 2;
-          group.add(depth);
-        }
+        const depth = veil ? addVeilDepth(mesh) : null;
         group.add(mesh);
         it = { kind: want, vars, mesh, depth, seen: frame };
         bodies.set(S, it);
@@ -138,8 +167,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
     },
     /** Lo que se entregue hasta el próximo `mark(null)` es del jugador. */
     mark(t) {
-      if (t === "player") for (const job of pending) if (!job.done) { job.done = true; commit(job.key, job.faces); }
-      if (t === null && tag === "player") for (const job of pending) if (!job.done) { job.done = true; commit(job.key, job.faces); }
+      if (t === "player" || (t === null && tag === "player")) for (const flush of pending) flush();
       tag = t;
     },
     /** El remolino de giro (`systemShapes.js → turnWindArcs`): cada arco, una cinta horizontal a la altura del cubo
@@ -191,7 +219,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
   };
   function end() {
     // un aparejo que el pintor no vació con `flush()` se entrega igual
-    for (const job of pending) if (!job.done) { job.done = true; commit(job.key, job.faces); }
+    for (const flush of pending) flush();
     pending.length = 0;
     for (const [key, it] of statics) {
       if (it.seen === frame) continue;
@@ -216,6 +244,19 @@ export function createCollector(materials, { dropAt = null } = {}) {
     upload(dynMesh, dyn);
     upload(playerMesh, playerFaces);
     upload(fxMesh, fxFaces);
+    for (const [id, entry] of rigVeils) {
+      const active = entry.frame === frame;
+      entry.mesh.visible = entry.depth.visible = active;
+      if (active) {
+        upload(entry.mesh, entry.faces);
+        entry.depth.geometry = entry.mesh.geometry;
+      } else if (frame - entry.frame > KEEP_FRAMES) {
+        group.remove(entry.depth);
+        dispose(entry.mesh);
+        entry.mesh.material.dispose();
+        rigVeils.delete(id);
+      }
+    }
     stats.statics = statics.size;
     stats.bodies = liveBodies.size;
     stats.dynamicTris = dyn.positions.length / 9;

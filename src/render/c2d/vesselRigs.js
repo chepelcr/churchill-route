@@ -11,6 +11,7 @@
 // EL CASCO DE UNA PANGA, UN YATE O EL BARCO DEL PUERTO no tiene receta de cajas: su arte se levanta
 // a la altura de su borda y `paintHullSides` pinta su costado —la franja de flotación y la obra
 // muerta— repitiendo su contorno del agua a la borda, como la silueta de un carro.
+import { ferryCanopyBounds } from "../ferryVeil.js";
 import { state } from "../../game/state.js";
 import { hash01, lastT, mixColor } from "./gfx.js";
 import { paintDancer } from "./people3d.js";
@@ -20,7 +21,7 @@ import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
  * El ferry. `R` es el aparejo en el marco del barco (u a lo largo, v de banda a banda, metros);
  * `L`/`B` su semieslora y semimanga, `M` el modelo del registro.
  */
-export function ferryForm(R, { L, B, M }) {
+export function ferryForm(R, { L, B, M }, canopy = R) {
   const I = M.inks, d = M.deckM, fb = M.freeboardM;
   // el casco: la franja magenta y la obra muerta blanca, con la cubierta de carros arriba
   R.at(M.boottopM, () => R.box(0, 0, 0, M.boottopM, 2 * L, 2 * B, I.boottop));
@@ -57,7 +58,7 @@ export function ferryForm(R, { L, B, M }) {
     for (const e of [-1, 1]) R.box(e * (bl / 2 + 0.05), bv, zb - 0.35, zb, 0.1, bw, I.stripe);
   });
   R.at(zb + M.mastM, () => { R.line([[0, bv, zb], [0, bv, zb + M.mastM]], 0.18, I.mast); R.dot([0, bv, zb + M.mastM], 0.3, I.mast); });
-  if (M.upper) upperDeck(R, { L, B, M, sv0, zt });
+  if (M.upper) upperDeck(R, canopy, { L, B, M, zt });
   // las rampas: el pórtico rosado en cada punta y la plancha que baja al muelle
   for (const e of [-1, 1]) {
     R.at(d - 0.05, () => R.box(e * (L + M.rampM / 2), 0, d - 0.25, d - 0.05, M.rampM, 2 * B * M.rampK, { top: I.deck, side: I.ramp }));
@@ -69,12 +70,13 @@ export function ferryForm(R, { L, B, M }) {
 /**
  * LA CUBIERTA DE PASAJEROS: la losa sobre la cubierta de carros, a la altura del techo de la
  * superestructura, entre los dos pórticos; sus postes rosados a lo largo de la borda, la baranda
- * blanca alrededor y la gente bailando encima. Todo lo que va de la losa para arriba usa alturas
- * `> zt + 0.02`, que es lo que `drawFerry` desvanece cuando el jugador va abajo.
+ * blanca alrededor y la gente bailando encima. Los postes se quedan en el aparejo del casco.
+ * La losa, la baranda y los pasajeros también se pueden entregar al velo por separado.
  */
-function upperDeck(R, { L, B, M, sv0, zt }) {
-  const U = M.upper, I = U.inks, Lu = L * U.lenK, d = M.deckM, zs = zt - U.slabM;
-  const v0 = -B, v1 = sv0, vm = (v0 + v1) / 2, wv = v1 - v0;
+function upperDeck(R, canopy, { L, B, M, zt }) {
+  const U = M.upper, I = U.inks, d = M.deckM, zs = zt - U.slabM;
+  const { halfLength: Lu, v0, v1 } = ferryCanopyBounds(L, B, M);
+  const vm = (v0 + v1) / 2, wv = v1 - v0;
   // los postes, bajo la losa: en la borda libre y en las dos puntas de la losa
   const posts = Math.max(1, Math.round(2 * Lu / U.postEveryM));
   R.at(zs - 0.01, () => {
@@ -83,12 +85,12 @@ function upperDeck(R, { L, B, M, sv0, zt }) {
       R.box(u, v0 + 0.4, d, zs, U.postM, U.postM, I.post);
     }
   });
-  R.at(zt + 0.03, () => R.box(0, vm, zs, zt, 2 * Lu, wv, { top: I.slab, side: I.slabSide }));
+  canopy.at(zt + 0.03, () => canopy.box(0, vm, zs, zt, 2 * Lu, wv, { top: I.slab, side: I.slabSide }));
   // la baranda: por la borda libre, por las dos puntas y por el lado del puente
-  R.at(zt + U.railM, () => {
+  canopy.at(zt + U.railM, () => {
     const h0 = zt, h1 = zt + U.railM, w = U.railWM;
-    R.box(0, v0 + w / 2, h0, h1, 2 * Lu, w, I.rail);
-    for (const e of [-1, 1]) R.box(e * (Lu - w / 2), vm, h0, h1, w, wv, I.rail);
+    canopy.box(0, v0 + w / 2, h0, h1, 2 * Lu, w, I.rail);
+    for (const e of [-1, 1]) canopy.box(e * (Lu - w / 2), vm, h0, h1, w, wv, I.rail);
   });
   // la gente: dispersa por la losa, quieta en su lugar (un hash por índice) y brincando al compás
   const D = U.dancers, t = lastT / 1000;
@@ -96,7 +98,7 @@ function upperDeck(R, { L, B, M, sv0, zt }) {
     const u = (-Lu + 1.8) + (2 * Lu - 3.6) * hash01(i * 7.31 + 0.5);
     const v = (v0 + 1.6) + (wv - 3.0) * hash01(i * 3.17 + 2.1);
     const ph = hash01(i * 5.9) * 6.283, hue = hash01(i * 1.7 + 0.3) * 360;
-    paintDancer(R, u, v, zt, { t, ph, hue, scale: D.scale, jumpM: D.jumpM, rate: D.rate, shirt: D.shirt, ang: ph });
+    paintDancer(canopy, u, v, zt, { t, ph, hue, scale: D.scale, jumpM: D.jumpM, rate: D.rate, shirt: D.shirt, ang: ph });
   }
 }
 

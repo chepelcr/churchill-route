@@ -26,6 +26,7 @@ import {
 } from "./canvas2d.js";
 import { beginCameraFrame } from "./camera.js";
 import { updateTunnelVeil } from "./tunnelVeil.js";
+import { updateFerryVeils } from "./ferryVeil.js";
 import { gamePose, setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
 import { state } from "../game/state.js";
 
@@ -119,6 +120,7 @@ export function render(tSeconds) {
   // el velo de la Municipalidad, UNA vez por cuadro y antes de los dos pintores: lo leen el lienzo y la cámara
   // de grabación, y con la grabación encima el lienzo ni se pinta
   updateTunnelVeil(tSeconds);
+  updateFerryVeils(tSeconds);
   let opacity = 1, screenOnly = false;
   // EL DIRECTOR DE CÁMARAS, si hay un modo activo (o un paso en curso): manda la pose y cuánto se desvanece
   // el lienzo. Sin modo, la cámara de grabación de siempre (`setCaptureView`)

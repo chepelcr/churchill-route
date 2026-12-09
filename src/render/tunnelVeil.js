@@ -21,6 +21,7 @@ import { state } from "../game/state.js";
 import { tunnelBounds, tunnelSpec } from "../game/municipalTunnel.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { buildBody, lotBodyPose } from "./c2d/bodyGeometry.js";
+import { coverTarget, createCoverVeil, vehicleCoverDepth } from "./coverVeil.js";
 
 const V = MATERIALS.tunnelVeil;
 const ppm = W.PX_PER_M;
@@ -129,36 +130,25 @@ export function coverDepthM(x, y) {
   return v > 0 ? Math.max(0, v - 0.5) * FIELD_M : 0;
 }
 
-const smooth = (k) => k * k * (3 - 2 * k);
-
 /** El blanco del cuadro: cuánto del carro está bajo el edificio, de 0 a 1, en `rampM` metros. */
 export function veilTarget(p = state.p, veh = state.veh) {
   if (!state.inMunicipalTunnel || !p) return 0;
   const { x0, y0, x1, y1 } = tunnelBounds;
   if (p.x < x0 || p.x > x1 || p.y < y0 || p.y > y1) return 0;
-  // la trompa, el medio y la cola: entra con la trompa y no suelta hasta que sale la cola
-  const half = (veh?.w || 20) / 2, cx = Math.cos(p.a || 0) * half, cy = Math.sin(p.a || 0) * half;
-  const depth = Math.max(coverDepthM(p.x + cx, p.y + cy), coverDepthM(p.x, p.y), coverDepthM(p.x - cx, p.y - cy));
-  return smooth(Math.min(1, depth / V.rampM));
+  return coverTarget(vehicleCoverDepth(p, veh, coverDepthM), V.rampM);
 }
 
-let level = 0, lastTime = null;
+const veil = createCoverVeil(V.fadeS, V.alpha);
 
 /** Un paso del velo: lo llama el compositor una vez por cuadro, en segundos del reloj del render. */
 export function updateTunnelVeil(tSeconds) {
-  const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.1, tSeconds - lastTime));
-  lastTime = tSeconds;
-  const target = veilTarget();
-  const step = dt / V.fadeS;
-  level = target > level ? Math.min(target, level + step) : Math.max(target, level - step);
-  if (typeof window !== "undefined" && window.__veilProbe) window.__veilProbe({ level, target, alpha: veilAlpha() });
+  const target = veilTarget(), level = veil.update(tSeconds, target);
+  if (typeof window !== "undefined" && window.__veilProbe) window.__veilProbe({ level, target, alpha: veil.alpha() });
   return level;
 }
 
-/** 0 con el edificio macizo, 1 con el velo entero (lineal en el tiempo). */
-export const veilLevel = () => level;
-/** El alfa con que se compone el edificio: 1 macizo, `alpha` con el velo entero, por su curva suave. */
-export const veilAlpha = () => 1 - smooth(level) * (1 - V.alpha);
+export const veilLevel = veil.level;
+export const veilAlpha = veil.alpha;
 /** Las plantas con piso del edificio (en px de mundo, mismo giro todas): ahí se ve el túnel por el velo. */
 export const veilGround = () => veilShape()?.ground || [];
 /** La receta y dónde se para (para quien pinta lo de adentro). */

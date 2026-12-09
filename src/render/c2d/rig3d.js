@@ -31,11 +31,11 @@ const TAU = Math.PI * 2;
  * `shade`: { side, litK, darkK, bottomK, shadow } — las mezclas de las caras, del registro.
  * `topM`: lo más alto del juego; el tope de perspectiva se reparte sobre esa altura.
  */
-export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK = 1, roll = 0 } = {}) {
+export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK = 1, roll = 0, veil = null } = {}) {
   // CON EL SUMIDERO 3D PUESTO (`sink3d.js`) el aparejo no pinta: arma la pieza en metros para three.js, con la
   // MISMA receta (`form(R)`), y su sombra la tira la luz de la escena — en "sun"/"sil" devuelve uno vacío
   const SK = sink3d();
-  if (SK) return SK.rig(x, y, rot, ppm, mode, shade, topM, { leanK, roll });
+  if (SK) return SK.rig(x, y, rot, ppm, mode, shade, topM, { leanK, roll, veil });
   const c = Math.cos(rot), s = Math.sin(rot);
   // EL TOPE DE LA PERSPECTIVA SE APLICA AL JUEGO ENTERO, NO A CADA PUNTO. Recortado punto por punto
   // (como un edificio, que es UNA altura), todo lo que pasa de cierta altura cae al mismo corrimiento

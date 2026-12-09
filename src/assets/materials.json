@@ -442,7 +442,7 @@
         "bridgeM": [6.0, 3.4, 2.4], "bridgeAtK": 0.45, "mastM": 3.2,
         "rampM": 3.0, "rampK": 0.78, "gantryM": 5.4, "splitM": 1.05, "shadowAlpha": 0.75,
         "upper": {
-          "_note": "LA CUBIERTA DE PASAJEROS, el segundo nivel: una losa a la altura del techo de la superestructura (`superTopM`) que cubre la cubierta de carros entre los dos pórticos (`lenK` de la eslora), sobre postes cada `postEveryM` a lo largo de la borda, con su baranda (`railM`) y la gente BAILANDO encima. Cuando el jugador va a bordo, todo lo que está de la losa para arriba se pinta a `fadeK` para que su carro se vea debajo.",
+          "_note": "LA CUBIERTA DE PASAJEROS, el segundo nivel: una losa a la altura del techo de la superestructura (`superTopM`) que cubre la cubierta de carros entre los dos pórticos (`lenK` de la eslora), sobre postes cada `postEveryM` a lo largo de la borda, con su baranda (`railM`) y la gente BAILANDO encima. Cuando el carro entra bajo la losa, la cubierta de pasajeros usa la transición del velo municipal y llega a `fadeK` de opacidad.",
           "lenK": 0.74, "slabM": 0.3, "postEveryM": 7.0, "postM": 0.35, "railM": 1.0, "railWM": 0.12, "fadeK": 0.32,
           "dancers": { "count": 12, "scale": 0.8, "jumpM": 0.4, "rate": 2.4, "shirt": [78, 56] },
           "inks": { "slab": "#e6e1d6", "slabSide": "#f7f7f4", "rail": "#f7f7f4", "post": "#e0338a" }
@@ -2204,7 +2204,7 @@
       "maxAlpha": 0.3,
       "maxElevDeg": 38
     },
-    "_detail3d": "LO QUE EL LIENZO NO DIBUJA Y LA VISTA 3D SÍ (`three/bodies.js`): cuánto sale de la pared un marco de vano y el cerco de un vano (`rim`), el grueso de un barrote de reja, de un poste y del pasamanos de una baranda, de un tirante de la celosía del Palacio, el grueso de la pared de un cuerpo hueco (`hollow`, la torre del tanque) y en cuántos anillos se cierra una cúpula. METROS.",
+    "_detail3d": "DETALLES DE LOS CUERPOS en Canvas y Three.js: cuánto sale de la pared un marco de vano y el cerco de un vano (`rim`), el grueso de un barrote de reja, de un poste y del pasamanos de una baranda, de un tirante de la celosía del Palacio, el grueso de la pared de un cuerpo hueco (`hollow`, la torre del tanque) y en cuántos anillos se cierra una cúpula. METROS.",
     "detail3d": {
       "rimDepthM": 0.04,
       "frameDepthM": 0.06,

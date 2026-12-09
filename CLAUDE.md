@@ -173,7 +173,7 @@ Vite + pnpm project. Node 20+; get pnpm via `corepack` (or `~/.local/bin/pnpm`).
 pnpm install
 pnpm dev            # HMR dev server (falls back off :8734 if taken)
 ./reboot-server.sh  # …o esto: lo relevanta y DEJA EL LOG EN EL REPO
-pnpm build          # -> dist/ (static; GitHub Pages publishes this)
+pnpm build          # -> dist/ (static deployment artifact)
 pnpm preview        # serve the production build
 pnpm inventory      # regenerate inventory.json
 pnpm vocabulary     # regenerate src/domain|assets/vocabulary.generated.* from the enums
@@ -217,16 +217,26 @@ Tres cosas que hace y que no son cosméticas:
 Y espera a que el puerto RESPONDA en vez de dormir un rato fijo: en frío Vite
 tarda más, y un `sleep` a ojo declara éxito antes de tiempo.
 
-Deploy: push to `main` **or `world-2d`** → `.github/workflows/deploy.yml` builds
-with pnpm and publishes `dist/` to GitHub Pages (https://churchill.jcampos.dev,
-`CNAME`). **EL MISMO FLUJO ACTUALIZA EL APK**: después del build hace
+### Deployment
+
+**AWS Amplify Gen 3 is the primary hosting platform.** The app is
+`churchill-route` in `us-east-1` and its build settings live in `amplify.jsonc`.
+`.github/workflows/deploy.yml` builds with pnpm and publishes by branch:
+
+- `main` deploys to Amplify production at [churchill.jcampos.dev](https://churchill.jcampos.dev/).
+- `development` deploys to GitHub Pages at [dev.churchill.jcampos.dev](https://dev.churchill.jcampos.dev/).
+
+GitHub Actions assumes the production deploy role via OIDC using the
+`AMPLIFY_PRODUCTION_ROLE_ARN` repository variable.
+
+**EL MISMO FLUJO ACTUALIZA EL APK**. Después del build hace
 `npx cap sync android` + `./gradlew assembleRelease`, firmado con el keystore de
 los secretos `ANDROID_KEYSTORE_B64`/`ANDROID_KEYSTORE_PASS`, con
 `versionCode` = número de corrida, y lo publica con el sitio en
 **`/churchill.apk`**. O sea que un push a esas ramas ES una versión nueva del APK:
 no hace falta armarlo a mano para probar en el teléfono. (Sin esos secretos el
 paso se salta con un warning.) Ojo con `concurrency: cancel-in-progress`: un
-segundo push mientras corre el primero CANCELA el despliegue anterior.
+segundo push a la misma rama cancela el despliegue anterior.
 
 ## Android APK (Capacitor)
 
@@ -248,7 +258,7 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 ```
 
 Build loop (local — **CI ya publica el APK firmado en `/churchill.apk`** con
-cada push a `main`/`world-2d`, ver «Deploy» arriba; esto es para depurar):
+cada push a `main` o `development`, ver «Deployment» arriba; esto es para depurar):
 
 ```
 pnpm build && npx cap sync android
@@ -312,8 +322,8 @@ renderer (the "view") lives behind a seam so backends can be swapped.
   caches its `_box`). `W.CENTRO` already did this per place and per structure. **THE 2.5D IS CANVAS'S OWN
   AND IT IS STILL THE DEFAULT** — the two earlier three.js views (tags `3d-attempt-2026-08-26`,
   `3d-attempt-2026-09-29`) were retired on 2026-11-17. **The 3D that came back (2026-12-05) does not repaint
-  anything: it RE-USES these painters** through the 3D sink (see «EL MUNDO EN 3D» below), as an opt-in view of
-  the game (`?render=3d`) and as the recording camera (`?capture3d`). What gives the world volume in 2D
+  anything: it RE-USES these painters** through the 3D sink (see «EL MUNDO EN 3D» below), as the default view of
+  the game and as the recording camera (`?capture3d`). What gives the world volume in 2D
   is the Canvas pinhole of `c2d/depth.js`, and everything that stands up is
   built on it:
   * **`c2d/rig3d.js` — el aparejo**: points `(u, v, h)` in METRES in a thing's
@@ -2141,7 +2151,8 @@ antes de estar debajo. Ahora:
   vuelo (puntos con tiempo, alturas sobre el suelo, a qué mirar, `pitchMinDeg` por tramo) dando las mismas
   consignas que una persona con palancas. Si una toma no se siente bien se corrige el plan o la perilla, no la toma.
   El reel del Parque Mora y Cañas (Churchill Tráiler) es su primer vuelo.
-* **LA VISTA 3D DEL JUEGO** (`?render=3d` o `churchill_render = "3d"`, por defecto sigue el 2D): la escena vista con
+* **LA VISTA 3D DEL JUEGO** se activa por defecto. Ajustes guarda la preferencia en `churchill_render`.
+  `?render=2d` y `?render=3d` permiten abrir una vista concreta. La escena se ve con
   `gamePose`, sin niebla, y el lienzo ENCIMA y transparente con lo que es de la pantalla
   (`canvas2d.render { screenOnly }`). El tacto y la física no se enteran porque el suelo registra. Sin WebGL2, el
   juego de siempre. **Falta para volverla el modo por defecto**: medirla en un teléfono, los rótulos (píldoras,

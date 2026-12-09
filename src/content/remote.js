@@ -17,7 +17,6 @@
 // long-term plan: ALL NPCs come from the server). `line` ≤ 26 chars (delivery
 // float truncates). Offline behavior: last good copy from localStorage, else
 // the checked-in default — the game must always work with no network.
-import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import { WORLD2D as W } from "../world2d/index.js";
 import DEFAULT_CONTENT from "./default.json";
 import SERVICES from "./services.json" with { type: "json" };
@@ -45,7 +44,8 @@ function saveCache(body) {
 }
 
 async function fetchContent() {
-  if (Capacitor.isNativePlatform()) {
+  if (globalThis.Capacitor?.isNativePlatform?.()) {
+    const { CapacitorHttp } = await import("@capacitor/core");
     const res = await CapacitorHttp.get({
       url: SERVICES.content.url,
       responseType: "json",

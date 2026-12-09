@@ -42,8 +42,9 @@ pnpm world:build    # rebuild src/world2d/ from docs/map.osm (deterministic)
 python3 tools/world_snapshot.py verify   # emitted world unchanged?
 ```
 
-Deploy: push to `main` → `.github/workflows/deploy.yml` builds with pnpm and
-publishes `dist/` to GitHub Pages (https://churchill.jcampos.dev, `CNAME`).
+Deploy: `.github/workflows/deploy.yml` builds with pnpm and publishes `main`
+to Amplify (https://churchill.jcampos.dev) and `development` to GitHub Pages
+(https://dev.churchill.jcampos.dev).
 
 ## Android APK (Capacitor)
 
@@ -108,8 +109,8 @@ renderer (the "view") lives behind a seam so backends can be swapped.
   justice; its owner registry is currently empty, so Canvas still paints them.
   Escape hatch: `?canvas` or
   `localStorage.churchill_renderer = "canvas"` disables the Pixi layer.
-  `?render=3d` lazy-loads the opt-in `src/render/three/` layer; normal 2-D must
-  download none of Three.
+  The default 3D renderer lazy-loads `src/render/three/`. Settings stores the
+  player's 2D or 3D preference. `?render=2d` loads the game without Three.
 - `src/ui/` — React: `App.jsx` (screen state machine), `screens/*`
   (Title, StageSelect, HUD, Pause, Results, StageBrief), `TouchControls.jsx`,
   `GameTweaks.jsx`, `tweaks/TweaksPanel.jsx` (reusable dev panel + host bridge).

@@ -48,16 +48,24 @@ let renderPixi = null;
 // altura del pinhole del lienzo, la apertura que encuadra el mismo suelo—, así que el suelo cae en el mismo
 // píxel, el tacto y la física no se enteran, y lo alto se levanta como siempre pero con luz y sombra de
 // verdad. El lienzo queda ENCIMA y transparente, con lo que es de la pantalla. Sin WebGL2, el juego de siempre.
-export const world3dRequested = (() => {
+export let world3dRequested = (() => {
   try {
-    const q = new URLSearchParams(window.location.search).get("render");
-    if (q) return q === "3d";
-    return localStorage.getItem("churchill_render") === "3d";
-  } catch { return false; }
+    const query = new URLSearchParams(window.location.search);
+    const mode = query.get("render");
+    if (mode === "3d" || mode === "2d") return mode === "3d";
+    if (query.has("canvas") || query.has("pixi")) return false;
+    return localStorage.getItem("churchill_render") !== "2d";
+  } catch { return true; }
 })();
-/** Guarda la preferencia del mundo 3D (se aplica al recargar). */
+/** Aplica la preferencia del mundo 3D y la guarda para la próxima visita. */
 export function setWorld3d(on) {
+  world3dRequested = on;
   try { localStorage.setItem("churchill_render", on ? "3d" : "2d"); } catch { /* modo privado */ }
+  const url = new URL(window.location.href);
+  for (const key of ["render", "canvas", "pixi"]) url.searchParams.delete(key);
+  if (url.href !== window.location.href) {
+    try { window.history.replaceState(window.history.state, "", url); } catch { /* contexto restringido */ }
+  }
 }
 let canvas = null, perspective = null, pendingPerspective = null;
 let captureView = null, visibleView = null, fade = 0, lastTime = null;
@@ -154,6 +162,8 @@ export function render(tSeconds) {
       lastTime = tSeconds;
       screenOnly = perspective.draw(camera, 1, dt, { ...gamePose(camera), world: true }, tSeconds);
     }
+  } else if (!directed && !captureView && fade === 0) {
+    perspective?.hide();
   }
   if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true } : null);
   if (renderPixi && opacity === 1) renderPixi(tSeconds, camera);

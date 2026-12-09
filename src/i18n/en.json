@@ -199,6 +199,7 @@
   "settings.title": "SETTINGS",
   "settings.tutorial": "Replay the tutorial",
   "settings.volume": "Master volume",
+  "settings.world3d": "3D graphics",
   "settings.zoom": "Camera zoom",
   "settings.resolution": "Resolution",
   "settings.resolution.desc": "Lower = smoother on phones",

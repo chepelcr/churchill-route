@@ -23,6 +23,7 @@ import unittest
 
 from churchill.world.config import ROOT
 from churchill.world.content import CENTRO_DEF
+from churchill.world.util.geometry import point_in_poly, point_polyline_dist
 
 REG = os.path.join(ROOT, "content", "world", "centro.json")
 MATERIALS = os.path.join(ROOT, "src", "assets", "materials.json")
@@ -361,6 +362,45 @@ class CentroEmittedWorldTests(unittest.TestCase):
                     seen.add(self.cls_at(x0 + ux * s, y0 + uy * s))
                     s += cell / 2
                 self.assertLessEqual(seen, {ROAD, BOULEVARD}, f"{place['id']}/{mo['id']}: hay pared entre la calle y el piso")
+
+    def test_palace_paving_reaches_the_sidewalk_without_moving_the_fence(self):
+        mora = self.place("mora")
+        floor = next(shape for shape in mora["paved"] if shape["id"] == "palacio")
+        fence = next(shape for shape in mora["fences"] if shape["id"] == "palacio")
+        self.assertEqual(floor["pts"], fence["pts"][:-2])
+        src = next(place for place in self.doc["places"] if place["id"] == "mora")
+        lat, lon = src["originLL"]
+        geo = self.meta["geo"]
+        ox, oy = geo["ax"] * lon + geo["bx"], geo["ay"] * lat + geo["by"]
+        ppm, ang = self.meta["pxPerMeter"], math.radians(src["axisDeg"])
+        painted = list(zip(floor["paintPts"][::2], floor["paintPts"][1::2]))
+        stamped = list(zip(floor["pts"][::2], floor["pts"][1::2]))
+        for u, v in [(47, -91.4), (60.6, -72), (56, -51.7)]:
+            p = (ox + ppm * (u * math.cos(ang) - v * math.sin(ang)),
+                 oy + ppm * (u * math.sin(ang) + v * math.cos(ang)))
+            with self.subTest(local=(u, v)):
+                self.assertTrue(point_in_poly(p, painted))
+                self.assertFalse(point_in_poly(p, stamped))
+
+    def test_palace_bay_mouth_overlaps_the_actual_asphalt_along_the_curve(self):
+        bay = next(shape for shape in self.place("mora")["bays"] if shape["id"] == "parqueo_palacio")
+        points = list(zip(bay["bay"][::2], bay["bay"][1::2]))
+        mouth = points[:-2]
+        self.assertEqual([mouth[0], mouth[-1]], [tuple(bay["cano"][:2]), tuple(bay["cano"][-2:])])
+        self.assertGreater(len(mouth), 2)
+        x, y = mouth[0]
+        tile_px = self.meta["tilePx"]
+        key = f"{int(x // tile_px)}_{int(y // tile_px)}"
+        with open(os.path.join(WORLD, "tiles", key + ".json"), encoding="utf-8") as source:
+            tile = json.load(source)
+        roads = [(road["w"] / 2, list(zip(road["pts"][::2], road["pts"][1::2])))
+                 for road in tile["roads"] if road.get("name") == "Calle 9"]
+        ppm = self.meta["pxPerMeter"]
+        for p in mouth:
+            margin_m = max(half_width - point_polyline_dist(p, line) for half_width, line in roads) / ppm
+            with self.subTest(point=p):
+                self.assertGreater(margin_m, 0.16, "la boca y la calzada dejarían un caño en medio")
+                self.assertLess(margin_m, 0.48, "la boca ocuparía demasiado del asfalto de Calle 9")
 
     def test_a_diagonal_exit_ends_under_the_sidewalk_in_the_asphalt(self):
         """Las dos salidas en diagonal LLEGAN HASTA DENTRO DE LA CALZADA: la acera se pinta encima, así que el

@@ -84,21 +84,32 @@ const cellAt = (x, y) => {
 };
 const classAt = (x, y) => { const q = cellAt(x, y); return q.T.g[q.i]; };
 
-// la calle más cercana a un punto, sobre las líneas de centro que el mundo emite
+// Punto más cercano en el eje de una calle, incluidos los remates de sus segmentos.
+function projectStreet(x, y, road) {
+  const pts = road.pts;
+  let best = null;
+  for (let k = 0; k + 3 < pts.length; k += 2) {
+    const ax = pts[k], ay = pts[k + 1], dx = pts[k + 2] - ax, dy = pts[k + 3] - ay;
+    const len2 = dx * dx + dy * dy || 1, len = Math.sqrt(len2);
+    const f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2));
+    const qx = ax + dx * f, qy = ay + dy * f, d = Math.hypot(x - qx, y - qy);
+    if (!best || d < best.d) best = { d, qx, qy, w: road.w, name: road.name, tx: dx / len, ty: dy / len, road };
+  }
+  return best;
+}
+
 function nearestStreet(x, y) {
   let best = null;
   const seen = new Set();
   for (let dc = -1; dc <= 1; dc++) for (let dr = -1; dr <= 1; dr++) {
     const key = `${Math.floor(x / tilePx) + dc}_${Math.floor(y / tilePx) + dr}`;
     let T; try { T = loadTile(key); } catch { continue; }
-    for (const rd of T.t.roads || []) {
-      const id = rd.pts.join(","); if (seen.has(id)) continue; seen.add(id);
-      for (let k = 0; k + 3 < rd.pts.length; k += 2) {
-        const ax = rd.pts[k], ay = rd.pts[k + 1], bx = rd.pts[k + 2], by = rd.pts[k + 3];
-        const L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1, f = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
-        const qx = ax + (bx - ax) * f, qy = ay + (by - ay) * f, d = Math.hypot(x - qx, y - qy);
-        if (!best || d < best.d) best = { d, qx, qy, w: rd.w, name: rd.name, tx: (bx - ax) / Math.sqrt(L2), ty: (by - ay) / Math.sqrt(L2) };
-      }
+    for (const road of T.t.roads || []) {
+      const id = road.pts.join(",");
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const hit = projectStreet(x, y, road);
+      if (hit && (!best || hit.d < best.d)) best = hit;
     }
   }
   return best;
@@ -123,7 +134,9 @@ for (const P of doc.places) {
       const [[ax, ay], [bx, by]] = s.line, L = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L * s.wM / 2, ny = (bx - ax) / L * s.wM / 2;
       uv = [[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]];
     } else uv = s.poly;
-    return { id: s.id, floor: s.floor, pts: wound(F.flat(uv)) };
+    const shape = { id: s.id, floor: s.floor, pts: wound(F.flat(uv)) };
+    if (s.paintPoly) shape.paintPts = wound(F.flat(s.paintPoly));
+    return shape;
   });
   place.footpaths = (P.footpaths || []).map((s) => ({ pts: F.flat(s.line), w: r1(s.wM * ppm) }));
   // unas gradas SIN `riseM` son franjas en el piso; con él son un cuerpo (abajo, con las estructuras)
@@ -280,14 +293,36 @@ for (const P of doc.places) {
     const tx = st.tx, ty = st.ty, ex = st.qx + nx * st.w / 2, ey = st.qy + ny * st.w / 2;
     const at = ([u, v]) => [ex + (tx * u + nx * v) * ppm, ey + (ty * u + ny * v) * ppm], R = (pts) => pts.flatMap(at).map(r1);
     const w = aceraPx / ppm, K = B.depthM, ringV = K + w, o = 0.3;
-    const side = (r, k, sgn) => { const du = k - r, Ln = Math.hypot(du, K), nu = sgn * K / Ln, nv = Math.abs(du) / Ln, p0 = [r + nu * w, nv * w]; return (v) => p0[0] + du * (v - p0[1]) / K; };
-    const uW = side(B.roadU[0], B.kerbU[0], -1), uE = side(B.roadU[1], B.kerbU[1], 1);
-    const bay = R([[B.roadU[0], -o], [B.roadU[1], -o], [B.kerbU[1], K], [B.kerbU[0], K]]);
+    // Cada extremo toma su propio borde de la calzada. El sur ya cae en la curva de Calle 9,
+    // fuera de la tangente con que se orienta el cuerpo de la bahía. Toda la boca sigue esa
+    // curva con un solape de `o`, para que el caño viejo no asome entre los dos asfaltos.
+    const edgeAt = (u) => {
+      let lo = -st.w / (2 * ppm), hi = ringV;
+      while (hi - lo > 0.001) {
+        const v = (lo + hi) / 2;
+        if (projectStreet(...at([u, v]), st.road).d < st.w / 2) lo = v;
+        else hi = v;
+      }
+      return (hi + lo) / 2;
+    };
+    const [mouth0, mouth1] = B.roadU, [k0, k1] = B.kerbU;
+    const steps = Math.ceil(mouth1 - mouth0);
+    const mouth = Array.from({ length: steps + 1 }, (_, i) => {
+      const u = mouth0 + (mouth1 - mouth0) * i / steps;
+      return [u, edgeAt(u) - o];
+    });
+    const v0 = mouth[0][1], v1 = mouth[steps][1];
+    const side = (r, v0, k, sign) => {
+      const du = k - r, dv = K - v0, len = Math.hypot(du, dv);
+      const u = r + sign * dv / len * w, v = v0 + Math.abs(du) / len * w;
+      return (atV) => u + du * (atV - v) / dv;
+    };
+    const uW = side(mouth0, v0, k0, -1), uE = side(mouth1, v1, k1, 1);
+    const bay = R([...mouth, [k1, K], [k0, K]]);
+    const ring = R([[uW(v0), v0], [uW(ringV), ringV], [uE(ringV), ringV], [uE(v1), v1]]);
     const stalls = Array.from({ length: B.stalls.count + 1 }, (_, k) => { const u = B.stalls.u[0] + (B.stalls.u[1] - B.stalls.u[0]) * k / B.stalls.count; return R([[u, K - B.stallM], [u, K]]); });
-    place.bays.push({ id: B.id, bay, stallLines: stalls,
-      ring: R([[uW(-o), -o], [uW(ringV), ringV], [uE(ringV), ringV], [uE(-o), -o]]),
-      cano: R([[B.roadU[0], -o], [B.kerbU[0], K], [B.kerbU[1], K], [B.roadU[1], -o]]),
-      canoClip: R([[uW(0), 0], [uW(ringV), ringV], [uE(ringV), ringV], [uE(0), 0]]) });
+    place.bays.push({ id: B.id, bay, stallLines: stalls, ring,
+      cano: R([[mouth0, v0], [k0, K], [k1, K], [mouth1, v1]]) });
     bayPolys.push(bay);
     for (const car of B.cars || []) {
       const u = B.stalls.u[0] + (B.stalls.u[1] - B.stalls.u[0]) * (car.stall + 0.5) / B.stalls.count, [x, y] = at([u, K - B.carM[0] / 2 - 0.35]);

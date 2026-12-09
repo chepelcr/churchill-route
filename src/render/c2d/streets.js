@@ -21,7 +21,7 @@ import { drawBarricade3d, drawBench3d, drawGantrySignal3d, drawPoleSign3d } from
 import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
 import { sunShadow } from "./shadows.js";
-import { paintCentroSidewalks } from "./centro.js";
+import { centroBaysInView, paintCentroBayCano, paintCentroSidewalks } from "./centro.js";
 import { sink3d } from "../sink3d.js";
 
 //: LA SEÑALIZACIÓN, keyed by SignKind — see the note above `drawSign`.
@@ -689,7 +689,7 @@ function paintRoads(roads, view, flat = false) {
   // Las texturas se RESUELVEN aquí y se pasan ya hechas: el compositor de la
   // calle vive en `systemShapes.js`, que recibe su `g` por parámetro y no sabe
   // nada de la cámara. `null` es una respuesta y la pasada no ocurre.
-  const tex = textureScale();
+  const tex = textureScale(), depth = flat ? null : roadDepth(), bays = centroBaysInView(view);
   paintRoadNetwork(ctx, roads, {
     materials: MATERIALS,
     textures: {
@@ -701,9 +701,12 @@ function paintRoads(roads, view, flat = false) {
     pathFor: roadPath,
     dashPathFor: dashPath,
     beforeAcera: () => paintParcels(view),
-    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, flat ? null : roadDepth()); },
+    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, depth); },
+    paintBayCano: bays.length ? (color) => {
+      for (const bay of bays) paintCentroBayCano(ctx, bay, color);
+    } : null,
     afterRoads: () => paintOwnOverRoad(view),
-    depth: flat ? null : roadDepth(),
+    depth,
   });
 }
 

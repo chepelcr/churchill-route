@@ -26,6 +26,7 @@ import { render as paintCanvas } from "../canvas2d.js";
 import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext } from "../c2d/gfx.js";
 import { roadPath } from "../c2d/cache.js";
 import { CANO_PX } from "../c2d/streets.js";
+import { centroBaysInView, paintCentroBayAsphalt, paintCentroBayCano } from "../c2d/centro.js";
 import { withSink3d } from "../sink3d.js";
 import { nullRig } from "./rigMesh.js";
 import { Faces, surfacePoint } from "./geometry.js";
@@ -97,7 +98,7 @@ function chunkRoads(i, j) {
 
 // la calzada con su caño, en el marco de un lienzo de `n` px que cubre el trozo: el trazo del lienzo con remates
 // redondos (que es lo que dan los discos de `endpointDiscs` sobre un remate recto)
-function strokeCarriageway(g, roads, i, j, n) {
+function strokeCarriageway(g, roads, bays, i, j, n) {
   const k = n / CHUNK_PX;
   g.setTransform(k, 0, 0, k, -i * CHUNK_PX * k, -j * CHUNK_PX * k);
   g.lineJoin = "round";
@@ -107,6 +108,10 @@ function strokeCarriageway(g, roads, i, j, n) {
   for (const road of roads) {
     g.lineWidth = road.w + 2 * CANO_PX;
     g.stroke(roadPath(road));
+  }
+  for (const bay of bays) {
+    paintCentroBayCano(g, bay, KERB.face);
+    paintCentroBayAsphalt(g, bay, KERB.face);
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
@@ -190,7 +195,9 @@ export function createGroundDetail(wallMaterial) {
     const hilly = reliefTouches(w.i * CHUNK_PX, w.j * CHUNK_PX, (w.i + 1) * CHUNK_PX, (w.j + 1) * CHUNK_PX);
     const canvas = paintChunk(w.i, w.j, w.size, tSeconds);
     const roads = KERB_M > 0 ? chunkRoads(w.i, w.j) : [];
-    if (!roads.length) {
+    const x0 = w.i * CHUNK_PX, y0 = w.j * CHUNK_PX;
+    const bays = KERB_M > 0 ? centroBaysInView({ x0, y0, x1: x0 + CHUNK_PX, y1: y0 + CHUNK_PX }) : [];
+    if (!roads.length && !bays.length) {
       const tex = texture(canvas), mesh = chunkMesh(w.i, w.j, tex, hilly);
       group.add(mesh);
       return { meshes: [mesh], texs: [tex], mask: null };
@@ -201,12 +208,12 @@ export function createGroundDetail(wallMaterial) {
     const ug = upper.getContext("2d");
     ug.drawImage(canvas, 0, 0);
     ug.globalCompositeOperation = "destination-out";
-    strokeCarriageway(ug, roads, w.i, w.j, w.size);
+    strokeCarriageway(ug, roads, bays, w.i, w.j, w.size);
     // la máscara chica: para la pared y para saber qué baja (`dropAt`)
     const mc = document.createElement("canvas");
     mc.width = mc.height = KERB_N;
     const mg = mc.getContext("2d", { willReadFrequently: true });
-    strokeCarriageway(mg, roads, w.i, w.j, KERB_N);
+    strokeCarriageway(mg, roads, bays, w.i, w.j, KERB_N);
     const rgba = mg.getImageData(0, 0, KERB_N, KERB_N).data, mask = new Uint8Array(KERB_N * KERB_N);
     for (let p = 0; p < mask.length; p++) mask[p] = rgba[p * 4 + 3];
     const texUp = texture(upper), texDown = texture(canvas);

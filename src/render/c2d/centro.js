@@ -44,7 +44,7 @@ const INK = M.inks;
 const RAD = Math.PI / 180;
 const ink = (key) => INK[key] || M.missing;
 
-function pathOf(o) { return o._path || (o._path = flatPath(o.pts, true)); }
+function pathOf(o) { return o._path || (o._path = flatPath(o.paintPts || o.pts, true)); }
 
 // los pisos de un lugar, agrupados por material: UN camino por material
 function floorsOf(place) {
@@ -243,6 +243,31 @@ function paintBridge(bg) {
   ctx.stroke();
 }
 
+export function centroBaysInView(view) {
+  const C = W.CENTRO;
+  if (!C || !aabbInView(C, view, 40)) return [];
+  return C.places.flatMap((place) => (place.bays || []).filter((bay) =>
+    aabbInView(bay._box || (bay._box = boxOf(bay.ring)), view, CANO_PX)));
+}
+
+// El caño de una bahía y su asfalto también forman el recorte del cordón de Three.js.
+export function paintCentroBayCano(g, bay, color) {
+  if (!bay._canoP) bay._canoP = flatPath(bay.cano, false);
+  g.save();
+  g.strokeStyle = color;
+  g.lineWidth = 2 * CANO_PX;
+  g.lineCap = "butt";
+  g.lineJoin = "miter";
+  g.stroke(bay._canoP);
+  g.restore();
+}
+
+export function paintCentroBayAsphalt(g, bay, color) {
+  if (!bay._bayP) bay._bayP = flatPath(bay.bay, true);
+  g.fillStyle = color;
+  g.fill(bay._bayP);
+}
+
 // LO QUE VA SOBRE LA ACERA de la calle: la franja pegada a un bulevar, y las bocas.
 function drawCentroStreetside(view) {
   const C = W.CENTRO;
@@ -251,13 +276,9 @@ function drawCentroStreetside(view) {
     if (!aabbInView(place, view, 40)) continue;
     // la franja pegada a una calle peatonal: la misma piedra de esa calle, sobre su acera y su caño
     for (const fu of place.fused || []) { ctx.fillStyle = MATERIALS.streets.roadway.boulevard; ctx.fill(pathOf(fu)); }
-    // LA BAHÍA DE PARQUEO, después de las calles (la receta de `punta.js → drawPuntaStreetside`): el caño sigue su
-    // canto —una banda más oscura trazada antes del asfalto, recortada a la acera—, el asfalto y las rayas de sus cajones
+    // Después de la calle, el asfalto de la bahía tapa el caño viejo dentro de la boca.
     for (const b of place.bays || []) {
-      if (!b._bayP) { b._bayP = flatPath(b.bay, true); b._canoP = flatPath(b.cano, false); b._canoClip = flatPath(b.canoClip, true); }
-      ctx.save(); ctx.clip(b._canoClip); ctx.lineCap = "butt"; ctx.lineJoin = "miter";
-      ctx.strokeStyle = MATERIALS.street.cano; ctx.lineWidth = 2 * CANO_PX; ctx.stroke(b._canoP); ctx.restore();
-      ctx.fillStyle = MATERIALS.street.asphalt; ctx.fill(b._bayP);
+      paintCentroBayAsphalt(ctx, b, MATERIALS.street.asphalt);
       ctx.strokeStyle = M.parking.ink; ctx.lineWidth = M.parking.wM * W.PX_PER_M; ctx.lineCap = "butt"; ctx.beginPath();
       for (const [x0, y0, x1, y1] of b.stallLines) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
       ctx.stroke(); ctx.lineCap = "round";

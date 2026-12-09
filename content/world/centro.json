@@ -703,7 +703,19 @@
               -50.7
             ]
           ],
-          "_note": "EL PISO DEL PALACIO ES DE CEMENTO (pedido 2026-12-06): todo lo que encierra su cerca. Se estampa piso como los demás, pero el Palacio es macizo y la cerca lo cierra: no se entra"
+          "paintPoly": [
+            [25.0, -94.0],
+            [45.0, -98.0],
+            [74.0, -99.0],
+            [74.0, -55.0],
+            [69.0, -48.0],
+            [61.0, -44.0],
+            [49.0, -42.0],
+            [42.0, -45.0],
+            [39.0, -50.7],
+            [25.0, -50.7]
+          ],
+          "_note": "El piso de cemento se estampa dentro de la cerca. En el dibujo se extiende bajo las aceras de Avenida 3 y Calle 9, incluida la bahía, para que sus bordes definan el encuentro con el cemento."
         }
       ],
       "mouths": [

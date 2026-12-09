@@ -581,7 +581,7 @@ function endpointDiscs(g, road, color, radius) {
 /** The game's complete multi-pass road/intersection ribbon. */
 export function paintRoadNetwork(g, roads, {
   materials, sidewalkPx, canoPx, pathFor, dashPathFor,
-  beforeAcera, afterAcera, afterRoads, textures, depth,
+  beforeAcera, afterAcera, paintBayCano, afterRoads, textures, depth,
 } = {}) {
   const street = materials.street;
   const roadway = materials.streets.roadway;
@@ -669,6 +669,7 @@ export function paintRoadNetwork(g, roads, {
       g.stroke(pathFor(road));
     }
     for (const road of roads) if (!flat(road)) endpointDiscs(g, road, D.wall, road.w / 2 + canoPx);
+    paintBayCano?.(D.wall);
   });
   at(D && -D.canoK, () => {
     g.strokeStyle = roadway.cano;
@@ -689,6 +690,7 @@ export function paintRoadNetwork(g, roads, {
       if (flat(road)) continue;
       endpointDiscs(g, road, street.cano, road.w / 2 + canoPx);
     }
+    paintBayCano?.(street.cano);
   });
   for (const road of roads) {
     // UNA CALLE PEATONAL NO ES ASFALTO. `Surface.BOULEVARD` sólo salía de una

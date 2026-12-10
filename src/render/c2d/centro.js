@@ -277,7 +277,7 @@ function drawCentroStreetside(view) {
       for (const [x0, y0, x1, y1] of b.stallLines) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
       ctx.stroke(); ctx.lineCap = "round";
     }
-    // Las bocas señaladas continúan el adoquín hasta el asfalto, entre dos bordes.
+    // Las bocas señaladas continúan el adoquín hasta el asfalto.
     if (!place._paintMouths) place._paintMouths = (place.mouths || []).filter((mo) => M.mouth.paint || mo.paint);
     if (!place._paintMouths.length) continue;
     const first = floorsOf(place)[0];
@@ -289,6 +289,7 @@ function drawCentroStreetside(view) {
     }
     ctx.fillStyle = floor.fill; ctx.fill(place._mouths);
     paintMaleconPattern(ctx, first.band, view, floor, place._mouths, floor.tileM * W.PX_PER_M, "nonzero");
+    if (M.mouth.withoutEdges.includes(place.id)) continue;
     for (const mo of place._paintMouths) {
       const p = mo.pts;
       ctx.strokeStyle = M.mouth.edge; ctx.lineWidth = M.mouth.edgeWidth; ctx.lineCap = "butt";

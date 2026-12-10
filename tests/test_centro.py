@@ -486,11 +486,13 @@ class CentroEmittedWorldTests(unittest.TestCase):
         """La acera se abre SÓLO en las bocas: el resto del anillo sigue siendo acera."""
         p = self.place("mora")
         ppm, a = self.meta["pxPerMeter"], p["ang"]
-        # la acera de la Calle 11, lejos de la boca oeste (v = 0)
-        u, v = -30, 28
-        x = p["ox"] + (u * math.cos(a) - v * math.sin(a)) * ppm
-        y = p["oy"] + (u * math.sin(a) + v * math.cos(a)) * ppm
-        self.assertEqual(self.cls_at(x, y), ACERA)
+        # Ambas aceras siguen junto a las salidas inferiores, centradas en v = 32.
+        for u in (-30, 30):
+            for v, expected in ((23, ACERA), (32, BOULEVARD), (39, ACERA)):
+                with self.subTest(u=u, v=v):
+                    x = p["ox"] + (u * math.cos(a) - v * math.sin(a)) * ppm
+                    y = p["oy"] + (u * math.sin(a) + v * math.cos(a)) * ppm
+                    self.assertEqual(self.cls_at(x, y), expected)
 
     def test_the_cathedral_block_is_fused_to_its_bulevar(self):
         """Sin acera del lado este: de la cuadra a la calle peatonal es todo boulevard."""

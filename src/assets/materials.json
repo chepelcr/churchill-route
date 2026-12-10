@@ -2132,7 +2132,8 @@
       "paint": false,
       "edge": "#f1ecdf",
       "edgeWidth": 1.6,
-      "_paint": "las bocas son TRANSPARENTES: no se pintan, la acera sigue de largo y el carro la cruza. En `true` se pintan con el piso del lugar entre dos cordones."
+      "withoutEdges": ["mora"],
+      "_paint": "Por defecto se conserva la acera. Con `paint` se continúa el piso del lugar entre dos cordones, que se omiten en los lugares de `withoutEdges`."
     },
     "river": {
       "_note": "el riachuelo del jardín de la Catedral",

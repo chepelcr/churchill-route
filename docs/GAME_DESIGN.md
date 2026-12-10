@@ -289,7 +289,7 @@ Al detenerse dentro del área se puede estacionar, bajarse y controlar al conduc
 
 ### Propuesta para la villa navideña
 
-El recorrido empieza en la plaza sur abierta, con el árbol principal como punto de encuentro. Las islas sur pueden llevar figuras de regalos, pequeñas estrellas y faroles bajos orientados al paseo. En las islas del centro van guirnaldas y motivos colgantes entre los árboles, con los túneles de luz dentro de las áreas verdes y los pasos abiertos. En la parte norte, las decoraciones se vuelven más bajas alrededor de los bustos para conservar la vista de la plazoleta. La corona iluminada del tanque une visualmente las dos mitades del parque.
+El recorrido empieza en la plaza sur abierta, con el árbol principal como punto de encuentro. Las islas sur pueden llevar figuras de regalos, pequeñas estrellas y faroles bajos orientados al paseo. En las islas del centro van guirnaldas y motivos colgantes entre los árboles, con los túneles de luz centrados en los senderos que cruzan las islas, en su tramo interior, lejos de la acera. En la parte norte, las decoraciones se vuelven más bajas alrededor de los bustos para conservar la vista de la plazoleta. La corona iluminada del tanque une visualmente las dos mitades del parque.
 
 | Lugar | Escena propuesta |
 | --- | --- |

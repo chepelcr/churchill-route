@@ -1983,11 +1983,12 @@
           },
           "tiers": [
             {
-              "_": "LOS CUATRO CILINDROS, las escaleras, en las esquinas internas de la cruz: tocan los pisos de arriba de las dos alas que los abrazan —abajo, más angostos, les dejan aire— y suben hasta lo alto de la celosía con su remate redondo",
+              "_": "Los cuatro cilindros de las escaleras están entre las alas y fuera de su huella y de la celosía. Cada torre conserva su remate redondo.",
               "disc": 1.9,
+              "discTop": 1.9,
               "n": 24,
               "at": [
-                8.2,
+                10.25,
                 0
               ],
               "z": [
@@ -1999,7 +2000,6 @@
               "stains": "paStain",
               "roof": {
                 "kind": "dome",
-                "visibleCap": true,
                 "riseM": 0.5,
                 "ink": "paTowerLite",
                 "ink2": "paTowerCap"
@@ -2007,10 +2007,11 @@
             },
             {
               "disc": 1.9,
+              "discTop": 1.9,
               "n": 24,
               "at": [
                 0,
-                8.2
+                10.25
               ],
               "z": [
                 0,
@@ -2021,7 +2022,6 @@
               "stains": "paStain",
               "roof": {
                 "kind": "dome",
-                "visibleCap": true,
                 "riseM": 0.5,
                 "ink": "paTowerLite",
                 "ink2": "paTowerCap"
@@ -2029,9 +2029,10 @@
             },
             {
               "disc": 1.9,
+              "discTop": 1.9,
               "n": 24,
               "at": [
-                -8.2,
+                -10.25,
                 0
               ],
               "z": [
@@ -2043,7 +2044,6 @@
               "stains": "paStain",
               "roof": {
                 "kind": "dome",
-                "visibleCap": true,
                 "riseM": 0.5,
                 "ink": "paTowerLite",
                 "ink2": "paTowerCap"
@@ -2051,10 +2051,11 @@
             },
             {
               "disc": 1.9,
+              "discTop": 1.9,
               "n": 24,
               "at": [
                 0,
-                -8.2
+                -10.25
               ],
               "z": [
                 0,
@@ -2065,7 +2066,6 @@
               "stains": "paStain",
               "roof": {
                 "kind": "dome",
-                "visibleCap": true,
                 "riseM": 0.5,
                 "ink": "paTowerLite",
                 "ink2": "paTowerCap"
@@ -2073,7 +2073,7 @@
             }
           ],
           "sortNear": true,
-          "_sortNear": "EN EL LIENZO, CADA BLOQUE SE PINTA POR LO CERCA QUE ESTÁ SU HUELLA DEL PUNTO BAJO LA CÁMARA (`sortNear`, de lejos a cerca; empatados, de abajo hacia arriba). Por la altura de su tapa —lo de siempre— un cilindro metido en la esquina de dos alas quedaba encima de los techos, o debajo de todo; suelto, como cuerpo propio, la cola lo ordenaba por su centro y según el lado se pintaba sobre el ala que tenía delante. Así cada pared tapa lo que de verdad tiene detrás."
+          "_sortNear": "Canvas ordena las alas y los cilindros por su centro sobre el eje de la cámara. Los pisos de cada ala comparten el centro del último piso y se dibujan de abajo hacia arriba."
         },
         {
           "id": "caseta",

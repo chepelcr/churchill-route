@@ -209,7 +209,9 @@ class CentroRegistryTests(unittest.TestCase):
             self.assertLess(abs(top - lattice_top), 0.5, "el cilindro sube hasta lo alto de la celosía, con su remate")
             # en la esquina interna: sobre la bisectriz entre dos alas, pasando la esquina del cruce
             self.assertTrue(min(abs(u), abs(v)) < 0.01, f"{t['at']}: un cilindro va entre dos alas")
-            self.assertGreater(r, arms["widthM"] / 2 * 2 ** 0.5, "…afuera del cuadrado del cruce")
+            widest = max(arm.get("wM", arms["widthM"]) for arm in arms["list"])
+            clearance = r / math.sqrt(2) - widest / 2 - t["disc"]
+            self.assertGreater(clearance, 0.65, "el cilindro queda fuera de ambas alas")
         self.assertEqual(arms["center"]["roof"]["kind"], "pyramid", "el cruce lleva techo de pirámide")
         # LAS FOTOS (2026-12-06): cada piso más ancho y más largo que el de abajo, con la panza en chaflán; la planta
         # baja cerrada (oficinas abandonadas, no columnas); al frente franjas con aletas, a los costados ventanas cuadradas
@@ -383,9 +385,9 @@ class CentroEmittedWorldTests(unittest.TestCase):
         roof = next(t for t in palace["tiers"] if "capText" in t)
         self.assertEqual(" ".join(roof["capText"]["lines"]), "ANTIGUO PALACIO MUNICIPAL")
         self.assertNotIn("roof", roof, "el nombre se apoya en el ala plana")
-        caps = [t for t in palace["tiers"] if t.get("roof", {}).get("visibleCap")]
+        caps = [t for t in palace["tiers"] if t.get("wall") == "paTower"]
         self.assertEqual(len(caps), 4)
-        self.assertTrue(all(t["roof"]["kind"] == "dome" for t in caps))
+        self.assertTrue(all(t["roof"]["kind"] == "dome" and t["round"][0] == t["round"][1] for t in caps))
 
     def test_palace_fence_follows_the_sidewalk(self):
         mora = self.place("mora")

@@ -345,7 +345,6 @@ export function buildBody(spec, base, rot, F) {
     if (t.roof) {
       const rg = ridgeOf(t, uv);
       o.roof = { kind: t.roof.kind, rise: t.roof.riseM, ink: t.roof.ink, ink2: t.roof.ink2 };
-      if (t.roof.visibleCap) o.roof.visibleCap = true;
       if (t.roof.smooth && t.disc) o.roof.smoothRadius = t.disc * ppm;
       if (rg) o.roof.ridge = [...F.at(rg[0]), ...F.at(rg[1])].map(r1);
       if (t.roof.seamsM) o.roof.seams = r1(t.roof.seamsM * ppm);

@@ -380,7 +380,11 @@ function paintWalls(T, vis, sunlit, ppm) {
 function paintTier(T, at, vis, sunlit, sun, ppm, paintInterior = null) {
   if (T.facet) { paintFacet(T, at, sun); return; }
   if (T.sculpt) { paintSculpt(T, sun); return; }
-  if (T.round) { paintRoundTier(T, at, sun); return; }
+  if (T.round) {
+    paintRoundTier(T, at, sun);
+    if (T.roof?.kind === "dome") paintDome(T, T.roof, at);
+    return;
+  }
   const o1 = at(T.z1), pts = T.pts, n = pts.length;
   if (T.hollow && vis.length) {
     const openings = new Path2D();
@@ -424,7 +428,7 @@ function paintTier(T, at, vis, sunlit, sun, ppm, paintInterior = null) {
     ctx.lineWidth = 0.7; ctx.stroke(cap);
   }
   const R = T.roof;
-  if (R && R.kind === "dome" && !R.visibleCap) paintDome(T, R, at);
+  if (R && R.kind === "dome") paintDome(T, R, at);
   else if (R && R.ridge) paintRidgeRoof(T, R, at, sun, sunlit);
   if (T.truss) paintTruss(T, at);
   if (T.railing) paintRailing(T);
@@ -711,26 +715,16 @@ export function bodyTopOffset(S, cam, ppm) {
     : parallaxOffset(cam, S.x, S.y, S.zMax, ppm);
 }
 
-// UN CUERPO CON PIEZAS QUE SE ABRAZAN (`sortNear`: el Palacio, sus alas en X y los cilindros en las esquinas de adentro):
-// por la altura de su tapa un cilindro se pintaba sobre los techos o quedaba debajo de todo. Visto desde arriba, una
-// pieza se pinta antes que otra si su huella está MÁS LEJOS del punto bajo la cámara; empatadas (los pisos de una misma
-// ala), de abajo hacia arriba
+// Se proyecta el centro de cada pieza sobre el eje entre el Palacio y la cámara.
+// Los pisos de cada ala usan el mismo centro y se pintan de abajo hacia arriba.
 function nearOrder(S, cam) {
-  const far = (T) => {
-    const p = T.nearPts || T.pts;
-    if (!p || p.length < 6) return 0;
-    let inside = false, d = Infinity;
-    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
-      const ax = p[j], ay = p[j + 1], bx = p[i], by = p[i + 1];
-      if ((ay > cam.y) !== (by > cam.y) && cam.x < (bx - ax) * (cam.y - ay) / (by - ay) + ax) inside = !inside;
-      const ex = bx - ax, ey = by - ay, L2 = ex * ex + ey * ey || 1, f = Math.max(0, Math.min(1, ((cam.x - ax) * ex + (cam.y - ay) * ey) / L2));
-      d = Math.min(d, Math.hypot(cam.x - ax - ex * f, cam.y - ay - ey * f));
-    }
-    return inside ? 0 : d;
+  const dx = cam.x - S.x, dy = cam.y - S.y;
+  const distance = (T) => {
+    const [x, y] = polyCenter(T.nearPts || T.pts);
+    return dx * (x - S.x) + dy * (y - S.y);
   };
-  // al píxel: así dos pisos de la misma huella empatan y el orden es transitivo
-  return S.tiers.filter((T) => !T.only3d).map((T, i) => [T, Math.round(far(T)), i])
-    .sort((a, b) => b[1] - a[1] || (a[0].sortZ ?? a[0].z1) - (b[0].sortZ ?? b[0].z1) || a[2] - b[2])
+  return S.tiers.filter((T) => !T.only3d).map((T, i) => [T, distance(T), i])
+    .sort((a, b) => a[1] - b[1] || (a[0].sortZ ?? a[0].z1) - (b[0].sortZ ?? b[0].z1) || a[2] - b[2])
     .map((e) => e[0]);
 }
 
@@ -786,11 +780,6 @@ function paintStructure(S, ppm, pill = null) {
   };
   for (const T of S.sortNear ? nearOrder(S, cam) : S.tiers) {
     if (!interior.includes(T)) paintPart(T, T === shell ? () => interior.forEach((piece) => paintPart(piece)) : null);
-  }
-  // Los remates de los cilindros sobresalen entre las alas. Sus paredes siguen el orden de la huella.
-  for (const T of S.tiers) if (T.roof?.visibleCap) {
-    const [x, y] = polyCenter(T.pts);
-    paintDome(T, T.roof, (z) => OFF(x, y, z));
   }
   const top = OFF(S.x, S.y, S.zMax);
   if (S.label) {

@@ -1834,7 +1834,6 @@
         {
           "id": "palacio",
           "name": "Antiguo Palacio Municipal",
-          "label": "PALACIO MUNICIPAL",
           "at": [
             44,
             -71
@@ -1949,7 +1948,8 @@
             },
             "list": [
               {
-                "dirDeg": 45
+                "dirDeg": 45,
+                "capText": { "lines": ["ANTIGUO PALACIO", "MUNICIPAL"], "atM": [8, 8], "rotDeg": 45, "heightM": 1.65, "maxWM": 10, "ink": "white" }
               },
               {
                 "dirDeg": 135,
@@ -1999,6 +1999,7 @@
               "stains": "paStain",
               "roof": {
                 "kind": "dome",
+                "visibleCap": true,
                 "riseM": 0.5,
                 "ink": "paTowerLite",
                 "ink2": "paTowerCap"
@@ -2020,6 +2021,7 @@
               "stains": "paStain",
               "roof": {
                 "kind": "dome",
+                "visibleCap": true,
                 "riseM": 0.5,
                 "ink": "paTowerLite",
                 "ink2": "paTowerCap"
@@ -2041,6 +2043,7 @@
               "stains": "paStain",
               "roof": {
                 "kind": "dome",
+                "visibleCap": true,
                 "riseM": 0.5,
                 "ink": "paTowerLite",
                 "ink2": "paTowerCap"
@@ -2062,6 +2065,7 @@
               "stains": "paStain",
               "roof": {
                 "kind": "dome",
+                "visibleCap": true,
                 "riseM": 0.5,
                 "ink": "paTowerLite",
                 "ink2": "paTowerCap"

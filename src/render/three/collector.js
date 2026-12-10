@@ -18,6 +18,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { tunnelBounds } from "../../game/municipalTunnel.js";
 import { Faces } from "./geometry.js";
 import { meshRig, nullRig } from "./rigMesh.js";
+import { roofTextMesh } from "./roofText.js";
 import { addBody } from "./bodies.js";
 import { lampMesh, personMesh, treeMesh } from "./figures.js";
 import { reliefAt } from "../centroRelief.js";
@@ -78,7 +79,15 @@ export function createCollector(materials, { dropAt = null } = {}) {
     if (!f.positions.length) return;
     into.positions.push(...f.positions); into.colors.push(...f.colors); into.normals.push(...f.normals);
   };
-  const dispose = (mesh) => { group.remove(mesh); mesh.geometry.dispose(); };
+  const dispose = (mesh) => {
+    group.remove(mesh);
+    mesh.geometry.dispose();
+    for (const roofText of mesh.children) {
+      roofText.geometry.dispose();
+      roofText.material.map.dispose();
+      roofText.material.dispose();
+    }
+  };
   const freeze = (mesh) => { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.castShadow = mesh.receiveShadow = true; return mesh; };
 
   // Primero profundidad, después el color translúcido de la cara más cercana.
@@ -158,6 +167,9 @@ export function createCollector(materials, { dropAt = null } = {}) {
         if (!faces.positions.length) { bodies.set(S, { kind: want, vars, mesh: new Mesh(), depth: null, seen: frame }); return; }
         const mesh = freeze(faces.mesh(veil ? materials.veiled : materials.structures));
         const depth = veil ? addVeilDepth(mesh) : null;
+        for (const T of S.tiers) {
+          if (T.capText && !T.shadowOnly) mesh.add(roofTextMesh(T, W.groundZAt(S.x, S.y), vars));
+        }
         group.add(mesh);
         it = { kind: want, vars, mesh, depth, seen: frame };
         bodies.set(S, it);

@@ -377,6 +377,16 @@ class CentroEmittedWorldTests(unittest.TestCase):
                 self.assertTrue(point_in_poly(p, painted))
                 self.assertFalse(point_in_poly(p, stamped))
 
+    def test_palace_name_and_four_cylinder_caps_are_part_of_the_roof(self):
+        palace = next(s for s in self.place("mora")["structures"] if s["id"] == "palacio")
+        self.assertNotIn("label", palace)
+        roof = next(t for t in palace["tiers"] if "capText" in t)
+        self.assertEqual(" ".join(roof["capText"]["lines"]), "ANTIGUO PALACIO MUNICIPAL")
+        self.assertNotIn("roof", roof, "el nombre se apoya en el ala plana")
+        caps = [t for t in palace["tiers"] if t.get("roof", {}).get("visibleCap")]
+        self.assertEqual(len(caps), 4)
+        self.assertTrue(all(t["roof"]["kind"] == "dome" for t in caps))
+
     def test_palace_fence_follows_the_sidewalk(self):
         mora = self.place("mora")
         fence = next(f for f in mora["fences"] if f["id"] == "palacio")

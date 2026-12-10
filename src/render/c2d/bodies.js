@@ -424,7 +424,7 @@ function paintTier(T, at, vis, sunlit, sun, ppm, paintInterior = null) {
     ctx.lineWidth = 0.7; ctx.stroke(cap);
   }
   const R = T.roof;
-  if (R && R.kind === "dome") paintDome(T, R, at);
+  if (R && R.kind === "dome" && !R.visibleCap) paintDome(T, R, at);
   else if (R && R.ridge) paintRidgeRoof(T, R, at, sun, sunlit);
   if (T.truss) paintTruss(T, at);
   if (T.railing) paintRailing(T);
@@ -786,6 +786,11 @@ function paintStructure(S, ppm, pill = null) {
   };
   for (const T of S.sortNear ? nearOrder(S, cam) : S.tiers) {
     if (!interior.includes(T)) paintPart(T, T === shell ? () => interior.forEach((piece) => paintPart(piece)) : null);
+  }
+  // Los remates de los cilindros sobresalen entre las alas. Sus paredes siguen el orden de la huella.
+  for (const T of S.tiers) if (T.roof?.visibleCap) {
+    const [x, y] = polyCenter(T.pts);
+    paintDome(T, T.roof, (z) => OFF(x, y, z));
   }
   const top = OFF(S.x, S.y, S.zMax);
   if (S.label) {

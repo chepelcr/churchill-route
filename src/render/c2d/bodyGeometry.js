@@ -215,7 +215,7 @@ export function armTiers(A) {
         ...(k > 0 && Fr.fins ? { fins: { ...Fr.fins, edges: [1], z: [r2(F[k] + Fr.parapet[1]), r2(top ? F[n] - (Fr.fascia ? Fr.fascia[0] : 0) : F[k + 1])],
           riseM: top ? 0 : r2(c * Fr.fins.depthM / (A.stepM || 1)) } } : {}),
         // el último piso lleva la celosía —volando `tipM` más allá de la punta— y el techo de su ala
-        ...(top ? { stains: A.stains, ...(arm.roof ? { roof: arm.roof } : {}),
+        ...(top ? { stains: A.stains, ...(arm.roof ? { roof: arm.roof } : {}), ...(arm.capText ? { capText: arm.capText } : {}),
           ...(A.truss ? { truss: { ...A.truss, edges: [0, 2], extM: { 0: [0, A.truss.tipM || 0], 2: [A.truss.tipM || 0, 0] } } } : {}) } : {}),
       });
       // LA PANZA EN CHAFLÁN, del borde del piso de abajo (en su techo) al de éste (un chaflán más arriba)
@@ -345,6 +345,7 @@ export function buildBody(spec, base, rot, F) {
     if (t.roof) {
       const rg = ridgeOf(t, uv);
       o.roof = { kind: t.roof.kind, rise: t.roof.riseM, ink: t.roof.ink, ink2: t.roof.ink2 };
+      if (t.roof.visibleCap) o.roof.visibleCap = true;
       if (t.roof.smooth && t.disc) o.roof.smoothRadius = t.disc * ppm;
       if (rg) o.roof.ridge = [...F.at(rg[0]), ...F.at(rg[1])].map(r1);
       if (t.roof.seamsM) o.roof.seams = r1(t.roof.seamsM * ppm);

@@ -1983,6 +1983,14 @@
           },
           "tiers": [
             {
+              "_": "Unión corta entre el cilindro oeste y el núcleo del Palacio. Se mete por el lado interior de la torre y termina debajo del alero.",
+              "box": [4, 1.55],
+              "at": [-6.55, 0],
+              "z": [0, 12.8],
+              "wall": "paSide",
+              "cap": "paTowerLite"
+            },
+            {
               "_": "Los cuatro cilindros de las escaleras están entre las alas y fuera de su huella y de la celosía. Cada torre conserva su remate redondo.",
               "disc": 1.9,
               "discTop": 1.9,
@@ -2404,7 +2412,8 @@
           ],
           "s": 1.3,
           "k": "almendro",
-          "_note": "el árbol grande de la esquina de la Avenida 3 y la Calle 9 (la aérea), del lado de adentro de la cerca: la bahía del parqueo y su acera se llevaron la esquina"
+          "aboveFence": true,
+          "_note": "Almendro de la esquina de Avenida 3 y Calle 9. La copa pasa por encima de la malla del lado del parqueo."
         }
       ],
       "palms": [

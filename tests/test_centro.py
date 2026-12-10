@@ -212,6 +212,11 @@ class CentroRegistryTests(unittest.TestCase):
             widest = max(arm.get("wM", arms["widthM"]) for arm in arms["list"])
             clearance = r / math.sqrt(2) - widest / 2 - t["disc"]
             self.assertGreater(clearance, 0.65, "el cilindro queda fuera de ambas alas")
+        west = min(discs, key=lambda t: t["at"][0])
+        self.assertEqual(west["at"], [-10.25, 0], "el extremo exterior del cilindro se conserva")
+        joint = next(t for t in palacio["tiers"] if t.get("box"))
+        self.assertLess(joint["at"][0] - joint["box"][0] / 2, west["at"][0] + west["disc"])
+        self.assertLess(joint["z"][1], arms["floorsM"][-1])
         self.assertEqual(arms["center"]["roof"]["kind"], "pyramid", "el cruce lleva techo de pirámide")
         # LAS FOTOS (2026-12-06): cada piso más ancho y más largo que el de abajo, con la panza en chaflán; la planta
         # baja cerrada (oficinas abandonadas, no columnas); al frente franjas con aletas, a los costados ventanas cuadradas

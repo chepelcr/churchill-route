@@ -285,7 +285,21 @@ Other landmark types (visual / atmosphere): lighthouse, ferry, cruise pier, chur
 
 Recorrer ofrece una entrada directa a la plaza sur con los vehículos terrestres disponibles en la partida. La visita abarca el parque y las calles perimetrales. Entrar por este acceso conserva el progreso de Historia y ofrece un paseo sin entregas.
 
-Al detenerse dentro del área se puede estacionar, bajarse y controlar al conductor a pie. La cámara desciende a una vista 3D de tercera persona. En PC, WASD mueve al personaje relativo a la cámara y el mouse rota al arrastrar. En móvil, el joystick mueve al personaje y un segundo dedo puede girar o inclinar la cámara. El botón de subir vuelve a estar disponible al acercarse al vehículo y devuelve la vista al modo de gráficos seleccionado.
+Al detenerse dentro del área se puede estacionar, bajarse y controlar al conductor a pie. La cámara desciende a una vista 3D de tercera persona. En PC, WASD mueve al personaje relativo a la cámara y el mouse rota al arrastrar. En móvil, el joystick mueve al personaje y un segundo dedo puede girar o inclinar la cámara. Un toque cerca del centro permite avanzar despacio. Hacia el borde, el personaje acelera hasta un trote de 3,55 m/s con una transición continua. El botón de subir vuelve a estar disponible al acercarse al vehículo y devuelve la vista al modo de gráficos seleccionado.
+
+### Propuesta para la villa navideña
+
+El recorrido empieza en la plaza sur abierta, con el árbol principal como punto de encuentro. Las islas sur pueden llevar figuras de regalos, pequeñas estrellas y faroles bajos orientados al paseo. En las islas del centro van guirnaldas y motivos colgantes entre los árboles, conservando los túneles de luz en el centro de sus pasos. En la parte norte, las decoraciones se vuelven más bajas alrededor de los bustos para conservar la vista de la plazoleta. La corona iluminada del tanque une visualmente las dos mitades del parque.
+
+| Lugar | Escena propuesta |
+| --- | --- |
+| Isla al norte de la diagonal de Calle 9 | Pesebre de madera clara y techo a dos aguas, abierto hacia el sendero. Una estrella elevada y una luz cálida permiten encontrarlo desde la diagonal. |
+| Interior del pesebre | María y José junto al Niño Jesús en el pesebre. La vaca y el burro quedan al costado del fondo y la oveja al frente. Usar paja y luces bajas para dar profundidad. |
+| Frente y laterales | Melchor, Gaspar y Baltasar se acercan desde el lado abierto con sus ofrendas. El ángel de la guarda queda elevado junto al techo, con las alas recortadas por la luz. |
+
+Ubicación preliminar en el marco del parque, en metros desde el tanque, `u = 15,5`, `v = −36`. Reservar unos 8 × 6 m de césped para el conjunto y un cobertizo de aproximadamente 4,8 × 3,4 m y 3 m a la cumbrera. Alturas de referencia de 1,6 a 1,8 m para adultos, 0,5 m para el Niño, 1,35 m a la cruz para la vaca, 1,1 m para el burro y 0,7 m para la oveja. Probar la silueta a altura de peatón y desde la cámara cenital antes de fijar la colocación.
+
+Construir primero el pesebre a escala y validar la vista desde la diagonal. Después, extender la decoración por las islas con materiales y luces compartidos. Publicar el conjunto como una nueva revisión del catálogo de Navidad, con la escena del pesebre agrupada en una sola decoración y sus variaciones para ambos motores. En desarrollo, comprobar el recorrido a pie de día y de noche, las aceras libres, el acceso sur y el giro de los vehículos grandes. El calendario de temporada retira el conjunto y restablece el alumbrado público.
 
 ## Tech Stack
 

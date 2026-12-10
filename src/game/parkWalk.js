@@ -9,7 +9,10 @@ const park = W.CENTRO?.places.find((place) => place.id === PARK_DESTINATION);
 const ppm = W.PX_PER_M;
 const margin = 16 * ppm;
 const approach = 3.2 * ppm;
-const pace = 2.2 * ppm;
+const walkPace = 2.2 * ppm;
+const jogPace = 3.55 * ppm;
+const stickDeadzone = 0.12;
+const approachRate = (dt, rate) => 1 - Math.exp(-dt * rate);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, n) => a + (b - a) * n;
 const smooth = (n) => n * n * (3 - 2 * n);
@@ -102,7 +105,8 @@ export function beginParkWalk() {
     state.parkWalk = {
       phase: "leaving", progress: 0, actor: { ...seat, ang: car.a, ph: 0 },
       seat, step, side, animation, facing: car.a + side * Math.PI / 2,
-      footHeightM: 0, stride: 0, gait: 0, cameraFacing: car.a, cameraPitch: 0.33,
+      footHeightM: 0, stride: 0, gait: 0, vx: 0, vy: 0,
+      cameraFacing: car.a, cameraPitch: 0.33, lookYaw: car.a, lookPitch: 0.33,
     };
     return true;
   }
@@ -131,8 +135,8 @@ export function setParkWalkStick(x, y) {
 export function orbitParkWalk(dx, dy) {
   const walk = state.parkWalk;
   if (state.paused || walk?.phase !== "walking") return;
-  walk.cameraFacing -= dx * 0.008;
-  walk.cameraPitch = clamp(walk.cameraPitch + dy * 0.007, -0.67, 1.19);
+  walk.lookYaw -= dx * 0.008;
+  walk.lookPitch = clamp(walk.lookPitch + dy * 0.007, -0.67, 1.19);
 }
 
 export function resetParkWalk() {
@@ -156,25 +160,43 @@ export function updateParkWalk(dt) {
     walk.footHeightM = (state.veh.driver?.seatM || 0) * 0.85 * (1 - move) + Math.sin(move * Math.PI) * walk.animation.lift;
     walk.stride = Math.sin(move * Math.PI) * walk.animation.swing;
     walk.gait = Math.sin(move * Math.PI * 2);
-    if (exiting && u >= 1) { walk.phase = "walking"; walk.cameraFacing = actor.ang; }
+    if (exiting && u >= 1) {
+      walk.phase = "walking";
+      walk.lookYaw = actor.ang;
+    }
     if (!exiting && u <= 0) { state.parkWalk = null; stopVehicle(); }
   } else {
-    const right = clamp(input.right - input.left + stick[0], -1, 1);
-    const ahead = clamp(input.up - input.down - stick[1], -1, 1);
-    const length = Math.hypot(right, ahead);
+    const cameraResponse = approachRate(dt, 18);
+    walk.cameraFacing += turn(walk.cameraFacing, walk.lookYaw) * cameraResponse;
+    walk.cameraPitch = mix(walk.cameraPitch, walk.lookPitch, cameraResponse);
+
+    const stickTravel = Math.hypot(...stick);
+    const analog = stickTravel > stickDeadzone;
+    const right = analog ? stick[0] : input.right - input.left;
+    const ahead = analog ? -stick[1] : input.up - input.down;
     const direction = walk.cameraFacing + Math.atan2(right, ahead);
-    if (length) actor.ang += turn(actor.ang, direction) * Math.min(1, dt * 11);
-    const distance = Math.min(1, length) * pace * dt;
-    const x = actor.x + Math.cos(direction) * distance, y = actor.y + Math.sin(direction) * distance;
+    const strength = analog ? clamp((stickTravel - stickDeadzone) / (1 - stickDeadzone), 0, 1) : Math.min(1, Math.hypot(right, ahead));
+    // El centro del joystick permite pasos cortos. Al acercarse al borde aumenta la cadencia hasta el trote.
+    const speed = analog ? strength * mix(walkPace, jogPace, strength ** 2) : strength * walkPace;
+    const response = approachRate(dt, speed ? 8.5 : 15);
+    walk.vx = mix(walk.vx, Math.cos(direction) * speed, response);
+    walk.vy = mix(walk.vy, Math.sin(direction) * speed, response);
+    if (!speed && Math.hypot(walk.vx, walk.vy) < 0.05) walk.vx = walk.vy = 0;
+
     const beforeX = actor.x, beforeY = actor.y;
-    if (distance && parkFooting(x, actor.y, true)) actor.x = x;
-    if (distance && parkFooting(actor.x, y, true)) actor.y = y;
+    const x = actor.x + walk.vx * dt, y = actor.y + walk.vy * dt;
+    if (walk.vx && parkFooting(x, actor.y, true)) actor.x = x;
+    else walk.vx = 0;
+    if (walk.vy && parkFooting(actor.x, y, true)) actor.y = y;
+    else walk.vy = 0;
     const moved = Math.hypot(actor.x - beforeX, actor.y - beforeY);
-    actor.ph += moved / ppm * 7;
-    walk.stride = moved ? Math.min(1, length) : 0;
+    if (moved) actor.ang += turn(actor.ang, Math.atan2(actor.y - beforeY, actor.x - beforeX)) * approachRate(dt, 11);
+    const activity = dt > 0 ? clamp(moved / (dt * walkPace), 0, 1.38) : 0;
+    actor.ph += moved / ppm * mix(8.2, 6.4, activity / 1.38);
+    walk.stride = mix(walk.stride, activity, approachRate(dt, 13));
     walk.gait = Math.sin(actor.ph);
     walk.footHeightM = 0;
   }
-  if (walk.phase === "leaving") walk.cameraFacing += turn(walk.cameraFacing, actor.ang) * Math.min(1, dt * 9);
+  if (walk.phase === "leaving") walk.cameraFacing += turn(walk.cameraFacing, actor.ang) * approachRate(dt, 9);
   return actor;
 }

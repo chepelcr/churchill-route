@@ -53,8 +53,10 @@ try {
   await pc.mouse.down();
   await pc.mouse.move(602, 386, { steps: 6 });
   await pc.mouse.up();
-  const turned = await pose(pc);
-  assert.ok(Math.abs(turned.yaw - oldPc.yaw) > 0.28 && Math.abs(turned.pitch - oldPc.pitch) > 0.14);
+  await pc.waitForFunction(({ yaw, pitch }) => {
+    const walk = Game.state.parkWalk;
+    return Math.abs(walk.cameraFacing - yaw) > 0.28 && Math.abs(walk.cameraPitch - pitch) > 0.14;
+  }, oldPc);
   await pc.keyboard.down("w");
   await moved(pc, oldPc);
   await pc.keyboard.up("w");
@@ -84,6 +86,33 @@ try {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   const walked = await pose(phone);
   assert.ok(Math.abs(walked.yaw - oldMobile.yaw) > 0.38 && Math.abs(walked.pitch - oldMobile.pitch) > 0.1);
+  const speeds = await phone.evaluate(async () => {
+    const { state } = Game, walk = state.parkWalk;
+    const park = WORLD2D.CENTRO.places.find((place) => place.id === "mora"), ppm = WORLD2D.PX_PER_M;
+    const x = park.ox + Math.sin(park.ang) * 32 * ppm;
+    const y = park.oy - Math.cos(park.ang) * 32 * ppm;
+    const heading = park.ang - Math.PI / 2;
+    const rest = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const test = async (travel) => {
+      Object.assign(walk.actor, { x, y });
+      Object.assign(walk, { vx: 0, vy: 0, lookYaw: heading, cameraFacing: heading });
+      Game.setParkWalkStick(0, -travel);
+      await rest(950);
+      const speed = Math.hypot(walk.vx, walk.vy) / ppm;
+      Game.setParkWalkStick(0, 0);
+      return speed;
+    };
+    const deadzone = await test(0.08);
+    const walking = await test(0.48);
+    const jogging = await test(1);
+    await rest(550);
+    const stopped = Math.hypot(walk.vx, walk.vy) / ppm;
+    return { deadzone, walking, jogging, stopped };
+  });
+  assert.equal(speeds.deadzone, 0);
+  assert.ok(speeds.walking > 0.65 && speeds.walking < 1.5, JSON.stringify(speeds));
+  assert.ok(speeds.jogging > 2.8 && speeds.stopped < 0.1, JSON.stringify(speeds));
+  console.log("[paseo] Joystick: zona muerta, paso, trote y frenado", speeds);
   await phone.getByRole("button", { name: /pausa/i }).tap();
   await phone.getByRole("button", { name: /continuar/i }).waitFor();
   assert.deepEqual(pageErrors, []);

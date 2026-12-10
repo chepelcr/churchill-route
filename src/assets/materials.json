@@ -2124,11 +2124,8 @@
       "mesh2d": "rgba(176,184,186,0.38)", "wire": "#a0a7a8",
       "wallTM": 0.22, "postWM": 0.1, "railWM": 0.08, "wireWM": 0.03, "meshEveryM": 0.55,
       "shadowAlpha": 0.5,
-      "shade": { "side": "#2d2a26", "litK": 0.12, "darkK": 0.34, "bottomK": 0.5, "shadow": "#000000" }
-    },
-    "mata": {
-      "_note": "LAS MATAS por dentro de la cerca: dos o tres bolas de follaje y unas flores rojas (las ixoras de la foto del jardín). En el lienzo discos, en 3D esferas",
-      "inks": ["#3d7a38", "#4b8f43", "#58a04c"], "dark": "#2c6430", "flower": "#de4f3b", "rM": [0.5, 0.85], "flowers": 5
+      "shade": { "side": "#2d2a26", "litK": 0.12, "darkK": 0.34, "bottomK": 0.5, "shadow": "#000000" },
+      "vine": { "stem": "#335a34", "leaves": ["#416a37", "#507743", "#64864a"], "widthM": 0.64, "stepM": 0.48 }
     },
     "mouth": {
       "paint": false,

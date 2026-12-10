@@ -33,7 +33,7 @@ import { drawPuntaGates, drawPuntaNight } from "./c2d/punta.js";
 import { drawCentroStructures } from "./c2d/centro.js";
 import { drawMunicipalTunnel, drawTunnelUnderside } from "./c2d/municipalTunnel.js";
 import { sink3d } from "./sink3d.js";
-import { beginFloraBatch, endFloraBatch } from "./c2d/flora.js";
+import { beginFloraBatch, endFloraBatch, paintTreeCrowns } from "./c2d/flora.js";
 import { flushOverBodies } from "./c2d/bodies.js";
 import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
 import {
@@ -120,6 +120,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   ctx.setTransform(...cameraAffine(camera, dpr));
   world: {
   if (SCREEN_ONLY) break world;
+  const crownsAboveFences = [];
   // Los rótulos se contragiran para seguir siendo LEGIBLES: un nombre de calle
   // de lado no es un nombre de calle. Antes el ángulo viajaba de aquí en
   // `ctx.__worldRot`, y ese canal sólo sabía del giro de la CÁMARA: un rótulo
@@ -150,7 +151,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     }
     // Painterly 2-D world from resident tiles: land silhouette + road strokes +
     // buildings + palms/trees (replaces the corridor's global-array drawers).
-    drawWorld2D(view, t);
+    drawWorld2D(view, t, crownsAboveFences);
     drawEditorWorld(view, "districts");
     if (!COLLECT) drawPoiTags(view, ZOOM);   // real business names, small, over the ground
   }
@@ -276,6 +277,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // que camina por ahí está tapado de verdad; pintado después, un peatón salía parado en el techo.
   // Nunca tapa lo que está delante, porque un cuerpo sólo se corre alejándose de la cámara.
   drawCentroStructures(view);   // el tanque, el Palacio, la Catedral y lo demás que se levanta
+  paintTreeCrowns(crownsAboveFences);
   split("eCentro");
   // EL TÚNEL BAJO LA MUNICIPALIDAD, por el velo: sólo con el carro DEBAJO del edificio, sólo dentro de su
   // huella y antes del carro; el edificio traslúcido y su oficina van encima (`flushOverBodies`)

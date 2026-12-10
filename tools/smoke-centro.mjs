@@ -78,6 +78,11 @@ for (const place of centro.places) {
     if (r.from !== ROAD) fail(`${tag}: el carro no arrancó sobre calle (clase ${r.from}) — el mundo se movió debajo de la prueba`);
     else if (!r.seen.includes(BOULEVARD) || r.moved < IN_PX) fail(`${tag}: no se entra por la boca — avanzó ${r.moved} px y quedó sobre la clase ${r.to} (pisó ${r.seen})`);
     else console.log(`[smoke:centro] ${tag}: entra — ${r.moved} px, del asfalto al piso`);
+    if (mo.id === "oeste_central") {
+      const exit = await leg(ix + ux * 45, iy + uy * 45, Math.atan2(-uy, -ux));
+      if (exit.from !== BOULEVARD || !exit.seen.includes(ROAD)) fail(`${tag}: el carro no salió a Calle 11`);
+      else console.log(`[smoke:centro] ${tag}: sale a Calle 11 — ${exit.moved} px`);
+    }
   }
 }
 

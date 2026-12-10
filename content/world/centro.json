@@ -595,22 +595,22 @@
           "poly": [
             [
               -35,
-              29.5
+              28.5
             ],
             [
               -8,
-              29.5
+              28.5
             ],
             [
               -8,
-              34.5
+              35.5
             ],
             [
               -35,
-              34.5
+              35.5
             ]
           ],
-          "_note": "LAS DOS ISLAS DE ABAJO SE PARTEN EN CUATRO: un pasillo de 5 m a cada lado de la plaza, más angosto que los del centro y la diagonal. Llega a la acera pero no la abre: no es entrada de carro."
+          "_note": "LAS DOS ISLAS DE ABAJO SE PARTEN EN CUATRO: un paso de 7 m a cada lado de la plaza que conecta con la acera."
         },
         {
           "id": "isla_este",
@@ -618,91 +618,38 @@
           "poly": [
             [
               8,
-              29.5
+              28.5
             ],
             [
               32,
-              29.5
+              28.5
             ],
             [
               32,
-              34.5
+              35.5
             ],
             [
               8,
-              34.5
+              35.5
             ]
           ]
         },
         {
           "id": "noroeste",
           "floor": "adoquin",
-          "line": [
-            [
-              -3,
-              -50
-            ],
-            [
-              -28.2,
-              -82.6
-            ]
-          ],
-          "wM": 6,
-          "_note": "LA SALIDA EN DIAGONAL a la izquierda de los bustos (pedido 2026-12-06, la aérea): sale del PASEO CENTRAL por debajo de la plazoleta —más abajo que las gradas de la plataforma, para no montarse en ellas— y sube al noroeste hasta la Avenida 3, por el lado de la Calle 11. Como la diagonal de la Calle 9, LLEGA HASTA DENTRO DE LA CALZADA: la acera se pinta encima, así que el sendero termina al ras del cordón, con el ángulo de la calle y no a escuadra de sí mismo."
+          "poly": [[-0.7, -52], [-27, -86], [-36.3, -82], [-9, -47], [-5, -43.5], [-3, -43.5]],
+          "_note": "Acceso diagonal desde Avenida 3. El lado de las estatuas conserva la separación con las gradas. Del lado del césped se ensancha y abre el giro hacia el paseo central. La punta llega bajo la calzada para que el cordón recorte la boca."
+        },
+        {
+          "id": "oeste_central",
+          "floor": "adoquin",
+          "poly": [[-43, -31.5], [-10, -31.5], [-5, -34], [-3, -34], [-3, -20], [-5, -20], [-10, -22.5], [-43, -22.5]],
+          "_note": "Salida directa desde el paseo central por el medio de la isla oeste. Abre la acera de Calle 11."
         },
         {
           "id": "palacio",
           "floor": "cemento",
-          "poly": [
-            [
-              25.0,
-              -85.0
-            ],
-            [
-              30.0,
-              -86.0
-            ],
-            [
-              35.0,
-              -87.9
-            ],
-            [
-              40.0,
-              -88.9
-            ],
-            [
-              60.0,
-              -88.9
-            ],
-            [
-              60.0,
-              -60.8
-            ],
-            [
-              59.3,
-              -56.9
-            ],
-            [
-              53.4,
-              -54.5
-            ],
-            [
-              48.4,
-              -53.5
-            ],
-            [
-              42.4,
-              -52.5
-            ],
-            [
-              39.0,
-              -50.7
-            ],
-            [
-              25.0,
-              -50.7
-            ]
-          ],
+          "fence": "palacio",
           "paintPoly": [
             [25.0, -94.0],
             [45.0, -98.0],
@@ -760,16 +707,19 @@
         },
         {
           "id": "noroeste",
-          "at": [
-            -23.2,
-            -76.1
-          ],
-          "wM": 8,
-          "from": [
-            -3,
-            -50
-          ],
-          "_note": "la boca de la salida del noroeste en la Avenida 3: donde su sendero entra a la acera, siguiendo su rumbo"
+          "at": [-25, -75.2],
+          "wM": 10,
+          "from": [-4.8, -49.1],
+          "paint": true,
+          "_note": "La apertura de Avenida 3 sigue la diagonal y crece hacia el césped."
+        },
+        {
+          "id": "oeste_central",
+          "at": [-37, -27],
+          "wM": 9,
+          "from": [-4, -27],
+          "paint": true,
+          "_note": "Cruce directo de la acera en Calle 11, al centro de la isla oeste."
         }
       ],
       "steps": [
@@ -2288,7 +2238,7 @@
       "lamps": [
         [
           -7.2,
-          -30
+          -38
         ],
         [
           7.2,
@@ -2323,8 +2273,8 @@
         },
         {
           "at": [
-            -23,
-            -27
+            -28,
+            -38
           ],
           "s": 1.25,
           "k": "almendro"
@@ -2352,7 +2302,8 @@
           ],
           "s": 1.75,
           "k": "guanacaste",
-          "_note": "el árbol grande entre las astas y el Palacio"
+          "aboveFence": true,
+          "_note": "El árbol grande entre las astas y el Palacio. Su copa pasa por encima de la malla."
         },
         {
           "at": [
@@ -2509,79 +2460,13 @@
       "fences": [
         {
           "id": "palacio",
-          "_": "LA CERCA DEL PALACIO, calcada de la aérea del autor (2026-12-06): corre por detrás de la acera de la Avenida 3, baja por el costado del parqueo —paralela a la Calle 9—, sigue la curva de la calle y cierra contra el parque por el sur y el oeste. De las fotos: un murete de bloques, postes amarillos, la malla y un tubo oxidado arriba, y matas por dentro. En la Avenida 3 su portón, cerrado. Es maciza (no se entra), y la malla se ve: en el lienzo, un velo; en 3D, su rombo de alambre",
-          "line": [
-            [
-              25.0,
-              -85.0
-            ],
-            [
-              30.0,
-              -86.0
-            ],
-            [
-              35.0,
-              -87.9
-            ],
-            [
-              40.0,
-              -88.9
-            ],
-            [
-              60.0,
-              -88.9
-            ],
-            [
-              60.0,
-              -60.8
-            ],
-            [
-              59.3,
-              -56.9
-            ],
-            [
-              53.4,
-              -54.5
-            ],
-            [
-              48.4,
-              -53.5
-            ],
-            [
-              42.4,
-              -52.5
-            ],
-            [
-              39.0,
-              -50.7
-            ],
-            [
-              25.0,
-              -50.7
-            ],
-            [
-              25.0,
-              -85.0
-            ]
-          ],
+          "_": "El murete y la malla siguen el borde interior de la acera de Avenida 3 y la acera detrás de la bahía de Calle 9. Al sur, la cerca gira con la curva de Calle 9 y cierra contra el parque. Una franja de enredadera cubre la malla, incluido el portón cerrado.",
+          "line": [[25, -84.89], [46.55, -89.11], [60.88, -89.77], [59.55, -61.55], [63.11, -58.4], [62.61, -57.77], [59.82, -56.22], [40.63, -51.66], [38.99, -51.11], [25, -51.11], [25, -84.89]],
           "hM": 2.1,
           "baseM": 0.85,
           "postEveryM": 2.6,
-          "gates": [
-            {
-              "at": [
-                48.4,
-                -88.9
-              ],
-              "wM": 4.4
-            }
-          ],
-          "matas": {
-            "everyM": 2.3,
-            "insetM": 1.1,
-            "skip": 0.22,
-            "_": "las matas por dentro de la cerca: una cada tanto, con huecos, nunca contra el Palacio ni frente al portón"
-          }
+          "gates": [{ "at": [48.4, -89.2], "wM": 4.4 }],
+          "vine": true
         }
       ],
       "bays": [

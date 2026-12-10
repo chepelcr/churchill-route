@@ -20,7 +20,7 @@
 // lo que se para en la acera, en una parcela o en el parque se queda donde estaba. Las calles de tierra, de
 // lastre y los puentes quedan a ras, como en el lienzo.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { CanvasTexture, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace } from "three";
+import { CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { render as paintCanvas } from "../canvas2d.js";
 import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext } from "../c2d/gfx.js";
@@ -30,7 +30,7 @@ import { centroBaysInView, paintCentroBayAsphalt, paintCentroBayCano } from "../
 import { withSink3d } from "../sink3d.js";
 import { nullRig } from "./rigMesh.js";
 import { Faces, surfacePoint } from "./geometry.js";
-import { reliefAt, reliefPending, reliefTouches } from "../centroRelief.js";
+import { reliefAt, reliefPending, reliefSun, reliefTouches } from "../centroRelief.js";
 
 const ppm = W.PX_PER_M;
 const CHUNK_PX = W.TILE_PX / 10;   // 80 m: diez por mosaico, así un trozo nunca cruza el borde de uno
@@ -152,7 +152,27 @@ function kerbWalls(mask, i, j, hilly) {
   return faces;
 }
 
-function chunkMesh(i, j, tex, hilly, drop = 0) {
+function shadeRelief(material, lighting) {
+  const R = MATERIALS.centro.relief;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.reliefDirection = lighting.direction;
+    shader.uniforms.reliefStrength = lighting.strength;
+    shader.vertexShader = `attribute vec2 reliefSlope; varying vec2 lawnSlope;
+` + shader.vertexShader
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n lawnSlope = reliefSlope;");
+    shader.fragmentShader = `uniform vec3 reliefDirection; uniform float reliefStrength; varying vec2 lawnSlope;
+` + shader.fragmentShader
+      .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>
+        vec3 lawnNormal = normalize(vec3(-lawnSlope, 1.0));
+        float diffuse = dot(lawnNormal, reliefDirection) - reliefDirection.z;
+        float shade = min(${R.maxAlpha}, abs(diffuse) * reliefStrength);
+        vec3 ink = diffuse > 0.0 ? vec3(${R.lit.join(".0, ")}.0) : vec3(${R.dark.join(".0, ")}.0);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, ink / 255.0, shade);
+      `);
+  };
+}
+
+function chunkMesh(i, j, tex, hilly, lighting, drop = 0) {
   // LAS LOMAS DE LAS ISLAS VERDES levantan el suelo: el trozo que las toca se arma fino y cada vértice sube lo
   // que sube su césped, así la textura del parque —senderos, adoquín, césped— se dobla con la loma. El piso de
   // abajo (la calzada) no tiene lomas
@@ -160,14 +180,24 @@ function chunkMesh(i, j, tex, hilly, drop = 0) {
   const n = fine ? Math.ceil(CHUNK_M / RELIEF_STEP_M) : 8, geo = new PlaneGeometry(CHUNK_M, CHUNK_M, n, n);
   geo.rotateX(-Math.PI / 2);
   const cx = (i + 0.5) * CHUNK_PX, cy = (j + 0.5) * CHUNK_PX, pos = geo.attributes.position;
+  const slopes = fine ? new Float32Array(pos.count * 2) : null;
+  const sample = ppm * 0.5;
   for (let v = 0; v < pos.count; v++) {
     const x = cx + pos.getX(v) * ppm, y = cy + pos.getZ(v) * ppm;
     pos.setY(v, W.groundZAt(x, y) + LIFT_M - drop + (fine ? reliefAt(x, y) : 0));
+    if (slopes) {
+      slopes[2 * v] = reliefAt(x + sample, y) - reliefAt(x - sample, y);
+      slopes[2 * v + 1] = reliefAt(x, y + sample) - reliefAt(x, y - sample);
+    }
   }
   geo.computeVertexNormals();
   const mat = new MeshLambertMaterial({
     map: tex, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
   });
+  if (slopes) {
+    geo.setAttribute("reliefSlope", new Float32BufferAttribute(slopes, 2));
+    shadeRelief(mat, lighting);
+  }
   const mesh = new Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.position.set(cx / ppm, 0, cy / ppm);
@@ -182,6 +212,7 @@ function chunkMesh(i, j, tex, hilly, drop = 0) {
  */
 export function createGroundDetail(wallMaterial) {
   const group = new Group();
+  const lighting = { direction: { value: new Vector3() }, strength: { value: 0 } };
   group.name = "suelo de cerca";
   const chunks = new Map();
   const free = (key, c) => {
@@ -192,13 +223,13 @@ export function createGroundDetail(wallMaterial) {
   const stats = { chunks: 0, painted: 0, ms: 0, kerbWalls: 0 };
 
   function build(w, tSeconds) {
-    const hilly = reliefTouches(w.i * CHUNK_PX, w.j * CHUNK_PX, (w.i + 1) * CHUNK_PX, (w.j + 1) * CHUNK_PX);
+    const hilly = w.hilly;
     const canvas = paintChunk(w.i, w.j, w.size, tSeconds);
     const roads = KERB_M > 0 ? chunkRoads(w.i, w.j) : [];
     const x0 = w.i * CHUNK_PX, y0 = w.j * CHUNK_PX;
     const bays = KERB_M > 0 ? centroBaysInView({ x0, y0, x1: x0 + CHUNK_PX, y1: y0 + CHUNK_PX }) : [];
     if (!roads.length && !bays.length) {
-      const tex = texture(canvas), mesh = chunkMesh(w.i, w.j, tex, hilly);
+      const tex = texture(canvas), mesh = chunkMesh(w.i, w.j, tex, hilly, lighting);
       group.add(mesh);
       return { meshes: [mesh], texs: [tex], mask: null };
     }
@@ -217,7 +248,7 @@ export function createGroundDetail(wallMaterial) {
     const rgba = mg.getImageData(0, 0, KERB_N, KERB_N).data, mask = new Uint8Array(KERB_N * KERB_N);
     for (let p = 0; p < mask.length; p++) mask[p] = rgba[p * 4 + 3];
     const texUp = texture(upper), texDown = texture(canvas);
-    const up = chunkMesh(w.i, w.j, texUp, hilly), down = chunkMesh(w.i, w.j, texDown, hilly, KERB_M);
+    const up = chunkMesh(w.i, w.j, texUp, hilly, lighting), down = chunkMesh(w.i, w.j, texDown, hilly, lighting, KERB_M);
     const faces = kerbWalls(mask, w.i, w.j, hilly);
     const meshes = [up, down];
     let walls = null;
@@ -244,8 +275,15 @@ export function createGroundDetail(wallMaterial) {
       // un trozo cuyo mosaico no ha llegado se pintaría en blanco: se espera
       if (!W.tileResident || !W.tileResident((i + 0.5) * CHUNK_PX, (j + 0.5) * CHUNK_PX)) continue;
       // …y uno con lomas espera a que la loma se pueda medir
-      if (reliefPending(i * CHUNK_PX, j * CHUNK_PX, (i + 1) * CHUNK_PX, (j + 1) * CHUNK_PX)) continue;
-      want.push({ key: `${i},${j}`, i, j, d, size: d <= Math.max(NEAR_M, farM * 0.75) ? NEAR_TEX : FAR_TEX });
+      const bounds = [i * CHUNK_PX, j * CHUNK_PX, (i + 1) * CHUNK_PX, (j + 1) * CHUNK_PX];
+      const hilly = reliefTouches(...bounds);
+      if (hilly && reliefPending(...bounds)) continue;
+      want.push({ hilly, key: `${i},${j}`, i, j, d, size: d <= Math.max(NEAR_M, farM * 0.75) ? NEAR_TEX : FAR_TEX });
+    }
+    if (want.some((w) => w.hilly)) {
+      const { direction, light } = reliefSun();
+      lighting.direction.value.set(...direction);
+      lighting.strength.value = light < 0.05 ? 0 : light * MATERIALS.centro.relief.gain;
     }
     want.sort((a, b) => a.d - b.d);
     let built = 0;

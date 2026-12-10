@@ -226,12 +226,12 @@ class CentroRegistryTests(unittest.TestCase):
         self.assertEqual(kinds, ["gable", "plana", "pyramid", "pyramid"], "dos alas en pirámide, una a dos aguas, una plana")
 
     def test_the_palace_grounds_are_fenced_and_parked_like_the_faro(self):
-        """La cerca del Palacio (calcada de la aérea) lo rodea, cerrada, con sus matas; y su parqueo es una bahía como la
+        """La cerca del Palacio (calcada de la aérea) lo rodea con la enredadera pegada a la malla; y su parqueo es una bahía como la
         del Faro y la del Parque Marino: asfalto pegado a la Calle 9, la acera por detrás (pedido 2026-12-06)."""
         mora = next(p for p in self.doc["places"] if p["id"] == "mora")
         fence = next(f for f in mora["fences"] if f["id"] == "palacio")
         self.assertEqual(fence["line"][0], fence["line"][-1], "la cerca da la vuelta completa")
-        self.assertIn("matas", fence)
+        self.assertTrue(fence["vine"])
         floor = next(s for s in mora["paved"] if s["id"] == "palacio")
         self.assertEqual(floor["floor"], "cemento", "el piso del Palacio es de cemento")
         bay = next(b for b in mora["bays"] if b["id"] == "parqueo_palacio")
@@ -249,17 +249,11 @@ class CentroRegistryTests(unittest.TestCase):
         más abajo que las de la plataforma: no se monta en ellas (pedido 2026-12-06)."""
         mora = next(p for p in self.doc["places"] if p["id"] == "mora")
         exit_ = next(s for s in mora["paved"] if s["id"] == "noroeste")
-        (ax, ay), (bx, by) = exit_["line"]
-        length = math.hypot(bx - ax, by - ay)
-        ux, uy = (bx - ax) / length, (by - ay) / length
-
-        def clearance(pu, pv):           # del borde del sendero a un punto, en metros (negativo: adentro)
-            t = max(0.0, min(length, (pu - ax) * ux + (pv - ay) * uy))
-            return math.hypot(pu - ax - ux * t, pv - ay - uy * t) - exit_["wM"] / 2
-
+        boundary = exit_["poly"]
         platform = next(s for s in mora["structures"] if s.get("id") == "plataforma")
-        self.assertGreater(ay, platform["at"][1] + platform["tiers"][0]["box"][1] / 2,
-                           "la salida del noroeste vuelve a nacer a la altura de la plataforma")
+        self.assertTrue(all(y > platform["at"][1] + platform["tiers"][0]["box"][1] / 2
+                            for x, y in boundary if x >= -5),
+                        "la salida del noroeste vuelve a nacer a la altura de la plataforma")
         for st in mora["steps"]:
             self.assertGreater(st.get("riseM", 0), 0, f"{st.get('id')}: gradas sin altura se ven planas")
             self.assertGreaterEqual(st["n"], 2)
@@ -270,7 +264,8 @@ class CentroRegistryTests(unittest.TestCase):
             for cu, cv in ((-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, d / 2), (-w / 2, d / 2)):
                 pu = st["at"][0] + cu * math.cos(a) - cv * math.sin(a)
                 pv = st["at"][1] + cu * math.sin(a) + cv * math.cos(a)
-                self.assertGreater(clearance(pu, pv), 1.0, f"la salida del noroeste se monta en {st['id']}")
+                self.assertFalse(point_in_poly((pu, pv), boundary), f"la salida del noroeste se monta en {st['id']}")
+                self.assertGreater(point_polyline_dist((pu, pv), [*boundary, boundary[0]]), 1.0)
         side = next(s for s in mora["steps"] if s["id"] == "gradas_plataforma")
         self.assertAlmostEqual(side["riseM"], platform["tiers"][0]["z"][1], 2,
                                msg="las gradas de la plataforma suben hasta su losa")
@@ -339,7 +334,7 @@ class CentroEmittedWorldTests(unittest.TestCase):
                 self.assertEqual(self.cls_at(cx, cy), BOULEVARD, f"{place['id']}/{shape['id']}: el piso no se puede recorrer")
         # una isla verde del parque y el jardín norte de la Catedral: pared
         ppm = self.meta["pxPerMeter"]
-        for pid, (u, v) in (("mora", (-20, -30)), ("mora", (20, 45)), ("catedral", (0, -30))):
+        for pid, (u, v) in (("mora", (-20, -39)), ("mora", (20, 45)), ("catedral", (0, -30))):
             p = self.place(pid)
             a = p["ang"]
             x = p["ox"] + (u * math.cos(a) - v * math.sin(a)) * ppm
@@ -363,7 +358,7 @@ class CentroEmittedWorldTests(unittest.TestCase):
                     s += cell / 2
                 self.assertLessEqual(seen, {ROAD, BOULEVARD}, f"{place['id']}/{mo['id']}: hay pared entre la calle y el piso")
 
-    def test_palace_paving_reaches_the_sidewalk_without_moving_the_fence(self):
+    def test_palace_paving_uses_the_fence_boundary_and_reaches_the_sidewalk(self):
         mora = self.place("mora")
         floor = next(shape for shape in mora["paved"] if shape["id"] == "palacio")
         fence = next(shape for shape in mora["fences"] if shape["id"] == "palacio")
@@ -381,6 +376,28 @@ class CentroEmittedWorldTests(unittest.TestCase):
             with self.subTest(local=(u, v)):
                 self.assertTrue(point_in_poly(p, painted))
                 self.assertFalse(point_in_poly(p, stamped))
+
+    def test_palace_fence_follows_the_sidewalk(self):
+        mora = self.place("mora")
+        fence = next(f for f in mora["fences"] if f["id"] == "palacio")
+        self.assertTrue(fence["vine"])
+        points = list(zip(fence["pts"][::2], fence["pts"][1::2]))
+        bay = next(b for b in mora["bays"] if b["id"] == "parqueo_palacio")
+        bay_back = list(zip(bay["ring"][::2], bay["ring"][1::2]))[1:3]
+        ppm, acera = self.meta["pxPerMeter"], self.meta["aceraPx"]
+        for point in points[2:4]:
+            self.assertAlmostEqual(point_polyline_dist(point, bay_back) / ppm, 0.55, delta=0.08)
+
+        x, y = points[0]
+        tile_px = self.meta["tilePx"]
+        with open(os.path.join(WORLD, "tiles", f"{int(x // tile_px)}_{int(y // tile_px)}.json"), encoding="utf-8") as source:
+            roads = json.load(source)["roads"]
+        for name, boundary in (("Avenida 3 Filiberto Sinfontes", points[:3]), ("Calle 9", points[4:9])):
+            edges = [(road["w"] / 2, list(zip(road["pts"][::2], road["pts"][1::2])))
+                     for road in roads if road.get("name") == name]
+            for point in boundary:
+                setback = min(point_polyline_dist(point, path) - half - acera for half, path in edges) / ppm
+                self.assertAlmostEqual(setback, 0.5, delta=0.1)
 
     def test_palace_bay_mouth_overlaps_the_actual_asphalt_along_the_curve(self):
         bay = next(shape for shape in self.place("mora")["bays"] if shape["id"] == "parqueo_palacio")
@@ -402,14 +419,13 @@ class CentroEmittedWorldTests(unittest.TestCase):
                 self.assertGreater(margin_m, 0.16, "la boca y la calzada dejarían un caño en medio")
                 self.assertLess(margin_m, 0.48, "la boca ocuparía demasiado del asfalto de Calle 9")
 
-    def test_a_diagonal_exit_ends_under_the_sidewalk_in_the_asphalt(self):
-        """Las dos salidas en diagonal LLEGAN HASTA DENTRO DE LA CALZADA: la acera se pinta encima, así que el
+    def test_park_exits_end_under_the_sidewalk_in_the_asphalt(self):
+        """Las tres salidas llegan a la calzada: la acera se pinta encima, así que el
         sendero termina al ras del cordón, con el ángulo de la calle, y no a escuadra de sí mismo."""
         mora = self.place("mora")
-        for sid in ("diagonal", "noroeste"):
+        for sid in ("diagonal", "noroeste", "oeste_central"):
             pts = next(s for s in mora["paved"] if s["id"] == sid)["pts"]
-            # una línea sale como caja: los dos vértices del medio son su punta
-            ends = [(pts[2 * i], pts[2 * i + 1]) for i in range(4)]
+            ends = list(zip(pts[::2], pts[1::2]))
             far = max(ends, key=lambda q: math.hypot(q[0] - mora["ox"], q[1] - mora["oy"]))
             tip = [q for q in ends if math.hypot(q[0] - far[0], q[1] - far[1]) < 25 * self.meta["pxPerMeter"]]
             ex, ey = sum(q[0] for q in tip) / len(tip), sum(q[1] for q in tip) / len(tip)

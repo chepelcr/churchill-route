@@ -133,6 +133,10 @@ for (const P of doc.places) {
     else if (s.line) {
       const [[ax, ay], [bx, by]] = s.line, L = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / L * s.wM / 2, ny = (bx - ax) / L * s.wM / 2;
       uv = [[ax + nx, ay + ny], [bx + nx, by + ny], [bx - nx, by - ny], [ax - nx, ay - ny]];
+    } else if (s.fence) {
+      const fence = P.fences?.find((f) => f.id === s.fence);
+      if (!fence) throw new Error(`[centro] el piso ${P.id}/${s.id} necesita la cerca ${s.fence}`);
+      uv = fence.line.slice(0, -1);
     } else uv = s.poly;
     const shape = { id: s.id, floor: s.floor, pts: wound(F.flat(uv)) };
     if (s.paintPoly) shape.paintPts = wound(F.flat(s.paintPoly));
@@ -161,7 +165,7 @@ for (const P of doc.places) {
     // lo que se ESTAMPA va una celda más allá por cada lado: el ráster de la calzada no cae justo
     // donde el trazo de la calle, y la boca tiene que tocar asfalto de verdad (nunca lo cambia)
     const stamp = [...q(2 * CELL, -1, hs + CELL / 2), ...q(2 * CELL, 1, hs + CELL / 2), ...q(-depth - CELL, 1, hs + CELL / 2), ...q(-depth - CELL, -1, hs + CELL / 2)];
-    return { id: mo.id, street: st.name || "", stamp, pts: [...q(over, -1), ...q(over, 1), ...q(-depth, 1), ...q(-depth, -1)].map(r1) };
+    return { id: mo.id, street: st.name || "", ...(mo.paint ? { paint: true } : {}), stamp, pts: [...q(over, -1), ...q(over, 1), ...q(-depth, 1), ...q(-depth, -1)].map(r1) };
   });
 
   // el riachuelo y su puente: dibujo sobre el jardín
@@ -238,45 +242,15 @@ for (const P of doc.places) {
     }
     count("astas", A.count);
   }
-  // LA CERCA (`fences`): su línea en px de mundo, sus portones (cerrados: centro y ancho) y sus MATAS, sembradas por
-  // dentro cada `everyM` con huecos estables (`skip`), nunca frente a un portón ni contra lo macizo (el Palacio, la
-  // caseta). Es pared: sus celdas vuelven a tierra (abajo, con lo macizo)
+  // La cerca define el borde físico; la enredadera usa esa misma línea en el renderer.
   place.fences = [];
-  place.matas = [];
   const fenceLines = [];
-  const hash = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-  const nearSolid = (x, y, m) => solids.some((sp) => {
-    if (inside(x, y, sp)) return true;
-    for (let i = 0, j = sp.length - 2; i < sp.length; j = i, i += 2) {
-      const ax = sp[j], ay = sp[j + 1], bx = sp[i], by = sp[i + 1], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
-      const f = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
-      if (Math.hypot(x - ax - (bx - ax) * f, y - ay - (by - ay) * f) < m * ppm) return true;
-    }
-    return false;
-  });
   for (const fe of P.fences || []) {
     const pts = F.flat(fe.line), gates = (fe.gates || []).map((g) => ({ x: r1(F.at(g.at)[0]), y: r1(F.at(g.at)[1]), w: r1(g.wM * ppm) }));
-    place.fences.push({ id: fe.id, pts, hM: fe.hM, baseM: fe.baseM, postEveryM: fe.postEveryM, gates });
+    place.fences.push({ id: fe.id, pts, hM: fe.hM, baseM: fe.baseM, postEveryM: fe.postEveryM, gates,
+      ...(fe.vine ? { vine: true } : {}) });
     fenceLines.push(pts);
-    const Mt = fe.matas;
-    if (!Mt) continue;
-    const L = fe.line, poly = L.flat();
-    let k = 0;
-    for (let i = 0; i + 1 < L.length; i++) {
-      const [au, av] = L[i], [bu, bv] = L[i + 1], len = Math.hypot(bu - au, bv - av), tu = (bu - au) / len, tv = (bv - av) / len;
-      // la normal que entra: la que deja el punto adentro del contorno
-      let nu = -tv, nv = tu;
-      if (!inside(au + tu * len / 2 + nu * 0.5, av + tv * len / 2 + nv * 0.5, poly)) { nu = -nu; nv = -nv; }
-      for (let s = Mt.everyM / 2; s < len; s += Mt.everyM, k++) {
-        if (hash(k + i * 31) < Mt.skip) continue;
-        const [x, y] = F.at([au + tu * s + nu * Mt.insetM, av + tv * s + nv * Mt.insetM]);
-        if (gates.some((g) => Math.hypot(x - g.x, y - g.y) < g.w / 2 + 1.2 * ppm)) continue;
-        if (nearSolid(x, y, 1.0)) continue;
-        place.matas.push({ x: r1(x), y: r1(y), r: +(0.85 + hash(k * 7 + 3) * 0.3).toFixed(2), k: Math.floor(hash(k * 13 + 5) * 3) });
-      }
-    }
     count("cerca", fe.line.length - 1);
-    count("matas", place.matas.length);
   }
   // LAS BAHÍAS DE PARQUEO (`bays`), con la receta de la del Faro y la del Parque Marino (`shot-punta-preview.mjs`): un
   // trapecio de asfalto pegado a su calle —es calzada—, con las puntas en diagonal y los cajones en batería contra su
@@ -337,7 +311,7 @@ for (const P of doc.places) {
   if (P.relief) place.relief = { heightM: P.relief.heightM, slopeM: P.relief.slopeM, clip: F.flat(P.relief.clip) };
   for (const [id, uv] of Object.entries(P.landmarks || {})) lmMoves[id] = F.at(uv).map(Math.round);
 
-  for (const tr of P.trees || []) { const [x, y] = F.at(tr.at).map(Math.round); flora.trees.push({ x, y, s: tr.s, k: tr.k }); }
+  for (const tr of P.trees || []) { const [x, y] = F.at(tr.at).map(Math.round); flora.trees.push({ x, y, s: tr.s, k: tr.k, ...(tr.aboveFence ? { aboveFence: true } : {}) }); }
   for (const uv of P.palms || []) { const [x, y] = F.at(uv).map(Math.round); flora.palms.push({ x, y, s: 1.0, sway: +((x * 0.37 + y * 0.11) % 6.28).toFixed(2) }); }
   for (const uv of P.lamps || []) { const [x, y] = F.at(uv).map(Math.round); flora.lamps.push({ x, y, ang: 0, type: "led" }); }
 

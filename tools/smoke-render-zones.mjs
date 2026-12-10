@@ -9,6 +9,9 @@ const errors = [];
 async function newGame() {
   const page = await browser.newPage({ viewport: { width: 1050, height: 720 }, serviceWorkers: "block" });
   page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error" && /THREE\.WebGLProgram/.test(message.text())) errors.push(message.text());
+  });
   await page.addInitScript(() => {
     localStorage.setItem("churchill_intro_seen_v1", "1");
     localStorage.setItem("churchill_lang_v1", "en");

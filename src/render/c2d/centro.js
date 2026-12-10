@@ -35,8 +35,7 @@ import { paintMaleconPattern } from "./systemShapes.js";
 import { CANO_PX } from "./streets.js";
 import { state } from "../../game/state.js";
 import { sink3d } from "../sink3d.js";
-import { reliefFields } from "../centroRelief.js";
-import { sunDirection3, sunlight } from "../sun.js";
+import { reliefFields, reliefSun } from "../centroRelief.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
 const M = MATERIALS.centro;
@@ -130,21 +129,14 @@ function drawCentro(view) {
 
 // LAS LOMAS DE LAS ISLAS, SOMBREADAS CON EL SOL (`render/centroRelief.js`): la cara que da al sol más clara, la
 // de atrás más oscura, y lo plano sin tocar. Es UNA imagen chica por lugar —medio metro por píxel— estirada sobre
-// la cuadra, que se rehace cuando el sol se movió lo bastante. Sin sol (de noche), nada. En la vista 3D tampoco:
-// ahí la loma es de verdad (`three/ground.js`) y la sombrea la luz de la escena, y el suelo se pinta con sumidero.
+// la cuadra, que se rehace cuando el sol se movió lo bastante. Three aplica el mismo sombreado sobre la malla.
 const reliefShades = new WeakMap();
 function paintRelief(place) {
   if (!place.relief || sink3d()) return;
-  const light = Math.min(1, sunlight());
+  const { direction: sun, light } = reliefSun();
   if (light < 0.05) return;
   const fld = reliefFields().find((r) => r.place === place);
   if (!fld) return;
-  // EL SOL DEL SOMBREADO: su rumbo de verdad, pero nunca más alto que `maxElevDeg`. A mediodía el sol cae casi a
-  // plomo y TODA ladera recibe menos luz que lo plano, así que la loma se leía como un contorno oscuro y no como
-  // una loma; con el sol bajado, la cara que le da se aclara y la de atrás se oscurece (el sombreado de un mapa)
-  const ray = sunDirection3(), hz = Math.hypot(ray.x, ray.y), R = M.relief;
-  const [dx, dy] = hz > 0.05 ? [ray.x / hz, ray.y / hz] : [Math.SQRT1_2, Math.SQRT1_2];
-  const el = Math.min(Math.atan2(ray.z, hz), R.maxElevDeg * RAD), sun = [-dx * Math.cos(el), -dy * Math.cos(el), Math.sin(el)];
   const F = fld.F, q = (v) => Math.round(v * 40);
   const key = `${q(sun[0])},${q(sun[1])},${q(sun[2])},${q(light)}`;
   let c = reliefShades.get(place);
@@ -283,16 +275,19 @@ function drawCentroStreetside(view) {
       for (const [x0, y0, x1, y1] of b.stallLines) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }
       ctx.stroke(); ctx.lineCap = "round";
     }
-    // LAS BOCAS SON TRANSPARENTES: la acera se queda como es y el carro pasa por encima. `mouth.paint`
-    // las vuelve a pintar con el piso del lugar, entre dos cordones, si hace falta verlas.
-    if (!M.mouth.paint) continue;
+    // Las bocas señaladas continúan el adoquín hasta el asfalto, entre dos bordes.
+    if (!place._paintMouths) place._paintMouths = (place.mouths || []).filter((mo) => M.mouth.paint || mo.paint);
+    if (!place._paintMouths.length) continue;
     const first = floorsOf(place)[0];
     if (!first) continue;
     const floor = M.floors[first.floor];
-    if (!place._mouths) { place._mouths = new Path2D(); for (const mo of place.mouths || []) place._mouths.addPath(pathOf(mo)); }
+    if (!place._mouths) {
+      place._mouths = new Path2D();
+      for (const mo of place._paintMouths) place._mouths.addPath(pathOf(mo));
+    }
     ctx.fillStyle = floor.fill; ctx.fill(place._mouths);
     paintMaleconPattern(ctx, first.band, view, floor, place._mouths, floor.tileM * W.PX_PER_M, "nonzero");
-    for (const mo of place.mouths || []) {
+    for (const mo of place._paintMouths) {
       const p = mo.pts;
       ctx.strokeStyle = M.mouth.edge; ctx.lineWidth = M.mouth.edgeWidth; ctx.lineCap = "butt";
       ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[6], p[7]); ctx.moveTo(p[2], p[3]); ctx.lineTo(p[4], p[5]); ctx.stroke();
@@ -376,30 +371,39 @@ function paintFencePiece(f, p, R) {
     if (!run) R.line([[u0, 0, z0], [u1, 0, z0]], V.railWM, V.gate);
   });
   if (R.shadow) return;                  // la malla no tira una sombra que valga la pena
-  if (!sink3d()) { R.at(h - 0.01, () => R.poly([[u0, 0, z0], [u1, 0, z0], [u1, 0, h], [u0, 0, h]], V.mesh2d)); return; }
-  const H = h - z0, e = V.meshEveryM;
-  R.at(h - 0.01, () => {
-    for (let s = -H; s < Lm; s += e) {
-      // las dos diagonales que arrancan en `s`: una sube hacia +u, la otra hacia -u (desde s + H)
-      const a = Math.max(0, s), c = Math.min(Lm, s + H);
-      if (c - a > 0.02) {
+  if (sink3d()) {
+    const H = h - z0, e = V.meshEveryM;
+    R.at(h - 0.01, () => {
+      for (let s = -H; s < Lm; s += e) {
+        const a = Math.max(0, s), c = Math.min(Lm, s + H);
+        if (c - a <= 0.02) continue;
         R.line([[u0 + a, 0, z0 + (a - s)], [u0 + c, 0, z0 + (c - s)]], V.wireWM, V.wire);
         R.line([[u0 + a, 0, z0 + (s + H - a)], [u0 + c, 0, z0 + (s + H - c)]], V.wireWM, V.wire);
       }
-    }
-  });
+    });
+  } else {
+    R.at(h - 0.01, () => R.poly([[u0, 0, z0], [u1, 0, z0], [u1, 0, h], [u0, 0, h]], V.mesh2d));
+  }
+  if (f.vine) paintFenceVine(R, p, u0, u1, h);
 }
 
-// UNA MATA (`place.matas`): dos o tres bolas de follaje y sus flores rojas
-function paintMata(m, R) {
-  const V = M.mata, r = V.rM[0] + (V.rM[1] - V.rM[0]) * ((m.r - 0.85) / 0.3), ink = V.inks[m.k % V.inks.length];
-  R.at(r * 1.7, () => {
-    R.ball([0, 0, r * 0.75], r, V.dark);
-    R.ball([r * 0.32, -r * 0.24, r * 1.05], r * 0.74, ink);
-    R.ball([-r * 0.36, r * 0.22, r * 0.98], r * 0.62, ink);
-    if (!R.shadow) for (let i = 0; i < V.flowers; i++) {
-      const a = i * 2.4 + m.k, d = r * (0.35 + 0.1 * (i % 3));
-      R.dot([Math.cos(a) * d, Math.sin(a) * d, r * 1.45], 0.11, V.flower);
+// El follaje se aferra a ambas caras de la malla. El tallo enlaza los tramos en postes y esquinas.
+function paintFenceVine(R, p, u0, u1, height) {
+  const V = M.fence.vine, center = height - 0.27, n = Math.ceil((u1 - u0) / V.stepM);
+  const step = (u1 - u0) / n, half = V.widthM / 2;
+  R.at(height, () => {
+    R.line([[u0, 0, center], [u1, 0, center]], V.widthM, V.stem);
+    for (let i = 0; i < n; i++) {
+      const u = u0 + step * i, seed = hash01(p.x * 0.002 + p.y * 0.017 + i * 1.7);
+      const ink = V.leaves[Math.floor(seed * V.leaves.length)];
+      const top = center + 0.13 + seed * 0.2, bottom = center - 0.19 - seed * 0.34;
+      const edge = half * (0.73 + 0.32 * seed);
+      R.poly([[u, 0, top], [u + step / 2, -edge, top - 0.09], [u + step, 0, top - 0.07],
+        [u + step / 2, edge, top - 0.14]], ink);
+      for (const side of [-1, 1]) {
+        R.poly([[u, side * edge, center], [u + step / 2, side * (edge + 0.04), bottom],
+          [u + step, side * edge, center - 0.05], [u + step / 2, side * edge, top - 0.1]], ink);
+      }
     }
   });
 }
@@ -421,9 +425,6 @@ function drawCentroStructures(view) {
     if (!aabbInView(place, view, 60)) continue;
     for (const f of place.fences || []) for (const p of fencePieces(f)) {
       if (inView(p.box)) rigItem(p.x, p.y, p.ang, f.hM, (R) => paintFencePiece(f, p, R), p.box);
-    }
-    for (const m of place.matas || []) {
-      if (m.x > view.x0 - 20 && m.x < view.x1 + 20 && m.y > view.y0 - 20 && m.y < view.y1 + 20) rigItem(m.x, m.y, 0, 2, (R) => paintMata(m, R));
     }
   }
   flushBodies();

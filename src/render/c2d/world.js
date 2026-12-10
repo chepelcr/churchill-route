@@ -26,7 +26,7 @@ import { drawStreetLabels2D, medianPairs, paintRoads, paintTileMedians, paintTil
 import { drawPiers, paintBuilding, paintBuildingsInView } from "./structures.js";
 
 // Orchestrate the painterly world from resident, in-view tiles.
-function drawWorld2D(view, t) {
+function drawWorld2D(view, t, deferredCrowns) {
   const prof = window.__prof;
   let phaseT = prof ? performance.now() : 0;
   const phase = (key) => {
@@ -113,7 +113,7 @@ function drawWorld2D(view, t) {
   }
   // …y los postes del alumbrado, sobre la acera y bajo los rótulos. El pozo de
   // luz lo abre el compositor de noche (`nightlights.js`); esto es la lámpara.
-  endFloraBatch();
+  endFloraBatch(deferredCrowns);
   drawStreetLamps(view);
   if (!texture) drawStreetLabels2D(roads, view);
   // LA SOMBRA DE LAS NUBES, al final del pase del mundo: una nube tapa el suelo,

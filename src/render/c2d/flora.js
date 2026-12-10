@@ -267,7 +267,7 @@ function paintFlora(sp, frame) {
     lift: { dx: raw.dx * k, dy: raw.dy * k },
     sun,
     light: { x: -sun.dx / sl, y: -sun.dy / sl },
-    inks: trunkInks(sp, P),
+    inks: trunkInks(sp, P), aboveFence: frame.aboveFence,
   };
   if (batch) { batch.push([sp, kind, P, args]); return; }
   paintTopdown(ctx, TOP, sp, kind, P, args);
@@ -283,7 +283,7 @@ let batch = null, batchSun = null;
 export function beginFloraBatch() { batch = []; batchSun = null; }
 /** Abre un lote si no hay uno abierto; devuelve si lo abrió (y entonces le toca cerrarlo). */
 function beginFloraBatchIfIdle() { if (batch) return false; batch = []; batchSun = null; return true; }
-export function endFloraBatch() {
+export function endFloraBatch(deferredCrowns = null) {
   const list = batch;
   batch = null;
   if (!list || !list.length) return;
@@ -309,13 +309,24 @@ export function endFloraBatch() {
     if (e.kind === "roots") { ctx.strokeStyle = e.ink; ctx.lineWidth = e.width; ctx.lineCap = "round"; ctx.stroke(e.path); }
     else { ctx.fillStyle = e.ink; ctx.fill(e.path); }
   }
-  for (const [sp, kind, P, args] of list) paintTopdown(ctx, TOP, sp, kind, P, { ...args, only: "crown", base });
+  paintTreeCrowns(list, deferredCrowns);
+}
+
+// Los árboles de copa alta junto a una cerca pueden componer sus hojas después de la malla.
+export function paintTreeCrowns(list, deferredCrowns = null) {
+  if (!list.length) return;
+  const base = ctx.getTransform();
+  for (const tree of list) {
+    const [sp, kind, P, args] = tree;
+    if (deferredCrowns && args.aboveFence) deferredCrowns.push(tree);
+    else paintTopdown(ctx, TOP, sp, kind, P, { ...args, only: "crown", base });
+  }
 }
 
 /** Draw one tree of any species. `tr.k` names it; no `k` is the almendro. */
 function paintTree(tr) {
   if (onFeriaDeck(tr.x, tr.y)) return;
-  paintFlora(species(tr.k), { x: tr.x, y: tr.y, s: tr.s || 1, seed: floraSeed(tr.x, tr.y) });
+  paintFlora(species(tr.k), { x: tr.x, y: tr.y, s: tr.s || 1, seed: floraSeed(tr.x, tr.y), aboveFence: tr.aboveFence });
 }
 
 // A palm keeps its clock/instance phase in this placement module; the authored

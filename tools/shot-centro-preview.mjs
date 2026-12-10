@@ -311,7 +311,11 @@ for (const P of doc.places) {
   if (P.relief) place.relief = { heightM: P.relief.heightM, slopeM: P.relief.slopeM, clip: F.flat(P.relief.clip) };
   for (const [id, uv] of Object.entries(P.landmarks || {})) lmMoves[id] = F.at(uv).map(Math.round);
 
-  for (const tr of P.trees || []) { const [x, y] = F.at(tr.at).map(Math.round); flora.trees.push({ x, y, s: tr.s, k: tr.k, ...(tr.aboveFence ? { aboveFence: true } : {}) }); }
+  for (const tr of P.trees || []) {
+    const [x, y] = F.at(tr.at).map(Math.round);
+    flora.trees.push({ x, y, s: tr.s, k: tr.k,
+      ...(tr.aboveFence ? { aboveFence: true } : {}), ...(tr.beneathRoof ? { beneathRoof: true } : {}) });
+  }
   for (const uv of P.palms || []) { const [x, y] = F.at(uv).map(Math.round); flora.palms.push({ x, y, s: 1.0, sway: +((x * 0.37 + y * 0.11) % 6.28).toFixed(2) }); }
   for (const uv of P.lamps || []) { const [x, y] = F.at(uv).map(Math.round); flora.lamps.push({ x, y, ang: 0, type: "led" }); }
 

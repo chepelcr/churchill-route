@@ -35,6 +35,7 @@ import { paintMaleconPattern } from "./systemShapes.js";
 import { CANO_PX } from "./streets.js";
 import { state } from "../../game/state.js";
 import { sink3d } from "../sink3d.js";
+import { paintTreeCrowns } from "./flora.js";
 import { reliefFields, reliefSun } from "../centroRelief.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
@@ -327,7 +328,7 @@ function rigItem(x, y, ang, topM, form, box = null) {
   if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * V.shadowAlpha, V.shade.shadow, (m) => {
     const R = makeRig(ctx, x, y, ang, ppm, state.cam, m, V.shade, topM); form(R); R.flush(); return R;
   });
-  queueBodyLike({ x, y, ...(box ? { ...box, near: true } : {}), paint: () => {
+  queueBodyLike({ x, y, paintOrder: 0, ...(box ? { ...box, near: true } : {}), paint: () => {
     const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", V.shade, topM); form(R); R.flush();
   } });
 }
@@ -408,7 +409,12 @@ function paintFenceVine(R, p, u0, u1, height) {
   });
 }
 
-function drawCentroStructures(view) {
+function drawCentroStructures(view, crownsUnderRoof) {
+  // La malla se pinta con lo bajo. Estas copas van encima de la malla, antes del edificio.
+  if (crownsUnderRoof?.length) {
+    const { x, y } = state.cam;
+    queueBodyLike({ x, y, paintOrder: 0.5, paint: () => paintTreeCrowns(crownsUnderRoof) });
+  }
   const C = W.CENTRO;
   if (!C || !aabbInView(C, view, 60)) { flushBodies(); return; }
   const ppm = W.PX_PER_M, cam = state.cam, list = [];

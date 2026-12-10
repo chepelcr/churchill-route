@@ -2413,7 +2413,8 @@
           "s": 1.3,
           "k": "almendro",
           "aboveFence": true,
-          "_note": "Almendro de la esquina de Avenida 3 y Calle 9. La copa pasa por encima de la malla del lado del parqueo."
+          "beneathRoof": true,
+          "_note": "Almendro de la esquina de Avenida 3 y Calle 9. La copa queda sobre la malla y debajo del ala."
         }
       ],
       "palms": [

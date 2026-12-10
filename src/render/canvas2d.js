@@ -120,7 +120,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   ctx.setTransform(...cameraAffine(camera, dpr));
   world: {
   if (SCREEN_ONLY) break world;
-  const crownsAboveFences = [];
+  const crownsAboveFences = { underRoof: [], overRoof: [] };
   // Los rótulos se contragiran para seguir siendo LEGIBLES: un nombre de calle
   // de lado no es un nombre de calle. Antes el ángulo viajaba de aquí en
   // `ctx.__worldRot`, y ese canal sólo sabía del giro de la CÁMARA: un rótulo
@@ -276,8 +276,8 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // paredes se corren hacia afuera del centro de la pantalla y pisan el suelo que queda DETRÁS. Lo
   // que camina por ahí está tapado de verdad; pintado después, un peatón salía parado en el techo.
   // Nunca tapa lo que está delante, porque un cuerpo sólo se corre alejándose de la cámara.
-  drawCentroStructures(view);   // el tanque, el Palacio, la Catedral y lo demás que se levanta
-  paintTreeCrowns(crownsAboveFences);
+  drawCentroStructures(view, crownsAboveFences.underRoof);
+  paintTreeCrowns(crownsAboveFences.overRoof);
   split("eCentro");
   // EL TÚNEL BAJO LA MUNICIPALIDAD, por el velo: sólo con el carro DEBAJO del edificio, sólo dentro de su
   // huella y antes del carro; el edificio traslúcido y su oficina van encima (`flushOverBodies`)

@@ -267,7 +267,7 @@ function paintFlora(sp, frame) {
     lift: { dx: raw.dx * k, dy: raw.dy * k },
     sun,
     light: { x: -sun.dx / sl, y: -sun.dy / sl },
-    inks: trunkInks(sp, P), aboveFence: frame.aboveFence,
+    inks: trunkInks(sp, P), aboveFence: frame.aboveFence, beneathRoof: frame.beneathRoof,
   };
   if (batch) { batch.push([sp, kind, P, args]); return; }
   paintTopdown(ctx, TOP, sp, kind, P, args);
@@ -318,7 +318,7 @@ export function paintTreeCrowns(list, deferredCrowns = null) {
   const base = ctx.getTransform();
   for (const tree of list) {
     const [sp, kind, P, args] = tree;
-    if (deferredCrowns && args.aboveFence) deferredCrowns.push(tree);
+    if (deferredCrowns && args.aboveFence) deferredCrowns[args.beneathRoof ? "underRoof" : "overRoof"].push(tree);
     else paintTopdown(ctx, TOP, sp, kind, P, { ...args, only: "crown", base });
   }
 }
@@ -326,7 +326,10 @@ export function paintTreeCrowns(list, deferredCrowns = null) {
 /** Draw one tree of any species. `tr.k` names it; no `k` is the almendro. */
 function paintTree(tr) {
   if (onFeriaDeck(tr.x, tr.y)) return;
-  paintFlora(species(tr.k), { x: tr.x, y: tr.y, s: tr.s || 1, seed: floraSeed(tr.x, tr.y), aboveFence: tr.aboveFence });
+  paintFlora(species(tr.k), {
+    x: tr.x, y: tr.y, s: tr.s || 1, seed: floraSeed(tr.x, tr.y),
+    aboveFence: tr.aboveFence, beneathRoof: tr.beneathRoof,
+  });
 }
 
 // A palm keeps its clock/instance phase in this placement module; the authored

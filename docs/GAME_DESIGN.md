@@ -298,7 +298,7 @@ El recorrido empieza en la plaza sur abierta, con el árbol principal como punto
 | Terrazas | Melchor, Gaspar y Baltasar llevan sus ofrendas. Miden entre 6,55 y 7,4 m. El personaje puede pasar entre las figuras, bordearlas y alzar la vista para verlas desde abajo. |
 | Esquinas de las islas | Catorce parlantes estacionales apuntan hacia los recorridos del parque. Cada ubicación del catálogo identifica el canal `radio-puerto-navidad` para conectar luego la programación musical. |
 
-El conjunto tiene unos 20 × 27 m y se gira 10° hacia el oeste con el origen en `u = 18`, `v = −47`, en metros desde el tanque. El extremo de la rampa sigue el borde del sendero diagonal. Durante la temporada se retiran los tres árboles de esa isla. Las dos terrazas difieren 1,30 m en altura. El piso de las figuras y el del peatón se calculan a partir de las mismas medidas. Las barandas y el desnivel limitan los cruces laterales. El paso de los carros sigue sobre el sendero de la diagonal.
+El conjunto tiene unos 20 × 27 m y se gira 10° hacia el oeste con el origen en `u = 16,6`, `v = −46,5`, en metros desde el tanque. El extremo de la rampa sigue el borde del sendero diagonal. Durante la temporada se retiran los tres árboles de esa isla. Las dos terrazas difieren 1,30 m en altura. El piso de las figuras y el del peatón se calculan a partir de las mismas medidas. Las barandas y el desnivel limitan los cruces laterales. El paso de los carros sigue sobre el sendero de la diagonal.
 
 La versión 3 del catálogo publica el pesebre como una escena para los dos motores. Al cerrar la temporada se retiran el montaje y los parlantes, vuelven los árboles y se restablece el alumbrado público. La decoración de las demás islas y la programación musical se completan por separado.
 

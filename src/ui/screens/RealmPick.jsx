@@ -4,6 +4,7 @@ import { sfx } from "../../game/audio.js";
 import { useT } from "../../i18n/index.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
+import { PARK_DESTINATION } from "../../game/parkWalk.js";
 import { EXPLORE_REALM, UI_SCREEN } from "../../domain/vocabulary.generated.js";
 
 // ¿POR DÓNDE ARRANCA RECORRER? — la ciudad en carro, o el estero en lancha.
@@ -16,11 +17,11 @@ import { EXPLORE_REALM, UI_SCREEN } from "../../domain/vocabulary.generated.js";
 //
 // Antes se llegaba al estero parqueando en el muelle a mitad de partida, lo que
 // arrancaba la Travesía entera —boyas, portones y director de carrera— dentro
-// de un modo sin reloj. Escogerlo aquí es lo que permitió borrar aquel
-// trasbordo.
+// de un modo sin reloj. Este menú también ofrece la visita pública al parque dentro de la ciudad.
 const REALMS = [
   { id: EXPLORE_REALM.CIUDAD, icon: "pin",  swatch: "var(--mint)" },
   { id: EXPLORE_REALM.ESTERO, icon: "boat", swatch: "var(--sky)" },
+  { id: PARK_DESTINATION, icon: "pin", swatch: "var(--gold)" },
 ];
 
 export default function RealmPick({ onPick, onBack }) {

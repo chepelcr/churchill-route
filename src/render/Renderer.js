@@ -30,7 +30,7 @@ import { beginCameraFrame } from "./camera.js";
 import { updateTunnelVeil } from "./tunnelVeil.js";
 import { updateFerryVeils } from "./ferryVeil.js";
 import { autoRenderZoneAt } from "./worldRenderZones.js";
-import { gamePose, setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
+import { gamePose, parkWalkPose, setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
 import { state } from "../game/state.js";
 
 const PIXI_LM = (() => {
@@ -94,6 +94,12 @@ function ensurePerspective() {
   }
 }
 
+export async function prepareParkPerspective() {
+  ensurePerspective();
+  await pendingPerspective;
+  return !!perspective;
+}
+
 /** Un modo de cámara (`cameras/index.js`): `game`, `follow`, `drone` (con `plan` o palancas). Sólo en grabación. */
 export function setCameraMode(id, opts = {}) {
   if (!captureAllowed) return false;
@@ -150,7 +156,7 @@ export function render(tSeconds) {
   activeAutoZone = worldRenderMode === "auto" && !state.attract
     ? autoRenderZoneAt(state.p.x, state.p.y, activeAutoZone)
     : null;
-  const world3dRequested = worldRenderMode === "3d" || activeAutoZone !== null;
+  const world3dRequested = !!state.parkWalk || worldRenderMode === "3d" || activeAutoZone !== null;
   // el velo de la Municipalidad, UNA vez por cuadro y antes de los dos pintores: lo leen el lienzo y la cámara
   // de grabación, y con la grabación encima el lienzo ni se pinta
   updateTunnelVeil(tSeconds);
@@ -158,7 +164,7 @@ export function render(tSeconds) {
   let opacity = 1, screenOnly = false;
   // EL DIRECTOR DE CÁMARAS, si hay un modo activo (o un paso en curso): manda la pose y cuánto se desvanece
   // el lienzo. Sin modo, la cámara de grabación de siempre (`setCaptureView`)
-  const directed = captureAllowed ? updateCameras({
+  const directed = captureAllowed && !state.parkWalk ? updateCameras({
     frame: camera, state, t: tSeconds, dt,
   }) : null;
   if (directed && perspective && world3dRequested) {
@@ -176,7 +182,7 @@ export function render(tSeconds) {
     if (fade > 0 && perspective.draw(camera, fade, dt, directed.pose, tSeconds)) opacity = 1 - fade;
     else perspective.hide();
     if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
-  } else if (captureAllowed && perspective) {
+  } else if (captureAllowed && perspective && !state.parkWalk) {
     if (captureView) visibleView = captureView;
     fade = captureView?.blend ?? Math.max(0, Math.min(1, fade + (captureView ? 1 : -1) * dt / 0.58));
     if (fade > 0 && perspective.draw(camera, fade, dt, visibleView === "driver" ? null : visibleView, tSeconds)) {
@@ -184,14 +190,18 @@ export function render(tSeconds) {
     } else if (fade === 0) perspective.hide();
     if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   }
+  if (state.parkWalk) fade = 0;
   let blending = false;
-  if (!directed && !captureView && fade === 0) {
+  if (!directed && (!captureView || state.parkWalk) && fade === 0) {
     if (world3dRequested) ensurePerspective();
     const step = reducedMotion.matches ? 1 : Math.min(0.08, elapsed) / WORLD_BLEND_SECONDS;
     const nextBlend = world3dRequested ? Math.min(1, worldBlend + step) : Math.max(0, worldBlend - step);
     if ((world3dRequested || nextBlend > 0) && perspective) {
-      screenOnly = perspective.draw(camera, 1, dt, { ...gamePose(camera), world: true }, tSeconds, 1);
-    } else perspective?.hide();
+      const walk = state.parkWalk ? parkWalkPose(camera, state.parkWalk, reducedMotion.matches) : null;
+      screenOnly = perspective.draw(camera, 1, dt, walk?.pose ?? { ...gamePose(camera), world: true }, tSeconds, 1 - (walk?.blend ?? 0));
+      if (screenOnly && walk) opacity = 1 - walk.blend;
+      canvas.style.opacity = String(opacity);
+    } else { perspective?.hide(); canvas.style.opacity = "1"; }
 
     worldBlend = screenOnly ? nextBlend : 0;
     blending = screenOnly && worldBlend < 1;

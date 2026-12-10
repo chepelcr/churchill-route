@@ -8,13 +8,15 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
   crossTheEstero, declinePassage } from "./modes.js";
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
+import { beginParkWalk, orbitParkWalk, parkWalkAvailable, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick } from "./parkWalk.js";
+import { t } from "../i18n/index.js";
 import { attachTouch, attachThrottle } from "./input.js";
 import { update } from "./physics.js";
 import { setAttract, attractTick } from "./attract.js";
 import { channels, esteroThings, laneAt } from "./crossing.js";
 import { setTide } from "./tides.js";
 import { loadProgress, saveProgress, rebuildBarriers } from "./progress.js";
-import { setupCanvas, render, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
+import { setupCanvas, render, prepareParkPerspective, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
 import { tuning } from "./tuning.js";
 
 // Progression is loaded once at module init (before any mode start).
@@ -66,6 +68,25 @@ function attachCanvas(c) {
   requestAnimationFrame((t) => { lastT = t; loop(t); });
 }
 
+async function toggleParkWalk() {
+  if (state.parkWalk) return returnToParkVehicle();
+  if (!parkWalkAvailable() || state.paused || state.parkWalkLoading) return false;
+  if (Math.hypot(state.p.vx || 0, state.p.vy || 0) > 14) {
+    state.storyTip = t("park.stop");
+    return false;
+  }
+  const car = state.p;
+  state.parkWalkLoading = true;
+  const ready = await prepareParkPerspective();
+  if (state.p !== car || !state.running) return false;
+  state.parkWalkLoading = false;
+  if (!ready || !beginParkWalk()) {
+    state.storyTip = t(ready ? "park.noFooting" : "park.requires3d");
+    return false;
+  }
+  return true;
+}
+
 export const Game = {
   state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
   ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
@@ -95,8 +116,9 @@ export const Game = {
   // (`smoke-gate.mjs`) no tiene otra manera de afirmar que abrió, que cerró y que choca
   gates: { list: worldGates, open: gateOpen, leaves: gateLeaves, collide: collideGates },
   attachCanvas, attachTouch, setAttract,
+  toggleParkWalk, orbitParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
   pause: () => { state.paused = !state.paused; },
-  quit: () => { state.running = false; state.over = false; state.won = false; },
+  quit: () => { resetParkWalk(); state.running = false; state.over = false; state.won = false; },
   resetProgress: () => {
     // wipe the save and rebuild the fresh default (economy fields included
     // via ensureEconomy inside loadProgress)

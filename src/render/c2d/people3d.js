@@ -107,7 +107,12 @@ export function paintPerson3d(pe, look = {}) {
     line([x, y], [x + sh.dx, y + sh.dy], S.shadowWM * k, look.shadow || WALKER.shadow);
     ctx.restore();
   }
-  if (!seat) box(rect(lw, ld), floorZ + jump, z1, S.pants, S.pantsSide);
+  if (look.walk) {
+    for (const side of [-1, 1]) {
+      const step = look.walk.gait * look.walk.stride * side;
+      line(at(0, side * lw * 0.23, z1), at(step * 0.32, side * lw * 0.27, floorZ + 0.12), lw * 0.44, S.pants);
+    }
+  } else if (!seat) box(rect(lw, ld), floorZ + jump, z1, S.pants, S.pantsSide);
   if (look.bag) box(rect(S.bagM[0] * k, S.bagM[1] * k, 0, (tw / 2 + S.bagM[0] / 2) * k), floorZ + jump + lh * 0.45, z1 + th * 0.2, look.bag, look.bag);
   box(rect(tw, td), z1, z2, shirt, shirtSide);
   const arm = (side, up) => {

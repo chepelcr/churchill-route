@@ -266,7 +266,7 @@ function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
 }
 
 /** El vehículo del jugador EN 3D: su receta de cajas y su chofer, donde está el carro (x, y). */
-function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true, bank = null } = {}) {
+function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true, bank = null, parkedHelmet = null } = {}) {
   const ppm = PX_PER_M, topM = (veh.heightM || 1.5) + 1.5;
   // EN LA CÁMARA LIBRE (el dron) EL VEHÍCULO TIENE SUS PROPORCIONES DE VERDAD. Su arte de juego es largo a propósito
   // —un scooter de siete metros, para que se lea desde arriba— y sus alturas son reales, así que de costado salía
@@ -289,6 +289,21 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   const build = (R) => {
     if (body && veh.body3d) rigBoxes(R, veh.body3d, hwM, hhM, ink, zk, steer);
     if (rider && driver) paintRider(R, driver, VEHICLE_REG.driver3d, ink, hwM, hhM, steer);
+    if (parkedHelmet && driver) {
+      const { side, progress } = parkedHelmet, grip = parkedHelmet.animation.helmetOnGrip ? driver.hands : null;
+      const fromU = driver.at[0] * hwM, fromV = driver.at[1] * hhM, fromZ = driver.seatM + 0.96;
+      const u0 = grip ? grip[0] * hwM : fromU, v0 = grip ? grip[1] * hhM * side : fromV;
+      const z0 = grip ? grip[2] - 0.27 : driver.seatM + 0.2;
+      const t = Math.min(1, Math.max(0, (progress - 0.09) / 0.46));
+      const u = fromU + (u0 - fromU) * t, v = fromV + (v0 - fromV) * t + side * Math.sin(t * Math.PI) * 0.26;
+      const z = fromZ + (z0 - fromZ) * t + Math.sin(t * Math.PI) * 0.18;
+      const color = ink(driver.helmet || "$roof"), r = 0.23 * (driver.scale || 1);
+      R.at(z + r, () => {
+        R.ball([u, v, z], r, color, 10);
+        R.box(u + r * 0.73, v, z - 0.055, z + 0.055, r * 0.72, r * 1.62, VEHICLE_REG.driver3d.shoe);
+        if (grip && t === 1) R.line([[u, v, z + r], [u, v, grip[2]]], 0.035, VEHICLE_REG.driver3d.shoe);
+      });
+    }
     R.flush();
   };
   // la sombra es la de sus piezas y la de su chofer
@@ -697,6 +712,17 @@ function drawPlayer(p, veh) {
   ctx.restore();
   // y su chofer, sobre la cubierta levantada (las lanchas no tienen receta de cajas: su casco es su arte)
   if (veh.driver) paintPlayer3d(p.x + ux, p.y + uy, p.a, veh, { body: false, shadow: false });
+}
+
+export function drawParkWalk(walk, p, veh) {
+  const seated = walk.progress < 0.12;
+  paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
+  if (seated) return;
+  const driver = VEHICLE_REG.driver3d;
+  paintPerson3d(walk.actor, {
+    body: driver.shirt, skin: driver.skin, hair: driver.hair,
+    baseM: walk.footHeightM, walk: { stride: walk.stride, gait: walk.gait },
+  });
 }
 
 /** El corrimiento de la tapa de un vehículo de `heightM`, ya en SU marco (girado `p.a`). */

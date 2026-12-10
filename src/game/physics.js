@@ -5,6 +5,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
 import { GAME_MODE, GEOMETRY_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat } from "./state.js";
+import { containParkVehicle, updateParkWalk } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
 import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hullTopMul, hullTurn } from "./boat.js";
@@ -196,9 +197,23 @@ export function update(dt) {
   if (state.paused || state.over) return;
   tickEditorBoosts(dt, state);
   readInput(); pollGamepad();
+  if (state.parkWalk) {
+    const actor = updateParkWalk(dt);
+    updateDayCycle(dt); updateTide(dt); advanceFerries(dt, null);
+    state.cam.x = actor.x; state.cam.y = actor.y;
+    W.update(actor.x, actor.y);
+    setSpawnCamera(actor.x, actor.y);
+    maintainStreaming(); maintainBusStops(actor.x, actor.y, dt);
+    advanceEntities(dt, false);
+    sfx.engine(0, false, state.vehicleKey);
+    sfx.drift(0);
+    sfx.iceCream(false);
+    return;
+  }
   applyTouch(state.cam, state.p, state.veh);
 
   const p = state.p; const veh = state.veh;
+  const frameStartX = p.x, frameStartY = p.y;
   // FERRIES first, before anything reads the ground. The deck is the only
   // moving surface in the game, so the player has to be carried by it BEFORE
   // the collider runs — otherwise the solver spends the frame pushing them out
@@ -768,6 +783,8 @@ export function update(dt) {
     }
   }
 
+  containParkVehicle(p, frameStartX, frameStartY);
+
   // THE RACE, read AFTER the solver. `advanceCrossing` recovers where she got
   // to by projecting onto the route, so it has to see the pose she actually
   // ended the frame at — running it before the collider would score her at a
@@ -840,10 +857,12 @@ export function update(dt) {
   }
 
   // Pickup / delivery
-  const nk = nearestKiosk(p);
-  if (!state.carrying && nk.lm && nk.d < 38 && p.speed < 60) {
-    if (!state.pendingOrder) pickCustomer();
-    pickUpOrder(nk.lm);
+  if (!state.publicParkVisit && !state.carrying && p.speed < 60) {
+    const nk = nearestKiosk(p);
+    if (nk.lm && nk.d < 38) {
+      if (!state.pendingOrder) pickCustomer();
+      pickUpOrder(nk.lm);
+    }
   }
   if (state.carrying) {
     const c = state.carrying.customer;

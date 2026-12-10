@@ -74,7 +74,18 @@ export function personMesh(faces, pe, look, facing, baseZ, ppm) {
   const floorZ = look.baseM || 0, seat = look.seat;
   const [lw, ld, lh] = S.legsM.map((v) => v * k), [tw, td, th] = S.torsoM.map((v) => v * k);
   const hr = S.headM * k, z1 = floorZ + (seat ? seat.zM * k : jump + lh), z2 = z1 + th, zh = z2 + hr * 0.9;
-  if (!seat) boxW(faces, W, 0, 0, floorZ + jump, z1, lw / 2, ld / 2, S.pants, S.pants);
+  if (look.walk) {
+    for (const side of [-1, 1]) {
+      const step = look.walk.gait * look.walk.stride * side;
+      const hip = W(0, side * lw * 0.26, z1);
+      const knee = W(step * 0.24 + 0.06, side * lw * 0.27, floorZ + lh * 0.55 + Math.max(0, step) * 0.12);
+      const footZ = floorZ + Math.max(0, step) * 0.26;
+      const foot = W(step * 0.47, side * lw * 0.3, footZ + 0.09);
+      tube(faces, hip, knee, lw * 0.22, S.pants);
+      tube(faces, knee, foot, lw * 0.18, S.pants);
+      boxW(faces, W, step * 0.47 + 0.07, side * lw * 0.3, footZ, footZ + 0.12, lw * 0.21, ld * 0.37, S.pants, S.pants);
+    }
+  } else if (!seat) boxW(faces, W, 0, 0, floorZ + jump, z1, lw / 2, ld / 2, S.pants, S.pants);
   if (look.bag) boxW(faces, W, 0, (tw / 2 + S.bagM[0] / 2) * k, floorZ + jump + lh * 0.45, z1 + th * 0.2, S.bagM[0] * k / 2, S.bagM[1] * k / 2, look.bag, look.bag);
   boxW(faces, W, 0, 0, z1, z2, tw / 2, td / 2, shirt, shirt);
   const armR = Math.max(0.05, S.armM * k / 2);
@@ -84,7 +95,12 @@ export function personMesh(faces, pe, look, facing, baseZ, ppm) {
     blob(faces, b, armR * 1.4, armR * 1.4, armR * 1.4, () => skin);
   };
   const arm = (side, up) => reach(side, up ? 0.1 : 0.15, side * (tw / 2 + (up ? 0.25 : 0.05)), up ? z2 + S.raiseM : z1 + 0.1);
-  if (look.raised) { arm(-1, true); arm(1, true); }
+  if (look.walk) {
+    for (const side of [-1, 1]) {
+      const swing = -look.walk.gait * look.walk.stride * side;
+      reach(side, swing * 0.4, side * (tw * 0.54 + 0.05), z1 + 0.07 + Math.abs(swing) * 0.12);
+    }
+  } else if (look.raised) { arm(-1, true); arm(1, true); }
   else if (look.wave) arm(1, Math.sin(ph * 3) > -0.2);
   if (seat) {
     const tap = Math.sin(ph) * 0.06 * k, fu = seat.reachM * k, z = floorZ + seat.handZM * k;

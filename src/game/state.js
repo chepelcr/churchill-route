@@ -14,6 +14,9 @@ export const state = {
   // other mode. It is chosen at the menu because it decides the MEDIUM, and a
   // medium has to be known before the vehicle picker opens rather than after.
   exploreRealm: null,
+  publicParkVisit: false,
+  parkWalk: null,
+  parkWalkLoading: false,
   // EL PASAJE — los dos muelles del estero como UNA PUERTA, no como un barco.
   //
   // El norte del mapa no está conectado por tierra (una sola aproximación en

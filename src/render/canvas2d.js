@@ -40,7 +40,7 @@ import { flushOverBodies } from "./c2d/bodies.js";
 import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
 import {
   drawAnimal, drawArcadeCoin, drawBeachBall, drawBoat, drawCar, drawGull, drawGullFlock, drawPed, drawSchool,
-  drawPlayer, drawPlayerCarrying, drawTargetCustomer, drawTrain, drawVendor,
+  drawPlayer, drawParkWalk, drawPlayerCarrying, drawTargetCustomer, drawTrain, drawVendor,
   paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./c2d/entities.js";
 import {
@@ -304,15 +304,17 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  // Active delivery target, then player (neither exists in attract mode).
-  // Hybrid: Pixi draws the player body/shadow; only the carrying bar stays.
+  // El vehículo estacionado y el peatón conservan sus posiciones independientes.
   if (!state.attract) {
-    drawTargetCustomer(t);
-    const SK = sink3d();
-    if (SK) SK.mark("player");
-    if (OVERLAY) drawPlayerCarrying(state.p, state.veh);
-    else drawPlayer(state.p, state.veh);
-    if (SK) SK.mark(null);
+    if (state.parkWalk) drawParkWalk(state.parkWalk, state.p, state.veh);
+    else {
+      drawTargetCustomer(t);
+      const SK = sink3d();
+      if (SK) SK.mark("player");
+      if (OVERLAY) drawPlayerCarrying(state.p, state.veh);
+      else drawPlayer(state.p, state.veh);
+      if (SK) SK.mark(null);
+    }
   }
   split("ePlayer");
   // los toldos de los quioscos: el carro entra DEBAJO a recoger (`bodies.js → flushOverBodies`)

@@ -27,6 +27,7 @@ export default function HUD({ onPause }) {
   const [dismissedTip, setDismissedTip] = useState("");
   const [dismissing, setDismissing] = useState(null);
   const s = Game.state;
+  const parkLeisure = s.publicParkVisit || !!s.parkWalk;
   const visibleTip = s.storyTip && s.storyTip !== dismissedTip ? s.storyTip : "";
   const dismissToast = (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -44,7 +45,8 @@ export default function HUD({ onPause }) {
     setDismissedTip(dismissing.value);
     setDismissing(null);
   };
-  const district = s.p ? WORLD.districtAt(s.p.x, s.p.y) : null;
+  const player = s.parkWalk?.actor ?? s.p;
+  const district = player ? WORLD.districtAt(player.x, player.y) : null;
   const toggleDebug = () => {
     const v = !Game.state.debug;
     Game.state.debug = v; setDebug(v);
@@ -74,13 +76,13 @@ export default function HUD({ onPause }) {
   // dónde pausar (`onPause`), y en la pantalla de pausa el HUD se dibuja sin
   // ellos. Eso es una condición de la REGIÓN, no un bloque que se quita.
   const SLOTS = {
-    score: () => (
+    score: () => !parkLeisure && (
       <div className="hud-card score">
         <div className="lbl">{t("hud.score")}</div>
         <div className="val">{s.score.toLocaleString()}</div>
       </div>
     ),
-    combo: () => (
+    combo: () => !parkLeisure && (
       <div className="hud-card combo">
         <div className="lbl">{t("hud.combo")}</div>
         <div className="val">×{s.combo}</div>
@@ -92,7 +94,7 @@ export default function HUD({ onPause }) {
     modeCard: () => (
       <div className="hud-card">
         <div className="lbl">{t("hud.mode")}</div>
-        <div className="val" style={{ fontSize: 14 }}>{s.mode === "tutorial" ? t("hud.tutorial") : t("hud.explore")}</div>
+        <div className="val" style={{ fontSize: 14 }}>{s.parkWalk ? t("park.onFoot") : s.mode === "tutorial" ? t("hud.tutorial") : t("hud.explore")}</div>
       </div>
     ),
     timer: () => (
@@ -107,7 +109,7 @@ export default function HUD({ onPause }) {
         <div className="val">{s.stageDeliveries}/{s.stageTarget}</div>
       </div>
     ),
-    deliveries: () => (
+    deliveries: () => !parkLeisure && (
       <div className="hud-card">
         <div className="lbl">{t("hud.deliveries")}</div>
         <div className="val">{s.deliveries}</div>
@@ -126,8 +128,8 @@ export default function HUD({ onPause }) {
     ),
     debugCoords: () => (
       <div className="debug-coords">
-        x {Math.round(s.p.x)} · y {Math.round(s.p.y)}
-        <span className="sep"> | </span>{SURF[WORLD.surfaceAt(s.p.x, s.p.y)] || "?"}
+        x {Math.round(player.x)} · y {Math.round(player.y)}
+        <span className="sep"> | </span>{SURF[WORLD.surfaceAt(player.x, player.y)] || "?"}
         <span className="sep"> | </span>{district.id}
       </div>
     ),

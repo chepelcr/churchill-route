@@ -281,6 +281,12 @@ Other landmark types (visual / atmosphere): lighthouse, ferry, cruise pier, chur
 
 ---
 
+### Visita pública al Parque Mora y Cañas
+
+Recorrer ofrece una entrada directa a la plaza sur con los vehículos terrestres disponibles en la partida. La visita abarca el parque y las calles perimetrales. Entrar por este acceso conserva el progreso de Historia y ofrece un paseo sin entregas.
+
+Al detenerse dentro del área se puede estacionar, bajarse y controlar al conductor a pie. La cámara desciende a una vista 3D de tercera persona. En PC, WASD mueve al personaje relativo a la cámara y el mouse rota al arrastrar. En móvil, el joystick mueve al personaje y un segundo dedo puede girar o inclinar la cámara. El botón de subir vuelve a estar disponible al acercarse al vehículo y devuelve la vista al modo de gráficos seleccionado.
+
 ## Tech Stack
 
 | Layer | Technology |

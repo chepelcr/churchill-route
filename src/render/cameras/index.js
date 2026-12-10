@@ -20,6 +20,8 @@
 // Mientras ningún modo toma la entrada, la jugabilidad es la de siempre.
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
+import { parkFooting } from "../../game/parkWalk.js";
+import { reliefAt } from "../centroRelief.js";
 import { autopilot, createDrone, DRONE, stepDrone } from "../../game/drone.js";
 
 const V = EFFECTS.view3d;
@@ -93,6 +95,27 @@ export function gamePose(frame) {
     // el arriba de la pantalla, en el mundo: el giro de la cámara del juego deshecho
     up: [-Math.sin(r), -Math.cos(r), 0], fovDeg: fov, game: true,
   };
+}
+
+/** Cámara de juego detrás del peatón, con la misma interpolación que el director. */
+export function parkWalkPose(frame, walk, reducedMotion) {
+  const actor = walk.actor, a = walk.cameraFacing, c = Math.cos(a), s = Math.sin(a);
+  const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y);
+  const back = 5.2 * Math.cos(walk.cameraPitch) * ppm;
+  let distance = back;
+  for (let step = ppm; step < back; step += ppm * 0.42) {
+    if (!parkFooting(actor.x - c * step, actor.y - s * step)) { distance = step - ppm * 0.28; break; }
+  }
+  const x = actor.x - c * distance, y = actor.y - s * distance;
+  const local = walk.progress;
+  const blend = reducedMotion ? (walk.phase === "boarding" ? 0 : 1) : local * local * (3 - 2 * local);
+  const tilt = Math.sin(walk.cameraPitch);
+  const follow = {
+    eye: [x, y, Math.max(W.groundZAt(x, y) + 0.62, height + 1.7 + tilt * 5.2)],
+    aim: [actor.x + c * ppm * 1.2, actor.y + s * ppm * 1.2, height + Math.max(0.35, 1.4 - tilt * 4.2)],
+    up: [0, 0, 1], fovDeg: 58,
+  };
+  return { pose: { ...blendPose(gamePose(frame), follow, blend), free: blend }, blend };
 }
 
 const modes = {

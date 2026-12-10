@@ -33,6 +33,11 @@ function prepare(body) {
   const ca = Math.cos(site.ang), sa = Math.sin(site.ang), ppm = W.PX_PER_M;
   const toWorld = (u, v) => [site.ox + (u * ca - v * sa) * ppm, site.oy + (u * sa + v * ca) * ppm];
   const validLocal = (u, v) => bounded(u, -55, 85) && bounded(v, -100, 75);
+  const projectMarkers = (points = []) => {
+    if (!Array.isArray(points) || points.length > 16 || !points.every((point) =>
+      Array.isArray(point) && point.length === 2 && validLocal(...point))) throw Error("Season markers");
+    return points.map(([u, v]) => toWorld(u, v));
+  };
   const slugs = new Set();
   return body.seasons.map((row) => {
     const start = Date.parse(row?.startsAt), end = Date.parse(row?.endsAt), pack = row?.pack;
@@ -41,10 +46,8 @@ function prepare(body) {
         || ![1, schemaVersion].includes(pack?.schemaVersion) || pack.area !== "mora"
         || !Array.isArray(pack.assets) || !bounded(pack.assets.length, 1, 12)
         || !Array.isArray(pack.placements) || !bounded(pack.placements.length, 1, 36)) throw Error("Season entry");
-    const unlit = pack.unlitLamps ?? [];
-    if (!Array.isArray(unlit) || unlit.length > 16 || !unlit.every((point) =>
-      Array.isArray(point) && point.length === 2 && validLocal(...point))) throw Error("Season lamps");
-    const unlitLamps = unlit.map(([u, v]) => toWorld(u, v));
+    const unlitLamps = projectMarkers(pack.unlitLamps);
+    const hiddenTrees = projectMarkers(pack.hiddenTrees);
     slugs.add(row.slug);
     const assets = new Map();
     for (const a of pack.assets) {
@@ -73,7 +76,7 @@ function prepare(body) {
     if (bulbs > 1600) throw Error("Season circuit budget");
     const plantLights = fixtures.filter((item) => item.kind === "tree-lights" || item.kind === "palm-lights");
     const props = fixtures.filter((item) => !plantLights.includes(item));
-    return { start, end, fixtures: props, plantLights, unlitLamps };
+    return { start, end, fixtures: props, plantLights, unlitLamps, hiddenTrees };
   });
 }
 
@@ -99,11 +102,19 @@ export function plantLightsAt(x, y) {
   return null;
 }
 
-export function publicLampOff({ x, y }) {
+// Los centros de la cuadra y los objetos se redondean por separado al emitir el mapa.
+function activeMarkerNear(field, x, y) {
   const now = Date.now();
-  // Los centros de la cuadra y los postes se redondean por separado al emitir el mapa.
   return packs.some((pack) => now >= pack.start && now < pack.end
-    && pack.unlitLamps.some(([lx, ly]) => (x - lx) ** 2 + (y - ly) ** 2 <= 1.5 ** 2));
+    && pack[field].some(([lx, ly]) => (x - lx) ** 2 + (y - ly) ** 2 <= 1.5 ** 2));
+}
+
+export function publicLampOff({ x, y }) {
+  return activeMarkerNear("unlitLamps", x, y);
+}
+
+export function seasonTreeHidden({ x, y }) {
+  return activeMarkerNear("hiddenTrees", x, y);
 }
 
 export function startSeasonUpdates() {

@@ -2,6 +2,8 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { seasonFixtures } from "../../content/seasons.js";
 import { PX_PER_M } from "../../domain/units.js";
+import { reliefAt } from "../centroRelief.js";
+import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
 import { ctx } from "./gfx.js";
 import { parallaxOffset } from "./depth.js";
@@ -130,6 +132,12 @@ function bow(R, x, y, z, size) {
 function tunnel(R, item) {
   const half = item.widthM / 2, h = item.heightM, depth = Math.min(7.6, item.widthM * 0.82);
   const rise = Math.min(half, h * 0.43), shoulder = h - rise, hoops = 5;
+  const ground = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
+  const origin = ground(item.x, item.y);
+  const foot = (u, v) => {
+    const [x, y] = R.P(u, v, 0);
+    return [u, v, ground(x, y) - origin - 0.04];
+  };
   const point = (t, y) => {
     if (t < 0.19) return [-half, y, 0.16 + (shoulder - 0.16) * t / 0.19];
     if (t > 0.81) return [half, y, 0.16 + (shoulder - 0.16) * (1 - t) / 0.19];
@@ -139,7 +147,7 @@ function tunnel(R, item) {
   R.at(h, () => {
     const positions = rings(hoops, (_, i) => depth * (i / (hoops - 1) - 0.5));
     for (const y of positions) {
-      const ribs = [point(0, y), ...rings(15, (_, i) => point(0.19 + 0.62 * i / 14, y)), point(1, y)];
+      const ribs = [foot(-half, y), ...rings(15, (_, i) => point(0.19 + 0.62 * i / 14, y)), foot(half, y)];
       R.line(ribs, 0.10, M.metal);
     }
     for (const t of [0.08, 0.25, 0.43, 0.57, 0.75, 0.92]) {

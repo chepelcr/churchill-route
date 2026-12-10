@@ -16,7 +16,7 @@
 import { WORLD2D as W } from "../../world2d/index.js";
 import { SURFACE } from "../../game/surfaces.js";
 import { state } from "../../game/state.js";
-import { plantLightsAt } from "../../content/seasons.js";
+import { plantLightsAt, seasonTreeHidden } from "../../content/seasons.js";
 import { ACERA_PX, ctx, flatPath, hash01, mixColor, textureScale } from "./gfx.js";
 import { paintTopdown, topdownKind, topdownRecipe } from "./floraTop.js";
 import FLORA from "../../assets/flora.json" with { type: "json" };
@@ -331,7 +331,7 @@ export function paintTreeCrowns(list, deferredCrowns = null) {
 
 /** Draw one tree of any species. `tr.k` names it; no `k` is the almendro. */
 function paintTree(tr) {
-  if (onFeriaDeck(tr.x, tr.y)) return;
+  if (seasonTreeHidden(tr) || onFeriaDeck(tr.x, tr.y)) return;
   paintFlora(species(tr.k), {
     x: tr.x, y: tr.y, s: tr.s || 1, seed: floraSeed(tr.x, tr.y),
     aboveFence: tr.aboveFence, beneathRoof: tr.beneathRoof,

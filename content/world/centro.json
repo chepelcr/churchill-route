@@ -720,6 +720,22 @@
           "from": [-4, -27],
           "paint": true,
           "_note": "Cruce directo de la acera en Calle 11, al centro de la isla oeste."
+        },
+        {
+          "id": "isla_oeste",
+          "at": [-31, 32],
+          "wM": 7,
+          "from": [-8, 32],
+          "paint": true,
+          "_note": "El paso inferior de Calle 11 abre la acera en su mismo eje."
+        },
+        {
+          "id": "isla_este",
+          "at": [28.5, 32],
+          "wM": 7,
+          "from": [8, 32],
+          "paint": true,
+          "_note": "El paso inferior de Calle 9 abre la acera en su mismo eje."
         }
       ],
       "steps": [
@@ -1771,7 +1787,6 @@
         },
         {
           "id": "plataforma",
-          "name": "Bustos de Mora y Cañas",
           "at": [
             0,
             -69.5
@@ -1805,7 +1820,6 @@
         {
           "kit": "busto_canas",
           "id": "busto_canas",
-          "name": "General José María Cañas",
           "at": [
             -4.2,
             -69.5
@@ -1824,7 +1838,6 @@
         {
           "kit": "busto_mora",
           "id": "busto_mora",
-          "name": "Presidente Juan Rafael Mora",
           "at": [
             4.2,
             -69.5

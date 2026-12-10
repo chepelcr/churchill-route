@@ -26,6 +26,7 @@
 // Las islas verdes y los edificios son `land` sin que nadie lo diga.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
+import { centroFencePieces } from "../src/domain/centroFence.js";
 import { area2, bbox, buildBody, footprint, wound } from "../src/render/c2d/bodyGeometry.js";
 
 const WORLD = "src/world2d";
@@ -244,12 +245,24 @@ for (const P of doc.places) {
   }
   // La cerca define el borde físico; la enredadera usa esa misma línea en el renderer.
   place.fences = [];
-  const fenceLines = [];
+  const fenceLines = [], gateFloors = [];
   for (const fe of P.fences || []) {
-    const pts = F.flat(fe.line), gates = (fe.gates || []).map((g) => ({ x: r1(F.at(g.at)[0]), y: r1(F.at(g.at)[1]), w: r1(g.wM * ppm) }));
-    place.fences.push({ id: fe.id, pts, hM: fe.hM, baseM: fe.baseM, postEveryM: fe.postEveryM, gates,
-      ...(fe.vine ? { vine: true } : {}) });
-    fenceLines.push(pts);
+    const pts = F.flat(fe.line);
+    const gates = (fe.gates || []).map((g) => ({
+      x: r1(F.at(g.at)[0]), y: r1(F.at(g.at)[1]), w: r1(g.wM * ppm),
+      ...(g.openDeg ? { openDeg: g.openDeg } : {}),
+    }));
+    const fence = { id: fe.id, pts, hM: fe.hM, baseM: fe.baseM, postEveryM: fe.postEveryM, gates,
+      ...(fe.vine ? { vine: true } : {}) };
+    place.fences.push(fence);
+    for (const piece of centroFencePieces(fence)) {
+      for (const pts of piece.lines) fenceLines.push({ pts, clearance: CELL * (piece.gate ? 0.4 : 0.75) });
+      if (piece.gate?.openDeg) {
+        const c = Math.cos(piece.ang), sn = Math.sin(piece.ang), lo = -piece.len / 2;
+        gateFloors.push([[lo, -CELL * 1.5], [0, -CELL * 1.5], [0, 2 * CELL], [lo, 2 * CELL]]
+          .flatMap(([u, v]) => [piece.x + c * u - sn * v, piece.y + sn * u + c * v]));
+      }
+    }
     count("cerca", fe.line.length - 1);
   }
   // LAS BAHÍAS DE PARQUEO (`bays`), con la receta de la del Faro y la del Parque Marino (`shot-punta-preview.mjs`): un
@@ -324,7 +337,7 @@ for (const P of doc.places) {
   for (const st of place.structures) bbox([st.x0, st.y0, st.x1, st.y1], B);
   for (const fu of place.fused) bbox(fu.pts, B);
   Object.assign(place, { x0: Math.floor(B.x0), y0: Math.floor(B.y0), x1: Math.ceil(B.x1), y1: Math.ceil(B.y1) });
-  stamps.push({ place, own, B: bbox(own), solids, bodies, fences: fenceLines, bays: bayPolys });
+  stamps.push({ place, own, B: bbox(own), solids, bodies, fences: fenceLines, gateFloors, bays: bayPolys });
 }
 
 // ───────────────────────────── el ráster ─────────────────────────────
@@ -333,7 +346,7 @@ for (const P of doc.places) {
 const near = Math.ceil(aceraPx / CELL);
 const disc = [];
 for (let dy = -near; dy <= near; dy++) for (let dx = -near; dx <= near; dx++) if (dx * dx + dy * dy <= near * near) disc.push([dx, dy]);
-for (const { place, own, B, solids, bodies, fences, bays } of stamps) {
+for (const { place, own, B, solids, bodies, fences, gateFloors, bays } of stamps) {
   // 0) las bahías de parqueo son calzada: se estampan antes, y la cuadra arma su anillo de acera alrededor
   for (const bp of bays) {
     const bb = bbox(bp);
@@ -343,14 +356,11 @@ for (const { place, own, B, solids, bodies, fences, bays } of stamps) {
       if (q.T.g[q.i] !== C.road) { q.T.g[q.i] = C.road; q.T.dirty = true; count(`${place.id}: bahía`); }
     }
   }
-  // a menos de una celda de la línea de una cerca: pared
-  const onFence = (x, y) => fences.some((fp) => {
-    for (let i = 0; i + 3 < fp.length; i += 2) {
-      const ax = fp[i], ay = fp[i + 1], bx = fp[i + 2], by = fp[i + 3], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
-      const f = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2));
-      if (Math.hypot(x - ax - (bx - ax) * f, y - ay - (by - ay) * f) < CELL * 0.75) return true;
-    }
-    return false;
+  // El murete y cada hoja de metal bloquean en su posición real.
+  const onFence = (x, y) => fences.some(({ pts: [ax, ay, bx, by], clearance }) => {
+    const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+    const f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+    return Math.hypot(x - ax - dx * f, y - ay - dy * f) < clearance;
   });
   const cells = [];
   for (let y = Math.floor(B.y0 / CELL) * CELL + CELL / 2; y < B.y1; y += CELL) {
@@ -370,7 +380,7 @@ for (const { place, own, B, solids, bodies, fences, bays } of stamps) {
   // 2) el piso gris (nunca sobre la acera), 3) las bocas (sólo ellas abren la acera), 4) lo macizo
   for (const c of cells) {
     if (c.cls === C.land && place.paved.some((s) => inside(c.x, c.y, s.pts))) c.cls = C.boulevard;
-    if (place.mouths.some((mo) => inside(c.x, c.y, mo.stamp))) c.cls = C.boulevard;
+    if (place.mouths.some((mo) => inside(c.x, c.y, mo.stamp)) || gateFloors.some((p) => inside(c.x, c.y, p))) c.cls = C.boulevard;
     if (c.cls === C.boulevard && (solids.some((s) => inside(c.x, c.y, s)) || onFence(c.x, c.y))) c.cls = C.land;
   }
   for (const c of cells) {

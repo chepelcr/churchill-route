@@ -35,6 +35,7 @@ import { paintMaleconPattern } from "./systemShapes.js";
 import { CANO_PX } from "./streets.js";
 import { state } from "../../game/state.js";
 import { sink3d } from "../sink3d.js";
+import { centroFencePieces, centroGateLeaves } from "../../domain/centroFence.js";
 import { paintTreeCrowns } from "./flora.js";
 import { reliefFields, reliefSun } from "../centroRelief.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -333,43 +334,47 @@ function rigItem(x, y, ang, topM, form, box = null) {
   } });
 }
 
-// LA CERCA (`place.fences`), partida en tramos —cada tramo su pieza en la cola, para que se ordene de lejos a cerca
-// como lo demás— y cortada en sus portones
-function fencePieces(f) {
-  if (f._pieces) return f._pieces;
-  const out = [], P = f.pts;
-  for (let i = 0; i + 3 < P.length; i += 2) {
-    const ax = P[i], ay = P[i + 1], bx = P[i + 2], by = P[i + 3], L = Math.hypot(bx - ax, by - ay);
-    if (L < 1) continue;
-    const ux = (bx - ax) / L, uy = (by - ay) / L, ang = Math.atan2(uy, ux), cuts = [];
-    for (const g of f.gates || []) {
-      const s = (g.x - ax) * ux + (g.y - ay) * uy, d = Math.abs((g.x - ax) * uy - (g.y - ay) * ux);
-      if (d < 3 && s > 0 && s < L) cuts.push([Math.max(0, s - g.w / 2), Math.min(L, s + g.w / 2)]);
-    }
-    const piece = (kind, s0, s1) => {
-      const cx = ax + ux * (s0 + s1) / 2, cy = ay + uy * (s0 + s1) / 2;
-      out.push({ kind, x: cx, y: cy, len: s1 - s0, ang,
-        box: { x0: Math.min(ax + ux * s0, ax + ux * s1) - 2, y0: Math.min(ay + uy * s0, ay + uy * s1) - 2,
-          x1: Math.max(ax + ux * s0, ax + ux * s1) + 2, y1: Math.max(ay + uy * s0, ay + uy * s1) + 2 } });
-    };
-    let s0 = 0;
-    for (const [c0, c1] of cuts.sort((a, b) => a[0] - b[0])) { if (c0 - s0 > 1) piece("run", s0, c0); piece("gate", c0, c1); s0 = c1; }
-    if (L - s0 > 1) piece("run", s0, L);
-  }
-  return (f._pieces = out);
+// Dos hojas de hierro con bisagras en los extremos del vano. El óxido y la deformación
+// de la hoja abierta se dibujan sobre el marco, sin extender la vegetación al portón.
+function paintPalaceGate(R, half, h, gate) {
+  const V = M.fence, G = V.gateWear;
+  R.at(h, () => {
+    for (const u of [-half, half]) R.line([[u, 0, 0], [u, 0, h]], V.postWM * 1.6, V.gate);
+    centroGateLeaves(half, gate.openDeg).forEach(([ax, ay, bx, by], i) => {
+      const damaged = i === 0 && !!gate.openDeg;
+      const point = (f, z) => [ax + (bx - ax) * f, ay + (by - ay) * f, z];
+      const bottom = (f) => G.bottomM - (damaged ? f * 0.09 : 0);
+      const top = (f) => h - 0.12 - (damaged ? f * 0.24 : f * 0.035);
+      R.line([point(0, bottom(0)), point(0, top(0)), point(0.52, top(0.52) - (damaged ? 0.08 : 0)),
+        point(1, top(1)), point(1, bottom(1)), point(0, bottom(0))], G.frameM, V.gate);
+      R.line([point(0.04, bottom(0.04) + 0.1), point(0.96, top(0.96) - 0.1)], G.barM, damaged ? G.rust : G.bars);
+      for (let k = 1; k < 6; k++) {
+        const f = k / 6;
+        const bent = damaged && k === 4;
+        R.line([point(f, bottom(f)), point(bent ? f + 0.09 : f, bent ? top(f) - 0.45 : top(f))],
+          G.barM, damaged && k >= 3 ? G.rust : G.bars);
+      }
+      if (!R.shadow) {
+        R.line([point(0.39, bottom(0.39)), point(0.64, bottom(0.64))], G.frameM * 1.1, G.rust);
+        R.line([point(0.91, h * 0.48), point(1, h * 0.48)], G.frameM, G.rust);
+      }
+    });
+  });
 }
 
-// un tramo: el murete de bloques y su tapa, los postes amarillos sobre él, el tubo oxidado de arriba y la malla —en el
-// lienzo un velo; con el sumidero 3D su rombo de alambre—. El portón no tiene murete: su marco del mismo tubo, más su
-// travesaño de abajo, y la malla de piso a tubo
+// Los paños de malla siguen la misma posición en el lienzo y en Three.
 function paintFencePiece(f, p, R) {
-  const V = M.fence, Lm = p.len / W.PX_PER_M, h = f.hM, run = p.kind === "run", z0 = run ? f.baseM : 0.12;
-  const u0 = -Lm / 2, u1 = Lm / 2, n = Math.max(1, Math.round(Lm / f.postEveryM));
-  if (run) R.at(f.baseM, () => R.box(0, 0, 0, f.baseM, Lm, V.wallTM, { top: V.blockTop, side: V.block }));
+  const V = M.fence, Lm = p.len / W.PX_PER_M, h = f.hM;
+  const u0 = -Lm / 2, u1 = Lm / 2;
+  if (p.gate) { paintPalaceGate(R, u1, h, p.gate); return; }
+  const z0 = f.baseM, n = Math.max(1, Math.round(Lm / f.postEveryM));
+  R.at(z0, () => R.box(0, 0, 0, z0, Lm, V.wallTM, { top: V.blockTop, side: V.block }));
   R.at(h, () => {
-    for (let k = 0; k <= n; k++) { const u = u0 + Lm * k / n; R.line([[u, 0, run ? f.baseM : 0], [u, 0, h]], V.postWM, run ? V.post : V.gate); }
+    for (let k = 0; k <= n; k++) {
+      const u = u0 + Lm * k / n;
+      R.line([[u, 0, z0], [u, 0, h]], V.postWM, V.post);
+    }
     R.line([[u0, 0, h], [u1, 0, h]], V.railWM, V.rail);
-    if (!run) R.line([[u0, 0, z0], [u1, 0, z0]], V.railWM, V.gate);
   });
   if (R.shadow) return;                  // la malla no tira una sombra que valga la pena
   if (sink3d()) {
@@ -429,7 +434,7 @@ function drawCentroStructures(view, crownsUnderRoof) {
   const inView = (b, m = 20) => b.x1 > view.x0 - m && b.x0 < view.x1 + m && b.y1 > view.y0 - m && b.y0 < view.y1 + m;
   for (const place of C.places) {
     if (!aabbInView(place, view, 60)) continue;
-    for (const f of place.fences || []) for (const p of fencePieces(f)) {
+    for (const f of place.fences || []) for (const p of (f._pieces ||= centroFencePieces(f))) {
       if (inView(p.box)) rigItem(p.x, p.y, p.ang, f.hM, (R) => paintFencePiece(f, p, R), p.box);
     }
   }

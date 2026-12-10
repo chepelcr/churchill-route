@@ -416,6 +416,21 @@ class CentroEmittedWorldTests(unittest.TestCase):
                 setback = min(point_polyline_dist(point, path) - half - acera for half, path in edges) / ppm
                 self.assertAlmostEqual(setback, 0.5, delta=0.1)
 
+    def test_the_gate_opens_beside_the_unlabelled_guardhouse(self):
+        mora = self.place("mora")
+        self.assertTrue(any(s["id"] == "caseta" for s in mora["structures"]))
+        self.assertFalse(any(p["name"] == "Caseta del Palacio" for p in self.manifest["pois"]))
+        fence = next(f for f in mora["fences"] if f["id"] == "palacio")
+        [gate] = fence["gates"]
+        self.assertGreater(gate["openDeg"], 60)
+        points = list(zip(fence["pts"][::2], fence["pts"][1::2]))
+        center = gate["x"], gate["y"]
+        a, b = min(zip(points, points[1:]), key=lambda side: point_polyline_dist(center, side))
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        k = gate["w"] / (4 * math.hypot(dx, dy))
+        self.assertEqual(self.cls_at(center[0] - k * dx, center[1] - k * dy), BOULEVARD)
+        self.assertEqual(self.cls_at(center[0] + k * dx, center[1] + k * dy), LAND)
+
     def test_palace_bay_mouth_overlaps_the_actual_asphalt_along_the_curve(self):
         bay = next(shape for shape in self.place("mora")["bays"] if shape["id"] == "parqueo_palacio")
         points = list(zip(bay["bay"][::2], bay["bay"][1::2]))

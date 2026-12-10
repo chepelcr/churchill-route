@@ -2119,12 +2119,13 @@
       "wM": 0.14
     },
     "fence": {
-      "_note": "LA CERCA DEL PALACIO (`place.fences`, `c2d/centro.js → paintFence`): el murete de bloques con su tapa, los postes amarillos, el tubo oxidado de arriba y la malla — en el lienzo un velo (`mesh2d`), en 3D su rombo de alambre cada `meshEveryM`. El portón, del mismo tubo",
-      "block": "#a7a298", "blockTop": "#bfbab0", "post": "#c8a13c", "rail": "#7b4b2f", "gate": "#8b5b3b",
+      "_note": "LA CERCA DEL PALACIO (`place.fences`, `c2d/centro.js → paintFence`): el murete de bloques con su tapa, los postes amarillos, el tubo oxidado de arriba y la malla — en el lienzo un velo (`mesh2d`), en 3D su rombo de alambre cada `meshEveryM`. El portón usa marcos y barrotes de metal con desgaste",
+      "block": "#a7a298", "blockTop": "#bfbab0", "post": "#c8a13c", "rail": "#7b4b2f", "gate": "#64645c",
       "mesh2d": "rgba(176,184,186,0.38)", "wire": "#a0a7a8",
       "wallTM": 0.22, "postWM": 0.1, "railWM": 0.08, "wireWM": 0.03, "meshEveryM": 0.55,
       "shadowAlpha": 0.5,
       "shade": { "side": "#2d2a26", "litK": 0.12, "darkK": 0.34, "bottomK": 0.5, "shadow": "#000000" },
+      "gateWear": { "bars": "#797971", "rust": "#815d44", "frameM": 0.105, "barM": 0.055, "bottomM": 0.16 },
       "vine": { "stem": "#335a34", "leaves": ["#416a37", "#507743", "#64864a"], "widthM": 0.64, "stepM": 0.48 }
     },
     "mouth": {

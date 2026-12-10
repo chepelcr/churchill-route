@@ -2085,7 +2085,6 @@
         },
         {
           "id": "caseta",
-          "name": "Caseta del Palacio",
           "at": [
             42.0,
             -86.3
@@ -2474,12 +2473,12 @@
       "fences": [
         {
           "id": "palacio",
-          "_": "El murete y la malla siguen el borde interior de la acera de Avenida 3 y la acera detrás de la bahía de Calle 9. Al sur, la cerca gira con la curva de Calle 9 y cierra contra el parque. Una franja de enredadera cubre la malla, incluido el portón cerrado.",
+          "_": "El murete y la malla siguen el borde interior de la acera de Avenida 3 y la acera detrás de la bahía de Calle 9. Al sur, la cerca gira con la curva de Calle 9 y cierra contra el parque. Una franja de enredadera cubre la malla. Junto a la caseta se abre un portón metálico deteriorado, con una hoja abierta hacia adentro.",
           "line": [[25, -84.89], [46.55, -89.11], [60.88, -89.77], [59.55, -61.55], [63.11, -58.4], [62.61, -57.77], [59.82, -56.22], [40.63, -51.66], [38.99, -51.11], [25, -51.11], [25, -84.89]],
           "hM": 2.1,
           "baseM": 0.85,
           "postEveryM": 2.6,
-          "gates": [{ "at": [48.4, -89.2], "wM": 4.4 }],
+          "gates": [{ "at": [49.35, -89.24], "wM": 5, "openDeg": 78 }],
           "vine": true
         }
       ],

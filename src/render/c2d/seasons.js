@@ -4,6 +4,7 @@ import { seasonFixtures } from "../../content/seasons.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { state } from "../../game/state.js";
 import { ctx } from "./gfx.js";
+import { parallaxOffset } from "./depth.js";
 import { makeRig } from "./rig3d.js";
 import { queueOverLike } from "./bodies.js";
 import { registerLampSource } from "./nightlights.js";
@@ -183,8 +184,27 @@ const recipes = {
   "tank-wreath": tankWreath,
 };
 
-export function drawSeasonFixtures(view) {
-  for (const item of seasonFixtures(view)) {
+export function isSeasonArch(item) {
+  return item.kind === "holiday-arch" || item.kind === "light-tunnel";
+}
+
+export function seasonArchTouchesCrown(item, crown, radius) {
+  const c = Math.cos(item.angle), s = Math.sin(item.angle);
+  const lift = parallaxOffset(state.cam, item.x, item.y, item.heightM, PX_PER_M);
+  const crownHeight = (crown.hBase + crown.hTop) / 2;
+  const dx = crown.x + (crown.lean?.dx || 0) + crown.lift.dx * crownHeight - item.x - lift.dx / 2;
+  const dy = crown.y + (crown.lean?.dy || 0) + crown.lift.dy * crownHeight - item.y - lift.dy / 2;
+  const halfWidth = item.widthM * PX_PER_M / 2 + Math.abs(lift.dx * c + lift.dy * s) / 2;
+  const halfDepth = (item.kind === "light-tunnel" ? Math.min(7.6, item.widthM * 0.82) / 2 : 0.5) * PX_PER_M
+    + Math.abs(lift.dy * c - lift.dx * s) / 2;
+  const u = Math.max(0, Math.abs(dx * c + dy * s) - halfWidth);
+  const v = Math.max(0, Math.abs(dy * c - dx * s) - halfDepth);
+  const spread = radius + Math.hypot(crown.lift.dx, crown.lift.dy) * (crown.hTop - crown.hBase) / 2;
+  return u * u + v * v <= spread * spread;
+}
+
+export function drawSeasonFixtures(fixtures) {
+  for (const item of fixtures) {
     queueOverLike({ x: item.x, y: item.y, paint() {
       const R = makeRig(ctx, item.x, item.y, item.angle, PX_PER_M, state.cam, "cam", M.shade, item.heightM + 0.5);
       recipes[item.kind](R, item);

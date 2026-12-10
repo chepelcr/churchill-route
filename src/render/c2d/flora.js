@@ -323,7 +323,9 @@ export function paintTreeCrowns(list, deferredCrowns = null) {
   for (const tree of list) {
     const [sp, kind, P, args] = tree;
     if (deferredCrowns && args.aboveFence) deferredCrowns[args.beneathRoof ? "underRoof" : "overRoof"].push(tree);
-    else paintTopdown(ctx, TOP, sp, kind, P, { ...args, only: "crown", base });
+    else if (deferredCrowns?.overlapsArch?.(args, sp.r * args.s * (TOP.radiusMul[kind] ?? 1))) {
+      deferredCrowns.overArches.push(tree);
+    } else paintTopdown(ctx, TOP, sp, kind, P, { ...args, only: "crown", base });
   }
 }
 

@@ -30,7 +30,8 @@ import { drawChannel, drawEstero } from "./c2d/estero.js";
 import { drawLandmark, drawLote, drawParcels } from "./c2d/landmarks.js";
 import { drawAttractions, drawFeriaNightEffects } from "./c2d/attractions.js";
 import { drawPuntaGates, drawPuntaNight } from "./c2d/punta.js";
-import { drawSeasonFixtures } from "./c2d/seasons.js";
+import { drawSeasonFixtures, isSeasonArch, seasonArchTouchesCrown } from "./c2d/seasons.js";
+import { seasonFixtures } from "../content/seasons.js";
 import { drawCentroStructures } from "./c2d/centro.js";
 import { drawMunicipalTunnel, drawTunnelUnderside } from "./c2d/municipalTunnel.js";
 import { sink3d } from "./sink3d.js";
@@ -121,7 +122,12 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   ctx.setTransform(...cameraAffine(camera, dpr));
   world: {
   if (SCREEN_ONLY) break world;
-  const crownsAboveFences = { underRoof: [], overRoof: [] };
+  const fixtures = seasonFixtures(view);
+  const arches = fixtures.filter(isSeasonArch);
+  const deferredCrowns = {
+    underRoof: [], overRoof: [], overArches: [],
+    overlapsArch: arches.length ? (tree, radius) => arches.some((arch) => seasonArchTouchesCrown(arch, tree, radius)) : null,
+  };
   // Los rótulos se contragiran para seguir siendo LEGIBLES: un nombre de calle
   // de lado no es un nombre de calle. Antes el ángulo viajaba de aquí en
   // `ctx.__worldRot`, y ese canal sólo sabía del giro de la CÁMARA: un rótulo
@@ -152,7 +158,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     }
     // Painterly 2-D world from resident tiles: land silhouette + road strokes +
     // buildings + palms/trees (replaces the corridor's global-array drawers).
-    drawWorld2D(view, t, crownsAboveFences);
+    drawWorld2D(view, t, deferredCrowns);
     drawEditorWorld(view, "districts");
     if (!COLLECT) drawPoiTags(view, ZOOM);   // real business names, small, over the ground
   }
@@ -277,9 +283,9 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // paredes se corren hacia afuera del centro de la pantalla y pisan el suelo que queda DETRÁS. Lo
   // que camina por ahí está tapado de verdad; pintado después, un peatón salía parado en el techo.
   // Nunca tapa lo que está delante, porque un cuerpo sólo se corre alejándose de la cámara.
-  drawCentroStructures(view, crownsAboveFences.underRoof);
-  paintTreeCrowns(crownsAboveFences.overRoof);
-  drawSeasonFixtures(view);
+  drawCentroStructures(view, deferredCrowns.underRoof);
+  paintTreeCrowns(deferredCrowns.overRoof);
+  drawSeasonFixtures(fixtures);
   split("eCentro");
   // EL TÚNEL BAJO LA MUNICIPALIDAD, por el velo: sólo con el carro DEBAJO del edificio, sólo dentro de su
   // huella y antes del carro; el edificio traslúcido y su oficina van encima (`flushOverBodies`)
@@ -311,6 +317,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   split("ePlayer");
   // los toldos de los quioscos: el carro entra DEBAJO a recoger (`bodies.js → flushOverBodies`)
   flushOverBodies();
+  paintTreeCrowns(deferredCrowns.overArches);
   split("eOverBodies");
   // True over-player layer. Covered lanes and stadium roofs live here while
   // physics independently decides whether the vehicle may drive below them.

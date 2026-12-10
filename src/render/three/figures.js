@@ -284,49 +284,76 @@ export function treeMesh(faces, t, baseZ) {
   }
 }
 
-function upperCanopy(positions, triangles, x, y, z) {
-  for (const i of triangles) {
-    const ax = positions[i], az = positions[i + 2];
-    const bx = positions[i + 3] - ax, bz = positions[i + 5] - az;
-    const cx = positions[i + 6] - ax, cz = positions[i + 8] - az;
-    const det = bx * cz - bz * cx;
-    if (Math.abs(det) < 1e-5) continue;
-    const u = ((x - ax) * cz - (z - az) * cx) / det;
-    const v = (bx * (z - az) - bz * (x - ax)) / det;
-    if (u < 0 || v < 0 || u + v > 1) continue;
-    y = Math.max(y, positions[i + 1] * (1 - u - v) + positions[i + 4] * u + positions[i + 7] * v);
+// El primer punto visible desde fuera es la intersección más alejada del eje a esa altura.
+function outerTreeSurface({ positions, normals }, x, y, z, dx, dz) {
+  let far = -1;
+  for (let i = 0; i < positions.length; i += 9) {
+    const nx = normals[i], ny = normals[i + 1], nz = normals[i + 2];
+    const denom = nx * dx + nz * dz;
+    if (Math.abs(denom) < 1e-6) continue;
+    const ax = positions[i] - x, ay = positions[i + 1] - y, az = positions[i + 2] - z;
+    const d = (nx * ax + ny * ay + nz * az) / denom;
+    if (d <= far || d <= 0) continue;
+    const ux = positions[i + 3] - positions[i], uy = positions[i + 4] - positions[i + 1], uz = positions[i + 5] - positions[i + 2];
+    const vx = positions[i + 6] - positions[i], vy = positions[i + 7] - positions[i + 1], vz = positions[i + 8] - positions[i + 2];
+    const px = dx * d - ax, py = -ay, pz = dz * d - az;
+    const uu = ux * ux + uy * uy + uz * uz, uv = ux * vx + uy * vy + uz * vz, vv = vx * vx + vy * vy + vz * vz;
+    const pu = px * ux + py * uy + pz * uz, pv = px * vx + py * vy + pz * vz;
+    const det = uu * vv - uv * uv;
+    if (det < 1e-10) continue;
+    const wa = (vv * pu - uv * pv) / det, wb = (uu * pv - uv * pu) / det;
+    if (wa >= -1e-6 && wb >= -1e-6 && wa + wb <= 1 + 1e-6) far = d;
   }
-  return y;
+  return far > 0 ? [x + dx * (far + 0.07), y, z + dz * (far + 0.07)] : null;
 }
 
-/** Ancla focos sobre las caras reales de la copa, las frondas y el tronco. */
+/** Guirnalda del tronco y focos sobre el exterior real de la copa a varias alturas. */
 export function treeLightsMesh(faces, lenses, t, baseZ) {
-  const fixture = t.decorations;
+  const { bulbs, lights } = t.decorations;
   const { positions, normals } = faces;
-  const crown = [], trunk = [];
+  const { P, hTop, hBase, ppm, seed } = t;
   const palm = t.kind === "palm" || t.kind === "fan";
-  const lowerCrown = baseZ + t.hTop * (palm ? 0.74 : 0.25);
-  for (let i = 0; i < positions.length; i += 9) {
-    const y = (positions[i + 1] + positions[i + 4] + positions[i + 7]) / 3;
-    if (y < lowerCrown) trunk.push(i);
-    else if (normals[i + 1] > -0.3 || palm) crown.push(i);
-  }
-  const trunkBulbs = Math.floor(fixture.bulbs * 0.25);
-  const place = (tris, count, offset) => {
-    for (let k = 0; k < count && tris.length; k++) {
-      const seed = t.seed, index = Math.floor((k + rand(seed, k + offset) * 0.9) * tris.length / count);
-      const i = tris[index], u = pick(seed, k + 300 + offset, [0.16, 0.7]);
-      const v = (1 - u) * pick(seed, k + 500 + offset, [0.18, 0.8]);
-      const flip = palm && normals[i + 1] < 0 ? -1 : 1;
-      const point = [0, 1, 2].map((a) => positions[i + a] * (1 - u - v) + positions[i + a + 3] * u
-        + positions[i + a + 6] * v + normals[i + a] * 0.075 * flip);
-      if (offset) point[1] = upperCanopy(positions, crown, point[0], point[1], point[2]) + 0.045;
-      const r = offset ? 0.155 : 0.095, ink = fixture.lights[(k + offset) % fixture.lights.length];
-      blob(lenses, point, r, r, r, () => ink);
-    }
+  const umbrella = P.umbrella3d;
+  const trunkHeight = palm ? hBase : umbrella ? hTop * (umbrella.heightK ?? 0.62) * (umbrella.underK ?? 0.36) * 0.82 : hBase;
+  const center = (h) => [
+    (t.x + (t.lean?.dx || 0) * h / hTop) / ppm,
+    (t.y + (t.lean?.dy || 0) * h / hTop) / ppm,
+  ];
+  const skin = (h, a) => {
+    const [x, z] = center(h);
+    return outerTreeSurface(faces, x, baseZ + h, z, Math.cos(a), Math.sin(a));
   };
-  place(trunk, trunkBulbs, 0);
-  place(crown, fixture.bulbs - trunkBulbs, 42);
+  const emit = (point, radius, i) => {
+    if (point) blob(lenses, point, radius, radius, radius, () => lights[i % lights.length]);
+  };
+  const trunkBulbs = Math.floor(bulbs * (palm ? 0.54 : 0.40));
+  for (let i = 0; i < trunkBulbs; i++) {
+    const u = (i + 0.65) / trunkBulbs;
+    emit(skin(trunkHeight * (0.06 + u * 0.89), u * TAU * 3.0), 0.12, i);
+  }
+  // Las frondas se abren en cintas finas. Un rayo horizontal al azar puede pasar entre dos hojas;
+  // en este caso se muestrean directamente las caras de las frondas, por ambos lados de la corona.
+  const fronds = [];
+  let crownTop = trunkHeight;
+  for (let i = 0; i < positions.length; i += 9) {
+    const highest = Math.max(positions[i + 1], positions[i + 4], positions[i + 7]);
+    crownTop = Math.max(crownTop, highest - baseZ);
+    if (palm && highest > baseZ + trunkHeight * 0.79 && Math.abs(normals[i + 1]) > 0.18) fronds.push(i);
+  }
+  const count = bulbs - trunkBulbs;
+  for (let i = 0; i < count; i++) {
+    if (palm && fronds.length) {
+      const k = fronds[Math.floor(i * fronds.length / count)];
+      const point = [0, 1, 2].map((a) => (positions[k + a] + positions[k + 3 + a] + positions[k + 6 + a]) / 3);
+      point[1] += i % 2 ? 0.07 : -0.07;
+      emit(point, 0.15, i + trunkBulbs);
+    } else {
+      const a = seed * 0.21 + i * 2.39996;
+      const h = trunkHeight + (crownTop - trunkHeight) * (0.13 + (i + 0.5) / count * 0.79);
+      const point = skin(h, a) || skin(trunkHeight + (crownTop - trunkHeight) * 0.45, a);
+      emit(point, 0.17, i + trunkBulbs);
+    }
+  }
 }
 
 // ── los faroles ──────────────────────────────────────────────────────────────────────────────────────────

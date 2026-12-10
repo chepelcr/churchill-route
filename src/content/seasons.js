@@ -2,10 +2,11 @@ import { WORLD2D as W } from "../world2d/index.js";
 
 const config = import.meta.env.VITE_SEASONS_API_URL;
 const route = "/v1/seasons/active";
+const schemaVersion = 2;
 const id = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const validId = (value) => typeof value === "string" && id.test(value);
 const ink = /^#[0-9a-f]{6}$/i;
-const kinds = new Set(["christmas-tree", "holiday-arch", "tree-lights"]);
+const kinds = new Set(["christmas-tree", "holiday-arch", "light-tunnel", "tank-wreath", "tree-lights", "palm-lights"]);
 const bounded = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const inks = (values, max) => Array.isArray(values) && bounded(values.length, 1, max)
   && values.every((value) => typeof value === "string" && ink.test(value));
@@ -19,7 +20,9 @@ function endpoint() {
     const url = new URL(config);
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
     if ((url.protocol !== "https:" && !(local && url.protocol === "http:")) || url.username || url.password) return null;
-    return new URL(url.pathname.replace(/\/$/, "") + route, url.origin).href;
+    const catalog = new URL(url.pathname.replace(/\/$/, "") + route, url.origin);
+    catalog.searchParams.set("schemaVersion", schemaVersion);
+    return catalog.href;
   } catch { return null; }
 }
 
@@ -28,42 +31,49 @@ function prepare(body) {
   const site = W.CENTRO?.places.find((place) => place.id === "mora");
   if (!site) return [];
   const ca = Math.cos(site.ang), sa = Math.sin(site.ang), ppm = W.PX_PER_M;
+  const toWorld = (u, v) => [site.ox + (u * ca - v * sa) * ppm, site.oy + (u * sa + v * ca) * ppm];
+  const validLocal = (u, v) => bounded(u, -55, 85) && bounded(v, -100, 75);
   const slugs = new Set();
   return body.seasons.map((row) => {
     const start = Date.parse(row?.startsAt), end = Date.parse(row?.endsAt), pack = row?.pack;
     if (!Number.isFinite(start) || !(end > start) || !validId(row.slug) || slugs.has(row.slug)
         || !Number.isInteger(row.revision) || row.revision < 1
-        || pack?.schemaVersion !== 1 || pack.area !== "mora"
+        || ![1, schemaVersion].includes(pack?.schemaVersion) || pack.area !== "mora"
         || !Array.isArray(pack.assets) || !bounded(pack.assets.length, 1, 12)
-        || !Array.isArray(pack.placements) || !bounded(pack.placements.length, 1, 30)) throw Error("Season entry");
+        || !Array.isArray(pack.placements) || !bounded(pack.placements.length, 1, 36)) throw Error("Season entry");
+    const unlit = pack.unlitLamps ?? [];
+    if (!Array.isArray(unlit) || unlit.length > 16 || !unlit.every((point) =>
+      Array.isArray(point) && point.length === 2 && validLocal(...point))) throw Error("Season lamps");
+    const unlitLamps = unlit.map(([u, v]) => toWorld(u, v));
     slugs.add(row.slug);
     const assets = new Map();
     for (const a of pack.assets) {
       if (!a || !validId(a.id) || assets.has(a.id) || !kinds.has(a.kind)
-          || !bounded(a.heightM, 1, 24) || !bounded(a.widthM, 1, 20)
+          || !bounded(a.heightM, 1, 24) || !bounded(a.widthM, 1, 24)
           || !inks(a.foliage, 4) || !inks(a.lights, 6) || !ink.test(a.trim)
-          || !Number.isInteger(a.bulbs) || !bounded(a.bulbs, 8, 120)) throw Error("Season asset");
+          || !Number.isInteger(a.bulbs) || !bounded(a.bulbs, 8, 240)) throw Error("Season asset");
       assets.set(a.id, a);
     }
     const placements = new Set();
     let bulbs = 0;
     const fixtures = pack.placements.map((p) => {
       const asset = assets.get(p?.asset);
-      if (!asset || !validId(p.id) || placements.has(p.id) || !bounded(p.u, -55, 85) || !bounded(p.v, -100, 75)
+      if (!asset || !validId(p.id) || placements.has(p.id) || !validLocal(p.u, p.v)
           || !bounded(p.angle, -360, 360) || !bounded(p.scale, 0.5, 1.5)) throw Error("Season placement");
       placements.add(p.id);
       bulbs += asset.bulbs;
+      const [x, y] = toWorld(p.u, p.v);
       return {
-        ...asset,
-        x: site.ox + (p.u * ca - p.v * sa) * ppm,
-        y: site.oy + (p.u * sa + p.v * ca) * ppm,
+        ...asset, x, y,
         angle: site.ang + p.angle * Math.PI / 180,
         heightM: asset.heightM * p.scale,
         widthM: asset.widthM * p.scale,
       };
     });
-    if (bulbs > 1100) throw Error("Season circuit budget");
-    return { start, end, fixtures };
+    if (bulbs > 1600) throw Error("Season circuit budget");
+    const plantLights = fixtures.filter((item) => item.kind === "tree-lights" || item.kind === "palm-lights");
+    const props = fixtures.filter((item) => !plantLights.includes(item));
+    return { start, end, fixtures: props, plantLights, unlitLamps };
   });
 }
 
@@ -79,11 +89,29 @@ export function seasonFixtures(view, pad = 64) {
   return out;
 }
 
+export function plantLightsAt(x, y) {
+  const now = Date.now();
+  for (const pack of packs) {
+    if (now < pack.start || now >= pack.end) continue;
+    const lights = pack.plantLights.find((item) => (x - item.x) ** 2 + (y - item.y) ** 2 <= 1.5 ** 2);
+    if (lights) return lights;
+  }
+  return null;
+}
+
+export function publicLampOff({ x, y }) {
+  const now = Date.now();
+  // Los centros de la cuadra y los postes se redondean por separado al emitir el mapa.
+  return packs.some((pack) => now >= pack.start && now < pack.end
+    && pack.unlitLamps.some(([lx, ly]) => (x - lx) ** 2 + (y - ly) ** 2 <= 1.5 ** 2));
+}
+
 export function startSeasonUpdates() {
   const url = endpoint();
   if (!url) return () => {};
   const cacheKey = `churchill_seasons_v1:${url}`;
-  try { packs = prepare(JSON.parse(localStorage.getItem(cacheKey))); } catch { /* no usable cache */ }
+  const legacyKey = cacheKey.slice(0, cacheKey.indexOf("?"));
+  try { packs = prepare(JSON.parse(localStorage.getItem(cacheKey) ?? localStorage.getItem(legacyKey))); } catch { /* no usable cache */ }
 
   let pending;
   let stopped = false;

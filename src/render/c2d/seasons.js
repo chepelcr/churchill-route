@@ -28,55 +28,64 @@ function bulbs(R, item, locate, radius) {
   }
 }
 
-function star(R, height, gold) {
-  const shape = rings(10, (t, i) => polar(i % 2 ? 0.69 : 1.48, t * TAU - Math.PI / 2, 0));
-  R.poly(shape.map(([x, y]) => [x, y, height - 0.65]), gold);
-  for (const ry of [-0.15, 0.15]) {
-    R.poly(shape.map(([x, y]) => [x, ry, height - 1.48 - y]), gold);
-  }
+function starOutline(radius, at, points = 5) {
+  return rings(2 * points + 1, (_, i) => {
+    const a = i * Math.PI / points, r = radius * (i % 2 ? 0.47 : 1);
+    return at(Math.sin(a) * r, Math.cos(a) * r);
+  });
 }
 
 function christmasTree(R, item) {
   const h = item.heightM, r = item.widthM / 2;
-  R.at(0.35, () => {
-    const skirt = rings(16, (t) => polar(r * 0.56, t * TAU, 0.24));
-    R.poly(skirt, M.treeSkirt, item.trim, 0.14);
-    R.box(0, 0, 0.18, h * 0.19, 0.95, 0.95, M.trunk);
+  const base = h * 0.075, tip = h * 0.89;
+  const radius = (z) => r * Math.max(0.075, 1 - (z - base) / (tip - base));
+  R.at(0, () => {
+    R.poly(rings(20, (t) => polar(r * 0.69, t * TAU, 0.14)), M.treeSkirt, item.trim, 0.14);
+    R.box(0, 0, 0.1, base + 0.1, 0.84, 0.84, M.trunk);
     for (const [u, v, w, d, top, color] of [
-      [-1.55, 0.1, 1.1, 0.92, 0.84, M.giftWrap[0]],
-      [-0.95, 1.28, 0.76, 0.86, 0.72, M.giftWrap[1]],
-      [1.35, 0.55, 1.1, 0.79, 0.75, M.giftWrap[2]],
-      [0.35, -1.4, 0.89, 0.9, 0.96, M.giftWrap[3]],
+      [-1.4, 0.1, 0.84, 0.71, 0.52, M.giftWrap[0]],
+      [-0.75, 1.2, 0.73, 0.78, 0.72, M.giftWrap[1]],
+      [1.27, 0.68, 0.86, 0.74, 0.62, M.giftWrap[2]],
+      [0.35, -1.28, 0.83, 0.72, 0.85, M.giftWrap[3]],
     ]) {
-      R.box(u, v, 0.25, top, w, d, color, u);
+      R.box(u, v, 0.17, top, w, d, color, u);
       R.box(u, v, top, top + 0.035, w, d * 0.14, item.trim, u);
       R.box(u, v, top, top + 0.035, w * 0.14, d, item.trim, u);
     }
   });
-  const tiers = 9;
-  for (let i = 0; i < tiers; i++) {
-    const t = i / tiers, z = h * (0.12 + 0.72 * t), width = r * (1 - t * 0.9);
-    R.at(z, () => {
-      const rim = rings(18, (a, k) => polar(width * (k % 2 ? 0.9 : 1), a * TAU, z - (k % 2 ? 0 : 0.17)));
-      const crown = rings(18, (a) => polar(width * 0.49, a * TAU, Math.min(h - 0.85, z + h * 0.17)));
-      band(R, rim, crown, item.foliage);
-      R.poly(crown, item.foliage[0]);
-    });
+  const tiers = 7;
+  let lower = rings(24, (t) => polar(r, t * TAU, base));
+  for (let i = 1; i <= tiers; i++) {
+    const z = base + (tip - base) * i / tiers;
+    const upper = rings(24, (t) => polar(radius(z), t * TAU, z));
+    const rim = lower;
+    R.at(z, () => band(R, rim, upper, item.foliage));
+    lower = upper;
   }
-  R.at(h + 0.1, () => {
+  R.at(h, () => {
+    // Las espirales intercaladas dejan focos desde la copa hasta el pie.
     bulbs(R, item, (t, i) => {
-      const tier = Math.floor(t * (tiers - 0.01));
-      const s = tier / tiers, z = h * (0.12 + 0.72 * s) + 0.08 + (i % 3) * 0.16;
-      return polar(r * (1 - s * 0.9) * 0.96, i * 2.39996, z);
-    }, 0.24);
-    for (let i = 0; i < tiers; i++) {
-      const s = i / tiers, width = r * (1 - s * 0.9), z = h * (0.13 + 0.72 * s);
-      for (let k = 0; k < 6; k++) {
-        const t = k / 6 * TAU + i * 0.5;
-        R.dot(polar(width * 0.85, t, z), 0.29, k % 2 ? M.ornament : item.trim);
+      const z = base + (tip - base) * Math.pow(t, 1.42);
+      return polar(radius(z) + 0.07, t * TAU * 15.25 + (i % 2) * Math.PI, z);
+    }, 0.13);
+    for (let ring = 0; ring < 4; ring++) {
+      const z = base + (tip - base) * (0.18 + ring * 0.175), n = ring < 2 ? 5 : 3;
+      for (let j = 0; j < n; j++) {
+        const a = j * TAU / n + ring * 0.83;
+        const size = Math.min(1.12, radius(z) * 0.49);
+        const outline = starOutline(size, (u, v) => polar(radius(z + v) + 0.14, a + u / radius(z), z + v), ring % 2 ? 5 : 6);
+        R.glowLine(outline, 0.115, colorAt(item.lights, ring * 2 + j));
+        R.dot(polar(radius(z) + 0.07, a + 0.45, z), 0.19, M.ornament);
+        for (const point of outline.filter((_, i) => i % 2 === 0)) R.glow(point, 0.095, colorAt(item.lights, ring * 2 + j));
       }
     }
-    star(R, h, M.star);
+    const topperRadius = h * 0.072, topperZ = h - topperRadius;
+    for (const a of [0, Math.PI / 2]) {
+      const wire = starOutline(topperRadius, (u, v) => [u * Math.cos(a), u * Math.sin(a), topperZ + v]);
+      R.glowLine(wire, 0.17, M.star);
+      for (let i = 0; i < 10; i += 2) R.glowLine([wire[i], [0, 0, topperZ], wire[(i + 4) % 10]], 0.11, M.star);
+    }
+    R.glowLine(starOutline(topperRadius * 0.8, (u, v) => [u, v, topperZ]), 0.13, M.star);
   });
 }
 
@@ -108,32 +117,85 @@ function arch(R, item) {
   });
 }
 
-function treeLights(R, item) {
-  const h = item.heightM, r = item.widthM / 2;
-  const point = (t) => polar(r * (0.84 + 0.12 * Math.sin(t * Math.PI)), t * TAU * 2.65, h * (0.56 + t * 0.43));
+function bow(R, x, y, z, size) {
+  for (const side of [-1, 1]) {
+    const k = side * size;
+    R.poly([[x, y, z], [x + k, y - size * 0.55, z], [x + k * 0.9, y + size * 0.38, z]], M.bow);
+    R.line([[x, y, z], [x + k * 0.35, y + size * 0.9, z - size * 0.18]], size * 0.24, M.bow);
+  }
+  R.glow([x, y, z + 0.05], size * 0.16, M.star);
+}
+
+function tunnel(R, item) {
+  const half = item.widthM / 2, h = item.heightM, depth = Math.min(7.6, item.widthM * 0.82);
+  const rise = Math.min(half, h * 0.43), shoulder = h - rise, hoops = 5;
+  const point = (t, y) => {
+    if (t < 0.19) return [-half, y, 0.16 + (shoulder - 0.16) * t / 0.19];
+    if (t > 0.81) return [half, y, 0.16 + (shoulder - 0.16) * (1 - t) / 0.19];
+    const a = Math.PI * (t - 0.19) / 0.62;
+    return [-half * Math.cos(a), y, shoulder + rise * Math.sin(a)];
+  };
   R.at(h, () => {
-    R.line(rings(36, (_, i) => point(i / 35)), 0.049, item.foliage[0]);
-    bulbs(R, item, (t) => point(t), 0.13);
+    const positions = rings(hoops, (_, i) => depth * (i / (hoops - 1) - 0.5));
+    for (const y of positions) {
+      const ribs = [point(0, y), ...rings(15, (_, i) => point(0.19 + 0.62 * i / 14, y)), point(1, y)];
+      R.line(ribs, 0.10, M.metal);
+    }
+    for (const t of [0.08, 0.25, 0.43, 0.57, 0.75, 0.92]) {
+      R.line(positions.map((y, i) => point(t + (i % 2 ? 0.032 : -0.032), y)), 0.05, M.metal);
+    }
+    bulbs(R, item, (t, i) => {
+      const strip = Math.floor(t * 9.99), y = depth * (t * 9.99 % 1 - 0.5);
+      const [x, , z] = point((strip + 0.5) / 10 + 0.032 * Math.cos(y * 2 + i * 0.28), y);
+      return [x, y, z + 0.12];
+    }, 0.16);
+    for (const y of [positions[0], positions.at(-1)]) {
+      const trim = rings(13, (_, i) => point(0.35 + i * 0.025, y));
+      R.line(trim, 0.3, item.foliage[0]);
+      trim.forEach((p, i) => R.glow(p, 0.15, i % 3 ? item.lights[0] : M.bow));
+      bow(R, 0, y, h + 0.09, 0.75);
+    }
   });
 }
 
-const recipes = { "christmas-tree": christmasTree, "holiday-arch": arch, "tree-lights": treeLights };
+function tankWreath(R, item) {
+  const r = item.widthM / 2, h = item.heightM;
+  const crown = h * 0.863;
+  R.at(crown, () => {
+    const torus = rings(36, (t) => polar(r * (0.88 + Math.sin(t * 19 * TAU) * 0.025), t * TAU, crown));
+    R.line([...torus, torus[0]], 0.85, item.foliage[0]);
+    torus.forEach(([x, y, z], i) => {
+      R.dot([x, y, z + 0.22], 0.42, colorAt(item.foliage, i));
+      if (i % 3 === 0) R.glow([x, y, z + 0.52], 0.21, i % 2 ? item.lights[0] : M.bow);
+    });
+    bow(R, 0, r * 0.8, crown + 0.51, 1.42);
+    bulbs(R, item, (t, i) => {
+      const tier = i % 4, a = Math.floor(i / 4) / Math.ceil(item.bulbs / 4) * TAU + tier * 0.045;
+      return polar(r * (tier === 0 ? 0.93 : 0.975), a, tier === 0 ? crown + 0.45 : h * (0.59 + tier * 0.073));
+    }, 0.16);
+  });
+}
+
+const recipes = {
+  "christmas-tree": christmasTree,
+  "holiday-arch": arch,
+  "light-tunnel": tunnel,
+  "tank-wreath": tankWreath,
+};
 
 export function drawSeasonFixtures(view) {
   for (const item of seasonFixtures(view)) {
-    // Las guirnaldas y los arcos pueden pasar por encima del carro.
     queueOverLike({ x: item.x, y: item.y, paint() {
       const R = makeRig(ctx, item.x, item.y, item.angle, PX_PER_M, state.cam, "cam", M.shade, item.heightM + 0.5);
       recipes[item.kind](R, item);
       R.flush();
-    } });
+    } }, item.kind === "tank-wreath");
   }
 }
 
 registerLampSource((view, pad) => seasonFixtures(view, pad)
-  .filter((item) => item.kind !== "tree-lights")
   .map((item) => ({
     x: item.x, y: item.y, type: "warm",
-    r: item.kind === "christmas-tree" ? 30 : 15,
-    intensity: item.kind === "christmas-tree" ? 0.46 : 0.19,
+    r: item.kind === "light-tunnel" ? item.widthM * PX_PER_M * 0.85 : 26,
+    intensity: item.kind === "christmas-tree" ? 0.34 : 0.18,
   })));

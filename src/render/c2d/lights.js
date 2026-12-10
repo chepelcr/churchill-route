@@ -19,6 +19,7 @@ import { PX_PER_M } from "../../domain/units.js";
 import { ctx } from "./gfx.js";
 import { paintAt } from "./shapes.js";
 import { paintDiffuseGlow, paintLuminaire } from "./systemShapes.js";
+import { publicLampOff } from "../../content/seasons.js";
 import { registerLampSource } from "./nightlights.js";
 import { parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
@@ -126,7 +127,7 @@ function paintStanding(type, spec, x, y, opts) {
   const nx = -Math.sin(ang) * side, ny = Math.cos(ang) * side, arm = S.armM * ppm;
   const hx0 = x + nx * arm, hy0 = y + ny * arm;            // la cabeza, en planta
   const SK = sink3d();
-  const night = opts.night ?? isNight();
+  const night = opts.unlit ? 0 : opts.night ?? isNight();
   const lensDropM = S.lensDropM || 0;
   const ha = S.armM ? ang : ang + Math.PI / 2;
   // El halo y el pozo se componen en pantalla. El recolector de geometría también los entrega
@@ -141,7 +142,7 @@ function paintStanding(type, spec, x, y, opts) {
   }
   if (SK) {
     SK.lamp({ x, y, hx: hx0, hy: hy0, heightM: H, postM: S.postPx / ppm, headM: S.headM, ang: ha,
-      baseM: opts.baseM || 0, lensDropM, post: S.post, housing: S.housing, core: spec.core, lamps: S.lamps || 1 });
+      baseM: opts.baseM || 0, lensDropM, post: S.post, housing: S.housing, core: spec.core, unlit: opts.unlit, lamps: S.lamps || 1 });
     return;
   }
   const top = parallaxOffset(state.cam, x, y, H, ppm), hd = parallaxOffset(state.cam, hx0, hy0, H, ppm);
@@ -173,7 +174,7 @@ function paintStanding(type, spec, x, y, opts) {
   // la cabeza vista desde arriba: la LENTE MIRA AL SUELO. Va un poco más abajo que la carcasa
   // (`lensDropM`) y se pinta primero, así lo que se ve es la carcasa oscura y apenas el borde de luz
   // que asoma del lado de la cámara — no un punto amarillo encima del poste.
-  ctx.save(); ctx.translate(lx, ly); ctx.rotate(ha); ctx.fillStyle = spec.core;
+  ctx.save(); ctx.translate(lx, ly); ctx.rotate(ha); ctx.fillStyle = opts.unlit ? S.housing : spec.core;
   const n = S.lamps || 1, cell = hl / n;
   for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.roundRect(-hl / 2 + cell * (i + 0.06), -hw * 0.42, cell * 0.88, hw * 0.84, hw * 0.3); ctx.fill(); }
   ctx.restore();
@@ -233,7 +234,7 @@ export function drawStreetLamps(view) {
   const lamps = W.lampsIn ? W.lampsIn(view, 24) : [];
   for (const lamp of lamps) {
     const type = lamp.type || "warm";
-    const opts = { night: false, ang: lamp.ang, lamp };
+    const opts = { night: false, ang: lamp.ang, lamp, unlit: publicLampOff(lamp) };
     if (lightSpec(type).scatter) opts.night = isNight();
     paintLight(type, lamp.x, lamp.y, opts);
   }

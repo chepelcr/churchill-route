@@ -126,6 +126,15 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
       g.strokeStyle = R.ink(ink); g.lineWidth = Math.max(0.6, wM * ppm); g.lineCap = "round"; g.lineJoin = "round";
       path(pts); g.stroke();
     },
+    glowLine(pts, width, ink) {
+      if (!sh) {
+        g.save();
+        g.globalAlpha *= 0.22;
+        R.line(pts, width * 2.4, ink);
+        g.restore();
+      }
+      R.line(pts, width, ink);
+    },
     poly(pts, ink, edge = null, edgeM = 0.08) {
       pts = lay(pts);
       if (collect) { addPoly(pts.map((p) => P(p[0], p[1], p[2]))); return; }

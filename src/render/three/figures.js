@@ -284,6 +284,51 @@ export function treeMesh(faces, t, baseZ) {
   }
 }
 
+function upperCanopy(positions, triangles, x, y, z) {
+  for (const i of triangles) {
+    const ax = positions[i], az = positions[i + 2];
+    const bx = positions[i + 3] - ax, bz = positions[i + 5] - az;
+    const cx = positions[i + 6] - ax, cz = positions[i + 8] - az;
+    const det = bx * cz - bz * cx;
+    if (Math.abs(det) < 1e-5) continue;
+    const u = ((x - ax) * cz - (z - az) * cx) / det;
+    const v = (bx * (z - az) - bz * (x - ax)) / det;
+    if (u < 0 || v < 0 || u + v > 1) continue;
+    y = Math.max(y, positions[i + 1] * (1 - u - v) + positions[i + 4] * u + positions[i + 7] * v);
+  }
+  return y;
+}
+
+/** Ancla focos sobre las caras reales de la copa, las frondas y el tronco. */
+export function treeLightsMesh(faces, lenses, t, baseZ) {
+  const fixture = t.decorations;
+  const { positions, normals } = faces;
+  const crown = [], trunk = [];
+  const palm = t.kind === "palm" || t.kind === "fan";
+  const lowerCrown = baseZ + t.hTop * (palm ? 0.74 : 0.25);
+  for (let i = 0; i < positions.length; i += 9) {
+    const y = (positions[i + 1] + positions[i + 4] + positions[i + 7]) / 3;
+    if (y < lowerCrown) trunk.push(i);
+    else if (normals[i + 1] > -0.3 || palm) crown.push(i);
+  }
+  const trunkBulbs = Math.floor(fixture.bulbs * 0.25);
+  const place = (tris, count, offset) => {
+    for (let k = 0; k < count && tris.length; k++) {
+      const seed = t.seed, index = Math.floor((k + rand(seed, k + offset) * 0.9) * tris.length / count);
+      const i = tris[index], u = pick(seed, k + 300 + offset, [0.16, 0.7]);
+      const v = (1 - u) * pick(seed, k + 500 + offset, [0.18, 0.8]);
+      const flip = palm && normals[i + 1] < 0 ? -1 : 1;
+      const point = [0, 1, 2].map((a) => positions[i + a] * (1 - u - v) + positions[i + a + 3] * u
+        + positions[i + a + 6] * v + normals[i + a] * 0.075 * flip);
+      if (offset) point[1] = upperCanopy(positions, crown, point[0], point[1], point[2]) + 0.045;
+      const r = offset ? 0.155 : 0.095, ink = fixture.lights[(k + offset) % fixture.lights.length];
+      blob(lenses, point, r, r, r, () => ink);
+    }
+  };
+  place(trunk, trunkBulbs, 0);
+  place(crown, fixture.bulbs - trunkBulbs, 42);
+}
+
 // ── los faroles ──────────────────────────────────────────────────────────────────────────────────────────
 function lampShell(faces, W, center, length, width, bottom, top, corner, ink) {
   const u = length / 2, v = width / 2, r = Math.min(u, v, corner) * 0.65;
@@ -320,6 +365,6 @@ export function lampMesh(faces, lenses, l, baseZ, ppm) {
     const center = -hl / 2 + cell * (i + 0.5);
     const length = cell * 0.88, width = hw * 0.84, corner = hw * 0.3;
     lampShell(faces, W, center, length, width, lensZ + 0.06, underside, corner, l.housing);
-    lampShell(lenses, W, center, length, width, lensZ, lensZ + 0.06, corner, l.core);
+    lampShell(l.unlit ? faces : lenses, W, center, length, width, lensZ, lensZ + 0.06, corner, l.unlit ? l.housing : l.core);
   }
 }

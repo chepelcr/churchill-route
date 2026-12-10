@@ -381,6 +381,33 @@ function crop(c, q) {
   return { c: out, ox: (x0 - W / 2) / q, oy: (y0 - Hh / 2) / q, w: w / q, h: h / q };
 }
 
+// Se toman puntos del alfa del sprite ya recortado. Cada capa conserva sus frondas y lóbulos,
+// y la decoración recibe la misma inclinación, giro y altura que la imagen de la copa.
+const litPixels = new WeakMap();
+function canopyLightPoints(layer) {
+  let points = litPixels.get(layer.c);
+  if (points) return points;
+  const { width, height } = layer.c;
+  const image = layer.c.getContext("2d").getImageData(0, 0, width, height).data;
+  points = [];
+  for (let y = 1; y < height; y += 2) {
+    for (let x = 1; x < width; x += 2) {
+      if (image[(y * width + x) * 4 + 3] >= 224) points.push([layer.ox + x * layer.w / width, layer.oy + y * layer.h / height]);
+    }
+  }
+  litPixels.set(layer.c, points);
+  return points;
+}
+
+function drawBulb(g, x, y, color, r) {
+  const alpha = g.globalAlpha;
+  g.fillStyle = color;
+  g.globalAlpha = alpha * 0.21;
+  g.beginPath(); g.arc(x, y, r * 2, 0, TAU); g.fill();
+  g.globalAlpha = alpha;
+  g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+}
+
 /** El eje del tronco a la fracción `t` de su alto: el pie más la inclinación (que crece como t²) más
  *  el corrimiento de esa altura — el pinhole (`lift`) para dibujarlo, el sol (`sun`) para su sombra. */
 function axisAt(x, y, lean, v, h, t) {
@@ -495,6 +522,23 @@ export function paintTopdown(g, T, sp, kind, P, o) {
   }
   if (only === "shadow") return;
 
+  const decorations = o.decorations;
+  const h0 = hBase + span * (S.layers[0]?.f ?? 0);
+  const footOff = Math.hypot(lean.dx + lift.dx * h0, lean.dy + lift.dy * h0);
+  const trunkVisible = footOff > R * (T.trunkHiddenR ?? 0.8);
+  const trunkBulbs = decorations ? Math.max(4, Math.floor(decorations.bulbs * 0.25)) : 0;
+  const trunkLights = () => {
+    if (!decorations || !trunkVisible) return;
+    for (let i = 0; i < trunkBulbs; i++) {
+      const t = (i + 0.4) / trunkBulbs;
+      const [px, py] = axisAt(x, y, lean, lift, hBase, t);
+      const a = t * TAU * 3.1, r = (wb + (wt - wb) * t) * 0.82;
+      drawBulb(g, px + Math.cos(a) * r, py + Math.sin(a) * r, decorations.lights[i % decorations.lights.length], 0.46);
+    }
+  };
+  if (only === "trunkLights") { trunkLights(); return; }
+
+
   if (only !== "crown") {
     // LOS TRONCOS Y LAS RAÍCES DEL LOTE VAN EN UN CAMINO POR TINTA (`o.trunkPaths`, que el lote rellena al
     // final): son decenas de rellenos chiquitos por cuadro, y cada llamada de dibujo tiene su costo fijo.
@@ -525,9 +569,7 @@ export function paintTopdown(g, T, sp, kind, P, o) {
     // menor que la copa misma: cerca del centro de la pantalla (y en casi todo mangle, que es bajo y
     // ancho) el tronco entero está tapado, y pintarlo eran dos rellenos que nadie veía
     const top = axisAt(x, y, lean, lift, hBase, 1);
-    const h0 = hBase + span * (S.layers[0]?.f ?? 0);
-    const footOff = Math.hypot(lean.dx + lift.dx * h0, lean.dy + lift.dy * h0);
-    if (Math.hypot(top[0] - x, top[1] - y) > 0.4 && footOff > R * (T.trunkHiddenR ?? 0.8)) {
+    if (Math.hypot(top[0] - x, top[1] - y) > 0.4 && trunkVisible) {
       const steps = lean.dx || lean.dy ? 4 : 1, A = [];
       for (let i = 0; i <= steps; i++) A.push(axisAt(x, y, lean, lift, hBase, i / steps));
       let path = pathFor("dark", inks.trunkDark);
@@ -543,6 +585,7 @@ export function paintTopdown(g, T, sp, kind, P, o) {
     }
   }
   if (only === "trunk") return;
+  if (!only) trunkLights();
   // LA COPA, capa por capa: cada una a su altura con el pinhole, y corrida hacia el sol lo que su
   // receta diga — las claras arriba y del lado de la luz, la oscura abajo y asomando del otro
   //
@@ -552,6 +595,8 @@ export function paintTopdown(g, T, sp, kind, P, o) {
   // sigue corrida lo que le toca a su altura, sólo deja de estirarse como un tubo.
   const Lr = R * (T.lightR ?? 0.8), maxD = R * (P.layerMaxR ?? 0.5);
   let bx = 0, by = 0;
+  const bulbs = decorations ? [] : null;
+  const ca = Math.cos(rot), sa = Math.sin(rot);
   for (let i = 0; i < S.layers.length; i++) {
     const L = S.layers[i], hh = hBase + span * L.f;
     let px = x + lean.dx + lift.dx * hh + light.x * Lr * L.shift;
@@ -562,6 +607,17 @@ export function paintTopdown(g, T, sp, kind, P, o) {
     }
     if (!rot) blit(L, px, py);
     else blitM(L, px, py, Math.cos(rot), Math.sin(rot), -Math.sin(rot), Math.cos(rot));
+    if (decorations && L.w) {
+      const points = canopyLightPoints(L);
+      const count = Math.floor((decorations.bulbs - trunkBulbs) / S.layers.length);
+      for (let j = 0; j < count && points.length; j++) {
+        const index = Math.floor((j + 0.2 + hash01(seed + i * 21 + j * 7) * 0.6) * points.length / count);
+        const [dx, dy] = points[index];
+        const ink = decorations.lights[(j + i * 3) % decorations.lights.length];
+        bulbs.push([px + (dx * ca - dy * sa) * k, py + (dx * sa + dy * ca) * k, ink]);
+      }
+    }
   }
   if (moved) g.setTransform(base);
+  if (bulbs) for (const [px, py, ink] of bulbs) drawBulb(g, px, py, ink, 0.65);
 }

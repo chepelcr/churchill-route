@@ -27,6 +27,7 @@
 //   * **sólo las de la vista**, que el streaming por tile ya da gratis.
 import LIGHTS from "../../assets/lights.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
+import { publicLampOff } from "../../content/seasons.js";
 import { moonlight } from "../../game/daynight.js";
 import { LAMP_POOL_R } from "../../domain/units.js";
 import { ctx, dpr } from "./gfx.js";
@@ -106,7 +107,7 @@ let warmLayer = null, wctx = null;
 /** Every lamp whose pool can reach the view, from the streamed tiles. The pad
  *  is the pool's own reach: a lamp just off-screen still lights what is on it. */
 export function lampsInView(view) {
-  const out = W.lampsIn ? W.lampsIn(view, LAMP_POOL_R) : [];
+  const out = W.lampsIn ? W.lampsIn(view, LAMP_POOL_R).filter((lamp) => !publicLampOff(lamp)) : [];
   if (!sources.length) return out;
   const extra = [];
   for (const fn of sources) {

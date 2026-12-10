@@ -20,7 +20,7 @@ import { Faces } from "./geometry.js";
 import { meshRig, nullRig } from "./rigMesh.js";
 import { roofTextMesh } from "./roofText.js";
 import { addBody } from "./bodies.js";
-import { lampMesh, personMesh, treeMesh } from "./figures.js";
+import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
 import { reliefAt } from "../centroRelief.js";
 
 const ppm = W.PX_PER_M;
@@ -64,6 +64,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
   group.add(fxMesh);
   // Las lentes conservan el color del registro, como en Canvas, también bajo una farola.
   let lenses = new Faces(), lensSig = null;
+  const treeLenses = new WeakMap();
   const lensMesh = new Mesh(new BufferGeometry(), materials.lenses);
   lensMesh.frustumCulled = false;
   group.add(lensMesh);
@@ -203,13 +204,24 @@ export function createCollector(materials, { dropAt = null } = {}) {
     },
     tree(t) {
       const faces = new Faces();
-      treeMesh(faces, t, ground(t.x, t.y));
+      const baseZ = ground(t.x, t.y);
+      treeMesh(faces, t, baseZ);
+      if (t.decorations) {
+        let cached = treeLenses.get(t.decorations);
+        if (cached?.treeSig !== faces.sig) {
+          cached = { treeSig: faces.sig, bulbs: new Faces() };
+          treeLightsMesh(faces, cached.bulbs, t, baseZ);
+          treeLenses.set(t.decorations, cached);
+        }
+        append(lenses, cached.bulbs);
+        lenses.sig = (Math.imul(lenses.sig, 31) + cached.bulbs.sig) | 0;
+      }
       commit(keyOf(`t${Math.round(t.x * 4)},${Math.round(t.y * 4)}`), faces, { stable: true });
     },
     lamp(l) {
       const faces = new Faces();
       lampMesh(faces, lenses, l, ground(l.x, l.y), ppm);
-      commit(keyOf(`l${Math.round(l.x * 4)},${Math.round(l.y * 4)}`), faces, { stable: true });
+      commit(keyOf(`l${Math.round(l.x * 4)},${Math.round(l.y * 4)}${l.unlit ? ":off" : ""}`), faces, { stable: true });
     },
   };
 

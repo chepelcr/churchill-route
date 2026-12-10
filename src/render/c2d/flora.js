@@ -16,6 +16,7 @@
 import { WORLD2D as W } from "../../world2d/index.js";
 import { SURFACE } from "../../game/surfaces.js";
 import { state } from "../../game/state.js";
+import { plantLightsAt } from "../../content/seasons.js";
 import { ACERA_PX, ctx, flatPath, hash01, mixColor, textureScale } from "./gfx.js";
 import { paintTopdown, topdownKind, topdownRecipe } from "./floraTop.js";
 import FLORA from "../../assets/flora.json" with { type: "json" };
@@ -256,14 +257,14 @@ function paintFlora(sp, frame) {
   const spin = TOP.spin[kind] && frame.tMs != null ? Math.sin(frame.tMs * 0.001 * TOP.swaySpeed + (frame.phase || 0)) * TOP.swayRad : 0;
   // CON EL SUMIDERO 3D, el árbol se entrega con su receta: especie, forma, tamaño ya acomodado al edificio
   // de al lado (`fit`), tronco, inclinación y tintas — el mismo árbol, armado en metros
-  const SK = sink3d();
+  const SK = sink3d(), decorations = plantLightsAt(x, y);
   if (SK) {
     SK.tree({ sp, kind, P, x, y, s, seed: frame.seed, hTop, hBase, lean, inks: trunkInks(sp, P),
-      rPx: sp.r * s * (TOP.radiusMul[kind] ?? 1), ppm });
+      rPx: sp.r * s * (TOP.radiusMul[kind] ?? 1), ppm, decorations });
     return;
   }
   const args = {
-    x, y, s, seed: frame.seed, q: textureScale(), spin, ppm, hTop, hBase, lean,
+    x, y, s, seed: frame.seed, q: textureScale(), spin, ppm, hTop, hBase, lean, decorations,
     lift: { dx: raw.dx * k, dy: raw.dy * k },
     sun,
     light: { x: -sun.dx / sl, y: -sun.dy / sl },
@@ -308,6 +309,9 @@ export function endFloraBatch(deferredCrowns = null) {
   for (const e of groups) {
     if (e.kind === "roots") { ctx.strokeStyle = e.ink; ctx.lineWidth = e.width; ctx.lineCap = "round"; ctx.stroke(e.path); }
     else { ctx.fillStyle = e.ink; ctx.fill(e.path); }
+  }
+  for (const [sp, kind, P, args] of list) {
+    if (args.decorations) paintTopdown(ctx, TOP, sp, kind, P, { ...args, only: "trunkLights" });
   }
   paintTreeCrowns(list, deferredCrowns);
 }

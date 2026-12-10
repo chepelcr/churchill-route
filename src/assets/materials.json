@@ -2441,7 +2441,8 @@
     "trunk": "#664937",
     "giftWrap": ["#811f3d", "#b1832f", "#23585b", "#9a3446"],
     "ornament": "#ad3652",
-    "star": "#ffdc7b",
-    "bow": "#b7324b"
+    "star": "#ffe37c",
+    "bow": "#c83a50",
+    "metal": "#c8b99c"
   }
 }

@@ -24,7 +24,7 @@ export function nullRig(x, y, rot, ppm) {
   const R = {
     ppm, C: [0, 0, 1e6], shadow: true, items: [], silhouette: null,
     P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
-    ink: (k) => k, at() {}, flush() {}, line() {}, poly() {}, dot() {}, glow() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {},
+    ink: (k) => k, at() {}, flush() {}, line() {}, glowLine() {}, poly() {}, dot() {}, glow() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {},
     circle: (o, e1, e2, r, n = 20, a0 = 0) => circlePts(o, e1, e2, r, n, a0),
     faces: () => true,
   };
@@ -53,8 +53,8 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     ? (p) => { const v = p[1] * cr + p[2] * sr, h = -p[1] * sr + p[2] * cr; return [X0 + p[0] * c - v * s, baseZ + h, Z0 + p[0] * s + v * c]; }
     : (p) => [X0 + p[0] * c - p[1] * s, baseZ + p[2], Z0 + p[0] * s + p[1] * c];
   const items = [];
-  const tri = (a, b, d, ink) => faces.triangle(W(a), W(b), W(d), ink);
-  const quad = (a, b, d, e, ink) => { tri(a, b, d, ink); tri(a, d, e, ink); };
+  const tri = (a, b, d, ink, target = faces) => target.triangle(W(a), W(b), W(d), ink);
+  const quad = (a, b, d, e, ink, target) => { tri(a, b, d, ink, target); tri(a, d, e, ink, target); };
 
   // un polígono 3D cualquiera (plano o casi): se triangula en el plano de su normal (Newell)
   function polygon(pts, ink) {
@@ -74,7 +74,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
   }
 
   // una caja orientada: centro `o`, semiejes a, b, d (vectores en metros del marco de la pieza)
-  function obox(o, a, b, d, ink) {
+  function obox(o, a, b, d, ink, target) {
     const inks = typeof ink === "string" || !ink ? { top: ink, side: ink, bottom: ink } : ink;
     const P = (i, j, k) => [o[0] + a[0] * i + b[0] * j + d[0] * k, o[1] + a[1] * i + b[1] * j + d[1] * k, o[2] + a[2] * i + b[2] * j + d[2] * k];
     const ax = [a, b, d];
@@ -85,12 +85,12 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
         const idx = [0, 0, 0]; idx[i] = sg; idx[(i + 1) % 3] = j; idx[(i + 2) % 3] = k;
         return P(idx[0], idx[1], idx[2]);
       };
-      quad(corner(1, 1), corner(1, -1), corner(-1, -1), corner(-1, 1), col);
+      quad(corner(1, 1), corner(1, -1), corner(-1, -1), corner(-1, 1), col, target);
     }
   }
 
   // un trazo con grosor: un prisma cuadrado por tramo (un punto en cada unión tapa la junta)
-  function line(pts, wM, ink) {
+  function line(pts, wM, ink, target) {
     const r = Math.max(0.025, (wM || 0.05) / 2);
     for (let i = 0; i + 1 < pts.length; i++) {
       const p = pts[i], q = pts[i + 1];
@@ -103,7 +103,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
       side = norm(side);
       const up = norm(cross(side, t));
       obox([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], h,
-        side.map((v) => v * r), up.map((v) => v * r), ink);
+        side.map((v) => v * r), up.map((v) => v * r), ink, target);
     }
   }
 
@@ -126,6 +126,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
       if (onFlush) onFlush();
     },
     line, dot,
+    glowLine(pts, width, ink) { line(pts, width, ink, emissive); },
     glow(p, r, ink) { dot(p, r, ink, emissive); },
     poly(pts, ink) { polygon(pts, ink); },
     // UNA BOLA: en el lienzo es el disco que se ve desde arriba; aquí una esfera (la cabeza del chofer, de costado,

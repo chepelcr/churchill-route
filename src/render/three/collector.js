@@ -152,7 +152,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
         else commit(key, faces);
       };
       pending.push(flush);
-      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll });
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses });
     },
     body(S, vars, veil) {
       if (!S || !S.tiers) return;

@@ -28,6 +28,9 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
+  // El catálogo temporal usa su propia copia validada y respeta el calendario.
+  if (url.pathname.endsWith("/v1/seasons/active")) return;
+
   // Never intercept ad/analytics traffic: cache-first would answer beacons
   // and ad requests from cache, so impressions/events would silently stop
   // reaching Google. Let those hit the network directly.

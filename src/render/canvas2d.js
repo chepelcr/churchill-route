@@ -30,6 +30,7 @@ import { drawChannel, drawEstero } from "./c2d/estero.js";
 import { drawLandmark, drawLote, drawParcels } from "./c2d/landmarks.js";
 import { drawAttractions, drawFeriaNightEffects } from "./c2d/attractions.js";
 import { drawPuntaGates, drawPuntaNight } from "./c2d/punta.js";
+import { drawSeasonFixtures } from "./c2d/seasons.js";
 import { drawCentroStructures } from "./c2d/centro.js";
 import { drawMunicipalTunnel, drawTunnelUnderside } from "./c2d/municipalTunnel.js";
 import { sink3d } from "./sink3d.js";
@@ -278,6 +279,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // Nunca tapa lo que está delante, porque un cuerpo sólo se corre alejándose de la cámara.
   drawCentroStructures(view, crownsAboveFences.underRoof);
   paintTreeCrowns(crownsAboveFences.overRoof);
+  drawSeasonFixtures(view);
   split("eCentro");
   // EL TÚNEL BAJO LA MUNICIPALIDAD, por el velo: sólo con el carro DEBAJO del edificio, sólo dentro de su
   // huella y antes del carro; el edificio traslúcido y su oficina van encima (`flushOverBodies`)

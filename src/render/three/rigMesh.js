@@ -24,7 +24,7 @@ export function nullRig(x, y, rot, ppm) {
   const R = {
     ppm, C: [0, 0, 1e6], shadow: true, items: [], silhouette: null,
     P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
-    ink: (k) => k, at() {}, flush() {}, line() {}, poly() {}, dot() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {},
+    ink: (k) => k, at() {}, flush() {}, line() {}, poly() {}, dot() {}, glow() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {},
     circle: (o, e1, e2, r, n = 20, a0 = 0) => circlePts(o, e1, e2, r, n, a0),
     faces: () => true,
   };
@@ -44,7 +44,7 @@ function circlePts(o, e1, e2, r, n = 20, a0 = 0) {
  * Un aparejo que arma su pieza en `faces` (un `Faces` de `three/geometry.js`), parado en (x, y) px de mundo,
  * girado `rot`, con el suelo a `baseZ` metros. `onFlush()` se llama cuando el pintor termina (`R.flush()`).
  */
-export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0 } = {}) {
+export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces } = {}) {
   const c = Math.cos(rot), s = Math.sin(rot), X0 = x / ppm, Z0 = y / ppm;
   // la pieza ACOSTADA (`roll`): la misma vuelta alrededor de su eje largo que `c2d/rig3d.js → makeRig`, aplicada
   // a cada punto antes de llevarlo al mundo; las normales salen de los triángulos ya acostados
@@ -108,10 +108,10 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
   }
 
   // un punto: un octaedro de radio `rM`
-  function dot(p, rM, ink) {
+  function dot(p, rM, ink, target = faces) {
     const r = Math.max(0.03, rM || 0.05);
     const v = [[r, 0, 0], [-r, 0, 0], [0, r, 0], [0, -r, 0], [0, 0, r], [0, 0, -r]].map((d) => [p[0] + d[0], p[1] + d[1], p[2] + d[2]]);
-    for (const zi of [4, 5]) for (const [a, b] of [[0, 2], [2, 1], [1, 3], [3, 0]]) tri(v[a], v[b], v[zi], ink);
+    for (const zi of [4, 5]) for (const [a, b] of [[0, 2], [2, 1], [1, 3], [3, 0]]) target.triangle(W(v[a]), W(v[b]), W(v[zi]), ink);
   }
 
   const R = {
@@ -126,6 +126,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
       if (onFlush) onFlush();
     },
     line, dot,
+    glow(p, r, ink) { dot(p, r, ink, emissive); },
     poly(pts, ink) { polygon(pts, ink); },
     // UNA BOLA: en el lienzo es el disco que se ve desde arriba; aquí una esfera (la cabeza del chofer, de costado,
     // era un disco de canto: no se veía)

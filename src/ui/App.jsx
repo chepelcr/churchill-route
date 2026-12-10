@@ -22,6 +22,7 @@ import SupportersScreen from "./screens/SupportersScreen.jsx";
 import ShopScreen from "./screens/ShopScreen.jsx";
 import VehiclePicker from "./VehiclePicker.jsx";
 import TutorialOverlay from "./TutorialOverlay.jsx";
+import { startSeasonUpdates } from "../content/seasons.js";
 import { content } from "../content/remote.js";
 import { applyUiContent, applyScreen } from "./theme.js";
 import TouchControls from "./TouchControls.jsx";
@@ -66,6 +67,7 @@ export default function App() {
     ads.init();     // no-ops on web
     iap.init();
     analytics.init(); // no-ops without VITE_GA_ID
+    const stopSeasons = startSeasonUpdates();
     content.load(); // supporters / server NPCs / lotes (cache-first, offline-safe)
     // Authored theme + copy ride the same document, so they apply on the cached
     // copy first and again when the network answers.
@@ -100,7 +102,7 @@ export default function App() {
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => { stopUi(); cancelAnimationFrame(raf); };
+    return () => { stopSeasons(); stopUi(); cancelAnimationFrame(raf); };
   }, []);
 
   // Interstitial cadence: count a finished run when the results screen shows

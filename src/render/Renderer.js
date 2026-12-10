@@ -24,6 +24,8 @@
 import {
   setupCanvas as c2dSetup, render as c2dRender, setPixiLandmarks, paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./canvas2d.js";
+import { withCanvasContext } from "./c2d/gfx.js";
+import { beginLightFrame } from "./c2d/lights.js";
 import { beginCameraFrame } from "./camera.js";
 import { updateTunnelVeil } from "./tunnelVeil.js";
 import { updateFerryVeils } from "./ferryVeil.js";
@@ -76,6 +78,9 @@ export function setWorldRenderMode(mode) {
 }
 let canvas = null, perspective = null, pendingPerspective = null;
 let captureView = null, visibleView = null, fade = 0, lastTime = null;
+let worldBlend = 0, blendCanvas = null;
+const WORLD_BLEND_SECONDS = 0.36;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const { origin, hostname, search } = window.location;
 export const captureAllowed = new URLSearchParams(search).has("capture3d")
   && !window.Capacitor?.isNativePlatform?.()
@@ -119,10 +124,29 @@ export function setupCanvas(canvasEl) {
   }
 }
 
+// Durante el fundido, el mundo 2D queda entre Three y el lienzo de pantalla.
+function blendWorld(t, camera, amount) {
+  if (!blendCanvas) {
+    blendCanvas = document.createElement("canvas");
+    blendCanvas.id = "game-world-blend";
+    blendCanvas.setAttribute("aria-hidden", "true");
+    blendCanvas.style.pointerEvents = "none";
+    canvas.before(blendCanvas);
+  }
+  if (blendCanvas.width !== canvas.width) blendCanvas.width = canvas.width;
+  if (blendCanvas.height !== canvas.height) blendCanvas.height = canvas.height;
+  blendCanvas.style.opacity = String(1 - amount * amount * (3 - 2 * amount));
+  withCanvasContext(blendCanvas.getContext("2d"), () => c2dRender(t, camera, { worldOnly: true }));
+}
+
 export function render(tSeconds) {
   const prof = typeof window !== "undefined" ? window.__prof : null;
   const started = prof ? performance.now() : 0;
   const camera = beginCameraFrame();
+  const elapsed = lastTime === null ? 0 : Math.max(0, tSeconds - lastTime);
+  const dt = Math.min(0.05, elapsed);
+  lastTime = tSeconds;
+  beginLightFrame();
   activeAutoZone = worldRenderMode === "auto" && !state.attract
     ? autoRenderZoneAt(state.p.x, state.p.y, activeAutoZone)
     : null;
@@ -135,8 +159,7 @@ export function render(tSeconds) {
   // EL DIRECTOR DE CÁMARAS, si hay un modo activo (o un paso en curso): manda la pose y cuánto se desvanece
   // el lienzo. Sin modo, la cámara de grabación de siempre (`setCaptureView`)
   const directed = captureAllowed ? updateCameras({
-    frame: camera, state, t: tSeconds,
-    dt: lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime)),
+    frame: camera, state, t: tSeconds, dt,
   }) : null;
   if (directed && perspective && world3dRequested) {
     // CON EL MUNDO EN 3D NO HAY NADA QUE FUNDIR: la vista del juego y la cámara libre son la MISMA escena, así
@@ -144,22 +167,16 @@ export function render(tSeconds) {
     // vista cenital del juego y volver a ella—. Lo único que se desvanece con `blend` es lo que es de la
     // pantalla del juego (la pasada `screenOnly`: gaviotas que cruzan, la noche con sus pozos de luz, la
     // lluvia), que sólo vale para esa vista
-    const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
-    lastTime = tSeconds;
     fade = directed.blend;
-    if (perspective.draw(camera, 1, dt, directed.pose, tSeconds)) { screenOnly = true; opacity = 1 - fade; }
+    if (perspective.draw(camera, 1, dt, directed.pose, tSeconds, 1 - fade)) { screenOnly = true; opacity = 1 - fade; }
     else perspective.hide();
     if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   } else if (directed && perspective) {
-    const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
-    lastTime = tSeconds;
     fade = directed.blend;
     if (fade > 0 && perspective.draw(camera, fade, dt, directed.pose, tSeconds)) opacity = 1 - fade;
     else perspective.hide();
     if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   } else if (captureAllowed && perspective) {
-    const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
-    lastTime = tSeconds;
     if (captureView) visibleView = captureView;
     fade = captureView?.blend ?? Math.max(0, Math.min(1, fade + (captureView ? 1 : -1) * dt / 0.58));
     if (fade > 0 && perspective.draw(camera, fade, dt, visibleView === "driver" ? null : visibleView, tSeconds)) {
@@ -167,15 +184,24 @@ export function render(tSeconds) {
     } else if (fade === 0) perspective.hide();
     if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   }
-  if (world3dRequested && !directed && !captureView && fade === 0) {
-    ensurePerspective();
-    if (perspective) {
-      const dt = lastTime === null ? 0 : Math.max(0, Math.min(0.05, tSeconds - lastTime));
-      lastTime = tSeconds;
-      screenOnly = perspective.draw(camera, 1, dt, { ...gamePose(camera), world: true }, tSeconds);
-    }
-  } else if (!directed && !captureView && fade === 0) {
-    perspective?.hide();
+  let blending = false;
+  if (!directed && !captureView && fade === 0) {
+    if (world3dRequested) ensurePerspective();
+    const step = reducedMotion.matches ? 1 : Math.min(0.08, elapsed) / WORLD_BLEND_SECONDS;
+    const nextBlend = world3dRequested ? Math.min(1, worldBlend + step) : Math.max(0, worldBlend - step);
+    if ((world3dRequested || nextBlend > 0) && perspective) {
+      screenOnly = perspective.draw(camera, 1, dt, { ...gamePose(camera), world: true }, tSeconds, 1);
+    } else perspective?.hide();
+
+    worldBlend = screenOnly ? nextBlend : 0;
+    blending = screenOnly && worldBlend < 1;
+    if (blending) blendWorld(tSeconds, camera, worldBlend);
+  } else {
+    worldBlend = screenOnly ? 1 : 0;
+  }
+  if (!blending && blendCanvas) {
+    blendCanvas.remove();
+    blendCanvas = null;
   }
   if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true } : null);
   if (renderPixi && opacity === 1) renderPixi(tSeconds, camera);

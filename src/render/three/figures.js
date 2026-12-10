@@ -285,8 +285,24 @@ export function treeMesh(faces, t, baseZ) {
 }
 
 // ── los faroles ──────────────────────────────────────────────────────────────────────────────────────────
+function lampShell(faces, W, center, length, width, bottom, top, corner, ink) {
+  const u = length / 2, v = width / 2, r = Math.min(u, v, corner) * 0.65;
+  const ring = [[-u + r, -v], [-u, -v + r], [-u, v - r], [-u + r, v],
+    [u - r, v], [u, v - r], [u, -v + r], [u - r, -v]];
+  const hi = ring.map(([x, y]) => W(center + x, y, top));
+  const lo = ring.map(([x, y]) => W(center + x, y, bottom));
+  for (let i = 1; i < ring.length - 1; i++) {
+    faces.triangle(hi[0], hi[i], hi[i + 1], ink);
+    faces.triangle(lo[0], lo[i + 1], lo[i], ink);
+  }
+  for (let i = 0; i < ring.length; i++) {
+    const j = (i + 1) % ring.length;
+    faces.quad(hi[i], lo[i], lo[j], hi[j], ink);
+  }
+}
+
 /** `lights.js → paintStanding` en malla: `l` es lo que entrega el sumidero. */
-export function lampMesh(faces, l, baseZ, ppm) {
+export function lampMesh(faces, lenses, l, baseZ, ppm) {
   const X = l.x / ppm, Z = l.y / ppm, HX = l.hx / ppm, HZ = l.hy / ppm;
   const r = Math.max(0.06, l.postM / 2), H = l.heightM;
   const foot = [X, baseZ + (l.baseM || 0), Z], top = [X, baseZ + H, Z], head = [HX, baseZ + H, HZ];
@@ -296,6 +312,14 @@ export function lampMesh(faces, l, baseZ, ppm) {
   const [hl, hw] = l.headM;
   const ca = Math.cos(l.ang), sa = Math.sin(l.ang);
   const W = (fu, fv, z) => [HX + fu * ca - fv * sa, baseZ + z, HZ + fu * sa + fv * ca];
-  boxW(faces, W, 0, 0, H - 0.18, H + 0.05, hw / 2, hl / 2, l.housing, l.housing);
-  boxW(faces, W, 0, 0, H - 0.22 - (l.lensDropM || 0) * 0.2, H - 0.18, hw * 0.42, hl * 0.46, l.core, l.core);
+  const underside = H - 0.18;
+  lampShell(faces, W, 0, hl, hw, underside, H, hw * 0.45, l.housing);
+  const lensZ = Math.min(underside - 0.06, H - l.lensDropM);
+  const cell = hl / l.lamps;
+  for (let i = 0; i < l.lamps; i++) {
+    const center = -hl / 2 + cell * (i + 0.5);
+    const length = cell * 0.88, width = hw * 0.84, corner = hw * 0.3;
+    lampShell(faces, W, center, length, width, lensZ + 0.06, underside, corner, l.housing);
+    lampShell(lenses, W, center, length, width, lensZ, lensZ + 0.06, corner, l.core);
+  }
 }

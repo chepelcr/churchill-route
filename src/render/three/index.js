@@ -59,6 +59,7 @@ export function setupPerspective(canvas) {
   const materials = {
     ground: new MeshLambertMaterial({ color: PALETTE.white, alphaTest: 0.52, side: DoubleSide }),
     structures: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
+    lenses: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     water: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.72 }),
     // la Municipalidad, que se vela con el carro debajo (`tunnelVeil.js`): la misma opacidad que en el lienzo
     veiled: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 1, depthWrite: false }),
@@ -119,7 +120,7 @@ export function setupPerspective(canvas) {
     return [ex + (ax - ex) * k, ey + (ay - ey) * k];
   }
 
-  function draw(frame, amount, dt, shot, tSeconds = 0) {
+  function draw(frame, amount, dt, shot, tSeconds = 0, screenAtmosphere = 0) {
     const { p } = state;
     const [focusX, focusY] = focusOf(shot, p);
     if (lost || !stream(focusX, focusY)) {
@@ -173,7 +174,10 @@ export function setupPerspective(canvas) {
     skyColor.copy(day).lerp(storm, stormLevel() * 0.65).lerp(night, nightLevel() * 0.9);
     scene.background.copy(skyColor);
     fog.color.copy(skyColor);
-    sky.intensity = mix(2.3, 0.95, Math.max(nightLevel(), stormLevel() / 2));
+    // La vista del juego ya aplica el tinte nocturno de Canvas encima de la escena.
+    const darkness = nightLevel();
+    const skyFill = mix(2.3, 0.95, Math.max(darkness, stormLevel() / 2));
+    sky.intensity = mix(skyFill, 3.15, darkness * screenAtmosphere);
     sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(1.6, 0.12, Math.max(nightLevel(), stormLevel()));
     // el sol, donde lo pone el juego: su rayo (x, y, z) es hacia donde cae la sombra; la luz viene del otro lado
     const ray = sunDirection3(), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
@@ -195,6 +199,7 @@ export function setupPerspective(canvas) {
     fog.near = mix(FOG_CLEAR_M, FOG_NEAR_M, haze);
     fog.far = mix(FOG_CLEAR_M + 1, range, haze);
     collector.sink.vehicleReal = free;
+    collector.sink.collectLightEffects = screenAtmosphere > 0;
     collectAround(collector, tSeconds, frame, focusX, focusY, reachM * W.PX_PER_M);
     if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats };
     // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve

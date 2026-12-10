@@ -10,7 +10,7 @@ url.searchParams.set("canvas", "");
 url.searchParams.set("editorPlay", "1");
 url.searchParams.set("x", faro.x);
 url.searchParams.set("y", faro.y);
-const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM });
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, serviceWorkers: "block" });
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
@@ -70,8 +70,16 @@ try {
   assert.equal((await inspect("estadio_playitas", "night")).halos, 4, "Las Playitas must light all four towers");
   assert.equal((await inspect("estadio", "sunny")).halos, 0, "Floodlights must stay off in daylight");
   assert.equal((await inspect("faro", "night")).roofProtected, true, "The lighthouse roof must occlude its light");
+  url.searchParams.set("render", "3d");
+  await page.goto(url.href, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.Game?.state.running);
+  await page.waitForFunction(() => document.querySelector("#game-perspective")?.style.visibility === "visible"
+    && !document.querySelector("#game-world-blend"));
+  assert.equal((await inspect("estadio", "night")).halos, 5, "Three.js must preserve the five Lito Pérez halos");
+  assert.equal((await inspect("estadio_playitas", "night")).halos, 4, "Three.js must preserve the four Las Playitas halos");
+  assert.equal((await inspect("estadio_playitas", "sunny")).halos, 0, "Three.js floodlights must stay off in daylight");
   assert.deepEqual(errors, []);
-  console.log("[landmark-lights] ok — five Lito Pérez towers, four Las Playitas towers, lighthouse roof occlusion");
+  console.log("[landmark-lights] ok — five Lito Pérez towers and four Las Playitas towers in both engines, lighthouse roof occlusion");
 } finally {
   await browser.close();
 }

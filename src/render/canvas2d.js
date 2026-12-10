@@ -312,7 +312,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // physics independently decides whether the vehicle may drive below them.
   drawEditorWorld(view, "roofs");
   }
-  if (COLLECT) return;
+  if (COLLECT || opts?.worldOnly) return;
   // Gulls above
   if (!OVERLAY) for (const g of gulls) {
     if (g.x < view.x0 - 30 || g.x > view.x1 + 30

@@ -61,6 +61,11 @@ export function createCollector(materials, { dropAt = null } = {}) {
   fxMesh.renderOrder = 2;
   fxMesh.name = "remolino";
   group.add(fxMesh);
+  // Las lentes conservan el color del registro, como en Canvas, también bajo una farola.
+  let lenses = new Faces(), lensSig = null;
+  const lensMesh = new Mesh(new BufferGeometry(), materials.lenses);
+  lensMesh.frustumCulled = false;
+  group.add(lensMesh);
   const playerMesh = new Mesh(new BufferGeometry(), materials.structures);
   playerMesh.frustumCulled = false;
   playerMesh.castShadow = playerMesh.receiveShadow = true;
@@ -191,7 +196,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
     },
     lamp(l) {
       const faces = new Faces();
-      lampMesh(faces, l, ground(l.x, l.y), ppm);
+      lampMesh(faces, lenses, l, ground(l.x, l.y), ppm);
       commit(keyOf(`l${Math.round(l.x * 4)},${Math.round(l.y * 4)}`), faces, { stable: true });
     },
   };
@@ -205,6 +210,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
     dyn = new Faces();
     playerFaces = new Faces();
     fxFaces = new Faces();
+    lenses = new Faces();
     tag = null;
   }
   const upload = (mesh, f) => {
@@ -244,6 +250,10 @@ export function createCollector(materials, { dropAt = null } = {}) {
     upload(dynMesh, dyn);
     upload(playerMesh, playerFaces);
     upload(fxMesh, fxFaces);
+    if (lensSig !== lenses.sig) {
+      upload(lensMesh, lenses);
+      lensSig = lenses.sig;
+    }
     for (const [id, entry] of rigVeils) {
       const active = entry.frame === frame;
       entry.mesh.visible = entry.depth.visible = active;

@@ -47,6 +47,33 @@ try {
   assert.equal(await page.locator("#game-perspective").count(), 0);
   assert.equal(requests.some((path) => /\/render\/three\/|\/deps\/three\./.test(path)), false);
 
+  const inTransition = () => {
+    const layer = document.querySelector("#game-world-blend");
+    const amount = Number(layer?.style.opacity);
+    return amount > 0 && amount < 1
+      && layer.previousElementSibling?.id === "game-perspective"
+      && layer.nextElementSibling?.id === "game-canvas"
+      && getComputedStyle(layer.nextElementSibling).opacity === "1";
+  };
+  const transition = page.locator("#game-world-blend");
+  await visit(page, park);
+  await page.waitForFunction(inTransition);
+  await transition.waitFor({ state: "detached" });
+  await waitRender(page, true);
+  await visit(page, between);
+  await page.waitForFunction(inTransition);
+  await waitRender(page, false);
+  assert.equal(await transition.count(), 0);
+  console.log("[zonas] fundido en ambas direcciones con el HUD opaco");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await visit(page, park);
+  await waitRender(page, true);
+  assert.equal(await transition.count(), 0);
+  await visit(page, between);
+  await waitRender(page, false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
   // Avenida 3, la curva de Calle 9, y la salida a Avenida 1.
   for (const point of [[28932, 18155], park, [29041, 18316], [28830, 18737]]) {
     await visit(page, point);

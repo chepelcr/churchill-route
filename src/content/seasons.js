@@ -2,11 +2,12 @@ import { WORLD2D as W } from "../world2d/index.js";
 
 const config = import.meta.env.VITE_SEASONS_API_URL;
 const route = "/v1/seasons/active";
-const schemaVersion = 2;
+const schemaVersion = 3;
 const id = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const validId = (value) => typeof value === "string" && id.test(value);
 const ink = /^#[0-9a-f]{6}$/i;
-const kinds = new Set(["christmas-tree", "holiday-arch", "light-tunnel", "tank-wreath", "tree-lights", "palm-lights"]);
+const newKinds = ["nativity", "park-speaker"];
+const kinds = new Set(["christmas-tree", "holiday-arch", "light-tunnel", "tank-wreath", "tree-lights", "palm-lights", ...newKinds]);
 const bounded = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const inks = (values, max) => Array.isArray(values) && bounded(values.length, 1, max)
   && values.every((value) => typeof value === "string" && ink.test(value));
@@ -43,9 +44,9 @@ function prepare(body) {
     const start = Date.parse(row?.startsAt), end = Date.parse(row?.endsAt), pack = row?.pack;
     if (!Number.isFinite(start) || !(end > start) || !validId(row.slug) || slugs.has(row.slug)
         || !Number.isInteger(row.revision) || row.revision < 1
-        || ![1, schemaVersion].includes(pack?.schemaVersion) || pack.area !== "mora"
-        || !Array.isArray(pack.assets) || !bounded(pack.assets.length, 1, 12)
-        || !Array.isArray(pack.placements) || !bounded(pack.placements.length, 1, 36)) throw Error("Season entry");
+        || ![1, 2, schemaVersion].includes(pack?.schemaVersion) || pack.area !== "mora"
+        || !Array.isArray(pack.assets) || !bounded(pack.assets.length, 1, pack.schemaVersion === 3 ? 14 : 12)
+        || !Array.isArray(pack.placements) || !bounded(pack.placements.length, 1, pack.schemaVersion === 3 ? 48 : 36)) throw Error("Season entry");
     const unlitLamps = projectMarkers(pack.unlitLamps);
     const hiddenTrees = projectMarkers(pack.hiddenTrees);
     slugs.add(row.slug);
@@ -54,7 +55,9 @@ function prepare(body) {
       if (!a || !validId(a.id) || assets.has(a.id) || !kinds.has(a.kind)
           || !bounded(a.heightM, 1, 24) || !bounded(a.widthM, 1, 24)
           || !inks(a.foliage, 4) || !inks(a.lights, 6) || !ink.test(a.trim)
-          || !Number.isInteger(a.bulbs) || !bounded(a.bulbs, 8, 240)) throw Error("Season asset");
+          || !Number.isInteger(a.bulbs) || !bounded(a.bulbs, 8, 240)
+          || (pack.schemaVersion < 3 && newKinds.includes(a.kind))
+          || (a.kind === "park-speaker" ? a.channel !== "radio-puerto-navidad" : a.channel != null)) throw Error("Season asset");
       assets.set(a.id, a);
     }
     const placements = new Set();
@@ -67,29 +70,38 @@ function prepare(body) {
       bulbs += asset.bulbs;
       const [x, y] = toWorld(p.u, p.v);
       return {
-        ...asset, x, y,
+        ...asset, id: p.id, season: row.slug, x, y,
         angle: site.ang + p.angle * Math.PI / 180,
         heightM: asset.heightM * p.scale,
         widthM: asset.widthM * p.scale,
       };
     });
-    if (bulbs > 1600) throw Error("Season circuit budget");
+    if (bulbs > (pack.schemaVersion === 3 ? 1800 : 1600)) throw Error("Season circuit budget");
+    const scenes = fixtures.filter((item) => item.kind === "nativity");
+    if (scenes.length > 1 || pack.placements.some((p) => assets.get(p.asset).kind === "nativity" && p.scale !== 1)) throw Error("Season scene");
     const plantLights = fixtures.filter((item) => item.kind === "tree-lights" || item.kind === "palm-lights");
     const props = fixtures.filter((item) => !plantLights.includes(item));
-    return { start, end, fixtures: props, plantLights, unlitLamps, hiddenTrees };
+    return { start, end, nativity: scenes[0], fixtures: props, plantLights, unlitLamps, hiddenTrees };
   });
 }
 
 export function seasonFixtures(view, pad = 64) {
   if (!packs.length) return [];
   const now = Date.now(), out = [];
+  const scene = activeNativity(now);
   for (const pack of packs) {
     if (now < pack.start || now >= pack.end) continue;
     for (const item of pack.fixtures) {
-      if (item.x > view.x0 - pad && item.x < view.x1 + pad && item.y > view.y0 - pad && item.y < view.y1 + pad) out.push(item);
+      if (item.kind === "nativity" && item !== scene) continue;
+      const reach = item.kind === "nativity" ? Math.max(pad, 18 * W.PX_PER_M) : pad;
+      if (item.x > view.x0 - reach && item.x < view.x1 + reach && item.y > view.y0 - reach && item.y < view.y1 + reach) out.push(item);
     }
   }
   return out;
+}
+
+export function activeNativity(now = Date.now()) {
+  return packs.find(({ nativity, start, end }) => nativity && now >= start && now < end)?.nativity;
 }
 
 export function plantLightsAt(x, y) {

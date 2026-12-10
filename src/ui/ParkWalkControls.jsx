@@ -58,7 +58,7 @@ export default function ParkWalkControls() {
         <span ref={knob} />
       </div>
     </>}
-    <div className="park-walk-prompt">
+    <div className="park-walk-prompt" data-walking={walking || undefined}>
       {activeAction && <button className="btn primary park-action" type="button" disabled={s.parkWalkLoading}
         onClick={() => void Game.toggleParkWalk()}>
         {t(walking ? "park.board" : "park.walk")}<kbd>E</kbd>

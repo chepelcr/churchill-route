@@ -2437,6 +2437,38 @@
     }
   },
   "seasons": {
+    "nativity": {
+      "_note": "Tallado pintado, madera y luz del pesebre monumental.",
+      "gold": "#dfae60",
+      "light": "#ffdc97",
+      "cream": "#ffebc0",
+      "wood": "#513633",
+      "wingLit": "#f8e7b9",
+      "wingShade": "#ddd2b7",
+      "wingBack": "#fff1cf",
+      "eye": "#332526",
+      "gilt": "#f2cf87",
+      "nostril": "#332727",
+      "crib": "#a17647",
+      "hay": "#cfa762",
+      "straw": "#eac982",
+      "swaddle": "#eee7d4",
+      "infant": "#efb98b",
+      "shingles": ["#866249", "#ab815b", "#94714e"],
+      "people": {
+        "melchor": { "robe": ["#7d222f", "#a63341", "#c64c54"], "mantle": "#eabf79", "skin": "#e1a77f", "hair": "#e9d8bc", "beard": true, "crown": true, "gift": "#dbae55" },
+        "gaspar": { "robe": ["#225951", "#30736a", "#529683"], "mantle": "#b8ded0", "skin": "#d49156", "hair": "#4b2a31", "beard": true, "crown": true, "gift": "#c38f69" },
+        "baltasar": { "robe": ["#372a65", "#594288", "#7860a7"], "mantle": "#d9b76f", "skin": "#8d523d", "hair": "#3c2932", "crown": true, "gift": "#ced8c6" },
+        "maria": { "robe": ["#315177", "#3b6ea3", "#669bca"], "mantle": "#e3e7da", "skin": "#edb884", "hair": "#4e382c", "veil": true },
+        "jose": { "robe": ["#77502a", "#916646", "#b38754"], "mantle": "#a8c293", "skin": "#cb9268", "hair": "#553d33", "beard": true, "staff": true },
+        "angel": { "robe": ["#d2bc91", "#f5e5bb", "#fff2cf"], "mantle": "#fff6ed", "skin": "#e6b886", "hair": "#d1a269", "halo": true }
+      },
+      "animals": {
+        "vaca": { "coats": ["#d6ac85", "#794c41", "#edddbd", "#e8daca", "#774b37"], "hoof": "#61433c", "muzzle": "#d59e90", "horn": "#f5dfb1" },
+        "burro": { "coats": ["#97877c", "#a9978c", "#8d7e78"], "hoof": "#514549", "muzzle": "#ded0bb", "tall": true },
+        "oveja": { "coats": ["#e8dbc2", "#fff3d5", "#efe3c8"], "hoof": "#514542", "muzzle": "#695850", "wool": true }
+      }
+    },
     "shade": { "side": "#29352a", "shadow": "#161a18", "litK": 0.15, "darkK": 0.32, "bottomK": 0.5 },
     "treeSkirt": "#882c38",
     "trunk": "#664937",

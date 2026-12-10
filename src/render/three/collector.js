@@ -120,7 +120,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
   }
 
   // una pieza quieta o que se mueve: decide si va a malla propia o al búfer dinámico
-  function commit(key, faces, { stable = false } = {}) {
+  function commit(key, faces, { stable = false, material = materials.structures } = {}) {
     if (!faces.positions.length) return;
     if (tag === "player") { append(playerFaces, faces); return; }
     const it = statics.get(key);
@@ -128,7 +128,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
     const cand = candidates.get(key);
     if (stable || (cand && cand.sig === faces.sig && cand.frame === frame - 1)) {
       if (it) dispose(it.mesh);
-      const mesh = freeze(faces.mesh(materials.structures));
+      const mesh = freeze(faces.mesh(material));
       group.add(mesh);
       statics.set(key, { mesh, sig: faces.sig, seen: frame });
       candidates.delete(key);
@@ -141,6 +141,26 @@ export function createCollector(materials, { dropAt = null } = {}) {
   }
 
   const sink = {
+    fixedRig(key, item, rigPpm, paint) {
+      const { x, y, angle } = item;
+      const z = ground(x, y);
+      const lightKey = key + ":lights";
+      const cached = statics.get(key);
+      const lights = statics.get(lightKey);
+      if (cached?.item === item && cached.z === z && lights) {
+        cached.seen = lights.seen = frame;
+        cached.mesh.visible = lights.mesh.visible = true;
+        return;
+      }
+      const faces = new Faces(), bulbs = new Faces();
+      const rig = meshRig(faces, x, y, angle, rigPpm, z, null, { emissive: bulbs });
+      paint(rig, item);
+      rig.flush();
+      commit(key, faces, { stable: true });
+      commit(lightKey, bulbs, { stable: true, material: materials.lenses });
+      Object.assign(statics.get(key), { item, z });
+      statics.get(lightKey).mesh.castShadow = false;
+    },
     rig(x, y, rot, rigPpm, mode, shade, topM, { roll = 0, veil = null } = {}) {
       if (mode !== "cam") return nullRig(x, y, rot, rigPpm);
       const faces = new Faces();

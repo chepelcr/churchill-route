@@ -10,6 +10,8 @@ import { parallaxOffset } from "./depth.js";
 import { makeRig } from "./rig3d.js";
 import { queueOverLike } from "./bodies.js";
 import { registerLampSource } from "./nightlights.js";
+import { nativity, parkSpeaker } from "./nativity.js";
+import { sink3d } from "../sink3d.js";
 
 const TAU = Math.PI * 2;
 const M = MATERIALS.seasons;
@@ -190,6 +192,8 @@ const recipes = {
   "holiday-arch": arch,
   "light-tunnel": tunnel,
   "tank-wreath": tankWreath,
+  nativity,
+  "park-speaker": parkSpeaker,
 };
 
 export function isSeasonArch(item) {
@@ -214,6 +218,11 @@ export function seasonArchTouchesCrown(item, crown, radius) {
 export function drawSeasonFixtures(fixtures) {
   for (const item of fixtures) {
     queueOverLike({ x: item.x, y: item.y, paint() {
+      const sink = sink3d();
+      if (item.kind === "nativity" && sink?.fixedRig) {
+        if (W.tileResident(item.x, item.y)) sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, nativity);
+        return;
+      }
       const R = makeRig(ctx, item.x, item.y, item.angle, PX_PER_M, state.cam, "cam", M.shade, item.heightM + 0.5);
       recipes[item.kind](R, item);
       R.flush();
@@ -222,8 +231,9 @@ export function drawSeasonFixtures(fixtures) {
 }
 
 registerLampSource((view, pad) => seasonFixtures(view, pad)
+  .filter((item) => item.kind !== "park-speaker")
   .map((item) => ({
     x: item.x, y: item.y, type: "warm",
-    r: item.kind === "light-tunnel" ? item.widthM * PX_PER_M * 0.85 : 26,
-    intensity: item.kind === "christmas-tree" ? 0.34 : 0.18,
+    r: item.kind === "light-tunnel" || item.kind === "nativity" ? item.widthM * PX_PER_M * 0.85 : 26,
+    intensity: item.kind === "christmas-tree" || item.kind === "nativity" ? 0.34 : 0.18,
   })));

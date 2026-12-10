@@ -1,0 +1,334 @@
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import { WORLD2D as W } from "../../world2d/index.js";
+import { NATIVITY, nativityEntryFront, nativityEntryHeight, nativityHeight } from "../../domain/nativity.js";
+import { reliefAt } from "../centroRelief.js";
+
+const INK = MATERIALS.seasons.nativity;
+const { gold: GOLD, light: LIGHT, cream: CREAM, wood: WOOD, people, animals } = INK;
+const tau = Math.PI * 2;
+const along = (a, b, t) => a + (b - a) * t;
+
+function star(R, u, v, z, radius, ink = LIGHT) {
+  const outline = Array.from({ length: 11 }, (_, i) => {
+    const a = i * Math.PI / 5, d = radius * (i % 2 ? 0.43 : 1);
+    return [u + Math.sin(a) * d, v, z + Math.cos(a) * d];
+  });
+  R.glowLine(outline, radius * 0.085, ink);
+  for (let i = 0; i < 10; i += 2) R.glowLine([[u, v, z], outline[i]], radius * 0.042, CREAM);
+}
+
+function plank(R, left, right, back, front, z0, z1, top, side = WOOD) {
+  R.box((left + right) / 2, (back + front) / 2, z0, z1, right - left, front - back, { top, side });
+}
+
+function rail(R, from, to, item, count, heightAt = null) {
+  const at = (t, lift = 0) => {
+    const v = along(from[1], to[1], t), z = heightAt ? heightAt(v) : along(from[2], to[2], t);
+    return [along(from[0], to[0], t), v, z + lift];
+  };
+  const segments = heightAt ? count * 2 : 1;
+  const line = (z) => Array.from({ length: segments + 1 }, (_, i) => at(i / segments, z));
+  R.line(line(0.91), 0.12, item.trim);
+  R.line(line(0.43), 0.075, item.foliage[1]);
+  for (let i = 0; i <= count; i++) {
+    const t = i / count;
+    R.line([at(t), at(t, 0.94)], 0.16, item.foliage[0]);
+    R.glow(at(t, 0.98), 0.09, item.lights[i % item.lights.length]);
+    if (i < count) R.glow(at((i + 0.5) / count, 0.65), 0.071, item.lights[1]);
+  }
+}
+
+function deck(R, section, item) {
+  const { left, right, back, front, height } = section;
+  R.at(height, () => {
+    for (let start = left, i = 0; start < right - 0.01; start += 0.65, i++) {
+      plank(R, start, Math.min(right, start + 0.642), back, front, -0.18, height, item.foliage[i % 2 + 1]);
+    }
+    for (const u of [left + 0.08, right - 0.08]) rail(R, [u, back, height], [u, front, height], item, Math.ceil((front - back) / 1.85));
+  });
+}
+
+function slopingWalk(R, section, rearZ, frontZ, item, heightAt = null, frontAt = () => section.front) {
+  const { left, right, back } = section;
+  const at = (u, t) => {
+    const v = along(back, frontAt(u), t);
+    return [u, v, heightAt ? heightAt(u, v) : along(rearZ, frontZ, t)];
+  };
+  R.at(Math.max(rearZ, frontZ), () => {
+    const steps = 14;
+    for (let i = 0; i < steps; i++) {
+      const v = i / steps, next = (i + 1) / steps;
+      R.poly([at(left, v), at(right, v), at(right, next), at(left, next)], item.foliage[i % 3 ? 2 : 1]);
+      for (const u of [left, right]) {
+        const a = at(u, v), b = at(u, next);
+        R.poly([a, b, [b[0], b[1], b[2] - 0.18], [a[0], a[1], a[2] - 0.18]], item.foliage[0]);
+      }
+    }
+    for (const u of [left, right]) rail(R, at(u, 0), at(u, 1), item, 4, heightAt && ((v) => heightAt(u, v)));
+  });
+}
+
+function walkways(R, item) {
+  const { upper, lower, stair, ramps, entry } = NATIVITY;
+  const ground = (p) => W.groundZAt(...p) + reliefAt(...p);
+  const end = ground(R.P(0, entry.front, 0)) - ground([item.x, item.y]);
+  deck(R, lower, item);
+  deck(R, upper, item);
+  for (const ramp of ramps) slopingWalk(R, ramp, upper.height, lower.height, item);
+  slopingWalk(R, entry, lower.height, end + entry.lip, item, (u, v) => nativityEntryHeight(u, v, end), nativityEntryFront);
+  const nose = [entry.left, entry.right].map((u) => [u, nativityEntryFront(u), end + entry.lip]);
+  R.at(end + entry.lip, () => R.line(nose, 0.045, item.trim));
+  for (let i = 0; i < stair.count; i++) {
+    const top = along(upper.height, lower.height, i / stair.count);
+    const back = along(stair.back, stair.front, i / stair.count);
+    const front = along(stair.back, stair.front, (i + 1) / stair.count);
+    R.at(top, () => {
+      plank(R, stair.left, stair.right, back, front, 0, top, item.foliage[2]);
+      R.glowLine([[stair.left + 0.16, front - 0.02, top], [stair.right - 0.16, front - 0.02, top]], 0.045, LIGHT);
+    });
+  }
+  R.at(upper.height + 0.88, () => {
+    for (const u of [stair.left, stair.right]) rail(R, [u, stair.back, upper.height], [u, stair.front, lower.height], item, 4);
+    const rampsInner = [ramps[0].right, ramps[1].left];
+    rampsInner.forEach((u, i) => {
+      const stairEdge = i ? stair.right : stair.left;
+      for (const [v, height] of [[upper.front, upper.height], [lower.back, lower.height]]) {
+        rail(R, [u, v, height], [stairEdge, v, height], item, 3);
+      }
+    });
+    rail(R, [upper.left, upper.back, upper.height], [upper.right, upper.back, upper.height], item, 11);
+    for (const [u, inner] of [[-9.8, entry.left], [9.8, entry.right]]) {
+      rail(R, [u, lower.front, lower.height], [inner, lower.front, lower.height], item, 4);
+    }
+  });
+}
+
+function stable(R, item) {
+  const { shelter, upper } = NATIVITY, [back, front] = shelter.postV;
+  const ridge = upper.height + shelter.ridge, eave = upper.height + shelter.eaves;
+  const canopy = 5.2;
+  R.at(eave - 1, () => {
+    for (const u of [-shelter.postU, shelter.postU]) {
+      for (const v of shelter.postV) {
+        R.box(u, v, upper.height, eave, 0.57, 0.56, item.foliage[0]);
+        for (const z of [upper.height + 0.22, eave - 0.35]) {
+          R.box(u, v, z, z + 0.12, 0.63, 0.62, item.trim);
+        }
+      }
+      R.line([[u, back, eave], [u, front, eave]], 0.4, item.foliage[0]);
+      R.line([[u, front, eave - 1.45], [u * 0.69, front, eave]], 0.24, item.foliage[2]);
+    }
+    for (let u = -4.23, i = 0; u <= 4.3; u += 0.51, i++) {
+      R.box(u, back, upper.height, eave, 0.47, 0.13, item.foliage[i % 3]);
+    }
+    for (const z of [upper.height + 1.35, eave - 1.3]) {
+      R.line([[-shelter.postU, back + 0.12, z], [shelter.postU, back + 0.12, z]], 0.23, item.foliage[0]);
+    }
+  });
+  R.at(ridge, () => {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 11; i++) {
+        const v = along(back - 0.65, front + 0.65, i / 11);
+        const next = along(back - 0.65, front + 0.65, (i + 1) / 11);
+        R.poly([[0, v, ridge], [0, next, ridge], [side * canopy, next, eave], [side * canopy, v, eave]],
+          INK.shingles[i % 3]);
+      }
+    }
+    const lip = front + 0.68;
+    R.line([[-canopy, lip, eave], [0, lip, ridge], [canopy, lip, eave]], 0.25, item.trim);
+    R.line([[-canopy, lip, eave], [canopy, lip, eave]], 0.22, item.foliage[0]);
+    const lights = 35;
+    for (let i = 0; i <= lights; i++) {
+      const u = along(-canopy, canopy, i / lights), f = 1 - Math.abs(u) / canopy;
+      R.glow([u, lip + 0.11, eave + (ridge - eave) * f], 0.099, item.lights[i % item.lights.length]);
+      R.glow([u, lip + 0.15, eave - 0.16 - (0.24 + Math.sin(i * 0.52) * 0.21)], 0.11, item.lights[0]);
+    }
+    star(R, 0, lip + 0.18, ridge - 0.83, 0.93);
+  });
+}
+
+// Las formas son estatuas pintadas: volúmenes facetados, pliegues y remates de metal.
+function figureSpace(f, z0) {
+  const c = Math.cos(f.angle), s = Math.sin(f.angle), h = f.h;
+  return (u, v, z) => [f.u + (u * c - v * s) * h, f.v + (u * s + v * c) * h, z0 + z * h];
+}
+
+function band(R, lo, hi, colors) {
+  for (let i = 0; i < lo.length; i++) {
+    const j = (i + 1) % lo.length;
+    R.poly([lo[i], lo[j], hi[j], hi[i]], colors[i % colors.length]);
+  }
+}
+
+function ellipsoid(R, at, center, radius, colors, sides = 12, bands = 5) {
+  let last;
+  for (let i = 0; i <= bands; i++) {
+    const pitch = -Math.PI / 2 + (i / bands) * Math.PI;
+    const ring = Array.from({ length: sides }, (_, j) => {
+      const angle = j * tau / sides;
+      return at(center[0] + radius[0] * Math.cos(angle) * Math.cos(pitch),
+        center[1] + radius[1] * Math.sin(angle) * Math.cos(pitch), center[2] + radius[2] * Math.sin(pitch));
+    });
+    if (last) band(R, last, ring, colors);
+    last = ring;
+  }
+}
+
+function drapery(R, at, look) {
+  const sizes = [[0.024, 0.159, 0.111], [0.21, 0.147, 0.104], [0.42, 0.097, 0.077], [0.64, 0.126, 0.083], [0.734, 0.087, 0.068], [0.774, 0.033, 0.045]];
+  const rings = sizes.map(([z, u, v]) => Array.from({ length: 14 }, (_, i) => {
+    const a = i * tau / 14, pleat = [1, 0.88, 1.03, 0.94][i % 4];
+    return at(u * Math.cos(a) * pleat, v * Math.sin(a) * pleat, z);
+  }));
+  for (let i = 1; i < rings.length; i++) band(R, rings[i - 1], rings[i], look.robe);
+  R.line([...rings[0], rings[0][0]], 0.065, GOLD);
+  for (const s of [-1, 1]) {
+    R.line([at(s * 0.072, 0.04, 0.74), at(s * 0.078, 0.087, 0.6), at(s * 0.019, 0.081, 0.426),
+      at(s * 0.075, 0.094, 0.16), at(s * 0.104, 0.078, 0.027)], 0.087, look.mantle);
+  }
+}
+
+function wings(R, at, item) {
+  for (const side of [-1, 1]) {
+    const p = (x, y, z) => at(x * side, y, z);
+    for (let i = 0; i < 10; i++) {
+      const k = i / 9;
+      const base = p(0.085 + k * 0.255, -0.04, 0.72 + k * 0.27);
+      const tip = p(0.175 + k * 0.66, -0.05 - k * 0.17, 0.22 + k * 0.82);
+      const edge = p(0.102 + k * 0.54, -0.15, 0.265 + k * 0.77);
+      R.poly([base, p(0.16 + k * 0.38, -0.115, 0.61 + k * 0.27), tip, edge], i % 2 ? INK.wingLit : INK.wingShade);
+      R.poly([base, p(0.16 + k * 0.38, -0.115, 0.61 + k * 0.27), tip, p(0.15 + k * 0.38, 0, 0.58 + k * 0.25)], INK.wingBack);
+      R.glowLine([base, tip], 0.038, item.lights[i % item.lights.length]);
+    }
+  }
+}
+
+function human(R, f, z0, item) {
+  const at = figureSpace(f, z0), h = f.h, look = people[f.role];
+  R.at(z0 + h * 0.45, () => {
+    if (look.halo) wings(R, at, item);
+    drapery(R, at, look);
+    for (const side of [-1, 1]) {
+      const shoulder = at(side * 0.114, 0, 0.702);
+      const elbow = at(side * 0.13, 0.111, 0.556);
+      const hand = at(side * 0.046, 0.157, look.veil ? 0.666 : 0.577);
+      R.line([shoulder, elbow, hand], h * 0.068, look.robe[2]);
+      R.ball(hand, h * 0.034, look.skin, 10);
+    }
+    if (look.staff) {
+      R.line([at(0.132, 0.103, 0.01), at(0.132, 0.103, 0.95), at(0.132, 0.177, 0.97), at(0.132, 0.213, 0.929)], h * 0.022, GOLD);
+    }
+    if (look.gift) {
+      const form = R.circle(at(0, 0.162, 0.636), [1, 0, 0], [0, 1, 0], h * 0.061, 12);
+      const base = form.map(([x, y]) => [x, y, z0 + h * 0.574]);
+      band(R, base, form, [look.gift, GOLD]);
+      R.poly(form, look.gift);
+      R.glow(at(0, 0.162, 0.658), h * 0.014, LIGHT);
+    }
+  });
+  R.at(z0 + h, () => {
+    const scalp = at(0, 0, 0.886);
+    R.ball([scalp[0], scalp[1], scalp[2] - h * 0.014], h * 0.098, look.veil ? look.mantle : look.hair);
+    R.ball(at(0, 0.047, 0.875), h * 0.076, look.skin);
+    if (look.beard) ellipsoid(R, at, [0, 0.067, 0.818], [0.057, 0.036, 0.047], [look.hair], 8, 3);
+    R.ball(at(0, 0.124, 0.868), h * 0.018, look.skin, 8);
+    for (const side of [-1, 1]) {
+      R.dot(at(side * 0.032, 0.114, 0.894), h * 0.011, INK.eye);
+      R.line([at(side * 0.019, 0.116, 0.913), at(side * 0.049, 0.108, 0.91)], h * 0.007, look.hair);
+      if (look.veil) {
+        R.line([at(side * 0.065, 0.062, 0.94), at(side * 0.095, 0.038, 0.817), at(side * 0.127, 0.048, 0.717)], h * 0.087, look.mantle);
+      }
+    }
+    if (look.crown) {
+      const rim = R.circle(at(0, 0, 0.96), [1, 0, 0], [0, 1, 0], h * 0.097, 12);
+      const tips = rim.map(([x, y, z], i) => [x, y, z + h * (i % 2 ? 0.047 : 0.092)]);
+      band(R, rim, tips, [GOLD, INK.gilt]);
+      R.glowLine([...rim, rim[0]], h * 0.011, LIGHT);
+    }
+    if (look.halo) {
+      const halo = R.circle(at(0, -0.05, 1.055), [1, 0, 0], [0, 0, 1], h * 0.14, 18);
+      R.glowLine([...halo, halo[0]], 0.085, LIGHT);
+    }
+  });
+}
+
+function animal(R, f, z0) {
+  const at = figureSpace(f, z0), a = animals[f.role], h = f.h;
+  R.at(z0 + h * 0.4, () => {
+    for (const u of [-0.18, 0.18]) for (const v of [-0.304, 0.239]) {
+      R.line([at(u, v, 0.545), at(u * 0.93, v + 0.026, 0.27), at(u, v + 0.01, 0.07)], h * (a.wool ? 0.13 : 0.102), a.coats[0]);
+      R.ball(at(u, v + 0.014, 0.053), h * 0.062, a.hoof, 8);
+    }
+    R.line([at(0, -0.483, 0.725), at(0.043, -0.57, 0.45), at(0.105, -0.59, 0.37)], h * 0.048, a.hoof);
+    ellipsoid(R, at, [0, -0.079, 0.612], [0.292, 0.456, 0.27], a.coats, 12, 5);
+    ellipsoid(R, at, [0, 0.306, 0.696], [0.196, 0.23, 0.24], [a.coats[0]], 10, 4);
+    if (a.wool) {
+      for (let i = 0; i < 15; i++) {
+        const k = i / 5;
+        R.ball(at(0.234 * Math.cos(i * 2.4), -0.4 + 0.74 * k / 3, 0.773 + 0.087 * Math.sin(i * 2.4)), h * 0.107, a.coats[i % 3], 9);
+      }
+    }
+  });
+  R.at(z0 + h, () => {
+    for (const s of [-1, 1]) {
+      const start = at(s * 0.081, 0.38, 0.86);
+      const tip = at(s * (a.tall ? 0.153 : 0.26), a.tall ? 0.42 : 0.35, a.tall ? 1.13 : 0.919);
+      R.poly([start, at(s * 0.15, 0.466, 0.839), tip, at(s * 0.13, 0.345, 0.91)], a.coats[0]);
+      R.line([start, tip], h * (a.tall ? 0.041 : 0.036), a.muzzle);
+      if (a.horn) R.line([start, at(s * 0.188, 0.38, 1.028), at(s * 0.235, 0.456, 1.074)], h * 0.041, a.horn);
+      R.dot(at(s * 0.134, 0.457, 0.824), h * 0.033, INK.nostril);
+    }
+    ellipsoid(R, at, [0, 0.427, 0.794], [0.143, 0.155, 0.146], [a.wool ? a.muzzle : a.coats[0]], 10, 4);
+    ellipsoid(R, at, [0, 0.54, 0.741], [0.119, 0.115, 0.08], [a.muzzle], 10, 4);
+    for (const s of [-1, 1]) R.dot(at(s * 0.052, 0.641, 0.763), h * 0.018, a.hoof);
+  });
+}
+
+function manger(R, f, z) {
+  const { u, v } = f;
+  R.at(z + 1.2, () => {
+    for (const side of [-1, 1]) {
+      const x = u + side * 0.66;
+      R.line([[x, v - 0.46, z + 0.08], [x, v + 0.48, z + 1]], 0.17, WOOD);
+      R.line([[x, v + 0.46, z + 0.08], [x, v - 0.48, z + 1]], 0.17, WOOD);
+    }
+    R.box(u, v, z + 0.69, z + 1, 1.95, 1.04, INK.crib);
+    R.box(u, v, z + 1, z + 1.11, 1.78, 0.92, INK.hay);
+    for (let i = 0; i < 10; i++) {
+      const x = u - 0.8 + i * 0.17;
+      R.line([[x, v - 0.38, z + 1.04], [x + 0.18, v + 0.39, z + 1.13]], 0.041, i % 2 ? INK.straw : GOLD);
+    }
+    const at = figureSpace(f, z + 0.2);
+    ellipsoid(R, at, [-0.084, 0, 0.649], [0.267, 0.154, 0.138], [CREAM, INK.swaddle], 10, 4);
+    R.ball([u + 0.38, v + 0.04, z + 1.335], 0.23, INK.infant);
+    const halo = R.circle([u + 0.44, v - 0.14, z + 1.45], [1, 0, 0], [0, 0, 1], 0.31);
+    R.glowLine([...halo, halo[0]], 0.042, LIGHT);
+  });
+}
+
+export function nativity(R, item) {
+  walkways(R, item);
+  stable(R, item);
+  for (const f of NATIVITY.figures) {
+    const height = f.base ?? nativityHeight(f.u, f.v, 0);
+    if (f.role === "nino") manger(R, f, height);
+    else if (animals[f.role]) animal(R, f, height);
+    else human(R, f, height, item);
+  }
+}
+
+export function parkSpeaker(R, item) {
+  const h = item.heightM, half = item.widthM / 2;
+  R.at(h, () => {
+    R.box(0, 0, -0.06, 0.11, half * 1.13, half * 1.04, item.trim);
+    R.box(0, 0, 0.11, h * 0.82, 0.12, 0.12, item.foliage[1]);
+    R.box(0, 0, h * 0.65, h, half * 1.44, half * 0.82, item.foliage[0]);
+    const y = half * 0.425;
+    for (const [z, r] of [[0.752, 0.21], [0.905, 0.145]]) {
+      const disk = R.circle([0, y, h * z], [1, 0, 0], [0, 0, 1], half * r * 1.9, 10);
+      R.poly(disk, item.foliage[2]);
+      R.line([...disk, disk[0]], 0.027, item.trim);
+    }
+    R.glow([half * 0.49, y, h * 0.682], 0.035, item.lights[0]);
+  });
+}

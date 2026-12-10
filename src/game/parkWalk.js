@@ -3,6 +3,9 @@ import { GAME_MODE } from "../domain/vocabulary.generated.js";
 import { state } from "./state.js";
 import { input } from "./input.js";
 import { SURFACE } from "./surfaces.js";
+import { activeNativity } from "../content/seasons.js";
+import { NATIVITY, nativityBlocked, nativityHeight } from "../domain/nativity.js";
+import { reliefAt } from "../render/centroRelief.js";
 
 export const PARK_DESTINATION = "mora";
 const park = W.CENTRO?.places.find((place) => place.id === PARK_DESTINATION);
@@ -17,6 +20,23 @@ const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, n) => a + (b - a) * n;
 const smooth = (n) => n * n * (3 - 2 * n);
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const groundAt = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
+
+function nativityLocal(x, y, scene) {
+  const dx = (x - scene.x) / ppm, dy = (y - scene.y) / ppm;
+  const c = Math.cos(scene.angle), s = Math.sin(scene.angle);
+  return { u: dx * c + dy * s, v: dy * c - dx * s, c, s };
+}
+
+export function parkWalkFloor(x, y) {
+  const ground = groundAt(x, y), scene = activeNativity();
+  if (!scene || Math.hypot(x - scene.x, y - scene.y) > ppm * 18) return ground;
+  const { u, v, c, s } = nativityLocal(x, y, scene);
+  const base = groundAt(scene.x, scene.y);
+  const end = NATIVITY.entry.front * ppm;
+  const foot = nativityHeight(u, v, groundAt(scene.x - s * end, scene.y + c * end) - base);
+  return foot === null ? ground : Math.max(ground, base + foot);
+}
 
 // Tiempo, salida longitudinal, altura al pasar el asiento y cadencia del paso.
 const exits = {
@@ -75,6 +95,11 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
   if (surface === SURFACE.WATER || (surface === SURFACE.LAND && !inPolygon(x, y, park.own))) return false;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
   if (lowStructures.some((pts) => inPolygon(x, y, pts)) || nearFence(x, y)) return false;
+  const scene = activeNativity();
+  if (scene) {
+    const { u, v } = nativityLocal(x, y, scene);
+    if (nativityBlocked(u, v)) return false;
+  }
   if (keepClearOfVehicle) {
     const p = state.p, c = Math.cos(p.a), s = Math.sin(p.a), dx = x - p.x, dy = y - p.y;
     if (Math.abs(dx * c + dy * s) < state.veh.w * 0.45 && Math.abs(dy * c - dx * s) < state.veh.h * 0.46) return false;
@@ -136,7 +161,7 @@ export function orbitParkWalk(dx, dy) {
   const walk = state.parkWalk;
   if (state.paused || walk?.phase !== "walking") return;
   walk.lookYaw -= dx * 0.008;
-  walk.lookPitch = clamp(walk.lookPitch + dy * 0.007, -0.67, 1.19);
+  walk.lookPitch = clamp(walk.lookPitch + dy * 0.007, -1.02, 1.19);
 }
 
 export function resetParkWalk() {
@@ -185,9 +210,14 @@ export function updateParkWalk(dt) {
 
     const beforeX = actor.x, beforeY = actor.y;
     const x = actor.x + walk.vx * dt, y = actor.y + walk.vy * dt;
-    if (walk.vx && parkFooting(x, actor.y, true)) actor.x = x;
+    // Un peldaño es transitable. El canto de una terraza alta obliga a usar el acceso.
+    let floor = parkWalkFloor(actor.x, actor.y);
+    if (walk.vx && parkFooting(x, actor.y, true) && Math.abs(parkWalkFloor(x, actor.y) - floor) <= 0.29) {
+      actor.x = x;
+      floor = parkWalkFloor(x, actor.y);
+    }
     else walk.vx = 0;
-    if (walk.vy && parkFooting(actor.x, y, true)) actor.y = y;
+    if (walk.vy && parkFooting(actor.x, y, true) && Math.abs(parkWalkFloor(actor.x, y) - floor) <= 0.29) actor.y = y;
     else walk.vy = 0;
     const moved = Math.hypot(actor.x - beforeX, actor.y - beforeY);
     if (moved) actor.ang += turn(actor.ang, Math.atan2(actor.y - beforeY, actor.x - beforeX)) * approachRate(dt, 11);
@@ -195,7 +225,8 @@ export function updateParkWalk(dt) {
     actor.ph += moved / ppm * mix(8.2, 6.4, activity / 1.38);
     walk.stride = mix(walk.stride, activity, approachRate(dt, 13));
     walk.gait = Math.sin(actor.ph);
-    walk.footHeightM = 0;
+    const raised = parkWalkFloor(actor.x, actor.y) - groundAt(actor.x, actor.y);
+    walk.footHeightM = mix(walk.footHeightM, raised, approachRate(dt, 19));
   }
   if (walk.phase === "leaving") walk.cameraFacing += turn(walk.cameraFacing, actor.ang) * approachRate(dt, 9);
   return actor;

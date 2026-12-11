@@ -20,7 +20,9 @@
 // Mientras ningún modo toma la entrada, la jugabilidad es la de siempre.
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
-import { parkFooting, parkWalkFloor } from "../../game/parkWalk.js";
+import { parkCameraClear, parkWalkFloor } from "../../game/parkWalk.js";
+import { state as gameState } from "../../game/state.js";
+import { tuning } from "../../game/tuning.js";
 import { reliefAt } from "../centroRelief.js";
 import { autopilot, createDrone, DRONE, stepDrone } from "../../game/drone.js";
 
@@ -97,24 +99,48 @@ export function gamePose(frame) {
   };
 }
 
-/** Cámara de juego detrás del peatón, con la misma interpolación que el director. */
-export function parkWalkPose(frame, walk, reducedMotion) {
-  const actor = walk.actor, a = walk.cameraFacing, c = Math.cos(a), s = Math.sin(a);
+/**
+ * Cámara de juego detrás del peatón, con la misma interpolación que el director (`effects.json → view3d.cameras.walk`).
+ *
+ * NO VA PEGADA. El ojo sigue con un resorte de amortiguación crítica y la distancia de choque se suaviza (se acerca
+ * rápido, se aleja despacio): antes iba clavado al peatón y la distancia saltaba de a 0,42 m. La distancia sale del
+ * ajuste «Zoom de la cámara» y del pellizco de la partida (`state.walkZoom`). El estado del resorte vive en `walk.cam`.
+ */
+export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
+  const C = CAM.walk, actor = walk.actor, a = walk.cameraFacing, c = Math.cos(a), s = Math.sin(a);
   const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y)
     + (walk.phase === "walking" ? walk.footHeightM : 0);
-  const back = 5.2 * Math.cos(walk.cameraPitch) * ppm;
-  let distance = back;
-  for (let step = ppm * 0.48; step < back; step += ppm * 0.42) {
-    if (!parkFooting(actor.x - c * step, actor.y - s * step)) { distance = step - ppm * 0.24; break; }
+  const wantM = Math.min(C.maxDistM, Math.max(C.minDistM, C.backM / (tuning.zoom || 1) / (gameState.walkZoom || 1)));
+  const back = wantM * Math.cos(walk.cameraPitch) * ppm;
+  let limit = back;
+  for (let step = C.probeStepM * ppm; step < back; step += C.probeStepM * ppm) {
+    if (!parkCameraClear(actor.x - c * step, actor.y - s * step)) { limit = Math.max(0, step - C.clearM * ppm); break; }
   }
-  const x = actor.x - c * distance, y = actor.y - s * distance;
+  const tilt = Math.sin(walk.cameraPitch);
+  const k = Math.min(0.05, Math.max(0, dt));
+  let cam = walk.cam;
+  if (!cam || reducedMotion) {
+    cam = walk.cam = { dist: limit, x: actor.x - c * limit, y: actor.y - s * limit, vx: 0, vy: 0, z: null, fov: C.fovDeg };
+  }
+  // la distancia de choque: se acerca rápido (que no se meta en la pared) y se aleja despacio (que no salte)
+  cam.dist += (limit - cam.dist) * (1 - Math.exp(-k * (limit < cam.dist ? C.distInRate : C.distOutRate)));
+  // el ojo, con un resorte de amortiguación crítica hacia donde le toca estar
+  const tx = actor.x - c * cam.dist, ty = actor.y - s * cam.dist, w = C.eyeOmega;
+  cam.vx += (w * w * (tx - cam.x) - 2 * w * cam.vx) * k;
+  cam.vy += (w * w * (ty - cam.y) - 2 * w * cam.vy) * k;
+  cam.x += cam.vx * k; cam.y += cam.vy * k;
+  // …pero nunca más lejos de lo que el choque deja: el resorte no puede meter el ojo en la pared
+  const ox = cam.x - actor.x, oy = cam.y - actor.y, od = Math.hypot(ox, oy);
+  if (od > cam.dist + 0.01 && od > 0) { cam.x = actor.x + ox / od * cam.dist; cam.y = actor.y + oy / od * cam.dist; }
+  const eyeZ = Math.max(parkWalkFloor(cam.x, cam.y) + 0.62, height + C.eyeUpM + tilt * wantM);
+  cam.z = cam.z === null ? eyeZ : cam.z + (eyeZ - cam.z) * (1 - Math.exp(-k * C.floorRate));
+  cam.fov += (C.fovDeg + (walk.running ? C.runFovDeg : 0) - cam.fov) * (1 - Math.exp(-k * 4));
   const local = walk.progress;
   const blend = reducedMotion ? (walk.phase === "boarding" ? 0 : 1) : local * local * (3 - 2 * local);
-  const tilt = Math.sin(walk.cameraPitch);
   const follow = {
-    eye: [x, y, Math.max(parkWalkFloor(x, y) + 0.62, height + 1.7 + tilt * 5.2)],
-    aim: [actor.x + c * ppm * 1.2, actor.y + s * ppm * 1.2, height + Math.max(0.35, 1.4 - tilt * 5.8)],
-    up: [0, 0, 1], fovDeg: 58,
+    eye: [cam.x, cam.y, cam.z],
+    aim: [actor.x + c * ppm * C.aimAheadM, actor.y + s * ppm * C.aimAheadM, height + Math.max(0.35, 1.4 - tilt * 5.8)],
+    up: [0, 0, 1], fovDeg: cam.fov,
   };
   return { pose: { ...blendPose(gamePose(frame), follow, blend), free: blend }, blend };
 }

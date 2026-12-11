@@ -9,6 +9,9 @@ export const keys = {};
 // placed again — tighter steering + extra turn authority (physics reads it).
 // While the finger is merely held, the base drift feel is untouched.
 export const input = { up: 0, down: 0, left: 0, right: 0, brake: 0, boost: 0, snapT: 0 };
+//: LO QUE EL PASEO A PIE LEE DEL CONTROL y manejar no usa: el stick derecho gira la cámara, el gatillo derecho
+//: o el clic del stick izquierdo corren, y los bumpers acercan (RB) y alejan (LB). Se llena en `pollGamepad`.
+export const pad = { lookX: 0, lookY: 0, run: 0, zoomIn: 0, zoomOut: 0 };
 
 // drive finger (canvas) — distance mapping in css px
 const THR_DEAD = 30;    // closer than this = coast
@@ -87,8 +90,15 @@ export function applyTouch(cam, p, veh) {
 
 export function pollGamepad() {
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  pad.lookX = pad.lookY = pad.run = pad.zoomIn = pad.zoomOut = 0;
   for (const p of pads) {
     if (!p) continue;
+    const rx = p.axes[2] || 0, ry = p.axes[3] || 0;
+    pad.lookX = Math.abs(rx) > 0.15 ? rx : 0;
+    pad.lookY = Math.abs(ry) > 0.15 ? ry : 0;
+    pad.run = ((p.buttons[7] && p.buttons[7].value > 0.5) || (p.buttons[10] && p.buttons[10].pressed)) ? 1 : 0;
+    pad.zoomIn = p.buttons[5] && p.buttons[5].pressed ? 1 : 0;
+    pad.zoomOut = p.buttons[4] && p.buttons[4].pressed ? 1 : 0;
     const lx = p.axes[0] || 0, ly = p.axes[1] || 0;
     if (Math.abs(lx) > 0.15) { if (lx > 0) input.right = Math.max(input.right, lx); else input.left = Math.max(input.left, -lx); }
     if (Math.abs(ly) > 0.15) { if (ly < 0) input.up = Math.max(input.up, -ly); else input.down = Math.max(input.down, ly); }

@@ -8,7 +8,7 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
   crossTheEstero, declinePassage } from "./modes.js";
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
-import { beginParkWalk, orbitParkWalk, parkWalkAvailable, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick } from "./parkWalk.js";
+import { beginParkWalk, orbitParkWalk, parkWalkAvailable, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { t } from "../i18n/index.js";
 import { attachTouch, attachThrottle } from "./input.js";
 import { update } from "./physics.js";
@@ -117,7 +117,7 @@ export const Game = {
   // (`smoke-gate.mjs`) no tiene otra manera de afirmar que abrió, que cerró y que choca
   gates: { list: worldGates, open: gateOpen, leaves: gateLeaves, collide: collideGates },
   attachCanvas, attachTouch, setAttract,
-  toggleParkWalk, orbitParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
+  toggleParkWalk, orbitParkWalk, zoomParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
   // con la oferta a la vista, Three.js se va cargando: el toque de «bajarte» no espera la descarga
   prefetchParkWalk: () => { void prepareParkPerspective(); },
   pause: () => { state.paused = !state.paused; },

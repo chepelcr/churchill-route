@@ -197,7 +197,7 @@ export function render(tSeconds) {
     const step = reducedMotion.matches ? 1 : Math.min(0.08, elapsed) / WORLD_BLEND_SECONDS;
     const nextBlend = world3dRequested ? Math.min(1, worldBlend + step) : Math.max(0, worldBlend - step);
     if ((world3dRequested || nextBlend > 0) && perspective) {
-      const walk = state.parkWalk ? parkWalkPose(camera, state.parkWalk, reducedMotion.matches) : null;
+      const walk = state.parkWalk ? parkWalkPose(camera, state.parkWalk, reducedMotion.matches, dt) : null;
       screenOnly = perspective.draw(camera, 1, dt, walk?.pose ?? { ...gamePose(camera), world: true }, tSeconds, 1 - (walk?.blend ?? 0));
       if (screenOnly && walk) opacity = 1 - walk.blend;
       canvas.style.opacity = String(opacity);

@@ -1364,8 +1364,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .park-walk-prompt > span { color: var(--paper); text-shadow: 0 1px 4px var(--ink); font-size: 12px; white-space: nowrap; }
 .park-action { pointer-events: auto; min-height: 46px; white-space: nowrap; }
 .park-action kbd { margin-left: 0.7em; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; }
-.park-stick { display: none; position: absolute; left: max(19px, env(safe-area-inset-left)); bottom: max(17px, env(safe-area-inset-bottom)); width: clamp(82px, 17vmin, 116px); aspect-ratio: 1; place-items: center; border: 2px solid rgba(var(--fg-rgb), 0.7); border-radius: 50%; background: rgba(var(--panel-rgb), 0.65); pointer-events: auto; touch-action: none; }
+.park-stick { display: none; position: absolute; left: max(56px, env(safe-area-inset-left)); bottom: max(52px, env(safe-area-inset-bottom)); width: clamp(82px, 17vmin, 116px); aspect-ratio: 1; place-items: center; border: 2px solid rgba(var(--fg-rgb), 0.7); border-radius: 50%; background: rgba(var(--panel-rgb), 0.65); pointer-events: auto; touch-action: none; }
 .park-stick span { width: 41%; aspect-ratio: 1; border-radius: 50%; background: var(--lrc-lagoon-wash); pointer-events: none; }
+/* el aro de CORRER: la perilla sale del aro hasta aquí (`onFoot.stickInnerK + stickRunK` del ancho) y se enciende */
+.park-stick::after { content: ""; position: absolute; inset: -60%; border-radius: 50%; border: 2px dashed rgba(var(--fg-rgb), 0.28); pointer-events: none; transition: border-color 0.15s, box-shadow 0.15s; }
+.park-stick[data-run="1"]::after { border-style: solid; border-color: var(--gold); box-shadow: 0 0 14px rgba(var(--amber-rgb), 0.45); }
+.park-stick[data-run="1"] span { background: var(--gold); }
 @media (pointer: coarse) {
   .park-stick { display: grid; }
   .park-action kbd, .park-walk-prompt > .park-walk-help { display: none; }

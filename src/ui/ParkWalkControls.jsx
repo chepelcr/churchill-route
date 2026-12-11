@@ -1,55 +1,83 @@
 import React, { useRef, useEffect } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
+import { STICK_MAX } from "../game/parkWalk.js";
+import SIM from "../content/simulation.json";
+
+// el recorrido de la perilla hasta el borde, en fracciones del ancho del aro (`simulation.json → onFoot`)
+const INNER_K = SIM.onFoot.stickInnerK;
 
 export default function ParkWalkControls() {
   const t = useT(), s = Game.state;
   const walking = s.parkWalk?.phase === "walking";
-  const look = useRef(null), joystick = useRef(null), knob = useRef(null);
+  const look = useRef(new Map()), pinch = useRef(null), joystick = useRef(null), knob = useRef(null), running = useRef(false);
   useEffect(() => () => { Game.setParkWalkStick(0, 0); }, []);
   useEffect(() => {
     if (walking) return;
-    look.current = joystick.current = null;
+    look.current.clear(); pinch.current = null; joystick.current = null;
     Game.setParkWalkStick(0, 0);
   }, [walking]);
   // la oferta de bajarse nace del mundo (`maintainParkOffer`): apenas aparece, Three.js empieza a cargar
   useEffect(() => { if (s.parkOffer) Game.prefetchParkWalk(); }, [s.parkOffer]);
   if (!s.parkWalk && !s.parkOffer) return null;
 
+  // LA PERILLA: adentro del aro va de paso a trote; pasado el borde, hasta el aro de correr, CORRE — como el
+  // turbo de manejar con el dedo lejos. Se mide en radios del recorrido interior (`STICK_MAX` es el aro de correr).
   const moveStick = (e) => {
     if (joystick.current !== e.pointerId) return;
-    const area = e.currentTarget.getBoundingClientRect(), radius = area.width * 0.32;
-    let x = (e.clientX - area.left - area.width / 2) / radius;
-    let y = (e.clientY - area.top - area.height / 2) / radius;
-    const length = Math.max(1, Math.hypot(x, y));
-    x /= length; y /= length;
-    knob.current.style.transform = `translate(${x * radius}px, ${y * radius}px)`;
+    const area = e.currentTarget.getBoundingClientRect(), inner = area.width * INNER_K;
+    let x = (e.clientX - area.left - area.width / 2) / inner;
+    let y = (e.clientY - area.top - area.height / 2) / inner;
+    const m = Math.hypot(x, y), k = m > STICK_MAX ? STICK_MAX / m : 1;
+    x *= k; y *= k;
+    knob.current.style.transform = `translate(${x * inner}px, ${y * inner}px)`;
+    const run = m > 1;
+    if (run !== running.current) {
+      running.current = run;
+      e.currentTarget.dataset.run = run ? "1" : "";
+      if (run) navigator.vibrate?.(12);
+    }
     Game.setParkWalkStick(x, y);
   };
   const endStick = (e) => {
     if (joystick.current !== e.pointerId) return;
     joystick.current = null;
+    running.current = false;
+    e.currentTarget.dataset.run = "";
     if (knob.current) knob.current.style.transform = "";
     Game.setParkWalkStick(0, 0);
   };
-  const endLook = (e) => { if (look.current?.id === e.pointerId) look.current = null; };
+  // LA CÁMARA: un dedo la gira; dos dedos la acercan o la alejan (el pellizco), y en PC la rueda del mouse
+  const spread = () => { const [a, b] = [...look.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const downLook = (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    look.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    pinch.current = look.current.size === 2 ? spread() : null;
+  };
+  const moveLook = (e) => {
+    const last = look.current.get(e.pointerId);
+    if (!last) return;
+    const dx = e.clientX - last.x, dy = e.clientY - last.y;
+    last.x = e.clientX; last.y = e.clientY;
+    if (look.current.size >= 2) {
+      const d = spread();
+      if (pinch.current && d > 0) Game.zoomParkWalk(d / pinch.current);
+      pinch.current = d;
+    } else Game.orbitParkWalk(dx, dy);
+  };
+  const endLook = (e) => {
+    if (!look.current.delete(e.pointerId)) return;
+    pinch.current = look.current.size === 2 ? spread() : null;
+  };
   const near = Game.parkWalkNearVehicle();
   const activeAction = !s.parkWalk || walking && near;
   return <div className="park-walk-controls">
     {walking && <>
       <div className="park-look" aria-hidden="true"
-        onPointerDown={(e) => {
-          if (e.button !== 0 || look.current) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          look.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-        }}
-        onPointerMove={(e) => {
-          const last = look.current;
-          if (last?.id !== e.pointerId) return;
-          Game.orbitParkWalk(e.clientX - last.x, e.clientY - last.y);
-          last.x = e.clientX; last.y = e.clientY;
-        }}
-        onPointerUp={endLook} onPointerCancel={endLook} onLostPointerCapture={endLook} />
+        onPointerDown={downLook} onPointerMove={moveLook}
+        onPointerUp={endLook} onPointerCancel={endLook} onLostPointerCapture={endLook}
+        onWheel={(e) => Game.zoomParkWalk(Math.exp(-e.deltaY * 0.0015))} />
       <div className="park-stick" role="group" aria-label={t("park.joystick")}
         onPointerDown={(e) => {
           if (joystick.current != null) return;

@@ -135,14 +135,26 @@ try {
     const deadzone = await test(0.08);
     const walking = await test(0.48);
     const jogging = await test(1);
+    const running = await test(2.6);   // pasado el borde, hasta el aro de correr
     await rest(550);
     const stopped = Math.hypot(walk.vx, walk.vy) / ppm;
-    return { deadzone, walking, jogging, stopped };
+    return { deadzone, walking, jogging, running, stopped };
   });
   assert.equal(speeds.deadzone, 0);
   assert.ok(speeds.walking > 0.65 && speeds.walking < 1.5, JSON.stringify(speeds));
   assert.ok(speeds.jogging > 2.8 && speeds.stopped < 0.1, JSON.stringify(speeds));
-  console.log("[paseo] Joystick: zona muerta, paso, trote y frenado", speeds);
+  assert.ok(speeds.running > 4.5, `pasado el borde el peatón no corre: ${JSON.stringify(speeds)}`);
+  console.log("[paseo] Joystick: zona muerta, paso, trote, carrera pasado el borde y frenado", speeds);
+  // el pellizco: dos dedos en la escena acercan la cámara, y el ajuste de zoom no se toca
+  const zoomBefore = await phone.evaluate(() => ({ walk: Game.state.walkZoom, setting: JSON.parse(localStorage.getItem("churchill_tuning_v1") || "{}").zoom ?? null }));
+  const a = { x: 520, y: 200, id: 3 }, b = { x: 600, y: 200, id: 4 };
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [a, b] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ ...a, x: 470 }, { ...b, x: 650 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  const zoomAfter = await phone.evaluate(() => ({ walk: Game.state.walkZoom, setting: JSON.parse(localStorage.getItem("churchill_tuning_v1") || "{}").zoom ?? null }));
+  assert.ok(zoomAfter.walk > zoomBefore.walk * 1.5, `el pellizco no acercó la cámara: ${JSON.stringify({ zoomBefore, zoomAfter })}`);
+  assert.equal(zoomAfter.setting, zoomBefore.setting, "el pellizco cambió el ajuste de zoom");
+  console.log("[paseo] Pellizco con dos dedos", zoomBefore.walk, "→", zoomAfter.walk.toFixed(2));
   await phone.getByRole("button", { name: /pausa/i }).tap();
   await phone.getByRole("button", { name: /continuar/i }).waitFor();
   assert.deepEqual(pageErrors, []);

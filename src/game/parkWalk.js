@@ -1,13 +1,14 @@
 import { WORLD2D as W } from "../world2d/index.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { state } from "./state.js";
-import { input } from "./input.js";
+import { input, keys, pad } from "./input.js";
 import { SURFACE } from "./surfaces.js";
 import { activeNativity, seasonSolids } from "../content/seasons.js";
 import { NATIVITY, nativityBlocked, nativityHeight } from "../domain/nativity.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { t } from "../i18n/index.js";
 import SIM from "../content/simulation.json" with { type: "json" };
+import EFFECTS from "../assets/effects.json" with { type: "json" };
 
 //: el parque que se recorre a pie: `W.CENTRO.places`, por su id
 export const PARK_DESTINATION = "mora";
@@ -15,13 +16,15 @@ const park = W.CENTRO?.places.find((place) => place.id === PARK_DESTINATION);
 const ppm = W.PX_PER_M;
 const margin = 16 * ppm;
 const approach = 3.2 * ppm;
-const walkPace = 2.2 * ppm;
-const jogPace = 3.55 * ppm;
-const stickDeadzone = 0.12;
+//: el ritmo con que se normaliza la cadencia del paso (la animación; las velocidades son de `onFoot`)
+const gaitPace = 2.2 * ppm;
 //: las perillas de bajarse (`simulation.json → onFoot`), en METROS y METROS POR SEGUNDO
 const ON_FOOT = SIM.onFoot;
 const stopPx = ON_FOOT.stopSpeedMS * ppm;
 const bodyPx = ON_FOOT.bodyRadiusM * ppm;
+//: hasta dónde llega la perilla, en radios del recorrido interior: el borde es 1 y el aro de correr, esto
+export const STICK_MAX = 1 + ON_FOOT.stickRunK / ON_FOOT.stickInnerK;
+const WALK_CAM = EFFECTS.view3d.cameras.walk;
 const approachRate = (dt, rate) => 1 - Math.exp(-dt * rate);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, n) => a + (b - a) * n;
@@ -84,6 +87,17 @@ function nearFence(x, y) {
   return false;
 }
 
+// EL VEHÍCULO ESTACIONADO CHOCA CON EL TAMAÑO CON QUE SE DIBUJA. A pie la cámara es libre y el vehículo toma sus
+// proporciones de verdad (`realM` × `vehicleRealK`, `entities.js → paintPlayer3d`); la caja de choque seguía
+// siendo la del arte de juego —la bici bloqueaba ±2,9 × ±1,9 m dibujada en ±1,6 × ±0,54—, y el peatón se
+// frenaba contra aire al pasarle por al lado.
+function parkedHalfExtents() {
+  const veh = state.veh, pad = 0.15 * ppm;
+  if (!veh.realM) return [veh.w * 0.45, veh.h * 0.46];
+  const K = EFFECTS.view3d.cameras.drone.vehicleRealK;
+  return [veh.realM[0] * K / 2 * ppm + pad, veh.realM[1] * K / 2 * ppm + pad];
+}
+
 export function parkFooting(x, y, keepClearOfVehicle = false) {
   if (!inParkVisit(x, y) || !W.tileResident(x, y)) return false;
   const surface = W.surfaceAt(x, y);
@@ -99,9 +113,29 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
   if (seasonSolids(x, y, bodyPx).length) return false;
   if (keepClearOfVehicle) {
     const p = state.p, c = Math.cos(p.a), s = Math.sin(p.a), dx = x - p.x, dy = y - p.y;
-    if (Math.abs(dx * c + dy * s) < state.veh.w * 0.45 && Math.abs(dy * c - dx * s) < state.veh.h * 0.46) return false;
+    const [hl, hw] = parkedHalfExtents();
+    if (Math.abs(dx * c + dy * s) < hl && Math.abs(dy * c - dx * s) < hw) return false;
   }
   return true;
+}
+
+const tallStructures = park?.structures.flatMap(({ tiers }) => tiers.filter((tier) =>
+  !tier.facet && tier.pts && tier.z1 > 2.4).map(({ pts }) => pts)) ?? [];
+/**
+ * ¿Puede estar la CÁMARA a pie en (x, y)? Sólo la tapa lo ALTO: edificios, cuerpos del parque que pasan la
+ * altura del ojo, el pesebre y el árbol de la temporada. Una banca o una cerca no — el ojo va por encima, y
+ * frenar la cámara contra ellas la hacía saltar al pasar al lado.
+ */
+export function parkCameraClear(x, y) {
+  if (!W.tileResident(x, y)) return true;
+  if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
+  if (tallStructures.some((pts) => inPolygon(x, y, pts))) return false;
+  const scene = activeNativity();
+  if (scene) {
+    const { u, v } = nativityLocal(x, y, scene);
+    if (nativityBlocked(u, v)) return false;
+  }
+  return !seasonSolids(x, y, 0).length;
 }
 
 /** Metros desde (x, y) hasta el suelo del parque (`mora.own`); 0 adentro. */
@@ -187,8 +221,16 @@ export function returnToParkVehicle() {
 }
 
 let stick = [0, 0];
+/** La perilla en radios del recorrido interior: el borde es 1, y hasta `STICK_MAX` se corre. */
 export function setParkWalkStick(x, y) {
-  stick = [clamp(x, -1, 1), clamp(y, -1, 1)];
+  const m = Math.hypot(x, y), k = m > STICK_MAX ? STICK_MAX / m : 1;
+  stick = [x * k, y * k];
+}
+
+/** El pellizco y la rueda: `factor` > 1 acerca. Vale para esta partida; el ajuste de zoom no se toca. */
+export function zoomParkWalk(factor) {
+  if (!Number.isFinite(factor) || factor <= 0) return;
+  state.walkZoom = clamp((state.walkZoom || 1) * factor, WALK_CAM.zoomMin, WALK_CAM.zoomMax);
 }
 
 export function orbitParkWalk(dx, dy) {
@@ -202,7 +244,23 @@ export function resetParkWalk() {
   state.parkWalk = null;
   state.parkWalkLoading = false;
   state.parkZone = false; state.parkOffer = false; state.parkOfferHinted = false;
+  state.walkZoom = 1;
   setParkWalkStick(0, 0);
+}
+
+// Un tramo del paso: el tramo entero si está libre; si no, el primero libre a lo largo del obstáculo. Un
+// peldaño se sube (0,29 m); el canto de una terraza alta obliga a usar el acceso.
+// de frente contra una pared no hay deslizamiento: a ±90° el peatón se iría paseando por la pared solo
+const SLIDES = [0, Math.PI / 6, -Math.PI / 6, Math.PI / 3, -Math.PI / 3];
+function freeStep(actor, sx, sy) {
+  const floor = parkWalkFloor(actor.x, actor.y);
+  for (const a of SLIDES) {
+    const c = Math.cos(a), sn = Math.sin(a), k = c;
+    const dx = (sx * c - sy * sn) * k, dy = (sx * sn + sy * c) * k;
+    const x = actor.x + dx, y = actor.y + dy;
+    if (parkFooting(x, y, true) && Math.abs(parkWalkFloor(x, y) - floor) <= 0.29) return [dx, dy];
+  }
+  return null;
 }
 
 export function updateParkWalk(dt) {
@@ -225,37 +283,61 @@ export function updateParkWalk(dt) {
     }
     if (!exiting && u <= 0) { state.parkWalk = null; stopVehicle(); }
   } else {
+    // el control: el stick derecho gira la cámara como un arrastre, los bumpers acercan y alejan
+    if (pad.lookX || pad.lookY) orbitParkWalk(pad.lookX * dt * 420, pad.lookY * dt * 300);
+    if (pad.zoomIn || pad.zoomOut) zoomParkWalk(Math.exp((pad.zoomIn - pad.zoomOut) * dt * 1.2));
     const cameraResponse = approachRate(dt, 18);
     walk.cameraFacing += turn(walk.cameraFacing, walk.lookYaw) * cameraResponse;
     walk.cameraPitch = mix(walk.cameraPitch, walk.lookPitch, cameraResponse);
 
-    const stickTravel = Math.hypot(...stick);
-    const analog = stickTravel > stickDeadzone;
+    // EL CONTROL PIDE UNA VELOCIDAD. La perilla adentro del aro va de paso a trote; pasado el borde, se corre
+    // (`STICK_MAX`): es el turbo de manejar con el dedo lejos. Teclado y control trotan, Shift o el gatillo
+    // corren y C camina.
+    const F = ON_FOOT, travel = Math.hypot(...stick), analog = travel > F.stickDeadzone;
     const right = analog ? stick[0] : input.right - input.left;
     const ahead = analog ? -stick[1] : input.up - input.down;
     const direction = walk.cameraFacing + Math.atan2(right, ahead);
-    const strength = analog ? clamp((stickTravel - stickDeadzone) / (1 - stickDeadzone), 0, 1) : Math.min(1, Math.hypot(right, ahead));
-    // El centro del joystick permite pasos cortos. Al acercarse al borde aumenta la cadencia hasta el trote.
-    const speed = analog ? strength * mix(walkPace, jogPace, strength ** 2) : strength * walkPace;
-    const response = approachRate(dt, speed ? 8.5 : 15);
+    let speedMS = 0;
+    if (analog) {
+      speedMS = travel <= 1
+        ? mix(F.walkMinMS, F.jogMS, clamp((travel - F.stickDeadzone) / (1 - F.stickDeadzone), 0, 1) ** F.curvePow)
+        : mix(F.jogMS, F.runMS, clamp((travel - 1) / (STICK_MAX - 1), 0, 1));
+    } else {
+      const amount = Math.min(1, Math.hypot(right, ahead));
+      if (amount > 0.05) {
+        speedMS = keys.c ? F.keyWalkMS : mix(F.walkMinMS, F.jogMS, amount ** F.curvePow);
+        if (keys.shift || pad.run) speedMS = F.runMS;
+      }
+    }
+    const speed = speedMS * ppm;
+    walk.running = speedMS > F.jogMS + 0.1;
+    const response = 1 - Math.exp(-dt / (speed ? F.accelS : F.brakeS));
     walk.vx = mix(walk.vx, Math.cos(direction) * speed, response);
     walk.vy = mix(walk.vy, Math.sin(direction) * speed, response);
-    if (!speed && Math.hypot(walk.vx, walk.vy) < 0.05) walk.vx = walk.vy = 0;
+    if (!speed && Math.hypot(walk.vx, walk.vy) < 0.05 * ppm) walk.vx = walk.vy = 0;
 
+    // EL PASO EN TRAMOS CORTOS, Y DESLIZÁNDOSE. Probado eje por eje, el peatón se frenaba en seco contra una
+    // cerca en diagonal (un eje bloqueado ponía su velocidad en cero). Ahora cada tramo prueba el paso entero
+    // y, si choca, a lo largo del obstáculo (±30° y ±60°, con su coseno), y sigue por el primero libre.
     const beforeX = actor.x, beforeY = actor.y;
-    const x = actor.x + walk.vx * dt, y = actor.y + walk.vy * dt;
-    // Un peldaño es transitable. El canto de una terraza alta obliga a usar el acceso.
-    let floor = parkWalkFloor(actor.x, actor.y);
-    if (walk.vx && parkFooting(x, actor.y, true) && Math.abs(parkWalkFloor(x, actor.y) - floor) <= 0.29) {
-      actor.x = x;
-      floor = parkWalkFloor(x, actor.y);
+    const total = Math.hypot(walk.vx, walk.vy) * dt;
+    const steps = Math.max(1, Math.ceil(total / (F.substepM * ppm)));
+    let sx = walk.vx * dt / steps, sy = walk.vy * dt / steps, blocked = false;
+    for (let i = 0; i < steps && (sx || sy); i++) {
+      const step = freeStep(actor, sx, sy);
+      if (!step) { blocked = true; break; }
+      actor.x += step[0]; actor.y += step[1];
+      if (step[0] !== sx || step[1] !== sy) { sx = step[0]; sy = step[1]; }
     }
-    else walk.vx = 0;
-    if (walk.vy && parkFooting(actor.x, y, true) && Math.abs(parkWalkFloor(actor.x, y) - floor) <= 0.29) actor.y = y;
-    else walk.vy = 0;
+    if (blocked && actor.x === beforeX && actor.y === beforeY) walk.vx = walk.vy = 0;
+    else if (sx || sy) {
+      // la velocidad sigue al deslizamiento: si la pared lo desvió, sigue por la pared y no contra ella
+      const v = Math.hypot(walk.vx, walk.vy), l = Math.hypot(sx, sy) || 1;
+      walk.vx = sx / l * v; walk.vy = sy / l * v;
+    }
     const moved = Math.hypot(actor.x - beforeX, actor.y - beforeY);
     if (moved) actor.ang += turn(actor.ang, Math.atan2(actor.y - beforeY, actor.x - beforeX)) * approachRate(dt, 11);
-    const activity = dt > 0 ? clamp(moved / (dt * walkPace), 0, 1.38) : 0;
+    const activity = dt > 0 ? clamp(moved / (dt * gaitPace), 0, 1.38) : 0;
     actor.ph += moved / ppm * mix(8.2, 6.4, activity / 1.38);
     walk.stride = mix(walk.stride, activity, approachRate(dt, 13));
     walk.gait = Math.sin(actor.ph);

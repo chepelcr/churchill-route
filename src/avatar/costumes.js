@@ -1,10 +1,7 @@
 // src/avatar/costumes.js — LOS TRAJES DEL PESEBRE: piezas en 3D que cuelgan de los huesos de una persona de Tsuru.
 //
-// La túnica y el manto son CÁSCARAS ABIERTAS: con aire entre ellas y el cuerpo, abiertas al frente y más anchas
-// abajo, no pintadas sobre la piel. El velo es una capucha abierta a la cara, y la corona, la aureola, las alas,
-// el bastón y la ofrenda son lo que son. Cada pieza se arma en CELDAS del modelo tallado —sus medidas salen de las
-// articulaciones, así una figura alta tiene la túnica larga—, relativa a la articulación del hueso del que cuelga,
-// y con las DOS caras de cada lámina (adentro un tono más oscuro): por la abertura se ve el forro.
+// La túnica y el manto se ajustan al vestido tallado y se mueven con su esqueleto. Las piezas separadas
+// (el velo, la corona, la aureola, las alas, el bastón y la ofrenda) se miden en celdas desde su hueso.
 //
 // La misma lista la usan las dos capas: la 3D (`render/three/avatars.js`, una malla por pieza colgada de su
 // hueso) y la 2D (`bake2d.js`, como `extras` del horneado). Las medidas que no salen del cuerpo están en
@@ -40,13 +37,13 @@ function mesh() {
 /**
  * UNA LÁMINA ALREDEDOR DEL CUERPO, de `y0` a `y1`: a cada altura una elipse de semiejes (adelante `rx`,
  * de lado `rz`) que va de abajo (`r0`) a arriba (`r1`), y abierta al frente medio ángulo `open` (abajo
- * `open0`, arriba `open1`). `back` la deja sólo atrás (un manto). El ángulo cuenta desde adelante (+X).
+ * `open0`, arriba `open1`). El ángulo cuenta desde adelante (+X).
  */
-function shell(m, { y0, y1, r0, r1, open0, open1, rows = 6, cols = 18, out, inn, back = false }) {
+function shell(m, { y0, y1, r0, r1, open0, open1, rows = 6, cols = 18, out, inn }) {
   const at = (j, i) => {
     const t = j / rows, y = y0 + (y1 - y0) * t, rx = r0[0] + (r1[0] - r0[0]) * t, rz = r0[1] + (r1[1] - r0[1]) * t;
-    const open = open0 + (open1 - open0) * t, a0 = back ? Math.PI / 2 + open : open, a1 = back ? 1.5 * Math.PI - open : TAU - open;
-    const a = a0 + (a1 - a0) * (i / cols);
+    const open = open0 + (open1 - open0) * t;
+    const a = open + (TAU - 2 * open) * (i / cols);
     return [rx * Math.cos(a), y, rz * Math.sin(a)];
   };
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -85,23 +82,27 @@ function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0, cx = 0
   }
 }
 
-const sleeves = new WeakMap();
+const robes = new WeakMap();
 const armBones = new Set([B.upperArmR, B.lowerArmR, B.upperArmL, B.lowerArmL]);
 
-/** Ajusta el forro bajo la túnica y viste las mangas hasta la muñeca. */
+/** La túnica, las mangas y el manto comparten la superficie del vestido tallado. */
 export function robedBody(carved, look) {
-  let dressed = sleeves.get(carved);
-  if (!dressed) sleeves.set(carved, dressed = new Map());
-  const ink = look.robe[2];
+  let dressed = robes.get(carved);
+  if (!dressed) robes.set(carved, dressed = new Map());
+  const ink = look.robe[1] + look.mantle;
   if (dressed.has(ink)) return dressed.get(ink);
-  const colors = carved.colors.slice(), positions = carved.positions.slice(), cloth = rgb(ink);
+  const colors = carved.colors.slice(), positions = carved.positions.slice();
+  const sleeve = rgb(look.robe[1]), mantle = rgb(look.mantle), waist = carved.joints[B.hips][1];
   for (let i = 0; i < carved.skin.length; i++) {
-    const bone = carved.skin[i];
-    if (armBones.has(bone)) colors.set(cloth, i * 3);
+    const bone = carved.skin[i], p = i * 3;
+    if (armBones.has(bone)) colors.set(sleeve, p);
     if (bone === B.hips || bone === B.spine) {
-      const inset = bone === B.hips ? 0.71 : 0.8;
-      positions[i * 3] *= inset;
-      positions[i * 3 + 2] *= inset;
+      const x = positions[p], y = positions[p + 1];
+      const skirt = Math.max(0, 1 - y / waist);
+      const fit = K.robe.fit + (K.robe.hemFit - K.robe.fit) * skirt;
+      positions[p] *= K.robe.chestDepth + (K.robe.hemFit - K.robe.chestDepth) * skirt;
+      positions[p + 2] *= fit;
+      if (carved.normals[p] < -0.5 || x < -3.5) colors.set(mantle, p);
     }
   }
   const result = { ...carved, colors, positions };
@@ -156,10 +157,10 @@ function wing(m, base, side, span, lit, shade, back) {
  */
 export function costumePieces(carved, look, inks) {
   const J = carved.joints, at = (name) => J[B[name]];
-  const neck = at("neck")[1], headBase = at("head")[1], shoulder = Math.abs(at("upperArmR")[2]);
-  const crown = headBase + K.headCells, robeTop = neck - K.robe.collarCells;
+  const neck = at("neck")[1], headBase = at("head")[1];
+  const crown = headBase + K.headCells;
   const r = (name) => { const [x, y, z] = at(name); return [x, y, z]; };
-  const robe = rgb(look.robe[1]), robeIn = rgb(look.robe[0]), mantle = rgb(look.mantle), gold = rgb(inks.gold);
+  const mantle = rgb(look.mantle), gold = rgb(inks.gold);
   const out = [];
   const piece = (bone, build, unlit = false) => {
     const m = mesh();
@@ -169,29 +170,6 @@ export function costumePieces(carved, look, inks) {
     delete m.tri; delete m.quad; delete m.quad2;
     out.push({ bone, mesh: m, unlit });
   };
-  const half = shoulder + K.armCells; // de hombro a hombro con los brazos
-  const waist = at("hips")[1], waistR = [K.robe.depthCells, shoulder - 0.4];
-  const openBottom = (K.robe.openBottomDeg * Math.PI) / 180, openTop = (K.robe.openTopDeg * Math.PI) / 180;
-  // El ruedo se abre abajo. Arriba la tela ciñe el torso y las mangas salen por fuera.
-  piece("hips", (m) => {
-    shell(m, {
-      y0: K.robe.hemCells, y1: waist,
-      r0: [K.robe.depthCells * K.robe.flare + K.robe.gapCells, half * K.robe.flare + K.robe.gapCells],
-      r1: waistR, open0: openBottom, open1: openTop, out: robe, inn: robeIn,
-    });
-    shell(m, {
-      y0: waist, y1: robeTop, r0: waistR, r1: [K.robe.depthCells, shoulder - 1.25],
-      open0: openTop, open1: openTop, out: robe, inn: robeIn,
-    });
-  });
-  // EL MANTO: de los hombros a la pantorrilla, por la espalda, un poco más afuera que la túnica
-  piece("spine", (m) => shell(m, {
-    y0: neck * K.mantle.lowK, y1: neck + K.mantle.riseCells,
-    r0: [K.robe.depthCells * K.robe.flare + K.mantle.gapCells, half * K.robe.flare + K.mantle.gapCells],
-    r1: [K.robe.depthCells + K.mantle.gapCells, half + K.mantle.gapCells],
-    open0: (K.mantle.openDeg * Math.PI) / 180, open1: (K.mantle.openDeg * Math.PI) / 180, back: true,
-    out: mantle, inn: dim(mantle, 0.78),
-  }));
   if (look.veil) {
     // EL VELO, SOBRE EL PELO: una cúpula centrada en la cabeza, más ancha que la cabeza y el pelo, cerrada arriba y
     // abierta a la cara; de su borde cae por la espalda hasta pasar los hombros, un poco más ancha abajo
@@ -240,9 +218,13 @@ export function costumePieces(carved, look, inks) {
  */
 export function costumeReach(carved, look) {
   const J = carved.joints, neck = J[B.neck][1];
-  if (look.gift) { const [gx, gy] = K.gift.atCells, w = K.gift.sizeCells[2] / 2 + 0.6; return { R: [gx, neck - gy, w], L: [gx, neck - gy, -w] }; }
-  if (look.staff) { const [sx, sz] = K.staff.atCells; return { R: [sx, neck - K.staff.gripDownCells, sz], L: [K.pray.forwardCells, neck - K.pray.downCells, -1] }; }
-  if (look.veil) return { R: [K.pray.forwardCells, neck - K.pray.downCells, 0.8], L: [K.pray.forwardCells, neck - K.pray.downCells, -0.8] };
+  const pose = (R, L) => ({ R, L, elbowOut: K.robe.elbowOut });
+  if (look.gift) { const [gx, gy] = K.gift.atCells, w = K.gift.sizeCells[2] / 2 + 0.6; return pose([gx, neck - gy, w], [gx, neck - gy, -w]); }
+  if (look.staff) { const [sx, sz] = K.staff.atCells; return pose([sx, neck - K.staff.gripDownCells, sz], [K.pray.forwardCells, neck - K.pray.downCells, -1]); }
+  if (look.veil) {
+    const { forwardCells: x, downCells, halfSpreadCells: z } = K.pray;
+    return pose([x, neck - downCells, z], [x, neck - downCells, -z]);
+  }
   if (look.halo) return { R: [3, neck + 2, 13], L: [3, neck + 2, -13] };
   return null;
 }
@@ -259,7 +241,7 @@ export function nativityProfile(role, people) {
     v: 2, body: "standard", height: cast.height || 0, weight: 0,
     skin: look.skin, facial_hair: cast.facial || "none",
     hair: { style: cast.hair || "short", color: look.hair },
-    // la túnica de abajo en el tono claro de su manto de color: por la abertura de adelante se ve que va abierto
+    // El vestido largo da la forma del cuerpo de la túnica y sus pliegues.
     top: null, bottom: null, dress: { id: "long", color: look.robe[2] },
     shoes: { id: "sandals", color: look.robe[0] }, bag: null, accessories: [],
     wheelchair: { enabled: false, model: "classic", color: "#2b2f36" },

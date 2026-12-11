@@ -658,30 +658,20 @@
     "lieLiftK": 0.1
   },
   "costumes": {
-    "_note": "LOS TRAJES DEL PESEBRE (`avatar/costumes.js`), en CELDAS del modelo tallado: lo que no sale de las articulaciones de cada persona. La túnica (`robe`) cuelga de la cadera, del cuello (`collarCells` abajo) al ruedo (`hemCells` del piso), con `gapCells` de aire, `flare` más ancha abajo y abierta al frente medio ángulo `openBottomDeg` abajo y `openTopDeg` arriba; el manto (`mantle`) va por la espalda del cuello a `lowK` de su alto, `gapCells` afuera. El velo es una capucha abierta a la cara; la corona, la aureola, el bastón, la ofrenda y las alas, sus medidas. `pray`: dónde se juntan las manos de quien reza. Las tintas son las del pesebre (`materials.json → seasons.nativity`).",
+    "_note": "Los trajes del pesebre usan el vestido tallado de Tsuru. `fit` y `hemFit` ajustan la túnica desde el torso hasta el ruedo; `elbowOut` separa los codos en las poses. Las demás piezas se miden en celdas del modelo tallado. Las tintas vienen de `materials.json → seasons.nativity`.",
     "headCells": 16,
-    "armCells": 2.5,
     "robe": {
-      "collarCells": 1,
-      "hemCells": 0.6,
-      "depthCells": 5.5,
-      "gapCells": 1.3,
-      "flare": 1.2,
-      "openBottomDeg": 52,
-      "openTopDeg": 48
-    },
-    "mantle": {
-      "lowK": 0.3,
-      "riseCells": 1.5,
-      "gapCells": 2.6,
-      "openDeg": 8
+      "fit": 0.85,
+      "chestDepth": 0.76,
+      "hemFit": 0.96,
+      "elbowOut": 2.2
     },
     "veil": {
-      "radiusCells": 11,
+      "radiusCells": 10.5,
       "faceLatDeg": 66,
       "openDeg": 58,
-      "dropCells": 8,
-      "flare": 1.18
+      "dropCells": 5,
+      "flare": 0.93
     },
     "crown": {
       "liftCells": -0.2,
@@ -715,8 +705,9 @@
       ]
     },
     "pray": {
-      "forwardCells": 6.5,
-      "downCells": 8
+      "forwardCells": 5.3,
+      "downCells": 3.3,
+      "halfSpreadCells": 2
     },
     "wings": {
       "backCells": 4.5,

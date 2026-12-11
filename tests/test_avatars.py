@@ -277,12 +277,12 @@ class TheNativity(unittest.TestCase):
             self.assertNotIn(self.reg["nativity"]["cast"][role]["hair"], ("long", "braids", "afro", "wavy"),
                              f"{role}: el velo cubre el pelo entero, uno largo o voluminoso le saldría por debajo")
 
-    def test_the_costumes_hang_off_the_body(self):
+    def test_the_robes_fit_the_body(self):
         K = self.reg["costumes"]
-        self.assertGreater(K["robe"]["gapCells"], 0, "la túnica no va pegada al cuerpo")
-        self.assertGreater(K["mantle"]["gapCells"], K["robe"]["gapCells"], "el manto va por fuera de la túnica")
-        self.assertGreaterEqual(K["robe"]["flare"], 1, "la túnica se abre hacia abajo")
-        self.assertTrue(0 < K["robe"]["openTopDeg"] <= K["robe"]["openBottomDeg"] < 90, "abierta al frente, más abajo que arriba")
+        robe = K["robe"]
+        self.assertTrue(0 < robe["fit"] <= robe["hemFit"] <= 1, "la túnica conserva el vestido tallado con más holgura hacia el ruedo")
+        self.assertTrue(0 < robe["chestDepth"] <= robe["fit"], "hay espacio delante del torso para los antebrazos")
+        self.assertGreater(robe["elbowOut"], 0.55, "los codos se separan más que en la pose normal")
         self.assertGreater(K["veil"]["radiusCells"], K["headCells"] / 2 + 1.5, "el velo pasa por fuera de la cabeza y el pelo")
         self.assertTrue(0.5 < self.reg["nativity"]["crownK"] < 1)
 

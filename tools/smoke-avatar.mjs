@@ -335,7 +335,11 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
   for (const role of Object.keys(AVATARS.nativity.cast).filter((k) => !k.startsWith("_"))) {
     const profile = SCHEMA.normalizeAvatar(COST.nativityProfile(role, MATS.people));
     const carved = VOX.carveAvatar(profile), look = MATS.people[role];
-    for (const piece of COST.costumePieces(carved, look, MATS)) {
+    const dressed = COST.robedBody(carved, look);
+    const accessories = COST.costumePieces(carved, look, MATS);
+    if (dressed.indices !== carved.indices || dressed.skin !== carved.skin || dressed.positions.length !== carved.positions.length) fail(`pesebre ${role}: la túnica perdió la malla del cuerpo`);
+    if (accessories.filter((piece) => piece.bone === "hips").length !== (look.staff ? 1 : 0)) fail(`pesebre ${role}: apareció una túnica separada del cuerpo`);
+    for (const piece of accessories) {
       const M = piece.mesh, n = M.positions.length / 3;
       if (!n || M.indices.length % 3 || M.indices.some((q) => q >= n) || !M.positions.every(Number.isFinite)) fail(`pesebre ${role}: una pieza de ${piece.bone} salió rota`);
       if (VOX.BONES.indexOf(piece.bone) < 0) fail(`pesebre ${role}: cuelga de un hueso que no existe (${piece.bone})`);

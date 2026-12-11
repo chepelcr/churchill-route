@@ -80,7 +80,8 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 /**
  * LAS MANOS A UN PUNTO: brazo y antebrazo con su IK analítico, el codo hacia abajo y afuera. `targets` =
  * { R: [x, y, z], L: [x, y, z] } en celdas del marco de la persona (adelante, arriba, a su derecha) desde sus
- * pies. Si el punto queda más lejos que el brazo, el brazo va derecho hacia él y SE ESTIRA lo justo (la mano
+ * pies. `targets.elbowOut` permite separar los codos sin mover las manos.
+ * Si el punto queda más lejos que el brazo, el brazo va derecho hacia él y SE ESTIRA lo justo (la mano
  * conserva su tamaño): el arte de los vehículos es más grande que la vida para leerse desde arriba, y el
  * manubrio queda a dos y tres brazos del hombro. Escribe `rot` y `scale` de los huesos de cada brazo.
  */
@@ -98,7 +99,8 @@ export function reachArms(pose, joints, targets, maxStretch = 6) {
     let u1 = dir, u2 = dir, stretch = 1;
     if (D < (L1 + L2) * 0.999) {
       // el codo, por la ley de los cosenos, en el plano del punto y del polo (abajo y afuera)
-      const pole = norm([-0.25, -1, s === "R" ? 0.55 : -0.55]), pd = pole[0] * dir[0] + pole[1] * dir[1] + pole[2] * dir[2];
+      const out = targets.elbowOut ?? 0.55;
+      const pole = norm([-0.25, -1, s === "R" ? out : -out]), pd = pole[0] * dir[0] + pole[1] * dir[1] + pole[2] * dir[2];
       let pp = [pole[0] - dir[0] * pd, pole[1] - dir[1] * pd, pole[2] - dir[2] * pd];
       pp = Math.hypot(...pp) < 1e-6 ? norm([0, -1 - dir[1], 0]) : norm(pp);
       const Dc = Math.max(D, Math.abs(L1 - L2) + 1e-3);

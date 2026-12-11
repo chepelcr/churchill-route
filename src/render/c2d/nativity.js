@@ -225,8 +225,8 @@ function wings(R, at, item) {
 
 const staffGrip = [0.181, 0.157, 0.59];
 
-// LAS FIGURAS DEL PESEBRE SON PERSONAS DE TSURU con su traje (`avatar/costumes.js`): la túnica y el manto
-// abiertos y con aire, el velo, la corona, la aureola y las alas, el bastón y la ofrenda en las manos. La misma
+// LAS FIGURAS DEL PESEBRE SON PERSONAS DE TSURU con su traje (`avatar/costumes.js`): la túnica ajustada,
+// el velo, la corona, la aureola y las alas, el bastón y la ofrenda en las manos. La misma
 // figura en 2D (horneada desde arriba en ángulo) y en 3D (su avatar, puesto cada cuadro junto al armado fijo).
 const profiles = new Map();
 function profileOf(role) {

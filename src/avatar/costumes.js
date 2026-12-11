@@ -66,8 +66,8 @@ function dome(m, { c, r, lat0 = 0, lat1, open = 0, rows = 5, cols = 20, out, inn
 }
 
 /** Un anillo (aro, corona) en el plano horizontal a la altura `y`: de radio `r`, alto `h` y grueso `w`. */
-function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0, cx = 0, cz = 0 }) {
-  const P = (a, rr, yy) => [cx + rr * Math.cos(a), yy, cz + rr * Math.sin(a)];
+function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0, cx = 0, cz = 0, depthK = 1 }) {
+  const P = (a, rr, yy) => [cx + depthK * rr * Math.cos(a), yy, cz + rr * Math.sin(a)];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU, b = ((i + 1) / n) * TAU;
     m.quad(P(a, r, y), P(a, r, y + h), P(b, r, y + h), P(b, r, y), color);             // afuera
@@ -80,6 +80,20 @@ function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0, cx = 0
     const l = P(a - d * 0.6, r, y + h), rr = P(a + d * 0.6, r, y + h), t = P(a, r, y + h + tipH);
     m.tri(l, t, rr, color); m.tri(l, rr, t, dim(color, 0.8));
   }
+}
+
+/** Asienta la base de la corona donde el modelo tiene frente y costados. */
+function crownSeat(carved, y) {
+  let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity;
+  for (let i = 0; i < carved.skin.length; i++) {
+    const p = i * 3;
+    if (carved.skin[i] !== B.head || Math.abs(carved.positions[p + 1] - y) > 0.75) continue;
+    const x = carved.positions[p], z = carved.positions[p + 2];
+    left = Math.min(left, z); right = Math.max(right, z);
+    back = Math.min(back, x); front = Math.max(front, x);
+  }
+  const r = Math.min(K.crown.radiusCells, (right - left) / 2 + 0.25);
+  return { y, r, cx: (front + back) / 2, cz: (left + right) / 2, depthK: ((front - back) / 2 + 0.12) / r };
 }
 
 const robes = new WeakMap();
@@ -188,8 +202,8 @@ export function costumePieces(carved, look, inks) {
     });
   }
   if (look.crown) {
-    const C = K.crown, [hx, , hz] = at("head");
-    const rim = { y: crown + C.liftCells, r: C.radiusCells, cx: hx - 0.8, cz: hz };
+    const C = K.crown;
+    const rim = crownSeat(carved, crown + C.liftCells);
     piece("head", (m) => band(m, { ...rim, h: C.heightCells, color: gold, points: 6, tipH: C.tipCells }));
     piece("head", (m) => band(m, {
       ...rim, y: rim.y - 0.21, r: rim.r + 0.16, h: C.rimCells, w: 0.5, color: rgb(inks.light),

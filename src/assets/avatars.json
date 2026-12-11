@@ -674,7 +674,7 @@
       "flare": 0.93
     },
     "crown": {
-      "liftCells": -0.2,
+      "liftCells": -4.1,
       "radiusCells": 7.25,
       "heightCells": 1.85,
       "tipCells": 2.25,

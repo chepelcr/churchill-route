@@ -1,0 +1,12 @@
+// src/avatar/index.js — LA ÚNICA PUERTA A LOS AVATARES.
+//
+// El juego importa de aquí y nunca de `./tsuru/`: el port de Tsuru se puede volver a
+// sacar entero (ver ORIGEN.md) sin tocar a ninguno de sus lectores.
+
+export {
+  ALL_LAYERS, FRAMES, HEAD_ROWS, INK, PAD, SPRITE_SIZE, composeAvatar, cropSprite,
+} from "./tsuru/compose.js";
+export {
+  DEFAULT_AVATAR, avatarKey, catalog, item, normalizeAvatar, pieceColor, poseFor, validateAvatar,
+} from "./tsuru/schema.js";
+export { randomAvatar, seedOf } from "./random.js";

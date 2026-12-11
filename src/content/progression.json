@@ -31,6 +31,11 @@
     "soundNote": "played on every advance — the same three notes a perfect delivery gets, so progress feels like the thing the game already rewards"
   },
 
+  "onboarding": {
+    "_note": "LA BIENVENIDA: los mensajes del puerto, tu nombre y tu personaje. Quien tenga guardada una versión MENOR que ésta la vuelve a ver al abrir el juego, partida nueva o vieja, con su progreso intacto (src/game/profile.js). Subir el número es cómo se le muestra otra vez a todo el mundo; la 2 es la que estrenó el nombre y el avatar.",
+    "version": 2
+  },
+
   "unlocks": {
     "_note": "Which districts a new save starts with, and which are closed for the MVP.",
     "startsUnlocked": ["faro", "carmen"],

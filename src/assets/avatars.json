@@ -1,0 +1,65 @@
+{
+  "_note": "LOS AVATARES — la gente del puerto y tu personaje. El DIBUJO es el de Tsuru Account tal cual (`src/avatar/tsuru/`, su catálogo fijado por SHA-256); lo que este registro decide es todo lo que el juego le suma encima: con qué probabilidad sale cada pieza al azar y cómo se llama el jugador. El tallado en vóxeles, el esqueleto, el paso, los niveles de detalle, los guardarropas por tipo de NPC y el vestuario del pesebre se suman aquí cuando existan sus verbos, no antes: un registro con perillas que nadie lee es deriva.",
+
+  "version": 1,
+
+  "source": {
+    "_note": "De dónde sale el dibujo. `tests/test_avatars.py` compara el SHA-256 del catálogo copiado con éste: si alguien lo edita a mano deja de ser el de Tsuru y la prueba lo dice; si Tsuru cambia, se vuelve a portar entero (ver src/avatar/ORIGEN.md) y se actualiza este número en el mismo commit.",
+    "repo": "chepelcr/tsuru-design-system",
+    "commit": "8a63da5",
+    "catalog": "src/avatar/tsuru/catalog.json",
+    "catalogSha256": "6cd6da707e59da4e8fe21a07b29d52e0762650c7ae4aaba49aef22656923abad"
+  },
+
+  "random": {
+    "_note": "PESOS, no probabilidades: cada tabla se normaliza sola, así que subir uno no obliga a bajar los demás. Toda llave tiene que existir en el catálogo de Tsuru (un id de pieza o un color de su paleta) y `tests/test_avatars.py` lo exige — un peso para algo que no existe es una pieza que nunca sale, sin error. El azar es con SEMILLA (`src/avatar/random.js`), nunca `Math.random`: la misma persona se ve igual cada vez que aparece, y cada ranura tira de su propia corriente, así que cambiar los pesos de una no reparte de nuevo las demás.",
+
+    "skin": {
+      "#f6d8c2": 1, "#ecc19f": 2, "#d8a47b": 3, "#c4875c": 3, "#a96d47": 3, "#7e4c31": 2, "#553422": 1
+    },
+    "hairColor": {
+      "#26201d": 4, "#47302a": 4, "#6a4430": 3, "#7e3520": 1, "#b8552a": 1, "#e0b35c": 1, "#a3a3a3": 1.5, "#ececea": 1
+    },
+    "hairStyle": {
+      "short": 4, "curly": 2, "afro": 1, "bun": 1.5, "bob": 1.5, "long": 2, "wavy": 2, "braids": 1, "buzz": 2, "bald": 1
+    },
+    "facialHair": { "none": 7, "beard": 1.5, "mustache": 1.5 },
+    "height": { "-2": 1, "-1": 2, "0": 4, "1": 2, "2": 1 },
+    "weight": { "-2": 1, "-1": 2, "0": 4, "1": 2, "2": 1 },
+
+    "dressChance": 0.15,
+    "_dressChanceNote": "Un vestido REEMPLAZA arriba y abajo (la regla de Tsuru), así que es una moneda aparte y no una pieza más de `top`.",
+    "dress": { "midi": 1, "sundress": 1.5, "long": 1 },
+    "top": { "tee": 4, "shirt": 2, "hoodie": 1, "sweater": 0.5, "jacket": 0.5, "blouse": 1.5 },
+    "_topNote": "Es un puerto a 30 °C: camiseta y blusa mandan, el abrigo casi no sale.",
+    "bottom": { "jeans": 3, "trousers": 2, "shorts": 3, "skirt": 1 },
+    "shoes": { "sneakers": 4, "boots": 0.5, "sandals": 3, "flats": 1.5 },
+    "bag": { "none": 6, "crossbody": 1, "backpack": 1.5, "tote": 0.7, "handbag": 0.7 },
+
+    "accessories": {
+      "_note": "Una tabla por GRUPO del catálogo (la regla de Tsuru: un accesorio por grupo, cuatro como mucho), con `none` como opción más.",
+      "eyes": { "none": 76, "glasses": 12, "sunglasses": 12 },
+      "ears": { "none": 85, "earrings": 15 },
+      "neck": { "none": 87, "necklace": 10, "scarf": 3 },
+      "head": { "none": 76, "hat": 8, "cap": 12, "headband": 4 }
+    },
+
+    "clothes": {
+      "#1f6f6b": 1, "#2f6f45": 1, "#3f7a4a": 1, "#8a5a33": 1, "#c0622e": 1, "#e2b33c": 1,
+      "#7a4ca0": 1, "#b2384f": 1, "#2f5f8f": 1, "#2b2f36": 1, "#f2ece0": 1.5, "#9aa3a6": 1
+    },
+    "_clothesNote": "El color de toda pieza que se puede teñir (las que el catálogo marca `tint: false` llevan el suyo).",
+
+    "wheelchair": {
+      "chance": 0.03,
+      "model": { "classic": 3, "sport": 1 },
+      "color": { "#2b2f36": 2, "#2f5f8f": 1, "#b2384f": 1, "#7a4ca0": 1, "#2f6f45": 1, "#9aa3a6": 1 }
+    }
+  },
+
+  "player": {
+    "_note": "Tu nombre: se guarda sólo en el aparato (src/game/profile.js), así que no hace falta moderarlo. Letras con tilde y ñ, números, espacio y guion; los bordes se recortan y los espacios repetidos se juntan.",
+    "nameMin": 1,
+    "nameMax": 16
+  }
+}

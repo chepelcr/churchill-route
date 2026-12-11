@@ -1,0 +1,224 @@
+// pnpm smoke:avatar — EL PORT DE TSURU DIBUJA EXACTAMENTE LO QUE DIBUJA TSURU.
+//
+// `src/avatar/tsuru/` es el núcleo de avatares de Tsuru Account transpilado a JS, más
+// dos cosas que el juego necesita (el canal de partes y `outline: false`). Esta prueba
+// arma las FUENTES TypeScript de Tsuru al vuelo —con el esbuild que ya trae Vite— y
+// compara celda por celda cada combinación que importa:
+//
+//   perfiles  : el de omisión, los ejemplos del catálogo, uno por cada pieza del
+//               catálogo, los extremos de altura y peso, y 120 al azar con semilla
+//   vistas    : frente, derecha, espalda, izquierda
+//   poses     : de pie y sentado
+//   cuadros   : quieto 0-1, caminando 0-5
+//
+// Y después prueba lo que el juego le agregó: que el canal de partes no cambie un
+// píxel, que toda celda pintada tenga dueño, que cada capa propia coincida con lo que
+// su parte dejó encima, que el espejo cambie de lado los miembros y que sin contorno
+// el marco quede igual. Sin las fuentes de Tsuru al lado (otro aparato, la CI) la
+// paridad se SALTA y lo dice; lo demás se prueba igual.
+//
+// Uso:  node tools/smoke-avatar.mjs        (TSURU_DS=<ruta a fe/design-system> para otra ubicación)
+
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const DS = resolve(process.env.TSURU_DS || join(ROOT, "..", "Tsuru-CR", "fe", "design-system"));
+const PORT = await import(pathToFileURL(join(ROOT, "src/avatar/tsuru/compose.js")).href);
+const SCHEMA = await import(pathToFileURL(join(ROOT, "src/avatar/tsuru/schema.js")).href);
+const RANDOM = await import(pathToFileURL(join(ROOT, "src/avatar/random.js")).href);
+const AVATARS = JSON.parse(readFileSync(join(ROOT, "src/assets/avatars.json"), "utf8"));
+
+const failures = [];
+const fail = (msg) => { failures.push(msg); if (failures.length <= 12) console.error("  ✗ " + msg); };
+const sha = (buf) => createHash("sha256").update(buf).digest("hex");
+
+// ——— los perfiles ———
+const { catalog, DEFAULT_AVATAR, normalizeAvatar } = SCHEMA;
+const profiles = [["omisión", DEFAULT_AVATAR]];
+for (const ex of catalog.examples) profiles.push([`ejemplo «${ex.label}»`, normalizeAvatar(ex.profile)]);
+const wear = (label, patch) => profiles.push([label, normalizeAvatar({ ...structuredClone(DEFAULT_AVATAR), ...patch })]);
+for (const { id } of catalog.slots.hair) wear(`pelo ${id}`, { hair: { style: id, color: "#6a4430" } });
+for (const { id } of catalog.slots.facial_hair) wear(`barba ${id}`, { facial_hair: id });
+for (const { id } of catalog.slots.top) wear(`arriba ${id}`, { top: { id, color: "#b2384f" } });
+for (const { id } of catalog.slots.bottom) wear(`abajo ${id}`, { bottom: { id, color: "#2f5f8f" } });
+for (const { id } of catalog.slots.dress) wear(`vestido ${id}`, { top: null, bottom: null, dress: { id, color: "#1f6f6b" } });
+for (const { id } of catalog.slots.shoes) wear(`zapatos ${id}`, { shoes: { id, color: "#8a5a33" } });
+for (const { id } of catalog.slots.bag) wear(`bolso ${id}`, { bag: { id, color: "#c0622e" } });
+for (const { id } of catalog.slots.accessory) wear(`accesorio ${id}`, { accessories: [{ id }] });
+for (const { id } of catalog.slots.wheelchair) wear(`silla ${id}`, { wheelchair: { enabled: true, model: id, color: "#2f6f45" } });
+for (const h of [-2, 2]) for (const w of [-2, 2]) wear(`alto ${h} ancho ${w}`, { height: h, weight: w });
+for (let k = 0; k < 120; k++) profiles.push([`azar ${k}`, RANDOM.randomAvatar(`smoke:${k}`)]);
+
+const CASES = [];
+for (const direction of ["front", "right", "back", "left"])
+  for (const pose of ["stand", "sit"]) {
+    for (let frame = 0; frame < 2; frame++) CASES.push({ direction, pose, motion: "idle", frame });
+    for (let frame = 0; frame < 6; frame++) CASES.push({ direction, pose, motion: "walk", frame });
+  }
+
+// ——— 1. paridad con las fuentes de Tsuru ———
+const tsuruCatalog = join(DS, "src/avatar/catalog.json");
+if (!existsSync(join(DS, "src/avatar/compose.ts"))) {
+  console.log(`· paridad SALTADA: no están las fuentes de Tsuru en ${DS} (TSURU_DS=… para otra ruta)`);
+} else {
+  const ours = readFileSync(join(ROOT, "src/avatar/tsuru/catalog.json"));
+  if (sha(ours) !== sha(readFileSync(tsuruCatalog))) fail("el catálogo copiado ya no es byte a byte el de Tsuru");
+  if (sha(ours) !== AVATARS.source.catalogSha256) fail("avatars.json → source.catalogSha256 no es el del catálogo copiado");
+  // esbuild viene con Vite: se resuelve DESDE vite, porque pnpm no lo pone a la vista.
+  const esbuild = createRequire(createRequire(import.meta.url).resolve("vite"))("esbuild");
+  const dir = mkdtempSync(join(tmpdir(), "churchill-smoke-avatar-"));
+  const out = join(dir, "tsuru.mjs");
+  try {
+    await esbuild.build({
+      stdin: {
+        contents: `export * from ${JSON.stringify(join(DS, "src/avatar/compose.ts"))};`,
+        resolveDir: DS, loader: "ts",
+      },
+      bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "silent",
+    });
+    const TSURU = await import(pathToFileURL(out).href);
+    let compared = 0;
+    for (const [label, profile] of profiles)
+      for (const opts of CASES) {
+        const a = TSURU.composeAvatar(profile, opts);
+        const b = PORT.composeAvatar(profile, opts);
+        compared++;
+        if (a.width !== b.width || a.height !== b.height || a.anchorX !== b.anchorX || a.anchorY !== b.anchorY
+            || JSON.stringify(a.cells) !== JSON.stringify(b.cells))
+          fail(`${label} · ${opts.direction}/${opts.pose}/${opts.motion}#${opts.frame}: el port no dibuja lo mismo que Tsuru`);
+      }
+    console.log(`· paridad: ${compared} cuadros de ${profiles.length} perfiles, idénticos a Tsuru`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// ——— 2. lo que el juego le agregó ———
+const PART = /^(head|neck|torso|hips|skirt|hair|bag|chair|ink|acc\.[a-z]+|(arm[LR])\.(upper|lower|hand)|(leg[LR])\.(thigh|shin|shoe))$/;
+let checked = 0;
+for (const [label, profile] of profiles)
+  for (const opts of CASES) {
+    const at = `${label} · ${opts.direction}/${opts.pose}/${opts.motion}#${opts.frame}`;
+    const plain = PORT.composeAvatar(profile, opts);
+    const tagged = PORT.composeAvatar(profile, { ...opts, parts: true });
+    checked++;
+    if (JSON.stringify(plain.cells) !== JSON.stringify(tagged.cells)) { fail(`${at}: el canal de partes cambió el dibujo`); continue; }
+    const { tags, layers } = tagged.parts;
+    for (let r = 0; r < tagged.height; r++)
+      for (let c = 0; c < tagged.width; c++) {
+        const hex = tagged.cells[r][c], tag = tags[r][c];
+        if (!hex !== !tag) { fail(`${at}: la celda ${r},${c} ${hex ? "no tiene dueño" : "tiene dueño sin estar pintada"}`); r = 1e9; break; }
+        if (tag && !PART.test(tag)) { fail(`${at}: parte desconocida «${tag}»`); r = 1e9; break; }
+        if (tag && tag !== "ink" && layers[tag]?.[r]?.[c] !== hex) {
+          fail(`${at}: la capa propia de ${tag} no tiene en ${r},${c} lo que esa parte dejó encima`); r = 1e9; break;
+        }
+      }
+    // El espejo: mirando a la derecha el brazo cercano es el derecho; a la izquierda, el izquierdo.
+    if (opts.direction === "right" || opts.direction === "left") {
+      const near = opts.direction === "right" ? "R" : "L";
+      const far = near === "R" ? "L" : "R";
+      if (profile.wheelchair.enabled || opts.pose === "sit") {
+        if (Object.keys(layers).some((k) => k.startsWith(`arm${far}.`))) fail(`${at}: sentado de lado sólo se ve el brazo ${near}`);
+      } else if (!layers[`arm${near}.upper`] || !layers[`arm${far}.upper`]) fail(`${at}: de lado faltan los dos brazos`);
+    }
+    // De frente el derecho de la persona cae a la izquierda de la pantalla; de espaldas, a la derecha.
+    if ((opts.direction === "front" || opts.direction === "back") && layers["armR.upper"]) {
+      let sum = 0, n = 0;
+      layers["armR.upper"].forEach((row) => row.forEach((hex, c) => { if (hex) { sum += c; n++; } }));
+      const left = sum / n < tagged.width / 2;
+      if (left !== (opts.direction === "front")) fail(`${at}: el brazo derecho quedó del lado equivocado`);
+    }
+    // Sin contorno: el mismo marco, las mismas celdas, y la tinta sólo donde antes no había
+    // nada — o donde el contorno de la silla le pasa por encima a la persona, que es lo
+    // que hace Tsuru con las piezas de la silla que van adelante.
+    const bare = PORT.composeAvatar(profile, { ...opts, outline: false });
+    if (bare.width !== plain.width || bare.height !== plain.height) { fail(`${at}: sin contorno cambió el marco`); continue; }
+    for (let r = 0; r < bare.height; r++)
+      for (let c = 0; c < bare.width; c++) {
+        const b = bare.cells[r][c], p = plain.cells[r][c];
+        if (b && b !== p && !(p === PORT.INK && profile.wheelchair.enabled)) { fail(`${at}: sin contorno cambió la celda ${r},${c}`); r = 1e9; break; }
+        if (!b && p && p !== PORT.INK) { fail(`${at}: sin contorno se perdió la celda ${r},${c}`); r = 1e9; break; }
+      }
+  }
+console.log(`· canal de partes y sin contorno: ${checked} cuadros revisados`);
+
+// ——— 3. el azar ———
+const one = JSON.stringify(RANDOM.randomAvatar("doña Rosa"));
+if (one !== JSON.stringify(RANDOM.randomAvatar("doña Rosa"))) fail("la misma semilla dio dos personas distintas");
+const looks = new Set();
+let chairs = 0, dresses = 0;
+for (let k = 0; k < 2000; k++) {
+  const p = RANDOM.randomAvatar(k);
+  if (SCHEMA.validateAvatar(p).length) { fail(`azar ${k}: ${SCHEMA.validateAvatar(p).join("; ")}`); break; }
+  looks.add(JSON.stringify(p));
+  if (p.wheelchair.enabled) chairs++;
+  if (p.dress) dresses++;
+}
+if (looks.size < 1990) fail(`2000 semillas dieron sólo ${looks.size} personas distintas`);
+const near = (got, want, tol) => Math.abs(got - want) <= tol;
+if (!near(chairs / 2000, AVATARS.random.wheelchair.chance, 0.015)) fail(`sillas de ruedas: ${chairs}/2000 contra ${AVATARS.random.wheelchair.chance}`);
+if (!near(dresses / 2000, AVATARS.random.dressChance, 0.03)) fail(`vestidos: ${dresses}/2000 contra ${AVATARS.random.dressChance}`);
+console.log(`· azar: 2000 semillas, ${looks.size} distintas, ${chairs} en silla, ${dresses} con vestido`);
+
+// ——— 4. el jugador: el nombre y la bienvenida ———
+const store = new Map();
+const memoryStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k),
+};
+globalThis.localStorage = memoryStorage;
+const P = await import(pathToFileURL(join(ROOT, "src/game/profile.js")).href);
+const expect = (what, got, want) => { if (got !== want) fail(`${what}: ${JSON.stringify(got)} en vez de ${JSON.stringify(want)}`); };
+expect("se escribe con espacios de más", P.typedName("  Ana   María "), "Ana María ");
+expect("se guarda sin bordes", P.cleanName("  Ana   María "), "Ana María");
+expect("emoji y signos afuera", P.typedName("Pá😀blo!?"), "Páblo");
+expect("tope de largo al escribir", [...P.typedName("ñ".repeat(40))].length, P.NAME_MAX);
+expect("vacío", P.nameProblem("   "), "empty");
+expect("ñ, tilde, número y guion", P.nameProblem("Ñandú-7 Peña"), null);
+expect("un emoji no es un nombre", P.nameProblem("José 😀"), "chars");
+expect("demasiado largo", P.nameProblem("x".repeat(P.NAME_MAX + 1)), "long");
+P.resetPlayerSession();
+expect("sin perfil hay bienvenida", P.needsOnboarding(), true);
+const avatar = RANDOM.randomAvatar("smoke:jugador");
+expect("guardar", P.savePlayer({ name: "Ana", avatar, onboarding: P.ONBOARDING_VERSION }), true);
+P.resetPlayerSession();
+expect("con el perfil al día no hay bienvenida", P.needsOnboarding(), false);
+expect("el avatar vuelve intacto", JSON.stringify(P.loadPlayer().avatar), JSON.stringify(avatar));
+store.set(P.PLAYER_KEY, JSON.stringify({ v: 1, name: "Ana", avatar, onboarding: P.ONBOARDING_VERSION - 1 }));
+P.resetPlayerSession();
+expect("una bienvenida vieja se vuelve a ver", P.needsOnboarding(), true);
+store.set(P.PLAYER_KEY, "{roto");
+P.resetPlayerSession();
+expect("un perfil corrupto es como ninguno", P.needsOnboarding(), true);
+store.set(P.PLAYER_KEY, JSON.stringify({ v: 1, name: "Ana", avatar: { v: 2, top: { id: "poncho" } }, onboarding: P.ONBOARDING_VERSION }));
+P.resetPlayerSession();
+expect("un avatar raro se normaliza", SCHEMA.validateAvatar(P.loadPlayer().avatar).length, 0);
+globalThis.localStorage = { getItem() { throw new Error("privado"); }, setItem() { throw new Error("privado"); } };
+P.resetPlayerSession();
+expect("sin almacenamiento no se puede guardar", P.savePlayer({ name: "Ana", avatar, onboarding: P.ONBOARDING_VERSION }), false);
+expect("…pero la sesión recuerda que ya pasó", P.needsOnboarding(), false);
+globalThis.localStorage = memoryStorage;
+P.resetPlayerSession();
+console.log("· jugador: nombre, bienvenida, perfil viejo, corrupto y sin almacenamiento");
+
+// ——— 5. cuánto cuesta ———
+const t0 = performance.now();
+let n = 0;
+for (let k = 0; k < 300; k++) {
+  const p = RANDOM.randomAvatar(`costo:${k}`);
+  PORT.composeAvatar(p, { direction: "front" });
+  n++;
+}
+console.log(`· costo: ${((performance.now() - t0) / n).toFixed(2)} ms por cuadro compuesto (sin caché)`);
+
+if (failures.length) {
+  console.error(`\nsmoke:avatar FALLÓ — ${failures.length} problema(s)`);
+  process.exit(1);
+}
+console.log("\nsmoke:avatar OK");

@@ -566,5 +566,7 @@
   "avatar.item.accessory.headband": "Vincha",
   "avatar.item.wheelchair.classic": "Clásica",
   "avatar.item.wheelchair.sport": "Deportiva",
-  "avatar.wheelchair": "Silla de ruedas"
+  "avatar.wheelchair": "Silla de ruedas",
+  "avatar.view3d": "Ver en 3D",
+  "avatar.view2d": "Ver en pixel art"
 }

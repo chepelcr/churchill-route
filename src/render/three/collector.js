@@ -21,6 +21,9 @@ import { meshRig, nullRig } from "./rigMesh.js";
 import { roofTextMesh } from "./roofText.js";
 import { addBody } from "./bodies.js";
 import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
+import { createAvatarLayer } from "./avatars.js";
+import AVATARS from "../../assets/avatars.json" with { type: "json" };
+import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { reliefAt } from "../centroRelief.js";
 
 const ppm = W.PX_PER_M;
@@ -46,6 +49,12 @@ function lampRecipe(l, baseZ) {
  * suelo en ese punto que la cota del terreno — la calzada, un cordón por debajo de la acera (`ground.js`) —, así
  * lo que anda por la calle baja con ella y lo que se para en la acera se queda arriba.
  */
+/** Cuánto se achica la gente con la cámara libre: de su estatura exagerada (`person3d.topM`) a la de a pie. */
+function statureK(free) {
+  const f = Math.max(0, Math.min(1, free || 0));
+  return 1 + (AVATARS.gait.scale.walkTopM / ACTORS.person3d.topM - 1) * f;
+}
+
 export function createCollector(materials, { dropAt = null } = {}) {
   const ground = dropAt ? (x, y) => terrainZ(x, y) + dropAt(x, y) : terrainZ;
   const group = new Group();
@@ -79,6 +88,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
   const lensMesh = new Mesh(new BufferGeometry(), materials.lenses);
   lensMesh.frustumCulled = false;
   group.add(lensMesh);
+  const avatars = createAvatarLayer(group);
   const playerMesh = new Mesh(new BufferGeometry(), materials.structures);
   playerMesh.frustumCulled = false;
   playerMesh.castShadow = playerMesh.receiveShadow = true;
@@ -209,7 +219,21 @@ export function createCollector(materials, { dropAt = null } = {}) {
       if (it.depth) it.depth.visible = true;
     },
     person(pe, look, facing) {
-      personMesh(tag === "player" ? playerFaces : dyn, pe, look || {}, facing, ground(pe.x, pe.y), ppm);
+      // con la cámara a pie la gente baja a su estatura (`avatars.json → gait.scale`), como el vehículo
+      const k = statureK(sink.vehicleReal);
+      personMesh(tag === "player" ? playerFaces : dyn, k === 1 ? pe : { ...pe, scale: (pe.scale || 1) * k }, look || {},
+        facing, ground(pe.x, pe.y), ppm);
+    },
+    /**
+     * UNA PERSONA DE TSURU (`three/avatars.js`): `owner` la identifica entre cuadros, `profile` es su perfil v2 y
+     * `o` = { x, y (píxeles del mundo), facing, baseM, gait, seated }. Devuelve false si su modelo todavía se
+     * está tallando: quien la pide dibuja otra cosa ese cuadro.
+     */
+    avatar(owner, profile, o) {
+      return avatars.draw(owner, profile, {
+        X: o.x / ppm, Z: o.y / ppm, Y: ground(o.x, o.y) + (o.baseM || 0), facing: o.facing || 0,
+        heightM: ACTORS.person3d.topM * statureK(sink.vehicleReal), gait: o.gait, seated: o.seated,
+      });
     },
     /** Lo que se entregue hasta el próximo `mark(null)` es del jugador. */
     mark(t) {
@@ -290,6 +314,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
     fxFaces.reset();
     lenses.reset();
     tag = null;
+    avatars.begin();
   }
   const upload = uploadDynamic;
   function end() {
@@ -339,6 +364,8 @@ export function createCollector(materials, { dropAt = null } = {}) {
     stats.statics = statics.size;
     stats.bodies = liveBodies.size;
     stats.dynamicTris = dyn.positions.length / 9;
+    avatars.end();
+    stats.avatars = avatars.stats.people;
   }
 
   const setPlayerVisible = (on) => { playerMesh.visible = !!on; };

@@ -7,6 +7,7 @@ import { HEAD_ROWS, catalog, composeAvatar, cropSprite, normalizeAvatar, pieceCo
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import { AvatarStage, DIRECTIONS, Thumb, useMedia } from "../avatar/PixelAvatar.jsx";
+import Avatar3D from "../avatar/Avatar3D.jsx";
 
 // EL EDITOR DEL PERSONAJE — la lógica es la de Tsuru Account (vestido o arriba y
 // abajo, un accesorio por zona, miniaturas con TUS colores) y la disposición es
@@ -41,6 +42,7 @@ export default function AvatarScreen({ firstTime = false, onBack, onDone }) {
   const [category, setCategory] = useState("body");
   const [direction, setDirection] = useState("front");
   const [walking, setWalking] = useState(false);
+  const [view3d, setView3d] = useState(false);
   const [focusAcc, setFocusAcc] = useState(null);
   // LAS PESTAÑAS SE DESPLAZAN cuando no caben (en un teléfono no caben las nueve): un borde que se
   // desvanece dice de qué lado hay más, y la elegida se trae a la vista.
@@ -235,10 +237,11 @@ export default function AvatarScreen({ firstTime = false, onBack, onDone }) {
   };
 
   const SLOTS = {
-    stage: () => (
-      <AvatarStage profile={value} direction={direction} motion={walking ? "walk" : "idle"} maxScale={8}
-        label={t("avatar.title")} className="avatar-editor-stage" />
-    ),
+    // «VER EN 3D»: el mismo personaje en vóxeles, el que camina por el parque; Three.js llega al pedirlo
+    stage: () => (view3d
+      ? <div className="avatar-stage avatar-editor-stage"><Avatar3D profile={value} walking={walking} direction={direction} label={t("avatar.title")} /></div>
+      : <AvatarStage profile={value} direction={direction} motion={walking ? "walk" : "idle"} maxScale={8}
+        label={t("avatar.title")} className="avatar-editor-stage" />),
     turn: () => (
       <div className="avatar-stage-tools">
         <button className="tool-pill" onClick={() => turn(-1)} aria-label={t("avatar.turnLeft")} title={t("avatar.turnLeft")}><Icon name="turnL" /></button>
@@ -247,6 +250,9 @@ export default function AvatarScreen({ firstTime = false, onBack, onDone }) {
           aria-label={t("avatar.walk")} title={t("avatar.walk")}><Icon name="steps" /></button>
         <button className="tool-pill" onClick={() => turn(1)} aria-label={t("avatar.turnRight")} title={t("avatar.turnRight")}><Icon name="turnR" /></button>
         <button className="tool-pill" onClick={shuffle} aria-label={t("avatar.random")} title={t("avatar.random")}><Icon name="dice" /></button>
+        <button className={"tool-pill" + (view3d ? " on" : "")} aria-pressed={view3d}
+          onClick={() => { sfx.play("menu_move"); setView3d((v) => !v); }}
+          aria-label={t(view3d ? "avatar.view2d" : "avatar.view3d")} title={t(view3d ? "avatar.view2d" : "avatar.view3d")}><Icon name="cube" /></button>
       </div>
     ),
     tabs: () => (

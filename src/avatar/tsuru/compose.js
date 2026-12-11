@@ -254,7 +254,7 @@ const drawBody = ({ g, geo, p, view }) => {
     }
 };
 const drawFace = ({ g, p, view }) => {
-    as("head");
+    as("face"); // CHURCHILL: los rasgos son su propia parte: en vóxeles pintan sólo la cara de frente
     const blush = mixHex(p.skin, "#e0705e", 0.35);
     const mouth = mixHex(p.skin, "#8f3a30", 0.6);
     if (view === "front") {

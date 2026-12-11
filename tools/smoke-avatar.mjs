@@ -99,7 +99,7 @@ if (!existsSync(join(DS, "src/avatar/compose.ts"))) {
 }
 
 // ——— 2. lo que el juego le agregó ———
-const PART = /^(head|neck|torso|hips|skirt|hair|bag|chair|ink|acc\.[a-z]+|(arm[LR])\.(upper|lower|hand)|(leg[LR])\.(thigh|shin|shoe))$/;
+const PART = /^(head|face|neck|torso|hips|skirt|hair|bag|chair|ink|acc\.[a-z]+|(arm[LR])\.(upper|lower|hand)|(leg[LR])\.(thigh|shin|shoe))$/;
 let checked = 0;
 for (const [label, profile] of profiles)
   for (const opts of CASES) {
@@ -207,7 +207,64 @@ globalThis.localStorage = memoryStorage;
 P.resetPlayerSession();
 console.log("· jugador: nombre, bienvenida, perfil viejo, corrupto y sin almacenamiento");
 
-// ——— 5. cuánto cuesta ———
+// ——— 5. el tallado en vóxeles ———
+const VOX = await import(pathToFileURL(join(ROOT, "src/avatar/voxel.js")).href);
+const GAIT = await import(pathToFileURL(join(ROOT, "src/game/gait.js")).href);
+const B = Object.fromEntries(VOX.BONES.map((b, i) => [b, i]));
+let carved = 0, maxTris = 0, carveMs = 0;
+for (const [label, profile] of profiles.slice(0, 60)) {
+  const t0 = performance.now();
+  const m = VOX.carveAvatar(profile);
+  carveMs += performance.now() - t0;
+  carved++;
+  const tris = m.indices.length / 3;
+  maxTris = Math.max(maxTris, tris);
+  if (tris < 300 || tris > 4000) fail(`vóxeles ${label}: ${tris} triángulos (el presupuesto es de 300 a 4 000)`);
+  if (!m.positions.every(Number.isFinite) || !m.joints.flat().every(Number.isFinite)) { fail(`vóxeles ${label}: hay un NaN`); continue; }
+  for (const b of m.skin) if (b >= VOX.BONES.length) { fail(`vóxeles ${label}: un vértice en el hueso ${b}`); break; }
+  const Y = (b) => m.joints[B[b]][1];
+  for (const s of ["R", "L"]) {
+    if (!(Y(`thigh${s}`) > Y(`shin${s}`) && Y(`shin${s}`) > Y(`foot${s}`) && Y(`foot${s}`) >= 0)) fail(`vóxeles ${label}: la pierna ${s} no va de la cadera al tobillo`);
+    if (!(Y(`upperArm${s}`) > Y(`lowerArm${s}`) && Y(`lowerArm${s}`) > Y(`hand${s}`))) fail(`vóxeles ${label}: el brazo ${s} no va del hombro a la muñeca`);
+  }
+  if (!(Y("head") > Y("upperArmR"))) fail(`vóxeles ${label}: la cabeza quedó por debajo de los hombros`);
+  // el lado derecho de la persona es +Z en su marco: el brazo derecho no puede estar a su izquierda
+  if (!(m.joints[B.upperArmR][2] > 0 && m.joints[B.upperArmL][2] < 0)) fail(`vóxeles ${label}: los brazos quedaron cambiados de lado`);
+}
+console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángulos, ${(carveMs / carved).toFixed(1)} ms cada uno`);
+
+// ——— 6. el paso ———
+{
+  const rig = { hip: 10, knee: 7, ankle: 2, cellM: 2 / 42 }, hipM = rig.hip * rig.cellM;
+  const still = GAIT.gaitPose(GAIT.newGait(), rig);
+  if (Math.abs(still.rot[B.thighR * 3 + 2]) > 0.035 || Math.abs(still.rot[B.shinR * 3 + 2]) > 0.035) fail("paso: de pie las piernas no quedan rectas");
+  for (const speed of [1.0, 1.4, 3.0, 5.0]) {
+    const st = GAIT.newGait(), dt = 1 / 120;
+    for (let i = 0; i < 720; i++) GAIT.advanceGait(st, speed * dt, dt, hipM);
+    let world = 0, prev = null, slide = 0;
+    for (let i = 0; i < 720; i++) {
+      GAIT.advanceGait(st, speed * dt, dt, hipM);
+      world += speed * dt;
+      const P = GAIT.gaitParams(st.speed), f = st.phase;
+      if (f > 0.02 && f < P.duty - 0.02) {
+        const sweep = st.stepM / rig.cellM * P.duty, x = sweep * (1 - 2 * (f / P.duty));
+        const foot = world + x * rig.cellM;
+        if (prev !== null) slide = Math.max(slide, Math.abs(foot - prev));
+        prev = foot;
+      } else prev = null;
+    }
+    if (slide > 1e-6) fail(`paso a ${speed} m/s: el pie que apoya se corre ${slide.toExponential(2)} m por paso de simulación`);
+    // contra una pared (sin avanzar) la fase no se mueve: no se camina en el lugar
+    const before = st.phase;
+    GAIT.advanceGait(st, 0, 0.5, hipM);
+    if (st.phase !== before) fail("paso: sin moverse, la fase avanzó");
+  }
+  const seated = GAIT.gaitPose(GAIT.newGait(), rig, undefined, { seated: true });
+  if (!(seated.root[1] < 0) || !(seated.rot[B.thighR * 3 + 2] > 1.2)) fail("paso: sentada, la cadera no baja o el muslo no va al frente");
+  console.log("· paso: de pie recto, sin resbalar a 1, 1,4, 3 y 5 m/s, quieto contra una pared, y sentado");
+}
+
+// ——— 7. cuánto cuesta ———
 const t0 = performance.now();
 let n = 0;
 for (let k = 0; k < 300; k++) {

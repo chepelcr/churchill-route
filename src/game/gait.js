@@ -1,0 +1,142 @@
+// src/game/gait.js — EL PASO: CAMINAR, TROTAR Y CORRER CON LOS PIES EN EL SUELO.
+//
+// Dos mitades, y la división es lo que hace que los pies no resbalen:
+//
+// * `advanceGait` es del JUEGO: corre con la física y avanza la fase con la DISTANCIA que la persona de
+//   verdad recorrió (no con el tiempo), así que contra una pared no camina en el lugar y a más velocidad
+//   el paso se alarga solo. Guarda el largo del paso en METROS (`stepM`).
+// * `gaitPose` es del DIBUJO: con esa fase y ese largo pone cada pie en un objetivo del suelo —fijo
+//   mientras apoya, en un arco mientras vuela— y resuelve cadera y rodilla con un IK de dos huesos. Como el
+//   pie que apoya retrocede exactamente lo que el cuerpo avanza, no resbala.
+//
+// La tabla es del registro (`avatars.json → gait`): caminar, trotar y correr se MEZCLAN por velocidad, sin
+// saltos entre uno y otro. Puro: sin DOM ni three.js.
+import AVATARS from "../assets/avatars.json" with { type: "json" };
+
+const G = AVATARS.gait;
+const STEPS = [G.walk, G.jog, G.run];
+const KEYS = ["duty", "liftK", "bobK", "leanDeg", "armSwingDeg", "elbowDeg", "twistDeg"];
+const RAD = Math.PI / 180;
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => t * t * (3 - 2 * t);
+
+/** Los parámetros del paso a una velocidad (m/s): cada tramo de la tabla, mezclado con el siguiente. */
+export function gaitParams(speed, out = {}) {
+  let lo = G.standMS, k = 0;
+  for (; k < STEPS.length - 1 && speed > STEPS[k].upToMS; k++) lo = STEPS[k].upToMS;
+  const S = STEPS[k], t = clamp((speed - lo) / Math.max(1e-6, S.upToMS - lo), 0, 1);
+  out.stride = mix(S.stride[0], S.stride[1], t);
+  // los demás parámetros se funden hacia el tramo siguiente en el último quinto del tramo
+  const N = STEPS[Math.min(k + 1, STEPS.length - 1)], blend = k < STEPS.length - 1 ? smooth(clamp((t - 0.8) / 0.2, 0, 1)) : 0;
+  for (const key of KEYS) out[key] = mix(S[key], N[key], blend);
+  return out;
+}
+
+/** Un estado de paso nuevo (quieto). */
+export function newGait() {
+  return { phase: 0, speed: 0, stepM: 0, t: 0 };
+}
+
+/**
+ * Avanza el paso: `movedM` metros recorridos en `dt` segundos por alguien con la cadera a `hipM` metros. La
+ * velocidad se suaviza (la del jugador cambia de golpe con el joystick y el paso no tiene que hacerlo).
+ */
+export function advanceGait(st, movedM, dt, hipM) {
+  st.t += dt;
+  const raw = dt > 0 ? movedM / dt : 0;
+  st.speed += (raw - st.speed) * (1 - Math.exp(-dt * 10));
+  const P = gaitParams(st.speed);
+  // el paso de la tabla, acortado si el pie que apoya tendría que alejarse más de `sweepMaxK` (sweep = paso × duty)
+  st.stepM = Math.max(0.2 * hipM, Math.min(P.stride * hipM, G.sweepMaxK * hipM / P.duty));
+  // UNA vuelta de fase son DOS pasos: el cuerpo avanza 2 × paso
+  st.phase = (st.phase + movedM / (2 * st.stepM)) % 1;
+  return st;
+}
+
+/**
+ * La pose: rotaciones de los 16 huesos (`out.rot`, x/y/z por hueso, en el orden de `voxel.js → BONES`) y el
+ * corrimiento de la cadera (`out.root`, en celdas). `rig` sale del modelo tallado: alturas de cadera, rodilla
+ * y tobillo en celdas, y `cellM` metros por celda a la estatura con que se dibuja.
+ * `opts.seated` sienta a la persona (silla de ruedas, banca, vehículo).
+ */
+export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0, 0] }, opts = {}) {
+  const rot = out.rot;
+  rot.fill(0);
+  out.root[0] = out.root[1] = out.root[2] = 0;
+  const a = rig.hip - rig.knee, b = rig.knee - rig.ankle, L = a + b;
+  if (opts.seated) return seatPose(rig, out, a, b);
+  const P = gaitParams(st.speed);
+  const moving = smooth(clamp((st.speed - G.standMS * 0.5) / G.standMS, 0, 1));
+  const S = (st.stepM || 0) / rig.cellM;               // el paso en celdas
+  const sweep = S * P.duty * moving;                   // el pie que apoya va de +sweep a -sweep
+  const flight = clamp((0.5 - P.duty) / 0.15, 0, 1);   // al trotar y correr, los dos pies en el aire
+  // la cadera: baja lo justo para que el pie más lejano llegue, y sube y baja con el paso (arriba a media
+  // pisada al caminar, como un péndulo; abajo a media pisada al correr, que es cuando amortigua)
+  // (de pie, la pierna recta; andando, un pelo doblada para que el IK no se trabe en la singularidad)
+  const reach = Math.sqrt(Math.max(0, (L * (1 - 0.015 * moving)) ** 2 - sweep * sweep));
+  const m = st.phase - P.duty / 2;
+  const bob = P.bobK * L * Math.cos(2 * TAU * m) * (1 - 2 * flight) * moving;
+  const hipY = Math.min(L, reach) + bob;
+  out.root[1] = hipY - L;
+  const feet = [];
+  for (const [side, offset] of [["R", 0], ["L", 0.5]]) {
+    const f = (st.phase + offset) % 1;
+    let x, lift;
+    if (f < P.duty) { x = sweep * (1 - 2 * (f / P.duty)); lift = 0; }
+    else {
+      const s = (f - P.duty) / (1 - P.duty);
+      x = sweep * (-1 + 2 * smooth(s));
+      lift = P.liftK * L * Math.sin(Math.PI * s) * moving;
+    }
+    feet.push(x);
+    // IK de dos huesos en el plano de la marcha (X adelante, Y arriba), desde la cadera
+    const dx = x, dy = lift - hipY;
+    const d = Math.min(Math.hypot(dx, dy), L * 0.9999);
+    const phi = Math.atan2(dx, -dy);
+    const alpha = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
+    const gamma = Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
+    const thigh = phi + alpha, knee = -(Math.PI - gamma);
+    const ti = side === "R" ? 10 : 13;
+    rot[ti * 3 + 2] = thigh;
+    rot[(ti + 1) * 3 + 2] = knee;
+    // el pie plano en el suelo; al despegar, la punta sigue un poco abajo
+    rot[(ti + 2) * 3 + 2] = -(thigh + knee) - (lift > 0 ? 0.25 * Math.sin(Math.PI * clamp(lift / (P.liftK * L + 1e-6), 0, 1)) : 0);
+  }
+  // los brazos, al revés que la pierna de su lado; el codo dobla más cuanto más rápido
+  const swing = P.armSwingDeg * RAD, elbow = P.elbowDeg * RAD;
+  for (const [side, k, foot] of [["R", 4, feet[0]], ["L", 7, feet[1]]]) {
+    const u = sweep > 1e-6 ? foot / sweep : 0;
+    rot[k * 3 + 2] = -swing * u * moving;
+    rot[k * 3] = (side === "R" ? -1 : 1) * G.idle.armOutDeg * RAD;   // un poco hacia afuera: no rozar el torso
+    rot[(k + 1) * 3 + 2] = mix(0.12, elbow, moving) + 0.12 * Math.max(0, u) * moving;
+  }
+  // el torso se inclina al correr y gira contra la cadera; la cabeza compensa la inclinación
+  const lean = P.leanDeg * RAD * moving, twist = P.twistDeg * RAD * moving * (sweep > 1e-6 ? feet[0] / sweep : 0);
+  const breath = G.idle.breathDeg * RAD * Math.sin(TAU * G.idle.breathHz * st.t) * (1 - moving);
+  rot[1 * 3 + 2] = -lean + breath;
+  rot[1 * 3 + 1] = twist;
+  rot[0 * 3 + 1] = -twist * 0.6;
+  rot[3 * 3 + 2] = lean * 0.6 - breath * 0.5;
+  return out;
+}
+
+/** Sentada: muslos al frente, canillas abajo, pies planos y las manos en el regazo. */
+function seatPose(rig, out, a, b) {
+  const rot = out.rot, S = G.seat;
+  const hip = S.hipDeg * RAD, knee = S.kneeDeg * RAD;
+  for (const ti of [10, 13]) {
+    rot[ti * 3 + 2] = hip;
+    rot[(ti + 1) * 3 + 2] = -knee;
+    rot[(ti + 2) * 3 + 2] = -(hip - knee);
+  }
+  // la cadera baja hasta que el tobillo, con el muslo al frente y la canilla abajo, queda donde estaba de pie
+  // (en el suelo o en el apoyapiés): Δ = a·(cos θ − 1) + b·(cos(θ − κ) − 1)
+  out.root[1] = a * (Math.cos(hip) - 1) + b * (Math.cos(hip - knee) - 1);
+  for (const k of [4, 7]) {
+    rot[k * 3 + 2] = S.armDeg * RAD;
+    rot[(k + 1) * 3 + 2] = S.elbowDeg * RAD;
+  }
+  return out;
+}

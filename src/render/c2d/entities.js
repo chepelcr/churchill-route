@@ -718,6 +718,12 @@ export function drawParkWalk(walk, p, veh) {
   const seated = walk.progress < 0.12;
   paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
   if (seated) return;
+  // EL CAMINANTE ES TU PERSONAJE (`three/avatars.js`), con el paso que la simulación avanzó por distancia. Si su
+  // modelo todavía se está tallando, ese cuadro sale la figura de siempre
+  const SK = sink3d(), avatar = state.player?.avatar;
+  if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
+    x: walk.actor.x, y: walk.actor.y, facing: walk.actor.ang, baseM: walk.footHeightM, gait: walk.gaitState,
+  })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d(walk.actor, {
     body: driver.shirt, skin: driver.skin, hair: driver.hair,

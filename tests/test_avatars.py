@@ -140,6 +140,64 @@ class TheDiceOnlyRollWhatExists(unittest.TestCase):
         self.assertNotIn("Math.random", re.sub(r"//.*", "", code), "el azar de los avatares usa Math.random")
 
 
+class TheVoxelsAndTheStep(unittest.TestCase):
+    """El tallado (`voxel.js`) y el paso (`gait.js`) leen el registro: un nombre mal escrito ahí no falla, se
+    ignora — una parte que no pinta encima de nadie, un bolso que se talla de lado, un hueso que no existe."""
+
+    def setUp(self):
+        self.reg = json.loads(REGISTRY.read_text(encoding="utf-8"))
+        self.cat = json.loads(CATALOG.read_text(encoding="utf-8"))
+        code = (ROOT / "src" / "avatar" / "voxel.js").read_text(encoding="utf-8")
+        self.bones = re.findall(r'"(\w+)"', code.split("export const BONES = [", 1)[1].split("];", 1)[0])
+        self.groups = set(re.findall(r'\{ id: "([\w.]+)", parts:', code))
+        accessories = {f"acc.{e['id']}" for e in self.cat["slots"]["accessory"]}
+        self.parts = {"head", "face", "neck", "torso", "hips", "skirt", "hair", "bag"} | accessories
+
+    def test_sixteen_bones(self):
+        self.assertEqual(len(self.bones), 16, self.bones)
+
+    def test_the_plan_masks_make_sense(self):
+        for name, plan in notes_out(self.reg["voxel"]["plan"]).items():
+            self.assertGreaterEqual(plan["exp"], 2, f"voxel.plan.{name}: menos de 2 ya no es una elipse")
+            self.assertGreaterEqual(plan["slack"], 1, f"voxel.plan.{name}")
+            self.assertGreaterEqual(plan["minHalf"], 1, f"voxel.plan.{name}")
+
+    def test_paint_over_names_real_groups_and_parts(self):
+        for group, parts in notes_out(self.reg["voxel"]["paintOver"]).items():
+            self.assertIn(group, self.groups, f"voxel.paintOver.{group} no es un grupo que se talle")
+            for part in parts:
+                self.assertIn(part, self.parts, f"voxel.paintOver.{group}: «{part}» no es una parte que se dibuje")
+
+    def test_the_bags_are_the_catalogs_and_hang_from_a_bone(self):
+        bags = {e["id"] for e in self.cat["slots"]["bag"]}
+        for bag, spec in notes_out(self.reg["voxel"]["bags"]).items():
+            self.assertIn(bag, bags - {"backpack"}, f"voxel.bags.{bag}: la mochila se talla de sus vistas")
+            self.assertIn(spec["depth"], {"front", "center", "arm"})
+            self.assertGreaterEqual(spec["cells"], 1)
+            if "bone" in spec:
+                self.assertIn(spec["bone"], self.bones)
+
+    def test_the_three_steps_follow_each_other(self):
+        g = self.reg["gait"]
+        steps = [g["walk"], g["jog"], g["run"]]
+        speeds = [s["upToMS"] for s in steps]
+        self.assertEqual(speeds, sorted(speeds), "caminar, trotar y correr van de menos a más rápido")
+        self.assertGreater(speeds[0], g["standMS"])
+        for a, b in zip(steps, steps[1:]):
+            self.assertEqual(a["stride"][1], b["stride"][0], "el largo del paso tiene que empalmar entre tramos")
+        for s in steps:
+            self.assertTrue(0 < s["duty"] < 1)
+            self.assertLessEqual(s["stride"][0], s["stride"][1])
+        self.assertGreater(g["sweepMaxK"], 0)
+
+    def test_the_stature_is_written_once(self):
+        """La estatura exagerada es `actors.json → person3d.topM`, y nada más: dos copias se despegan."""
+        scale = self.reg["gait"]["scale"]
+        self.assertNotIn("topM", scale)
+        self.assertLess(scale["walkTopM"], json.loads((ROOT / "src" / "assets" / "actors.json").read_text(encoding="utf-8"))["person3d"]["topM"])
+        self.assertTrue(0 < scale["hipK"] < 0.5)
+
+
 class ThePlayer(unittest.TestCase):
     def setUp(self):
         self.reg = json.loads(REGISTRY.read_text(encoding="utf-8"))

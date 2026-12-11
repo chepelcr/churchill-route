@@ -19,6 +19,7 @@ import { loadProgress, saveProgress, rebuildBarriers } from "./progress.js";
 import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
 import { tuning } from "./tuning.js";
 import { setDayCycle } from "./daynight.js";
+import { prefetchModel } from "../avatar/models.js";
 
 // Progression is loaded once at module init (before any mode start).
 state.progress = loadProgress();
@@ -127,7 +128,8 @@ export const Game = {
   attachCanvas, attachTouch, setAttract,
   toggleParkWalk, orbitParkWalk, zoomParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
   // con la oferta a la vista, Three.js se va cargando (salvo con 2D en todo el mapa): el toque no espera la descarga
-  prefetchParkWalk: prefetchParkPerspective,
+  // …y tu personaje se va tallando (`avatar/models.js`), para que al bajarte ya esté
+  prefetchParkWalk: () => { prefetchParkPerspective(); prefetchModel(state.player?.avatar); },
   // EL JUGADOR (`profile.js`): la UI lo pone al arrancar y al editar, el sim lo lee de `state.player`
   setPlayer: (player) => {
     state.player = player ? { name: player.name || "", avatar: player.avatar } : null;

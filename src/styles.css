@@ -1459,7 +1459,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   display: grid; grid-template-columns: minmax(170px, 32%) minmax(0, 1fr); gap: clamp(10px, 2.2vw, 24px);
 }
 .avatar-left { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.avatar-editor-stage { flex: 1; padding: 6px; }
+.avatar-editor-stage { flex: 1; padding: 6px; position: relative; }
+/* «ver en 3D»: el lienzo de three llena el escenario y se gira arrastrando */
+.avatar-3d { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; image-rendering: auto; }
+.avatar-3d:active { cursor: grabbing; }
 .avatar-stage-tools { flex: none; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .avatar-right { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .avatar-tabs {

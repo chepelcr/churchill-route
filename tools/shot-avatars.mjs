@@ -1,0 +1,33 @@
+// node tools/shot-avatars.mjs <out.png> [url] — LA HOJA DE LOS AVATARES (contra un servidor de desarrollo
+// FRESCO, como las otras hojas que importan módulos fuente: `pnpm dev --port 8736 --strictPort`).
+//
+// Una fila por perfil (el de omisión, los ejemplos del catálogo de Tsuru y cuatro al azar): el sprite de Tsuru
+// de frente y el mismo avatar en vóxeles de frente, a tres cuartos, de lado, de espaldas, caminando, corriendo
+// y sentado. Se compara con `tools/png-diff.mjs`: con el mismo código sale idéntica.
+import { writeFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
+
+const out = process.argv[2] || "avatars.png";
+const url = process.argv[3] || "http://localhost:8736/";
+const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-gl=swiftshader"] });
+const page = await browser.newPage({ viewport: { width: 1300, height: 900 }, serviceWorkers: "block" });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+await onboard(page);
+try {
+  // cualquier página del juego sirve: lo que importa es que Vite sirva la hoja con sus importaciones resueltas
+  await page.goto(new URL("?render=2d", url).href, { waitUntil: "load" });
+  const data = await page.evaluate(async () => {
+    const sheet = await import("/tools/lib/avatarSheet.js");
+    return sheet.buildSheet();
+  });
+  if (!data?.startsWith("data:image/png;base64,")) throw new Error("la hoja no salió");
+  const png = Buffer.from(data.split(",")[1], "base64");
+  if (png.length < 20_000) throw new Error(`la hoja salió casi vacía (${png.length} bytes)`);
+  writeFileSync(out, png);
+  if (errors.length) throw new Error("errores en la página:\n  " + errors.join("\n  "));
+  console.log(`[avatars] ${out} — ${png.length} bytes`);
+} finally {
+  await browser.close();
+}

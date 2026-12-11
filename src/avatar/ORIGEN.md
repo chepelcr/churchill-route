@@ -32,7 +32,9 @@ que existan las cuentas (LRC-R26-02), y viceversa.
      celda quede en la misma fila y columna con contorno o sin él.
 
    Para eso, `put` es el único que escribe en la cuadrícula (dos bucles que escribían
-   directo ahora pasan por él) y la geometría le pone `id` a cada brazo y pierna.
+   directo ahora pasan por él) y la geometría le pone `id` a cada brazo y pierna. Los
+   rasgos de la cara (ojos, boca, rubor) son una parte propia, `face`: en vóxeles pintan
+   sólo la cara de frente, y la de lado no los repite.
    Nada de eso cambia un píxel.
 
 ## La compuerta

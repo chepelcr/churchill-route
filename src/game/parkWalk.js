@@ -9,6 +9,8 @@ import { reliefAt } from "../render/centroRelief.js";
 import { t } from "../i18n/index.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import EFFECTS from "../assets/effects.json" with { type: "json" };
+import AVATARS from "../assets/avatars.json" with { type: "json" };
+import { advanceGait, newGait } from "./gait.js";
 
 //: el parque que se recorre a pie: `W.CENTRO.places`, por su id
 export const PARK_DESTINATION = "mora";
@@ -28,6 +30,8 @@ const WALK_CAM = EFFECTS.view3d.cameras.walk;
 const approachRate = (dt, rate) => 1 - Math.exp(-dt * rate);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, n) => a + (b - a) * n;
+//: la cadera del caminante, en metros: su personaje a la estatura de la cámara a pie (`avatars.json → gait.scale`)
+const HIP_M = AVATARS.gait.scale.walkTopM * AVATARS.gait.scale.hipK;
 const smooth = (n) => n * n * (3 - 2 * n);
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const groundAt = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
@@ -198,7 +202,7 @@ export function beginParkWalk() {
     state.parkWalk = {
       phase: "leaving", progress: 0, actor: { ...seat, ang: car.a, ph: 0 },
       seat, step, side, animation, facing: car.a + side * Math.PI / 2,
-      footHeightM: 0, stride: 0, gait: 0, vx: 0, vy: 0,
+      footHeightM: 0, stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(),
       cameraFacing: car.a, cameraPitch: 0.33, lookYaw: car.a, lookPitch: 0.33,
     };
     return true;
@@ -265,6 +269,7 @@ function freeStep(actor, sx, sy) {
 
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
+  const fromX = actor.x, fromY = actor.y;
   if (walk.phase !== "walking") {
     const exiting = walk.phase === "leaving";
     walk.progress = clamp(walk.progress + dt / walk.animation.time * (exiting ? 1 : -1), 0, 1);
@@ -345,5 +350,9 @@ export function updateParkWalk(dt) {
     walk.footHeightM = mix(walk.footHeightM, raised, approachRate(dt, 19));
   }
   if (walk.phase === "leaving") walk.cameraFacing += turn(walk.cameraFacing, actor.ang) * approachRate(dt, 9);
+  // EL PASO AVANZA CON LA DISTANCIA (`gait.js`): contra una pared no se camina en el lugar, y al bajarse del
+  // vehículo los dos pasitos hasta la acera son pasos de verdad
+  walk.gaitState ??= newGait();
+  advanceGait(walk.gaitState, Math.hypot(actor.x - fromX, actor.y - fromY) / ppm, dt, HIP_M);
   return actor;
 }

@@ -1,8 +1,6 @@
 {
   "_note": "LOS AVATARES — la gente del puerto y tu personaje. El DIBUJO es el de Tsuru Account tal cual (`src/avatar/tsuru/`, su catálogo fijado por SHA-256); lo que este registro decide es todo lo que el juego le suma encima: con qué probabilidad sale cada pieza al azar y cómo se llama el jugador. El tallado en vóxeles, el esqueleto, el paso, los niveles de detalle, los guardarropas por tipo de NPC y el vestuario del pesebre se suman aquí cuando existan sus verbos, no antes: un registro con perillas que nadie lee es deriva.",
-
   "version": 1,
-
   "source": {
     "_note": "De dónde sale el dibujo. `tests/test_avatars.py` compara el SHA-256 del catálogo copiado con éste: si alguien lo edita a mano deja de ser el de Tsuru y la prueba lo dice; si Tsuru cambia, se vuelve a portar entero (ver src/avatar/ORIGEN.md) y se actualiza este número en el mismo commit.",
     "repo": "chepelcr/tsuru-design-system",
@@ -10,56 +8,339 @@
     "catalog": "src/avatar/tsuru/catalog.json",
     "catalogSha256": "6cd6da707e59da4e8fe21a07b29d52e0762650c7ae4aaba49aef22656923abad"
   },
-
   "random": {
     "_note": "PESOS, no probabilidades: cada tabla se normaliza sola, así que subir uno no obliga a bajar los demás. Toda llave tiene que existir en el catálogo de Tsuru (un id de pieza o un color de su paleta) y `tests/test_avatars.py` lo exige — un peso para algo que no existe es una pieza que nunca sale, sin error. El azar es con SEMILLA (`src/avatar/random.js`), nunca `Math.random`: la misma persona se ve igual cada vez que aparece, y cada ranura tira de su propia corriente, así que cambiar los pesos de una no reparte de nuevo las demás.",
-
     "skin": {
-      "#f6d8c2": 1, "#ecc19f": 2, "#d8a47b": 3, "#c4875c": 3, "#a96d47": 3, "#7e4c31": 2, "#553422": 1
+      "#f6d8c2": 1,
+      "#ecc19f": 2,
+      "#d8a47b": 3,
+      "#c4875c": 3,
+      "#a96d47": 3,
+      "#7e4c31": 2,
+      "#553422": 1
     },
     "hairColor": {
-      "#26201d": 4, "#47302a": 4, "#6a4430": 3, "#7e3520": 1, "#b8552a": 1, "#e0b35c": 1, "#a3a3a3": 1.5, "#ececea": 1
+      "#26201d": 4,
+      "#47302a": 4,
+      "#6a4430": 3,
+      "#7e3520": 1,
+      "#b8552a": 1,
+      "#e0b35c": 1,
+      "#a3a3a3": 1.5,
+      "#ececea": 1
     },
     "hairStyle": {
-      "short": 4, "curly": 2, "afro": 1, "bun": 1.5, "bob": 1.5, "long": 2, "wavy": 2, "braids": 1, "buzz": 2, "bald": 1
+      "short": 4,
+      "curly": 2,
+      "afro": 1,
+      "bun": 1.5,
+      "bob": 1.5,
+      "long": 2,
+      "wavy": 2,
+      "braids": 1,
+      "buzz": 2,
+      "bald": 1
     },
-    "facialHair": { "none": 7, "beard": 1.5, "mustache": 1.5 },
-    "height": { "-2": 1, "-1": 2, "0": 4, "1": 2, "2": 1 },
-    "weight": { "-2": 1, "-1": 2, "0": 4, "1": 2, "2": 1 },
-
+    "facialHair": {
+      "none": 7,
+      "beard": 1.5,
+      "mustache": 1.5
+    },
+    "height": {
+      "-2": 1,
+      "-1": 2,
+      "0": 4,
+      "1": 2,
+      "2": 1
+    },
+    "weight": {
+      "-2": 1,
+      "-1": 2,
+      "0": 4,
+      "1": 2,
+      "2": 1
+    },
     "dressChance": 0.15,
     "_dressChanceNote": "Un vestido REEMPLAZA arriba y abajo (la regla de Tsuru), así que es una moneda aparte y no una pieza más de `top`.",
-    "dress": { "midi": 1, "sundress": 1.5, "long": 1 },
-    "top": { "tee": 4, "shirt": 2, "hoodie": 1, "sweater": 0.5, "jacket": 0.5, "blouse": 1.5 },
+    "dress": {
+      "midi": 1,
+      "sundress": 1.5,
+      "long": 1
+    },
+    "top": {
+      "tee": 4,
+      "shirt": 2,
+      "hoodie": 1,
+      "sweater": 0.5,
+      "jacket": 0.5,
+      "blouse": 1.5
+    },
     "_topNote": "Es un puerto a 30 °C: camiseta y blusa mandan, el abrigo casi no sale.",
-    "bottom": { "jeans": 3, "trousers": 2, "shorts": 3, "skirt": 1 },
-    "shoes": { "sneakers": 4, "boots": 0.5, "sandals": 3, "flats": 1.5 },
-    "bag": { "none": 6, "crossbody": 1, "backpack": 1.5, "tote": 0.7, "handbag": 0.7 },
-
+    "bottom": {
+      "jeans": 3,
+      "trousers": 2,
+      "shorts": 3,
+      "skirt": 1
+    },
+    "shoes": {
+      "sneakers": 4,
+      "boots": 0.5,
+      "sandals": 3,
+      "flats": 1.5
+    },
+    "bag": {
+      "none": 6,
+      "crossbody": 1,
+      "backpack": 1.5,
+      "tote": 0.7,
+      "handbag": 0.7
+    },
     "accessories": {
       "_note": "Una tabla por GRUPO del catálogo (la regla de Tsuru: un accesorio por grupo, cuatro como mucho), con `none` como opción más.",
-      "eyes": { "none": 76, "glasses": 12, "sunglasses": 12 },
-      "ears": { "none": 85, "earrings": 15 },
-      "neck": { "none": 87, "necklace": 10, "scarf": 3 },
-      "head": { "none": 76, "hat": 8, "cap": 12, "headband": 4 }
+      "eyes": {
+        "none": 76,
+        "glasses": 12,
+        "sunglasses": 12
+      },
+      "ears": {
+        "none": 85,
+        "earrings": 15
+      },
+      "neck": {
+        "none": 87,
+        "necklace": 10,
+        "scarf": 3
+      },
+      "head": {
+        "none": 76,
+        "hat": 8,
+        "cap": 12,
+        "headband": 4
+      }
     },
-
     "clothes": {
-      "#1f6f6b": 1, "#2f6f45": 1, "#3f7a4a": 1, "#8a5a33": 1, "#c0622e": 1, "#e2b33c": 1,
-      "#7a4ca0": 1, "#b2384f": 1, "#2f5f8f": 1, "#2b2f36": 1, "#f2ece0": 1.5, "#9aa3a6": 1
+      "#1f6f6b": 1,
+      "#2f6f45": 1,
+      "#3f7a4a": 1,
+      "#8a5a33": 1,
+      "#c0622e": 1,
+      "#e2b33c": 1,
+      "#7a4ca0": 1,
+      "#b2384f": 1,
+      "#2f5f8f": 1,
+      "#2b2f36": 1,
+      "#f2ece0": 1.5,
+      "#9aa3a6": 1
     },
     "_clothesNote": "El color de toda pieza que se puede teñir (las que el catálogo marca `tint: false` llevan el suyo).",
-
     "wheelchair": {
       "chance": 0.03,
-      "model": { "classic": 3, "sport": 1 },
-      "color": { "#2b2f36": 2, "#2f5f8f": 1, "#b2384f": 1, "#7a4ca0": 1, "#2f6f45": 1, "#9aa3a6": 1 }
+      "model": {
+        "classic": 3,
+        "sport": 1
+      },
+      "color": {
+        "#2b2f36": 2,
+        "#2f5f8f": 1,
+        "#b2384f": 1,
+        "#7a4ca0": 1,
+        "#2f6f45": 1,
+        "#9aa3a6": 1
+      }
     }
   },
-
   "player": {
     "_note": "Tu nombre: se guarda sólo en el aparato (src/game/profile.js), así que no hace falta moderarlo. Letras con tilde y ñ, números, espacio y guion; los bordes se recortan y los espacios repetidos se juntan.",
     "nameMin": 1,
     "nameMax": 16
+  },
+  "voxel": {
+    "_note": "EL TALLADO EN VÓXELES (`src/avatar/voxel.js`): cada parte es frente ∪ espalda ∧ lado ∧ planta, sobre el cuadro 0 de pie y sin contorno. Estas son las decisiones que las vistas no toman solas.",
+    "underK": 0.72,
+    "_underKNote": "la cara de abajo de cada parte es su lado oscurecido a esta fracción: el pixel art no tiene vista de abajo",
+    "plan": {
+      "_note": "LA PLANTA REDONDEA: cada fila de la parte se recorta a una superelipse de su propio ancho y fondo. `exp` 2 es una elipse y cuanto más alto más se parece al rectángulo; `slack` > 1 deja pasar las celdas del borde; una parte más angosta que `minHalf` celdas de medio ancho no se redondea (un brazo, un dedo).",
+      "head": {
+        "exp": 2.6,
+        "slack": 1.08,
+        "minHalf": 2
+      },
+      "torso": {
+        "exp": 3.6,
+        "slack": 1.04,
+        "minHalf": 2
+      },
+      "hips": {
+        "exp": 3.2,
+        "slack": 1.04,
+        "minHalf": 2
+      },
+      "skirt": {
+        "exp": 2.4,
+        "slack": 1.06,
+        "minHalf": 2
+      },
+      "brim": {
+        "exp": 2.0,
+        "slack": 1.04,
+        "minHalf": 2
+      }
+    },
+    "paintOver": {
+      "_note": "QUIÉN PINTA ENCIMA DE QUIÉN: la cara de una parte toma el color del dibujo terminado si en esa celda manda ella o una de éstas; si no, el de su capa propia (el antebrazo detrás de una manga corta). Anteojos, aretes y collar no se tallan: sólo pintan.",
+      "head": [
+        "face",
+        "hair",
+        "acc.glasses",
+        "acc.sunglasses",
+        "acc.earrings",
+        "acc.headband",
+        "acc.cap",
+        "acc.hat"
+      ],
+      "hair": [
+        "acc.headband",
+        "acc.cap",
+        "acc.hat",
+        "acc.glasses",
+        "acc.sunglasses"
+      ],
+      "neck": [
+        "hair",
+        "acc.scarf",
+        "acc.necklace"
+      ],
+      "torso": [
+        "neck",
+        "bag",
+        "acc.necklace",
+        "acc.scarf"
+      ],
+      "hips": [
+        "bag"
+      ],
+      "skirt": [
+        "bag"
+      ],
+      "armR": [
+        "bag"
+      ],
+      "armL": [
+        "bag"
+      ]
+    },
+    "bags": {
+      "_note": "LOS BOLSOS, salvo la mochila: la silueta es la del frente y el FONDO se autora, porque de frente el bolso cruzado cuelga adelante y de lado detrás. `depth`: `front` (pegado delante del torso), `center` (al costado, centrado en el torso) o `arm` (en la mano); `cells` es cuántas celdas de fondo; `bone` lo cuelga de otro hueso.",
+      "crossbody": {
+        "depth": "front",
+        "cells": 2
+      },
+      "tote": {
+        "depth": "center",
+        "cells": 4
+      },
+      "handbag": {
+        "depth": "arm",
+        "cells": 3,
+        "bone": "handL"
+      }
+    },
+    "sideSkip": {
+      "_note": "LO QUE EL COSTADO NO REPITE. La vista de lado de Tsuru dibuja el ojo, la boca y el rubor en el perfil; tallado, eso quedaba pintado en la cara lateral ADEMÁS de la de frente, y a tres cuartos la persona tenía la cara dos veces. `always`: lo que nunca pinta un costado (los rasgos, que son la parte `face`); `nearFront`: lo que no lo pinta a menos de `frontBandCells` celdas del frente de la cabeza (los lentes: su patilla sí va al costado, el vidrio no).",
+      "always": [
+        "face"
+      ],
+      "nearFront": [
+        "acc.glasses",
+        "acc.sunglasses"
+      ],
+      "frontBandCells": 4
+    },
+    "nose": {
+      "_note": "LA NARIZ: de lado es una celda que sobresale del perfil, y tallada con el ancho del frente salía un reborde de oreja a oreja. Se talla con un ancho autorado, centrada.",
+      "halfCells": 1
+    }
+  },
+  "gait": {
+    "_note": "EL PASO (`src/game/gait.js`): la fase avanza con la DISTANCIA que de verdad se recorrió —contra una pared no se camina en el lugar— y cada pie sigue un objetivo FIJO en el suelo mientras apoya; la cadera y la rodilla salen de un IK de dos huesos, así que los pies no resbalan. Tres pasos que se mezclan por velocidad: `stride` es el largo de UN paso en alturas de cadera (de la velocidad de abajo a la de arriba de su tramo), `duty` la parte del ciclo con el pie en el suelo (bajo 0,5 hay vuelo: los dos pies en el aire), `liftK` cuánto sube el pie en el aire (en largos de pierna), `bobK` cuánto sube y baja la cadera.",
+    "standMS": 0.25,
+    "_standMSNote": "por debajo de esto la persona está quieta: las piernas vuelven a juntarse y respira",
+    "walk": {
+      "upToMS": 1.9,
+      "stride": [
+        0.45,
+        0.62
+      ],
+      "duty": 0.58,
+      "liftK": 0.08,
+      "bobK": 0.03,
+      "leanDeg": 3,
+      "armSwingDeg": 22,
+      "elbowDeg": 14,
+      "twistDeg": 6
+    },
+    "jog": {
+      "upToMS": 3.2,
+      "stride": [
+        0.62,
+        0.95
+      ],
+      "duty": 0.34,
+      "liftK": 0.16,
+      "bobK": 0.05,
+      "leanDeg": 7,
+      "armSwingDeg": 34,
+      "elbowDeg": 72,
+      "twistDeg": 8
+    },
+    "run": {
+      "upToMS": 5.0,
+      "stride": [
+        0.95,
+        1.35
+      ],
+      "duty": 0.24,
+      "liftK": 0.24,
+      "bobK": 0.07,
+      "leanDeg": 12,
+      "armSwingDeg": 44,
+      "elbowDeg": 88,
+      "twistDeg": 10
+    },
+    "idle": {
+      "breathHz": 0.28,
+      "breathDeg": 1.4,
+      "armOutDeg": 5
+    },
+    "seat": {
+      "hipDeg": 86,
+      "kneeDeg": 86,
+      "elbowDeg": 52,
+      "armDeg": 18
+    },
+    "scale": {
+      "_note": "LA ESTATURA: desde arriba la gente del puerto se exagera para leerse (`actors.json → person3d.topM`, la única copia de ese número); con la cámara a pie baja a `walkTopM`, con la misma mezcla de «cámara libre» que ya achica el vehículo. Las piernas de Tsuru son chibi —la cadera a `hipK` del alto—, así que a tamaño real el paso es corto y rápido.",
+      "walkTopM": 2.0,
+      "hipK": 0.24
+    },
+    "sweepMaxK": 0.36,
+    "_sweepMaxKNote": "EL PIE QUE APOYA NO SE ALEJA de la cadera más de esto (en alturas de cadera): con piernas chibi, el largo de la tabla obligaba a la cadera a bajar tanto que se caminaba en cuclillas. Si el paso pide más, se acorta y sube la cadencia."
+  },
+  "preview3d": {
+    "_note": "«VER EN 3D» del editor del personaje (`three/turntable.js`): la luz, la cámara y cuánto gira solo. El personaje es el mismo modelo que camina por el parque.",
+    "ambient": "#ffffff",
+    "ambientI": 1.15,
+    "sun": "#fff4e2",
+    "sunI": 2.3,
+    "sunAt": [
+      3,
+      6,
+      4
+    ],
+    "heightM": 2,
+    "distM": 6.3,
+    "pitch": 0.16,
+    "spin": 0.45,
+    "walkMS": 1.4
   }
 }

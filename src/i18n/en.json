@@ -566,5 +566,7 @@
   "avatar.item.accessory.headband": "Headband",
   "avatar.item.wheelchair.classic": "Classic",
   "avatar.item.wheelchair.sport": "Sport",
-  "avatar.wheelchair": "Wheelchair"
+  "avatar.wheelchair": "Wheelchair",
+  "avatar.view3d": "View in 3D",
+  "avatar.view2d": "Back to pixel art"
 }

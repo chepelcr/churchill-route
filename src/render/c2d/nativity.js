@@ -38,13 +38,35 @@ function rail(R, from, to, item, count, heightAt = null) {
   }
 }
 
-function deck(R, section, item) {
-  const { left, right, back, front, height } = section;
+function clipPlank(outline, line, sign) {
+  return outline.flatMap((point, i) => {
+    const previous = outline[(i + outline.length - 1) % outline.length];
+    const inside = (point[0] - line) * sign >= 0;
+    const previousInside = (previous[0] - line) * sign >= 0;
+    const retained = inside ? [point] : [];
+    if (inside === previousInside) return retained;
+    const crossed = (line - previous[0]) / (point[0] - previous[0]);
+    return [[line, along(previous[1], point[1], crossed)], ...retained];
+  });
+}
+
+function deck(R, section, item, ground) {
+  const { outline, edges, rails, height } = section;
+  const left = Math.min(...outline.map(([u]) => u)), right = Math.max(...outline.map(([u]) => u));
+  const atHeight = ([u, v]) => [u, v, height];
+  const foot = ([u, v]) => [u, v, Math.min(-0.12, ground(u, v) - 0.08)];
   R.at(height, () => {
+    for (const [a, b] of edges) R.poly([foot(a), foot(b), atHeight(b), atHeight(a)], WOOD);
     for (let start = left, i = 0; start < right - 0.01; start += 0.65, i++) {
-      plank(R, start, Math.min(right, start + 0.642), back, front, -0.18, height, item.foliage[i % 2 + 1]);
+      const boards = clipPlank(clipPlank(outline, start, 1), start + 0.65, -1);
+      if (boards.length >= 3) R.poly(boards.map(atHeight), item.foliage[i % 2 + 1]);
     }
-    for (const u of [left + 0.08, right - 0.08]) rail(R, [u, back, height], [u, front, height], item, Math.ceil((front - back) / 1.85));
+  });
+  R.at(height + 0.91, () => {
+    for (const [a, b] of rails) {
+      const length = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      rail(R, atHeight(a), atHeight(b), item, Math.ceil(length / 1.85));
+    }
   });
 }
 
@@ -71,9 +93,11 @@ function slopingWalk(R, section, rearZ, frontZ, item, heightAt = null, frontAt =
 function walkways(R, item) {
   const { upper, lower, stair, ramps, entry } = NATIVITY;
   const ground = (p) => W.groundZAt(...p) + reliefAt(...p);
-  const end = ground(R.P(0, entry.front, 0)) - ground([item.x, item.y]);
-  deck(R, lower, item);
-  deck(R, upper, item);
+  const base = ground([item.x, item.y]);
+  const localGround = (u, v) => ground(R.P(u, v, 0)) - base;
+  const end = localGround(0, entry.front);
+  deck(R, lower, item, localGround);
+  deck(R, upper, item, localGround);
   for (const ramp of ramps) slopingWalk(R, ramp, upper.height, lower.height, item);
   slopingWalk(R, entry, lower.height, end + entry.lip, item, (u, v) => nativityEntryHeight(u, v, end), nativityEntryFront);
   const nose = [entry.left, entry.right].map((u) => [u, nativityEntryFront(u), end + entry.lip]);
@@ -89,17 +113,6 @@ function walkways(R, item) {
   }
   R.at(upper.height + 0.88, () => {
     for (const u of [stair.left, stair.right]) rail(R, [u, stair.back, upper.height], [u, stair.front, lower.height], item, 4);
-    const rampsInner = [ramps[0].right, ramps[1].left];
-    rampsInner.forEach((u, i) => {
-      const stairEdge = i ? stair.right : stair.left;
-      for (const [v, height] of [[upper.front, upper.height], [lower.back, lower.height]]) {
-        rail(R, [u, v, height], [stairEdge, v, height], item, 3);
-      }
-    });
-    rail(R, [upper.left, upper.back, upper.height], [upper.right, upper.back, upper.height], item, 11);
-    for (const [u, inner] of [[-9.8, entry.left], [9.8, entry.right]]) {
-      rail(R, [u, lower.front, lower.height], [inner, lower.front, lower.height], item, 4);
-    }
   });
 }
 
@@ -284,7 +297,7 @@ function animal(R, f, z0) {
   });
 }
 
-function manger(R, f, z) {
+function manger(R, f, z, infant) {
   const { u, v } = f;
   R.at(z + 1.2, () => {
     for (const side of [-1, 1]) {
@@ -298,11 +311,12 @@ function manger(R, f, z) {
       const x = u - 0.8 + i * 0.17;
       R.line([[x, v - 0.38, z + 1.04], [x + 0.18, v + 0.39, z + 1.13]], 0.041, i % 2 ? INK.straw : GOLD);
     }
+    if (!infant) return;
     const at = figureSpace(f, z + 0.2);
-    ellipsoid(R, at, [-0.084, 0, 0.649], [0.267, 0.154, 0.138], [CREAM, INK.swaddle], 10, 4);
-    R.ball([u + 0.38, v + 0.04, z + 1.335], 0.23, INK.infant);
+    ellipsoid(R, at, [-0.084, 0, 0.649], [0.267, 0.154, 0.138], [CREAM, infant.swaddle], 10, 4);
+    R.ball([u + 0.38, v + 0.04, z + 1.335], 0.23, infant.skin);
     const halo = R.circle([u + 0.44, v - 0.14, z + 1.45], [1, 0, 0], [0, 0, 1], 0.31);
-    R.glowLine([...halo, halo[0]], 0.042, LIGHT);
+    R.glowLine([...halo, halo[0]], 0.042, infant.halo);
   });
 }
 
@@ -311,7 +325,7 @@ export function nativity(R, item) {
   stable(R, item);
   for (const f of NATIVITY.figures) {
     const height = f.base ?? nativityHeight(f.u, f.v, 0);
-    if (f.role === "nino") manger(R, f, height);
+    if (f.role === "nino") manger(R, f, height, item.infant);
     else if (animals[f.role]) animal(R, f, height);
     else human(R, f, height, item);
   }

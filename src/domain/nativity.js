@@ -1,6 +1,14 @@
 // El modelo, el piso del peatón y las barandas usan las mismas medidas.
-const upper = { left: -9, right: 8, back: -11, front: -2, height: 2.12 };
-const lower = { left: -9.8, right: 9.8, back: 4, front: 9, height: 0.82 };
+const upper = {
+  front: -2, height: 2.12,
+  outline: [[-6.7, -11.95], [6.05, -12.55], [9.04, -10.5], [8.28, -6.15], [8, -2],
+    [-10.28, -2], [-9.75, -5], [-9.13, -8.45]],
+};
+const lower = {
+  back: 4, front: 9, height: 0.82,
+  outline: [[-10.85, 4], [9.1, 4], [10, 5.25], [10.35, 7.25], [8, 7.65],
+    [2.7, 9], [-2.7, 9], [-8.85, 10.05], [-11.4, 8.15]],
+};
 const stair = { left: -2.2, right: 2.2, back: upper.front, front: lower.back, count: 8 };
 const ramps = [
   { left: -8.4, right: -5.8, back: upper.front, front: lower.back },
@@ -9,22 +17,69 @@ const ramps = [
 // El canto sigue el borde norte del sendero diagonal tras girar el conjunto.
 const entry = { left: -2.7, right: 2.7, back: lower.front, front: 16.2, skew: -0.17, lip: 0.12 };
 const shelter = { postU: 4.5, postV: [-10.6, -6.25], eaves: 7.4, ridge: 9.45 };
+const crib = { role: "nino", u: 0, v: -8, h: 1.65, radius: 1.02, angle: 0 };
 const figures = [
-  { role: "melchor", u: -5.35, v: 6.3, h: 6.55, radius: 1.2, angle: 0.34 },
-  { role: "gaspar", u: 5.45, v: 6.6, h: 7.1, radius: 1.25, angle: -0.43 },
-  { role: "baltasar", u: -4.55, v: -3.65, h: 7.4, radius: 1.25, angle: 0.28 },
+  ...[
+    { role: "melchor", u: -5.35, v: 6.3, h: 6.55, radius: 1.2 },
+    { role: "gaspar", u: 5.45, v: 6.22, h: 7.1, radius: 1.25 },
+    { role: "baltasar", u: -4.55, v: -3.65, h: 7.4, radius: 1.25 },
+  ].map((king) => ({ ...king, angle: Math.atan2(king.u - crib.u, crib.v - king.v) })),
   { role: "maria", u: -2.35, v: -8.8, h: 4.45, radius: 0.93, angle: -0.35 },
   { role: "jose", u: 2.35, v: -8.85, h: 5.85, radius: 1.05, angle: 0.32 },
-  { role: "nino", u: 0, v: -8, h: 1.65, radius: 1.02, angle: 0 },
+  crib,
   { role: "vaca", u: 6.5, v: -8.2, h: 3.25, radius: 1.57, angle: 0.65 },
-  { role: "burro", u: -7.1, v: -8.65, h: 3.3, radius: 1.45, angle: -0.58 },
+  { role: "burro", u: -6.8, v: -8.65, h: 3.3, radius: 1.45, angle: -0.58 },
   { role: "oveja", u: 4.85, v: -4.1, h: 1.95, radius: 1.07, angle: -0.36 },
   { role: "angel", u: 0, v: -10.2, h: 4.2, radius: 0, angle: 0, base: 9.62 },
 ];
 
-export const NATIVITY = { upper, lower, stair, ramps, entry, shelter, figures };
+function edges(outline) {
+  return outline.map((a, i) => [a, outline[(i + 1) % outline.length]]);
+}
+
+function withRails(terrace, openings) {
+  const outlineEdges = edges(terrace.outline);
+  const rails = outlineEdges.flatMap(([a, b]) => {
+    const v = a[1];
+    if (v !== b[1]) return [[a, b]];
+    const doors = openings.filter((walk) => v === walk.back || v === walk.front).sort((x, y) => x.left - y.left);
+    if (!doors.length) return [[a, b]];
+    const right = Math.max(a[0], b[0]);
+    let left = Math.min(a[0], b[0]);
+    const segments = [];
+    for (const door of doors) {
+      if (door.right <= left || door.left >= right) continue;
+      if (door.left > left) segments.push([[left, v], [door.left, v]]);
+      left = door.right;
+    }
+    if (left < right) segments.push([[left, v], [right, v]]);
+    return segments;
+  });
+  return { ...terrace, rails, edges: outlineEdges };
+}
+
+export const NATIVITY = {
+  upper: withRails(upper, [stair, ...ramps]),
+  lower: withRails(lower, [stair, ...ramps, entry]),
+  stair, ramps, entry, shelter, figures,
+};
+
 const inside = (box, u, v) => u >= box.left && u <= box.right && v >= box.back && v <= box.front;
 const between = (a, b, t) => a + (b - a) * t;
+
+function edgeDistanceSquared(u, v, [x, y], [bx, by]) {
+  const dx = bx - x, dy = by - y;
+  const t = Math.min(1, Math.max(0, ((u - x) * dx + (v - y) * dy) / (dx * dx + dy * dy)));
+  return (u - x - t * dx) ** 2 + (v - y - t * dy) ** 2;
+}
+
+function onTerrace(terrace, u, v) {
+  let contained = false;
+  for (const [a, b] of terrace.edges) {
+    if ((a[1] > v) !== (b[1] > v) && u < a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1])) contained = !contained;
+  }
+  return contained || terrace.edges.some(([a, b]) => edgeDistanceSquared(u, v, a, b) < 1e-10);
+}
 
 export const nativityEntryFront = (u) => entry.front + entry.skew * u;
 
@@ -36,8 +91,8 @@ export function nativityEntryHeight(u, v, end) {
 }
 
 export function nativityHeight(u, v, entryEnd) {
-  if (inside(upper, u, v)) return upper.height;
-  if (inside(lower, u, v)) return lower.height;
+  if (onTerrace(NATIVITY.upper, u, v)) return upper.height;
+  if (onTerrace(NATIVITY.lower, u, v)) return lower.height;
   if (u >= entry.left && u <= entry.right && v >= entry.back && v <= nativityEntryFront(u)) {
     return nativityEntryHeight(u, v, entryEnd);
   }
@@ -52,8 +107,12 @@ export function nativityHeight(u, v, entryEnd) {
 }
 
 export function nativityBlocked(u, v) {
+  if (u < -12 || u > 11 || v < -14 || v > 17) return false;
   if (figures.some((f) => f.radius && Math.hypot(u - f.u, v - f.v) < f.radius + 0.15)) return true;
   if (Math.abs(Math.abs(u) - shelter.postU) < 0.44 && shelter.postV.some((z) => Math.abs(z - v) < 0.44)) return true;
+  for (const { rails } of [NATIVITY.upper, NATIVITY.lower]) {
+    if (rails.some(([a, b]) => edgeDistanceSquared(u, v, a, b) < 0.17 ** 2)) return true;
+  }
   // Los pasamanos separan las rampas de los taludes y del hueco junto a la escalera.
   if (v > upper.front && v < lower.back) {
     return [stair, ...ramps].some((box) => Math.min(Math.abs(u - box.left), Math.abs(u - box.right)) < 0.17);

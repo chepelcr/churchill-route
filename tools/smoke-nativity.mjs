@@ -1,10 +1,25 @@
 // Run against Vite with VITE_SEASONS_API_URL and a published schema 3 catalog.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { NATIVITY, nativityHeight } from "../src/domain/nativity.js";
 
 const base = process.argv[2] || "http://localhost:8799/";
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 const errors = [];
+const { figures, upper, lower } = NATIVITY;
+const crib = figures.find(({ role }) => role === "nino");
+for (const { u, v, angle } of figures.slice(0, 3)) {
+  const direction = Math.atan2(u - crib.u, crib.v - v);
+  assert.equal(angle, direction, "Los Reyes Magos miran hacia la cuna");
+}
+const deckProbes = [];
+for (const [u0, u1, v0, v1, height] of [[-12, 11, -13, -2, upper.height], [-12, 11, 4, 11, lower.height]]) {
+  for (let u = u0; u <= u1; u += 0.25) {
+    for (let v = v0; v <= v1; v += 0.25) {
+      if (nativityHeight(u, v, -1.1) === height) deckProbes.push([u, v]);
+    }
+  }
+}
 
 async function start(mobile) {
   const context = await browser.newContext({
@@ -22,7 +37,7 @@ async function start(mobile) {
   const radioAssets = pack.assets.filter(({ kind, channel }) => kind === "park-speaker" && channel === "radio-puerto-navidad");
   assert.equal(pack.placements.filter(({ asset }) => radioAssets.some(({ id }) => id === asset)).length, 14);
   await page.waitForFunction(() => window.Game?.state.running);
-  await page.evaluate(async (scene) => {
+  await page.evaluate(async ({ scene, deckProbes }) => {
     const W = window.WORLD2D, site = W.CENTRO.places.find(({ id }) => id === "mora");
     const project = (u, v) => ({
       x: site.ox + W.PX_PER_M * (u * Math.cos(site.ang) - v * Math.sin(site.ang)),
@@ -36,10 +51,14 @@ async function start(mobile) {
     window.nativitySmoke = { origin, angle, point };
     const { x, y } = point(5, 20);
     await W.ready(x, y, 550, 550);
+    for (const [u, v] of deckProbes) {
+      const probe = point(u, v);
+      if (W.surfaceAt(probe.x, probe.y) !== 1) throw Error(`Terraza fuera del césped en ${u}, ${v}`);
+    }
     Game.startExplore({ x, y, weather: "night" });
     Game.setAttract(false);
     Game.state.storyTip = null;
-  }, scene);
+  }, { scene, deckProbes });
   if (mobile) await page.getByRole("button", { name: /estacionar|park and walk/i }).tap();
   else await page.keyboard.press("e");
   await page.waitForFunction(() => Game.state.parkWalk?.phase === "walking"
@@ -90,7 +109,7 @@ try {
   const descending = await reach(pc, 4.6, false);
   await pc.keyboard.up("w");
   assert.ok(descending < upperHeight - 0.78, "La rampa oeste debe bajar hasta la primera terraza");
-  await position(pc, 0, -11.45, false);
+  await position(pc, 0, -13.3, false);
   await pc.keyboard.down("w");
   await pc.waitForTimeout(900);
   await pc.keyboard.up("w");

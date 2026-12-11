@@ -2452,8 +2452,6 @@
       "crib": "#a17647",
       "hay": "#cfa762",
       "straw": "#eac982",
-      "swaddle": "#eee7d4",
-      "infant": "#efb98b",
       "shingles": ["#866249", "#ab815b", "#94714e"],
       "people": {
         "melchor": { "robe": ["#7d222f", "#a63341", "#c64c54"], "mantle": "#eabf79", "skin": "#e1a77f", "hair": "#e9d8bc", "beard": true, "crown": true, "gift": "#dbae55" },

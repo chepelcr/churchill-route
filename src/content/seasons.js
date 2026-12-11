@@ -12,8 +12,15 @@ const bounded = (value, min, max) => Number.isFinite(value) && value >= min && v
 const inks = (values, max) => Array.isArray(values) && bounded(values.length, 1, max)
   && values.every((value) => typeof value === "string" && ink.test(value));
 const refreshMs = 60_000;
+const retryMs = 10_000;
+const requestTimeoutMs = 12_000;
 
 let packs = [];
+let serverClock = null;
+
+function seasonNow() {
+  return serverClock ? serverClock.time + (performance.now() - serverClock.at) : Date.now();
+}
 
 function endpoint() {
   if (!config) return null;
@@ -29,6 +36,7 @@ function endpoint() {
 
 function prepare(body) {
   if (body?.schemaVersion !== 1 || !Array.isArray(body.seasons) || body.seasons.length > 8) throw Error("Season catalog");
+  const sentAt = Date.parse(body.serverTime);
   const site = W.CENTRO?.places.find((place) => place.id === "mora");
   if (!site) return [];
   const ca = Math.cos(site.ang), sa = Math.sin(site.ang), ppm = W.PX_PER_M;
@@ -69,8 +77,16 @@ function prepare(body) {
       placements.add(p.id);
       bulbs += asset.bulbs;
       const [x, y] = toWorld(p.u, p.v);
+      const infant = p.infant;
+      const revealAt = p.infantRevealsAt == null ? null : Date.parse(p.infantRevealsAt);
+      if ((revealAt !== null && (asset.kind !== "nativity" || !(revealAt >= start && revealAt < end)))
+          || (infant != null && (revealAt === null || !(sentAt >= revealAt)
+            || infant.kind !== "infant-jesus" || !inks([infant.swaddle, infant.skin, infant.halo], 3)))) {
+        throw Error("Season infant");
+      }
       return {
         ...asset, id: p.id, season: row.slug, x, y,
+        infant, revealAt,
         angle: site.ang + p.angle * Math.PI / 180,
         heightM: asset.heightM * p.scale,
         widthM: asset.widthM * p.scale,
@@ -87,7 +103,7 @@ function prepare(body) {
 
 export function seasonFixtures(view, pad = 64) {
   if (!packs.length) return [];
-  const now = Date.now(), out = [];
+  const now = seasonNow(), out = [];
   const scene = activeNativity(now);
   for (const pack of packs) {
     if (now < pack.start || now >= pack.end) continue;
@@ -100,12 +116,12 @@ export function seasonFixtures(view, pad = 64) {
   return out;
 }
 
-export function activeNativity(now = Date.now()) {
+export function activeNativity(now = seasonNow()) {
   return packs.find(({ nativity, start, end }) => nativity && now >= start && now < end)?.nativity;
 }
 
 export function plantLightsAt(x, y) {
-  const now = Date.now();
+  const now = seasonNow();
   for (const pack of packs) {
     if (now < pack.start || now >= pack.end) continue;
     const lights = pack.plantLights.find((item) => (x - item.x) ** 2 + (y - item.y) ** 2 <= 1.5 ** 2);
@@ -116,7 +132,7 @@ export function plantLightsAt(x, y) {
 
 // Los centros de la cuadra y los objetos se redondean por separado al emitir el mapa.
 function activeMarkerNear(field, x, y) {
-  const now = Date.now();
+  const now = seasonNow();
   return packs.some((pack) => now >= pack.start && now < pack.end
     && pack[field].some(([lx, ly]) => (x - lx) ** 2 + (y - ly) ** 2 <= 1.5 ** 2));
 }
@@ -137,26 +153,47 @@ export function startSeasonUpdates() {
   try { packs = prepare(JSON.parse(localStorage.getItem(cacheKey) ?? localStorage.getItem(legacyKey))); } catch { /* no usable cache */ }
 
   let pending;
+  let timer;
   let stopped = false;
   async function refresh() {
     if (pending || stopped) return;
+    clearTimeout(timer);
     const controller = new AbortController();
     pending = controller;
-    const timeout = setTimeout(() => controller.abort(), 3500);
+    const timeout = setTimeout(() => controller.abort(), requestTimeoutMs);
+    let updated = false;
     try {
-      const response = await fetch(url, { signal: controller.signal, cache: "no-cache" });
+      const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
       if (!response.ok) return;
       const json = await response.text();
       if (json.length > 96_000 || stopped) return;
-      packs = prepare(JSON.parse(json));
+      const body = JSON.parse(json);
+      packs = prepare(body);
+      const time = Date.parse(body.serverTime);
+      if (Number.isFinite(time)) serverClock = { time, at: performance.now() };
+      updated = true;
       try { localStorage.setItem(cacheKey, json); } catch { /* private mode */ }
     } catch { /* expire the last good pack against its own schedule */ }
     finally {
       clearTimeout(timeout);
       pending = null;
+      // Reintenta antes al arrancar sin un catálogo vigente. Una respuesta vacía válida
+      // conserva la frecuencia normal, igual que un fallo con decoraciones ya cargadas.
+      if (!stopped) {
+        const now = seasonNow();
+        const hasActivePack = packs.some(({ start, end }) => now >= start && now < end);
+        let delay = updated || hasActivePack ? refreshMs : retryMs;
+        const scene = activeNativity(now);
+        if (serverClock && scene && !scene.infant && scene.revealAt !== null) {
+          // El reloj decide cuándo consultar otra vez. Solo la respuesta habilita el dibujo.
+          const remaining = scene.revealAt - now;
+          if (remaining > 0) delay = Math.min(delay, Math.ceil(remaining));
+          else if (remaining > -60_000) delay = Math.min(delay, updated ? 1000 : retryMs);
+        }
+        timer = setTimeout(refresh, delay);
+      }
     }
   }
-  const timer = setInterval(refresh, refreshMs);
   window.addEventListener("online", refresh);
   document.addEventListener("visibilitychange", onVisible);
   function onVisible() { if (!document.hidden) void refresh(); }
@@ -164,7 +201,7 @@ export function startSeasonUpdates() {
   return () => {
     stopped = true;
     pending?.abort();
-    clearInterval(timer);
+    clearTimeout(timer);
     window.removeEventListener("online", refresh);
     document.removeEventListener("visibilitychange", onVisible);
   };

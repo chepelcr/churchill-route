@@ -294,7 +294,7 @@ El recorrido empieza en la plaza sur abierta, con el árbol principal como punto
 | Lugar | Escena |
 | --- | --- |
 | Isla al norte de la diagonal de Calle 9 | Dos terrazas de madera con el perímetro recortado según el césped. Una rampa llega a la primera desde la diagonal. La escalera central iluminada y las dos rampas laterales llevan a la terraza superior. |
-| Interior del pesebre | María y José acompañan la cuna. La vaca y el burro están a ambos lados del cobertizo. La oveja queda junto a la entrada superior. El ángel de la guarda se eleva sobre la parte posterior del techo, con alas iluminadas. |
+| Interior del pesebre | María y José acompañan la cuna. La vaca y el burro están a ambos lados del cobertizo. La oveja queda junto a la entrada superior. El ángel de la guarda mide 3,5 m y flota bajo el techo, al fondo del cobertizo, con alas iluminadas. |
 | Terrazas | Melchor, Gaspar y Baltasar miran hacia la cuna con sus ofrendas. Miden entre 6,55 y 7,4 m. El personaje puede pasar entre las figuras, bordearlas y alzar la vista para verlas desde abajo. |
 | Esquinas de las islas | Catorce parlantes estacionales apuntan hacia los recorridos del parque. Cada ubicación del catálogo identifica el canal `radio-puerto-navidad` para conectar luego la programación musical. |
 

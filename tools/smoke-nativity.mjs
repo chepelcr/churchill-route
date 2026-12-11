@@ -8,9 +8,10 @@ const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] })
 const errors = [];
 const { figures, upper, lower } = NATIVITY;
 const crib = figures.find(({ role }) => role === "nino");
-for (const { u, v, angle } of figures.slice(0, 3)) {
+for (const role of ["melchor", "gaspar", "baltasar", "vaca", "burro", "oveja"]) {
+  const { u, v, angle } = figures.find((figure) => figure.role === role);
   const direction = Math.atan2(u - crib.u, crib.v - v);
-  assert.equal(angle, direction, "Los Reyes Magos miran hacia la cuna");
+  assert.equal(angle, direction, `${role} mira hacia la cuna`);
 }
 const deckProbes = [];
 for (const [u0, u1, v0, v1, height] of [[-12, 11, -13, -2, upper.height], [-12, 11, 4, 11, lower.height]]) {

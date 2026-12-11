@@ -18,19 +18,22 @@ const ramps = [
 const entry = { left: -2.7, right: 2.7, back: lower.front, front: 16.2, skew: -0.17, lip: 0.12 };
 const shelter = { postU: 4.5, postV: [-10.6, -6.25], eaves: 7.4, ridge: 9.45 };
 const crib = { role: "nino", u: 0, v: -8, h: 1.65, radius: 1.02, angle: 0 };
+const facingCrib = (figure) => ({ ...figure, angle: Math.atan2(figure.u - crib.u, crib.v - figure.v) });
 const figures = [
   ...[
     { role: "melchor", u: -5.35, v: 6.3, h: 6.55, radius: 1.2 },
     { role: "gaspar", u: 5.45, v: 6.22, h: 7.1, radius: 1.25 },
     { role: "baltasar", u: -4.55, v: -3.65, h: 7.4, radius: 1.25 },
-  ].map((king) => ({ ...king, angle: Math.atan2(king.u - crib.u, crib.v - king.v) })),
+  ].map(facingCrib),
   { role: "maria", u: -2.35, v: -8.8, h: 4.45, radius: 0.93, angle: -0.35 },
   { role: "jose", u: 2.35, v: -8.85, h: 5.85, radius: 1.05, angle: 0.32 },
   crib,
-  { role: "vaca", u: 6.5, v: -8.2, h: 3.25, radius: 1.57, angle: 0.65 },
-  { role: "burro", u: -6.8, v: -8.65, h: 3.3, radius: 1.45, angle: -0.58 },
-  { role: "oveja", u: 4.85, v: -4.1, h: 1.95, radius: 1.07, angle: -0.36 },
-  { role: "angel", u: 0, v: -9.48, h: 1.75, radius: 0, angle: 0, base: upper.height + shelter.eaves - 1.5 },
+  ...[
+    { role: "vaca", u: 6.5, v: -8.2, h: 3.25, radius: 1.57 },
+    { role: "burro", u: -6.8, v: -8.65, h: 3.3, radius: 1.45 },
+    { role: "oveja", u: 4.85, v: -4.1, h: 1.95, radius: 1.07 },
+  ].map(facingCrib),
+  { role: "angel", u: 0, v: -9.48, h: 2.45, radius: 0, angle: 0, base: upper.height + shelter.eaves - 2.14 },
 ];
 
 function edges(outline) {

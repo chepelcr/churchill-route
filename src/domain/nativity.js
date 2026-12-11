@@ -30,7 +30,7 @@ const figures = [
   { role: "vaca", u: 6.5, v: -8.2, h: 3.25, radius: 1.57, angle: 0.65 },
   { role: "burro", u: -6.8, v: -8.65, h: 3.3, radius: 1.45, angle: -0.58 },
   { role: "oveja", u: 4.85, v: -4.1, h: 1.95, radius: 1.07, angle: -0.36 },
-  { role: "angel", u: 0, v: -9.48, h: 3.5, radius: 0, angle: 0, base: upper.height + 2.5 },
+  { role: "angel", u: 0, v: -9.48, h: 1.75, radius: 0, angle: 0, base: upper.height + shelter.eaves - 1.5 },
 ];
 
 function edges(outline) {

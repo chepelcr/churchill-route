@@ -216,20 +216,27 @@ function wings(R, at, item) {
   }
 }
 
+const staffGrip = [0.181, 0.157, 0.59];
+
 function human(R, f, z0, item) {
   const at = figureSpace(f, z0), h = f.h, look = people[f.role];
   R.at(z0 + h * 0.45, () => {
     if (look.halo) wings(R, at, item);
     drapery(R, at, look);
+    if (look.staff) {
+      const [u, v] = staffGrip;
+      R.line([at(u, v, 0.01), at(u, v, 0.95), at(u, v + 0.074, 0.97),
+        at(u, v + 0.11, 0.929)], h * 0.022, GOLD);
+    }
     for (const side of [-1, 1]) {
       const shoulder = at(side * 0.114, 0, 0.702);
       const elbow = at(side * 0.13, 0.111, 0.556);
-      const hand = at(side * 0.046, 0.157, look.veil ? 0.666 : 0.577);
-      R.line([shoulder, elbow, hand], h * 0.068, look.robe[2]);
+      const holdsStaff = look.staff && side === 1;
+      const hand = holdsStaff ? at(...staffGrip) : at(side * 0.046, 0.157, look.veil ? 0.666 : 0.577);
+      const cuff = holdsStaff ? elbow.map((value, i) => along(value, hand[i], 0.54)) : hand;
+      R.line([shoulder, elbow, cuff], h * 0.068, look.robe[2]);
+      if (holdsStaff) R.line([cuff, hand], h * 0.037, look.skin);
       R.ball(hand, h * 0.034, look.skin, 10);
-    }
-    if (look.staff) {
-      R.line([at(0.132, 0.103, 0.01), at(0.132, 0.103, 0.95), at(0.132, 0.177, 0.97), at(0.132, 0.213, 0.929)], h * 0.022, GOLD);
     }
     if (look.gift) {
       const form = R.circle(at(0, 0.162, 0.636), [1, 0, 0], [0, 1, 0], h * 0.061, 12);

@@ -9,6 +9,7 @@
 // línea del techo cae sobre el techo pintado y no sobre su huella en el piso. Lo que no calza, se ve.
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
+import { onboard } from "./lib/onboarded.mjs";
 
 const [url, linesPath, out, xs, ys, zk] = process.argv.slice(2);
 const lines = JSON.parse(readFileSync(linesPath, "utf8"));
@@ -18,6 +19,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.25 });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => { localStorage.setItem("churchill_intro_seen_v1", "1"); localStorage.setItem("churchill_lang_v1", "es"); });
 await page.goto(`${url}${url.includes("?") ? "&" : "?"}editorPlay=1&x=${X}&y=${Y}`, { waitUntil: "load" });
 await page.waitForFunction(() => window.Game?.state && window.WORLD2D, null, { timeout: 90000 });

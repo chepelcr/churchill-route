@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
 
 const dev = process.argv[2] || "http://127.0.0.1:8752/";
 const production = process.argv[3];
@@ -12,6 +13,7 @@ page.on("console", event => {
     errors.push(event.text());
   }
 });
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => localStorage.setItem("churchill_intro_seen_v1", "1"));
 try {
   await page.goto(dev);

@@ -298,6 +298,8 @@ export function deliverOrder() {
   if (comboUp && state.combo > 1) sfx.play("combo", state.combo);
   pushFloat(c.customer.x, c.customer.y, 22,
             customerLine(c.customer, c.product).slice(0, 26), "#fff");
+  // …y te agradece POR TU NOMBRE (el de la bienvenida, `state.player`), encima de su frase.
+  if (state.player?.name) pushFloat(c.customer.x, c.customer.y, 44, t("float.thanks", { name: state.player.name }), "#ffe06b");
   // Per-business exposure: which named customer/district got this delivery
   // (the stat sponsored spots are sold on).
   analytics.track("delivery", {

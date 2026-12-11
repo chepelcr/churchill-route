@@ -236,7 +236,9 @@
       "settings",
       "supporters",
       "shop",
-      "railway"
+      "railway",
+      "profile",
+      "avatar"
     ],
     "COIN_TYPE": [
       "gold",

@@ -2472,6 +2472,13 @@ from), and `content.json`'s `ui` block (`theme` → CSS custom properties,
   the camera down the route and uses `W.tileResident(x, y)`: `surfaceAt` answers
   0 (**water**) for a tile that has not streamed in, so a naive sweep would pass
   on faith over every buoy it had not waited for.
+- **UNA HERRAMIENTA QUE CARGA EL JUEGO LLAMA `onboard(page)` ANTES DEL PRIMER `goto`**
+  (`tools/lib/onboarded.mjs`). Desde que el juego pide el nombre y arma el personaje, un
+  navegador limpio arranca en los mensajes del puerto y después en el perfil
+  (`src/game/profile.js`, `progression.json → onboarding`), y una herramienta que espera la
+  portada se queda ahí — se lee como «el juego no carga». `churchill_intro_seen_v1` solo
+  ya no alcanza. Las que entran con `?editorPlay=1` no pasan por la bienvenida, pero lo
+  llaman igual para que la regla sea una. `smoke-screens` NO lo llama: prueba la bienvenida.
 - Changelogs live in `docs/changelog/`, one file per release date, named
   `YYYY-MM-DD.md` (nothing else) — Spanish, ready-to-post copy up top and a
   `## 🧾 Changelog` section below it.

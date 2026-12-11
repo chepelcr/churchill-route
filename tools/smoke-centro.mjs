@@ -14,6 +14,7 @@
 // juego cargó (`WORLD2D.CENTRO`), nunca a un píxel escrito a mano.
 import { chromium } from "playwright";
 import { readFileSync } from "node:fs";
+import { onboard } from "./lib/onboarded.mjs";
 
 const url = process.argv[2] || "http://localhost:8799/";
 const SURFACE = JSON.parse(readFileSync("src/assets/vocabulary.generated.json", "utf8")).surface.byName;
@@ -22,6 +23,7 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => {
   localStorage.setItem("churchill_intro_seen_v1", "1");
   localStorage.setItem("churchill_lang_v1", "es");

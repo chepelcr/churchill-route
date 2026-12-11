@@ -10,3 +10,4 @@ export {
   DEFAULT_AVATAR, avatarKey, catalog, item, normalizeAvatar, pieceColor, poseFor, validateAvatar,
 } from "./tsuru/schema.js";
 export { randomAvatar, seedOf } from "./random.js";
+export { Raster } from "./tsuru/raster.js";

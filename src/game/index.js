@@ -128,6 +128,10 @@ export const Game = {
   toggleParkWalk, orbitParkWalk, zoomParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
   // con la oferta a la vista, Three.js se va cargando (salvo con 2D en todo el mapa): el toque no espera la descarga
   prefetchParkWalk: prefetchParkPerspective,
+  // EL JUGADOR (`profile.js`): la UI lo pone al arrancar y al editar, el sim lo lee de `state.player`
+  setPlayer: (player) => {
+    state.player = player ? { name: player.name || "", avatar: player.avatar } : null;
+  },
   pause: () => { state.paused = !state.paused; },
   quit: () => { resetParkWalk(); state.running = false; state.over = false; state.won = false; },
   resetProgress: () => {

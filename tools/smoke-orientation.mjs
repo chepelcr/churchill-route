@@ -1,6 +1,7 @@
 // Run against the production preview: node tools/smoke-orientation.mjs [url]
 import assert from "node:assert/strict";
 import { chromium, devices } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
 
 const url = process.argv[2] || "http://localhost:8799/";
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM;
@@ -19,6 +20,8 @@ async function openMobileBrowser({ device, app = "", seenIntro = false, denyClip
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // «ya vio la intro» hoy quiere decir también que ya pasó por la bienvenida (nombre y personaje)
+  if (seenIntro) await onboard(page);
   await page.addInitScript(({ seenIntro, denyClipboard }) => {
     const matchMedia = window.matchMedia.bind(window);
     // Emulate an embedded browser whose media query never sees the rotation.
@@ -91,6 +94,10 @@ try {
       await instagram.page.locator(".intro-slide.leave").waitFor({ state: "hidden" });
     }
   }
+  // LA BIENVENIDA: después de los mensajes del puerto, el nombre y el personaje, y recién ahí el tutorial
+  await instagram.page.locator("body[data-game-screen='profile'] .profile-name-input").fill("Ana");
+  await instagram.page.locator("body[data-game-screen='profile'] .profile-main .btn.gold").tap();
+  await instagram.page.locator("body[data-game-screen='avatar'] .avatar-foot .btn.gold").tap();
   await instagram.page.locator("body[data-game-screen='tutbrief'] .btn-row > .btn.gold").tap();
   await instagram.page.locator("body[data-game-screen='playing'] .touch-controls .pedal").waitFor({ state: "visible" });
   await instagram.page.setViewportSize(portrait);

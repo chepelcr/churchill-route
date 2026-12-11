@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
 
 const base = new URL("?render=2d", process.argv[2] || "http://localhost:8799/").href;
 const shots = process.argv[3];
@@ -18,6 +19,7 @@ async function enterPark(mobile) {
   const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block" });
   const page = await context.newPage();
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
   await page.addInitScript(() => {
     localStorage.setItem("churchill_intro_seen_v1", "1");
     localStorage.setItem("churchill_lang_v1", "es");

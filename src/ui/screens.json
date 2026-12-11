@@ -539,11 +539,17 @@
       "name": "Portada",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_head": "The tools row (shop, supporters, settings, mute) is NOT a slot: it is the card's chrome, it is present on every render, and nothing about it is a per-screen decision. A registry that listed it would be describing the frame as if it were content.",
+      "_head": "The tools row (shop, supporters, mute, and the avatar circle at its right end) is NOT a slot: it is the card's chrome, it is present on every render, and nothing about it is a per-screen decision. A registry that listed it would be describing the frame as if it were content. Settings is no longer in it: it lives on the profile the circle opens.",
       "slots": [
         {
           "id": "wordmark",
           "region": "main"
+        },
+        {
+          "id": "greeting",
+          "region": "main",
+          "when": "hasName",
+          "note": "«¡Pura vida, {nombre}!»: el nombre de la bienvenida (src/game/profile.js)"
         },
         {
           "id": "iosHint",
@@ -650,7 +656,101 @@
           "when": "results"
         }
       ]
+    },
+    "profile": {
+      "name": "Tu perfil",
+      "accent": "gold",
+      "background": "editorScreenBg",
+      "_why": "TU PERSONAJE ES EL BOTÓN DE EDITARLO: con mouse, pasar por encima muestra el lápiz y el clic abre el editor; con el dedo, el primer toque muestra el botón tres segundos y el segundo lo abre. La BARRA sí son bloques —cuáles acciones se ofrecen es una decisión de esta pantalla— y su orden es el del DOM, de izquierda a derecha: ajustes, editar, sesión (o sea, leída de derecha a izquierda: sesión, editar, ajustes). En la bienvenida (`firstTime`) no hay barra ni vuelta: se pide el nombre y se sigue.",
+      "slots": [
+        {
+          "id": "settings",
+          "region": "nav",
+          "when": "returning",
+          "note": "Ajustes vive aquí desde que salió de la portada; al cerrarlo se vuelve al perfil"
+        },
+        {
+          "id": "edit",
+          "region": "nav",
+          "when": "returning",
+          "note": "edita el nombre ahí mismo, con Guardar o Cancelar"
+        },
+        {
+          "id": "session",
+          "region": "nav",
+          "when": "accountsEnabled",
+          "note": "iniciar o cerrar sesión: espera a las cuentas (LRC-R26-02, `services.json → accounts.enabled`)"
+        },
+        {
+          "id": "avatar",
+          "region": "avatar"
+        },
+        {
+          "id": "ask",
+          "region": "main",
+          "when": "firstTime"
+        },
+        {
+          "id": "name",
+          "region": "main"
+        },
+        {
+          "id": "hint",
+          "region": "main",
+          "when": "showHint"
+        },
+        {
+          "id": "storage",
+          "region": "main",
+          "when": "storageFailed",
+          "note": "el aparato no deja guardar: el nombre dura la sesión, y se dice una vez"
+        },
+        {
+          "id": "saveName",
+          "region": "actions",
+          "when": "editingName"
+        },
+        {
+          "id": "next",
+          "region": "actions",
+          "when": "firstTime"
+        }
+      ]
+    },
+    "avatar": {
+      "name": "Tu personaje",
+      "accent": "gold",
+      "background": "editorScreenBg",
+      "_why": "DOS COLUMNAS Y NINGÚN DESPLAZAMIENTO DE PÁGINA: el personaje a la izquierda (girarlo, verlo caminar, otro al azar) y a la derecha la barra de categorías con las opciones de la elegida debajo. Lo que no cabe se desplaza DENTRO de su cuadrícula. La lógica es la de Tsuru Account (`src/avatar/`), la disposición es del juego.",
+      "slots": [
+        {
+          "id": "stage",
+          "region": "left"
+        },
+        {
+          "id": "turn",
+          "region": "left",
+          "note": "girar, caminar y otro al azar"
+        },
+        {
+          "id": "tabs",
+          "region": "right"
+        },
+        {
+          "id": "options",
+          "region": "right"
+        },
+        {
+          "id": "reset",
+          "region": "actions",
+          "note": "vuelve a como estaba al abrir el editor"
+        },
+        {
+          "id": "done",
+          "region": "actions"
+        }
+      ]
     }
   },
-  "_partial": "LAS DIECISÉIS ESTÁN. `over` y `title` fueron las dos primeras, `realmpick` y `passage` nacieron aquí, y las doce restantes se migraron el 2026-08-28. Lo que NO entró está decidido y no pendiente: el agua del arranque, la fila de herramientas de la portada, las flechas de la carrusela, las pestañas de la tienda y el paso de diapositiva del intro son el MARCO — están en todos los renders de su pantalla y no hay ninguna decisión por pantalla en ellos. Un registro que los listara estaría describiendo el marco como si fuera contenido, y ésa es la misma línea que impide que esto se vuelva un lenguaje de maquetado."
+  "_partial": "LAS DIECINUEVE ESTÁN (el perfil y el editor del personaje nacieron con los avatares de Tsuru, el 2026-12-11). `over` y `title` fueron las dos primeras, `realmpick` y `passage` nacieron aquí, y las doce restantes se migraron el 2026-08-28. Lo que NO entró está decidido y no pendiente: el agua del arranque, la fila de herramientas de la portada, las flechas de la carrusela, las pestañas de la tienda y el paso de diapositiva del intro son el MARCO — están en todos los renders de su pantalla y no hay ninguna decisión por pantalla en ellos. Un registro que los listara estaría describiendo el marco como si fuera contenido, y ésa es la misma línea que impide que esto se vuelva un lenguaje de maquetado."
 }

@@ -1,4 +1,4 @@
-// LAS DIECISÉIS PANTALLAS, RECORRIDAS DE VERDAD.
+// LAS DIECINUEVE PANTALLAS, RECORRIDAS DE VERDAD.
 //
 // POR QUÉ EXISTE. `tests/test_screens.py` prueba que los ids del registro y los
 // componentes de cada pantalla coinciden, que ningún `when` está sin proveer y
@@ -72,38 +72,122 @@ await seen(".boot-boat svg", 1, "boot.bar (ferry)");
 await seen(".boot-loading", 1, "boot.loading");
 report.push("boot");
 
-// ---- intro (primera corrida: el perfil de playwright siempre lo es) --------
+// ---- intro → la bienvenida (el perfil de playwright siempre es nuevo) ------
+// LA BIENVENIDA ES PARA TODOS: sin perfil guardado, los mensajes del puerto, y
+// después el nombre y el personaje. Una partida nueva termina en el tutorial.
+const screen = () => page.evaluate(() => document.body.dataset.gameScreen);
 await page.waitForTimeout(3600);
-if (await count(".intro-page")) {
-  await seen(".intro-text", 1, "intro.text");
-  await seen(".intro-dots .dot", 3, "intro.dots");
-  await click(".intro-page .btn.gold");
-  await page.waitForTimeout(400);
-  await click(".intro-page .btn.gold");
-  await page.waitForTimeout(400);
-  await seen(".intro-support", 1, "intro.support (sólo en la última)");
-  report.push("intro");
-}
+await seen(".intro-page", 1, "intro (un perfil nuevo ve los mensajes del puerto)");
+await seen(".intro-text", 1, "intro.text");
+await seen(".intro-dots .dot", 3, "intro.dots");
+await click(".intro-page .btn.gold");
+await page.waitForTimeout(400);
+await click(".intro-page .btn.gold");
+await page.waitForTimeout(400);
+await seen(".intro-support", 1, "intro.support (sólo en la última)");
+report.push("intro");
+await click(".intro-page .btn.gold");                       // la última: a la bienvenida
+if (await screen() !== "profile") fail(`la intro no lleva al perfil sino a «${await screen()}»`);
+await seen(".profile-name-input", 1, "profile (bienvenida): el nombre");
+if (await count(".profile-page .page-head .btn.secondary")) fail("profile (bienvenida): no hay vuelta atrás");
+if (await count(".profile-nav")) fail("profile (bienvenida): la barra no va en la bienvenida");
+if (!(await page.locator(".profile-main .btn.gold").isDisabled())) fail("profile (bienvenida): se puede seguir sin nombre");
+await page.locator(".profile-name-input").fill("  Ñandú  😀 ");
+const typed = await page.locator(".profile-name-input").inputValue();
+if (typed !== "Ñandú ") fail(`profile: el nombre no se limpia al escribir (${JSON.stringify(typed)})`);
+await click(".profile-main .btn.gold");
+if (await screen() !== "avatar") fail("profile (bienvenida): «Siguiente» no abre el editor");
+report.push("profile (bienvenida)");
 
-// ---- llegar a la portada --------------------------------------------------
-await page.evaluate(() => { try { localStorage.setItem("churchill_intro_seen_v1", "1"); } catch {} });
+// ---- el editor del personaje ------------------------------------------------
+await seen(".avatar-tab", 9, "avatar.tabs: las nueve categorías");
+await seen(".avatar-editor-stage canvas", 1, "avatar.stage");
+const stagePixels = () => page.locator(".avatar-editor-stage canvas").evaluate((c) => c.toDataURL());
+const look0 = await stagePixels();
+await click(".avatar-stage-tools .tool-pill", 3);          // el dado
+if (await stagePixels() === look0) fail("avatar: «Otro al azar» no cambió el personaje");
+// NINGUNA CATEGORÍA DESBORDA LA PÁGINA en un teléfono acostado: lo que no cabe se desplaza en su cuadrícula.
+await page.setViewportSize({ width: 844, height: 390 });
+await page.waitForTimeout(300);
+for (let i = 0; i < 9; i++) {
+  await page.locator(".avatar-tab").nth(i).click();
+  await page.waitForTimeout(250);
+  const fits = await page.evaluate(() => {
+    const panel = document.querySelector(".avatar-panel").getBoundingClientRect();
+    const foot = document.querySelector(".avatar-foot").getBoundingClientRect();
+    return document.scrollingElement.scrollHeight <= innerHeight + 1
+      && panel.bottom <= foot.top + 1 && foot.bottom <= innerHeight + 1;
+  });
+  if (!fits) fail(`avatar: la categoría ${i + 1} desborda la página a 844×390`);
+}
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.waitForTimeout(300);
+await click(".avatar-foot .btn.gold");                      // ¡Listo!
+if (await screen() !== "tutbrief") fail(`avatar: una partida nueva sigue al tutorial, y fue a «${await screen()}»`);
+const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("churchill_player_v1") || "null"));
+if (!saved || saved.name !== "Ñandú" || !(saved.onboarding >= 2)) {
+  fail(`avatar: la bienvenida no quedó guardada (${JSON.stringify(saved && { name: saved.name, onboarding: saved.onboarding })})`);
+}
+report.push("avatar");
+
+// ---- llegar a la portada ----------------------------------------------------
 await page.goto(url, { waitUntil: "load" });
 await page.waitForTimeout(6200);
 await seen(".title-page", 1, "title");
 await seen(".modes .mode", 3, "title.modes");
 await seen(".title-tools .tool-pill", 4, "title (la fila de herramientas es el marco)");
+await seen(".title-greeting", 1, "title.greeting (tu nombre)");
+await seen(".title-tools .avatar-pill canvas", 1, "title: el círculo con tu cara");
+if (await count(".more-items .tool-pill") !== 2) {
+  fail("title: el menú ☰ queda con agradecimientos y sonido — el engranaje se fue al perfil");
+}
 report.push("title");
 
-// ---- settings / supporters / shop ----------------------------------------
+// ---- tu perfil, Ajustes y el editor ------------------------------------------
+await click(".title-tools .avatar-pill");
+if (await screen() !== "profile") fail("title: el círculo no abre el perfil");
+// LA BARRA, en el DOM de izquierda a derecha: ajustes y editar. La de sesión espera a las cuentas.
+const navButtons = await count(".profile-nav .tool-pill");
+if (navButtons !== 2) fail(`profile: la barra tiene ${navButtons} botones y sin cuentas son 2 (ajustes, editar)`);
+await click(".profile-nav .tool-pill", 1);                   // editar el nombre
+await seen(".profile-name-input", 1, "profile.edit: el nombre se edita ahí mismo");
+await click(".profile-name-actions .btn.secondary");         // cancelar
+await click(".profile-nav .tool-pill", 0);                   // ajustes
+if (await screen() !== "settings") fail("profile: el engranaje no abre Ajustes");
+await seen(".set-group", 3, "settings (los tres grupos son regiones)");
+await seen(".set-row", 10, "settings: las diez filas");
+report.push("settings");
+await click(".page-head .btn.secondary");
+if (await screen() !== "profile") fail("settings: al salir no volvió al perfil");
+// con el dedo: el primer toque muestra el botón, el segundo abre el editor; solo, se esconde a los 3 s
+const avatarButton = page.locator(".profile-avatar");
+const armed = () => avatarButton.evaluate((b) => b.classList.contains("armed"));
+const tap = async () => {
+  await avatarButton.dispatchEvent("pointerdown", { pointerType: "touch" });
+  await avatarButton.dispatchEvent("click");
+};
+await tap();
+await page.waitForTimeout(200);
+if (!(await armed())) fail("profile: el primer toque no muestra el botón de editar");
+if (await screen() !== "profile") fail("profile: el primer toque ya abrió el editor");
+await page.waitForTimeout(3300);
+if (await armed()) fail("profile: el botón de editar no se escondió a los 3 s");
+await tap();
+await page.waitForTimeout(150);
+await tap();
+await page.waitForTimeout(520);
+if (await screen() !== "avatar") fail("profile: el segundo toque no abrió el editor");
+await click(".avatar-page .page-head .btn.secondary");
+await avatarButton.click();                                  // con mouse, directo
+await page.waitForTimeout(520);
+if (await screen() !== "avatar") fail("profile: con mouse el clic no abre el editor");
+await click(".avatar-page .page-head .btn.secondary");
+report.push("profile");
+await click(".profile-page .page-head .btn.secondary");
+if (await screen() !== "title") fail("profile: «Volver» no lleva a la portada");
+
+// ---- supporters / shop --------------------------------------------------------
 await page.locator(".more-items .tool-pill").last().click();        // mute
-await page.locator(".more-items .tool-pill").nth(1).click();        // gear
-await page.waitForTimeout(600);
-if (await count(".set-row")) {
-  await seen(".set-group", 3, "settings (los tres grupos son regiones)");
-  await seen(".set-row", 10, "settings: las diez filas");
-  report.push("settings");
-  await click(".page-head .btn.secondary");
-}
 await page.locator(".more-items .tool-pill").first().click();      // heart
 await page.waitForTimeout(600);
 if (await count(".page-card")) {

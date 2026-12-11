@@ -1,6 +1,8 @@
+import { onboard } from "./lib/onboarded.mjs";
 let chromium; try{({chromium}=await import("playwright"))}catch{process.exit(0)}
 const b=await chromium.launch().catch(()=>null); if(!b)process.exit(0);
 const page=await b.newPage({viewport:{width:1280,height:720}});
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(()=>{try{
   localStorage.setItem("churchill_intro_seen_v1","1");
   // EVERYTHING cleared, so the ordinary ladder lock cannot hide an MVP "soon"

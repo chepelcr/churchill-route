@@ -38,6 +38,16 @@ const P = {
   // La lancha del estero, de perfil: casco, cabina y el bigote de la estela.
   // Dibujada con el mismo trazo que `car` porque las dos son la misma pregunta
   // en la pantalla del realm — por cuál de las dos Puntarenas agarra.
+  // EL PERFIL Y EL EDITOR DEL PERSONAJE: editar, entrar y salir de la cuenta, el dado del «otro al
+  // azar», girar al personaje, verlo caminar y volver a como estaba.
+  edit:    <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20l1.1-4.6L15.6 4.9a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.6 18.9 4 20z" /><path d="M13.6 6.9l3.5 3.5" /></g>,
+  login:   <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M3 12h11M10 8l4 4-4 4" /></g>,
+  logout:  <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" /><path d="M10 12h11M17 8l4 4-4 4" /></g>,
+  dice:    <g><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" strokeWidth="2" /><g fill="currentColor"><circle cx="8.5" cy="8.5" r="1.5" /><circle cx="15.5" cy="8.5" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="8.5" cy="15.5" r="1.5" /><circle cx="15.5" cy="15.5" r="1.5" /></g></g>,
+  turnL:   <path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />,
+  turnR:   <path d="M9.5 5.5L16 12l-6.5 6.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />,
+  steps:   <g fill="currentColor"><ellipse cx="8.2" cy="7.4" rx="2.5" ry="3.5" /><circle cx="8.2" cy="12.6" r="1.4" /><ellipse cx="15.8" cy="12.4" rx="2.5" ry="3.5" /><circle cx="15.8" cy="17.6" r="1.4" /></g>,
+  reset:   <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" /><path d="M4 4.5v4.7h4.7" /></g>,
   boat:    <g fill="currentColor"><path d="M3.5 13.5h17l-2.2 4.2a2 2 0 0 1-1.8 1.1H7.5a2 2 0 0 1-1.8-1.1L3.5 13.5z" /><path d="M7.5 12V8.2a1 1 0 0 1 1-1h4.2a1 1 0 0 1 .84.46L15.6 12H7.5z" /><path d="M2 20.8c1.6 0 1.6 1 3.2 1s1.6-1 3.2-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.2 1 1.6-1 3.2-1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.65" /></g>,
 };
 

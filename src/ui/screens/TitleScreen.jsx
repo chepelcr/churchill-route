@@ -9,6 +9,7 @@ import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import BrandTitle from "../BrandTitle.jsx";
+import { AvatarHead } from "../avatar/PixelAvatar.jsx";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 
 // Hide the APK download in the native app (only offer it on the web).
@@ -26,7 +27,7 @@ const MODE_IDS = [
   { id: "pacific-railway", swatch: "var(--mint)" },
 ];
 
-export default function TitleScreen({ editorConfig, onPickMode, onRailway, onSettings, onSupporters, onShop }) {
+export default function TitleScreen({ editorConfig, player, onPickMode, onRailway, onProfile, onSupporters, onShop }) {
   const t = useT();
   const [muted, setMuted] = useState(sfx.muted);
   const [info, setInfo] = useState(false);
@@ -76,6 +77,7 @@ export default function TitleScreen({ editorConfig, onPickMode, onRailway, onSet
       <BrandTitle className="menu-title brand-title--plain" title={editorConfig?.title || t("title.main")} />
       <div className="title-sub">{editorConfig?.subtitle || t("title.sub")}</div>
     </>,
+    greeting: () => <div className="title-greeting">{t("title.greeting", { name: player?.name })}</div>,
     iosHint: () => (
       <div className="ios-hint">
         <span><Icon name="phone" size={14} /> {t("ios.hint")}</span>
@@ -119,6 +121,7 @@ export default function TitleScreen({ editorConfig, onPickMode, onRailway, onSet
   // Negations and compounds are KEYS, never expressions — `Slots` cannot parse
   // one, deliberately.
   const ctx = {
+    hasName: !!player?.name,
     showIosHint: !!iosHint,
     canDownloadApk: !IS_NATIVE,
     hasKeyboard: true,
@@ -150,12 +153,17 @@ export default function TitleScreen({ editorConfig, onPickMode, onRailway, onSet
                 <div className="more-items" id="title-more-items">
                   <button className="tool-pill" onClick={() => { sfx.play("menu_move"); setMore(false); onSupporters(); }}
                     aria-label={t("sup.title")}><Icon name="heart" /><span className="more-label">{t("sup.title")}</span></button>
-                  <button className="tool-pill" onClick={() => { sfx.play("menu_move"); setMore(false); onSettings(); }}
-                    aria-label={t("settings.title")}><Icon name="gear" /><span className="more-label">{t("settings.title")}</span></button>
                   <button className="tool-pill" onClick={() => setMuted(sfx.toggleMuted())}
                     aria-label={t("settings.muted")} aria-pressed={muted}><Icon name={muted ? "mute" : "sound"} /><span className="more-label">{t("settings.muted")}</span></button>
                 </div>
               </div>
+              {/* TU CÍRCULO, a la derecha de todo: tu cara abre tu perfil, y Ajustes vive ahí. */}
+              {player?.avatar && (
+                <button className="tool-pill avatar-pill" onClick={() => { sfx.play("menu_select"); onProfile(); }}
+                  aria-label={t("profile.title")} title={t("profile.title")}>
+                  <AvatarHead profile={player.avatar} size={34} />
+                </button>
+              )}
         </div>
       </div>
       <div className="page-body">

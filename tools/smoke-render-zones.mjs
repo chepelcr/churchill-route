@@ -1,6 +1,7 @@
 // Recorre los límites del modo automático y los ajustes en el juego compilado.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
 
 const base = process.argv[2] || "http://localhost:8799/";
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
@@ -12,6 +13,7 @@ async function newGame() {
   page.on("console", (message) => {
     if (message.type() === "error" && /THREE\.WebGLProgram/.test(message.text())) errors.push(message.text());
   });
+  await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
   await page.addInitScript(() => {
     localStorage.setItem("churchill_intro_seen_v1", "1");
     localStorage.setItem("churchill_lang_v1", "en");

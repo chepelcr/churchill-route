@@ -13,6 +13,7 @@
 // de su calle — la cicatriz de este repo es un smoke que siguió pasando sobre un sitio que ya no existía.
 //
 // Playwright NO es dependencia del juego: si no está, esto sale 0 con una nota.
+import { onboard } from "./lib/onboarded.mjs";
 const url = process.argv[2] || "http://localhost:8799/";
 let chromium;
 try { ({ chromium } = await import("playwright")); }
@@ -25,6 +26,7 @@ page.on("pageerror", (e) => errors.push((e.stack || e.message).split("\n").slice
 let bad = 0;
 const fail = (m) => { console.log("[gate] FAIL — " + m); bad++; };
 
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => {
   localStorage.setItem("churchill_intro_seen_v1", "1");
   localStorage.setItem("churchill_lang_v1", "es");

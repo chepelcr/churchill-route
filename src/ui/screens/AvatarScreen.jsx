@@ -1,0 +1,289 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../../i18n/index.js";
+import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
+import { sfx } from "../../game/audio.js";
+import { ONBOARDING_VERSION, currentPlayer, freshAvatar, savePlayer } from "../../game/profile.js";
+import { HEAD_ROWS, catalog, composeAvatar, cropSprite, normalizeAvatar, pieceColor } from "../../avatar/index.js";
+import Icon from "../Icon.jsx";
+import Slots from "../Slots.jsx";
+import { AvatarStage, DIRECTIONS, Thumb, useMedia } from "../avatar/PixelAvatar.jsx";
+
+// EL EDITOR DEL PERSONAJE — la lógica es la de Tsuru Account (vestido o arriba y
+// abajo, un accesorio por zona, miniaturas con TUS colores) y la disposición es
+// del juego, que es sólo horizontal: el personaje a la izquierda; a la derecha,
+// arriba la barra de categorías y abajo las opciones de la elegida. La página no
+// se desplaza nunca: si una categoría no cabe, se desplaza sólo su cuadrícula.
+
+const CATEGORIES = ["body", "hair", "top", "bottom", "dress", "shoes", "bag", "accessories", "wheelchair"];
+
+const crop = (sprite, headOnly) => {
+  if (!headOnly) return cropSprite(sprite);
+  const cells = sprite.cells.slice(0, HEAD_ROWS);
+  return cropSprite({ ...sprite, cells, height: cells.length });
+};
+/** Una miniatura: sólo la capa de la pieza, sobre tu propia piel y tus colores (como Tsuru). */
+const thumbOf = (profile, layers, { direction = "front", headOnly = false } = {}) =>
+  crop(composeAvatar(profile, { layers, direction }), headOnly);
+
+/** La pieza que se elige: con su color si ya era la misma, si no con el del catálogo. */
+const piece = (slot, id, current) => {
+  const entry = catalog.slots[slot].find((i) => i.id === id);
+  if (entry?.tint === false) return { id };
+  return { id, color: (current?.id === id && current.color) || entry?.color };
+};
+const groupOf = (id) => catalog.slots.accessory.find((a) => a.id === id)?.group;
+
+export default function AvatarScreen({ firstTime = false, onBack, onDone }) {
+  const t = useT();
+  const player = useRef(currentPlayer()).current;
+  const initial = useRef(player.avatar).current;
+  const [value, setValue] = useState(initial);
+  const [category, setCategory] = useState("body");
+  const [direction, setDirection] = useState("front");
+  const [walking, setWalking] = useState(false);
+  const [focusAcc, setFocusAcc] = useState(null);
+  // LAS PESTAÑAS SE DESPLAZAN cuando no caben (en un teléfono no caben las nueve): un borde que se
+  // desvanece dice de qué lado hay más, y la elegida se trae a la vista.
+  const tabsRef = useRef(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  const measureTabs = () => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+  };
+  useEffect(() => {
+    tabsRef.current?.querySelector(".avatar-tab.on")?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    measureTabs();
+  }, [category]);
+  useEffect(() => {
+    window.addEventListener("resize", measureTabs);
+    return () => window.removeEventListener("resize", measureTabs);
+  }, []);
+  const set = (patch) => setValue((v) => normalizeAvatar({ ...v, ...patch }));
+  // con alto de sobra (una computadora, una tableta) las miniaturas crecen; en un teléfono acostado no hay
+  const roomy = useMedia("(min-height: 560px)");
+  const art = (sprite) => <Thumb sprite={sprite} box={roomy ? 70 : 44} />;
+  const label = (slot, id) => t(`avatar.item.${slot}.${id}`);
+
+  const turn = (step) => {
+    sfx.play("menu_move");
+    setDirection((d) => DIRECTIONS[(DIRECTIONS.indexOf(d) + step + DIRECTIONS.length) % DIRECTIONS.length]);
+  };
+  const shuffle = () => { sfx.play("menu_select"); setValue(freshAvatar()); setFocusAcc(null); };
+  const reset = () => { sfx.play("menu_move"); setValue(initial); setFocusAcc(null); };
+  const done = () => {
+    sfx.play("perfect");
+    const saved = { ...currentPlayer(), avatar: value };
+    if (firstTime) saved.onboarding = ONBOARDING_VERSION;
+    savePlayer(saved);
+    onDone(saved);
+  };
+
+  // Las miniaturas se rehacen con cada cambio: muestran el resultado con TU piel y TUS colores.
+  const thumbs = useMemo(() => {
+    const base = { ...value, accessories: [], bag: null };
+    const noChair = { ...value.wheelchair, enabled: false };
+    const headLayers = ["body", "face", "hair", "facial_hair"];
+    return {
+      facial: catalog.slots.facial_hair.map((f) => thumbOf({ ...base, facial_hair: f.id }, headLayers, { headOnly: true })),
+      hair: catalog.slots.hair.map((h) => thumbOf({ ...base, hair: { ...value.hair, style: h.id } }, headLayers, { headOnly: true })),
+      top: catalog.slots.top.map((p) => thumbOf({ ...base, dress: null, top: piece("top", p.id, value.top),
+        bottom: value.bottom ?? piece("bottom", "jeans") }, ["top"])),
+      bottom: catalog.slots.bottom.map((p) => thumbOf({ ...base, dress: null, top: value.top ?? piece("top", "tee"),
+        bottom: piece("bottom", p.id, value.bottom), wheelchair: noChair }, ["bottom"])),
+      dress: catalog.slots.dress.map((p) => thumbOf({ ...base, top: null, bottom: null,
+        dress: piece("dress", p.id, value.dress), wheelchair: noChair }, ["dress"])),
+      shoes: catalog.slots.shoes.map((p) => thumbOf({ ...value, shoes: piece("shoes", p.id, value.shoes), wheelchair: noChair }, ["shoes"])),
+      bag: catalog.slots.bag.map((p) => thumbOf({ ...base, bag: piece("bag", p.id, value.bag), wheelchair: noChair }, ["bag"],
+        { direction: p.id === "backpack" ? "back" : "front" })),
+      accessory: catalog.slots.accessory.map((a) => thumbOf({ ...base,
+        accessories: [value.accessories.find((x) => x.id === a.id) ?? piece("accessory", a.id)] }, ["accessories"])),
+      chair: catalog.slots.wheelchair.map((w) => thumbOf({ ...base, wheelchair: { enabled: true, model: w.id, color: value.wheelchair.color } },
+        ["wheelchair"], { direction: "right" })),
+    };
+  }, [value]);
+
+  const tile = (key, checked, text, onSelect, art, multiple = false) => (
+    <button key={key} type="button" role={multiple ? "checkbox" : "radio"} aria-checked={checked}
+      aria-label={text} title={text} className={"avatar-tile" + (checked ? " on" : "")}
+      onClick={() => { sfx.play("menu_move"); onSelect(); }}>{art}</button>
+  );
+  const none = (key, checked, text, onSelect) => tile(key, checked, text, onSelect,
+    <span className="avatar-none" aria-hidden="true">∅</span>);
+  const swatches = (key, colors, current, onPick) => (
+    <div key={key} className="avatar-swatches" role="radiogroup" aria-label={t("avatar.color")}>
+      {colors.map((hex, i) => (
+        <button key={hex} type="button" role="radio" aria-checked={current === hex}
+          aria-label={t("avatar.colorN", { n: i + 1 })} title={t("avatar.colorN", { n: i + 1 })}
+          className={"avatar-swatch" + (current === hex ? " on" : "")} style={{ background: hex }}
+          onClick={() => { sfx.play("menu_move"); onPick(hex); }} />
+      ))}
+    </div>
+  );
+  const heading = (key, text, chosen) => (
+    <div key={key} className="avatar-group">{text}{chosen ? <span className="avatar-chosen"> · {chosen}</span> : null}</div>
+  );
+  const slider = (name) => {
+    const { min, max } = catalog.proportions[name];
+    return (
+      <label key={name} className="avatar-slider">
+        <span className="avatar-group">{t(`avatar.${name}`)} · <span className="avatar-chosen">{t(`avatar.${name}.${value[name]}`)}</span></span>
+        <input type="range" min={min} max={max} step="1" value={value[name]}
+          onChange={(e) => set({ [name]: Number(e.target.value) })} aria-label={t(`avatar.${name}`)} />
+      </label>
+    );
+  };
+
+  const tiles = (key, children) => <div key={key} className="avatar-tiles" role="radiogroup">{children}</div>;
+  const accIds = value.accessories.map((a) => a.id);
+  const toggleAccessory = (id) => {
+    if (accIds.includes(id)) {
+      set({ accessories: value.accessories.filter((a) => a.id !== id) });
+      if (focusAcc === id) setFocusAcc(null);
+      return;
+    }
+    const kept = value.accessories.filter((a) => groupOf(a.id) !== groupOf(id));
+    if (kept.length >= catalog.limits.accessories) return;
+    set({ accessories: [...kept, piece("accessory", id)] });
+    setFocusAcc(id);
+  };
+  const focused = value.accessories.find((a) => a.id === focusAcc
+    && catalog.slots.accessory.find((i) => i.id === a.id)?.tint !== false);
+
+  const PANELS = {
+    body: () => [
+      heading("skin.h", t("avatar.skin")),
+      swatches("skin", catalog.skin_tones, value.skin, (skin) => set({ skin })),
+      <div key="sliders" className="avatar-sliders">{slider("height")}{slider("weight")}</div>,
+      heading("facial.h", t("avatar.facial"), label("facial_hair", value.facial_hair)),
+      tiles("body.tiles", catalog.slots.facial_hair.map((f, i) => tile(f.id, value.facial_hair === f.id, label("facial_hair", f.id),
+        () => set({ facial_hair: f.id }), art(thumbs.facial[i])))),
+    ],
+    hair: () => [
+      heading("hair.h", t("avatar.hairStyle"), label("hair", value.hair.style)),
+      tiles("hair.tiles", catalog.slots.hair.map((h, i) => tile(h.id, value.hair.style === h.id, label("hair", h.id),
+        () => set({ hair: { ...value.hair, style: h.id } }), art(thumbs.hair[i])))),
+      heading("hairc.h", t("avatar.hairColor")),
+      swatches("hairc", catalog.hair_colors, value.hair.color, (color) => set({ hair: { ...value.hair, color } })),
+    ],
+    top: () => [
+      heading("top.h", t("avatar.tab.top"), !value.dress && value.top ? label("top", value.top.id) : null),
+      tiles("top.tiles", catalog.slots.top.map((p, i) => tile(p.id, !value.dress && value.top?.id === p.id, label("top", p.id),
+        () => set({ dress: null, top: piece("top", p.id, value.top), bottom: value.bottom ?? piece("bottom", "jeans") }),
+        art(thumbs.top[i])))),
+      !value.dress && value.top ? swatches("topc", catalog.swatches, pieceColor("top", value.top),
+        (color) => set({ top: { ...value.top, color } })) : <p key="topn" className="avatar-note">{t("avatar.dressNote")}</p>,
+    ],
+    bottom: () => [
+      heading("bottom.h", t("avatar.tab.bottom"), !value.dress && value.bottom ? label("bottom", value.bottom.id) : null),
+      tiles("bottom.tiles", catalog.slots.bottom.map((p, i) => tile(p.id, !value.dress && value.bottom?.id === p.id, label("bottom", p.id),
+        () => set({ dress: null, bottom: piece("bottom", p.id, value.bottom), top: value.top ?? piece("top", "tee") }),
+        art(thumbs.bottom[i])))),
+      !value.dress && value.bottom ? swatches("bottomc", catalog.swatches, pieceColor("bottom", value.bottom),
+        (color) => set({ bottom: { ...value.bottom, color } })) : <p key="bottomn" className="avatar-note">{t("avatar.dressNote")}</p>,
+    ],
+    dress: () => [
+      heading("dress.h", t("avatar.tab.dress"), value.dress ? label("dress", value.dress.id) : t("avatar.noDress")),
+      tiles("dress.tiles", [
+        none("none", !value.dress, t("avatar.noDress"),
+          () => set({ dress: null, top: value.top ?? piece("top", "tee"), bottom: value.bottom ?? piece("bottom", "jeans") })),
+        ...catalog.slots.dress.map((p, i) => tile(p.id, value.dress?.id === p.id, label("dress", p.id),
+          () => set({ dress: piece("dress", p.id, value.dress), top: null, bottom: null }), art(thumbs.dress[i]))),
+      ]),
+      value.dress ? swatches("dressc", catalog.swatches, pieceColor("dress", value.dress),
+        (color) => set({ dress: { ...value.dress, color } })) : null,
+    ],
+    shoes: () => [
+      heading("shoes.h", t("avatar.tab.shoes"), label("shoes", value.shoes.id)),
+      tiles("shoes.tiles", catalog.slots.shoes.map((p, i) => tile(p.id, value.shoes.id === p.id, label("shoes", p.id),
+        () => set({ shoes: piece("shoes", p.id, value.shoes) }), art(thumbs.shoes[i])))),
+      swatches("shoesc", catalog.swatches, pieceColor("shoes", value.shoes), (color) => set({ shoes: { ...value.shoes, color } })),
+    ],
+    bag: () => [
+      heading("bag.h", t("avatar.tab.bag"), value.bag ? label("bag", value.bag.id) : t("avatar.noBag")),
+      tiles("bag.tiles", [
+        none("none", !value.bag, t("avatar.noBag"), () => set({ bag: null })),
+        ...catalog.slots.bag.map((p, i) => tile(p.id, value.bag?.id === p.id, label("bag", p.id),
+          () => set({ bag: piece("bag", p.id, value.bag) }), art(thumbs.bag[i]))),
+      ]),
+      value.bag ? swatches("bagc", catalog.swatches, pieceColor("bag", value.bag), (color) => set({ bag: { ...value.bag, color } })) : null,
+    ],
+    accessories: () => [
+      heading("acc.h", t("avatar.accessoryLimit", { n: catalog.limits.accessories })),
+      <div key="acc" className="avatar-tiles" role="group">
+        {catalog.slots.accessory.map((a, i) => tile(a.id, accIds.includes(a.id), label("accessory", a.id),
+          () => toggleAccessory(a.id), art(thumbs.accessory[i]), true))}
+      </div>,
+      focused ? heading("accc.h", t("avatar.color"), label("accessory", focused.id)) : null,
+      focused ? swatches("accc", catalog.swatches, pieceColor("accessory", focused),
+        (color) => set({ accessories: value.accessories.map((a) => (a.id === focused.id ? { ...a, color } : a)) })) : null,
+    ],
+    wheelchair: () => [
+      heading("chair.h", t("avatar.wheelchair"),
+        value.wheelchair.enabled ? label("wheelchair", value.wheelchair.model) : t("avatar.noChair")),
+      tiles("wheelchair.tiles", [
+        none("none", !value.wheelchair.enabled, t("avatar.noChair"), () => set({ wheelchair: { ...value.wheelchair, enabled: false } })),
+        ...catalog.slots.wheelchair.map((w, i) => tile(w.id, value.wheelchair.enabled && value.wheelchair.model === w.id,
+          label("wheelchair", w.id), () => set({ wheelchair: { ...value.wheelchair, enabled: true, model: w.id } }),
+          art(thumbs.chair[i]))),
+      ]),
+      value.wheelchair.enabled ? swatches("chairc", catalog.wheelchair_colors, value.wheelchair.color,
+        (color) => set({ wheelchair: { ...value.wheelchair, color } })) : null,
+    ],
+  };
+
+  const SLOTS = {
+    stage: () => (
+      <AvatarStage profile={value} direction={direction} motion={walking ? "walk" : "idle"} maxScale={8}
+        label={t("avatar.title")} className="avatar-editor-stage" />
+    ),
+    turn: () => (
+      <div className="avatar-stage-tools">
+        <button className="tool-pill" onClick={() => turn(-1)} aria-label={t("avatar.turnLeft")} title={t("avatar.turnLeft")}><Icon name="turnL" /></button>
+        <button className={"tool-pill" + (walking ? " on" : "")} aria-pressed={walking}
+          onClick={() => { sfx.play("menu_move"); setWalking((w) => !w); }}
+          aria-label={t("avatar.walk")} title={t("avatar.walk")}><Icon name="steps" /></button>
+        <button className="tool-pill" onClick={() => turn(1)} aria-label={t("avatar.turnRight")} title={t("avatar.turnRight")}><Icon name="turnR" /></button>
+        <button className="tool-pill" onClick={shuffle} aria-label={t("avatar.random")} title={t("avatar.random")}><Icon name="dice" /></button>
+      </div>
+    ),
+    tabs: () => (
+      <div className="avatar-tabs" role="tablist" aria-label={t("avatar.title")} ref={tabsRef} onScroll={measureTabs}
+        data-more-left={more.left || undefined} data-more-right={more.right || undefined}>
+        {CATEGORIES.map((id) => (
+          <button key={id} type="button" role="tab" id={`avatar-tab-${id}`} aria-selected={category === id}
+            aria-controls="avatar-panel" className={"avatar-tab" + (category === id ? " on" : "")}
+            onClick={() => { sfx.play("menu_move"); setCategory(id); }}>{t(`avatar.tab.${id}`)}</button>
+        ))}
+      </div>
+    ),
+    options: () => (
+      <div className="avatar-panel" id="avatar-panel" role="tabpanel" aria-labelledby={`avatar-tab-${category}`} key={category}>
+        {PANELS[category]()}
+      </div>
+    ),
+    reset: () => (
+      <button className="btn secondary" onClick={reset}><Icon name="reset" size={14} /> {t("avatar.reset")}</button>
+    ),
+    done: () => <button className="btn gold" onClick={done}>{t("avatar.done")}</button>,
+  };
+  const ctx = { firstTime, always: true };
+  const slot = (region) => <Slots screen={UI_SCREEN.AVATAR} region={region} ctx={ctx} slots={SLOTS} />;
+
+  return (
+    <div className="page-card avatar-page">
+      <div className="page-head">
+        <button className="btn secondary" onClick={() => { sfx.play("menu_move"); onBack(); }}>{t("settings.back")}</button>
+        <h1 className="title-main page-title">{t("avatar.title")}</h1>
+        <span className="page-head-spacer" aria-hidden="true"></span>
+      </div>
+      <div className="avatar-editor">
+        <div className="avatar-left">{slot("left")}</div>
+        <div className="avatar-right">{slot("right")}</div>
+      </div>
+      <div className="avatar-foot">{slot("actions")}</div>
+    </div>
+  );
+}

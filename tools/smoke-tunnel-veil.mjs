@@ -14,6 +14,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
 
 const url = process.argv[2] || "http://localhost:8736/";
 const shots = process.argv[3] || null;
@@ -26,6 +27,7 @@ const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] })
 const page = await browser.newPage({ viewport: { width: 900, height: 620 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => localStorage.setItem("churchill_intro_seen_v1", "1"));
 try {
   await page.goto(new URL("?editorPlay=1&x=28800&y=19170", url).href);

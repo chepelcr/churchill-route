@@ -35,6 +35,10 @@ export const state = {
   // `passage` es la transición misma, `{ phase, t }`, publicada por el sim y
   // dibujada por la UI.
   passageOffer: null, passageMuelle: null, passage: null,
+  // EL JUGADOR: su nombre y su personaje (un perfil v2 de Tsuru), lo que `src/game/profile.js` guarda en
+  // el aparato. La UI lo pone con `Game.setPlayer` al arrancar y cada vez que se edita; el sim sólo lo lee
+  // (la clienta agradece por nombre, y el chofer es este personaje).
+  player: null,
   weather: "sunny",
   timeOfDay: 0.55,
   vehicleKey: "scooter", veh: VEHICLES.scooter,

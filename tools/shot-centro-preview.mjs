@@ -28,6 +28,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { centroFencePieces } from "../src/domain/centroFence.js";
 import { area2, bbox, buildBody, footprint, wound } from "../src/render/c2d/bodyGeometry.js";
+import { onboard } from "./lib/onboarded.mjs";
 
 const WORLD = "src/world2d";
 const args = process.argv.slice(2);
@@ -497,6 +498,7 @@ for (const [key, T] of tiles) {
   const t = { ...T.t, rle: encode(T.g) };
   await page.route(`**/src/world2d/tiles/${key}.json*`, (route) => route.fulfill(asModule(t)));
 }
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => {
   localStorage.setItem("churchill_intro_seen_v1", "1");
   localStorage.setItem("churchill_lang_v1", "es");

@@ -36,6 +36,7 @@ function readWorld(rel) {
   return base;
 }
 import path from "node:path";
+import { onboard } from "./lib/onboarded.mjs";
 
 const url = process.argv[2] || "http://localhost:8736/";
 const out = process.argv[3] || "logs";
@@ -1070,6 +1071,7 @@ const asModule = (obj) => ({ status: 200, contentType: "text/javascript", body: 
 if (!(emitted && process.env.PUNTA_LIVE)) await page.route("**/src/world2d/manifest.json*", (route) => route.fulfill(asModule(manifest)));
 if (!(emitted && process.env.PUNTA_LIVE)) await page.route(`**/src/world2d/tiles/${tc}_${tr}.json*`, (route) => route.fulfill(asModule(tile)));
 if (!(emitted && process.env.PUNTA_LIVE)) for (const [key, nb] of neighbours) await page.route(`**/src/world2d/tiles/${key}.json*`, (route) => route.fulfill(asModule(nb)));
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => {
   localStorage.setItem("churchill_intro_seen_v1", "1");
   localStorage.setItem("churchill_lang_v1", "es");

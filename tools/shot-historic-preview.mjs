@@ -16,6 +16,7 @@
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
+import { onboard } from "./lib/onboarded.mjs";
 
 const url = process.argv[2] || "http://localhost:8736/";
 const out = process.argv[3] || "logs";
@@ -30,6 +31,7 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => {
   localStorage.setItem("churchill_intro_seen_v1", "1");
   localStorage.setItem("churchill_lang_v1", "es");

@@ -1,4 +1,5 @@
 // THROWAWAY visual probe — delete after use.
+import { onboard } from "./lib/onboarded.mjs";
 const url = process.argv[2] || "http://localhost:8804/";
 const out = process.argv[3] || "/tmp/shot";
 const { chromium } = await import("playwright");
@@ -6,6 +7,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on("pageerror", (e) => console.log("PAGEERROR " + (e.stack || e.message).split("\n").slice(0, 3).join(" | ")));
 page.on("console", (m) => { if (m.type() === "error") console.log("CONSOLE " + m.text().slice(0, 200)); });
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => {
   try { localStorage.setItem("churchill_intro_seen_v1", "1"); } catch {}
 });

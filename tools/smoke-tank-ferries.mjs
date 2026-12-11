@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
 
 const url = process.argv[2] || "http://localhost:8734/";
 const shots = process.argv[3];
@@ -11,6 +12,7 @@ const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] })
 const page = await browser.newPage({ viewport: { width: 1050, height: 720 }, serviceWorkers: "block" });
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
+await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
 await page.addInitScript(() => localStorage.setItem("churchill_intro_seen_v1", "1"));
 const start = (query) => page.goto(new URL(`?editorPlay=1&x=28795&y=18284&${query}`, url).href);
 const active3d = () => page.waitForFunction(() => window.__three && document.querySelector("#game-perspective")?.style.visibility === "visible");

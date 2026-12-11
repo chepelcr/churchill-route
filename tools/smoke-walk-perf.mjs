@@ -15,6 +15,7 @@
 //      Para comparar dos versiones, A/B intercalado con la misma CPU frenada (`--throttle`), como pide CLAUDE.md.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
 
 const url = new URL("?render=auto", process.argv.find((a) => a.startsWith("http")) || "http://localhost:8799/").href;
 const throttleAt = process.argv.indexOf("--throttle");
@@ -27,6 +28,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1100, height: 620 }, serviceWorkers: "block" });
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
+  await onboard(page); // la intro y la bienvenida, hechas (tools/lib/onboarded.mjs)
   await page.addInitScript(() => {
     localStorage.setItem("churchill_intro_seen_v1", "1");
     localStorage.setItem("churchill_lang_v1", "es");

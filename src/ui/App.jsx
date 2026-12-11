@@ -15,7 +15,9 @@ import RealmPick from "./screens/RealmPick.jsx";
 import PassageScreen from "./screens/PassageScreen.jsx";
 import TutorialBrief from "./screens/TutorialBrief.jsx";
 import BootScreen from "./screens/BootScreen.jsx";
-import IntroScreen, { introSeen } from "./screens/IntroScreen.jsx";
+import IntroScreen from "./screens/IntroScreen.jsx";
+import ProfileScreen from "./screens/ProfileScreen.jsx";
+import AvatarScreen from "./screens/AvatarScreen.jsx";
 import RotatePrompt from "./RotatePrompt.jsx";
 import SettingsScreen from "./screens/SettingsScreen.jsx";
 import SupportersScreen from "./screens/SupportersScreen.jsx";
@@ -32,6 +34,8 @@ import { enterImmersive, needsRotation } from "./immersive.js";
 import { sfx } from "../game/audio.js";
 import { isMvpLocked } from "../game/progress.js";
 import { vehicleMedium } from "../game/vehicles.js";
+import { currentPlayer, needsOnboarding } from "../game/profile.js";
+import { tutorialDone } from "../game/tutorial.js";
 import { ads } from "../monetize/ads.js";
 import { iap } from "../monetize/iap.js";
 import { analytics } from "../monetize/analytics.js";
@@ -52,6 +56,9 @@ export default function App() {
   const [pendingRealm, setPendingRealm] = useState(null); // ciudad | estero, Recorrer only
   const [pendingRun, setPendingRun] = useState(null);   // { vehicleKey, armedBoosts } awaiting the mode brief
   const [shopCtx, setShopCtx] = useState(null);         // { tab?, veh? } deep-link into the shop
+  // LA BIENVENIDA: el perfil y el editor se abren «por primera vez» (nombre obligatorio, sin volver)
+  // desde la intro, y como pantallas normales desde el círculo de la portada.
+  const [profileFirst, setProfileFirst] = useState(false);
   const canvasRef = useRef(null);
   const [, setTick] = useState(0);
   const tickRef = useRef(0);
@@ -65,6 +72,7 @@ export default function App() {
   // you'll spawn extra game loops every time the screen changes.
   useEffect(() => {
     Game.attachCanvas(canvasRef.current);
+    Game.setPlayer(currentPlayer()); // tu nombre y tu personaje, para la clienta y el chofer
     ads.init();     // no-ops on web
     iap.init();
     analytics.init(); // no-ops without VITE_GA_ID
@@ -152,7 +160,8 @@ export default function App() {
 
   // Menu screens show the live world drifting behind them (attract mode).
   useEffect(() => { Game.setAttract([UI_SCREEN.BOOT, UI_SCREEN.INTRO, UI_SCREEN.TITLE, UI_SCREEN.STAGEPICK,
-    UI_SCREEN.SUPPORTERS, UI_SCREEN.SHOP, UI_SCREEN.VEHPICK, UI_SCREEN.MODEBRIEF, UI_SCREEN.TUTBRIEF].includes(screen) || (screen === UI_SCREEN.SETTINGS && settingsFrom.current === UI_SCREEN.TITLE)); }, [screen]);
+    UI_SCREEN.SUPPORTERS, UI_SCREEN.SHOP, UI_SCREEN.VEHPICK, UI_SCREEN.MODEBRIEF, UI_SCREEN.TUTBRIEF, UI_SCREEN.PROFILE,
+    UI_SCREEN.AVATAR].includes(screen) || (screen === UI_SCREEN.SETTINGS && settingsFrom.current !== UI_SCREEN.PAUSED)); }, [screen]);
 
   // Engine/drift hum only while actually driving; menu blips stay available.
   // AND THE SEA UNDER THE MENUS. Puntarenas is a sandbar four blocks wide —
@@ -348,11 +357,33 @@ export default function App() {
     <>
       <canvas ref={canvasRef} id="game-canvas"></canvas>
       {screen === UI_SCREEN.RAILWAY && <RailwayMode onBack={() => setScreen(UI_SCREEN.TITLE)} />}
-      {screen === UI_SCREEN.BOOT && <BootScreen hold={showRotatePrompt} onDone={() => setScreen(introSeen() ? UI_SCREEN.TITLE : UI_SCREEN.INTRO)} />}
-      {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK) && (
+      {/* LA BIENVENIDA ES PARA TODOS: quien no tenga perfil, o lo tenga de una versión anterior de la
+          bienvenida (`progression.json → onboarding`), ve los mensajes del puerto aunque ya los hubiera
+          visto, y después dice su nombre y arma su personaje. */}
+      {screen === UI_SCREEN.BOOT && <BootScreen hold={showRotatePrompt} onDone={() => setScreen(needsOnboarding() ? UI_SCREEN.INTRO : UI_SCREEN.TITLE)} />}
+      {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK || screen === UI_SCREEN.PROFILE || screen === UI_SCREEN.AVATAR) && (
         <div className="screen-anim" key={screen}>
-          {screen === UI_SCREEN.INTRO && <IntroScreen onDone={() => setScreen(UI_SCREEN.TUTBRIEF)} />}
-          {screen === UI_SCREEN.TITLE && <TitleScreen editorConfig={WORLD.EDITOR_UI?.screens?.title} onPickMode={pickMode} onRailway={() => { enterImmersive(); setScreen(UI_SCREEN.RAILWAY); }} onSettings={() => openSettings(UI_SCREEN.TITLE)} onSupporters={() => setScreen(UI_SCREEN.SUPPORTERS)} onShop={() => { setShopCtx(null); shopFrom.current = UI_SCREEN.TITLE; setScreen(UI_SCREEN.SHOP); }} />}
+          {screen === UI_SCREEN.INTRO && <IntroScreen onDone={() => {
+            const welcome = needsOnboarding();
+            setProfileFirst(welcome);
+            setScreen(welcome ? UI_SCREEN.PROFILE : UI_SCREEN.TUTBRIEF);
+          }} />}
+          {screen === UI_SCREEN.PROFILE && <ProfileScreen firstTime={profileFirst}
+            onBack={() => setScreen(UI_SCREEN.TITLE)}
+            onSettings={() => openSettings(UI_SCREEN.PROFILE)}
+            onEditAvatar={() => setScreen(UI_SCREEN.AVATAR)}
+            onNext={() => setScreen(UI_SCREEN.AVATAR)}
+            onPlayer={(player) => Game.setPlayer(player)} />}
+          {/* Al terminar la bienvenida, una partida nueva va al tutorial y quien ya jugaba, a la portada. */}
+          {screen === UI_SCREEN.AVATAR && <AvatarScreen firstTime={profileFirst}
+            onBack={() => setScreen(UI_SCREEN.PROFILE)}
+            onDone={(player) => {
+              Game.setPlayer(player);
+              if (!profileFirst) { setScreen(UI_SCREEN.PROFILE); return; }
+              setProfileFirst(false);
+              setScreen(tutorialDone() ? UI_SCREEN.TITLE : UI_SCREEN.TUTBRIEF);
+            }} />}
+          {screen === UI_SCREEN.TITLE && <TitleScreen editorConfig={WORLD.EDITOR_UI?.screens?.title} player={Game.state.player} onPickMode={pickMode} onRailway={() => { enterImmersive(); setScreen(UI_SCREEN.RAILWAY); }} onProfile={() => { setProfileFirst(false); setScreen(UI_SCREEN.PROFILE); }} onSupporters={() => setScreen(UI_SCREEN.SUPPORTERS)} onShop={() => { setShopCtx(null); shopFrom.current = UI_SCREEN.TITLE; setScreen(UI_SCREEN.SHOP); }} />}
           {screen === UI_SCREEN.SUPPORTERS && <SupportersScreen onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.SHOP && <ShopScreen deepLink={shopCtx} onBack={() => { setShopCtx(null); const back = shopFrom.current; shopFrom.current = UI_SCREEN.TITLE; setScreen(back); }} />}
           {/* The medium the pending run needs — see `runMedium`. A crossing
@@ -370,9 +401,9 @@ export default function App() {
           {screen === UI_SCREEN.OVER && <ResultsScreen onAgain={again} onNext={nextStage} onMenu={() => setScreen(UI_SCREEN.TITLE)} onContinue={continueRun} />}
           {screen === UI_SCREEN.SETTINGS && (
             <SettingsScreen
-              onBack={() => setScreen(settingsFrom.current === UI_SCREEN.PAUSED ? UI_SCREEN.PAUSED : UI_SCREEN.TITLE)}
+              onBack={() => setScreen(settingsFrom.current)}
               onTutorial={() => setScreen(UI_SCREEN.TUTBRIEF)}
-              onSupporters={settingsFrom.current === UI_SCREEN.TITLE ? () => setScreen(UI_SCREEN.SUPPORTERS) : null} />
+              onSupporters={settingsFrom.current !== UI_SCREEN.PAUSED ? () => setScreen(UI_SCREEN.SUPPORTERS) : null} />
           )}
         </div>
       )}

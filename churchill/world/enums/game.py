@@ -137,6 +137,10 @@ class UIScreen(StrEnum):
     SUPPORTERS = "supporters"
     SHOP = "shop"
     RAILWAY = "railway"
+    # Tu perfil (tu nombre, tu personaje) y el editor del personaje. La portada
+    # abre PROFILE desde el círculo de la derecha; Ajustes se abre desde ahí.
+    PROFILE = "profile"
+    AVATAR = "avatar"
 
 
 class CoinType(StrEnum):

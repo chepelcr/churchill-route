@@ -56,7 +56,7 @@ export default function ModeBrief({ mode, brief = mode, onGo }) {
       </button>
     ),
   };
-  const ctx = { picksSky: mode === "arcade", turnsTheDay: brief === "explore" || brief === "park" };
+  const ctx = { picksSky: mode === "arcade", turnsTheDay: brief === "explore" };
   const slot = (region) => <Slots screen={UI_SCREEN.MODEBRIEF} region={region} ctx={ctx} slots={SLOTS} />;
 
   return (

@@ -27,7 +27,6 @@ import { content } from "../content/remote.js";
 import { applyUiContent, applyScreen } from "./theme.js";
 import TouchControls from "./TouchControls.jsx";
 import ParkWalkControls from "./ParkWalkControls.jsx";
-import { PARK_DESTINATION } from "../game/parkWalk.js";
 import GameTweaks from "./GameTweaks.jsx";
 import { enterImmersive, needsRotation } from "./immersive.js";
 import { sfx } from "../game/audio.js";
@@ -256,7 +255,7 @@ export default function App() {
     enterImmersive();
     Game.state.armedBoosts = pendingRun.armedBoosts;
     // Recorrer turns its own day; Arcade takes the sky the brief picked.
-    if (pendingMode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: pendingRun.vehicleKey, realm: pendingRealm, park: pendingRealm === PARK_DESTINATION });
+    if (pendingMode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: pendingRun.vehicleKey, realm: pendingRealm });
     else Game.startArcade({ vehicleKey: pendingRun.vehicleKey, weather: opts.weather });
     setScreen(UI_SCREEN.PLAYING);
   }
@@ -364,7 +363,7 @@ export default function App() {
           {/* Recorrer del Estero gets its OWN card. Handing it the ciudad's
               copy would promise kiosks and deliveries to somebody about to
               spend the run on open water. */}
-          {screen === UI_SCREEN.MODEBRIEF && <ModeBrief mode={pendingMode} brief={pendingMode === GAME_MODE.EXPLORE && pendingRealm === PARK_DESTINATION ? "park" : pendingMode === GAME_MODE.EXPLORE && pendingRealm === EXPLORE_REALM.ESTERO ? "estero" : pendingMode} onGo={beginMode} />}
+          {screen === UI_SCREEN.MODEBRIEF && <ModeBrief mode={pendingMode} brief={pendingMode === GAME_MODE.EXPLORE && pendingRealm === EXPLORE_REALM.ESTERO ? "estero" : pendingMode} onGo={beginMode} />}
           {screen === UI_SCREEN.TUTBRIEF && <TutorialBrief onGo={startTutorialRun} />}
           {screen === UI_SCREEN.OVER && <ResultsScreen onAgain={again} onNext={nextStage} onMenu={() => setScreen(UI_SCREEN.TITLE)} onContinue={continueRun} />}
           {screen === UI_SCREEN.SETTINGS && (

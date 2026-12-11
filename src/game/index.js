@@ -70,9 +70,10 @@ function attachCanvas(c) {
 
 async function toggleParkWalk() {
   if (state.parkWalk) return returnToParkVehicle();
-  if (!parkWalkAvailable() || state.paused || state.parkWalkLoading) return false;
-  if (Math.hypot(state.p.vx || 0, state.p.vy || 0) > 14) {
-    state.storyTip = t("park.stop");
+  if (state.paused || state.parkWalkLoading) return false;
+  if (!parkWalkAvailable()) {
+    // cerca del parque pero andando, o con un pedido encima: se dice por qué no
+    if (state.parkZone) state.storyTip = t(state.carrying ? "park.offerBusy" : "park.stop");
     return false;
   }
   const car = state.p;
@@ -117,6 +118,8 @@ export const Game = {
   gates: { list: worldGates, open: gateOpen, leaves: gateLeaves, collide: collideGates },
   attachCanvas, attachTouch, setAttract,
   toggleParkWalk, orbitParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
+  // con la oferta a la vista, Three.js se va cargando: el toque de «bajarte» no espera la descarga
+  prefetchParkWalk: () => { void prepareParkPerspective(); },
   pause: () => { state.paused = !state.paused; },
   quit: () => { resetParkWalk(); state.running = false; state.over = false; state.won = false; },
   resetProgress: () => {

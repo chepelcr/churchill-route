@@ -1,12 +1,15 @@
 import { WORLD2D as W } from "../world2d/index.js";
-import { GAME_MODE } from "../domain/vocabulary.generated.js";
+import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { state } from "./state.js";
 import { input } from "./input.js";
 import { SURFACE } from "./surfaces.js";
-import { activeNativity } from "../content/seasons.js";
+import { activeNativity, seasonSolids } from "../content/seasons.js";
 import { NATIVITY, nativityBlocked, nativityHeight } from "../domain/nativity.js";
 import { reliefAt } from "../render/centroRelief.js";
+import { t } from "../i18n/index.js";
+import SIM from "../content/simulation.json" with { type: "json" };
 
+//: el parque que se recorre a pie: `W.CENTRO.places`, por su id
 export const PARK_DESTINATION = "mora";
 const park = W.CENTRO?.places.find((place) => place.id === PARK_DESTINATION);
 const ppm = W.PX_PER_M;
@@ -15,6 +18,10 @@ const approach = 3.2 * ppm;
 const walkPace = 2.2 * ppm;
 const jogPace = 3.55 * ppm;
 const stickDeadzone = 0.12;
+//: las perillas de bajarse (`simulation.json → onFoot`), en METROS y METROS POR SEGUNDO
+const ON_FOOT = SIM.onFoot;
+const stopPx = ON_FOOT.stopSpeedMS * ppm;
+const bodyPx = ON_FOOT.bodyRadiusM * ppm;
 const approachRate = (dt, rate) => 1 - Math.exp(-dt * rate);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, n) => a + (b - a) * n;
@@ -48,20 +55,8 @@ const exits = {
   turbo: { time: 1.5, forward: -0.32, lift: 0.44, swing: 0.7 },
 };
 
-export function parkSpawn() {
-  if (!park) return null;
-  const c = Math.cos(park.ang), s = Math.sin(park.ang);
-  return { x: park.ox + (7.8 * c - 55 * s) * ppm, y: park.oy + (7.8 * s + 55 * c) * ppm, a: park.ang - Math.PI / 2 };
-}
-
 export function inParkVisit(x, y) {
   return !!park && x >= park.x0 - margin && x <= park.x1 + margin && y >= park.y0 - margin && y <= park.y1 + margin;
-}
-
-export function containParkVehicle(p, prevX, prevY) {
-  if (!state.publicParkVisit || inParkVisit(p.x, p.y)) return;
-  if (p.x < park.x0 - margin || p.x > park.x1 + margin) { p.x = prevX; p.vx = 0; }
-  if (p.y < park.y0 - margin || p.y > park.y1 + margin) { p.y = prevY; p.vy = 0; }
 }
 
 function inPolygon(x, y, pts) {
@@ -100,6 +95,8 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
     const { u, v } = nativityLocal(x, y, scene);
     if (nativityBlocked(u, v)) return false;
   }
+  // el árbol de Navidad (y lo que la temporada ponga sólido): ni el pie ni el cuerpo adentro de la copa
+  if (seasonSolids(x, y, bodyPx).length) return false;
   if (keepClearOfVehicle) {
     const p = state.p, c = Math.cos(p.a), s = Math.sin(p.a), dx = x - p.x, dy = y - p.y;
     if (Math.abs(dx * c + dy * s) < state.veh.w * 0.45 && Math.abs(dy * c - dx * s) < state.veh.h * 0.46) return false;
@@ -107,8 +104,45 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
   return true;
 }
 
+/** Metros desde (x, y) hasta el suelo del parque (`mora.own`); 0 adentro. */
+export function parkDistanceM(x, y) {
+  if (!park) return Infinity;
+  const pts = park.own;
+  if (inPolygon(x, y, pts)) return 0;
+  let best = Infinity;
+  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+    const ax = pts[j], ay = pts[j + 1], dx = pts[i] - ax, dy = pts[i + 1] - ay;
+    const f = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    best = Math.min(best, Math.hypot(x - ax - f * dx, y - ay - f * dy));
+  }
+  return best / ppm;
+}
+
+/**
+ * BAJARSE A RECORRER EL PARQUE NACE DEL MUNDO. En Recorrer ciudad, al acercarse al Parque Mora y Cañas
+ * (`onFoot.offerEnterM`, con histéresis hasta `offerLeaveM`) y parado, se ofrece bajarse. La sugerencia
+ * de parar sale una sola vez por partida, al ENTRAR a la zona (un flanco, como la puerta del muelle):
+ * repetirla en cada vuelta a la cuadra sería un estorbo.
+ *
+ * El sim sólo LEVANTA la oferta; contestarla es de la UI (`ParkWalkControls`). Con un pedido encima no
+ * se ofrece: a pie no corre el derretido, y bajarse sería congelar el reloj del churchill.
+ */
+export function maintainParkOffer(p) {
+  const eligible = !!park && state.running && state.mode === GAME_MODE.EXPLORE
+    && state.exploreRealm !== EXPLORE_REALM.ESTERO && !!exits[state.vehicleKey];
+  if (!eligible) { state.parkZone = false; state.parkOffer = false; return; }
+  const d = parkDistanceM(p.x, p.y), was = state.parkZone;
+  state.parkZone = d <= (was ? ON_FOOT.offerLeaveM : ON_FOOT.offerEnterM);
+  const stopped = Math.hypot(p.vx || 0, p.vy || 0) <= stopPx;
+  if (state.parkZone && !was && !state.parkOfferHinted && (state.carrying || !stopped)) {
+    state.storyTip = t(state.carrying ? "park.offerBusy" : "park.offer");
+    state.parkOfferHinted = true;
+  }
+  state.parkOffer = state.parkZone && stopped && !state.carrying;
+}
+
 export function parkWalkAvailable() {
-  return state.running && state.mode === GAME_MODE.EXPLORE && !!exits[state.vehicleKey] && inParkVisit(state.p.x, state.p.y);
+  return !!state.parkOffer;
 }
 
 function stopVehicle() {
@@ -116,7 +150,7 @@ function stopVehicle() {
 }
 
 export function beginParkWalk() {
-  if (!parkWalkAvailable() || state.paused || state.parkWalk || Math.hypot(state.p.vx || 0, state.p.vy || 0) > 14) return false;
+  if (!parkWalkAvailable() || state.paused || state.parkWalk || Math.hypot(state.p.vx || 0, state.p.vy || 0) > stopPx) return false;
   const car = state.p, veh = state.veh, driver = veh.driver;
   const animation = exits[state.vehicleKey];
   const c = Math.cos(car.a), s = Math.sin(car.a);
@@ -166,8 +200,8 @@ export function orbitParkWalk(dx, dy) {
 
 export function resetParkWalk() {
   state.parkWalk = null;
-  state.publicParkVisit = false;
   state.parkWalkLoading = false;
+  state.parkZone = false; state.parkOffer = false; state.parkOfferHinted = false;
   setParkWalkStick(0, 0);
 }
 

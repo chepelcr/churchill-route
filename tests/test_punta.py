@@ -102,9 +102,6 @@ class PuntaRegistryTests(unittest.TestCase):
             self.assertTrue(0 <= u <= 1 and abs(v) < 0.5)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class PuntaEmittedWorldTests(unittest.TestCase):
     """Lo que la emisión de La Punta deja en el mundo publicado (`src/world2d`)."""
@@ -117,3 +114,41 @@ class PuntaEmittedWorldTests(unittest.TestCase):
             tents = json.load(fh)["punta"]["yard"]["tents"]
         spots = {(t["x"], t["y"]) for t in tents}
         self.assertEqual(len(spots), len(tents), f"toldos apilados en el mismo punto: {tents}")
+
+    def test_the_gulf_ferries_sail_straight_onto_their_route(self):
+        """El zarpe de los ferris del golfo es UNA curva: la ruta salía del muelle, giraba 130° a un lado para
+        volver a la línea de OSM, que nace junto al muelle viejo, y otros 90° al otro para tomarla
+        (`tools/lib/ferryStart.mjs`, `node tools/fix-ferry-start.mjs`)."""
+        import math
+        with open(os.path.join(self.WORLD, "manifest.json"), encoding="utf-8") as fh:
+            ferries = [f for f in json.load(fh)["ferries"] if f.get("berthPose")]
+        self.assertEqual(len(ferries), 2, "se esperaban los dos ferris del golfo con su rampa")
+        for f in ferries:
+            r = f["route"]
+            pts = [(r[i], r[i + 1]) for i in range(0, len(r), 2)]
+            first = math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0])
+            self.assertLess(abs(math.atan2(math.sin(first - f["ang"]), math.cos(first - f["ang"]))), math.radians(2),
+                            f"{f['id']}: no sale por el eje de su rampa")
+            ux, uy = math.cos(f["ang"]), math.sin(f["ang"])
+            self.assertGreaterEqual((pts[2][0] - pts[1][0]) * ux + (pts[2][1] - pts[1][1]) * uy, 0,
+                                    f"{f['id']}: la ruta vuelve atrás de la punta del tramo recto (el gancho)")
+            run, prev, last, flips, worst = 0.0, None, 0, 0, 0.0
+            for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+                if run >= 600:
+                    break
+                run += math.hypot(x1 - x0, y1 - y0)
+                h = math.atan2(y1 - y0, x1 - x0)
+                if prev is not None:
+                    d = math.atan2(math.sin(h - prev), math.cos(h - prev))
+                    worst = max(worst, abs(d))
+                    if abs(d) > 0.07:
+                        s = 1 if d > 0 else -1
+                        flips += 1 if last and s != last else 0
+                        last = s
+                prev = h
+            self.assertEqual(flips, 0, f"{f['id']}: el zarpe gira a un lado y luego al otro")
+            self.assertLess(worst, math.radians(30), f"{f['id']}: un giro de {math.degrees(worst):.0f}° entre dos tramos")
+
+
+if __name__ == "__main__":
+    unittest.main()

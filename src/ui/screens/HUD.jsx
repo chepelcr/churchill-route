@@ -27,7 +27,7 @@ export default function HUD({ onPause }) {
   const [dismissedTip, setDismissedTip] = useState("");
   const [dismissing, setDismissing] = useState(null);
   const s = Game.state;
-  const parkLeisure = s.publicParkVisit || !!s.parkWalk;
+  const parkLeisure = !!s.parkWalk;
   const visibleTip = s.storyTip && s.storyTip !== dismissedTip ? s.storyTip : "";
   const dismissToast = (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -133,7 +133,8 @@ export default function HUD({ onPause }) {
         <span className="sep"> | </span>{district.id}
       </div>
     ),
-    districtTab: () => (
+    // a pie tampoco: el nombre del barrio es de manejar, y caminando tapaba el parque
+    districtTab: () => !parkLeisure && (
       <div className="district-tab">
         <span className="sw" style={{ background: district.tone }}></span>
         <span className="nm">{district.name}</span>
@@ -175,7 +176,8 @@ export default function HUD({ onPause }) {
     inStage: !!s.stage, freeRun: !s.stage,
     canPause: !!onPause,
     debugOn: !!debug,
-    hasToast: !!toast && (toastOpacity > 0 || dismissing?.kind === "toast"),
+    // a pie no: el cartel del barrio es un botón en el medio de la pantalla y se comía el arrastre de la cámara
+    hasToast: !parkLeisure && !!toast && (toastOpacity > 0 || dismissing?.kind === "toast"),
     hasTip: !!visibleTip,
     carrying: !!s.carrying,
   };

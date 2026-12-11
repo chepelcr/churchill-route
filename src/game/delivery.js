@@ -19,7 +19,7 @@ import CUSTOMERS_JSON from "../../content/world/customers.json" with { type: "js
 import { sunVector, stormLevel } from "./daynight.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { state, pushFloat } from "./state.js";
-import { markStageCleared, unlockDistrict, isMvpLocked, mvpWallX } from "./progress.js";
+import { markStageCleared, unlockDistrict, isMvpLocked, mvpWallX, openInExplore } from "./progress.js";
 import { sfx } from "./audio.js";
 import { t } from "../i18n/index.js";
 import { content } from "../content/remote.js";
@@ -35,7 +35,7 @@ function reachable(o) {
   const dId = o.district || (W.districtAt(o.x, o.y) || {}).id;
   if (dId && isMvpLocked(dId)) return false;
   if (state.mode !== "explore" || !state.progress) return true;
-  return !dId || state.progress.unlocked.includes(dId);
+  return !dId || openInExplore(dId);
 }
 
 const PRODUCTS = PRODUCTS_JSON.products;

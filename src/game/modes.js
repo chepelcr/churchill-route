@@ -1,4 +1,4 @@
-import { parkSpawn, resetParkWalk } from "./parkWalk.js";
+import { resetParkWalk } from "./parkWalk.js";
 // Game-mode starts (story / arcade / explore) and world setters.
 import { WORLD2D as W } from "../world2d/index.js";
 import { px } from "../domain/units.js";
@@ -440,8 +440,6 @@ export function startExplore(opts = {}) {
                             afloat ? VEHICLE_MEDIUM.WATER : VEHICLE_MEDIUM.LAND);
   state.vehicleKey = rv.key; state.veh = rv.veh;
   armRun();
-  const visit = !afloat && opts.park ? parkSpawn() : null;
-  state.publicParkVisit = !!visit;
   state.score = 0; state.combo = 1; state.comboTimer = 0;
   state.deliveries = 0; state.perfect = 0;
   state.carrying = null; state.pendingOrder = null;
@@ -462,11 +460,11 @@ export function startExplore(opts = {}) {
   const esteroStart = esteroFerry ? startAtBerth(esteroFerry) : null;
   const kf = W.landmarkById("kios_faro"), f0 = W.landmarkById("faro");
   const fallback = (kf && kf.spawn) ? { x: kf.spawn[0], y: kf.spawn[1] } : null;
-  const sp = visit || esteroStart || authoredSpawn("explore", fallback, editorSpawn);
+  const sp = esteroStart || authoredSpawn("explore", fallback, editorSpawn);
   state.p = sp ? { x: sp.x ?? sp[0], y: sp.y ?? sp[1], a: sp.a ?? opts.angle ?? 0, vx: 0, vy: 0, speed: 0, drift: 0 }
                : { x: f0.x + 60, y: f0.y, a: 0, vx: 0, vy: 0, speed: 0, drift: 0 };
   state.cam.x = state.p.x; state.cam.y = state.p.y; state.cam.shake = 0;
-  state.storyTip = visit ? t("park.arrival") : afloat ? t("tip.estero")
+  state.storyTip = afloat ? t("tip.estero")
     : t("tip.explore", { n: state.progress.unlocked.length });
   rebuildBarriers();
   state.district = null; state.districtToast = null;
@@ -489,7 +487,7 @@ export function startExplore(opts = {}) {
   // camino ya existía porque el trasbordo del muelle lo usaba; lo que cambió es
   // que ahora se escoge, en vez de aparecer por parquear en el sitio equivocado.
   if (afloat) { if (esteroFerry) startCrossing(esteroFerry, { level: false }); }
-  else if (!visit) pickCustomer();
+  else pickCustomer();
   analytics.track("run_start", { mode: "explore", realm, vehicle: state.vehicleKey });
 }
 

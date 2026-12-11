@@ -119,6 +119,30 @@ class UnlockTests(unittest.TestCase):
             self.assertIn(d, ids, f"'{d}' is not a district in the world")
 
 
+    def test_recorrer_opens_the_park_district_without_touching_the_save(self):
+        """Bajarse a recorrer el parque nace del mundo: en Recorrer ciudad se llega
+        manejando. El barrio del Parque Mora y Cañas tiene que estar abierto para una
+        partida nueva en ese modo — por `exploreOpen`, nunca escribiendo en el progreso."""
+        world = json.loads(read(os.path.join(ROOT, "content", "world", "geography.json")))
+        ids = {d["id"] for d in world["districts"]} | {d["id"] for d in world["inlandDistricts"]}
+        opened = self.doc.get("exploreOpen", [])
+        for d in opened:
+            self.assertIn(d, ids, f"'{d}' is not a district in the world")
+            self.assertNotIn(d, self.doc["mvpLocked"], f"'{d}' is opened for Recorrer and closed for the MVP")
+        manifest = json.loads(read(os.path.join(ROOT, "src", "world2d", "manifest.json")))
+        park = next(p for p in manifest["centro"]["places"] if p["id"] == "mora")
+        band = [d["id"] for d in manifest["districts"] if d["x0"] <= park["ox"] < d["x1"]]
+        self.assertTrue(band, "the park is in no district band")
+        self.assertIn(band[0], set(opened) | set(self.doc["startsUnlocked"]),
+                      "a new save cannot drive to the Parque Mora y Cañas in Recorrer")
+        self.assertIn("openInExplore(d.id)", self.js, "the Recorrer barriers ignore exploreOpen")
+        self.assertNotIn("progress.unlocked.push(", self.js.split("export function rebuildBarriers")[1],
+                         "rebuildBarriers must not write the save")
+        delivery = read(os.path.join(ROOT, "src", "game", "delivery.js"))
+        self.assertIn("openInExplore(dId)", delivery,
+                      "kiosks and customers behind an explore-open district would never be offered")
+
+
 class SimulationTests(unittest.TestCase):
     def setUp(self):
         self.doc = json.loads(read(SIMULATION))
@@ -181,3 +205,11 @@ class SimulationTests(unittest.TestCase):
         whole project has been removing."""
         self.assertNotIn("pedestrians", self.doc["population"])
         self.assertIn('npcType("walker")', self.spawns)
+
+
+    def test_the_park_offer_has_hysteresis(self):
+        """Con un solo radio la oferta de bajarse parpadea en el borde."""
+        f = self.doc["onFoot"]
+        self.assertGreater(f["offerLeaveM"], f["offerEnterM"])
+        self.assertGreater(f["offerEnterM"], 0)
+        self.assertGreater(f["stopSpeedMS"], 0)

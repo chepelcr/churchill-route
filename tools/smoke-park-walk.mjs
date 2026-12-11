@@ -10,6 +10,9 @@ if (shots) mkdirSync(shots, { recursive: true });
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
 const pageErrors = [];
 
+// El parque ya no es una tarjeta de Recorrer: se llega manejando por la ciudad y, parado cerca, el juego
+// ofrece bajarse (`parkWalk.js → maintainParkOffer`). La prueba pone el vehículo en la entrada sur — el
+// mismo punto que usaba la tarjeta — y mide la oferta antes de bajarse.
 async function enterPark(mobile) {
   const viewport = mobile ? { width: 844, height: 390 } : { width: 1100, height: 735 };
   const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, serviceWorkers: "block" });
@@ -21,13 +24,40 @@ async function enterPark(mobile) {
   });
   await page.goto(base);
   await page.getByRole("button", { name: /^Recorrer/ }).click();
-  await page.getByRole("button", { name: /Parque Mora y Cañas/ }).click();
+  assert.equal(await page.locator(".modes .mode").count(), 2, "Recorrer ofrece la ciudad y el estero; el parque no es una tarjeta");
+  await page.locator(".modes .mode").first().click();
   await page.locator(".hero-play").click();
   await page.getByRole("button", { name: /Vamos/ }).click();
-  await page.waitForFunction(() => Game.state.running && Game.state.publicParkVisit && WORLD2D.tileResident(Game.state.p.x, Game.state.p.y));
+  await page.waitForFunction(() => Game.state.running && Game.state.mode === "explore");
+  const opened = await page.evaluate(() => ({
+    unlocked: [...Game.state.progress.unlocked],
+    paseoWall: Game.state.barriers.some((b) => b.district === "paseo"),
+  }));
+  assert.ok(!opened.unlocked.includes("paseo"), "una partida nueva no tiene el Paseo en su progreso");
+  assert.ok(!opened.paseoWall, "en Recorrer el Paseo está abierto desde el inicio");
+  await page.evaluate(() => {
+    const { state } = Game, ppm = WORLD2D.PX_PER_M;
+    const park = WORLD2D.CENTRO.places.find((place) => place.id === "mora");
+    const c = Math.cos(park.ang), s = Math.sin(park.ang);
+    const x = park.ox + (7.8 * c - 55 * s) * ppm, y = park.oy + (7.8 * s + 55 * c) * ppm;
+    Object.assign(state.p, { x, y, a: park.ang - Math.PI / 2, vx: 0, vy: 0, speed: 0, drift: 0 });
+    state.cam.x = x; state.cam.y = y;
+    state.carrying = null; state.pendingOrder = null;
+  });
+  await page.waitForFunction(() => WORLD2D.tileResident(Game.state.p.x, Game.state.p.y) && Game.state.parkOffer);
+  await page.locator(".park-action").waitFor();
+  // la sugerencia de parar sale UNA vez, al entrar andando; andando no hay botón
+  // salir de la zona y volver a entrar andando, en el MISMO cuadro: separados, el cuadro de en medio
+  // vuelve a entrar parado y ya no hay flanco que medir
+  await page.evaluate(() => { Object.assign(Game.state, { parkZone: false, parkOfferHinted: false, storyTip: null }); Game.state.p.vx = 90; });
+  await page.waitForFunction(() => Game.state.parkOfferHinted && /Pará/.test(Game.state.storyTip || ""));
+  await page.waitForFunction(() => Game.state.parkOffer);
+  await page.evaluate(() => { Object.assign(Game.state, { parkZone: false, storyTip: null }); Game.state.p.vx = 90; });
+  await page.waitForFunction(() => Game.state.parkZone);
+  assert.equal(await page.evaluate(() => Game.state.storyTip), null, "la sugerencia se repitió");
+  await page.waitForFunction(() => Game.state.parkOffer);
   const before = await page.evaluate(() => ({ car: { ...Game.state.p }, unlocked: [...Game.state.progress.unlocked] }));
-  assert.ok(!before.unlocked.includes("paseo"));
-  if (mobile) await page.getByRole("button", { name: /Estacionar/ }).tap();
+  if (mobile) await page.getByRole("button", { name: /Bajarte/ }).tap();
   else await page.keyboard.press("e");
   await page.waitForFunction(() => Game.state.parkWalk?.phase === "leaving");
   await page.waitForFunction(() => Game.state.parkWalk?.phase === "walking");
@@ -66,7 +96,7 @@ try {
   await pc.waitForFunction(() => !Game.state.parkWalk);
   await pc.waitForFunction(() => document.querySelector("#game-perspective")?.style.visibility !== "visible");
   assert.deepEqual(await pc.evaluate(() => Game.state.progress.unlocked), desktop.before.unlocked);
-  console.log("[paseo] PC: partida nueva, WASD, cámara con mouse y regreso a 2D desde el vehículo");
+  console.log("[paseo] PC: Recorrer ciudad con el Paseo abierto, oferta al parar junto al parque, WASD, cámara con mouse y regreso a 2D");
   await desktop.context.close();
 
   const mobile = await enterPark(true);

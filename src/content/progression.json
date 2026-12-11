@@ -34,6 +34,8 @@
   "unlocks": {
     "_note": "Which districts a new save starts with, and which are closed for the MVP.",
     "startsUnlocked": ["faro", "carmen"],
+    "exploreOpen": ["paseo"],
+    "_exploreOpenNote": "RECORRER ABRE ESTOS BARRIOS DESDE LA PRIMERA PARTIDA, sin tocar el progreso: Historia conserva su orden y `progress.unlocked` no cambia. El Paseo está aquí porque el Parque Mora y Cañas es suyo, y bajarse a recorrerlo nace del mundo (acercarse en Recorrer ciudad), no de una tarjeta del menú que se saltaba la valla.",
 
     "mvpLocked": [],
     "_mvpOpened": "2026-08-15: la valla del MVP se bajó y el mundo entero quedó abierto. La lista se conserva VACÍA y no borrada porque volver a cerrar un barrio tiene que seguir siendo una fila de JSON: los barrios eran cocal, mata, caldera, chacarita, elroble, barranca y esparza.",

@@ -120,6 +120,28 @@ export function activeNativity(now = seasonNow()) {
   return packs.find(({ nativity, start, end }) => nativity && now >= start && now < end)?.nativity;
 }
 
+// LO QUE UNA TEMPORADA PONE Y NO SE ATRAVIESA. El árbol de Navidad es un cono cuya copa arranca a metro y
+// medio del piso con el ancho del asset (`c2d/seasons.js → christmasTree`: r = widthM / 2), así que el carro
+// y el caminante chocan contra ESE disco; antes pasaban por adentro de lo verde. Los arcos y los túneles de
+// luz se cruzan por debajo y no están aquí. Como los juegos de la feria, no se estampa: el ráster no lo sabe.
+const SOLID_RADIUS_M = { "christmas-tree": (item) => item.widthM / 2 };
+
+/** Discos sólidos de las temporadas activas cerca de (x, y): `{ x, y, r }` en px de mundo. */
+export function seasonSolids(x, y, padPx = 0) {
+  if (!packs.length) return [];
+  const now = seasonNow(), out = [];
+  for (const pack of packs) {
+    if (now < pack.start || now >= pack.end) continue;
+    for (const item of pack.fixtures) {
+      const radiusOf = SOLID_RADIUS_M[item.kind];
+      if (!radiusOf) continue;
+      const r = radiusOf(item) * W.PX_PER_M, reach = r + padPx;
+      if ((x - item.x) ** 2 + (y - item.y) ** 2 <= reach * reach) out.push({ x: item.x, y: item.y, r });
+    }
+  }
+  return out;
+}
+
 export function plantLightsAt(x, y) {
   const now = seasonNow();
   for (const pack of packs) {

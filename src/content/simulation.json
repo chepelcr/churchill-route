@@ -171,5 +171,15 @@
     "_clamps": "Los topes existen porque el campo es interpolado y un artefacto local no puede dejar al carro clavado ni dispararlo. Nada de esto toca la COLISIÓN ni la navegación, que siguen en planta.",
     "smoothing": 6.0,
     "_smoothing": "con qué rapidez `state.grade` persigue la pendiente real. El campo se muestrea cada 32 m; sin esto un borde de celda se siente como un escalón."
+  },
+  "onFoot": {
+    "_note": "BAJARSE A RECORRER EL PARQUE. En Recorrer ciudad, con el vehículo parado cerca del Parque Mora y Cañas, se ofrece bajarse; el sim sólo levanta la oferta y la UI la contesta. Medidas en METROS y METROS POR SEGUNDO.",
+    "offerEnterM": 6,
+    "offerLeaveM": 12,
+    "_offerZone": "distancia al suelo del parque (`W.CENTRO → mora.own`). Se entra a 6 m y se sale a 12: con un solo radio la oferta parpadea en el borde, el mismo problema que el muelle resolvió con un flanco.",
+    "stopSpeedMS": 4.5,
+    "bodyRadiusM": 0.4,
+    "_bodyRadiusM": "el radio del cuerpo del caminante para lo que no se pisa con el borde de la copa — el árbol de Navidad (`seasons.js → seasonSolids`). Sin esto el centro paraba justo en el disco y la mitad del cuerpo quedaba adentro de lo verde.",
+    "_stopSpeedMS": "por debajo, el vehículo cuenta como parado: se ofrece bajarse y se permite. Es el tope de 14 px/s que `beginParkWalk` y `toggleParkWalk` tenían escrito dos veces."
   }
 }

@@ -78,7 +78,7 @@ export function resetFerries() {
     f.s = f.dock; f.phase = "docked"; f.wait = 0; f.used = false; f.far = false;
     f.dx = f.dy = f.da = 0;
     const q = routePoint(f, f.dock);
-    f.x = q.x; f.y = q.y; f.a = q.a;
+    f.x = q.x; f.y = q.y; f.a = routeHeading(f, f.dock);
   }
 }
 
@@ -95,6 +95,15 @@ export function routePoint(f, s) {
   const t = (u - cum[i - 1]) / seg;
   const ax = pts[i - 1].x, ay = pts[i - 1].y, bx = pts[i].x, by = pts[i].y;
   return { x: ax + (bx - ax) * t, y: ay + (by - ay) * t, a: Math.atan2(by - ay, bx - ax) };
+}
+
+// EL RUMBO POR UNA CUERDA, no por el tramo. La ruta se muestrea cada 24 px, así que el rumbo del tramo da
+// un escalón en cada vértice: en la curva del zarpe el casco giraba a saltos. La cuerda de ±`half` px reparte
+// ese giro a lo largo del arco. `routePoint` conserva su `a` por tramo para quien ya lo lee.
+export function routeHeading(f, s, half = 24) {
+  const a = routePoint(f, s - half), b = routePoint(f, s + half);
+  const dx = b.x - a.x, dy = b.y - a.y;
+  return dx || dy ? Math.atan2(dy, dx) : routePoint(f, s).a;
 }
 
 // ---- LOS DOS MUELLES DEL ESTERO -------------------------------------------
@@ -191,7 +200,7 @@ export function advanceFerries(dt, aboard) {
     // end can lead, so the hull stays parallel to the route and simply reverses
     // through it. That avoids a fake 180° pirouette at the far endpoint.
     const returning = f.phase === "back" || (f.far && f.phase === "docked");
-    f.a = ferryHeading(q.a, returning, f.doubleEnded);
+    f.a = ferryHeading(routeHeading(f, f.s), returning, f.doubleEnded);
     f.dx = f.x - px; f.dy = f.y - py;
     let da = f.a - pa;
     while (da > Math.PI) da -= Math.PI * 2;

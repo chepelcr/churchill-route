@@ -19,6 +19,7 @@
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync, copyFileSync, writeFileSync, existsSync } from "node:fs";
 import { execSync } from "node:child_process";
+import { fixFerryStart } from "./lib/ferryStart.mjs";
 // el mundo PRÍSTINO (el que deja build_world.py): si src/world2d ya trae La Punta, se lee su copia
 const WORLD = "src/world2d", PRISTINE = "logs/world-pristine";
 const liveManifest = JSON.parse(readFileSync(`${WORLD}/manifest.json`, "utf8")), emitted = !!liveManifest.punta;
@@ -26,7 +27,13 @@ function readWorld(rel) {
   if (!emitted) return readFileSync(`${WORLD}/${rel}`, "utf8");
   if (existsSync(`${PRISTINE}/${rel}`)) return readFileSync(`${PRISTINE}/${rel}`, "utf8");
   if (!liveManifest.meta.puntaBase) throw new Error(`[punta] el mundo ya trae La Punta y no hay copia prística de ${rel}`);
-  return execSync(`git show ${liveManifest.meta.puntaBase}:${WORLD}/${rel}`, { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
+  const base = execSync(`git show ${liveManifest.meta.puntaBase}:${WORLD}/${rel}`, { encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"] });
+  // `puntaBase` se anota con el HEAD del momento del emit, que guarda el mundo ANTERIOR — y ése ya puede traer
+  // La Punta. Parchar sobre un mundo parchado aplica todo dos veces y la rampa ni siquiera se encuentra.
+  if (rel === "manifest.json" && JSON.parse(base).punta) {
+    throw new Error(`[punta] ${liveManifest.meta.puntaBase} ya trae La Punta: hace falta el mundo prístino (pnpm world:build o logs/world-pristine). Para sólo los ferris: node tools/fix-ferry-start.mjs`);
+  }
+  return base;
 }
 import path from "node:path";
 
@@ -767,6 +774,9 @@ if (doc.faroBay) {
     let rest = []; for (let k = 0; k < f.route.length; k += 2) if (Math.hypot(f.route[k] - f.berth[0], f.route[k + 1] - f.berth[1]) > half * 2) { rest = f.route.slice(k); break; }
     f.route = [Math.round(r0[0]), Math.round(r0[1]), Math.round(cen[0] + ux * half * 2), Math.round(cen[1] + uy * half * 2), ...rest];
     f.berth = cen.map(Math.round); f.ang = Math.atan2(uy, ux);
+    // …y ZARPA DIRECTO: la cola de OSM nace junto al muelle viejo, atrás de la punta del tramo recto, y unida
+    // tal cual hacía girar al ferry a un lado y al otro (`tools/lib/ferryStart.mjs`)
+    f.route = fixFerryStart(f);
   }
   // el patio reemplaza a sus calles: todo él es la superficie manejable
   if (T.hideRoads) for (const t of [tile, ...frontTiles.map((q) => q[1])]) t.roads = (t.roads || []).filter((q) => !T.roads.includes(q.name));

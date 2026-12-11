@@ -5,7 +5,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
 import { GAME_MODE, GEOMETRY_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat } from "./state.js";
-import { containParkVehicle, updateParkWalk } from "./parkWalk.js";
+import { maintainParkOffer, updateParkWalk } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
 import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hullTopMul, hullTurn } from "./boat.js";
@@ -29,6 +29,7 @@ import { updateTide } from "./tides.js";
 import { updateEditorTriggers } from "./editorGameplay.js";
 import { collideGates, updateGates } from "./gates.js";
 import { activeEditorBoost, tickEditorBoosts } from "./editorContent.js";
+import { seasonSolids } from "../content/seasons.js";
 
 //: TECHO DE SUB-PASOS POR CUADRO. El sub-paso está para que un cuadro lento no
 //: deje al carro atravesar una pared (ver el lazo de integración), pero un
@@ -150,6 +151,29 @@ function attractionContact(A, p, AT) {
   return { x: A.x + nx * reach, y: A.y + ny * reach, nx, ny };
 }
 
+// SALIR REBOTADO de algo que no se estampa —un juego de la feria, el árbol de la temporada—: al borde del
+// choque, devolviendo la componente normal como un bumper, y con su costo si se lleva un pedido.
+function bounceOff(p, hit, AT) {
+  const { nx, ny } = hit;
+  p.x = hit.x;
+  p.y = hit.y;
+  const vn = p.vx * nx + p.vy * ny;
+  if (vn < 0) {
+    p.vx -= vn * (1 + AT.restitution) * nx;
+    p.vy -= vn * (1 + AT.restitution) * ny;
+  } else {
+    p.vx += nx * AT.minPush;                 // entró casi sin normal: sacalo
+    p.vy += ny * AT.minPush;
+  }
+  state.cam.shake = Math.max(state.cam.shake, AT.shake);
+  sfx.play("bump");
+  // CHOCAR CON LA FERIA CUESTA, o estorbar no significa nada.
+  if (state.carrying) {
+    state.carrying.melt = Math.min(state.carrying.total,
+      state.carrying.melt + state.carrying.total * AT.meltPenalty);
+  }
+}
+
 // DJ URTECH. How loud his set is where the player is standing: 1 at the booth,
 // 0 past DJ_REACH. Much further than the pool's 340 px on purpose — a sound
 // system carries down the whole Paseo, and hearing it before you can see it is
@@ -213,7 +237,6 @@ export function update(dt) {
   applyTouch(state.cam, state.p, state.veh);
 
   const p = state.p; const veh = state.veh;
-  const frameStartX = p.x, frameStartY = p.y;
   // FERRIES first, before anything reads the ground. The deck is the only
   // moving surface in the game, so the player has to be carried by it BEFORE
   // the collider runs — otherwise the solver spends the frame pushing them out
@@ -715,25 +738,14 @@ export function update(dt) {
   const AT = ACTORS.attraction;
   for (const A of W.ATTRACTIONS || []) {
     const hit = attractionContact(A, p, AT);
-    if (!hit) continue;
-    const { nx, ny } = hit;
-    p.x = hit.x;
-    p.y = hit.y;
-    const vn = p.vx * nx + p.vy * ny;
-    if (vn < 0) {
-      p.vx -= vn * (1 + AT.restitution) * nx;
-      p.vy -= vn * (1 + AT.restitution) * ny;
-    } else {
-      p.vx += nx * AT.minPush;                 // entró casi sin normal: sacalo
-      p.vy += ny * AT.minPush;
-    }
-    state.cam.shake = Math.max(state.cam.shake, AT.shake);
-    sfx.play("bump");
-    // CHOCAR CON LA FERIA CUESTA, o estorbar no significa nada.
-    if (state.carrying) {
-      state.carrying.melt = Math.min(state.carrying.total,
-        state.carrying.melt + state.carrying.total * AT.meltPenalty);
-    }
+    if (hit) bounceOff(p, hit, AT);
+  }
+  // …y LO QUE PONE LA TEMPORADA: el árbol de Navidad de la entrada sur es un disco del ancho de su copa
+  // (`seasons.js → seasonSolids`). Rebota igual que la feria, con las mismas perillas.
+  for (const S of seasonSolids(p.x, p.y, CAR_PAD_PX)) {
+    const reach = S.r + CAR_PAD_PX, dx = p.x - S.x, dy = p.y - S.y, d = Math.hypot(dx, dy);
+    const nx = d > 1e-3 ? dx / d : 0, ny = d > 1e-3 ? dy / d : -1;
+    bounceOff(p, { x: S.x + nx * reach, y: S.y + ny * reach, nx, ny }, AT);
   }
 
   // LOS PORTONES QUE SE ABREN SOLOS (`gates.js`): el reloj primero —abre si el jugador llegó a la boca,
@@ -783,8 +795,6 @@ export function update(dt) {
     }
   }
 
-  containParkVehicle(p, frameStartX, frameStartY);
-
   // THE RACE, read AFTER the solver. `advanceCrossing` recovers where she got
   // to by projecting onto the route, so it has to see the pose she actually
   // ended the frame at — running it before the collider would score her at a
@@ -806,6 +816,8 @@ export function update(dt) {
   } else if (state.passageOffer !== null || state.passageMuelle !== null) {
     state.passageOffer = null; state.passageMuelle = null;
   }
+  // …y EL PARQUE: en Recorrer ciudad, parado cerca del Parque Mora y Cañas, se ofrece bajarse.
+  maintainParkOffer(p);
 
   // District identity: fire a "you entered X" title card when the player
   // crosses into a new band (free-roam modes only), and age out the card.
@@ -857,7 +869,7 @@ export function update(dt) {
   }
 
   // Pickup / delivery
-  if (!state.publicParkVisit && !state.carrying && p.speed < 60) {
+  if (!state.carrying && p.speed < 60) {
     const nk = nearestKiosk(p);
     if (nk.lm && nk.d < 38) {
       if (!state.pendingOrder) pickCustomer();

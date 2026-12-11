@@ -12,7 +12,9 @@ export default function ParkWalkControls() {
     look.current = joystick.current = null;
     Game.setParkWalkStick(0, 0);
   }, [walking]);
-  if (!s.parkWalk && !Game.parkWalkAvailable()) return null;
+  // la oferta de bajarse nace del mundo (`maintainParkOffer`): apenas aparece, Three.js empieza a cargar
+  useEffect(() => { if (s.parkOffer) Game.prefetchParkWalk(); }, [s.parkOffer]);
+  if (!s.parkWalk && !s.parkOffer) return null;
 
   const moveStick = (e) => {
     if (joystick.current !== e.pointerId) return;

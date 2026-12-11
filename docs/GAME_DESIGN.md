@@ -283,9 +283,9 @@ Other landmark types (visual / atmosphere): lighthouse, ferry, cruise pier, chur
 
 ### Visita pública al Parque Mora y Cañas
 
-Recorrer ofrece una entrada directa a la plaza sur con los vehículos terrestres disponibles en la partida. La visita abarca el parque y las calles perimetrales. Entrar por este acceso conserva el progreso de Historia y ofrece un paseo sin entregas.
+El parque se visita desde Recorrer ciudad, sin una entrada aparte en el menú. En Recorrer el Paseo está abierto desde la primera partida (`progression.json → unlocks.exploreOpen`), así que cualquiera llega manejando; Historia conserva su orden de desbloqueo y el progreso no cambia. La visita abarca el parque y las calles perimetrales.
 
-Al detenerse dentro del área se puede estacionar, bajarse y controlar al conductor a pie. La cámara desciende a una vista 3D de tercera persona. En PC, WASD mueve al personaje relativo a la cámara y el mouse rota al arrastrar. En móvil, el joystick mueve al personaje y un segundo dedo puede girar o inclinar la cámara. Un toque cerca del centro permite avanzar despacio. Hacia el borde, el personaje acelera hasta un trote de 3,55 m/s con una transición continua. El botón de subir vuelve a estar disponible al acercarse al vehículo y devuelve la vista al modo de gráficos seleccionado.
+Al acercarse al parque (a 6 m de su suelo, con salida a 12 m para que no parpadee) y detener el vehículo aparece el botón «Bajarte a recorrer el parque»; si se llega andando, una sugerencia lo dice una vez por partida. Con un pedido encima no se ofrece, porque a pie no corre el derretido. Al bajarse se controla al conductor a pie. La cámara desciende a una vista 3D de tercera persona. En PC, WASD mueve al personaje relativo a la cámara y el mouse rota al arrastrar. En móvil, el joystick mueve al personaje y un segundo dedo puede girar o inclinar la cámara. Un toque cerca del centro permite avanzar despacio. Hacia el borde, el personaje acelera hasta un trote de 3,55 m/s con una transición continua. El botón de subir vuelve a estar disponible al acercarse al vehículo y devuelve la vista al modo de gráficos seleccionado.
 
 ### Villa navideña
 

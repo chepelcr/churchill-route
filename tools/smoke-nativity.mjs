@@ -37,6 +37,9 @@ async function start(mobile) {
   const scene = pack.placements.find(({ asset }) => pack.assets.some(({ id, kind }) => id === asset && kind === "nativity"));
   const radioAssets = pack.assets.filter(({ kind, channel }) => kind === "park-speaker" && channel === "radio-puerto-navidad");
   assert.equal(pack.placements.filter(({ asset }) => radioAssets.some(({ id }) => id === asset)).length, 14);
+  const treeAsset = pack.assets.find(({ kind }) => kind === "christmas-tree");
+  const treeSpot = treeAsset && pack.placements.find(({ asset }) => asset === treeAsset.id);
+  const tree = treeSpot && { u: treeSpot.u, v: treeSpot.v, r: treeAsset.widthM * treeSpot.scale / 2 };
   await page.waitForFunction(() => window.Game?.state.running);
   await page.evaluate(async ({ scene, deckProbes }) => {
     const W = window.WORLD2D, site = W.CENTRO.places.find(({ id }) => id === "mora");
@@ -60,11 +63,11 @@ async function start(mobile) {
     Game.setAttract(false);
     Game.state.storyTip = null;
   }, { scene, deckProbes });
-  if (mobile) await page.getByRole("button", { name: /estacionar|park and walk/i }).tap();
+  if (mobile) await page.getByRole("button", { name: /bajarte|get out/i }).tap();
   else await page.keyboard.press("e");
   await page.waitForFunction(() => Game.state.parkWalk?.phase === "walking"
     && document.querySelector("#game-perspective")?.style.visibility === "visible");
-  return { context, page };
+  return { context, page, tree };
 }
 
 async function position(page, u, v, north) {
@@ -115,6 +118,27 @@ try {
   await pc.waitForTimeout(900);
   await pc.keyboard.up("w");
   assert.ok(await pc.evaluate(() => Game.state.parkWalk.footHeightM) < 0.2, "La terraza no se puede atravesar por detrás");
+  // EL ÁRBOL DE NAVIDAD NO SE ATRAVIESA: caminando derecho hacia el tronco, el peatón queda afuera de su copa
+  if (desktop.tree) {
+    const start = await pc.evaluate(({ tree }) => {
+      const W = WORLD2D, site = W.CENTRO.places.find(({ id }) => id === "mora"), ppm = W.PX_PER_M;
+      const at = (u, v) => ({ x: site.ox + ppm * (u * Math.cos(site.ang) - v * Math.sin(site.ang)), y: site.oy + ppm * (u * Math.sin(site.ang) + v * Math.cos(site.ang)) });
+      const c = at(tree.u, tree.v), from = at(tree.u - tree.r - 4, tree.v), walk = Game.state.parkWalk;
+      const facing = Math.atan2(c.y - from.y, c.x - from.x);
+      Object.assign(walk.actor, from, { ang: facing });
+      Object.assign(walk, { lookYaw: facing, cameraFacing: facing, vx: 0, vy: 0 });
+      window.treeSmoke = c;
+      return Math.hypot(from.x - c.x, from.y - c.y) / ppm;
+    }, { tree: desktop.tree });
+    await pc.waitForFunction(() => { const a = Game.state.parkWalk.actor; return WORLD2D.tileResident(a.x, a.y); });
+    await pc.keyboard.down("w");
+    await pc.waitForTimeout(2600);
+    await pc.keyboard.up("w");
+    const gap = await pc.evaluate(() => { const a = Game.state.parkWalk.actor, c = window.treeSmoke; return Math.hypot(a.x - c.x, a.y - c.y) / WORLD2D.PX_PER_M; });
+    assert.ok(gap < start - 1, `el peatón no caminó hacia el árbol (${start.toFixed(1)} → ${gap.toFixed(1)} m)`);
+    assert.ok(gap >= desktop.tree.r, `el peatón entró a la copa del árbol: ${gap.toFixed(2)} m del tronco, copa de ${desktop.tree.r} m`);
+    console.log(`[smoke:nativity] el árbol de Navidad no se atraviesa: el peatón para a ${gap.toFixed(2)} m del tronco`);
+  }
   await desktop.context.close();
 
   const mobile = await start(true);

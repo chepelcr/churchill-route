@@ -36,6 +36,13 @@ function freshProgress() {
   return { unlocked: [...STARTS_UNLOCKED], clearedStages: [], best: 0 };
 }
 export function isMvpLocked(id) { return MVP_LOCKED.includes(id); }
+//: LO QUE RECORRER YA TIENE ABIERTO sin que el progreso lo diga (`unlocks.exploreOpen`). Es una
+//: pregunta del MODO y no del guardado: Historia conserva su orden y `progress.unlocked` no cambia.
+const EXPLORE_OPEN = PROGRESSION.unlocks.exploreOpen || [];
+/** ¿Se puede andar por este barrio en Recorrer? Lo desbloqueado o lo que el modo abre de entrada. */
+export function openInExplore(id) {
+  return EXPLORE_OPEN.includes(id) || !!state.progress?.unlocked.includes(id);
+}
 /**
  * The MVP gate, as the BARRIOS THEMSELVES rather than a line.
  *
@@ -130,7 +137,7 @@ export function rebuildBarriers() {
   for (let i = 0; i < W.DISTRICTS.length; i++) {
     const d = W.DISTRICTS[i];
     if (isMvpLocked(d.id)) continue; // already behind the MVP wall
-    if (state.progress.unlocked.includes(d.id)) continue;
+    if (openInExplore(d.id)) continue;
     // place a barrier at the district's western edge
     // required stage = the story stage whose clear unlocks this district
     const unlockStage = W.STAGES.findIndex(s => s.unlock === d.id);

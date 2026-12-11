@@ -13,10 +13,10 @@
 //   * lo que dejó de entregarse se esconde, y si no vuelve en un rato se libera.
 //
 // Los cuerpos (`queueBody`) se reconocen por su identidad: `bodyAt`/`buildingBody` ya los cachean.
-import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Group, Mesh } from "three";
+import { BufferGeometry, Group, Mesh } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { tunnelBounds } from "../../game/municipalTunnel.js";
-import { Faces } from "./geometry.js";
+import { Faces, uploadDynamic } from "./geometry.js";
 import { meshRig, nullRig } from "./rigMesh.js";
 import { roofTextMesh } from "./roofText.js";
 import { addBody } from "./bodies.js";
@@ -28,6 +28,17 @@ const SWIRL_HM = 0.45;   // a qué altura va el remolino de giro: la del cubo de
 const KEEP_FRAMES = 240;
 // la cota de lo que se para en el suelo: la del terreno, más la loma de una isla verde (`render/centroRelief.js`)
 const terrainZ = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
+// LA RECETA de un árbol y de un farol: todo lo que su malla lee, en un texto. Dos pasadas con la misma receta
+// arman lo mismo, así que la segunda se salta el armado (`sink.tree`, `sink.lamp`).
+const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
+function treeRecipe(t, baseZ) {
+  return [t.sp?.scientificName ?? t.sp?.commonName, t.kind, r3(t.x), r3(t.y), r3(t.s), t.seed, r3(t.hTop), r3(t.hBase), r3(t.rPx),
+    r3(t.lean?.dx), r3(t.lean?.dy), t.inks?.lit, t.inks?.trunk, r3(baseZ), t.decorations ? 1 : 0].join("|");
+}
+function lampRecipe(l, baseZ) {
+  return [r3(l.x), r3(l.y), r3(l.hx), r3(l.hy), r3(l.heightM), r3(l.postM), l.headM?.join(","), r3(l.ang), r3(l.baseM),
+    r3(l.lensDropM), l.post, l.housing, l.core, l.unlit ? 1 : 0, l.lamps, r3(baseZ)].join("|");
+}
 
 /**
  * `materials`: { structures, veiled, veiledDepth } de `three/index.js`. Devuelve { group, sink, begin, end,
@@ -76,10 +87,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
   const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };
 
   const keyOf = (base) => { const n = keyCount.get(base) || 0; keyCount.set(base, n + 1); return n ? `${base}#${n}` : base; };
-  const append = (into, f) => {
-    if (!f.positions.length) return;
-    into.positions.push(...f.positions); into.colors.push(...f.colors); into.normals.push(...f.normals);
-  };
+  const append = (into, f) => into.append(f);
   const dispose = (mesh) => {
     group.remove(mesh);
     mesh.geometry.dispose();
@@ -114,7 +122,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
       group.add(mesh);
     }
     entry.mesh.material.opacity = alpha;
-    if (entry.frame !== frame) entry.faces = new Faces();
+    if (entry.frame !== frame) (entry.faces ||= new Faces()).reset();
     entry.frame = frame;
     append(entry.faces, faces);
   }
@@ -222,10 +230,21 @@ export function createCollector(materials, { dropAt = null } = {}) {
         for (let k = 0; k < n; k++) fxFaces.quad(at(k, r - w), at(k + 1, r - w), at(k + 1, r + w), at(k, r + w), ink);
       }
     },
+    // UN ÁRBOL O UN FAROL QUE NO CAMBIÓ NO SE VUELVE A ARMAR. Antes se armaba la malla entera en cada pasada sólo
+    // para comparar su firma con la guardada; ahora se compara primero la RECETA (lo que el pintor entregó) y, si es
+    // la misma, se reusa la malla sin tocar un triángulo. Las lentes de cada uno se guardan aparte y se suman.
     tree(t) {
-      const faces = new Faces();
+      const key = keyOf(`t${Math.round(t.x * 4)},${Math.round(t.y * 4)}`);
       const baseZ = ground(t.x, t.y);
+      const recipe = treeRecipe(t, baseZ), it = statics.get(key);
+      if (it && it.recipe === recipe) {
+        it.seen = frame; it.mesh.visible = true;
+        if (it.bulbs) { append(lenses, it.bulbs); lenses.sig = (Math.imul(lenses.sig, 31) + it.bulbs.sig) | 0; }
+        return;
+      }
+      const faces = new Faces();
       treeMesh(faces, t, baseZ);
+      let bulbs = null;
       if (t.decorations) {
         let cached = treeLenses.get(t.decorations);
         if (cached?.treeSig !== faces.sig) {
@@ -233,15 +252,29 @@ export function createCollector(materials, { dropAt = null } = {}) {
           treeLightsMesh(faces, cached.bulbs, t, baseZ);
           treeLenses.set(t.decorations, cached);
         }
-        append(lenses, cached.bulbs);
-        lenses.sig = (Math.imul(lenses.sig, 31) + cached.bulbs.sig) | 0;
+        bulbs = cached.bulbs;
+        append(lenses, bulbs);
+        lenses.sig = (Math.imul(lenses.sig, 31) + bulbs.sig) | 0;
       }
-      commit(keyOf(`t${Math.round(t.x * 4)},${Math.round(t.y * 4)}`), faces, { stable: true });
+      commit(key, faces, { stable: true });
+      const entry = statics.get(key);
+      if (entry) Object.assign(entry, { recipe, bulbs });
     },
     lamp(l) {
-      const faces = new Faces();
-      lampMesh(faces, lenses, l, ground(l.x, l.y), ppm);
-      commit(keyOf(`l${Math.round(l.x * 4)},${Math.round(l.y * 4)}${l.unlit ? ":off" : ""}`), faces, { stable: true });
+      const key = keyOf(`l${Math.round(l.x * 4)},${Math.round(l.y * 4)}${l.unlit ? ":off" : ""}`);
+      const baseZ = ground(l.x, l.y), recipe = lampRecipe(l, baseZ), it = statics.get(key);
+      if (it && it.recipe === recipe) {
+        it.seen = frame; it.mesh.visible = true;
+        if (it.bulbs) { append(lenses, it.bulbs); lenses.sig = (Math.imul(lenses.sig, 31) + it.bulbs.sig) | 0; }
+        return;
+      }
+      const faces = new Faces(), bulbs = new Faces();
+      lampMesh(faces, bulbs, l, baseZ, ppm);
+      append(lenses, bulbs);
+      lenses.sig = (Math.imul(lenses.sig, 31) + bulbs.sig) | 0;
+      commit(key, faces, { stable: true });
+      const entry = statics.get(key);
+      if (entry) Object.assign(entry, { recipe, bulbs: bulbs.n ? bulbs : null });
     },
   };
 
@@ -251,22 +284,14 @@ export function createCollector(materials, { dropAt = null } = {}) {
     keyCount.clear();
     pending.length = 0;
     seenBodies.clear();
-    dyn = new Faces();
-    playerFaces = new Faces();
-    fxFaces = new Faces();
-    lenses = new Faces();
+    // los búferes de la pasada se VACÍAN, no se rehacen: su memoria sigue para el cuadro siguiente
+    dyn.reset();
+    playerFaces.reset();
+    fxFaces.reset();
+    lenses.reset();
     tag = null;
   }
-  const upload = (mesh, f) => {
-    const g = new BufferGeometry();
-    if (f.positions.length) {
-      g.setAttribute("position", new Float32BufferAttribute(f.positions, 3).setUsage(DynamicDrawUsage));
-      g.setAttribute("normal", new Float32BufferAttribute(f.normals, 3).setUsage(DynamicDrawUsage));
-      g.setAttribute("color", new Float32BufferAttribute(f.colors, 3).setUsage(DynamicDrawUsage));
-    }
-    mesh.geometry.dispose();
-    mesh.geometry = g;
-  };
+  const upload = uploadDynamic;
   function end() {
     // un aparejo que el pintor no vació con `flush()` se entrega igual
     for (const flush of pending) flush();

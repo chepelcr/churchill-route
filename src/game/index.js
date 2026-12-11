@@ -16,8 +16,9 @@ import { setAttract, attractTick } from "./attract.js";
 import { channels, esteroThings, laneAt } from "./crossing.js";
 import { setTide } from "./tides.js";
 import { loadProgress, saveProgress, rebuildBarriers } from "./progress.js";
-import { setupCanvas, render, prepareParkPerspective, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
+import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
 import { tuning } from "./tuning.js";
+import { setDayCycle } from "./daynight.js";
 
 // Progression is loaded once at module init (before any mode start).
 state.progress = loadProgress();
@@ -31,14 +32,19 @@ state.progress = loadProgress();
 // por segundo es un paso, como siempre; a 30, también; sólo un cuadro lento paga dos o tres.
 const SUBSTEP = 0.035;   // s: un poco más que un cuadro a 30 Hz, para que el temblor de rAF no lo parta en dos
 const MAX_DT = 0.1;      // s: más que esto es una pausa (pestaña oculta, el GC), no un cuadro
-let lastT = 0, lastFrame = -Infinity;
+let lastT = 0, lastRaf = null, owed = Infinity;
 function loop(t) {
   // EL TOPE DE CUADROS (`tuning.frameRate`): a 30, un cuadro de rAF sí y otro no. La mitad del trabajo y,
   // sobre todo, un ritmo PAREJO — en un teléfono que no sostiene 60, el cuadro que oscila entre 20 y 45 ms
   // se ve peor que uno quieto en 33. 2 ms de holgura porque rAF no llega exacto.
+  // CON UN ACUMULADOR, no con «desde el último cuadro»: en una pantalla de 90 Hz (11 ms por rAF) la cuenta vieja
+  // dibujaba uno sí y uno no, o sea 45 cuadros con el tope en 60. Ahora se acumula el tiempo de cada rAF y se dibuja
+  // cuando alcanza el hueco, así 90 Hz da 60 y 120 Hz da 60 exactos.
   const gap = 1000 / tuning.frameRateCap();
-  if (t - lastFrame < gap - 2) { requestAnimationFrame(loop); return; }
-  lastFrame = t;
+  owed = Math.min(gap * 2, (owed === Infinity ? gap : owed) + (lastRaf === null ? gap : t - lastRaf));
+  lastRaf = t;
+  if (owed < gap - 2) { requestAnimationFrame(loop); return; }
+  owed = Math.max(0, owed - gap);
   const dt = Math.min(MAX_DT, (t - lastT) / 1000);
   lastT = t;
   const prof = typeof window !== "undefined" ? window.__prof : null;
@@ -108,6 +114,8 @@ export const Game = {
   // check in tools/ — can otherwise see whether they are populated at all.
   pools: () => ({ traffic, pedestrians, gulls, boats, schools }),
   tutorialDone, tutorialStepKey, setWeather, setVehicle, setTide,
+  // el reloj del día, para los checks de tools/ (`smoke-walk-perf` fuerza un atardecer a mitad de la mezcla)
+  setDayClock: (at) => setDayCycle(true, at),
   // la puerta del muelle: el sim levanta la oferta, la UI la contesta.
   // `esteroMuelles` sale por aquí porque es lo único con lo que un check puede
   // AFIRMAR EL LUGAR además del hecho — un punto del mundo se ancla en la ruta
@@ -118,8 +126,8 @@ export const Game = {
   gates: { list: worldGates, open: gateOpen, leaves: gateLeaves, collide: collideGates },
   attachCanvas, attachTouch, setAttract,
   toggleParkWalk, orbitParkWalk, zoomParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
-  // con la oferta a la vista, Three.js se va cargando: el toque de «bajarte» no espera la descarga
-  prefetchParkWalk: () => { void prepareParkPerspective(); },
+  // con la oferta a la vista, Three.js se va cargando (salvo con 2D en todo el mapa): el toque no espera la descarga
+  prefetchParkWalk: prefetchParkPerspective,
   pause: () => { state.paused = !state.paused; },
   quit: () => { resetParkWalk(); state.running = false; state.over = false; state.won = false; },
   resetProgress: () => {

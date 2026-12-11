@@ -26,6 +26,7 @@
     "smoke:passage": "node tools/smoke_passage.mjs",
     "smoke:gate": "node tools/smoke-gate.mjs",
     "smoke:screens": "node tools/smoke-screens.mjs",
+    "smoke:walkperf": "node tools/smoke-walk-perf.mjs",
     "smoke:curves": "node tools/smoke-curves.mjs",
     "smoke:feria": "node tools/smoke-feria.mjs",
     "smoke:centro": "node tools/smoke-centro.mjs",

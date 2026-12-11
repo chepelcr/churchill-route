@@ -100,6 +100,12 @@ export async function prepareParkPerspective() {
   return !!perspective;
 }
 
+/** Con la oferta de bajarse a la vista se va cargando Three.js — salvo que se haya escogido 2D en todo el mapa:
+ *  quien lo escogió no quiere cargar el 3D por pasar junto al parque; se carga recién al tocar «Bajarte». */
+export function prefetchParkPerspective() {
+  if (worldRenderMode !== "2d") ensurePerspective();
+}
+
 /** Un modo de cámara (`cameras/index.js`): `game`, `follow`, `drone` (con `plan` o palancas). Sólo en grabación. */
 export function setCameraMode(id, opts = {}) {
   if (!captureAllowed) return false;

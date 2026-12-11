@@ -86,10 +86,12 @@ export default function App() {
         setScreen(UI_SCREEN.PLAYING);
       }
     }
-    let raf;
-    const tick = () => {
+    let raf, lastTick = 0;
+    // EL HUD SE REFRESCA POR TIEMPO (≈15 por segundo), no cada tres cuadros: en una pantalla de 120 Hz eso eran 40
+    // pasadas de React por segundo compitiendo con el cuadro del juego, y a pie se notaba
+    const tick = (now) => {
       tickRef.current += 1;
-      if (tickRef.current % 3 === 0) setTick(tickRef.current);
+      if (now - lastTick >= 66) { lastTick = now; setTick(tickRef.current); }
       // every finished run — tutorial included — shows the results/confirmation
       // screen (ResultsScreen renders a "¡Tutorial completado!" card) instead of
       // snapping straight to the menu.

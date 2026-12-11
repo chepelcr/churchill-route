@@ -23,12 +23,36 @@ const range = 560;
 // paso entre la vista del juego y el dron la abre de a poco y ningún material se recompila al despegar
 const FOG_NEAR_M = 115, FOG_CLEAR_M = 2400;
 const COLLECT_R = 220;   // m alrededor de lo que se mira: más allá la niebla ya se lo come
+// A PIE la cámara va a la altura de una persona: lo de más de ~160 m lo tapan la niebla, los árboles y las casas, y
+// recolectarlo cada cuadro era la mitad del trabajo. El foco, además, se queda cerca del peatón (`WALK_FOCUS_M`): a
+// 140 m adelante pedía trozos de suelo que nadie veía cada vez que uno miraba al horizonte.
+const WALK_COLLECT_R = 160, WALK_FOCUS_M = 30;
+// …y la sombra a pie cubre lo que se ve de cerca con un mapa más chico: ±50 m en 1024² son ~10 cm por texel, lo mismo
+// que ±120 m en 2048², a un cuarto del costo
+const WALK_SHADOW_M = 50, WALK_SHADOW_MAP = 1024, SHADOW_MAP = 2048;
+const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 const SHADOW_M = 120;    // m del mapa de sombras a cada lado del punto que se mira (de cerca)
 const SHADOW_MAX_M = 260; // …y lo más que se estira para la vista de arriba
 const TALLEST_M = 40;    // lo más alto que se levanta cerca de la cámara (la torre del tanque, el Palacio, una iglesia)
 const day = new Color(PALETTE.day), night = new Color(PALETTE.night), storm = new Color(PALETTE.overcast);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
+
+// corre el sol y su blanco para que el blanco caiga en la retícula de `texel` metros del plano que ve la luz
+function snapToTexel(light, texel) {
+  if (!(texel > 0)) return;
+  const t = light.target.position, p = light.position;
+  let fx = t.x - p.x, fy = t.y - p.y, fz = t.z - p.z;
+  const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+  // derecha = f × arriba(0,1,0); arriba de la luz = derecha × f
+  let rx = -fz, rz = fx; const rl = Math.hypot(rx, rz) || 1; rx /= rl; rz /= rl;
+  const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
+  const a = t.x * rx + t.z * rz, b = t.x * ux + t.y * uy + t.z * uz;
+  const da = Math.round(a / texel) * texel - a, db = Math.round(b / texel) * texel - b;
+  const sx = rx * da + ux * db, sy = uy * db, sz = rz * da + uz * db;
+  t.x += sx; t.y += sy; t.z += sz;
+  p.x += sx; p.y += sy; p.z += sz;
+}
 
 export function setupPerspective(canvas) {
   const layer = document.createElement("canvas");
@@ -50,7 +74,7 @@ export function setupPerspective(canvas) {
   const sun = new DirectionalLight(PALETTE.sun, 1.6);
   sun.position.set(-28, 60, -17);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
   Object.assign(sun.shadow.camera, { left: -SHADOW_M, right: SHADOW_M, top: SHADOW_M, bottom: -SHADOW_M, near: 1, far: 900 });
@@ -114,10 +138,19 @@ export function setupPerspective(canvas) {
   function focusOf(shot, p) {
     if (!shot?.eye) return [p.x, p.y];
     const [ex, ey, ez] = shot.eye, [ax, ay, az] = shot.aim, dz = az - ez;
-    const flatM = Math.hypot(ax - ex, ay - ey) / W.PX_PER_M;
-    let k = dz < -1e-3 ? (W.groundZAt(ax, ay) - ez) / dz : 140 / Math.max(1, flatM);
-    k = clamp(k, 0, 140 / Math.max(1, flatM));
+    const flatM = Math.hypot(ax - ex, ay - ey) / W.PX_PER_M, ahead = state.parkWalk ? WALK_FOCUS_M : 140;
+    let k = dz < -1e-3 ? (W.groundZAt(ax, ay) - ez) / dz : ahead / Math.max(1, flatM);
+    k = clamp(k, 0, ahead / Math.max(1, flatM));
     return [ex + (ax - ex) * k, ey + (ay - ey) * k];
+  }
+  // la sombra a pie: un mapa más chico sobre lo que se ve de cerca (cambiar el tamaño pide soltar el mapa viejo)
+  let shadowWalk = false;
+  function shadowMode(walking) {
+    if (walking === shadowWalk) return;
+    shadowWalk = walking;
+    const size = walking ? WALK_SHADOW_MAP : SHADOW_MAP;
+    sun.shadow.mapSize.set(size, size);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
 
   function draw(frame, amount, dt, shot, tSeconds = 0, screenAtmosphere = 0) {
@@ -131,7 +164,8 @@ export function setupPerspective(canvas) {
     if (width !== w || height !== h) {
       width = w;
       height = h;
-      renderer.setPixelRatio(Math.min(2, canvas.width / w));
+      // en un teléfono la escena 3D no pasa de 1,5 píxeles por píxel CSS: la diferencia no se ve y cuesta casi el doble
+      renderer.setPixelRatio(Math.min(TOUCH ? 1.5 : 2, canvas.width / w));
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
@@ -166,7 +200,10 @@ export function setupPerspective(canvas) {
     if (Math.abs(camera.near - near) > 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
     // …y LA SOMBRA CUBRE LO QUE SE VE: de cerca, `SHADOW_M` a cada lado del punto que se mira; desde arriba, el suelo
     // que encuadra la apertura (si no, de la vista de toda la cuadra los bordes salían sin sombras)
-    const span = clamp(1.25 * Math.max(0, above) * Math.tan(camera.fov / 2 * Math.PI / 180) * Math.max(1, camera.aspect), SHADOW_M, SHADOW_MAX_M);
+    const walking = !!state.parkWalk && !!shot?.eye;
+    shadowMode(walking);
+    const span = walking ? WALK_SHADOW_M
+      : clamp(1.25 * Math.max(0, above) * Math.tan(camera.fov / 2 * Math.PI / 180) * Math.max(1, camera.aspect), SHADOW_M, SHADOW_MAX_M);
     if (Math.abs(sun.shadow.camera.right - span) > 1) {
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
       sun.shadow.camera.updateProjectionMatrix();
@@ -183,12 +220,17 @@ export function setupPerspective(canvas) {
     const ray = sunDirection3(), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
     sun.target.position.set(FX, fz, FZ);
     sun.position.set(FX - ray.x * 400, fz + ray.z * 400, FZ - ray.y * 400);
+    // LA SOMBRA ENCAJADA AL TEXEL: con el punto que mira la cámara moviéndose de a centímetros, el mapa de sombras se
+    // corría por fracciones de texel y los bordes de cada sombra temblaban al caminar. Se corre el sol (y su blanco)
+    // a la retícula de texeles del propio mapa, en el plano que ve la luz
+    snapToTexel(sun, (2 * sun.shadow.camera.right) / sun.shadow.mapSize.x);
     sun.target.updateMatrixWorld();
     sun.shadow.intensity = clamp(ray.shadowAlpha * 2.2, 0, 1) * clamp(sunlight(), 0, 1);
     materials.veiled.opacity = veilAlpha();
     // la vista del juego en 3D mira a plomo un rectángulo conocido: se trae y se recolecta sólo eso, sin niebla
     const worldView = !!shot?.world;
-    const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12 : COLLECT_R;
+    const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12
+      : state.parkWalk ? WALK_COLLECT_R : COLLECT_R;
     groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined);
     // en cámara libre (el dron) el vehículo del jugador sale con sus proporciones de verdad (`entities.js →
     // paintPlayer3d`): cuánto de libre tiene la pose, de 0 (la del juego) a 1

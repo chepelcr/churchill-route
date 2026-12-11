@@ -20,7 +20,7 @@
 // lo que se para en la acera, en una parcela o en el parque se queda donde estaba. Las calles de tierra, de
 // lastre y los puentes quedan a ras, como en el lienzo.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from "three";
+import { CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { render as paintCanvas } from "../canvas2d.js";
 import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext } from "../c2d/gfx.js";
@@ -37,11 +37,27 @@ const CHUNK_PX = W.TILE_PX / 10;   // 80 m: diez por mosaico, así un trozo nunc
 const CHUNK_M = CHUNK_PX / ppm;
 const NEAR_TEX = 1024, FAR_TEX = 512;
 const NEAR_M = 70, FAR_M = 175, KEEP_M = 230;
-const PER_FRAME = 2;
+const PER_FRAME = 1;
+//: cuánto puede tardar el repintado de trozos en un cuadro (ms): pasado esto, el resto espera al siguiente
+const BUDGET_MS = 6;
+//: cuánto se puede alejar la paleta del día de la paleta con que se pintó un trozo antes de repintarlo (fracción
+//: por canal); mientras tanto la diferencia se corrige con el TINTE del material, que no cuesta nada
+const RETINT_MAX = 0.12;
 // LA HORA DEL SUELO: un trozo se pinta con la paleta del cielo de ese momento (`weatherColors`, que se mezcla con
 // el día). Pintado con la de otra hora —al arrancar, antes de que el reloj llegue; o con el día que pasa— la
 // tierra quedaba de otro color que la del lienzo, así que un trozo con otra paleta se vuelve a pintar
 const tone = () => weatherColors().land;
+// EL TINTE DE LA HORA. Antes un trozo con otra paleta se volvía a pintar entero, y la paleta del suelo cambia en
+// escalones de 1/64 durante cada amanecer y cada atardecer: eran 25–35 trozos de 1024² repintándose de a dos por
+// cuadro durante un tercio del día, y el caminante se trababa. Ahora el trozo guarda la paleta con que se pintó y
+// el material lo multiplica por (tierra de ahora ÷ tierra de entonces): la tierra queda exacta, lo demás muy cerca,
+// y sólo se repinta cuando la diferencia pasa de `RETINT_MAX`.
+const _now = new Color(), _then = new Color();
+function retint(base, nowHex, out) {
+  _now.set(nowHex); _then.set(base);
+  out[0] = _now.r / Math.max(1e-3, _then.r); out[1] = _now.g / Math.max(1e-3, _then.g); out[2] = _now.b / Math.max(1e-3, _then.b);
+  return out;
+}
 const LIFT_M = 0.03;
 const RELIEF_STEP_M = 0.75;   // la malla de un trozo con lomas (`render/centroRelief.js`): un vértice cada tanto
 // el cordón: cuánto baja la calzada, en qué tinta va su pared, y la retícula con que se le busca el borde
@@ -287,15 +303,25 @@ export function createGroundDetail(wallMaterial) {
     }
     want.sort((a, b) => a.d - b.d);
     let built = 0;
-    const pk = tone();
+    const pk = tone(), ratio = [1, 1, 1];
     for (const w of want) {
       const c = chunks.get(w.key);
-      if (c && c.size >= w.size && c.pk === pk) continue;
-      if (built >= PER_FRAME) break;
+      if (c && c.size >= w.size) {
+        retint(c.pk, pk, ratio);
+        if (Math.max(Math.abs(ratio[0] - 1), Math.abs(ratio[1] - 1), Math.abs(ratio[2] - 1)) <= RETINT_MAX) continue;
+      }
+      if (built >= PER_FRAME || performance.now() - t0 > BUDGET_MS) break;
       const made = build(w, tSeconds);
       if (c) free(w.key, c);
-      chunks.set(w.key, { ...made, size: w.size, i: w.i, j: w.j, pk });
+      chunks.set(w.key, { ...made, size: w.size, i: w.i, j: w.j, pk, tint: null });
       built++;
+    }
+    // el tinte de la hora, a cada trozo cuya paleta quedó atrás (una vez por cambio, no por cuadro)
+    for (const c of chunks.values()) {
+      if (c.tint === pk) continue;
+      c.tint = pk;
+      retint(c.pk, pk, ratio);
+      for (const m of c.meshes) if (m !== c.walls) m.material.color.setRGB(ratio[0], ratio[1], ratio[2]);
     }
     for (const [key, c] of chunks) {
       const d = Math.hypot((c.i + 0.5) * CHUNK_PX - fx, (c.j + 0.5) * CHUNK_PX - fy) / ppm;
@@ -312,7 +338,7 @@ export function createGroundDetail(wallMaterial) {
       const d = Math.hypot((i + 0.5) * CHUNK_PX - fx, (j + 0.5) * CHUNK_PX - fy) / ppm;
       if (d > FAR_M) continue;
       const c = chunks.get(`${i},${j}`);
-      if (!c || c.size < (d <= NEAR_M ? NEAR_TEX : FAR_TEX) || c.pk !== tone()) return false;
+      if (!c || c.size < (d <= NEAR_M ? NEAR_TEX : FAR_TEX)) return false;
     }
     return true;
   }

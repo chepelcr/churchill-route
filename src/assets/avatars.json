@@ -259,6 +259,34 @@
     "nose": {
       "_note": "LA NARIZ: de lado es una celda que sobresale del perfil, y tallada con el ancho del frente salía un reborde de oreja a oreja. Se talla con un ancho autorado, centrada.",
       "halfCells": 1
+    },
+    "round": {
+      "_note": "LA CABEZA REDONDA. Tallada a la resolución del pixel art, una cabeza de chibi es un cubo de catorce celdas con escalones de cinco centímetros: se lee pixelada y cuadrada. Lo que va en el hueso de la cabeza (`fine`) se vuelve a tallar a `scale` veces la resolución —el color sigue siendo el de su celda, así el pixel art no cambia—, se recorta con una superelipsoide de su propio tamaño (`shape`: `exp` 2 es una esfera; más alto, más caja de esquinas redondas) y la luz se calcula con las normales de esa forma (`smooth.k`: 0 son las caras planas, 1 la forma entera), que es lo que la hace verse redonda y no escalonada. Los sombreros no se recortan: el ala ya es redonda en planta y una forma de la caja entera se la comería.",
+      "scale": 2,
+      "fine": [
+        "head",
+        "hair",
+        "acc.cap",
+        "acc.hat",
+        "acc.headband"
+      ],
+      "shape": {
+        "head": {
+          "exp": 2.6,
+          "slack": 1.0
+        },
+        "hair": {
+          "exp": 3.0,
+          "slack": 1.03
+        }
+      },
+      "smooth": {
+        "groups": [
+          "head",
+          "hair"
+        ],
+        "k": 0.8
+      }
     }
   },
   "gait": {

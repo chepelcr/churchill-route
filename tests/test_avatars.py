@@ -177,6 +177,22 @@ class TheVoxelsAndTheStep(unittest.TestCase):
             if "bone" in spec:
                 self.assertIn(spec["bone"], self.bones)
 
+    def test_the_round_head_only_touches_the_head(self):
+        """Lo que se talla fino tiene que ir en el hueso de la cabeza: la malla fina se arma aparte y se cuelga
+        entera de ese hueso, así que un brazo puesto ahí quedaría pegado a la cabeza."""
+        code = (ROOT / "src" / "avatar" / "voxel.js").read_text(encoding="utf-8")
+        head_groups = set(re.findall(r'\{ id: "([\w.]+)", parts: \[[^\]]*\], bone: "head"', code))
+        R = self.reg["voxel"]["round"]
+        self.assertIn(R["scale"], (2, 3), "más fina que 3 la cabeza pasa el presupuesto de triángulos")
+        self.assertLessEqual(set(R["fine"]), head_groups, f"voxel.round.fine sólo puede nombrar {sorted(head_groups)}")
+        shapes = notes_out(R["shape"])
+        self.assertLessEqual(set(shapes), set(R["fine"]))
+        for name, sh in shapes.items():
+            self.assertGreaterEqual(sh["exp"], 2, f"voxel.round.shape.{name}")
+            self.assertGreaterEqual(sh["slack"], 1, f"voxel.round.shape.{name}")
+        self.assertLessEqual(set(R["smooth"]["groups"]), set(shapes), "sólo se suaviza lo que tiene forma")
+        self.assertTrue(0 <= R["smooth"]["k"] <= 1)
+
     def test_the_three_steps_follow_each_other(self):
         g = self.reg["gait"]
         steps = [g["walk"], g["jog"], g["run"]]

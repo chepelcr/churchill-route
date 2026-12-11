@@ -325,36 +325,45 @@ function statue(R, f, z0, item) {
 }
 
 function animal(R, f, z0) {
-  const at = figureSpace(f, z0), a = animals[f.role], h = f.h;
-  R.at(z0 + h * 0.4, () => {
-    for (const u of [-0.18, 0.18]) for (const v of [-0.304, 0.239]) {
-      R.line([at(u, v, 0.545), at(u * 0.93, v + 0.026, 0.27), at(u, v + 0.01, 0.07)], h * (a.wool ? 0.13 : 0.102), a.coats[0]);
-      R.ball(at(u, v + 0.014, 0.053), h * 0.062, a.hoof, 8);
+  const a = animals[f.role], [coat, shade, light] = a.coats, cell = f.h / 16;
+  const at = figureSpace(f, z0);
+  // Escalones y detalles de una celda, con el mismo volumen en 2D y 3D.
+  const voxel = (u, v, bottom, width, depth, height, ink) => {
+    const [x, y, z] = at(u / 16, v / 16, bottom / 16);
+    R.at(z + height * cell * 0.5, () => R.box(x, y, z, z + height * cell, width * cell, depth * cell, ink, f.angle));
+  };
+  for (const u of [-3, 3]) for (const v of [-5, 3]) {
+    voxel(u, v, 0, 2, 2, 2, a.hoof);
+    voxel(u, v, 2, 2, 2, 5, a.wool ? a.muzzle : shade);
+  }
+  voxel(0, -1, 6, 8, 13, 5, coat);
+  voxel(0, -1, 11, 6, 11, 2, light);
+  voxel(0, 4, 7, 5.6, 4, 5.8, coat);
+  voxel(0, 6.5, 9, 5, 5, 5, a.wool ? a.muzzle : coat);
+  voxel(0, 9.5, 9, 4, 2, 3, a.muzzle);
+  voxel(0, -8, 7, 1, 2, 4, shade);
+  voxel(0, -8.5, 6, 1.4, 1.4, 2, a.hoof);
+  for (const side of [-1, 1]) {
+    voxel(side * 2.46, 7.5, 12, 0.24, 1, 1, INK.eye);
+    voxel(side * 1, 10.5, 10, 0.75, 0.24, 0.75, INK.nostril);
+    if (a.tall) {
+      voxel(side * 2, 5.9, 13, 1.2, 1.4, 4, coat);
+      voxel(side * 2, 6.6, 14, 0.7, 0.28, 2.4, a.muzzle);
+    } else {
+      voxel(side * 3, 5.5, 12, 2, 1.5, 1.4, a.wool ? a.muzzle : shade);
     }
-    const tail = a.tall ? -0.51 : -0.59;
-    R.line([at(0, -0.483, 0.725), at(0.043, tail + 0.02, 0.45), at(0.105, tail, 0.37)], h * 0.048, a.hoof);
-    ellipsoid(R, at, [0, -0.079, 0.612], [0.292, 0.456, 0.27], a.coats, 12, 5);
-    ellipsoid(R, at, [0, 0.306, 0.696], [0.196, 0.23, 0.24], [a.coats[0]], 10, 4);
-    if (a.wool) {
-      for (let i = 0; i < 15; i++) {
-        const k = i / 5;
-        R.ball(at(0.234 * Math.cos(i * 2.4), -0.4 + 0.74 * k / 3, 0.773 + 0.087 * Math.sin(i * 2.4)), h * 0.107, a.coats[i % 3], 9);
-      }
+    if (a.horn) {
+      voxel(side * 2, 5, 13.5, 1.5, 1.1, 1.5, a.horn);
+      voxel(side * 2.6, 5, 14.8, 1, 1, 1.2, a.horn);
+      voxel(side * 3.9, side * 2 - 2, 8, 0.45, 4, 2.8, shade);
+      voxel(side * 3.9, side * 2 - 0.5, 10.8, 0.45, 1.6, 0.8, shade);
     }
-  });
-  R.at(z0 + h, () => {
-    for (const s of [-1, 1]) {
-      const start = at(s * 0.081, 0.38, 0.86);
-      const tip = at(s * (a.tall ? 0.153 : 0.26), a.tall ? 0.42 : 0.35, a.tall ? 1.13 : 0.919);
-      R.poly([start, at(s * 0.15, 0.466, 0.839), tip, at(s * 0.13, 0.345, 0.91)], a.coats[0]);
-      R.line([start, tip], h * (a.tall ? 0.041 : 0.036), a.muzzle);
-      if (a.horn) R.line([start, at(s * 0.188, 0.38, 1.028), at(s * 0.235, 0.456, 1.074)], h * 0.041, a.horn);
-      R.dot(at(s * 0.134, 0.457, 0.824), h * 0.033, INK.nostril);
+    if (a.wool) for (const [v, lift, color] of [[-5, 9, light], [-1, 10, coat], [3, 9, light]]) {
+      voxel(side * 3.5, v, lift, 2.3, 3.5, 3, color);
     }
-    ellipsoid(R, at, [0, 0.427, 0.794], [0.143, 0.155, 0.146], [a.wool ? a.muzzle : a.coats[0]], 10, 4);
-    ellipsoid(R, at, [0, 0.54, 0.741], [0.119, 0.115, 0.08], [a.muzzle], 10, 4);
-    for (const s of [-1, 1]) R.dot(at(s * 0.052, 0.641, 0.763), h * 0.018, a.hoof);
-  });
+  }
+  if (a.wool) voxel(0, 6, 13, 4, 3, 2, light);
+  if (a.tall) voxel(0, 4, 12, 2, 3, 3, a.hoof);
 }
 
 function manger(R, f, z, infant) {

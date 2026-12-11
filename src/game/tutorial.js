@@ -9,10 +9,19 @@ import { tuning } from "./tuning.js";
 import PROGRESSION from "../content/progression.json" with { type: "json" };
 
 const DONE_KEY = "churchill_tutorial_done_v1";
+const PLAYED_KEY = "churchill_tutorial_played_v1";
+let doneThisSession = false;
+let playedThisSession = false;
 export function tutorialDone() {
+  if (doneThisSession) return true;
   try { return localStorage.getItem(DONE_KEY) === "1"; } catch { return false; }
 }
+export function tutorialPlayed() {
+  if (playedThisSession || tutorialDone()) return true;
+  try { return localStorage.getItem(PLAYED_KEY) === "1"; } catch { return false; }
+}
 function markDone() {
+  doneThisSession = true;
   try { localStorage.setItem(DONE_KEY, "1"); } catch { /* private mode */ }
 }
 
@@ -54,6 +63,8 @@ const GATES = {
 };
 
 export function initTutorial() {
+  playedThisSession = true;
+  try { localStorage.setItem(PLAYED_KEY, "1"); } catch { /* private mode */ }
   state.tutorial = {
     step: 0, total: TUT_TOTAL,
     dist: 0, turn: 0, fast: 0, boost: 0, brake: 0, brakeArmed: false, doneT: 0,

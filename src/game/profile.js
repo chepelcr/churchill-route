@@ -1,8 +1,7 @@
-// src/game/profile.js — TU NOMBRE Y TU PERSONAJE, SÓLO EN ESTE APARATO.
+// El perfil del invitado vive en este aparato, separado del perfil de cuenta.
 //
-// `churchill_player_v1` = { v: 1, name, avatar, onboarding }, donde `avatar` es un
-// perfil v2 de Tsuru SIN TOCAR: el día que existan las cuentas (LRC-R26-02) se sube tal
-// cual, y Tsuru Account lo dibuja igual que este juego.
+// `churchill_player_v1` = { v: 1, name, age, avatar, onboarding }, con edad
+// opcional y un avatar v2 de Tsuru.
 //
 // La bienvenida (los mensajes del puerto, el nombre, el personaje) se muestra a quien
 // tenga guardada una versión menor que `progression.json → onboarding.version`. Si el
@@ -19,6 +18,8 @@ export const PLAYER_KEY = "churchill_player_v1";
 export const ONBOARDING_VERSION = PROGRESSION.onboarding.version;
 export const NAME_MIN = AVATARS.player.nameMin;
 export const NAME_MAX = AVATARS.player.nameMax;
+export const AGE_MAX = 120;
+export const validAge = (age) => Number.isInteger(age) && age >= 1 && age <= AGE_MAX;
 
 /** Lo que un nombre puede tener: letras (con tilde, ñ…), números, espacio y guion. */
 const NAME_CHAR = /[\p{L}\p{M}\p{N} -]/u;
@@ -62,6 +63,7 @@ function sanitize(raw) {
   return {
     v: 1,
     name: nameProblem(raw.name) ? "" : cleanName(raw.name),
+    age: validAge(raw.age) ? raw.age : null,
     avatar,
     onboarding: Number.isInteger(raw.onboarding) ? raw.onboarding : 0,
   };
@@ -102,7 +104,7 @@ export function needsOnboarding(player = loadPlayer()) {
  * que dura la sesión (la bienvenida lo muestra y lo deja cambiar antes de guardarlo).
  */
 export function currentPlayer() {
-  return loadPlayer() || (memory = { v: 1, name: "", avatar: freshAvatar(), onboarding: 0 });
+  return loadPlayer() || (memory = { v: 1, name: "", age: null, avatar: freshAvatar(), onboarding: 0 });
 }
 
 /** Para las pruebas: olvida lo que la sesión recuerda. */

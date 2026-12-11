@@ -33,7 +33,7 @@ const figures = [
     { role: "burro", u: -6.8, v: -8.65, h: 3.3, radius: 1.45 },
     { role: "oveja", u: 4.85, v: -4.1, h: 1.95, radius: 1.07 },
   ].map(facingCrib),
-  { role: "angel", u: 0, v: -9.48, h: 2.45, radius: 0, angle: 0, base: upper.height + shelter.eaves - 2.14 },
+  { role: "angel", u: 0, v: -9.48, h: 2.45, radius: 0, angle: 0, base: upper.height + shelter.eaves - 1.68 },
 ];
 
 function edges(outline) {

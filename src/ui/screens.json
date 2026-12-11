@@ -679,7 +679,7 @@
           "id": "session",
           "region": "nav",
           "when": "accountsEnabled",
-          "note": "iniciar o cerrar sesión: espera a las cuentas (LRC-R26-02, `services.json → accounts.enabled`)"
+          "note": "abre la cuenta si el build tiene el backend configurado (LRC-R26-02)"
         },
         {
           "id": "avatar",

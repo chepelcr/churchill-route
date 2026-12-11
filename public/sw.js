@@ -6,7 +6,7 @@
 //     to the cached app shell ("/") when fully offline.
 //   - cross-origin (Google Fonts, versioned CDN): cache-first.
 // Bump CACHE to invalidate old entries on deploy.
-const CACHE = "churchill-v8";
+const CACHE = "churchill-v9";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -27,6 +27,9 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+
+  // Las sesiones y los datos de la cuenta solo se consultan por red.
+  if (req.headers.has("Authorization") || /^\/(auth|rest)(\/|$)/.test(url.pathname)) return;
 
   // El catálogo temporal usa su propia copia validada y respeta el calendario.
   if (url.pathname.endsWith("/v1/seasons/active")) return;

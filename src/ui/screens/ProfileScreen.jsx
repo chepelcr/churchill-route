@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { sfx } from "../../game/audio.js";
-import { NAME_MAX, cleanName, currentPlayer, nameProblem, savePlayer, typedName } from "../../game/profile.js";
-import SERVICES from "../../content/services.json";
+import { AGE_MAX, NAME_MAX, cleanName, nameProblem, typedName, validAge } from "../../game/profile.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import { AvatarStage } from "../avatar/PixelAvatar.jsx";
+import ProfileAccount from "./ProfileAccount.jsx";
 
 // TU PERFIL — tu personaje grande y tu nombre, y la barra con lo que se hace con
 // ellos. Se abre desde el círculo de la portada, y en la bienvenida es donde se
@@ -19,34 +19,54 @@ import { AvatarStage } from "../avatar/PixelAvatar.jsx";
 // toque, no por el aparato: una laptop con pantalla táctil hace las dos cosas.
 
 const ARMED_MS = 3000;
-const ACCOUNTS = !!SERVICES.accounts?.enabled;
-
-export default function ProfileScreen({ firstTime = false, onBack, onSettings, onEditAvatar, onNext, onPlayer, onSession }) {
+export default function ProfileScreen({ firstTime = false, player, guest, session, onBack, onSettings, onEditAvatar, onNext, onSave }) {
   const t = useT();
-  const [player, setPlayer] = useState(() => currentPlayer());
   const [editing, setEditing] = useState(firstTime);
   const [draft, setDraft] = useState(player.name || "");
+  const [draftAge, setDraftAge] = useState(String(player.age ?? ""));
+  const [showAccount, setShowAccount] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [armed, setArmed] = useState(false);
   const [storageFail, setStorageFail] = useState(false);
   const armTimer = useRef(0);
   const pointer = useRef("");
   const input = useRef(null);
+  const beforeEdit = useRef(player);
   const problem = nameProblem(draft);
+  const age = draftAge === "" ? null : Number(draftAge);
+  const badAge = age !== null && !validAge(age);
   const coarse = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
   useEffect(() => () => clearTimeout(armTimer.current), []);
   useEffect(() => { if (editing) input.current?.focus({ preventScroll: true }); }, [editing]);
 
-  const commit = () => {
-    if (problem) return false;
-    const next = { ...player, name: cleanName(draft) };
-    setStorageFail(!savePlayer(next));
-    setPlayer(next);
-    onPlayer?.(next);
-    return true;
-  };
-  const save = () => { if (commit()) { sfx.play("menu_select"); setEditing(false); } };
-  const cancel = () => { sfx.play("menu_move"); setDraft(player.name || ""); setEditing(false); };
-  const proceed = () => { if (commit()) { sfx.play("menu_select"); onNext(); } };
+  async function commit() {
+    if (problem || badAge || saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      const patch = {};
+      const name = cleanName(draft);
+      if (name !== beforeEdit.current.name) patch.name = name;
+      if (age !== beforeEdit.current.age) patch.age = age;
+      if (Object.keys(patch).length) setStorageFail(!await onSave(patch));
+      sfx.play("menu_select");
+      if (firstTime) onNext();
+      else setEditing(false);
+    } catch (error) {
+      setSaveError(error.message === "profile.account.conflict" ? error.message : "profile.account.unavailable");
+    } finally {
+      setSaving(false);
+    }
+  }
+  const cancel = () => { sfx.play("menu_move"); setSaveError(""); setEditing(false); };
+  function edit() {
+    sfx.play("menu_move");
+    beforeEdit.current = player;
+    setDraft(player.name || "");
+    setDraftAge(String(player.age ?? ""));
+    setEditing(true);
+  }
 
   const openEditor = () => {
     clearTimeout(armTimer.current);
@@ -67,40 +87,47 @@ export default function ProfileScreen({ firstTime = false, onBack, onSettings, o
 
   const field = () => (
     <div className="profile-name-edit">
-      <input ref={input} className="profile-name-input" value={draft} spellCheck={false}
+      <input ref={input} className="profile-name-input" value={draft} spellCheck={false} disabled={saving}
         autoComplete="nickname" enterKeyHint={firstTime ? "next" : "done"}
         placeholder={t("profile.namePlaceholder")} aria-label={t("profile.namePlaceholder")}
         aria-invalid={!!draft && !!problem}
         onFocus={(e) => e.target.scrollIntoView?.({ block: "center" })}
         onChange={(e) => setDraft(typedName(e.target.value))}
         onKeyDown={(e) => {
-          if (e.key === "Enter") (firstTime ? proceed : save)();
-          else if (e.key === "Escape" && !firstTime) cancel();
+          if (e.key === "Enter") void commit();
+          else if (e.key === "Escape" && !firstTime && !saving) cancel();
         }} />
       {draft && problem && <span className="profile-hint">{t(`profile.name.${problem}`, { n: NAME_MAX })}</span>}
+      <label className="profile-age">
+        {t("profile.age.optional")}
+        <input className="profile-name-input profile-age-input" inputMode="numeric" maxLength={3}
+          value={draftAge} disabled={saving} aria-invalid={badAge}
+          onChange={(e) => setDraftAge(e.target.value.replace(/\D/g, ""))}
+          onKeyDown={(e) => { if (e.key === "Enter") void commit(); }} />
+      </label>
+      {badAge && <span className="profile-hint">{t("profile.age.range", { n: AGE_MAX })}</span>}
     </div>
   );
 
   // LA BARRA, de derecha a izquierda: sesión, editar el nombre, ajustes. En el DOM
   // van al revés (ajustes, editar, sesión) porque la fila corre de izquierda a
-  // derecha; el registro las guarda en ese orden. La de sesión espera a que
-  // existan las cuentas (`services.json → accounts.enabled`).
+  // derecha; el registro las guarda en ese orden.
   const SLOTS = {
     settings: () => (
-      <button className="tool-pill" onClick={() => { sfx.play("menu_move"); onSettings(); }}
+      <button className="tool-pill" disabled={saving} onClick={() => { sfx.play("menu_move"); onSettings(); }}
         aria-label={t("settings.title")} title={t("settings.title")}><Icon name="gear" /></button>
     ),
     edit: () => (
-      <button className={"tool-pill" + (editing ? " on" : "")} aria-pressed={editing}
-        onClick={() => (editing ? cancel() : (sfx.play("menu_move"), setEditing(true)))}
-        aria-label={t("profile.editName")} title={t("profile.editName")}><Icon name="edit" /></button>
+      <button className={"tool-pill" + (editing ? " on" : "")} aria-pressed={editing} disabled={saving}
+        onClick={editing ? cancel : edit}
+        aria-label={t("profile.editDetails")} title={t("profile.editDetails")}><Icon name="edit" /></button>
     ),
     session: () => (
-      <button className="tool-pill" disabled={!onSession} onClick={() => onSession?.()}
-        aria-label={t("profile.signIn")} title={t("profile.signIn")}><Icon name="login" /></button>
+      <button className="tool-pill" disabled={editing} onClick={() => setShowAccount(true)}
+        aria-label={t("profile.account.title")} title={t("profile.account.title")}><Icon name="login" /></button>
     ),
     avatar: () => (
-      <button type="button" className={"profile-avatar" + (armed ? " armed" : "")}
+      <button type="button" className={"profile-avatar" + (armed ? " armed" : "")} disabled={editing}
         onPointerDown={(e) => { pointer.current = e.pointerType || "mouse"; }} onClick={onAvatar}
         aria-label={t("profile.editAvatar")}>
         <AvatarStage profile={player.avatar} maxScale={7} />
@@ -110,23 +137,26 @@ export default function ProfileScreen({ firstTime = false, onBack, onSettings, o
     ask: () => <p className="profile-ask">{t("profile.askName")}</p>,
     name: () => (editing
       ? field()
-      : <div className="profile-name">{player.name}</div>),
+      : <>
+        <div className="profile-name">{player.name}</div>
+        {player.age != null && <p className="profile-note">{t("profile.age.value", { n: player.age })}</p>}
+      </>),
     saveName: () => (
       <div className="btn-row profile-name-actions">
-        <button className="btn secondary" onClick={cancel}>{t("profile.cancel")}</button>
-        <button className="btn gold" disabled={!!problem} onClick={save}>{t("profile.save")}</button>
+        <button className="btn secondary" disabled={saving} onClick={cancel}>{t("profile.cancel")}</button>
+        <button className="btn gold" disabled={!!problem || badAge || saving} onClick={commit}>{t("profile.save")}</button>
       </div>
     ),
     hint: () => <p className="profile-note">{t(coarse ? "profile.hint.touch" : "profile.hint.mouse")}</p>,
     storage: () => <p className="profile-note warn">{t("profile.storageFail")}</p>,
-    next: () => <button className="btn gold" disabled={!!problem} onClick={proceed}>{t("profile.next")}</button>,
+    next: () => <button className="btn gold" disabled={!!problem || badAge || saving} onClick={commit}>{t("profile.next")}</button>,
   };
   const ctx = {
     firstTime,
     returning: !firstTime,
     editingName: editing && !firstTime,
     showHint: !firstTime && !editing,
-    accountsEnabled: ACCOUNTS,
+    accountsEnabled: !!session,
     storageFailed: storageFail,
   };
   const slot = (region) => <Slots screen={UI_SCREEN.PROFILE} region={region} ctx={ctx} slots={SLOTS} />;
@@ -135,7 +165,7 @@ export default function ProfileScreen({ firstTime = false, onBack, onSettings, o
     <div className="page-card profile-page">
       {/* En la bienvenida no hay vuelta ni barra: sólo el saludo, centrado como el de la intro. */}
       <div className="page-head" style={firstTime ? { justifyContent: "center" } : undefined}>
-        {!firstTime && <button className="btn secondary" onClick={onBack}>{t("settings.back")}</button>}
+        {!firstTime && <button className="btn secondary" disabled={saving} onClick={onBack}>{t("settings.back")}</button>}
         <h1 className="title-main page-title">{t(firstTime ? "profile.welcome" : "profile.title")}</h1>
         {!firstTime && <div className="title-tools profile-nav">{slot("nav")}</div>}
       </div>
@@ -144,10 +174,13 @@ export default function ProfileScreen({ firstTime = false, onBack, onSettings, o
           <div className="profile-side">{slot("avatar")}</div>
           <div className="profile-main">
             {slot("main")}
+            {saveError && <p className="profile-note warn" role="alert">{t(saveError)}</p>}
+            {saving && <p className="profile-note" role="status">{t("profile.account.wait")}</p>}
             <div className="btn-row">{slot("actions")}</div>
           </div>
         </div>
       </div>
+      {showAccount && <ProfileAccount session={session} guest={guest} onClose={() => setShowAccount(false)} />}
     </div>
   );
 }

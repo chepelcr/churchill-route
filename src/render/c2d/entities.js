@@ -340,19 +340,17 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   const build = (R) => {
     if (body && veh.body3d) rigBoxes(R, veh.body3d, hwM, hhM, ink, zk, steer);
     if (rider && driver) paintRider(R, driver, VEHICLE_REG.driver3d, ink, hwM, hhM, steer);
-    if (parkedHelmet && driver) {
-      const { side, progress } = parkedHelmet, grip = parkedHelmet.animation.helmetOnGrip ? driver.hands : null;
-      const fromU = driver.at[0] * hwM, fromV = driver.at[1] * hhM, fromZ = driver.seatM + 0.96;
-      const u0 = grip ? grip[0] * hwM : fromU, v0 = grip ? grip[1] * hhM * side : fromV;
-      const z0 = grip ? grip[2] - 0.27 : driver.seatM + 0.2;
+    if (parkedHelmet && driver?.helmet) {
+      const { side, progress } = parkedHelmet;
+      const u = driver.at[0] * hwM, seatV = driver.at[1] * hhM;
+      const r = 0.23 * (driver.scale || 1), color = ink(driver.helmet);
       const t = Math.min(1, Math.max(0, (progress - 0.09) / 0.46));
-      const u = fromU + (u0 - fromU) * t, v = fromV + (v0 - fromV) * t + side * Math.sin(t * Math.PI) * 0.26;
-      const z = fromZ + (z0 - fromZ) * t + Math.sin(t * Math.PI) * 0.18;
-      const color = ink(driver.helmet || "$roof"), r = 0.23 * (driver.scale || 1);
+      const reach = Math.sin(t * Math.PI);
+      const v = seatV + side * reach * 0.26;
+      const z = driver.seatM + 0.96 * (1 - t) + r * t + reach * 0.18;
       R.at(z + r, () => {
         R.ball([u, v, z], r, color, 10);
         R.box(u + r * 0.73, v, z - 0.055, z + 0.055, r * 0.72, r * 1.62, VEHICLE_REG.driver3d.shoe);
-        if (grip && t === 1) R.line([[u, v, z + r], [u, v, grip[2]]], 0.035, VEHICLE_REG.driver3d.shoe);
       });
     }
     R.flush();

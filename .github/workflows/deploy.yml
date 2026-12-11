@@ -30,7 +30,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build
         env:
-          VITE_SEASONS_API_URL: ${{ github.ref == 'refs/heads/development' && vars.DEV_SEASONS_API_URL || '' }}
+          VITE_SEASONS_API_URL: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_SEASONS_API_URL' || 'PROD_SEASONS_API_URL'] }}
+          VITE_PROFILE_BACKEND_URL: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_PROFILE_BACKEND_URL' || 'PROD_PROFILE_BACKEND_URL'] }}
+          VITE_PROFILE_PUBLISHABLE_KEY: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_PROFILE_PUBLISHABLE_KEY' || 'PROD_PROFILE_PUBLISHABLE_KEY'] }}
         run: pnpm build
       # ---- Android APK (published with the site at /churchill.apk) --------
       # Skipped with a warning until the ANDROID_KEYSTORE_B64 /

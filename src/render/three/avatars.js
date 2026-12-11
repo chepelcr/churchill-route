@@ -8,14 +8,14 @@
 // Las personas se piden por DUEÑO (el objeto que la entrega cada cuadro: el actor del paseo, un peatón): una
 // que no se pidió en este cuadro se esconde, y una que no se pide en un rato se suelta.
 import {
-  Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshLambertMaterial,
+  Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute,
 } from "three";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { BONES, PARENT, rigOf, statureOf } from "../../avatar/voxel.js";
 import { reachArms } from "../../avatar/skeleton.js";
-import { costumePieces, costumeReach } from "../../avatar/costumes.js";
+import { costumePieces, costumeReach, robedBody } from "../../avatar/costumes.js";
 import { modelFor, pumpModels } from "../../avatar/models.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
 
@@ -42,6 +42,7 @@ function buildGeometry(carved) {
 
 export function createAvatarLayer(parent) {
   const material = new MeshLambertMaterial({ vertexColors: true });
+  const litTrim = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const group = new Group();
   group.name = "avatares";
   parent.add(group);
@@ -92,6 +93,7 @@ export function createAvatarLayer(parent) {
   function drop(owner, p) {
     group.remove(p.root);
     p.mesh.skeleton.dispose();
+    for (const piece of p.dress || []) piece.geometry.dispose();
     p.shape.users--;
     people.delete(owner);
   }
@@ -158,8 +160,8 @@ export function createAvatarLayer(parent) {
       g.setAttribute("normal", new BufferAttribute(new Float32Array(M.normals), 3));
       g.setAttribute("color", new BufferAttribute(new Float32Array(M.colors.map(toLinear)), 3));
       g.setIndex(new BufferAttribute(new Uint32Array(M.indices), 1));
-      const mesh = new Mesh(g, material);
-      mesh.castShadow = mesh.receiveShadow = true;
+      const mesh = new Mesh(g, piece.unlit ? litTrim : material);
+      mesh.castShadow = mesh.receiveShadow = !piece.unlit;
       p.bones[BONES.indexOf(piece.bone)].add(mesh);
       p.dress.push(mesh);
     }
@@ -210,7 +212,7 @@ export function createAvatarLayer(parent) {
     draw(owner, profile, o) {
       const carved = modelFor(profile);
       if (!carved) return false;
-      const shape = shapeFor(carved), p = personFor(owner, shape);
+      const shape = shapeFor(o.dress ? robedBody(carved, o.dress.look) : carved), p = personFor(owner, shape);
       p.seen = frame;
       p.root.visible = o.visible !== false;
       // `heightM` es la coronilla de una persona de estatura media (`voxel.js → crownRows`): la estatura y la

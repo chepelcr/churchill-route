@@ -79,6 +79,7 @@ export function setWorldRenderMode(mode) {
 let canvas = null, perspective = null, pendingPerspective = null;
 let captureView = null, visibleView = null, fade = 0, lastTime = null;
 let worldBlend = 0, blendCanvas = null;
+let walkHudBlend = 0;
 const WORLD_BLEND_SECONDS = 0.36;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const { origin, hostname, search } = window.location;
@@ -167,7 +168,7 @@ export function render(tSeconds) {
   // de grabación, y con la grabación encima el lienzo ni se pinta
   updateTunnelVeil(tSeconds);
   updateFerryVeils(tSeconds);
-  let opacity = 1, screenOnly = false;
+  let opacity = 1, screenOnly = false, hudBlend = 0;
   // EL DIRECTOR DE CÁMARAS, si hay un modo activo (o un paso en curso): manda la pose y cuánto se desvanece
   // el lienzo. Sin modo, la cámara de grabación de siempre (`setCaptureView`)
   const directed = captureAllowed && !state.parkWalk ? updateCameras({
@@ -205,7 +206,10 @@ export function render(tSeconds) {
     if ((world3dRequested || nextBlend > 0) && perspective) {
       const walk = state.parkWalk ? parkWalkPose(camera, state.parkWalk, reducedMotion.matches, dt) : null;
       screenOnly = perspective.draw(camera, 1, dt, walk?.pose ?? { ...gamePose(camera), world: true }, tSeconds, 1 - (walk?.blend ?? 0));
-      if (screenOnly && walk) opacity = 1 - walk.blend;
+      if (screenOnly && walk) {
+        hudBlend = walk.blend;
+        opacity = 1 - hudBlend;
+      }
       canvas.style.opacity = String(opacity);
     } else { perspective?.hide(); canvas.style.opacity = "1"; }
 
@@ -218,6 +222,10 @@ export function render(tSeconds) {
   if (!blending && blendCanvas) {
     blendCanvas.remove();
     blendCanvas = null;
+  }
+  if (hudBlend !== walkHudBlend) {
+    walkHudBlend = hudBlend;
+    canvas.parentElement?.style.setProperty("--walk-hud-progress", String(hudBlend));
   }
   if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true } : null);
   if (renderPixi && opacity === 1) renderPixi(tSeconds, camera);

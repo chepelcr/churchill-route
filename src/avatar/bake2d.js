@@ -42,14 +42,18 @@ export function helmetMesh(r, lift, rgb, seg = 12, rings = 5) {
 function withExtras(carved, extras) {
   const P = Array.from(carved.positions), N = Array.from(carved.normals), C = Array.from(carved.colors);
   const S = Array.from(carved.skin), I = Array.from(carved.indices);
+  const light = Array(S.length).fill(false);
   for (const e of extras) {
     const b = BONES.indexOf(e.bone), J = carved.joints[b], base = P.length / 3, m = e.mesh;
     for (let i = 0; i < m.positions.length; i += 3) P.push(m.positions[i] + J[0], m.positions[i + 1] + J[1], m.positions[i + 2] + J[2]);
     N.push(...m.normals); C.push(...m.colors);
-    for (let i = 0; i < m.positions.length / 3; i++) S.push(b);
+    for (let i = 0; i < m.positions.length / 3; i++) {
+      S.push(b);
+      light.push(e.unlit);
+    }
     for (const q of m.indices) I.push(base + q);
   }
-  return { ...carved, positions: P, normals: N, colors: C, skin: S, indices: I };
+  return { ...carved, positions: P, normals: N, colors: C, skin: S, indices: I, unlit: light };
 }
 
 export const hex = (s) => { const n = parseInt(s.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -86,7 +90,7 @@ export function bakeSprite(carved, pose, alpha, elev, scale = S2.cellPx, extras 
     const qx = N[i * 3], qy = N[i * 3 + 1], qz = N[i * 3 + 2];
     const lx = M[0] * qx + M[1] * qy + M[2] * qz, ly = M[3] * qx + M[4] * qy + M[5] * qz, lz = M[6] * qx + M[7] * qy + M[8] * qz;
     const ll = Math.hypot(lx, ly, lz) || 1; // un hueso estirado no conserva el largo de la normal
-    lit[i] = A + D * Math.max(0, (lx * Lx + ly * Ly + lz * Lz) / ll);
+    lit[i] = carved.unlit?.[i] ? 1 : A + D * Math.max(0, (lx * Lx + ly * Ly + lz * Lz) / ll);
     sx[i] = x * rx + z * rz; sy[i] = -(x * ux + y * uy + z * uz); dz[i] = x * tx + y * ty + z * tz;
     if (sx[i] < minX) minX = sx[i]; if (sx[i] > maxX) maxX = sx[i];
     if (sy[i] < minY) minY = sy[i]; if (sy[i] > maxY) maxY = sy[i];

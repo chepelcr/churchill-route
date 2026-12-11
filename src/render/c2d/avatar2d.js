@@ -20,7 +20,7 @@ import { rigOf } from "../../avatar/voxel.js";
 import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
 import { reachArms } from "../../avatar/skeleton.js";
-import { costumePieces, costumeReach } from "../../avatar/costumes.js";
+import { costumePieces, costumeReach, robedBody } from "../../avatar/costumes.js";
 
 const S2 = AVATARS.sprite2d;
 const SWIM_FRAMES = 4;
@@ -131,8 +131,9 @@ function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = fal
   const extras = dress ? costumePieces(carved, dress.look, dress.inks)
     : helmet ? [{ bone: "head", mesh: helmetMesh(AVATARS.helmet3d.radiusCells, AVATARS.helmet3d.liftCells, rgbOf(helmet)) }] : null;
   const pose = poseOf(carved, act, k, seated, arms, lying, dress ? costumeReach(carved, dress.look) : reach);
-  const b = top ? bakeSprite(carved, pose, Math.PI, Math.PI / 2, S2.cellPx, extras, cut)
-    : bakeSprite(carved, pose, (dir * TAU) / S2.dirs, ELEV, S2.cellPx, extras, cut);
+  const model = dress ? robedBody(carved, dress.look) : carved;
+  const b = top ? bakeSprite(model, pose, Math.PI, Math.PI / 2, S2.cellPx, extras, cut)
+    : bakeSprite(model, pose, (dir * TAU) / S2.dirs, ELEV, S2.cellPx, extras, cut);
   spent += performance.now() - t0;
   return remember(baked, key, { canvas: toCanvas(b.width, b.height, b.data), w: b.width, h: b.height, ax: b.ax, ay: b.ay, px: S2.cellPx }, S2.bakeCache);
 }

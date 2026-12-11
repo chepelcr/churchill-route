@@ -138,17 +138,14 @@ class ServiceRegistryTests(unittest.TestCase):
         self.assertNotRegex(code(os.path.join(ROOT, "src", "content", "remote.js")),
                             r'"https://\w', "remote.js holds its own endpoint again")
 
-    def test_the_accounts_switch_has_something_to_do(self):
-        """LAS CUENTAS (LRC-R26-02) son una bandera y nada más, hasta que existan.
-
-        Encendida, la barra del perfil muestra «Iniciar sesión». Un botón que no
-        hace nada se ve exactamente igual que uno que funciona, así que si la
-        bandera se enciende, `App.jsx` tiene que darle al perfil un `onSession`."""
+    def test_the_account_build_configuration_reaches_the_profile(self):
+        """El botón de cuenta se habilita con ambos valores publicables del entorno."""
         accounts = json.loads(read(SERVICES))["accounts"]
-        self.assertIsInstance(accounts["enabled"], bool)
-        if accounts["enabled"]:
-            app = read(os.path.join(ROOT, "src", "ui", "App.jsx"))
-            self.assertIn("onSession=", app, "accounts.enabled sin un onSession: el botón de sesión saldría muerto")
+        session = read(os.path.join(ROOT, "src", "ui", "useProfileAccount.js"))
+        for field in ("urlEnv", "keyEnv"):
+            self.assertIn(f"import.meta.env.{accounts[field]}", session)
+        app = read(os.path.join(ROOT, "src", "ui", "App.jsx"))
+        self.assertIn("session={profileAccountsEnabled ? profileSession : null}", app)
 
     def test_no_secret_ends_up_in_here(self):
         """THE ONE WITH TEETH.

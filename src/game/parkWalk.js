@@ -61,8 +61,8 @@ export function parkWalkFloor(x, y) {
 
 // Tiempo, salida longitudinal, altura al pasar el asiento y cadencia del paso.
 const exits = {
-  bici: { time: 1.42, forward: -0.85, lift: 0.34, swing: 0.66, helmetOnGrip: true },
-  scooter: { time: 1.56, forward: -0.45, lift: 0.48, swing: 0.82, helmetOnGrip: true },
+  bici: { time: 1.42, forward: -0.85, lift: 0.34, swing: 0.66 },
+  scooter: { time: 1.56, forward: -0.45, lift: 0.48, swing: 0.82 },
   tuktuk: { time: 1.62, forward: 0.08, lift: 0.18, swing: 0.52 },
   cart: { time: 1.45, forward: -1.38, lift: 0.1, swing: 0.42 },
   pickup: { time: 1.8, forward: 0.18, lift: 0.24, swing: 0.54 },

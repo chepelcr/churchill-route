@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { sfx } from "../../game/audio.js";
-import { ONBOARDING_VERSION, currentPlayer, freshAvatar, savePlayer } from "../../game/profile.js";
+import { ONBOARDING_VERSION, freshAvatar } from "../../game/profile.js";
 import { HEAD_ROWS, catalog, composeAvatar, cropSprite, normalizeAvatar, pieceColor } from "../../avatar/index.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
@@ -34,10 +34,11 @@ const piece = (slot, id, current) => {
 };
 const groupOf = (id) => catalog.slots.accessory.find((a) => a.id === id)?.group;
 
-export default function AvatarScreen({ firstTime = false, onBack, onDone }) {
+export default function AvatarScreen({ firstTime = false, profile, onSave, onBack, onDone }) {
   const t = useT();
-  const player = useRef(currentPlayer()).current;
-  const initial = useRef(player.avatar).current;
+  const initial = useRef(profile).current;
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [value, setValue] = useState(initial);
   const [category, setCategory] = useState("body");
   const [direction, setDirection] = useState("front");
@@ -75,13 +76,21 @@ export default function AvatarScreen({ firstTime = false, onBack, onDone }) {
   };
   const shuffle = () => { sfx.play("menu_select"); setValue(freshAvatar()); setFocusAcc(null); };
   const reset = () => { sfx.play("menu_move"); setValue(initial); setFocusAcc(null); };
-  const done = () => {
-    sfx.play("perfect");
-    const saved = { ...currentPlayer(), avatar: value };
-    if (firstTime) saved.onboarding = ONBOARDING_VERSION;
-    savePlayer(saved);
-    onDone(saved);
-  };
+  async function done() {
+    if (saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      if (firstTime) await onSave({ avatar: value, onboarding: ONBOARDING_VERSION });
+      else if (value !== initial) await onSave({ avatar: value });
+      sfx.play("perfect");
+      onDone();
+    } catch (error) {
+      setSaveError(error.message === "profile.account.conflict" ? error.message : "profile.account.unavailable");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   // Las miniaturas se rehacen con cada cambio: muestran el resultado con TU piel y TUS colores.
   const thumbs = useMemo(() => {
@@ -273,7 +282,7 @@ export default function AvatarScreen({ firstTime = false, onBack, onDone }) {
     reset: () => (
       <button className="btn secondary" onClick={reset}><Icon name="reset" size={14} /> {t("avatar.reset")}</button>
     ),
-    done: () => <button className="btn gold" onClick={done}>{t("avatar.done")}</button>,
+    done: () => <button className="btn gold" disabled={saving} onClick={done}>{t("avatar.done")}</button>,
   };
   const ctx = { firstTime, always: true };
   const slot = (region) => <Slots screen={UI_SCREEN.AVATAR} region={region} ctx={ctx} slots={SLOTS} />;
@@ -281,7 +290,7 @@ export default function AvatarScreen({ firstTime = false, onBack, onDone }) {
   return (
     <div className="page-card avatar-page">
       <div className="page-head">
-        <button className="btn secondary" onClick={() => { sfx.play("menu_move"); onBack(); }}>{t("settings.back")}</button>
+        <button className="btn secondary" disabled={saving} onClick={() => { sfx.play("menu_move"); onBack(); }}>{t("settings.back")}</button>
         <h1 className="title-main page-title">{t("avatar.title")}</h1>
         <span className="page-head-spacer" aria-hidden="true"></span>
       </div>
@@ -289,7 +298,11 @@ export default function AvatarScreen({ firstTime = false, onBack, onDone }) {
         <div className="avatar-left">{slot("left")}</div>
         <div className="avatar-right">{slot("right")}</div>
       </div>
-      <div className="avatar-foot">{slot("actions")}</div>
+      <div className="avatar-foot">
+        {saveError && <p className="profile-note warn" role="alert">{t(saveError)}</p>}
+        {saving && <p className="profile-note" role="status">{t("profile.account.wait")}</p>}
+        {slot("actions")}
+      </div>
     </div>
   );
 }

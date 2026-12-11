@@ -108,10 +108,12 @@ export function gamePose(frame) {
  */
 export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const C = CAM.walk, actor = walk.actor, a = walk.cameraFacing, c = Math.cos(a), s = Math.sin(a);
+  const walking = walk.phase === "walking";
   const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y)
-    + (walk.phase === "walking" ? walk.footHeightM : 0);
+    + (walking ? walk.footHeightM : 0);
   const wantM = Math.min(C.maxDistM, Math.max(C.minDistM, C.backM / (tuning.zoom || 1) / (gameState.walkZoom || 1)));
-  const back = wantM * Math.cos(walk.cameraPitch) * ppm;
+  const transitionRoom = walking ? 0 : Math.sin(Math.PI * walk.progress);
+  const back = (wantM + 2 * transitionRoom) * Math.cos(walk.cameraPitch) * ppm;
   let limit = back;
   for (let step = C.probeStepM * ppm; step < back; step += C.probeStepM * ppm) {
     if (!parkCameraClear(actor.x - c * step, actor.y - s * step)) { limit = Math.max(0, step - C.clearM * ppm); break; }
@@ -142,7 +144,15 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
     aim: [actor.x + c * ppm * C.aimAheadM, actor.y + s * ppm * C.aimAheadM, height + Math.max(0.35, 1.4 - tilt * 5.8)],
     up: [0, 0, 1], fovDeg: cam.fov,
   };
-  return { pose: { ...blendPose(gamePose(frame), follow, blend), free: blend }, blend };
+  const above = gamePose(frame), pose = blendPose(above, follow, blend);
+  if (!walking && !reducedMotion) {
+    const { p, veh, zM } = gameState;
+    const focus = [(p.x + actor.x) / 2, (p.y + actor.y) / 2, zM + (veh.heightM || 1.6) * 0.5];
+    // Durante el descenso el encuadre sigue al vehículo y a quien baja de él.
+    const settle = smooth(Math.max(0, (blend - 0.55) / 0.45));
+    pose.aim = lerp3(lerp3(above.aim, focus, smooth(Math.min(1, blend / 0.32))), follow.aim, settle);
+  }
+  return { pose: { ...pose, free: blend }, blend };
 }
 
 const modes = {

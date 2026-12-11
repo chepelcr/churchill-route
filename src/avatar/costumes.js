@@ -69,8 +69,8 @@ function dome(m, { c, r, lat0 = 0, lat1, open = 0, rows = 5, cols = 20, out, inn
 }
 
 /** Un anillo (aro, corona) en el plano horizontal a la altura `y`: de radio `r`, alto `h` y grueso `w`. */
-function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0 }) {
-  const P = (a, rr, yy) => [rr * Math.cos(a), yy, rr * Math.sin(a)];
+function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0, cx = 0, cz = 0 }) {
+  const P = (a, rr, yy) => [cx + rr * Math.cos(a), yy, cz + rr * Math.sin(a)];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU, b = ((i + 1) / n) * TAU;
     m.quad(P(a, r, y), P(a, r, y + h), P(b, r, y + h), P(b, r, y), color);             // afuera
@@ -83,6 +83,30 @@ function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0 }) {
     const l = P(a - d * 0.6, r, y + h), rr = P(a + d * 0.6, r, y + h), t = P(a, r, y + h + tipH);
     m.tri(l, t, rr, color); m.tri(l, rr, t, dim(color, 0.8));
   }
+}
+
+const sleeves = new WeakMap();
+const armBones = new Set([B.upperArmR, B.lowerArmR, B.upperArmL, B.lowerArmL]);
+
+/** Ajusta el forro bajo la túnica y viste las mangas hasta la muñeca. */
+export function robedBody(carved, look) {
+  let dressed = sleeves.get(carved);
+  if (!dressed) sleeves.set(carved, dressed = new Map());
+  const ink = look.robe[2];
+  if (dressed.has(ink)) return dressed.get(ink);
+  const colors = carved.colors.slice(), positions = carved.positions.slice(), cloth = rgb(ink);
+  for (let i = 0; i < carved.skin.length; i++) {
+    const bone = carved.skin[i];
+    if (armBones.has(bone)) colors.set(cloth, i * 3);
+    if (bone === B.hips || bone === B.spine) {
+      const inset = bone === B.hips ? 0.71 : 0.8;
+      positions[i * 3] *= inset;
+      positions[i * 3 + 2] *= inset;
+    }
+  }
+  const result = { ...carved, colors, positions };
+  dressed.set(ink, result);
+  return result;
 }
 
 /** Una caja (la ofrenda) centrada en `c`, de medidas `s`, alineada con el cuerpo. */
@@ -137,23 +161,29 @@ export function costumePieces(carved, look, inks) {
   const r = (name) => { const [x, y, z] = at(name); return [x, y, z]; };
   const robe = rgb(look.robe[1]), robeIn = rgb(look.robe[0]), mantle = rgb(look.mantle), gold = rgb(inks.gold);
   const out = [];
-  const piece = (bone, build) => {
+  const piece = (bone, build, unlit = false) => {
     const m = mesh();
     build(m);
     const j = r(bone);
     for (let i = 0; i < m.positions.length; i += 3) { m.positions[i] -= j[0]; m.positions[i + 1] -= j[1]; m.positions[i + 2] -= j[2]; }
     delete m.tri; delete m.quad; delete m.quad2;
-    out.push({ bone, mesh: m });
+    out.push({ bone, mesh: m, unlit });
   };
   const half = shoulder + K.armCells; // de hombro a hombro con los brazos
-  // LA TÚNICA: del cuello al tobillo, con aire, abierta al frente y más ancha abajo
-  piece("hips", (m) => shell(m, {
-    y0: K.robe.hemCells, y1: robeTop,
-    r0: [K.robe.depthCells * K.robe.flare + K.robe.gapCells, half * K.robe.flare + K.robe.gapCells],
-    r1: [K.robe.depthCells + K.robe.gapCells, half + K.robe.gapCells],
-    open0: (K.robe.openBottomDeg * Math.PI) / 180, open1: (K.robe.openTopDeg * Math.PI) / 180,
-    out: robe, inn: robeIn,
-  }));
+  const waist = at("hips")[1], waistR = [K.robe.depthCells, shoulder - 0.4];
+  const openBottom = (K.robe.openBottomDeg * Math.PI) / 180, openTop = (K.robe.openTopDeg * Math.PI) / 180;
+  // El ruedo se abre abajo. Arriba la tela ciñe el torso y las mangas salen por fuera.
+  piece("hips", (m) => {
+    shell(m, {
+      y0: K.robe.hemCells, y1: waist,
+      r0: [K.robe.depthCells * K.robe.flare + K.robe.gapCells, half * K.robe.flare + K.robe.gapCells],
+      r1: waistR, open0: openBottom, open1: openTop, out: robe, inn: robeIn,
+    });
+    shell(m, {
+      y0: waist, y1: robeTop, r0: waistR, r1: [K.robe.depthCells, shoulder - 1.25],
+      open0: openTop, open1: openTop, out: robe, inn: robeIn,
+    });
+  });
   // EL MANTO: de los hombros a la pantorrilla, por la espalda, un poco más afuera que la túnica
   piece("spine", (m) => shell(m, {
     y0: neck * K.mantle.lowK, y1: neck + K.mantle.riseCells,
@@ -179,7 +209,14 @@ export function costumePieces(carved, look, inks) {
       for (let i = from; i < m.positions.length; i += 3) { m.positions[i] += hc[0]; m.positions[i + 2] += hc[2]; }
     });
   }
-  if (look.crown) piece("head", (m) => band(m, { y: crown - K.crown.sinkCells, r: K.crown.radiusCells, h: K.crown.heightCells, color: gold, points: 6, tipH: K.crown.tipCells }));
+  if (look.crown) {
+    const C = K.crown, [hx, , hz] = at("head");
+    const rim = { y: crown + C.liftCells, r: C.radiusCells, cx: hx - 0.8, cz: hz };
+    piece("head", (m) => band(m, { ...rim, h: C.heightCells, color: gold, points: 6, tipH: C.tipCells }));
+    piece("head", (m) => band(m, {
+      ...rim, y: rim.y - 0.21, r: rim.r + 0.16, h: C.rimCells, w: 0.5, color: rgb(inks.light),
+    }), true);
+  }
   if (look.halo) piece("head", (m) => band(m, { y: crown + K.halo.liftCells, r: K.halo.radiusCells, h: 0.6, w: 1.1, color: rgb(inks.light), n: 20 }));
   if (look.staff) {
     const [sx, sz] = K.staff.atCells;

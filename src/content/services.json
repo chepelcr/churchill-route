@@ -73,7 +73,8 @@
     "kofiNote": "also overridable per-deploy from content.json's `meta.kofi`"
   },
   "accounts": {
-    "_note": "LAS CUENTAS (LRC-R26-02): hasta que existan en el backend, tu nombre y tu personaje viven sólo en el aparato (`src/game/profile.js`). Encender `enabled` muestra el botón de iniciar o cerrar sesión en la barra del perfil — y quien lo encienda tiene que darle a ese botón algo que hacer: sin un `onSession` en `App.jsx`, el botón sale deshabilitado.",
-    "enabled": false
+    "_note": "LAS CUENTAS (LRC-R26-02): el invitado guarda su perfil en el aparato. El acceso a la cuenta se habilita cuando el build recibe la URL y la clave publicable del backend de Amplify.",
+    "urlEnv": "VITE_PROFILE_BACKEND_URL",
+    "keyEnv": "VITE_PROFILE_PUBLISHABLE_KEY"
   }
 }

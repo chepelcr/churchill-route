@@ -667,8 +667,8 @@
       "depthCells": 5.5,
       "gapCells": 1.3,
       "flare": 1.2,
-      "openBottomDeg": 46,
-      "openTopDeg": 14
+      "openBottomDeg": 52,
+      "openTopDeg": 48
     },
     "mantle": {
       "lowK": 0.3,
@@ -684,10 +684,11 @@
       "flare": 1.18
     },
     "crown": {
-      "sinkCells": 2,
-      "radiusCells": 8.8,
-      "heightCells": 2.4,
-      "tipCells": 2.6
+      "liftCells": -0.2,
+      "radiusCells": 7.25,
+      "heightCells": 1.85,
+      "tipCells": 2.25,
+      "rimCells": 0.55
     },
     "halo": {
       "liftCells": 3.5,

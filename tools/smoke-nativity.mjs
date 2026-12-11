@@ -63,6 +63,7 @@ async function start(mobile) {
     Game.setAttract(false);
     Game.state.storyTip = null;
   }, { scene, deckProbes });
+  await page.waitForFunction(() => Game.parkWalkAvailable());
   if (mobile) await page.getByRole("button", { name: /bajarte|get out/i }).tap();
   else await page.keyboard.press("e");
   await page.waitForFunction(() => Game.state.parkWalk?.phase === "walking"

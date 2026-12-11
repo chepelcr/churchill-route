@@ -10,7 +10,7 @@ import { parallaxOffset } from "./depth.js";
 import { makeRig } from "./rig3d.js";
 import { queueOverLike } from "./bodies.js";
 import { registerLampSource } from "./nightlights.js";
-import { nativity, parkSpeaker } from "./nativity.js";
+import { nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
 import { sink3d } from "../sink3d.js";
 
 const TAU = Math.PI * 2;
@@ -220,7 +220,10 @@ export function drawSeasonFixtures(fixtures) {
     queueOverLike({ x: item.x, y: item.y, paint() {
       const sink = sink3d();
       if (item.kind === "nativity" && sink?.fixedRig) {
-        if (W.tileResident(item.x, item.y)) sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, nativity);
+        if (W.tileResident(item.x, item.y)) {
+          sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, nativity);
+          placeNativityPeople(item, sink); // las figuras, personas de Tsuru: cada cuadro, junto al armado fijo
+        }
         return;
       }
       const R = makeRig(ctx, item.x, item.y, item.angle, PX_PER_M, state.cam, "cam", M.shade, item.heightM + 0.5);

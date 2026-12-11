@@ -2,6 +2,13 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { NATIVITY, nativityEntryFront, nativityEntryHeight, nativityHeight } from "../../domain/nativity.js";
 import { reliefAt } from "../centroRelief.js";
+import AVATARS from "../../assets/avatars.json" with { type: "json" };
+import { normalizeAvatar, statureOf } from "../../avatar/index.js";
+import { nativityProfile } from "../../avatar/costumes.js";
+import { modelFor } from "../../avatar/models.js";
+import { paintAvatarSprite } from "./avatar2d.js";
+import { sink3d } from "../sink3d.js";
+import { PX_PER_M } from "../../domain/units.js";
 
 const INK = MATERIALS.seasons.nativity;
 const { gold: GOLD, light: LIGHT, cream: CREAM, wood: WOOD, people, animals } = INK;
@@ -218,7 +225,52 @@ function wings(R, at, item) {
 
 const staffGrip = [0.181, 0.157, 0.59];
 
+// LAS FIGURAS DEL PESEBRE SON PERSONAS DE TSURU con su traje (`avatar/costumes.js`): la túnica y el manto
+// abiertos y con aire, el velo, la corona, la aureola y las alas, el bastón y la ofrenda en las manos. La misma
+// figura en 2D (horneada desde arriba en ángulo) y en 3D (su avatar, puesto cada cuadro junto al armado fijo).
+const profiles = new Map();
+function profileOf(role) {
+  if (!profiles.has(role)) { const p = nativityProfile(role, people); profiles.set(role, p && normalizeAvatar(p)); }
+  return profiles.get(role);
+}
+const dressOf = (role) => ({ key: `pesebre:${role}`, look: people[role], inks: INK });
+const sizeOf = (f, profile) => (f.h * AVATARS.nativity.crownK) / statureOf(profile);
+
 function human(R, f, z0, item) {
+  const profile = profileOf(f.role);
+  // en 3D la pone `placeNativityPeople` cada cuadro: el armado del pesebre es una malla fija
+  if (profile && sink3d()) return;
+  // en el lienzo, su horneado; mientras su modelo se talla, la estatua de siempre
+  if (profile && R.g && !R.shadow && modelFor(profile)) {
+    R.at(z0 + f.h, () => {
+      const base = R.P(f.u, f.v, 0), lean = (m) => { const p = R.P(f.u, f.v, m); return [p[0] - base[0], p[1] - base[1]]; };
+      paintAvatarSprite(R.g, profile, {
+        x: base[0], y: base[1], facing: R.rot + f.angle + Math.PI / 2, lean, floorZ: z0, heightM: sizeOf(f, profile),
+        ppm: R.ppm, moving: false, force: true, dress: dressOf(f.role),
+      });
+    });
+    return;
+  }
+  statue(R, f, z0, item);
+}
+
+/** EN 3D: cada figura, su avatar en su lugar del pesebre, parada en la tarima (medida desde el centro del conjunto). */
+export function placeNativityPeople(item, SK) {
+  if (!SK?.avatar) return;
+  const c = Math.cos(item.angle), s = Math.sin(item.angle), ppm = PX_PER_M;
+  for (const f of NATIVITY.figures) {
+    const profile = profileOf(f.role);
+    if (!profile) continue; // los animales y el Niño en su pesebre van con el armado
+    const z0 = f.base ?? nativityHeight(f.u, f.v, 0);
+    SK.avatar((item._people ??= {})[f.role] ??= {}, profile, {
+      x: item.x + (f.u * c - f.v * s) * ppm, y: item.y + (f.u * s + f.v * c) * ppm, baseAt: [item.x, item.y], baseM: z0,
+      facing: item.angle + f.angle + Math.PI / 2, heightM: sizeOf(f, profile), dress: dressOf(f.role),
+    });
+  }
+}
+
+// LA ESTATUA de antes, para el cuadro en que el modelo de una figura todavía se talla
+function statue(R, f, z0, item) {
   const at = figureSpace(f, z0), h = f.h, look = people[f.role];
   R.at(z0 + h * 0.45, () => {
     if (look.halo) wings(R, at, item);

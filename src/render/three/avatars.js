@@ -15,6 +15,7 @@ import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { BONES, PARENT, rigOf, statureOf } from "../../avatar/voxel.js";
 import { reachArms } from "../../avatar/skeleton.js";
+import { costumePieces, costumeReach } from "../../avatar/costumes.js";
 import { modelFor, pumpModels } from "../../avatar/models.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
 
@@ -144,6 +145,26 @@ export function createAvatarLayer(parent) {
   }
 
   /** LA CAÑA DEL MUELLERO: de la mano hacia el agua (`rod.toward`, del mundo), subiendo. */
+  /** EL TRAJE (el pesebre, `avatar/costumes.js`): cada pieza una malla colgada de su hueso; se arma una vez. */
+  function dressOf(p, dress, carved) {
+    const key = dress?.key || "";
+    if (p.dressKey === key) return;
+    for (const m of p.dress || []) { m.parent?.remove(m); m.geometry.dispose(); }
+    p.dress = []; p.dressKey = key;
+    if (!dress) return;
+    for (const piece of costumePieces(carved, dress.look, dress.inks)) {
+      const g = new BufferGeometry(), M = piece.mesh;
+      g.setAttribute("position", new BufferAttribute(new Float32Array(M.positions), 3));
+      g.setAttribute("normal", new BufferAttribute(new Float32Array(M.normals), 3));
+      g.setAttribute("color", new BufferAttribute(new Float32Array(M.colors.map(toLinear)), 3));
+      g.setIndex(new BufferAttribute(new Uint32Array(M.indices), 1));
+      const mesh = new Mesh(g, material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      p.bones[BONES.indexOf(piece.bone)].add(mesh);
+      p.dress.push(mesh);
+    }
+  }
+
   /** EL CASCO DEL CHOFER (`avatars.json → helmet3d`): un casquete pegado al hueso de la cabeza, en su tinta. */
   function helmetOf(p, ink) {
     if (!ink) { if (p.helmet) p.helmet.visible = false; return; }
@@ -216,7 +237,9 @@ export function createAvatarLayer(parent) {
       gaitPose(gait, { ...shape.rig, cellM }, pose, { seated: o.seated, arms: o.arms, ph: o.ph });
       // LAS MANOS A UN PUNTO (el manubrio, el timón): `reach` en metros de su marco (adelante, arriba, a su derecha)
       pose.scale = null;
-      if (o.reach) reachArms(pose, shape.joints, { R: o.reach.R && o.reach.R.map((v) => v / cellM), L: o.reach.L && o.reach.L.map((v) => v / cellM) });
+      if (o.dress) reachArms(pose, shape.joints, costumeReach(carved, o.dress.look));
+      else if (o.reach) reachArms(pose, shape.joints, { R: o.reach.R && o.reach.R.map((v) => v / cellM), L: o.reach.L && o.reach.L.map((v) => v / cellM) });
+      dressOf(p, o.dress, carved);
       const S = pose.scale;
       for (let i = 0; i < BONES.length; i++) {
         p.bones[i].rotation.set(pose.rot[i * 3], pose.rot[i * 3 + 1], pose.rot[i * 3 + 2]);

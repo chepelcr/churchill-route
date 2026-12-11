@@ -20,6 +20,7 @@ import { rigOf } from "../../avatar/voxel.js";
 import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
 import { reachArms } from "../../avatar/skeleton.js";
+import { costumePieces, costumeReach } from "../../avatar/costumes.js";
 
 const S2 = AVATARS.sprite2d;
 const SWIM_FRAMES = 4;
@@ -119,15 +120,17 @@ function poseOf(carved, act, k, seated, arms, lying = false, reach = null) {
  * visto desde arriba a plomo, con lo de adelante hacia arriba del sprite (quien va en un vehículo, quien está
  * acostada, quien nada); si no, desde arriba en ángulo, en la dirección `dir` de `sprite2d.dirs`.
  */
-function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = false, lying = false, reach = null, cut = -Infinity) {
-  const key = `${keyOf(profile)}|${top ? "top" : dir}|${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${helmet || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}|${cut}`;
+function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = false, lying = false, reach = null, cut = -Infinity, dress = null) {
+  const key = `${keyOf(profile)}|${top ? "top" : dir}|${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${helmet || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}|${cut}|${dress?.key || ""}`;
   let s = baked.get(key);
   if (s) { baked.delete(key); baked.set(key, s); return s; }
   const carved = modelFor(profile);
   if (!carved || (spent >= S2.bakeMs && !force)) return null;
   const t0 = performance.now();
-  const extras = helmet ? [{ bone: "head", mesh: helmetMesh(AVATARS.helmet3d.radiusCells, AVATARS.helmet3d.liftCells, rgbOf(helmet)) }] : null;
-  const pose = poseOf(carved, act, k, seated, arms, lying, reach);
+  // EL TRAJE (el pesebre): sus piezas cuelgan de los huesos y las manos van adonde él dice (`avatar/costumes.js`)
+  const extras = dress ? costumePieces(carved, dress.look, dress.inks)
+    : helmet ? [{ bone: "head", mesh: helmetMesh(AVATARS.helmet3d.radiusCells, AVATARS.helmet3d.liftCells, rgbOf(helmet)) }] : null;
+  const pose = poseOf(carved, act, k, seated, arms, lying, dress ? costumeReach(carved, dress.look) : reach);
   const b = top ? bakeSprite(carved, pose, Math.PI, Math.PI / 2, S2.cellPx, extras, cut)
     : bakeSprite(carved, pose, (dir * TAU) / S2.dirs, ELEV, S2.cellPx, extras, cut);
   spent += performance.now() - t0;
@@ -185,6 +188,7 @@ const TSURU_DIRS = ["front", "right", "back", "left"];
  *   seated   sentada (en la oficina, de chofer); `arms` lo que hace con los brazos (`gait.js → armsPose`)
  *   helmet   la tinta de un casco (`helmetRim`, la de su borde en el sprite plano)
  *   force    hornear o componer aunque se haya acabado el presupuesto del cuadro (tu chofer: no parpadea)
+ *   dress    un traje { key, look, inks } (`avatar/costumes.js`): sus piezas y adónde van las manos
  *   view     "top": vista desde arriba a plomo, girada con su `facing` (quien va en un vehículo, en un bote)
  *   lying    acostada boca arriba (en su toalla), desde arriba; `reach` sus manos en un punto, en metros de su
  *            marco (adelante, arriba, a su derecha); `cutM` lo que está bajo esa altura no se ve (quien nada);
@@ -213,7 +217,7 @@ export function paintAvatarSprite(g, profile, o) {
   if (!profile.wheelchair?.enabled) {
     const dir = ((Math.round((alpha / TAU) * S2.dirs) % S2.dirs) + S2.dirs) % S2.dirs;
     const k = act === "walk" ? ((Math.floor(turns * S2.walkFrames) % S2.walkFrames) + S2.walkFrames) % S2.walkFrames : 0;
-    sp = bakedFrame(profile, dir, act, k, seated, o.arms, o.helmet, o.force);
+    sp = bakedFrame(profile, dir, act, k, seated, o.arms, o.helmet, o.force, false, false, null, -Infinity, o.dress);
   }
   let flatHelmet = false;
   if (!sp) {

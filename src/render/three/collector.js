@@ -234,11 +234,12 @@ export function createCollector(materials, { dropAt = null } = {}) {
       // el chofer va con el vehículo del jugador: en primera persona se esconde con él (`setPlayerVisible`)
       if (tag === "player") playerPeople.add(owner);
       return avatars.draw(owner, profile, {
-        X: o.x / ppm, Z: o.y / ppm, Y: ground(o.x, o.y) + (o.baseM || 0), facing: o.facing || 0,
+        // `baseAt`: el punto cuyo suelo es la base (el pesebre: su tarima se mide desde el centro del conjunto)
+        X: o.x / ppm, Z: o.y / ppm, Y: ground(...(o.baseAt || [o.x, o.y])) + (o.baseM || 0), facing: o.facing || 0,
         // `heightM` exacto lo trae quien ya sabe su tamaño (el chofer, del tamaño de su vehículo)
         heightM: o.heightM ?? ACTORS.person3d.topM * statureK(sink.vehicleReal) * (o.scale || 1), gait: o.gait, seated: o.seated,
         arms: o.arms, jump: o.jump, ph: o.ph, chair: o.chair, rod: o.rod, roll: o.roll, helmet: o.helmet,
-        reach: o.reach, lying: o.lying,
+        reach: o.reach, lying: o.lying, dress: o.dress,
       });
     },
     /** Lo que se entregue hasta el próximo `mark(null)` es del jugador. */

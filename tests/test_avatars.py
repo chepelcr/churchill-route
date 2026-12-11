@@ -251,6 +251,42 @@ class TheTwoLayers(unittest.TestCase):
         self.assertGreater(sc["walkTopM"], sc["humanM"], "con la cabeza de Tsuru, a escala real parecen enanos")
 
 
+class TheNativity(unittest.TestCase):
+    """Las figuras del pesebre son personas de Tsuru con su traje: el reparto nombra a las mismas figuras humanas
+    que las tintas del pesebre, con peinados y barbas que Tsuru tiene, y las medidas de los trajes tienen sentido."""
+
+    def setUp(self):
+        self.reg = json.loads(REGISTRY.read_text(encoding="utf-8"))
+        self.cat = json.loads(CATALOG.read_text(encoding="utf-8"))
+        mats = json.loads((ROOT / "src" / "assets" / "materials.json").read_text(encoding="utf-8"))
+        self.people = notes_out(mats["seasons"]["nativity"]["people"])
+
+    def test_the_cast_is_the_nativity_people(self):
+        cast = notes_out(self.reg["nativity"]["cast"])
+        self.assertEqual(set(cast), set(self.people), "cada figura humana del pesebre tiene su persona, y nada más")
+
+    def test_the_cast_wears_what_tsuru_has(self):
+        hair = {e["id"] for e in self.cat["slots"]["hair"]}
+        facial = {e["id"] for e in self.cat["slots"]["facial_hair"]}
+        for role, c in notes_out(self.reg["nativity"]["cast"]).items():
+            self.assertIn(c["hair"], hair, role)
+            self.assertIn(c.get("facial", "none"), facial, role)
+            self.assertIn(c.get("height", 0), (-2, -1, 0, 1, 2), role)
+        veiled = [r for r, look in self.people.items() if look.get("veil")]
+        for role in veiled:
+            self.assertNotIn(self.reg["nativity"]["cast"][role]["hair"], ("long", "braids", "afro", "wavy"),
+                             f"{role}: el velo cubre el pelo entero, uno largo o voluminoso le saldría por debajo")
+
+    def test_the_costumes_hang_off_the_body(self):
+        K = self.reg["costumes"]
+        self.assertGreater(K["robe"]["gapCells"], 0, "la túnica no va pegada al cuerpo")
+        self.assertGreater(K["mantle"]["gapCells"], K["robe"]["gapCells"], "el manto va por fuera de la túnica")
+        self.assertGreaterEqual(K["robe"]["flare"], 1, "la túnica se abre hacia abajo")
+        self.assertTrue(0 < K["robe"]["openTopDeg"] <= K["robe"]["openBottomDeg"] < 90, "abierta al frente, más abajo que arriba")
+        self.assertGreater(K["veil"]["radiusCells"], K["headCells"] / 2 + 1.5, "el velo pasa por fuera de la cabeza y el pelo")
+        self.assertTrue(0.5 < self.reg["nativity"]["crownK"] < 1)
+
+
 class TheVoxelsAndTheStep(unittest.TestCase):
     """El tallado (`voxel.js`) y el paso (`gait.js`) leen el registro: un nombre mal escrito ahí no falla, se
     ignora — una parte que no pinta encima de nadie, un bolso que se talla de lado, un hueso que no existe."""

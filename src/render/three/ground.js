@@ -37,6 +37,14 @@ const CHUNK_PX = W.TILE_PX / 10;   // 80 m: diez por mosaico, así un trozo nunc
 const CHUNK_M = CHUNK_PX / ppm;
 const NEAR_TEX = 1024, FAR_TEX = 512;
 const NEAR_M = 70, FAR_M = 175, KEEP_M = 230;
+// DE CERCA Y CON LA CÁMARA BAJA (a pie, el dron): el suelo junto al ojo se ve a dos metros, y a 1024 px por trozo
+// (12,8 px/m) cada texel mide casi 8 cm — borroso y a escalones. Los trozos a menos de `FINE_M` del foco se pintan
+// a `FINE_TEX` (19 px/m). Son dos texturas por trozo (la acera y la calzada), así que el escalón fino se queda
+// en los pocos trozos que rodean al ojo y se vuelve a pintar a su tamaño de siempre cuando el ojo se va
+const FINE_TEX = 1536, FINE_M = 40;
+// el filtro anisotrópico (lo pone la vista 3D, `view3d.groundAnisotropy`): lo que más afila el suelo visto de costado
+let ANISO = 4;
+export function setGroundAnisotropy(n) { ANISO = Math.max(1, n | 0); }
 const PER_FRAME = 1;
 //: cuánto puede tardar el repintado de trozos en un cuadro (ms): pasado esto, el resto espera al siguiente
 const BUDGET_MS = 6;
@@ -96,7 +104,7 @@ function paintChunk(i, j, size, tSeconds) {
 const texture = (canvas) => {
   const tex = new CanvasTexture(canvas);
   tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = ANISO;
   return tex;
 };
 
@@ -282,8 +290,9 @@ export function createGroundDetail(wallMaterial) {
     return { meshes, texs: [texUp, texDown], mask, walls };
   }
 
-  // `farM`: hasta dónde se pinta (la vista del juego sabe cuánto suelo encuadra); de cerca, siempre `NEAR_M`
-  function update(fx, fy, tSeconds, farM = FAR_M) {
+  // `farM`: hasta dónde se pinta (la vista del juego sabe cuánto suelo encuadra); de cerca, siempre `NEAR_M`.
+  // `fine`: la cámara está baja (a pie, el dron) y el suelo junto al ojo va a `FINE_TEX`
+  function update(fx, fy, tSeconds, farM = FAR_M, fine = false) {
     const t0 = performance.now();
     const want = [];
     const r = Math.ceil(farM / CHUNK_M), ci = Math.floor(fx / CHUNK_PX), cj = Math.floor(fy / CHUNK_PX);
@@ -296,7 +305,8 @@ export function createGroundDetail(wallMaterial) {
       const bounds = [i * CHUNK_PX, j * CHUNK_PX, (i + 1) * CHUNK_PX, (j + 1) * CHUNK_PX];
       const hilly = reliefTouches(...bounds);
       if (hilly && reliefPending(...bounds)) continue;
-      want.push({ hilly, key: `${i},${j}`, i, j, d, size: d <= Math.max(NEAR_M, farM * 0.75) ? NEAR_TEX : FAR_TEX });
+      const size = fine && d <= FINE_M ? FINE_TEX : d <= Math.max(NEAR_M, farM * 0.75) ? NEAR_TEX : FAR_TEX;
+      want.push({ hilly, key: `${i},${j}`, i, j, d, size });
     }
     if (want.some((w) => w.hilly)) {
       const { direction, light } = reliefSun();
@@ -306,16 +316,23 @@ export function createGroundDetail(wallMaterial) {
     want.sort((a, b) => a.d - b.d);
     let built = 0;
     const pk = tone(), ratio = [1, 1, 1];
+    // MIENTRAS FALTE SUELO, PRIMERO SE CUBRE: un trozo nuevo que pide el escalón fino sale a su tamaño de siempre, y
+    // se afina cuando ya no falta ninguno. Pintar a `FINE_TEX` de entrada demoraba la vista a pie lo que tarda en
+    // pintarse el doble de píxeles, y en un lienzo por software eso pasaba de medio minuto
+    const missing = want.some((w) => !chunks.has(w.key));
     for (const w of want) {
       const c = chunks.get(w.key);
-      if (c && c.size >= w.size) {
+      if (missing && c) continue;
+      const size = !c && w.size === FINE_TEX ? NEAR_TEX : w.size;
+      // un trozo fino que ya no está junto al ojo vuelve a su tamaño: si no, caminar por el parque los acumula
+      if (c && c.size >= size && !(c.size === FINE_TEX && size < FINE_TEX)) {
         retint(c.pk, pk, ratio);
         if (Math.max(Math.abs(ratio[0] - 1), Math.abs(ratio[1] - 1), Math.abs(ratio[2] - 1)) <= RETINT_MAX) continue;
       }
       if (built >= PER_FRAME || performance.now() - t0 > BUDGET_MS) break;
-      const made = build(w, tSeconds);
+      const made = build({ ...w, size }, tSeconds);
       if (c) free(w.key, c);
-      chunks.set(w.key, { ...made, size: w.size, i: w.i, j: w.j, pk, tint: null });
+      chunks.set(w.key, { ...made, size, i: w.i, j: w.j, pk, tint: null });
       built++;
     }
     // el tinte de la hora, a cada trozo cuya paleta quedó atrás (una vez por cambio, no por cuadro)

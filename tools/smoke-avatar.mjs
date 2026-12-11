@@ -325,6 +325,35 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
   console.log(`· las manos al manubrio: ${cases} muñecas, la peor a ${worst.toFixed(3)} celdas del punto, al alcance y estirando el brazo`);
 }
 
+// ——— 5d. el pesebre: cada figura con su traje, mallas sanas y las manos en su lugar ———
+{
+  const COST = await import(pathToFileURL(join(ROOT, "src/avatar/costumes.js")).href);
+  const SKEL = await import(pathToFileURL(join(ROOT, "src/avatar/skeleton.js")).href);
+  const GAIT4 = await import(pathToFileURL(join(ROOT, "src/game/gait.js")).href);
+  const MATS = JSON.parse(readFileSync(join(ROOT, "src/assets/materials.json"), "utf8")).seasons.nativity;
+  let pieces = 0, tris = 0;
+  for (const role of Object.keys(AVATARS.nativity.cast).filter((k) => !k.startsWith("_"))) {
+    const profile = SCHEMA.normalizeAvatar(COST.nativityProfile(role, MATS.people));
+    const carved = VOX.carveAvatar(profile), look = MATS.people[role];
+    for (const piece of COST.costumePieces(carved, look, MATS)) {
+      const M = piece.mesh, n = M.positions.length / 3;
+      if (!n || M.indices.length % 3 || M.indices.some((q) => q >= n) || !M.positions.every(Number.isFinite)) fail(`pesebre ${role}: una pieza de ${piece.bone} salió rota`);
+      if (VOX.BONES.indexOf(piece.bone) < 0) fail(`pesebre ${role}: cuelga de un hueso que no existe (${piece.bone})`);
+      pieces++; tris += M.indices.length / 3;
+    }
+    const reach = COST.costumeReach(carved, look);
+    if (reach) {
+      const pose = SKEL.reachArms(GAIT4.gaitPose(GAIT4.newGait(), { ...VOX.rigOf(carved), cellM: 0.06 }), carved.joints, reach);
+      const { T } = SKEL.boneMatrices(carved.joints, pose);
+      for (const [side, bone] of [["R", B.handR], ["L", B.handL]]) {
+        const miss = Math.hypot(...[0, 1, 2].map((i) => T[bone][i] - reach[side][i]));
+        if (miss > 0.6) fail(`pesebre ${role}: la mano ${side} quedó a ${miss.toFixed(2)} celdas de su lugar`);
+      }
+    }
+  }
+  console.log(`· el pesebre: ${pieces} piezas de traje (${tris} triángulos) en ${Object.keys(AVATARS.nativity.cast).filter((k) => !k.startsWith("_")).length} figuras, con las manos en la ofrenda, el bastón o rezando`);
+}
+
 // ——— 6. el paso ———
 {
   const rig = { hip: 10, knee: 7, ankle: 2, cellM: 2 / 42 }, hipM = rig.hip * rig.cellM;

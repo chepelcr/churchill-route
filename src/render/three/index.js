@@ -10,7 +10,7 @@ import { surfacePoint } from "./geometry.js";
 import { buildTile, disposeTile } from "./world.js";
 import { createCollector } from "./collector.js";
 import { collectAround } from "./collect.js";
-import { createGroundDetail } from "./ground.js";
+import { createGroundDetail, setGroundAnisotropy } from "./ground.js";
 import { veilAlpha } from "../tunnelVeil.js";
 import { sunDirection3, sunlight } from "../sun.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
@@ -62,6 +62,12 @@ export function setupPerspective(canvas) {
   const context = layer.getContext("webgl2", { alpha: false, antialias: true });
   if (!context) return null;
   const renderer = new WebGLRenderer({ canvas: layer, context });
+  // EL FILTRO ANISOTRÓPICO DEL SUELO: en una tarjeta de verdad 8 es casi gratis y afila el suelo visto de costado; un
+  // dibujante por software (SwiftShader, llvmpipe) emula cada muestra y ahí cuesta un tercio del cuadro: 4
+  const glInfo = context.getExtension("WEBGL_debug_renderer_info");
+  const glName = glInfo ? String(context.getParameter(glInfo.UNMASKED_RENDERER_WEBGL)) : "";
+  const software = /swiftshader|llvmpipe|software/i.test(glName);
+  setGroundAnisotropy(Math.min(renderer.capabilities.getMaxAnisotropy(), software ? 4 : EFFECTS.view3d.groundAnisotropy));
   // LA SOMBRA LA TIRA EL SOL DEL JUEGO (`sun.js`): el mismo rayo que las sombras del lienzo, ahora con un mapa
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFSoftShadowMap;
@@ -164,8 +170,9 @@ export function setupPerspective(canvas) {
     if (width !== w || height !== h) {
       width = w;
       height = h;
-      // en un teléfono la escena 3D no pasa de 1,5 píxeles por píxel CSS: la diferencia no se ve y cuesta casi el doble
-      renderer.setPixelRatio(Math.min(TOUCH ? 1.5 : 2, canvas.width / w));
+      // los píxeles por píxel CSS de la escena, con su tope (`view3d.pixelRatio`): a 1,5 en un teléfono se veía borrosa
+      const PR = EFFECTS.view3d.pixelRatio;
+      renderer.setPixelRatio(Math.min(TOUCH ? PR.touch : PR.desktop, canvas.width / w));
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
@@ -231,7 +238,7 @@ export function setupPerspective(canvas) {
     const worldView = !!shot?.world;
     const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12
       : state.parkWalk ? WALK_COLLECT_R : COLLECT_R;
-    groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined);
+    groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView);
     // en cámara libre (el dron) el vehículo del jugador sale con sus proporciones de verdad (`entities.js →
     // paintPlayer3d`): cuánto de libre tiene la pose, de 0 (la del juego) a 1
     const free = shot?.eye && !shot.world && !shot.game ? (shot.free ?? 1) : 0;

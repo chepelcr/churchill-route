@@ -300,6 +300,31 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
   console.log(`· la persona en 2D: ${n} cuadros horneados desde arriba a ${AVATARS.sprite2d.elevDeg}°, el peor en ${worst.toFixed(2)} ms`);
 }
 
+// ——— 5c. las manos al manubrio: el IK lleva la muñeca al punto, doblando el codo o estirando el brazo ———
+{
+  const SKEL = await import(pathToFileURL(join(ROOT, "src/avatar/skeleton.js")).href);
+  const GAIT3 = await import(pathToFileURL(join(ROOT, "src/game/gait.js")).href);
+  let worst = 0, cases = 0;
+  for (const [label, profile] of profiles.slice(0, 8)) {
+    const carved = VOX.carveAvatar(profile), rig = { ...VOX.rigOf(carved), cellM: 0.06 };
+    const sh = carved.joints[B.upperArmR];
+    // a la mano: adelante del hombro y abajo (dobla el codo); lejos, como el manubrio de la moto (se estira)
+    for (const far of [0.6, 3.2]) {
+      const arm = Math.hypot(...[0, 1, 2].map((i) => carved.joints[B.lowerArmR][i] - sh[i])) + Math.hypot(...[0, 1, 2].map((i) => carved.joints[B.handR][i] - carved.joints[B.lowerArmR][i]));
+      const R = [sh[0] + arm * far * 0.8, sh[1] - arm * 0.3, sh[2] + arm * far * 0.4];
+      const L = [R[0], R[1], -R[2]];
+      const pose = SKEL.reachArms(GAIT3.gaitPose(GAIT3.newGait(), rig, { rot: new Float32Array(48), root: [0, 0, 0] }, { seated: true }), carved.joints, { R, L });
+      const { T } = SKEL.boneMatrices(carved.joints, pose);
+      for (const [want, bone] of [[R, B.handR], [L, B.handL]]) {
+        const miss = Math.hypot(...[0, 1, 2].map((i) => T[bone][i] - want[i]));
+        worst = Math.max(worst, miss); cases++;
+        if (miss > 0.6) fail(`manos ${label}: la muñeca quedó a ${miss.toFixed(2)} celdas del manubrio (${far < 1 ? "al alcance" : "estirando el brazo"})`);
+      }
+    }
+  }
+  console.log(`· las manos al manubrio: ${cases} muñecas, la peor a ${worst.toFixed(3)} celdas del punto, al alcance y estirando el brazo`);
+}
+
 // ——— 6. el paso ———
 {
   const rig = { hip: 10, knee: 7, ankle: 2, cellM: 2 / 42 }, hipM = rig.hip * rig.cellM;

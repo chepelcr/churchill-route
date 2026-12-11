@@ -71,6 +71,8 @@ const flatRoad = (road) => road.bridge || road.cls === "bridge" || road.barro ||
 const DISCARD = {
   rig: (x, y, rot, rigPpm) => nullRig(x, y, rot, rigPpm),
   body() {}, person() {}, tree() {}, lamp() {}, mark() {},
+  // la gente de Tsuru también la pone el recolector: "ya está", así nadie cae a su dibujo plano en el suelo
+  avatar: () => true,
 };
 
 function paintChunk(i, j, size, tSeconds) {

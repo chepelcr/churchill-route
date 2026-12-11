@@ -238,6 +238,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
         // `heightM` exacto lo trae quien ya sabe su tamaño (el chofer, del tamaño de su vehículo)
         heightM: o.heightM ?? ACTORS.person3d.topM * statureK(sink.vehicleReal) * (o.scale || 1), gait: o.gait, seated: o.seated,
         arms: o.arms, jump: o.jump, ph: o.ph, chair: o.chair, rod: o.rod, roll: o.roll, helmet: o.helmet,
+        reach: o.reach, lying: o.lying,
       });
     },
     /** Lo que se entregue hasta el próximo `mark(null)` es del jugador. */

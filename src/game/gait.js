@@ -102,6 +102,9 @@ function armsPose(rot, arms, t = 0, ph = 0) {
     for (const k of [R, L]) { set(k, 0, 0.65); set(k + 1, 0, 1.05); }
   } else if (arms === "type") {
     for (const [k, s] of [[R, -1], [L, 1]]) { set(k, s * 0.12, 0.55); set(k + 1, 0, 1.05 + 0.09 * Math.sin(t * 14 + s * 1.6 + ph)); }
+  } else if (arms === "swim") {
+    // NADANDO (el balneario): crol, un brazo adelante por encima del agua mientras el otro tira atrás
+    for (const [k, s] of [[R, 0], [L, Math.PI]]) { const w = Math.sin(t * 3.2 + ph + s); set(k, 0, 1.55 + 1.45 * w); set(k + 1, 0, 0.35 - 0.3 * w); }
   }
 }
 

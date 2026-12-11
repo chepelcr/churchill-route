@@ -652,5 +652,9 @@
   "stature": {
     "_note": "CUÁNTO SE DIFERENCIA LA GENTE EN ALTURA. Tsuru suma o quita dos filas por paso de estatura (de −2 a +2, `compose.js → proportion`), apenas un 10 % de punta a punta; `stepK` además escala a la persona ENTERA un tanto por paso, en 2D y en 3D por igual (`voxel.js → statureOf`): con 0,07 la más baja mide 0,78 de la media y la más alta 1,24.",
     "stepK": 0.07
+  },
+  "swim": {
+    "_note": "QUIEN NADA (las piscinas del Faro): boca abajo, de crol, con el agua a la mitad del cuerpo. Se acuesta alrededor de la cadera hacia adelante (la cabeza hacia donde nada) y el agua pasa a la altura de su cadera (`gait.scale.hipK`): en 3D el suelo tapa lo de abajo, en 2D el horneado no dibuja lo que queda debajo (`bake2d.js → cutBelow`). `lieLiftK`: cuánto se levanta del suelo quien está acostada boca arriba (su espalda tiene grosor), en fracción de su coronilla.",
+    "lieLiftK": 0.1
   }
 }

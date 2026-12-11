@@ -19,8 +19,10 @@ import { modelFor } from "../../avatar/models.js";
 import { rigOf } from "../../avatar/voxel.js";
 import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
+import { reachArms } from "../../avatar/skeleton.js";
 
 const S2 = AVATARS.sprite2d;
+const SWIM_FRAMES = 4;
 const TAU = Math.PI * 2;
 const ELEV = (S2.elevDeg * Math.PI) / 180;
 
@@ -84,11 +86,14 @@ export function spriteFrame(profile, pose, act, frame, direction, force = false)
   return remember(flat, key, { canvas: toCanvas(w, h, data), w, h, ax: sp.anchorX, ay: sp.anchorY, px: 1 }, S2.cache);
 }
 
-/** La pose de un modelo tallado: quieta, sentada, con los brazos de su papel, o el cuadro `k` del paso. */
-function poseOf(carved, act, k, seated, arms) {
+/**
+ * La pose de un modelo tallado: quieta, sentada, con los brazos de su papel, o el cuadro `k` del paso; acostada
+ * (`lying`: la cadera media vuelta de cuarto, boca arriba) y con las manos en un punto (`reach`, en celdas).
+ */
+function poseOf(carved, act, k, seated, arms, lying = false, reach = null) {
   let mine = poses.get(carved);
   if (!mine) { mine = new Map(); poses.set(carved, mine); }
-  const key = `${act}|${k}|${seated ? 1 : 0}|${arms || ""}`;
+  const key = `${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}`;
   let pose = mine.get(key);
   if (pose) return pose;
   const rig = { ...rigOf(carved), cellM: AVATARS.gait.scale.walkTopM / crownRows() };
@@ -98,21 +103,33 @@ function poseOf(carved, act, k, seated, arms) {
     for (let i = 0; i < 120; i++) advanceGait(gait, S2.walkMS / 60, 1 / 60, rig.hip * rig.cellM);
     gait.phase = (k + 0.5) / S2.walkFrames;
   }
+  // el crol en `SWIM_FRAMES` cuadros: el reloj de la brazada en el medio del cuadro `k` (`gait.js → armsPose`)
+  if (arms === "swim") gait.t = ((k + 0.5) / SWIM_FRAMES) * TAU / 3.2;
   pose = gaitPose(gait, rig, { rot: new Float32Array(48), root: [0, 0, 0] }, { seated, arms });
+  if (reach) reachArms(pose, carved.joints, reach);
+  // acostada: la cadera (hueso 0) un cuarto de vuelta alrededor de su derecha — boca arriba la cara al cielo,
+  // boca abajo (`"down"`, quien nada) la cara al agua y la cabeza hacia adelante
+  if (lying) pose.rot[2] += lying === "down" ? -Math.PI / 2 : Math.PI / 2;
   mine.set(key, pose);
   return pose;
 }
 
-/** El cuadro horneado (volumen y perspectiva), del caché o recién hecho; null si no hay modelo o tiempo. */
-function bakedFrame(profile, dir, act, k, seated, arms, helmet, force) {
-  const key = `${keyOf(profile)}|${dir}|${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${helmet || ""}`;
+/**
+ * El cuadro horneado (volumen y perspectiva), del caché o recién hecho; null si no hay modelo o tiempo. `top`:
+ * visto desde arriba a plomo, con lo de adelante hacia arriba del sprite (quien va en un vehículo, quien está
+ * acostada, quien nada); si no, desde arriba en ángulo, en la dirección `dir` de `sprite2d.dirs`.
+ */
+function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = false, lying = false, reach = null, cut = -Infinity) {
+  const key = `${keyOf(profile)}|${top ? "top" : dir}|${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${helmet || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}|${cut}`;
   let s = baked.get(key);
   if (s) { baked.delete(key); baked.set(key, s); return s; }
   const carved = modelFor(profile);
   if (!carved || (spent >= S2.bakeMs && !force)) return null;
   const t0 = performance.now();
   const extras = helmet ? [{ bone: "head", mesh: helmetMesh(AVATARS.helmet3d.radiusCells, AVATARS.helmet3d.liftCells, rgbOf(helmet)) }] : null;
-  const b = bakeSprite(carved, poseOf(carved, act, k, seated, arms), (dir * TAU) / S2.dirs, ELEV, S2.cellPx, extras);
+  const pose = poseOf(carved, act, k, seated, arms, lying, reach);
+  const b = top ? bakeSprite(carved, pose, Math.PI, Math.PI / 2, S2.cellPx, extras, cut)
+    : bakeSprite(carved, pose, (dir * TAU) / S2.dirs, ELEV, S2.cellPx, extras, cut);
   spent += performance.now() - t0;
   return remember(baked, key, { canvas: toCanvas(b.width, b.height, b.data), w: b.width, h: b.height, ax: b.ax, ay: b.ay, px: S2.cellPx }, S2.bakeCache);
 }
@@ -168,6 +185,10 @@ const TSURU_DIRS = ["front", "right", "back", "left"];
  *   seated   sentada (en la oficina, de chofer); `arms` lo que hace con los brazos (`gait.js → armsPose`)
  *   helmet   la tinta de un casco (`helmetRim`, la de su borde en el sprite plano)
  *   force    hornear o componer aunque se haya acabado el presupuesto del cuadro (tu chofer: no parpadea)
+ *   view     "top": vista desde arriba a plomo, girada con su `facing` (quien va en un vehículo, en un bote)
+ *   lying    acostada boca arriba (en su toalla), desde arriba; `reach` sus manos en un punto, en metros de su
+ *            marco (adelante, arriba, a su derecha); `cutM` lo que está bajo esa altura no se ve (quien nada);
+ *            `midZ` la altura que corre el pinhole a la vista desde arriba
  * Devuelve false si todavía no hay con qué dibujarla (quien llama dibuja otra cosa este cuadro).
  */
 export function paintAvatarSprite(g, profile, o) {
@@ -175,6 +196,7 @@ export function paintAvatarSprite(g, profile, o) {
   const pose = poseFor(profile, o.seated ? "sit" : "stand"), seated = pose === "sit";
   const act = moving && !seated ? "walk" : "idle";
   const turns = (o.ph || 0) / TAU;
+  if (o.view === "top" || o.lying) return paintTop(g, profile, o, seated, act, turns);
 
   // LOS EJES DE LA PANTALLA EN EL MUNDO: la inversa de la parte lineal de la cámara (gira en El Cocal)
   const base = g.getTransform();
@@ -220,6 +242,38 @@ export function paintAvatarSprite(g, profile, o) {
   if (was !== smooth) g.imageSmoothingEnabled = smooth;
   g.drawImage(sp.canvas, 0, 0);
   if (flatHelmet) paintHelmet(g, sp, o.helmet, o.helmetRim || o.helmet);
+  if (was !== smooth) g.imageSmoothingEnabled = was;
+  g.setTransform(base);
+  return true;
+}
+
+/**
+ * DESDE ARRIBA A PLOMO: quien va sentada en un vehículo o en un bote, quien está acostada, quien nada. Se ve
+ * como la ve la cámara del juego cuando está debajo de ella: la coronilla, los hombros, los brazos al manubrio.
+ * El sprite gira con su `facing` (lo de adelante hacia arriba del sprite) y se corre con el pinhole a `midZ`.
+ */
+function paintTop(g, profile, o, seated, act, turns) {
+  const base = g.getTransform();
+  const cellM = (o.cellM ?? o.heightM / crownRows()) * statureOf(profile), cellPx = cellM * o.ppm;
+  const cells = (v) => Math.round((v / cellM) * 2) / 2;
+  const reach = o.reach ? { R: o.reach.R?.map(cells), L: o.reach.L?.map(cells) } : null;
+  const swim = o.arms === "swim";
+  const k = swim ? ((Math.floor(turns * SWIM_FRAMES) % SWIM_FRAMES) + SWIM_FRAMES) % SWIM_FRAMES : 0;
+  const cut = o.cutM === undefined ? -Infinity : Math.round(o.cutM / cellM);
+  const sp = bakedFrame(profile, 0, "idle", k, seated, o.arms, o.helmet, o.force, true, o.lying || false, reach, cut);
+  if (!sp) return false;
+  const fx = Math.cos(o.facing), fy = Math.sin(o.facing), u = cellPx / sp.px;
+  const lf = o.lean(o.midZ ?? o.floorZ ?? 0), Fx = o.x + lf[0], Fy = o.y + lf[1];
+  // (c, r) del sprite → mundo: su derecha (−fy, fx) por las columnas, hacia atrás (−f) por las filas
+  const Ax = -fy * u, Ay = fx * u, Bx = -fx * u, By = -fy * u;
+  const Ox = Fx - Ax * sp.ax - Bx * sp.ay, Oy = Fy - Ay * sp.ax - By * sp.ay;
+  g.setTransform(
+    base.a * Ax + base.c * Ay, base.b * Ax + base.d * Ay,
+    base.a * Bx + base.c * By, base.b * Bx + base.d * By,
+    base.a * Ox + base.c * Oy + base.e, base.b * Ox + base.d * Oy + base.f);
+  const smooth = Math.hypot(base.a, base.b) * u < S2.crispPx, was = g.imageSmoothingEnabled;
+  if (was !== smooth) g.imageSmoothingEnabled = smooth;
+  g.drawImage(sp.canvas, 0, 0);
   if (was !== smooth) g.imageSmoothingEnabled = was;
   g.setTransform(base);
   return true;

@@ -133,6 +133,8 @@ export const Game = {
   // EL JUGADOR (`profile.js`): la UI lo pone al arrancar y al editar, el sim lo lee de `state.player`
   setPlayer: (player) => {
     state.player = player ? { name: player.name || "", avatar: player.avatar } : null;
+    // tu personaje se talla de una vez: es tu chofer en las dos capas desde la primera vuelta
+    if (state.player?.avatar) prefetchModel(state.player.avatar);
   },
   pause: () => { state.paused = !state.paused; },
   quit: () => { resetParkWalk(); state.running = false; state.over = false; state.won = false; },

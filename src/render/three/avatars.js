@@ -14,6 +14,7 @@ import {
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { BONES, PARENT, rigOf, statureOf } from "../../avatar/voxel.js";
+import { reachArms } from "../../avatar/skeleton.js";
 import { modelFor, pumpModels } from "../../avatar/models.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
 
@@ -208,10 +209,19 @@ export function createAvatarLayer(parent) {
       }
       const jump = o.jump ? Math.abs(Math.sin((o.ph || 0) * ACTORS.person3d.jumpRate)) * o.jump : 0;
       p.root.position.set(o.X, o.Y + jump, o.Z);
-      p.root.rotation.set(o.roll || 0, -o.facing, 0);
+      // acostada: un cuarto de vuelta alrededor de su derecha, desde los pies — boca arriba (en su toalla) la cara
+      // al cielo; boca abajo (`"down"`, quien nada) la cara al agua y la cabeza hacia adelante
+      p.root.rotation.set(o.roll || 0, -o.facing, o.lying === "down" ? -Math.PI / 2 : o.lying ? Math.PI / 2 : 0);
       p.root.scale.setScalar(cellM);
       gaitPose(gait, { ...shape.rig, cellM }, pose, { seated: o.seated, arms: o.arms, ph: o.ph });
-      for (let i = 0; i < BONES.length; i++) p.bones[i].rotation.set(pose.rot[i * 3], pose.rot[i * 3 + 1], pose.rot[i * 3 + 2]);
+      // LAS MANOS A UN PUNTO (el manubrio, el timón): `reach` en metros de su marco (adelante, arriba, a su derecha)
+      pose.scale = null;
+      if (o.reach) reachArms(pose, shape.joints, { R: o.reach.R && o.reach.R.map((v) => v / cellM), L: o.reach.L && o.reach.L.map((v) => v / cellM) });
+      const S = pose.scale;
+      for (let i = 0; i < BONES.length; i++) {
+        p.bones[i].rotation.set(pose.rot[i * 3], pose.rot[i * 3 + 1], pose.rot[i * 3 + 2]);
+        p.bones[i].scale.set(S ? S[i * 3] : 1, S ? S[i * 3 + 1] : 1, S ? S[i * 3 + 2] : 1);
+      }
       p.bones[0].position.set(p.rest[0].x + pose.root[0], p.rest[0].y + pose.root[1], p.rest[0].z + pose.root[2]);
       chairOf(p, o.chair, shape, pose.root[1]);
       rodOf(p, o.rod, shape, o.facing);

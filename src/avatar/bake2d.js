@@ -6,42 +6,17 @@
 // coronilla y el cuerpo, con la luz de arriba que le da volumen, y un contorno de una celda como el pixel art de
 // Tsuru. Es la misma persona en las dos capas por construcción.
 //
-// Se posa como three.js posa el `SkinnedMesh` de `three/avatars.js`: cada vértice va a UN hueso, cada hueso gira
-// con su Euler XYZ y cuelga de su padre, y el punto en reposo `v` termina en `R_b·(v − J_b) + T_b`. Se rasteriza
-// al doble y se reduce (los bordes de la cabeza redonda no salen a escalones), con un búfer de profundidad.
+// Se posa con las mismas cuentas que three.js usa para el `SkinnedMesh` de `three/avatars.js` (`skeleton.js`): cada
+// vértice va a UN hueso, y el punto en reposo `v` termina en `M_b·(v − J_b) + T_b`. Se rasteriza al doble y se
+// reduce (los bordes de la cabeza redonda no salen a escalones), con un búfer de profundidad.
 //
 // Puro: sin DOM. Devuelve RGBA y quien llama lo pone en un lienzo (`render/c2d/avatar2d.js`).
 import AVATARS from "../assets/avatars.json" with { type: "json" };
-import { BONES, PARENT } from "./voxel.js";
+import { BONES } from "./voxel.js";
+import { boneMatrices } from "./skeleton.js";
 
 const S2 = AVATARS.sprite2d;
 const SS = 2; // sobremuestreo: se rasteriza al doble y se reduce
-
-/** Euler XYZ → matriz 3×3 por filas, igual que three.js (`Matrix4.makeRotationFromEuler`, orden "XYZ"). */
-function rotXYZ(x, y, z) {
-  const a = Math.cos(x), b = Math.sin(x), c = Math.cos(y), d = Math.sin(y), e = Math.cos(z), f = Math.sin(z);
-  const ae = a * e, af = a * f, be = b * e, bf = b * f;
-  return [c * e, -c * f, d, af + be * d, ae - bf * d, -b * c, bf - ae * d, be + af * d, a * c];
-}
-const mul3 = (A, B) => [
-  A[0] * B[0] + A[1] * B[3] + A[2] * B[6], A[0] * B[1] + A[1] * B[4] + A[2] * B[7], A[0] * B[2] + A[1] * B[5] + A[2] * B[8],
-  A[3] * B[0] + A[4] * B[3] + A[5] * B[6], A[3] * B[1] + A[4] * B[4] + A[5] * B[7], A[3] * B[2] + A[4] * B[5] + A[5] * B[8],
-  A[6] * B[0] + A[7] * B[3] + A[8] * B[6], A[6] * B[1] + A[7] * B[4] + A[8] * B[7], A[6] * B[2] + A[7] * B[5] + A[8] * B[8],
-];
-const apply3 = (M, x, y, z) => [M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z];
-
-/** Los huesos posados: `R[b]`, `T[b]` llevan un punto en reposo (celdas) a `R[b]·(v − J_b) + T[b]`. */
-export function boneMatrices(joints, pose) {
-  const R = new Array(BONES.length), T = new Array(BONES.length);
-  for (let b = 0; b < BONES.length; b++) {
-    const p = PARENT[b], Rl = rotXYZ(pose.rot[b * 3], pose.rot[b * 3 + 1], pose.rot[b * 3 + 2]), J = joints[b];
-    if (p < 0) { R[b] = Rl; T[b] = [J[0] + pose.root[0], J[1] + pose.root[1], J[2] + pose.root[2]]; continue; }
-    const o = apply3(R[p], J[0] - joints[p][0], J[1] - joints[p][1], J[2] - joints[p][2]);
-    R[b] = mul3(R[p], Rl);
-    T[b] = [T[p][0] + o[0], T[p][1] + o[1], T[p][2] + o[2]];
-  }
-  return { R, T };
-}
 
 /**
  * UN CASQUETE (media esfera hacia arriba) de radio `r` celdas, centrado `lift` celdas sobre la base de su hueso:
@@ -83,10 +58,11 @@ const INK = hex(S2.light.ink);
 /**
  * El sprite de un modelo tallado posado (`pose` de `gaitPose`), visto desde el acimut `alpha` (radianes, en el
  * marco de la persona: 0 = de frente, π/2 = su lado derecho) y la elevación `elev`, a `scale` píxeles por celda.
+ * `extras`: piezas colgadas de un hueso (el casco); `cutBelow`: la altura (celdas) bajo la cual no se dibuja.
  * Devuelve { width, height, data (RGBA), ax, ay }: (ax, ay) es dónde caen sus pies en el sprite.
  */
-export function bakeSprite(carved, pose, alpha, elev, scale = S2.cellPx, extras = null) {
-  const { R, T } = boneMatrices(carved.joints, pose);
+export function bakeSprite(carved, pose, alpha, elev, scale = S2.cellPx, extras = null, cutBelow = -Infinity) {
+  const { M: R, T } = boneMatrices(carved.joints, pose); // giro y escala: el brazo estirado al manubrio
   // LO QUE CUELGA DE UN HUESO (el casco del chofer): se suma a la malla antes de posarla, en el marco de su hueso
   if (extras?.length) carved = withExtras(carved, extras);
   const ca = Math.cos(alpha), sa = Math.sin(alpha), ce = Math.cos(elev), se = Math.sin(elev);
@@ -109,7 +85,8 @@ export function bakeSprite(carved, pose, alpha, elev, scale = S2.cellPx, extras 
     // se ve redonda, como en 3D; las caras planas de un vóxel, planas
     const qx = N[i * 3], qy = N[i * 3 + 1], qz = N[i * 3 + 2];
     const lx = M[0] * qx + M[1] * qy + M[2] * qz, ly = M[3] * qx + M[4] * qy + M[5] * qz, lz = M[6] * qx + M[7] * qy + M[8] * qz;
-    lit[i] = A + D * Math.max(0, lx * Lx + ly * Ly + lz * Lz);
+    const ll = Math.hypot(lx, ly, lz) || 1; // un hueso estirado no conserva el largo de la normal
+    lit[i] = A + D * Math.max(0, (lx * Lx + ly * Ly + lz * Lz) / ll);
     sx[i] = x * rx + z * rz; sy[i] = -(x * ux + y * uy + z * uz); dz[i] = x * tx + y * ty + z * tz;
     if (sx[i] < minX) minX = sx[i]; if (sx[i] > maxX) maxX = sx[i];
     if (sy[i] < minY) minY = sy[i]; if (sy[i] > maxY) maxY = sy[i];
@@ -129,6 +106,8 @@ export function bakeSprite(carved, pose, alpha, elev, scale = S2.cellPx, extras 
     const nl = Math.hypot(nx, ny, nz) || 1;
     nx /= nl; ny /= nl; nz /= nl;
     if (nx * tx + ny * ty + nz * tz <= 0) continue;
+    // lo que queda bajo el agua (quien nada): fuera, si los tres vértices están debajo del corte
+    if (wy[i0] < cutBelow && wy[i1] < cutBelow && wy[i2] < cutBelow) continue;
     const shade = (lit[i0] + lit[i1] + lit[i2]) / 3;
     const r = Math.min(255, C[i0 * 3] * 255 * shade), g = Math.min(255, C[i0 * 3 + 1] * 255 * shade), bl = Math.min(255, C[i0 * 3 + 2] * 255 * shade);
     const x0 = X(i0), y0 = Y(i0), x1 = X(i1), y1 = Y(i1), x2 = X(i2), y2 = Y(i2);

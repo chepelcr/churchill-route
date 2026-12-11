@@ -10,6 +10,7 @@ import { parallaxOffset } from "./depth.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { npcArt, npcType } from "../../game/npcs.js";
 import { identityOf, lookFor } from "../../avatar/people.js";
+import { paintPersonTop } from "./people3d.js";
 import { FREE_K } from "../../game/gait.js";
 import { paintParts } from "./shapes.js";
 import {
@@ -103,16 +104,27 @@ function drawArcadeCoin(c, t) {
 // LA GENTE ES UN CUERPO (`people3d.js`): el papel de cada uno sólo dice qué viste y qué hace.
 // …y QUIÉN ES: un avatar de Tsuru de su guardarropa (`npcTypes.json → wardrobe`), por su identidad
 // (`avatar/people.js`). Se guarda en la persona: el mismo peatón se ve igual mientras exista.
+// SU PERSONA DE TSURU: la de su guardarropa (el de su tipo en `npcTypes.json`, o el que pida quien la dibuja).
+// Un tipo sin guardarropa no es una persona de Tsuru (la mascota es un disfraz): null, y se dibuja con su arte
 function avatarOf(pe, wardrobe) {
-  return pe._avatar || (pe._avatar = lookFor(wardrobe || npcType(pe.kind || "walker").wardrobe || "puerto", identityOf(pe)));
+  if (pe._avatar !== undefined) return pe._avatar;
+  const w = wardrobe || npcType(pe.kind || "walker").wardrobe;
+  return (pe._avatar = w ? lookFor(w, identityOf(pe)) : null);
 }
 function lookOf(id) {
   const r = resolveActorRecord(ACTORS, id);
   return { shirt: r.shirt, skin: r.skin, shadow: r.shadow, raised: Boolean(r.values?.raised),
     jump: r.values?.raised ? ACTORS.person3d.raiseM * 0.4 : 0 };
 }
+// CADA TIPO CON SU PINTOR: quien toma el sol se acuesta, quien nada nada, el muellero lleva su caña. `drawPed`
+// mandaba a todos a la figura de pie —bañistas parados en la piscina, gente de pie en su toalla— y estos
+// pintores habían quedado sin nadie que los llamara
+const BY_ART = { playero: (pe) => drawPlayero(pe), jugador: (pe) => drawJugador(pe), passenger: (pe) => drawPassenger(pe),
+  muellero: (pe) => drawMuellero(pe), swimmer: (pe) => drawSwimmer(pe), fisher: (pe) => drawFisher(pe) };
 function drawPed(pe) {
-  const art = pe.editorNpc ? (pe.drawStyle || "person") : npcArt(pe.kind || "walker");
+  if (pe.editorNpc) { drawEditorNpc(pe); return; }
+  const art = npcArt(pe.kind || "walker");
+  if (BY_ART[art]) { BY_ART[art](pe); return; }
   const id = ACTORS.artMap[art] || ACTORS.artMap.walker;
   paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe) });
 }
@@ -123,7 +135,15 @@ function drawPed(pe) {
 // happens not to move reads as somebody waiting for a bus on the beach.
 function drawPlayero(pe) {
   // acostado en su toalla es plano de verdad: se queda en su dibujo; caminando, es un cuerpo
-  if (pe.stationary) { paintStanding("playero", actorFrame("playero", pe)); return; }
+  if (pe.stationary) {
+    // ACOSTADA EN SU TOALLA, boca arriba: su persona de Tsuru vista desde arriba, la cabeza hacia donde la
+    // tenía el dibujo; la toalla es del lienzo (en 3D, la arena)
+    const r = resolveActorRecord(ACTORS, "playero"), ang = pe.ang || 0, look = avatarOf(pe, "playa");
+    if (!sink3d()) paintTowel(pe, ang, r);
+    if (paintPersonTop(pe, look, { facing: ang + Math.PI, lying: true })) return;
+    paintStanding("playero", actorFrame("playero", pe));
+    return;
+  }
   const r = resolveActorRecord(ACTORS, "playero");
   paintPerson3d(pe, { shirt: r.swimsuit, skin: r.skin, shadow: r.shadow, avatar: avatarOf(pe, "playa") });
 }
@@ -144,7 +164,7 @@ function drawBeachBall(G) {
 }
 
 function drawEditorNpc(pe, style = pe.drawStyle) {
-  const id = ACTORS.artMap[style] || ACTORS.artMap.person;
+  const id = ACTORS.artMap[style || "person"] || ACTORS.artMap.person;
   paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe, "puerto") });
 }
 // Somebody at a parada. The whole point of the type is the WAITING: standing
@@ -171,6 +191,8 @@ function drawPassenger(pe) {
 // draws him, and world coordinates when he is an authored NPC; the drawing is
 // the same either way, and the caller owns the transform.
 function drawFisher(pe) {
+  // una persona de Tsuru sentada, vista desde arriba (la del estero va en su panga: `estero.js → drawPanga`)
+  if (paintPersonTop(pe, avatarOf(pe, "muellero"), { seated: true })) return;
   paintStanding("fisher", actorFrame("fisher", pe));
 }
 // EL MUELLERO. People used to fish off the Muelle de Cruceros and do not any
@@ -189,8 +211,30 @@ function drawMuellero(pe) {
 }
 
 // A swimmer: a head just above the water with a ripple wake + stroking arms.
+// …y ahora es una persona de Tsuru nadando: sumergida hasta el pecho, de crol, con su estela. Mientras su modelo
+// se talla, el dibujo de siempre
 function drawSwimmer(pe) {
+  const look = avatarOf(pe, "playa");
+  if (!sink3d()) {
+    const r = resolveActorRecord(ACTORS, "swimmer"), a = Number.isFinite(pe.ang) ? pe.ang : Math.atan2(pe.vy || 0, pe.vx || 1);
+    const wake = 6 + Math.sin((pe.ph || 0) + 6) * 1.5;
+    ctx.strokeStyle = r.splash; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(pe.x, pe.y + 1, wake, 3, a, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (paintPersonTop(pe, look, { swim: true })) return;
   paintActor(ctx, ACTORS, "swimmer", actorFrame("swimmer", pe));
+}
+
+/** LA TOALLA de quien toma el sol, en el tono de su dueño, a lo largo de su cuerpo (como el dibujo de siempre). */
+function paintTowel(pe, ang, r) {
+  const c = Math.cos(ang), s = Math.sin(ang), ink = (sl, a = 1) => `hsla(${pe.hue || 0}, ${sl[0]}%, ${sl[1]}%, ${a})`;
+  const rect = (x, y, w, h, fill) => {
+    ctx.fillStyle = fill; ctx.beginPath();
+    for (const [u, v] of [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]) ctx.lineTo(pe.x + u * c - v * s, pe.y + u * s + v * c);
+    ctx.fill();
+  };
+  rect(-7, -3.5, 15, 8, r.towelShadow);
+  rect(-7, -4, 14, 7, ink(r.towel));
 }
 // EL TRÁFICO EN 3D. La sombra es el contorno corrido por el sol (como siempre) y el cuerpo es su
 // receta de cajas (`actors.json → traffic.kinds.<tipo>.body3d`), armada con el aparejo de la feria

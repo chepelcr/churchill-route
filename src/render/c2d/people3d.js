@@ -20,10 +20,29 @@ import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
 import { sink3d } from "../sink3d.js";
 import { avatarInks } from "../../avatar/people.js";
+import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import { paintAvatarSprite, seatRowsOf } from "./avatar2d.js";
 import { crownRows } from "../../avatar/index.js";
 
 const PLAYER_RIDER = {}; // el dueño de tu chofer en la capa 3D: uno solo, vaya en el vehículo que vaya
+
+/**
+ * DÓNDE VAN LAS MANOS DEL CHOFER, en metros de su marco (adelante, arriba, a su derecha) desde sus pies: el
+ * manubrio o el timón de `driver.hands` (`vehicles.json`), girado con el manubrio como el chofer de cajas. Su
+ * derecha es el +v del vehículo.
+ */
+function gripsOf(d, u, v, feet, hwM, hhM, steer) {
+  const [hu, hv, hz] = d.hands, out = {};
+  for (const [side, s] of [["R", 1], ["L", -1]]) {
+    let hand = [hu * hwM, s * hv * hhM];
+    if (steer) {
+      const pu = steer.at * hwM, du = hand[0] - pu, c = Math.cos(steer.ang), sn = Math.sin(steer.ang);
+      hand = [pu + du * c - hand[1] * sn, du * sn + hand[1] * c];
+    }
+    out[side] = [hand[0] - u, hz - feet, hand[1] - v];
+  }
+  return out;
+}
 
 const P3 = ACTORS.person3d;
 const WALKER = ACTORS.actors.walker;
@@ -155,9 +174,13 @@ export function paintPerson3d(pe, look = {}) {
   }
   // LA PERSONA DE TSURU: su sprite, parado en sus pies con la profundidad del juego (`avatar2d.js`); mientras
   // su cuadro se compone, la figura de cajas de abajo. La caña del muellero es del juego y va encima
+  // los brazos de su papel —en alto quien celebra, saludando la clienta, al teléfono, cargando, tecleando— y el
+  // brinco de quien celebra, en el sprite igual que en 3D (`motionOf`)
+  const arms = look.raised ? "raised" : look.wave ? "wave" : look.phone ? "phone" : look.carry ? "carry" : look.seat ? "type" : null;
+  const hop = look.jump ? Math.abs(Math.sin(ph * S.jumpRate)) * look.jump : 0;
   if (look.avatar && paintAvatarSprite(ctx, look.avatar, {
-    x, y, facing: a, lean: L, floorZ, heightM: S.topM * k, ppm, ph,
-    owner: look.owner || pe, moving: pe.stationary || look.seat ? false : undefined, seated: !!look.seat,
+    x, y, facing: a, lean: L, floorZ: floorZ + hop, heightM: S.topM * k, ppm, ph, arms,
+    owner: look.owner || pe, moving: pe.stationary || look.seat || look.raised ? false : undefined, seated: !!look.seat,
   })) {
     if (look.rod) {
       const base = at(0.2, 0.25, z1 + 0.2), out = Math.atan2(pe.ny || 0, pe.nx || 1);
@@ -220,6 +243,32 @@ export function paintPerson3d(pe, look = {}) {
 }
 
 /**
+ * UNA PERSONA VISTA DESDE ARRIBA, la misma en las dos capas: quien nada (`swim`: sumergida hasta el pecho, de
+ * crol) y quien está acostada (`lying`: boca arriba). En 3D su avatar (`three/avatars.js`); en el lienzo su
+ * horneado a plomo (`avatar2d.js`), girado con ella y corrido por el pinhole. `facing` manda sobre el suyo.
+ * Devuelve false mientras su modelo se talla: quien llama dibuja otra cosa ese cuadro.
+ */
+export function paintPersonTop(pe, avatar, o = {}) {
+  if (!avatar) return false;
+  const SK = sink3d(), facing = o.facing ?? facingOf(pe), SW = AVATARS.swim;
+  // quien nada va boca abajo con el agua a media altura del cuerpo; quien toma el sol, boca arriba
+  const lying = o.swim ? "down" : o.lying ? "up" : false;
+  if (SK) {
+    if (!SK.avatar) return false;
+    const lift = lying === "up" ? SW.lieLiftK * P3.topM : 0;
+    return !!SK.avatar(pe, avatar, { x: pe.x, y: pe.y, facing, baseM: lift, lying, seated: !!o.seated, arms: o.swim ? "swim" : null, ph: pe.ph || 0 });
+  }
+  const ppm = PX_PER_M, top = P3.topM * Number(pe.scale || 1);
+  const raw = parallaxOffset(state.cam, pe.x, pe.y, top, ppm, UNCAPPED);
+  const len = Math.hypot(raw.dx, raw.dy), cap = PAR.maxOffsetPx || 0, q = (cap > 0 && len > cap ? cap / len : 1) / top;
+  return paintAvatarSprite(ctx, avatar, {
+    x: pe.x, y: pe.y, facing, lean: (z) => [raw.dx * q * z, raw.dy * q * z], heightM: top, ppm, ph: pe.ph || 0,
+    moving: false, view: "top", lying, seated: !!o.seated, arms: o.swim ? "swim" : null,
+    cutM: o.swim ? AVATARS.gait.scale.hipK * top : undefined, midZ: o.swim ? 0 : o.lying ? 0.3 : undefined,
+  });
+}
+
+/**
  * EL CHOFER, sobre el aparejo de `rig3d.js` (`R`, en el marco del vehículo, metros): la misma gente
  * que camina por el puerto, sentada en `d.at` con el asiento a `d.seatM` y las manos en `d.hands`.
  * `D` es el registro del chofer (`vehicles.json → driver3d`); `ink` resuelve `$color`/`$roof`.
@@ -240,15 +289,24 @@ export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
     const cellM = (zl + th + 2 * hr) / (crownRows() - seatRows), feet = z0 - seatRows * cellM;
     const helmet = d.helmet ? ink(d.helmet) : null, SK = sink3d();
     if (SK) {
+      // LAS MANOS EN EL MANUBRIO (o el timón): el mismo punto que el chofer de cajas, girado con el manubrio
+      const reach = d.hands ? gripsOf(d, u, v, feet, hwM, hhM, steer) : null;
       const [x, y] = R.ground ? R.ground(u, v) : [0, 0];
       if (SK.avatar && R.ground && SK.avatar(PLAYER_RIDER, me, {
-        x, y, facing: R.rot, baseM: feet, heightM: cellM * crownRows(), seated, arms: d.hands ? "type" : null, roll: R.roll, helmet,
+        x, y, facing: R.rot, baseM: feet, heightM: cellM * crownRows(), seated, roll: R.roll, helmet, reach,
       })) return;
     } else if (R.g) {
+      // EN EL LIENZO, DESDE ARRIBA COMO LO VE LA CÁMARA: el vehículo se ve desde arriba y quien lo maneja también,
+      // con las manos en el manubrio. El giro del manubrio va de a 0,1 rad: cada giro distinto es un horneado
+      const turn = steer ? { ...steer, ang: Math.round(steer.ang * 10) / 10 } : null;
+      const reach = d.hands ? gripsOf(d, u, v, feet, hwM, hhM, turn) : null;
       R.at(zl + th + 2 * hr + z0, () => {
-        const [x, y] = R.P(u, v, 0), base = R.P(u, v, 0);
+        const base = R.P(u, v, 0);
         const lean = (m) => { const p = R.P(u, v, m); return [p[0] - base[0], p[1] - base[1]]; };
-        paintAvatarSprite(R.g, me, { x, y, facing: R.rot, lean, floorZ: feet, cellM, ppm: R.ppm, moving: false, seated, helmet, force: true });
+        paintAvatarSprite(R.g, me, {
+          x: base[0], y: base[1], facing: R.rot, lean, floorZ: feet, midZ: z0 + th * 0.6, cellM, ppm: R.ppm,
+          moving: false, seated, helmet, force: true, view: "top", reach,
+        });
       });
       return;
     }

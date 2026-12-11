@@ -243,6 +243,9 @@ class TheTwoLayers(unittest.TestCase):
         heights = notes_out(self.reg["random"]["height"])
         self.assertEqual({int(h) for h in heights}, {-2, -1, 0, 1, 2})
 
+    def test_swimmers_and_sunbathers(self):
+        self.assertTrue(0 <= self.reg["swim"]["lieLiftK"] < 0.3, "quien toma el sol se levanta del suelo el grosor de su espalda")
+
     def test_walking_people_are_taller_than_real(self):
         sc = self.reg["gait"]["scale"]
         self.assertGreater(sc["walkTopM"], sc["humanM"], "con la cabeza de Tsuru, a escala real parecen enanos")

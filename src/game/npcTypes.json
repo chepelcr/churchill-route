@@ -300,5 +300,5 @@
       "art": "mascot"
     }
   ],
-  "wardrobeNote": "`wardrobe` es el guardarropa de `src/assets/avatars.json → wardrobes` con que se viste la gente de ese tipo (un avatar de Tsuru con semilla). Sin él, el del puerto."
+  "wardrobeNote": "`wardrobe` es el guardarropa de `src/assets/avatars.json → wardrobes` con que se viste la gente de ese tipo (un avatar de Tsuru con semilla, el mismo en 2D y en 3D). Un tipo sin `wardrobe` no es una persona de Tsuru y se dibuja con su arte: la mascota es un disfraz."
 }

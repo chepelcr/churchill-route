@@ -21,6 +21,9 @@ import { hullOutline, paintHullSides } from "./vesselRigs.js";
 import { riggedBody } from "./furniture3d.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { alphaColor } from "./primitives.js";
+import { lookFor } from "../../avatar/index.js";
+import { paintAvatarSprite } from "./avatar2d.js";
+import { sink3d } from "../sink3d.js";
 
 // LA PALETA DE LOS OCHO ENCUENTROS vive en `materials.json` -> `estero`. Cuáles
 // existen ya estaba tipado (`EsteroEncounterKind`); de qué color era cada uno,
@@ -179,8 +182,25 @@ function drawPanga(e, view, t) {
   // so he leans and bobs with her instead of hovering over the spot she was.
   // His hue comes off the entity's own phase (hash01, never Math.random: the
   // frame has to be the same frame every time it is drawn).
-  paintActor(ctx, ACTORS, "fisher", {
-    x: -17 * 0.36, y: 0,
+  // EL PESCADOR ES UNA PERSONA DE TSURU (`wardrobes.muellero`), sentada a popa con la caña afuera: la misma en
+  // 2D (desde arriba, girando con la panga) y en 3D (su avatar en la popa). Mientras se talla, su dibujo
+  const fx = -17 * 0.36, look = lookFor("muellero", `panga:${Math.round(e.ph * 1000)}`), SK = sink3d();
+  const R0 = resolveActorRecord(ACTORS, "fisher");
+  let drawn = false;
+  if (SK?.avatar) {
+    const a = e.a + motion.yaw, wx = e.x + Math.cos(a) * fx, wy = e.y + motion.bob + Math.sin(a) * fx;
+    drawn = SK.avatar(e._fisher ??= {}, look, { x: wx, y: wy, facing: a, seated: true, baseM: ACTORS.hull.heightM * 0.5, rod: { ink: R0.rod, toward: a + Math.PI / 2 } });
+  } else if (paintAvatarSprite(ctx, look, {
+    x: fx, y: 0, facing: 0, lean: () => [0, 0], heightM: ACTORS.person3d.topM, ppm: PX_PER_M, ph: e.ph,
+    moving: false, seated: true, view: "top",
+  })) {
+    // la caña, de sus manos hacia el agua por la banda de estribor
+    ctx.strokeStyle = R0.rod; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(fx + 2, 1.5); ctx.lineTo(fx + 7, 13); ctx.stroke();
+    drawn = true;
+  }
+  if (!drawn) paintActor(ctx, ACTORS, "fisher", {
+    x: fx, y: 0,
     hue: Math.round(hash01(e.ph * 12.9898 + 4.1) * 320),
     phase: t * 1.4 + e.ph, timeMs: t * 1000,
   });

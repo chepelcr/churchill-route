@@ -195,6 +195,14 @@
     "substepM": 0.1,
     "_substepM": "el paso del peatón se divide en tramos de este largo y, si uno choca, se desliza a lo largo del obstáculo en vez de frenar eje por eje",
     "_bodyRadiusM": "el radio del cuerpo del caminante para lo que no se pisa con el borde de la copa — el árbol de Navidad (`seasons.js → seasonSolids`). Sin esto el centro paraba justo en el disco y la mitad del cuerpo quedaba adentro de lo verde.",
-    "_stopSpeedMS": "por debajo, el vehículo cuenta como parado: se ofrece bajarse y se permite. Es el tope de 14 px/s que `beginParkWalk` y `toggleParkWalk` tenían escrito dos veces."
+    "_stopSpeedMS": "por debajo, el vehículo cuenta como parado: se ofrece bajarse y se permite. Es el tope de 14 px/s que `beginParkWalk` y `toggleParkWalk` tenían escrito dos veces.",
+    "chair": {
+      "_note": "EN SILLA DE RUEDAS (si tu personaje la eligió): la silla aparece al bajarte y se guarda al subir. Con el teclado, C va a 1,4 m/s, las flechas a 2,2 y Shift a 3,0; con la perilla, adentro del aro hasta 2,2 y pasado el borde hasta 3,0. Un escalón de más de `stepM` en un tramo de paso (0,1 m) no se sube: las rampas del pesebre sí (1:8 sube 0,0125 m por tramo), las gradas no.",
+      "walkMinMS": 0.4,
+      "keyWalkMS": 1.4,
+      "jogMS": 2.2,
+      "runMS": 3.0,
+      "stepM": 0.03
+    }
   }
 }

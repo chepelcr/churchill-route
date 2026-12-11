@@ -8,11 +8,14 @@
 // Las personas se piden por DUEÑO (el objeto que la entrega cada cuadro: el actor del paseo, un peatón): una
 // que no se pidió en este cuadro se esconde, y una que no se pide en un rato se suelta.
 import {
-  Bone, BufferAttribute, BufferGeometry, Group, MeshLambertMaterial, Skeleton, SkinnedMesh, Uint16BufferAttribute,
+  Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshLambertMaterial,
+  Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute,
 } from "three";
-import { BONES, PARENT } from "../../avatar/voxel.js";
+import AVATARS from "../../assets/avatars.json" with { type: "json" };
+import ACTORS from "../../assets/actors.json" with { type: "json" };
+import { BONES, PARENT, rigOf, statureOf } from "../../avatar/voxel.js";
 import { modelFor, pumpModels } from "../../avatar/models.js";
-import { gaitPose, newGait } from "../../game/gait.js";
+import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
 
 const KEEP_FRAMES = 120;
 const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -34,11 +37,6 @@ function buildGeometry(carved) {
   return g;
 }
 
-/** Las alturas de cadera, rodilla y tobillo (celdas) que el paso necesita, del modelo tallado. */
-function rigOf(carved) {
-  const j = carved.joints, at = (name) => j[BONES.indexOf(name)];
-  return { hip: at("thighR")[1], knee: at("shinR")[1], ankle: at("footR")[1], tall: carved.tall };
-}
 
 export function createAvatarLayer(parent) {
   const material = new MeshLambertMaterial({ vertexColors: true });
@@ -49,7 +47,9 @@ export function createAvatarLayer(parent) {
   const people = new Map();   // dueño → { root, mesh, bones, shape, seen }
   const pose = { rot: new Float32Array(BONES.length * 3), root: [0, 0, 0] };
   const stats = { people: 0, shapes: 0, built: 0 };
-  let frame = 0;
+  const paints = new Map();   // las tintas lisas de las sillas y las cañas, una por color
+  const paint = (hex) => { let m = paints.get(hex); if (!m) { m = new MeshLambertMaterial({ color: new Color(hex) }); paints.set(hex, m); } return m; };
+  let frame = 0, now = 0;
 
   function shapeFor(carved) {
     let s = shapes.get(carved);
@@ -78,6 +78,7 @@ export function createAvatarLayer(parent) {
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     const root = new Group();
+    root.rotation.order = "YXZ"; // primero hacia dónde mira, después cuánto se acuesta (el chofer en la curva)
     root.add(mesh);
     group.add(root);
     shape.users++;
@@ -93,9 +94,93 @@ export function createAvatarLayer(parent) {
     people.delete(owner);
   }
 
+  /**
+   * LA SILLA DE RUEDAS, en celdas del avatar (su raíz ya está escalada): dos ruedas grandes a los costados que
+   * giran con la distancia, el asiento bajo la cadera sentada, el respaldo y el apoyapiés. Se arma una vez por
+   * persona y color.
+   */
+  function chairOf(p, chair, shape, rootY) {
+    if (!chair) { if (p.chair) p.chair.visible = false; return; }
+    const rig = shape.rig, seat = rig.hip + rootY - 1, r = Math.max(5, seat * 0.85);
+    if (!p.chair || p.chair.userData.key !== `${chair.model}|${chair.color}|${seat.toFixed(1)}`) {
+      if (p.chair) p.root.remove(p.chair);
+      const g = new Group();
+      g.userData.key = `${chair.model}|${chair.color}|${seat.toFixed(1)}`;
+      const frameInk = paint(chair.color), tyre = paint(AVATARS.chair3d.tyre);
+      const wheels = [];
+      for (const side of [-1, 1]) {
+        const w = new Mesh(new CylinderGeometry(r, r, 1.6, 18), tyre);
+        w.rotation.x = Math.PI / 2;
+        const hub = new Group();
+        hub.position.set(-1, r, side * 8.5);
+        hub.add(w);
+        const spoke = new Mesh(new BoxGeometry(r * 1.7, 0.6, 0.4), frameInk);
+        spoke.position.z = side * 0.9;
+        hub.add(spoke);
+        g.add(hub);
+        wheels.push(hub);
+      }
+      const box = (w, h, d, x, y, z) => { const m = new Mesh(new BoxGeometry(w, h, d), frameInk); m.position.set(x, y, z); g.add(m); };
+      box(10, 1.2, 15, 1, seat, 0);                                  // el asiento
+      box(1.2, chair.model === "sport" ? 6 : 11, 15, -5, seat + (chair.model === "sport" ? 3 : 5.5), 0); // el respaldo
+      box(4, 0.8, 9, 7, rig.ankle + 0.4, 0);                         // el apoyapiés
+      for (const side of [-1, 1]) {
+        const caster = new Mesh(new CylinderGeometry(1.4, 1.4, 1, 10), tyre);
+        caster.rotation.x = Math.PI / 2;
+        caster.position.set(6.5, 1.4, side * 5);
+        g.add(caster);
+      }
+      g.userData.wheels = wheels;
+      g.userData.r = r;
+      g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      p.chair = g;
+      p.root.add(g);
+    }
+    p.chair.visible = true;
+    // las ruedas ruedan lo que la persona avanzó (en celdas, porque la raíz está escalada)
+    const turn = -(p.dist || 0) / (p.root.scale.x || 1) / p.chair.userData.r;
+    for (const w of p.chair.userData.wheels) w.rotation.z = turn;
+  }
+
+  /** LA CAÑA DEL MUELLERO: de la mano hacia el agua (`rod.toward`, del mundo), subiendo. */
+  /** EL CASCO DEL CHOFER (`avatars.json → helmet3d`): un casquete pegado al hueso de la cabeza, en su tinta. */
+  function helmetOf(p, ink) {
+    if (!ink) { if (p.helmet) p.helmet.visible = false; return; }
+    if (!p.helmet || p.helmet.userData.ink !== ink) {
+      const head = p.bones[BONES.indexOf("head")];
+      if (p.helmet) { head.remove(p.helmet); p.helmet.geometry.dispose(); }
+      const H = AVATARS.helmet3d;
+      const m = new Mesh(new SphereGeometry(H.radiusCells, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), paint(ink));
+      m.position.y = H.liftCells;
+      m.castShadow = true;
+      m.userData.ink = ink;
+      p.helmet = m;
+      head.add(m);
+    }
+    p.helmet.visible = true;
+  }
+
+  function rodOf(p, rod, shape, facing) {
+    if (!rod) { if (p.rod) p.rod.visible = false; return; }
+    if (!p.rod) {
+      const len = AVATARS.chair3d.rodCells;
+      const m = new Mesh(new BoxGeometry(len, 0.5, 0.5), paint(rod.ink));
+      m.position.x = len / 2;
+      const g = new Group();
+      g.add(m);
+      g.castShadow = true;
+      p.rod = g;
+      p.root.add(g);
+    }
+    const hand = shape.joints[BONES.indexOf("handR")];
+    p.rod.visible = true;
+    p.rod.position.set(hand[0] + 2, hand[1] + 1, hand[2]);
+    p.rod.rotation.set(0, -((rod.toward || 0) - facing), 0.45);
+  }
+
   return {
     group, stats,
-    begin() { frame++; pumpModels(); },
+    begin() { frame++; now = performance.now() / 1000; pumpModels(); },
     /**
      * Una persona este cuadro. `o`: { X, Y, Z (metros de three, los pies), facing (rad, del mundo), heightM,
      * gait (estado de `gait.js`), seated, visible }. Devuelve false si su modelo todavía se está tallando.
@@ -106,15 +191,36 @@ export function createAvatarLayer(parent) {
       const shape = shapeFor(carved), p = personFor(owner, shape);
       p.seen = frame;
       p.root.visible = o.visible !== false;
-      const cellM = o.heightM / shape.rig.tall;
-      p.root.position.set(o.X, o.Y, o.Z);
-      p.root.rotation.set(0, -o.facing, 0);
+      // `heightM` es la coronilla de una persona de estatura media (`voxel.js → crownRows`): la estatura y la
+      // complexión de Tsuru, el pelo y el sombrero quedan como los dibujó, sin que nadie se reescale a su tope
+      const cellM = o.heightM / shape.rig.crown * statureOf(profile);
+      // SU PROPIO PASO, si quien la pide no trae uno (los peatones): avanza con lo que se movió desde el cuadro
+      // anterior, así la fase sigue a la distancia de verdad y un salto de lugar (un respawn) no cuenta
+      // (lo que se movió se cuenta siempre: con eso ruedan las ruedas de la silla)
+      const moved0 = p.lx === undefined ? 0 : Math.hypot(o.X - p.lx, o.Z - p.lz), moved = moved0 < 3 ? moved0 : 0;
+      const dt = p.lt === undefined ? 0 : Math.min(0.1, now - p.lt);
+      p.lx = o.X; p.lz = o.Z; p.lt = now;
+      p.dist = (p.dist || 0) + moved;
+      let gait = o.gait;
+      if (!gait) {
+        gait = p.gait ??= newGait();
+        advanceGait(gait, moved, dt, shape.rig.hip * cellM); // su zancada, de SU cadera: una persona alta da pasos más largos
+      }
+      const jump = o.jump ? Math.abs(Math.sin((o.ph || 0) * ACTORS.person3d.jumpRate)) * o.jump : 0;
+      p.root.position.set(o.X, o.Y + jump, o.Z);
+      p.root.rotation.set(o.roll || 0, -o.facing, 0);
       p.root.scale.setScalar(cellM);
-      gaitPose(o.gait || (p.still ??= newGait()), { ...shape.rig, cellM }, pose, { seated: o.seated });
+      gaitPose(gait, { ...shape.rig, cellM }, pose, { seated: o.seated, arms: o.arms, ph: o.ph });
       for (let i = 0; i < BONES.length; i++) p.bones[i].rotation.set(pose.rot[i * 3], pose.rot[i * 3 + 1], pose.rot[i * 3 + 2]);
       p.bones[0].position.set(p.rest[0].x + pose.root[0], p.rest[0].y + pose.root[1], p.rest[0].z + pose.root[2]);
+      chairOf(p, o.chair, shape, pose.root[1]);
+      rodOf(p, o.rod, shape, o.facing);
+      helmetOf(p, o.helmet);
       return true;
     },
+    /** Muestra o esconde a alguien dibujado ESTE cuadro (el chofer, en primera persona); a quien no se dibujó no
+     *  lo vuelve a mostrar: el chofer de cuando ibas manejando se quedaba sentado en el vehículo estacionado. */
+    visible(owner, on) { const p = people.get(owner); if (p) p.root.visible = !!on && p.seen === frame; },
     end() {
       for (const [owner, p] of people) {
         if (p.seen === frame) continue;

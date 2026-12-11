@@ -8,8 +8,9 @@ import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
 
-const out = process.argv[2] || "avatars.png";
-const url = process.argv[3] || "http://localhost:8736/";
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
+const out = args[0] || "avatars.png";
+const url = args[1] || "http://localhost:8736/";
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-gl=swiftshader"] });
 const page = await browser.newPage({ viewport: { width: 1300, height: 900 }, serviceWorkers: "block" });
 const errors = [];
@@ -18,10 +19,12 @@ await onboard(page);
 try {
   // cualquier página del juego sirve: lo que importa es que Vite sirva la hoja con sus importaciones resueltas
   await page.goto(new URL("?render=2d", url).href, { waitUntil: "load" });
-  const data = await page.evaluate(async () => {
+  // `--people`: la galería de la gente del puerto, un guardarropa por fila
+  const people = process.argv.includes("--people");
+  const data = await page.evaluate(async (people) => {
     const sheet = await import("/tools/lib/avatarSheet.js");
-    return sheet.buildSheet();
-  });
+    return people ? sheet.buildPeopleSheet() : sheet.buildSheet();
+  }, people);
   if (!data?.startsWith("data:image/png;base64,")) throw new Error("la hoja no salió");
   const png = Buffer.from(data.split(",")[1], "base64");
   if (png.length < 20_000) throw new Error(`la hoja salió casi vacía (${png.length} bytes)`);

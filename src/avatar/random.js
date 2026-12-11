@@ -20,7 +20,25 @@
 import AVATARS from "../assets/avatars.json" with { type: "json" };
 import { catalog, item, normalizeAvatar } from "./tsuru/schema.js";
 
-const R = AVATARS.random;
+const BASE = AVATARS.random;
+
+/**
+ * LOS PESOS DE UN GUARDARROPA (`avatars.json → wardrobes`): pisa las tablas que nombra y deja las demás. Los
+ * accesorios y la silla se pisan tabla por tabla (un guardarropa que sólo cambia los sombreros no borra los
+ * lentes).
+ */
+const dressed = new Map();
+function weightsFor(wardrobe) {
+  if (!wardrobe) return BASE;
+  let R = dressed.get(wardrobe);
+  if (R) return R;
+  const W = AVATARS.wardrobes?.[wardrobe] || {};
+  R = { ...BASE, ...W };
+  R.accessories = { ...BASE.accessories, ...(W.accessories || {}) };
+  R.wheelchair = { ...BASE.wheelchair, ...(W.wheelchair || {}) };
+  dressed.set(wardrobe, R);
+  return R;
+}
 
 /** FNV-1a de 32 bits sobre el texto de la semilla. */
 export function seedOf(value) {
@@ -59,7 +77,7 @@ function pick(rnd, table) {
 }
 
 /** Una pieza del catálogo, con color sólo si el catálogo la deja teñir. */
-function piece(rnd, slot, id) {
+function piece(R, rnd, slot, id) {
   if (!id || id === "none") return null;
   const entry = item(slot, id);
   if (!entry) return null;
@@ -70,7 +88,8 @@ function piece(rnd, slot, id) {
  * Un perfil de Tsuru al azar. `seed` es cualquier número o texto; la misma semilla
  * devuelve siempre el mismo perfil (un objeto nuevo cada vez: se puede modificar).
  */
-export function randomAvatar(seed) {
+export function randomAvatar(seed, wardrobe = null) {
+  const R = weightsFor(wardrobe);
   const base = String(seed);
   const slot = (name) => stream(seedOf(`${base}:${name}`));
   const dress = slot("dress")() < R.dressChance;
@@ -78,7 +97,7 @@ export function randomAvatar(seed) {
   for (const [group, table] of Object.entries(R.accessories)) {
     if (group.startsWith("_")) continue;
     const id = pick(slot(`accessory.${group}`), table);
-    if (id !== "none") accessories.push(piece(slot(`accessory.${group}.color`), "accessory", id));
+    if (id !== "none") accessories.push(piece(R, slot(`accessory.${group}.color`), "accessory", id));
   }
   const chair = slot("wheelchair");
   const profile = {
@@ -89,11 +108,11 @@ export function randomAvatar(seed) {
     skin: pick(slot("skin"), R.skin),
     facial_hair: pick(slot("facialHair"), R.facialHair),
     hair: { style: pick(slot("hairStyle"), R.hairStyle), color: pick(slot("hairColor"), R.hairColor) },
-    top: dress ? null : piece(slot("top.color"), "top", pick(slot("top"), R.top)),
-    bottom: dress ? null : piece(slot("bottom.color"), "bottom", pick(slot("bottom"), R.bottom)),
-    dress: dress ? piece(slot("dress.color"), "dress", pick(slot("dress.id"), R.dress)) : null,
-    shoes: piece(slot("shoes.color"), "shoes", pick(slot("shoes"), R.shoes)),
-    bag: piece(slot("bag.color"), "bag", pick(slot("bag"), R.bag)),
+    top: dress ? null : piece(R, slot("top.color"), "top", pick(slot("top"), R.top)),
+    bottom: dress ? null : piece(R, slot("bottom.color"), "bottom", pick(slot("bottom"), R.bottom)),
+    dress: dress ? piece(R, slot("dress.color"), "dress", pick(slot("dress.id"), R.dress)) : null,
+    shoes: piece(R, slot("shoes.color"), "shoes", pick(slot("shoes"), R.shoes)),
+    bag: piece(R, slot("bag.color"), "bag", pick(slot("bag"), R.bag)),
     accessories,
     wheelchair: {
       enabled: chair() < R.wheelchair.chance,

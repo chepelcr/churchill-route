@@ -165,6 +165,29 @@ if (!near(chairs / 2000, AVATARS.random.wheelchair.chance, 0.015)) fail(`sillas 
 if (!near(dresses / 2000, AVATARS.random.dressChance, 0.03)) fail(`vestidos: ${dresses}/2000 contra ${AVATARS.random.dressChance}`);
 console.log(`· azar: 2000 semillas, ${looks.size} distintas, ${chairs} en silla, ${dresses} con vestido`);
 
+// ——— 3b. la gente del puerto: guardarropas ———
+{
+  const PEOPLE = await import(pathToFileURL(join(ROOT, "src/avatar/people.js")).href);
+  if (PEOPLE.lookFor("playa", 7) !== PEOPLE.lookFor("playa", 7)) fail("gente: la misma identidad dio dos aspectos");
+  let checkedLooks = 0;
+  for (const [name, W] of Object.entries(AVATARS.wardrobes)) {
+    if (name.startsWith("_")) continue;
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) {
+      const look = PEOPLE.lookFor(name, i);
+      const problems = SCHEMA.validateAvatar(look);
+      if (problems.length) { fail(`gente ${name} ${i}: ${problems.join("; ")}`); break; }
+      seen.add(JSON.stringify(look));
+      const k = PEOPLE.avatarInks(look);
+      if (![k.body, k.pants, k.skin, k.hair, k.shoe].every((hex) => /^#[0-9a-f]{6}$/.test(hex))) { fail(`gente ${name} ${i}: una tinta no es #rrggbb`); break; }
+      checkedLooks++;
+    }
+    if (seen.size > W.pool) fail(`gente ${name}: ${seen.size} aspectos para un grupo de ${W.pool}`);
+    if (seen.size < Math.min(W.pool, 300) * 0.6) fail(`gente ${name}: sólo ${seen.size} aspectos de un grupo de ${W.pool}`);
+  }
+  console.log(`· gente del puerto: ${checkedLooks} personas de ${Object.keys(AVATARS.wardrobes).filter((k) => !k.startsWith("_")).length} guardarropas, todas válidas`);
+}
+
 // ——— 4. el jugador: el nombre y la bienvenida ———
 const store = new Map();
 const memoryStorage = {
@@ -232,6 +255,50 @@ for (const [label, profile] of profiles.slice(0, 60)) {
   if (!(m.joints[B.upperArmR][2] > 0 && m.joints[B.upperArmL][2] < 0)) fail(`vóxeles ${label}: los brazos quedaron cambiados de lado`);
 }
 console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángulos, ${(carveMs / carved).toFixed(1)} ms cada uno`);
+
+// LA ESTATURA Y LA COMPLEXIÓN SE VEN: la coronilla de referencia es la misma para todos (no se reescala a nadie
+// a su propio tope) y, de muy bajo a muy alto, el cuello sube dos filas por paso; de muy delgado a muy robusto,
+// la cadera se ensancha y el cuello no se mueve
+{
+  const base = normalizeAvatar({ ...DEFAULT_AVATAR, wheelchair: { ...DEFAULT_AVATAR.wheelchair, enabled: false } });
+  const at = (over) => VOX.carveAvatar(normalizeAvatar({ ...base, ...over }));
+  const tall = [-2, -1, 0, 1, 2].map((h) => at({ height: h }));
+  const crowns = new Set([...tall.map((m) => m.crown), VOX.crownRows()]);
+  if (crowns.size !== 1) fail(`estatura: la coronilla de referencia cambió con la estatura (${[...crowns]})`);
+  for (let i = 1; i < tall.length; i++) {
+    const rise = tall[i].joints[B.neck][1] - tall[i - 1].joints[B.neck][1];
+    if (Math.abs(rise - 2) > 1e-6) fail(`estatura: de ${i - 3} a ${i - 2} el cuello subió ${rise} filas (Tsuru pone dos por paso)`);
+  }
+  const wide = [-2, 2].map((w) => at({ weight: w }));
+  const span = (m) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < m.skin.length; i++) if (m.skin[i] === B.spine) { const z = m.positions[i * 3 + 2]; lo = Math.min(lo, z); hi = Math.max(hi, z); } return hi - lo; };
+  if (!(span(wide[1]) > span(wide[0]))) fail(`complexión: el torso muy robusto (${span(wide[1])}) no es más ancho que el muy delgado (${span(wide[0])})`);
+  if (wide[0].joints[B.neck][1] !== wide[1].joints[B.neck][1]) fail("complexión: el peso movió el cuello");
+  console.log(`· estatura y complexión: coronilla ${VOX.crownRows()} filas, el cuello sube 2 por paso, el torso de ${span(wide[0])} a ${span(wide[1])} celdas`);
+}
+
+// ——— 5b. la persona en 2D: su modelo horneado desde arriba en ángulo ———
+{
+  const BAKE = await import(pathToFileURL(join(ROOT, "src/avatar/bake2d.js")).href);
+  const GAIT2 = await import(pathToFileURL(join(ROOT, "src/game/gait.js")).href);
+  const elev = (AVATARS.sprite2d.elevDeg * Math.PI) / 180;
+  let worst = 0, n = 0;
+  for (const [label, profile] of profiles.slice(0, 12)) {
+    const carved = VOX.carveAvatar(profile), rig = { ...VOX.rigOf(carved), cellM: 2.5 / VOX.crownRows() };
+    const pose = GAIT2.gaitPose(GAIT2.newGait(), rig);
+    for (const alpha of [0, Math.PI / 2, Math.PI]) {
+      const t0 = performance.now(), b = BAKE.bakeSprite(carved, pose, alpha, elev, 1);
+      worst = Math.max(worst, performance.now() - t0); n++;
+      const opaque = (y) => { for (let x = 0; x < b.width; x++) if (b.data[(y * b.width + x) * 4 + 3]) return true; return false; };
+      if (b.width < 12 || b.height < 20) { fail(`2D ${label}: el horneado salió de ${b.width}x${b.height}`); break; }
+      if (!(b.ax > 0 && b.ax < b.width && b.ay > b.height * 0.6 && b.ay <= b.height)) fail(`2D ${label}: los pies (${b.ax}, ${b.ay}) no caen abajo del sprite`);
+      // la coronilla vista desde arriba: lo de arriba del sprite es la cabeza, no aire
+      let top = 0; while (top < b.height && !opaque(top)) top++;
+      if (top > 3) fail(`2D ${label}: el sprite empieza ${top} filas abajo de su borde`);
+    }
+  }
+  if (worst > 25) fail(`2D: hornear un cuadro tardó ${worst.toFixed(1)} ms (se hacen en el cuadro de juego)`);
+  console.log(`· la persona en 2D: ${n} cuadros horneados desde arriba a ${AVATARS.sprite2d.elevDeg}°, el peor en ${worst.toFixed(2)} ms`);
+}
 
 // ——— 6. el paso ———
 {

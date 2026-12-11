@@ -90,6 +90,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
   group.add(lensMesh);
   const avatars = createAvatarLayer(group);
   const playerMesh = new Mesh(new BufferGeometry(), materials.structures);
+  const playerPeople = new Set(); // los avatares entregados con la marca del jugador: su chofer
   playerMesh.frustumCulled = false;
   playerMesh.castShadow = playerMesh.receiveShadow = true;
   playerMesh.name = "jugador";
@@ -230,9 +231,13 @@ export function createCollector(materials, { dropAt = null } = {}) {
      * está tallando: quien la pide dibuja otra cosa ese cuadro.
      */
     avatar(owner, profile, o) {
+      // el chofer va con el vehículo del jugador: en primera persona se esconde con él (`setPlayerVisible`)
+      if (tag === "player") playerPeople.add(owner);
       return avatars.draw(owner, profile, {
         X: o.x / ppm, Z: o.y / ppm, Y: ground(o.x, o.y) + (o.baseM || 0), facing: o.facing || 0,
-        heightM: ACTORS.person3d.topM * statureK(sink.vehicleReal), gait: o.gait, seated: o.seated,
+        // `heightM` exacto lo trae quien ya sabe su tamaño (el chofer, del tamaño de su vehículo)
+        heightM: o.heightM ?? ACTORS.person3d.topM * statureK(sink.vehicleReal) * (o.scale || 1), gait: o.gait, seated: o.seated,
+        arms: o.arms, jump: o.jump, ph: o.ph, chair: o.chair, rod: o.rod, roll: o.roll, helmet: o.helmet,
       });
     },
     /** Lo que se entregue hasta el próximo `mark(null)` es del jugador. */
@@ -368,7 +373,10 @@ export function createCollector(materials, { dropAt = null } = {}) {
     stats.avatars = avatars.stats.people;
   }
 
-  const setPlayerVisible = (on) => { playerMesh.visible = !!on; };
+  const setPlayerVisible = (on) => {
+    playerMesh.visible = !!on;
+    for (const owner of playerPeople) avatars.visible(owner, on);
+  };
   // el vehículo del jugador escalado `k` alrededor de su punto `P` (metros de three): v' = P + k·(v − P)
   const setPlayerScale = (k, P) => {
     playerMesh.scale.setScalar(k);

@@ -11,3 +11,5 @@ export {
 } from "./tsuru/schema.js";
 export { randomAvatar, seedOf } from "./random.js";
 export { Raster } from "./tsuru/raster.js";
+export { avatarInks, identityOf, lookFor } from "./people.js";
+export { crownRows, statureOf } from "./voxel.js";

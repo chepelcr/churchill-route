@@ -140,6 +140,114 @@ class TheDiceOnlyRollWhatExists(unittest.TestCase):
         self.assertNotIn("Math.random", re.sub(r"//.*", "", code), "el azar de los avatares usa Math.random")
 
 
+class TheWardrobes(unittest.TestCase):
+    """Un guardarropa pisa los pesos del azar: lo que nombre tiene que existir en el catálogo, igual que en
+    `random`, o esa pieza nunca sale. Y cada tipo de NPC nombra uno que exista."""
+
+    def setUp(self):
+        self.reg = json.loads(REGISTRY.read_text(encoding="utf-8"))
+        self.cat = json.loads(CATALOG.read_text(encoding="utf-8"))
+        self.ids = {slot: {e["id"] for e in rows} for slot, rows in self.cat["slots"].items()}
+        self.wardrobes = notes_out(self.reg["wardrobes"])
+
+    def test_there_is_a_port_wardrobe(self):
+        self.assertIn("puerto", self.wardrobes, "el guardarropa por omisión de la gente del puerto")
+
+    def test_every_override_is_the_catalogs(self):
+        slots = {"hairStyle": "hair", "facialHair": "facial_hair", "dress": "dress", "top": "top", "bottom": "bottom", "shoes": "shoes"}
+        palettes = {"skin": "skin_tones", "hairColor": "hair_colors", "clothes": "swatches"}
+        groups = {}
+        for e in self.cat["slots"]["accessory"]:
+            groups.setdefault(e["group"], {"none"}).add(e["id"])
+        for name, W in self.wardrobes.items():
+            self.assertGreaterEqual(W["pool"], 4, f"wardrobes.{name}.pool")
+            for key, table in notes_out(W).items():
+                where = f"wardrobes.{name}.{key}"
+                if key in slots:
+                    self.assertLessEqual(set(notes_out(table)), self.ids[slots[key]], where)
+                elif key in palettes:
+                    self.assertLessEqual(set(notes_out(table)), set(self.cat[palettes[key]]), where)
+                elif key == "bag":
+                    self.assertLessEqual(set(notes_out(table)), self.ids["bag"] | {"none"}, where)
+                elif key == "accessories":
+                    for group, t in notes_out(table).items():
+                        self.assertIn(group, groups, f"{where}.{group}")
+                        self.assertLessEqual(set(notes_out(t)), groups[group], f"{where}.{group}")
+                elif key == "wheelchair":
+                    self.assertTrue(0 <= table.get("chance", 0) <= 1, where)
+                elif key == "dressChance":
+                    self.assertTrue(0 <= table <= 1, where)
+                elif key != "pool":
+                    self.fail(f"{where}: no es una tabla del azar")
+
+    def test_every_npc_type_names_a_wardrobe_that_exists(self):
+        npc = json.loads((ROOT / "src" / "game" / "npcTypes.json").read_text(encoding="utf-8"))
+        for t in npc["types"]:
+            if "wardrobe" in t:
+                self.assertIn(t["wardrobe"], self.wardrobes, f"npcTypes {t['id']}: wardrobe {t['wardrobe']}")
+
+    def test_the_fair_people_name_a_wardrobe_that_exists(self):
+        """El DJ y quien maneja cada carrito chocón son gente de Tsuru: su `person` nombra un guardarropa."""
+        fair = json.loads((ROOT / "src" / "render" / "c2d" / "feriaAssets.json").read_text(encoding="utf-8"))
+        found = []
+
+        def walk(node, where):
+            if isinstance(node, dict):
+                if isinstance(node.get("person"), dict):
+                    found.append(where)
+                    self.assertIn(node["person"].get("wardrobe"), self.wardrobes, f"{where}.person")
+                for k, v in node.items():
+                    walk(v, f"{where}.{k}")
+        walk(fair, "feriaAssets")
+        self.assertGreaterEqual(len(found), 2, "el DJ y los carritos chocones tienen su gente")
+
+    def test_the_chair_caps_stay_under_walking(self):
+        F = json.loads((ROOT / "src" / "content" / "simulation.json").read_text(encoding="utf-8"))["onFoot"]
+        C = F["chair"]
+        self.assertLessEqual(C["runMS"], F["runMS"])
+        self.assertLess(C["walkMinMS"], C["keyWalkMS"])
+        self.assertLess(C["keyWalkMS"], C["jogMS"])
+        self.assertLess(C["jogMS"], C["runMS"])
+        self.assertLess(C["stepM"], 0.1, "en silla un escalón de verdad no se sube")
+
+
+class TheTwoLayers(unittest.TestCase):
+    """La misma persona en 2D (su modelo horneado desde arriba en ángulo) y en 3D (sus vóxeles): las perillas de
+    las dos capas, y que la estatura se note."""
+
+    def setUp(self):
+        self.reg = json.loads(REGISTRY.read_text(encoding="utf-8"))
+
+    def test_the_2d_bake_is_sane(self):
+        S = self.reg["sprite2d"]
+        self.assertTrue(15 <= S["elevDeg"] <= 75, "desde arriba en ángulo: ni de lado ni a plomo")
+        self.assertIn(S["dirs"], (4, 8, 16))
+        self.assertGreaterEqual(S["walkFrames"], 2)
+        self.assertGreater(S["cellPx"], 0)
+        self.assertGreater(S["bakeMs"], 0)
+        for k in ("cache", "bakeCache", "perFrame"):
+            self.assertIsInstance(S[k], int, k)
+            self.assertGreater(S[k], 0, k)
+        L = S["light"]
+        self.assertEqual(len(L["dir"]), 3)
+        self.assertGreater(L["dir"][1], 0, "la luz viene de arriba")
+        self.assertRegex(L["ink"], r"^#[0-9a-f]{6}$")
+        self.assertTrue(0 < S["minK"] <= 1)
+
+    def test_the_helmet_and_the_stature(self):
+        H = self.reg["helmet3d"]
+        self.assertGreater(H["radiusCells"], 0)
+        self.assertGreater(H["liftCells"], 0)
+        k = self.reg["stature"]["stepK"]
+        self.assertTrue(0 <= k < 0.25, "con 2 pasos para abajo nadie llega a la mitad de su tamaño")
+        heights = notes_out(self.reg["random"]["height"])
+        self.assertEqual({int(h) for h in heights}, {-2, -1, 0, 1, 2})
+
+    def test_walking_people_are_taller_than_real(self):
+        sc = self.reg["gait"]["scale"]
+        self.assertGreater(sc["walkTopM"], sc["humanM"], "con la cabeza de Tsuru, a escala real parecen enanos")
+
+
 class TheVoxelsAndTheStep(unittest.TestCase):
     """El tallado (`voxel.js`) y el paso (`gait.js`) leen el registro: un nombre mal escrito ahí no falla, se
     ignora — una parte que no pinta encima de nadie, un bolso que se talla de lado, un hueso que no existe."""

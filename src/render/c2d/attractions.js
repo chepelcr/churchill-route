@@ -40,6 +40,40 @@ import ASSETS from "./feriaAssets.json";
 import SIM from "../../content/simulation.json" with { type: "json" };
 const AUDIENCE = SIM.crowds.feriaAudience;
 import ACTORS_REG from "../../assets/actors.json" with { type: "json" };
+import { avatarInks, lookFor } from "../../avatar/index.js";
+import { paintAvatarSprite } from "./avatar2d.js";
+import { sink3d } from "../sink3d.js";
+
+/**
+ * LA GENTE DE LOS JUEGOS ES DE TSURU, la misma en las dos capas (`view3d.person`: su guardarropa). Cada juego
+ * le da a cada papel (`dj`, `car3`) su persona —su identidad es el juego y el papel— y un dueño estable. `place`
+ * la para o la sienta en (u, v, z) del aparejo mirando a `face` (rad, en ese marco): en 3D su avatar en vóxeles
+ * (`three/avatars.js`), en el lienzo su sprite (`avatar2d.js`). Devuelve false en la pasada de la sombra o
+ * mientras su modelo se talla, y entonces quien llama dibuja sus cajas con `inks`: las de esa misma persona.
+ */
+function crewOf(A) {
+  const lookOf = (role, person) => lookFor(person.wardrobe, `${A.id}:${role}`);
+  return {
+    inks: (role, person) => (person ? avatarInks(lookOf(role, person)) : null),
+    place(R, role, person, u, v, z, face, m = {}) {
+      if (R.shadow || !person) return false;
+      const look = lookOf(role, person), owner = ((A._crew ??= {})[role] ??= {}), SK = sink3d();
+      if (SK) {
+        if (!SK.avatar || !R.ground) return false;
+        const [x, y] = R.ground(u, v);
+        // `beat`: un brinco por tiempo (|sen| del compás), en la fase con que brinca la gente (`person3d.jumpRate`)
+        const ph = m.beat === undefined ? m.ph : m.beat / ACTORS_REG.person3d.jumpRate;
+        return !!SK.avatar(owner, look, { x, y, facing: R.rot + face, baseM: z, seated: m.seated, arms: m.arms, jump: m.jump, ph });
+      }
+      if (!R.g) return false;
+      const base = R.P(u, v, 0), lean = (h) => { const p = R.P(u, v, h); return [p[0] - base[0], p[1] - base[1]]; };
+      return paintAvatarSprite(R.g, look, {
+        x: base[0], y: base[1], facing: R.rot + face, lean, floorZ: z + (m.bob || 0), heightM: ACTORS_REG.person3d.topM,
+        ppm: R.ppm, moving: false, seated: !!m.seated, ph: m.ph2d || 0,
+      });
+    },
+  };
+}
 /** El radio con que se DIBUJA y se choca un juego: el del mundo por su escala (`actors.json → attraction.scaleByKind`). */
 const attractionR = (A) => (A.r || 24) * (ACTORS_REG.attraction.scaleByKind?.[A.kind] ?? 1);
 
@@ -218,7 +252,7 @@ function drawRide3d(A, spec, r, t, ph) {
     // `originK`: la forma entera corrida dentro de su marco (el rótulo se queda donde está)
     const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r), cr = Math.cos(rot), sr = Math.sin(rot);
     const ox = A.x + ou * cr - ov * sr, oy = A.y + ou * sr + ov * cr;
-    const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, SHADE(), V.topM ?? V3.topM); form(R, { rM, t, ph, V, A }); R.flush(); return R; };
+    const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, SHADE(), V.topM ?? V3.topM); form(R, { rM, t, ph, V, A, crew: crewOf(A) }); R.flush(); return R; };
     // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`)
     if (lit) fillRigShadow(ctx, sun.alpha * V3.shadowAlpha, V3.shadowInk, (m) => run(ctx, m));
     queueBodyLike({ x: A.x, y: A.y, paint: () => { run(ctx, "cam"); drawSigns(); } });
@@ -232,12 +266,12 @@ function drawRide3d(A, spec, r, t, ph) {
   // los carritos chocones: el mismo recorrido que el arte plano (`cars`), cada uno un carrito en 3D
   const drawCars = (g, mode) => {
     if (!carPart) return;
-    const R = makeRig(g, A.x, A.y, rot, ppm, state.cam, mode, SHADE(), V3.topM), p = carPart;
+    const R = makeRig(g, A.x, A.y, rot, ppm, state.cam, mode, SHADE(), V3.topM), p = carPart, crew = crewOf(A);
     const n = p.n || 6, w = (p.areaW || 1.6) * r, h = (p.areaH || 0.9) * r;
     for (let i = 0; i < n; i++) {
       const s = hash01(i * 3.7 + ph) * TAU;
       const x = Math.cos(t * (p.speed || 0.5) + s) * w * 0.4, y = Math.sin(t * (p.speed || 0.5) * 1.3 + s * 1.7) * h * 0.34;
-      bumperCar(R, x / ppm, y / ppm, Math.sin(t * 0.7 + s) * 0.9, p.liftM || 0, p.palette[i % p.palette.length], V.car, i, t);
+      bumperCar(R, x / ppm, y / ppm, Math.sin(t * 0.7 + s) * 0.9, p.liftM || 0, p.palette[i % p.palette.length], V.car, i, t, crew);
     }
     R.flush();
   };

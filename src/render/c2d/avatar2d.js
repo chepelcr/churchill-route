@@ -1,0 +1,226 @@
+// src/render/c2d/avatar2d.js — LA GENTE DE TSURU EN EL LIENZO 2D.
+//
+// Cada persona del mundo 2D es la MISMA de la capa 3D: su modelo en vóxeles (`avatar/voxel.js`), posado con el
+// mismo paso (`game/gait.js`) y rasterizado en la CPU (`avatar/bake2d.js`) por una cámara que la mira desde
+// arriba en ángulo: se le ve la coronilla y el cuerpo, con volumen. De pie en la pantalla, corrida de lado y
+// alargada o acortada con el pinhole del juego. Todo lo afina `avatars.json → sprite2d`.
+//
+// Cada cuadro horneado (persona × dirección × cuadro del paso) se hace UNA vez y se guarda; hornear cuesta medio
+// milisegundo, así que hay un presupuesto de tiempo por cuadro de juego (`bakeMs`). Mientras su modelo se talla
+// (en el Worker) o su cuadro espera turno, la persona es su sprite plano de Tsuru, que también se compone una vez
+// y con presupuesto (`perFrame`). Quien va en silla de ruedas sigue en el sprite plano: su silla todavía no es
+// parte del modelo que se hornea.
+//
+// Cada sprite se pone con su matriz compuesta con la de la cámara (`setTransform`) y la base se repone al
+// final: nunca `save/translate/restore` por sprite (CLAUDE.md, «NINGÚN SPRITE SE PONE CON save/translate/restore»).
+import AVATARS from "../../assets/avatars.json" with { type: "json" };
+import { FRAMES, avatarKey, composeAvatar, crownRows, poseFor, statureOf } from "../../avatar/index.js";
+import { modelFor } from "../../avatar/models.js";
+import { rigOf } from "../../avatar/voxel.js";
+import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
+import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
+
+const S2 = AVATARS.sprite2d;
+const TAU = Math.PI * 2;
+const ELEV = (S2.elevDeg * Math.PI) / 180;
+
+const flat = new Map();           // el sprite plano de Tsuru: clave → { canvas, w, h, ax, ay, px }
+const baked = new Map();          // el horneado: clave → { canvas, w, h, ax, ay, px }
+const keys = new WeakMap();       // perfil → su clave (`avatarKey` es un JSON: una vez por perfil, no por cuadro)
+const motion = new WeakMap();     // dueño → { x, y, tick, moving }
+const poses = new WeakMap();      // modelo tallado → { clave de pose → pose }
+let budget = S2.perFrame, spent = 0, tick = 0;
+
+/** Al empezar cada cuadro del lienzo: los presupuestos de sprites nuevos vuelven a estar enteros. */
+export function beginAvatarSprites() { budget = S2.perFrame; spent = 0; tick++; }
+
+function makeCanvas(w, h) {
+  if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  return c;
+}
+
+function toCanvas(w, h, data) {
+  const canvas = makeCanvas(w, h);
+  canvas.getContext("2d").putImageData(new ImageData(data, w, h), 0, 0);
+  return canvas;
+}
+
+function keyOf(profile) {
+  let k = keys.get(profile);
+  if (!k) { k = avatarKey(profile); keys.set(profile, k); }
+  return k;
+}
+
+function remember(map, key, s, cap) {
+  map.set(key, s);
+  if (map.size > cap) map.delete(map.keys().next().value);
+  return s;
+}
+
+const rgb = new Map();
+function rgbOf(h) {
+  let v = rgb.get(h);
+  if (!v) { v = hex(h); rgb.set(h, v); }
+  return v;
+}
+
+/** El sprite plano de Tsuru, del caché o recién compuesto; null si este cuadro de juego ya no alcanza. */
+export function spriteFrame(profile, pose, act, frame, direction, force = false) {
+  const key = `${keyOf(profile)}|${pose}|${act}|${frame}|${direction}`;
+  let s = flat.get(key);
+  if (s) { flat.delete(key); flat.set(key, s); return s; }
+  if (budget <= 0 && !force) return null;
+  budget--;
+  const sp = composeAvatar(profile, { direction, pose, motion: act, frame });
+  const w = sp.width, h = sp.height, data = new Uint8ClampedArray(w * h * 4);
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+    const ink = sp.cells[r][c];
+    if (!ink) continue;
+    const v = rgbOf(ink), i = (r * w + c) * 4;
+    data[i] = v[0]; data[i + 1] = v[1]; data[i + 2] = v[2]; data[i + 3] = 255;
+  }
+  return remember(flat, key, { canvas: toCanvas(w, h, data), w, h, ax: sp.anchorX, ay: sp.anchorY, px: 1 }, S2.cache);
+}
+
+/** La pose de un modelo tallado: quieta, sentada, con los brazos de su papel, o el cuadro `k` del paso. */
+function poseOf(carved, act, k, seated, arms) {
+  let mine = poses.get(carved);
+  if (!mine) { mine = new Map(); poses.set(carved, mine); }
+  const key = `${act}|${k}|${seated ? 1 : 0}|${arms || ""}`;
+  let pose = mine.get(key);
+  if (pose) return pose;
+  const rig = { ...rigOf(carved), cellM: AVATARS.gait.scale.walkTopM / crownRows() };
+  const gait = newGait();
+  if (act === "walk") {
+    // el paso ya andando a la velocidad de caminar, y su fase en el medio del cuadro `k`
+    for (let i = 0; i < 120; i++) advanceGait(gait, S2.walkMS / 60, 1 / 60, rig.hip * rig.cellM);
+    gait.phase = (k + 0.5) / S2.walkFrames;
+  }
+  pose = gaitPose(gait, rig, { rot: new Float32Array(48), root: [0, 0, 0] }, { seated, arms });
+  mine.set(key, pose);
+  return pose;
+}
+
+/** El cuadro horneado (volumen y perspectiva), del caché o recién hecho; null si no hay modelo o tiempo. */
+function bakedFrame(profile, dir, act, k, seated, arms, helmet, force) {
+  const key = `${keyOf(profile)}|${dir}|${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${helmet || ""}`;
+  let s = baked.get(key);
+  if (s) { baked.delete(key); baked.set(key, s); return s; }
+  const carved = modelFor(profile);
+  if (!carved || (spent >= S2.bakeMs && !force)) return null;
+  const t0 = performance.now();
+  const extras = helmet ? [{ bone: "head", mesh: helmetMesh(AVATARS.helmet3d.radiusCells, AVATARS.helmet3d.liftCells, rgbOf(helmet)) }] : null;
+  const b = bakeSprite(carved, poseOf(carved, act, k, seated, arms), (dir * TAU) / S2.dirs, ELEV, S2.cellPx, extras);
+  spent += performance.now() - t0;
+  return remember(baked, key, { canvas: toCanvas(b.width, b.height, b.data), w: b.width, h: b.height, ax: b.ax, ay: b.ay, px: S2.cellPx }, S2.bakeCache);
+}
+
+/** ¿Se movió desde el cuadro anterior? Una vez por cuadro y dueño, aunque la pinten dos veces. */
+function movingOf(owner, x, y) {
+  let m = motion.get(owner);
+  if (!m) { motion.set(owner, { x, y, tick, moving: false }); return false; }
+  if (m.tick !== tick) { m.moving = Math.hypot(x - m.x, y - m.y) > 0.01; m.x = x; m.y = y; m.tick = tick; }
+  return m.moving;
+}
+
+const seats = new WeakMap();
+/**
+ * EL ASIENTO EN LA POSE SENTADA DE TSURU: cuántas filas hay de la planta de los pies (el ancla del sprite) a la
+ * base de la cadera. Con eso quien sienta a alguien en un asiento a z metros pone sus pies en z − filas·celda.
+ */
+export function seatRowsOf(profile) {
+  let n = seats.get(profile);
+  if (n === undefined) {
+    const sp = composeAvatar(profile, { direction: "front", pose: "sit", motion: "idle", frame: 0, parts: true });
+    let last = -1;
+    sp.parts.layers.hips?.forEach((row, r) => { if (row.some(Boolean)) last = r; });
+    n = last < 0 ? 0 : Math.max(0, sp.anchorY - (last + 1));
+    seats.set(profile, n);
+  }
+  return n;
+}
+
+/** EL CASCO sobre el sprite plano, en sus celdas: un casquete sobre el pelo, fila por fila, con su borde. */
+function paintHelmet(g, sp, ink, rim) {
+  const top = sp.ay - crownRows() - 2, cx = sp.ax, R = 9, rows = 9;
+  for (let r = 0; r < rows; r++) {
+    const dy = (rows - 0.5 - r) / R, w = Math.round(R * Math.sqrt(Math.max(0, 1 - dy * dy)));
+    g.fillStyle = r === rows - 1 ? rim : ink;
+    g.fillRect(cx - w, top + r, 2 * w, 1);
+  }
+}
+
+const unit = (x, y) => { const n = Math.hypot(x, y) || 1; return [x / n, y / n]; };
+const TSURU_DIRS = ["front", "right", "back", "left"];
+
+/**
+ * Pinta a `profile` parado en (x, y) del mundo sobre `g`, que tiene la cámara puesta. `o`:
+ *   facing   hacia dónde mira, en radianes del mundo
+ *   lean     (m) → [dx, dy]: cuánto corre el pinhole de quien llama lo que está a m metros de altura
+ *   floorZ   la altura del piso bajo sus pies (una tarima, un andén)
+ *   heightM  su coronilla en metros (la persona de estatura media: `voxel.js → crownRows`)
+ *   cellM    metros por celda, si quien llama ya sabe su tamaño (el chofer, del de su vehículo) en vez de `heightM`
+ *   ppm      píxeles del mundo por metro
+ *   ph       su fase, la que avanza al caminar: elige el cuadro del paso
+ *   owner    para saber si se movió desde el cuadro anterior; `moving` lo dice directo si se sabe
+ *   seated   sentada (en la oficina, de chofer); `arms` lo que hace con los brazos (`gait.js → armsPose`)
+ *   helmet   la tinta de un casco (`helmetRim`, la de su borde en el sprite plano)
+ *   force    hornear o componer aunque se haya acabado el presupuesto del cuadro (tu chofer: no parpadea)
+ * Devuelve false si todavía no hay con qué dibujarla (quien llama dibuja otra cosa este cuadro).
+ */
+export function paintAvatarSprite(g, profile, o) {
+  const moving = o.moving ?? (o.owner && typeof o.owner === "object" ? movingOf(o.owner, o.x, o.y) : false);
+  const pose = poseFor(profile, o.seated ? "sit" : "stand"), seated = pose === "sit";
+  const act = moving && !seated ? "walk" : "idle";
+  const turns = (o.ph || 0) / TAU;
+
+  // LOS EJES DE LA PANTALLA EN EL MUNDO: la inversa de la parte lineal de la cámara (gira en El Cocal)
+  const base = g.getTransform();
+  const up = unit(base.c, -base.a), side = unit(base.d, -base.b);
+  const cellM = (o.cellM ?? o.heightM / crownRows()) * statureOf(profile), cellPx = cellM * o.ppm;
+
+  // HACIA DÓNDE MIRA RESPECTO DE QUIEN LA VE: el acimut de la cámara en su marco (0 = de frente, π/2 = su derecha)
+  const fx = Math.cos(o.facing), fy = Math.sin(o.facing);
+  const vx = -up[0], vy = -up[1]; // de ella hacia quien la ve: hacia abajo de la pantalla
+  const alpha = Math.atan2(vx * -fy + vy * fx, vx * fx + vy * fy);
+
+  // EL HORNEADO, con volumen; si no, el sprite plano de Tsuru
+  let sp = null;
+  if (!profile.wheelchair?.enabled) {
+    const dir = ((Math.round((alpha / TAU) * S2.dirs) % S2.dirs) + S2.dirs) % S2.dirs;
+    const k = act === "walk" ? ((Math.floor(turns * S2.walkFrames) % S2.walkFrames) + S2.walkFrames) % S2.walkFrames : 0;
+    sp = bakedFrame(profile, dir, act, k, seated, o.arms, o.helmet, o.force);
+  }
+  let flatHelmet = false;
+  if (!sp) {
+    const q = ((Math.round((alpha / TAU) * 4) % 4) + 4) % 4;
+    const frame = ((Math.floor(act === "walk" ? turns * FRAMES.walk : turns * 2) % FRAMES[act]) + FRAMES[act]) % FRAMES[act];
+    sp = spriteFrame(profile, pose, act, frame, TSURU_DIRS[q], !!o.force);
+    if (!sp) return false;
+    flatHelmet = !!o.helmet;
+  }
+
+  // DE PIE EN LA PANTALLA, corrida de lado con el pinhole y alargada o acortada con lo que la empuja
+  const L1 = o.lean(1), u = cellPx / sp.px;
+  const lu = (L1[0] * up[0] + L1[1] * up[1]) * cellM, ls = (L1[0] * side[0] + L1[1] * side[1]) * cellM;
+  const rowLen = u * Math.max(S2.minK, 1 + (lu / cellPx) * S2.leanUpK), rowShear = u * (ls / cellPx) * S2.leanK;
+
+  // (c, r) del sprite → mundo: los pies + side·(c − ax) + (up·alto + side·corrimiento)·(ay − r)
+  const lf = o.lean(o.floorZ || 0), Fx = o.x + lf[0], Fy = o.y + lf[1];
+  const Ax = side[0] * u, Ay = side[1] * u;
+  const Bx = -(up[0] * rowLen + side[0] * rowShear), By = -(up[1] * rowLen + side[1] * rowShear);
+  const Ox = Fx - Ax * sp.ax - Bx * sp.ay, Oy = Fy - Ay * sp.ax - By * sp.ay;
+  g.setTransform(
+    base.a * Ax + base.c * Ay, base.b * Ax + base.d * Ay,
+    base.a * Bx + base.c * By, base.b * Bx + base.d * By,
+    base.a * Ox + base.c * Oy + base.e, base.b * Ox + base.d * Oy + base.f);
+  const smooth = Math.hypot(base.a, base.b) * u < S2.crispPx, was = g.imageSmoothingEnabled;
+  if (was !== smooth) g.imageSmoothingEnabled = smooth;
+  g.drawImage(sp.canvas, 0, 0);
+  if (flatHelmet) paintHelmet(g, sp, o.helmet, o.helmetRim || o.helmet);
+  if (was !== smooth) g.imageSmoothingEnabled = was;
+  g.setTransform(base);
+  return true;
+}

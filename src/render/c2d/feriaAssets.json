@@ -57,7 +57,9 @@
     "bannerInk": "#ffd400",
     "bannerAccent": "#c8102e",
     "neon": "#7dff5a",
-    "goods": ["#e8c07a"],
+    "goods": [
+      "#e8c07a"
+    ],
     "speaker": "#1d1826",
     "speakerCone": "#5a5170",
     "signFg": "#fff",
@@ -697,6 +699,10 @@
           ],
           "pole": "#8d949e",
           "spark": "#fff3c4"
+        },
+        "person": {
+          "wardrobe": "fiesta",
+          "_note": "QUIEN MANEJA CADA CARRITO es una persona de Tsuru sentada, distinta por carrito y la misma en 2D y en 3D. `shirts` y `skin` quedan para la figura de cajas de la sombra y de la hoja de arte."
         }
       },
       "postM": 0.18,
@@ -1169,70 +1175,120 @@
         "label": "CANTONÉS",
         "ink": "#ffd400",
         "accent": "#c8102e",
-        "goods": ["#c9ced4", "#e8c07a", "#c9ced4", "#c98a63"],
+        "goods": [
+          "#c9ced4",
+          "#e8c07a",
+          "#c9ced4",
+          "#c98a63"
+        ],
         "note": "arroz cantonés en la paila, entre las ollas de acero"
       },
       "manzana": {
         "label": "MANZANA ESCARCHADA",
         "ink": "#ff2d6f",
         "accent": "#e0483f",
-        "goods": ["#e0483f", "#c1523a", "#e0483f", "#e85d75"],
+        "goods": [
+          "#e0483f",
+          "#c1523a",
+          "#e0483f",
+          "#e85d75"
+        ],
         "note": "manzanas escarchadas, rojas y en su palito"
       },
       "churro": {
         "label": "CHURROS RELLENOS",
         "ink": "#ffd400",
         "accent": "#8a5a35",
-        "goods": ["#e8b45c", "#d8a04a", "#f0c878", "#e8b45c"],
+        "goods": [
+          "#e8b45c",
+          "#d8a04a",
+          "#f0c878",
+          "#e8b45c"
+        ],
         "note": "churros rellenos, dorados, en su bandeja"
       },
       "pinto": {
         "label": "GALLO PINTO",
         "ink": "#ffd400",
         "accent": "#7d4b2a",
-        "goods": ["#c98a63", "#e8c07a", "#c9ced4", "#8a5a35"],
+        "goods": [
+          "#c98a63",
+          "#e8c07a",
+          "#c9ced4",
+          "#8a5a35"
+        ],
         "note": "gallo pinto, tortilla y café"
       },
       "ceviche": {
         "label": "CEVICHE",
         "ink": "#7ee0f2",
         "accent": "#2f6fc0",
-        "goods": ["#eef1f4", "#6fbf99", "#f08a5d", "#c9ced4"],
+        "goods": [
+          "#eef1f4",
+          "#6fbf99",
+          "#f08a5d",
+          "#c9ced4"
+        ],
         "note": "ceviche frío con culantro y limón"
       },
       "algodon": {
         "label": "ALGODÓN DE AZÚCAR",
         "ink": "#ff8fa3",
         "accent": "#8b5fb0",
-        "goods": ["#ff8fa3", "#7ee0f2", "#f3c969", "#c08ae0"],
+        "goods": [
+          "#ff8fa3",
+          "#7ee0f2",
+          "#f3c969",
+          "#c08ae0"
+        ],
         "note": "algodones de colores en sus palitos"
       },
       "granizado": {
         "label": "GRANIZADOS",
         "ink": "#fff3c4",
         "accent": "#5fb0d6",
-        "goods": ["#7ee0f2", "#ff8fa3", "#f6e7c8", "#5fb0d6"],
+        "goods": [
+          "#7ee0f2",
+          "#ff8fa3",
+          "#f6e7c8",
+          "#5fb0d6"
+        ],
         "note": "granizados de colores con leche condensada"
       },
       "vigoron": {
         "label": "VIGORÓN",
         "ink": "#a8ff60",
         "accent": "#6fbf99",
-        "goods": ["#6fbf99", "#e8c07a", "#e0483f", "#f6e7c8"],
+        "goods": [
+          "#6fbf99",
+          "#e8c07a",
+          "#e0483f",
+          "#f6e7c8"
+        ],
         "note": "vigorón con repollo, chicharrón y yuca"
       },
       "helado": {
         "label": "HELADOS",
         "ink": "#fff3c4",
         "accent": "#c08ae0",
-        "goods": ["#f6e7c8", "#ff8fa3", "#c08ae0", "#7ee0f2"],
+        "goods": [
+          "#f6e7c8",
+          "#ff8fa3",
+          "#c08ae0",
+          "#7ee0f2"
+        ],
         "note": "helados de vainilla, fresa y colores"
       },
       "mango": {
         "label": "MANGO VERDE",
         "ink": "#a8ff60",
         "accent": "#e0483f",
-        "goods": ["#6fbf99", "#a8ff60", "#e0483f", "#f3c969"],
+        "goods": [
+          "#6fbf99",
+          "#a8ff60",
+          "#e0483f",
+          "#f3c969"
+        ],
         "note": "mango verde con sal, limón y chile"
       }
     }
@@ -1534,6 +1590,10 @@
         "heightK": 0.95,
         "off": "#0d0a14",
         "frame": "#2a2236"
+      },
+      "person": {
+        "wardrobe": "fiesta",
+        "_note": "EL DJ es una persona de Tsuru (`avatars.json → wardrobes`), la misma en 2D (su sprite) y en 3D (sus vóxeles), con los brazos arriba y brincando al compás. Sus tintas de abajo (`shirt`, `skin`, `hair`) quedan para la figura de cajas de la sombra y de la hoja de arte."
       }
     }
   },

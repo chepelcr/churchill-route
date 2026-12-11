@@ -19,6 +19,11 @@ import { ctx, hash01 } from "./gfx.js";
 import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
 import { sink3d } from "../sink3d.js";
+import { avatarInks } from "../../avatar/people.js";
+import { paintAvatarSprite, seatRowsOf } from "./avatar2d.js";
+import { crownRows } from "../../avatar/index.js";
+
+const PLAYER_RIDER = {}; // el dueño de tu chofer en la capa 3D: uno solo, vaya en el vehículo que vaya
 
 const P3 = ACTORS.person3d;
 const WALKER = ACTORS.actors.walker;
@@ -49,6 +54,34 @@ function facingOf(pe) {
   return hash01((pe.hue || 0) * 0.37 + Math.round(pe.x || 0) * 0.013 + Math.round(pe.y || 0) * 0.007) * TAU;
 }
 
+const CHAIR_SEAT = { zM: 0.62, reachM: 0.3, handZM: 0.7 };
+
+/**
+ * EL ASPECTO DE TSURU EN LA FIGURA DE CAJAS: con `look.avatar` (un perfil v2), la camisa, el pantalón o la falda,
+ * la piel, el pelo o el sombrero y el bolso salen de su ropa (`avatar/people.js → avatarInks`), y mandan sobre
+ * los del papel: la gente del puerto deja de ser toda la misma con otra camisa.
+ */
+function dressed(look) {
+  const k = avatarInks(look.avatar);
+  return {
+    ...look, body: k.body, bodySide: k.bodySide, pants: k.pants, pantsSide: k.pantsSide, skin: k.skin, hair: k.hair,
+    hat: k.hat ? { brim: k.hat.brim, crown: k.hat.crown } : look.hat, bag: k.bag || look.bag, chair: k.chair,
+    riseK: k.riseK, girthK: k.girthK,
+  };
+}
+
+/** Lo que la persona en 3D necesita saber de su papel: dónde, hacia dónde, y qué hace con los brazos. */
+function motionOf(pe, look, facing) {
+  return {
+    x: pe.x, y: pe.y, facing, baseM: look.baseM || 0, scale: Number(pe.scale || 1),
+    seated: !!look.seat || !!look.chair, chair: look.avatar.wheelchair.enabled ? look.avatar.wheelchair : null,
+    arms: look.raised ? "raised" : look.wave ? "wave" : look.phone ? "phone" : look.carry ? "carry" : look.seat ? "type" : null,
+    jump: look.jump || 0, ph: pe.ph || 0,
+    rod: look.rod ? { ink: look.rod, toward: Math.atan2(pe.ny || 0, pe.nx || 1) } : null,
+    carry: look.carry || null,
+  };
+}
+
 /**
  * Una persona de pie en (pe.x, pe.y). `look`: lo que la hace SUYA —
  *   shirt [s, l] o body (color fijo), skin, raised (brazos arriba), wave (un brazo saluda),
@@ -62,18 +95,30 @@ function facingOf(pe) {
  */
 export function paintPerson3d(pe, look = {}) {
   const SK = sink3d();
-  if (SK) { SK.person(pe, look, facingOf(pe)); return; }
+  if (look.avatar) look = dressed(look);
+  if (SK) {
+    // EN 3D, LA PERSONA DE TSURU (`three/avatars.js`); mientras su modelo se talla, la figura de siempre
+    const facing = facingOf(pe);
+    if (look.avatar && SK.avatar && SK.avatar(look.owner || pe, look.avatar, motionOf(pe, look, facing))) return;
+    SK.person(pe, look, facing);
+    return;
+  }
   const ppm = PX_PER_M, S = P3, k = Number(pe.scale || 1);
   const x = pe.x, y = pe.y, a = facingOf(pe), ca = Math.cos(a), sa = Math.sin(a);
   const hue = Number.isFinite(pe.hue) ? pe.hue : 200;
   const skin = look.skin || WALKER.skin;
   const shirt = look.body || hsl(hue, look.shirt || WALKER.shirt);
-  const shirtSide = look.body ? S.bodySide : hsl(hue, look.shirt || WALKER.shirt, S.sideK);
+  const shirtSide = look.bodySide || (look.body ? S.bodySide : hsl(hue, look.shirt || WALKER.shirt, S.sideK));
+  const pants = look.pants || S.pants, pantsSide = look.pantsSide || S.pantsSide;
   const ph = pe.ph || 0;
   const jump = look.jump ? Math.abs(Math.sin(ph * S.jumpRate)) * look.jump : Math.abs(Math.sin(ph)) * S.bobM;
   // el tope de la perspectiva se reparte sobre la estatura: la persona entera se encoge igual
-  const floorZ = look.baseM || 0, seat = look.seat;
-  const top = S.topM * k + floorZ;
+  // en silla de ruedas va sentada, sin piernas a la vista, y la silla se pinta abajo
+  const floorZ = look.baseM || 0, seat = look.seat || (look.chair ? CHAIR_SEAT : null);
+  // LA ESTATURA Y LA COMPLEXIÓN DE TSURU (`avatarInks → riseK/girthK`): una fila más en la canilla y otra en el
+  // torso por paso de estatura, y una columna más a cada lado por paso de peso, como el sprite
+  const rise = (look.riseK || 0) * S.topM * k, girth = 2 * (look.girthK || 0) * S.topM * k;
+  const top = S.topM * k + 2 * rise + floorZ;
   const raw = parallaxOffset(state.cam, x, y, top, ppm, UNCAPPED);
   const len = Math.hypot(raw.dx, raw.dy), cap = PAR.maxOffsetPx || 0;
   const q = (cap > 0 && len > cap ? cap / len : 1) / top;
@@ -97,7 +142,8 @@ export function paintPerson3d(pe, look = {}) {
   const disc = (fu, fv, z, r, ink) => { const p = at(fu, fv, z); ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(0.6, r * ppm), 0, TAU); ctx.fill(); };
   const line = (p0, p1, wM, ink) => { ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, wM * ppm); ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); };
 
-  const [lw, ld, lh] = S.legsM.map((v) => v * k), [tw, td, th] = S.torsoM.map((v) => v * k);
+  const lw = S.legsM[0] * k + girth, ld = S.legsM[1] * k + girth / 2, lh = S.legsM[2] * k + rise;
+  const tw = S.torsoM[0] * k + girth, td = S.torsoM[1] * k + girth, th = S.torsoM[2] * k + rise;
   const hr = S.headM * k, z1 = floorZ + (seat ? seat.zM * k : jump + lh), z2 = z1 + th, zh = z2 + hr * 0.9;
 
   // la sombra: de los pies hacia donde la tira el sol, del largo de su estatura
@@ -107,12 +153,32 @@ export function paintPerson3d(pe, look = {}) {
     line([x, y], [x + sh.dx, y + sh.dy], S.shadowWM * k, look.shadow || WALKER.shadow);
     ctx.restore();
   }
+  // LA PERSONA DE TSURU: su sprite, parado en sus pies con la profundidad del juego (`avatar2d.js`); mientras
+  // su cuadro se compone, la figura de cajas de abajo. La caña del muellero es del juego y va encima
+  if (look.avatar && paintAvatarSprite(ctx, look.avatar, {
+    x, y, facing: a, lean: L, floorZ, heightM: S.topM * k, ppm, ph,
+    owner: look.owner || pe, moving: pe.stationary || look.seat ? false : undefined, seated: !!look.seat,
+  })) {
+    if (look.rod) {
+      const base = at(0.2, 0.25, z1 + 0.2), out = Math.atan2(pe.ny || 0, pe.nx || 1);
+      const tip = [base[0] + Math.cos(out) * S.rodM * ppm, base[1] + Math.sin(out) * S.rodM * ppm];
+      const lt = L(z2 + 1.2);
+      line(base, [tip[0] + lt[0], tip[1] + lt[1]], 0.06, look.rod);
+    }
+    return;
+  }
+  if (look.chair) {
+    // LA SILLA DE RUEDAS: dos ruedas a los costados y el asiento, en la tinta de su silla
+    const wheel = look.chair, rim = S.pantsSide;
+    for (const side of [-1, 1]) box(rect(0.9 * k, 0.14 * k, 0, side * (tw / 2 + 0.12 * k)), floorZ, floorZ + 0.9 * k, wheel, rim);
+    box(rect(tw * 0.9, td * 1.1), floorZ + 0.35 * k, floorZ + CHAIR_SEAT.zM * k, wheel, rim);
+  }
   if (look.walk) {
     for (const side of [-1, 1]) {
       const step = look.walk.gait * look.walk.stride * side;
-      line(at(0, side * lw * 0.23, z1), at(step * 0.32, side * lw * 0.27, floorZ + 0.12), lw * 0.44, S.pants);
+      line(at(0, side * lw * 0.23, z1), at(step * 0.32, side * lw * 0.27, floorZ + 0.12), lw * 0.44, pants);
     }
-  } else if (!seat) box(rect(lw, ld), floorZ + jump, z1, S.pants, S.pantsSide);
+  } else if (!seat) box(rect(lw, ld), floorZ + jump, z1, pants, pantsSide);
   if (look.bag) box(rect(S.bagM[0] * k, S.bagM[1] * k, 0, (tw / 2 + S.bagM[0] / 2) * k), floorZ + jump + lh * 0.45, z1 + th * 0.2, look.bag, look.bag);
   box(rect(tw, td), z1, z2, shirt, shirtSide);
   const arm = (side, up) => {
@@ -159,9 +225,34 @@ export function paintPerson3d(pe, look = {}) {
  * `D` es el registro del chofer (`vehicles.json → driver3d`); `ink` resuelve `$color`/`$roof`.
  */
 export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
+  // EL CHOFER ERES VOS: la camisa, el pantalón, la piel, el pelo y los zapatos de tu personaje (`state.player`)
+  const me = state.player?.avatar, A = me ? avatarInks(me) : null;
+  if (A) D = { ...D, shirt: A.body, pants: A.pants, skin: A.skin, hair: A.hair, shoe: A.shoe };
   const k = d.scale || 1, u = d.at[0] * hwM, v = d.at[1] * hhM, z0 = d.seatM;
   const [td, tw, th] = D.torsoM.map((x) => x * k), hr = D.headM * k;
   const zl = d.standing ? D.legsM[2] * k : 0;
+  // …Y ES TU PERSONAJE ENTERO, la misma persona en las dos capas: en 3D tu avatar en vóxeles sentado (o de pie)
+  // en el vehículo y acostado con él en la curva; en el lienzo tu sprite de Tsuru (`avatar2d.js`) en la pasada de
+  // la cámara. Mide lo que medía el chofer de cajas del asiento a la coronilla, y lleva el casco del vehículo. La
+  // sombra (la pasada del sol) sigue siendo la de las cajas, y mientras tu modelo se talla, en 3D también
+  if (me && !R.shadow) {
+    const seated = !d.standing, seatRows = seated ? seatRowsOf(me) : 0;
+    const cellM = (zl + th + 2 * hr) / (crownRows() - seatRows), feet = z0 - seatRows * cellM;
+    const helmet = d.helmet ? ink(d.helmet) : null, SK = sink3d();
+    if (SK) {
+      const [x, y] = R.ground ? R.ground(u, v) : [0, 0];
+      if (SK.avatar && R.ground && SK.avatar(PLAYER_RIDER, me, {
+        x, y, facing: R.rot, baseM: feet, heightM: cellM * crownRows(), seated, arms: d.hands ? "type" : null, roll: R.roll, helmet,
+      })) return;
+    } else if (R.g) {
+      R.at(zl + th + 2 * hr + z0, () => {
+        const [x, y] = R.P(u, v, 0), base = R.P(u, v, 0);
+        const lean = (m) => { const p = R.P(u, v, m); return [p[0] - base[0], p[1] - base[1]]; };
+        paintAvatarSprite(R.g, me, { x, y, facing: R.rot, lean, floorZ: feet, cellM, ppm: R.ppm, moving: false, seated, helmet, force: true });
+      });
+      return;
+    }
+  }
   if (d.standing) R.at(z0 + zl, () => R.box(u, v, z0, z0 + zl, D.legsM[0] * k, D.legsM[1] * k, D.pants));
   const zt = z0 + zl, zs = zt + th, zh = zs + hr * 0.9;
   // SENTADO EN UN VEHÍCULO ABIERTO SE LE VEN LAS PIERNAS (`legs`): del asiento a la rodilla, de la rodilla al pie, y
@@ -221,9 +312,29 @@ export function paintDancer(R, u, v, z0, o) {
   const beat = o.t * o.rate + o.ph, z = z0 + Math.abs(Math.sin(beat)) * o.jumpM;
   const [lw, ld, lh] = S.legsM.map((x) => x * k), [tw, td, th] = S.torsoM.map((x) => x * k), hr = S.headM * k;
   const z1 = z + lh, z2 = z1 + th, zh = z2 + hr * 0.9;
-  const shirt = hslHex(o.hue, o.shirt || WALKER.shirt), skin = WALKER.skin;
+  // LA MISMA PERSONA EN LAS DOS CAPAS: en 3D su avatar brincando con los brazos arriba; en el lienzo su sprite de
+  // Tsuru bailando en su lugar (el caminado al compás). La sombra, la de las cajas
+  if (o.avatar && !R.shadow) {
+    const SK = sink3d();
+    if (SK) {
+      if (SK.avatar && R.ground && o.owner) {
+        const [x, y] = R.ground(u, v);
+        if (SK.avatar(o.owner, o.avatar, { x, y, facing: R.rot + a, baseM: z0, scale: k, arms: "raised", jump: o.jumpM, ph: beat / S.jumpRate })) return;
+      }
+    } else if (R.g) {
+      R.at(zh + hr, () => {
+        const base = R.P(u, v, 0), lean = (m) => { const p = R.P(u, v, m); return [p[0] - base[0], p[1] - base[1]]; };
+        paintAvatarSprite(R.g, o.avatar, { x: base[0], y: base[1], facing: R.rot + a, lean, floorZ: z, heightM: S.topM * k, ppm: R.ppm, moving: true, ph: beat });
+      });
+      return;
+    }
+  }
+  // con `o.avatar`, la ropa de su avatar de fiesta (`wardrobes.fiesta`); sin él, la camisa de su tono
+  const A = o.avatar ? avatarInks(o.avatar) : null;
+  const shirt = A ? A.body : hslHex(o.hue, o.shirt || WALKER.shirt), skin = A ? A.skin : WALKER.skin;
+  const pants = A ? { top: A.pants, side: A.pantsSide } : { top: S.pants, side: S.pantsSide };
   const off = (fu, fv) => [u + fu * ca - fv * sa, v + fu * sa + fv * ca];
-  R.at(z1, () => R.box(u, v, z, z1, ld, lw, { top: S.pants, side: S.pantsSide }, a));
+  R.at(z1, () => R.box(u, v, z, z1, ld, lw, pants, a));
   R.at(z2, () => R.box(u, v, z1, z2, td, tw, shirt, a));
   R.at(z2 + S.raiseM * k, () => {
     for (const s of [-1, 1]) {
@@ -237,6 +348,6 @@ export function paintDancer(R, u, v, z0, o) {
   R.at(zh + hr, () => {
     R.poly(R.circle([u, v, zh], [1, 0, 0], [0, 1, 0], hr, 12), skin);
     const hp = off(-hr * 0.35, 0);
-    R.poly(R.circle([hp[0], hp[1], zh + 0.06], [1, 0, 0], [0, 1, 0], hr * 0.78, 10), S.hair[Math.floor(hash01(o.hue * 0.13 + 3.1) * S.hair.length)]);
+    R.poly(R.circle([hp[0], hp[1], zh + 0.06], [1, 0, 0], [0, 1, 0], hr * 0.78, 10), A ? A.hair : S.hair[Math.floor(hash01(o.hue * 0.13 + 3.1) * S.hair.length)]);
   });
 }

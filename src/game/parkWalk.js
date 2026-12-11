@@ -10,7 +10,9 @@ import { t } from "../i18n/index.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 import AVATARS from "../assets/avatars.json" with { type: "json" };
-import { advanceGait, newGait } from "./gait.js";
+import { FREE_K, advanceGait, newGait } from "./gait.js";
+import { modelFor } from "../avatar/models.js";
+import { hipRows, statureOf } from "../avatar/voxel.js";
 
 //: el parque que se recorre a pie: `W.CENTRO.places`, por su id
 export const PARK_DESTINATION = "mora";
@@ -32,6 +34,11 @@ const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, n) => a + (b - a) * n;
 //: la cadera del caminante, en metros: su personaje a la estatura de la cámara a pie (`avatars.json → gait.scale`)
 const HIP_M = AVATARS.gait.scale.walkTopM * AVATARS.gait.scale.hipK;
+/** La cadera de TU personaje (alto, zancada larga; bajo, corta), en cuanto su modelo está tallado. */
+function walkerHipM() {
+  const carved = state.player?.avatar && modelFor(state.player.avatar);
+  return carved ? hipRows(carved) / carved.crown * AVATARS.gait.scale.walkTopM * statureOf(state.player.avatar) : HIP_M;
+}
 const smooth = (n) => n * n * (3 - 2 * n);
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const groundAt = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
@@ -92,13 +99,13 @@ function nearFence(x, y) {
 }
 
 // EL VEHÍCULO ESTACIONADO CHOCA CON EL TAMAÑO CON QUE SE DIBUJA. A pie la cámara es libre y el vehículo toma sus
-// proporciones de verdad (`realM` × `vehicleRealK`, `entities.js → paintPlayer3d`); la caja de choque seguía
+// proporciones de verdad (`realM` × `FREE_K`, `entities.js → paintPlayer3d`); la caja de choque seguía
 // siendo la del arte de juego —la bici bloqueaba ±2,9 × ±1,9 m dibujada en ±1,6 × ±0,54—, y el peatón se
 // frenaba contra aire al pasarle por al lado.
 function parkedHalfExtents() {
   const veh = state.veh, pad = 0.15 * ppm;
   if (!veh.realM) return [veh.w * 0.45, veh.h * 0.46];
-  const K = EFFECTS.view3d.cameras.drone.vehicleRealK;
+  const K = FREE_K;
   return [veh.realM[0] * K / 2 * ppm + pad, veh.realM[1] * K / 2 * ppm + pad];
 }
 
@@ -256,13 +263,18 @@ export function resetParkWalk() {
 // peldaño se sube (0,29 m); el canto de una terraza alta obliga a usar el acceso.
 // de frente contra una pared no hay deslizamiento: a ±90° el peatón se iría paseando por la pared solo
 const SLIDES = [0, Math.PI / 6, -Math.PI / 6, Math.PI / 3, -Math.PI / 3];
+/** ¿Tu personaje va en silla de ruedas? (`profile.js` → `state.player`) */
+const inChair = () => !!state.player?.avatar?.wheelchair?.enabled;
+
 function freeStep(actor, sx, sy) {
   const floor = parkWalkFloor(actor.x, actor.y);
+  // a pie se sube un escalón; en silla, sólo lo que una rampa sube en un tramo (`onFoot.chair.stepM`)
+  const rise = inChair() ? ON_FOOT.chair.stepM : 0.29;
   for (const a of SLIDES) {
     const c = Math.cos(a), sn = Math.sin(a), k = c;
     const dx = (sx * c - sy * sn) * k, dy = (sx * sn + sy * c) * k;
     const x = actor.x + dx, y = actor.y + dy;
-    if (parkFooting(x, y, true) && Math.abs(parkWalkFloor(x, y) - floor) <= 0.29) return [dx, dy];
+    if (parkFooting(x, y, true) && Math.abs(parkWalkFloor(x, y) - floor) <= rise) return [dx, dy];
   }
   return null;
 }
@@ -298,7 +310,8 @@ export function updateParkWalk(dt) {
     // EL CONTROL PIDE UNA VELOCIDAD. La perilla adentro del aro va de paso a trote; pasado el borde, se corre
     // (`STICK_MAX`): es el turbo de manejar con el dedo lejos. Teclado y control trotan, Shift o el gatillo
     // corren y C camina.
-    const F = ON_FOOT, travel = Math.hypot(...stick), analog = travel > F.stickDeadzone;
+    // EN SILLA, LAS MISMAS PERILLAS CON SUS PROPIOS TOPES (`onFoot.chair`)
+    const F = inChair() ? { ...ON_FOOT, ...ON_FOOT.chair } : ON_FOOT, travel = Math.hypot(...stick), analog = travel > F.stickDeadzone;
     const right = analog ? stick[0] : input.right - input.left;
     const ahead = analog ? -stick[1] : input.up - input.down;
     const direction = walk.cameraFacing + Math.atan2(right, ahead);
@@ -353,6 +366,6 @@ export function updateParkWalk(dt) {
   // EL PASO AVANZA CON LA DISTANCIA (`gait.js`): contra una pared no se camina en el lugar, y al bajarse del
   // vehículo los dos pasitos hasta la acera son pasos de verdad
   walk.gaitState ??= newGait();
-  advanceGait(walk.gaitState, Math.hypot(actor.x - fromX, actor.y - fromY) / ppm, dt, HIP_M);
+  advanceGait(walk.gaitState, Math.hypot(actor.x - fromX, actor.y - fromY) / ppm, dt, walkerHipM());
   return actor;
 }

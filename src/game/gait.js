@@ -14,6 +14,12 @@
 import AVATARS from "../assets/avatars.json" with { type: "json" };
 
 const G = AVATARS.gait;
+/**
+ * LA EXAGERACIÓN DE LA CÁMARA LIBRE: cuánto más grande que de verdad se ve todo lo que toma sus proporciones
+ * reales —la gente a pie y el vehículo del jugador—, el MISMO número para los dos. Era un 1,8 aparte para el
+ * vehículo (la exageración de la gente de 3,2 m) y, con la gente a 2 m, la moto quedaba más alta que su chofer.
+ */
+export const FREE_K = G.scale.walkTopM / G.scale.humanM;
 const STEPS = [G.walk, G.jog, G.run];
 const KEYS = ["duty", "liftK", "bobK", "leanDeg", "armSwingDeg", "elbowDeg", "twistDeg"];
 const RAD = Math.PI / 180;
@@ -66,7 +72,41 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
   rot.fill(0);
   out.root[0] = out.root[1] = out.root[2] = 0;
   const a = rig.hip - rig.knee, b = rig.knee - rig.ankle, L = a + b;
-  if (opts.seated) return seatPose(rig, out, a, b);
+  if (opts.seated) { seatPose(rig, out, a, b); armsPose(rot, opts.arms, st.t, opts.ph); return out; }
+  legsAndArms(st, rig, out, a, b, L);
+  armsPose(rot, opts.arms, st.t, opts.ph);
+  return out;
+}
+
+/**
+ * LO QUE HACE CON LOS BRAZOS (`people3d.js → motionOf`): la afición con los brazos arriba, la clienta que
+ * saluda, al teléfono, con papeles enfrente o tecleando sentada. Pisa sólo los brazos: las piernas siguen
+ * caminando o sentadas.
+ */
+function armsPose(rot, arms, t = 0, ph = 0) {
+  if (!arms) return;
+  const set = (bone, x, z) => { rot[bone * 3] = x; rot[bone * 3 + 2] = z; };
+  const R = 4, L = 7; // brazo derecho e izquierdo (`voxel.js → BONES`)
+  if (arms === "raised") {
+    for (const [k, s] of [[R, -1], [L, 1]]) {
+      set(k, s * 0.28, Math.PI - 0.3 + 0.12 * Math.sin(t * 6 + s));
+      set(k + 1, 0, 0.2 + 0.2 * Math.sin(t * 6 + s + ph));
+    }
+  } else if (arms === "wave") {
+    set(R, -0.35, 2.65);
+    set(R + 1, 0, 0.45 + 0.45 * Math.sin(t * 9 + ph));
+  } else if (arms === "phone") {
+    set(R, -0.55, 0.55);
+    set(R + 1, 0, 2.35);
+  } else if (arms === "carry") {
+    for (const k of [R, L]) { set(k, 0, 0.65); set(k + 1, 0, 1.05); }
+  } else if (arms === "type") {
+    for (const [k, s] of [[R, -1], [L, 1]]) { set(k, s * 0.12, 0.55); set(k + 1, 0, 1.05 + 0.09 * Math.sin(t * 14 + s * 1.6 + ph)); }
+  }
+}
+
+function legsAndArms(st, rig, out, a, b, L) {
+  const rot = out.rot;
   const P = gaitParams(st.speed);
   const moving = smooth(clamp((st.speed - G.standMS * 0.5) / G.standMS, 0, 1));
   const S = (st.stepM || 0) / rig.cellM;               // el paso en celdas

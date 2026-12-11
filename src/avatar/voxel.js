@@ -30,6 +30,7 @@
 // Worker y en Node.
 import AVATARS from "../assets/avatars.json" with { type: "json" };
 import { composeAvatar } from "./tsuru/compose.js";
+import { DEFAULT_AVATAR } from "./tsuru/schema.js";
 
 export const BONES = ["hips", "spine", "neck", "head",
   "upperArmR", "lowerArmR", "handR", "upperArmL", "lowerArmL", "handL",
@@ -72,6 +73,37 @@ const GROUPS = [
   { id: "acc.hat", parts: ["acc.hat"], bone: "head", plan: "brim" },
 ];
 
+/**
+ * LA CORONILLA DE REFERENCIA, en filas: de los pies a lo alto de la cabeza —sin pelo ni sombrero— de una persona
+ * de estatura media (la de omisión de Tsuru, con `height` 0). Es la vara con que todo se pasa a metros: el
+ * `heightM` de quien dibuja es esta coronilla. Escalar a cada quien por su propio tope cancelaba la estatura
+ * de Tsuru (dos filas por paso, `compose.js → proportion`) —la persona alta salía con la cabeza más chica en
+ * vez de más alta— y encogía a quien llevara pelo alto o sombrero. Con una vara fija las dos cosas se suman.
+ */
+let crown = 0;
+/**
+ * CUÁNTO MÁS GRANDE O MÁS CHICA ES ESTA PERSONA ENTERA, además de las filas que Tsuru le suma o le quita por su
+ * estatura (`avatars.json → stature`). La usan las dos capas: es la misma persona en 2D y en 3D.
+ */
+export const statureOf = (profile) => 1 + AVATARS.stature.stepK * (profile?.height || 0);
+
+/** La cadera de una persona tallada, en filas desde el piso: de ahí sale su zancada (`gait.js → advanceGait`). */
+export const hipRows = (carved) => carved.joints[BONES.indexOf("thighR")][1];
+
+/** Las alturas de cadera, rodilla y tobillo (celdas) que el paso necesita (`gait.js → gaitPose`), del modelo tallado. */
+export function rigOf(carved) {
+  const at = (name) => carved.joints[BONES.indexOf(name)];
+  return { hip: hipRows(carved), knee: at("shinR")[1], ankle: at("footR")[1], tall: carved.tall, crown: carved.crown };
+}
+
+export function crownRows() {
+  if (!crown) {
+    const f = composeAvatar({ ...DEFAULT_AVATAR, height: 0 }, { pose: "stand", motion: "idle", frame: 0, outline: false, parts: true, direction: "front" });
+    crown = f.anchorY - layerBox(f.parts.layers.head)[0];
+  }
+  return crown;
+}
+
 /** Las tres vistas del cuadro 0, de pie y sin contorno, con el canal de partes. */
 function views(profile) {
   const body = profile.wheelchair?.enabled ? { ...profile, wheelchair: { ...profile.wheelchair, enabled: false } } : profile;
@@ -86,7 +118,8 @@ function views(profile) {
 /**
  * Talla un perfil de Tsuru. Devuelve la malla en CELDAS (x lateral a la IZQUIERDA de la persona, y hacia
  * adelante, z hacia arriba desde el piso; el origen al centro de los pies), las articulaciones de los 16
- * huesos en esas mismas celdas, y la altura en celdas (`tall`) para escalarla a metros.
+ * huesos en esas mismas celdas, su tope en celdas (`tall`, pelo y sombrero incluidos) y la coronilla de
+ * referencia (`crown`, la misma para todos: `crownRows`) con que se escala a metros.
  */
 export function carveAvatar(profile) {
   const V = views(profile);
@@ -283,7 +316,7 @@ export function carveAvatar(profile) {
   const coarse = greedy(owner, bone, W, H, at, faceColor, P);
   if (fx1 < 0) {
     const tall = floor - box.reduce((m, b) => (b[1] >= 0 ? Math.min(m, b[4]) : m), H);
-    return { ...coarse, joints, tall, bones: BONES, parent: PARENT };
+    return { ...coarse, joints, tall, crown: crownRows(), bones: BONES, parent: PARENT };
   }
   const FW = (fx1 - fx0 + 1) * S2, FD = (fy1 - fy0 + 1) * S2, FH = (fr1 - fr0 + 1) * S2;
   const fat = (x, y, r) => (r * FD + y) * FW + x;
@@ -331,7 +364,7 @@ export function carveAvatar(profile) {
     nrm[v * 3] = nx / m; nrm[v * 3 + 1] = ny / m; nrm[v * 3 + 2] = nz / m;
   }
   const tall = floor - box.reduce((m, b) => (b[1] >= 0 ? Math.min(m, b[4]) : m), H);
-  return { ...merge(coarse, fineMesh), joints, tall, bones: BONES, parent: PARENT };
+  return { ...merge(coarse, fineMesh), joints, tall, crown: crownRows(), bones: BONES, parent: PARENT };
 }
 
 /** Dos mallas en una: los índices de la segunda corren detrás de los vértices de la primera. */

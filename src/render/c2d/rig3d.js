@@ -105,6 +105,9 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
 
   const R = {
     P: roll ? (u, v, h) => { const q = T([u, v, h]); return P(q[0], q[1], q[2]); } : P, ppm, C, shadow: sh, items, silhouette: sil,
+    // DÓNDE CAE EN EL MUNDO un punto de su marco, y cómo está girado y acostado: con eso se para encima una
+    // persona de Tsuru (`avatar2d.js`), que no es una pieza del aparejo sino un sprite en el lienzo `g`
+    g, ground, rot, roll,
     ink: (k) => (sh ? shade.shadow : k),
     /** encola un dibujo a la altura `h` (se pinta de lo bajo a lo alto) */
     at(h, fn) { items.push([h, items.length, fn]); },

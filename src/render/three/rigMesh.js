@@ -24,6 +24,7 @@ export function nullRig(x, y, rot, ppm) {
   const R = {
     ppm, C: [0, 0, 1e6], shadow: true, items: [], silhouette: null,
     P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
+    ground: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm], rot, roll: 0,
     ink: (k) => k, at() {}, flush() {}, line() {}, glowLine() {}, poly() {}, dot() {}, glow() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {},
     circle: (o, e1, e2, r, n = 20, a0 = 0) => circlePts(o, e1, e2, r, n, a0),
     faces: () => true,
@@ -117,6 +118,8 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
   const R = {
     ppm, C: [0, 0, 1e6], shadow: false, items, silhouette: null,
     P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
+    // dónde cae en el mundo un punto de su marco (px), y su giro y su vuelco: con eso se sienta encima un avatar
+    ground: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm], rot, roll,
     ink: (k) => k,
     at(h, fn) { items.push([h, items.length, fn]); },
     flush(keep = null) {

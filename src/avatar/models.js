@@ -10,7 +10,7 @@
 import { carveAvatar } from "./voxel.js";
 import { avatarKey } from "./tsuru/schema.js";
 
-const LIMIT = 48;
+const LIMIT = 128; // más que la gente distinta que cabe en una vista 3D (los grupos de `wardrobes` suman ~210)
 const cache = new Map();        // key → { carved | null, pending: bool, used: frame }
 const queue = [];               // sin worker: lo que falta tallar, en orden
 let worker = null;

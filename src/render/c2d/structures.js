@@ -794,7 +794,7 @@ function drawFerry(f, view) {
   ctx.restore();
   // EL FERRY ES UN CUERPO (`vesselRigs.js`): la sombra entera de una vez, el casco y la cubierta a ras
   // del suelo (el carro sube a ella), y lo que se levanta sobre la cubierta, con los cuerpos
-  const dims = { L: L / ppm, B: B / ppm, M };
+  const dims = { L: L / ppm, B: B / ppm, M, who: f }; // `who`: el ferry, para que su gente sea la misma cada cuadro
   const rig = (g, mode, options) => makeRig(g, f.x, f.y, f.a, ppm, state.cam, mode, M.shade, M.gantryM + M.mastM, options);
   const run = (mode, keep) => {
     const R = rig(ctx, mode);

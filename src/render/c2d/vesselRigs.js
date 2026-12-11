@@ -15,13 +15,14 @@ import { ferryCanopyBounds } from "../ferryVeil.js";
 import { state } from "../../game/state.js";
 import { hash01, lastT, mixColor } from "./gfx.js";
 import { paintDancer } from "./people3d.js";
+import { lookFor } from "../../avatar/people.js";
 import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
 
 /**
  * El ferry. `R` es el aparejo en el marco del barco (u a lo largo, v de banda a banda, metros);
  * `L`/`B` su semieslora y semimanga, `M` el modelo del registro.
  */
-export function ferryForm(R, { L, B, M }, canopy = R) {
+export function ferryForm(R, { L, B, M, who = null }, canopy = R) {
   const I = M.inks, d = M.deckM, fb = M.freeboardM;
   // el casco: la franja magenta y la obra muerta blanca, con la cubierta de carros arriba
   R.at(M.boottopM, () => R.box(0, 0, 0, M.boottopM, 2 * L, 2 * B, I.boottop));
@@ -58,7 +59,7 @@ export function ferryForm(R, { L, B, M }, canopy = R) {
     for (const e of [-1, 1]) R.box(e * (bl / 2 + 0.05), bv, zb - 0.35, zb, 0.1, bw, I.stripe);
   });
   R.at(zb + M.mastM, () => { R.line([[0, bv, zb], [0, bv, zb + M.mastM]], 0.18, I.mast); R.dot([0, bv, zb + M.mastM], 0.3, I.mast); });
-  if (M.upper) upperDeck(R, canopy, { L, B, M, zt });
+  if (M.upper) upperDeck(R, canopy, { L, B, M, zt, who });
   // las rampas: el pórtico rosado en cada punta y la plancha que baja al muelle
   for (const e of [-1, 1]) {
     R.at(d - 0.05, () => R.box(e * (L + M.rampM / 2), 0, d - 0.25, d - 0.05, M.rampM, 2 * B * M.rampK, { top: I.deck, side: I.ramp }));
@@ -73,7 +74,7 @@ export function ferryForm(R, { L, B, M }, canopy = R) {
  * blanca alrededor y la gente bailando encima. Los postes se quedan en el aparejo del casco.
  * La losa, la baranda y los pasajeros también se pueden entregar al velo por separado.
  */
-function upperDeck(R, canopy, { L, B, M, zt }) {
+function upperDeck(R, canopy, { L, B, M, zt, who }) {
   const U = M.upper, I = U.inks, d = M.deckM, zs = zt - U.slabM;
   const { halfLength: Lu, v0, v1 } = ferryCanopyBounds(L, B, M);
   const vm = (v0 + v1) / 2, wv = v1 - v0;
@@ -98,7 +99,9 @@ function upperDeck(R, canopy, { L, B, M, zt }) {
     const u = (-Lu + 1.8) + (2 * Lu - 3.6) * hash01(i * 7.31 + 0.5);
     const v = (v0 + 1.6) + (wv - 3.0) * hash01(i * 3.17 + 2.1);
     const ph = hash01(i * 5.9) * 6.283, hue = hash01(i * 1.7 + 0.3) * 360;
-    paintDancer(canopy, u, v, zt, { t, ph, hue, scale: D.scale, jumpM: D.jumpM, rate: D.rate, shirt: D.shirt, ang: ph });
+    paintDancer(canopy, u, v, zt, { t, ph, hue, scale: D.scale, jumpM: D.jumpM, rate: D.rate, shirt: D.shirt, ang: ph,
+      avatar: lookFor("fiesta", `${who?.id ?? "ferry"}:cubierta:${i}`),
+      owner: who ? ((who._dancers ??= [])[i] ??= {}) : null });
   }
 }
 

@@ -47,11 +47,11 @@
       "mustache": 1.5
     },
     "height": {
-      "-2": 1,
-      "-1": 2,
-      "0": 4,
-      "1": 2,
-      "2": 1
+      "-2": 2,
+      "-1": 3,
+      "0": 3,
+      "1": 3,
+      "2": 2
     },
     "weight": {
       "-2": 1,
@@ -348,8 +348,10 @@
     },
     "scale": {
       "_note": "LA ESTATURA: desde arriba la gente del puerto se exagera para leerse (`actors.json → person3d.topM`, la única copia de ese número); con la cámara a pie baja a `walkTopM`, con la misma mezcla de «cámara libre» que ya achica el vehículo. Las piernas de Tsuru son chibi —la cadera a `hipK` del alto—, así que a tamaño real el paso es corto y rápido.",
-      "walkTopM": 2.0,
-      "hipK": 0.24
+      "walkTopM": 2.5,
+      "hipK": 0.24,
+      "humanM": 1.75,
+      "_humanMNote": "LA ESTATURA DE UNA PERSONA DE VERDAD. `walkTopM / humanM` es la exageración de la cámara libre (`gait.js → FREE_K`): la gente a pie y el vehículo del jugador con sus proporciones reales (`vehicles.json → realM`) se agrandan por IGUAL, así la moto no queda más grande que quien la maneja."
     },
     "sweepMaxK": 0.36,
     "_sweepMaxKNote": "EL PIE QUE APOYA NO SE ALEJA de la cadera más de esto (en alturas de cadera): con piernas chibi, el largo de la tabla obligaba a la cadera a bajar tanto que se caminaba en cuclillas. Si el paso pide más, se acorta y sube la cadencia."
@@ -370,5 +372,285 @@
     "pitch": 0.16,
     "spin": 0.45,
     "walkMS": 1.4
+  },
+  "wardrobes": {
+    "_note": "LOS GUARDARROPAS: con qué se viste la gente según lo que hace. Cada uno pisa los pesos de `random` que nombra (lo demás queda igual) y `pool` dice cuántas personas DISTINTAS tiene: una persona del puerto se elige de ese grupo por su identidad, así dos que se cruzan casi nunca se repiten y el caché de modelos 3D no se desborda tallando una por peatón. Cada tipo de `src/game/npcTypes.json` nombra el suyo (`wardrobe`).",
+    "puerto": {
+      "pool": 48
+    },
+    "playa": {
+      "pool": 32,
+      "dressChance": 0.25,
+      "dress": {
+        "sundress": 3,
+        "midi": 1
+      },
+      "top": {
+        "tee": 5,
+        "blouse": 2,
+        "shirt": 1
+      },
+      "bottom": {
+        "shorts": 5,
+        "skirt": 1,
+        "jeans": 0.5
+      },
+      "shoes": {
+        "sandals": 6,
+        "flats": 1,
+        "sneakers": 1
+      },
+      "bag": {
+        "none": 6,
+        "tote": 2,
+        "backpack": 1
+      },
+      "accessories": {
+        "eyes": {
+          "none": 45,
+          "sunglasses": 50,
+          "glasses": 5
+        },
+        "head": {
+          "none": 50,
+          "hat": 30,
+          "cap": 18,
+          "headband": 2
+        },
+        "neck": {
+          "none": 90,
+          "necklace": 10
+        }
+      },
+      "wheelchair": {
+        "chance": 0
+      }
+    },
+    "malecon": {
+      "pool": 32,
+      "dressChance": 0.2,
+      "dress": {
+        "sundress": 2,
+        "midi": 1,
+        "long": 1
+      },
+      "accessories": {
+        "eyes": {
+          "none": 55,
+          "sunglasses": 35,
+          "glasses": 10
+        },
+        "head": {
+          "none": 60,
+          "hat": 22,
+          "cap": 16,
+          "headband": 2
+        }
+      }
+    },
+    "aficion": {
+      "pool": 24,
+      "dressChance": 0,
+      "top": {
+        "tee": 5,
+        "hoodie": 2,
+        "shirt": 1
+      },
+      "bottom": {
+        "jeans": 3,
+        "shorts": 3,
+        "trousers": 1
+      },
+      "shoes": {
+        "sneakers": 6,
+        "sandals": 1
+      },
+      "bag": {
+        "none": 8,
+        "backpack": 1
+      },
+      "clothes": {
+        "#c0622e": 5,
+        "#e2b33c": 3,
+        "#f2ece0": 1,
+        "#2b2f36": 1
+      },
+      "_clothesNote": "la camiseta naranja y amarilla del puerto, con algo de blanco y negro",
+      "accessories": {
+        "head": {
+          "none": 50,
+          "cap": 45,
+          "headband": 5
+        }
+      }
+    },
+    "vendedora": {
+      "pool": 16,
+      "dressChance": 0.2,
+      "top": {
+        "blouse": 3,
+        "tee": 3,
+        "shirt": 1
+      },
+      "bottom": {
+        "skirt": 2,
+        "trousers": 2,
+        "jeans": 1
+      },
+      "shoes": {
+        "flats": 3,
+        "sandals": 3,
+        "sneakers": 1
+      },
+      "bag": {
+        "none": 1
+      },
+      "accessories": {
+        "head": {
+          "none": 40,
+          "headband": 20,
+          "cap": 30,
+          "hat": 10
+        }
+      },
+      "wheelchair": {
+        "chance": 0
+      }
+    },
+    "muellero": {
+      "pool": 12,
+      "dressChance": 0,
+      "top": {
+        "tee": 2,
+        "shirt": 2,
+        "sweater": 0.5
+      },
+      "bottom": {
+        "trousers": 3,
+        "shorts": 2,
+        "jeans": 1
+      },
+      "shoes": {
+        "boots": 3,
+        "sandals": 2,
+        "sneakers": 1
+      },
+      "bag": {
+        "none": 1
+      },
+      "accessories": {
+        "head": {
+          "hat": 1
+        }
+      },
+      "_accessoriesNote": "el sombrero contra el sol: es lo primero que se ve de un muellero desde arriba",
+      "wheelchair": {
+        "chance": 0
+      }
+    },
+    "oficina": {
+      "pool": 24,
+      "dressChance": 0.15,
+      "dress": {
+        "midi": 2,
+        "long": 1
+      },
+      "top": {
+        "shirt": 4,
+        "blouse": 3,
+        "sweater": 1,
+        "jacket": 1
+      },
+      "bottom": {
+        "trousers": 4,
+        "skirt": 2,
+        "jeans": 1
+      },
+      "shoes": {
+        "flats": 3,
+        "sneakers": 1,
+        "boots": 0.5
+      },
+      "bag": {
+        "none": 1
+      },
+      "accessories": {
+        "eyes": {
+          "none": 70,
+          "glasses": 30
+        },
+        "head": {
+          "none": 1
+        }
+      }
+    },
+    "fiesta": {
+      "pool": 24,
+      "dressChance": 0.3,
+      "dress": {
+        "sundress": 2,
+        "midi": 1
+      },
+      "top": {
+        "tee": 3,
+        "shirt": 2,
+        "blouse": 2,
+        "hoodie": 1
+      },
+      "accessories": {
+        "eyes": {
+          "none": 60,
+          "sunglasses": 40
+        },
+        "head": {
+          "none": 70,
+          "cap": 20,
+          "hat": 10
+        }
+      },
+      "wheelchair": {
+        "chance": 0
+      }
+    }
+  },
+  "chair3d": {
+    "_note": "LA SILLA DE RUEDAS Y LA CAÑA EN 3D (`three/avatars.js`): medidas en celdas del avatar, colgadas de su raíz. El color de la silla es el que la persona eligió (`wheelchair.color`).",
+    "tyre": "#26292d",
+    "rodCells": 60
+  },
+  "sprite2d": {
+    "_note": "LA GENTE EN EL LIENZO 2D (`c2d/avatar2d.js`): cada persona es SU modelo de vóxeles —el mismo de la capa 3D, posado con el mismo paso— rasterizado en la CPU (`avatar/bake2d.js`) por una cámara que la mira desde arriba en ángulo (`elevDeg`): se le ve la coronilla y el cuerpo, con volumen por la luz de arriba (`light`), y un contorno de pixel art. Se para de pie en la pantalla, corrida de lado con el pinhole (`leanK`) y alargada o acortada con lo que el pinhole la empuja hacia arriba o abajo (`leanUpK`, nunca menos de `minK`). Se hornea en `dirs` direcciones y `walkFrames` cuadros del paso, a `cellPx` píxeles por celda, como mucho `bakeMs` milisegundos por cuadro de juego; mientras su modelo se talla o su cuadro se hornea, la persona es su sprite plano de Tsuru (`perFrame` composiciones por cuadro, `cache` guardadas). `crispPx`: desde cuántos píxeles de pantalla por celda va nítido.",
+    "leanK": 0.45,
+    "leanUpK": 0.3,
+    "minK": 0.6,
+    "crispPx": 1.75,
+    "cache": 900,
+    "perFrame": 24,
+    "elevDeg": 40,
+    "dirs": 8,
+    "walkFrames": 6,
+    "cellPx": 1,
+    "bakeMs": 3,
+    "bakeCache": 1600,
+    "light": {
+      "ambient": 0.72,
+      "diffuse": 0.4,
+      "dir": [
+        0.3,
+        0.85,
+        0.55
+      ],
+      "ink": "#2a1c14"
+    },
+    "walkMS": 1.3
+  },
+  "helmet3d": {
+    "_note": "EL CASCO DEL CHOFER en 3D (`three/avatars.js → helmetOf`), en celdas del avatar: un casquete pegado al hueso de la cabeza, `liftCells` sobre su base y de radio `radiusCells` (la cabeza de Tsuru mide 16 celdas de ancho y el pelo asoma una). Su tinta es la del vehículo (`vehicles.json → driver.helmet`).",
+    "radiusCells": 9.6,
+    "liftCells": 7.2
+  },
+  "stature": {
+    "_note": "CUÁNTO SE DIFERENCIA LA GENTE EN ALTURA. Tsuru suma o quita dos filas por paso de estatura (de −2 a +2, `compose.js → proportion`), apenas un 10 % de punta a punta; `stepK` además escala a la persona ENTERA un tanto por paso, en 2D y en 3D por igual (`voxel.js → statureOf`): con 0,07 la más baja mide 0,78 de la media y la más alta 1,24.",
+    "stepK": 0.07
   }
 }

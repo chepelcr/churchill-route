@@ -8,7 +8,9 @@ import { partColor, vehicleCargo, vehicleEffects, vehicleParts } from "../../gam
 import { sunShadow } from "./shadows.js";
 import { parallaxOffset } from "./depth.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
-import { npcArt } from "../../game/npcs.js";
+import { npcArt, npcType } from "../../game/npcs.js";
+import { identityOf, lookFor } from "../../avatar/people.js";
+import { FREE_K } from "../../game/gait.js";
 import { paintParts } from "./shapes.js";
 import {
   applyVehicleHeel, paintHeadlights as paintSystemHeadlights,
@@ -99,6 +101,11 @@ function drawArcadeCoin(c, t) {
 }
 
 // LA GENTE ES UN CUERPO (`people3d.js`): el papel de cada uno sólo dice qué viste y qué hace.
+// …y QUIÉN ES: un avatar de Tsuru de su guardarropa (`npcTypes.json → wardrobe`), por su identidad
+// (`avatar/people.js`). Se guarda en la persona: el mismo peatón se ve igual mientras exista.
+function avatarOf(pe, wardrobe) {
+  return pe._avatar || (pe._avatar = lookFor(wardrobe || npcType(pe.kind || "walker").wardrobe || "puerto", identityOf(pe)));
+}
 function lookOf(id) {
   const r = resolveActorRecord(ACTORS, id);
   return { shirt: r.shirt, skin: r.skin, shadow: r.shadow, raised: Boolean(r.values?.raised),
@@ -107,7 +114,7 @@ function lookOf(id) {
 function drawPed(pe) {
   const art = pe.editorNpc ? (pe.drawStyle || "person") : npcArt(pe.kind || "walker");
   const id = ACTORS.artMap[art] || ACTORS.artMap.walker;
-  paintPerson3d(pe, lookOf(id));
+  paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe) });
 }
 
 // EL PLAYERO. A person on the sand is a person in a swimsuit, and from above
@@ -118,14 +125,14 @@ function drawPlayero(pe) {
   // acostado en su toalla es plano de verdad: se queda en su dibujo; caminando, es un cuerpo
   if (pe.stationary) { paintStanding("playero", actorFrame("playero", pe)); return; }
   const r = resolveActorRecord(ACTORS, "playero");
-  paintPerson3d(pe, { shirt: r.swimsuit, skin: r.skin, shadow: r.shadow });
+  paintPerson3d(pe, { shirt: r.swimsuit, skin: r.skin, shadow: r.shadow, avatar: avatarOf(pe, "playa") });
 }
 
 // EL JUGADOR. Leaning into the run, arms out for balance, facing the ball —
 // `ang` is set by the advancer every frame, which is what makes a mejenga read
 // as a game: eight people all looking at the same point.
 function drawJugador(pe) {
-  paintPerson3d(pe, lookOf("jugador"));
+  paintPerson3d(pe, { ...lookOf("jugador"), avatar: avatarOf(pe, "playa") });
 }
 
 // LA BOLA. One per mejenga, drawn in the ped pass so it sits among the players
@@ -138,7 +145,7 @@ function drawBeachBall(G) {
 
 function drawEditorNpc(pe, style = pe.drawStyle) {
   const id = ACTORS.artMap[style] || ACTORS.artMap.person;
-  paintPerson3d(pe, lookOf(id));
+  paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe, "puerto") });
 }
 // Somebody at a parada. The whole point of the type is the WAITING: standing
 // still with a bag, looking down the street the bus comes from, which is what
@@ -148,7 +155,7 @@ function drawEditorNpc(pe, style = pe.drawStyle) {
 // This branch is TEMPORARY per person: `joinTheSidewalk` drops the kind.
 function drawPassenger(pe) {
   const r = resolveActorRecord(ACTORS, "passenger");
-  paintPerson3d(pe, { ...lookOf("passenger"), bag: r.bag });
+  paintPerson3d(pe, { ...lookOf("passenger"), bag: r.bag, avatar: avatarOf(pe) });
 }
 // EL PESCADOR. He is the same person as everyone else in the puerto — the same
 // narrow body in his own `hue`, the same 2.2 px head, the same soft shadow —
@@ -178,7 +185,7 @@ function drawFisher(pe) {
 // both get people facing the water instead of facing screen-right.
 function drawMuellero(pe) {
   const r = resolveActorRecord(ACTORS, "muellero");
-  paintPerson3d(pe, { ...lookOf("muellero"), hat: { brim: r.hatBrim, crown: r.hatCrown }, rod: r.rod });
+  paintPerson3d(pe, { ...lookOf("muellero"), hat: { brim: r.hatBrim, crown: r.hatCrown }, rod: r.rod, avatar: avatarOf(pe, "muellero") });
 }
 
 // A swimmer: a head just above the water with a ripple wake + stroking arms.
@@ -271,9 +278,9 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   // EN LA CÁMARA LIBRE (el dron) EL VEHÍCULO TIENE SUS PROPORCIONES DE VERDAD. Su arte de juego es largo a propósito
   // —un scooter de siete metros, para que se lea desde arriba— y sus alturas son reales, así que de costado salía
   // chato como un trineo. `realM` es su largo y su ancho de verdad; con la exageración de la gente del puerto
-  // (`view3d.cameras.drone.vehicleRealK`, la misma de `person3d`) se escalan las tres medidas por igual, el
+  // (`gait.js → FREE_K`, la misma que la gente a pie) se escalan las tres medidas por igual, el
   // asiento y las manos del chofer incluidos. `vehicleReal` (0…1) lo pone la vista 3D según cuán libre va la cámara.
-  const real = veh.realM ? sink3d()?.vehicleReal || 0 : 0, K = EFFECTS.view3d.cameras.drone.vehicleRealK;
+  const real = veh.realM ? sink3d()?.vehicleReal || 0 : 0, K = FREE_K;
   const mixK = (a, b) => a + (b - a) * real, zk = mixK(1, K);
   const hwM = mixK(veh.w / 2 / ppm, real ? veh.realM[0] * K / 2 : 0), hhM = mixK(veh.h / 2 / ppm, real ? veh.realM[1] * K / 2 : 0);
   const Lg = veh.driver && veh.driver.legs;
@@ -465,7 +472,8 @@ function drawVendor(vn, t) {
   const sway = Math.sin((t || 0) * V.swayRate + (vn.ph || 0)) * V.swayRad;
   if (V.person) {
     const d = (V.boxM[0] / 2 + V.handleM + V.person.backM) * PX_PER_M, c = Math.cos(ang), s = Math.sin(ang);
-    paintPerson3d({ x: vn.x - c * d, y: vn.y - s * d, ang, ph: 0, hue: (hue + 180) % 360 }, {});
+    paintPerson3d({ x: vn.x - c * d, y: vn.y - s * d, ang, ph: 0, hue: (hue + 180) % 360 },
+      { owner: vn, avatar: avatarOf(vn, "vendedora") });
   }
   drawCart3d(vn.x, vn.y, ang, V, look, sway);
 }
@@ -489,7 +497,8 @@ function drawTargetCustomer(t) {
   // dónde se movió: sin rumbo propio caía al respaldo de `facingOf` y giraba a un ángulo nuevo cada
   // cuadro — la clienta temblaba en su plataforma.
   const p = state.p, ang = p ? Math.atan2(p.y - c.y, p.x - c.x) : 0;
-  paintPerson3d({ ...c, ang, ph: t * 4 }, { body: r.body, skin: r.skin, shadow: r.shadow, wave: true });
+  // …Y ES ALGUIEN: su avatar del puerto por quién es (su id), el mismo cada vez que pide
+  paintPerson3d({ ...c, ang, ph: t * 4 }, { shadow: r.shadow, wave: true, owner: c, avatar: avatarOf(c, "puerto") });
 }
 
 // THE VEHICLE SPRITE IS AN INTERPRETER NOW.
@@ -596,7 +605,7 @@ function drawTurnWind(p, veh, t, c) {
   if (SK) {
     const W3 = SK.swirl && turnWindArcs(p, veh, t, c);
     if (!W3) return;
-    const real = veh.realM ? SK.vehicleReal || 0 : 0, K = EFFECTS.view3d.cameras.drone.vehicleRealK;
+    const real = veh.realM ? SK.vehicleReal || 0 : 0, K = FREE_K;
     const scale = 1 + (real ? veh.realM[0] * K / (veh.w / PX_PER_M) - 1 : 0) * real;
     SK.swirl({ x: p.x, y: p.y, ...W3, scale });
     return;
@@ -720,9 +729,10 @@ export function drawParkWalk(walk, p, veh) {
   if (seated) return;
   // EL CAMINANTE ES TU PERSONAJE (`three/avatars.js`), con el paso que la simulación avanzó por distancia. Si su
   // modelo todavía se está tallando, ese cuadro sale la figura de siempre
-  const SK = sink3d(), avatar = state.player?.avatar;
+  const SK = sink3d(), avatar = state.player?.avatar, chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
     x: walk.actor.x, y: walk.actor.y, facing: walk.actor.ang, baseM: walk.footHeightM, gait: walk.gaitState,
+    seated: !!chair, chair,
   })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d(walk.actor, {

@@ -81,11 +81,11 @@ export function personMesh(faces, pe, look, facing, baseZ, ppm) {
       const knee = W(step * 0.24 + 0.06, side * lw * 0.27, floorZ + lh * 0.55 + Math.max(0, step) * 0.12);
       const footZ = floorZ + Math.max(0, step) * 0.26;
       const foot = W(step * 0.47, side * lw * 0.3, footZ + 0.09);
-      tube(faces, hip, knee, lw * 0.22, S.pants);
-      tube(faces, knee, foot, lw * 0.18, S.pants);
-      boxW(faces, W, step * 0.47 + 0.07, side * lw * 0.3, footZ, footZ + 0.12, lw * 0.21, ld * 0.37, S.pants, S.pants);
+      tube(faces, hip, knee, lw * 0.22, look.pants || S.pants);
+      tube(faces, knee, foot, lw * 0.18, look.pants || S.pants);
+      boxW(faces, W, step * 0.47 + 0.07, side * lw * 0.3, footZ, footZ + 0.12, lw * 0.21, ld * 0.37, look.pants || S.pants, look.pants || S.pants);
     }
-  } else if (!seat) boxW(faces, W, 0, 0, floorZ + jump, z1, lw / 2, ld / 2, S.pants, S.pants);
+  } else if (!seat) boxW(faces, W, 0, 0, floorZ + jump, z1, lw / 2, ld / 2, look.pants || S.pants, look.pantsSide || S.pants);
   if (look.bag) boxW(faces, W, 0, (tw / 2 + S.bagM[0] / 2) * k, floorZ + jump + lh * 0.45, z1 + th * 0.2, S.bagM[0] * k / 2, S.bagM[1] * k / 2, look.bag, look.bag);
   boxW(faces, W, 0, 0, z1, z2, tw / 2, td / 2, shirt, shirt);
   const armR = Math.max(0.05, S.armM * k / 2);

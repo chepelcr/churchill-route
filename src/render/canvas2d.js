@@ -38,6 +38,7 @@ import { sink3d } from "./sink3d.js";
 import { beginFloraBatch, endFloraBatch, paintTreeCrowns } from "./c2d/flora.js";
 import { flushOverBodies } from "./c2d/bodies.js";
 import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
+import { beginAvatarSprites } from "./c2d/avatar2d.js";
 import {
   drawAnimal, drawArcadeCoin, drawBeachBall, drawBoat, drawCar, drawGull, drawGullFlock, drawPed, drawSchool,
   drawPlayer, drawParkWalk, drawPlayerCarrying, drawTargetCustomer, drawTrain, drawVendor,
@@ -71,6 +72,7 @@ const PIXI_MIGRATED = new Set();
 
 function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src/game/index.js)
   if (!ctx) return;
+  beginAvatarSprites(); // los sprites de Tsuru nuevos de este cuadro (`c2d/avatar2d.js`)
   // LA PASADA DE RECOLECCIÓN (`three/collector.js`): los mismos pintores con el sumidero 3D puesto y un
   // lienzo de un píxel; lo que se levanta se entrega en metros y lo plano no importa. Termina con el mundo:
   // ni gaviotas en pantalla, ni lluvia, ni noche, ni minimapa — eso es de la vista, no de la escena

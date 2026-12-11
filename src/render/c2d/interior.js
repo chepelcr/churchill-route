@@ -21,6 +21,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { buildBody } from "./bodyGeometry.js";
 import { paintBodyNow } from "./bodies.js";
 import { paintPerson3d } from "./people3d.js";
+import { lookFor } from "../../avatar/people.js";
 import { lastT } from "./gfx.js";
 import { INTERIOR_POSE } from "../../domain/vocabulary.generated.js";
 
@@ -137,6 +138,9 @@ export function paintInterior(bodyName, pose, tSeconds = lastT / 1000) {
         break;
     }
     const [x, y] = pose.at(at);
+    // la gente de la oficina es la del puerto, vestida de oficina (`avatars.json → wardrobes.oficina`)
+    look.owner = s;
+    look.avatar = s._avatar || (s._avatar = lookFor("oficina", `${bodyName}:${i}`));
     paintPerson3d({ x, y, ang: pose.ang + face, hue: L.hue ?? 40 * i, ph, scale: k }, look);
     n++;
   });

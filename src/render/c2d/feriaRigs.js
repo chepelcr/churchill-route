@@ -183,7 +183,7 @@ export function djScreenCorners(V, rM) {
 
 /** EL ESCENARIO DEL DJ: la tarima, el telón al fondo, el truss en el aire con su dosel, las dos torres
  *  de bocinas que laten, la consola con su franja de luz, y el DJ detrás de ella. Mira a +v (al público). */
-function stage(R, { rM, t, V }) {
+function stage(R, { rM, t, V, crew = null }) {
   const I = V.inks, K = (k) => k * rM, H = V.deckM, T = V.trussM;
   const [x0, y0, x1, y1] = V.deckK.map(K);
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, d = y1 - y0;
@@ -229,9 +229,13 @@ function stage(R, { rM, t, V }) {
   });
   const [px, py] = V.djAtK.map(K), bob = Math.sin(t * V.pump.speed * TAU) * V.djBobM, [tw, td, th] = V.djM;
   R.at(H + th + V.headM, () => {
-    R.box(px, py, H, H + th + bob, tw, td, { top: I.shirt, side: I.shirtSide });
-    R.poly(R.circle([px, py, H + th + bob + V.headM * 0.5], [1, 0, 0], [0, 1, 0], V.headM, 14), I.skin);
-    if (!R.shadow) R.poly(R.circle([px, py - V.headM * 0.25, H + th + bob + V.headM * 0.55], [1, 0, 0], [0, 1, 0], V.headM * 0.62, 12), I.hair);
+    // EL DJ ES UNA PERSONA DE TSURU (`view3d.person`): mira al público (+v), los brazos arriba, brinca al compás
+    const beat = t * V.pump.speed * Math.PI;
+    if (crew?.place(R, "dj", V.person, px, py, H, Math.PI / 2, { arms: "raised", jump: 2 * V.djBobM, beat, bob: Math.abs(bob) })) return;
+    const k = crew?.inks("dj", V.person);
+    R.box(px, py, H, H + th + bob, tw, td, { top: k ? k.body : I.shirt, side: k ? k.bodySide : I.shirtSide });
+    R.poly(R.circle([px, py, H + th + bob + V.headM * 0.5], [1, 0, 0], [0, 1, 0], V.headM, 14), k ? k.skin : I.skin);
+    if (!R.shadow) R.poly(R.circle([px, py - V.headM * 0.25, H + th + bob + V.headM * 0.55], [1, 0, 0], [0, 1, 0], V.headM * 0.62, 12), k ? k.hair : I.hair);
   });
   R.at(H + 0.02, () => {
     if (R.shadow) return;
@@ -247,7 +251,7 @@ function stage(R, { rM, t, V }) {
 
 /** UN CARRITO CHOCÓN: la llanta de hule alrededor, la carrocería con su trompa, el asiento, el
  *  chofer, y la vara que sube a la red del techo con su chispa. (u, v) en metros dentro del juego. */
-export function bumperCar(R, u, v, ang, z, color, V, i, t) {
+export function bumperCar(R, u, v, ang, z, color, V, i, t, crew = null) {
   const I = V.inks, ca = Math.cos(ang), sa = Math.sin(ang);
   const L = (a, b) => [u + a * ca - b * sa, v + a * sa + b * ca];
   const [bl, bw] = V.bumperM, [cl, cw] = V.bodyM;
@@ -261,8 +265,11 @@ export function bumperCar(R, u, v, ang, z, color, V, i, t) {
   });
   const [du, dv] = L(-cl * 0.05, 0);
   R.at(z + V.headHM, () => {
-    R.box(du, dv, z + V.bodyHM, z + V.headHM - V.headM, 0.5, 0.7, pick(I.shirts, i), ang);
-    R.poly(R.circle([du, dv, z + V.headHM], [1, 0, 0], [0, 1, 0], V.headM, 10), I.skin);
+    // QUIEN MANEJA es una persona de Tsuru sentada (`car.person`), con los pies en el piso del carrito
+    if (crew?.place(R, `car${i}`, V.person, du, dv, z + V.bumperHM, ang, { seated: true })) return;
+    const k = crew?.inks(`car${i}`, V.person);
+    R.box(du, dv, z + V.bodyHM, z + V.headHM - V.headM, 0.5, 0.7, k ? k.body : pick(I.shirts, i), ang);
+    R.poly(R.circle([du, dv, z + V.headHM], [1, 0, 0], [0, 1, 0], V.headM, 10), k ? k.skin : I.skin);
   });
   const [pu, pv] = L(-cl / 2 + 0.15, 0);
   R.at(z + V.poleM, () => {

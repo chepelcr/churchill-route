@@ -256,6 +256,37 @@ for (const [label, profile] of profiles.slice(0, 60)) {
 }
 console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángulos, ${(carveMs / carved).toFixed(1)} ms cada uno`);
 
+// Los retratos usan el tallado de los NPC sin generar el resto de la persona.
+// Comparar vértices y normales con la cabeza del avatar completo, antes del acabado de bronce.
+{
+  const { portraitHead } = await import("../src/avatar/index.js");
+  const { kits } = JSON.parse(readFileSync(join(ROOT, "content/world/centro.json"), "utf8"));
+  const { centro: { inks } } = JSON.parse(readFileSync(join(ROOT, "src/assets/materials.json"), "utf8"));
+  const heads = new Set();
+  for (const id of ["busto_mora", "busto_canas"]) {
+    const { sculpt } = kits[id].tiers.find(t => t.sculpt?.kind === "bust");
+    const paint = { ink: inks[sculpt.ink], inkLite: inks[sculpt.inkLite] };
+    const mesh = portraitHead(sculpt.portrait, paint);
+    const { positions, indices, normals, triangleInks, lo, hi } = mesh;
+    if (mesh !== portraitHead(sculpt.portrait, paint)) fail(id + ": se volvió a tallar el mismo busto");
+    if (!positions.length || !positions.every(Number.isFinite) || !normals.every(Number.isFinite) ||
+        indices.length !== triangleInks.length * 3 || !triangleInks.every(c => /^#[0-9a-f]{6}$/i.test(c))) fail(id + ": malla inválida");
+    if (hi[0] - lo[0] < (hi[1] - lo[1]) * 0.75) fail(id + ": cráneo aplanado");
+    const cast = AVATARS.heads.recipes[sculpt.portrait];
+    const profile = { ...DEFAULT_AVATAR, skin: mesh.paints.skin, facial_hair: cast.facial,
+      hair: { style: cast.hair, color: mesh.paints.hair } };
+    if (SCHEMA.validateAvatar(profile).length) fail(id + ": piezas de Tsuru inválidas");
+    const npc = VOX.carveAvatar(profile);
+    for (const attr of ["positions", "normals"]) {
+      const head = npc[attr].filter((_, i) => npc.skin[Math.floor(i / 3)] === B.head);
+      if (sha(head) !== sha(mesh[attr])) fail(id + ": " + attr + " no coincide con la cabeza del NPC");
+    }
+    heads.add(sha(positions));
+  }
+  if (heads.size !== 2) fail("Mora y Cañas tienen idéntica geometría");
+  console.log("· bustos: dos retratos distintos con la misma malla redonda de sus NPC");
+}
+
 // LA ESTATURA Y LA COMPLEXIÓN SE VEN: la coronilla de referencia es la misma para todos (no se reescala a nadie
 // a su propio tope) y, de muy bajo a muy alto, el cuello sube dos filas por paso; de muy delgado a muy robusto,
 // la cadera se ensancha y el cuello no se mueve

@@ -289,6 +289,42 @@
       }
     }
   },
+  "heads": {
+    "_note": "Retratos de Tsuru. Igual que nativity.cast, hair y facial nombran piezas del catálogo. La talla y el redondeo son los de voxel.round. chin y shoulder son alturas dentro del busto, forward desplaza la cabeza hacia delante. Se escala igual en los tres ejes.",
+    "_finish": "frontTint aplica tinta sobre la cara sin cambiar la malla. Las cajas se miden en celdas [frente, altura desde el mentón, lateral]. En Mora despeja el labio superior que la barba de Tsuru cubre.",
+    "recipes": {
+      "mora": {
+        "hair": "short", "facial": "beard",
+        "frontTint": [{ "min": [6, 4, -2], "max": [8, 5, 2], "ink": "skin" }],
+        "fit": { "chin": 0.305, "shoulder": 0.33, "forward": 0.038 }
+      },
+      "canas": {
+        "hair": "buzz", "facial": "none",
+        "fit": { "chin": 0.285, "shoulder": 0.305, "forward": 0.045 }
+      }
+    },
+    "legacyHair": { "full": "mora", "receding": "canas" },
+    "palette": {
+      "skin": ["inkLite", 0.1],
+      "hair": ["ink", 0],
+      "line": ["ink", -0.7],
+      "fold": ["ink", 0.14],
+      "shine": ["inkLite", 0.68]
+    }
+  },
+  "bust": {
+    "_note": "Cuerpo del busto. Los anillos dan altura relativa y semiancho del saco. En cada panel, las coordenadas son fracciones del semiancho y del alto del saco. depthM es el relieve sobre la tela. El cuello se mide en fracciones de la altura total.",
+    "neck": { "radius": 0.106, "top": 0.43, "baseScale": 1.24, "depthScale": 1.08, "forward": 0.015 },
+    "rings": [[0, 0.96], [0.66, 1], [0.82, 0.85], [1, 0.33]],
+    "slope": 0.33,
+    "bevel": [0.8, 0.55],
+    "panels": [
+      { "ink": "skin", "depthM": 0.005, "points": [[-0.045, 0.08], [0.045, 0.08], [0.20, 0.94], [-0.20, 0.94]] },
+      { "ink": "fold", "depthM": 0.013, "pair": true, "points": [[0.045, 0.08], [0.39, 0.59], [0.27, 0.63], [0.33, 0.86], [0.17, 0.94]] },
+      { "ink": "line", "depthM": 0.021, "pair": true, "points": [[0.025, 0.86], [0.19, 0.93], [0.17, 0.68], [0.025, 0.77]] },
+      { "ink": "hair", "depthM": 0.026, "points": [[-0.04, 0.89], [0.04, 0.89], [0.04, 0.74], [-0.04, 0.74]] }
+    ]
+  },
   "gait": {
     "_note": "EL PASO (`src/game/gait.js`): la fase avanza con la DISTANCIA que de verdad se recorrió —contra una pared no se camina en el lugar— y cada pie sigue un objetivo FIJO en el suelo mientras apoya; la cadera y la rodilla salen de un IK de dos huesos, así que los pies no resbalan. Tres pasos que se mezclan por velocidad: `stride` es el largo de UN paso en alturas de cadera (de la velocidad de abajo a la de arriba de su tramo), `duty` la parte del ciclo con el pie en el suelo (bajo 0,5 hay vuelo: los dos pies en el aire), `liftK` cuánto sube el pie en el aire (en largos de pierna), `bobK` cuánto sube y baja la cadera.",
     "standMS": 0.25,

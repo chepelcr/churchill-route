@@ -29,6 +29,8 @@
 // para un `SkinnedMesh`: cada parte es rígida en su hueso. Puro: sin DOM ni three.js, para correr en un
 // Worker y en Node.
 import AVATARS from "../assets/avatars.json" with { type: "json" };
+import { carveHead } from "./heads.js";
+import { greedy, rgb } from "./mesh.js";
 import { composeAvatar } from "./tsuru/compose.js";
 import { DEFAULT_AVATAR } from "./tsuru/schema.js";
 
@@ -39,18 +41,6 @@ export const PARENT = [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14];
 const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
 
 const VOX = AVATARS.voxel;
-
-/** "#rrggbb" → [r, g, b] en 0..1 (con caché: son pocas tintas). */
-const RGB = new Map();
-function rgb(hex) {
-  let c = RGB.get(hex);
-  if (!c) {
-    const n = parseInt(hex.slice(1), 16);
-    c = [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
-    RGB.set(hex, c);
-  }
-  return c;
-}
 
 // Los grupos que se tallan, en orden de PRIORIDAD (el último gana la celda que dos reclaman), y a qué hueso va.
 // Los miembros se cortan por filas después; `paint` son las partes que sólo dan color.
@@ -122,6 +112,15 @@ function views(profile) {
  * referencia (`crown`, la misma para todos: `crownRows`) con que se escala a metros.
  */
 export function carveAvatar(profile) {
+  return carve(profile, false);
+}
+
+/** Misma malla que el hueso head del NPC, sin mallar el cuerpo para una escultura. */
+export function carveAvatarHead(profile) {
+  return carve(profile, true);
+}
+
+function carve(profile, headOnly) {
   const V = views(profile);
   const W = V.front.width, H = V.front.height;
   const floor = V.front.anchorY; // la fila de abajo de los pies es floor - 1
@@ -263,6 +262,8 @@ export function carveAvatar(profile) {
   // pantalla—, así que Z = centro - x.
   const cx0 = W / 2, cy0 = W / 2;
   const P = (x, y, r) => [y - cy0, floor - r, cx0 - x];
+  const headMesh = carveHead({ groups, gbox, owner, bone, at, faceColor, P, W, H, floor, headBone: B.head });
+  if (headOnly) return headMesh;
   const mid = (b, k) => (box[b][k] + box[b][k + 1] + 1) / 2;
   const top = (b) => box[b][4];
   const has = (b) => box[b][1] >= 0;
@@ -299,72 +300,10 @@ export function carveAvatar(profile) {
   }
   if (joints[B.thighR]) joints[B.hips] = P(W / 2, gmid(hips, 2), floor - joints[B.thighR][1]);
   for (let b = 0; b < BONES.length; b++) if (!joints[b]) joints[b] = joints[PARENT[b]] ? [...joints[PARENT[b]]] : [0, 0, 0];
-  // ——— LA CABEZA, AL DOBLE DE RESOLUCIÓN Y REDONDA (`voxel.round`) ———
-  // Lo del hueso de la cabeza sale de la rejilla de siempre y se vuelve a tallar en una más fina, recortado con
-  // una superelipsoide de su propia caja; el color de cada celda fina es el de su celda madre.
-  const RD = VOX.round, S2 = RD.scale, fine = new Set(RD.fine);
-  const isFine = groups.map((G) => fine.has(G.id));
-  let fx0 = W, fx1 = -1, fy0 = W, fy1 = -1, fr0 = H, fr1 = -1;
-  for (let r = 0; r < H; r++) for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-    const i = at(x, y, r), g = owner[i];
-    if (g < 0 || !isFine[g]) continue;
-    bone[i] = -1; // la rejilla gruesa ya no la dibuja
-    if (x < fx0) fx0 = x; if (x > fx1) fx1 = x;
-    if (y < fy0) fy0 = y; if (y > fy1) fy1 = y;
-    if (r < fr0) fr0 = r; if (r > fr1) fr1 = r;
-  }
-  const coarse = greedy(owner, bone, W, H, at, faceColor, P);
-  if (fx1 < 0) {
-    const tall = floor - box.reduce((m, b) => (b[1] >= 0 ? Math.min(m, b[4]) : m), H);
-    return { ...coarse, joints, tall, crown: crownRows(), bones: BONES, parent: PARENT };
-  }
-  const FW = (fx1 - fx0 + 1) * S2, FD = (fy1 - fy0 + 1) * S2, FH = (fr1 - fr0 + 1) * S2;
-  const fat = (x, y, r) => (r * FD + y) * FW + x;
-  const fowner = new Int16Array(FW * FD * FH).fill(-1), fbone = new Int8Array(FW * FD * FH).fill(-1);
-  // la forma de cada grupo: centro y medio largo de su caja gruesa, en celdas gruesas
-  const shapeOf = groups.map((G, g) => {
-    const spec = RD.shape[G.id], bx = gbox[g];
-    if (!spec || bx[1] < 0) return null;
-    return { n: spec.exp, slack: spec.slack, c: [(bx[0] + bx[1] + 1) / 2, (bx[2] + bx[3] + 1) / 2, (bx[4] + bx[5] + 1) / 2],
-      h: [(bx[1] - bx[0] + 1) / 2, (bx[3] - bx[2] + 1) / 2, (bx[5] - bx[4] + 1) / 2] };
-  });
-  const inside = (sh, x, y, r) => {
-    const u = Math.abs((x - sh.c[0]) / sh.h[0]), v = Math.abs((y - sh.c[1]) / sh.h[1]), w = Math.abs((r - sh.c[2]) / sh.h[2]);
-    return u ** sh.n + v ** sh.n + w ** sh.n <= sh.slack;
-  };
-  for (let R = 0; R < FH; R++) for (let Y = 0; Y < FD; Y++) for (let X = 0; X < FW; X++) {
-    const px = fx0 + Math.floor(X / S2), py = fy0 + Math.floor(Y / S2), pr = fr0 + Math.floor(R / S2);
-    const g = owner[at(px, py, pr)];
-    if (g < 0 || !isFine[g]) continue;
-    const sh = shapeOf[g];
-    if (sh && !inside(sh, fx0 + (X + 0.5) / S2, fy0 + (Y + 0.5) / S2, fr0 + (R + 0.5) / S2)) continue;
-    const i = fat(X, Y, R);
-    fowner[i] = g;
-    fbone[i] = B.head;
-  }
-  const toCoarse = (X, Y, R) => [fx0 + X / S2, fy0 + Y / S2, fr0 + R / S2];
-  const fineColor = (g, X, Y, R, dir) => faceColor(g, fx0 + Math.floor(X / S2), fy0 + Math.floor(Y / S2), fr0 + Math.floor(R / S2), dir);
-  const fineMesh = greedy(fowner, fbone, [FW, FD, FH], 0, fat, fineColor, (X, Y, R) => P(...toCoarse(X, Y, R)), true);
-  // LA LUZ DE UNA FORMA REDONDA: la normal de cada vértice se lleva hacia la de la superelipsoide de su grupo
-  const smooth = new Set(RD.smooth.groups), k = RD.smooth.k;
-  const pos = fineMesh.positions, nrm = fineMesh.normals, grp = fineMesh.groups;
-  for (let v = 0; v < grp.length; v++) {
-    const sh = shapeOf[grp[v]];
-    if (!sh || !smooth.has(groups[grp[v]].id)) continue;
-    // del marco del avatar a la rejilla gruesa: x = cx0 - Z, y = X + cy0, r = floor - Y
-    const gx = cx0 - pos[v * 3 + 2], gy = pos[v * 3] + cy0, gr = floor - pos[v * 3 + 1];
-    const d = (q, c, h) => { const u = (q - c) / h; return sh.n * Math.abs(u) ** (sh.n - 1) * Math.sign(u) / h; };
-    const ax = d(gx, sh.c[0], sh.h[0]), ay = d(gy, sh.c[1], sh.h[1]), ar = d(gr, sh.c[2], sh.h[2]);
-    // la normal en el marco del avatar: (y, -fila, -x)
-    let nx = ay, ny = -ar, nz = -ax;
-    const l = Math.hypot(nx, ny, nz);
-    if (l < 1e-6) continue;
-    nx = nrm[v * 3] * (1 - k) + nx / l * k; ny = nrm[v * 3 + 1] * (1 - k) + ny / l * k; nz = nrm[v * 3 + 2] * (1 - k) + nz / l * k;
-    const m = Math.hypot(nx, ny, nz) || 1;
-    nrm[v * 3] = nx / m; nrm[v * 3 + 1] = ny / m; nrm[v * 3 + 2] = nz / m;
-  }
+  const body = greedy(owner, bone, W, H, at, faceColor, P);
+  const mesh = headMesh ? merge(body, headMesh) : body;
   const tall = floor - box.reduce((m, b) => (b[1] >= 0 ? Math.min(m, b[4]) : m), H);
-  return { ...merge(coarse, fineMesh), joints, tall, crown: crownRows(), bones: BONES, parent: PARENT };
+  return { ...mesh, joints, tall, crown: crownRows(), bones: BONES, parent: PARENT };
 }
 
 /** Dos mallas en una: los índices de la segunda corren detrás de los vértices de la primera. */
@@ -410,85 +349,4 @@ function dominant(layers, parts) {
   let best = null, most = 0;
   for (const [hex, k] of n) if (k > most) { best = hex; most = k; }
   return best;
-}
-
-/**
- * MALLADO VORAZ: por cada una de las seis direcciones, cada rebanada junta en un rectángulo las caras
- * vecinas del mismo hueso y el mismo color. Una cara existe donde la celda de al lado no es del MISMO hueso
- * (entre huesos distintos sí, porque al animarse se separan). `toFrame` lleva un punto de la rejilla (x, y,
- * fila) al marco del avatar, y la vuelta de cada cara se decide ahí, con su normal: CCW vista desde afuera.
- */
-function greedy(owner, bone, W, H, at, faceColor, toFrame, withGroups = false) {
-  // `W` es el ancho de una rejilla cúbica en planta (W × W × H) o las tres medidas [ancho, fondo, alto]
-  const dims = Array.isArray(W) ? W : [W, W, H];
-  const P = [], Nn = [], C = [], S = [], I = [], Gv = [];
-  // `view` dice de qué vista sale el color: 0/1 lados, 2 frente, 3 espalda, 4 tapa, 5 abajo
-  const DIRS = [
-    { axis: 0, sign: -1, view: 0 }, { axis: 0, sign: 1, view: 1 },
-    { axis: 1, sign: 1, view: 2 }, { axis: 1, sign: -1, view: 3 },
-    { axis: 2, sign: -1, view: 4 }, { axis: 2, sign: 1, view: 5 },
-  ];
-  const get = (x, y, r) => (x < 0 || y < 0 || r < 0 || x >= dims[0] || y >= dims[1] || r >= dims[2] ? -1 : bone[at(x, y, r)]);
-  const colorKey = new Map();
-  for (const D of DIRS) {
-    const a = D.axis, u = (a + 1) % 3, v = (a + 2) % 3;
-    const du = dims[u], dv = dims[v];
-    const mask = new Int32Array(du * dv);
-    const keys = [];
-    // la normal de la cara en el marco del avatar (X adelante, Y arriba, Z derecha)
-    const gridN = [0, 0, 0]; gridN[a] = D.sign;
-    const N3 = [gridN[1], -gridN[2], -gridN[0]];
-    const q = [0, 0, 0], n = [0, 0, 0];
-    for (let s = 0; s < dims[a]; s++) {
-      mask.fill(-1);
-      keys.length = 0;
-      colorKey.clear();
-      for (let j = 0; j < dv; j++) for (let i = 0; i < du; i++) {
-        q[a] = s; q[u] = i; q[v] = j;
-        const b = get(q[0], q[1], q[2]);
-        if (b < 0) continue;
-        n[0] = q[0]; n[1] = q[1]; n[2] = q[2]; n[a] += D.sign;
-        if (get(n[0], n[1], n[2]) === b) continue;
-        const gi = owner[at(q[0], q[1], q[2])];
-        const col = faceColor(gi, q[0], q[1], q[2], D.view);
-        const k = withGroups ? `${b}|${gi}|${col[0]}|${col[1]}|${col[2]}` : `${b}|${col[0]}|${col[1]}|${col[2]}`;
-        let id = colorKey.get(k);
-        if (id === undefined) { id = keys.push({ b, col, g: gi }) - 1; colorKey.set(k, id); }
-        mask[j * du + i] = id;
-      }
-      const plane = D.sign > 0 ? s + 1 : s;
-      for (let j = 0; j < dv; j++) for (let i = 0; i < du;) {
-        const id = mask[j * du + i];
-        if (id < 0) { i++; continue; }
-        let w = 1;
-        while (i + w < du && mask[j * du + i + w] === id) w++;
-        let h = 1;
-        grow: while (j + h < dv) {
-          for (let k = 0; k < w; k++) if (mask[(j + h) * du + i + k] !== id) break grow;
-          h++;
-        }
-        for (let y = 0; y < h; y++) for (let k = 0; k < w; k++) mask[(j + y) * du + i + k] = -1;
-        const corner = (ii, jj) => { const p = [0, 0, 0]; p[a] = plane; p[u] = ii; p[v] = jj; return toFrame(p[0], p[1], p[2]); };
-        const c = [corner(i, j), corner(i + w, j), corner(i + w, j + h), corner(i, j + h)];
-        // CCW vista desde afuera: si el producto vectorial no apunta como la normal, se invierte la vuelta
-        const e1 = [c[1][0] - c[0][0], c[1][1] - c[0][1], c[1][2] - c[0][2]];
-        const e2 = [c[2][0] - c[0][0], c[2][1] - c[0][1], c[2][2] - c[0][2]];
-        const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
-        const ok = cr[0] * N3[0] + cr[1] * N3[1] + cr[2] * N3[2] > 0;
-        const base = P.length / 3;
-        for (const p of c) P.push(p[0], p[1], p[2]);
-        for (let k = 0; k < 4; k++) {
-          Nn.push(N3[0], N3[1], N3[2]); C.push(keys[id].col[0], keys[id].col[1], keys[id].col[2]); S.push(keys[id].b);
-          if (withGroups) Gv.push(keys[id].g);
-        }
-        if (ok) I.push(base, base + 1, base + 2, base, base + 2, base + 3);
-        else I.push(base, base + 2, base + 1, base, base + 3, base + 2);
-        i += w;
-      }
-    }
-  }
-  return {
-    positions: new Float32Array(P), normals: new Float32Array(Nn), colors: new Float32Array(C),
-    skin: new Uint8Array(S), indices: new Uint32Array(I), groups: withGroups ? Gv : undefined,
-  };
 }

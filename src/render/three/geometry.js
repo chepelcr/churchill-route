@@ -77,7 +77,7 @@ export class Faces {
     this.n += f.n;
   }
 
-  triangle(a, b, c, ink) {
+  triangle(a, b, c, ink, normals = null) {
     const color = colorOf(ink);
     this.sig = (Math.imul(this.sig, 31) + (quant(a[0]) * 73856093 ^ quant(a[1]) * 19349663 ^ quant(a[2]) * 83492791
       ^ quant(b[0]) * 2654435761 ^ quant(c[2]) * 40503 ^ inkId(ink))) | 0;
@@ -94,7 +94,8 @@ export class Faces {
     const lx = nx / length, ly = ny / length, lz = nz / length;
     for (let k = o; k < o + 9; k += 3) {
       C[k] = color.r; C[k + 1] = color.g; C[k + 2] = color.b;
-      N[k] = lx; N[k + 1] = ly; N[k + 2] = lz;
+      const n = normals?.[(k - o) / 3];
+      N[k] = n ? n[0] : lx; N[k + 1] = n ? n[1] : ly; N[k + 2] = n ? n[2] : lz;
     }
     this.n = o + 9;
   }

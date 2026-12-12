@@ -8,6 +8,7 @@
 // `avatars.json → costumes`, y las tintas son las del pesebre (`materials.json → seasons.nativity`).
 // Puro: sin DOM.
 import AVATARS from "../assets/avatars.json" with { type: "json" };
+import { headProfile } from "./heads.js";
 import { BONES } from "./voxel.js";
 
 const K = AVATARS.costumes;
@@ -330,8 +331,7 @@ export function nativityProfile(role, people) {
   if (!cast || !look) return null;
   return {
     v: 2, body: "standard", height: cast.height || 0, weight: 0,
-    skin: look.skin, facial_hair: cast.facial || "none",
-    hair: { style: cast.hair || "short", color: look.hair },
+    ...headProfile(cast, look),
     // El vestido largo da la forma del cuerpo de la túnica y sus pliegues.
     top: null, bottom: null, dress: { id: "long", color: look.robe[2] },
     shoes: { id: "sandals", color: look.robe[0] }, bag: null, accessories: [],

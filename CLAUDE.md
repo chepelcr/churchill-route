@@ -2167,7 +2167,11 @@ antes de estar debajo. Ahora:
   paredes**, como en el lienzo — en 3D se saltaba y el tanque no tenía portones. El lienzo pinta lo mismo a su medida
   (`c2d/bodies.js`). Un bloque con `sculpt` (un busto, el paño de una columna, una corona) es una forma, no una caja:
   `bodyGeometry.buildBody` le deja su centro y hacia dónde mira, y `three/sculpture.js` la arma; en bronce, la cara
-  pulida (`inkLite`) contra el pelo y la barba oscuros es lo que distingue a Mora de Cañas.
+  pulida (`inkLite`) contrasta con el pelo y la barba. El campo `sculpt.portrait` selecciona una receta de
+  `src/assets/avatars.json → heads.recipes`. Igual que en `nativity.cast`, el pelo y la barba son piezas de Tsuru.
+  Los NPC, el pesebre y las esculturas usan la misma cabeza de `src/avatar/heads.js` (`voxel.round`). Para el
+  busto, `carveAvatarHead` entrega sólo esa malla y `busts.js` le aplica el bronce. El saco y el cuello están
+  en `avatars.json → bust`. Verificar con `pnpm smoke:avatar`.
 * **EL VEHÍCULO DEL JUGADOR, EN EL DRON, CON SUS PROPORCIONES** (`vehicles.json → realM`,
   `view3d.cameras.drone.vehicleRealK`): su arte de juego mide siete metros de largo para leerse desde arriba y sus
   alturas son reales, así que de costado era un trineo. En cámara libre largo, ancho y alto se escalan parejo (con la

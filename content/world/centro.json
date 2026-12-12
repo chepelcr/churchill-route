@@ -99,7 +99,7 @@
       ]
     },
     "busto_mora": {
-      "_note": "EL PRESIDENTE JUAN RAFAEL MORA: el pelo abundante peinado hacia atrás y la barba que le corre por la quijada hasta el mentón, sin bigote; saco y corbatín: el pedestal como quedó (foto de Cañas): basa gris en talud, fuste blanco que se angosta con la placa de bronce de arco arriba, la losa gris de remate, y encima el busto de bronce ESCULPIDO (`sculpt`, `three/sculpture.js`). Mira al parque (+v). La basa arranca en el suelo, bajo la plataforma.",
+      "_note": "JUAN RAFAEL MORA PORRAS: retrato de bronce por piezas de avatars.json → heads, con el pelo peinado hacia atrás y la barba por la quijada, sin bigote. Saco y corbatín. Mira al parque (+v). La basa arranca en el suelo, bajo la plataforma.",
       "tiers": [
         {
           "box": [
@@ -171,17 +171,15 @@
           "cap": "bronzeLite",
           "sculpt": {
             "kind": "bust",
-            "hair": "full",
-            "tie": "bow",
+            "portrait": "mora",
             "ink": "bronze",
-            "beard": "chin",
             "inkLite": "bronzeLite"
           }
         }
       ]
     },
     "busto_canas": {
-      "_note": "EL GENERAL JOSÉ MARÍA CAÑAS: la frente despejada, el pelo sólo atrás y a los lados, afeitado; saco y corbatín: el pedestal como quedó (foto de Cañas): basa gris en talud, fuste blanco que se angosta con la placa de bronce de arco arriba, la losa gris de remate, y encima el busto de bronce ESCULPIDO (`sculpt`, `three/sculpture.js`). Mira al parque (+v). La basa arranca en el suelo, bajo la plataforma.",
+      "_note": "JOSÉ MARÍA CAÑAS: retrato de bronce por piezas de avatars.json → heads, con la frente alta, el pelo separado en las sienes, la cara estrecha y la quijada afeitada. Saco y corbatín. Mira al parque (+v). La basa arranca en el suelo, bajo la plataforma.",
       "tiers": [
         {
           "box": [
@@ -253,8 +251,7 @@
           "cap": "bronzeLite",
           "sculpt": {
             "kind": "bust",
-            "hair": "receding",
-            "tie": "bow",
+            "portrait": "canas",
             "ink": "bronze",
             "inkLite": "bronzeLite"
           }

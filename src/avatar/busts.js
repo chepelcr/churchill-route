@@ -15,7 +15,11 @@ export function portraitHead(id, inks) {
   const { recipes, palette } = AVATARS.heads;
   const paints = Object.fromEntries(Object.entries(palette).map(([name, [ink, tint]]) => [name, tone(inks[ink], tint)]));
   const profile = normalizeAvatar({ ...DEFAULT_AVATAR, ...headProfile(recipes[id], paints) });
-  const { positions, normals, colors, indices } = carveAvatarHead(profile);
+  const head = carveAvatarHead(profile), { normals, colors, indices } = head;
+  // la MISMA cabeza que su NPC, que en el cuerpo va corrida hacia atrás sobre el cuello (`voxel.headBackCells`): el
+  // bronce la asienta donde siempre, así que vuelve esas celdas adelante
+  const back = AVATARS.voxel.headBackCells || 0;
+  const positions = Float32Array.from(head.positions, (v, i) => (i % 3 === 0 ? v + back : v));
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const [i, value] of positions.entries()) {
     lo[i % 3] = Math.min(lo[i % 3], value);

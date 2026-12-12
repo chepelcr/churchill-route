@@ -534,6 +534,8 @@
   "avatar.turnLeft": "Turn left",
   "avatar.turnRight": "Turn right",
   "avatar.walk": "Watch them walk",
+  "avatar.tabsPrev": "Previous categories",
+  "avatar.tabsNext": "More categories",
   "avatar.random": "Surprise me",
   "avatar.reset": "Reset",
   "avatar.done": "Done!",

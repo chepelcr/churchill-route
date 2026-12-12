@@ -11,7 +11,7 @@ export function headProfile(cast, look) {
 }
 
 /** Separa del cuerpo grueso las piezas de la cabeza y las talla a resolución fina. */
-export function carveHead({ groups, gbox, owner, bone, at, faceColor, P, W, H, floor, headBone }) {
+export function carveHead({ groups, gbox, keep = null, shared = null, owner, bone, at, faceColor, P, W, H, floor, headBone }) {
   const cx0 = W / 2, cy0 = W / 2;
   const RD = AVATARS.voxel.round, S2 = RD.scale, fine = new Set(RD.fine);
   const isFine = groups.map((G) => fine.has(G.id));
@@ -39,12 +39,25 @@ export function carveHead({ groups, gbox, owner, bone, at, faceColor, P, W, H, f
     const u = Math.abs((x - sh.c[0]) / sh.h[0]), v = Math.abs((y - sh.c[1]) / sh.h[1]), w = Math.abs((r - sh.c[2]) / sh.h[2]);
     return u ** sh.n + v ** sh.n + w ** sh.n <= sh.slack;
   };
+  const againstOther = (g, x, y, r) => {
+    if (groups[g].id !== "head") return false; // sólo el cráneo: el pelo se redondea como siempre
+    for (const [dx, dy, dr] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      const qx = x + dx, qy = y + dy, qr = r + dr;
+      if (qx < 0 || qy < 0 || qr < 0 || qx >= W || qy >= W || qr >= H) continue;
+      const o = owner[at(qx, qy, qr)];
+      // con la misma forma (`shared`: el pelo pegado) la unión no queda afuera: se redondean juntos
+      if (o >= 0 && o !== g && !(shared?.has(g) && shared.has(o)) && (isFine[o] || groups[o].id === "neck")) return true;
+    }
+    return false;
+  };
   for (let R = 0; R < FH; R++) for (let Y = 0; Y < FD; Y++) for (let X = 0; X < FW; X++) {
     const px = fx0 + Math.floor(X / S2), py = fy0 + Math.floor(Y / S2), pr = fr0 + Math.floor(R / S2);
     const g = owner[at(px, py, pr)];
     if (g < 0 || !isFine[g]) continue;
     const sh = shapeOf[g];
-    if (sh && !inside(sh, fx0 + (X + 0.5) / S2, fy0 + (Y + 0.5) / S2, fr0 + (R + 0.5) / S2)) continue;
+    // la forma redondea lo que queda a la vista; contra el pelo (la mejilla) o el cuello (la barbilla) no: ahí abría
+    // huequitos y la cabeza no se unía al cuello. Contra la espalda sí, y la nuca sigue redonda
+    if (sh && !inside(sh, fx0 + (X + 0.5) / S2, fy0 + (Y + 0.5) / S2, fr0 + (R + 0.5) / S2) && !againstOther(g, px, py, pr) && !keep?.has(at(px, py, pr))) continue;
     const i = fat(X, Y, R);
     fowner[i] = g;
     fbone[i] = headBone;

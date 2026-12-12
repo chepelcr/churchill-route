@@ -534,6 +534,8 @@
   "avatar.turnLeft": "Girar a la izquierda",
   "avatar.turnRight": "Girar a la derecha",
   "avatar.walk": "Verlo caminar",
+  "avatar.tabsPrev": "Categorías anteriores",
+  "avatar.tabsNext": "Más categorías",
   "avatar.random": "Otro al azar",
   "avatar.reset": "Restablecer",
   "avatar.done": "¡Listo!",

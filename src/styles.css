@@ -1483,10 +1483,16 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 /* TU PERSONAJE: dos columnas, y la página no se desplaza nunca */
 .avatar-page { text-align: left; }
 .avatar-editor {
-  flex: 1; min-height: 0; padding-top: 10px;
-  display: grid; grid-template-columns: minmax(170px, 32%) minmax(0, 1fr); gap: clamp(10px, 2.2vw, 24px);
+  flex: 1; min-height: 0; padding-top: 10px; container-type: size;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(10px, 2.2vw, 24px);
 }
-.avatar-left { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+/* EL PERSONAJE ES UNA FICHA DE PIE: su ancho sale del alto del editor (`cqh`) menos los botones de abajo, en la
+   proporción de una persona, así ocupa todo el alto y le deja el resto del ancho a las opciones */
+.avatar-left {
+  display: flex; flex-direction: column; gap: 8px; min-height: 0;
+  /* 94 px: las dos filas de botones de abajo con su separación */
+  width: clamp(128px, calc((100cqh - 94px) * 0.72), 40cqw);
+}
 .avatar-editor-stage { flex: 1; padding: 6px; position: relative; }
 /* «ver en 3D»: el lienzo de three llena el escenario y se gira arrastrando */
 .avatar-3d { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; image-rendering: auto; }
@@ -1502,8 +1508,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .avatar-cols.wide-left { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
 .avatar-col .avatar-slider { margin-bottom: 8px; }
 .avatar-right { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+/* la barra de categorías: si no caben, una flecha a cada lado */
+.avatar-tabs-bar { flex: none; display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.tab-arrow { display: none; flex: none; min-width: 34px; min-height: 34px; padding: 0; place-items: center; }
+.tab-arrow svg { width: 16px; height: 16px; }
+.avatar-tabs-bar.scrolls .tab-arrow { display: grid; }
+.tab-arrow:disabled { opacity: 0.3; cursor: default; transform: none; }
 .avatar-tabs {
-  flex: none; display: flex; gap: 6px; padding: 2px 2px 8px;
+  flex: 1; min-width: 0; display: flex; gap: 6px; padding: 2px;
   overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
 }
 .avatar-tabs::-webkit-scrollbar { display: none; }
@@ -1562,6 +1574,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 }
 @media (max-aspect-ratio: 1/1) {
   .avatar-editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(150px, 36%) minmax(0, 1fr); }
+  .avatar-left { width: auto; }
   .profile-hero { flex-direction: column; }
   .profile-main { align-items: center; text-align: center; }
 }

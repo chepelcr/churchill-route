@@ -253,6 +253,43 @@ class TheWheelchairIsOne(unittest.TestCase):
             self.assertNotIn("CylinderGeometry", src, f"{name}: la silla sale de avatar/wheelchair.js")
 
 
+class TheCarvedHeadAndFeet(unittest.TestCase):
+    """Lo que el tallado en 3D le suma al dibujo de Tsuru: la cabeza sobre el cuello, el pelo que envuelve la cara, las
+    orejas, los zapatos con forma y el paso que no se agacha. Son perillas: lo que se rompe en silencio es un número
+    fuera de rango (una cabeza que se va del cuerpo, un zapato que se queda sin suela, una cadera que vuelve a bajar)."""
+
+    def setUp(self):
+        self.reg = json.loads(REGISTRY.read_text(encoding="utf-8"))
+        self.V = self.reg["voxel"]
+
+    def test_the_head_sits_over_the_neck(self):
+        d = self.V["headBackCells"]
+        self.assertIsInstance(d, int, "la vista de costado se corre por celdas enteras")
+        self.assertTrue(0 <= d <= 5, "corrida de más, la cabeza se va detrás del cuerpo")
+
+    def test_the_hair_and_ears(self):
+        self.assertTrue(1 <= self.V["hairWrap"]["faceCells"] <= 8, "la cara tiene que quedar a la vista de costado")
+        self.assertGreaterEqual(self.V["ears"]["depthCells"], 1)
+
+    def test_the_shoes_have_a_shape(self):
+        K = self.V["shoes"]
+        self.assertIsInstance(K["scale"], int)
+        self.assertGreaterEqual(K["scale"], 2, "al doble de resolución como mínimo, o no hay media celda que escalonar")
+        shoes = {s["id"] for s in json.loads(CATALOG.read_text(encoding="utf-8"))["slots"]["shoes"]}
+        self.assertLessEqual(set(K["closed"]), shoes, "un zapato cerrado que Tsuru no tiene nunca lleva cuello")
+        for k in ("heelCells", "heelTopCells", "toeDropCells", "bevelCells", "collarCells"):
+            self.assertTrue(0 < K[k] <= 2, k)
+        self.assertLess(K["toeDropCells"], 2, "la puntera baja, no desaparece")
+
+    def test_the_walk_does_not_crouch(self):
+        G = self.reg["gait"]
+        self.assertTrue(0 < G["hipDropK"] <= 0.08, "la cadera baja apenas: más, y la persona camina agachada")
+        self.assertEqual(G["walk"]["leanDeg"], 0, "caminando el torso va derecho")
+        for gait in ("jog", "run"):
+            self.assertLessEqual(G[gait]["leanDeg"], 8, f"{gait}: más inclinado se ve jorobado")
+        self.assertGreater(G["toeCells"], G["heelCells"], "del tobillo a la punta hay más pie que al talón")
+
+
 class TheTwoLayers(unittest.TestCase):
     """La misma persona en 2D (su modelo horneado desde arriba en ángulo) y en 3D (sus vóxeles): las perillas de
     las dos capas, y que la estatura se note."""

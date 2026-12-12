@@ -121,7 +121,10 @@ function legsAndArms(st, rig, out, a, b, L) {
   const reach = Math.sqrt(Math.max(0, (L * (1 - 0.015 * moving)) ** 2 - sweep * sweep));
   const m = st.phase - P.duty / 2;
   const bob = P.bobK * L * Math.cos(2 * TAU * m) * (1 - 2 * flight) * moving;
-  const hipY = Math.min(L, reach) + bob;
+  // NO SE AGACHA (`gait.hipDropK`): la cadera baja a lo sumo eso para alcanzar el pie lejano; si el pie queda más
+  // lejos, la pierna se estira hacia él y el pie apoya de talón (adelante) o de punta (atrás)
+  // y el rebote sólo SUBE desde ahí: a media pisada al caminar, en el vuelo al correr; nunca la hunde
+  const hipY = Math.min(L, Math.max(L * (1 - (0.015 + G.hipDropK) * moving), Math.min(L, reach)) + Math.max(0, bob));
   out.root[1] = hipY - L;
   const feet = [];
   for (const [side, offset] of [["R", 0], ["L", 0.5]]) {
@@ -136,7 +139,10 @@ function legsAndArms(st, rig, out, a, b, L) {
     feet.push(x);
     // IK de dos huesos en el plano de la marcha (X adelante, Y arriba), desde la cadera
     const dx = x, dy = lift - hipY;
-    const d = Math.min(Math.hypot(dx, dy), L * 0.9999);
+    const far = Math.hypot(dx, dy), d = Math.min(far, L * 0.9999);
+    // lo que le falta a la pierna estirada para llegar al suelo lo pone el pie: talón adelante, punta atrás
+    const over = lift > 0 ? 0 : Math.max(0, far - L * 0.9999);
+    const roll = over > 0 ? (x > 0 ? Math.asin(clamp(over / G.heelCells, 0, 0.6)) : -Math.asin(clamp(over / G.toeCells, 0, 0.6))) : 0;
     const phi = Math.atan2(dx, -dy);
     const alpha = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
     const gamma = Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
@@ -145,7 +151,7 @@ function legsAndArms(st, rig, out, a, b, L) {
     rot[ti * 3 + 2] = thigh;
     rot[(ti + 1) * 3 + 2] = knee;
     // el pie plano en el suelo; al despegar, la punta sigue un poco abajo
-    rot[(ti + 2) * 3 + 2] = -(thigh + knee) - (lift > 0 ? 0.25 * Math.sin(Math.PI * clamp(lift / (P.liftK * L + 1e-6), 0, 1)) : 0);
+    rot[(ti + 2) * 3 + 2] = -(thigh + knee) + roll - (lift > 0 ? 0.25 * Math.sin(Math.PI * clamp(lift / (P.liftK * L + 1e-6), 0, 1)) : 0);
   }
   // los brazos, al revés que la pierna de su lado; el codo dobla más cuanto más rápido
   const swing = P.armSwingDeg * RAD, elbow = P.elbowDeg * RAD;

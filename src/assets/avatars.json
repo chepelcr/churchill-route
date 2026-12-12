@@ -260,6 +260,21 @@
       "_note": "LA NARIZ: de lado es una celda que sobresale del perfil, y tallada con el ancho del frente salía un reborde de oreja a oreja. Se talla con un ancho autorado, centrada.",
       "halfCells": 1
     },
+    "shoes": {
+      "_note": "LOS ZAPATOS CON FORMA (`shoes.js`). Cruzados tal cual, los dos renglones de zapato de Tsuru eran una losa de tapa plana alrededor del pantalón y la pierna parecía hundida. Cada pie se vuelve a tallar a `scale` veces la resolución: el talón asoma `heelCells` detrás de la pierna hasta `heelTopCells` de alto; la puntera baja `toeDropCells` hacia la punta y se redondea en planta (`toeRound`); lo que sobresale de la pierna se escalona `bevelCells`, y un zapato cerrado (`closed`) lleva un cuello de `collarCells` alrededor del tobillo. El color es el de cada celda gruesa: el pixel art no cambia.",
+      "scale": 2, "closed": ["sneakers"], "heelCells": 0.5, "heelTopCells": 1.5, "toeDropCells": 0.75, "toeRound": true,
+      "bevelCells": 0.5, "collarCells": 0.5
+    },
+    "hairWrap": {
+      "_note": "EL PELO ENVUELVE LA CABEZA (`voxel.js → wrapHair`). De costado Tsuru dibuja el pelo detrás de la oreja y de frente el flequillo y los mechones a los lados de la cara; cruzadas tal cual, la cara quedaba como un bloque de piel por delante del pelo y la frente asomaba delante del flequillo. Donde el frente cruza la cara con pelo, el pelo llega hasta la frente; donde sólo lo tiene a los lados (o encima de la oreja), cae por los costados hasta `faceCells` celdas de la cara y tapa la oreja: así el flequillo queda sólo al frente y no como una banda alrededor de la cabeza con la mejilla descubierta debajo.",
+      "faceCells": 2
+    },
+    "ears": {
+      "_note": "LAS OREJAS (`voxel.js`). Tsuru pinta la oreja de frente como una celda de piel en sombra a cada lado, a la altura de los ojos; en 3D el redondeo de la cabeza se la comía y el pelo que envuelve la tapaba, y de frente la persona no tenía orejas. Se tallan donde Tsuru las pinta, de `depthCells` de fondo (donde las pinta de costado, o justo delante del pelo si el pelo la tapa), sin redondear y de su mismo tono.",
+      "depthCells": 2
+    },
+    "headBackCells": 3,
+    "_headBackCellsNote": "LA CABEZA SOBRE EL CUELLO (`voxel.js → alignHead`). De costado Tsuru dibuja la cara del chibi hacia adelante y el cuello quedaba bajo la parte de atrás de la barbilla: en 3D la cabeza se veía corrida. En la vista de costado que se talla, las filas de la cabeza se corren estas celdas hacia atrás, enteras (con su volumen); el pelo que cae por la espalda se queda pegado a ella y se alarga hacia atrás lo mismo, para seguir la línea del pelo de la cabeza. El busto talla la misma cabeza y `busts.js` la devuelve estas celdas adelante, porque lo asienta su bronce.",
     "round": {
       "_note": "LA CABEZA REDONDA. Tallada a la resolución del pixel art, una cabeza de chibi es un cubo de catorce celdas con escalones de cinco centímetros: se lee pixelada y cuadrada. Lo que va en el hueso de la cabeza (`fine`) se vuelve a tallar a `scale` veces la resolución —el color sigue siendo el de su celda, así el pixel art no cambia—, se recorta con una superelipsoide de su propio tamaño (`shape`: `exp` 2 es una esfera; más alto, más caja de esquinas redondas) y la luz se calcula con las normales de esa forma (`smooth.k`: 0 son las caras planas, 1 la forma entera), que es lo que la hace verse redonda y no escalonada. Los sombreros no se recortan: el ala ya es redonda en planta y una forma de la caja entera se la comería.",
       "scale": 2,
@@ -337,8 +352,8 @@
       ],
       "duty": 0.58,
       "liftK": 0.08,
-      "bobK": 0.03,
-      "leanDeg": 3,
+      "bobK": 0.025,
+      "leanDeg": 0,
       "armSwingDeg": 22,
       "elbowDeg": 14,
       "twistDeg": 6
@@ -351,8 +366,8 @@
       ],
       "duty": 0.34,
       "liftK": 0.16,
-      "bobK": 0.05,
-      "leanDeg": 7,
+      "bobK": 0.035,
+      "leanDeg": 3,
       "armSwingDeg": 34,
       "elbowDeg": 72,
       "twistDeg": 8
@@ -365,8 +380,8 @@
       ],
       "duty": 0.24,
       "liftK": 0.24,
-      "bobK": 0.07,
-      "leanDeg": 12,
+      "bobK": 0.04,
+      "leanDeg": 5,
       "armSwingDeg": 44,
       "elbowDeg": 88,
       "twistDeg": 10
@@ -390,7 +405,11 @@
       "_humanMNote": "LA ESTATURA DE UNA PERSONA DE VERDAD. `walkTopM / humanM` es la exageración de la cámara libre (`gait.js → FREE_K`): la gente a pie y el vehículo del jugador con sus proporciones reales (`vehicles.json → realM`) se agrandan por IGUAL, así la moto no queda más grande que quien la maneja."
     },
     "sweepMaxK": 0.36,
-    "_sweepMaxKNote": "EL PIE QUE APOYA NO SE ALEJA de la cadera más de esto (en alturas de cadera): con piernas chibi, el largo de la tabla obligaba a la cadera a bajar tanto que se caminaba en cuclillas. Si el paso pide más, se acorta y sube la cadencia."
+    "_sweepMaxKNote": "EL PIE QUE APOYA NO SE ALEJA de la cadera más de esto (en alturas de cadera): con piernas chibi, el largo de la tabla obligaba a la cadera a bajar tanto que se caminaba en cuclillas. Si el paso pide más, se acorta y sube la cadencia.",
+    "hipDropK": 0.03,
+    "heelCells": 2,
+    "toeCells": 4,
+    "_hipDropKNote": "NO SE AGACHA: andando, la cadera baja a lo sumo `hipDropK` del largo de la pierna. Con el tope del paso todavía bajaba hasta un 14 % para que el pie lejano llegara, y con piernas chibi eso eran rodillas dobladas: la persona caminaba y corría agachada. Si el pie queda más lejos, la pierna se estira hacia él y el pie apoya de talón adelante y de punta atrás (a `heelCells` y `toeCells` del tobillo), como en una pisada de verdad. Al caminar el torso va derecho (`leanDeg` 0) y al correr apenas se inclina: más, con la cabeza compensando, se veía jorobado."
   },
   "preview3d": {
     "_note": "«VER EN 3D» del editor del personaje (`three/turntable.js`): la luz, la cámara y cuánto gira solo. El personaje es el mismo modelo que camina por el parque. La cámara apunta a la mitad del personaje y se aleja lo que haga falta para que entre entero, con `marginM` de aire.",

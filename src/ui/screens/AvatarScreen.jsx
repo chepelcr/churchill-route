@@ -88,6 +88,13 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     window.addEventListener("resize", measureTabs);
     return () => window.removeEventListener("resize", measureTabs);
   }, []);
+  // LAS FLECHAS DE LA BARRA: en un escritorio nadie adivina que la barra se arrastra; cada flecha corre lo que se ve
+  const scrollTabs = (dir) => {
+    const el = tabsRef.current;
+    if (!el) return;
+    sfx.play("menu_move");
+    el.scrollBy({ left: dir * Math.max(80, el.clientWidth * 0.7), behavior: "smooth" });
+  };
   const set = (patch) => setValue((v) => normalizeAvatar({ ...v, ...patch }));
   // con alto de sobra (una computadora, una tableta) las miniaturas crecen; en un teléfono acostado no hay
   const roomy = useMedia("(min-height: 560px)");
@@ -292,14 +299,21 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
         </div>
       </div>
     ),
+    // la barra de categorías y, si no caben, una flecha a cada lado (apagada del lado donde ya no hay más)
     tabs: () => (
-      <div className="avatar-tabs" role="tablist" aria-label={t("avatar.title")} ref={tabsRef} onScroll={measureTabs}
-        data-more-left={more.left || undefined} data-more-right={more.right || undefined}>
-        {CATEGORIES.map((id) => (
-          <button key={id} type="button" role="tab" id={`avatar-tab-${id}`} aria-selected={category === id}
-            aria-controls="avatar-panel" className={"avatar-tab" + (category === id ? " on" : "")}
-            onClick={() => { sfx.play("menu_move"); setCategory(id); }}>{t(`avatar.tab.${id}`)}</button>
-        ))}
+      <div className={"avatar-tabs-bar" + (more.left || more.right ? " scrolls" : "")}>
+        <button type="button" className="tool-pill tab-arrow" disabled={!more.left} onClick={() => scrollTabs(-1)}
+          aria-label={t("avatar.tabsPrev")} title={t("avatar.tabsPrev")}><Icon name="prev" /></button>
+        <div className="avatar-tabs" role="tablist" aria-label={t("avatar.title")} ref={tabsRef} onScroll={measureTabs}
+          data-more-left={more.left || undefined} data-more-right={more.right || undefined}>
+          {CATEGORIES.map((id) => (
+            <button key={id} type="button" role="tab" id={`avatar-tab-${id}`} aria-selected={category === id}
+              aria-controls="avatar-panel" className={"avatar-tab" + (category === id ? " on" : "")}
+              onClick={() => { sfx.play("menu_move"); setCategory(id); }}>{t(`avatar.tab.${id}`)}</button>
+          ))}
+        </div>
+        <button type="button" className="tool-pill tab-arrow" disabled={!more.right} onClick={() => scrollTabs(1)}
+          aria-label={t("avatar.tabsNext")} title={t("avatar.tabsNext")}><Icon name="next" /></button>
       </div>
     ),
     options: () => (
@@ -322,14 +336,18 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
         <h1 className="title-main page-title">{t("avatar.title")}</h1>
         <span className="page-head-spacer" aria-hidden="true"></span>
       </div>
+      {/* el personaje en una ficha de pie que ocupa todo el alto, con sus botones abajo; a la derecha las opciones
+          y, al pie de ellas, restablecer y listo: así la ficha no pierde el alto del pie de página */}
       <div className="avatar-editor">
         <div className="avatar-left">{slot("left")}</div>
-        <div className="avatar-right">{slot("right")}</div>
-      </div>
-      <div className="avatar-foot">
-        {saveError && <p className="profile-note warn" role="alert">{t(saveError)}</p>}
-        {saving && <p className="profile-note" role="status">{t("profile.account.wait")}</p>}
-        {slot("actions")}
+        <div className="avatar-right">
+          {slot("right")}
+          <div className="avatar-foot">
+            {saveError && <p className="profile-note warn" role="alert">{t(saveError)}</p>}
+            {saving && <p className="profile-note" role="status">{t("profile.account.wait")}</p>}
+            {slot("actions")}
+          </div>
+        </div>
       </div>
     </div>
   );

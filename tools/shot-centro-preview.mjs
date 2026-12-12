@@ -331,7 +331,17 @@ for (const P of doc.places) {
       ...(tr.aboveFence ? { aboveFence: true } : {}), ...(tr.beneathRoof ? { beneathRoof: true } : {}) });
   }
   for (const uv of P.palms || []) { const [x, y] = F.at(uv).map(Math.round); flora.palms.push({ x, y, s: 1.0, sway: +((x * 0.37 + y * 0.11) % 6.28).toFixed(2) }); }
-  for (const uv of P.lamps || []) { const [x, y] = F.at(uv).map(Math.round); flora.lamps.push({ x, y, ang: 0, type: "led" }); }
+  for (const lamp of P.lamps || []) {
+    const [x, y] = F.at(Array.isArray(lamp) ? lamp : lamp.at).map(Math.round);
+    const point = { x, y, ang: 0, type: "led" };
+    if (lamp.toward) {
+      const [u, v] = lamp.at;
+      const [tu, tv] = lamp.toward;
+      point.ang = +(F.ang + Math.atan2(tv - v, tu - u) - Math.PI / 2).toFixed(4);
+      point.armSide = 1;
+    }
+    flora.lamps.push(point);
+  }
 
   places.push(place);
   // el cuadro del lugar: su cuadra y todo lo que dibuja fuera de ella (los maceteros del Bulevar)

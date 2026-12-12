@@ -111,6 +111,7 @@ export function paintLight(type, x, y, opts = {}) {
  * `lights.json` → `stand25` / `stand`.
  */
 function armSide(lamp, ang, reach) {
+  if (lamp.armSide !== undefined) return lamp.armSide;
   if (lamp && lamp._arm !== undefined) return lamp._arm;
   const nx = -Math.sin(ang), ny = Math.cos(ang);
   const at = (k) => W.surfaceAt ? W.surfaceAt(lamp.x + nx * reach * k, lamp.y + ny * reach * k) : null;

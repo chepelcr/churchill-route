@@ -155,24 +155,26 @@ function stable(R, item) {
       }
     }
     const lip = front + 0.68;
-    const beamWidth = 0.22;
-    R.line([[-canopy, lip, eave], [0, lip, ridge], [canopy, lip, eave]], 0.25, item.trim);
+    const beamWidth = 0.22, rafterWidth = 0.25;
+    R.line([[-canopy, lip, eave], [0, lip, ridge], [canopy, lip, eave]], rafterWidth, item.trim);
     R.line([[-canopy, lip, eave], [canopy, lip, eave]], beamWidth, item.foliage[0]);
-    const lights = 35;
+    const lights = 35, rafterBulb = 0.099;
+    const rafterFront = lip + rafterWidth / 2 + rafterBulb;
     for (let i = 0; i <= lights; i++) {
       const u = along(-canopy, canopy, i / lights), f = 1 - Math.abs(u) / canopy;
-      R.glow([u, lip + 0.11, eave + (ridge - eave) * f], 0.099, item.lights[i % item.lights.length]);
+      R.glow([u, rafterFront, eave + (ridge - eave) * f], rafterBulb, item.lights[i % item.lights.length]);
     }
-    // Cada vuelta del cable recorre las cuatro caras de la viga.
+    // El cable rodea las cuatro caras de la viga sin tocar los empalmes de los extremos.
     const rim = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
-    const reach = beamWidth / 2 + 0.038, steps = rim.length * 14;
+    const strandBulb = 0.079, reach = beamWidth / 2 + 0.055, steps = rim.length * 14;
+    const halfSpan = canopy - 1;
     const strand = Array.from({ length: steps + 1 }, (_, i) => {
       const [v, z] = rim[i % rim.length];
-      return [along(-canopy, canopy, i / steps), lip + v * reach, eave + z * reach];
+      return [along(-halfSpan, halfSpan, i / steps), lip + v * reach, eave + z * reach];
     });
     R.line(strand, 0.032, item.foliage[0]);
     for (let i = 1; i < strand.length; i += 2) {
-      R.glow(strand[i], 0.079, item.lights[((i - 1) / 2) % item.lights.length]);
+      R.glow(strand[i], strandBulb, item.lights[((i - 1) / 2) % item.lights.length]);
     }
     star(R, 0, lip + 0.18, ridge - 0.83, 0.93);
   });

@@ -339,6 +339,13 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
     const accessories = COST.costumePieces(carved, look, MATS);
     if (dressed.indices !== carved.indices || dressed.skin !== carved.skin || dressed.positions.length !== carved.positions.length) fail(`pesebre ${role}: la túnica perdió la malla del cuerpo`);
     if (accessories.filter((piece) => piece.bone === "hips").length !== (look.staff ? 1 : 0)) fail(`pesebre ${role}: apareció una túnica separada del cuerpo`);
+    if (look.crown) {
+      const headVertices = Array.from(carved.skin.keys()).filter((i) => carved.skin[i] === B.head);
+      const hairTop = Math.max(...headVertices.map((i) => carved.positions[i * 3 + 1])) - carved.joints[B.head][1];
+      const crowns = accessories.filter((piece) => piece.bone === "head");
+      const crownBase = Math.min(...crowns.flatMap(({ mesh }) => mesh.positions.filter((_, i) => i % 3 === 1)));
+      if (crowns.length !== 2 || crownBase < hairTop || crownBase - hairTop > 0.1) fail(`pesebre ${role}: la corona no se apoya sobre el pelo`);
+    }
     for (const piece of accessories) {
       const M = piece.mesh, n = M.positions.length / 3;
       if (!n || M.indices.length % 3 || M.indices.some((q) => q >= n) || !M.positions.every(Number.isFinite)) fail(`pesebre ${role}: una pieza de ${piece.bone} salió rota`);

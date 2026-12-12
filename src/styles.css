@@ -371,10 +371,15 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .hud-right {
   /* beside the circular minimap dial (r=76 at top-right, 18px margin) */
   --minimap-space: 164px;
+  --hud-right-gap: max(0px, 18px - env(safe-area-inset-right));
+  --hud-top-gap: max(0px, 18px - env(safe-area-inset-top));
   position: absolute;
   top: max(18px, env(safe-area-inset-top));
   right: calc(max(18px, env(safe-area-inset-right)) + var(--minimap-space, 0px));
-  transform: translateX(calc(var(--minimap-space, 0px) * var(--walk-hud-progress, 0)));
+  transform: translate(
+    calc((var(--minimap-space, 0px) + var(--hud-right-gap, 0px)) * var(--walk-hud-progress, 0)),
+    calc(-1 * var(--hud-top-gap, 0px) * var(--walk-hud-progress, 0))
+  );
   display: flex; gap: 8px;
 }
 .hud-btn {

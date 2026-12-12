@@ -674,11 +674,11 @@
       "flare": 0.93
     },
     "crown": {
-      "liftCells": -4.1,
-      "radiusCells": 7.25,
-      "heightCells": 1.85,
-      "tipCells": 2.25,
-      "rimCells": 0.55
+      "radiusCells": 6.4,
+      "depthK": 0.92,
+      "heightCells": 1.65,
+      "tipCells": 1.85,
+      "rimCells": 0.45
     },
     "halo": {
       "liftCells": 3.5,

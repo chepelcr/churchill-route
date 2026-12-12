@@ -66,13 +66,17 @@ function dome(m, { c, r, lat0 = 0, lat1, open = 0, rows = 5, cols = 20, out, inn
 }
 
 /** Un anillo (aro, corona) en el plano horizontal a la altura `y`: de radio `r`, alto `h` y grueso `w`. */
-function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0, cx = 0, cz = 0, depthK = 1 }) {
+function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0, cx = 0, cz = 0, depthK = 1, base = false }) {
   const P = (a, rr, yy) => [cx + depthK * rr * Math.cos(a), yy, cz + rr * Math.sin(a)];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU, b = ((i + 1) / n) * TAU;
     m.quad(P(a, r, y), P(a, r, y + h), P(b, r, y + h), P(b, r, y), color);             // afuera
     m.quad(P(a, r - w, y), P(b, r - w, y), P(b, r - w, y + h), P(a, r - w, y + h), dim(color, 0.8)); // adentro
     m.quad(P(a, r - w, y + h), P(b, r - w, y + h), P(b, r, y + h), P(a, r, y + h), color); // el borde de arriba
+    if (base) {
+      m.tri([cx, y, cz], P(a, r, y), P(b, r, y), dim(color, 0.85));
+      m.tri([cx, y, cz], P(b, r, y), P(a, r, y), dim(color, 0.85));
+    }
   }
   for (let i = 0; i < points; i++) {
     // las puntas de la corona: un triángulo con sus dos caras
@@ -82,18 +86,25 @@ function band(m, { y, r, h, w = 0.6, color, n = 16, points = 0, tipH = 0, cx = 0
   }
 }
 
-/** Asienta la base de la corona donde el modelo tiene frente y costados. */
-function crownSeat(carved, y) {
+/** La base se apoya en la parte superior del pelo y se centra sobre esa zona. */
+function crownSeat(carved) {
+  const { positions, skin } = carved;
+  let top = -Infinity;
+  for (let i = 0; i < skin.length; i++) {
+    if (skin[i] === B.head) top = Math.max(top, positions[i * 3 + 1]);
+  }
   let left = Infinity, right = -Infinity, back = Infinity, front = -Infinity;
-  for (let i = 0; i < carved.skin.length; i++) {
+  for (let i = 0; i < skin.length; i++) {
     const p = i * 3;
-    if (carved.skin[i] !== B.head || Math.abs(carved.positions[p + 1] - y) > 0.75) continue;
-    const x = carved.positions[p], z = carved.positions[p + 2];
+    if (skin[i] !== B.head || positions[p + 1] < top - 2) continue;
+    const x = positions[p], z = positions[p + 2];
     left = Math.min(left, z); right = Math.max(right, z);
     back = Math.min(back, x); front = Math.max(front, x);
   }
-  const r = Math.min(K.crown.radiusCells, (right - left) / 2 + 0.25);
-  return { y, r, cx: (front + back) / 2, cz: (left + right) / 2, depthK: ((front - back) / 2 + 0.12) / r };
+  return {
+    y: top + 0.04, r: K.crown.radiusCells, depthK: K.crown.depthK,
+    cx: (front + back) / 2, cz: (left + right) / 2,
+  };
 }
 
 const robes = new WeakMap();
@@ -203,10 +214,10 @@ export function costumePieces(carved, look, inks) {
   }
   if (look.crown) {
     const C = K.crown;
-    const rim = crownSeat(carved, crown + C.liftCells);
-    piece("head", (m) => band(m, { ...rim, h: C.heightCells, color: gold, points: 6, tipH: C.tipCells }));
+    const rim = crownSeat(carved);
+    piece("head", (m) => band(m, { ...rim, h: C.heightCells, color: gold, points: 6, tipH: C.tipCells, base: true }));
     piece("head", (m) => band(m, {
-      ...rim, y: rim.y - 0.21, r: rim.r + 0.16, h: C.rimCells, w: 0.5, color: rgb(inks.light),
+      ...rim, r: rim.r + 0.12, h: C.rimCells, w: 0.5, color: rgb(inks.light),
     }), true);
   }
   if (look.halo) piece("head", (m) => band(m, { y: crown + K.halo.liftCells, r: K.halo.radiusCells, h: 0.6, w: 1.1, color: rgb(inks.light), n: 20 }));

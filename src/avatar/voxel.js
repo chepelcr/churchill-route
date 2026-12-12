@@ -60,6 +60,9 @@ const GROUPS = [
   { id: "hair", parts: ["hair"], bone: "head", plan: "head", back: true },
   { id: "acc.scarf", parts: ["acc.scarf"], bone: "spine", plan: "torso" },
   { id: "acc.headband", parts: ["acc.headband"], bone: "head", plan: "head" },
+  { id: "acc.bandHat", parts: ["acc.bandHat"], bone: "head", plan: "head" },
+  { id: "acc.santa", parts: ["acc.santa"], bone: "head", plan: "head" },
+  { id: "acc.drum", parts: ["acc.drum"], bone: "spine", plan: "box" },
   { id: "acc.cap", parts: ["acc.cap"], bone: "head", plan: "head" },
   { id: "acc.hat", parts: ["acc.hat"], bone: "head", plan: "brim" },
 ];

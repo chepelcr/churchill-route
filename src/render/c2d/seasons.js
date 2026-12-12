@@ -1,5 +1,5 @@
 // Una receta del catálogo alimenta el mismo aparejo en Canvas y Three.js.
-import { mailbox, pavilion, ride } from "./villa.js";
+import { mailbox, pavilion, ride, workshop, gifts } from "./villa.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { seasonFixtures } from "../../content/seasons.js";
 import { PX_PER_M } from "../../domain/units.js";
@@ -197,6 +197,8 @@ const recipes = {
   "park-speaker": parkSpeaker,
   "christmas-mail": mailbox,
   carousel: ride,
+  "lantern-workshop": workshop,
+  "gift-display": gifts,
 };
 
 export function isSeasonArch(item) {
@@ -220,6 +222,10 @@ export function seasonArchTouchesCrown(item, crown, radius) {
 
 export function drawSeasonFixtures(fixtures) {
   for (const item of fixtures) {
+    if (state.parkWalk?.visit?.ride && isSeasonArch(item)) {
+      const center = state.parkWalk.visit.center;
+      if (center && Math.hypot(item.x - center.x, item.y - center.y) < 17 * PX_PER_M) continue;
+    }
     queueOverLike({ x: item.x, y: item.y, paint() {
       const sink = sink3d();
       if (item.kind === "nativity" && sink?.fixedRig) {

@@ -115,11 +115,12 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   if (trip?.ride && trip.center) {
     // Mirar desde fuera del alero. El eje de la cámara sigue el radio de la montura.
     const a = trip.outward + 0.34;
-    const radius = (reducedMotion ? 12 : 10.5) * ppm;
+    const radius = (trip.center.widthM / 2 + (reducedMotion ? 5.1 : 2.65 + 3.8 * trip.boarding)) * ppm;
     const yaw = reducedMotion ? trip.center.angle - Math.PI / 2 : a;
     return { blend: 1, pose: {
       eye: [trip.center.x + Math.cos(yaw) * radius, trip.center.y + Math.sin(yaw) * radius, trip.base + 2.85],
-      aim: [trip.center.x, trip.center.y, trip.base + 2.95], up: [0, 0, 1], fovDeg: 53, free: 1,
+      aim: [trip.center.x, trip.center.y, trip.base + 2.42 - (reducedMotion ? 0 : 1.4 * trip.boarding)],
+      up: [0, 0, 1], fovDeg: 58, free: 1,
     } };
   }
   if (trip && !trip.ride && trip.outward != null) {
@@ -128,6 +129,14 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
       eye: [actor.x + Math.cos(a) * 3.4 * ppm, actor.y + Math.sin(a) * 3.4 * ppm, height + 2.1],
       aim: [actor.x - Math.cos(trip.outward) * 0.5 * ppm, actor.y - Math.sin(trip.outward) * 0.5 * ppm, height + 1.36],
       up: [0, 0, 1], fovDeg: 47, free: 1,
+    } };
+  }
+  if (walk.photo && !walk.photo.subject) {
+    const pitch = walk.cameraPitch, range = 6 * ppm * Math.cos(pitch);
+    return { blend: 1, pose: {
+      eye: [actor.x, actor.y, height + 1.96],
+      aim: [actor.x + c * range, actor.y + s * range, height + 1.96 - 6 * Math.sin(pitch)],
+      up: [0, 0, 1], fovDeg: Math.max(24, Math.min(80, C.fovDeg / (gameState.walkZoom || 1))), free: 1,
     } };
   }
   const wantM = Math.min(C.maxDistM, Math.max(C.minDistM, C.backM / (tuning.zoom || 1) / (gameState.walkZoom || 1)));

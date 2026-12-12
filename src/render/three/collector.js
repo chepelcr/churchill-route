@@ -237,7 +237,7 @@ export function createCollector(materials, { dropAt = null } = {}) {
         // `baseAt`: el punto cuyo suelo es la base (el pesebre: su tarima se mide desde el centro del conjunto)
         X: o.x / ppm, Z: o.y / ppm, Y: ground(...(o.baseAt || [o.x, o.y])) + (o.baseM || 0), facing: o.facing || 0,
         // `heightM` exacto lo trae quien ya sabe su tamaño (el chofer, del tamaño de su vehículo)
-        heightM: o.heightM ?? ACTORS.person3d.topM * statureK(sink.vehicleReal) * (o.scale || 1), gait: o.gait, seated: o.seated,
+        heightM: o.heightM ?? ACTORS.person3d.topM * statureK(sink.vehicleReal) * (o.scale || 1), gait: o.gait, seated: o.seated, rider: o.rider,
         arms: o.arms, jump: o.jump, ph: o.ph, chair: o.chair, rod: o.rod, roll: o.roll, helmet: o.helmet,
         reach: o.reach, lying: o.lying, dress: o.dress, chairOnly: o.chairOnly,
         towel: o.towel ? { ink: o.towel, y: ground(o.x, o.y) } : null,

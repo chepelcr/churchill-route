@@ -1,8 +1,8 @@
 import { onPromenade } from "./strollers.js";
-import { updateVisit, boardwalkFloor } from "./villa.js";
+import { updateVisit, boardwalkFloor, parade } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
-import { state } from "./state.js";
+import { state, pedestrians } from "./state.js";
 import { input, keys, pad } from "./input.js";
 import { SURFACE } from "./surfaces.js";
 import { activeNativity, seasonSolids } from "../content/seasons.js";
@@ -21,7 +21,7 @@ export const PARK_DESTINATION = "mora";
 const park = W.CENTRO?.places.find((place) => place.id === PARK_DESTINATION);
 const ppm = W.PX_PER_M;
 const margin = 16 * ppm;
-const approach = 3.2 * ppm;
+const approach = 2.6 * ppm;
 //: el ritmo con que se normaliza la cadencia del paso (la animación; las velocidades son de `onFoot`)
 const gaitPace = 2.2 * ppm;
 //: las perillas de bajarse (`simulation.json → onFoot`), en METROS y METROS POR SEGUNDO
@@ -107,7 +107,7 @@ function nearFence(x, y) {
 // siendo la del arte de juego —la bici bloqueaba ±2,9 × ±1,9 m dibujada en ±1,6 × ±0,54—, y el peatón se
 // frenaba contra aire al pasarle por al lado.
 function parkedHalfExtents() {
-  const veh = state.veh, pad = 0.15 * ppm;
+  const veh = state.veh, pad = (inChair() ? 0.87 : 0.68) * ppm;
   if (!veh.realM) return [veh.w * 0.45, veh.h * 0.46];
   const K = FREE_K;
   return [veh.realM[0] * K / 2 * ppm + pad, veh.realM[1] * K / 2 * ppm + pad];
@@ -132,6 +132,7 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
   // el árbol de Navidad (y lo que la temporada ponga sólido): ni el pie ni el cuerpo adentro de la copa
   if (seasonSolids(x, y, bodyPx).length) return false;
   if (keepClearOfVehicle) {
+    if (crowded(x, y, state.parkWalk?.actor)) return false;
     const p = state.p, c = Math.cos(p.a), s = Math.sin(p.a), dx = x - p.x, dy = y - p.y;
     const [hl, hw] = parkedHalfExtents();
     if (Math.abs(dx * c + dy * s) < hl && Math.abs(dy * c - dx * s) < hw) return false;
@@ -203,16 +204,37 @@ function stopVehicle() {
   Object.assign(state.p, { vx: 0, vy: 0, speed: 0, drift: 0 });
 }
 
-export function beginParkWalk() {
-  if (!parkWalkAvailable() || state.paused || state.parkWalk || Math.hypot(state.p.vx || 0, state.p.vy || 0) > stopPx) return false;
+const space = () => (inChair() ? 1.52 : 1.22) * ppm;
+function crowded(x, y, from) {
+  const overlaps = (person, radius) => {
+    const d = (person.x - x) ** 2 + (person.y - y) ** 2;
+    return d < radius ** 2 && (!from || d <= (person.x - from.x) ** 2 + (person.y - from.y) ** 2);
+  };
+  return pedestrians.some(pe => !pe.dead && !pe.swim && overlaps(pe, space()))
+    || (parade.path.length > 1 && overlaps(parade, space() + 0.35 * ppm));
+}
+
+// Se usa la misma escala que paintPlayer3d con la cámara a pie.
+function parkingSpots() {
   const car = state.p, veh = state.veh, driver = veh.driver;
-  const animation = exits[state.vehicleKey];
   const c = Math.cos(car.a), s = Math.sin(car.a);
   const at = (u, v) => ({ x: car.x + u * c - v * s, y: car.y + u * s + v * c });
-  const seat = at((driver?.at?.[0] ?? 0) * veh.w / 2, (driver?.at?.[1] ?? 0) * veh.h / 2);
-  for (const side of [-1, 1]) {
-    const step = at(animation.forward * ppm, side * (veh.h / 2 + 0.85 * ppm));
-    if (!parkFooting(step.x, step.y)) continue;
+  const animation = exits[state.vehicleKey];
+  const hl = veh.realM ? veh.realM[0] * FREE_K * ppm / 2 : veh.w / 2;
+  const hw = veh.realM ? veh.realM[1] * FREE_K * ppm / 2 : veh.h / 2;
+  const seat = at((driver?.at?.[0] ?? 0) * hl, (driver?.at?.[1] ?? 0) * hw);
+  const steps = [-1, 1].map(side => ({
+    side, facing: car.a + side * Math.PI / 2,
+    step: at(animation.forward * ppm, side * (hw + (inChair() ? 1.35 : 1.02) * ppm)),
+  }));
+  return { seat, animation, steps };
+}
+
+export function beginParkWalk() {
+  if (!parkWalkAvailable() || state.paused || state.parkWalk || Math.hypot(state.p.vx || 0, state.p.vy || 0) > stopPx) return false;
+  const car = state.p, { seat, animation, steps } = parkingSpots();
+  for (const { side, step } of steps) {
+    if (!parkFooting(step.x, step.y, true)) continue;
     stopVehicle();
     state.storyTip = null;
     state.parkWalk = {
@@ -226,14 +248,29 @@ export function beginParkWalk() {
   return false;
 }
 
-export function parkWalkNearVehicle() {
+function boardingSide() {
   const walk = state.parkWalk;
-  return !!walk && Math.hypot(walk.actor.x - walk.step.x, walk.actor.y - walk.step.y) <= approach;
+  if (walk?.phase !== "walking" || walk.visit || walk.photo || walk.library) return null;
+  const { actor } = walk, car = state.p;
+  const lateral = (actor.y - car.y) * Math.cos(car.a) - (actor.x - car.x) * Math.sin(car.a);
+  const candidate = parkingSpots().steps.find(p => p.side * lateral > 0);
+  if (!candidate) return null;
+  const { step } = candidate;
+  const d = Math.hypot(step.x - actor.x, step.y - actor.y);
+  if (d > approach) return null;
+  // No atravesar una esquina del vehículo, un poste o a una persona para alcanzar la puerta.
+  const count = Math.max(1, Math.ceil(d / (0.2 * ppm)));
+  for (let i = 1; i <= count; i++) {
+    if (!parkFooting(mix(actor.x, step.x, i / count), mix(actor.y, step.y, i / count), true)) return null;
+  }
+  return candidate;
 }
+export function parkWalkNearVehicle() { return !!boardingSide(); }
 
 export function returnToParkVehicle() {
-  const walk = state.parkWalk;
-  if (walk?.visit || state.paused || walk?.phase !== "walking" || !parkWalkNearVehicle()) return false;
+  const walk = state.parkWalk, door = boardingSide();
+  if (state.paused || !door) return false;
+  Object.assign(walk, door);
   walk.phase = "boarding";
   walk.start = { ...walk.actor };
   walk.progress = 1;
@@ -290,22 +327,33 @@ function freeStep(actor, sx, sy) {
 
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
+  const before = [actor.x, actor.y];
   if (updateVisit(walk, dt)) {
-    if (walk.gaitState) advanceGait(walk.gaitState, 0, dt, walkerHipM());
+    const distance = walk.visit?.rider?.seated > 0.3 ? 0 : Math.hypot(actor.x - before[0], actor.y - before[1]) / ppm;
+    if (walk.gaitState) advanceGait(walk.gaitState, distance, dt, walkerHipM());
     return actor;
   }
   const fromX = actor.x, fromY = actor.y;
   if (walk.phase !== "walking") {
     const exiting = walk.phase === "leaving";
     walk.progress = clamp(walk.progress + dt / walk.animation.time * (exiting ? 1 : -1), 0, 1);
-    const u = walk.progress, move = smooth(clamp((u - 0.21) / 0.79, 0, 1));
-    const foot = exiting ? walk.step : walk.start;
-    actor.x = mix(walk.seat.x, foot.x, move);
-    actor.y = mix(walk.seat.y, foot.y, move);
-    const stepAngle = smooth(clamp(u / 0.46, 0, 1)) * (1 - smooth(clamp((u - 0.72) / 0.28, 0, 1)));
+    const u = walk.progress, move = smooth(clamp((u - 0.19) / 0.49, 0, 1));
+    const step = smooth(clamp((u - 0.68) / 0.32, 0, 1));
+    const door = walk.step, foot = exiting ? door : walk.start;
+    const twoWheels = state.vehicleKey === "scooter" || state.vehicleKey === "bici";
+    const swing = twoWheels && !inChair() ? Math.sin(move * Math.PI) : 0;
+    for (const k of ["x", "y"]) actor[k] = mix(mix(walk.seat[k], door[k], move), foot[k], step);
+    const stepAngle = twoWheels ? smooth(move) : smooth(clamp(u / 0.46, 0, 1));
     actor.ang = state.p.a + turn(state.p.a, walk.facing) * stepAngle;
-    // en silla de ruedas no hay brinco: pasa sentada del asiento a su silla, bajando parejo
-    walk.footHeightM = (state.veh.driver?.seatM || 0) * 0.85 * (1 - move) + (inChair() ? 0 : Math.sin(move * Math.PI) * walk.animation.lift);
+    if (!exiting) actor.ang += turn(actor.ang, foot.ang) * step;
+    const seatZ = (state.veh.driver?.seatM || 0) * FREE_K;
+    const seated = 1 - smooth(clamp((u - 0.2) / 0.35, 0, 1));
+    walk.transfer = !inChair() && u < 0.68 && !state.veh.driver?.standing ? {
+      seated, swing, side: -walk.side, boat: !twoWheels,
+      reach: twoWheels && move < 0.55 ? { R: [0.59, 0.8, 0.32], L: [0.59, 0.8, -0.32] } : null,
+    } : null;
+    walk.footHeightM = Math.max(0, seatZ - (inChair() ? 0 : 0.41)) * (1 - move)
+      + (inChair() ? 0 : Math.sin(move * Math.PI) * walk.animation.lift);
     walk.stride = Math.sin(move * Math.PI) * walk.animation.swing;
     walk.gait = Math.sin(move * Math.PI * 2);
     if (exiting && u >= 1) {
@@ -321,6 +369,12 @@ export function updateParkWalk(dt) {
     walk.cameraFacing += turn(walk.cameraFacing, walk.lookYaw) * cameraResponse;
     walk.cameraPitch = mix(walk.cameraPitch, walk.lookPitch, cameraResponse);
 
+    if (walk.photo || walk.library) {
+      walk.vx = walk.vy = walk.stride = 0;
+      walk.running = false;
+      advanceGait(walk.gaitState, 0, dt, walkerHipM());
+      return actor;
+    }
     // EL CONTROL PIDE UNA VELOCIDAD. La perilla adentro del aro va de paso a trote; pasado el borde, se corre
     // (`STICK_MAX`): es el turbo de manejar con el dedo lejos. Teclado y control trotan, Shift o el gatillo
     // corren y C camina.

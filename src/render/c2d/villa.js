@@ -1,4 +1,5 @@
-import { DEFAULT_AVATAR, normalizeAvatar } from "../../avatar/index.js";
+import { band, dressForVilla, handItems } from "../../avatar/holiday.js";
+import { DEFAULT_AVATAR } from "../../avatar/index.js";
 import { state } from "../../game/state.js";
 import { parade, paths, ridePhase, deckHeight } from "../../game/villa.js";
 import { PX_PER_M } from "../../domain/units.js";
@@ -72,42 +73,180 @@ export function mailbox(R, item) {
   });
 }
 
-const profile = normalizeAvatar({ ...DEFAULT_AVATAR, top: { id: "jacket", color: red },
-  bottom: { id: "jeans", color: V.navy }, accessories: [{ id: "cap", color: red }] });
+const profile = dressForVilla(DEFAULT_AVATAR, band, true);
+function playDrum(R, beat) {
+  const reach = {}, sticks = [];
+  for (const side of [-1, 1]) {
+    const phase = (beat + (side > 0 ? 0 : 1)) * Math.PI;
+    const raise = Math.pow(Math.abs(Math.sin(phase / 2)), 0.82);
+    const hand = [0.32, side * 0.32, 1.37 + 0.18 * raise];
+    reach[side > 0 ? "R" : "L"] = [hand[0], hand[2], hand[1]];
+    sticks.push([hand, [0.65 - 0.15 * raise, side * 0.105, 1.29 + 0.55 * raise]]);
+  }
+  R.at(1.35, () => {
+    for (const side of [-1, 1]) R.line([[0, side * 0.22, 1.66], [0.38, side * 0.23, 1.16]], 0.065, gold);
+    const ring = h => R.circle([0.59, 0, h], [1, 0, 0], [0, 1, 0], 0.32, 16);
+    const low = ring(0.9), high = ring(1.27);
+    for (let i = 0; i < 16; i++) {
+      const j = (i + 1) % 16;
+      R.poly([low[i], low[j], high[j], high[i]], i % 2 ? red : V.drum);
+      R.line([i % 2 ? low[i] : high[i], i % 2 ? high[j] : low[j]], 0.019, cream);
+    }
+    R.poly(high, cream);
+    for (const r of [low, high]) R.line([...r, r[0]], 0.046, gold);
+    for (const stick of sticks) {
+      R.line(stick, 0.036, V.stick);
+      R.dot(stick[1], 0.039, cream);
+    }
+  });
+  return reach;
+}
+
+export function walkEquipment(walk) {
+  const gear = handItems(state.progress?.holiday, walk);
+  const { light } = gear;
+  if (!gear.drum && !gear.cane && !light) return;
+  const { x, y, ang } = walk.actor;
+  const R = makeRig(ctx, x, y, ang, PX_PER_M, state.cam, "cam", MATERIALS.seasons.shade, 2.8);
+  const z = walk.footHeightM || 0;
+  const up = ([x, y, h]) => [x, y, h + z];
+  const rig = { ...R, line: (p, ...args) => R.line(p.map(up), ...args),
+    poly: (p, color) => R.poly(p.map(up), color), dot: (p, ...args) => R.dot(up(p), ...args) };
+  let reach;
+  if (gear.drum) reach = playDrum(rig, parade.path.length ? parade.beat : (state.villaClock || performance.now() / 1000) * 2);
+  else if (gear.cane) {
+    const { phase, speed } = walk.gaitState;
+    const running = speed > 2.9, k = Math.min(1, speed);
+    const swing = Math.max(0, -Math.sin(phase * Math.PI * 2)) * k;
+    const end = 0.16 + 0.38 * Math.cos(phase * Math.PI * 2) * k;
+    const base = running ? 0.32 + swing * 0.18 : swing * 0.23;
+    const point = u => [end * (1 - u) + 0.24 * u, 0.46, base + u * 1.12];
+    reach = { R: [0.24, base + 1.11, 0.46] };
+    R.at(1, () => {
+      for (let i = 0; i < 14; i++) rig.line([point(i / 14), point((i + 1) / 14)], 0.072, i % 2 ? cream : red);
+      const hook = i => [0.36 - 0.12 * Math.cos(i * Math.PI / 8), 0.46, base + 1.12 + 0.12 * Math.sin(i * Math.PI / 8)];
+      for (let i = 0; i < 8; i++) rig.line([hook(i), hook(i + 1)], 0.075, i % 2 ? cream : red);
+    });
+  }
+  if (light && !gear.drum) {
+    const x = 0.33 + 0.09 * Math.sin(walk.gaitState.phase * Math.PI * 2);
+    reach ??= {};
+    reach.L = [x, 1.15, -0.55];
+    R.at(1.1, () => lantern(R, light, x, -0.55, z + 1.15));
+  }
+  R.flush();
+  return reach;
+}
+
 export function drawDrummer(view) {
   const { x, y, angle, beat } = parade;
   if (!parade.path.length || x < view.x0 - 35 || x > view.x1 + 35 || y < view.y0 - 35 || y > view.y1 + 35) return;
   queueOverLike({ x, y, paint() {
     const R = makeRig(ctx, x, y, angle, PX_PER_M, state.cam, "cam", MATERIALS.seasons.shade, 2.6);
-    const reach = {}, sticks = [];
-    for (const side of [-1, 1]) {
-      const phase = (beat + (side > 0 ? 0 : 1)) * Math.PI;
-      const raise = Math.pow(Math.abs(Math.sin(phase / 2)), 0.82);
-      const hand = [0.32, side * 0.32, 1.37 + 0.18 * raise];
-      reach[side > 0 ? "R" : "L"] = [hand[0], hand[2], hand[1]];
-      sticks.push([hand, [0.65 - 0.15 * raise, side * 0.105, 1.29 + 0.55 * raise]]);
-    }
+    const reach = playDrum(R, beat);
     const person = { x, y, facing: angle, heightM: 2.35, reach };
     const sink = sink3d();
     if (sink) sink.avatar?.(parade, profile, person);
     else paintAvatarSprite(ctx, profile, { ...person, floorZ: 0, ppm: PX_PER_M, moving: true, ph: state.villaClock * 6,
       force: true, lean: h => { const p = R.P(0, 0, h); return [p[0] - x, p[1] - y]; } });
-    R.at(1.35, () => {
-      for (const side of [-1, 1]) R.line([[0, side * 0.22, 1.66], [0.38, side * 0.23, 1.16]], 0.065, gold);
-      const ring = h => R.circle([0.59, 0, h], [1, 0, 0], [0, 1, 0], 0.32, 16);
-      const low = ring(0.9), high = ring(1.27);
-      for (let i = 0; i < 16; i++) {
-        const j = (i + 1) % 16;
-        R.poly([low[i], low[j], high[j], high[i]], i % 2 ? red : V.drum);
-        R.line([i % 2 ? low[i] : high[i], i % 2 ? high[j] : low[j]], 0.019, cream);
-      }
-      R.poly(high, cream);
-      for (const r of [low, high]) R.line([...r, r[0]], 0.046, gold);
-      for (const stick of sticks) {
-        R.line(stick, 0.036, V.stick);
-        R.dot(stick[1], 0.039, cream);
-      }
-    });
     R.flush();
   } });
+}
+
+// Linterna de papel, nervaduras y recortes sobre las caras opuestas.
+function lantern(R, light, x, y, z, size = 1) {
+  const { shape, trim, color, motif } = light;
+  const n = shape === "box" ? 4 : shape === "round" ? 12 : 6;
+  const sway = 0.075 * Math.sin((state.villaClock || 0) * 2.1);
+  const p = (u, v, h) => [x + size * (u + h * sway), y + size * v, z + size * h];
+  const ring = (h, r) => Array.from({ length: n }, (_, i) => {
+    const a = (i + 0.5) * Math.PI * 2 / n;
+    return p(r * Math.cos(a), r * Math.sin(a), h);
+  });
+  const rows = shape === "round" ? [[-0.14, 0.12], [-0.25, 0.21], [-0.39, 0.24], [-0.53, 0.21], [-0.64, 0.12]]
+    : [[-0.14, 0.21], [-0.64, 0.21]];
+  R.line([p(-0.12, 0, -0.14), p(0, 0, 0), p(0.12, 0, -0.14)], 0.027 * size, trim);
+  let prev;
+  for (const [h, r] of rows) {
+    const pts = ring(h, r);
+    if (prev) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      R.poly([prev[i], prev[j], pts[j], pts[i]], color);
+      R.line([prev[i], pts[i]], 0.012 * size, trim);
+    }
+    if (!prev || h === -0.64) {
+      R.poly(pts, V.light);
+      R.line([...pts, pts[0]], 0.043 * size, trim);
+    }
+    prev = pts;
+  }
+  for (const side of [-1, 1]) {
+    const depth = (shape === "round" ? 0.24 : 0.21) * Math.cos(Math.PI / n) + 0.009;
+    const face = (v, h) => p(side * depth, v, h - 0.39);
+    if (motif === "heart") R.poly([[0,0.05],[0.055,0.1],[0.11,0.05],[0.1,0],[0,-0.12],[-0.1,0],[-0.11,0.05],[-0.055,0.1]].map(q => face(...q)), trim);
+    else {
+      const count = motif === "snow" ? 6 : 5;
+      for (let i = 0; i < count; i++) {
+        const a = i * Math.PI * 2 / count;
+        const tip = face(0.14 * Math.sin(a), 0.14 * Math.cos(a));
+        if (motif === "snow") R.line([face(0, 0), tip], 0.025 * size, trim);
+        else R.poly([face(0.055 * Math.cos(a), -0.055 * Math.sin(a)), tip, face(-0.055 * Math.cos(a), 0.055 * Math.sin(a))], trim);
+      }
+    }
+  }
+  R.line([p(0, 0, -0.64), p(0, 0, -0.79)], 0.043 * size, trim);
+  R.glow(p(0, 0, -0.67), 0.076 * size, V.light);
+}
+
+export function vehicleLantern(R, length, width, height) {
+  const { light } = handItems(state.progress?.holiday);
+  if (!light || !Number.isFinite(height)) return;
+  const key = state.vehicleKey;
+  const two = key === "bici" || key === "scooter";
+  const roof = key === "cart" || key === "tuktuk";
+  if (!two && !roof && key !== "pickup" && key !== "turbo") return;
+  const x = -length * (roof ? 0.55 : 0.82), y = two ? 0 : width * 0.64;
+  const base = height * (roof ? 0.94 : two ? 0.43 : 0.56);
+  const top = roof ? height + 0.84 : height + 0.68;
+  R.at(top, () => {
+    R.line([[x,y,base],[x,y,top],[x-0.42,y,top]], 0.052, gold);
+    R.ball([x, y, top], 0.073, red);
+    lantern(R, light, x - 0.42, y, top);
+  });
+}
+
+export function workshop(R, item) {
+  deck(R, item);
+  R.at(1.9, () => {
+    R.box(0, 0, 0, 1.01, 2.9, 1.03, pine);
+    R.box(0, 0, 1.01, 1.14, 3.18, 1.18, V.planks);
+    for (const x of [-1.39, 1.39]) {
+      R.box(x, 0, 0.9, 3.13, 0.14, 0.14, V.wood);
+      for (let i = 0; i < 7; i++) R.box(x, 0, 1.2 + 0.26 * i, 1.32 + 0.26 * i, 0.16, 0.16, gold);
+    }
+    for (let i = 0; i < 10; i++) {
+      const x = i * 0.34 - 1.7;
+      R.poly([[x,-0.85,3.35],[x+0.34,-0.85,3.35],[x+0.34,0.85,2.98],[x,0.85,2.98]], i % 2 ? red : cream);
+      R.box(x + 0.17, 0.85, 2.78, 3, 0.34, 0.05, i % 2 ? red : cream);
+      R.glow([x + 0.17, 0.91, 2.78], 0.05, V.light);
+    }
+    R.line([[-1.46,0,2.73],[1.46,0,2.73]], 0.075, gold);
+    ["round","box","hex"].forEach((shape, i) => lantern(R, {
+      shape, color: [red,V.navy,V.teal][i], trim: gold, motif: ["heart","snow","star"][i],
+    }, (i - 1) * 0.86, 0, 2.73, 1.35));
+  });
+}
+
+export function gifts(R) {
+  R.at(1.1, () => {
+    for (const [x, y, size, color, ribbon] of [[0, -0.4, 1.34, red, gold], [-0.95, 0.39, 0.95, V.teal, cream], [0.82, 0.61, 0.76, gold, red]]) {
+      R.box(x, y, 0, size, size, size, color);
+      R.box(x, y, size * 0.83, size, size + 0.07, size + 0.07, color);
+      for (const side of [-1, 1]) {
+        R.box(x, y, 0, size + 0.016, side > 0 ? 0.15 : size + 0.08, side > 0 ? size + 0.08 : 0.15, ribbon);
+        R.line([[x,y,size],[x + side * 0.33,y,size + 0.23],[x + side * 0.35,y,size + 0.04],[x,y,size]], 0.09, ribbon);
+      }
+      R.glow([x, y, size + 0.13], 0.078, V.light);
+    }
+  });
 }

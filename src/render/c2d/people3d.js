@@ -1,3 +1,4 @@
+import { dressForVilla } from "../../avatar/holiday.js";
 // LA GENTE EN 3D — el mismo lenguaje que el DJ de la feria: piernas, torso con la camisa de SU
 // color, cabeza y pelo, levantados con la perspectiva de la casa y con su sombra al sol.
 //
@@ -275,7 +276,8 @@ export function paintPersonTop(pe, avatar, o = {}) {
  */
 export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
   // EL CHOFER ERES VOS: la camisa, el pantalón, la piel, el pelo y los zapatos de tu personaje (`state.player`)
-  const me = state.player?.avatar, A = me ? avatarInks(me) : null;
+  const gear = state.progress?.holiday?.gear;
+  const me = dressForVilla(state.player?.avatar, d.helmet && gear?.hat ? { ...gear, hat: null } : gear, true), A = me ? avatarInks(me) : null;
   if (A) D = { ...D, shirt: A.body, pants: A.pants, skin: A.skin, hair: A.hair, shoe: A.shoe };
   const k = d.scale || 1, u = d.at[0] * hwM, v = d.at[1] * hhM, z0 = d.seatM;
   const [td, tw, th] = D.torsoM.map((x) => x * k), hr = D.headM * k;

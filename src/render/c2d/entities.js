@@ -1,3 +1,5 @@
+import { dressForVilla } from "../../avatar/holiday.js";
+import { walkEquipment, vehicleLantern } from "./villa.js";
 // Moving things + the player: peds, swimmers, traffic, trains, gulls, boats,
 // vendors, animals, the delivery target, arcade coins and the vehicle sprite.
 import { state } from "../../game/state.js";
@@ -343,6 +345,7 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   const roll = bank ? bank.roll : 0, steer = bank && bank.steer ? { ang: bank.steer, at: bank.steerAt } : null;
   const build = (R) => {
     if (body && veh.body3d) rigBoxes(R, veh.body3d, hwM, hhM, ink, zk, steer);
+    if (body && (!state.parkWalk || state.parkWalk.progress < 0.5)) vehicleLantern(R, hwM, hhM, veh.heightM * zk);
     if (rider && driver) paintRider(R, driver, VEHICLE_REG.driver3d, ink, hwM, hhM, steer);
     if (parkedHelmet && driver?.helmet) {
       const { side, progress } = parkedHelmet;
@@ -789,10 +792,12 @@ function drawPlayer(p, veh) {
 export function drawParkWalk(walk, p, veh) {
   const seated = walk.progress < 0.12;
   paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
-  if (seated) return;
+  if (seated || (walk.photo && !walk.photo.subject)) return;
   // EL CAMINANTE ES TU PERSONAJE (`three/avatars.js`), con el paso que la simulación avanzó por distancia. Si su
   // modelo todavía se está tallando, ese cuadro sale la figura de siempre
-  const SK = sink3d(), avatar = state.player?.avatar, chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
+  const gear = state.progress?.holiday?.gear;
+  const playing = walkEquipment(walk);
+  const SK = sink3d(), avatar = dressForVilla(state.player?.avatar, gear, true), chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
   // EN SILLA DE RUEDAS NO SE PONE DE PIE: mientras se baja (o se sube), la silla la espera vacía junto al vehículo y
   // la persona pasa sentada del asiento a ella; al llegar, la silla va con ella
   const transfer = chair && walk.phase !== "walking";
@@ -802,8 +807,8 @@ export function drawParkWalk(walk, p, veh) {
   }
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
     x: walk.actor.x, y: walk.actor.y, facing: walk.actor.ang, baseM: walk.footHeightM, gait: walk.gaitState,
-    seated: !!chair || !!walk.visit?.ride, chair: transfer ? null : chair,
-    reach: walk.visit?.reach,
+    seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
+    reach: walk.visit?.reach ? { ...playing, ...walk.visit.reach } : walk.transfer?.reach || playing,
   })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d(walk.actor, {

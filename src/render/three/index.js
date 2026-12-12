@@ -1,3 +1,4 @@
+import { capturePhoto } from "../../game/photos.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import {
   Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MeshBasicMaterial,
@@ -258,6 +259,7 @@ export function setupPerspective(canvas) {
       surfacePoint(state.p.x, state.p.y, (state.zM ?? 0) + groundDetail.dropAt(state.p.x, state.p.y)));
     layer.style.visibility = "visible";
     renderer.render(scene, camera);
+    capturePhoto(state.parkWalk?.photo, renderer.domElement);
     return true;
   }
 

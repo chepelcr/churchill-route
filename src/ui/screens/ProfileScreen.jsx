@@ -1,3 +1,6 @@
+import HolidayLibrary from "../HolidayLibrary.jsx";
+import { dressForVilla } from "../../avatar/holiday.js";
+import { economy } from "../../game/economy.js";
 import React, { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
@@ -28,6 +31,7 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
   const [editing, setEditing] = useState(firstTime);
   const [draft, setDraft] = useState(player.name || "");
   const [draftAge, setDraftAge] = useState(String(player.age ?? ""));
+  const [library, setLibrary] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -142,8 +146,8 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
         onPointerDown={(e) => { pointer.current = e.pointerType || "mouse"; }} onClick={onAvatar}
         aria-label={t("profile.editAvatar")}>
         {view3d
-          ? <div className="avatar-stage"><Avatar3D profile={player.avatar} walking={false} direction={direction} label={t("profile.editAvatar")} /></div>
-          : <AvatarStage profile={player.avatar} direction={direction} maxScale={7} />}
+          ? <div className="avatar-stage"><Avatar3D profile={dressForVilla(player.avatar, economy.holiday.gear)} walking={false} direction={direction} label={t("profile.editAvatar")} /></div>
+          : <AvatarStage profile={dressForVilla(player.avatar, economy.holiday.gear)} direction={direction} maxScale={7} />}
         <span className="edit-badge" aria-hidden="true"><Icon name="edit" size={15} /> {t("profile.edit")}</span>
       </button>
     ),
@@ -188,12 +192,14 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
           <div className="profile-side">{slot("avatar")}</div>
           <div className="profile-main">
             {slot("main")}
+            {!firstTime && !editing && <button className="btn secondary" onClick={() => setLibrary(true)}>{t("holiday.library")}</button>}
             {saveError && <p className="profile-note warn" role="alert">{t(saveError)}</p>}
             {saving && <p className="profile-note" role="status">{t("profile.account.wait")}</p>}
             <div className="btn-row">{slot("actions")}</div>
           </div>
         </div>
       </div>
+      {library && <HolidayLibrary onClose={() => setLibrary(false)} />}
       {showAccount && <ProfileAccount session={session} guest={guest} onClose={() => setShowAccount(false)} />}
     </div>
   );

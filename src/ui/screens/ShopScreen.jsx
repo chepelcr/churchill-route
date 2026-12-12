@@ -1,4 +1,7 @@
+import HolidayLibrary from "../HolidayLibrary.jsx";
 import React, { useState, useEffect } from "react";
+import { products } from "../../avatar/holiday.js";
+import { villa } from "../../content/seasons.js";
 import { Game } from "../../game/index.js";
 import { VEHICLES, vehicleMedium } from "../../game/vehicles.js";
 import { economy, VEHICLE_PRICES, UPGRADES, BOOSTS, COLORS, COIN_PACKS } from "../../game/economy.js";
@@ -86,6 +89,7 @@ export default function ShopScreen({ onBack, deepLink }) {
     const k = deepLink?.veh || Game.state.vehicleKey;
     return economy.ownsVehicle(k) ? k : "scooter";
   });
+  const [library, setLibrary] = useState(false);
   const [pending, setPending] = useState(null);        // { label, price, fn } confirm gate
   const [, bump] = useState(0);
   useEffect(() => economy.onChange(() => bump((n) => n + 1)), []);
@@ -102,7 +106,10 @@ export default function ShopScreen({ onBack, deepLink }) {
   const ownedVehs = vehKeys.filter((k) => economy.ownsVehicle(k));
   const equippedCol = economy.equippedColor(colorVeh);
   const tabs = SHOP_TABS.filter((item) => item.enabled !== false);
-  const authoredItems = SHOP_ITEMS.filter((item) => (
+  if (villa()) tabs.unshift({ id: "holiday", label: t("holiday.tab") });
+  const authoredItems = tab === "holiday" ? Object.keys(products).map(id => ({
+    id, name: t("holiday." + id), description: t("holiday.info." + id), price: economy.holidayPrice(id),
+  })) : SHOP_ITEMS.filter((item) => (
     item.tab === tab && !["vehicle", "boost", "upgrade", "color", "coin-pack"].includes(item.kind)
   ));
 
@@ -194,16 +201,16 @@ export default function ShopScreen({ onBack, deepLink }) {
             title={t("shop.stock")}
             onClick={() => { economy.equipColor(colorVeh, null); sfx.play("menu_move"); }}>↺</button>
           {COLORS.map((c) => {
-            const owned = economy.ownsColor(c.id);
+            const owned = economy.ownsColor(colorVeh, c.id), cost = economy.paintPrice(c.id);
             const eq = equippedCol?.id === c.id;
             return (
               <button key={c.id} className={"swatch" + (eq ? " equipped" : "") + (owned ? "" : " locked")}
-                style={{ background: c.hex }} title={`${c.name}${owned ? "" : ` · ${c.price}`}`}
+                style={{ background: c.hex }} title={`${c.name}${owned ? "" : ` · ${cost}`}`}
                 onClick={() => {
                   if (owned) { economy.equipColor(colorVeh, c.id); sfx.play("menu_move"); }
-                  else askBuy(c.name, c.price, () => economy.buyColor(c.id) && economy.equipColor(colorVeh, c.id));
+                  else askBuy(c.name, cost, () => economy.buyColor(colorVeh, c.id) && economy.equipColor(colorVeh, c.id));
                 }}>
-                {!owned && <span className="swatch-price"><CoinIcon size={11} />{c.price}</span>}
+                {!owned && <span className="swatch-price"><CoinIcon size={11} />{cost}</span>}
                 {eq && "✓"}
               </button>
             );
@@ -232,8 +239,9 @@ export default function ShopScreen({ onBack, deepLink }) {
     ),
     authored: () => (
       <div className="shop-rows">
+        {tab === "holiday" && <button className="btn secondary" onClick={() => setLibrary(true)}>{t("holiday.workshop")}</button>}
         {authoredItems.map((item) => {
-          const owned = economy.ownsItem(item.id);
+          const owned = tab === "holiday" ? economy.hasHoliday(item.id) : economy.ownsItem(item.id);
           return (
             <div key={item.id} className="shop-row">
               <span className="shop-ico"><Icon name={item.config?.icon || "cube"} size={26} /></span>
@@ -244,7 +252,7 @@ export default function ShopScreen({ onBack, deepLink }) {
               </div>
               {owned ? <span className="shop-state ok">{t("shop.owned")}</span> : (
                 <button className="btn gold" disabled={!economy.canAfford(item.price)}
-                  onClick={() => askBuy(item.name, item.price, () => economy.buyItem(item))}>
+                  onClick={() => askBuy(item.name, item.price, () => tab === "holiday" ? economy.buyHoliday(item.id) : economy.buyItem(item))}>
                   {t("shop.buy")} · {price(item.price)}
                 </button>
               )}
@@ -296,6 +304,7 @@ export default function ShopScreen({ onBack, deepLink }) {
 
       <div className="page-body">{slot("main")}</div>
 
+      {library && <HolidayLibrary onClose={() => setLibrary(false)} workshop />}
       {slot("modal")}
     </div>
   );

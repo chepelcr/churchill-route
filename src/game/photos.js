@@ -1,0 +1,34 @@
+// Las fotos viven aparte del progreso para no llenar localStorage ni serializarlas al ganar monedas.
+function album(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("churchill-park", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("photos", { keyPath: "date" });
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      try {
+        const tx = db.transaction("photos", mode);
+        const request = action(tx.objectStore("photos"));
+        tx.oncomplete = () => resolve(request.result);
+        tx.onabort = () => reject(tx.error);
+      } catch (error) { reject(error); }
+      finally { db.close(); }
+    };
+  });
+}
+export const listPhotos = () => album("readonly", store => store.getAll());
+export const removePhoto = date => album("readwrite", store => store.delete(date));
+
+// Consumir la solicitud dentro del cuadro, antes de que WebGL descarte el buffer.
+export function capturePhoto(photo, canvas) {
+  if (!photo?.pending) return;
+  photo.pending = false;
+  const fail = () => { photo.status = "failed"; };
+  try {
+    canvas.toBlob(blob => {
+      if (!blob) return fail();
+      album("readwrite", store => store.add({ date: Date.now(), blob }))
+        .then(() => { photo.status = "saved"; }, fail);
+    }, "image/jpeg", 0.94);
+  } catch { fail(); }
+}

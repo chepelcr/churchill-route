@@ -1,3 +1,4 @@
+import HolidayLibrary from "./HolidayLibrary.jsx";
 import { nearby, visit, wishes, price } from "../game/villa.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect } from "react";
@@ -74,6 +75,7 @@ export default function ParkWalkControls() {
   };
   const near = Game.parkWalkNearVehicle();
   const station = nearby(s.parkWalk), trip = s.parkWalk?.visit;
+  const walk = s.parkWalk, photo = walk?.photo;
   const activeAction = !trip && !station && (!s.parkWalk || walking && near);
   return <div className="park-walk-controls">
     {walking && <>
@@ -81,7 +83,20 @@ export default function ParkWalkControls() {
         onPointerDown={downLook} onPointerMove={moveLook}
         onPointerUp={endLook} onPointerCancel={endLook} onLostPointerCapture={endLook}
         onWheel={(e) => Game.zoomParkWalk(Math.exp(-e.deltaY * 0.0015))} />
-      <div className="park-stick" role="group" aria-label={t("park.joystick")}
+      {!trip && !walk.library && <div className="villa-camera">
+        {photo ? <>
+          <button type="button" className="btn secondary" onClick={() => { delete walk.photo; walk.cam = null; }}>{t("settings.back")}</button>
+          <button type="button" className="btn secondary" aria-pressed={photo.subject}
+            onClick={() => { photo.subject = !photo.subject; walk.cam = null; }}>{t(photo.subject ? "holiday.hide" : "holiday.show")}</button>
+          <button type="button" className="btn gold" disabled={photo.status === "saving"}
+            onClick={() => { photo.pending = true; photo.status = "saving"; }}>{t("holiday.take")}</button>
+          {photo.status && <span role="status">{t("holiday." + photo.status)}</span>}
+        </> : <button type="button" className="btn secondary" onClick={() => {
+          Game.setParkWalkStick(0, 0); walk.photo = { subject: false }; walk.lookPitch = 0;
+        }}>{t("holiday.camera")}</button>}
+      </div>}
+      {walk.library && <HolidayLibrary workshop onClose={() => { walk.library = false; }} />}
+      {!photo && !walk.library && <div className="park-stick" role="group" aria-label={t("park.joystick")}
         onPointerDown={(e) => {
           if (joystick.current != null) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -89,13 +104,15 @@ export default function ParkWalkControls() {
           moveStick(e);
         }} onPointerMove={moveStick} onPointerUp={endStick} onPointerCancel={endStick} onLostPointerCapture={endStick}>
         <span ref={knob} />
-      </div>
+      </div>}
     </>}
-    <div className="park-walk-prompt" data-walking={walking || undefined}>
+    {!photo && !walk?.library && <div className="park-walk-prompt" data-walking={walking || undefined}>
       {activeAction && <button className="btn primary park-action" type="button" disabled={s.parkWalkLoading}
         onClick={() => void Game.toggleParkWalk()}>
         {t(walking ? "park.board" : "park.walk")}<kbd>E</kbd>
       </button>}
+      {station?.kind === "lantern-workshop" && <button className="btn primary park-action" type="button"
+        onClick={() => { Game.setParkWalkStick(0, 0); walk.library = true; }}>{t("holiday.workshop")}</button>}
       {station?.kind === "christmas-mail" && <>
         <span>{t("villa.wish")}</span>
         {wishes.map(w => <button type="button" className="btn primary park-action" key={w}
@@ -114,6 +131,6 @@ export default function ParkWalkControls() {
         {!near && <span>{t("park.return")}</span>}
         <span className="park-walk-help" aria-hidden="true">{t("park.keys")}</span>
       </>}
-    </div>
+    </div>}
   </div>;
 }

@@ -51,7 +51,7 @@ export default function VehiclePicker({ onGo, onShop, onBack, storyMode = false,
   // Equip an owned paint inline; unowned colours deep-link to the Shop's
   // colors tab WITH this car selected (so the buy equips to the right ride).
   const pickColor = (id) => {
-    if (!id || economy.ownsColor(id)) { economy.equipColor(veh, id); sfx.play("menu_move"); }
+    if (!id || economy.ownsColor(veh, id)) { economy.equipColor(veh, id); sfx.play("menu_move"); }
     else { sfx.play("menu_denied"); onShop({ tab: "colors", veh }); }
   };
   // Buy a boost without leaving the picker. The economy owns the transaction —
@@ -103,7 +103,7 @@ export default function VehiclePicker({ onGo, onShop, onBack, storyMode = false,
           <button className={"swatch stock" + (!equippedCol ? " equipped" : "")}
             title={t("shop.stock")} onClick={() => pickColor(null)}>↺</button>
           {COLORS.map((c) => {
-            const has = economy.ownsColor(c.id);
+            const has = economy.ownsColor(veh, c.id);
             const eq = equippedCol?.id === c.id;
             return (
               <button key={c.id} className={"swatch" + (eq ? " equipped" : "") + (has ? "" : " locked")}

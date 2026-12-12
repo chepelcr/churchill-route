@@ -1191,6 +1191,8 @@ export function advanceEntities(dt, withPlayer = true) {
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
   // a speeding player makes them bolt across the street
   for (const pe of pedestrians) {
+    const walker = state.parkWalk?.actor;
+    const oldX = pe.x, oldY = pe.y;
     if (pe.stroll) advanceStroller(pe, dt);                                       // paseando por el parque o la Catedral
     else if (pe.editorRoute) { advanceEditorRoute(pe, dt); pe.ph += dt * 6; }
     else if (pe.stationary) pe.ph += dt * 2;
@@ -1200,6 +1202,14 @@ export function advanceEntities(dt, withPlayer = true) {
     else if (pe.swim) advanceSwimmer(pe, dt);                                    // balneario swimmers
     else if (pe.game) advanceBeachPlayer(pe, dt);                                // la mejenga on the sand
     else { pe.ph += dt * 6; advanceOnSurface(pe, dt, pe.cls || PED_CLS, 0.03); } // free (surface) peds
+    if (walker && !pe.swim && !pe.dead) {
+      const gap = W.PX_PER_M * (state.player?.avatar?.wheelchair?.enabled ? 1.52 : 1.22);
+      const d = Math.hypot(pe.x - walker.x, pe.y - walker.y);
+      if (d < gap && d < Math.hypot(oldX - walker.x, oldY - walker.y)) {
+        pe.x = oldX; pe.y = oldY;
+        if (pe.stroll && !pe.stroll.leader) { pe.stroll.path = null; pe.stroll.wait = 0.42; }
+      }
+    }
     if (withPlayer && Math.abs(pe.x - p.x) < 14 && Math.abs(pe.y - p.y) < 12 && p.speed > 40) {
       for (let i = 0; i < 6; i++) state.particles.push({ x: pe.x, y: pe.y, vx: (Math.random()-0.5)*180, vy: (Math.random()-0.5)*180, life: 0.7, r: 3, c: "#fff" });
       if (pe.road && !pe.crossing) { pe.crossing = true; pe.crossPhase = 0; } // bolt across

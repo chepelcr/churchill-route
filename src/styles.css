@@ -1578,3 +1578,25 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   .profile-hero { flex-direction: column; }
   .profile-main { align-items: center; text-align: center; }
 }
+
+.holiday-hint { background:var(--paper); color:var(--ink); padding:8px 12px; border-radius:12px; font-size:13px; line-height:1.35; margin:4px 0; }
+.holiday-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
+.holiday-choices .btn { padding: 9px 13px; font-size: 14px; }
+.holiday-choices [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); }
+
+.villa-camera { position:absolute; left: max(16px,env(safe-area-inset-left)); top: 23%; display:grid; gap:6px; justify-items:start; pointer-events:auto; }
+.villa-camera .btn { font-size:12px; padding: 8px 12px; }
+.villa-camera span { padding:5px 10px; background:var(--ink); color:var(--paper); border-radius:10px; }
+.villa-overlay { position:fixed; inset:0; z-index:10000; background:rgba(var(--fg-rgb),.65); display:grid; place-items:center; pointer-events:auto; }
+.villa-library { width:min(90vw,740px); max-height:90dvh; overflow:auto; background:var(--paper); color:var(--ink); border-radius:20px; padding:0 18px 16px; font-size:14px; }
+.villa-library header,.villa-library figcaption,.villa-kit { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; padding:10px 0; }
+.villa-library header { position:sticky; top:0; background:var(--paper); border-bottom:2px solid var(--gold); z-index:1; }
+.villa-library .btn { font-size:12px; padding:8px 12px; }
+.villa-library figure { margin:12px 0; }
+.villa-library img { width:100%; border-radius:10px; }
+.villa-kit { margin-top:14px; border:2px solid var(--gold); border-radius:16px; }
+.villa-kit label { display:grid; gap:6px; justify-items:center; }
+.villa-kit select { font:inherit; padding:6px; }
+.villa-paper { font-size:32px; width:54px; height:66px; line-height:54px; text-align:center; border-block:6px solid currentColor; }
+.villa-paper.round { border-radius:50%; }
+.villa-paper.hex { clip-path:polygon(20% 0,80% 0,100% 50%,80% 100%,20% 100%,0 50%); }

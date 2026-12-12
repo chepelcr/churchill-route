@@ -1,6 +1,6 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 // Carrusel del Pacífico. La feria y el parque usan las mismas monturas, armazón y cinemática.
-import { mounts, seatPose, TURN } from "../../domain/carousel.js";
+import { mounts, saddleHeight, seatPose, TURN } from "../../domain/carousel.js";
 
 const V = MATERIALS.seasons.villa;
 const gold = V.gold, brass = V.brass, cream = V.canopy, teal = V.teal;
@@ -45,8 +45,8 @@ export function carouselFrame(R, { rM: r, holiday = false }) {
   });
   R.at(2, () => {
     const c = r * 0.19;
-    drum(R, c, 0.35, 4.2, trim, null, 12);
-    for (const h of [0.36, 0.56, 2.88, 4.0]) drum(R, c + 0.09, h, h + 0.12, gold, brass);
+    drum(R, c, 0.35, 4.8, trim, null, 12);
+    for (const h of [0.36, 0.56, 2.88, 4.6]) drum(R, c + 0.09, h, h + 0.12, gold, brass);
     for (let i = 0; i < 12; i++) {
       const a = i * TURN / 12, m = a + Math.PI / 12;
       R.line([polar(a, c, 0.63), polar(a, c, 2.91)], 0.054, gold);
@@ -56,60 +56,64 @@ export function carouselFrame(R, { rM: r, holiday = false }) {
       star(R, polar(m, c + 0.04, 1.75), m, 0.135, cream);
     }
     for (const a of [0, TURN / 3, 2 * TURN / 3]) {
-      R.line([polar(a, c, 2.93), polar(a, r * 0.77, 4.3)], 0.12, brass);
+      R.line([polar(a, c, 2.93), polar(a, r * 0.77, 4.9)], 0.12, brass);
     }
   });
-  R.at(4.5, () => {
-    drum(R, r * 0.98, 4.22, 4.36, gold, cream);
-    R.poly(series(32, a => polar(a, r * 0.98, 4.215)), cream);
+  R.at(5.1, () => {
+    drum(R, r * 0.98, 4.82, 4.96, gold, cream);
+    R.poly(series(32, a => polar(a, r * 0.98, 4.815)), cream);
     for (let i = 0; i < sectors; i++) {
       const a = i * step, b = a + step, m = a + step / 2;
       const p = (t, h, k = 1) => polar(a + step * t, r * k, h);
       // Faldón festoneado, cornisas y guirnalda con medallón por paño.
-      const curve = Array.from({ length: 7 }, (_, j) => p(j / 6, 4.25 - 0.21 * Math.sin(j * Math.PI / 6)));
-      for (let j = 0; j < 6; j++) R.poly([curve[j], curve[j + 1], p((j + 1) / 6, 4.64), p(j / 6, 4.64)], trim);
+      const curve = Array.from({ length: 7 }, (_, j) => p(j / 6, 4.85 - 0.21 * Math.sin(j * Math.PI / 6)));
+      for (let j = 0; j < 6; j++) R.poly([curve[j], curve[j + 1], p((j + 1) / 6, 5.24), p(j / 6, 5.24)], trim);
       R.line(curve, 0.058, gold);
-      R.line([p(0, 4.61), p(1, 4.61)], 0.09, gold);
+      R.line([p(0, 5.21), p(1, 5.21)], 0.09, gold);
       const axis = [-Math.sin(m), Math.cos(m), 0];
       for (const [d, radius, color] of [[0.012, 0.245, gold], [0.03, 0.195, red]]) {
-        R.poly(R.circle(polar(m, r + d, 4.35), axis, [0, 0, 1], radius, 16), color);
+        R.poly(R.circle(polar(m, r + d, 4.95), axis, [0, 0, 1], radius, 16), color);
       }
-      star(R, polar(m, r + 0.05, 4.35), m, 0.16, cream);
-      for (const f of [0.12, 0.88]) R.glow(p(f, 4.41, 1.012), 0.061, V.light);
-      R.glow(polar(a, r * 0.81, 4.145), 0.076, V.light);
-      R.line([polar(a, r * 0.19, 4.18), polar(a, r, 4.18)], 0.055, brass);
+      star(R, polar(m, r + 0.05, 4.95), m, 0.16, cream);
+      for (const f of [0.12, 0.88]) R.glow(p(f, 5.01, 1.012), 0.061, V.light);
+      R.glow(polar(a, r * 0.81, 4.745), 0.076, V.light);
+      R.line([polar(a, r * 0.19, 4.78), polar(a, r, 4.78)], 0.055, brass);
       if (holiday) {
-        R.line([p(0.74, 4.18), p(1, 4.1), p(1.26, 4.18)], 0.085, V.garland);
-        R.dot(p(1, 4.08, 1.01), 0.113, berry);
+        R.line([p(0.74, 4.78), p(1, 4.7), p(1.26, 4.78)], 0.085, V.garland);
+        R.dot(p(1, 4.68, 1.01), 0.113, berry);
       }
       // Dos pendientes sobre costillas de latón.
-      const rings = [[1.03, 4.66], [0.52, 5.14], [0.092, 5.8]];
+      const rings = [[1.03, 5.26], [0.52, 5.74], [0.092, 6.4]];
       for (let j = 1; j < rings.length; j++) {
         const [k, h] = rings[j - 1], [l, z] = rings[j];
         R.poly([p(0, h, k), p(1, h, k), p(1, z, l), p(0, z, l)], i % 2 ? cream : red);
       }
       R.line(rings.map(([k, h]) => p(0, h, k)), 0.042, gold);
-      R.line([polar(a, 1.03 * r, 4.66), polar(b, 1.03 * r, 4.66)], 0.07, brass);
+      R.line([polar(a, 1.03 * r, 5.26), polar(b, 1.03 * r, 5.26)], 0.07, brass);
     }
   });
-  R.at(5.98, () => {
-    drum(R, r * 0.1, 5.75, 5.9, gold, brass, 16);
-    R.line([[0, 0, 5.88], [0, 0, 6.21]], 0.09, gold);
+  R.at(6.58, () => {
+    drum(R, r * 0.1, 6.35, 6.5, gold, brass, 16);
+    R.line([[0, 0, 6.48], [0, 0, 6.81]], 0.09, gold);
     if (holiday) {
-      for (const a of [0, Math.PI / 2]) star(R, [0, 0, 6.27], a, 0.395, gold);
-      R.glow([0, 0, 6.28], 0.145, cream);
-    } else R.ball([0, 0, 6.19], 0.24, gold);
+      for (const a of [0, Math.PI / 2]) star(R, [0, 0, 6.87], a, 0.395, gold);
+      R.glow([0, 0, 6.88], 0.145, cream);
+    } else R.ball([0, 0, 6.79], 0.24, gold);
   });
 }
 
-function mount(R, pose, type) {
+function mount(R, pose, type, scale) {
   const { u, v, angle, lift } = pose, c = Math.cos(angle), s = Math.sin(angle);
-  const pt = (x, y, z) => [u + x * c - y * s, v + x * s + y * c, z + lift];
+  // Alargar el lomo y ensanchar el pecho manteniendo los cascos sobre el plato.
+  const sx = type === "boat" ? 1 : 1 + 0.36 * scale, sy = type === "boat" ? 1 : 1 + 0.21 * scale;
+  const sz = type === "boat" ? 1 : 1 + scale * ((saddleHeight - 0.35) / 1.25 - 1);
+  const pt = (x, y, z) => [u + x * sx * c - y * sy * s, v + x * sx * s + y * sy * c, 0.35 + (z - 0.35) * sz + lift];
+  const fixed = (x, h) => [u + x * sx * c, v + x * sx * s, h];
   const block = (x, y, z, w, d, h, color) => {
     const [a, b, l] = pt(x, y, z);
-    R.box(a, b, l, l + h, w, d, color, angle);
+    R.box(a, b, l, l + h * sz, w * sx, d * sy, color, angle);
   };
-  const line = (points, w, ink) => R.line(points.map(q => pt(...q)), w, ink);
+  const line = (points, w, ink) => R.line(points.map(q => pt(...q)), w * sy, ink);
   R.at(1.55 + lift, () => {
     if (type === "boat") {
       // Panga abierta por estribor para embarcar a nivel del plato.
@@ -165,19 +169,24 @@ function mount(R, pose, type) {
       R.dot(pt(0.81, y * 1.17, 2.018), 0.019, cream);
       line([[0.64, y, 2.1], [0.91, y, 1.82], [0.26, y * 1.55, 1.55]], 0.034, berry);
       R.dot(pt(0.89, y, 1.84), 0.046, gold);
-      line([[-0.04, y * 1.9, 1.46], [-0.04, y * 1.9, 1.15]], 0.028, wood);
-      block(-0.04, y * 1.9, 1.13, 0.17, 0.065, 0.042, gold);
+      line([[0.1, y * 1.9, 1.46], [0.1, y * 1.9, 1.22]], 0.028, wood);
+      block(0.1, y * 1.9, 1.2, 0.17, 0.065, 0.042, gold);
     }
     R.dot(pt(1.054, 0, 1.8), 0.075, deer ? berry : dark);
-    R.line([pt(0.26, 0, 0.36 - lift), pt(0.26, 0, 4.2 - lift)], 0.077, gold);
-    for (const z of [0.44, 4.02]) {
-      R.line([pt(0.26, 0, z - lift), pt(0.26, 0, z + 0.15 - lift)], 0.129, brass);
+    // Pilar detrás de la grupa, separado de la cabeza y del ala de los sombreros.
+    R.line([fixed(-1.13, 0.36), fixed(-1.13, 4.8)], 0.077, gold);
+    line([[-1.13, 0, 1.26], [-0.48, 0, 1.26]], 0.082, brass);
+    line([[0.23, -0.16, 1.59], [0.23, -0.16, 1.99], [0.23, 0.16, 1.99], [0.23, 0.16, 1.59]], 0.051, gold);
+    R.line([fixed(-0.3, 0.35), pt(-0.3, 0, 1.08)], 0.08, brass);
+    for (const z of [0.44, 4.62]) {
+      R.line([fixed(-1.13, z), fixed(-1.13, z + 0.15)], 0.129, brass);
     }
   });
 }
 
 export function carouselSeats(R, r, phase) {
-  mounts.forEach((type, i) => mount(R, seatPose(i, phase, r), type));
+  const scale = Math.min(1, Math.max(0, (r - 4) / 1.2));
+  mounts.forEach((type, i) => mount(R, seatPose(i, phase, r), type, scale));
 }
 
 export function carousel(R, { rM, t, ph }) {

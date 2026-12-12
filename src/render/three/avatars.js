@@ -267,7 +267,7 @@ export function createAvatarLayer(parent) {
       // al cielo; boca abajo (`"down"`, quien nada) la cara al agua y la cabeza hacia adelante
       p.root.rotation.set(o.roll || 0, -o.facing, o.lying === "down" ? -Math.PI / 2 : o.lying ? Math.PI / 2 : 0);
       p.root.scale.setScalar(cellM);
-      gaitPose(gait, { ...shape.rig, cellM }, pose, { seated: o.seated || !!o.chair, arms: o.arms, ph: o.ph });
+      gaitPose(gait, { ...shape.rig, cellM }, pose, { rider: o.rider, seated: o.seated || !!o.chair, arms: o.arms, ph: o.ph });
       // LAS MANOS A UN PUNTO (el manubrio, el timón): `reach` en metros de su marco (adelante, arriba, a su derecha)
       pose.scale = null;
       // EN SU SILLA DE RUEDAS (`avatar/wheelchair.js`): sentada en ella y, sin otro papel para los brazos, con las

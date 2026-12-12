@@ -559,6 +559,20 @@ const drawTop = ({ g, geo, p, view }) => {
         else
             fill(g, t.r0 + 1, t.r1, 17, 18, dark);
     }
+    // CHURCHILL: chaqueta de banda, pasamanería y hombreras doradas.
+    if (p.uniform) {
+        fill(g, t.r0, t.r1, t.c0, t.c1, hex);
+        fill(g, t.r1 - 1, t.r1, t.c0, t.c1, "#1b3450");
+        fill(g, t.r0, t.r0, t.c0, t.c1, "#ffca58");
+        if (view === "front") {
+            for (let r = t.r0 + 2; r < t.r1 - 1; r += 3) {
+                fill(g, r, r, 14, 21, "#efb649");
+                put(g, r, 14, "#ffefb5");
+                put(g, r, 21, "#ffefb5");
+            }
+            fill(g, t.r1 - 1, t.r1, 16, 19, "#ffca58");
+        }
+    }
     if (id === "tee" && view === "front")
         fill(g, t.r0, t.r0, 16, 19, dark);
     if (id === "shirt" && view === "front") {
@@ -822,7 +836,7 @@ const drawAccessories = ({ g, p, view }) => {
     for (const a of p.accessories) {
         const hex = pieceColor("accessory", a);
         const dark = tone(hex, -0.3);
-        if (view === "back" && a.id !== "hat" && a.id !== "cap" && a.id !== "headband" && a.id !== "scarf")
+        if (view === "back" && a.id !== "santa" && a.id !== "bandHat" && a.id !== "hat" && a.id !== "cap" && a.id !== "headband" && a.id !== "scarf")
             continue;
         as(`acc.${a.id}`);
         switch (a.id) {
@@ -892,6 +906,33 @@ const drawAccessories = ({ g, p, view }) => {
                     fill(g, 23, 27, 13, 14, hex);
                 }
                 break;
+            // CHURCHILL: piezas locales. Las vistas comparten las mismas etiquetas para el tallado.
+            case "bandHat":
+                fill(g, 0, 6, 10, 25, hex);
+                fill(g, 0, 0, 10, 25, "#ffca58");
+                fill(g, 5, 5, 10, 25, "#e9af45");
+                fill(g, 6, 7, 10, view === "side" ? 28 : 25, "#162943");
+                if (view === "front") {
+                    fill(g, 2, 5, 16, 19, "#f6be48");
+                    fill(g, 3, 4, 17, 18, "#fff3cb");
+                }
+                break;
+            case "santa":
+                fill(g, 3, 6, 10, 25, hex);
+                fill(g, 1, 4, 12, 25, hex);
+                fill(g, 0, 2, 14, 22, hex);
+                fill(g, 3, 5, 23, 27, dark);
+                fill(g, 5, 8, 26, 29, "#fff7df");
+                fill(g, 6, 7, 9, 25, "#fff7df");
+                break;
+            case "drum": {
+                const l = view === "side" ? 21 : 12;
+                fill(g, 24, 30, l, l + 11, hex);
+                fill(g, 23, 24, l, l + 11, "#ffe3a6");
+                fill(g, 30, 30, l, l + 11, "#fec351");
+                for (let i = 0; i < 12; i++) put(g, 25 + Math.abs(i % 8 - 4), l + i, "#fff6e0");
+                break;
+            }
             case "hat": {
                 const band = "#3f7a4a";
                 fill(g, 1, 5, 12, 23, hex);

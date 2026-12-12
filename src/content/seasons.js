@@ -6,7 +6,7 @@ const schemaVersion = 4;
 const id = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const validId = (value) => typeof value === "string" && id.test(value);
 const ink = /^#[0-9a-f]{6}$/i;
-const kinds = new Set(["christmas-tree", "holiday-arch", "light-tunnel", "tank-wreath", "tree-lights", "palm-lights", "nativity", "park-speaker", "christmas-mail", "carousel"]);
+const kinds = new Set(["christmas-tree", "holiday-arch", "light-tunnel", "tank-wreath", "tree-lights", "palm-lights", "nativity", "park-speaker", "christmas-mail", "carousel", "lantern-workshop", "gift-display"]);
 const bounded = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const inks = (values, max) => Array.isArray(values) && bounded(values.length, 1, max)
   && values.every((value) => typeof value === "string" && ink.test(value));
@@ -129,7 +129,7 @@ export function activeNativity(now = seasonNow()) {
 // medio del piso con el ancho del asset (`c2d/seasons.js → christmasTree`: r = widthM / 2), así que el carro
 // y el caminante chocan contra ESE disco; antes pasaban por adentro de lo verde. Los arcos y los túneles de
 // luz se cruzan por debajo y no están aquí. Como los juegos de la feria, no se estampa: el ráster no lo sabe.
-const SOLID_RADIUS_M = { carousel: i => i.widthM / 2, "christmas-mail": () => 0.49, "christmas-tree": (item) => item.widthM / 2 };
+const SOLID_RADIUS_M = { "lantern-workshop": () => 0.8, "gift-display": () => 1.45, carousel: i => i.widthM / 2, "christmas-mail": () => 0.49, "christmas-tree": (item) => item.widthM / 2 };
 
 /** Discos sólidos de las temporadas activas cerca de (x, y): `{ x, y, r }` en px de mundo. */
 export function seasonSolids(x, y, padPx = 0) {

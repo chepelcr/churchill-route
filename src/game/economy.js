@@ -2,6 +2,7 @@
 // Everything persists inside state.progress (progress.js localStorage), so
 // old saves migrate silently via ensureEconomy(). Catalog growth (future
 // vehicles, more colors) = new entries here, no schema changes.
+import { products, selectGear, selectLight } from "../avatar/holiday.js";
 import { state } from "./state.js";
 import { saveProgress } from "./progress.js";
 import { FREE_VEHICLES, VEHICLES, VEHICLE_PRICES } from "./vehicles.js";
@@ -56,6 +57,18 @@ export function ensureEconomy(p) {
   if (!p.boosts || typeof p.boosts !== "object") p.boosts = {};
   if (!p.colors || typeof p.colors !== "object") p.colors = {};
   if (!Array.isArray(p.ownedColors)) p.ownedColors = [];
+  // Las pinturas viejas quedan donde estaban aplicadas. Las demás se asignan una vez sin cobrar.
+  if (!p.paintByVehicle) {
+    p.paintByVehicle = {};
+    for (const [vehicle, id] of Object.entries(p.colors)) {
+      if (VEHICLES[vehicle] && p.ownedColors.includes(id)) p.paintByVehicle[vehicle] = [id];
+    }
+    p.paintCredits = p.ownedColors.filter(id => !Object.values(p.colors).includes(id));
+  }
+  p.paintCredits ??= [];
+  p.holiday ??= {};
+  if (!Array.isArray(p.holiday.lanterns)) p.holiday.lanterns = [];
+  selectGear(p.holiday, p.holiday.gear || {});
   if (!Array.isArray(p.ownedItems)) p.ownedItems = [];
   return p;
 }
@@ -124,12 +137,17 @@ export const economy = {
     return true;
   },
 
-  // --- colors (buy once, equip per vehicle) ---
-  ownsColor(id) { return state.progress.ownedColors.includes(id); },
-  buyColor(id) {
-    const c = COLORS.find((c) => c.id === id);
-    if (!c || this.ownsColor(id) || !this.spend(c.price)) return false;
-    state.progress.ownedColors.push(id);
+  ownsColor(vehicle, id) { return !!state.progress.paintByVehicle[vehicle]?.includes(id); },
+  paintPrice(id) {
+    return state.progress.paintCredits.includes(id) ? 0 : COLORS.find(c => c.id === id)?.price;
+  },
+  buyColor(vehicle, id) {
+    const price = this.paintPrice(id);
+    if (!VEHICLES[vehicle] || !this.ownsVehicle(vehicle) || !Number.isFinite(price)
+        || this.ownsColor(vehicle, id) || !this.canAfford(price)) return false;
+    state.progress.coins -= price;
+    state.progress.paintCredits = state.progress.paintCredits.filter(c => c !== id);
+    (state.progress.paintByVehicle[vehicle] ??= []).push(id);
     emit();
     return true;
   },
@@ -138,9 +156,51 @@ export const economy = {
     return COLORS.find((c) => c.id === id) || null;
   },
   equipColor(vehKey, colorId) {
-    if (colorId && !this.ownsColor(colorId)) return false;
+    if (colorId && !this.ownsColor(vehKey, colorId)) return false;
     if (colorId) state.progress.colors[vehKey] = colorId;
     else delete state.progress.colors[vehKey]; // back to stock paint
+    emit();
+    return true;
+  },
+
+  get holiday() { return state.progress?.holiday ?? { gear: {}, lanterns: [] }; },
+  hasHoliday(id) { return !!state.progress?.ownedItems?.includes("villa-" + id); },
+  holidayPrice(id) {
+    const credit = id === "uniform" ? ["bandHat", "drum"].reduce((n, part) =>
+      n + (this.hasHoliday(part) ? products[part] : 0), 0) : 0;
+    return products[id] - credit;
+  },
+  buyHoliday(id) {
+    if (!Object.hasOwn(products, id) || this.hasHoliday(id)) return false;
+    const price = this.holidayPrice(id);
+    if (!this.canAfford(price)) return false;
+    state.progress.coins -= price;
+    if (id === "lantern") {
+      this.holiday.lanterns.push({ id: this.holiday.lanterns.length + 1, ready: false });
+    } else {
+      for (const part of id === "uniform" ? [id, "bandHat", "drum"] : [id]) {
+        if (!this.hasHoliday(part)) state.progress.ownedItems.push("villa-" + part);
+      }
+    }
+    emit();
+    return true;
+  },
+  saveLantern(design) {
+    if (design) {
+      const kit = this.holiday.lanterns.find(l => l.id === design.id);
+      if (!kit || !["hex", "round", "box"].includes(design.shape)
+          || !["snow", "star", "heart"].includes(design.motif)
+          || ![design.color, design.trim].every(c => /^#[0-9a-f]{6}$/i.test(c))) return false;
+      Object.assign(kit, design, { ready: true });
+    }
+    selectLight(this.holiday, design?.id ?? null);
+    emit();
+    return true;
+  },
+  saveGear(gear) {
+    if (gear.suit && !this.hasHoliday("uniform") || gear.hat && !this.hasHoliday(gear.hat)
+      || gear.drum && !this.hasHoliday("drum") || gear.cane && !this.hasHoliday("cane")) return false;
+    selectGear(this.holiday, gear);
     emit();
     return true;
   },

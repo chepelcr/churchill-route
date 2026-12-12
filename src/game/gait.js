@@ -74,6 +74,22 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
   const a = rig.hip - rig.knee, b = rig.knee - rig.ankle, L = a + b;
   if (opts.seated) { seatPose(rig, out, a, b); armsPose(rot, opts.arms, st.t, opts.ph); return out; }
   legsAndArms(st, rig, out, a, b, L);
+  if (opts.rider) {
+    const { seated, swing, boat, side = 1 } = opts.rider;
+    const k = Math.max(seated, swing);
+    // La pelvis se apoya a la altura de la silla. Muslo hacia afuera y rodilla doblada hacia el estribo.
+    for (const i of [10, 13]) {
+      const sign = i === 10 ? 1 : -1;
+      const pass = sign === side ? swing : 0;
+      rot[i * 3] = -sign * (boat ? 0 : 0.82 * seated + 1.68 * pass);
+      rot[i * 3 + 2] = mix(rot[i * 3 + 2], (boat ? 86 : 62) * RAD, seated) - pass * 0.65;
+      rot[(i + 1) * 3 + 2] = mix(rot[(i + 1) * 3 + 2], -86 * RAD, seated) - pass * 0.65;
+      rot[(i + 2) * 3] = sign * (boat ? 0 : 0.7 * seated);
+      rot[(i + 2) * 3 + 2] = seated * (boat ? 0 : 0.42);
+    }
+    out.root[1] = mix(out.root[1], 0.41 / rig.cellM - rig.hip, seated);
+    rot[5] = -0.19 * swing - 0.05 * k;
+  }
   armsPose(rot, opts.arms, st.t, opts.ph);
   return out;
 }

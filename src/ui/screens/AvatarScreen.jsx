@@ -1,3 +1,5 @@
+import { economy } from "../../game/economy.js";
+import { band, dressForVilla } from "../../avatar/holiday.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
@@ -16,7 +18,7 @@ import Avatar3D from "../avatar/Avatar3D.jsx";
 // arriba la barra de categorías y abajo las opciones de la elegida. La página no
 // se desplaza nunca: si una categoría no cabe, se desplaza sólo su cuadrícula.
 
-const CATEGORIES = ["body", "hair", "top", "bottom", "dress", "shoes", "bag", "accessories", "wheelchair"];
+const CATEGORIES = ["body", "suits", "hair", "top", "bottom", "dress", "shoes", "bag", "accessories", "wheelchair"];
 
 const crop = (sprite, headOnly) => {
   if (!headOnly) return cropSprite(sprite);
@@ -64,6 +66,8 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [value, setValue] = useState(initial);
+  const [gear, setGear] = useState(economy.holiday.gear);
+  const preview = useMemo(() => dressForVilla(value, gear), [value, gear]);
   const [category, setCategory] = useState("body");
   const [direction, setDirection] = useState("front");
   const [walking, setWalking] = useState(false);
@@ -106,7 +110,7 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     setDirection((d) => DIRECTIONS[(DIRECTIONS.indexOf(d) + step + DIRECTIONS.length) % DIRECTIONS.length]);
   };
   const shuffle = () => { sfx.play("menu_select"); setValue(freshAvatar()); setFocusAcc(null); };
-  const reset = () => { sfx.play("menu_move"); setValue(initial); setFocusAcc(null); };
+  const reset = () => { sfx.play("menu_move"); setValue(initial); setGear(economy.holiday.gear); setFocusAcc(null); };
   async function done() {
     if (saving) return;
     setSaving(true);
@@ -114,6 +118,7 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     try {
       if (firstTime) await onSave({ avatar: value, onboarding: ONBOARDING_VERSION });
       else if (value !== initial) await onSave({ avatar: value });
+      if (gear !== economy.holiday.gear) economy.saveGear(gear);
       sfx.play("perfect");
       onDone();
     } catch (error) {
@@ -184,6 +189,7 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
   const tiles = (key, children) => <div key={key} className="avatar-tiles" role="radiogroup">{children}</div>;
   const accIds = value.accessories.map((a) => a.id);
   const toggleAccessory = (id) => {
+    if (groupOf(id) === "head") setGear(prev => ({ ...prev, hat: null }));
     if (accIds.includes(id)) {
       set({ accessories: value.accessories.filter((a) => a.id !== id) });
       if (focusAcc === id) setFocusAcc(null);
@@ -257,7 +263,30 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
       ]),
       value.bag ? swatches("bagc", catalog.swatches, pieceColor("bag", value.bag), (color) => set({ bag: { ...value.bag, color } })) : null,
     ],
+    suits: () => [
+      heading("suits.h", t("avatar.tab.suits")),
+      <div className="holiday-choices" key="suit">
+        <button type="button" className="btn secondary" aria-pressed={!gear.suit}
+          onClick={() => setGear({})}>{t("holiday.plain")}</button>
+        <button type="button" className="btn gold" disabled={!economy.hasHoliday("uniform")}
+          aria-pressed={!!gear.suit} onClick={() => setGear({ ...band })}>{t("holiday.uniform")}</button>
+      </div>,
+      heading("suits.help", t(economy.hasHoliday("uniform") ? "holiday.edit" : "holiday.locked")),
+      gear.drum && <p className="holiday-hint" key="suit.hands">{t("holiday.hands")}</p>,
+    ],
     accessories: () => [
+      heading("season.h", t("holiday.tab")),
+      <p className="holiday-hint" key="season.hands">{t("holiday.hands")}</p>,
+      <div className="holiday-choices" key="season">
+        {["bandHat", "drum", "santa", "cane"].map(id => {
+          const head = id === "santa" || id === "bandHat";
+          const isOn = head ? gear.hat === id : !!gear[id];
+          return <button key={id} className={"btn " + (isOn ? "gold" : "secondary")}
+            disabled={!economy.hasHoliday(id)} aria-pressed={isOn}
+            onClick={() => setGear(head ? { ...gear, hat: isOn ? null : id }
+              : { ...gear, drum: false, cane: false, [id]: !isOn })}>{t("holiday." + id)}</button>;
+        })}
+      </div>,
       heading("acc.h", t("avatar.accessoryLimit", { n: catalog.limits.accessories })),
       <div key="acc" className="avatar-tiles" role="group">
         {catalog.slots.accessory.map((a, i) => tile(a.id, accIds.includes(a.id), label("accessory", a.id),
@@ -284,8 +313,8 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
   const SLOTS = {
     // «VER EN 3D»: el mismo personaje en vóxeles, el que camina por el parque; Three.js llega al pedirlo
     stage: () => (view3d
-      ? <div className="avatar-stage avatar-editor-stage"><Avatar3D profile={value} walking={walking} direction={direction} label={t("avatar.title")} /></div>
-      : <AvatarStage profile={value} direction={direction} motion={walking ? "walk" : "idle"} maxScale={8}
+      ? <div className="avatar-stage avatar-editor-stage"><Avatar3D profile={preview} walking={walking} direction={direction} label={t("avatar.title")} /></div>
+      : <AvatarStage profile={preview} direction={direction} motion={walking ? "walk" : "idle"} maxScale={8}
         label={t("avatar.title")} className="avatar-editor-stage" />),
     turn: () => (
       <div className="avatar-stage-tools">

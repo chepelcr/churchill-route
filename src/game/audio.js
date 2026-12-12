@@ -39,6 +39,7 @@ let poolV = null;       // { lap, edge, level }        — the Balneario
 let wavesV = null;      // { swell, foam, lfo*, level } — surf out on the muelles
 let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 let djV = null;         // { gain, filter, nextAt, bar } — DJ Urtech on the Paseo
+let villaTrack, villaGain, retryVilla = 0;
 let radioV = null;      // createRadio(…) — the stations, on the music bus
 
 function loadMuted() {
@@ -681,6 +682,29 @@ export const sfx = {
       * (1 - (RADIO.duck ?? 0.9) * Math.sqrt(Math.max(0, Math.min(1, duck))));
     radioV.tick(this.station === "off" ? 0 : lvl);
   },
+  // Una sola reproducción para todos los parlantes. Se conserva la posición al salir del parque.
+  villaRadio(level) {
+    if (!level || !ctx || ctx.state !== "running") {
+      if (villaTrack && !villaTrack.paused) {
+        villaTrack.pause();
+        retryVilla = 0;
+      }
+      return null;
+    }
+    if (!villaTrack) {
+      villaTrack = new Audio(import.meta.env.BASE_URL + "audio/El_Tamborilero.ogg");
+      villaTrack.loop = true;
+      villaGain = ctx.createGain();
+      villaGain.gain.value = 0;
+      ctx.createMediaElementSource(villaTrack).connect(villaGain).connect(buses.music);
+    }
+    if (villaTrack.paused && ctx.currentTime >= retryVilla) {
+      retryVilla = ctx.currentTime + 1;
+      villaTrack.play().catch(() => {});
+    }
+    villaGain.gain.setTargetAtTime(level * 0.75, ctx.currentTime, 0.08);
+    return villaTrack.paused || villaTrack.readyState < 2 ? null : villaTrack.currentTime;
+  },
   radioStop() { if (radioV && ctx) radioV.stop(); },
   /** What the mix is doing right now — for a probe or the console, never logic. */
   get mix() {
@@ -695,6 +719,7 @@ export const sfx = {
   // silence the continuous voices (menus, pause, results) but keep the
   // context alive so menu blips still play
   quiet() {
+    this.villaRadio(0);
     if (!ctx) return;
     if (engineV) engineV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     if (driftV) driftV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);

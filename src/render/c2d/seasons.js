@@ -1,4 +1,5 @@
 // Una receta del catálogo alimenta el mismo aparejo en Canvas y Three.js.
+import { mailbox, pavilion, ride } from "./villa.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { seasonFixtures } from "../../content/seasons.js";
 import { PX_PER_M } from "../../domain/units.js";
@@ -194,6 +195,8 @@ const recipes = {
   "tank-wreath": tankWreath,
   nativity,
   "park-speaker": parkSpeaker,
+  "christmas-mail": mailbox,
+  carousel: ride,
 };
 
 export function isSeasonArch(item) {
@@ -225,6 +228,10 @@ export function drawSeasonFixtures(fixtures) {
           placeNativityPeople(item, sink); // las figuras, personas de Tsuru: cada cuadro, junto al armado fijo
         }
         return;
+      }
+      if (item.kind === "carousel" && sink?.fixedRig) {
+        if (!W.tileResident(item.x, item.y)) return;
+        sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, pavilion);
       }
       const R = makeRig(ctx, item.x, item.y, item.angle, PX_PER_M, state.cam, "cam", M.shade, item.heightM + 0.5);
       recipes[item.kind](R, item);

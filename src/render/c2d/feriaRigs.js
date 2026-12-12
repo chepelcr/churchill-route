@@ -1,3 +1,4 @@
+import { carousel } from "./carousel.js";
 // LAS FORMAS DE LA FERIA EN 3D — la geometría de cada juego que se levanta y se mueve.
 //
 // Mismo corte que la flora: la ESPECIE es data y la FORMA es código. `feriaAssets.json → <juego>.view3d`
@@ -278,5 +279,5 @@ export function bumperCar(R, u, v, ang, z, color, V, i, t, crew = null) {
   });
 }
 
-export const FERIA_FORMS = Object.freeze({ wheel, hammer, swingboat, wheelstall, funhouse, stage });
+export const FERIA_FORMS = Object.freeze({ carousel, wheel, hammer, swingboat, wheelstall, funhouse, stage });
 export const FERIA_FORM_NAMES = Object.freeze(Object.keys(FERIA_FORMS));

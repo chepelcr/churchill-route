@@ -531,6 +531,7 @@
   },
   "carrusel": {
     "name": "El Carrusel",
+    "view3d": { "form": "carousel", "topM": 6.7 },
     "note": "Los caballitos. The one the small ones are put on first.",
     "parts": [
       {

@@ -67,8 +67,7 @@ function gridOf(place) {
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const x = x0 + (c + 0.5) * cell, y = y0 + (r + 0.5) * cell;
     if (!inPoly(x, y, place.own)) continue;
-    const paved = (place.paved || []).some((p) => inPoly(x, y, p.pts))
-      || (place.footpaths || []).some((f) => nearPolyline(x, y, f.pts, (f.w || cell * 2) / 2));
+    const paved = onPromenade(place, x, y);
     if (!paved || blocks.some((pts) => inPoly(x, y, pts)) || seasonSolids(x, y, cell).length) continue;
     if (scene && Math.hypot(x - scene.x, y - scene.y) < cell * 20) {
       const dx = (x - scene.x) / cell, dy = (y - scene.y) / cell, cs = Math.cos(scene.angle), sn = Math.sin(scene.angle);
@@ -249,4 +248,37 @@ export function advanceStroller(pe, dt) {
     pe.ang += turn * Math.min(1, dt * 6);
   }
   pe.ph += (step / ppm()) * 4.4;
+}
+
+/** La misma superficie del paseo, también para quien lleva la cámara a pie. */
+export function onPromenade(place, x, y) {
+  return (place.paved || []).some(p => inPoly(x, y, p.pts))
+    || (place.footpaths || []).some(f => nearPolyline(x, y, f.pts, (f.w || ppm() * 2) / 2));
+}
+
+// Proyectar las paradas sobre la retícula. Se cierra el circuito sin cortar islas entre dos paradas.
+export function paradePath(stops) {
+  const place = strollPlaces().find(p => p.id === "mora");
+  if (!place) return [];
+  if (grids.get(place.id)?.sig !== seasonSig(place)) grids.delete(place.id);
+  const source = gridOf(place);
+  // Reservar un metro adicional en los giros para el tambor y las baquetas.
+  const clear = source.clear.map(n => Math.max(0, n - 1));
+  const grid = { ...source, clear, open: source.open.filter(i => clear[i] >= S.clearCells) };
+  if (!grid.open.length) return [];
+  const cells = stops.map(([x, y]) => {
+    let min = Infinity, nearest;
+    for (const id of grid.open) {
+      const [u, v] = centre(grid, id), d = (u - x) ** 2 + (v - y) ** 2;
+      if (d < min) { nearest = id; min = d; }
+    }
+    return nearest;
+  });
+  const points = [];
+  for (let i = 0; i < cells.length; i++) {
+    const part = route(grid, cells[i], cells[(i + 1) % cells.length]);
+    if (!part) return [];
+    points.push(...part.slice(0, -1));
+  }
+  return points;
 }

@@ -158,6 +158,15 @@ function stable(R, item) {
     const beamWidth = 0.22, rafterWidth = 0.25;
     R.line([[-canopy, lip, eave], [0, lip, ridge], [canopy, lip, eave]], rafterWidth, item.trim);
     R.line([[-canopy, lip, eave], [canopy, lip, eave]], beamWidth, item.foliage[0]);
+    if (item.speaker) {
+      R.line([[3.35, lip, eave], [3.35, lip, eave - 0.38]], 0.1, GOLD);
+      R.box(3.35, lip, eave - 1.34, eave - 0.34, 0.75, 0.5, MATERIALS.seasons.villa.cabinet);
+      for (const [drop, radius] of [[0.58, 0.12], [1.02, 0.22]]) {
+        const cone = R.circle([3.35, lip + 0.26, eave - drop], [1, 0, 0], [0, 0, 1], radius, 14);
+        R.poly(cone, MATERIALS.seasons.villa.cone);
+        R.line([...cone, cone[0]], 0.034, GOLD);
+      }
+    }
     const lights = 35, rafterBulb = 0.099;
     const rafterFront = lip + rafterWidth / 2 + rafterBulb;
     for (let i = 0; i <= lights; i++) {

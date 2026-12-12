@@ -1,3 +1,5 @@
+import { nearby, visit, wishes, price } from "../game/villa.js";
+import { economy } from "../game/economy.js";
 import React, { useRef, useEffect } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
@@ -71,7 +73,8 @@ export default function ParkWalkControls() {
     pinch.current = look.current.size === 2 ? spread() : null;
   };
   const near = Game.parkWalkNearVehicle();
-  const activeAction = !s.parkWalk || walking && near;
+  const station = nearby(s.parkWalk), trip = s.parkWalk?.visit;
+  const activeAction = !trip && !station && (!s.parkWalk || walking && near);
   return <div className="park-walk-controls">
     {walking && <>
       <div className="park-look" aria-hidden="true"
@@ -93,7 +96,21 @@ export default function ParkWalkControls() {
         onClick={() => void Game.toggleParkWalk()}>
         {t(walking ? "park.board" : "park.walk")}<kbd>E</kbd>
       </button>}
-      {walking && <>
+      {station?.kind === "christmas-mail" && <>
+        <span>{t("villa.wish")}</span>
+        {wishes.map(w => <button type="button" className="btn primary park-action" key={w}
+          onClick={() => visit(s.parkWalk, w)}>{t(w)}</button>)}
+      </>}
+      {station?.kind === "carousel" && <>
+        <span>{t("villa.price", { price })}</span>
+        {!economy.canAfford(price) && <span>{t("villa.short", { n: price - economy.coins })}</span>}
+        {["villa.white", "villa.deer", "villa.bay", "villa.boat"].map((label, i) =>
+          (!s.player?.avatar?.wheelchair?.enabled || i === 3) &&
+          <button type="button" className="btn primary park-action" key={label}
+            disabled={!economy.canAfford(price)} onClick={() => visit(s.parkWalk, i)}>{t(label)}</button>)}
+      </>}
+      {trip && !trip.ride && <span>{t(trip.elapsed >= 2.55 ? "villa.sent" : trip.choice)}</span>}
+      {walking && !station && !trip && <>
         {!near && <span>{t("park.return")}</span>}
         <span className="park-walk-help" aria-hidden="true">{t("park.keys")}</span>
       </>}

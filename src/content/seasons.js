@@ -2,12 +2,11 @@ import { WORLD2D as W } from "../world2d/index.js";
 
 const config = import.meta.env.VITE_SEASONS_API_URL;
 const route = "/v1/seasons/active";
-const schemaVersion = 3;
+const schemaVersion = 4;
 const id = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const validId = (value) => typeof value === "string" && id.test(value);
 const ink = /^#[0-9a-f]{6}$/i;
-const newKinds = ["nativity", "park-speaker"];
-const kinds = new Set(["christmas-tree", "holiday-arch", "light-tunnel", "tank-wreath", "tree-lights", "palm-lights", ...newKinds]);
+const kinds = new Set(["christmas-tree", "holiday-arch", "light-tunnel", "tank-wreath", "tree-lights", "palm-lights", "nativity", "park-speaker", "christmas-mail", "carousel"]);
 const bounded = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const inks = (values, max) => Array.isArray(values) && bounded(values.length, 1, max)
   && values.every((value) => typeof value === "string" && ink.test(value));
@@ -29,7 +28,6 @@ function endpoint() {
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
     if ((url.protocol !== "https:" && !(local && url.protocol === "http:")) || url.username || url.password) return null;
     const catalog = new URL(url.pathname.replace(/\/$/, "") + route, url.origin);
-    catalog.searchParams.set("schemaVersion", schemaVersion);
     return catalog.href;
   } catch { return null; }
 }
@@ -52,9 +50,9 @@ function prepare(body) {
     const start = Date.parse(row?.startsAt), end = Date.parse(row?.endsAt), pack = row?.pack;
     if (!Number.isFinite(start) || !(end > start) || !validId(row.slug) || slugs.has(row.slug)
         || !Number.isInteger(row.revision) || row.revision < 1
-        || ![1, 2, schemaVersion].includes(pack?.schemaVersion) || pack.area !== "mora"
-        || !Array.isArray(pack.assets) || !bounded(pack.assets.length, 1, pack.schemaVersion === 3 ? 14 : 12)
-        || !Array.isArray(pack.placements) || !bounded(pack.placements.length, 1, pack.schemaVersion === 3 ? 48 : 36)) throw Error("Season entry");
+        || pack?.schemaVersion !== schemaVersion || pack.area !== "mora"
+        || !Array.isArray(pack.assets) || !bounded(pack.assets.length, 1, 24)
+        || !Array.isArray(pack.placements) || !bounded(pack.placements.length, 1, 64)) throw Error("Season entry");
     const unlitLamps = projectMarkers(pack.unlitLamps);
     const hiddenTrees = projectMarkers(pack.hiddenTrees);
     slugs.add(row.slug);
@@ -64,7 +62,6 @@ function prepare(body) {
           || !bounded(a.heightM, 1, 24) || !bounded(a.widthM, 1, 24)
           || !inks(a.foliage, 4) || !inks(a.lights, 6) || !ink.test(a.trim)
           || !Number.isInteger(a.bulbs) || !bounded(a.bulbs, 8, 240)
-          || (pack.schemaVersion < 3 && newKinds.includes(a.kind))
           || (a.kind === "park-speaker" ? a.channel !== "radio-puerto-navidad" : a.channel != null)) throw Error("Season asset");
       assets.set(a.id, a);
     }
@@ -92,12 +89,20 @@ function prepare(body) {
         widthM: asset.widthM * p.scale,
       };
     });
-    if (bulbs > (pack.schemaVersion === 3 ? 1800 : 1600)) throw Error("Season circuit budget");
+    if (bulbs > 2200) throw Error("Season circuit budget");
     const scenes = fixtures.filter((item) => item.kind === "nativity");
     if (scenes.length > 1 || pack.placements.some((p) => assets.get(p.asset).kind === "nativity" && p.scale !== 1)) throw Error("Season scene");
     const plantLights = fixtures.filter((item) => item.kind === "tree-lights" || item.kind === "palm-lights");
     const props = fixtures.filter((item) => !plantLights.includes(item));
-    return { start, end, nativity: scenes[0], fixtures: props, plantLights, unlitLamps, hiddenTrees };
+    const route = projectMarkers(pack.drummerRoute);
+    if (pack.drummerRoute && (new Set(route.map(String)).size < 3)) throw Error("Drummer route");
+    if (pack.nativitySpeaker) {
+      if (!scenes.length || pack.nativitySpeaker !== "radio-puerto-navidad") throw Error("Roof speaker");
+      scenes[0].speaker = true;
+    }
+    const speakers = props.filter(p => p.kind === "park-speaker");
+    if (scenes[0]?.speaker) speakers.push(offset(scenes[0], 3.35, -5.57));
+    return { start, end, key: row.slug + "-" + row.revision, route, speakers, nativity: scenes[0], fixtures: props, plantLights, unlitLamps, hiddenTrees };
   });
 }
 
@@ -124,7 +129,7 @@ export function activeNativity(now = seasonNow()) {
 // medio del piso con el ancho del asset (`c2d/seasons.js → christmasTree`: r = widthM / 2), así que el carro
 // y el caminante chocan contra ESE disco; antes pasaban por adentro de lo verde. Los arcos y los túneles de
 // luz se cruzan por debajo y no están aquí. Como los juegos de la feria, no se estampa: el ráster no lo sabe.
-const SOLID_RADIUS_M = { "christmas-tree": (item) => item.widthM / 2 };
+const SOLID_RADIUS_M = { carousel: i => i.widthM / 2, "christmas-mail": () => 0.49, "christmas-tree": (item) => item.widthM / 2 };
 
 /** Discos sólidos de las temporadas activas cerca de (x, y): `{ x, y, r }` en px de mundo. */
 export function seasonSolids(x, y, padPx = 0) {
@@ -170,9 +175,8 @@ export function seasonTreeHidden({ x, y }) {
 export function startSeasonUpdates() {
   const url = endpoint();
   if (!url) return () => {};
-  const cacheKey = `churchill_seasons_v1:${url}`;
-  const legacyKey = cacheKey.slice(0, cacheKey.indexOf("?"));
-  try { packs = prepare(JSON.parse(localStorage.getItem(cacheKey) ?? localStorage.getItem(legacyKey))); } catch { /* no usable cache */ }
+  const cacheKey = `churchill_seasons_v4:${url}`;
+  try { packs = prepare(JSON.parse(localStorage.getItem(cacheKey))); } catch { /* no usable cache */ }
 
   let pending;
   let timer;
@@ -227,4 +231,14 @@ export function startSeasonUpdates() {
     window.removeEventListener("online", refresh);
     document.removeEventListener("visibilitychange", onVisible);
   };
+}
+
+export function offset(item, u, v) {
+  const c = Math.cos(item.angle), s = Math.sin(item.angle);
+  return { x: item.x + (u * c - v * s) * W.PX_PER_M, y: item.y + (u * s + v * c) * W.PX_PER_M };
+}
+
+export function villa() {
+  const now = seasonNow();
+  return packs.find(p => p.start <= now && p.end > now && p.route.length);
 }

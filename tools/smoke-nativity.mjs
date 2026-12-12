@@ -1,4 +1,4 @@
-// Run against Vite with VITE_SEASONS_API_URL and a published schema 3 catalog.
+// Run against Vite with VITE_SEASONS_API_URL and a published schema 4 catalog.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { NATIVITY, nativityHeight } from "../src/domain/nativity.js";
@@ -30,7 +30,7 @@ async function start(mobile) {
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.stack));
   const active = page.waitForResponse((response) => response.ok()
-    && response.url().includes("/v1/seasons/active?schemaVersion=3"));
+    && response.url().includes("/v1/seasons/active"));
   await page.goto(new URL("?editorPlay=1&x=28804&y=18471&render=2d", base).href);
   const catalog = await (await active).json();
   const pack = catalog.seasons.find(({ pack }) => pack.assets.some(({ kind }) => kind === "nativity")).pack;

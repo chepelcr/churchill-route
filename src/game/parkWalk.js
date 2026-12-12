@@ -1,3 +1,5 @@
+import { onPromenade } from "./strollers.js";
+import { updateVisit, boardwalkFloor } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { state } from "./state.js";
@@ -50,6 +52,8 @@ function nativityLocal(x, y, scene) {
 }
 
 export function parkWalkFloor(x, y) {
+  const deck = boardwalkFloor(x, y);
+  if (deck !== null) return deck;
   const ground = groundAt(x, y), scene = activeNativity();
   if (!scene || Math.hypot(x - scene.x, y - scene.y) > ppm * 18) return ground;
   const { u, v, c, s } = nativityLocal(x, y, scene);
@@ -119,6 +123,11 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
   if (scene) {
     const { u, v } = nativityLocal(x, y, scene);
     if (nativityBlocked(u, v, ON_FOOT.bodyRadiusM)) return false;
+  }
+  if (inPolygon(x, y, park.own) && !onPromenade(park, x, y) && boardwalkFloor(x, y) === null) {
+    if (!scene) return false;
+    const { u, v } = nativityLocal(x, y, scene);
+    if (nativityHeight(u, v, 0) === null) return false;
   }
   // el árbol de Navidad (y lo que la temporada ponga sólido): ni el pie ni el cuerpo adentro de la copa
   if (seasonSolids(x, y, bodyPx).length) return false;
@@ -224,7 +233,7 @@ export function parkWalkNearVehicle() {
 
 export function returnToParkVehicle() {
   const walk = state.parkWalk;
-  if (state.paused || walk?.phase !== "walking" || !parkWalkNearVehicle()) return false;
+  if (walk?.visit || state.paused || walk?.phase !== "walking" || !parkWalkNearVehicle()) return false;
   walk.phase = "boarding";
   walk.start = { ...walk.actor };
   walk.progress = 1;
@@ -246,7 +255,7 @@ export function zoomParkWalk(factor) {
 
 export function orbitParkWalk(dx, dy) {
   const walk = state.parkWalk;
-  if (state.paused || walk?.phase !== "walking") return;
+  if (walk?.visit || state.paused || walk?.phase !== "walking") return;
   walk.lookYaw -= dx * 0.008;
   walk.lookPitch = clamp(walk.lookPitch + dy * 0.007, -1.02, 1.19);
 }
@@ -281,6 +290,10 @@ function freeStep(actor, sx, sy) {
 
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
+  if (updateVisit(walk, dt)) {
+    if (walk.gaitState) advanceGait(walk.gaitState, 0, dt, walkerHipM());
+    return actor;
+  }
   const fromX = actor.x, fromY = actor.y;
   if (walk.phase !== "walking") {
     const exiting = walk.phase === "leaving";

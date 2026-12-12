@@ -766,7 +766,8 @@ export function paintMaleconPattern(g, band, view, colors, path, tileSize = 14, 
   g.translate(cx, cy);
   g.rotate(angle);
   g.strokeStyle = colors.joint;
-  g.lineWidth = 1;
+  const inset = colors.walkTileM && tileSize < 3 ? tileSize * 0.095 : 1;
+  g.lineWidth = inset;
   g.beginPath();
   for (let u = u0; u <= u1 + tileSize; u += tileSize) {
     g.moveTo(u, v0);
@@ -781,7 +782,7 @@ export function paintMaleconPattern(g, band, view, colors, path, tileSize = 14, 
   for (let v = v0; v <= v1 + tileSize; v += tileSize) {
     for (let u = u0; u <= u1 + tileSize; u += tileSize) {
       if (hash01(u * 0.37 + v * 0.11) > 0.88) {
-        g.fillRect(u + 1, v + 1, tileSize - 2, tileSize - 2);
+        g.fillRect(u + inset, v + inset, tileSize - 2 * inset, tileSize - 2 * inset);
       }
     }
   }

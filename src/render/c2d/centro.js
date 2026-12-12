@@ -96,7 +96,7 @@ function drawCentro(view) {
     for (const f of floors) { ctx.fillStyle = M.floors[f.floor].fill; ctx.fill(f.path); }
     for (const f of floors) {
       const F = M.floors[f.floor];
-      paintMaleconPattern(ctx, f.band, view, F, f.path, F.tileM * ppm, "nonzero");
+      paintMaleconPattern(ctx, f.band, view, F, f.path, (sink3d() && F.walkTileM || F.tileM) * ppm, "nonzero");
     }
     // LA ACERA QUE RODEA UNA BAHÍA DE PARQUEO (`place.bays`): antes de las calles, como la del Faro, y en el piso de la
     // acera del lugar (el adoquín del parque) para que siga de la calle a la bahía sin costura
@@ -173,11 +173,12 @@ function reliefImage(F, [lx, ly, lz], light) {
 // (centro de la cuadra, giro del piso, una pieza por `tileM`): las juntas de la acera siguen las de la plaza.
 const sidewalkPatterns = new WeakMap();
 function sidewalkPattern(place, F) {
-  let pat = sidewalkPatterns.get(place);
+  const key = sink3d() ? (place._walkPatternKey ??= {}) : place;
+  let pat = sidewalkPatterns.get(key);
   if (pat) return pat;
   const T = 48, N = 4, cv = document.createElement("canvas");
   cv.width = cv.height = T * N;
-  const g = cv.getContext("2d"), tilePx = F.tileM * W.PX_PER_M, joint = T / tilePx;   // un px de mundo, en px del patrón
+  const g = cv.getContext("2d"), tilePx = (sink3d() && F.walkTileM || F.tileM) * W.PX_PER_M, joint = F.walkTileM && sink3d() ? T * 0.095 : T / tilePx;   // un px de mundo, en px del patrón
   g.fillStyle = F.fill; g.fillRect(0, 0, T * N, T * N);
   g.fillStyle = F.inlay;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (hash01(i * 0.37 + j * 0.11 + 0.5) > 0.82) g.fillRect(i * T + joint, j * T + joint, T - 2 * joint, T - 2 * joint);
@@ -187,7 +188,7 @@ function sidewalkPattern(place, F) {
   pat = ctx.createPattern(cv, "repeat");
   const ang = place.ang + (F.angDeg || 0) * RAD, k = tilePx / T;
   pat.setTransform(new DOMMatrix().translateSelf((place.x0 + place.x1) / 2, (place.y0 + place.y1) / 2).rotateSelf(ang / RAD).scaleSelf(k, k));
-  sidewalkPatterns.set(place, pat);
+  sidewalkPatterns.set(key, pat);
   return pat;
 }
 const boxOf = (pts) => {
@@ -288,7 +289,7 @@ function drawCentroStreetside(view) {
       for (const mo of place._paintMouths) place._mouths.addPath(pathOf(mo));
     }
     ctx.fillStyle = floor.fill; ctx.fill(place._mouths);
-    paintMaleconPattern(ctx, first.band, view, floor, place._mouths, floor.tileM * W.PX_PER_M, "nonzero");
+    paintMaleconPattern(ctx, first.band, view, floor, place._mouths, (sink3d() && floor.walkTileM || floor.tileM) * W.PX_PER_M, "nonzero");
     if (M.mouth.withoutEdges.includes(place.id)) continue;
     for (const mo of place._paintMouths) {
       const p = mo.pts;

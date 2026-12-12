@@ -5,6 +5,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
 import { GAME_MODE, GEOMETRY_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat } from "./state.js";
+import { advanceParade, musicLevel } from "./villa.js";
 import { maintainParkOffer, updateParkWalk } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
@@ -221,9 +222,15 @@ function surfLevel(p, surf) {
 export function update(dt) {
   if (state.paused || state.over) return;
   tickEditorBoosts(dt, state);
+  state.villaClock = (state.villaClock || 0) + dt;
+  const listener = state.parkWalk?.actor;
+  const level = listener ? musicLevel(listener) : 0;
+  const clock = sfx.villaRadio(level);
+  advanceParade(dt, clock ?? state.villaClock);
   readInput(); pollGamepad();
   if (state.parkWalk) {
     const actor = updateParkWalk(dt);
+    if (level) sfx.radioStop();
     updateDayCycle(dt); updateTide(dt); advanceFerries(dt, null);
     state.cam.x = actor.x; state.cam.y = actor.y;
     W.update(actor.x, actor.y);

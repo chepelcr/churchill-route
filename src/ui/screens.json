@@ -686,6 +686,12 @@
           "region": "avatar"
         },
         {
+          "id": "turn",
+          "region": "avatar",
+          "when": "returning",
+          "note": "girar, verlo en 3D, girar: la misma fila que el editor"
+        },
+        {
           "id": "ask",
           "region": "main",
           "when": "firstTime"

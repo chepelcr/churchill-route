@@ -118,7 +118,7 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
   const scene = activeNativity();
   if (scene) {
     const { u, v } = nativityLocal(x, y, scene);
-    if (nativityBlocked(u, v)) return false;
+    if (nativityBlocked(u, v, ON_FOOT.bodyRadiusM)) return false;
   }
   // el árbol de Navidad (y lo que la temporada ponga sólido): ni el pie ni el cuerpo adentro de la copa
   if (seasonSolids(x, y, bodyPx).length) return false;
@@ -291,7 +291,8 @@ export function updateParkWalk(dt) {
     actor.y = mix(walk.seat.y, foot.y, move);
     const stepAngle = smooth(clamp(u / 0.46, 0, 1)) * (1 - smooth(clamp((u - 0.72) / 0.28, 0, 1)));
     actor.ang = state.p.a + turn(state.p.a, walk.facing) * stepAngle;
-    walk.footHeightM = (state.veh.driver?.seatM || 0) * 0.85 * (1 - move) + Math.sin(move * Math.PI) * walk.animation.lift;
+    // en silla de ruedas no hay brinco: pasa sentada del asiento a su silla, bajando parejo
+    walk.footHeightM = (state.veh.driver?.seatM || 0) * 0.85 * (1 - move) + (inChair() ? 0 : Math.sin(move * Math.PI) * walk.animation.lift);
     walk.stride = Math.sin(move * Math.PI) * walk.animation.swing;
     walk.gait = Math.sin(move * Math.PI * 2);
     if (exiting && u >= 1) {

@@ -204,5 +204,30 @@
       "runMS": 3.0,
       "stepM": 0.03
     }
+  },
+  "strollers": {
+    "_note": "LA GENTE QUE PASEA en los lugares hechos a mano (`src/game/strollers.js`): en el Parque Mora y Cañas y en la cuadra de la Catedral no vagan al azar, van por los senderos de un punto lejano a otro (`minTripM` como mínimo), se detienen `pauseS` segundos y siguen, a paso de paseo (`speedMS`, caminando y no corriendo). `count` cuántos hay en cada lugar y `pairs` qué parte va en pareja, lado a lado a `pairGapM`. Lo caminable se aparta `clearCells` metros del borde y `edgeCost` hace que el camino prefiera el medio del sendero.",
+    "places": {
+      "mora": {
+        "count": 16,
+        "pairs": 0.35
+      },
+      "catedral": {
+        "count": 10,
+        "pairs": 0.4
+      }
+    },
+    "speedMS": [
+      1.0,
+      1.45
+    ],
+    "pauseS": [
+      2,
+      8
+    ],
+    "minTripM": 25,
+    "pairGapM": 0.9,
+    "clearCells": 1,
+    "edgeCost": 1.5
   }
 }

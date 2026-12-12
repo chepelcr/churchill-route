@@ -6,6 +6,10 @@ import { AGE_MAX, NAME_MAX, cleanName, nameProblem, typedName, validAge } from "
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import { AvatarStage } from "../avatar/PixelAvatar.jsx";
+import TurnRow from "../avatar/TurnRow.jsx";
+import Avatar3D from "../avatar/Avatar3D.jsx";
+
+const LOOKS = ["front", "right", "back", "left"];
 import ProfileAccount from "./ProfileAccount.jsx";
 
 // TU PERFIL — tu personaje grande y tu nombre, y la barra con lo que se hace con
@@ -29,6 +33,13 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
   const [saveError, setSaveError] = useState("");
   const [armed, setArmed] = useState(false);
   const [storageFail, setStorageFail] = useState(false);
+  // MIRAR A TU PERSONAJE: la misma fila que el editor (girar, en 3D, girar)
+  const [direction, setDirection] = useState("front");
+  const [view3d, setView3d] = useState(false);
+  const turnTo = (step) => {
+    sfx.play("menu_move");
+    setDirection((d) => LOOKS[(LOOKS.indexOf(d) + step + LOOKS.length) % LOOKS.length]);
+  };
   const armTimer = useRef(0);
   const pointer = useRef("");
   const input = useRef(null);
@@ -130,10 +141,13 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
       <button type="button" className={"profile-avatar" + (armed ? " armed" : "")} disabled={editing}
         onPointerDown={(e) => { pointer.current = e.pointerType || "mouse"; }} onClick={onAvatar}
         aria-label={t("profile.editAvatar")}>
-        <AvatarStage profile={player.avatar} maxScale={7} />
+        {view3d
+          ? <div className="avatar-stage"><Avatar3D profile={player.avatar} walking={false} direction={direction} label={t("profile.editAvatar")} /></div>
+          : <AvatarStage profile={player.avatar} direction={direction} maxScale={7} />}
         <span className="edit-badge" aria-hidden="true"><Icon name="edit" size={15} /> {t("profile.edit")}</span>
       </button>
     ),
+    turn: () => <TurnRow t={t} onTurn={turnTo} view3d={view3d} onToggle3d={() => { sfx.play("menu_move"); setView3d((v) => !v); }} />,
     ask: () => <p className="profile-ask">{t("profile.askName")}</p>,
     name: () => (editing
       ? field()

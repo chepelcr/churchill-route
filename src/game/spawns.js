@@ -11,6 +11,7 @@ import { VEHICLES } from "./vehicles.js";
 import { SURFACE } from "./surfaces.js";
 import { ROAD_ROLE } from "../domain/vocabulary.generated.js";
 import { npcCrowdSize, npcMayStand, npcSpeed, npcSurfaceClasses, npcType } from "./npcs.js";
+import { inStrollPlace, maintainStrollers } from "./strollers.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import ACTORS_REG from "../assets/actors.json" with { type: "json" };
 
@@ -860,13 +861,19 @@ const SURFACE_CROWDS = Object.entries(SIM.crowds)
 function maintainSurfaceCrowds() {
   for (const [kind, target, sitting] of SURFACE_CROWDS) {
     let n = 0;
-    for (const pe of pedestrians) if (pe.kind === kind) n++;
+    for (const pe of pedestrians) {
+      if (pe.kind !== kind || pe.stroll) continue;
+      // al azar no se entra a un lugar con paseantes: ahí se camina por los senderos
+      if (inStrollPlace(pe.x, pe.y)) { pe.dead = true; continue; }
+      n++;
+    }
     if (n >= target) continue;
     const classes = npcSurfaceClasses(kind);
     let guard = 0;
     while (n < target && guard++ < target * 3) {
       const p = sampleNear(_cam.x, _cam.y, classes, SPAWN_MIN, SPAWN_R);
       if (!p) break;          // no such ground near the camera: nowhere to be
+      if (inStrollPlace(p.x, p.y)) continue;
       // A THIRD OF THEM ARE NOT GOING ANYWHERE. A beach where everybody is
       // walking reads as a corridor; the towels and the people sitting on the
       // bancas are what make it read as a place people are AT.
@@ -954,6 +961,8 @@ export function advanceBeachGames(dt) {
 
 export function maintainStreaming() {
   topUp(traffic, TARGET.traffic, spawnOneCar, (e) => e.dead || (!e.persistent && far(e)));
+  // los paseantes del parque y de la Catedral, por sus senderos (`strollers.js`)
+  maintainStrollers(pedestrians, _cam, SPAWN_R);
   maintainStadiumPeds();
   maintainBalneario();
   maintainPuntaPools();

@@ -8,8 +8,8 @@
 // Cada cuadro horneado (persona × dirección × cuadro del paso) se hace UNA vez y se guarda; hornear cuesta medio
 // milisegundo, así que hay un presupuesto de tiempo por cuadro de juego (`bakeMs`). Mientras su modelo se talla
 // (en el Worker) o su cuadro espera turno, la persona es su sprite plano de Tsuru, que también se compone una vez
-// y con presupuesto (`perFrame`). Quien va en silla de ruedas sigue en el sprite plano: su silla todavía no es
-// parte del modelo que se hornea.
+// y con presupuesto (`perFrame`). Quien va en silla de ruedas se hornea sentada
+// en su silla (`avatar/wheelchair.js`, la misma de 3D), con las manos en el aro y las ruedas girando al rodar.
 //
 // Cada sprite se pone con su matriz compuesta con la de la cámara (`setTransform`) y la base se repone al
 // final: nunca `save/translate/restore` por sprite (CLAUDE.md, «NINGÚN SPRITE SE PONE CON save/translate/restore»).
@@ -21,6 +21,7 @@ import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
 import { reachArms } from "../../avatar/skeleton.js";
 import { costumePieces, costumeReach, robedBody } from "../../avatar/costumes.js";
+import { chairFit, chairPieces, pushCycle, seatInChair } from "../../avatar/wheelchair.js";
 
 const S2 = AVATARS.sprite2d;
 const SWIM_FRAMES = 4;
@@ -120,8 +121,8 @@ function poseOf(carved, act, k, seated, arms, lying = false, reach = null) {
  * visto desde arriba a plomo, con lo de adelante hacia arriba del sprite (quien va en un vehículo, quien está
  * acostada, quien nada); si no, desde arriba en ángulo, en la dirección `dir` de `sprite2d.dirs`.
  */
-function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = false, lying = false, reach = null, cut = -Infinity, dress = null) {
-  const key = `${keyOf(profile)}|${top ? "top" : dir}|${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${helmet || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}|${cut}|${dress?.key || ""}`;
+function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = false, lying = false, reach = null, cut = -Infinity, dress = null, chair = null) {
+  const key = `${keyOf(profile)}|${top ? "top" : dir}|${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${helmet || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}|${cut}|${dress?.key || ""}|${chair ? chair.model + chair.color : ""}`;
   let s = baked.get(key);
   if (s) { baked.delete(key); baked.set(key, s); return s; }
   const carved = modelFor(profile);
@@ -130,10 +131,19 @@ function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = fal
   // EL TRAJE (el pesebre): sus piezas cuelgan de los huesos y las manos van adonde él dice (`avatar/costumes.js`)
   const extras = dress ? costumePieces(carved, dress.look, dress.inks)
     : helmet ? [{ bone: "head", mesh: helmetMesh(AVATARS.helmet3d.radiusCells, AVATARS.helmet3d.liftCells, rgbOf(helmet)) }] : null;
-  const pose = poseOf(carved, act, k, seated, arms, lying, dress ? costumeReach(carved, dress.look) : reach);
+  let pose = poseOf(carved, chair ? "idle" : act, chair ? 0 : k, seated || !!chair, arms, lying, dress ? costumeReach(carved, dress.look) : reach);
   const model = dress ? robedBody(carved, dress.look) : carved;
-  const b = top ? bakeSprite(model, pose, Math.PI, Math.PI / 2, S2.cellPx, extras, cut)
-    : bakeSprite(model, pose, (dir * TAU) / S2.dirs, ELEV, S2.cellPx, extras, cut);
+  let parts = extras;
+  if (chair) {
+    // EN SU SILLA DE RUEDAS (`avatar/wheelchair.js`, la misma de 3D): sentada en ella, con las manos en el aro de
+    // empuje; rodando, el cuadro `k` es la fase del empujón y las ruedas giran lo que avanzó
+    pose = { rot: Float32Array.from(pose.rot), root: [...pose.root], scale: pose.scale ? Float32Array.from(pose.scale) : undefined };
+    const fit = chairFit(carved, chair), travel = act === "roll" ? (pushCycle(fit) * (k + 0.5)) / S2.walkFrames : 0;
+    seatInChair(carved, chair, pose, travel, !arms);
+    parts = [...(extras || []), ...chairPieces(carved, chair, pose, -travel / fit.r)];
+  }
+  const b = top ? bakeSprite(model, pose, Math.PI, Math.PI / 2, S2.cellPx, parts, cut)
+    : bakeSprite(model, pose, (dir * TAU) / S2.dirs, ELEV, S2.cellPx, parts, cut);
   spent += performance.now() - t0;
   return remember(baked, key, { canvas: toCanvas(b.width, b.height, b.data), w: b.width, h: b.height, ax: b.ax, ay: b.ay, px: S2.cellPx }, S2.bakeCache);
 }
@@ -199,7 +209,9 @@ const TSURU_DIRS = ["front", "right", "back", "left"];
 export function paintAvatarSprite(g, profile, o) {
   const moving = o.moving ?? (o.owner && typeof o.owner === "object" ? movingOf(o.owner, o.x, o.y) : false);
   const pose = poseFor(profile, o.seated ? "sit" : "stand"), seated = pose === "sit";
-  const act = moving && !seated ? "walk" : "idle";
+  // en su silla de ruedas, si quien llama no dice otra cosa (`o.chair`: null, sin silla); rodando, «roll»
+  const chair = o.chair !== undefined ? o.chair : profile.wheelchair?.enabled ? profile.wheelchair : null;
+  const act = moving && !seated ? "walk" : moving && chair ? "roll" : "idle";
   const turns = (o.ph || 0) / TAU;
   if (o.view === "top" || o.lying) return paintTop(g, profile, o, seated, act, turns);
 
@@ -215,16 +227,16 @@ export function paintAvatarSprite(g, profile, o) {
 
   // EL HORNEADO, con volumen; si no, el sprite plano de Tsuru
   let sp = null;
-  if (!profile.wheelchair?.enabled) {
+  {
     const dir = ((Math.round((alpha / TAU) * S2.dirs) % S2.dirs) + S2.dirs) % S2.dirs;
-    const k = act === "walk" ? ((Math.floor(turns * S2.walkFrames) % S2.walkFrames) + S2.walkFrames) % S2.walkFrames : 0;
-    sp = bakedFrame(profile, dir, act, k, seated, o.arms, o.helmet, o.force, false, false, null, -Infinity, o.dress);
+    const k = act !== "idle" ? ((Math.floor(turns * S2.walkFrames) % S2.walkFrames) + S2.walkFrames) % S2.walkFrames : 0;
+    sp = bakedFrame(profile, dir, act, k, seated, o.arms, o.helmet, o.force, false, false, null, -Infinity, o.dress, chair);
   }
   let flatHelmet = false;
   if (!sp) {
-    const q = ((Math.round((alpha / TAU) * 4) % 4) + 4) % 4;
-    const frame = ((Math.floor(act === "walk" ? turns * FRAMES.walk : turns * 2) % FRAMES[act]) + FRAMES[act]) % FRAMES[act];
-    sp = spriteFrame(profile, pose, act, frame, TSURU_DIRS[q], !!o.force);
+    const q = ((Math.round((alpha / TAU) * 4) % 4) + 4) % 4, flat = act === "roll" ? "walk" : act; // Tsuru gira sus ruedas al «caminar»
+    const frame = ((Math.floor(flat === "walk" ? turns * FRAMES.walk : turns * 2) % FRAMES[flat]) + FRAMES[flat]) % FRAMES[flat];
+    sp = spriteFrame(profile, pose, flat, frame, TSURU_DIRS[q], !!o.force);
     if (!sp) return false;
     flatHelmet = !!o.helmet;
   }
@@ -265,7 +277,7 @@ function paintTop(g, profile, o, seated, act, turns) {
   const swim = o.arms === "swim";
   const k = swim ? ((Math.floor(turns * SWIM_FRAMES) % SWIM_FRAMES) + SWIM_FRAMES) % SWIM_FRAMES : 0;
   const cut = o.cutM === undefined ? -Infinity : Math.round(o.cutM / cellM);
-  const sp = bakedFrame(profile, 0, "idle", k, seated, o.arms, o.helmet, o.force, true, o.lying || false, reach, cut);
+  const sp = bakedFrame(profile, 0, "idle", k, seated, o.arms, o.helmet, o.force, true, o.lying || false, reach, cut, null, o.chair || null);
   if (!sp) return false;
   const fx = Math.cos(o.facing), fy = Math.sin(o.facing), u = cellPx / sp.px;
   const lf = o.lean(o.midZ ?? o.floorZ ?? 0), Fx = o.x + lf[0], Fy = o.y + lf[1];

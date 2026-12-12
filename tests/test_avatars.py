@@ -211,6 +211,48 @@ class TheWardrobes(unittest.TestCase):
         self.assertLess(C["stepM"], 0.1, "en silla un escalón de verdad no se sube")
 
 
+class TheWheelchairIsOne(unittest.TestCase):
+    """LA SILLA DE RUEDAS ES UNA SOLA PARA LAS DOS CAPAS (`src/avatar/wheelchair.js`). Lo que se rompe en silencio:
+    un modelo de Tsuru sin su receta (caería a la clásica sin avisar), una tinta mal escrita, una rueda que deja de
+    ser hueca, y una capa que vuelve a dibujar la silla por su cuenta."""
+
+    def setUp(self):
+        self.C = json.loads(REGISTRY.read_text(encoding="utf-8"))["chair3d"]
+        self.cat = json.loads(CATALOG.read_text(encoding="utf-8"))
+
+    def test_every_tsuru_model_has_its_recipe(self):
+        tsuru = {w["id"] for w in self.cat["slots"]["wheelchair"]}
+        mine = set(notes_out(self.C["models"]))
+        self.assertEqual(tsuru, mine, "una receta por modelo de Tsuru, ni más ni menos")
+        keys = {"color", "kneeDeg", "liftCells", "wheelK", "axleCells", "camberDeg", "backCells", "handleCells", "footrest", "antiTip"}
+        for mid, M in notes_out(self.C["models"]).items():
+            self.assertEqual(set(M), keys, mid)
+            self.assertIn(M["footrest"], ("plates", "bar"), mid)
+            self.assertTrue(60 <= M["kneeDeg"] <= 110, f"{mid}: la rodilla de alguien sentado")
+            self.assertGreater(M["liftCells"], 0, f"{mid}: los pies sobre el apoyapiés, no en el piso")
+            self.assertTrue(0 <= M["camberDeg"] <= 15, mid)
+
+    def test_the_inks_are_colours(self):
+        hexes = [self.C["tyre"], *(v for k, v in self.C["inks"].items() if isinstance(v, str) and not k.startswith("_"))]
+        hexes += [M["color"] for M in notes_out(self.C["models"]).values()]
+        for h in hexes:
+            self.assertRegex(h, r"^#[0-9a-f]{6}$")
+
+    def test_the_wheel_is_hollow(self):
+        W = self.C["wheel"]
+        self.assertTrue(0 < W["rimK"] < W["tyreK"] < 1, "el aro adentro de la llanta, y adentro del aro nada")
+        self.assertGreaterEqual(W["spokes"], 4)
+        self.assertLess(W["spokeCells"], W["hubCells"])
+
+    def test_both_layers_draw_the_same_chair(self):
+        three = (ROOT / "src" / "render" / "three" / "avatars.js").read_text(encoding="utf-8")
+        bake = (ROOT / "src" / "render" / "c2d" / "avatar2d.js").read_text(encoding="utf-8")
+        self.assertIn("chairMeshes", three)
+        self.assertIn("chairPieces", bake)
+        for name, src in (("three/avatars.js", three), ("c2d/avatar2d.js", bake)):
+            self.assertNotIn("CylinderGeometry", src, f"{name}: la silla sale de avatar/wheelchair.js")
+
+
 class TheTwoLayers(unittest.TestCase):
     """La misma persona en 2D (su modelo horneado desde arriba en ángulo) y en 3D (sus vóxeles): las perillas de
     las dos capas, y que la estatura se note."""

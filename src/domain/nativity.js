@@ -109,17 +109,22 @@ export function nativityHeight(u, v, entryEnd) {
   return null;
 }
 
-export function nativityBlocked(u, v) {
-  if (u < -12 || u > 11 || v < -14 || v > 17) return false;
-  if (figures.some((f) => f.radius && Math.hypot(u - f.u, v - f.v) < f.radius + 0.15)) return true;
-  if (Math.abs(Math.abs(u) - shelter.postU) < 0.44 && shelter.postV.some((z) => Math.abs(z - v) < 0.44)) return true;
+// `r`: el radio del cuerpo de quien camina (m). Medido sólo su centro, medio cuerpo atravesaba barandas y postes.
+export function nativityBlocked(u, v, r = 0) {
+  if (u < -12 - r || u > 11 + r || v < -14 - r || v > 17 + r) return false;
+  if (figures.some((f) => f.radius && Math.hypot(u - f.u, v - f.v) < f.radius + 0.15 + r)) return true;
+  // los postes del techo: un cuadrado de 0,88 m, contra el cuerpo entero
+  if (Math.abs(Math.abs(u) - shelter.postU) < 0.44 + r && shelter.postV.some((z) => Math.abs(z - v) < 0.44 + r)) return true;
+  // la pared de atrás del establo, de poste a poste, detrás de María y José
+  if (Math.abs(u) < shelter.postU + 0.44 && Math.abs(v - (shelter.postV[0] + 0.12)) < 0.3 + r) return true;
+  const rail = (0.17 + r) ** 2;
   for (const { rails } of [NATIVITY.upper, NATIVITY.lower]) {
-    if (rails.some(([a, b]) => edgeDistanceSquared(u, v, a, b) < 0.17 ** 2)) return true;
+    if (rails.some(([a, b]) => edgeDistanceSquared(u, v, a, b) < rail)) return true;
   }
   // Los pasamanos separan las rampas de los taludes y del hueco junto a la escalera.
-  if (v > upper.front && v < lower.back) {
-    return [stair, ...ramps].some((box) => Math.min(Math.abs(u - box.left), Math.abs(u - box.right)) < 0.17);
+  if (v > upper.front - r && v < lower.back + r) {
+    return [stair, ...ramps].some((box) => Math.min(Math.abs(u - box.left), Math.abs(u - box.right)) < 0.17 + r);
   }
   return v > entry.back && v < nativityEntryFront(u)
-    && Math.min(Math.abs(u - entry.left), Math.abs(u - entry.right)) < 0.17;
+    && Math.min(Math.abs(u - entry.left), Math.abs(u - entry.right)) < 0.17 + r;
 }

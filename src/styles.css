@@ -260,11 +260,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   --lrc-title-mid: var(--tangerine);
   --lrc-title-end: var(--magenta);
 }
+/* EL NOMBRE EN UNA LÍNEA: en dos renglones empujaba los modos fuera de la pantalla del teléfono acostado */
 .menu-title {
   max-width: 100%;
   margin: clamp(6px, 1.6vh, 14px) 0 6px;
-  font-size: clamp(24px, 5.6vw, 72px);
-  overflow-wrap: anywhere;
+  font-size: clamp(20px, 4.4vw, 64px);
+  white-space: nowrap;
 }
 .title-main {
   font-family: var(--font-display-alt);
@@ -371,15 +372,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .hud-right {
   /* beside the circular minimap dial (r=76 at top-right, 18px margin) */
   --minimap-space: 164px;
-  --hud-right-gap: max(0px, 18px - env(safe-area-inset-right));
-  --hud-top-gap: max(0px, 18px - env(safe-area-inset-top));
   position: absolute;
   top: max(18px, env(safe-area-inset-top));
   right: calc(max(18px, env(safe-area-inset-right)) + var(--minimap-space, 0px));
-  transform: translate(
-    calc((var(--minimap-space, 0px) + var(--hud-right-gap, 0px)) * var(--walk-hud-progress, 0)),
-    calc(-1 * var(--hud-top-gap, 0px) * var(--walk-hud-progress, 0))
-  );
+  /* a pie no hay minimapa: los botones toman su lugar, con el MISMO margen de arriba y de la derecha que el
+     distintivo de modo (pegados a la esquina se veían cortados) */
+  transform: translateX(calc(var(--minimap-space, 0px) * var(--walk-hud-progress, 0)));
   display: flex; gap: 8px;
 }
 .hud-btn {
@@ -1420,7 +1418,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   gap: clamp(14px, 4vw, 52px); width: 100%; max-width: 880px; height: 100%; min-height: 0;
 }
 .profile-page .page-body > .profile-hero { max-width: 880px; }
-.profile-side { flex: none; height: min(80%, 340px); min-height: 150px; aspect-ratio: 38 / 54; }
+/* el personaje y, debajo, la fila de girar / 3D / girar */
+.profile-side { flex: none; height: min(86%, 400px); min-height: 190px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.profile-side > .profile-avatar { flex: 1; min-height: 0; aspect-ratio: 38 / 54; width: auto; }
+.profile-avatar .avatar-3d { border-radius: inherit; }
 .profile-avatar {
   position: relative; width: 100%; height: 100%; padding: 8px 6px 10px;
   cursor: pointer; color: inherit; touch-action: manipulation;
@@ -1490,7 +1491,16 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 /* «ver en 3D»: el lienzo de three llena el escenario y se gira arrastrando */
 .avatar-3d { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; image-rendering: auto; }
 .avatar-3d:active { cursor: grabbing; }
-.avatar-stage-tools { flex: none; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.avatar-stage-tools { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.avatar-tool-row { display: flex; justify-content: center; gap: 8px; }
+/* el dado no es girar ni mirar: cambia al personaje, y se nota en su color */
+.tool-pill.tool-action { background: var(--lrc-gold); border-color: transparent; color: var(--ink); }
+/* dos columnas dentro de una categoría (el cuerpo, el cabello): así cabe sin desplazarse */
+.avatar-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(10px, 2vw, 22px); align-items: start; }
+.avatar-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* el cabello: los diez peinados en dos filas de cinco, y los colores en lo que queda */
+.avatar-cols.wide-left { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+.avatar-col .avatar-slider { margin-bottom: 8px; }
 .avatar-right { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .avatar-tabs {
   flex: none; display: flex; gap: 6px; padding: 2px 2px 8px;

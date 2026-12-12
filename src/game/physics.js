@@ -10,6 +10,7 @@ import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
 import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hullTopMul, hullTurn } from "./boat.js";
 import { input, readInput, pollGamepad, applyTouch } from "./input.js";
+import { advanceStroller } from "./strollers.js";
 import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
@@ -1183,7 +1184,8 @@ export function advanceEntities(dt, withPlayer = true) {
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
   // a speeding player makes them bolt across the street
   for (const pe of pedestrians) {
-    if (pe.editorRoute) { advanceEditorRoute(pe, dt); pe.ph += dt * 6; }
+    if (pe.stroll) advanceStroller(pe, dt);                                       // paseando por el parque o la Catedral
+    else if (pe.editorRoute) { advanceEditorRoute(pe, dt); pe.ph += dt * 6; }
     else if (pe.stationary) pe.ph += dt * 2;
     else if (pe.bus) advancePassenger(pe, dt);                                   // waiting at / boarding / leaving a parada
     else if (pe.road) advancePed(pe, dt);

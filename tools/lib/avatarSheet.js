@@ -79,7 +79,9 @@ export function buildSheet(rows = sampleProfiles()) {
       if (col.speed) for (let i = 0; i < 240; i++) advanceGait(gait, col.speed / 60, 1 / 60, 0.48);
       if (col.speed) gait.phase = 0.2;
       layer.begin();
-      layer.draw(label + col.label, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait, seated: !!col.seated });
+      // sentada, quien usa silla de ruedas va en la suya (`avatar/wheelchair.js`)
+      const chair = col.seated && profile.wheelchair.enabled ? profile.wheelchair : null;
+      layer.draw(label + col.label, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait, seated: !!col.seated, chair });
       layer.end();
       // la cámara mira al avatar desde `yaw` (0 = de frente), un poco desde arriba
       const d = 6, pitch = 0.18;

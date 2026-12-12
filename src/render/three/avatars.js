@@ -8,7 +8,7 @@
 // Las personas se piden por DUEÑO (el objeto que la entrega cada cuadro: el actor del paseo, un peatón): una
 // que no se pidió en este cuadro se esconde, y una que no se pide en un rato se suelta.
 import {
-  Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute,
 } from "three";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
@@ -16,6 +16,7 @@ import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { BONES, PARENT, rigOf, statureOf } from "../../avatar/voxel.js";
 import { reachArms } from "../../avatar/skeleton.js";
 import { costumePieces, costumeReach, robedBody } from "../../avatar/costumes.js";
+import { chairMeshes, seatInChair } from "../../avatar/wheelchair.js";
 import { modelFor, pumpModels } from "../../avatar/models.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
 
@@ -94,56 +95,83 @@ export function createAvatarLayer(parent) {
     group.remove(p.root);
     p.mesh.skeleton.dispose();
     for (const piece of p.dress || []) piece.geometry.dispose();
+    dropChair(p);
+    dropTowel(p);
     p.shape.users--;
     people.delete(owner);
   }
 
+  /** Una malla de `avatar/` (colores sRGB) como geometría de three, con la luz del avatar. */
+  function meshOf(M) {
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array(M.positions), 3));
+    g.setAttribute("normal", new BufferAttribute(new Float32Array(M.normals), 3));
+    g.setAttribute("color", new BufferAttribute(new Float32Array(M.colors.map(toLinear)), 3));
+    g.setIndex(new BufferAttribute(new Uint32Array(M.indices), 1));
+    const mesh = new Mesh(g, material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  }
+
   /**
-   * LA SILLA DE RUEDAS, en celdas del avatar (su raíz ya está escalada): dos ruedas grandes a los costados que
-   * giran con la distancia, el asiento bajo la cadera sentada, el respaldo y el apoyapiés. Se arma una vez por
-   * persona y color.
+   * LA SILLA DE RUEDAS (`avatar/wheelchair.js`, la misma que hornea el 2D), en celdas del avatar colgada de su raíz:
+   * el marco quieto y una malla por rueda, que gira sobre su eje lo que la silla avanzó (`travel`, celdas) y va
+   * inclinada como la del modelo. Se arma una vez por persona, cuerpo y silla.
    */
-  function chairOf(p, chair, shape, rootY) {
+  function chairOf(p, chair, carved, travel) {
     if (!chair) { if (p.chair) p.chair.visible = false; return; }
-    const rig = shape.rig, seat = rig.hip + rootY - 1, r = Math.max(5, seat * 0.85);
-    if (!p.chair || p.chair.userData.key !== `${chair.model}|${chair.color}|${seat.toFixed(1)}`) {
-      if (p.chair) p.root.remove(p.chair);
-      const g = new Group();
-      g.userData.key = `${chair.model}|${chair.color}|${seat.toFixed(1)}`;
-      const frameInk = paint(chair.color), tyre = paint(AVATARS.chair3d.tyre);
-      const wheels = [];
-      for (const side of [-1, 1]) {
-        const w = new Mesh(new CylinderGeometry(r, r, 1.6, 18), tyre);
-        w.rotation.x = Math.PI / 2;
-        const hub = new Group();
-        hub.position.set(-1, r, side * 8.5);
-        hub.add(w);
-        const spoke = new Mesh(new BoxGeometry(r * 1.7, 0.6, 0.4), frameInk);
-        spoke.position.z = side * 0.9;
-        hub.add(spoke);
+    const key = `${chair.model}|${chair.color}`;
+    if (!p.chair || p.chair.userData.key !== key || p.chair.userData.carved !== carved) {
+      dropChair(p);
+      const C = chairMeshes(carved, chair), g = new Group();
+      g.userData = { key, carved, wheels: [], r: C.fit.r };
+      g.add(meshOf(C.frame));
+      for (const w of C.wheels) {
+        const hub = new Group(), spin = meshOf(w.mesh);
+        hub.position.set(w.hub[0], w.hub[1], w.hub[2]);
+        hub.rotation.x = w.camber;
+        hub.add(spin);
         g.add(hub);
-        wheels.push(hub);
+        g.userData.wheels.push(spin);
       }
-      const box = (w, h, d, x, y, z) => { const m = new Mesh(new BoxGeometry(w, h, d), frameInk); m.position.set(x, y, z); g.add(m); };
-      box(10, 1.2, 15, 1, seat, 0);                                  // el asiento
-      box(1.2, chair.model === "sport" ? 6 : 11, 15, -5, seat + (chair.model === "sport" ? 3 : 5.5), 0); // el respaldo
-      box(4, 0.8, 9, 7, rig.ankle + 0.4, 0);                         // el apoyapiés
-      for (const side of [-1, 1]) {
-        const caster = new Mesh(new CylinderGeometry(1.4, 1.4, 1, 10), tyre);
-        caster.rotation.x = Math.PI / 2;
-        caster.position.set(6.5, 1.4, side * 5);
-        g.add(caster);
-      }
-      g.userData.wheels = wheels;
-      g.userData.r = r;
-      g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
       p.chair = g;
       p.root.add(g);
     }
     p.chair.visible = true;
-    // las ruedas ruedan lo que la persona avanzó (en celdas, porque la raíz está escalada)
-    const turn = -(p.dist || 0) / (p.root.scale.x || 1) / p.chair.userData.r;
+    const turn = -travel / p.chair.userData.r;
     for (const w of p.chair.userData.wheels) w.rotation.z = turn;
+  }
+  /**
+   * LA TOALLA de quien toma el sol (`towel` = { ink, y: el suelo }): plana en la arena bajo su cuerpo acostado, que
+   * va de los pies (la raíz) hacia la cabeza; girada como ella. En 2D la pinta el lienzo.
+   */
+  function towelOf(p, towel, o, lengthM) {
+    if (!towel || !o.lying) { if (p.towel) p.towel.visible = false; return; }
+    if (!p.towel || p.towel.userData.ink !== towel.ink) {
+      dropTowel(p);
+      const m = new Mesh(new BoxGeometry(1, 1, 1), paint(towel.ink));
+      m.receiveShadow = true;
+      m.userData.ink = towel.ink;
+      p.towel = m;
+      group.add(m);
+    }
+    const T = AVATARS.swim.towel, f = o.facing || 0, mid = lengthM / 2;
+    p.towel.visible = o.visible !== false;
+    p.towel.position.set(o.X - Math.cos(f) * mid, towel.y + T.thickM / 2, o.Z - Math.sin(f) * mid);
+    p.towel.rotation.set(0, -f, 0);
+    p.towel.scale.set(lengthM * T.lenK, T.thickM, lengthM * T.widthK);
+  }
+  function dropTowel(p) {
+    if (!p.towel) return;
+    group.remove(p.towel);
+    p.towel.geometry.dispose();
+    p.towel = null;
+  }
+  function dropChair(p) {
+    if (!p.chair) return;
+    p.root.remove(p.chair);
+    p.chair.traverse((m) => m.geometry?.dispose());
+    p.chair = null;
   }
 
   /** LA CAÑA DEL MUELLERO: de la mano hacia el agua (`rod.toward`, del mundo), subiendo. */
@@ -215,6 +243,8 @@ export function createAvatarLayer(parent) {
       const shape = shapeFor(o.dress ? robedBody(carved, o.dress.look) : carved), p = personFor(owner, shape);
       p.seen = frame;
       p.root.visible = o.visible !== false;
+      // sólo la silla, vacía (espera a su dueña junto al vehículo): la persona no se dibuja
+      p.mesh.visible = !o.chairOnly;
       // `heightM` es la coronilla de una persona de estatura media (`voxel.js → crownRows`): la estatura y la
       // complexión de Tsuru, el pelo y el sombrero quedan como los dibujó, sin que nadie se reescale a su tope
       const cellM = o.heightM / shape.rig.crown * statureOf(profile);
@@ -224,7 +254,8 @@ export function createAvatarLayer(parent) {
       const moved0 = p.lx === undefined ? 0 : Math.hypot(o.X - p.lx, o.Z - p.lz), moved = moved0 < 3 ? moved0 : 0;
       const dt = p.lt === undefined ? 0 : Math.min(0.1, now - p.lt);
       p.lx = o.X; p.lz = o.Z; p.lt = now;
-      p.dist = (p.dist || 0) + moved;
+      // (`rollM`: lo que rodó sin moverse de lugar, la vista previa del editor)
+      p.dist = (p.dist || 0) + moved + (o.rollM || 0);
       let gait = o.gait;
       if (!gait) {
         gait = p.gait ??= newGait();
@@ -236,9 +267,13 @@ export function createAvatarLayer(parent) {
       // al cielo; boca abajo (`"down"`, quien nada) la cara al agua y la cabeza hacia adelante
       p.root.rotation.set(o.roll || 0, -o.facing, o.lying === "down" ? -Math.PI / 2 : o.lying ? Math.PI / 2 : 0);
       p.root.scale.setScalar(cellM);
-      gaitPose(gait, { ...shape.rig, cellM }, pose, { seated: o.seated, arms: o.arms, ph: o.ph });
+      gaitPose(gait, { ...shape.rig, cellM }, pose, { seated: o.seated || !!o.chair, arms: o.arms, ph: o.ph });
       // LAS MANOS A UN PUNTO (el manubrio, el timón): `reach` en metros de su marco (adelante, arriba, a su derecha)
       pose.scale = null;
+      // EN SU SILLA DE RUEDAS (`avatar/wheelchair.js`): sentada en ella y, sin otro papel para los brazos, con las
+      // manos en el aro de empuje, que van con la rueda lo que la silla avanzó
+      const travel = (p.dist || 0) / cellM;
+      if (o.chair) seatInChair(carved, o.chair, pose, travel, !o.arms);
       if (o.dress) reachArms(pose, shape.joints, costumeReach(carved, o.dress.look));
       else if (o.reach) reachArms(pose, shape.joints, { R: o.reach.R && o.reach.R.map((v) => v / cellM), L: o.reach.L && o.reach.L.map((v) => v / cellM) });
       dressOf(p, o.dress, carved);
@@ -248,7 +283,8 @@ export function createAvatarLayer(parent) {
         p.bones[i].scale.set(S ? S[i * 3] : 1, S ? S[i * 3 + 1] : 1, S ? S[i * 3 + 2] : 1);
       }
       p.bones[0].position.set(p.rest[0].x + pose.root[0], p.rest[0].y + pose.root[1], p.rest[0].z + pose.root[2]);
-      chairOf(p, o.chair, shape, pose.root[1]);
+      chairOf(p, o.chair, carved, travel);
+      towelOf(p, o.towel, o, cellM * shape.rig.crown);
       rodOf(p, o.rod, shape, o.facing);
       helmetOf(p, o.helmet);
       return true;
@@ -260,6 +296,7 @@ export function createAvatarLayer(parent) {
       for (const [owner, p] of people) {
         if (p.seen === frame) continue;
         p.root.visible = false;
+        if (p.towel) p.towel.visible = false; // la toalla va aparte de la raíz (no se acuesta con ella)
         if (frame - p.seen > KEEP_FRAMES) drop(owner, p);
       }
       for (const [carved, s] of shapes) {

@@ -95,7 +95,7 @@ try {
     }
   }
   // LA BIENVENIDA: después de los mensajes del puerto, el nombre y el personaje, y recién ahí el tutorial
-  await instagram.page.locator("body[data-game-screen='profile'] .profile-name-input").fill("Ana");
+  await instagram.page.locator("body[data-game-screen='profile'] .profile-name-input:not(.profile-age-input)").fill("Ana");
   await instagram.page.locator("body[data-game-screen='profile'] .profile-main .btn.gold").tap();
   await instagram.page.locator("body[data-game-screen='avatar'] .avatar-foot .btn.gold").tap();
   await instagram.page.locator("body[data-game-screen='tutbrief'] .btn-row > .btn.gold").tap();

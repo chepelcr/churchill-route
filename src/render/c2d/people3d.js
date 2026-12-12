@@ -256,7 +256,7 @@ export function paintPersonTop(pe, avatar, o = {}) {
   if (SK) {
     if (!SK.avatar) return false;
     const lift = lying === "up" ? SW.lieLiftK * P3.topM : 0;
-    return !!SK.avatar(pe, avatar, { x: pe.x, y: pe.y, facing, baseM: lift, lying, seated: !!o.seated, arms: o.swim ? "swim" : null, ph: pe.ph || 0 });
+    return !!SK.avatar(pe, avatar, { x: pe.x, y: pe.y, facing, baseM: lift, lying, seated: !!o.seated, arms: o.swim ? "swim" : null, ph: pe.ph || 0, towel: o.towel || null });
   }
   const ppm = PX_PER_M, top = P3.topM * Number(pe.scale || 1);
   const raw = parallaxOffset(state.cam, pe.x, pe.y, top, ppm, UNCAPPED);

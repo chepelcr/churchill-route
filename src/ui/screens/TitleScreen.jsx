@@ -74,7 +74,7 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
   // because it is the card's chrome, not a block of the page.
   const SLOTS = {
     wordmark: () => <>
-      <BrandTitle className="menu-title brand-title--plain" title={editorConfig?.title || t("title.main")} />
+      <BrandTitle className="menu-title brand-title--plain" stacked={false} title={editorConfig?.title || t("title.main")} />
       <div className="title-sub">{editorConfig?.subtitle || t("title.sub")}</div>
     </>,
     greeting: () => <div className="title-greeting">{t("title.greeting", { name: player?.name })}</div>,

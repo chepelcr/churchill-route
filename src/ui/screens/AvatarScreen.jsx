@@ -5,6 +5,7 @@ import { sfx } from "../../game/audio.js";
 import { ONBOARDING_VERSION, freshAvatar } from "../../game/profile.js";
 import { HEAD_ROWS, catalog, composeAvatar, cropSprite, normalizeAvatar, pieceColor } from "../../avatar/index.js";
 import Icon from "../Icon.jsx";
+import TurnRow from "../avatar/TurnRow.jsx";
 import Slots from "../Slots.jsx";
 import { AvatarStage, DIRECTIONS, Thumb, useMedia } from "../avatar/PixelAvatar.jsx";
 import Avatar3D from "../avatar/Avatar3D.jsx";
@@ -25,6 +26,29 @@ const crop = (sprite, headOnly) => {
 /** Una miniatura: sólo la capa de la pieza, sobre tu propia piel y tus colores (como Tsuru). */
 const thumbOf = (profile, layers, { direction = "front", headOnly = false } = {}) =>
   crop(composeAvatar(profile, { layers, direction }), headOnly);
+
+/**
+ * Las cabezas de una fila (los peinados, el vello) con UN SOLO recorte, la unión de lo pintado: recortada cada una a
+ * lo suyo, la de «calvo» salía más grande que las demás.
+ */
+const headsOf = (profiles, layers, pad = 1) => {
+  const heads = profiles.map((p) => composeAvatar(p, { layers, direction: "front" }).cells.slice(0, HEAD_ROWS));
+  let r0 = Infinity, r1 = -1, c0 = Infinity, c1 = -1;
+  for (const cells of heads) cells.forEach((row, r) => row.forEach((hex, c) => {
+    if (!hex) return;
+    r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c);
+  }));
+  if (r1 < 0) return heads.map((cells) => cropSprite({ cells, width: cells[0].length, height: cells.length }));
+  return heads.map((cells) => {
+    const out = [];
+    for (let r = r0 - pad; r <= r1 + pad; r++) {
+      const row = [];
+      for (let c = c0 - pad; c <= c1 + pad; c++) row.push(cells[r]?.[c] ?? null);
+      out.push(row);
+    }
+    return { cells: out, width: out[0].length, height: out.length, anchorX: out[0].length / 2, anchorY: out.length };
+  });
+};
 
 /** La pieza que se elige: con su color si ya era la misma, si no con el del catálogo. */
 const piece = (slot, id, current) => {
@@ -98,8 +122,8 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     const noChair = { ...value.wheelchair, enabled: false };
     const headLayers = ["body", "face", "hair", "facial_hair"];
     return {
-      facial: catalog.slots.facial_hair.map((f) => thumbOf({ ...base, facial_hair: f.id }, headLayers, { headOnly: true })),
-      hair: catalog.slots.hair.map((h) => thumbOf({ ...base, hair: { ...value.hair, style: h.id } }, headLayers, { headOnly: true })),
+      facial: headsOf(catalog.slots.facial_hair.map((f) => ({ ...base, facial_hair: f.id })), headLayers),
+      hair: headsOf(catalog.slots.hair.map((h) => ({ ...base, hair: { ...value.hair, style: h.id } })), headLayers),
       top: catalog.slots.top.map((p) => thumbOf({ ...base, dress: null, top: piece("top", p.id, value.top),
         bottom: value.bottom ?? piece("bottom", "jeans") }, ["top"])),
       bottom: catalog.slots.bottom.map((p) => thumbOf({ ...base, dress: null, top: value.top ?? piece("top", "tee"),
@@ -147,6 +171,9 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     );
   };
 
+  const cols = (key, left, right, wide = false) => (
+    <div key={key} className={"avatar-cols" + (wide ? " wide-left" : "")}><div className="avatar-col">{left}</div><div className="avatar-col">{right}</div></div>
+  );
   const tiles = (key, children) => <div key={key} className="avatar-tiles" role="radiogroup">{children}</div>;
   const accIds = value.accessories.map((a) => a.id);
   const toggleAccessory = (id) => {
@@ -164,21 +191,23 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     && catalog.slots.accessory.find((i) => i.id === a.id)?.tint !== false);
 
   const PANELS = {
-    body: () => [
+    // DOS COLUMNAS, SIN DESPLAZARSE: la piel y el vello a la izquierda, la altura y la complexión a la derecha
+    body: () => [cols("body.cols", [
       heading("skin.h", t("avatar.skin")),
       swatches("skin", catalog.skin_tones, value.skin, (skin) => set({ skin })),
-      <div key="sliders" className="avatar-sliders">{slider("height")}{slider("weight")}</div>,
       heading("facial.h", t("avatar.facial"), label("facial_hair", value.facial_hair)),
       tiles("body.tiles", catalog.slots.facial_hair.map((f, i) => tile(f.id, value.facial_hair === f.id, label("facial_hair", f.id),
         () => set({ facial_hair: f.id }), art(thumbs.facial[i])))),
-    ],
-    hair: () => [
+    ], [slider("height"), slider("weight")])],
+    // los peinados a la izquierda y sus colores a la derecha
+    hair: () => [cols("hair.cols", [
       heading("hair.h", t("avatar.hairStyle"), label("hair", value.hair.style)),
       tiles("hair.tiles", catalog.slots.hair.map((h, i) => tile(h.id, value.hair.style === h.id, label("hair", h.id),
         () => set({ hair: { ...value.hair, style: h.id } }), art(thumbs.hair[i])))),
+    ], [
       heading("hairc.h", t("avatar.hairColor")),
       swatches("hairc", catalog.hair_colors, value.hair.color, (color) => set({ hair: { ...value.hair, color } })),
-    ],
+    ], true)],
     top: () => [
       heading("top.h", t("avatar.tab.top"), !value.dress && value.top ? label("top", value.top.id) : null),
       tiles("top.tiles", catalog.slots.top.map((p, i) => tile(p.id, !value.dress && value.top?.id === p.id, label("top", p.id),
@@ -253,15 +282,14 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
         label={t("avatar.title")} className="avatar-editor-stage" />),
     turn: () => (
       <div className="avatar-stage-tools">
-        <button className="tool-pill" onClick={() => turn(-1)} aria-label={t("avatar.turnLeft")} title={t("avatar.turnLeft")}><Icon name="turnL" /></button>
-        <button className={"tool-pill" + (walking ? " on" : "")} aria-pressed={walking}
-          onClick={() => { sfx.play("menu_move"); setWalking((w) => !w); }}
-          aria-label={t("avatar.walk")} title={t("avatar.walk")}><Icon name="steps" /></button>
-        <button className="tool-pill" onClick={() => turn(1)} aria-label={t("avatar.turnRight")} title={t("avatar.turnRight")}><Icon name="turnR" /></button>
-        <button className="tool-pill" onClick={shuffle} aria-label={t("avatar.random")} title={t("avatar.random")}><Icon name="dice" /></button>
-        <button className={"tool-pill" + (view3d ? " on" : "")} aria-pressed={view3d}
-          onClick={() => { sfx.play("menu_move"); setView3d((v) => !v); }}
-          aria-label={t(view3d ? "avatar.view2d" : "avatar.view3d")} title={t(view3d ? "avatar.view2d" : "avatar.view3d")}><Icon name="cube" /></button>
+        <TurnRow t={t} onTurn={turn} view3d={view3d} onToggle3d={() => { sfx.play("menu_move"); setView3d((v) => !v); }} />
+        {/* abajo lo que cambia al personaje o lo pone a andar: el dado en otro color, porque es otra clase de acción */}
+        <div className="avatar-tool-row">
+          <button className={"tool-pill" + (walking ? " on" : "")} aria-pressed={walking}
+            onClick={() => { sfx.play("menu_move"); setWalking((w) => !w); }}
+            aria-label={t("avatar.walk")} title={t("avatar.walk")}><Icon name="steps" /></button>
+          <button className="tool-pill tool-action" onClick={shuffle} aria-label={t("avatar.random")} title={t("avatar.random")}><Icon name="dice" /></button>
+        </div>
       </div>
     ),
     tabs: () => (

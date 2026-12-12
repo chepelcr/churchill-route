@@ -8,6 +8,8 @@ import { AmbientLight, Color, DirectionalLight, Group, PerspectiveCamera, Scene,
 import { createAvatarLayer } from "./avatars.js";
 import { advanceGait, newGait } from "../../game/gait.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
+import { modelFor } from "../../avatar/models.js";
+import { statureOf } from "../../avatar/voxel.js";
 
 const V = AVATARS.preview3d;   // la luz, la cámara y el giro (`avatars.json → preview3d`)
 const YAW = { front: 0, right: -Math.PI / 2, back: Math.PI, left: Math.PI / 2 };
@@ -62,15 +64,21 @@ export function mountTurntable(canvas, init = {}) {
       if (Math.abs(d) < 0.002) { yaw = target; target = null; }
     } else if (!touched && !drag) yaw += V.spin * dt;
     advanceGait(gait, walking ? V.walkMS * dt : 0, dt, V.heightM * AVATARS.gait.scale.hipK);
+    // en silla de ruedas, sentado en su silla (`avatar/wheelchair.js`); «caminar» la hace rodar en su lugar
+    const chair = profile?.wheelchair?.enabled ? profile.wheelchair : null;
     if (profile) {
       layer.begin();
-      layer.draw(owner, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: V.heightM, gait });
+      layer.draw(owner, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: V.heightM, gait, seated: !!chair, chair, rollM: chair && walking ? V.walkMS * dt : 0 });
       layer.end();
     }
-    // la cámara da la vuelta alrededor del personaje (él no gira: así su paso sigue hacia adelante)
-    const d = V.distM, pitch = V.pitch;
-    camera.position.set(Math.cos(yaw) * d * Math.cos(pitch), 1.05 + d * Math.sin(pitch), Math.sin(yaw) * d * Math.cos(pitch));
-    camera.lookAt(0, 1.0, 0);
+    // EL ENCUADRE SIGUE AL PERSONAJE: su tope de verdad (pelo y sombrero incluidos, por su estatura); uno muy alto
+    // salía cortado con la cámara fija. Se apunta a su mitad y la cámara se aleja lo que haga falta para que quepa
+    const carved = profile && modelFor(profile);
+    const top = carved ? (carved.tall / carved.crown) * V.heightM * statureOf(profile) * (chair ? 0.78 : 1) : V.heightM * 1.1;
+    const half = Math.tan((camera.fov * Math.PI) / 360), aimY = top * 0.5;
+    const d = Math.max(V.distM, (aimY + V.marginM) / half / Math.min(1, camera.aspect >= 1 ? 1 : camera.aspect)), pitch = V.pitch;
+    camera.position.set(Math.cos(yaw) * d * Math.cos(pitch), aimY + 0.05 + d * Math.sin(pitch), Math.sin(yaw) * d * Math.cos(pitch));
+    camera.lookAt(0, aimY, 0);
     renderer.render(scene, camera);
     raf = requestAnimationFrame(frame);
   };

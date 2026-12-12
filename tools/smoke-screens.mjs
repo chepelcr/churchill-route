@@ -88,12 +88,12 @@ await seen(".intro-support", 1, "intro.support (sólo en la última)");
 report.push("intro");
 await click(".intro-page .btn.gold");                       // la última: a la bienvenida
 if (await screen() !== "profile") fail(`la intro no lleva al perfil sino a «${await screen()}»`);
-await seen(".profile-name-input", 1, "profile (bienvenida): el nombre");
+await seen(".profile-name-input:not(.profile-age-input)", 1, "profile (bienvenida): el nombre");
 if (await count(".profile-page .page-head .btn.secondary")) fail("profile (bienvenida): no hay vuelta atrás");
 if (await count(".profile-nav")) fail("profile (bienvenida): la barra no va en la bienvenida");
 if (!(await page.locator(".profile-main .btn.gold").isDisabled())) fail("profile (bienvenida): se puede seguir sin nombre");
-await page.locator(".profile-name-input").fill("  Ñandú  😀 ");
-const typed = await page.locator(".profile-name-input").inputValue();
+await page.locator(".profile-name-input:not(.profile-age-input)").fill("  Ñandú  😀 ");
+const typed = await page.locator(".profile-name-input:not(.profile-age-input)").inputValue();
 if (typed !== "Ñandú ") fail(`profile: el nombre no se limpia al escribir (${JSON.stringify(typed)})`);
 await click(".profile-main .btn.gold");
 if (await screen() !== "avatar") fail("profile (bienvenida): «Siguiente» no abre el editor");
@@ -150,7 +150,7 @@ if (await screen() !== "profile") fail("title: el círculo no abre el perfil");
 const navButtons = await count(".profile-nav .tool-pill");
 if (navButtons !== 2) fail(`profile: la barra tiene ${navButtons} botones y sin cuentas son 2 (ajustes, editar)`);
 await click(".profile-nav .tool-pill", 1);                   // editar el nombre
-await seen(".profile-name-input", 1, "profile.edit: el nombre se edita ahí mismo");
+await seen(".profile-name-input:not(.profile-age-input)", 1, "profile.edit: el nombre se edita ahí mismo");
 await click(".profile-name-actions .btn.secondary");         // cancelar
 await click(".profile-nav .tool-pill", 0);                   // ajustes
 if (await screen() !== "settings") fail("profile: el engranaje no abre Ajustes");

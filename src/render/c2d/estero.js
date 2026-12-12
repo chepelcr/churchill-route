@@ -17,7 +17,7 @@ import { state } from "../../game/state.js";
 import { bancoExposed, buoyWet, channels, crossingState, esteroThings, laneAt } from "../../game/crossing.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
-import { hullOutline, paintHullSides } from "./vesselRigs.js";
+import { hull3d, hullOutline, paintHullSides } from "./vesselRigs.js";
 import { riggedBody } from "./furniture3d.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { alphaColor } from "./primitives.js";
@@ -172,7 +172,11 @@ function drawPanga(e, view, t) {
   const motion = actorAnimationValues(actor.animations, { timeMs: t * 1000, phase: e.ph });
   // su costado, del agua a la borda; ella y su pescador van levantados encima
   const HS = ACTORS.vehicle3d.hullSide, PV = ACTORS.forms.esteroPanga.values;
-  const ro = paintHullSides(ctx, e.x, e.y + motion.bob, e.a + motion.yaw, 1, hullOutline(PV.L, PV.H), ACTORS.hull.heightM,
+  // en 3D el casco va por el aparejo, con su consola, sus bancadas y su motor; el pescador, en la de popa
+  const in3d = hull3d(e.x, e.y + motion.bob, e.a + motion.yaw, 1, hullOutline(PV.L, PV.H), ACTORS.hull.heightM,
+    ACTORS.hull.boottop, actor.topsides, HS.bandK, PX_PER_M,
+    { thwarts: [{ uK: 0.3, ink: actor.thwart }, { uK: -0.36, ink: actor.thwart }], console: { uK: 0.02, ink: actor.console }, outboard: actor.outboard });
+  const ro = in3d ? { dx: 0, dy: 0 } : paintHullSides(ctx, e.x, e.y + motion.bob, e.a + motion.yaw, 1, hullOutline(PV.L, PV.H), ACTORS.hull.heightM,
     ACTORS.hull.boottop, actor.topsides, HS.bandK, HS, PX_PER_M);
   ctx.save();
   ctx.translate(e.x + ro.dx, e.y + motion.bob + ro.dy);
@@ -401,6 +405,22 @@ function drawPescador(e, view, t) {
   // su costado, del agua a la borda, como la panga; el bote y su pescador van levantados encima
   const HS = ACTORS.vehicle3d.hullSide, PB = ACTORS.forms.esteroPescadorBoat.values;
   const actor = resolveActorRecord(ACTORS, "esteroPescadorBoat");
+  // EN 3D, el bote por el aparejo y su pescador una persona de Tsuru, sentado mirando la red que tiende
+  if (hull3d(e.x, e.y, e.a + Math.PI / 2, 1, hullOutline(PB.L, PB.H), ACTORS.hull.heightM, ACTORS.hull.boottop, actor.topsides,
+    HS.bandK, PX_PER_M, { thwarts: [{ uK: 0.3 }, { uK: -0.25 }] })) {
+    const a = e.a + Math.PI / 2, back = -0.25 * PB.L, SK = sink3d();
+    SK.avatar?.(e._fisher ??= {}, lookFor("muellero", `red:${Math.round(e.ph * 1000)}`), {
+      x: e.x + Math.cos(a) * back, y: e.y + Math.sin(a) * back, facing: Math.atan2(fy - e.y, fx - e.x),
+      seated: true, baseM: ACTORS.hull.heightM * ACTORS.hull.view3d.thwartK,
+    });
+    // LA RED, que es el obstáculo: la línea de corchos a flor de agua y la boya del extremo, en el aparejo
+    const R = SK.rig(e.x, e.y, 0, PX_PER_M, "cam", null, 1), ux = (fx - e.x) / PX_PER_M, uy = (fy - e.y) / PX_PER_M;
+    R.line([[0, 0, 0.12], [ux, uy, 0.12]], 0.06, E.pescador.float);
+    for (let i = 1; i < 7; i++) R.ball([(ux * i) / 7, (uy * i) / 7, 0.1 + Math.sin(t * 2.1 + e.ph + i) * 0.05], 0.22, E.pescador.float);
+    R.ball([ux, uy, 0.2], 0.45, E.pescador.buoy);
+    R.flush();
+    return;
+  }
   const ro = paintHullSides(ctx, e.x, e.y, e.a + Math.PI / 2, 1, hullOutline(PB.L, PB.H), ACTORS.hull.heightM,
     ACTORS.hull.boottop, actor.topsides, HS.bandK, HS, PX_PER_M);
   paintActor(ctx, ACTORS, "esteroPescadorBoat", {
@@ -415,6 +435,9 @@ function drawPescador(e, view, t) {
 // is a thing you can see rather than a thing you find out.
 function drawYate(e, view, t) {
   const HS = ACTORS.vehicle3d.hullSide, Y = resolveActorRecord(ACTORS, "esteroYacht");
+  // en 3D, el casco con cubierta y su cabina con la franja de ventanas (`vesselRigs.js → hull3d`)
+  if (hull3d(e.x, e.y, e.a, 1, ACTORS.vehicle3d.yachtHull, ACTORS.vehicle3d.yachtHullM, ACTORS.hull.boottop, Y.topsides, HS.bandK, PX_PER_M,
+    { floorK: 1, floor: Y.topsides, cabin: { uK: -0.12, lenK: 0.5, hM: Y.heightM - ACTORS.vehicle3d.yachtHullM, ink: Y.cabin, window: Y.windows } })) return;
   const ro = paintHullSides(ctx, e.x, e.y, e.a, 1, ACTORS.vehicle3d.yachtHull, ACTORS.vehicle3d.yachtHullM,
     ACTORS.hull.boottop, Y.topsides, HS.bandK, HS, PX_PER_M);
   ctx.save(); ctx.translate(ro.dx, ro.dy);

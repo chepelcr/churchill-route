@@ -41,7 +41,13 @@
     "topsides": "#f6f2e8",
     "topsidesNote": "el blanco de la obra muerta. Es un PARÁMETRO de `paintHull`, así que un barco puede traer el suyo; esto es el que sale por omisión.",
     "boottop": "#e2503f",
-    "boottopNote": "la franja roja en la línea de flotación — lo que hace que se lea como barco y no como cáscara."
+    "boottopNote": "la franja roja en la línea de flotación — lo que hace que se lea como barco y no como cáscara.",
+    "view3d": {
+      "_note": "EL CASCO EN 3D (`vesselRigs.js → hull3d`): el costado y la cubierta del lienzo no se ven en 3D, así que el casco se entrega por el aparejo. Se hunde `sinkK` de su alto bajo el agua para no flotar encima; un bote abierto lleva su plan a `floorK` del alto (del color de su obra muerta, como lo pinta el lienzo desde arriba), la borda de `gunwaleM` de ancho y sus bancadas a `thwartK`, de `thwartM` de ancho, en `thwart`. El motor fuera de borda mide `outboardM` [largo, ancho, alto] y sale `outboardBackM` detrás del espejo; la consola, `consoleM` [largo, ancho, alto]. La cabina lleva su franja de ventanas de `windowK[0]` a `windowK[1]` de su alto; la chimenea mide `funnelM` [lado, alto].",
+      "sinkK": 0.12, "floorK": 0.35, "gunwaleM": 0.14, "thwart": "#8a5f33", "thwartK": 0.5, "thwartM": 0.35,
+      "outboardM": [0.45, 0.4, 1.3], "outboardBackM": 0.22, "consoleM": [0.55, 0.7, 1.0],
+      "windowK": [0.5, 0.8], "funnelM": [0.6, 1.2]
+    }
   },
   "coins": {
     "_note": "Las cuatro monedas, cada una una PROMESA distinta al jugador. `CoinType` (el enum generado) dice cuáles existen; esto dice de qué metal son. `bonus` y `frozen` están implementadas y sin aparecer todavía, que es a propósito: arte sin un valor que lo seleccione es deriva, y nombrarlas es lo que mantiene la paleta honesta.",

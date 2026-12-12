@@ -25,7 +25,7 @@ import { hslHex, paintPerson3d, paintRider } from "./people3d.js";
 import { drawCart3d } from "./furniture3d.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
-import { hullOutline, paintHullSides } from "./vesselRigs.js";
+import { hull3d, hullOutline, paintHullSides } from "./vesselRigs.js";
 import { sink3d } from "../sink3d.js";
 import PRODUCTS_JSON from "../../../content/world/products.json" with { type: "json" };
 
@@ -139,8 +139,9 @@ function drawPlayero(pe) {
     // ACOSTADA EN SU TOALLA, boca arriba: su persona de Tsuru vista desde arriba, la cabeza hacia donde la
     // tenía el dibujo; la toalla es del lienzo (en 3D, la arena)
     const r = resolveActorRecord(ACTORS, "playero"), ang = pe.ang || 0, look = avatarOf(pe, "playa");
+    // la toalla: en el lienzo, pintada; en 3D, una pieza plana bajo su cuerpo (`three/avatars.js → towelOf`)
     if (!sink3d()) paintTowel(pe, ang, r);
-    if (paintPersonTop(pe, look, { facing: ang + Math.PI, lying: true })) return;
+    if (paintPersonTop(pe, look, { facing: ang + Math.PI, lying: true, towel: towelInk(pe, r) })) return;
     paintStanding("playero", actorFrame("playero", pe));
     return;
   }
@@ -224,6 +225,9 @@ function drawSwimmer(pe) {
   if (paintPersonTop(pe, look, { swim: true })) return;
   paintActor(ctx, ACTORS, "swimmer", actorFrame("swimmer", pe));
 }
+
+/** La tinta de la toalla: el tono de su dueño con la saturación y la luz del registro. */
+const towelInk = (pe, r) => `hsl(${pe.hue || 0}, ${r.towel[0]}%, ${r.towel[1]}%)`;
 
 /** LA TOALLA de quien toma el sol, en el tono de su dueño, a lo largo de su cuerpo (como el dibujo de siempre). */
 function paintTowel(pe, ang, r) {
@@ -468,6 +472,11 @@ function drawBoat(b) {
   }
   // EL CASCO TIENE COSTADO: del agua a la borda, y el arte de siempre arriba, levantado
   const HS = V3D.hullSide;
+  // en 3D, el casco por el aparejo (`vesselRigs.js → hull3d`): con cabina el grande, abierta y con motor la panga
+  if (hull3d(b.x, b.y + bob, 0, dir, hullOutline(size.L, size.H), ACTORS.hull.heightM, ACTORS.hull.boottop, ACTORS.hull.topsides,
+    HS.bandK, PX_PER_M, size.big
+      ? { floorK: 1, floor: ACTORS.hull.topsides, cabin: { uK: -0.15, lenK: 0.42, hM: record.heightM - ACTORS.hull.heightM, ink: record.cabin, window: record.window, funnel: record.funnel } }
+      : { thwarts: [{ uK: 0.25 }, { uK: -0.35 }], outboard: record.outboard })) return;
   const ro = paintHullSides(ctx, b.x, b.y + bob, 0, dir, hullOutline(size.L, size.H), ACTORS.hull.heightM,
     ACTORS.hull.boottop, ACTORS.hull.topsides, HS.bandK, HS, PX_PER_M);
   ctx.save(); ctx.translate(ro.dx, ro.dy);
@@ -490,8 +499,20 @@ function drawBoat(b) {
 function drawSchool(sc, t) {
   const C = resolveActorRecord(ACTORS, "school").composition;
   paintActor(ctx, ACTORS, "school", actorFrame("school", sc, t, { radius: sc.r }));
+  const SK = sink3d(), FB = ACTORS.forms[C.boat].values, R = resolveActorRecord(ACTORS, "school");
   for (const b of sc.fleet) {
     if (b.x === undefined) continue;
+    // EN 3D, cada panga por el aparejo (`vesselRigs.js → hull3d`), con su consola y su motor, y su pescador una
+    // persona de Tsuru sentada a popa; el lienzo no se vería
+    if (SK && hull3d(b.x, b.y, b.a || 0, 1, hullOutline(FB.L, FB.H), ACTORS.hull.heightM, ACTORS.hull.boottop, ACTORS.hull.topsides,
+      V3D.hullSide.bandK, PX_PER_M, { thwarts: [{ uK: 0.3 }, { uK: -0.4 }], console: { uK: -0.05, ink: R.console }, outboard: R.outboard })) {
+      const a = b.a || 0, back = -0.4 * FB.L;
+      SK.avatar?.(b._fisher ??= {}, lookFor("muellero", `atun:${Math.round((b.ph || 0) * 1000)}`), {
+        x: b.x + Math.cos(a) * back, y: b.y + Math.sin(a) * back, facing: a, seated: true,
+        baseM: ACTORS.hull.heightM * ACTORS.hull.view3d.thwartK,
+      });
+      continue;
+    }
     paintActorForm(ctx, ACTORS, C.boat, {
       x: b.x, y: b.y, rotation: b.a || 0, timeMs: t * 1000,
     });
@@ -772,9 +793,16 @@ export function drawParkWalk(walk, p, veh) {
   // EL CAMINANTE ES TU PERSONAJE (`three/avatars.js`), con el paso que la simulación avanzó por distancia. Si su
   // modelo todavía se está tallando, ese cuadro sale la figura de siempre
   const SK = sink3d(), avatar = state.player?.avatar, chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
+  // EN SILLA DE RUEDAS NO SE PONE DE PIE: mientras se baja (o se sube), la silla la espera vacía junto al vehículo y
+  // la persona pasa sentada del asiento a ella; al llegar, la silla va con ella
+  const transfer = chair && walk.phase !== "walking";
+  if (transfer && SK?.avatar && avatar) {
+    const spot = walk.phase === "leaving" ? walk.step : walk.start;
+    SK.avatar(walk.chairSpot ??= {}, avatar, { x: spot.x, y: spot.y, facing: walk.facing ?? walk.actor.ang, seated: true, chair, chairOnly: true });
+  }
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
     x: walk.actor.x, y: walk.actor.y, facing: walk.actor.ang, baseM: walk.footHeightM, gait: walk.gaitState,
-    seated: !!chair, chair,
+    seated: !!chair, chair: transfer ? null : chair,
   })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d(walk.actor, {

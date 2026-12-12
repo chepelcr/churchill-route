@@ -11,12 +11,14 @@
 // EL CASCO DE UNA PANGA, UN YATE O EL BARCO DEL PUERTO no tiene receta de cajas: su arte se levanta
 // a la altura de su borda y `paintHullSides` pinta su costado —la franja de flotación y la obra
 // muerta— repitiendo su contorno del agua a la borda, como la silueta de un carro.
+import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { ferryCanopyBounds } from "../ferryVeil.js";
 import { state } from "../../game/state.js";
 import { hash01, lastT, mixColor } from "./gfx.js";
 import { paintDancer } from "./people3d.js";
 import { lookFor } from "../../avatar/people.js";
 import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
+import { sink3d } from "../sink3d.js";
 
 /**
  * El ferry. `R` es el aparejo en el marco del barco (u a lo largo, v de banda a banda, metros);
@@ -127,6 +129,77 @@ export function paintHullSides(g, x, y, ang, sx, pts, heightM, low, high, bandK,
   band(0, bandK, low);
   band(bandK, 1, high);
   return o;
+}
+
+/** La semimanga del contorno `P` ([u, v] en metros) a la altura `u` de su eslora. */
+function beamAt(P, u) {
+  let half = 0;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length];
+    if ((a[0] - u) * (b[0] - u) > 0 || a[0] === b[0]) continue;
+    const t = (u - a[0]) / (b[0] - a[0]);
+    half = Math.max(half, Math.abs(a[1] + (b[1] - a[1]) * t));
+  }
+  return half;
+}
+
+/**
+ * EL CASCO EN 3D. `paintHullSides` y el arte de la cubierta se pintan en el lienzo, que en 3D no se ve: con el
+ * sumidero puesto el casco se entrega por el aparejo, en metros del marco del barco (proa hacia +u, por `sx`). El
+ * costado en sus dos franjas —la de flotación hasta `bandK`, la obra muerta arriba—, hundido un poco para no flotar
+ * encima; el plan a `fit.floorK` del alto (un bote abierto como la panga se ve hueco y su gente va adentro; uno con
+ * cubierta, 1), y lo que el barco lleva (`fit`): bancadas, consola, motor fuera de borda, cabina con su franja de
+ * ventanas y chimenea. Las tintas son las de su registro; las medidas, `actors.json → hull.view3d`. Sin sumidero
+ * no hace nada (el lienzo ya pintó el suyo) y devuelve false.
+ */
+export function hull3d(x, y, ang, sx, pts, heightM, low, high, bandK, ppm, fit = {}) {
+  const SK = sink3d();
+  if (!SK?.rig) return false;
+  const V = ACTORS.hull.view3d, R = SK.rig(x, y, ang, ppm, "cam", null, heightM);
+  const P = [];
+  for (let i = 0; i < pts.length; i += 2) P.push([(pts[i] * sx) / ppm, pts[i + 1] / ppm]);
+  if (sx < 0) P.reverse();
+  let L = 0;
+  for (const [u] of P) L = Math.max(L, Math.abs(u));
+  const z0 = -V.sinkK * heightM, hb = bandK * heightM, bow = Math.sign(sx) || 1;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length];
+    R.poly([[a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], hb], [a[0], a[1], hb]], low);
+    R.poly([[a[0], a[1], hb], [b[0], b[1], hb], [b[0], b[1], heightM], [a[0], a[1], heightM]], high);
+  }
+  const floorK = fit.floorK ?? V.floorK, fz = heightM * floorK;
+  R.poly(P.map(([u, v]) => [u, v, fz]), fit.floor || high);
+  if (floorK < 1) {
+    // LA BORDA: el canto de arriba del costado, con su ancho, para que desde arriba el bote tenga orilla
+    let B = 0;
+    for (const [, v] of P) B = Math.max(B, Math.abs(v));
+    const ku = 1 - V.gunwaleM / L, kv = 1 - V.gunwaleM / B;
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length];
+      R.poly([[a[0], a[1], heightM], [b[0], b[1], heightM], [b[0] * ku, b[1] * kv, heightM], [a[0] * ku, a[1] * kv, heightM]], high);
+    }
+  }
+  const at = (k) => k * L * bow;
+  for (const t of fit.thwarts || []) {
+    const u = at(t.uK), w = 2 * beamAt(P, u) * 0.96;
+    if (w > 0) R.box(u, 0, heightM * V.thwartK - 0.07, heightM * V.thwartK + 0.07, V.thwartM, w, t.ink || V.thwart);
+  }
+  if (fit.console) {
+    const [l, w, h] = V.consoleM;
+    R.box(at(fit.console.uK), 0, fz, fz + h, l, w, fit.console.ink);
+  }
+  if (fit.outboard) {
+    const [l, w, h] = V.outboardM, u = -bow * (L + V.outboardBackM);
+    R.box(u, 0, z0, z0 + h, l, w, fit.outboard);
+  }
+  if (fit.cabin) {
+    const C = fit.cabin, u = at(C.uK), len = C.lenK * 2 * L, w = 2 * beamAt(P, u) * (C.beamK ?? 0.78);
+    R.box(u, 0, fz, fz + C.hM, len, w, C.ink);
+    if (C.window) R.box(u, 0, fz + C.hM * V.windowK[0], fz + C.hM * V.windowK[1], len + 0.06, w + 0.06, C.window);
+    if (C.funnel) R.box(u - bow * len * 0.2, 0, fz + C.hM, fz + C.hM + V.funnelM[1], V.funnelM[0], V.funnelM[0], C.funnel);
+  }
+  R.flush();
+  return true;
 }
 
 /** El contorno de un casco de semieslora L y semimanga H (proa en +x), como lo dibuja `hull`. */

@@ -2454,9 +2454,12 @@
       "straw": "#eac982",
       "shingles": ["#866249", "#ab815b", "#94714e"],
       "people": {
-        "melchor": { "robe": ["#7d222f", "#a63341", "#c64c54"], "mantle": "#eabf79", "skin": "#e1a77f", "hair": "#e9d8bc", "beard": true, "crown": true, "gift": "#dbae55" },
-        "gaspar": { "robe": ["#225951", "#30736a", "#529683"], "mantle": "#b8ded0", "skin": "#d49156", "hair": "#4b2a31", "beard": true, "crown": true, "gift": "#c38f69" },
-        "baltasar": { "robe": ["#372a65", "#594288", "#7860a7"], "mantle": "#d9b76f", "skin": "#8d523d", "hair": "#3c2932", "crown": true, "gift": "#ced8c6" },
+        "melchor": { "robe": ["#7d222f", "#a63341", "#c64c54"], "mantle": "#eabf79", "skin": "#e1a77f", "hair": "#e9d8bc", "beard": true, "crown": true, "gift": "#9d5033",
+          "giftStyle": { "form": "chest", "trim": "#ffcc6f", "accent": "#64301f", "seal": "#8b3021", "glow": "#ffe294" } },
+        "gaspar": { "robe": ["#225951", "#30736a", "#529683"], "mantle": "#b8ded0", "skin": "#d49156", "hair": "#4b2a31", "beard": true, "crown": true, "gift": "#ca8a52",
+          "giftStyle": { "form": "vessel", "trim": "#f5c98e", "accent": "#386964", "seal": "#275149", "glow": "#bdf7d7" } },
+        "baltasar": { "robe": ["#372a65", "#594288", "#7860a7"], "mantle": "#d9b76f", "skin": "#8d523d", "hair": "#3c2932", "crown": true, "gift": "#3d637b",
+          "giftStyle": { "form": "reliquary", "trim": "#c8e5e7", "accent": "#334960", "seal": "#634690", "glow": "#e2c4fb" } },
         "maria": { "robe": ["#315177", "#3b6ea3", "#669bca"], "mantle": "#e3e7da", "skin": "#edb884", "hair": "#4e382c", "veil": true },
         "jose": { "robe": ["#77502a", "#916646", "#b38754"], "mantle": "#a8c293", "skin": "#cb9268", "hair": "#553d33", "beard": true, "staff": true },
         "angel": { "robe": ["#d2bc91", "#f5e5bb", "#fff2cf"], "mantle": "#fff6ed", "skin": "#e6b886", "hair": "#d1a269", "halo": true }

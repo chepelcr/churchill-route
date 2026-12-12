@@ -147,6 +147,70 @@ function box(m, c, s, color) {
   for (const [a, b, cc, d, k] of faces) m.quad(a, b, cc, d, dim(color, k));
 }
 
+/** Repisa y caras biseladas de los recipientes, medidas desde el agarre de ambas manos. */
+function facetedGift(m, [x, y, z], [depth, , width], profile) {
+  const corners = [[1, 0.59], [0.59, 1], [-0.59, 1], [-1, 0.59], [-1, -0.59], [-0.59, -1], [0.59, -1], [1, -0.59]];
+  const rings = profile.map(([lift, scale]) => corners.map(([u, v]) => [x + u * depth * scale / 2, y + lift, z + v * width * scale / 2]));
+  for (let level = 0; level < rings.length - 1; level++) {
+    const a = rings[level], b = rings[level + 1], color = profile[level][2];
+    for (let i = 0; i < corners.length; i++) {
+      const j = (i + 1) % corners.length;
+      m.quad(a[i], b[i], b[j], a[j], dim(color, i % 2 ? 0.84 : 1));
+    }
+  }
+  const top = rings.at(-1), bottom = rings[0], topInk = profile.at(-1)[2];
+  for (let i = 0; i < corners.length; i++) {
+    const j = (i + 1) % corners.length;
+    m.tri([x, top[0][1], z], top[j], top[i], topInk);
+    m.tri([x, bottom[0][1], z], bottom[i], bottom[j], profile[0][2]);
+  }
+}
+
+/** Herrajes y grabados en el plano frontal, con relieve suficiente para leerlos de lejos. */
+function giftSeal(m, [x, y, z], radius, color, points = 4) {
+  const center = [x, y, z], n = points === 4 ? 4 : points * 2;
+  const at = (i) => {
+    const a = i / n * TAU, r = n > 4 && i % 2 ? radius * 0.42 : radius;
+    return [x, y + r * Math.cos(a), z + r * Math.sin(a)];
+  };
+  for (let i = 0; i < n; i++) m.tri(center, at(i), at(i + 1), color);
+}
+
+function giftPieces(piece, center, look) {
+  const { form, trim, accent, seal, glow } = look.giftStyle;
+  const size = K.gift.sizeCells, [depth, , width] = size, [x, y, z] = center;
+  const body = rgb(look.gift), metal = rgb(trim), dark = rgb(accent), enamel = rgb(seal);
+  const front = x + depth / 2;
+  piece("spine", (m) => {
+    if (form === "chest") {
+      box(m, [x, y - 0.58, z], [depth, 3.35, width], body);
+      box(m, [x, y - 1.99, z], [depth + 0.12, 0.37, width], dark);
+      box(m, [x, y + 1.18, z], [depth + 0.12, 0.4, width], metal);
+      box(m, [x - 0.12, y + 1.76, z], [depth * 0.94, 0.78, width * 0.96], dark);
+      box(m, [x - 0.24, y + 2.22, z], [depth * 0.75, 0.16, width * 0.85], body);
+      for (const side of [-1, 1]) {
+        box(m, [front, y - 0.34, z + side * 2.32], [0.21, 2.74, 0.34], metal);
+        box(m, [x - 0.19, y + 2.26, z + side * 1.94], [depth * 0.77, 0.12, 0.34], metal);
+      }
+    } else {
+      const levels = form === "vessel"
+        ? [[-2.18, 0.69, metal], [-1.7, 0.72, body], [-0.76, 1, body], [0.45, 1, metal],
+          [0.75, 1, body], [1.65, 0.63, dark], [1.97, 0.55, metal], [2.45, 0.35, dark],
+          [2.85, 0.24, metal]]
+        : [[-2.20, 0.76, metal], [-1.87, 0.97, dark], [-1.46, 0.98, body], [-0.68, 1, body],
+          [0.54, 1, metal], [0.86, 0.98, body], [1.94, 0.72, body], [2.22, 0.37, metal],
+          [2.64, 0.23, metal]];
+      facetedGift(m, center, size, levels);
+    }
+    const points = form === "chest" ? 4 : form === "vessel" ? 6 : 8;
+    giftSeal(m, [front + 0.08, y, z], 1.09, metal, points);
+    giftSeal(m, [front + 0.10, y, z], 0.71, enamel);
+  });
+  piece("spine", (m) => {
+    giftSeal(m, [front + 0.12, y, z], 0.39, rgb(glow), form === "vessel" ? 4 : 6);
+  }, true);
+}
+
 /** Un palo vertical (el bastón) de `y0` a `y1` en (x, z), con su gancho arriba. */
 function staff(m, x, z, y0, y1, r, color) {
   const n = 6, P = (a, y, cx = x, cz = z) => [cx + r * Math.cos(a), y, cz + r * Math.sin(a)];
@@ -227,7 +291,9 @@ export function costumePieces(carved, look, inks) {
   }
   if (look.gift) {
     const [gx, gy] = K.gift.atCells;
-    piece("spine", (m) => box(m, [gx, neck - gy, 0], K.gift.sizeCells, rgb(look.gift)));
+    const center = [gx, neck - gy, 0];
+    if (look.giftStyle) giftPieces(piece, center, look);
+    else piece("spine", (m) => box(m, center, K.gift.sizeCells, rgb(look.gift)));
   }
   if (look.halo) {
     // las alas del ángel, desde los omóplatos

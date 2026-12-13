@@ -366,3 +366,67 @@ class RadioTests(unittest.TestCase):
         self.assertNotIn("import ", code)
         for forbidden in ("window", "document", "Math.random", "localStorage"):
             self.assertNotIn(forbidden, code, f"radio.js must not touch {forbidden}")
+
+
+class VillaMusicTests(unittest.TestCase):
+    """LA MÚSICA DE LA VILLA — `audio.json → villa` and `src/audio/carol.js`.
+
+    A score is a transcription, and a transcription fails quietly: a bar one
+    eighth short drifts every note after it off the drummer's beat, and a part
+    naming an instrument the band does not have throws only in the browser.
+    """
+
+    CAROL_JS = os.path.join(ROOT, "src", "audio", "carol.js")
+    VALUES = {"2": 2.0, "4": 1.0, "8": 0.5, "16": 0.25}
+
+    def setUp(self):
+        self.villa = json.loads(read(AUDIO_JSON))["villa"]
+        self.carol = read(self.CAROL_JS)
+        m = re.search(r"export const CAROL_VOICES = \[([^\]]*)\]", self.carol)
+        self.voices = set(re.findall(r'"(\w+)"', m.group(1)))
+
+    def beats(self, token):
+        name, value = token.split(":")
+        self.assertRegex(name, r"^(r|[A-G][#b]?\d)$", token)
+        dotted = value.endswith(".")
+        return self.VALUES[value.rstrip(".")] * (1.5 if dotted else 1)
+
+    def test_the_playlist_names_songs_that_exist(self):
+        songs = self.villa["songs"]
+        self.assertIn("tamborilero", self.villa["playlist"])
+        for sid in self.villa["playlist"]:
+            self.assertIn(sid, songs)
+            song = songs[sid]
+            self.assertTrue(("file" in song) != ("bars" in song), f"{sid}: a recording OR a score")
+            if "file" in song:
+                self.assertTrue(os.path.exists(os.path.join(ROOT, "public", song["file"])), song["file"])
+
+    def test_every_bar_fills_its_meter(self):
+        for sid, song in self.villa["songs"].items():
+            if "bars" not in song:
+                continue
+            n, d = song["meter"]
+            for i, bar in enumerate(song["bars"], 1):
+                total = sum(self.beats(t) for t in bar.split())
+                self.assertAlmostEqual(total, n * 4 / d, msg=f"{sid} bar {i}: {bar}")
+            self.assertEqual(len(song.get("chords", song["bars"])), len(song["bars"]))
+
+    def test_every_part_names_an_instrument_the_band_has(self):
+        for sid, song in self.villa["songs"].items():
+            for part in song.get("parts", []) + [song.get("bass") or {}, song.get("drum") or {}]:
+                if part:
+                    self.assertIn(part["voice"], self.voices, f"{sid}: {part}")
+
+    def test_los_peces_keeps_the_drummers_beat(self):
+        """The parade drum follows whichever song plays; at the same tempo it never stumbles."""
+        peces, tambor = self.villa["songs"]["peces"], self.villa["songs"]["tamborilero"]
+        self.assertAlmostEqual(60 / peces["bpm"], tambor["beatS"], places=4)
+        self.assertEqual(peces["bars"][0], "C5:4 C5:8 C5:8")
+        self.assertEqual(len(peces["bars"]), 32)
+
+    def test_the_band_is_pure(self):
+        code = re.sub(r"/\*.*?\*/", "", self.carol, flags=re.S)
+        code = re.sub(r"//[^\n]*", "", code)
+        self.assertNotIn("import ", code)
+        for forbidden in ("window", "document", "Math.random", "localStorage"):
+            self.assertNotIn(forbidden, code, f"carol.js must not touch {forbidden}")

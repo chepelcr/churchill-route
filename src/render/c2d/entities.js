@@ -287,7 +287,7 @@ function drawCar(c, pass = null) {
   // luz y oscuridad entre ellos es un carro invisible que se te viene encima —
   // y las calaveras son lo único que se ve de uno que se aleja.
   if (nightLevel() > 0.001) {
-    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(angle); paintHeadlights(ctx, hw, hh); ctx.restore();
+    headlightsAt(c, c.x, c.y, angle, hw, hh);
   }
   const R = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, "cam", V3D.shade, heightM);
   rigBoxes(R, kind.body3d || [], hwM, hhM, color);
@@ -478,12 +478,7 @@ function drawBoat(b) {
   const size = record.variants[variant].values;
   const source = { timeMs: lastT, worldX: b.x, worldY: b.y };
   const { bob = 0 } = actorAnimationValues(record.animations, source);
-  if (nightLevel() > 0.001) {
-    ctx.save();
-    ctx.translate(b.x, b.y + bob); ctx.scale(dir, 1);
-    paintHeadlights(ctx, size.L, size.H);
-    ctx.restore();
-  }
+  if (nightLevel() > 0.001) headlightsAt(b, b.x, b.y + bob, dir < 0 ? Math.PI : 0, size.L, size.H);
   // EL CASCO TIENE COSTADO: del agua a la borda, y el arte de siempre arriba, levantado
   const HS = V3D.hullSide;
   // en 3D, el casco por el aparejo (`vesselRigs.js → hull3d`): con cabina el grande, abierta y con motor la panga
@@ -568,8 +563,17 @@ function drawTargetCustomer(t) {
   const c = state.carrying.customer, r = resolveActorRecord(ACTORS, "targetCustomer");
   // su plataforma y el aro que late quedan en el suelo; ella se para encima, saludando
   const P = ACTORS.person3d.customer, pulse = P.ringPx + Math.sin(t * 1000 * P.pulseRate) * P.pulsePx;
-  ctx.fillStyle = r.pad; ctx.beginPath(); ctx.arc(c.x, c.y, P.padPx, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = r.ring; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c.x, c.y, pulse, 0, Math.PI * 2); ctx.stroke();
+  const pad = (g, x, y) => {
+    g.fillStyle = r.pad; g.beginPath(); g.arc(x, y, P.padPx, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = r.ring; g.lineWidth = 2; g.beginPath(); g.arc(x, y, pulse, 0, Math.PI * 2); g.stroke();
+  };
+  // EN 3D, una calcomanía que se va con el pedido (`collector.decal`): pintada en el lienzo, el suelo de cerca la
+  // horneaba en su trozo y el aro seguía latiendo en la acera después de entregar
+  const SK = sink3d();
+  if (SK) {
+    const R = P.ringPx + P.pulsePx + 3;
+    SK.decal?.(c, { x: c.x, y: c.y, wPx: 2 * R, hPx: 2 * R, zM: 0.03, paint: (g) => pad(g, 0, 0) });
+  } else pad(ctx, c.x, c.y);
   // MIRA AL CARRO QUE LE TRAE EL PEDIDO. Se pinta una copia por cuadro, y una copia no recuerda hacia
   // dónde se movió: sin rumbo propio caía al respaldo de `facingOf` y giraba a un ángulo nuevo cada
   // cuadro — la clienta temblaba en su plataforma.
@@ -719,6 +723,27 @@ export function paintHeadlights(g, hw, hh, c = HEADLIGHTS) {
   g.restore();
 }
 
+/**
+ * LOS FAROS DONDE ESTÁ EL VEHÍCULO (`x`, `y`, rumbo `a`). En el lienzo, el dibujo de siempre en su marco. En 3D
+ * no se pintan en el lienzo: en el suelo de cerca quedaban HORNEADOS en la textura del trozo —conos pegados donde
+ * pasó un carro, sin seguirle la trompa— y en la recolección se perdían. Se entregan como una calcomanía que la
+ * vista 3D mueve con su dueño cada cuadro (`collector.decal`); el sumidero del suelo no la tiene, y no se pintan.
+ */
+function headlightsAt(owner, x, y, a, hw, hh, c = HEADLIGHTS) {
+  const SK = sink3d();
+  if (SK) {
+    if (!SK.decal) return;
+    const reach = hw + c.beam, half = Math.max(hh, Math.tan(c.spread) * c.beam * 0.5 + hh * 0.55) + c.lampR + 1;
+    SK.decal(owner, {
+      x, y, ang: a, wPx: 2 * (reach + 2), hPx: 2 * half, zM: 0.04, opacity: nightLevel(),
+      sig: `faros:${hw}|${hh}|${c.beam}|${c.spread}|${c.color}|${c.alpha}`, glow: true,
+      paint: (g) => paintSystemHeadlights(g, hw, hh, c),
+    });
+    return;
+  }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); paintHeadlights(ctx, hw, hh, c); ctx.restore();
+}
+
 const EFFECT_PAINTERS = {
   // El cono va DEBAJO del casco (`under: true`), o la luz sale encima de la
   // trompa en vez de salir de ella.
@@ -726,11 +751,7 @@ const EFFECT_PAINTERS = {
     under: true,
     paint: (p, veh, c) => {
       if (nightLevel() <= 0.001) return;
-      ctx.save();
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.a);
-      paintHeadlights(ctx, veh.w / 2, veh.h / 2, c);
-      ctx.restore();
+      headlightsAt(p, p.x, p.y, p.a, veh.w / 2, veh.h / 2, c);
     },
   },
 
@@ -776,6 +797,8 @@ function drawPlayer(p, veh) {
     const bank = effects.find((e) => e.id === "bank");
     paintPlayer3d(p.x + ux, p.y + uy, p.a, veh, { bank: bank ? vehicleBank(p, bank.cfg) : null });
     if (state.carrying) {
+      const SK = sink3d();
+      if (SK) { carriedCargo3d(SK, p.x + ux, p.y + uy, p.a, veh); return; }
       ctx.save(); ctx.translate(p.x + ux, p.y + uy); ctx.rotate(p.a);
       const ro = bodyLift(p, veh, veh.cargoM); ctx.translate(ro[0], ro[1]);
       drawCarriedCargo(ctx, state.vehicleKey, veh, state.carrying);
@@ -825,6 +848,40 @@ export function drawParkWalk(walk, p, veh) {
   paintPerson3d(walk.actor, {
     body: driver.shirt, skin: driver.skin, hair: driver.hair,
     baseM: walk.footHeightM, walk: { stride: walk.stride, gait: walk.gait },
+  });
+}
+
+/**
+ * LA CARGA EN 3D va SOBRE el vehículo: su mismo arte, en una calcomanía horizontal que viaja con el aparejo del
+ * jugador (`collector.decal` con la marca "player": se esconde y se achica con él). Su altura es `cargoM`, salvo
+ * que una caja de `body3d` la cubra: el toldo del tuktuk y la sombrilla del carrito de helados la tapaban, así que
+ * sube a la tapa de lo que tiene encima. Pintada en el lienzo, el suelo de cerca la horneaba donde estaba el carro.
+ */
+const CARGO_TOP = new WeakMap();
+function cargoHeight3d(veh, u, v) {
+  let memo = CARGO_TOP.get(veh);
+  if (!memo) CARGO_TOP.set(veh, memo = new Map());
+  const key = `${Math.round(u)},${Math.round(v)}`;
+  if (memo.has(key)) return memo.get(key);
+  const hw = veh.w / 2, hh = veh.h / 2;
+  let z = veh.cargoM ?? veh.heightM ?? V3D.defaultHeightM;
+  for (const b of veh.body3d || []) {
+    if (b.wheel || b.tube || !b.size || !b.z) continue;
+    const du = Math.abs(u - b.at[0] * hw), dv = Math.abs(v - b.at[1] * hh);
+    if (du <= b.size[0] * hw && dv <= b.size[1] * hh) z = Math.max(z, b.z[1]);
+  }
+  memo.set(key, z);
+  return z;
+}
+function carriedCargo3d(SK, x, y, a, veh) {
+  if (!SK.decal) return;
+  const { style, mount } = vehicleCargo(state.vehicleKey);
+  const container = ACTORS.cargo[style] || ACTORS.cargo.bag;
+  const { contents } = (CARGO_PLACERS[container.placement] || CARGO_PLACERS["vehicle-mount"])(mount, veh);
+  const S = Math.max(veh.w, veh.h) + 16;
+  SK.decal(state, {
+    x, y, ang: a, wPx: S, hPx: S, zM: cargoHeight3d(veh, contents.x, contents.y) + 0.03, lit: true, player: true,
+    paint: (g) => drawCarriedCargo(g, state.vehicleKey, veh, state.carrying),
   });
 }
 

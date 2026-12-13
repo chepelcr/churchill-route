@@ -9,6 +9,7 @@ import { economy } from "./economy.js";
 import { state } from "./state.js";
 import { colorOf, duration as lightDuration } from "../domain/villaLights.js";
 import { sfx } from "./audio.js";
+import AUDIO from "../assets/audio.json" with { type: "json" };
 
 const price = 25;
 const ease = t => {
@@ -40,7 +41,10 @@ export function leaveRide(walk) {
 }
 
 let signature, next = 1;
-export function advanceParade(dt, seconds) {
+// `beat`: en qué tiempo (negra) va la canción de la villa, o null si no suena; entonces el tambor sigue el reloj
+// del juego al paso del tamborilero (`audio.json → villa.songs.tamborilero`)
+const SILENT = AUDIO.villa.songs.tamborilero, SILENT_BEAT_S = SILENT.beatS, SILENT_OFFSET_S = SILENT.offsetS;
+export function advanceParade(dt, beat) {
   const pack = villa();
   const key = pack?.key;
   if (signature !== key) {
@@ -56,7 +60,7 @@ export function advanceParade(dt, seconds) {
     next = 1;
   }
   if (parade.path.length < 2) return;
-  parade.beat = (seconds - 0.08) / 0.508474;
+  parade.beat = beat ?? ((state.villaClock || 0) - SILENT_OFFSET_S) / SILENT_BEAT_S;
   const [x, y] = parade.path[next], dx = x - parade.x, dy = y - parade.y;
   const length = Math.hypot(dx, dy), step = Math.min(length, dt * ppm * 1.32);
   const turn = Math.atan2(dy, dx) - parade.angle;

@@ -334,9 +334,14 @@ class HeadlightTests(unittest.TestCase):
         src = source(os.path.join(ROOT, "src", "render", "c2d", "entities.js"))
         car = src.split("function drawCar(", 1)[1].split("\n}", 1)[0]
         boat = src.split("function drawBoat(", 1)[1].split("\n}", 1)[0]
+        # `headlightsAt` es el único camino: en el lienzo pinta `paintHeadlights`; en 3D entrega una calcomanía que
+        # sigue al vehículo (horneados en el suelo de cerca, los conos quedaban pegados donde pasó)
+        helper = src.split("function headlightsAt(", 1)[1].split("\n}", 1)[0]
+        self.assertIn("paintHeadlights", helper)
+        self.assertIn("decal", helper)
         for name, body in (("drawCar", car), ("drawBoat", boat)):
             with self.subTest(painter=name):
-                self.assertIn("paintHeadlights", body)
+                self.assertIn("headlightsAt(", body)
 
     def test_night_is_behaviour_and_stays_in_the_painter(self):
         blob = read(os.path.join(ROOT, "src", "assets", "effects.json"))

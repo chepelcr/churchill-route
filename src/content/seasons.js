@@ -30,6 +30,7 @@ function endpoint() {
     const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
     if ((url.protocol !== "https:" && !(local && url.protocol === "http:")) || url.username || url.password) return null;
     const catalog = new URL(url.pathname.replace(/\/$/, "") + route, url.origin);
+    catalog.searchParams.set("schemaVersion", String(schemaVersion));
     return catalog.href;
   } catch { return null; }
 }
@@ -177,6 +178,11 @@ export function seasonTreeHidden({ x, y }) {
 }
 
 export function startSeasonUpdates() {
+  // Sólo la compilación de development trae una copia pública inicial.
+  // Respeta las fechas del evento. Tanto la caché válida como una respuesta
+  // del servicio (incluso vacía por retiro) tienen prioridad.
+  const preview = import.meta.env.VILLA_PREVIEW;
+  if (preview) packs = prepare({ schemaVersion: 1, seasons: [preview] });
   const url = endpoint();
   if (!url) return () => {};
   const cacheKey = `churchill_seasons_v4:${url}`;

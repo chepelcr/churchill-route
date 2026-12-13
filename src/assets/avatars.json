@@ -383,7 +383,7 @@
       "duty": 0.32,
       "liftK": 0.3,
       "bobK": 0.04,
-      "leanDeg": 9,
+      "leanDeg": 8,
       "armSwingDeg": 44,
       "elbowDeg": 88,
       "twistDeg": 10,

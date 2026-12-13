@@ -274,7 +274,7 @@ function spawnOneCar() {
 // arclength at a fixed mid-acera offset and occasionally cross to the other
 // sidewalk. Position is always road + perpendicular offset, so they never
 // wander into a cuadra interior (the free-surface wander did).
-function spawnOnePed() {
+function spawnOnePed(available) {
   const tiles = W.visibleTiles(_cam.x - SPAWN_R, _cam.y - SPAWN_R, _cam.x + SPAWN_R, _cam.y + SPAWN_R);
   const cand = [];
   for (const t of tiles)
@@ -301,13 +301,16 @@ function spawnOnePed() {
       x, y, hue: (Math.random() * 360) | 0, ph: Math.random() * Math.PI * 2,
     };
     // EN PAREJA, lado a lado: la segunda persona va hacia el lado de la acera que tenga suelo
-    if (Math.random() < (STROLL.pairs || 0)) {
+    if (available >= 2 && Math.random() < (STROLL.pairs || 0)) {
       const gap = (STROLL.pairGapM || 0.9) * W.PX_PER_M;
       const k = [1, -1].find((d) => onAcera(r, s, pe.off + d * side * gap));
       if (k) {
         const mate = { ...pe, lead: pe, pairOff: k * side * gap, pairSide: side, hue: (pe.hue + 90 + Math.random() * 180) % 360, ph: pe.ph + 1.7 };
         mate.off = pe.off + mate.pairOff;
+        mate.x = pt.x - Math.sin(pt.ang) * mate.off;
+        mate.y = pt.y + Math.cos(pt.ang) * mate.off;
         pe.mate = mate;
+        return [pe, mate];
       }
     }
     return pe;
@@ -370,7 +373,7 @@ export function advancePed(pe, dt) {
     if (pe.s < 10) { pe.s = 10; pe.v = Math.abs(pe.v); }
     else if (pe.s > r.len - 10) { pe.s = r.len - 10; pe.v = -Math.abs(pe.v); }
     if (Math.random() < dt / (STROLL.crossEveryS || 10) && onAcera(r, pe.s, -pe.side * pe.baseOff)
-        && (!pe.mate || onAcera(r, pe.s, -pe.side * pe.baseOff - pe.mate.pairOff))) { pe.crossing = true; pe.crossPhase = 0; }
+        && (!pe.mate || onAcera(r, pe.s, -pairOffset(pe, pe.mate)))) { pe.crossing = true; pe.crossPhase = 0; }
     // LA ACERA SE ACABA Y EL CAMINANTE SE DEVUELVE. Sólo se comprobaba al nacer: después caminaba
     // el largo ENTERO de su calle a la misma distancia, y donde un costado deja de tener acera —una
     // plaza, un lote, el final de una cuadra— seguía de largo por dentro de la manzana.
@@ -613,7 +616,17 @@ function topUp(arr, target, make, isDead, mine = null) {
   for (let i = arr.length - 1; i >= 0; i--) if (isDead(arr[i])) arr.splice(i, 1);
   let have = mine ? arr.reduce((n, e) => n + (mine(e) ? 1 : 0), 0) : arr.length;
   let guard = 0;
-  while (have < target && guard++ < target * 3) { const e = make(); if (e) { arr.push(e); have++; } }
+  while (have < target && guard++ < target * 3) {
+    const spawned = make(target - have);
+    if (!spawned) continue;
+    if (Array.isArray(spawned)) {
+      arr.push(...spawned);
+      have += spawned.length;
+    } else {
+      arr.push(spawned);
+      have++;
+    }
+  }
 }
 // Stadium spectators (kind "fan"), CONTAINED so they never spill onto the
 // streets or wander the city like ordinary peds. They WANDER THE PITCH, well
@@ -1019,12 +1032,11 @@ export function maintainStreaming() {
   maintainSurfaceCrowds();
   maintainBeachGames();
   topUp(trains, TARGET.trains, spawnOneTrain, (e) => Math.hypot(e.x - _cam.x, e.y - _cam.y) > KEEP_R + 600);
-  // quien nace en pareja trae a su acompañante: entran juntos
-  topUp(pedestrians, TARGET.pedestrians, () => {
-    const pe = spawnOnePed();
-    if (pe?.mate) pedestrians.push(pe.mate);
-    return pe;
-  }, (e) => e.dead || (!e.persistent && far(e)) || (e.lead && (e.lead.dead || !e.lead.road)), (e) => !!e.road);
+  const discardPed = (e) => {
+    const lead = e.lead ?? e;
+    return e.dead || lead.dead || (e.lead && !lead.road) || (!e.persistent && far(lead));
+  };
+  topUp(pedestrians, TARGET.pedestrians, spawnOnePed, discardPed, (e) => !!e.road);
   topUp(vendors, TARGET.vendors, spawnOneVendor, far);
   topUp(animals, TARGET.animals, spawnOneAnimal, (e) => e.dead || far(e));
   topUp(gulls, TARGET.gulls, spawnOneGull, far);

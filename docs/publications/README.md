@@ -14,7 +14,7 @@ separaron el 2026-08-17, porque son dos cosas distintas:
 
 | archivo | estado | de qué habla |
 |---|---|---|
-| `2026-12-13-segui-el-tambor.md` | 📝 en revisión, sin publicar | Villa Navideña del Parque Mora y Cañas. Montaje de 38 s sin audio, pendiente de sonorización y aprobación |
+| `2026-12-13-segui-el-tambor.md` | 📝 en revisión, sin publicar | Villa Navideña del Parque Mora y Cañas. Reel de 38 s con audio en el sitio privado, pendiente de aprobación |
 | `2026-12-05-parque-mora-y-canas.md` | 📝 preparada, sin publicar | reel del Parque Mora y Cañas: todo en 3D, de la vista de arriba del juego al dron, por detrás del Palacio y de vuelta sobre el tanque, en una sola toma |
 | `2026-11-29-clinica-y-municipalidad.md` | 📝 preparada, sin publicar | reel de la Municipalidad y la Clínica San Rafael, grabado en el juego |
 | `2026-11-12-las-playitas.md` | 📝 preparada, sin publicar | afiche y brochure con tres versiones de Las Playitas |

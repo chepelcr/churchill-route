@@ -19,6 +19,22 @@ Las capturas muestran pruebas de desarrollo en Chromium. La vista móvil se emul
 
 Los once visitantes participan en un circuito independiente de la cámara. En cada parada baja un pasajero si hay suficientes a bordo. Cuando hay fila, una plaza libre gira hasta la entrada. Los pasajeros pueden seguir por los senderos hasta el pesebre, dejar una postal o visitar el taller de faroles.
 
+## Del taller al árbol
+
+| Farol personalizado | Campana junto al tanque |
+| --- | --- |
+| ![Farol Brisa del Puerto con la plantilla Golfo](farol.png) | ![Elección de color sin farol](campana.png) |
+| ![Vista aérea del parque](parque.png) | ![Estrella del árbol al final del encendido](arbol.png) |
+
+Al tocar la campana, la corona del tanque inicia un encendido de doce segundos que recorre los siete pasos iluminados y llega al árbol. La postal enviada conserva el color elegido. Sin postal se usa el farol activo o uno de los tres colores gratuitos. La vista aérea es opcional.
+
+| Retrato | Biblioteca del perfil |
+| --- | --- |
+| ![El personaje mira a la cámara junto a la campana](retrato.png) | ![Foto guardada sin controles en el dispositivo](biblioteca.png) |
+| ![Venaditos en el jardín junto a los regalos](venaditos.png) | ![Puesto de faroles junto al paseo](taller.png) |
+
+El paseo usa adoquines de 36 cm en 3D. Para las juntas, la imagen del terreno solo delimita el área y el sombreado dibuja las líneas según la distancia. Las nueve bancas del parque conservan toda su base sobre césped. Se validaron los cuatro bordes de cada banca contra el dibujo y la superficie que usa el juego.
+
 ## Cómo repetir las pruebas
 
 Se necesita Node, pnpm, Python con las dependencias del proyecto y Chromium para Playwright. La prueba general de plantaciones también lee el archivo de configuración del editor privado en `world-editor/vite.config.js`.
@@ -42,7 +58,10 @@ Con el servidor activo, la siguiente prueba intercepta el catálogo de temporada
 
 ```sh
 node tools/smoke-villa.mjs http://127.0.0.1:8787/ tests/fixtures/villa-mora-v4.json
+node tools/smoke-villa-ui.mjs http://127.0.0.1:8787/ logs/villa
 ```
+
+La segunda prueba usa Chromium con pantalla táctil emulada a 844 × 440. Para acortar el recorrido coloca al personaje frente a cada estación y adelanta el reloj de la secuencia de luces. Los botones, el renderizado y el álbum local se prueban en el juego. Las capturas de esta página se eligieron entre varias ejecuciones.
 
 | Verificación | Resultado observado |
 | --- | --- |
@@ -50,8 +69,11 @@ node tools/smoke-villa.mjs http://127.0.0.1:8787/ tests/fixtures/villa-mora-v4.j
 | Recorrido | Taller y buzón visitados, sin puntos fuera del piso permitido ni plazas duplicadas |
 | Embarque del jugador | Cinco viajes completos con los tres tonos de venado, el trineo y el trineo accesible |
 | Cobro | Un solo cargo por viaje, ninguno por saldo insuficiente, asiento inválido u ocupado |
-| Geometría y equipo | 8 pruebas aprobadas |
-| Pruebas generales | 671 aprobadas y 3 omitidas |
+| Salida anticipada | Sexto viaje en trineo con frenado y regreso a piso transitable |
+| Fin de temporada | El jugador vuelve al sendero si desaparece la pasarela |
+| Taller y encendido | Dos faroles, borrador recuperado, guardado independiente, postal y dos ciclos de luz |
+| Geometría, equipo y luces | 9 pruebas aprobadas |
+| Pruebas generales | 673 aprobadas y 3 omitidas |
 | Juego compilado | Arranque y conducción sin excepciones de página |
 
 ## Referencias de la primera implementación

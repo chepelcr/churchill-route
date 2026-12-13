@@ -32,6 +32,13 @@ def read_text(path):
 
 
 class RegistryIndexTests(unittest.TestCase):
+    def test_world_commands_refresh_inventory_after_last_emit(self):
+        scripts = read(os.path.join(ROOT, "package.json"))["scripts"]
+        for name, command in scripts.items():
+            if name.startswith("world:"):
+                self.assertEqual(command.split(" && ")[-1], "node tools/gen-inventory.mjs", name)
+        self.assertIn("--base-only", scripts["world:build"])
+
     def setUp(self):
         self.inv = read(INVENTORY)
 

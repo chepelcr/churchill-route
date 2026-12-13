@@ -23,12 +23,14 @@ export const removePhoto = date => album("readwrite", store => store.delete(date
 export function capturePhoto(photo, canvas) {
   if (!photo?.pending) return;
   photo.pending = false;
+  delete photo.failedBlob;
   const fail = () => { photo.status = "failed"; };
+  const subject = photo.subject;
   try {
     canvas.toBlob(blob => {
       if (!blob) return fail();
-      album("readwrite", store => store.add({ date: Date.now(), blob }))
-        .then(() => { photo.status = "saved"; }, fail);
+      album("readwrite", store => store.add({ date: Date.now(), blob, subject, place: "mora" }))
+        .then(() => { photo.status = "saved"; }, () => { photo.failedBlob = blob; fail(); });
     }, "image/jpeg", 0.94);
   } catch { fail(); }
 }

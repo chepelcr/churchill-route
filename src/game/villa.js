@@ -2,11 +2,13 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { villa, offset } from "../content/seasons.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { exitAngle, exitLane, mounts, isSleigh, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
+import { boarding, docking, TURN, exitAngle, exitLane, mounts, isSleigh, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
 import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } from "./villaGuests.js";
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
+import { colorOf, duration as lightDuration } from "../domain/villaLights.js";
+import { sfx } from "./audio.js";
 
 const price = 25;
 const ease = t => {
@@ -16,12 +18,39 @@ const ease = t => {
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / ppm;
 export const wishes = ["villa.hug", "villa.reunion", "villa.joy"];
 export const parade = { path: [], angle: 0, beat: 0, x: 0, y: 0 };
+export function lighting() {
+  const show = state.parkWalk?.lights;
+  if (!show) return null;
+  const time = (state.villaClock || 0) - show.start;
+  return time >= 0 && time < lightDuration ? { ...show, time } : null;
+}
+
+export function ringBell(walk) {
+  if (nearby(walk)?.kind !== "villa-bell" || state.paused || walk.photo || walk.library || lighting()) return false;
+  const design = walk.postcard || colorOf(economy.holiday, walk.palette);
+  walk.lights = { view: true, origin: villa().fixtures.find(p => p.kind === "tank-wreath"), start: state.villaClock || 0, color: design.color, motif: design.motif };
+  sfx.strikeBell();
+  return true;
+}
+
+export function leaveRide(walk) {
+  const trip = walk?.visit;
+  if (!trip?.ride || trip.pending || trip.brake || trip.elapsed >= rideDuration - boarding - docking) return;
+  trip.leave = true;
+}
+
 let signature, next = 1;
 export function advanceParade(dt, seconds) {
   const pack = villa();
   const key = pack?.key;
   if (signature !== key) {
     signature = key;
+    if (state.parkWalk) {
+      state.parkWalk.checkPath = true;
+      delete state.parkWalk.lights;
+      delete state.parkWalk.postcard;
+      state.parkWalk.library = false;
+    }
     parade.path = pack ? paradePath(pack.route) : [];
     if (parade.path.length) [parade.x, parade.y] = parade.path[0];
     next = 1;
@@ -86,6 +115,7 @@ export function boardwalkFloor(x, y) {
 export function nearby(walk) {
   if (walk?.phase !== "walking" || walk.visit) return;
   return villa()?.fixtures.find(item => {
+    if (item.kind === "villa-bell") return distance(walk.actor, offset(item, 0, 1.48)) < 1.87;
     if (item.kind === "carousel") return distance(walk.actor, offset(item, 0, -item.widthM / 2 - 1.15)) < 1.55;
     if (item.kind === "lantern-workshop") return distance(walk.actor, offset(item, 0, 1.95)) < 1.42;
     if (item.kind === "christmas-mail") return distance(walk.actor, offset(item, 0, 1.2)) < 1.4;
@@ -98,7 +128,11 @@ export function visit(walk, choice) {
   const ride = item.kind === "carousel";
   if (ride && state.player?.avatar?.wheelchair?.enabled && !isSleigh(choice)) return;
   if (ride && (!Number.isInteger(choice) || choice < 0 || choice >= mounts.length || occupied(choice) || !economy.spend(price))) return;
-  if (!ride && !wishes.includes(choice)) return;
+  if (!ride && (item.kind !== "christmas-mail" || !wishes.includes(choice))) return;
+  if (!ride) {
+    const { color, motif } = colorOf(economy.holiday, walk.palette);
+    walk.postcard = { color, motif, choice };
+  }
   const initial = ridePhase(item);
   const slot = ride ? choice : null, pending = ride && changingSeats();
   walk.visit = { id: item.id, initial, choice, slot, pending, elapsed: 0, start: { ...walk.actor }, ride };
@@ -107,6 +141,11 @@ export function visit(walk, choice) {
 export function ridePhase(item) {
   const trip = state.parkWalk?.visit;
   if (!trip?.ride || trip.id !== item.id || trip.pending) return automaticPhase();
+  if (trip.brake) {
+    const { start, angle, delta, seconds } = trip.brake;
+    const k = Math.min(1, (trip.elapsed - start) / seconds);
+    return angle + delta * (1 - (1 - k) ** 2);
+  }
   return rideAngle(trip.slot, trip.initial, trip.elapsed, item.widthM / 2);
 }
 
@@ -116,7 +155,7 @@ export function advanceVisitors(dt, floorAt) {
 
 // Un pasajero y el jugador comparten muelles, altura del piso y postura.
 function positionRider(actor, item, trip, phase, chair) {
-  const t = trip.elapsed, exiting = t > rideDuration / 2, sleigh = isSleigh(trip.slot);
+  const t = trip.brake ? boarding : trip.elapsed, exiting = t > rideDuration / 2, sleigh = isSleigh(trip.slot);
   const pose = seatPose(trip.slot, phase, item.widthM / 2);
   const { walk: step, approach, mount, seated, swing } = transferPose(t, sleigh);
   const radius = item.widthM / 2;
@@ -154,7 +193,7 @@ function positionRider(actor, item, trip, phase, chair) {
 function animateRide(walk, item, trip) {
   const phase = ridePhase(item);
   walk.footHeightM = positionRider(walk.actor, item, trip, phase, !!state.player?.avatar?.wheelchair?.enabled);
-  if (trip.elapsed >= rideDuration) {
+  if (!trip.brake && trip.elapsed >= rideDuration) {
     resumeRide(phase);
     walk.cameraFacing = walk.lookYaw = walk.actor.ang;
     walk.cam = null;
@@ -168,6 +207,7 @@ export function updateVisit(walk, dt) {
   const actor = walk.actor;
   if (!item) {
     Object.assign(actor, trip.start);
+    walk.checkPath = true;
     walk.footHeightM = 0;
     delete walk.visit;
     return false;
@@ -179,7 +219,20 @@ export function updateVisit(walk, dt) {
   }
   trip.elapsed += dt;
   const t = trip.elapsed;
-  if (trip.ride) { animateRide(walk, item, trip); return true; }
+  if (trip.ride) {
+    if (trip.leave && !trip.brake && t >= boarding) {
+      const angle = ridePhase(item), target = exitAngle(item.widthM / 2) - trip.slot * TURN / mounts.length;
+      const delta = ((target - angle) % TURN + TURN) % TURN;
+      trip.brake = { start: t, angle, delta, seconds: Math.max(1.35, delta * 1.65) };
+    }
+    if (trip.brake && t - trip.brake.start >= trip.brake.seconds) {
+      trip.elapsed = rideDuration - boarding;
+      trip.leave = false;
+      delete trip.brake;
+    }
+    animateRide(walk, item, trip);
+    return true;
+  }
   const target = offset(item, -0.32, 1.05), end = trip.start;
   const angle = item.angle - Math.PI / 2, duration = 3.6;
   const blend = ease(t / 0.5), leave = ease((t - duration + 0.5) / 0.5);

@@ -1,4 +1,7 @@
 // Una receta del catálogo alimenta el mismo aparejo en Canvas y Three.js.
+import { lightBand } from "../../domain/villaLights.js";
+import { lighting } from "../../game/villa.js";
+import { gardenScene, bell } from "./villaGardens.js";
 import { mailbox, pavilion, ride, workshop, gifts } from "./villa.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { seasonFixtures } from "../../content/seasons.js";
@@ -29,8 +32,11 @@ function band(R, lower, upper, palette) {
 }
 
 function bulbs(R, item, locate, radius) {
+  const show = lighting();
   for (let i = 0; i < item.bulbs; i++) {
-    R.glow(locate(i / Math.max(1, item.bulbs - 1), i), radius, colorAt(item.lights, i));
+    const t = i / Math.max(1, item.bulbs - 1);
+    const power = show && lightBand(show.time, item.waveStart, t);
+    R.glow(locate(t, i), radius * (1 + 0.65 * (power || 0)), power ? show.color : colorAt(item.lights, i));
   }
 }
 
@@ -85,13 +91,17 @@ function christmasTree(R, item) {
         for (const point of outline.filter((_, i) => i % 2 === 0)) R.glow(point, 0.095, colorAt(item.lights, ring * 2 + j));
       }
     }
+    const show = lighting();
+    const pulse = show && lightBand(show.time, item.waveStart, 1);
+    const topInk = pulse ? show.color : M.star;
     const topperRadius = h * 0.072, topperZ = h - topperRadius;
     for (const a of [0, Math.PI / 2]) {
       const wire = starOutline(topperRadius, (u, v) => [u * Math.cos(a), u * Math.sin(a), topperZ + v]);
-      R.glowLine(wire, 0.17, M.star);
-      for (let i = 0; i < 10; i += 2) R.glowLine([wire[i], [0, 0, topperZ], wire[(i + 4) % 10]], 0.11, M.star);
+      R.glowLine(wire, 0.17 + 0.28 * (pulse || 0), topInk);
+      for (let i = 0; i < 10; i += 2) R.glowLine([wire[i], [0, 0, topperZ], wire[(i + 4) % 10]], 0.11, topInk);
     }
-    R.glowLine(starOutline(topperRadius * 0.8, (u, v) => [u, v, topperZ]), 0.13, M.star);
+    R.glowLine(starOutline(topperRadius * 0.8, (u, v) => [u, v, topperZ]), 0.13, topInk);
+    if (pulse) R.glow([0, 0, topperZ], pulse * topperRadius * 0.63, show.color);
   });
 }
 
@@ -189,6 +199,8 @@ function tankWreath(R, item) {
 }
 
 const recipes = {
+  "villa-garden": gardenScene,
+  "villa-bell": bell,
   "christmas-tree": christmasTree,
   "holiday-arch": arch,
   "light-tunnel": tunnel,

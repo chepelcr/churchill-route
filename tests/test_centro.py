@@ -310,6 +310,20 @@ class CentroEmittedWorldTests(unittest.TestCase):
     def place(self, pid):
         return next(p for p in self.manifest["centro"]["places"] if p["id"] == pid)
 
+    def test_mora_benches_fit_the_lawn(self):
+        park = self.place("mora")
+        benches = [s for s in park["structures"] if s.get("kind") == "bench"]
+        self.assertEqual(len(benches), 9)
+        paved = [list(zip(f["pts"][::2], f["pts"][1::2])) for f in park["paved"]]
+        for bench in benches:
+            pts = bench["tiers"][0]["pts"]
+            corners = list(zip(pts[::2], pts[1::2]))
+            for a, b in zip(corners, corners[1:] + corners[:1]):
+                for step in range(17):
+                    q = tuple(x + (y - x) * step / 16 for x, y in zip(a, b))
+                    self.assertEqual(self.cls_at(*q), LAND, bench["id"])
+                    self.assertFalse(any(point_in_poly(q, poly) for poly in paved), bench["id"])
+
     def test_the_world_carries_both_places(self):
         centro = self.manifest.get("centro")
         self.assertIsNotNone(centro, "el mundo no trae el centro cívico: falta `pnpm world:centro`")

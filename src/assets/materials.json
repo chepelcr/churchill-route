@@ -2093,7 +2093,7 @@
         "joint": "rgba(52,46,46,0.30)",
         "inlay": "rgba(255,255,255,0.08)",
         "tileM": 1.15,
-        "walkTileM": 0.52,
+        "walkTileM": 0.36,
         "angDeg": 45,
         "_note": "el adoquín gris-rojizo del parque"
       },

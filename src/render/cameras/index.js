@@ -1,3 +1,4 @@
+import { duration as lightDuration } from "../../domain/villaLights.js";
 // LAS CÁMARAS — un contrato, varios modos y un director que los mezcla (`effects.json → view3d`).
 //
 // Un MODO es `{ id, start(ctx, opts), update(ctx) → pose }`. Una POSE es lo que necesita la vista 3D:
@@ -112,13 +113,29 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y)
     + (walking ? walk.footHeightM : 0);
   const trip = walk.visit;
+  // El plano de conjunto conserva el tanque, ambas diagonales y el árbol en pantalla.
+  if (walk.lights?.view && !walk.photo && !trip) {
+    const show = walk.lights, t = (gameState.villaClock || 0) - show.start;
+    if (t >= 0 && t < lightDuration) {
+      const { x, y, angle } = show.origin, u = Math.cos(angle), v = Math.sin(angle);
+      const pan = reducedMotion ? 0 : smooth(Math.min(1, Math.max(0, (t-7.8)/3)));
+      const dist = 88 - 56 * pan, along = -7 + 51 * pan;
+      const center = [x-v*along*ppm, y+u*along*ppm];
+      const z = W.groundZAt(x,y);
+      return { blend: 1, pose: {
+        eye: [center[0]+u*dist*ppm, center[1]+v*dist*ppm, z+dist*0.79],
+        aim: [center[0], center[1], z+6+pan*5], up: [0,0,1], fovDeg: 57, free: 1,
+      } };
+    }
+  }
   if (trip?.ride && trip.center) {
     // Mirar desde fuera del alero. El eje de la cámara sigue el radio de la montura.
     // Plano general al embarcar. Una vez a bordo, encuadrar el asiento y el rostro.
-    const wide = reducedMotion ? 1 : trip.boarding;
+    const fixed = reducedMotion || trip.fixed;
+    const wide = fixed ? 1 : trip.boarding;
     const a = trip.outward + 0.23;
     const radius = (trip.center.widthM / 2 + (3.12 + 6.28 * wide)) * ppm;
-    const yaw = reducedMotion ? trip.center.angle - Math.PI / 2 : a;
+    const yaw = fixed ? trip.center.angle - Math.PI / 2 : a;
     return { blend: 1, pose: {
       eye: [trip.center.x + Math.cos(yaw) * radius, trip.center.y + Math.sin(yaw) * radius, trip.base + 3.02 + 3.52 * wide],
       aim: [trip.center.x, trip.center.y, trip.base + 2.59 + 2.42 * wide],
@@ -134,10 +151,11 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
     } };
   }
   if (walk.photo && !walk.photo.subject) {
+    const eye = height + (gameState.player?.avatar?.wheelchair?.enabled ? 1.34 : 1.96);
     const pitch = walk.cameraPitch, range = 6 * ppm * Math.cos(pitch);
     return { blend: 1, pose: {
-      eye: [actor.x, actor.y, height + 1.96],
-      aim: [actor.x + c * range, actor.y + s * range, height + 1.96 - 6 * Math.sin(pitch)],
+      eye: [actor.x, actor.y, eye],
+      aim: [actor.x + c * range, actor.y + s * range, eye - 6 * Math.sin(pitch)],
       up: [0, 0, 1], fovDeg: Math.max(24, Math.min(80, C.fovDeg / (gameState.walkZoom || 1))), free: 1,
     } };
   }
@@ -174,6 +192,10 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
     aim: [actor.x + c * ppm * C.aimAheadM, actor.y + s * ppm * C.aimAheadM, height + Math.max(0.35, 1.4 - tilt * 5.8)],
     up: [0, 0, 1], fovDeg: cam.fov,
   };
+  if (walk.photo?.subject) {
+    follow.aim = [actor.x, actor.y, height + (gameState.player?.avatar?.wheelchair?.enabled ? 1.08 : 1.55)];
+    return { blend: 1, pose: { ...follow, free: 1 } };
+  }
   const above = gamePose(frame), pose = blendPose(above, follow, blend);
   if (!walking && !reducedMotion) {
     const { p, veh, zM } = gameState;

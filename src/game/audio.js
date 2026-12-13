@@ -504,6 +504,14 @@ export const sfx = {
     return this.volume;
   },
 
+  // Un único impacto de bronce. Los parciales inarmónicos se extinguen juntos.
+  strikeBell() {
+    if (!ctx || this.muted || ctx.state !== "running") return;
+    noiseHit({ dur: 0.035, gain: 0.07, band: 3200 });
+    for (const [from, gain, dur] of [[654, 0.09, 1.85], [1079, 0.052, 1.2], [2511, 0.024, 0.76]]) {
+      tone({ type: "sine", from, gain, dur });
+    }
+  },
   play(name, arg) {
     if (!ctx || this.muted || ctx.state !== "running") return;
     const r = RECIPES[name];

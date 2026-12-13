@@ -176,7 +176,9 @@ export const economy = {
     if (!this.canAfford(price)) return false;
     state.progress.coins -= price;
     if (id === "lantern") {
-      this.holiday.lanterns.push({ id: this.holiday.lanterns.length + 1, ready: false });
+      this.holiday.lanterns.push({
+        id: this.holiday.lanterns.length + 1, ready: false, created: Date.now(), season: "navidad-mora-2026",
+      });
     } else {
       for (const part of id === "uniform" ? [id, "bandHat", "drum"] : [id]) {
         if (!this.hasHoliday(part)) state.progress.ownedItems.push("villa-" + part);
@@ -185,15 +187,27 @@ export const economy = {
     emit();
     return true;
   },
-  saveLantern(design) {
+  draftLantern(id, design) {
+    const kit = this.holiday.lanterns.find(l => l.id === id);
+    if (!kit) return false;
+    if (design) kit.draft = { ...design, id };
+    else delete kit.draft;
+    saveProgress();
+    return true;
+  },
+  saveLantern(design, equip = true) {
     if (design) {
       const kit = this.holiday.lanterns.find(l => l.id === design.id);
-      if (!kit || !["hex", "round", "box"].includes(design.shape)
-          || !["snow", "star", "heart"].includes(design.motif)
-          || ![design.color, design.trim].every(c => /^#[0-9a-f]{6}$/i.test(c))) return false;
-      Object.assign(kit, design, { ready: true });
+      const { shape, motif, color, trim, glow = "#ffe791", power = 1, pulse, name } = design;
+      if (!kit || !["hex", "round", "box"].includes(shape)
+          || !["snow", "star", "heart", "wave"].includes(motif)
+          || ![color, trim, glow].every(c => /^#[0-9a-f]{6}$/i.test(c))
+          || !Number.isFinite(power) || power < 0.4 || power > 1.6) return false;
+      Object.assign(kit, { shape, motif, color, trim, glow, power, pulse: !!pulse,
+        name: String(name || "").trim().slice(0,32), version: 2, ready: true });
+      delete kit.draft;
     }
-    selectLight(this.holiday, design?.id ?? null);
+    if (equip) selectLight(this.holiday, design?.id ?? null);
     emit();
     return true;
   },

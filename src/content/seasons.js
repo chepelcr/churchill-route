@@ -1,4 +1,5 @@
 import { WORLD2D as W } from "../world2d/index.js";
+import { addGardens } from "../domain/villaLights.js";
 import { rideHeight } from "../domain/carousel.js";
 
 const config = import.meta.env.VITE_SEASONS_API_URL;
@@ -91,6 +92,7 @@ function prepare(body) {
         widthM: asset.widthM * p.scale,
       };
     });
+    if (row.slug === "navidad-mora-2026") addGardens(fixtures, site, toWorld);
     if (bulbs > 2200) throw Error("Season circuit budget");
     const scenes = fixtures.filter((item) => item.kind === "nativity");
     if (scenes.length > 1 || pack.placements.some((p) => assets.get(p.asset).kind === "nativity" && p.scale !== 1)) throw Error("Season scene");
@@ -131,7 +133,7 @@ export function activeNativity(now = seasonNow()) {
 // medio del piso con el ancho del asset (`c2d/seasons.js → christmasTree`: r = widthM / 2), así que el carro
 // y el caminante chocan contra ESE disco; antes pasaban por adentro de lo verde. Los arcos y los túneles de
 // luz se cruzan por debajo y no están aquí. Como los juegos de la feria, no se estampa: el ráster no lo sabe.
-const SOLID_RADIUS_M = { "lantern-workshop": () => 0.8, "gift-display": () => 1.45, carousel: i => i.widthM / 2, "christmas-mail": () => 0.49, "christmas-tree": (item) => item.widthM / 2 };
+const SOLID_RADIUS_M = { "villa-bell": () => 0.52, "lantern-workshop": () => 0.8, "gift-display": () => 1.45, carousel: i => i.widthM / 2, "christmas-mail": () => 0.49, "christmas-tree": (item) => item.widthM / 2 };
 
 /** Discos sólidos de las temporadas activas cerca de (x, y): `{ x, y, r }` en px de mundo. */
 export function seasonSolids(x, y, padPx = 0) {

@@ -23,9 +23,9 @@ try {
     const { WORLD2D: W } = await import("/src/world2d/index.js");
     const { state, pedestrians } = await import("/src/game/state.js");
     const { loadProgress } = await import("/src/game/progress.js");
-    const { parkWalkFloor, parkFooting } = await import("/src/game/parkWalk.js");
+    const { parkWalkFloor, parkFooting, updateParkWalk, openPhoto, closePhoto, resetPhoto, orbitParkWalk, zoomParkWalk } = await import("/src/game/parkWalk.js");
     const { occupied, changingSeats } = await import("/src/game/villaGuests.js");
-    const { visit, updateVisit, ridePhase, advanceVisitors } = await import("/src/game/villa.js");
+    const { visit, updateVisit, ridePhase, advanceVisitors, lighting, ringBell, leaveRide, wishes } = await import("/src/game/villa.js");
     const { mounts, isSleigh, rideDuration, seatPose, berth, exitAngle, rideAngle, boarding } = await import("/src/domain/carousel.js");
     const item = villa().fixtures.find(it => it.kind === "carousel"), scene = villa().nativity;
     await W.ready(item.x, item.y, 1000, 1000);
@@ -110,7 +110,68 @@ try {
       }
       check(!walk.visit && mounted && parkFooting(walk.actor.x,walk.actor.y), "boarding or landing");
     }
-    return { board, exit, still, moving, nativity: visits.size, tickets: 5 };
+    // Pedir bajar a mitad del giro conserva la plaza y alinea el trineo con la salida.
+    Object.assign(walk.actor, offset(item,0,-6.45));
+    const slot = mounts.findIndex((_, i) => isSleigh(i) && !occupied(i));
+    visit(walk, slot);
+    let braked = false;
+    for (let i = 0; i < 300 && walk.visit; i++) {
+      if (walk.visit.elapsed >= 7) leaveRide(walk);
+      updateVisit(walk,0.1); step();
+      if (walk.visit?.brake) braked = true;
+      check(!occupied(slot), "early departure lost seat");
+    }
+    check(braked && !walk.visit && parkFooting(walk.actor.x, walk.actor.y), "early exit");
+    const { economy } = await import("/src/game/economy.js");
+    const { designs, duration } = await import("/src/domain/villaLights.js");
+    const fixture = kind => villa().fixtures.find(p => p.kind === kind);
+    const bell = fixture("villa-bell"), mail = fixture("christmas-mail");
+    check(villa().fixtures.filter(p => p.kind === "villa-garden").length === 6, "garden count");
+    check(!ringBell(walk), "remote bell");
+    state.progress.coins = 500;
+    check(economy.buyHoliday("lantern") && economy.buyHoliday("lantern"), "second lantern");
+    const draft = { ...designs[0], id: 1, name: "Paseo", power: 1.4, pulse: true, glow: "#ffdcaa" };
+    check(economy.draftLantern(1,draft) && loadProgress().holiday.lanterns[0].draft.name === "Paseo", "draft");
+    check(!economy.saveLantern({ ...draft, power: 42 }) && !economy.saveLantern({ ...draft, trim: "bad" }), "bad kit");
+    check(economy.saveLantern(draft) && economy.saveLantern({ ...designs[2], id: 2 }, false), "save kit");
+    const saved = loadProgress().holiday;
+    check(saved.active === 1 && !saved.lanterns[0].draft && saved.lanterns[0].pulse && saved.lanterns[1].ready, "kit state");
+    Object.assign(walk.actor, offset(mail,0,1.24));
+    visit(walk, wishes[0]);
+    for (let i = 0; i < 40; i++) updateVisit(walk,0.1);
+    check(!walk.visit && walk.postcard.color === draft.color, "postcard");
+    Object.assign(walk.actor, offset(bell,0,1.48));
+    check(parkFooting(walk.actor.x,walk.actor.y) && !parkFooting(bell.x,bell.y), "bell access");
+    state.villaClock = 31;
+    check(ringBell(walk) && !ringBell(walk) && lighting().color === draft.color, "bell sequence");
+    state.villaClock += duration;
+    check(!lighting(), "lights did not finish");
+    economy.saveLantern(null);
+    delete walk.postcard;
+    walk.palette = 2;
+    check(ringBell(walk) && lighting().color === designs[2].color, "free palette");
+    state.villaClock += duration;
+    const original = walk.actor.ang;
+    walk.lookPitch = 0.29;
+    state.walkZoom = 0.8;
+    openPhoto(walk);
+    orbitParkWalk(200, -300); zoomParkWalk(4);
+    check(state.walkZoom === 2 && walk.lookPitch < -1.39 && !ringBell(walk), "landscape");
+    walk.photo.subject = true;
+    resetPhoto(walk);
+    check(walk.actor.ang === walk.lookYaw + Math.PI && state.walkZoom === 1, "portrait");
+    closePhoto(walk);
+    check(!walk.photo && state.walkZoom === 0.8 && walk.actor.ang === original && walk.lookPitch === 0.29, "restore");
+    // Retiro del catálogo mientras el jugador estaba en la pasarela.
+    Object.assign(walk.actor, offset(item,0,-6.45), { ph: 0 });
+    state.player.avatar = (await import("/src/avatar/index.js")).DEFAULT_AVATAR;
+    walk.visit = { id: item.id, start: { ...walk.actor }, ride: true };
+    walk.stride = walk.gait = 0;
+    villa().end = 0;
+    check(!parkFooting(walk.actor.x,walk.actor.y), "path should have expired");
+    updateParkWalk(0.016);
+    check(!walk.visit && parkFooting(walk.actor.x,walk.actor.y), "guest trapped after season");
+    return { board, exit, still, moving, nativity: visits.size, tickets: 6, lanterns: 2, lights: 2 };
   });
   assert.deepEqual(errors, []);
   console.log(report);

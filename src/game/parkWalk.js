@@ -1,5 +1,5 @@
 import { onPromenade } from "./strollers.js";
-import { updateVisit, boardwalkFloor, parade } from "./villa.js";
+import { updateVisit, boardwalkFloor, parade, lighting } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { state, pedestrians } from "./state.js";
@@ -284,20 +284,54 @@ export function setParkWalkStick(x, y) {
   stick = [x * k, y * k];
 }
 
+// La orientación y el zoom del paseo sobreviven a ambos modos de foto.
+export function openPhoto(walk) {
+  if (walk?.phase !== "walking" || walk.visit || walk.photo || walk.library || lighting()?.view) return;
+  setParkWalkStick(0, 0);
+  walk.photo = { subject: false, yaw: walk.lookYaw, pitch: walk.lookPitch, angle: walk.actor.ang, zoom: state.walkZoom };
+  resetPhoto(walk);
+}
+
+export function resetPhoto(walk) {
+  const p = walk.photo;
+  if (!p) return;
+  walk.cameraFacing = walk.lookYaw = p.yaw;
+  walk.cameraPitch = walk.lookPitch = p.subject ? 0.08 : 0;
+  walk.actor.ang = p.subject ? p.yaw + Math.PI : p.angle;
+  walk.cam = null;
+  state.walkZoom = 1;
+}
+
+export function closePhoto(walk) {
+  const p = walk.photo;
+  if (!p) return;
+  walk.lookYaw = walk.cameraFacing = p.yaw;
+  walk.lookPitch = walk.cameraPitch = p.pitch;
+  walk.actor.ang = p.angle;
+  state.walkZoom = p.zoom;
+  walk.cam = null;
+  delete walk.photo;
+}
+
 /** El pellizco y la rueda: `factor` > 1 acerca. Vale para esta partida; el ajuste de zoom no se toca. */
 export function zoomParkWalk(factor) {
   if (!Number.isFinite(factor) || factor <= 0) return;
-  state.walkZoom = clamp((state.walkZoom || 1) * factor, WALK_CAM.zoomMin, WALK_CAM.zoomMax);
+  const zoom = (state.walkZoom || 1) * factor;
+  state.walkZoom = state.parkWalk?.photo ? clamp(zoom, 1, 2) : clamp(zoom, WALK_CAM.zoomMin, WALK_CAM.zoomMax);
 }
 
 export function orbitParkWalk(dx, dy) {
   const walk = state.parkWalk;
   if (walk?.visit || state.paused || walk?.phase !== "walking") return;
   walk.lookYaw -= dx * 0.008;
-  walk.lookPitch = clamp(walk.lookPitch + dy * 0.007, -1.02, 1.19);
+  const pitch = walk.lookPitch + dy * 0.007;
+  walk.lookPitch = walk.photo && !walk.photo.subject
+    ? clamp(pitch, -80 * Math.PI / 180, Math.PI / 3)
+    : clamp(pitch, -1.02, 1.19);
 }
 
 export function resetParkWalk() {
+  if (state.parkWalk?.photo) closePhoto(state.parkWalk);
   state.parkWalk = null;
   state.parkWalkLoading = false;
   state.parkZone = false; state.parkOffer = false; state.parkOfferHinted = false;
@@ -325,6 +359,28 @@ function freeStep(actor, sx, sy) {
   return null;
 }
 
+// Si termina la temporada con el jugador sobre una pasarela, el césped
+// vuelve a cerrarse. Buscar el sendero más próximo antes de aceptar otro paso.
+function recoverPath(walk) {
+  delete walk.checkPath;
+  const actor = walk.actor;
+  if (parkFooting(actor.x, actor.y)) return;
+  for (let radius = 0.5; radius <= 22; radius += 0.5) {
+    for (let i = 0; i < 32; i++) {
+      const a = i * Math.PI / 16;
+      const x = actor.x + radius * ppm * Math.cos(a);
+      const y = actor.y + radius * ppm * Math.sin(a);
+      if (!parkFooting(x, y, true)) continue;
+      actor.x = x;
+      actor.y = y;
+      walk.footHeightM = parkWalkFloor(x,y) - groundAt(x,y);
+      walk.cam = null;
+      walk.vx = walk.vy = 0;
+      return;
+    }
+  }
+}
+
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
   const before = [actor.x, actor.y];
@@ -333,6 +389,7 @@ export function updateParkWalk(dt) {
     if (walk.gaitState) advanceGait(walk.gaitState, distance, dt, walkerHipM());
     return actor;
   }
+  if (walk.checkPath && walk.phase === "walking") recoverPath(walk);
   const fromX = actor.x, fromY = actor.y;
   if (walk.phase !== "walking") {
     const exiting = walk.phase === "leaving";
@@ -369,7 +426,8 @@ export function updateParkWalk(dt) {
     walk.cameraFacing += turn(walk.cameraFacing, walk.lookYaw) * cameraResponse;
     walk.cameraPitch = mix(walk.cameraPitch, walk.lookPitch, cameraResponse);
 
-    if (walk.photo || walk.library) {
+    if (walk.photo || walk.library || lighting()?.view) {
+      if (walk.photo?.subject) actor.ang = walk.cameraFacing + Math.PI;
       walk.vx = walk.vy = walk.stride = 0;
       walk.running = false;
       advanceGait(walk.gaitState, 0, dt, walkerHipM());

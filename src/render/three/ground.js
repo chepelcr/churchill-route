@@ -178,17 +178,63 @@ function kerbWalls(mask, i, j, hilly) {
   return faces;
 }
 
-function shadeRelief(material, lighting) {
+// La textura sólo marca los límites. Las juntas conservan su grosor de cerca
+// sin cargar una imagen más grande para cada trozo que atraviesa el caminante.
+function paverMask(park) {
+  const mask = document.createElement("canvas");
+  mask.width = 512;
+  mask.height = 768;
+  const g = mask.getContext("2d");
+  g.scale(mask.width / (park.x1 - park.x0), mask.height / (park.y1 - park.y0));
+  g.translate(-park.x0, -park.y0);
+  for (const { floor, pts, paintPts } of park.paved) {
+    if (floor !== "adoquin") continue;
+    const p = paintPts || pts;
+    g.beginPath();
+    g.moveTo(p[0],p[1]);
+    for (let i = 2; i < p.length; i += 2) g.lineTo(p[i],p[i+1]);
+    g.fill();
+  }
+  const tex = new CanvasTexture(mask);
+  tex.flipY = false;
+  return tex;
+}
+
+function shadeRelief(material, lighting, cx, cy) {
+  const park = W.CENTRO.places.find(p => p.id === "mora");
+  const floor = MATERIALS.centro.floors.adoquin;
+  const angle = park.ang + floor.angDeg * Math.PI / 180;
+  const scale = 1 / floor.walkTileM;
+  const axis = [Math.cos(angle)*scale, Math.sin(angle)*scale];
+  const bounds = [park.x1 - park.x0, park.y1 - park.y0];
+  const center = [(cx-park.x0-bounds[0]/2)/ppm, (cy-park.y0-bounds[1]/2)/ppm];
+  lighting.pavers ??= { value: paverMask(park) };
   const R = MATERIALS.centro.relief;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.paverMask = lighting.pavers;
+    shader.uniforms.paverCenter = { value: center };
+    shader.uniforms.paverBounds = { value: bounds.map(n => ppm / n) };
+    shader.uniforms.paverAxis = { value: axis };
     shader.uniforms.reliefDirection = lighting.direction;
     shader.uniforms.reliefStrength = lighting.strength;
-    shader.vertexShader = `attribute vec2 reliefSlope; varying vec2 lawnSlope;
+    shader.vertexShader = `attribute vec2 reliefSlope; varying vec2 lawnSlope; varying vec2 paving; uniform vec2 paverCenter;
 ` + shader.vertexShader
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\n lawnSlope = reliefSlope;");
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n lawnSlope = reliefSlope; paving = position.xz + paverCenter;");
     shader.fragmentShader = `uniform vec3 reliefDirection; uniform float reliefStrength; varying vec2 lawnSlope;
+uniform sampler2D paverMask; varying vec2 paving; uniform vec2 paverAxis; uniform vec2 paverBounds;
 ` + shader.fragmentShader
       .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>
+        vec2 uvPark = paving * paverBounds + 0.5;
+        vec2 tile = vec2(dot(paving,paverAxis), dot(paving,vec2(-paverAxis.y,paverAxis.x)));
+        vec2 aa = max(fwidth(tile), vec2(0.0001));
+        vec2 edge = abs(fract(tile + 0.5) - 0.5);
+        vec2 seam = 1.0 - smoothstep(vec2(0.027) - aa*0.5, vec2(0.027) + aa*0.5, edge);
+        seam *= min(vec2(1.0), 0.054/aa);
+        float grout = max(seam.x,seam.y);
+        float inPark = texture2D(paverMask,uvPark).a * float(all(lessThan(abs(uvPark-0.5),vec2(0.5))));
+        float grain = fract(dot(floor(tile),vec2(0.37,0.11))) - 0.5;
+        float fade = 1.0 - smoothstep(0.2,0.8,max(aa.x,aa.y));
+        gl_FragColor.rgb *= 1.0 + inPark * fade * (0.065*grain - 0.24*grout);
         vec3 lawnNormal = normalize(vec3(-lawnSlope, 1.0));
         float diffuse = dot(lawnNormal, reliefDirection) - reliefDirection.z;
         float shade = min(${R.maxAlpha}, abs(diffuse) * reliefStrength);
@@ -222,7 +268,7 @@ function chunkMesh(i, j, tex, hilly, lighting, drop = 0) {
   });
   if (slopes) {
     geo.setAttribute("reliefSlope", new Float32BufferAttribute(slopes, 2));
-    shadeRelief(mat, lighting);
+    shadeRelief(mat, lighting, cx, cy);
   }
   const mesh = new Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -308,7 +354,8 @@ export function createGroundDetail(wallMaterial) {
       const size = fine && d <= FINE_M ? FINE_TEX : d <= Math.max(NEAR_M, farM * 0.75) ? NEAR_TEX : FAR_TEX;
       want.push({ hilly, key: `${i},${j}`, i, j, d, size });
     }
-    if (want.some((w) => w.hilly)) {
+    const hasRelief = want.some(w => w.hilly);
+    if (hasRelief) {
       const { direction, light } = reliefSun();
       lighting.direction.value.set(...direction);
       lighting.strength.value = light < 0.05 ? 0 : light * MATERIALS.centro.relief.gain;
@@ -332,7 +379,7 @@ export function createGroundDetail(wallMaterial) {
       if (built >= PER_FRAME || performance.now() - t0 > BUDGET_MS) break;
       const made = build({ ...w, size }, tSeconds);
       if (c) free(w.key, c);
-      chunks.set(w.key, { ...made, size, i: w.i, j: w.j, pk, tint: null });
+      chunks.set(w.key, { ...made, size, hilly: w.hilly, i: w.i, j: w.j, pk, tint: null });
       built++;
     }
     // el tinte de la hora, a cada trozo cuya paleta quedó atrás (una vez por cambio, no por cuadro)
@@ -345,6 +392,10 @@ export function createGroundDetail(wallMaterial) {
     for (const [key, c] of chunks) {
       const d = Math.hypot((c.i + 0.5) * CHUNK_PX - fx, (c.j + 0.5) * CHUNK_PX - fy) / ppm;
       if (d > Math.max(KEEP_M, farM + 60)) free(key, c);
+    }
+    if (lighting.pavers && !hasRelief && ![...chunks.values()].some(c => c.hilly)) {
+      lighting.pavers.value.dispose();
+      delete lighting.pavers;
     }
     stats.chunks = chunks.size;
     stats.painted += built;

@@ -96,6 +96,8 @@ function drawCentro(view) {
     for (const f of floors) { ctx.fillStyle = M.floors[f.floor].fill; ctx.fill(f.path); }
     for (const f of floors) {
       const F = M.floors[f.floor];
+      // En el parque 3D, las juntas se calculan por fragmento en ground.js.
+      if (sink3d() && place.id === "mora" && f.floor === "adoquin" && place.relief) continue;
       paintMaleconPattern(ctx, f.band, view, F, f.path, (sink3d() && F.walkTileM || F.tileM) * ppm, "nonzero");
     }
     // LA ACERA QUE RODEA UNA BAHÍA DE PARQUEO (`place.bays`): antes de las calles, como la del Faro, y en el piso de la

@@ -1,3 +1,4 @@
+import { closePhoto } from "../game/parkWalk.js";
 import React, { useState, useEffect, useRef } from "react";
 import { Game } from "../game/index.js";
 import { addTime } from "../game/timers.js";
@@ -155,6 +156,14 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
+      const walk = Game.state.parkWalk;
+      if (screen === UI_SCREEN.PLAYING && (walk?.photo || walk?.library)) {
+        if (e.key === "Escape") {
+          if (walk.library) walk.library = false;
+          else closePhoto(walk);
+        }
+        return;
+      }
       if (screen === UI_SCREEN.PLAYING && !e.repeat && e.key.toLowerCase() === "e") {
         void Game.toggleParkWalk();
         return;

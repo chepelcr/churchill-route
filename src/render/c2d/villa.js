@@ -1,4 +1,5 @@
 import { band, dressForVilla, handItems } from "../../avatar/holiday.js";
+import { lookFor } from "../../avatar/people.js";
 import { DEFAULT_AVATAR } from "../../avatar/index.js";
 import { state } from "../../game/state.js";
 import { passengerGate, guestAt } from "../../game/villaGuests.js";
@@ -42,7 +43,30 @@ export function pavilion(R, item) {
   deck(R, item);
   christmasFrame(R, item, !sink3d());
 }
+// La identidad permanece entre refrescos del catálogo. Los anfitriones se quedan fuera del paso.
+const staff = { operator: {}, artisan: {} };
+function host(R, item, role, u, v) {
+  const [x, y] = R.ground(u, v);
+  const profile = lookFor("puerto", role);
+  const player = state.parkWalk?.actor;
+  const near = player && Math.hypot(player.x - x, player.y - y) < 6 * PX_PER_M;
+  const ph = state.villaClock || 0;
+  const artisan = role === "artisan";
+  const facing = near ? Math.atan2(player.y - y, player.x - x) : item.angle + (artisan ? 1 : -1) * Math.PI / 2;
+  const person = { x, y, facing, ph, heightM: 2.24, arms: near ? "wave" : null };
+  if (artisan && near) {
+    const h = 1.66 + 0.17 * Math.sin(ph * 2);
+    const a = facing - item.angle;
+    person.reach = { R: [0.49, h, 0.32] };
+    const light = handItems(state.progress?.holiday).light || { shape: "hex", color: V.teal, trim: gold, motif: "wave" };
+    R.at(h, () => lantern(R, light, u + 0.49*Math.cos(a) - 0.32*Math.sin(a), v + 0.49*Math.sin(a) + 0.32*Math.cos(a), h, 0.86));
+  }
+  if (sink3d()) sink3d().avatar?.(staff[role], profile, person);
+  else paintAvatarSprite(ctx, profile, { ...person, floorZ: 0, ppm: PX_PER_M, moving: false, force: true, lean: h => { const q = R.P(u,v,h); return [q[0]-x,q[1]-y]; } });
+}
+
 export function ride(R, item) {
+  host(R, item, "operator", -1.87, -6.37);
   const sink = sink3d();
   if (!sink?.fixedRig) return pavilion(R, item);
   const trip = state.parkWalk?.visit;
@@ -56,6 +80,7 @@ export function mailbox(R, item) {
   const trip = state.parkWalk?.visit;
   const guest = guestAt(item);
   const t = trip?.id === item.id ? trip.elapsed : guest ? 4 - guest.wait : 0;
+  const seal = state.parkWalk?.postcard?.color || gold;
   const insert = ease((t - 1.6) / 0.78), approach = ease((t - 0.55) / 1.05);
   const tilt = 1.4 * (ease((t - 1.55) / 0.38) - ease((t - 2.32) / 0.42));
   R.at(1.6, () => {
@@ -66,7 +91,7 @@ export function mailbox(R, item) {
     R.box(0, 0, 1.53, 1.68, 0.93, 0.7, red);
     R.box(0, 0, 1.68, 1.76, 1, 0.78, gold);
     R.box(0, 0, 1.76, 1.91, 1.05, 0.8, pine);
-    R.poly(R.circle([0, 0.329, 0.85], [1, 0, 0], [0, 0, 1], 0.195, 16), gold);
+    R.poly(R.circle([0, 0.329, 0.85], [1, 0, 0], [0, 0, 1], 0.195, 16), seal);
     R.line([[-0.15, 0.36, 0.85], [0, 0.36, 0.73], [0.15, 0.36, 0.85]], 0.028, cream);
     if (t > 2.42 && t < 3.6) R.glow([0, 0.36, 0.86], 0.15 * Math.sin((t - 2.42) * Math.PI / 1.18), cream);
     const z = 1.53 - 0.24 * Math.cos(tilt), v = 0.332 - 0.24 * Math.sin(tilt);
@@ -74,7 +99,11 @@ export function mailbox(R, item) {
     if (t > 0.5 && t < 2.38) {
       const len = 0.31 * (1 - insert), y = 0.334 + 0.26 * (1 - approach);
       R.box(0, y + len / 2, 1.357, 1.375, 0.48, len, cream);
-      if (len > 0.12) R.box(-0.15, y + len - 0.06, 1.375, 1.382, 0.09, 0.07, pine);
+      if (len > 0.12) {
+        R.box(-0.15, y + len - 0.06, 1.375, 1.388, 0.09, 0.07, seal);
+        R.line([[0.08, y + 0.035, 1.38], [0.08, y + len - 0.04, 1.38]], 0.046, red);
+        R.dot([0.08, y + 0.05, 1.39], 0.047, gold);
+      }
     }
   });
 }
@@ -189,7 +218,10 @@ function lantern(R, light, x, y, z, size = 1) {
   for (const side of [-1, 1]) {
     const depth = (shape === "round" ? 0.24 : 0.21) * Math.cos(Math.PI / n) + 0.009;
     const face = (v, h) => p(side * depth, v, h - 0.39);
-    if (motif === "heart") R.poly([[0,0.05],[0.055,0.1],[0.11,0.05],[0.1,0],[0,-0.12],[-0.1,0],[-0.11,0.05],[-0.055,0.1]].map(q => face(...q)), trim);
+    if (motif === "wave") {
+      for (const h of [-0.038, 0.038]) R.line(Array.from({ length: 9 }, (_, i) =>
+        face((i - 4) * 0.03, h + Math.sin(i * 0.82) * 0.031)), 0.024 * size, trim);
+    } else if (motif === "heart") R.poly([[0,0.05],[0.055,0.1],[0.11,0.05],[0.1,0],[0,-0.12],[-0.1,0],[-0.11,0.05],[-0.055,0.1]].map(q => face(...q)), trim);
     else {
       const count = motif === "snow" ? 6 : 5;
       for (let i = 0; i < count; i++) {
@@ -201,7 +233,9 @@ function lantern(R, light, x, y, z, size = 1) {
     }
   }
   R.line([p(0, 0, -0.64), p(0, 0, -0.79)], 0.043 * size, trim);
-  R.glow(p(0, 0, -0.67), 0.076 * size, V.light);
+  const power = (light.power ?? 1) * (light.pulse ? 0.86 + 0.14 * Math.sin((state.villaClock || 0) * 2) : 1);
+  R.glow(p(0, 0, -0.67), 0.076 * size * power, light.glow || V.light);
+  if (light.glow) for (const side of [-1, 1]) R.glow(p(0, side*0.2, -0.39), 0.068*size*power, light.glow);
 }
 
 export function vehicleLantern(R, length, width, height) {
@@ -223,6 +257,7 @@ export function vehicleLantern(R, length, width, height) {
 
 export function workshop(R, item) {
   deck(R, item);
+  host(R, item, "artisan", 0, -0.92);
   const guest = guestAt(item);
   R.at(1.9, () => {
     if (guest) {
@@ -231,6 +266,16 @@ export function workshop(R, item) {
     }
     R.box(0, 0, 0, 1.01, 2.9, 1.03, pine);
     R.box(0, 0, 1.01, 1.14, 3.18, 1.18, V.planks);
+    for (const z of [0.1, 0.92]) R.box(0,0.53,z,z+0.046,2.88,0.042,gold);
+    for (const x of [-1.34, 0, 1.34]) {
+      R.box(x,0.55,0.15,0.92,0.1,0.075,red);
+      R.box(x,0.55,0.46,0.56,0.48,0.075,gold);
+    }
+    for (const side of [-1,1]) {
+      const arc = Array.from({length: 13}, (_,i) => [side*(i*0.105+0.034),0.586,0.83-0.43*Math.sin(i*Math.PI/12)]);
+      R.line(arc,0.106,V.garland);
+      for (let j=1;j<arc.length;j+=2) R.glow(arc[j],0.068,j%4===1 ? V.light : red);
+    }
     for (const x of [-1.39, 1.39]) {
       R.box(x, 0, 0.9, 3.13, 0.14, 0.14, V.wood);
       for (let i = 0; i < 7; i++) R.box(x, 0, 1.2 + 0.26 * i, 1.32 + 0.26 * i, 0.16, 0.16, gold);
@@ -244,7 +289,7 @@ export function workshop(R, item) {
     R.line([[-1.46,0,2.73],[1.46,0,2.73]], 0.075, gold);
     ["round","box","hex"].forEach((shape, i) => lantern(R, {
       shape, color: [red,V.navy,V.teal][i], trim: gold, motif: ["heart","snow","star"][i],
-    }, (i - 1) * 0.86, 0, 2.73, 1.35));
+    }, (i - 1) * 1.08, 0, 2.73, i === 1 ? 0.58 : 1.21));
   });
 }
 

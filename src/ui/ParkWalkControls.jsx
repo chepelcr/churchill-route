@@ -1,12 +1,13 @@
 import { occupied } from "../game/villaGuests.js";
-import { mounts, isSleigh } from "../domain/carousel.js";
+import { mounts, isSleigh, rideDuration, boarding, docking } from "../domain/carousel.js";
 import HolidayLibrary from "./HolidayLibrary.jsx";
-import { nearby, visit, wishes, price } from "../game/villa.js";
+import { designs, colorOf, duration } from "../domain/villaLights.js";
+import { nearby, visit, wishes, price, leaveRide, lighting, ringBell } from "../game/villa.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
-import { STICK_MAX } from "../game/parkWalk.js";
+import { openPhoto, closePhoto, resetPhoto, STICK_MAX } from "../game/parkWalk.js";
 import SIM from "../content/simulation.json";
 
 // el recorrido de la perilla hasta el borde, en fracciones del ancho del aro (`simulation.json → onFoot`)
@@ -14,14 +15,16 @@ const INNER_K = SIM.onFoot.stickInnerK;
 
 export default function ParkWalkControls() {
   const t = useT(), s = Game.state;
-  const walking = s.parkWalk?.phase === "walking";
+  const walk = s.parkWalk, photo = walk?.photo, trip = walk?.visit, show = lighting();
+  const walking = walk?.phase === "walking";
+  const controls = walking && !photo && !walk.library && !trip && !show?.view;
   const look = useRef(new Map()), pinch = useRef(null), joystick = useRef(null), knob = useRef(null), running = useRef(false);
   useEffect(() => () => { Game.setParkWalkStick(0, 0); }, []);
   useEffect(() => {
-    if (walking) return;
+    if (controls) return;
     look.current.clear(); pinch.current = null; joystick.current = null;
     Game.setParkWalkStick(0, 0);
-  }, [walking]);
+  }, [controls]);
   // la oferta de bajarse nace del mundo (`maintainParkOffer`): apenas aparece, Three.js empieza a cargar
   useEffect(() => { if (s.parkOffer) Game.prefetchParkWalk(); }, [s.parkOffer]);
   if (!s.parkWalk && !s.parkOffer) return null;
@@ -76,8 +79,14 @@ export default function ParkWalkControls() {
     pinch.current = look.current.size === 2 ? spread() : null;
   };
   const near = Game.parkWalkNearVehicle();
-  const station = nearby(s.parkWalk), trip = s.parkWalk?.visit;
-  const walk = s.parkWalk, photo = walk?.photo;
+  const station = nearby(walk);
+  const design = colorOf(economy.holiday, walk?.palette);
+  const hasLight = economy.holiday.active != null;
+  const palette = !hasLight && <div className="villa-palette">
+    {designs.map((d,i) => <button type="button" key={d.name} aria-label={t("villa." + d.name)}
+      aria-pressed={d.color === design.color} style={{ background: d.color }}
+      onClick={() => { walk.palette = i; delete walk.postcard; }}>{["♥", "≈", "★"][i]}</button>)}
+  </div>;
   const activeAction = !trip && !station && (!s.parkWalk || walking && near);
   return <div className="park-walk-controls">
     {walking && <>
@@ -85,20 +94,38 @@ export default function ParkWalkControls() {
         onPointerDown={downLook} onPointerMove={moveLook}
         onPointerUp={endLook} onPointerCancel={endLook} onLostPointerCapture={endLook}
         onWheel={(e) => Game.zoomParkWalk(Math.exp(-e.deltaY * 0.0015))} />
-      {!trip && !walk.library && <div className="villa-camera">
+      {trip?.ride && !trip.pending && <div className="villa-camera">
+        <button className="btn secondary" onClick={() => { trip.fixed = !trip.fixed; }}>{t(trip.fixed ? "villa.follow" : "villa.fixed")}</button>
+        <button className="btn gold" disabled={trip.leave || trip.elapsed >= rideDuration - boarding - docking}
+          onClick={() => leaveRide(walk)}>{t(trip.leave ? "villa.braking" : "villa.leave")}</button>
+      </div>}
+      {!trip && !walk.library && !show?.view && <div className="villa-camera">
         {photo ? <>
-          <button type="button" className="btn secondary" onClick={() => { delete walk.photo; walk.cam = null; }}>{t("settings.back")}</button>
+          <button type="button" className="btn secondary" onClick={() => closePhoto(walk)}>{t("settings.back")}</button>
           <button type="button" className="btn secondary" aria-pressed={photo.subject}
-            onClick={() => { photo.subject = !photo.subject; walk.cam = null; }}>{t(photo.subject ? "holiday.hide" : "holiday.show")}</button>
+            onClick={() => {
+              photo.subject = !photo.subject;
+              walk.actor.ang = photo.subject ? walk.cameraFacing + Math.PI : photo.angle;
+              walk.cameraPitch = walk.lookPitch = photo.subject ? 0.08 : 0;
+              walk.cam = null;
+            }}>{t(photo.subject ? "holiday.hide" : "holiday.show")}</button>
+          <button type="button" className="btn secondary" onClick={() => resetPhoto(walk)}>{t("holiday.recenter")}</button>
           <button type="button" className="btn gold" disabled={photo.status === "saving"}
             onClick={() => { photo.pending = true; photo.status = "saving"; }}>{t("holiday.take")}</button>
+          {photo.failedBlob && <button className="btn secondary" onClick={() => {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(photo.failedBlob);
+            a.download = "Puerto-" + Date.now() + ".jpg";
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+          }}>{t("holiday.download")}</button>}
           {photo.status && <span role="status">{t("holiday." + photo.status)}</span>}
         </> : <button type="button" className="btn secondary" onClick={() => {
-          Game.setParkWalkStick(0, 0); walk.photo = { subject: false }; walk.lookPitch = 0;
+          openPhoto(walk);
         }}>{t("holiday.camera")}</button>}
       </div>}
       {walk.library && <HolidayLibrary workshop onClose={() => { walk.library = false; }} />}
-      {!trip && !photo && !walk.library && <div className="park-stick" role="group" aria-label={t("park.joystick")}
+      {controls && <div className="park-stick" role="group" aria-label={t("park.joystick")}
         onPointerDown={(e) => {
           if (joystick.current != null) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -115,10 +142,19 @@ export default function ParkWalkControls() {
       </button>}
       {station?.kind === "lantern-workshop" && <button className="btn primary park-action" type="button"
         onClick={() => { Game.setParkWalkStick(0, 0); walk.library = true; }}>{t("holiday.workshop")}</button>}
+      {station?.kind === "villa-bell" && !show && <>
+        <span>{t("villa.bellHint")}</span>
+        {palette}
+        <button className="btn gold park-action" onClick={() => { Game.setParkWalkStick(0,0); ringBell(walk); }}>{t("villa.ring")}</button>
+      </>}
+      {!trip && show && <button className="btn secondary park-action" onClick={() => { Game.setParkWalkStick(0,0); walk.lights.view = !show.view; walk.cam = null; }}>
+        {t(show.view ? "villa.ground" : "villa.sky")} · {Math.ceil(duration - show.time)}
+      </button>}
       {station?.kind === "christmas-mail" && <>
+        {palette}
         <span>{t("villa.wish")}</span>
         {wishes.map(w => <button type="button" className="btn primary park-action" key={w}
-          onClick={() => visit(s.parkWalk, w)}>{t(w)}</button>)}
+          onClick={() => { Game.setParkWalkStick(0,0); visit(s.parkWalk, w); }}>{t(w)}</button>)}
       </>}
       {station?.kind === "carousel" && <>
         <span>{t("villa.price", { price })}</span>
@@ -135,7 +171,11 @@ export default function ParkWalkControls() {
         </div>
       </>}
       {trip?.pending && <span role="status">{t("villa.wait")}</span>}
-      {trip && !trip.ride && <span>{t(trip.elapsed >= 2.55 ? "villa.sent" : trip.choice)}</span>}
+      {trip && !trip.ride && <div className="villa-postcard" style={{ borderColor: walk.postcard.color }}>
+        <b style={{ color: walk.postcard.color }}>{({ heart:"♥", wave:"≈", snow:"❄", star:"★" })[walk.postcard.motif]}</b>
+        <strong>{t(trip.elapsed >= 2.55 ? "villa.sent" : trip.choice)}</strong>
+        <small>{t("villa.postmark")}</small>
+      </div>}
       {walking && !station && !trip && <>
         {!near && <span>{t("park.return")}</span>}
         <span className="park-walk-help" aria-hidden="true">{t("park.keys")}</span>

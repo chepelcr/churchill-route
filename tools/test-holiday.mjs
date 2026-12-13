@@ -52,3 +52,21 @@ test("El uniforme conserva la identidad y el tambor del editor se sustituye por 
     assert.ok(mesh.positions.length && mesh.positions.every(Number.isFinite));
   }
 });
+
+test("El encendido recorre la corona y los arcos antes de llegar a la estrella", async () => {
+  const { addGardens, duration, lightBand, colorOf, designs } = await import("../src/domain/villaLights.js");
+  const items = ["tank-wreath", "carousel", "light-tunnel", "holiday-arch", "christmas-tree"].map(
+    (kind,i) => ({ kind, x:0, y:-i }));
+  addGardens(items, { ox:0, oy:0, ang:0 }, (x,y) => [x,y]);
+  const [wreath, , last, first, tree] = items;
+  assert.equal(wreath.waveStart, 0);
+  assert.ok(first.waveStart < last.waveStart && last.waveStart < tree.waveStart);
+  assert.equal(lightBand(1, wreath.waveStart, 1), 1);
+  assert.equal(lightBand(1, first.waveStart, 0), 0);
+  assert.equal(lightBand(9, tree.waveStart, 0), 1);
+  assert.equal(lightBand(9, tree.waveStart, 1), 0);
+  assert.equal(lightBand(11, tree.waveStart, 1), 1);
+  assert.equal(lightBand(duration, tree.waveStart, 1), 0);
+  assert.equal(colorOf(null, 1), designs[1]);
+  assert.equal(colorOf({ lanterns: [light], active: light.id }, 0), light);
+});

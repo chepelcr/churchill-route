@@ -18,7 +18,7 @@
 // la superficie sólo cambia al reconstruir el mundo.
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync, copyFileSync, writeFileSync, existsSync } from "node:fs";
-import { execSync } from "node:child_process";
+import { execSync, spawnSync } from "node:child_process";
 import { fixFerryStart } from "./lib/ferryStart.mjs";
 // el mundo PRÍSTINO (el que deja build_world.py): si src/world2d ya trae La Punta, se lee su copia
 const WORLD = "src/world2d", PRISTINE = "logs/world-pristine";
@@ -1057,7 +1057,14 @@ if (process.argv.includes("--emit")) {
   // copia prístina de lo que se toca, para que el preview y el próximo emit partan de ahí
   mkdirSync(`${PRISTINE}/tiles`, { recursive: true });
   if (!emitted) { copyFileSync(`${WORLD}/manifest.json`, `${PRISTINE}/manifest.json`); for (const key of all.keys()) copyFileSync(`${WORLD}/tiles/${key}.json`, `${PRISTINE}/tiles/${key}.json`); }
-  manifest.meta.puntaBase = emitted ? liveManifest.meta.puntaBase : execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
+  // El HEAD que ya incluye La Punta no es un nuevo mundo prístino. Conservar
+  // el origen registrado evita que un commit de código cambie el mapa.
+  let base = liveManifest.meta.puntaBase;
+  if (!base) {
+    const tracked = spawnSync("git", ["show", "HEAD:src/world2d/manifest.json"], { encoding: "utf8", maxBuffer: 1 << 28 });
+    if (tracked.status === 0) base = JSON.parse(tracked.stdout).meta.puntaBase;
+  }
+  manifest.meta.puntaBase = base || execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
   writeFileSync(`${WORLD}/manifest.json`, JSON.stringify(manifest));
   for (const [key, t] of all) writeFileSync(`${WORLD}/tiles/${key}.json`, JSON.stringify(t));
   console.log(`[punta-emit] ${all.size} tiles + manifest escritos · celdas estampadas: ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")}`);

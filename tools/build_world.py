@@ -18,6 +18,17 @@ from churchill.world.config import GAME_ROOT  # noqa: E402
 from churchill.world.pipeline.runner import main  # noqa: E402
 
 if __name__ == "__main__":
+    # pnpm encadena sus propios pasos de emisión. Al invocar directamente este
+    # script (también desde world_snapshot.py) se debe terminar el mismo mundo.
+    base_only = "--base-only" in sys.argv
+    if base_only:
+        sys.argv.remove("--base-only")
     main()
-    # Tanto world:build como world_snapshot.py rebuild pasan por este punto.
-    subprocess.run(["node", "tools/gen-inventory.mjs"], cwd=GAME_ROOT, check=True)
+    if not base_only:
+        for command in (
+            ["node", "tools/shot-punta-preview.mjs", "--emit"],
+            ["node", "tools/shot-centro-preview.mjs", "--emit"],
+            [sys.executable, "tools/emit_historic.py", "--emit"],
+            ["node", "tools/gen-inventory.mjs"],
+        ):
+            subprocess.run(command, cwd=GAME_ROOT, check=True)

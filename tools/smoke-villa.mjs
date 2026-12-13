@@ -1,0 +1,119 @@
+// Vite de desarrollo con VITE_SEASONS_API_URL. Pasar como segundo argumento una respuesta v4 de /v1/seasons/active.
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM });
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("console", m => { if (m.type() === "log") console.log(m.text()); });
+  if (process.argv[3]) await page.route("**/v1/seasons/active*", route =>
+    route.fulfill({ path: process.argv[3], contentType: "application/json" }));
+  await page.route("**/villa-test.html", route => route.fulfill({ contentType: "text/html", body: "<body></body>" }));
+  await page.goto(new URL("villa-test.html", process.argv[2]).href);
+  await page.evaluate(async () => {
+    const seasons = await import("/src/content/seasons.js");
+    window.seasons = seasons;
+    seasons.startSeasonUpdates();
+  });
+  await page.waitForFunction(() => window.seasons.villa(), null, { timeout: 8000 });
+  const report = await page.evaluate(async () => {
+    const { villa, offset } = window.seasons;
+    const { WORLD2D: W } = await import("/src/world2d/index.js");
+    const { state, pedestrians } = await import("/src/game/state.js");
+    const { loadProgress } = await import("/src/game/progress.js");
+    const { parkWalkFloor, parkFooting } = await import("/src/game/parkWalk.js");
+    const { occupied, changingSeats } = await import("/src/game/villaGuests.js");
+    const { visit, updateVisit, ridePhase, advanceVisitors } = await import("/src/game/villa.js");
+    const { mounts, isSleigh, rideDuration, seatPose, berth, exitAngle, rideAngle, boarding } = await import("/src/domain/carousel.js");
+    const item = villa().fixtures.find(it => it.kind === "carousel"), scene = villa().nativity;
+    await W.ready(item.x, item.y, 1000, 1000);
+    const check = (ok, msg) => { if (!ok) throw Error(msg); };
+    const step = () => advanceVisitors(0.1, parkWalkFloor);
+    const guests = () => pedestrians.filter(p => p.villaGuest && !p.dead);
+    const place = W.CENTRO.places.find(p => p.id === "mora");
+    function local(p, ref) {
+      const a = ref.angle ?? ref.ang, c = Math.cos(a), s = Math.sin(a);
+      const x = (p.x - (ref.x ?? ref.ox)) / W.PX_PER_M, y = (p.y - (ref.y ?? ref.oy)) / W.PX_PER_M;
+      return [(x*c+y*s).toFixed(2),(y*c-x*s).toFixed(2)];
+    }
+    let board = 0, exit = 0, still = 0, moving = 0;
+    const visits = new Set(), activities = new Set(), gaps = new Map();
+    step();
+    const people = guests();
+    for (let f = 0; f < 4200; f++) {
+      const before = ridePhase(item), seats = people.map(p => p.slot);
+      step();
+      const angle = ridePhase(item);
+      if (before === angle) still++; else moving++;
+      const taken = new Set();
+      for (const [i,p] of people.entries()) {
+        check(Number.isFinite(p.x + p.y + p.ang + p.baseM), "invalid visitor");
+        if (p.slot != null) {
+          check(!taken.has(p.slot), "duplicate seat");
+          taken.add(p.slot);
+          if (seats[i] == null) board++;
+        } else {
+          if (seats[i] != null) exit++;
+          if (p.activity) activities.add(p.activity);
+          if (p.wait > 0 && +local(p,scene)[1] < -4 && Math.abs(+local(p,scene)[0]) < 2) visits.add(p.seed);
+          if (!parkFooting(p.x,p.y)) gaps.set(p.path.length + "/" + p.next, [local(p,place),local(p,scene)]);
+        }
+      }
+      check(mounts.some((_, i) => isSleigh(i) && !occupied(i)), "no accessible seat");
+    }
+    console.log(JSON.stringify({board,exit,still,moving,visits:[...visits],activities:[...activities],gaps:[...gaps]}));
+    check(board > 5 && exit > 5 && moving > still && still > 100, "automatic cycle");
+    check(visits.size >= 2 && activities.size === 2, "villa tour");
+    check(!gaps.size, "invalid path");
+    for (let slot = 0; slot < mounts.length; slot++) {
+      const r = item.widthM / 2;
+      const pose = seatPose(slot, berth(slot), r);
+      check(Math.abs(pose.u) < 1e-6 && pose.v < 0, "entrance");
+      const last = rideAngle(slot, 0, rideDuration, r);
+      check(Math.cos(last + slot * 2 * Math.PI / mounts.length - exitAngle(r)) > 0.999999, "exit");
+      check(Math.abs(rideAngle(slot, 0, boarding + 30, r) - berth(slot) - 4 * Math.PI) < 1e-6, "laps");
+    }
+    state.progress = loadProgress();
+    state.progress.coins = 250;
+    state.paused = false;
+    state.player = { avatar: { wheelchair: { enabled: false } } };
+    const walk = state.parkWalk = { phase: "walking", footHeightM: 0, actor: { ang: 0, ...offset(item,0,-6.45) } };
+    for (let n = 0; n < 600 && !changingSeats(); n++) step();
+    check(changingSeats(), "transfer missing");
+    for (const invalid of [-1, 8, 0.5, null]) visit(walk, invalid);
+    check(!walk.visit && state.progress.coins === 250, "invalid reservation");
+    visit(walk, people.find(p => p.slot != null).slot);
+    check(!walk.visit && state.progress.coins === 250, "charged occupied seat");
+    for (const type of ["snow", "deer", "chestnut", "sleigh", "chair"]) {
+      const chair = type === "chair";
+      state.player.avatar.wheelchair.enabled = chair;
+      Object.assign(walk.actor, offset(item,0,-6.45));
+      if (chair) { visit(walk, 0); check(!walk.visit, "wheelchair on deer"); }
+      const slot = mounts.findIndex((m,i) => m === (chair ? "sleigh" : type) && !occupied(i));
+      if (slot < 0) throw Error("no seat " + type);
+      const coins = state.progress.coins;
+      state.progress.coins = 24;
+      visit(walk, slot);
+      check(!walk.visit && state.progress.coins === 24, "insufficient credit");
+      state.progress.coins = coins;
+      visit(walk, slot); visit(walk, slot);
+      if (type === "snow") check(walk.visit?.pending, "did not wait for NPC transfer");
+      check(walk.visit && coins === state.progress.coins + 25, "price");
+      let mounted = false;
+      for (let i = 0; i < 550 && walk.visit; i++) {
+        updateVisit(walk,0.1); step();
+        check(!occupied(slot), "seat taken during trip");
+        check(Number.isFinite(walk.footHeightM + walk.actor.ang), "invalid height");
+        if (walk.visit?.rider?.seated === 1) mounted = true;
+      }
+      check(!walk.visit && mounted && parkFooting(walk.actor.x,walk.actor.y), "boarding or landing");
+    }
+    return { board, exit, still, moving, nativity: visits.size, tickets: 5 };
+  });
+  assert.deepEqual(errors, []);
+  console.log(report);
+} finally {
+  await browser.close();
+}

@@ -2,7 +2,8 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { villa, offset } from "../content/seasons.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { TURN, exitAngle, exitLane, saddleHeight, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
+import { exitAngle, exitLane, mounts, isSleigh, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
+import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } from "./villaGuests.js";
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
@@ -63,7 +64,10 @@ export function deckHeight(item, center, a, b, v) {
   const delta = terrain(offset(item, center, outer)) - terrain(item);
   const t = Math.min(1, Math.abs(v - outer) / Math.min(3.3, b - a));
   const surface = terrain(offset(item, center, v)) - terrain(item);
-  return 0.055 + Math.max(surface, delta * (1 - ease(t)));
+  const z = 0.055 + Math.max(surface, delta * (1 - ease(t)));
+  if (item.kind !== "carousel") return z;
+  const gap = Math.hypot(center, v) - item.widthM / 2;
+  return z + (platform - z) * ease((1.55 - gap) / 1.65);
 }
 export function boardwalkFloor(x, y) {
   for (const item of villa()?.fixtures ?? []) {
@@ -92,33 +96,37 @@ export function visit(walk, choice) {
   const item = nearby(walk);
   if (!item || state.paused || item.kind === "lantern-workshop" || walk.photo || walk.library) return;
   const ride = item.kind === "carousel";
-  if (ride && state.player?.avatar?.wheelchair?.enabled && choice !== 3) return;
-  if (ride && (!Number.isInteger(choice) || choice < 0 || choice > 3 || !economy.spend(price))) return;
+  if (ride && state.player?.avatar?.wheelchair?.enabled && !isSleigh(choice)) return;
+  if (ride && (!Number.isInteger(choice) || choice < 0 || choice >= mounts.length || occupied(choice) || !economy.spend(price))) return;
   if (!ride && !wishes.includes(choice)) return;
   const initial = ridePhase(item);
-  walk.visit = { id: item.id, initial, choice, elapsed: 0, start: { ...walk.actor }, ride };
+  const slot = ride ? choice : null, pending = ride && changingSeats();
+  walk.visit = { id: item.id, initial, choice, slot, pending, elapsed: 0, start: { ...walk.actor }, ride };
   walk.vx = walk.vy = 0;
 }
 export function ridePhase(item) {
   const trip = state.parkWalk?.visit;
-  if (trip?.id !== item.id) return (state.villaClock || 0) * TURN / 15 + (state.carouselOffset || 0);
-  return rideAngle(trip.choice, trip.initial, trip.elapsed, item.widthM / 2);
+  if (!trip?.ride || trip.id !== item.id || trip.pending) return automaticPhase();
+  return rideAngle(trip.slot, trip.initial, trip.elapsed, item.widthM / 2);
 }
 
-function animateRide(walk, item, trip) {
-  const t = trip.elapsed, exiting = t > rideDuration / 2, boat = trip.choice === 3;
-  const chair = !!state.player?.avatar?.wheelchair?.enabled;
-  const pose = seatPose(trip.choice, ridePhase(item), item.widthM / 2);
-  const { walk: step, approach, mount, seated, swing } = transferPose(t, boat);
+export function advanceVisitors(dt, floorAt) {
+  advanceGuests(dt, ridePhase, positionRider, floorAt, terrain);
+}
+
+// Un pasajero y el jugador comparten muelles, altura del piso y postura.
+function positionRider(actor, item, trip, phase, chair) {
+  const t = trip.elapsed, exiting = t > rideDuration / 2, sleigh = isSleigh(trip.slot);
+  const pose = seatPose(trip.slot, phase, item.widthM / 2);
+  const { walk: step, approach, mount, seated, swing } = transferPose(t, sleigh);
   const radius = item.widthM / 2;
   const outward = exiting ? exitAngle(radius) : -Math.PI / 2;
   const angle = pose.angle + item.angle;
-  const along = boat ? (chair ? 0 : -0.64) : -0.12;
+  const along = sleigh ? (chair ? 0 : -0.44) : -0.08;
   const seat = offset(item, pose.u + Math.cos(pose.angle) * along, pose.v + Math.sin(pose.angle) * along);
   const edge = offset(item, (radius + 0.45) * Math.cos(outward), (radius + 0.45) * Math.sin(outward));
-  const side = offset(item, (radius * 0.69 + 1.02) * Math.cos(outward), (radius * 0.69 + 1.02) * Math.sin(outward));
+  const side = offset(item, (radius * orbit + 1.02) * Math.cos(outward), (radius * orbit + 1.02) * Math.sin(outward));
   const end = exiting ? offset(item, exitLane, radius + 1.45) : trip.start;
-  const actor = walk.actor;
   for (const axis of ["x", "y"]) {
     const front = end[axis] + (edge[axis] - end[axis]) * step;
     const bySeat = front + (side[axis] - front) * approach;
@@ -128,18 +136,27 @@ function animateRide(walk, item, trip) {
   const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
   const entry = exiting ? face : trip.start.ang + turn(trip.start.ang, face) * step;
   actor.ang = entry + turn(entry, angle) * mount;
-  const height = boat ? (chair ? 0.45 : 0.34) : saddleHeight - 0.35 + pose.lift;
-  const deck = 0.055 + 0.30 * approach;
-  walk.footHeightM = terrain(item) - terrain(actor) + deck + (height - deck) * mount + 0.28 * swing;
-  trip.rider = { seated, swing, boat };
+  const height = sleigh ? sleighFloor : saddle - 0.35 + pose.lift;
+  const floor = mount < 1 ? boardwalkFloor(actor.x, actor.y) : null;
+  const deck = floor == null ? platform : floor - terrain(item);
+  const footHeight = terrain(item) - terrain(actor) + deck + (height - deck) * mount + 0.28 * swing;
+  trip.rider = { seated, swing, bench: sleigh };
   trip.boarding = 1 - mount;
-  trip.reach = !boat && mount > 0.1 ? { R: [0.43, 0.83, 0.19], L: [0.43, 0.83, -0.19] } : null;
+  const transfer = Math.min(t, rideDuration - t);
+  trip.gate = sleigh ? ease((transfer - 1.42) / 0.6) * (1 - ease((transfer - 3.22) / 0.18)) : 0;
+  trip.reach = !sleigh && mount > 0.1 ? { R: [0.43, 0.83, 0.19], L: [0.43, 0.83, -0.19] } : null;
   trip.outward = (mount === 1 ? pose.angle - Math.PI / 2 : outward) + item.angle;
   trip.center = item;
   trip.base = terrain(item);
-  if (t >= rideDuration) {
-    state.carouselOffset = ridePhase(item) - state.villaClock * TURN / 15;
-    walk.cameraFacing = walk.lookYaw = actor.ang;
+  return footHeight;
+}
+
+function animateRide(walk, item, trip) {
+  const phase = ridePhase(item);
+  walk.footHeightM = positionRider(walk.actor, item, trip, phase, !!state.player?.avatar?.wheelchair?.enabled);
+  if (trip.elapsed >= rideDuration) {
+    resumeRide(phase);
+    walk.cameraFacing = walk.lookYaw = walk.actor.ang;
     walk.cam = null;
     delete walk.visit;
   }
@@ -154,6 +171,11 @@ export function updateVisit(walk, dt) {
     walk.footHeightM = 0;
     delete walk.visit;
     return false;
+  }
+  if (trip.pending) {
+    if (changingSeats()) return true;
+    trip.initial = automaticPhase();
+    trip.pending = false;
   }
   trip.elapsed += dt;
   const t = trip.elapsed;

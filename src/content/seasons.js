@@ -1,4 +1,5 @@
 import { WORLD2D as W } from "../world2d/index.js";
+import { rideHeight } from "../domain/carousel.js";
 
 const config = import.meta.env.VITE_SEASONS_API_URL;
 const route = "/v1/seasons/active";
@@ -85,7 +86,8 @@ function prepare(body) {
         ...asset, id: p.id, season: row.slug, x, y,
         infant, revealAt,
         angle: site.ang + p.angle * Math.PI / 180,
-        heightM: asset.heightM * p.scale,
+        // El catálogo v4 aún mide el antiguo toldo de feria.
+        heightM: asset.kind === "carousel" ? rideHeight(asset.widthM * p.scale) : asset.heightM * p.scale,
         widthM: asset.widthM * p.scale,
       };
     });

@@ -103,7 +103,7 @@ export function setupPerspective(canvas) {
   scene.add(groundDetail.group);
   // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira; lo que anda
   // por la calzada baja con ella
-  const collector = createCollector(materials, { dropAt: groundDetail.dropAt });
+  const collector = createCollector(materials, { renderer, dropAt: groundDetail.dropAt });
   scene.add(collector.group);
   const camera = new PerspectiveCamera(66, 1, 0.09, range + 35);
   const resident = new Map();

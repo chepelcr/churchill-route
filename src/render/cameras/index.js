@@ -114,12 +114,14 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const trip = walk.visit;
   if (trip?.ride && trip.center) {
     // Mirar desde fuera del alero. El eje de la cámara sigue el radio de la montura.
-    const a = trip.outward + 0.34;
-    const radius = (trip.center.widthM / 2 + (reducedMotion ? 5.1 : 2.65 + 3.8 * trip.boarding)) * ppm;
+    // Plano general al embarcar. Una vez a bordo, encuadrar el asiento y el rostro.
+    const wide = reducedMotion ? 1 : trip.boarding;
+    const a = trip.outward + 0.23;
+    const radius = (trip.center.widthM / 2 + (3.12 + 6.28 * wide)) * ppm;
     const yaw = reducedMotion ? trip.center.angle - Math.PI / 2 : a;
     return { blend: 1, pose: {
-      eye: [trip.center.x + Math.cos(yaw) * radius, trip.center.y + Math.sin(yaw) * radius, trip.base + 2.85],
-      aim: [trip.center.x, trip.center.y, trip.base + 2.42 - (reducedMotion ? 0 : 1.4 * trip.boarding)],
+      eye: [trip.center.x + Math.cos(yaw) * radius, trip.center.y + Math.sin(yaw) * radius, trip.base + 3.02 + 3.52 * wide],
+      aim: [trip.center.x, trip.center.y, trip.base + 2.59 + 2.42 * wide],
       up: [0, 0, 1], fovDeg: 58, free: 1,
     } };
   }

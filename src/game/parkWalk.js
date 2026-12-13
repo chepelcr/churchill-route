@@ -349,7 +349,7 @@ export function updateParkWalk(dt) {
     const seatZ = (state.veh.driver?.seatM || 0) * FREE_K;
     const seated = 1 - smooth(clamp((u - 0.2) / 0.35, 0, 1));
     walk.transfer = !inChair() && u < 0.68 && !state.veh.driver?.standing ? {
-      seated, swing, side: -walk.side, boat: !twoWheels,
+      seated, swing, side: -walk.side, bench: !twoWheels,
       reach: twoWheels && move < 0.55 ? { R: [0.59, 0.8, 0.32], L: [0.59, 0.8, -0.32] } : null,
     } : null;
     walk.footHeightM = Math.max(0, seatZ - (inChair() ? 0 : 0.41)) * (1 - move)

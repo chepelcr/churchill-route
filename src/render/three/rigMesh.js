@@ -58,9 +58,9 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
   const quad = (a, b, d, e, ink, target) => { tri(a, b, d, ink, target); tri(a, d, e, ink, target); };
 
   // un polígono 3D cualquiera (plano o casi): se triangula en el plano de su normal (Newell)
-  function polygon(pts, ink) {
+  function polygon(pts, ink, target = faces) {
     if (pts.length < 3) return;
-    if (pts.length === 3) { tri(pts[0], pts[1], pts[2], ink); return; }
+    if (pts.length === 3) { tri(pts[0], pts[1], pts[2], ink, target); return; }
     let nx = 0, ny = 0, nz = 0;
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i], q = pts[(i + 1) % pts.length];
@@ -71,7 +71,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     let tris;
     try { tris = ShapeUtils.triangulateShape(pts.map(to2), []); } catch { tris = []; }
     if (!tris.length) for (let i = 1; i + 1 < pts.length; i++) tris.push([0, i, i + 1]);
-    for (const [a, b, d] of tris) tri(pts[a], pts[b], pts[d], ink);
+    for (const [a, b, d] of tris) tri(pts[a], pts[b], pts[d], ink, target);
   }
 
   // una caja orientada: centro `o`, semiejes a, b, d (vectores en metros del marco de la pieza)
@@ -132,6 +132,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     glowLine(pts, width, ink) { line(pts, width, ink, emissive); },
     glow(p, r, ink) { dot(p, r, ink, emissive); },
     poly(pts, ink) { polygon(pts, ink); },
+    glowPoly(pts, ink) { polygon(pts, ink, emissive); },
     // UNA BOLA: en el lienzo es el disco que se ve desde arriba; aquí una esfera (la cabeza del chofer, de costado,
     // era un disco de canto: no se veía)
     ball(o, r, ink) {

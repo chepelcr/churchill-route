@@ -1,6 +1,7 @@
 import { band, dressForVilla, handItems } from "../../avatar/holiday.js";
 import { DEFAULT_AVATAR } from "../../avatar/index.js";
 import { state } from "../../game/state.js";
+import { passengerGate, guestAt } from "../../game/villaGuests.js";
 import { parade, paths, ridePhase, deckHeight } from "../../game/villa.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { sink3d } from "../sink3d.js";
@@ -8,7 +9,7 @@ import { makeRig } from "./rig3d.js";
 import { queueOverLike } from "./bodies.js";
 import { ctx } from "./gfx.js";
 import { paintAvatarSprite } from "./avatar2d.js";
-import { carouselFrame, carouselSeats } from "./carousel.js";
+import { christmasFrame } from "./christmasCarousel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
 const V = MATERIALS.seasons.villa;
@@ -39,17 +40,22 @@ function deck(R, item) {
 
 export function pavilion(R, item) {
   deck(R, item);
-  carouselFrame(R, { rM: item.widthM / 2, holiday: true });
+  christmasFrame(R, item, !sink3d());
 }
 export function ride(R, item) {
-  if (!sink3d()?.fixedRig) pavilion(R, item);
-  carouselSeats(R, item.widthM / 2, ridePhase(item));
+  const sink = sink3d();
+  if (!sink?.fixedRig) return pavilion(R, item);
+  const trip = state.parkWalk?.visit;
+  const rider = passengerGate() || trip;
+  const chair = rider === trip && trip?.ride && state.player?.avatar?.wheelchair?.enabled;
+  sink.holidayRide(item, ridePhase(item), rider?.slot, rider?.gate || 0, chair);
 }
 
 export function mailbox(R, item) {
   deck(R, item);
   const trip = state.parkWalk?.visit;
-  const t = trip?.id === item.id ? trip.elapsed : 0;
+  const guest = guestAt(item);
+  const t = trip?.id === item.id ? trip.elapsed : guest ? 4 - guest.wait : 0;
   const insert = ease((t - 1.6) / 0.78), approach = ease((t - 0.55) / 1.05);
   const tilt = 1.4 * (ease((t - 1.55) / 0.38) - ease((t - 2.32) / 0.42));
   R.at(1.6, () => {
@@ -62,7 +68,7 @@ export function mailbox(R, item) {
     R.box(0, 0, 1.76, 1.91, 1.05, 0.8, pine);
     R.poly(R.circle([0, 0.329, 0.85], [1, 0, 0], [0, 0, 1], 0.195, 16), gold);
     R.line([[-0.15, 0.36, 0.85], [0, 0.36, 0.73], [0.15, 0.36, 0.85]], 0.028, cream);
-    if (t > 2.42) R.glow([0, 0.36, 0.86], 0.15 * Math.sin((t - 2.42) * Math.PI / 1.18), cream);
+    if (t > 2.42 && t < 3.6) R.glow([0, 0.36, 0.86], 0.15 * Math.sin((t - 2.42) * Math.PI / 1.18), cream);
     const z = 1.53 - 0.24 * Math.cos(tilt), v = 0.332 - 0.24 * Math.sin(tilt);
     R.poly([[-0.34, 0.332, 1.53], [0.34, 0.332, 1.53], [0.34, v, z], [-0.34, v, z]], gold);
     if (t > 0.5 && t < 2.38) {
@@ -217,7 +223,12 @@ export function vehicleLantern(R, length, width, height) {
 
 export function workshop(R, item) {
   deck(R, item);
+  const guest = guestAt(item);
   R.at(1.9, () => {
+    if (guest) {
+      const lift = 0.16 * Math.sin(Math.PI * guest.wait / 4);
+      lantern(R, { shape: "hex", color: V.teal, trim: gold, motif: "star" }, 0.53, 0.45, 1.7 + lift, 0.82);
+    }
     R.box(0, 0, 0, 1.01, 2.9, 1.03, pine);
     R.box(0, 0, 1.01, 1.14, 3.18, 1.18, V.planks);
     for (const x of [-1.39, 1.39]) {

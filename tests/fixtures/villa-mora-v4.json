@@ -1,0 +1,811 @@
+{
+  "schemaVersion": 1,
+  "serverTime": "2026-12-12T19:30:00-06:00",
+  "timeZone": "America/Costa_Rica",
+  "seasons": [
+    {
+      "slug": "navidad-mora-2026",
+      "revision": 16,
+      "startsAt": "2026-12-10T00:00:00-06:00",
+      "endsAt": "2027-01-07T00:00:00-06:00",
+      "pack": {
+        "schemaVersion": 4,
+        "area": "mora",
+        "assets": [
+          {
+            "id": "abeto",
+            "kind": "christmas-tree",
+            "heightM": 20.3,
+            "widthM": 7.8,
+            "foliage": [
+              "#153f33",
+              "#1f5742",
+              "#2e6b48"
+            ],
+            "lights": [
+              "#ffe49d",
+              "#9affdb",
+              "#a492ff",
+              "#fff7db",
+              "#ff797a",
+              "#b8e8ff"
+            ],
+            "trim": "#d7a649",
+            "bulbs": 220
+          },
+          {
+            "id": "arco",
+            "kind": "light-tunnel",
+            "heightM": 6.8,
+            "widthM": 8.6,
+            "foliage": [
+              "#204b3a",
+              "#37644c"
+            ],
+            "lights": [
+              "#ffe6a6",
+              "#fff6d5"
+            ],
+            "trim": "#e6b64e",
+            "bulbs": 62
+          },
+          {
+            "id": "tunel-diagonal",
+            "kind": "light-tunnel",
+            "heightM": 6.8,
+            "widthM": 11,
+            "foliage": [
+              "#204b3a",
+              "#37644c"
+            ],
+            "lights": [
+              "#ffe6a6",
+              "#fff6d5"
+            ],
+            "trim": "#e6b64e",
+            "bulbs": 72
+          },
+          {
+            "id": "luces",
+            "kind": "tree-lights",
+            "heightM": 8,
+            "widthM": 8.1,
+            "foliage": [
+              "#4c4630"
+            ],
+            "lights": [
+              "#fff3c0",
+              "#ffcf79",
+              "#ff797a",
+              "#9affdb",
+              "#bbb0ff"
+            ],
+            "trim": "#87674a",
+            "bulbs": 30
+          },
+          {
+            "id": "luces-guanacaste",
+            "kind": "tree-lights",
+            "heightM": 17.5,
+            "widthM": 10.9,
+            "foliage": [
+              "#4c4630"
+            ],
+            "lights": [
+              "#fff3c0",
+              "#ffcf79",
+              "#ff797a",
+              "#9affdb",
+              "#bbb0ff"
+            ],
+            "trim": "#87674a",
+            "bulbs": 34
+          },
+          {
+            "id": "luces-cana",
+            "kind": "tree-lights",
+            "heightM": 9,
+            "widthM": 7.2,
+            "foliage": [
+              "#4c4630"
+            ],
+            "lights": [
+              "#fff3c0",
+              "#ffcf79",
+              "#ff797a",
+              "#9affdb",
+              "#bbb0ff"
+            ],
+            "trim": "#87674a",
+            "bulbs": 28
+          },
+          {
+            "id": "tunel-estrecho",
+            "kind": "light-tunnel",
+            "heightM": 6.8,
+            "widthM": 8,
+            "foliage": [
+              "#204b3a",
+              "#37644c"
+            ],
+            "lights": [
+              "#ffe6a6",
+              "#fff6d5"
+            ],
+            "trim": "#e6b64e",
+            "bulbs": 58
+          },
+          {
+            "id": "corona-tanque",
+            "kind": "tank-wreath",
+            "heightM": 20.3,
+            "widthM": 8.8,
+            "foliage": [
+              "#204b3a",
+              "#37644c"
+            ],
+            "lights": [
+              "#ffe6a6",
+              "#fff6d5"
+            ],
+            "trim": "#e6b64e",
+            "bulbs": 96
+          },
+          {
+            "id": "luces-cortez",
+            "kind": "tree-lights",
+            "heightM": 10,
+            "widthM": 8.6,
+            "foliage": [
+              "#4c4630"
+            ],
+            "lights": [
+              "#fff3c0",
+              "#ffcb64",
+              "#e06b62",
+              "#82dbca"
+            ],
+            "trim": "#87674a",
+            "bulbs": 29
+          },
+          {
+            "id": "luces-higueron",
+            "kind": "tree-lights",
+            "heightM": 14,
+            "widthM": 10.7,
+            "foliage": [
+              "#4c4630"
+            ],
+            "lights": [
+              "#fff3c0",
+              "#ffcf79",
+              "#ff797a",
+              "#9affdb",
+              "#bbb0ff"
+            ],
+            "trim": "#87674a",
+            "bulbs": 32
+          },
+          {
+            "id": "luces-palmera",
+            "kind": "palm-lights",
+            "heightM": 9.2,
+            "widthM": 5.5,
+            "foliage": [
+              "#4c4630"
+            ],
+            "lights": [
+              "#fff3c0",
+              "#ffcf79",
+              "#ff797a",
+              "#9affdb",
+              "#bbb0ff"
+            ],
+            "trim": "#87674a",
+            "bulbs": 30
+          },
+          {
+            "id": "pesebre",
+            "kind": "nativity",
+            "heightM": 15.4,
+            "widthM": 22,
+            "foliage": [
+              "#694736",
+              "#96694c",
+              "#bc8f67",
+              "#ded4b8"
+            ],
+            "lights": [
+              "#ffd38a",
+              "#fff4cd",
+              "#ffe1ab"
+            ],
+            "trim": "#e9b760",
+            "bulbs": 160
+          },
+          {
+            "id": "parlante",
+            "kind": "park-speaker",
+            "heightM": 2.45,
+            "widthM": 1,
+            "foliage": [
+              "#242a30",
+              "#424c51",
+              "#182126"
+            ],
+            "lights": [
+              "#ffcb82"
+            ],
+            "trim": "#717a74",
+            "bulbs": 8,
+            "channel": "radio-puerto-navidad"
+          },
+          {
+            "id": "correo-puerto",
+            "kind": "christmas-mail",
+            "heightM": 2,
+            "widthM": 1,
+            "foliage": [
+              "#b53634",
+              "#822333",
+              "#1c6557"
+            ],
+            "lights": [
+              "#ffd985",
+              "#fff2c9"
+            ],
+            "trim": "#e5af4e",
+            "bulbs": 8
+          },
+          {
+            "id": "carrusel-pacifico",
+            "kind": "carousel",
+            "heightM": 7.3,
+            "widthM": 10.4,
+            "foliage": [
+              "#b53634",
+              "#822333",
+              "#1c6557"
+            ],
+            "lights": [
+              "#ffd985",
+              "#fff2c9"
+            ],
+            "trim": "#e5af4e",
+            "bulbs": 32
+          },
+          {
+            "id": "taller",
+            "kind": "lantern-workshop",
+            "heightM": 3.85,
+            "widthM": 3.4,
+            "foliage": [
+              "#b53634",
+              "#1c6557"
+            ],
+            "lights": [
+              "#ffd985",
+              "#fff2c9"
+            ],
+            "trim": "#e5af4e",
+            "bulbs": 10
+          },
+          {
+            "id": "regalos",
+            "kind": "gift-display",
+            "heightM": 2.45,
+            "widthM": 3.3,
+            "foliage": [
+              "#b53634",
+              "#1c6557"
+            ],
+            "lights": [
+              "#ffd985",
+              "#fff2c9"
+            ],
+            "trim": "#e5af4e",
+            "bulbs": 10
+          }
+        ],
+        "unlitLamps": [
+          [
+            -7.2,
+            -38
+          ],
+          [
+            7.2,
+            -48
+          ],
+          [
+            15,
+            -15
+          ],
+          [
+            -15,
+            15
+          ],
+          [
+            14.4,
+            40
+          ],
+          [
+            -13.4,
+            50
+          ]
+        ],
+        "hiddenTrees": [
+          [
+            18,
+            -62
+          ],
+          [
+            17,
+            -44
+          ],
+          [
+            27,
+            -41
+          ]
+        ],
+        "placements": [
+          {
+            "id": "arbol-principal",
+            "asset": "abeto",
+            "u": 0.7,
+            "v": 46,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "salida-oeste",
+            "asset": "tunel-estrecho",
+            "u": -20,
+            "v": 0,
+            "angle": 90,
+            "scale": 1
+          },
+          {
+            "id": "salida-calle-nueve",
+            "asset": "tunel-estrecho",
+            "u": 18.3,
+            "v": 0,
+            "angle": 90,
+            "scale": 1
+          },
+          {
+            "id": "diagonal-este",
+            "asset": "tunel-diagonal",
+            "u": 14.12,
+            "v": -23.95,
+            "angle": 70.4,
+            "scale": 1
+          },
+          {
+            "id": "diagonal-noroeste",
+            "asset": "tunel-diagonal",
+            "u": -19,
+            "v": -67.42,
+            "angle": -37.7,
+            "scale": 1
+          },
+          {
+            "id": "salida-oeste-central",
+            "asset": "arco",
+            "u": -17.8,
+            "v": -27,
+            "angle": 90,
+            "scale": 1
+          },
+          {
+            "id": "salida-isla-oeste",
+            "asset": "tunel-estrecho",
+            "u": -17.5,
+            "v": 32,
+            "angle": 90,
+            "scale": 1
+          },
+          {
+            "id": "salida-isla-este",
+            "asset": "tunel-estrecho",
+            "u": 17.1,
+            "v": 32,
+            "angle": 90,
+            "scale": 1
+          },
+          {
+            "id": "corona-tanque",
+            "asset": "corona-tanque",
+            "u": 0,
+            "v": 0,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "luces-arbol-01",
+            "asset": "luces-guanacaste",
+            "u": -20,
+            "v": -46,
+            "scale": 1.5,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-02",
+            "asset": "luces",
+            "u": -28,
+            "v": -38,
+            "scale": 1.25,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-03",
+            "asset": "luces-cana",
+            "u": -17,
+            "v": -15,
+            "scale": 1.1,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-04",
+            "asset": "luces",
+            "u": -27,
+            "v": -58,
+            "scale": 1.0,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-07",
+            "asset": "luces-cortez",
+            "u": 21,
+            "v": -13,
+            "scale": 1.15,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-08",
+            "asset": "luces",
+            "u": -21,
+            "v": 14,
+            "scale": 1.3,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-09",
+            "asset": "luces-higueron",
+            "u": -23,
+            "v": 23,
+            "scale": 1.5,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-10",
+            "asset": "luces",
+            "u": -19,
+            "v": 45,
+            "scale": 1.25,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-11",
+            "asset": "luces-cana",
+            "u": -24,
+            "v": 52,
+            "scale": 1.0,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-12",
+            "asset": "luces",
+            "u": 19,
+            "v": 16,
+            "scale": 1.2,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-13",
+            "asset": "luces-cortez",
+            "u": 21,
+            "v": 24,
+            "scale": 1.35,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-14",
+            "asset": "luces",
+            "u": 20,
+            "v": 46,
+            "scale": 1.3,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-15",
+            "asset": "luces-cana",
+            "u": 24,
+            "v": 53,
+            "scale": 0.95,
+            "angle": 0
+          },
+          {
+            "id": "luces-arbol-17",
+            "asset": "luces",
+            "u": 57.2,
+            "v": -87.4,
+            "scale": 1.3,
+            "angle": 0
+          },
+          {
+            "id": "luces-palmera-01",
+            "asset": "luces-palmera",
+            "u": 23,
+            "v": 8.5,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "luces-palmera-02",
+            "asset": "luces-palmera",
+            "u": 26,
+            "v": -9,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "luces-palmera-03",
+            "asset": "luces-palmera",
+            "u": -26,
+            "v": -8,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "luces-palmera-04",
+            "asset": "luces-palmera",
+            "u": -25,
+            "v": 9,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "pesebre-monumental",
+            "asset": "pesebre",
+            "u": 16.6,
+            "v": -46.5,
+            "angle": -10,
+            "infantRevealsAt": "2026-12-25T00:00:00-06:00",
+            "scale": 1
+          },
+          {
+            "id": "parlante-norte-oeste",
+            "asset": "parlante",
+            "u": -28.1,
+            "v": -69.8,
+            "angle": -128,
+            "scale": 1
+          },
+          {
+            "id": "parlante-norte-este",
+            "asset": "parlante",
+            "u": 11.6,
+            "v": -61.9,
+            "angle": 109,
+            "scale": 1
+          },
+          {
+            "id": "parlante-pesebre-oeste",
+            "asset": "parlante",
+            "u": 6.7,
+            "v": -27.1,
+            "angle": -19,
+            "scale": 1
+          },
+          {
+            "id": "parlante-pesebre-este",
+            "asset": "parlante",
+            "u": 24.6,
+            "v": -33.4,
+            "angle": -20,
+            "scale": 1
+          },
+          {
+            "id": "parlante-centro-noroeste",
+            "asset": "parlante",
+            "u": -27,
+            "v": -32.8,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "parlante-centro-suroeste",
+            "asset": "parlante",
+            "u": -30.3,
+            "v": -4.6,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "parlante-centro-noreste",
+            "asset": "parlante",
+            "u": 23.8,
+            "v": -22,
+            "angle": 161,
+            "scale": 1
+          },
+          {
+            "id": "parlante-centro-sureste",
+            "asset": "parlante",
+            "u": 24,
+            "v": -4.6,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "parlante-isla-media-oeste",
+            "asset": "parlante",
+            "u": -23.6,
+            "v": 27.4,
+            "angle": -1,
+            "scale": 1
+          },
+          {
+            "id": "parlante-isla-media-este",
+            "asset": "parlante",
+            "u": 23.6,
+            "v": 27.4,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "parlante-isla-sur-oeste",
+            "asset": "parlante",
+            "u": -23.6,
+            "v": 36.4,
+            "angle": -179,
+            "scale": 1
+          },
+          {
+            "id": "parlante-isla-sur-este",
+            "asset": "parlante",
+            "u": 23.6,
+            "v": 36.4,
+            "angle": 180,
+            "scale": 1
+          },
+          {
+            "id": "parlante-plaza-oeste",
+            "asset": "parlante",
+            "u": -12.2,
+            "v": 54.1,
+            "angle": -83,
+            "scale": 1
+          },
+          {
+            "id": "parlante-plaza-este",
+            "asset": "parlante",
+            "u": 13.4,
+            "v": 53.9,
+            "angle": 81,
+            "scale": 1
+          },
+          {
+            "id": "correo-puerto",
+            "asset": "correo-puerto",
+            "u": 12,
+            "v": 24,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "carrusel-pacifico",
+            "asset": "carrusel-pacifico",
+            "u": -23,
+            "v": -14,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "taller-0",
+            "asset": "taller",
+            "u": -12,
+            "v": 24,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "regalos-0",
+            "asset": "regalos",
+            "u": -20,
+            "v": -38,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "regalos-1",
+            "asset": "regalos",
+            "u": 15,
+            "v": -12,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "regalos-2",
+            "asset": "regalos",
+            "u": -14,
+            "v": 43,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "regalos-3",
+            "asset": "regalos",
+            "u": 13,
+            "v": 42,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "regalos-4",
+            "asset": "regalos",
+            "u": -25,
+            "v": 16,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "regalos-5",
+            "asset": "regalos",
+            "u": 26,
+            "v": 18,
+            "angle": 0,
+            "scale": 1
+          }
+        ],
+        "drummerRoute": [
+          [
+            0,
+            32
+          ],
+          [
+            -10,
+            32
+          ],
+          [
+            -3,
+            12
+          ],
+          [
+            -11,
+            0
+          ],
+          [
+            -21,
+            0
+          ],
+          [
+            -13,
+            -27
+          ],
+          [
+            0,
+            -32
+          ],
+          [
+            10,
+            -26
+          ],
+          [
+            11,
+            0
+          ],
+          [
+            3,
+            13
+          ],
+          [
+            10,
+            32
+          ]
+        ],
+        "nativitySpeaker": "radio-puerto-navidad"
+      }
+    }
+  ]
+}

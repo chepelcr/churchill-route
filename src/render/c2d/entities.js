@@ -125,6 +125,17 @@ const BY_ART = { playero: (pe) => drawPlayero(pe), jugador: (pe) => drawJugador(
   muellero: (pe) => drawMuellero(pe), swimmer: (pe) => drawSwimmer(pe), fisher: (pe) => drawFisher(pe) };
 function drawPed(pe) {
   if (pe.editorNpc) { drawEditorNpc(pe); return; }
+  if (pe.villaGuest) {
+    const avatar = avatarOf(pe);
+    const reach = pe.activity === "christmas-mail" && pe.wait > 1.45
+      ? { R: [0.42 + 0.23 * Math.min(1, (4 - pe.wait) / 2), 1.36, 0.24] } : pe.reach;
+    if (sink3d()?.avatar?.(pe, avatar, {
+      x: pe.x, y: pe.y, facing: pe.ang, heightM: 1.99, baseM: pe.baseM, rider: pe.rider,
+      reach, arms: pe.activity === "lantern-workshop" ? "type" : null, ph: pe.ph,
+    })) return;
+    paintPerson3d(pe, { ...lookOf("walker"), baseM: pe.baseM, avatar });
+    return;
+  }
   const art = npcArt(pe.kind || "walker");
   if (BY_ART[art]) { BY_ART[art](pe); return; }
   const id = ACTORS.artMap[art] || ACTORS.artMap.walker;

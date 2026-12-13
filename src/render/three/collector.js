@@ -17,6 +17,7 @@ import { BufferGeometry, Group, Mesh } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { tunnelBounds } from "../../game/municipalTunnel.js";
 import { Faces, uploadDynamic } from "./geometry.js";
+import { createHolidayRide } from "./holidayRide.js";
 import { meshRig, nullRig } from "./rigMesh.js";
 import { roofTextMesh } from "./roofText.js";
 import { addBody } from "./bodies.js";
@@ -55,7 +56,7 @@ function statureK(free) {
   return 1 + (AVATARS.gait.scale.walkTopM / ACTORS.person3d.topM - 1) * f;
 }
 
-export function createCollector(materials, { dropAt = null } = {}) {
+export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const ground = dropAt ? (x, y) => terrainZ(x, y) + dropAt(x, y) : terrainZ;
   const group = new Group();
   group.name = "recolector";
@@ -159,7 +160,24 @@ export function createCollector(materials, { dropAt = null } = {}) {
     append(dyn, faces);
   }
 
+  const rides = new Map();
   const sink = {
+    holidayRide(item, phase, slot, open, wheelchair) {
+      const key = item.season + ":" + item.id;
+      let ride = rides.get(key);
+      if (ride?.width !== item.widthM) {
+        if (ride) { group.remove(ride.group); ride.dispose(); }
+        ride = createHolidayRide(renderer, materials.structures, item.widthM / 2);
+        ride.width = item.widthM;
+        rides.set(key, ride);
+        group.add(ride.group);
+      }
+      ride.seen = frame;
+      ride.group.visible = true;
+      ride.group.position.set(item.x / ppm, ground(item.x, item.y), item.y / ppm);
+      ride.group.rotation.y = -item.angle;
+      ride.update(phase, slot, open, wheelchair);
+    },
     fixedRig(key, item, rigPpm, paint) {
       const { x, y, angle } = item;
       const z = ground(x, y);
@@ -329,6 +347,15 @@ export function createCollector(materials, { dropAt = null } = {}) {
     // un aparejo que el pintor no vació con `flush()` se entrega igual
     for (const flush of pending) flush();
     pending.length = 0;
+    for (const [key, ride] of rides) {
+      if (ride.seen === frame) continue;
+      ride.group.visible = false;
+      if (frame - ride.seen > KEEP_FRAMES) {
+        group.remove(ride.group);
+        ride.dispose();
+        rides.delete(key);
+      }
+    }
     for (const [key, it] of statics) {
       if (it.seen === frame) continue;
       it.mesh.visible = false;

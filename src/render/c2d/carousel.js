@@ -1,6 +1,8 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-// Carrusel del Pacífico. La feria y el parque usan las mismas monturas, armazón y cinemática.
-import { mounts, saddleHeight, seatPose, TURN } from "../../domain/carousel.js";
+// Carrusel de la feria. La villa tiene su propia talla navideña.
+import { TURN } from "../../domain/carousel.js";
+const mounts = ["ivory", "deer", "bay", "boat"];
+const saddleHeight = 1.86;
 
 const V = MATERIALS.seasons.villa;
 const gold = V.gold, brass = V.brass, cream = V.canopy, teal = V.teal;
@@ -26,8 +28,8 @@ function star(R, center, a, size, color) {
   for (let i = 0; i < 10; i++) R.poly([center, pt(i), pt(i + 1)], color);
 }
 
-export function carouselFrame(R, { rM: r, holiday = false }) {
-  const red = holiday ? berry : V.fair, trim = holiday ? teal : wine;
+function carouselFrame(R, r) {
+  const red = V.fair, trim = wine;
   const sectors = 16, step = TURN / sectors;
   R.at(0.25, () => {
     drum(R, r, 0, 0.16, trim, brass);
@@ -78,10 +80,6 @@ export function carouselFrame(R, { rM: r, holiday = false }) {
       for (const f of [0.12, 0.88]) R.glow(p(f, 5.01, 1.012), 0.061, V.light);
       R.glow(polar(a, r * 0.81, 4.745), 0.076, V.light);
       R.line([polar(a, r * 0.19, 4.78), polar(a, r, 4.78)], 0.055, brass);
-      if (holiday) {
-        R.line([p(0.74, 4.78), p(1, 4.7), p(1.26, 4.78)], 0.085, V.garland);
-        R.dot(p(1, 4.68, 1.01), 0.113, berry);
-      }
       // Dos pendientes sobre costillas de latón.
       const rings = [[1.03, 5.26], [0.52, 5.74], [0.092, 6.4]];
       for (let j = 1; j < rings.length; j++) {
@@ -95,10 +93,7 @@ export function carouselFrame(R, { rM: r, holiday = false }) {
   R.at(6.58, () => {
     drum(R, r * 0.1, 6.35, 6.5, gold, brass, 16);
     R.line([[0, 0, 6.48], [0, 0, 6.81]], 0.09, gold);
-    if (holiday) {
-      for (const a of [0, Math.PI / 2]) star(R, [0, 0, 6.87], a, 0.395, gold);
-      R.glow([0, 0, 6.88], 0.145, cream);
-    } else R.ball([0, 0, 6.79], 0.24, gold);
+    R.ball([0, 0, 6.79], 0.24, gold);
   });
 }
 
@@ -184,12 +179,17 @@ function mount(R, pose, type, scale) {
   });
 }
 
-export function carouselSeats(R, r, phase) {
+function carouselSeats(R, r, phase) {
   const scale = Math.min(1, Math.max(0, (r - 4) / 1.2));
-  mounts.forEach((type, i) => mount(R, seatPose(i, phase, r), type, scale));
+  mounts.forEach((type, i) => {
+    const a = phase + i * TURN / mounts.length;
+    const [u, v] = polar(a, r * 0.69, 0);
+    const lift = type === "boat" ? 0 : 0.19 * (1 - Math.cos(phase * 3 + i * Math.PI));
+    mount(R, { u, v, angle: a + Math.PI / 2, lift }, type, scale);
+  });
 }
 
 export function carousel(R, { rM, t, ph }) {
-  carouselFrame(R, { rM });
+  carouselFrame(R, rM);
   carouselSeats(R, rM, t * TURN / 15 + ph);
 }

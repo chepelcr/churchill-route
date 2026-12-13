@@ -5,8 +5,8 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
 import { GAME_MODE, GEOMETRY_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat } from "./state.js";
-import { advanceParade, musicLevel } from "./villa.js";
-import { maintainParkOffer, updateParkWalk } from "./parkWalk.js";
+import { advanceParade, advanceVisitors, musicLevel } from "./villa.js";
+import { maintainParkOffer, updateParkWalk, parkWalkFloor } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
 import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hullTopMul, hullTurn } from "./boat.js";
@@ -1188,9 +1188,11 @@ export function advanceEntities(dt, withPlayer = true) {
   }
 
 
+  advanceVisitors(dt, parkWalkFloor);
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
   // a speeding player makes them bolt across the street
   for (const pe of pedestrians) {
+    if (pe.villaGuest) continue;
     const walker = state.parkWalk?.actor;
     const oldX = pe.x, oldY = pe.y;
     if (pe.stroll) advanceStroller(pe, dt);                                       // paseando por el parque o la Catedral

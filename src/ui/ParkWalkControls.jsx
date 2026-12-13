@@ -1,3 +1,5 @@
+import { occupied } from "../game/villaGuests.js";
+import { mounts, isSleigh } from "../domain/carousel.js";
 import HolidayLibrary from "./HolidayLibrary.jsx";
 import { nearby, visit, wishes, price } from "../game/villa.js";
 import { economy } from "../game/economy.js";
@@ -96,7 +98,7 @@ export default function ParkWalkControls() {
         }}>{t("holiday.camera")}</button>}
       </div>}
       {walk.library && <HolidayLibrary workshop onClose={() => { walk.library = false; }} />}
-      {!photo && !walk.library && <div className="park-stick" role="group" aria-label={t("park.joystick")}
+      {!trip && !photo && !walk.library && <div className="park-stick" role="group" aria-label={t("park.joystick")}
         onPointerDown={(e) => {
           if (joystick.current != null) return;
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -121,11 +123,18 @@ export default function ParkWalkControls() {
       {station?.kind === "carousel" && <>
         <span>{t("villa.price", { price })}</span>
         {!economy.canAfford(price) && <span>{t("villa.short", { n: price - economy.coins })}</span>}
-        {["villa.white", "villa.deer", "villa.bay", "villa.boat"].map((label, i) =>
-          (!s.player?.avatar?.wheelchair?.enabled || i === 3) &&
-          <button type="button" className="btn primary park-action" key={label}
-            disabled={!economy.canAfford(price)} onClick={() => visit(s.parkWalk, i)}>{t(label)}</button>)}
+        <div className="villa-seats" role="group" aria-label={t("villa.pick")}>
+          {mounts.map((label, i) => {
+            if (s.player?.avatar?.wheelchair?.enabled && !isSleigh(i)) return null;
+            const full = occupied(i);
+            return <button type="button" className="btn primary park-action" key={i}
+              disabled={full || !economy.canAfford(price)} onClick={() => { Game.setParkWalkStick(0, 0); visit(s.parkWalk, i); }}>
+              <b>{i + 1}</b><span>{t(`villa.${label}`)}{full && <small>{t("villa.busy")}</small>}</span>
+            </button>;
+          })}
+        </div>
       </>}
+      {trip?.pending && <span role="status">{t("villa.wait")}</span>}
       {trip && !trip.ride && <span>{t(trip.elapsed >= 2.55 ? "villa.sent" : trip.choice)}</span>}
       {walking && !station && !trip && <>
         {!near && <span>{t("park.return")}</span>}

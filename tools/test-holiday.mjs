@@ -1,3 +1,4 @@
+import { mounts } from "../src/domain/carousel.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { band, dressForVilla, handItems, selectGear, selectLight } from "../src/avatar/holiday.js";
@@ -31,7 +32,7 @@ test("Al montar se guardan los objetos y al salir vuelve la selección", () => {
     selectGear(kit, gear);
     const walk = { phase: "walking" };
     const before = handItems(kit, walk);
-    for (let choice = 0; choice < 4; choice++) {
+    for (let choice = 0; choice < mounts.length; choice++) {
       walk.visit = { ride: true, choice };
       assert.deepEqual(handItems(kit, walk), {});
       delete walk.visit;

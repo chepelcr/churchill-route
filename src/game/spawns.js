@@ -862,7 +862,7 @@ function maintainSurfaceCrowds() {
   for (const [kind, target, sitting] of SURFACE_CROWDS) {
     let n = 0;
     for (const pe of pedestrians) {
-      if (pe.kind !== kind || pe.stroll) continue;
+      if (pe.kind !== kind || pe.stroll || pe.villaGuest) continue;
       // al azar no se entra a un lugar con paseantes: ahí se camina por los senderos
       if (inStrollPlace(pe.x, pe.y)) { pe.dead = true; continue; }
       n++;

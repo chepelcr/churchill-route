@@ -1368,6 +1368,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .park-walk-prompt { position: absolute; bottom: max(17px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 5px; text-align: center; }
 .park-walk-prompt > span { color: var(--paper); text-shadow: 0 1px 4px var(--ink); font-size: 12px; white-space: nowrap; }
 .park-action { pointer-events: auto; min-height: 46px; white-space: nowrap; }
+.park-walk-prompt:has(.villa-seats) { right: max(17px, env(safe-area-inset-right)); left: auto; transform: none; padding: 9px; background: rgba(var(--panel-rgb), 0.88); border-radius: 14px; }
+.park-walk-prompt:has(.villa-seats) > span { color: var(--paper); text-shadow: none; font-weight: bold; }
+.villa-seats { display: grid; grid-template-rows: repeat(4, 1fr); grid-auto-flow: column; gap: 5px; }
+.villa-seats .park-action { display: flex; align-items: center; justify-content: flex-start; gap: 7px; padding: 4px 9px; font-size: clamp(10px, 1.55vw, 13px); min-height: clamp(37px, 11vh, 48px); }
+.villa-seats b { border: 1px solid currentColor; border-radius: 50%; width: 1.65em; line-height: 1.65; }
+.villa-seats small { display: block; font-size: 0.82em; }
+.villa-seats .park-action:disabled { background: var(--ink); color: var(--paper); opacity: 0.85; }
 .park-action kbd { margin-left: 0.7em; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; }
 .park-stick { display: none; position: absolute; left: max(56px, env(safe-area-inset-left)); bottom: max(52px, env(safe-area-inset-bottom)); width: clamp(82px, 17vmin, 116px); aspect-ratio: 1; place-items: center; border: 2px solid rgba(var(--fg-rgb), 0.7); border-radius: 50%; background: rgba(var(--panel-rgb), 0.65); pointer-events: auto; touch-action: none; }
 .park-stick span { width: 41%; aspect-ratio: 1; border-radius: 50%; background: var(--lrc-lagoon-wash); pointer-events: none; }

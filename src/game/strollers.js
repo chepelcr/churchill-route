@@ -282,3 +282,22 @@ export function paradePath(stops) {
   }
   return points;
 }
+
+// Entre dos accesos de la villa, siguiendo la misma red que el resto del parque.
+export function parkRoute(start, end) {
+  const place = strollPlaces().find(p => p.id === "mora");
+  if (!place) return null;
+  if (grids.get(place.id)?.sig !== seasonSig(place)) grids.delete(place.id);
+  const grid = gridOf(place);
+  if (!grid.open.length) return null;
+  function nearest({ x, y }) {
+    let best = Infinity, id;
+    for (const i of grid.open) {
+      const [u, v] = centre(grid, i), d = (u - x) ** 2 + (v - y) ** 2;
+      if (d < best) { best = d; id = i; }
+    }
+    return id;
+  }
+  const path = route(grid, nearest(start), nearest(end));
+  return path && [...path.map(([x, y]) => ({ x, y })), end];
+}

@@ -15,7 +15,7 @@ const ramps = [
   { left: 5.4, right: 8, back: upper.front, front: lower.back },
 ];
 // El canto sigue el borde norte del sendero diagonal tras girar el conjunto.
-const entry = { left: -2.7, right: 2.7, back: lower.front, front: 16.2, skew: -0.17, lip: 0.12 };
+const entry = { left: -2.7, right: 2.7, back: lower.front, front: 16.26, skew: -0.17, lip: 0.12 };
 const shelter = { postU: 4.5, postV: [-10.6, -6.25], eaves: 7.4, ridge: 9.45 };
 const crib = { role: "nino", u: 0, v: -8, h: 1.65, radius: 1.02, angle: 0 };
 const facingCrib = (figure) => ({ ...figure, angle: Math.atan2(figure.u - crib.u, crib.v - figure.v) });

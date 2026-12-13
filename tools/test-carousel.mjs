@@ -1,21 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TURN, mounts, seatPose, rideAngle, transferPose, rideDuration, boarding, spinning, exitAngle, berth } from "../src/domain/carousel.js";
-import { carouselFrame, carouselSeats } from "../src/render/c2d/carousel.js";
+import { TURN, mounts, isSleigh, rideHeight, seatPose, rideAngle, transferPose, rideDuration, boarding, spinning, exitAngle, berth } from "../src/domain/carousel.js";
+import { carousel } from "../src/render/c2d/carousel.js";
+import { christmasFrame, mirrorPanels } from "../src/render/c2d/christmasCarousel.js";
+import { holidaySeat, gate, pole, sleighSeat } from "../src/render/c2d/holidaySeats.js";
 import { meshRig } from "../src/render/three/rigMesh.js";
 
-test("Las cuatro monturas conservan su distancia al eje y la panga va al ras", () => {
-  const highs = [0, 0, 0, 0];
+test("Las ocho plazas conservan su radio y los dos trineos van al ras", () => {
+  const highs = mounts.map(() => 0);
   for (let f = 0; f < 360; f++) {
     const phase = f * TURN / 360;
     for (let i = 0; i < mounts.length; i++) {
-      const { u, v, lift } = seatPose(i, phase);
-      assert.ok(Math.abs(Math.hypot(u, v) - 2.76) < 1e-6);
-      assert.ok(lift >= 0 && lift <= 0.38);
+      const { u, v, lift } = seatPose(i, phase, 5.2);
+      assert.ok(Math.abs(Math.hypot(u, v) - 3.432) < 1e-6);
+      assert.ok(lift >= 0 && lift <= 0.34);
       highs[i] = Math.max(highs[i], lift);
     }
   }
-  assert.deepEqual(highs, [0.38, 0.38, 0.38, 0]);
+  assert.deepEqual(highs, [0.34, 0.34, 0.34, 0, 0.34, 0.34, 0.34, 0]);
 });
 
 test("Ambas variantes generan geometría válida para Three", () => {
@@ -27,11 +29,23 @@ test("Ambas variantes generan geometría válida para Three", () => {
       tallest = Math.max(tallest, a[1], b[1], c[1]);
       count++;
     } }, 0, 0, 0, 1, 0);
-    carouselFrame(rig, { rM: 4, holiday });
-    carouselSeats(rig, 4, 1.36);
+    if (holiday) {
+      christmasFrame(rig, { widthM: 10.4, heightM: rideHeight(10.4) });
+      mirrorPanels(rig, 5.2, true);
+      for (const type of mounts) {
+        holidaySeat(rig, type);
+        if (type === "sleigh") { gate(rig); sleighSeat(rig); }
+        else pole(rig);
+      }
+    } else carousel(rig, { rM: 4, t: 1.36, ph: 0 });
     rig.flush();
-    assert.ok(tallest > 5 && tallest < 7.35);
-    assert.ok(count > 1000 && count < 30000);
+    if (holiday) {
+      assert.ok(Math.abs(tallest - 10.61) < 0.02);
+      assert.ok(count > 10000 && count < 70000);
+    } else {
+      assert.ok(tallest > 5 && tallest < 7.35);
+      assert.ok(count > 1000 && count < 30000);
+    }
   }
 });
 
@@ -44,15 +58,15 @@ test("El plato espera al jinete, da dos vueltas y la montura se detiene frente a
     const end = seatPose(i, angle(rideDuration), 5.2);
     assert.ok(Math.abs(Math.atan2(end.v, end.u) - exitAngle(5.2)) < 1e-8);
     assert.equal(angle(rideDuration - boarding), angle(rideDuration));
-    const boat = i === 3;
+    const sleigh = isSleigh(i);
     for (let k = 0; k <= 340; k++) {
-      const pose = transferPose(k / 100, boat);
-      const reverse = transferPose(rideDuration - k / 100, boat);
+      const pose = transferPose(k / 100, sleigh);
+      const reverse = transferPose(rideDuration - k / 100, sleigh);
       for (const field in pose) assert.ok(Math.abs(pose[field] - reverse[field]) < 1e-9);
-      if (boat) assert.equal(pose.swing, 0);
+      if (sleigh) assert.equal(pose.swing, 0);
     }
-    assert.equal(transferPose(boarding, boat).seated, 1);
-    assert.equal(transferPose(rideDuration, boat).seated, 0);
+    assert.equal(transferPose(boarding, sleigh).seated, 1);
+    assert.equal(transferPose(rideDuration, sleigh).seated, 0);
   }
 });
 
@@ -64,8 +78,32 @@ test("El techo y los adornos caben en la isla, incluso con la plataforma de 10,4
       farthest = Math.max(farthest, Math.hypot(x,z));
     }
   } }, 0, 0, 0, 1, 0);
-  carouselFrame(rig, { rM: 5.2, holiday: true });
-  carouselSeats(rig, 5.2, 1.2);
+  christmasFrame(rig, { widthM: 10.4, heightM: rideHeight(10.4) });
+  for (const [i, type] of mounts.entries()) {
+    const pose = seatPose(i, 1.2, 5.2);
+    const seat = meshRig({ triangle(a,b,c) {
+      for (const [x,y,z] of [a,b,c]) {
+        assert.ok(Number.isFinite(x+y+z));
+        assert.ok(Math.hypot(x,z) < 4.4);
+      }
+    } }, pose.u, pose.v, pose.angle, 1, pose.lift);
+    holidaySeat(seat, type);
+    seat.flush();
+  }
   rig.flush();
-  assert.ok(farthest > 5.35 && farthest < 5.5);
+  assert.ok(farthest >= 5.2 && farthest < 5.41);
+});
+
+
+test("Los doce arcos reciben cristal y las lámparas del eje quedan encima", () => {
+  const panes = [], emitters = [];
+  mirrorPanels({ poly: points => panes.push(points) }, 5.2, true);
+  const rig = meshRig({ triangle() {} }, 0, 0, 0, 1, 0, null, {
+    emissive: { triangle(a, b, c) { emitters.push(a, b, c); } },
+  });
+  mirrorPanels(rig, 5.2, false);
+  assert.equal(panes.length, 12);
+  const crown = Math.max(...panes.flat().map(p => p[2]));
+  assert.ok(emitters.length > 100);
+  assert.ok(emitters.every(p => p[1] > crown));
 });

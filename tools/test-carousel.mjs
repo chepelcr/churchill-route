@@ -1,3 +1,5 @@
+import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3 } from "three";
+import { createRideMirrors, reflectionPanels, setReflectionCamera } from "../src/render/three/rideMirrors.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TURN, mounts, isSleigh, rideHeight, seatPose, rideAngle, transferPose, rideDuration, boarding, spinning, exitAngle, berth } from "../src/domain/carousel.js";
@@ -106,4 +108,72 @@ test("Los doce arcos reciben cristal y las lámparas del eje quedan encima", () 
   const crown = Math.max(...panes.flat().map(p => p[2]));
   assert.ok(emitters.length > 100);
   assert.ok(emitters.every(p => p[1] > crown));
+});
+
+test("Cada cristal proyecta sus cuatro esquinas y refleja el ojo en el parque girado", () => {
+  const camera = new PerspectiveCamera();
+  const world = new Matrix4().makeRotationY(-0.37).setPosition(9123, 2.7, 5940);
+  const panels = reflectionPanels(5.2);
+  assert.equal(panels.length,12);
+  for (const panel of panels) {
+    const { center, normal, tangent, halfWidth, low, high } = panel;
+    const eye = center.clone().addScaledVector(normal, 5.2).addScaledVector(tangent, 1.4);
+    eye.y = 3.2;
+    assert.ok(setReflectionCamera(camera, panel, eye, world));
+    const reflected = eye.clone().addScaledVector(normal,-10.4).applyMatrix4(world);
+    assert.ok(camera.position.distanceTo(reflected) < 1e-8);
+    for (const side of [-1,1]) for (const top of [-1,1]) {
+      const point = center.clone().addScaledVector(tangent,side*halfWidth);
+      point.y = top > 0 ? high : low;
+      const clip = point.applyMatrix4(world).project(camera);
+      assert.ok(clip.distanceTo(new Vector3(side,top,-1)) < 1e-7);
+    }
+    assert.equal(setReflectionCamera(camera, panel, new Vector3(), world), false);
+  }
+});
+
+test("Los espejos reparten el trabajo y restauran el destino y las sombras incluso ante un error", () => {
+  const uniforms = { park: {}, live: {} };
+  const group = new Group(), glass = new Mesh();
+  glass.material.uniforms = uniforms;
+  group.add(glass);
+  const viewer = new PerspectiveCamera(60, 1, 0.1, 500);
+  const old = {};
+  let target = old;
+  const calls = new Set();
+  const renderer = {
+    shadowMap: { autoUpdate:true, needsUpdate:true },
+    getRenderTarget: () => target,
+    setRenderTarget: value => { target = value; },
+    render() {
+      assert.equal(glass.visible,false);
+      assert.equal(this.shadowMap.autoUpdate,false);
+      assert.equal(this.shadowMap.needsUpdate,false);
+      assert.ok(target.scissorTest);
+      assert.ok(target.scissor.equals(target.viewport));
+      calls.add(target.viewport.toArray().join());
+    },
+  };
+  const live = createRideMirrors(renderer,glass,5.2);
+  viewer.position.set(0,2.4,28);
+  assert.equal(live.reflect(group,viewer),0);
+  viewer.position.z = 7;
+  viewer.lookAt(0,2.4,20);
+  assert.equal(live.reflect(group,viewer),0);
+  viewer.lookAt(0,2.4,0);
+  for (let i=0; i<12; i++) assert.equal(live.reflect(group,viewer),1);
+  const distinct = calls.size;
+  assert.ok(distinct >= 3 && distinct <= 6);
+  calls.clear();
+  assert.equal(live.reflect(group,viewer,true),distinct);
+  assert.equal(calls.size,distinct);
+  assert.equal(uniforms.live.value.filter(Boolean).length, distinct);
+  renderer.render = () => { throw Error("interrupción"); };
+  assert.throws(() => live.reflect(group,viewer), /interrupción/);
+  assert.equal(target,old);
+  assert.equal(glass.visible,true);
+  assert.deepEqual(renderer.shadowMap, { autoUpdate:true, needsUpdate:true });
+  live.dispose();
+  glass.material.dispose();
+  glass.geometry.dispose();
 });

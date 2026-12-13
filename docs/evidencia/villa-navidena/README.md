@@ -6,7 +6,17 @@ El carrusel de la villa mide 10,4 m de diámetro. Tiene seis venados, dos trineo
 | --- | --- |
 | ![Paños rojos, pedrería y trineo](modelo-dia.jpg) | ![Faldón iluminado y arcos de luz](modelo-noche.jpg) |
 
-Estas dos vistas aíslan el modelo del juego. Los espejos usan las vistas interiores de las cuatro monturas para simular el reflejo según la posición de la cámara, la rotación y el movimiento vertical. Quedan fuera de ese reflejo los pasajeros y el paisaje.
+Estas dos vistas aíslan el modelo del juego.
+
+## Reflejos en los doce espejos
+
+| Pasajero reflejado en el modelo de prueba | Trineo en el parque de noche |
+| --- | --- |
+| ![Venado y pasajero en el panel central](espejos-detalle.jpg) | ![La cámara del viaje muestra las luces y el entorno](espejos-parque.png) |
+
+Cada cristal tiene una cámara virtual al otro lado del plano. De cerca se reflejan las monturas, sus pasajeros y el parque que la escena tiene cargado. El juego actualiza un panel por cuadro y los alterna según su orientación. Al tomar una foto, actualiza juntos los paneles visibles. A partir de 16 m se mezcla la vista con la simulación de monturas, que queda sola a 20 m o desde una vista elevada.
+
+La primera imagen usa el modelo 3D aislado para poder ver al pasajero detrás de la cámara. La segunda es una captura del juego en Chromium con pantalla táctil emulada. La prueba no mide rendimiento en un celular físico.
 
 ## En el juego
 
@@ -72,7 +82,7 @@ La segunda prueba usa Chromium con pantalla táctil emulada a 844 × 440. Para a
 | Salida anticipada | Sexto viaje en trineo con frenado y regreso a piso transitable |
 | Fin de temporada | El jugador vuelve al sendero si desaparece la pasarela |
 | Taller y encendido | Dos faroles, borrador recuperado, guardado independiente, postal y dos ciclos de luz |
-| Geometría, equipo y luces | 9 pruebas aprobadas |
+| Geometría, reflejos, equipo y luces | 11 pruebas aprobadas |
 | Pruebas generales | 673 aprobadas y 3 omitidas |
 | Juego compilado | Arranque y conducción sin excepciones de página |
 

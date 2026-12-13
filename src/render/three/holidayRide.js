@@ -1,7 +1,8 @@
 import { Color, DoubleSide, Group, MeshBasicMaterial, OrthographicCamera, Scene, ShaderMaterial, WebGLRenderTarget } from "three";
 import { Faces } from "./geometry.js";
 import { meshRig } from "./rigMesh.js";
-import { choices, mounts, seatPose, sleighFloor, orbit, platform } from "../../domain/carousel.js";
+import { createRideMirrors, mirrorColumns, mirrorRows } from "./rideMirrors.js";
+import { mirrorLayout, mirrorCount, choices, mounts, seatPose, sleighFloor, orbit, platform } from "../../domain/carousel.js";
 import { holidaySeat, gate, pole, sleighSeat } from "../c2d/holidaySeats.js";
 import { mirrorPanels } from "../c2d/christmasCarousel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -38,23 +39,35 @@ function reflection(renderer, models, radius) {
     renderer.setClearAlpha(alpha);
     basic.dispose();
   }
+  const layout = mirrorLayout(radius);
   const material = new ShaderMaterial({
     side: DoubleSide,
     uniforms: {
+      park: { value: null }, live: { value: null },
       atlas: { value: atlas.texture }, phase: { value: 0 }, radius: { value: radius * orbit },
       silver: { value: new Color(MATERIALS.seasons.villa.mirror) },
     },
     vertexShader: `
       varying vec3 ray, pt;
+      varying vec2 windowUV;
+      varying float panel;
       void main() {
         pt = position;
+        float stepRad = 6.283185307 / ${mirrorCount}.0;
+        panel = mod(floor(atan(pt.z,pt.x) / stepRad + 0.5), ${mirrorCount}.0);
+        float angle = panel * stepRad;
+        float offset = dot(pt.xz, vec2(-sin(angle),cos(angle)));
+        windowUV = vec2(0.5 + offset / ${2 * layout.halfWidth}, (pt.y - ${layout.low}) / ${layout.high - layout.low});
         vec3 eye = (inverse(modelMatrix) * vec4(cameraPosition, 1.)).xyz;
         ray = reflect(pt - eye, normal);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(pt, 1.);
       }`,
     fragmentShader: `
       varying vec3 ray, pt;
-      uniform sampler2D atlas;
+      varying vec2 windowUV;
+      varying float panel;
+      uniform sampler2D atlas, park;
+      uniform float live[${mirrorCount}];
       uniform float phase, radius;
       uniform vec3 silver;
       void main() {
@@ -74,8 +87,18 @@ function reflection(renderer, models, radius) {
           vec4 mount = texture2D(atlas, vec2((kind+uv.x)/${choices.length}.0,uv.y));
           tint = mix(tint, mount.rgb, 0.81 * mount.a);
         }
+        int index = int(panel + 0.5);
+        float weight = live[index];
+        if (weight > 0.) {
+          vec2 grid = vec2(${mirrorColumns}.0, ${mirrorRows}.0);
+          vec2 tile = vec2(mod(float(index), grid.x), floor(float(index)/grid.x));
+          vec2 border = 0.5 * grid / vec2(textureSize(park, 0));
+          vec2 local = clamp(windowUV,border,1.0-border);
+          vec3 image = texture2D(park,(tile + local)/grid).rgb;
+          tint = mix(tint, image * vec3(0.94,0.98,1.) + silver * 0.065, weight);
+        }
         float sheen = smoothstep(0.95,1.,cos(7.*pt.y+10.*(pt.x+pt.z)));
-        gl_FragColor = vec4(tint + 0.1 * sheen, 1.);
+        gl_FragColor = vec4(tint + 0.045 * sheen, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -92,6 +115,7 @@ export function createHolidayRide(renderer, material, radius) {
   const mirrors = piece(glass, R => mirrorPanels(R, radius, true));
   mirrors.castShadow = mirrors.receiveShadow = false;
   group.add(mirrors);
+  const live = createRideMirrors(renderer, mirrors, radius);
   const seats = mounts.map(type => {
     const root = new Group(), model = models[choices.indexOf(type)].clone();
     root.add(model);
@@ -112,7 +136,7 @@ export function createHolidayRide(renderer, material, radius) {
   });
   group.add(disc);
   return {
-    group,
+    group, reflect: live.reflect,
     update(phase, slot, open, wheelchair) {
       disc.rotation.y = -phase;
       glass.uniforms.phase.value = phase;
@@ -127,6 +151,7 @@ export function createHolidayRide(renderer, material, radius) {
     },
     dispose() {
       for (const m of [...models, door, rod, bench, mirrors, disc]) m.geometry.dispose();
+      live.dispose();
       glass.dispose();
     },
   };

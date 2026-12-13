@@ -8,6 +8,12 @@ export const sleighFloor = platform + 0.14, bench = sleighFloor + 0.41;
 export const rideHeight = width => 5.93 + width * 0.45;
 export const isSleigh = i => mounts[i] === "sleigh";
 export const TURN = 2 * Math.PI;
+export const mirrorCount = 12;
+export function mirrorLayout(radius) {
+  const center = radius * 0.255;
+  const halfWidth = center * Math.tan(Math.PI / mirrorCount) * 0.77;
+  return { center, distance: center + 0.036, halfWidth, low: 1.01, spring: 3.29, high: 3.29 + halfWidth };
+}
 export const exitLane = 1.5;
 export const exitAngle = radius => Math.acos(Math.min(1, exitLane / radius));
 

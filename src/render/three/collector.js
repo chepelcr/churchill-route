@@ -412,5 +412,11 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     playerMesh.scale.setScalar(k);
     playerMesh.position.set(P[0] * (1 - k), P[1] * (1 - k), P[2] * (1 - k));
   };
-  return { group, sink, begin, end, stats, setPlayerVisible, setPlayerScale };
+  function reflectRides(scene, camera, photo) {
+    stats.mirrorViews = 0;
+    for (const ride of rides.values()) {
+      if (ride.group.visible) stats.mirrorViews += ride.reflect(scene, camera, photo);
+    }
+  }
+  return { group, sink, begin, end, stats, setPlayerVisible, setPlayerScale, reflectRides };
 }

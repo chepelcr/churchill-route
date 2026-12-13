@@ -1,6 +1,6 @@
 // Tallado por secciones en metros. El pabellón queda fijo, el plato gira y cada venado sube por su varilla.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { TURN, platform } from "../../domain/carousel.js";
+import { TURN, platform, mirrorCount, mirrorLayout } from "../../domain/carousel.js";
 
 const V = MATERIALS.seasons.villa;
 const { gold, gilt, glint, bronze, brass, merlot, lacquer, scarlet, lamp, amber } = V;
@@ -61,11 +61,12 @@ function plinth(R, r) {
 
 // Ventanas arqueadas en planos tangentes. La misma abertura recibe el espejo de Three.
 export function mirrorPanels(R, r, glass) {
-  const c = r * 0.255, n = 12, w = c * Math.tan(Math.PI / n);
+  const { center: c, halfWidth, low, spring, distance } = mirrorLayout(r);
+  const n = mirrorCount, w = c * Math.tan(Math.PI / n);
   for (let j = 0; j < n; j++) {
     const a = TURN * j / n, p = panel(a, c);
-    const arch = (b, d) => [p(-b, 1.01, d), ...sample(10, t => p(-b * Math.cos(t * Math.PI), 3.29 + b * Math.sin(t * Math.PI), d)), p(b, 1.01, d)];
-    if (glass) { R.poly(arch(w * 0.77, 0.036), V.mirror); continue; }
+    const arch = (b, d) => [p(-b, low, d), ...sample(10, t => p(-b * Math.cos(t * Math.PI), spring + b * Math.sin(t * Math.PI), d)), p(b, low, d)];
+    if (glass) { R.poly(arch(halfWidth, distance - c), V.mirror); continue; }
     R.poly([p(-w, platform), p(w, platform), p(w, 4.99), p(-w, 4.99)], merlot);
     R.poly(arch(w * 0.89, 0.012), bronze);
     R.poly(arch(w * 0.82, 0.024), glint);

@@ -258,6 +258,7 @@ export function setupPerspective(canvas) {
     collector.setPlayerScale(mix(1, EFFECTS.view3d.cameras.drone.vehicleScale, free),
       surfacePoint(state.p.x, state.p.y, (state.zM ?? 0) + groundDetail.dropAt(state.p.x, state.p.y)));
     layer.style.visibility = "visible";
+    collector.reflectRides(scene, camera, !!state.parkWalk?.photo?.pending);
     renderer.render(scene, camera);
     capturePhoto(state.parkWalk?.photo, renderer.domElement);
     return true;

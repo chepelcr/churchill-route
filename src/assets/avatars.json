@@ -364,13 +364,15 @@
         0.62,
         0.95
       ],
-      "duty": 0.34,
-      "liftK": 0.16,
+      "duty": 0.38,
+      "liftK": 0.2,
       "bobK": 0.035,
-      "leanDeg": 3,
+      "leanDeg": 6,
       "armSwingDeg": 34,
       "elbowDeg": 72,
-      "twistDeg": 8
+      "twistDeg": 8,
+      "swingReachK": 1.45,
+      "liftEarly": 0.6
     },
     "run": {
       "upToMS": 5.0,
@@ -378,14 +380,17 @@
         0.95,
         1.35
       ],
-      "duty": 0.24,
-      "liftK": 0.24,
+      "duty": 0.32,
+      "liftK": 0.3,
       "bobK": 0.04,
-      "leanDeg": 5,
+      "leanDeg": 9,
       "armSwingDeg": 44,
       "elbowDeg": 88,
-      "twistDeg": 10
+      "twistDeg": 10,
+      "swingReachK": 1.7,
+      "liftEarly": 0.55
     },
+    "_swingNote": "EL PIE EN EL AIRE (trotar y correr): `swingReachK` es hasta dónde llega en el aire, en veces lo que recorre apoyado (atrás al despegar, adelante antes de pisar); `liftEarly` el exponente que adelanta el alto del pie hacia el despegue —talón a la cola, como corre la gente—. Caminando valen 1. Antes el pie subía justo bajo la cadera, y con `duty` 0,24 los dos pies iban en el aire con las rodillas al frente: se corría en cuclillas. `pnpm shot:avatars -- --gait` lo muestra fase por fase.",
     "idle": {
       "breathHz": 0.28,
       "breathDeg": 1.4,

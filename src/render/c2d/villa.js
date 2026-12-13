@@ -19,12 +19,15 @@ const ease = t => (t = Math.min(1, Math.max(0, t)), t * t * (3 - 2 * t));
 
 function deck(R, item) {
   R.at(0.07, () => {
-    for (const [x, a, b, width] of paths(item)) {
+    for (const [x, a, b, width, axis] of paths(item)) {
       const n = Math.ceil((b - a) / 0.36);
+      // un tramo a lo largo de u (el codo de la salida) es el mismo con los ejes cambiados
+      const crosswise = axis === "u";
       const rows = Array.from({ length: n + 1 }, (_, j) => {
         const v = a + (b - a) * j / n;
-        const z = deckHeight(item, x, a, b, v);
-        return [-1, 1].map(side => [x + side * width / 2, v, z]);
+        const z = deckHeight(item, x, a, b, v, axis);
+        const half = width / 2;
+        return crosswise ? [[v, x + half, z], [v, x - half, z]] : [[x - half, v, z], [x + half, v, z]];
       });
       for (let i = 0; i < n; i++) {
         const [l, r] = rows[i], [u, v] = rows[i + 1];

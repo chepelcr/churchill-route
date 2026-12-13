@@ -294,27 +294,74 @@ function spawnOnePed() {
     const y = pt.y + Math.cos(pt.ang) * baseOff * side;
     if (W.surfaceAt(x, y) !== SURFACE.ACERA) continue; // that side has no sidewalk here
     if (Math.hypot(x - _cam.x, y - _cam.y) > SPAWN_R) return null;
-    return {
+    const pe = {
       road: r, s, side, baseOff, off: side * baseOff,
       v: (Math.random() < 0.5 ? 1 : -1) * npcSpeed("walker"),
-      crossing: false, crossPhase: 0, stuck: 0,
+      crossing: false, crossPhase: 0, stuck: 0, pause: 0, nextPause: between(STROLL.pauseEveryS),
       x, y, hue: (Math.random() * 360) | 0, ph: Math.random() * Math.PI * 2,
     };
+    // EN PAREJA, lado a lado: la segunda persona va hacia el lado de la acera que tenga suelo
+    if (Math.random() < (STROLL.pairs || 0)) {
+      const gap = (STROLL.pairGapM || 0.9) * W.PX_PER_M;
+      const k = [1, -1].find((d) => onAcera(r, s, pe.off + d * side * gap));
+      if (k) {
+        const mate = { ...pe, lead: pe, pairOff: k * side * gap, pairSide: side, hue: (pe.hue + 90 + Math.random() * 180) % 360, ph: pe.ph + 1.7 };
+        mate.off = pe.off + mate.pairOff;
+        pe.mate = mate;
+      }
+    }
+    return pe;
   }
   return null;
 }
 const WALKER_GROUND = npcSurfaceClasses("walker");
+//: la acera a paso de paseo (`npcTypes.json → walker.stroll`)
+const STROLL = npcType("walker").stroll || {};
+const between = ([lo, hi] = [0, 0]) => lo + Math.random() * Math.max(0, hi - lo);
+//: la cadencia sale de lo que se camina: un ciclo de dos pasos cada ~1,4 m (antes 6 rad/s fijos, que a paso de
+//: paseo eran piernas pedaleando en el sitio)
+const stepPhase = (pe, dt) => Math.abs(pe.v || 0) * dt / W.PX_PER_M * (2 * Math.PI / 1.4);
 function onAcera(r, s, off) {
   const pt = roadPointAt(r, s);
   return WALKER_GROUND.includes(W.surfaceAt(pt.x - Math.sin(pt.ang) * off, pt.y + Math.cos(pt.ang) * off));
+}
+/** El costado de la pareja: hacia el mismo lado de la acera (adentro o afuera) en las dos aceras. */
+function pairOffset(L, pe) {
+  return L.off + pe.pairOff * L.side * pe.pairSide;
 }
 // Advance a rail-bound pedestrian along its road (main-branch walk + cross).
 export function advancePed(pe, dt) {
   const r = pe.road;
   if (!r) { pe.dead = true; return; }
-  pe.ph += dt * 6;
+  // LA PAREJA SIGUE A QUIEN LLEVA EL PASO: a su lado en la acera, y al cruzar, a su lado a lo largo de la calle
+  if (pe.lead) {
+    const L = pe.lead;
+    if (L.dead || L.road !== r) { delete pe.lead; pe.pairOff = 0; }
+    else {
+      pe.ph += L.pause > 0 ? 0 : stepPhase(L, dt);
+      pe.crossing = L.crossing; pe.side = L.side; pe.v = L.v; pe.pause = L.pause;
+      const along = L.crossing ? Math.sign(L.v || 1) * Math.abs(pe.pairOff) : 0;
+      const pt = roadPointAt(r, Math.max(0, Math.min(r.len, L.s + along)));
+      pe.off = L.crossing ? L.off : pairOffset(L, pe);
+      pe.s = L.s + along;
+      pe.x = pt.x - Math.sin(pt.ang) * pe.off;
+      pe.y = pt.y + Math.cos(pt.ang) * pe.off;
+      pe.ang = pe.v >= 0 ? pt.ang : pt.ang + Math.PI;
+      return;
+    }
+  }
+  // UNA PAUSA de paseo: se quedan quietos un rato y siguen
+  if (pe.pause > 0) { pe.pause -= dt; return; }
+  pe.nextPause = (pe.nextPause ?? between(STROLL.pauseEveryS)) - dt;
+  if (!pe.crossing && pe.nextPause <= 0 && STROLL.pauseS) {
+    pe.pause = between(STROLL.pauseS);
+    pe.nextPause = between(STROLL.pauseEveryS);
+    return;
+  }
+  pe.ph += stepPhase(pe, dt);
   if (pe.crossing) {
-    pe.crossPhase += dt * 0.72;
+    // al paso de su caminar: de una acera a la otra son dos veces su desplazamiento
+    pe.crossPhase += dt * Math.abs(pe.v || 4) / Math.max(1, 2 * pe.baseOff);
     const tt = Math.min(1, pe.crossPhase);
     pe.off = pe.side * pe.baseOff * (1 - 2 * tt); // slide across the road
     if (tt >= 1) { pe.crossing = false; pe.side = -pe.side; pe.off = pe.side * pe.baseOff; }
@@ -322,7 +369,8 @@ export function advancePed(pe, dt) {
     pe.s += pe.v * dt;
     if (pe.s < 10) { pe.s = 10; pe.v = Math.abs(pe.v); }
     else if (pe.s > r.len - 10) { pe.s = r.len - 10; pe.v = -Math.abs(pe.v); }
-    if (Math.random() < 0.0016 && onAcera(r, pe.s, -pe.side * pe.baseOff)) { pe.crossing = true; pe.crossPhase = 0; }
+    if (Math.random() < dt / (STROLL.crossEveryS || 10) && onAcera(r, pe.s, -pe.side * pe.baseOff)
+        && (!pe.mate || onAcera(r, pe.s, -pe.side * pe.baseOff - pe.mate.pairOff))) { pe.crossing = true; pe.crossPhase = 0; }
     // LA ACERA SE ACABA Y EL CAMINANTE SE DEVUELVE. Sólo se comprobaba al nacer: después caminaba
     // el largo ENTERO de su calle a la misma distancia, y donde un costado deja de tener acera —una
     // plaza, un lote, el final de una cuadra— seguía de largo por dentro de la manzana.
@@ -971,7 +1019,12 @@ export function maintainStreaming() {
   maintainSurfaceCrowds();
   maintainBeachGames();
   topUp(trains, TARGET.trains, spawnOneTrain, (e) => Math.hypot(e.x - _cam.x, e.y - _cam.y) > KEEP_R + 600);
-  topUp(pedestrians, TARGET.pedestrians, spawnOnePed, (e) => e.dead || (!e.persistent && far(e)), (e) => !!e.road);
+  // quien nace en pareja trae a su acompañante: entran juntos
+  topUp(pedestrians, TARGET.pedestrians, () => {
+    const pe = spawnOnePed();
+    if (pe?.mate) pedestrians.push(pe.mate);
+    return pe;
+  }, (e) => e.dead || (!e.persistent && far(e)) || (e.lead && (e.lead.dead || !e.lead.road)), (e) => !!e.road);
   topUp(vendors, TARGET.vendors, spawnOneVendor, far);
   topUp(animals, TARGET.animals, spawnOneAnimal, (e) => e.dead || far(e));
   topUp(gulls, TARGET.gulls, spawnOneGull, far);

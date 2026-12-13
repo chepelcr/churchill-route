@@ -9,6 +9,7 @@ import { economy } from "./economy.js";
 import { state } from "./state.js";
 import { colorOf, duration as lightDuration } from "../domain/villaLights.js";
 import { sfx } from "./audio.js";
+import { exitPaths } from "./carouselExit.js";
 import AUDIO from "../assets/audio.json" with { type: "json" };
 
 const price = 25;
@@ -80,11 +81,11 @@ export function musicLevel(actor) {
   return ease((30 - nearest) / 25);
 }
 
-// Pasarelas rectas. Los mismos bordes definen el dibujo y el piso permitido.
+// Los mismos tramos de pasarela definen el dibujo y el piso permitido.
 export function paths(item) {
   if (item.kind === "carousel") {
     const r = item.widthM / 2;
-    return [[0, -8.62, -r + 0.28, 2.5], [exitLane, r - 0.88, 10.35, 2.35]];
+    return [[0, -8.62, -r + 0.28, 2.5], ...exitPaths(item, 2.35)];
   }
   if (item.kind === "lantern-workshop" || item.kind === "christmas-mail") return [[0, 0, 4.36, 2.65]];
   return [];
@@ -92,11 +93,13 @@ export function paths(item) {
 function terrain(point) {
   return W.groundZAt(point.x, point.y) + reliefAt(point.x, point.y);
 }
-export function deckHeight(item, center, a, b, v) {
+export function deckHeight(item, center, a, b, v, axis = "v") {
+  // a lo largo de u, el mismo tramo con los ejes cambiados
+  const at = axis === "u" ? (c, w) => offset(item, w, c) : (c, w) => offset(item, c, w);
   const outer = Math.abs(a) > Math.abs(b) ? a : b;
-  const delta = terrain(offset(item, center, outer)) - terrain(item);
+  const delta = terrain(at(center, outer)) - terrain(item);
   const t = Math.min(1, Math.abs(v - outer) / Math.min(3.3, b - a));
-  const surface = terrain(offset(item, center, v)) - terrain(item);
+  const surface = terrain(at(center, v)) - terrain(item);
   const z = 0.055 + Math.max(surface, delta * (1 - ease(t)));
   if (item.kind !== "carousel") return z;
   const gap = Math.hypot(center, v) - item.widthM / 2;
@@ -108,9 +111,10 @@ export function boardwalkFloor(x, y) {
     const dx = (x - item.x) / ppm, dy = (y - item.y) / ppm;
     const c = Math.cos(item.angle), s = Math.sin(item.angle);
     const u = dx * c + dy * s, v = dy * c - dx * s;
-    for (const [center, a, b, width] of paths(item)) {
-      if (Math.abs(u - center) <= width / 2 && v >= a - 0.04 && v <= b + 0.04) {
-        return Math.max(terrain({ x, y }), terrain(item) + deckHeight(item, center, a, b, v));
+    for (const [center, a, b, width, axis] of paths(item)) {
+      const [across, along] = axis === "u" ? [v, u] : [u, v];
+      if (Math.abs(across - center) <= width / 2 && along >= a - 0.04 && along <= b + 0.04) {
+        return Math.max(terrain({ x, y }), terrain(item) + deckHeight(item, center, a, b, along, axis));
       }
     }
   }

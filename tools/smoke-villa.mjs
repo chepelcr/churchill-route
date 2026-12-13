@@ -25,7 +25,10 @@ try {
     const { loadProgress } = await import("/src/game/progress.js");
     const { parkWalkFloor, parkFooting, updateParkWalk, openPhoto, closePhoto, resetPhoto, orbitParkWalk, zoomParkWalk } = await import("/src/game/parkWalk.js");
     const { occupied, changingSeats } = await import("/src/game/villaGuests.js");
-    const { visit, updateVisit, ridePhase, advanceVisitors, lighting, ringBell, leaveRide, wishes } = await import("/src/game/villa.js");
+    const { visit, updateVisit, ridePhase, advanceVisitors, lighting, ringBell, leaveRide, wishes, boardwalkFloor } = await import("/src/game/villa.js");
+    const { exitWaypoints } = await import("/src/game/carouselExit.js");
+    const { onPromenade } = await import("/src/game/strollers.js");
+    const { SURFACE } = await import("/src/game/surfaces.js");
     const { mounts, isSleigh, rideDuration, seatPose, berth, exitAngle, rideAngle, boarding } = await import("/src/domain/carousel.js");
     const item = villa().fixtures.find(it => it.kind === "carousel"), scene = villa().nativity;
     await W.ready(item.x, item.y, 1000, 1000);
@@ -33,6 +36,20 @@ try {
     const step = () => advanceVisitors(0.1, parkWalkFloor);
     const guests = () => pedestrians.filter(p => p.villaGuest && !p.dead);
     const place = W.CENTRO.places.find(p => p.id === "mora");
+    const waypoints = exitWaypoints(item);
+    check(waypoints.length === 4, "exit should have two bends");
+    const [gate, bend, turnSouth, landing] = waypoints;
+    check(turnSouth.x < bend.x && landing.y > turnSouth.y, "exit should turn west and then south");
+    for (const [start, end] of [[gate, bend], [bend, turnSouth], [turnSouth, landing]]) {
+      for (let i = 0; i <= 20; i++) {
+        const x = start.x + (end.x - start.x) * i / 20;
+        const y = start.y + (end.y - start.y) * i / 20;
+        check(boardwalkFloor(x, y) !== null && parkFooting(x, y), "gap in carousel exit");
+        check(W.surfaceAt(x, y) !== SURFACE.ACERA, "carousel exit reaches the sidewalk");
+      }
+    }
+    const stepOff = { x: landing.x + (landing.x - turnSouth.x) / 4, y: landing.y + (landing.y - turnSouth.y) / 4 };
+    check([landing, stepOff].every(({ x, y }) => onPromenade(place, x, y) && parkFooting(x, y)), "exit does not connect to the park path");
     function local(p, ref) {
       const a = ref.angle ?? ref.ang, c = Math.cos(a), s = Math.sin(a);
       const x = (p.x - (ref.x ?? ref.ox)) / W.PX_PER_M, y = (p.y - (ref.y ?? ref.oy)) / W.PX_PER_M;

@@ -89,6 +89,10 @@ function inPolygon(x, y, pts) {
 const lowStructures = park?.structures.flatMap(({ tiers }) => tiers.filter((tier) =>
   !tier.facet && tier.pts && tier.z0 < 0.3 && tier.z1 > 0.26).map(({ pts }) => pts)) ?? [];
 const wallGap = 1.7;
+//: ¿(x, y) está en la boca de un portón? Ahí no hay cerca ni césped: el pie de su murete es tierra, y sin esto el
+//: portón abierto del Antiguo Palacio era una pared más
+const atGate = (x, y, k = 0.5) => (park.fences ?? []).some((fence) =>
+  fence.gates?.some((gate) => Math.hypot(x - gate.x, y - gate.y) < gate.w * k));
 function nearFence(x, y) {
   for (const fence of park.fences ?? []) {
     if (fence.gates?.some((gate) => Math.hypot(x - gate.x, y - gate.y) < gate.w * 0.32)) continue;
@@ -124,7 +128,11 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
     const { u, v } = nativityLocal(x, y, scene);
     if (nativityBlocked(u, v, ON_FOOT.bodyRadiusM)) return false;
   }
-  if (inPolygon(x, y, park.own) && !onPromenade(park, x, y) && boardwalkFloor(x, y) === null) {
+  // EL CÉSPED SE RODEA; LA ACERA NO. `mora.own` va de eje a eje de calle, así que adentro caen también sus aceras,
+  // media calzada y el adoquín de las bocas. Preguntar «¿es sendero?» a todo eso cerraba la acera alrededor del
+  // parque y la explanada del Antiguo Palacio por fuera de su portón. Sólo la tierra (el césped) pide sendero
+  if (surface === SURFACE.LAND && inPolygon(x, y, park.own) && !onPromenade(park, x, y) && boardwalkFloor(x, y) === null
+      && !atGate(x, y)) {
     if (!scene) return false;
     const { u, v } = nativityLocal(x, y, scene);
     if (nativityHeight(u, v, 0) === null) return false;

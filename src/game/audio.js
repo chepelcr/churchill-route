@@ -11,6 +11,7 @@ import {
   seededNoise, tone as toneStep,
 } from "../audio/recipe.js";
 import { createRadio } from "../audio/radio.js";
+import { createVillaRadio } from "../audio/villaRadio.js";
 
 const MUTE_KEY = "churchill_muted_v1";
 const VOL_KEY = "churchill_volume_v1";
@@ -39,7 +40,7 @@ let poolV = null;       // { lap, edge, level }        — the Balneario
 let wavesV = null;      // { swell, foam, lfo*, level } — surf out on the muelles
 let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 let djV = null;         // { gain, filter, nextAt, bar } — DJ Urtech on the Paseo
-let villaTrack, villaGain, retryVilla = 0;
+let villaPlayer, villaGain;
 let radioV = null;      // createRadio(…) — the stations, on the music bus
 
 function loadMuted() {
@@ -693,25 +694,19 @@ export const sfx = {
   // Una sola reproducción para todos los parlantes. Se conserva la posición al salir del parque.
   villaRadio(level) {
     if (!level || !ctx || ctx.state !== "running") {
-      if (villaTrack && !villaTrack.paused) {
-        villaTrack.pause();
-        retryVilla = 0;
-      }
+      villaPlayer?.pause();
       return null;
     }
-    if (!villaTrack) {
-      villaTrack = new Audio(import.meta.env.BASE_URL + "audio/El_Tamborilero.ogg");
-      villaTrack.loop = true;
+    if (!villaPlayer) {
+      const villaTrack = new Audio(import.meta.env.BASE_URL + "audio/El_Tamborilero.ogg");
+      const extra = import.meta.env.VILLA_RECORDING;
+      villaPlayer = createVillaRadio(villaTrack, extra && import.meta.env.BASE_URL + "audio/" + encodeURIComponent(extra));
       villaGain = ctx.createGain();
       villaGain.gain.value = 0;
       ctx.createMediaElementSource(villaTrack).connect(villaGain).connect(buses.music);
     }
-    if (villaTrack.paused && ctx.currentTime >= retryVilla) {
-      retryVilla = ctx.currentTime + 1;
-      villaTrack.play().catch(() => {});
-    }
     villaGain.gain.setTargetAtTime(level * 0.75, ctx.currentTime, 0.08);
-    return villaTrack.paused || villaTrack.readyState < 2 ? null : villaTrack.currentTime;
+    return villaPlayer.tick(ctx.currentTime);
   },
   radioStop() { if (radioV && ctx) radioV.stop(); },
   /** What the mix is doing right now — for a probe or the console, never logic. */

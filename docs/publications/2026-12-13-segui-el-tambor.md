@@ -5,7 +5,9 @@
 ```text
 🎄 ¿Con quién irías a ver las luces al Parque Mora y Cañas?
 
-Esta Navidad, seguí al tamborilero por la villa de La Ruta del Churchill. 🥁 Encendé tu farol, dejá una carta en el buzón y pasá por el pesebre.
+Entrá a Recorrer → Villa Navideña y seguí al tamborilero por el parque. 🥁 Encendé tu farol, dejá una carta en el buzón y tocá la campana varias veces para cambiar el color de las luces.
+
+✨ El 25 de diciembre, volvé al pesebre para ver al Niño Dios.
 
 Y si te quedás para una vuelta en el carrusel… ¿venado o trineo? 🦌🛷
 

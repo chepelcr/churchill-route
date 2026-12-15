@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import { villa } from "../../content/seasons.js";
 import { useMenuNav } from "../useMenuNav.js";
 import { sfx } from "../../game/audio.js";
 import { useT } from "../../i18n/index.js";
@@ -6,30 +7,34 @@ import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import { EXPLORE_REALM, UI_SCREEN } from "../../domain/vocabulary.generated.js";
 
-// ¿POR DÓNDE ARRANCA RECORRER? — la ciudad en carro, o el estero en lancha.
-//
-// Esta pantalla existe por una razón concreta y no por simetría: el realm
-// decide el MEDIO, y el selector de vehículos tiene que abrir ya sabiendo si
-// ofrece carros o cascos. Preguntarlo después sería el mismo error que el
-// juego arrastraba, donde una etapa de travesía vieja dejaba a Arcade
-// ofreciendo lanchas.
-//
-// Antes se llegaba al estero parqueando en el muelle a mitad de partida, lo que
-// arrancaba la Travesía entera —boyas, portones y director de carrera— dentro
-// de un modo sin reloj. El Parque Mora y Cañas NO es una tarjeta de este menú: se recorre a pie
-// bajándose del vehículo al llegar a él en la ciudad (`parkWalk.js → maintainParkOffer`).
+// La villa entra a pie sin pasar por la selección de vehículos.
 const REALMS = [
   { id: EXPLORE_REALM.CIUDAD, icon: "pin",  swatch: "var(--mint)" },
   { id: EXPLORE_REALM.ESTERO, icon: "boat", swatch: "var(--sky)" },
 ];
 
-export default function RealmPick({ onPick, onBack }) {
+export default function RealmPick({ onPick, onBack, onVilla }) {
   const t = useT();
-  const pick = (id) => { sfx.play("menu_select"); onPick(id); };
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const options = villa() ? [...REALMS, { id: "villa", icon: "fir", swatch: "var(--gold)" }] : REALMS;
+  async function pick(id) {
+    if (!id || busy) return;
+    sfx.play("menu_select");
+    if (id !== "villa") return onPick(id);
+    setBusy(true);
+    setError(false);
+    try {
+      if (!await onVilla()) setError(true);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
   const [idx, setIdx] = useMenuNav({
-    count: REALMS.length,
-    cols: REALMS.length,
-    onSelect: (i) => pick(REALMS[i].id),
+    count: options.length, cols: options.length,
+    onSelect: i => pick(options[i]?.id),
     onBack,
   });
 
@@ -41,16 +46,16 @@ export default function RealmPick({ onPick, onBack }) {
       <div className="title-sub">{t("realm.sub")}</div>
     </>,
     realms: () => (
-      <div className="modes" style={{ gridTemplateColumns: `repeat(${REALMS.length}, 1fr)`, maxWidth: 640, margin: "16px auto" }}>
-        {REALMS.map((r, i) => (
-          <button key={r.id}
+      <div className="modes" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`, maxWidth: options.length === 3 ? 840 : 640, margin: "16px auto" }}>
+        {options.map((r, i) => (
+          <button key={r.id} data-realm={r.id} disabled={busy}
             className={"mode" + (idx === i ? " focused" : "")}
             onMouseEnter={() => setIdx(i)} onClick={() => pick(r.id)}>
             <div className="mt">
               <span className="sw" style={{ background: r.swatch }}></span>
               <Icon name={r.icon} size={14} /> {t(`realm.${r.id}`)}
             </div>
-            <div className="ms">{t(`realm.${r.id}.tag`)}</div>
+            <div className="ms">{busy && r.id === "villa" ? t("realm.villa.loading") : t(`realm.${r.id}.tag`)}</div>
           </button>
         ))}
       </div>
@@ -69,6 +74,7 @@ export default function RealmPick({ onPick, onBack }) {
       </div>
       <div className="page-body">
         {slot("main")}
+        {error && <p role="alert">{t("realm.villa.error")}</p>}
         {slot("footer")}
       </div>
     </div>

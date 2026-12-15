@@ -7,7 +7,7 @@ import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } fr
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
-import { bellRadius, colorOf, duration as lightDuration } from "../domain/villaLights.js";
+import { bellRadius, designs, colorOf, duration as lightDuration } from "../domain/villaLights.js";
 import { sfx } from "./audio.js";
 import { entryLane, rampEdge, stairEnd, stairFraction, railSegments, nearRails } from "../domain/villaAccess.js";
 import { exitPaths } from "./carouselExit.js";
@@ -29,12 +29,25 @@ export function lighting() {
 }
 
 export function ringBell(walk) {
-  if (nearby(walk)?.kind !== "villa-bell" || state.paused || walk.photo || walk.library || lighting()) return false;
+  if (nearby(walk)?.kind !== "villa-bell" || state.paused || walk.photo || walk.library) return false;
+  const running = lighting(), now = state.villaClock || 0;
+  if (running && now - walk.lights.strike < 0.35) return false;
   const design = walk.postcard || colorOf(economy.holiday, walk.palette);
+  // La primera vez se respeta la carta o el farol. Cada toque posterior
+  // cambia el color sin volver a arrancar la cámara ni modificar el inventario.
+  const colors = [...new Set([design.color, ...designs.map(d => d.color), "#b584ff", "#ff86c7"])];
+  const previous = walk.lights;
+  const index = previous?.source === design.color ? (colors.indexOf(previous.color)+1)%colors.length : 0;
+  const color = colors[index];
+  if (running) {
+    Object.assign(walk.lights, { color, source: design.color, strike: now });
+    sfx.strikeBell();
+    return true;
+  }
   const fixtures = villa().fixtures;
   const gates = fixtures.filter(p => p.kind === "light-tunnel" || p.kind === "holiday-arch").sort((a,b) => a.waveStart - b.waveStart);
   walk.lights = { view: true, gates, tree: fixtures.find(p => p.kind === "christmas-tree"),
-    origin: fixtures.find(p => p.kind === "tank-wreath"), start: state.villaClock || 0, color: design.color, motif: design.motif };
+    origin: fixtures.find(p => p.kind === "tank-wreath"), start: now, strike: now, source: design.color, color, motif: design.motif };
   sfx.strikeBell();
   return true;
 }
@@ -89,7 +102,7 @@ export function musicLevel(actor) {
 export function paths(item) {
   if (item.kind === "carousel") {
     const r = item.widthM / 2;
-    return [entryLane(r), ...exitPaths(item, 2.35)];
+    return [entryLane(r), ...exitPaths(item, exitWidth)];
   }
   if (item.kind === "lantern-workshop" || item.kind === "christmas-mail") return [[0, 0, 4.36, 2.65]];
   return [];
@@ -98,6 +111,7 @@ function terrain(point) {
   return W.groundZAt(point.x, point.y) + reliefAt(point.x, point.y);
 }
 const railCache = new WeakMap();
+const exitWidth = 2.35;
 export function accessRails(item) {
   if (!railCache.has(item)) railCache.set(item, railSegments(paths(item)));
   return railCache.get(item);
@@ -118,29 +132,25 @@ export function deckHeight(item, center, a, b, v, axis = "v", across = center) {
     const t = Math.max(0, Math.min(1, (v - a) / (stairEnd(item.widthM / 2) - a)));
     return bottom + (platform - bottom) * (across < rampEdge ? t : stairFraction(t));
   }
-  // Ambos descansos y el tramo transversal comparten una sola cota.
-  if (item.kind === "carousel" && paths(item).length === 4) {
-    if (axis === "u") return 0.065;
-    if (center === exitLane) {
-      const top = item.widthM / 2 - 0.13;
-      const t = Math.min(1, Math.max(0, (v - top) / (b - 2.35 - top)));
-      return platform + (0.065 - platform) * t;
-    }
-    const end = terrain(offset(item, center, b)) - terrain(item) + 0.018;
-    const t = Math.min(1, Math.max(0, (v - a - 2.35) / (b - a - 2.35)));
-    return 0.065 + (end - 0.065) * t;
+  // Dos descansos planos. Se reparte el desnivel entre tres rampas según
+  // su largo útil. Las superficies coinciden incluso en las cuatro esquinas.
+  if (item.kind === "carousel") {
+    const lanes = exitPaths(item, exitWidth);
+    const [lastX,, landing] = lanes.at(-1);
+    const finish = terrain(offset(item,lastX,landing)) - terrain(item) + 0.015;
+    const top = item.widthM / 2 - 0.13;
+    const first = lanes[0][2] - top - (lanes.length === 1 ? 0 : exitWidth);
+    const acrossM = lanes.length === 1 ? 0 : lanes[1][2] - lanes[1][1];
+    const last = lanes.length === 1 ? 0 : landing - lanes[2][1] - exitWidth;
+    const progress = axis === "u" ? first + Math.max(0, Math.min(acrossM,b-v))
+      : center === exitLane ? Math.max(0,Math.min(first,v-top))
+      : first + acrossM + Math.max(0,Math.min(last,v-a-exitWidth));
+    return platform + (finish-platform) * progress/(first+acrossM+last);
   }
-  // a lo largo de u, el mismo tramo con los ejes cambiados
-  const at = axis === "u" ? (c, w) => offset(item, w, c) : (c, w) => offset(item, c, w);
-  const outer = Math.abs(a) > Math.abs(b) ? a : b;
-  const delta = terrain(at(center, outer)) - terrain(item);
-  const t = Math.min(1, Math.abs(v - outer) / Math.min(3.3, b - a));
-  const surface = terrain(at(center, v)) - terrain(item);
-  // La última tabla se enrasa con el adoquín para que la silla pueda subir.
-  const z = 0.012 + 0.043 * ease(t * 6) + Math.max(surface, delta * (1 - ease(t)));
-  if (item.kind !== "carousel") return z;
-  const gap = Math.hypot(center, v) - item.widthM / 2;
-  return z + (platform - z) * ease((1.55 - gap) / 1.65);
+  // Descanso en el mostrador y rampa de madera hasta el adoquín.
+  const end = terrain(offset(item,center,b)) - terrain(item) + 0.012;
+  const t = Math.max(0, Math.min(1, (v-1.42)/(b-1.42)));
+  return 0.16 + (end-0.16)*t;
 }
 export function boardwalkFloor(x, y) {
   for (const item of villa()?.fixtures ?? []) {

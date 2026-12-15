@@ -1,3 +1,4 @@
+import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
@@ -5,7 +6,7 @@ import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { state, pedestrians } from "./state.js";
 import { input, keys, pad } from "./input.js";
 import { SURFACE } from "./surfaces.js";
-import { activeNativity, seasonSolids } from "../content/seasons.js";
+import { activeNativity, seasonSolids, offset, villa } from "../content/seasons.js";
 import { NATIVITY, nativityBlocked, nativityHeight } from "../domain/nativity.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { t } from "../i18n/index.js";
@@ -86,8 +87,6 @@ function inPolygon(x, y, pts) {
   return inside;
 }
 
-const lowStructures = park?.structures.flatMap(({ tiers }) => tiers.filter((tier) =>
-  !tier.facet && tier.pts && tier.z0 < 0.3 && tier.z1 > 0.26).map(({ pts }) => pts)) ?? [];
 const wallGap = 1.7;
 //: ¿(x, y) está en la boca de un portón? Ahí no hay cerca ni césped: el pie de su murete es tierra, y sin esto el
 //: portón abierto del Antiguo Palacio era una pared más
@@ -123,7 +122,7 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
   if (surface === SURFACE.WATER || (surface === SURFACE.LAND && !inPolygon(x, y, park.own))) return false;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
   if (railBlocked(x, y, ON_FOOT.bodyRadiusM)) return false;
-  if (lowStructures.some((pts) => inPolygon(x, y, pts)) || nearFence(x, y)) return false;
+  if (parkObstacle(park, x, y, bodyPx + (inChair() ? 0.32 : 0.18) * ppm) || nearFence(x, y)) return false;
   const scene = activeNativity();
   if (scene) {
     const { u, v } = nativityLocal(x, y, scene);
@@ -142,6 +141,7 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
   if (seasonSolids(x, y, bodyPx).length) return false;
   if (keepClearOfVehicle) {
     if (crowded(x, y, state.parkWalk?.actor)) return false;
+    if (state.parkWalk?.direct) return true;
     const p = state.p, c = Math.cos(p.a), s = Math.sin(p.a), dx = x - p.x, dy = y - p.y;
     const [hl, hw] = parkedHalfExtents();
     if (Math.abs(dx * c + dy * s) < hl && Math.abs(dy * c - dx * s) < hw) return false;
@@ -239,6 +239,29 @@ function parkingSpots() {
   return { seat, animation, steps };
 }
 
+// Sendero entre el taller y el correo, mirando a la campana y al tanque.
+export async function villaEntrance() {
+  const bell = villa()?.fixtures.find(item => item.kind === "villa-bell");
+  if (!bell) return null;
+  await W.ready(bell.x, bell.y, 1600, 1400);
+  if (!villa()) return null;
+  for (const v of [15, 14, 17, 12]) for (const u of [-1.8, -3.3, 0, 1.4]) {
+    const { x, y } = offset(bell, u, v);
+    if (parkFooting(x, y) && !crowded(x, y)) return { x, y, angle: Math.atan2(bell.y-y, bell.x-x) };
+  }
+  return null;
+}
+
+export function startVillaWalk() {
+  const { x, y, a } = state.p;
+  state.storyTip = null;
+  state.parkWalk = {
+    direct: true, phase: "walking", progress: 1, actor: { x, y, ang: a, ph: 0 },
+    footHeightM: parkWalkFloor(x,y) - groundAt(x,y), stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(),
+    cameraFacing: a, cameraPitch: 0.16, lookYaw: a, lookPitch: 0.16,
+  };
+}
+
 export function beginParkWalk() {
   if (!parkWalkAvailable() || state.paused || state.parkWalk || Math.hypot(state.p.vx || 0, state.p.vy || 0) > stopPx) return false;
   const car = state.p, { seat, animation, steps } = parkingSpots();
@@ -259,7 +282,7 @@ export function beginParkWalk() {
 
 function boardingSide() {
   const walk = state.parkWalk;
-  if (walk?.phase !== "walking" || walk.visit || walk.photo || walk.library) return null;
+  if (walk?.phase !== "walking" || walk.direct || walk.visit || walk.photo || walk.library) return null;
   const { actor } = walk, car = state.p;
   const lateral = (actor.y - car.y) * Math.cos(car.a) - (actor.x - car.x) * Math.sin(car.a);
   const candidate = parkingSpots().steps.find(p => p.side * lateral > 0);

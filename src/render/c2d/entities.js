@@ -825,7 +825,7 @@ function drawPlayer(p, veh) {
 
 export function drawParkWalk(walk, p, veh) {
   const seated = walk.progress < 0.12;
-  paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
+  if (!walk.direct) paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
   if (seated || (walk.photo && !walk.photo.subject)) return;
   // EL CAMINANTE ES TU PERSONAJE (`three/avatars.js`), con el paso que la simulación avanzó por distancia. Si su
   // modelo todavía se está tallando, ese cuadro sale la figura de siempre

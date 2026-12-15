@@ -9,6 +9,7 @@
 // pesebre ni el árbol de la temporada. Antes la multitud de superficie (`paseante`, al azar sobre cualquier
 // bulevar) corría por el adoquín del parque, chocaba con las islas y atravesaba el árbol de Navidad.
 // Cuántos, en qué lugares y a qué paso: `simulation.json → strollers`.
+import { parkObstacle } from "./parkObstacles.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import { activeNativity, seasonSolids } from "../content/seasons.js";
@@ -69,6 +70,9 @@ function gridOf(place) {
     if (!inPoly(x, y, place.own)) continue;
     const paved = onPromenade(place, x, y);
     if (!paved || blocks.some((pts) => inPoly(x, y, pts)) || seasonSolids(x, y, cell).length) continue;
+    // Medio metro para el cuerpo más la semidiagonal de la celda. Un
+    // atajo entre centros tampoco puede cortar un pilar de la torre.
+    if (place.id === "mora" && parkObstacle(place,x,y,cell*1.29)) continue;
     if (scene && Math.hypot(x - scene.x, y - scene.y) < cell * 20) {
       const dx = (x - scene.x) / cell, dy = (y - scene.y) / cell, cs = Math.cos(scene.angle), sn = Math.sin(scene.angle);
       const u = dx * cs + dy * sn, v = dy * cs - dx * sn;
@@ -221,10 +225,18 @@ export function advanceStroller(pe, dt) {
     if (L.dead) { pe.dead = true; return; }
     const gap = S.pairGapM * ppm(), rx = -Math.sin(L.ang) * st.side, ry = Math.cos(L.ang) * st.side;
     let tx = L.x + rx * gap, ty = L.y + ry * gap;
-    const c = cellAt(G, tx, ty);
-    if (c < 0 || !G.clear[c]) { tx = L.x - Math.cos(L.ang) * gap; ty = L.y - Math.sin(L.ang) * gap; }
+    const clear = (x,y) => G.clear[cellAt(G,x,y)];
+    if (!clear(tx,ty)) { tx = L.x - Math.cos(L.ang) * gap; ty = L.y - Math.sin(L.ang) * gap; }
     const k = Math.min(1, dt * 6);
-    pe.x += (tx - pe.x) * k; pe.y += (ty - pe.y) * k; pe.ang = L.ang;
+    // Al doblar, seguir la huella del acompañante si el desplazamiento
+    // lateral o el paso de atrás invade la esquina.
+    if (!clear(tx,ty) || !clear(pe.x+(tx-pe.x)*k, pe.y+(ty-pe.y)*k)) {
+      tx = L.x; ty = L.y;
+    }
+    const x = pe.x+(tx-pe.x)*k, y = pe.y+(ty-pe.y)*k;
+    if (clear(x,y)) { pe.x=x; pe.y=y; }
+    else { pe.x=L.x; pe.y=L.y; }
+    pe.ang = L.ang;
     pe.ph = L.ph + 1.3;
     return;
   }

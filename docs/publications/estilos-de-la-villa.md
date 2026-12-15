@@ -12,7 +12,7 @@ pnpm exec playwright install chromium
 node tools/villa-reel/record.mjs /tmp/villa-previa 360 35 156 227 301 370 458 536 675 768 975 1117
 ```
 
-El guion carga la respuesta de prueba pública de la villa en un navegador local. Así se ve la cuna vacía. Para filmar el adelanto de Navidad se necesita acceso al catálogo de temporada con la figura. La opción de grabación le entrega ese dato únicamente a la página de prueba. En una partida normal, la API libera la figura a partir de la medianoche del 25 de diciembre, hora de Costa Rica.
+El guion carga la respuesta de prueba pública de la villa en un navegador local. Así se ve la cuna vacía. Para filmar el adelanto de Navidad se necesita acceso al catálogo de temporada con la figura. La opción de grabación le entrega ese dato únicamente a la página de prueba. En una partida normal, la API libera la figura a partir de la medianoche del 25 de diciembre, hora de Costa Rica. Si el sitio se sirve sin API de temporadas, la fecha de la respuesta HTTP del sitio controla la aparición.
 
 ```sh
 VILLA_CATALOG=../churchill-route-backend/content/navidad-mora-2026.json \

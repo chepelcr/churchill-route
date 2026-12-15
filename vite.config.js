@@ -6,18 +6,19 @@ const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), 
 
 // La Ruta del Churchill — served at the domain root (CNAME churchill.jcampos.dev),
 // so base is "/". Output goes to dist/ for the GitHub Pages workflow.
-// GitHub Pages y su APK de prueba pueden adelantarse al adaptador de Amplify.
-// No incluir este catálogo ni la fecha simulada de las pruebas en producción.
-const preview = process.env.GITHUB_REF === "refs/heads/development"
+// Respaldo público para el estreno en web y APK. Solo la temporada y su
+// calendario real. Nunca se empacan la hora del ensayo ni la figura reservada.
+const release = ["refs/heads/development", "refs/heads/main"].includes(process.env.GITHUB_REF);
+const season = release
   ? JSON.parse(readFileSync(new URL("./tests/fixtures/villa-mora-v4.json", import.meta.url), "utf8")).seasons[0]
   : null;
-if (preview?.pack.placements.some(p => p.infant)) throw Error("El catálogo de prueba debe ser público");
+if (season?.pack.placements.some(p => p.infant)) throw Error("El catálogo inicial debe ser público");
 
 export default defineConfig({
   base: "/",
   define: {
     __APP_VERSION__: JSON.stringify("v" + pkg.version),
-    "import.meta.env.VILLA_PREVIEW": JSON.stringify(preview),
+    "import.meta.env.VILLA_PUBLIC": JSON.stringify(season),
   },
   plugins: [react()],
   build: {

@@ -5,6 +5,7 @@ import React from "react";
 // stroke/fill currentColor so it inherits the button's text color, except a
 // few glyphs with a fixed brand color (medals, flame, bolt).
 const P = {
+  fir: <g fill="currentColor"><path d="M12 1 5 10h3l-5 6h4l-4 4h8v3h2v-3h8l-4-4h4l-5-6h3Z" /></g>,
   cart:    <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4h3l2.5 11h9.5l2.5-8H7" /><circle cx="10" cy="19" r="1.6" fill="currentColor" /><circle cx="17" cy="19" r="1.6" fill="currentColor" /></g>,
   heart:   <path d="M12 20s-7-4.6-9.2-9C1.2 7.7 3 4.5 6.2 4.5c2 0 3.3 1.1 4 2.3.4.7 1.2.7 1.6 0 .7-1.2 2-2.3 4-2.3 3.2 0 5 3.2 3.4 6.5C17 15.4 12 20 12 20z" fill="currentColor" />,
   gear:    <g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.6" strokeWidth="2.2" /><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none" /><path d="M12 3.2v3M12 17.8v3M3.2 12h3M17.8 12h3M5.8 5.8l2.1 2.1M16.1 16.1l2.1 2.1M18.2 5.8l-2.1 2.1M7.9 16.1l-2.1 2.1" strokeWidth="2.6" strokeLinecap="round" /></g>,

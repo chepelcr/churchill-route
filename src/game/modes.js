@@ -1,4 +1,4 @@
-import { resetParkWalk } from "./parkWalk.js";
+import { resetParkWalk, startVillaWalk } from "./parkWalk.js";
 // Game-mode starts (story / arcade / explore) and world setters.
 import { WORLD2D as W } from "../world2d/index.js";
 import { px } from "../domain/units.js";
@@ -487,8 +487,9 @@ export function startExplore(opts = {}) {
   // camino ya existía porque el trasbordo del muelle lo usaba; lo que cambió es
   // que ahora se escoge, en vez de aparecer por parquear en el sitio equivocado.
   if (afloat) { if (esteroFerry) startCrossing(esteroFerry, { level: false }); }
+  else if (opts.onFoot) startVillaWalk();
   else pickCustomer();
-  analytics.track("run_start", { mode: "explore", realm, vehicle: state.vehicleKey });
+  analytics.track("run_start", { mode: "explore", realm, vehicle: opts.onFoot ? "onFoot" : state.vehicleKey });
 }
 
 // Tutorial: timerless guided run at the Paseo kiosk; the step machine in

@@ -125,7 +125,7 @@ export function gardenScene(R,item) {
 }
 
 export function bell(R) {
-  const show=lighting(), t=show?.time || 0;
+  const show=lighting(), t=show ? show.time - (show.strike - show.start) : 0;
   const angle=0.68*Math.sin(t*11)*Math.exp(-t*1.87);
   const p=(x,y,h)=>[x*Math.cos(angle)-h*Math.sin(angle),y,3.02+h*Math.cos(angle)+x*Math.sin(angle)];
   R.at(1.6,()=>{

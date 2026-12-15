@@ -99,3 +99,19 @@ Se conservan las capturas anteriores del [carrusel de cuatro plazas](carrusel-an
 Las tomas provienen del [motor de la partida](../../publications/estilos-de-la-villa.md). La última usa el catálogo de Navidad en una sesión local. El catálogo público anterior al 25 conserva la cuna vacía.
 
 La prueba de la villa recorre ocho aproximaciones a la campana, los ocho escalones y las rampas de los tres puestos. En la simulación de siete minutos se registraron trece subidas y trece bajadas de NPC y cinco visitantes al pesebre.
+
+## Recorrer a pie y salida del carrusel
+
+| Menú de Recorrer | Al llegar a la villa |
+| --- | --- |
+| ![Acceso directo](acceso.webp) | ![Llegada a pie entre las guirnaldas](a-pie.webp) |
+
+| Escalera y rampa de entrada | Salida hacia el sendero sur |
+| --- | --- |
+| ![Rampa a la par del acceso con gradas](rampa-entrada.jpg) | ![Giros con descansos y pasamanos iluminados](rampa-salida.jpg) |
+
+En Chromium con pantalla táctil emulada de 844 × 390, la prueba de acceso directo confirma que el jugador puede caminar desde el punto inicial, sin un vehículo estacionado ni un pedido activo. Ejecutar `node tools/smoke-villa-direct.mjs http://127.0.0.1:8799/` contra la compilación de lanzamiento.
+
+La prueba `tools/smoke-villa.mjs` recorre los dos giros de la salida en incrementos de hasta 3,2 cm. El mayor desnivel entre muestras fue de 1,5 cm. También verifica los portones y las esquinas, el movimiento de 16 paseantes durante 120 segundos y cinco colores sucesivos en un único recorrido de la cámara.
+
+Para verificar la fecha de la aparición en un alojamiento estático, ejecutar `GITHUB_REF=refs/heads/main node tools/test-villa-calendar.mjs`. Incluye un reloj de teléfono adelantado, una respuesta sin fecha, el cambio de día en Costa Rica y el cierre de temporada.

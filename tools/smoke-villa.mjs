@@ -55,6 +55,49 @@ try {
       const x = (p.x - (ref.x ?? ref.ox)) / W.PX_PER_M, y = (p.y - (ref.y ?? ref.oy)) / W.PX_PER_M;
       return [(x*c+y*s).toFixed(2),(y*c-x*s).toFixed(2)];
     }
+    // Las tres pendientes deben admitir una silla hasta el sendero sur.
+    const first = offset(item, 1.5, item.widthM/2 + 0.32);
+    const route = [first, ...waypoints, stepOff];
+    let maxRise=0;
+    for (let i=1; i<route.length; i++) {
+      const a=route[i-1], b=route[i];
+      const n=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/W.PX_PER_M/0.032);
+      let floor=parkWalkFloor(a.x,a.y);
+      for (let k=1;k<=n;k++) {
+        const x=a.x+(b.x-a.x)*k/n, y=a.y+(b.y-a.y)*k/n;
+        const h=parkWalkFloor(x,y);
+        maxRise=Math.max(maxRise,Math.abs(h-floor));
+        check(parkFooting(x,y) && Math.abs(h-floor)<=0.03, "salida "+i+" paso "+k+" desnivel "+(h-floor));
+        floor=h;
+      }
+    }
+    const { parkObstacle } = await import("/src/game/parkObstacles.js");
+    const { maintainStrollers, advanceStroller, paradePath } = await import("/src/game/strollers.js");
+    for (const id of ["tanque","plataforma"]) {
+      const building = place.structures.find(s=>s.id===id);
+      for (const tier of building.tiers.filter(t=>t.pts && t.z0===0 && !t.facet)) {
+        const pts=tier.pts;
+        for (let i=0; i<pts.length; i+=2) {
+          const j=(i+2)%pts.length;
+          for (const f of [0,0.28,0.5,0.72]) {
+            const px=pts[i]+(pts[j]-pts[i])*f, py=pts[i+1]+(pts[j+1]-pts[i+1])*f;
+            for (let side=0;side<8;side++) {
+              const x=px+Math.cos(side*Math.PI/4)*W.PX_PER_M*0.49;
+              const y=py+Math.sin(side*Math.PI/4)*W.PX_PER_M*0.49;
+              check(!parkFooting(x,y), "clipping at "+id);
+            }
+          }
+        }
+      }
+    }
+    const strollers=[];
+    maintainStrollers(strollers,{x:place.ox,y:place.oy},20);
+    check(strollers.length>=12, "park empty");
+    for(let f=0;f<1200;f++) for(const peer of strollers) {
+      advanceStroller(peer,0.1);
+      check(!parkObstacle(place,peer.x,peer.y,W.PX_PER_M*0.55),"NPC inside structure");
+    }
+    check(paradePath(villa().route).length>2, "drummer missing");
     let board = 0, exit = 0, still = 0, moving = 0;
     const visits = new Set(), activities = new Set(), gaps = new Map();
     step();
@@ -214,7 +257,15 @@ try {
     check(parkFooting(walk.actor.x,walk.actor.y) && !parkFooting(bell.x,bell.y), "bell access");
     state.villaClock = 31;
     check(ringBell(walk) && !ringBell(walk) && lighting().color === draft.color, "bell sequence");
-    state.villaClock += duration;
+    const sequence = new Set([lighting().color]);
+    const startTime = lighting().start;
+    for (let i=0;i<4;i++) {
+      state.villaClock += 0.5;
+      check(ringBell(walk) && lighting().start===startTime, "repeat restarted camera");
+      sequence.add(lighting().color);
+    }
+    check(sequence.size===5 && walk.postcard.color===draft.color, "bell colors");
+    state.villaClock = startTime+duration;
     check(!lighting(), "lights did not finish");
     economy.saveLantern(null);
     delete walk.postcard;
@@ -241,7 +292,7 @@ try {
     check(!parkFooting(walk.actor.x,walk.actor.y), "path should have expired");
     updateParkWalk(0.016);
     check(!walk.visit && parkFooting(walk.actor.x,walk.actor.y), "guest trapped after season");
-    return { board, exit, still, moving, nativity: visits.size, tickets: 6, lanterns: 2, lights: 2, approaches: 8, steps };
+    return { board, exit, still, moving, nativity: visits.size, tickets: 6, lanterns: 2, lights: 2, approaches: 8, steps, maxRise, colors: sequence.size, strollers: strollers.length };
   });
   assert.deepEqual(errors, []);
   console.log(report);

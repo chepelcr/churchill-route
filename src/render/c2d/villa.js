@@ -40,22 +40,29 @@ function deck(R, item) {
         R.box(0,(end+b)/2,top-0.13,top,width,b-end,V.planks);
         continue;
       }
-      const n = Math.ceil((b - a) / 0.36);
-      // un tramo a lo largo de u (el codo de la salida) es el mismo con los ejes cambiados
-      const crosswise = axis === "u";
-      const rows = Array.from({ length: n + 1 }, (_, j) => {
-        const v = a + (b - a) * j / n;
-        const z = deckHeight(item, x, a, b, v, axis);
-        const half = width / 2;
-        return crosswise ? [[v, x + half, z], [v, x - half, z]] : [[x - half, v, z], [x + half, v, z]];
-      });
-      for (let i = 0; i < n; i++) {
-        const [l, r] = rows[i], [u, v] = rows[i + 1];
-        R.poly([l, r, v, u], i % 2 ? V.planks : V.deck);
-        R.line([l, r], 0.014, V.joint);
-        for (const [p, q] of [[l, u], [r, v]]) {
-          R.line([p, q], 0.055, V.edge);
-          if (i % 4 === 1) R.glow(p, 0.06, cream);
+      // Dividir justo en los cambios de pendiente. Cada esquina es un
+      // descanso completo, sin vigas ni remates que atraviesen la calzada.
+      const across = axis === "u", half = width/2;
+      const cuts = [a,b];
+      if (!across && item.kind !== "carousel") cuts.push(1.42);
+      if (!across && item.kind === "carousel" && paths(item).length === 4) {
+        if (x > 0) cuts.push(item.widthM/2 - 0.13, b-width);
+        else cuts.push(a+width);
+      }
+      cuts.sort((u,v)=>u-v);
+      const wood = activeNativity()?.foliage || [V.wood, V.deck, V.planks];
+      const row = along => {
+        const h = deckHeight(item,x,a,b,along,axis);
+        return [-half,half].map(d=>across ? [along,x+d,h] : [x+d,along,h]);
+      };
+      let board = 0;
+      for (let j=1; j<cuts.length; j++) {
+        const from = cuts[j-1], length = cuts[j]-from;
+        const count = Math.ceil(length/0.32);
+        for (let i=0; i<count; i++) {
+          const [l,r] = row(from+length*i/count), [u,v] = row(from+length*(i+1)/count);
+          R.poly([l,r,v,u], wood[++board%3 ? 2 : 1]);
+          R.line([l,r],0.014,V.joint);
         }
       }
     }
@@ -71,6 +78,17 @@ function handrails(R, item) {
         return deckHeight(item,x,a,b,axis === "u" ? u : v,axis, a < 0 ? -1 : x);
       };
       const n = Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1]) / 1.32);
+      // Bordes cerrados al exterior. El canto termina debajo del pasamanos.
+      const base = t => {
+        const v = from[1]+(to[1]-from[1])*t;
+        return [from[0]+(to[0]-from[0])*t,v,height(v,t)];
+      };
+      const lower = ([u,v,z]) => [u,v,z-0.18];
+      for (let i=0; i<n*2; i++) {
+        const p=base(i/(2*n)), q=base((i+1)/(2*n));
+        R.poly([p,q,lower(q),lower(p)],V.wood);
+        R.line([p,q],0.045,V.edge);
+      }
       rail(R, from, to, palette, n, height);
     }
   });

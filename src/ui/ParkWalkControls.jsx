@@ -147,6 +147,8 @@ export default function ParkWalkControls() {
         {palette}
         <button className="btn gold park-action" onClick={() => { Game.setParkWalkStick(0,0); ringBell(walk); }}>{t("villa.ring")}</button>
       </>}
+      {station?.kind === "villa-bell" && show && <button className="btn gold park-action"
+        onClick={() => ringBell(walk)}>{t("villa.ringAgain")}</button>}
       {!trip && show && <button className="btn secondary park-action" onClick={() => { Game.setParkWalkStick(0,0); walk.lights.view = !show.view; walk.cam = null; }}>
         {t(show.view ? "villa.ground" : "villa.sky")} · {Math.ceil(duration - show.time)}
       </button>}
@@ -177,7 +179,7 @@ export default function ParkWalkControls() {
         <small>{t("villa.postmark")}</small>
       </div>}
       {walking && !station && !trip && <>
-        {!near && <span>{t("park.return")}</span>}
+        {!walk.direct && !near && <span>{t("park.return")}</span>}
         <span className="park-walk-help" aria-hidden="true">{t("park.keys")}</span>
       </>}
     </div>}

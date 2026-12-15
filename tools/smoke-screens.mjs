@@ -253,7 +253,7 @@ await page.waitForTimeout(6200);
 await click(".modes .mode", 1);          // Recorrer es la segunda
 await page.waitForTimeout(700);
 const realms = await count(".modes .mode");
-if (realms !== 2) fail(`realmpick: se esperaban 2 tarjetas (ciudad y estero) y hay ${realms}`);
+if (realms !== 2 + await count('[data-realm="villa"]')) fail(`realmpick: tarjetas inesperadas ${realms}`);
 report.push("realmpick");
 await page.locator(".modes .mode").nth(1).click();     // el estero
 await page.waitForTimeout(800);

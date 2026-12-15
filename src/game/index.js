@@ -8,7 +8,7 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
   crossTheEstero, declinePassage } from "./modes.js";
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
-import { beginParkWalk, orbitParkWalk, parkWalkAvailable, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
+import { villaEntrance, beginParkWalk, orbitParkWalk, parkWalkAvailable, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { t } from "../i18n/index.js";
 import { attachTouch, attachThrottle } from "./input.js";
 import { update } from "./physics.js";
@@ -95,7 +95,17 @@ async function toggleParkWalk() {
   return true;
 }
 
+async function enterVilla(stillHere) {
+  if (!await prepareParkPerspective() || !stillHere()) return false;
+  const spot = await villaEntrance();
+  if (!spot || !stillHere()) return false;
+  state.armedBoosts = null;
+  startExplore({ ...spot, weather: "night", onFoot: true });
+  return true;
+}
+
 export const Game = {
+  enterVilla,
   state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
   ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
   // The estero's contents, for the console and for the checks in tools/. The

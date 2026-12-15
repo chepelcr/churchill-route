@@ -1,3 +1,4 @@
+import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { addGardens } from "../domain/villaLights.js";
 import { rideHeight } from "../domain/carousel.js";
@@ -177,14 +178,65 @@ export function seasonTreeHidden({ x, y }) {
   return activeMarkerNear("hiddenTrees", x, y);
 }
 
+// En el alojamiento estático sin API de temporadas, la fecha HTTP del
+// sitio decide cuándo se ve la figura. HEAD evita la caché del service worker.
+// No se usa la fecha del teléfono para adelantar el estreno.
+function followPublicCalendar(initial) {
+  const scene = packs[0]?.nativity;
+  if (!scene?.revealAt) return () => {};
+  let timer, stopped = false, pending;
+  async function sync() {
+    if (stopped || pending) return;
+    clearTimeout(timer);
+    pending = new AbortController();
+    const timeout = setTimeout(() => pending?.abort(), requestTimeoutMs);
+    let delay = refreshMs;
+    try {
+      const response = await fetch("/?villa-hora", {
+        method: "HEAD", cache: "no-store", signal: pending.signal, credentials: "omit",
+      });
+      const time = Date.parse(response.headers.get("Date"));
+      if (stopped || !response.ok || !Number.isFinite(time)) return;
+      serverClock = { time, at: performance.now() };
+      if (time >= packs[0].end) { delay = 0; return; }
+      if (time < scene.revealAt) {
+        delay = Math.min(3600000, Math.max(1000, scene.revealAt-time));
+        return;
+      }
+      // La versión estática usa la paleta de la familia. Si hay una API
+      // configurada, la figura y sus tintas vienen exclusivamente de ella.
+      const palette = MATERIALS.seasons.nativity;
+      const row = structuredClone(initial);
+      const crib = row.pack.placements.find(p => p.id === scene.id);
+      crib.infant = { kind: "infant-jesus", swaddle: palette.cream, skin: palette.people.maria.skin, halo: palette.light };
+      packs = prepare({ schemaVersion: 1, serverTime: new Date(time).toISOString(), seasons: [row] });
+      delay = 0;
+    } catch { /* Sin fecha de red no se adelanta la figura. */ }
+    finally {
+      clearTimeout(timeout);
+      pending = null;
+      if (!stopped && delay) timer = setTimeout(sync, delay);
+      else window.removeEventListener("online", sync);
+    }
+  }
+  window.addEventListener("online", sync);
+  void sync();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    pending?.abort();
+    window.removeEventListener("online", sync);
+  };
+}
+
 export function startSeasonUpdates() {
-  // Sólo la compilación de development trae una copia pública inicial.
+  // Web y APK incluyen la villa pública por si el servicio tarda o no está disponible.
   // Respeta las fechas del evento. Tanto la caché válida como una respuesta
   // del servicio (incluso vacía por retiro) tienen prioridad.
-  const preview = import.meta.env.VILLA_PREVIEW;
-  if (preview) packs = prepare({ schemaVersion: 1, seasons: [preview] });
+  const initial = import.meta.env.VILLA_PUBLIC;
+  if (initial) packs = prepare({ schemaVersion: 1, seasons: [initial] });
   const url = endpoint();
-  if (!url) return () => {};
+  if (!url) return initial ? followPublicCalendar(initial) : () => {};
   const cacheKey = `churchill_seasons_v4:${url}`;
   try { packs = prepare(JSON.parse(localStorage.getItem(cacheKey))); } catch { /* no usable cache */ }
 

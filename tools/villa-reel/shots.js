@@ -1,6 +1,6 @@
 import {WORLD2D as W} from '/src/world2d/index.js';
 import {state,pedestrians} from '/src/game/state.js';
-import {setupCanvas,render as overlay} from '/src/render/canvas2d.js';
+import {setupCanvas} from '/src/render/canvas2d.js';
 import {setupPerspective} from '/src/render/three/index.js';
 import {beginCameraFrame} from '/src/render/camera.js';
 import {beginLightFrame} from '/src/render/c2d/lights.js';
@@ -20,7 +20,7 @@ import {ringBell} from "/src/game/villa.js";
 import {designs} from '/src/domain/villaLights.js';
 import {reliefAt} from '/src/render/centroRelief.js';
 
-const dt=1/30, pi=Math.PI, ppm=W.PX_PER_M;
+const dt=1/30, pi=Math.PI;
 const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>(t=clamp(t),t*t*(3-2*t));
 const ground=p=>W.groundZAt(p.x,p.y)+reliefAt(p.x,p.y);
@@ -33,7 +33,6 @@ export async function setup(){
  if(!villa())throw Error('Falta el catálogo');
  end();
  const pack=villa(),site=W.CENTRO.places.find(p=>p.id==='mora');
- console.log('tramos',pack.fixtures.filter(p=>p.reverse).map(p=>[p.id,p.waveStart]).join(' / '));
  const origin={x:site.ox,y:site.oy,angle:site.ang};
  const find=k=>pack.fixtures.find(p=>p.kind===k);
  const crib=find('nativity'),ride=find('carousel'),shop=find('lantern-workshop'),box=find('christmas-mail');
@@ -46,16 +45,13 @@ export async function setup(){
  setSpawnCamera(site.ox,site.oy);maintainStreaming();
  const view=setupPerspective(canvas);
  const screen=document.querySelector('#game-perspective');
- const walk=state.parkWalk={phase:'walking',side:1,progress:1,actor:{...offset(origin,0,32),ang:0,ph:0},
+ const walk=state.parkWalk={phase:'walking',direct:true,progress:1,actor:{...offset(origin,0,32),ang:0,ph:0},
   footHeightM:0,gaitState:newGait(),cameraFacing:0,lookYaw:0,vx:0,vy:0};
  modelNow(DEFAULT_AVATAR);modelNow(dressForVilla(DEFAULT_AVATAR,band,true));
  const bell=find('villa-bell');
  const girl={...DEFAULT_AVATAR,hair:{style:'curly',color:'#392029'},top:{id:'jacket',color:'#038a89'},bottom:{id:'jeans',color:'#172e53'},skin:'#cf895d',accessories:[{id:'santa',color:'#c82032'}]};
  modelNow(girl);
  const holiday={gear:{},lanterns:[{...designs[1],id:1,ready:true}],active:null};
- const final=document.createElement('canvas');
- final.width=canvas.width;final.height=canvas.height;
- const ctx=final.getContext('2d');
  const position=(ref,x,y,z)=>{
    const p=offset(ref,x,z);return [p.x,p.y,ground(ref)+y];
  };
@@ -126,13 +122,8 @@ export async function setup(){
  const draw=(f,shot)=>{
   beginLightFrame();
   const cam=beginCameraFrame();
-  if(!view.draw(cam,1,dt,shot,f*dt,1))return false;
-  ctx.drawImage(screen,0,0);
-  state.attract=true;
-  overlay(f*dt,cam,{screenOnly:true});
-  state.attract=false;
-  ctx.drawImage(canvas,0,0);
-  return true;
+  // El pase a pie usa la capa de perspectiva completa sin el tinte del mapa.
+  return view.draw(cam,1,dt,shot,f*dt,0);
  };
  const first=frame(0);last=0;
  for(let i=0;i<10;i++){draw(0,first);await new Promise(r=>setTimeout(r,10));}
@@ -143,6 +134,6 @@ export async function setup(){
    for(let i=last+1;i<=f;i++)shot=frame(i);
    last=f;
    if(!draw(f,shot))throw Error('Faltan mosaicos');
-   return final.toDataURL('image/jpeg',.97).split(',')[1];
+   return screen.toDataURL('image/jpeg',.97).split(',')[1];
  };
 }

@@ -89,3 +89,13 @@ La segunda prueba usa Chromium con pantalla táctil emulada a 844 × 440. Para a
 ## Referencias de la primera implementación
 
 Se conservan las capturas anteriores del [carrusel de cuatro plazas](carrusel-anterior.png), el [correo navideño](correo.png) y el [tamborilero](tamborilero.png) para comparar las versiones.
+
+## Recorrido de diciembre
+
+| Acceso al carrusel | Encendido de los túneles | Adelanto del 25 |
+| --- | --- | --- |
+| ![Escalera y rampa](villa-0362.webp) | ![Onda de color](villa-0536.webp) | ![Luz sobre el lecho](villa-0975.webp) |
+
+Las tomas provienen del [motor de la partida](../../publications/estilos-de-la-villa.md). La última usa el catálogo de Navidad en una sesión local. El catálogo público anterior al 25 conserva la cuna vacía.
+
+La prueba de la villa recorre ocho aproximaciones a la campana, los ocho escalones y las rampas de los tres puestos. En la simulación de siete minutos se registraron trece subidas y trece bajadas de NPC y cinco visitantes al pesebre.

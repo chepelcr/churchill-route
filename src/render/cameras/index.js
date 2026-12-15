@@ -1,3 +1,4 @@
+import { villaTour } from "./villaTour.js";
 import { duration as lightDuration } from "../../domain/villaLights.js";
 // LAS CÁMARAS — un contrato, varios modos y un director que los mezcla (`effects.json → view3d`).
 //
@@ -113,19 +114,12 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y)
     + (walking ? walk.footHeightM : 0);
   const trip = walk.visit;
-  // El plano de conjunto conserva el tanque, ambas diagonales y el árbol en pantalla.
+  // Con movimiento reducido se conserva un plano general del parque.
   if (walk.lights?.view && !walk.photo && !trip) {
     const show = walk.lights, t = (gameState.villaClock || 0) - show.start;
     if (t >= 0 && t < lightDuration) {
-      const { x, y, angle } = show.origin, u = Math.cos(angle), v = Math.sin(angle);
-      const pan = reducedMotion ? 0 : smooth(Math.min(1, Math.max(0, (t-7.8)/3)));
-      const dist = 88 - 56 * pan, along = -7 + 51 * pan;
-      const center = [x-v*along*ppm, y+u*along*ppm];
-      const z = W.groundZAt(x,y);
-      return { blend: 1, pose: {
-        eye: [center[0]+u*dist*ppm, center[1]+v*dist*ppm, z+dist*0.79],
-        aim: [center[0], center[1], z+6+pan*5], up: [0,0,1], fovDeg: 57, free: 1,
-      } };
+      const level = (x,y) => W.groundZAt(x,y) + reliefAt(x,y);
+      return { blend: 1, pose: villaTour(show, t, ppm, level, reducedMotion) };
     }
   }
   if (trip?.ride && trip.center) {

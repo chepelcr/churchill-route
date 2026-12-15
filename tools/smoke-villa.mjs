@@ -25,7 +25,10 @@ try {
     const { loadProgress } = await import("/src/game/progress.js");
     const { parkWalkFloor, parkFooting, updateParkWalk, openPhoto, closePhoto, resetPhoto, orbitParkWalk, zoomParkWalk } = await import("/src/game/parkWalk.js");
     const { occupied, changingSeats } = await import("/src/game/villaGuests.js");
-    const { visit, updateVisit, ridePhase, advanceVisitors, lighting, ringBell, leaveRide, wishes } = await import("/src/game/villa.js");
+    const { visit, updateVisit, ridePhase, advanceVisitors, lighting, ringBell, leaveRide, wishes, boardwalkFloor, railBlocked, accessRails, nearby } = await import("/src/game/villa.js");
+    const { exitWaypoints } = await import("/src/game/carouselExit.js");
+    const { onPromenade } = await import("/src/game/strollers.js");
+    const { SURFACE } = await import("/src/game/surfaces.js");
     const { mounts, isSleigh, rideDuration, seatPose, berth, exitAngle, rideAngle, boarding } = await import("/src/domain/carousel.js");
     const item = villa().fixtures.find(it => it.kind === "carousel"), scene = villa().nativity;
     await W.ready(item.x, item.y, 1000, 1000);
@@ -33,6 +36,20 @@ try {
     const step = () => advanceVisitors(0.1, parkWalkFloor);
     const guests = () => pedestrians.filter(p => p.villaGuest && !p.dead);
     const place = W.CENTRO.places.find(p => p.id === "mora");
+    const waypoints = exitWaypoints(item);
+    check(waypoints.length === 4, "exit should have two bends");
+    const [gate, bend, turnSouth, landing] = waypoints;
+    check(turnSouth.x < bend.x && landing.y > turnSouth.y, "exit should turn west and then south");
+    for (const [start, end] of [[gate, bend], [bend, turnSouth], [turnSouth, landing]]) {
+      for (let i = 0; i <= 20; i++) {
+        const x = start.x + (end.x - start.x) * i / 20;
+        const y = start.y + (end.y - start.y) * i / 20;
+        check(boardwalkFloor(x, y) !== null && parkFooting(x, y), "gap in carousel exit");
+        check(W.surfaceAt(x, y) !== SURFACE.ACERA, "carousel exit reaches the sidewalk");
+      }
+    }
+    const stepOff = { x: landing.x + (landing.x - turnSouth.x) / 4, y: landing.y + (landing.y - turnSouth.y) / 4 };
+    check([landing, stepOff].every(({ x, y }) => onPromenade(place, x, y) && parkFooting(x, y)), "exit does not connect to the park path");
     function local(p, ref) {
       const a = ref.angle ?? ref.ang, c = Math.cos(a), s = Math.sin(a);
       const x = (p.x - (ref.x ?? ref.ox)) / W.PX_PER_M, y = (p.y - (ref.y ?? ref.oy)) / W.PX_PER_M;
@@ -123,11 +140,64 @@ try {
     }
     check(braked && !walk.visit && parkFooting(walk.actor.x, walk.actor.y), "early exit");
     const { economy } = await import("/src/game/economy.js");
-    const { designs, duration } = await import("/src/domain/villaLights.js");
+    const { designs, duration, bellRadius } = await import("/src/domain/villaLights.js");
     const fixture = kind => villa().fixtures.find(p => p.kind === kind);
     const bell = fixture("villa-bell"), mail = fixture("christmas-mail");
     check(villa().fixtures.filter(p => p.kind === "villa-garden").length === 6, "garden count");
     check(!ringBell(walk), "remote bell");
+    const { villaTour } = await import("/src/render/cameras/villaTour.js");
+    const { steps, entryLane, stairEnd } = await import("/src/domain/villaAccess.js");
+    const workshop = fixture("lantern-workshop");
+    for (const f of [item, workshop, mail]) {
+      const edges = accessRails(f);
+      check(edges.length === (f === item ? 8 : 2), "missing handrails");
+      for (const {from,to} of edges) {
+        const p = offset(f, (from[0]+to[0])/2, (from[1]+to[1])/2);
+        check(railBlocked(p.x,p.y,0.2) && !parkFooting(p.x,p.y), "rail crossing");
+      }
+    }
+    const radius = item.widthM/2;
+    const [,start] = entryLane(radius), end = stairEnd(radius);
+    const stairLevels = new Set();
+    for (let n = 0; n < 80; n++) {
+      const p = offset(item,0.38,start+(end-start)*(n+0.5)/80);
+      stairLevels.add(boardwalkFloor(p.x,p.y).toFixed(4));
+    }
+    check(stairLevels.size === steps, "missing step");
+    for (const [ref,u,a,b] of [[item,-0.56,start-0.15,-6.43],[workshop,0,4.5,1.95],[mail,0,4.5,1.24]]) {
+      let last;
+      for (let n=0; n<=120; n++) {
+        const p = offset(ref,u,a+(b-a)*n/120);
+        const h = parkWalkFloor(p.x,p.y);
+        check(parkFooting(p.x,p.y), ref.kind+" blocked ramp "+n);
+        check(last == null || Math.abs(last-h) <= 0.03, ref.kind+" curb "+n+" "+(h-last));
+        last = h;
+        Object.assign(walk.actor,p);
+      }
+      check(nearby(walk) === ref, ref.kind+" interaction");
+    }
+    check(villa().fixtures.filter(p => p.kind === "villa-lamp").length === 16, "lamp count");
+    check(villa().fixtures.filter(p => p.kind === "villa-strand").length === 14, "strand count");
+    for (let j = 0; j < 8; j++) {
+      const a = Math.PI * j / 4;
+      const p = r => offset(bell, Math.cos(a)*r, Math.sin(a)*r);
+      Object.assign(walk.actor,p(bellRadius+0.02));
+      check(!ringBell(walk), "bell beyond radius");
+      Object.assign(walk.actor,p(2.1));
+      check(parkFooting(walk.actor.x,walk.actor.y) && ringBell(walk), "bell approach "+j);
+      const show = walk.lights;
+      check(show.gates.length === 7, "missing arch");
+      const poses = new Set();
+      for (let i = 0; i < duration*30; i++) {
+        const pose = villaTour(show, i/30, W.PX_PER_M, W.groundZAt);
+        check([...pose.eye,...pose.aim,pose.fovDeg].every(Number.isFinite), "invalid camera");
+        poses.add(pose.eye.join());
+      }
+      check(poses.size > 500, "static tour");
+      check([0,6,15].map(t=>villaTour(show,t,W.PX_PER_M,W.groundZAt,true).eye.join())
+        .every((v,i,all)=>v===all[0]), "reduced motion");
+      delete walk.lights;
+    }
     state.progress.coins = 500;
     check(economy.buyHoliday("lantern") && economy.buyHoliday("lantern"), "second lantern");
     const draft = { ...designs[0], id: 1, name: "Paseo", power: 1.4, pulse: true, glow: "#ffdcaa" };
@@ -171,7 +241,7 @@ try {
     check(!parkFooting(walk.actor.x,walk.actor.y), "path should have expired");
     updateParkWalk(0.016);
     check(!walk.visit && parkFooting(walk.actor.x,walk.actor.y), "guest trapped after season");
-    return { board, exit, still, moving, nativity: visits.size, tickets: 6, lanterns: 2, lights: 2 };
+    return { board, exit, still, moving, nativity: visits.size, tickets: 6, lanterns: 2, lights: 2, approaches: 8, steps };
   });
   assert.deepEqual(errors, []);
   console.log(report);

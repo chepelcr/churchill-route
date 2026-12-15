@@ -1,10 +1,11 @@
 // Quienes hacen la fila son los mismos paseantes que bajan, recorren el parque y vuelven.
 // Su reloj depende de la simulación, no de la cámara ni de la distancia al jugador.
 import { offset, villa } from "../content/seasons.js";
-import { boarding, berth, exitAngle, exitLane, mounts, rideDuration, TURN } from "../domain/carousel.js";
+import { boarding, berth, exitAngle, mounts, rideDuration, TURN } from "../domain/carousel.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { pedestrians, state } from "./state.js";
 import { parkRoute } from "./strollers.js";
+import { exitWaypoints } from "./carouselExit.js";
 
 let fair;
 export const occupied = slot => !!fair?.riders.some(p => p.slot === slot);
@@ -26,12 +27,12 @@ const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 // Las calles se enlazan con A*. En la tarima se sube por la escalera y se baja por el otro lado.
 function itineraries(pack, ride) {
   const find = kind => pack.fixtures.find(item => item.kind === kind);
-  const exit = offset(ride, exitLane, 10.3), entry = offset(ride, 0.68, -8.6);
+  const entry = offset(ride, 0.68, -8.6);
   const line = offset(ride, 0.68, -7.38);
-  const gate = offset(ride, exitLane, ride.widthM / 2 + 1.45);
+  const exit = exitWaypoints(ride);
   const routes = [];
   const add = (stops) => {
-    const path = [gate, exit];
+    const path = [...exit];
     for (const [start, visit] of [...stops, [entry, [line]]]) {
       const link = parkRoute(path.at(-1), start);
       if (!link) return;

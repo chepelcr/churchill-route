@@ -20,6 +20,7 @@
 // and an unknown entry is ignored rather than silently allowing everything.
 import registry from "./npcTypes.json";
 import { SURFACE_CLASSES } from "./surfaces.js";
+import { PX_PER_M } from "../domain/units.js";
 
 export const NPC_TYPES = registry.types;
 
@@ -43,7 +44,10 @@ export function npcArt(id) {
 
 /** [min, max] speed of a type, as one sample. */
 export function npcSpeed(id) {
-  const [lo, hi] = npcType(id).speed || [14, 26];
+  // `speedMS` (metros por segundo) manda: un largo en píxeles sólo es verdad a la escala en que se afinó
+  const T = npcType(id);
+  if (T.speedMS) { const [lo, hi] = T.speedMS; return (lo + Math.random() * Math.max(0, hi - lo)) * PX_PER_M; }
+  const [lo, hi] = T.speed || [14, 26];
   return lo + Math.random() * Math.max(0, hi - lo);
 }
 

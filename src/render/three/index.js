@@ -2,7 +2,7 @@ import { capturePhoto } from "../../game/photos.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import {
   Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MeshBasicMaterial,
-  MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
+  MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
@@ -71,7 +71,7 @@ export function setupPerspective(canvas) {
   setGroundAnisotropy(Math.min(renderer.capabilities.getMaxAnisotropy(), software ? 4 : EFFECTS.view3d.groundAnisotropy));
   // LA SOMBRA LA TIRA EL SOL DEL JUEGO (`sun.js`): el mismo rayo que las sombras del lienzo, ahora con un mapa
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFSoftShadowMap;
+  renderer.shadowMap.type = PCFShadowMap;
   canvas.before(layer);
   const scene = new Scene();
   scene.background = day.clone();

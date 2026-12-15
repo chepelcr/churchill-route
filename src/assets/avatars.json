@@ -273,7 +273,7 @@
       "_note": "LAS OREJAS (`voxel.js`). Tsuru pinta la oreja de frente como una celda de piel en sombra a cada lado, a la altura de los ojos; en 3D el redondeo de la cabeza se la comía y el pelo que envuelve la tapaba, y de frente la persona no tenía orejas. Se tallan donde Tsuru las pinta, de `depthCells` de fondo (donde las pinta de costado, o justo delante del pelo si el pelo la tapa), sin redondear y de su mismo tono.",
       "depthCells": 2
     },
-    "headBackCells": 3,
+    "headBackCells": 2,
     "_headBackCellsNote": "LA CABEZA SOBRE EL CUELLO (`voxel.js → alignHead`). De costado Tsuru dibuja la cara del chibi hacia adelante y el cuello quedaba bajo la parte de atrás de la barbilla: en 3D la cabeza se veía corrida. En la vista de costado que se talla, las filas de la cabeza se corren estas celdas hacia atrás, enteras (con su volumen); el pelo que cae por la espalda se queda pegado a ella y se alarga hacia atrás lo mismo, para seguir la línea del pelo de la cabeza. El busto talla la misma cabeza y `busts.js` la devuelve estas celdas adelante, porque lo asienta su bronce.",
     "round": {
       "_note": "LA CABEZA REDONDA. Tallada a la resolución del pixel art, una cabeza de chibi es un cubo de catorce celdas con escalones de cinco centímetros: se lee pixelada y cuadrada. Lo que va en el hueso de la cabeza (`fine`) se vuelve a tallar a `scale` veces la resolución —el color sigue siendo el de su celda, así el pixel art no cambia—, se recorta con una superelipsoide de su propio tamaño (`shape`: `exp` 2 es una esfera; más alto, más caja de esquinas redondas) y la luz se calcula con las normales de esa forma (`smooth.k`: 0 son las caras planas, 1 la forma entera), que es lo que la hace verse redonda y no escalonada. Los sombreros no se recortan: el ala ya es redonda en planta y una forma de la caja entera se la comería.",
@@ -364,13 +364,15 @@
         0.62,
         0.95
       ],
-      "duty": 0.34,
-      "liftK": 0.16,
+      "duty": 0.38,
+      "liftK": 0.2,
       "bobK": 0.035,
-      "leanDeg": 3,
+      "leanDeg": 6,
       "armSwingDeg": 34,
       "elbowDeg": 72,
-      "twistDeg": 8
+      "twistDeg": 8,
+      "swingReachK": 1.45,
+      "liftEarly": 0.6
     },
     "run": {
       "upToMS": 5.0,
@@ -378,14 +380,17 @@
         0.95,
         1.35
       ],
-      "duty": 0.24,
-      "liftK": 0.24,
+      "duty": 0.32,
+      "liftK": 0.3,
       "bobK": 0.04,
-      "leanDeg": 5,
+      "leanDeg": 8,
       "armSwingDeg": 44,
       "elbowDeg": 88,
-      "twistDeg": 10
+      "twistDeg": 10,
+      "swingReachK": 1.7,
+      "liftEarly": 0.55
     },
+    "_swingNote": "EL PIE EN EL AIRE (trotar y correr): `swingReachK` es hasta dónde llega en el aire, en veces lo que recorre apoyado (atrás al despegar, adelante antes de pisar); `liftEarly` el exponente que adelanta el alto del pie hacia el despegue —talón a la cola, como corre la gente—. Caminando valen 1. Antes el pie subía justo bajo la cadera, y con `duty` 0,24 los dos pies iban en el aire con las rodillas al frente: se corría en cuclillas. `pnpm shot:avatars -- --gait` lo muestra fase por fase.",
     "idle": {
       "breathHz": 0.28,
       "breathDeg": 1.4,

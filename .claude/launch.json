@@ -23,6 +23,19 @@
         "--strictPort"
       ],
       "port": 8736
+    },
+    {
+      "name": "dev-villa-8737",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "GITHUB_REF=refs/heads/development",
+        "npx",
+        "vite",
+        "--port",
+        "8737",
+        "--strictPort"
+      ],
+      "port": 8737
     }
   ]
 }

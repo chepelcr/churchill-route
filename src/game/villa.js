@@ -7,8 +7,11 @@ import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } fr
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
-import { colorOf, duration as lightDuration } from "../domain/villaLights.js";
+import { bellRadius, colorOf, duration as lightDuration } from "../domain/villaLights.js";
 import { sfx } from "./audio.js";
+import { entryLane, rampEdge, stairEnd, stairFraction, railSegments, nearRails } from "../domain/villaAccess.js";
+import { exitPaths } from "./carouselExit.js";
+import AUDIO from "../assets/audio.json" with { type: "json" };
 
 const price = 25;
 const ease = t => {
@@ -28,7 +31,10 @@ export function lighting() {
 export function ringBell(walk) {
   if (nearby(walk)?.kind !== "villa-bell" || state.paused || walk.photo || walk.library || lighting()) return false;
   const design = walk.postcard || colorOf(economy.holiday, walk.palette);
-  walk.lights = { view: true, origin: villa().fixtures.find(p => p.kind === "tank-wreath"), start: state.villaClock || 0, color: design.color, motif: design.motif };
+  const fixtures = villa().fixtures;
+  const gates = fixtures.filter(p => p.kind === "light-tunnel" || p.kind === "holiday-arch").sort((a,b) => a.waveStart - b.waveStart);
+  walk.lights = { view: true, gates, tree: fixtures.find(p => p.kind === "christmas-tree"),
+    origin: fixtures.find(p => p.kind === "tank-wreath"), start: state.villaClock || 0, color: design.color, motif: design.motif };
   sfx.strikeBell();
   return true;
 }
@@ -40,7 +46,10 @@ export function leaveRide(walk) {
 }
 
 let signature, next = 1;
-export function advanceParade(dt, seconds) {
+// `beat`: en qué tiempo (negra) va la canción de la villa, o null si no suena; entonces el tambor sigue el reloj
+// del juego al paso del tamborilero (`audio.json → villa.songs.tamborilero`)
+const SILENT = AUDIO.villa.songs.tamborilero, SILENT_BEAT_S = SILENT.beatS, SILENT_OFFSET_S = SILENT.offsetS;
+export function advanceParade(dt, beat) {
   const pack = villa();
   const key = pack?.key;
   if (signature !== key) {
@@ -56,7 +65,7 @@ export function advanceParade(dt, seconds) {
     next = 1;
   }
   if (parade.path.length < 2) return;
-  parade.beat = (seconds - 0.08) / 0.508474;
+  parade.beat = beat ?? ((state.villaClock || 0) - SILENT_OFFSET_S) / SILENT_BEAT_S;
   const [x, y] = parade.path[next], dx = x - parade.x, dy = y - parade.y;
   const length = Math.hypot(dx, dy), step = Math.min(length, dt * ppm * 1.32);
   const turn = Math.atan2(dy, dx) - parade.angle;
@@ -76,11 +85,11 @@ export function musicLevel(actor) {
   return ease((30 - nearest) / 25);
 }
 
-// Pasarelas rectas. Los mismos bordes definen el dibujo y el piso permitido.
+// Los mismos tramos de pasarela definen el dibujo y el piso permitido.
 export function paths(item) {
   if (item.kind === "carousel") {
     const r = item.widthM / 2;
-    return [[0, -8.62, -r + 0.28, 2.5], [exitLane, r - 0.88, 10.35, 2.35]];
+    return [entryLane(r), ...exitPaths(item, 2.35)];
   }
   if (item.kind === "lantern-workshop" || item.kind === "christmas-mail") return [[0, 0, 4.36, 2.65]];
   return [];
@@ -88,12 +97,47 @@ export function paths(item) {
 function terrain(point) {
   return W.groundZAt(point.x, point.y) + reliefAt(point.x, point.y);
 }
-export function deckHeight(item, center, a, b, v) {
+const railCache = new WeakMap();
+export function accessRails(item) {
+  if (!railCache.has(item)) railCache.set(item, railSegments(paths(item)));
+  return railCache.get(item);
+}
+export function railBlocked(x, y, radius) {
+  for (const item of villa()?.fixtures ?? []) {
+    const dx = (x - item.x) / ppm, dy = (y - item.y) / ppm;
+    if (Math.abs(dx) > 16 || Math.abs(dy) > 16) continue;
+    const c = Math.cos(item.angle), s = Math.sin(item.angle);
+    if (nearRails(accessRails(item), dx*c + dy*s, dy*c - dx*s, radius)) return true;
+  }
+  return false;
+}
+
+export function deckHeight(item, center, a, b, v, axis = "v", across = center) {
+  if (item.kind === "carousel" && a < 0 && axis === "v") {
+    const bottom = terrain(offset(item, center, a)) - terrain(item) + 0.019;
+    const t = Math.max(0, Math.min(1, (v - a) / (stairEnd(item.widthM / 2) - a)));
+    return bottom + (platform - bottom) * (across < rampEdge ? t : stairFraction(t));
+  }
+  // Ambos descansos y el tramo transversal comparten una sola cota.
+  if (item.kind === "carousel" && paths(item).length === 4) {
+    if (axis === "u") return 0.065;
+    if (center === exitLane) {
+      const top = item.widthM / 2 - 0.13;
+      const t = Math.min(1, Math.max(0, (v - top) / (b - 2.35 - top)));
+      return platform + (0.065 - platform) * t;
+    }
+    const end = terrain(offset(item, center, b)) - terrain(item) + 0.018;
+    const t = Math.min(1, Math.max(0, (v - a - 2.35) / (b - a - 2.35)));
+    return 0.065 + (end - 0.065) * t;
+  }
+  // a lo largo de u, el mismo tramo con los ejes cambiados
+  const at = axis === "u" ? (c, w) => offset(item, w, c) : (c, w) => offset(item, c, w);
   const outer = Math.abs(a) > Math.abs(b) ? a : b;
-  const delta = terrain(offset(item, center, outer)) - terrain(item);
+  const delta = terrain(at(center, outer)) - terrain(item);
   const t = Math.min(1, Math.abs(v - outer) / Math.min(3.3, b - a));
-  const surface = terrain(offset(item, center, v)) - terrain(item);
-  const z = 0.055 + Math.max(surface, delta * (1 - ease(t)));
+  const surface = terrain(at(center, v)) - terrain(item);
+  // La última tabla se enrasa con el adoquín para que la silla pueda subir.
+  const z = 0.012 + 0.043 * ease(t * 6) + Math.max(surface, delta * (1 - ease(t)));
   if (item.kind !== "carousel") return z;
   const gap = Math.hypot(center, v) - item.widthM / 2;
   return z + (platform - z) * ease((1.55 - gap) / 1.65);
@@ -104,9 +148,10 @@ export function boardwalkFloor(x, y) {
     const dx = (x - item.x) / ppm, dy = (y - item.y) / ppm;
     const c = Math.cos(item.angle), s = Math.sin(item.angle);
     const u = dx * c + dy * s, v = dy * c - dx * s;
-    for (const [center, a, b, width] of paths(item)) {
-      if (Math.abs(u - center) <= width / 2 && v >= a - 0.04 && v <= b + 0.04) {
-        return Math.max(terrain({ x, y }), terrain(item) + deckHeight(item, center, a, b, v));
+    for (const [center, a, b, width, axis] of paths(item)) {
+      const [across, along] = axis === "u" ? [v, u] : [u, v];
+      if (Math.abs(across - center) <= width / 2 && along >= a - 0.04 && along <= b + 0.04) {
+        return Math.max(terrain({ x, y }), terrain(item) + deckHeight(item, center, a, b, along, axis, across));
       }
     }
   }
@@ -115,10 +160,18 @@ export function boardwalkFloor(x, y) {
 export function nearby(walk) {
   if (walk?.phase !== "walking" || walk.visit) return;
   return villa()?.fixtures.find(item => {
-    if (item.kind === "villa-bell") return distance(walk.actor, offset(item, 0, 1.48)) < 1.87;
-    if (item.kind === "carousel") return distance(walk.actor, offset(item, 0, -item.widthM / 2 - 1.15)) < 1.55;
-    if (item.kind === "lantern-workshop") return distance(walk.actor, offset(item, 0, 1.95)) < 1.42;
-    if (item.kind === "christmas-mail") return distance(walk.actor, offset(item, 0, 1.2)) < 1.4;
+    if (item.kind === "villa-bell") return distance(walk.actor, item) <= bellRadius;
+    if (item.kind === "carousel") {
+      const dx = (walk.actor.x - item.x) / ppm, dy = (walk.actor.y - item.y) / ppm;
+      return Math.abs(dx * Math.cos(item.angle) + dy * Math.sin(item.angle)) < 1.25
+        && distance(walk.actor, offset(item, 0, -item.widthM / 2 - 1.15)) < 1.55;
+    }
+    if (item.kind === "lantern-workshop" || item.kind === "christmas-mail") {
+      const dx = (walk.actor.x - item.x) / ppm, dy = (walk.actor.y - item.y) / ppm;
+      const workshop = item.kind === "lantern-workshop";
+      return Math.abs(dx * Math.cos(item.angle) + dy * Math.sin(item.angle)) < 1.325
+        && distance(walk.actor, offset(item, 0, workshop ? 1.95 : 1.2)) < (workshop ? 1.42 : 1.4);
+    }
     return false;
   });
 }

@@ -61,12 +61,23 @@ test("El encendido recorre la corona y los arcos antes de llegar a la estrella",
   const [wreath, , last, first, tree] = items;
   assert.equal(wreath.waveStart, 0);
   assert.ok(first.waveStart < last.waveStart && last.waveStart < tree.waveStart);
-  assert.equal(lightBand(1, wreath.waveStart, 1), 1);
+  assert.equal(lightBand(2.2, wreath.waveStart, 1), 1);
   assert.equal(lightBand(1, first.waveStart, 0), 0);
-  assert.equal(lightBand(9, tree.waveStart, 0), 1);
-  assert.equal(lightBand(9, tree.waveStart, 1), 0);
-  assert.equal(lightBand(11, tree.waveStart, 1), 1);
+  assert.equal(lightBand(tree.waveStart + 0.3, tree.waveStart, 0), 1);
+  assert.equal(lightBand(tree.waveStart + 0.3, tree.waveStart, 1), 0);
+  assert.equal(lightBand(tree.waveStart + 3, tree.waveStart, 1), 1);
   assert.equal(lightBand(duration, tree.waveStart, 1), 0);
   assert.equal(colorOf(null, 1), designs[1]);
   assert.equal(colorOf({ lanterns: [light], active: light.id }, 0), light);
+});
+
+test("Las luces envuelven las dos caras de la corona y cierran sin salto", async () => {
+  const { wreathPoint } = await import("../src/domain/villaLights.js");
+  for (let i = 0; i <= 96; i++) {
+    const [x,y,z] = wreathPoint(7,16,i/96);
+    const radial = (Math.hypot(x,y)-7)/0.64, vertical = (z-16.09)/0.66;
+    assert.ok(Math.abs(Math.hypot(radial,vertical)-1) < 1e-10);
+    if (i%8 === 0) assert.ok(radial > 0.99);
+    if (i%8 === 4) assert.ok(radial < -0.99);
+  }
 });

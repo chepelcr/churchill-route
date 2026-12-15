@@ -1,5 +1,5 @@
 // Una receta del catálogo alimenta el mismo aparejo en Canvas y Three.js.
-import { lightBand } from "../../domain/villaLights.js";
+import { lightBand, wreathPoint } from "../../domain/villaLights.js";
 import { lighting } from "../../game/villa.js";
 import { gardenScene, bell } from "./villaGardens.js";
 import { mailbox, pavilion, ride, workshop, gifts } from "./villa.js";
@@ -97,11 +97,11 @@ function christmasTree(R, item) {
     const topperRadius = h * 0.072, topperZ = h - topperRadius;
     for (const a of [0, Math.PI / 2]) {
       const wire = starOutline(topperRadius, (u, v) => [u * Math.cos(a), u * Math.sin(a), topperZ + v]);
-      R.glowLine(wire, 0.17 + 0.28 * (pulse || 0), topInk);
+      R.glowLine(wire, 0.17 + 0.095 * (pulse || 0), topInk);
       for (let i = 0; i < 10; i += 2) R.glowLine([wire[i], [0, 0, topperZ], wire[(i + 4) % 10]], 0.11, topInk);
     }
     R.glowLine(starOutline(topperRadius * 0.8, (u, v) => [u, v, topperZ]), 0.13, topInk);
-    if (pulse) R.glow([0, 0, topperZ], pulse * topperRadius * 0.63, show.color);
+    if (pulse) R.glow([0, 0, topperZ], pulse * topperRadius * 0.23, show.color);
   });
 }
 
@@ -158,6 +158,15 @@ function tunnel(R, item) {
     return [-half * Math.cos(a), y, shoulder + rise * Math.sin(a)];
   };
   R.at(h, () => {
+    // El pulso llega por los dos cantos del adoquín y sube por los arcos.
+    const show = lighting();
+    if (show) for (let j = 0; j < 17; j++) {
+      const power = lightBand(show.time + 0.24, item.waveStart, j/16);
+      if (power) for (const side of [-1,1]) {
+        const [x,y,z] = foot(side * half * 0.69, (item.reverse ? -1 : 1) * (j/16 - 0.5) * (depth + 5));
+        R.glow([x,y,z+0.17],0.13 * power,show.color);
+      }
+    }
     const positions = rings(hoops, (_, i) => depth * (i / (hoops - 1) - 0.5));
     for (const y of positions) {
       const ribs = [foot(-half, y), ...rings(15, (_, i) => point(0.19 + 0.62 * i / 14, y)), foot(half, y)];
@@ -184,21 +193,61 @@ function tankWreath(R, item) {
   const r = item.widthM / 2, h = item.heightM;
   const crown = h * 0.863;
   R.at(crown, () => {
-    const torus = rings(36, (t) => polar(r * (0.88 + Math.sin(t * 19 * TAU) * 0.025), t * TAU, crown));
-    R.line([...torus, torus[0]], 0.85, item.foliage[0]);
+    const radius = r + 0.52;
+    const torus = rings(72, t => polar(radius, t * TAU, crown));
+    R.line([...torus, torus[0]], 0.84, item.foliage[0]);
     torus.forEach(([x, y, z], i) => {
-      R.dot([x, y, z + 0.22], 0.42, colorAt(item.foliage, i));
-      if (i % 3 === 0) R.glow([x, y, z + 0.52], 0.21, i % 2 ? item.lights[0] : M.bow);
+      R.dot([x, y, z + 0.12], 0.52, colorAt(item.foliage, i));
+      if (i % 6 === 0) R.dot(polar(radius + 0.48, i / 72 * TAU, crown + 0.13), 0.18, M.bow);
     });
-    bow(R, 0, r * 0.8, crown + 0.51, 1.42);
-    bulbs(R, item, (t, i) => {
-      const tier = i % 4, a = Math.floor(i / 4) / Math.ceil(item.bulbs / 4) * TAU + tier * 0.045;
-      return polar(r * (tier === 0 ? 0.93 : 0.975), a, tier === 0 ? crown + 0.45 : h * (0.59 + tier * 0.073));
-    }, 0.16);
+    bow(R, 0, radius + 0.28, crown + 0.32, 1.35);
+    const wire = rings(item.bulbs, t => wreathPoint(radius, crown, t));
+    R.line([...wire, wire[0]], 0.042, M.villa.pine);
+    bulbs(R, item, (_, i) => wire[i], 0.154);
+  });
+}
+
+function villaLamp(R) {
+  const { pine, merlot, scarlet, ivory, gold } = M.villa;
+  R.at(4.3, () => {
+    R.box(0,0,-0.07,0.31,0.36,0.36,pine);
+    R.box(0,0,0.3,3.65,0.145,0.145,pine);
+    for (const z of [0.3, 3.41]) R.box(0,0,z,z+0.103,0.215,0.215,gold);
+    R.box(0,0,3.54,3.63,0.58,0.58,merlot);
+    R.glow([0,0,3.91],0.39,ivory);
+    R.box(0,0,4.17,4.28,0.68,0.68,scarlet);
+    R.box(0,0,4.28,4.37,0.4,0.4,merlot);
+    R.glow([0,0,4.39],0.08,gold);
+  });
+}
+
+function garland(R, item) {
+  const { pine, gold, ivory, glint, teal } = M.villa;
+  const show = lighting(), palette = [glint, ivory, gold, ivory, teal];
+  R.at(3.85, () => {
+    R.box(0,0,-0.12,0.23,0.23,0.23,pine);
+    R.line([[0,0,0],[0,0,3.72]],0.103,pine);
+    const lit = show && show.time >= item.waveStart;
+    R.glow([0,0,3.8],0.15,lit ? show.color : glint);
+    if (item.last) return;
+    const [x,y] = R.ground(item.dx,5);
+    const ground = (a,b) => W.groundZAt(a,b)+reliefAt(a,b);
+    const delta = ground(x,y) - ground(item.x,item.y);
+    const arc = rings(13, (_, i) => {
+      const t = i / 12;
+      return [item.dx*t,5*t,3.7+delta*t-0.88*Math.sin(Math.PI*t)];
+    });
+    R.line(arc,0.06,pine);
+    arc.slice(1,-1).forEach((p,i) => {
+      const power = show && lightBand(show.time, item.waveStart, (i+1)/32);
+      R.glow(p,0.091 + 0.06*(power||0),power ? show.color : colorAt(palette,i));
+    });
   });
 }
 
 const recipes = {
+  "villa-lamp": villaLamp,
+  "villa-strand": garland,
   "villa-garden": gardenScene,
   "villa-bell": bell,
   "christmas-tree": christmasTree,

@@ -13,7 +13,10 @@
 //   * lo que dejó de entregarse se esconde, y si no vuelve en un rato se libera.
 //
 // Los cuerpos (`queueBody`) se reconocen por su identidad: `bodyAt`/`buildingBody` ya los cachean.
-import { BufferGeometry, Group, Mesh } from "three";
+import {
+  BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  SRGBColorSpace, Sprite, SpriteMaterial, AdditiveBlending, PointLight,
+} from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { tunnelBounds } from "../../game/municipalTunnel.js";
 import { Faces, uploadDynamic } from "./geometry.js";
@@ -60,6 +63,33 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const ground = dropAt ? (x, y) => terrainZ(x, y) + dropAt(x, y) : terrainZ;
   const group = new Group();
   group.name = "recolector";
+  // El halo respeta la profundidad del establo. La luz corta solo alcanza la paja
+  // y el rostro. Se reutilizan ambos objetos al volver a enfocar el pesebre.
+  let halo, cradleLight;
+  function illuminateCrib(item, crib, base) {
+    if (!halo) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext("2d"), glow = ctx.createRadialGradient(64,64,0,64,64,64);
+      for (const [t,a] of [[0,0.17],[0.22,0.35],[0.43,0.22],[0.74,0.064],[1,0]]) {
+        glow.addColorStop(t, "rgba(255,255,255," + a + ")");
+      }
+      ctx.fillStyle = glow;
+      ctx.fillRect(0,0,128,128);
+      halo = new Sprite(new SpriteMaterial({map:new CanvasTexture(canvas), blending:AdditiveBlending,
+        transparent:true, depthWrite:false}));
+      halo.scale.setScalar(2.65);
+      cradleLight = new PointLight(0xffcc76, 0.37, 2.7, 1.4);
+      group.add(halo,cradleLight);
+    }
+    const c = Math.cos(item.angle), s = Math.sin(item.angle);
+    const at = (obj, v, h) => obj.position.set(item.x/ppm + c*crib.u - s*v,
+      ground(item.x,item.y) + base + h, item.y/ppm + s*crib.u + c*v);
+    at(halo, crib.v + 0.015, 1.73);
+    at(cradleLight, crib.v + 0.29, 2.02);
+    halo.material.color.set(item.infant.halo);
+    halo.visible = cradleLight.visible = true;
+  }
   const statics = new Map();      // clave → { mesh, sig, seen, extra }
   const candidates = new Map();   // clave → { sig, frame } (un aparejo visto una vez, esperando la segunda)
   const rigVeils = new Map();
@@ -160,8 +190,94 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     append(dyn, faces);
   }
 
+  // LAS CALCOMANÍAS (`decal`): lo plano que se MUEVE —los conos de los faros, el aro de la clienta, la carga sobre
+  // el vehículo—, un cuadrado horizontal con su arte del lienzo como textura, puesto cada cuadro donde está su dueño.
+  // Con `sig` el arte no cambia y la textura se comparte entre todos los que tienen la misma; sin `sig` se repinta
+  const decals = new Map();       // dueño → { mesh, seen, own (lienzo propio) }
+  const decalArt = new Map();     // sig → { canvas, tex }
+  const DECAL_PPX = 4;            // px de textura por px del mundo
+  function decalCanvas(wPx, hPx, paint, canvas = document.createElement("canvas")) {
+    const w = Math.min(1024, Math.max(8, Math.ceil(wPx * DECAL_PPX))), h = Math.min(1024, Math.max(8, Math.ceil(hPx * DECAL_PPX)));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const g = canvas.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, w, h);
+    g.setTransform(w / wPx, 0, 0, h / hPx, w / 2, h / 2);
+    paint(g);
+    return canvas;
+  }
+  const texOf = (canvas) => {
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  };
+  function decal(owner, { x, y, ang = 0, wPx, hPx, zM = 0.03, paint, sig = null, lit = false, glow = false, opacity = 1, player = false }) {
+    let it = decals.get(owner);
+    const kind = `${lit ? "l" : "b"}${glow ? "g" : ""}`;
+    if (it && it.kind !== kind) { disposeDecal(it); decals.delete(owner); it = null; }
+    if (!it) {
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new Float32BufferAttribute(new Float32Array(12), 3));
+      geo.setAttribute("uv", new Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+      geo.setIndex([0, 2, 1, 0, 3, 2]);
+      const Mat = lit ? MeshLambertMaterial : MeshBasicMaterial;
+      const mesh = new Mesh(geo, new Mat({ transparent: true, depthWrite: false, side: DoubleSide, alphaTest: 0.01 }));
+      mesh.frustumCulled = false;
+      mesh.renderOrder = glow ? 2 : 3;
+      mesh.name = "calcomanía";
+      it = { mesh, kind, sig: undefined, own: null };
+      decals.set(owner, it);
+    }
+    // la textura: compartida por firma, o la propia repintada
+    if (sig != null) {
+      if (it.sig !== sig) {
+        let art = decalArt.get(sig);
+        if (!art) { const canvas = decalCanvas(wPx, hPx, paint); art = { canvas, tex: texOf(canvas) }; decalArt.set(sig, art); }
+        if (it.own) { it.own.tex.dispose(); it.own = null; }
+        it.mesh.material.map = art.tex; it.mesh.material.needsUpdate = true; it.sig = sig;
+      }
+    } else {
+      if (!it.own) { const canvas = document.createElement("canvas"); it.own = { canvas, tex: null }; }
+      decalCanvas(wPx, hPx, paint, it.own.canvas);
+      if (!it.own.tex || it.own.tex.image.width !== it.own.canvas.width || it.own.tex.image.height !== it.own.canvas.height) {
+        it.own.tex?.dispose();
+        it.own.tex = texOf(it.own.canvas);
+        it.mesh.material.map = it.own.tex; it.mesh.material.needsUpdate = true;
+      } else it.own.tex.needsUpdate = true;
+      it.sig = null;
+    }
+    it.mesh.material.opacity = opacity;
+    // el cuadrado, en el marco de su dueño (trompa a +x), a `zM` sobre su suelo
+    // a ras del suelo MÁS ALTO que pisa: un aro que cae mitad en la acera y mitad en la calzada (que va un cordón más
+    // abajo) quedaba cortado por la acera. Lo que va sobre el vehículo se mide desde el suelo de su centro
+    const c = Math.cos(ang), s = Math.sin(ang), hw = wPx / 2, hh = hPx / 2;
+    const corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]];
+    let base = ground(x, y);
+    if (zM < 0.5) for (const [u, v] of corners) base = Math.max(base, ground(x + u * c - v * s, y + u * s + v * c));
+    const Y = base + zM, pos = it.mesh.geometry.attributes.position, arr = pos.array;
+    corners.forEach(([u, v], k) => {
+      arr[k * 3] = (x + u * c - v * s) / ppm; arr[k * 3 + 1] = Y; arr[k * 3 + 2] = (y + u * s + v * c) / ppm;
+    });
+    pos.needsUpdate = true;
+    // la del jugador cuelga de su malla: se esconde en primera persona y se achica con él en el dron
+    const parent = player || tag === "player" ? playerMesh : group;
+    if (it.mesh.parent !== parent) parent.add(it.mesh);
+    it.mesh.visible = true;
+    it.seen = frame;
+  }
+  function disposeDecal(it) {
+    it.mesh.parent?.remove(it.mesh);
+    it.mesh.geometry.dispose();
+    it.mesh.material.dispose();
+    it.own?.tex?.dispose();
+  }
+
   const rides = new Map();
   const sink = {
+    decal,
+    illuminateCrib,
     holidayRide(item, phase, slot, open, wheelchair) {
       const key = item.season + ":" + item.id;
       let ride = rides.get(key);
@@ -331,6 +447,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const liveBodies = new Set();   // los cuerpos con malla, para esconder los que no se entregaron
   function begin() {
     frame++;
+    if (halo) halo.visible = cradleLight.visible = false;
     keyCount.clear();
     pending.length = 0;
     seenBodies.clear();
@@ -362,6 +479,12 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       if (frame - it.seen > KEEP_FRAMES) { dispose(it.mesh); statics.delete(key); }
     }
     for (const [key, c] of candidates) if (frame - c.frame > 2) candidates.delete(key);
+    // una calcomanía que no se entregó en esta pasada no está: el pedido se entregó, el carro se fue
+    for (const [owner, it] of decals) {
+      if (it.seen === frame) continue;
+      it.mesh.visible = false;
+      if (frame - it.seen > KEEP_FRAMES) { disposeDecal(it); decals.delete(owner); }
+    }
     // los cuerpos: visibles sólo si se entregaron en esta pasada
     for (const S of seenBodies) liveBodies.add(S);
     for (const S of liveBodies) {

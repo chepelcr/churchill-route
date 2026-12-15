@@ -20,14 +20,14 @@ try {
   // cualquier página del juego sirve: lo que importa es que Vite sirva la hoja con sus importaciones resueltas
   await page.goto(new URL("?render=2d", url).href, { waitUntil: "load" });
   // `--people`: la galería de la gente del puerto, un guardarropa por fila
-  const people = process.argv.includes("--people");
-  const data = await page.evaluate(async (people) => {
+  const people = process.argv.includes("--people"), gait = process.argv.includes("--gait");
+  const data = await page.evaluate(async ([people, gait]) => {
     const sheet = await import("/tools/lib/avatarSheet.js");
-    return people ? sheet.buildPeopleSheet() : sheet.buildSheet();
-  }, people);
+    return gait ? sheet.buildGaitSheet() : people ? sheet.buildPeopleSheet() : sheet.buildSheet();
+  }, [people, gait]);
   if (!data?.startsWith("data:image/png;base64,")) throw new Error("la hoja no salió");
   const png = Buffer.from(data.split(",")[1], "base64");
-  if (png.length < 20_000) throw new Error(`la hoja salió casi vacía (${png.length} bytes)`);
+  if (png.length < 8_000) throw new Error(`la hoja salió casi vacía (${png.length} bytes)`);
   writeFileSync(out, png);
   if (errors.length) throw new Error("errores en la página:\n  " + errors.join("\n  "));
   console.log(`[avatars] ${out} — ${png.length} bytes`);

@@ -11,7 +11,7 @@ import {
   seededNoise, tone as toneStep,
 } from "../audio/recipe.js";
 import { createRadio } from "../audio/radio.js";
-import { createVillaRadio } from "../audio/villaRadio.js";
+import { renderSong } from "../audio/carol.js";
 
 const MUTE_KEY = "churchill_muted_v1";
 const VOL_KEY = "churchill_volume_v1";
@@ -40,7 +40,11 @@ let poolV = null;       // { lap, edge, level }        — the Balneario
 let wavesV = null;      // { swell, foam, lfo*, level } — surf out on the muelles
 let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 let djV = null;         // { gain, filter, nextAt, bar } — DJ Urtech on the Paseo
-let villaPlayer, villaGain;
+// LA VILLA NAVIDEÑA (`audio.json → villa`): sus canciones en ciclo. Una sola reproducción para todos los parlantes,
+// que se pausa al salir del parque y sigue donde iba al volver
+const VILLA = AUDIO.villa || { playlist: [], songs: {}, level: 0.75 };
+let villaGain = null, villaIndex = 0, retryVilla = 0;
+const villaTracks = {};   // id → { el (Audio) } | { buffer, source, startedAt, offset, rendering }
 let radioV = null;      // createRadio(…) — the stations, on the music bus
 
 function loadMuted() {
@@ -459,6 +463,33 @@ export { encodeWav };
 
 // ---- public facade ---------------------------------------------------------
 
+/** La pista de una partitura, que se toca entera una vez (en segundo plano) y después es una grabación más. */
+function villaScore(id) {
+  let tr = villaTracks[id];
+  if (tr) return tr;
+  tr = villaTracks[id] = { buffer: null, source: null, startedAt: 0, offset: 0 };
+  const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  tr.rendering = renderSong(Offline, VILLA.songs[id], (c) => seededNoise(c)).then((buffer) => { tr.buffer = buffer; }).catch((e) => { console.warn("villancico", id, e); villaNext(); });
+  return tr;
+}
+function villaPause(id) {
+  const tr = villaTracks[id];
+  if (!tr) return;
+  if (tr.el && !tr.el.paused) { tr.el.pause(); retryVilla = 0; }
+  if (tr.source) {
+    const src = tr.source;
+    tr.offset = Math.min(tr.buffer.duration - 0.05, ctx.currentTime - tr.startedAt);
+    tr.source = null;
+    try { src.stop(); } catch { /* ya terminó */ }
+  }
+}
+function villaNext() {
+  villaPause(VILLA.playlist[villaIndex % VILLA.playlist.length]);
+  villaIndex = (villaIndex + 1) % Math.max(1, VILLA.playlist.length);
+  const next = villaTracks[VILLA.playlist[villaIndex]];
+  if (next) { next.offset = 0; if (next.el) next.el.currentTime = 0; }
+}
+
 export const sfx = {
   muted: BROWSER ? loadMuted() : true,
   volume: BROWSER ? loadVolume() : 1,
@@ -691,23 +722,59 @@ export const sfx = {
       * (1 - (RADIO.duck ?? 0.9) * Math.sqrt(Math.max(0, Math.min(1, duck))));
     radioV.tick(this.station === "off" ? 0 : lvl);
   },
-  // Una sola reproducción para todos los parlantes. Se conserva la posición al salir del parque.
+  // LA MÚSICA DE LA VILLA: las canciones de `audio.json → villa.playlist`, una tras otra y en ciclo. Devuelve en qué
+  // TIEMPO de la canción va (negras desde su primer golpe) para que el tambor del desfile la siga, o null si todavía
+  // no suena. Una grabación (`file`) es un <audio>; una partitura (`score`) se toca una vez fuera de línea
+  // (`audio/carol.js`) y se reproduce como búfer.
   villaRadio(level) {
-    if (!level || !ctx || ctx.state !== "running") {
-      villaPlayer?.pause();
+    const id = VILLA.playlist[villaIndex % Math.max(1, VILLA.playlist.length)], song = VILLA.songs[id];
+    if (!level || !ctx || ctx.state !== "running" || !song) {
+      for (const tid of Object.keys(villaTracks)) villaPause(tid);
       return null;
     }
-    if (!villaPlayer) {
-      const villaTrack = new Audio(import.meta.env.BASE_URL + "audio/El_Tamborilero.ogg");
-      const extra = import.meta.env.VILLA_RECORDING;
-      villaPlayer = createVillaRadio(villaTrack, extra && import.meta.env.BASE_URL + "audio/" + encodeURIComponent(extra));
+    if (!villaGain) {
       villaGain = ctx.createGain();
       villaGain.gain.value = 0;
-      ctx.createMediaElementSource(villaTrack).connect(villaGain).connect(buses.music);
+      villaGain.connect(buses.music);
     }
-    villaGain.gain.setTargetAtTime(level * 0.75, ctx.currentTime, 0.08);
-    return villaPlayer.tick(ctx.currentTime);
+    villaGain.gain.setTargetAtTime(level * (VILLA.level ?? 0.75) * (song.level ?? 1), ctx.currentTime, 0.08);
+    const beatS = song.beatS ?? 60 / song.bpm, offsetS = song.offsetS || 0;
+    if (song.file) {
+      // las partituras que vienen se tocan fuera de línea mientras suena la grabación: llegan listas a su turno
+      for (const sid of VILLA.playlist) if (VILLA.songs[sid]?.bars) villaScore(sid);
+      let tr = villaTracks[id];
+      if (!tr) {
+        const el = new Audio(import.meta.env.BASE_URL + song.file);
+        el.loop = VILLA.playlist.length < 2;
+        el.addEventListener("ended", () => { el.currentTime = 0; villaNext(); });
+        ctx.createMediaElementSource(el).connect(villaGain);
+        tr = villaTracks[id] = { el };
+      }
+      if (tr.el.paused && ctx.currentTime >= retryVilla) {
+        retryVilla = ctx.currentTime + 1;
+        tr.el.play().catch(() => {});
+      }
+      return tr.el.paused || tr.el.readyState < 2 ? null : (tr.el.currentTime - offsetS) / beatS;
+    }
+    const tr = villaScore(id);
+    if (!tr.buffer) return null;
+    if (!tr.source) {
+      const src = ctx.createBufferSource();
+      src.buffer = tr.buffer;
+      src.connect(villaGain);
+      src.onended = () => {
+        if (tr.source !== src) return;            // la pausó la villa, no terminó
+        tr.source = null; tr.offset = 0;
+        villaNext();
+      };
+      tr.startedAt = ctx.currentTime - tr.offset;
+      src.start(0, tr.offset);
+      tr.source = src;
+    }
+    return (ctx.currentTime - tr.startedAt - offsetS) / beatS;
   },
+  /** La canción que suena (o sonaría) en la villa: su id del registro. */
+  get villaSong() { return VILLA.playlist[villaIndex % Math.max(1, VILLA.playlist.length)] || null; },
   radioStop() { if (radioV && ctx) radioV.stop(); },
   /** What the mix is doing right now — for a probe or the console, never logic. */
   get mix() {

@@ -134,7 +134,7 @@ export function activeNativity(now = seasonNow()) {
 // medio del piso con el ancho del asset (`c2d/seasons.js → christmasTree`: r = widthM / 2), así que el carro
 // y el caminante chocan contra ESE disco; antes pasaban por adentro de lo verde. Los arcos y los túneles de
 // luz se cruzan por debajo y no están aquí. Como los juegos de la feria, no se estampa: el ráster no lo sabe.
-const SOLID_RADIUS_M = { "villa-bell": () => 0.52, "lantern-workshop": () => 0.8, "gift-display": () => 1.45, carousel: i => i.widthM / 2, "christmas-mail": () => 0.49, "christmas-tree": (item) => item.widthM / 2 };
+const SOLID_RADIUS_M = { "villa-strand": () => 0.08, "villa-lamp": () => 0.14, "villa-bell": () => 0.52, "lantern-workshop": () => 0.8, "gift-display": () => 1.45, carousel: i => i.widthM / 2, "christmas-mail": () => 0.49, "christmas-tree": (item) => item.widthM / 2 };
 
 /** Discos sólidos de las temporadas activas cerca de (x, y): `{ x, y, r }` en px de mundo. */
 export function seasonSolids(x, y, padPx = 0) {

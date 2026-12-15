@@ -47,6 +47,7 @@
     "smoke:tunnelveil": "node tools/smoke-tunnel-veil.mjs",
     "audio:render": "node tools/render-audio.mjs",
     "audio:stations": "node tools/render-stations.mjs",
+    "audio:carol": "node tools/render-carol.mjs",
     "shot:kiosks": "node tools/shot-kiosks.mjs",
     "shot:rails": "node tools/shot-rails.mjs",
     "shot:roofs": "node tools/shot-roofs.mjs",

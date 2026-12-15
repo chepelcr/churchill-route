@@ -8,7 +8,17 @@ export const designs = [
   { name: "gulf", color: "#16cabc", trim: "#fff1b7", shape: "hex", motif: "wave" },
   { name: "gold", color: "#ffbc32", trim: "#95233d", shape: "round", motif: "star" },
 ];
-export const duration = 12;
+export const duration = 19;
+export const treeStart = 14.8;
+export const gateStart = 3.1, gateEnd = 12.9;
+export const bellRadius = 3.35;
+
+export function wreathPoint(radius, crown, t) {
+  // Doce vueltas alrededor del follaje. El cable sigue el contorno, no la pared del tanque.
+  const a = 2 * Math.PI * t, wrap = 12 * a;
+  const r = radius + 0.64 * Math.cos(wrap);
+  return [r * Math.cos(a), r * Math.sin(a), crown + 0.09 + 0.66 * Math.sin(wrap)];
+}
 export function colorOf(holiday, choice) {
   return holiday?.lanterns?.find(l => l.ready && l.id === holiday.active) || designs[choice] || designs[1];
 }
@@ -20,9 +30,24 @@ export function addGardens(fixtures, site, toWorld) {
   // Primero la esquina noroeste, luego la diagonal y los cruces. El último par mira al árbol.
   const v = p => (p.y - site.oy) * Math.cos(site.ang) - (p.x - site.ox) * Math.sin(site.ang);
   gates.sort((a, b) => v(a) - v(b));
-  gates.forEach((p, i) => { p.waveStart = 1.1 + 7 * i / gates.length; });
+  gates.forEach((p, i) => {
+    p.waveStart = gateStart + (gateEnd - gateStart) * i / gates.length;
+    // Volar hacia el parque también en las bocas que dan a la calle.
+    const dot = (p.x-site.ox)*Math.sin(p.angle) - (p.y-site.oy)*Math.cos(p.angle);
+    p.reverse = dot < 0;
+  });
   wreath.waveStart = 0;
-  for (const p of fixtures) if (p.kind === "christmas-tree") p.waveStart = 8.35;
+  for (const p of fixtures) if (p.kind === "christmas-tree") p.waveStart = treeStart;
+  const prop = (kind, u, v, extra = {}) => {
+    const [x, y] = toWorld(u,v);
+    fixtures.push({ kind, id: kind + "-" + u + "-" + v, season: wreath.season, x, y, angle: site.ang,
+      widthM: 0.68, heightM: 4.3, ...extra });
+  };
+  for (const side of [-1, 1]) {
+    for (const v of [-68, -54, -40, -18, 14, 25, 40, 54]) prop("villa-lamp", side * 6.8, v);
+    for (let i = 0; i <= 6; i++) prop("villa-strand", side * (5.2 + 0.13 * i), 12 + 5 * i,
+      { dx: side * 0.13, last: i === 6, waveStart: 12.6 + i * 0.34 });
+  }
   for (const [scene, u, v] of [...gardens, ["bell", 1.8, 9.4]]) {
     const [x, y] = toWorld(u, v);
     fixtures.push({ id: "villa-" + scene, kind: scene === "bell" ? "villa-bell" : "villa-garden",
@@ -33,7 +58,7 @@ export function addGardens(fixtures, site, toWorld) {
 // Retardo por foco. El destello acaba en la copa y la intensidad vuelve a la normalidad.
 export function lightBand(t, start, position) {
   if (t < 0 || t >= duration || start == null) return 0;
-  const tree = start >= 8;
-  const age = t - start - (tree ? 2.15 : 0.68) * position;
+  const travel = start === treeStart ? 2.55 : start === 0 ? 1.92 : 0.89;
+  const age = t - start - travel * position;
   return Math.min(1, Math.max(0, age * 6), Math.max(0, (duration - t) * 2.2));
 }

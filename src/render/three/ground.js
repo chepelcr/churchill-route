@@ -77,6 +77,8 @@ const flatRoad = (road) => road.bridge || road.cls === "bridge" || road.barro ||
 
 // lo que se levanta no se pinta en el suelo: lo pone el recolector
 const DISCARD = {
+  // el suelo: lo que pasa (el jugador, su carga, la clienta) no se pinta, y lo plano que se mueve (`decal`) tampoco
+  ground: true,
   rig: (x, y, rot, rigPpm) => nullRig(x, y, rot, rigPpm),
   body() {}, person() {}, tree() {}, lamp() {}, mark() {},
   // la gente de Tsuru también la pone el recolector: "ya está", así nadie cae a su dibujo plano en el suelo

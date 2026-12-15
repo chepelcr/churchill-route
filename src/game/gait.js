@@ -21,8 +21,10 @@ const G = AVATARS.gait;
  */
 export const FREE_K = G.scale.walkTopM / G.scale.humanM;
 const STEPS = [G.walk, G.jog, G.run];
-const KEYS = ["duty", "liftK", "bobK", "leanDeg", "armSwingDeg", "elbowDeg", "twistDeg"];
+const KEYS = ["duty", "liftK", "bobK", "leanDeg", "armSwingDeg", "elbowDeg", "twistDeg", "swingReachK", "liftEarly"];
 const RAD = Math.PI / 180;
+// lo que un tramo de la tabla puede no decir: el pie en el aire llega hasta donde apoya y sube parejo
+const DEFAULTS = { swingReachK: 1, liftEarly: 1 };
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const mix = (a, b, t) => a + (b - a) * t;
@@ -36,7 +38,7 @@ export function gaitParams(speed, out = {}) {
   out.stride = mix(S.stride[0], S.stride[1], t);
   // los demás parámetros se funden hacia el tramo siguiente en el último quinto del tramo
   const N = STEPS[Math.min(k + 1, STEPS.length - 1)], blend = k < STEPS.length - 1 ? smooth(clamp((t - 0.8) / 0.2, 0, 1)) : 0;
-  for (const key of KEYS) out[key] = mix(S[key], N[key], blend);
+  for (const key of KEYS) out[key] = mix(S[key] ?? DEFAULTS[key], N[key] ?? DEFAULTS[key], blend);
   return out;
 }
 
@@ -148,9 +150,13 @@ function legsAndArms(st, rig, out, a, b, L) {
     let x, lift;
     if (f < P.duty) { x = sweep * (1 - 2 * (f / P.duty)); lift = 0; }
     else {
+      // EN EL AIRE, EL PIE NO VUELVE POR DEBAJO DE LA CADERA. Al correr primero patea hacia atrás (talón a la
+      // cola: el alto llega temprano, `liftEarly`) y después la pierna se estira adelante, más lejos de lo que
+      // apoya (`swingReachK`). Con el pie subiendo justo bajo la cadera, y los dos en el aire a la vez, la
+      // persona corría con las dos rodillas al frente: en cuclillas
       const s = (f - P.duty) / (1 - P.duty);
-      x = sweep * (-1 + 2 * smooth(s));
-      lift = P.liftK * L * Math.sin(Math.PI * s) * moving;
+      x = sweep * (-1 + 2 * smooth(s)) - (P.swingReachK - 1) * sweep * Math.sin(TAU * s);
+      lift = P.liftK * L * Math.sin(Math.PI * s ** P.liftEarly) * moving;
     }
     feet.push(x);
     // IK de dos huesos en el plano de la marcha (X adelante, Y arriba), desde la cadera

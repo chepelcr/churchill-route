@@ -7,6 +7,7 @@ import { normalizeAvatar, statureOf } from "../../avatar/index.js";
 import { nativityProfile } from "../../avatar/costumes.js";
 import { modelFor } from "../../avatar/models.js";
 import { paintAvatarSprite } from "./avatar2d.js";
+import { manger } from "./manger.js";
 import { sink3d } from "../sink3d.js";
 import { PX_PER_M } from "../../domain/units.js";
 
@@ -28,9 +29,16 @@ function plank(R, left, right, back, front, z0, z1, top, side = WOOD) {
   R.box((left + right) / 2, (back + front) / 2, z0, z1, right - left, front - back, { top, side });
 }
 
-function rail(R, from, to, item, count, heightAt = null) {
+// La nariz iluminada se orienta hacia el extremo de menor altura.
+export function litStep(R, left, right, back, front, base, top, wood) {
+  plank(R, left, right, Math.min(back,front), Math.max(back,front), base, top, wood);
+  const edge = front + 0.02 * Math.sign(back-front);
+  R.glowLine([[left + 0.16, edge, top], [right - 0.16, edge, top]], 0.045, LIGHT);
+}
+
+export function rail(R, from, to, item, count, heightAt = null) {
   const at = (t, lift = 0) => {
-    const v = along(from[1], to[1], t), z = heightAt ? heightAt(v) : along(from[2], to[2], t);
+    const v = along(from[1], to[1], t), z = heightAt ? heightAt(v, t) : along(from[2], to[2], t);
     return [along(from[0], to[0], t), v, z + lift];
   };
   const segments = heightAt ? count * 2 : 1;
@@ -114,8 +122,7 @@ function walkways(R, item) {
     const back = along(stair.back, stair.front, i / stair.count);
     const front = along(stair.back, stair.front, (i + 1) / stair.count);
     R.at(top, () => {
-      plank(R, stair.left, stair.right, back, front, 0, top, item.foliage[2]);
-      R.glowLine([[stair.left + 0.16, front - 0.02, top], [stair.right - 0.16, front - 0.02, top]], 0.045, LIGHT);
+      litStep(R, stair.left, stair.right, back, front, 0, top, item.foliage[2]);
     });
   }
   R.at(upper.height + 0.88, () => {
@@ -166,6 +173,13 @@ function stable(R, item) {
         R.poly(cone, MATERIALS.seasons.villa.cone);
         R.line([...cone, cone[0]], 0.034, GOLD);
       }
+    }
+    // Cortina de luces y estrellas del adelanto, delante de la pared trasera.
+    for (let j = -11; j <= 11; j++) {
+      const x = j * 0.34, low = 5.1 + 0.49 * Math.cos(j * 1.77), y = back + 0.5;
+      R.line([[x,y,eave-0.1],[x,y,low]],0.027,INK.crib);
+      for (let i = 0; i < 3; i++) R.glow([x,y,low+0.38*i],0.064,CREAM);
+      if (j % 3 === 0) star(R,x,y,low-0.18,0.192);
     }
     const lights = 35, rafterBulb = 0.099;
     const rafterFront = lip + rafterWidth / 2 + rafterBulb;
@@ -278,6 +292,11 @@ function human(R, f, z0, item) {
 
 /** EN 3D: cada figura, su avatar en su lugar del pesebre, parada en la tarima (medida desde el centro del conjunto). */
 export function placeNativityPeople(item, SK) {
+  if (item.infant) {
+    const crib = NATIVITY.figures.find(f => f.role === "nino");
+    SK?.illuminateCrib?.(item, crib, NATIVITY.upper.height);
+  }
+
   if (!SK?.avatar) return;
   const c = Math.cos(item.angle), s = Math.sin(item.angle), ppm = PX_PER_M;
   for (const f of NATIVITY.figures) {
@@ -386,29 +405,6 @@ function animal(R, f, z0) {
   }
   if (a.wool) voxel(0, 6, 13, 4, 3, 2, light);
   if (a.tall) voxel(0, 4, 12, 2, 3, 3, a.hoof);
-}
-
-function manger(R, f, z, infant) {
-  const { u, v } = f;
-  R.at(z + 1.2, () => {
-    for (const side of [-1, 1]) {
-      const x = u + side * 0.66;
-      R.line([[x, v - 0.46, z + 0.08], [x, v + 0.48, z + 1]], 0.17, WOOD);
-      R.line([[x, v + 0.46, z + 0.08], [x, v - 0.48, z + 1]], 0.17, WOOD);
-    }
-    R.box(u, v, z + 0.69, z + 1, 1.95, 1.04, INK.crib);
-    R.box(u, v, z + 1, z + 1.11, 1.78, 0.92, INK.hay);
-    for (let i = 0; i < 10; i++) {
-      const x = u - 0.8 + i * 0.17;
-      R.line([[x, v - 0.38, z + 1.04], [x + 0.18, v + 0.39, z + 1.13]], 0.041, i % 2 ? INK.straw : GOLD);
-    }
-    if (!infant) return;
-    const at = figureSpace(f, z + 0.2);
-    ellipsoid(R, at, [-0.084, 0, 0.649], [0.267, 0.154, 0.138], [CREAM, infant.swaddle], 10, 4);
-    R.ball([u + 0.38, v + 0.04, z + 1.335], 0.23, infant.skin);
-    const halo = R.circle([u + 0.44, v - 0.14, z + 1.45], [1, 0, 0], [0, 0, 1], 0.31);
-    R.glowLine([...halo, halo[0]], 0.042, infant.halo);
-  });
 }
 
 export function nativity(R, item) {

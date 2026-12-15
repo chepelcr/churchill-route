@@ -1,10 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { readdirSync, readFileSync } from "node:fs";
-import { findVillaRecording } from "./src/audio/villaRadio.js";
+import { readFileSync } from "node:fs";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
-const villaRecording = findVillaRecording(readdirSync(new URL("./public/audio/", import.meta.url)));
 
 // La Ruta del Churchill — served at the domain root (CNAME churchill.jcampos.dev),
 // so base is "/". Output goes to dist/ for the GitHub Pages workflow.
@@ -20,7 +18,6 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify("v" + pkg.version),
     "import.meta.env.VILLA_PREVIEW": JSON.stringify(preview),
-    "import.meta.env.VILLA_RECORDING": JSON.stringify(villaRecording),
   },
   plugins: [react()],
   build: {

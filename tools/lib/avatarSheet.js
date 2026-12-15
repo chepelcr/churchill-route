@@ -156,3 +156,50 @@ export function buildPeopleSheet(perRow = 8) {
     g.drawImage(renderer.domElement, px, py);
   }
 }
+
+/**
+ * EL PASO, FASE POR FASE: una persona de costado puro en ocho momentos de su ciclo, una fila por velocidad
+ * (caminar, trotar, correr). Es lo único que deja juzgar una POSE: en la hoja grande el que corre es un recuadro
+ * a tres cuartos en una sola fase, y un cuclillas a media zancada no se ve.
+ */
+export function buildGaitSheet(profile = DEFAULT_AVATAR, speeds = [[1.4, "camina"], [3.2, "trota"], [4.6, "corre"]], phases = 8) {
+  const C = 170, W = C * phases, H = (C + 18) * speeds.length;
+  const out = document.createElement("canvas");
+  out.width = W; out.height = H;
+  const g = out.getContext("2d");
+  g.fillStyle = "#e9e4d8"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#3a3128"; g.font = "12px monospace"; g.textBaseline = "middle";
+  const renderer = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(C, C);
+  const scene = new Scene();
+  scene.add(new AmbientLight(new Color("#ffffff"), 1.2));
+  const sun = new DirectionalLight(new Color("#ffffff"), 2.2);
+  sun.position.set(3, 6, 4);
+  scene.add(sun);
+  const stage = new Group();
+  scene.add(stage);
+  const layer = createAvatarLayer(stage);
+  const camera = new OrthographicCamera(-1.35, 1.35, 1.35, -1.35, 0.1, 50);
+  modelNow(profile);
+  speeds.forEach(([speed, label], r) => {
+    const y0 = r * (C + 18);
+    g.fillStyle = "#3a3128";
+    g.fillText(`${label} ${speed} m/s`, 6, y0 + 9);
+    const gait = newGait();
+    for (let i = 0; i < 240; i++) advanceGait(gait, speed / 60, 1 / 60, 0.48);
+    for (let k = 0; k < phases; k++) {
+      gait.phase = k / phases;
+      layer.begin();
+      layer.draw(`paso${r}`, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait });
+      layer.end();
+      camera.position.set(0, 1.15, -6);
+      camera.lookAt(0, 1.15, 0);
+      renderer.render(scene, camera);
+      g.drawImage(renderer.domElement, k * C, y0 + 18);
+      g.fillText(`${(k / phases).toFixed(3)}`, k * C + 6, y0 + 30);
+    }
+  });
+  renderer.dispose();
+  return out.toDataURL("image/png");
+}

@@ -225,8 +225,9 @@ export function update(dt) {
   state.villaClock = (state.villaClock || 0) + dt;
   const listener = state.parkWalk?.actor;
   const level = listener ? musicLevel(listener) : 0;
-  const clock = sfx.villaRadio(level);
-  advanceParade(dt, clock ?? state.villaClock);
+  // la villa dice en qué TIEMPO va su canción (`sfx.villaRadio`); callada, el desfile marcha a su propio reloj
+  const beat = sfx.villaRadio(level);
+  advanceParade(dt, beat);
   readInput(); pollGamepad();
   if (state.parkWalk) {
     const actor = updateParkWalk(dt);

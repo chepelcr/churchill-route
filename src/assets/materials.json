@@ -2496,6 +2496,11 @@
       "gilt": "#f2cf87",
       "nostril": "#332727",
       "crib": "#a17647",
+      "manger": {
+        "bark": "#74452c", "grain": "#ba8050", "sheaves": ["#97602d", "#c18836", "#e6ac47", "#f7d077"],
+        "curls": ["#7c4429", "#ac6830", "#d89745"], "cheek": "#e88160", "lip": "#a54a3b",
+        "iris": "#263039", "fold": "#b26b18", "sash": "#edb740"
+      },
       "hay": "#cfa762",
       "straw": "#eac982",
       "shingles": ["#866249", "#ab815b", "#94714e"],

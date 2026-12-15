@@ -3,7 +3,10 @@ import { lookFor } from "../../avatar/people.js";
 import { DEFAULT_AVATAR } from "../../avatar/index.js";
 import { state } from "../../game/state.js";
 import { passengerGate, guestAt } from "../../game/villaGuests.js";
-import { parade, paths, ridePhase, deckHeight } from "../../game/villa.js";
+import { steps, rampEdge, stairEnd } from "../../domain/villaAccess.js";
+import { activeNativity } from "../../content/seasons.js";
+import { rail, litStep } from "./nativity.js";
+import { parade, paths, accessRails, ridePhase, deckHeight } from "../../game/villa.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { sink3d } from "../sink3d.js";
 import { makeRig } from "./rig3d.js";
@@ -18,13 +21,33 @@ const gold = V.gold, cream = V.cream, red = V.red, pine = V.pine;
 const ease = t => (t = Math.min(1, Math.max(0, t)), t * t * (3 - 2 * t));
 
 function deck(R, item) {
+  handrails(R, item);
   R.at(0.07, () => {
-    for (const [x, a, b, width] of paths(item)) {
+    for (const [x, a, b, width, axis] of paths(item)) {
+      if (a < 0 && axis !== "u") {
+        const end = stairEnd(item.widthM / 2), rise = (end - a) / steps;
+        const half = width / 2, bottom = deckHeight(item,x,a,b,a,axis,-half);
+        const ramp = v => deckHeight(item,x,a,b,v,axis,-half);
+        const top = ramp(end);
+        const wood = activeNativity()?.foliage[2] || MATERIALS.seasons.nativity.shingles[1];
+        R.poly([[-half,a,bottom],[rampEdge,a,bottom],[rampEdge,end,top],[-half,end,top]], V.planks);
+        R.poly([[-half,a,bottom],[-half,end,bottom],[-half,end,top]],V.wood);
+        for (let i = 0; i < steps; i++) {
+          const v = a + rise * i, z = deckHeight(item,x,a,b,v + rise/2);
+          litStep(R, rampEdge, half, v + rise, v, bottom - 0.04, z, wood);
+          R.line([[-half,v,ramp(v)],[rampEdge,v,ramp(v)]],0.02,V.joint);
+        }
+        R.box(0,(end+b)/2,top-0.13,top,width,b-end,V.planks);
+        continue;
+      }
       const n = Math.ceil((b - a) / 0.36);
+      // un tramo a lo largo de u (el codo de la salida) es el mismo con los ejes cambiados
+      const crosswise = axis === "u";
       const rows = Array.from({ length: n + 1 }, (_, j) => {
         const v = a + (b - a) * j / n;
-        const z = deckHeight(item, x, a, b, v);
-        return [-1, 1].map(side => [x + side * width / 2, v, z]);
+        const z = deckHeight(item, x, a, b, v, axis);
+        const half = width / 2;
+        return crosswise ? [[v, x + half, z], [v, x - half, z]] : [[x - half, v, z], [x + half, v, z]];
       });
       for (let i = 0; i < n; i++) {
         const [l, r] = rows[i], [u, v] = rows[i + 1];
@@ -35,6 +58,20 @@ function deck(R, item) {
           if (i % 4 === 1) R.glow(p, 0.06, cream);
         }
       }
+    }
+  });
+}
+
+function handrails(R, item) {
+  const palette = { trim: item.trim, foliage: [V.wood, V.pine], lights: item.lights };
+  R.at(1.85, () => {
+    for (const { from, to, path: [x,a,b,,axis] } of accessRails(item)) {
+      const height = (v,t) => {
+        const u = from[0] + t * (to[0] - from[0]);
+        return deckHeight(item,x,a,b,axis === "u" ? u : v,axis, a < 0 ? -1 : x);
+      };
+      const n = Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1]) / 1.32);
+      rail(R, from, to, palette, n, height);
     }
   });
 }

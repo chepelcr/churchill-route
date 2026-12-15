@@ -308,8 +308,10 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  // El vehículo estacionado y el peatón conservan sus posiciones independientes.
-  if (!state.attract) {
+  // El vehículo estacionado y el peatón conservan sus posiciones independientes. NADA de esto va en el SUELO DE
+  // CERCA (`three/ground.js`, sumidero con `ground`): su textura se pinta una vez por trozo y lo que pasa por ahí
+  // —el aro de la clienta, la carga, los faros— quedaba horneado donde estaba ese cuadro
+  if (!state.attract && !sink3d()?.ground) {
     if (state.parkWalk) drawParkWalk(state.parkWalk, state.p, state.veh);
     else {
       drawTargetCustomer(t);

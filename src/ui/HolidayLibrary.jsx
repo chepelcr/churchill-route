@@ -12,7 +12,7 @@ function designOf(kit) {
   return { shape, color, trim, motif, name, power, pulse, glow };
 }
 
-function Kit({ kit }) {
+function Kit({ kit, onEquip }) {
   const t = useT();
   const [design, set] = useState(() => designOf(kit.draft || kit));
   const [history, remember] = useState([]);
@@ -30,6 +30,7 @@ function Kit({ kit }) {
     if (!economy.saveLantern({ ...design, id: kit.id }, equip)) return;
     remember([]);
     confirm(true);
+    if (equip) onEquip?.();
   };
   const status = kit.draft ? "draft" : equipped ? "active" : !kit.ready ? "pending" : saved ? "savedKit" : null;
   return <section className="villa-kit">
@@ -100,7 +101,7 @@ function Photo({ photo, onRemove }) {
   </figure>;
 }
 
-export default function HolidayLibrary({ onClose, workshop = false }) {
+export default function HolidayLibrary({ onClose, workshop = false, onEquip }) {
   const t = useT();
   const [, refresh] = useState(0);
   const [photos, setPhotos] = useState([]);
@@ -127,7 +128,7 @@ export default function HolidayLibrary({ onClose, workshop = false }) {
         <p>{t("holiday.hands")}</p>
         {workshop && <button className="btn gold" disabled={!economy.canAfford(products.lantern)}
           onClick={() => economy.buyHoliday("lantern")}>{t("holiday.buyKit", { n: products.lantern })}</button>}
-        {lanterns.map(kit => <Kit key={kit.id} kit={kit} />)}
+        {lanterns.map(kit => <Kit key={kit.id} kit={kit} onEquip={workshop ? onEquip : undefined} />)}
       </> : <>
         {failed && <p role="alert">{t("holiday.failed")}</p>}
         {!photos.length && !failed && <p>{t("holiday.empty")}</p>}

@@ -250,6 +250,11 @@ try {
     check(economy.saveLantern(draft) && economy.saveLantern({ ...designs[2], id: 2 }, false), "save kit");
     const saved = loadProgress().holiday;
     check(saved.active === 1 && !saved.lanterns[0].draft && saved.lanterns[0].pulse && saved.lanterns[1].ready, "kit state");
+    Object.assign(walk.actor, offset(workshop,0,1.74));
+    visit(walk,"lantern");
+    check(walk.visit?.gift, "no handoff");
+    for (let i=0;i<40;i++) updateVisit(walk,.1);
+    check(!walk.visit && economy.holiday.active === 1 && !walk.postcard, "handoff changed kit");
     Object.assign(walk.actor, offset(mail,0,1.24));
     visit(walk, wishes[0]);
     for (let i = 0; i < 40; i++) updateVisit(walk,0.1);

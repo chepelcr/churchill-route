@@ -127,7 +127,7 @@ export default function ParkWalkControls() {
           openPhoto(walk);
         }}>{t("holiday.camera")}</button>}
       </div>}
-      {walk.library && <HolidayLibrary workshop onClose={() => { walk.library = false; }} />}
+      {walk.library && <HolidayLibrary workshop onEquip={() => { walk.library = false; visit(walk, "lantern"); }} onClose={() => { walk.library = false; }} />}
       {controls && <div className="park-stick" role="group" aria-label={t("park.joystick")}
         onPointerDown={(e) => {
           if (joystick.current != null) return;
@@ -182,7 +182,7 @@ export default function ParkWalkControls() {
         </div>
       </>}
       {trip?.pending && <span role="status">{t("villa.wait")}</span>}
-      {trip && !trip.ride && <div className="villa-postcard" style={{ borderColor: walk.postcard.color }}>
+      {trip && !trip.ride && !trip.gift && <div className="villa-postcard" style={{ borderColor: walk.postcard.color }}>
         <b style={{ color: walk.postcard.color }}>{({ heart:"♥", wave:"≈", snow:"❄", star:"★" })[walk.postcard.motif]}</b>
         <strong>{t(trip.elapsed >= 2.55 ? "villa.sent" : trip.choice)}</strong>
         <small>{t("villa.postmark")}</small>

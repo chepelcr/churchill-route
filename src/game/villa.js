@@ -1,3 +1,4 @@
+import { postcardAt, handoffAt } from "../domain/villaDelivery.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { villa, offset } from "../content/seasons.js";
@@ -191,18 +192,19 @@ export function nearby(walk) {
 }
 export function visit(walk, choice) {
   const item = nearby(walk);
-  if (!item || state.paused || item.kind === "lantern-workshop" || walk.photo || walk.library) return;
+  if (!item || state.paused || walk.photo || walk.library) return;
+  const gift = item.kind === "lantern-workshop" && choice === "lantern" && !!economy.holiday.active;
   const ride = item.kind === "carousel";
   if (ride && state.player?.avatar?.wheelchair?.enabled && !isSleigh(choice)) return;
   if (ride && (!Number.isInteger(choice) || choice < 0 || choice >= mounts.length || occupied(choice) || !economy.spend(price))) return;
-  if (!ride && (item.kind !== "christmas-mail" || !wishes.includes(choice))) return;
-  if (!ride) {
+  if (!ride && !gift && (item.kind !== "christmas-mail" || !wishes.includes(choice))) return;
+  if (!ride && !gift) {
     const { color, motif } = colorOf(economy.holiday, walk.palette);
     walk.postcard = { color, motif, choice };
   }
   const initial = ridePhase(item);
   const slot = ride ? choice : null, pending = ride && changingSeats();
-  walk.visit = { id: item.id, initial, choice, slot, pending, elapsed: 0, start: { ...walk.actor }, ride };
+  walk.visit = { id: item.id, initial, choice, slot, pending, gift, elapsed: 0, start: { ...walk.actor }, ride };
   walk.vx = walk.vy = 0;
 }
 export function ridePhase(item) {
@@ -300,17 +302,15 @@ export function updateVisit(walk, dt) {
     animateRide(walk, item, trip);
     return true;
   }
-  const target = offset(item, -0.32, 1.05), end = trip.start;
+  const target = trip.gift ? offset(item,.59,1.35) : offset(item, -0.32, 1.05), end = trip.start;
   const angle = item.angle - Math.PI / 2, duration = 3.6;
   const blend = ease(t / 0.5), leave = ease((t - duration + 0.5) / 0.5);
   for (const axis of ["x", "y"]) actor[axis] = (trip.start[axis] + (target[axis] - trip.start[axis]) * blend) * (1 - leave) + end[axis] * leave;
-  if (t > 0.45 && t < 2.9) {
-    const progress = ease((t - 0.55) / 1.05);
-    const forward = 0.2 + progress * 0.24 + ease((t - 1.6) / 0.78) * 0.24 - ease((t - 2.15) / 0.65) * 0.52;
-    trip.reach = { R: [forward, 1.39, 0.46] };
-  } else trip.reach = null;
+  if (trip.gift) trip.reach = { L: handoffAt(t).hand };
+  else trip.reach = t > .4 && t < 2.91 ? { R: postcardAt(t).reach } : null;
   actor.ang = angle;
-  walk.footHeightM = (terrain(item) - terrain(actor) + 0.055) * blend * (1 - leave);
+  const floor = terrain(actor);
+  walk.footHeightM = (boardwalkFloor(actor.x,actor.y) ?? floor) - floor;
   trip.outward = item.angle + Math.PI / 2;
   if (t >= duration) {
     delete walk.visit;

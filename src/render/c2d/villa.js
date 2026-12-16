@@ -1,3 +1,4 @@
+import { postcardAt, handoffAt } from "../../domain/villaDelivery.js";
 import { band, dressForVilla, handItems } from "../../avatar/holiday.js";
 import { lookFor } from "../../avatar/people.js";
 import { DEFAULT_AVATAR } from "../../avatar/index.js";
@@ -19,7 +20,6 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
 const V = MATERIALS.seasons.villa;
 const gold = V.gold, cream = V.cream, red = V.red, pine = V.pine;
-const ease = t => (t = Math.min(1, Math.max(0, t)), t * t * (3 - 2 * t));
 
 // Una tabla curva por cada franja del muelle hasta el anillo de embarque.
 function dock(R,radius,left,right,outer,sign) {
@@ -124,7 +124,18 @@ function host(R, item, role, u, v) {
   const artisan = role === "artisan";
   const facing = near ? Math.atan2(player.y - y, player.x - x) : item.angle + (artisan ? 1 : -1) * Math.PI / 2;
   const person = { x, y, facing, ph, heightM: 2.24, arms: near ? "wave" : null };
-  if (artisan && near) {
+  const trip = state.parkWalk?.visit;
+  if (artisan && trip?.gift && trip.id === item.id) {
+    const { artisan: hand, v: depth, h, ignite, flash } = handoffAt(trip.elapsed);
+    person.facing = item.angle + Math.PI/2;
+    person.arms = null;
+    person.reach = { R: hand };
+    const light = handItems(state.progress?.holiday).light;
+    if (light && trip.elapsed < 3.1) R.at(h, () => {
+      lantern(R, {...light, power:(light.power ?? 1)*ignite}, .04, depth, h);
+      if (flash > 0) R.glow([.04, depth+.21, h-.4], .19*flash, light.glow || cream);
+    });
+  } else if (artisan && near && !handItems(state.progress?.holiday).light) {
     const h = 1.66 + 0.17 * Math.sin(ph * 2);
     const a = facing - item.angle;
     person.reach = { R: [0.49, h, 0.32] };
@@ -151,8 +162,7 @@ export function mailbox(R, item) {
   const guest = guestAt(item);
   const t = trip?.id === item.id ? trip.elapsed : guest ? 4 - guest.wait : 0;
   const seal = state.parkWalk?.postcard?.color || gold;
-  const insert = ease((t - 1.6) / 0.78), approach = ease((t - 0.55) / 1.05);
-  const tilt = 1.4 * (ease((t - 1.55) / 0.38) - ease((t - 2.32) / 0.42));
+  const card = postcardAt(t), tilt = card.flap;
   R.at(1.6, () => {
     R.box(0, 0, 0, 0.18, 1, 0.81, pine);
     R.box(0, 0, 0.18, 1.26, 0.88, 0.65, red);
@@ -163,19 +173,34 @@ export function mailbox(R, item) {
     R.box(0, 0, 1.76, 1.91, 1.05, 0.8, pine);
     R.poly(R.circle([0, 0.329, 0.85], [1, 0, 0], [0, 0, 1], 0.195, 16), seal);
     R.line([[-0.15, 0.36, 0.85], [0, 0.36, 0.73], [0.15, 0.36, 0.85]], 0.028, cream);
-    if (t > 2.42 && t < 3.6) R.glow([0, 0.36, 0.86], 0.15 * Math.sin((t - 2.42) * Math.PI / 1.18), cream);
+    if (card.received > 0) R.glow([0, .37, .86], .26*card.received, cream);
     const z = 1.53 - 0.24 * Math.cos(tilt), v = 0.332 - 0.24 * Math.sin(tilt);
     R.poly([[-0.34, 0.332, 1.53], [0.34, 0.332, 1.53], [0.34, v, z], [-0.34, v, z]], gold);
-    if (t > 0.5 && t < 2.38) {
-      const len = 0.31 * (1 - insert), y = 0.334 + 0.26 * (1 - approach);
-      R.box(0, y + len / 2, 1.357, 1.375, 0.48, len, cream);
-      if (len > 0.12) {
-        R.box(-0.15, y + len - 0.06, 1.375, 1.388, 0.09, 0.07, seal);
-        R.line([[0.08, y + 0.035, 1.38], [0.08, y + len - 0.04, 1.38]], 0.046, red);
-        R.dot([0.08, y + 0.05, 1.39], 0.047, gold);
-      }
-    }
+    if (t > .4 && card.v > .333) drawPostcard(R, card, seal);
   });
+}
+
+// La orilla del papel y las tintas desaparecen juntas al cruzar la ranura.
+function drawPostcard(R, {v,h,tilt}, seal) {
+  const c = Math.cos(tilt), s = Math.sin(tilt), limit = (v-.333)/c;
+  const p = (x,y,d=0) => [x, v-y*c+d*s, h+y*s+d*c];
+  const rect = (x,y,w,b,color,d) => {
+    if (y >= limit) return;
+    const top = Math.min(y+b,limit);
+    R.poly([p(x,y,d),p(x+w,y,d),p(x+w,top,d),p(x,top,d)], color);
+  };
+  rect(-.25,0,.5,.31,cream,0);
+  rect(-.23,.027,.214,.256,V.teal,.003);
+  rect(-.23,.027,.214,.065,pine,.004);
+  for (let i=0;i<4;i++) rect(-.163,.09+.035*i,.064,.035,i%2 ? cream : red,.006);
+  rect(-.173,.23,.084,.024,gold,.008);
+  rect(.131,.178,.093,.11,seal,.004);
+  rect(.168,.192,.018,.082,cream,.006);
+  rect(.145,.224,.065,.018,cream,.006);
+  for (const y of [.054,.098,.142]) {
+    if (limit < y+.007) continue;
+    R.line(Array.from({length:12},(_,i)=>p(.017+.018*i,y+.005*Math.sin(i*1.4),.005)),.01,red);
+  }
 }
 
 const profile = dressForVilla(DEFAULT_AVATAR, band, true);
@@ -233,7 +258,7 @@ export function walkEquipment(walk) {
       for (let i = 0; i < 8; i++) rig.line([hook(i), hook(i + 1)], 0.075, i % 2 ? cream : red);
     });
   }
-  if (light && !gear.drum) {
+  if (light && !gear.drum && !(walk.visit?.gift && walk.visit.elapsed < 3.1)) {
     const x = 0.33 + 0.09 * Math.sin(walk.gaitState.phase * Math.PI * 2);
     reach ??= {};
     reach.L = [x, 1.15, -0.55];
@@ -330,7 +355,7 @@ export function workshop(R, item) {
   host(R, item, "artisan", 0, -0.92);
   const guest = guestAt(item);
   R.at(1.9, () => {
-    if (guest) {
+    if (guest && !state.parkWalk?.visit?.gift) {
       const lift = 0.16 * Math.sin(Math.PI * guest.wait / 4);
       lantern(R, { shape: "hex", color: V.teal, trim: gold, motif: "star" }, 0.53, 0.45, 1.7 + lift, 0.82);
     }

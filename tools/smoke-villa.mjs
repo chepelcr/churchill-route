@@ -48,6 +48,22 @@ try {
         check(W.surfaceAt(x, y) !== SURFACE.ACERA, "carousel exit reaches the sidewalk");
       }
     }
+    // La línea central no detecta si el talud atraviesa las tablas junto a la baranda.
+    const {paths,deckHeight} = await import("/src/game/villa.js");
+    const {reliefAt} = await import("/src/render/centroRelief.js");
+    const ground = p => W.groundZAt(p.x,p.y) + reliefAt(p.x,p.y);
+    const base = ground(item);
+    for (const [center,a,b,width,axis] of paths(item).slice(1)) {
+      for (let i=0; i<=72; i++) {
+        const along = a + (b-a)*i/72;
+        const z = base + deckHeight(item,center,a,b,along,axis);
+        for (let j=0; j<=16; j++) {
+          const cross = center + width*(j/16-.5);
+          const pt = axis === "u" ? offset(item,along,cross) : offset(item,cross,along);
+          check(z-ground(pt)>.01,"césped en la salida del carrusel "+[center,i,j]);
+        }
+      }
+    }
     const stepOff = { x: landing.x + (landing.x - turnSouth.x) / 4, y: landing.y + (landing.y - turnSouth.y) / 4 };
     check([landing, stepOff].every(({ x, y }) => onPromenade(place, x, y) && parkFooting(x, y)), "exit does not connect to the park path");
     function local(p, ref) {

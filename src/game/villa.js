@@ -148,7 +148,13 @@ export function deckHeight(item, center, a, b, v, axis = "v", across = center) {
     const progress = axis === "u" ? first + Math.max(0, Math.min(acrossM,b-v))
       : center === exitLane ? Math.max(0,Math.min(first,v-top))
       : first + acrossM + Math.max(0,Math.min(last,v-a-exitWidth));
-    return platform + (finish-platform) * progress/(first+acrossM+last);
+    // La cara interior del segundo descanso todavía está sobre la loma.
+    // Bajar al adoquín solo después del giro, en los tres metros finales.
+    const turn = first + acrossM;
+    if (lanes.length === 1) return platform + (finish-platform) * progress / first;
+    const shelf = Math.max(finish, 0.12);
+    return progress <= turn ? platform + (shelf-platform) * progress / turn
+      : shelf + (finish-shelf) * (progress-turn) / last;
   }
   // Descanso en el mostrador y rampa de madera hasta el adoquín.
   const end = terrain(offset(item,center,b)) - terrain(item) + 0.012;

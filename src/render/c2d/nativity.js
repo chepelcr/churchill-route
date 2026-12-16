@@ -176,7 +176,7 @@ function stable(R, item) {
     }
     // Cortina de luces y estrellas del adelanto, delante de la pared trasera.
     for (let j = -11; j <= 11; j++) {
-      const x = j * 0.34, low = 5.1 + 0.49 * Math.cos(j * 1.77), y = back + 0.5;
+      const x = j * 0.34, low = 5.1 + 0.49 * Math.cos(j * 1.77), y = back + 0.35;
       R.line([[x,y,eave-0.1],[x,y,low]],0.027,INK.crib);
       for (let i = 0; i < 3; i++) R.glow([x,y,low+0.38*i],0.064,CREAM);
       if (j % 3 === 0) star(R,x,y,low-0.18,0.192);

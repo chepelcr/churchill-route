@@ -47,8 +47,11 @@ function deck(R, item) {
         for (let i = 0; i < steps; i++) {
           const v = a + rise * i, z = deckHeight(item,x,a,b,v + rise/2);
           litStep(R, rampEdge, half, v + rise, v, bottom - 0.04, z, wood);
-          R.line([[rampLeft,v,ramp(v)],[rampEdge,v,ramp(v)]],0.02,V.joint);
+          // Una tira continua en el acceso lateral, al ras de la rampa.
+          const h = ramp(v) + .023;
+          R.glowLine([[rampLeft+.075,v,h],[rampEdge-.025,v,h]],.045,V.light);
         }
+        R.glowLine([[rampLeft+.075,end,top+.023],[half-.075,end,top+.023]],.045,V.light);
         dock(R,item.widthM/2,rampLeft,half,end,-1);
         continue;
       }

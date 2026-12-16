@@ -207,7 +207,7 @@ try {
       stairLevels.add(boardwalkFloor(p.x,p.y).toFixed(4));
     }
     check(stairLevels.size === steps, "missing step");
-    for (const [ref,u,a,b] of [[item,-0.56,start-0.15,-6.43],[workshop,0,4.5,1.95],[mail,0,4.5,1.24]]) {
+    for (const [ref,u,a,b] of [[item,-1.93,start-0.15,-6.43],[workshop,0,4.5,1.95],[mail,0,4.5,1.24]]) {
       let last;
       for (let n=0; n<=120; n++) {
         const p = offset(ref,u,a+(b-a)*n/120);
@@ -219,7 +219,8 @@ try {
       }
       check(nearby(walk) === ref, ref.kind+" interaction");
     }
-    check(villa().fixtures.filter(p => p.kind === "villa-lamp").length === 16, "lamp count");
+    const lamps = () => window.seasons.seasonFixtures(place).filter(p=>p.kind==="villa-lamp");
+    check(lamps().length === 37, "lamp count");
     check(villa().fixtures.filter(p => p.kind === "villa-strand").length === 14, "strand count");
     for (let j = 0; j < 8; j++) {
       const a = Math.PI * j / 4;
@@ -289,6 +290,7 @@ try {
     walk.visit = { id: item.id, start: { ...walk.actor }, ride: true };
     walk.stride = walk.gait = 0;
     villa().end = 0;
+    check(lamps().length===37, "permanent lamps");
     check(!parkFooting(walk.actor.x,walk.actor.y), "path should have expired");
     updateParkWalk(0.016);
     check(!walk.visit && parkFooting(walk.actor.x,walk.actor.y), "guest trapped after season");

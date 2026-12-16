@@ -42,7 +42,7 @@ test("Ambas variantes generan geometría válida para Three", () => {
     } else carousel(rig, { rM: 4, t: 1.36, ph: 0 });
     rig.flush();
     if (holiday) {
-      assert.ok(Math.abs(tallest - 10.61) < 0.02);
+      assert.ok(Math.abs(tallest - 11.81) < 0.02);
       assert.ok(count > 10000 && count < 70000);
     } else {
       assert.ok(tallest > 5 && tallest < 7.35);

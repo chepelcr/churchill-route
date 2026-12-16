@@ -3,6 +3,9 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { addGardens } from "../domain/villaLights.js";
 import { rideHeight } from "../domain/carousel.js";
 
+import { makeParkLighting } from "../domain/parkLamps.js";
+const parkLights = makeParkLighting(W.CENTRO?.places.find(p=>p.id==="mora"), W.PX_PER_M);
+export const replacesParkLamp = parkLights.replaces;
 const config = import.meta.env.VITE_SEASONS_API_URL;
 const route = "/v1/seasons/active";
 const schemaVersion = 4;
@@ -113,8 +116,10 @@ function prepare(body) {
 }
 
 export function seasonFixtures(view, pad = 64) {
-  if (!packs.length) return [];
   const now = seasonNow(), out = [];
+  for (const p of parkLights.lamps) {
+    if (p.x>view.x0-pad && p.x<view.x1+pad && p.y>view.y0-pad && p.y<view.y1+pad) out.push(p);
+  }
   const scene = activeNativity(now);
   for (const pack of packs) {
     if (now < pack.start || now >= pack.end) continue;
@@ -139,8 +144,9 @@ const SOLID_RADIUS_M = { "villa-strand": () => 0.08, "villa-lamp": () => 0.14, "
 
 /** Discos sólidos de las temporadas activas cerca de (x, y): `{ x, y, r }` en px de mundo. */
 export function seasonSolids(x, y, padPx = 0) {
-  if (!packs.length) return [];
   const now = seasonNow(), out = [];
+  const r = W.PX_PER_M*0.18;
+  for (const p of parkLights.lamps) if ((x-p.x)**2+(y-p.y)**2 <= (r+padPx)**2) out.push({x:p.x,y:p.y,r});
   for (const pack of packs) {
     if (now < pack.start || now >= pack.end) continue;
     for (const item of pack.fixtures) {
@@ -171,7 +177,7 @@ function activeMarkerNear(field, x, y) {
 }
 
 export function publicLampOff({ x, y }) {
-  return activeMarkerNear("unlitLamps", x, y);
+  return replacesParkLamp({x,y}) || activeMarkerNear("unlitLamps", x, y);
 }
 
 export function seasonTreeHidden({ x, y }) {

@@ -1,6 +1,6 @@
 // Tallado por secciones en metros. El pabellón queda fijo, el plato gira y cada venado sube por su varilla.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { TURN, platform, mirrorCount, mirrorLayout } from "../../domain/carousel.js";
+import { TURN, platform, roofLift, rimRadius, mirrorCount, mirrorLayout } from "../../domain/carousel.js";
 
 const V = MATERIALS.seasons.villa;
 const { gold, gilt, glint, bronze, brass, merlot, lacquer, scarlet, lamp, amber } = V;
@@ -44,7 +44,7 @@ function garlands(R, r, h, n, size) {
 }
 
 function plinth(R, r) {
-  const m = r * 0.91, k = r * 0.845;
+  const m = r * 0.91, k = rimRadius(r);
   lathe(R, [[r - 0.05, 0], [r, 0.035, brass], [r, 0.23, lacquer], [r - 0.03, 0.26, gold],
     [m, 0.26, V.carmine], [m, 0.31, bronze], [m, 0.48, merlot], [m + 0.02, 0.51, gilt],
     [m, 0.56, lacquer], [k, 0.56, lacquer], [k, 0.78, V.drum], [k - 0.03, platform, gold],
@@ -67,7 +67,7 @@ export function mirrorPanels(R, r, glass) {
     const a = TURN * j / n, p = panel(a, c);
     const arch = (b, d) => [p(-b, low, d), ...sample(10, t => p(-b * Math.cos(t * Math.PI), spring + b * Math.sin(t * Math.PI), d)), p(b, low, d)];
     if (glass) { R.poly(arch(halfWidth, distance - c), V.mirror); continue; }
-    R.poly([p(-w, platform), p(w, platform), p(w, 4.99), p(-w, 4.99)], merlot);
+    R.poly([p(-w, platform), p(w, platform), p(w, 4.99+roofLift), p(-w, 4.99+roofLift)], merlot);
     R.poly(arch(w * 0.89, 0.012), bronze);
     R.poly(arch(w * 0.82, 0.024), glint);
     R.line([p(-w, 0.9), p(-w, 3.65)], 0.061, gold);
@@ -79,13 +79,16 @@ export function mirrorPanels(R, r, glass) {
       R.glowLine([p(i * w * 0.26, 3.98 + Math.abs(i) * 0.09, 0.07), p(i * w * 0.46, 4.8, 0.07)], 0.11, i ? V.light : lamp);
     }
     R.glow(p(0, 4.01, 0.09), 0.142, lamp);
+    R.poly([p(-w*.82,5.07,.02),p(w*.82,5.07,.02),p(w*.82,5.78,.02),p(-w*.82,5.78,.02)],bronze);
+    R.glowLine([p(-w*.72,5.4,.05),p(0,5.68,.06),p(w*.72,5.4,.05)],.09,amber);
+    R.glow(p(0,5.34,.08),.137,lamp);
     R.dot(p(-w, 3.74, 0.04), 0.082, gilt);
     for (const s of [-1, 1]) R.line([p(-w, 4.58, 0.048), p(-w + s * 0.102, 3.87, 0.048), p(-w, 3.81, 0.048)], 0.031, bronze);
   }
 }
 
 function lanternFrieze(R, r, a, step) {
-  const p = (x, z, d = 0) => polar(a + x * step, r + d, z);
+  const p = (x, z, d = 0) => polar(a + x * step, r + d, z+roofLift);
   const top = x => 5.83 + 0.38 * (1 + Math.cos(TURN * x)) / 2;
   const bottom = x => 4.88 - 0.19 * Math.cos(Math.PI * x) ** 2;
   for (let i = -5; i < 5; i++) {
@@ -124,12 +127,12 @@ function lanternFrieze(R, r, a, step) {
 function canopy(R, r, height, flat) {
   const step = TURN / 16, radius = r * 0.97;
   const surface = (a, t, d = 0) => polar(a, 0.24 + (radius - 0.24) * t,
-    5.87 + (height - 6.54) * (1 - t) ** 2.25 + d);
-  R.poly(ring(64, a => polar(a, radius, 4.95)), V.canopy);
+    5.87 + roofLift + (height - 6.54 - roofLift) * (1 - t) ** 2.25 + d);
+  R.poly(ring(64, a => polar(a, radius, 4.95+roofLift)), V.canopy);
   for (let i = 0; i < 16; i++) {
     const a = i * step;
-    R.line([polar(a, r * 0.25, 4.9), polar(a, radius, 4.9)], 0.087, bronze);
-    for (const d of [0.41, 0.6, 0.8]) R.glow(polar(a, r * d, 4.838), 0.077, lamp);
+    R.line([polar(a, r * 0.25, 4.9+roofLift), polar(a, radius, 4.9+roofLift)], 0.087, bronze);
+    for (const d of [0.41, 0.6, 0.8]) R.glow(polar(a, r * d, 4.838+roofLift), 0.077, lamp);
     if (!flat) lanternFrieze(R, radius, a, step);
     // El paño rojo sube detrás de cada copete. La cinta de pedrería cae en el valle.
     for (let k = 0; k < 8; k++) {
@@ -172,7 +175,7 @@ export function christmasFrame(R, item, flat) {
   R.at(2, () => {
     mirrorPanels(R, r, false);
     lathe(R, [[c, 0.76], [c, 0.91, merlot], [c, 0.99, gold], [c - 0.08, 1.01, glint]], 32);
-    lathe(R, [[c, 4.76], [c + 0.06, 4.85, gilt], [c + 0.18, 4.97, brass]], 32);
+    lathe(R, [[c, 4.76], [c + 0.06, 4.85, gilt], [c+0.06,4.8+roofLift,bronze], [c + 0.18, 4.97+roofLift, brass]], 32);
   });
   R.at(5, () => canopy(R, r, item.heightM));
 }

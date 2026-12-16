@@ -10,7 +10,7 @@ export const designs = [
 ];
 export const duration = 19;
 export const treeStart = 14.8;
-export const gateStart = 3.1, gateEnd = 12.9;
+export const gateStart = 4.7, gateEnd = 12.9;
 export const bellRadius = 3.35;
 
 export function wreathPoint(radius, crown, t) {
@@ -44,9 +44,8 @@ export function addGardens(fixtures, site, toWorld) {
       widthM: 0.68, heightM: 4.3, ...extra });
   };
   for (const side of [-1, 1]) {
-    for (const v of [-68, -54, -40, -18, 14, 25, 40, 54]) prop("villa-lamp", side * 6.8, v);
     for (let i = 0; i <= 6; i++) prop("villa-strand", side * (5.2 + 0.13 * i), 12 + 5 * i,
-      { dx: side * 0.13, last: i === 6, waveStart: 12.6 + i * 0.34 });
+      { heightM:5.45, dx: side * 0.13, last: i === 6, waveStart: 12.6 + i * 0.34 });
   }
   for (const [scene, u, v] of [...gardens, ["bell", 1.8, 9.4]]) {
     const [x, y] = toWorld(u, v);

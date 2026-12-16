@@ -4,7 +4,7 @@ import { lighting } from "../../game/villa.js";
 import { gardenScene, bell } from "./villaGardens.js";
 import { mailbox, pavilion, ride, workshop, gifts } from "./villa.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { seasonFixtures } from "../../content/seasons.js";
+import { seasonFixtures, villa } from "../../content/seasons.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { reliefAt } from "../centroRelief.js";
 import { WORLD2D as W } from "../../world2d/index.js";
@@ -204,6 +204,20 @@ function tankWreath(R, item) {
     const wire = rings(item.bulbs, t => wreathPoint(radius, crown, t));
     R.line([...wire, wire[0]], 0.042, M.villa.pine);
     bulbs(R, item, (_, i) => wire[i], 0.154);
+    // El hilo del depósito y las bajantes de las cuatro pilastras son
+    // independientes de la espiral que abraza la corona superior.
+    const show = lighting();
+    const color = (i,t) => show && lightBand(show.time,0,t) ? show.color : colorAt(item.lights,i);
+    for (const height of [11.78,14.2,16.22]) {
+      const band = rings(72,(t,i)=>polar(r+0.32,TAU*t,height-0.36*Math.sin(t*TAU*6)**2));
+      R.line([...band,band[0]],0.046,M.villa.pine);
+      band.forEach((p,i)=>R.glow(p,0.107,color(i,i/72)));
+    }
+    for (const side of [-1,1]) for (const end of [-1,1]) {
+      const line = Array.from({length:36},(_,i)=>[side*4.59,end*4.59,0.45+i*0.317]);
+      R.line(line,0.038,M.villa.pine);
+      line.forEach((p,i)=>R.glow(p,0.103,color(i,i/36)));
+    }
   });
 }
 
@@ -218,24 +232,30 @@ function villaLamp(R) {
     R.box(0,0,4.17,4.28,0.68,0.68,scarlet);
     R.box(0,0,4.28,4.37,0.4,0.4,merlot);
     R.glow([0,0,4.39],0.08,gold);
+    if (villa()) {
+      const vine = Array.from({length:35},(_,i)=>[0.125*Math.cos(i*0.76),0.125*Math.sin(i*0.76),0.52+i*0.081]);
+      R.line(vine,0.106,M.villa.garland);
+      for(let j=1;j<vine.length;j+=4) R.glow(vine[j],0.071,j%8===1?gold:ivory);
+      bow(R,0,0.14,3.22,0.36);
+    }
   });
 }
 
 function garland(R, item) {
   const { pine, gold, ivory, glint, teal } = M.villa;
   const show = lighting(), palette = [glint, ivory, gold, ivory, teal];
-  R.at(3.85, () => {
+  R.at(item.heightM, () => {
     R.box(0,0,-0.12,0.23,0.23,0.23,pine);
-    R.line([[0,0,0],[0,0,3.72]],0.103,pine);
+    R.line([[0,0,0],[0,0,item.heightM-0.08]],0.103,pine);
     const lit = show && show.time >= item.waveStart;
-    R.glow([0,0,3.8],0.15,lit ? show.color : glint);
+    R.glow([0,0,item.heightM],0.15,lit ? show.color : glint);
     if (item.last) return;
     const [x,y] = R.ground(item.dx,5);
     const ground = (a,b) => W.groundZAt(a,b)+reliefAt(a,b);
     const delta = ground(x,y) - ground(item.x,item.y);
     const arc = rings(13, (_, i) => {
       const t = i / 12;
-      return [item.dx*t,5*t,3.7+delta*t-0.88*Math.sin(Math.PI*t)];
+      return [item.dx*t,5*t,item.heightM-0.1+delta*t-0.84*Math.sin(Math.PI*t)];
     });
     R.line(arc,0.06,pine);
     arc.slice(1,-1).forEach((p,i) => {

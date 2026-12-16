@@ -27,8 +27,8 @@ const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 // Las calles se enlazan con A*. En la tarima se sube por la escalera y se baja por el otro lado.
 function itineraries(pack, ride) {
   const find = kind => pack.fixtures.find(item => item.kind === kind);
-  const entry = offset(ride, 0.68, -8.6);
-  const line = offset(ride, 0.68, -7.38);
+  const entry = offset(ride, 0.68, -10.7);
+  const line = offset(ride, 0.68, -9.25);
   const exit = exitWaypoints(ride);
   const routes = [];
   const add = (stops) => {

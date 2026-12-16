@@ -9,7 +9,7 @@ import { economy } from "./economy.js";
 import { state } from "./state.js";
 import { bellRadius, designs, colorOf, duration as lightDuration } from "../domain/villaLights.js";
 import { sfx } from "./audio.js";
-import { entryLane, rampEdge, stairEnd, stairFraction, railSegments, nearRails } from "../domain/villaAccess.js";
+import { entryLane, rampEdge, rampLeft, stairEnd, stairFraction, railSegments, nearRails } from "../domain/villaAccess.js";
 import { exitPaths } from "./carouselExit.js";
 import AUDIO from "../assets/audio.json" with { type: "json" };
 
@@ -160,7 +160,8 @@ export function boardwalkFloor(x, y) {
     const u = dx * c + dy * s, v = dy * c - dx * s;
     for (const [center, a, b, width, axis] of paths(item)) {
       const [across, along] = axis === "u" ? [v, u] : [u, v];
-      if (Math.abs(across - center) <= width / 2 && along >= a - 0.04 && along <= b + 0.04) {
+      const onRamp = item.kind==="carousel" && !axis && a<0 && across>=rampLeft && across<rampEdge;
+      if ((onRamp || Math.abs(across-center)<=width/2) && along >= a - 0.04 && along <= b + 0.04) {
         return Math.max(terrain({ x, y }), terrain(item) + deckHeight(item, center, a, b, along, axis, across));
       }
     }
@@ -173,8 +174,9 @@ export function nearby(walk) {
     if (item.kind === "villa-bell") return distance(walk.actor, item) <= bellRadius;
     if (item.kind === "carousel") {
       const dx = (walk.actor.x - item.x) / ppm, dy = (walk.actor.y - item.y) / ppm;
-      return Math.abs(dx * Math.cos(item.angle) + dy * Math.sin(item.angle)) < 1.25
-        && distance(walk.actor, offset(item, 0, -item.widthM / 2 - 1.15)) < 1.55;
+      const u = dx*Math.cos(item.angle)+dy*Math.sin(item.angle);
+      const v = dy*Math.cos(item.angle)-dx*Math.sin(item.angle);
+      return u>rampLeft && u<1.25 && Math.abs(v + item.widthM / 2 + 1.15)<1.55;
     }
     if (item.kind === "lantern-workshop" || item.kind === "christmas-mail") {
       const dx = (walk.actor.x - item.x) / ppm, dy = (walk.actor.y - item.y) / ppm;

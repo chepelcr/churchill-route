@@ -19,7 +19,7 @@ import { PX_PER_M } from "../../domain/units.js";
 import { ctx } from "./gfx.js";
 import { paintAt } from "./shapes.js";
 import { paintDiffuseGlow, paintLuminaire } from "./systemShapes.js";
-import { publicLampOff } from "../../content/seasons.js";
+import { publicLampOff, replacesParkLamp } from "../../content/seasons.js";
 import { registerLampSource } from "./nightlights.js";
 import { parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
@@ -234,6 +234,7 @@ export function drawLight(feature) {
 export function drawStreetLamps(view) {
   const lamps = W.lampsIn ? W.lampsIn(view, 24) : [];
   for (const lamp of lamps) {
+    if (replacesParkLamp(lamp)) continue;
     const type = lamp.type || "warm";
     const opts = { night: false, ang: lamp.ang, lamp, unlit: publicLampOff(lamp) };
     if (lightSpec(type).scatter) opts.night = isNight();

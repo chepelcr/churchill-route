@@ -1,5 +1,5 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { TURN, platform, saddle, bench, sleighFloor } from "../../domain/carousel.js";
+import { TURN, platform, roofLift, saddle, bench, sleighFloor } from "../../domain/carousel.js";
 
 const V = MATERIALS.seasons.villa;
 const { bronze, gold, gilt, glint, scarlet, merlot, dark, ivory, antler } = V;
@@ -8,9 +8,9 @@ const path = (n, fn) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
 // Marco tangente a la órbita. +x es la marcha, -y da a la pasarela.
 export function pole(R) {
   const x = -0.64;
-  R.line([[x, 0, platform], [x, 0, 4.95]], 0.075, bronze);
-  R.line(path(136, t => [x + 0.042 * Math.cos(17 * TURN * t), 0.042 * Math.sin(17 * TURN * t), platform + (4.92 - platform) * t]), 0.042, gilt);
-  for (const h of [platform, 4.71]) {
+  R.line([[x, 0, platform], [x, 0, 4.95+roofLift]], 0.075, bronze);
+  R.line(path(136, t => [x + 0.042 * Math.cos(17 * TURN * t), 0.042 * Math.sin(17 * TURN * t), platform + (4.92+roofLift - platform) * t]), 0.042, gilt);
+  for (const h of [platform, 4.71+roofLift]) {
     R.line([[x, 0, h], [x, 0, h + 0.2]], 0.128, gold);
     R.dot([x, 0, h + 0.1], 0.107, bronze);
   }

@@ -3,7 +3,8 @@ import { lookFor } from "../../avatar/people.js";
 import { DEFAULT_AVATAR } from "../../avatar/index.js";
 import { state } from "../../game/state.js";
 import { passengerGate, guestAt } from "../../game/villaGuests.js";
-import { steps, rampEdge, stairEnd } from "../../domain/villaAccess.js";
+import { dockEdge } from "../../domain/carousel.js";
+import { steps, rampLeft, rampEdge, stairEnd } from "../../domain/villaAccess.js";
 import { activeNativity } from "../../content/seasons.js";
 import { rail, litStep } from "./nativity.js";
 import { parade, paths, accessRails, ridePhase, deckHeight } from "../../game/villa.js";
@@ -20,33 +21,47 @@ const V = MATERIALS.seasons.villa;
 const gold = V.gold, cream = V.cream, red = V.red, pine = V.pine;
 const ease = t => (t = Math.min(1, Math.max(0, t)), t * t * (3 - 2 * t));
 
+// Una tabla curva por cada franja del muelle hasta el anillo de embarque.
+function dock(R,radius,left,right,outer,sign) {
+  const point = u=>[u, sign*dockEdge(radius,u), 0.81];
+  const arc = Array.from({length:25},(_,i)=>point(left+(right-left)*i/24));
+  for(let i=1;i<arc.length;i++) {
+    const a=arc[i-1], b=arc[i];
+    R.poly([a,b,[b[0],outer,0.81],[a[0],outer,0.81]],V.planks);
+  }
+  R.line(arc,0.04,gold);
+}
+
 function deck(R, item) {
   handrails(R, item);
   R.at(0.07, () => {
     for (const [x, a, b, width, axis] of paths(item)) {
       if (a < 0 && axis !== "u") {
         const end = stairEnd(item.widthM / 2), rise = (end - a) / steps;
-        const half = width / 2, bottom = deckHeight(item,x,a,b,a,axis,-half);
-        const ramp = v => deckHeight(item,x,a,b,v,axis,-half);
+        const half = width / 2, bottom = deckHeight(item,x,a,b,a,axis,rampLeft);
+        const ramp = v => deckHeight(item,x,a,b,v,axis,rampLeft);
         const top = ramp(end);
         const wood = activeNativity()?.foliage[2] || MATERIALS.seasons.nativity.shingles[1];
-        R.poly([[-half,a,bottom],[rampEdge,a,bottom],[rampEdge,end,top],[-half,end,top]], V.planks);
-        R.poly([[-half,a,bottom],[-half,end,bottom],[-half,end,top]],V.wood);
+        R.poly([[rampLeft,a,bottom],[rampEdge,a,bottom],[rampEdge,end,top],[rampLeft,end,top]], V.planks);
+        R.poly([[rampLeft,a,bottom],[rampLeft,end,bottom],[rampLeft,end,top]],V.wood);
         for (let i = 0; i < steps; i++) {
           const v = a + rise * i, z = deckHeight(item,x,a,b,v + rise/2);
           litStep(R, rampEdge, half, v + rise, v, bottom - 0.04, z, wood);
-          R.line([[-half,v,ramp(v)],[rampEdge,v,ramp(v)]],0.02,V.joint);
+          R.line([[rampLeft,v,ramp(v)],[rampEdge,v,ramp(v)]],0.02,V.joint);
         }
-        R.box(0,(end+b)/2,top-0.13,top,width,b-end,V.planks);
+        dock(R,item.widthM/2,rampLeft,half,end,-1);
         continue;
       }
       // Dividir justo en los cambios de pendiente. Cada esquina es un
       // descanso completo, sin vigas ni remates que atraviesen la calzada.
       const across = axis === "u", half = width/2;
-      const cuts = [a,b];
+      const exit = item.kind === "carousel" && !across && x>0;
+      const start = exit ? item.widthM/2-0.13 : a;
+      if (exit) dock(R,item.widthM/2,x-half,x+half,start,1);
+      const cuts = [start,b];
       if (!across && item.kind !== "carousel") cuts.push(1.42);
       if (!across && item.kind === "carousel" && paths(item).length === 4) {
-        if (x > 0) cuts.push(item.widthM/2 - 0.13, b-width);
+        if (x > 0) cuts.push(b-width);
         else cuts.push(a+width);
       }
       cuts.sort((u,v)=>u-v);
@@ -75,7 +90,7 @@ function handrails(R, item) {
     for (const { from, to, path: [x,a,b,,axis] } of accessRails(item)) {
       const height = (v,t) => {
         const u = from[0] + t * (to[0] - from[0]);
-        return deckHeight(item,x,a,b,axis === "u" ? u : v,axis, a < 0 ? -1 : x);
+        return deckHeight(item,x,a,b,axis === "u" ? u : v,axis, a < 0 ? rampLeft : x);
       };
       const n = Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1]) / 1.32);
       // Bordes cerrados al exterior. El canto termina debajo del pasamanos.
@@ -121,7 +136,7 @@ function host(R, item, role, u, v) {
 }
 
 export function ride(R, item) {
-  host(R, item, "operator", -1.87, -6.37);
+  host(R, item, "operator", -3.47, -6.37);
   const sink = sink3d();
   if (!sink?.fixedRig) return pavilion(R, item);
   const trip = state.parkWalk?.visit;

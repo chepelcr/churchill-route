@@ -258,6 +258,10 @@ try {
     check(parkFooting(walk.actor.x,walk.actor.y) && !parkFooting(bell.x,bell.y), "bell access");
     state.villaClock = 31;
     check(ringBell(walk) && !ringBell(walk) && lighting().color === draft.color, "bell sequence");
+    walk.bellChoice = designs[2];
+    state.villaClock += 0.5;
+    check(ringBell(walk) && lighting().color===designs[2].color && walk.postcard.color===draft.color,
+      "explicit color with letter and equipped lantern");
     const sequence = new Set([lighting().color]);
     const startTime = lighting().start;
     for (let i=0;i<4;i++) {

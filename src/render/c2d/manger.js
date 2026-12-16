@@ -124,9 +124,9 @@ function child(R, bed, infant) {
   }
 
   if (R.g && !R.shadow) {
-    const [x,y] = R.P(...point(0,-0.49,0.31)), r = 1.57 * R.ppm;
+    const [x,y] = R.P(...point(0,0,0.24)), r = 1.68 * R.ppm;
     const glow = R.g.createRadialGradient(x,y,0,x,y,r);
-    glow.addColorStop(0,halo + "b0");
+    glow.addColorStop(0,halo + "76");
     glow.addColorStop(1,halo + "00");
     R.g.save();
     R.g.globalCompositeOperation = "lighter";

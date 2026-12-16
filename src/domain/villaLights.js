@@ -8,6 +8,10 @@ export const designs = [
   { name: "gulf", color: "#16cabc", trim: "#fff1b7", shape: "hex", motif: "wave" },
   { name: "gold", color: "#ffbc32", trim: "#95233d", shape: "round", motif: "star" },
 ];
+export const bellColors = [...designs,
+  {name:"violet",color:"#b584ff",motif:"snow"},
+  {name:"rose",color:"#ff86c7",motif:"heart"},
+];
 export const duration = 19;
 export const treeStart = 14.8;
 export const gateStart = 4.7, gateEnd = 12.9;

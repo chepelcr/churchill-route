@@ -1631,3 +1631,44 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   .villa-camera .btn { padding:5px 9px; }
   .villa-camera span { max-width:190px; font-size:12px; }
 }
+
+.bell-panel {
+  display:grid; justify-items:center; gap:6px; pointer-events:auto;
+  border:1px solid #ecca82; background:#092f32ed; color:#fff3cf;
+  padding:10px 12px; border-radius:18px; box-shadow:0 4px 18px #061d2852;
+}
+.bell-panel strong { font-size:clamp(12px,1.5vw,15px); }
+.bell-panel .villa-palette { gap:6px; padding:2px; background:none; }
+.bell-panel .villa-palette button { width:clamp(32px,5.3vw,44px);height:clamp(32px,5.3vw,44px);color:#122134;font-weight:900; }
+.bell-panel .villa-palette button[aria-pressed=true] { outline:2px solid #fff;outline-offset:1px; }
+.bell-panel .park-action { width:100%; }
+
+.holiday-trim {
+  position:absolute; inset:0 0 auto; height:36px; z-index:32;
+  pointer-events:none; transform-origin:top;
+  transform:scaleY(.58); filter:drop-shadow(0 1px 1px #0c322955);
+}
+.holiday-trim.holiday-boot { transform:none; }
+.holiday-bulb { animation:villa-shine 3.2s ease-in-out infinite; }
+@keyframes villa-shine { 0%,100%{opacity:.83} 45%{opacity:1;filter:drop-shadow(0 0 3px #ffd87f)} }
+.villa-season .page-head { padding-top:max(19px,env(safe-area-inset-top));background:linear-gradient(120deg,#e3f4ec,#fff6d9 60%,#d8f2e8); }
+.villa-season .page-card { background-image:radial-gradient(ellipse at top,#fff8e5e8,#d6f1e8d9 54%,#98cfc9ce); }
+.villa-season .title-page .mode, .villa-season .mode[data-realm], .villa-season .panel,
+.villa-season .villa-library { box-shadow:inset 0 -3px #bb913d42,0 3px 9px #0c433920; }
+.villa-season .mode[data-realm="villa"] {
+ background:linear-gradient(125deg,#0b4539,#126958);color:#fff7da;border-color:#e9bd59;
+}
+.villa-season .mode[data-realm="villa"] .ms { color:#ecf9ef; }
+.villa-season .mode[data-realm="villa"] .sw { background:#ffbe51!important; }
+.villa-season .mode[data-realm="villa"].focused {outline:3px solid #ce3541;outline-offset:2px;}
+.villa-season .hud-card:not(.urgent), .villa-season .title-pill, .villa-season .tool-pill {
+ border-bottom:2px solid #dca94d;
+}
+.villa-season .title-page .mode .sw { box-shadow:5px -3px 0 -1px #c73045,-3px -5px 0 -2px #167454; }
+.villa-season .boot-bar span { background:repeating-linear-gradient(-48deg,#c82741 0 10px,#fff7dc 10px 18px); }
+.villa-season .villa-library header, .villa-season .panel { border-top:3px solid #d8a74b; }
+@media(max-height:470px) {
+  .holiday-trim:not(.holiday-boot) { transform:scaleY(.37); }
+  .villa-season .page-head { padding-top:max(12px,env(safe-area-inset-top)); }
+}
+@media(prefers-reduced-motion:reduce) { .holiday-bulb { animation:none; } }

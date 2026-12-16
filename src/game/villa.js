@@ -7,7 +7,7 @@ import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } fr
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
-import { bellRadius, designs, colorOf, duration as lightDuration } from "../domain/villaLights.js";
+import { bellRadius, bellColors, colorOf, duration as lightDuration } from "../domain/villaLights.js";
 import { sfx } from "./audio.js";
 import { entryLane, rampEdge, rampLeft, stairEnd, stairFraction, railSegments, nearRails } from "../domain/villaAccess.js";
 import { exitPaths } from "./carouselExit.js";
@@ -32,22 +32,24 @@ export function ringBell(walk) {
   if (nearby(walk)?.kind !== "villa-bell" || state.paused || walk.photo || walk.library) return false;
   const running = lighting(), now = state.villaClock || 0;
   if (running && now - walk.lights.strike < 0.35) return false;
-  const design = walk.postcard || colorOf(economy.holiday, walk.palette);
+  const preferred = walk.postcard || colorOf(economy.holiday, walk.palette);
+  const design = walk.bellChoice || preferred;
   // La primera vez se respeta la carta o el farol. Cada toque posterior
   // cambia el color sin volver a arrancar la cámara ni modificar el inventario.
-  const colors = [...new Set([design.color, ...designs.map(d => d.color), "#b584ff", "#ff86c7"])];
+  const colors = [...new Set([...bellColors.map(d => d.color), preferred.color])];
   const previous = walk.lights;
-  const index = previous?.source === design.color ? (colors.indexOf(previous.color)+1)%colors.length : 0;
+  const index = !walk.bellChoice && previous?.source === preferred.color ? (colors.indexOf(previous.color)+1)%colors.length : colors.indexOf(design.color);
   const color = colors[index];
+  delete walk.bellChoice;
   if (running) {
-    Object.assign(walk.lights, { color, source: design.color, strike: now });
+    Object.assign(walk.lights, { color, source: preferred.color, strike: now });
     sfx.strikeBell();
     return true;
   }
   const fixtures = villa().fixtures;
   const gates = fixtures.filter(p => p.kind === "light-tunnel" || p.kind === "holiday-arch").sort((a,b) => a.waveStart - b.waveStart);
   walk.lights = { view: true, gates, tree: fixtures.find(p => p.kind === "christmas-tree"),
-    origin: fixtures.find(p => p.kind === "tank-wreath"), start: now, strike: now, source: design.color, color, motif: design.motif };
+    origin: fixtures.find(p => p.kind === "tank-wreath"), start: now, strike: now, source: preferred.color, color, motif: design.motif };
   sfx.strikeBell();
   return true;
 }

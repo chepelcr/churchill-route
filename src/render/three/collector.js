@@ -15,7 +15,7 @@
 // Los cuerpos (`queueBody`) se reconocen por su identidad: `bodyAt`/`buildingBody` ya los cachean.
 import {
   BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
-  SRGBColorSpace, Sprite, SpriteMaterial, AdditiveBlending, PointLight,
+  SRGBColorSpace, PointLight,
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { tunnelBounds } from "../../game/municipalTunnel.js";
@@ -63,32 +63,23 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const ground = dropAt ? (x, y) => terrainZ(x, y) + dropAt(x, y) : terrainZ;
   const group = new Group();
   group.name = "recolector";
-  // El halo respeta la profundidad del establo. La luz corta solo alcanza la paja
-  // y el rostro. Se reutilizan ambos objetos al volver a enfocar el pesebre.
-  let halo, cradleLight;
+  // Dos fuentes cálidas a lo largo del lecho. La luz incide en la
+  // geometría, así el primer plano ocluye el brillo al pasar ante la cuna.
+  let cribLights;
   function illuminateCrib(item, crib, base) {
-    if (!halo) {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 128;
-      const ctx = canvas.getContext("2d"), glow = ctx.createRadialGradient(64,64,0,64,64,64);
-      for (const [t,a] of [[0,0.17],[0.22,0.35],[0.43,0.22],[0.74,0.064],[1,0]]) {
-        glow.addColorStop(t, "rgba(255,255,255," + a + ")");
-      }
-      ctx.fillStyle = glow;
-      ctx.fillRect(0,0,128,128);
-      halo = new Sprite(new SpriteMaterial({map:new CanvasTexture(canvas), blending:AdditiveBlending,
-        transparent:true, depthWrite:false}));
-      halo.scale.setScalar(2.65);
-      cradleLight = new PointLight(0xffcc76, 0.37, 2.7, 1.4);
-      group.add(halo,cradleLight);
+    if (!cribLights) {
+      cribLights = [new PointLight(0xffda98, 0.51, 1.94, 1.1),
+        new PointLight(0xffc670, 0.39, 1.77, 1.06)];
+      group.add(...cribLights);
     }
     const c = Math.cos(item.angle), s = Math.sin(item.angle);
-    const at = (obj, v, h) => obj.position.set(item.x/ppm + c*crib.u - s*v,
-      ground(item.x,item.y) + base + h, item.y/ppm + s*crib.u + c*v);
-    at(halo, crib.v + 0.015, 1.73);
-    at(cradleLight, crib.v + 0.29, 2.02);
-    halo.material.color.set(item.infant.halo);
-    halo.visible = cradleLight.visible = true;
+    const at = (obj, v, h) => {
+      obj.position.set(item.x/ppm + c*crib.u - s*v,
+        ground(item.x,item.y) + base + h, item.y/ppm + s*crib.u + c*v);
+      obj.visible = true;
+    };
+    at(cribLights[0], crib.v + 0.24, 2.19);
+    at(cribLights[1], crib.v + 0.88, 1.63);
   }
   const statics = new Map();      // clave → { mesh, sig, seen, extra }
   const candidates = new Map();   // clave → { sig, frame } (un aparejo visto una vez, esperando la segunda)
@@ -447,7 +438,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const liveBodies = new Set();   // los cuerpos con malla, para esconder los que no se entregaron
   function begin() {
     frame++;
-    if (halo) halo.visible = cradleLight.visible = false;
+    if (cribLights) for (const light of cribLights) light.visible = false;
     keyCount.clear();
     pending.length = 0;
     seenBodies.clear();

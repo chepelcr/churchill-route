@@ -1,7 +1,7 @@
 import { occupied } from "../game/villaGuests.js";
 import { mounts, isSleigh, rideDuration, boarding, docking } from "../domain/carousel.js";
 import HolidayLibrary from "./HolidayLibrary.jsx";
-import { designs, colorOf, duration } from "../domain/villaLights.js";
+import { designs, bellColors, colorOf, duration } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, ringBell } from "../game/villa.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect } from "react";
@@ -87,6 +87,9 @@ export default function ParkWalkControls() {
       aria-pressed={d.color === design.color} style={{ background: d.color }}
       onClick={() => { walk.palette = i; delete walk.postcard; }}>{["♥", "≈", "★"][i]}</button>)}
   </div>;
+  const preferred = walk?.postcard || design;
+  const choices = bellColors.some(d=>d.color===preferred.color) ? bellColors : [...bellColors,preferred];
+  const selected = walk?.bellChoice?.color ?? show?.color ?? preferred.color;
   const activeAction = !trip && !station && (!s.parkWalk || walking && near);
   return <div className="park-walk-controls">
     {walking && <>
@@ -142,13 +145,19 @@ export default function ParkWalkControls() {
       </button>}
       {station?.kind === "lantern-workshop" && <button className="btn primary park-action" type="button"
         onClick={() => { Game.setParkWalkStick(0, 0); walk.library = true; }}>{t("holiday.workshop")}</button>}
-      {station?.kind === "villa-bell" && !show && <>
-        <span>{t("villa.bellHint")}</span>
-        {palette}
-        <button className="btn gold park-action" onClick={() => { Game.setParkWalkStick(0,0); ringBell(walk); }}>{t("villa.ring")}</button>
-      </>}
-      {station?.kind === "villa-bell" && show && <button className="btn gold park-action"
-        onClick={() => ringBell(walk)}>{t("villa.ringAgain")}</button>}
+      {station?.kind === "villa-bell" && <div className="bell-panel">
+        {!show && <strong>{t("villa.bellHint")}</strong>}
+        <div className="villa-palette" role="group" aria-label={t("villa.bellHint")}>
+          {choices.map((d,i) => <button type="button" key={d.color} aria-pressed={selected===d.color}
+            aria-label={i<bellColors.length ? t("villa."+d.name) : t("holiday.lantern")}
+            style={{background:d.color}} onClick={() => {
+              walk.bellChoice = d;
+              if (show) { walk.lights.color=d.color; walk.lights.motif=d.motif; delete walk.bellChoice; }
+            }}>{selected===d.color ? "✓" : ""}</button>)}
+        </div>
+        <button className="btn gold park-action" onClick={() => { Game.setParkWalkStick(0,0); ringBell(walk); }}>
+          {t(show ? "villa.ringAgain" : "villa.ring")}</button>
+      </div>}
       {!trip && show && <button className="btn secondary park-action" onClick={() => { Game.setParkWalkStick(0,0); walk.lights.view = !show.view; walk.cam = null; }}>
         {t(show.view ? "villa.ground" : "villa.sky")} · {Math.ceil(duration - show.time)}
       </button>}

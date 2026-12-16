@@ -25,7 +25,8 @@ import SupportersScreen from "./screens/SupportersScreen.jsx";
 import ShopScreen from "./screens/ShopScreen.jsx";
 import VehiclePicker from "./VehiclePicker.jsx";
 import TutorialOverlay from "./TutorialOverlay.jsx";
-import { startSeasonUpdates } from "../content/seasons.js";
+import HolidayTrim from "./HolidayTrim.jsx";
+import { villa, startSeasonUpdates } from "../content/seasons.js";
 import { content } from "../content/remote.js";
 import { applyUiContent, applyScreen } from "./theme.js";
 import TouchControls from "./TouchControls.jsx";
@@ -382,6 +383,12 @@ export default function App() {
   // started IS that stage — and `pendingStage` outlived the run that set it, so
   // Arcade inherited the Travesía's water. Asked per mode, a stage that does
   // not belong to this run cannot reach the answer at all.
+  const holiday = !!villa();
+  useEffect(() => {
+    document.body.classList.toggle("villa-season", holiday);
+    return () => document.body.classList.remove("villa-season");
+  }, [holiday]);
+
   const runMedium = pendingMode === GAME_MODE.STORY
     ? (briefStage?.kind === STAGE_KIND.CROSSING ? VEHICLE_MEDIUM.WATER : VEHICLE_MEDIUM.LAND)
     : pendingMode === GAME_MODE.EXPLORE && pendingRealm === EXPLORE_REALM.ESTERO
@@ -448,6 +455,8 @@ export default function App() {
         onCancel={() => { Game.declinePassage(); setScreen(UI_SCREEN.PLAYING); }} /></>}
       {screen === UI_SCREEN.PAUSED && <><HUD /><PauseScreen onResume={() => setScreen(UI_SCREEN.PLAYING)} onRestart={canRestart ? again : null} onSettings={() => openSettings(UI_SCREEN.PAUSED)} onQuit={quit} /></>}
       {(screen === UI_SCREEN.PLAYING || screen === UI_SCREEN.PAUSED) && <GameTweaks />}
+      {holiday && ![UI_SCREEN.PLAYING, UI_SCREEN.RAILWAY].includes(screen) &&
+        <HolidayTrim boot={screen === UI_SCREEN.BOOT} />}
       {showRotatePrompt && <RotatePrompt onContinue={() => setAllowPortrait(true)} />}
     </>
   );

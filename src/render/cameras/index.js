@@ -190,6 +190,15 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
     follow.aim = [actor.x, actor.y, height + (gameState.player?.avatar?.wheelchair?.enabled ? 1.08 : 1.55)];
     return { blend: 1, pose: { ...follow, free: 1 } };
   }
+  if (walk.direct && walk.intro) {
+    const progress = smooth(clamp(walk.intro.elapsed / walk.intro.duration, 0, 1));
+    const overhead = {
+      eye: [actor.x, actor.y, height + 72],
+      aim: [actor.x, actor.y, height],
+      up: [0, 1, 0], fovDeg: 66,
+    };
+    return { blend: 1, pose: { ...blendPose(overhead, follow, progress), free: 1 } };
+  }
   const above = gamePose(frame), pose = blendPose(above, follow, blend);
   if (!walking && !reducedMotion) {
     const { p, veh, zM } = gameState;

@@ -5,8 +5,11 @@ function slide(t,a,b) {
 }
 export function postcardAt(t) {
   const present = slide(t,.42,1.29), insert = slide(t,1.53,2.23);
-  const v = .83 - .174*present - .345*insert;
-  const h = 1.18 + .204*present + .19*Math.sin(Math.PI*present);
+  // El buzón tiene la ranura negra entre 1.26 y 1.53 m. Mantener el sobre
+  // a esa altura y llevarlo hasta el plano de la ranura evita que parezca
+  // deslizarse por debajo de la tapa roja.
+  const v = .83 - .174*present - .78*insert;
+  const h = 1.18 + .06*present - .03*insert;
   const tilt = .79*(1-present);
   const withdraw = slide(t,2.07,2.86);
   return {v,h,tilt, flap:1.42*(slide(t,1.23,1.56)-slide(t,2.24,2.6)),

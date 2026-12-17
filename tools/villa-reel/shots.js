@@ -13,6 +13,7 @@ import {newGait,advanceGait} from '/src/game/gait.js';
 import {advanceEntities} from '/src/game/physics.js';
 import {maintainStreaming,setSpawnCamera} from '/src/game/spawns.js';
 import {DEFAULT_AVATAR} from '/src/avatar/index.js';
+import {lookFor} from '/src/avatar/people.js';
 import {modelNow} from '/src/avatar/models.js';
 import {band,dressForVilla} from '/src/avatar/holiday.js';
 import {glide} from "/src/render/cameras/villaTour.js";
@@ -45,12 +46,24 @@ export async function setup(){
  setSpawnCamera(site.ox,site.oy);maintainStreaming();
  const view=setupPerspective(canvas);
  const screen=document.querySelector('#game-perspective');
- const walk=state.parkWalk={phase:'walking',direct:true,progress:1,actor:{...offset(origin,0,32),ang:0,ph:0},
+ const hero={...offset(origin,0,32),ang:0,ph:0};
+ const walk=state.parkWalk={phase:'walking',direct:true,progress:1,actor:hero,
   footHeightM:0,gaitState:newGait(),cameraFacing:0,lookYaw:0,vx:0,vy:0};
  modelNow(DEFAULT_AVATAR);modelNow(dressForVilla(DEFAULT_AVATAR,band,true));
  const bell=find('villa-bell');
- const girl={...DEFAULT_AVATAR,hair:{style:'curly',color:'#392029'},top:{id:'jacket',color:'#038a89'},bottom:{id:'jeans',color:'#172e53'},skin:'#cf895d',accessories:[{id:'santa',color:'#c82032'}]};
- modelNow(girl);
+ // Estos tres personajes se crean antes del cuadro cero; durante cada plano
+ // llegan caminando desde fuera de cámara y toman el relevo del actor principal.
+ const role=(id,ref,start,end)=>{
+   const look=lookFor('puerto',`villa-reel:${id}`);
+   modelNow(look);
+   const p={kind:'paseante',villaGuest:true,persistent:true,reelLead:true,seed:`villa-reel:${id}`,
+     x:offset(ref,...start).x,y:offset(ref,...start).y,ang:ref.angle-pi/2,ph:id.length*1.3,wait:0,look};
+   pedestrians.push(p);
+   return {id,ref,start,end,actor:p,look};
+ };
+ const lanternNPC=role('farol',shop,[-5.8,7.4],[.59,1.36]);
+ const mailboxNPC=role('buzon',box,[5.8,7.2],[-.32,1.84]);
+ const bellNPC=role('campana',bell,[-6.8,7.6],[-.38,1.22]);
  const holiday={gear:{},lanterns:[{...designs[1],id:1,ready:true}],active:null};
  const position=(ref,x,y,z)=>{
    const p=offset(ref,x,z);return [p.x,p.y,ground(ref)+y];
@@ -109,6 +122,7 @@ export async function setup(){
    key(1139,crib,[2.13,6.47,3.46],[.03,4.55,-8.06],54)
  ];
  let last=-1;
+ const roles=[lanternNPC,mailboxNPC,bellNPC];
  function frame(f){
   const t=f/30;
 
@@ -117,30 +131,49 @@ export async function setup(){
    walk.footHeightM=parkWalkFloor(walk.actor.x,walk.actor.y)-ground(walk.actor);
    advanceGait(walk.gaitState,speed*dt,dt,1);
   };
+  const settleHero=()=>Object.assign(hero,offset(origin,-7.2,27),{ang:origin.angle-pi/2,ph:hero.ph||0});
   state.villaClock=t;
-  const drummer=f<152||f>=838;
-  state.player.avatar=drummer?DEFAULT_AVATAR:girl;
-  state.progress.holiday=drummer?{gear:band,lanterns:[]}:holiday;
+  state.player.avatar=DEFAULT_AVATAR;
+  state.progress.holiday={gear:band,lanterns:[]};
   const progress=(a,b)=>ease((f-a)/(b-a));
   const slide=(a,b)=>clamp((f-a)/(b-a));
+  for(const npc of roles){
+    const [from,to]=npc.id==='farol'?[118,178]:npc.id==='buzon'?[210,271]:[360,422];
+    const k=progress(from,to),a=offset(npc.ref,...npc.start),b=offset(npc.ref,...npc.end);
+    Object.assign(npc.actor,{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,
+      ang:npc.ref.angle-pi/2,ph:npc.actor.ph+dt*(k<1?2.4:0)});
+    npc.actor.baseM=parkWalkFloor(npc.actor.x,npc.actor.y)-ground(npc.actor);
+    npc.actor.reach=null;
+  }
+  const performer=f>=178&&f<257?lanternNPC:f>=271&&f<347?mailboxNPC:f>=422&&f<478?bellNPC:null;
+  walk.actor=performer?.actor||hero;
+  if(performer)walk.footHeightM=performer.actor.baseM;
+  if(performer)state.player.avatar=performer.look;
+  state.progress.holiday=performer===lanternNPC?holiday:{gear:band,lanterns:[]};
   if(f<152){
     const d=Math.max(0,t-1.9)*1.43;
     move(origin,-9.12-d,32,pi/2+progress(57,73)*pi/2,d?1.43:0);
   }else if(f<257){
-    move(shop,.59,2.48-1.12*progress(152,178),-pi/2,f<178?1.25:0);
-    if(f===178){holiday.active=1;visit(walk,"lantern");}
+    settleHero();
+    if(performer===lanternNPC&&f===178){holiday.active=1;visit(walk,"lantern");}
     if(walk.visit)updateVisit(walk,dt);
   }else if(f<378){
     if(f===257)delete walk.visit;
-    if(f<=271)move(box,-.32,2.64-.8*slide(257,271),-pi/2,1.65);
-    if(f===271)visit(walk,wishes[0]);
-    if(walk.visit)updateVisit(walk,dt);
+    if(f===347)delete walk.visit;
+    settleHero();
+    if(performer===mailboxNPC&&f===271)visit(walk,wishes[0]);
+    if(walk.visit&&performer===mailboxNPC)updateVisit(walk,dt);
   }else if(f<838){
     delete walk.visit;
-    move(bell,-.38,2.5-1.28*progress(378,422),-pi/2,f<422?1:0);
-    if(f===429&&!ringBell(walk))throw Error('Campana fuera de alcance');
+    settleHero();
+    if(performer===bellNPC){
+      const pull=slide(f,422,430);
+      bellNPC.actor.reach={R:[.45,1.78+.62*pull,.28]};
+      if(f===429&&!ringBell(walk))throw Error('Campana fuera de alcance del NPC');
+    }
     if(f>=435)walk.lights.start=t-18.72*slide(435,790);
   }else{
+    walk.actor=hero;state.player.avatar=DEFAULT_AVATAR;
     delete walk.lights;
     const k=slide(868,955);
     move(crib,-1.09+.28*k,-.7-5.09*k,-pi/2,k<1?1.76:0);
@@ -161,7 +194,7 @@ export async function setup(){
   const extras=[];
   for(let i=pedestrians.length-1;i>=0;i--){
     const p=pedestrians[i];
-    if([crib,shop,box,bell].some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(q===crib?39:10)))
+    if(p===state.parkWalk?.actor||(!p.reelLead&&[crib,shop,box,bell].some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(q===crib?39:10))))
       extras.push([i,pedestrians.splice(i,1)[0]]);
   }
   try{return view.draw(cam,1,dt,shot,f*dt,0)}

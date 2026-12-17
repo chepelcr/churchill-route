@@ -252,13 +252,14 @@ export async function villaEntrance() {
   return null;
 }
 
-export function startVillaWalk() {
+export function startVillaWalk({ intro = false } = {}) {
   const { x, y, a } = state.p;
   state.storyTip = null;
   state.parkWalk = {
     direct: true, phase: "walking", progress: 1, actor: { x, y, ang: a, ph: 0 },
     footHeightM: parkWalkFloor(x,y) - groundAt(x,y), stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(),
     cameraFacing: a, cameraPitch: 0.16, lookYaw: a, lookPitch: 0.16,
+    ...(intro ? { intro: { elapsed: 0, duration: 2.4 } } : {}),
   };
 }
 
@@ -415,6 +416,10 @@ function recoverPath(walk) {
 
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
+  if (walk.intro) {
+    walk.intro.elapsed = Math.min(walk.intro.duration, walk.intro.elapsed + Math.max(0, dt));
+    if (walk.intro.elapsed >= walk.intro.duration) delete walk.intro;
+  }
   const before = [actor.x, actor.y];
   if (updateVisit(walk, dt)) {
     const distance = walk.visit?.rider?.seated > 0.3 ? 0 : Math.hypot(actor.x - before[0], actor.y - before[1]) / ppm;

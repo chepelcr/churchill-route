@@ -20,6 +20,7 @@ import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, c
 import { tuning } from "./tuning.js";
 import { setDayCycle } from "./daynight.js";
 import { prefetchModel } from "../avatar/models.js";
+import { WORLD2D as W } from "../world2d/index.js";
 
 // Progression is loaded once at module init (before any mode start).
 state.progress = loadProgress();
@@ -96,12 +97,20 @@ async function toggleParkWalk() {
 }
 
 async function enterVilla(stillHere) {
-  if (!await prepareParkPerspective() || !stillHere()) return false;
-  const spot = await villaEntrance();
-  if (!spot || !stillHere()) return false;
-  state.armedBoosts = null;
-  startExplore({ ...spot, weather: "night", onFoot: true });
-  return true;
+  state.parkWalkLoading = true;
+  try {
+    if (!await prepareParkPerspective() || !stillHere()) return false;
+    const spot = await villaEntrance();
+    if (!spot || !stillHere()) return false;
+    // Dejar los mosaicos del parque residentes antes de mostrar la cámara.
+    await W.ready(spot.x, spot.y, state.cam.vw || 1600, state.cam.vh || 1000);
+    if (!stillHere()) return false;
+    state.armedBoosts = null;
+    startExplore({ ...spot, weather: "night", onFoot: true, villaIntro: true });
+    return true;
+  } finally {
+    state.parkWalkLoading = false;
+  }
 }
 
 export const Game = {

@@ -487,7 +487,7 @@ export function startExplore(opts = {}) {
   // camino ya existía porque el trasbordo del muelle lo usaba; lo que cambió es
   // que ahora se escoge, en vez de aparecer por parquear en el sitio equivocado.
   if (afloat) { if (esteroFerry) startCrossing(esteroFerry, { level: false }); }
-  else if (opts.onFoot) startVillaWalk();
+  else if (opts.onFoot) startVillaWalk({ intro: !!opts.villaIntro });
   else pickCustomer();
   analytics.track("run_start", { mode: "explore", realm, vehicle: opts.onFoot ? "onFoot" : state.vehicleKey });
 }

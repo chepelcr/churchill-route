@@ -9,6 +9,22 @@ const sample = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
 const polar = (a, r, h) => [Math.cos(a) * r, Math.sin(a) * r, h];
 const panel = (a, r) => (x, h, d = 0) =>
   [(r + d) * Math.cos(a) - x * Math.sin(a), (r + d) * Math.sin(a) + x * Math.cos(a), h];
+
+function pixelMirror(R, p, b, d, low, spring, panelIndex) {
+  const columns = 4, rows = 18, top = spring + b;
+  const cellW = 2 * b / columns, cellH = (top - low) / rows, gap = 0.012;
+  const palette = [V.mirror, V.mirror, "#dce8ef", "#fdfefe", V.silver];
+  const topAt = x => Math.abs(x) <= b ? spring + Math.sqrt(Math.max(0, b * b - x * x)) : spring;
+  for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
+    const x0 = -b + col * cellW, x1 = x0 + cellW;
+    const z0 = low + row * cellH, z1 = z0 + cellH;
+    if (z1 > topAt(Math.max(Math.abs(x0), Math.abs(x1)))) continue;
+    const pattern = (panelIndex * 7 + row * 5 + col * 11) % 13;
+    const ink = pattern < 2 ? palette[2] : pattern === 4 ? palette[3] : pattern === 8 ? palette[4] : palette[0];
+    R.poly([p(x0 + gap, z0 + gap, d), p(x1 - gap, z0 + gap, d),
+      p(x1 - gap, z1 - gap, d), p(x0 + gap, z1 - gap, d)], ink);
+  }
+}
 const ring = (n, f) => sample(n, t => f(t * TURN)).slice(0, n);
 
 // Perfil torneado, con el color de cada intervalo en su borde superior.
@@ -68,9 +84,14 @@ export function mirrorPanels(R, r, glass) {
   for (let j = 0; j < n; j++) {
     const a = TURN * j / n, p = panel(a, c);
     const arch = (b, d) => [p(-b, low, d), ...sample(10, t => p(-b * Math.cos(t * Math.PI), spring + b * Math.sin(t * Math.PI), d)), p(b, low, d)];
-    if (glass) { R.poly(arch(halfWidth, distance - c), V.mirror); continue; }
+    if (glass) {
+      R.poly(arch(halfWidth, distance - c), V.mirror);
+      pixelMirror(R, p, halfWidth, distance - c + 0.002, low, spring, j);
+      continue;
+    }
     R.poly([p(-w, platform), p(w, platform), p(w, 4.99+roofLift), p(-w, 4.99+roofLift)], merlot);
     R.poly(arch(w * 0.89, 0.012), bronze);
+    pixelMirror(R, p, w * 0.82, 0.026, low, spring, j);
     R.poly(arch(w * 0.82, 0.024), glint);
     R.line([p(-w, 0.9), p(-w, 5.62)], 0.061, gold);
     const cup = (k, d) => [p(-w * k, 4.86, d), ...sample(8, t =>

@@ -142,6 +142,15 @@ function bow(R, x, y, z, size) {
   R.glow([x, y, z + 0.05], size * 0.16, M.star);
 }
 
+function forwardBow(R, x, y, z, size) {
+  for (const side of [-1, 1]) {
+    const k = side * size;
+    R.poly([[x, y, z], [x + k, y, z + size * 0.42], [x + k * 0.82, y, z - size * 0.12]], M.bow);
+    R.line([[x, y, z], [x + k * 0.28, y, z - size * 0.88]], size * 0.24, M.bow);
+  }
+  R.glow([x, y, z], size * 0.16, M.star);
+}
+
 function tunnel(R, item) {
   const half = item.widthM / 2, h = item.heightM, depth = Math.min(7.6, item.widthM * 0.82);
   const rise = Math.min(half, h * 0.43), shoulder = h - rise, hoops = 5;
@@ -184,7 +193,8 @@ function tunnel(R, item) {
       const trim = rings(13, (_, i) => point(0.35 + i * 0.025, y));
       R.line(trim, 0.3, item.foliage[0]);
       trim.forEach((p, i) => R.glow(p, 0.15, i % 3 ? item.lights[0] : M.bow));
-      bow(R, 0, y, h + 0.09, 0.75);
+      const outward = Math.sign(y);
+      forwardBow(R, 0, y + outward * 0.14, h - 0.08, 0.72);
     }
   });
 }

@@ -1,0 +1,15 @@
+{
+  "pack": {
+    "placements": [
+      {
+        "id": "pesebre-monumental",
+        "infant": {
+          "kind": "infant-jesus",
+          "swaddle": "#eee7d4",
+          "skin": "#efb98b",
+          "halo": "#ffdc97"
+        }
+      }
+    ]
+  }
+}

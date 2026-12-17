@@ -1,0 +1,825 @@
+{
+  "id": "SeguiElTambor38",
+  "fps": 30,
+  "durationInFrames": 1140,
+  "width": 1080,
+  "height": 1920,
+  "alternate": {
+    "width": 1920,
+    "height": 1080
+  },
+  "audio": "El_Tamborilero.ogg",
+  "audioFrom": 0,
+  "tempoBpm": 118,
+  "musicLeadInFrames": 2,
+  "events": {
+    "firstHit": 2,
+    "firstStep": 63,
+    "bell": 429,
+    "lightStart": 435,
+    "star": 795,
+    "nativityRamp": 810,
+    "standStill": 887,
+    "finalStrike": 948,
+    "infantReveal": 948,
+    "titleOverlay": 1020,
+    "lanternLightStarts": 208,
+    "lanternLit": 216,
+    "gripConfirmed": 225,
+    "lanternReleased": 231,
+    "letterApproach": 261,
+    "slotOpens": 292,
+    "letterReleased": 307,
+    "flapSeated": 322,
+    "carousel": 338
+  },
+  "sequences": [
+    {
+      "id": "P01",
+      "name": "Ya está tocando",
+      "from": 0,
+      "durationInFrames": 63,
+      "action": "Abrimos con la baqueta derecha en descenso. Golpea en F2, rebota y responde la izquierda. Se lee «¿Oís eso, Puntarenas?».",
+      "camera": "Detalle del parche. Abrir el encuadre hasta ver sus ojos.",
+      "copy": "¿Oís eso, Puntarenas?"
+    },
+    {
+      "id": "P02",
+      "name": "El primer paso",
+      "from": 63,
+      "durationInFrames": 61,
+      "action": "Sin perder el ritmo, el tamborilero comienza a marchar bajo el arco de la entrada sur. La estrella queda a su espalda.",
+      "camera": "Retroceso frontal. Dejar visibles las manos, el tambor y los pies.",
+      "copy": ""
+    },
+    {
+      "id": "P03",
+      "name": "El Puerto",
+      "from": 124,
+      "durationInFrames": 61,
+      "action": "El tanque y sus murales aparecen entre las palmeras. El músico sigue tocando en el sendero. Se lee «Parque Mora y Cañas».",
+      "camera": "Dron de 9 a 4 m. Una palma tapa el cuadro para cortar.",
+      "copy": "Parque Mora y Cañas"
+    },
+    {
+      "id": "P04",
+      "name": "El farol cobra luz",
+      "from": 185,
+      "durationInFrames": 61,
+      "action": "La artesana alza el farol por el asa. Se enciende solo en F216. Una visitante toma el asa y la artesana abre la mano.",
+      "camera": "Acercar la cámara al asa y preservar el brillo de la ola.",
+      "copy": "",
+      "actionBeats": [
+        {
+          "startFrame": 185,
+          "endFrameInclusive": 192,
+          "action": "La artesana cierra los dedos sobre el asa. El farol está apagado."
+        },
+        {
+          "startFrame": 193,
+          "endFrameInclusive": 207,
+          "action": "Eleva en arco desde el mostrador. La base tarda un instante en seguir la mano."
+        },
+        {
+          "startFrame": 208,
+          "endFrameInclusive": 216,
+          "action": "Al llegar a la altura del pecho la luz sube automáticamente hasta el acento de F216."
+        },
+        {
+          "startFrame": 217,
+          "endFrameInclusive": 230,
+          "action": "La visitante toma el extremo libre del asa en F225. La artesana sostiene hasta confirmar el agarre."
+        },
+        {
+          "startFrame": 231,
+          "endFrameInclusive": 245,
+          "action": "La artesana abre los dedos. El farol queda en la otra mano y el balanceo se amortigua."
+        }
+      ]
+    },
+    {
+      "id": "P05",
+      "name": "La carta y el buzón",
+      "from": 246,
+      "durationInFrames": 92,
+      "action": "La visitante lleva su postal del faro en la derecha. La desliza en la ranura y retira la mano. La tapa cierra al ritmo del tambor.",
+      "camera": "Seguir la carta en tres cuartos. Mantener dedos y ranura a la vista.",
+      "copy": "",
+      "actionBeats": [
+        {
+          "startFrame": 246,
+          "endFrameInclusive": 260,
+          "action": "La visitante muestra su postal con la derecha. El farol sigue en su izquierda."
+        },
+        {
+          "startFrame": 261,
+          "endFrameInclusive": 276,
+          "action": "Acerca la postal al buzón en un arco suave. El faro queda a la vista."
+        },
+        {
+          "startFrame": 277,
+          "endFrameInclusive": 291,
+          "action": "La visitante gira la muñeca y alinea el borde con la ranura."
+        },
+        {
+          "startFrame": 292,
+          "endFrameInclusive": 306,
+          "action": "La carta empuja la tapa hacia dentro sobre la bisagra superior y pasa por la ranura."
+        },
+        {
+          "startFrame": 307,
+          "endFrameInclusive": 321,
+          "action": "Los dedos sueltan en F307 y se apartan. La carta cae adentro y la tapa vuelve con suavidad."
+        },
+        {
+          "startFrame": 322,
+          "endFrameInclusive": 337,
+          "action": "La tapa se asienta en F322. El sello se ilumina una vez y la cámara vuelve al músico."
+        }
+      ]
+    },
+    {
+      "id": "P06",
+      "name": "El carrusel",
+      "from": 338,
+      "durationInFrames": 61,
+      "action": "Un caballito cruza el cuadro. Entre dos vueltas vemos la panga y al músico que pasa tocando junto a la cerca.",
+      "camera": "Arco lateral corto desde el exterior. Cortar sobre un poste.",
+      "copy": ""
+    },
+    {
+      "id": "P07",
+      "name": "La campana",
+      "from": 399,
+      "durationInFrames": 36,
+      "action": "La visitante toca la campana del tanque en F429. El tamborilero toca al mismo tiempo. La corona responde seis cuadros después.",
+      "camera": "Detalle de la campana con el músico al fondo.",
+      "copy": ""
+    },
+    {
+      "id": "P08",
+      "name": "La luz arranca",
+      "from": 435,
+      "durationInFrames": 116,
+      "action": "El turquesa rodea el tanque y se refleja en el aro del tambor. La cámara sube. El músico sigue por el sendero hacia el norte.",
+      "camera": "Arco de 40° a unos 5 m. Dejar el tanque a un lado del plano.",
+      "copy": ""
+    },
+    {
+      "id": "P09",
+      "name": "Siete túneles",
+      "from": 551,
+      "durationInFrames": 122,
+      "action": "El dron sigue la luz por los arcos hacia el árbol del sur. El tamborilero continúa hacia el pesebre por el camino opuesto.",
+      "camera": "Vuelo paralelo a los senderos. Subir de 4 a 7 m.",
+      "copy": ""
+    },
+    {
+      "id": "P10",
+      "name": "La villa entera",
+      "from": 673,
+      "durationInFrames": 107,
+      "action": "Desde arriba se ven la corona, las luces del carrusel y el árbol. La última ola turquesa alcanza la copa.",
+      "camera": "Ascenso de 7 a 23 m. Preparar el dron antes de entrar al plano.",
+      "copy": ""
+    },
+    {
+      "id": "P11",
+      "name": "De una luz a otra",
+      "from": 780,
+      "durationInFrames": 30,
+      "action": "La estrella se enciende en F795. Cortamos del dorado de sus puntas a la luz cálida del alero del pesebre.",
+      "camera": "Igualar posición y tamaño de las dos luces al cortar.",
+      "copy": ""
+    },
+    {
+      "id": "P12",
+      "name": "El último tramo",
+      "from": 810,
+      "durationInFrames": 77,
+      "action": "El tamborilero avanza por la rampa. Al llegar junto a José y María, se detiene de pie. Las manos continúan tocando.",
+      "camera": "Seguirlo desde un costado. Reservar la cuna para el acorde final.",
+      "copy": ""
+    },
+    {
+      "id": "P13",
+      "name": "La ofrenda",
+      "from": 887,
+      "durationInFrames": 61,
+      "action": "Ya quieto, toca la última frase. Bajamos del rostro a las baquetas. El parche recibe los golpes de F910, F917, F925, F933 y F940.",
+      "camera": "Acercamiento lento. La baqueta izquierda prepara el último golpe.",
+      "copy": ""
+    },
+    {
+      "id": "P14",
+      "name": "El Niño Dios",
+      "from": 948,
+      "durationInFrames": 72,
+      "action": "En el último golpe y acorde, vemos al Niño Dios desde el hombro del músico. Las baquetas rebotan, bajan y él inclina la cabeza.",
+      "camera": "Tambor en el borde inferior. Sostener la cuna sin rótulos.",
+      "copy": ""
+    },
+    {
+      "id": "P15",
+      "name": "Navidad en el Puerto",
+      "from": 1020,
+      "durationInFrames": 120,
+      "action": "La cámara permanece en el pesebre. María, José y el tamborilero enmarcan al Niño. La firma entra en el espacio libre.",
+      "camera": "Sin corte a placa. Mantener al Niño visible hasta el último cuadro.",
+      "copy": "Villa Navideña del Puerto | Vení a vivir la Navidad. | churchill.jcampos.dev"
+    }
+  ],
+  "drumHits": [
+    {
+      "frame": 2,
+      "velocity": 92,
+      "hand": "R",
+      "prepareFrame": -3,
+      "contactFrame": 2,
+      "reboundFrame": 5
+    },
+    {
+      "frame": 17,
+      "velocity": 54,
+      "hand": "L",
+      "prepareFrame": 12,
+      "contactFrame": 17,
+      "reboundFrame": 20
+    },
+    {
+      "frame": 25,
+      "velocity": 64,
+      "hand": "R",
+      "prepareFrame": 20,
+      "contactFrame": 25,
+      "reboundFrame": 28
+    },
+    {
+      "frame": 33,
+      "velocity": 92,
+      "hand": "L",
+      "prepareFrame": 28,
+      "contactFrame": 33,
+      "reboundFrame": 36
+    },
+    {
+      "frame": 44,
+      "velocity": 64,
+      "hand": "R",
+      "prepareFrame": 39,
+      "contactFrame": 44,
+      "reboundFrame": 47
+    },
+    {
+      "frame": 48,
+      "velocity": 54,
+      "hand": "L",
+      "prepareFrame": 43,
+      "contactFrame": 48,
+      "reboundFrame": 51
+    },
+    {
+      "frame": 55,
+      "velocity": 64,
+      "hand": "R",
+      "prepareFrame": 50,
+      "contactFrame": 55,
+      "reboundFrame": 58
+    },
+    {
+      "frame": 63,
+      "velocity": 72,
+      "hand": "L",
+      "prepareFrame": 58,
+      "contactFrame": 63,
+      "reboundFrame": 66
+    },
+    {
+      "frame": 78,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 73,
+      "contactFrame": 78,
+      "reboundFrame": 81
+    },
+    {
+      "frame": 94,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 89,
+      "contactFrame": 94,
+      "reboundFrame": 97
+    },
+    {
+      "frame": 109,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 104,
+      "contactFrame": 109,
+      "reboundFrame": 112
+    },
+    {
+      "frame": 124,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 119,
+      "contactFrame": 124,
+      "reboundFrame": 127
+    },
+    {
+      "frame": 139,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 134,
+      "contactFrame": 139,
+      "reboundFrame": 142
+    },
+    {
+      "frame": 155,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 150,
+      "contactFrame": 155,
+      "reboundFrame": 158
+    },
+    {
+      "frame": 170,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 165,
+      "contactFrame": 170,
+      "reboundFrame": 173
+    },
+    {
+      "frame": 177,
+      "velocity": 48,
+      "hand": "L",
+      "prepareFrame": 172,
+      "contactFrame": 177,
+      "reboundFrame": 180
+    },
+    {
+      "frame": 185,
+      "velocity": 72,
+      "hand": "R",
+      "prepareFrame": 180,
+      "contactFrame": 185,
+      "reboundFrame": 188
+    },
+    {
+      "frame": 200,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 195,
+      "contactFrame": 200,
+      "reboundFrame": 203
+    },
+    {
+      "frame": 216,
+      "velocity": 60,
+      "hand": "R",
+      "prepareFrame": 211,
+      "contactFrame": 216,
+      "reboundFrame": 219
+    },
+    {
+      "frame": 231,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 226,
+      "contactFrame": 231,
+      "reboundFrame": 234
+    },
+    {
+      "frame": 246,
+      "velocity": 60,
+      "hand": "R",
+      "prepareFrame": 241,
+      "contactFrame": 246,
+      "reboundFrame": 249
+    },
+    {
+      "frame": 261,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 256,
+      "contactFrame": 261,
+      "reboundFrame": 264
+    },
+    {
+      "frame": 277,
+      "velocity": 60,
+      "hand": "R",
+      "prepareFrame": 272,
+      "contactFrame": 277,
+      "reboundFrame": 280
+    },
+    {
+      "frame": 292,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 287,
+      "contactFrame": 292,
+      "reboundFrame": 295
+    },
+    {
+      "frame": 299,
+      "velocity": 48,
+      "hand": "R",
+      "prepareFrame": 294,
+      "contactFrame": 299,
+      "reboundFrame": 302
+    },
+    {
+      "frame": 307,
+      "velocity": 72,
+      "hand": "L",
+      "prepareFrame": 302,
+      "contactFrame": 307,
+      "reboundFrame": 310
+    },
+    {
+      "frame": 322,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 317,
+      "contactFrame": 322,
+      "reboundFrame": 325
+    },
+    {
+      "frame": 338,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 333,
+      "contactFrame": 338,
+      "reboundFrame": 341
+    },
+    {
+      "frame": 353,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 348,
+      "contactFrame": 353,
+      "reboundFrame": 356
+    },
+    {
+      "frame": 368,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 363,
+      "contactFrame": 368,
+      "reboundFrame": 371
+    },
+    {
+      "frame": 383,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 378,
+      "contactFrame": 383,
+      "reboundFrame": 386
+    },
+    {
+      "frame": 399,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 394,
+      "contactFrame": 399,
+      "reboundFrame": 402
+    },
+    {
+      "frame": 414,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 409,
+      "contactFrame": 414,
+      "reboundFrame": 417
+    },
+    {
+      "frame": 421,
+      "velocity": 48,
+      "hand": "L",
+      "prepareFrame": 416,
+      "contactFrame": 421,
+      "reboundFrame": 424
+    },
+    {
+      "frame": 429,
+      "velocity": 72,
+      "hand": "R",
+      "prepareFrame": 424,
+      "contactFrame": 429,
+      "reboundFrame": 432
+    },
+    {
+      "frame": 444,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 439,
+      "contactFrame": 444,
+      "reboundFrame": 447
+    },
+    {
+      "frame": 460,
+      "velocity": 45,
+      "hand": "R",
+      "prepareFrame": 455,
+      "contactFrame": 460,
+      "reboundFrame": 463
+    },
+    {
+      "frame": 490,
+      "velocity": 45,
+      "hand": "L",
+      "prepareFrame": 485,
+      "contactFrame": 490,
+      "reboundFrame": 493
+    },
+    {
+      "frame": 521,
+      "velocity": 45,
+      "hand": "R",
+      "prepareFrame": 516,
+      "contactFrame": 521,
+      "reboundFrame": 524
+    },
+    {
+      "frame": 551,
+      "velocity": 45,
+      "hand": "L",
+      "prepareFrame": 546,
+      "contactFrame": 551,
+      "reboundFrame": 554
+    },
+    {
+      "frame": 574,
+      "velocity": 48,
+      "hand": "R",
+      "prepareFrame": 569,
+      "contactFrame": 574,
+      "reboundFrame": 577
+    },
+    {
+      "frame": 582,
+      "velocity": 72,
+      "hand": "L",
+      "prepareFrame": 577,
+      "contactFrame": 582,
+      "reboundFrame": 585
+    },
+    {
+      "frame": 597,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 592,
+      "contactFrame": 597,
+      "reboundFrame": 600
+    },
+    {
+      "frame": 612,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 607,
+      "contactFrame": 612,
+      "reboundFrame": 615
+    },
+    {
+      "frame": 627,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 622,
+      "contactFrame": 627,
+      "reboundFrame": 630
+    },
+    {
+      "frame": 643,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 638,
+      "contactFrame": 643,
+      "reboundFrame": 646
+    },
+    {
+      "frame": 658,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 653,
+      "contactFrame": 658,
+      "reboundFrame": 661
+    },
+    {
+      "frame": 666,
+      "velocity": 48,
+      "hand": "L",
+      "prepareFrame": 661,
+      "contactFrame": 666,
+      "reboundFrame": 669
+    },
+    {
+      "frame": 673,
+      "velocity": 72,
+      "hand": "R",
+      "prepareFrame": 668,
+      "contactFrame": 673,
+      "reboundFrame": 676
+    },
+    {
+      "frame": 688,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 683,
+      "contactFrame": 688,
+      "reboundFrame": 691
+    },
+    {
+      "frame": 704,
+      "velocity": 60,
+      "hand": "R",
+      "prepareFrame": 699,
+      "contactFrame": 704,
+      "reboundFrame": 707
+    },
+    {
+      "frame": 719,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 714,
+      "contactFrame": 719,
+      "reboundFrame": 722
+    },
+    {
+      "frame": 734,
+      "velocity": 60,
+      "hand": "R",
+      "prepareFrame": 729,
+      "contactFrame": 734,
+      "reboundFrame": 737
+    },
+    {
+      "frame": 749,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 744,
+      "contactFrame": 749,
+      "reboundFrame": 752
+    },
+    {
+      "frame": 765,
+      "velocity": 60,
+      "hand": "R",
+      "prepareFrame": 760,
+      "contactFrame": 765,
+      "reboundFrame": 768
+    },
+    {
+      "frame": 780,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 775,
+      "contactFrame": 780,
+      "reboundFrame": 783
+    },
+    {
+      "frame": 788,
+      "velocity": 48,
+      "hand": "R",
+      "prepareFrame": 783,
+      "contactFrame": 788,
+      "reboundFrame": 791
+    },
+    {
+      "frame": 795,
+      "velocity": 72,
+      "hand": "L",
+      "prepareFrame": 790,
+      "contactFrame": 795,
+      "reboundFrame": 798
+    },
+    {
+      "frame": 810,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 805,
+      "contactFrame": 810,
+      "reboundFrame": 813
+    },
+    {
+      "frame": 826,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 821,
+      "contactFrame": 826,
+      "reboundFrame": 829
+    },
+    {
+      "frame": 841,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 836,
+      "contactFrame": 841,
+      "reboundFrame": 844
+    },
+    {
+      "frame": 856,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 851,
+      "contactFrame": 856,
+      "reboundFrame": 859
+    },
+    {
+      "frame": 871,
+      "velocity": 39,
+      "hand": "R",
+      "prepareFrame": 866,
+      "contactFrame": 871,
+      "reboundFrame": 874
+    },
+    {
+      "frame": 887,
+      "velocity": 60,
+      "hand": "L",
+      "prepareFrame": 882,
+      "contactFrame": 887,
+      "reboundFrame": 890
+    },
+    {
+      "frame": 910,
+      "velocity": 48,
+      "hand": "R",
+      "prepareFrame": 905,
+      "contactFrame": 910,
+      "reboundFrame": 913
+    },
+    {
+      "frame": 917,
+      "velocity": 72,
+      "hand": "L",
+      "prepareFrame": 912,
+      "contactFrame": 917,
+      "reboundFrame": 920
+    },
+    {
+      "frame": 925,
+      "velocity": 48,
+      "hand": "R",
+      "prepareFrame": 920,
+      "contactFrame": 925,
+      "reboundFrame": 928
+    },
+    {
+      "frame": 933,
+      "velocity": 39,
+      "hand": "L",
+      "prepareFrame": 928,
+      "contactFrame": 933,
+      "reboundFrame": 936
+    },
+    {
+      "frame": 940,
+      "velocity": 48,
+      "hand": "R",
+      "prepareFrame": 935,
+      "contactFrame": 940,
+      "reboundFrame": 943
+    },
+    {
+      "frame": 948,
+      "velocity": 72,
+      "hand": "L",
+      "prepareFrame": 943,
+      "contactFrame": 948,
+      "reboundFrame": 951
+    }
+  ],
+  "shotsNote": "Quince planos a 30 fps. El audio es continuo. Los marcadores de manos corresponden a la coreografía de la maqueta original.",
+  "audioCredits": "Audio estéreo de la revisión privada del 13 de diciembre, derivado del MIDI aportado AUD_RC2932.mid, edición acreditada a Rickycorreo. Se conserva la mezcla sin recodificar.",
+  "nativity": {
+    "placement": "pesebre-monumental",
+    "infantRevealsAt": "2026-12-25T00:00:00-06:00",
+    "capture": "Grabar con el estado navideño del 25 de diciembre en Costa Rica. No modificar el calendario público. Antes de esa fecha, identificar la escena como adelanto."
+  },
+  "performance": {
+    "right": "R",
+    "left": "L",
+    "preRollFrames": 8,
+    "firstStepFrame": 63,
+    "lastStepByFrame": 887,
+    "releaseEnd": 963,
+    "bow": [
+      964,
+      990
+    ],
+    "holdUntilExclusive": 1140,
+    "notes": "Preparar, tocar y rebotar por mano. La velocidad MIDI controla la altura de la baqueta. Mantener el agarre al mover los pies. Al terminar dejar ambas manos en reposo."
+  },
+  "continuity": [
+    "La visitante lleva el farol en la izquierda y deposita la carta con la derecha. El tamborilero toca en todo momento durante P04 y P05.",
+    "Solo el asa cambia de mano. La visitante deposita su propia carta. La tapa se mueve sobre la bisagra.",
+    "En el juego se sincroniza por contacto y progreso de la animación. Los fotogramas del tráiler solo rigen la captura y el montaje."
+  ],
+  "production": {
+    "churchill-route-backend": "Catálogo estacional, fechas, disponibilidad y ubicaciones.",
+    "churchill-route": "Escena, animaciones, luces, sonido, interacciones y estado de juego.",
+    "churchill-trailer": "Guion, MIDI, mezcla corta, cortes, plan de captura, composición Remotion y exportaciones."
+  }
+}

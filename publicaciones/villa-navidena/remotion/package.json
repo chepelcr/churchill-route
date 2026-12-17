@@ -1,0 +1,19 @@
+{
+  "name": "villa-navidena",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "remotion studio src/index.jsx",
+    "test": "node --test",
+    "mail": "remotion render src/index.jsx Buzon out/buzon.mp4",
+    "render": "remotion render src/index.jsx Villa out/villa.mp4",
+    "cine": "remotion render src/index.jsx Cine out/cine.mp4",
+    "plano": "remotion render src/index.jsx PlanoSecuencia out/plano.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.549"
+  }
+}

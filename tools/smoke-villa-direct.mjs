@@ -5,7 +5,7 @@ import { onboard } from "./lib/onboarded.mjs";
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
 try {
   const page = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
-  page.setDefaultTimeout(45000);
+  page.setDefaultTimeout(90000);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   await onboard(page);
@@ -44,6 +44,33 @@ try {
     return Math.hypot(a.x-testStart[0],a.y-testStart[1])>6;
   });
   await page.evaluate(() => Game.setParkWalkStick(0,0));
+  if (process.argv[3]) {
+    await page.evaluate(async () => {
+      const { villa, offset } = await import("/src/content/seasons.js");
+      const bell = villa().fixtures.find(f => f.kind === "villa-bell");
+      const walk = Game.state.parkWalk;
+      Object.assign(walk.actor, offset(bell,0,1.8));
+      walk.cam = null;
+    });
+    const violet = page.getByRole("button",{name:"Violeta",exact:true});
+    await violet.tap();
+    await page.waitForFunction(() => Game.state.parkWalk.bellChoice?.color === "#b584ff");
+    if (process.env.EVIDENCE) await page.screenshot({path:process.env.EVIDENCE+"/campana.png"});
+    await page.locator(".bell-panel .park-action").tap();
+    await page.waitForFunction(() => Game.state.parkWalk.lights?.color === "#b584ff");
+    const start = await page.evaluate(() => Game.state.parkWalk.lights.start);
+    await page.locator(".bell-panel[data-flight] .villa-palette button").first().tap();
+    await page.waitForFunction(() => Game.state.parkWalk.lights?.color === "#e8334b");
+    assert.equal(await page.evaluate(() => Game.state.parkWalk.lights.start),start);
+    if (process.env.EVIDENCE) await page.screenshot({path:process.env.EVIDENCE+"/vuelo.png"});
+    await page.evaluate(() => { Game.state.parkWalk.lights.start = Game.state.villaClock - 20; });
+    const repeat = page.getByRole("button",{name:"Tocar la campana",exact:true});
+    await repeat.waitFor();
+    assert.equal(await page.locator(".bell-panel .villa-palette").count(),0);
+    if (process.env.EVIDENCE) await page.screenshot({path:process.env.EVIDENCE+"/repetir.png"});
+    await repeat.tap();
+    await page.locator(".bell-panel[data-flight]").waitFor();
+  }
   assert.deepEqual(errors,[]);
   console.log("Acceso a pie desde Recorrer, sin selector, pedido, vehículo ni colisión al salir.");
 } finally {

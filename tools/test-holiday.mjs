@@ -81,3 +81,37 @@ test("Las luces envuelven las dos caras de la corona y cierran sin salto", async
     if (i%8 === 4) assert.ok(radial < -0.99);
   }
 });
+
+test("La mano toma el farol cuando se enciende y la tapa deja pasar la postal", async () => {
+  const { handoffAt, postcardAt } = await import("../src/domain/villaDelivery.js");
+  const gift = handoffAt(1.45);
+  assert.ok(gift.ignite > 0 && gift.ignite < 1);
+  assert.ok(Math.abs(1.35 - gift.hand[0] - gift.v) < 1e-6);
+  assert.ok(Math.abs(gift.artisan[0] - .92 - gift.v) < 1e-6);
+  assert.equal(handoffAt(3).ignite,1);
+  for (let frame=0;frame<=108;frame++) {
+    const card = postcardAt(frame/30);
+    if (card.v < .643 && card.v > .333) {
+      assert.equal(card.tilt,0);
+      assert.ok(card.flap > 1.35);
+    }
+    if (card.received > .2) assert.ok(card.v < .333);
+  }
+  assert.equal(postcardAt(3).flap,0);
+});
+
+test("La cámara recorre la feria sin saltos y encuadra la estrella con el parque girado", async () => {
+  const { villaTour } = await import("../src/render/cameras/villaTour.js");
+  const show = {origin:{x:30,y:10,angle:Math.PI/2}, tree:{x:-108,y:12.1,heightM:20.3}};
+  const sample = t => villaTour(show,t,3,()=>5);
+  const diff = (a,b) => Math.hypot((a[0]-b[0])/3,(a[1]-b[1])/3,a[2]-b[2]);
+  let previous = sample(0);
+  for(let i=1;i<=570;i++) {
+    const pose=sample(i/30);
+    assert.ok(diff(previous.eye,pose.eye)<1, "desplazamiento en cuadro "+i);
+    assert.ok(diff(previous.aim,pose.aim)<2, "objetivo en cuadro "+i);
+    assert.ok(Math.hypot(pose.aim[0]-pose.eye[0],pose.aim[1]-pose.eye[1])>3);
+    previous=pose;
+  }
+  assert.ok(diff(previous.aim,[-108,12.1,23.84])<1e-6);
+});

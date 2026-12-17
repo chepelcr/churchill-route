@@ -7,7 +7,7 @@ import {beginLightFrame} from '/src/render/c2d/lights.js';
 import {startExplore} from '/src/game/modes.js';
 import {loadProgress} from '/src/game/progress.js';
 import {startSeasonUpdates,villa,offset} from '/src/content/seasons.js';
-import {advanceParade,updateVisit,visit,wishes} from '/src/game/villa.js';
+import {advanceParade,parade,updateVisit,visit,wishes} from '/src/game/villa.js';
 import {parkWalkFloor} from '/src/game/parkWalk.js';
 import {newGait,advanceGait} from '/src/game/gait.js';
 import {advanceEntities} from '/src/game/physics.js';
@@ -15,7 +15,7 @@ import {maintainStreaming,setSpawnCamera} from '/src/game/spawns.js';
 import {DEFAULT_AVATAR} from '/src/avatar/index.js';
 import {modelNow} from '/src/avatar/models.js';
 import {band,dressForVilla} from '/src/avatar/holiday.js';
-import {parkWalkPose} from "/src/render/cameras/index.js";
+import {glide} from "/src/render/cameras/villaTour.js";
 import {ringBell} from "/src/game/villa.js";
 import {designs} from '/src/domain/villaLights.js';
 import {reliefAt} from '/src/render/centroRelief.js';
@@ -55,75 +55,118 @@ export async function setup(){
  const position=(ref,x,y,z)=>{
    const p=offset(ref,x,z);return [p.x,p.y,ground(ref)+y];
  };
+ // Un único spline para toda la película. En cada referencia local los
+ // vectores indican desplazamiento lateral, altura y profundidad en metros.
+ const key=(f,ref,eye,target,lens)=>[f,...position(ref,...eye),...position(ref,...target),lens];
+ const keys=[
+   key(0,origin,[-10.18,1.84,35.45],[-9.12,1.59,32],47),
+   key(38,origin,[-9.2,1.88,35.68],[-9.12,1.57,32],50),
+   key(58,origin,[-8.42,2.75,36.25],[-9.12,1.42,32],54),
+   key(80,origin,[-8.44,18,47],[-8,3,26],65),
+   key(109,origin,[-2,47,86],[0,5,-5],69),
+   key(134,origin,[2,48,88],[0,5,-6],69),
+   key(162,origin,[-9.6,20,47],[-11,3,24],64),
+   key(179,shop,[.2,8.8,6.32],[0,1.8,.46],60),
+   key(190,shop,[-1.1,3.98,3.73],[.1,1.53,.44],58),
+   key(202,shop,[-2.43,2.46,2.57],[.06,1.59,.37],54),
+   key(226,shop,[-2.54,2.3,1.65],[.06,1.54,.51],54),
+   key(242,shop,[-2.78,3.1,2.44],[.12,1.49,.75],57),
+   key(253,origin,[-10,8.1,28.4],[-6,1.7,24],64),
+   key(264,origin,[-2,10.9,30],[4,1.6,24],67),
+   key(278,origin,[11.86,7.83,27.62],[11.79,1.35,24],64),
+   key(293,box,[1.62,2.81,1.59],[0,1.39,.59],55),
+   key(308,box,[1.13,2.07,1.38],[.01,1.38,.61],46),
+   key(324,box,[1.14,2.01,1.22],[.01,1.34,.42],48),
+   key(347,box,[2.6,2.23,2.34],[0,1.17,.35],55),
+   key(364,box,[3.2,6.83,2.6],[0,1.33,.16],59),
+   key(387,origin,[9.1,9.3,21],[2.6,2,10],62),
+   key(412,bell,[3.54,2.63,4.34],[0,1.65,.61],56),
+   key(431,bell,[2.96,2.18,3.29],[0,1.66,.51],54),
+   key(446,bell,[3.75,3.49,4.95],[0,2,.2],58),
+   key(478,origin,[-1,17,15],[0,15.6,0],64),
+   key(504,origin,[-12,21,9],[-2,14,-1],67),
+   key(533,origin,[-16,14,7],[-18,4,-4],69),
+   key(562,ride,[4.2,6,11],[0,4.4,1],72),
+   key(590,ride,[-2,4.65,10.3],[0,4,1],72),
+   key(611,ride,[-7.7,8,11],[0,4,0],67),
+   key(636,origin,[-22,19,12],[-12,4,-4],68),
+   key(651,origin,[-19,20,12],[-6,3,13],69),
+   key(666,origin,[-12,15,9],[-10,3,28],70),
+   key(692,origin,[-.3,6.2,13],[.7,3,34],67),
+   key(718,origin,[.35,3.48,23],[.7,4.9,46],65),
+   key(744,origin,[2.3,6.72,33],[.7,9.8,46],59),
+   key(778,origin,[2.7,16.52,38],[.7,18.32,46],53),
+   key(798,origin,[1.9,18.7,39.65],[.7,18.84,46],49),
+   key(819,origin,[7,23,43.2],[.7,18.84,46],58),
+   key(840,origin,[17,32,48],[1,13,33],64),
+   key(867,origin,[18,34,15],[14,6,-36],66),
+   key(900,crib,[1,12,13],[0,4,-7.2],61),
+   key(928,crib,[.78,5.91,-.72],[-.4,4.1,-6.64],56),
+   key(953,crib,[.65,5.61,-3.04],[-.24,3.77,-7.59],54),
+   key(991,crib,[.13,5.91,-5.51],[.03,3.42,-8.06],49),
+   key(1014,crib,[-.04,6.01,-5.4],[.03,3.44,-8.06],49),
+   key(1070,crib,[1.16,6.19,-.38],[.03,4.3,-8.06],53),
+   key(1139,crib,[2.13,6.47,3.46],[.03,4.55,-8.06],54)
+ ];
  let last=-1;
  function frame(f){
   const t=f/30;
-  const camera=(ref,eye,aim,fovDeg)=>({eye:position(ref,...eye),aim:position(ref,...aim),fovDeg});
+
   const move=(ref,u,v,facing,speed=0)=>{
    Object.assign(walk.actor,offset(ref,u,v),{ang:ref.angle+facing});
    walk.footHeightM=parkWalkFloor(walk.actor.x,walk.actor.y)-ground(walk.actor);
    advanceGait(walk.gaitState,speed*dt,dt,1);
   };
   state.villaClock=t;
-  const drummer=f<185||f>=810;
+  const drummer=f<152||f>=838;
   state.player.avatar=drummer?DEFAULT_AVATAR:girl;
   state.progress.holiday=drummer?{gear:band,lanterns:[]}:holiday;
   const progress=(a,b)=>ease((f-a)/(b-a));
   const slide=(a,b)=>clamp((f-a)/(b-a));
-  let shot;
-  if(f<124){
-    const d=Math.max(0,t-2.1)*1.54, x=-9.12-d, k=progress(0,63), m=slide(63,124);
-    move(origin,x,32,pi,d?1.54:0);
-    shot=f<63?camera(origin,[x-1.62-1.02*k,1.96-.16*k,32.28-.43*k],[x-.47,1.27+.36*k,32],47+6*k)
-     :camera(origin,[x-3.54,1.44+.55*m,30.85+1.97*m],[x,1.28,32],50);
-  }else if(f<185){
-    const k=slide(124,185);
-    move(origin,-12.25-3*k,32,pi,1.5);
-    shot=camera(origin,[-20+8*k,17-4*k,38-9*k],[0,10,0],59);
-  }else if(f<246){
-    const k=progress(185,245);
-    move(shop,0.53,2.66-1.26*k,-pi/2,0.99*Math.sin(pi*k));
-    holiday.active=f>=224?1:null;
-    shot=camera(shop,[-1.8-.73*k,2.49,5.47-2.15*k],[0,1.43,.68],56);
-  }else if(f<338){
-    if(f===246){move(box,-.32,1.84,-pi/2); visit(walk,wishes[0]);}
-    if(walk.visit) updateVisit(walk,dt);
-    const k=progress(246,294),j=progress(315,337);
-    shot=camera(box,[2.79-1.2*k+.67*j,2.53-.47*k,3.22-1.8*k+1.52*j],[0,1.31,.61],55-9*k+8*j);
-  }else if(f<399){
+  if(f<152){
+    const d=Math.max(0,t-1.9)*1.43;
+    move(origin,-9.12-d,32,pi/2+progress(57,73)*pi/2,d?1.43:0);
+  }else if(f<257){
+    move(shop,.59,2.48-1.12*progress(152,178),-pi/2,f<178?1.25:0);
+    if(f===178){holiday.active=1;visit(walk,"lantern");}
+    if(walk.visit)updateVisit(walk,dt);
+  }else if(f<378){
+    if(f===257)delete walk.visit;
+    if(f<=271)move(box,-.32,2.64-.8*slide(257,271),-pi/2,1.65);
+    if(f===271)visit(walk,wishes[0]);
+    if(walk.visit)updateVisit(walk,dt);
+  }else if(f<838){
     delete walk.visit;
-    const k=slide(338,399);
-    move(origin,-6,32,0);
-    shot=camera(ride,[1.12-3.22*k,2.94+1.9*k,-11.7-4.5*k],[0,1.95+2.35*k,-3.35+2*k],75);
-  }else if(f<810){
-    const k=progress(399,429);
-    move(bell,-.38,1.83-.61*k,-pi/2);
+    move(bell,-.38,2.5-1.28*progress(378,422),-pi/2,f<422?1:0);
     if(f===429&&!ringBell(walk))throw Error('Campana fuera de alcance');
-    shot=camera(bell,[3.92-.75*k,2.95-.81*k,4.6-1.04*k],[0,1.71,.58],55);
-    if(f>=435){
-      walk.lights.start=t-18.72*slide(435,810);
-      shot=parkWalkPose(beginCameraFrame(),walk,false,dt).pose;
-    }
+    if(f>=435)walk.lights.start=t-18.72*slide(435,790);
   }else{
     delete walk.lights;
-    const k=slide(810,887),m=progress(887,947),u=progress(948,1139);
-    const x=-.92+.28*k,z=-1.1-4.78*k;
-    move(crib,x,z,-pi/2,k<1?1.86:0);
-    const y=parkWalkFloor(walk.actor.x,walk.actor.y)-ground(crib);
-    if(f<887)shot=camera(crib,[x+3.93-1.4*k,y+2.12,z+2.46-.67*k],[x,y+1.4,z-.32],57);
-    else if(f<948)shot=camera(crib,[x+.61-.23*m,y+2.35-.42*m,z-2.87+.92*m],[x,y+1.88-.55*m,z-.48],54-5*m);
-    else shot=camera(crib,[.22+1.91*u,6.15+.32*u,-5.26+8.72*u],[.03,3.37+1.18*u,-8.06],49+5*u);
+    const k=slide(868,955);
+    move(crib,-1.09+.28*k,-.7-5.09*k,-pi/2,k<1?1.76:0);
   }
   advanceParade(dt,(f-2)/30/.508474);
+  // El protagonista ocupa el lugar del tamborilero de la procesión.
+  parade.path.length=0;
   advanceEntities(dt,false);
   state.cam.x=walk.actor.x;state.cam.y=walk.actor.y;
-  return shot;
+  const [x,y,z,a,b,c,fovDeg]=glide(keys,f);
+  return {eye:[x,y,z],aim:[a,b,c],fovDeg,up:[0,0,1],free:1};
  }
  const draw=(f,shot)=>{
   beginLightFrame();
   const cam=beginCameraFrame();
   // El pase a pie usa la capa de perspectiva completa sin el tinte del mapa.
-  return view.draw(cam,1,dt,shot,f*dt,0);
+  // Reservar el espacio de los actores sin sacar al público de la simulación.
+  const extras=[];
+  for(let i=pedestrians.length-1;i>=0;i--){
+    const p=pedestrians[i];
+    if([crib,shop,box,bell].some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(q===crib?39:10)))
+      extras.push([i,pedestrians.splice(i,1)[0]]);
+  }
+  try{return view.draw(cam,1,dt,shot,f*dt,0)}
+  finally{for(const [i,p] of extras.reverse())pedestrians.splice(i,0,p)}
+
  };
  const first=frame(0);last=0;
  for(let i=0;i<10;i++){draw(0,first);await new Promise(r=>setTimeout(r,10));}

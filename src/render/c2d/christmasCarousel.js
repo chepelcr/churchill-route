@@ -52,6 +52,8 @@ function plinth(R, r) {
   R.poly(ring(64, a => polar(a, k - 0.14, platform - 0.024)), V.lacquer);
   garlands(R, r, 0.19, 32, 0.082);
   garlands(R, k, 0.73, 20, 0.09);
+  // Una guirnalda independiente sigue el borde superior de los espejos.
+  garlands(R, k + 0.025, mirrorLayout(r).high, 20, 0.09);
   for (let i = 0; i < 128; i++) {
     const a = TURN * i / 128;
     R.glow(polar(a, m + 0.034, 0.395), 0.072, amber);
@@ -70,7 +72,7 @@ export function mirrorPanels(R, r, glass) {
     R.poly([p(-w, platform), p(w, platform), p(w, 4.99+roofLift), p(-w, 4.99+roofLift)], merlot);
     R.poly(arch(w * 0.89, 0.012), bronze);
     R.poly(arch(w * 0.82, 0.024), glint);
-    R.line([p(-w, 0.9), p(-w, 3.65)], 0.061, gold);
+    R.line([p(-w, 0.9), p(-w, 5.62)], 0.061, gold);
     const cup = (k, d) => [p(-w * k, 4.86, d), ...sample(8, t =>
       p(-w * k * 0.55 * Math.cos(Math.PI * t), 4.04 - 0.32 * k * Math.sin(Math.PI * t), d)), p(w * k, 4.86, d)];
     R.poly(cup(1, 0.015), gold);

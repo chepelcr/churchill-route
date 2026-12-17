@@ -29,6 +29,17 @@ export function lighting() {
   return time >= 0 && time < lightDuration ? { ...show, time } : null;
 }
 
+// Cambia la luz de la onda en curso sin reiniciar el vuelo ni tocar el farol.
+export function chooseBellColor(walk, design) {
+  if (state.paused || walk.photo || walk.library || walk.visit) return;
+  if (lighting()) {
+    Object.assign(walk.lights, {color:design.color, motif:design.motif});
+    delete walk.bellChoice;
+  } else if (nearby(walk)?.kind === "villa-bell") {
+    walk.bellChoice = design;
+  }
+}
+
 export function ringBell(walk) {
   if (nearby(walk)?.kind !== "villa-bell" || state.paused || walk.photo || walk.library) return false;
   const running = lighting(), now = state.villaClock || 0;

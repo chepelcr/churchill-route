@@ -154,16 +154,7 @@ function body(key, base) {
         ]),
       ];
     case "cart":
-      return [
-        ...base, box(0.1, 0, 0.8, 0.94, 1.3, 1.38, cream),
-        box(0.1, 0, 0.61, 0.68, 1.38, 1.41, glass),
-        ...Array.from({ length: 7 }, (_, i) =>
-          box(-0.62 + i * 0.24, 0, 0.119, 0.99, 2.32, 2.61, i % 2 ? trim : cream)),
-        ...sides(s => [
-          box(0.1, s * 0.91, 0.14, 0.03, 0.6, 1.18, trim),
-          box(0.1, s * 0.94, 0.085, 0.02, 0.68, 1.12, cream),
-        ]),
-      ];
+      return cart(base);
     case "bus":
     case "truck": {
       const bus = key === "bus";
@@ -187,6 +178,41 @@ function body(key, base) {
     }
     default: return base;
   }
+}
+
+// EL CARRITO DE HELADOS SE MANEJA DESDE ADENTRO: adelante el puesto del chofer —piso, asiento con respaldo, la
+// columna y el timón como el del Turbo, la trompa con sus faros—, atrás la hielera con su franja y sus tapas, y
+// encima la sombrilla a rayas sobre sus cuatro parales. Cotas del chofer (`driver`): asiento a 0,62 m en u 0,36,
+// piso a 0,42 y el timón a la mano en u 0,7.
+function cart(base) {
+  const wheels = base.filter(p => p.wheel).map(p => ({ ...p, hub: cream, hubK: 0.5 }));
+  return [
+    ...wheels,
+    box(0, 0, 0.98, 0.84, 0.26, 0.36, ink),
+    // la hielera
+    box(-0.38, 0, 0.55, 0.92, 0.36, 1.16, paint),
+    box(-0.38, 0, 0.555, 0.925, 0.74, 0.86, trim),
+    box(-0.38, 0, 0.53, 0.88, 1.16, 1.22, cream),
+    ...[-0.62, -0.14].map(u => box(u, 0, 0.2, 0.7, 1.22, 1.25, cream)),
+    ...[-0.62, -0.14].map(u => box(u, 0, 0.03, 0.2, 1.25, 1.28, ink)),
+    // el puesto del chofer: piso, asiento y respaldo
+    box(0.58, 0, 0.42, 0.86, 0.36, 0.42, paint),
+    box(0.36, 0, 0.13, 0.52, 0.42, 0.62, trim),
+    box(0.22, 0, 0.03, 0.52, 0.62, 1.0, trim),
+    ...sides(s => [box(0.58, s * 0.86, 0.42, 0.04, 0.42, 0.62, paint)]),
+    // la trompa con sus faros, la columna y el timón
+    box(0.9, 0, 0.1, 0.86, 0.36, 0.72, paint),
+    ...sides(s => [box(1.0, s * 0.55, 0.012, 0.16, 0.56, 0.66, cream)]),
+    box(0.77, 0, 0.05, 0.1, 0.5, 0.86, ink),
+    box(0.7, 0, 0.03, 0.32, 0.84, 0.92, ink),
+    // los parales y la sombrilla a rayas, de capas que se cierran hacia arriba
+    ...sides(s => [-0.86, 0.86].map(u => box(u, s * 0.8, 0.025, 0.05, 1.16, 2.3, ink))),
+    box(0, 0, 1.02, 1.04, 2.3, 2.38, trim),
+    ...Array.from({ length: 6 }, (_, i) => box(-0.85 + i * 0.34, 0, 0.085, 1.045, 2.3, 2.381, i % 2 ? trim : cream)),
+    box(0, 0, 0.78, 0.8, 2.38, 2.46, cream),
+    box(0, 0, 0.5, 0.52, 2.46, 2.53, trim),
+    box(0, 0, 0.18, 0.2, 2.53, 2.6, cream),
+  ];
 }
 
 // LA BICI BMX: cuadro de tubos finos en su color, horquilla y manubrio alto cromados, sillín gris, plato junto al eje

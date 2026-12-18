@@ -295,7 +295,10 @@ export function createAvatarLayer(parent) {
         for (const s of ["R", "L"]) {
           pose.scale.set([1, kT, 1], BONES.indexOf("thigh" + s) * 3);
           pose.scale.set([1 / kT, kS, 1], BONES.indexOf("shin" + s) * 3);
-          pose.scale.set([1, 1 / kS, 1], BONES.indexOf("foot" + s) * 3);
+          // el pie va girado respecto de la canilla (en el pedal): el estirón de ella le cae de sesgo, y se le devuelve
+          // por eje según su ángulo (la mejor diagonal que la deshace)
+          const f = BONES.indexOf("foot" + s), sn = Math.sin(pose.rot[f * 3 + 2]) ** 2;
+          pose.scale.set([1 / (1 + (kS - 1) * sn), 1 / (1 + (kS - 1) * (1 - sn)), 1], f * 3);
         }
         knees = back / kT; // la rodilla, `back` celdas más cerca de la cadera (en el marco del muslo, que va estirado)
       }

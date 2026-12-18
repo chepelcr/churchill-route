@@ -89,7 +89,17 @@ export const hipRows = (carved) => carved.joints[BONES.indexOf("thighR")][1];
 export function rigOf(carved) {
   const at = (name) => carved.joints[BONES.indexOf(name)];
   return { hip: hipRows(carved), hipX: at("thighR")[0], knee: at("shinR")[1], ankle: at("footR")[1], tall: carved.tall, crown: carved.crown,
-    seatDrop: seatDropOf(carved) };
+    seatDrop: seatDropOf(carved), shinFront: shinFrontOf(carved) };
+}
+
+/** CUÁNTO SOBRESALE LA CANILLA DELANTE DE LA RODILLA (celdas): sentada, eso asoma más allá del final del muslo y
+ *  la silueta baja en dos escalones; `gait.js → seatedLegs` corre la rodilla eso hacia atrás. */
+function shinFrontOf(carved) {
+  if (!carved.positions || !carved.skin) return 0;
+  const shin = BONES.indexOf("shinR"), J = carved.joints[shin], P = carved.positions;
+  let front = 0;
+  for (let i = 0; i < carved.skin.length; i++) if (carved.skin[i] === shin) front = Math.max(front, P[i * 3] - J[0]);
+  return front;
 }
 
 /**

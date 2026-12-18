@@ -276,8 +276,7 @@ export function createAvatarLayer(parent) {
       let lift = 0;
       if (sitting) {
         gaitPose(gait, rig, pose, { seated: true });
-        const thick = o.feet ? AVATARS.gait.seat.thighThickK || 1 : 1; // el muslo engrosado (`gait.js → seatedLegs`)
-        lift = (o.seatY - (shape.rig.hip + pose.root[1] - (shape.rig.seatDrop || 0) * thick) * cellM - o.Y) / cellM;
+        lift = (o.seatY - (shape.rig.hip + pose.root[1] - (shape.rig.seatDrop || 0)) * cellM - o.Y) / cellM;
         p.root.position.y += lift * cellM;
       }
       const toCells = (f) => f && f.map((v, i) => (v == null ? null : v / cellM - (i === 1 ? lift : 0)));
@@ -285,17 +284,19 @@ export function createAvatarLayer(parent) {
       gaitPose(gait, rig, pose, { rider: o.rider, seated: o.seated || !!o.chair, arms: o.arms, ph: o.ph, feet });
       // LAS MANOS A UN PUNTO (el manubrio, el timón): `reach` en metros de su marco (adelante, arriba, a su derecha)
       pose.scale = null;
+      let knees = 0;
       // SENTADA CON LAS PIERNAS ESTIRADAS (`gait.js → seatedLegs`): el muslo y la canilla a lo largo de su hueso. El
       // estirón del muslo le engordaría la canilla (que va a 90° de él) y el de la canilla, el pie: se devuelven
       if (pose.legs) {
-        // (con la rodilla a 90°, el largo del muslo cae en el espesor de la canilla y su espesor en el largo de ella)
-        const { thigh: kT, shin: kS, thick: kX = 1 } = pose.legs;
+        // (con la rodilla a 90°, el largo del muslo cae en el espesor de la canilla)
+        const { thigh: kT, shin: kS, knee: back = 0 } = pose.legs;
         pose.scale = new Float32Array(BONES.length * 3).fill(1);
         for (const s of ["R", "L"]) {
-          pose.scale.set([kX, kT, 1], BONES.indexOf("thigh" + s) * 3);
-          pose.scale.set([1 / kT, kS / kX, 1], BONES.indexOf("shin" + s) * 3);
+          pose.scale.set([1, kT, 1], BONES.indexOf("thigh" + s) * 3);
+          pose.scale.set([1 / kT, kS, 1], BONES.indexOf("shin" + s) * 3);
           pose.scale.set([1, 1 / kS, 1], BONES.indexOf("foot" + s) * 3);
         }
+        knees = back / kT; // la rodilla, `back` celdas más cerca de la cadera (en el marco del muslo, que va estirado)
       }
       // EN SU SILLA DE RUEDAS (`avatar/wheelchair.js`): sentada en ella y, sin otro papel para los brazos, con las
       // manos en el aro de empuje, que van con la rueda lo que la silla avanzó
@@ -310,6 +311,10 @@ export function createAvatarLayer(parent) {
         p.bones[i].scale.set(S ? S[i * 3] : 1, S ? S[i * 3 + 1] : 1, S ? S[i * 3 + 2] : 1);
       }
       p.bones[0].position.set(p.rest[0].x + pose.root[0], p.rest[0].y + pose.root[1], p.rest[0].z + pose.root[2]);
+      for (const s of ["shinR", "shinL"]) {
+        const i = BONES.indexOf(s);
+        p.bones[i].position.set(p.rest[i].x, p.rest[i].y + knees, p.rest[i].z);
+      }
       chairOf(p, o.chair, carved, travel);
       towelOf(p, o.towel, o, cellM * shape.rig.crown);
       rodOf(p, o.rod, shape, o.facing);

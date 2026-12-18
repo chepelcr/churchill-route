@@ -404,8 +404,8 @@
       "kneeDeg": 86,
       "elbowDeg": 52,
       "armDeg": 18,
-      "thighK": 1.8, "thighThickK": 1.7, "shinMaxK": 2.4,
-      "_legsNote": "SENTADA, UN SOLO QUIEBRE (`gait.js → seatedLegs`): el muslo se alarga `thighK` para salir horizontal del asiento y engorda `thighThickK` para tapar la pelvis (una sola línea del torso a la rodilla), y la canilla lo que falte para tocar el piso, hasta `shinMaxK`; la rodilla queda en escuadra. Las piernas de Tsuru son cortas y sin esto la pelvis y el muslo se leían como dos escalones."
+      "thighK": 2.6, "shinMaxK": 2.4,
+      "_legsNote": "SENTADA, UN SOLO QUIEBRE (`gait.js → seatedLegs`): el muslo se alarga `thighK` para salir horizontal del asiento, la rodilla se corre atrás lo que sobresale la canilla (al ras del muslo), y la canilla lo que falte para tocar el piso, hasta `shinMaxK`; la rodilla queda en escuadra. Las piernas de Tsuru son cortas y sin esto la pelvis y el muslo se leían como dos escalones."
     },
     "scale": {
       "_note": "LA ESTATURA: desde arriba la gente del puerto se exagera para leerse (`actors.json → person3d.topM`, la única copia de ese número); con la cámara a pie baja a `walkTopM`, con la misma mezcla de «cámara libre» que ya achica el vehículo. Las piernas de Tsuru son chibi —la cadera a `hipK` del alto—, así que a tamaño real el paso es corto y rápido.",

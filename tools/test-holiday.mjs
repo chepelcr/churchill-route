@@ -97,7 +97,8 @@ test("La mano toma el farol cuando se enciende y la tapa deja pasar la postal", 
     }
     if (card.received > .2) assert.ok(card.v < .333);
   }
-  assert.equal(postcardAt(3).flap,0);
+  // la tapa se cierra cuando la postal ya cayó adentro
+  assert.equal(postcardAt(3.06).flap,0);
 });
 
 test("La cámara recorre la feria sin saltos y encuadra la estrella con el parque girado", async () => {

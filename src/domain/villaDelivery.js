@@ -12,13 +12,14 @@ export function postcardAt(t) {
   // La mano la empuja hasta dejar el canto en la cara de la ranura; al soltarla sigue de largo, se inclina hacia
   // adentro y cae: se ve entrar por lo negro y hundirse detrás de la tapa, no desaparecer en la cara. El sobre va
   // a 1.38, por el medio de lo negro, lejos del rojo de abajo y del canto de la tapa abierta (1.49).
-  const fall = Math.max(0, Math.min(1, (t-2.23)/.6)) ** 2;
+  // Primero termina de entrar plana; cuando su borde pasa la cara de la ranura (2,42 s), se inclina y cae.
+  const fall = Math.max(0, Math.min(1, (t-2.23)/.6)) ** 2, tip = Math.max(0, Math.min(1, (t-2.42)/.41)) ** 2;
   const v = .83 - .174*present - .296*insert - .27*fall;
-  const h = 1.32 + .06*present - .34*fall;
-  const tilt = .79*(1-present) - 1.15*fall;
+  const h = 1.32 + .06*present - .34*tip;
+  const tilt = .79*(1-present) - 1.15*tip;
   const withdraw = slide(t,2.07,2.86), held = Math.max(v, .36);
   return {v,h,tilt, flap:1.42*(slide(t,1.23,1.56)-slide(t,2.72,3.05)),
-    reach:[(1.05-held)*(1-withdraw)+.16*withdraw, h-.16-.23*withdraw+.34*fall, .46],
+    reach:[(1.05-held)*(1-withdraw)+.16*withdraw, h-.16-.23*withdraw+.34*tip, .46],
     received: Math.sin(Math.PI*slide(t,2.46,3.52))};
 }
 /**

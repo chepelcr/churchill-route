@@ -592,17 +592,17 @@
           {
             "id": "parlante-pesebre-oeste",
             "asset": "parlante",
-            "u": 11.59,
-            "v": -28.69,
-            "angle": -19,
+            "u": 5.65,
+            "v": -33.4,
+            "angle": 90,
             "scale": 1
           },
           {
             "id": "parlante-pesebre-este",
             "asset": "parlante",
-            "u": 19.52,
-            "v": -31.53,
-            "angle": -20,
+            "u": 29.75,
+            "v": -42.5,
+            "angle": -58,
             "scale": 1
           },
           {

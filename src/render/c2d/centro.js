@@ -34,6 +34,8 @@ import { fillRigShadow, makeRig } from "./rig3d.js";
 import { paintMaleconPattern } from "./systemShapes.js";
 import { CANO_PX } from "./streets.js";
 import { roadPath } from "./cache.js";
+// el parque cuyo piso calcula por píxel la vista 3D (`three/ground.js → shadePark`): su textura va lisa
+const shaded = (place) => sink3d() && place.id === "mora";
 import { state } from "../../game/state.js";
 import { sink3d } from "../sink3d.js";
 import { centroFencePieces, centroGateLeaves } from "../../domain/centroFence.js";
@@ -93,13 +95,15 @@ function drawCentro(view) {
     // donde dos figuras se montan, el relleno de una tapa el cordón de la otra
     // y la unión queda con un solo borde.
     const floors = floorsOf(place);
-    ctx.strokeStyle = M.kerb; ctx.lineWidth = M.kerbWidthM * ppm * 2;
-    for (const f of floors) ctx.stroke(f.path);
+    // en el parque 3D el cordón y el adoquín los dibuja el sombreador del suelo (`three/ground.js → shadePark`)
+    if (!shaded(place)) {
+      ctx.strokeStyle = M.kerb; ctx.lineWidth = M.kerbWidthM * ppm * 2;
+      for (const f of floors) ctx.stroke(f.path);
+    }
     for (const f of floors) { ctx.fillStyle = M.floors[f.floor].fill; ctx.fill(f.path); }
     for (const f of floors) {
       const F = M.floors[f.floor];
-      // En el parque 3D, las juntas se calculan por fragmento en ground.js.
-      if (sink3d() && place.id === "mora" && f.floor === "adoquin" && place.relief) continue;
+      if (shaded(place) && f.floor === "adoquin") continue;
       paintMaleconPattern(ctx, f.band, view, F, f.path, (sink3d() && F.walkTileM || F.tileM) * ppm, "nonzero");
     }
     // LA ACERA QUE RODEA UNA BAHÍA DE PARQUEO (`place.bays`): antes de las calles, como la del Faro, y en el piso de la
@@ -138,7 +142,7 @@ function drawCentro(view) {
 // esa acera, debajo de todo, asoma entre el césped y la acera; los pisos grises, que se pintan encima, la tapan
 // donde un sendero sale a la calle. Recortada al lugar, con las mismas calles y el mismo ancho que la acera.
 function paintStreetKerb(place, view, ppm) {
-  if (!place.sidewalk) return;
+  if (!place.sidewalk || shaded(place)) return;
   const ob = place._ownBox || (place._ownBox = boxOf(place.own)), pad = 80;
   ctx.save();
   ctx.clip(place._own);
@@ -238,7 +242,7 @@ function paintCentroSidewalks(view, roads, sidewalkPx, pathFor, depth) {
     }
     ctx.clip(place._own);
     ctx.lineJoin = "round"; ctx.lineCap = "round";
-    ctx.strokeStyle = sidewalkPattern(place, F);
+    ctx.strokeStyle = shaded(place) ? F.fill : sidewalkPattern(place, F);
     for (const road of roads) {
       if (road.bridge || road.cls === "bridge" || !road.pts) continue;
       const b = road._bb || (road._bb = boxOf(road.pts));
@@ -315,7 +319,7 @@ function drawCentroStreetside(view) {
       for (const mo of place._paintMouths) place._mouths.addPath(pathOf(mo));
     }
     ctx.fillStyle = floor.fill; ctx.fill(place._mouths);
-    paintMaleconPattern(ctx, first.band, view, floor, place._mouths, (sink3d() && floor.walkTileM || floor.tileM) * W.PX_PER_M, "nonzero");
+    if (!shaded(place)) paintMaleconPattern(ctx, first.band, view, floor, place._mouths, (sink3d() && floor.walkTileM || floor.tileM) * W.PX_PER_M, "nonzero");
     if (M.mouth.withoutEdges.includes(place.id)) continue;
     for (const mo of place._paintMouths) {
       const p = mo.pts;

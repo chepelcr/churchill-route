@@ -20,7 +20,7 @@
 // lo que se para en la acera, en una parcela o en el parque se queda donde estaba. Las calles de tierra, de
 // lastre y los puentes quedan a ras, como en el lienzo.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { CanvasTexture, Color, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, PlaneGeometry, SRGBColorSpace, Vector3 } from "three";
+import { CanvasTexture, Color, DataTexture, Float32BufferAttribute, Group, LinearFilter, Mesh, MeshLambertMaterial, PlaneGeometry, RGBAFormat, SRGBColorSpace, Vector3 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { render as paintCanvas } from "../canvas2d.js";
 import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext } from "../c2d/gfx.js";
@@ -180,38 +180,108 @@ function kerbWalls(mask, i, j, hilly) {
   return faces;
 }
 
-// La textura sólo marca los límites. Las juntas conservan su grosor de cerca
-// sin cargar una imagen más grande para cada trozo que atraviesa el caminante.
-// LA MÁSCARA SE QUEDA ADENTRO DEL CORDÓN: a 512 x 768 para todo el parque (casi 20 cm por texel) y filtrada, las
-// juntas se pasaban sobre el cordón blanco de las islas. Ahora va a un texel de `PAVER_MASK_M` y se come `PAVER_KEEP_M`
-// del borde de cada piso, así el mosaico termina antes del cordón.
-const PAVER_MASK_M = 0.08, PAVER_KEEP_M = 0.14;
-function paverMask(park) {
-  const mask = document.createElement("canvas");
-  const wM = (park.x1 - park.x0) / ppm, hM = (park.y1 - park.y0) / ppm;
-  mask.width = Math.min(2048, Math.ceil(wM / PAVER_MASK_M));
-  mask.height = Math.min(2048, Math.ceil(hM / PAVER_MASK_M));
-  const g = mask.getContext("2d");
-  g.scale(mask.width / (park.x1 - park.x0), mask.height / (park.y1 - park.y0));
-  g.translate(-park.x0, -park.y0);
-  const outline = (p) => {
-    g.beginPath();
-    g.moveTo(p[0],p[1]);
-    for (let i = 2; i < p.length; i += 2) g.lineTo(p[i],p[i+1]);
-    g.closePath();
+// EL PISO DEL PARQUE SE CALCULA POR PÍXEL (Parque Mora y Cañas). Pintados en la textura del suelo, el cordón blanco
+// de las islas y el mosaico de la acera y de las bocas salían a la resolución del trozo —a escalones de cerca— y con
+// un mosaico distinto del de los senderos. Ahora la textura los deja lisos y el sombreador los dibuja con un CAMPO
+// DE DISTANCIAS al borde de las islas (`parkField`): el cordón es la franja de `kerbWidthM` del lado del césped, con
+// su borde exacto a cualquier distancia, y UN SOLO mosaico (`floors.adoquin.walkTileM`, la misma retícula) cubre los
+// senderos, la acera del parque y las bocas, y se detiene antes del cordón.
+const FIELD_RES_M = 0.1, FIELD_RANGE_M = 1.2;
+export const shadedPark = (place) => place?.id === "mora";
+
+function squaredEdt(mask, w, h) {
+  const INF = 1e12, D = new Float64Array(w * h);
+  for (let i = 0; i < w * h; i++) D[i] = mask[i] ? INF : 0;
+  const f = new Float64Array(Math.max(w, h)), d = new Float64Array(Math.max(w, h));
+  const v = new Int32Array(Math.max(w, h)), z = new Float64Array(Math.max(w, h) + 1);
+  const pass = (n) => {
+    let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < n; q++) {
+      let s;
+      for (;;) { const r = v[k]; s = ((f[q] + q * q) - (f[r] + r * r)) / (2 * q - 2 * r); if (s <= z[k] && k > 0) k--; else break; }
+      if (s <= z[k]) { v[0] = q; z[0] = -INF; z[1] = INF; k = 0; continue; }
+      k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+    }
+    k = 0;
+    for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = v[k]; d[q] = (q - r) * (q - r) + f[r]; }
   };
-  const floors = park.paved.filter(f => f.floor === "adoquin").map(f => f.paintPts || f.pts);
-  for (const p of floors) { outline(p); g.fill(); }
-  g.globalCompositeOperation = "destination-out";
-  g.lineWidth = 2 * PAVER_KEEP_M * ppm;
-  g.lineJoin = "round";
-  for (const p of floors) { outline(p); g.stroke(); }
-  const tex = new CanvasTexture(mask);
-  tex.flipY = false;
+  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = D[y * w + x]; pass(h); for (let y = 0; y < h; y++) D[y * w + x] = d[y]; }
+  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = D[y * w + x]; pass(w); for (let x = 0; x < w; x++) D[y * w + x] = d[x]; }
+  return D;
+}
+
+function parkField(park) {
+  const ppm = W.PX_PER_M, w = Math.ceil((park.x1 - park.x0) / ppm / FIELD_RES_M), h = Math.ceil((park.y1 - park.y0) / ppm / FIELD_RES_M);
+  const k = 1 / (ppm * FIELD_RES_M);
+  const canvas = () => {
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.setTransform(k, 0, 0, k, -park.x0 * k, -park.y0 * k); g.lineJoin = "round"; g.lineCap = "round"; g.fillStyle = g.strokeStyle = "#fff";
+    return g;
+  };
+  const poly = (g, p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); };
+  const roads = [];
+  for (const t of W.visibleTiles(park.x0, park.y0, park.x1, park.y1)) for (const r of t.roads) {
+    if (!r.bridge && r.cls !== "bridge" && r.pts) roads.push(r);
+  }
+  const band = (g) => {
+    g.save(); poly(g, park.own); g.clip();
+    for (const r of roads) { g.lineWidth = r.w + 2 * W.ACERA_PX; g.stroke(roadPath(r)); }
+    g.restore();
+  };
+  const mouths = (park.mouths || []).filter((mo) => MATERIALS.centro.mouth.paint || mo.paint);
+  // el césped de las islas: la cuadra menos todo lo que se pisa
+  const lawn = canvas();
+  poly(lawn, park.own); lawn.fill();
+  lawn.globalCompositeOperation = "destination-out";
+  for (const f of park.paved) { poly(lawn, f.paintPts || f.pts); lawn.fill(); }
+  for (const s of park.steps || []) { poly(lawn, s.pts); lawn.fill(); }
+  for (const s of [...mouths, ...(park.fused || [])]) { poly(lawn, s.pts); lawn.fill(); }
+  for (const b of park.bays || []) { poly(lawn, b.ring); lawn.fill(); }
+  band(lawn);
+  // dónde va el mosaico: el adoquín de los senderos, la acera del lugar y las bocas
+  const pave = canvas();
+  for (const f of park.paved) if (f.floor === "adoquin") { poly(pave, f.paintPts || f.pts); pave.fill(); }
+  for (const s of mouths) { poly(pave, s.pts); pave.fill(); }
+  band(pave);
+  const L = lawn.getImageData(0, 0, w, h).data, P = pave.getImageData(0, 0, w, h).data;
+  const inLawn = new Uint8Array(w * h), outLawn = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) { inLawn[i] = L[i * 4 + 3] > 127 ? 1 : 0; outLawn[i] = 1 - inLawn[i]; }
+  const dIn = squaredEdt(inLawn, w, h), dOut = squaredEdt(outLawn, w, h);
+  // distancia con signo al borde de la isla, en texeles: positiva en el césped (medida al centro del texel)
+  const field = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) field[i] = inLawn[i] ? Math.sqrt(dIn[i]) - 0.5 : 0.5 - Math.sqrt(dOut[i]);
+  // LA ESCALERA DEL RÁSTER SE ALISA SOBRE EL CAMPO: un desenfoque de la distancia deja el borde donde estaba y le
+  // quita el diente de cada texel (sin esto el cordón salía aserrado de cerca)
+  const tmp = new Float32Array(w * h), R = 2;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let k = -R; k <= R; k++) acc += field[y * w + Math.min(w - 1, Math.max(0, x + k))];
+      tmp[y * w + x] = acc / (2 * R + 1);
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let acc = 0;
+      for (let k = -R; k <= R; k++) acc += tmp[Math.min(h - 1, Math.max(0, y + k)) * w + x];
+      field[y * w + x] = acc / (2 * R + 1);
+    }
+  }
+  const data = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    const e = Math.max(-1, Math.min(1, field[i] * FIELD_RES_M / FIELD_RANGE_M));
+    data[i * 4] = Math.round((e * 0.5 + 0.5) * 255);
+    data[i * 4 + 1] = P[i * 4 + 3];
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new DataTexture(data, w, h, RGBAFormat);
+  tex.magFilter = tex.minFilter = LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 
-function shadeRelief(material, lighting, cx, cy) {
+// LA LUZ DEL PARQUE: las lomas de las islas sombreadas con el sol (`render/centroRelief.js`, si el trozo las tiene)
+// y el piso por píxel de arriba.
+function shadePark(material, lighting, cx, cy, relief) {
   const park = W.CENTRO.places.find(p => p.id === "mora");
   const floor = MATERIALS.centro.floors.adoquin;
   const angle = park.ang + floor.angDeg * Math.PI / 180;
@@ -219,30 +289,50 @@ function shadeRelief(material, lighting, cx, cy) {
   const axis = [Math.cos(angle)*scale, Math.sin(angle)*scale];
   const bounds = [park.x1 - park.x0, park.y1 - park.y0];
   const center = [(cx-park.x0-bounds[0]/2)/ppm, (cy-park.y0-bounds[1]/2)/ppm];
-  lighting.pavers ??= { value: paverMask(park) };
+  lighting.field ??= { value: parkField(park) };
   const R = MATERIALS.centro.relief;
+  const kerb = new Color(MATERIALS.centro.kerb), paved = new Color(floor.fill);
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.paverMask = lighting.pavers;
+    shader.uniforms.parkField = lighting.field;
     shader.uniforms.paverCenter = { value: center };
     shader.uniforms.paverBounds = { value: bounds.map(n => ppm / n) };
     shader.uniforms.paverAxis = { value: axis };
+    shader.uniforms.kerbInk = { value: kerb };
+    shader.uniforms.pavedInk = { value: paved };
     shader.uniforms.reliefDirection = lighting.direction;
     shader.uniforms.reliefStrength = lighting.strength;
-    shader.vertexShader = `attribute vec2 reliefSlope; varying vec2 lawnSlope; varying vec2 paving; uniform vec2 paverCenter;
+    shader.vertexShader = `${relief ? "attribute vec2 reliefSlope; " : ""}varying vec2 lawnSlope; varying vec2 paving; uniform vec2 paverCenter;
 ` + shader.vertexShader
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\n lawnSlope = reliefSlope; paving = position.xz + paverCenter;");
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n lawnSlope = ${relief ? "reliefSlope" : "vec2(0.0)"}; paving = position.xz + paverCenter;`);
     shader.fragmentShader = `uniform vec3 reliefDirection; uniform float reliefStrength; varying vec2 lawnSlope;
-uniform sampler2D paverMask; varying vec2 paving; uniform vec2 paverAxis; uniform vec2 paverBounds;
+uniform sampler2D parkField; varying vec2 paving; uniform vec2 paverAxis; uniform vec2 paverBounds;
+uniform vec3 kerbInk; uniform vec3 pavedInk;
+float parkInside; float parkEdge; float parkPave;
 ` + shader.fragmentShader
-      .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>
+      .replace("#include <map_fragment>", `#include <map_fragment>
         vec2 uvPark = paving * paverBounds + 0.5;
+        parkInside = float(all(lessThan(abs(uvPark-0.5),vec2(0.5))));
+        vec4 fieldTexel = texture2D(parkField, uvPark);
+        parkEdge = (fieldTexel.r - 0.5) * ${(2 * FIELD_RANGE_M).toFixed(3)};
+        parkPave = fieldTexel.g * parkInside;
+        float edgeAa = max(fwidth(parkEdge), 0.002);
+        float lawnSide = smoothstep(-edgeAa, edgeAa, parkEdge);
+        // el cordón: la franja del lado del césped, con su borde exacto
+        float kerbBand = lawnSide * (1.0 - smoothstep(${MATERIALS.centro.kerbWidthM.toFixed(3)} - edgeAa, ${MATERIALS.centro.kerbWidthM.toFixed(3)} + edgeAa, parkEdge));
+        // la orilla del adoquín, pareja hasta el cordón (la textura la deja a escalones)
+        float paveRim = (1.0 - lawnSide) * (1.0 - smoothstep(0.12, 0.2, -parkEdge)) * parkPave;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * pavedInk, paveRim * parkInside);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * kerbInk, kerbBand * parkInside);
+      `)
+      .replace("#include <colorspace_fragment>", `#include <colorspace_fragment>
         vec2 tile = vec2(dot(paving,paverAxis), dot(paving,vec2(-paverAxis.y,paverAxis.x)));
         vec2 aa = max(fwidth(tile), vec2(0.0001));
         vec2 edge = abs(fract(tile + 0.5) - 0.5);
         vec2 seam = 1.0 - smoothstep(vec2(0.027) - aa*0.5, vec2(0.027) + aa*0.5, edge);
         seam *= min(vec2(1.0), 0.054/aa);
         float grout = max(seam.x,seam.y);
-        float inPark = texture2D(paverMask,uvPark).a * float(all(lessThan(abs(uvPark-0.5),vec2(0.5))));
+        // un solo mosaico, sólo en el adoquín y a unos centímetros del cordón
+        float inPark = parkPave * (1.0 - smoothstep(-0.06, -0.02, parkEdge));
         float grain = fract(dot(floor(tile),vec2(0.37,0.11))) - 0.5;
         float fade = 1.0 - smoothstep(0.2,0.8,max(aa.x,aa.y));
         gl_FragColor.rgb *= 1.0 + inPark * fade * (0.065*grain - 0.24*grout);
@@ -277,9 +367,10 @@ function chunkMesh(i, j, tex, hilly, lighting, drop = 0) {
   const mat = new MeshLambertMaterial({
     map: tex, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
   });
-  if (slopes) {
-    geo.setAttribute("reliefSlope", new Float32BufferAttribute(slopes, 2));
-    shadeRelief(mat, lighting, cx, cy);
+  if (slopes) geo.setAttribute("reliefSlope", new Float32BufferAttribute(slopes, 2));
+  const park = W.CENTRO?.places.find(shadedPark);
+  if (park && !drop && cx + CHUNK_PX / 2 > park.x0 && cx - CHUNK_PX / 2 < park.x1 && cy + CHUNK_PX / 2 > park.y0 && cy - CHUNK_PX / 2 < park.y1) {
+    shadePark(mat, lighting, cx, cy, !!slopes);
   }
   const mesh = new Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -404,9 +495,9 @@ export function createGroundDetail(wallMaterial) {
       const d = Math.hypot((c.i + 0.5) * CHUNK_PX - fx, (c.j + 0.5) * CHUNK_PX - fy) / ppm;
       if (d > Math.max(KEEP_M, farM + 60)) free(key, c);
     }
-    if (lighting.pavers && !hasRelief && ![...chunks.values()].some(c => c.hilly)) {
-      lighting.pavers.value.dispose();
-      delete lighting.pavers;
+    if (lighting.field && !hasRelief && ![...chunks.values()].some(c => c.hilly)) {
+      lighting.field.value.dispose();
+      delete lighting.field;
     }
     stats.chunks = chunks.size;
     stats.painted += built;

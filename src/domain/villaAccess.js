@@ -1,8 +1,7 @@
-// Una escalera y una rampa paralelas, sin poste central que cierre el embarque.
+// LA ENTRADA ES SÓLO UNA ESCALERA, de 2,50 m y sin poste central que cierre el embarque. Tuvo al lado una rampa de
+// 1,47 m que dejaba el acceso demasiado ancho; quien va en silla sube ahora por la rampa de la salida, que ya baja en
+// tres tramos con dos descansos (`carouselExit.js`), y aborda desde allí (`villa.js → nearby`).
 export const steps = 8;
-// La escalera conserva sus 2,50 m completos. La silla llega por fuera.
-export const rampEdge = -1.25;
-export const rampLeft = -2.72;
 export const entryLane = radius => [0, -8.62, -radius + 0.28, 2.5];
 export const stairEnd = radius => -radius - 0.05;
 
@@ -29,8 +28,7 @@ export function railSegments(paths) {
       if (i === paths.length - 1) end -= 0.65;
       if (a === 0) start += 0.46;
       if (i === 1) start += 0.88;
-      const edge = i===0 && a<0 && s<0 ? rampLeft : c+s*half;
-      const at = t => axis === "u" ? [t, c + s * half] : [edge,t];
+      const at = t => axis === "u" ? [t, c + s * half] : [c + s * half, t];
       edges.push({ from: at(start), to: at(end), path });
     }
   }

@@ -29,7 +29,7 @@ try {
     const { exitWaypoints } = await import("/src/game/carouselExit.js");
     const { onPromenade } = await import("/src/game/strollers.js");
     const { SURFACE } = await import("/src/game/surfaces.js");
-    const { mounts, isSleigh, rideDuration, seatPose, berth, exitAngle, rideAngle, boarding } = await import("/src/domain/carousel.js");
+    const { mounts, isSleigh, rideDuration, seatPose, berth, exitAngle, exitLane, rideAngle, boarding } = await import("/src/domain/carousel.js");
     const item = villa().fixtures.find(it => it.kind === "carousel"), scene = villa().nativity;
     await W.ready(item.x, item.y, 1000, 1000);
     const check = (ok, msg) => { if (!ok) throw Error(msg); };
@@ -150,6 +150,10 @@ try {
       const last = rideAngle(slot, 0, rideDuration, r);
       check(Math.cos(last + slot * 2 * Math.PI / mounts.length - exitAngle(r)) > 0.999999, "exit");
       check(Math.abs(rideAngle(slot, 0, boarding + 30, r) - berth(slot) - 4 * Math.PI) < 1e-6, "laps");
+      // en silla se embarca por la salida: la montura espera allí y vuelve allí
+      const dock = exitAngle(r), atDock = seatPose(slot, rideAngle(slot, 0, boarding, r, dock), r);
+      check(Math.abs(Math.atan2(atDock.v, atDock.u) - dock) < 1e-6, "accessible berth");
+      check(Math.cos(rideAngle(slot, 0, rideDuration, r, dock) + slot * 2 * Math.PI / mounts.length - dock) > 0.999999, "accessible exit");
     }
     state.progress = loadProgress();
     state.progress.coins = 250;
@@ -166,7 +170,13 @@ try {
       const chair = type === "chair";
       state.player.avatar.wheelchair.enabled = chair;
       Object.assign(walk.actor, offset(item,0,-6.45));
-      if (chair) { visit(walk, 0); check(!walk.visit, "wheelchair on deer"); }
+      if (chair) {
+        // la escalera no es para la silla: se aborda arriba de la rampa de la salida
+        check(!nearby(walk), "wheelchair boards from the stairs");
+        Object.assign(walk.actor, offset(item, exitLane, item.widthM / 2 + 0.9));
+        check(nearby(walk) === item, "wheelchair cannot board from the exit ramp");
+        visit(walk, 0); check(!walk.visit, "wheelchair on deer");
+      }
       const slot = mounts.findIndex((m,i) => m === (chair ? "sleigh" : type) && !occupied(i));
       if (slot < 0) throw Error("no seat " + type);
       const coins = state.progress.coins;
@@ -187,6 +197,7 @@ try {
       check(!walk.visit && mounted && parkFooting(walk.actor.x,walk.actor.y), "boarding or landing");
     }
     // Pedir bajar a mitad del giro conserva la plaza y alinea el trineo con la salida.
+    state.player.avatar.wheelchair.enabled = false;
     Object.assign(walk.actor, offset(item,0,-6.45));
     const slot = mounts.findIndex((_, i) => isSleigh(i) && !occupied(i));
     visit(walk, slot);
@@ -223,7 +234,19 @@ try {
       stairLevels.add(boardwalkFloor(p.x,p.y).toFixed(4));
     }
     check(stairLevels.size === steps, "missing step");
-    for (const [ref,u,a,b] of [[item,-1.93,start-0.15,-6.43],[workshop,0,4.5,1.95],[mail,0,4.5,1.24]]) {
+    // la entrada del carrusel es sólo escalera: a pie se aborda arriba; la silla no la sube (sube por la salida)
+    state.player.avatar.wheelchair.enabled = false;
+    Object.assign(walk.actor, offset(item, 0.4, start + 0.6));
+    check(!nearby(walk), "boarding from the foot of the stairs");
+    Object.assign(walk.actor, offset(item, 0.4, -radius - 1.1));
+    check(nearby(walk) === item, "carousel interaction");
+    let riser = 0;
+    for (let n = 1; n <= 120; n++) {
+      const p = offset(item, -0.6, start + (end - start) * n / 120), q = offset(item, -0.6, start + (end - start) * (n - 1) / 120);
+      riser = Math.max(riser, parkWalkFloor(p.x, p.y) - parkWalkFloor(q.x, q.y));
+    }
+    check(riser > 0.03 && riser <= 0.29, "stairs climbable on foot but not in a chair " + riser);
+    for (const [ref,u,a,b] of [[workshop,0,4.5,1.95],[mail,0,4.5,1.24]]) {
       let last;
       for (let n=0; n<=120; n++) {
         const p = offset(ref,u,a+(b-a)*n/120);
@@ -236,7 +259,8 @@ try {
       check(nearby(walk) === ref, ref.kind+" interaction");
     }
     const lamps = () => window.seasons.seasonFixtures(place).filter(p=>p.kind==="villa-lamp");
-    check(lamps().length === 37, "lamp count");
+    const { islandCorners } = await import("/src/domain/parkLamps.js");
+    check(lamps().length === islandCorners.length, "lamp count");
     check(villa().fixtures.filter(p => p.kind === "villa-strand").length === 14, "strand count");
     for (let j = 0; j < 8; j++) {
       const a = Math.PI * j / 4;
@@ -315,7 +339,7 @@ try {
     walk.visit = { id: item.id, start: { ...walk.actor }, ride: true };
     walk.stride = walk.gait = 0;
     villa().end = 0;
-    check(lamps().length===37, "permanent lamps");
+    check(lamps().length===islandCorners.length, "permanent lamps");
     check(!parkFooting(walk.actor.x,walk.actor.y), "path should have expired");
     updateParkWalk(0.016);
     check(!walk.visit && parkFooting(walk.actor.x,walk.actor.y), "guest trapped after season");

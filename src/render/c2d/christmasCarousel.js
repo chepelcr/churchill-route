@@ -77,10 +77,25 @@ function plinth(R, r) {
   }
 }
 
+// EL ESCUDO DE LUZ, sobre cada espejo: un escudo alargado de vidrio ámbar con la punta hacia el arco, su marco
+// dorado, tres rayos y el foco de la punta. Ocupa la franja que va del espejo al alero.
+function shield(R, p, w, top, tip) {
+  const height = top - tip, shoulder = top - 0.72 * height;
+  const outline = (k, d, cap = top) => [p(-w * k, cap, d), ...sample(10, t =>
+    p(-w * k * 0.55 * Math.cos(Math.PI * t), shoulder - 0.28 * height * k * Math.sin(Math.PI * t), d)), p(w * k, cap, d)];
+  R.poly(outline(1, 0.015), gold);
+  crystal(R, outline(0.85, 0.03, top - 0.05), amber);
+  for (let i = -1; i <= 1; i++) {
+    R.glowLine([p(i * w * 0.26, shoulder - 0.06 + Math.abs(i) * 0.09, 0.07), p(i * w * 0.46, top - 0.11, 0.07)],
+      0.11, i ? V.light : lamp);
+  }
+  R.glow(p(0, shoulder - 0.03, 0.09), 0.142, lamp);
+}
+
 // Ventanas arqueadas en planos tangentes, del piso del plato hasta el alero: un marco de bronce, el espejo de
-// cuadros y, entre ventana y ventana, una pilastra dorada con sus focos.
+// cuadros, el escudo de luz encima y, entre ventana y ventana, una pilastra dorada con sus focos.
 export function mirrorPanels(R, r) {
-  const { center: c, halfWidth, low, spring } = mirrorLayout(r);
+  const { center: c, halfWidth, low, spring, high } = mirrorLayout(r);
   const n = mirrorCount, w = c * Math.tan(Math.PI / n);
   for (let j = 0; j < n; j++) {
     const a = TURN * j / n, p = panel(a, c);
@@ -90,6 +105,7 @@ export function mirrorPanels(R, r) {
     // el fondo plateado: entre cuadro y cuadro se ve una junta fina de espejo, no el bronce del marco
     R.poly(arch(halfWidth, 0.022), V.silver);
     pixelMirror(R, p, halfWidth, 0.03, low, spring, j);
+    shield(R, p, w, canopyBase - 0.1, high + 0.1);
     R.line([p(-w, 0.9), p(-w, canopyBase)], 0.061, gold);
     for (let k = 0; k < 5; k++) R.glow(p(-w, 1.6 + k * (canopyBase - 2) / 4, 0.05), 0.07, k % 2 ? amber : lamp);
     R.dot(p(-w, 3.74, 0.04), 0.082, gilt);
@@ -191,7 +207,8 @@ export function rotor(R, item, flat = false) {
   R.at(2, () => {
     mirrorPanels(R, r);
     lathe(R, [[c, 0.76], [c, 0.91, merlot], [c, 0.99, gold], [c - 0.08, 1.01, glint]], 32);
-    lathe(R, [[c, 4.76], [c + 0.06, 4.85, gilt], [c+0.06,4.8+roofLift,bronze], [c + 0.18, 4.97+roofLift, brass]], 32);
+    // sólo el capitel bajo el alero: sin la banda de bronce, los espejos y sus escudos quedan a la vista
+    lathe(R, [[c, canopyBase - 0.07], [c + 0.14, canopyBase + 0.02, brass]], 32);
   });
   R.at(5, () => {
     garlands(R, rimRadius(r) + 0.025, canopyBase - 0.38, 20, 0.09);

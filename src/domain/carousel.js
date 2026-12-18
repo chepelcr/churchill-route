@@ -12,25 +12,29 @@ export const dockEdge = (radius,u) => Math.sqrt(Math.max(0, (rimRadius(radius)-0
 export const isSleigh = i => mounts[i] === "sleigh";
 export const TURN = 2 * Math.PI;
 export const mirrorCount = 12;
-// LOS ESPEJOS DEL CENTRO SUBEN HASTA EL TECHO: el arco remata a 12 cm del alero (`canopyBase`), no donde estaba el
-// techo antes de levantarlo.
+// LOS ESPEJOS DEL CENTRO SUBEN HASTA LA FRANJA DE LAS LUCES: el arco remata `shieldM` bajo el alero (`canopyBase`), y
+// en esa franja —donde antes una banda de bronce tapaba la parte de arriba de los espejos— va el escudo de luz de
+// cada ventana.
 export const canopyBase = 4.95 + roofLift;
+export const shieldM = 1.2;
 export function mirrorLayout(radius) {
   const center = radius * 0.255;
   const halfWidth = center * Math.tan(Math.PI / mirrorCount) * 0.9;
-  const high = canopyBase - 0.12, spring = high - halfWidth;
+  const high = canopyBase - shieldM, spring = high - halfWidth;
   return { center, distance: center + 0.036, halfWidth, low: 1.01, spring, high };
 }
 export const exitLane = 1.5;
 export const exitAngle = radius => Math.acos(Math.min(1, exitLane / radius));
 
 export const boarding = 3.4, spinning = 30, docking = 4, rideDuration = boarding * 2 + spinning + docking;
-export const berth = (index) => -Math.PI / 2 - index * TURN / mounts.length;
+// Por la escalera se embarca al norte (`entryDock`); en silla, por la rampa de la salida (`exitAngle`).
+export const entryDock = -Math.PI / 2;
+export const berth = (index, dock = entryDock) => dock - index * TURN / mounts.length;
 const ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 
-// La montura se detiene frente a la entrada antes de que el pasajero cruce el plato.
-export function rideAngle(index, initial, elapsed, radius = 4) {
-  const start = berth(index);
+// La montura se detiene frente al muelle de embarque (`dock`) antes de que el pasajero cruce el plato.
+export function rideAngle(index, initial, elapsed, radius = 4, dock = entryDock) {
+  const start = berth(index, dock);
   if (elapsed < 1.45) {
     const delta = Math.atan2(Math.sin(start - initial), Math.cos(start - initial));
     return initial + delta * ease(elapsed / 1.45);
@@ -40,8 +44,8 @@ export function rideAngle(index, initial, elapsed, radius = 4) {
   const travel = progress < ramp ? progress ** 2 / (2 * ramp)
     : progress > 1 - ramp ? 1 - ramp - (1 - progress) ** 2 / (2 * ramp)
       : progress - ramp / 2;
-  const dock = ease((elapsed - boarding - spinning) / docking);
-  return start + 2 * TURN * travel / (1 - ramp) + (exitAngle(radius) + Math.PI / 2) * dock;
+  const docked = ease((elapsed - boarding - spinning) / docking);
+  return start + 2 * TURN * travel / (1 - ramp) + (exitAngle(radius) - dock) * docked;
 }
 
 // El trineo embarca por el costado. En los animales el pie exterior impulsa y la otra pierna pasa sobre la grupa.

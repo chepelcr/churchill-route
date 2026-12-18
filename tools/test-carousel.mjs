@@ -2,10 +2,11 @@ import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3 } from "three";
 import { createRideMirrors, reflectionPanels, setReflectionCamera } from "../src/render/three/rideMirrors.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TURN, mounts, isSleigh, rideHeight, seatPose, rideAngle, transferPose, rideDuration, boarding, spinning, exitAngle, berth } from "../src/domain/carousel.js";
+import { TURN, mounts, isSleigh, rideHeight, seatPose, rideAngle, transferPose, rideDuration, boarding, spinning, exitAngle, berth, canopyBase, mirrorCount, mirrorLayout } from "../src/domain/carousel.js";
 import { carousel } from "../src/render/c2d/carousel.js";
 import { christmasFrame, mirrorPanels } from "../src/render/c2d/christmasCarousel.js";
-import { holidaySeat, gate, pole, sleighSeat } from "../src/render/c2d/holidaySeats.js";
+import { holidaySeat, gate, pole, bushings, sleighSeat } from "../src/render/c2d/holidaySeats.js";
+import MATERIALS from "../src/assets/materials.json" with { type: "json" };
 import { meshRig } from "../src/render/three/rigMesh.js";
 
 test("Las ocho plazas conservan su radio y los dos trineos van al ras", () => {
@@ -32,12 +33,12 @@ test("Ambas variantes generan geometría válida para Three", () => {
       count++;
     } }, 0, 0, 0, 1, 0);
     if (holiday) {
+      // el armado entero: la base y lo que gira (el centro con sus espejos y el techo)
       christmasFrame(rig, { widthM: 10.4, heightM: rideHeight(10.4) });
-      mirrorPanels(rig, 5.2, true);
       for (const type of mounts) {
         holidaySeat(rig, type);
         if (type === "sleigh") { gate(rig); sleighSeat(rig); }
-        else pole(rig);
+        else { pole(rig); bushings(rig); }
       }
     } else carousel(rig, { rM: 4, t: 1.36, ph: 0 });
     rig.flush();
@@ -97,17 +98,46 @@ test("El techo y los adornos caben en la isla, incluso con la plataforma de 10,4
 });
 
 
-test("Los doce arcos reciben cristal y las lámparas del eje quedan encima", () => {
-  const panes = [], emitters = [];
-  mirrorPanels({ poly: points => panes.push(points) }, 5.2, true);
-  const rig = meshRig({ triangle() {} }, 0, 0, 0, 1, 0, null, {
-    emissive: { triangle(a, b, c) { emitters.push(a, b, c); } },
-  });
-  mirrorPanels(rig, 5.2, false);
-  assert.equal(panes.length, 12);
-  const crown = Math.max(...panes.flat().map(p => p[2]));
-  assert.ok(emitters.length > 100);
-  assert.ok(emitters.every(p => p[1] > crown));
+test("Los doce espejos son cuadros de vidrio, sin reflejo, y sobre cada uno va su escudo de luz", () => {
+  const V = MATERIALS.seasons.villa;
+  const glass = new Set([V.mirror, V.mirrorShade, V.mirrorLight, V.silver]);
+  const { center, halfWidth, low, spring, high } = mirrorLayout(5.2);
+  const cells = [];
+  mirrorPanels({ poly: (pts, ink) => cells.push({ pts, ink }), line() {}, glow() {}, glowLine() {}, dot() {} }, 5.2);
+  // el mosaico es lo que va en el plano del espejo, 3 cm delante del marco
+  const panes = new Set();
+  let crown = 0, count = 0;
+  for (const { pts, ink } of cells) {
+    const [cx, cy] = pts.reduce(([a, b], [x, y]) => [a + x / pts.length, b + y / pts.length], [0, 0]);
+    const k = Math.round(Math.atan2(cy, cx) / (TURN / mirrorCount)), a = k * TURN / mirrorCount;
+    if (!pts.every(([x, y, z]) => Math.abs(x * Math.cos(a) + y * Math.sin(a) - center - 0.03) < 1e-9 && z <= high + 1e-9)) continue;
+    assert.equal(pts.length, 4);
+    assert.ok(glass.has(ink), `tinta de espejo ${ink}`);
+    panes.add((k + mirrorCount) % mirrorCount);
+    count++;
+    for (const [x, y, z] of pts) {
+      const side = -x * Math.sin(a) + y * Math.cos(a);
+      assert.ok(Math.abs(side) <= halfWidth + 1e-9);
+      assert.ok(z >= low - 1e-9);
+      assert.ok(z <= spring + Math.sqrt(Math.max(0, halfWidth ** 2 - side ** 2)) + 1e-9, "el cuadro no se sale del arco");
+      crown = Math.max(crown, z);
+    }
+  }
+  assert.equal(panes.size, mirrorCount);
+  assert.ok(count > mirrorCount * 60, `un mosaico de cuadros, no un vidrio (${count})`);
+  assert.ok(crown > high - 0.06 && crown <= high + 1e-9, `el espejo sube hasta la franja de las luces (${crown})`);
+  // la franja de arriba es de los escudos: vidrio que alumbra, uno por ventana, entre el espejo y el alero
+  const lights = [];
+  const rig = meshRig({ triangle() {} }, 0, 0, 0, 1, 0, null, { emissive: { triangle(a, b, c) { lights.push([a, b, c]); } } });
+  mirrorPanels(rig, 5.2);
+  rig.flush();
+  const lit = new Set();
+  for (const tri of lights) {
+    const [x, y, z] = tri.reduce(([a, b, c], [u, v, w]) => [a + u / 3, b + v / 3, c + w / 3], [0, 0, 0]);
+    // el aparejo de Three pone la altura en la y y el norte del lienzo en -z
+    if (y > high && y < canopyBase) lit.add((Math.round(Math.atan2(-z, x) / (TURN / mirrorCount)) + mirrorCount) % mirrorCount);
+  }
+  assert.equal(lit.size, mirrorCount);
 });
 
 test("Cada cristal proyecta sus cuatro esquinas y refleja el ojo en el parque girado", () => {

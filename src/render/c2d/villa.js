@@ -5,7 +5,7 @@ import { DEFAULT_AVATAR } from "../../avatar/index.js";
 import { state } from "../../game/state.js";
 import { passengerGate, guestAt } from "../../game/villaGuests.js";
 import { dockEdge } from "../../domain/carousel.js";
-import { steps, rampLeft, rampEdge, stairEnd } from "../../domain/villaAccess.js";
+import { steps, stairEnd } from "../../domain/villaAccess.js";
 import { activeNativity } from "../../content/seasons.js";
 import { rail, litStep } from "./nativity.js";
 import { parade, paths, accessRails, ridePhase, deckHeight } from "../../game/villa.js";
@@ -36,23 +36,18 @@ function deck(R, item) {
   handrails(R, item);
   R.at(0.07, () => {
     for (const [x, a, b, width, axis] of paths(item)) {
+      // LA ENTRADA ES UNA ESCALERA DE ANCHO COMPLETO, sin la rampa que tuvo al costado (en silla se aborda por la
+      // salida): ocho peldaños iluminados y el muelle hasta el anillo de embarque.
       if (a < 0 && axis !== "u") {
         const end = stairEnd(item.widthM / 2), rise = (end - a) / steps;
-        const half = width / 2, bottom = deckHeight(item,x,a,b,a,axis,rampLeft);
-        const ramp = v => deckHeight(item,x,a,b,v,axis,rampLeft);
-        const top = ramp(end);
+        const half = width / 2, bottom = deckHeight(item,x,a,b,a,axis,true), top = deckHeight(item,x,a,b,end,axis,true);
         const wood = activeNativity()?.foliage[2] || MATERIALS.seasons.nativity.shingles[1];
-        R.poly([[rampLeft,a,bottom],[rampEdge,a,bottom],[rampEdge,end,top],[rampLeft,end,top]], V.planks);
-        R.poly([[rampLeft,a,bottom],[rampLeft,end,bottom],[rampLeft,end,top]],V.wood);
         for (let i = 0; i < steps; i++) {
           const v = a + rise * i, z = deckHeight(item,x,a,b,v + rise/2);
-          litStep(R, rampEdge, half, v + rise, v, bottom - 0.04, z, wood);
-          // Una tira continua en el acceso lateral, al ras de la rampa.
-          const h = ramp(v) + .023;
-          R.glowLine([[rampLeft+.075,v,h],[rampEdge-.025,v,h]],.045,V.light);
+          litStep(R, x - half, x + half, v + rise, v, bottom - 0.04, z, wood);
         }
-        R.glowLine([[rampLeft+.075,end,top+.023],[half-.075,end,top+.023]],.045,V.light);
-        dock(R,item.widthM/2,rampLeft,half,end,-1);
+        R.glowLine([[x-half+.075,end,top+.023],[x+half-.075,end,top+.023]],.045,V.light);
+        dock(R,item.widthM/2,x-half,x+half,end,-1);
         continue;
       }
       // Dividir justo en los cambios de pendiente. Cada esquina es un
@@ -93,7 +88,7 @@ function handrails(R, item) {
     for (const { from, to, path: [x,a,b,,axis] } of accessRails(item)) {
       const height = (v,t) => {
         const u = from[0] + t * (to[0] - from[0]);
-        return deckHeight(item,x,a,b,axis === "u" ? u : v,axis, a < 0 ? rampLeft : x);
+        return deckHeight(item,x,a,b,axis === "u" ? u : v,axis, true);
       };
       const n = Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1]) / 1.32);
       // Bordes cerrados al exterior. El canto termina debajo del pasamanos.

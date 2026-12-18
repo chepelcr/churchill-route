@@ -3,14 +3,14 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { villa, offset } from "../content/seasons.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { boarding, docking, TURN, entryDock, exitAngle, exitLane, mounts, isSleigh, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
+import { boarding, docking, TURN, exitAngle, exitLane, mounts, isSleigh, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
 import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } from "./villaGuests.js";
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
 import { bellRadius, bellColors, colorOf, duration as lightDuration } from "../domain/villaLights.js";
 import { sfx } from "./audio.js";
-import { entryLane, stairEnd, stairFraction, railSegments, nearRails } from "../domain/villaAccess.js";
+import { entryLane, rampEnd, railSegments, nearRails } from "../domain/villaAccess.js";
 import { exitPaths } from "./carouselExit.js";
 import AUDIO from "../assets/audio.json" with { type: "json" };
 
@@ -140,12 +140,12 @@ export function railBlocked(x, y, radius) {
   return false;
 }
 
-// `smooth`: en la escalera, la pendiente pareja de su pasamanos en vez del peldaño.
-export function deckHeight(item, center, a, b, v, axis = "v", smooth = false) {
+export function deckHeight(item, center, a, b, v, axis = "v") {
+  // la rampa de la entrada sube pareja del adoquín al plato
   if (item.kind === "carousel" && a < 0 && axis === "v") {
     const bottom = terrain(offset(item, center, a)) - terrain(item) + 0.019;
-    const t = Math.max(0, Math.min(1, (v - a) / (stairEnd(item.widthM / 2) - a)));
-    return bottom + (platform - bottom) * (smooth ? t : stairFraction(t));
+    const t = Math.max(0, Math.min(1, (v - a) / (rampEnd(item.widthM / 2) - a)));
+    return bottom + (platform - bottom) * t;
   }
   // Dos descansos planos. Se reparte el desnivel entre tres rampas según
   // su largo útil. Las superficies coinciden incluso en las cuatro esquinas.
@@ -189,21 +189,19 @@ export function boardwalkFloor(x, y) {
   return null;
 }
 const inChair = () => !!state.player?.avatar?.wheelchair?.enabled;
-// DÓNDE SE ABORDA: a pie, arriba de la escalera de la entrada; en silla, arriba de la rampa de la salida, porque la
-// escalera no se sube en silla. Devuelve el ángulo del muelle, o nada.
-function carouselDock(actor, item) {
+// Se aborda arriba de la rampa de la entrada, a pie o en silla.
+function atBoarding(actor, item) {
   const dx = (actor.x - item.x) / ppm, dy = (actor.y - item.y) / ppm;
   const u = dx*Math.cos(item.angle)+dy*Math.sin(item.angle);
   const v = dy*Math.cos(item.angle)-dx*Math.sin(item.angle);
-  const r = item.widthM / 2, [, , , stairWidth] = entryLane(r);
-  if (!inChair()) return Math.abs(u) < stairWidth / 2 && Math.abs(v + r + 1.15) < 1.55 ? entryDock : null;
-  return Math.abs(u - exitLane) < exitWidth / 2 && v > r - 0.3 && v < r + 1.7 ? exitAngle(r) : null;
+  const r = item.widthM / 2, [, , , width] = entryLane(r);
+  return Math.abs(u) < width / 2 && Math.abs(v + r + 1.15) < 1.55;
 }
 export function nearby(walk) {
   if (walk?.phase !== "walking" || walk.visit) return;
   return villa()?.fixtures.find(item => {
     if (item.kind === "villa-bell") return distance(walk.actor, item) <= bellRadius;
-    if (item.kind === "carousel") return !!carouselDock(walk.actor, item);
+    if (item.kind === "carousel") return atBoarding(walk.actor, item);
     if (item.kind === "lantern-workshop" || item.kind === "christmas-mail") {
       const dx = (walk.actor.x - item.x) / ppm, dy = (walk.actor.y - item.y) / ppm;
       const workshop = item.kind === "lantern-workshop";
@@ -227,8 +225,7 @@ export function visit(walk, choice) {
   }
   const initial = ridePhase(item);
   const slot = ride ? choice : null, pending = ride && changingSeats();
-  const dock = ride ? carouselDock(walk.actor, item) : null;
-  walk.visit = { id: item.id, initial, choice, slot, pending, gift, elapsed: 0, start: { ...walk.actor }, ride, dock };
+  walk.visit = { id: item.id, initial, choice, slot, pending, gift, elapsed: 0, start: { ...walk.actor }, ride };
   walk.vx = walk.vy = 0;
 }
 export function ridePhase(item) {
@@ -239,7 +236,7 @@ export function ridePhase(item) {
     const k = Math.min(1, (trip.elapsed - start) / seconds);
     return angle + delta * (1 - (1 - k) ** 2);
   }
-  return rideAngle(trip.slot, trip.initial, trip.elapsed, item.widthM / 2, trip.dock ?? entryDock);
+  return rideAngle(trip.slot, trip.initial, trip.elapsed, item.widthM / 2);
 }
 
 export function advanceVisitors(dt, floorAt) {
@@ -252,7 +249,7 @@ function positionRider(actor, item, trip, phase, chair) {
   const pose = seatPose(trip.slot, phase, item.widthM / 2);
   const { walk: step, approach, mount, seated, swing } = transferPose(t, sleigh);
   const radius = item.widthM / 2;
-  const outward = exiting ? exitAngle(radius) : trip.dock ?? entryDock;
+  const outward = exiting ? exitAngle(radius) : -Math.PI / 2;
   const angle = pose.angle + item.angle;
   const along = sleigh ? (chair ? 0 : -0.44) : -0.08;
   const seat = offset(item, pose.u + Math.cos(pose.angle) * along, pose.v + Math.sin(pose.angle) * along);

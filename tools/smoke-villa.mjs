@@ -29,7 +29,7 @@ try {
     const { exitWaypoints } = await import("/src/game/carouselExit.js");
     const { onPromenade } = await import("/src/game/strollers.js");
     const { SURFACE } = await import("/src/game/surfaces.js");
-    const { mounts, isSleigh, rideDuration, seatPose, berth, exitAngle, exitLane, rideAngle, boarding } = await import("/src/domain/carousel.js");
+    const { mounts, isSleigh, rideDuration, seatPose, berth, exitAngle, rideAngle, boarding } = await import("/src/domain/carousel.js");
     const item = villa().fixtures.find(it => it.kind === "carousel"), scene = villa().nativity;
     await W.ready(item.x, item.y, 1000, 1000);
     const check = (ok, msg) => { if (!ok) throw Error(msg); };
@@ -150,10 +150,6 @@ try {
       const last = rideAngle(slot, 0, rideDuration, r);
       check(Math.cos(last + slot * 2 * Math.PI / mounts.length - exitAngle(r)) > 0.999999, "exit");
       check(Math.abs(rideAngle(slot, 0, boarding + 30, r) - berth(slot) - 4 * Math.PI) < 1e-6, "laps");
-      // en silla se embarca por la salida: la montura espera allí y vuelve allí
-      const dock = exitAngle(r), atDock = seatPose(slot, rideAngle(slot, 0, boarding, r, dock), r);
-      check(Math.abs(Math.atan2(atDock.v, atDock.u) - dock) < 1e-6, "accessible berth");
-      check(Math.cos(rideAngle(slot, 0, rideDuration, r, dock) + slot * 2 * Math.PI / mounts.length - dock) > 0.999999, "accessible exit");
     }
     state.progress = loadProgress();
     state.progress.coins = 250;
@@ -171,10 +167,8 @@ try {
       state.player.avatar.wheelchair.enabled = chair;
       Object.assign(walk.actor, offset(item,0,-6.45));
       if (chair) {
-        // la escalera no es para la silla: se aborda arriba de la rampa de la salida
-        check(!nearby(walk), "wheelchair boards from the stairs");
-        Object.assign(walk.actor, offset(item, exitLane, item.widthM / 2 + 0.9));
-        check(nearby(walk) === item, "wheelchair cannot board from the exit ramp");
+        // en silla también se aborda arriba de la rampa de la entrada
+        check(nearby(walk) === item, "wheelchair cannot board from the entry ramp");
         visit(walk, 0); check(!walk.visit, "wheelchair on deer");
       }
       const slot = mounts.findIndex((m,i) => m === (chair ? "sleigh" : type) && !occupied(i));
@@ -216,7 +210,7 @@ try {
     check(villa().fixtures.filter(p => p.kind === "villa-garden").length === 6, "garden count");
     check(!ringBell(walk), "remote bell");
     const { villaTour } = await import("/src/render/cameras/villaTour.js");
-    const { steps, entryLane, stairEnd } = await import("/src/domain/villaAccess.js");
+    const { entryLane, rampEnd } = await import("/src/domain/villaAccess.js");
     const workshop = fixture("lantern-workshop");
     for (const f of [item, workshop, mail]) {
       const edges = accessRails(f);
@@ -227,26 +221,21 @@ try {
       }
     }
     const radius = item.widthM/2;
-    const [,start] = entryLane(radius), end = stairEnd(radius);
-    const stairLevels = new Set();
-    for (let n = 0; n < 80; n++) {
-      const p = offset(item,0.38,start+(end-start)*(n+0.5)/80);
-      stairLevels.add(boardwalkFloor(p.x,p.y).toFixed(4));
+    const [,start] = entryLane(radius), end = rampEnd(radius);
+    // la entrada es una rampa: sube pareja, sin peldaños, y a pie se aborda arriba, no al pie
+    let rise = 0, previous = null;
+    for (let n = 0; n <= 80; n++) {
+      const p = offset(item,0.38,start+(end-start)*n/80), h = boardwalkFloor(p.x,p.y);
+      if (previous != null) { check(h >= previous - 1e-9, "the entry ramp dips"); rise = Math.max(rise, h - previous); }
+      previous = h;
     }
-    check(stairLevels.size === steps, "missing step");
-    // la entrada del carrusel es sólo escalera: a pie se aborda arriba; la silla no la sube (sube por la salida)
+    check(rise < 0.03, "a step in the entry ramp " + rise);
     state.player.avatar.wheelchair.enabled = false;
     Object.assign(walk.actor, offset(item, 0.4, start + 0.6));
-    check(!nearby(walk), "boarding from the foot of the stairs");
-    Object.assign(walk.actor, offset(item, 0.4, -radius - 1.1));
-    check(nearby(walk) === item, "carousel interaction");
-    let riser = 0;
-    for (let n = 1; n <= 120; n++) {
-      const p = offset(item, -0.6, start + (end - start) * n / 120), q = offset(item, -0.6, start + (end - start) * (n - 1) / 120);
-      riser = Math.max(riser, parkWalkFloor(p.x, p.y) - parkWalkFloor(q.x, q.y));
-    }
-    check(riser > 0.03 && riser <= 0.29, "stairs climbable on foot but not in a chair " + riser);
-    for (const [ref,u,a,b] of [[workshop,0,4.5,1.95],[mail,0,4.5,1.24]]) {
+    check(!nearby(walk), "boarding from the foot of the ramp");
+    // y se sube igual en silla: la misma rampa, por cualquier lado de su ancho
+    state.player.avatar.wheelchair.enabled = true;
+    for (const [ref,u,a,b] of [[item,-0.6,start-0.15,-6.43],[item,0.7,start-0.15,-6.43],[workshop,0,4.5,1.95],[mail,0,4.5,1.24]]) {
       let last;
       for (let n=0; n<=120; n++) {
         const p = offset(ref,u,a+(b-a)*n/120);
@@ -343,7 +332,7 @@ try {
     check(!parkFooting(walk.actor.x,walk.actor.y), "path should have expired");
     updateParkWalk(0.016);
     check(!walk.visit && parkFooting(walk.actor.x,walk.actor.y), "guest trapped after season");
-    return { board, exit, still, moving, nativity: visits.size, tickets: 6, lanterns: 2, lights: 2, approaches: 8, steps, maxRise, colors: sequence.size, strollers: strollers.length };
+    return { board, exit, still, moving, nativity: visits.size, tickets: 6, lanterns: 2, lights: 2, approaches: 8, rampRise: +rise.toFixed(4), maxRise, colors: sequence.size, strollers: strollers.length };
   });
   assert.deepEqual(errors, []);
   console.log(report);

@@ -1,13 +1,9 @@
-// LA ENTRADA ES SÓLO UNA ESCALERA, de 2,50 m y sin poste central que cierre el embarque. Tuvo al lado una rampa de
-// 1,47 m que dejaba el acceso demasiado ancho; quien va en silla sube ahora por la rampa de la salida, que ya baja en
-// tres tramos con dos descansos (`carouselExit.js`), y aborda desde allí (`villa.js → nearby`).
-export const steps = 8;
+// LA ENTRADA ES UNA SOLA RAMPA LUMINOSA de 2,50 m, sin poste central que cierre el embarque, por la que suben todos,
+// a pie y en silla. Tuvo una escalera con una rampa de 1,47 m al costado, y juntas dejaban el acceso demasiado ancho.
+// Sus tiras de luz van cada `glowStepM` (`c2d/villa.js → deck`).
+export const glowStepM = 0.42;
 export const entryLane = radius => [0, -8.62, -radius + 0.28, 2.5];
-export const stairEnd = radius => -radius - 0.05;
-
-export function stairFraction(t) {
-  return Math.min(steps, Math.max(1, Math.floor(t * steps) + 1)) / steps;
-}
+export const rampEnd = radius => -radius - 0.05;
 
 // Contorno exterior de las tablas. Los dos codos dejan el ancho completo
 // del pasillo libre. El centro de cada tramo coincide con la ruta de los NPC.

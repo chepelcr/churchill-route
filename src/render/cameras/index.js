@@ -130,8 +130,10 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
     const a = trip.outward + 0.23;
     const radius = (trip.center.widthM / 2 + (3.12 + 6.28 * wide)) * ppm;
     const yaw = fixed ? trip.center.angle - Math.PI / 2 : a;
+    // dónde quedó el ojo, para esconder sólo lo que se le mete adelante (`rideSight.js`)
+    trip.eye = { x: trip.center.x + Math.cos(yaw) * radius, y: trip.center.y + Math.sin(yaw) * radius };
     return { blend: 1, pose: {
-      eye: [trip.center.x + Math.cos(yaw) * radius, trip.center.y + Math.sin(yaw) * radius, trip.base + 3.02 + 3.52 * wide],
+      eye: [trip.eye.x, trip.eye.y, trip.base + 3.02 + 3.52 * wide],
       aim: [trip.center.x, trip.center.y, trip.base + 2.59 + 2.42 * wide],
       up: [0, 0, 1], fovDeg: 58, free: 1,
     } };

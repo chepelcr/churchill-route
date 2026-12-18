@@ -16,6 +16,7 @@
 import { WORLD2D as W } from "../../world2d/index.js";
 import { SURFACE } from "../../game/surfaces.js";
 import { state } from "../../game/state.js";
+import { blocksRide, disc, riding } from "../rideSight.js";
 import { plantLightsAt, seasonTreeHidden } from "../../content/seasons.js";
 import { ACERA_PX, ctx, flatPath, hash01, mixColor, textureScale } from "./gfx.js";
 import { paintTopdown, topdownKind, topdownRecipe } from "./floraTop.js";
@@ -224,10 +225,9 @@ function leanClear(near, fx, fy, dx, dy, R) {
 }
 
 function paintFlora(sp, frame) {
-  // Las dos copas junto al plato cruzan la cámara durante la vuelta.
-  const ride = state.parkWalk?.visit;
-  if (ride?.ride && ride.center && Math.hypot(frame.x - ride.center.x, frame.y - ride.center.y)
-    < (ride.center.widthM / 2 + 2.7) * W.PX_PER_M) return;
+  // Montado en el carrusel, la copa que se le mete a la cámara durante la vuelta no se pinta; las demás sí
+  // (`rideSight.js`).
+  if (riding() && blocksRide(disc(frame.x, frame.y, 2.7 * W.PX_PER_M), 0.4 * W.PX_PER_M)) return;
   const form = FLORA.forms[sp.form], kind = F25.enabled ? topdownKind(TOP, form) : null;
   if (!kind) {
     if (sink3d()) return;   // sólo los árboles con receta desde arriba tienen cuerpo en 3D

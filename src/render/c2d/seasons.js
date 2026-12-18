@@ -16,6 +16,7 @@ import { queueOverLike } from "./bodies.js";
 import { registerLampSource } from "./nightlights.js";
 import { nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
 import { sink3d } from "../sink3d.js";
+import { blocksRide, box, riding } from "../rideSight.js";
 
 const TAU = Math.PI * 2;
 const M = MATERIALS.seasons;
@@ -384,6 +385,9 @@ export function isSeasonArch(item) {
   return item.kind === "holiday-arch" || item.kind === "light-tunnel";
 }
 
+// lo que mide un arco a lo largo del sendero: un túnel es hondo, un arco suelto es una lámina
+const archDepthM = (item) => item.kind === "light-tunnel" ? Math.min(7.6, item.widthM * 0.82) : 1;
+
 export function seasonArchTouchesCrown(item, crown, radius) {
   const c = Math.cos(item.angle), s = Math.sin(item.angle);
   const lift = parallaxOffset(state.cam, item.x, item.y, item.heightM, PX_PER_M);
@@ -391,7 +395,7 @@ export function seasonArchTouchesCrown(item, crown, radius) {
   const dx = crown.x + (crown.lean?.dx || 0) + crown.lift.dx * crownHeight - item.x - lift.dx / 2;
   const dy = crown.y + (crown.lean?.dy || 0) + crown.lift.dy * crownHeight - item.y - lift.dy / 2;
   const halfWidth = item.widthM * PX_PER_M / 2 + Math.abs(lift.dx * c + lift.dy * s) / 2;
-  const halfDepth = (item.kind === "light-tunnel" ? Math.min(7.6, item.widthM * 0.82) / 2 : 0.5) * PX_PER_M
+  const halfDepth = archDepthM(item) / 2 * PX_PER_M
     + Math.abs(lift.dy * c - lift.dx * s) / 2;
   const u = Math.max(0, Math.abs(dx * c + dy * s) - halfWidth);
   const v = Math.max(0, Math.abs(dy * c - dx * s) - halfDepth);
@@ -401,10 +405,9 @@ export function seasonArchTouchesCrown(item, crown, radius) {
 
 export function drawSeasonFixtures(fixtures) {
   for (const item of fixtures) {
-    if (state.parkWalk?.visit?.ride && isSeasonArch(item)) {
-      const center = state.parkWalk.visit.center;
-      if (center && Math.hypot(item.x - center.x, item.y - center.y) < 17 * PX_PER_M) continue;
-    }
+    // montado en el carrusel, sólo se esconde el arco que se le mete a la cámara (`rideSight.js`)
+    if (riding() && isSeasonArch(item) && blocksRide(box(item.x, item.y, item.angle, item.widthM * PX_PER_M / 2,
+      archDepthM(item) * PX_PER_M / 2), 0.9 * PX_PER_M)) continue;
     queueOverLike({ x: item.x, y: item.y, paint() {
       const sink = sink3d();
       if (item.kind === "nativity" && sink?.fixedRig) {

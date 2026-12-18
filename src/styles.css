@@ -1674,3 +1674,65 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   .villa-season .page-head { padding-top:max(12px,env(safe-area-inset-top)); }
 }
 @media(prefers-reduced-motion:reduce) { .holiday-bulb { animation:none; } }
+
+/* LA PORTADA NAVIDEÑA (`HolidayTrim.jsx → TitleFrame`): costados y abajo, nunca arriba, donde estorbaba la barra.
+   Sólo las esferas y los regalos reciben el dedo, y viven en los márgenes. */
+.holiday-frame { position:absolute; inset:0; z-index:32; pointer-events:none; overflow:hidden; }
+.holiday-side { position:absolute; top:clamp(58px,13vh,92px); bottom:clamp(30px,9vh,58px); width:clamp(34px,5.6vw,78px); }
+.holiday-side.holiday-left { left:0; }
+.holiday-side.holiday-right { right:0; transform:scaleX(-1); }
+.holiday-rope { position:absolute; inset:0; width:100%; height:100%; overflow:visible;
+  filter:drop-shadow(0 1px 1px color-mix(in srgb,var(--forest) 40%,transparent)); }
+.holiday-pine { stroke:#093d32; stroke-linecap:round; }
+.holiday-needles { stroke:#238151; stroke-linecap:round; }
+.holiday-chase { position:absolute; width:7px; height:10px; margin:-5px 0 0 -3.5px; border-radius:50%;
+  border:1px solid #9d602e; opacity:.55; animation:holiday-chase 1.98s linear infinite; }
+@keyframes holiday-chase { 0%,100%{opacity:.5;box-shadow:none} 12%{opacity:1;box-shadow:0 0 8px 2px var(--straw)} 30%{opacity:.62} }
+.holiday-bauble { position:absolute; left:50%; width:30px; margin-left:-15px; height:calc(var(--string) + 26px);
+  padding:0; border:0; background:none; pointer-events:auto; cursor:pointer; transform-origin:50% 0;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+  animation:holiday-sway 3.4s ease-in-out infinite alternate; }
+.holiday-bauble-1 { animation-duration:4.1s; }
+.holiday-bauble-2 { animation-duration:3s; }
+@keyframes holiday-sway { from{transform:rotate(calc(var(--sway) * -7deg))} to{transform:rotate(calc(var(--sway) * 7deg))} }
+.holiday-bauble[data-rung] { animation:holiday-ring 1.6s cubic-bezier(.2,.7,.3,1) 1, holiday-sway 3.4s ease-in-out 1.6s infinite alternate; }
+@keyframes holiday-ring { 0%{transform:rotate(0)} 14%{transform:rotate(calc(var(--sway) * 34deg))} 34%{transform:rotate(calc(var(--sway) * -24deg))}
+  54%{transform:rotate(calc(var(--sway) * 14deg))} 74%{transform:rotate(calc(var(--sway) * -7deg))} 100%{transform:rotate(calc(var(--sway) * -7deg))} }
+.holiday-string { position:absolute; top:0; left:50%; width:2px; margin-left:-1px; height:var(--string); background:var(--honey); }
+.holiday-ball { position:absolute; top:var(--string); left:50%; width:22px; height:22px; margin-left:-11px; border-radius:50%;
+  box-shadow:inset -3px -4px 0 color-mix(in srgb,var(--forest) 22%,transparent),0 2px 3px color-mix(in srgb,var(--forest) 30%,transparent); }
+.holiday-ball::before { content:""; position:absolute; top:-4px; left:50%; width:8px; height:5px; margin-left:-4px; border-radius:2px; background:var(--honey); }
+.holiday-bauble[data-rung] .holiday-ball { animation:holiday-glint 1.6s ease-out 1; }
+@keyframes holiday-glint { 0%{filter:brightness(1.6) drop-shadow(0 0 9px var(--straw))} 100%{filter:none} }
+.holiday-bottom { position:absolute; left:0; right:0; bottom:0; height:clamp(16px,4.6vh,26px); }
+.holiday-bottom svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.holiday-run { animation-duration:2.56s; }
+.holiday-gifts { position:absolute; bottom:clamp(6px,2vh,12px); display:flex; align-items:flex-end; gap:3px; }
+.holiday-gifts.holiday-left { left:clamp(4px,1.2vw,14px); }
+.holiday-gifts.holiday-right { right:clamp(4px,1.2vw,14px); }
+.holiday-gift { position:relative; padding:0; border:0; border-radius:3px; pointer-events:auto; cursor:pointer;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+  background-image:linear-gradient(90deg,transparent 42%,var(--ribbon) 42% 58%,transparent 58%),
+    linear-gradient(transparent 40%,var(--ribbon) 40% 56%,transparent 56%);
+  box-shadow:inset -3px -3px 0 color-mix(in srgb,var(--forest) 20%,transparent),0 2px 3px color-mix(in srgb,var(--forest) 28%,transparent); }
+.holiday-lid { position:absolute; left:-3px; right:-3px; top:-6px; height:8px; border-radius:2px; background:inherit;
+  box-shadow:0 1px 0 color-mix(in srgb,var(--forest) 25%,transparent); }
+.holiday-lid::after { content:""; position:absolute; left:50%; top:-7px; width:14px; height:8px; margin-left:-7px;
+  border-radius:50% 50% 30% 30%; border:3px solid var(--ribbon); border-bottom:0; box-sizing:border-box; }
+.holiday-gift[data-hop] { animation:holiday-hop .62s cubic-bezier(.3,1.6,.5,1) 1; }
+@keyframes holiday-hop { 0%{transform:translateY(0)} 35%{transform:translateY(-14px) rotate(-6deg)} 70%{transform:translateY(0) rotate(3deg)} 100%{transform:none} }
+.holiday-gift[data-hop] .holiday-lid { animation:holiday-lid .9s ease-out 1; }
+@keyframes holiday-lid { 0%{transform:none} 30%{transform:translateY(-12px) rotate(-14deg)} 100%{transform:none} }
+.holiday-spark { position:absolute; left:50%; top:0; width:6px; height:6px; margin-left:-3px; opacity:0; background:var(--straw);
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%); }
+.holiday-gift[data-hop] .holiday-spark { animation:holiday-spark .9s ease-out 1; }
+@keyframes holiday-spark { 0%{opacity:1;transform:translate(0,0) scale(.6)}
+  100%{opacity:0;transform:translate(calc((var(--k) - 1.5) * 16px),-34px) scale(1.2) rotate(90deg)} }
+@media(max-height:470px) {
+  .holiday-ball { width:18px; height:18px; margin-left:-9px; }
+  .holiday-gifts { transform:scale(.8); transform-origin:bottom; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .holiday-chase, .holiday-run, .holiday-bauble, .holiday-bauble[data-rung], .holiday-gift[data-hop],
+  .holiday-gift[data-hop] .holiday-lid, .holiday-gift[data-hop] .holiday-spark { animation:none; }
+}

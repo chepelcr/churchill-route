@@ -458,7 +458,7 @@ export default function App() {
       {screen === UI_SCREEN.PAUSED && <><HUD /><PauseScreen onResume={() => setScreen(UI_SCREEN.PLAYING)} onRestart={canRestart ? again : null} onSettings={() => openSettings(UI_SCREEN.PAUSED)} onQuit={quit} /></>}
       {(screen === UI_SCREEN.PLAYING || screen === UI_SCREEN.PAUSED) && <GameTweaks />}
       {holiday && ![UI_SCREEN.PLAYING, UI_SCREEN.RAILWAY].includes(screen) &&
-        <HolidayTrim boot={screen === UI_SCREEN.BOOT} />}
+        <HolidayTrim boot={screen === UI_SCREEN.BOOT} title={screen === UI_SCREEN.TITLE} />}
       {showRotatePrompt && <RotatePrompt onContinue={() => setAllowPortrait(true)} />}
     </>
   );

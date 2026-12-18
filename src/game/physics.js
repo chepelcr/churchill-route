@@ -1159,6 +1159,31 @@ function syncEditorCoinSpawns(arr, cam) {
   }
 }
 
+// LOS CARROS LE DAN PASO A LA GENTE (`simulation.json → yieldToPeople`). A quién: a tu personaje cuando caminás
+// (el parque se pisa hasta media calzada) y al peatón que va cruzando. El carro mira su carril hacia adelante y frena
+// hasta quedar parado frente a quien esté; con alguien bajo su cuerpo no avanza. Antes pasaba a través.
+function peopleOnTheRoad() {
+  const out = [], walk = state.parkWalk;
+  if (walk?.actor && walk.phase === "walking") out.push(walk.actor);
+  for (const pe of pedestrians) if (!pe.dead && pe.crossing) out.push(pe);
+  return out;
+}
+function yieldFor(c, people, dt) {
+  const Y = SIM.yieldToPeople, ppm = W.PX_PER_M;
+  const half = (c.w || 24) / 2, gap = Y.stopGapM * ppm, reach = half + gap + c.v * Y.reactS;
+  const side = (c.h || 12) / 2 + Y.sideM * ppm, cos = Math.cos(c.ang), sin = Math.sin(c.ang);
+  let want = 1;
+  for (const p of people) {
+    const dx = p.x - c.x, dy = p.y - c.y;
+    if (Math.abs(dx) > reach + side || Math.abs(dy) > reach + side) continue;
+    const ahead = dx * cos + dy * sin, across = dy * cos - dx * sin;
+    if (Math.abs(across) > side || ahead < -half || ahead > reach) continue;
+    want = Math.min(want, Math.max(0, (ahead - half - gap) / Math.max(1, reach - half - gap)));
+  }
+  const go = c.go ?? 1;
+  c.go = go + (want - go) * Math.min(1, dt / (want < go ? Y.brakeS : Y.pullAwayS));
+}
+
 // EL ESPACIO DE CADA QUIEN (`crowd.js`). Se corre quien anda suelto —paseantes, visitantes de la villa que no van
 // montados, la gente de la arena y el malecón—; el caminante de acera va atado a su calle y quien está sentado o
 // parado a propósito estorba sin moverse; la hinchada (`advanceFieldPed`), los bañistas, la mejenga y los pasajeros
@@ -1190,7 +1215,9 @@ export function advanceEntities(dt, withPlayer = true) {
 
   // Traffic — lane-follows its road polylines (spawns.js), handing off to a
   // connecting way at intersections; recycled only by the far cull.
+  const crossing = peopleOnTheRoad();
   for (const t of traffic) {
+    if (!t.editorRoute) yieldFor(t, crossing, dt);
     // a bus is the same vehicle on the same road network — it just stops
     if (t.editorRoute) advanceEditorRoute(t, dt);
     else if (t.kind === "bus") advanceBus(t, dt);

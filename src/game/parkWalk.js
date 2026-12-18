@@ -3,7 +3,7 @@ import { onPromenade } from "./strollers.js";
 import { updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
-import { state, pedestrians } from "./state.js";
+import { state, pedestrians, traffic } from "./state.js";
 import { input, keys, pad } from "./input.js";
 import { SURFACE } from "./surfaces.js";
 import { activeNativity, seasonSolids, offset, villa } from "../content/seasons.js";
@@ -389,15 +389,27 @@ const SLIDES = [0, Math.PI / 6, -Math.PI / 6, Math.PI / 3, -Math.PI / 3];
 /** ¿Tu personaje va en silla de ruedas? (`profile.js` → `state.player`) */
 const inChair = () => !!state.player?.avatar?.wheelchair?.enabled;
 
+// UN CARRO ES SÓLIDO: no se lo atraviesa caminando (él, por su parte, frena: `physics.js → yieldFor`). Si uno ya
+// quedó encima —se le cruzó a último momento—, se puede salir, pero no meterse más.
+function inCar(x, y) {
+  for (const c of traffic) {
+    const dx = x - c.x, dy = y - c.y;
+    if (Math.abs(dx) > 60 || Math.abs(dy) > 60) continue;
+    const cos = Math.cos(c.ang), sin = Math.sin(c.ang);
+    if (Math.abs(dx * cos + dy * sin) < (c.w || 24) / 2 + bodyPx && Math.abs(dy * cos - dx * sin) < (c.h || 12) / 2 + bodyPx) return true;
+  }
+  return false;
+}
+
 function freeStep(actor, sx, sy) {
-  const floor = parkWalkFloor(actor.x, actor.y);
+  const floor = parkWalkFloor(actor.x, actor.y), trapped = inCar(actor.x, actor.y);
   // a pie se sube un escalón; en silla, sólo lo que una rampa sube en un tramo (`onFoot.chair.stepM`)
   const rise = inChair() ? ON_FOOT.chair.stepM : 0.29;
   for (const a of SLIDES) {
     const c = Math.cos(a), sn = Math.sin(a), k = c;
     const dx = (sx * c - sy * sn) * k, dy = (sx * sn + sy * c) * k;
     const x = actor.x + dx, y = actor.y + dy;
-    if (parkFooting(x, y, true) && Math.abs(parkWalkFloor(x, y) - floor) <= rise) return [dx, dy];
+    if (parkFooting(x, y, true) && Math.abs(parkWalkFloor(x, y) - floor) <= rise && (trapped || !inCar(x, y))) return [dx, dy];
   }
   return null;
 }

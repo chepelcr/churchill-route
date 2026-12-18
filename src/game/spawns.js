@@ -189,7 +189,8 @@ function findNextRoad(c) {
 }
 export function advanceCarOnRoad(c, dt) {
   if (!c.road) { c.dead = true; return; }
-  c.s += c.v * dt * c.dir;
+  // `go`: cuánto de su velocidad lleva, si frenó por alguien que tiene adelante (`physics.js → yieldFor`)
+  c.s += c.v * (c.go ?? 1) * dt * c.dir;
   if (c.s <= 0 || c.s >= c.road.len) {
     const over = c.s <= 0 ? -c.s : c.s - c.road.len;
     const next = findNextRoad(c);

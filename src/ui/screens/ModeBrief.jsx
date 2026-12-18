@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import Icon from "../Icon.jsx";
@@ -19,9 +19,8 @@ const SKIES = ["sunny", "sunset", "night", "storm"];
 // the same string everywhere except Recorrer del Estero, which is the same mode
 // on the water and needs its own copy — the ciudad's card promises kiosks and
 // deliveries, and out there neither exists.
-export default function ModeBrief({ mode, brief = mode, onGo }) {
+export default function ModeBrief({ mode, brief = mode, sky, setSky }) {
   const t = useT();
-  const [sky, setSky] = useState("sunny");
   const SLOTS = {
     // the MODE is the title — "MODO" alone read as the heading, with the mode
     // itself demoted to a subtitle under it
@@ -50,21 +49,9 @@ export default function ModeBrief({ mode, brief = mode, onGo }) {
         <span><Icon name="target" size={14} /> {t(`modebrief.${brief}.rule2`)}</span>
       </div>
     ),
-    go: () => (
-      <button className="btn gold" onClick={() => onGo({ weather: mode === "arcade" ? sky : undefined })}>
-        {t("brief.go")}
-      </button>
-    ),
   };
   const ctx = { picksSky: mode === "arcade", turnsTheDay: brief === "explore" };
   const slot = (region) => <Slots screen={UI_SCREEN.MODEBRIEF} region={region} ctx={ctx} slots={SLOTS} />;
 
-  return (
-    <div className="overlay">
-      <div className="panel">
-        {slot("main")}
-        <div className="btn-row">{slot("actions")}</div>
-      </div>
-    </div>
-  );
+  return <div className="garage-brief">{slot("main")}</div>;
 }

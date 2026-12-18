@@ -1,6 +1,7 @@
+import CategoryBar from "../CategoryBar.jsx";
 import { economy } from "../../game/economy.js";
 import { band, dressForVilla } from "../../avatar/holiday.js";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { sfx } from "../../game/audio.js";
@@ -73,32 +74,6 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
   const [walking, setWalking] = useState(false);
   const [view3d, setView3d] = useState(false);
   const [focusAcc, setFocusAcc] = useState(null);
-  // LAS PESTAÑAS SE DESPLAZAN cuando no caben (en un teléfono no caben las nueve): un borde que se
-  // desvanece dice de qué lado hay más, y la elegida se trae a la vista.
-  const tabsRef = useRef(null);
-  const [more, setMore] = useState({ left: false, right: false });
-  const measureTabs = () => {
-    const el = tabsRef.current;
-    if (!el) return;
-    const left = el.scrollLeft > 2;
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
-    setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
-  };
-  useEffect(() => {
-    tabsRef.current?.querySelector(".avatar-tab.on")?.scrollIntoView?.({ block: "nearest", inline: "nearest", behavior: "smooth" });
-    measureTabs();
-  }, [category]);
-  useEffect(() => {
-    window.addEventListener("resize", measureTabs);
-    return () => window.removeEventListener("resize", measureTabs);
-  }, []);
-  // LAS FLECHAS DE LA BARRA: en un escritorio nadie adivina que la barra se arrastra; cada flecha corre lo que se ve
-  const scrollTabs = (dir) => {
-    const el = tabsRef.current;
-    if (!el) return;
-    sfx.play("menu_move");
-    el.scrollBy({ left: dir * Math.max(80, el.clientWidth * 0.7), behavior: "smooth" });
-  };
   const set = (patch) => setValue((v) => normalizeAvatar({ ...v, ...patch }));
   // con alto de sobra (una computadora, una tableta) las miniaturas crecen; en un teléfono acostado no hay
   const roomy = useMedia("(min-height: 560px)");
@@ -329,22 +304,8 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
       </div>
     ),
     // la barra de categorías y, si no caben, una flecha a cada lado (apagada del lado donde ya no hay más)
-    tabs: () => (
-      <div className={"avatar-tabs-bar" + (more.left || more.right ? " scrolls" : "")}>
-        <button type="button" className="tool-pill tab-arrow" disabled={!more.left} onClick={() => scrollTabs(-1)}
-          aria-label={t("avatar.tabsPrev")} title={t("avatar.tabsPrev")}><Icon name="prev" /></button>
-        <div className="avatar-tabs" role="tablist" aria-label={t("avatar.title")} ref={tabsRef} onScroll={measureTabs}
-          data-more-left={more.left || undefined} data-more-right={more.right || undefined}>
-          {CATEGORIES.map((id) => (
-            <button key={id} type="button" role="tab" id={`avatar-tab-${id}`} aria-selected={category === id}
-              aria-controls="avatar-panel" className={"avatar-tab" + (category === id ? " on" : "")}
-              onClick={() => { sfx.play("menu_move"); setCategory(id); }}>{t(`avatar.tab.${id}`)}</button>
-          ))}
-        </div>
-        <button type="button" className="tool-pill tab-arrow" disabled={!more.right} onClick={() => scrollTabs(1)}
-          aria-label={t("avatar.tabsNext")} title={t("avatar.tabsNext")}><Icon name="next" /></button>
-      </div>
-    ),
+    tabs: () => <CategoryBar prefix="avatar" label={t("avatar.title")} active={category} onChange={setCategory}
+      tabs={CATEGORIES.map(id => ({ id, label: t(`avatar.tab.${id}`) }))} />,
     options: () => (
       <div className="avatar-panel" id="avatar-panel" role="tabpanel" aria-labelledby={`avatar-tab-${category}`} key={category}>
         {PANELS[category]()}

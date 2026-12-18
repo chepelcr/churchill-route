@@ -54,6 +54,7 @@ export function ensureEconomy(p) {
   if (!Array.isArray(p.owned) || !p.owned.length) p.owned = [...FREE_VEHICLES];
   for (const v of FREE_VEHICLES) if (!p.owned.includes(v)) p.owned.push(v);
   if (!p.upgrades || typeof p.upgrades !== "object") p.upgrades = {};
+  if (!p.vehicleUpgrades || typeof p.vehicleUpgrades !== "object") p.vehicleUpgrades = {};
   if (!p.boosts || typeof p.boosts !== "object") p.boosts = {};
   if (!p.colors || typeof p.colors !== "object") p.colors = {};
   if (!Array.isArray(p.ownedColors)) p.ownedColors = [];
@@ -71,6 +72,11 @@ export function ensureEconomy(p) {
   selectGear(p.holiday, p.holiday.gear || {});
   if (!Array.isArray(p.ownedItems)) p.ownedItems = [];
   return p;
+}
+
+// Los niveles globales de las partidas anteriores siguen cubriendo toda la flota.
+export function vehicleLevel(progress, vehicle, line) {
+  return Math.max(progress?.upgrades?.[line] || 0, progress?.vehicleUpgrades?.[vehicle]?.[line] || 0);
 }
 
 const listeners = new Set();
@@ -104,19 +110,23 @@ export const economy = {
   },
 
   // --- upgrades (permanent, leveled) ---
-  upgradeLevel(line) { return state.progress.upgrades[line] || 0; },
-  upgradeEffect(line) {
+  upgradeLevel(line, vehicle = state.vehicleKey) { return vehicleLevel(state.progress, vehicle, line); },
+  upgradeEffect(line, vehicle = state.vehicleKey) {
     const u = UPGRADES[line];
-    return u ? u.levels[Math.min(this.upgradeLevel(line), u.levels.length - 1)] : 1;
+    return u ? u.levels[Math.min(this.upgradeLevel(line, vehicle), u.levels.length - 1)] : 1;
   },
-  nextUpgradePrice(line) {
-    const u = UPGRADES[line], lv = this.upgradeLevel(line);
+  nextUpgradePrice(line, vehicle = state.vehicleKey) {
+    const u = UPGRADES[line], lv = this.upgradeLevel(line, vehicle);
     return u && lv < u.prices.length ? u.prices[lv] : null;
   },
-  buyUpgrade(line) {
-    const price = this.nextUpgradePrice(line);
-    if (price === null || !this.spend(price)) return false;
-    state.progress.upgrades[line] = this.upgradeLevel(line) + 1;
+  buyUpgrade(line, vehicle = state.vehicleKey, quote = this.nextUpgradePrice(line, vehicle)) {
+    const price = this.nextUpgradePrice(line, vehicle);
+    const target = UPGRADES[line]?.appliesTo;
+    if (!this.ownsVehicle(vehicle) || (target && target !== "all" && target !== vehicle)
+        || !Number.isFinite(price) || price < 0 || price !== quote || !this.canAfford(price)) return false;
+    const levels = state.progress.vehicleUpgrades[vehicle] ??= {};
+    levels[line] = this.upgradeLevel(line, vehicle) + 1;
+    state.progress.coins -= price;
     emit();
     return true;
   },

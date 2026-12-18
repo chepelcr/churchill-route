@@ -1,25 +1,14 @@
-import React, { useState } from "react";
+import React from "react";
 import { useT, stageName, stageBrief } from "../../i18n/index.js";
 import { STAGE_KIND, UI_SCREEN } from "../../domain/vocabulary.generated.js";
-import { economy, BOOSTS } from "../../game/economy.js";
 import { gateCount, crossingCondition } from "../../game/crossing.js";
 import { crossingRuns } from "../../game/progress.js";
-import { sfx } from "../../game/audio.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import { WEATHER_ICON } from "./StageSelect.jsx";
 
-export default function StageBrief({ stage, onGo }) {
+export default function StageBrief({ stage }) {
   const t = useT();
-  const [armed, setArmed] = useState({});
-  // owned consumable boosts can be armed for this story run (consumed at start
-  // by modes.js armRun — same as the Arcade/Recorrer vehicle picker)
-  const totalBoosts = Object.keys(BOOSTS).reduce((s, id) => s + economy.boostCount(id), 0);
-  const toggleBoost = (id) => {
-    if (economy.boostCount(id) <= 0) { sfx.play("menu_denied"); return; }
-    sfx.play("menu_move");
-    setArmed((a) => ({ ...a, [id]: !a[id] }));
-  };
   // A crossing stage (s8, la Travesía) has no deliveries — its objective is the
   // gated run down the channel, so briefing it as "0 entregas" was both wrong
   // and the least appealing possible description of the level. The gate count
@@ -57,31 +46,11 @@ export default function StageBrief({ stage, onGo }) {
         {t(`cond.${cond.id}`)}
       </div>
     ),
-    boosts: () => (
-      <div className="picker-boosts">
-        <div className="shop-desc">{t("picker.boosts", { n: totalBoosts })}</div>
-        <div className="shop-tabs">
-          {Object.keys(BOOSTS).map((id) => (
-            <button key={id} disabled={economy.boostCount(id) <= 0}
-              className={"btn " + (armed[id] ? "gold" : "secondary")}
-              onClick={() => toggleBoost(id)}>
-              <Icon name={BOOSTS[id].icon} size={14} /> {t(`shop.${id}.name`)} ×{economy.boostCount(id)}
-            </button>
-          ))}
-        </div>
-      </div>
-    ),
-    go: () => <button className="btn gold" onClick={() => onGo(armed)}>{t("brief.go")}</button>,
   };
-  const ctx = { hasCondition: !!cond, hasBoosts: totalBoosts > 0 };
+  const ctx = {
+    hasCondition: !!cond,
+  };
   const slot = (region) => <Slots screen={UI_SCREEN.BRIEF} region={region} ctx={ctx} slots={SLOTS} />;
 
-  return (
-    <div className="overlay">
-      <div className="panel">
-        {slot("main")}
-        <div className="btn-row">{slot("actions")}</div>
-      </div>
-    </div>
-  );
+  return <div className="garage-brief">{slot("main")}</div>;
 }

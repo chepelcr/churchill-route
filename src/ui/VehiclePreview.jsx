@@ -1,11 +1,8 @@
-// Vehicle preview card content: the vehicle EXACTLY as it is driven —its 3D
-// boxes and its rider (`paintVehicleModel`)— big, on a little asphalt swatch,
-// plus stat bars. It used to paint `paintVehicle`, the flat art from before the
-// vehicles stood up, so the picker sold a car the game no longer draws.
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState, useMemo } from "react";
 import { paintVehicleModel, vehicleModelBounds } from "../render/Renderer.js";
 import { VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { traceVehicleSilhouette } from "../render/vehicleShapes.js";
+import { economy } from "../game/economy.js";
 import { VEHICLES } from "../game/vehicles.js";
 import { useT } from "../i18n/index.js";
 import Icon from "./Icon.jsx";
@@ -31,13 +28,24 @@ const norm = ([lo, hi], v) => 0.15 + 0.85 * ((v - lo) / (hi - lo || 1));
 
 export default function VehiclePreview({ vehKey, color = null }) {
   const t = useT();
-  const ref = useRef(null);
-  // optional paint override (equipped shop color) — paintVehicle reads veh.color
-  const veh = VEHICLES[vehKey] && color ? { ...VEHICLES[vehKey], color } : VEHICLES[vehKey];
+  const ref = useRef(null), view = useRef(null);
+  const [fallback, setFallback] = useState(false);
+  const veh = useMemo(() => color ? { ...VEHICLES[vehKey], color } : VEHICLES[vehKey], [vehKey, color]);
+  useEffect(() => {
+    if (fallback) return;
+    let active = true;
+    import("../render/three/vehicleTurntable.js").then(({ mountVehicle }) => {
+      if (!active || !ref.current) return;
+      view.current ??= mountVehicle(ref.current);
+      view.current.update(vehKey, veh);
+    }).catch(() => { if (active) setFallback(true); });
+    return () => { active = false; };
+  }, [vehKey, veh, fallback]);
+  useEffect(() => () => { view.current?.dispose(); view.current = null; }, [fallback]);
 
   useEffect(() => {
     const c = ref.current;
-    if (!c || !veh) return;
+    if (!fallback || !c || !veh) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = c.clientWidth, h = c.clientHeight;
     c.width = w * dpr; c.height = h * dpr;
@@ -66,18 +74,22 @@ export default function VehiclePreview({ vehKey, color = null }) {
     g.scale(scale, scale);
     paintVehicleModel(g, vehKey, veh);
     g.restore();
-  }, [vehKey, veh, color]);
+  }, [vehKey, veh, fallback]);
 
   if (!veh) return null;
   const range = statRange(veh.medium || VEHICLE_MEDIUM.LAND);
+  const launch = economy.upgradeEffect("launch", vehKey);
   const bars = [
     [t("veh.speed"), norm(range.top, veh.top), "var(--gold)"],
-    [t("veh.accel"), norm(range.accel, veh.accel), "var(--coral)"],
+    [t("veh.accel"), Math.min(1, norm(range.accel, veh.accel * launch)), "var(--coral)"],
     [t("veh.grip"), norm(range.grip, veh.grip), "var(--teal)"],
   ];
   return (
     <div className="veh-preview">
-      <canvas ref={ref} className="veh-canvas" aria-label={veh.name}></canvas>
+      <div className="vehicle-stage">
+        <canvas key={String(fallback)} ref={ref} className="veh-canvas" data-view={fallback ? "2d" : "3d"}
+          role="img" aria-label={veh.name} title={fallback ? veh.name : t("garage.rotate")} />
+      </div>
       <div className="veh-name">{veh.name}</div>
       <div className="veh-stats">
         {bars.map(([label, pct, color]) => (

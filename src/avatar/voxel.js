@@ -62,6 +62,7 @@ const GROUPS = [
   { id: "acc.headband", parts: ["acc.headband"], bone: "head", plan: "head" },
   { id: "acc.bandHat", parts: ["acc.bandHat"], bone: "head", plan: "head" },
   { id: "acc.santa", parts: ["acc.santa"], bone: "head", plan: "head" },
+  { id: "acc.pompom", parts: ["acc.pompom"], bone: "head", plan: "head" },
   { id: "acc.drum", parts: ["acc.drum"], bone: "spine", plan: "box" },
   { id: "acc.cap", parts: ["acc.cap"], bone: "head", plan: "head" },
   { id: "acc.hat", parts: ["acc.hat"], bone: "head", plan: "brim" },

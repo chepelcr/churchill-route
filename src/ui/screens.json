@@ -62,15 +62,6 @@
           "region": "main",
           "when": "hasCondition",
           "note": "la travesía rota entre cuatro condiciones por intento; «Bajamar despejada» y «Aguacero con marea alta» son dos niveles distintos"
-        },
-        {
-          "id": "boosts",
-          "region": "main",
-          "when": "hasBoosts"
-        },
-        {
-          "id": "go",
-          "region": "actions"
         }
       ]
     },
@@ -128,10 +119,6 @@
         {
           "id": "rules",
           "region": "main"
-        },
-        {
-          "id": "go",
-          "region": "actions"
         }
       ]
     },
@@ -604,21 +591,15 @@
       "name": "Escoger vehículo",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "Tres columnas, tres decisiones: la moto, su pintura y lo que uno se lleva. La fila de arriba —volver, título, monedas— es el marco de la tarjeta y está en todos los renders, así que no es un slot.",
+      "_why": "Una tarjeta por vehículo. El garaje reúne la pintura, las mejoras y los boosts de la partida.",
       "slots": [
         {
           "id": "vehicle",
           "region": "main"
         },
         {
-          "id": "color",
-          "region": "main"
-        },
-        {
-          "id": "boosts",
-          "region": "main",
-          "when": "armsBoosts",
-          "note": "Historia arma sus mejoras en el StageBrief, así que ahí esta columna no va — apiladas bajo la pintura hacían una tarjeta alta y despareja"
+          "id": "dots",
+          "region": "footer"
         }
       ]
     },

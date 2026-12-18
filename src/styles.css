@@ -919,45 +919,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 }
 .vehicles-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 10px 0; }
 .vchip.locked { opacity: 0.55; }
-.picker-boosts { margin-top: 4px; }
-
-/* ----- Vehicle picker (Arcade / Recorrer): three scale-to-fit cards ----- */
-.picker-wrap {
-  position: relative;
-  width: 1000px;
-  display: flex; flex-direction: column; align-items: center;
-  gap: 16px; text-align: center;
-}
-/* Fixed design sizes keep all three cards proportional; FitScale scales them
-   together instead of re-layouting individual elements for each phone. */
-.picker-boostcol { width: 210px; flex-shrink: 0; }
-.boost-list { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
-.boost-row { display: flex; align-items: center; gap: 6px; justify-content: flex-start; width: 100%; }
-.boost-row .boost-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.boost-row .boost-n { opacity: .85; }
-/* An unowned boost shows its price instead of a count, and buys in place. */
-.boost-row.empty { opacity: .72; }
-.boost-row .boost-buy { color: var(--gold, var(--straw)); font-weight: 700; }
-.boost-row.empty:disabled { opacity: .4; }
-
-.picker-layout { display: flex; gap: 16px; align-items: stretch; justify-content: center; }
-.picker-veh {
-  width: 290px; flex-shrink: 0;
-  display: flex; flex-direction: column; gap: 10px;
-}
-/* the Go button sits centered at the card bottom */
-.picker-veh .hero-play { align-self: center; }
-/* the paint card hugs its swatch column — no dead space at the sides */
-.picker-side {
-  width: auto; flex-shrink: 0;
-  display: flex; flex-direction: column; gap: 12px; text-align: center;
-}
-/* vertical paint column so the side card carries no dead horizontal space */
-.picker-side .swatches { flex-direction: column; flex-wrap: nowrap; align-items: center; justify-content: center; }
-.picker-side .swatch { width: 40px; height: 40px; border-radius: 10px; }
-.picker-getbtn { font-size: 12px; }
-
-
 /* ----- Purchase confirmation ----- */
 .confirm-panel { max-width: 360px; text-align: center; }
 .confirm-item {
@@ -1188,11 +1149,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 }
 .veh-stat .bar .fill { display: block; height: 100%; border-radius: 4px; transition: width 0.25s cubic-bezier(0.2,0.9,0.3,1); }
 .veh-stat .ice { color: var(--haze); letter-spacing: 2px; }
-.vehicles-col { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(4px, 0.8vh, 6px); }
-.vehicles-col .vchip {
-  text-align: center; font-size: clamp(9.5px, 1.6vh, 11px); padding: clamp(4px, 0.9vh, 6px) 6px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
 /* very short landscape screens: tighten the header + hero */
 @media (max-height: 520px) {
   .shell-title { font-size: clamp(16px, 4.5vh, 24px); }
@@ -1735,4 +1691,108 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 @media(prefers-reduced-motion:reduce) {
   .holiday-chase, .holiday-run, .holiday-bauble, .holiday-bauble[data-rung], .holiday-gift[data-hop],
   .holiday-gift[data-hop] .holiday-lid, .holiday-gift[data-hop] .holiday-spark { animation:none; }
+}
+
+.store-page .avatar-tabs-bar { margin: 10px auto 4px; width: min(100%, 920px); }
+.store-page .avatar-tabs { justify-content: safe center; touch-action: pan-x; }
+.store-page .avatar-tab { padding-inline: 16px; }
+.store-body { overflow-y: auto; justify-content: safe center; overscroll-behavior: contain; padding: 8px 0 16px; scrollbar-width: thin; }
+.store-body > * { flex: none; }
+.store-body > .season-grid {
+  display: grid; max-width: 860px; gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 204px), 1fr));
+}
+.season-grid > button { grid-column: 1/-1; justify-self: center; }
+.season-product { aspect-ratio: 1; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.season-art { height: 48px; display: grid; place-items: center; }
+.season-product .shop-info { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.season-product .shop-info b { font-size: 15px; }
+.season-product .shop-desc { line-height: 1.2; font-size: 12px; }
+.season-product .btn { padding: 8px 12px; }
+
+/* Selección y garajes */
+.vehicle-picker .stage-carousel { flex: none; justify-content: center; }
+.vehicle-picker .page-body { overflow-y: auto; justify-content: safe center; padding: 8px 0; }
+.picker-veh { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 12px; }
+.picker-veh .hero-play { align-self: center; }
+.vehicle-stage {
+  position: relative; isolation: isolate; border-radius: 14px;
+  background: linear-gradient(155deg, var(--lrc-lagoon-wash), var(--lrc-lagoon));
+}
+.vehicle-stage::before {
+  content: ""; position: absolute; inset: 64% 14% 7%; z-index: -1;
+  border-radius: 50%; background: radial-gradient(ellipse, rgba(var(--shadow-rgb), 0.27), transparent 70%);
+}
+.vehicle-stage canvas { height: clamp(100px, 25vh, 230px); cursor: grab; touch-action: pan-y; image-rendering: auto; }
+.vehicle-stage canvas:active { cursor: grabbing; }
+.picker-veh .veh-canvas { height: clamp(94px, 40vh, 340px); }
+:is(.workshop, .vehicle-picker) .veh-name { font: clamp(15px, 3.2vh, 25px) var(--font-display); }
+:is(.workshop, .vehicle-picker) .veh-stats { grid-template-columns: 1fr 1fr; column-gap: 16px; }
+.veh-stat .ice { color: var(--lrc-lagoon-strong); }
+.workshop-body {
+  display: grid; grid-template-columns: 1fr 1.15fr; width: min(100%, 1020px);
+  gap: clamp(8px, 1.6vw, 18px); min-height: 0; height: min(100%, 520px); margin: auto;
+  padding-top: 12px;
+}
+.workshop-options, .workshop-ride { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.workshop-scroll, .workshop-model {
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  min-height: 0; flex: 1; padding: 3px; touch-action: pan-y;
+}
+.workshop-model { display: flex; flex-direction: column; justify-content: safe center; }
+.workshop-model > * { flex: none; }
+.workshop-action { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.workshop-action .btn { margin: 0; align-self: stretch; flex: 1; padding: 10px 6px; }
+.workshop-options, .store-body .railway-ladder { text-align: left; }
+.workshop .avatar-tab, .store-page .avatar-tab { background: var(--lrc-lagoon-wash); color: var(--lrc-lagoon-ink); }
+.workshop .avatar-tab.on, .store-page .avatar-tab.on { background: var(--lrc-gold); }
+.workshop .railway-pips span:not(.on), .store-body .railway-pips span:not(.on) { background-color: var(--lrc-lagoon); }
+.garage-brief { text-align: center; }
+.garage-brief h2 { margin: 6px auto; }
+.garage-boost { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 12px 0; gap: 8px; }
+.garage-boost > div { grid-column: 1/-1; }
+.garage-boost small { display: block; }
+.garage-boost .btn, .workshop .railway-buy { font-size: 12px; padding: 9px; }
+.workshop .swatches { padding: 14px; }
+.workshop .railway-garage-head { text-align: left; }
+.workshop .railway-coins { color: var(--lrc-lagoon-ink); background: var(--lrc-gold); }
+@media (max-height: 500px) {
+  :is(.workshop, .vehicle-picker) .page-title { font-size: clamp(14px, 3vw, 20px); }
+  :is(.workshop, .vehicle-picker, .store-page) .page-head { padding-block: max(9px, env(safe-area-inset-top)) 6px; flex-wrap: nowrap; }
+  :is(.workshop, .vehicle-picker, .store-page) .page-head .btn { font-size: 12px; padding: 7px 10px; }
+  .picker-veh .veh-canvas { height: clamp(85px, calc(100dvh - 234px), 210px); }
+  .picker-veh { gap: 6px; }
+  .workshop-body { padding-top: 6px; }
+  .workshop-action .btn { font-size: 12px; padding: 8px 4px; }
+  .workshop .railway-figure { height: 19vh; margin: 2px 0; }
+  .workshop .railway-stats { margin: 2px 0; padding: 2px 0; }
+  .workshop .railway-stats > div { font-size: 10px; }
+  .workshop .veh-canvas { height: clamp(76px, calc(100dvh - 220px), 178px); }
+  .workshop .veh-stats { column-gap: 6px; }
+  .workshop .veh-stat .lbl { font-size: 9px; width: 56px; }
+}
+@media (max-width: 550px) {
+  .workshop-body { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; height: 100%; }
+  .workshop .veh-canvas { height: 16vh; }
+  .page-card.vehicle-picker .page-title { font-size: 14px; }
+  .vehicle-picker .veh-stats { grid-template-columns: 1fr; }
+}
+:is(.store-page, .workshop) .coin-pill { color: var(--lrc-lagoon-ink); }
+.store-page .shop-item { background: var(--lrc-cream); }
+.store-page .shop-state.ok { color: var(--lrc-lagoon-strong); font-weight: 700; }
+.store-page .shop-carousel { align-items: center; justify-content: center; max-width: 540px; }
+.store-page .shop-item-hero { margin: 0; }
+.store-page .veh-preview { width: 100%; }
+.garage-boost .btn { min-width: 92px; }
+.garage-boost + .garage-boost { border-top: 1px solid var(--lrc-lagoon-border); }
+
+/* En horizontal corto, dejar la primera fila y sus precios enteros al abrir.
+   El taller sigue en la misma zona desplazable, después de los artículos. */
+@media (max-height: 500px) {
+  .season-grid > button { order: 1; }
+  .store-page .shop-item-hero .veh-stats { grid-template-columns: 1fr 1fr; column-gap: 10px; }
+  .store-page .shop-item-hero { padding: 8px 12px; gap: 5px; }
+  .store-page .shop-item-hero .btn { padding: 6px 12px; }
+  .store-page .shop-carousel .veh-canvas { height: clamp(72px, 25vh, 122px); }
+  .store-page .store-body { padding-bottom: 6px; gap: 6px; }
 }

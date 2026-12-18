@@ -283,9 +283,12 @@
         "hair",
         "acc.cap",
         "acc.hat",
+        "acc.santa",
+        "acc.pompom",
         "acc.headband"
       ],
       "shape": {
+        "acc.pompom": { "exp": 2.2, "slack": 1.05 },
         "head": {
           "exp": 2.6,
           "slack": 1.0

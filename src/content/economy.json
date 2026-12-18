@@ -23,6 +23,11 @@
       "levels": [1, 0.9, 0.8, 0.7], "prices": [200, 500, 1000],
       "effect": "melt multiplier — lower is slower"
     },
+    "launch": {
+      "name": "Arranque", "icon": "rocket",
+      "levels": [1, 1.04, 1.08, 1.12], "prices": [200, 500, 1000],
+      "effect": "acceleration multiplier"
+    },
     "turbotank": {
       "name": "Turbo tank", "icon": "flame",
       "levels": [1.35, 1.42, 1.48, 1.55], "prices": [200, 500, 1000],

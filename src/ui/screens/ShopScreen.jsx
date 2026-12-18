@@ -1,10 +1,14 @@
+import { Paints, Upgrades, PurchaseDialog } from "../Workshop.jsx";
+import CategoryBar from "../CategoryBar.jsx";
 import HolidayLibrary from "../HolidayLibrary.jsx";
 import React, { useState, useEffect } from "react";
-import { products } from "../../avatar/holiday.js";
+import { PixelCells } from "../avatar/PixelAvatar.jsx";
+import { composeAvatar, cropSprite, DEFAULT_AVATAR } from "../../avatar/index.js";
+import { products, band, dressForVilla } from "../../avatar/holiday.js";
 import { villa } from "../../content/seasons.js";
 import { Game } from "../../game/index.js";
 import { VEHICLES, vehicleMedium } from "../../game/vehicles.js";
-import { economy, VEHICLE_PRICES, UPGRADES, BOOSTS, COLORS, COIN_PACKS } from "../../game/economy.js";
+import { economy, VEHICLE_PRICES, BOOSTS, COIN_PACKS } from "../../game/economy.js";
 import { iap } from "../../monetize/iap.js";
 import { sfx } from "../../game/audio.js";
 import { useT } from "../../i18n/index.js";
@@ -14,6 +18,26 @@ import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import { SHOP_ITEMS, SHOP_TABS } from "../../game/editorContent.js";
+
+// Miniaturas de las mismas capas que se equipan en el editor.
+function SeasonArt({ id }) {
+  const sprite = React.useMemo(() => {
+    if (id === "cane" || id === "lantern") return null;
+    const gear = id === "uniform" ? band : id === "drum" ? { drum: true } : { hat: id };
+    return cropSprite(composeAvatar(dressForVilla({ ...DEFAULT_AVATAR, accessories: [] }, gear),
+      { layers: id === "uniform" ? undefined : ["accessories"] }));
+  }, [id]);
+  if (sprite) return <PixelCells sprite={sprite} scale={Math.max(1, Math.floor(Math.min(70 / sprite.width, 48 / sprite.height)))} />;
+  return <svg width="42" height="42" viewBox="0 0 24 24" aria-hidden="true">
+    {id === "cane" ? <>
+      <path d="M6 21L13 5Q15 1 19 4Q22 7 19 11" fill="none" stroke="var(--coral)" strokeWidth="5" />
+      <path d="M6 21L13 5Q15 1 19 4Q22 7 19 11" fill="none" stroke="var(--paper-pure)" strokeWidth="4" strokeDasharray="3 3" />
+    </> : <>
+      <path d="M9 6V2H15V6M5 7H19L21 19H3Z" fill="var(--lrc-gold)" stroke="currentColor" strokeWidth="2" />
+      <path d="M3 6H21M2 20H22M12 8V18" stroke="var(--coral)" strokeWidth="3" />
+    </>}
+  </svg>;
+}
 
 const STANDARD_TABS = new Set(["vehicles", "boats", "upgrades", "boosts", "colors", "packs"]);
 
@@ -62,8 +86,7 @@ function VehicleCarousel({ keys, startKey, askBuy, price, t }) {
 
 // The Churchill-coins shop — a FULL-SCREEN page (edge to edge, no floating
 // card): header (back / title / balance), tab bar, and one tab of content
-// centered in the remaining space. Coin packs are their own tab so no tab
-// ever needs to scroll.
+// centered in the remaining space. The header and categories stay put as the list scrolls.
 // `deepLink` ({ tab?, veh? }) comes from deep-links (vehicle picker): it opens the
 // right tab AND selects the car being customized — colors always equip to
 // THAT car, never a hardcoded default.
@@ -85,7 +108,7 @@ export default function ShopScreen({ onBack, deepLink }) {
     }
     return want || "vehicles";
   });
-  const [colorVeh, setColorVeh] = useState(() => {      // colors tab context
+  const [shopVehicle, setShopVehicle] = useState(() => {
     const k = deepLink?.veh || Game.state.vehicleKey;
     return economy.ownsVehicle(k) ? k : "scooter";
   });
@@ -95,16 +118,13 @@ export default function ShopScreen({ onBack, deepLink }) {
   useEffect(() => economy.onChange(() => bump((n) => n + 1)), []);
   useEffect(() => iap.onChange(() => bump((n) => n + 1)), []);
 
-  const buy = (fn) => { if (fn()) sfx.play("delivery"); else sfx.play("menu_denied"); };
   // Purchases are gated behind a confirm step so nothing is bought "sin querer".
   const askBuy = (label, cost, fn) => { sfx.play("menu_move"); setPending({ label, price: cost, fn }); };
-  const confirmBuy = () => { if (pending) buy(pending.fn); setPending(null); };
-  const cancelBuy = () => { sfx.play("menu_move"); setPending(null); };
   const price = (n) => <span className="coin-price"><CoinIcon size={16} /> {n}</span>;
 
   const vehKeys = Object.keys(VEHICLES);
   const ownedVehs = vehKeys.filter((k) => economy.ownsVehicle(k));
-  const equippedCol = economy.equippedColor(colorVeh);
+  const equippedCol = economy.equippedColor(shopVehicle);
   const tabs = SHOP_TABS.filter((item) => item.enabled !== false);
   if (villa()) tabs.unshift({ id: "holiday", label: t("holiday.tab") });
   const authoredItems = tab === "holiday" ? Object.keys(products).map(id => ({
@@ -113,22 +133,26 @@ export default function ShopScreen({ onBack, deepLink }) {
     item.tab === tab && !["vehicle", "boost", "upgrade", "color", "coin-pack"].includes(item.kind)
   ));
 
+  const vehicleTabsBar = (
+    <div className="shop-tabs" style={{ margin: 0 }}>
+      {ownedVehs.map((k) => (
+        <button key={k} className={"vchip " + (shopVehicle === k ? "active" : "")}
+          onClick={() => { setShopVehicle(k); sfx.play("menu_move"); }}>
+          {VEHICLES[k].name}
+        </button>
+      ))}
+    </div>
+  );
+
   // LAS PESTAÑAS SON EL MARCO, LOS PANELES SON EL CONTENIDO. La fila de
   // pestañas está en todos los renders y es el control de la tienda misma; qué
   // PANELES existen y en qué orden se recorren sí es una decisión — y cada uno
   // ya era condicional, escrito como seis `tab === "…" &&` seguidos.
   const SLOTS = {
-    tabs: () => (
-      <div className="shop-tabs">
-        {tabs.map(({ id, label }) => (
-          <button key={id} className={"btn " + (tab === id ? "gold" : "secondary")}
-            onClick={() => { setTab(id); sfx.play("menu_move"); }}>
-            {id === "packs" ? <><CoinIcon size={13} /> {t(`shop.tab.${id}`)}</>
-              : STANDARD_TABS.has(id) ? t(`shop.tab.${id}`) : label}
-          </button>
-        ))}
-      </div>
-    ),
+    tabs: () => <CategoryBar prefix="shop" label={t("shop.title")} active={tab} onChange={setTab}
+      tabs={tabs.map(({ id, label }) => ({ id, label: id === "packs"
+        ? <><CoinIcon size={13} /> {t("shop.tab.packs")}</>
+        : STANDARD_TABS.has(id) ? t(`shop.tab.${id}`) : label }))} />,
     vehicles: () => {
       const vt = tabs.find((x) => x.id === tab && x.medium);
       if (!vt) return null;
@@ -139,30 +163,8 @@ export default function ShopScreen({ onBack, deepLink }) {
     },
     upgrades: () => (
       <div className="shop-rows">
-        {Object.keys(UPGRADES).map((line) => {
-          const u = UPGRADES[line];
-          const lv = economy.upgradeLevel(line);
-          const next = economy.nextUpgradePrice(line);
-          return (
-            <div key={line} className="shop-row">
-              <span className="shop-ico"><Icon name={u.icon} size={26} /></span>
-              <div className="shop-info">
-                <b>{u.editorItem ? u.name : t(`shop.${line}.name`)}</b>
-                <span className="shop-desc">{u.editorItem ? u.desc : t(`shop.${line}.desc`)}</span>
-                <span className="shop-lv">
-                  {[1, 2, 3].map((i) => <i key={i} className={"lv-dot" + (lv >= i ? " on" : "")}></i>)}
-                  {" "}{t("shop.level", { n: lv, max: 3 })}
-                </span>
-              </div>
-              {next !== null ? (
-                <button className="btn gold" disabled={!economy.canAfford(next)}
-                  onClick={() => askBuy(u.editorItem ? u.name : t(`shop.${line}.name`), next, () => economy.buyUpgrade(line))}>
-                  {t("shop.buy")} · {price(next)}
-                </button>
-              ) : <span className="shop-state ok">{t("shop.max")}</span>}
-            </div>
-          );
-        })}
+        {vehicleTabsBar}
+        <Upgrades vehicle={shopVehicle} askBuy={askBuy} />
       </div>
     ),
     boosts: () => (
@@ -187,35 +189,9 @@ export default function ShopScreen({ onBack, deepLink }) {
     ),
     colors: () => (
       <div className="shop-colors">
-        <div className="shop-tabs" style={{ margin: 0 }}>
-          {ownedVehs.map((k) => (
-            <button key={k} className={"vchip " + (colorVeh === k ? "active" : "")}
-              onClick={() => { setColorVeh(k); sfx.play("menu_move"); }}>
-              {VEHICLES[k].name}
-            </button>
-          ))}
-        </div>
-        <VehiclePreview vehKey={colorVeh} color={equippedCol?.hex || null} />
-        <div className="swatches">
-          <button className={"swatch stock" + (!equippedCol ? " equipped" : "")}
-            title={t("shop.stock")}
-            onClick={() => { economy.equipColor(colorVeh, null); sfx.play("menu_move"); }}>↺</button>
-          {COLORS.map((c) => {
-            const owned = economy.ownsColor(colorVeh, c.id), cost = economy.paintPrice(c.id);
-            const eq = equippedCol?.id === c.id;
-            return (
-              <button key={c.id} className={"swatch" + (eq ? " equipped" : "") + (owned ? "" : " locked")}
-                style={{ background: c.hex }} title={`${c.name}${owned ? "" : ` · ${cost}`}`}
-                onClick={() => {
-                  if (owned) { economy.equipColor(colorVeh, c.id); sfx.play("menu_move"); }
-                  else askBuy(c.name, cost, () => economy.buyColor(colorVeh, c.id) && economy.equipColor(colorVeh, c.id));
-                }}>
-                {!owned && <span className="swatch-price"><CoinIcon size={11} />{cost}</span>}
-                {eq && "✓"}
-              </button>
-            );
-          })}
-        </div>
+        {vehicleTabsBar}
+        <VehiclePreview vehKey={shopVehicle} color={equippedCol?.hex || null} />
+        <Paints vehicle={shopVehicle} askBuy={askBuy} />
       </div>
     ),
     packs: () => (
@@ -238,13 +214,15 @@ export default function ShopScreen({ onBack, deepLink }) {
       </div>
     ),
     authored: () => (
-      <div className="shop-rows">
+      <div className={tab === "holiday" ? "season-grid" : "shop-rows"}>
         {tab === "holiday" && <button className="btn secondary" onClick={() => setLibrary(true)}>{t("holiday.workshop")}</button>}
         {authoredItems.map((item) => {
           const owned = tab === "holiday" ? economy.hasHoliday(item.id) : economy.ownsItem(item.id);
           return (
-            <div key={item.id} className="shop-row">
-              <span className="shop-ico"><Icon name={item.config?.icon || "cube"} size={26} /></span>
+            <div key={item.id} className={tab === "holiday" ? "glass-card season-product" : "shop-row"}>
+              {tab === "holiday"
+                ? <span className="season-art" aria-hidden="true"><SeasonArt id={item.id} /></span>
+                : <span className="shop-ico"><Icon name={item.config?.icon || "cube"} size={26} /></span>}
               <div className="shop-info">
                 <b>{item.name}</b>
                 <span className="shop-desc">{item.description}</span>
@@ -261,23 +239,7 @@ export default function ShopScreen({ onBack, deepLink }) {
         })}
       </div>
     ),
-    confirm: () => (
-      <div className="overlay" onClick={cancelBuy}>
-        <div className="panel confirm-panel" onClick={(e) => e.stopPropagation()}>
-          <h2>{t("shop.confirmTitle")}</h2>
-          <div className="confirm-item">
-            <b>{pending.label}</b>
-            <span className="coin-price"><CoinIcon size={18} /> {pending.price}</span>
-          </div>
-          <div className="btn-row">
-            <button className="btn gold" disabled={!economy.canAfford(pending.price)} onClick={confirmBuy}>
-              {t("shop.confirmYes")}
-            </button>
-            <button className="btn secondary" onClick={cancelBuy}>{t("shop.confirmNo")}</button>
-          </div>
-        </div>
-      </div>
-    ),
+    confirm: () => <PurchaseDialog pending={pending} close={() => setPending(null)} />,
   };
   const ctx = {
     onVehicleTab: !!tabs.find((x) => x.id === tab && x.medium),
@@ -291,7 +253,7 @@ export default function ShopScreen({ onBack, deepLink }) {
   const slot = (region) => <Slots screen={UI_SCREEN.SHOP} region={region} ctx={ctx} slots={SLOTS} />;
 
   return (
-    <div className="page-card">
+    <div className="page-card store-page">
       <div className="page-head">
         <button className="btn secondary" onClick={onBack}>{t("settings.back")}</button>
         <h1 className="title-main page-title">{t("shop.title")}</h1>
@@ -302,7 +264,9 @@ export default function ShopScreen({ onBack, deepLink }) {
 
       {slot("head")}
 
-      <div className="page-body">{slot("main")}</div>
+      <div key={tab} className="page-body store-body" id="shop-panel" role="tabpanel" aria-labelledby={"shop-tab-" + tab}>
+        {slot("main")}
+      </div>
 
       {library && <HolidayLibrary onClose={() => setLibrary(false)} workshop />}
       {slot("modal")}

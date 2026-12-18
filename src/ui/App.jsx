@@ -1,3 +1,4 @@
+import VehicleGarage from "./VehicleGarage.jsx";
 import { closePhoto } from "../game/parkWalk.js";
 import React, { useState, useEffect, useRef } from "react";
 import { Game } from "../game/index.js";
@@ -35,7 +36,6 @@ import GameTweaks from "./GameTweaks.jsx";
 import { enterImmersive, needsRotation } from "./immersive.js";
 import { sfx } from "../game/audio.js";
 import { isMvpLocked } from "../game/progress.js";
-import { vehicleMedium } from "../game/vehicles.js";
 import { currentPlayer, needsOnboarding, savePlayer } from "../game/profile.js";
 import { tutorialPlayed } from "../game/tutorial.js";
 import { ads } from "../monetize/ads.js";
@@ -57,7 +57,8 @@ export default function App() {
   const [pendingStage, setPendingStage] = useState(null);
   const [pendingMode, setPendingMode] = useState(null); // story | arcade | explore
   const [pendingRealm, setPendingRealm] = useState(null); // ciudad | estero, Recorrer only
-  const [pendingRun, setPendingRun] = useState(null);   // { vehicleKey, armedBoosts } awaiting the mode brief
+  const [selected, setSelected] = useState(null);
+  const [sky, setSky] = useState("sunny");
   const [shopCtx, setShopCtx] = useState(null);         // { tab?, veh? } deep-link into the shop
   // LA BIENVENIDA: el perfil y el editor se abren «por primera vez» (nombre obligatorio, sin volver)
   // desde la intro, y como pantallas normales desde el círculo de la portada.
@@ -267,6 +268,8 @@ export default function App() {
       // set speed + zoom first, then teach (tutbrief owns the start)
       setScreen(UI_SCREEN.TUTBRIEF);
     } else {
+      setSelected(null);
+      setSky("sunny");
       setPendingMode(mode);
       // A RUN THAT IS NOT A STAGE HAS NO STAGE — and saying so is the fix for a
       // real bug. `pendingStage` was set by `pickStage` and never cleared, so
@@ -284,36 +287,21 @@ export default function App() {
     setPendingRealm(realm);
     setScreen(UI_SCREEN.VEHPICK);
   }
-  // vehicle picked on the vehpick page (every mode): story continues to the
-  // stage brief (which owns boost-arming there); arcade / explore start now
-  function beginFromPicker(vehicleKey, armedBoosts) {
-    if (pendingMode === GAME_MODE.STORY) {
-      setPendingStage((s) => ({ ...s, vehicleKey }));
-      setScreen(UI_SCREEN.BRIEF);
-      return;
-    }
-    // arcade / explore get their own "what is this mode" card before starting
-    setPendingRun({ vehicleKey, armedBoosts });
-    setScreen(UI_SCREEN.MODEBRIEF);
-  }
-  function beginMode(opts = {}) {
-    if (!pendingRun) return;
-    enterImmersive();
-    Game.state.armedBoosts = pendingRun.armedBoosts;
-    // Recorrer turns its own day; Arcade takes the sky the brief picked.
-    if (pendingMode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: pendingRun.vehicleKey, realm: pendingRealm });
-    else Game.startArcade({ vehicleKey: pendingRun.vehicleKey, weather: opts.weather });
-    setScreen(UI_SCREEN.PLAYING);
+  function beginFromPicker(vehicleKey) {
+    setSelected(vehicleKey);
+    setScreen(pendingMode === GAME_MODE.STORY ? UI_SCREEN.BRIEF : UI_SCREEN.MODEBRIEF);
   }
   function pickStage(idx) {
     setPendingStage({ idx });
+    setSelected(null);
     setScreen(UI_SCREEN.VEHPICK);
   }
-  function beginStage(armedBoosts) {
-    if (!pendingStage) return;
+  function depart(armedBoosts) {
     enterImmersive();
-    Game.state.armedBoosts = armedBoosts || null; // owned boosts armed on the brief
-    Game.startStage(pendingStage.idx, pendingStage.vehicleKey);
+    Game.state.armedBoosts = armedBoosts;
+    if (pendingMode === GAME_MODE.STORY) Game.startStage(pendingStage.idx, selected);
+    else if (pendingMode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: selected, realm: pendingRealm });
+    else Game.startArcade({ vehicleKey: selected, weather: sky });
     setScreen(UI_SCREEN.PLAYING);
   }
   function nextStage() {
@@ -322,16 +310,7 @@ export default function App() {
     // never advance into a PRÓXIMAMENTE (MVP-locked / WIP) level — those ship
     // later; clearing the last open level returns to the menu instead.
     if (stg && !isMvpLocked(stg.district)) {
-      // "Next level" reuses the ride you just drove — a convenience worth
-      // keeping — but ONLY while it is still a legal ride. Stage 4 is the
-      // Travesía, so coming out of stage 3 in a scooter would carry a car into
-      // a water stage: `resolveVehicle` would quietly swap in the free panga
-      // and the player would never have been asked. When the medium changes,
-      // the picker is not optional.
-      const carried = Game.state.vehicleKey;
-      const sameMedium = vehicleMedium(carried) === (stg.kind === STAGE_KIND.CROSSING ? VEHICLE_MEDIUM.WATER : VEHICLE_MEDIUM.LAND);
-      setPendingStage({ idx: next, vehicleKey: sameMedium ? carried : undefined });
-      setScreen(sameMedium ? UI_SCREEN.BRIEF : UI_SCREEN.VEHPICK);
+      pickStage(next);
     } else { setScreen(UI_SCREEN.TITLE); }
   }
   // Restart THIS run. It has to dispatch on the actual mode: the old fallback
@@ -425,7 +404,7 @@ export default function App() {
           {/* The medium the pending run needs — see `runMedium`. A crossing
               stage is sailed and so is Recorrer del Estero, so the picker must
               offer boats and only boats; everything else is driven. */}
-          {screen === UI_SCREEN.VEHPICK && <VehiclePicker onGo={beginFromPicker} storyMode={pendingMode === GAME_MODE.STORY} medium={runMedium} onShop={(ctx) => { setShopCtx(ctx || null); shopFrom.current = UI_SCREEN.VEHPICK; setScreen(UI_SCREEN.SHOP); }} onBack={() => setScreen(pendingMode === GAME_MODE.STORY ? UI_SCREEN.STAGEPICK : pendingMode === GAME_MODE.EXPLORE ? UI_SCREEN.REALMPICK : UI_SCREEN.TITLE)} />}
+          {screen === UI_SCREEN.VEHPICK && <VehiclePicker onGo={beginFromPicker} selected={selected} onSelect={setSelected} medium={runMedium} onShop={(ctx) => { setSelected(ctx.veh); setShopCtx(ctx); shopFrom.current = UI_SCREEN.VEHPICK; setScreen(UI_SCREEN.SHOP); }} onBack={() => setScreen(pendingMode === GAME_MODE.STORY ? UI_SCREEN.STAGEPICK : pendingMode === GAME_MODE.EXPLORE ? UI_SCREEN.REALMPICK : UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.REALMPICK && <RealmPick onVilla={async () => {
             enterImmersive();
             const ready = await Game.enterVilla(() => screenRef.current === UI_SCREEN.REALMPICK);
@@ -433,11 +412,14 @@ export default function App() {
             return ready;
           }} onPick={pickRealm} onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.STAGEPICK && <StageSelect onStart={pickStage} onBack={() => setScreen(UI_SCREEN.TITLE)} />}
-          {screen === UI_SCREEN.BRIEF && briefStage && <StageBrief stage={briefStage} onGo={beginStage} />}
-          {/* Recorrer del Estero gets its OWN card. Handing it the ciudad's
-              copy would promise kiosks and deliveries to somebody about to
-              spend the run on open water. */}
-          {screen === UI_SCREEN.MODEBRIEF && <ModeBrief mode={pendingMode} brief={pendingMode === GAME_MODE.EXPLORE && pendingRealm === EXPLORE_REALM.ESTERO ? "estero" : pendingMode} onGo={beginMode} />}
+          {(screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF) && (
+            <VehicleGarage vehicle={selected} onBack={() => setScreen(UI_SCREEN.VEHPICK)}
+              player={player} saveProfile={saveProfile} onGo={depart}>
+              {screen === UI_SCREEN.BRIEF ? <StageBrief stage={briefStage} />
+                : <ModeBrief mode={pendingMode} sky={sky} setSky={setSky}
+                    brief={pendingMode === GAME_MODE.EXPLORE && pendingRealm === EXPLORE_REALM.ESTERO ? "estero" : pendingMode} />}
+            </VehicleGarage>
+          )}
           {screen === UI_SCREEN.TUTBRIEF && <TutorialBrief onGo={startTutorialRun} />}
           {screen === UI_SCREEN.OVER && <ResultsScreen onAgain={again} onNext={nextStage} onMenu={() => setScreen(UI_SCREEN.TITLE)} onContinue={continueRun} />}
           {screen === UI_SCREEN.SETTINGS && (

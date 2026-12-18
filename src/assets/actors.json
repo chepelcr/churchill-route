@@ -3375,6 +3375,7 @@
     }
   },
   "vehicle3d": {
+    "details": { "ink": "#203047", "cream": "#fff0ce", "glass": "#31536e", "shine": "#84c7d6", "red": "#ec4346", "amber": "#ffad37" },
     "_note": "EL TRÁFICO EN 3D: cada tipo trae `body3d`, una lista de cajas —`at` y `size` en fracciones del largo y el ancho del vehículo, `z` en metros, una tinta o `top`/`side`, y `key` para pintar después lo que va PEGADO a una cara (vidrios, focos), con `face` diciendo cuál: sólo se pinta si esa cara mira a la cámara, o su tapa asoma sobre el techo—, armadas con el aparejo de `c2d/rig3d.js`. Las caras se sombrean hacia `shade.side` según el sol; la pared que se aclaraba hacia blanco (`vehicleParallax.wallLit`) es lo que se veía como un borde claro debajo del bus.",
     "shade": { "side": "#16141c", "litK": 0.28, "darkK": 0.5, "bottomK": 0.6, "shadow": "#000000" },
     "_wheel": "LAS RUEDAS (`wheel: true` en su caja): en el lienzo, vistas desde arriba, son la caja de siempre; en 3D son REDONDAS (`three/rigMesh.js → wheel`): un cilindro del alto de la caja, a lo ancho de ella, con su masa (`hub`) en cada cara.",

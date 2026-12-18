@@ -1,3 +1,4 @@
+import { Workshop } from "../Workshop.jsx";
 // EL TREN AL PUERTO — cuatro pantallas y un `iframe` menos.
 //
 // El MVP vivía en un `iframe` del mismo origen y se hablaba con el juego por
@@ -245,16 +246,16 @@ export default function RailwayMode({ onBack }) {
       </div>
     )),
 
-    garage: () => page(t("railway.workshopTitle"), t(train.fiche.yearKey), (
-      <div className="railway-select railway-garage">
-        <div className="glass-card railway-garage-main">
+    garage: () => (
+      <Workshop back={t("railway.backTrains")} onBack={back} balance={coinPill}
+        action={<button className="btn gold hero-play" onClick={depart}>{t("railway.depart")}</button>}
+        preview={<>
           <div className="railway-garage-head">
             <div>
               <p className="railway-kicker">{t(level.nameKey)}</p>
               <strong>{t(train.nameKey)}</strong>
               <small>{t(train.taglineKey)}</small>
             </div>
-            {coinPill}
           </div>
           <TrainFigure consist={consist} />
           <dl className="railway-stats">
@@ -263,10 +264,8 @@ export default function RailwayMode({ onBack }) {
             <div><dt>{t("railway.stat.brake")}</dt><dd>{stats.brake.toFixed(1)} m/s²</dd></div>
             <div><dt>{t("railway.stat.tank")}</dt><dd>{Math.round(stats.tankL)} L</dd></div>
           </dl>
-          <button className="btn gold hero-play" onClick={depart}>{t("railway.depart")}</button>
-        </div>
-
-        <div className="glass-card railway-upgrades">
+        </>}>
+        <div className="workshop-scroll">
           <p className="railway-kicker">{t("railway.upgrades")}</p>
           {ladders.map((ladder) => (
             <div key={ladder.id} className="railway-ladder">
@@ -296,8 +295,8 @@ export default function RailwayMode({ onBack }) {
           <p className="railway-note">{t("railway.fuelNote",
             { kind: t(`railway.fuel.${train.fuelKind}`) })}</p>
         </div>
-      </div>
-    )),
+      </Workshop>
+    ),
 
     playing: () => (
       <div className="railway-play">

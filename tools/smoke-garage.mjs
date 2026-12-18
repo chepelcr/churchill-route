@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { VEHICLES } from "../src/game/vehicles.js";
+import { onboard } from "./lib/onboarded.mjs";
+
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
+try {
+  const page = await browser.newPage({ viewport: { width: 740, height: 360 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+  page.setDefaultTimeout(25000);
+  const errors = [];
+  page.on("pageerror", e => { errors.push(e.message); console.error(e.message); });
+  await onboard(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("churchill_lang_v1", "es");
+    window.AudioContext = window.webkitAudioContext = undefined;
+    if (!localStorage.churchill_progress_v1) localStorage.churchill_progress_v1 = JSON.stringify({
+      clearedStages: [], best: 0, coins: 3000, upgrades: { cooler: 1 }, owned: ["scooter", "pickup", "bici", "turbo"],
+      ownedItems: ["villa-santa"], holiday: { gear: { hat: "santa" } },
+    });
+  });
+  const click = async (sel, i = 0) => page.locator(sel).nth(i).click();
+  const shot = async name => {
+    console.log(name);
+    if (!process.env.EVIDENCE) return;
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: process.env.EVIDENCE + "/" + name + ".png" });
+  };
+  const wallet = () => page.evaluate(() => JSON.parse(localStorage.churchill_progress_v1));
+  const check3D = () => page.waitForFunction(() => {
+    const canvas = document.querySelector('.veh-canvas[data-view="3d"]');
+    return canvas && canvas.width !== 300 && canvas.getContext("webgl2");
+  });
+  const open = async () => {
+    await page.goto(process.argv[2]);
+    await page.locator(".modes .mode").first().waitFor();
+  };
+  await open();
+  await click(".coin-tool");
+  await check3D();
+  await shot("store");
+  await page.setViewportSize({ width: 620, height: 360 });
+  const categories = page.locator(".store-page .avatar-tabs");
+  await click(".store-page .tab-arrow", 1);
+  await page.waitForFunction(() => document.querySelector(".store-page .avatar-tabs").scrollLeft > 0);
+  assert.ok(await categories.evaluate(el => el.scrollHeight === el.clientHeight));
+  await click(".store-page .tab-arrow");
+  await page.setViewportSize({ width: 740, height: 360 });
+  if (await page.locator("#shop-tab-holiday").count()) {
+    await click("#shop-tab-holiday");
+    await shot("season");
+    const cards = page.locator(".season-product");
+    assert.equal(await cards.count(), 6);
+    assert.ok(await cards.evaluateAll(nodes => nodes.every(n => Math.abs(n.offsetWidth - n.offsetHeight) <= 1 && n.scrollHeight <= n.offsetHeight)));
+    await cards.last().scrollIntoViewIfNeeded();
+    await shot("season-end");
+    assert.ok(await page.locator("#shop-panel").evaluate(el => el.scrollTop > 0));
+  }
+  await click(".page-head .btn");
+  await click(".modes .mode");
+  await click(".stage-carousel .hero-play");
+  await check3D();
+  await shot("picker");
+  const vehicleNames = Object.keys(VEHICLES).filter(key => VEHICLES[key].medium === "land");
+  for (let i = 0; i < vehicleNames.length; i++) {
+    await click(".vehicle-picker .carousel-arrow", 1);
+    await check3D();
+    if (process.env.EVIDENCE) await shot("land-" + i);
+  }
+  await click(".vehicle-picker .dot", vehicleNames.indexOf("pickup"));
+  await shot("pickup");
+  await click(".picker-veh .hero-play");
+  await check3D();
+  await shot("garage");
+  await click("#garage-tab-upgrades");
+  await shot("parts");
+  await click(".railway-buy");
+  await click(".confirm-panel .btn.secondary");
+  assert.equal((await wallet()).coins, 3000);
+  await click(".railway-buy");
+  await click(".confirm-panel .gold");
+  assert.equal((await wallet()).vehicleUpgrades.pickup.cooler, 2);
+  assert.equal((await wallet()).upgrades.cooler, 1);
+  assert.equal((await wallet()).coins, 2500);
+  await click(".railway-buy", 1);
+  await click(".confirm-panel .gold");
+  assert.equal((await wallet()).vehicleUpgrades.pickup.launch, 1);
+  assert.equal((await wallet()).vehicleUpgrades.scooter, undefined);
+  await click("#garage-tab-colors");
+  await shot("paint");
+  await click(".swatch.locked");
+  await click(".confirm-panel .gold");
+  assert.ok((await wallet()).colors.pickup);
+  assert.equal((await wallet()).colors.scooter, undefined);
+  await click("#garage-tab-boosts");
+  await click(".garage-boost .btn:last-child");
+  await click(".confirm-panel .gold");
+  assert.equal((await wallet()).boosts.icepack, 1);
+  await shot("boosts");
+  await click(".workshop-action .secondary");
+  await shot("avatar");
+  await click(".avatar-stage-tools .tool-pill", 1);
+  await page.waitForTimeout(1300);
+  await shot("santa");
+  await click(".avatar-page .page-head .btn");
+  assert.equal(await page.locator('.garage-boost [aria-pressed="true"]').count(), 1);
+  await click(".workshop .page-head .btn");
+  assert.equal(await page.locator(".vehicle-picker .dot").nth(vehicleNames.indexOf("pickup")).getAttribute("aria-current"), "true");
+  await click(".picker-veh .hero-play");
+  await click("#garage-tab-boosts");
+  await click(".garage-boost [aria-pressed]");
+  await click(".workshop .hero-play");
+  await page.waitForFunction(() => Game.state.mode === "story" && Game.state.icepackT > 0);
+  assert.equal(await page.evaluate(() => Game.state.vehicleKey), "pickup");
+  assert.equal((await wallet()).boosts.icepack, 0);
+  assert.equal(await page.evaluate(() => Game.state.veh.accel), VEHICLES.pickup.accel * 1.04);
+  await shot("story");
+  await open();
+  await click(".modes .mode", 2);
+  await click(".picker-veh .hero-play");
+  await click(".mode-sky .btn", 2);
+  await click("#garage-tab-boosts");
+  await click("#garage-tab-run");
+  assert.equal(await page.locator(".mode-sky .btn").nth(2).evaluate(b => b.classList.contains("gold")), true);
+  await click(".workshop .hero-play");
+  await page.waitForFunction(() => Game.state.mode === "arcade" && Game.state.weather === "night");
+  await shot("arcade");
+  await open();
+  await click(".modes .mode", 1);
+  await click(".modes .mode", 1);
+  await check3D();
+  await shot("estero");
+  await click(".picker-veh .hero-play");
+  await click("#garage-tab-boosts");
+  assert.equal(await page.locator(".garage-boost").count(), 1);
+  await click(".workshop .hero-play");
+  await page.waitForFunction(() => Game.state.mode === "explore" && Game.state.vehicleKey === "panga");
+  await open();
+  await click(".modes .mode", 3);
+  await click(".railway-level .hero-play");
+  await click(".railway-page .hero-play");
+  await page.locator(".workshop .railway-buy").first().waitFor();
+  await shot("train");
+  await click(".workshop .page-head .btn");
+  await page.locator(".railway-page .hero-play").first().waitFor();
+  assert.deepEqual(errors, []);
+  console.log("Garage OK");
+} finally {
+  await browser.close();
+}

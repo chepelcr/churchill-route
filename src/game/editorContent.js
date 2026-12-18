@@ -7,7 +7,7 @@
 import { WORLD2D as W } from "../world2d/index.js";
 import { VEHICLES } from "./vehicles.js";
 import {
-  BOOSTS, COIN_PACKS, COLORS, UPGRADES, VEHICLE_PRICES,
+  BOOSTS, COIN_PACKS, COLORS, UPGRADES, VEHICLE_PRICES, vehicleLevel,
 } from "./economy.js";
 
 export const SHOP_TABS = [
@@ -119,13 +119,15 @@ export function applyEditorContent() {
 // vehicle; the source catalog stays immutable during that run.
 export function applyOwnedShopEffects(vehicleKey, vehicle, progress) {
   const result = { ...vehicle };
+  const launch = vehicleLevel(progress, vehicleKey, "launch");
+  result.accel *= UPGRADES.launch.levels[launch] ?? 1;
   for (const item of SHOP_ITEMS) {
     const config = item.config || {};
     const target = config.appliesTo || "all";
     if (target !== "all" && target !== vehicleKey) continue;
     let amount = null;
     if (item.kind === "upgrade") {
-      const level = progress?.upgrades?.[item.id] || 0;
+      const level = vehicleLevel(progress, vehicleKey, item.id);
       if (!level) continue;
       const values = Array.isArray(config.values) ? config.values : [1, config.value || 1.1];
       amount = number(values[Math.min(level, values.length - 1)], 1);

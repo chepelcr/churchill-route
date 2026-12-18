@@ -198,7 +198,7 @@ if (await count(".page-card")) {
 }
 await page.locator(".title-tools .coin-tool").click();
 await page.waitForTimeout(700);
-await seen(".shop-tabs .btn", 3, "shop.tabs");
+await seen(".store-page .avatar-tab", 3, "shop.tabs");
 await seen(".page-body", 1, "shop: el panel de la pestaña abierta");
 report.push("shop");
 await click(".page-head .btn.secondary");
@@ -229,22 +229,15 @@ report.push("stagepick");
 await page.locator(".hero-play").click();
 await page.waitForTimeout(800);
 await seen(".picker-veh", 1, "vehpick.vehicle");
-await seen(".picker-side", 1, "vehpick.color");
-// EL `when` TIENE QUE HACER ALGO. Se llegó por HISTORIA, que arma sus mejoras
-// en el StageBrief, así que la columna de mejoras NO debe estar — y comprobar
-// que un bloque condicional está AUSENTE cuando toca es la única forma de
-// distinguir «el `when` funciona» de «el bloque nunca aparece».
-if (await count(".picker-boostcol")) {
-  fail("vehpick: Historia muestra la columna de mejoras, que arma en el brief "
-     + "— `armsBoosts` no está apagando nada");
-}
-const landChips = await count(".picker-veh .vchip");
+await seen(".vehicle-picker .carousel-arrow", 2, "vehpick.arrows");
+if (await count(".vehicle-picker .swatches")) fail("vehpick: pintura fuera del garaje");
+const landChips = await count(".vehicle-picker .dot");
 report.push("vehpick");
 
 await page.locator(".picker-veh .hero-play").click();
 await page.waitForTimeout(700);
-await seen(".panel h2", 1, "brief.kicker");
-await seen(".panel .btn-row .btn", 1, "brief.go");
+await seen(".garage-brief h2", 1, "brief.kicker");
+await seen(".workshop .hero-play", 1, "brief.go");
 report.push("brief");
 
 // ---- Recorrer: realmpick -> vehpick(agua) -> modebrief ---------------------
@@ -257,9 +250,7 @@ if (realms !== 2 + await count('[data-realm="villa"]')) fail(`realmpick: tarjeta
 report.push("realmpick");
 await page.locator(".modes .mode").nth(1).click();     // el estero
 await page.waitForTimeout(800);
-// …y aquí SÍ: Recorrer no es Historia, así que la tercera columna aparece.
-await seen(".picker-boostcol", 1, "vehpick.boosts en Recorrer");
-const waterChips = await count(".picker-veh .vchip");
+const waterChips = await count(".vehicle-picker .dot");
 if (!waterChips) fail("vehpick(estero): ni un casco");
 if (waterChips === landChips) {
   fail(`vehpick: el estero ofrece los mismos ${waterChips} vehículos que Historia `
@@ -267,11 +258,11 @@ if (waterChips === landChips) {
 }
 await page.locator(".picker-veh .hero-play").click();
 await page.waitForTimeout(700);
-await seen(".panel h2", 1, "modebrief.heading");
+await seen(".garage-brief h2", 1, "modebrief.heading");
 report.push("modebrief");
 
 // ---- playing: el HUD ------------------------------------------------------
-await page.locator(".panel .btn.gold").first().click();
+await page.locator(".workshop .hero-play").click();
 await page.waitForTimeout(2500);
 await seen(".ui-layer", 1, "playing");
 await seen(".hud-top .hud-card", 4, "playing: las cuatro tarjetas");
@@ -323,16 +314,16 @@ report.push("railway.trains");
 
 await click(".railway-roster .btn.gold");
 await page.waitForTimeout(600);
-await seen(".railway-garage canvas.railway-figure", 1, "railway.garage: el retrato del convoy");
-await seen(".railway-upgrades .railway-ladder", 4, "railway.garage: las cuatro barras");
-await seen(".railway-garage-main .railway-stats > div", 4, "railway.garage: la ficha técnica");
+await seen(".workshop canvas.railway-figure", 1, "railway.garage: el retrato del convoy");
+await seen(".workshop-options .railway-ladder", 4, "railway.garage: las cuatro barras");
+await seen(".workshop-ride .railway-stats > div", 4, "railway.garage: la ficha técnica");
 // EL TOPE SE VE EN LA BARRA. La máquina de salida llega a 2 de 5 en velocidad,
 // así que tiene que haber casillas apagadas: si no las hay, `caps` no llegó al
 // dibujo y las seis máquinas vuelven a converger en la misma.
-await seen(".railway-upgrades .railway-pips span.capped", 1, "railway.garage: el tope de la máquina");
+await seen(".workshop-options .railway-pips span.capped", 1, "railway.garage: el tope de la máquina");
 report.push("railway.garage");
 
-await click(".railway-garage-main .btn.gold");
+await click(".workshop-ride .btn.gold");
 await page.waitForTimeout(900);
 await seen(".railway-stage canvas.railway-canvas", 1, "railway.playing: el lienzo");
 await seen(".railway-pedals .railway-pedal", 2, "railway.playing: los dos pedales");

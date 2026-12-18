@@ -1,0 +1,240 @@
+import { VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
+import ACTORS from "../assets/actors.json" with { type: "json" };
+const V3D = ACTORS.vehicle3d;
+
+/** Una receta de cajas (`body3d`) sobre el aparejo: `at`/`size` en fracciones del vehículo, `z` en
+ *  metros, y lo pegado a una cara sólo si esa cara mira a la cámara. La comparten el tráfico y el
+ *  vehículo del jugador. `steer` ({ ang, at }): las cajas con `steer` —la rueda de adelante, el manubrio—
+ *  giran `ang` sobre la pipa, que está en `at` del medio largo (`effects.json → vehicle.bank`). */
+export function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
+  const sc = steer ? Math.cos(steer.ang) : 1, ss = steer ? Math.sin(steer.ang) : 0, pu = steer ? steer.at * hwM : 0;
+  for (const b of recipe) {
+    if (b.tube) {
+      // UN TUBO (`tube`: [[u, v, z], [u, v, z]], el cuadro de la bici): en el lienzo un trazo, en 3D un prisma. Con `steer`
+      // gira sobre la pipa como las cajas
+      const P = b.tube.map(([tu, tv, tz]) => {
+        let u = tu * hwM, v = tv * hhM;
+        if (steer && b.steer) { const du = u - pu; [u, v] = [pu + du * sc - v * ss, du * ss + v * sc]; }
+        return [u, v, tz * zk];
+      });
+      R.at(b.key ?? Math.max(P[0][2], P[1][2]), () => R.line(P, (b.wM || 0.05) * zk, color(b.ink)));
+      continue;
+    }
+    const z0 = b.z[0] * zk, z1 = b.z[1] * zk, turn = steer && b.steer;
+    let u = b.at[0] * hwM, v = b.at[1] * hhM, face = b.face;
+    if (turn) {
+      const du = u - pu;
+      u = pu + du * sc - v * ss; v = du * ss + v * sc;
+      if (face) face = [face[0] * sc - face[1] * ss, face[0] * ss + face[1] * sc];
+    }
+    if (face && !R.faces([u, v, (z0 + z1) / 2], [face[0], face[1], 0])) continue;
+    const ink = { top: color(b.top || b.ink), side: color(b.side || b.ink) };
+    R.at(b.key ?? z1, () => (b.wheel
+      ? R.wheel(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0, V3D.hub, V3D.hubK)
+      : R.box(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0)));
+  }
+}
+
+// Carrocerías en escalones de píxel. Conservamos ejes, asientos y puntos de
+// giro del catálogo. El visor y el mundo comparten la receta ya construida.
+// u/v son fracciones del semieje, largo/ancho del eje completo, altura en m.
+const paint = "$color", trim = "$roof";
+const { ink, cream, glass, shine, red, amber } = V3D.details;
+const box = (u, v, length, width, bottom, top, color, steer = false) =>
+  ({ at: [u, v], size: [length, width], z: [bottom, top], ink: color, steer });
+const sides = fn => [-1, 1].flatMap(fn);
+const cache = new WeakMap();
+
+function lights(z) {
+  return [
+    box(0.99, 0, 0.026, 0.44, z, z + 0.17, ink),
+    box(1.02, 0, 0.012, 0.11, z + 0.04, z + 0.12, cream),
+    ...sides(s => [
+      box(0.99, s * 0.62, 0.035, 0.16, z, z + 0.19, cream),
+      box(0.99, s * 0.81, 0.028, 0.055, z, z + 0.13, amber),
+      box(-0.99, s * 0.67, 0.035, 0.14, z, z + 0.2, red),
+    ]),
+  ];
+}
+
+function cab(u, half, z, top) {
+  return [
+    box(u, 0, half, 0.83, z, top - 0.23, glass),
+    box(u, 0, half - 0.06, 0.79, top - 0.23, top - 0.1, glass),
+    box(u, 0, half - 0.1, 0.81, top - 0.1, top, paint),
+    box(u + half, 0, 0.012, 0.71, top - 0.34, top - 0.26, shine),
+    ...sides(s => [
+      box(u - half + 0.04, s * 0.8, 0.05, 0.04, z, top - 0.1, paint),
+      box(u, s * 0.83, 0.035, 0.024, z, top - 0.22, ink),
+      box(u + half - 0.13, s * 0.94, 0.065, 0.12, z, z + 0.12, ink),
+      box(u - 0.08, s * 0.92, 0.07, 0.03, z - 0.16, z - 0.1, ink),
+    ]),
+  ];
+}
+
+// El techo del pickup rodea el hueco del conductor. La cabeza no atraviesa el cristal.
+function pickupCab() {
+  return [
+    box(0.54, 0, 0.045, 0.82, 1.03, 1.7, glass),
+    box(0.59, 0, 0.012, 0.71, 1.46, 1.54, shine),
+    box(-0.16, 0, 0.04, 0.82, 1.03, 1.7, glass),
+    box(0.19, 0, 0.29, 0.65, 1.03, 1.04, ink),
+    ...sides(s => [
+      box(0.19, s * 0.79, 0.31, 0.045, 1.03, 1.7, glass),
+      box(0.19, s * 0.73, 0.38, 0.1, 1.7, 1.8, paint),
+      box(0.19 + s * 0.33, 0, 0.05, 0.63, 1.7, 1.8, paint),
+      box(-0.16, s * 0.8, 0.05, 0.06, 1.03, 1.7, paint),
+      box(0.46, s * 0.94, 0.065, 0.12, 1.03, 1.15, ink),
+      box(0.06, s * 0.92, 0.07, 0.03, 0.87, 0.93, ink),
+    ]),
+  ];
+}
+
+function body(key, base) {
+  const wheels = base.filter(p => p.wheel);
+  switch (key) {
+    case "pickup":
+    case "car": {
+      const truck = key === "pickup", z = truck ? 1.03 : 0.89;
+      return [
+        ...wheels, box(0, 0, 0.99, 0.84, 0.27, 0.46, ink),
+        box(0, 0, 0.98, 0.91, 0.46, z - 0.1, paint),
+        box(0, 0, 0.93, 0.88, z - 0.1, z, paint),
+        ...lights(0.57), ...(truck ? pickupCab() : cab(-0.1, 0.55, z, 1.55)),
+        ...sides(s => [box(0, s * 0.92, 0.37, 0.045, 0.38, 0.48, ink)]),
+        ...(truck ? [
+          box(-0.58, 0, 0.37, 0.78, z, 1.06, trim),
+          box(-0.95, 0, 0.045, 0.9, 0.91, 1.24, paint),
+          box(-1, 0, 0.015, 0.2, 1.06, 1.15, ink),
+          ...sides(s => [box(-0.57, s * 0.84, 0.37, 0.065, z, 1.24, paint)]),
+        ] : []),
+      ];
+    }
+    case "turbo":
+      return [
+        ...wheels, box(0, 0, 1, 0.53, 0.12, 0.26, ink),
+        box(0, 0, 0.94, 0.55, 0.26, 0.36, paint),
+        box(0.53, 0, 0.41, 0.32, 0.36, 0.51, paint),
+        box(0.5, 0, 0.4, 0.09, 0.51, 0.54, trim),
+        box(-0.63, 0, 0.23, 0.44, 0.36, 0.65, ink),
+        box(-0.72, 0, 0.13, 0.32, 0.65, 0.73, paint),
+        box(0.19, 0, 0.055, 0.39, 0.51, 0.72, glass),
+        box(0.94, 0, 0.08, 0.98, 0.15, 0.24, trim),
+        box(-0.89, 0, 0.14, 0.96, 0.86, 0.95, paint),
+        ...sides(s => [
+          box(-0.11, s * 0.53, 0.36, 0.2, 0.24, 0.55, paint),
+          box(-0.11, s * 0.53, 0.25, 0.13, 0.55, 0.58, trim),
+          box(-0.86, s * 0.3, 0.05, 0.08, 0.26, 0.86, ink),
+          box(-0.89, s * 0.96, 0.15, 0.03, 0.76, 1.03, trim),
+          box(0.94, s * 0.22, 0.035, 0.085, 0.29, 0.4, cream),
+        ]),
+      ];
+    case "scooter":
+      return [
+        ...base, box(-0.39, 0, 0.4, 0.71, 0.52, 0.57, cream),
+        box(-0.4, 0, 0.35, 0.54, 0.73, 0.78, trim),
+        box(-0.74, 0, 0.25, 0.4, 0.63, 0.7, paint),
+        box(0.59, 0, 0.06, 0.31, 1, 1.15, ink, true),
+        box(0.65, 0, 0.04, 0.23, 1.025, 1.13, cream, true),
+        box(0.72, 0, 0.21, 0.26, 0.6, 0.64, paint, true),
+        box(0.6, 0, 0.02, 0.09, 0.6, 0.93, cream),
+        ...sides(s => [
+          box(0.5, s * 0.74, 0.023, 0.044, 1.1, 1.27, ink, true),
+          box(0.5, s * 0.74, 0.04, 0.17, 1.24, 1.32, shine, true),
+          box(0.53, s * 0.48, 0.035, 0.13, 0.83, 0.9, amber),
+        ]),
+      ];
+    case "bici":
+      return [
+        ...base, box(-0.61, 0, 0.3, 0.34, 0.71, 0.76, ink),
+        box(-0.62, 0, 0.24, 0.44, 0.76, 0.92, paint),
+        box(-0.62, 0, 0.25, 0.46, 0.92, 0.96, cream),
+        box(-0.86, 0, 0.035, 0.21, 0.8, 0.88, red),
+        box(0.44, 0, 0.12, 0.2, 0.92, 1.04, cream, true),
+        ...sides(s => [box(0.38, s * 0.79, 0.06, 0.29, 0.99, 1.07, paint, true)]),
+      ];
+    case "tuktuk":
+      return [
+        ...base, box(-0.35, 0, 0.56, 0.86, 2.65, 2.72, trim),
+        box(-0.35, 0, 0.64, 1, 2.39, 2.5, paint),
+        box(-0.86, 0, 0.07, 0.8, 1.35, 1.85, trim),
+        box(-0.12, 0, 0.81, 0.91, 0.75, 0.84, cream),
+        box(0.92, 0, 0.12, 0.38, 0.59, 1.14, paint),
+        box(1.03, 0, 0.04, 0.23, 0.84, 1.06, ink),
+        box(1.07, 0, 0.02, 0.16, 0.87, 1.03, cream),
+        ...sides(s => [
+          box(0.99, s * 0.33, 0.07, 0.08, 0.89, 1, amber),
+          box(-0.55, s * 0.91, 0.29, 0.18, 0.64, 0.72, trim),
+          box(-0.91, s * 0.71, 0.04, 0.12, 0.48, 0.7, red),
+        ]),
+      ];
+    case "cart":
+      return [
+        ...base, box(0.1, 0, 0.8, 0.94, 1.3, 1.38, cream),
+        box(0.1, 0, 0.61, 0.68, 1.38, 1.41, glass),
+        ...Array.from({ length: 7 }, (_, i) =>
+          box(-0.62 + i * 0.24, 0, 0.119, 0.99, 2.32, 2.61, i % 2 ? trim : cream)),
+        ...sides(s => [
+          box(0.1, s * 0.91, 0.14, 0.03, 0.6, 1.18, trim),
+          box(0.1, s * 0.94, 0.085, 0.02, 0.68, 1.12, cream),
+        ]),
+      ];
+    case "bus":
+    case "truck": {
+      const bus = key === "bus";
+      return [
+        ...wheels, box(0, 0, 1, 0.93, 0.34, 0.92, paint), ...lights(0.55),
+        box(0, 0, 0.99, 0.95, 0.92, 1.06, cream),
+        ...(bus ? [
+          box(0, 0, 0.99, 0.92, 1.06, 1.5, paint),
+          box(0, 0, 0.98, 0.9, 1.5, 2.59, glass),
+          box(0, 0, 0.98, 0.94, 2.59, 2.88, paint),
+          box(0, 0, 0.94, 0.88, 2.88, 3.06, cream),
+          box(-0.12, 0, 0.24, 0.42, 3.06, 3.17, ink),
+          ...Array.from({ length: 7 }, (_, i) => box(-0.95 + i * 0.309, 0, 0.026, 0.92, 1.5, 2.59, ink)),
+        ] : [
+          box(-0.38, 0, 0.61, 0.93, 1.06, 2.63, cream),
+          box(-0.38, 0, 0.62, 0.95, 2.63, 2.7, ink),
+          box(0.61, 0, 0.35, 0.91, 1.06, 1.37, paint),
+          ...cab(0.61, 0.35, 1.37, 2.22),
+        ]),
+      ];
+    }
+    default: return base;
+  }
+}
+
+export function detailBody(key, base) {
+  if (!base) return [];
+  if (!cache.has(base)) cache.set(base, body(key, base));
+  return cache.get(base);
+}
+
+// Las lanchas del lienzo tienen la planta dibujada. En el expositor el casco
+// se estrecha hacia la proa y cada modelo conserva su cubierta y motor.
+export function displayBody(key, veh) {
+  if (veh.body3d) return detailBody(key, veh.body3d);
+  if (veh.medium !== VEHICLE_MEDIUM.WATER) {
+    return detailBody("car", ACTORS.actors.traffic.kinds.car.body3d)
+      .map(p => p.ink === "$tyres" ? { ...p, ink } : p);
+  }
+  const taxi = key === "lanchataxi", fast = key === "deslizador";
+  return [
+    ...[1, 0.93, 0.8, 0.6, 0.36, 0.15].flatMap((width, i) => {
+      const u = i ? 0.12 + i * 0.16 : -0.33, l = i ? 0.08 : 0.53;
+      return [
+        box(u, 0, l, width * 0.86, 0, 0.3, ink),
+        box(u, 0, l, width, 0.3, 0.68, paint),
+        box(u, 0, l, width, 0.68, 0.77, trim),
+      ];
+    }),
+    box(-0.24, 0, 0.53, 0.79, 0.77, 0.79, cream),
+    box(-0.94, 0, 0.08, 0.24, 0.18, 1, ink),
+    box(0.14, 0, 0.06, fast ? 0.68 : 0.36, 0.79, 1.12, glass),
+    ...[-0.61, -0.29].map(u => box(u, 0, 0.09, 0.7, 0.79, 0.92, trim)),
+    ...(taxi ? [
+      ...sides(s => [-0.72, 0.12].map(u => box(u, s * 0.76, 0.03, 0.05, 0.76, 1.88, ink))),
+      box(-0.3, 0, 0.54, 0.94, 1.88, 2.02, trim),
+    ] : []),
+  ];
+}

@@ -917,14 +917,34 @@ const drawAccessories = ({ g, p, view }) => {
                     fill(g, 3, 4, 17, 18, "#fff3cb");
                 }
                 break;
-            case "santa":
-                fill(g, 3, 6, 10, 25, hex);
-                fill(g, 1, 4, 12, 25, hex);
-                fill(g, 0, 2, 14, 22, hex);
-                fill(g, 3, 5, 23, 27, dark);
-                fill(g, 5, 8, 26, 29, "#fff7df");
-                fill(g, 6, 7, 9, 25, "#fff7df");
+            case "santa": {
+                // La punta cae sobre una oreja. Se espeja al dar la vuelta para que
+                // ambas vistas tallen el mismo lado del gorro.
+                const side = view === "side";
+                const stripe = (r, end, l, h, ink) => view === "back"
+                    ? fill(g, r, end, 35 - h, 35 - l, ink) : fill(g, r, end, l, h, ink);
+                const cream = "#fff9ed", shade = "#ded8df";
+                stripe(0, 0, 17, 24, hex);
+                stripe(1, 1, 14, 25, hex);
+                stripe(2, 2, 11, 25, hex);
+                stripe(3, 5, 10, 25, hex);
+                stripe(4, 5, 10, 13, tone(hex, 0.18));
+                stripe(5, 5, 10, 25, dark);
+                stripe(6, 7, 9, side ? 27 : 26, cream);
+                stripe(8, 8, 10, side ? 26 : 25, shade);
+                // La borla tiene su propio volumen, separado del borde blanco.
+                if (!side) {
+                    stripe(2, 5, 23, 26, dark);
+                    stripe(2, 3, 25, 27, hex);
+                    stripe(4, 6, 27, 29, hex);
+                }
+                as("acc.pompom");
+                const c = side ? 19 : 29;
+                stripe(6, 11, c - 1, c + 1, shade);
+                stripe(7, 10, c - 2, c + 2, cream);
+                stripe(6, 7, c - 1, c + 1, cream);
                 break;
+            }
             case "drum": {
                 const l = view === "side" ? 21 : 12;
                 fill(g, 24, 30, l, l + 11, hex);

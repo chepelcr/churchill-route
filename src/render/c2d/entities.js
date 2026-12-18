@@ -1,3 +1,4 @@
+import { rigBoxes, detailBody } from "../vehicleModels.js";
 import { dressForVilla } from "../../avatar/holiday.js";
 import { walkEquipment, vehicleLantern } from "./villa.js";
 // Moving things + the player: peds, swimmers, traffic, trains, gulls, boats,
@@ -292,7 +293,7 @@ function drawCar(c, pass = null) {
     headlightsAt(c, c.x, c.y, angle, hw, hh);
   }
   const R = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, "cam", V3D.shade, heightM);
-  rigBoxes(R, kind.body3d || [], hwM, hhM, color);
+  rigBoxes(R, sink3d() ? detailBody(c.kind || "car", kind.body3d) : kind.body3d, hwM, hhM, color);
   R.flush();
 }
 
@@ -300,39 +301,6 @@ function drawCar(c, pass = null) {
  *  aparte (`rig3d.js → fillRigShadow`). `build(mode)` arma el aparejo en ese modo, lo vacía y lo devuelve. */
 function rigShadow(build) {
   fillRigShadow(ctx, sunShadow(1).alpha * V3D.shadowAlpha, V3D.shade.shadow, build);
-}
-
-/** Una receta de cajas (`body3d`) sobre el aparejo: `at`/`size` en fracciones del vehículo, `z` en
- *  metros, y lo pegado a una cara sólo si esa cara mira a la cámara. La comparten el tráfico y el
- *  vehículo del jugador. `steer` ({ ang, at }): las cajas con `steer` —la rueda de adelante, el manubrio—
- *  giran `ang` sobre la pipa, que está en `at` del medio largo (`effects.json → vehicle.bank`). */
-function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
-  const sc = steer ? Math.cos(steer.ang) : 1, ss = steer ? Math.sin(steer.ang) : 0, pu = steer ? steer.at * hwM : 0;
-  for (const b of recipe) {
-    if (b.tube) {
-      // UN TUBO (`tube`: [[u, v, z], [u, v, z]], el cuadro de la bici): en el lienzo un trazo, en 3D un prisma. Con `steer`
-      // gira sobre la pipa como las cajas
-      const P = b.tube.map(([tu, tv, tz]) => {
-        let u = tu * hwM, v = tv * hhM;
-        if (steer && b.steer) { const du = u - pu; [u, v] = [pu + du * sc - v * ss, du * ss + v * sc]; }
-        return [u, v, tz * zk];
-      });
-      R.at(b.key ?? Math.max(P[0][2], P[1][2]), () => R.line(P, (b.wM || 0.05) * zk, color(b.ink)));
-      continue;
-    }
-    const z0 = b.z[0] * zk, z1 = b.z[1] * zk, turn = steer && b.steer;
-    let u = b.at[0] * hwM, v = b.at[1] * hhM, face = b.face;
-    if (turn) {
-      const du = u - pu;
-      u = pu + du * sc - v * ss; v = du * ss + v * sc;
-      if (face) face = [face[0] * sc - face[1] * ss, face[0] * ss + face[1] * sc];
-    }
-    if (face && !R.faces([u, v, (z0 + z1) / 2], [face[0], face[1], 0])) continue;
-    const ink = { top: color(b.top || b.ink), side: color(b.side || b.ink) };
-    R.at(b.key ?? z1, () => (b.wheel
-      ? R.wheel(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0, V3D.hub, V3D.hubK)
-      : R.box(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0)));
-  }
 }
 
 /** El vehículo del jugador EN 3D: su receta de cajas y su chofer, donde está el carro (x, y). */
@@ -357,7 +325,7 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   // sombra— y lo que tiene `steer` gira con el manubrio, las manos del chofer incluidas
   const roll = bank ? bank.roll : 0, steer = bank && bank.steer ? { ang: bank.steer, at: bank.steerAt } : null;
   const build = (R) => {
-    if (body && veh.body3d) rigBoxes(R, veh.body3d, hwM, hhM, ink, zk, steer);
+    if (body && veh.body3d) rigBoxes(R, sink3d() && !R.shadow ? detailBody(state.vehicleKey, veh.body3d) : veh.body3d, hwM, hhM, ink, zk, steer);
     if (body && (!state.parkWalk || state.parkWalk.progress < 0.5)) vehicleLantern(R, hwM, hhM, veh.heightM * zk);
     if (rider && driver) paintRider(R, driver, VEHICLE_REG.driver3d, ink, hwM, hhM, steer);
     if (parkedHelmet && driver?.helmet) {

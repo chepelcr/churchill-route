@@ -9,7 +9,7 @@ import {startExplore} from '/src/game/modes.js';
 import {loadProgress} from '/src/game/progress.js';
 import {startSeasonUpdates,villa,offset} from '/src/content/seasons.js';
 import {advanceParade,parade,updateVisit,visit,wishes} from '/src/game/villa.js';
-import {parkWalkFloor} from '/src/game/parkWalk.js';
+import {parkWalkFloor,updateParkWalk} from '/src/game/parkWalk.js';
 import {newGait,advanceGait} from '/src/game/gait.js';
 import {advanceEntities} from '/src/game/physics.js';
 import {maintainStreaming,setSpawnCamera} from '/src/game/spawns.js';
@@ -17,7 +17,7 @@ import {DEFAULT_AVATAR} from '/src/avatar/index.js';
 import {modelNow} from '/src/avatar/models.js';
 import {band,dressForVilla} from '/src/avatar/holiday.js';
 import {glide} from "/src/render/cameras/villaTour.js";
-import {ringBell} from "/src/game/villa.js";
+import {ringBell,updateBell} from "/src/game/villa.js";
 import {designs} from '/src/domain/villaLights.js';
 import {reliefAt} from '/src/render/centroRelief.js';
 
@@ -26,7 +26,7 @@ const clamp=t=>Math.max(0,Math.min(1,t));
 const ease=t=>(t=clamp(t),t*t*(3-2*t));
 const ground=p=>W.groundZAt(p.x,p.y)+reliefAt(p.x,p.y);
 
-export async function setup(){
+export async function setup({gear, side = 1, reduced = false} = {}){
  const canvas=document.querySelector('canvas');
  setupCanvas(canvas);
  const end=startSeasonUpdates();
@@ -52,7 +52,7 @@ export async function setup(){
  const bell=find('villa-bell');
  const girl={...DEFAULT_AVATAR,hair:{style:'curly',color:'#392029'},top:{id:'jacket',color:'#038a89'},bottom:{id:'jeans',color:'#172e53'},skin:'#cf895d',accessories:[{id:'santa',color:'#c82032'}]};
  modelNow(girl);
- const holiday={gear:{},lanterns:[{...designs[1],id:1,ready:true}],active:null};
+ const holiday={gear:gear==='drum'?band:{},lanterns:[{...designs[1],id:1,ready:true}],active:gear==='lantern'?1:null};
  const position=(ref,x,y,z)=>{
    const p=offset(ref,x,z);return [p.x,p.y,ground(ref)+y];
  };
@@ -119,14 +119,15 @@ export async function setup(){
    advanceGait(walk.gaitState,speed*dt,dt,1);
   };
   state.villaClock=t;
-  state.player.avatar=girl;
+  state.player.avatar=gear==='drum'?DEFAULT_AVATAR:girl;
   state.progress.holiday=holiday;
-  move(bell,-.5,1.7,-pi/2);
+  if(!f)move(bell,-.5*side,1.7*side,-side*pi/2);
   advanceParade(dt);
   if(!f){walk.bellChoice={color:'#b584ff',motif:'snow'};ringBell(walk);}
+  updateParkWalk(dt);
   advanceEntities(dt,false);
   state.cam.x=walk.actor.x;state.cam.y=walk.actor.y;
-  return parkWalkPose(beginCameraFrame(),walk,false,dt).pose;
+  return parkWalkPose(beginCameraFrame(),walk,reduced,dt).pose;
  }
  const draw=(f,shot)=>{
   beginLightFrame();

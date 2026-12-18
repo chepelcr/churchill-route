@@ -9,17 +9,23 @@ const frames = ranges.flatMap(value => {
   return b === undefined ? [a] : Array.from({length: b - a + 1}, (_, j) => a + j);
 });
 const data = JSON.parse(fs.readFileSync('tests/fixtures/villa-mora-v4.json'));
+// El adelanto usa el calendario de rodaje y nunca modifica el catálogo público.
+const crib = data.seasons[0].pack.placements.find(p => p.infantRevealsAt);
 if (process.env.VILLA_CATALOG) {
   const season = JSON.parse(fs.readFileSync(process.env.VILLA_CATALOG));
   const placement = season.pack.placements.find(p => p.infant);
-  data.seasons[0].pack.placements.find(p => p.id === placement.id).infant = placement.infant;
-  data.serverTime = '2026-12-25T00:05:00-06:00';
+  if (!placement?.infant || placement.id !== crib.id) throw Error('El catálogo no contiene al Niño del pesebre');
+  crib.infant = placement.infant;
+} else {
+  const palette = JSON.parse(fs.readFileSync('src/assets/materials.json')).seasons.nativity;
+  crib.infant = {kind:'infant-jesus', swaddle:palette.cream, skin:palette.people.maria.skin, halo:palette.light};
 }
+data.serverTime = new Date(Date.parse(crib.infantRevealsAt) + 300000).toISOString();
 const server = await createServer({server:{host:'127.0.0.1',port:0,watch:null,hmr:false},
   define:{'import.meta.env.VITE_SEASONS_API_URL':JSON.stringify('http://127.0.0.1:8787')}});
 await server.listen();
 const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM,
-  args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+  args:process.platform === 'darwin' ? ['--use-angle=metal','--enable-gpu'] : ['--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 try {
   const page = await browser.newPage({viewport:{width:+width,height:Math.round(+width*16/9)}});
   page.on('pageerror',e=>console.error(e));

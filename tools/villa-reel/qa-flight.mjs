@@ -19,7 +19,7 @@ const server = await createServer({server:{host:'127.0.0.1',port:0,watch:null,hm
   define:{'import.meta.env.VITE_SEASONS_API_URL':JSON.stringify('http://127.0.0.1:8787')}});
 await server.listen();
 const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM,
-  args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+  args:process.platform === 'darwin' ? ['--use-angle=metal','--enable-gpu'] : ['--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 try {
   const page = await browser.newPage({viewport:{width:+width,height:Math.round(+width*9/16)}});
   page.on('pageerror',e=>console.error(e));
@@ -27,12 +27,12 @@ try {
   await page.route('**/v1/seasons/active*',route=>route.fulfill({json:data,headers:{'access-control-allow-origin':'*'}}));
   await page.route('**/captura.html',route=>route.fulfill({contentType:'text/html',body:'<body style="margin:0"><canvas style="width:100vw;height:100vh"></canvas></body>'}));
   await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/captura.html');
-  await page.evaluate(async()=>{
+  await page.evaluate(async options=>{
     let seed=15378;
     Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const m=await import('/tools/villa-reel/qa-flight.js');
-    window.capture=await m.setup();
-  });
+    window.capture=await m.setup(options);
+  }, {gear:process.env.GEAR,side:process.env.SIDE==='-1'?-1:1,reduced:process.env.REDUCED==='1'});
   fs.mkdirSync(dest,{recursive:true});
   const start=Date.now();
   for(const [i,f] of frames.entries()){

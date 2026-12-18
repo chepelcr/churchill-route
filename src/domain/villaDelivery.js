@@ -47,3 +47,23 @@ export function handoffAt(t) {
     artisan:[v+.92-take*1.32,h,-.04],
     hand:[.22+(1.35-v-.22)*reach,1.15+(h-1.31)*reach,-.55]};
 }
+
+// Punto de agarre compartido con la cuerda, en metros del marco de la campana.
+// Al soltar, el extremo conserva la velocidad del tirón y se amortigua.
+export const bellImpact = 0.64;
+export function bellAt(t, side = 1) {
+  const reach = slide(t, .12, .42) * (1 - slide(t, .78, 1.17));
+  const tug = slide(t, .43, .69);
+  const release = Math.max(0, t - .78);
+  const spring = Math.exp(-release * 5) * Math.cos(release * 13);
+  const v = side * .32 * tug * spring;
+  const h = 1.61 - .47 * tug * (1 - slide(t,.78,1.1));
+  const swing = Math.max(0, t - bellImpact);
+  return {
+    angle: side * .68 * Math.sin(swing * 11) * Math.exp(-swing * 1.87),
+    grip: [0, v, h],
+    knot: [0, v * 1.15, 1.27 - .41 * tug * (1 - slide(t,.78,1.13))],
+    // La articulación es la muñeca, unos 12 cm antes del centro de la mano.
+    hand: [.06 + (.74 - side * v) * reach, .95 + (h - .95) * reach, .41],
+  };
+}

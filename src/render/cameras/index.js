@@ -114,11 +114,12 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y)
     + (walking ? walk.footHeightM : 0);
   const trip = walk.visit;
-  // Con movimiento reducido se conserva un plano general del parque.
+  // Con movimiento reducido, dos encuadres fijos. Al soltar la cuerda se ve el parque entero.
   if (walk.lights?.view && !walk.photo && !trip) {
     const show = walk.lights, t = (gameState.villaClock || 0) - show.start;
     if (t >= 0 && t < lightDuration) {
       const level = (x,y) => W.groundZAt(x,y) + reliefAt(x,y);
+      if (reducedMotion && walk.bellPull) return { blend: 1, pose: villaTour(show, 0, ppm, level) };
       return { blend: 1, pose: villaTour(show, t, ppm, level, reducedMotion) };
     }
   }

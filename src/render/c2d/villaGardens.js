@@ -1,5 +1,6 @@
 // Escenas sobre el césped. Toda la animación avanza con el reloj del parque.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import { bellAt } from "../../domain/villaDelivery.js";
 import { lighting } from "../../game/villa.js";
 import { state } from "../../game/state.js";
 
@@ -125,8 +126,9 @@ export function gardenScene(R,item) {
 }
 
 export function bell(R) {
-  const show=lighting(), t=show ? show.time - (show.strike - show.start) : 0;
-  const angle=0.68*Math.sin(t*11)*Math.exp(-t*1.87);
+  const show = lighting(), pull = state.parkWalk?.bellPull;
+  const t = pull ? state.villaClock - pull.start : show ? state.villaClock - show.strike : 0;
+  const { angle, grip, knot } = bellAt(t, pull?.side ?? show?.side);
   const p=(x,y,h)=>[x*Math.cos(angle)-h*Math.sin(angle),y,3.02+h*Math.cos(angle)+x*Math.sin(angle)];
   R.at(1.6,()=>{
     R.box(0,0,0,0.18,1.23,0.8,merlot);
@@ -143,7 +145,7 @@ export function bell(R) {
       a.forEach((q,i)=>R.poly([q,a[(i+1)%16],b[(i+1)%16],b[i]],j===4?V.bronze:gold));
     }
     R.ball(p(0,0,-0.81),0.115,glint);
-    R.line([p(0,0,-0.89),[0,0,1.12]],0.043,ivory);
-    R.dot([0,0,1.12],0.12,scarlet);
+    R.line([p(0,0,-0.89),grip,knot],0.043,ivory);
+    R.dot(knot,0.12,scarlet);
   });
 }

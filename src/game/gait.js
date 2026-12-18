@@ -76,6 +76,11 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
   const a = rig.hip - rig.knee, b = rig.knee - rig.ankle, L = a + b;
   if (opts.seated) { seatPose(rig, out, a, b); armsPose(rot, opts.arms, st.t, opts.ph); return out; }
   legsAndArms(st, rig, out, a, b, L);
+  // La reverencia se articula desde la cintura, con ambos pies plantados.
+  if (st.bow) {
+    rot[5] -= st.bow;           // columna
+    rot[11] -= st.bow * 0.35;  // cabeza
+  }
   if (opts.rider) {
     const { seated, swing, bench, side = 1 } = opts.rider;
     const k = Math.max(seated, swing);

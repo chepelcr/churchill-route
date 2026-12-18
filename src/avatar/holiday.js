@@ -30,7 +30,7 @@ export function selectLight(holiday, id) {
 }
 export function handItems(holiday, walk) {
   if (!holiday || walk?.visit?.ride || (walk && walk.phase !== "walking")) return {};
-  if (holiday.gear.drum) return walk?.visit ? {} : { drum: true };
+  if (holiday.gear.drum) return walk?.visit ? {} : { drum: true, hideRightStick: !!walk?.bellPull };
   const light = holiday.active && holiday.lanterns.find(l => l.ready && l.id === holiday.active);
-  return { cane: !walk?.visit && !!holiday.gear.cane, light };
+  return { cane: !walk?.visit && !walk?.bellPull && !!holiday.gear.cane, light };
 }

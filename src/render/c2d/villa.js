@@ -240,15 +240,33 @@ function scaled(R, k, lift = 0) {
     line: (p, w, ink) => R.line(p.map(up), w * k, ink),
     poly: (p, ink) => R.poly(p.map(up), ink),
     dot: (p, r, ink) => R.dot(up(p), r * k, ink),
+    obox: (p, a, b, d, ink) => R.obox(up(p), ...[a,b,d].map(axis => axis.map(v => v*k)), ink),
     box: (u, v, z0, z1, w, d, ink, a) => R.box(u * k, v * k, z0 * k + lift, z1 * k + lift, w * k, d * k, ink, a) };
 }
-function playDrum(R, beat, k = 1) {
+// Inclinar la correa, el tambor y los puntos de agarre con la columna.
+function bowDrum(R, angle) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const tilt = ([x,y,h]) => [x*c + h*s, y, h*c - x*s];
+  const point = ([x,y,h]) => {
+    const [u,v,z] = tilt([x,y,h-.9]);
+    return [u,v,z+.9];
+  };
+  return { ...R, point,
+    poly: (p, ink) => R.poly(p.map(point), ink),
+    line: (p, w, ink) => R.line(p.map(point), w, ink),
+    dot: (p, r, ink) => R.dot(point(p), r, ink),
+    box: (x,y,z0,z1,w,d,ink) => R.obox(point([x,y,(z0+z1)/2]),
+      tilt([w/2,0,0]), [0,d/2,0], tilt([0,0,(z1-z0)/2]), ink) };
+}
+function playDrum(R, beat, k = 1, hideRightStick = false) {
   const reach = {}, sticks = [];
   for (const side of [-1, 1]) {
+    if (side > 0 && hideRightStick) continue;
     const phase = (beat + (side > 0 ? 0 : 1)) * Math.PI;
     const raise = Math.pow(Math.abs(Math.sin(phase / 2)), 0.82);
     const hand = [0.32, side * 0.32, 1.37 + 0.18 * raise];
-    reach[side > 0 ? "R" : "L"] = [hand[0] * k, hand[2] * k, hand[1] * k];
+    const [forward, right, height] = R.point ? R.point(hand) : hand;
+    reach[side > 0 ? "R" : "L"] = [forward * k, height * k, right * k];
     sticks.push([hand, [0.65 - 0.15 * raise, side * 0.105, 1.29 + 0.55 * raise]]);
   }
   R.at(1.35, () => {
@@ -298,7 +316,11 @@ export function walkEquipment(walk) {
   if (gear.drum) {
     // el tambor a la escala de quien camina: su coronilla cambia con la cámara (`sink.personTopM`)
     const k = (sink3d()?.personTopM?.() ?? DRUM_BODY_M) / DRUM_BODY_M;
-    reach = playDrum(scaled(R, k, z), parade.path.length ? parade.beat : (state.villaClock || performance.now() / 1000) * 2, k);
+    const bow = walk.gaitState?.bow;
+    const beat = walk.drumBeat ?? (parade.path.length ? parade.beat : (state.villaClock || performance.now() / 1000) * 2);
+    const body = scaled(R, k, z);
+    const drum = bow ? bowDrum(body, bow) : body;
+    reach = playDrum(drum, gear.hideRightStick ? 1 : beat, k, gear.hideRightStick);
   }
   else if (gear.cane) {
     const { phase, speed } = walk.gaitState;
@@ -315,7 +337,7 @@ export function walkEquipment(walk) {
     });
   }
   if (light && !gear.drum && !(walk.visit?.gift && walk.visit.elapsed < 3.1)) {
-    const x = 0.33 + 0.09 * Math.sin(walk.gaitState.phase * Math.PI * 2);
+    const x = walk.bellPull ? 0.56 : 0.33 + 0.09 * Math.sin(walk.gaitState.phase * Math.PI * 2);
     reach ??= {};
     reach.L = [x, 1.15, -0.55];
     R.at(1.1, () => lantern(R, light, x, -0.55, z + 1.15));

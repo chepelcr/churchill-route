@@ -1,4 +1,4 @@
-import { postcardAt, handoffAt } from "../domain/villaDelivery.js";
+import { postcardAt, handoffAt, bellAt, bellImpact } from "../domain/villaDelivery.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { villa, offset } from "../content/seasons.js";
@@ -10,7 +10,7 @@ import { economy } from "./economy.js";
 import { state } from "./state.js";
 import { bellRadius, bellColors, colorOf, duration as lightDuration } from "../domain/villaLights.js";
 import { sfx } from "./audio.js";
-import { entryLane, rampEnd, railSegments, nearRails } from "../domain/villaAccess.js";
+import { entryLane, rampEnd, railSegments, mailRails, nearRails } from "../domain/villaAccess.js";
 import { exitPaths } from "./carouselExit.js";
 import AUDIO from "../assets/audio.json" with { type: "json" };
 
@@ -41,9 +41,14 @@ export function chooseBellColor(walk, design) {
 }
 
 export function ringBell(walk) {
-  if (nearby(walk)?.kind !== "villa-bell" || state.paused || walk.photo || walk.library) return false;
+  const bell = nearby(walk);
+  if (bell?.kind !== "villa-bell" || state.paused || walk.photo || walk.library) return false;
   const running = lighting(), now = state.villaClock || 0;
   if (running && now - walk.lights.strike < 0.35) return false;
+  const { x, y, ang } = walk.actor;
+  const side = (y - bell.y) * Math.cos(bell.angle) - (x - bell.x) * Math.sin(bell.angle) < 0 ? -1 : 1;
+  walk.bellPull = { start: now, bell, side, x, y, ang,
+    spot: offset(bell, -.41 * side, .92 * side), sounded: false };
   const preferred = walk.postcard || colorOf(economy.holiday, walk.palette);
   const design = walk.bellChoice || preferred;
   // La primera vez se respeta la carta o el farol. Cada toque posterior
@@ -54,15 +59,39 @@ export function ringBell(walk) {
   const color = colors[index];
   delete walk.bellChoice;
   if (running) {
-    Object.assign(walk.lights, { color, source: preferred.color, strike: now });
-    sfx.strikeBell();
+    Object.assign(walk.lights, { color, source: preferred.color, side, strike: now });
     return true;
   }
   const fixtures = villa().fixtures;
   const gates = fixtures.filter(p => p.kind === "light-tunnel" || p.kind === "holiday-arch").sort((a,b) => a.waveStart - b.waveStart);
   walk.lights = { view: true, gates, tree: fixtures.find(p => p.kind === "christmas-tree"),
-    origin: fixtures.find(p => p.kind === "tank-wreath"), start: now, strike: now, source: preferred.color, color, motif: design.motif };
-  sfx.strikeBell();
+    origin: fixtures.find(p => p.kind === "tank-wreath"), start: now, strike: now, side, source: preferred.color, color, motif: design.motif };
+  return true;
+}
+
+// La vecina del reel y el avatar jugable comparten la misma actuación.
+export function updateBell(walk) {
+  const pull = walk.bellPull;
+  if (!pull) return false;
+  const t = (state.villaClock || 0) - pull.start;
+  if (t < 0 || t >= 1.2) {
+    delete walk.bellPull;
+    return false;
+  }
+  const { bell, side, spot } = pull;
+  const k = ease(t / .4), facing = bell.angle - side * Math.PI / 2;
+  const turn = facing - pull.ang;
+  walk.actor.x = pull.x + (spot.x - pull.x) * k;
+  walk.actor.y = pull.y + (spot.y - pull.y) * k;
+  walk.actor.ang = pull.ang + Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+  walk.vx = walk.vy = 0;
+  walk.running = false;
+  walk.footHeightM = terrain(bell) - terrain(walk.actor);
+  pull.reach = { R: bellAt(t, side).hand };
+  if (t >= bellImpact && !pull.sounded) {
+    pull.sounded = true;
+    sfx.strikeBell();
+  }
   return true;
 }
 
@@ -84,6 +113,7 @@ export function advanceParade(dt, beat) {
     if (state.parkWalk) {
       state.parkWalk.checkPath = true;
       delete state.parkWalk.lights;
+      delete state.parkWalk.bellPull;
       delete state.parkWalk.postcard;
       state.parkWalk.library = false;
     }
@@ -127,7 +157,7 @@ function terrain(point) {
 const railCache = new WeakMap();
 const exitWidth = 2.35;
 export function accessRails(item) {
-  if (!railCache.has(item)) railCache.set(item, railSegments(paths(item)));
+  if (!railCache.has(item)) railCache.set(item, item.kind === "christmas-mail" ? mailRails(paths(item)) : railSegments(paths(item)));
   return railCache.get(item);
 }
 export function railBlocked(x, y, radius) {

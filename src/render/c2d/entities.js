@@ -130,7 +130,9 @@ function drawPed(pe) {
     const reach = pe.activity === "christmas-mail" && pe.wait > 1.45
       ? { R: [0.42 + 0.23 * Math.min(1, (4 - pe.wait) / 2), 1.36, 0.24] } : pe.reach;
     if (sink3d()?.avatar?.(pe, avatar, {
-      x: pe.x, y: pe.y, facing: pe.ang, heightM: 1.99, baseM: pe.baseM, rider: pe.rider,
+      // a la estatura de toda la gente a pie (`collector.avatar`): con 1,99 m fijos quedaban un 20 % más chicas que tu
+      // personaje, y en el reel la vecina crecía de golpe al pasar a ser la que actúa
+      x: pe.x, y: pe.y, facing: pe.ang, baseM: pe.baseM, rider: pe.rider,
       reach, arms: pe.activity === "lantern-workshop" ? "type" : null, ph: pe.ph,
     })) return;
     paintPerson3d(pe, { ...lookOf("walker"), baseM: pe.baseM, avatar });
@@ -830,7 +832,9 @@ export function drawParkWalk(walk, p, veh) {
   // EL CAMINANTE ES TU PERSONAJE (`three/avatars.js`), con el paso que la simulación avanzó por distancia. Si su
   // modelo todavía se está tallando, ese cuadro sale la figura de siempre
   const gear = state.progress?.holiday?.gear;
-  const playing = walkEquipment(walk);
+  // El farol y el tambor siguen en escena mientras la derecha toma la cuerda.
+  const equipment = walkEquipment(walk);
+  const playing = walk.bellPull?.reach ? { ...equipment, ...walk.bellPull.reach } : equipment;
   const SK = sink3d(), avatar = dressForVilla(state.player?.avatar, gear, true), chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
   // EN SILLA DE RUEDAS NO SE PONE DE PIE: mientras se baja (o se sube), la silla la espera vacía junto al vehículo y
   // la persona pasa sentada del asiento a ella; al llegar, la silla va con ella

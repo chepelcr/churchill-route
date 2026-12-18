@@ -12,12 +12,15 @@ import {parkWalkFloor} from '/src/game/parkWalk.js';
 import {newGait,advanceGait} from '/src/game/gait.js';
 import {advanceEntities} from '/src/game/physics.js';
 import {maintainStreaming,setSpawnCamera} from '/src/game/spawns.js';
-import {DEFAULT_AVATAR} from '/src/avatar/index.js';
+import {DEFAULT_AVATAR, normalizeAvatar} from '/src/avatar/index.js';
+import {nativityProfile} from '/src/avatar/costumes.js';
+import {NATIVITY} from '/src/domain/nativity.js';
+import materials from '/src/assets/materials.json';
 import {lookFor} from '/src/avatar/people.js';
 import {modelNow} from '/src/avatar/models.js';
 import {band,dressForVilla} from '/src/avatar/holiday.js';
 import {glide} from "/src/render/cameras/villaTour.js";
-import {ringBell} from "/src/game/villa.js";
+import {ringBell,updateBell} from "/src/game/villa.js";
 import {designs} from '/src/domain/villaLights.js';
 import {reliefAt} from '/src/render/centroRelief.js';
 
@@ -37,6 +40,7 @@ export async function setup(){
  const origin={x:site.ox,y:site.oy,angle:site.ang};
  const find=k=>pack.fixtures.find(p=>p.kind===k);
  const crib=find('nativity'),ride=find('carousel'),shop=find('lantern-workshop'),box=find('christmas-mail');
+ if(!crib?.infant)throw Error('Falta el Niño Dios en la captura del 25 de diciembre');
  state.progress=loadProgress();
  state.player={name:'Puerto',avatar:DEFAULT_AVATAR};
  await W.ready(site.ox,site.oy,2200,2200);
@@ -50,40 +54,53 @@ export async function setup(){
  const walk=state.parkWalk={phase:'walking',direct:true,progress:1,actor:hero,
   footHeightM:0,gaitState:newGait(),cameraFacing:0,lookYaw:0,vx:0,vy:0};
  modelNow(DEFAULT_AVATAR);modelNow(dressForVilla(DEFAULT_AVATAR,band,true));
+ for(const {role} of NATIVITY.figures) {
+   const profile=nativityProfile(role,materials.seasons.nativity.people);
+   if(profile) modelNow(normalizeAvatar(profile));
+ }
  const bell=find('villa-bell');
- // Estos tres personajes se crean antes del cuadro cero y llegan caminando a su puesto. El del farol y el del
- // buzón llegan en L, como se llega de verdad: por el sendero del frente (el del farol de derecha a izquierda, el
- // del buzón de izquierda a derecha) y después rampa arriba. `route`: los puntos en el marco del puesto (metros) y
- // el cuadro en que pasa por cada uno. Se visten con su ropa: el uniforme de la banda es sólo del tamborilero.
- const role=(id,ref,route,frames)=>{
+ // Estos tres personajes llegan caminando tranquilos a su puesto. El del farol y el del buzón llegan en L, como se
+ // llega de verdad: por el sendero del frente (el del farol de derecha a izquierda, el del buzón de izquierda a
+ // derecha) y después rampa arriba. `route`: los puntos en el marco del puesto (metros); `arrive`: el cuadro en que
+ // llegan, que es cuando empieza lo que hacen. Caminan a `PASO` con un arranque y una llegada suaves de `SUAVE`
+ // segundos, así que salen tanto antes como pida su recorrido (antes del cuadro 0 si hace falta). Iban a 2,4–5,4 m/s
+ // para llegar a tiempo desde donde estaban parados, y se veían trotando o corriendo. Se visten con su ropa: el
+ // uniforme de la banda es sólo del tamborilero.
+ const PASO=1.5, SUAVE=0.7;
+ const role=(id,ref,route,arrive)=>{
    const look=lookFor('puerto',`villa-reel:${id}`);
    modelNow(look);
-   const at=offset(ref,...route[0]);
+   const pts=route.map(q=>offset(ref,...q));
+   const lens=pts.slice(1).map((q,i)=>Math.hypot(q.x-pts[i].x,q.y-pts[i].y)/W.PX_PER_M);
+   const length=lens.reduce((a,b)=>a+b,0), duration=length/PASO+SUAVE;
+   const at=pts[0];
    // la misma ropa caminando y tomando el relevo (`_avatar` es la que usa el peatón al dibujarse)
    const p={kind:'paseante',villaGuest:true,persistent:true,reelLead:true,seed:`villa-reel:${id}`,
      x:at.x,y:at.y,ang:ref.angle-pi/2,ph:id.length*1.3,wait:0,look,_avatar:look};
    pedestrians.push(p);
-   return {id,ref,route:route.map(q=>offset(ref,...q)),frames,actor:p,look};
+   return {id,ref,route:pts,lens,length,duration,start:arrive-duration*30,actor:p,look};
  };
- const lanternNPC=role('farol',shop,[[5.2,6],[.55,6],[.59,1.36]],[0,55,110]);
- const mailboxNPC=role('buzon',box,[[-4.6,6],[-.4,6],[-.32,1.84]],[172,224,278]);
- const bellNPC=role('campana',bell,[[-6.8,7.6],[-.38,1.22]],[360,422]);
- // dónde va cada uno en el cuadro f: tramo a tramo, arrancando y llegando suave, y mirando hacia donde camina
+ const lanternNPC=role('farol',shop,[[5.2,6],[.55,6],[.59,1.36]],110);
+ const mailboxNPC=role('buzon',box,[[-4.6,6],[-.4,6],[-.32,1.84]],278);
+ const bellNPC=role('campana',bell,[[-6.8,7.6],[-.41,.92]],411);
+ // el punto a `s` metros del recorrido
+ const along=(npc,s)=>{
+   const {route:R,lens}=npc;
+   s=Math.max(0,Math.min(npc.length,s));
+   for(let i=0;i<lens.length;i++){
+     if(s<=lens[i]||i===lens.length-1){const k=lens[i]?Math.min(1,s/lens[i]):0,a=R[i],b=R[i+1];return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k};}
+     s-=lens[i];
+   }
+ };
+ // dónde va cada uno en el cuadro f: velocidad pareja con arranque y llegada suaves (un trapecio), mirando hacia
+ // donde camina; en las esquinas el rumbo sale de los puntos 0,4 m antes y después, así el giro se reparte
  const walkAt=(npc,f)=>{
-   const {route:R,frames:F}=npc;
-   if(f<=F[0])return {...R[0],ang:Math.atan2(R[1].y-R[0].y,R[1].x-R[0].x)};
-   const i=Math.min(F.length-2,F.findLastIndex(t=>t<=f));
-   const span=F[i+1]-F[i];
-   let k=clamp((f-F[i])/span);
-   if(i===0)k=k<.25?2*k*k:k;                 // arranca
-   if(i===F.length-2)k=k>.75?1-2*(1-k)**2:k; // llega
-   if(i===0&&F.length===2)k=ease((f-F[0])/span);
-   const a=R[i],b=R[i+1],seg=Math.atan2(b.y-a.y,b.x-a.x);
-   let ang=seg;
-   // el giro de la esquina, repartido en un tercio de segundo a cada lado
-   if(i>0&&f-F[i]<5){const prev=Math.atan2(a.y-R[i-1].y,a.x-R[i-1].x);ang=prev+Math.atan2(Math.sin(seg-prev),Math.cos(seg-prev))*(.5+(f-F[i])/10);}
-   if(i<F.length-2&&F[i+1]-f<5){const next=Math.atan2(R[i+2].y-b.y,R[i+2].x-b.x);ang=seg+Math.atan2(Math.sin(next-seg),Math.cos(next-seg))*(.5-(F[i+1]-f)/10);}
-   return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,ang};
+   const t=Math.max(0,Math.min(npc.duration,(f-npc.start)/30)), T=npc.duration, v=npc.length/(T-SUAVE), ta=SUAVE;
+   const s=t<ta?v*t*t/(2*ta):t>T-ta?npc.length-v*(T-t)**2/(2*ta):v*ta/2+v*(t-ta);
+   const p=along(npc,s), q0=along(npc,Math.max(0,s-0.4)), q1=along(npc,Math.min(npc.length,s+0.4));
+   const ang=Math.hypot(q1.x-q0.x,q1.y-q0.y)>1e-6?Math.atan2(q1.y-q0.y,q1.x-q0.x)
+     :Math.atan2(npc.route[1].y-npc.route[0].y,npc.route[1].x-npc.route[0].x);
+   return {x:p.x,y:p.y,ang};
  };
  const holiday={gear:{},lanterns:[{...designs[1],id:1,ready:true}],active:null};
  const position=(ref,x,y,z)=>{
@@ -116,34 +133,42 @@ export async function setup(){
    key(352,box,[1.05,1.98,1.32],[0,1.32,.36],46),
    key(368,box,[2.6,2.23,2.34],[0,1.17,.35],55),
    key(390,origin,[9.1,8.6,21],[2.6,2,10],62),
-   key(412,bell,[3.54,2.63,4.34],[0,1.65,.61],56),
-   key(431,bell,[2.96,2.18,3.29],[0,1.66,.51],54),
-   key(446,bell,[3.75,3.49,4.95],[0,2,.2],58),
-   key(478,origin,[-1,17,15],[0,15.6,0],64),
-   key(504,origin,[-12,21,9],[-2,14,-1],67),
-   key(533,origin,[-16,14,7],[-18,4,-4],69),
-   key(562,ride,[4.2,6,11],[0,4.4,1],72),
-   key(590,ride,[-2,4.65,10.3],[0,4,1],72),
-   key(611,ride,[-7.7,8,11],[0,4,0],67),
-   key(636,origin,[-22,19,12],[-12,4,-4],68),
-   key(651,origin,[-19,20,12],[-6,3,13],69),
-   key(666,origin,[-12,15,9],[-10,3,28],70),
-   key(692,origin,[-.3,6.2,13],[.7,3,34],67),
-   key(718,origin,[.35,3.48,23],[.7,4.9,46],65),
-   key(744,origin,[2.3,6.72,33],[.7,9.8,46],59),
-   key(778,origin,[2.7,16.52,38],[.7,18.32,46],53),
-   key(798,origin,[1.9,18.7,39.65],[.7,18.84,46],49),
-   key(819,origin,[7,23,43.2],[.7,18.84,46],58),
+   key(405,bell,[3.95,3.81,4.45],[-.14,1.66,.45],59),
+   key(413,bell,[3.82,2.35,3.22],[-.18,1.58,.53],56),
+   key(423,bell,[3.53,2.06,2.95],[-.14,1.61,.46],53),
+   key(435,bell,[3.32,1.99,2.8],[-.12,1.57,.45],54),
+   key(448,bell,[3.8,2.65,3.27],[-.12,1.7,.44],56),
+   key(472,origin,[-1,17,15],[0,15.6,0],64),
+   key(493,origin,[-12,21,9],[-2,14,-1],67),
+   key(516,origin,[-16,14,7],[-18,4,-4],69),
+   key(539,ride,[4.2,6,11],[0,4.4,1],72),
+   key(562,ride,[-2,4.65,10.3],[0,4,1],72),
+   key(578,ride,[-7.7,8,11],[0,4,0],67),
+   key(598,origin,[-22,19,12],[-12,4,-4],68),
+   key(610,origin,[-19,20,12],[-6,3,13],69),
+   key(622,origin,[-12,15,9],[-10,3,28],70),
+   key(643,origin,[-.3,6.2,13],[.7,3,34],67),
+   key(664,origin,[.35,3.48,23],[.7,4.9,46],65),
+   key(685,origin,[2.3,6.72,33],[.7,9.8,46],59),
+   key(712,origin,[2.7,16.52,38],[.7,18.32,46],53),
+   key(728,origin,[1.9,18.7,39.65],[.7,18.84,46],49),
+   key(745,origin,[7,23,43.2],[.7,18.84,46],58),
    // LA ÚNICA TOMA AÉREA: de la estrella se sube por detrás del árbol hasta ver el parque entero y se baja al pesebre
-   key(842,origin,[16,44,66],[1,4,-8],66),
-   key(868,origin,[24,38,8],[15,3,-38],66),
-   key(900,crib,[1,12,13],[0,4,-7.2],61),
-   key(928,crib,[.78,5.91,-.72],[-.4,4.1,-6.64],56),
+   key(773,origin,[10,66,82],[1,3,-3],65),
+   key(792,origin,[12,69,84],[1,3,-4],65),
+   key(830,origin,[16,69,83],[1,3,-5],65),
+   key(855,origin,[18,65,76],[2,3,-7],65),
+   key(879,origin,[25,42,16],[14,3,-36],65),
+   key(908,crib,[1,12,13],[0,4,-7.2],61),
+   key(932,crib,[.78,5.91,-.72],[-.4,4.1,-6.64],56),
    key(953,crib,[.65,5.61,-3.04],[-.24,3.77,-7.59],54),
-   key(991,crib,[.13,5.91,-5.51],[.03,3.42,-8.06],49),
-   key(1014,crib,[-.04,6.01,-5.4],[.03,3.44,-8.06],49),
-   key(1070,crib,[1.16,6.19,-.38],[.03,4.3,-8.06],53),
-   key(1139,crib,[2.13,6.47,3.46],[.03,4.55,-8.06],54)
+   key(982,crib,[.13,5.91,-5.51],[.03,3.42,-8.06],49),
+   key(1020,crib,[-.04,6.01,-5.4],[.03,3.44,-8.06],49),
+   key(1070,crib,[.64,6.06,-1.43],[.03,3.61,-8.06],54),
+   // Abrir la toma para dejar aire sobre las alas y espacio para el título al pie.
+   key(1139,crib,[1.05,6.25,2.55],[-.14,4.55,-8.06],56),
+   key(1215,crib,[.92,6.12,4.95],[-.14,4.71,-8.06],55),
+   key(1261,crib,[.9,6.12,5.07],[-.14,4.73,-8.06],55)
  ];
  let last=-1;
  const roles=[lanternNPC,mailboxNPC,bellNPC];
@@ -166,7 +191,7 @@ export async function setup(){
     npc.actor.baseM=parkWalkFloor(npc.actor.x,npc.actor.y)-ground(npc.actor);
     npc.actor.reach=null;
   }
-  const performer=f>=110&&f<203?lanternNPC:f>=278&&f<371?mailboxNPC:f>=422&&f<478?bellNPC:null;
+  const performer=f>=110&&f<203?lanternNPC:f>=278&&f<371?mailboxNPC:f>=411&&f<472?bellNPC:null;
   walk.actor=performer?.actor||hero;
   if(performer)walk.footHeightM=performer.actor.baseM;
   if(performer)state.player.avatar=performer.look;
@@ -186,20 +211,23 @@ export async function setup(){
     settleHero();
     if(performer===mailboxNPC&&f===278)visit(walk,wishes[0]);
     if(walk.visit&&performer===mailboxNPC)updateVisit(walk,dt);
-  }else if(f<838){
+  }else if(f<870){
     delete walk.visit;
     settleHero();
     if(performer===bellNPC){
-      const pull=slide(f,422,430);
-      bellNPC.actor.reach={R:[.45,1.78+.62*pull,.28]};
-      if(f===429&&!ringBell(walk))throw Error('Campana fuera de alcance del NPC');
+      if(f===411&&!ringBell(walk))throw Error('Campana fuera de alcance del NPC');
+      updateBell(walk);
+      if(f>=447)bellNPC.actor.ang=bell.angle-pi/2;
     }
-    if(f>=435)walk.lights.start=t-18.72*slide(435,790);
+    if(f>=447)walk.lights.start=t-(1.2+17.52*slide(447,724));
   }else{
     walk.actor=hero;state.player.avatar=DEFAULT_AVATAR;
     delete walk.lights;
     const k=slide(868,955);
-    move(crib,-1.09+.28*k,-.7-5.09*k,-pi/2,k<1?1.76:0);
+    move(crib,-1.42-.42*k,-.7-4.98*k,-pi/2+.62*progress(944,973),k<1?1.76:0);
+    // Se detienen las baquetas antes de inclinarse hacia el Niño.
+    walk.drumBeat = Math.min(f,1110)/15;
+    walk.gaitState.bow = .82*progress(1120,1157)*(1-progress(1181,1222));
   }
   advanceParade(dt,(f-2)/30/.508474);
   // El protagonista ocupa el lugar del tamborilero de la procesión.
@@ -217,7 +245,8 @@ export async function setup(){
   const extras=[];
   for(let i=pedestrians.length-1;i>=0;i--){
     const p=pedestrians[i];
-    if(p===state.parkWalk?.actor||(!p.reelLead&&[crib,shop,box,bell].some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(q===crib?39:10))))
+    const foreground=f<110 && Math.hypot(p.x-hero.x,p.y-hero.y)<5*W.PX_PER_M;
+    if(p===state.parkWalk?.actor||(!p.reelLead&&(foreground||[crib,shop,box,bell].some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(q===crib?39:10)))))
       extras.push([i,pedestrians.splice(i,1)[0]]);
   }
   try{return view.draw(cam,1,dt,shot,f*dt,0)}

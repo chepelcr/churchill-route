@@ -15,7 +15,7 @@
 // Los cuerpos (`queueBody`) se reconocen por su identidad: `bodyAt`/`buildingBody` ya los cachean.
 import {
   BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
-  SRGBColorSpace, PointLight,
+  SRGBColorSpace, PointLight, Sprite, SpriteMaterial, AdditiveBlending,
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { tunnelBounds } from "../../game/municipalTunnel.js";
@@ -68,8 +68,26 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   let cribLights;
   function illuminateCrib(item, crib, base) {
     if (!cribLights) {
-      cribLights = [new PointLight(0xffda98, 0.51, 1.94, 1.1),
-        new PointLight(0xffc670, 0.39, 1.77, 1.06)];
+      // La aureola queda detrás de la cabeza. El resplandor tenue sobre la
+      // manta y los dos focos comparten el anclaje del Niño en el pesebre.
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      const falloff = ctx.createRadialGradient(128,128,0,128,128,128);
+      for (const [r, alpha] of [[0,1],[.18,.8],[.4,.41],[.67,.13],[1,0]]) {
+        falloff.addColorStop(r, `hsla(0,0%,100%,${alpha})`);
+      }
+      ctx.fillStyle = falloff;
+      ctx.fillRect(0,0,256,256);
+      const map = new CanvasTexture(canvas);
+      const halo = (size, opacity) => {
+        const sprite = new Sprite(new SpriteMaterial({ map, color: item.infant.halo,
+          transparent: true, blending: AdditiveBlending, opacity, depthWrite: false, toneMapped: false }));
+        sprite.scale.set(size, size, 1);
+        return sprite;
+      };
+      cribLights = [new PointLight(0xffda98, 1.16, 2.6, 1.1),
+        new PointLight(0xffc670, .67, 2.3, 1.06), halo(3.2, .72), halo(2.35, .17)];
       group.add(...cribLights);
     }
     const c = Math.cos(item.angle), s = Math.sin(item.angle);
@@ -80,6 +98,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     };
     at(cribLights[0], crib.v + 0.24, 2.19);
     at(cribLights[1], crib.v + 0.88, 1.63);
+    at(cribLights[2], crib.v - .66, 1.47);
+    at(cribLights[3], crib.v + .35, 1.72);
   }
   const statics = new Map();      // clave → { mesh, sig, seen, extra }
   const candidates = new Map();   // clave → { sig, frame } (un aparejo visto una vez, esperando la segunda)

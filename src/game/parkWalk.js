@@ -1,6 +1,6 @@
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
-import { updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
+import { updateBell, updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { state, pedestrians, traffic } from "./state.js";
@@ -443,7 +443,7 @@ export function updateParkWalk(dt) {
     if (walk.intro.elapsed >= walk.intro.duration) delete walk.intro;
   }
   const before = [actor.x, actor.y];
-  if (updateVisit(walk, dt)) {
+  if (updateBell(walk) || updateVisit(walk, dt)) {
     const distance = walk.visit?.rider?.seated > 0.3 ? 0 : Math.hypot(actor.x - before[0], actor.y - before[1]) / ppm;
     if (walk.gaitState) advanceGait(walk.gaitState, distance, dt, walkerHipM());
     return actor;

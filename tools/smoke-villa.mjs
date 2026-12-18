@@ -25,7 +25,7 @@ try {
     const { loadProgress } = await import("/src/game/progress.js");
     const { parkWalkFloor, parkFooting, updateParkWalk, openPhoto, closePhoto, resetPhoto, framePhoto, orbitParkWalk, zoomParkWalk } = await import("/src/game/parkWalk.js");
     const { occupied, changingSeats } = await import("/src/game/villaGuests.js");
-    const { visit, updateVisit, ridePhase, advanceVisitors, lighting, ringBell, leaveRide, wishes, boardwalkFloor, railBlocked, accessRails, nearby } = await import("/src/game/villa.js");
+    const { visit, updateVisit, ridePhase, advanceVisitors, lighting, ringBell, updateBell, leaveRide, wishes, boardwalkFloor, railBlocked, accessRails, nearby } = await import("/src/game/villa.js");
     const { exitWaypoints } = await import("/src/game/carouselExit.js");
     const { onPromenade } = await import("/src/game/strollers.js");
     const { SURFACE } = await import("/src/game/surfaces.js");
@@ -304,6 +304,39 @@ try {
       sequence.add(lighting().color);
     }
     check(sequence.size===5 && walk.postcard.color===draft.color, "bell colors");
+    const { bellAt } = await import("/src/domain/villaDelivery.js");
+    const { handItems, band } = await import("/src/avatar/holiday.js");
+    const drummer = { gear: band };
+    const { sfx } = await import("/src/game/audio.js");
+    const strike = sfx.strikeBell;
+    let count = 0;
+    sfx.strikeBell = () => count++;
+    try {
+      for (const side of [1, -1]) {
+        if (side < 0) {
+          Object.assign(walk.actor, offset(bell, .4, -1.55));
+          check(ringBell(walk), "bell from the other side");
+        }
+        const start = walk.bellPull.start;
+        for (const t of [.42, .54, .69, .76]) {
+          state.villaClock = start + t;
+          check(updateBell(walk), "bell gesture missing");
+          const kit = handItems(drummer, walk);
+          check(kit.drum && kit.hideRightStick, "drum must stay on with the right hand free");
+          check(handItems(economy.holiday, walk).light?.id === 1, "lantern disappeared during pull");
+          const [forward, h, right] = walk.bellPull.reach.R;
+          const hand = offset({ ...walk.actor, angle:walk.actor.ang }, forward + .12, right);
+          const grip = bellAt(t, side).grip, target = offset(bell, grip[0], grip[1]);
+          check(Math.hypot(hand.x-target.x,hand.y-target.y) < .001 && Math.abs(h-grip[2]) < .001, "hand missed rope");
+        }
+        state.villaClock = start + 1.25;
+        check(!updateBell(walk) && !walk.bellPull, "hand did not release rope");
+        check(!handItems(drummer, walk).hideRightStick, "stick did not return after the pull");
+        check(handItems(economy.holiday, walk).light?.id === 1, "pull changed the active lantern");
+      }
+      check(count === 2, "one sound per pull");
+    } finally { sfx.strikeBell = strike; }
+    Object.assign(walk.actor, offset(bell,0,1.48));
     state.villaClock = startTime+duration;
     check(!lighting(), "lights did not finish");
     economy.saveLantern(null);

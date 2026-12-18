@@ -31,6 +31,21 @@ export function railSegments(paths) {
   return edges;
 }
 
+// EL BUZÓN SE CIERRA HASTA SUS BORDES. Con `railSegments`, la rampa dejaba sin baranda los primeros 0,46 m junto al
+// buzón y todo el fondo: se veía la cerca cortada. Aquí los costados llegan al borde de las tablas del lado del buzón
+// y dos tramos al fondo cierran contra sus costados (`mailboxHalfM`: la base de `c2d/villa.js → mailbox` mide 1 m
+// y su tapa 1,05). La entrada de la calle queda abierta como antes.
+export const mailboxHalfM = 0.53;
+export function mailRails(paths) {
+  const path = paths[0], [c, a, b, w] = path, half = w / 2, end = b - 0.65;
+  // `nearRails` mide con cada tramo de menor a mayor
+  const back = s => [c + s * mailboxHalfM, c + s * half].sort((p, q) => p - q);
+  return [-1, 1].flatMap(s => [
+    { from: [c + s * half, a], to: [c + s * half, end], path },
+    { from: [back(s)[0], a], to: [back(s)[1], a], path },
+  ]);
+}
+
 export function nearRails(edges, u, v, radius) {
   return edges.some(({from:[x,y],to:[a,b]}) =>
     Math.hypot(u - Math.max(x, Math.min(a,u)), v - Math.max(y, Math.min(b,v))) < radius + 0.08);

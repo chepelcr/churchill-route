@@ -24,7 +24,7 @@ import { actorAnimationValues, paintActor, paintActorForm, resolveActorRecord } 
 import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
 import { ctx, lastT, mixColor } from "./gfx.js";
 import ACTORS from "../../assets/actors.json" with { type: "json" };
-import { hslHex, paintPerson3d, paintRider } from "./people3d.js";
+import { hslHex, paintPerson3d, paintRider, scaledDriver, scaledFeet, seatPerson } from "./people3d.js";
 import { drawCart3d } from "./furniture3d.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
@@ -268,7 +268,10 @@ const V3D = ACTORS.vehicle3d;
 // aparte que costaba una sincronización por carro. Sin pasada, las dos, como antes.
 function drawCar(c, pass = null) {
   const kind = A.traffic.kinds[c.kind] || A.traffic.kinds.car;
-  const heightM = kind.heightM ?? A.traffic.heightM;
+  // EN 3D, CON SUS PROPORCIONES DE VERDAD (`realM`, agrandadas como la gente: `gait.js → FREE_K`), igual que tu
+  // vehículo: el arte de juego es largo para leerse desde arriba, y de costado la moto medía siete metros
+  const real3d = !!(kind.realM && sink3d() && pass !== "shadow"), zk = real3d ? FREE_K : 1;
+  const heightM = (kind.heightM ?? A.traffic.heightM) * zk;
   const angle = c.ang || 0, ca = Math.cos(angle), sa = Math.sin(angle);
   const local = (v) => ({ dx: v.dx * ca + v.dy * sa, dy: -v.dx * sa + v.dy * ca });
   const sh = local(sunShadow(heightM));
@@ -279,7 +282,8 @@ function drawCar(c, pass = null) {
     }
     return spec;
   };
-  const hw = c.w / 2, hh = c.h / 2, ppm = PX_PER_M, hwM = hw / ppm, hhM = hh / ppm;
+  const hw = c.w / 2, hh = c.h / 2, ppm = PX_PER_M;
+  const hwM = real3d ? kind.realM[0] * zk / 2 : hw / ppm, hhM = real3d ? kind.realM[1] * zk / 2 : hh / ppm;
   // la sombra es la de sus piezas: la misma receta con el mapeo del sol
   if (pass !== "body") rigShadow((m) => {
     const S = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, m, V3D.shade, heightM);
@@ -293,7 +297,13 @@ function drawCar(c, pass = null) {
     headlightsAt(c, c.x, c.y, angle, hw, hh);
   }
   const R = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, "cam", V3D.shade, heightM);
-  rigBoxes(R, sink3d() ? detailBody(c.kind || "car", kind.body3d) : kind.body3d, hwM, hhM, color);
+  rigBoxes(R, sink3d() ? detailBody(c.kind === "moto" ? "scooter" : c.kind || "car", kind.body3d) : kind.body3d, hwM, hhM, color, zk);
+  // QUIEN LO MANEJA: una persona del puerto, la misma de vóxeles que camina por la acera, sentada como tu chofer
+  // (`actors.json → traffic.kinds.<tipo>.driver`). Dentro de un carro, sólo en 3D; en la moto, también desde arriba
+  if (kind.driver) {
+    const look = c._driver ??= lookFor("puerto", c.seed ?? identityOf(c));
+    seatPerson(R, c, look, scaledDriver(kind.driver, zk), VEHICLE_REG.driver3d, color, hwM, hhM, null, !!kind.driver.open);
+  }
   R.flush();
 }
 
@@ -311,14 +321,17 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   // chato como un trineo. `realM` es su largo y su ancho de verdad; con la exageración de la gente del puerto
   // (`gait.js → FREE_K`, la misma que la gente a pie) se escalan las tres medidas por igual, el
   // asiento y las manos del chofer incluidos. `vehicleReal` (0…1) lo pone la vista 3D según cuán libre va la cámara.
-  const real = veh.realM ? sink3d()?.vehicleReal || 0 : 0, K = FREE_K;
+  // …Y EN TODA LA VISTA 3D, no sólo en el dron: con la cámara del juego en 3D el vehículo también se veía con el
+  // largo de su arte (la moto de siete metros con el chofer metido abajo). Desde arriba, en el lienzo, sigue el arte
+  const real = veh.realM && sink3d() ? 1 : 0, K = FREE_K;
   const mixK = (a, b) => a + (b - a) * real, zk = mixK(1, K);
   const hwM = mixK(veh.w / 2 / ppm, real ? veh.realM[0] * K / 2 : 0), hhM = mixK(veh.h / 2 / ppm, real ? veh.realM[1] * K / 2 : 0);
   const Lg = veh.driver && veh.driver.legs;
   const driver = veh.driver && zk !== 1
     ? { ...veh.driver, seatM: veh.driver.seatM * zk, ...(veh.driver.hands ? { hands: [veh.driver.hands[0], veh.driver.hands[1], veh.driver.hands[2] * zk] } : {}),
       ...(Lg ? { legs: { knee: [Lg.knee[0], Lg.knee[1], Lg.knee[2] * zk], foot: [Lg.foot[0], Lg.foot[1], Lg.foot[2] * zk],
-        ...(Lg.pedal ? { pedal: [Lg.pedal[0], Lg.pedal[1] * zk] } : {}) } } : {}) }
+        ...(Lg.pedal ? { pedal: [Lg.pedal[0], Lg.pedal[1] * zk] } : {}) } } : {}),
+      ...(veh.driver.feet ? { feet: scaledFeet(veh.driver.feet, zk) } : {}) }
     : veh.driver;
   const ink = (spec) => partColor(spec, veh);
   // EN LA CURVA (`bank`, de `systemShapes.js → vehicleBank`): todo el aparejo se acuesta —piezas, chofer y
@@ -656,7 +669,7 @@ function drawTurnWind(p, veh, t, c) {
   if (SK) {
     const W3 = SK.swirl && turnWindArcs(p, veh, t, c);
     if (!W3) return;
-    const real = veh.realM ? SK.vehicleReal || 0 : 0, K = FREE_K;
+    const real = veh.realM ? 1 : 0, K = FREE_K;
     const scale = 1 + (real ? veh.realM[0] * K / (veh.w / PX_PER_M) - 1 : 0) * real;
     SK.swirl({ x: p.x, y: p.y, ...W3, scale });
     return;

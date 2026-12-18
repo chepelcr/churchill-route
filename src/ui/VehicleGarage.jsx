@@ -5,7 +5,7 @@ import React, { useEffect, useState } from "react";
 import { economy, BOOSTS } from "../game/economy.js";
 import { sfx } from "../game/audio.js";
 import { useT } from "../i18n/index.js";
-import { Paints, PurchaseDialog, Upgrades, Workshop } from "./Workshop.jsx";
+import { Paints, Parts, PurchaseDialog, Upgrades, Workshop } from "./Workshop.jsx";
 import CategoryBar from "./CategoryBar.jsx";
 import VehiclePreview from "./VehiclePreview.jsx";
 import CoinIcon from "./CoinIcon.jsx";
@@ -33,8 +33,8 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
   if (editing) return <AvatarScreen firstTime={false} profile={player.avatar} onSave={saveProfile}
     onDone={() => setEditing(false)} onBack={() => setEditing(false)} />;
   const askBuy = (label, price, fn) => setPending({ label, price, fn });
-  const tabs = ["run", "upgrades", "boosts", "colors"].map(id => ({
-    id, label: id === "run" ? t("garage.run") : t("shop.tab." + id),
+  const tabs = ["run", "parts", "upgrades", "boosts", "colors"].map(id => ({
+    id, label: id === "run" ? t("garage.run") : id === "parts" ? t("garage.parts") : t("shop.tab." + id),
   }));
   return (
     <>
@@ -48,6 +48,7 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
         <CategoryBar prefix="garage" label={t("railway.garage")} tabs={tabs} active={tab} onChange={setTab} />
         <div className="workshop-scroll" role="tabpanel" id="garage-panel" aria-labelledby={"garage-tab-" + tab} key={tab}>
           {tab === "run" && children}
+          {tab === "parts" && <Parts vehicle={vehicle} askBuy={askBuy} />}
           {tab === "upgrades" && <Upgrades vehicle={vehicle} askBuy={askBuy} />}
           {tab === "colors" && <Paints vehicle={vehicle} askBuy={askBuy} />}
           {tab === "boosts" && Object.entries(BOOSTS).map(([id, b]) => {

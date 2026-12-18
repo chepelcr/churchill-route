@@ -33,9 +33,9 @@ const PLAYER_RIDER = {}; // el dueño de tu chofer en la capa 3D: uno solo, vaya
  * derecha es el +v del vehículo.
  */
 function gripsOf(d, u, v, feet, hwM, hhM, steer) {
-  const [hu, hv, hz] = d.hands, out = {};
+  const [hu, hv, hz] = d.hands, out = {}, v0 = d.handsOnSeat ? v : 0; // el timón frente a su asiento (el tráfico)
   for (const [side, s] of [["R", 1], ["L", -1]]) {
-    let hand = [hu * hwM, s * hv * hhM];
+    let hand = [hu * hwM, v0 + s * hv * hhM];
     if (steer) {
       const pu = steer.at * hwM, du = hand[0] - pu, c = Math.cos(steer.ang), sn = Math.sin(steer.ang);
       hand = [pu + du * c - hand[1] * sn, du * sn + hand[1] * c];
@@ -270,6 +270,104 @@ export function paintPersonTop(pe, avatar, o = {}) {
 }
 
 /**
+ * DÓNDE APOYA LOS PIES EL CHOFER (`driver.feet`, `vehicles.json`), en metros de su marco desde sus pies (adelante,
+ * arriba): un piso (`at`: [u en fracción del medio largo, z en metros]) o una BIELA (`crank`: el eje en [u, z], `rM`
+ * su largo), que gira con lo que avanzó el vehículo (`perM` vueltas por metro) — los pies van con los pedales, uno
+ * arriba cuando el otro abajo. La biela con su pedal la arma aquí mismo el aparejo, en 3D.
+ */
+const cranks = new WeakMap();
+function solesOf(R, F, u, feet, hwM, x, y, owner) {
+  if (F.at) {
+    // el piso: con `square` (lo de siempre) sólo su altura y la rodilla en escuadra; con `square: false`, el punto
+    const p = [F.square === false ? F.at[0] * hwM - u : null, F.at[1] - feet];
+    return { R: p, L: p };
+  }
+  const C = F.crank;
+  if (!C) return null;
+  // lo que avanzó, medido donde va el chofer (píxeles del mundo); un salto (un reinicio) no cuenta
+  let st = cranks.get(owner);
+  if (!st) cranks.set(owner, (st = { x, y, turn: 0 }));
+  const moved = Math.hypot(x - st.x, y - st.y) / PX_PER_M;
+  if (moved < 4) st.turn += moved * C.perM * TAU;
+  st.x = x; st.y = y;
+  const cu = C.at[0] * hwM, cz = C.at[1], out = {};
+  for (const [side, s, a] of [["R", 1, st.turn], ["L", -1, st.turn + Math.PI]]) {
+    const pu = cu + Math.cos(a) * C.rM, pz = cz + Math.sin(a) * C.rM, pv = s * C.vM;
+    R.at(pz + 0.05, () => {
+      R.line([[cu, s * C.vM * 0.8, cz], [pu, pv, pz]], C.armM, C.ink);
+      R.box(pu, pv, pz - 0.02, pz + 0.02, C.pedalM[0], C.pedalM[1], C.ink);
+    });
+    out[side] = [pu - u, pz + 0.02 - feet];
+  }
+  return out;
+}
+
+/** La escala de quien va en un vehículo: metros por celda de su modelo y a qué altura quedan sus pies (`d.seatM`
+ *  es el asiento; mide lo que medía el chofer de cajas del asiento a la coronilla, `D` y `d.scale`). */
+export function riderScale(look, d, D) {
+  const k = d.scale || 1, th = D.torsoM[2] * k, hr = D.headM * k, zl = d.standing ? D.legsM[2] * k : 0;
+  const seatRows = d.standing ? 0 : seatRowsOf(look);
+  const cellM = (zl + th + 2 * hr) / (crownRows() - seatRows);
+  return { cellM, feet: d.seatM - seatRows * cellM };
+}
+/** Lo que la capa 3D necesita para sentarla: base, alto, manos al manubrio y pies a su apoyo (`R` arma la biela). */
+export function riderPose(R, owner, look, d, D, hwM, hhM, steer, x, y) {
+  const u = d.at[0] * hwM, v = d.at[1] * hhM, seated = !d.standing, { cellM, feet } = riderScale(look, d, D);
+  // LAS MANOS EN EL MANUBRIO (o el timón): el mismo punto que el chofer de cajas, girado con el manubrio
+  const reach = d.hands ? gripsOf(d, u, v, feet, hwM, hhM, steer) : null;
+  const soles = seated && d.feet ? solesOf(R, d.feet, u, feet, hwM, x, y, owner) : null;
+  return { baseM: feet, seatM: seated ? d.seatM : null, heightM: cellM * crownRows(), seated, reach, feet: soles };
+}
+/** Los pies del chofer con el vehículo agrandado `zk` (sus alturas y el largo de la biela; `u` es fracción). */
+export function scaledFeet(F, zk) {
+  if (F.at) return { at: [F.at[0], F.at[1] * zk] };
+  const C = F.crank;
+  return { crank: { ...C, at: [C.at[0], C.at[1] * zk], rM: C.rM * zk, vM: C.vM * zk, perM: C.perM / zk } };
+}
+/** El chofer de un vehículo agrandado `zk`: el asiento, las manos y los pies suben con él. */
+export function scaledDriver(d, zk) {
+  if (zk === 1) return d;
+  return { ...d, seatM: d.seatM * zk, ...(d.hands ? { hands: [d.hands[0], d.hands[1], d.hands[2] * zk] } : {}),
+    ...(d.feet ? { feet: scaledFeet(d.feet, zk) } : {}) };
+}
+
+/**
+ * UNA PERSONA DE TSURU SENTADA (o de pie) EN UN VEHÍCULO, en las dos capas: tu chofer y la gente que maneja el tráfico
+ * (`owner` la distingue entre cuadros; `look` es su perfil). Mide lo que medía el chofer de cajas del asiento a la
+ * coronilla (`D`, `d.scale`), lleva las manos al manubrio o al timón (`d.hands`) y los pies a su apoyo (`d.feet`).
+ * En el lienzo, desde arriba, sólo si el vehículo es abierto (`open`): dentro de un carro no se ve. Devuelve false
+ * mientras su modelo se talla (o si no hay a quién dibujar): quien llama pinta otra cosa ese cuadro.
+ */
+export function seatPerson(R, owner, look, d, D, ink, hwM, hhM, steer = null, open = true) {
+  const k = d.scale || 1, u = d.at[0] * hwM, v = d.at[1] * hhM, z0 = d.seatM;
+  const th = D.torsoM[2] * k, hr = D.headM * k, zl = d.standing ? D.legsM[2] * k : 0;
+  const seated = !d.standing;
+  const { cellM, feet } = riderScale(look, d, D);
+  const helmet = d.helmet ? ink(d.helmet) : null, SK = sink3d();
+  if (SK) {
+    if (!SK.avatar || !R.ground) return false;
+    const [x, y] = R.ground(u, v);
+    const pose = riderPose(R, owner, look, d, D, hwM, hhM, steer, x, y);
+    return !!SK.avatar(owner, look, { x, y, facing: R.rot, roll: R.roll, helmet, ...pose });
+  }
+  if (!R.g) return false;
+  if (!open) return true;
+  // EN EL LIENZO, DESDE ARRIBA COMO LO VE LA CÁMARA: el vehículo se ve desde arriba y quien lo maneja también,
+  // con las manos en el manubrio. El giro del manubrio va de a 0,1 rad: cada giro distinto es un horneado
+  const turn = steer ? { ...steer, ang: Math.round(steer.ang * 10) / 10 } : null;
+  const reach = d.hands ? gripsOf(d, u, v, feet, hwM, hhM, turn) : null;
+  R.at(zl + th + 2 * hr + z0, () => {
+    const base = R.P(u, v, 0);
+    const lean = (m) => { const p = R.P(u, v, m); return [p[0] - base[0], p[1] - base[1]]; };
+    paintAvatarSprite(R.g, look, {
+      x: base[0], y: base[1], facing: R.rot, lean, floorZ: feet, midZ: z0 + th * 0.6, cellM, ppm: R.ppm,
+      moving: false, seated, helmet, force: true, view: "top", reach,
+    });
+  });
+  return true;
+}
+
+/**
  * EL CHOFER, sobre el aparejo de `rig3d.js` (`R`, en el marco del vehículo, metros): la misma gente
  * que camina por el puerto, sentada en `d.at` con el asiento a `d.seatM` y las manos en `d.hands`.
  * `D` es el registro del chofer (`vehicles.json → driver3d`); `ink` resuelve `$color`/`$roof`.
@@ -286,33 +384,7 @@ export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
   // en el vehículo y acostado con él en la curva; en el lienzo tu sprite de Tsuru (`avatar2d.js`) en la pasada de
   // la cámara. Mide lo que medía el chofer de cajas del asiento a la coronilla, y lleva el casco del vehículo. La
   // sombra (la pasada del sol) sigue siendo la de las cajas, y mientras tu modelo se talla, en 3D también
-  if (me && !R.shadow) {
-    const seated = !d.standing, seatRows = seated ? seatRowsOf(me) : 0;
-    const cellM = (zl + th + 2 * hr) / (crownRows() - seatRows), feet = z0 - seatRows * cellM;
-    const helmet = d.helmet ? ink(d.helmet) : null, SK = sink3d();
-    if (SK) {
-      // LAS MANOS EN EL MANUBRIO (o el timón): el mismo punto que el chofer de cajas, girado con el manubrio
-      const reach = d.hands ? gripsOf(d, u, v, feet, hwM, hhM, steer) : null;
-      const [x, y] = R.ground ? R.ground(u, v) : [0, 0];
-      if (SK.avatar && R.ground && SK.avatar(PLAYER_RIDER, me, {
-        x, y, facing: R.rot, baseM: feet, heightM: cellM * crownRows(), seated, roll: R.roll, helmet, reach,
-      })) return;
-    } else if (R.g) {
-      // EN EL LIENZO, DESDE ARRIBA COMO LO VE LA CÁMARA: el vehículo se ve desde arriba y quien lo maneja también,
-      // con las manos en el manubrio. El giro del manubrio va de a 0,1 rad: cada giro distinto es un horneado
-      const turn = steer ? { ...steer, ang: Math.round(steer.ang * 10) / 10 } : null;
-      const reach = d.hands ? gripsOf(d, u, v, feet, hwM, hhM, turn) : null;
-      R.at(zl + th + 2 * hr + z0, () => {
-        const base = R.P(u, v, 0);
-        const lean = (m) => { const p = R.P(u, v, m); return [p[0] - base[0], p[1] - base[1]]; };
-        paintAvatarSprite(R.g, me, {
-          x: base[0], y: base[1], facing: R.rot, lean, floorZ: feet, midZ: z0 + th * 0.6, cellM, ppm: R.ppm,
-          moving: false, seated, helmet, force: true, view: "top", reach,
-        });
-      });
-      return;
-    }
-  }
+  if (me && !R.shadow && seatPerson(R, PLAYER_RIDER, me, d, D, ink, hwM, hhM, steer)) return;
   if (d.standing) R.at(z0 + zl, () => R.box(u, v, z0, z0 + zl, D.legsM[0] * k, D.legsM[1] * k, D.pants));
   const zt = z0 + zl, zs = zt + th, zh = zs + hr * 0.9;
   // SENTADO EN UN VEHÍCULO ABIERTO SE LE VEN LAS PIERNAS (`legs`): del asiento a la rodilla, de la rodilla al pie, y

@@ -80,9 +80,9 @@ export default function VehiclePreview({ vehKey, color = null }) {
   const range = statRange(veh.medium || VEHICLE_MEDIUM.LAND);
   const launch = economy.upgradeEffect("launch", vehKey);
   const bars = [
-    [t("veh.speed"), norm(range.top, veh.top), "var(--gold)"],
+    [t("veh.speed"), Math.min(1, norm(range.top, veh.top * economy.partEffect("motor", vehKey))), "var(--gold)"],
     [t("veh.accel"), Math.min(1, norm(range.accel, veh.accel * launch)), "var(--coral)"],
-    [t("veh.grip"), norm(range.grip, veh.grip), "var(--teal)"],
+    [t("veh.grip"), Math.min(1, norm(range.grip, veh.grip * economy.partEffect("traccion", vehKey))), "var(--teal)"],
   ];
   return (
     <div className="veh-preview">

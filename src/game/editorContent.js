@@ -7,7 +7,7 @@
 import { WORLD2D as W } from "../world2d/index.js";
 import { VEHICLES } from "./vehicles.js";
 import {
-  BOOSTS, COIN_PACKS, COLORS, UPGRADES, VEHICLE_PRICES, vehicleLevel,
+  BOOSTS, COIN_PACKS, COLORS, PARTS, UPGRADES, VEHICLE_PRICES, partEffect, vehicleLevel,
 } from "./economy.js";
 
 export const SHOP_TABS = [
@@ -121,6 +121,11 @@ export function applyOwnedShopEffects(vehicleKey, vehicle, progress) {
   const result = { ...vehicle };
   const launch = vehicleLevel(progress, vehicleKey, "launch");
   result.accel *= UPGRADES.launch.levels[launch] ?? 1;
+  // LAS PIEZAS DEL TALLER (`economy.json → parts`): motor, tracción, dirección y frenos de ESTE vehículo
+  for (const [line, part] of Object.entries(PARTS.lines)) {
+    const k = partEffect(progress, vehicleKey, line);
+    if (k !== 1) result[part.stat] = (result[part.stat] ?? 1) * k;
+  }
   for (const item of SHOP_ITEMS) {
     const config = item.config || {};
     const target = config.appliesTo || "all";

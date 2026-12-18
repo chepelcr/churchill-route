@@ -88,7 +88,31 @@ export const hipRows = (carved) => carved.joints[BONES.indexOf("thighR")][1];
 /** Las alturas de cadera, rodilla y tobillo (celdas) que el paso necesita (`gait.js → gaitPose`), del modelo tallado. */
 export function rigOf(carved) {
   const at = (name) => carved.joints[BONES.indexOf(name)];
-  return { hip: hipRows(carved), knee: at("shinR")[1], ankle: at("footR")[1], tall: carved.tall, crown: carved.crown };
+  return { hip: hipRows(carved), hipX: at("thighR")[0], knee: at("shinR")[1], ankle: at("footR")[1], tall: carved.tall, crown: carved.crown,
+    seatDrop: seatDropOf(carved) };
+}
+
+/**
+ * CUÁNTO QUEDA DEL CUERPO DEBAJO DE LA CADERA CON EL MUSLO AL FRENTE (celdas): la articulación está ARRIBA del muslo,
+ * así que sentada, con el muslo a 90°, lo que era su parte de atrás queda abajo — y la cadera misma tiene su
+ * fondo, que no cuenta. Sentar la ARTICULACIÓN en el banco metía todo eso en el asiento: en el trineo la persona se hundía.
+ */
+const seatDrops = new WeakMap();
+function seatDropOf(carved) {
+  if (seatDrops.has(carved)) return seatDrops.get(carved);
+  if (!carved.positions || !carved.skin) return 0;
+  const thigh = BONES.indexOf("thighR"), J = carved.joints[thigh], P = carved.positions;
+  let back = 0;
+  for (let i = 0; i < carved.skin.length; i++) {
+    const b = carved.skin[i];
+    if (b === thigh) back = Math.max(back, J[0] - P[i * 3]);
+  }
+  // se apoya el MUSLO, no la pelvis: la pelvis de Tsuru baja más que el muslo acostado y, apoyada ella, el muslo
+  // flotaba sobre el asiento con un hueco y la silueta salía en dos escalones. Lo que baja de la pelvis queda
+  // dentro del asiento
+  const drop = back;
+  seatDrops.set(carved, drop);
+  return drop;
 }
 
 export function crownRows() {

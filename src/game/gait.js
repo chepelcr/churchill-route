@@ -73,8 +73,9 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
   const rot = out.rot;
   rot.fill(0);
   out.root[0] = out.root[1] = out.root[2] = 0;
+  out.legs = null;
   const a = rig.hip - rig.knee, b = rig.knee - rig.ankle, L = a + b;
-  if (opts.seated) { seatPose(rig, out, a, b); armsPose(rot, opts.arms, st.t, opts.ph); return out; }
+  if (opts.seated) { seatPose(rig, out, a, b, opts.feet); armsPose(rot, opts.arms, st.t, opts.ph); return out; }
   legsAndArms(st, rig, out, a, b, L);
   // La reverencia se articula desde la cintura, con ambos pies plantados.
   if (st.bow) {
@@ -94,11 +95,54 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
       rot[(i + 2) * 3] = sign * (bench ? 0 : 0.7 * seated);
       rot[(i + 2) * 3 + 2] = seated * (bench ? 0 : 0.42);
     }
-    out.root[1] = mix(out.root[1], 0.41 / rig.cellM - rig.hip, seated);
+    // en el banco del trineo la que se apoya es la PERSONA, no la articulación: la cadera sube lo que queda del
+    // muslo y la pelvis por debajo de ella (`voxel.js → seatDropOf`), o se hundía en el asiento
+    out.root[1] = mix(out.root[1], 0.41 / rig.cellM - rig.hip + (bench ? (rig.seatDrop || 0) * (G.seat.thighThickK || 1) : 0), seated);
+    // EN EL BANCO, RODILLAS EN ESCUADRA Y LOS PIES EN EL PISO DEL TRINEO (la raíz): con la canilla a plomo, a la
+    // estatura del juego el pie atravesaba el piso
+    if (bench && seated > 0.5) {
+      const [th, kn, ft] = seatedLegs(out, a, b, rig.hip + out.root[1] - rig.ankle);
+      for (const i of [10, 13]) {
+        if ((i === 10 ? 1 : -1) === side && swing > 0) continue;
+        rot[i * 3 + 2] = mix(rot[i * 3 + 2], th, seated); rot[(i + 1) * 3 + 2] = mix(rot[(i + 1) * 3 + 2], kn, seated);
+        rot[(i + 2) * 3 + 2] = mix(rot[(i + 2) * 3 + 2], ft, seated);
+      }
+    }
     rot[5] = -0.19 * swing - 0.05 * k;
   }
   armsPose(rot, opts.arms, st.t, opts.ph);
   return out;
+}
+
+/**
+ * LAS PIERNAS DE QUIEN VA SENTADO, CON UN SOLO QUIEBRE: el muslo sale horizontal del asiento y la canilla baja en
+ * escuadra hasta el piso. Las piernas de Tsuru son cortas (la cadera a `gait.scale.hipK` del alto): el muslo apenas
+ * asomaba de la pelvis —se leía como dos escalones— y la canilla no llegaba al piso. Sentada, el muslo se alarga
+ * `seat.thighK` y la canilla lo que falte para tocar el piso (hasta `seat.shinMaxK`): `out.legs` lleva esos dos
+ * estirones para los huesos (`three/avatars.js`). Si el piso queda más arriba que la canilla, la rodilla sube.
+ */
+function seatedLegs(out, a, b, h) {
+  const S = G.seat, kT = S.thighK || 1, A = a * kT;
+  const kS = clamp(h / b, 1, S.shinMaxK || 1);
+  // y GRUESO (`thighThickK`): acostado, su espesor es lo que sube hasta la pelvis — sin eso la pelvis asomaba
+  // por encima del muslo y la silueta bajaba en dos escalones
+  out.legs = { thigh: kT, shin: kS, thick: S.thighThickK || 1 };
+  return squareKnee(A, b * kS, h);
+}
+
+/**
+ * LA RODILLA EN ESCUADRA: el muslo baja θ desde la horizontal y la canilla va a 90° de él, con el tobillo a `h`
+ * celdas bajo la cadera (`a` muslo, `b` canilla). a·sen θ + b·cos θ = h. Si el piso queda más arriba que la canilla,
+ * θ es negativo y las rodillas suben; si queda más abajo, el muslo se queda horizontal y el pie cuelga. Devuelve las tres
+ * rotaciones (muslo, rodilla, pie plano).
+ */
+function squareKnee(a, b, h) {
+  const R = Math.hypot(a, b), phi = Math.atan2(b, a);
+  // el muslo nunca baja de la horizontal: con el piso más lejos que la canilla, los pies cuelgan con la rodilla en
+  // escuadra (sentado como en una silla alta), en vez de que la canilla se vaya para atrás
+  const theta = Math.min(0, Math.asin(clamp(h / R, -1, 1)) - phi);
+  const thigh = Math.PI / 2 - theta, knee = -Math.PI / 2;
+  return [thigh, knee, -(thigh + knee)];
 }
 
 /**
@@ -199,7 +243,7 @@ function legsAndArms(st, rig, out, a, b, L) {
 }
 
 /** Sentada: muslos al frente, canillas abajo, pies planos y las manos en el regazo. */
-function seatPose(rig, out, a, b) {
+function seatPose(rig, out, a, b, feet = null) {
   const rot = out.rot, S = G.seat;
   const hip = S.hipDeg * RAD, knee = S.kneeDeg * RAD;
   for (const ti of [10, 13]) {
@@ -210,6 +254,32 @@ function seatPose(rig, out, a, b) {
   // la cadera baja hasta que el tobillo, con el muslo al frente y la canilla abajo, queda donde estaba de pie
   // (en el suelo o en el apoyapiés): Δ = a·(cos θ − 1) + b·(cos(θ − κ) − 1)
   out.root[1] = a * (Math.cos(hip) - 1) + b * (Math.cos(hip - knee) - 1);
+  // LOS PIES SOBRE SU APOYO (`feet` = { R: [x, y], L: [x, y] }: la PLANTA, en celdas desde la raíz, x adelante e
+  // y arriba): el piso de la scooter, el pedal de la bici. Con la canilla siempre a plomo el pie bajaba hasta donde
+  // estaría el suelo y se metía en la carrocería. La cadera no se mueve (el asiento manda); la pierna se dobla
+  // hacia el punto con el mismo IK de dos huesos que el paso, y el pie queda plano
+  if (feet) {
+    const hy = rig.hip + out.root[1], hx = rig.hipX || 0;
+    for (const [side, ti] of [["R", 10], ["L", 13]]) {
+      const f = feet[side];
+      if (!f) continue;
+      // sólo el piso (`x` null): rodilla en escuadra, el pie donde caiga
+      if (f[0] == null) {
+        const [th, kn, ft] = seatedLegs(out, a, b, hy - (f[1] + rig.ankle));
+        rot[ti * 3 + 2] = th; rot[(ti + 1) * 3 + 2] = kn; rot[(ti + 2) * 3 + 2] = ft;
+        continue;
+      }
+      const dx = f[0] - hx, dy = f[1] + rig.ankle - hy;
+      const far = Math.hypot(dx, dy), d = Math.min(far, (a + b) * 0.9999);
+      const phi = Math.atan2(dx, -dy);
+      const alpha = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1));
+      const gamma = Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1));
+      const thigh = phi + alpha, kn = -(Math.PI - gamma);
+      rot[ti * 3 + 2] = thigh;
+      rot[(ti + 1) * 3 + 2] = kn;
+      rot[(ti + 2) * 3 + 2] = -(thigh + kn);
+    }
+  }
   for (const k of [4, 7]) {
     rot[k * 3 + 2] = S.armDeg * RAD;
     rot[(k + 1) * 3 + 2] = S.elbowDeg * RAD;

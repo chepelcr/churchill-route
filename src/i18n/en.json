@@ -698,5 +698,15 @@
   "avatar.item.wheelchair.sport": "Sport",
   "avatar.wheelchair": "Wheelchair",
   "avatar.view3d": "View in 3D",
-  "avatar.view2d": "Back to pixel art"
+  "avatar.view2d": "Back to pixel art",
+  "garage.parts": "Vehicle",
+  "garage.partsLead": "Parts for this vehicle. Its class ({tier} of 5) sets how far each one can go.",
+  "part.motor.name": "Engine",
+  "part.motor.desc": "Higher top speed",
+  "part.traccion.name": "Traction",
+  "part.traccion.desc": "Better grip in corners",
+  "part.direccion.name": "Steering",
+  "part.direccion.desc": "Turns faster",
+  "part.frenos.name": "Brakes",
+  "part.frenos.desc": "Stops in a shorter distance"
 }

@@ -267,15 +267,42 @@ export function createAvatarLayer(parent) {
       // al cielo; boca abajo (`"down"`, quien nada) la cara al agua y la cabeza hacia adelante
       p.root.rotation.set(o.roll || 0, -o.facing, o.lying === "down" ? -Math.PI / 2 : o.lying ? Math.PI / 2 : 0);
       p.root.scale.setScalar(cellM);
-      gaitPose(gait, { ...shape.rig, cellM }, pose, { rider: o.rider, seated: o.seated || !!o.chair, arms: o.arms, ph: o.ph });
+      // los pies a su apoyo (`feet`, metros desde la raíz: adelante, arriba), en celdas
+      // SENTADA SOBRE EL ASIENTO (`seatY`, metros de three): la raíz baja hasta que lo que queda bajo la cadera —el
+      // muslo y la pelvis, `voxel.js → seatDropOf`— toca el asiento. Con la altura que daba el sprite plano la pelvis
+      // de vóxeles quedaba metida en el asiento de la moto. Lo que venía medido desde los pies (manos, pies) se corre
+      // lo mismo
+      const rig = { ...shape.rig, cellM }, sitting = o.seated && !o.chair && o.seatY != null;
+      let lift = 0;
+      if (sitting) {
+        gaitPose(gait, rig, pose, { seated: true });
+        const thick = o.feet ? AVATARS.gait.seat.thighThickK || 1 : 1; // el muslo engrosado (`gait.js → seatedLegs`)
+        lift = (o.seatY - (shape.rig.hip + pose.root[1] - (shape.rig.seatDrop || 0) * thick) * cellM - o.Y) / cellM;
+        p.root.position.y += lift * cellM;
+      }
+      const toCells = (f) => f && f.map((v, i) => (v == null ? null : v / cellM - (i === 1 ? lift : 0)));
+      const feet = o.feet ? { R: toCells(o.feet.R), L: toCells(o.feet.L) } : null;
+      gaitPose(gait, rig, pose, { rider: o.rider, seated: o.seated || !!o.chair, arms: o.arms, ph: o.ph, feet });
       // LAS MANOS A UN PUNTO (el manubrio, el timón): `reach` en metros de su marco (adelante, arriba, a su derecha)
       pose.scale = null;
+      // SENTADA CON LAS PIERNAS ESTIRADAS (`gait.js → seatedLegs`): el muslo y la canilla a lo largo de su hueso. El
+      // estirón del muslo le engordaría la canilla (que va a 90° de él) y el de la canilla, el pie: se devuelven
+      if (pose.legs) {
+        // (con la rodilla a 90°, el largo del muslo cae en el espesor de la canilla y su espesor en el largo de ella)
+        const { thigh: kT, shin: kS, thick: kX = 1 } = pose.legs;
+        pose.scale = new Float32Array(BONES.length * 3).fill(1);
+        for (const s of ["R", "L"]) {
+          pose.scale.set([kX, kT, 1], BONES.indexOf("thigh" + s) * 3);
+          pose.scale.set([1 / kT, kS / kX, 1], BONES.indexOf("shin" + s) * 3);
+          pose.scale.set([1, 1 / kS, 1], BONES.indexOf("foot" + s) * 3);
+        }
+      }
       // EN SU SILLA DE RUEDAS (`avatar/wheelchair.js`): sentada en ella y, sin otro papel para los brazos, con las
       // manos en el aro de empuje, que van con la rueda lo que la silla avanzó
       const travel = (p.dist || 0) / cellM;
       if (o.chair) seatInChair(carved, o.chair, pose, travel, !o.arms);
       if (o.dress) reachArms(pose, shape.joints, costumeReach(carved, o.dress.look));
-      else if (o.reach) reachArms(pose, shape.joints, { R: o.reach.R && o.reach.R.map((v) => v / cellM), L: o.reach.L && o.reach.L.map((v) => v / cellM) });
+      else if (o.reach) reachArms(pose, shape.joints, { R: toCells(o.reach.R), L: toCells(o.reach.L) });
       dressOf(p, o.dress, carved);
       const S = pose.scale;
       for (let i = 0; i < BONES.length; i++) {

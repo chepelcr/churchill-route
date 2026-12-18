@@ -39,6 +39,8 @@
           40
         ],
         "crossEveryS": 40,
+        "lookM": 14,
+        "_lookMNote": "mira a los dos lados: con un carro a menos de esto (en marcha) no empieza a cruzar (`spawns.js → carComing`)",
         "_": "LA ACERA A PASO DE PASEO, como la gente de la villa (`simulation.json → strollers`): `speedMS` en metros por segundo manda sobre `speed` (px/s, que a 3,125 px/m eran 4,5–8,3 m/s: trotaban). `pairs` qué parte va en pareja, lado a lado a `pairGapM`; cada tanto (`pauseEveryS`) se detienen `pauseS` segundos; cruzan la calle a su mismo paso, una vez cada `crossEveryS` segundos en promedio."
       },
       "art": "walker",

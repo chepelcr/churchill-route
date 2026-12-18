@@ -3,7 +3,7 @@
 // melt, camera follow, and entity advancement.
 import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
-import { GAME_MODE, GEOMETRY_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
+import { GAME_MODE, GEOMETRY_KIND, SURFACE_ROLE, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat } from "./state.js";
 import { advanceParade, advanceVisitors, musicLevel } from "./villa.js";
 import { maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting } from "./parkWalk.js";
@@ -574,7 +574,8 @@ export function update(dt) {
   // hull that could never quite stop is a hull that is always drifting somewhere
   // you did not steer.
   if (input.brake) {
-    const decay = Math.max(0, 1 - (afloat ? 3.2 : 16) * dt);
+    // los frenos del taller (`economy.json → parts.lines.frenos`) muerden más
+    const decay = Math.max(0, 1 - (afloat ? 3.2 : 16) * (veh.brake || 1) * dt);
     p.vx *= decay; p.vy *= decay;
     if (Math.hypot(p.vx, p.vy) < 12) { p.vx = 0; p.vy = 0; }
   }
@@ -1162,10 +1163,17 @@ function syncEditorCoinSpawns(arr, cam) {
 // LOS CARROS LE DAN PASO A LA GENTE (`simulation.json → yieldToPeople`). A quién: a tu personaje cuando caminás
 // (el parque se pisa hasta media calzada) y al peatón que va cruzando. El carro mira su carril hacia adelante y frena
 // hasta quedar parado frente a quien esté; con alguien bajo su cuerpo no avanza. Antes pasaba a través.
+const ON_CARRIAGEWAY = new Set(SURFACE_ROLE.CARRIAGEWAY);
 function peopleOnTheRoad() {
   const out = [], walk = state.parkWalk;
   if (walk?.actor && walk.phase === "walking") out.push(walk.actor);
-  for (const pe of pedestrians) if (!pe.dead && pe.crossing) out.push(pe);
+  // quien va cruzando, y además CUALQUIERA PARADO EN LA CALZADA (`CARRIAGEWAY`): quien se bajó del bus, quien sale
+  // de la acera a un lado del cruce, la gente suelta. Sólo con la bandera de cruce el carro pasaba por en medio de
+  // quien estuviera en la calle sin ella
+  for (const pe of pedestrians) {
+    if (pe.dead || pe.swim || pe.field || pe.game) continue;
+    if (pe.crossing || ON_CARRIAGEWAY.has(W.surfaceAt(pe.x, pe.y))) out.push(pe);
+  }
   return out;
 }
 function yieldFor(c, people, dt) {

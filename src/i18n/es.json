@@ -698,5 +698,15 @@
   "avatar.item.wheelchair.sport": "Deportiva",
   "avatar.wheelchair": "Silla de ruedas",
   "avatar.view3d": "Ver en 3D",
-  "avatar.view2d": "Ver en pixel art"
+  "avatar.view2d": "Ver en pixel art",
+  "garage.parts": "Vehículo",
+  "garage.partsLead": "Piezas de este vehículo. Su categoría ({tier} de 5) decide hasta qué nivel llega cada una.",
+  "part.motor.name": "Motor",
+  "part.motor.desc": "Más velocidad máxima",
+  "part.traccion.name": "Tracción",
+  "part.traccion.desc": "Agarra mejor en las curvas",
+  "part.direccion.name": "Dirección",
+  "part.direccion.desc": "Gira más rápido",
+  "part.frenos.name": "Frenos",
+  "part.frenos.desc": "Frena en menos distancia"
 }

@@ -12,6 +12,8 @@
   "population": {
     "_note": "How many of each thing live near the camera. Tuned for the feel the corridor build had: sidewalks full of people and streets with light town traffic — a real port at midday, not a rush hour.",
     "traffic": 14,
+    "motoShare": 0.2,
+    "_motoShareNote": "LAS MOTOS: qué parte del tráfico que no es bus ni camión sale en moto, con quien la maneja a la vista (`actors.json → traffic.kinds.moto`).",
     "vendors": 10,
     "animals": 8,
     "gulls": 16,

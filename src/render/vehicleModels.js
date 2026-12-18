@@ -29,8 +29,12 @@ export function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
     }
     if (face && !R.faces([u, v, (z0 + z1) / 2], [face[0], face[1], 0])) continue;
     const ink = { top: color(b.top || b.ink), side: color(b.side || b.ink) };
+    // UNA LLANTA EN 3D MIDE LO QUE MIDE (`wM`, metros): el ancho en fracción sale del medio ancho del arte, que en
+    // una bici es cuatro veces el real, y la llanta salía de un tercio de metro. En el lienzo, desde arriba, sigue
+    // la fracción: es lo que la deja leerse
+    const across = b.wheel && b.wM && !R.g ? b.wM * zk : b.size[1] * 2 * hhM;
     R.at(b.key ?? z1, () => (b.wheel
-      ? R.wheel(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0, V3D.hub, V3D.hubK)
+      ? R.wheel(u, v, z0, z1, b.size[0] * 2 * hwM, across, ink, turn ? steer.ang : 0, V3D.hub, V3D.hubK)
       : R.box(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0)));
   }
 }
@@ -119,6 +123,7 @@ function body(key, base) {
         box(-0.63, 0, 0.23, 0.44, 0.36, 0.65, ink),
         box(-0.72, 0, 0.13, 0.32, 0.65, 0.73, paint),
         box(0.19, 0, 0.055, 0.39, 0.51, 0.72, glass),
+        box(0.02, 0, 0.03, 0.3, 0.8, 0.9, ink), box(0.07, 0, 0.05, 0.04, 0.5, 0.82, ink), // el timón y su columna, a la mano
         box(0.94, 0, 0.08, 0.98, 0.15, 0.24, trim),
         box(-0.89, 0, 0.14, 0.96, 0.86, 0.95, paint),
         ...sides(s => [
@@ -131,9 +136,9 @@ function body(key, base) {
       ];
     case "scooter":
       return [
-        ...base, box(-0.39, 0, 0.4, 0.71, 0.52, 0.57, cream),
-        box(-0.4, 0, 0.35, 0.54, 0.73, 0.78, trim),
-        box(-0.74, 0, 0.25, 0.4, 0.63, 0.7, paint),
+        ...base, box(-0.5, 0, 0.42, 0.46, 0.44, 0.48, cream),
+        box(-0.5, 0, 0.37, 0.38, 0.55, 0.58, trim),
+        box(-0.76, 0, 0.2, 0.36, 0.5, 0.58, paint),
         box(0.59, 0, 0.06, 0.31, 1, 1.15, ink, true),
         box(0.65, 0, 0.04, 0.23, 1.025, 1.13, cream, true),
         box(0.72, 0, 0.21, 0.26, 0.6, 0.64, paint, true),

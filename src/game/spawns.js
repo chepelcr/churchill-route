@@ -230,6 +230,7 @@ export function advanceEditorRoute(c, dt) {
   c.y += ndy / nd * Math.min(step, nd);
 }
 
+const MOTO_SHARE = SIM.population.motoShare ?? 0;
 function spawnOneCar() {
   // candidate roads on resident tiles near the camera (skip footpaths/stubs)
   const tiles = W.visibleTiles(_cam.x - SPAWN_R, _cam.y - SPAWN_R, _cam.x + SPAWN_R, _cam.y + SPAWN_R);
@@ -262,6 +263,9 @@ function spawnOneCar() {
     if (nbus < BUSES_WANTED) { car.kind = "bus"; car.w = 41; car.h = 14; car.color = "#e0762e"; car.v *= 0.85; }
     else if (roll < 0.15) { car.kind = "truck"; car.w = 33; car.h = 13; }
   }
+  // LAS MOTOS: una de cada cinco que no es bus ni camión, con quien la maneja a la vista
+  if (car.kind === "car" && Math.random() < MOTO_SHARE) { car.kind = "moto"; car.w = 17; car.h = 9; car.v *= 1.08; }
+  car.seed = (Math.random() * 1e9) | 0; // quién maneja (`entities.js → drawCar`): la misma persona toda la vuelta
   placeCarOnRoad(car);
   // Off-range OR on-screen (view half-diagonal ≈ 230): never materialize in view.
   const d = Math.hypot(car.x - _cam.x, car.y - _cam.y);
@@ -334,6 +338,13 @@ function pairOffset(L, pe) {
   return L.off + pe.pairOff * L.side * pe.pairSide;
 }
 // Advance a rail-bound pedestrian along its road (main-branch walk + cross).
+// MIRA A LOS DOS LADOS ANTES DE CRUZAR: con un carro encima no se lanza (el carro frena, pero uno que ya viene
+// a la par no alcanza). `STROLL.lookM`: a qué distancia un carro cuenta como que viene
+function carComing(pe) {
+  const R = (STROLL.lookM || 0) * W.PX_PER_M;
+  for (const c of traffic) if (Math.abs(c.x - pe.x) < R && Math.abs(c.y - pe.y) < R && (c.go ?? 1) > 0.2) return true;
+  return false;
+}
 export function advancePed(pe, dt) {
   const r = pe.road;
   if (!r) { pe.dead = true; return; }
@@ -374,7 +385,7 @@ export function advancePed(pe, dt) {
     if (pe.s < 10) { pe.s = 10; pe.v = Math.abs(pe.v); }
     else if (pe.s > r.len - 10) { pe.s = r.len - 10; pe.v = -Math.abs(pe.v); }
     if (Math.random() < dt / (STROLL.crossEveryS || 10) && onAcera(r, pe.s, -pe.side * pe.baseOff)
-        && (!pe.mate || onAcera(r, pe.s, -pairOffset(pe, pe.mate)))) { pe.crossing = true; pe.crossPhase = 0; }
+        && (!pe.mate || onAcera(r, pe.s, -pairOffset(pe, pe.mate))) && !carComing(pe)) { pe.crossing = true; pe.crossPhase = 0; }
     // LA ACERA SE ACABA Y EL CAMINANTE SE DEVUELVE. Sólo se comprobaba al nacer: después caminaba
     // el largo ENTERO de su calle a la misma distancia, y donde un costado deja de tener acera —una
     // plaza, un lote, el final de una cuadra— seguía de largo por dentro de la manzana.

@@ -2,7 +2,7 @@ import { VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { vehicleMedium, VEHICLES } from "../game/vehicles.js";
 import React from "react";
 import { useT } from "../i18n/index.js";
-import { economy, UPGRADES, COLORS } from "../game/economy.js";
+import { economy, UPGRADES, COLORS, PARTS, vehicleTier } from "../game/economy.js";
 import { sfx } from "../game/audio.js";
 import CoinIcon from "./CoinIcon.jsx";
 import Icon from "./Icon.jsx";
@@ -97,4 +97,32 @@ export function Upgrades({ vehicle, askBuy }) {
       </div>
     );
   });
+}
+
+/** EL TALLER DEL VEHÍCULO: motor, tracción, dirección y frenos de ESTE vehículo, hasta el tope de su categoría. */
+export function Parts({ vehicle, askBuy }) {
+  const t = useT(), max = economy.partMax(vehicle);
+  return (
+    <>
+      <p className="parts-lead">{t("garage.partsLead", { tier: vehicleTier(vehicle) })}</p>
+      {Object.entries(PARTS.lines).map(([line, part]) => {
+        const level = economy.partLevel(line, vehicle), next = economy.nextPartPrice(line, vehicle);
+        const name = t(`part.${line}.name`);
+        return (
+          <div className="railway-ladder" key={line} data-part={line}>
+            <div className="railway-ladder-head">
+              <b><Icon name={part.icon} size={15} /> {name}</b>
+              <span>{level}/{max}</span>
+            </div>
+            <div className="railway-pips">{Array.from({ length: max }, (_, i) => <span key={i} className={i < level ? "on" : ""} />)}</div>
+            <small>{t(`part.${line}.desc`)}</small>
+            <button className="btn secondary railway-buy" disabled={next == null || !economy.canAfford(next)}
+              onClick={() => askBuy(VEHICLES[vehicle].name + " · " + name, next, () => economy.buyPart(line, vehicle, next))}>
+              {next == null ? t("shop.max") : <><CoinIcon size={15} /> {next}</>}
+            </button>
+          </div>
+        );
+      })}
+    </>
+  );
 }

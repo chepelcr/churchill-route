@@ -40,6 +40,19 @@ const strip = (obj) => Object.fromEntries(
 
 /** Upgrade lines: `levels` is the EFFECT at each level, index 0 being none. */
 export const UPGRADES = strip(CATALOG.upgrades);
+/** Las piezas del taller del vehículo (motor, tracción, dirección, frenos), con su tope por categoría. */
+export const PARTS = CATALOG.parts;
+/** La categoría de un vehículo (1–5): de ella salen cuántos niveles tiene cada pieza y cuánto cuestan. */
+export const vehicleTier = (vehicle) => PARTS.tierOf[vehicle] || 1;
+/** Cuántos niveles tiene una pieza en este vehículo. */
+export const partMax = (vehicle) => PARTS.maxLevels[vehicleTier(vehicle)] || 0;
+/** El nivel de una pieza en un vehículo (0 = de fábrica). */
+export const partLevel = (progress, vehicle, line) => progress?.vehicleParts?.[vehicle]?.[line] || 0;
+/** Lo que multiplica su estadística: 1 + nivel · `perLevel`. */
+export const partEffect = (progress, vehicle, line) => 1 + partLevel(progress, vehicle, line) * (PARTS.lines[line]?.perLevel || 0);
+/** El precio del nivel `n` (1…) de cualquier pieza en este vehículo. */
+export const partPrice = (vehicle, n) =>
+  Math.round(PARTS.priceByTier[vehicleTier(vehicle)] * PARTS.growth ** (n - 1) / 10) * 10;
 /** Consumable boosts, armed per run. */
 export const BOOSTS = strip(CATALOG.boosts);
 /** Cosmetic paint, equipped per vehicle. */
@@ -55,6 +68,7 @@ export function ensureEconomy(p) {
   for (const v of FREE_VEHICLES) if (!p.owned.includes(v)) p.owned.push(v);
   if (!p.upgrades || typeof p.upgrades !== "object") p.upgrades = {};
   if (!p.vehicleUpgrades || typeof p.vehicleUpgrades !== "object") p.vehicleUpgrades = {};
+  if (!p.vehicleParts || typeof p.vehicleParts !== "object") p.vehicleParts = {};
   if (!p.boosts || typeof p.boosts !== "object") p.boosts = {};
   if (!p.colors || typeof p.colors !== "object") p.colors = {};
   if (!Array.isArray(p.ownedColors)) p.ownedColors = [];
@@ -126,6 +140,24 @@ export const economy = {
         || !Number.isFinite(price) || price < 0 || price !== quote || !this.canAfford(price)) return false;
     const levels = state.progress.vehicleUpgrades[vehicle] ??= {};
     levels[line] = this.upgradeLevel(line, vehicle) + 1;
+    state.progress.coins -= price;
+    emit();
+    return true;
+  },
+
+  // --- el taller del vehículo: piezas por vehículo, con tope por categoría ---
+  partLevel(line, vehicle = state.vehicleKey) { return partLevel(state.progress, vehicle, line); },
+  partMax(vehicle = state.vehicleKey) { return partMax(vehicle); },
+  partEffect(line, vehicle = state.vehicleKey) { return partEffect(state.progress, vehicle, line); },
+  nextPartPrice(line, vehicle = state.vehicleKey) {
+    const lv = this.partLevel(line, vehicle);
+    return PARTS.lines[line] && lv < partMax(vehicle) ? partPrice(vehicle, lv + 1) : null;
+  },
+  buyPart(line, vehicle = state.vehicleKey, quote = this.nextPartPrice(line, vehicle)) {
+    const price = this.nextPartPrice(line, vehicle);
+    if (!this.ownsVehicle(vehicle) || price == null || price !== quote || !this.canAfford(price)) return false;
+    const levels = state.progress.vehicleParts[vehicle] ??= {};
+    levels[line] = this.partLevel(line, vehicle) + 1;
     state.progress.coins -= price;
     emit();
     return true;

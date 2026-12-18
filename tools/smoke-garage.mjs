@@ -85,6 +85,17 @@ try {
   await click(".confirm-panel .gold");
   assert.equal((await wallet()).vehicleUpgrades.pickup.launch, 1);
   assert.equal((await wallet()).vehicleUpgrades.scooter, undefined);
+  // EL TALLER DEL VEHÍCULO: el pickup es de categoría 4 — cuatro piezas de cuatro niveles, cada una de ESTE vehículo
+  await click("#garage-tab-parts");
+  await shot("vehicle-parts");
+  assert.equal(await page.locator("[data-part]").count(), 4);
+  assert.equal(await page.locator('[data-part="motor"] .railway-pips span').count(), 4);
+  const before = (await wallet()).coins;
+  await click('[data-part="motor"] .railway-buy');
+  await click(".confirm-panel .gold");
+  assert.equal((await wallet()).vehicleParts.pickup.motor, 1);
+  assert.equal((await wallet()).coins, before - 300);
+  assert.equal((await wallet()).vehicleParts.scooter, undefined);
   await click("#garage-tab-colors");
   await shot("paint");
   await click(".swatch.locked");
@@ -113,6 +124,7 @@ try {
   assert.equal(await page.evaluate(() => Game.state.vehicleKey), "pickup");
   assert.equal((await wallet()).boosts.icepack, 0);
   assert.equal(await page.evaluate(() => Game.state.veh.accel), VEHICLES.pickup.accel * 1.04);
+  assert.equal(await page.evaluate(() => Game.state.veh.top), VEHICLES.pickup.top * 1.035);
   await shot("story");
   await open();
   await click(".modes .mode", 2);

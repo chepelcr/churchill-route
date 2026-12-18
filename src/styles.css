@@ -1796,3 +1796,4 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   .store-page .shop-carousel .veh-canvas { height: clamp(72px, 25vh, 122px); }
   .store-page .store-body { padding-bottom: 6px; gap: 6px; }
 }
+.parts-lead { margin: 2px 0 8px; font-size: 0.86em; opacity: 0.8; }

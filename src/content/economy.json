@@ -35,6 +35,19 @@
     }
   },
 
+  "parts": {
+    "_note": "EL TALLER DEL VEHÍCULO (el garaje → «Vehículo»): cuatro piezas que se mejoran POR VEHÍCULO, cada una con su propio tope según la categoría del vehículo (`tierOf`: la bici es 1, el Turbo 5) — `maxLevels[tier]` niveles, y el nivel n cuesta `priceByTier[tier] · growth^(n−1)`, redondeado a 10. Cada nivel suma `perLevel` a su estadística (`stat`: `top` la velocidad máxima, `grip` el agarre, `turn` el giro, `brake` lo que muerde el freno). Lo aplica `editorContent.js → applyOwnedShopEffects` sobre la copia de la corrida; el catálogo del vehículo no se toca.",
+    "tierOf": { "bici": 1, "panga": 1, "scooter": 2, "cart": 2, "lanchataxi": 2, "tuktuk": 3, "pickup": 4, "deslizador": 4, "turbo": 5 },
+    "maxLevels": [0, 2, 3, 4, 4, 5],
+    "priceByTier": [0, 120, 160, 220, 300, 400],
+    "growth": 1.75,
+    "lines": {
+      "motor": { "icon": "bolt", "stat": "top", "perLevel": 0.035 },
+      "traccion": { "icon": "target", "stat": "grip", "perLevel": 0.05 },
+      "direccion": { "icon": "turnR", "stat": "turn", "perLevel": 0.04 },
+      "frenos": { "icon": "hand", "stat": "brake", "perLevel": 0.12 }
+    }
+  },
   "boosts": {
     "_note": "Consumable, armed per run from the picker or the shop.",
     "icepack": { "name": "Ice pack", "icon": "snow", "price": 60, "desc": "30s sin derretir" },

@@ -129,6 +129,19 @@ class VehicleRegistryTests(unittest.TestCase):
             for field in ("color", "roof"):
                 self.assertRegex(rec[field], HEX, f"{key} {field}")
 
+    def test_tuktuk_roof_posts_rest_on_the_body(self):
+        parts = self.vehicles["tuktuk"]["body3d"]
+        body = next(part for part in parts if part.get("_") == "la cabina")
+        roof = next(part for part in parts if part.get("ink") == "$roof")
+        posts = [part for part in parts if part.get("z") == [body["z"][1], roof["z"][0]]]
+        self.assertEqual(len(posts), 4)
+        for post in posts:
+            # Offsets are relative to a half-axis and sizes to a full axis.
+            for support in (body, roof):
+                for axis in (0, 1):
+                    offset = abs(post["at"][axis] - support["at"][axis])
+                    self.assertLessEqual(offset + post["size"][axis], support["size"][axis] + 1e-9)
+
     def test_the_colour_placeholders_resolve(self):
         # `$color`/`$roof` are the only two the resolver knows; anything else
         # starting with `$` would be painted as the literal string, which

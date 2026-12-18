@@ -118,51 +118,51 @@ function christmasTree(R, item) {
   });
 }
 
-// Una tinta más oscura del mismo tono (la cara en sombra de una tinta que no está en el registro: la del encendido).
-const shadeOf = (hex, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k)
-  .toString(16).padStart(2, "0")).join("");
+// Mezcla dos tintas #rrggbb (`k` 0: la primera, 1: la segunda).
+const mixInk = (a, b, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k)
+  + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
 
 /**
- * LA ESTRELLA DE LA PUNTA: dos estrellas de alambre iluminado cruzadas y una tercera acostada en medio. Cada alambre
- * es una banda con su grueso y, pegado a su borde de afuera y al de adentro, un filete oscuro de 2 cm (`starEdge`):
- * se calcula del mismo contorno, así sigue cada punta y cada ángulo sin despegarse. Cada estrella va un poco más
- * tenue que la anterior (`tones`), así se lee cuál va delante. `pulse`: cuánto la alcanza la ola del encendido.
+ * LA ESTRELLA DE LA PUNTA, como el adorno de tienda: una sola estrella maciza de cinco puntas, tallada en facetas
+ * (cada punta tiene su lomo, con una cara clara y una en sombra) y estriada en abanico desde el centro, de frente al
+ * paseo (+v). Es satinada y la luz le sale de adentro: cada faceta va del color del corazón (`starCore`), en el
+ * centro, al oro (`star` / `starShade`) en el borde, y brilla sola sin encandilar. Se apoya por el ángulo de abajo
+ * en el collar del casquillo, sobre el mismo eje. `pulse`: cuánto la alcanza la ola del encendido, que la tiñe.
  */
 function topper(R, radius, z, color, pulse) {
-  const ink = color || M.star, tones = [0.92, 0.8, 0.7];
-  const half = (0.17 + 0.095 * pulse) / 2, edge = 0.02, thick = 0.035;
-  // el contorno corrido `d` hacia afuera (negativo: hacia adentro). En una estrella regular la bisectriz de cada
-  // vértice es radial: la punta (36°) se corre 3,24·d y el ángulo de adentro 1,24·d, y eso es el corrimiento exacto
-  const outline = (scale, d, at, depth) => rings(10, (_, i) => {
-    const a = i * Math.PI / 5, r0 = radius * scale * (i % 2 ? 0.47 : 1) + d * (i % 2 ? 1.24 : 3.24);
-    return at(Math.sin(a) * r0, Math.cos(a) * r0, depth);
-  });
-  const ribbon = (A, B, tint, glow) => {
+  const depth = radius * 0.15, bands = 4, grooves = 3;
+  const tint = (ink) => color ? mixInk(ink, color, 0.55 + 0.25 * pulse) : ink;
+  const core = tint(M.starCore), lit = tint(M.star), shade = tint(M.starShade);
+  const at = (u, h, d) => [u, d, z + h];
+  const vertex = (i) => {
+    const a = i * Math.PI / 5, r0 = radius * (i % 2 ? 0.45 : 1);
+    return [Math.sin(a) * r0, Math.cos(a) * r0];
+  };
+  const lerp = (p, q, k) => [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k];
+  for (const side of [1, -1]) {
+    const apex = at(0, 0, side * depth);
     for (let i = 0; i < 10; i++) {
-      const j = (i + 1) % 10;
-      (glow ? R.glowPoly || R.poly : R.poly)([A[i], A[j], B[j], B[i]], tint);
+      // la faceta va del centro al filo de la punta: de un ángulo de adentro a la punta, o de la punta al siguiente
+      const [u0, h0] = vertex(i), [u1, h1] = vertex(i + 1);
+      const A = at(u0, h0, 0), B = at(u1, h1, 0);
+      const bright = (i % 2 === 0) === (side > 0), rim = bright ? lit : shade;
+      for (let g = 0; g < grooves; g++) {
+        const g0 = g / grooves, g1 = (g + 1) / grooves;
+        const E0 = lerp(A, B, g0), E1 = lerp(A, B, g1);
+        for (let k = 0; k < bands; k++) {
+          const f0 = k / bands, f1 = (k + 1) / bands;
+          // la luz de adentro: el corazón claro y el borde de oro; las estrías alternan un pelo de tono
+          const ink = mixInk(core, rim, Math.pow((f0 + f1) / 2, 0.85) * (g % 2 ? 0.94 : 1));
+          const quad = [lerp(apex, E0, f0), lerp(apex, E1, f0), lerp(apex, E1, f1), lerp(apex, E0, f1)];
+          (R.glowPoly || R.poly)(k === 0 ? [apex, quad[2], quad[3]] : quad, ink);
+        }
+      }
     }
-  };
-  const star = (at, scale, tone, edged) => {
-    const lit = shadeOf(ink, tone), o = half + (edged ? edge : 0);
-    for (const depth of [-thick, thick]) {
-      ribbon(outline(scale, -half, at, depth), outline(scale, half, at, depth), lit, true);
-      if (!edged) continue;
-      ribbon(outline(scale, half, at, depth), outline(scale, o, at, depth), M.starEdge);
-      ribbon(outline(scale, -o, at, depth), outline(scale, -half, at, depth), M.starEdge);
-    }
-    // los cantos de la banda brillan como el alambre: oscuros, de lado se veían como un filete ancho
-    for (const d of [o, -o]) ribbon(outline(scale, d, at, -thick), outline(scale, d, at, thick), lit, true);
-    return { path: outline(scale, 0, at, 0), lit };
-  };
-  for (const [k, a] of [[0, 0], [1, Math.PI / 2]]) {
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const { path, lit } = star((u, v, d) => [u * ca - d * sa, u * sa + d * ca, z + v], 1, tones[k], true);
-    for (let i = 0; i < 10; i += 2) R.glowLine([path[i], [0, 0, z], path[(i + 4) % 10]], 0.11, shadeOf(lit, 0.88));
   }
-  // la acostada se ve casi siempre de canto: sin filete, que la cruzaría como una raya
-  star((u, v, d) => [u, v, z + d], 0.8, tones[2], false);
-  if (pulse) R.glow([0, 0, z], pulse * radius * 0.23, ink);
+  // un filete muy fino en el canto: separa la estrella del cielo sin apagarla
+  const outline = Array.from({ length: 11 }, (_, i) => { const [u, h] = vertex(i); return at(u, h, 0); });
+  R.line(outline, radius * 0.012, M.starEdge);
+  if (pulse) R.glow(at(0, 0, depth), pulse * radius * 0.18, color);
 }
 
 function arch(R, item) {

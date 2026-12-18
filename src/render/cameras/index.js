@@ -146,15 +146,6 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
       up: [0, 0, 1], fovDeg: 47, free: 1,
     } };
   }
-  if (walk.photo && !walk.photo.subject) {
-    const eye = height + (gameState.player?.avatar?.wheelchair?.enabled ? 1.34 : 1.96);
-    const pitch = walk.cameraPitch, range = 6 * ppm * Math.cos(pitch);
-    return { blend: 1, pose: {
-      eye: [actor.x, actor.y, eye],
-      aim: [actor.x + c * range, actor.y + s * range, eye - 6 * Math.sin(pitch)],
-      up: [0, 0, 1], fovDeg: Math.max(24, Math.min(80, C.fovDeg / (gameState.walkZoom || 1))), free: 1,
-    } };
-  }
   const wantM = Math.min(C.maxDistM, Math.max(C.minDistM, C.backM / (tuning.zoom || 1) / (gameState.walkZoom || 1)));
   const transitionRoom = walking ? 0 : Math.sin(Math.PI * walk.progress);
   const back = (wantM + 2 * transitionRoom) * Math.cos(walk.cameraPitch) * ppm;

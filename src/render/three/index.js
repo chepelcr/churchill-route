@@ -260,7 +260,8 @@ export function setupPerspective(canvas) {
     layer.style.visibility = "visible";
     collector.reflectRides(scene, camera, !!state.parkWalk?.photo?.pending);
     renderer.render(scene, camera);
-    capturePhoto(state.parkWalk?.photo, renderer.domElement);
+    // la foto a pie o la de la vuelta en el carrusel: las dos son lo que está en pantalla
+    capturePhoto(state.parkWalk?.photo || state.parkWalk?.visit?.snap, renderer.domElement);
     return true;
   }
 

@@ -23,7 +23,7 @@ try {
     const { WORLD2D: W } = await import("/src/world2d/index.js");
     const { state, pedestrians } = await import("/src/game/state.js");
     const { loadProgress } = await import("/src/game/progress.js");
-    const { parkWalkFloor, parkFooting, updateParkWalk, openPhoto, closePhoto, resetPhoto, orbitParkWalk, zoomParkWalk } = await import("/src/game/parkWalk.js");
+    const { parkWalkFloor, parkFooting, updateParkWalk, openPhoto, closePhoto, resetPhoto, framePhoto, orbitParkWalk, zoomParkWalk } = await import("/src/game/parkWalk.js");
     const { occupied, changingSeats } = await import("/src/game/villaGuests.js");
     const { visit, updateVisit, ridePhase, advanceVisitors, lighting, ringBell, leaveRide, wishes, boardwalkFloor, railBlocked, accessRails, nearby } = await import("/src/game/villa.js");
     const { exitWaypoints } = await import("/src/game/carouselExit.js");
@@ -312,14 +312,20 @@ try {
     check(ringBell(walk) && lighting().color === designs[2].color, "free palette");
     state.villaClock += duration;
     const original = walk.actor.ang;
-    walk.lookPitch = 0.29;
+    walk.lookPitch = walk.cameraPitch = 0.29;
+    walk.lookYaw = walk.cameraFacing = 0.4;
     state.walkZoom = 0.8;
+    // la cámara de fotos es la de caminar: abrirla no mueve la vista, y se mueve con los mismos topes
     openPhoto(walk);
+    check(walk.photo && walk.lookPitch === 0.29 && state.walkZoom === 0.8 && walk.actor.ang === original, "the photo keeps the walking view");
     orbitParkWalk(200, -300); zoomParkWalk(4);
-    check(state.walkZoom === 2 && walk.lookPitch < -1.39 && !ringBell(walk), "landscape");
-    walk.photo.subject = true;
+    check(state.walkZoom === 2.4 && Math.abs(walk.lookPitch + 1.02) < 1e-9 && !ringBell(walk), "landscape");
+    framePhoto(walk, true);
+    check(walk.photo.subject && walk.actor.ang === walk.cameraFacing + Math.PI && walk.lookPitch === 0.08, "portrait");
     resetPhoto(walk);
-    check(walk.actor.ang === walk.lookYaw + Math.PI && state.walkZoom === 1, "portrait");
+    check(walk.lookYaw === 0.4 && state.walkZoom === 0.8, "recenter");
+    framePhoto(walk, false);
+    check(walk.actor.ang === original && walk.lookPitch === 0.29, "back to the walking view");
     closePhoto(walk);
     check(!walk.photo && state.walkZoom === 0.8 && walk.actor.ang === original && walk.lookPitch === 0.29, "restore");
     // Retiro del catálogo mientras el jugador estaba en la pasarela.

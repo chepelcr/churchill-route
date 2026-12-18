@@ -8,7 +8,7 @@ import { economy } from "../game/economy.js";
 import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
-import { openPhoto, closePhoto, resetPhoto, STICK_MAX } from "../game/parkWalk.js";
+import { openPhoto, closePhoto, resetPhoto, framePhoto, STICK_MAX } from "../game/parkWalk.js";
 import SIM from "../content/simulation.json";
 
 // el recorrido de la perilla hasta el borde, en fracciones del ancho del aro (`simulation.json → onFoot`)
@@ -101,29 +101,23 @@ export default function ParkWalkControls() {
         onWheel={(e) => Game.zoomParkWalk(Math.exp(-e.deltaY * 0.0015))} />
       {trip?.ride && !trip.pending && <div className="villa-camera">
         <button className="btn secondary" onClick={() => { trip.fixed = !trip.fixed; }}>{t(trip.fixed ? "villa.follow" : "villa.fixed")}</button>
+        {/* la foto de la vuelta: lo que está en pantalla, a la Biblioteca (`three/index.js → capturePhoto`) */}
+        <button type="button" className="btn secondary" disabled={trip.snap?.status === "saving"}
+          onClick={() => { trip.snap = { pending: true, status: "saving", subject: true }; }}>{t("holiday.take")}</button>
         <button className="btn gold" disabled={trip.leave || trip.elapsed >= rideDuration - boarding - docking}
           onClick={() => leaveRide(walk)}>{t(trip.leave ? "villa.braking" : "villa.leave")}</button>
+        {trip.snap?.failedBlob && <DownloadPhoto blob={trip.snap.failedBlob} label={t("holiday.download")} />}
+        {trip.snap?.status && <span role="status">{t("holiday." + trip.snap.status)}</span>}
       </div>}
       {!trip && !walk.library && !show?.view && <div className="villa-camera">
         {photo ? <>
           <button type="button" className="btn secondary" onClick={() => closePhoto(walk)}>{t("settings.back")}</button>
           <button type="button" className="btn secondary" aria-pressed={photo.subject}
-            onClick={() => {
-              photo.subject = !photo.subject;
-              walk.actor.ang = photo.subject ? walk.cameraFacing + Math.PI : photo.angle;
-              walk.cameraPitch = walk.lookPitch = photo.subject ? 0.08 : 0;
-              walk.cam = null;
-            }}>{t(photo.subject ? "holiday.hide" : "holiday.show")}</button>
+            onClick={() => framePhoto(walk, !photo.subject)}>{t(photo.subject ? "holiday.hide" : "holiday.show")}</button>
           <button type="button" className="btn secondary" onClick={() => resetPhoto(walk)}>{t("holiday.recenter")}</button>
           <button type="button" className="btn gold" disabled={photo.status === "saving"}
             onClick={() => { photo.pending = true; photo.status = "saving"; }}>{t("holiday.take")}</button>
-          {photo.failedBlob && <button className="btn secondary" onClick={() => {
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(photo.failedBlob);
-            a.download = "Puerto-" + Date.now() + ".jpg";
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-          }}>{t("holiday.download")}</button>}
+          {photo.failedBlob && <DownloadPhoto blob={photo.failedBlob} label={t("holiday.download")} />}
           {photo.status && <span role="status">{t("holiday." + photo.status)}</span>}
         </> : <button type="button" className="btn secondary" onClick={() => {
           openPhoto(walk);
@@ -192,6 +186,17 @@ export default function ParkWalkControls() {
       </>}
     </div>}
   </div>;
+}
+
+// Si el dispositivo no deja guardar en la Biblioteca, la foto se puede bajar igual.
+function DownloadPhoto({ blob, label }) {
+  return <button type="button" className="btn secondary" onClick={() => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "Puerto-" + Date.now() + ".jpg";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }}>{label}</button>;
 }
 
 // Al salir del radio se desmonta el panel. Al regresar se puede elegir de nuevo.

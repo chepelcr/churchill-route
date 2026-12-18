@@ -318,21 +318,33 @@ export function setParkWalkStick(x, y) {
 }
 
 // La orientación y el zoom del paseo sobreviven a ambos modos de foto.
+// LA FOTO SALE CON LA MISMA CÁMARA CON LA QUE SE CAMINA: abrir la cámara no cambia la vista, así que lo que está en
+// pantalla es lo que se guarda. «Paisaje» es esa vista tal cual; «Retrato» voltea al personaje hacia la cámara.
 export function openPhoto(walk) {
   if (walk?.phase !== "walking" || walk.visit || walk.photo || walk.library || lighting()?.view) return;
   setParkWalkStick(0, 0);
   walk.photo = { subject: false, yaw: walk.lookYaw, pitch: walk.lookPitch, angle: walk.actor.ang, zoom: state.walkZoom };
-  resetPhoto(walk);
 }
 
+/** Cambia entre «Paisaje» (la vista de caminar) y «Retrato» (el personaje de frente a la cámara). */
+export function framePhoto(walk, subject) {
+  const p = walk.photo;
+  if (!p) return;
+  p.subject = subject;
+  walk.actor.ang = subject ? walk.cameraFacing + Math.PI : p.angle;
+  walk.cameraPitch = walk.lookPitch = subject ? 0.08 : p.pitch;
+  walk.cam = null;
+}
+
+/** «Centrar cámara»: vuelve a la vista con la que se abrió la cámara. */
 export function resetPhoto(walk) {
   const p = walk.photo;
   if (!p) return;
   walk.cameraFacing = walk.lookYaw = p.yaw;
-  walk.cameraPitch = walk.lookPitch = p.subject ? 0.08 : 0;
+  walk.cameraPitch = walk.lookPitch = p.subject ? 0.08 : p.pitch;
   walk.actor.ang = p.subject ? p.yaw + Math.PI : p.angle;
   walk.cam = null;
-  state.walkZoom = 1;
+  state.walkZoom = p.zoom;
 }
 
 export function closePhoto(walk) {
@@ -350,7 +362,7 @@ export function closePhoto(walk) {
 export function zoomParkWalk(factor) {
   if (!Number.isFinite(factor) || factor <= 0) return;
   const zoom = (state.walkZoom || 1) * factor;
-  state.walkZoom = state.parkWalk?.photo ? clamp(zoom, 1, 2) : clamp(zoom, WALK_CAM.zoomMin, WALK_CAM.zoomMax);
+  state.walkZoom = clamp(zoom, WALK_CAM.zoomMin, WALK_CAM.zoomMax);
 }
 
 export function orbitParkWalk(dx, dy) {
@@ -358,9 +370,7 @@ export function orbitParkWalk(dx, dy) {
   if (walk?.visit || state.paused || walk?.phase !== "walking") return;
   walk.lookYaw -= dx * 0.008;
   const pitch = walk.lookPitch + dy * 0.007;
-  walk.lookPitch = walk.photo && !walk.photo.subject
-    ? clamp(pitch, -80 * Math.PI / 180, Math.PI / 3)
-    : clamp(pitch, -1.02, 1.19);
+  walk.lookPitch = clamp(pitch, -1.02, 1.19);
 }
 
 export function resetParkWalk() {

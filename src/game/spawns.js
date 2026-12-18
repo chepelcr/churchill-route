@@ -1052,7 +1052,7 @@ export function maintainStreaming() {
   const wantFlocks = state.stage?.hazards?.gullFlocks ?? (TARGET.gullFlocks || 0);
   if (wantFlocks) topUp(gullFlocks, wantFlocks, spawnOneFlock, far);
   else if (gullFlocks.length) gullFlocks.length = 0;
-  topUp(boats, TARGET.boats, spawnOneBoat, (e) => Math.hypot(e.x - _cam.x, e.y - _cam.y) > KEEP_R + 400);
+  topUp(boats, TARGET.boats, spawnOneBoat, (e) => e.dead || Math.hypot(e.x - _cam.x, e.y - _cam.y) > KEEP_R + 400);
   topUp(schools, TARGET.schools, spawnOneSchool, (e) => Math.hypot(e.x - _cam.x, e.y - _cam.y) > KEEP_R + 600);
 }
 

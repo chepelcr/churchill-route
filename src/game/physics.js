@@ -1322,7 +1322,15 @@ export function advanceEntities(dt, withPlayer = true) {
       if (b.x > B.x1 - 24) { b.x = B.x1 - 24; b.vx = -Math.abs(b.vx); }
       continue;
     }
-    b.x += b.vx * dt;
+    // UNA LANCHA NO SALE DEL AGUA. Andaba en línea recta de un extremo del mundo al otro y cruzaba la península
+    // —el Parque Mora y Cañas incluido—. En la costa da la vuelta; si la tierra que streameó después la dejó varada,
+    // se va (`maintainStreaming` siembra otra en el agua). Sólo se pregunta donde el mosaico ya llegó: sin él,
+    // `surfaceAt` dice agua en todas partes.
+    const nx = b.x + b.vx * dt;
+    if (W.tileResident(nx, b.y) && !W.inWater(nx, b.y)) {
+      if (W.tileResident(b.x, b.y) && !W.inWater(b.x, b.y)) { b.dead = true; continue; }
+      b.vx = -b.vx;
+    } else b.x = nx;
     if (b.x < -120) b.x = W.W + 80;
     if (b.x > W.W + 120) b.x = -80;
   }

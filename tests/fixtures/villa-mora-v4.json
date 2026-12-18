@@ -616,56 +616,56 @@
           {
             "id": "parlante-centro-suroeste",
             "asset": "parlante",
-            "u": -30.66,
-            "v": -10.58,
+            "u": -30.92,
+            "v": -13.16,
             "angle": 0,
             "scale": 1
           },
           {
             "id": "parlante-centro-noreste",
             "asset": "parlante",
-            "u": 18.1,
-            "v": -20.24,
+            "u": 20.38,
+            "v": -20.99,
             "angle": 161,
             "scale": 1
           },
           {
             "id": "parlante-centro-sureste",
             "asset": "parlante",
-            "u": 20.6,
-            "v": -4.55,
+            "u": 22.6,
+            "v": -4.52,
             "angle": 0,
             "scale": 1
           },
           {
             "id": "parlante-isla-media-oeste",
             "asset": "parlante",
-            "u": -18.18,
-            "v": 27.44,
+            "u": -21.94,
+            "v": 27.48,
             "angle": -1,
             "scale": 1
           },
           {
             "id": "parlante-isla-media-este",
             "asset": "parlante",
-            "u": 17.72,
-            "v": 27.5,
+            "u": 21.4,
+            "v": 27.46,
             "angle": 0,
             "scale": 1
           },
           {
             "id": "parlante-isla-sur-oeste",
             "asset": "parlante",
-            "u": -20.02,
-            "v": 36.15,
+            "u": -21.94,
+            "v": 36.21,
             "angle": -179,
             "scale": 1
           },
           {
             "id": "parlante-isla-sur-este",
             "asset": "parlante",
-            "u": 21.16,
-            "v": 36.18,
+            "u": 21.48,
+            "v": 36.2,
             "angle": 180,
             "scale": 1
           },

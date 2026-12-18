@@ -137,14 +137,7 @@ function body(key, base) {
     case "scooter":
       return scooter(base);
     case "bici":
-      return [
-        ...base, box(-0.61, 0, 0.3, 0.34, 0.71, 0.76, ink),
-        box(-0.62, 0, 0.24, 0.44, 0.76, 0.92, paint),
-        box(-0.62, 0, 0.25, 0.46, 0.92, 0.96, cream),
-        box(-0.86, 0, 0.035, 0.21, 0.8, 0.88, red),
-        box(0.44, 0, 0.12, 0.2, 0.92, 1.04, cream, true),
-        ...sides(s => [box(0.38, s * 0.79, 0.06, 0.29, 0.99, 1.07, paint, true)]),
-      ];
+      return bici();
     case "tuktuk":
       return [
         ...base, box(-0.35, 0, 0.56, 0.86, 2.65, 2.72, trim),
@@ -194,6 +187,56 @@ function body(key, base) {
     }
     default: return base;
   }
+}
+
+// LA BICI BMX: cuadro de tubos finos en su color, horquilla y manubrio alto cromados, sillín gris, plato junto al eje
+// de los pedales (la biela y los pedales los arma `people3d.js → solesOf`, girando) y llantas delgadas de aro claro
+// con sus rayos. Mismas cotas que antes: el eje de los pedales a 0,40 m, el sillín a 0,95 y el manubrio a 1,05.
+const tube = (a, b, wM, color, steer = false) => ({ tube: [a, b], wM, ink: color, steer });
+// UNA LLANTA ABIERTA: el anillo de la goma, el aro claro por dentro, ocho rayos y la masa — entre los rayos se ve
+// lo de atrás. Anillos de tubos en el plano de la rueda (`u` en fracción, alturas en metros)
+function openWheel(u, steer) {
+  const R = [0.39, 0.34], z = 0.34, n = 16;
+  const ring = (k, wM, color) => Array.from({ length: n }, (_, i) => {
+    const a = i * 2 * Math.PI / n, b = (i + 1) * 2 * Math.PI / n;
+    return tube([u + Math.cos(a) * R[0] * k, 0, z + Math.sin(a) * R[1] * k], [u + Math.cos(b) * R[0] * k, 0, z + Math.sin(b) * R[1] * k], wM, color, steer);
+  });
+  return [
+    ...ring(0.93, 0.055, ink), ...ring(0.8, 0.02, cream),
+    ...Array.from({ length: 8 }, (_, i) => {
+      const a = i * Math.PI / 4;
+      return tube([u, 0, z], [u + Math.cos(a) * R[0] * 0.8, 0, z + Math.sin(a) * R[1] * 0.8], 0.008, cream, steer);
+    }),
+    box(u, 0, 0.05, 0.16, z - 0.035, z + 0.035, V3D.hub, steer),
+  ];
+}
+function bici() {
+  const chrome = V3D.hub, BB = [-0.05, 0, 0.4], seat = [-0.15, 0, 0.82], head = [[0.33, 0, 0.8], [0.36, 0, 0.95]];
+  return [
+    ...openWheel(-0.6, false), ...openWheel(0.6, true),
+    // el cuadro
+    tube(BB, [-0.6, 0, 0.34], 0.035, paint),
+    tube(seat, [-0.6, 0, 0.34], 0.03, paint),
+    tube(BB, seat, 0.045, paint),
+    tube([-0.17, 0, 0.8], head[1], 0.045, paint),
+    tube(BB, head[0], 0.05, paint),
+    tube(head[0], head[1], 0.06, paint),
+    // el plato, del lado de la cadena
+    { at: [-0.05, 0.2], size: [0.1, 0.05], z: [0.31, 0.49], ink, wheel: true, wM: 0.015, hub: chrome, hubK: 0.8 },
+    // la tija y el sillín
+    tube(seat, [-0.17, 0, 0.91], 0.03, chrome),
+    box(-0.19, 0, 0.13, 0.26, 0.9, 0.95, chrome),
+    box(-0.27, 0, 0.04, 0.2, 0.9, 0.94, chrome),
+    // la horquilla y el manubrio alto, que giran con la dirección
+    tube([0.35, 0, 0.84], [0.6, 0, 0.34], 0.04, chrome, true),
+    tube(head[1], [0.38, 0, 0.99], 0.04, chrome, true),
+    ...sides(s => [
+      tube([0.38, s * 0.12, 0.97], [0.36, s * 0.55, 1.05], 0.03, chrome, true),
+      box(0.37, s * 0.8, 0.05, 0.28, 1.0, 1.06, ink, true),
+    ]),
+    box(0.38, 0, 0.03, 1.1, 1.0, 1.03, chrome, true),
+    box(0.375, 0, 0.02, 0.5, 1.07, 1.09, chrome, true),
+  ];
 }
 
 // LA SCOOTER RETRO EN VÓXELES: la cola redondeada en escalones, el piso, el escudo de las piernas con su cajón,

@@ -216,7 +216,8 @@ function parkField(park) {
   const canvas = () => {
     const c = document.createElement("canvas"); c.width = w; c.height = h;
     const g = c.getContext("2d", { willReadFrequently: true });
-    g.setTransform(k, 0, 0, k, -park.x0 * k, -park.y0 * k); g.lineJoin = "round"; g.lineCap = "round"; g.fillStyle = g.strokeStyle = "#fff";
+    // una máscara de cobertura que se lee con getImageData: su «encendido» no es una tinta del mundo
+    g.setTransform(k, 0, 0, k, -park.x0 * k, -park.y0 * k); g.lineJoin = "round"; g.lineCap = "round"; g.fillStyle = g.strokeStyle = "white";
     return g;
   };
   const poly = (g, p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); };

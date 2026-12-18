@@ -20,8 +20,16 @@ try {
     const walk = Game.state.parkWalk;
     Object.assign(walk.actor, { x: 28730.73, y: 18441.35 });
   });
+  // primero sólo «Montarse»; las monturas aparecen al tocarlo, y «Volver» las guarda
+  const mount = page.getByRole("button", { name: /montarse/i });
+  await mount.waitFor({ timeout: 30000 });
+  assert.equal(await page.locator(".villa-seats").count(), 0);
+  await mount.tap();
   await page.locator(".villa-seats").waitFor({ timeout: 30000 });
   assert.equal(await page.locator(".villa-seats button").count(), 8);
+  await page.getByRole("button", { name: /volver/i }).tap();
+  await mount.waitFor({ timeout: 30000 });
+  assert.equal(await page.locator(".villa-seats").count(), 0);
   assert.deepEqual(errors, []);
   console.log("Villa de desarrollo disponible sin el adaptador v4");
 } finally {

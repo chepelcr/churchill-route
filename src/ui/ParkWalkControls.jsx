@@ -1,10 +1,11 @@
 import { occupied } from "../game/villaGuests.js";
 import { mounts, isSleigh, rideDuration, boarding, docking } from "../domain/carousel.js";
 import HolidayLibrary from "./HolidayLibrary.jsx";
+import CoinIcon from "./CoinIcon.jsx";
 import { designs, bellColors, colorOf, duration } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
 import { economy } from "../game/economy.js";
-import React, { useRef, useEffect } from "react";
+import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
 import { openPhoto, closePhoto, resetPhoto, STICK_MAX } from "../game/parkWalk.js";
@@ -19,6 +20,11 @@ export default function ParkWalkControls() {
   const walking = walk?.phase === "walking";
   const controls = walking && !photo && !walk.library && !trip && !show?.view;
   const look = useRef(new Map()), pinch = useRef(null), joystick = useRef(null), knob = useRef(null), running = useRef(false);
+  // EL CARRUSEL SE OFRECE EN DOS TIEMPOS: al llegar sólo «Montarse»; las monturas, al tocarlo. Se cierra al irse
+  // de la rampa o al montarse.
+  const station = nearby(walk);
+  const [seats, setSeats] = useState(false);
+  useEffect(() => { setSeats(false); }, [station?.id, !!trip]);
   useEffect(() => () => { Game.setParkWalkStick(0, 0); }, []);
   useEffect(() => {
     if (controls) return;
@@ -79,7 +85,6 @@ export default function ParkWalkControls() {
     pinch.current = look.current.size === 2 ? spread() : null;
   };
   const near = Game.parkWalkNearVehicle();
-  const station = nearby(walk);
   const design = colorOf(economy.holiday, walk?.palette);
   const hasLight = economy.holiday.active != null;
   const palette = !hasLight && <div className="villa-palette">
@@ -153,7 +158,14 @@ export default function ParkWalkControls() {
         {wishes.map(w => <button type="button" className="btn primary park-action" key={w}
           onClick={() => { Game.setParkWalkStick(0,0); visit(s.parkWalk, w); }}>{t(w)}</button>)}
       </>}
-      {station?.kind === "carousel" && <>
+      {station?.kind === "carousel" && !seats && <>
+        <button type="button" className="btn primary park-action"
+          onClick={() => { Game.setParkWalkStick(0, 0); setSeats(true); }}>
+          {t("villa.mount")} · <CoinIcon size={14} /> {price}
+        </button>
+        {!economy.canAfford(price) && <span>{t("villa.short", { n: price - economy.coins })}</span>}
+      </>}
+      {station?.kind === "carousel" && seats && <>
         <span>{t("villa.price", { price })}</span>
         {!economy.canAfford(price) && <span>{t("villa.short", { n: price - economy.coins })}</span>}
         <div className="villa-seats" role="group" aria-label={t("villa.pick")}>
@@ -166,6 +178,7 @@ export default function ParkWalkControls() {
             </button>;
           })}
         </div>
+        <button type="button" className="btn secondary villa-back" onClick={() => setSeats(false)}>{t("settings.back")}</button>
       </>}
       {trip?.pending && <span role="status">{t("villa.wait")}</span>}
       {trip && !trip.ride && !trip.gift && <div className="villa-postcard" style={{ borderColor: walk.postcard.color }}>

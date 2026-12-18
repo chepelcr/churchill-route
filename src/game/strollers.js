@@ -214,6 +214,14 @@ export function maintainStrollers(pedestrians, cam, near) {
   }
 }
 
+/** ¿Puede pararse ahí quien pasea? Lo mismo que pisa su camino: una celda despejada de su lugar. */
+export function strollFree(pe, x, y) {
+  const place = strollPlaces().find((p) => p.id === pe.stroll?.place);
+  if (!place) return false;
+  const G = gridOf(place), c = cellAt(G, x, y);
+  return c >= 0 && G.clear[c] > 0;
+}
+
 /** Un paso de quien pasea: hacia el siguiente punto de su recorrido, o esperando, o al lado de su pareja. */
 export function advanceStroller(pe, dt) {
   const st = pe.stroll, place = strollPlaces().find((p) => p.id === st.place);

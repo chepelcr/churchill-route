@@ -205,6 +205,11 @@
       "stepM": 0.03
     }
   },
+  "personalSpace": {
+    "_note": "LA GENTE NO SE ENCIMA (`src/game/crowd.js`). Dos que quedan a menos de `personalM` metros se separan por la recta que los une, cada uno la mitad de lo que se meten (todo, si el otro va atado a su calle o está parado a propósito), sólo hasta donde su piso lo deja. Al cruzarse de frente cada uno se corre además a su derecha `passRight` de lo que se meten, para que dos que vienen por el mismo sendero se pasen en vez de empujarse. 0,8 m es el cuerpo del caminante (`onFoot.bodyRadiusM`) dos veces.",
+    "personalM": 0.8,
+    "passRight": 0.35
+  },
   "strollers": {
     "_note": "LA GENTE QUE PASEA en los lugares hechos a mano (`src/game/strollers.js`): en el Parque Mora y Cañas y en la cuadra de la Catedral no vagan al azar, van por los senderos de un punto lejano a otro (`minTripM` como mínimo), se detienen `pauseS` segundos y siguen, a paso de paseo (`speedMS`, caminando y no corriendo). `count` cuántos hay en cada lugar y `pairs` qué parte va en pareja, lado a lado a `pairGapM`. Lo caminable se aparta `clearCells` metros del borde y `edgeCost` hace que el camino prefiera el medio del sendero.",
     "places": {

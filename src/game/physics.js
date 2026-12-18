@@ -6,12 +6,13 @@ import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth
 import { GAME_MODE, GEOMETRY_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat } from "./state.js";
 import { advanceParade, advanceVisitors, musicLevel } from "./villa.js";
-import { maintainParkOffer, updateParkWalk, parkWalkFloor } from "./parkWalk.js";
+import { maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
 import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hullTopMul, hullTurn } from "./boat.js";
 import { input, readInput, pollGamepad, applyTouch } from "./input.js";
-import { advanceStroller } from "./strollers.js";
+import { advanceStroller, strollFree } from "./strollers.js";
+import { keepApart } from "./crowd.js";
 import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
@@ -1158,6 +1159,23 @@ function syncEditorCoinSpawns(arr, cam) {
   }
 }
 
+// EL ESPACIO DE CADA QUIEN (`crowd.js`). Se corre quien anda suelto —paseantes, visitantes de la villa que no van
+// montados, la gente de la arena y el malecón—; el caminante de acera va atado a su calle y quien está sentado o
+// parado a propósito estorba sin moverse; la hinchada (`advanceFieldPed`), los bañistas, la mejenga y los pasajeros
+// del bus se acomodan solos.
+function crowdRole(pe) {
+  if (pe.swim || pe.field || pe.game || pe.bus || pe.slot != null) return null;
+  if (pe.stroll || pe.villaGuest) return "move";
+  if (pe.road || pe.stationary || pe.editorRoute) return "fixed";
+  return "move";
+}
+function crowdFree(pe, x, y) {
+  if (pe.stroll) return strollFree(pe, x, y);
+  if (pe.villaGuest) return parkFooting(x, y);
+  return (pe.cls || PED_CLS).includes(W.surfaceAt(x, y));
+}
+const crowdWalking = (pe) => pe.stroll ? !(pe.stroll.wait > 0) : !(pe.wait > 0) && !pe.stationary;
+
 // World-entity advancement (traffic, pedestrians, animals, gulls, boats,
 // floats/particles). Also drives the menu attract mode, where there is no
 // player: withPlayer=false skips every player-proximity interaction.
@@ -1189,6 +1207,8 @@ export function advanceEntities(dt, withPlayer = true) {
   }
 
 
+  // nadie se encima: antes de caminar, cada quien se corre lo que se metió en el espacio del otro (`crowd.js`)
+  keepApart(pedestrians, W.PX_PER_M, crowdRole, crowdFree, crowdWalking);
   advanceVisitors(dt, parkWalkFloor);
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
   // a speeding player makes them bolt across the street

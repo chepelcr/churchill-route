@@ -127,7 +127,10 @@ function seatedLegs(out, a, b, h, rig) {
   const kS = clamp(h / b, 1, S.shinMaxK || 1);
   // la rodilla corrida hacia atrás lo que la canilla sobresale delante de ella: el frente de la canilla queda al ras
   // del final del muslo, y la silueta es una sola: muslo adelante y canilla abajo
-  out.legs = { thigh: kT, shin: kS, knee: back };
+  // y EL MUSLO ARRANCA DETRÁS, donde termina la pelvis (`voxel.js → hipsBackOf`): la rodilla no se mueve, el muslo
+  // se alarga hacia atrás lo que se corre su arranque
+  const shift = rig.hipsBack || 0;
+  out.legs = { thigh: (a * kT + shift) / a, shin: kS, knee: back, shift };
   return squareKnee(a * kT - back, b * kS, h);
 }
 

@@ -284,12 +284,13 @@ export function createAvatarLayer(parent) {
       gaitPose(gait, rig, pose, { rider: o.rider, seated: o.seated || !!o.chair, arms: o.arms, ph: o.ph, feet });
       // LAS MANOS A UN PUNTO (el manubrio, el timón): `reach` en metros de su marco (adelante, arriba, a su derecha)
       pose.scale = null;
-      let knees = 0;
+      let knees = 0, thighBack = 0;
       // SENTADA CON LAS PIERNAS ESTIRADAS (`gait.js → seatedLegs`): el muslo y la canilla a lo largo de su hueso. El
       // estirón del muslo le engordaría la canilla (que va a 90° de él) y el de la canilla, el pie: se devuelven
       if (pose.legs) {
         // (con la rodilla a 90°, el largo del muslo cae en el espesor de la canilla)
-        const { thigh: kT, shin: kS, knee: back = 0 } = pose.legs;
+        const { thigh: kT, shin: kS, knee: back = 0, shift = 0 } = pose.legs;
+        thighBack = shift;
         pose.scale = new Float32Array(BONES.length * 3).fill(1);
         for (const s of ["R", "L"]) {
           pose.scale.set([1, kT, 1], BONES.indexOf("thigh" + s) * 3);
@@ -311,9 +312,11 @@ export function createAvatarLayer(parent) {
         p.bones[i].scale.set(S ? S[i * 3] : 1, S ? S[i * 3 + 1] : 1, S ? S[i * 3 + 2] : 1);
       }
       p.bones[0].position.set(p.rest[0].x + pose.root[0], p.rest[0].y + pose.root[1], p.rest[0].z + pose.root[2]);
-      for (const s of ["shinR", "shinL"]) {
-        const i = BONES.indexOf(s);
+      for (const s of ["R", "L"]) {
+        const i = BONES.indexOf("shin" + s), t = BONES.indexOf("thigh" + s);
         p.bones[i].position.set(p.rest[i].x, p.rest[i].y + knees, p.rest[i].z);
+        // el muslo arranca detrás de la pelvis (`gait.js → seatedLegs`)
+        p.bones[t].position.set(p.rest[t].x - thighBack, p.rest[t].y, p.rest[t].z);
       }
       chairOf(p, o.chair, carved, travel);
       towelOf(p, o.towel, o, cellM * shape.rig.crown);

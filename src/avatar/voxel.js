@@ -89,7 +89,18 @@ export const hipRows = (carved) => carved.joints[BONES.indexOf("thighR")][1];
 export function rigOf(carved) {
   const at = (name) => carved.joints[BONES.indexOf(name)];
   return { hip: hipRows(carved), hipX: at("thighR")[0], knee: at("shinR")[1], ankle: at("footR")[1], tall: carved.tall, crown: carved.crown,
-    seatDrop: seatDropOf(carved), shinFront: shinFrontOf(carved) };
+    seatDrop: seatDropOf(carved), shinFront: shinFrontOf(carved), hipsBack: hipsBackOf(carved) };
+}
+
+/** CUÁNTO SE EXTIENDE LA PELVIS DETRÁS DE LA ARTICULACIÓN DEL MUSLO (celdas): sentada, el muslo acostado arranca en
+ *  la articulación y la pelvis, más delgada, queda atrás y más alta — un escalón. `gait.js → seatedLegs` arranca
+ *  el muslo desde ahí, y cadera y muslo se leen como un solo bloque sobre el asiento. */
+function hipsBackOf(carved) {
+  if (!carved.positions || !carved.skin) return 0;
+  const hips = BONES.indexOf("hips"), J = carved.joints[BONES.indexOf("thighR")], P = carved.positions;
+  let back = 0;
+  for (let i = 0; i < carved.skin.length; i++) if (carved.skin[i] === hips) back = Math.max(back, J[0] - P[i * 3]);
+  return back;
 }
 
 /** CUÁNTO SOBRESALE LA CANILLA DELANTE DE LA RODILLA (celdas): sentada, eso asoma más allá del final del muslo y

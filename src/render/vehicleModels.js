@@ -34,7 +34,7 @@ export function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
     // la fracción: es lo que la deja leerse
     const across = b.wheel && b.wM && !R.g ? b.wM * zk : b.size[1] * 2 * hhM;
     R.at(b.key ?? z1, () => (b.wheel
-      ? R.wheel(u, v, z0, z1, b.size[0] * 2 * hwM, across, ink, turn ? steer.ang : 0, V3D.hub, V3D.hubK)
+      ? R.wheel(u, v, z0, z1, b.size[0] * 2 * hwM, across, ink, turn ? steer.ang : 0, b.hub || V3D.hub, b.hubK || V3D.hubK)
       : R.box(u, v, z0, z1, b.size[0] * 2 * hwM, b.size[1] * 2 * hhM, ink, turn ? steer.ang : 0)));
   }
 }
@@ -43,7 +43,7 @@ export function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
 // giro del catálogo. El visor y el mundo comparten la receta ya construida.
 // u/v son fracciones del semieje, largo/ancho del eje completo, altura en m.
 const paint = "$color", trim = "$roof";
-const { ink, cream, glass, shine, red, amber } = V3D.details;
+const { ink, cream, glass, shine, red, amber, rim, lilac } = V3D.details;
 const box = (u, v, length, width, bottom, top, color, steer = false) =>
   ({ at: [u, v], size: [length, width], z: [bottom, top], ink: color, steer });
 const sides = fn => [-1, 1].flatMap(fn);
@@ -135,20 +135,7 @@ function body(key, base) {
         ]),
       ];
     case "scooter":
-      return [
-        ...base, box(-0.5, 0, 0.42, 0.46, 0.44, 0.48, cream),
-        box(-0.5, 0, 0.37, 0.38, 0.55, 0.58, trim),
-        box(-0.76, 0, 0.2, 0.36, 0.5, 0.58, paint),
-        box(0.59, 0, 0.06, 0.31, 1, 1.15, ink, true),
-        box(0.65, 0, 0.04, 0.23, 1.025, 1.13, cream, true),
-        box(0.72, 0, 0.21, 0.26, 0.6, 0.64, paint, true),
-        box(0.6, 0, 0.02, 0.09, 0.6, 0.93, cream),
-        ...sides(s => [
-          box(0.5, s * 0.74, 0.023, 0.044, 1.1, 1.27, ink, true),
-          box(0.5, s * 0.74, 0.04, 0.17, 1.24, 1.32, shine, true),
-          box(0.53, s * 0.48, 0.035, 0.13, 0.83, 0.9, amber),
-        ]),
-      ];
+      return scooter(base);
     case "bici":
       return [
         ...base, box(-0.61, 0, 0.3, 0.34, 0.71, 0.76, ink),
@@ -207,6 +194,61 @@ function body(key, base) {
     }
     default: return base;
   }
+}
+
+// LA SCOOTER RETRO EN VÓXELES: la cola redondeada en escalones, el piso, el escudo de las piernas con su cajón,
+// el guardafango sobre la rueda, la dirección con su faro y sus espejos redondos, el asiento acolchado, la parrilla
+// y la placa; los rines en color. Las cotas que la persona usa quedan donde estaban: el asiento a 0,70 m sobre la
+// punta de adelante de la cola (`driver.at`), el piso a 0,45 m (`driver.feet`) y el manubrio a 1,1 m (`hands`).
+function scooter(base) {
+  const wheels = base.filter(p => p.wheel).map(p => ({ ...p, hub: rim, hubK: 0.62 }));
+  return [
+    ...wheels,
+    // la cola: cuatro capas que se angostan arriba y en las puntas
+    box(-0.54, 0, 0.36, 0.42, 0.22, 0.28, paint),
+    box(-0.55, 0, 0.41, 0.47, 0.28, 0.46, paint),
+    box(-0.54, 0, 0.38, 0.44, 0.46, 0.53, paint),
+    box(-0.53, 0, 0.32, 0.36, 0.53, 0.58, paint),
+    ...sides(s => [
+      // las rejillas del motor y la franja de la cola
+      ...[0.33, 0.37, 0.41].map(z => box(-0.64, s * 0.475, 0.12, 0.01, z, z + 0.018, ink)),
+      box(-0.55, s * 0.475, 0.36, 0.008, 0.29, 0.31, cream),
+      // las direccionales del escudo
+      box(0.47, s * 0.6, 0.03, 0.08, 0.84, 0.9, amber),
+    ]),
+    // el asiento acolchado y la parrilla con la placa
+    box(-0.45, 0, 0.3, 0.38, 0.58, 0.65, trim),
+    box(-0.45, 0, 0.27, 0.34, 0.65, 0.7, trim),
+    box(-0.8, 0, 0.1, 0.32, 0.58, 0.6, ink),
+    box(-0.96, 0, 0.02, 0.16, 0.44, 0.5, red),
+    box(-0.97, 0, 0.012, 0.24, 0.27, 0.38, cream),
+    box(-0.98, 0, 0.004, 0.18, 0.3, 0.35, ink),
+    // el piso y su alfombra, sobre el cuello que une la cola con el escudo
+    box(0.12, 0, 0.3, 0.3, 0.24, 0.36, paint),
+    box(0.11, 0, 0.27, 0.44, 0.36, 0.44, paint),
+    box(0.13, 0, 0.22, 0.38, 0.44, 0.45, ink),
+    // el escudo de las piernas, inclinado hacia adelante en escalones, y su cajón
+    box(0.42, 0, 0.05, 0.6, 0.36, 0.72, paint),
+    box(0.45, 0, 0.05, 0.56, 0.72, 0.9, paint),
+    box(0.48, 0, 0.05, 0.46, 0.9, 1.0, paint),
+    box(0.55, 0, 0.06, 0.44, 0.6, 0.82, trim),
+    box(0.61, 0, 0.01, 0.07, 0.7, 0.75, amber),
+    // la horquilla y el guardafango, que giran con el manubrio
+    box(0.66, 0, 0.03, 0.1, 0.26, 0.58, ink, true),
+    box(0.72, 0, 0.2, 0.32, 0.52, 0.58, paint, true),
+    box(0.71, 0, 0.14, 0.26, 0.58, 0.62, paint, true),
+    // la dirección: su cabeza, el faro, el manubrio, los puños y los espejos redondos
+    box(0.52, 0, 0.09, 0.3, 0.98, 1.1, paint, true),
+    box(0.61, 0, 0.02, 0.13, 1.01, 1.08, cream, true),
+    box(0.62, 0, 0.006, 0.07, 1.03, 1.06, shine, true),
+    box(0.5, 0, 0.035, 0.86, 1.08, 1.12, ink, true),
+    ...sides(s => [
+      box(0.5, s * 0.86, 0.05, 0.12, 1.07, 1.13, trim, true),
+      box(0.47, s * 0.6, 0.012, 0.025, 1.12, 1.3, ink, true),
+      box(0.47, s * 0.62, 0.025, 0.12, 1.3, 1.38, lilac, true),
+      box(0.475, s * 0.62, 0.006, 0.07, 1.32, 1.36, shine, true),
+    ]),
+  ];
 }
 
 export function detailBody(key, base) {

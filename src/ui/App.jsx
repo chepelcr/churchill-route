@@ -385,6 +385,8 @@ export default function App() {
   // not belong to this run cannot reach the answer at all.
   const holiday = !!villa();
   useEffect(() => {
+    // Durante la portada, en cuanto el catálogo confirme la temporada.
+    if (holiday) sfx.preloadVilla();
     document.body.classList.toggle("villa-season", holiday);
     return () => document.body.classList.remove("villa-season");
   }, [holiday]);

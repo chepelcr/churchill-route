@@ -13,14 +13,13 @@ const panel = (a, r) => (x, h, d = 0) =>
 function pixelMirror(R, p, b, d, low, spring, panelIndex) {
   const columns = 4, rows = 18, top = spring + b;
   const cellW = 2 * b / columns, cellH = (top - low) / rows, gap = 0.012;
-  const palette = [V.mirror, V.mirror, "#dce8ef", "#fdfefe", V.silver];
   const topAt = x => Math.abs(x) <= b ? spring + Math.sqrt(Math.max(0, b * b - x * x)) : spring;
   for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
     const x0 = -b + col * cellW, x1 = x0 + cellW;
     const z0 = low + row * cellH, z1 = z0 + cellH;
     if (z1 > topAt(Math.max(Math.abs(x0), Math.abs(x1)))) continue;
     const pattern = (panelIndex * 7 + row * 5 + col * 11) % 13;
-    const ink = pattern < 2 ? palette[2] : pattern === 4 ? palette[3] : pattern === 8 ? palette[4] : palette[0];
+    const ink = pattern < 2 ? V.mirrorShade : pattern === 4 ? V.mirrorLight : pattern === 8 ? V.silver : V.mirror;
     R.poly([p(x0 + gap, z0 + gap, d), p(x1 - gap, z0 + gap, d),
       p(x1 - gap, z1 - gap, d), p(x0 + gap, z1 - gap, d)], ink);
   }

@@ -191,7 +191,7 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
     return { blend: 1, pose: { ...follow, free: 1 } };
   }
   if (walk.direct && walk.intro) {
-    const progress = smooth(clamp(walk.intro.elapsed / walk.intro.duration, 0, 1));
+    const progress = smooth(Math.max(0, Math.min(1, walk.intro.elapsed / walk.intro.duration)));
     const overhead = {
       eye: [actor.x, actor.y, height + 72],
       aim: [actor.x, actor.y, height],

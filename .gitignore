@@ -1,6 +1,8 @@
 .DS_Store
 node_modules/
 .pnpm-store/
+# Fuentes MIDI y conversiones de escucha local
+/music-samples/
 dist/
 # unminified debug builds (`vite build --minify false --outDir dist-dbg`),
 # used to read a production-only stack trace. Never committed.

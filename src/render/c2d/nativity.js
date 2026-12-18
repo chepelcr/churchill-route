@@ -1,6 +1,6 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
-import { NATIVITY, nativityEntryFront, nativityEntryHeight, nativityHeight } from "../../domain/nativity.js";
+import { NATIVITY, curtainTop, nativityEntryFront, nativityEntryHeight, nativityHeight } from "../../domain/nativity.js";
 import { reliefAt } from "../centroRelief.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import { normalizeAvatar, statureOf } from "../../avatar/index.js";
@@ -174,10 +174,11 @@ function stable(R, item) {
         R.line([...cone, cone[0]], 0.034, GOLD);
       }
     }
-    // Cortina de luces y estrellas del adelanto, delante de la pared trasera.
+    // Cortina de luces y estrellas del adelanto, delante de la pared trasera. Detrás del ángel cada tira termina
+    // debajo de su silueta (`curtainTop`): ninguna le cruza las alas y el borde sigue su contorno.
     for (let j = -11; j <= 11; j++) {
       const x = j * 0.34, low = 5.1 + 0.49 * Math.cos(j * 1.77), y = back + 0.35;
-      R.line([[x,y,eave-0.1],[x,y,low]],0.027,INK.crib);
+      R.line([[x,y,curtainTop(x, eave-0.1)],[x,y,low]],0.027,INK.crib);
       for (let i = 0; i < 3; i++) R.glow([x,y,low+0.38*i],0.064,CREAM);
       if (j % 3 === 0) star(R,x,y,low-0.18,0.192);
     }
@@ -199,7 +200,8 @@ function stable(R, item) {
     for (let i = 1; i < strand.length; i += 2) {
       R.glow(strand[i], strandBulb, item.lights[((i - 1) / 2) % item.lights.length]);
     }
-    star(R, 0, lip + 0.18, ridge - 0.83, 0.93);
+    // la estrella con el centro en la punta del frontón, donde se juntan las dos alas del techo
+    star(R, 0, lip + 0.18, ridge, 0.93);
   });
 }
 

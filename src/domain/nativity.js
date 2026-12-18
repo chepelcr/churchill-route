@@ -18,6 +18,27 @@ const ramps = [
 const entry = { left: -2.7, right: 2.7, back: lower.front, front: 16.26, skew: -0.17, lip: 0.12 };
 const shelter = { postU: 4.5, postV: [-10.6, -6.25], eaves: 7.4, ridge: 9.45 };
 const crib = { role: "nino", u: 0, v: -8, h: 1.65, radius: 1.02, angle: 0 };
+// EL ÁNGEL CUELGA PEGADO A LA PARED DE ATRÁS. Sus alas (`avatars.json → costumes.wings`) nacen en los omóplatos y
+// llegan 0,73 m detrás de la espalda y 1,72 m a cada lado; a esta profundidad la punta queda a 5 cm de las tablas
+// (cara de adelante en `shelter.postV[0] + 0,065`).
+const angel = { role: "angel", u: 0, v: -9.75, h: 2.45, radius: 0, angle: 0, base: upper.height + shelter.eaves - 1.68 };
+// SU SILUETA DE FRENTE, medida sobre el modelo tallado del ángel con su traje (`avatar/costumes.js`, 0,0514 m por
+// celda): la túnica hasta el ruedo (media anchura `hemM`) y, más afuera, el borde de abajo de las plumas, que nace a
+// `wingLowM` sobre los pies a `wingRootM` del eje y sube `wingRiseM` hasta la punta, a `spanM`.
+const angelSilhouette = { hemM: 0.51, wingRootM: 0.1, wingLowM: 0.86, wingRiseM: 0, spanM: 1.75 };
+
+/**
+ * Hasta dónde sube una tira de la cortina de estrellas que cuelga en `u`: las que pasan detrás del ángel terminan
+ * debajo de su silueta (con `clearM` de aire), así ninguna le cruza las alas y el borde de la cortina dibuja su
+ * contorno. `top`: la altura de siempre, la del alero.
+ */
+export function curtainTop(u, top, clearM = 0.12) {
+  const S = angelSilhouette, d = Math.abs(u - angel.u);
+  if (d > S.spanM + clearM) return top;
+  const under = d <= S.hemM ? 0
+    : S.wingLowM + S.wingRiseM * Math.max(0, Math.min(1, (d - S.wingRootM) / (S.spanM - S.wingRootM)));
+  return Math.min(top, angel.base + under - clearM);
+}
 const facingCrib = (figure) => ({ ...figure, angle: Math.atan2(figure.u - crib.u, crib.v - figure.v) });
 const figures = [
   ...[
@@ -33,8 +54,7 @@ const figures = [
     { role: "burro", u: -6.8, v: -8.65, h: 3.3, radius: 1.45 },
     { role: "oveja", u: 4.85, v: -4.1, h: 1.95, radius: 1.07 },
   ].map(facingCrib),
-  // Las alas se extienden hacia atrás. Reservar toda su profundidad delante de la cortina.
-  { role: "angel", u: 0, v: crib.v, h: 2.45, radius: 0, angle: 0, base: upper.height + shelter.eaves - 1.68 },
+  angel,
 ];
 
 function edges(outline) {

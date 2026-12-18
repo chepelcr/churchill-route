@@ -3,18 +3,39 @@ function slide(t,a,b) {
   const k = Math.max(0, Math.min(1, (t-a)/(b-a)));
   return k*k*(3-2*k);
 }
+// EL BUZÓN, en metros de su marco: la ranura es un hueco poco hondo entre 1.266 y 1.524 m, de la cara (v 0.333,
+// con su marco de metal) al fondo negro (v 0.225), forrado de oscuro; debajo está el cuerpo rojo. La tapa cuelga
+// de 1.53 y se abre hacia adentro.
+export const mailSlot = { face: .333, back: .225, floor: 1.266, top: 1.524 };
 export function postcardAt(t) {
   const present = slide(t,.42,1.29), insert = slide(t,1.53,2.23);
-  // El buzón tiene la ranura negra entre 1.26 y 1.53 m. Mantener el sobre
-  // a esa altura y llevarlo hasta el plano de la ranura evita que parezca
-  // deslizarse por debajo de la tapa roja.
-  const v = .83 - .174*present - .78*insert;
-  const h = 1.18 + .06*present - .03*insert;
-  const tilt = .79*(1-present);
-  const withdraw = slide(t,2.07,2.86);
-  return {v,h,tilt, flap:1.42*(slide(t,1.23,1.56)-slide(t,2.24,2.6)),
-    reach:[(1.05-v)*(1-withdraw)+.16*withdraw, h-.16-.23*withdraw, .46],
+  // La mano la empuja hasta dejar el canto en la cara de la ranura; al soltarla sigue de largo, se inclina hacia
+  // adentro y cae: se ve entrar por lo negro y hundirse detrás de la tapa, no desaparecer en la cara. El sobre va
+  // a 1.38, por el medio de lo negro, lejos del rojo de abajo y del canto de la tapa abierta (1.49).
+  const fall = Math.max(0, Math.min(1, (t-2.23)/.6)) ** 2;
+  const v = .83 - .174*present - .296*insert - .27*fall;
+  const h = 1.32 + .06*present - .34*fall;
+  const tilt = .79*(1-present) - 1.15*fall;
+  const withdraw = slide(t,2.07,2.86), held = Math.max(v, .36);
+  return {v,h,tilt, flap:1.42*(slide(t,1.23,1.56)-slide(t,2.72,3.05)),
+    reach:[(1.05-held)*(1-withdraw)+.16*withdraw, h-.16-.23*withdraw+.34*fall, .46],
     received: Math.sin(Math.PI*slide(t,2.46,3.52))};
+}
+/**
+ * Hasta dónde se ve la postal, medido a lo largo de ella desde el canto que da a quien la echa (0) hacia adentro:
+ * lo que ya pasó al fondo negro, o bajó del piso de la ranura detrás de la cara roja, está dentro del buzón.
+ * 0: no se ve nada. `length`: el largo de la postal.
+ */
+export function postcardShown({ v, h, tilt }, length = .31) {
+  const c = Math.cos(tilt), s = Math.sin(tilt), S = mailSlot;
+  const at = (y) => [v - y * c, h + y * s];
+  const inside = (y) => { const [V, Z] = at(y); return V < S.back || (V < S.face && Z < S.floor); };
+  if (inside(0)) return 0;
+  // la parte visible es un tramo desde el canto: se busca dónde empieza lo de adentro
+  let lo = 0, hi = length;
+  if (!inside(hi)) return length;
+  for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (inside(mid)) hi = mid; else lo = mid; }
+  return lo;
 }
 export function handoffAt(t) {
   const offer=slide(t,.27,1.38), take=slide(t,1.47,2.65);

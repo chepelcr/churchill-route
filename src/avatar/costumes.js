@@ -212,31 +212,129 @@ function giftPieces(piece, center, look) {
   }, true);
 }
 
-/** Un palo vertical (el bastón) de `y0` a `y1` en (x, z), con su gancho arriba. */
-function staff(m, x, z, y0, y1, r, color) {
-  const n = 6, P = (a, y, cx = x, cz = z) => [cx + r * Math.cos(a), y, cz + r * Math.sin(a)];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU, b = ((i + 1) / n) * TAU;
-    m.quad(P(a, y0), P(a, y1), P(b, y1), P(b, y0), dim(color, 0.75 + 0.25 * Math.cos(a - 0.6)));
+/**
+ * UN TUBO por una polilínea de puntos `pts` (celdas), de radio `r`, con `n` caras y las dos puntas tapadas. El marco
+ * de cada anillo se transporta de un tramo al siguiente, así el tubo no se tuerce en las curvas.
+ */
+function tube(m, pts, r, color, n = 8) {
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const tangents = pts.map((p, i) => unit(sub(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)])));
+  let side = unit(cross(tangents[0], Math.abs(tangents[0][1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]));
+  const rings = pts.map((p, i) => {
+    const t = tangents[i];
+    side = unit(cross(cross(t, side), t));
+    const up = cross(t, side);
+    return Array.from({ length: n }, (_, k) => {
+      const a = (k / n) * TAU, c = Math.cos(a) * r, s = Math.sin(a) * r;
+      return [p[0] + side[0] * c + up[0] * s, p[1] + side[1] * c + up[1] * s, p[2] + side[2] * c + up[2] * s];
+    });
+  });
+  // una tinta por cara alrededor del tubo: luz de un lado y sombra del otro, como las caras de un vóxel
+  const ink = (k) => dim(color, 0.72 + 0.28 * Math.cos(((k + 0.5) / n) * TAU - 0.6));
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const a = rings[i], b = rings[i + 1];
+    for (let k = 0; k < n; k++) { const j = (k + 1) % n; m.quad(a[k], a[j], b[j], b[k], ink(k)); }
   }
-  // el gancho: un cuarto de vuelta hacia adelante
-  let last = [x, y1, z];
-  for (let k = 1; k <= 4; k++) {
-    const a = (k / 4) * Math.PI, p = [x + Math.sin(a) * r * 4, y1 + Math.sin(a * 0.5) * r * 3.2, z];
-    m.quad([last[0], last[1] - r, last[2] - r], [last[0], last[1] + r, last[2] + r], [p[0], p[1] + r, p[2] + r], [p[0], p[1] - r, p[2] - r], color);
-    last = p;
+  for (const [ring, p, flip] of [[rings[0], pts[0], true], [rings.at(-1), pts.at(-1), false]]) {
+    for (let k = 0; k < n; k++) {
+      const j = (k + 1) % n;
+      if (flip) m.tri(p, ring[j], ring[k], dim(color, 0.8)); else m.tri(p, ring[k], ring[j], dim(color, 0.8));
+    }
   }
 }
 
-/** Un ala de plumas: un abanico desde la espalda hacia atrás, arriba y afuera (`side` +1 derecha, -1 izquierda). */
-function wing(m, base, side, span, lit, shade, back) {
-  const feathers = 7;
-  for (let i = 0; i < feathers; i++) {
-    const k0 = i / feathers, k1 = (i + 1) / feathers;
-    const tip = (k) => [base[0] - span * (0.35 + 0.25 * k), base[1] + span * (0.95 - 0.85 * k), base[2] + side * span * (0.35 + 0.65 * k)];
-    const a = tip(k0), b = tip(k1);
-    m.tri(base, side > 0 ? a : b, side > 0 ? b : a, i % 2 ? lit : shade);
-    m.tri(base, side > 0 ? b : a, side > 0 ? a : b, back);
+/**
+ * EL CAYADO: un palo vertical de `y0` a `y1` en (x, z) que arriba se dobla hacia adelante en un gancho redondo
+ * (`avatars.json → costumes.staff.hookCells`, cuánto da la vuelta `hookDeg`): un solo tubo, sin costuras ni aristas.
+ */
+function staff(m, x, z, y0, y1, r, color) {
+  const R = K.staff.hookCells, turn = (K.staff.hookDeg * Math.PI) / 180, arc = 12;
+  const pts = [[x, y0, z], [x, y1 - R * 0.5, z], [x, y1, z]];
+  for (let i = 1; i <= arc; i++) {
+    const a = (i / arc) * turn;
+    pts.push([x + R - R * Math.cos(a), y1 + R * Math.sin(a), z]);
+  }
+  tube(m, pts, r, color);
+}
+
+/**
+ * UNA CAJA ORIENTADA, como un vóxel: centro `c`, ejes `e` = [largo, ancho, grueso] (unitarios y de mano derecha) y
+ * medias medidas `h`. Las caras se sombrean igual que `box`: lo de arriba claro, lo de abajo oscuro.
+ */
+function obox(m, c, e, h, color) {
+  const v = (i, j, k) => [0, 1, 2].map((a) => c[a] + e[0][a] * i * h[0] + e[1][a] * j * h[1] + e[2][a] * k * h[2]);
+  const faces = [
+    [v(1, -1, -1), v(1, 1, -1), v(1, 1, 1), v(1, -1, 1)], [v(-1, -1, 1), v(-1, 1, 1), v(-1, 1, -1), v(-1, -1, -1)],
+    [v(-1, 1, -1), v(-1, 1, 1), v(1, 1, 1), v(1, 1, -1)], [v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1), v(-1, -1, 1)],
+    [v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1)], [v(-1, -1, -1), v(-1, 1, -1), v(1, 1, -1), v(1, -1, -1)],
+  ];
+  for (const [a, b, cc, d] of faces) {
+    // la normal de la cara (la misma que arma `m.tri`): arriba clara, abajo oscura, adelante un poco más clara
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [cc[0] - a[0], cc[1] - a[1], cc[2] - a[2]];
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    const l = Math.hypot(n[0], n[1], n[2]) || 1;
+    m.quad(a, b, cc, d, dim(color, 0.79 + 0.21 * (n[1] / l) + 0.06 * (n[0] / l)));
+  }
+}
+
+/**
+ * UN ALA DE PLUMAS, tallada como el resto de la gente de Tsuru: vóxeles alargados, no un abanico de triángulos.
+ * Nace en el omóplato (`root`) y se abre hacia afuera y un poco hacia atrás (`sweepDeg`); por arriba corre el hueso
+ * del ala, que sube hasta la muñeca y baja a la punta (`edgeCells`, pares [afuera, alto]). De él cuelgan dos capas:
+ * adelante las cobertoras, cortas y claras, y detrás las plumas de vuelo, que se alargan hacia la punta y se abren
+ * en abanico (`fanDeg`). Cada pluma es una caja con una punta más angosta, así el borde de abajo sale dentado.
+ * `side`: +1 la derecha (+Z), -1 la izquierda.
+ */
+function wing(m, root, side, lit, shade, back) {
+  const W = K.wings, sweep = (W.sweepDeg * Math.PI) / 180;
+  const out = [-Math.sin(sweep), 0, side * Math.cos(sweep)], up = [0, 1, 0];
+  const fwd = [Math.cos(sweep), 0, side * Math.sin(sweep)];
+  const at = (a, b, f = 0) => [0, 1, 2].map((k) => root[k] + out[k] * a + up[k] * b + fwd[k] * f);
+  const edge = (a) => {
+    const E = W.edgeCells;
+    for (let i = 1; i < E.length; i++) {
+      if (a <= E[i][0]) { const t = (a - E[i - 1][0]) / (E[i][0] - E[i - 1][0]); return E[i - 1][1] + (E[i][1] - E[i - 1][1]) * t; }
+    }
+    return E.at(-1)[1];
+  };
+  const span = W.edgeCells.at(-1)[0];
+  // los ejes de una pluma que cuelga del hueso inclinada `tilt` hacia afuera: largo, ancho y grueso, de mano derecha
+  const axes = (tilt) => {
+    const down = [0, 1, 2].map((k) => -up[k] * Math.cos(tilt) + out[k] * Math.sin(tilt));
+    const across = [0, 1, 2].map((k) => out[k] * Math.cos(tilt) + up[k] * Math.sin(tilt));
+    const normal = [down[1] * across[2] - down[2] * across[1], down[2] * across[0] - down[0] * across[2], down[0] * across[1] - down[1] * across[0]];
+    return [down, across, normal];
+  };
+  const feather = (a, length, width, thick, f, tilt, ink) => {
+    const e = axes(tilt), top = at(a, edge(a) + 0.4, f), body = length * 0.72;
+    const c1 = [0, 1, 2].map((k) => top[k] + e[0][k] * body / 2);
+    obox(m, c1, e, [body / 2, width / 2, thick / 2], ink);
+    const c2 = [0, 1, 2].map((k) => top[k] + e[0][k] * (body + (length - body) / 2));
+    obox(m, c2, e, [(length - body) / 2, width * 0.33, thick * 0.45], dim(ink, 0.94));
+  };
+  const count = W.flightCount;
+  for (let i = 0; i < count; i++) {
+    const k = i / (count - 1), a = 0.8 + k * (span - 1.6);
+    const length = W.flightCells[0] + (W.flightCells[1] - W.flightCells[0]) * Math.sin(Math.min(1, k * 1.25) * Math.PI / 2) * (k > 0.85 ? 1 - (k - 0.85) * 1.6 : 1);
+    feather(a, length, W.featherCells, W.thickCells, -W.thickCells * 0.6, (W.fanDeg * Math.PI) / 180 * k * k, i % 2 ? shade : lit);
+  }
+  for (let i = 0; i < count - 2; i++) {
+    const k = i / (count - 3), a = 0.6 + k * (span - 3.2);
+    feather(a, W.covertCells[0] + (W.covertCells[1] - W.covertCells[0]) * k, W.featherCells * 1.05, W.thickCells,
+      W.thickCells * 0.45, (W.fanDeg * Math.PI) / 180 * 0.6 * k * k, i % 2 ? lit : back);
+  }
+  // el hueso del ala: una fila de vóxeles por el borde de arriba, del omóplato a la punta
+  const steps = Math.ceil(span / 1.6);
+  for (let i = 0; i < steps; i++) {
+    const a0 = (i / steps) * span, a1 = ((i + 1) / steps) * span;
+    const p0 = at(a0, edge(a0)), p1 = at(a1, edge(a1));
+    const d = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], len = Math.hypot(...d);
+    const e0 = d.map((v) => v / len), e2 = fwd;
+    const e1 = [e2[1] * e0[2] - e2[2] * e0[1], e2[2] * e0[0] - e2[0] * e0[2], e2[0] * e0[1] - e2[1] * e0[0]];
+    const thick = W.boneCells * (1 - 0.45 * (i / steps));
+    obox(m, p0.map((v, k) => (v + p1[k]) / 2), [e0, e1, e2], [len / 2 + 0.15, thick / 2, W.thickCells * 0.9], back);
   }
 }
 
@@ -299,7 +397,7 @@ export function costumePieces(carved, look, inks) {
   if (look.halo) {
     // las alas del ángel, desde los omóplatos
     const base = [-K.wings.backCells, neck - K.wings.downCells, 0];
-    piece("spine", (m) => { for (const s of [1, -1]) wing(m, [base[0], base[1], s * 2], s, K.wings.spanCells, rgb(inks.wingLit), rgb(inks.wingShade), rgb(inks.wingBack)); });
+    piece("spine", (m) => { for (const s of [1, -1]) wing(m, [base[0], base[1], s * K.wings.rootCells], s, rgb(inks.wingLit), rgb(inks.wingShade), rgb(inks.wingBack)); });
   }
   return out;
 }

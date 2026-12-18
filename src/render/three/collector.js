@@ -269,6 +269,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const sink = {
     decal,
     illuminateCrib,
+    // la coronilla de una persona sin alto propio (el caminante): lo que mide con la cámara de ahora
+    personTopM: () => ACTORS.person3d.topM * statureK(sink.vehicleReal),
     holidayRide(item, phase, slot, open, wheelchair) {
       const key = item.season + ":" + item.id;
       let ride = rides.get(key);

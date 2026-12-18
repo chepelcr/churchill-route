@@ -840,7 +840,9 @@
       ],
       "radiusCells": 0.7,
       "aboveCells": 5,
-      "gripDownCells": 6
+      "gripDownCells": 6,
+      "hookCells": 1.9,
+      "hookDeg": 205
     },
     "gift": {
       "atCells": [
@@ -859,9 +861,19 @@
       "halfSpreadCells": 2
     },
     "wings": {
-      "backCells": 4.5,
-      "downCells": 3,
-      "spanCells": 22
+      "_note": "LAS ALAS DEL ÁNGEL en celdas, desde el omóplato: `backCells` detrás del eje, `downCells` bajo el cuello y `rootCells` a cada lado. Se abren hacia afuera y `sweepDeg` hacia atrás; `edgeCells` es el hueso de arriba ([afuera, alto]: sube a la muñeca y baja a la punta). Cuelgan `flightCount` plumas de vuelo, de `flightCells[0]` junto al cuerpo a `flightCells[1]` hacia la punta, abiertas en abanico hasta `fanDeg`, y delante las cobertoras (`covertCells`). Cada pluma mide `featherCells` de ancho y `thickCells` de grueso; el hueso, `boneCells`. Si cambian, la silueta de la cortina del pesebre (`domain/nativity.js → angelSilhouette`) se vuelve a medir.",
+      "backCells": 4.2,
+      "downCells": 2,
+      "rootCells": 2,
+      "sweepDeg": 16,
+      "edgeCells": [[0, 0], [6, 5.5], [12, 10], [18, 10.5], [23, 7.5], [25.5, 4]],
+      "flightCount": 11,
+      "flightCells": [6, 15],
+      "fanDeg": 38,
+      "covertCells": [3.2, 6],
+      "featherCells": 2.7,
+      "thickCells": 0.9,
+      "boneCells": 1.8
     }
   },
   "nativity": {

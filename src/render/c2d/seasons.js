@@ -49,7 +49,8 @@ function starOutline(radius, at, points = 5) {
 
 function christmasTree(R, item) {
   const h = item.heightM, r = item.widthM / 2;
-  const base = h * 0.075, tip = h * 0.89;
+  // el follaje termina en `tip`; encima va la pirámide dorada y sobre su punta la estrella, cuyo tope es el alto
+  const base = h * 0.075, tip = h * 0.84;
   const radius = (z) => r * Math.max(0.075, 1 - (z - base) / (tip - base));
   R.at(0, () => {
     R.poly(rings(20, (t) => polar(r * 0.69, t * TAU, 0.14)), M.treeSkirt, item.trim, 0.14);
@@ -74,6 +75,26 @@ function christmasTree(R, item) {
     R.at(z, () => band(R, rim, upper, item.foliage));
     lower = upper;
   }
+  // LA PUNTA DEL ÁRBOL, como un adorno de verdad: el follaje cierra en una punta (antes quedaba cortado en un disco) y
+  // esa punta entra en un casquillo dorado, un tubo un poco más ancho abajo, con un collar arriba; la estrella se
+  // apoya en él por el ángulo de abajo, entre sus dos puntas bajas: casquillo y estrella, uno encima del otro.
+  const topperRadius = h * 0.072, topperZ = h - topperRadius, apex = topperZ - topperRadius * 0.47;
+  const rim = lower;
+  R.at(tip, () => band(R, rim, rings(24, () => [0, 0, tip + 0.4]), item.foliage));
+  R.at(tip + 0.5, () => {
+    const foot = tip + 0.2, sides = 16, ring = (r, z) => rings(sides, (t) => polar(r, t * TAU, z));
+    const low = ring(0.15, foot), high = ring(0.1, apex - 0.06);
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      R.poly([low[i], low[j], high[j], high[i]], i % 2 ? M.starShade : M.star);
+    }
+    const collarLow = ring(0.135, apex - 0.08), collarHigh = ring(0.135, apex + 0.02);
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      R.poly([collarLow[i], collarLow[j], collarHigh[j], collarHigh[i]], M.starShade);
+    }
+    R.poly(collarHigh, M.star);
+  });
   R.at(h, () => {
     // Las espirales intercaladas dejan focos desde la copa hasta el pie.
     bulbs(R, item, (t, i) => {
@@ -93,16 +114,55 @@ function christmasTree(R, item) {
     }
     const show = lighting();
     const pulse = show && lightBand(show.time, item.waveStart, 1);
-    const topInk = pulse ? show.color : M.star;
-    const topperRadius = h * 0.072, topperZ = h - topperRadius;
-    for (const a of [0, Math.PI / 2]) {
-      const wire = starOutline(topperRadius, (u, v) => [u * Math.cos(a), u * Math.sin(a), topperZ + v]);
-      R.glowLine(wire, 0.17 + 0.095 * (pulse || 0), topInk);
-      for (let i = 0; i < 10; i += 2) R.glowLine([wire[i], [0, 0, topperZ], wire[(i + 4) % 10]], 0.11, topInk);
-    }
-    R.glowLine(starOutline(topperRadius * 0.8, (u, v) => [u, v, topperZ]), 0.13, topInk);
-    if (pulse) R.glow([0, 0, topperZ], pulse * topperRadius * 0.23, show.color);
+    topper(R, topperRadius, topperZ, pulse ? show.color : null, pulse || 0);
   });
+}
+
+// Una tinta más oscura del mismo tono (la cara en sombra de una tinta que no está en el registro: la del encendido).
+const shadeOf = (hex, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k)
+  .toString(16).padStart(2, "0")).join("");
+
+/**
+ * LA ESTRELLA DE LA PUNTA: dos estrellas de alambre iluminado cruzadas y una tercera acostada en medio. Cada alambre
+ * es una banda con su grueso y, pegado a su borde de afuera y al de adentro, un filete oscuro de 2 cm (`starEdge`):
+ * se calcula del mismo contorno, así sigue cada punta y cada ángulo sin despegarse. Cada estrella va un poco más
+ * tenue que la anterior (`tones`), así se lee cuál va delante. `pulse`: cuánto la alcanza la ola del encendido.
+ */
+function topper(R, radius, z, color, pulse) {
+  const ink = color || M.star, tones = [0.92, 0.8, 0.7];
+  const half = (0.17 + 0.095 * pulse) / 2, edge = 0.02, thick = 0.035;
+  // el contorno corrido `d` hacia afuera (negativo: hacia adentro). En una estrella regular la bisectriz de cada
+  // vértice es radial: la punta (36°) se corre 3,24·d y el ángulo de adentro 1,24·d, y eso es el corrimiento exacto
+  const outline = (scale, d, at, depth) => rings(10, (_, i) => {
+    const a = i * Math.PI / 5, r0 = radius * scale * (i % 2 ? 0.47 : 1) + d * (i % 2 ? 1.24 : 3.24);
+    return at(Math.sin(a) * r0, Math.cos(a) * r0, depth);
+  });
+  const ribbon = (A, B, tint, glow) => {
+    for (let i = 0; i < 10; i++) {
+      const j = (i + 1) % 10;
+      (glow ? R.glowPoly || R.poly : R.poly)([A[i], A[j], B[j], B[i]], tint);
+    }
+  };
+  const star = (at, scale, tone, edged) => {
+    const lit = shadeOf(ink, tone), o = half + (edged ? edge : 0);
+    for (const depth of [-thick, thick]) {
+      ribbon(outline(scale, -half, at, depth), outline(scale, half, at, depth), lit, true);
+      if (!edged) continue;
+      ribbon(outline(scale, half, at, depth), outline(scale, o, at, depth), M.starEdge);
+      ribbon(outline(scale, -o, at, depth), outline(scale, -half, at, depth), M.starEdge);
+    }
+    // los cantos de la banda brillan como el alambre: oscuros, de lado se veían como un filete ancho
+    for (const d of [o, -o]) ribbon(outline(scale, d, at, -thick), outline(scale, d, at, thick), lit, true);
+    return { path: outline(scale, 0, at, 0), lit };
+  };
+  for (const [k, a] of [[0, 0], [1, Math.PI / 2]]) {
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const { path, lit } = star((u, v, d) => [u * ca - d * sa, u * sa + d * ca, z + v], 1, tones[k], true);
+    for (let i = 0; i < 10; i += 2) R.glowLine([path[i], [0, 0, z], path[(i + 4) % 10]], 0.11, shadeOf(lit, 0.88));
+  }
+  // la acostada se ve casi siempre de canto: sin filete, que la cruzaría como una raya
+  star((u, v, d) => [u, v, z + d], 0.8, tones[2], false);
+  if (pulse) R.glow([0, 0, z], pulse * radius * 0.23, ink);
 }
 
 function arch(R, item) {
@@ -193,8 +253,10 @@ function tunnel(R, item) {
       const trim = rings(13, (_, i) => point(0.35 + i * 0.025, y));
       R.line(trim, 0.3, item.foliage[0]);
       trim.forEach((p, i) => R.glow(p, 0.15, i % 3 ? item.lights[0] : M.bow));
+      // El lazo va por fuera de la guirnalda (0,15 m de radio y sus focos encima): a 0,14 m del eje quedaba
+      // enterrado en el follaje. Se ata al frente, un poco bajo la cima, mirando hacia quien llega.
       const outward = Math.sign(y);
-      forwardBow(R, 0, y + outward * 0.14, h - 0.08, 0.72);
+      forwardBow(R, 0, y + outward * 0.42, h - 0.1, 0.72);
     }
   });
 }

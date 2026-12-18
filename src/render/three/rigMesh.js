@@ -90,22 +90,104 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     }
   }
 
-  // un trazo con grosor: un prisma cuadrado por tramo (un punto en cada unión tapa la junta)
-  function line(pts, wM, ink, target) {
-    const r = Math.max(0.025, (wM || 0.05) / 2);
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const p = pts[i], q = pts[i + 1];
-      const h = [(q[0] - p[0]) / 2, (q[1] - p[1]) / 2, (q[2] - p[2]) / 2];
-      const L = Math.hypot(h[0], h[1], h[2]);
-      if (L < 1e-4) continue;
-      const t = norm(h);
-      let side = cross(t, [0, 0, 1]);
-      if (Math.hypot(side[0], side[1], side[2]) < 1e-3) side = [1, 0, 0];
-      side = norm(side);
-      const up = norm(cross(side, t));
-      obox([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], h,
-        side.map((v) => v * r), up.map((v) => v * r), ink, target);
+  // UN TRAZO CON GROSOR ES UN TUBO CONTINUO: `sides` caras alrededor de la polilínea, sin costuras. En cada vértice el
+  // anillo se apoya en el plano bisector de los dos tramos (un inglete), así una guirnalda, un aro o el canto de un
+  // tambor dibujados como polilínea salen redondos y enteros; antes cada tramo era una caja suelta y en cada curva
+  // quedaban muescas, como rectángulos cortados. El marco del anillo se transporta de un tramo al siguiente (no se
+  // tuerce), una vuelta más cerrada que `SHARP_COS` corta el tubo en dos (su inglete sería una púa) y una polilínea
+  // que vuelve a su primer punto se cierra sin tapas. El marco local se espeja al pasar al mundo (`W`), así que los
+  // anillos se recorren al revés que en un marco de mano derecha, igual que las caras de `obox`.
+  const SHARP_COS = -0.2;
+  const sub3 = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+  const dot3 = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  function transport(a, b, t0, t1) {
+    const k = cross(t0, t1), sn = Math.hypot(k[0], k[1], k[2]);
+    if (sn < 1e-9) return [a, b];
+    const ax = [k[0] / sn, k[1] / sn, k[2] / sn], cs = dot3(t0, t1);
+    const rot = (v) => {
+      const kv = cross(ax, v), d = dot3(ax, v) * (1 - cs);
+      return [v[0] * cs + kv[0] * sn + ax[0] * d, v[1] * cs + kv[1] * sn + ax[1] * d, v[2] * cs + kv[2] * sn + ax[2] * d];
+    };
+    return [norm(rot(a)), norm(rot(b))];
+  }
+  function tubeRun(P, closed, r, ink, target) {
+    const n = P.length, sides = r < 0.06 ? 6 : 8, turn0 = Math.PI / sides;
+    const D = Array.from({ length: closed ? n : n - 1 }, (_, i) => norm(sub3(P[(i + 1) % n], P[i])));
+    // el anillo en `p` del tubo que va por `t` (con su marco a, b), cortado por el plano de normal `m`
+    const ring = (p, t, a, b, m) => {
+      const k = dot3(t, m);
+      return Array.from({ length: sides }, (_, j) => {
+        const th = turn0 + (j / sides) * TAU, c = Math.cos(th) * r, sn = Math.sin(th) * r;
+        const q = [p[0] + a[0] * c + b[0] * sn, p[1] + a[1] * c + b[1] * sn, p[2] + a[2] * c + b[2] * sn];
+        const off = dot3(sub3(q, p), m) / k;
+        return [q[0] - t[0] * off, q[1] - t[1] * off, q[2] - t[2] * off];
+      });
+    };
+    let t = closed ? D[n - 1] : D[0];
+    let a = cross(t, [0, 0, 1]);
+    if (Math.hypot(a[0], a[1], a[2]) < 1e-3) a = cross(t, [1, 0, 0]);
+    a = norm(a);
+    let b = cross(t, a);
+    const rings = [];
+    const first = closed ? 0 : 1, last = closed ? n : n - 1;
+    if (!closed) rings.push(ring(P[0], t, a, b, t));
+    for (let i = first; i < last; i++) {
+      const t1 = D[i % D.length], m = norm([t[0] + t1[0], t[1] + t1[1], t[2] + t1[2]]);
+      rings.push(ring(P[i % n], t, a, b, m));
+      [a, b] = transport(a, b, t, t1);
+      t = t1;
     }
+    if (closed) {
+      // la vuelta cierra en el primer punto, con el marco que trajo el recorrido
+      const t1 = D[0], m = norm([t[0] + t1[0], t[1] + t1[1], t[2] + t1[2]]);
+      rings.push(ring(P[0], t, a, b, m));
+    } else rings.push(ring(P[n - 1], t, a, b, t));
+    for (let i = 0; i + 1 < rings.length; i++) {
+      const A = rings[i], B = rings[i + 1];
+      for (let j = 0; j < sides; j++) {
+        const k = (j + 1) % sides;
+        quad(A[j], B[j], B[k], A[k], ink, target);
+      }
+    }
+    if (!closed && r > 0.035) {
+      // las tapas: un abanico desde el primer vértice del anillo (un hilo delgado no las necesita: no se ven)
+      const A = rings[0], B = rings[rings.length - 1];
+      for (let j = 1; j + 1 < sides; j++) {
+        tri(A[0], A[j + 1], A[j], ink, target);
+        tri(B[0], B[j], B[j + 1], ink, target);
+      }
+    }
+  }
+  function line(pts, wM, ink, target = faces) {
+    const r = Math.max(0.025, (wM || 0.05) / 2);
+    const P = [];
+    for (const p of pts) {
+      const q = P[P.length - 1];
+      if (!q || Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 1e-4) P.push(p);
+    }
+    if (P.length < 2) return;
+    let closed = P.length > 3 && Math.hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1], P[0][2] - P.at(-1)[2]) < 1e-4;
+    if (closed) P.pop();
+    // una esquina cerrada parte el tubo: cada tramo entre esquinas es un tubo propio
+    const sharp = (i) => {
+      const n = P.length, d0 = norm(sub3(P[i], P[(i - 1 + n) % n])), d1 = norm(sub3(P[(i + 1) % n], P[i]));
+      return dot3(d0, d1) < SHARP_COS;
+    };
+    if (closed) {
+      const k = P.findIndex((_, i) => sharp(i));
+      if (k < 0) { tubeRun(P, true, r, ink, target); return; }
+      const open = [...P.slice(k), ...P.slice(0, k + 1)];
+      P.length = 0;
+      P.push(...open);
+      closed = false;
+    }
+    let from = 0;
+    for (let i = 1; i < P.length - 1; i++) {
+      if (!sharp(i)) continue;
+      tubeRun(P.slice(from, i + 1), false, r, ink, target);
+      from = i;
+    }
+    tubeRun(P.slice(from), false, r, ink, target);
   }
 
   // un punto: un octaedro de radio `rM`

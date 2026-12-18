@@ -1,4 +1,4 @@
-import { postcardAt, handoffAt } from "../../domain/villaDelivery.js";
+import { mailSlot, postcardAt, postcardShown, handoffAt } from "../../domain/villaDelivery.js";
 import { band, dressForVilla, handItems } from "../../avatar/holiday.js";
 import { lookFor } from "../../avatar/people.js";
 import { DEFAULT_AVATAR } from "../../avatar/index.js";
@@ -169,8 +169,19 @@ export function mailbox(R, item) {
   R.at(1.6, () => {
     R.box(0, 0, 0, 0.18, 1, 0.81, pine);
     R.box(0, 0, 0.18, 1.26, 0.88, 0.65, red);
-    R.box(0, -0.125, 1.26, 1.53, 0.88, 0.4, V.slot);
-    for (const side of [-1, 1]) R.box(0.391 * side, 0, 1.26, 1.54, 0.1, 0.65, red);
+    // La ranura: un hueco poco hondo, forrado de oscuro (piso, techo y costados), con un marco de metal delgado en
+    // la cara. Con el piso rojo y hondo se veía un borde ancho, y la carta parecía hundirse en él.
+    const { back: slotBack, floor, top: lintel } = mailSlot, lining = 0.325 - slotBack, mid = (0.325 + slotBack) / 2;
+    R.box(0, (slotBack - 0.325) / 2, 1.26, 1.53, 0.88, slotBack + 0.325, V.slot);
+    R.box(0, mid, 1.26, floor, 0.682, lining, V.slot);
+    R.box(0, mid, lintel, 1.53, 0.682, lining, V.slot);
+    for (const side of [-1, 1]) {
+      R.box(0.391 * side, 0, 1.26, 1.54, 0.1, 0.65, red);
+      R.box(0.338 * side, mid, 1.26, 1.53, 0.006, lining, V.slot);
+      R.box(0.356 * side, 0.333, 1.238, 1.552, 0.032, 0.024, V.brass);
+    }
+    R.box(0, 0.333, 1.238, 1.266, 0.744, 0.024, V.brass);
+    R.box(0, 0.333, 1.524, 1.552, 0.744, 0.024, V.brass);
     R.box(0, 0, 1.53, 1.68, 0.93, 0.7, red);
     R.box(0, 0, 1.68, 1.76, 1, 0.78, gold);
     R.box(0, 0, 1.76, 1.91, 1.05, 0.8, pine);
@@ -179,13 +190,13 @@ export function mailbox(R, item) {
     if (card.received > 0) R.glow([0, .37, .86], .26*card.received, cream);
     const z = 1.53 - 0.24 * Math.cos(tilt), v = 0.332 - 0.24 * Math.sin(tilt);
     R.poly([[-0.34, 0.332, 1.53], [0.34, 0.332, 1.53], [0.34, v, z], [-0.34, v, z]], gold);
-    if (t > .4 && card.v > .333) drawPostcard(R, card, seal);
+    if (t > .4 && postcardShown(card) > 0) drawPostcard(R, card, seal);
   });
 }
 
-// La orilla del papel y las tintas desaparecen juntas al cruzar la ranura.
-function drawPostcard(R, {v,h,tilt}, seal) {
-  const c = Math.cos(tilt), s = Math.sin(tilt), limit = (v-.333)/c;
+// La orilla del papel y las tintas se esconden juntas al entrar al buzón (`postcardShown`).
+function drawPostcard(R, card, seal) {
+  const {v,h,tilt} = card, c = Math.cos(tilt), s = Math.sin(tilt), limit = postcardShown(card);
   const p = (x,y,d=0) => [x, v-y*c+d*s, h+y*s+d*c];
   const rect = (x,y,w,b,color,d) => {
     if (y >= limit) return;
@@ -200,30 +211,65 @@ function drawPostcard(R, {v,h,tilt}, seal) {
   rect(.131,.178,.093,.11,seal,.004);
   rect(.168,.192,.018,.082,cream,.006);
   rect(.145,.224,.065,.018,cream,.006);
+  // Las líneas de la dirección son tinta sobre el papel: tiras planas, no trazos con grosor (en 3D un trazo tiene
+  // al menos 5 cm y las tres salían como un ladrillo rojo encima de la postal).
   for (const y of [.054,.098,.142]) {
     if (limit < y+.007) continue;
-    R.line(Array.from({length:12},(_,i)=>p(.017+.018*i,y+.005*Math.sin(i*1.4),.005)),.01,red);
+    const at = i => [.017+.018*i, y+.005*Math.sin(i*1.4)];
+    for (let i = 0; i < 11; i++) {
+      const [x0,y0] = at(i), [x1,y1] = at(i+1);
+      R.poly([p(x0,y0-.005,.005),p(x1,y1-.005,.005),p(x1,y1+.005,.005),p(x0,y0+.005,.005)], red);
+    }
   }
 }
 
 const profile = dressForVilla(DEFAULT_AVATAR, band, true);
-function playDrum(R, beat) {
+// EL TAMBOR Y SU CORREA se miden para una persona de `DRUM_BODY_M` de coronilla, con el torso del uniforme de la
+// banda (`avatar/holiday.js`): el pecho a 0,24 m adelante del eje, la espalda a 0,18 atrás y los hombros a 1,435 m.
+// Quien lo toca más alto o más bajo lo lleva a su escala (`scaled`), así la correa sigue su cuerpo y no lo atraviesa.
+const DRUM_BODY_M = 2.45;
+const torso = { front: 0.239, back: -0.179, shoulder: 1.435 };
+function scaled(R, k, lift = 0) {
+  const up = ([x, y, h]) => [x * k, y * k, h * k + lift];
+  return { ...R,
+    line: (p, w, ink) => R.line(p.map(up), w * k, ink),
+    poly: (p, ink) => R.poly(p.map(up), ink),
+    dot: (p, r, ink) => R.dot(up(p), r * k, ink),
+    box: (u, v, z0, z1, w, d, ink, a) => R.box(u * k, v * k, z0 * k + lift, z1 * k + lift, w * k, d * k, ink, a) };
+}
+function playDrum(R, beat, k = 1) {
   const reach = {}, sticks = [];
   for (const side of [-1, 1]) {
     const phase = (beat + (side > 0 ? 0 : 1)) * Math.PI;
     const raise = Math.pow(Math.abs(Math.sin(phase / 2)), 0.82);
     const hand = [0.32, side * 0.32, 1.37 + 0.18 * raise];
-    reach[side > 0 ? "R" : "L"] = [hand[0], hand[2], hand[1]];
+    reach[side > 0 ? "R" : "L"] = [hand[0] * k, hand[2] * k, hand[1] * k];
     sticks.push([hand, [0.65 - 0.15 * raise, side * 0.105, 1.29 + 0.55 * raise]]);
   }
   R.at(1.35, () => {
-    for (const side of [-1, 1]) R.line([[0, side * 0.22, 1.66], [0.38, side * 0.23, 1.16]], 0.065, gold);
-    const ring = h => R.circle([0.59, 0, h], [1, 0, 0], [0, 1, 0], 0.32, 16);
-    const low = ring(0.9), high = ring(1.27);
-    for (let i = 0; i < 16; i++) {
-      const j = (i + 1) % 16;
-      R.poly([low[i], low[j], high[j], high[i]], i % 2 ? red : V.drum);
-      R.line([i % 2 ? low[i] : high[i], i % 2 ? high[j] : low[j]], 0.019, cream);
+    // LA CORREA es una tira plana que sigue el cuerpo en escuadra: sube por la espalda, pasa por encima del hombro
+    // (bajo el ala de la cabeza), baja por el pecho y entra al aro de atrás del tambor. Antes iba recta del cuello
+    // al aro y atravesaba los hombros.
+    const t = 0.03, w = 0.07, attach = 1.24, rim = 0.59 - Math.sqrt(0.32 ** 2 - 0.21 ** 2);
+    for (const side of [-1, 1]) {
+      const y = side * 0.21, { front, back, shoulder } = torso;
+      R.box(back - t / 2, y, 1.1, shoulder + t, t, w, gold);
+      R.box((front + back) / 2, y, shoulder, shoulder + t, front - back + 2 * t, w, gold);
+      R.box(front + t / 2, y, attach - t / 2, shoulder + t, t, w, gold);
+      R.box((front + rim) / 2, y, attach - t / 2, attach + t / 2, rim - front, w, gold);
+    }
+    // El casco redondo: 48 caras, de a tres por paño (dieciséis paños rojos y blancos), y la cuerda en zigzag
+    // tensada por fuera, de borde a borde de cada paño.
+    const sides = 48, panels = 16, per = sides / panels;
+    const ring = (h, r = 0.32) => R.circle([0.59, 0, h], [1, 0, 0], [0, 1, 0], r, sides);
+    const low = ring(0.9), high = ring(1.27), cordLow = ring(0.93, 0.335), cordHigh = ring(1.24, 0.335);
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      R.poly([low[i], low[j], high[j], high[i]], Math.floor(i / per) % 2 ? red : V.drum);
+    }
+    for (let i = 0; i < panels; i++) {
+      const a = i * per, b = ((i + 1) * per) % sides;
+      R.line([i % 2 ? cordLow[a] : cordHigh[a], i % 2 ? cordHigh[b] : cordLow[b]], 0.019, cream);
     }
     R.poly(high, cream);
     for (const r of [low, high]) R.line([...r, r[0]], 0.046, gold);
@@ -242,11 +288,13 @@ export function walkEquipment(walk) {
   const { x, y, ang } = walk.actor;
   const R = makeRig(ctx, x, y, ang, PX_PER_M, state.cam, "cam", MATERIALS.seasons.shade, 2.8);
   const z = walk.footHeightM || 0;
-  const up = ([x, y, h]) => [x, y, h + z];
-  const rig = { ...R, line: (p, ...args) => R.line(p.map(up), ...args),
-    poly: (p, color) => R.poly(p.map(up), color), dot: (p, ...args) => R.dot(up(p), ...args) };
+  const rig = scaled(R, 1, z);
   let reach;
-  if (gear.drum) reach = playDrum(rig, parade.path.length ? parade.beat : (state.villaClock || performance.now() / 1000) * 2);
+  if (gear.drum) {
+    // el tambor a la escala de quien camina: su coronilla cambia con la cámara (`sink.personTopM`)
+    const k = (sink3d()?.personTopM?.() ?? DRUM_BODY_M) / DRUM_BODY_M;
+    reach = playDrum(scaled(R, k, z), parade.path.length ? parade.beat : (state.villaClock || performance.now() / 1000) * 2, k);
+  }
   else if (gear.cane) {
     const { phase, speed } = walk.gaitState;
     const running = speed > 2.9, k = Math.min(1, speed);
@@ -276,8 +324,9 @@ export function drawDrummer(view) {
   if (!parade.path.length || x < view.x0 - 35 || x > view.x1 + 35 || y < view.y0 - 35 || y > view.y1 + 35) return;
   queueOverLike({ x, y, paint() {
     const R = makeRig(ctx, x, y, angle, PX_PER_M, state.cam, "cam", MATERIALS.seasons.shade, 2.6);
-    const reach = playDrum(R, beat);
-    const person = { x, y, facing: angle, heightM: 2.35, reach };
+    const heightM = 2.35, k = heightM / DRUM_BODY_M;
+    const reach = playDrum(scaled(R, k), beat, k);
+    const person = { x, y, facing: angle, heightM, reach };
     const sink = sink3d();
     if (sink) sink.avatar?.(parade, profile, person);
     else paintAvatarSprite(ctx, profile, { ...person, floorZ: 0, ppm: PX_PER_M, moving: true, ph: state.villaClock * 6,

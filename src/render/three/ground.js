@@ -182,21 +182,30 @@ function kerbWalls(mask, i, j, hilly) {
 
 // La textura sólo marca los límites. Las juntas conservan su grosor de cerca
 // sin cargar una imagen más grande para cada trozo que atraviesa el caminante.
+// LA MÁSCARA SE QUEDA ADENTRO DEL CORDÓN: a 512 x 768 para todo el parque (casi 20 cm por texel) y filtrada, las
+// juntas se pasaban sobre el cordón blanco de las islas. Ahora va a un texel de `PAVER_MASK_M` y se come `PAVER_KEEP_M`
+// del borde de cada piso, así el mosaico termina antes del cordón.
+const PAVER_MASK_M = 0.08, PAVER_KEEP_M = 0.14;
 function paverMask(park) {
   const mask = document.createElement("canvas");
-  mask.width = 512;
-  mask.height = 768;
+  const wM = (park.x1 - park.x0) / ppm, hM = (park.y1 - park.y0) / ppm;
+  mask.width = Math.min(2048, Math.ceil(wM / PAVER_MASK_M));
+  mask.height = Math.min(2048, Math.ceil(hM / PAVER_MASK_M));
   const g = mask.getContext("2d");
   g.scale(mask.width / (park.x1 - park.x0), mask.height / (park.y1 - park.y0));
   g.translate(-park.x0, -park.y0);
-  for (const { floor, pts, paintPts } of park.paved) {
-    if (floor !== "adoquin") continue;
-    const p = paintPts || pts;
+  const outline = (p) => {
     g.beginPath();
     g.moveTo(p[0],p[1]);
     for (let i = 2; i < p.length; i += 2) g.lineTo(p[i],p[i+1]);
-    g.fill();
-  }
+    g.closePath();
+  };
+  const floors = park.paved.filter(f => f.floor === "adoquin").map(f => f.paintPts || f.pts);
+  for (const p of floors) { outline(p); g.fill(); }
+  g.globalCompositeOperation = "destination-out";
+  g.lineWidth = 2 * PAVER_KEEP_M * ppm;
+  g.lineJoin = "round";
+  for (const p of floors) { outline(p); g.stroke(); }
   const tex = new CanvasTexture(mask);
   tex.flipY = false;
   return tex;

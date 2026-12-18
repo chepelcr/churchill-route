@@ -33,6 +33,7 @@ import { flushBodies, queueBody, queueBodyLike } from "./bodies.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { paintMaleconPattern } from "./systemShapes.js";
 import { CANO_PX } from "./streets.js";
+import { roadPath } from "./cache.js";
 import { state } from "../../game/state.js";
 import { sink3d } from "../sink3d.js";
 import { centroFencePieces, centroGateLeaves } from "../../domain/centroFence.js";
@@ -87,6 +88,7 @@ function drawCentro(view) {
     }
     for (const bg of place.bridges || []) paintBridge(bg);
     paintRelief(place);
+    paintStreetKerb(place, view, ppm);
     // el piso gris. Primero TODOS los cordones y después todos los rellenos:
     // donde dos figuras se montan, el relleno de una tapa el cordón de la otra
     // y la unión queda con un solo borde.
@@ -129,6 +131,28 @@ function drawCentro(view) {
       ctx.fillStyle = INK.shrubFlower; ctx.beginPath(); ctx.arc(s.x - s.r * 0.3, s.y - s.r * 0.25, s.r * 0.22, 0, Math.PI * 2); ctx.arc(s.x + s.r * 0.35, s.y + s.r * 0.1, s.r * 0.18, 0, Math.PI * 2); ctx.fill();
     }
   }
+}
+
+// EL CORDÓN DE LAS ISLAS DEL LADO DE LA CALLE. La acera del lugar (`paintCentroSidewalks`) se pinta después, sobre
+// el borde del césped, y del lado de la calle la isla quedaba sin cordón. Una banda del cordón un poco más ancha que
+// esa acera, debajo de todo, asoma entre el césped y la acera; los pisos grises, que se pintan encima, la tapan
+// donde un sendero sale a la calle. Recortada al lugar, con las mismas calles y el mismo ancho que la acera.
+function paintStreetKerb(place, view, ppm) {
+  if (!place.sidewalk) return;
+  const ob = place._ownBox || (place._ownBox = boxOf(place.own)), pad = 80;
+  ctx.save();
+  ctx.clip(place._own);
+  ctx.strokeStyle = M.kerb; ctx.lineJoin = "round"; ctx.lineCap = "round";
+  for (const tile of W.visibleTiles(view.x0, view.y0, view.x1, view.y1)) {
+    for (const road of tile.roads) {
+      if (road.bridge || road.cls === "bridge" || !road.pts) continue;
+      const b = road._bb || (road._bb = boxOf(road.pts));
+      if (b.x1 < ob.x0 - pad || b.x0 > ob.x1 + pad || b.y1 < ob.y0 - pad || b.y0 > ob.y1 + pad) continue;
+      ctx.lineWidth = road.w + 2 * W.ACERA_PX + 2 * M.kerbWidthM * ppm;
+      ctx.stroke(roadPath(road));
+    }
+  }
+  ctx.restore();
 }
 
 // LAS LOMAS DE LAS ISLAS, SOMBREADAS CON EL SOL (`render/centroRelief.js`): la cara que da al sol más clara, la

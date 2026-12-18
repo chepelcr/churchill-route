@@ -50,7 +50,7 @@ function starOutline(radius, at, points = 5) {
 function christmasTree(R, item) {
   const h = item.heightM, r = item.widthM / 2;
   // el follaje termina en `tip`; encima va la pirámide dorada y sobre su punta la estrella, cuyo tope es el alto
-  const base = h * 0.075, tip = h * 0.84;
+  const base = h * 0.075, tip = h * 0.86;
   const radius = (z) => r * Math.max(0.075, 1 - (z - base) / (tip - base));
   R.at(0, () => {
     R.poly(rings(20, (t) => polar(r * 0.69, t * TAU, 0.14)), M.treeSkirt, item.trim, 0.14);
@@ -75,26 +75,11 @@ function christmasTree(R, item) {
     R.at(z, () => band(R, rim, upper, item.foliage));
     lower = upper;
   }
-  // LA PUNTA DEL ÁRBOL, como un adorno de verdad: el follaje cierra en una punta (antes quedaba cortado en un disco) y
-  // esa punta entra en un casquillo dorado, un tubo un poco más ancho abajo, con un collar arriba; la estrella se
-  // apoya en él por el ángulo de abajo, entre sus dos puntas bajas: casquillo y estrella, uno encima del otro.
-  const topperRadius = h * 0.072, topperZ = h - topperRadius, apex = topperZ - topperRadius * 0.47;
+  // LA PUNTA DEL ÁRBOL, como un adorno de verdad: el follaje cierra en una punta (antes quedaba cortado en un disco)
+  // y esa punta entra en el casquillo de la estrella, que es parte de la misma pieza (`topper`).
+  const topperRadius = h * 0.072, topperZ = h - topperRadius;
   const rim = lower;
   R.at(tip, () => band(R, rim, rings(24, () => [0, 0, tip + 0.4]), item.foliage));
-  R.at(tip + 0.5, () => {
-    const foot = tip + 0.2, sides = 16, ring = (r, z) => rings(sides, (t) => polar(r, t * TAU, z));
-    const low = ring(0.15, foot), high = ring(0.1, apex - 0.06);
-    for (let i = 0; i < sides; i++) {
-      const j = (i + 1) % sides;
-      R.poly([low[i], low[j], high[j], high[i]], i % 2 ? M.starShade : M.star);
-    }
-    const collarLow = ring(0.135, apex - 0.08), collarHigh = ring(0.135, apex + 0.02);
-    for (let i = 0; i < sides; i++) {
-      const j = (i + 1) % sides;
-      R.poly([collarLow[i], collarLow[j], collarHigh[j], collarHigh[i]], M.starShade);
-    }
-    R.poly(collarHigh, M.star);
-  });
   R.at(h, () => {
     // Las espirales intercaladas dejan focos desde la copa hasta el pie.
     bulbs(R, item, (t, i) => {
@@ -114,7 +99,7 @@ function christmasTree(R, item) {
     }
     const show = lighting();
     const pulse = show && lightBand(show.time, item.waveStart, 1);
-    topper(R, topperRadius, topperZ, pulse ? show.color : null, pulse || 0);
+    topper(R, topperRadius, topperZ, pulse ? show.color : null, pulse || 0, tip);
   });
 }
 
@@ -129,7 +114,7 @@ const mixInk = (a, b, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice
  * centro, al oro (`star` / `starShade`) en el borde, y brilla sola sin encandilar. Se apoya por el ángulo de abajo
  * en el collar del casquillo, sobre el mismo eje. `pulse`: cuánto la alcanza la ola del encendido, que la tiñe.
  */
-function topper(R, radius, z, color, pulse) {
+function topper(R, radius, z, color, pulse, foliageTop) {
   const depth = radius * 0.15, bands = 4, grooves = 3;
   const tint = (ink) => color ? mixInk(ink, color, 0.55 + 0.25 * pulse) : ink;
   const core = tint(M.starCore), lit = tint(M.star), shade = tint(M.starShade);
@@ -159,10 +144,51 @@ function topper(R, radius, z, color, pulse) {
       }
     }
   }
-  // un filete muy fino en el canto: separa la estrella del cielo sin apagarla
-  const outline = Array.from({ length: 11 }, (_, i) => { const [u, h] = vertex(i); return at(u, h, 0); });
-  R.line(outline, radius * 0.012, M.starEdge);
+  // UN FILETE DE UN CENTÍMETRO en el canto, plano y en el plano de la estrella: una tira por fuera del contorno, con
+  // cada vértice corrido por su bisectriz (inglete exacto). Un trazo, en 3D, no baja de 5 cm.
+  const edge = 0.01, pts = Array.from({ length: 10 }, (_, i) => vertex(i));
+  const rim = pts.map((p, i) => {
+    const a = pts[(i + 9) % 10], b = pts[(i + 1) % 10];
+    // el contorno va en sentido horario (u a la derecha, alto hacia arriba): la normal de afuera es (-dh, du)
+    const n1 = [-(p[1] - a[1]), p[0] - a[0]], n2 = [-(b[1] - p[1]), b[0] - p[0]];
+    const l1 = Math.hypot(...n1), l2 = Math.hypot(...n2);
+    const m = [n1[0] / l1 + n2[0] / l2, n1[1] / l1 + n2[1] / l2], lm = Math.hypot(...m);
+    const k = edge / ((m[0] / lm) * (n1[0] / l1) + (m[1] / lm) * (n1[1] / l1));
+    return [p[0] + (m[0] / lm) * k, p[1] + (m[1] / lm) * k];
+  });
+  for (let i = 0; i < 10; i++) {
+    const j = (i + 1) % 10;
+    R.poly([at(...pts[i], 0), at(...pts[j], 0), at(...rim[j], 0), at(...rim[i], 0)], M.starEdge);
+  }
+  socket(R, z - radius * 0.45, foliageTop, core, lit, shade);
   if (pulse) R.glow(at(0, 0, depth), pulse * radius * 0.18, color);
+}
+
+/**
+ * EL CASQUILLO DE LA ESTRELLA, como el del adorno de tienda y del mismo oro satinado: un cuello delgado que entra
+ * por el ángulo de abajo de la estrella, un escalón, el cuerpo que se angosta hacia abajo hasta un aro, y la punta
+ * del follaje metida adentro. Cada cara del tubo va de la sombra a la luz según mira al frente (el paseo).
+ */
+function socket(R, notch, foliageTop, core, lit, shade) {
+  const sides = 20, light = Math.PI * 0.72;
+  const ring = (r, h) => rings(sides, (t) => polar(r, t * TAU, h));
+  const inkAt = (i) => {
+    const facing = 0.5 + 0.5 * Math.cos((i + 0.5) / sides * TAU - light);
+    return facing > 0.5 ? mixInk(lit, core, (facing - 0.5) * 1.4) : mixInk(shade, lit, facing * 2);
+  };
+  const tube = (r0, z0, r1, z1, cap) => {
+    const a = ring(r0, z0), b = ring(r1, z1);
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      (R.glowPoly || R.poly)([a[i], a[j], b[j], b[i]], inkAt(i));
+    }
+    if (cap) (R.glowPoly || R.poly)(b, shade);
+  };
+  const bottom = foliageTop + 0.02, shoulder = notch - 0.2;
+  tube(0.115, bottom, 0.125, bottom + 0.05, true);            // el aro de abajo
+  tube(0.105, bottom, 0.145, shoulder, false);                // el cuerpo, más ancho arriba
+  tube(0.145, shoulder, 0.1, shoulder + 0.06, true);          // el escalón
+  tube(0.065, shoulder + 0.06, 0.065, notch + 0.3, true);     // el cuello, que entra en la estrella
 }
 
 function arch(R, item) {

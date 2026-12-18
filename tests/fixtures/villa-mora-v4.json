@@ -5,7 +5,7 @@
   "seasons": [
     {
       "slug": "navidad-mora-2026",
-      "revision": 16,
+      "revision": 17,
       "startsAt": "2026-12-10T00:00:00-06:00",
       "endsAt": "2027-01-07T00:00:00-06:00",
       "pack": {
@@ -576,113 +576,145 @@
           {
             "id": "parlante-norte-oeste",
             "asset": "parlante",
-            "u": -28.1,
-            "v": -69.8,
+            "u": -27.44,
+            "v": -69.13,
             "angle": -128,
             "scale": 1
           },
           {
             "id": "parlante-norte-este",
             "asset": "parlante",
-            "u": 11.6,
-            "v": -61.9,
+            "u": 11.42,
+            "v": -61.95,
             "angle": 109,
             "scale": 1
           },
           {
             "id": "parlante-pesebre-oeste",
             "asset": "parlante",
-            "u": 6.7,
-            "v": -27.1,
+            "u": 11.59,
+            "v": -28.69,
             "angle": -19,
             "scale": 1
           },
           {
             "id": "parlante-pesebre-este",
             "asset": "parlante",
-            "u": 24.6,
-            "v": -33.4,
+            "u": 19.52,
+            "v": -31.53,
             "angle": -20,
             "scale": 1
           },
           {
             "id": "parlante-centro-noroeste",
             "asset": "parlante",
-            "u": -27,
-            "v": -32.8,
+            "u": -22.89,
+            "v": -32.51,
             "angle": 0,
             "scale": 1
           },
           {
             "id": "parlante-centro-suroeste",
             "asset": "parlante",
-            "u": -30.3,
-            "v": -4.6,
+            "u": -30.66,
+            "v": -10.58,
             "angle": 0,
             "scale": 1
           },
           {
             "id": "parlante-centro-noreste",
             "asset": "parlante",
-            "u": 23.8,
-            "v": -22,
+            "u": 18.1,
+            "v": -20.24,
             "angle": 161,
             "scale": 1
           },
           {
             "id": "parlante-centro-sureste",
             "asset": "parlante",
-            "u": 24,
-            "v": -4.6,
+            "u": 20.6,
+            "v": -4.55,
             "angle": 0,
             "scale": 1
           },
           {
             "id": "parlante-isla-media-oeste",
             "asset": "parlante",
-            "u": -23.6,
-            "v": 27.4,
+            "u": -18.18,
+            "v": 27.44,
             "angle": -1,
             "scale": 1
           },
           {
             "id": "parlante-isla-media-este",
             "asset": "parlante",
-            "u": 23.6,
-            "v": 27.4,
+            "u": 17.72,
+            "v": 27.5,
             "angle": 0,
             "scale": 1
           },
           {
             "id": "parlante-isla-sur-oeste",
             "asset": "parlante",
-            "u": -23.6,
-            "v": 36.4,
+            "u": -20.02,
+            "v": 36.15,
             "angle": -179,
             "scale": 1
           },
           {
             "id": "parlante-isla-sur-este",
             "asset": "parlante",
-            "u": 23.6,
-            "v": 36.4,
+            "u": 21.16,
+            "v": 36.18,
             "angle": 180,
             "scale": 1
           },
           {
             "id": "parlante-plaza-oeste",
             "asset": "parlante",
-            "u": -12.2,
-            "v": 54.1,
+            "u": -11.33,
+            "v": 48.57,
             "angle": -83,
             "scale": 1
           },
           {
             "id": "parlante-plaza-este",
             "asset": "parlante",
-            "u": 13.4,
-            "v": 53.9,
+            "u": 12.4,
+            "v": 48.43,
             "angle": 81,
+            "scale": 1
+          },
+          {
+            "id": "parlante-tanque-sur",
+            "asset": "parlante",
+            "u": 0,
+            "v": 2.4,
+            "angle": 0,
+            "scale": 1
+          },
+          {
+            "id": "parlante-tanque-norte",
+            "asset": "parlante",
+            "u": 0,
+            "v": -2.4,
+            "angle": 180,
+            "scale": 1
+          },
+          {
+            "id": "parlante-tanque-este",
+            "asset": "parlante",
+            "u": 2.4,
+            "v": 0,
+            "angle": -90,
+            "scale": 1
+          },
+          {
+            "id": "parlante-tanque-oeste",
+            "asset": "parlante",
+            "u": -2.4,
+            "v": 0,
+            "angle": 90,
             "scale": 1
           },
           {

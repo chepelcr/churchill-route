@@ -20,6 +20,14 @@ export function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
       R.at(b.key ?? Math.max(P[0][2], P[1][2]), () => R.line(P, (b.wM || 0.05) * zk, color(b.ink)));
       continue;
     }
+    if (b.ball) {
+      // UNA BOLA (`ball`: [u, v, z], `rM` su radio en metros): la bola de helado del churchill
+      let u = b.ball[0] * hwM, v = b.ball[1] * hhM;
+      if (steer && b.steer) { const du = u - pu; [u, v] = [pu + du * sc - v * ss, du * ss + v * sc]; }
+      const r = b.rM * zk, z = b.ball[2] * zk;
+      R.at(b.key ?? z + r, () => R.ball([u, v, z], r, color(b.ink), 12));
+      continue;
+    }
     const z0 = b.z[0] * zk, z1 = b.z[1] * zk, turn = steer && b.steer;
     let u = b.at[0] * hwM, v = b.at[1] * hhM, face = b.face;
     if (turn) {
@@ -43,7 +51,9 @@ export function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
 // giro del catálogo. El visor y el mundo comparten la receta ya construida.
 // u/v son fracciones del semieje, largo/ancho del eje completo, altura en m.
 const paint = "$color", trim = "$roof";
-const { ink, cream, glass, shine, red, amber, rim, lilac } = V3D.details;
+const { ink, cream, glass, shine, red, amber, rim, lilac, steel, board, carbon, seat, cone } = V3D.details;
+const light = "$light", shade = "$shade";
+const CUP = ACTORS.forms.cargoCup;
 const box = (u, v, length, width, bottom, top, color, steer = false) =>
   ({ at: [u, v], size: [length, width], z: [bottom, top], ink: color, steer });
 const sides = fn => [-1, 1].flatMap(fn);
@@ -76,85 +86,31 @@ function cab(u, half, z, top) {
   ];
 }
 
-// El techo del pickup rodea el hueco del conductor. La cabeza no atraviesa el cristal.
-function pickupCab() {
-  return [
-    box(0.54, 0, 0.045, 0.82, 1.03, 1.7, glass),
-    box(0.59, 0, 0.012, 0.71, 1.46, 1.54, shine),
-    box(-0.16, 0, 0.04, 0.82, 1.03, 1.7, glass),
-    box(0.19, 0, 0.29, 0.65, 1.03, 1.04, ink),
-    ...sides(s => [
-      box(0.19, s * 0.79, 0.31, 0.045, 1.03, 1.7, glass),
-      box(0.19, s * 0.73, 0.38, 0.1, 1.7, 1.8, paint),
-      box(0.19 + s * 0.33, 0, 0.05, 0.63, 1.7, 1.8, paint),
-      box(-0.16, s * 0.8, 0.05, 0.06, 1.03, 1.7, paint),
-      box(0.46, s * 0.94, 0.065, 0.12, 1.03, 1.15, ink),
-      box(0.06, s * 0.92, 0.07, 0.03, 0.87, 0.93, ink),
-    ]),
-  ];
-}
-
-function body(key, base) {
+function body(key, base, H) {
   const wheels = base.filter(p => p.wheel);
   switch (key) {
     case "pickup":
-    case "car": {
-      const truck = key === "pickup", z = truck ? 1.03 : 0.89;
+      return pickup(base, H);
+    case "jeep":
+      return jeep(base, H);
+    case "car":
       return [
         ...wheels, box(0, 0, 0.99, 0.84, 0.27, 0.46, ink),
-        box(0, 0, 0.98, 0.91, 0.46, z - 0.1, paint),
-        box(0, 0, 0.93, 0.88, z - 0.1, z, paint),
-        ...lights(0.57), ...(truck ? pickupCab() : cab(-0.1, 0.55, z, 1.55)),
+        box(0, 0, 0.98, 0.91, 0.46, 0.79, paint),
+        box(0, 0, 0.93, 0.88, 0.79, 0.89, paint),
+        ...lights(0.57), ...cab(-0.1, 0.55, 0.89, 1.55),
         ...sides(s => [box(0, s * 0.92, 0.37, 0.045, 0.38, 0.48, ink)]),
-        ...(truck ? [
-          box(-0.58, 0, 0.37, 0.78, z, 1.06, trim),
-          box(-0.95, 0, 0.045, 0.9, 0.91, 1.24, paint),
-          box(-1, 0, 0.015, 0.2, 1.06, 1.15, ink),
-          ...sides(s => [box(-0.57, s * 0.84, 0.37, 0.065, z, 1.24, paint)]),
-        ] : []),
       ];
-    }
     case "turbo":
-      return [
-        ...wheels, box(0, 0, 1, 0.53, 0.12, 0.26, ink),
-        box(0, 0, 0.94, 0.55, 0.26, 0.36, paint),
-        box(0.53, 0, 0.41, 0.32, 0.36, 0.51, paint),
-        box(0.5, 0, 0.4, 0.09, 0.51, 0.54, trim),
-        box(-0.63, 0, 0.23, 0.44, 0.36, 0.65, ink),
-        box(-0.72, 0, 0.13, 0.32, 0.65, 0.73, paint),
-        box(0.19, 0, 0.055, 0.39, 0.51, 0.72, glass),
-        box(0.02, 0, 0.03, 0.3, 0.8, 0.9, ink), box(0.07, 0, 0.05, 0.04, 0.5, 0.82, ink), // el timón y su columna, a la mano
-        box(0.94, 0, 0.08, 0.98, 0.15, 0.24, trim),
-        box(-0.89, 0, 0.14, 0.96, 0.86, 0.95, paint),
-        ...sides(s => [
-          box(-0.11, s * 0.53, 0.36, 0.2, 0.24, 0.55, paint),
-          box(-0.11, s * 0.53, 0.25, 0.13, 0.55, 0.58, trim),
-          box(-0.86, s * 0.3, 0.05, 0.08, 0.26, 0.86, ink),
-          box(-0.89, s * 0.96, 0.15, 0.03, 0.76, 1.03, trim),
-          box(0.94, s * 0.22, 0.035, 0.085, 0.29, 0.4, cream),
-        ]),
-      ];
+      return turbo(base, H);
     case "scooter":
       return scooter(base);
     case "bici":
       return bici();
     case "tuktuk":
-      return [
-        ...base, box(-0.35, 0, 0.56, 0.86, 2.65, 2.72, trim),
-        box(-0.35, 0, 0.64, 1, 2.39, 2.5, paint),
-        box(-0.82, 0, 0.07, 0.72, 0.95, 1.85, trim),
-        box(-0.1, 0, 0.805, 0.91, 0.75, 0.84, cream),
-        box(0.92, 0, 0.12, 0.38, 0.59, 1.14, paint),
-        box(1.03, 0, 0.04, 0.23, 0.84, 1.06, ink),
-        box(1.07, 0, 0.02, 0.16, 0.87, 1.03, cream),
-        ...sides(s => [
-          box(0.99, s * 0.33, 0.07, 0.08, 0.89, 1, amber),
-          box(-0.55, s * 0.91, 0.29, 0.18, 0.64, 0.72, trim),
-          box(-0.91, s * 0.71, 0.04, 0.12, 0.48, 0.7, red),
-        ]),
-      ];
+      return tuktuk(base, H);
     case "cart":
-      return cart(base);
+      return iceCreamVan(base, H);
     case "bus":
     case "truck": {
       const bus = key === "bus";
@@ -178,41 +134,6 @@ function body(key, base) {
     }
     default: return base;
   }
-}
-
-// EL CARRITO DE HELADOS SE MANEJA DESDE ADENTRO: adelante el puesto del chofer —piso, asiento con respaldo, la
-// columna y el timón como el del Turbo, la trompa con sus faros—, atrás la hielera con su franja y sus tapas, y
-// encima la sombrilla a rayas sobre sus cuatro parales. Cotas del chofer (`driver`): asiento a 0,62 m en u 0,36,
-// piso a 0,42 y el timón a la mano en u 0,7.
-function cart(base) {
-  const wheels = base.filter(p => p.wheel).map(p => ({ ...p, hub: cream, hubK: 0.5 }));
-  return [
-    ...wheels,
-    box(0, 0, 0.98, 0.84, 0.26, 0.36, ink),
-    // la hielera
-    box(-0.38, 0, 0.55, 0.92, 0.36, 1.16, paint),
-    box(-0.38, 0, 0.555, 0.925, 0.74, 0.86, trim),
-    box(-0.38, 0, 0.53, 0.88, 1.16, 1.22, cream),
-    ...[-0.62, -0.14].map(u => box(u, 0, 0.2, 0.7, 1.22, 1.25, cream)),
-    ...[-0.62, -0.14].map(u => box(u, 0, 0.03, 0.2, 1.25, 1.28, ink)),
-    // el puesto del chofer: piso, asiento y respaldo
-    box(0.58, 0, 0.42, 0.86, 0.36, 0.42, paint),
-    box(0.36, 0, 0.13, 0.52, 0.42, 0.62, trim),
-    box(0.22, 0, 0.03, 0.52, 0.62, 1.0, trim),
-    ...sides(s => [box(0.58, s * 0.86, 0.42, 0.04, 0.42, 0.62, paint)]),
-    // la trompa con sus faros, la columna y el timón
-    box(0.9, 0, 0.1, 0.86, 0.36, 0.72, paint),
-    ...sides(s => [box(1.0, s * 0.55, 0.012, 0.16, 0.56, 0.66, cream)]),
-    box(0.77, 0, 0.05, 0.1, 0.5, 0.86, ink),
-    box(0.7, 0, 0.03, 0.32, 0.84, 0.92, ink),
-    // los parales y la sombrilla a rayas, de capas que se cierran hacia arriba
-    ...sides(s => [-0.86, 0.86].map(u => box(u, s * 0.8, 0.025, 0.05, 1.16, 2.3, ink))),
-    box(0, 0, 1.02, 1.04, 2.3, 2.38, trim),
-    ...Array.from({ length: 6 }, (_, i) => box(-0.85 + i * 0.34, 0, 0.085, 1.045, 2.3, 2.381, i % 2 ? trim : cream)),
-    box(0, 0, 0.78, 0.8, 2.38, 2.46, cream),
-    box(0, 0, 0.5, 0.52, 2.46, 2.53, trim),
-    box(0, 0, 0.18, 0.2, 2.53, 2.6, cream),
-  ];
 }
 
 // LA BICI BMX: cuadro de tubos finos en su color, horquilla y manubrio alto cromados, sillín gris, plato junto al eje
@@ -249,6 +170,9 @@ function bici() {
     tube(head[0], head[1], 0.06, paint),
     // el plato, del lado de la cadena
     { at: [-0.05, 0.2], size: [0.1, 0.05], z: [0.31, 0.49], ink, wheel: true, wM: 0.015, hub: chrome, hubK: 0.8 },
+    // la parrilla de atrás, donde va la mochila (`cargo3d`)
+    box(-0.66, 0, 0.16, 0.3, 0.78, 0.8, chrome),
+    ...sides(s => [tube([-0.52, s * 0.12, 0.79], [-0.6, s * 0.1, 0.36], 0.02, chrome), tube([-0.8, s * 0.12, 0.79], [-0.6, s * 0.1, 0.36], 0.02, chrome)]),
     // la tija y el sillín
     tube(seat, [-0.17, 0, 0.91], 0.03, chrome),
     box(-0.19, 0, 0.13, 0.26, 0.9, 0.95, chrome),
@@ -320,16 +244,336 @@ function scooter(base) {
   ];
 }
 
-export function detailBody(key, base) {
+// ——— LOS VEHÍCULOS DEL JUGADOR EN VÓXELES, SEGÚN SUS REFERENCIAS ———
+// `H` = el medio largo y el medio ancho de verdad (`realM` / 2): con él, lo que se mide en metros —un vaso, un faro, un
+// grosor— se pasa a fracciones sin que el largo del vehículo lo estire. `$light`/`$shade`: el canto claro y el oscuro
+// de la pintura (`vehicles.js → partColor`).
+const fr = (H) => [(m) => m / H[0], (m) => m / H[1]];
+const ball = (u, v, z, rM, color) => ({ ball: [u, v, z], rM, ink: color });
+
+/** EL CHURCHILL EN VÓXELES: el vaso que se abre hacia arriba, el hielo raspado con sirope en un domo que baja al
+ *  derretirse (`melt` 0…1), la bola de helado y la pajilla. Sus tintas son las del vaso de la carga
+ *  (`actors.json → forms.cargoCup`). (u0, v0, z0) en metros desde el centro del vehículo; `k` su escala. */
+export function churchill(H, u0, v0, z0, k = 1, melt = 0) {
+  const [fu, fv] = fr(H), out = [], at = (r, a, b, color) => box(fu(u0), fv(v0), fu(r * k), fv(r * k), z0 + a * k, z0 + b * k, color);
+  out.push(at(0.05, 0, 0.05, CUP.cup), at(0.06, 0.05, 0.1, CUP.cup), at(0.07, 0.1, 0.15, CUP.cup), at(0.075, 0.15, 0.165, CUP.rim));
+  const h = 1 - 0.7 * Math.max(0, Math.min(1, melt));
+  let z = 0.165;
+  for (const [r, t] of [[0.072, 0.035], [0.058, 0.03], [0.04, 0.025]]) { out.push(at(r, z, z + t * h, CUP.syrup)); z += t * h; }
+  out.push(ball(fu(u0), fv(v0), z0 + (z + 0.02) * k, 0.035 * k, cream));
+  out.push(tube([fu(u0 + 0.025 * k), fv(v0), z0 + 0.12 * k], [fu(u0 + 0.06 * k), fv(v0), z0 + 0.33 * k], 0.014 * k, CUP.straw));
+  return out;
+}
+
+/** LETRAS DE VÓXEL (3x5) en una cara que mira adelante (`dir` 1) o atrás (-1), centradas en el ancho `vHalf`. */
+const FONT = { C: ["111", "100", "100", "100", "111"], H: ["101", "101", "111", "101", "101"], U: ["101", "101", "101", "101", "111"],
+  R: ["110", "101", "110", "101", "101"], I: ["111", "010", "010", "010", "111"], L: ["100", "100", "100", "100", "111"] };
+function voxelText(text, u, z0, z1, vHalf, color, dir = 1) {
+  const cols = text.length * 4 - 1, px = (2 * vHalf) / cols, pz = (z1 - z0) / 5, out = [];
+  [...text].forEach((ch, k) => (FONT[ch] || []).forEach((row, r) => [...row].forEach((bit, c) => {
+    if (bit !== "1") return;
+    // de frente, la derecha del vehículo (+v) queda a la izquierda de quien mira: la primera letra va en +v
+    const v = dir * (vHalf - (k * 4 + c + 0.5) * px);
+    out.push(box(u, v, 0.006, px / 2, z1 - (r + 1) * pz, z1 - r * pz, color));
+  })));
+  return out;
+}
+
+/** UN DIBUJO DE PÍXELES en el costado (`s` el lado), filas de arriba abajo; cada letra es una tinta de `inks`. */
+function sidePixels(grid, inks, u0, v, zTop, pu, pz, s) {
+  const out = [];
+  grid.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (!inks[ch]) return;
+    out.push(box(u0 + (c - (row.length - 1) / 2) * pu * s, s * v, pu / 2, 0.004, zTop - (r + 1) * pz, zTop - r * pz, inks[ch]));
+  }));
+  return out;
+}
+
+// EL PICKUP CLÁSICO (la referencia naranja): capó redondeado con su canto claro, cabina ABIERTA —sin vidrios, se ve
+// quién maneja—, techo, cajón hueco con su forro, guardafangos sombreados, estribos, parrilla, faros y defensas.
+// Cotas del chofer: asiento a 0,62 m en u 0,02, el timón en u 0,21 a 1 m, el piso a 0,5.
+function pickup(base, H) {
+  const wheels = base.filter(p => p.wheel).map(p => ({ ...p, hub: steel, hubK: 0.55 }));
+  return [
+    ...wheels,
+    box(0, 0, 0.94, 0.78, 0.26, 0.41, ink),
+    // el capó y la trompa redondeada
+    box(0.66, 0, 0.32, 0.9, 0.41, 0.98, paint),
+    box(0.64, 0, 0.3, 0.88, 0.98, 1.04, light),
+    box(0.975, 0, 0.025, 0.86, 0.41, 0.93, paint),
+    // la parrilla, los faros, la defensa y la placa
+    box(1.0, 0, 0.008, 0.42, 0.55, 0.8, ink),
+    ...[-0.3, -0.15, 0, 0.15, 0.3].map(v => box(1.006, v, 0.004, 0.03, 0.58, 0.77, steel)),
+    ...sides(s => [box(0.997, s * 0.66, 0.01, 0.14, 0.74, 0.9, cream), box(0.99, s * 0.66, 0.01, 0.17, 0.72, 0.92, steel)]),
+    box(1.0, 0, 0.03, 0.94, 0.33, 0.46, steel),
+    box(1.03, 0, 0.004, 0.14, 0.36, 0.43, cream),
+    // la cabina abierta: piso, tablero, asiento, puertas con su canto, parales y techo
+    box(0.09, 0, 0.25, 0.84, 0.41, 0.5, ink),
+    box(0.31, 0, 0.03, 0.84, 0.5, 1.06, ink),
+    box(0.0, 0, 0.1, 0.8, 0.5, 0.62, seat),
+    box(-0.11, 0, 0.03, 0.8, 0.62, 1.22, seat),
+    tube([0.31, 0, 0.92], [0.22, 0, 1.0], 0.04, ink), box(0.21, 0, 0.015, 0.24, 0.95, 1.05, ink),
+    ...sides(s => [
+      box(0.09, s * 0.865, 0.25, 0.045, 0.41, 1.1, paint),
+      box(0.09, s * 0.87, 0.25, 0.042, 1.06, 1.11, light),
+      box(0.0, s * 0.913, 0.03, 0.004, 0.9, 0.94, steel),
+      tube([0.33, s * 0.86, 1.08], [0.2, s * 0.86, 1.77], 0.09, paint),
+      box(0.34, s * 0.99, 0.02, 0.06, 1.18, 1.3, ink),
+    ]),
+    box(-0.145, 0, 0.03, 0.9, 0.41, 1.78, paint),
+    box(0.02, 0, 0.19, 0.9, 1.74, 1.8, paint),
+    box(0.02, 0, 0.18, 0.86, 1.8, 1.83, light),
+    // los estribos, los guardafangos sombreados y la línea baja de la carrocería
+    ...sides(s => [
+      box(0.0, s * 0.97, 0.38, 0.05, 0.34, 0.4, board),
+      box(0.6, s * 0.904, 0.17, 0.004, 0.41, 0.72, shade),
+      box(-0.55, s * 0.904, 0.17, 0.004, 0.41, 0.72, shade),
+      box(0.66, s * 0.904, 0.32, 0.004, 0.41, 0.46, shade),
+      box(-0.58, s * 0.904, 0.42, 0.004, 0.41, 0.46, shade),
+    ]),
+    // el cajón hueco: el forro (`$roof`), sus costados con el canto claro, la compuerta y las calaveras
+    box(-0.58, 0, 0.42, 0.84, 0.41, 0.75, trim),
+    ...sides(s => [
+      box(-0.58, s * 0.9, 0.43, 0.06, 0.41, 1.14, paint),
+      box(-0.58, s * 0.9, 0.43, 0.065, 1.14, 1.18, light),
+      box(-1.0, s * 0.8, 0.008, 0.07, 0.8, 1.0, red),
+    ]),
+    box(-0.985, 0, 0.015, 0.9, 0.41, 1.14, paint),
+    box(-0.985, 0, 0.016, 0.9, 1.14, 1.18, light),
+    box(-1.0, 0, 0.03, 0.94, 0.33, 0.45, steel),
+  ];
+}
+
+// EL JEEP (la referencia verde): abierto, con el marco del parabrisas sin vidrio y la barra antivuelco, capó con su
+// parrilla de ranuras y los faros redondos, guardafangos anchos (`$roof`), defensa clara, llantas grandes y dos
+// asientos; quien maneja va a la izquierda. Cotas: asiento a 0,85 m en u 0,08 y v -0,38; el timón en u 0,3.
+function jeep(base, H) {
+  const wheels = base.filter(p => p.wheel).map(p => ({ ...p, hub: steel, hubK: 0.5 }));
+  return [
+    ...wheels,
+    box(0, 0, 0.9, 0.7, 0.42, 0.6, ink),
+    ...[0.62, -0.6].map(u => box(u, 0, 0.05, 0.86, 0.34, 0.46, ink)),
+    // la tina: piso, costados (bajan en la puerta), atrás con sus calaveras
+    box(-0.2, 0, 0.66, 0.84, 0.6, 0.72, ink),
+    ...sides(s => [
+      box(-0.45, s * 0.87, 0.41, 0.05, 0.6, 1.15, paint),
+      box(-0.45, s * 0.875, 0.41, 0.05, 1.12, 1.17, light),
+      box(0.18, s * 0.87, 0.22, 0.05, 0.6, 0.98, paint),
+      box(0.18, s * 0.875, 0.22, 0.05, 0.95, 1.0, light),
+      box(-0.88, s * 0.72, 0.008, 0.06, 0.88, 1.04, red),
+    ]),
+    box(-0.86, 0, 0.03, 0.92, 0.6, 1.15, paint),
+    box(-0.86, 0, 0.032, 0.92, 1.12, 1.17, light),
+    // el capó, la parrilla de ranuras, los faros redondos y la defensa clara
+    box(0.68, 0, 0.28, 0.84, 0.6, 1.12, paint),
+    box(0.68, 0, 0.27, 0.8, 1.12, 1.15, light),
+    box(0.962, 0, 0.008, 0.5, 0.66, 1.06, shade),
+    ...[-0.3, -0.15, 0, 0.15, 0.3].map(v => box(0.968, v, 0.004, 0.04, 0.72, 1.0, ink)),
+    ...sides(s => [box(0.97, s * 0.66, 0.008, 0.13, 0.82, 1.0, cream), box(0.966, s * 0.66, 0.008, 0.17, 0.79, 1.03, steel)]),
+    box(1.0, 0, 0.04, 1.0, 0.52, 0.68, cream),
+    // los guardafangos anchos sobre las llantas
+    ...sides(s => [-0.6, 0.62].flatMap(u => [
+      box(u, s * 0.93, 0.27, 0.08, 0.84, 0.92, trim),
+      box(u + 0.26, s * 0.93, 0.02, 0.08, 0.6, 0.92, trim),
+      box(u - 0.26, s * 0.93, 0.02, 0.08, 0.6, 0.92, trim),
+    ])),
+    // el parabrisas sin vidrio y la barra antivuelco
+    ...sides(s => [box(0.42, s * 0.82, 0.02, 0.04, 1.12, 1.76, ink)]),
+    box(0.42, 0, 0.02, 0.86, 1.7, 1.77, ink),
+    box(0.42, 0, 0.02, 0.86, 1.12, 1.18, ink),
+    ...sides(s => [
+      box(-0.38, s * 0.8, 0.025, 0.045, 1.15, 1.86, ink),
+      box(0.02, s * 0.8, 0.4, 0.03, 1.8, 1.86, ink),
+      box(0.44, s * 0.99, 0.02, 0.06, 1.2, 1.32, ink),
+    ]),
+    box(-0.38, 0, 0.025, 0.84, 1.8, 1.86, ink),
+    // los asientos y el timón, del lado de quien maneja
+    ...sides(s => [box(0.08, s * 0.38, 0.12, 0.3, 0.72, 0.85, seat), box(-0.06, s * 0.38, 0.03, 0.3, 0.85, 1.32, seat)]),
+    tube([0.4, -0.38, 1.02], [0.31, -0.38, 1.1], 0.04, ink), box(0.3, -0.38, 0.015, 0.2, 1.04, 1.15, ink),
+  ];
+}
+
+// EL TUK-TUK (la referencia azul y amarilla): trompa angosta sobre la rueda de adelante con su faro redondo, el
+// parabrisas abierto, el techo redondeado de franjas que cubre a quien maneja y a los pasajeros, la banca a cuadros
+// y los parales. Cotas: asiento a 0,95 m en u 0,38; el manubrio en u 0,62 a 1,28; el piso a 0,52.
+function tuktuk(base, H) {
+  const wheels = base.filter(p => p.wheel).map(p => ({ ...p, hub: steel, hubK: 0.55 }));
+  const checks = [];
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) {
+    if ((i + j) % 2) checks.push(box(-0.6 + (i - 0.5) * 0.26, (j - 1) * 0.56, 0.13, 0.28, 0.9, 0.905, paint));
+  }
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    if ((i + j) % 2 === 0) checks.push(box(-0.828, (j - 1) * 0.56, 0.004, 0.28, 0.92 + i * 0.21, 1.13 + i * 0.21, paint));
+  }
+  return [
+    ...wheels,
+    box(-0.25, 0, 0.73, 0.86, 0.3, 0.45, ink),
+    // la trompa, su canto amarillo, el guardafango de la rueda de adelante y el faro
+    box(0.72, 0, 0.26, 0.4, 0.45, 1.05, paint),
+    box(0.72, 0, 0.26, 0.41, 1.0, 1.06, trim),
+    box(0.8, 0, 0.17, 0.21, 0.6, 0.67, paint, true),
+    box(0.985, 0, 0.012, 0.16, 0.78, 1.0, trim),
+    box(0.995, 0, 0.008, 0.11, 0.82, 0.96, cream),
+    ...sides(s => [box(0.95, s * 0.3, 0.02, 0.06, 0.95, 1.02, amber)]),
+    // el puesto del chofer: piso, asiento, respaldo y manubrio
+    box(0.38, 0, 0.12, 0.62, 0.45, 0.52, paint),
+    box(0.36, 0, 0.1, 0.46, 0.52, 0.95, seat),
+    box(0.22, 0, 0.03, 0.62, 0.95, 1.5, seat),
+    tube([0.7, 0, 1.0], [0.63, 0, 1.27], 0.04, ink), box(0.62, 0, 0.03, 0.5, 1.25, 1.32, ink),
+    // la caja de pasajeros: costados con su franja, el respaldo, la banca a cuadros y las calaveras
+    ...sides(s => [
+      box(-0.38, s * 0.9, 0.6, 0.05, 0.45, 1.0, paint),
+      box(-0.38, s * 0.905, 0.6, 0.05, 0.8, 0.86, trim),
+      box(0.3, s * 0.72, 0.1, 0.05, 0.45, 1.05, paint),
+      box(-0.55, s * 0.86, 0.3, 0.16, 0.62, 0.69, paint),
+      box(-0.99, s * 0.6, 0.008, 0.08, 0.6, 0.76, red),
+    ]),
+    box(-0.95, 0, 0.05, 0.94, 0.45, 1.05, paint),
+    box(-0.95, 0, 0.051, 0.94, 0.8, 0.86, trim),
+    box(-0.6, 0, 0.26, 0.84, 0.45, 0.7, paint),
+    box(-0.6, 0, 0.26, 0.84, 0.7, 0.9, trim),
+    box(-0.88, 0, 0.05, 0.84, 0.9, 1.55, trim),
+    ...checks,
+    // los parales y el marco del parabrisas (sin vidrio)
+    ...sides(s => [
+      box(-0.97, s * 0.9, 0.02, 0.04, 1.05, 2.42, ink),
+      box(0.2, s * 0.88, 0.02, 0.04, 1.05, 2.42, ink),
+      box(0.6, s * 0.62, 0.02, 0.05, 1.05, 2.42, trim),
+    ]),
+    box(0.6, 0, 0.02, 0.66, 2.2, 2.42, trim),
+    box(0.6, 0, 0.02, 0.66, 1.05, 1.12, trim),
+    // el techo redondeado con sus franjas
+    box(-0.14, 0, 0.88, 0.98, 2.42, 2.5, paint),
+    box(-0.14, 0, 0.86, 0.86, 2.5, 2.57, paint),
+    box(-0.14, 0, 0.84, 0.62, 2.57, 2.62, paint),
+    ...[-0.86, -0.5, -0.14, 0.22, 0.58].flatMap(u => [
+      box(u, 0, 0.02, 0.985, 2.42, 2.505, trim), box(u, 0, 0.02, 0.865, 2.5, 2.575, trim), box(u, 0, 0.02, 0.625, 2.57, 2.625, trim),
+    ]),
+    ...sides(s => [box(-0.14, s * 0.985, 0.88, 0.012, 2.4, 2.46, trim)]),
+    box(0.735, 0, 0.01, 0.98, 2.4, 2.48, trim),
+  ];
+}
+
+// EL CAMIÓN DE HELADOS (la referencia rosada): cabina con el parabrisas y las ventanas ABIERTOS —se ve quién
+// maneja—, el rótulo CHURCHILL en vóxeles sobre el techo, la caja con su ventanilla de servicio, su toldo y su
+// mostrador, un cono pintado en cada costado, parrilla, faros redondos y defensas. `$color` es la parte de arriba
+// y `$roof` la franja de abajo y el rótulo. Cotas: asiento a 0,62 m en u 0,5; el timón en u 0,73; el piso a 0,48.
+function iceCreamVan(base, H) {
+  const wheels = base.filter(p => p.wheel).map(p => ({ ...p, at: [p.at[0] > 0 ? 0.62 : -0.6, p.at[1]], hub: steel, hubK: 0.5 }));
+  const coneArt = [" ppp ", "pwppp", "ppppp", "ttttt", " ttt ", " ttt ", "  t  "];
+  const coneInk = { p: trim, w: cream, t: cone };
+  return [
+    ...wheels,
+    box(0, 0, 0.96, 0.84, 0.24, 0.32, ink),
+    // la caja de atrás: franja de abajo, cuerpo, techo
+    box(-0.35, 0, 0.65, 0.92, 0.32, 0.95, trim),
+    box(-0.35, 0, 0.65, 0.92, 0.95, 2.05, paint),
+    box(-0.36, 0, 0.62, 0.89, 2.05, 2.1, paint),
+    ...sides(s => [
+      // la ventanilla de servicio, su toldo y el mostrador
+      box(-0.45, s * 0.922, 0.3, 0.004, 1.15, 1.7, ink),
+      box(-0.45, s * 1.0, 0.33, 0.08, 1.72, 1.79, trim),
+      box(-0.45, s * 0.98, 0.32, 0.06, 1.1, 1.15, cream),
+      ...sidePixels(coneArt, coneInk, -0.82, 0.924, 1.72, 0.03, 0.07, s),
+      box(-1.0, s * 0.75, 0.008, 0.08, 0.6, 0.85, red),
+      box(0.33, s * 0.88, 0.03, 0.04, 0.95, 2.05, paint),
+    ]),
+    box(-1.0, 0, 0.004, 0.01, 0.34, 1.95, ink),
+    box(-1.01, 0, 0.02, 0.94, 0.3, 0.42, steel),
+    // la cabina abierta: piso, trompa con parrilla y faros, puertas, parales, techo
+    box(0.64, 0, 0.32, 0.88, 0.32, 0.48, ink),
+    box(0.9, 0, 0.1, 0.92, 0.32, 0.95, trim),
+    box(1.0, 0, 0.008, 0.42, 0.45, 0.75, ink),
+    ...[-0.28, -0.14, 0, 0.14, 0.28].map(v => box(1.005, v, 0.004, 0.025, 0.48, 0.72, steel)),
+    ...sides(s => [
+      box(1.0, s * 0.66, 0.01, 0.13, 0.58, 0.78, cream), box(0.996, s * 0.66, 0.01, 0.16, 0.56, 0.8, steel),
+      box(0.6, s * 0.88, 0.3, 0.04, 0.32, 0.95, trim),
+      box(0.96, s * 0.88, 0.04, 0.04, 0.95, 1.95, paint),
+      box(0.64, s * 0.88, 0.33, 0.04, 1.85, 1.95, paint),
+      box(0.97, s * 0.99, 0.02, 0.05, 1.3, 1.5, ink),
+    ]),
+    box(0.93, 0, 0.07, 0.92, 0.95, 1.05, paint),
+    box(0.975, 0, 0.02, 0.92, 1.85, 1.95, paint),
+    box(0.985, 0, 0.012, 0.025, 1.05, 1.85, paint),
+    box(0.64, 0, 0.34, 0.92, 1.95, 2.05, paint),
+    box(1.01, 0, 0.025, 0.95, 0.3, 0.42, steel),
+    box(1.04, 0, 0.004, 0.15, 0.33, 0.4, cream),
+    // el tablero, el timón, el asiento y su respaldo
+    box(0.86, 0, 0.05, 0.84, 0.48, 1.05, ink),
+    tube([0.86, 0, 0.88], [0.75, 0, 1.0], 0.04, ink), box(0.73, 0, 0.015, 0.24, 0.96, 1.08, ink),
+    box(0.5, 0, 0.1, 0.5, 0.48, 0.62, seat),
+    box(0.38, 0, 0.03, 0.5, 0.62, 1.25, seat),
+    // EL RÓTULO, con CHURCHILL adelante y atrás
+    ...sides(s => [box(0.68, s * 0.6, 0.02, 0.03, 2.05, 2.22, steel)]),
+    box(0.68, 0, 0.035, 0.9, 2.2, 2.62, trim),
+    ...voxelText("CHURCHILL", 0.718, 2.27, 2.55, 0.8, cream, 1),
+    ...voxelText("CHURCHILL", 0.642, 2.27, 2.55, 0.8, cream, -1),
+  ];
+}
+
+// EL TURBO (la referencia del kart de fórmula): chasis de carbono con pontones, nariz en escalones con sus franjas,
+// alerón de adelante y de atrás con placas, asiento de cubo, el timón a la mano y, DONDE IBAN LOS COHETES, DOS
+// CHURCHILLS. `$roof` son las franjas. Cotas: asiento a 0,35 m en u -0,2; el timón en u 0,03 a 0,84.
+function turbo(base, H) {
+  const wheels = base.filter(p => p.wheel).map(p => ({ ...p, hub: steel, hubK: 0.5 }));
+  return [
+    ...wheels,
+    // el chasis y los pontones
+    box(-0.1, 0, 0.72, 0.36, 0.12, 0.22, carbon),
+    ...sides(s => [
+      box(-0.1, s * 0.52, 0.36, 0.16, 0.16, 0.22, carbon),
+      box(0.24, s * 0.55, 0.06, 0.12, 0.16, 0.21, carbon),
+    ]),
+    // la nariz en escalones, sus dos franjas y las rejillas
+    box(0.45, 0, 0.35, 0.3, 0.22, 0.5, paint),
+    box(0.47, 0, 0.31, 0.24, 0.5, 0.58, paint),
+    box(0.86, 0, 0.09, 0.22, 0.22, 0.44, paint),
+    ...sides(s => [
+      box(0.47, s * 0.09, 0.31, 0.035, 0.58, 0.587, trim),
+      box(0.86, s * 0.09, 0.09, 0.035, 0.44, 0.447, trim),
+      box(0.95, s * 0.09, 0.002, 0.035, 0.22, 0.44, trim),
+    ]),
+    ...[-0.12, -0.04, 0.04, 0.12].map(v => box(0.28, v, 0.03, 0.02, 0.58, 0.6, ink)),
+    // el alerón de adelante con sus franjas y placas
+    box(1.0, 0, 0.06, 0.96, 0.16, 0.22, paint),
+    ...sides(s => [
+      box(1.0, s * 0.78, 0.062, 0.07, 0.16, 0.223, trim),
+      box(1.0, s * 0.97, 0.07, 0.025, 0.12, 0.34, paint),
+      box(1.0, s * 0.975, 0.071, 0.026, 0.2, 0.26, trim),
+    ]),
+    // el asiento de cubo, el timón con sus puños
+    box(-0.22, 0, 0.12, 0.24, 0.22, 0.35, seat),
+    box(-0.33, 0, 0.035, 0.24, 0.35, 0.85, seat),
+    box(-0.34, 0, 0.04, 0.14, 0.85, 0.95, seat),
+    tube([0.18, 0, 0.55], [0.05, 0, 0.8], 0.035, ink),
+    box(0.03, 0, 0.015, 0.18, 0.78, 0.9, ink),
+    ...sides(s => [box(0.03, s * 0.17, 0.02, 0.03, 0.76, 0.92, trim)]),
+    // el motor, el eje, el alerón de atrás en sus patas
+    box(-0.56, 0, 0.14, 0.26, 0.22, 0.55, carbon),
+    box(-0.65, 0, 0.04, 0.8, 0.22, 0.32, ink),
+    ...sides(s => [
+      box(-0.86, s * 0.08, 0.02, 0.03, 0.55, 1.0, carbon),
+      box(-0.9, s * 0.3, 0.092, 0.1, 1.0, 1.072, trim),
+      box(-0.9, s * 0.975, 0.1, 0.02, 0.92, 1.14, paint),
+    ]),
+    box(-0.9, 0, 0.09, 0.97, 1.0, 1.07, paint),
+    // los dos churchills, donde iban los cohetes
+    ...[-1, 1].flatMap(s => churchill(H, -0.66 * H[0], s * 0.36 * H[1], 0.55, 2.2)),
+  ];
+}
+
+/** La receta 3D detallada de un vehículo. `realM` (largo y ancho de verdad) deja medir en metros lo que tiene que
+ *  ser redondo o del tamaño de una persona —un vaso, un faro— sin que el largo del vehículo lo estire. */
+export function detailBody(key, base, realM = null) {
   if (!base) return [];
-  if (!cache.has(base)) cache.set(base, body(key, base));
+  if (!cache.has(base)) cache.set(base, body(key, base, realM ? [realM[0] / 2, realM[1] / 2] : [2.2, 0.9]));
   return cache.get(base);
 }
 
 // Las lanchas del lienzo tienen la planta dibujada. En el expositor el casco
 // se estrecha hacia la proa y cada modelo conserva su cubierta y motor.
 export function displayBody(key, veh) {
-  if (veh.body3d) return detailBody(key, veh.body3d);
+  if (veh.body3d) return detailBody(key, veh.body3d, veh.realM);
   if (veh.medium !== VEHICLE_MEDIUM.WATER) {
     return detailBody("car", ACTORS.actors.traffic.kinds.car.body3d)
       .map(p => p.ink === "$tyres" ? { ...p, ink } : p);

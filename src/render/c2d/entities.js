@@ -1,4 +1,4 @@
-import { rigBoxes, detailBody } from "../vehicleModels.js";
+import { rigBoxes, detailBody, churchill } from "../vehicleModels.js";
 import { dressForVilla } from "../../avatar/holiday.js";
 import { walkEquipment, vehicleLantern } from "./villa.js";
 // Moving things + the player: peds, swimmers, traffic, trains, gulls, boats,
@@ -7,7 +7,7 @@ import { state } from "../../game/state.js";
 import { nightLevel } from "../../game/daynight.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { evalOn, traceVehicleSilhouette } from "../vehicleShapes.js";
-import { partColor, vehicleCargo, vehicleEffects, vehicleParts } from "../../game/vehicles.js";
+import { partColor, tintHex, vehicleCargo, vehicleEffects, vehicleParts } from "../../game/vehicles.js";
 import { sunShadow } from "./shadows.js";
 import { parallaxOffset } from "./depth.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
@@ -24,6 +24,7 @@ import { actorAnimationValues, paintActor, paintActorForm, resolveActorRecord } 
 import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
 import { ctx, lastT, mixColor } from "./gfx.js";
 import ACTORS from "../../assets/actors.json" with { type: "json" };
+import AVATARS3D from "../../assets/avatars.json" with { type: "json" };
 import { hslHex, paintPerson3d, paintRider, scaledDriver, scaledFeet, seatPerson } from "./people3d.js";
 import { drawCart3d } from "./furniture3d.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
@@ -277,6 +278,7 @@ function drawCar(c, pass = null) {
   const sh = local(sunShadow(heightM));
   const color = (spec) => {
     if (spec === "$color") return c.color;
+    if (spec === "$light" || spec === "$shade") return tintHex(c.color, spec === "$light" ? 0.38 : -0.28);
     if (typeof spec === "string" && spec.startsWith("$")) {
       return A.car[spec.slice(1)] ?? A.traffic[spec.slice(1)] ?? spec;
     }
@@ -297,7 +299,7 @@ function drawCar(c, pass = null) {
     headlightsAt(c, c.x, c.y, angle, hw, hh);
   }
   const R = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, "cam", V3D.shade, heightM);
-  rigBoxes(R, sink3d() ? detailBody(c.kind === "moto" ? "scooter" : c.kind || "car", kind.body3d) : kind.body3d, hwM, hhM, color, zk);
+  rigBoxes(R, sink3d() ? detailBody(c.kind === "moto" ? "scooter" : c.kind || "car", kind.body3d, kind.realM) : kind.body3d, hwM, hhM, color, zk);
   // QUIEN LO MANEJA: una persona del puerto, la misma de vóxeles que camina por la acera, sentada como tu chofer
   // (`actors.json → traffic.kinds.<tipo>.driver`). Dentro de un carro, sólo en 3D; en la moto, también desde arriba
   if (kind.driver) {
@@ -338,7 +340,9 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   // sombra— y lo que tiene `steer` gira con el manubrio, las manos del chofer incluidas
   const roll = bank ? bank.roll : 0, steer = bank && bank.steer ? { ang: bank.steer, at: bank.steerAt } : null;
   const build = (R) => {
-    if (body && veh.body3d) rigBoxes(R, sink3d() && !R.shadow ? detailBody(state.vehicleKey, veh.body3d) : veh.body3d, hwM, hhM, ink, zk, steer);
+    if (body && veh.body3d) rigBoxes(R, sink3d() && !R.shadow ? detailBody(state.vehicleKey, veh.body3d, veh.realM) : veh.body3d, hwM, hhM, ink, zk, steer);
+    // LA CARGA CON VOLUMEN, en su lugar del vehículo (`cargo3d`): sólo en 3D; en el lienzo sigue su arte de siempre
+    if (body && state.carrying && veh.cargo3d && sink3d() && !R.shadow) paintCargo3d(R, state.vehicleKey, veh, hwM, hhM, zk);
     if (body && (!state.parkWalk || state.parkWalk.progress < 0.5)) vehicleLantern(R, hwM, hhM, veh.heightM * zk);
     if (rider && driver) paintRider(R, driver, VEHICLE_REG.driver3d, ink, hwM, hhM, steer);
     if (parkedHelmet && driver?.helmet) {
@@ -781,7 +785,8 @@ function drawPlayer(p, veh) {
     paintPlayer3d(p.x + ux, p.y + uy, p.a, veh, { bank: bank ? vehicleBank(p, bank.cfg) : null });
     if (state.carrying) {
       const SK = sink3d();
-      if (SK) { carriedCargo3d(SK, p.x + ux, p.y + uy, p.a, veh); return; }
+      // con `cargo3d` la carga ya va armada en el aparejo del vehículo (`paintCargo3d`); sin él, su calcomanía
+      if (SK) { if (!veh.cargo3d) carriedCargo3d(SK, p.x + ux, p.y + uy, p.a, veh); return; }
       ctx.save(); ctx.translate(p.x + ux, p.y + uy); ctx.rotate(p.a);
       const ro = bodyLift(p, veh, veh.cargoM); ctx.translate(ro[0], ro[1]);
       drawCarriedCargo(ctx, state.vehicleKey, veh, state.carrying);
@@ -804,6 +809,12 @@ function drawPlayer(p, veh) {
   ctx.restore();
   // y su chofer, sobre la cubierta levantada (las lanchas no tienen receta de cajas: su casco es su arte)
   if (veh.driver) paintPlayer3d(p.x + ux, p.y + uy, p.a, veh, { body: false, shadow: false });
+  // LA CARGA DE UNA LANCHA, CON VOLUMEN: en 3D su arte plano no se ve, y la carga con él
+  if (state.carrying && veh.cargo3d && sink3d()) {
+    const R = makeRig(ctx, p.x + ux, p.y + uy, p.a, PX_PER_M, state.cam, "cam", V3D.shade, (veh.heightM || 1) + 1.5);
+    paintCargo3d(R, state.vehicleKey, veh, veh.w / 2 / PX_PER_M, veh.h / 2 / PX_PER_M, 1, ACTORS.person3d.topM / AVATARS3D.gait.scale.humanM);
+    R.flush();
+  }
 }
 
 export function drawParkWalk(walk, p, veh) {
@@ -858,6 +869,72 @@ function cargoHeight3d(veh, u, v) {
   memo.set(key, z);
   return z;
 }
+/**
+ * LA CARGA EN 3D, CON VOLUMEN: el recipiente que el vehículo usa (`effects.json → cargo.<estilo>.size3dM`: la mochila
+ * con su vivo verde, la hielera con la franja roja que baja al derretirse, el congelador) y encima el producto que va
+ * adentro —el vaso de churchill, la caja de papi-carne, la hoja del vigorón—, armados con el aparejo del vehículo en
+ * su lugar (`vehicles.json → cargo3d`: `at` en fracciones, `zM` el piso donde se apoya; `bare` sin recipiente).
+ * Era una calcomanía plana encima del vehículo: en 3D se veía como un cuadrito.
+ */
+function paintCargo3d(R, key, veh, hwM, hhM, zk, sizeK = zk) {
+  const C = veh.cargo3d, carrying = state.carrying;
+  const { style } = vehicleCargo(key), look = ACTORS.cargo[style] || ACTORS.cargo.bag;
+  const melt = Math.max(0, Math.min(1, carrying.melt / (carrying.total || 1)));
+  // `zk` sube las alturas con el vehículo; `sizeK` agranda la carga como a la gente (en una lancha, que no se arma
+  // en sus proporciones de verdad, es la exageración de la gente del puerto)
+  const [L, W, H] = (EFFECTS.cargo[style]?.size3dM || [0.4, 0.34, 0.34]).map((m) => m * sizeK);
+  const u = C.at[0] * hwM, v = C.at[1] * hhM, z0 = C.zM * zk;
+  let top = z0;
+  if (!C.bare) {
+    top = z0 + H;
+    R.at(top, () => {
+      if (style === "cooler") {
+        R.box(u, v, z0, z0 + H * 0.84, L, W, look.body);
+        R.box(u, v, z0, z0 + H * 0.84 * (1 - 0.5 * melt), L + 0.01, W + 0.01, CARGO_HOT(melt));
+        R.box(u, v, z0 + H * 0.84, top, L + 0.02, W + 0.02, look.lid);
+      } else if (style === "freezer") {
+        R.box(u, v, z0, top - 0.04 * zk, L, W, look.lid);
+        R.box(u, v, top - 0.04 * zk, top, L + 0.02, W + 0.02, look.lid);
+        R.box(u + L / 2, v, top - 0.12 * zk, top - 0.06 * zk, 0.02 * zk, W * 0.4, look.handle);
+        R.box(u, v, z0 + H * 0.3, z0 + H * 0.42, L + 0.006, W + 0.006, CARGO_COLD(melt));
+      } else {
+        R.box(u, v, z0, top, L, W, look.body);
+        R.box(u, v, z0 + H * 0.5, z0 + H * 0.57, L + 0.008, W + 0.008, look.seam);
+        R.box(u, v, top - 0.02 * zk, top, L + 0.008, W + 0.008, look.seam);
+        for (const s of [-1, 1]) R.box(u, v + s * (W / 2 + 0.003), z0 + H * 0.15, z0 + H * 0.42, L * 0.36, 0.006, look.label);
+      }
+    });
+  }
+  // el producto, encima: con el tamaño de leerse desde arriba (`effects.json → cargo3d.productK`)
+  const K = (EFFECTS.cargo3d.productK || 1) * sizeK, kind = PRODUCTS[carrying.product]?.cargo || "cup";
+  if (kind === "cup") {
+    const H2 = [hwM / zk, hhM / zk];
+    rigBoxes(R, churchill(H2, u / zk, v / zk, top / zk, K / zk, melt), hwM, hhM, (x) => x, zk);
+    return;
+  }
+  R.at(top + 0.2 * K, () => {
+    if (kind === "box") {
+      const F = ACTORS.forms.cargoBox;
+      R.box(u, v, top, top + 0.1 * K, 0.22 * K, 0.18 * K, F.board);
+      R.box(u, v, top, top + 0.02 * K, 0.225 * K, 0.185 * K, F.edge);
+      R.box(u, v, top + 0.1 * K, top + 0.106 * K, 0.22 * K, 0.025 * K, F.fold);
+      R.box(u, v, top + 0.1 * K, top + 0.106 * K, 0.025 * K, 0.18 * K, F.fold);
+    } else {
+      const F = ACTORS.forms.cargoLeaf;
+      R.box(u, v, top, top + 0.05 * K, 0.2 * K, 0.2 * K, F.leaf, Math.PI / 4);
+      R.box(u, v, top + 0.05 * K, top + 0.056 * K, 0.27 * K, 0.02 * K, F.vein);
+      R.ball([u, v, top + 0.06 * K], 0.05 * K, F.food, 10);
+    }
+  });
+}
+/** El color del deterioro: de frío (azul) a caliente (rojo) según cuánto se derritió. */
+const mixHex = (a, b, k) => {
+  const A = parseInt(a.slice(1), 16), B = parseInt(b.slice(1), 16), f = (s) => Math.round(((A >> s) & 255) + ((((B >> s) & 255) - ((A >> s) & 255)) * k));
+  return `#${[16, 8, 0].map((s) => f(s).toString(16).padStart(2, "0")).join("")}`;
+};
+const CARGO_HOT = (melt) => mixHex(EFFECTS.cargo3d.melt.band, EFFECTS.cargo3d.melt.warm, melt);
+const CARGO_COLD = (melt) => mixHex(EFFECTS.cargo3d.melt.cold, EFFECTS.cargo3d.melt.warm, melt);
+
 function carriedCargo3d(SK, x, y, a, veh) {
   if (!SK.decal) return;
   const { style, mount } = vehicleCargo(state.vehicleKey);

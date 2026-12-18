@@ -418,7 +418,7 @@ export function vehicleLantern(R, length, width, height) {
   const key = state.vehicleKey;
   const two = key === "bici" || key === "scooter";
   const roof = key === "cart" || key === "tuktuk";
-  if (!two && !roof && key !== "pickup" && key !== "turbo") return;
+  if (!two && !roof && key !== "pickup" && key !== "jeep" && key !== "turbo") return;
   const x = -length * (roof ? 0.55 : 0.82), y = two ? 0 : width * 0.64;
   const base = height * (roof ? 0.94 : two ? 0.43 : 0.56);
   const top = roof ? height + 0.84 : height + 0.68;

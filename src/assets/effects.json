@@ -174,9 +174,15 @@
     },
     "_order": "THE KEY ORDER OF THIS OBJECT IS THE PAINT ORDER, and it is deliberate: the swirls and the wash go down first and the shadow lies over them, which is how the shipped renderer had it. A vehicle's own `effects` map is a SELECTION, not a z-order — sorting it differently must not change the frame."
   },
+  "cargo3d": {
+    "_note": "EN 3D LA CARGA TIENE VOLUMEN (`entities.js → paintCargo3d`): el recipiente de cada estilo mide `cargo.<estilo>.size3dM` [largo, ancho, alto] en metros y encima va el producto, agrandado `productK` para leerse desde arriba. `melt`: la franja de la hielera va de `band` a `warm` y la del congelador de `cold` a `warm` según cuánto se derritió. Dónde va en cada vehículo es de `vehicles.json → cargo3d`.",
+    "productK": 1.7,
+    "melt": { "band": "#e14b4b", "cold": "#4aa3df", "warm": "#f08a3c" }
+  },
   "cargo": {
     "_note": "How a vehicle CARRIES a churchill. This was a three-way `if (key === \"pickup\") … else if (key === \"cart\")` on the vehicle key — the last place in the renderer that knew a vehicle by name. This registry owns selection and mount; `actors.json.cargo` owns the three visible recipes and their melt-aware forms; the renderer only executes the finite placement verbs.",
     "bag": {
+      "size3dM": [0.34, 0.3, 0.32],
       "name": "Mochila térmica",
       "note": "The courier's insulated backpack. On the two-wheelers and the kart the straps reach forward over the rider, so it reads as WORN rather than as a box bolted to the chassis; the tuk-tuk carries the same bag in its rear compartment and therefore wears no straps.",
       "mount": {
@@ -187,6 +193,7 @@
       }
     },
     "cooler": {
+      "size3dM": [0.5, 0.36, 0.34],
       "name": "Hielera",
       "note": "The pickup's cooler in the bed: a white box with a red band that DROPS as the churchill melts.",
       "mount": {
@@ -197,6 +204,7 @@
       }
     },
     "freezer": {
+      "size3dM": [0.5, 0.4, 0.36],
       "name": "Congelador del carretillo",
       "note": "The cart's open freezer lid, sized from the vehicle's own body rather than a fixed rect — it is the whole front of the carretillo.",
       "mount": {

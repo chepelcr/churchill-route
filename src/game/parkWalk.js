@@ -69,8 +69,9 @@ const exits = {
   bici: { time: 1.42, forward: -0.85, lift: 0.34, swing: 0.66 },
   scooter: { time: 1.56, forward: -0.45, lift: 0.48, swing: 0.82 },
   tuktuk: { time: 1.62, forward: 0.08, lift: 0.18, swing: 0.52 },
-  cart: { time: 1.45, forward: -1.38, lift: 0.1, swing: 0.42 },
-  pickup: { time: 1.8, forward: 0.18, lift: 0.24, swing: 0.54 },
+  cart: { time: 1.6, forward: 1.3, lift: 0.18, swing: 0.5 },
+  pickup: { time: 1.8, forward: 0.05, lift: 0.24, swing: 0.54 },
+  jeep: { time: 1.75, forward: 0.2, lift: 0.32, swing: 0.56 },
   turbo: { time: 1.5, forward: -0.32, lift: 0.44, swing: 0.7 },
 };
 

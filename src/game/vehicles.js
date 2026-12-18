@@ -61,6 +61,9 @@ export const VEHICLES = Object.fromEntries(
     body3d: v.body3d,
     driver: v.driver,
     cargoM: v.cargoM,
+    // dónde va la carga en 3D, con su volumen (`entities.js → paintCargo3d`): sin copiarlo, la carga seguía siendo
+    // la calcomanía plana de antes
+    cargo3d: v.cargo3d,
     kind: v.kind,
     medium: v.medium,
   }]),
@@ -171,5 +174,20 @@ function warnOnce(msg) {
 export function partColor(spec, veh) {
   if (spec === "$color") return veh.color;
   if (spec === "$roof") return veh.roof;
+  // EL BRILLO Y LA SOMBRA DE LA PINTURA (`$light`, `$shade`): el canto de arriba más claro y el de abajo más oscuro,
+  // como el arte de píxeles, derivados del color que el jugador escogió — una pintura nueva los arrastra
+  if (spec === "$light") return tintHex(veh.color, 0.38);
+  if (spec === "$shade") return tintHex(veh.color, -0.28);
   return spec;
+}
+
+/** Un color hex llevado hacia el blanco (`k` > 0) o hacia el negro (`k` < 0); lo que no es hex queda igual. */
+export function tintHex(hex, k) {
+  if (typeof hex !== "string" || hex[0] !== "#") return hex;
+  const h = hex.length === 4 ? hex.slice(1).split("").map((c) => c + c).join("") : hex.slice(1, 7);
+  const n = parseInt(h, 16);
+  if (!Number.isFinite(n)) return hex;
+  const to = k > 0 ? 255 : 0, a = Math.abs(k);
+  const f = (c) => Math.round(c + (to - c) * a).toString(16).padStart(2, "0");
+  return `#${f(n >> 16 & 255)}${f(n >> 8 & 255)}${f(n & 255)}`;
 }

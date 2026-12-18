@@ -4,7 +4,7 @@
   "_geometry": "EVERY NUMBER IS IN THE VEHICLE'S OWN FRAME: centred at (0,0), facing +x, y down. A bare number is PIXELS. A pair [k, px] means k times the HALF-EXTENT of that value's own axis, plus px — so on x, [1,0] is the bow and [-1,3] is three pixels in from the transom; a width of [2,-6] is the full beam less six. That is the exact shape the hand-written art already had (`-veh.w/2 + 3`, `veh.h * 0.45`), which is why it can be transcribed without moving a pixel.",
   "_shapes": "The finite vocabulary the interpreter implements, and the only thing a part may ask for: rect, roundRect, ellipse, disc, poly (with quadratic segments), stripes, strokeRect, stroke. Same contract as the feria's shape DSL — data may compose these, never invent one.",
   "_silhouette": "A part marked `silhouette: true` ALSO joins the body outline that `traceVehicleSilhouette` traces for the ground shadow, and `silhouette: \"only\"` joins it without being painted. Deriving the shadow from the same list is the point: the sprite and the shadow used to be two hand-kept if/else chains, so a vehicle could be drawn with somebody else's shadow and only a screenshot would say.",
-  "_colors": "`$color` and `$roof` resolve against the vehicle's own palette, which is what makes the shop's paint swatches work — economy.js clones the record with a new `color` and the art follows. Everything else is a literal, on purpose: the red boot-top and the white sheer ARE the boat idiom, and a swatch must not repaint them.",
+  "_colors": "`$color` and `$roof` resolve against the vehicle's own palette, which is what makes the shop's paint swatches work — economy.js clones the record with a new `color` and the art follows. Everything else is a literal, on purpose: the red boot-top and the white sheer ARE the boat idiom, and a swatch must not repaint them. En 3D, `$light` y `$shade` son el canto claro y el oscuro de esa misma pintura (`vehicles.js → partColor`).",
   "driver3d": {
     "_feet": "LOS PIES DEL CHOFER (`driver.feet`): dónde apoya la planta — un piso (`at`: [u en fracción del medio largo, z en metros]) o la biela de la bici (`crank`: su eje, `rM` de largo, `perM` vueltas por metro avanzado, los pedales a `vM` de cada lado): los pies van con los pedales. Sin esto el pie bajaba a plomo hasta donde estaría el suelo y atravesaba la carrocería (`people3d.js → solesOf`, `gait.js → seatPose`). Una llanta con `wM` mide eso de ancho en 3D, en METROS: la fracción del arte daba llantas de bici de un tercio de metro.",
     "_note": "EL CHOFER: la misma gente en 3D que camina por el puerto (`c2d/people3d.js → paintRider`), sentado (o de pie, `standing`) en `at` del vehículo —fracciones del medio largo y medio ancho, como `body3d`— con el asiento a `seatM` metros y las manos en `hands` [u, v, z]. `helmet` le pone casco del color que diga (`$roof` es el del vehículo); `scale` lo achica bajo un techo. El uniforme es del repartidor del churchill.",
@@ -533,6 +533,7 @@
       "driver": {"at": [-0.2, 0], "seatM": 0.95, "scale": 1.2, "hands": [0.38, 0.85, 1.05], "legs": {"knee": [0.1, 0.4, 0.74], "foot": [-0.05, 0.5, 0.3], "pedal": [0.12, 0.11]}, "feet": {"crank": {"at": [-0.05, 0.4], "rM": 0.15, "perM": 0.24, "vM": 0.13, "armM": 0.035, "pedalM": [0.1, 0.09], "ink": "#3a3a40"}}},
       "cargoM": 1.6,
       "kind": "bike",
+      "cargo3d": {"at": [-0.66, 0], "zM": 0.8},
       "medium": "land",
       "stats": {
         "accel": 212,
@@ -591,6 +592,7 @@
       "driver": {"at": [-0.3, 0], "seatM": 0.7, "hands": [0.5, 0.72, 1.12], "legs": {"knee": [0.2, 0.42, 0.8], "foot": [0.16, 0.42, 0.31]}, "feet": {"at": [0.14, 0.45]}},
       "cargoM": 1.4,
       "kind": "bike",
+      "cargo3d": {"at": [-0.8, 0], "zM": 0.63},
       "medium": "land",
       "stats": {
         "accel": 281,
@@ -670,9 +672,10 @@
       "heightM": 2.65,
       "realM": [2.8, 1.35],
       "body3d": [{"at": [0.78, 0], "size": [0.24, 0.12], "z": [0, 0.6], "ink": "#1d1f24", "wheel": true}, {"at": [-0.55, 0.86], "size": [0.26, 0.14], "z": [0, 0.62], "ink": "#1d1f24", "wheel": true}, {"at": [-0.55, -0.86], "size": [0.26, 0.14], "z": [0, 0.62], "ink": "#1d1f24", "wheel": true}, {"_": "la cabina", "at": [-0.1, 0], "size": [0.8, 0.88], "z": [0.3, 0.95], "ink": "$color"}, {"_": "la trompa", "at": [0.72, 0], "size": [0.3, 0.5], "z": [0.3, 1.25], "ink": "$color"}, {"_": "el asiento de atrás", "at": [-0.45, 0], "size": [0.3, 0.8], "z": [0.95, 1.35], "ink": "#2a2a30"}, {"_": "los parales del toldo", "at": [-0.83, 0.79], "size": [0.06, 0.08], "z": [0.95, 2.5], "ink": "#3a3a40"}, {"at": [-0.83, -0.79], "size": [0.06, 0.08], "z": [0.95, 2.5], "ink": "#3a3a40"}, {"at": [0.20, 0.79], "size": [0.06, 0.08], "z": [0.95, 2.5], "ink": "#3a3a40"}, {"at": [0.20, -0.79], "size": [0.06, 0.08], "z": [0.95, 2.5], "ink": "#3a3a40"}, {"_": "el toldo, sobre los pasajeros: el chofer va adelante, a la vista", "at": [-0.35, 0], "size": [0.62, 0.98], "z": [2.5, 2.65], "ink": "$roof"}, {"_": "el manubrio", "at": [0.62, 0], "size": [0.06, 0.5], "z": [1.25, 1.32], "ink": "#3a3a40"}],
-      "driver": {"at": [0.38, 0], "seatM": 0.95, "hands": [0.62, 0.24, 1.28], "scale": 0.85, "feet": {"at": [0.55, 0.84]}},
+      "driver": {"at": [0.38, 0], "seatM": 0.95, "hands": [0.62, 0.24, 1.28], "scale": 0.85, "feet": {"at": [0.5, 0.52]}},
       "cargoM": 1.4,
       "kind": "car",
+      "cargo3d": {"at": [-0.6, 0], "zM": 0.93},
       "medium": "land",
       "stats": {
         "accel": 252,
@@ -683,8 +686,8 @@
       },
       "w": 26,
       "h": 17,
-      "color": "#f3c969",
-      "roof": "#3a3a48",
+      "color": "#1d8fd8",
+      "roof": "#f6c42a",
       "free": true,
       "voice": {
         "type": "square",
@@ -809,7 +812,7 @@
         },
         {
           "shape": "roundRect",
-          "fill": "$roof",
+          "fill": "$color",
           "note": "canopy",
           "x": [
             -1,
@@ -828,6 +831,58 @@
             -5
           ],
           "r": 2
+        },
+        {
+          "shape": "rect",
+          "fill": "$roof",
+          "note": "las franjas del techo",
+          "x": [
+            -1,
+            7
+          ],
+          "y": [
+            -1,
+            2.5
+          ],
+          "w": 1.2,
+          "h": [
+            2,
+            -5
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "$roof",
+          "x": [
+            -1,
+            13
+          ],
+          "y": [
+            -1,
+            2.5
+          ],
+          "w": 1.2,
+          "h": [
+            2,
+            -5
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "$roof",
+          "x": [
+            0,
+            4
+          ],
+          "y": [
+            -1,
+            2.5
+          ],
+          "w": 1.2,
+          "h": [
+            2,
+            -5
+          ]
         },
         {
           "shape": "rect",
@@ -858,13 +913,14 @@
       }
     },
     "cart": {
-      "name": "Mini carrito helado",
+      "name": "Camión de helados",
       "heightM": 2.6,
-      "realM": [2.6, 1.3],
-      "body3d": [{"at": [0.55, 0.86], "size": [0.26, 0.12], "z": [0, 0.55], "ink": "#1d1f24", "wheel": true}, {"at": [0.55, -0.86], "size": [0.26, 0.12], "z": [0, 0.55], "ink": "#1d1f24", "wheel": true}, {"at": [-0.35, 0.86], "size": [0.26, 0.12], "z": [0, 0.55], "ink": "#1d1f24", "wheel": true}, {"at": [-0.35, -0.86], "size": [0.26, 0.12], "z": [0, 0.55], "ink": "#1d1f24", "wheel": true}, {"_": "el carrito", "at": [0.1, 0], "size": [0.78, 0.9], "z": [0.35, 1.3], "ink": "$color"}, {"_": "la franja", "at": [0.1, 0], "size": [0.785, 0.905], "z": [0.9, 1.05], "ink": "$roof"}, {"_": "los parales", "at": [0.45, 0.8], "size": [0.05, 0.06], "z": [1.3, 2.45], "ink": "#3a3a40"}, {"at": [0.45, -0.8], "size": [0.05, 0.06], "z": [1.3, 2.45], "ink": "#3a3a40"}, {"at": [-0.25, 0.8], "size": [0.05, 0.06], "z": [1.3, 2.45], "ink": "#3a3a40"}, {"at": [-0.25, -0.8], "size": [0.05, 0.06], "z": [1.3, 2.45], "ink": "#3a3a40"}, {"_": "la sombrilla del carrito", "at": [0.1, 0], "size": [0.82, 0.95], "z": [2.45, 2.6], "ink": "$roof"}, {"_": "el timón: se maneja desde adentro", "at": [0.7, 0], "size": [0.03, 0.32], "z": [0.84, 0.92], "ink": "#3a3a40"}],
-      "driver": {"at": [0.36, 0], "seatM": 0.62, "scale": 0.8, "hands": [0.7, 0.16, 0.88], "feet": {"at": [0.62, 0.42]}},
+      "realM": [4.0, 1.8],
+      "body3d": [{"at": [0.62, 0.86], "size": [0.24, 0.12], "z": [0, 0.55], "ink": "#1d1f24", "wheel": true}, {"at": [0.62, -0.86], "size": [0.24, 0.12], "z": [0, 0.55], "ink": "#1d1f24", "wheel": true}, {"at": [-0.6, 0.86], "size": [0.24, 0.12], "z": [0, 0.55], "ink": "#1d1f24", "wheel": true}, {"at": [-0.6, -0.86], "size": [0.24, 0.12], "z": [0, 0.55], "ink": "#1d1f24", "wheel": true}, {"_": "la franja de abajo", "at": [0, 0], "size": [0.99, 0.92], "z": [0.32, 0.95], "ink": "$roof"}, {"_": "la caja del camión de helados", "at": [-0.35, 0], "size": [0.65, 0.92], "z": [0.95, 2.05], "ink": "$color"}, {"_": "la cabina, con sus ventanas", "at": [0.64, 0], "size": [0.34, 0.92], "z": [0.95, 1.95], "top": "$color", "side": "#263a45"}, {"_": "el quemacocos por el que asoma el chofer", "at": [0.5, 0], "size": [0.14, 0.42], "z": [1.95, 1.97], "ink": "#2a2a30"}, {"_": "el rótulo CHURCHILL", "at": [0.68, 0], "size": [0.035, 0.9], "z": [2.2, 2.62], "ink": "$roof"}, {"at": [0.995, 0.66], "size": [0.02, 0.14], "z": [0.56, 0.8], "ink": "#fffbe8", "face": [1, 0], "key": 0.96}, {"at": [0.995, -0.66], "size": [0.02, 0.14], "z": [0.56, 0.8], "ink": "#fffbe8", "face": [1, 0], "key": 0.96}],
+      "driver": {"at": [0.5, 0], "seatM": 0.62, "scale": 0.8, "hands": [0.73, 0.16, 1.02], "feet": {"at": [0.7, 0.48]}},
       "cargoM": 1.4,
       "kind": "car",
+      "cargo3d": {"at": [-0.45, 0.985], "zM": 1.15, "bare": true},
       "medium": "land",
       "stats": {
         "accel": 230,
@@ -947,7 +1003,7 @@
           "shape": "roundRect",
           "fill": "$color",
           "silhouette": true,
-          "note": "the white box",
+          "note": "el techo del camión de helados",
           "x": [
             -1,
             0
@@ -964,50 +1020,118 @@
             2,
             0
           ],
-          "r": 3
+          "r": 2
         },
         {
-          "shape": "stripes",
-          "n": 4,
-          "palette": [
-            "$roof",
-            "#fff"
-          ],
-          "note": "the striped canopy — a heladero's awning",
+          "shape": "rect",
+          "fill": "$roof",
+          "note": "la franja de abajo, que asoma a los lados",
           "x": [
             -1,
+            1
+          ],
+          "y": [
+            -1,
+            0
+          ],
+          "w": [
+            2,
+            -2
+          ],
+          "h": 1.2
+        },
+        {
+          "shape": "rect",
+          "fill": "$roof",
+          "x": [
+            -1,
+            1
+          ],
+          "y": [
+            1,
+            -1.2
+          ],
+          "w": [
+            2,
+            -2
+          ],
+          "h": 1.2
+        },
+        {
+          "shape": "rect",
+          "fill": "rgba(20,40,60,0.6)",
+          "note": "el parabrisas",
+          "x": [
+            1,
+            -3.5
+          ],
+          "y": [
+            -1,
             2
+          ],
+          "w": 2.5,
+          "h": [
+            2,
+            -4
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "$roof",
+          "note": "el rótulo CHURCHILL sobre la cabina",
+          "x": [
+            1,
+            -8
+          ],
+          "y": [
+            -1,
+            1.5
+          ],
+          "w": 2.5,
+          "h": [
+            2,
+            -3
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "#dfe3e6",
+          "note": "la escotilla del techo",
+          "x": [
+            -1,
+            7
+          ],
+          "y": -2,
+          "w": 5,
+          "h": 4
+        },
+        {
+          "shape": "rect",
+          "fill": "#fffbe8",
+          "x": [
+            1,
+            -1.5
           ],
           "y": [
             -1,
             1
           ],
-          "w": [
-            2,
-            -4
-          ],
-          "h": [
-            0.9,
-            0
-          ]
+          "w": 1.5,
+          "h": 2.5
         },
         {
           "shape": "rect",
-          "fill": "#5fb0d6",
-          "note": "freezer lid",
+          "fill": "#fffbe8",
           "x": [
-            -1,
-            4
+            1,
+            -1.5
           ],
           "y": [
             1,
-            -6
+            -3.5
           ],
-          "w": [
-            2,
-            -8
-          ],
-          "h": 3
+          "w": 1.5,
+          "h": 2.5
         }
       ],
       "effects": {
@@ -1023,11 +1147,12 @@
     "pickup": {
       "name": "Pickup pescador",
       "heightM": 1.8,
-      "realM": [5.2, 1.9],
-      "body3d": [{"at": [0.6, 0.9], "size": [0.22, 0.14], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true}, {"at": [0.6, -0.9], "size": [0.22, 0.14], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true}, {"at": [-0.55, 0.9], "size": [0.22, 0.14], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true}, {"at": [-0.55, -0.9], "size": [0.22, 0.14], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true}, {"_": "la carrocería", "at": [0, 0], "size": [1, 0.9], "z": [0.35, 1.0], "ink": "$color"}, {"_": "el cajón, con su forro", "at": [-0.42, 0], "size": [0.52, 0.78], "z": [0.99, 1.01], "ink": "$roof"}, {"_": "las barandas del cajón", "at": [-0.42, 0.43], "size": [0.54, 0.05], "z": [1.0, 1.3], "ink": "$color"}, {"at": [-0.42, -0.43], "size": [0.54, 0.05], "z": [1.0, 1.3], "ink": "$color"}, {"at": [-0.97, 0], "size": [0.05, 0.9], "z": [1.0, 1.3], "ink": "$color"}, {"_": "la cabina, vidrios a los lados", "at": [0.22, 0], "size": [0.4, 0.86], "z": [1.0, 1.75], "top": "$color", "side": "#263a45"}, {"_": "el quemacocos por el que asoma el chofer", "at": [0.2, 0], "size": [0.16, 0.42], "z": [1.75, 1.77], "ink": "#2a2a30"}, {"at": [0.995, 0.6], "size": [0.02, 0.2], "z": [0.6, 0.85], "ink": "#fffbe8", "face": [1, 0], "key": 1.01}, {"at": [0.995, -0.6], "size": [0.02, 0.2], "z": [0.6, 0.85], "ink": "#fffbe8", "face": [1, 0], "key": 1.01}],
-      "driver": {"at": [0.2, 0], "seatM": 0.65, "hands": [0.4, 0.25, 1.1], "scale": 0.8, "feet": {"at": [0.45, 0.45]}},
+      "realM": [4.6, 1.9],
+      "body3d": [{"at": [0.6, 0.9], "size": [0.22, 0.14], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true}, {"at": [0.6, -0.9], "size": [0.22, 0.14], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true}, {"at": [-0.55, 0.9], "size": [0.22, 0.14], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true}, {"at": [-0.55, -0.9], "size": [0.22, 0.14], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true}, {"_": "la carrocería", "at": [0, 0], "size": [1, 0.9], "z": [0.35, 1.0], "ink": "$color"}, {"_": "el cajón, con su forro", "at": [-0.42, 0], "size": [0.52, 0.78], "z": [0.99, 1.01], "ink": "$roof"}, {"_": "las barandas del cajón", "at": [-0.42, 0.43], "size": [0.54, 0.05], "z": [1.0, 1.3], "ink": "$color"}, {"at": [-0.42, -0.43], "size": [0.54, 0.05], "z": [1.0, 1.3], "ink": "$color"}, {"at": [-0.97, 0], "size": [0.05, 0.9], "z": [1.0, 1.3], "ink": "$color"}, {"_": "la cabina, vidrios a los lados", "at": [0.22, 0], "size": [0.4, 0.86], "z": [1.0, 1.75], "top": "$color", "side": "#263a45"}, {"_": "el quemacocos por el que asoma el chofer", "at": [0.02, 0], "size": [0.16, 0.42], "z": [1.75, 1.77], "ink": "#2a2a30"}, {"at": [0.995, 0.6], "size": [0.02, 0.2], "z": [0.6, 0.85], "ink": "#fffbe8", "face": [1, 0], "key": 1.01}, {"at": [0.995, -0.6], "size": [0.02, 0.2], "z": [0.6, 0.85], "ink": "#fffbe8", "face": [1, 0], "key": 1.01}],
+      "driver": {"at": [0.02, 0], "seatM": 0.62, "hands": [0.21, 0.2, 1.0], "scale": 0.72, "feet": {"at": [0.24, 0.5]}},
       "cargoM": 1.3,
       "kind": "car",
+      "cargo3d": {"at": [-0.6, 0], "zM": 0.75},
       "medium": "land",
       "stats": {
         "accel": 316,
@@ -1038,7 +1163,7 @@
       },
       "w": 31,
       "h": 19,
-      "color": "#6fbf99",
+      "color": "#f2951f",
       "roof": "#4a3a2a",
       "price": 900,
       "voice": {
@@ -1074,7 +1199,7 @@
         },
         {
           "shape": "rect",
-          "fill": "$roof",
+          "fill": "rgba(255,255,255,0.25)",
           "note": "cab roof, up front",
           "x": [
             1,
@@ -1085,6 +1210,24 @@
             2
           ],
           "w": 9,
+          "h": [
+            2,
+            -4
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "rgba(20,40,60,0.6)",
+          "note": "el parabrisas: la cabina va abierta",
+          "x": [
+            1,
+            -5
+          ],
+          "y": [
+            -1,
+            2
+          ],
+          "w": 2.5,
           "h": [
             2,
             -4
@@ -1162,6 +1305,298 @@
         "style": "cooler"
       }
     },
+    "jeep": {
+      "name": "Jeep montañero",
+      "_note": "EL JEEP: abierto, con barra antivuelco y llantas grandes, para los caminos de lastre de tierra adentro. Agarra más que el pickup y corre un poco menos. En 3D lo arma `vehicleModels.js → jeep` (la referencia verde del 2026-12-18); quien maneja va a la izquierda.",
+      "heightM": 1.9,
+      "realM": [3.9, 1.8],
+      "body3d": [{"_": "las llantas grandes", "at": [0.62, 0.9], "size": [0.22, 0.16], "z": [0, 0.82], "ink": "#1d1f24", "wheel": true}, {"at": [0.62, -0.9], "size": [0.22, 0.16], "z": [0, 0.82], "ink": "#1d1f24", "wheel": true}, {"at": [-0.6, 0.9], "size": [0.22, 0.16], "z": [0, 0.82], "ink": "#1d1f24", "wheel": true}, {"at": [-0.6, -0.9], "size": [0.22, 0.16], "z": [0, 0.82], "ink": "#1d1f24", "wheel": true}, {"_": "la tina abierta", "at": [-0.2, 0], "size": [0.68, 0.86], "z": [0.55, 1.12], "ink": "$color"}, {"_": "el piso de la tina, donde va la gente", "at": [-0.2, 0], "size": [0.6, 0.78], "z": [1.12, 1.13], "ink": "#2a2a30"}, {"_": "el capó", "at": [0.68, 0], "size": [0.28, 0.84], "z": [0.55, 1.12], "ink": "$color"}, {"_": "los guardafangos anchos", "at": [0.62, 0.93], "size": [0.27, 0.08], "z": [0.84, 0.92], "ink": "$roof"}, {"at": [0.62, -0.93], "size": [0.27, 0.08], "z": [0.84, 0.92], "ink": "$roof"}, {"at": [-0.6, 0.93], "size": [0.27, 0.08], "z": [0.84, 0.92], "ink": "$roof"}, {"at": [-0.6, -0.93], "size": [0.27, 0.08], "z": [0.84, 0.92], "ink": "$roof"}, {"_": "el marco del parabrisas, sin vidrio", "at": [0.42, 0.82], "size": [0.02, 0.04], "z": [1.12, 1.76], "ink": "#26222c"}, {"at": [0.42, -0.82], "size": [0.02, 0.04], "z": [1.12, 1.76], "ink": "#26222c"}, {"at": [0.42, 0], "size": [0.02, 0.86], "z": [1.7, 1.77], "ink": "#26222c"}, {"_": "la barra antivuelco", "at": [-0.38, 0.8], "size": [0.025, 0.045], "z": [1.12, 1.86], "ink": "#26222c"}, {"at": [-0.38, -0.8], "size": [0.025, 0.045], "z": [1.12, 1.86], "ink": "#26222c"}, {"at": [-0.38, 0], "size": [0.025, 0.84], "z": [1.8, 1.86], "ink": "#26222c"}, {"_": "los faros", "at": [0.995, 0.62], "size": [0.02, 0.16], "z": [0.82, 1.0], "ink": "#fffbe8", "face": [1, 0], "key": 1.13}, {"at": [0.995, -0.62], "size": [0.02, 0.16], "z": [0.82, 1.0], "ink": "#fffbe8", "face": [1, 0], "key": 1.13}, {"_": "el timón", "at": [0.3, -0.38], "size": [0.015, 0.2], "z": [1.2, 1.3], "ink": "#26222c"}],
+      "driver": {"at": [0.08, -0.38], "seatM": 0.85, "scale": 0.75, "handsOnSeat": true, "hands": [0.3, 0.12, 1.1], "feet": {"at": [0.36, 0.72]}},
+      "cargoM": 1.2,
+      "kind": "car",
+      "cargo3d": {"at": [-0.62, 0], "zM": 0.72},
+      "medium": "land",
+      "stats": {"accel": 300, "top": 330, "turn": 2.6, "grip": 0.9, "melt": 1.0},
+      "w": 28,
+      "h": 18,
+      "color": "#4f7d5a",
+      "roof": "#e8913a",
+      "price": 1200,
+      "voice": {"type": "sawtooth", "base": 34, "span": 60, "filter": 420, "gain": 0.075, "detune": 8},
+      "parts": [
+        {
+          "shape": "rect",
+          "fill": "#26222c",
+          "note": "las cuatro llantas, que asoman",
+          "x": [
+            1,
+            -8
+          ],
+          "y": [
+            -1,
+            -1.5
+          ],
+          "w": 5,
+          "h": 3
+        },
+        {
+          "shape": "rect",
+          "fill": "#26222c",
+          "x": [
+            1,
+            -8
+          ],
+          "y": [
+            1,
+            -1.5
+          ],
+          "w": 5,
+          "h": 3
+        },
+        {
+          "shape": "rect",
+          "fill": "#26222c",
+          "x": [
+            -1,
+            3
+          ],
+          "y": [
+            -1,
+            -1.5
+          ],
+          "w": 5,
+          "h": 3
+        },
+        {
+          "shape": "rect",
+          "fill": "#26222c",
+          "x": [
+            -1,
+            3
+          ],
+          "y": [
+            1,
+            -1.5
+          ],
+          "w": 5,
+          "h": 3
+        },
+        {
+          "shape": "roundRect",
+          "fill": "$color",
+          "silhouette": true,
+          "note": "el cuerpo",
+          "x": [
+            -1,
+            0
+          ],
+          "y": [
+            -1,
+            0
+          ],
+          "w": [
+            2,
+            0
+          ],
+          "h": [
+            2,
+            0
+          ],
+          "r": 2
+        },
+        {
+          "shape": "rect",
+          "fill": "$roof",
+          "note": "los guardafangos anchos",
+          "x": [
+            1,
+            -9
+          ],
+          "y": [
+            -1,
+            -0.5
+          ],
+          "w": 7,
+          "h": 2
+        },
+        {
+          "shape": "rect",
+          "fill": "$roof",
+          "x": [
+            1,
+            -9
+          ],
+          "y": [
+            1,
+            -1.5
+          ],
+          "w": 7,
+          "h": 2
+        },
+        {
+          "shape": "rect",
+          "fill": "$roof",
+          "x": [
+            -1,
+            2
+          ],
+          "y": [
+            -1,
+            -0.5
+          ],
+          "w": 7,
+          "h": 2
+        },
+        {
+          "shape": "rect",
+          "fill": "$roof",
+          "x": [
+            -1,
+            2
+          ],
+          "y": [
+            1,
+            -1.5
+          ],
+          "w": 7,
+          "h": 2
+        },
+        {
+          "shape": "rect",
+          "fill": "rgba(30,25,20,0.55)",
+          "note": "la tina abierta",
+          "x": [
+            -1,
+            2
+          ],
+          "y": [
+            -1,
+            2.5
+          ],
+          "w": [
+            1.3,
+            -2
+          ],
+          "h": [
+            2,
+            -5
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "#2a2a30",
+          "note": "los dos asientos",
+          "x": [
+            0,
+            -4
+          ],
+          "y": [
+            -1,
+            3
+          ],
+          "w": 4,
+          "h": [
+            0.8,
+            -3
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "#2a2a30",
+          "x": [
+            0,
+            -4
+          ],
+          "y": [
+            0,
+            1
+          ],
+          "w": 4,
+          "h": [
+            0.8,
+            -3
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "#26222c",
+          "note": "el marco del parabrisas",
+          "x": [
+            0,
+            3
+          ],
+          "y": [
+            -1,
+            1.5
+          ],
+          "w": 1.2,
+          "h": [
+            2,
+            -3
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "#26222c",
+          "note": "la barra antivuelco",
+          "x": [
+            0,
+            -8
+          ],
+          "y": [
+            -1,
+            1.5
+          ],
+          "w": 1.2,
+          "h": [
+            2,
+            -3
+          ]
+        },
+        {
+          "shape": "rect",
+          "fill": "#26222c",
+          "note": "la parrilla",
+          "x": [
+            1,
+            -1.5
+          ],
+          "y": -2.5,
+          "w": 1.5,
+          "h": 5
+        },
+        {
+          "shape": "rect",
+          "fill": "#fffbe8",
+          "x": [
+            1,
+            -2
+          ],
+          "y": [
+            -1,
+            2
+          ],
+          "w": 2,
+          "h": 2.5
+        },
+        {
+          "shape": "rect",
+          "fill": "#fffbe8",
+          "x": [
+            1,
+            -2
+          ],
+          "y": [
+            1,
+            -4.5
+          ],
+          "w": 2,
+          "h": 2.5
+        }
+      ],
+      "effects": {"headlights": {}, "shadow": {}, "turnWind": {}, "speedLines": {}},
+      "cargo": {"style": "cooler"}
+    },
     "turbo": {
       "name": "Turbo Churchill Kart",
       "heightM": 1.2,
@@ -1170,6 +1605,7 @@
       "driver": {"at": [-0.2, 0], "seatM": 0.35, "hands": [0.02, 0.16, 0.86], "scale": 0.85, "feet": {"at": [0.42, 0.2]}},
       "cargoM": 1.0,
       "kind": "car",
+      "cargo3d": {"at": [-0.08, 0.56], "zM": 0.22},
       "medium": "land",
       "stats": {
         "accel": 412,
@@ -1180,7 +1616,7 @@
       },
       "w": 25,
       "h": 14,
-      "color": "#ff3d80",
+      "color": "#7b35c8",
       "roof": "#fff36b",
       "price": 1500,
       "voice": {
@@ -1335,6 +1771,7 @@
       "heightM": 0.9,
       "driver": {"at": [-0.72, 0], "seatM": 0.9, "hands": [-0.95, 0.05, 1.2], "scale": 0.85},
       "kind": "boat",
+      "cargo3d": {"at": [0.15, 0], "zM": 0.9},
       "medium": "water",
       "stats": {
         "accel": 262,
@@ -1400,6 +1837,7 @@
       "heightM": 1.4,
       "driver": {"at": [-0.45, 0.22], "seatM": 1.0, "hands": [-0.25, 0.22, 1.6], "scale": 0.85},
       "kind": "boat",
+      "cargo3d": {"at": [0.5, -0.1], "zM": 1.4},
       "medium": "water",
       "stats": {
         "accel": 331,
@@ -1446,6 +1884,7 @@
       "heightM": 0.8,
       "driver": {"at": [-0.15, 0], "seatM": 0.8, "hands": [0.25, 0.28, 1.15], "scale": 0.85},
       "kind": "boat",
+      "cargo3d": {"at": [-0.5, 0], "zM": 0.8},
       "medium": "water",
       "stats": {
         "accel": 431,

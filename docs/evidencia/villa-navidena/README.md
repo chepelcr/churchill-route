@@ -115,3 +115,12 @@ En Chromium con pantalla táctil emulada de 844 × 390, la prueba de acceso dire
 La prueba `tools/smoke-villa.mjs` recorre los dos giros de la salida en incrementos de hasta 3,2 cm. El mayor desnivel entre muestras fue de 1,5 cm. También verifica los portones y las esquinas, el movimiento de 16 paseantes durante 120 segundos y cinco colores sucesivos en un único recorrido de la cámara.
 
 Para verificar la fecha de la aparición en un alojamiento estático, ejecutar `GITHUB_REF=refs/heads/main node tools/test-villa-calendar.mjs`. Incluye un reloj de teléfono adelantado, una respuesta sin fecha, el cambio de día en Costa Rica y el cierre de temporada.
+
+## Música del parque
+
+La lista empieza con «El tamborilero». Las dos mezclas siguientes conservan los instrumentos de las secuencias suministradas y el pulso del desfile de 118 pasos por minuto. Las tres grabaciones miden entre −16,1 y −16,0 LUFS integrados.
+
+- «Los peces en el río» usa las ocho pistas con notas del MIDI de 129 BPM. La flauta y la viola de la transcripción de @anaprofemusic se aislaron de la versión anterior del juego. Las dos vueltas se alinearon por separado con el acordeón, después de 12 y 80 tiempos, para conservar la introducción y el interludio. La mezcla atenúa esas voces donde las melodías difieren.
+- «Campana sobre campana» usa las cinco pistas con notas de la secuencia de Jorge Mateo para Ciudad Futura (1997). Cada paso del desfile corresponde a dos negras de esa secuencia.
+
+Para comprobar la precarga, compilar con `GITHUB_REF=refs/heads/main pnpm build`, servir con `pnpm preview --port 8799` y ejecutar `node tools/smoke-villa-audio.mjs`. La prueba observa la descarga durante la portada, entra a pie y corta la red. Comprueba la reanudación y adelanta el final de cada grabación para verificar la vuelta a «El tamborilero».

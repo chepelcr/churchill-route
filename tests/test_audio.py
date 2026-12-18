@@ -1,8 +1,7 @@
 """EL SONIDO — `src/assets/audio.json` and `src/game/audio.js`.
 
-There is not one audio file in this game: every sound is synthesised at runtime
-from oscillators and a shared noise buffer, which is why the whole soundtrack
-costs zero bytes of download. What moved on 2026-08-14 is the part a person
+The sound effects use oscillators and a shared noise buffer. The holiday
+playlist uses recordings. What moved on 2026-08-14 is the part a person
 tuning by ear wants to change — the step list of each one-shot, the numbers each
 continuous voice is tuned to, and (new) the mixer.
 
@@ -417,12 +416,16 @@ class VillaMusicTests(unittest.TestCase):
                 if part:
                     self.assertIn(part["voice"], self.voices, f"{sid}: {part}")
 
-    def test_los_peces_keeps_the_drummers_beat(self):
-        """The parade drum follows whichever song plays; at the same tempo it never stumbles."""
-        peces, tambor = self.villa["songs"]["peces"], self.villa["songs"]["tamborilero"]
-        self.assertAlmostEqual(60 / peces["bpm"], tambor["beatS"], places=4)
-        self.assertEqual(peces["bars"][0], "C5:4 C5:8 C5:8")
-        self.assertEqual(len(peces["bars"]), 32)
+    def test_villa_recordings_keep_the_drummers_beat(self):
+        self.assertEqual(self.villa["playlist"], ["tamborilero", "peces", "campana"])
+        songs = self.villa["songs"]
+        for sid in self.villa["playlist"]:
+            song = songs[sid]
+            beat = song.get("beatS") or 60 / song["bpm"]
+            self.assertAlmostEqual(beat, songs["tamborilero"]["beatS"], places=4)
+            self.assertTrue(0 <= song["offsetS"] < beat)
+            with open(os.path.join(ROOT, "public", song["file"]), "rb") as track:
+                self.assertEqual(track.read(4), b"OggS", sid)
 
     def test_the_band_is_pure(self):
         code = re.sub(r"/\*.*?\*/", "", self.carol, flags=re.S)

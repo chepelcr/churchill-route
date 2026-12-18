@@ -43,8 +43,8 @@ let djV = null;         // { gain, filter, nextAt, bar } — DJ Urtech on the Pa
 // LA VILLA NAVIDEÑA (`audio.json → villa`): sus canciones en ciclo. Una sola reproducción para todos los parlantes,
 // que se pausa al salir del parque y sigue donde iba al volver
 const VILLA = AUDIO.villa || { playlist: [], songs: {}, level: 0.75 };
-let villaGain = null, villaIndex = 0, retryVilla = 0;
-const villaTracks = {};   // id → { el (Audio) } | { buffer, source, startedAt, offset, rendering }
+let villaGain = null, villaIndex = 0;
+const villaTracks = {};   // id → descarga comprimida, búfer de reproducción y posición
 let radioV = null;      // createRadio(…) — the stations, on the music bus
 
 function loadMuted() {
@@ -386,9 +386,8 @@ const BUILT_IN = { ...RECIPES };
 
 // ---- offline render: the sounds AS FILES ------------------------------------
 //
-// This game synthesises everything at runtime and ships no audio assets, which
-// is why its whole soundtrack costs zero bytes of download. But a procedural
-// sound cannot be dropped into a trailer, and it cannot be REGRESSION-TESTED
+// Unlike the villa recordings, a procedural sound cannot be dropped
+// into a trailer, and it cannot be REGRESSION-TESTED
 // either — you cannot diff a thing that only exists while it is playing.
 //
 // `renderOffline` fixes both with one move: it re-runs a recipe into an
@@ -463,19 +462,55 @@ export { encodeWav };
 
 // ---- public facade ---------------------------------------------------------
 
-/** La pista de una partitura, que se toca entera una vez (en segundo plano) y después es una grabación más. */
-function villaScore(id) {
-  let tr = villaTracks[id];
-  if (tr) return tr;
-  tr = villaTracks[id] = { buffer: null, source: null, startedAt: 0, offset: 0 };
-  const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
-  tr.rendering = renderSong(Offline, VILLA.songs[id], (c) => seededNoise(c)).then((buffer) => { tr.buffer = buffer; }).catch((e) => { console.warn("villancico", id, e); villaNext(); });
+// La portada descarga los archivos una vez. Solo se expande la pista actual
+// y, cerca del cambio, la siguiente. Así no quedan tres canciones en PCM en
+// el teléfono. El contexto fuera de línea no requiere un gesto ni emite audio.
+async function villaFile(file) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetch(import.meta.env.BASE_URL + file, { signal: controller.signal });
+    if (!response.ok) throw Error(`HTTP ${response.status}`);
+    return await response.arrayBuffer();
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function villaTrack(id, decode = true) {
+  const song = VILLA.songs[id];
+  const tr = villaTracks[id] ??= { offset: 0, retryAt: 0 };
+  if (tr.buffer || tr.decoding || tr.retryAt > Date.now()) return tr;
+  if (song.file && !tr.download) {
+    tr.download = villaFile(song.file).catch(error => {
+      villaFailed(id, tr, error);
+      return null;
+    });
+  }
+  if (decode) {
+    const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+    tr.decoding = (async () => {
+      if (song.file) {
+        const data = await tr.download;
+        // decodeAudioData consume su argumento. Conservamos el original para la próxima vuelta.
+        if (data) tr.buffer = await new Offline(2, 1, 32000).decodeAudioData(data.slice(0));
+      } else {
+        tr.buffer = await renderSong(Offline, song, c => seededNoise(c));
+      }
+    })().catch(error => villaFailed(id, tr, error)).finally(() => { tr.decoding = null; });
+  }
   return tr;
 }
+
+function villaFailed(id, tr, error) {
+  console.warn("villancico", id, error);
+  tr.download = null;
+  tr.retryAt = Date.now() + 30000;
+}
+
 function villaPause(id) {
   const tr = villaTracks[id];
   if (!tr) return;
-  if (tr.el && !tr.el.paused) { tr.el.pause(); retryVilla = 0; }
   if (tr.source) {
     const src = tr.source;
     tr.offset = Math.min(tr.buffer.duration - 0.05, ctx.currentTime - tr.startedAt);
@@ -484,10 +519,10 @@ function villaPause(id) {
   }
 }
 function villaNext() {
-  villaPause(VILLA.playlist[villaIndex % VILLA.playlist.length]);
-  villaIndex = (villaIndex + 1) % Math.max(1, VILLA.playlist.length);
-  const next = villaTracks[VILLA.playlist[villaIndex]];
-  if (next) { next.offset = 0; if (next.el) next.el.currentTime = 0; }
+  const prev = villaTracks[VILLA.playlist[villaIndex]];
+  prev.offset = 0;
+  if (VILLA.playlist.length > 1) prev.buffer = null;
+  villaIndex = (villaIndex + 1) % VILLA.playlist.length;
 }
 
 export const sfx = {
@@ -722,14 +757,15 @@ export const sfx = {
       * (1 - (RADIO.duck ?? 0.9) * Math.sqrt(Math.max(0, Math.min(1, duck))));
     radioV.tick(this.station === "off" ? 0 : lvl);
   },
-  // LA MÚSICA DE LA VILLA: las canciones de `audio.json → villa.playlist`, una tras otra y en ciclo. Devuelve en qué
-  // TIEMPO de la canción va (negras desde su primer golpe) para que el tambor del desfile la siga, o null si todavía
-  // no suena. Una grabación (`file`) es un <audio>; una partitura (`score`) se toca una vez fuera de línea
-  // (`audio/carol.js`) y se reproduce como búfer.
+  preloadVilla() {
+    if (!BROWSER) return;
+    for (const id of VILLA.playlist) villaTrack(id, id === this.villaSong);
+  },
+  // Devuelve el tiempo de la pista para sincronizar el tambor del desfile.
   villaRadio(level) {
-    const id = VILLA.playlist[villaIndex % Math.max(1, VILLA.playlist.length)], song = VILLA.songs[id];
+    const id = this.villaSong, song = VILLA.songs[id];
     if (!level || !ctx || ctx.state !== "running" || !song) {
-      for (const tid of Object.keys(villaTracks)) villaPause(tid);
+      villaPause(id);
       return null;
     }
     if (!villaGain) {
@@ -739,25 +775,12 @@ export const sfx = {
     }
     villaGain.gain.setTargetAtTime(level * (VILLA.level ?? 0.75) * (song.level ?? 1), ctx.currentTime, 0.08);
     const beatS = song.beatS ?? 60 / song.bpm, offsetS = song.offsetS || 0;
-    if (song.file) {
-      // las partituras que vienen se tocan fuera de línea mientras suena la grabación: llegan listas a su turno
-      for (const sid of VILLA.playlist) if (VILLA.songs[sid]?.bars) villaScore(sid);
-      let tr = villaTracks[id];
-      if (!tr) {
-        const el = new Audio(import.meta.env.BASE_URL + song.file);
-        el.loop = VILLA.playlist.length < 2;
-        el.addEventListener("ended", () => { el.currentTime = 0; villaNext(); });
-        ctx.createMediaElementSource(el).connect(villaGain);
-        tr = villaTracks[id] = { el };
-      }
-      if (tr.el.paused && ctx.currentTime >= retryVilla) {
-        retryVilla = ctx.currentTime + 1;
-        tr.el.play().catch(() => {});
-      }
-      return tr.el.paused || tr.el.readyState < 2 ? null : (tr.el.currentTime - offsetS) / beatS;
+    const tr = villaTrack(id);
+    if (!tr.buffer) {
+      // Una descarga fallida en segundo plano nunca interrumpe la pista en curso.
+      if (tr.retryAt > Date.now()) villaNext();
+      return null;
     }
-    const tr = villaScore(id);
-    if (!tr.buffer) return null;
     if (!tr.source) {
       const src = ctx.createBufferSource();
       src.buffer = tr.buffer;
@@ -771,10 +794,14 @@ export const sfx = {
       src.start(0, tr.offset);
       tr.source = src;
     }
-    return (ctx.currentTime - tr.startedAt - offsetS) / beatS;
+    const elapsed = ctx.currentTime - tr.startedAt;
+    if (tr.buffer.duration - elapsed < 10 && VILLA.playlist.length > 1) {
+      villaTrack(VILLA.playlist[(villaIndex + 1) % VILLA.playlist.length]);
+    }
+    return (elapsed - offsetS) / beatS;
   },
   /** La canción que suena (o sonaría) en la villa: su id del registro. */
-  get villaSong() { return VILLA.playlist[villaIndex % Math.max(1, VILLA.playlist.length)] || null; },
+  get villaSong() { return VILLA.playlist[villaIndex] || null; },
   radioStop() { if (radioV && ctx) radioV.stop(); },
   /** What the mix is doing right now — for a probe or the console, never logic. */
   get mix() {

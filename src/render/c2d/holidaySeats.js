@@ -1,18 +1,26 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { TURN, platform, roofLift, saddle, bench, sleighFloor } from "../../domain/carousel.js";
+import { TURN, platform, saddle, bench, sleighFloor, canopyBase } from "../../domain/carousel.js";
 
 const V = MATERIALS.seasons.villa;
 const { bronze, gold, gilt, glint, scarlet, merlot, dark, ivory, antler } = V;
 const path = (n, fn) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
 
 // Marco tangente a la órbita. +x es la marcha, -y da a la pasarela.
+// LA BARRA ATRAVIESA AL VENADO delante de la montura, como en un carrusel de verdad: es de donde se agarra quien
+// monta. Va unida al animal y sube y baja con él, así que es más larga que el hueco entre el plato y el techo: lo que
+// sobra entra por el plato y por el techo, donde la esperan sus casquillos (`bushings`, fijos).
+export const poleU = 0.3;
+const poleBottom = platform - 0.5, poleTop = canopyBase + 0.5;
 export function pole(R) {
-  const x = -0.64;
-  R.line([[x, 0, platform], [x, 0, 4.95+roofLift]], 0.075, bronze);
-  R.line(path(136, t => [x + 0.042 * Math.cos(17 * TURN * t), 0.042 * Math.sin(17 * TURN * t), platform + (4.92+roofLift - platform) * t]), 0.042, gilt);
-  for (const h of [platform, 4.71+roofLift]) {
-    R.line([[x, 0, h], [x, 0, h + 0.2]], 0.128, gold);
-    R.dot([x, 0, h + 0.1], 0.107, bronze);
+  const x = poleU;
+  R.line([[x, 0, poleBottom], [x, 0, poleTop]], 0.075, bronze);
+  R.line(path(150, t => [x + 0.042 * Math.cos(19 * TURN * t), 0.042 * Math.sin(19 * TURN * t), poleBottom + (poleTop - poleBottom) * t]), 0.042, gilt);
+}
+// Los casquillos de la barra: en el plato y bajo el alero, quietos mientras la barra corre por ellos.
+export function bushings(R) {
+  for (const h of [platform, canopyBase - 0.2]) {
+    R.line([[poleU, 0, h], [poleU, 0, h + 0.2]], 0.128, gold);
+    R.dot([poleU, 0, h + 0.1], 0.107, bronze);
   }
 }
 

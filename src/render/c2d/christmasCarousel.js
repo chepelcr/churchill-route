@@ -1,6 +1,7 @@
-// Tallado por secciones en metros. El pabellón queda fijo, el plato gira y cada venado sube por su varilla.
+// Tallado por secciones en metros. COMO UN CARRUSEL DE VERDAD, la base queda fija y todo lo demás gira junto: el
+// plato, el centro con sus espejos y el techo (`rotor`), y cada venado sube y baja con su barra.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { TURN, platform, roofLift, rimRadius, mirrorCount, mirrorLayout } from "../../domain/carousel.js";
+import { TURN, platform, roofLift, rimRadius, mirrorCount, mirrorLayout, canopyBase } from "../../domain/carousel.js";
 
 const V = MATERIALS.seasons.villa;
 const { gold, gilt, glint, bronze, brass, merlot, lacquer, scarlet, lamp, amber } = V;
@@ -10,15 +11,17 @@ const polar = (a, r, h) => [Math.cos(a) * r, Math.sin(a) * r, h];
 const panel = (a, r) => (x, h, d = 0) =>
   [(r + d) * Math.cos(a) - x * Math.sin(a), (r + d) * Math.sin(a) + x * Math.cos(a), h];
 
+// EL ESPEJO ES UN MOSAICO DE VIDRIOS, sin reflejo: una sola capa de cuadros de tonos de espejo, y nada detrás que
+// pelee por la misma profundidad (la capa de vidrio y el brillo de abajo se veían como un reflejo a medias).
 function pixelMirror(R, p, b, d, low, spring, panelIndex) {
-  const columns = 4, rows = 18, top = spring + b;
-  const cellW = 2 * b / columns, cellH = (top - low) / rows, gap = 0.012;
-  const palette = [V.mirror, V.mirror, "#dce8ef", "#fdfefe", V.silver];
+  const columns = 4, rows = 22, top = spring + b;
+  const cellW = 2 * b / columns, cellH = (top - low) / rows, gap = 0.006;
+  const palette = V.mirrorPixels;
   const topAt = x => Math.abs(x) <= b ? spring + Math.sqrt(Math.max(0, b * b - x * x)) : spring;
   for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
     const x0 = -b + col * cellW, x1 = x0 + cellW;
-    const z0 = low + row * cellH, z1 = z0 + cellH;
-    if (z1 > topAt(Math.max(Math.abs(x0), Math.abs(x1)))) continue;
+    const z0 = low + row * cellH, z1 = Math.min(z0 + cellH, topAt(Math.max(Math.abs(x0), Math.abs(x1))));
+    if (z1 - z0 < cellH * 0.35) continue;
     const pattern = (panelIndex * 7 + row * 5 + col * 11) % 13;
     const ink = pattern < 2 ? palette[2] : pattern === 4 ? palette[3] : pattern === 8 ? palette[4] : palette[0];
     R.poly([p(x0 + gap, z0 + gap, d), p(x1 - gap, z0 + gap, d),
@@ -68,8 +71,6 @@ function plinth(R, r) {
   R.poly(ring(64, a => polar(a, k - 0.14, platform - 0.024)), V.lacquer);
   garlands(R, r, 0.19, 32, 0.082);
   garlands(R, k, 0.73, 20, 0.09);
-  // Una guirnalda independiente sigue el borde superior de los espejos.
-  garlands(R, k + 0.025, mirrorLayout(r).high, 20, 0.09);
   for (let i = 0; i < 128; i++) {
     const a = TURN * i / 128;
     R.glow(polar(a, m + 0.034, 0.395), 0.072, amber);
@@ -77,36 +78,22 @@ function plinth(R, r) {
   }
 }
 
-// Ventanas arqueadas en planos tangentes. La misma abertura recibe el espejo de Three.
-export function mirrorPanels(R, r, glass) {
-  const { center: c, halfWidth, low, spring, distance } = mirrorLayout(r);
+// Ventanas arqueadas en planos tangentes, del piso del plato hasta el alero: un marco de bronce, el espejo de
+// cuadros y, entre ventana y ventana, una pilastra dorada con sus focos.
+export function mirrorPanels(R, r) {
+  const { center: c, halfWidth, low, spring } = mirrorLayout(r);
   const n = mirrorCount, w = c * Math.tan(Math.PI / n);
   for (let j = 0; j < n; j++) {
     const a = TURN * j / n, p = panel(a, c);
     const arch = (b, d) => [p(-b, low, d), ...sample(10, t => p(-b * Math.cos(t * Math.PI), spring + b * Math.sin(t * Math.PI), d)), p(b, low, d)];
-    if (glass) {
-      R.poly(arch(halfWidth, distance - c), V.mirror);
-      pixelMirror(R, p, halfWidth, distance - c + 0.002, low, spring, j);
-      continue;
-    }
-    R.poly([p(-w, platform), p(w, platform), p(w, 4.99+roofLift), p(-w, 4.99+roofLift)], merlot);
-    R.poly(arch(w * 0.89, 0.012), bronze);
-    pixelMirror(R, p, w * 0.82, 0.026, low, spring, j);
-    R.poly(arch(w * 0.82, 0.024), glint);
-    R.line([p(-w, 0.9), p(-w, 5.62)], 0.061, gold);
-    const cup = (k, d) => [p(-w * k, 4.86, d), ...sample(8, t =>
-      p(-w * k * 0.55 * Math.cos(Math.PI * t), 4.04 - 0.32 * k * Math.sin(Math.PI * t), d)), p(w * k, 4.86, d)];
-    R.poly(cup(1, 0.015), gold);
-    crystal(R, cup(0.85, 0.03), amber);
-    for (let i = -1; i <= 1; i++) {
-      R.glowLine([p(i * w * 0.26, 3.98 + Math.abs(i) * 0.09, 0.07), p(i * w * 0.46, 4.8, 0.07)], 0.11, i ? V.light : lamp);
-    }
-    R.glow(p(0, 4.01, 0.09), 0.142, lamp);
-    R.poly([p(-w*.82,5.07,.02),p(w*.82,5.07,.02),p(w*.82,5.78,.02),p(-w*.82,5.78,.02)],bronze);
-    R.glowLine([p(-w*.72,5.4,.05),p(0,5.68,.06),p(w*.72,5.4,.05)],.09,amber);
-    R.glow(p(0,5.34,.08),.137,lamp);
+    R.poly([p(-w, platform), p(w, platform), p(w, canopyBase + 0.04), p(-w, canopyBase + 0.04)], merlot);
+    R.poly(arch(w * 0.97, 0.012), bronze);
+    // el fondo plateado: entre cuadro y cuadro se ve una junta fina de espejo, no el bronce del marco
+    R.poly(arch(halfWidth, 0.022), V.silver);
+    pixelMirror(R, p, halfWidth, 0.03, low, spring, j);
+    R.line([p(-w, 0.9), p(-w, canopyBase)], 0.061, gold);
+    for (let k = 0; k < 5; k++) R.glow(p(-w, 1.6 + k * (canopyBase - 2) / 4, 0.05), 0.07, k % 2 ? amber : lamp);
     R.dot(p(-w, 3.74, 0.04), 0.082, gilt);
-    for (const s of [-1, 1]) R.line([p(-w, 4.58, 0.048), p(-w + s * 0.102, 3.87, 0.048), p(-w, 3.81, 0.048)], 0.031, bronze);
   }
 }
 
@@ -183,22 +170,51 @@ function canopy(R, r, height, flat) {
   R.ball([0, 0, height - 0.108], 0.11, gilt);
 }
 
-export function christmasFrame(R, item, flat) {
+// Gira los puntos de un aparejo alrededor del eje del carrusel (el techo y el centro van con el plato).
+function spun(R, spin) {
+  if (!spin) return R;
+  const c = Math.cos(spin), s = Math.sin(spin);
+  const at = ([x, y, z]) => [x * c - y * s, x * s + y * c, z];
+  return { ...R,
+    poly: (pts, ink) => R.poly(pts.map(at), ink),
+    glowPoly: R.glowPoly && ((pts, ink) => R.glowPoly(pts.map(at), ink)),
+    line: (pts, w, ink) => R.line(pts.map(at), w, ink),
+    glowLine: (pts, w, ink) => R.glowLine(pts.map(at), w, ink),
+    dot: (p, r, ink) => R.dot(at(p), r, ink),
+    glow: (p, r, ink) => R.glow(at(p), r, ink),
+    ball: (p, r, ink) => R.ball(at(p), r, ink) };
+}
+
+/** LO QUE GIRA: el centro con sus espejos, su columna y el techo, con la guirnalda que cuelga bajo el alero. */
+export function rotor(R, item, flat = false) {
   const r = item.widthM / 2, c = r * 0.27;
+  if (flat) { R.at(5, () => canopy(R, r, item.heightM, true)); return; }
+  R.at(2, () => {
+    mirrorPanels(R, r);
+    lathe(R, [[c, 0.76], [c, 0.91, merlot], [c, 0.99, gold], [c - 0.08, 1.01, glint]], 32);
+    lathe(R, [[c, 4.76], [c + 0.06, 4.85, gilt], [c+0.06,4.8+roofLift,bronze], [c + 0.18, 4.97+roofLift, brass]], 32);
+  });
+  R.at(5, () => {
+    garlands(R, rimRadius(r) + 0.025, canopyBase - 0.38, 20, 0.09);
+    canopy(R, r, item.heightM);
+  });
+}
+
+/**
+ * El carrusel en el lienzo: la base fija y, girada `spin` (la fase del plato), lo que gira. `part`: "base" sólo la
+ * base (en 3D el resto lo arma `three/holidayRide.js`, que lo hace girar), "all" todo.
+ */
+export function christmasFrame(R, item, flat, { part = "all", spin = 0 } = {}) {
+  const r = item.widthM / 2;
   if (flat) {
     // A plomo el toldo tapa las monturas y los espejos. Dibujar sólo los bordes visibles.
     R.at(0.5, () => {
       R.poly(ring(48, a => polar(a, r, 0.12)), lacquer);
       for (const p of ring(48, a => polar(a, r * 0.95, 0.39))) R.glow(p, 0.09, lamp);
     });
-    R.at(5, () => canopy(R, r, item.heightM, true));
+    if (part !== "base") rotor(spun(R, spin), item, true);
     return;
   }
   R.at(0.5, () => plinth(R, r));
-  R.at(2, () => {
-    mirrorPanels(R, r, false);
-    lathe(R, [[c, 0.76], [c, 0.91, merlot], [c, 0.99, gold], [c - 0.08, 1.01, glint]], 32);
-    lathe(R, [[c, 4.76], [c + 0.06, 4.85, gilt], [c+0.06,4.8+roofLift,bronze], [c + 0.18, 4.97+roofLift, brass]], 32);
-  });
-  R.at(5, () => canopy(R, r, item.heightM));
+  if (part !== "base") rotor(spun(R, spin), item);
 }

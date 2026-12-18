@@ -112,9 +112,11 @@ function handrails(R, item) {
   });
 }
 
+// EL PABELLÓN: las pasarelas y la base, fijas. En 3D lo que gira lo arma `three/holidayRide.js`; en el lienzo el
+// techo se pinta girado con la fase del plato.
 export function pavilion(R, item) {
   deck(R, item);
-  christmasFrame(R, item, !sink3d());
+  christmasFrame(R, item, !sink3d(), sink3d() ? { part: "base" } : { spin: ridePhase(item) });
 }
 // La identidad permanece entre refrescos del catálogo. Los anfitriones se quedan fuera del paso.
 const staff = { operator: {}, artisan: {} };

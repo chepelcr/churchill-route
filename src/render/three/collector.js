@@ -276,7 +276,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       let ride = rides.get(key);
       if (ride?.width !== item.widthM) {
         if (ride) { group.remove(ride.group); ride.dispose(); }
-        ride = createHolidayRide(renderer, materials.structures, item.widthM / 2);
+        ride = createHolidayRide(renderer, materials, item);
         ride.width = item.widthM;
         rides.set(key, ride);
         group.add(ride.group);

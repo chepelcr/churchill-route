@@ -12,10 +12,14 @@ export const dockEdge = (radius,u) => Math.sqrt(Math.max(0, (rimRadius(radius)-0
 export const isSleigh = i => mounts[i] === "sleigh";
 export const TURN = 2 * Math.PI;
 export const mirrorCount = 12;
+// LOS ESPEJOS DEL CENTRO SUBEN HASTA EL TECHO: el arco remata a 12 cm del alero (`canopyBase`), no donde estaba el
+// techo antes de levantarlo.
+export const canopyBase = 4.95 + roofLift;
 export function mirrorLayout(radius) {
   const center = radius * 0.255;
   const halfWidth = center * Math.tan(Math.PI / mirrorCount) * 0.9;
-  return { center, distance: center + 0.036, halfWidth, low: 1.01, spring: 5.28, high: 5.28 + halfWidth };
+  const high = canopyBase - 0.12, spring = high - halfWidth;
+  return { center, distance: center + 0.036, halfWidth, low: 1.01, spring, high };
 }
 export const exitLane = 1.5;
 export const exitAngle = radius => Math.acos(Math.min(1, exitLane / radius));

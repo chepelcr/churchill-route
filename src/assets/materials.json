@@ -2447,6 +2447,7 @@
       "glint": "#ffdf8c",
       "bronze": "#c37b31",
       "mirror": "#f3f5f6",
+      "mirrorPixels": ["#f3f5f6", "#f3f5f6", "#dce8ef", "#fdfefe", "#edfaff"],
       "silver": "#edfaff",
       "antler": "#ffda91",
       "chestnut": "#8c4429",

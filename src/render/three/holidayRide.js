@@ -1,27 +1,41 @@
 import { Group } from "three";
 import { Faces } from "./geometry.js";
 import { meshRig } from "./rigMesh.js";
-import { choices, mounts, seatPose, sleighFloor, orbit, platform } from "../../domain/carousel.js";
-import { holidaySeat, gate, pole, sleighSeat } from "../c2d/holidaySeats.js";
-import { mirrorPanels } from "../c2d/christmasCarousel.js";
+import { choices, mounts, seatPose, sleighFloor, platform } from "../../domain/carousel.js";
+import { holidaySeat, gate, pole, bushings, sleighSeat } from "../c2d/holidaySeats.js";
+import { rotor } from "../c2d/christmasCarousel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
-function piece(material, paint) {
-  const faces = new Faces(), rig = meshRig(faces, 0, 0, 0, 1, 0);
+// una pieza armada una vez: lo que tiene cuerpo y, aparte, lo que alumbra (focos y vidrios de luz)
+function piece(materials, paint) {
+  const faces = new Faces(), lights = new Faces(), rig = meshRig(faces, 0, 0, 0, 1, 0, null, { emissive: lights });
   paint(rig);
   rig.flush();
-  const mesh = faces.mesh(material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
+  const group = new Group(), meshes = [];
+  for (const [f, material, shadow] of [[faces, materials.structures, true], [lights, materials.lenses, false]]) {
+    if (!f.n) continue;
+    const mesh = f.mesh(material);
+    mesh.castShadow = mesh.receiveShadow = shadow;
+    group.add(mesh);
+    meshes.push(mesh);
+  }
+  group.userData.meshes = meshes;
+  return group;
 }
+const disposeOf = (group) => { for (const m of group.userData.meshes || []) m.geometry.dispose(); };
 
-export function createHolidayRide(renderer, material, radius) {
+/**
+ * EL CARRUSEL QUE GIRA (`item`: el del catálogo). Como uno de verdad, gira todo junto: el plato, el centro con sus
+ * espejos y el techo (`rotor`), y las monturas, cada una con su barra subiendo y bajando con ella; la base es del
+ * armado fijo (`c2d/villa.js → pavilion`).
+ */
+export function createHolidayRide(renderer, materials, item) {
+  const radius = item.widthM / 2;
   const group = new Group();
-  const models = choices.map(type => piece(material, R => holidaySeat(R, type)));
-  const door = piece(material, gate), rod = piece(material, pole), bench = piece(material, sleighSeat);
-  const mirrors = piece(material, R => mirrorPanels(R, radius, true));
-  mirrors.castShadow = mirrors.receiveShadow = false;
-  group.add(mirrors);
+  const models = choices.map(type => piece(materials, R => holidaySeat(R, type)));
+  const door = piece(materials, gate), rod = piece(materials, pole), bench = piece(materials, sleighSeat), bush = piece(materials, bushings);
+  const crown = piece(materials, R => rotor(R, item));
+  group.add(crown);
   const seats = mounts.map(type => {
     const root = new Group(), model = models[choices.indexOf(type)].clone();
     root.add(model);
@@ -30,12 +44,16 @@ export function createHolidayRide(renderer, material, radius) {
     if (flap) {
       flap.position.set(0, sleighFloor, -0.598);
       root.add(flap, seat);
-    } else root.add(rod.clone());
+    } else {
+      // la barra va con el venado (sube y baja con él); los casquillos, con el plato
+      model.add(rod.clone());
+      root.add(bush.clone());
+    }
     group.add(root);
     return { root, model, flap, seat };
   });
   // El disco gira con las varillas. Una banda interior deja libre la junta con el zócalo.
-  const disc = piece(material, R => {
+  const disc = piece(materials, R => {
     const r = radius * 0.812;
     R.poly(R.circle([0,0,platform],[1,0,0],[0,1,0],r,64), MATERIALS.seasons.villa.berry);
     for (const { u, v } of mounts.map((_, i) => seatPose(i, 0, radius))) R.dot([u,v,platform],0.088,MATERIALS.seasons.villa.gold);
@@ -44,7 +62,7 @@ export function createHolidayRide(renderer, material, radius) {
   return {
     group, reflect: () => 0,
     update(phase, slot, open, wheelchair) {
-      disc.rotation.y = -phase;
+      disc.rotation.y = crown.rotation.y = -phase;
       seats.forEach(({ root, model, flap, seat }, i) => {
         const { u, v, angle, lift } = seatPose(i, phase, radius);
         root.position.set(u, 0, v);
@@ -55,7 +73,7 @@ export function createHolidayRide(renderer, material, radius) {
       });
     },
     dispose() {
-      for (const m of [...models, door, rod, bench, mirrors, disc]) m.geometry.dispose();
+      for (const g of [...models, door, rod, bench, bush, crown, disc]) disposeOf(g);
     },
   };
 }

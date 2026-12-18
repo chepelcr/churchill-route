@@ -51,19 +51,40 @@ export async function setup(){
   footHeightM:0,gaitState:newGait(),cameraFacing:0,lookYaw:0,vx:0,vy:0};
  modelNow(DEFAULT_AVATAR);modelNow(dressForVilla(DEFAULT_AVATAR,band,true));
  const bell=find('villa-bell');
- // Estos tres personajes se crean antes del cuadro cero; durante cada plano
- // llegan caminando desde fuera de cámara y toman el relevo del actor principal.
- const role=(id,ref,start,end)=>{
+ // Estos tres personajes se crean antes del cuadro cero y llegan caminando a su puesto. El del farol y el del
+ // buzón llegan en L, como se llega de verdad: por el sendero del frente (el del farol de derecha a izquierda, el
+ // del buzón de izquierda a derecha) y después rampa arriba. `route`: los puntos en el marco del puesto (metros) y
+ // el cuadro en que pasa por cada uno. Se visten con su ropa: el uniforme de la banda es sólo del tamborilero.
+ const role=(id,ref,route,frames)=>{
    const look=lookFor('puerto',`villa-reel:${id}`);
    modelNow(look);
+   const at=offset(ref,...route[0]);
+   // la misma ropa caminando y tomando el relevo (`_avatar` es la que usa el peatón al dibujarse)
    const p={kind:'paseante',villaGuest:true,persistent:true,reelLead:true,seed:`villa-reel:${id}`,
-     x:offset(ref,...start).x,y:offset(ref,...start).y,ang:ref.angle-pi/2,ph:id.length*1.3,wait:0,look};
+     x:at.x,y:at.y,ang:ref.angle-pi/2,ph:id.length*1.3,wait:0,look,_avatar:look};
    pedestrians.push(p);
-   return {id,ref,start,end,actor:p,look};
+   return {id,ref,route:route.map(q=>offset(ref,...q)),frames,actor:p,look};
  };
- const lanternNPC=role('farol',shop,[-5.8,7.4],[.59,1.36]);
- const mailboxNPC=role('buzon',box,[5.8,7.2],[-.32,1.84]);
- const bellNPC=role('campana',bell,[-6.8,7.6],[-.38,1.22]);
+ const lanternNPC=role('farol',shop,[[5.2,6],[.55,6],[.59,1.36]],[0,55,110]);
+ const mailboxNPC=role('buzon',box,[[-4.6,6],[-.4,6],[-.32,1.84]],[172,224,278]);
+ const bellNPC=role('campana',bell,[[-6.8,7.6],[-.38,1.22]],[360,422]);
+ // dónde va cada uno en el cuadro f: tramo a tramo, arrancando y llegando suave, y mirando hacia donde camina
+ const walkAt=(npc,f)=>{
+   const {route:R,frames:F}=npc;
+   if(f<=F[0])return {...R[0],ang:Math.atan2(R[1].y-R[0].y,R[1].x-R[0].x)};
+   const i=Math.min(F.length-2,F.findLastIndex(t=>t<=f));
+   const span=F[i+1]-F[i];
+   let k=clamp((f-F[i])/span);
+   if(i===0)k=k<.25?2*k*k:k;                 // arranca
+   if(i===F.length-2)k=k>.75?1-2*(1-k)**2:k; // llega
+   if(i===0&&F.length===2)k=ease((f-F[0])/span);
+   const a=R[i],b=R[i+1],seg=Math.atan2(b.y-a.y,b.x-a.x);
+   let ang=seg;
+   // el giro de la esquina, repartido en un tercio de segundo a cada lado
+   if(i>0&&f-F[i]<5){const prev=Math.atan2(a.y-R[i-1].y,a.x-R[i-1].x);ang=prev+Math.atan2(Math.sin(seg-prev),Math.cos(seg-prev))*(.5+(f-F[i])/10);}
+   if(i<F.length-2&&F[i+1]-f<5){const next=Math.atan2(R[i+2].y-b.y,R[i+2].x-b.x);ang=seg+Math.atan2(Math.sin(next-seg),Math.cos(next-seg))*(.5-(F[i+1]-f)/10);}
+   return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,ang};
+ };
  const holiday={gear:{},lanterns:[{...designs[1],id:1,ready:true}],active:null};
  const position=(ref,x,y,z)=>{
    const p=offset(ref,x,z);return [p.x,p.y,ground(ref)+y];
@@ -75,24 +96,26 @@ export async function setup(){
    key(0,origin,[-10.18,1.84,35.45],[-9.12,1.59,32],47),
    key(38,origin,[-9.2,1.88,35.68],[-9.12,1.57,32],50),
    key(58,origin,[-8.42,2.75,36.25],[-9.12,1.42,32],54),
-   key(80,origin,[-8.44,18,47],[-8,3,26],65),
-   key(109,origin,[-2,47,86],[0,5,-5],69),
-   key(134,origin,[2,48,88],[0,5,-6],69),
-   key(162,origin,[-9.6,20,47],[-11,3,24],64),
-   key(179,shop,[.2,8.8,6.32],[0,1.8,.46],60),
-   key(190,shop,[-1.1,3.98,3.73],[.1,1.53,.44],58),
-   key(202,shop,[-2.43,2.46,2.57],[.06,1.59,.37],54),
-   key(226,shop,[-2.54,2.3,1.65],[.06,1.54,.51],54),
-   key(242,shop,[-2.78,3.1,2.44],[.12,1.49,.75],57),
-   key(253,origin,[-10,8.1,28.4],[-6,1.7,24],64),
-   key(264,origin,[-2,10.9,30],[4,1.6,24],67),
-   key(278,origin,[11.86,7.83,27.62],[11.79,1.35,24],64),
-   key(293,box,[1.62,2.81,1.59],[0,1.39,.59],55),
-   key(308,box,[1.13,2.07,1.38],[.01,1.38,.61],46),
-   key(324,box,[1.14,2.01,1.22],[.01,1.34,.42],48),
-   key(347,box,[2.6,2.23,2.34],[0,1.17,.35],55),
-   key(364,box,[3.2,6.83,2.6],[0,1.33,.16],59),
-   key(387,origin,[9.1,9.3,21],[2.6,2,10],62),
+   // sin toma aérea al comienzo: del tamborilero se pasa al taller siguiendo al del farol
+   key(78,origin,[-8.3,3.4,36.9],[-10.9,1.45,30.6],57),
+   key(96,shop,[2.3,3.3,8.6],[.45,1.5,3.4],57),
+   key(110,shop,[1.2,3.9,6.6],[.2,1.65,.8],58),
+   key(122,shop,[-1.1,3.98,3.73],[.1,1.53,.44],58),
+   key(134,shop,[-2.43,2.46,2.57],[.06,1.59,.37],54),
+   key(158,shop,[-2.54,2.3,1.65],[.06,1.54,.51],54),
+   key(174,shop,[-2.78,3.1,2.44],[.12,1.49,.75],57),
+   // por el sendero del frente, con el del buzón entrando de izquierda a derecha (por encima de las farolas)
+   key(185,origin,[-7.5,8.6,34.8],[0,1.5,30],60),
+   key(196,origin,[-1.5,5.2,36.5],[5.5,1.4,30.2],60),
+   key(222,origin,[4.6,3.9,36.4],[11.4,1.4,29.8],58),
+   key(250,box,[.4,3.2,8],[-.35,1.5,3.3],57),
+   key(278,box,[1.8,3.0,3.2],[0,1.45,.9],56),
+   key(300,box,[1.62,2.81,1.59],[0,1.39,.59],55),
+   key(315,box,[1.13,2.07,1.38],[.01,1.38,.61],46),
+   key(331,box,[1.14,2.01,1.22],[.01,1.34,.42],48),
+   key(352,box,[1.05,1.98,1.32],[0,1.32,.36],46),
+   key(368,box,[2.6,2.23,2.34],[0,1.17,.35],55),
+   key(390,origin,[9.1,8.6,21],[2.6,2,10],62),
    key(412,bell,[3.54,2.63,4.34],[0,1.65,.61],56),
    key(431,bell,[2.96,2.18,3.29],[0,1.66,.51],54),
    key(446,bell,[3.75,3.49,4.95],[0,2,.2],58),
@@ -111,8 +134,9 @@ export async function setup(){
    key(778,origin,[2.7,16.52,38],[.7,18.32,46],53),
    key(798,origin,[1.9,18.7,39.65],[.7,18.84,46],49),
    key(819,origin,[7,23,43.2],[.7,18.84,46],58),
-   key(840,origin,[17,32,48],[1,13,33],64),
-   key(867,origin,[18,34,15],[14,6,-36],66),
+   // LA ÚNICA TOMA AÉREA: de la estrella se sube por detrás del árbol hasta ver el parque entero y se baja al pesebre
+   key(842,origin,[16,44,66],[1,4,-8],66),
+   key(868,origin,[24,38,8],[15,3,-38],66),
    key(900,crib,[1,12,13],[0,4,-7.2],61),
    key(928,crib,[.78,5.91,-.72],[-.4,4.1,-6.64],56),
    key(953,crib,[.65,5.61,-3.04],[-.24,3.77,-7.59],54),
@@ -138,30 +162,29 @@ export async function setup(){
   const progress=(a,b)=>ease((f-a)/(b-a));
   const slide=(a,b)=>clamp((f-a)/(b-a));
   for(const npc of roles){
-    const [from,to]=npc.id==='farol'?[118,178]:npc.id==='buzon'?[210,271]:[360,422];
-    const k=progress(from,to),a=offset(npc.ref,...npc.start),b=offset(npc.ref,...npc.end);
-    Object.assign(npc.actor,{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,
-      ang:npc.ref.angle-pi/2,ph:npc.actor.ph+dt*(k<1?2.4:0)});
+    Object.assign(npc.actor,walkAt(npc,f));
     npc.actor.baseM=parkWalkFloor(npc.actor.x,npc.actor.y)-ground(npc.actor);
     npc.actor.reach=null;
   }
-  const performer=f>=178&&f<257?lanternNPC:f>=271&&f<347?mailboxNPC:f>=422&&f<478?bellNPC:null;
+  const performer=f>=110&&f<203?lanternNPC:f>=278&&f<371?mailboxNPC:f>=422&&f<478?bellNPC:null;
   walk.actor=performer?.actor||hero;
   if(performer)walk.footHeightM=performer.actor.baseM;
   if(performer)state.player.avatar=performer.look;
-  state.progress.holiday=performer===lanternNPC?holiday:{gear:band,lanterns:[]};
-  if(f<152){
+  // el uniforme de la banda es del tamborilero: quien toma el relevo va con su ropa
+  state.progress.holiday=performer===lanternNPC?holiday:performer?{gear:{},lanterns:[]}:{gear:band,lanterns:[]};
+  if(f<110){
+    // el tamborilero se va hacia el paseo central (a la derecha) mientras la cámara busca el taller
     const d=Math.max(0,t-1.9)*1.43;
-    move(origin,-9.12-d,32,pi/2+progress(57,73)*pi/2,d?1.43:0);
-  }else if(f<257){
+    move(origin,-9.12+d,32,pi/2-progress(57,73)*pi/2,d?1.43:0);
+  }else if(f<203){
     settleHero();
-    if(performer===lanternNPC&&f===178){holiday.active=1;visit(walk,"lantern");}
+    if(performer===lanternNPC&&f===110){holiday.active=1;visit(walk,"lantern");}
     if(walk.visit)updateVisit(walk,dt);
   }else if(f<378){
-    if(f===257)delete walk.visit;
-    if(f===347)delete walk.visit;
+    if(f===203)delete walk.visit;
+    if(f===371)delete walk.visit;
     settleHero();
-    if(performer===mailboxNPC&&f===271)visit(walk,wishes[0]);
+    if(performer===mailboxNPC&&f===278)visit(walk,wishes[0]);
     if(walk.visit&&performer===mailboxNPC)updateVisit(walk,dt);
   }else if(f<838){
     delete walk.visit;

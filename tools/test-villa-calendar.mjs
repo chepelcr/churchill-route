@@ -1,8 +1,12 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
+import { readFileSync } from "node:fs";
+// La villa pública la empaca `vite.config.js` sólo en las ramas que se publican (GITHUB_REF); la prueba declara
+// la misma temporada por su cuenta para no depender de en qué rama ni en qué máquina corre.
+const season = JSON.parse(readFileSync(new URL("../tests/fixtures/villa-mora-v4.json", import.meta.url), "utf8")).seasons[0];
 const server = await createServer({server:{host:"127.0.0.1",port:0,watch:null,hmr:false},
-  define:{"import.meta.env.VITE_SEASONS_API_URL":JSON.stringify("")}});
+  define:{"import.meta.env.VITE_SEASONS_API_URL":JSON.stringify(""), "import.meta.env.VILLA_PUBLIC":JSON.stringify(season)}});
 await server.listen();
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM });
 try {

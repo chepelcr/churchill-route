@@ -1,84 +1,10 @@
-import { designs } from "../domain/villaLights.js";
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { economy } from "../game/economy.js";
 import { products } from "../avatar/holiday.js";
 import { listPhotos, removePhoto } from "../game/photos.js";
 import { useT } from "../i18n/index.js";
-
-function designOf(kit) {
-  const { shape = "hex", color = "#cf3041", trim = "#ffc953", motif = "star", name = "",
-    power = 1, pulse = false, glow = "#ffe791" } = kit;
-  return { shape, color, trim, motif, name, power, pulse, glow };
-}
-
-function Kit({ kit, onEquip }) {
-  const t = useT();
-  const [design, set] = useState(() => designOf(kit.draft || kit));
-  const [history, remember] = useState([]);
-  const [saved, confirm] = useState(false);
-  const equipped = economy.holiday.active === kit.id;
-  const others = economy.holiday.lanterns.filter(l => l.id !== kit.id && l.ready);
-  const change = (fields, undo = false) => {
-    const next = { ...design, ...fields };
-    remember(undo ? history.slice(0,-1) : [...history.slice(-19), design]);
-    set(next);
-    confirm(false);
-    economy.draftLantern(kit.id, next);
-  };
-  const save = equip => {
-    if (!economy.saveLantern({ ...design, id: kit.id }, equip)) return;
-    remember([]);
-    confirm(true);
-    if (equip) onEquip?.();
-  };
-  const status = kit.draft ? "draft" : equipped ? "active" : !kit.ready ? "pending" : saved ? "savedKit" : null;
-  return <section className="villa-kit">
-    <div className="villa-preview">
-      <div className={"villa-paper " + design.shape + (design.pulse ? " pulse" : "")} style={{
-        background: design.color, color: design.trim, filter: `drop-shadow(0 0 ${design.power*8}px ${design.glow})`,
-      }}>{({ star: "★", snow: "❄", heart: "♥", wave: "≈" })[design.motif]}</div>
-      <b>{design.name || t("holiday.light")} #{kit.id}</b>
-      {status && <small>{t("holiday." + status)}</small>}
-    </div>
-    <div className="villa-fields">
-      <input aria-label={t("holiday.naming")} placeholder={t("holiday.naming")} maxLength={32}
-        value={design.name} onKeyDown={e => { if (e.key !== "Escape") e.stopPropagation(); }} onChange={e => change({ name: e.target.value })} />
-      <div className="villa-bases">
-        {designs.map(({ name, ...base }) => <button className="btn secondary" key={name}
-          onClick={() => change(base)}><i style={{ background: base.color }} />{t("villa." + name)}</button>)}
-        {others.length > 0 && <select aria-label={t("holiday.copy")} value="" onChange={e => {
-          const other = others.find(l => l.id === Number(e.target.value));
-          if (other) change({ ...designOf(other), name: design.name });
-        }}>
-          <option value="">{t("holiday.copy")}</option>
-          {others.map(l => <option value={l.id} key={l.id}>{l.name || t("holiday.light")} #{l.id}</option>)}
-        </select>}
-      </div>
-      {["shape", "motif"].map(key => <label key={key}>{t("holiday." + key)}
-        <select value={design[key]} onChange={e => change({ [key]: e.target.value })}>
-          {(key === "shape" ? ["hex", "round", "box"] : ["star", "snow", "heart", "wave"]).map(id =>
-            <option key={id} value={id}>{t("holiday." + id)}</option>)}
-        </select>
-      </label>)}
-      {["color", "trim", "glow"].map(key => <label key={key}>{t("holiday." + key)}
-        <input type="color" value={design[key]} onChange={e => change({ [key]: e.target.value })} />
-      </label>)}
-      <label>{t("holiday.power")}<input type="range" min="0.4" max="1.6" step="0.1" value={design.power}
-        onChange={e => change({ power: Number(e.target.value) })} /></label>
-      <label>{t("holiday.pulse")}<input type="checkbox" checked={design.pulse} onChange={e => change({ pulse: e.target.checked })} /></label>
-    </div>
-    <div className="villa-bases">
-      {history.length > 0 && <button className="btn secondary" onClick={() => change(history.at(-1),true)}>{t("holiday.undo")}</button>}
-      {kit.draft && <button className="btn secondary" onClick={() => {
-        economy.draftLantern(kit.id, null); set(designOf(kit)); remember([]); confirm(false);
-      }}>{t("holiday.discard")}</button>}
-      <button className="btn secondary" onClick={() => save(false)}>{t("holiday.saveOnly")}</button>
-      <button className="btn gold" onClick={() => save(true)}>{t("holiday.equip")}</button>
-      {equipped && <button className="btn secondary" onClick={() => economy.saveLantern(null)}>{t("holiday.off")}</button>}
-    </div>
-  </section>;
-}
+import LanternWorkshop from "./LanternWorkshop.jsx";
 
 function Photo({ photo, onRemove }) {
   const t = useT();
@@ -102,16 +28,23 @@ function Photo({ photo, onRemove }) {
 }
 
 export default function HolidayLibrary({ onClose, workshop = false, onEquip }) {
+  // el taller de faroles tiene su propia pantalla, con el armazón de la tienda (`LanternWorkshop`)
+  if (workshop) return <LanternWorkshop onClose={onClose} onEquip={onEquip} />;
+  return <Library onClose={onClose} />;
+}
+
+function Library({ onClose }) {
   const t = useT();
+  const [crafting, setCrafting] = useState(false);
   const [, refresh] = useState(0);
   const [photos, setPhotos] = useState([]);
   const [failed, setFailed] = useState(false);
-  const [tab, setTab] = useState(workshop ? "objects" : "photos");
-  const { lanterns } = economy.holiday;
+  const [tab, setTab] = useState("photos");
   useEffect(() => economy.onChange(() => refresh(n => n + 1)), []);
   useEffect(() => {
     if (tab === "photos") listPhotos().then(rows => setPhotos(rows.reverse()), () => setFailed(true));
   }, [tab]);
+  if (crafting) return <LanternWorkshop onClose={() => setCrafting(false)} />;
   return createPortal(<div className="villa-overlay" role="dialog" aria-modal="true" aria-label={t("holiday.library")}>
     <section className="villa-library">
       <header>
@@ -126,9 +59,7 @@ export default function HolidayLibrary({ onClose, workshop = false, onEquip }) {
           <span key={id}>{t("holiday." + id)}</span>)}</div>
         <p>{t("holiday.gear")}</p>
         <p>{t("holiday.hands")}</p>
-        {workshop && <button className="btn gold" disabled={!economy.canAfford(products.lantern)}
-          onClick={() => economy.buyHoliday("lantern")}>{t("holiday.buyKit", { n: products.lantern })}</button>}
-        {lanterns.map(kit => <Kit key={kit.id} kit={kit} onEquip={workshop ? onEquip : undefined} />)}
+        <button className="btn gold" onClick={() => setCrafting(true)}>{t("holiday.workshop")}</button>
       </> : <>
         {failed && <p role="alert">{t("holiday.failed")}</p>}
         {!photos.length && !failed && <p>{t("holiday.empty")}</p>}

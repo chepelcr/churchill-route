@@ -844,15 +844,13 @@
       "radiusCells": 8
     },
     "held": {
-      "_note": "LO QUE TU PERSONAJE LLEVA EN LA MANO en la vista 3D (`costumes.js → heldPieces`): el bastón tiene el cuerpo del cayado de José (`staff`) y otra tinta; el farol cuelga del gancho, o de la mano izquierda si no hay bastón.",
+      "_note": "LO QUE TU PERSONAJE LLEVA EN LA MANO en la vista 3D (`costumes.js → heldPieces`): el bastón tiene el cuerpo del cayado de José (`staff`) y otra tinta; el farol (`lantern3d.js`, el regalo de un rey) cuelga del gancho, o de la mano izquierda si no hay bastón; `lanternCells` es su alto con la argolla.",
       "candy": ["#ff2f45", "#ffffff"],
       "stripeCells": 2.4,
       "wood": "#7b4b26",
       "woodKnot": "#5a3418",
-      "lanternDropCells": 1.6,
-      "lanternSizeCells": [4.2, 5.2],
-      "lanternHandCells": [6, 11, -8],
-      "lanternInk": { "color": "#cf3041", "trim": "#ffc953", "glow": "#ffe791" }
+      "lanternCells": 6,
+      "lanternHandCells": [6, 11, -8]
     },
     "staff": {
       "atCells": [

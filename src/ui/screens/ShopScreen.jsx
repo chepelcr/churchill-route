@@ -8,6 +8,7 @@ import Avatar3D from "../avatar/Avatar3D.jsx";
 import { currentPlayer } from "../../game/profile.js";
 import { products, band, dressForVilla } from "../../avatar/holiday.js";
 import { villa } from "../../content/seasons.js";
+import { lanternDesign } from "../../domain/villaLights.js";
 import { Game } from "../../game/index.js";
 import { VEHICLES, vehicleMedium } from "../../game/vehicles.js";
 import { economy, VEHICLE_PRICES, BOOSTS, COIN_PACKS } from "../../game/economy.js";
@@ -63,10 +64,11 @@ function tryOn(gear, id) {
   if (id === "lantern") return { ...gear, drum: false };
   return id ? { ...gear, hat: id } : gear;
 }
+// el farol que se prueba: el equipado, o el primero que esté armado; sin ninguno, el cofre de Melchor
 function lanternInk() {
   const h = economy.holiday;
   const lit = h.lanterns?.find((l) => l.ready && l.id === h.active) || h.lanterns?.find((l) => l.ready);
-  return lit ? { color: lit.color, trim: lit.trim, glow: lit.glow } : {};
+  return lanternDesign(lit || {});
 }
 function SeasonStage({ id, label }) {
   const avatar = currentPlayer().avatar;

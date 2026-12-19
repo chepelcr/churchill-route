@@ -3,6 +3,7 @@
 // old saves migrate silently via ensureEconomy(). Catalog growth (future
 // vehicles, more colors) = new entries here, no schema changes.
 import { products, selectGear, selectLight } from "../avatar/holiday.js";
+import { lanternDesign, LANTERN_FORMS, LANTERN_SEALS, LANTERN_KINGS } from "../domain/villaLights.js";
 import { state } from "./state.js";
 import { saveProgress } from "./progress.js";
 import { FREE_VEHICLES, VEHICLES, VEHICLE_PRICES, tintHex } from "./vehicles.js";
@@ -106,6 +107,11 @@ export function ensureEconomy(p) {
   p.paintCredits ??= [];
   p.holiday ??= {};
   if (!Array.isArray(p.holiday.lanterns)) p.holiday.lanterns = [];
+  // los faroles guardados pasan a la forma, el sello y las tintas de los regalos de los Reyes (`villaLights.js`)
+  for (const kit of p.holiday.lanterns) {
+    if (kit.ready) Object.assign(kit, lanternDesign(kit));
+    if (kit.draft) kit.draft = { ...lanternDesign(kit.draft), id: kit.id };
+  }
   selectGear(p.holiday, p.holiday.gear || {});
   if (!Array.isArray(p.ownedItems)) p.ownedItems = [];
   return p;
@@ -268,13 +274,10 @@ export const economy = {
   saveLantern(design, equip = true) {
     if (design) {
       const kit = this.holiday.lanterns.find(l => l.id === design.id);
-      const { shape, motif, color, trim, glow = "#ffe791", power = 1, pulse, name } = design;
-      if (!kit || !["hex", "round", "box"].includes(shape)
-          || !["snow", "star", "heart", "wave"].includes(motif)
-          || ![color, trim, glow].every(c => /^#[0-9a-f]{6}$/i.test(c))
-          || !Number.isFinite(power) || power < 0.4 || power > 1.6) return false;
-      Object.assign(kit, { shape, motif, color, trim, glow, power, pulse: !!pulse,
-        name: String(name || "").trim().slice(0,32), version: 2, ready: true });
+      if (!kit || !LANTERN_FORMS.includes(design.shape) || !LANTERN_SEALS.includes(design.motif)
+          || !LANTERN_KINGS.includes(design.king)
+          || !Number.isFinite(design.power) || design.power < 0.4 || design.power > 1.6) return false;
+      Object.assign(kit, { ...lanternDesign(design), name: String(design.name || "").trim().slice(0, 32), version: 3, ready: true });
       delete kit.draft;
     }
     if (equip) selectLight(this.holiday, design?.id ?? null);

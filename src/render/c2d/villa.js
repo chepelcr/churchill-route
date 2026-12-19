@@ -6,6 +6,7 @@ import { state } from "../../game/state.js";
 import { passengerGate, guestAt } from "../../game/villaGuests.js";
 import { dockEdge } from "../../domain/carousel.js";
 import { glowStepM, rampEnd } from "../../domain/villaAccess.js";
+import { lanternDesign, sealPoints } from "../../domain/villaLights.js";
 import { activeNativity } from "../../content/seasons.js";
 import { rail } from "./nativity.js";
 import { parade, paths, accessRails, ridePhase, deckHeight } from "../../game/villa.js";
@@ -375,54 +376,58 @@ export function drawDrummer(view) {
   } });
 }
 
-// Linterna de papel, nervaduras y recortes sobre las caras opuestas.
+// EL FAROL ES EL REGALO DE UN REY (`villaLights.js → lanternDesign`): el cofre, el vaso o el relicario del pesebre,
+// por pisos con las tintas de su rey y el sello de 4, 6 u 8 puntas en dos caras, con su luz. Cuelga de (x, y, z).
+// Los pisos son los mismos que talla `costumes.js → giftBody` en 3D (alto -2.2…2.85, ancho en fracción del radio).
+const GIFT_LEVELS = {
+  chest: [[-2.17, 1, "dark"], [-1.8, 1, "body"], [1.0, 1, "metal"], [1.38, 0.96, "dark"], [2.14, 0.8, "body"], [2.3, 0.8, "body"]],
+  vessel: [[-2.18, 0.69, "metal"], [-1.7, 0.72, "body"], [-0.76, 1, "body"], [0.45, 1, "metal"], [0.75, 1, "body"],
+    [1.65, 0.63, "dark"], [1.97, 0.55, "metal"], [2.45, 0.35, "dark"], [2.85, 0.24, "metal"]],
+  reliquary: [[-2.20, 0.76, "metal"], [-1.87, 0.97, "dark"], [-1.46, 0.98, "body"], [-0.68, 1, "body"], [0.54, 1, "metal"],
+    [0.86, 0.98, "body"], [1.94, 0.72, "body"], [2.22, 0.37, "metal"], [2.64, 0.23, "metal"]],
+};
 function lantern(R, light, x, y, z, size = 1) {
-  const { shape, trim, color, motif } = light;
-  const n = shape === "box" ? 4 : shape === "round" ? 12 : 6;
+  const d = lanternDesign(light);
+  const ink = { body: d.color, metal: d.trim, dark: d.accent };
+  const levels = GIFT_LEVELS[d.shape], n = d.shape === "chest" ? 4 : 8;
   const sway = 0.075 * Math.sin((state.villaClock || 0) * 2.1);
   const p = (u, v, h) => [x + size * (u + h * sway), y + size * v, z + size * h];
-  const ring = (h, r) => Array.from({ length: n }, (_, i) => {
+  // de la altura del regalo (-2.2 abajo, 2.85 arriba) a la del farol, colgado bajo su argolla
+  const H = (lift) => -0.16 - (2.85 - lift) / 5.05 * 0.52, Rr = 0.24;
+  const ring = (lift, k) => Array.from({ length: n }, (_, i) => {
     const a = (i + 0.5) * Math.PI * 2 / n;
-    return p(r * Math.cos(a), r * Math.sin(a), h);
+    return p(Rr * k * Math.cos(a), Rr * k * Math.sin(a), H(lift));
   });
-  const rows = shape === "round" ? [[-0.14, 0.12], [-0.25, 0.21], [-0.39, 0.24], [-0.53, 0.21], [-0.64, 0.12]]
-    : [[-0.14, 0.21], [-0.64, 0.21]];
-  R.line([p(-0.12, 0, -0.14), p(0, 0, 0), p(0.12, 0, -0.14)], 0.027 * size, trim);
-  let prev;
-  for (const [h, r] of rows) {
-    const pts = ring(h, r);
+  // la argolla y su poste
+  R.line([p(-0.07, 0, -0.07), p(0, 0, 0), p(0.07, 0, -0.07), p(0, 0, -0.14)], 0.024 * size, d.trim);
+  R.line([p(0, 0, -0.1), p(0, 0, H(levels.at(-1)[0]))], 0.03 * size, d.trim);
+  let prev = null;
+  for (let l = 0; l < levels.length; l++) {
+    const [lift, k] = levels[l], pts = ring(lift, k);
     if (prev) for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
-      R.poly([prev[i], prev[j], pts[j], pts[i]], color);
-      R.line([prev[i], pts[i]], 0.012 * size, trim);
+      R.poly([prev[i], prev[j], pts[j], pts[i]], ink[levels[l - 1][2]]);
     }
-    if (!prev || h === -0.64) {
-      R.poly(pts, V.light);
-      R.line([...pts, pts[0]], 0.043 * size, trim);
-    }
+    if (l === 0 || l === levels.length - 1) R.poly(pts, ink[levels[l][2]]);
     prev = pts;
   }
+  // el sello en las dos caras de los costados: herraje, esmalte y luz
+  const mid = H(0.15), points = sealPoints(d.motif);
+  const star = (cx, r, count, side, color) => {
+    const m = count === 4 ? 4 : count * 2;
+    R.poly(Array.from({ length: m }, (_, i) => {
+      const a = i * Math.PI * 2 / m, rr = m > 4 && i % 2 ? r * 0.42 : r;
+      return p(side * cx, rr * Math.sin(a), mid + rr * Math.cos(a));
+    }), color);
+  };
+  const face = Rr * Math.cos(Math.PI / n) + 0.01;
   for (const side of [-1, 1]) {
-    const depth = (shape === "round" ? 0.24 : 0.21) * Math.cos(Math.PI / n) + 0.009;
-    const face = (v, h) => p(side * depth, v, h - 0.39);
-    if (motif === "wave") {
-      for (const h of [-0.038, 0.038]) R.line(Array.from({ length: 9 }, (_, i) =>
-        face((i - 4) * 0.03, h + Math.sin(i * 0.82) * 0.031)), 0.024 * size, trim);
-    } else if (motif === "heart") R.poly([[0,0.05],[0.055,0.1],[0.11,0.05],[0.1,0],[0,-0.12],[-0.1,0],[-0.11,0.05],[-0.055,0.1]].map(q => face(...q)), trim);
-    else {
-      const count = motif === "snow" ? 6 : 5;
-      for (let i = 0; i < count; i++) {
-        const a = i * Math.PI * 2 / count;
-        const tip = face(0.14 * Math.sin(a), 0.14 * Math.cos(a));
-        if (motif === "snow") R.line([face(0, 0), tip], 0.025 * size, trim);
-        else R.poly([face(0.055 * Math.cos(a), -0.055 * Math.sin(a)), tip, face(-0.055 * Math.cos(a), 0.055 * Math.sin(a))], trim);
-      }
-    }
+    star(face, 0.12, points, side, d.trim);
+    star(face + 0.004, 0.078, 4, side, d.enamel);
   }
-  R.line([p(0, 0, -0.64), p(0, 0, -0.79)], 0.043 * size, trim);
-  const power = (light.power ?? 1) * (light.pulse ? 0.86 + 0.14 * Math.sin((state.villaClock || 0) * 2) : 1);
-  R.glow(p(0, 0, -0.67), 0.076 * size * power, light.glow || V.light);
-  if (light.glow) for (const side of [-1, 1]) R.glow(p(0, side*0.2, -0.39), 0.068*size*power, light.glow);
+  const power = d.power * (d.pulse ? 0.86 + 0.14 * Math.sin((state.villaClock || 0) * 2) : 1);
+  for (const side of [-1, 1]) R.glow(p(side * face, 0, mid), 0.06 * size * power, d.glow);
+  R.glow(p(0, 0, mid), 0.08 * size * power, d.glow);
 }
 
 export function vehicleLantern(R, length, width, height) {
@@ -449,7 +454,7 @@ export function workshop(R, item) {
   R.at(1.9, () => {
     if (guest && !state.parkWalk?.visit?.gift) {
       const lift = 0.16 * Math.sin(Math.PI * guest.wait / 4);
-      lantern(R, { shape: "hex", color: V.teal, trim: gold, motif: "star" }, 0.53, 0.45, 1.7 + lift, 0.82);
+      lantern(R, { shape: "reliquary" }, 0.53, 0.45, 1.7 + lift, 0.82);
     }
     R.box(0, 0, 0, 1.01, 2.9, 1.03, pine);
     R.box(0, 0, 1.01, 1.14, 3.18, 1.18, V.planks);
@@ -474,9 +479,8 @@ export function workshop(R, item) {
       R.glow([x + 0.17, 0.91, 2.78], 0.05, V.light);
     }
     R.line([[-1.46,0,2.73],[1.46,0,2.73]], 0.075, gold);
-    ["round","box","hex"].forEach((shape, i) => lantern(R, {
-      shape, color: [red,V.navy,V.teal][i], trim: gold, motif: ["heart","snow","star"][i],
-    }, (i - 1) * 1.08, 0, 2.73, i === 1 ? 0.58 : 1.21));
+    // los tres faroles del taller: los regalos de los tres reyes
+    ["vessel", "chest", "reliquary"].forEach((shape, i) => lantern(R, { shape }, (i - 1) * 1.08, 0, 2.73, i === 1 ? 0.58 : 1.21));
   });
 }
 

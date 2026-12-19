@@ -10,6 +10,7 @@
 import AVATARS from "../assets/avatars.json" with { type: "json" };
 import { headProfile } from "./heads.js";
 import { BONES } from "./voxel.js";
+import { lanternMeshes, LANTERN_HEIGHT_CELLS } from "./lantern3d.js";
 
 const K = AVATARS.costumes;
 const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
@@ -18,7 +19,7 @@ const rgb = (hex) => { const n = parseInt(hex.slice(1, 7), 16); return [((n >> 1
 const dim = (c, k) => c.map((v) => v * k);
 
 /** Una malla que se va armando: triángulos con su color y su normal de cara. */
-function mesh() {
+export function mesh() {
   const m = { positions: [], normals: [], colors: [], indices: [] };
   m.tri = (a, b, c, color) => {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -137,7 +138,7 @@ export function robedBody(carved, look) {
 }
 
 /** Una caja (la ofrenda) centrada en `c`, de medidas `s`, alineada con el cuerpo. */
-function box(m, c, s, color) {
+export function box(m, c, s, color) {
   const [x, y, z] = c, [hx, hy, hz] = s.map((v) => v / 2);
   const v = (i, j, k) => [x + i * hx, y + j * hy, z + k * hz];
   const faces = [
@@ -149,7 +150,7 @@ function box(m, c, s, color) {
 }
 
 /** Repisa y caras biseladas de los recipientes, medidas desde el agarre de ambas manos. */
-function facetedGift(m, [x, y, z], [depth, , width], profile) {
+export function facetedGift(m, [x, y, z], [depth, , width], profile) {
   const corners = [[1, 0.59], [0.59, 1], [-0.59, 1], [-1, 0.59], [-1, -0.59], [-0.59, -1], [0.59, -1], [1, -0.59]];
   const rings = profile.map(([lift, scale]) => corners.map(([u, v]) => [x + u * depth * scale / 2, y + lift, z + v * width * scale / 2]));
   for (let level = 0; level < rings.length - 1; level++) {
@@ -168,7 +169,7 @@ function facetedGift(m, [x, y, z], [depth, , width], profile) {
 }
 
 /** Herrajes y grabados en el plano frontal, con relieve suficiente para leerlos de lejos. */
-function giftSeal(m, [x, y, z], radius, color, points = 4) {
+export function giftSeal(m, [x, y, z], radius, color, points = 4) {
   const center = [x, y, z], n = points === 4 ? 4 : points * 2;
   const at = (i) => {
     const a = i / n * TAU, r = n > 4 && i % 2 ? radius * 0.42 : radius;
@@ -177,38 +178,55 @@ function giftSeal(m, [x, y, z], radius, color, points = 4) {
   for (let i = 0; i < n; i++) m.tri(center, at(i), at(i + 1), color);
 }
 
-function giftPieces(piece, center, look) {
-  const { form, trim, accent, seal, glow } = look.giftStyle;
-  const size = K.gift.sizeCells, [depth, , width] = size, [x, y, z] = center;
-  const body = rgb(look.gift), metal = rgb(trim), dark = rgb(accent), enamel = rgb(seal);
+/** LAS TINTAS DE UN REGALO de los Reyes: su cuerpo y su `giftStyle` (`materials.json → seasons.nativity.people`). */
+export function giftInks(body, style) {
+  return { body: rgb(body), metal: rgb(style.trim), dark: rgb(style.accent), enamel: rgb(style.seal), glow: rgb(style.glow) };
+}
+
+/**
+ * EL CUERPO DE UN REGALO DE LOS REYES —el cofre de Melchor, el vaso de Gaspar, el relicario de Baltasar—, centrado
+ * en `center` y del tamaño `size` (celdas). Lo usan el pesebre y los faroles (`lantern3d.js`), que tienen esas formas.
+ */
+export function giftBody(m, center, size, form, ink) {
+  const [depth, , width] = size, [x, y, z] = center, { body, metal, dark } = ink;
   const front = x + depth / 2;
-  piece("spine", (m) => {
-    if (form === "chest") {
-      box(m, [x, y - 0.58, z], [depth, 3.35, width], body);
-      box(m, [x, y - 1.99, z], [depth + 0.12, 0.37, width], dark);
-      box(m, [x, y + 1.18, z], [depth + 0.12, 0.4, width], metal);
-      box(m, [x - 0.12, y + 1.76, z], [depth * 0.94, 0.78, width * 0.96], dark);
-      box(m, [x - 0.24, y + 2.22, z], [depth * 0.75, 0.16, width * 0.85], body);
-      for (const side of [-1, 1]) {
-        box(m, [front, y - 0.34, z + side * 2.32], [0.21, 2.74, 0.34], metal);
-        box(m, [x - 0.19, y + 2.26, z + side * 1.94], [depth * 0.77, 0.12, 0.34], metal);
-      }
-    } else {
-      const levels = form === "vessel"
-        ? [[-2.18, 0.69, metal], [-1.7, 0.72, body], [-0.76, 1, body], [0.45, 1, metal],
-          [0.75, 1, body], [1.65, 0.63, dark], [1.97, 0.55, metal], [2.45, 0.35, dark],
-          [2.85, 0.24, metal]]
-        : [[-2.20, 0.76, metal], [-1.87, 0.97, dark], [-1.46, 0.98, body], [-0.68, 1, body],
-          [0.54, 1, metal], [0.86, 0.98, body], [1.94, 0.72, body], [2.22, 0.37, metal],
-          [2.64, 0.23, metal]];
-      facetedGift(m, center, size, levels);
+  if (form === "chest") {
+    box(m, [x, y - 0.58, z], [depth, 3.35, width], body);
+    box(m, [x, y - 1.99, z], [depth + 0.12, 0.37, width], dark);
+    box(m, [x, y + 1.18, z], [depth + 0.12, 0.4, width], metal);
+    box(m, [x - 0.12, y + 1.76, z], [depth * 0.94, 0.78, width * 0.96], dark);
+    box(m, [x - 0.24, y + 2.22, z], [depth * 0.75, 0.16, width * 0.85], body);
+    for (const side of [-1, 1]) {
+      box(m, [front, y - 0.34, z + side * 2.32], [0.21, 2.74, 0.34], metal);
+      box(m, [x - 0.19, y + 2.26, z + side * 1.94], [depth * 0.77, 0.12, 0.34], metal);
     }
-    const points = form === "chest" ? 4 : form === "vessel" ? 6 : 8;
-    giftSeal(m, [front + 0.08, y, z], 1.09, metal, points);
-    giftSeal(m, [front + 0.10, y, z], 0.71, enamel);
+  } else {
+    const levels = form === "vessel"
+      ? [[-2.18, 0.69, metal], [-1.7, 0.72, body], [-0.76, 1, body], [0.45, 1, metal],
+        [0.75, 1, body], [1.65, 0.63, dark], [1.97, 0.55, metal], [2.45, 0.35, dark],
+        [2.85, 0.24, metal]]
+      : [[-2.20, 0.76, metal], [-1.87, 0.97, dark], [-1.46, 0.98, body], [-0.68, 1, body],
+        [0.54, 1, metal], [0.86, 0.98, body], [1.94, 0.72, body], [2.22, 0.37, metal],
+        [2.64, 0.23, metal]];
+    facetedGift(m, center, size, levels);
+  }
+}
+
+/** LAS PUNTAS DEL SELLO de cada forma: el cofre lleva el rombo, el vaso la de seis y el relicario la de ocho. */
+export const SEAL_POINTS = { chest: 4, vessel: 6, reliquary: 8 };
+
+function giftPieces(piece, center, look) {
+  const { form } = look.giftStyle;
+  const size = K.gift.sizeCells, [depth] = size, [x, y, z] = center;
+  const ink = giftInks(look.gift, look.giftStyle), front = x + depth / 2;
+  piece("spine", (m) => {
+    giftBody(m, center, size, form, ink);
+    const points = SEAL_POINTS[form] || 8;
+    giftSeal(m, [front + 0.08, y, z], 1.09, ink.metal, points);
+    giftSeal(m, [front + 0.10, y, z], 0.71, ink.enamel);
   });
   piece("spine", (m) => {
-    giftSeal(m, [front + 0.12, y, z], 0.39, rgb(glow), form === "vessel" ? 4 : 6);
+    giftSeal(m, [front + 0.12, y, z], 0.39, ink.glow, form === "vessel" ? 4 : 6);
   }, true);
 }
 
@@ -216,7 +234,7 @@ function giftPieces(piece, center, look) {
  * UN TUBO por una polilínea de puntos `pts` (celdas), de radio `r`, con `n` caras y las dos puntas tapadas. El marco
  * de cada anillo se transporta de un tramo al siguiente, así el tubo no se tuerce en las curvas.
  */
-function tube(m, pts, r, color, n = 8) {
+export function tube(m, pts, r, color, n = 8) {
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const unit = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -481,19 +499,15 @@ export function heldPieces(carved, held) {
     delete m.tri; delete m.quad; delete m.quad2;
     out.push({ bone, mesh: m, unlit });
   };
-  const ink = held.lantern ? { ...H.lanternInk, ...held.lantern } : null;
-  const lantern = (m, top) => {
-    const [w, h] = H.lanternSizeCells, drop = H.lanternDropCells;
-    tube(m, [top, [top[0], top[1] - drop, top[2]]], 0.18, rgb(ink.trim), 6);
-    const y = top[1] - drop - h / 2, c = [top[0], y, top[2]], e = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-    obox(m, [c[0], y + h / 2 - 0.25, c[2]], e, [w / 2 + 0.25, 0.25, w / 2 + 0.25], rgb(ink.trim));
-    obox(m, [c[0], y - h / 2 + 0.25, c[2]], e, [w / 2 + 0.25, 0.25, w / 2 + 0.25], rgb(ink.trim));
-    obox(m, c, e, [w / 2, h / 2 - 0.4, w / 2], rgb(ink.color));
-  };
-  const glow = (m, top) => {
-    const [w, h] = H.lanternSizeCells, y = top[1] - H.lanternDropCells - h / 2;
-    box(m, [top[0], y, top[2]], [w * 0.62, h * 0.55, w * 1.06], rgb(ink.glow));
-    box(m, [top[0], y, top[2]], [w * 1.06, h * 0.55, w * 0.62], rgb(ink.glow));
+  // el farol es el regalo de un rey (`lantern3d.js`), colgado de `top` y del alto `lanternCells`
+  const hang = (bone, top) => {
+    const { lit, glow } = lanternMeshes(held.lantern, H.lanternCells / LANTERN_HEIGHT_CELLS);
+    for (const [M, unlit] of [[lit, false], [glow, true]]) piece(bone, (m) => {
+      for (let i = 0; i < M.positions.length; i += 3) {
+        m.positions.push(M.positions[i] + top[0], M.positions[i + 1] + top[1], M.positions[i + 2] + top[2]);
+      }
+      m.normals.push(...M.normals); m.colors.push(...M.colors); m.indices.push(...M.indices);
+    }, unlit);
   };
   if (held.cane) {
     const [sx, sz] = K.staff.atCells;
@@ -508,17 +522,11 @@ export function heldPieces(carved, held) {
         }
       } else stripedStaff(m, pts, K.staff.radiusCells, H.candy, H.stripeCells);
     });
-    if (ink) {
-      const tip = pts.at(-1);
-      piece("hips", (m) => lantern(m, tip));
-      piece("hips", (m) => glow(m, tip), true);
-    }
-  } else if (ink) {
+    if (held.lantern) hang("hips", pts.at(-1));
+  } else if (held.lantern) {
     // la mano izquierda va a un punto fijo del cuerpo (`heldReach`), así que el farol cuelga de ese punto
     const [f, down, side] = H.lanternHandCells, neck = J[B.neck][1];
-    const top = [f, neck - down - 0.6, side];
-    piece("hips", (m) => lantern(m, top));
-    piece("hips", (m) => glow(m, top), true);
+    hang("hips", [f, neck - down - 0.6, side]);
   }
   return out;
 }

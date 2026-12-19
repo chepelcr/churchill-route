@@ -1,3 +1,33 @@
+import MATERIALS from "../assets/materials.json" with { type: "json" };
+
+// LOS FAROLES SON LOS REGALOS DE LOS REYES: la forma es la del regalo (el cofre de Melchor, el vaso de Gaspar, el
+// relicario de Baltasar), el símbolo es su sello (la estrella de 4, 6 u 8 puntas) y las tintas son las de cada rey.
+// La fuente es UNA: `materials.json → seasons.nativity.people`, lo mismo que pinta el pesebre.
+const PEOPLE = MATERIALS.seasons.nativity.people;
+export const LANTERN_KINGS = ["melchor", "gaspar", "baltasar"];
+export const LANTERN_FORMS = LANTERN_KINGS.map((k) => PEOPLE[k].giftStyle.form);       // chest, vessel, reliquary
+export const LANTERN_SEALS = ["seal4", "seal6", "seal8"];
+export const SEAL_OF_FORM = { chest: "seal4", vessel: "seal6", reliquary: "seal8" };
+export const sealPoints = (motif) => Number(String(motif).replace("seal", "")) || 8;
+/** Las tintas del regalo de un rey: cuerpo, herraje, sombra, esmalte del sello y luz. */
+export function kingPalette(king) {
+  const p = PEOPLE[king] || PEOPLE.melchor, g = p.giftStyle;
+  return { color: p.gift, trim: g.trim, accent: g.accent, enamel: g.seal, glow: g.glow };
+}
+// los faroles de antes (papel: caja, redondo, hexagonal; corazón, copo, estrella, ola) pasan al regalo que se les parece
+const LEGACY_SHAPE = { box: "chest", round: "vessel", hex: "reliquary" };
+const LEGACY_MOTIF = { heart: "seal4", wave: "seal4", snow: "seal6", star: "seal8" };
+/** UN FAROL COMPLETO a partir de lo guardado, de antes o de ahora: forma, sello, rey (sus tintas), luz y nombre. */
+export function lanternDesign(kit = {}) {
+  const shape = LANTERN_FORMS.includes(kit.shape) ? kit.shape : LEGACY_SHAPE[kit.shape] || "chest";
+  const motif = LANTERN_SEALS.includes(kit.motif) ? kit.motif : LEGACY_MOTIF[kit.motif] || SEAL_OF_FORM[shape];
+  const king = LANTERN_KINGS.includes(kit.king) ? kit.king : LANTERN_KINGS[LANTERN_FORMS.indexOf(shape)];
+  const power = Number.isFinite(kit.power) ? Math.min(1.6, Math.max(0.4, kit.power)) : 1;
+  return { shape, motif, king, ...kingPalette(king), power, pulse: !!kit.pulse, name: String(kit.name || "").slice(0, 32) };
+}
+/** El símbolo de un sello en texto (la tarjeta del correo, el botón del taller). */
+export const MOTIF_GLYPH = { seal4: "◆", seal6: "✶", seal8: "✷", heart: "♥", wave: "≈", snow: "❄", star: "★" };
+
 // Decoraciones locales del plano Mora y Cañas. No crean pasos ni puntos de cobro.
 export const gardens = [
   ["fawns", -13, -38], ["stars", -14, -75], ["flowers", 17, -70],

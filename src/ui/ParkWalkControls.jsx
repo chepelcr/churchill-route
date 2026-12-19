@@ -2,7 +2,7 @@ import { occupied } from "../game/villaGuests.js";
 import { mounts, isSleigh, rideDuration, boarding, docking } from "../domain/carousel.js";
 import HolidayLibrary from "./HolidayLibrary.jsx";
 import CoinIcon from "./CoinIcon.jsx";
-import { designs, bellColors, colorOf, duration } from "../domain/villaLights.js";
+import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect, useState } from "react";
@@ -176,7 +176,7 @@ export default function ParkWalkControls() {
       </>}
       {trip?.pending && <span role="status">{t("villa.wait")}</span>}
       {trip && !trip.ride && !trip.gift && <div className="villa-postcard" style={{ borderColor: walk.postcard.color }}>
-        <b style={{ color: walk.postcard.color }}>{({ heart:"♥", wave:"≈", snow:"❄", star:"★" })[walk.postcard.motif]}</b>
+        <b style={{ color: walk.postcard.color }}>{MOTIF_GLYPH[walk.postcard.motif]}</b>
         <strong>{t(trip.elapsed >= 2.55 ? "villa.sent" : trip.choice)}</strong>
         <small>{t("villa.postmark")}</small>
       </div>}

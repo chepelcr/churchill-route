@@ -23,7 +23,7 @@ import { publicLampOff, replacesParkLamp } from "../../content/seasons.js";
 import { registerLampSource } from "./nightlights.js";
 import { parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
-import { sink3d } from "../sink3d.js";
+import { sink3d, sinkAt } from "../sink3d.js";
 import { hasSurfaceRole, LANDMARK_TYPE } from "../../domain/vocabulary.generated.js";
 
 const TYPES = LIGHTS.types;
@@ -127,7 +127,7 @@ function paintStanding(type, spec, x, y, opts) {
   const side = S.armM ? armSide(opts.lamp || { x, y }, ang, G.armProbeM * ppm) : 0;
   const nx = -Math.sin(ang) * side, ny = Math.cos(ang) * side, arm = S.armM * ppm;
   const hx0 = x + nx * arm, hy0 = y + ny * arm;            // la cabeza, en planta
-  const SK = sink3d();
+  const SK = sinkAt(x, y);
   const night = opts.unlit ? 0 : opts.night ?? isNight();
   const lensDropM = S.lensDropM || 0;
   const ha = S.armM ? ang : ang + Math.PI / 2;

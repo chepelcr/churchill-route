@@ -4,11 +4,16 @@ import {
   Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MeshBasicMaterial,
   MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
 } from "three";
+import { setMixed3d } from "../sink3d.js";
+import { tuning } from "../../game/tuning.js";
+import { autoRenderZoneAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
 import { nightLevel, stormLevel, skyBlend, moonlight, stormForce, lightning, lightLevel } from "../../game/daynight.js";
 import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
+import { createSky } from "./sky3d.js";
+import { skyLight } from "../../game/sky.js";
 import { createLampLights } from "./lights3d.js";
 import { surfacePoint } from "./geometry.js";
 import { buildTile, disposeTile } from "./world.js";
@@ -88,7 +93,8 @@ export function setupPerspective(canvas) {
   layer.id = "game-perspective";
   layer.style.cssText = "pointer-events:none;visibility:hidden";
   layer.setAttribute("aria-hidden", "true");
-  const context = layer.getContext("webgl2", { alpha: false, antialias: true });
+  // CON ALFA: en el mundo mixto la escena va ENCIMA del lienzo, transparente donde no hay nada levantado
+  const context = layer.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true });
   if (!context) return null;
   const renderer = new WebGLRenderer({ canvas: layer, context });
   // EL FILTRO ANISOTRÓPICO DEL SUELO: en una tarjeta de verdad 8 es casi gratis y afila el suelo visto de costado; un
@@ -116,6 +122,9 @@ export function setupPerspective(canvas) {
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sky, sun, sun.target);
   const storm3d = createStorm(scene);
+  // EL CIELO (`sky3d.js`): la bóveda, las estrellas, el sol, la luna y las nubes, en su propia escena, pintada
+  // antes que el mundo cuando la cámara puede verlo (`haze` > 0: a pie, detrás del vehículo, el dron)
+  const sky3d = createSky(renderer), flatSky = scene.background;
   const lamps3d = createLampLights(scene);
   const materials = {
     ground: new MeshLambertMaterial({ color: PALETTE.white, alphaTest: 0.52, side: DoubleSide }),
@@ -136,6 +145,9 @@ export function setupPerspective(canvas) {
   const collector = createCollector(materials, { renderer, dropAt: groundDetail.dropAt });
   scene.add(collector.group);
   const camera = new PerspectiveCamera(66, 1, 0.09, range + 35);
+  // lo que en el mundo mixto va en 3D por TIPO, en todo el mapa (`sink3d.js → claimed3d`)
+  const MIXED_KINDS = new Set(["traffic", "player", "people"]);
+  const inZone = (x, y) => autoRenderZoneAt(x, y) !== null;
   const resident = new Map();
   let width = 0, height = 0, heading = null;
   let lost = false, lastStreamTile;
@@ -193,21 +205,12 @@ export function setupPerspective(canvas) {
   function draw(frame, amount, dt, shot, tSeconds = 0, screenAtmosphere = 0) {
     const { p } = state;
     const [focusX, focusY] = focusOf(shot, p);
+    if (mixedShown) showWorldGround(true);
     if (lost || !stream(focusX, focusY)) {
       hide();
       return false;
     }
-    const w = frame.viewportWidth, h = frame.viewportHeight;
-    if (width !== w || height !== h) {
-      width = w;
-      height = h;
-      // los píxeles por píxel CSS de la escena, con su tope (`view3d.pixelRatio`): a 1,5 en un teléfono se veía borrosa
-      const PR = EFFECTS.view3d.pixelRatio;
-      renderer.setPixelRatio(Math.min(TOUCH ? PR.touch : PR.desktop, canvas.width / w));
-      renderer.setSize(width, height, false);
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-    }
+    fit(frame);
     if (heading == null) heading = p.a;
     heading += Math.atan2(Math.sin(p.a - heading), Math.cos(p.a - heading)) * clamp(dt * 19, 0, 1);
     const eased = amount * amount * (3 - 2 * amount);
@@ -251,6 +254,11 @@ export function setupPerspective(canvas) {
     // LA ATMÓSFERA ES DEL 3D: la hora, la noche y sus pozos de luz, la lluvia, el relámpago y el tornado los pone la
     // escena en todas las vistas, también en la de arriba; la pasada de pantalla del lienzo ya no los pinta encima
     // (`canvas2d.js`, `screenOnly`). `over` se queda en 0: es el lugar donde antes se compensaba el tinte del lienzo
+    // CUÁNTO DE CÁMARA LIBRE TIENE LA POSE, de 0 (la del juego, a plomo) a 1: con eso el vehículo toma sus
+    // proporciones de verdad (`entities.js → paintPlayer3d`), se abre la niebla y aparece el cielo
+    const worldView = !!shot?.world;
+    const free = shot?.eye && !shot.world && !shot.game ? (shot.free ?? 1) : 0;
+    const haze = worldView || shot?.game ? 0 : shot?.eye ? clamp(free, 0, 1) : 1;
     const L = lightNow(), darkness = nightLevel(), over = 0;
     skyColor.copy(day).lerp(storm, stormLevel() * 0.65).lerp(night, darkness * 0.9);
     skyColor.lerp(L.sky, 1 - over);
@@ -281,7 +289,15 @@ export function setupPerspective(canvas) {
     // el sol, donde lo pone el juego: su rayo (x, y, z) es hacia donde cae la sombra; la luz viene del otro lado
     const ray = sunDirection3(), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
     sun.target.position.set(FX, fz, FZ);
-    sun.position.set(FX - ray.x * 400, fz + ray.z * 400, FZ - ray.y * 400);
+    // DESDE ARRIBA la luz es la del lienzo (su rayo de arte: las sombras caen donde las pinta el 2D). CON LA CÁMARA
+    // LIBRE se ve el cielo, y la luz viene de donde ESTÁ el sol —o la luna— (`game/sky.js → skyLight`): si no, uno
+    // camina con su sombra apuntando al sol
+    {
+      const real = skyLight();
+      let lx = mix(-ray.x, real.x, haze), ly = mix(-ray.y, real.y, haze), lz = mix(ray.z, real.z, haze);
+      const ll = Math.hypot(lx, ly, lz) || 1; lx /= ll; ly /= ll; lz /= ll;
+      sun.position.set(FX + lx * 400, fz + lz * 400, FZ + ly * 400);
+    }
     // LA SOMBRA ENCAJADA AL TEXEL: con el punto que mira la cámara moviéndose de a centímetros, el mapa de sombras se
     // corría por fracciones de texel y los bordes de cada sombra temblaban al caminar. Se corre el sol (y su blanco)
     // a la retícula de texeles del propio mapa, en el plano que ve la luz
@@ -290,16 +306,11 @@ export function setupPerspective(canvas) {
     sun.shadow.intensity = clamp(ray.shadowAlpha * 2.2, 0, 1) * clamp(sunlight(), 0, 1);
     materials.veiled.opacity = veilAlpha();
     // la vista del juego en 3D mira a plomo un rectángulo conocido: se trae y se recolecta sólo eso, sin niebla
-    const worldView = !!shot?.world;
     const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12
       : state.parkWalk ? WALK_COLLECT_R : COLLECT_R;
     groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView);
-    // en cámara libre (el dron) el vehículo del jugador sale con sus proporciones de verdad (`entities.js →
-    // paintPlayer3d`): cuánto de libre tiene la pose, de 0 (la del juego) a 1
-    const free = shot?.eye && !shot.world && !shot.game ? (shot.free ?? 1) : 0;
-    // …y con la misma medida se abre la niebla: ninguna en la vista del juego, entera en la cámara libre; la del
-    // chofer (sin ojo propio) la lleva siempre
-    const haze = worldView || shot?.game ? 0 : shot?.eye ? clamp(free, 0, 1) : 1;
+    // la niebla se abre con `haze`: ninguna en la vista del juego, entera en la cámara libre; la del chofer (sin ojo
+    // propio) la lleva siempre
     fog.near = mix(FOG_CLEAR_M, FOG_NEAR_M, haze);
     fog.far = mix(FOG_CLEAR_M + 1, range, haze);
     collector.sink.vehicleReal = free;
@@ -313,7 +324,19 @@ export function setupPerspective(canvas) {
       surfacePoint(state.p.x, state.p.y, (state.zM ?? 0) + groundDetail.dropAt(state.p.x, state.p.y)));
     layer.style.visibility = "visible";
     collector.reflectRides(scene, camera, !!state.parkWalk?.photo?.pending);
-    renderer.render(scene, camera);
+    if (haze > 0) {
+      // EL CIELO PRIMERO, el mundo encima: la niebla del mundo se funde con el horizonte de la bóveda
+      fog.color.copy(sky3d.horizon);
+      renderer.autoClear = false;
+      renderer.setClearColor(sky3d.horizon, 1);
+      renderer.clear();
+      sky3d.render(camera, tSeconds);
+      renderer.clearDepth();
+      scene.background = null;
+      renderer.render(scene, camera);
+      scene.background = flatSky;
+      renderer.autoClear = true;
+    } else renderer.render(scene, camera);
     // la foto a pie o la de la vuelta en el carrusel: las dos son lo que está en pantalla
     capturePhoto(state.parkWalk?.photo || state.parkWalk?.visit?.snap, renderer.domElement);
     return true;
@@ -324,5 +347,89 @@ export function setupPerspective(canvas) {
     heading = null;
   }
 
-  return { draw, hide };
+  // ———————————————————————— EL MUNDO MIXTO ————————————————————————
+  let mixedShown = false;
+  function showWorldGround(on) {
+    mixedShown = !on;
+    for (const g of resident.values()) g.visible = on;
+    groundDetail.group.visible = on;
+    // EN EL MUNDO MIXTO LA ESCENA NO CALCULA SOMBRAS: las de lo 3D las pinta el lienzo de abajo (`flatShadows`),
+    // como siempre. Un mapa de sombras más un piso que las reciba a pantalla completa costaban ~27 ms por cuadro
+    // rasterizando por software, y en un teléfono ese piso es relleno de pantalla entera
+    sun.castShadow = on;
+  }
+
+  // EL TAMAÑO Y LA DENSIDAD DE LA ESCENA: los píxeles por píxel CSS con su tope (`view3d.pixelRatio`: a 1,5 en un
+  // teléfono se veía borrosa) y el de la calidad gráfica (`quality.<nivel>.pixelRatio3d`), que puede cambiar en Ajustes
+  let density = 0;
+  function fit(frame) {
+    const w = frame.viewportWidth, h = frame.viewportHeight, PR = EFFECTS.view3d.pixelRatio;
+    const pr = Math.min(TOUCH ? PR.touch : PR.desktop, tuning.quality().pixelRatio3d ?? 2, canvas.width / w);
+    if (width === w && height === h && density === pr) return;
+    width = w; height = h; density = pr;
+    renderer.setPixelRatio(pr);
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+  }
+
+  /**
+   * UN CUADRO DEL MUNDO MIXTO. `paint()` corre el pase del lienzo (el de siempre, sobre el lienzo de abajo) con el
+   * sumidero del mundo mixto puesto: lo reclamado se entrega aquí y lo demás se pinta allá. `pose` es la vista del
+   * juego (`cameras/index.js → gamePose`). La escena se ilumina como de día: la hora, la noche y la tormenta las
+   * pone el lienzo con su tinte encima de las dos capas, como siempre. Devuelve false si no se pudo (sin WebGL).
+   */
+  function drawMixed(frame, dt, pose, tSeconds, paint) {
+    if (lost) { hide(); return false; }
+    fit(frame);
+    showWorldGround(false);
+    camera.position.set(...surfacePoint(...pose.eye));
+    camera.up.set(pose.up[0], pose.up[2], pose.up[1]);
+    if (Math.abs(camera.fov - pose.fovDeg) > 1e-3) { camera.fov = pose.fovDeg; camera.updateProjectionMatrix(); }
+    camera.lookAt(...surfacePoint(...pose.aim));
+    const fx = frame.x, fy = frame.y, gz = W.groundZAt(fx, fy);
+    const above = camera.position.y - gz;
+    const near = clamp((above - TALLEST_M) * 0.5, 0.09, 40);
+    if (Math.abs(camera.near - near) > 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
+    // la luz de la vista del juego con el tinte del lienzo encima (la `over` de `draw`)
+    const darkness = nightLevel(), st = stormLevel();
+    sky.intensity = mix(mix(2.3, 0.95, Math.max(darkness, st / 2)), 3.15, darkness);
+    sky.color.copy(skyBounce); sky.groundColor.copy(landBounce);
+    sun.color.copy(sunWhite);
+    sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(1.6, 0.12, Math.max(darkness, st));
+    // el sol del lienzo: las sombras de lo 3D caen hacia donde caen las del 2D
+    const ray = sunDirection3(), FX = fx / W.PX_PER_M, FZ = fy / W.PX_PER_M;
+    sun.target.position.set(FX, gz, FZ);
+    sun.position.set(FX - ray.x * 400, gz + ray.z * 400, FZ - ray.y * 400);
+    sun.target.updateMatrixWorld();
+    fog.near = FOG_CLEAR_M; fog.far = FOG_CLEAR_M + 1;
+    // sin lluvia (la pone el lienzo encima), pero el tornado sí: el embudo 3D, visto desde arriba
+    storm3d.update({ eye: camera.position, t: tSeconds, force: 0, show: 0, tor: liveTornado(), ceilingM: above,
+      groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M, dark: darkness });
+    lamps3d.update({ view: { x0: 0, y0: 0, x1: 0, y1: 0 }, strength: 0, eye: camera.position,
+      groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M });
+    materials.veiled.opacity = veilAlpha();
+    collector.sink.vehicleReal = 0;
+    collector.sink.collectLightEffects = true;
+    collector.sink.flatShadows = true;
+    const prof = typeof window !== "undefined" ? window.__prof : null;
+    collector.begin();
+    setMixed3d({ sink: collector.sink, kinds: MIXED_KINDS, at: inZone });
+    try { paint(); }
+    finally { setMixed3d(null); collector.end(); collector.sink.flatShadows = false; }
+    const t1 = prof ? performance.now() : 0;
+    collector.setPlayerVisible(!state.attract);
+    collector.setPlayerScale(1, surfacePoint(state.p.x, state.p.y, state.zM ?? 0));
+    layer.style.visibility = "visible";
+    const bg = scene.background;
+    scene.background = null;
+    renderer.setClearColor(0x000000, 0);
+    renderer.render(scene, camera);
+    scene.background = bg;
+    // lo que cuesta la escena del mundo mixto, aparte del pase del lienzo (`smoke-perf.mjs → mixed3d`)
+    if (prof) prof.mixed3d = (prof.mixed3d || 0) + performance.now() - t1;
+    return true;
+  }
+
+  return { draw, hide, drawMixed, layer };
 }

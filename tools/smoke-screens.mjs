@@ -154,8 +154,12 @@ await seen(".profile-name-input:not(.profile-age-input)", 1, "profile.edit: el n
 await click(".profile-name-actions .btn.secondary");         // cancelar
 await click(".profile-nav .tool-pill", 0);                   // ajustes
 if (await screen() !== "settings") fail("profile: el engranaje no abre Ajustes");
-await seen(".set-group", 3, "settings (los tres grupos son regiones)");
-await seen(".set-row", 10, "settings: las diez filas");
+// LAS CUATRO PESTAÑAS SON REGIONES: cada una monta sus filas y ninguna queda vacía
+await seen(".page-card .avatar-tab", 4, "settings: las cuatro pestañas");
+for (let i = 0; i < 4; i++) {
+  await click(".page-card .avatar-tab", i);
+  await seen("#settings-panel .set-row", 3, `settings: la pestaña ${i} trae sus filas`);
+}
 report.push("settings");
 await click(".page-head .btn.secondary");
 if (await screen() !== "profile") fail("settings: al salir no volvió al perfil");

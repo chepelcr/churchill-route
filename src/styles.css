@@ -1736,6 +1736,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 }
 
 .store-page .avatar-tabs-bar { margin: 10px auto 4px; width: min(100%, 920px); }
+.page-card > .avatar-tabs-bar { margin: 8px auto 2px; width: min(100%, 560px); justify-content: center; }
 .store-page .avatar-tabs { justify-content: safe center; touch-action: pan-x; }
 .store-page .avatar-tab { padding-inline: 16px; }
 .store-body { overflow-y: auto; justify-content: safe center; overscroll-behavior: contain; padding: 8px 0 16px; scrollbar-width: thin; }

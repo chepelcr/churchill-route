@@ -28,7 +28,7 @@ import { alongWall, buildBody, grilleStrips, openingOutline } from "./bodyGeomet
 import { paintAt } from "./shapes.js";
 import { state } from "../../game/state.js";
 import { nightLevel } from "../../game/daynight.js";
-import { sink3d } from "../sink3d.js";
+import { sink3d, sinkAt, bodyPoint, claimHere } from "../sink3d.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 
@@ -799,14 +799,19 @@ const queue = [];
  *  (`tunnelVeil.js`; implica `over`). */
 export function queueBody(S, vars = null, pill = null, over = false, veil = null) {
   // con el sumidero 3D, el cuerpo se ENTREGA (los árboles igual lo recuerdan para no meterle la copa)
-  const SK = sink3d();
-  if (SK) { remember(S); SK.body(S, vars, veil); if (veil?.inside) veil.inside(); return; }
+  const SK = sinkAt(...bodyPoint(S));
+  if (SK) {
+    remember(S); SK.body(S, vars, veil); if (veil?.inside) veil.inside();
+    // en el mundo mixto su sombra la pinta el lienzo, con las demás (`flatShadows`)
+    if (SK.flatShadows && !veil) queue.push({ S, shadowOnly: true });
+    return;
+  }
   queue.push({ S, vars, pill, over: over || !!veil, veil }); remember(S);
 }
 
 /** Pinta un cuerpo YA, con su perspectiva y sin sombra: lo de adentro de un edificio velado (`interior.js`). */
 export function paintBodyNow(S, vars = null) {
-  const SK = sink3d();
+  const SK = sinkAt(...bodyPoint(S));
   if (SK) { SK.body(S, vars, null); return; }
   VARS = vars;
   paintStructure(S, W.PX_PER_M);
@@ -846,14 +851,14 @@ const overQueue = [];
 
 /** Encola cualquier otra cosa que se pinta con los cuerpos (un asta): `{x, y, paint(ppm)}`. */
 export function queueBodyLike(o) {
-  if (sink3d()) { o.paint(W.PX_PER_M); return; }   // con el sumidero, lo que pinta entrega lo suyo ya
+  if (sinkAt(o.x, o.y)) { claimHere(() => o.paint(W.PX_PER_M)); return; }   // con el sumidero, lo que pinta entrega lo suyo ya
   queue.push({ S: o, other: true });
 }
 
 /** …y lo mismo, pero ENCIMA del carro: un arco de entrada bajo el que el carro pasa (`gate3d.js`).
  *  Encolado con los cuerpos, el carro le pasaba POR ENCIMA al rótulo de la feria y al del muelle. */
 export function queueOverLike(o, top = false) {
-  if (sink3d()) { o.paint(W.PX_PER_M); return; }
+  if (sinkAt(o.x, o.y)) { claimHere(() => o.paint(W.PX_PER_M)); return; }
   (top ? overTop : overQueue).push({ S: o, other: true });
 }
 // …y lo que va encima de TODO lo de encima del carro: las torres de luz de un estadio, paradas sobre su
@@ -896,6 +901,7 @@ export function flushBodies() {
   ctx.lineJoin = "round";
   for (const q of queue) if (!q.other) paintShadow(q.S);
   for (const q of queue) {
+    if (q.shadowOnly) continue;
     if (q.other) { q.S.paint(ppm); continue; }
     if (q.over) { overQueue.push(q); continue; }
     VARS = q.vars;

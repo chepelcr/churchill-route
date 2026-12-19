@@ -7,13 +7,16 @@
 // roadPointAt), which cannot work when most of the map isn't loaded.
 import { WORLD2D as W } from "../world2d/index.js";
 import { state, traffic, pedestrians, gulls, boats, parked, vendors, animals, trains, schools, beachGames, gullFlocks } from "./state.js";
-import { VEHICLES } from "./vehicles.js";
+import { VEHICLES, VEHICLE_SIZE_K } from "./vehicles.js";
 import { SURFACE } from "./surfaces.js";
 import { ROAD_ROLE } from "../domain/vocabulary.generated.js";
 import { npcCrowdSize, npcMayStand, npcSpeed, npcSurfaceClasses, npcType } from "./npcs.js";
 import { inStrollPlace, maintainStrollers } from "./strollers.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import ACTORS_REG from "../assets/actors.json" with { type: "json" };
+
+const TRAFFIC_KINDS = ACTORS_REG.actors.traffic.kinds;
+const BUS_COLOR = TRAFFIC_KINDS.bus.paint;
 
 // The sidewalk's depth is a WORLD knob (ACERA_CELLS): the accessor resolves it
 // from the manifest and owns the single legacy default, so the sim and the
@@ -249,7 +252,7 @@ function spawnOneCar() {
     lane: r.w >= 30 ? r.w / 4 : 0, // wide street: keep to your side; narrow: center
     v: main ? 70 + Math.random() * 40 : 48 + Math.random() * 28,
     color: CAR_PALETTE[(Math.random() * CAR_PALETTE.length) | 0],
-    w: main ? 27 : 23, h: main ? 13 : 12, kind: "car",
+    kind: "car",
     x: 0, y: 0, ang: 0,
   };
   if (main) {
@@ -260,13 +263,23 @@ function spawnOneCar() {
     let nbus = 0;
     for (const t of traffic) if (t.kind === "bus") nbus++;
     const roll = Math.random();
-    if (nbus < BUSES_WANTED) { car.kind = "bus"; car.w = 41; car.h = 14; car.color = "#e0762e"; car.v *= 0.85; }
-    else if (roll < 0.15) { car.kind = "truck"; car.w = 33; car.h = 13; }
+    if (nbus < BUSES_WANTED) { car.kind = "bus"; car.color = BUS_COLOR; car.v *= 0.85; }
+    else if (roll < 0.15) car.kind = "truck";
   }
   // LAS MOTOS: una de cada cinco que no es bus ni camión, con quien la maneja a la vista
-  if (car.kind === "car" && Math.random() < MOTO_SHARE) { car.kind = "moto"; car.w = 17; car.h = 9; car.v *= 1.08; }
+  if (car.kind === "car" && Math.random() < MOTO_SHARE) { car.kind = "moto"; car.v *= 1.08; }
+  // EL TAMAÑO DE JUEGO DE SU TIPO (`actors.json → traffic.kinds.<tipo>.gameM`, en metros) por la perilla de todos
+  // los vehículos (`vehicles.json → sizeK`)
+  {
+    const K = TRAFFIC_KINDS[car.kind] || TRAFFIC_KINDS.car, size = (!main && K.narrowGameM) || K.gameM;
+    car.w = size[0] * W.PX_PER_M * VEHICLE_SIZE_K;
+    car.h = size[1] * W.PX_PER_M * VEHICLE_SIZE_K;
+  }
   car.seed = (Math.random() * 1e9) | 0; // quién maneja (`entities.js → drawCar`): la misma persona toda la vuelta
   placeCarOnRoad(car);
+  // NO NACE ENCIMA DE OTRO (`simulation.json → trafficQueue.spawnClearM`)
+  const clear = SIM.trafficQueue.spawnClearM * W.PX_PER_M;
+  for (const t of traffic) if (Math.hypot(t.x - car.x, t.y - car.y) < clear) return null;
   // Off-range OR on-screen (view half-diagonal ≈ 230): never materialize in view.
   const d = Math.hypot(car.x - _cam.x, car.y - _cam.y);
   if (d > SPAWN_R || d < SPAWN_MIN) return null;

@@ -692,11 +692,11 @@
   },
   "skyCover": {
     "_note": "LA SOMBRA DE LAS NUBES. Verbo: `c2d/skycover.js`, que compone el MISMO sembrado de discos que el suelo (`paintBlobs`) — no una capa a pantalla completa, porque eso ya está medido en ~10 ns por píxel, o sea 9 ms de un cuadro de 16,7.",
-    "tile": 620,
+    "tile": 300,
     "density": 0.52,
     "r": [
-      170,
-      380
+      95,
+      190
     ],
     "driftPxPerS": [
       11.0,
@@ -727,7 +727,7 @@
     ],
     "_tile": "el paso de la reticula, en pixeles de MUNDO. Tiene que ser bastante menor que la vista (~500 px de ancho a esta camara) o toda la pantalla cae dentro de una sola celda y las nubes aparecen y desaparecen de golpe en vez de cruzar — que es como estaba la primera vez y como lo delato  con cero tinta a mediodia."
   },
-  "_organic": "ADIÓS A LO CUADRADO. Los datos vectoriales trazan esquinas de 90 grados perfectas y eso es lo que hace que el mapa se lea rígido. `cornerPx` redondea la ESQUINA sin mover la arista (ver c2d/curves.js: Chaikin encoge el polígono entero y por eso abre costuras contra la calle de al lado). `shoreJitterPx` ondula la costa, y SU TOPE LO MANDA EL RÁSTER: la celda mide 5 px y la arena dibujada ES la arena, así que por encima de una celda el dibujo mentiría sobre dónde el colisionador pone el agua. Un cero apaga cada cosa y el cuadro sale idéntico al de antes, que es lo que hace la migración demostrable.",
+  "_organic": "ADIÓS A LO CUADRADO. Los datos vectoriales trazan esquinas de 90 grados perfectas y eso es lo que hace que el mapa se lea rígido. `cornerPx` redondea la ESQUINA sin mover la arista (ver c2d/curves.js: Chaikin encoge el polígono entero y por eso abre costuras contra la calle de al lado). `shoreJitterPx` ondula la costa, y SU TOPE LO MANDA EL RÁSTER: la celda mide 5 px y la arena dibujada ES la arena, así que por encima de una celda el dibujo mentiría sobre dónde el colisionador pone el agua. Un cero apaga cada cosa y el cuadro sale idéntico al de antes, que es lo que hace la migración demostrable. — 300 desde el 2026-12-19: la misma retícula siembra ahora las NUBES de la vista de arriba (`sky.clouds.top`, sobre su sombra) y a 620 casi nunca caía una en pantalla.",
   "organic": {
     "buildingCornerPx": 2.2,
     "parcelCornerPx": 5.0,
@@ -743,6 +743,55 @@
     "wallMixLit": 0.3,
     "wallMixDark": 0.65
   },
+  "_sky": "EL CIELO QUE SE VE (`src/game/sky.js`, `render/three/sky3d.js`, `render/c2d/clouds.js`). `latitudeDeg` es Puntarenas; `date` es la fecha con la que se calcula la declinación del sol y la ecuación del tiempo —el analema—: \"auto\" es la del aparato, o un \"AAAA-MM-DD\" para clavarla (también `?skyDate=`). `clock` lleva la hora del juego (0..1 del día, `simulation.json → day`) al ángulo horario del sol en grados: sale (−90) a media fase del amanecer, culmina (0) en 0,25 —donde la sombra del juego cruza de lado— y se pone (90) a media fase del atardecer. `fixed` es la hora que representa a cada fase cuando una etapa tiene el cielo fijo. `dome` son los colores de la bóveda por fase (cenit, horizonte, el resplandor alrededor del sol y cuánto) y la silueta de los cerros del otro lado del golfo. El sol y la luna van EXAGERADOS (`sizeDeg`: de verdad miden medio grado y no se verían). `light.minElevationDeg`: lo más bajo que baja la luz que tira las sombras con la cámara libre. `clouds` es UN campo de nubes de vóxeles (`render/cloudShapes.js`) con dos presentaciones: `sky`, las que se ven desde el suelo (mallas a `baseM` de altura, en una retícula de `tileM`, hasta `reachM` del ojo) y `top`, las que cruzan ENTRE la cámara y el mapa en la vista de arriba, sentadas sobre su propia sombra (la retícula de `skyCover`): `lift` es cuánto más cerca de la cámara que el suelo está cada capa (su escala en pantalla), `alpha` lo opacas que son y `underAlpha` a cuánto bajan sobre el vehículo, para que siempre se vea por dónde va; con tormenta suben a `stormAlpha` / `stormUnderAlpha` y se oscurecen. `fair` es la cobertura de buen tiempo, que cambia despacio cada `fairPeriodS`; `stormCover`, la de una tormenta encima.",
+  "sky": {
+    "latitudeDeg": 9.977,
+    "date": "auto",
+    "clock": [[-0.06, -90], [0.25, 0], [0.53, 90], [0.74, 180], [0.94, 270]],
+    "fixed": {"sunny": 0.2, "sunset": 0.5, "dawn": 0.96, "night": 0.74, "storm": 0.2},
+    "light": {"minElevationDeg": 14},
+    "dome": {
+      "phases": {
+        "sunny":  {"zenith": "#3f8fd6", "horizon": "#bfe3f2", "glow": "#fff6dc", "glowK": 0.35},
+        "sunset": {"zenith": "#4b5a9c", "horizon": "#f6a25c", "glow": "#ff6a3c", "glowK": 1.0},
+        "dawn":   {"zenith": "#5d6fb4", "horizon": "#f3b8a4", "glow": "#ffb07a", "glowK": 0.8},
+        "night":  {"zenith": "#03060f", "horizon": "#0e1a33", "glow": "#31406e", "glowK": 0.25},
+        "storm":  {"zenith": "#4b545c", "horizon": "#7c868c", "glow": "#9aa3a8", "glowK": 0.1}
+      },
+      "ridge": {"heightDeg": 2.6, "day": "#5f7f98", "night": "#060a14", "seed": 7.3},
+      "below": {"day": "#5b93ad", "night": "#050912"}
+    },
+    "sun": {"sizeDeg": 5.5, "haloDeg": 30, "high": "#fffbe8", "low": "#ff7a3a"},
+    "moon": {"sizeDeg": 6.5, "lit": "#f4efda", "mare": "#b9b39c", "dayAlpha": 0.5, "haloDeg": 22, "halo": "#bcc8ff"},
+    "stars": {"count": 2400, "sizePx": [1.5, 4.4], "milkyWay": 0.42, "twinkle": 0.35, "colors": ["#ffffff", "#cfe0ff", "#fff1d0", "#ffd9c2"]},
+    "clouds": {
+      "fair": [0.12, 0.5],
+      "fairPeriodS": 240,
+      "stormCover": 1.0,
+      "variants": 8,
+      "seed": 41.0,
+      "windMS": [3.5, 1.1],
+      "sky": {"tileM": 430, "baseM": [330, 520], "voxelM": [15, 24], "reachM": 2900, "fadeFromM": 1500, "stormDropM": 130, "stormGrow": 1.7,
+        "phases": {
+          "sunny":  {"top": "#ffffff", "under": "#dfe7f0", "sun": "#fff4de", "sunI": 1.1, "ambient": 2.0},
+          "sunset": {"top": "#b9a3c4", "under": "#5d4a72", "sun": "#ff8a4a", "sunI": 2.2, "ambient": 1.0},
+          "dawn":   {"top": "#d9c7dc", "under": "#7a6d93", "sun": "#ffb890", "sunI": 1.6, "ambient": 1.1},
+          "night":  {"top": "#1f2742", "under": "#090d1a", "sun": "#aebcff", "sunI": 0.3, "ambient": 0.4},
+          "storm":  {"top": "#7d858c", "under": "#33393f", "sun": "#b9c1c7", "sunI": 0.25, "ambient": 0.95}
+        }
+      },
+      "top": {"lift": [1.25, 1.38, 1.52], "sizeK": 1.6, "alpha": 0.66, "underAlpha": 0.2, "stormAlpha": 0.86, "stormUnderAlpha": 0.4, "fadeS": 0.5,
+        "minCover": 0.3,
+        "phases": {
+          "sunny":  ["#dde6ee", "#f1f5f9", "#ffffff"],
+          "sunset": ["#8a6f97", "#d99a8a", "#ffd2a8"],
+          "dawn":   ["#8f86ad", "#cdb4c9", "#ffe0d0"],
+          "night":  ["#141a2e", "#222b47", "#364165"],
+          "storm":  ["#3d444b", "#5a626a", "#7b848c"]
+        }
+      }
+    }
+  },
   "_view3d": "LA VISTA 3D Y SUS CÁMARAS (`src/render/cameras/`, `src/game/drone.js`). Una cámara es un MODO que devuelve una pose —ojo, punto que mira, arriba y apertura— o nada (la vista del juego, a plomo, que es la de siempre). `game` es la pose equivalente a la vista del juego: el ojo a `parallax.cameraHeightM` sobre el centro y la apertura que encuadra el mismo suelo, que es justo la cámara que el pinhole del lienzo dibuja a mano — por eso cruzar del 2D al 3D no salta; si esa apertura pasa de `maxFovDeg` se sube el ojo. `follow` va detrás del vehículo. `drone` es un modelo de vuelo (como `boat.js`, puro): consignas de velocidad con aceleración y respuesta limitadas, giro y cabeceo del gimbal con su propio límite, y un piso de `minAglM` sobre el suelo; el piloto automático sigue un plan de vuelo (puntos con tiempo, a cuántos metros sobre el suelo, y a qué mirar) generando las MISMAS consignas que daría una persona, y `gainP` es cuánto corrige el desvío del plan. En las vistas de cámara libre el vehículo del jugador toma sus PROPORCIONES DE VERDAD (`vehicles.json → realM`, su largo y ancho reales) con la exageración de la gente a pie (`avatars.json → gait.scale`: `walkTopM / humanM`, `gait.js → FREE_K`) en las tres medidas por igual, de a poco durante el paso desde la vista del juego: su arte de juego es largo a propósito para leerse desde arriba y, con sus alturas reales, de costado salía chato. `vehicleScale` lo escala todavía, parejo. `transition` es lo que dura y cómo se mezcla el paso de un modo a otro; `crossfade` es la parte del paso en que el lienzo se desvanece mientras la cámara todavía está en la pose del juego.",
   "view3d": {
     "groundAnisotropy": 8, "_groundAnisotropy": "EL FILTRO ANISOTRÓPICO DE LAS TEXTURAS DEL SUELO 3D (nunca más del que permite la tarjeta): lo que afila el suelo visto de costado, a pie y en el dron. Con un dibujante por software se queda en 4, que allá cada muestra cuesta (`three/index.js`).",
@@ -757,6 +806,12 @@
         "maxPitchRateDeg": 60, "pitchResponseS": 0.3, "minPitchDeg": -90, "maxPitchDeg": 20, "minAglM": 2.2, "gainP": 1.6, "fovDeg": 66, "vehicleScale": 1}
     },
     "transition": {"durationS": 2.2, "crossfade": 0.28}
+  },
+  "_quality": "LA CALIDAD GRÁFICA, el ajuste que el jugador escoge en Ajustes → Gráficos: es el MISMO nivel que `resolution` (alta/media/baja, guardado en `tuning.resolution`), y aquí dice qué enciende cada uno para que el juego se vea bien en un teléfono de gama alta, media o baja. `world`: `3d` es el mundo mixto —lo refinado en 3D sobre el lienzo— y `2d` apaga todo lo 3D y no carga Three. `pixelRatio3d`: los píxeles por píxel CSS de la escena 3D, como mucho (`view3d.pixelRatio` sigue siendo el techo). `clouds`: las nubes de vóxeles que cruzan sobre el mapa (`c2d/clouds.js`); `cloudShadows`: su sombra en el suelo (`c2d/skycover.js`); `stars`: la fracción de estrellas del cielo 3D. `?render=2d`/`?render=3d` pasan por encima del nivel para esa visita.",
+  "quality": {
+    "alta":  {"world": "3d", "pixelRatio3d": 2, "clouds": true, "cloudShadows": true, "stars": 1},
+    "media": {"world": "3d", "pixelRatio3d": 1.5, "clouds": true, "cloudShadows": true, "stars": 0.6},
+    "baja":  {"world": "2d", "pixelRatio3d": 1, "clouds": false, "cloudShadows": false, "stars": 0.4}
   },
   "_resolution": "LA RESOLUCIÓN DEL LIENZO, que el jugador escoge en Ajustes (`tuning.resolution` → `c2d/gfx.js → setupCanvas`). Es CUÁNTOS píxeles de lienzo hay por píxel CSS, con el `devicePixelRatio` del aparato como techo: un teléfono en horizontal mide ~900x400 CSS y a 2× el juego rasteriza 1,4 millones de píxeles por cuadro — todo relleno, sombra y trazo cuesta en proporción a eso, y en un WebView de gama media es lo que más pesa. A 1,5× es el 56 % de los píxeles y a 1× el 25 %. NO toca el encuadre ni la geometría, sólo la nitidez: el mundo es el mismo y se ve un poco más suave. El APK arranca en `defaultNative` porque ahí el cuadro es lo que se nota; la web en `defaultWeb`, que es lo que siempre tuvo.",
   "resolution": {

@@ -30,7 +30,7 @@ import { drawCart3d } from "./furniture3d.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { hull3d, hullOutline, paintHullSides } from "./vesselRigs.js";
-import { sink3d } from "../sink3d.js";
+import { sink3d, claimed3d } from "../sink3d.js";
 import PRODUCTS_JSON from "../../../content/world/products.json" with { type: "json" };
 
 // actors.json is the visual source of truth. This file only maps simulation
@@ -125,7 +125,9 @@ function lookOf(id) {
 // pintores habían quedado sin nadie que los llamara
 const BY_ART = { playero: (pe) => drawPlayero(pe), jugador: (pe) => drawJugador(pe), passenger: (pe) => drawPassenger(pe),
   muellero: (pe) => drawMuellero(pe), swimmer: (pe) => drawSwimmer(pe), fisher: (pe) => drawFisher(pe) };
-function drawPed(pe) {
+// …y la gente también (`claimed3d("people")`): su persona de Tsuru en 3D, su toalla en el piso de la escena
+function drawPed(pe) { claimed3d("people", () => drawPedNow(pe)); }
+function drawPedNow(pe) {
   if (pe.editorNpc) { drawEditorNpc(pe); return; }
   if (pe.villaGuest) {
     const avatar = avatarOf(pe);
@@ -267,11 +269,17 @@ const V3D = ACTORS.vehicle3d;
 // pinta primero las sombras de TODOS los carros y después las carrocerías, así la sombra de un carro
 // ya no le cae encima al de al lado. La sombra es UN relleno de su silueta (`rigShadow`), sin el lienzo
 // aparte que costaba una sincronización por carro. Sin pasada, las dos, como antes.
-function drawCar(c, pass = null) {
+// EN EL MUNDO MIXTO el tráfico va en 3D (`sink3d.js → claimed3d`): el mismo pintor, entregando
+function drawCar(c, pass = null) { claimed3d("traffic", () => drawCarNow(c, pass)); }
+function drawCarNow(c, pass = null) {
   const kind = A.traffic.kinds[c.kind] || A.traffic.kinds.car;
   // EN 3D, CON SUS PROPORCIONES DE VERDAD (`realM`, agrandadas como la gente: `gait.js → FREE_K`), igual que tu
   // vehículo: el arte de juego es largo para leerse desde arriba, y de costado la moto medía siete metros
-  const real3d = !!(kind.realM && sink3d() && pass !== "shadow"), zk = real3d ? FREE_K : 1;
+  // …PERO SÓLO CON LA CÁMARA LIBRE (`sink.vehicleReal`, de 0 en la vista de arriba a 1 a pie o en el dron): desde
+  // arriba conserva el tamaño de juego de siempre, el mismo del lienzo. Un sumidero que no lo dice (el expositor
+  // del garaje) lo muestra en sus proporciones de verdad.
+  const SKr = pass !== "shadow" && kind.realM ? sink3d() : null, realK = SKr ? SKr.vehicleReal ?? 1 : 0;
+  const zk = 1 + (FREE_K - 1) * realK;
   const heightM = (kind.heightM ?? A.traffic.heightM) * zk;
   const angle = c.ang || 0, ca = Math.cos(angle), sa = Math.sin(angle);
   const local = (v) => ({ dx: v.dx * ca + v.dy * sa, dy: -v.dx * sa + v.dy * ca });
@@ -285,7 +293,8 @@ function drawCar(c, pass = null) {
     return spec;
   };
   const hw = c.w / 2, hh = c.h / 2, ppm = PX_PER_M;
-  const hwM = real3d ? kind.realM[0] * zk / 2 : hw / ppm, hhM = real3d ? kind.realM[1] * zk / 2 : hh / ppm;
+  const hwM = hw / ppm + ((kind.realM?.[0] ?? 0) * FREE_K / 2 - hw / ppm) * realK;
+  const hhM = hh / ppm + ((kind.realM?.[1] ?? 0) * FREE_K / 2 - hh / ppm) * realK;
   // la sombra es la de sus piezas: la misma receta con el mapeo del sol
   if (pass !== "body") rigShadow((m) => {
     const S = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, m, V3D.shade, heightM);
@@ -299,7 +308,8 @@ function drawCar(c, pass = null) {
     headlightsAt(c, c.x, c.y, angle, hw, hh);
   }
   const R = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, "cam", V3D.shade, heightM);
-  rigBoxes(R, sink3d() ? detailBody(c.kind === "moto" ? "scooter" : c.kind || "car", kind.body3d, kind.realM) : kind.body3d, hwM, hhM, color, zk);
+  // LA MISMA RECETA EN EL LIENZO Y EN 3D (`vehicleModels.js → detailBody`): desde arriba se ven los mismos adornos
+  rigBoxes(R, detailBody(c.kind === "moto" ? "scooter" : c.kind || "car", kind.body3d, kind.realM), hwM, hhM, color, zk);
   // QUIEN LO MANEJA: una persona del puerto, la misma de vóxeles que camina por la acera, sentada como tu chofer
   // (`actors.json → traffic.kinds.<tipo>.driver`). Dentro de un carro, sólo en 3D; en la moto, también desde arriba
   if (kind.driver) {
@@ -319,16 +329,17 @@ function rigShadow(build) {
 function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true, bank = null, parkedHelmet = null } = {}) {
   const ppm = PX_PER_M, topM = (veh.heightM || 1.5) + 1.5;
   // El garaje, el tráfico y la conducción 3D comparten escala y puntos de apoyo.
-  const real = veh.realM && sink3d(), zk = real ? FREE_K : 1;
-  const hwM = real ? veh.realM[0] * zk / 2 : veh.w / 2 / ppm;
-  const hhM = real ? veh.realM[1] * zk / 2 : veh.h / 2 / ppm;
+  // …con sus proporciones de verdad sólo en la cámara libre (`sink.vehicleReal`): desde arriba, el tamaño de juego
+  const SKr = veh.realM ? sink3d() : null, realK = SKr ? SKr.vehicleReal ?? 1 : 0, zk = 1 + (FREE_K - 1) * realK;
+  const hwM = veh.w / 2 / ppm + (veh.realM?.[0] * FREE_K / 2 - veh.w / 2 / ppm || 0) * realK;
+  const hhM = veh.h / 2 / ppm + (veh.realM?.[1] * FREE_K / 2 - veh.h / 2 / ppm || 0) * realK;
   const driver = veh.driver && scaledDriver(veh.driver, zk);
   const ink = (spec) => partColor(spec, veh);
   // EN LA CURVA (`bank`, de `systemShapes.js → vehicleBank`): todo el aparejo se acuesta —piezas, chofer y
   // sombra— y lo que tiene `steer` gira con el manubrio, las manos del chofer incluidas
   const roll = bank ? bank.roll : 0, steer = bank && bank.steer ? { ang: bank.steer, at: bank.steerAt } : null;
   const build = (R) => {
-    if (body && veh.body3d) rigBoxes(R, displayBody(state.vehicleKey, veh, !!sink3d() && !R.shadow), hwM, hhM, ink, zk, steer);
+    if (body && veh.body3d) rigBoxes(R, displayBody(state.vehicleKey, veh, !R.shadow), hwM, hhM, ink, zk, steer);
     // LA CARGA CON VOLUMEN, en su lugar del vehículo (`cargo3d`): sólo en 3D; en el lienzo sigue su arte de siempre
     if (body && state.carrying && veh.cargo3d && sink3d() && !R.shadow) paintCargo3d(R, state.vehicleKey, veh, hwM, hhM, zk);
     if (body && (!state.parkWalk || state.parkWalk.progress < 0.5)) vehicleLantern(R, hwM, hhM, veh.heightM * zk);

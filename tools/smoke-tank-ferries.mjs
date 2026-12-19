@@ -68,7 +68,7 @@ try {
   }, towerViews);
   await capture("tanque-canvas");
 
-  await start("render=3d");
+  await start("capture3d");
   await active3d();
   await page.evaluate(({ x, y }) => Game.startExplore({ x, y: y - 160, weather: "night" }), towerViews);
   await capture("tanque-three");

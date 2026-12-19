@@ -34,6 +34,8 @@
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { skyBlend, stormLevel } from "../../game/daynight.js";
 import { paintBlobs } from "./materials.js";
+import { cloudCover } from "../../game/sky.js";
+import { tuning } from "../../game/tuning.js";
 
 const SKY = EFFECTS.skyCover || {};
 
@@ -60,7 +62,7 @@ function daylight() {
  * Sin `effects.json -> skyCover` no dibuja nada y el cuadro sale como ayer.
  */
 export function paintSkyCover(g, view, t, worldToDevice) {
-  if (!SKY.r) return;
+  if (!SKY.r || tuning.quality().cloudShadows === false) return;
   const storm = stormLevel();
   // La tormenta ARMÁNDOSE es cuando más sombra de nube hay; cerrada del todo es
   // penumbra pareja y de eso se encarga la paleta. `4·s·(1-s)` es un arco que
@@ -74,7 +76,10 @@ export function paintSkyCover(g, view, t, worldToDevice) {
   // este renderer ya pagó una vez completa: la rueda de Chicago giraba a 1 200
   // rpm porque cada dibujante decidía por su cuenta en qué reloj estaba.
   const seconds = t || 0;
-  paintBlobs(g, SKY, view, {
+  // CUÁNTAS sombras: las mismas nubes que se ven desde arriba (`c2d/clouds.js`) y desde el suelo, por la cobertura del
+  // cielo (`game/sky.js → cloudCover`), no una densidad fija
+  const spec = { ...SKY, density: Math.min(1, cloudCover(seconds).cover) };
+  paintBlobs(g, spec, view, {
     worldToDevice,
     dx: seconds * drift[0],
     dy: seconds * drift[1],

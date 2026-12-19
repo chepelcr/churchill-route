@@ -46,14 +46,17 @@ import EFFECTS from "../assets/effects.json" with { type: "json" };
  *  alongside the palette and the bounds. Built rather than authored, so the
  *  registry can grow fields (`voice`, `parts`, `price`) that physics never
  *  has to know about. */
+/** La perilla de tamaño de juego de todos los vehículos (`vehicles.json → sizeK`): el tuyo y el tráfico. */
+export const VEHICLE_SIZE_K = REGISTRY.sizeK ?? 1;
+
 export const VEHICLES = Object.fromEntries(
   Object.entries(REGISTRY.vehicles).map(([key, v]) => [key, {
     name: v.name,
     ...v.stats,
     color: v.color,
     roof: v.roof,
-    w: v.w,
-    h: v.h,
+    w: v.w * VEHICLE_SIZE_K,
+    h: v.h * VEHICLE_SIZE_K,
     heightM: v.heightM,
     // su largo y ancho DE VERDAD: con ellos el dron lo arma en sus proporciones (`entities.js → paintPlayer3d`). Sin
     // copiarlo aquí la cámara libre nunca lo veía y la moto salía de siete metros, chata como un trineo

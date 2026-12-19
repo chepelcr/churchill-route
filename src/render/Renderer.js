@@ -20,7 +20,13 @@
 // WebView del APK es peor. Se enciende con `?pixi` o localStorage churchill_renderer = "pixi" (el día
 // que se le migre algo, es encenderla por defecto otra vez); `?canvas` sigue apagándola.
 //
-// Three se carga bajo demanda: al entrar en una zona automática, al forzar 3D o al grabar.
+// EL MUNDO MIXTO (`3d`, el de siempre): ya no se cambia de motor al entrar al Parque Mora y Cañas o a la
+// Municipalidad — eso era un salto, y el juego se trababa un momento mientras Three arrancaba. Three se carga al
+// iniciar, y desde entonces cada cuadro es UN pase del lienzo en el que lo ya refinado en 3D (el tráfico, tu
+// vehículo, la gente, y lo que se levanta en las zonas de `content/render-zones.json`) se entrega a una capa de
+// three.js transparente encima (`sink3d.js → claimed3d / sinkAt`, `three/index.js → drawMixed`), y lo demás se
+// pinta en 2D como siempre. Encima de las dos va el pase de pantalla (la noche, la lluvia, el minimapa) en su propio
+// lienzo, así el tinte de la noche oscurece igual lo 2D y lo 3D. `2d` es el lienzo solo; `3d`, la escena entera.
 import {
   setupCanvas as c2dSetup, render as c2dRender, setPixiLandmarks, paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./canvas2d.js";
@@ -29,9 +35,9 @@ import { beginLightFrame } from "./c2d/lights.js";
 import { beginCameraFrame } from "./camera.js";
 import { updateTunnelVeil } from "./tunnelVeil.js";
 import { updateFerryVeils } from "./ferryVeil.js";
-import { autoRenderZoneAt } from "./worldRenderZones.js";
 import { gamePose, parkWalkPose, setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
 import { state } from "../game/state.js";
+import { tuning } from "../game/tuning.js";
 
 const PIXI_LM = (() => {
   try {
@@ -47,35 +53,34 @@ export { paintVehicle, paintVehicleModel, vehicleModelBounds };
 
 // …y se importa sólo si se pide: estática, todo Pixi viajaba en el bundle y se parseaba al arrancar
 let renderPixi = null;
-export const WORLD_RENDER_MODES = Object.freeze(["auto", "2d", "3d"]);
+// HAY DOS Y NADA MÁS: `3d` es el mundo mixto —lo refinado en 3D, lo que falta en Canvas— y `2d` apaga todo lo 3D
+// y deja el lienzo solo. La cámara a pie y la de grabación no son otro modo: son el mismo mundo 3D visto desde el
+// suelo (la escena con el suelo del lienzo como textura). «Automático» ya no existe: una preferencia vieja es `3d`.
+export const WORLD_RENDER_MODES = Object.freeze(["3d", "2d"]);
+const KNOWN_MODES = new Set(WORLD_RENDER_MODES);
 const renderPreferenceKey = "churchill_render";
 
-export let worldRenderMode = (() => {
+// EL MODO SALE DE LA CALIDAD GRÁFICA (`effects.json → quality.<nivel>.world`, Ajustes → Gráficos): baja es `2d`.
+// `?render=` (y `?canvas`/`?pixi`) pasan por encima para esa visita
+const queryMode = (() => {
   const query = new URLSearchParams(window.location.search);
   const mode = query.get("render");
-  if (WORLD_RENDER_MODES.includes(mode)) return mode;
+  if (mode === "auto" || mode === "full") return "3d";
+  if (KNOWN_MODES.has(mode)) return mode;
   if (query.has("canvas") || query.has("pixi")) return "2d";
-  try {
-    const saved = localStorage.getItem(renderPreferenceKey);
-    if (WORLD_RENDER_MODES.includes(saved)) return saved;
-  } catch { /* modo privado */ }
-  return "auto";
+  return null;
 })();
+// la preferencia vieja de 2D (`churchill_render`) pasa a ser la calidad baja, una vez
+try {
+  if (localStorage.getItem(renderPreferenceKey) === "2d" && !tuning.resolution) tuning.setResolution("baja");
+  localStorage.removeItem(renderPreferenceKey);
+} catch { /* modo privado */ }
 
-let activeAutoZone = null;
-
-/** Aplica la preferencia y la guarda para la próxima visita. */
-export function setWorldRenderMode(mode) {
-  if (!WORLD_RENDER_MODES.includes(mode)) return;
-  worldRenderMode = mode;
-  activeAutoZone = null;
-  try { localStorage.setItem(renderPreferenceKey, mode); } catch { /* modo privado */ }
-  const url = new URL(window.location.href);
-  for (const key of ["render", "canvas", "pixi"]) url.searchParams.delete(key);
-  if (url.href !== window.location.href) {
-    try { window.history.replaceState(window.history.state, "", url); } catch { /* contexto restringido */ }
-  }
+/** El modo del mundo ahora mismo: `3d` (el mixto) o `2d`. */
+export function worldRenderMode() {
+  return queryMode ?? (tuning.quality().world === "2d" ? "2d" : "3d");
 }
+
 let canvas = null, perspective = null, pendingPerspective = null;
 let captureView = null, visibleView = null, fade = 0, lastTime = null;
 let worldBlend = 0, blendCanvas = null;
@@ -104,7 +109,7 @@ export async function prepareParkPerspective() {
 /** Con la oferta de bajarse a la vista se va cargando Three.js — salvo que se haya escogido 2D en todo el mapa:
  *  quien lo escogió no quiere cargar el 3D por pasar junto al parque; se carga recién al tocar «Bajarte». */
 export function prefetchParkPerspective() {
-  if (worldRenderMode !== "2d") ensurePerspective();
+  if (worldRenderMode() !== "2d") ensurePerspective();
 }
 
 /** Un modo de cámara (`cameras/index.js`): `game`, `follow`, `drone` (con `plan` o palancas). Sólo en grabación. */
@@ -127,6 +132,8 @@ export function setCaptureView(view) {
 export function setupCanvas(canvasEl) {
   canvas = canvasEl;
   c2dSetup(canvasEl);
+  // el mundo mixto necesita Three desde el principio: se carga al arrancar, no al llegar al parque
+  if (worldRenderMode() !== "2d") ensurePerspective();
   if (captureAllowed) setCaptureView("driver");
   if (PIXI_LM && !renderPixi) {
     setPixiLandmarks(true);
@@ -152,6 +159,40 @@ function blendWorld(t, camera, amount) {
   withCanvasContext(blendCanvas.getContext("2d"), () => c2dRender(t, camera, { worldOnly: true }));
 }
 
+// LAS CAPAS DEL MUNDO MIXTO, de abajo hacia arriba: el lienzo del juego (el mundo en 2D), la escena 3D
+// transparente y el lienzo de encima (la noche, la lluvia, el minimapa). Fuera del mundo mixto la escena vuelve
+// DEBAJO del lienzo del juego, que es como la usan la vista 3D entera y la cámara a pie.
+let overCanvas = null, mixedOn = false;
+function mixedFrame(tSeconds, camera, dt, prof, started) {
+  const layer = perspective.layer;
+  if (!mixedOn) {
+    canvas.after(layer);
+    overCanvas ??= Object.assign(document.createElement("canvas"), { id: "game-over" });
+    overCanvas.setAttribute("aria-hidden", "true");
+    overCanvas.style.pointerEvents = "none";
+    layer.after(overCanvas);
+    mixedOn = true;
+  }
+  if (!perspective.drawMixed(camera, dt, { ...gamePose(camera), world: true }, tSeconds,
+    () => c2dRender(tSeconds, camera, { worldOnly: true }))) { leaveMixed(); return false; }
+  if (canvas.style.opacity !== "1") canvas.style.opacity = "1";
+  if (overCanvas.width !== canvas.width) overCanvas.width = canvas.width;
+  if (overCanvas.height !== canvas.height) overCanvas.height = canvas.height;
+  withCanvasContext(overCanvas.getContext("2d"), () => c2dRender(tSeconds, camera, { overOnly: true }));
+  if (prof) {
+    prof.render = (prof.render || 0) + performance.now() - started;
+    prof.frames = (prof.frames || 0) + 1;
+  }
+  return true;
+}
+function leaveMixed() {
+  if (!mixedOn) return;
+  mixedOn = false;
+  overCanvas?.remove();
+  perspective?.hide();
+  canvas.before(perspective.layer);
+}
+
 export function render(tSeconds) {
   const prof = typeof window !== "undefined" ? window.__prof : null;
   const started = prof ? performance.now() : 0;
@@ -160,10 +201,7 @@ export function render(tSeconds) {
   const dt = Math.min(0.05, elapsed);
   lastTime = tSeconds;
   beginLightFrame();
-  activeAutoZone = worldRenderMode === "auto" && !state.attract
-    ? autoRenderZoneAt(state.p.x, state.p.y, activeAutoZone)
-    : null;
-  const world3dRequested = !!state.parkWalk || worldRenderMode === "3d" || activeAutoZone !== null;
+  const world3dRequested = !!state.parkWalk;
   // el velo de la Municipalidad, UNA vez por cuadro y antes de los dos pintores: lo leen el lienzo y la cámara
   // de grabación, y con la grabación encima el lienzo ni se pinta
   updateTunnelVeil(tSeconds);
@@ -198,6 +236,13 @@ export function render(tSeconds) {
     if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   }
   if (state.parkWalk) fade = 0;
+  // subir la calidad en Ajustes carga Three ahí mismo
+  const mode = worldRenderMode();
+  if (mode === "3d" && !perspective) ensurePerspective();
+  // EL MUNDO MIXTO: en `3d`, sin cámara de grabación ni paseo a pie, y ya terminado cualquier paso
+  if (!directed && !captureView && fade === 0 && worldBlend === 0 && !world3dRequested
+    && mode === "3d" && perspective && mixedFrame(tSeconds, camera, dt, prof, started)) return;
+  leaveMixed();
   let blending = false;
   if (!directed && (!captureView || state.parkWalk) && fade === 0) {
     if (world3dRequested) ensurePerspective();

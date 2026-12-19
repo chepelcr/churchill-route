@@ -27,6 +27,8 @@
     "smoke:gate": "node tools/smoke-gate.mjs",
     "smoke:screens": "node tools/smoke-screens.mjs",
     "smoke:walkperf": "node tools/smoke-walk-perf.mjs",
+    "test:sky": "node --test tools/test-sky.mjs",
+    "smoke:mixed": "node tools/smoke-render-zones.mjs",
     "smoke:avatar": "node tools/smoke-avatar.mjs",
     "smoke:curves": "node tools/smoke-curves.mjs",
     "smoke:feria": "node tools/smoke-feria.mjs",

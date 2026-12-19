@@ -35,6 +35,8 @@ export const tuning = {
   /** canvas px per CSS px for the level in effect (the device's own ratio still caps it) */
   resolutionScale() { return RES.levels[this.resolutionLevel()] || RES.levels[RES.defaultWeb]; },
   resolutionLevels: Object.keys(RES.levels),
+  /** Lo que enciende el nivel de calidad gráfica (`effects.json → quality`), que es el mismo de la resolución. */
+  quality() { return EFFECTS.quality?.[this.resolutionLevel()] || EFFECTS.quality?.alta || {}; },
   frameRate: null,
   /** the frame cap in effect (fps): the player's pick, or this platform's default */
   frameRateCap() { return this.frameRate || (isNative() ? FPS.defaultNative : FPS.defaultWeb); },

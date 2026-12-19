@@ -11,7 +11,7 @@ const page = await browser.newPage({ viewport: { width: 900, height: 640 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 await onboard(page);
-await page.goto(`${url}?editorPlay=1&capture3d&render=3d`, { waitUntil: "load" });
+await page.goto(`${url}?editorPlay=1&capture3d`, { waitUntil: "load" });
 await page.waitForFunction(() => window.Game?.state && window.WORLD2D, null, { timeout: 60000 });
 await page.waitForTimeout(1500);
 for (const key of list.split(",")) {

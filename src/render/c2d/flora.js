@@ -26,7 +26,7 @@ import { sunVector } from "../../game/daynight.js";
 import { buildingHeightM, sunShadow } from "./shadows.js";
 import { depthKey, parallaxOffset } from "./depth.js";
 import { standingFootprints, standingVersion } from "./bodies.js";
-import { sink3d } from "../sink3d.js";
+import { sink3d, sinkAt } from "../sink3d.js";
 import {
   floraSeed, paintFloraSpecies, resolveFloraMixSpecies,
 } from "./floraShapes.js";
@@ -261,18 +261,21 @@ function paintFlora(sp, frame) {
   const spin = TOP.spin[kind] && frame.tMs != null ? Math.sin(frame.tMs * 0.001 * TOP.swaySpeed + (frame.phase || 0)) * TOP.swayRad : 0;
   // CON EL SUMIDERO 3D, el árbol se entrega con su receta: especie, forma, tamaño ya acomodado al edificio
   // de al lado (`fit`), tronco, inclinación y tintas — el mismo árbol, armado en metros
-  const SK = sink3d(), decorations = plantLightsAt(x, y);
+  const SK = sinkAt(x, y), decorations = plantLightsAt(x, y);
+  let shadowOnly = false;
   if (SK) {
     SK.tree({ sp, kind, P, x, y, s, seed: frame.seed, hTop, hBase, lean, inks: trunkInks(sp, P),
       rPx: sp.r * s * (TOP.radiusMul[kind] ?? 1), ppm, decorations });
-    return;
+    // en el mundo mixto su sombra la sigue pintando el lienzo, en el lote con las demás (`flatShadows`)
+    if (!SK.flatShadows || !batch) return;
+    shadowOnly = true;
   }
   const args = {
     x, y, s, seed: frame.seed, q: textureScale(), spin, ppm, hTop, hBase, lean, decorations,
     lift: { dx: raw.dx * k, dy: raw.dy * k },
     sun,
     light: { x: -sun.dx / sl, y: -sun.dy / sl },
-    inks: trunkInks(sp, P), aboveFence: frame.aboveFence, beneathRoof: frame.beneathRoof,
+    inks: trunkInks(sp, P), aboveFence: frame.aboveFence, beneathRoof: frame.beneathRoof, shadowOnly,
   };
   if (batch) { batch.push([sp, kind, P, args]); return; }
   paintTopdown(ctx, TOP, sp, kind, P, args);
@@ -300,6 +303,9 @@ export function endFloraBatch(deferredCrowns = null) {
     ctx.fillStyle = TOP.shadowInk; ctx.fill(trunks);
     ctx.globalAlpha = prev;
   }
+  // los que van en 3D (mundo mixto) dejaron sólo su sombra
+  for (let i = list.length - 1; i >= 0; i--) if (list[i][3].shadowOnly) list.splice(i, 1);
+  if (!list.length) return;
   const cam = state.cam;
   for (const it of list) it.push(depthKey(cam, it[3].x, it[3].y));
   list.sort((a, b) => a[4] - b[4]);

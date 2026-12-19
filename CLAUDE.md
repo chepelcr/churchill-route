@@ -88,6 +88,10 @@ The procedure is three steps and it is not optional:
 | **a light: street lamp, stadium tower, la del muelle** | `src/assets/lights.json` (+ `LightType`). DÓNDE se para la del muelle y de qué tipo es → `materials.json` → `pier.<style>.lamp` · **cómo se para en 2.5D** (alto, brazo a la calzada, cabeza vista desde arriba) → `stand25` en cada tipo y `stand` |
 | **de qué color es un edificio de OSM, y cómo se levanta** | `src/assets/building-styles.json`, por `cat`; su cuerpo (pisos, ventanas, techo según la forma, huellas que se pisan) en `body3d` → `structures.js → paintBuildingsInView`. Hoja: `pnpm shot:roofs` |
 | **la lluvia, sus salpicaduras y la calle encharcada** | `src/assets/hud.json` → `weather.{rain,splash,roadSplash,flood}` |
+| **el cielo: el sol por la fecha, la luna y su fase, las estrellas, las nubes de vóxeles** (desde el suelo y desde arriba) | `src/assets/effects.json` → `sky` (verbos: `game/sky.js`, `game/astro.js`, `three/sky3d.js`, `c2d/clouds.js`, `render/cloudShapes.js`); la sombra de las nubes sigue en `skyCover` y comparte su retícula |
+| **qué enciende cada calidad gráfica (alta, media, baja)** | `src/assets/effects.json` → `quality` (el nivel es el de `resolution`, en `tuning.js`) |
+| **qué va en 3D en el mundo mixto** | por tipo en `three/index.js → MIXED_KINDS` (tráfico, jugador, gente), por lugar en `src/content/render-zones.json` |
+| **el tamaño de juego de los vehículos** (el tuyo y el tráfico) **y las presas** | `src/assets/vehicles.json` → `sizeK` · `src/assets/actors.json` → `traffic.kinds.<tipo>.gameM` (metros) · `src/content/simulation.json` → `trafficQueue` |
 | **cómo se ve un puesto según lo que vende** | `src/assets/world-props.json` → `landmarks["kiosk:<product>"]` |
 | **how a shadow answers the sun; how tall a building is** — y **cuánto sol hay para tirarla** (de noche, ninguna) | `src/assets/effects.json` → `sunShadow` (`phaseLight`) / `buildingHeight` |
 | **el relieve del terreno y la sombra de las nubes** | `src/assets/effects.json` → `terrainShadow` / `skyCover` (verbos: `c2d/relief.js`, `c2d/skycover.js`) |
@@ -2158,11 +2162,35 @@ antes de estar debajo. Ahora:
   vuelo (puntos con tiempo, alturas sobre el suelo, a qué mirar, `pitchMinDeg` por tramo) dando las mismas
   consignas que una persona con palancas. Si una toma no se siente bien se corrige el plan o la perilla, no la toma.
   El reel del Parque Mora y Cañas (Churchill Tráiler) es su primer vuelo.
-* **LA VISTA DEL JUEGO** abre en modo automático. `src/content/render-zones.json` delimita el Parque Mora y Cañas
-  y la Municipalidad por el eje de sus calles, con el ancho de cada tramo. Dentro de esos perímetros se carga
-  Three.js y se usa `gamePose`; afuera pinta Canvas. Ajustes guarda `auto`, `2d` o `3d` en `churchill_render`; los dos
-  últimos eligen el motor para todo el mapa. `?render=auto`, `?render=2d` y `?render=3d` prevalecen para esa visita.
-  Sin WebGL2 se sigue pintando con Canvas.
+* **LA VISTA DEL JUEGO ES EL MUNDO MIXTO** (`3d`, por defecto; desde el 2026-12-19 no hay «automático»). No se
+  cambia de motor al entrar al parque —eso trababa el juego un momento—: Three se carga al arrancar y cada cuadro es
+  UN pase del lienzo en el que lo ya refinado en 3D se ENTREGA a una escena transparente encima
+  (`three/index.js → drawMixed`, cámara `gamePose`) y lo demás se pinta en 2D como siempre. Qué va en 3D lo dicen
+  `sink3d.js → claimed3d(kind)` para lo que anda por todo el mapa (`traffic`, `player`, `people`: el pintor entero
+  corre con el sumidero puesto) y `sinkAt(x, y)` en los cinco cuellos de botella para lo que se levanta dentro de
+  `src/content/render-zones.json` (el Parque Mora y Cañas y la Municipalidad). Migrar algo más a 3D es sumarle un
+  tipo o una zona. Las capas, de abajo arriba: `#game-canvas` (el mundo 2D, `worldOnly`), `#game-perspective` (la
+  escena, con un piso `ShadowMaterial` que sólo recibe las sombras de lo 3D) y `#game-over` (la noche, la lluvia, las
+  nubes, el minimapa: `overOnly`), así el tinte de la noche oscurece por igual lo 2D y lo 3D y la escena se ilumina
+  como de día; las SOMBRAS de lo 3D las sigue pintando el lienzo (`sink.flatShadows`: el aparejo en modo sombra,
+  la cola de cuerpos con `shadowOnly`, la línea de la gente, el lote de árboles), porque un mapa de sombras con un
+  piso que las reciba a pantalla completa costaba ~27 ms por cuadro rasterizando por software. `2d` apaga todo lo 3D,
+  deja el lienzo solo y no carga Three. **Qué modo es lo decide la CALIDAD GRÁFICA** (Ajustes → Gráficos, el mismo nivel
+  alta/media/baja de `tuning.resolution`): `effects.json → quality.<nivel>` dice `world` (baja = `2d`), la densidad de
+  la escena, las nubes, su sombra y las estrellas. NO HAY UN TERCER MODO: la cámara a pie
+  y la de grabación (`?capture3d`) son el mismo mundo 3D visto desde el suelo, con el suelo del lienzo como textura.
+  Una preferencia vieja (`auto`, `full`) abre `3d`. Sin WebGL2
+  se sigue pintando con Canvas. **Lo 3D va siempre encima de lo 2D**: un carro pasa sobre la copa de un árbol 2D o
+  bajo un techo 2D; el remedio es migrar ese techo, no ordenar capas. `node tools/smoke-render-zones.mjs` contra
+  `vite preview`.
+* **EL CIELO** (`game/sky.js` y su parte pura `game/astro.js`, `render/three/sky3d.js`, `c2d/clouds.js`,
+  `render/cloudShapes.js`; perillas en `effects.json → sky`). Con la cámara libre hay bóveda con el degradé de la
+  hora, los cerros del golfo, estrellas que giran alrededor del polo, el sol DONDE LE TOCA POR LA FECHA (declinación y
+  ecuación del tiempo: el analema; `sky.date` "auto" o `?skyDate=`), la luna con su fase (una esfera alumbrada desde
+  el sol: la nueva no se ve) y nubes de VÓXELES; la luz de la escena viene de ese sol o de la luna. Desde arriba las
+  mismas nubes cruzan entre la cámara y el mapa, en tres láminas con paralaje, sobre su sombra (`skyCover`, la misma
+  retícula), traslúcidas sobre tu vehículo y espesas con tormenta. La hora del juego se lleva al ángulo horario con
+  `sky.clock`. `node --test tools/test-sky.mjs`; `node tools/shot-sky.mjs` saca el cielo a una hora y un rumbo.
 * **LO QUE EL LIENZO NO DIBUJA Y LA VISTA 3D SÍ** (`three/bodies.js`, medidas en `materials.json → centro.detail3d`):
   un bloque de cuerpo puede traer, además de lo de siempre, `taper` (se angosta: el obelisco, un pedestal en talud),
   `stones` (mampostería de piezas de colores), `railing` (baranda de postes y pasamanos), `drops` (las gotas colgantes

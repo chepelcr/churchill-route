@@ -1177,8 +1177,8 @@ function peopleOnTheRoad() {
   }
   return out;
 }
-function yieldFor(c, people, dt) {
-  const Y = SIM.yieldToPeople, ppm = W.PX_PER_M;
+function yieldFor(c, people, dt, cars = null) {
+  const Y = SIM.yieldToPeople, Q = SIM.trafficQueue, ppm = W.PX_PER_M;
   const half = (c.w || 24) / 2, gap = Y.stopGapM * ppm, reach = half + gap + c.v * Y.reactS;
   const side = (c.h || 12) / 2 + Y.sideM * ppm, cos = Math.cos(c.ang), sin = Math.sin(c.ang);
   let want = 1;
@@ -1189,6 +1189,27 @@ function yieldFor(c, people, dt) {
     if (Math.abs(across) > side || ahead < -half || ahead > reach) continue;
     want = Math.min(want, Math.max(0, (ahead - half - gap) / Math.max(1, reach - half - gap)));
   }
+  // LAS PRESAS (`simulation.json → trafficQueue`): el de adelante en su carril y con su rumbo, sea tráfico o tu
+  // vehículo. Se frena hasta quedar a `gapM` de su COLA, no de su centro
+  let byCar = 1;
+  if (cars && !(c.grace > 0)) {
+    const qgap = Q.gapM * ppm, qreach = half + qgap + c.v * Q.reactS, maxTurn = Math.cos(Q.headingDeg * Math.PI / 180);
+    for (const o of cars) {
+      if (o === c) continue;
+      const dx = o.x - c.x, dy = o.y - c.y, oh = (o.w || 24) / 2;
+      if (Math.abs(dx) > qreach + oh + 30 || Math.abs(dy) > qreach + oh + 30) continue;
+      if (Math.cos((o.ang ?? 0) - c.ang) < maxTurn) continue;
+      const ahead = dx * cos + dy * sin, across = dy * cos - dx * sin;
+      if (ahead <= 0 || ahead - oh > qreach) continue;
+      if (Math.abs(across) > (c.h || 12) / 2 + (o.h || 12) / 2 + Q.sideM * ppm) continue;
+      byCar = Math.min(byCar, Math.max(0, (ahead - oh - half - qgap) / Math.max(1, qreach - half - qgap)));
+    }
+  }
+  if (c.grace > 0) c.grace -= dt;
+  // dos que se miran en un cruce no se esperan para siempre: quien lleva `giveUpS` parado por un carro pasa
+  c.jam = byCar < 0.05 ? (c.jam || 0) + dt : 0;
+  if (c.jam > Q.giveUpS) { c.jam = 0; c.grace = Q.graceS; }
+  want = Math.min(want, byCar);
   const go = c.go ?? 1;
   c.go = go + (want - go) * Math.min(1, dt / (want < go ? Y.brakeS : Y.pullAwayS));
 }
@@ -1225,8 +1246,11 @@ export function advanceEntities(dt, withPlayer = true) {
   // Traffic — lane-follows its road polylines (spawns.js), handing off to a
   // connecting way at intersections; recycled only by the far cull.
   const crossing = peopleOnTheRoad();
+  // los vehículos que estorban en la fila: el tráfico y, manejando, tu vehículo (`trafficQueue`)
+  const queueing = withPlayer && !state.parkWalk && state.veh
+    ? [...traffic, { x: p.x, y: p.y, ang: p.a, w: state.veh.w, h: state.veh.h }] : traffic;
   for (const t of traffic) {
-    if (!t.editorRoute) yieldFor(t, crossing, dt);
+    if (!t.editorRoute) yieldFor(t, crossing, dt, queueing);
     // a bus is the same vehicle on the same road network — it just stops
     if (t.editorRoute) advanceEditorRoute(t, dt);
     else if (t.kind === "bus") advanceBus(t, dt);

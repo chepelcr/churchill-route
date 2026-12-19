@@ -207,6 +207,16 @@
       "stepM": 0.03
     }
   },
+  "trafficQueue": {
+    "_note": "LAS PRESAS: un carro no se le monta encima al de adelante (`physics.js → yieldFor`). Mira lo que recorre en `reactS` más `gapM` desde su trompa; si ahí hay otro vehículo que va más o menos para el mismo lado (menos de `headingDeg` de diferencia) y en su carril (sus anchos más `sideM`), frena hasta quedar a `gapM` de su cola, y arranca cuando el otro avanza — así se forma la fila detrás de un bus en su parada o de tu vehículo parado. Para que dos que se miran en un cruce no se esperen para siempre, quien lleva `giveUpS` parado por otro carro se lo salta `graceS`. Al aparecer, un carro no nace a menos de `spawnClearM` de otro.",
+    "gapM": 1.6,
+    "reactS": 0.9,
+    "sideM": 0.4,
+    "headingDeg": 50,
+    "giveUpS": 7,
+    "graceS": 1.6,
+    "spawnClearM": 9
+  },
   "yieldToPeople": {
     "_note": "LOS CARROS LE DAN PASO A LA GENTE (`physics.js → yieldFor`): a tu personaje cuando caminás —el parque se pisa hasta media calzada— y al peatón que cruza. Un carro mira adelante lo que recorre en `reactS` más `stopGapM`, y con alguien en su carril (su ancho más `sideM` a cada lado) frena hasta quedar parado a `stopGapM` de él; con alguien bajo su cuerpo no se mueve. Frena en `brakeS` y arranca en `pullAwayS`, más despacio, como quien espera a que el otro termine de pasar. Y no se lo atraviesa caminando (`parkWalk.js → freeStep`).",
     "reactS": 1.1,

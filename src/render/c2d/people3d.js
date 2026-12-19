@@ -19,7 +19,7 @@ import { PX_PER_M } from "../../domain/units.js";
 import { ctx, hash01 } from "./gfx.js";
 import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
-import { sink3d } from "../sink3d.js";
+import { sink3d, sinkAt } from "../sink3d.js";
 import { avatarInks } from "../../avatar/people.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import { paintAvatarSprite, seatRowsOf } from "./avatar2d.js";
@@ -114,9 +114,18 @@ function motionOf(pe, look, facing) {
  * Sin nada de eso, la persona de siempre: ni un número cambia.
  */
 export function paintPerson3d(pe, look = {}) {
-  const SK = sink3d();
+  const SK = sinkAt(pe.x, pe.y, "people");
   if (look.avatar) look = dressed(look);
   if (SK) {
+    // en el mundo mixto la sombra la sigue pintando el lienzo (`flatShadows`): la misma línea de los pies al sol
+    if (SK.flatShadows && !look.noShadow) {
+      const k = Number(pe.scale || 1), sh = sunShadow(P3.topM * k + (look.baseM || 0));
+      if (sh.alpha > 0) {
+        ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = look.shadow || WALKER.shadow;
+        ctx.lineWidth = Math.max(0.6, P3.shadowWM * k * PX_PER_M); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(pe.x, pe.y); ctx.lineTo(pe.x + sh.dx, pe.y + sh.dy); ctx.stroke(); ctx.restore();
+      }
+    }
     // EN 3D, LA PERSONA DE TSURU (`three/avatars.js`); mientras su modelo se talla, la figura de siempre
     const facing = facingOf(pe);
     if (look.avatar && SK.avatar && SK.avatar(look.owner || pe, look.avatar, motionOf(pe, look, facing))) return;

@@ -5,9 +5,13 @@ import { useT, getLang, setLang } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { iap } from "../../monetize/iap.js";
 import { tuning } from "../../game/tuning.js";
-import { setWorldRenderMode, worldRenderMode, WORLD_RENDER_MODES } from "../../render/Renderer.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
+import CategoryBar from "../CategoryBar.jsx";
+
+// LAS PESTAÑAS SON LAS REGIONES DE `screens.json`, en este orden. La barra es esqueleto de la página (la misma de la
+// tienda y el garaje); qué fila va en cuál lo dice el registro.
+const TABS = ["sound", "graphics", "game", "account"];
 
 // App config — a FULL-SCREEN page (edge to edge): language, volume/mute,
 // music + effects volumes and the radio station,
@@ -22,10 +26,10 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
   const [spd, setSpd] = useState(Math.round(tuning.speed * 100));
   const [zoom, setZoom] = useState(Math.round(tuning.zoom * 100));
   const [poi, setPoi] = useState(tuning.poiNames);
-  const [renderMode, setRenderMode] = useState(worldRenderMode);
   const [res, setRes] = useState(tuning.resolutionLevel());
   const [fps, setFps] = useState(tuning.frameRateCap());
   const [confirming, setConfirming] = useState(false);
+  const [tab, setTab] = useState(TABS[0]);
   const [, bump] = useState(0);
   useEffect(() => iap.onChange(() => bump((n) => n + 1)), []);
 
@@ -44,11 +48,8 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
   };
   const version = (typeof __APP_VERSION__ !== "undefined" && __APP_VERSION__) || "dev";
 
-  // LOS TRES GRUPOS SON REGIONES, no bloques. Un `<h2 class="set-group">` es el
-  // esqueleto de la página —el registro no lleva encabezados sueltos que haya
-  // que mantener en orden con lo que van encabezando—, mientras que CADA FILA
-  // sí es contenido: cuáles se ofrecen y en qué orden es exactamente lo que un
-  // editor de ajustes querría cambiar.
+  // LAS CUATRO PESTAÑAS SON REGIONES, no bloques: la barra es el esqueleto de la página y CADA FILA es contenido —
+  // cuáles se ofrecen, en qué pestaña y en qué orden es lo que un editor de ajustes querría cambiar.
   const SLOTS = {
     language: () => (
       <div className="set-row">
@@ -145,21 +146,6 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
             {poi ? t("select.yes") : t("select.no")}
           </button>
         </div>
-      </div>
-    ),
-    world3d: () => (
-      <div className="set-row">
-        <span className="set-lbl" id="settings-world-render">{t("settings.world3d")}</span>
-        <div className="lang-toggle" role="group" aria-labelledby="settings-world-render">
-          {WORLD_RENDER_MODES.map((mode) => (
-            <button key={mode} type="button" aria-pressed={renderMode === mode}
-              className={"btn " + (renderMode === mode ? "gold" : "secondary")}
-              onClick={() => { setWorldRenderMode(mode); setRenderMode(mode); sfx.play("menu_select"); }}>
-              {t(`settings.world3d.${mode}`)}
-            </button>
-          ))}
-        </div>
-        <span className="set-desc">{t("settings.world3d.desc")}</span>
       </div>
     ),
     resolution: () => (
@@ -266,15 +252,12 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
         <span className="settings-credits" style={{ margin: 0 }}>{t("settings.credits", { version })}</span>
       </div>
 
+      <CategoryBar prefix="settings" label={t("settings.title")} active={tab} onChange={setTab}
+        tabs={TABS.map((id) => ({ id, label: t(`settings.tab.${id}`) }))} />
       <div className="page-body scrolly">
         <div className="center-stack">
-          <div className="settings-rows">
-            <h2 className="set-group">{t("settings.group.app")}</h2>
-            {slot("app")}
-            <h2 className="set-group">{t("settings.group.gameplay")}</h2>
-            {slot("gameplay")}
-            <h2 className="set-group">{t("settings.group.account")}</h2>
-            {slot("account")}
+          <div key={tab} className="settings-rows" id="settings-panel" role="tabpanel" aria-labelledby={"settings-tab-" + tab}>
+            {slot(tab)}
           </div>
         </div>
       </div>

@@ -339,62 +339,58 @@
       "name": "Ajustes",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "LOS TRES GRUPOS SON REGIONES, no bloques: un encabezado suelto en el registro habría que mantenerlo en orden con lo que encabeza. Cada FILA sí es contenido — cuáles se ofrecen y en qué orden es exactamente lo que un editor de ajustes querría cambiar.",
+      "_why": "LAS CUATRO PESTAÑAS SON REGIONES (`sound`, `graphics`, `game`, `account`), no bloques: la barra de pestañas es esqueleto de la página, como la de la tienda, y cada FILA sí es contenido — cuáles se ofrecen, en qué pestaña y en qué orden es exactamente lo que un editor de ajustes querría cambiar.",
       "slots": [
         {
-          "id": "language",
-          "region": "app"
-        },
-        {
           "id": "volume",
-          "region": "app"
+          "region": "sound"
         },
         {
           "id": "musicVolume",
-          "region": "app"
+          "region": "sound"
         },
         {
           "id": "sfxVolume",
-          "region": "app",
+          "region": "sound",
           "note": "efectos, motor y ambiente: todo lo que no es música"
         },
         {
           "id": "station",
-          "region": "app",
+          "region": "sound",
           "note": "la emisora se previsualiza mientras Ajustes está abierto"
         },
         {
-          "id": "speed",
-          "region": "gameplay"
-        },
-        {
-          "id": "zoom",
-          "region": "gameplay"
-        },
-        {
-          "id": "poiNames",
-          "region": "gameplay"
-        },
-        {
-          "id": "world3d",
-          "region": "gameplay"
-        },
-        {
           "id": "resolution",
-          "region": "gameplay",
-          "note": "la densidad del lienzo: la perilla de rendimiento que más pesa en un teléfono (`effects.json → resolution`)"
+          "region": "graphics",
+          "note": "LA CALIDAD GRÁFICA: alta, media o baja, y cada nivel dice qué enciende (`effects.json → quality`: el mundo 3D o sólo 2D, la densidad del lienzo y de la escena, las nubes y su sombra, las estrellas)"
         },
         {
           "id": "frameRate",
-          "region": "gameplay",
+          "region": "graphics",
           "note": "60 o 30 cuadros por segundo: a 30, un ritmo parejo en un teléfono que no sostiene 60 (`effects.json → frameRate`)"
         },
         {
-          "id": "removeAds",
-          "region": "account"
+          "id": "zoom",
+          "region": "graphics"
+        },
+        {
+          "id": "poiNames",
+          "region": "graphics"
+        },
+        {
+          "id": "language",
+          "region": "game"
+        },
+        {
+          "id": "speed",
+          "region": "game"
         },
         {
           "id": "tutorial",
+          "region": "game"
+        },
+        {
+          "id": "removeAds",
           "region": "account"
         },
         {

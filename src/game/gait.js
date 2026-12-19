@@ -264,12 +264,13 @@ function seatPose(rig, out, a, b, feet = null) {
   // hacia el punto con el mismo IK de dos huesos que el paso, y el pie queda plano
   if (feet) {
     const hy = rig.hip + out.root[1], hx = rig.hipX || 0;
-    // EL PIE LLEGA AL PEDAL: si la pierna no alcanza, la canilla se estira lo justo (hasta `seat.shinMaxK`) —las
-    // piernas de Tsuru son cortas y el pie quedaba flotando sobre el pedal de abajo—, la misma para las dos piernas
-    let kS = 1;
-    for (const f of [feet.R, feet.L]) if (f && f[0] != null) kS = Math.max(kS, (Math.hypot(f[0] - hx, f[1] + rig.ankle - hy) - a) / b * 1.001);
-    kS = Math.min(kS, G.seat.shinMaxK || 1);
-    if (kS > 1) out.legs = { thigh: 1, shin: kS, knee: 0, shift: 0 };
+    // En la bici, si la canilla llega a su límite, el muslo completa
+    // el alcance al pedal de abajo sin agrandar el torso ni la cabeza.
+    let reach = 0;
+    for (const f of [feet.R, feet.L]) if (f && f[0] != null) reach = Math.max(reach, Math.hypot(f[0] - hx, f[1] + rig.ankle - hy));
+    const kS = clamp((reach - a) / b * 1.001, 1, S.shinMaxK || 1);
+    const kT = clamp((reach - b * kS) / a * 1.001, 1, S.thighK || 1);
+    if (kS > 1 || kT > 1) out.legs = { thigh: kT, shin: kS, knee: 0, shift: 0 };
     for (const [side, ti] of [["R", 10], ["L", 13]]) {
       const f = feet[side];
       if (!f) continue;
@@ -280,10 +281,10 @@ function seatPose(rig, out, a, b, feet = null) {
         continue;
       }
       const dx = f[0] - hx, dy = f[1] + rig.ankle - hy;
-      const far = Math.hypot(dx, dy), B = b * kS, d = Math.min(far, (a + B) * 0.9999);
+      const far = Math.hypot(dx, dy), A = a * kT, B = b * kS, d = Math.min(far, (A + B) * 0.9999);
       const phi = Math.atan2(dx, -dy);
-      const alpha = Math.acos(clamp((a * a + d * d - B * B) / (2 * a * d), -1, 1));
-      const gamma = Math.acos(clamp((a * a + B * B - d * d) / (2 * a * B), -1, 1));
+      const alpha = Math.acos(clamp((A * A + d * d - B * B) / (2 * A * d), -1, 1));
+      const gamma = Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1));
       const thigh = phi + alpha, kn = -(Math.PI - gamma);
       rot[ti * 3 + 2] = thigh;
       rot[(ti + 1) * 3 + 2] = kn;

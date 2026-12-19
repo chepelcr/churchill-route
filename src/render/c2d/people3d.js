@@ -316,7 +316,8 @@ export function riderPose(R, owner, look, d, D, hwM, hhM, steer, x, y) {
   // LAS MANOS EN EL MANUBRIO (o el timón): el mismo punto que el chofer de cajas, girado con el manubrio
   const reach = d.hands ? gripsOf(d, u, v, feet, hwM, hhM, steer) : null;
   const soles = seated && d.feet ? solesOf(R, d.feet, u, feet, hwM, x, y, owner) : null;
-  return { baseM: feet, seatM: seated ? d.seatM : null, heightM: cellM * crownRows(), seated, reach, feet: soles };
+  const headroomM = d.roofM != null ? d.roofM - d.seatM : null;
+  return { baseM: feet, seatM: seated ? d.seatM : null, heightM: cellM * crownRows(), headroomM, seated, reach, feet: soles };
 }
 /** Los pies del chofer con el vehículo agrandado `zk` (sus alturas y el largo de la biela; `u` es fracción). */
 export function scaledFeet(F, zk) {
@@ -327,7 +328,12 @@ export function scaledFeet(F, zk) {
 /** El chofer de un vehículo agrandado `zk`: el asiento, las manos y los pies suben con él. */
 export function scaledDriver(d, zk) {
   if (zk === 1) return d;
-  return { ...d, seatM: d.seatM * zk, ...(d.hands ? { hands: [d.hands[0], d.hands[1], d.hands[2] * zk] } : {}),
+  const up = ([u, v, z]) => [u, v, z * zk];
+  const legs = d.legs;
+  return { ...d, seatM: d.seatM * zk, ...(d.roofM != null ? { roofM: d.roofM * zk } : {}),
+    ...(d.hands ? { hands: up(d.hands) } : {}),
+    ...(legs ? { legs: { knee: up(legs.knee), foot: up(legs.foot),
+      ...(legs.pedal ? { pedal: [legs.pedal[0], legs.pedal[1] * zk] } : {}) } } : {}),
     ...(d.feet ? { feet: scaledFeet(d.feet, zk) } : {}) };
 }
 
@@ -373,6 +379,9 @@ export function seatPerson(R, owner, look, d, D, ink, hwM, hhM, steer = null, op
  * `D` es el registro del chofer (`vehicles.json → driver3d`); `ink` resuelve `$color`/`$roof`.
  */
 export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
+  // Desde arriba el techo tapa al chofer. En 3D, mientras se talla el avatar,
+  // tampoco debe asomar la cabeza provisional de cajas por encima del techo.
+  if (d.roofM != null && !d.open && !sink3d()) return;
   // EL CHOFER ERES VOS: la camisa, el pantalón, la piel, el pelo y los zapatos de tu personaje (`state.player`)
   const gear = state.progress?.holiday?.gear;
   const me = dressForVilla(state.player?.avatar, d.helmet && gear?.hat ? { ...gear, hat: null } : gear, true), A = me ? avatarInks(me) : null;
@@ -385,6 +394,7 @@ export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
   // la cámara. Mide lo que medía el chofer de cajas del asiento a la coronilla, y lleva el casco del vehículo. La
   // sombra (la pasada del sol) sigue siendo la de las cajas, y mientras tu modelo se talla, en 3D también
   if (me && !R.shadow && seatPerson(R, PLAYER_RIDER, me, d, D, ink, hwM, hhM, steer)) return;
+  if (d.roofM != null && sink3d()) return;
   if (d.standing) R.at(z0 + zl, () => R.box(u, v, z0, z0 + zl, D.legsM[0] * k, D.legsM[1] * k, D.pants));
   const zt = z0 + zl, zs = zt + th, zh = zs + hr * 0.9;
   // SENTADO EN UN VEHÍCULO ABIERTO SE LE VEN LAS PIERNAS (`legs`): del asiento a la rodilla, de la rodilla al pie, y

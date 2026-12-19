@@ -1,8 +1,9 @@
 import {
-  DirectionalLight, DoubleSide, Group, HemisphereLight, MeshLambertMaterial,
+  Box3, DirectionalLight, DoubleSide, Group, HemisphereLight, MeshLambertMaterial,
   OrthographicCamera, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { createAvatarLayer } from "./avatars.js";
+import { dressForVilla } from "../../avatar/holiday.js";
 import { riderPose, scaledDriver } from "../c2d/people3d.js";
 import { FREE_K } from "../../game/gait.js";
 import { state } from "../../game/state.js";
@@ -34,15 +35,6 @@ export function mountVehicle(canvas) {
   let seat = null, retry = 0;
   let model, width, height, yaw = -0.68, drag, frame, last = 0;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const draw = () => {
-    if (!model) return;
-    turn.rotation.y = yaw;
-    people.begin();
-    // su modelo se talla aparte: mientras tanto se vuelve a mirar en un rato, aunque el visor esté quieto
-    if (seat && !people.draw(rider, seat.profile, seat.o)) { clearTimeout(retry); retry = setTimeout(draw, 150); }
-    people.end();
-    renderer.render(scene, camera);
-  };
   const fit = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h || !model) return;
@@ -51,8 +43,38 @@ export function mountVehicle(canvas) {
     camera.top = half; camera.bottom = -half;
     camera.left = -half * w / h; camera.right = -camera.left;
     camera.updateProjectionMatrix();
-    draw();
   };
+  // Medir una vez con la pose resuelta, incluido el pelo. La diagonal cubre
+  // toda la vuelta sin variar el zoom al girar. El mínimo evita ampliar una
+  // bici o una moto hasta llenar la tarjeta como si fuera un carro.
+  const frameModel = (withRider) => {
+    const box = model.geometry.boundingBox.clone();
+    if (withRider) {
+      turn.rotation.y = 0;
+      holder.position.set(0, 0, 0);
+      turn.updateMatrixWorld(true);
+      box.union(new Box3().setFromObject(people.group, true));
+    }
+    holder.position.copy(box.getCenter(new Vector3())).negate();
+    const size = box.getSize(new Vector3());
+    width = Math.hypot(size.x, size.z);
+    height = Math.max(3.3 * FREE_K, size.y + width * 0.35);
+    fit();
+  };
+  const draw = () => {
+    if (!model) return;
+    people.begin();
+    const ready = seat && people.draw(rider, seat.profile, seat.o);
+    people.end();
+    if (seat && !seat.framed) {
+      clearTimeout(retry);
+      if (ready) { frameModel(true); seat.framed = true; }
+      else retry = setTimeout(draw, 150);
+    }
+    turn.rotation.y = yaw;
+    renderer.render(scene, camera);
+  };
+  const resize = () => { fit(); draw(); };
   const tick = now => {
     if (now - last >= 33) {
       yaw += Math.min(now - last, 50) * 0.00032;
@@ -75,7 +97,7 @@ export function mountVehicle(canvas) {
   canvas.addEventListener("pointerdown", down);
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("lostpointercapture", up);
-  const watcher = new ResizeObserver(fit);
+  const watcher = new ResizeObserver(resize);
   watcher.observe(canvas);
   let current;
   return {
@@ -85,25 +107,17 @@ export function mountVehicle(canvas) {
       const hwM = l * K / 2, hhM = w * K / 2;
       rigBoxes(rig, displayBody(key, veh), hwM, hhM, spec => partColor(spec, veh), K);
       // QUIEN MANEJA: tu personaje con la misma pose que en el juego (la biela de la bici se arma en este aparejo)
-      const d = veh.driver && scaledDriver(veh.driver, K), me = state.player?.avatar;
+      const d = veh.driver && scaledDriver(veh.driver, K);
+      const me = dressForVilla(state.player?.avatar, state.progress?.holiday?.gear, true);
       if (d && me) {
         const u = d.at[0] * hwM, v = d.at[1] * hhM;
         const pose = riderPose(rig, rider, me, d, VEHICLE_REG.driver3d, hwM, hhM, null, u, v);
-        seat = { profile: me, o: { X: u, Y: pose.baseM, Z: v, facing: 0, heightM: pose.heightM, seated: pose.seated, reach: pose.reach, feet: pose.feet, seatY: pose.seatM } };
+        seat = { profile: me, o: { ...pose, X: u, Y: pose.baseM, Z: v, facing: 0, seatY: pose.seatM } };
       } else seat = null;
       rig.flush();
       if (model) { holder.remove(model); model.geometry.dispose(); }
       model = faces.mesh(material);
       model.geometry.computeBoundingBox();
-      const box = model.geometry.boundingBox, center = box.getCenter(new Vector3()), size = box.getSize(new Vector3());
-      // el encuadre cuenta también a quien maneja: su cabeza sale por encima de una moto
-      if (seat) {
-        const top = Math.max(box.max.y, seat.o.Y + seat.o.heightM * 0.8);
-        size.y = top - box.min.y; center.y = (top + box.min.y) / 2;
-      }
-      holder.position.set(-center.x, -center.y, -center.z);
-      width = Math.hypot(size.x, size.z);
-      height = size.y + width * 0.35;
       holder.add(model);
       if (key !== current) {
         current = key;
@@ -111,7 +125,8 @@ export function mountVehicle(canvas) {
         yaw = -0.68;
         if (!reduced.matches) frame = requestAnimationFrame(tick);
       }
-      fit();
+      frameModel(false);
+      draw();
     },
     dispose() {
       cancelAnimationFrame(frame);

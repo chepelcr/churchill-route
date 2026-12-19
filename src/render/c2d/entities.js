@@ -25,7 +25,7 @@ import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
 import { ctx, lastT, mixColor } from "./gfx.js";
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import AVATARS3D from "../../assets/avatars.json" with { type: "json" };
-import { hslHex, paintPerson3d, paintRider, scaledDriver, scaledFeet, seatPerson } from "./people3d.js";
+import { hslHex, paintPerson3d, paintRider, scaledDriver, seatPerson } from "./people3d.js";
 import { drawCart3d } from "./furniture3d.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
@@ -318,23 +318,11 @@ function rigShadow(build) {
 /** El vehículo del jugador EN 3D: su receta de cajas y su chofer, donde está el carro (x, y). */
 function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true, bank = null, parkedHelmet = null } = {}) {
   const ppm = PX_PER_M, topM = (veh.heightM || 1.5) + 1.5;
-  // EN LA CÁMARA LIBRE (el dron) EL VEHÍCULO TIENE SUS PROPORCIONES DE VERDAD. Su arte de juego es largo a propósito
-  // —un scooter de siete metros, para que se lea desde arriba— y sus alturas son reales, así que de costado salía
-  // chato como un trineo. `realM` es su largo y su ancho de verdad; con la exageración de la gente del puerto
-  // (`gait.js → FREE_K`, la misma que la gente a pie) se escalan las tres medidas por igual, el
-  // asiento y las manos del chofer incluidos. `vehicleReal` (0…1) lo pone la vista 3D según cuán libre va la cámara.
-  // …Y EN TODA LA VISTA 3D, no sólo en el dron: con la cámara del juego en 3D el vehículo también se veía con el
-  // largo de su arte (la moto de siete metros con el chofer metido abajo). Desde arriba, en el lienzo, sigue el arte
-  const real = veh.realM && sink3d() ? 1 : 0, K = FREE_K;
-  const mixK = (a, b) => a + (b - a) * real, zk = mixK(1, K);
-  const hwM = mixK(veh.w / 2 / ppm, real ? veh.realM[0] * K / 2 : 0), hhM = mixK(veh.h / 2 / ppm, real ? veh.realM[1] * K / 2 : 0);
-  const Lg = veh.driver && veh.driver.legs;
-  const driver = veh.driver && zk !== 1
-    ? { ...veh.driver, seatM: veh.driver.seatM * zk, ...(veh.driver.hands ? { hands: [veh.driver.hands[0], veh.driver.hands[1], veh.driver.hands[2] * zk] } : {}),
-      ...(Lg ? { legs: { knee: [Lg.knee[0], Lg.knee[1], Lg.knee[2] * zk], foot: [Lg.foot[0], Lg.foot[1], Lg.foot[2] * zk],
-        ...(Lg.pedal ? { pedal: [Lg.pedal[0], Lg.pedal[1] * zk] } : {}) } } : {}),
-      ...(veh.driver.feet ? { feet: scaledFeet(veh.driver.feet, zk) } : {}) }
-    : veh.driver;
+  // El garaje, el tráfico y la conducción 3D comparten escala y puntos de apoyo.
+  const real = veh.realM && sink3d(), zk = real ? FREE_K : 1;
+  const hwM = real ? veh.realM[0] * zk / 2 : veh.w / 2 / ppm;
+  const hhM = real ? veh.realM[1] * zk / 2 : veh.h / 2 / ppm;
+  const driver = veh.driver && scaledDriver(veh.driver, zk);
   const ink = (spec) => partColor(spec, veh);
   // EN LA CURVA (`bank`, de `systemShapes.js → vehicleBank`): todo el aparejo se acuesta —piezas, chofer y
   // sombra— y lo que tiene `steer` gira con el manubrio, las manos del chofer incluidas

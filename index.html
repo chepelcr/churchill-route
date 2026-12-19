@@ -12,6 +12,19 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<script>
+  // La CDN puede conservar en / el HTML de una versión cuyo JS ya no existe.
+  // Este rescate debe correr antes del módulo de Vite, incluso sin service worker.
+  if (location.pathname === "/") {
+    window.addEventListener("error", (event) => {
+      const script = event.target;
+      if (script instanceof HTMLScriptElement && script.type === "module" &&
+          new URL(script.src).pathname.startsWith("/assets/index-")) {
+        location.replace("/index.html" + location.search + location.hash);
+      }
+    }, true);
+  }
+</script>
 </head>
 <body>
 <div id="root"></div>

@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState, useMemo } from "react";
 import { paintVehicleModel, vehicleModelBounds } from "../render/Renderer.js";
-import { VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
+import { VEHICLE_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { traceVehicleSilhouette } from "../render/vehicleShapes.js";
 import { economy } from "../game/economy.js";
 import { VEHICLES } from "../game/vehicles.js";
@@ -62,7 +62,7 @@ export default function VehiclePreview({ vehKey, color = null }) {
     // the model, scaled to fill (~4-5x its in-game size), facing right. It stands up toward the
     // top-right, so it is framed by what it OCCUPIES (`vehicleModelBounds`), not by its footprint.
     const B = vehicleModelBounds(veh);
-    const scale = Math.min((w * 0.66) / B.w, (h * 0.74) / B.h);
+    const scale = Math.min((w * 0.66) / B.w, (h * 0.74) / B.h) * (veh.kind === VEHICLE_KIND.BIKE ? 0.82 : 1);
     const ox = w / 2 - B.cx * scale, oy = h / 2 - B.cy * scale;
     g.save();
     g.translate(ox + 3 * (scale / 5), oy + 4 * (scale / 5));

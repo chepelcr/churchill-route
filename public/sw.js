@@ -6,7 +6,7 @@
 //     to the cached app shell ("/") when fully offline.
 //   - cross-origin (Google Fonts, versioned CDN): cache-first.
 // Bump CACHE to invalidate old entries on deploy.
-const CACHE = "churchill-v9";
+const CACHE = "churchill-v10";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -40,18 +40,18 @@ self.addEventListener("fetch", (e) => {
   if (/(^|\.)(google-analytics\.com|analytics\.google\.com|googletagmanager\.com|googlesyndication\.com|doubleclick\.net|googleadservices\.com)$/.test(url.hostname)) return;
 
   if (url.origin === self.location.origin) {
-    // network-first: fresh assets when online, cache when offline
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-          return res;
-        })
-        .catch(() =>
-          caches.match(req, { ignoreSearch: true }).then((hit) => hit || caches.match("/"))
-        )
-    );
+    // Una respuesta de error no debe reemplazar una copia válida. El HTML de
+    // respaldo sólo sirve para una navegación, nunca para un módulo o una imagen.
+    const response = fetch(req);
+    e.waitUntil(response.then(res => {
+      if (res.status !== 200) return;
+      const copy = res.clone();
+      return caches.open(CACHE).then(c => c.put(req, copy));
+    }).catch(() => {}));
+    e.respondWith(response.catch(async () =>
+      await caches.match(req, { ignoreSearch: true }) ||
+      (req.mode === "navigate" && await caches.match("/")) || Response.error()
+    ));
   } else {
     // cache-first for immutable cross-origin assets (fonts, versioned CDN)
     e.respondWith(

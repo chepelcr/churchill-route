@@ -247,7 +247,13 @@ export function createAvatarLayer(parent) {
       p.mesh.visible = !o.chairOnly;
       // `heightM` es la coronilla de una persona de estatura media (`voxel.js → crownRows`): la estatura y la
       // complexión de Tsuru, el pelo y el sombrero quedan como los dibujó, sin que nadie se reescale a su tope
-      const cellM = o.heightM / shape.rig.crown * statureOf(profile);
+      let cellM = o.heightM / shape.rig.crown * statureOf(profile);
+      // Del asiento al extremo del pelo o sombrero. Conservamos la estatura siempre
+      // que quepa, antes de resolver las manos y los pies con la escala definitiva.
+      if (o.seated && o.headroomM != null) {
+        const { tall, hip, seatDrop } = shape.rig;
+        cellM = Math.min(cellM, o.headroomM * 0.97 / (tall - hip + seatDrop));
+      }
       // SU PROPIO PASO, si quien la pide no trae uno (los peatones): avanza con lo que se movió desde el cuadro
       // anterior, así la fase sigue a la distancia de verdad y un salto de lugar (un respawn) no cuenta
       // (lo que se movió se cuenta siempre: con eso ruedan las ruedas de la silla)

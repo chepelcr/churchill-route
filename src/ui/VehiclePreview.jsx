@@ -63,6 +63,9 @@ export default function VehiclePreview({ vehKey, paint = economy.equippedColor(v
   const ref = useRef(null), view = useRef(null);
   const [fallback, setFallback] = useState(false);
   const veh = useMemo(() => paintedVehicle(vehKey, paint), [vehKey, paint]);
+  // el farol colgado (`economy.hangOnVehicle`) también va en el modelo: si cambia, se vuelve a armar
+  const hung = economy.vehicleLantern?.();
+  const lanternKey = hung ? JSON.stringify(hung) : "";
   useEffect(() => {
     if (fallback) return;
     let active = true;
@@ -72,7 +75,7 @@ export default function VehiclePreview({ vehKey, paint = economy.equippedColor(v
       view.current.update(vehKey, veh);
     }).catch(() => { if (active) setFallback(true); });
     return () => { active = false; };
-  }, [vehKey, veh, fallback]);
+  }, [vehKey, veh, fallback, lanternKey]);
   useEffect(() => () => { view.current?.dispose(); view.current = null; }, [fallback]);
 
   useEffect(() => {

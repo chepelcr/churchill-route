@@ -7,6 +7,7 @@ import { passengerGate, guestAt } from "../../game/villaGuests.js";
 import { dockEdge } from "../../domain/carousel.js";
 import { glowStepM, rampEnd } from "../../domain/villaAccess.js";
 import { lanternDesign, sealPoints } from "../../domain/villaLights.js";
+import { SEAL_Y } from "../../avatar/lantern3d.js";
 import { activeNativity } from "../../content/seasons.js";
 import { rail } from "./nativity.js";
 import { parade, paths, accessRails, ridePhase, deckHeight } from "../../game/villa.js";
@@ -18,6 +19,8 @@ import { ctx } from "./gfx.js";
 import { paintAvatarSprite } from "./avatar2d.js";
 import { christmasFrame } from "./christmasCarousel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
+import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
 
 const V = MATERIALS.seasons.villa;
 const gold = V.gold, cream = V.cream, red = V.red, pine = V.pine;
@@ -412,7 +415,7 @@ function lantern(R, light, x, y, z, size = 1) {
     prev = pts;
   }
   // el sello en las dos caras de los costados: herraje, esmalte y luz
-  const mid = H(0.15), points = sealPoints(d.motif);
+  const mid = H(SEAL_Y[d.shape]), points = sealPoints(d.motif);
   const star = (cx, r, count, side, color) => {
     const m = count === 4 ? 4 : count * 2;
     R.poly(Array.from({ length: m }, (_, i) => {
@@ -430,21 +433,29 @@ function lantern(R, light, x, y, z, size = 1) {
   R.glow(p(0, 0, mid), 0.08 * size * power, d.glow);
 }
 
-export function vehicleLantern(R, length, width, height) {
-  const { light } = handItems(state.progress?.holiday);
-  if (!light || !Number.isFinite(height)) return;
-  const key = state.vehicleKey;
+// EL FAROL DEL VEHÍCULO: el que se colgó en el garaje (`economy.hangOnVehicle`), de un gancho atrás —un poste que
+// sube de la carrocería y un brazo hacia atrás con su ganchito—. Lo pinta el juego y lo arma la vista del garaje
+// (`three/vehicleTurntable.js`), con el mismo aparejo. `length`/`width` son los medios largos del vehículo, en metros.
+export function vehicleLanternDesign(holiday = state.progress?.holiday) {
+  return holiday?.lanterns?.find((l) => l.ready && l.id === holiday.vehicleLantern) || null;
+}
+export function hangLantern(R, light, key, length, width, height, k = 1) {
+  if (!light || !Number.isFinite(height) || VEHICLE_REG.vehicles?.[key]?.medium === VEHICLE_MEDIUM.WATER) return;
   const two = key === "bici" || key === "scooter";
   const roof = key === "cart" || key === "tuktuk";
-  if (!two && !roof && key !== "pickup" && key !== "jeep" && key !== "turbo") return;
+  // `k`: el garaje agranda el vehículo para verlo de cerca (`gait.js → FREE_K`), y el gancho y el farol con él
   const x = -length * (roof ? 0.55 : 0.82), y = two ? 0 : width * 0.64;
   const base = height * (roof ? 0.94 : two ? 0.43 : 0.56);
-  const top = roof ? height + 0.84 : height + 0.68;
+  const top = height + (roof ? 0.84 : 0.68) * k, arm = 0.42 * k, hook = 0.07 * k;
   R.at(top, () => {
-    R.line([[x,y,base],[x,y,top],[x-0.42,y,top]], 0.052, gold);
-    R.ball([x, y, top], 0.073, red);
-    lantern(R, light, x - 0.42, y, top);
+    R.line([[x, y, base], [x, y, top], [x - arm, y, top]], 0.052 * k, gold);
+    // el ganchito: una vuelta corta en la punta del brazo
+    R.line(Array.from({ length: 6 }, (_, i) => [x - arm - hook * Math.sin(i * Math.PI / 5), y, top - hook + hook * Math.cos(i * Math.PI / 5)]), 0.03 * k, gold);
+    lantern(R, light, x - arm, y, top - 0.1 * k, 0.9 * k);
   });
+}
+export function vehicleLantern(R, length, width, height) {
+  hangLantern(R, vehicleLanternDesign(), state.vehicleKey, length, width, height);
 }
 
 export function workshop(R, item) {

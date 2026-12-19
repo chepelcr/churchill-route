@@ -284,6 +284,17 @@ export const economy = {
     emit();
     return true;
   },
+  /** EL FAROL DEL VEHÍCULO: cuelga de un gancho atrás (`villa.js → hangLantern`). Uno de los tuyos ya armados, o ninguno. */
+  vehicleLantern() {
+    const h = this.holiday;
+    return h.lanterns.find((l) => l.ready && l.id === h.vehicleLantern) || null;
+  },
+  hangOnVehicle(id) {
+    if (id != null && !this.holiday.lanterns.some((l) => l.ready && l.id === id)) return false;
+    this.holiday.vehicleLantern = id ?? null;
+    emit();
+    return true;
+  },
   saveGear(gear) {
     if (gear.suit && !this.hasHoliday("uniform") || gear.hat && !this.hasHoliday(gear.hat)
       || gear.drum && !this.hasHoliday("drum") || gear.cane && !this.hasHoliday("cane")

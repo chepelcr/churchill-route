@@ -10,6 +10,9 @@ import CategoryBar from "./CategoryBar.jsx";
 import VehiclePreview from "./VehiclePreview.jsx";
 import CoinIcon from "./CoinIcon.jsx";
 import Icon from "./Icon.jsx";
+import LanternWorkshop from "./LanternWorkshop.jsx";
+import { villa } from "../content/seasons.js";
+import { lanternDesign, MOTIF_GLYPH } from "../domain/villaLights.js";
 
 export default function VehicleGarage({ vehicle, onBack, player, saveProfile, onGo, children }) {
   const t = useT();
@@ -17,6 +20,7 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
   const [tab, setTab] = useState("run");
   const [pending, setPending] = useState(null);
   const [armed, setArmed] = useState({});
+  const [crafting, setCrafting] = useState(false);
   const [, bump] = useState(0);
   useEffect(() => economy.onChange(() => bump(n => n + 1)), []);
   useEffect(() => {
@@ -30,12 +34,17 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onBack, pending, editing]);
+  if (crafting) return <LanternWorkshop onClose={() => setCrafting(false)} />;
   if (editing) return <AvatarScreen firstTime={false} profile={player.avatar} onSave={saveProfile}
     onDone={() => setEditing(false)} onBack={() => setEditing(false)} />;
   const askBuy = (label, price, fn, preview) => setPending({ label, price, fn, preview });
-  const tabs = ["run", "parts", "upgrades", "boosts", "colors"].map(id => ({
-    id, label: id === "run" ? t("garage.run") : id === "parts" ? t("garage.parts") : t("shop.tab." + id),
+  // EL FAROL EN EL VEHÍCULO: en temporada y en tierra, uno de tus faroles cuelga de un gancho atrás
+  const withLantern = !!villa() && vehicleMedium(vehicle) !== VEHICLE_MEDIUM.WATER;
+  const tabs = ["run", "parts", "upgrades", "boosts", "colors", ...(withLantern ? ["lantern"] : [])].map(id => ({
+    id, label: id === "run" ? t("garage.run") : id === "parts" ? t("garage.parts") : id === "lantern" ? t("holiday.light") : t("shop.tab." + id),
   }));
+  const ready = economy.holiday.lanterns.filter(l => l.ready), hung = economy.vehicleLantern()?.id ?? null;
+  const hang = (id) => { economy.hangOnVehicle(id); sfx.play("menu_move"); };
   return (
     <>
       <Workshop back={t("garage.back")} onBack={onBack}
@@ -51,6 +60,23 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
           {tab === "parts" && <Parts vehicle={vehicle} askBuy={askBuy} />}
           {tab === "upgrades" && <Upgrades vehicle={vehicle} askBuy={askBuy} />}
           {tab === "colors" && <Paints vehicle={vehicle} askBuy={askBuy} />}
+          {tab === "lantern" && <>
+            <p className="parts-lead">{t("garage.lantern")}</p>
+            {ready.length ? <div className="shop-tiles">
+              <button type="button" className={"shop-tile lantern-tile" + (hung == null ? " on" : "")} aria-pressed={hung == null}
+                onClick={() => hang(null)}><span className="lantern-glyph">—</span><b>{t("holiday.off")}</b></button>
+              {ready.map(kit => {
+                const d = lanternDesign(kit);
+                return <button type="button" key={kit.id} className={"shop-tile lantern-tile" + (hung === kit.id ? " on" : "")}
+                  aria-pressed={hung === kit.id} onClick={() => hang(kit.id)}>
+                  <span className={"lantern-icon " + d.shape} style={{ background: d.color, color: d.trim }}>{MOTIF_GLYPH[d.motif]}</span>
+                  <b>{d.name || t("holiday.light")} #{kit.id}</b>
+                  <small>{hung === kit.id ? t("garage.lanternOn") : t("garage.lanternOff")}</small>
+                </button>;
+              })}
+            </div> : <p className="parts-lead">{t("garage.lanternNone")}</p>}
+            <button className="btn secondary" onClick={() => setCrafting(true)}>{t("holiday.workshop")}</button>
+          </>}
           {tab === "boosts" && Object.entries(BOOSTS).map(([id, b]) => {
             if (id === "icepack" && vehicleMedium(vehicle) === VEHICLE_MEDIUM.WATER) return null;
             const count = economy.boostCount(id);

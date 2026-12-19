@@ -12,6 +12,9 @@ import { lanternDesign, sealPoints } from "../domain/villaLights.js";
 const SIZE = AVATARS.costumes.gift.sizeCells;   // [fondo, alto, ancho] del regalo, en celdas
 const TOP = 2.9;                                 // lo más alto del cuerpo (el vaso), sobre su centro
 const TAU = Math.PI * 2;
+// EL SELLO VA AL CENTRO DE SU CARA, no al del regalo: el cofre tiene la tapa arriba y la cara es la caja de abajo;
+// el vaso y el relicario, su piso más ancho. Alturas sobre el centro del regalo, en celdas (`costumes.js → giftBody`)
+export const SEAL_Y = { chest: -0.58, vessel: -0.16, reliquary: -0.07 };
 const rgb = (hex) => { const n = parseInt(hex.slice(1, 7), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 
 /**
@@ -49,7 +52,7 @@ export function lanternMeshes(kit, scale = 1) {
   const points = sealPoints(d.motif);
   const faces = [[0, 1, depth / 2], [0, -1, depth / 2], [2, 1, width / 2], [2, -1, width / 2]];
   for (const [axis, sign, half] of faces) {
-    const c = [0, cy, 0];
+    const c = [0, cy + SEAL_Y[d.shape], 0];
     c[axis] = sign * half;
     const o = (k) => { const q = [...c]; q[axis] += sign * k; return q; };
     seal(lit, o(0.08), 1.09, ink.metal, points, axis, sign);

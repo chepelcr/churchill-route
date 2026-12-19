@@ -12,6 +12,7 @@ import { meshRig } from "./rigMesh.js";
 import { Faces } from "./geometry.js";
 import { rigBoxes, displayBody } from "../vehicleModels.js";
 import { partColor } from "../../game/vehicles.js";
+import { hangLantern, vehicleLanternDesign } from "../c2d/villa.js";
 
 // Un solo contexto y una malla por visor. Cambiar de vehículo o pintura
 // reemplaza el búfer de geometría sin volver a iniciar WebGL. Y EN EL VEHÍCULO VA TU PERSONAJE, sentado como
@@ -114,6 +115,8 @@ export function mountVehicle(canvas) {
         const pose = riderPose(rig, rider, me, d, VEHICLE_REG.driver3d, hwM, hhM, null, u, v);
         seat = { profile: me, o: { ...pose, X: u, Y: pose.baseM, Z: v, facing: 0, seatY: pose.seatM } };
       } else seat = null;
+      // EL FAROL que se colgó en el garaje, del mismo gancho que en el juego
+      hangLantern(rig, vehicleLanternDesign(), key, hwM, hhM, (veh.heightM || 1.5) * K, K);
       rig.flush();
       if (model) { holder.remove(model); model.geometry.dispose(); }
       model = faces.mesh(material);

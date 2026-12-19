@@ -12,13 +12,15 @@ test("El tambor ocupa ambas manos y respeta el inventario y el gorro", () => {
     const kit = holiday();
     selectLight(kit, active);
     selectGear(kit, { cane, hat: "santa" });
-    assert.equal(handItems(kit).cane, cane);
+    // el bastón dice cuál es: "candy" el de caramelo, "wood" el de madera
+    assert.equal(handItems(kit).cane, cane && "candy");
     assert.equal(handItems(kit).light?.id ?? null, active);
     selectGear(kit, { ...kit.gear, drum: true });
     assert.deepEqual(handItems(kit), { drum: true, hideRightStick: false });
     assert.deepEqual(handItems(kit, { phase: "walking", bellPull: true }), { drum: true, hideRightStick: true });
     assert.equal(kit.active, null);
     assert.equal(kit.gear.cane, false);
+    assert.equal(kit.gear.staff, false);
     assert.equal(kit.gear.hat, "santa");
     assert.deepEqual(kit.lanterns, [light]);
     selectLight(kit, light.id);
@@ -142,4 +144,12 @@ test("El gorro cubre el afro sin perder la punta al caminar y sin mover los pies
     const mesh = carveAvatar(festive);
     assert.ok(mesh.tall > mesh.crown && mesh.positions.every(Number.isFinite), style);
   }
+});
+
+test("El bastón de madera se lleva en la misma mano que el de caramelo", () => {
+  const kit = holiday();
+  selectGear(kit, { staff: true });
+  assert.equal(handItems(kit).cane, "wood");
+  selectGear(kit, { ...kit.gear, drum: true });
+  assert.equal(kit.gear.staff, false);
 });

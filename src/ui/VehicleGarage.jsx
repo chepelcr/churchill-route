@@ -63,9 +63,10 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
           {tab === "colors" && <Paints vehicle={vehicle} askBuy={askBuy} />}
           {tab === "lantern" && <>
             <p className="parts-lead">{t("garage.lantern")}</p>
-            {ready.length ? <div className="shop-tiles">
-              <button type="button" className={"shop-tile lantern-tile" + (hung == null ? " on" : "")} aria-pressed={hung == null}
-                onClick={() => hang(null)}><span className="lantern-glyph">—</span><b>{t("holiday.off")}</b></button>
+            {/* el taller es un cuadrito más; sin faroles armados, es el único (no hay nada que quitar) */}
+            <div className="shop-tiles">
+              {ready.length > 0 && <button type="button" className={"shop-tile lantern-tile" + (hung == null ? " on" : "")}
+                aria-pressed={hung == null} onClick={() => hang(null)}><span className="lantern-glyph">—</span><b>{t("holiday.off")}</b></button>}
               {ready.map(kit => {
                 const d = lanternDesign(kit);
                 return <button type="button" key={kit.id} className={"shop-tile lantern-tile" + (hung === kit.id ? " on" : "")}
@@ -75,8 +76,12 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
                   <small>{hung === kit.id ? t("garage.lanternOn") : t("garage.lanternOff")}</small>
                 </button>;
               })}
-            </div> : <p className="parts-lead">{t("garage.lanternNone")}</p>}
-            <button className="btn secondary" onClick={() => setCrafting(true)}>{t("holiday.workshop")}</button>
+              <button type="button" className="shop-tile lantern-tile lantern-add" onClick={() => setCrafting(true)}>
+                <span className="lantern-glyph">+</span>
+                <b>{t("holiday.workshop")}</b>
+                {!ready.length && <small>{t("garage.lanternNone")}</small>}
+              </button>
+            </div>
           </>}
           {tab === "boosts" && Object.entries(BOOSTS).map(([id, b]) => {
             if (id === "icepack" && vehicleMedium(vehicle) === VEHICLE_MEDIUM.WATER) return null;

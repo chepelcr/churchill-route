@@ -1907,6 +1907,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .lantern-status { display: block; opacity: 0.75; font-size: 12px; }
 .lantern-none { padding: 18px; color: var(--lrc-lagoon-ink); }
 .lantern-tile { aspect-ratio: auto; min-height: 112px; }
+.lantern-tile small { font-size: 11px; opacity: 0.8; }
+.lantern-add { border-style: dashed; }
+.lantern-tile .lantern-glyph { box-shadow: none; font-size: 30px; color: var(--lrc-lagoon-strong); }
 .lantern-icon, .lantern-glyph {
   width: 52px; height: 52px; display: grid; place-items: center; font-size: 26px; border-radius: 10px;
   box-shadow: inset 0 -6px 0 rgba(var(--shadow-rgb), 0.25);

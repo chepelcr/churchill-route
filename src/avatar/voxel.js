@@ -235,7 +235,7 @@ function carve(profile, headOnly) {
   const groups = [];
   // lo que talló la cabeza y lo que el pelo ORIGINAL de Tsuru le habría tapado: la forma redonda de la cabeza y del
   // pelo sale de esas cajas (`heads.js`), las de siempre, aunque el pelo que envuelve se quede con más celdas
-  const headClaim = new Uint8Array(N), origHair = new Uint8Array(N);
+  const headClaim = new Uint8Array(N), origHair = new Uint8Array(N), hairUnderHat = new Uint8Array(N);
   // EL PELO SE REDONDEA CON LA CABEZA: medido sobre su propia caja, el pelo de atrás de un corto es una cáscara de
   // cinco celdas de fondo y su planta la volvía un lente, así que a los lados asomaba una franja de piel entre el pelo
   // y la cara. Medido sobre la caja de cabeza y pelo juntos, sigue la curva de la cabeza
@@ -293,6 +293,22 @@ function carve(profile, headOnly) {
       for (let c = headFront[r] + 1; c < W; c++) {
         if (!faceSide[r][c]) continue;
         for (let x = x0; x <= x1; x++) if (owner[at(x, c, r)] < 0) owner[at(x, c, r)] = headGi;
+      }
+    }
+  }
+  // ——— EL PELO VA DEBAJO DEL SOMBRERO: Tsuru dibuja el pelo entero en su capa aunque el sombrero lo tape, y de
+  // frente el pelo grande (el afro) asoma a los lados de la gorra. Tallado, eso rodeaba la gorra con pelo por los
+  // lados y por arriba. De la fila de abajo del sombrero para arriba manda el sombrero: el pelo empieza debajo ———
+  {
+    const hairG = groups.findIndex((G) => G.id === "hair");
+    const hatG = new Set(groups.map((G, g) => (HAT_GROUPS.has(G.id) && G.id !== "acc.headband" ? g : -1)).filter((g) => g >= 0));
+    if (hairG >= 0 && hatG.size) {
+      // la fila de abajo de la COPA del sombrero (sin el ala de un sombrero de ala, que baja más afuera)
+      let bottom = -1;
+      for (let r = 0; r < H; r++) for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (hatG.has(owner[at(x, y, r)])) bottom = Math.max(bottom, r);
+      for (let r = 0; r < bottom; r++) for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+        const i = at(x, y, r);
+        if (owner[i] === hairG) { owner[i] = -1; hairUnderHat[i] = 1; }
       }
     }
   }
@@ -437,7 +453,7 @@ function carve(profile, headOnly) {
     const hb = [...gbox[hairGi]];
     for (let r = 0; r < H; r++) for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
       const i = at(x, y, r);
-      if (origHair[i] && hats.has(owner[i])) grow(hb, x, y, r);
+      if (origHair[i] && (hats.has(owner[i]) || hairUnderHat[i])) grow(hb, x, y, r);
     }
     shapeBox[hairGi] = hb;
   }

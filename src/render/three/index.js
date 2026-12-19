@@ -6,7 +6,10 @@ import {
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
-import { nightLevel, stormLevel } from "../../game/daynight.js";
+import { nightLevel, stormLevel, skyBlend, moonlight, stormForce, lightning, lightLevel } from "../../game/daynight.js";
+import { tornado as liveTornado } from "../../game/tornado.js";
+import { createStorm } from "./storm3d.js";
+import { createLampLights } from "./lights3d.js";
 import { surfacePoint } from "./geometry.js";
 import { buildTile, disposeTile } from "./world.js";
 import { createCollector } from "./collector.js";
@@ -35,7 +38,32 @@ const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)"
 const SHADOW_M = 120;    // m del mapa de sombras a cada lado del punto que se mira (de cerca)
 const SHADOW_MAX_M = 260; // …y lo más que se estira para la vista de arriba
 const TALLEST_M = 40;    // lo más alto que se levanta cerca de la cámara (la torre del tanque, el Palacio, una iglesia)
+const flashWhite = new Color(PALETTE.flash);   // el cielo de un relámpago
+const skyBounce = new Color(PALETTE.skyBounce), landBounce = new Color(PALETTE.landBounce), sunWhite = new Color(PALETTE.sun);
 const day = new Color(PALETTE.day), night = new Color(PALETTE.night), storm = new Color(PALETTE.overcast);
+// LA LUZ DE CADA HORA (`materials.json → captureLighting.phases`), mezclada con el continuo del cielo y la tormenta
+const PHASE_LIGHT = Object.fromEntries(Object.entries(PALETTE.phases).map(([k, v]) => [k, {
+  sky: new Color(v.sky), hemiSky: new Color(v.hemiSky), hemiGround: new Color(v.hemiGround), hemi: v.hemi,
+  sun: new Color(v.sun), sunI: v.sunI,
+}]));
+const stormTint = { sky: new Color(), hemiSky: new Color(), hemiGround: new Color(), sun: new Color() };
+const lit = { sky: new Color(), hemiSky: new Color(), hemiGround: new Color(), sun: new Color(), hemi: 0, sunI: 0 };
+function lightNow() {
+  const { from, to, k } = skyBlend();
+  const a = PHASE_LIGHT[from] || PHASE_LIGHT.sunny, b = PHASE_LIGHT[to] || PHASE_LIGHT.sunny, s = PHASE_LIGHT.storm;
+  const w = Math.min(1, stormLevel()), n = nightLevel();
+  // UNA TORMENTA DE NOCHE SIGUE SIENDO DE NOCHE: el plomo de la tormenta se oscurece hacia la noche lo que la noche pesa
+  for (const key of ["sky", "hemiSky", "hemiGround", "sun"]) {
+    stormTint[key].copy(s[key]).lerp(PHASE_LIGHT.night[key], n * 0.85);
+    lit[key].copy(a[key]).lerp(b[key], k).lerp(stormTint[key], w * 0.85);
+  }
+  const stormHemi = mix(s.hemi, PHASE_LIGHT.night.hemi * 0.8, n), stormSun = mix(s.sunI, PHASE_LIGHT.night.sunI * 0.5, n);
+  lit.hemi = mix(mix(a.hemi, b.hemi, k), stormHemi, w * 0.85);
+  lit.sunI = mix(mix(a.sunI, b.sunI, k), stormSun, w);
+  // la luna llena alumbra más la noche (`daynight.js → moonlight`)
+  lit.hemi *= 1 + n * (0.5 * moonlight() - 0.15);
+  return lit;
+}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -87,6 +115,8 @@ export function setupPerspective(canvas) {
   Object.assign(sun.shadow.camera, { left: -SHADOW_M, right: SHADOW_M, top: SHADOW_M, bottom: -SHADOW_M, near: 1, far: 900 });
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sky, sun, sun.target);
+  const storm3d = createStorm(scene);
+  const lamps3d = createLampLights(scene);
   const materials = {
     ground: new MeshLambertMaterial({ color: PALETTE.white, alphaTest: 0.52, side: DoubleSide }),
     structures: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
@@ -216,14 +246,38 @@ export function setupPerspective(canvas) {
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
       sun.shadow.camera.updateProjectionMatrix();
     }
-    skyColor.copy(day).lerp(storm, stormLevel() * 0.65).lerp(night, nightLevel() * 0.9);
+    // LA HORA EN 3D: la luz de la fase (`lightNow`). Con el tinte nocturno del lienzo encima (la vista del juego,
+    // `screenAtmosphere` 1) la escena no se oscurece dos veces: se ilumina como antes y el tinte pone la noche
+    // LA ATMÓSFERA ES DEL 3D: la hora, la noche y sus pozos de luz, la lluvia, el relámpago y el tornado los pone la
+    // escena en todas las vistas, también en la de arriba; la pasada de pantalla del lienzo ya no los pinta encima
+    // (`canvas2d.js`, `screenOnly`). `over` se queda en 0: es el lugar donde antes se compensaba el tinte del lienzo
+    const L = lightNow(), darkness = nightLevel(), over = 0;
+    skyColor.copy(day).lerp(storm, stormLevel() * 0.65).lerp(night, darkness * 0.9);
+    skyColor.lerp(L.sky, 1 - over);
     scene.background.copy(skyColor);
     fog.color.copy(skyColor);
-    // La vista del juego ya aplica el tinte nocturno de Canvas encima de la escena.
-    const darkness = nightLevel();
     const skyFill = mix(2.3, 0.95, Math.max(darkness, stormLevel() / 2));
-    sky.intensity = mix(skyFill, 3.15, darkness * screenAtmosphere);
-    sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(1.6, 0.12, Math.max(nightLevel(), stormLevel()));
+    const overHemi = mix(skyFill, 3.15, darkness);
+    sky.intensity = mix(L.hemi, overHemi, over);
+    sky.color.copy(L.hemiSky).lerp(skyBounce, over);
+    sky.groundColor.copy(L.hemiGround).lerp(landBounce, over);
+    sun.color.copy(L.sun).lerp(sunWhite, over);
+    const overSun = mix(1.6, 0.12, Math.max(darkness, stormLevel()));
+    sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(L.sunI, overSun, over);
+    // EL RELÁMPAGO: un fogonazo del cielo entero (sin la pasada de pantalla encima, que ya lo pinta)
+    const flash = lightning() * (1 - over);
+    if (flash > 0) { sky.intensity += 3.2 * flash; skyColor.lerp(flashWhite, 0.5 * flash); scene.background.copy(skyColor); }
+    // LA LLUVIA Y EL TORNADO EN 3D (`storm3d.js`): la lluvia, si la pasada de pantalla no la pinta ya; el tornado, siempre
+    storm3d.update({ eye: camera.position, t: tSeconds, force: stormForce(), show: 1, tor: liveTornado(), ceilingM: above,
+      groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M, dark: darkness });
+    // LOS POZOS DE LUZ de las lámparas que alcanzan lo que se ve (`lights3d.js`, la misma lista que el lienzo)
+    {
+      const lampReach = Math.min(state.parkWalk ? 110 : 260, Math.max(60, above * 1.4)) * W.PX_PER_M;
+      lamps3d.update({ view: { x0: focusX - lampReach, y0: focusY - lampReach, x1: focusX + lampReach, y1: focusY + lampReach },
+        // un pozo se nota en la oscuridad: con el cielo claro (una tormenta a mediodía) las lámparas prenden y casi no se ven
+        strength: lightLevel() * clamp(1.15 - L.hemi / 2.3, 0, 1), eye: camera.position,
+        groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M });
+    }
     // el sol, donde lo pone el juego: su rayo (x, y, z) es hacia donde cae la sombra; la luz viene del otro lado
     const ray = sunDirection3(), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
     sun.target.position.set(FX, fz, FZ);

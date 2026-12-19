@@ -385,11 +385,12 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     // cambia, que es lo que mantiene honesto el cambio.
     setLightZoom(ZOOM);
     const toScreen = (wx, wy) => worldToScreen(camera, wx, wy);
-    drawNightLights(vw, vh, view, C.tint, toScreen, lit);
+    // con el mundo en 3D debajo (`SCREEN_ONLY`) la noche y sus pozos los pone la escena (`three/lights3d.js`)
+    if (!SCREEN_ONLY) drawNightLights(vw, vh, view, C.tint, toScreen, lit);
     drawFloodlightGlows(toScreen, camera);
     drawFeriaNightEffects(view, t, toScreen, camera.zoom);
     drawPuntaNight(camera, t, toScreen, nightLevel());   // el haz del Faro
-  } else {
+  } else if (!SCREEN_ONLY) {
     ctx.fillStyle = C.tint; ctx.fillRect(0, 0, vw, vh);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -398,7 +399,8 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // cambiaba, que es lo que hacía que una tormenta se sintiera un interruptor.
   const storm = stormLevel();
   if (storm > 0) {
-    drawRain(vw, vh, t, stormForce());
+    // la lluvia en 3D cae en la escena (`three/storm3d.js`); la del lienzo, sólo sin 3D debajo
+    if (!SCREEN_ONLY) drawRain(vw, vh, t, stormForce());
     // …y lo que revienta en el vidrio. Va DESPUÉS de las rayas porque está más
     // cerca: una gota en el parabrisas tapa la lluvia del fondo, no al revés.
     drawRainSplash(vw, vh, t, stormForce());
@@ -413,7 +415,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // porque un relámpago ilumina la escena entera y no una capa de ella. Dura
   // fracciones de segundo, así que es lo único de la tormenta que se dibuja como
   // un destello y no como un estado.
-  const bolt = lightning();
+  const bolt = SCREEN_ONLY ? 0 : lightning();
   if (bolt > 0) {
     const flash = HUD.weather.lightning;
     ctx.fillStyle = alphaColor(flash.rgb, bolt * flash.alphaMax);

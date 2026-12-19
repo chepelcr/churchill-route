@@ -18,7 +18,7 @@ import { setTide } from "./tides.js";
 import { loadProgress, saveProgress, rebuildBarriers } from "./progress.js";
 import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
 import { tuning } from "./tuning.js";
-import { setDayCycle } from "./daynight.js";
+import { setDayCycle, forceStorm } from "./daynight.js";
 import { prefetchModel } from "../avatar/models.js";
 import { WORLD2D as W } from "../world2d/index.js";
 
@@ -136,6 +136,8 @@ export const Game = {
   tutorialDone, tutorialStepKey, setWeather, setVehicle, setTide,
   // el reloj del día, para los checks de tools/ (`smoke-walk-perf` fuerza un atardecer a mitad de la mezcla)
   setDayClock: (at) => setDayCycle(true, at),
+  // …y una tormenta de verdad (la rampa, la lluvia, el tornado si `severity` pasa de `day.tornadoAbove`)
+  forceStorm: (opts) => forceStorm(opts),
   // la puerta del muelle: el sim levanta la oferta, la UI la contesta.
   // `esteroMuelles` sale por aquí porque es lo único con lo que un check puede
   // AFIRMAR EL LUGAR además del hecho — un punto del mundo se ancla en la ruta

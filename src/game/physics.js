@@ -233,7 +233,8 @@ export function update(dt) {
   if (state.parkWalk) {
     const actor = updateParkWalk(dt);
     if (level) sfx.radioStop();
-    updateDayCycle(dt); updateTide(dt); advanceFerries(dt, null);
+    // a pie también pasa el tornado: se ve desde abajo en 3D (`three/storm3d.js`)
+    updateDayCycle(dt); updateTide(dt); updateTornado(dt); advanceFerries(dt, null);
     state.cam.x = actor.x; state.cam.y = actor.y;
     W.update(actor.x, actor.y);
     setSpawnCamera(actor.x, actor.y);

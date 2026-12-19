@@ -1740,11 +1740,37 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .store-page .avatar-tab { padding-inline: 16px; }
 .store-body { overflow-y: auto; justify-content: safe center; overscroll-behavior: contain; padding: 8px 0 16px; scrollbar-width: thin; }
 .store-body > * { flex: none; }
-.store-body > .season-grid {
-  display: grid; max-width: 860px; gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 204px), 1fr));
+/* LA TIENDA ES EL GARAJE: lo que se compra a la izquierda, la lista a la derecha. */
+.store-page .workshop-options .avatar-tabs-bar { margin: 0 0 6px; width: 100%; }
+.store-page .avatar-tabs { justify-content: flex-start; }
+.store-page .store-body { padding: 3px 3px 10px; }
+.store-page .shop-rows { margin-top: 0; gap: 8px; }
+.store-page .shop-row { background: var(--lrc-cream); border-color: var(--lrc-lagoon-border); padding: 9px 12px; }
+.shop-pick { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.shop-pick:hover { border-color: var(--lrc-lagoon-strong); }
+.shop-pick.on { border-color: var(--lrc-gold); box-shadow: 0 0 0 2px var(--lrc-gold) inset; }
+.shop-pick .shop-info b { font-size: 15px; }
+.shop-pick-state { flex: none; font: 13px var(--font-ui); }
+.shop-swatch { display: block; width: 22px; height: 22px; border-radius: 7px; border: 2px solid rgba(var(--shadow-rgb), 0.2); }
+.store-page .season-art { height: 44px; width: 56px; }
+.store-page .workshop-action { flex-wrap: wrap; align-items: center; }
+.store-page .workshop-action .btn.secondary[aria-label] { flex: 0 0 52px; font-size: 18px; padding: 6px 0; }
+.store-page .workshop-action .shop-state { align-self: center; font-size: 14px; }
+.store-page .workshop-action .shop-hint { flex-basis: 100%; text-align: center; font-size: 12px; }
+.shop-cycle { font: 13px var(--font-ui); opacity: 0.75; min-width: 34px; text-align: center; }
+.store-page .paint-palette { width: 100%; padding: 0 2px 8px; }
+.shop-npc .avatar-stage { position: relative; width: 100%; height: clamp(140px, 34vh, 300px); }
+.shop-npc::before { inset: 82% 24% 3%; }
+.vehicle-stage.shop-npc .avatar-3d { height: 100%; }
+.shop-item-stage {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: clamp(140px, 34vh, 300px); padding: 14px; text-align: center; color: var(--lrc-lagoon-ink);
 }
-.season-grid > button { grid-column: 1/-1; justify-self: center; }
+.shop-item-stage .shop-item-art { color: var(--lrc-lagoon-strong); }
+@media (max-height: 500px) {
+  .shop-npc .avatar-stage, .shop-item-stage { height: auto; min-height: 0; }
+  .shop-npc .avatar-stage { height: clamp(90px, calc(100dvh - 190px), 200px); }
+}
 .season-product { aspect-ratio: 1; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .season-art { height: 48px; display: grid; place-items: center; }
 .season-product .shop-info { display: flex; flex-direction: column; justify-content: center; gap: 4px; }
@@ -1839,3 +1865,33 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   .store-page .store-body { padding-bottom: 6px; gap: 6px; }
 }
 .parts-lead { margin: 2px 0 8px; font-size: 0.86em; opacity: 0.8; }
+
+/* En pantallas con espacio, el recuadro de la izquierda llena todo el alto: el
+   vehículo (o tu personaje) crece, y el nombre y las barras quedan abajo, sobre
+   el precio. */
+@media (min-height: 501px) and (min-width: 551px) {
+  .store-page .workshop-model { justify-content: flex-start; }
+  .store-page .workshop-model > * { flex: 1 1 auto; min-height: 0; }
+  .store-page .workshop-model .veh-preview { height: 100%; }
+  .store-page .workshop-model .vehicle-stage { flex: 1 1 auto; min-height: 160px; display: flex; }
+  .store-page .workshop-model .vehicle-stage > canvas { flex: 1; height: auto; min-height: 0; }
+  .store-page .workshop-model .shop-npc .avatar-stage { height: auto; flex: 1; }
+  .store-page .workshop-model .shop-item-stage { min-height: 160px; }
+}
+
+/* Los vehículos y las lanchas de la tienda, en cuadritos con su dibujo de arriba (el 2D del juego). */
+.shop-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.shop-tile {
+  aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 6px; font: inherit; color: var(--lrc-lagoon-ink); cursor: pointer; text-align: center;
+  background: var(--lrc-cream); border: 1px solid var(--lrc-lagoon-border); border-radius: 12px;
+}
+.shop-tile:hover { border-color: var(--lrc-lagoon-strong); }
+.shop-tile.on { border-color: var(--lrc-gold); box-shadow: 0 0 0 2px var(--lrc-gold) inset; }
+.shop-tile .veh-sprite { flex: none; display: block; position: static; }
+.shop-tile b { font-size: 12px; line-height: 1.15; }
+.shop-tile .shop-pick-state { font-size: 12px; }
+@media (max-height: 500px) {
+  .shop-tiles { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+  .shop-tile b { font-size: 11px; }
+}

@@ -249,14 +249,40 @@ function tube(m, pts, r, color, n = 8) {
  * EL CAYADO: un palo vertical de `y0` a `y1` en (x, z) que arriba se dobla hacia adelante en un gancho redondo
  * (`avatars.json → costumes.staff.hookCells`, cuánto da la vuelta `hookDeg`): un solo tubo, sin costuras ni aristas.
  */
-function staff(m, x, z, y0, y1, r, color) {
+function staffPoints(x, z, y0, y1) {
   const R = K.staff.hookCells, turn = (K.staff.hookDeg * Math.PI) / 180, arc = 12;
   const pts = [[x, y0, z], [x, y1 - R * 0.5, z], [x, y1, z]];
   for (let i = 1; i <= arc; i++) {
     const a = (i / arc) * turn;
     pts.push([x + R - R * Math.cos(a), y1 + R * Math.sin(a), z]);
   }
-  tube(m, pts, r, color);
+  return pts;
+}
+function staff(m, x, z, y0, y1, r, color) {
+  tube(m, staffPoints(x, z, y0, y1), r, color);
+}
+
+/**
+ * EL BASTÓN A FRANJAS: el mismo cayado partido en tramos de `stripeCells` de largo, cada uno de la tinta que le
+ * toca. Un tramo comparte su punta con el siguiente, así no queda costura.
+ */
+function stripedStaff(m, pts, r, inks, stripe) {
+  const dense = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const n = Math.max(1, Math.ceil(L / (stripe / 3)));
+    for (let k = 1; k <= n; k++) dense.push([0, 1, 2].map((j) => a[j] + (b[j] - a[j]) * (k / n)));
+  }
+  let run = [dense[0]], walked = 0, band = 0;
+  for (let i = 1; i < dense.length; i++) {
+    const a = dense[i - 1], b = dense[i];
+    walked += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    run.push(b);
+    if (walked >= stripe || i === dense.length - 1) {
+      tube(m, run, r, rgb(inks[band % inks.length]));
+      run = [b]; walked = 0; band++;
+    }
+  }
 }
 
 /**
@@ -435,4 +461,77 @@ export function nativityProfile(role, people) {
     shoes: { id: "sandals", color: look.robe[0] }, bag: null, accessories: [],
     wheelchair: { enabled: false, model: "classic", color: "#2b2f36" },
   };
+}
+
+
+/**
+ * LO QUE LLEVA TU PERSONAJE EN LA MANO (la tienda de temporada): `held` = { cane: "candy" | "wood" | null,
+ * lantern: { color, trim, glow } | null }. El bastón es el cayado de José en la mano derecha; el farol cuelga de
+ * su gancho, o de la mano izquierda si no hay bastón. Devuelve piezas como `costumePieces`.
+ */
+export function heldPieces(carved, held) {
+  if (!held) return [];
+  const J = carved.joints, H = K.held, out = [];
+  const crown = J[B.head][1] + K.headCells;
+  const piece = (bone, build, unlit = false) => {
+    const m = mesh();
+    build(m);
+    const j = J[B[bone]];
+    for (let i = 0; i < m.positions.length; i += 3) { m.positions[i] -= j[0]; m.positions[i + 1] -= j[1]; m.positions[i + 2] -= j[2]; }
+    delete m.tri; delete m.quad; delete m.quad2;
+    out.push({ bone, mesh: m, unlit });
+  };
+  const ink = held.lantern ? { ...H.lanternInk, ...held.lantern } : null;
+  const lantern = (m, top) => {
+    const [w, h] = H.lanternSizeCells, drop = H.lanternDropCells;
+    tube(m, [top, [top[0], top[1] - drop, top[2]]], 0.18, rgb(ink.trim), 6);
+    const y = top[1] - drop - h / 2, c = [top[0], y, top[2]], e = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    obox(m, [c[0], y + h / 2 - 0.25, c[2]], e, [w / 2 + 0.25, 0.25, w / 2 + 0.25], rgb(ink.trim));
+    obox(m, [c[0], y - h / 2 + 0.25, c[2]], e, [w / 2 + 0.25, 0.25, w / 2 + 0.25], rgb(ink.trim));
+    obox(m, c, e, [w / 2, h / 2 - 0.4, w / 2], rgb(ink.color));
+  };
+  const glow = (m, top) => {
+    const [w, h] = H.lanternSizeCells, y = top[1] - H.lanternDropCells - h / 2;
+    box(m, [top[0], y, top[2]], [w * 0.62, h * 0.55, w * 1.06], rgb(ink.glow));
+    box(m, [top[0], y, top[2]], [w * 1.06, h * 0.55, w * 0.62], rgb(ink.glow));
+  };
+  if (held.cane) {
+    const [sx, sz] = K.staff.atCells;
+    const pts = staffPoints(sx, sz, 0, crown + K.staff.aboveCells);
+    piece("hips", (m) => {
+      if (held.cane === "wood") {
+        tube(m, pts, K.staff.radiusCells, rgb(H.wood));
+        // dos nudos de la rama, un poco más gruesos
+        for (const f of [0.38, 0.7]) {
+          const y = pts[1][1] * f;
+          tube(m, [[sx, y - 0.35, sz], [sx, y + 0.35, sz]], K.staff.radiusCells * 1.35, rgb(H.woodKnot));
+        }
+      } else stripedStaff(m, pts, K.staff.radiusCells, H.candy, H.stripeCells);
+    });
+    if (ink) {
+      const tip = pts.at(-1);
+      piece("hips", (m) => lantern(m, tip));
+      piece("hips", (m) => glow(m, tip), true);
+    }
+  } else if (ink) {
+    // la mano izquierda va a un punto fijo del cuerpo (`heldReach`), así que el farol cuelga de ese punto
+    const [f, down, side] = H.lanternHandCells, neck = J[B.neck][1];
+    const top = [f, neck - down - 0.6, side];
+    piece("hips", (m) => lantern(m, top));
+    piece("hips", (m) => glow(m, top), true);
+  }
+  return out;
+}
+
+/** ADÓNDE VAN LAS MANOS con lo que lleva: la derecha al bastón, la izquierda adelante con el farol. */
+export function heldReach(carved, held) {
+  if (!held || (!held.cane && !held.lantern)) return null;
+  const J = carved.joints, neck = J[B.neck][1], out = {};
+  if (held.cane) { const [sx, sz] = K.staff.atCells; out.R = [sx, neck - K.staff.gripDownCells, sz]; }
+  if (held.lantern && !held.cane) {
+    const [f, down, side] = K.held.lanternHandCells;
+    out.L = [f, neck - down, side];
+  }
+  out.elbowOut = K.robe.elbowOut;
+  return out;
 }

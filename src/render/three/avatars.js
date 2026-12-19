@@ -15,7 +15,7 @@ import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { BONES, PARENT, rigOf, statureOf } from "../../avatar/voxel.js";
 import { reachArms } from "../../avatar/skeleton.js";
-import { costumePieces, costumeReach, robedBody } from "../../avatar/costumes.js";
+import { costumePieces, costumeReach, heldPieces, heldReach, robedBody } from "../../avatar/costumes.js";
 import { chairMeshes, seatInChair } from "../../avatar/wheelchair.js";
 import { modelFor, pumpModels } from "../../avatar/models.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
@@ -94,7 +94,7 @@ export function createAvatarLayer(parent) {
   function drop(owner, p) {
     group.remove(p.root);
     p.mesh.skeleton.dispose();
-    for (const piece of p.dress || []) piece.geometry.dispose();
+    for (const piece of [...(p.dress || []), ...(p.held || [])]) piece.geometry.dispose();
     dropChair(p);
     dropTowel(p);
     p.shape.users--;
@@ -192,6 +192,25 @@ export function createAvatarLayer(parent) {
       mesh.castShadow = mesh.receiveShadow = !piece.unlit;
       p.bones[BONES.indexOf(piece.bone)].add(mesh);
       p.dress.push(mesh);
+    }
+  }
+
+  /** LO QUE LLEVA EN LA MANO (la tienda de temporada, `costumes.js → heldPieces`): se arma de nuevo si cambia. */
+  function heldOf(p, held, carved) {
+    const key = held ? JSON.stringify(held) : "";
+    if (p.heldKey === key) return;
+    for (const m of p.held || []) { m.parent?.remove(m); m.geometry.dispose(); }
+    p.held = []; p.heldKey = key;
+    for (const piece of heldPieces(carved, held)) {
+      const g = new BufferGeometry(), M = piece.mesh;
+      g.setAttribute("position", new BufferAttribute(new Float32Array(M.positions), 3));
+      g.setAttribute("normal", new BufferAttribute(new Float32Array(M.normals), 3));
+      g.setAttribute("color", new BufferAttribute(new Float32Array(M.colors.map(toLinear)), 3));
+      g.setIndex(new BufferAttribute(new Uint32Array(M.indices), 1));
+      const mesh = new Mesh(g, piece.unlit ? litTrim : material);
+      mesh.castShadow = mesh.receiveShadow = !piece.unlit;
+      p.bones[BONES.indexOf(piece.bone)].add(mesh);
+      p.held.push(mesh);
     }
   }
 
@@ -314,7 +333,9 @@ export function createAvatarLayer(parent) {
       if (o.chair) seatInChair(carved, o.chair, pose, travel, !o.arms);
       if (o.dress) reachArms(pose, shape.joints, costumeReach(carved, o.dress.look));
       else if (o.reach) reachArms(pose, shape.joints, { R: toCells(o.reach.R), L: toCells(o.reach.L) });
+      else if (o.held) reachArms(pose, shape.joints, heldReach(carved, o.held));
       dressOf(p, o.dress, carved);
+      heldOf(p, o.held, carved);
       const S = pose.scale;
       for (let i = 0; i < BONES.length; i++) {
         p.bones[i].rotation.set(pose.rot[i * 3], pose.rot[i * 3 + 1], pose.rot[i * 3 + 2]);

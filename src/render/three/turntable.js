@@ -28,8 +28,10 @@ export function mountTurntable(canvas, init = {}) {
   const camera = new PerspectiveCamera(28, 1, 0.1, 60);
   const gait = newGait();
   const owner = {};
-  let profile = init.profile, walking = !!init.walking;
-  let yaw = YAW[init.direction] ?? 0.4, target = null, touched = false;
+  let profile = init.profile, walking = !!init.walking, held = init.held || null;
+  // `still`: no gira solo (la tienda lo deja de frente, un poco hacia su mano derecha); `fill`: el personaje llena
+  // el alto del lienzo, sin la distancia mínima del editor
+  let yaw = init.yaw ?? YAW[init.direction] ?? 0.4, target = null, touched = !!init.still;
   let raf = 0, last = 0, alive = true;
 
   const fit = () => {
@@ -68,15 +70,16 @@ export function mountTurntable(canvas, init = {}) {
     const chair = profile?.wheelchair?.enabled ? profile.wheelchair : null;
     if (profile) {
       layer.begin();
-      layer.draw(owner, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: V.heightM, gait, seated: !!chair, chair, rollM: chair && walking ? V.walkMS * dt : 0 });
+      layer.draw(owner, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: V.heightM, gait, seated: !!chair, chair, held, rollM: chair && walking ? V.walkMS * dt : 0 });
       layer.end();
     }
     // EL ENCUADRE SIGUE AL PERSONAJE: su tope de verdad (pelo y sombrero incluidos, por su estatura); uno muy alto
     // salía cortado con la cámara fija. Se apunta a su mitad y la cámara se aleja lo que haga falta para que quepa
     const carved = profile && modelFor(profile);
-    const top = carved ? (carved.tall / carved.crown) * V.heightM * statureOf(profile) * (chair ? 0.78 : 1) : V.heightM * 1.1;
+    const top = (carved ? (carved.tall / carved.crown) * V.heightM * statureOf(profile) * (chair ? 0.78 : 1) : V.heightM * 1.1)
+      * (held?.cane ? V.heldCaneK : 1);
     const half = Math.tan((camera.fov * Math.PI) / 360), aimY = top * 0.5;
-    const d = Math.max(V.distM, (aimY + V.marginM) / half / Math.min(1, camera.aspect >= 1 ? 1 : camera.aspect)), pitch = V.pitch;
+    const d = Math.max(init.fill ? 0 : V.distM, (aimY + (init.fill ? V.fillMarginM : V.marginM)) / half / Math.min(1, camera.aspect >= 1 ? 1 : camera.aspect)), pitch = V.pitch;
     camera.position.set(Math.cos(yaw) * d * Math.cos(pitch), aimY + 0.05 + d * Math.sin(pitch), Math.sin(yaw) * d * Math.cos(pitch));
     camera.lookAt(0, aimY, 0);
     renderer.render(scene, camera);
@@ -88,6 +91,7 @@ export function mountTurntable(canvas, init = {}) {
     update(next = {}) {
       if (next.profile) profile = next.profile;
       if (next.walking !== undefined) walking = !!next.walking;
+      if (next.held !== undefined) held = next.held;
       if (next.direction && next.direction !== init.direction) {
         touched = true;
         target = YAW[next.direction] ?? target;

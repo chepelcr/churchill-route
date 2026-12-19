@@ -9,13 +9,14 @@ import CoinIcon from "./CoinIcon.jsx";
 import Icon from "./Icon.jsx";
 
 // Both workshops keep the ride and departure control visible beside a scrollable parts list.
-export function Workshop({ back, onBack, balance, preview, action, children }) {
+// La tienda usa el mismo armazón: lo que se compra a la izquierda y la lista a la derecha.
+export function Workshop({ back, onBack, balance, preview, action, children, title, className = "" }) {
   const t = useT();
   return (
-    <div className="page-card workshop">
+    <div className={("page-card workshop " + className).trim()}>
       <div className="page-head">
         <button className="btn secondary" onClick={onBack}>{back}</button>
-        <h1 className="title-main page-title">{t("railway.garage")}</h1>
+        <h1 className="title-main page-title">{title ?? t("railway.garage")}</h1>
         {balance}
       </div>
       <div className="workshop-body">

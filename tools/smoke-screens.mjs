@@ -199,7 +199,8 @@ if (await count(".page-card")) {
 await page.locator(".title-tools .coin-tool").click();
 await page.waitForTimeout(700);
 await seen(".store-page .avatar-tab", 3, "shop.tabs");
-await seen(".page-body", 1, "shop: el panel de la pestaña abierta");
+await seen(".store-page #shop-panel", 1, "shop: el panel de la pestaña abierta");
+await seen(".store-page .workshop-ride .veh-preview", 1, "shop: el vehículo a la izquierda, como en el garaje");
 report.push("shop");
 await click(".page-head .btn.secondary");
 

@@ -253,13 +253,13 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
       heading("season.h", t("holiday.tab")),
       <p className="holiday-hint" key="season.hands">{t("holiday.hands")}</p>,
       <div className="holiday-choices" key="season">
-        {["bandHat", "drum", "santa", "cane"].map(id => {
+        {["bandHat", "drum", "santa", "cane", "staff"].map(id => {
           const head = id === "santa" || id === "bandHat";
           const isOn = head ? gear.hat === id : !!gear[id];
           return <button key={id} className={"btn " + (isOn ? "gold" : "secondary")}
             disabled={!economy.hasHoliday(id)} aria-pressed={isOn}
             onClick={() => setGear(head ? { ...gear, hat: isOn ? null : id }
-              : { ...gear, drum: false, cane: false, [id]: !isOn })}>{t("holiday." + id)}</button>;
+                : { ...gear, drum: false, cane: false, staff: false, [id]: !isOn })}>{t("holiday." + id)}</button>;
         })}
       </div>,
       heading("acc.h", t("avatar.accessoryLimit", { n: catalog.limits.accessories })),

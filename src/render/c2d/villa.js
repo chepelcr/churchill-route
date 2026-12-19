@@ -328,13 +328,26 @@ export function walkEquipment(walk) {
     const swing = Math.max(0, -Math.sin(phase * Math.PI * 2)) * k;
     const end = 0.16 + 0.38 * Math.cos(phase * Math.PI * 2) * k;
     const base = running ? 0.32 + swing * 0.18 : swing * 0.23;
+    // EL CAYADO DE JOSÉ: del piso, por la mano, hasta pasar la cabeza, y arriba el gancho hacia adelante. El de
+    // caramelo va a franjas; el de madera, liso con dos nudos
+    const TOP = 1.72, wood = gear.cane === "wood";
     const point = u => [end * (1 - u) + 0.24 * u, 0.46, base + u * 1.12];
+    const ink = i => wood ? (i === 5 || i === 11 ? V.joint : V.wood) : i % 2 ? cream : red;
     reach = { R: [0.24, base + 1.11, 0.46] };
+    const steps = 22, hookR = 0.13;
+    const tip = point(TOP);
+    const hook = i => [tip[0] + hookR - hookR * Math.cos(i * Math.PI / 8), 0.46, tip[2] + hookR * Math.sin(i * Math.PI / 8)];
     R.at(1, () => {
-      for (let i = 0; i < 14; i++) rig.line([point(i / 14), point((i + 1) / 14)], 0.072, i % 2 ? cream : red);
-      const hook = i => [0.36 - 0.12 * Math.cos(i * Math.PI / 8), 0.46, base + 1.12 + 0.12 * Math.sin(i * Math.PI / 8)];
-      for (let i = 0; i < 8; i++) rig.line([hook(i), hook(i + 1)], 0.075, i % 2 ? cream : red);
+      for (let i = 0; i < steps; i++) rig.line([point(TOP * i / steps), point(TOP * (i + 1) / steps)], 0.072, ink(i));
+      for (let i = 0; i < 9; i++) rig.line([hook(i), hook(i + 1)], 0.075, ink(i + 1));
     });
+    // con el farol encendido, cuelga de la punta del gancho
+    if (light && !(walk.visit?.gift && walk.visit.elapsed < 3.1)) {
+      const end9 = hook(9);
+      R.at(1.1, () => lantern(R, light, end9[0], 0.46, z + end9[2] - 0.08, 0.8));
+      R.flush();
+      return reach;
+    }
   }
   if (light && !gear.drum && !(walk.visit?.gift && walk.visit.elapsed < 3.1)) {
     const x = walk.bellPull ? 0.56 : 0.33 + 0.09 * Math.sin(walk.gaitState.phase * Math.PI * 2);

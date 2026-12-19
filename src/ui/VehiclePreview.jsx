@@ -26,6 +26,38 @@ function statRange(medium) {
 }
 const norm = ([lo, hi], v) => 0.15 + 0.85 * ((v - lo) / (hi - lo || 1));
 
+/**
+ * EL DIBUJITO DE ARRIBA: el vehículo como se ve en el juego, con el mismo pintor 2D del mundo, en un lienzo chico.
+ * La tienda lo usa en los cuadritos de vehículos y lanchas; el modelo 3D se queda en el recuadro grande.
+ */
+export function VehicleSprite({ vehKey, paint = economy.equippedColor(vehKey), size = 72 }) {
+  const ref = useRef(null);
+  const veh = useMemo(() => paintedVehicle(vehKey, paint), [vehKey, paint]);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !veh) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = size, h = size;
+    c.width = w * dpr; c.height = h * dpr;
+    const g = c.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const B = vehicleModelBounds(veh);
+    // mirando hacia arriba, como el carro del jugador cuando arranca
+    const scale = Math.min((w * 0.82) / B.h, (h * 0.86) / B.w);
+    g.save();
+    g.translate(w / 2, h / 2);
+    g.rotate(-Math.PI / 2);
+    g.translate(-B.cx * scale, -B.cy * scale);
+    g.save(); g.translate(2 * (scale / 5), 3 * (scale / 5)); g.scale(scale, scale);
+    g.fillStyle = "rgba(0,0,0,0.28)"; traceVehicleSilhouette(g, vehKey, veh); g.fill();
+    g.restore();
+    g.scale(scale, scale);
+    paintVehicleModel(g, vehKey, veh);
+    g.restore();
+  }, [vehKey, veh, size]);
+  return <canvas ref={ref} className="veh-sprite" style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
 export default function VehiclePreview({ vehKey, paint = economy.equippedColor(vehKey), compact = false }) {
   const t = useT();
   const ref = useRef(null), view = useRef(null);

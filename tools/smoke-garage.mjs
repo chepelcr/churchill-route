@@ -48,9 +48,12 @@ try {
   if (await page.locator("#shop-tab-holiday").count()) {
     await click("#shop-tab-holiday");
     await shot("season");
-    const cards = page.locator(".season-product");
+    const cards = page.locator(".season-grid .shop-pick");
     assert.equal(await cards.count(), 6);
-    assert.ok(await cards.evaluateAll(nodes => nodes.every(n => Math.abs(n.offsetWidth - n.offsetHeight) <= 1 && n.scrollHeight <= n.offsetHeight)));
+    // la tienda es el garaje: tu personaje a la izquierda con la pieza elegida
+    await page.locator(".workshop-ride .shop-npc canvas").waitFor();
+    await cards.nth(2).click();
+    assert.equal(await cards.nth(2).getAttribute("aria-pressed"), "true");
     await cards.last().scrollIntoViewIfNeeded();
     await shot("season-end");
     assert.ok(await page.locator("#shop-panel").evaluate(el => el.scrollTop > 0));

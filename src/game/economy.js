@@ -283,7 +283,8 @@ export const economy = {
   },
   saveGear(gear) {
     if (gear.suit && !this.hasHoliday("uniform") || gear.hat && !this.hasHoliday(gear.hat)
-      || gear.drum && !this.hasHoliday("drum") || gear.cane && !this.hasHoliday("cane")) return false;
+      || gear.drum && !this.hasHoliday("drum") || gear.cane && !this.hasHoliday("cane")
+      || gear.staff && !this.hasHoliday("staff")) return false;
     selectGear(this.holiday, gear);
     emit();
     return true;

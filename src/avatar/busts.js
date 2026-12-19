@@ -5,7 +5,7 @@ import { DEFAULT_AVATAR, normalizeAvatar } from "./tsuru/schema.js";
 import { mixHex, tone } from "./tsuru/raster.js";
 import { rgb } from "./mesh.js";
 import { headProfile } from "./heads.js";
-import { carveAvatarHead } from "./voxel.js";
+import { carveAvatarHead, headBackOf } from "./voxel.js";
 
 const portraits = new Map();
 
@@ -18,7 +18,7 @@ export function portraitHead(id, inks) {
   const head = carveAvatarHead(profile), { normals, colors, indices } = head;
   // la MISMA cabeza que su NPC, que en el cuerpo va corrida hacia atrás sobre el cuello (`voxel.headBackCells`): el
   // bronce la asienta donde siempre, así que vuelve esas celdas adelante
-  const back = AVATARS.voxel.headBackCells || 0;
+  const back = headBackOf(profile) || 0;
   const positions = Float32Array.from(head.positions, (v, i) => (i % 3 === 0 ? v + back : v));
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const [i, value] of positions.entries()) {

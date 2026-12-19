@@ -173,10 +173,19 @@ export function carveAvatarHead(profile) {
   return carve(profile, true);
 }
 
+/**
+ * CUÁNTO SE CORRE LA CABEZA HACIA ATRÁS sobre el cuello. Con pelo, la nuca la tapa el pelo y la cabeza va
+ * `headBackCells` atrás; calva, el cráneo que sobresale detrás del cuello tapa el cuello desde atrás y desde abajo
+ * —la cabeza se veía flotando sobre el torso—, así que se corre `headBackBaldCells` y el cuello queda bajo el cráneo.
+ */
+export function headBackOf(profile) {
+  return profile?.hair?.style === "bald" ? (VOX.headBackBaldCells ?? VOX.headBackCells) : VOX.headBackCells;
+}
+
 function carve(profile, headOnly) {
   const V = views(profile);
   // la cabeza sobre el cuello; el busto talla la misma y la devuelve adelante para su bronce (`busts.js`)
-  V.side = alignHead(V.side, VOX.headBackCells);
+  V.side = alignHead(V.side, headBackOf(profile));
   const W = V.front.width, H = V.front.height;
   const floor = V.front.anchorY; // la fila de abajo de los pies es floor - 1
   const lastFront = (part) => lastRow(V.front.parts.layers[part]);

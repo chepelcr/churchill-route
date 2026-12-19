@@ -274,6 +274,8 @@
       "depthCells": 2
     },
     "headBackCells": 2,
+    "headBackBaldCells": 0,
+    "_headBackBaldCellsNote": "LA CABEZA CALVA NO SE CORRE (`voxel.js → headBackOf`): sin pelo que tape la nuca, el cráneo corrido detrás del cuello lo tapaba desde atrás y desde abajo y la cabeza parecía flotar. Calva, el cuello queda bajo el cráneo.",
     "_headBackCellsNote": "LA CABEZA SOBRE EL CUELLO (`voxel.js → alignHead`). De costado Tsuru dibuja la cara del chibi hacia adelante y el cuello quedaba bajo la parte de atrás de la barbilla: en 3D la cabeza se veía corrida. En la vista de costado que se talla, las filas de la cabeza se corren estas celdas hacia atrás, enteras (con su volumen); el pelo que cae por la espalda se queda pegado a ella y se alarga hacia atrás lo mismo, para seguir la línea del pelo de la cabeza. El busto talla la misma cabeza y `busts.js` la devuelve estas celdas adelante, porque lo asienta su bronce.",
     "round": {
       "_note": "LA CABEZA REDONDA. Tallada a la resolución del pixel art, una cabeza de chibi es un cubo de catorce celdas con escalones de cinco centímetros: se lee pixelada y cuadrada. Lo que va en el hueso de la cabeza (`fine`) se vuelve a tallar a `scale` veces la resolución —el color sigue siendo el de su celda, así el pixel art no cambia—, se recorta con una superelipsoide de su propio tamaño (`shape`: `exp` 2 es una esfera; más alto, más caja de esquinas redondas) y la luz se calcula con las normales de esa forma (`smooth.k`: 0 son las caras planas, 1 la forma entera), que es lo que la hace verse redonda y no escalonada. Los sombreros no se recortan: el ala ya es redonda en planta y una forma de la caja entera se la comería.",

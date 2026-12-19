@@ -42,6 +42,8 @@ export const PARENT = [-1, 0, 1, 2, 1, 4, 5, 1, 7, 8, 0, 10, 11, 0, 13, 14];
 const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
 
 const VOX = AVATARS.voxel;
+// lo que se pone en la cabeza y la tapa por arriba (`carve` → la forma redonda de la cabeza)
+const HAT_GROUPS = new Set(["acc.cap", "acc.hat", "acc.santa", "acc.bandHat", "acc.headband"]);
 
 // Los grupos que se tallan, en orden de PRIORIDAD (el último gana la celda que dos reclaman), y a qué hueso va.
 // Los miembros se cortan por filas después; `paint` son las partes que sólo dan color.
@@ -408,19 +410,34 @@ function carve(profile, headOnly) {
   }
   // la caja de la forma redonda de la cabeza: la de siempre (con el pelo original de Tsuru); el pelo se redondea con
   // la suya de ahora, que llega hasta la frente (con la de antes se le recortaba esa columna y la frente quedaba al aire)
+  // UN SOMBRERO SE PONE, NO SE APOYA: lo que el sombrero le tomó a la cabeza y al pelo sigue contando para su
+  // forma. Sin eso la cabeza se redondeaba en la caja que le dejaba el sombrero —una esfera entera debajo de él— y
+  // el sombrero quedaba encima como una tapa; con la caja de antes, la coronilla queda adentro del sombrero
+  const hats = new Set(groups.map((G, g) => (HAT_GROUPS.has(G.id) ? g : -1)).filter((g) => g >= 0));
   const shapeBox = [...gbox];
   let shared = null;
-  if (headGi >= 0 && hairGi >= 0) {
+  if (headGi >= 0) {
     const sb = [W, -1, W, -1, H, -1];
     for (let r = 0; r < H; r++) for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
       const i = at(x, y, r), o = owner[i];
-      if (o === headGi || (headClaim[i] && o === hairGi && !origHair[i])) grow(sb, x, y, r);
+      if (o === headGi || (headClaim[i] && (hats.has(o) || (o === hairGi && !origHair[i])))) grow(sb, x, y, r);
     }
     if (sb[1] >= 0) shapeBox[headGi] = sb;
+  }
+  if (hairGi >= 0 && hats.size && gbox[hairGi][1] >= 0) {
+    const hb = [...gbox[hairGi]];
+    for (let r = 0; r < H; r++) for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const i = at(x, y, r);
+      if (origHair[i] && hats.has(owner[i])) grow(hb, x, y, r);
+    }
+    shapeBox[hairGi] = hb;
+  }
+  if (headGi >= 0 && hairGi >= 0) {
+    const sb = shapeBox[headGi];
     // EL PELO PEGADO A LA CABEZA (el rapado, el corto) se redondea con ella como UNA forma: con dos, el cráneo no se
     // redondeaba donde lo toca el pelo y atrás, abajo, la cabeza quedaba cuadrada. Pegado es que no sale de lo que
     // talló la cabeza ni por los lados, ni por atrás, ni por abajo (el afro, la melena y el pelo largo sí salen)
-    const hb = gbox[hairGi], cb = [W, -1, W, -1, H, -1];
+    const hb = shapeBox[hairGi], cb = [W, -1, W, -1, H, -1];
     for (let r = 0; r < H; r++) for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (headClaim[at(x, y, r)]) grow(cb, x, y, r);
     if (sb[1] >= 0 && hb[1] >= 0 && hb[0] >= cb[0] && hb[1] <= cb[1] && hb[2] >= cb[2] && hb[3] <= cb[3] && hb[5] <= cb[5]) {
       shapeBox[headGi] = shapeBox[hairGi] = [Math.min(sb[0], hb[0]), Math.max(sb[1], hb[1]), Math.min(sb[2], hb[2]),

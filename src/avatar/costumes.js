@@ -11,7 +11,7 @@ import AVATARS from "../assets/avatars.json" with { type: "json" };
 import { headProfile } from "./heads.js";
 import { BONES } from "./voxel.js";
 import { lanternMeshes, LANTERN_HEIGHT_CELLS } from "./lantern3d.js";
-import { GIFT_LEVELS } from "../domain/villaLights.js";
+import { GIFT_LEVELS, SEAL_Y, SEAL_R } from "../domain/villaLights.js";
 
 const K = AVATARS.costumes;
 const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
@@ -216,12 +216,14 @@ function giftPieces(piece, center, look) {
   const ink = giftInks(look.gift, look.giftStyle), front = x + depth / 2;
   piece("spine", (m) => {
     giftBody(m, center, size, form, ink);
-    const points = SEAL_POINTS[form] || 8;
-    giftSeal(m, [front + 0.08, y, z], 1.09, ink.metal, points);
-    giftSeal(m, [front + 0.10, y, z], 0.71, ink.enamel);
+    // el sello al centro de su cara y del tamaño que cabe en ella, igual que en los faroles (`villaLights.js`)
+    const points = SEAL_POINTS[form] || 8, sy = y + (SEAL_Y[form] ?? 0), r = SEAL_R[form] ?? 1.09;
+    giftSeal(m, [front + 0.08, sy, z], r, ink.metal, points);
+    giftSeal(m, [front + 0.10, sy, z], r * 0.65, ink.enamel);
   });
   piece("spine", (m) => {
-    giftSeal(m, [front + 0.12, y, z], 0.39, ink.glow, form === "vessel" ? 4 : 6);
+    const sy = y + (SEAL_Y[form] ?? 0), r = SEAL_R[form] ?? 1.09;
+    giftSeal(m, [front + 0.12, sy, z], r * 0.36, ink.glow, form === "vessel" ? 4 : 6);
   }, true);
 }
 

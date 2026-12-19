@@ -9,11 +9,12 @@ import { products } from "../avatar/holiday.js";
 import { sfx } from "../game/audio.js";
 import { useT } from "../i18n/index.js";
 import {
-  lanternDesign, kingPalette, LANTERN_FORMS, LANTERN_SEALS, LANTERN_KINGS, MOTIF_GLYPH, SEAL_OF_FORM,
+  lanternDesign, kingPalette, LANTERN_FORMS, LANTERN_SEALS, LANTERN_KINGS, SEAL_OF_FORM,
 } from "../domain/villaLights.js";
 import { Workshop } from "./Workshop.jsx";
 import CategoryBar from "./CategoryBar.jsx";
 import CoinIcon from "./CoinIcon.jsx";
+import LanternSprite from "./LanternSprite.jsx";
 
 const TABS = ["form", "seal", "colors", "light", "name"];
 
@@ -34,7 +35,7 @@ function LanternStage({ design, label }) {
   return (
     <div className="vehicle-stage lantern-stage">
       {failed
-        ? <span className="lantern-flat" style={{ background: design.color, color: design.trim }}>{MOTIF_GLYPH[design.motif]}</span>
+        ? <span className="lantern-flat"><LanternSprite kit={design} size={160} /></span>
         : <canvas ref={ref} className="lantern-canvas" role="img" aria-label={label} />}
     </div>
   );
@@ -89,9 +90,7 @@ export default function LanternWorkshop({ onClose, onEquip }) {
         {LANTERN_FORMS.map((form, i) => (
           <Tile key={form} on={design.shape === form} label={t("lantern.form." + form)}
             onPick={() => change({ shape: form, motif: SEAL_OF_FORM[form], king: LANTERN_KINGS[i] })}>
-            <span className={"lantern-icon " + form} style={{ background: kingPalette(LANTERN_KINGS[i]).color, color: kingPalette(LANTERN_KINGS[i]).trim }}>
-              {MOTIF_GLYPH[SEAL_OF_FORM[form]]}
-            </span>
+            <LanternSprite kit={{ ...design, shape: form, motif: SEAL_OF_FORM[form], king: LANTERN_KINGS[i] }} size={72} />
           </Tile>
         ))}
       </div>
@@ -100,7 +99,7 @@ export default function LanternWorkshop({ onClose, onEquip }) {
       <div className="shop-tiles">
         {LANTERN_SEALS.map((seal) => (
           <Tile key={seal} on={design.motif === seal} label={t("lantern.seal." + seal)} onPick={() => change({ motif: seal })}>
-            <span className="lantern-glyph" style={{ color: design.trim, background: design.enamel }}>{MOTIF_GLYPH[seal]}</span>
+            <LanternSprite kit={{ ...design, motif: seal }} size={64} kind="seal" />
           </Tile>
         ))}
       </div>
@@ -111,6 +110,7 @@ export default function LanternWorkshop({ onClose, onEquip }) {
           const p = kingPalette(king);
           return (
             <Tile key={king} on={design.king === king} label={t("lantern.king." + king)} onPick={() => change({ king })}>
+              <LanternSprite kit={{ ...design, king }} size={64} />
               <span className="lantern-palette">
                 {[p.color, p.trim, p.accent, p.enamel, p.glow].map((c, i) => <i key={i} style={{ background: c }} />)}
               </span>

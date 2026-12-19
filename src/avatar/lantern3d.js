@@ -7,14 +7,12 @@
 // lanternDesign`, que las lee del pesebre.
 import AVATARS from "../assets/avatars.json" with { type: "json" };
 import { mesh, giftBody, giftInks, tube } from "./costumes.js";
-import { lanternDesign, sealPoints } from "../domain/villaLights.js";
+import { lanternDesign, sealPoints, SEAL_Y } from "../domain/villaLights.js";
 
 const SIZE = AVATARS.costumes.gift.sizeCells;   // [fondo, alto, ancho] del regalo, en celdas
 const TOP = 2.9;                                 // lo más alto del cuerpo (el vaso), sobre su centro
 const TAU = Math.PI * 2;
-// EL SELLO VA AL CENTRO DE SU CARA, no al del regalo: el cofre tiene la tapa arriba y la cara es la caja de abajo;
-// el vaso y el relicario, su piso más ancho. Alturas sobre el centro del regalo, en celdas (`costumes.js → giftBody`)
-export const SEAL_Y = { chest: -0.58, vessel: -0.16, reliquary: -0.07 };
+export { SEAL_Y };
 const rgb = (hex) => { const n = parseInt(hex.slice(1, 7), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 
 /**

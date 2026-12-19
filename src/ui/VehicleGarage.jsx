@@ -12,7 +12,8 @@ import CoinIcon from "./CoinIcon.jsx";
 import Icon from "./Icon.jsx";
 import LanternWorkshop from "./LanternWorkshop.jsx";
 import { villa } from "../content/seasons.js";
-import { lanternDesign, MOTIF_GLYPH } from "../domain/villaLights.js";
+import { lanternDesign } from "../domain/villaLights.js";
+import LanternSprite from "./LanternSprite.jsx";
 
 export default function VehicleGarage({ vehicle, onBack, player, saveProfile, onGo, children }) {
   const t = useT();
@@ -47,7 +48,7 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
   const hang = (id) => { economy.hangOnVehicle(id); sfx.play("menu_move"); };
   return (
     <>
-      <Workshop back={t("garage.back")} onBack={onBack}
+      <Workshop className="vehicle-garage" back={t("garage.back")} onBack={onBack}
         balance={<span className="coin-pill"><CoinIcon size={19} /> {economy.coins.toLocaleString()}</span>}
         preview={<VehiclePreview vehKey={vehicle} />}
         action={<>
@@ -69,7 +70,7 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
                 const d = lanternDesign(kit);
                 return <button type="button" key={kit.id} className={"shop-tile lantern-tile" + (hung === kit.id ? " on" : "")}
                   aria-pressed={hung === kit.id} onClick={() => hang(kit.id)}>
-                  <span className={"lantern-icon " + d.shape} style={{ background: d.color, color: d.trim }}>{MOTIF_GLYPH[d.motif]}</span>
+                  <LanternSprite kit={d} size={64} />
                   <b>{d.name || t("holiday.light")} #{kit.id}</b>
                   <small>{hung === kit.id ? t("garage.lanternOn") : t("garage.lanternOff")}</small>
                 </button>;

@@ -1870,13 +1870,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
    vehículo (o tu personaje) crece, y el nombre y las barras quedan abajo, sobre
    el precio. */
 @media (min-height: 501px) and (min-width: 551px) {
-  .store-page .workshop-model { justify-content: flex-start; }
-  .store-page .workshop-model > * { flex: 1 1 auto; min-height: 0; }
-  .store-page .workshop-model .veh-preview { height: 100%; }
-  .store-page .workshop-model .vehicle-stage { flex: 1 1 auto; min-height: 160px; display: flex; }
-  .store-page .workshop-model .vehicle-stage > canvas { flex: 1; height: auto; min-height: 0; }
-  .store-page .workshop-model .shop-npc .avatar-stage { height: auto; flex: 1; }
-  .store-page .workshop-model .shop-item-stage { min-height: 160px; }
+  :is(.store-page, .vehicle-garage) .workshop-model { justify-content: flex-start; }
+  :is(.store-page, .vehicle-garage) .workshop-model > * { flex: 1 1 auto; min-height: 0; }
+  :is(.store-page, .vehicle-garage) .workshop-model .veh-preview { height: 100%; }
+  :is(.store-page, .vehicle-garage) .workshop-model .vehicle-stage { flex: 1 1 auto; min-height: 160px; display: flex; }
+  :is(.store-page, .vehicle-garage) .workshop-model .vehicle-stage > canvas { flex: 1; height: auto; min-height: 0; }
+  :is(.store-page, .vehicle-garage) .workshop-model .shop-npc .avatar-stage { height: auto; flex: 1; }
+  :is(.store-page, .vehicle-garage) .workshop-model .shop-item-stage { min-height: 160px; }
 }
 
 /* Los vehículos y las lanchas de la tienda, en cuadritos con su dibujo de arriba (el 2D del juego). */
@@ -1903,7 +1903,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .lantern-stage .lantern-canvas, .store-page.lantern-workshop .workshop-model .lantern-stage > canvas.lantern-canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y;
 }
-.lantern-flat { position: absolute; inset: 22% 32%; display: grid; place-items: center; font-size: 46px; border-radius: 12px; }
+.lantern-flat { position: absolute; inset: 0; display: grid; place-items: center; }
 .lantern-status { display: block; opacity: 0.75; font-size: 12px; }
 .lantern-none { padding: 18px; color: var(--lrc-lagoon-ink); }
 .lantern-tile { aspect-ratio: auto; min-height: 112px; }
@@ -1914,7 +1914,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .lantern-icon.vessel { border-radius: 40% 40% 48% 48%; }
 .lantern-icon.reliquary { border-radius: 22% 22% 10px 10px; }
 .lantern-palette { display: flex; gap: 3px; }
-.lantern-palette i { width: 16px; height: 34px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(var(--shadow-rgb), 0.25); }
+.lantern-sprite { display: block; position: static; flex: none; }
+.lantern-palette i { width: 12px; height: 12px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(var(--shadow-rgb), 0.25); }
 .lantern-fields { display: grid; gap: 14px; padding: 6px 4px; text-align: left; color: var(--lrc-lagoon-ink); }
 .lantern-fields label { display: grid; gap: 6px; font: 14px var(--font-ui); }
 .lantern-fields input[type="text"], .lantern-fields input:not([type]) { font: 15px var(--font-ui); padding: 8px 10px; border-radius: 10px; border: 1px solid var(--lrc-lagoon-border); }

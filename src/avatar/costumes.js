@@ -11,6 +11,7 @@ import AVATARS from "../assets/avatars.json" with { type: "json" };
 import { headProfile } from "./heads.js";
 import { BONES } from "./voxel.js";
 import { lanternMeshes, LANTERN_HEIGHT_CELLS } from "./lantern3d.js";
+import { GIFT_LEVELS } from "../domain/villaLights.js";
 
 const K = AVATARS.costumes;
 const B = Object.fromEntries(BONES.map((b, i) => [b, i]));
@@ -201,13 +202,7 @@ export function giftBody(m, center, size, form, ink) {
       box(m, [x - 0.19, y + 2.26, z + side * 1.94], [depth * 0.77, 0.12, 0.34], metal);
     }
   } else {
-    const levels = form === "vessel"
-      ? [[-2.18, 0.69, metal], [-1.7, 0.72, body], [-0.76, 1, body], [0.45, 1, metal],
-        [0.75, 1, body], [1.65, 0.63, dark], [1.97, 0.55, metal], [2.45, 0.35, dark],
-        [2.85, 0.24, metal]]
-      : [[-2.20, 0.76, metal], [-1.87, 0.97, dark], [-1.46, 0.98, body], [-0.68, 1, body],
-        [0.54, 1, metal], [0.86, 0.98, body], [1.94, 0.72, body], [2.22, 0.37, metal],
-        [2.64, 0.23, metal]];
+    const levels = GIFT_LEVELS[form === "vessel" ? "vessel" : "reliquary"].map(([lift, k, tint]) => [lift, k, ink[tint]]);
     facetedGift(m, center, size, levels);
   }
 }

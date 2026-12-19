@@ -7,7 +7,8 @@ import { boarding, docking, TURN, exitAngle, exitLane, mounts, isSleigh, platfor
 import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } from "./villaGuests.js";
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
-import { state } from "./state.js";
+import { state, pedestrians } from "./state.js";
+import SIM from "../content/simulation.json" with { type: "json" };
 import { bellRadius, bellColors, colorOf, duration as lightDuration } from "../domain/villaLights.js";
 import { sfx } from "./audio.js";
 import { entryLane, rampEnd, railSegments, mailRails, nearRails } from "../domain/villaAccess.js";
@@ -130,9 +131,36 @@ export function advanceParade(dt, beat) {
   const walker = state.parkWalk?.actor;
   if (walker && distance(walker, parade) < 1.94
       && dx * (walker.x - parade.x) + dy * (walker.y - parade.y) > 0) return;
+  // alguien adelante, a menos de `yieldM`: espera un rato (`waitS`) y después sigue; el reparto de espacio lo aparta
+  if (blockedAhead(dx, dy, length)) {
+    parade.waited = (parade.waited || 0) + dt;
+    if (parade.waited < SIM.parade.waitS) return;
+  } else parade.waited = 0;
   parade.x += dx * step / (length || 1);
   parade.y += dy * step / (length || 1);
   if (step >= length) next = (next + 1) % parade.path.length;
+}
+
+function blockedAhead(dx, dy, length) {
+  if (!length) return false;
+  const ux = dx / length, uy = dy / length, reach = SIM.parade.yieldM * ppm;
+  for (const pe of pedestrians) {
+    if (pe.dead) continue;
+    const ex = pe.x - parade.x, ey = pe.y - parade.y, ahead = ex * ux + ey * uy;
+    if (ahead <= 0 || ahead > reach) continue;
+    if (Math.abs(-ex * uy + ey * ux) < 0.55 * ppm) return true;
+  }
+  return false;
+}
+
+/** EL TAMBORILERO EN EL REPARTO DE ESPACIO (`crowd.js`): su cuerpo y el tambor, como estorbos fijos. */
+const drummerBody = [{ drummer: true, x: 0, y: 0 }, { drummer: true, x: 0, y: 0 }];
+export function paradeBodies() {
+  if (parade.path.length < 2 || !villa()) return [];
+  const a = SIM.parade.drumAheadM * ppm;
+  drummerBody[0].x = parade.x; drummerBody[0].y = parade.y;
+  drummerBody[1].x = parade.x + Math.cos(parade.angle) * a; drummerBody[1].y = parade.y + Math.sin(parade.angle) * a;
+  return drummerBody;
 }
 
 export function musicLevel(actor) {

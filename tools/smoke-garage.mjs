@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { VEHICLES } from "../src/game/vehicles.js";
+import { products } from "../src/avatar/holiday.js";
 import { onboard } from "./lib/onboarded.mjs";
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
@@ -49,7 +50,7 @@ try {
     await click("#shop-tab-holiday");
     await shot("season");
     const cards = page.locator(".season-grid .shop-pick");
-    assert.equal(await cards.count(), 6);
+    assert.equal(await cards.count(), Object.keys(products).length);
     // la tienda es el garaje: tu personaje a la izquierda con la pieza elegida
     await page.locator(".workshop-ride .shop-npc canvas").waitFor();
     await cards.nth(2).click();

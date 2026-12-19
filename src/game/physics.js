@@ -5,7 +5,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
 import { GAME_MODE, GEOMETRY_KIND, SURFACE_ROLE, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat } from "./state.js";
-import { advanceParade, advanceVisitors, musicLevel } from "./villa.js";
+import { advanceParade, advanceVisitors, musicLevel, paradeBodies } from "./villa.js";
 import { maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
@@ -1243,7 +1243,10 @@ export function advanceEntities(dt, withPlayer = true) {
 
 
   // nadie se encima: antes de caminar, cada quien se corre lo que se metió en el espacio del otro (`crowd.js`)
-  keepApart(pedestrians, W.PX_PER_M, crowdRole, crowdFree, crowdWalking);
+  // el tamborilero entra como estorbo fijo: quien se le cruza se corre (`villa.js → paradeBodies`)
+  const drummer = paradeBodies();
+  keepApart(drummer.length ? [...pedestrians, ...drummer] : pedestrians, W.PX_PER_M,
+    (pe) => (pe.drummer ? "fixed" : crowdRole(pe)), crowdFree, crowdWalking);
   advanceVisitors(dt, parkWalkFloor);
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
   // a speeding player makes them bolt across the street

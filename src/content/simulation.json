@@ -215,6 +215,12 @@
     "brakeS": 0.18,
     "pullAwayS": 0.9
   },
+  "parade": {
+    "_note": "EL TAMBORILERO NO ATRAVIESA A LA GENTE (`villa.js → advanceParade`, `physics.js`). Entra al reparto de espacio de `personalSpace` como un estorbo fijo —su cuerpo y el tambor, `drumAheadM` adelante—, así que quien se le cruza se corre. Si alguien queda a menos de `yieldM` adelante, espera hasta `waitS` segundos; después sigue, y el reparto aparta a quien no se movió.",
+    "yieldM": 1.3,
+    "waitS": 2.5,
+    "drumAheadM": 0.45
+  },
   "personalSpace": {
     "_note": "LA GENTE NO SE ENCIMA (`src/game/crowd.js`). Dos que quedan a menos de `personalM` metros se separan por la recta que los une, cada uno la mitad de lo que se meten (todo, si el otro va atado a su calle o está parado a propósito), sólo hasta donde su piso lo deja. Al cruzarse de frente cada uno se corre además a su derecha `passRight` de lo que se meten, para que dos que vienen por el mismo sendero se pasen en vez de empujarse. 0,8 m es el cuerpo del caminante (`onFoot.bodyRadiusM`) dos veces.",
     "personalM": 0.8,

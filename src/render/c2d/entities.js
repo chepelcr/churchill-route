@@ -305,8 +305,9 @@ function drawCarNow(c, pass = null) {
   // EL TRÁFICO TAMBIÉN ALUMBRA. Un carro sin faros en una calle con pozos de
   // luz y oscuridad entre ellos es un carro invisible que se te viene encima —
   // y las calaveras son lo único que se ve de uno que se aleja.
-  if (nightLevel() > 0.001) {
-    headlightsAt(c, c.x, c.y, angle, hw, hh);
+  if (!c.parked && nightLevel() > 0.001) {
+    const key = c.vehicleKey || c.kind;
+    headlightsAt(c, c.x, c.y, angle, hwM * ppm, hhM * ppm, trafficLights.get(key));
   }
   const R = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, "cam", V3D.shade, heightM);
   // LA MISMA RECETA EN EL LIENZO Y EN 3D (`vehicleModels.js → detailBody`): desde arriba se ven los mismos adornos
@@ -698,6 +699,13 @@ function drawWake(p, veh, c) {
 // y no este pintor, porque el mismo dibujo sirve al jugador, al tráfico y a las
 // lanchas — y cada uno sabe su propia mitad del marco.
 const HEADLIGHTS = EFFECTS.vehicle.headlights.params;
+// El tráfico del editor identifica el modelo por vehicleKey. Las motos de la calle usan el tipo «moto».
+const trafficLights = new Map();
+for (const [key, vehicle] of Object.entries(VEHICLE_REG.vehicles)) {
+  if (vehicle.effects?.headlights) trafficLights.set(key, { ...HEADLIGHTS, ...vehicle.effects.headlights });
+}
+trafficLights.set("moto", trafficLights.get("scooter"));
+trafficLights.set("bike", trafficLights.get("bici"));
 
 /** Faros en el marco del vehículo (trompa a +x). Lo llaman el jugador por la
  *  vía de efectos, y el tráfico y las lanchas directo — un carro del tráfico no
@@ -721,7 +729,7 @@ function headlightsAt(owner, x, y, a, hw, hh, c = HEADLIGHTS) {
     const reach = hw + c.beam, half = Math.max(hh, Math.tan(c.spread) * c.beam * 0.5 + hh * 0.55) + c.lampR + 1;
     SK.decal(owner, {
       x, y, ang: a, wPx: 2 * (reach + 2), hPx: 2 * half, zM: 0.04, opacity: nightLevel(),
-      sig: `faros:${hw}|${hh}|${c.beam}|${c.spread}|${c.color}|${c.alpha}`, glow: true,
+      sig: `faros:${hw}|${hh}|${c.frontCount}|${c.rearCount}|${c.beam}|${c.spread}|${c.color}|${c.alpha}`, glow: true,
       paint: (g) => paintSystemHeadlights(g, hw, hh, c),
     });
     return;
@@ -736,7 +744,12 @@ const EFFECT_PAINTERS = {
     under: true,
     paint: (p, veh, c) => {
       if (nightLevel() <= 0.001) return;
-      headlightsAt(p, p.x, p.y, p.a, veh.w / 2, veh.h / 2, c);
+      // En la vista a pie o de cámara libre la trompa y la cola se desplazan con la escala del modelo.
+      const sk = veh.realM && sink3d(), k = sk ? sk.vehicleReal ?? 1 : 0;
+      const hw = veh.w / 2, hh = veh.h / 2;
+      const w = k ? hw + (veh.realM[0] * FREE_K * PX_PER_M / 2 - hw) * k : hw;
+      const h = k ? hh + (veh.realM[1] * FREE_K * PX_PER_M / 2 - hh) * k : hh;
+      headlightsAt(p, p.x, p.y, p.a, w, h, c);
     },
   },
 

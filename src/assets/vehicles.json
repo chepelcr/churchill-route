@@ -570,7 +570,7 @@
         }
       ],
       "effects": {
-        "headlights": {},
+        "headlights": { "frontCount": 1, "rearCount": 1 },
         "shadow": {},
         "turnWind": {},
         "bank": {},
@@ -653,7 +653,7 @@
         }
       ],
       "effects": {
-        "headlights": {},
+        "headlights": { "frontCount": 1, "rearCount": 1 },
         "shadow": {},
         "turnWind": {},
         "bank": {},
@@ -899,7 +899,7 @@
         }
       ],
       "effects": {
-        "headlights": {},
+        "headlights": { "frontCount": 1 },
         "shadow": {},
         "turnWind": {},
         "speedLines": {}

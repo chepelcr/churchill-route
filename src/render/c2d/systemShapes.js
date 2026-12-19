@@ -275,14 +275,18 @@ export function paintWake(g, player, vehicle, timeMs, config) {
   g.restore();
 }
 
+const CENTER_LAMP = [0], PAIRED_LAMPS = [-1, 1];
+
 export function paintHeadlights(g, halfWidth, halfHeight, config) {
+  const front = config.frontCount === 1 ? CENTER_LAMP : PAIRED_LAMPS;
+  const rear = config.rearCount === 1 ? CENTER_LAMP : PAIRED_LAMPS;
   const reach = halfWidth + config.beam;
   const halfBeam = Math.tan(config.spread) * config.beam;
   const gradient = g.createLinearGradient(halfWidth, 0, reach, 0);
   gradient.addColorStop(0, `rgba(${config.color},${config.alpha})`);
   gradient.addColorStop(1, `rgba(${config.color},0)`);
   g.fillStyle = gradient;
-  for (const side of [-1, 1]) {
+  for (const side of front) {
     const y0 = side * halfHeight * 0.55;
     g.beginPath();
     g.moveTo(halfWidth - 1, y0);
@@ -292,13 +296,13 @@ export function paintHeadlights(g, halfWidth, halfHeight, config) {
     g.fill();
   }
   g.fillStyle = `rgba(${config.color},${config.lampAlpha})`;
-  for (const side of [-1, 1]) {
+  for (const side of front) {
     g.beginPath();
     g.arc(halfWidth - 1, side * halfHeight * 0.55, config.lampR, 0, TAU);
     g.fill();
   }
   g.fillStyle = `rgba(${config.tailColor},${config.tailAlpha})`;
-  for (const side of [-1, 1]) {
+  for (const side of rear) {
     g.beginPath();
     g.arc(-halfWidth + 1, side * halfHeight * 0.55, config.lampR * 0.85, 0, TAU);
     g.fill();

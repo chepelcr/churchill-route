@@ -88,12 +88,12 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
       </div>
     ),
     station: () => (
-      <div className="set-row">
-        <span className="set-lbl">{t("settings.station")}</span>
-        <div className="lang-toggle station-pick">
-          <span className="set-desc">{t("settings.station.desc")}</span>
+      <div className="set-row station-row">
+        <span className="set-lbl" id="station-label">{t("settings.station")}</span>
+        <span className="set-desc" id="station-desc">{t("settings.station.desc")}</span>
+        <div className="station-pick" role="group" aria-labelledby="station-label" aria-describedby="station-desc">
           {sfx.stations.map((id) => (
-            <button key={id} className={"btn " + (station === id ? "gold" : "secondary")}
+            <button key={id} aria-pressed={station === id} className={"btn " + (station === id ? "gold" : "secondary")}
               onClick={() => { setStation(sfx.setStation(id)); sfx.play("menu_select"); }}>
               {t(`radio.${id}`)}
             </button>

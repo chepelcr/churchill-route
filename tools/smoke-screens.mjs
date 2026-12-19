@@ -104,7 +104,7 @@ await seen(".avatar-tab", 9, "avatar.tabs: las nueve categorías");
 await seen(".avatar-editor-stage canvas", 1, "avatar.stage");
 const stagePixels = () => page.locator(".avatar-editor-stage canvas").evaluate((c) => c.toDataURL());
 const look0 = await stagePixels();
-await click(".avatar-stage-tools .tool-pill", 3);          // el dado
+await click(".avatar-stage-tools .tool-action");          // el dado
 if (await stagePixels() === look0) fail("avatar: «Otro al azar» no cambió el personaje");
 // NINGUNA CATEGORÍA DESBORDA LA PÁGINA en un teléfono acostado: lo que no cabe se desplaza en su cuadrícula.
 await page.setViewportSize({ width: 844, height: 390 });
@@ -160,6 +160,14 @@ for (let i = 0; i < 4; i++) {
   await click(".page-card .avatar-tab", i);
   await seen("#settings-panel .set-row", 3, `settings: la pestaña ${i} trae sus filas`);
 }
+await click("#settings-tab-sound");
+const stationLayout = await page.locator(".station-row").evaluate((row) => {
+  const labelBottom = Math.max(...Array.from(row.querySelectorAll("span.set-lbl, span.set-desc"), (s) => s.getBoundingClientRect().bottom));
+  const buttons = Array.from(row.querySelectorAll(".station-pick button"), (b) => b.getBoundingClientRect());
+  return buttons.length > 1 && buttons[0].top > labelBottom &&
+    buttons.every((b) => Math.abs(b.top - buttons[0].top) < 1 && b.height > 0);
+});
+if (!stationLayout) fail("settings: todas las emisoras deben compartir una fila debajo de la descripción");
 report.push("settings");
 await click(".page-head .btn.secondary");
 if (await screen() !== "profile") fail("settings: al salir no volvió al perfil");

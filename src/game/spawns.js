@@ -1164,12 +1164,12 @@ export function spawnAmbient() {
         routeLoop: properties.routeLoop !== false,
       });
     } else {
-      parked.push(record);
+      parked.push({ ...record, parked: true });
     }
   }
   // LOS ESTACIONADOS DEL MUNDO: los carros de un parqueo autorado —el del Palacio Municipal, `content/world/centro.json →
   // parking`—, quietos en su cajón como los que pone el editor
-  for (const place of W.CENTRO?.places || []) for (const car of place.parked || []) parked.push({ ...car, persistent: true });
+  for (const place of W.CENTRO?.places || []) for (const car of place.parked || []) parked.push({ ...car, persistent: true, parked: true });
   for (const feature of W.NPCS || []) {
     const properties = feature.properties || {};
     const type = npcType(properties.npcType || "resident");

@@ -13,7 +13,7 @@
 //   3. con `destination-out` se BORRA un disco suave por cada lámpara en vista
 //      — ahí nace el pozo de luz;
 //   4. la capa se dibuja sobre el cuadro, y encima una pasada cálida en
-//      `lighter` con el color de la lámpara.
+//      `screen` con el color de la lámpara.
 //
 // TRES COSAS LO HACEN BARATO, y sin las tres esto no es viable con miles de
 // postes:
@@ -201,9 +201,9 @@ export function drawNightLights(vw, vh, view, tint, toScreen, strength = 1) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(layer, 0, 0, vw * dpr, vh * dpr);
-  // La pasada cálida: el color de la lámpara SUMADO encima, para que un pozo se
-  // lea como luz de sodio y no como un hueco recortado en la noche.
-  ctx.globalCompositeOperation = "lighter";
+  // Cada lámpara tiñe la fracción que todavía falta para llegar a blanco.
+  // Usar la misma mezcla al agrupar los pozos detrás de un obstáculo conserva el detalle.
+  ctx.globalCompositeOperation = "screen";
   const warm = (field) => {
     for (const lamp of lamps) {
       if (!!lamp.field !== field) continue;
@@ -222,7 +222,7 @@ export function drawNightLights(vw, vh, view, tint, toScreen, strength = 1) {
     wctx.setTransform(1, 0, 0, 1, 0, 0);
     wctx.globalAlpha = 1; wctx.globalCompositeOperation = "source-over";
     wctx.clearRect(0, 0, w, h);
-    wctx.globalCompositeOperation = "lighter";
+    wctx.globalCompositeOperation = "screen";
     for (const lamp of lamps) {
       if (lamp.field) continue;
       const spec = LIGHTS.types[lamp.type] || LIGHTS.types.warm;

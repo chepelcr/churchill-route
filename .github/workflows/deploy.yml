@@ -123,3 +123,15 @@ jobs:
           aws-region: us-east-1
       - name: Deploy to Amplify production
         run: aws amplifygen3 deploy --env production --prebuilt dist --no-cli-pager
+      # Una copia vieja de index.html en caché pide un módulo inicial con un
+      # hash que ya no existe y la página no carga. Este paso invalida
+      # CloudFront, deja el HTML del bucket en no-cache y comprueba que la
+      # portada y su módulo inicial cargan (.github/scripts/purge-cdn-cache.sh).
+      # Las variables CLOUDFRONT_DISTRIBUTION_ID y SITE_S3_BUCKET son opcionales:
+      # sin ellas se busca la distribución por el alias del dominio.
+      - name: Limpiar caché de CloudFront y S3
+        env:
+          SITE_DOMAIN: churchill.jcampos.dev
+          CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}
+          SITE_S3_BUCKET: ${{ vars.SITE_S3_BUCKET }}
+        run: .github/scripts/purge-cdn-cache.sh

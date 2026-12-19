@@ -10,6 +10,7 @@ import PROPS from "../../assets/world-props.json" with { type: "json" };
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import FLORA from "../../assets/flora.json" with { type: "json" };
 import { paintSceneParts } from "./sceneShapes.js";
+import { sinkAt } from "../sink3d.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { content } from "../../content/remote.js";
@@ -552,6 +553,11 @@ function paintParcelScene(P, name) {
     shadow: scene.heightM || scene.castsShadow ? sunShadow : null,
     shadowInk: shadowInk(1),
   };
+  // EN EL MUNDO 3D, LO QUE TIENE ALTURA SE LEVANTA CON SU MISMO DIBUJO (`shapes.js → frame.volume`): las partes con
+  // `heightM` se apilan en láminas —su dibujo, oscurecido hacia abajo— de la losa al techo, y el techo de arriba es
+  // exactamente el del lienzo. En el suelo queda lo plano (el patio, la cancha) y la sombra
+  const SK = sinkAt(F.cx, F.cy);
+  if (SK?.decal && scene.turn !== false) frame.volume = (h, paintRaised) => liftScene(SK, P, name, F, values, hw, hh, h, paintRaised);
   // A garden's PLACEMENT is scene data; a tree's SILHOUETTE deliberately is
   // not. `paintTree` remains the renderer's perturbed spline, while `scatter`
   // supplies local points that are turned into world coordinates here, before
@@ -590,6 +596,28 @@ function paintParcelScene(P, name) {
   if (values.rotateTurns) ctx.rotate(values.rotateTurns * Math.PI * 2);
   paintParts(ctx, parts, frame);
   ctx.restore();
+  return true;
+}
+
+// LAS LÁMINAS DE UNA ESCENA CON ALTURA (`world-props.json → sceneVolume`): `n` copias del dibujo de lo que se levanta,
+// de la losa (`h/n`) al techo (`h`), cada una más oscura cuanto más abajo, así desde arriba se lee la pared y el techo
+// queda igual al del lienzo. Cada lámina es una calcomanía con su textura cacheada por parcela y altura.
+function liftScene(SK, P, name, F, values, hw, hh, h, paintRaised) {
+  const V = PROPS.sceneVolume, n = Math.max(V.minSlices, Math.min(V.maxSlices, Math.round(h / V.sliceM)));
+  const ang = F.ang + (values.rotateTurns || 0) * Math.PI * 2, wPx = 2 * hw * V.padK, hPx = 2 * hh * V.padK;
+  for (let i = 1; i <= n; i++) {
+    const dark = (1 - i / n) * V.wallDark;
+    SK.decal(`vol:${P.id}:${h}:${i}`, { x: F.cx, y: F.cy, ang, wPx, hPx, zM: h * i / n, sig: `vol:${P.id}:${name}:${h}:${i}`,
+      paint: (g) => {
+        paintRaised(g);
+        if (dark > 0) {
+          g.globalCompositeOperation = "source-atop";
+          g.fillStyle = `rgba(${V.wallInk},${dark})`;
+          g.fillRect(-wPx, -hPx, 2 * wPx, 2 * hPx);
+          g.globalCompositeOperation = "source-over";
+        }
+      } });
+  }
   return true;
 }
 

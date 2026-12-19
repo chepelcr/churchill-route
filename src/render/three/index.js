@@ -146,8 +146,10 @@ export function setupPerspective(canvas) {
   scene.add(collector.group);
   const camera = new PerspectiveCamera(66, 1, 0.09, range + 35);
   // lo que en el mundo mixto va en 3D por TIPO, en todo el mapa (`sink3d.js → claimed3d`)
-  const MIXED_KINDS = new Set(["traffic", "player", "people"]);
+  const MIXED_KINDS = new Set(["traffic", "player", "people", "animals"]);
   const inZone = (x, y) => autoRenderZoneAt(x, y) !== null;
+  // QUÉ VA EN 3D POR LUGAR: todo (`quality.<nivel>.claim3d: "all"`) o sólo las zonas terminadas
+  const everywhere = () => true;
   const resident = new Map();
   let width = 0, height = 0, heading = null;
   let lost = false, lastStreamTile;
@@ -414,7 +416,7 @@ export function setupPerspective(canvas) {
     collector.sink.flatShadows = true;
     const prof = typeof window !== "undefined" ? window.__prof : null;
     collector.begin();
-    setMixed3d({ sink: collector.sink, kinds: MIXED_KINDS, at: inZone });
+    setMixed3d({ sink: collector.sink, kinds: MIXED_KINDS, at: tuning.quality().claim3d === "all" ? everywhere : inZone });
     try { paint(); }
     finally { setMixed3d(null); collector.end(); collector.sink.flatShadows = false; }
     const t1 = prof ? performance.now() : 0;

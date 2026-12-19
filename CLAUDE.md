@@ -90,7 +90,9 @@ The procedure is three steps and it is not optional:
 | **la lluvia, sus salpicaduras y la calle encharcada** | `src/assets/hud.json` → `weather.{rain,splash,roadSplash,flood}` |
 | **el cielo: el sol por la fecha, la luna y su fase, las estrellas, las nubes de vóxeles** (desde el suelo y desde arriba) | `src/assets/effects.json` → `sky` (verbos: `game/sky.js`, `game/astro.js`, `three/sky3d.js`, `c2d/clouds.js`, `render/cloudShapes.js`); la sombra de las nubes sigue en `skyCover` y comparte su retícula |
 | **qué enciende cada calidad gráfica (alta, media, baja)** | `src/assets/effects.json` → `quality` (el nivel es el de `resolution`, en `tuning.js`) |
-| **qué va en 3D en el mundo mixto** | por tipo en `three/index.js → MIXED_KINDS` (tráfico, jugador, gente), por lugar en `src/content/render-zones.json` |
+| **qué va en 3D en el mundo mixto** | por tipo en `three/index.js → MIXED_KINDS` (tráfico, jugador, gente, animales); por lugar, todo (`effects.json → quality.<nivel>.claim3d: "all"`) o sólo `src/content/render-zones.json` (`"zones"`) |
+| **los gatos y los perros de la calle** — su cuerpo de vóxeles, pelajes, tamaño; **cuántos y dónde** (muchos gatos en el Paseo) | `src/assets/actors.json` → `animal.view3d` (pintor `c2d/pets.js`) · `src/content/simulation.json` → `population.animals`, `pets` |
+| **una escena con altura en 3D** (escuela, gasolinera, Catedral): cómo se levanta su dibujo | `src/assets/world-props.json` → `sceneVolume` (`landmarks.js → liftScene`, gancho `shapes.js → frame.volume`) |
 | **el tamaño de juego de los vehículos** (el tuyo y el tráfico) **y las presas** | `src/assets/vehicles.json` → `sizeK` · `src/assets/actors.json` → `traffic.kinds.<tipo>.gameM` (metros) · `src/content/simulation.json` → `trafficQueue` |
 | **cómo se ve un puesto según lo que vende** | `src/assets/world-props.json` → `landmarks["kiosk:<product>"]` |
 | **how a shadow answers the sun; how tall a building is** — y **cuánto sol hay para tirarla** (de noche, ninguna) | `src/assets/effects.json` → `sunShadow` (`phaseLight`) / `buildingHeight` |
@@ -2183,6 +2185,16 @@ antes de estar debajo. Ahora:
   se sigue pintando con Canvas. **Lo 3D va siempre encima de lo 2D**: un carro pasa sobre la copa de un árbol 2D o
   bajo un techo 2D; el remedio es migrar ese techo, no ordenar capas. `node tools/smoke-render-zones.mjs` contra
   `vite preview`.
+* **LO QUE TODAVÍA SE PINTABA A MANO Y CÓMO SALE A 3D** (`node tools/shot-audit3d.mjs <carpeta>`: por lugar, la vista
+  entera y la capa del lienzo sola; lo que en la segunda se levanta es lo que falta). Tres caminos nuevos, además de
+  los cinco cuellos de botella: **`R.text`** en el aparejo 3D (`rigMesh.js → onText`) es una calcomanía con las letras,
+  siempre encima como en el lienzo (el nombre del DJ); **el toldo a rayas y su estampado** (`roof.stripes`,
+  `decal.roof`) se arman en `three/bodies.js` y `three/roofText.js → roofDecalMeshes`; y **una escena con `heightM`**
+  le entrega a `frame.volume` (`shapes.js`) lo que se levanta —cada parte con altura ENTERA, más el detalle que se
+  pinta después de ella— y `landmarks.js → liftScene` lo apila en láminas de su mismo dibujo. **En el mundo mixto lo
+  encolado con `queueBodyLike` sigue en la cola** (`claim`) y se entrega en su turno: pintado al instante, el lote de
+  sombras le caía encima (las sillas voladoras). La sombra de las nubes la pinta el pase de encima, con la silueta de
+  cada nube de vóxeles (`c2d/skycover.js`).
 * **EL CIELO** (`game/sky.js` y su parte pura `game/astro.js`, `render/three/sky3d.js`, `c2d/clouds.js`,
   `render/cloudShapes.js`; perillas en `effects.json → sky`). Con la cámara libre hay bóveda con el degradé de la
   hora, los cerros del golfo, estrellas que giran alrededor del polo, el sol DONDE LE TOCA POR LA FECHA (declinación y

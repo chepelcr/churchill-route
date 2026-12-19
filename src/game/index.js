@@ -2,7 +2,7 @@
 // backend and exposes the public API the React UI drives. Also mirrors the
 // facade onto window.Game for the dev tweaks/deck host and debugging.
 import { collideGates, gateLeaves, gateOpen, worldGates } from "./gates.js";
-import { state, traffic, pedestrians, gulls, boats, schools } from "./state.js";
+import { state, traffic, pedestrians, gulls, boats, schools, animals } from "./state.js";
 import { VEHICLES } from "./vehicles.js";
 import { startArcade, startStage, startExplore, startTutorial, setWeather, setVehicle,
   crossTheEstero, declinePassage } from "./modes.js";
@@ -132,7 +132,7 @@ export const Game = {
   // The ambient pools. They are module arrays rather than fields on `state`,
   // which is right for the sim and means nothing outside it — a console, a
   // check in tools/ — can otherwise see whether they are populated at all.
-  pools: () => ({ traffic, pedestrians, gulls, boats, schools }),
+  pools: () => ({ traffic, pedestrians, gulls, boats, schools, animals }),
   tutorialDone, tutorialStepKey, setWeather, setVehicle, setTide,
   // el reloj del día, para los checks de tools/ (`smoke-walk-perf` fuerza un atardecer a mitad de la mezcla)
   setDayClock: (at) => setDayCycle(true, at),

@@ -45,7 +45,7 @@ function circlePts(o, e1, e2, r, n = 20, a0 = 0) {
  * Un aparejo que arma su pieza en `faces` (un `Faces` de `three/geometry.js`), parado en (x, y) px de mundo,
  * girado `rot`, con el suelo a `baseZ` metros. `onFlush()` se llama cuando el pintor termina (`R.flush()`).
  */
-export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces } = {}) {
+export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces, onText = null } = {}) {
   const c = Math.cos(rot), s = Math.sin(rot), X0 = x / ppm, Z0 = y / ppm;
   // la pieza ACOSTADA (`roll`): la misma vuelta alrededor de su eje largo que `c2d/rig3d.js → makeRig`, aplicada
   // a cada punto antes de llevarlo al mundo; las normales salen de los triángulos ya acostados
@@ -247,8 +247,13 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
         polygon(side > 0 ? H : H.slice().reverse(), hub);
       }
     },
-    // un rótulo pintado sobre una cara: en 3D todavía no (es una calcomanía; la sombra no lo necesita)
-    text() {},
+    // UN RÓTULO PINTADO SOBRE UNA CARA HORIZONTAL (`c2d/rig3d.js → text`): en 3D es una calcomanía que pone quien
+    // recolecta (`onText`): el centro en el mundo, el rumbo de las letras, su alto y su ancho máximo, en metros
+    text(o, e, str, hM, maxM, ink, font) {
+      if (!onText || !str) return;
+      const at = W(o);
+      onText({ x: at[0] * ppm, y: at[2] * ppm, zM: at[1] - baseZ, ang: rot + Math.atan2(e[1], e[0]), str, hM, maxM, ink, font });
+    },
     faces: () => true,
   };
   return R;

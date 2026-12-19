@@ -417,11 +417,19 @@ function spawnOneVendor() {
   if (!pt) return null;
   return { x: pt.x, y: pt.y, hue: 10 + ((Math.random() * 320) | 0), ph: Math.random() * 6 };
 }
+// LOS ANIMALES DE LA CALLE (`simulation.json → pets`): muchos gatos en el malecón y el paseo, perros y gatos en la acera
+const PETS = SIM.pets;
+const PASEO_CLS = PETS.paseoSurfaces.map((n) => SURFACE[n]), STREET_CLS = PETS.streetSurfaces.map((n) => SURFACE[n]);
 function spawnOneAnimal() {
-  const pt = sampleNear(_cam.x, _cam.y, [6, 3, 2], 120, SPAWN_R);
+  const onPaseo = Math.random() < PETS.paseoShare;
+  const cls = onPaseo ? PASEO_CLS : STREET_CLS;
+  const pt = sampleNear(_cam.x, _cam.y, cls, 120, SPAWN_R) || (onPaseo ? sampleNear(_cam.x, _cam.y, STREET_CLS, 120, SPAWN_R) : null);
   if (!pt) return null;
-  return { x: pt.x, y: pt.y, ang: Math.random() * Math.PI * 2, pause: Math.random() * 3,
-           cat: Math.random() < 0.4, ph: Math.random() * 6, v: 26 };
+  const paseo = cls.includes(W.surfaceAt(pt.x, pt.y)) && onPaseo;
+  const [p0, p1] = paseo ? PETS.paseoPauseS : [0, 3];
+  return { x: pt.x, y: pt.y, ang: Math.random() * Math.PI * 2, pause: p0 + Math.random() * (p1 - p0),
+           cat: Math.random() < (paseo ? PETS.paseoCatShare : PETS.streetCatShare), ph: Math.random() * 6, v: 26,
+           cls: paseo ? PASEO_CLS : STREET_CLS, lazy: paseo, seed: (Math.random() * 1e9) | 0 };
 }
 // --- trains on the old Ferrocarril rails ---------------------------------
 // A little heritage train (loco + 2 wagons) runs the disused rail line.
@@ -1106,7 +1114,11 @@ export function updateAnimals(dt) {
     if (a.pause > 0) { a.pause -= dt; continue; }
     const nx = a.x + Math.cos(a.ang) * a.v * dt, ny = a.y + Math.sin(a.ang) * a.v * dt;
     const c = W.surfaceAt(nx, ny);
-    if (c === 6 || c === 3 || c === 2) { a.x = nx; a.y = ny; if (Math.random() < 0.02) { a.ang += (Math.random() - 0.5); a.pause = Math.random() * 3; } }
+    if ((a.cls || STREET_CLS).includes(c)) {
+      a.x = nx; a.y = ny;
+      // el gato del paseo se echa más rato (`pets.paseoPauseS`)
+      if (Math.random() < 0.02) { a.ang += (Math.random() - 0.5); a.pause = a.lazy ? PETS.paseoPauseS[0] + Math.random() * (PETS.paseoPauseS[1] - PETS.paseoPauseS[0]) : Math.random() * 3; }
+    }
     else { a.ang += Math.PI * (0.5 + Math.random()); a.pause = 0.3 + Math.random(); }
   }
 }

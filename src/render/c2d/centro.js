@@ -128,13 +128,33 @@ function drawCentro(view) {
         ctx.closePath(); ctx.fill();
       }
     }
-    // los arbustos entre asta y asta
+    // LOS ARBUSTOS ENTRE ASTA Y ASTA, CON VOLUMEN: eran discos pintados en el suelo y en 3D se quedaban planos.
+    // Ahora son un arbusto de cubos (`shrubBody`) por el aparejo, con su sombra, encolado con los cuerpos: el mismo
+    // en el lienzo y en la escena 3D
     for (const s of place.shrubs || []) {
-      ctx.fillStyle = INK.shrubDark; ctx.beginPath(); ctx.arc(s.x + 0.8, s.y + 1, s.r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = INK.shrub; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = INK.shrubFlower; ctx.beginPath(); ctx.arc(s.x - s.r * 0.3, s.y - s.r * 0.25, s.r * 0.22, 0, Math.PI * 2); ctx.arc(s.x + s.r * 0.35, s.y + s.r * 0.1, s.r * 0.18, 0, Math.PI * 2); ctx.fill();
+      const ppm = W.PX_PER_M, topM = shrubTopM(s, ppm);
+      fillRigShadow(ctx, sunShadow(1).alpha * M.shrub.shadowAlpha, INK.shrubDark, (mode) => {
+        const R = makeRig(ctx, s.x, s.y, 0, ppm, state.cam, mode, M.shrub.shade, topM); shrubBody(R, s, ppm); R.flush(); return R;
+      });
+      queueBodyLike({ x: s.x, y: s.y, paint: () => {
+        const R = makeRig(ctx, s.x, s.y, 0, ppm, state.cam, "cam", M.shrub.shade, topM); shrubBody(R, s, ppm); R.flush();
+      } });
     }
   }
+}
+
+// UN ARBUSTO DE CUBOS (`materials.json → centro.shrub`): tres pisos que se angostan —el de abajo oscuro, el de arriba
+// claro, el del medio girado medio cuarto para que no sea una pila de cajas— y unas flores encima. `s.r` es su radio
+const shrubTopM = (s, ppm) => (s.r / ppm) * M.shrub.heightK;
+function shrubBody(R, s, ppm) {
+  const r = s.r / ppm, H = shrubTopM(s, ppm), S = M.shrub;
+  S.tiers.forEach(([w, z0, z1, ink], i) => {
+    const turn = i === 1 ? Math.PI / 4 : 0;
+    R.at(H * z1, () => R.box(0, 0, H * z0, H * z1, 2 * r * w, 2 * r * w, { top: INK[ink], side: INK.shrubDark }, turn));
+  });
+  R.at(H + 0.01, () => {
+    for (const [u, v, k] of S.flowers) R.box(u * r, v * r, H * 0.96, H * 1.06, r * k, r * k, INK.shrubFlower);
+  });
 }
 
 // EL CORDÓN DE LAS ISLAS DEL LADO DE LA CALLE. La acera del lugar (`paintCentroSidewalks`) se pinta después, sobre

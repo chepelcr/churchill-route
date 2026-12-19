@@ -24,6 +24,7 @@ import { drawFloodlightGlows } from "./c2d/lights.js";
 import { drawFloodedStreets, drawRoadSplashes } from "./c2d/downpour.js";
 import { drawTornado } from "./c2d/tornado.js";
 import { paintClouds } from "./c2d/clouds.js";
+import { paintSkyCover } from "./c2d/skycover.js";
 import { lightLevel, lightning, nightLevel, stormForce, stormLevel, wetLevel } from "../game/daynight.js";
 import { drawBarriers, drawSigns } from "./c2d/streets.js";
 import { drawBridge, drawFerries, drawPiers } from "./c2d/structures.js";
@@ -377,6 +378,10 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   if (state.debug) { drawDebugGrid(view, ZOOM); drawPoiNames(view, ZOOM); }
   phase("entities");
 
+  // LA SOMBRA DE LAS NUBES (`c2d/skycover.js`): la silueta de cada nube corrida por el sol, en el marco del mundo y
+  // ENCIMA de todo lo del mundo —el suelo, los techos, el tráfico, tu vehículo y, en el mundo mixto, la escena 3D de
+  // abajo—, así la nube pasa sobre el puerto entero. Antes de la noche: de noche no hay sol que la tire
+  if (!SCREEN_ONLY && !state.parkWalk) paintSkyCover(ctx, view, t, camera.zoom * dpr);
   // Overlays
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const C = weatherColors();

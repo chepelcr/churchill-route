@@ -1931,6 +1931,15 @@
       }
     }
   },
+  "sceneVolume": {
+    "_": "UNA ESCENA CON ALTURA EN EL MUNDO 3D (`landmarks.js → liftScene`): lo que tiene `heightM` (los pabellones de una escuela, el techo de la gasolinera, la nave de la Catedral) se levanta apilando su MISMO dibujo en láminas, una cada `sliceM` metros (entre `minSlices` y `maxSlices`), oscurecidas hacia abajo hasta `wallDark` con `wallInk`: desde arriba se lee la pared y el techo es el del lienzo. `padK` agranda la lámina para que no se corte lo que sobresale del marco.",
+    "sliceM": 1.2,
+    "minSlices": 3,
+    "maxSlices": 9,
+    "wallDark": 0.45,
+    "wallInk": "28,24,22",
+    "padK": 1.25
+  },
   "scenes": {
     "_note": "Per-scene palettes and parts. The interpreter owns fit counts, clamps, nested frames and deterministic scatter; a caller only resolves derived values that combine parcel axes.",
     "faro": {

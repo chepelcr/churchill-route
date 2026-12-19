@@ -851,15 +851,17 @@ const overQueue = [];
 
 /** Encola cualquier otra cosa que se pinta con los cuerpos (un asta): `{x, y, paint(ppm)}`. */
 export function queueBodyLike(o) {
-  if (sinkAt(o.x, o.y)) { claimHere(() => o.paint(W.PX_PER_M)); return; }   // con el sumidero, lo que pinta entrega lo suyo ya
-  queue.push({ S: o, other: true });
+  // con el sumidero de una recolección, lo que pinta entrega lo suyo ya; en el MUNDO MIXTO va a la cola como en 2D
+  // y se entrega en su turno (`claim`): pintado al instante, lo plano que trae quedaba bajo el lote de sombras
+  if (sink3d()) { o.paint(W.PX_PER_M); return; }
+  queue.push({ S: o, other: true, claim: !!sinkAt(o.x, o.y) });
 }
 
 /** …y lo mismo, pero ENCIMA del carro: un arco de entrada bajo el que el carro pasa (`gate3d.js`).
  *  Encolado con los cuerpos, el carro le pasaba POR ENCIMA al rótulo de la feria y al del muelle. */
 export function queueOverLike(o, top = false) {
-  if (sinkAt(o.x, o.y)) { claimHere(() => o.paint(W.PX_PER_M)); return; }
-  (top ? overTop : overQueue).push({ S: o, other: true });
+  if (sink3d()) { o.paint(W.PX_PER_M); return; }
+  (top ? overTop : overQueue).push({ S: o, other: true, claim: !!sinkAt(o.x, o.y) });
 }
 // …y lo que va encima de TODO lo de encima del carro: las torres de luz de un estadio, paradas sobre su
 // gradería. Las graderías 3D entran a `overQueue` recién durante `flushBodies`, o sea DESPUÉS de lo que
@@ -902,7 +904,7 @@ export function flushBodies() {
   for (const q of queue) if (!q.other) paintShadow(q.S);
   for (const q of queue) {
     if (q.shadowOnly) continue;
-    if (q.other) { q.S.paint(ppm); continue; }
+    if (q.other) { if (q.claim) claimHere(() => q.S.paint(ppm)); else q.S.paint(ppm); continue; }
     if (q.over) { overQueue.push(q); continue; }
     VARS = q.vars;
     paintStructure(q.S, ppm, q.pill);
@@ -973,7 +975,7 @@ export function flushOverBodies() {
   // CON EL CARRO DEBAJO, EL TOLDO SE VUELVE TRANSLÚCIDO: el jugador tiene que verse recogiendo
   const p = state.p, pad = M.overUnderPadPx;
   for (const q of overQueue) {
-    if (q.other) { q.S.paint(ppm); continue; }
+    if (q.other) { if (q.claim) claimHere(() => q.S.paint(ppm)); else q.S.paint(ppm); continue; }
     // EL VELO (`tunnelVeil.js`): primero lo de adentro, después el edificio entero encima, traslúcido
     if (q.veil) {
       if (q.veil.inside) q.veil.inside();
@@ -994,6 +996,6 @@ export function flushOverBodies() {
   }
   VARS = null;
   overQueue.length = 0;
-  for (const q of overTop) q.S.paint(ppm);
+  for (const q of overTop) { if (q.claim) claimHere(() => q.S.paint(ppm)); else q.S.paint(ppm); }
   overTop.length = 0;
 }

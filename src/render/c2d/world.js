@@ -20,7 +20,6 @@ import { drawPunta, drawPuntaSea, drawPuntaStreetside } from "./punta.js";
 import { drawCentro, drawCentroStreetside } from "./centro.js";
 import { drawFeriaDeck } from "./attractions.js";
 import { paintRelief } from "./relief.js";
-import { paintSkyCover } from "./skycover.js";
 import { sink3d } from "../sink3d.js";
 import { drawStreetLabels2D, medianPairs, paintRoads, paintTileMedians, paintTileRails } from "./streets.js";
 import { drawPiers, paintBuilding, paintBuildingsInView } from "./structures.js";
@@ -116,11 +115,7 @@ function drawWorld2D(view, t, deferredCrowns) {
   endFloraBatch(deferredCrowns);
   drawStreetLamps(view);
   if (!texture) drawStreetLabels2D(roads, view);
-  // LA SOMBRA DE LAS NUBES, al final del pase del mundo: una nube tapa el suelo,
-  // los techos y los árboles por igual, y es eso lo que la hace leerse como algo
-  // que está ENTRE el sol y el pueblo. No alcanza al carro ni al HUD a propósito
-  // — el jugador tiene que poder verse siempre.
-  if (!texture) paintSkyCover(ctx, view, t, textureScale());
+  // (la sombra de las nubes ya no va aquí: la pinta el pase de encima, `canvas2d.js`, para que cruce también lo 3D)
   phase("worldFlora");
 }
 

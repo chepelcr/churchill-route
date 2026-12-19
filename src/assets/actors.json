@@ -3992,7 +3992,231 @@
       "note": "El perro y el gato de la calle. El gato lleva orejas y es más oscuro; es toda la diferencia y alcanza.",
       "shadow": "rgba(0,0,0,0.22)",
       "cat": "#4a4046",
-      "dog": "#a5763f"
+      "dog": "#a5763f",
+      "view3d": {
+        "_note": "EL GATO Y EL PERRO EN VÓXELES (`c2d/pets.js`): cajas del aparejo en METROS de verdad, agrandadas `scaleK` [en planta, en altura]. Lo mismo en el lienzo y en 3D. `coats`: los pelajes, uno por animal por su semilla — `base` el cuerpo, `light` la panza y la cara, `dark` las orejas, la cola y las patas; `patch` (opcional) una mancha en el lomo. Las patas se mueven con `strideM` al paso (`stepHz`), la cola se mece (`tailSwayM`).",
+        "scaleK": {"cat": [4.2, 2.4], "dog": [3.2, 2.2]},
+        "_scaleK": "[en planta, en altura]: en planta cada uno llega al tamaño que tenía la calcomanía de antes (~12 px, unos 3,8 m del juego) para leerse desde arriba como siempre; en altura se exagera menos, como la gente del puerto (×1,83 a ×2,4), o un gato quedaría casi de la estatura de quien pasa.",
+        "stepHz": 2.6,
+        "strideM": 0.035,
+        "tailSwayM": 0.05,
+        "eyes": "#1d2420",
+        "nose": "#3a2a2c",
+        "cat": {
+          "body": {
+            "u": 0,
+            "lenM": 0.42,
+            "wM": 0.16,
+            "z": [
+              0.12,
+              0.27
+            ]
+          },
+          "head": {
+            "u": 0.25,
+            "lenM": 0.15,
+            "wM": 0.15,
+            "z": [
+              0.2,
+              0.35
+            ]
+          },
+          "snout": {
+            "u": 0.33,
+            "lenM": 0.04,
+            "wM": 0.07,
+            "z": [
+              0.21,
+              0.26
+            ]
+          },
+          "ears": {
+            "u": 0.24,
+            "vM": 0.045,
+            "sizeM": 0.045,
+            "z": [
+              0.35,
+              0.41
+            ]
+          },
+          "eyesAt": {
+            "u": 0.325,
+            "vM": 0.035,
+            "z": [
+              0.29,
+              0.31
+            ]
+          },
+          "legs": {
+            "uM": 0.14,
+            "vM": 0.05,
+            "sizeM": 0.045,
+            "z": [
+              0,
+              0.12
+            ]
+          },
+          "tail": [
+            {
+              "u": -0.25,
+              "lenM": 0.1,
+              "wM": 0.04,
+              "z": [
+                0.22,
+                0.27
+              ]
+            },
+            {
+              "u": -0.31,
+              "lenM": 0.04,
+              "wM": 0.04,
+              "z": [
+                0.25,
+                0.43
+              ]
+            }
+          ],
+          "coats": [
+            {
+              "base": "#d98b3c",
+              "light": "#f2c38a",
+              "dark": "#a8612a",
+              "patch": "#b86e2e"
+            },
+            {
+              "base": "#2c2a30",
+              "light": "#4a4650",
+              "dark": "#1b1a1f"
+            },
+            {
+              "base": "#7f838c",
+              "light": "#b9bcc2",
+              "dark": "#5c6068"
+            },
+            {
+              "base": "#efeae0",
+              "light": "#ffffff",
+              "dark": "#c9c2b5",
+              "patch": "#3b3438"
+            },
+            {
+              "base": "#efe6d8",
+              "light": "#fffaf2",
+              "dark": "#2f2a2c",
+              "patch": "#d9893c"
+            },
+            {
+              "base": "#8a6b4e",
+              "light": "#c9ad8c",
+              "dark": "#5e4733"
+            }
+          ]
+        },
+        "dog": {
+          "body": {
+            "u": 0,
+            "lenM": 0.6,
+            "wM": 0.24,
+            "z": [
+              0.24,
+              0.48
+            ]
+          },
+          "head": {
+            "u": 0.36,
+            "lenM": 0.2,
+            "wM": 0.2,
+            "z": [
+              0.4,
+              0.62
+            ]
+          },
+          "snout": {
+            "u": 0.49,
+            "lenM": 0.1,
+            "wM": 0.11,
+            "z": [
+              0.42,
+              0.51
+            ]
+          },
+          "ears": {
+            "u": 0.33,
+            "vM": 0.085,
+            "sizeM": 0.06,
+            "z": [
+              0.52,
+              0.64
+            ]
+          },
+          "eyesAt": {
+            "u": 0.465,
+            "vM": 0.05,
+            "z": [
+              0.55,
+              0.58
+            ]
+          },
+          "legs": {
+            "uM": 0.21,
+            "vM": 0.08,
+            "sizeM": 0.07,
+            "z": [
+              0,
+              0.24
+            ]
+          },
+          "tail": [
+            {
+              "u": -0.34,
+              "lenM": 0.06,
+              "wM": 0.05,
+              "z": [
+                0.42,
+                0.48
+              ]
+            },
+            {
+              "u": -0.38,
+              "lenM": 0.05,
+              "wM": 0.05,
+              "z": [
+                0.46,
+                0.62
+              ]
+            }
+          ],
+          "coats": [
+            {
+              "base": "#a5763f",
+              "light": "#d6ad78",
+              "dark": "#6f4c27"
+            },
+            {
+              "base": "#d8c3a0",
+              "light": "#f1e5cf",
+              "dark": "#a48c68"
+            },
+            {
+              "base": "#2f2b2b",
+              "light": "#6a5a4c",
+              "dark": "#1a1717"
+            },
+            {
+              "base": "#f2efe8",
+              "light": "#ffffff",
+              "dark": "#b9b2a5",
+              "patch": "#6b4a2c"
+            },
+            {
+              "base": "#7a5233",
+              "light": "#b88c5e",
+              "dark": "#4c311d",
+              "patch": "#2a201a"
+            }
+          ]
+        }
+      }
     },
     "targetCustomer": {
       "form": "targetCustomer",

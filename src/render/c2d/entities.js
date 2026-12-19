@@ -27,6 +27,7 @@ import ACTORS from "../../assets/actors.json" with { type: "json" };
 import AVATARS3D from "../../assets/avatars.json" with { type: "json" };
 import { hslHex, paintPerson3d, paintRider, scaledDriver, seatPerson } from "./people3d.js";
 import { drawCart3d } from "./furniture3d.js";
+import { drawPet } from "./pets.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { hull3d, hullOutline, paintHullSides } from "./vesselRigs.js";
@@ -537,11 +538,9 @@ function drawVendor(vn, t) {
 }
 
 // Stray dog / cat ambling around the streets
-function drawAnimal(an) {
-  paintActor(ctx, ACTORS, "animal", actorFrame("animal", an, lastT, {
-    variant: an.cat ? "cat" : "dog",
-  }));
-}
+// EL GATO Y EL PERRO SON CUERPOS DE VÓXELES (`c2d/pets.js`): la calcomanía `animalCat`/`animalDog` queda en el registro
+// para las hojas de arte, pero en el mundo se levantan como todo lo demás
+function drawAnimal(an) { drawPet(an, lastT / 1000); }
 
 // The active delivery target: a waiting customer on a concrete pad, waving.
 function drawTargetCustomer(t) {

@@ -1,6 +1,7 @@
 import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, SRGBColorSpace } from "three";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
+import { paintAt } from "../c2d/shapes.js";
 
 const style = MATERIALS.centro.capText;
 const fontPx = 96;
@@ -59,4 +60,52 @@ export function roofTextMesh(tier, base, vars) {
   const mesh = new Mesh(geo, new MeshBasicMaterial({ map, alphaTest: 0.16, side: DoubleSide }));
   mesh.name = C.lines.join(" ");
   return mesh;
+}
+
+// EL ESTAMPADO DEL TOLDO (`decal.roof`): lo que vende un quiosco, pintado en la cara del techo que da a la calle,
+// igual que en el lienzo (`c2d/bodies.js`, «EL ESTAMPADO DEL TOLDO»): el mismo dibujo (`VARS._decal`), centrado en
+// la caída, del ancho que cabe (`materials.json → centro.decalRoof`) y con su proporción. Es un cuadro con textura
+// apenas encima del techo, una vez por cuerpo.
+const DECAL_PX = 8;     // píxeles de textura por unidad del marco del dibujo
+export function roofDecalMeshes(tier, base, vars) {
+  const D = vars?._decal, R = tier.roof;
+  if (!D || !tier.decal?.roof || !R?.ridge || !tier.pts) return [];
+  const F = MATERIALS.centro.decalRoof, ppm = W.PX_PER_M, pts = tier.pts, n = pts.length / 2;
+  const [bx0, by0, bw, bh] = D.box;
+  const canvas = document.createElement("canvas"), g = canvas.getContext("2d");
+  canvas.width = Math.ceil(bw * DECAL_PX); canvas.height = Math.ceil(bh * DECAL_PX);
+  g.scale(DECAL_PX, DECAL_PX); g.translate(-bx0, -by0);
+  g.fillStyle = D.bg; g.fillRect(bx0, by0, bw, bh);
+  paintAt(D.parts, 0, 0, { g });
+  g.strokeStyle = F.frame; g.lineWidth = F.frameW; g.strokeRect(bx0, by0, bw, bh);
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
+  const material = new MeshBasicMaterial({ map, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+  const [ax, ay, bx, by] = R.ridge, out = [];
+  // un punto (px, px, metros) → three
+  const P = (x, y, z) => [x / ppm, base + z, y / ppm];
+  for (const e of tier.decal.edges) {
+    const px = pts[2 * e], py = pts[2 * e + 1], qx = pts[(2 * e + 2) % (2 * n)], qy = pts[(2 * e + 3) % (2 * n)];
+    const near = (x, y) => (Math.hypot(x - ax, y - ay) < Math.hypot(x - bx, y - by) ? [ax, ay] : [bx, by]);
+    const ra = near(px, py), rb = near(qx, qy);
+    if (ra[0] === rb[0] && ra[1] === rb[1]) continue;           // un hastial no lleva estampado
+    const mx = (px + qx) / 2, my = (py + qy) / 2, rmx = (ra[0] + rb[0]) / 2, rmy = (ra[1] + rb[1]) / 2;
+    const zE = tier.z1, zR = tier.z1 + (R.rise || 0);
+    const L = Math.hypot(qx - px, qy - py) / ppm, ux = (qx - px) / ppm / L, uy = (qy - py) / ppm / L;
+    const hx = (mx - rmx) / ppm, hy = (my - rmy) / ppm, hz = zE - zR, H = Math.hypot(hx, hy, hz) || 1;
+    const sw = Math.min(L * F.widthK, H * F.heightK * bw / bh), sh = sw * bh / bw;
+    const cx = (rmx / ppm + hx * 0.5), cy = (rmy / ppm + hy * 0.5), cz = zR + hz * 0.5 + 0.04;
+    const dx = hx / H, dy = hy / H, dz = hz / H;
+    const at = (a, b) => P((cx + ux * a + dx * b) * ppm, (cy + uy * a + dy * b) * ppm, cz + dz * b);
+    const pos = [...at(-sw / 2, -sh / 2), ...at(sw / 2, -sh / 2), ...at(sw / 2, sh / 2), ...at(-sw / 2, sh / 2)];
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
+    geo.setIndex([0, 2, 1, 0, 3, 2]);
+    const mesh = new Mesh(geo, material);
+    mesh.name = "estampado del toldo";
+    out.push(mesh);
+  }
+  return out;
 }

@@ -338,7 +338,15 @@ function addTiers(mesh, body, municipal) {
         const ra = nearest(a), rb = nearest(b);
         const tone = ra === rb && roof.kind === "gable" ? inkOf(tier.wall) : inkOf(i % 2 ? roof.ink : roof.ink2 || roof.ink);
         if (ra === rb) mesh.triangle(a, ra, b, tone);
-        else mesh.quad(a, ra, rb, b, tone);
+        else if (roof.stripes) {
+          // EL TOLDO A RAYAS, como en el lienzo (`c2d/bodies.js`): bandas del alero a la cumbrera, una en `ink` y la
+          // siguiente en `ink2`, en las dos caras. Alternando las tintas por cara, una cara salía entera blanca
+          const n = roof.stripes, lerp = (p, q, f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f];
+          for (let k = 0; k < n; k++) {
+            const f0 = k / n, f1 = (k + 1) / n;
+            mesh.quad(lerp(a, b, f0), lerp(ra, rb, f0), lerp(ra, rb, f1), lerp(a, b, f1), inkOf(k % 2 ? roof.ink2 || roof.ink : roof.ink));
+          }
+        } else mesh.quad(a, ra, rb, b, tone);
       }
     } else if (roof?.kind === "dome") {
       // LA CÚPULA ES REDONDA: anillos que se cierran hacia la clave, no un cono

@@ -339,7 +339,7 @@ export const SHAPE_NAMES = Object.freeze([
  * ancestors, because the traversal has to reach a nested part through the
  * groups that establish its frame.
  */
-function shadowPasses(parts, baseH, baseCast) {
+function shadowPasses(parts, baseH, baseCast, roots = null) {
   const out = new Map();
   const walk = (list, inhH, inhCast, ancestors) => {
     for (const part of list) {
@@ -350,6 +350,7 @@ function shadowPasses(parts, baseH, baseCast) {
         if (!out.has(h)) out.set(h, new Set());
         const allow = out.get(h);
         allow.add(part);
+        if (roots) roots.add(part);
         for (const a of ancestors) allow.add(a);
       } else if (Array.isArray(part.parts)) {
         walk(part.parts, h, casts, [...ancestors, part]);
@@ -360,9 +361,37 @@ function shadowPasses(parts, baseH, baseCast) {
   return out;
 }
 
+/**
+ * LO QUE SE LEVANTA, POR ALTURA, PARA `frame.volume`: cada parte que tiene altura se lleva ENTERA (su subárbol) y
+ * también el DETALLE que se pinta después de ella en la misma lista —la franja de la tienda, las ventanas, la
+ * cruz—, que no tira sombra propia porque va encima de lo que la sostiene. Lo que va antes de la primera parte con
+ * altura (el patio, la cancha) es suelo. `inside`: lo que la pasada levantada puede pintar (con los ancestros,
+ * para llegar a lo anidado); `own`: lo que la pasada del suelo deja de pintar.
+ */
+function volumeGroups(parts, baseH, baseCast) {
+  const out = new Map();
+  const group = (h) => { if (!out.has(h)) out.set(h, { inside: new Set(), own: new Set() }); return out.get(h); };
+  const subtree = (part, set) => { set.add(part); for (const c of part.parts || []) if (c && typeof c === "object") subtree(c, set); };
+  const walk = (list, inhH, inhCast, ancestors) => {
+    let last = null;
+    for (const part of list) {
+      if (!part || typeof part !== "object") continue;
+      const h = part.heightM ?? inhH, casts = part.castsShadow ?? inhCast;
+      const G = casts && h > 0 ? group(h) : last;
+      if (G) {
+        subtree(part, G.inside); G.own.add(part);
+        for (const a of ancestors) G.inside.add(a);
+        if (casts && h > 0) last = G;
+      } else if (Array.isArray(part.parts)) walk(part.parts, h, casts, [...ancestors, part]);
+    }
+  };
+  walk(parts, baseH, baseCast, []);
+  return out;
+}
+
 export function paintParts(g, parts, frame) {
   const {
-    X: rawX, Y: rawY, S: rawS, color = (c) => c, skip = () => false, vars = {}, prop,
+    X: rawX, Y: rawY, S: rawS, color = (c) => c, skip: skip0 = () => false, vars = {}, prop,
     family, sprite,
   } = frame;
   // LA SOMBRA ES UNA PRIMERA PASADA SOBRE LAS MISMAS PARTES, no una silueta
@@ -385,6 +414,7 @@ export function paintParts(g, parts, frame) {
   // con razón: la sombra del mundo vive en `effects.json -> sunShadow.color`,
   // y una segunda copia aquí se despegaría de ella sin que nadie lo notara.
   // Sin las DOS cosas no hay pasada.
+  let skip = skip0;
   if (frame.shadow && frame.shadowInk && !frame._shadowPass) {
     const passes = shadowPasses(parts, frame.heightM, frame.castsShadow);
     for (const [h, allow] of passes) {
@@ -403,6 +433,21 @@ export function paintParts(g, parts, frame) {
       g.globalAlpha = prevAlpha;
     }
   }
+  // LO QUE SE LEVANTA, A QUIEN LO LEVANTE (`frame.volume(h, paintRaised)`): el mundo 3D pide las partes con altura
+  // aparte —las mismas que tiran sombra, a su altura— y las arma él (`landmarks.js → paintParcelScene`). Si las
+  // acepta (devuelve true), esta pasada ya no las pinta en el suelo: sólo queda lo plano. Sin `frame.volume`, nada
+  // cambia. Como la sombra, entra por el frame: este archivo no sabe qué es una escena 3D
+  let raised = null;
+  if (frame.volume && !frame._shadowPass && !frame._volumePass) {
+    for (const [h, { inside, own }] of volumeGroups(parts, frame.heightM, frame.castsShadow)) {
+      const took = frame.volume(h, (gg) => paintParts(gg, parts, {
+        ...frame, _volumePass: true, volume: null, shadow: null,
+        skip: (part) => !inside.has(part) || skip0(part),
+      }));
+      if (took) for (const part of own) (raised ??= new Set()).add(part);
+    }
+  }
+  if (raised) skip = (part) => raised.has(part) || skip0(part);
   const resolveSprite = sprite || ((id) => ({
     record: spriteRecord(id), image: spriteImage(id),
   }));
@@ -591,7 +636,7 @@ export function paintParts(g, parts, frame) {
       // order and frame, so it is not a second drawing of anything.
       case "prop": {
         const sub = prop && prop(part.ref);
-        if (sub) paintParts(g, sub, frame);
+        if (sub) paintParts(g, sub, raised ? { ...frame, skip } : frame);
         break;
       }
 

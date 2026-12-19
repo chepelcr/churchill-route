@@ -15,7 +15,8 @@
     "motoShare": 0.2,
     "_motoShareNote": "LAS MOTOS: qué parte del tráfico que no es bus ni camión sale en moto, con quien la maneja a la vista (`actors.json → traffic.kinds.moto`).",
     "vendors": 10,
-    "animals": 8,
+    "animals": 18,
+    "_animalsNote": "LOS ANIMALES DE LA CALLE: cuántos viven cerca de la cámara (gatos y perros, `c2d/pets.js`). Dónde y cuáles los decide `pets`.",
     "gulls": 16,
     "gullFlocks": 2,
     "_gullFlocksNote": "LAS ORDAS DE GAVIOTAS, y esto es un PISO, no un privilegio de una etapa. Se escribió como `state.stage?.hazards?.gullFlocks || 0`, o sea que en Recorrer —que no tiene etapa— no salía ninguna: el jugador veía gaviotas pintadas (las sueltas del golfo, que nunca chocaron) y ninguna se comportaba como estorbo. El mundo abierto es donde más se anda, así que las ordas viven ahí también; una etapa sigue mandando sobre esto con `hazards.gullFlocks`, y El Cocal pide más porque ése es su carácter. Poner 0 en una etapa la deja sin ordas, que es lo que hace que siga siendo una decisión.",
@@ -206,6 +207,15 @@
       "runMS": 3.0,
       "stepM": 0.03
     }
+  },
+  "pets": {
+    "_note": "LOS GATOS DEL PASEO (pedido el 2026-12-19: «que haya abundancia de gatos a lo largo del paseo»). Al aparecer, un animal prueba primero —con `paseoShare` de probabilidad— el malecón y el paseo (`paseoSurfaces`, por NOMBRE de superficie); ahí es gato `paseoCatShare` de las veces, se queda en esas superficies y se echa más rato (`paseoPauseS`). Si no cae ahí, es de la acera y la calle como siempre, gato `streetCatShare` de las veces.",
+    "paseoShare": 0.65,
+    "paseoSurfaces": ["MALECON", "PASEO", "BOULEVARD"],
+    "paseoCatShare": 0.9,
+    "paseoPauseS": [2, 9],
+    "streetSurfaces": ["ACERA", "ROAD", "BEACH"],
+    "streetCatShare": 0.4
   },
   "trafficQueue": {
     "_note": "LAS PRESAS: un carro no se le monta encima al de adelante (`physics.js → yieldFor`). Mira lo que recorre en `reactS` más `gapM` desde su trompa; si ahí hay otro vehículo que va más o menos para el mismo lado (menos de `headingDeg` de diferencia) y en su carril (sus anchos más `sideM`), frena hasta quedar a `gapM` de su cola, y arranca cuando el otro avanza — así se forma la fila detrás de un bus en su parada o de tu vehículo parado. Para que dos que se miran en un cruce no se esperen para siempre, quien lleva `giveUpS` parado por otro carro se lo salta `graceS`. Al aparecer, un carro no nace a menos de `spawnClearM` de otro.",

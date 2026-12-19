@@ -2160,6 +2160,14 @@
     "_shadow": "la misma tinta que la sombra de un edificio (`structure.building.shadow`): se multiplica por el alfa del sol",
     "shadowMinM": 0.4,
     "lowM": 1.0,
+    "shrub": {
+      "_": "LOS ARBUSTOS ENTRE LAS ASTAS DEL PARQUE MORA Y CAÑAS, en cubos (`c2d/centro.js → shrubBody`): `heightK` es su alto en radios; cada piso es [ancho en radios, desde, hasta (fracciones del alto), tinta]; `flowers`, [u, v, lado] en radios. Por el aparejo, iguales en el lienzo y en 3D.",
+      "heightK": 1.1,
+      "tiers": [[1.0, 0.0, 0.55, "shrubDark"], [0.86, 0.35, 0.85, "shrub"], [0.6, 0.7, 1.0, "shrub"]],
+      "flowers": [[-0.3, -0.25, 0.32], [0.35, 0.1, 0.28], [0.05, 0.35, 0.26]],
+      "shade": {"side": "#24452a", "litK": 0.25, "darkK": 0.45, "bottomK": 0.6, "shadow": "#000000"},
+      "shadowAlpha": 0.45
+    },
     "decalRoof": { "widthK": 0.62, "heightK": 0.78, "frame": "rgba(40,30,30,0.45)", "frameW": 0.8, "_": "el estampado en la cara del toldo: qué fracción del alero y de la caída ocupa como máximo (conserva su proporción) y su marco" },
     "overUnderAlpha": 0.45,
     "overUnderPadPx": 4,

@@ -18,11 +18,12 @@ import {
   SRGBColorSpace, PointLight, Sprite, SpriteMaterial, AdditiveBlending,
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
+import { state as gameState } from "../../game/state.js";
 import { tunnelBounds } from "../../game/municipalTunnel.js";
 import { Faces, uploadDynamic } from "./geometry.js";
 import { createHolidayRide } from "./holidayRide.js";
 import { meshRig, nullRig } from "./rigMesh.js";
-import { roofTextMesh } from "./roofText.js";
+import { roofDecalMeshes, roofTextMesh } from "./roofText.js";
 import { addBody } from "./bodies.js";
 import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
 import { createAvatarLayer } from "./avatars.js";
@@ -224,9 +225,25 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     tex.anisotropy = 4;
     return tex;
   };
-  function decal(owner, { x, y, ang = 0, wPx, hPx, zM = 0.03, paint, sig = null, lit = false, glow = false, opacity = 1, player = false }) {
+  // LOS RÓTULOS DEL APAREJO (`R.text`: el nombre del DJ sobre su dosel): una calcomanía con las letras, a la altura de su
+  // cara, enderezada como en el lienzo —si queda de cabeza en la pantalla se lee al revés—
+  const measure = document.createElement("canvas").getContext("2d");
+  function rigText({ x, y, zM, ang, str, hM, maxM, ink, font }) {
+    const camRot = gameState.cam?.rot || 0;
+    if (Math.cos(ang + camRot) < 0) ang += Math.PI;
+    const px = hM * ppm;
+    measure.font = `${font.weight} ${px}px ${font.family}`;
+    const k = Math.min(1, (maxM * ppm) / (measure.measureText(str).width || 1)), w = measure.measureText(str).width * k + px * 0.2;
+    decal(`txt:${Math.round(x)}:${Math.round(y)}:${str}`, { x, y, ang, wPx: w, hPx: px * 1.25, zM: zM + 0.12, onTop: true, sig: `txt:${str}:${ink}:${hM}:${k.toFixed(3)}`,
+      paint: (g) => {
+        g.font = `${font.weight} ${px * k}px ${font.family}`;
+        g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(str, 0, 0);
+      } });
+  }
+  function decal(owner, { x, y, ang = 0, wPx, hPx, zM = 0.03, paint, sig = null, lit = false, glow = false, opacity = 1, player = false, onTop = false }) {
     let it = decals.get(owner);
-    const kind = `${lit ? "l" : "b"}${glow ? "g" : ""}`;
+    const kind = `${lit ? "l" : "b"}${glow ? "g" : ""}${onTop ? "t" : ""}`;
     if (it && it.kind !== kind) { disposeDecal(it); decals.delete(owner); it = null; }
     if (!it) {
       const geo = new BufferGeometry();
@@ -236,7 +253,9 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       const Mat = lit ? MeshLambertMaterial : MeshBasicMaterial;
       const mesh = new Mesh(geo, new Mat({ transparent: true, depthWrite: false, side: DoubleSide, alphaTest: 0.01 }));
       mesh.frustumCulled = false;
-      mesh.renderOrder = glow ? 2 : 3;
+      mesh.renderOrder = onTop ? 6 : glow ? 2 : 3;
+      // un RÓTULO va encima de lo suyo como en el lienzo, que lo pinta al final de su pieza (`R.text`)
+      if (onTop) mesh.material.depthTest = false;
       mesh.name = "calcomanía";
       it = { mesh, kind, sig: undefined, own: null };
       decals.set(owner, it);
@@ -339,7 +358,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         else commit(key, faces);
       };
       pending.push(flush);
-      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses });
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText });
     },
     body(S, vars, veil) {
       if (!S || !S.tiers) return;
@@ -356,6 +375,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         const depth = veil ? addVeilDepth(mesh) : null;
         for (const T of S.tiers) {
           if (T.capText && !T.shadowOnly) mesh.add(roofTextMesh(T, W.groundZAt(S.x, S.y), vars));
+          if (T.decal?.roof && !T.shadowOnly) for (const d of roofDecalMeshes(T, W.groundZAt(S.x, S.y), vars)) mesh.add(d);
         }
         group.add(mesh);
         it = { kind: want, vars, mesh, depth, seen: frame };

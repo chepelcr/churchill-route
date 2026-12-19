@@ -110,7 +110,7 @@ export function vehicleMedium(key) {
  *  into `VEHICLES` with no art at all, and before this file they reached the
  *  `else` at the end of each branch of the paint chain. That `else` is now
  *  `defaults[kind]`, which is the same answer written down. */
-export function vehicleParts(key) {
+export function vehicleParts(key, finish = null) {
   const rec = REGISTRY.vehicles[key];
   const kind = rec?.kind || VEHICLES[key]?.kind || "car";
   const list = rec?.parts
@@ -119,6 +119,11 @@ export function vehicleParts(key) {
   for (const part of list) {
     if (part.ref) out.push(...(REGISTRY.templates[part.ref] || []));
     else out.push(part);
+  }
+  if (finish && rec?.medium === VEHICLE_MEDIUM.WATER) {
+    for (const side of [-1, 1]) out.push({
+      shape: "rect", fill: finish.accent, x: [-0.64, 0], y: [side * 0.6, -0.4], w: [0.92, 0], h: [0, 0.8],
+    });
   }
   return out;
 }
@@ -168,9 +173,16 @@ function warnOnce(msg) {
   console.warn(`[vehicles] ${msg}`);
 }
 
-/** The colour a part asks for: `$color`/`$roof` resolve against this vehicle's
- *  own palette (which is what makes a bought paint swatch repaint the body and
- *  leave the boot-top red), anything else is the literal it already is. */
+/** La misma pintura para el visor y la partida, sin alterar el modelo de fábrica. */
+export function paintedVehicle(key, paint) {
+  const veh = VEHICLES[key];
+  if (!paint) return veh;
+  return paint.pattern
+    ? { ...veh, color: paint.hex, roof: paint.trim, finish: paint }
+    : { ...veh, color: paint.hex };
+}
+
+/** Las piezas con tinta propia (faros, llantas) conservan su color. */
 export function partColor(spec, veh) {
   if (spec === "$color") return veh.color;
   if (spec === "$roof") return veh.roof;

@@ -5,7 +5,7 @@ import { px } from "../domain/units.js";
 import UNITS from "../assets/world-units.json" with { type: "json" };
 import { EXPLORE_REALM, STAGE_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state } from "./state.js";
-import { VEHICLES, vehicleMedium } from "./vehicles.js";
+import { VEHICLES, vehicleMedium, paintedVehicle } from "./vehicles.js";
 import { spawnTraffic, spawnPedestrians, spawnGulls, spawnBoats } from "./spawns.js";
 import { esteroMuelles, ferries, muelleAt, resetFerries, routePoint } from "./ferries.js";
 import { startCrossing, crossingCondition, resetCrossing } from "./crossing.js";
@@ -36,8 +36,7 @@ function freeVehicleFor(medium) {
 function resolveVehicle(key, medium = VEHICLE_MEDIUM.LAND) {
   const owned = economy.ownsVehicle(key) && vehicleMedium(key) === medium;
   const k = owned ? key : freeVehicleFor(medium);
-  const col = economy.equippedColor(k);
-  const painted = col ? { ...VEHICLES[k], color: col.hex } : VEHICLES[k];
+  const painted = paintedVehicle(k, economy.equippedColor(k));
   return { key: k, veh: applyOwnedShopEffects(k, painted, state.progress) };
 }
 //: the medium a run demands. A crossing stage is sailed; everything else driven.

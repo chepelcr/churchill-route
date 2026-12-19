@@ -572,7 +572,7 @@ export function detailBody(key, base, realM = null) {
 
 // Las lanchas del lienzo tienen la planta dibujada. En el expositor el casco
 // se estrecha hacia la proa y cada modelo conserva su cubierta y motor.
-export function displayBody(key, veh) {
+function showroomBody(key, veh) {
   if (veh.body3d) return detailBody(key, veh.body3d, veh.realM);
   if (veh.medium !== VEHICLE_MEDIUM.WATER) {
     return detailBody("car", ACTORS.actors.traffic.kinds.car.body3d)
@@ -597,4 +597,90 @@ export function displayBody(key, veh) {
       box(-0.3, 0, 0.54, 0.94, 1.88, 2.02, trim),
     ] : []),
   ];
+}
+
+// Acabados del taller. Cada panel sigue la superficie del modelo en el
+// lienzo y en 3D. Las franjas se arman una sola vez por vehículo pintado.
+const finishes = [new WeakMap(), new WeakMap()];
+export function displayBody(key, veh, detailed = true) {
+  if (!veh.finish) return detailed ? showroomBody(key, veh) : veh.body3d;
+  const models = finishes[Number(detailed)];
+  if (models.has(veh)) return models.get(veh);
+  const { pattern, trim, accent } = veh.finish;
+  const base = detailed ? showroomBody(key, veh) : veh.body3d;
+  const parts = base.map(p => p.wheel ? { ...p, hub: pattern === "oro" ? trim : accent } : p);
+
+  // Coordenadas locales del panel, de -1 a 1, para poder llevar un mismo
+  // motivo del capó de un jeep a la cubierta de una lancha.
+  const panel = (u, length, width, z, steer = false) => {
+    const band = (x, y, l, w, color) => parts.push(box(u + x * length, y * width,
+      l * length, w * width, z + 0.001, z + 0.01, color, steer));
+    if (pattern === "meta") {
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++)
+        band((i - 2.5) / 3, (j - 0.5) * 0.26, 1 / 6, 0.13, (i + j) % 2 ? trim : accent);
+    } else if (pattern === "marea") {
+      for (let i = 0; i < 8; i++) {
+        const y = Math.sin(i * Math.PI / 4) * 0.32;
+        band((i - 3.5) / 4, y, 0.125, 0.19, trim);
+        band((i - 3.5) / 4, y + 0.30, 0.125, 0.05, accent);
+      }
+    } else if (pattern === "ocaso") {
+      band(0, -0.32, 1, 0.32, trim);
+      band(0, 0.13, 1, 0.08, accent);
+      band(0, 0.37, 1, 0.035, accent);
+    } else {
+      for (const s of [-1, 1]) {
+        band(0, s * 0.21, 1, 0.13, trim);
+        band(0, s * 0.46, 1, 0.028, accent);
+      }
+    }
+  };
+  switch (key) {
+    case "bici":
+      // El cuadro no tiene capó. La horquilla y el tubo superior llevan
+      // el segundo tono, con la cinta del manubrio a juego con la parrilla.
+      parts.push(tube([0.35, 0, 0.84], [0.6, 0, 0.34], 0.055, trim, true),
+        tube([-0.17, 0, 0.8], [0.36, 0, 0.95], 0.055, trim),
+        box(0.38, 0, 0.04, 1, 1.01, 1.045, accent, true),
+        box(-0.66, 0, 0.16, 0.32, 0.8, 0.82, accent));
+      break;
+    case "scooter":
+      panel(0.72, 0.13, 0.25, detailed ? 0.62 : 0.6, true);
+      parts.push(box(-0.55, 0, 0.37, 0.48, 0.425, 0.46, trim),
+        box(-0.55, 0, 0.37, 0.48, 0.46, 0.48, accent));
+      break;
+    case "pickup":
+      panel(detailed ? 0.64 : 0.8, detailed ? 0.29 : 0.17, 0.84, detailed ? 1.04 : 1);
+      panel(detailed ? 0.02 : 0.22, 0.16, 0.82, detailed ? 1.83 : 1.77);
+      break;
+    case "jeep": panel(0.68, 0.26, 0.79, detailed ? 1.15 : 1.12); break;
+    case "cart": panel(-0.36, 0.6, 0.87, detailed ? 2.10 : 2.05); break;
+    case "tuktuk": panel(-0.35, 0.59, 0.61, detailed ? 2.625 : 2.65); break;
+    case "turbo":
+      panel(detailed ? 0.47 : 0.81, 0.28, detailed ? 0.23 : 0.48, detailed ? 0.587 : 0.55);
+      panel(detailed ? -0.9 : -0.94, 0.08, 0.91, detailed ? 1.072 : 0.95);
+      break;
+    default:
+      if (veh.medium === VEHICLE_MEDIUM.WATER) {
+        if (key === "lanchataxi") panel(-0.3, 0.52, 0.9, 2.02);
+        else panel(0.46, 0.18, 0.56, 0.77);
+      }
+  }
+  // Filetes en ambos costados de los modelos con puertas o cajón.
+  if (detailed) {
+    const line = (center, len, edge, z) => parts.push(...sides(s => [
+      box(center, s * edge, len, 0.006, z, z + 0.085, trim),
+      box(center, s * edge, len, 0.006, z + 0.085, z + 0.115, accent),
+    ]));
+    if (key === "pickup") {
+      line(-0.58, 0.41, 0.96, 0.87);
+      line(0.09, 0.24, 0.91, 0.87);
+      line(0.66, 0.31, 0.9, 0.87);
+    }
+    if (key === "jeep") line(-0.21, 0.64, 0.92, 0.78);
+    if (key === "cart") line(-0.35, 0.64, 0.92, 0.88);
+    if (key === "tuktuk") line(-0.38, 0.58, 0.95, 0.61);
+  }
+  models.set(veh, parts);
+  return parts;
 }

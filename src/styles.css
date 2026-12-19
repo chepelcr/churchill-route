@@ -901,16 +901,58 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .shop-lv { display: inline-flex; align-items: center; gap: 4px; font: 10px var(--font-ui); opacity: 0.8; }
 .lv-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(var(--fg-rgb),0.15); display: inline-block; }
 .lv-dot.on { background: var(--amber); }
-.shop-colors { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.swatches { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.store-body > .shop-colors {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: center; gap: 12px; max-width: 940px;
+}
+.shop-colors .shop-tabs { grid-column: 1/-1; }
+.shop-colors > .veh-preview, .shop-colors > .paint-palette {
+  border-radius: var(--lrc-panel-radius); background: var(--lrc-cream); padding: 12px;
+}
+.paint-palette { width: min(100%, 520px); margin: auto; padding: 4px 6px 12px; container-type: inline-size; }
+.paint-label { font: 13px var(--font-display); color: var(--lrc-lagoon-ink); margin: 5px 0 8px; text-align: left; }
+.swatches { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 13px 5px; padding-bottom: 12px; }
+.paint-check {
+  display: inline-grid; place-items: center; width: 21px; height: 21px; border-radius: 50%;
+  background: var(--lrc-lagoon-ink); color: var(--paper-pure); font: bold 15px var(--font-ui);
+}
+.paint-designs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.paint-design {
+  cursor: pointer; border-radius: 10px; background: var(--lrc-lagoon-wash); border: 2px solid transparent;
+  display: flex; align-items: center; padding: 5px; gap: 6px; color: var(--lrc-lagoon-ink); text-align: left;
+  font: 700 12px var(--font-ui); line-height: 1.1;
+}
+.paint-sample { width: 32px; height: 32px; flex: none; border-radius: 7px; }
+.paint-design .swatch-price { position: static; transform: none; margin-left: auto; color: var(--paper-pure); font-size: 11px; padding: 3px 5px; }
+.paint-design .paint-check { flex: none; margin-left: auto; }
+.paint-design.equipped { border-color: var(--amber); }
+@container (max-width: 293px) {
+  .swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .paint-designs { grid-template-columns: 1fr; }
+}
+@media (max-width: 660px) {
+  .store-body > .shop-colors { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 480px) {
+  .paint-label { margin: 3px 0 6px; font-size: 11px; }
+  .paint-design { padding: 3px; font-size: 11px; }
+  .paint-sample { width: 25px; height: 28px; }
+  .overlay .confirm-panel:has(.veh-preview) h2 { font-size: 17px; margin-bottom: 6px; }
+  .overlay .confirm-panel:has(.veh-preview) .btn-row { margin-top: 6px; }
+}
+.confirm-panel:has(.veh-preview) { padding: 14px; }
+.confirm-panel .vehicle-stage canvas { height: clamp(90px, 30dvh, 220px); }
+.confirm-panel .veh-preview { margin-bottom: 10px; }
 .swatch {
-  position: relative; width: 46px; height: 46px; border-radius: 12px;
+  position: relative; width: 100%; max-width: 52px; aspect-ratio: 1; border-radius: 10px; padding: 0;
   border: 2px solid rgba(var(--fg-rgb),0.3); cursor: pointer;
   color: var(--paper-pure); font-size: 16px;
 }
-.swatch.stock { background: repeating-linear-gradient(45deg, var(--grey-dark) 0 6px, var(--grey) 6px 12px); }
+
+.swatch:not(.equipped) { border-color: var(--grey); }
+.swatch:not(.equipped):hover { border-color: var(--grey-dark); }
 .swatch.equipped { border-color: var(--amber); box-shadow: 0 0 10px rgba(var(--amber-rgb),0.5); }
-.swatch.locked { opacity: 0.75; }
+
 .swatch-price {
   position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
   background: rgba(var(--panel-rgb),0.9); border-radius: 6px; padding: 1px 5px;
@@ -1753,7 +1795,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .garage-boost > div { grid-column: 1/-1; }
 .garage-boost small { display: block; }
 .garage-boost .btn, .workshop .railway-buy { font-size: 12px; padding: 9px; }
-.workshop .swatches { padding: 14px; }
+
 .workshop .railway-garage-head { text-align: left; }
 .workshop .railway-coins { color: var(--lrc-lagoon-ink); background: var(--lrc-gold); }
 @media (max-height: 500px) {

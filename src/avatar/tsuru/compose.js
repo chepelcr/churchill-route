@@ -34,7 +34,7 @@ const SOLE = "#d6d1c6";
 const TIRE = "#26292d";
 const GOLD = "#e2b33c";
 const GEM = "#2a9d8f";
-const grid = () => Array.from({ length: H }, () => Array.from({ length: W }, () => null));
+const grid = (height = H) => Array.from({ length: height }, () => Array.from({ length: W }, () => null));
 // ——— CHURCHILL: el canal de partes ———
 // Qué PARTE DEL CUERPO pintó cada celda, escrito AL DIBUJAR, y la capa propia de cada
 // parte (cómo se ve sola, con lo que una parte posterior le tapa). El tallado en vóxeles
@@ -50,7 +50,7 @@ const as = (part) => {
 const mark = (r, c, hex) => {
     const part = typeof REC.part === "function" ? REC.part(r, c) : REC.part;
     REC.tags[r][c] = part;
-    (REC.layers[part] || (REC.layers[part] = grid()))[r][c] = hex;
+    (REC.layers[part] || (REC.layers[part] = grid(REC.g.length)))[r][c] = hex;
 };
 /**
  * Un miembro reparte sus celdas entre sus tramos: el que tenga la caja que las contiene
@@ -831,12 +831,56 @@ const drawBag = ({ g, geo, p, view }) => {
         }
     }
 };
+// CHURCHILL: el gorro navideño necesita espacio por encima de la cabeza.
+// La copa y la punta que cae sobre la oreja se tallan por separado para que
+// el perfil estrecho de la punta no se extruya a todo el fondo de la cabeza.
+const SANTA_ROWS = 9; // ocho de copa sobre el afro y una para el paso
+const drawSanta = ({ g, p, view }, hat) => {
+    const afro = p.hair.style === "afro", side = view === "side";
+    const hex = pieceColor("accessory", hat), light = tone(hex, 0.22), dark = tone(hex, -0.28);
+    const cream = "#fff9ed", shade = "#ded8df";
+    const brim = SANTA_ROWS + (afro ? 3 : 5);
+    const stripe = (r, end, lo, hi, ink) => {
+        if (view === "back") [lo, hi] = [W - 1 - hi, W - 1 - lo];
+        fill(g, brim + r, brim + end, lo, hi, ink);
+    };
+    // El afro conserva el volumen a los lados. El borde abraza la parte alta
+    // del pelo y deja los rizos a la vista debajo de la banda.
+    const wide = afro ? (side ? 2 : 3) : 0;
+    const left = 9 - wide, right = 26 + wide;
+    as("acc.santa");
+    for (let row = 0; row < 11; row++) {
+        const radius = 2 + Math.round((6 + wide) * row / 10);
+        const mid = 18 + (side ? 0 : Math.round(4 * (1 - row / 10) ** 2));
+        const lo = mid - radius, hi = mid + radius - 1, r = row - 11;
+        stripe(r, r, lo, hi, row === 10 ? dark : hex);
+        if (row >= 2 && row <= 8) stripe(r, r, lo + 1, lo + 2, light);
+        if (row >= 4) stripe(r, r, hi - 1, hi, dark);
+    }
+    stripe(0, 2, left, right, cream);
+    stripe(1, 2, left - 1, right + 1, cream);
+    stripe(3, 3, left, right, shade);
+    as("acc.santaTail");
+    const tip = side ? 18 : right + 3;
+    for (let i = 0; i < 11; i++) {
+        const c = side ? tip : Math.round(23 + (tip - 23) * Math.sin(i / 10 * Math.PI / 2));
+        const w = i < 7 ? 2 : 1;
+        stripe(i - 10, i - 10, c - w, c + w, hex);
+        stripe(i - 10, i - 10, c - w, c - w, dark);
+    }
+    as("acc.pompom");
+    stripe(0, 5, tip - 1, tip + 1, shade);
+    stripe(1, 4, tip - 2, tip + 2, cream);
+    stripe(0, 1, tip - 1, tip + 1, cream);
+};
+
 // ——— Accessories ———
 const drawAccessories = ({ g, p, view }) => {
     for (const a of p.accessories) {
+        if (a.id === "santa") continue; // CHURCHILL: se agrega con su margen al final
         const hex = pieceColor("accessory", a);
         const dark = tone(hex, -0.3);
-        if (view === "back" && a.id !== "santa" && a.id !== "bandHat" && a.id !== "hat" && a.id !== "cap" && a.id !== "headband" && a.id !== "scarf")
+        if (view === "back" && a.id !== "bandHat" && a.id !== "hat" && a.id !== "cap" && a.id !== "headband" && a.id !== "scarf")
             continue;
         as(`acc.${a.id}`);
         switch (a.id) {
@@ -917,34 +961,6 @@ const drawAccessories = ({ g, p, view }) => {
                     fill(g, 3, 4, 17, 18, "#fff3cb");
                 }
                 break;
-            case "santa": {
-                // La punta cae sobre una oreja. Se espeja al dar la vuelta para que
-                // ambas vistas tallen el mismo lado del gorro.
-                const side = view === "side";
-                const stripe = (r, end, l, h, ink) => view === "back"
-                    ? fill(g, r, end, 35 - h, 35 - l, ink) : fill(g, r, end, l, h, ink);
-                const cream = "#fff9ed", shade = "#ded8df";
-                stripe(0, 0, 17, 24, hex);
-                stripe(1, 1, 14, 25, hex);
-                stripe(2, 2, 11, 25, hex);
-                stripe(3, 5, 10, 25, hex);
-                stripe(4, 5, 10, 13, tone(hex, 0.18));
-                stripe(5, 5, 10, 25, dark);
-                stripe(6, 7, 9, side ? 27 : 26, cream);
-                stripe(8, 8, 10, side ? 26 : 25, shade);
-                // La borla tiene su propio volumen, separado del borde blanco.
-                if (!side) {
-                    stripe(2, 5, 23, 26, dark);
-                    stripe(2, 3, 25, 27, hex);
-                    stripe(4, 6, 27, 29, hex);
-                }
-                as("acc.pompom");
-                const c = side ? 19 : 29;
-                stripe(6, 11, c - 1, c + 1, shade);
-                stripe(7, 10, c - 2, c + 2, cream);
-                stripe(6, 7, c - 1, c + 1, cream);
-                break;
-            }
             case "drum": {
                 const l = view === "side" ? 21 : 12;
                 fill(g, 24, 30, l, l + 11, hex);
@@ -1080,6 +1096,7 @@ const padTop = (g) => [...Array.from({ length: PAD }, emptyRow), ...g];
  * side, so the body stays centred under the head.
  */
 const proportion = (input, view, seated, height, weight) => {
+    const padding = input.length - H; // CHURCHILL: incluye el espacio del gorro
     const g = input.map((row) => [...row]);
     const steps = (v) => Math.min(2, Math.abs(Math.round(v)));
     // Each height step is two rows: one in the shins and one in the torso
@@ -1089,18 +1106,18 @@ const proportion = (input, view, seated, height, weight) => {
     const rows = seated ? [...Array(n).fill(28), ...Array(n).fill(25)] : [...Array(n).fill(39), ...Array(n).fill(28)];
     rows.forEach((row, done) => {
         if (height > 0) {
-            const r = row + PAD - done;
+            const r = row + padding - done;
             g.splice(r, 0, [...g[r]]);
             g.shift();
         }
         else {
-            g.splice(row + PAD + done, 1);
+            g.splice(row + padding + done, 1);
             g.unshift(emptyRow());
         }
     });
     // Each weight step is one column on each side, inside the torso and legs.
     const [right, left] = view === "side" ? [19, 15] : [20, 15];
-    const neck = 20 + PAD - Math.sign(height) * rows.length;
+    const neck = 20 + padding - Math.sign(height) * rows.length;
     for (let r = Math.max(0, neck); r < g.length; r++) {
         const line = g[r];
         for (let k = 0; k < steps(weight); k++) {
@@ -1164,6 +1181,9 @@ export const composeAvatar = (profile, options = {}) => {
     const g = grid();
     const ctx = { g, geo, p: profile, view, frame, motion };
     const has = (layer) => layers.has(layer);
+    // CHURCHILL: las filas extra sólo pertenecen a quien lleva el gorro.
+    const santa = has("accessories") && profile.accessories.find(a => a.id === "santa");
+    const extra = santa ? SANTA_ROWS : 0;
     const hairBehind = view !== "back";
     const rec = parts ? { g, part: null, tags: grid(), layers: {} } : null;
     REC = rec;
@@ -1192,6 +1212,16 @@ export const composeAvatar = (profile, options = {}) => {
             drawBag(ctx);
         if (has("accessories"))
             drawAccessories(ctx);
+        if (santa) {
+            // Recoger el pelo bajo el gorro también en la máscara que usa el tallado.
+            const covered = profile.hair.style === "afro" ? 3 : 4;
+            for (const layer of [g, rec?.tags, rec?.layers.hair]) {
+                if (layer) for (let r = 0; r < covered; r++) layer[r].fill(null);
+            }
+            for (const layer of rec ? [g, rec.tags, ...Object.values(rec.layers)] : [g])
+                layer.unshift(...grid(extra));
+            drawSanta(ctx, santa);
+        }
     }
     finally {
         REC = null;
@@ -1201,10 +1231,10 @@ export const composeAvatar = (profile, options = {}) => {
     const grids = rec ? [g, rec.tags, ...Object.values(rec.layers)] : [g];
     if (motion === "idle" && frame === 1)
         for (const each of grids)
-            bob(each, seated ? 31 : 33, 1);
+            bob(each, extra + (seated ? 31 : 33), 1);
     if (motion === "walk" && !seated && (frame === 1 || frame === 4))
         for (const each of grids)
-            bob(each, 34, -1);
+            bob(each, extra + 34, -1);
     const shape = (each) => proportion(padTop(each), view, seated, profile.height, profile.weight);
     let cells = outline ? outlined(shape(g), INK) : grow(shape(g));
     let tags = rec ? grow(shape(rec.tags)) : null;
@@ -1223,6 +1253,10 @@ export const composeAvatar = (profile, options = {}) => {
             drawChairBack(behind, profile, view);
             drawChairFront(front, profile, view, frame, motion, false);
         }
+        if (extra) {
+            behind.unshift(...grid(extra));
+            front.unshift(...grid(extra));
+        }
         const bare = grow(padTop(behind));
         const composed = outline ? outlined(padTop(behind), INK) : bare.map((row) => [...row]);
         // CHURCHILL: la silla de atrás, encima la persona y encima la silla de adelante.
@@ -1230,7 +1264,7 @@ export const composeAvatar = (profile, options = {}) => {
         merge(composed, cells);
         if (chairTags)
             merge(chairTags, tags);
-        const pad = Array.from({ length: H + PAD + 2 }, () => Array.from({ length: W + 2 }, () => null));
+        const pad = Array.from({ length: H + PAD + extra + 2 }, () => Array.from({ length: W + 2 }, () => null));
         padTop(front).forEach((row, r) => row.forEach((hex, c) => (pad[r + 1][c + 1] = hex)));
         // Solid chair parts get their own outline; tyres are already dark.
         const lid = outline ? outlinedSolid(pad) : pad;

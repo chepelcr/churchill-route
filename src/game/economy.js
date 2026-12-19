@@ -5,7 +5,7 @@
 import { products, selectGear, selectLight } from "../avatar/holiday.js";
 import { state } from "./state.js";
 import { saveProgress } from "./progress.js";
-import { FREE_VEHICLES, VEHICLES, VEHICLE_PRICES } from "./vehicles.js";
+import { FREE_VEHICLES, VEHICLES, VEHICLE_PRICES, tintHex } from "./vehicles.js";
 import CATALOG from "../content/economy.json" with { type: "json" };
 
 // WHICH VEHICLES ARE FREE AND WHAT THE REST COST BELONG TO THE VEHICLE, not to
@@ -57,6 +57,29 @@ export const partPrice = (vehicle, n) =>
 export const BOOSTS = strip(CATALOG.boosts);
 /** Cosmetic paint, equipped per vehicle. */
 export const COLORS = CATALOG.colors.list;
+const catalogColors = new Set(COLORS.map(c => c.id));
+// Cada combinación es una compra del vehículo. El catálogo de colores lisos
+// se mantiene abierto a las pinturas que añade el editor al arrancar.
+const premium = Object.fromEntries(Object.keys(VEHICLES).map(key => [key,
+  CATALOG.colors.premium.filter(d => d.vehicles[key]).map(d => {
+    const [hex, trim, accent] = d.vehicles[key];
+    return { id: d.id + "_" + key, name: d.name, price: d.price, pattern: d.id, hex, trim, accent };
+  }),
+]));
+export const premiumPaints = key => premium[key] || [];
+const paintFor = (key, id) => COLORS.find(c => c.id === id) || premiumPaints(key).find(c => c.id === id);
+export function stockPaint(key) {
+  const hex = tintHex(VEHICLES[key]?.color, 0); // normaliza también #fff
+  return COLORS.find(c => c.hex === hex);
+}
+export function paintPalette(key) {
+  const ids = CATALOG.colors.palettes[key];
+  const stock = stockPaint(key);
+  const p = state.progress;
+  // Las partidas previas pueden tener pinturas que ya no se ofrecen en este modelo.
+  return COLORS.filter(c => c !== stock && (!ids || ids.includes(c.id) || !catalogColors.has(c.id)
+    || p.paintByVehicle[key]?.includes(c.id) || p.paintCredits.includes(c.id)));
+}
 /** Play Billing consumable products. */
 export const COIN_PACKS = CATALOG.coinPacks.list;
 
@@ -179,14 +202,19 @@ export const economy = {
     return true;
   },
 
-  ownsColor(vehicle, id) { return !!state.progress.paintByVehicle[vehicle]?.includes(id); },
-  paintPrice(id) {
-    return state.progress.paintCredits.includes(id) ? 0 : COLORS.find(c => c.id === id)?.price;
+  ownsColor(vehicle, id) {
+    return !!id && (stockPaint(vehicle)?.id === id || !!state.progress.paintByVehicle[vehicle]?.includes(id));
+  },
+  paintPrice(id, vehicle) {
+    const paint = paintFor(vehicle, id);
+    if (!paint) return undefined;
+    return this.ownsColor(vehicle, id) || state.progress.paintCredits.includes(id) ? 0 : paint.price;
   },
   buyColor(vehicle, id) {
-    const price = this.paintPrice(id);
+    const price = this.paintPrice(id, vehicle);
     if (!VEHICLES[vehicle] || !this.ownsVehicle(vehicle) || !Number.isFinite(price)
         || this.ownsColor(vehicle, id) || !this.canAfford(price)) return false;
+    if (!premiumPaints(vehicle).some(c => c.id === id) && !paintPalette(vehicle).some(c => c.id === id)) return false;
     state.progress.coins -= price;
     state.progress.paintCredits = state.progress.paintCredits.filter(c => c !== id);
     (state.progress.paintByVehicle[vehicle] ??= []).push(id);
@@ -195,11 +223,11 @@ export const economy = {
   },
   equippedColor(vehKey) {
     const id = state.progress.colors[vehKey];
-    return COLORS.find((c) => c.id === id) || null;
+    return paintFor(vehKey, id) || stockPaint(vehKey) || null;
   },
   equipColor(vehKey, colorId) {
-    if (colorId && !this.ownsColor(vehKey, colorId)) return false;
-    if (colorId) state.progress.colors[vehKey] = colorId;
+    if (!VEHICLES[vehKey] || (colorId && (!paintFor(vehKey, colorId) || !this.ownsColor(vehKey, colorId)))) return false;
+    if (colorId && colorId !== stockPaint(vehKey)?.id) state.progress.colors[vehKey] = colorId;
     else delete state.progress.colors[vehKey]; // back to stock paint
     emit();
     return true;

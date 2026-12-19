@@ -3,7 +3,7 @@ import { paintVehicleModel, vehicleModelBounds } from "../render/Renderer.js";
 import { VEHICLE_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { traceVehicleSilhouette } from "../render/vehicleShapes.js";
 import { economy } from "../game/economy.js";
-import { VEHICLES } from "../game/vehicles.js";
+import { VEHICLES, paintedVehicle } from "../game/vehicles.js";
 import { useT } from "../i18n/index.js";
 import Icon from "./Icon.jsx";
 
@@ -26,11 +26,11 @@ function statRange(medium) {
 }
 const norm = ([lo, hi], v) => 0.15 + 0.85 * ((v - lo) / (hi - lo || 1));
 
-export default function VehiclePreview({ vehKey, color = null }) {
+export default function VehiclePreview({ vehKey, paint = economy.equippedColor(vehKey), compact = false }) {
   const t = useT();
   const ref = useRef(null), view = useRef(null);
   const [fallback, setFallback] = useState(false);
-  const veh = useMemo(() => color ? { ...VEHICLES[vehKey], color } : VEHICLES[vehKey], [vehKey, color]);
+  const veh = useMemo(() => paintedVehicle(vehKey, paint), [vehKey, paint]);
   useEffect(() => {
     if (fallback) return;
     let active = true;
@@ -90,8 +90,8 @@ export default function VehiclePreview({ vehKey, color = null }) {
         <canvas key={String(fallback)} ref={ref} className="veh-canvas" data-view={fallback ? "2d" : "3d"}
           role="img" aria-label={veh.name} title={fallback ? veh.name : t("garage.rotate")} />
       </div>
-      <div className="veh-name">{veh.name}</div>
-      <div className="veh-stats">
+      {!compact && <div className="veh-name">{veh.name}</div>}
+      {!compact && <div className="veh-stats">
         {bars.map(([label, pct, color]) => (
           <div className="veh-stat" key={label}>
             <span className="lbl">{label}</span>
@@ -103,7 +103,7 @@ export default function VehiclePreview({ vehKey, color = null }) {
           <span className="ice">{Array.from({ length: veh.melt <= 0.6 ? 3 : veh.melt <= 0.9 ? 2 : 1 },
             (_, i) => <Icon key={i} name="snow" size={13} />)}</span>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

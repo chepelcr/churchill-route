@@ -62,6 +62,7 @@ const GROUPS = [
   { id: "acc.headband", parts: ["acc.headband"], bone: "head", plan: "head" },
   { id: "acc.bandHat", parts: ["acc.bandHat"], bone: "head", plan: "head" },
   { id: "acc.santa", parts: ["acc.santa"], bone: "head", plan: "head" },
+  { id: "acc.santaTail", parts: ["acc.santaTail"], bone: "head", plan: "head" },
   { id: "acc.pompom", parts: ["acc.pompom"], bone: "head", plan: "head" },
   { id: "acc.drum", parts: ["acc.drum"], bone: "spine", plan: "box" },
   { id: "acc.cap", parts: ["acc.cap"], bone: "head", plan: "head" },
@@ -300,7 +301,7 @@ function carve(profile, headOnly) {
         const hs = spanOf(skull[r]);
         if (!hs || hs[1] - hs[0] + 1 >= full - 1) continue;
         let hairFront = -1;
-        for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (owner[at(x, y, r)] === hairG) hairFront = Math.max(hairFront, y);
+        for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (hairG >= 0 && owner[at(x, y, r)] === hairG) hairFront = Math.max(hairFront, y);
         const from = hairFront >= 0 ? hairFront + 1 : neckBack - 1;
         for (let y = 0; y < from; y++) for (let x = 0; x < W; x++) if (owner[at(x, y, r)] === headGi) owner[at(x, y, r)] = -1;
       }
@@ -393,7 +394,7 @@ function carve(profile, headOnly) {
         sideH[r]?.forEach((v, y) => { if (v && V.side.cells[r][y] === ink) { if (y0 < 0) y0 = y; y1 = y; } });
         if (y0 < 0) { const hs = spanOf(sideH[r]); if (!hs) continue; y0 = Math.round((hs[0] + hs[1]) / 2) - 1; y1 = y0 + 1; }
         let front = -1;
-        for (let y = 0; y < W; y++) if (owner[at(x, y, r)] === hairGi) front = y;
+        for (let y = 0; y < W; y++) if (hairGi >= 0 && owner[at(x, y, r)] === hairGi) front = y;
         if (front >= y0) { y1 = front + (y1 - y0) + 1; y0 = front + 1; }
         y1 = Math.min(y1, y0 + VOX.ears.depthCells - 1);
         // (los huesos ya se repartieron: la celda que se va pierde el suyo, la oreja toma el de la cabeza)

@@ -24,7 +24,8 @@ try {
     const parent = new Group(), people = createAvatarLayer(parent), owner = {};
     const player = Game.state.player, original = player.avatar;
     let shots = 0, cabins = 0;
-    for (const look of [original, { ...original, height: 2, accessories: [{ id: "hat" }] }]) {
+    for (const look of [original, { ...original, height: 2, accessories: [{ id: "hat" }] },
+      { ...original, height: 2, hair: { ...original.hair, style: "afro" }, accessories: [{ id: "santa", color: "#cc283a" }] }]) {
       player.avatar = look;
       modelNow(look);
       for (const [key, v] of Object.entries({ ...Game.VEHICLES, ...traffic })) {
@@ -32,7 +33,8 @@ try {
         const k = v.realM ? FREE_K : 1, d = scaledDriver(v.driver, k);
         const pose = riderPose(null, owner, look, d, drivers, 1, 1, null, 0, 0);
         people.begin();
-        people.draw(owner, look, { ...pose, X: 0, Y: pose.baseM, Z: 0, facing: 0, seatY: pose.seatM });
+        const ready = people.draw(owner, look, { ...pose, X: 0, Y: pose.baseM, Z: 0, facing: 0, seatY: pose.seatM });
+        if (!ready) throw Error("El avatar de prueba aún no está listo. Reiniciá Vite.");
         people.end();
         parent.updateMatrixWorld(true);
         const top = new Box3().setFromObject(parent, true).max.y;

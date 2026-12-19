@@ -41,7 +41,7 @@ export default function VehiclePicker({ selected, onSelect, medium, onGo, onShop
   const SLOTS = {
     vehicle: () => (
       <div className="glass-card picker-veh">
-        <VehiclePreview vehKey={veh} color={economy.equippedColor(veh)?.hex} />
+        <VehiclePreview vehKey={veh} />
         <button className="btn gold hero-play" onClick={choose}>
           {owned ? t("garage.open") : <><Icon name="lock" size={14} /> {t("picker.locked")} · <CoinIcon size={14} /> {VEHICLE_PRICES[veh]}</>}
         </button>

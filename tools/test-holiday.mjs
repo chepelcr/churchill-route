@@ -15,7 +15,8 @@ test("El tambor ocupa ambas manos y respeta el inventario y el gorro", () => {
     assert.equal(handItems(kit).cane, cane);
     assert.equal(handItems(kit).light?.id ?? null, active);
     selectGear(kit, { ...kit.gear, drum: true });
-    assert.deepEqual(handItems(kit), { drum: true });
+    assert.deepEqual(handItems(kit), { drum: true, hideRightStick: false });
+    assert.deepEqual(handItems(kit, { phase: "walking", bellPull: true }), { drum: true, hideRightStick: true });
     assert.equal(kit.active, null);
     assert.equal(kit.gear.cane, false);
     assert.equal(kit.gear.hat, "santa");
@@ -115,4 +116,30 @@ test("La cámara recorre la feria sin saltos y encuadra la estrella con el parqu
     previous=pose;
   }
   assert.ok(diff(previous.aim,[-108,12.1,23.84])<1e-6);
+});
+
+test("El gorro cubre el afro sin perder la punta al caminar y sin mover los pies", async () => {
+  const { catalog, composeAvatar } = await import("../src/avatar/index.js");
+  for (const { id: style } of catalog.slots.hair) {
+    const base = { ...DEFAULT_AVATAR, height: 2, hair: { ...DEFAULT_AVATAR.hair, style } };
+    const festive = dressForVilla(base, { hat: "santa" });
+    for (const direction of ["front", "back", "left", "right"]) {
+      for (const frame of [0, 1]) {
+        const opts = { direction, motion: "walk", frame, parts: true, outline: false };
+        const plain = composeAvatar(base, opts), sprite = composeAvatar(festive, opts);
+        assert.equal(sprite.height - sprite.anchorY, plain.height - plain.anchorY);
+        const layers = sprite.parts.layers;
+        const hat = layers["acc.santa"].filter(row => row.some(Boolean));
+        assert.equal(hat.length, 15, style);
+        assert.ok(layers["acc.santaTail"] && layers["acc.pompom"]);
+        if (style === "afro") {
+          const brim = layers["acc.santa"].findIndex(row => row.includes("#fff9ed"));
+          assert.ok(layers.hair.findIndex(row => row.some(Boolean)) >= brim);
+          assert.ok(hat[12].filter(Boolean).length >= 24);
+        }
+      }
+    }
+    const mesh = carveAvatar(festive);
+    assert.ok(mesh.tall > mesh.crown && mesh.positions.every(Number.isFinite), style);
+  }
 });

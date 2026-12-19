@@ -32,7 +32,7 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
   }, [onBack, pending, editing]);
   if (editing) return <AvatarScreen firstTime={false} profile={player.avatar} onSave={saveProfile}
     onDone={() => setEditing(false)} onBack={() => setEditing(false)} />;
-  const askBuy = (label, price, fn) => setPending({ label, price, fn });
+  const askBuy = (label, price, fn, preview) => setPending({ label, price, fn, preview });
   const tabs = ["run", "parts", "upgrades", "boosts", "colors"].map(id => ({
     id, label: id === "run" ? t("garage.run") : id === "parts" ? t("garage.parts") : t("shop.tab." + id),
   }));
@@ -40,7 +40,7 @@ export default function VehicleGarage({ vehicle, onBack, player, saveProfile, on
     <>
       <Workshop back={t("garage.back")} onBack={onBack}
         balance={<span className="coin-pill"><CoinIcon size={19} /> {economy.coins.toLocaleString()}</span>}
-        preview={<VehiclePreview vehKey={vehicle} color={economy.equippedColor(vehicle)?.hex} />}
+        preview={<VehiclePreview vehKey={vehicle} />}
         action={<>
           <button className="btn secondary" onClick={() => setEditing(true)}>{t("profile.editAvatar")}</button>
           <button className="btn gold hero-play" onClick={() => onGo(armed)}>{t("garage.play")}</button>

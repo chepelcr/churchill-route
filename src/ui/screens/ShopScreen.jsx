@@ -59,7 +59,7 @@ function VehicleCarousel({ keys, startKey, askBuy, price, t }) {
       <div className="shop-carousel">
         <button className="carousel-arrow" onClick={() => move(-1)} aria-label="‹">‹</button>
         <div className={"shop-item shop-item-hero" + (owned ? " owned" : "")}>
-          <VehiclePreview vehKey={k} color={economy.equippedColor(k)?.hex || null} />
+          <VehiclePreview vehKey={k} />
           {owned ? (
             <span className="shop-state ok">{p ? t("shop.owned") : t("shop.free")}</span>
           ) : (
@@ -113,18 +113,17 @@ export default function ShopScreen({ onBack, deepLink }) {
     return economy.ownsVehicle(k) ? k : "scooter";
   });
   const [library, setLibrary] = useState(false);
-  const [pending, setPending] = useState(null);        // { label, price, fn } confirm gate
+  const [pending, setPending] = useState(null);        // { label, price, fn, preview } confirm gate
   const [, bump] = useState(0);
   useEffect(() => economy.onChange(() => bump((n) => n + 1)), []);
   useEffect(() => iap.onChange(() => bump((n) => n + 1)), []);
 
   // Purchases are gated behind a confirm step so nothing is bought "sin querer".
-  const askBuy = (label, cost, fn) => { sfx.play("menu_move"); setPending({ label, price: cost, fn }); };
+  const askBuy = (label, cost, fn, preview) => { sfx.play("menu_move"); setPending({ label, price: cost, fn, preview }); };
   const price = (n) => <span className="coin-price"><CoinIcon size={16} /> {n}</span>;
 
   const vehKeys = Object.keys(VEHICLES);
   const ownedVehs = vehKeys.filter((k) => economy.ownsVehicle(k));
-  const equippedCol = economy.equippedColor(shopVehicle);
   const tabs = SHOP_TABS.filter((item) => item.enabled !== false);
   if (villa()) tabs.unshift({ id: "holiday", label: t("holiday.tab") });
   const authoredItems = tab === "holiday" ? Object.keys(products).map(id => ({
@@ -190,7 +189,7 @@ export default function ShopScreen({ onBack, deepLink }) {
     colors: () => (
       <div className="shop-colors">
         {vehicleTabsBar}
-        <VehiclePreview vehKey={shopVehicle} color={equippedCol?.hex || null} />
+        <VehiclePreview vehKey={shopVehicle} />
         <Paints vehicle={shopVehicle} askBuy={askBuy} />
       </div>
     ),

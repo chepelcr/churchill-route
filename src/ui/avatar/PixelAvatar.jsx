@@ -83,14 +83,14 @@ export function AvatarStage({ profile, direction = "front", motion = "idle", pla
     if (!el) return undefined;
     const fit = () => {
       const { width, height } = el.getBoundingClientRect();
-      const s = Math.floor(Math.min(width / SPRITE_SIZE.width, height / SPRITE_SIZE.height));
+      const s = Math.floor(Math.min(width / sprite.width, height / sprite.height));
       setScale(Math.max(1, Math.min(maxScale, s)));
     };
     fit();
     const watcher = typeof ResizeObserver !== "undefined" ? new ResizeObserver(fit) : null;
     watcher?.observe(el);
     return () => watcher?.disconnect();
-  }, [maxScale]);
+  }, [maxScale, sprite.width, sprite.height]);
   return (
     <div ref={box} className={`avatar-stage ${className}`.trim()}>
       <PixelCells sprite={sprite} scale={scale} label={label} />
@@ -102,7 +102,7 @@ export function AvatarStage({ profile, direction = "front", motion = "idle", pla
 /** La cabeza recortada, como la del retrato de Tsuru: para el círculo de la portada. */
 export function headSprite(profile) {
   const full = composeAvatar(profile, { direction: "front" });
-  const cells = full.cells.slice(0, HEAD_ROWS);
+  const cells = full.cells.slice(0, HEAD_ROWS + full.height - SPRITE_SIZE.height);
   return cropSprite({ ...full, cells, height: cells.length });
 }
 

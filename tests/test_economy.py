@@ -79,6 +79,32 @@ class CatalogTests(unittest.TestCase):
                          "two swatches with the same hex are two things to buy "
                          "that look identical on the vehicle")
 
+    def test_every_vehicle_has_its_own_paints_and_a_stock_swatch(self):
+        vehicles = json.loads(read(VEHICLES))["vehicles"]
+        colors = self.cat["colors"]
+        swatches = {c["id"]: c["hex"] for c in colors["list"]}
+        self.assertEqual(set(colors["palettes"]), set(vehicles))
+        selections = set()
+        for key, ids in colors["palettes"].items():
+            hex_code = vehicles[key]["color"]
+            if len(hex_code) == 4:
+                hex_code = "#" + "".join(c * 2 for c in hex_code[1:])
+            self.assertIn(hex_code, swatches.values())
+            self.assertEqual(len(set(ids)), len(ids))
+            self.assertNotIn(hex_code, [swatches[i] for i in ids])
+            selections.add(frozenset(ids))
+        self.assertEqual(len(selections), len(vehicles))
+        mixes = set()
+        for design in colors["premium"]:
+            self.assertGreater(design["price"], max(c["price"] for c in colors["list"]))
+            self.assertEqual(set(design["vehicles"]), set(vehicles))
+            for inks in design["vehicles"].values():
+                self.assertEqual(len(set(inks)), 3)
+                self.assertNotIn(tuple(inks), mixes)
+                mixes.add(tuple(inks))
+                for ink in inks:
+                    self.assertRegex(ink, r"^#[0-9a-f]{6}$")
+
     def test_the_wallet_stayed_in_the_engine(self):
         # `ensureEconomy` is a save migration, not content.
         self.assertIn("export function ensureEconomy", self.js)

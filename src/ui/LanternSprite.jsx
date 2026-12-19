@@ -3,7 +3,7 @@
 // herraje, su esmalte y su luz, la argolla arriba—, en las tintas del rey. Lo usan las opciones del taller y los
 // cuadritos del garaje: el 3D grande queda a la izquierda, como en la tienda.
 import React, { useEffect, useRef } from "react";
-import { lanternDesign, sealPoints, GIFT_LEVELS, SEAL_Y } from "../domain/villaLights.js";
+import { lanternDesign, sealPoints, GIFT_LEVELS, SEAL_Y, SEAL_R } from "../domain/villaLights.js";
 
 const shade = (hex, k) => {
   const n = parseInt(hex.slice(1, 7), 16);
@@ -74,7 +74,7 @@ export function paintLanternSprite(g, kit, w, h) {
   const [yt, kt, tt] = levels.at(-1);
   g.fillStyle = shade(ink[tt], 1.18);
   g.fillRect(X(-kt * HALF_W), Y(yt) - Math.max(1, 0.12 * k), kt * HALF_W * 2 * k, Math.max(1, 0.12 * k));
-  paintSeal(g, d, X(0), Y(SEAL_Y[d.shape]), 1.09 * k);
+  paintSeal(g, d, X(0), Y(SEAL_Y[d.shape]), SEAL_R[d.shape] * k);
 }
 
 /** UN LIENZO CON EL DIBUJITO: el farol entero (`kind` "lantern") o sólo su sello ("seal"). */

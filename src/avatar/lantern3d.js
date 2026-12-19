@@ -7,7 +7,7 @@
 // lanternDesign`, que las lee del pesebre.
 import AVATARS from "../assets/avatars.json" with { type: "json" };
 import { mesh, giftBody, giftInks, tube } from "./costumes.js";
-import { lanternDesign, sealPoints, SEAL_Y } from "../domain/villaLights.js";
+import { lanternDesign, sealPoints, SEAL_Y, SEAL_R } from "../domain/villaLights.js";
 
 const SIZE = AVATARS.costumes.gift.sizeCells;   // [fondo, alto, ancho] del regalo, en celdas
 const TOP = 2.9;                                 // lo más alto del cuerpo (el vaso), sobre su centro
@@ -53,9 +53,10 @@ export function lanternMeshes(kit, scale = 1) {
     const c = [0, cy + SEAL_Y[d.shape], 0];
     c[axis] = sign * half;
     const o = (k) => { const q = [...c]; q[axis] += sign * k; return q; };
-    seal(lit, o(0.08), 1.09, ink.metal, points, axis, sign);
-    seal(lit, o(0.10), 0.71, ink.enamel, 4, axis, sign);
-    seal(glow, o(0.12), 0.39, ink.glow, points === 6 ? 4 : 6, axis, sign);
+    const r = SEAL_R[d.shape];
+    seal(lit, o(0.08), r, ink.metal, points, axis, sign);
+    seal(lit, o(0.10), r * 0.65, ink.enamel, 4, axis, sign);
+    seal(glow, o(0.12), r * 0.36, ink.glow, points === 6 ? 4 : 6, axis, sign);
   }
   // la argolla: un poste corto desde la tapa y un aro de herraje arriba
   const lidTop = cy + TOP;

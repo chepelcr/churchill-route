@@ -38,8 +38,13 @@ export const GIFT_LEVELS = {
   reliquary: [[-2.20, 0.76, "metal"], [-1.87, 0.97, "dark"], [-1.46, 0.98, "body"], [-0.68, 1, "body"], [0.54, 1, "metal"],
     [0.86, 0.98, "body"], [1.94, 0.72, "body"], [2.22, 0.37, "metal"], [2.64, 0.23, "metal"]],
 };
-/** EL SELLO VA AL CENTRO DE SU CARA: el cofre tiene la tapa arriba y la cara es la caja de abajo; el vaso y el relicario, su piso más ancho. */
-export const SEAL_Y = { chest: -0.58, vessel: -0.16, reliquary: -0.07 };
+/**
+ * EL SELLO VA AL CENTRO DE SU CARA Y CABE EN ELLA: el cofre tiene la tapa arriba y la cara es la caja de abajo
+ * (-1.8…1.0); el vaso, la franja del medio (-0.76…0.45), que es angosta; el relicario, los dos pisos de abajo
+ * del herraje (-1.46…0.54). `SEAL_Y` es el centro y `SEAL_R` el radio del herraje del sello, en celdas del regalo.
+ */
+export const SEAL_Y = { chest: -0.58, vessel: -0.155, reliquary: -0.46 };
+export const SEAL_R = { chest: 1.09, vessel: 0.5, reliquary: 0.88 };
 
 /** El símbolo de un sello en texto (la tarjeta del correo, el botón del taller). */
 export const MOTIF_GLYPH = { seal4: "◆", seal6: "✶", seal8: "✷", heart: "♥", wave: "≈", snow: "❄", star: "★" };

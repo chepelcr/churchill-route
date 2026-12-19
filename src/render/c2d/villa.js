@@ -6,7 +6,7 @@ import { state } from "../../game/state.js";
 import { passengerGate, guestAt } from "../../game/villaGuests.js";
 import { dockEdge } from "../../domain/carousel.js";
 import { glowStepM, rampEnd } from "../../domain/villaAccess.js";
-import { lanternDesign, sealPoints, GIFT_LEVELS, SEAL_Y } from "../../domain/villaLights.js";
+import { lanternDesign, sealPoints, GIFT_LEVELS, SEAL_Y, SEAL_R } from "../../domain/villaLights.js";
 import { activeNativity } from "../../content/seasons.js";
 import { rail } from "./nativity.js";
 import { parade, paths, accessRails, ridePhase, deckHeight } from "../../game/villa.js";
@@ -417,8 +417,10 @@ function lantern(R, light, x, y, z, size = 1) {
   };
   const face = Rr * Math.cos(Math.PI / n) + 0.01;
   for (const side of [-1, 1]) {
-    star(face, 0.12, points, side, d.trim);
-    star(face + 0.004, 0.078, 4, side, d.enamel);
+    // el radio del herraje, de celdas del regalo a la escala del farol (5,05 celdas de alto en 0,52 m)
+    const r = SEAL_R[d.shape] * 0.52 / 5.05;
+    star(face, r, points, side, d.trim);
+    star(face + 0.004, r * 0.65, 4, side, d.enamel);
   }
   const power = d.power * (d.pulse ? 0.86 + 0.14 * Math.sin((state.villaClock || 0) * 2) : 1);
   for (const side of [-1, 1]) R.glow(p(side * face, 0, mid), 0.06 * size * power, d.glow);

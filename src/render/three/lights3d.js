@@ -18,14 +18,14 @@ import { LAMP_POOL_R } from "../../domain/units.js";
 
 const L3 = MATERIALS.light3d;
 
-/** El disco del pozo: el mismo degradado que la máscara del lienzo (`lights.json → poolMask.stops`). */
+/** El disco del pozo: una caída suave del centro al borde (`materials.json → light3d.falloff`), sin borde marcado. */
 function poolTexture() {
   const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const g = c.getContext("2d"), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (const [at, a] of LIGHTS.poolMask.stops) grad.addColorStop(at, `rgba(255,255,255,${a})`);
+  c.width = c.height = 256;
+  const g = c.getContext("2d"), grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [at, a] of L3.falloff) grad.addColorStop(at, `rgba(255,255,255,${a})`);
   g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
+  g.fillRect(0, 0, 256, 256);
   return new CanvasTexture(c);
 }
 
@@ -67,7 +67,7 @@ export function createLampLights(scene) {
       let n = 0;
       // DONDE HAY MUCHAS LÁMPARAS JUNTAS, CADA UNA ALUMBRA MENOS: los pozos que se montan se multiplican, así que cada
       // uno se reparte entre los que le caen encima (una retícula del radio del pozo los cuenta)
-      const cell = LAMP_POOL_R, crowd = new Map();
+      const cell = LAMP_POOL_R * L3.poolK, crowd = new Map();
       const key = (l) => `${Math.floor(l.x / cell)},${Math.floor(l.y / cell)}`;
       for (const l of lamps) crowd.set(key(l), (crowd.get(key(l)) || 0) + 1);
       const around = (l) => {
@@ -86,7 +86,9 @@ export function createLampLights(scene) {
         dummy.updateMatrix();
         pools.setMatrixAt(n, dummy.matrix);
         halo.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
-        color.copy(halo).multiplyScalar(L3.poolAlpha * strength / Math.sqrt(around(lamp)));
+        // multiplicados, los pozos que se montan se COMPONEN: repartidos entre los n que caen juntos, (1 + a/n)^n no pasa
+        // de e^a, o sea el suelo se aclara a lo sumo `e^poolAlpha` veces aunque haya diez lámparas encima
+        color.copy(halo).multiplyScalar(L3.poolAlpha * strength / around(lamp));
         pools.setColorAt(n, color);
         const d = (X - eye.x) ** 2 + (Z - eye.z) ** 2;
         ranked.push({ d, X, Y, Z, rM, rgb, h: (spec.stand25?.heightM ?? L3.defaultHeightM) });

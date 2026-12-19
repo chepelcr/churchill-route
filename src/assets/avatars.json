@@ -273,6 +273,10 @@
       "_note": "LAS OREJAS (`voxel.js`). Tsuru pinta la oreja de frente como una celda de piel en sombra a cada lado, a la altura de los ojos; en 3D el redondeo de la cabeza se la comía y el pelo que envuelve la tapaba, y de frente la persona no tenía orejas. Se tallan donde Tsuru las pinta, de `depthCells` de fondo (donde las pinta de costado, o justo delante del pelo si el pelo la tapa), sin redondear y de su mismo tono.",
       "depthCells": 2
     },
+    "neck": {
+      "_note": "EL CUELLO TIENE FONDO (`voxel.js`): de costado Tsuru lo dibuja como una columna delgada pegada a la barbilla, y con la cabeza corrida hacia atrás la nuca quedaba en el aire. `backCells` son las celdas de fondo que se le suman hacia la nuca.",
+      "backCells": 2
+    },
     "headBackCells": 2,
     "_headBackCellsNote": "LA CABEZA SOBRE EL CUELLO (`voxel.js → alignHead`). De costado Tsuru dibuja la cara del chibi hacia adelante y el cuello quedaba bajo la parte de atrás de la barbilla: en 3D la cabeza se veía corrida. En la vista de costado que se talla, las filas de la cabeza se corren estas celdas hacia atrás, enteras (con su volumen); el pelo que cae por la espalda se queda pegado a ella y se alarga hacia atrás lo mismo, para seguir la línea del pelo de la cabeza. El busto talla la misma cabeza y `busts.js` la devuelve estas celdas adelante, porque lo asienta su bronce.",
     "round": {

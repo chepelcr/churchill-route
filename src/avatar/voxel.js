@@ -256,6 +256,13 @@ function carve(profile, headOnly) {
     } else {
       F = union([V.front.parts.layers, G.back !== false ? backLayers : null], present);
       S = union([V.side.parts.layers], present);
+      // EL CUELLO TIENE FONDO: de costado Tsuru lo dibuja delgado y pegado a la barbilla, y con la cabeza corrida
+      // hacia atrás (`headBackCells`) la nuca quedaba en el aire —desde atrás o desde abajo se veía la cabeza
+      // flotando sobre el torso—. Se le da fondo hacia la nuca (`voxel.neck.backCells`)
+      if (G.id === "neck" && VOX.neck?.backCells) for (const row of S) {
+        const sp = spanOf(row);
+        if (sp) for (let c = Math.max(0, sp[0] - VOX.neck.backCells); c < sp[0]; c++) row[c] = 1;
+      }
     }
     const gi = groups.push(group) - 1;
     const plan = VOX.plan[G.plan] || null;

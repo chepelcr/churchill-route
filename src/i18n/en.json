@@ -720,6 +720,7 @@
   "lantern.none": "You have no lanterns yet. Buy one and build it here.",
   "lantern.prev": "Previous lantern",
   "lantern.next": "Next lantern",
+  "lantern.buyFirst": "Buy lantern",
   "lantern.buy": "Another lantern",
   "garage.lantern": "Lantern on the vehicle",
   "garage.lanternOn": "Hanging ✓",

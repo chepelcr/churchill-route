@@ -118,6 +118,15 @@ try {
   await shot("santa");
   await click(".avatar-page .page-head .btn");
   assert.equal(await page.locator('.garage-boost [aria-pressed="true"]').count(), 1);
+  if (await page.locator("#garage-tab-lantern").count()) {
+    await click("#garage-tab-lantern");
+    await click(".lantern-add");
+    const workshop = page.locator(".lantern-workshop .workshop-action");
+    await workshop.getByRole("button", { name: /^Comprar farol ·/ }).click();
+    await workshop.getByRole("button", { name: /^Otro farol ·/ }).waitFor();
+    assert.equal((await wallet()).holiday.lanterns.length, 1);
+    await click(".lantern-workshop .page-head .btn");
+  }
   await click(".workshop .page-head .btn");
   assert.equal(await page.locator(".vehicle-picker .dot").nth(vehicleNames.indexOf("pickup")).getAttribute("aria-current"), "true");
   await click(".picker-veh .hero-play");

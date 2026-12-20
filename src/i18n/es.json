@@ -720,6 +720,7 @@
   "lantern.none": "Todavía no tenés faroles. Comprá uno y armalo aquí.",
   "lantern.prev": "Farol anterior",
   "lantern.next": "Farol siguiente",
+  "lantern.buyFirst": "Comprar farol",
   "lantern.buy": "Otro farol",
   "garage.lantern": "Farol en el vehículo",
   "garage.lanternOn": "Colgado ✓",

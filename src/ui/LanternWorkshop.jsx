@@ -165,7 +165,7 @@ export default function LanternWorkshop({ onClose, onEquip }) {
           {kit && <button className="btn secondary" onClick={() => save(false)}>{t("holiday.saveOnly")}</button>}
           {kit && <button className="btn gold" onClick={() => save(true)}>{t("holiday.equip")}</button>}
           <button className="btn secondary" disabled={!economy.canAfford(products.lantern)} onClick={buy}>
-            {t("lantern.buy")} · <CoinIcon size={14} /> {products.lantern}
+            {t(lanterns.length === 0 ? "lantern.buyFirst" : "lantern.buy")} · <CoinIcon size={14} /> {products.lantern}
           </button>
         </>}>
         <CategoryBar prefix="lantern" label={t("holiday.workshop")} active={tab} onChange={setTab}

@@ -12,6 +12,8 @@ import { SURFACE } from "./surfaces.js";
 import { ROAD_ROLE } from "../domain/vocabulary.generated.js";
 import { npcCrowdSize, npcMayStand, npcSpeed, npcSurfaceClasses, npcType } from "./npcs.js";
 import { inStrollPlace, maintainStrollers } from "./strollers.js";
+import { inParkVisit, parkFooting } from "./parkWalk.js";
+import { tunnelAt, tunnelHalfWidth } from "./municipalTunnel.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import ACTORS_REG from "../assets/actors.json" with { type: "json" };
 
@@ -427,9 +429,11 @@ function spawnOneAnimal() {
   if (!pt) return null;
   const paseo = cls.includes(W.surfaceAt(pt.x, pt.y)) && onPaseo;
   const [p0, p1] = paseo ? PETS.paseoPauseS : [0, 3];
-  return { x: pt.x, y: pt.y, ang: Math.random() * Math.PI * 2, pause: p0 + Math.random() * (p1 - p0),
+  const pet = { x: pt.x, y: pt.y, ang: Math.random() * Math.PI * 2, pause: p0 + Math.random() * (p1 - p0),
            cat: Math.random() < (paseo ? PETS.paseoCatShare : PETS.streetCatShare), ph: Math.random() * 6, v: 0, pet: true,
            cls: paseo ? PASEO_CLS : STREET_CLS, lazy: paseo, seed: (Math.random() * 1e9) | 0 };
+  // no nace en la zanja del túnel ni sobre una isla del parque (`petFree`)
+  return petFree(pet, pt.x, pt.y) ? pet : null;
 }
 // --- trains on the old Ferrocarril rails ---------------------------------
 // A little heritage train (loco + 2 wagons) runs the disused rail line.
@@ -1116,35 +1120,105 @@ function petPause(a) {
   const [p0, p1] = a.lazy ? PETS.paseoPauseS : MOTION.pauseS;
   return p0 + Math.random() * (p1 - p0);
 }
+// DÓNDE PUEDE PARARSE UN ANIMAL: su suelo (`cls`), y además lo que el suelo no sabe. El túnel de la Municipalidad es
+// calzada en el ráster, pero sus rampas son una zanja y su tramo cubierto va bajo el edificio: un gato ahí se veía
+// metido en la pared de la rampa. Y en el Parque Mora y Cañas el adoquín sigue debajo de las islas de césped, de las
+// lomas, del tanque y de las cercas: ahí manda el mismo piso que pisa la gente a pie (`parkFooting`).
+const TUNNEL_PAD = 1.2;
+export function petFree(a, x, y) {
+  if (!(a.cls || STREET_CLS).includes(W.surfaceAt(x, y))) return false;
+  const t = tunnelAt(x, y);
+  if (t && t.distance <= tunnelHalfWidth + TUNNEL_PAD * W.PX_PER_M) return false;
+  return !inParkVisit(x, y) || parkFooting(x, y);
+}
+// el rumbo libre más parecido al que lleva: a cuánto se mira para decidir y en qué orden se prueban los giros
+const LOOK_M = 0.6, TURNS = [0.5, -0.5, 1, -1, 1.5, -1.5, 2].map((k) => k * Math.PI / 2);
+function freeHeading(a, ang) {
+  const look = LOOK_M * W.PX_PER_M;
+  for (const d of TURNS) {
+    const h = ang + d;
+    if (petFree(a, a.x + Math.cos(h) * look, a.y + Math.sin(h) * look)
+      && petFree(a, a.x + Math.cos(h) * look * 0.5, a.y + Math.sin(h) * look * 0.5)) return h;
+  }
+  return null;
+}
+// el punto libre más cercano, en anillos de medio metro hasta `maxM`: para quien quedó fuera de su suelo
+function nearestFree(a, maxM = 4) {
+  const ppm = W.PX_PER_M;
+  for (let r = 0.5; r <= maxM; r += 0.5) {
+    const n = Math.ceil(r * 8);
+    for (let i = 0; i < n; i++) {
+      const h = (i / n) * Math.PI * 2, x = a.x + Math.cos(h) * r * ppm, y = a.y + Math.sin(h) * r * ppm;
+      if (petFree(a, x, y)) return { x, y };
+    }
+  }
+  return null;
+}
 export function updateAnimals(dt) {
   const ppm = W.PX_PER_M;
   for (const a of animals) {
     a.cruise ??= MOTION.walkMS[a.cat ? "cat" : "dog"] * (1 + (Math.random() - 0.5) * 2 * MOTION.varyK);
     a.goal ??= a.ang;
     a.v = Math.max(0, a.v || 0);
+    // FUERA DE SU SUELO (lo empujó la gente, nació al borde, el suelo cambió debajo con la temporada): camina derecho
+    // al punto libre más cercano, sin preguntar en el camino. Si no hay ninguno cerca, se recicla
+    if (!a.home && !petFree(a, a.x, a.y)) {
+      const to = nearestFree(a);
+      if (!to) { a.dead = true; continue; }
+      a.home = to;
+    }
+    if (a.home) {
+      const dx = a.home.x - a.x, dy = a.home.y - a.y, d = Math.hypot(dx, dy), step = a.cruise * ppm * dt;
+      a.ang = Math.atan2(dy, dx); a.goal = a.ang; a.pause = 0;
+      a.v = a.cruise * ppm;
+      if (d <= step) { a.x = a.home.x; a.y = a.home.y; a.home = null; }
+      else { a.x += dx / d * step; a.y += dy / d * step; }
+      a.ph = (a.ph || 0) + Math.min(d, step) / (MOTION.strideM * ppm);
+      continue;
+    }
     if (a.pause > 0) {
       a.pause -= dt;
       a.v = Math.max(0, a.v - MOTION.accelMS2 * ppm * dt);
     } else {
       // el rumbo deseado vaga despacio; el cuerpo lo sigue a lo sumo `turnDegS`
-      a.goal += (Math.random() - 0.5) * 2 * WANDER * dt;
+      if (!(a.turning > 0)) a.goal += (Math.random() - 0.5) * 2 * WANDER * dt;
       let d = Math.atan2(Math.sin(a.goal - a.ang), Math.cos(a.goal - a.ang));
       a.ang += Math.max(-TURN * dt, Math.min(TURN * dt, d));
+      a.turning = Math.max(0, (a.turning || 0) - dt);
       // dobla más despacio de lo que camina: en una vuelta cerrada baja el paso
       const target = a.cruise * ppm * (0.45 + 0.55 * Math.max(0, Math.cos(d)));
       a.v += Math.max(-MOTION.accelMS2 * ppm * dt, Math.min(MOTION.accelMS2 * ppm * dt, target - a.v));
       // se echa, en promedio, cada `pauseEveryS` segundos de caminata
       if (Math.random() < dt / MOTION.pauseEveryS) a.pause = petPause(a);
     }
+    // MIRA ADELANTE, no sólo el paso de este cuadro: al ver el borde a `LOOK_M` escoge UNA vez el rumbo libre más
+    // parecido y lo sostiene mientras gira. Antes sorteaba otro cada cuadro que tocaba el borde y frenaba a la mitad
+    // cada vez, así que en una esquina o en la orilla de una isla quedaba temblando quieto, pegado
+    const look = LOOK_M * ppm;
+    if (!(a.turning > 0) && !petFree(a, a.x + Math.cos(a.ang) * look, a.y + Math.sin(a.ang) * look)) {
+      const h = freeHeading(a, a.ang);
+      if (h !== null) { a.goal = h; a.turning = Math.abs(Math.atan2(Math.sin(h - a.ang), Math.cos(h - a.ang))) / TURN + 0.3; }
+    }
     if (a.v <= 0.01) continue;
     const step = a.v * dt, nx = a.x + Math.cos(a.ang) * step, ny = a.y + Math.sin(a.ang) * step;
-    if ((a.cls || STREET_CLS).includes(W.surfaceAt(nx, ny))) {
+    if (petFree(a, nx, ny)) {
       a.x = nx; a.y = ny;
       a.ph = (a.ph || 0) + step / (MOTION.strideM * ppm);
+      a.stuck = 0;
     } else {
-      // el borde: frena y vuelve hacia adentro dando la vuelta, no de un salto
+      // el borde a un paso: se queda donde está y gira en el sitio hacia lo libre
       a.v *= 0.5;
-      a.goal = a.ang + Math.PI * (0.7 + 0.6 * Math.random());
+      a.stuck = (a.stuck || 0) + dt;
+      if (!(a.turning > 0)) {
+        const h = freeHeading(a, a.ang);
+        if (h !== null) { a.goal = h; a.turning = 0.6; }
+      }
+      // encajonado de verdad: lejos de la vista se recicla; a la vista, busca el punto libre más cercano
+      if (a.stuck > 4) {
+        a.stuck = 0;
+        const to = nearestFree({ ...a, x: a.x + Math.cos(a.ang + Math.PI) * ppm, y: a.y + Math.sin(a.ang + Math.PI) * ppm });
+        if (to) a.home = to; else a.dead = true;
+      }
     }
   }
 }

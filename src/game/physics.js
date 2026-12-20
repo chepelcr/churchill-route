@@ -13,7 +13,7 @@ import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hu
 import { input, readInput, pollGamepad, applyTouch } from "./input.js";
 import { advanceStroller, strollFree } from "./strollers.js";
 import { keepApart } from "./crowd.js";
-import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool } from "./spawns.js";
+import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, petFree } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
 import { sfx } from "./audio.js";
@@ -1225,6 +1225,7 @@ function crowdRole(pe) {
   return "move";
 }
 function crowdFree(pe, x, y) {
+  if (pe.pet) return petFree(pe, x, y);
   if (pe.stroll) return strollFree(pe, x, y);
   if (pe.villaGuest) return parkFooting(x, y);
   return (pe.cls || PED_CLS).includes(W.surfaceAt(x, y));

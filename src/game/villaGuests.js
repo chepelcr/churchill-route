@@ -21,14 +21,18 @@ export function resumeRide(angle) {
   fair.mode = "travel";
   fair.duration = 7;
 }
+const QUEUE_U = 2.05, QUEUE_HEAD_V = -9.4, QUEUE_TAIL_V = -13.6, MOUTH = [0.15, -9.05];
 const separation = (p, q) => Math.hypot(q.x - p.x, q.y - p.y) / ppm;
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Las calles se enlazan con A*. En la tarima se sube por la escalera y se baja por el otro lado.
 function itineraries(pack, ride) {
   const find = kind => pack.fixtures.find(item => item.kind === kind);
-  const entry = offset(ride, 0.68, -10.7);
-  const line = offset(ride, 0.68, -9.25);
+  // LA FILA VA A UN COSTADO DE LA RAMPA, no frente a ella: a `QUEUE_U` del eje queda más lejos que el espacio personal
+  // del jugador (1,22 m a pie, 1,52 en silla), así que quien hace fila no le tapa la subida. Se forma en hilera desde
+  // la cola (`entry`) hasta la cabeza (`line`); quien sigue aborda caminando primero al pie de la rampa (`MOUTH`)
+  const entry = offset(ride, QUEUE_U, QUEUE_TAIL_V);
+  const line = offset(ride, QUEUE_U, QUEUE_HEAD_V);
   const exit = exitWaypoints(ride);
   const routes = [];
   const add = (stops) => {
@@ -101,7 +105,10 @@ function walkRoute(pe, dt, guests) {
   const remaining = separation(pe, line);
   const ahead = p => p.next === p.path.length || (p.path === pe.path && p.next > pe.next)
     || (remaining < 9 && separation(p, line) < remaining);
-  if (blocks(state.parkWalk?.actor) || guests.some(p => p !== pe && p.slot == null && ahead(p) && blocks(p))) return;
+  // quien está abordando sigue parado ahí (o caminando al pie de la rampa) mientras el carrusel se alinea: tiene
+  // asiento, pero todavía estorba — sin esto el siguiente de la fila caminaba hasta su mismo punto y se le paraba encima
+  const boarding = p => p.slot != null && fair?.transfer?.visitor === p && fair.transfer.entering;
+  if (blocks(state.parkWalk?.actor) || guests.some(p => p !== pe && (p.slot == null ? ahead(p) : boarding(p)) && blocks(p))) return;
   pe.ang += turn(Math.atan2(target.y - pe.y, target.x - pe.x) - pe.ang) * Math.min(1, dt * 7);
   Object.assign(pe, next);
   pe.ph += d * t * 4.4;
@@ -137,7 +144,8 @@ function loadNext(f) {
     pe.slot = slot;
     pe.start = { x: pe.x, y: pe.y, ang: pe.ang };
     f.riders.push(pe);
-    f.transfer = { visitor: pe, entering: true };
+    // antes de subir, del costado de la fila al pie de la rampa; sube por la rampa, no en diagonal por la baranda
+    f.transfer = { visitor: pe, entering: true, ready: false };
     align(f, berth(slot));
     return;
   }
@@ -157,7 +165,8 @@ function tick(f, item, dt) {
   } else if (f.mode === "align") {
     const t = Math.min(1, f.time / f.duration);
     f.angle = f.start + f.delta * t * t * (3 - 2 * t);
-    if (t === 1) { f.time = 0; f.mode = "stop"; }
+    // el pasajero que entra tiene que estar ya al pie de la rampa
+    if (t === 1 && !(f.transfer?.entering && f.transfer.visitor.villaGuest && !f.transfer.ready)) { f.time = 0; f.mode = "stop"; }
   } else if (f.time >= boarding) {
     const { visitor: pe, entering } = f.transfer;
     f.transfer = null;
@@ -191,6 +200,20 @@ export function advanceGuests(dt, phaseOf, positionRider, floorAt, terrain) {
       continue;
     }
     const moving = f.transfer?.visitor === pe;
+    if (moving && f.transfer.entering && !f.transfer.ready) {
+      // al pie de la rampa, a su paso, mirando hacia donde va
+      const mouth = offset(item, MOUTH[0], MOUTH[1]), d = separation(pe, mouth), k = Math.min(1, pe.v * dt / (d || 1e-6));
+      if (d > 0.02) {
+        pe.ang += turn(Math.atan2(mouth.y - pe.y, mouth.x - pe.x) - pe.ang) * Math.min(1, dt * 7);
+        pe.x += (mouth.x - pe.x) * k; pe.y += (mouth.y - pe.y) * k;
+        pe.ph += d * k * 4.4;
+      }
+      if (k === 1 || d <= 0.02) f.transfer.ready = true;
+      pe.start = { x: pe.x, y: pe.y, ang: pe.ang };
+      pe.rider = null;
+      pe.baseM = floorAt(pe.x, pe.y) - terrain(pe);
+      continue;
+    }
     const t = f.mode === "stop" ? f.time : 0;
     pe.elapsed = moving ? (f.transfer.entering ? t : rideDuration - boarding + t) : boarding;
     pe.start ??= { x: pe.x, y: pe.y, ang: pe.ang };

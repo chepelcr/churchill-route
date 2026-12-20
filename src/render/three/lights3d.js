@@ -157,7 +157,6 @@ export function createLampLights(scene) {
       if (!on) { for (const l of near) l.intensity = 0; for (const l of PL) l.intensity = 0; for (const d of discs) d.visible = false; pools.count = 0; return; }
       const lamps = lampsInView(view);
       const ranked = [], points = [];
-      let n = 0;
       // Contamos las lámparas que pueden coincidir cerca del centro de cada halo.
       // Una celda de medio radio evita atenuarlo por las luces de la otra acera.
       const cell = LAMP_POOL_R * L3.poolK / 2, crowd = new Map();
@@ -179,26 +178,35 @@ export function createLampLights(scene) {
         // puntual a su alto, en todas las direcciones; ni foco hacia abajo ni pozo en el suelo
         if (lamp.point) { points.push(lamp); continue; }
         const Lt = lampLight(lamp, strength), X = lamp.x / ppm, Z = lamp.y / ppm, G = groundAt(lamp.x, lamp.y);
-        const rM = (Lt.rPx / ppm) * L3.poolK;
-        ranked.push({ d: (X - fx) ** 2 + (Z - fz) ** 2, X, G, Z, Lt, from: lamp.from });
-        if (mixed || !L3.groundPools || n >= MAX) continue;
-        const rgb = Lt.spec.halo || [255, 224, 125];
-        dummy.position.set(X, G + L3.liftM, Z);
-        dummy.scale.set(rM * 2, 1, rM * 2);
-        dummy.updateMatrix();
-        pools.setMatrixAt(n, dummy.matrix);
-        halo.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
-        // Los vecinos aportan solo parte de su luz por la caída radial. El factor expresa brillo
-        // en pantalla y se guarda en lineal porque Three lo convierte a sRGB al final del shader.
-        const overlap = 1 + (around(lamp) - 1) * 0.5;
-        color.copy(halo).multiplyScalar(L3.poolAlpha * strength / overlap).convertSRGBToLinear();
-        pools.setColorAt(n, color);
-        n++;
+        ranked.push({ d: (X - fx) ** 2 + (Z - fz) ** 2, X, G, Z, Lt, from: lamp.from, lamp });
+      }
+      ranked.sort((a, b) => a.d - b.d);
+      // LOS POZOS SON PARA LAS LÁMPARAS QUE SE QUEDAN SIN FOCO. Sólo hay `lampLights` focos (6 u 8): con la cámara
+      // libre o a pie, todo farol más allá de ellos se quedaba apagado sobre el suelo y la noche parecía encender las
+      // lámparas sólo al acercarse. Las cercanas las alumbra su foco (que también alumbra a la gente); las demás dejan
+      // su pozo en el piso, a `farLiftM` para quedar sobre la acera y el adoquín levantados, que tapaban el de antes
+      let n = 0;
+      if (!mixed && L3.groundPools) {
+        for (let i = active; i < ranked.length && n < MAX; i++) {
+          const r = ranked[i];
+          if (r.beam || !(r.Lt.intensity > 0)) continue;
+          const rgb = r.Lt.spec.halo || [255, 224, 125], rM = (r.Lt.rPx / ppm) * L3.poolK;
+          dummy.position.set(r.X, r.G + (L3.farLiftM ?? L3.liftM), r.Z);
+          dummy.scale.set(rM * 2, 1, rM * 2);
+          dummy.updateMatrix();
+          pools.setMatrixAt(n, dummy.matrix);
+          halo.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+          // Los vecinos aportan solo parte de su luz por la caída radial. El factor expresa brillo
+          // en pantalla y se guarda en lineal porque Three lo convierte a sRGB al final del shader.
+          const overlap = 1 + (around(r.lamp) - 1) * 0.5;
+          color.copy(halo).multiplyScalar(L3.poolAlpha * strength / overlap).convertSRGBToLinear();
+          pools.setColorAt(n, color);
+          n++;
+        }
       }
       pools.count = n;
       pools.instanceMatrix.needsUpdate = true;
       if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
-      ranked.sort((a, b) => a.d - b.d);
       placePoints(points, strength, groundAt, ppm, fx, fz);
       // LOS FAROS DEL JUGADOR VAN PRIMERO, en el foco que tira sombra: manejando, lo que alumbran es lo que uno mira, y
       // así una sombrilla o una persona frente al carro se alumbra de lado y tira su sombra hacia adelante (`d: -1`)

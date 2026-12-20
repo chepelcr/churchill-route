@@ -428,7 +428,7 @@ function spawnOneAnimal() {
   const paseo = cls.includes(W.surfaceAt(pt.x, pt.y)) && onPaseo;
   const [p0, p1] = paseo ? PETS.paseoPauseS : [0, 3];
   return { x: pt.x, y: pt.y, ang: Math.random() * Math.PI * 2, pause: p0 + Math.random() * (p1 - p0),
-           cat: Math.random() < (paseo ? PETS.paseoCatShare : PETS.streetCatShare), ph: Math.random() * 6, v: 26,
+           cat: Math.random() < (paseo ? PETS.paseoCatShare : PETS.streetCatShare), ph: Math.random() * 6, v: 0, pet: true,
            cls: paseo ? PASEO_CLS : STREET_CLS, lazy: paseo, seed: (Math.random() * 1e9) | 0 };
 }
 // --- trains on the old Ferrocarril rails ---------------------------------
@@ -1107,19 +1107,45 @@ export function advanceOnSurface(e, dt, classes, turnChance = 0.01) {
   return false;
 }
 
-// Animals amble; recycled by maintainStreaming when far. Position-based now.
+// LOS ANIMALES PASEAN (`simulation.json → pets.motion`): un paso de animal, arrancar y frenar con calma, doblar poco a
+// poco hacia un rumbo que vaga despacio, y echarse un rato de vez en cuando. Al topar con lo que no es su suelo, dan la
+// vuelta girando, no de un salto. `a.ph` avanza con la DISTANCIA, así que las patas no patinan. Se reciclan lejos.
+const MOTION = PETS.motion;
+const TURN = MOTION.turnDegS * Math.PI / 180, WANDER = MOTION.wanderDegS * Math.PI / 180;
+function petPause(a) {
+  const [p0, p1] = a.lazy ? PETS.paseoPauseS : MOTION.pauseS;
+  return p0 + Math.random() * (p1 - p0);
+}
 export function updateAnimals(dt) {
+  const ppm = W.PX_PER_M;
   for (const a of animals) {
-    a.ph += dt * 5;
-    if (a.pause > 0) { a.pause -= dt; continue; }
-    const nx = a.x + Math.cos(a.ang) * a.v * dt, ny = a.y + Math.sin(a.ang) * a.v * dt;
-    const c = W.surfaceAt(nx, ny);
-    if ((a.cls || STREET_CLS).includes(c)) {
-      a.x = nx; a.y = ny;
-      // el gato del paseo se echa más rato (`pets.paseoPauseS`)
-      if (Math.random() < 0.02) { a.ang += (Math.random() - 0.5); a.pause = a.lazy ? PETS.paseoPauseS[0] + Math.random() * (PETS.paseoPauseS[1] - PETS.paseoPauseS[0]) : Math.random() * 3; }
+    a.cruise ??= MOTION.walkMS[a.cat ? "cat" : "dog"] * (1 + (Math.random() - 0.5) * 2 * MOTION.varyK);
+    a.goal ??= a.ang;
+    a.v = Math.max(0, a.v || 0);
+    if (a.pause > 0) {
+      a.pause -= dt;
+      a.v = Math.max(0, a.v - MOTION.accelMS2 * ppm * dt);
+    } else {
+      // el rumbo deseado vaga despacio; el cuerpo lo sigue a lo sumo `turnDegS`
+      a.goal += (Math.random() - 0.5) * 2 * WANDER * dt;
+      let d = Math.atan2(Math.sin(a.goal - a.ang), Math.cos(a.goal - a.ang));
+      a.ang += Math.max(-TURN * dt, Math.min(TURN * dt, d));
+      // dobla más despacio de lo que camina: en una vuelta cerrada baja el paso
+      const target = a.cruise * ppm * (0.45 + 0.55 * Math.max(0, Math.cos(d)));
+      a.v += Math.max(-MOTION.accelMS2 * ppm * dt, Math.min(MOTION.accelMS2 * ppm * dt, target - a.v));
+      // se echa, en promedio, cada `pauseEveryS` segundos de caminata
+      if (Math.random() < dt / MOTION.pauseEveryS) a.pause = petPause(a);
     }
-    else { a.ang += Math.PI * (0.5 + Math.random()); a.pause = 0.3 + Math.random(); }
+    if (a.v <= 0.01) continue;
+    const step = a.v * dt, nx = a.x + Math.cos(a.ang) * step, ny = a.y + Math.sin(a.ang) * step;
+    if ((a.cls || STREET_CLS).includes(W.surfaceAt(nx, ny))) {
+      a.x = nx; a.y = ny;
+      a.ph = (a.ph || 0) + step / (MOTION.strideM * ppm);
+    } else {
+      // el borde: frena y vuelve hacia adentro dando la vuelta, no de un salto
+      a.v *= 0.5;
+      a.goal = a.ang + Math.PI * (0.7 + 0.6 * Math.random());
+    }
   }
 }
 

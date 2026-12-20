@@ -447,6 +447,11 @@ registerLampSource((view, pad) => {
   return seasonFixtures(view, pad)
     .filter((item) => item.kind !== "park-speaker")
     .map((item) => {
+      // LOS FAROLES DEL PARQUE (`domain/parkLamps.js`, `villa-lamp`) no son un adorno: son el alumbrado del parque, una
+      // luminaria de su tipo con su fuerza, a su alto
+      if (SEASON_LIGHT.lampKinds.includes(item.kind)) {
+        return { x: item.x, y: item.y, type: SEASON_LIGHT.lampType, intensity: 1, heightM: item.heightM };
+      }
       const base = meanRgb(item.lights) || undefined;
       // cuánto de este adorno ya alcanzó la onda (la mitad de sus bombillas basta para leerla)
       const lit = wave ? lightBand(show.time, item.waveStart, 0.5) : 0;

@@ -52,8 +52,9 @@ function build(R, kind, coat, [kh, kv], step, sway) {
 export function drawPet(an, t) {
   claimed3d("animals", () => {
     const kind = an.cat ? "cat" : "dog", coat = coatOf(an, kind), k = P.scaleK[kind];
-    const walking = !(an.pause > 0);
-    const step = walking ? Math.sin((an.ph ?? 0) * Math.PI * 2 * P.stepHz / 5) : 0;
+    // la marcha sigue la distancia (`spawns.js → updateAnimals`: `ph` cuenta pasos) y se apaga al frenar
+    const walking = (an.v || 0) > 0.05;
+    const step = walking ? Math.sin((an.ph ?? 0) * Math.PI) * Math.min(1, (an.v || 0) / (0.5 * PX_PER_M)) : 0;
     const sway = Math.sin((t || 0) * 3 + (an.ph ?? 0)) * P.tailSwayM;
     const topM = P[kind].ears.z[1] * k[1];
     fillRigShadow(ctx, sunShadow(1).alpha * V3D.shadowAlpha, V3D.shade.shadow, (mode) => {

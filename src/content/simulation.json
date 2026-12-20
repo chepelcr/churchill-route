@@ -215,7 +215,18 @@
     "paseoCatShare": 0.9,
     "paseoPauseS": [2, 9],
     "streetSurfaces": ["ACERA", "ROAD", "BEACH"],
-    "streetCatShare": 0.4
+    "streetCatShare": 0.4,
+    "motion": {
+      "_note": "CÓMO CAMINA UN ANIMAL (`spawns.js → updateAnimals`). Antes andaban a 26 px/s (~8 m/s, casi 30 km/h), giraban de golpe y se paraban con un sorteo POR CUADRO: un hervidero. Ahora cada uno tiene su paso (`walkMS`, en m/s, por especie, con `varyK` de diferencia entre individuos), arranca y frena con `accelMS2`, dobla a lo sumo `turnDegS` grados por segundo hacia un rumbo que vaga despacio (`wanderDegS`), y se detiene en promedio cada `pauseEveryS` segundos de caminata un rato de `pauseS` (los del paseo, `paseoPauseS`). Al toparse con algo que no es su suelo, da la vuelta poco a poco y no de un salto. La marcha de las patas sigue la DISTANCIA (`strideM` por paso), así que no patinan.",
+      "walkMS": { "cat": 0.7, "dog": 1.05 },
+      "varyK": 0.25,
+      "accelMS2": 1.2,
+      "turnDegS": 75,
+      "wanderDegS": 35,
+      "pauseEveryS": 7,
+      "pauseS": [1.2, 4],
+      "strideM": 0.32
+    }
   },
   "trafficQueue": {
     "_note": "LAS PRESAS: un carro no se le monta encima al de adelante (`physics.js → yieldFor`). Mira lo que recorre en `reactS` más `gapM` desde su trompa; si ahí hay otro vehículo que va más o menos para el mismo lado (menos de `headingDeg` de diferencia) y en su carril (sus anchos más `sideM`), frena hasta quedar a `gapM` de su cola, y arranca cuando el otro avanza — así se forma la fila detrás de un bus en su parada o de tu vehículo parado. Para que dos que se miran en un cruce no se esperen para siempre, quien lleva `giveUpS` parado por otro carro se lo salta `graceS`. Al aparecer, un carro no nace a menos de `spawnClearM` de otro.",

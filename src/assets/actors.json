@@ -3994,10 +3994,9 @@
       "cat": "#4a4046",
       "dog": "#a5763f",
       "view3d": {
-        "_note": "EL GATO Y EL PERRO EN VÓXELES (`c2d/pets.js`): cajas del aparejo en METROS de verdad, agrandadas `scaleK` [en planta, en altura]. Lo mismo en el lienzo y en 3D. `coats`: los pelajes, uno por animal por su semilla — `base` el cuerpo, `light` la panza y la cara, `dark` las orejas, la cola y las patas; `patch` (opcional) una mancha en el lomo. Las patas se mueven con `strideM` al paso (`stepHz`), la cola se mece (`tailSwayM`).",
+        "_note": "EL GATO Y EL PERRO EN VÓXELES (`c2d/pets.js`): cajas del aparejo en METROS de verdad, agrandadas `scaleK` [en planta, en altura]. Lo mismo en el lienzo y en 3D. `coats`: los pelajes, uno por animal por su semilla — `base` el cuerpo, `light` la panza y la cara, `dark` las orejas, la cola y las patas; `patch` (opcional) una mancha en el lomo. Las patas se abren `strideM` y siguen la distancia que el animal camina (`simulation.json → pets.motion.strideM` es lo que mide un paso), la cola se mece (`tailSwayM`).",
         "scaleK": {"cat": [4.2, 2.4], "dog": [3.2, 2.2]},
         "_scaleK": "[en planta, en altura]: en planta cada uno llega al tamaño que tenía la calcomanía de antes (~12 px, unos 3,8 m del juego) para leerse desde arriba como siempre; en altura se exagera menos, como la gente del puerto (×1,83 a ×2,4), o un gato quedaría casi de la estatura de quien pasa.",
-        "stepHz": 2.6,
         "strideM": 0.035,
         "tailSwayM": 0.05,
         "eyes": "#1d2420",

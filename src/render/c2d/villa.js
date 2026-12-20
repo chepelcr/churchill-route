@@ -65,7 +65,7 @@ function deck(R, item) {
         if (!R.shadow && R.ground) {
           const mid = (a + end) / 2, at = R.ground(x, mid), L = LIGHTS.light.ramp;
           emitLight(`rampa:${item.id}:${x.toFixed(2)}:${a.toFixed(2)}`, { x: at[0], y: at[1], rgb: hexRgb(V.light) || undefined,
-            intensity: L.intensity, r: (end - a) * L.rK * PX_PER_M, heightM: z(mid) + 0.3 });
+            intensity: L.intensity, r: (end - a) * L.rK * PX_PER_M, heightM: z(mid) + 0.3, point: true });
         }
         dock(R,item.widthM/2,left,right,end,-1);
         continue;
@@ -440,7 +440,7 @@ function lantern(R, light, x, y, z, size = 1) {
     const c = p(0, 0, mid), at = R.ground(c[0], c[1]), L = LIGHTS.light.lantern;
     emitLight(light?.id ? `farol:${light.id}` : `farol:${Math.round(at[0])}:${Math.round(at[1])}`, {
       x: at[0], y: at[1], rgb: hexRgb(d.glow) || undefined, intensity: L.intensity * power * size,
-      r: L.rM * PX_PER_M * size, heightM: c[2],
+      r: L.rM * PX_PER_M * size, heightM: c[2], point: true,
     });
   }
 }

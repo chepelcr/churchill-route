@@ -4,7 +4,7 @@
 import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
 import { GAME_MODE, GEOMETRY_KIND, SURFACE_ROLE, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
-import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat } from "./state.js";
+import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat, animals } from "./state.js";
 import { advanceParade, advanceVisitors, musicLevel, paradeBodies } from "./villa.js";
 import { maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
@@ -1229,7 +1229,7 @@ function crowdFree(pe, x, y) {
   if (pe.villaGuest) return parkFooting(x, y);
   return (pe.cls || PED_CLS).includes(W.surfaceAt(x, y));
 }
-const crowdWalking = (pe) => pe.stroll ? !(pe.stroll.wait > 0) : !(pe.wait > 0) && !pe.stationary;
+const crowdWalking = (pe) => pe.pet ? !(pe.pause > 0) : pe.stroll ? !(pe.stroll.wait > 0) : !(pe.wait > 0) && !pe.stationary;
 
 // World-entity advancement (traffic, pedestrians, animals, gulls, boats,
 // floats/particles). Also drives the menu attract mode, where there is no
@@ -1269,9 +1269,12 @@ export function advanceEntities(dt, withPlayer = true) {
 
   // nadie se encima: antes de caminar, cada quien se corre lo que se metió en el espacio del otro (`crowd.js`)
   // el tamborilero entra como estorbo fijo: quien se le cruza se corre (`villa.js → paradeBodies`)
-  const drummer = paradeBodies();
-  keepApart(drummer.length ? [...pedestrians, ...drummer] : pedestrians, W.PX_PER_M,
-    (pe) => (pe.drummer ? "fixed" : crowdRole(pe)), crowdFree, crowdWalking);
+  // …y los animales y tu avatar también: un gato se aparta de la gente y la gente de él; quien camina a pie es un
+  // estorbo fijo para los demás (su propio paso ya lo frena contra ellos, más abajo)
+  const drummer = paradeBodies(), walker = state.parkWalk?.actor;
+  const bodies = [...pedestrians, ...animals, ...drummer];
+  if (walker) bodies.push({ x: walker.x, y: walker.y, ang: walker.ang || 0, drummer: true });
+  keepApart(bodies, W.PX_PER_M, (pe) => (pe.drummer ? "fixed" : crowdRole(pe)), crowdFree, crowdWalking);
   advanceVisitors(dt, parkWalkFloor);
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
   // a speeding player makes them bolt across the street

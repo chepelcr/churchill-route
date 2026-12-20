@@ -420,7 +420,7 @@ function cribLight(R, item, f, base) {
   C.lights.forEach((l, i) => {
     const at = R.ground(f.u, f.v + l.atM[0]);
     emitLight(`pesebre:${item.id}:${i}`, { x: at[0], y: at[1], rgb: hexRgb(l.color) || undefined,
-      intensity: C.mapIntensity * Math.min(1, l.intensity), r: l.distanceM * 2 * PX_PER_M, heightM: base + l.atM[1] });
+      intensity: C.mapIntensity * Math.min(1, l.intensity), r: l.distanceM * 2 * PX_PER_M, heightM: base + l.atM[1], point: true });
   });
 }
 

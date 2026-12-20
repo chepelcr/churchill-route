@@ -68,14 +68,17 @@
       "gain": 0.8, "alpha": 0.75, "lensK": 4.5, "lensAlpha": 0.8, "tailGain": 0.75, "tailAlpha": 0.6
     },
     "lantern": {
-      "_note": "EL FAROL DE LA VILLA ALUMBRA (`c2d/villa.js → lantern`): una luz del color de su vidrio (`villaLights.js → lanternDesign().glow`), con su fuerza (`power`) y su pulso, en un radio de `rM` metros; `intensity` es la de un farol de fuerza 1.",
-      "rM": 5.5, "intensity": 0.85
+      "_note": "EL FAROL DE LA VILLA ALUMBRA (`c2d/villa.js → lantern`): una luz del color de su vidrio (`villaLights.js → lanternDesign().glow`), con su fuerza (`power`) y su pulso, en un radio de `rM` metros; `intensity` es la de un farol de fuerza 1. Es una luz CHICA y sale de su cajita: en 3D es una luz puntual a su alto (`point`), no un pozo en el suelo.",
+      "rM": 3.5, "intensity": 0.4
     },
     "season": {
       "_note": "LOS ADORNOS DE LA TEMPORADA ALUMBRAN CON SUS BOMBILLAS (`c2d/seasons.js`): el color es el promedio de su paleta (`lights` de cada adorno), y cuando pasa la onda del espectáculo se va al color de la onda y sube a `waveBoost` veces. `rK` es su radio en fracción del ancho del adorno (los túneles y el pesebre) o `rM` metros; `intensity` por clase, `default` para las demás.",
       "rK": 0.85, "rM": 8.3, "waveBoost": 1.8,
       "intensity": { "christmas-tree": 0.34, "nativity": 0.34, "default": 0.18 },
-      "wideKinds": ["light-tunnel", "nativity"]
+      "wideKinds": ["light-tunnel", "nativity"],
+      "lampKinds": ["villa-lamp"],
+      "lampType": "warm",
+      "_lampKinds": "los faroles del parque pasan por la misma lista que los adornos (`content/seasons.js → seasonFixtures`) pero alumbran como faroles: su tipo (`lampType`), fuerza 1 y su alto"
     },
     "crib": {
       "_note": "LA LUZ DEL NIÑO EN EL PESEBRE: dos fuentes cálidas a lo largo del lecho (`atM`: [corrida a lo largo de la cuna, alto] desde el Niño, `distanceM`, `decay`), que en 3D son `PointLight` (`three/collector.js → illuminateCrib`: la geometría del primer plano tapa el brillo al pasar ante la cuna) y en el lienzo un pozo en el mapa de luz con `mapIntensity` (`c2d/nativity.js`). `halos`: la aureola detrás de la cabeza y el resplandor sobre la manta, con la caída `halo`.",
@@ -93,13 +96,16 @@
     },
     "view3d": {
       "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos lo que baja la cabeza (lo mayor de `lensDropM` y el alto de `headM`) y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). CADA LUZ TIENE SU DIRECCIÓN: un farol cae derecho desde su lente; una luz con `from` (la torre de un estadio) sale de ese punto —a su alto, o `towerHeightM`— inclinada hacia donde cae su pozo, con `towerCandela`; y los faros alumbran hacia adelante. Los faros del jugador son un foco más (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
-      "candela": 46,
+      "candela": 160,
       "towerHeightM": 18,
-      "towerCandela": 160,
-      "beamCandela": 26,
+      "towerCandela": 520,
+      "beamCandela": 90,
       "beamHeightM": 0.8,
       "beamReachK": 1.4,
       "lensClearM": 0.25,
+      "pointLights": 3,
+      "pointCandela": 9,
+      "_candela": "three reparte la luz directa entre π (`BRDF_Lambert`): bajo un farol a 6,5 m el suelo recibe candela/42/π; con 160 eso es ~1,2 en el rojo del sodio, o sea el suelo vuelve a su color como en el mapa del lienzo. `pointLights`/`pointCandela`: las luces chicas que salen de un punto (`point`).",
       "decay": 2,
       "reachK": 1.25,
       "coneDeg": 72,

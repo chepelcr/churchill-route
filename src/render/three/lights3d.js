@@ -9,7 +9,7 @@
 // tipo nuevo o de una fuente nueva, aparece en las dos vistas a la vez: no hay una lista de luces del 3D.
 import {
   AddEquation, CanvasTexture, CircleGeometry, Color, CustomBlending, OneMinusDstColorFactor, DynamicDrawUsage, InstancedMesh,
-  Mesh, MeshBasicMaterial, Object3D, OneFactor, PlaneGeometry, ShadowMaterial, SpotLight,
+  Mesh, MeshBasicMaterial, Object3D, OneFactor, PlaneGeometry, PointLight, ShadowMaterial, SpotLight,
 } from "three";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { lampsInView } from "../c2d/nightlights.js";
@@ -115,6 +115,24 @@ export function createLampLights(scene) {
     scene.add(m);
     return m;
   });
+  // LAS LUCES PUNTUALES: unas pocas, siempre las mismas (cambiar cuántas hay recompila los materiales)
+  const PL = Array.from({ length: V3.pointLights }, () => {
+    const light = new PointLight(0xffffff, 0, 4, V3.decay);
+    scene.add(light);
+    return light;
+  });
+  function placePoints(points, strength, groundAt, ppm, fx, fz) {
+    points.sort((a, b) => ((a.x / ppm - fx) ** 2 + (a.y / ppm - fz) ** 2) - ((b.x / ppm - fx) ** 2 + (b.y / ppm - fz) ** 2));
+    PL.forEach((light, i) => {
+      const lamp = points[i];
+      if (!lamp) { light.intensity = 0; return; }
+      const Lt = lampLight(lamp, strength);
+      light.position.set(lamp.x / ppm, groundAt(lamp.x, lamp.y) + Lt.heightM, lamp.y / ppm);
+      light.color.setRGB(Lt.rgb[0], Lt.rgb[1], Lt.rgb[2]).convertSRGBToLinear();
+      light.distance = Lt.rPx / ppm;
+      light.intensity = V3.pointCandela * Lt.intensity;
+    });
+  }
   let shadowsFor = -1;
   const setShadows = (k) => {
     if (k === shadowsFor) return;
@@ -132,10 +150,10 @@ export function createLampLights(scene) {
       const Q = tuning.quality(), active = Math.min(SPOTS, Q.lampLights ?? SPOTS);
       setShadows(Math.min(active, Q.lampShadows ?? 0));
       const on = strength > 0.02;
-      pools.visible = on && !mixed;
-      if (!on) { for (const l of near) l.intensity = 0; for (const d of discs) d.visible = false; pools.count = 0; return; }
+      pools.visible = on && !mixed && L3.groundPools;
+      if (!on) { for (const l of near) l.intensity = 0; for (const l of PL) l.intensity = 0; for (const d of discs) d.visible = false; pools.count = 0; return; }
       const lamps = lampsInView(view);
-      const ranked = [];
+      const ranked = [], points = [];
       let n = 0;
       // Contamos las lámparas que pueden coincidir cerca del centro de cada halo.
       // Una celda de medio radio evita atenuarlo por las luces de la otra acera.
@@ -154,10 +172,13 @@ export function createLampLights(scene) {
       for (const lamp of lamps) {
         // LOS FAROS: el del jugador es un foco, el primero de todos; los del tráfico alumbran sólo el suelo del lienzo
         if (lamp.beam) { if (lamp.player) ranked.push({ d: -1, beam: lamp }); continue; }
+        // UNA LUZ CHICA QUE SALE DE UN PUNTO (el farol en la mano, la luz del Niño, la tira de una rampa): una luz
+        // puntual a su alto, en todas las direcciones; ni foco hacia abajo ni pozo en el suelo
+        if (lamp.point) { points.push(lamp); continue; }
         const Lt = lampLight(lamp, strength), X = lamp.x / ppm, Z = lamp.y / ppm, G = groundAt(lamp.x, lamp.y);
         const rM = (Lt.rPx / ppm) * L3.poolK;
         ranked.push({ d: (X - fx) ** 2 + (Z - fz) ** 2, X, G, Z, Lt, from: lamp.from });
-        if (mixed || n >= MAX) continue;
+        if (mixed || !L3.groundPools || n >= MAX) continue;
         const rgb = Lt.spec.halo || [255, 224, 125];
         dummy.position.set(X, G + L3.liftM, Z);
         dummy.scale.set(rM * 2, 1, rM * 2);
@@ -175,6 +196,7 @@ export function createLampLights(scene) {
       pools.instanceMatrix.needsUpdate = true;
       if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
       ranked.sort((a, b) => a.d - b.d);
+      placePoints(points, strength, groundAt, ppm, fx, fz);
       // los faros del jugador van en el ÚLTIMO foco activo: los primeros tiran sombra, y ésa es de los faroles
       const bi = ranked.findIndex((r) => r.beam);
       if (bi >= 0 && active > 0) { const [b] = ranked.splice(bi, 1); ranked.splice(Math.min(active - 1, ranked.length), 0, b); }

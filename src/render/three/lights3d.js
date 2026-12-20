@@ -101,7 +101,10 @@ export function createLampLights(scene) {
     light.castShadow = false;
     light.shadow.mapSize.set(V3.shadowMap, V3.shadowMap);
     light.shadow.bias = V3.shadowBias;
-    light.shadow.camera.near = 0.3;
+    // LA SOMBRA EMPIEZA A `shadowNearM` DE LA LUZ: lo que está pegado al foco —la carcasa de un farol de la calle, el
+    // farolito de vidrio de los del parque— no entra al mapa de sombras, o tapa toda su luz y deja un cuadro negro
+    // debajo; la gente y lo que pasa bajo el farol, más lejos, sí
+    light.shadow.camera.near = V3.shadowNearM;
     scene.add(light, light.target);
     return light;
   });

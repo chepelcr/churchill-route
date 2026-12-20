@@ -112,6 +112,7 @@
       "penumbra": 0.85,
       "defaultHeightM": 6,
       "shadowMap": 512,
+      "shadowNearM": 1.3,
       "shadowOpacity": 0.5,
       "shadowBias": -0.0006
     }

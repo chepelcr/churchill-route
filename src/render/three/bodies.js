@@ -363,8 +363,40 @@ function addTiers(mesh, body, municipal) {
       const center = top.reduce((a, p) => [a[0] + p[0] / top.length, a[1], a[2] + p[2] / top.length], [0, base + tier.z1 + roof.rise, 0]);
       top.forEach((a, i) => mesh.triangle(a, center, top[(i + 1) % top.length], inkOf(roof.ink || tier.cap)));
     } else mesh.polygon(top, inkOf(tier.cap || tier.wall));
+    if (tier.mosaic && !tier.roof) mosaic(mesh, tier, base);
     if (tier.railing) railing(mesh, top, tier.railing);
     if (tier.truss) truss(mesh, top, tier.truss);
+  }
+}
+
+// EL MOSAICO ANTIGUO EN 3D (`tier.mosaic`, el piso de la Capitanía y de las iglesias viejas): las MISMAS losetas que
+// pinta el lienzo (`c2d/bodies.js → buildMosaic`) —de `everyM`, alineadas con la primera arista de la huella, con su
+// fondo, su rombo y su centro, un cuadro sí y otro no con las tintas cambiadas—, como caras un pelo sobre la tapa.
+// Sin esto la tapa salía de un solo color: el crema del fondo
+function mosaic(mesh, tier, base) {
+  const { everyM, inks } = tier.mosaic, pts = tier.pts, ppm = W.PX_PER_M, s = everyM * ppm;
+  if (!(s > 0)) return;
+  let ex = pts[2] - pts[0], ey = pts[3] - pts[1];
+  const el = Math.hypot(ex, ey) || 1; ex /= el; ey /= el;
+  const nx = -ey, ny = ex, ox = pts[0], oy = pts[1];
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (let i = 0; i < pts.length; i += 2) {
+    const dx = pts[i] - ox, dy = pts[i + 1] - oy, u = dx * ex + dy * ey, v = dx * nx + dy * ny;
+    u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const at = (u, v, lift) => {
+    u = Math.max(u0, Math.min(u1, u)); v = Math.max(v0, Math.min(v1, v));
+    return [(ox + ex * u + nx * v) / ppm, base + tier.z1 + lift, (oy + ey * u + ny * v) / ppm];
+  };
+  const quad = (pp, lift, ink) => mesh.polygon(pp.map(([u, v]) => at(u, v, lift)), ink);
+  const [bg, rh, dot, alt] = [inks[0], inks[1], inks[2], inks[3] || inks[0]].map(inkOf);
+  for (let i = Math.floor(u0 / s); i * s < u1; i++) for (let j = Math.floor(v0 / s); j * s < v1; j++) {
+    const a = i * s, b = j * s, c = (i + j) & 1, m = s / 2, r = s * 0.36, q = s * 0.11;
+    if (c) quad([[a, b], [a + s, b], [a + s, b + s], [a, b + s]], 0.004, alt);
+    // el rombo y el centro sólo en una loseta entera: recortados contra el borde se deformarían
+    if (a < u0 || a + s > u1 || b < v0 || b + s > v1) continue;
+    quad([[a + m, b + m - r], [a + m + r, b + m], [a + m, b + m + r], [a + m - r, b + m]], 0.008, c ? bg : rh);
+    quad([[a + m - q, b + m - q], [a + m + q, b + m - q], [a + m + q, b + m + q], [a + m - q, b + m + q]], 0.012, dot);
   }
 }
 

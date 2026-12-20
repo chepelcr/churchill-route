@@ -6,7 +6,7 @@
 // SIN caché cada `services.json → updates.pollMinutes`, al volver a la pestaña y al recuperar la red; si no es el
 // suyo, avisa (`onUpdate`) y `applyUpdate()` hace la actualización entera: el service worker nuevo, la caché vacía y
 // la página recargada con una URL que ninguna caché tiene. En el APK la página viene dentro de la app: se pregunta al
-// sitio publicado de su rama y el botón baja el APK nuevo, que es lo único que la actualiza.
+// sitio publicado de su rama (con el HTTP nativo, que no pasa por CORS) y el botón baja el APK nuevo, que es lo único que la actualiza.
 import SERVICES from "../content/services.json" with { type: "json" };
 
 const U = SERVICES.updates || {};
@@ -37,9 +37,7 @@ export async function checkForUpdate() {
   const base = origin();
   if (BUILD === "dev" || base === null) return null;
   try {
-    const res = await fetch(`${base}/version.json?t=${Date.now()}`, { cache: "no-store" });
-    if (!res.ok) return null;
-    const { build } = await res.json();
+    const { build } = await readVersion(`${base}/version.json?t=${Date.now()}`);
     if (!build || build === BUILD) return null;
     latest = { build, native: NATIVE };
     for (const fn of listeners) fn(latest);
@@ -47,6 +45,19 @@ export async function checkForUpdate() {
   } catch {
     return null;
   }
+}
+
+// EN EL APK SE PREGUNTA CON EL HTTP NATIVO (`CapacitorHttp`): la página de la app vive en `https://localhost` y el
+// sitio publicado no la deja leer su `version.json` por CORS; una petición nativa no pasa por esa regla del navegador
+async function readVersion(url) {
+  if (NATIVE) {
+    const { CapacitorHttp } = await import("@capacitor/core");
+    const res = await CapacitorHttp.get({ url, headers: { "Cache-Control": "no-cache" } });
+    if (res.status !== 200) return {};
+    return typeof res.data === "string" ? JSON.parse(res.data) : res.data || {};
+  }
+  const res = await fetch(url, { cache: "no-store" });
+  return res.ok ? res.json() : {};
 }
 
 /** Empieza a vigilar: al rato de arrancar, cada `pollMinutes`, al volver a la pestaña y al recuperar la red. */

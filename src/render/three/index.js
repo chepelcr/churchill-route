@@ -14,6 +14,7 @@ import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
 import { createSky } from "./sky3d.js";
 import { skyLight } from "../../game/sky.js";
+import { ambientLight } from "../lightModel.js";
 import { createLampLights } from "./lights3d.js";
 import { surfacePoint } from "./geometry.js";
 import { buildTile, disposeTile } from "./world.js";
@@ -45,6 +46,8 @@ const SHADOW_MAX_M = 260; // …y lo más que se estira para la vista de arriba
 const TALLEST_M = 40;    // lo más alto que se levanta cerca de la cámara (la torre del tanque, el Palacio, una iglesia)
 const flashWhite = new Color(PALETTE.flash);   // el cielo de un relámpago
 const skyBounce = new Color(PALETTE.skyBounce), landBounce = new Color(PALETTE.landBounce), sunWhite = new Color(PALETTE.sun);
+// la luz del cielo del modelo, por canal (`lightModel.js → ambientLight`), reusada cada cuadro
+const skyLightK = new Color();
 const day = new Color(PALETTE.day), night = new Color(PALETTE.night), storm = new Color(PALETTE.overcast);
 // LA LUZ DE CADA HORA (`materials.json → captureLighting.phases`), mezclada con el continuo del cielo y la tormenta
 const PHASE_LIGHT = Object.fromEntries(Object.entries(PALETTE.phases).map(([k, v]) => [k, {
@@ -393,12 +396,15 @@ export function setupPerspective(canvas) {
     const above = camera.position.y - gz;
     const near = clamp((above - TALLEST_M) * 0.5, 0.09, 40);
     if (Math.abs(camera.near - near) > 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
-    // la luz de la vista del juego con el tinte del lienzo encima (la `over` de `draw`)
-    const darkness = nightLevel(), st = stormLevel();
-    sky.intensity = mix(mix(2.3, 0.95, Math.max(darkness, st / 2)), 3.15, darkness);
-    sky.color.copy(skyBounce); sky.groundColor.copy(landBounce);
-    sun.color.copy(sunWhite);
-    sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(1.6, 0.12, Math.max(darkness, st));
+    // LA LUZ ES LA DEL LIENZO (`render/lightModel.js`): la de día, multiplicada por la misma luz del cielo que
+    // multiplica el suelo —así un carro de noche se ve como el asfalto que pisa— y los focos de las lámparas
+    // cercanas encima, que sí alumbran lo que se levanta y tiran su sombra
+    const darkness = nightLevel(), st = stormLevel(), amb = ambientLight();
+    skyLightK.setRGB(amb[0], amb[1], amb[2]).convertSRGBToLinear();
+    sky.intensity = mix(2.3, 0.95, st / 2);
+    sky.color.copy(skyBounce).multiply(skyLightK); sky.groundColor.copy(landBounce).multiply(skyLightK);
+    sun.color.copy(sunWhite).multiply(skyLightK);
+    sun.intensity = state.inMunicipalTunnel ? 0.32 : mix(1.6, 0.12, st);
     // el sol del lienzo: las sombras de lo 3D caen hacia donde caen las del 2D
     const ray = sunDirection3(), FX = fx / W.PX_PER_M, FZ = fy / W.PX_PER_M;
     sun.target.position.set(FX, gz, FZ);
@@ -408,7 +414,7 @@ export function setupPerspective(canvas) {
     // sin lluvia (la pone el lienzo encima), pero el tornado sí: el embudo 3D, visto desde arriba
     storm3d.update({ eye: camera.position, t: tSeconds, force: 0, show: 0, tor: liveTornado(), ceilingM: above,
       groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M, dark: darkness });
-    lamps3d.update({ view: { x0: 0, y0: 0, x1: 0, y1: 0 }, strength: 0, eye: camera.position,
+    lamps3d.update({ view: frame.view, strength: lightLevel(), eye: camera.position, mixed: true, focus: { x: fx, y: fy },
       groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M });
     materials.veiled.opacity = veilAlpha();
     collector.sink.vehicleReal = 0;

@@ -277,6 +277,37 @@ export function paintWake(g, player, vehicle, timeMs, config) {
 
 const CENTER_LAMP = [0], PAIRED_LAMPS = [-1, 1];
 
+// SÓLO LAS LENTES de los faros y las calaveras: el cono ya no se pinta, es luz (`nightlights.js → beamLight`)
+export function paintHeadlightLenses(g, halfWidth, halfHeight, config) {
+  const front = config.frontCount === 1 ? CENTER_LAMP : PAIRED_LAMPS;
+  const rear = config.rearCount === 1 ? CENTER_LAMP : PAIRED_LAMPS;
+  g.fillStyle = `rgba(${config.color},${config.lampAlpha})`;
+  for (const side of front) {
+    g.beginPath();
+    g.arc(halfWidth - 1, side * halfHeight * 0.55, config.lampR, 0, TAU);
+    g.fill();
+  }
+  g.fillStyle = `rgba(${config.tailColor},${config.tailAlpha})`;
+  for (const side of rear) {
+    g.beginPath();
+    g.arc(-halfWidth + 1, side * halfHeight * 0.55, config.lampR * 0.85, 0, TAU);
+    g.fill();
+  }
+}
+
+// EL CONO DE UN FARO EN EL MAPA DE LUZ: en px de ese mapa, de la lente `o` hacia `tip`, abriendo a `half` de cada
+// lado; un degradado de su color de luz (`rgb`, 0–255) a nada. Se suma (`lighter`) a la luz del cielo
+export function paintBeamLight(g, o, tip, half, rgb, alpha) {
+  const gradient = g.createLinearGradient(o[0], o[1], tip[0], tip[1]);
+  gradient.addColorStop(0, rgba(rgb, alpha));
+  gradient.addColorStop(1, rgba(rgb, 0));
+  const dx = tip[0] - o[0], dy = tip[1] - o[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * half, ny = dx / L * half;
+  g.fillStyle = gradient;
+  g.beginPath();
+  g.moveTo(o[0], o[1]); g.lineTo(tip[0] + nx, tip[1] + ny); g.lineTo(tip[0] - nx, tip[1] - ny);
+  g.fill();
+}
+
 export function paintHeadlights(g, halfWidth, halfHeight, config) {
   const front = config.frontCount === 1 ? CENTER_LAMP : PAIRED_LAMPS;
   const rear = config.rearCount === 1 ? CENTER_LAMP : PAIRED_LAMPS;
@@ -389,21 +420,13 @@ export function paintLuminaire(g, lights, type, x, y, opts, paintPartsAt) {
   g.fill();
 }
 
-export function paintLightPoolMask(g, lights, radius) {
+// EL POZO DE UNA LÁMPARA EN EL MAPA DE LUZ (`nightlights.js`): su color de luz con la caída de `light.stops`, para
+// SUMARSE (`lighter`) a la luz del cielo antes de multiplicar el cuadro
+export function paintLightPool(g, stops, rgb, radius) {
   const gradient = g.createRadialGradient(radius, radius, 0, radius, radius, radius);
-  for (const [offset, alpha] of lights.poolMask.stops) {
-    gradient.addColorStop(offset, rgba(lights.poolMask.rgb, alpha));
-  }
+  for (const [offset, alpha] of stops) gradient.addColorStop(offset, rgba(rgb, alpha));
   g.fillStyle = gradient;
   g.fillRect(0, 0, radius * 2, radius * 2);
-}
-
-export function paintLightWarmPool(g, lights, spec, x, y, radius) {
-  const gradient = g.createRadialGradient(x, y, 0, x, y, radius);
-  gradient.addColorStop(0, rgba(spec.halo, lights.poolMask.warmAlpha));
-  gradient.addColorStop(1, rgba(spec.halo, 0));
-  g.fillStyle = gradient;
-  g.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
 
 export function paintDiffuseGlow(g, x, y, radius, rgb, alpha) {

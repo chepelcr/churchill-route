@@ -25,7 +25,7 @@ export function nullRig(x, y, rot, ppm) {
     ppm, C: [0, 0, 1e6], shadow: true, items: [], silhouette: null,
     P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
     ground: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm], rot, roll: 0,
-    ink: (k) => k, at() {}, flush() {}, line() {}, glowLine() {}, poly() {}, dot() {}, glow() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {},
+    ink: (k) => k, at() {}, flush() {}, line() {}, glowLine() {}, poly() {}, dot() {}, glow() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {}, panel() {},
     circle: (o, e1, e2, r, n = 20, a0 = 0) => circlePts(o, e1, e2, r, n, a0),
     faces: () => true,
   };
@@ -45,7 +45,7 @@ function circlePts(o, e1, e2, r, n = 20, a0 = 0) {
  * Un aparejo que arma su pieza en `faces` (un `Faces` de `three/geometry.js`), parado en (x, y) px de mundo,
  * girado `rot`, con el suelo a `baseZ` metros. `onFlush()` se llama cuando el pintor termina (`R.flush()`).
  */
-export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces, onText = null } = {}) {
+export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces, onText = null, onPanel = null } = {}) {
   const c = Math.cos(rot), s = Math.sin(rot), X0 = x / ppm, Z0 = y / ppm;
   // la pieza ACOSTADA (`roll`): la misma vuelta alrededor de su eje largo que `c2d/rig3d.js → makeRig`, aplicada
   // a cada punto antes de llevarlo al mundo; las normales salen de los triángulos ya acostados
@@ -253,6 +253,12 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
       if (!onText || !str) return;
       const at = W(o);
       onText({ x: at[0] * ppm, y: at[2] * ppm, zM: at[1] - baseZ, ang: rot + Math.atan2(e[1], e[0]), str, hM, maxM, ink, font });
+    },
+    // UN DIBUJO SOBRE UN PLANO (`c2d/rig3d.js → panel`): sus cuatro esquinas en el mundo (metros) para quien recolecta
+    panel(o, ex, ey, box, paint, sig = null) {
+      if (!onPanel) return;
+      const [x0, y0, x1, y1] = box, at = (px, py) => W([o[0] + ex[0] * px + ey[0] * py, o[1] + ex[1] * px + ey[1] * py, o[2] + ex[2] * px + ey[2] * py]);
+      onPanel({ corners: [at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], box, paint, sig });
     },
     faces: () => true,
   };

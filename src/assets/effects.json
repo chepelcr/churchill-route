@@ -781,7 +781,7 @@
           "sunny":  {"top": "#ffffff", "under": "#dfe7f0", "sun": "#fff4de", "sunI": 1.1, "ambient": 2.0},
           "sunset": {"top": "#b9a3c4", "under": "#5d4a72", "sun": "#ff8a4a", "sunI": 2.2, "ambient": 1.0},
           "dawn":   {"top": "#d9c7dc", "under": "#7a6d93", "sun": "#ffb890", "sunI": 1.6, "ambient": 1.1},
-          "night":  {"top": "#1f2742", "under": "#090d1a", "sun": "#aebcff", "sunI": 0.3, "ambient": 0.4},
+          "night":  {"top": "#6a7286", "under": "#343a4b", "sun": "#aebcff", "sunI": 0.3, "ambient": 0.6},
           "storm":  {"top": "#7d858c", "under": "#33393f", "sun": "#b9c1c7", "sunI": 0.25, "ambient": 0.95}
         }
       },
@@ -791,7 +791,7 @@
           "sunny":  ["#dde6ee", "#f1f5f9", "#ffffff"],
           "sunset": ["#8a6f97", "#d99a8a", "#ffd2a8"],
           "dawn":   ["#8f86ad", "#cdb4c9", "#ffe0d0"],
-          "night":  ["#141a2e", "#222b47", "#364165"],
+          "night":  ["#5f6678", "#7a8194", "#9ba2b4"],
           "storm":  ["#3d444b", "#5a626a", "#7b848c"]
         }
       }
@@ -814,9 +814,9 @@
   },
   "_quality": "LA CALIDAD GRÁFICA, el ajuste que el jugador escoge en Ajustes → Gráficos: es el MISMO nivel que `resolution` (alta/media/baja, guardado en `tuning.resolution`), y aquí dice qué enciende cada uno para que el juego se vea bien en un teléfono de gama alta, media o baja. `world`: `3d` es el mundo mixto —lo refinado en 3D sobre el lienzo— y `2d` apaga todo lo 3D y no carga Three. `pixelRatio3d`: los píxeles por píxel CSS de la escena 3D, como mucho (`view3d.pixelRatio` sigue siendo el techo). `clouds`: las nubes de vóxeles que cruzan sobre el mapa (`c2d/clouds.js`); `cloudShadows`: su sombra en el suelo (`c2d/skycover.js`); `stars`: la fracción de estrellas del cielo 3D. `claim3d`: qué del mundo va a la escena 3D — `all` es TODO lo que ya se levanta por los cinco caminos del sumidero (edificios, árboles, faroles, mobiliario, además del tráfico, la gente y tu vehículo), `zones` sólo lo de `render-zones.json`. `?render=2d`/`?render=3d` pasan por encima del nivel para esa visita.",
   "quality": {
-    "alta":  {"claim3d": "all", "world": "3d", "pixelRatio3d": 2, "clouds": true, "cloudShadows": true, "stars": 1},
-    "media": {"claim3d": "all", "world": "3d", "pixelRatio3d": 1.5, "clouds": true, "cloudShadows": true, "stars": 0.6},
-    "baja":  {"claim3d": "zones", "world": "2d", "pixelRatio3d": 1, "clouds": false, "cloudShadows": false, "stars": 0.4}
+    "alta":  {"lampLights": 8, "lampShadows": 1, "claim3d": "all", "world": "3d", "pixelRatio3d": 2, "clouds": true, "cloudShadows": true, "stars": 1},
+    "media": {"lampLights": 6, "lampShadows": 1, "claim3d": "all", "world": "3d", "pixelRatio3d": 1.5, "clouds": true, "cloudShadows": true, "stars": 0.6},
+    "baja":  {"lampLights": 0, "lampShadows": 0, "claim3d": "zones", "world": "2d", "pixelRatio3d": 1, "clouds": false, "cloudShadows": false, "stars": 0.4}
   },
   "_resolution": "LA RESOLUCIÓN DEL LIENZO, que el jugador escoge en Ajustes (`tuning.resolution` → `c2d/gfx.js → setupCanvas`). Es CUÁNTOS píxeles de lienzo hay por píxel CSS, con el `devicePixelRatio` del aparato como techo: un teléfono en horizontal mide ~900x400 CSS y a 2× el juego rasteriza 1,4 millones de píxeles por cuadro — todo relleno, sombra y trazo cuesta en proporción a eso, y en un WebView de gama media es lo que más pesa. A 1,5× es el 56 % de los píxeles y a 1× el 25 %. NO toca el encuadre ni la geometría, sólo la nitidez: el mundo es el mismo y se ve un poco más suave. El APK arranca en `defaultNative` y la web en `defaultWeb`; desde el 2026-12-19 los dos arrancan en `alta` (todo encendido) y quien tenga un teléfono que no aguante la baja en Ajustes.",
   "resolution": {

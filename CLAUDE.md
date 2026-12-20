@@ -85,7 +85,7 @@ The procedure is three steps and it is not optional:
 | **la gente que pasea por un lugar hecho a mano** — el Parque Mora y Cañas, la manzana de la Catedral: cuántos, cuántos en pareja, a qué paso | `src/content/simulation.json` → `strollers` → `src/game/strollers.js` (A* por lo pavimentado y los senderos, sin estructuras, sin el pesebre ni el árbol de la temporada; se rearma cuando cambia la temporada) |
 | **cuánto espacio deja cada quien a los demás** — que dos personas no se encimen cuando hay muchas en un lugar, y que dos que vienen de frente se pasen | `src/content/simulation.json` → `personalSpace` → `src/game/crowd.js` (`physics.js → advanceEntities` dice quién se corre, quién estorba fijo y qué suelo vale para cada uno); prueba `node --test tools/test-crowd.mjs` |
 | **el casco de un barco en 3D** — bancadas, consola, motor, cabina; y **la toalla de quien toma el sol en 3D** | `src/assets/actors.json` → `hull.view3d` → `vesselRigs.js → hull3d` (por el aparejo; en 2D sigue `paintHullSides`) · `src/assets/avatars.json` → `swim.towel` → `three/avatars.js → towelOf` |
-| **a light: street lamp, stadium tower, la del muelle** | `src/assets/lights.json` (+ `LightType`). DÓNDE se para la del muelle y de qué tipo es → `materials.json` → `pier.<style>.lamp` · **cómo se para en 2.5D** (alto, brazo a la calzada, cabeza vista desde arriba) → `stand25` en cada tipo y `stand` |
+| **a light: street lamp, stadium tower, la del muelle** — y **cómo alumbra** (su color, fuerza, caída, el foco 3D con sombra) | `src/assets/lights.json` (+ `LightType`); la luz del cielo y de cada lámpara, para el lienzo y el 3D a la vez → `light` (`render/lightModel.js`); cuántos focos 3D y con sombra → `effects.json → quality.<nivel>.lampLights/lampShadows`. DÓNDE se para la del muelle y de qué tipo es → `materials.json` → `pier.<style>.lamp` · **cómo se para en 2.5D** (alto, brazo a la calzada, cabeza vista desde arriba) → `stand25` en cada tipo y `stand` |
 | **de qué color es un edificio de OSM, y cómo se levanta** | `src/assets/building-styles.json`, por `cat`; su cuerpo (pisos, ventanas, techo según la forma, huellas que se pisan) en `body3d` → `structures.js → paintBuildingsInView`. Hoja: `pnpm shot:roofs` |
 | **la lluvia, sus salpicaduras y la calle encharcada** | `src/assets/hud.json` → `weather.{rain,splash,roadSplash,flood}` |
 | **el cielo: el sol por la fecha, la luna y su fase, las estrellas, las nubes de vóxeles** (desde el suelo y desde arriba) | `src/assets/effects.json` → `sky` (verbos: `game/sky.js`, `game/astro.js`, `three/sky3d.js`, `c2d/clouds.js`, `render/cloudShapes.js`); la sombra de las nubes sigue en `skyCover` y comparte su retícula |
@@ -1450,14 +1450,23 @@ like a jump and was the sampling. A ramp steps ~5.5; a switch steps 159. It also
 walks a lunar MONTH separately, because one day is an eighth of one and leaves
 the moon nearly still.
 
-**LA NOCHE ES UNA CAPA QUE LAS LÁMPARAS PERFORAN** (`c2d/nightlights.js`). The
-city was too dark and the cause was structural, not a brightness value: night is
-`C.tint`, a flat wash over the WHOLE FRAME, so a lamp drawn in the world pass
-sat under the same wash that was darkening it. Now the darkness is filled into
-its own half-resolution canvas, each lamp `destination-out`s a soft disc out of
-it, the layer goes over the frame, and a warm `lighter` pass adds the lamp's own
-colour. Three things make thousands of lamps affordable and none is optional:
-**half resolution** (a light pool is soft, so it costs a quarter and nobody
+**LA LUZ ES UNA SOLA — EL CIELO Y LAS LÁMPARAS, MULTIPLICADOS** (`render/lightModel.js`, `c2d/nightlights.js`,
+`three/lights3d.js`, registro `lights.json → light`). Todo se ve como su color MULTIPLICADO por la luz que le llega:
+la del cielo (`ambientLight`: el tinte del clima leído como luz, con `skyK` y la luna) más la de cada lámpara
+(`lampLight`: el `halo` de su tipo por `lampGain`, con la caída `light.stops`). Antes la noche era una capa que las
+lámparas perforaban y una pasada cálida SUMADA encima: el suelo bajo un farol se lavaba hacia blanco, y en el mundo
+mixto lo 3D se alumbraba de día bajo esa misma capa, así que un carro bajo un farol no recibía su luz. Ahora el lienzo
+arma un mapa de luz a media resolución (el cielo de fondo, las lámparas en `lighter`, las graderías que tapan de vuelta
+a la luz del cielo) y lo compone en `multiply`: a lo sumo el suelo vuelve a su propio color, teñido del de la lámpara.
+La escena 3D lee las mismas dos funciones: el hemisferio y el sol de día por la luz del cielo, y un `SpotLight` por
+lámpara cercana desde su lente, de su color, fuerza y alcance; los primeros tiran sombra (cuántos lo dice
+`effects.json → quality.<nivel>.lampLights/lampShadows`), recibida en el mundo mixto por un disco `ShadowMaterial` que
+se apaga hacia el borde. Una lámpara nueva —de otro color, intensidad o radio— alumbra igual en las dos capas. **Los faros de los vehículos son
+una fuente más** (`entities.js → headlightsAt` registra cada cuadro su `beam`; `lightModel.js → beamLights` da sus conos
+y los pozos de lentes y calaveras, `lights.json → light.beam`): se pintan sólo las lentes, y el del jugador es además
+un foco 3D, en el último lugar para no quitarle la sombra a un farol. **En 3D los lugares refinados van sin rótulos**
+(`worldRenderZones.js → labelHiddenAt`, con el cuadro marcado mixto por `sink3d.js → setMixedFrame`).
+Lo que hace barato el mapa de luz: **half resolution** (a light pool is soft, so it costs a quarter and nobody
 sees), **a pre-rendered sprite blitted** per lamp rather than a
 `createRadialGradient` per lamp per frame, and **per-tile streaming** —
 `street lamps go in the tiles like trees, never global like signs`, because
@@ -1469,8 +1478,8 @@ a junction puts the post IN THE MIDDLE OF THE INTERSECTION — two streets' ends
 coincide there and each offers its own kerb. Working out "am I near a junction?"
 from the road list is exactly the derivation the raster already answers, so
 `place_streetlights` asks what is under the post and drops it unless it is acera
-or land. 198 of 781 were in the roadway. With no lamps in view the painter paints the same tint as before,
-which is what keeps the change honest. `pnpm smoke:night` measures the cost by
+or land. 198 of 781 were in the roadway. With no lamps in view the painter multiplies the frame by the sky's light
+alone, one fill. `pnpm smoke:night` measures the cost by
 interleaving day and night medians — a single before/after comparison measures
 warm-up, which is how it first reported 50 ms.
 
@@ -2172,9 +2181,10 @@ antes de estar debajo. Ahora:
   corre con el sumidero puesto) y `sinkAt(x, y)` en los cinco cuellos de botella para lo que se levanta dentro de
   `src/content/render-zones.json` (el Parque Mora y Cañas y la Municipalidad). Migrar algo más a 3D es sumarle un
   tipo o una zona. Las capas, de abajo arriba: `#game-canvas` (el mundo 2D, `worldOnly`), `#game-perspective` (la
-  escena, con un piso `ShadowMaterial` que sólo recibe las sombras de lo 3D) y `#game-over` (la noche, la lluvia, las
-  nubes, el minimapa: `overOnly`), así el tinte de la noche oscurece por igual lo 2D y lo 3D y la escena se ilumina
-  como de día; las SOMBRAS de lo 3D las sigue pintando el lienzo (`sink.flatShadows`: el aparejo en modo sombra,
+  escena) y `#game-over` (la lluvia, las nubes, los destellos de la noche, el minimapa: `overOnly`). **La luz es UNA
+  sola** (`render/lightModel.js`, ver «LA LUZ ES UNA SOLA» más abajo): la pasada del mundo termina multiplicando el
+  lienzo por el mapa de luz, y la escena se alumbra con la misma luz del cielo y con focos de las lámparas cercanas
+  —así un carro bajo un farol recibe su luz y tira su sombra—; las SOMBRAS DE SOL de lo 3D las sigue pintando el lienzo (`sink.flatShadows`: el aparejo en modo sombra,
   la cola de cuerpos con `shadowOnly`, la línea de la gente, el lote de árboles), porque un mapa de sombras con un
   piso que las reciba a pantalla completa costaba ~27 ms por cuadro rasterizando por software. `2d` apaga todo lo 3D,
   deja el lienzo solo y no carga Three. **Qué modo es lo decide la CALIDAD GRÁFICA** (Ajustes → Gráficos, el mismo nivel

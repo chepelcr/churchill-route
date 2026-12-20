@@ -203,7 +203,8 @@ for (const P of doc.places) {
     place.structures.push(st);
     if (S0.solid) for (const t of tiersOut) if (t.z0 === 0) solids.push(t.pts);
     if (!S0.kit) for (const t of tiersOut) if (t.z0 === 0) bodies.push(t.pts);
-    if (S0.name && !S0.kit && !/^(norte_|mural_)/.test(st.id)) pois.push({ x: Math.round(cx), y: Math.round(cy), name: S0.name, cat: "centro" });
+    if (S0.poi === false) { /* sin nombre en el mapa (`poi: false`) */ }
+    else if (S0.name && !S0.kit && !/^(norte_|mural_)/.test(st.id)) pois.push({ x: Math.round(cx), y: Math.round(cy), name: S0.name, cat: "centro" });
     else if (S0.name && S0.kit && S0.kit !== "bench") pois.push({ x: Math.round(cx), y: Math.round(cy), name: S0.name, cat: "centro" });
     count("estructuras");
   }

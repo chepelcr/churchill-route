@@ -35,7 +35,9 @@ export function drawGate3d(x, y, ang, wPx, text, S, inks) {
       const fr = 0.18;
       R.line([[-half, vf, H - fr / 2], [half, vf, H - fr / 2]], fr, inks.trim);
       R.line([[-half, vf, H - B + fr / 2], [half, vf, H - B + fr / 2]], fr, inks.trim);
-      lettering(g, R, text, vf, half, H - B, H, S, inks.ink);
+      // en 3D (`rigMesh.js`, sin cámara: toda cara «mira») el letrero va en las dos caras, como calcomanía
+      if (!R.C) for (const f of [bd / 2, -bd / 2]) letteringPanel(R, text, f, half, H - B, H, S, inks.ink);
+      else lettering(g, R, text, vf, half, H - B, H, S, inks.ink);
     });
   };
   const sun = sunShadow(1), reach = (half + H) * ppm * 1.5;
@@ -46,6 +48,21 @@ export function drawGate3d(x, y, ang, wPx, text, S, inks) {
   // EL CARRO PASA POR DEBAJO: postes y tablero se pintan después del jugador (`flushOverBodies`);
   // la sombra, que es del suelo, se queda arriba con las demás
   queueOverLike({ x, y, paint: () => { const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", S.shade, H); form(R, ctx); R.flush(); } });
+}
+
+// EL LETRERO EN 3D (`R.panel`): el mismo texto sobre la cara v = vf, derecho para quien lo mira de frente
+const LETTER_PX_PER_M = 24;
+function letteringPanel(R, text, vf, half, z0, z1, S, ink) {
+  const k = LETTER_PX_PER_M, Wm = 2 * half, Bm = z1 - z0, d = vf > 0 ? -1 : 1;
+  const o = [0, vf * 1.02, (z0 + z1) / 2];
+  R.panel(o, [d / k, 0, 0], [0, 0, -1 / k], [-half * k, -Bm / 2 * k, half * k, Bm / 2 * k], (g) => {
+    let fm = S.fontM * k;
+    g.font = `${fm}px '${S.font}', sans-serif`;
+    const room = (Wm - 1.2) * k, tw = g.measureText(text).width;
+    if (tw > room) { fm *= room / tw; g.font = `${fm.toFixed(2)}px '${S.font}', sans-serif`; }
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink;
+    g.fillText(text, 0, 0.05 * k);
+  }, `gate:${text}:${ink}:${S.fontM}:${half.toFixed(2)}:${Bm.toFixed(2)}`);
 }
 
 // el texto sobre la cara v = vf del tablero, de u = -half a +half y de z0 a z1 (metros)

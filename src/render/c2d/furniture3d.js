@@ -418,26 +418,32 @@ function drawPlateSign3d(S, x, y, ang0, vars = null) {
       // dice la verdad: la cara se ve salvo desde bien atrás, y entonces se ve la espalda gris.
       const front = R.faces(tilt3(0, 0, hc0), normal), side = front ? 1 : -1;
       if (!front && !Pl.keepX) { R.poly(ring(), Pl.edge); R.poly(ring(Pl.thickM), Pl.back); return; }
+      // en 3D (un aparejo sin cámara: `rigMesh.js`) la cara siempre «mira», así que la espalda va también: es lo que
+      // se ve de la placa por detrás, donde la calcomanía de la cara es de una sola cara
+      if (!R.C) R.poly(ring(Pl.thickM * 1.05).reverse(), Pl.back);
       R.poly(ring(Pl.thickM * side), Pl.edge);     // el canto, asomando detrás
-      // la afín: px del dibujo (x a la derecha del conductor, y hacia abajo) → el plano de la placa
+      // EL DIBUJO DE LA CARA, por el aparejo (`R.panel`): en el lienzo la afín de siempre —px del dibujo, x a la
+      // derecha del conductor y y hacia abajo, sobre el plano de la placa—, en 3D una calcomanía con esas esquinas
       const o = onPlate(0, 0), ex = onPlate(k / ppm, 0), ey = onPlate(0, -k / ppm);
-      const P0 = R.P(o[0], o[1], o[2]), PX = R.P(ex[0], ex[1], ex[2]), PY = R.P(ey[0], ey[1], ey[2]);
-      ctx.save();
-      ctx.transform(PX[0] - P0[0], PX[1] - P0[1], PY[0] - P0[0], PY[1] - P0[1], P0[0], P0[1]);
-      paintParts(ctx, shapes, frame);
-      for (const w of words) {
-        // la palabra va en el plano de la placa, derecha para el conductor; sólo la UNA VÍA vista desde
-        // atrás se des-espeja sobre su propio punto
-        if (!(Pl.keepX && side < 0)) { paintParts(ctx, [w], frame); continue; }
-        const wx = w.x || 0, wy = w.y || 0;
-        ctx.save(); ctx.translate(wx, wy); ctx.scale(-1, 1);
-        paintParts(ctx, [{ ...w, x: 0, y: 0 }], frame);
-        ctx.restore();
-      }
-      ctx.restore();
+      const hwM = Pl.rectM ? Pl.rectM[0] / 2 : Pl.rM, bx = hwM * ppm / k * 1.04, by = half * ppm / k * 1.04;
+      R.panel(o, [ex[0] - o[0], ex[1] - o[1], ex[2] - o[2]], [ey[0] - o[0], ey[1] - o[1], ey[2] - o[2]], [-bx, -by, bx, by], (g) => {
+        paintParts(g, shapes, frame);
+        for (const w of words) {
+          // la palabra va en el plano de la placa, derecha para el conductor; sólo la UNA VÍA vista desde
+          // atrás se des-espeja sobre su propio punto
+          if (!(Pl.keepX && side < 0)) { paintParts(g, [w], frame); continue; }
+          const wx = w.x || 0, wy = w.y || 0;
+          g.save(); g.translate(wx, wy); g.scale(-1, 1);
+          paintParts(g, [{ ...w, x: 0, y: 0 }], frame);
+          g.restore();
+        }
+      }, `${plateId(S)}:${side}:${vars ? JSON.stringify(vars) : ""}:${k.toFixed(3)}`);
     });
   });
 }
+// una firma por receta de señal, para que en 3D todas las placas iguales compartan su textura
+const PLATE_IDS = new WeakMap();
+const plateId = (S) => { if (!PLATE_IDS.has(S)) PLATE_IDS.set(S, PLATE_IDS.size + 1); return PLATE_IDS.get(S); };
 
 
 /**

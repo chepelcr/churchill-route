@@ -30,13 +30,60 @@
   },
 
   "poolMask": {
-    "_note": "Pre-rendered destination-out mask shared by every lamp. RGB is immaterial to destination-out but explicit so the painter owns no colour literal.",
-    "rgb": "0,0,0",
-    "resolutionScale": 0.5,
-    "warmAlpha": 0.16,
-    "stops": [[0, 1], [0.45, 0.72], [0.78, 0.22], [1, 0]]
+    "_note": "El mapa de luz del lienzo (`c2d/nightlights.js`) va a media resolución: la luz de una lámpara es suave, así que a la mitad no se nota y cuesta un cuarto. Su color y su caída son de `light`.",
+    "resolutionScale": 0.5
   },
 
+  "light": {
+    "_note": "LA LUZ ES UNA SOLA (`render/lightModel.js`). El suelo y todo lo que se levanta se ven como su color MULTIPLICADO por la luz que les llega: la del cielo (de noche sale del tinte del clima y de la luna) más la de cada lámpara. El lienzo la arma como un mapa de luz a media resolución que multiplica el cuadro (`c2d/nightlights.js`); la escena 3D la recibe como luces de verdad —el cielo, el sol y un foco por lámpara cercana, los primeros con sombra (`three/lights3d.js`)—. Como es un producto y no una suma, una lámpara devuelve a lo sumo el color propio del suelo y nunca lo lava a blanco.",
+    "lampGain": 0.66,
+    "skyK": 1.25,
+    "_skyK": "cuánto pesa el tinte del clima en la luz del cielo: el tinte de la noche, leído como luz multiplicada, deja el suelo al 57 %, y con eso un farol no tiene contra qué lucirse. A 1,25 la noche queda al ~47 % y el pozo se lee.",
+    "_lampGain": "cuánta luz suma el centro del pozo de una lámpara de intensidad 1 sobre la del cielo, por canal y con el color de su `halo`. Con el cielo de noche (~0,47) y el ámbar de la luminaria, el rojo llega a 1 y el azul se queda en ~0,75: el suelo bajo la lámpara vuelve a su color, cálido, sin quemarse a blanco.",
+    "stops": [
+      [
+        0,
+        1
+      ],
+      [
+        0.3,
+        0.82
+      ],
+      [
+        0.6,
+        0.42
+      ],
+      [
+        0.85,
+        0.12
+      ],
+      [
+        1,
+        0
+      ]
+    ],
+    "_stops": "la caída de la luz del centro al borde del pozo: la misma curva en el mapa de luz del lienzo y, como `penumbra`, en el foco 3D",
+    "beam": {
+      "_note": "LOS FAROS DE LOS VEHÍCULOS SON LUZ DEL MISMO MODELO (`lightModel.js → beamLights`): su forma (cuántos, cuánto alcanzan, cuánto abren, su color y el de las calaveras) es del vehículo (`effects.json → vehicle.headlights` y cada `vehicles.json → effects.headlights`); esto dice cuánto alumbran. `gain`/`alpha`: el cono, del color del faro, sumado a la luz del cielo; `lensK`/`lensAlpha`: el pozo chico alrededor de cada lente (`lampR` por `lensK`); `tailGain`/`tailAlpha`: el de las calaveras. En 3D el del jugador es además un foco (`view3d.beam*`).",
+      "gain": 0.8, "alpha": 0.75, "lensK": 4.5, "lensAlpha": 0.8, "tailGain": 0.75, "tailAlpha": 0.6
+    },
+    "view3d": {
+      "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos `lensDropM` y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). Los faros del jugador son un foco más (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
+      "candela": 46,
+      "beamCandela": 26,
+      "beamHeightM": 0.8,
+      "beamReachK": 1.4,
+      "lensClearM": 0.25,
+      "decay": 2,
+      "reachK": 1.25,
+      "coneDeg": 72,
+      "penumbra": 0.85,
+      "defaultHeightM": 6,
+      "shadowMap": 512,
+      "shadowOpacity": 0.5,
+      "shadowBias": -0.0006
+    }
+  },
   "types": {
     "warm": {
       "note": "La luminaria de sodio de toda la vida — la calle de Puntarenas de noche es este amarillo. Es el tipo por defecto: una luz sin `lightType` es ésta.",

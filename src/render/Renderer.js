@@ -27,6 +27,7 @@
 // three.js transparente encima (`sink3d.js → claimed3d / sinkAt`, `three/index.js → drawMixed`), y lo demás se
 // pinta en 2D como siempre. Encima de las dos va el pase de pantalla (la noche, la lluvia, el minimapa) en su propio
 // lienzo, así el tinte de la noche oscurece igual lo 2D y lo 3D. `2d` es el lienzo solo; `3d`, la escena entera.
+import { setMixedFrame } from "./sink3d.js";
 import {
   setupCanvas as c2dSetup, render as c2dRender, setPixiLandmarks, paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./canvas2d.js";
@@ -172,6 +173,7 @@ function mixedFrame(tSeconds, camera, dt, prof, started) {
     overCanvas.style.pointerEvents = "none";
     layer.after(overCanvas);
     mixedOn = true;
+    setMixedFrame(true);
   }
   if (!perspective.drawMixed(camera, dt, { ...gamePose(camera), world: true }, tSeconds,
     () => c2dRender(tSeconds, camera, { worldOnly: true }))) { leaveMixed(); return false; }
@@ -188,6 +190,7 @@ function mixedFrame(tSeconds, camera, dt, prof, started) {
 function leaveMixed() {
   if (!mixedOn) return;
   mixedOn = false;
+  setMixedFrame(false);
   overCanvas?.remove();
   perspective?.hide();
   canvas.before(perspective.layer);

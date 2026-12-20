@@ -1,3 +1,4 @@
+import { isMixedFrame } from "./sink3d.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import REGISTRY from "../content/render-zones.json" with { type: "json" };
 
@@ -40,4 +41,10 @@ function reachesZone(zone, x, y, buffer) {
 export function autoRenderZoneAt(x, y, activeZone = null) {
   zones ??= projectZones();
   return zones.find((zone) => reachesZone(zone, x, y, zone.id === activeZone ? exitBuffer : 0))?.id ?? null;
+}
+
+// EN 3D LOS LUGARES REFINADOS VAN SIN RÓTULOS (pedido 2026-12-19): el Parque Mora y Cañas y la Municipalidad se leen
+// por lo que son, y un nombre flotando encima de la escena estorba. En 2D (la calidad baja) se quedan
+export function labelHiddenAt(x, y) {
+  return isMixedFrame() && !!autoRenderZoneAt(x, y);
 }

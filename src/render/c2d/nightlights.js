@@ -28,10 +28,10 @@
 import LIGHTS from "../../assets/lights.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { publicLampOff } from "../../content/seasons.js";
-import { moonlight } from "../../game/daynight.js";
+import { LIGHT, ambientLight, beamLights, lampLight, lightCss } from "../lightModel.js";
 import { LAMP_POOL_R, PX_PER_M } from "../../domain/units.js";
 import { ctx, dpr } from "./gfx.js";
-import { paintLightPoolMask, paintLightWarmPool } from "./systemShapes.js";
+import { paintBeamLight, paintLightPool } from "./systemShapes.js";
 
 //: La capa de oscuridad, a media resolución. Se reusa entre cuadros: crear un
 //: canvas de pantalla completa por cuadro es basura para el GC en el bucle más
@@ -49,8 +49,9 @@ function poolSprite(type, radius) {
   const size = Math.max(2, Math.ceil(radius * 2));
   const cv = document.createElement("canvas");
   cv.width = cv.height = size;
-  const g = cv.getContext("2d");
-  paintLightPoolMask(g, LIGHTS, radius);
+  // el color de la luz de ese tipo, ya por `lampGain` (`lightModel.js → lampLight`)
+  const rgb = lampLight({ type }).rgb.map((v) => Math.round(Math.min(1, v) * 255));
+  paintLightPool(cv.getContext("2d"), LIGHT.stops, rgb, radius);
   pools.set(key, cv);
   return cv;
 }
@@ -99,11 +100,6 @@ function traceOccluders(g, polys, toScreen, k) {
   }
 }
 
-//: El color de la calle sin cruzar la pared: los pozos cálidos de la calle se suman en su propio lienzo a
-//: media resolución (son suaves), se les BORRA lo que tapa y recién entonces se suman al cuadro. Recortar
-//: «todo menos los polígonos» con `evenodd` no sirve: donde dos polígonos se montan, se vuelve a dibujar.
-let warmLayer = null, wctx = null;
-
 /** Every lamp whose pool can reach the view, from the streamed tiles. The pad
  *  is the pool's own reach: a lamp just off-screen still lights what is on it. */
 export function lampsInView(view) {
@@ -123,26 +119,23 @@ export function lampsInView(view) {
 }
 
 /**
- * Draw the night as a punched layer over the finished frame.
- *
- * `tint` is the weather's own night wash — kept, because it is what the game
- * has always looked like away from a lamp. What changes is that it is no longer
- * the last word.
+ * LA LUZ DEL CUADRO (`render/lightModel.js`): un mapa de luz a media resolución —la del cielo de fondo, y encima,
+ * SUMADA, la de cada lámpara en vista con su color y su caída— que MULTIPLICA el cuadro terminado. Un producto y
+ * no una suma: bajo un farol el suelo vuelve a su propio color, teñido del de la lámpara, y nunca se quema a
+ * blanco, que es lo que hacía la pasada cálida de antes. Lejos de toda lámpara queda la luz del cielo, que es lo
+ * que el tinte de la noche siempre fue. En el mundo mixto este mismo mapa multiplica sólo el lienzo del mundo: lo
+ * que va en 3D lo alumbran sus propias luces, de la misma fuente (`three/lights3d.js`).
  */
 export function drawNightLights(vw, vh, view, tint, toScreen, strength = 1) {
-  // LA LUNA DECIDE CUÁNTO SE VE. Luna llena y luna nueva son dos noches
-  // distintas y el jugador lo nota antes de saber por qué: en llena el tinte se
-  // aligera y se maneja por la calle, en nueva la ciudad son los pozos de luz y
-  // nada más. Es la misma luna que abre y cierra la marea, así que una noche de
-  // marea viva es además una noche clara — que es verdad y es una pista.
-  const moon = moonlight();
-  if (moon > 0) tint = lightenTint(tint, moon * 0.34);
-  const lamps = lampsInView(view);
+  const sky = ambientLight(tint), skyCss = lightCss(sky);
+  const lamps = strength > 0.001 ? lampsInView(view) : [];
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalCompositeOperation = "multiply";
   if (!lamps.length) {
-    // Sin postes la noche es lo que siempre fue. Este camino es el que mantiene
-    // honesto el cambio: un mundo sin alumbrado se ve exactamente igual.
-    ctx.fillStyle = tint;
-    ctx.fillRect(0, 0, vw, vh);
+    // sin postes, la luz del cielo pareja: un relleno y nada más
+    if (sky.some((v) => v < 0.999)) { ctx.fillStyle = skyCss; ctx.fillRect(0, 0, vw * dpr, vh * dpr); }
+    ctx.restore();
     return 0;
   }
   const maskScale = LIGHTS.poolMask.resolutionScale;
@@ -156,100 +149,77 @@ export function drawNightLights(vw, vh, view, tint, toScreen, strength = 1) {
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.globalCompositeOperation = "source-over";
   lctx.globalAlpha = 1;
-  lctx.clearRect(0, 0, w, h);
-  lctx.fillStyle = tint;
+  lctx.fillStyle = skyCss;
   lctx.fillRect(0, 0, w, h);
-
-  // …y ahora los agujeros. `destination-out` borra de la capa, no del cuadro:
-  // por eso la oscuridad tiene que vivir en su propio canvas — hacerlo sobre el
-  // frame borraría el mundo.
-  lctx.globalCompositeOperation = "destination-out";
-  const s = maskScale;                 // world px -> layer px
+  const s = maskScale;                 // px de pantalla -> px del mapa
   const occ = occludersNow();
-  // dos pasadas: primero la calle; lo que tapa vuelve a la oscuridad; y DESPUÉS las torres de los estadios,
+  // dos pasadas: primero la calle; lo que tapa vuelve a la luz del cielo; y DESPUÉS las torres de los estadios,
   // que sí alumbran sus graderías y su cancha
-  const punch = (field) => {
+  lctx.globalCompositeOperation = "lighter";
+  const add = (field) => {
     for (const lamp of lamps) {
       if (!!lamp.field !== field) continue;
-      const r = Math.max(2, Math.round((lamp.r || LAMP_POOL_R) * ZOOMED * s));
+      if (lamp.beam) { beamLight(lamp, toScreen, s); continue; }
+      const L = lampLight(lamp, strength);
+      if (!(L.intensity > 0)) continue;
+      const r = Math.max(2, Math.round(L.rPx * ZOOMED * s));
       const [sx, sy] = toScreen(lamp.x, lamp.y);
-      const sprite = poolSprite(lamp.type || "warm", r);
-      lctx.globalAlpha = Math.max(0, Math.min(1, (lamp.intensity ?? 1) * strength));
-      lctx.drawImage(sprite, sx * s - r, sy * s - r, r * 2, r * 2);
+      lctx.globalAlpha = Math.min(1, L.intensity);
+      lctx.drawImage(poolSprite(lamp.type || "warm", r), sx * s - r, sy * s - r, r * 2, r * 2);
     }
   };
-  punch(false);
+  add(false);
   if (occ.length) {
     lctx.globalCompositeOperation = "source-over"; lctx.globalAlpha = 1;
     lctx.beginPath(); traceOccluders(lctx, occ, toScreen, s);
-    // la oscuridad de vuelta: borrar y rellenar con el tinte, o el tinte se sumaría al que quedaba
-    lctx.save(); lctx.clip(); lctx.clearRect(0, 0, w, h); lctx.fillStyle = tint; lctx.fillRect(0, 0, w, h); lctx.restore();
-    lctx.globalCompositeOperation = "destination-out";
+    lctx.fillStyle = skyCss; lctx.fill();
+    lctx.globalCompositeOperation = "lighter";
   }
-  punch(true);
-  // LO QUE SU PROPIA LUZ ALUMBRA ENTERO (`lit`): las graderías bajo sus torres. Su sombra cae afuera, detrás
-  // y debajo de ellas —en la calle, que queda oscura—, nunca encima
+  add(true);
+  // LO QUE SU PROPIA LUZ ALUMBRA ENTERO (`lit`): las graderías bajo sus torres, a su color. Su sombra cae afuera,
+  // detrás y debajo de ellas —en la calle, que queda con la luz del cielo—, nunca encima
+  lctx.globalCompositeOperation = "source-over";
   for (const it of occ) {
     if (!(it.lit > 0)) continue;
     lctx.globalAlpha = Math.min(1, it.lit * strength);
+    lctx.fillStyle = LIT_CSS;
     lctx.beginPath(); traceOccluders(lctx, [it], toScreen, s); lctx.fill();
   }
-  lctx.globalCompositeOperation = "source-over";
   lctx.globalAlpha = 1;
-
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(layer, 0, 0, vw * dpr, vh * dpr);
-  // Cada lámpara tiñe la fracción que todavía falta para llegar a blanco.
-  // Usar la misma mezcla al agrupar los pozos detrás de un obstáculo conserva el detalle.
-  ctx.globalCompositeOperation = "screen";
-  const warm = (field) => {
-    for (const lamp of lamps) {
-      if (!!lamp.field !== field) continue;
-      const spec = LIGHTS.types[lamp.type] || LIGHTS.types.warm;
-      const [sx, sy] = toScreen(lamp.x, lamp.y);
-      ctx.globalAlpha = Math.max(0, Math.min(1, (lamp.intensity ?? 1) * strength));
-      paintLightWarmPool(ctx, LIGHTS, spec, sx * dpr, sy * dpr, (lamp.r || LAMP_POOL_R) * ZOOMED * dpr);
-    }
-  };
-  if (occ.length) {
-    if (!warmLayer || warmLayer.width !== w || warmLayer.height !== h) {
-      warmLayer = document.createElement("canvas");
-      warmLayer.width = w; warmLayer.height = h;
-      wctx = warmLayer.getContext("2d");
-    }
-    wctx.setTransform(1, 0, 0, 1, 0, 0);
-    wctx.globalAlpha = 1; wctx.globalCompositeOperation = "source-over";
-    wctx.clearRect(0, 0, w, h);
-    wctx.globalCompositeOperation = "screen";
-    for (const lamp of lamps) {
-      if (lamp.field) continue;
-      const spec = LIGHTS.types[lamp.type] || LIGHTS.types.warm;
-      const [sx, sy] = toScreen(lamp.x, lamp.y);
-      wctx.globalAlpha = Math.max(0, Math.min(1, (lamp.intensity ?? 1) * strength));
-      paintLightWarmPool(wctx, LIGHTS, spec, sx * s, sy * s, (lamp.r || LAMP_POOL_R) * ZOOMED * s);
-    }
-    wctx.globalAlpha = 1; wctx.globalCompositeOperation = "destination-out";
-    wctx.beginPath(); traceOccluders(wctx, occ, toScreen, s); wctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.drawImage(warmLayer, 0, 0, vw * dpr, vh * dpr);
-  } else warm(false);
-  warm(true);
   ctx.restore();
   return lamps.length;
 }
-
-//: Aclara el velo de la noche por la luna. El tinte es un `rgba()`, así que lo
-//: que se baja es su ALFA — aclarar su color lo volvería azul lechoso en vez de
-//: dejar ver lo que hay debajo.
-function lightenTint(tint, k) {
-  const i = tint.lastIndexOf(",");
-  if (!tint.startsWith("rgba") || i < 0) return tint;
-  const alpha = parseFloat(tint.slice(i + 1));
-  if (!Number.isFinite(alpha)) return tint;
-  return `${tint.slice(0, i + 1)}${(alpha * (1 - k)).toFixed(3)})`;
+// LOS FAROS DE UN VEHÍCULO COMO LUZ (`lightModel.js → beamLight`): sus conos desde las lentes y un pozo chico en cada
+// lente y cada calaveras, todo sumado al mapa con el color de su registro (`effects.json → vehicle.headlights`)
+function beamLight(lamp, toScreen, s) {
+  for (const b of beamLights(lamp)) {
+    const o = toScreen(b.o[0], b.o[1]), O = [o[0] * s, o[1] * s];
+    lctx.globalAlpha = 1;
+    if (b.tip) {
+      const t = toScreen(b.tip[0], b.tip[1]);
+      paintBeamLight(lctx, O, [t[0] * s, t[1] * s], b.halfPx * ZOOMED * s, b.rgb, b.alpha);
+    } else {
+      const r = Math.max(1, Math.round(b.rPx * ZOOMED * s));
+      lctx.globalAlpha = Math.min(1, b.alpha);
+      lctx.drawImage(glowSprite(b.rgb, r), O[0] - r, O[1] - r, r * 2, r * 2);
+    }
+  }
 }
+// un pozo chico de un color cualquiera (las lentes), por color y radio
+const glows = new Map();
+function glowSprite(rgb, r) {
+  const key = `${rgb}@${r}`;
+  if (glows.has(key)) return glows.get(key);
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = Math.max(2, r * 2);
+  paintLightPool(cv.getContext("2d"), LIGHT.stops, rgb, r);
+  glows.set(key, cv);
+  return cv;
+}
+// «alumbrado entero» es luz 1 en los tres canales: el color propio de lo que se ve
+const LIT_CSS = lightCss([1, 1, 1]);
 
 //: El zoom vigente, puesto por el compositor antes de llamar — el pozo es una
 //: distancia del MUNDO y tiene que encoger y crecer con la cámara.

@@ -339,7 +339,12 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // physics independently decides whether the vehicle may drive below them.
   drawEditorWorld(view, "roofs");
   }
-  if (COLLECT || opts?.worldOnly) return;
+  if (COLLECT) return;
+  if (opts?.worldOnly) {
+    // el mundo mixto: la luz multiplica el lienzo del mundo aquí, bajo la escena 3D
+    paintFrameLight(camera, view, vw, vh, weatherColors().tint, lightLevel());
+    return;
+  }
   // Gulls above
   if (!OVERLAY) for (const g of gulls) {
     if (g.x < view.x0 - 30 || g.x > view.x1 + 30
@@ -390,21 +395,15 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // clima esas lámparas se dibujarían sin abrir su pozo — el mismo error que
   // tenía la noche, otra vez.
   const lit = lightLevel();
+  // LA LUZ DEL CUADRO (`c2d/nightlights.js`, `render/lightModel.js`): el cielo y las lámparas en un mapa de luz que
+  // multiplica lo pintado. En el mundo mixto ya la puso la pasada del mundo, sólo sobre el lienzo (lo 3D lo alumbran
+  // sus propias luces), así que la de encima no la repite
+  if (!SCREEN_ONLY && !OVER_ONLY) paintFrameLight(camera, view, vw, vh, C.tint, lit);
   if (lit > 0.001) {
-    // LA NOCHE ES UNA CAPA QUE LAS LÁMPARAS PERFORAN, no una manta. El tinte
-    // plano sigue siendo lo que se ve LEJOS de un poste — que es como el juego
-    // se ha visto siempre — pero deja de ser la última palabra. Sin alumbrado
-    // en la vista, `drawNightLights` pinta exactamente el mismo tinte y nada
-    // cambia, que es lo que mantiene honesto el cambio.
-    setLightZoom(ZOOM);
     const toScreen = (wx, wy) => worldToScreen(camera, wx, wy);
-    // con el mundo en 3D debajo (`SCREEN_ONLY`) la noche y sus pozos los pone la escena (`three/lights3d.js`)
-    if (!SCREEN_ONLY) drawNightLights(vw, vh, view, C.tint, toScreen, lit);
     drawFloodlightGlows(toScreen, camera);
     drawFeriaNightEffects(view, t, toScreen, camera.zoom);
     drawPuntaNight(camera, t, toScreen, nightLevel());   // el haz del Faro
-  } else if (!SCREEN_ONLY) {
-    ctx.fillStyle = C.tint; ctx.fillRect(0, 0, vw, vh);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // LAS NUBES, entre la cámara y el puerto (`c2d/clouds.js`): después de la noche —tienen su propia paleta— y antes
@@ -474,3 +473,10 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
 }
 
 export { setupCanvas, render, paintVehicle, paintVehicleModel, vehicleModelBounds, setOverlayMode, setPixiLandmarks };
+
+// LA LUZ SOBRE LO PINTADO: el cielo y las lámparas en vista (`drawNightLights`), con el zoom de la cámara porque el
+// pozo de una lámpara es una distancia del mundo
+function paintFrameLight(camera, view, vw, vh, tint, lit) {
+  setLightZoom(ZOOM);
+  drawNightLights(vw, vh, view, tint, (wx, wy) => worldToScreen(camera, wx, wy), lit);
+}

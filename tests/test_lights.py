@@ -334,11 +334,14 @@ class HeadlightTests(unittest.TestCase):
         src = source(os.path.join(ROOT, "src", "render", "c2d", "entities.js"))
         car = src.split("function drawCar(", 1)[1].split("\n}", 1)[0]
         boat = src.split("function drawBoat(", 1)[1].split("\n}", 1)[0]
-        # `headlightsAt` es el único camino: en el lienzo pinta `paintHeadlights`; en 3D entrega una calcomanía que
-        # sigue al vehículo (horneados en el suelo de cerca, los conos quedaban pegados donde pasó)
+        # `headlightsAt` es el único camino: registra los faros como LUZ (`beams`, una fuente del alumbrado: el cono
+        # va al mapa de luz y, el del jugador, a un foco 3D) y pinta sólo las lentes; en 3D las lentes son una
+        # calcomanía que sigue al vehículo (horneadas en el suelo de cerca quedaban pegadas donde pasó)
         helper = src.split("function headlightsAt(", 1)[1].split("\n}", 1)[0]
-        self.assertIn("paintHeadlights", helper)
+        self.assertIn("paintHeadlightLenses", helper)
+        self.assertIn("beams.set(", helper)
         self.assertIn("decal", helper)
+        self.assertIn("registerLampSource(", src)
         for name, body in (("drawCar", car), ("drawBoat", boat)):
             with self.subTest(painter=name):
                 self.assertIn("headlightsAt(", body)

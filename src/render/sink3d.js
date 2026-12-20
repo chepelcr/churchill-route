@@ -41,6 +41,12 @@ let mixed = null;
 /** Pone (o quita, con null) el mundo mixto: `{ sink, kinds: Set, at(x, y) → bool }`. */
 export function setMixed3d(m) { mixed = m; }
 
+// ¿EL CUADRO ES DEL MUNDO MIXTO? Lo pone `Renderer.js` para el cuadro entero —el pase del mundo y el de encima—,
+// porque lo que pregunta por él (los rótulos) se pinta también fuera del pase en que `setMixed3d` está puesto
+let mixedFrameOn = false;
+export function setMixedFrame(on) { mixedFrameOn = !!on; }
+export const isMixedFrame = () => mixedFrameOn;
+
 /** El sumidero para algo que se levanta en (x, y): el puesto, o el del mundo mixto si ese lugar es 3D. */
 export function sinkAt(x, y, kind = null) {
   if (current) return current;

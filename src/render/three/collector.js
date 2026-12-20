@@ -14,7 +14,7 @@
 //
 // Los cuerpos (`queueBody`) se reconocen por su identidad: `bodyAt`/`buildingBody` ya los cachean.
 import {
-  BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  BufferGeometry, CanvasTexture, DoubleSide, FrontSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   SRGBColorSpace, PointLight, Sprite, SpriteMaterial, AdditiveBlending,
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
@@ -241,9 +241,17 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         g.fillText(str, 0, 0);
       } });
   }
-  function decal(owner, { x, y, ang = 0, wPx, hPx, zM = 0.03, paint, sig = null, lit = false, glow = false, opacity = 1, player = false, onTop = false }) {
+  // LOS DIBUJOS DEL APAREJO SOBRE UN PLANO (`R.panel`: la cara de una placa de señal): una calcomanía con esas cuatro
+  // esquinas, alumbrada como una cara más, y sólo por delante — por detrás se ve lo que el aparejo armó atrás
+  function rigPanel({ corners, box, paint, sig }) {
+    const [x0, y0, x1, y1] = box, c = corners;
+    const key = `pnl:${c[0].map((v) => Math.round(v * 20)).join(":")}`;
+    decal(key, { corners3: c, wPx: x1 - x0, hPx: y1 - y0, lit: true, oneSided: true, sig: sig == null ? null : `pnl:${sig}`,
+      paint: (g) => { g.translate(-(x0 + x1) / 2, -(y0 + y1) / 2); paint(g); } });
+  }
+  function decal(owner, { x, y, ang = 0, wPx, hPx, zM = 0.03, paint, sig = null, lit = false, glow = false, opacity = 1, player = false, onTop = false, corners3 = null, oneSided = false }) {
     let it = decals.get(owner);
-    const kind = `${lit ? "l" : "b"}${glow ? "g" : ""}${onTop ? "t" : ""}`;
+    const kind = `${lit ? "l" : "b"}${glow ? "g" : ""}${onTop ? "t" : ""}${oneSided ? "1" : ""}`;
     if (it && it.kind !== kind) { disposeDecal(it); decals.delete(owner); it = null; }
     if (!it) {
       const geo = new BufferGeometry();
@@ -251,7 +259,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       geo.setAttribute("uv", new Float32BufferAttribute([0, 1, 1, 1, 1, 0, 0, 0], 2));
       geo.setIndex([0, 2, 1, 0, 3, 2]);
       const Mat = lit ? MeshLambertMaterial : MeshBasicMaterial;
-      const mesh = new Mesh(geo, new Mat({ transparent: true, depthWrite: false, side: DoubleSide, alphaTest: 0.01 }));
+      const mesh = new Mesh(geo, new Mat({ transparent: true, depthWrite: false, side: oneSided ? FrontSide : DoubleSide, alphaTest: 0.01 }));
       mesh.frustumCulled = false;
       mesh.renderOrder = onTop ? 6 : glow ? 2 : 3;
       // un RÓTULO va encima de lo suyo como en el lienzo, que lo pinta al final de su pieza (`R.text`)
@@ -279,6 +287,17 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       it.sig = null;
     }
     it.mesh.material.opacity = opacity;
+    if (corners3) {
+      // las cuatro esquinas ya en el mundo (metros): arriba-izquierda del dibujo, arriba-derecha, abajo-derecha, abajo-izquierda
+      const pos = it.mesh.geometry.attributes.position, arr = pos.array;
+      corners3.forEach((q, k) => { arr[k * 3] = q[0]; arr[k * 3 + 1] = q[1]; arr[k * 3 + 2] = q[2]; });
+      pos.needsUpdate = true;
+      it.mesh.geometry.computeVertexNormals();
+      if (it.mesh.parent !== group) group.add(it.mesh);
+      it.mesh.visible = true;
+      it.seen = frame;
+      return;
+    }
     // el cuadrado, en el marco de su dueño (trompa a +x), a `zM` sobre su suelo
     // a ras del suelo MÁS ALTO que pisa: un aro que cae mitad en la acera y mitad en la calzada (que va un cordón más
     // abajo) quedaba cortado por la acera. Lo que va sobre el vehículo se mide desde el suelo de su centro
@@ -358,7 +377,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         else commit(key, faces);
       };
       pending.push(flush);
-      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText });
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText, onPanel: rigPanel });
     },
     body(S, vars, veil) {
       if (!S || !S.tiers) return;

@@ -233,6 +233,17 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
       g.fillText(str, 0, 0);
       g.restore();
     },
+    // UN DIBUJO SOBRE UN PLANO CUALQUIERA (la cara de una placa): `o` es dónde cae su (0, 0) y `ex`/`ey` cuánto
+    // se corre en metros un px del dibujo a lo ancho y hacia abajo; `box` [x0, y0, x1, y1] lo que ocupa, en px
+    // del dibujo. El lienzo lo pinta con la afín; en 3D es una calcomanía con esas cuatro esquinas (`rigMesh.js`)
+    panel(o, ex, ey, box, paint, sig = null) {
+      if (sh) return;
+      const P0 = this.P(o[0], o[1], o[2]), PX = this.P(o[0] + ex[0], o[1] + ex[1], o[2] + ex[2]), PY = this.P(o[0] + ey[0], o[1] + ey[1], o[2] + ey[2]);
+      g.save();
+      g.transform(PX[0] - P0[0], PX[1] - P0[1], PY[0] - P0[0], PY[1] - P0[1], P0[0], P0[1]);
+      paint(g);
+      g.restore();
+    },
     /** ¿la cara con normal `n` que pasa por `p` mira a la cámara? */
     faces(p, n) { p = T(p); n = T(n); return sh || (C[0] - p[0]) * n[0] + (C[1] - p[1]) * n[1] + (C[2] - p[2]) * n[2] > 0; },
   };

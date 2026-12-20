@@ -1036,6 +1036,8 @@
         {
           "id": "tanque",
           "name": "Tanque de Agua",
+          "poi": false,
+          "_poi": "SIN NOMBRE EN EL MAPA (pedido 2026-12-19): «Tanque de Agua» caía encima del tanque. La píldora `label` se queda para el 2D; en 3D el parque va sin rótulos (`render-zones.json → noLabels`)",
           "at": [
             0,
             0

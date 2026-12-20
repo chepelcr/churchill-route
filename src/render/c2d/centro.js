@@ -25,6 +25,7 @@
 //   drawCentroStreetside  las bocas, DESPUÉS de las calles: son el pedazo de
 //                         acera que se baja para que entre un carro;
 //   drawCentroStructures  lo que se levanta, con los demás hitos.
+import { labelHiddenAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { aabbInView, ctx, flatPath, hash01, label, mixColor } from "./gfx.js";
 import { sunShadow } from "./shadows.js";
@@ -492,7 +493,7 @@ function drawCentroStructures(view, crownsUnderRoof) {
   }
   flushBodies();
   for (const place of C.places) for (const l of place.labels || []) {
-    if (l.x > view.x0 && l.x < view.x1 && l.y > view.y0 && l.y < view.y1) label(l.x, l.y, l.text, M.label.fg, M.label.place, 10);
+    if (l.x > view.x0 && l.x < view.x1 && l.y > view.y0 && l.y < view.y1 && !labelHiddenAt(l.x, l.y)) label(l.x, l.y, l.text, M.label.fg, M.label.place, 10);
   }
 }
 

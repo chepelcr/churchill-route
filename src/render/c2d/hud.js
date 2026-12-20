@@ -1,5 +1,6 @@
 // Screen-space overlays: the objective compass, minimap, rain, night vignette
 // and the debug coordinate grid + real-world POI names.
+import { labelHiddenAt } from "../worldRenderZones.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
@@ -54,7 +55,7 @@ function drawPoiTags(view, zoom) {
   const rot = ctxRotation(ctx);
   for (const p of pois) {
     if (p.x < view.x0 || p.x > view.x1 || p.y < view.y0 || p.y > view.y1) continue;
-    if (POI_PAINTED.has(p.name)) continue;
+    if (POI_PAINTED.has(p.name) || labelHiddenAt(p.x, p.y)) continue;
     // el rótulo va ENCIMA de su punto en la pantalla: se endereza en el punto
     // y se sube después, o con la cámara girada queda al lado
     const stood = upright(ctx, p.x, p.y, rot);

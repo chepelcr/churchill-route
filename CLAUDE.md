@@ -109,6 +109,7 @@ The procedure is three steps and it is not optional:
 | prices, coins, IAP | `src/content/economy.json` |
 | ads, analytics, remote content, **el aviso de versión nueva** (cada cuánto se busca, el sitio de cada rama para el APK) | `src/content/services.json` (**nothing secret** — it ships in the bundle) → `updates`; la cadena: `vite.config.js → versionFile` publica `/version.json` con `__BUILD_ID__`, `src/app/updates.js` lo pide sin caché, `ui/UpdateBanner.jsx` muestra el botón, `public/sw.js` revalida las navegaciones; `tests/test_updates.py` |
 | screens, their slots | `src/ui/screens.json`; copy → `src/i18n/<lang>.json` |
+| **la foto de cada nivel en el modo Historia** (a qué mira, desde dónde, a qué hora) | `src/content/stage-shots.json` → `node tools/shot-stages.mjs` escribe `public/stages/<id>.jpg` con la cámara libre 3D; `tests/test_stage_shots.py` pide encuadre y foto para cada nivel |
 | design tokens | `src/ui/themeTokens.json` |
 | any closed vocabulary | `churchill/world/enums/` → `pnpm vocabulary`. **Never retype a generated list.** |
 
@@ -1464,7 +1465,7 @@ lámpara cercana desde su lente, de su color, fuerza y alcance; los primeros tir
 se apaga hacia el borde. Una lámpara nueva —de otro color, intensidad o radio— alumbra igual en las dos capas. **Los faros de los vehículos son
 una fuente más** (`entities.js → headlightsAt` registra cada cuadro su `beam`; `lightModel.js → beamLights` da sus conos
 y los pozos de lentes y calaveras, `lights.json → light.beam`): se pintan sólo las lentes, y el del jugador es además
-un foco 3D, en el último lugar para no quitarle la sombra a un farol. **El farol de la villa y los adornos de la temporada
+un foco 3D, el primero —el que tira sombra—: manejando, lo que alumbran es lo que uno mira. **El farol de la villa y los adornos de la temporada
 también** (`nightlights.js → emitLight` para lo que se dibuja cada cuadro; `lights.json → light.lantern/season`): el
 farol con el color de su vidrio y su pulso, los adornos con el promedio de sus bombillas y la onda del espectáculo.
 La malla del farol 3D no tira sombra, o su carcasa tapa a su propio foco. **En 3D los lugares refinados van sin rótulos**

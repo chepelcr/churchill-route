@@ -6,7 +6,7 @@
 //     to the cached app shell ("/") when fully offline.
 //   - cross-origin (Google Fonts, versioned CDN): cache-first.
 // Bump CACHE to invalidate old entries on deploy.
-const CACHE = "churchill-v11";
+const CACHE = "churchill-v12";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
@@ -49,7 +49,8 @@ self.addEventListener("fetch", (e) => {
     // respaldo sólo sirve para una navegación, nunca para un módulo o una imagen.
     // UNA NAVEGACIÓN SE REVALIDA SIEMPRE (`no-cache`): el `index.html` es lo que dice qué build cargar, y servido de
     // la caché HTTP del navegador una recarga podía seguir abriendo el viejo. `version.json` nunca se guarda
-    if (url.pathname === "/version.json") return;
+    // ni la pregunta por la página publicada (`updates.js → servedEntry`, `/?t=…`): guardarla llenaría la caché
+    if (url.pathname === "/version.json" || (url.pathname === "/" && url.searchParams.has("t"))) return;
     const response = req.mode === "navigate" ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req);
     e.waitUntil(response.then(res => {
       if (res.status !== 200) return;

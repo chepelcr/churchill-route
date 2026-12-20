@@ -95,7 +95,7 @@
       "intensity": 0.32, "rK": 0.75
     },
     "view3d": {
-      "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos lo que baja la cabeza (lo mayor de `lensDropM` y el alto de `headM`) y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). CADA LUZ TIENE SU DIRECCIÓN: un farol cae derecho desde su lente; una luz con `from` (la torre de un estadio) sale de ese punto —a su alto, o `towerHeightM`— inclinada hacia donde cae su pozo, con `towerCandela`; y los faros alumbran hacia adelante. Los faros del jugador son un foco más (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
+      "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos lo que baja la cabeza (lo mayor de `lensDropM` y el alto de `headM`) y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). CADA LUZ TIENE SU DIRECCIÓN: un farol cae derecho desde su lente; una luz con `from` (la torre de un estadio) sale de ese punto —a su alto, o `towerHeightM`— inclinada hacia donde cae su pozo, con `towerCandela`; y los faros alumbran hacia adelante. Los faros del jugador son un foco más, el PRIMERO —el que tira sombra— cuando se maneja de noche (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
       "candela": 160,
       "towerHeightM": 18,
       "towerCandela": 520,
@@ -113,7 +113,7 @@
       "defaultHeightM": 6,
       "shadowMap": 512,
       "shadowNearM": 1.3,
-      "shadowOpacity": 0.5,
+      "shadowOpacity": 0.32,
       "shadowBias": -0.0006
     }
   },

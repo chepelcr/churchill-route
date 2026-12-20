@@ -1,0 +1,77 @@
+{
+  "_note": "LA FOTO DE CADA NIVEL en el modo Historia (`ui/screens/StageSelect.jsx`): una vista 3D de costado de lo que el nivel es, sacada con la cámara libre por `tools/shot-stages.mjs` y guardada en `public/stages/<id>.jpg`. Por nivel: `lm` (el hito al que se mira), `poi` (un punto del mapa por su nombre) o `ll` [lat, lon]; `ferry` (+ `along` 0..1) un punto de la ruta de una lancha; `fromLm` pone el ojo en otro hito en vez de `fromDeg`/`distM`, corrido `fromOffsetM` hacia lo que se mira; `fromDeg` el rumbo de brújula DESDE donde mira la cámara (0 norte, 90 este); `distM` cuán lejos y `heightM` cuán alto está el ojo; `aimM` a qué alto del hito apunta; `hour` 0..1 del día (`simulation.json → day`). Cambiar un encuadre es editar esto y volver a correr la herramienta.",
+  "size": [
+    640,
+    360
+  ],
+  "shots": {
+    "s1": {
+      "lm": "faro",
+      "fromDeg": 120,
+      "distM": 48,
+      "heightM": 16,
+      "aimM": 8,
+      "hour": 0.27
+    },
+    "s2": {
+      "poi": "Parador Fotográfico de Puntarenas",
+      "fromLm": "capitania",
+      "heightM": 8,
+      "aimM": 1.5,
+      "hour": 0.3,
+      "_": "los kioscos del Paseo desde la Capitanía, mirando hacia las letras de PUNTARENAS",
+      "fromOffsetM": 18
+    },
+    "s3": {
+      "lm": "catedral",
+      "fromDeg": 160,
+      "distM": 70,
+      "heightM": 22,
+      "aimM": 8,
+      "hour": 0.25
+    },
+    "s4": {
+      "lm": "estadio_playitas",
+      "fromDeg": 30,
+      "distM": 70,
+      "heightM": 22,
+      "aimM": 2,
+      "hour": 0.55
+    },
+    "s5": {
+      "poi": "Parque El Cocal",
+      "fromDeg": 150,
+      "distM": 45,
+      "heightM": 16,
+      "aimM": 2,
+      "hour": 0.32,
+      "_": "el ancla del Cocal todavía no está en el mundo (el arte `landmarks.anchor` existe, ningún hito lo usa): cuando esté, este encuadre la mira"
+    },
+    "s6": {
+      "lm": "puente",
+      "fromDeg": 200,
+      "distM": 70,
+      "heightM": 30,
+      "aimM": 6,
+      "hour": 0.27
+    },
+    "s7": {
+      "lm": "puerto",
+      "fromDeg": 200,
+      "distM": 120,
+      "heightM": 35,
+      "aimM": 6,
+      "hour": 0.3
+    },
+    "s8": {
+      "ferry": "pitahaya",
+      "along": 0.08,
+      "fromDeg": 20,
+      "distM": 90,
+      "heightM": 18,
+      "aimM": 0,
+      "hour": 0.28,
+      "_": "el estero, en el tramo de salida de la lancha de la Travesía"
+    }
+  }
+}

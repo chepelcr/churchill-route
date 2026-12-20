@@ -9,6 +9,7 @@ import FitScale from "../FitScale.jsx";
 import BrandTitle from "../BrandTitle.jsx";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
+import STAGE_SHOTS from "../../content/stage-shots.json" with { type: "json" };
 import { gateCount, crossingCondition } from "../../game/crossing.js";
 import { crossingRuns } from "../../game/progress.js";
 
@@ -173,8 +174,16 @@ export default function StageSelect({ onStart, onBack }) {
               <button className="carousel-arrow" onClick={() => moveStage(-1)} disabled={cur === 0} aria-label="Anterior">‹</button>
 
               <div className={"stage-hero glass-card" + (locked ? " locked" : "") + (done ? " done" : "")}>
-                <div className="hero-top">{slot("head")}</div>
-                {slot("main")}
+                {/* LA FOTO DEL NIVEL: una vista 3D de costado (`content/stage-shots.json` → `tools/shot-stages.mjs`) */}
+                {STAGE_SHOTS.shots[s.id] && (
+                  <div className="hero-shot" key={s.id}>
+                    <img src={`/stages/${s.id}.jpg`} alt="" loading="lazy" onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }} />
+                  </div>
+                )}
+                <div className="hero-body">
+                  <div className="hero-top">{slot("head")}</div>
+                  {slot("main")}
+                </div>
               </div>
 
               <button className="carousel-arrow" onClick={() => moveStage(1)} disabled={cur === stages.length - 1} aria-label="Siguiente">›</button>

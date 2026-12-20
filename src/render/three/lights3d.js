@@ -200,12 +200,22 @@ export function createLampLights(scene) {
       if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
       ranked.sort((a, b) => a.d - b.d);
       placePoints(points, strength, groundAt, ppm, fx, fz);
-      // los faros del jugador van en el ÚLTIMO foco activo: los primeros tiran sombra, y ésa es de los faroles
-      const bi = ranked.findIndex((r) => r.beam);
-      if (bi >= 0 && active > 0) { const [b] = ranked.splice(bi, 1); ranked.splice(Math.min(active - 1, ranked.length), 0, b); }
+      // LOS FAROS DEL JUGADOR VAN PRIMERO, en el foco que tira sombra: manejando, lo que alumbran es lo que uno mira, y
+      // así una sombrilla o una persona frente al carro se alumbra de lado y tira su sombra hacia adelante (`d: -1`)
       near.forEach((light, i) => {
         const r = i < active ? ranked[i] : null, disc = discs[i];
-        if (r?.beam) { aimBeam(light, r.beam, strength, groundAt, ppm); disc.visible = false; return; }
+        if (r?.beam) {
+          aimBeam(light, r.beam, strength, groundAt, ppm);
+          // su sombra cae adelante: el disco que la recibe va en el cono, entre la trompa y lo que alcanza
+          disc.visible = mixed && light.castShadow;
+          if (disc.visible) {
+            const t = light.target.position, o = light.position;
+            disc.position.set((o.x + t.x) / 2, t.y + 0.04, (o.z + t.z) / 2);
+            disc.scale.setScalar(Math.hypot(t.x - o.x, t.z - o.z) / 2);
+            disc.material.opacity = V3.shadowOpacity * Math.min(1, r.beam.intensity ?? 1);
+          }
+          return;
+        }
         if (!r || !(r.Lt.intensity > 0)) { light.intensity = 0; disc.visible = false; return; }
         if (r.from) { aimFrom(light, r, strength, groundAt, ppm); disc.visible = false; return; }
         const { Lt } = r, h = Lt.heightM, reachM = (Lt.rPx / ppm) * V3.reachK;

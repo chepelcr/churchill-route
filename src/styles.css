@@ -1083,7 +1083,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 /* ----- Stage select: title header and two cards, sized to
    the viewport (vh-clamped type/padding, rows that compress) — no scroll. */
 .stage-select-wrap {
-  width: min(980px, 97vw);
+  width: min(900px, 90vw);
   max-height: 100%;
   display: flex; flex-direction: column;
   gap: clamp(8px, 1.6vh, 16px);
@@ -1953,3 +1953,15 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 }
 .update-banner .btn { padding: 6px 14px; min-height: 0; }
 .update-banner .update-close { min-width: 30px; min-height: 30px; padding: 0; }
+
+/* LA TARJETA DE NIVEL: la foto del nivel a la izquierda y lo que dice a la derecha (`StageSelect.jsx`) */
+.stage-hero { flex-direction: row; gap: clamp(10px, 2vw, 22px); padding: clamp(10px, 2vh, 18px); }
+.hero-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: clamp(5px, 1.1vh, 11px); }
+.hero-shot {
+  flex: 0 0 44%; align-self: stretch; min-height: 0; border-radius: 12px; overflow: hidden;
+  background: rgba(var(--fg-rgb),0.08); border: 1px solid rgba(var(--fg-rgb),0.14);
+}
+.hero-shot img { width: 100%; height: 100%; object-fit: cover; display: block; animation: hero-in 260ms ease both; }
+.stage-hero.locked .hero-shot img { filter: grayscale(0.7) brightness(0.9); }
+.hero-name { font-size: clamp(18px, 3.8vh, 32px); }
+@media (max-width: 760px) { .stage-hero { flex-direction: column; } .hero-shot { flex: none; height: 30vh; } }

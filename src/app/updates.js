@@ -39,7 +39,17 @@ export async function checkForUpdate() {
   try {
     const { build } = await readVersion(`${base}/version.json?t=${Date.now()}`);
     if (!build || build === BUILD) return null;
-    latest = { build, native: NATIVE };
+    // EN LA WEB SE AVISA SÓLO CUANDO RECARGAR TRAE OTRO CÓDIGO: el CDN puede seguir sirviendo el `index.html` viejo un
+    // rato después de publicar (no mira los parámetros de la dirección), y entonces `version.json` ya dice «nueva»
+    // pero la recarga vuelve a abrir la misma — el aviso salía otra vez después de cada «Actualizar». Se pide la
+    // página y se mira qué módulo de entrada nombra: si es el que ya corre, todavía no hay nada que instalar
+    if (!NATIVE) {
+      const next = await servedEntry();
+      if (!next || next === runningEntry()) return null;
+      // y si ya se intentó instalar ESTA y la recarga no la trajo, no se vuelve a ofrecer en esta pestaña
+      if (sessionStorage.getItem(TRIED) === next) return null;
+      latest = { build, native: false, entry: next };
+    } else latest = { build, native: true };
     for (const fn of listeners) fn(latest);
     return latest;
   } catch {
@@ -58,6 +68,20 @@ async function readVersion(url) {
   }
   const res = await fetch(url, { cache: "no-store" });
   return res.ok ? res.json() : {};
+}
+
+// el módulo de entrada de la página: el que corre (en su `<script>`) y el que sirve hoy el sitio (en su `index.html`)
+const ENTRY = /\/assets\/index-[\w-]+\.js/;
+const TRIED = "churchill_update_tried";
+function runningEntry() {
+  const el = [...document.querySelectorAll("script[type=module][src]")].find((s) => ENTRY.test(s.src));
+  return el ? el.src.match(ENTRY)[0] : null;
+}
+async function servedEntry() {
+  const res = await fetch(`/?t=${Date.now()}`, { cache: "no-store" });
+  if (!res.ok) return null;
+  const m = (await res.text()).match(ENTRY);
+  return m ? m[0] : null;
 }
 
 /** Empieza a vigilar: al rato de arrancar, cada `pollMinutes`, al volver a la pestaña y al recuperar la red. */
@@ -90,6 +114,7 @@ export async function applyUpdate() {
   try {
     for (const key of await caches.keys()) await caches.delete(key);
   } catch { /* sin Cache Storage, igual */ }
+  if (latest?.entry) sessionStorage.setItem(TRIED, latest.entry);
   const url = new URL(window.location.href);
   url.searchParams.set(BUST, latest?.build || String(Date.now()));
   window.location.replace(url.toString());

@@ -60,23 +60,23 @@ export const lightCss = (L) => `rgb(${L.map((v) => Math.round(Math.max(0, Math.m
 
 const triplet = (str) => String(str).split(",").map(Number);
 /**
- * LOS FAROS DE UN VEHÍCULO, como luces del mismo modelo: `lamp.beam` = { ang, hw, hh, c } (rumbo, semiejes en px y su
+ * LOS FAROS DE UN VEHÍCULO, como luces del mismo modelo: `lamp.beam` = { ang, hw, hh, lensX, c } (rumbo, semiejes, posición de las lentes y su
  * registro, `effects.json → vehicle.headlights`). Devuelve, en px de mundo, un cono por faro (`o` la lente, `tip` la
  * punta, `halfPx` cuánto abre) y un pozo chico por lente y por calavera, cada uno con su color de luz (0–255) y su
  * fuerza (`light.beam`), ya por lo de noche que es (`lamp.intensity`).
  */
 export function beamLights(lamp) {
-  const { ang, hw, hh, c } = lamp.beam, B = LIGHT.beam, k = Math.max(0, lamp.intensity ?? 1);
+  const { ang, hw, hh, lensX = hw - 1, c } = lamp.beam, B = LIGHT.beam, k = Math.max(0, lamp.intensity ?? 1);
   const cs = Math.cos(ang), sn = Math.sin(ang), at = (u, v) => [lamp.x + u * cs - v * sn, lamp.y + u * sn + v * cs];
   const front = c.frontCount === 1 ? [0] : [-1, 1], rear = c.rearCount === 1 ? [0] : [-1, 1];
   const head = triplet(c.color).map((v) => v * B.gain), tail = triplet(c.tailColor).map((v) => v * B.tailGain);
   const halfPx = Math.tan(c.spread) * c.beam * 0.5, out = [];
   for (const side of front) {
     const v = side * hh * 0.55;
-    out.push({ o: at(hw - 1, v), tip: at(hw + c.beam, v), halfPx, rgb: head, alpha: B.alpha * k });
-    out.push({ o: at(hw - 1, v), rPx: c.lampR * B.lensK, rgb: head, alpha: B.lensAlpha * k });
+    out.push({ o: at(lensX, v), tip: at(hw + c.beam, v), halfPx, rgb: head, alpha: B.alpha * k });
+    out.push({ o: at(lensX, v), rPx: c.lampR * B.lensK, rgb: head, alpha: B.lensAlpha * k });
   }
-  for (const side of rear) out.push({ o: at(-hw + 1, side * hh * 0.55), rPx: c.lampR * B.lensK, rgb: tail, alpha: B.tailAlpha * k });
+  for (const side of rear) out.push({ o: at(-lensX, side * hh * 0.55), rPx: c.lampR * B.lensK, rgb: tail, alpha: B.tailAlpha * k });
   return out;
 }
 

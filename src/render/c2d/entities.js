@@ -32,6 +32,7 @@ import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { hull3d, hullOutline, paintHullSides } from "./vesselRigs.js";
 import { registerLampSource } from "./nightlights.js";
+import { LIGHT } from "../lightModel.js";
 import { sink3d, claimed3d } from "../sink3d.js";
 import PRODUCTS_JSON from "../../../content/world/products.json" with { type: "json" };
 
@@ -729,28 +730,31 @@ function headlightsAt(owner, x, y, a, hw, hh, c = HEADLIGHTS) {
   if (SK && !SK.decal) return;
   // LOS FAROS SON LUZ (`render/lightModel.js`): el cono se suma al mapa de luz del lienzo (`nightlights.js`) y, el
   // del jugador, es un foco en la escena 3D (`three/lights3d.js`). Lo que se pinta son sólo las lentes
-  beams.set(owner, { x, y, t: lastT, intensity: nightLevel(), player: owner === state.p, beam: { ang: a, hw, hh, c } });
+  // Al volante, centrar las lentes en el borde de la carrocería, a la altura del foco.
+  // El píxel de margen del dibujo plano dejaba casi toda la lente debajo del parachoques.
+  const player = owner === state.p, mounted = SK && player && state.veh.body3d;
+  const lensX = mounted ? hw : hw - 1;
+  beams.set(owner, { x, y, t: lastT, intensity: nightLevel(), player, beam: { ang: a, hw, hh, lensX, c } });
   if (SK) {
     SK.decal(owner, {
-      x, y, ang: a, wPx: 2 * (hw + c.lampR + 2), hPx: 2 * (hh + c.lampR + 2), zM: 0.04, opacity: nightLevel(),
-      sig: `lentes:${hw}|${hh}|${c.frontCount}|${c.rearCount}|${c.lampR}|${c.color}|${c.tailColor}`, glow: true,
-      paint: (g) => paintHeadlightLenses(g, hw, hh, c),
+      x, y, ang: a, wPx: 2 * (hw + c.lampR + 2), hPx: 2 * (hh + c.lampR + 2),
+      zM: mounted ? LIGHT.view3d.beamHeightM : 0.04, opacity: nightLevel(),
+      sig: `lentes:${hw}|${hh}|${lensX}|${c.frontCount}|${c.rearCount}|${c.lampR}|${c.color}|${c.tailColor}`, glow: true,
+      paint: (g) => paintHeadlightLenses(g, lensX, hh, c),
     });
     return;
   }
   ctx.save(); ctx.translate(x, y); ctx.rotate(a);
-  ctx.globalAlpha *= nightLevel(); paintHeadlightLenses(ctx, hw, hh, c);
+  ctx.globalAlpha *= nightLevel(); paintHeadlightLenses(ctx, lensX, hh, c);
   ctx.restore();
 }
-// LOS FAROS DE ESTE CUADRO, por dueño: una fuente de luz más del alumbrado (`registerLampSource`), como los muelles
-// o las torres de los estadios. Vale lo pintado en el último cuadro —la escena 3D pide sus luces antes de que el
-// lienzo pinte el tráfico de este— y lo que no se volvió a pintar se va
+// El lienzo y Three consultan la luz después de dibujar los vehículos del cuadro.
+// Descartar de inmediato un faro al bajarse o al cambiar de vehículo.
 const beams = new Map();
-const BEAM_KEEP_MS = 120;
 registerLampSource((view, pad) => {
   const out = [];
   for (const [owner, b] of beams) {
-    if (lastT - b.t > BEAM_KEEP_MS || lastT < b.t) { beams.delete(owner); continue; }
+    if (b.t !== lastT) { beams.delete(owner); continue; }
     const reach = b.beam.hw + b.beam.c.beam + pad;
     if (b.x > view.x0 - reach && b.x < view.x1 + reach && b.y > view.y0 - reach && b.y < view.y1 + reach) out.push(b);
   }

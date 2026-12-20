@@ -37,7 +37,7 @@ import { drawSeasonFixtures, isSeasonArch, seasonArchTouchesCrown } from "./c2d/
 import { seasonFixtures } from "../content/seasons.js";
 import { drawCentroStructures } from "./c2d/centro.js";
 import { drawMunicipalTunnel, drawTunnelUnderside } from "./c2d/municipalTunnel.js";
-import { sink3d, claimed3d } from "./sink3d.js";
+import { sink3d, sinkAt, claimed3d } from "./sink3d.js";
 import { beginFloraBatch, endFloraBatch, paintTreeCrowns } from "./c2d/flora.js";
 import { flushOverBodies } from "./c2d/bodies.js";
 import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
@@ -316,7 +316,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // El vehículo estacionado y el peatón conservan sus posiciones independientes. NADA de esto va en el SUELO DE
   // CERCA (`three/ground.js`, sumidero con `ground`): su textura se pinta una vez por trozo y lo que pasa por ahí
   // —el aro de la clienta, la carga, los faros— quedaba horneado donde estaba ese cuadro
-  if (!state.attract && !sink3d()?.ground) {
+  if (!state.attract && !sinkAt(state.p.x, state.p.y, "player")?.ground) {
     if (state.parkWalk) drawParkWalk(state.parkWalk, state.p, state.veh);
     else {
       drawTargetCustomer(t);
@@ -377,7 +377,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // EL TORNADO, sobre el mundo y bajo la interfaz: es una cosa del mundo, con
   // posición propia, y hay que poder verlo llegar por encima de la calle.
   // (en el mundo mixto el embudo es 3D: `three/storm3d.js`)
-  if (!OVER_ONLY) drawTornado(view);
+  if (!OVER_ONLY && !SCREEN_ONLY) drawTornado(view);
 
   // Debug coordinate grid (topmost world-space layer)
   if (state.debug) { drawDebugGrid(view, ZOOM); drawPoiNames(view, ZOOM); }
@@ -386,7 +386,10 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // LA SOMBRA DE LAS NUBES (`c2d/skycover.js`): la silueta de cada nube corrida por el sol, en el marco del mundo y
   // ENCIMA de todo lo del mundo —el suelo, los techos, el tráfico, tu vehículo y, en el mundo mixto, la escena 3D de
   // abajo—, así la nube pasa sobre el puerto entero. Antes de la noche: de noche no hay sol que la tire
-  if (!SCREEN_ONLY && !state.parkWalk) paintSkyCover(ctx, view, t, camera.zoom * dpr);
+  // Durante el cambio de cámara, las nubes y su sombra se desvanecen junto
+  // al minimapa. Cortarlas al bajarse hacía parpadear la cuadra entera.
+  const mapSky = !state.parkWalk || SCREEN_ONLY;
+  if (mapSky) paintSkyCover(ctx, view, t, camera.zoom * dpr);
   // Overlays
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const C = weatherColors();
@@ -408,7 +411,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // LAS NUBES, entre la cámara y el puerto (`c2d/clouds.js`): después de la noche —tienen su propia paleta— y antes
   // de la lluvia, que cae entre ellas y uno. Tu vehículo se sigue viendo a través
-  if (!SCREEN_ONLY && !state.parkWalk) paintClouds(ctx, camera, (wx, wy) => worldToScreen(camera, wx, wy), t, state.attract ? null : state.p);
+  if (mapSky) paintClouds(ctx, camera, (wx, wy) => worldToScreen(camera, wx, wy), t, state.attract ? null : state.p);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // LA LLUVIA ENTRA CON LA RAMPA, no con el nombre: primero el cielo plomizo,
   // después el agua. Antes caía a plomo en el mismo cuadro en que el clima

@@ -69,8 +69,8 @@ const sources = [];
 export function registerLampSource(fn) { sources.push(fn); }
 
 //: LAS LUCES QUE SE DIBUJAN CADA CUADRO (el farol de la villa, colgado de un vehículo o de su gancho): quien la pinta
-//: la EMITE con `emitLight(clave, lámpara)` y vale lo que se pintó en el último cuadro —la escena 3D pide sus luces
-//: antes de que el lienzo pinte—; la que no se volvió a emitir se va
+//: la EMITE con `emitLight(clave, lámpara)` y se conserva unos milisegundos entre pasadas.
+//: Los faros en movimiento tienen su propio registro por cuadro en `entities.js`
 const emitted = new Map();
 const EMIT_KEEP_MS = 120;
 export function emitLight(key, lamp) { emitted.set(key, { ...lamp, t: lastT }); }

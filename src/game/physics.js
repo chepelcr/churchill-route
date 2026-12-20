@@ -231,11 +231,15 @@ export function update(dt) {
   advanceParade(dt, beat);
   readInput(); pollGamepad();
   if (state.parkWalk) {
+    const walk = state.parkWalk;
     const actor = updateParkWalk(dt);
     if (level) sfx.radioStop();
     // a pie también pasa el tornado: se ve desde abajo en 3D (`three/storm3d.js`)
     updateDayCycle(dt); updateTide(dt); updateTornado(dt); advanceFerries(dt, null);
-    state.cam.x = actor.x; state.cam.y = actor.y;
+    // La vista al volante mira unos metros por delante del asiento. Conservar ese extremo
+    // del recorrido de parkWalkPose al bajar y al subir, incluso el cuadro en que termina.
+    const target = walk.phase === "walking" ? actor : walk.driveView;
+    state.cam.x = target.x; state.cam.y = target.y;
     W.update(actor.x, actor.y);
     setSpawnCamera(actor.x, actor.y);
     maintainStreaming(); maintainBusStops(actor.x, actor.y, dt);

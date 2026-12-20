@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
 
 const base = process.argv[2] || "http://localhost:8799/";
-const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
 const errors = [];
 
 async function newGame() {
@@ -34,8 +34,93 @@ const stacked = () => {
 };
 const flat = () => document.querySelector("#game-perspective")?.style.visibility !== "visible" && !document.querySelector("#game-over");
 
+// Observar el foco que se va a dibujar, incluso si un teléfono tarda varios
+// subpasos en pintar un cuadro. Un foco atrasado alumbra el propio vehículo.
+async function driveAtNight(page) {
+  await page.evaluate(async () => {
+    const x = 28840, y = 18705, ppm = WORLD2D.PX_PER_M;
+    await WORLD2D.ready(x, y);
+    if (!Game.state.progress.owned.includes("pickup")) Game.state.progress.owned.push("pickup");
+    Game.startExplore({ x, y, angle: -0.055, vehicleKey: "pickup", weather: "night" });
+    const { p, veh } = Game.state;
+    const key = (type, key) => window.dispatchEvent(new KeyboardEvent(type, { key }));
+    let lastX = p.x, samples = 0;
+    key("keydown", "w");
+    try {
+      for (let i = 0; i < 120 && samples < 10; i++) {
+        await new Promise(requestAnimationFrame);
+        if (p.x === lastX) continue;
+        lastX = p.x;
+        const beam = window.scenes3d.flatMap(scene => scene.children).find(o => o.isSpotLight && o.castShadow);
+        if (!beam || beam.intensity <= 0) throw Error("Faro apagado en plena noche");
+        const c = Math.cos(p.a), s = Math.sin(p.a);
+        const dx = beam.position.x * ppm - p.x, dy = beam.position.z * ppm - p.y;
+        const aim = beam.target.position.clone().sub(beam.position);
+        if (Math.hypot(dx - c * veh.w / 2, dy - s * veh.w / 2) > 0.01
+          || Math.abs(aim.x * s - aim.z * c) > 0.01 || aim.x * c + aim.z * s <= 0)
+          throw Error("El foco 3D perdió la posición o el rumbo del vehículo");
+        if (++samples === 6) key("keydown", "d");
+      }
+    } finally {
+      key("keyup", "w");
+      key("keyup", "d");
+    }
+    if (samples < 10) throw Error("La pickup no avanzó lo suficiente para probar los faros");
+  });
+}
+
+// Entrada sur del parque. Revisar también los cuadros intermedios: al terminar
+// el descenso ya había desaparecido el lienzo 2D que tapaba los edificios.
+async function walkAndReturn(page) {
+  await page.evaluate(async () => {
+    const park = WORLD2D.CENTRO.places.find(p => p.id === "mora");
+    const c = Math.cos(park.ang), s = Math.sin(park.ang);
+    const x = park.ox + (7.8 * c - 55 * s) * WORLD2D.PX_PER_M;
+    const y = park.oy + (7.8 * s + 55 * c) * WORLD2D.PX_PER_M;
+    await WORLD2D.ready(x, y);
+    Game.startExplore({ x, y, angle: park.ang - Math.PI / 2, weather: "night" });
+  });
+  await page.waitForFunction(() => {
+    const { cam, p, parkOffer } = Game.state;
+    return parkOffer && Math.hypot(cam.x - p.x, cam.y - p.y) > 10;
+  });
+  const phases = await page.evaluate(async () => {
+    const layer = document.querySelector("#game-perspective"), canvas = document.querySelector("#game-canvas");
+    const { x, y } = Game.state.cam;
+    const seen = new Set();
+    if (!await Game.toggleParkWalk()) throw Error("No se pudo bajar en la entrada sur");
+    for (let frame = 0; frame < 600; frame++) {
+      await new Promise(requestAnimationFrame);
+      const { parkWalk: walk, cam } = Game.state;
+      if (document.querySelector("#game-world-blend") || layer.style.visibility !== "visible" || !layer.isConnected)
+        throw Error("Se interrumpió la escena 3D al cambiar de cámara");
+      if (!walk) {
+        if (!document.querySelector("#game-over") || canvas.style.opacity !== "1"
+          || Number(canvas.parentElement.style.getPropertyValue("--walk-hud-progress")) !== 0)
+          throw Error("El primer cuadro de regreso debe tener la vista mixta y su interfaz");
+        return [...seen];
+      }
+      seen.add(walk.phase);
+      if (walk.phase === "walking") {
+        if (!await Game.toggleParkWalk()) throw Error("No se pudo volver al vehículo");
+      } else if (Math.hypot(cam.x - x, cam.y - y) > 0.01) {
+        throw Error("Cambió el encuadre cenital del vehículo");
+      }
+    }
+    throw Error("No terminó la vuelta al vehículo");
+  });
+  assert.deepEqual(phases, ["leaving", "walking", "boarding"]);
+}
+
 try {
   const page = await newGame();
+  await page.addInitScript(() => {
+    window.scenes3d = [];
+    window.__THREE_DEVTOOLS__ = new EventTarget();
+    window.__THREE_DEVTOOLS__.addEventListener("observe", ({ detail }) => {
+      if (detail.isScene) window.scenes3d.push(detail);
+    });
+  });
   // fuera de las zonas también: el mundo mixto es todo el mapa
   for (const point of [far, park, municipal]) {
     await start(page, point);
@@ -46,6 +131,10 @@ try {
     assert.ok(stats === null || typeof stats === "object");
   }
   console.log("[mixto] 3D por defecto, las tres capas en orden lejos del parque, en el parque y en la Municipalidad");
+  await driveAtNight(page);
+  console.log("[mixto] el foco sigue a la pickup al acelerar y girar de noche");
+  await walkAndReturn(page);
+  console.log("[mixto] descenso y regreso al vehículo con la misma escena 3D y el encuadre original");
 
   // LA CALIDAD GRÁFICA DECIDE: baja es el lienzo solo (`effects.json → quality`)
   await page.keyboard.press("Escape");

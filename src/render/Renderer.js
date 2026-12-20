@@ -20,13 +20,9 @@
 // WebView del APK es peor. Se enciende con `?pixi` o localStorage churchill_renderer = "pixi" (el día
 // que se le migre algo, es encenderla por defecto otra vez); `?canvas` sigue apagándola.
 //
-// EL MUNDO MIXTO (`3d`, el de siempre): ya no se cambia de motor al entrar al Parque Mora y Cañas o a la
-// Municipalidad — eso era un salto, y el juego se trababa un momento mientras Three arrancaba. Three se carga al
-// iniciar, y desde entonces cada cuadro es UN pase del lienzo en el que lo ya refinado en 3D (el tráfico, tu
-// vehículo, la gente, y lo que se levanta en las zonas de `content/render-zones.json`) se entrega a una capa de
-// three.js transparente encima (`sink3d.js → claimed3d / sinkAt`, `three/index.js → drawMixed`), y lo demás se
-// pinta en 2D como siempre. Encima de las dos va el pase de pantalla (la noche, la lluvia, el minimapa) en su propio
-// lienzo, así el tinte de la noche oscurece igual lo 2D y lo 3D. `2d` es el lienzo solo; `3d`, la escena entera.
+// En el mundo mixto Three dibuja los modelos sobre el suelo de Canvas. Al bajar la cámara,
+// la misma escena incorpora el terreno en perspectiva. Sólo se desvanece la interfaz.
+// El fundido entre mundos queda para quien sí conduce en 2D y se baja del vehículo.
 import { setMixedFrame } from "./sink3d.js";
 import {
   setupCanvas as c2dSetup, render as c2dRender, setPixiLandmarks, paintVehicle, paintVehicleModel, vehicleModelBounds,
@@ -84,7 +80,7 @@ export function worldRenderMode() {
 
 let canvas = null, perspective = null, pendingPerspective = null;
 let captureView = null, visibleView = null, fade = 0, lastTime = null;
-let worldBlend = 0, blendCanvas = null;
+let blendCanvas = null;
 let walkHudBlend = 0;
 const WORLD_BLEND_SECONDS = 0.36;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -145,7 +141,8 @@ export function setupCanvas(canvasEl) {
   }
 }
 
-// Durante el fundido, el mundo 2D queda entre Three y el lienzo de pantalla.
+// Sólo en el paso desde la ciudad en 2D. El fundido sigue la animación del vehículo
+// en ambos sentidos, sin un reloj que pueda seguir corriendo después de subir.
 function blendWorld(t, camera, amount) {
   if (!blendCanvas) {
     blendCanvas = document.createElement("canvas");
@@ -164,7 +161,7 @@ function blendWorld(t, camera, amount) {
 // transparente y el lienzo de encima (la noche, la lluvia, el minimapa). Fuera del mundo mixto la escena vuelve
 // DEBAJO del lienzo del juego, que es como la usan la vista 3D entera y la cámara a pie.
 let overCanvas = null, mixedOn = false;
-function mixedFrame(tSeconds, camera, dt, prof, started) {
+function mixedFrame(tSeconds, camera, dt) {
   const layer = perspective.layer;
   if (!mixedOn) {
     canvas.after(layer);
@@ -177,22 +174,16 @@ function mixedFrame(tSeconds, camera, dt, prof, started) {
   }
   if (!perspective.drawMixed(camera, dt, { ...gamePose(camera), world: true }, tSeconds,
     () => c2dRender(tSeconds, camera, { worldOnly: true }))) { leaveMixed(); return false; }
-  if (canvas.style.opacity !== "1") canvas.style.opacity = "1";
   if (overCanvas.width !== canvas.width) overCanvas.width = canvas.width;
   if (overCanvas.height !== canvas.height) overCanvas.height = canvas.height;
   withCanvasContext(overCanvas.getContext("2d"), () => c2dRender(tSeconds, camera, { overOnly: true }));
-  if (prof) {
-    prof.render = (prof.render || 0) + performance.now() - started;
-    prof.frames = (prof.frames || 0) + 1;
-  }
   return true;
 }
 function leaveMixed() {
   if (!mixedOn) return;
   mixedOn = false;
   setMixedFrame(false);
-  overCanvas?.remove();
-  perspective?.hide();
+  overCanvas.remove();
   canvas.before(perspective.layer);
 }
 
@@ -204,69 +195,54 @@ export function render(tSeconds) {
   const dt = Math.min(0.05, elapsed);
   lastTime = tSeconds;
   beginLightFrame();
-  const world3dRequested = !!state.parkWalk;
+  const mode = worldRenderMode(), walk = state.parkWalk;
+  if (mode === "3d" || walk) ensurePerspective();
   // el velo de la Municipalidad, UNA vez por cuadro y antes de los dos pintores: lo leen el lienzo y la cámara
   // de grabación, y con la grabación encima el lienzo ni se pinta
   updateTunnelVeil(tSeconds);
   updateFerryVeils(tSeconds);
-  let opacity = 1, screenOnly = false, hudBlend = 0;
-  // EL DIRECTOR DE CÁMARAS, si hay un modo activo (o un paso en curso): manda la pose y cuánto se desvanece
-  // el lienzo. Sin modo, la cámara de grabación de siempre (`setCaptureView`)
-  const directed = captureAllowed && !state.parkWalk ? updateCameras({
+  // Elegir la cámara antes de colocar las capas. Las dos vistas de Three comparten
+  // los modelos, pero en perspectiva el lienzo de pantalla va encima de la escena.
+  const directed = captureAllowed && !walk ? updateCameras({
     frame: camera, state, t: tSeconds, dt,
   }) : null;
-  if (directed && perspective && world3dRequested) {
-    // CON EL MUNDO EN 3D NO HAY NADA QUE FUNDIR: la vista del juego y la cámara libre son la MISMA escena, así
-    // que la escena se pinta siempre y el paso entre las dos es sólo un movimiento de cámara —despegar de la
-    // vista cenital del juego y volver a ella—. Lo único que se desvanece con `blend` es lo que es de la
-    // pantalla del juego (la pasada `screenOnly`: gaviotas que cruzan, la noche con sus pozos de luz, la
-    // lluvia), que sólo vale para esa vista
-    fade = directed.blend;
-    if (perspective.draw(camera, 1, dt, directed.pose, tSeconds, 1 - fade)) { screenOnly = true; opacity = 1 - fade; }
-    else perspective.hide();
-    if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
-  } else if (directed && perspective) {
-    fade = directed.blend;
-    if (fade > 0 && perspective.draw(camera, fade, dt, directed.pose, tSeconds)) opacity = 1 - fade;
-    else perspective.hide();
-    if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
-  } else if (captureAllowed && perspective && !state.parkWalk) {
+  if (walk) fade = 0;
+  else if (directed) fade = directed.blend;
+  else if (captureAllowed && perspective) {
     if (captureView) visibleView = captureView;
     fade = captureView?.blend ?? Math.max(0, Math.min(1, fade + (captureView ? 1 : -1) * dt / 0.58));
-    if (fade > 0 && perspective.draw(camera, fade, dt, visibleView === "driver" ? null : visibleView, tSeconds)) {
-      opacity = 1 - fade * fade * (3 - 2 * fade);
-    } else if (fade === 0) perspective.hide();
-    if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   }
-  if (state.parkWalk) fade = 0;
-  // subir la calidad en Ajustes carga Three ahí mismo
-  const mode = worldRenderMode();
-  if (mode === "3d" && !perspective) ensurePerspective();
-  // EL MUNDO MIXTO: en `3d`, sin cámara de grabación ni paseo a pie, y ya terminado cualquier paso
-  if (!directed && !captureView && fade === 0 && worldBlend === 0 && !world3dRequested
-    && mode === "3d" && perspective && mixedFrame(tSeconds, camera, dt, prof, started)) return;
-  leaveMixed();
-  let blending = false;
-  if (!directed && (!captureView || state.parkWalk) && fade === 0) {
-    if (world3dRequested) ensurePerspective();
-    const step = reducedMotion.matches ? 1 : Math.min(0.08, elapsed) / WORLD_BLEND_SECONDS;
-    const nextBlend = world3dRequested ? Math.min(1, worldBlend + step) : Math.max(0, worldBlend - step);
-    if ((world3dRequested || nextBlend > 0) && perspective) {
-      const walk = state.parkWalk ? parkWalkPose(camera, state.parkWalk, reducedMotion.matches, dt) : null;
-      screenOnly = perspective.draw(camera, 1, dt, walk?.pose ?? { ...gamePose(camera), world: true }, tSeconds, 1 - (walk?.blend ?? 0));
-      if (screenOnly && walk) {
-        hudBlend = walk.blend;
-        opacity = 1 - hudBlend;
-      }
-      canvas.style.opacity = String(opacity);
-    } else { perspective?.hide(); canvas.style.opacity = "1"; }
 
-    worldBlend = screenOnly ? nextBlend : 0;
-    blending = screenOnly && worldBlend < 1;
-    if (blending) blendWorld(tSeconds, camera, worldBlend);
-  } else {
-    worldBlend = screenOnly ? 1 : 0;
+  const mixed = mode === "3d" && perspective && !walk && !directed && !captureView && fade === 0
+    && mixedFrame(tSeconds, camera, dt);
+  let opacity = 1, screenOnly = false, hudBlend = 0, blending = false;
+  if (!mixed) {
+    leaveMixed();
+    const view = walk && perspective ? parkWalkPose(camera, walk, reducedMotion.matches, dt) : directed;
+    if (perspective && view && (walk || mode === "3d")) {
+      // Desde Recorrer la villa ya empieza en 3D, incluso con calidad baja.
+      // Desde el vehículo en modo mixto también hay una sola escena durante todo el viaje.
+      screenOnly = perspective.draw(camera, 1, dt, view.pose, tSeconds, 1 - view.blend, mode === "3d");
+      if (screenOnly) {
+        opacity = 1 - view.blend;
+        if (walk) hudBlend = view.blend;
+        if (walk && !walk.direct && mode === "2d" && !reducedMotion.matches) {
+          const amount = walk.progress * walk.animation.time / WORLD_BLEND_SECONDS;
+          blending = amount < 1;
+          if (blending) blendWorld(tSeconds, camera, amount);
+        }
+      }
+    } else if (perspective && fade > 0) {
+      // Cámara de grabación manual o director sobre la ciudad en 2D.
+      const pose = directed?.pose ?? (visibleView === "driver" ? null : visibleView);
+      if (perspective.draw(camera, fade, dt, pose, tSeconds)) {
+        opacity = 1 - (directed ? fade : fade * fade * (3 - 2 * fade));
+      }
+    } else perspective?.hide();
+    if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true } : null);
+    if (renderPixi && opacity === 1) renderPixi(tSeconds, camera);
   }
+  if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   if (!blending && blendCanvas) {
     blendCanvas.remove();
     blendCanvas = null;
@@ -275,8 +251,6 @@ export function render(tSeconds) {
     walkHudBlend = hudBlend;
     canvas.parentElement?.style.setProperty("--walk-hud-progress", String(hudBlend));
   }
-  if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true } : null);
-  if (renderPixi && opacity === 1) renderPixi(tSeconds, camera);
   if (prof) {
     prof.render = (prof.render || 0) + performance.now() - started;
     prof.frames = (prof.frames || 0) + 1;

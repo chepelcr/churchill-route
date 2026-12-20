@@ -38,25 +38,32 @@ export function withSink3d(sink, fn) {
 // `sinkAt` es `sink3d()` y `claimed3d` corre el pintor tal cual.
 let mixed = null;
 
-/** Pone (o quita, con null) el mundo mixto: `{ sink, kinds: Set, at(x, y) → bool }`. */
-export function setMixed3d(m) { mixed = m; }
+const MIXED_KINDS = new Set(["traffic", "player", "people", "animals"]);
+
+/** Un solo criterio para separar el suelo de los modelos, incluso al preparar la cámara a pie. */
+export function withMixed3d(sink, at, paint) {
+  const previous = mixed;
+  mixed = { sink, at };
+  try { return paint(); }
+  finally { mixed = previous; }
+}
 
 // ¿EL CUADRO ES DEL MUNDO MIXTO? Lo pone `Renderer.js` para el cuadro entero —el pase del mundo y el de encima—,
-// porque lo que pregunta por él (los rótulos) se pinta también fuera del pase en que `setMixed3d` está puesto
+// porque lo que pregunta por él (los rótulos) se pinta también fuera del pase en que `withMixed3d` está puesto
 let mixedFrameOn = false;
 export function setMixedFrame(on) { mixedFrameOn = !!on; }
-export const isMixedFrame = () => mixedFrameOn;
+export const isMixedFrame = () => mixedFrameOn || !!mixed;
 
 /** El sumidero para algo que se levanta en (x, y): el puesto, o el del mundo mixto si ese lugar es 3D. */
 export function sinkAt(x, y, kind = null) {
   if (current) return current;
   if (!mixed) return null;
-  return (kind && mixed.kinds.has(kind)) || mixed.at(x, y) ? mixed.sink : null;
+  return (kind && MIXED_KINDS.has(kind)) || mixed.at(x, y) ? mixed.sink : null;
 }
 
 /** Corre `fn` con el sumidero del mundo mixto puesto si `kind` es de lo que ya va en 3D; si no, tal cual. */
 export function claimed3d(kind, fn) {
-  if (current || !mixed || !mixed.kinds.has(kind)) return fn();
+  if (current || !mixed || !MIXED_KINDS.has(kind)) return fn();
   return withSink3d(mixed.sink, fn);
 }
 

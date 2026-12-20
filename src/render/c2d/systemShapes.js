@@ -278,19 +278,19 @@ export function paintWake(g, player, vehicle, timeMs, config) {
 const CENTER_LAMP = [0], PAIRED_LAMPS = [-1, 1];
 
 // SÓLO LAS LENTES de los faros y las calaveras: el cono ya no se pinta, es luz (`nightlights.js → beamLight`)
-export function paintHeadlightLenses(g, halfWidth, halfHeight, config) {
+export function paintHeadlightLenses(g, lensX, halfHeight, config) {
   const front = config.frontCount === 1 ? CENTER_LAMP : PAIRED_LAMPS;
   const rear = config.rearCount === 1 ? CENTER_LAMP : PAIRED_LAMPS;
   g.fillStyle = `rgba(${config.color},${config.lampAlpha})`;
   for (const side of front) {
     g.beginPath();
-    g.arc(halfWidth - 1, side * halfHeight * 0.55, config.lampR, 0, TAU);
+    g.arc(lensX, side * halfHeight * 0.55, config.lampR, 0, TAU);
     g.fill();
   }
   g.fillStyle = `rgba(${config.tailColor},${config.tailAlpha})`;
   for (const side of rear) {
     g.beginPath();
-    g.arc(-halfWidth + 1, side * halfHeight * 0.55, config.lampR * 0.85, 0, TAU);
+    g.arc(-lensX, side * halfHeight * 0.55, config.lampR * 0.85, 0, TAU);
     g.fill();
   }
 }

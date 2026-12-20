@@ -20,14 +20,17 @@
 // lo que se para en la acera, en una parcela o en el parque se queda donde estaba. Las calles de tierra, de
 // lastre y los puentes quedan a ras, como en el lienzo.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { CanvasTexture, Color, DataTexture, Float32BufferAttribute, Group, LinearFilter, Mesh, MeshLambertMaterial, PlaneGeometry, RGBAFormat, SRGBColorSpace, Vector3 } from "three";
+import {
+  CanvasTexture, Color, ConstantAlphaFactor, CustomBlending, DataTexture, Float32BufferAttribute, Group, LinearFilter,
+  Mesh, MeshBasicMaterial, MeshLambertMaterial, OneMinusConstantAlphaFactor, PlaneGeometry, RGBAFormat, SRGBColorSpace, Vector3,
+} from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { render as paintCanvas } from "../canvas2d.js";
 import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext } from "../c2d/gfx.js";
 import { roadPath } from "../c2d/cache.js";
 import { CANO_PX } from "../c2d/streets.js";
 import { centroBaysInView, paintCentroBayAsphalt, paintCentroBayCano } from "../c2d/centro.js";
-import { withSink3d } from "../sink3d.js";
+import { withMixed3d, withSink3d } from "../sink3d.js";
 import { nullRig } from "./rigMesh.js";
 import { Faces, surfacePoint } from "./geometry.js";
 import { reliefAt, reliefPending, reliefSun, reliefTouches } from "../centroRelief.js";
@@ -109,6 +112,31 @@ const texture = (canvas) => {
   tex.anisotropy = ANISO;
   return tex;
 };
+
+// En la vista mixta el adoquín recibe un mapa de luz pintado, y a pie lo iluminan
+// los focos de la escena. Proyectar ese suelo en sus coordenadas mientras se inclina
+// la cámara. DISCARD deja fuera al jugador, los edificios y las demás mallas.
+function drivingSurface(frame, tSeconds) {
+  const { x, y, worldWidth, worldHeight, viewportWidth, viewportHeight } = frame;
+  const surface = document.createElement("canvas");
+  surface.width = Math.round(viewportWidth * dpr);
+  surface.height = Math.round(viewportHeight * dpr);
+  const sink = { ...DISCARD, flatShadows: true, vehicleReal: 0, decal() {} };
+  withCanvasContext(surface.getContext("2d"), () => withMixed3d(sink, () => true,
+    () => paintCanvas(tSeconds, frame, { worldOnly: true })));
+  // Entre el terreno y los modelos, sin alterar la profundidad de la calzada ni
+  // de las lomas. La mezcla constante mantiene la textura en el pase opaco.
+  const geo = new PlaneGeometry(worldWidth / ppm, worldHeight / ppm);
+  geo.rotateX(-Math.PI / 2);
+  geo.rotateY(frame.rotation);
+  const mesh = new Mesh(geo, new MeshBasicMaterial({
+    map: texture(surface), depthTest: false, depthWrite: false, fog: false,
+    blending: CustomBlending, blendSrc: ConstantAlphaFactor, blendDst: OneMinusConstantAlphaFactor,
+  }));
+  mesh.renderOrder = 1;
+  mesh.position.set(...surfacePoint(x, y, W.groundZAt(x, y)));
+  return mesh;
+}
 
 // las calles de un trozo que llevan cordón (las de tierra, lastre y los puentes no)
 function chunkRoads(i, j) {
@@ -389,7 +417,24 @@ export function createGroundDetail(wallMaterial) {
   const group = new Group();
   const lighting = { direction: { value: new Vector3() }, strength: { value: 0 } };
   group.name = "suelo de cerca";
+  group.renderOrder = -1;  // terreno lejano (-2), suelo de cerca (-1), modelos (0)
   const chunks = new Map();
+  let surface = null;
+  function setDrivingSurface(opacity, frame, tSeconds) {
+    if (opacity > 0) {
+      if (!surface) {
+        surface = drivingSurface(frame, tSeconds);
+        group.add(surface);
+      }
+      surface.material.blendAlpha = opacity;
+    } else if (surface) {
+      group.remove(surface);
+      surface.geometry.dispose();
+      surface.material.map.dispose();
+      surface.material.dispose();
+      surface = null;
+    }
+  }
   const free = (key, c) => {
     for (const m of c.meshes) { group.remove(m); m.geometry.dispose(); if (m !== c.walls) m.material.dispose(); }
     for (const t of c.texs) t.dispose();
@@ -524,5 +569,5 @@ export function createGroundDetail(wallMaterial) {
     const b = Math.min(KERB_N - 1, Math.max(0, Math.floor((y - j * CHUNK_PX) / CHUNK_PX * KERB_N)));
     return c.mask[b * KERB_N + a] > 128 ? -KERB_M : 0;
   }
-  return { group, update, settled, dropAt, stats };
+  return { group, update, settled, dropAt, stats, setDrivingSurface };
 }

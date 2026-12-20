@@ -273,6 +273,7 @@ export function beginParkWalk() {
     state.storyTip = null;
     state.parkWalk = {
       phase: "leaving", progress: 0, actor: { ...seat, ang: car.a, ph: 0 },
+      driveView: { x: state.cam.x, y: state.cam.y },
       seat, step, side, animation, facing: car.a + side * Math.PI / 2,
       footHeightM: 0, stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(),
       cameraFacing: car.a, cameraPitch: 0.33, lookYaw: car.a, lookPitch: 0.33,

@@ -23,9 +23,26 @@ try {
   const button = page.locator('[data-realm="villa"]');
   await button.waitFor();
   if (process.env.EVIDENCE) await page.screenshot({path:process.env.EVIDENCE+"/acceso.png"});
+  await page.evaluate(() => {
+    window.introFrames = [];
+    function checkIntro() {
+      const walk = window.Game?.state.parkWalk;
+      if (walk?.direct && walk.cam) {
+        if (!walk.intro) return;
+        const layer = document.querySelector("#game-perspective");
+        window.introFrames.push(layer?.style.visibility === "visible"
+          && document.querySelector("#game-canvas").style.opacity === "0"
+          && !document.querySelector("#game-world-blend, #game-over"));
+      }
+      requestAnimationFrame(checkIntro);
+    }
+    requestAnimationFrame(checkIntro);
+  });
   await button.tap();
   await page.waitForFunction(() => window.Game?.state.parkWalk?.direct);
-  await page.waitForFunction(() => Game.state.parkWalk.cam && !Game.state.paused);
+  await page.waitForFunction(() => Game.state.parkWalk.cam && !Game.state.parkWalk.intro && !Game.state.paused);
+  const frames = await page.evaluate(() => window.introFrames);
+  assert.ok(frames.length && frames.every(Boolean), "La vista inicial y todo el descenso deben ser 3D");
   assert.equal(await page.locator(".picker-veh").count(),0);
   assert.equal(await page.getByText(/Subir al vehículo|Acercate a tu vehículo/).count(),0);
   const initial = await page.evaluate(async () => {

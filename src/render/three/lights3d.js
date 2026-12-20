@@ -149,10 +149,12 @@ export function createLampLights(scene) {
      * Un cuadro. `view`: el rectángulo (px de mundo) que se ilumina; `strength`: `lightLevel()`; `eye`: el ojo
      * (metros de three); `groundAt(x, y)`: la altura del suelo en metros para un punto en px; `ppm`.
      */
-    update({ view, strength, eye, groundAt, ppm, mixed = false, focus = null }) {
+    update({ view, strength, eye, groundAt, ppm, mixed = false, focus = null, poolOpacity = 1 }) {
       const Q = tuning.quality(), active = Math.min(SPOTS, Q.lampLights ?? SPOTS);
       setShadows(Math.min(active, Q.lampShadows ?? 0));
       const on = strength > 0.02;
+      // El piso del mapa ya trae la luz de sus faroles.
+      mat.opacity = poolOpacity;
       pools.visible = on && !mixed && L3.groundPools;
       if (!on) { for (const l of near) l.intensity = 0; for (const l of PL) l.intensity = 0; for (const d of discs) d.visible = false; pools.count = 0; return; }
       const lamps = lampsInView(view);

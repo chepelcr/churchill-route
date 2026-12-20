@@ -1,3 +1,6 @@
+import LIGHTS from "../../assets/lights.json" with { type: "json" };
+import { emitLight } from "./nightlights.js";
+import { hexRgb } from "../lightModel.js";
 import { mailSlot, postcardAt, postcardShown, handoffAt } from "../../domain/villaDelivery.js";
 import { band, dressForVilla, handItems } from "../../avatar/holiday.js";
 import { lookFor } from "../../avatar/people.js";
@@ -425,6 +428,15 @@ function lantern(R, light, x, y, z, size = 1) {
   const power = d.power * (d.pulse ? 0.86 + 0.14 * Math.sin((state.villaClock || 0) * 2) : 1);
   for (const side of [-1, 1]) R.glow(p(side * face, 0, mid), 0.06 * size * power, d.glow);
   R.glow(p(0, 0, mid), 0.08 * size * power, d.glow);
+  // Y ALUMBRA (`render/lightModel.js`): una luz del color de su vidrio, con la fuerza y el pulso del farol, en el mismo
+  // mapa de luz que los faroles de la calle y, cerca, como foco 3D
+  if (!R.shadow && R.ground) {
+    const c = p(0, 0, mid), at = R.ground(c[0], c[1]), L = LIGHTS.light.lantern;
+    emitLight(light?.id ? `farol:${light.id}` : `farol:${Math.round(at[0])}:${Math.round(at[1])}`, {
+      x: at[0], y: at[1], rgb: hexRgb(d.glow) || undefined, intensity: L.intensity * power * size,
+      r: L.rM * PX_PER_M * size, heightM: c[2],
+    });
+  }
 }
 
 // EL FAROL DEL VEHÍCULO: el que se colgó en el garaje (`economy.hangOnVehicle`), de un gancho atrás —un poste que

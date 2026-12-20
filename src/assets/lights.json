@@ -67,8 +67,18 @@
       "_note": "LOS FAROS DE LOS VEHÍCULOS SON LUZ DEL MISMO MODELO (`lightModel.js → beamLights`): su forma (cuántos, cuánto alcanzan, cuánto abren, su color y el de las calaveras) es del vehículo (`effects.json → vehicle.headlights` y cada `vehicles.json → effects.headlights`); esto dice cuánto alumbran. `gain`/`alpha`: el cono, del color del faro, sumado a la luz del cielo; `lensK`/`lensAlpha`: el pozo chico alrededor de cada lente (`lampR` por `lensK`); `tailGain`/`tailAlpha`: el de las calaveras. En 3D el del jugador es además un foco (`view3d.beam*`).",
       "gain": 0.8, "alpha": 0.75, "lensK": 4.5, "lensAlpha": 0.8, "tailGain": 0.75, "tailAlpha": 0.6
     },
+    "lantern": {
+      "_note": "EL FAROL DE LA VILLA ALUMBRA (`c2d/villa.js → lantern`): una luz del color de su vidrio (`villaLights.js → lanternDesign().glow`), con su fuerza (`power`) y su pulso, en un radio de `rM` metros; `intensity` es la de un farol de fuerza 1.",
+      "rM": 5.5, "intensity": 0.85
+    },
+    "season": {
+      "_note": "LOS ADORNOS DE LA TEMPORADA ALUMBRAN CON SUS BOMBILLAS (`c2d/seasons.js`): el color es el promedio de su paleta (`lights` de cada adorno), y cuando pasa la onda del espectáculo se va al color de la onda y sube a `waveBoost` veces. `rK` es su radio en fracción del ancho del adorno (los túneles y el pesebre) o `rM` metros; `intensity` por clase, `default` para las demás.",
+      "rK": 0.85, "rM": 8.3, "waveBoost": 1.8,
+      "intensity": { "christmas-tree": 0.34, "nativity": 0.34, "default": 0.18 },
+      "wideKinds": ["light-tunnel", "nativity"]
+    },
     "view3d": {
-      "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos `lensDropM` y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). Los faros del jugador son un foco más (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
+      "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos lo que baja la cabeza (lo mayor de `lensDropM` y el alto de `headM`) y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). Los faros del jugador son un foco más (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
       "candela": 46,
       "beamCandela": 26,
       "beamHeightM": 0.8,

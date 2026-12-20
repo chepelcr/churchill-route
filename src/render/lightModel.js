@@ -44,13 +44,14 @@ export function ambientLight(tint = weatherColors().tint) {
 /** Lo que alumbra una lámpara: el color de su tipo (0–1, ya por `lampGain`), su fuerza, su radio en px y su alto. */
 export function lampLight(lamp, strength = 1) {
   const spec = LIGHTS.types[lamp.type] || LIGHTS.types.warm;
-  const halo = spec.halo || LIGHTS.types.warm.halo;
+  // una luz puede traer su PROPIO color (`rgb`, 0–255: el vidrio de un farol, las bombillas de un adorno) y su alto
+  const halo = lamp.rgb || spec.halo || LIGHTS.types.warm.halo;
   return {
     spec,
     rgb: halo.map((c) => (c / 255) * LIGHT.lampGain),
     intensity: Math.max(0, (lamp.intensity ?? 1) * strength),
     rPx: lamp.r || LAMP_POOL_R,
-    heightM: spec.stand25?.heightM ?? LIGHT.view3d.defaultHeightM,
+    heightM: lamp.heightM ?? spec.stand25?.heightM ?? LIGHT.view3d.defaultHeightM,
   };
 }
 
@@ -77,4 +78,12 @@ export function beamLights(lamp) {
   }
   for (const side of rear) out.push({ o: at(-hw + 1, side * hh * 0.55), rPx: c.lampR * B.lensK, rgb: tail, alpha: B.tailAlpha * k });
   return out;
+}
+
+/** Un color `#rrggbb` (o `#rgb`) → [r, g, b] 0–255; lo que no lo sea, null. */
+export function hexRgb(hex) {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
 }

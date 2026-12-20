@@ -1464,7 +1464,10 @@ lámpara cercana desde su lente, de su color, fuerza y alcance; los primeros tir
 se apaga hacia el borde. Una lámpara nueva —de otro color, intensidad o radio— alumbra igual en las dos capas. **Los faros de los vehículos son
 una fuente más** (`entities.js → headlightsAt` registra cada cuadro su `beam`; `lightModel.js → beamLights` da sus conos
 y los pozos de lentes y calaveras, `lights.json → light.beam`): se pintan sólo las lentes, y el del jugador es además
-un foco 3D, en el último lugar para no quitarle la sombra a un farol. **En 3D los lugares refinados van sin rótulos**
+un foco 3D, en el último lugar para no quitarle la sombra a un farol. **El farol de la villa y los adornos de la temporada
+también** (`nightlights.js → emitLight` para lo que se dibuja cada cuadro; `lights.json → light.lantern/season`): el
+farol con el color de su vidrio y su pulso, los adornos con el promedio de sus bombillas y la onda del espectáculo.
+La malla del farol 3D no tira sombra, o su carcasa tapa a su propio foco. **En 3D los lugares refinados van sin rótulos**
 (`worldRenderZones.js → labelHiddenAt`, con el cuadro marcado mixto por `sink3d.js → setMixedFrame`).
 Lo que hace barato el mapa de luz: **half resolution** (a light pool is soft, so it costs a quarter and nobody
 sees), **a pre-rendered sprite blitted** per lamp rather than a

@@ -171,7 +171,7 @@ export function createLampLights(scene) {
         const { Lt } = r, h = Lt.heightM, reachM = (Lt.rPx / ppm) * V3.reachK;
         // EL FOCO SALE DE LA LENTE, bajo la cabeza del farol: a la altura de la cabeza, la carcasa del propio farol
         // (que también es 3D) tapaba toda su luz y dejaba un cuadrado de sombra
-        const lensM = h - (Lt.spec.stand25?.lensDropM ?? 0.4) - V3.lensClearM;
+        const st = Lt.spec.stand25 || {}, lensM = Math.max(0.5, h - Math.max(st.lensDropM ?? 0.4, st.headM?.[1] ?? 0) - V3.lensClearM);
         light.position.set(r.X, r.G + lensM, r.Z);
         light.target.position.set(r.X, r.G, r.Z);
         light.target.updateMatrixWorld();

@@ -30,7 +30,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { publicLampOff } from "../../content/seasons.js";
 import { LIGHT, ambientLight, beamLights, lampLight, lightCss } from "../lightModel.js";
 import { LAMP_POOL_R, PX_PER_M } from "../../domain/units.js";
-import { ctx, dpr } from "./gfx.js";
+import { ctx, dpr, lastT } from "./gfx.js";
 import { paintBeamLight, paintLightPool } from "./systemShapes.js";
 
 //: La capa de oscuridad, a media resolución. Se reusa entre cuadros: crear un
@@ -67,6 +67,22 @@ function poolSprite(type, radius) {
 //: saber qué es un muelle, ni el próximo que traiga luces propias.
 const sources = [];
 export function registerLampSource(fn) { sources.push(fn); }
+
+//: LAS LUCES QUE SE DIBUJAN CADA CUADRO (el farol de la villa, colgado de un vehículo o de su gancho): quien la pinta
+//: la EMITE con `emitLight(clave, lámpara)` y vale lo que se pintó en el último cuadro —la escena 3D pide sus luces
+//: antes de que el lienzo pinte—; la que no se volvió a emitir se va
+const emitted = new Map();
+const EMIT_KEEP_MS = 120;
+export function emitLight(key, lamp) { emitted.set(key, { ...lamp, t: lastT }); }
+registerLampSource((view, pad) => {
+  const out = [];
+  for (const [key, l] of emitted) {
+    if (lastT - l.t > EMIT_KEEP_MS || lastT < l.t) { emitted.delete(key); continue; }
+    const r = (l.r || 0) + pad;
+    if (l.x > view.x0 - r && l.x < view.x1 + r && l.y > view.y0 - r && l.y < view.y1 + r) out.push(l);
+  }
+  return out;
+});
 
 //: LO QUE TAPA LA LUZ DE LA CALLE: polígonos de mundo (`[x, y, …]`) que el pozo de una lámpara no cruza
 //: — las graderías y la cancha de un estadio, que tienen pared. El pozo de una lámpara `field` (las torres
@@ -165,7 +181,8 @@ export function drawNightLights(vw, vh, view, tint, toScreen, strength = 1) {
       const r = Math.max(2, Math.round(L.rPx * ZOOMED * s));
       const [sx, sy] = toScreen(lamp.x, lamp.y);
       lctx.globalAlpha = Math.min(1, L.intensity);
-      lctx.drawImage(poolSprite(lamp.type || "warm", r), sx * s - r, sy * s - r, r * 2, r * 2);
+      const sprite = lamp.rgb ? glowSprite(lamp.rgb.map((v) => Math.round(Math.min(255, v * LIGHT.lampGain))), r) : poolSprite(lamp.type || "warm", r);
+      lctx.drawImage(sprite, sx * s - r, sy * s - r, r * 2, r * 2);
     }
   };
   add(false);

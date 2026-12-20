@@ -4,6 +4,8 @@ import { lighting } from "../../game/villa.js";
 import { gardenScene, bell } from "./villaGardens.js";
 import { mailbox, pavilion, ride, workshop, gifts } from "./villa.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import LIGHTS from "../../assets/lights.json" with { type: "json" };
+import { hexRgb } from "../lightModel.js";
 import { seasonFixtures, villa } from "../../content/seasons.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { reliefAt } from "../centroRelief.js";
@@ -428,10 +430,32 @@ export function drawSeasonFixtures(fixtures) {
   }
 }
 
-registerLampSource((view, pad) => seasonFixtures(view, pad)
-  .filter((item) => item.kind !== "park-speaker")
-  .map((item) => ({
-    x: item.x, y: item.y, type: "warm",
-    r: item.kind === "light-tunnel" || item.kind === "nativity" ? item.widthM * PX_PER_M * 0.85 : 26,
-    intensity: item.kind === "christmas-tree" || item.kind === "nativity" ? 0.34 : 0.18,
-  })));
+// LOS ADORNOS ALUMBRAN CON SUS BOMBILLAS (`lights.json → light.season`): del color promedio de su paleta, y cuando pasa
+// la onda del espectáculo, del color de la onda y más fuerte, en la medida en que la onda los cubre
+const SEASON_LIGHT = LIGHTS.light.season;
+const paletteRgb = new Map();
+function meanRgb(colors) {
+  const key = (colors || []).join("|");
+  if (paletteRgb.has(key)) return paletteRgb.get(key);
+  const all = (colors || []).map(hexRgb).filter(Boolean);
+  const out = all.length ? [0, 1, 2].map((k) => all.reduce((a, c) => a + c[k], 0) / all.length) : null;
+  paletteRgb.set(key, out);
+  return out;
+}
+registerLampSource((view, pad) => {
+  const show = lighting(), wave = show && hexRgb(show.color);
+  return seasonFixtures(view, pad)
+    .filter((item) => item.kind !== "park-speaker")
+    .map((item) => {
+      const base = meanRgb(item.lights) || undefined;
+      // cuánto de este adorno ya alcanzó la onda (la mitad de sus bombillas basta para leerla)
+      const lit = wave ? lightBand(show.time, item.waveStart, 0.5) : 0;
+      const rgb = base && wave ? base.map((v, k) => v + (wave[k] - v) * lit) : base;
+      const k = SEASON_LIGHT.intensity[item.kind] ?? SEASON_LIGHT.intensity.default;
+      return {
+        x: item.x, y: item.y, type: "warm", rgb,
+        r: SEASON_LIGHT.wideKinds.includes(item.kind) ? item.widthM * PX_PER_M * SEASON_LIGHT.rK : SEASON_LIGHT.rM * PX_PER_M,
+        intensity: k * (1 + (SEASON_LIGHT.waveBoost - 1) * lit),
+      };
+    });
+});

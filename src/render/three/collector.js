@@ -494,6 +494,9 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       commit(key, faces, { stable: true });
       const entry = statics.get(key);
       if (entry) Object.assign(entry, { recipe, bulbs: bulbs.n ? bulbs : null });
+      // EL FAROL NO TIRA SOMBRA: su foco sale de debajo de su cabeza (`lights3d.js`) y la carcasa le tapaba toda la luz
+      // —un cuadrado de sombra bajo cada farol—. Con la cámara libre se pierde la sombra de sol del poste, que es poca
+      if (entry) entry.mesh.castShadow = false;
     },
   };
 

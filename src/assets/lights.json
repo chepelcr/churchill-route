@@ -77,9 +77,25 @@
       "intensity": { "christmas-tree": 0.34, "nativity": 0.34, "default": 0.18 },
       "wideKinds": ["light-tunnel", "nativity"]
     },
+    "crib": {
+      "_note": "LA LUZ DEL NIÑO EN EL PESEBRE: dos fuentes cálidas a lo largo del lecho (`atM`: [corrida a lo largo de la cuna, alto] desde el Niño, `distanceM`, `decay`), que en 3D son `PointLight` (`three/collector.js → illuminateCrib`: la geometría del primer plano tapa el brillo al pasar ante la cuna) y en el lienzo un pozo en el mapa de luz con `mapIntensity` (`c2d/nativity.js`). `halos`: la aureola detrás de la cabeza y el resplandor sobre la manta, con la caída `halo`.",
+      "lights": [
+        { "color": "#ffda98", "intensity": 1.16, "distanceM": 2.6, "decay": 1.1, "atM": [0.24, 2.19] },
+        { "color": "#ffc670", "intensity": 0.67, "distanceM": 2.3, "decay": 1.06, "atM": [0.88, 1.63] }
+      ],
+      "halos": [{ "sizeM": 3.2, "opacity": 0.72, "atM": [-0.66, 1.47] }, { "sizeM": 2.35, "opacity": 0.17, "atM": [0.35, 1.72] }],
+      "halo": [[0, 1], [0.18, 0.8], [0.4, 0.41], [0.67, 0.13], [1, 0]],
+      "mapIntensity": 0.7
+    },
+    "ramp": {
+      "_note": "LAS RAMPAS LUMINOSAS DE LA VILLA (`c2d/villa.js → deck`) alumbran del color de su tira (`materials.json → seasons.villa.light`): una luz al medio de cada rampa que cubre su largo por `rK`, con `intensity`.",
+      "intensity": 0.32, "rK": 0.75
+    },
     "view3d": {
-      "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos lo que baja la cabeza (lo mayor de `lensDropM` y el alto de `headM`) y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). Los faros del jugador son un foco más (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
+      "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos lo que baja la cabeza (lo mayor de `lensDropM` y el alto de `headM`) y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). CADA LUZ TIENE SU DIRECCIÓN: un farol cae derecho desde su lente; una luz con `from` (la torre de un estadio) sale de ese punto —a su alto, o `towerHeightM`— inclinada hacia donde cae su pozo, con `towerCandela`; y los faros alumbran hacia adelante. Los faros del jugador son un foco más (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
       "candela": 46,
+      "towerHeightM": 18,
+      "towerCandela": 160,
       "beamCandela": 26,
       "beamHeightM": 0.8,
       "beamReachK": 1.4,

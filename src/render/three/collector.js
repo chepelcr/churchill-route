@@ -13,6 +13,7 @@
 //   * lo que dejó de entregarse se esconde, y si no vuelve en un rato se libera.
 //
 // Los cuerpos (`queueBody`) se reconocen por su identidad: `bodyAt`/`buildingBody` ya los cachean.
+import LIGHTS from "../../assets/lights.json" with { type: "json" };
 import {
   BufferGeometry, CanvasTexture, DoubleSide, FrontSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   SRGBColorSpace, PointLight, Sprite, SpriteMaterial, AdditiveBlending,
@@ -66,6 +67,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   group.name = "recolector";
   // Dos fuentes cálidas a lo largo del lecho. La luz incide en la
   // geometría, así el primer plano ocluye el brillo al pasar ante la cuna.
+  const CRIB = LIGHTS.light.crib;
   let cribLights;
   function illuminateCrib(item, crib, base) {
     if (!cribLights) {
@@ -75,9 +77,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       canvas.width = canvas.height = 256;
       const ctx = canvas.getContext("2d");
       const falloff = ctx.createRadialGradient(128,128,0,128,128,128);
-      for (const [r, alpha] of [[0,1],[.18,.8],[.4,.41],[.67,.13],[1,0]]) {
-        falloff.addColorStop(r, `hsla(0,0%,100%,${alpha})`);
-      }
+      for (const [r, alpha] of CRIB.halo) falloff.addColorStop(r, `hsla(0,0%,100%,${alpha})`);
       ctx.fillStyle = falloff;
       ctx.fillRect(0,0,256,256);
       const map = new CanvasTexture(canvas);
@@ -87,8 +87,9 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         sprite.scale.set(size, size, 1);
         return sprite;
       };
-      cribLights = [new PointLight(0xffda98, 1.16, 2.6, 1.1),
-        new PointLight(0xffc670, .67, 2.3, 1.06), halo(3.2, .72), halo(2.35, .17)];
+      // los colores, las fuerzas y dónde van son del registro de la luz (`lights.json → light.crib`)
+      cribLights = [...CRIB.lights.map((l) => new PointLight(l.color, l.intensity, l.distanceM, l.decay)),
+        ...CRIB.halos.map((h) => halo(h.sizeM, h.opacity))];
       group.add(...cribLights);
     }
     const c = Math.cos(item.angle), s = Math.sin(item.angle);
@@ -97,10 +98,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         ground(item.x,item.y) + base + h, item.y/ppm + s*crib.u + c*v);
       obj.visible = true;
     };
-    at(cribLights[0], crib.v + 0.24, 2.19);
-    at(cribLights[1], crib.v + 0.88, 1.63);
-    at(cribLights[2], crib.v - .66, 1.47);
-    at(cribLights[3], crib.v + .35, 1.72);
+    [...CRIB.lights, ...CRIB.halos].forEach((l, i) => at(cribLights[i], crib.v + l.atM[0], l.atM[1]));
   }
   const statics = new Map();      // clave → { mesh, sig, seen, extra }
   const candidates = new Map();   // clave → { sig, frame } (un aparejo visto una vez, esperando la segunda)

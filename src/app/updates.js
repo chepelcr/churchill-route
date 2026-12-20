@@ -1,0 +1,95 @@
+// ¿HAY UNA VERSIÓN NUEVA? — el juego se da cuenta solo de que se publicó otra, y la instala con un botón.
+//
+// Recargar no alcanzaba para estrenar un despliegue: el `index.html` podía salir de la caché HTTP del navegador o del
+// CDN, y una pestaña abierta desde antes seguía con el build viejo para siempre. Cada build publica `/version.json`
+// con su identificador (`vite.config.js → versionFile`) y lleva el mismo adentro (`__BUILD_ID__`). Este módulo lo pide
+// SIN caché cada `services.json → updates.pollMinutes`, al volver a la pestaña y al recuperar la red; si no es el
+// suyo, avisa (`onUpdate`) y `applyUpdate()` hace la actualización entera: el service worker nuevo, la caché vacía y
+// la página recargada con una URL que ninguna caché tiene. En el APK la página viene dentro de la app: se pregunta al
+// sitio publicado de su rama y el botón baja el APK nuevo, que es lo único que la actualiza.
+import SERVICES from "../content/services.json" with { type: "json" };
+
+const U = SERVICES.updates || {};
+const BUILD = typeof __BUILD_ID__ !== "undefined" ? __BUILD_ID__ : "dev";
+const CHANNEL = typeof __RELEASE_CHANNEL__ !== "undefined" ? __RELEASE_CHANNEL__ : null;
+const NATIVE = typeof window !== "undefined" && !!window.Capacitor;
+// el parámetro con que se recarga una versión nueva: se quita de la barra en cuanto la página arranca
+const BUST = "v";
+
+/** De dónde se pregunta: el propio sitio en la web, el sitio de su rama en el APK (sin rama no hay a quién). */
+function origin() {
+  if (!NATIVE) return "";
+  return U.sites?.[CHANNEL] || null;
+}
+
+let latest = null, timer = null;
+const listeners = new Set();
+
+/** Avísame cuando haya una versión nueva: `fn({ build, native })`. Devuelve cómo dejar de escuchar. */
+export function onUpdate(fn) {
+  listeners.add(fn);
+  if (latest) fn(latest);
+  return () => listeners.delete(fn);
+}
+
+/** Pregunta una vez. Responde la versión nueva o null (la misma, sin red, o en el servidor de desarrollo). */
+export async function checkForUpdate() {
+  const base = origin();
+  if (BUILD === "dev" || base === null) return null;
+  try {
+    const res = await fetch(`${base}/version.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return null;
+    const { build } = await res.json();
+    if (!build || build === BUILD) return null;
+    latest = { build, native: NATIVE };
+    for (const fn of listeners) fn(latest);
+    return latest;
+  } catch {
+    return null;
+  }
+}
+
+/** Empieza a vigilar: al rato de arrancar, cada `pollMinutes`, al volver a la pestaña y al recuperar la red. */
+export function startUpdateChecks() {
+  if (typeof window === "undefined" || timer) return;
+  stripBust();
+  const minutes = Math.max(1, U.pollMinutes || 5);
+  setTimeout(checkForUpdate, 15000);
+  timer = setInterval(checkForUpdate, minutes * 60000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkForUpdate(); });
+  window.addEventListener("online", checkForUpdate);
+}
+
+/**
+ * INSTALA LA VERSIÓN NUEVA. En la web: que el service worker busque el suyo y lo active, vaciar la caché del juego
+ * (lo viejo no puede contestar más) y recargar con `?v=<build>`, una URL que ninguna caché HTTP tiene guardada. En
+ * el APK: abrir la descarga del APK nuevo del sitio de su rama.
+ */
+export async function applyUpdate() {
+  if (NATIVE) {
+    const base = origin();
+    if (base) window.open(`${base}${U.apkPath || "/churchill.apk"}`, "_system");
+    return;
+  }
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration?.();
+    await reg?.update?.();
+    reg?.waiting?.postMessage?.({ type: "skip-waiting" });
+  } catch { /* sin service worker se recarga igual */ }
+  try {
+    for (const key of await caches.keys()) await caches.delete(key);
+  } catch { /* sin Cache Storage, igual */ }
+  const url = new URL(window.location.href);
+  url.searchParams.set(BUST, latest?.build || String(Date.now()));
+  window.location.replace(url.toString());
+}
+
+// la recarga deja `?v=…` en la barra: se quita sin recargar, para que un enlace copiado no arrastre la versión
+function stripBust() {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(BUST)) return;
+    url.searchParams.delete(BUST);
+    window.history.replaceState(window.history.state, "", url.toString());
+  } catch { /* nada */ }
+}

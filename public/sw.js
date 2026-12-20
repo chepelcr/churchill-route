@@ -6,13 +6,18 @@
 //     to the cached app shell ("/") when fully offline.
 //   - cross-origin (Google Fonts, versioned CDN): cache-first.
 // Bump CACHE to invalidate old entries on deploy.
-const CACHE = "churchill-v10";
+const CACHE = "churchill-v11";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()).catch(() => self.skipWaiting())
   );
+});
+
+// EL AVISO DE VERSIÓN NUEVA (`src/app/updates.js`) le pide al service worker que espera que tome el mando ya
+self.addEventListener("message", (e) => {
+  if (e.data?.type === "skip-waiting") self.skipWaiting();
 });
 
 self.addEventListener("activate", (e) => {
@@ -42,7 +47,10 @@ self.addEventListener("fetch", (e) => {
   if (url.origin === self.location.origin) {
     // Una respuesta de error no debe reemplazar una copia válida. El HTML de
     // respaldo sólo sirve para una navegación, nunca para un módulo o una imagen.
-    const response = fetch(req);
+    // UNA NAVEGACIÓN SE REVALIDA SIEMPRE (`no-cache`): el `index.html` es lo que dice qué build cargar, y servido de
+    // la caché HTTP del navegador una recarga podía seguir abriendo el viejo. `version.json` nunca se guarda
+    if (url.pathname === "/version.json") return;
+    const response = req.mode === "navigate" ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req);
     e.waitUntil(response.then(res => {
       if (res.status !== 200) return;
       const copy = res.clone();

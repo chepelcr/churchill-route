@@ -72,6 +72,15 @@
     "kofi": "https://ko-fi.com/churchillroute",
     "kofiNote": "also overridable per-deploy from content.json's `meta.kofi`"
   },
+  "updates": {
+    "_note": "EL AVISO DE VERSIÓN NUEVA (`src/app/updates.js`, `ui/UpdateBanner.jsx`). Cada build publica `/version.json` con su identificador; el juego lo pide SIN caché cada `pollMinutes`, al volver a la pestaña y al recuperar la red, y si no es el suyo muestra un botón que actualiza el service worker, vacía la caché y recarga. En el APK la página viene adentro de la app, así que se pregunta al sitio publicado de su rama (`sites`, por `__RELEASE_CHANNEL__`) y el botón baja el APK nuevo (`apkPath`).",
+    "pollMinutes": 5,
+    "apkPath": "/churchill.apk",
+    "sites": {
+      "main": "https://churchill.jcampos.dev",
+      "development": "https://dev.churchill.jcampos.dev"
+    }
+  },
   "accounts": {
     "_note": "LAS CUENTAS (LRC-R26-02): el invitado guarda su perfil en el aparato. El acceso a la cuenta se habilita cuando el build recibe la URL y la clave publicable del backend de Amplify.",
     "urlEnv": "VITE_PROFILE_BACKEND_URL",

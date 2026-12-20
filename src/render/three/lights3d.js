@@ -59,6 +59,20 @@ function aimBeam(light, lamp, strength, groundAt, ppm) {
   light.intensity = V3.beamCandela * Math.max(0, (lamp.intensity ?? 1) * Math.min(1, strength + 0.5));
 }
 
+// UNA LUZ CON ORIGEN (`lamp.from`: la cabeza de la torre de un estadio): el foco sale de ahí, a su alto, y apunta
+// INCLINADO al centro de su pozo en la cancha, abriendo lo justo para cubrirlo
+function aimFrom(light, r, strength, groundAt, ppm) {
+  const V3 = LIGHT.view3d, f = r.from, G0 = groundAt(f.x, f.y), sx = f.x / ppm, sz = f.y / ppm, sy = G0 + f.heightM;
+  light.position.set(sx, sy, sz);
+  light.target.position.set(r.X, r.G, r.Z);
+  light.target.updateMatrixWorld();
+  light.color.setRGB(r.Lt.rgb[0], r.Lt.rgb[1], r.Lt.rgb[2]).convertSRGBToLinear();
+  const span = Math.hypot(r.X - sx, r.G - sy, r.Z - sz), poolM = r.Lt.rPx / ppm;
+  light.distance = span + poolM * V3.reachK;
+  light.angle = Math.min(V3.coneDeg * Math.PI / 180, Math.atan2(poolM, span));
+  light.intensity = V3.towerCandela * r.Lt.intensity;
+}
+
 export function createLampLights(scene) {
   const MAX = L3.maxPools;
   const geo = new PlaneGeometry(1, 1);
@@ -142,7 +156,7 @@ export function createLampLights(scene) {
         if (lamp.beam) { if (lamp.player) ranked.push({ d: -1, beam: lamp }); continue; }
         const Lt = lampLight(lamp, strength), X = lamp.x / ppm, Z = lamp.y / ppm, G = groundAt(lamp.x, lamp.y);
         const rM = (Lt.rPx / ppm) * L3.poolK;
-        ranked.push({ d: (X - fx) ** 2 + (Z - fz) ** 2, X, G, Z, Lt });
+        ranked.push({ d: (X - fx) ** 2 + (Z - fz) ** 2, X, G, Z, Lt, from: lamp.from });
         if (mixed || n >= MAX) continue;
         const rgb = Lt.spec.halo || [255, 224, 125];
         dummy.position.set(X, G + L3.liftM, Z);
@@ -168,6 +182,7 @@ export function createLampLights(scene) {
         const r = i < active ? ranked[i] : null, disc = discs[i];
         if (r?.beam) { aimBeam(light, r.beam, strength, groundAt, ppm); disc.visible = false; return; }
         if (!r || !(r.Lt.intensity > 0)) { light.intensity = 0; disc.visible = false; return; }
+        if (r.from) { aimFrom(light, r, strength, groundAt, ppm); disc.visible = false; return; }
         const { Lt } = r, h = Lt.heightM, reachM = (Lt.rPx / ppm) * V3.reachK;
         // EL FOCO SALE DE LA LENTE, bajo la cabeza del farol: a la altura de la cabeza, la carcasa del propio farol
         // (que también es 3D) tapaba toda su luz y dejaba un cuadrado de sombra

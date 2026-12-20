@@ -1,3 +1,6 @@
+import LIGHTS from "../../assets/lights.json" with { type: "json" };
+import { emitLight } from "./nightlights.js";
+import { hexRgb } from "../lightModel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { NATIVITY, curtainTop, nativityEntryFront, nativityEntryHeight, nativityHeight } from "../../domain/nativity.js";
@@ -409,12 +412,27 @@ function animal(R, f, z0) {
   if (a.tall) voxel(0, 4, 12, 2, 3, 3, a.hoof);
 }
 
+// LA LUZ DEL NIÑO TAMBIÉN ALUMBRA EL SUELO DEL LIENZO (`lights.json → light.crib`): las mismas dos fuentes que en 3D
+// son `PointLight` (`three/collector.js → illuminateCrib`), aquí como pozos del mapa de luz
+function cribLight(R, item, f, base) {
+  if (R.shadow || !R.ground) return;
+  const C = LIGHTS.light.crib;
+  C.lights.forEach((l, i) => {
+    const at = R.ground(f.u, f.v + l.atM[0]);
+    emitLight(`pesebre:${item.id}:${i}`, { x: at[0], y: at[1], rgb: hexRgb(l.color) || undefined,
+      intensity: C.mapIntensity * Math.min(1, l.intensity), r: l.distanceM * 2 * PX_PER_M, heightM: base + l.atM[1] });
+  });
+}
+
 export function nativity(R, item) {
   walkways(R, item);
   stable(R, item);
   for (const f of NATIVITY.figures) {
     const height = f.base ?? nativityHeight(f.u, f.v, 0);
-    if (f.role === "nino") manger(R, f, height, item.infant);
+    if (f.role === "nino") {
+      manger(R, f, height, item.infant);
+      if (item.infant) cribLight(R, item, f, height);
+    }
     else if (animals[f.role]) animal(R, f, height);
     else human(R, f, height, item);
   }

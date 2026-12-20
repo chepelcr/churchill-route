@@ -200,6 +200,9 @@ function queueFloodlight(type, spec, x, y, lx, ly, ang, night, opts) {
     x: x + Math.cos(ang) * reach, y: y + Math.sin(ang) * reach,
     type, intensity: intensity * SC.groundStrength, field: true,
     ...(poolM ? { r: poolM * PX_PER_M } : {}),
+    // DE DÓNDE SALE: la cabeza de la torre. El pozo cae adelantado en la cancha, así que el foco 3D va inclinado de
+    // la torre hacia él (`three/lights3d.js`), y no derecho hacia abajo como un farol
+    from: { x, y, heightM: spec.stand25?.heightM ?? spec.heightM ?? LIGHTS.light.view3d.towerHeightM },
   } : null;
   floodlights.set(`${type}:${x}:${y}`, { x: lx, y: ly, ang, radius, brightness: Math.min(1, intensity * night), spec, pool });
 }

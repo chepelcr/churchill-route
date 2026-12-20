@@ -107,7 +107,7 @@ The procedure is three steps and it is not optional:
 | spawn rates, buses, tides, the day cycle | `src/content/simulation.json` |
 | unlocks, the tutorial, **the MVP gate** | `src/content/progression.json` |
 | prices, coins, IAP | `src/content/economy.json` |
-| ads, analytics, remote content | `src/content/services.json` (**nothing secret** — it ships in the bundle) |
+| ads, analytics, remote content, **el aviso de versión nueva** (cada cuánto se busca, el sitio de cada rama para el APK) | `src/content/services.json` (**nothing secret** — it ships in the bundle) → `updates`; la cadena: `vite.config.js → versionFile` publica `/version.json` con `__BUILD_ID__`, `src/app/updates.js` lo pide sin caché, `ui/UpdateBanner.jsx` muestra el botón, `public/sw.js` revalida las navegaciones; `tests/test_updates.py` |
 | screens, their slots | `src/ui/screens.json`; copy → `src/i18n/<lang>.json` |
 | design tokens | `src/ui/themeTokens.json` |
 | any closed vocabulary | `churchill/world/enums/` → `pnpm vocabulary`. **Never retype a generated list.** |

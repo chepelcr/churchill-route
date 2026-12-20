@@ -1,0 +1,59 @@
+"""EL AVISO DE VERSIÓN NUEVA — `src/app/updates.js`, `ui/UpdateBanner.jsx`, `public/sw.js`, `vite.config.js`.
+
+Recargar no alcanzaba para estrenar un despliegue: el `index.html` podía salir de una caché y una pestaña abierta
+seguía con el build viejo. La cadena tiene cuatro eslabones y cada uno, si falta, la rompe EN SILENCIO: no hay
+error, sólo un juego que nunca se entera de que hay otro."""
+import json
+import os
+import re
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def read(*parts):
+    with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
+        return fh.read()
+
+
+class UpdateChainTests(unittest.TestCase):
+    def test_the_build_publishes_its_id_and_carries_the_same(self):
+        """`/version.json` y `__BUILD_ID__` salen del MISMO valor: si fueran dos, el juego se creería viejo siempre."""
+        cfg = read("vite.config.js")
+        self.assertIn('fileName: "version.json"', cfg)
+        self.assertRegex(cfg, r"__BUILD_ID__:\s*JSON\.stringify\(BUILD_ID\)")
+        self.assertRegex(cfg, r"build:\s*BUILD_ID")
+
+    def test_the_check_never_reads_a_cache(self):
+        src = read("src", "app", "updates.js")
+        self.assertIn('cache: "no-store"', src)
+        self.assertIn("version.json?t=", src)
+
+    def test_the_service_worker_does_not_keep_the_old_shell(self):
+        """Una navegación se revalida, `version.json` no se guarda, y el SW que espera toma el mando al pedírselo."""
+        sw = read("public", "sw.js")
+        self.assertIn('"/version.json"', sw)
+        self.assertIn('cache: "no-cache"', sw)
+        self.assertIn("skip-waiting", sw)
+        self.assertIn("skip-waiting", read("src", "app", "updates.js"))
+
+    def test_the_banner_is_mounted_and_speaks_every_language(self):
+        self.assertIn("<UpdateBanner />", read("src", "ui", "App.jsx"))
+        keys = set(re.findall(r'"(update\.[a-zA-Z]+)"', read("src", "ui", "UpdateBanner.jsx")))
+        self.assertTrue(keys)
+        for lang in ("es", "en"):
+            catalog = json.loads(read("src", "i18n", f"{lang}.json"))
+            for key in keys:
+                with self.subTest(lang=lang, key=key):
+                    self.assertIn(key, catalog)
+
+    def test_the_app_asks_its_own_branch(self):
+        """El APK trae la página adentro: pregunta al sitio publicado de su rama, que tiene que ser https."""
+        U = json.loads(read("src", "content", "services.json"))["updates"]
+        self.assertGreaterEqual(U["pollMinutes"], 1)
+        for branch in ("main", "development"):
+            self.assertTrue(U["sites"][branch].startswith("https://"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -61,6 +61,12 @@ function deck(R, item) {
         }
         for (const side of [left + 0.075, right - 0.075]) R.glowLine([[side,a,lift(a)],[side,end,lift(end)]],0.045,V.light);
         R.glowLine([[left + 0.075,end,top + 0.023],[right - 0.075,end,top + 0.023]],0.045,V.light);
+        // Y ALUMBRA: una luz del color de su tira al medio de la rampa (`lights.json → light.ramp`)
+        if (!R.shadow && R.ground) {
+          const mid = (a + end) / 2, at = R.ground(x, mid), L = LIGHTS.light.ramp;
+          emitLight(`rampa:${item.id}:${x.toFixed(2)}:${a.toFixed(2)}`, { x: at[0], y: at[1], rgb: hexRgb(V.light) || undefined,
+            intensity: L.intensity, r: (end - a) * L.rK * PX_PER_M, heightM: z(mid) + 0.3 });
+        }
         dock(R,item.widthM/2,left,right,end,-1);
         continue;
       }

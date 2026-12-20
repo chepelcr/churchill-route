@@ -21,6 +21,7 @@ import IntroScreen, { introSeen } from "./screens/IntroScreen.jsx";
 import ProfileScreen from "./screens/ProfileScreen.jsx";
 import AvatarScreen from "./screens/AvatarScreen.jsx";
 import RotatePrompt from "./RotatePrompt.jsx";
+import UpdateBanner from "./UpdateBanner.jsx";
 import SettingsScreen from "./screens/SettingsScreen.jsx";
 import SupportersScreen from "./screens/SupportersScreen.jsx";
 import ShopScreen from "./screens/ShopScreen.jsx";
@@ -442,6 +443,7 @@ export default function App() {
       {holiday && ![UI_SCREEN.PLAYING, UI_SCREEN.RAILWAY].includes(screen) &&
         <HolidayTrim boot={screen === UI_SCREEN.BOOT} title={screen === UI_SCREEN.TITLE} />}
       {showRotatePrompt && <RotatePrompt onContinue={() => setAllowPortrait(true)} />}
+      <UpdateBanner />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
 
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
@@ -14,13 +15,30 @@ const season = release
   : null;
 if (season?.pack.placements.some(p => p.infant)) throw Error("El catálogo inicial debe ser público");
 
+// LA VERSIÓN DE ESTE BUILD (`src/app/updates.js`): el commit y la hora en que se armó. Va adentro del juego
+// (`__BUILD_ID__`) y en `/version.json`, que el juego consulta sin caché para saber si hay uno más nuevo publicado.
+// En el servidor de desarrollo es "dev" y no se busca nada: ahí manda el HMR
+const commit = (process.env.GITHUB_SHA || (() => { try { return execSync("git rev-parse HEAD").toString().trim(); } catch { return "local"; } })()).slice(0, 12);
+const BUILD_ID = process.env.npm_lifecycle_event === "dev" ? "dev" : `${commit}-${Date.now().toString(36)}`;
+const versionFile = () => ({
+  name: "churchill-version",
+  apply: "build",
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "version.json",
+      source: JSON.stringify({ build: BUILD_ID, version: "v" + pkg.version, commit }) + "\n" });
+  },
+});
+
 export default defineConfig({
   base: "/",
   define: {
     __APP_VERSION__: JSON.stringify("v" + pkg.version),
+    __BUILD_ID__: JSON.stringify(BUILD_ID),
+    // la rama que se publica (`services.json → updates.sites`): el APK pregunta por su versión al sitio de su rama
+    __RELEASE_CHANNEL__: JSON.stringify(release ? process.env.GITHUB_REF.replace("refs/heads/", "") : null),
     "import.meta.env.VILLA_PUBLIC": JSON.stringify(season),
   },
-  plugins: [react()],
+  plugins: [react(), versionFile()],
   build: {
     outDir: "dist",
     target: "es2020",

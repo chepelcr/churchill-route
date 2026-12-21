@@ -36,6 +36,46 @@ try {
     const step = () => advanceVisitors(0.1, parkWalkFloor);
     const guests = () => pedestrians.filter(p => p.villaGuest && !p.dead);
     const place = W.CENTRO.places.find(p => p.id === "mora");
+    const yellow = W.visibleTiles(place.x0,place.y0,place.x1,place.y1).flatMap(t => t.trees)
+      .find(t => t.k === "cana_fistula" && Math.hypot(t.x - item.x, t.y - item.y) < 7 * W.PX_PER_M);
+    check(yellow && window.seasons.seasonTreeHidden(yellow), "tree over carousel");
+    check(!villa().plantLights.some(p => Math.hypot(p.x - yellow.x, p.y - yellow.y) < 1.5), "orphan tree lights");
+    // El mismo pase de suelo se usa en el lienzo puro y debajo de los modelos.
+    const { drawSeasonShadows } = await import("/src/render/c2d/seasons.js");
+    const { withCanvasContext } = await import("/src/render/c2d/gfx.js");
+    const { setDayCycle } = await import("/src/game/daynight.js");
+    const { sunShadow } = await import("/src/render/c2d/shadows.js");
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1024;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    const outlines = [], render = context.fill.bind(context);
+    context.fill = path => outlines.push(path);
+    const solids = window.seasons.seasonFixtures(place);
+    for (const hour of [0.14, 0.43, 0.75]) {
+      setDayCycle(true, hour);
+      outlines.length = 0;
+      withCanvasContext(context, () => drawSeasonShadows(place));
+      if (hour === 0.75) {
+        check(!outlines.length, "solar shadow at night");
+        continue;
+      }
+      check(outlines.length === solids.length, "incomplete shadow pass");
+      for (const kind of new Set(solids.map(p => p.kind))) {
+        const i = solids.findIndex(p => p.kind === kind), obj = solids[i];
+        context.resetTransform();
+        context.clearRect(0, 0, 1024, 1024);
+        context.translate(512 - obj.x, 512 - obj.y);
+        render(outlines[i]);
+        const data = context.getImageData(256,256,512,512).data;
+        check(data.some((v,j) => j%4 === 3 && v), "empty shadow " + kind);
+        if (kind === "christmas-tree") {
+          const s = sunShadow(obj.heightM * 0.58);
+          check(context.isPointInPath(outlines[i], 512 + s.dx, 512 + s.dy), "tree shadow against sun");
+        }
+      }
+    }
+    setDayCycle(false);
+    state.weather = "sunny";
     const waypoints = exitWaypoints(item);
     check(waypoints.length === 4, "exit should have two bends");
     const [gate, bend, turnSouth, landing] = waypoints;
@@ -324,7 +364,19 @@ try {
     check(tankLights.every(teal) && tankLights.some(l => l.heightM > 17) && tankLights.some(l => l.heightM < 2), "tank lights");
     const tip = time => sources([tree], time).find(l => l.heightM > tree.heightM * 0.9);
     check(!teal(tip(16)) && teal(tip(18)) && !teal(tip(duration)), "tree star out of phase");
-    check(villa().fixtures.filter(p => p.kind === "villa-strand").length === 14, "strand count");
+    const strands = villa().fixtures.filter(p => p.kind === "villa-strand");
+    check(strands.length === 14, "strand count");
+    const { bulbFalloff } = await import("/src/render/lightModel.js");
+    const street = sources(strands), wave = sources(strands, 16);
+    check(!sources(strands, 12).some(teal) && wave.every(teal) &&
+      sources(strands, duration).every((l,i) => l === street[i]), "avenue wave timing");
+    for (let j = 1; j < 6; j++) {
+      const a = strands[j], b = strands[j + 7];
+      const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+      const level = lamps => lamps.reduce((sum, l) => sum + l.intensity * bulbFalloff(
+        ((x - l.x)**2 + (y - l.y)**2 + ((l.heightM + l.baseM - W.groundZAt(x, y)) * W.PX_PER_M)**2) / (l.r*l.r)), 0);
+      check(level(wave) > 0.2 && level(wave) > 1.6 * level(street), "avenue floor dark at " + j);
+    }
     for (let j = 0; j < 8; j++) {
       const a = Math.PI * j / 4;
       const p = r => offset(bell, Math.cos(a)*r, Math.sin(a)*r);
@@ -441,6 +493,7 @@ try {
     walk.visit = { id: item.id, start: { ...walk.actor }, ride: true };
     walk.stride = walk.gait = 0;
     villa().end = 0;
+    check(!window.seasons.seasonTreeHidden(yellow), "tree still hidden after season");
     check(lamps().length===islandCorners.length, "permanent lamps");
     check(sources(lamps()).every(l => l.intensity === 1 && !l.rgb), "park lighting after the season");
     check(!parkFooting(walk.actor.x,walk.actor.y), "path should have expired");

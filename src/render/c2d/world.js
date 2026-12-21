@@ -20,6 +20,7 @@ import { drawPunta, drawPuntaSea, drawPuntaStreetside } from "./punta.js";
 import { drawCentro, drawCentroStreetside } from "./centro.js";
 import { drawFeriaDeck } from "./attractions.js";
 import { paintRelief } from "./relief.js";
+import { drawSeasonShadows } from "./seasons.js";
 import { sink3d } from "../sink3d.js";
 import { drawStreetLabels2D, medianPairs, paintRoads, paintTileMedians, paintTileRails } from "./streets.js";
 import { drawPiers, paintBuilding, paintBuildingsInView } from "./structures.js";
@@ -73,7 +74,10 @@ function drawWorld2D(view, t, deferredCrowns) {
   // con el sumidero 3D puesto el suelo se pinta como TEXTURA de la escena 3D: ni relieve, ni rótulos de calle, ni
   // sombra de nubes horneados en él (la escena tiene su propia luz, y una nube quieta en el piso no es una nube)
   const texture = !!sink3d();
-  if (!texture) paintRelief(ctx, view);
+  if (!texture) {
+    paintRelief(ctx, view);
+    drawSeasonShadows(view);
+  }
   phase("worldStreets");
   // LOS EDIFICIOS, DE LEJOS A CERCA. Se pintaban en orden de TILE, que daba
   // igual mientras eran rellenos planos — pero con pared, una que se extiende

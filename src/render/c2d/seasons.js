@@ -13,7 +13,8 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
 import { ctx } from "./gfx.js";
 import { parallaxOffset } from "./depth.js";
-import { makeRig } from "./rig3d.js";
+import { fillRigShadow, makeRig } from "./rig3d.js";
+import { sunShadow } from "./shadows.js";
 import { queueOverLike } from "./bodies.js";
 import { registerLampSource } from "./nightlights.js";
 import { nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
@@ -35,6 +36,7 @@ function band(R, lower, upper, palette) {
 }
 
 function bulbs(R, item, locate, radius) {
+  if (R.shadow) return;
   const show = lighting();
   for (let i = 0; i < item.bulbs; i++) {
     const t = i / Math.max(1, item.bulbs - 1);
@@ -80,6 +82,10 @@ function christmasTree(R, item) {
   const rim = lower;
   R.at(tip, () => band(R, rim, rings(24, () => [0, 0, tip + 0.4]), item.foliage));
   R.at(h, () => {
+    if (R.shadow) {
+      R.poly(starOutline(topperRadius, (u, v) => [u, 0, topperZ + v]));
+      return;
+    }
     // Las espirales intercaladas dejan focos desde la copa hasta el pie.
     bulbs(R, item, bulb, 0.13);
     for (let ring = 0; ring < 4; ring++) {
@@ -334,7 +340,7 @@ function garland(R, item) {
   R.at(item.heightM, () => {
     R.box(0,0,-0.12,0.23,0.23,0.23,pine);
     R.line([[0,0,0],[0,0,item.heightM-0.08]],0.103,pine);
-    const lit = show && show.time >= item.waveStart;
+    const lit = show && lightBand(show.time, item.waveStart, 0);
     R.glow([0,0,item.heightM],0.15,lit ? show.color : glint);
     if (item.last) return;
     const [x,y] = R.ground(item.dx,5);
@@ -386,6 +392,31 @@ export function seasonArchTouchesCrown(item, crown, radius) {
   const v = Math.max(0, Math.abs(dy * c - dx * s) - halfDepth);
   const spread = radius + Math.hypot(crown.lift.dx, crown.lift.dy) * (crown.hTop - crown.hBase) / 2;
   return u * u + v * v <= spread * spread;
+}
+
+// El suelo del mapa recibe la proyección de los mismos sólidos que se levantan
+// encima. En el paseo la luz de Three ya la calcula sobre el terreno y las piezas.
+const silhouettes = new WeakMap();
+const moving = new Set(["carousel", "villa-garden", "villa-bell", "christmas-mail"]);
+export function drawSeasonShadows(view) {
+  const sun = sunShadow(1);
+  if (sun.alpha < 0.003) return;
+  // Incluir las copas fuera del cuadro cuya sombra entra con el sol bajo.
+  const pad = 18 * PX_PER_M + 36 * Math.hypot(sun.dx, sun.dy);
+  const active = !!villa();
+  for (const item of seasonFixtures(view, pad)) {
+    fillRigShadow(ctx, sun.alpha * M.shade.shadowAlpha, M.shade.shadow, mode => {
+      const fixed = !moving.has(item.kind);
+      const prev = fixed && silhouettes.get(item);
+      if (prev && prev.infant === item.infant && prev.active === active &&
+          Math.hypot(prev.dx - sun.dx, prev.dy - sun.dy) * item.heightM < 0.1) return prev;
+      const R = makeRig(ctx, item.x, item.y, item.angle, PX_PER_M, state.cam, mode, M.shade);
+      recipes[item.kind](R, item);
+      R.flush();
+      if (fixed) silhouettes.set(item, { dx: sun.dx, dy: sun.dy, infant: item.infant, active, silhouette: R.silhouette });
+      return R;
+    });
+  }
 }
 
 export function drawSeasonFixtures(fixtures) {

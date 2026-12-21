@@ -55,6 +55,13 @@ async function driveAtNight(page) {
         lastX = p.x;
         const beam = window.scenes3d.flatMap(scene => scene.children).find(o => o.isSpotLight && o.castShadow);
         if (!beam || beam.intensity <= 0) throw Error("Faro apagado en plena noche");
+        for (const name of ["jugador", "tráfico"]) {
+          const mesh = beam.parent.getObjectByName(name);
+          if (!mesh?.castShadow || !mesh.receiveShadow || !mesh.material.isMeshPhongMaterial ||
+              !mesh.material.customProgramCacheKey().includes("lampField")) {
+            throw Error("Falta luz o sombra en " + name);
+          }
+        }
         const c = Math.cos(p.a), s = Math.sin(p.a);
         const dx = beam.position.x * ppm - p.x, dy = beam.position.z * ppm - p.y;
         const aim = beam.target.position.clone().sub(beam.position);

@@ -127,6 +127,13 @@ export function createLampField(renderer) {
         uniform vec3 bulbOrigin, bulbScale;
         uniform float bulbStrength;
         ` + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+        vec3 response = diffuseColor.rgb;
+        #ifdef PHONG
+          // El barniz devuelve una fracción de la luz ambiente y de los focos
+          // incluso con pintura oscura. Sin luz incidente no hay reflejo.
+          reflectedLight.indirectSpecular += irradiance * RECIPROCAL_PI * material.specularColor;
+          response += material.specularColor;
+        #endif
         vec2 lampOffset = (vLampWorld.xz - lampArea.xy) * lampArea.z;
         if (lampArea.z > 0.0 && all(lessThan(abs(lampOffset), vec2(0.5)))) {
           vec4 light = texture2D(lampMap, lampOffset + 0.5);
@@ -136,12 +143,12 @@ export function createLampField(renderer) {
           // queda el rebote del suelo. La normal ya incluye la postura del NPC.
           float up = dot(normal, viewMatrix[1].xyz);
           float diffuseK = 0.5 + 0.5 * max(up, -0.8);
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * light.rgb * amount * diffuseK;
+          reflectedLight.indirectDiffuse += response * light.rgb * amount * diffuseK;
         }
         if (bulbStrength > 0.0) {
           vec3 uvw = (vLampWorld - bulbOrigin) * bulbScale;
           if (all(greaterThanEqual(uvw, vec3(0.0))) && all(lessThanEqual(uvw, vec3(1.0)))) {
-            reflectedLight.indirectDiffuse += diffuseColor.rgb * texture(bulbMap, uvw).rgb * bulbStrength;
+            reflectedLight.indirectDiffuse += response * texture(bulbMap, uvw).rgb * bulbStrength;
           }
         }`);
     };

@@ -32,12 +32,14 @@ export function sunDirection3() {
   const { x, y, z } = skyLight(sun);
   const horizontal = Math.hypot(x, y);
   const opacity = SUN.alphaAtDusk + Math.max(0, sun.z) * (SUN.alphaAtNoon - SUN.alphaAtDusk);
+  const direct = light * sunVisibility(sun);
   const ray = {
     x,
     y,
     z,
     reach: horizontal / z,
-    shadowAlpha: opacity * light * sunVisibility(sun),
+    direct,
+    shadowAlpha: opacity * direct,
     elevationRad: Math.atan2(z, horizontal),
   };
   cached = { u, day, phase, light, ray };

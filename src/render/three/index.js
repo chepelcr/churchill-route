@@ -1,8 +1,9 @@
 import { capturePhoto } from "../../game/photos.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import ACTORS from "../../assets/actors.json" with { type: "json" };
 import {
   Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, MeshBasicMaterial,
-  MeshLambertMaterial, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
+  MeshLambertMaterial, MeshPhongMaterial, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
 } from "three";
 import { withMixed3d } from "../sink3d.js";
 import { tuning } from "../../game/tuning.js";
@@ -132,10 +133,12 @@ export function setupPerspective(canvas) {
   // antes que el mundo cuando la cámara puede verlo (`haze` > 0: a pie, detrás del vehículo, el dron)
   const sky3d = createSky(renderer), flatSky = scene.background;
   const lamps3d = createLampLights(scene, renderer);
+  const { specular, shininess } = ACTORS.vehicle3d.shade;
   const materials = {
     applyLamps: lamps3d.apply,
     ground: new MeshLambertMaterial({ color: PALETTE.white, alphaTest: 0.52, side: DoubleSide }),
     structures: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
+    vehicles: new MeshPhongMaterial({ vertexColors: true, side: DoubleSide, specular, shininess }),
     lenses: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
     water: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.72 }),
     // la Municipalidad, que se vela con el carro debajo (`tunnelVeil.js`): la misma opacidad que en el lienzo
@@ -146,6 +149,7 @@ export function setupPerspective(canvas) {
   };
   // el suelo de cerca, pintado por el compositor del lienzo en trozos de 80 m, con la calzada un cordón más abajo
   lamps3d.apply(materials.structures);
+  lamps3d.apply(materials.vehicles);
   lamps3d.apply(materials.veiled);
   const groundDetail = createGroundDetail(materials.structures, lamps3d.apply);
   scene.add(groundDetail.group);

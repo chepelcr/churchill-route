@@ -3377,7 +3377,7 @@
   "vehicle3d": {
     "details": { "ink": "#203047", "cream": "#fff0ce", "glass": "#31536e", "shine": "#84c7d6", "red": "#ec4346", "amber": "#ffad37", "rim": "#efc75e", "lilac": "#b49ad8", "steel": "#a3adb6", "board": "#4b4a9b", "carbon": "#3b3f47", "seat": "#2b2a33", "cone": "#d99a4e" },
     "_note": "EL TRÁFICO EN 3D: cada tipo trae `body3d`, una lista de cajas —`at` y `size` en fracciones del largo y el ancho del vehículo, `z` en metros, una tinta o `top`/`side`, y `key` para pintar después lo que va PEGADO a una cara (vidrios, focos), con `face` diciendo cuál: sólo se pinta si esa cara mira a la cámara, o su tapa asoma sobre el techo—, armadas con el aparejo de `c2d/rig3d.js`. Las caras se sombrean hacia `shade.side` según el sol; la pared que se aclaraba hacia blanco (`vehicleParallax.wallLit`) es lo que se veía como un borde claro debajo del bus.",
-    "shade": { "side": "#16141c", "litK": 0.28, "darkK": 0.5, "bottomK": 0.6, "shadow": "#000000" },
+    "shade": { "side": "#16141c", "litK": 0.06, "darkK": 0.29, "bottomK": 0.49, "shadow": "#000000", "specular": "#34383d", "shininess": 16 },
     "_wheel": "LAS RUEDAS (`wheel: true` en su caja): en el lienzo, vistas desde arriba, son la caja de siempre; en 3D son REDONDAS (`three/rigMesh.js → wheel`): un cilindro del alto de la caja, a lo ancho de ella, con su masa (`hub`) en cada cara.",
     "hub": "#8f949b", "hubK": 0.42,
     "_extrude": "EL VEHÍCULO DEL JUGADOR Y LOS BARCOS no tienen receta de cajas: su arte se levanta a su `heightM` y su silueta (o su casco) se repite del suelo a la tapa como costado, una vez cada `stepPx` del corrimiento y nunca más de `maxSteps` veces.",

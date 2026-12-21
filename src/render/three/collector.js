@@ -107,12 +107,19 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const seenBodies = new Set();
   const keyCount = new Map();
   const pending = [];
-  let frame = 0, dyn = new Faces();
-  const dynMesh = new Mesh(new BufferGeometry(), materials.structures);
-  dynMesh.frustumCulled = false;
-  dynMesh.castShadow = dynMesh.receiveShadow = true;
-  dynMesh.name = "dinámico";
-  group.add(dynMesh);
+  let frame = 0;
+  const dyn = new Faces(), trafficFaces = new Faces();
+  // Un lote por material. El tráfico comparte la pintura del vehículo propio.
+  function solidBatch(name, material = materials.structures) {
+    const mesh = new Mesh(new BufferGeometry(), material);
+    mesh.frustumCulled = false;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.name = name;
+    group.add(mesh);
+    return mesh;
+  }
+  const dynMesh = solidBatch("dinámico", materials.structures);
+  const trafficMesh = solidBatch("tráfico", materials.vehicles);
   // EL JUGADOR VA APARTE (`mark("player")` desde el compositor): en primera persona su vehículo rodea la cámara
   // y hay que poder esconderlo sin esconder el tráfico
   let playerFaces = new Faces(), tag = null;
@@ -130,12 +137,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   lensMesh.frustumCulled = false;
   group.add(lensMesh);
   const avatars = createAvatarLayer(group, materials.applyLamps);
-  const playerMesh = new Mesh(new BufferGeometry(), materials.structures);
+  const playerMesh = solidBatch("jugador", materials.vehicles);
   const playerPeople = new Set(); // los avatares entregados con la marca del jugador: su chofer
-  playerMesh.frustumCulled = false;
-  playerMesh.castShadow = playerMesh.receiveShadow = true;
-  playerMesh.name = "jugador";
-  group.add(playerMesh);
   const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };
 
   const keyOf = (base) => { const n = keyCount.get(base) || 0; keyCount.set(base, n + 1); return n ? `${base}#${n}` : base; };
@@ -372,6 +375,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         if (done) return;
         done = true;
         if (veil) collectVeil(veil, faces);
+        else if (shade?.specular && tag !== "player") append(trafficFaces, faces);
         else commit(key, faces);
       };
       pending.push(flush);
@@ -507,6 +511,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     seenBodies.clear();
     // los búferes de la pasada se VACÍAN, no se rehacen: su memoria sigue para el cuadro siguiente
     dyn.reset();
+    trafficFaces.reset();
     playerFaces.reset();
     fxFaces.reset();
     lenses.reset();
@@ -554,6 +559,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     }
     // el búfer dinámico y el del jugador, de una vez
     upload(dynMesh, dyn);
+    upload(trafficMesh, trafficFaces);
     upload(playerMesh, playerFaces);
     upload(fxMesh, fxFaces);
     if (lensSig !== lenses.sig) {
@@ -575,7 +581,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     }
     stats.statics = statics.size;
     stats.bodies = liveBodies.size;
-    stats.dynamicTris = dyn.positions.length / 9;
+    stats.dynamicTris = (dyn.positions.length + trafficFaces.positions.length) / 9;
     avatars.end();
     stats.avatars = avatars.stats.people;
   }

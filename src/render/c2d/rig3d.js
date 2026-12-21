@@ -15,6 +15,9 @@
 // No tiene colores propios: cada tinta llega del registro del juego (`feriaAssets.json`), y el
 // oscurecido de una cara es una mezcla hacia la tinta de costado que también llega del registro.
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import { convexHull } from "../../domain/geometry.js";
+import { sunDirection3 } from "../sun.js";
 import { parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
 import { mixColor } from "./gfx.js";
@@ -55,7 +58,7 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
   const cr = Math.cos(roll), sr = Math.sin(roll);
   const T = roll ? (p) => [p[0], p[1] * cr + p[2] * sr, -p[1] * sr + p[2] * cr] : (p) => p;
   const lay = roll ? (pts) => pts.map(T) : (pts) => pts;
-  const sun1 = sunShadow(1);
+  const sun1 = mode === "cam" ? null : sunShadow(1);
   // "sil": la SOMBRA, pero juntada en un camino en vez de pintada pieza por pieza (ver `silhouette` abajo)
   const collect = mode === "sil";
   const P = mode === "sun" || collect
@@ -64,7 +67,8 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
   // la cámara y la luz, en el marco del juego (metros)
   const ex = (cam.x - x) / ppm, ey = (cam.y - y) / ppm;
   const C = [ex * c + ey * s, -ex * s + ey * c, CAM_H / (leanK || 1)];   // llevarse `leanK` del pinhole = la cámara más alta
-  const lx = -(sun1.dx * c + sun1.dy * s), ly = -(-sun1.dx * s + sun1.dy * c);   // hacia el sol, en planta
+  const ray = sunDirection3();
+  const lx = ray.x * c + ray.y * s, ly = ray.y * c - ray.x * s;
   const sh = mode === "sun" || collect;
   const items = [];
   // LA SILUETA, para pintar la sombra SIN LIENZO APARTE. Cada pieza entra al MISMO camino con el MISMO
@@ -81,23 +85,27 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
     for (let k = 0; k < n; k++) { const q = Q[a2 >= 0 ? k : n - 1 - k]; k ? sil.lineTo(q[0], q[1]) : sil.moveTo(q[0], q[1]); }
   };
   const addDisc = (x, y, r) => { sil.moveTo(x + r, y); sil.arc(x, y, r, 0, TAU); };
-  const hull = (Q) => {
-    Q.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-    const H = [];
-    for (const pass of [Q, Q.slice().reverse()]) {
-      const start = H.length;
-      for (const p of pass) { while (H.length >= start + 2 && cross(H[H.length - 2], H[H.length - 1], p) <= 0) H.pop(); H.push(p); }
-      H.pop();
-    }
-    return H;
-  };
-
   const face = (base, n) => {
     if (sh) return shade.shadow;
-    if (n[2] > 0.7) return base;
     if (n[2] < -0.7) return mixColor(base, shade.side, shade.bottomK);
-    return mixColor(base, shade.side, n[0] * lx + n[1] * ly > 0 ? shade.litK : shade.darkK);
+    // La incidencia cambia de forma continua al girar, también sobre el capó.
+    const incidence = Math.max(0, n[0] * lx + n[1] * ly + n[2] * ray.z) * ray.direct;
+    const k = n[2] > 0.7 ? 0 : shade.darkK + (shade.litK - shade.darkK) * incidence;
+    const diffuse = k ? mixColor(base, shade.side, k) : base;
+    return incidence > 0 ? mixColor(diffuse, MATERIALS.captureLighting.sun, incidence * (shade.specular ? 0.15 : 0.055)) : diffuse;
+  };
+  // Las dos vertientes de un techo y las caras de una copa son polígonos
+  // libres. Orientar la normal hacia el ojo como hace DoubleSide en Three.
+  const polygonInk = (pts, base) => {
+    if (sh || pts.length < 3 || !shade?.side || typeof base !== "string") return R.ink(base);
+    const [a,b,d] = pts;
+    const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
+    const vx=d[0]-a[0], vy=d[1]-a[1], vz=d[2]-a[2];
+    const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+    const length = Math.hypot(nx,ny,nz);
+    if (length < 1e-9) return base;
+    const side = nx*(C[0]-a[0]) + ny*(C[1]-a[1]) + nz*(C[2]-a[2]) < 0 ? -1 : 1;
+    return face(base, [side*nx/length, side*ny/length, side*nz/length]);
   };
   const path = (pts) => {
     g.beginPath();
@@ -139,10 +147,14 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
       }
       R.line(pts, width, ink);
     },
+    glowPoly(pts, ink) {
+      if (sh) return;
+      path(lay(pts)); g.closePath(); g.fillStyle = ink; g.fill();
+    },
     poly(pts, ink, edge = null, edgeM = 0.08) {
       pts = lay(pts);
       if (collect) { addPoly(pts.map((p) => P(p[0], p[1], p[2]))); return; }
-      path(pts); g.closePath(); g.fillStyle = R.ink(ink); g.fill();
+      path(pts); g.closePath(); g.fillStyle = polygonInk(pts, ink); g.fill();
       if (edge && !sh) { g.strokeStyle = edge; g.lineWidth = Math.max(0.5, edgeM * ppm); g.stroke(); }
     },
     dot(p, rM, ink) {
@@ -152,12 +164,11 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
       g.fillStyle = R.ink(ink); g.beginPath(); g.arc(q[0], q[1], Math.max(0.7, rM * ppm), 0, TAU); g.fill();
     },
     glow(p, r, ink) {
-      if (!sh) {
-        g.save();
-        g.globalAlpha *= 0.16;
-        R.dot(p, r * 2.15, ink);
-        g.restore();
-      }
+      if (sh) return; // El halo luminoso no es un sólido.
+      g.save();
+      g.globalAlpha *= 0.16;
+      R.dot(p, r * 2.15, ink);
+      g.restore();
       R.dot(p, r, ink);
     },
     /** UNA BOLA (una cabeza, el pelo, un casco): en el lienzo, el disco que se ve desde arriba —el mismo
@@ -183,7 +194,7 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
         const Q = [];
         for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1])
           Q.push(P(o[0] + a[0] * i + b[0] * j + d[0] * k, o[1] + a[1] * i + b[1] * j + d[1] * k, o[2] + a[2] * i + b[2] * j + d[2] * k));
-        addPoly(hull(Q));
+        addPoly(convexHull(Q));
         return;
       }
       const inks = typeof ink === "string" ? { top: ink, side: ink, bottom: ink } : ink;

@@ -77,6 +77,7 @@
       "waveBoost": 1.8, "diffuseGain3d": 2.6,
       "small": { "radiusM": 2.8, "intensity": 0.17 },
       "strand": { "radiusM": 3.8, "intensity": 0.24 },
+      "avenue": { "radiusM": 10.5, "intensity": 0.26 },
       "tunnel": { "radiusM": 5.4, "intensity": 0.19 },
       "path": { "radiusM": 5.2, "intensity": 0.32 },
       "star": { "radiusM": 4.8, "intensity": 0.54 }

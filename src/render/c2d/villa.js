@@ -136,6 +136,7 @@ export function pavilion(R, item) {
 // La identidad permanece entre refrescos del catálogo. Los anfitriones se quedan fuera del paso.
 const staff = { operator: {}, artisan: {} };
 function host(R, item, role, u, v) {
+  if (R.shadow) return;
   const [x, y] = R.ground(u, v);
   const profile = lookFor("puerto", role);
   const player = state.parkWalk?.actor;

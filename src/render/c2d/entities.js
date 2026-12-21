@@ -284,9 +284,8 @@ function drawCarNow(c, pass = null) {
   const SKr = pass !== "shadow" && kind.realM ? sink3d() : null, realK = SKr ? SKr.vehicleReal ?? 1 : 0;
   const zk = 1 + (FREE_K - 1) * realK;
   const heightM = (kind.heightM ?? A.traffic.heightM) * zk;
-  const angle = c.ang || 0, ca = Math.cos(angle), sa = Math.sin(angle);
-  const local = (v) => ({ dx: v.dx * ca + v.dy * sa, dy: -v.dx * sa + v.dy * ca });
-  const sh = local(sunShadow(heightM));
+  const angle = c.ang || 0;
+  const body = detailBody(c.kind === "moto" ? "scooter" : c.kind || "car", kind.body3d, kind.realM);
   const color = (spec) => {
     if (spec === "$color") return c.color;
     if (spec === "$light" || spec === "$shade") return tintHex(c.color, spec === "$light" ? 0.38 : -0.28);
@@ -301,7 +300,9 @@ function drawCarNow(c, pass = null) {
   // la sombra es la de sus piezas: la misma receta con el mapeo del sol
   if (pass !== "body") rigShadow((m) => {
     const S = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, m, V3D.shade, heightM);
-    rigBoxes(S, kind.body3d || [], hwM, hhM, color); S.flush(); return S;
+    rigBoxes(S, body, hwM, hhM, color, zk);
+    if (kind.driver?.open) paintRider(S, scaledDriver(kind.driver, zk), VEHICLE_REG.driver3d, color, hwM, hhM);
+    S.flush(); return S;
   });
   if (pass === "shadow") return;
   // EL TRÁFICO TAMBIÉN ALUMBRA. Un carro sin faros en una calle con pozos de
@@ -313,7 +314,7 @@ function drawCarNow(c, pass = null) {
   }
   const R = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, "cam", V3D.shade, heightM);
   // LA MISMA RECETA EN EL LIENZO Y EN 3D (`vehicleModels.js → detailBody`): desde arriba se ven los mismos adornos
-  rigBoxes(R, detailBody(c.kind === "moto" ? "scooter" : c.kind || "car", kind.body3d, kind.realM), hwM, hhM, color, zk);
+  rigBoxes(R, body, hwM, hhM, color, zk);
   // QUIEN LO MANEJA: una persona del puerto, la misma de vóxeles que camina por la acera, sentada como tu chofer
   // (`actors.json → traffic.kinds.<tipo>.driver`). Dentro de un carro, sólo en 3D; en la moto, también desde arriba
   if (kind.driver) {
@@ -343,7 +344,7 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   // sombra— y lo que tiene `steer` gira con el manubrio, las manos del chofer incluidas
   const roll = bank ? bank.roll : 0, steer = bank && bank.steer ? { ang: bank.steer, at: bank.steerAt } : null;
   const build = (R) => {
-    if (body && veh.body3d) rigBoxes(R, displayBody(state.vehicleKey, veh, !R.shadow), hwM, hhM, ink, zk, steer);
+    if (body && veh.body3d) rigBoxes(R, displayBody(state.vehicleKey, veh), hwM, hhM, ink, zk, steer);
     // LA CARGA CON VOLUMEN, en su lugar del vehículo (`cargo3d`): sólo en 3D; en el lienzo sigue su arte de siempre
     if (body && state.carrying && veh.cargo3d && sink3d() && !R.shadow) paintCargo3d(R, state.vehicleKey, veh, hwM, hhM, zk);
     if (body && (!state.parkWalk || state.parkWalk.progress < 0.5)) vehicleLantern(R, hwM, hhM, veh.heightM * zk);

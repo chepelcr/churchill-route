@@ -113,10 +113,14 @@ function layout(item, baseM, terrain) {
       break;
     }
     case "villa-strand": {
-      add([0, 0, h], L.strand, M.villa.glint, 0);
+      // A 5,45 m de altura, cada grupo debe alcanzar también el eje del pasillo.
+      add([0, 0, h], L.avenue, M.villa.glint, 0);
       if (item.last) break;
       const delta = ground(item.dx, 5);
-      for (const i of [3, 9]) add(strandBulb(item, delta, i / 12), L.strand, M.villa.ivory, i / 32);
+      for (const i of [3, 9]) {
+        const p = strandBulb(item, delta, i / 12);
+        add(p, L.avenue, i === 3 ? M.villa.gold : M.villa.ivory, i / 32, ground(p[0], p[1]));
+      }
       break;
     }
     case "villa-garden":

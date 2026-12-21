@@ -20,7 +20,7 @@ try {
   for (const month of [6, 12]) {
     await page.clock.setFixedTime(new Date(Date.UTC(2026, month - 1, 21, 12)));
     const out = await page.evaluate(measure);
-    assert.deepEqual(out.contractKeys, ["x", "y", "z", "reach", "shadowAlpha", "elevationRad"]);
+    assert.deepEqual(out.contractKeys, ["x", "y", "z", "reach", "direct", "shadowAlpha", "elevationRad"]);
     assert.ok(out.sweep > 2 && out.worst < out.sweep / 6, JSON.stringify(out));
     assert.ok(out.alphaRange > 0.2 && out.sunlit > 100);
     assert.ok(month === 6 ? out.noonDy > 0 : out.noonDy < 0);
@@ -71,6 +71,7 @@ async function measure() {
       compare(local.alpha, block.alpha);
     }
     compare(Math.hypot(ray.x, ray.y, ray.z), 1);
+    compare(ray.direct, solar.sunlight() * Math.max(0, Math.min(1, sun.z / model.horizonFade)));
     compare(ray.elevationRad, Math.atan2(ray.z, Math.hypot(ray.x, ray.y)));
     compare(ray.reach, 1 / Math.tan(ray.elevationRad));
     if (ray.elevationRad < floor - 1e-10) throw Error("Luz por debajo del límite");
@@ -103,6 +104,23 @@ async function measure() {
     if (previous != null) worst = Math.max(worst, Math.abs(dx - previous));
     previous = dx;
     xs.push(dx);
+  }
+  // El mismo lateral del carro, visto desde fuera, se aclara al mirar
+  // hacia el sol. De noche no queda un reflejo solar fijo al girar.
+  const { makeRig } = await import("/src/render/c2d/rig3d.js");
+  const { vehicle3d } = await fetch("/src/assets/actors.json").then(r => r.json());
+  const g = document.createElement("canvas").getContext("2d");
+  function side(angle) {
+    const cam = { x: 100 * Math.cos(angle), y: 100 * Math.sin(angle) };
+    const rig = makeRig(g, 0, 0, angle, pxPerM, cam, "cam", vehicle3d.shade);
+    rig.poly([[0, -1, 0], [0, 1, 0], [0, 1, 1], [0, -1, 1]], "#555555");
+    return parseInt(g.fillStyle.slice(1, 3), 16);
+  }
+  for (const hour of [0.14, 0.43, 0.75]) {
+    dn.setDayCycle(true, hour);
+    const delta = side(0) - side(Math.PI);
+    if (hour === 0.75 ? delta !== 0 : delta * sky.sunPosition().x <= 0)
+      throw Error("La iluminación lateral perdió la posición del sol a " + hour);
   }
   // Las etapas con clima fijo tienen su propia hora aun con el reloj apagado.
   dn.setDayCycle(false);

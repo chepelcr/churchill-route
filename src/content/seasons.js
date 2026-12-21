@@ -97,12 +97,19 @@ function prepare(body) {
         widthM: asset.widthM * p.scale,
       };
     });
-    if (row.slug === "navidad-mora-2026") addGardens(fixtures, site, toWorld);
+    if (row.slug === "navidad-mora-2026") {
+      addGardens(fixtures, site, toWorld);
+      // La copa de la caña fístula invade el techo del carrusel del catálogo v4.
+      const tree = toWorld(-17, -15);
+      if (fixtures.some(p => p.kind === "carousel" && Math.hypot(p.x - tree[0], p.y - tree[1]) < (p.widthM / 2 + 2) * ppm)
+          && !markerNear(hiddenTrees, ...tree)) hiddenTrees.push(tree);
+    }
     if (bulbs > 2200) throw Error("Season circuit budget");
     const scenes = fixtures.filter((item) => item.kind === "nativity");
     if (scenes.length > 1 || pack.placements.some((p) => assets.get(p.asset).kind === "nativity" && p.scale !== 1)) throw Error("Season scene");
-    const plantLights = fixtures.filter((item) => item.kind === "tree-lights" || item.kind === "palm-lights");
-    const props = fixtures.filter((item) => !plantLights.includes(item));
+    const plant = item => item.kind === "tree-lights" || item.kind === "palm-lights";
+    const plantLights = fixtures.filter(item => plant(item) && !markerNear(hiddenTrees, item.x, item.y));
+    const props = fixtures.filter(item => !plant(item));
     const route = projectMarkers(pack.drummerRoute);
     if (pack.drummerRoute && (new Set(route.map(String)).size < 3)) throw Error("Drummer route");
     if (pack.nativitySpeaker) {
@@ -170,10 +177,14 @@ export function plantLightsAt(x, y) {
 }
 
 // Los centros de la cuadra y los objetos se redondean por separado al emitir el mapa.
+function markerNear(markers, x, y) {
+  return markers.some(([lx, ly]) => (x - lx) ** 2 + (y - ly) ** 2 <= 1.5 ** 2);
+}
+
 function activeMarkerNear(field, x, y) {
   const now = seasonNow();
   return packs.some((pack) => now >= pack.start && now < pack.end
-    && pack[field].some(([lx, ly]) => (x - lx) ** 2 + (y - ly) ** 2 <= 1.5 ** 2));
+    && markerNear(pack[field], x, y));
 }
 
 export function publicLampOff({ x, y }) {

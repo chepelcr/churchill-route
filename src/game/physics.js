@@ -6,7 +6,7 @@ import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth
 import { GAME_MODE, GEOMETRY_KIND, SURFACE_ROLE, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat, animals } from "./state.js";
 import { advanceParade, advanceVisitors, musicLevel, paradeBodies } from "./villa.js";
-import { maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting } from "./parkWalk.js";
+import { PARK_DESTINATION, maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
 import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hullTopMul, hullTurn } from "./boat.js";
@@ -32,16 +32,19 @@ import { updateTide } from "./tides.js";
 import { updateEditorTriggers } from "./editorGameplay.js";
 import { collideGates, updateGates } from "./gates.js";
 import { activeEditorBoost, tickEditorBoosts } from "./editorContent.js";
+import { nearestEdgePoint, pointInPoly } from "../domain/geometry.js";
+import { diskContact, gridContact, roadEdges, vehicleFootprint } from "./vehicleContact.js";
 import { seasonSolids } from "../content/seasons.js";
 
 //: TECHO DE SUB-PASOS POR CUADRO. El sub-paso está para que un cuadro lento no
 //: deje al carro atravesar una pared (ver el lazo de integración), pero un
 //: cuadro CATASTRÓFICO —una pestaña que vuelve de segundo plano con un `dt` de
 //: varios segundos— no puede convertirse en cientos de pruebas de colisión.
-//: Ocho cubren hasta ~68 px de avance, muy por encima de cualquier cuadro que
+//: Ocho cubren 40 px de avance en la calle, muy por encima de cualquier cuadro que
 //: siga siendo jugable; más allá de eso el sub-paso deja de ser exacto, que es
 //: preferible a que se congele.
 const SUBSTEP_MAX = 8;
+const edgesAt = roadEdges(W, W.CENTRO?.places.find(place => place.id === PARK_DESTINATION));
 
 // surface classes pedestrians walk on (aceras only — never the road)
 const PED_CLS = [SURFACE.ACERA]; // fallback for free (stadium) peds; rail peds cross via advancePed
@@ -74,28 +77,6 @@ function maintainPassageOffer(p) {
 }
 
 // ----- Polygon collision helpers ------------------------------------------
-function pointInPoly(x, y, pts) {
-  let inside = false;
-  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
-    const xi = pts[i], yi = pts[i + 1], xj = pts[j], yj = pts[j + 1];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-function nearestEdgePoint(x, y, pts) {
-  let bd = Infinity, bx = 0, by = 0;
-  for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
-    const x0 = pts[j], y0 = pts[j + 1], x1 = pts[i], y1 = pts[i + 1];
-    const dx = x1 - x0, dy = y1 - y0;
-    const l2 = dx * dx + dy * dy;
-    let t = l2 > 0 ? ((x - x0) * dx + (y - y0) * dy) / l2 : 0;
-    t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const qx = x0 + dx * t, qy = y0 + dy * t;
-    const d2 = (x - qx) * (x - qx) + (y - qy) * (y - qy);
-    if (d2 < bd) { bd = d2; bx = qx; by = qy; }
-  }
-  return { x: bx, y: by, d: Math.sqrt(bd) };
-}
 // Push the player out of a building polygon; returns true on hit.
 function collideBuilding(p, b) {
   const inside = pointInPoly(p.x, p.y, b.pts);
@@ -312,32 +293,15 @@ export function update(dt) {
   // drop every frame of contact
   state.hitT = Math.max(0, (state.hitT || 0) - dt);
 
-  // ---- Collider: capsule vs. the tile grid, by penetration depth ----------
-  //
-  // Every wall cell is a CELL-px AABB. The car is a CAPSULE (two circles swept
-  // along its axis). For a circle vs. an AABB the contact is exact and cheap:
-  // clamp the centre into the box to get the closest point q, then n = (c-q)
-  // normalised and depth = r - |c-q|. Resolving means pushing out along n by
-  // depth and removing the into-wall velocity — nothing else.
-  //
-  // This replaces a pile of heuristics that could not work:
-  //   * an oriented BOX hooked its corners on kerb cells (the tuk-tuk wheels);
-  //   * summing the directions of all nearby walls to get a normal CANCELS in a
-  //     corridor — water on both sides of a muelle, aceras on both sides of a
-  //     calle — which left no normal to slide along;
-  //   * so a "corridor?" test fell back to an axis-separated slide, which is
-  //     right for the VERTICAL Muelle de Cruceros and wrong for the 45° Muelle
-  //     del Faro and every diagonal acera. No threshold fixes that: the two
-  //     cases are indistinguishable by normal magnitude.
-  // Taking the NEAREST surface instead of a sum removes the whole distinction —
-  // axis walls, diagonals, corridors and inside corners are one computation.
+  // La carrocería se mide en la pose del mapa, incluso al girar parado.
+  // El casco conserva sus dos círculos para deslizarse por el manglar.
   const CELL = (W.META && W.META.cell) || 4;
   // A point ON a ferry deck is never a wall, whatever the raster says under it
   // — and the water one pixel outside the deck still is, which is what gives
   // the rails for free instead of needing a fence of their own.
   // UNCONDITIONAL, not `aboard && …`: gating it on already being aboard is a
   // chicken-and-egg, since the ramp you board across is itself deck.
-  const isWall = (x, y) => {
+  const isWall = (x, y, detail = false) => {
     if (inTunnel) {
       const t = tunnelAt(x, y);
       if (t && t.distance <= tunnelHalfWidth) return false;
@@ -362,6 +326,10 @@ export function update(dt) {
     // the surface classes are append-only, so a class added later is a wall to
     // a boat by default, which is the safe direction to be wrong in.
     if (afloat) return c !== SURFACE.WATER;
+    if (detail && !inTunnel && !aboard) {
+      const edge = edgesAt(x, y, c);
+      if (edge !== null) return edge;
+    }
     // …and the MALECÓN is a wall to a car, like the acera. It was drivable
     // at 0.55 — "you crawl among people" — which was an attempt to say "this is
     // not really for you" in the only vocabulary the surface table had. The
@@ -372,21 +340,13 @@ export function update(dt) {
     return c === SURFACE.LAND || c === SURFACE.ACERA || c === SURFACE.WATER ||
            c === SURFACE.MALECON || c === SURFACE.BEACH;
   };
-  // On a pier deck the only wall is the surrounding water, so the
-  // usual 20% overhang forgiveness reads as "half off the muelle" — probe at
-  // near-full extents there so the body can't hang over the edge. A HULL WANTS
-  // THE FORGIVENESS BACK: that 0.98 exists for a kerb you can see, and the
-  // estero's wall is mangrove that reads as ragged, so a boat brushing it
-  // should slide rather than stop.
-  const probeF = afloat ? HULL.probeF
-    : (aboard || W.surfaceAt(p.x, p.y) === SURFACE.BRIDGE) ? 0.98 : 0.8;
-  const hw = veh.w * 0.5 * probeF, hh = veh.h * 0.5 * probeF;
-  const BUBBLE_PAD = 1.5;                     // keeps the drawn body off the kerb
-  const br = hh + BUBBLE_PAD;                 // bubble radius = half the body width
-  const bo = Math.max(0, hw - br);            // ± offset of the two bubble centres
-
-  // Deepest contact of the capsule at (x, y, ang): { depth, nx, ny } or null.
+  const br = veh.h * 0.5 * HULL.probeF + 1.5;
+  const bo = Math.max(0, veh.w * 0.5 * HULL.probeF - br);
   const contactAt = (x, y, ang = p.a) => {
+    if (!afloat) {
+      const shape = vehicleFootprint(state.vehicleKey, veh, ang, W.PX_PER_M);
+      return gridContact(shape, x, y, CELL, (cx, cy) => isWall(cx, cy, true));
+    }
     const ca = Math.cos(ang), sa = Math.sin(ang);
     let best = null;
     for (let e = -1; e <= 1; e += 2) {
@@ -488,8 +448,12 @@ export function update(dt) {
   // on both sides every rotation penetrates, and touch has no reverse — the
   // car locks facing a dead end. So first try a SMALL shimmy onto a drivable
   // spot that gives the rotation room; only veto the turn if none exists.
-  if (p.a !== prevA && blockedAt(p.x, p.y) && !blockedAt(p.x, p.y, prevA)) {
-    let ok = false;
+  const turnHit = p.a !== prevA && contactAt(p.x, p.y);
+  if (turnHit && !blockedAt(p.x, p.y, prevA)) {
+    // Al girar junto al cordón, corregir sólo lo que sobresalió.
+    const tx = p.x + turnHit.nx * (turnHit.depth + 0.01), ty = p.y + turnHit.ny * (turnHit.depth + 0.01);
+    let ok = !afloat && turnHit.depth < 8 && clearSpot(tx, ty);
+    if (ok) { p.x = tx; p.y = ty; }
     for (let rr = 2; rr <= 8 && !ok; rr += 2) {
       for (let k = 0; k < 8; k++) {
         const aa = (k / 8) * Math.PI * 2;
@@ -605,38 +569,12 @@ export function update(dt) {
   // heading into the bank now — see `hullBankAssist` for why pushing was wrong.
   // Before the integration, so it is a force and not a shove.
   if (afloat) hullBankAssist(p, veh, dt, (x, y) => W.surfaceAt(x, y) === SURFACE.WATER);
-  // EL PASO SE PARTE, porque la colisión es una CAJA EN EL DESTINO y no un
-  // barrido. `contactAt` pregunta «¿estoy dentro de algo AQUÍ?», así que un
-  // paso más largo que el cuerpo puede saltarse una pared entera y aparecer
-  // limpio del otro lado — el carro atraviesa la manzana y no hay nada en el
-  // resolvedor de abajo que pueda enterarse, porque cuando le toca mirar ya no
-  // hay contacto.
-  //
-  // Ya era marginal: a 352 px/s y 30 fps el cuerpo avanzaba 11.7 px contra una
-  // cápsula de ~8.5 px de radio. El reescalado a 3.125 px/m subió las
-  // velocidades por 1.25 —tenían que subir, o el mismo px/s recorre menos
-  // suelo—, así que lo marginal pasaba a ser ordinario. `docs/RESCALE.md` lo
-  // dice sin rodeos: el sub-paso es parte de esta tarea, no un follow-up.
-  //
-  // El tope es el RADIO DE LA CÁPSULA, de modo que dos posiciones consecutivas
-  // siempre se solapan y no queda hueco por donde colarse. A 60 fps con las
-  // velocidades de hoy esto da UN sub-paso y el código de abajo es literalmente
-  // el que había — que es lo que hace el cambio seguro: sólo pagan los cuadros
-  // lentos, que son los que tenían el bug.
-  // …Y CADA SUB-PASO SE RESUELVE, no se abandona el resto. La primera versión
-  // de esto cortaba el lazo en cuanto había contacto y dejaba que el resolvedor
-  // de abajo sacara el cuerpo — o sea ACORTABA EL PASO, que es exactamente lo
-  // que el comentario de ese resolvedor dice que no se puede hacer («the step
-  // is never shortened … which is what keeps the car travelling ALONG a wall
-  // instead of stopping on it»).
-  //
-  // Medido: con la moto en el pasillo de 40 px que baja al kiosco del Paseo,
-  // rozando la pared del malecón todo el rato, cada cuadro entregaba 1/subs de
-  // su avance y el resto se tiraba. En el navegador headless del smoke —donde
-  // el cuadro es largo y `subs` sube a cinco— eso son 82 px en dos segundos con
-  // un tope de 288 px/s. No es un mundo mal construido: es el paso acortado.
+  // En tierra, cada subpaso cubre como máximo una celda mientras haya
+  // presupuesto. En el agua conserva el radio de la cápsula del casco.
+  // Resolver todos los subpasos permite deslizarse a lo largo del borde
+  // sin perder el resto del avance cuando se roza la acera.
   const stepPx = Math.hypot(p.vx, p.vy) * dt;
-  const subs = Math.min(SUBSTEP_MAX, Math.max(1, Math.ceil(stepPx / Math.max(2, br))));
+  const subs = Math.min(SUBSTEP_MAX, Math.max(1, Math.ceil(stepPx / (afloat ? Math.max(2, br) : CELL))));
   let hit0 = null, nx = 0, ny = 0, stuck = null;
   for (let s = 0; s < subs; s++) {
     p.x += (p.vx * dt) / subs;
@@ -758,10 +696,10 @@ export function update(dt) {
   }
   // …y LO QUE PONE LA TEMPORADA: el árbol de Navidad de la entrada sur es un disco del ancho de su copa
   // (`seasons.js → seasonSolids`). Rebota igual que la feria, con las mismas perillas.
-  for (const S of seasonSolids(p.x, p.y, CAR_PAD_PX)) {
-    const reach = S.r + CAR_PAD_PX, dx = p.x - S.x, dy = p.y - S.y, d = Math.hypot(dx, dy);
-    const nx = d > 1e-3 ? dx / d : 0, ny = d > 1e-3 ? dy / d : -1;
-    bounceOff(p, { x: S.x + nx * reach, y: S.y + ny * reach, nx, ny }, AT);
+  const shape = !afloat && vehicleFootprint(state.vehicleKey, veh, p.a, W.PX_PER_M);
+  if (shape) for (const solid of seasonSolids(p.x, p.y, shape.radius)) {
+    const hit = diskContact(shape, solid.x - p.x, solid.y - p.y, solid.r);
+    if (hit) bounceOff(p, { ...hit, x: p.x + hit.nx * hit.depth, y: p.y + hit.ny * hit.depth }, AT);
   }
 
   // LOS PORTONES QUE SE ABREN SOLOS (`gates.js`): el reloj primero —abre si el jugador llegó a la boca,

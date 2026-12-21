@@ -1,7 +1,8 @@
 // Tallado por secciones en metros. COMO UN CARRUSEL DE VERDAD, la base queda fija y todo lo demás gira junto: el
 // plato, el centro con sus espejos y el techo (`rotor`), y cada venado sube y baja con su barra.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { TURN, platform, roofLift, rimRadius, mirrorCount, mirrorLayout, canopyBase } from "../../domain/carousel.js";
+import { TURN, platform, roofLift, rimRadius, mirrorCount, mirrorLayout, canopyBase, mounts, seatPose, isSleigh, saddle, bench } from "../../domain/carousel.js";
+import { poleU } from "./holidaySeats.js";
 
 const V = MATERIALS.seasons.villa;
 const { gold, gilt, glint, bronze, brass, merlot, lacquer, scarlet, lamp, amber } = V;
@@ -153,6 +154,15 @@ function canopy(R, r, height, flat) {
   const step = TURN / 16, radius = r * 0.97;
   const surface = (a, t, d = 0) => polar(a, 0.24 + (radius - 0.24) * t,
     5.87 + roofLift + (height - 6.54 - roofLift) * (1 - t) ** 2.25 + d);
+  if (R.shadow) {
+    // El perfil de la cubierta basta para la sombra. Los frisos quedan dentro.
+    R.poly(ring(32, a => polar(a, radius, canopyBase)));
+    lathe(R, [[radius, canopyBase], ...[1, 0.6, 0.3, 0].map(t => {
+      const [x, , z] = surface(0, t);
+      return [x, z];
+    }), [0.08, height]], 32);
+    return;
+  }
   R.poly(ring(64, a => polar(a, radius, 4.95+roofLift)), V.canopy);
   for (let i = 0; i < 16; i++) {
     const a = i * step;
@@ -222,6 +232,26 @@ export function rotor(R, item, flat = false) {
  */
 export function christmasFrame(R, item, flat, { part = "all", spin = 0 } = {}) {
   const r = item.widthM / 2;
+  if (R.shadow) {
+    const rim = rimRadius(r), core = mirrorLayout(r).center;
+    R.poly(ring(32, a => polar(a, r, 0)));
+    lathe(R, [[r, 0], [rim, platform], [core, platform], [core, canopyBase]], 32);
+    canopy(R, r, item.heightM, true);
+    // Desde el sol rasante se ven también las monturas que el toldo oculta en planta.
+    for (let i = 0; i < mounts.length; i++) {
+      const { u, v, angle, lift } = seatPose(i, spin, r);
+      if (isSleigh(i)) {
+        R.box(u, v, platform, bench + 0.6, 2.1, 1.2, bronze, angle);
+      } else {
+        const x = Math.cos(angle), y = Math.sin(angle), z = saddle + lift;
+        const pole = h => [u + poleU * x, v + poleU * y, h];
+        R.line([pole(platform), pole(canopyBase)], 0.11, bronze);
+        R.box(u, v, z - 0.6, z, 1.45, 0.57, bronze, angle);
+        R.line([pole(z - 0.28), [u + 0.8 * x, v + 0.8 * y, z + 0.66]], 0.39, bronze);
+      }
+    }
+    return;
+  }
   if (flat) {
     // A plomo el toldo tapa las monturas y los espejos. Dibujar sólo los bordes visibles.
     R.at(0.5, () => {

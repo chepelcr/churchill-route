@@ -83,7 +83,16 @@ try {
     const { state } = Game, ppm = WORLD2D.PX_PER_M, model = materials.structure.ferry.model;
     const boatList = ferries().filter((f) => !f.oneWay);
     const rows = [];
-    const settle = (time) => new Promise((resolve) => setTimeout(resolve, time));
+    // El velo avanza como máximo 100 ms por cuadro. Con WebGL por software
+    // puede pasar casi un segundo real sin que se complete la transición.
+    const settle = async (ms) => {
+      let previous = performance.now();
+      while (ms > 0) {
+        const now = await new Promise(resolve => requestAnimationFrame(resolve));
+        ms -= Math.max(0, Math.min(100, now - previous));
+        previous = now;
+      }
+    };
     const captureAt = (f) => {
       const m = { structures: {}, veiled: { clone: () => ({}) }, veiledDepth: {}, fx: {} };
       const collector = createCollector(m);
@@ -96,8 +105,12 @@ try {
       const active = collector.group.children.filter((mesh) => mesh.visible && mesh.name.startsWith("velo:")).map((mesh) => mesh.name);
       const result = veil && depth ? { opacity: veil.material.opacity, depth: depth.material === m.veiledDepth,
         order: depth.renderOrder < veil.renderOrder, triangles: veil.geometry.getAttribute("position").count / 3, active } : { active };
-      for (const mesh of collector.group.children) mesh.geometry.dispose();
-        return result;
+      // Hay grupos de avatares y luces sin geometría. El velo y su máscara
+      // de profundidad comparten la misma malla.
+      const geometries = new Set();
+      collector.group.traverse(o => { if (o.geometry) geometries.add(o.geometry); });
+      for (const geometry of geometries) geometry.dispose();
+      return result;
     };
     for (const [i, f] of boatList.entries()) {
       Game.startExplore({ x: f.x, y: f.y, weather: "sunny" });

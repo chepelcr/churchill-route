@@ -143,7 +143,11 @@ export function createLampLights(scene, renderer) {
         const X = lamp.x / ppm, Z = lamp.y / ppm, G = groundAt(lamp.x, lamp.y);
         const r = { d: Math.hypot(X - fx, Z - fz), X, G, Z, Lt, from: lamp.from, direct: 0 };
         r.radius = Lt.rPx / ppm;
-        if (lamp.point) {
+        if (lamp.beacon) {
+          // El par de haces gira en el mapa de luz sin ocupar focos de la calle.
+          r.beacon = lamp.beacon;
+          r.gain = 1;
+        } else if (lamp.point) {
           r.gain = 0.52;
           points.push(r);
         } else if (lamp.from) {

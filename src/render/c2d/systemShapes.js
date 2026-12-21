@@ -297,6 +297,17 @@ export function paintHeadlightLenses(g, lensX, halfHeight, config) {
 
 // EL CONO DE UN FARO EN EL MAPA DE LUZ: en px de ese mapa, de la lente `o` hacia `tip`, abriendo a `half` de cada
 // lado; un degradado de su color de luz (`rgb`, 0–255) a nada. Se suma (`lighter`) a la luz del cielo
+export function paintBeacon(g, x, y, r, angle, half, rgb, alpha) {
+  const grad = g.createRadialGradient(x, y, 0, x, y, r);
+  grad.addColorStop(0, rgba(rgb, 0));
+  grad.addColorStop(0.085, rgba(rgb, alpha));
+  grad.addColorStop(1, rgba(rgb, 0));
+  g.fillStyle = grad;
+  for (const a of [angle, angle + Math.PI]) {
+    g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - half, a + half); g.closePath(); g.fill();
+  }
+}
+
 export function paintBeamLight(g, o, tip, half, rgb, alpha) {
   const gradient = g.createLinearGradient(o[0], o[1], tip[0], tip[1]);
   gradient.addColorStop(0, rgba(rgb, alpha));

@@ -1901,7 +1901,7 @@
       "shade": { "side": "#16141c", "litK": 0.12, "darkK": 0.36, "bottomK": 0.5, "shadow": "#1a1612" }
     },
     "beam": {
-      "_note": "EL HAZ DEL FARO, de noche: dos haces opuestos que giran, anchos y amarillos. Es luz —se suma al cuadro, por encima de la oscuridad— y se desvanece hacia la punta.",
+      "_note": "De noche, dos haces opuestos del Faro giran sobre el mapa de luz en 2D y 3D. El destello en el aire sigue la misma rotación y se desvanece hacia la punta.",
       "rgb": [255, 226, 130],
       "alpha": 0.38,
       "lengthM": 110,

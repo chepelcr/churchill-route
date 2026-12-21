@@ -36,6 +36,11 @@ export function vehicleFootprint(key, veh, angle, ppm) {
   if (model.pose?.angle === angle) return model.pose;
   const c = Math.cos(angle), s = Math.sin(angle);
   const vertices = model.hull.map(([u,v]) => [u*c - v*s, u*s + v*c]);
+  model.pose = { angle, ...footprint(vertices) };
+  return model.pose;
+}
+
+function footprint(vertices) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, radius = 0;
   const planes = vertices.map(([x,y], i) => {
     x0 = Math.min(x0, x); x1 = Math.max(x1, x);
@@ -46,8 +51,39 @@ export function vehicleFootprint(key, veh, angle, ppm) {
     return { nx, ny, reach: nx*x + ny*y };
   });
   planes.push({nx:1,ny:0,reach:x1}, {nx:-1,ny:0,reach:-x0}, {nx:0,ny:1,reach:y1}, {nx:0,ny:-1,reach:-y0});
-  model.pose = { angle, points: vertices.flat(), planes, x0, y0, x1, y1, radius: radius + CLEARANCE };
-  return model.pose;
+  return { points: vertices.flat(), planes, x0, y0, x1, y1, radius: radius + CLEARANCE };
+}
+
+// La plaza sigue adoquinada bajo el tanque. La envolvente de sus muros y
+// pilares a ras de suelo cierra también la reja, sin usar el techo como pared.
+export function tankCollider(park) {
+  const tank = park?.structures.find(b => b.id === "tanque");
+  const points = [];
+  for (const t of tank?.tiers ?? []) {
+    if (!t.pts || t.facet || t.z0 >= 0.3 || t.z1 <= 0.26) continue;
+    for (let i = 0; i < t.pts.length; i += 2) points.push([t.pts[i] - tank.x, t.pts[i+1] - tank.y]);
+  }
+  if (!points.length) return () => null;
+  const base = footprint(convexHull(points));
+  return (car, x, y) => {
+    const dx = x - tank.x, dy = y - tank.y;
+    if (dx*dx + dy*dy > (base.radius + car.radius) ** 2) return null;
+    // Probar los ejes de ambos polígonos, también al girar contra una esquina.
+    let best = null;
+    function overlaps(a, b, sign) {
+      for (const { nx, ny, reach } of a.planes) {
+        let min = Infinity;
+        for (let i = 0; i < b.points.length; i += 2) {
+          min = Math.min(min, nx * b.points[i] + ny * b.points[i+1]);
+        }
+        const depth = reach + CLEARANCE - min - sign * (nx * dx + ny * dy);
+        if (depth <= 0) return false;
+        if (!best || depth < best.depth) best = { depth, nx: sign * nx, ny: sign * ny };
+      }
+      return true;
+    }
+    return overlaps(base, car, 1) && overlaps(car, base, -1) ? best : null;
+  };
 }
 
 export function gridContact(shape, x, y, cell, wallAt) {

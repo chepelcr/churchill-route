@@ -20,13 +20,15 @@
 // Se pinta después del malecón y ANTES de las calles, así que la banda de
 // acera y el asfalto siguen tapando lo que llegue al cordón.
 import { WORLD2D as W } from "../../world2d/index.js";
-import { aabbInView, blendPalette, ctx, flatAABB, flatPath, hash01, textureScale, upright, weatherColors } from "./gfx.js";
+import { aabbInView, blendPalette, ctx, flatAABB, flatPath, hash01, lastT, textureScale, upright, weatherColors } from "./gfx.js";
+import { registerLampSource } from "./nightlights.js";
+import { lightLevel, nightLevel } from "../../game/daynight.js";
 import { overlayTexture } from "./materials.js";
 import { sunShadow } from "./shadows.js";
 import { countryCloth, flagSpec, queueFlag } from "./flag3d.js";
 import { drawWaterAll } from "./ground.js";
 import { CANO_PX } from "./streets.js";
-import { paintDiffuseGlow, paintMaleconPattern, rgba } from "./systemShapes.js";
+import { paintBeacon, paintDiffuseGlow, paintMaleconPattern } from "./systemShapes.js";
 import { BALDOSA_PX } from "./malecon.js";
 import { bodyAt, bodyTopOffset, domeOutline, queueBody, queueBodyLike } from "./bodies.js";
 import { liftPoint, parallaxOffset } from "./depth.js";
@@ -794,8 +796,22 @@ function drawPuntaGates(view, t = 0) {
   }
 }
 
-// EL HAZ DEL FARO. Es luz: se pinta en pantalla, DESPUÉS de la oscuridad y sumando
-// —igual que los láseres de la feria—, o quedaría debajo del velo de la noche.
+// La luz sobre los sólidos nace en la vertical de los vidrios. Sólo el
+// destello visible en el aire usa el paralaje de la torre y la máscara del techo.
+const beaconAngle = seconds => seconds * M.beam.turnsPerSec * 2 * Math.PI;
+const beaconHeight = (LANTERN.windows.z[0] + LANTERN.windows.z[1]) / 2;
+registerLampSource(view => {
+  if (!W.PUNTA?.beams?.length) return [];
+  const faro = W.landmarkById("faro"), B = M.beam, r = B.lengthM * W.PX_PER_M;
+  if (!faro || faro.x + r < view.x0 || faro.x - r > view.x1 ||
+      faro.y + r < view.y0 || faro.y - r > view.y1) return [];
+  const night = nightLevel();
+  if (night <= 0.001) return [];
+  return [{ x: faro.x, y: faro.y, r, heightM: beaconHeight, rgb: B.rgb,
+    intensity: B.alpha * night / lightLevel(),
+    beacon: { angle: beaconAngle(lastT / 1000), half: B.halfAngleDeg * RAD } }];
+});
+
 function drawPuntaNight(camera, t, toScreen, night) {
   if (!W.PUNTA?.beams?.length || night <= 0.001) return;
   const faro = W.landmarkById("faro");
@@ -806,11 +822,10 @@ function drawPuntaNight(camera, t, toScreen, night) {
   // de la torre, levantado con el mismo paralaje y tope que el cuerpo.
   const tower = bodyAt(FARO, faro.x, faro.y, 0, "faro");
   const { dx, dy } = bodyTopOffset(tower, state.cam, ppm);
-  const [sill, head] = LANTERN.windows.z;
-  const lamp = (sill + head) / (2 * tower.zMax);
+  const lamp = beaconHeight / tower.zMax;
   const x = tower.x + dx * lamp, y = tower.y + dy * lamp;
   if (x + reach < view.x0 || x - reach > view.x1 || y + reach < view.y0 || y - reach > view.y1) return;
-  const [sx, sy] = toScreen(x, y), L = reach * zoom, turn = t * B.turnsPerSec * Math.PI * 2;
+  const [sx, sy] = toScreen(x, y), L = reach * zoom, turn = beaconAngle(t) + (camera.rotation || 0);
   const roof = tower.tiers[tower.tiers.length - 1];
   const roofBase = roof.z0 / tower.zMax;
   const [rx, ry] = toScreen(tower.x + dx * roofBase, tower.y + dy * roofBase);
@@ -823,15 +838,7 @@ function drawPuntaNight(camera, t, toScreen, night) {
   ctx.save();
   ctx.clip(outsideRoof, "evenodd");
   ctx.globalCompositeOperation = "lighter";
-  const grad = ctx.createRadialGradient(sx, sy, 0, sx, sy, L);
-  grad.addColorStop(0, rgba(B.rgb, 0));
-  grad.addColorStop(0.085, rgba(B.rgb, B.alpha * night));
-  grad.addColorStop(1, rgba(B.rgb, 0));
-  ctx.fillStyle = grad;
-  for (const flip of [0, Math.PI]) {
-    const a = turn + flip;
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.arc(sx, sy, L, a - half, a + half); ctx.closePath(); ctx.fill();
-  }
+  paintBeacon(ctx, sx, sy, L, turn, half, B.rgb, B.alpha * night * 0.55);
   paintDiffuseGlow(ctx, sx, sy, B.glowM * ppm * zoom, B.rgb, B.glowAlpha * night);
   ctx.restore();
 }

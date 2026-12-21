@@ -33,7 +33,7 @@ import { updateEditorTriggers } from "./editorGameplay.js";
 import { collideGates, updateGates } from "./gates.js";
 import { activeEditorBoost, tickEditorBoosts } from "./editorContent.js";
 import { nearestEdgePoint, pointInPoly } from "../domain/geometry.js";
-import { diskContact, gridContact, roadEdges, vehicleFootprint } from "./vehicleContact.js";
+import { diskContact, gridContact, roadEdges, tankCollider, vehicleFootprint } from "./vehicleContact.js";
 import { seasonSolids } from "../content/seasons.js";
 
 //: TECHO DE SUB-PASOS POR CUADRO. El sub-paso está para que un cuadro lento no
@@ -44,7 +44,9 @@ import { seasonSolids } from "../content/seasons.js";
 //: siga siendo jugable; más allá de eso el sub-paso deja de ser exacto, que es
 //: preferible a que se congele.
 const SUBSTEP_MAX = 8;
-const edgesAt = roadEdges(W, W.CENTRO?.places.find(place => place.id === PARK_DESTINATION));
+const park = W.CENTRO?.places.find(place => place.id === PARK_DESTINATION);
+const edgesAt = roadEdges(W, park);
+const tankContact = tankCollider(park);
 
 // surface classes pedestrians walk on (aceras only — never the road)
 const PED_CLS = [SURFACE.ACERA]; // fallback for free (stadium) peds; rail peds cross via advancePed
@@ -345,7 +347,9 @@ export function update(dt) {
   const contactAt = (x, y, ang = p.a) => {
     if (!afloat) {
       const shape = vehicleFootprint(state.vehicleKey, veh, ang, W.PX_PER_M);
-      return gridContact(shape, x, y, CELL, (cx, cy) => isWall(cx, cy, true));
+      const ground = gridContact(shape, x, y, CELL, (cx, cy) => isWall(cx, cy, true));
+      const tank = tankContact(shape, x, y);
+      return tank && (!ground || tank.depth > ground.depth) ? tank : ground;
     }
     const ca = Math.cos(ang), sa = Math.sin(ang);
     let best = null;

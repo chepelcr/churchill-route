@@ -41,6 +41,16 @@ export function createLampField(renderer) {
         // Distancia al poste en fracciones del radio de la lámpara.
         // Inversa cuadrática con centro finito y borde que llega suave a cero.
         float d2 = dot(vUv, vUv);
+        // Perfil reservado al faro. Los dos haces comparten el mismo eje
+        // en metros del mundo y la misma caída radial que el lienzo.
+        if (vProfile.y < 0.0) {
+          float d = sqrt(d2);
+          float axis = abs(dot(vUv, vProfile.zw)) / max(d, 0.0001);
+          float beam = smoothstep(vProfile.x, 1.0, axis);
+          float fade = max(0.0, min(d / 0.085, (1.0 - d) / 0.915));
+          gl_FragColor = vLight * beam * fade;
+          return;
+        }
         float edge = max(0.0, 1.0 - d2*d2);
         // Las farolas bajas concentran más luz en su base, sin acortar
         // el radio del halo donde se encuentra con la siguiente farola.
@@ -79,7 +89,7 @@ export function createLampField(renderer) {
     area.value.set(x, z, k);
     const profile = batch.geometry.getAttribute("profile");
     let count = 0;
-    for (const { X, G, Z, Lt, radius, gain, direct, lens, cone, penumbra } of lights) {
+    for (const { X, G, Z, Lt, radius, gain, direct, lens, cone, penumbra, beacon } of lights) {
       if (!Lt.intensity) continue;
       const size = 4 * radius * k;
       matrix.makeScale(size, size, 1).setPosition(2 * (X - x) * k, 2 * (Z - z) * k, G + Lt.heightM);
@@ -87,7 +97,8 @@ export function createLampField(renderer) {
       // El cono de los postes se atenúa por ángulo y distancia. Las luces
       // puntuales y las torres inclinadas conservan su reparto propio.
       const ratio = lens && radius > 2 * lens ? radius / lens : 0;
-      profile.setXYZW(count, direct, ratio * ratio, ratio ? Math.cos(cone) : 0, ratio ? Math.cos(cone * (1 - penumbra)) : 1);
+      if (beacon) profile.setXYZW(count, Math.cos(beacon.half), -1, Math.cos(beacon.angle), Math.sin(beacon.angle));
+      else profile.setXYZW(count, direct, ratio * ratio, ratio ? Math.cos(cone) : 0, ratio ? Math.cos(cone * (1 - penumbra)) : 1);
       color.setRGB(...Lt.rgb).convertSRGBToLinear().multiplyScalar(gain * Lt.intensity);
       batch.setColorAt(count++, color);
     }

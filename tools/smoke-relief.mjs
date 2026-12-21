@@ -13,6 +13,7 @@
 // el fuente de `world.js`, que es el patrón que ya usan `shot-parcels` y
 // `smoke-scene-shadows`.
 import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
 
 const url = process.argv[2] || "http://localhost:8736/";
 // La península, plana de verdad: el faro está a 2,49 m y el tile del Centro
@@ -22,12 +23,14 @@ const LLANO = [29500, 18800];
 // va de 81,5 a 229 m.
 const CERRO = [73200, 8600];
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM });
 const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
-await page.goto(url, { waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => window.Game?.state, null, { timeout: 30000 });
+await onboard(page);
+await page.addInitScript(() => localStorage.setItem("churchill_tuning_v1", JSON.stringify({ resolution: "baja" })));
+await page.goto(new URL(`?editorPlay=1&x=${LLANO[0]}&y=${LLANO[1]}`, url).href);
+await page.waitForFunction(() => window.Game?.state.mode === "explore" && document.body.dataset.gameScreen === "playing");
 
 const out = await page.evaluate(async ([llano, cerro]) => {
   const worldJsUrl = new URL("/src/render/c2d/world.js", location.href);
@@ -36,21 +39,16 @@ const out = await page.evaluate(async ([llano, cerro]) => {
   if (!reliefSpec) throw new Error("no se pudo resolver el módulo vivo del relieve");
   const reliefUrl = new URL(reliefSpec, worldJsUrl);
   const reliefSrc = await fetch(reliefUrl).then((r) => r.text());
-  const dnSpec = reliefSrc.match(/from\s+["']([^"']*\/game\/daynight\.js[^"']*)["']/)?.[1];
   const wSpec = reliefSrc.match(/from\s+["']([^"']*\/world2d\/index\.js[^"']*)["']/)?.[1];
-  if (!dnSpec || !wSpec) throw new Error("no se pudieron resolver las dependencias vivas");
-  const [relief, dn, { WORLD2D }] = await Promise.all([
+  if (!wSpec) throw new Error("no se pudieron resolver las dependencias vivas");
+  const [relief, { WORLD2D }] = await Promise.all([
     import(reliefUrl.href),
-    import(new URL(dnSpec, reliefUrl).href),
     import(new URL(wSpec, reliefUrl).href),
   ]);
 
   const G = window.Game;
-  G.setAttract(false);
-  G.startExplore();
-  // EN PAUSA. La cámara tiene dos dueños que la escriben cada cuadro y
-  // `W.update(cam)` evicta todo tile a más de cinco de ella, así que sin pausar
-  // el lazo se lleva por delante los tiles que este `await` acaba de traer.
+  // Pausar una vez completado el arranque. Si la intro recupera la cámara,
+  // el mundo descarga la malla del cerro antes de poder medirla.
   G.state.paused = true;
 
   const SIDE = 320;
@@ -61,11 +59,11 @@ const out = await page.evaluate(async ([llano, cerro]) => {
   async function measure([x, y], hour) {
     G.state.cam.x = x; G.state.cam.y = y;
     WORLD2D.update(x, y);
-    await WORLD2D.ready(x, y, 1600, 1000);
-    await new Promise((r) => setTimeout(r, 1200));
-    dn.setDayCycle(true, hour);
+    await WORLD2D.ready(x, y, 1800, 1800);
+    G.setDayClock(hour);
     const half = 900;                       // px de mundo a cada lado
     const view = { x0: x - half, y0: y - half, x1: x + half, y1: y + half };
+    if (!WORLD2D.residentElevationTiles(view).length) throw Error(`Sin datos de relieve en ${x}, ${y}`);
     const k = SIDE / (half * 2);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, SIDE, SIDE);
@@ -100,7 +98,7 @@ if (errors.length) {
 }
 const pct = (n) => `${((n / out.total) * 100).toFixed(1)} %`;
 console.log(`[relief] península  ${out.llano.painted} px pintados (${pct(out.llano.painted)})`);
-console.log(`[relief] cerro AM   ${out.cerro_am ?? out.cerroAm.painted} px (${pct(out.cerroAm.painted)})  `
+console.log(`[relief] cerro AM   ${out.cerroAm.painted} px (${pct(out.cerroAm.painted)})  `
   + `alfa medio ${out.cerroAm.meanAlpha.toFixed(1)}  claro izq/der ${out.cerroAm.leftInk}/${out.cerroAm.rightInk}`);
 console.log(`[relief] cerro PM   ${out.cerroPm.painted} px (${pct(out.cerroPm.painted)})  `
   + `alfa medio ${out.cerroPm.meanAlpha.toFixed(1)}  claro izq/der ${out.cerroPm.leftInk}/${out.cerroPm.rightInk}`);

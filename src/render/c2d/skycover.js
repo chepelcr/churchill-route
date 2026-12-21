@@ -35,6 +35,7 @@ import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { skyBlend, stormLevel } from "../../game/daynight.js";
 import { cloudCover } from "../../game/sky.js";
 import { CLOUD_GRID, cloudVoxels, eachCloud } from "../cloudShapes.js";
+import { sunVisibility } from "../sun.js";
 import { sunShadow } from "./shadows.js";
 import { tuning } from "../../game/tuning.js";
 
@@ -93,7 +94,7 @@ export function paintSkyCover(g, view, t, worldToDevice) {
   // La tormenta ARMÁNDOSE es cuando más sombra de nube hay; cerrada del todo es penumbra pareja y de eso se encarga
   // la paleta. `4·s·(1-s)` es un arco que vale 0 en los dos extremos y 1 en la mitad
   const gathering = 4 * storm * (1 - storm);
-  const alpha = ((SKY.baseAlpha || 0) + (SKY.stormAlpha || 0) * gathering) * daylight();
+  const alpha = ((SKY.baseAlpha || 0) + (SKY.stormAlpha || 0) * gathering) * daylight() * sunVisibility();
   if (alpha <= 0.001) return;
   // `t` VIENE EN SEGUNDOS: el `lastT` compartido guarda milisegundos a propósito
   const seconds = t || 0, drift = SKY.driftPxPerS || [0, 0];

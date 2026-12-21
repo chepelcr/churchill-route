@@ -277,21 +277,19 @@ class SunShadowRegistry(unittest.TestCase):
         self.sun = self.doc["sunShadow"]
         self.heights = self.doc["buildingHeight"]
 
-    def test_the_reach_is_in_multiples_of_height(self):
-        """Es lo que hace el 2.5D: sin altura, un peatón y una bodega tiran la
-        misma sombra y la escena se aplana."""
-        self.assertLess(self.sun["reachAtNoon"], self.sun["reachAtDusk"],
-                        "la sombra tiene que ser MÁS CORTA al mediodía que al atardecer")
-        for k in ("reachAtNoon", "reachAtDusk", "squashY", "figureHeightM"):
-            self.assertIsInstance(self.sun[k], (int, float))
-            self.assertGreater(self.sun[k], 0)
+    def test_the_shadow_limit_preserves_the_solar_bearing(self):
+        elevation = self.doc["sky"]["light"]["minElevationDeg"]
+        self.assertTrue(0 < elevation < 90)
+        self.assertGreater(self.sun["figureHeightM"], 0)
+        self.assertTrue(0 < self.sun["horizonFade"] <= 1)
+        self.assertNotIn("squashY", self.sun)
 
     def test_a_noon_shadow_is_harder_than_a_dusk_one(self):
         self.assertGreater(self.sun["alphaAtNoon"], self.sun["alphaAtDusk"])
         self.assertLessEqual(self.sun["alphaAtNoon"], 1.0)
 
     def test_one_backend_free_module_owns_the_2d_and_3d_sun(self):
-        """Three must consume the art's sun, not invent a geometric second one.
+        """The dome and both renderers must use the same sun.
 
         The shared module may read the live clock and its data registry; it may
         not depend on Canvas, Three, the DOM, or a browser global. That keeps it
@@ -307,40 +305,20 @@ class SunShadowRegistry(unittest.TestCase):
         self.assertNotIn('import { sunVector }', shadows,
                          "Canvas sigue calculando un segundo sol por su cuenta")
 
-    def test_the_3d_ray_keeps_the_authored_anisotropy(self):
-        """The signs are load-bearing because Three's Y is minus Canvas Y."""
+    def test_the_map_projects_the_sky_in_world_axes(self):
+        """East and south map to X and Z in Three. Both signs reverse on the ground."""
         solar = read(SUN_DIRECTION)
-        self.assertIn("const rawX = -sun.x * reach", solar)
-        self.assertIn("const rawY = sun.y * reach * SUN.squashY", solar)
-        self.assertIn("Math.hypot(rawX, rawY, 1)", solar)
-        self.assertIn("Math.atan2(z, Math.hypot(x, y))", solar)
-
-        # The public Three contract is intentionally small and stable. Canvas'
-        # exact-IEEE adapter is another export, not hidden backend fields on the
-        # direction object.
-        returned = re.search(
-            r"export function sunDirection3\(.*?return\s*\{(.*?)\n\s*\};",
-            solar,
-            flags=re.S,
-        )
-        self.assertIsNotNone(returned, "sunDirection3's return object no longer parses")
-        keys = re.findall(r"^\s*([A-Za-z_]\w*)\s*(?=[:,])", returned.group(1), flags=re.M)
-        self.assertEqual(
-            keys,
-            ["x", "y", "z", "reach", "shadowAlpha", "elevationRad"],
-            "the renderer-neutral solar contract drifted",
-        )
-
-        # Normalise/divide is algebraically equal but moves a few components by
-        # ~1e-14. This adapter consumes direction reach/alpha and keeps the old
-        # multiplication order; smoke-shadows proves every IEEE value exactly.
-        self.assertIn("const direction = sunDirection3(sun)", solar)
-        self.assertIn("heightM * pxPerM * direction.reach", solar)
-        self.assertIn("dx: sun.x * reach", solar)
-        self.assertIn("dy: sun.y * reach * SUN.squashY", solar)
-        self.assertIn("alpha: direction.shadowAlpha", solar)
+        self.assertIn("sunPosition(u)", solar)
+        self.assertIn("skyLight(sun)", solar)
+        self.assertIn("heightM * pxPerM / ray.z", solar)
+        self.assertIn("dx: -ray.x * scale", solar)
+        self.assertIn("dy: -ray.y * scale", solar)
+        self.assertIn("alpha: ray.shadowAlpha", solar)
         shadows = read(SHADOWS)
         self.assertIn("return sunShadow2(heightM, PX_PER_M)", shadows)
+        three = read(os.path.join(ROOT, "src", "render", "three", "index.js"))
+        self.assertIn("positionSun(FX, fz, FZ, ray)", three)
+        self.assertIn("positionSun(FX, gz, FZ, ray)", three)
 
     def test_the_colour_is_a_triple_because_the_painter_builds_the_alpha(self):
         self.assertRegex(str(self.sun["color"]), r"^\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*$")

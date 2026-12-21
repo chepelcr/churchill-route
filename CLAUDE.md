@@ -143,7 +143,7 @@ stopped being one.
   `smoke:shadows` — the only two that reach in and move the clock — set the hour
   on one `cycle` and read `sunShadow`/`weatherColors` off the other: both report
   the sky and the shadows never moving, with the code correct and every art sheet
-  clean. `sunVector()` sweeps in the same breath, which is what makes it read as
+  clean. `sunPosition()` sweeps in the same breath, which is what makes it read as
   a real regression. **LAS SMOKES QUE IMPORTAN MÓDULOS FUENTE VAN CONTRA UN SERVIDOR FRESCO**, en
   otro puerto (`pnpm dev --port 8736 --strictPort`), nunca contra un `:8734` que
   lleve un ciclo de edición encima. Son **nueve** y se reconocen porque hacen
@@ -1297,12 +1297,10 @@ asks for:
   not across all of it: blended end to end, midday is never midday — it is
   always half-dusk, and the day loses its hours. The mix is cached by
   `(from, to, k)` rounded to 1/64 because five modules call it per frame.
-* `sunVector()` → **shadows follow the sun.** `plantShadow` had a fixed
-  `+0.5R, +0.42R`, i.e. one invented light direction for the whole world at
-  every hour, which at midday reads as every tree being off-square with its own
-  shadow. What sells it is not the angle but the LENGTH (short and tucked under
-  the crown at noon, stretched at dusk) and the OPACITY (a noon shadow is hard,
-  a dusk one long and washed out).
+* `game/sky.js → sunPosition()` gives the direction of the disc in world
+  coordinates (east, south, up). The date, latitude and game clock determine
+  its bearing. Stages with fixed weather use `effects.sky.fixed`. Deliveries
+  keep their own temperature curve in `daynight.js → solarHeat()`.
 * `moonPhase()` / `moonlight()` / `tideRange()` → **the moon moves the tide and
   the night.** Full or new = spring (sun and moon pull ALIGNED — note it is
   alignment, not how much moon you see); quarter = neap. It multiplies the
@@ -1346,16 +1344,18 @@ Three things this had to get right, and two of them cost a mistake:
   band table in the registry. A tag-based height needs the extractor to keep the
   tag, i.e. a rebuild.
 
-**Y DE NOCHE NO HAY SOMBRA** (`sunShadow.phaseLight`, `sun.js → sunlight`).
-`sunVector().alt` no baja de 0,16 a propósito —es un reloj de arte—, así que
-hasta el 2026-11-21 cada cosa del mundo seguía tirando su sombra a medio alpha
-en plena noche. `sunlight()` le pregunta al continuo del cielo (`skyBlend`)
-cuánto sol hay y multiplica `shadowAlpha` en `sunDirection3`: una respuesta para
-árboles, edificios, carros y gente. De día vale 1 —el arte diurno no se mueve un
-píxel y `smoke:shadows` sigue en 384/384 componentes exactos—; el último tercio
-del atardecer ya se apaga hacia la noche, y una tormenta la difumina. Una prueba
-que muestree «el atardecer» en u ≥ 0,54 va a ver una sombra lavada o ninguna, y
-eso es correcto: `smoke:sceneshadows` exige ahora que de noche NO haya tinta.
+**Una dirección para todas las cámaras.** `render/sun.js → sunDirection3()`
+toma el sol de la bóveda. `skyLight()` limita la elevación a un mínimo de
+14° para acotar el largo y conserva el azimut. Three sitúa la luz en
+`(x, z, y)`. Canvas proyecta cada metro de altura según `(-x/z, -y/z)`
+antes de aplicar la cámara. En las parcelas giradas, `localShadow()`
+compensa el ángulo de la parcela para mantener la dirección en el mundo.
+La transición entre el vehículo y el parque sólo mezcla la intensidad de
+las dos pasadas de sombra.
+
+`sunlight()` atenúa el sol según la fase del día y la tormenta.
+`sunVisibility()` desvanece la sombra al cruzar el horizonte. De noche
+la luz direccional sigue a la luna y la sombra solar queda en cero.
 
 **UN ÁRBOL SE LEVANTA COMO TODO LO DEMÁS** (`c2d/floraTop.js`, pinhole y sol en
 `c2d/flora.js → paintFlora`). Era una copa-calcomanía corrida 0,35 del pinhole
@@ -1438,10 +1438,11 @@ VIVA de `daynight.js` desde `shadows.js`, igual que `shot-parcels` resuelve la d
 `gfx.js`: con HMR encima, importar la ruta lisa acuña una segunda instancia y el
 reloj que se mueve no es el que el pintor lee.
 
-`pnpm smoke:shadows` measures what a screenshot cannot: that the offset SWEEPS
-with the hour in small steps (7.03 px across the day, worst step 0.38), that a
-block's shadow is many times a person's, and that inferred height rises with
-footprint.
+`pnpm smoke:shadows` compares the projected offset against the solar
+azimuth and elevation throughout June and December sample days, including
+fixed weather, rotated coordinates and different caster heights.
+`tools/smoke-render-zones.mjs` also checks the actual Three light on
+every frame of the walk to and from the vehicle in the production build.
 
 `pnpm smoke:sky` walks the clock and measures what a screenshot cannot: that the
 ground colour moves in SMALL steps. It samples 480 times because the biggest

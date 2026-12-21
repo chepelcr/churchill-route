@@ -4,6 +4,8 @@
 //   node tools/smoke-render-zones.mjs http://localhost:8799/
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { sunAt } from "../src/game/astro.js";
+import EFFECTS from "../src/assets/effects.json" with { type: "json" };
 import { onboard } from "./lib/onboarded.mjs";
 
 const base = process.argv[2] || "http://localhost:8799/";
@@ -78,20 +80,30 @@ async function walkAndReturn(page) {
     const x = park.ox + (7.8 * c - 55 * s) * WORLD2D.PX_PER_M;
     const y = park.oy + (7.8 * s + 55 * c) * WORLD2D.PX_PER_M;
     await WORLD2D.ready(x, y);
-    Game.startExplore({ x, y, angle: park.ang - Math.PI / 2, weather: "night" });
+    Game.startExplore({ x, y, angle: park.ang - Math.PI / 2, weather: "sunny" });
   });
   await page.waitForFunction(() => {
     const { cam, p, parkOffer } = Game.state;
     return parkOffer && Math.hypot(cam.x - p.x, cam.y - p.y) > 10;
   });
-  const phases = await page.evaluate(async () => {
+  // 21 de diciembre de 2026, día 355. El sol está por encima del límite de elevación.
+  const phases = await page.evaluate(async (sun) => {
     const layer = document.querySelector("#game-perspective"), canvas = document.querySelector("#game-canvas");
     const { x, y } = Game.state.cam;
     const seen = new Set();
+    const light = window.scenes3d.flatMap(scene => scene.children).find(o => o.isDirectionalLight);
+    if (!light) throw Error("Falta la luz del sol");
+    function checkSun(phase) {
+      const v = light.position.clone().sub(light.target.position).normalize();
+      if (!(Math.hypot(v.x - sun.x, v.y - sun.z, v.z - sun.y) < 1e-8))
+        throw Error(`El sol cambió con la cámara en ${phase}`);
+    }
+    checkSun("driving");
     if (!await Game.toggleParkWalk()) throw Error("No se pudo bajar en la entrada sur");
     for (let frame = 0; frame < 600; frame++) {
       await new Promise(requestAnimationFrame);
       const { parkWalk: walk, cam } = Game.state;
+      checkSun(walk?.phase ?? "driving");
       if (document.querySelector("#game-world-blend") || layer.style.visibility !== "visible" || !layer.isConnected)
         throw Error("Se interrumpió la escena 3D al cambiar de cámara");
       if (!walk) {
@@ -108,7 +120,7 @@ async function walkAndReturn(page) {
       }
     }
     throw Error("No terminó la vuelta al vehículo");
-  });
+  }, sunAt(EFFECTS.sky.fixed.sunny, 355));
   assert.deepEqual(phases, ["leaving", "walking", "boarding"]);
 }
 
@@ -123,7 +135,7 @@ try {
   });
   // fuera de las zonas también: el mundo mixto es todo el mapa
   for (const point of [far, park, municipal]) {
-    await start(page, point);
+    await start(page, point, "&skyDate=2026-12-21");
     await page.waitForFunction(stacked, null, { timeout: 20000 });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     // lo reclamado se entrega a la escena: el recolector tiene algo
@@ -134,7 +146,7 @@ try {
   await driveAtNight(page);
   console.log("[mixto] el foco sigue a la pickup al acelerar y girar de noche");
   await walkAndReturn(page);
-  console.log("[mixto] descenso y regreso al vehículo con la misma escena 3D y el encuadre original");
+  console.log("[mixto] descenso y regreso al vehículo con el mismo rumbo solar, escena 3D y encuadre original");
 
   // LA CALIDAD GRÁFICA DECIDE: baja es el lienzo solo (`effects.json → quality`)
   await page.keyboard.press("Escape");

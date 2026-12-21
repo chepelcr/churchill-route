@@ -16,7 +16,7 @@
 //
 // El día del juego reparte sus fases a su gusto (`simulation.json → day.phases`: mucha tarde, poca madrugada),
 // así que la hora se lleva al ÁNGULO HORARIO del sol con una tabla (`sky.clock`): sale a media fase del
-// amanecer, culmina cuando la sombra del juego cruza de lado (0,25 del día, `daynight.js → sunVector`) y se
+// amanecer, culmina cerca de 0,25 del día y se
 // pone a media fase del atardecer. Una etapa con el cielo fijo no tiene reloj: toma la hora que representa a
 // su fase (`sky.fixed`).
 //
@@ -84,19 +84,25 @@ export function starlight() {
 }
 
 /**
- * LA LUZ QUE MANDA EN EL CIELO, para la escena con cámara libre: de día el sol, de noche la luna (o, sin luna,
+ * LA LUZ QUE MANDA EN EL CIELO, para todas las cámaras: de día el sol, de noche la luna (o, sin luna,
  * intensidad cero). Vector unitario hacia la luz, nunca más bajo que `minElevationDeg` — una luz al ras
  * tira sombras infinitas.
  */
-export function skyLight() {
-  const sun = sunPosition(), moon = moonPosition(), n = nightLevel();
+export function skyLight(sun = sunPosition()) {
   const floor = Math.sin(SKY.light.minElevationDeg * RAD);
-  const lift = (p) => {
-    const z = Math.max(floor, p.z), flat = Math.hypot(p.x, p.y) || 1, k = Math.sqrt(Math.max(0, 1 - z * z)) / flat;
-    return [p.x * k, p.y * k, z];
-  };
-  const a = lift(sun), b = lift(moon);
-  const x = a[0] + (b[0] - a[0]) * n, y = a[1] + (b[1] - a[1]) * n, z = a[2] + (b[2] - a[2]) * n;
+  function lift(p) {
+    if (p.z >= floor) return p;
+    const k = Math.sqrt(1 - floor * floor) / (Math.hypot(p.x, p.y) || 1);
+    return { x: p.x * k, y: p.y * k, z: floor };
+  }
+  // La luna toma el relevo bajo el horizonte. Mientras el disco solar siga
+  // arriba, mezclar los dos rumbos desviaría la sombra durante el crepúsculo.
+  const a = lift(sun);
+  if (sun.z >= 0) return a;
+  const n = nightLevel() * smooth(-sun.z / floor);
+  if (!n) return a;
+  const b = lift(moonPosition());
+  const x = a.x + (b.x - a.x) * n, y = a.y + (b.y - a.y) * n, z = a.z + (b.z - a.z) * n;
   const l = Math.hypot(x, y, z) || 1;
   return { x: x / l, y: y / l, z: z / l };
 }

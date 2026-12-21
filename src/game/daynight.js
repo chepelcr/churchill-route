@@ -313,25 +313,10 @@ export function skyBlend() {
   return { from: PHASES[i].visual, to: next.visual, k, storm: cycle.storm };
 }
 
-/**
- * EL SOL: hacia dónde tira la sombra y cuán alto está.
- *
- * Las sombras estaban clavadas abajo y a la derecha en TODO el mundo y a toda
- * hora, lo que a mediodía se lee como si cada árbol estuviera descuadrado. Un
- * vector de verdad las mueve con la hora: cortas y casi bajo la copa a
- * mediodía, largas y tendidas al atardecer.
- *
- * `alt` es 0 en el horizonte y 1 en el cenit. De noche el sol está bajo el
- * horizonte y la que manda es la luna, mucho más suave — así que `alt` no baja
- * a cero, o los árboles se quedarían sin sombra y flotando.
- */
-export function sunVector() {
-  const u = cycle.on ? (cycle.t % DAY_SECONDS) / DAY_SECONDS : 0.25;
-  // El día va de este a oeste: el ángulo recorre media vuelta entre el amanecer
-  // y el atardecer, así que la sombra barre de un lado al otro.
-  const a = (u - 0.25) * Math.PI * 2;
-  const alt = Math.max(0.16, Math.cos(a));
-  return { x: -Math.sin(a), y: 0.55, alt };
+/** Curva de calor de los encargos. Conserva el balance incluso con clima fijo. */
+export function solarHeat() {
+  const u = timeOfDay() ?? 0.25;
+  return Math.max(0.16, Math.cos((u - 0.25) * Math.PI * 2));
 }
 
 /**

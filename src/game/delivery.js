@@ -16,7 +16,7 @@
 // que es donde el catálogo ya se comprobaba.
 import PRODUCTS_JSON from "../../content/world/products.json" with { type: "json" };
 import CUSTOMERS_JSON from "../../content/world/customers.json" with { type: "json" };
-import { sunVector, stormLevel } from "./daynight.js";
+import { solarHeat, stormLevel } from "./daynight.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { state, pushFloat } from "./state.js";
 import { markStageCleared, unlockDistrict, isMvpLocked, mvpWallX, openInExplore } from "./progress.js";
@@ -110,7 +110,7 @@ export const SPOIL_MODELS = Object.keys(SPOIL);
  *  against four discrete labels. */
 export function spoilRate(base, onRoad, heat) {
   const model = SPOIL[carriedProduct().spoil] || SPOIL.melt;
-  return model({ base, onRoad, heat, rain: stormLevel(), sunAlt: sunVector().alt });
+  return model({ base, onRoad, heat, rain: stormLevel(), sunAlt: solarHeat() });
 }
 
 // LO QUE DICE EL CLIENTE, Y DE QUÉ ESTÁ HABLANDO.

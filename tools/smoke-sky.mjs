@@ -39,6 +39,7 @@ await page.waitForTimeout(1200);
 const walk = await page.evaluate(async () => {
   const dn = await import("/src/game/daynight.js");
   const gfx = await import("/src/render/c2d/gfx.js");
+  const sky = await import("/src/game/sky.js");
   const out = [];
   // SUFICIENTEMENTE FINO PARA DISTINGUIR UNA RAMPA DE UN INTERRUPTOR, y ése es
   // todo el criterio. La mezcla más grande del día —atardecer a noche, 159
@@ -50,12 +51,12 @@ const walk = await page.evaluate(async () => {
   for (let i = 0; i < N; i++) {
     dn.setDayCycle(true, i / N);
     const blend = dn.skyBlend();
-    const sun = dn.sunVector();
+    const sun = sky.sunPosition();
     const c = gfx.weatherColors();
     out.push({
       u: i / N, from: blend.from, to: blend.to, k: +blend.k.toFixed(3),
       land: c.land, tint: c.tint,
-      sunX: +sun.x.toFixed(3), alt: +sun.alt.toFixed(3),
+      sunX: +sun.x.toFixed(3), alt: +sun.z.toFixed(3),
       moon: +dn.moonlight().toFixed(3), range: +dn.tideRange().toFixed(3),
     });
   }

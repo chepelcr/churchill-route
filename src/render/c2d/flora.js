@@ -22,8 +22,8 @@ import { ACERA_PX, ctx, flatPath, hash01, mixColor, textureScale } from "./gfx.j
 import { paintTopdown, topdownKind, topdownRecipe } from "./floraTop.js";
 import FLORA from "../../assets/flora.json" with { type: "json" };
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
-import { sunVector } from "../../game/daynight.js";
-import { buildingHeightM, sunShadow } from "./shadows.js";
+import { sunShadow2 } from "../sun.js";
+import { buildingHeightM, localShadow, sunShadow } from "./shadows.js";
 import { depthKey, parallaxOffset } from "./depth.js";
 import { standingFootprints, standingVersion } from "./bodies.js";
 import { sink3d, sinkAt } from "../sink3d.js";
@@ -52,8 +52,10 @@ function species(name) {
   return record;
 }
 
-export function floraSolar() {
-  return { sun: sunVector(), model: EFFECTS.sunShadow };
+export function floraSolar(angle = 0) {
+  // Desplazamiento por unidad de altura, antes del giro local de la copa.
+  const { dx, dy, alpha } = localShadow(sunShadow2(1, 1), angle);
+  return { sun: { x: dx, y: dy, alpha }, model: EFFECTS.sunShadow };
 }
 
 /**
@@ -70,10 +72,8 @@ export function floraSolar() {
 export function standing(g, x, y, paint) {
   const rot = state.cam.rot || 0;
   if (!rot) { paint(floraSolar()); return; }
-  const base = floraSolar(), c = Math.cos(rot), s = Math.sin(rot);
-  const sun = { ...base.sun, x: c * base.sun.x - s * base.sun.y, y: s * base.sun.x + c * base.sun.y };
   g.save(); g.translate(x, y); g.rotate(-rot); g.translate(-x, -y);
-  paint({ ...base, sun });
+  paint(floraSolar(-rot));
   g.restore();
 }
 

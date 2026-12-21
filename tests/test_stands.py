@@ -141,8 +141,8 @@ class StandContractTests(unittest.TestCase):
         self.assertIn("for (const quad", body)
         self.assertIn("sunShadow(spec.heightM)", body)
         self.assertIn("shadowInk(sh.alpha)", body)
-        self.assertIn("-Math.abs(sh.dy)", body,
-                      "the requested north-side cast is negative world Y")
+        self.assertIn("ctx.translate(sh.dx, sh.dy)", body,
+                      "the stand must follow the sun on either side of the stadium")
         self.assertNotIn("quad(-3", self.js)
 
     def test_each_stadium_keeps_its_own_colours(self):

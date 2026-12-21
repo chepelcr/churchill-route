@@ -13,7 +13,7 @@ import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel, lu
 import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
 import { createSky } from "./sky3d.js";
-import { moonGlow, skyLight } from "../../game/sky.js";
+import { moonGlow } from "../../game/sky.js";
 import { ambientLight } from "../lightModel.js";
 import { createLampLights } from "./lights3d.js";
 import { surfacePoint } from "./geometry.js";
@@ -247,12 +247,10 @@ export function setupPerspective(canvas) {
     return L;
   }
 
-  function positionSun(x, y, z, ray, skyWeight) {
-    const real = skyLight();
-    const lx = mix(-ray.x, real.x, skyWeight), ly = mix(-ray.y, real.y, skyWeight), lz = mix(ray.z, real.z, skyWeight);
-    const k = 400 / (Math.hypot(lx, ly, lz) || 1);
+  function positionSun(x, y, z, ray) {
+    // Del mundo (este, sur, arriba) a Three (este, arriba, sur), como en sky3d.
     sun.target.position.set(x, y, z);
-    sun.position.set(x + lx * k, y + lz * k, z + ly * k);
+    sun.position.set(x + ray.x * 400, y + ray.z * 400, z + ray.y * 400);
   }
 
   function draw(frame, amount, dt, shot, tSeconds = 0, screenAtmosphere = 0, fromMixed = false) {
@@ -321,11 +319,8 @@ export function setupPerspective(canvas) {
     // LA LLUVIA Y EL TORNADO EN 3D (`storm3d.js`): la lluvia, si la pasada de pantalla no la pinta ya; el tornado, siempre
     storm3d.update({ eye: camera.position, t: tSeconds, force: stormForce(), show: 1, tor: liveTornado(), ceilingM: above,
       groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M, dark: darkness });
-    // el sol, donde lo pone el juego: su rayo (x, y, z) es hacia donde cae la sombra; la luz viene del otro lado
     const ray = sunDirection3(), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
-    // De día el mapa conserva el rayo de arte. Con la cámara libre y de
-    // noche la luz sigue al astro que se ve en el cielo.
-    positionSun(FX, fz, FZ, ray, Math.max(haze, darkness));
+    positionSun(FX, fz, FZ, ray);
     // LA SOMBRA ENCAJADA AL TEXEL: con el punto que mira la cámara moviéndose de a centímetros, el mapa de sombras se
     // corría por fracciones de texel y los bordes de cada sombra temblaban al caminar. Se corre el sol (y su blanco)
     // a la retícula de texeles del propio mapa, en el plano que ve la luz
@@ -437,7 +432,7 @@ export function setupPerspective(canvas) {
     setLighting(1);
     // el sol del lienzo: las sombras de lo 3D caen hacia donde caen las del 2D
     const ray = sunDirection3(), FX = fx / W.PX_PER_M, FZ = fy / W.PX_PER_M;
-    positionSun(FX, gz, FZ, ray, darkness);
+    positionSun(FX, gz, FZ, ray);
     sun.target.updateMatrixWorld();
     fog.near = FOG_CLEAR_M; fog.far = FOG_CLEAR_M + 1;
     // sin lluvia (la pone el lienzo encima), pero el tornado sí: el embudo 3D, visto desde arriba

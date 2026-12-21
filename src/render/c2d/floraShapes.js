@@ -55,15 +55,14 @@ function solarShadow(g, x, y, radius, recipe, frame) {
     throw new Error("flora shadow requires frame.solar = {sun, model}");
   }
   const { sun, model } = solar;
-  const reach = radius * (model.reachAtNoon + (1 - sun.alt) * model.reachAtDusk);
+  if (!sun.alpha) return;
   const previousAlpha = g.globalAlpha;
   g.fillStyle = `rgba(${model.color},${recipe.alpha})`;
-  g.globalAlpha = previousAlpha * (model.alphaAtDusk
-    + sun.alt * (model.alphaAtNoon - model.alphaAtDusk));
+  g.globalAlpha = previousAlpha * sun.alpha;
   g.beginPath();
   g.ellipse(
-    x + sun.x * reach,
-    y + sun.y * reach * model.squashY,
+    x + sun.x * radius,
+    y + sun.y * radius,
     radius * recipe.rxR,
     radius * recipe.ryR,
     0, 0, TAU,

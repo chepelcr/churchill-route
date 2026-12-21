@@ -72,7 +72,7 @@ const result = await page.evaluate(async ({ cellW, cellH, cols, rows }) => {
   };
 
   const solar = {
-    sun: { x: 0.76, y: 0.44, alt: 0.72 },
+    sun: { x: 0.33896, y: 0.1216688, alpha: 0.846 }, // proyección fija de la lámina por unidad de altura
     model: effectsDoc.default.sunShadow,
   };
   const paintSpecies = (id, x, y, scale, variant) => {

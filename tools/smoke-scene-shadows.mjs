@@ -7,7 +7,7 @@
 // el pintor lee.
 import { chromium } from "playwright";
 const url = process.argv[2] || "http://localhost:8736/";
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM });
 const page = await browser.newPage({ viewport: { width: 400, height: 300 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -35,6 +35,7 @@ const out = await page.evaluate(async () => {
     import(new URL(gfxSpec, landmarksUrl).href),
     import(new URL(worldSpec, landmarksUrl).href),
   ]);
+  const sky = await import("/src/game/sky.js");
   const cv = document.createElement("canvas");
   cv.width = 300; cv.height = 260;
   document.body.replaceChildren(cv);
@@ -70,7 +71,8 @@ const out = await page.evaluate(async () => {
         sx += px; sy += py; n++;
       }
     }
-    rows.push({ u, sunX: +dn.sunVector().x.toFixed(3), alt: +dn.sunVector().alt.toFixed(3),
+    const sun = sky.sunPosition();
+    rows.push({ u, sunX: +sun.x.toFixed(3), alt: +sun.z.toFixed(3),
                 cx: n ? +(sx / n).toFixed(1) : null, cy: n ? +(sy / n).toFixed(1) : null, px: n });
   }
   Object.defineProperty(WORLD2D, "PARCELS", { value: prev, configurable: true });

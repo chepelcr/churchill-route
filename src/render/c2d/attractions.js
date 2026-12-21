@@ -31,7 +31,7 @@ import { liftPoint, parallaxOffset } from "./depth.js";
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { FERIA_FORMS, bumperCar, djScreenCorners } from "./feriaRigs.js";
 import { state } from "../../game/state.js";
-import { sunShadow } from "./shadows.js";
+import { localShadow, sunShadow } from "./shadows.js";
 import { upright } from "./primitives.js";
 import { registerLampSource } from "./nightlights.js";
 import { paintLight } from "./lights.js";
@@ -127,8 +127,7 @@ export function paintRide(g, kind, r, t = 0, ph = 0, A = { food: 0 }) {
   if (spec.stage) {
     const S = spec.stage, sh = sunShadow(S.heightM);
     const rotation = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"];
-    const dx = Math.cos(rotation) * sh.dx + Math.sin(rotation) * sh.dy;
-    const dy = -Math.sin(rotation) * sh.dx + Math.cos(rotation) * sh.dy;
+    const { dx, dy } = localShadow(sh, rotation);
     g.save();
     g.globalAlpha = sh.alpha;
     g.fillStyle = CH.stageShadow;
@@ -661,8 +660,10 @@ function drawFeriaSides(L, C, sh) {
   const rad = DECK.pilePx;
   for (const { x: px, y: py } of feriaPilings(L)) {
     const foot = down(px, py);
+    ctx.save(); ctx.globalAlpha *= sh.alpha;
     ctx.fillStyle = C.shadow;
     ctx.beginPath(); ctx.ellipse(foot[0] + sh.dx * 0.25, foot[1] + sh.dy * 0.25, rad * 1.15, rad * 0.75, 0, 0, TAU); ctx.fill();
+    ctx.restore();
     ctx.strokeStyle = DECK.pile; ctx.lineWidth = rad * 1.4; ctx.lineCap = "butt";
     ctx.beginPath(); ctx.moveTo(foot[0], foot[1]); ctx.lineTo(px, py); ctx.stroke();
     // LA CABEZA VA ARRIBA, a ras del tablado: ahí está su luz (`feriaLampsIn`, `drawFeriaAreaLights`).
@@ -697,7 +698,7 @@ function drawFeriaDeck(view) {
     // ESTÁ EN EL AIRE: la sombra cae al paseo, con el sol y con su altura. Es lo
     // que lo despega del suelo — sin ella es un rectángulo café sobre el malecón.
     const sh = sunShadow(DECK.heightM);
-    ctx.save();
+    ctx.save(); ctx.globalAlpha *= sh.alpha;
     ctx.translate(sh.dx, sh.dy);
     ctx.fillStyle = C.shadow;
     ctx.fill(L._path, "evenodd");
@@ -746,7 +747,7 @@ function drawFeriaDeck(view) {
       }
     }
     ctx.lineCap = "round";
-    ctx.save();
+    ctx.save(); ctx.globalAlpha *= sh.alpha;
     ctx.translate(sh.dx * 0.35, sh.dy * 0.35);
     ctx.strokeStyle = C.shadow; ctx.lineWidth = DECK.railPx + 1; ctx.stroke();
     ctx.restore();

@@ -16,7 +16,7 @@ import { PX_PER_M } from "../../domain/units.js";
 import { content } from "../../content/remote.js";
 import { areaLabel, ctx, hash01, label, lastT, parcelFrame, polyBBox, roundRect, upright } from "./gfx.js";
 import { drawParada, paintProp, propParts } from "./props.js";
-import { shadowInk, sunShadow } from "./shadows.js";
+import { localShadow, shadowInk, sunShadow } from "./shadows.js";
 import { centroOwnsLandmark } from "./centro.js";
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { lotBodyPose } from "./bodyGeometry.js";
@@ -217,11 +217,7 @@ function drawStandQuad(points, spec, P) {
   // THE SHADOW IS THE STAND'S OWN SILHOUETTE. Its old fixed three-pixel band
   // always fell onto the pitch and knew neither height nor time of day.
   const sh = sunShadow(spec.heightM);
-  // Lito Perez is read from its north-side cast shadow. The shared sun model's
-  // world-Y component is south-positive all day, so this scene deliberately
-  // mirrors only that component northward; east/west sweep, length and alpha
-  // remain the real `sunShadow(heightM)` answer.
-  ctx.save(); ctx.translate(sh.dx, -Math.abs(sh.dy));
+  ctx.save(); ctx.translate(sh.dx, sh.dy);
   ctx.fillStyle = shadowInk(sh.alpha); band(0, 1); ctx.fill(); ctx.restore();
 
   // THE SEATING BLOCK. Two tones, split by DEPTH rather than striped: the front
@@ -313,7 +309,7 @@ function drawPool(x, y, rot, s = 1, palms = true) {
   ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
   paintSceneParts(ctx, PROPS, "pool", {
     X: (value) => value || 0, Y: (value) => value || 0, S: (value) => value || 0,
-    vars: { palms, flora: FLORA, solar: floraSolar(), timeMs: lastT }, timeMs: lastT,
+    vars: { palms, flora: FLORA, solar: floraSolar(rot), timeMs: lastT }, timeMs: lastT,
   });
   ctx.restore();
 }
@@ -592,8 +588,11 @@ function paintParcelScene(P, name) {
   }
   ctx.save();
   ctx.translate(F.cx, F.cy);
-  if (F.ang) ctx.rotate(F.ang);
-  if (values.rotateTurns) ctx.rotate(values.rotateTurns * Math.PI * 2);
+  const angle = (F.ang || 0) + (values.rotateTurns || 0) * Math.PI * 2;
+  if (angle) {
+    ctx.rotate(angle);
+    if (frame.shadow) frame.shadow = (h) => localShadow(sunShadow(h), angle);
+  }
   paintParts(ctx, parts, frame);
   ctx.restore();
   return true;

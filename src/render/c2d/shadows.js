@@ -12,10 +12,6 @@
 // el LARGO, y el largo es proporcional a la ALTURA: si un peatón y una bodega
 // tiran la misma sombra la escena se aplana. De ahí que esto reciba una altura en
 // METROS y no un desplazamiento en píxeles.
-//
-// Los números viven en `effects.json` -> `sunShadow`, y son los que `plantShadow`
-// ya usaba con los árboles: la única parte de todo esto que llevaba meses
-// viéndose bien, así que se generalizó en vez de inventar otra.
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { PX_PER_M } from "../../domain/units.js";
 import { sunShadow2 } from "../sun.js";
@@ -31,10 +27,14 @@ const BH = EFFECTS.buildingHeight;
  * porque la forma es lo único que de verdad es distinto entre ellos.
  */
 export function sunShadow(heightM) {
-  // El adaptador vive junto a `sunDirection3`: consume su reach/alpha, y sólo
-  // conserva acá el orden IEEE-754 del arte histórico para que el cambio de
-  // autoridad siga siendo un diff de CERO píxeles.
   return sunShadow2(heightM, PX_PER_M);
+}
+
+/** Pasar del mundo a un lienzo local girado sin girar también la sombra. */
+export function localShadow(shadow, angle) {
+  if (!angle) return shadow;
+  const { dx, dy, alpha } = shadow, c = Math.cos(angle), s = Math.sin(angle);
+  return { dx: dx * c + dy * s, dy: dy * c - dx * s, alpha };
 }
 
 /**
@@ -76,9 +76,7 @@ export function shadowInk(alpha, scale = 1) {
  * sacado la sombra de los pies a todos los peatones del mundo.
  *
  * Así que la sombra es el ancla de los pies MÁS el corrimiento del sol, y sólo el
- * segundo se mueve con la hora. Para alguien de 1,70 m ese corrimiento va de
- * medio píxel al mediodía a cuatro al atardecer: poco, y es lo correcto — una
- * persona no tira la sombra de una bodega.
+ * segundo se mueve con la hora y la fecha.
  */
 export function figureShadow(g, x, y, rx, ry, ink, heightM = SUN.figureHeightM) {
   const sh = sunShadow(heightM);

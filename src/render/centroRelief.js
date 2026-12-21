@@ -12,7 +12,7 @@
 // La leen la vista 3D (`three/ground.js` levanta el suelo de cerca; `three/collector.js` sube lo que crece en él)
 // y el lienzo (`c2d/centro.js → paintRelief` la sombrea con el sol). Sin un lugar con `relief`, vale 0.
 import MATERIALS from "../assets/materials.json" with { type: "json" };
-import { sunDirection3, sunlight } from "./sun.js";
+import { sunDirection3, sunlight, sunVisibility } from "./sun.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { SURFACE } from "../domain/vocabulary.generated.js";
 
@@ -86,11 +86,12 @@ function fieldOf(place) {
 
 /** El rumbo es el del sol. Limitar su elevación mantiene visibles los taludes desde arriba. */
 export function reliefSun() {
-  const light = Math.min(1, sunlight());
+  const light = Math.min(1, sunlight()) * sunVisibility();
   const ray = sunDirection3(), horizontal = Math.hypot(ray.x, ray.y);
-  const [dx, dy] = horizontal > 0.05 ? [ray.x / horizontal, ray.y / horizontal] : [Math.SQRT1_2, Math.SQRT1_2];
-  const elevation = Math.min(Math.atan2(ray.z, horizontal), MATERIALS.centro.relief.maxElevDeg * Math.PI / 180);
-  return { light, direction: [-dx * Math.cos(elevation), -dy * Math.cos(elevation), Math.sin(elevation)] };
+  const elevation = Math.min(ray.elevationRad, MATERIALS.centro.relief.maxElevDeg * Math.PI / 180);
+  // Cerca del cenit la componente horizontal se desvanece sin inventar un rumbo.
+  const k = Math.cos(elevation) / Math.max(0.05, horizontal);
+  return { light, direction: [ray.x * k, ray.y * k, Math.sqrt(Math.max(0, 1 - (horizontal * k) ** 2))] };
 }
 
 /** Las mallas de los lugares con lomas (las que ya se pudieron armar). */

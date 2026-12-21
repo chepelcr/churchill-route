@@ -41,7 +41,7 @@
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { PX_PER_M } from "../../domain/units.js";
-import { sunVector } from "../../game/daynight.js";
+import { sunDirection3, sunlight, sunVisibility } from "../sun.js";
 
 const R = EFFECTS.terrainShadow || {};
 
@@ -131,13 +131,14 @@ export function paintRelief(g, view) {
   if (!(R.strength > 0)) return;
   const meshes = W.residentElevationTiles ? W.residentElevationTiles(view) : [];
   if (!meshes.length) return;
-  const sun = sunVector();
-  // El sol se cuantiza para que la caché sirva: un día son `sunSteps` mallas
-  // distintas por tile, no una por cuadro.
+  const light = sunlight() * sunVisibility();
+  if (!light) return;
+  const sun = sunDirection3();
+  // A la misma hora el sol puede caer al norte o al sur según la fecha.
   const steps = R.sunSteps || 16;
-  const bucket = Math.round(sun.x * steps);
-  const key0 = `@${bucket}`;
-  const prev = g.imageSmoothingEnabled;
+  const key0 = `@${Math.round(sun.x * steps)},${Math.round(sun.y * steps)}`;
+  const prev = g.imageSmoothingEnabled, alpha = g.globalAlpha;
+  g.globalAlpha = alpha * light;
   g.imageSmoothingEnabled = true;
   for (const mesh of meshes) {
     const key = mesh.key + key0;
@@ -156,4 +157,5 @@ export function paintRelief(g, view) {
                 mesh.size + step, mesh.size + step);
   }
   g.imageSmoothingEnabled = prev;
+  g.globalAlpha = alpha;
 }

@@ -72,13 +72,14 @@
       "rM": 3.5, "intensity": 0.4
     },
     "season": {
-      "_note": "LOS ADORNOS DE LA TEMPORADA ALUMBRAN CON SUS BOMBILLAS (`c2d/seasons.js`): el color es el promedio de su paleta (`lights` de cada adorno), y cuando pasa la onda del espectáculo se va al color de la onda y sube a `waveBoost` veces. `rK` es su radio en fracción del ancho del adorno (los túneles y el pesebre) o `rM` metros; `intensity` por clase, `default` para las demás.",
-      "rK": 0.85, "rM": 8.3, "waveBoost": 1.8,
-      "intensity": { "christmas-tree": 0.34, "nativity": 0.34, "default": 0.18 },
-      "wideKinds": ["light-tunnel", "nativity"],
-      "lampKinds": ["villa-lamp"],
-      "lampType": "warm",
-      "_lampKinds": "los faroles del parque pasan por la misma lista que los adornos (`content/seasons.js → seasonFixtures`) pero alumbran como faroles: su tipo (`lampType`), fuerza 1 y su alto"
+      "_note": "Durante la villa las farolas de las islas dan luz blanca tenue. Cada grupo de foquitos ilumina a su propia altura en metros y sigue la onda de la campana. El radio de cada grupo termina suavemente en cero.",
+      "corner": { "color": "#ffffff", "intensity": 0.24 },
+      "waveBoost": 1.8, "diffuseGain3d": 2.6,
+      "small": { "radiusM": 2.8, "intensity": 0.17 },
+      "strand": { "radiusM": 3.8, "intensity": 0.24 },
+      "tunnel": { "radiusM": 5.4, "intensity": 0.19 },
+      "path": { "radiusM": 5.2, "intensity": 0.32 },
+      "star": { "radiusM": 4.8, "intensity": 0.54 }
     },
     "crib": {
       "_note": "LA LUZ DEL NIÑO EN EL PESEBRE: dos fuentes cálidas a lo largo del lecho (`atM`: [corrida a lo largo de la cuna, alto] desde el Niño, `distanceM`, `decay`), que en 3D son `PointLight` (`three/collector.js → illuminateCrib`: la geometría del primer plano tapa el brillo al pasar ante la cuna) y en el lienzo un pozo en el mapa de luz con `mapIntensity` (`c2d/nativity.js`). `halos`: la aureola detrás de la cabeza y el resplandor sobre la manta, con la caída `halo`.",

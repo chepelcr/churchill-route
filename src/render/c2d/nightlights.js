@@ -28,7 +28,7 @@
 import LIGHTS from "../../assets/lights.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { publicLampOff } from "../../content/seasons.js";
-import { LIGHT, ambientLight, beamLights, lampLight, lightCss } from "../lightModel.js";
+import { LIGHT, ambientLight, beamLights, bulbFalloff, lampLight, lightCss } from "../lightModel.js";
 import { LAMP_POOL_R, PX_PER_M } from "../../domain/units.js";
 import { ctx, dpr, lastT } from "./gfx.js";
 import { paintBeamLight, paintLightPool } from "./systemShapes.js";
@@ -178,10 +178,18 @@ export function drawNightLights(vw, vh, view, tint, toScreen, strength = 1) {
       if (lamp.beam) { beamLight(lamp, toScreen, s); continue; }
       const L = lampLight(lamp, strength);
       if (!(L.intensity > 0)) continue;
+      // El lienzo recibe el corte de la esfera a la altura del piso.
+      if (lamp.decor) {
+        const d2 = ((L.heightM - lamp.floorM) * PX_PER_M / L.rPx) ** 2;
+        if (d2 >= 1) continue;
+        L.intensity *= bulbFalloff(d2);
+        L.rPx *= Math.sqrt(1 - d2);
+      }
       const r = Math.max(2, Math.round(L.rPx * ZOOMED * s));
       const [sx, sy] = toScreen(lamp.x, lamp.y);
       lctx.globalAlpha = Math.min(1, L.intensity);
-      const sprite = lamp.rgb ? glowSprite(lamp.rgb.map((v) => Math.round(Math.min(255, v * LIGHT.lampGain))), r) : poolSprite(lamp.type || "warm", r);
+      const sprite = lamp.rgb ? glowSprite(L.rgb.map(v => Math.round(Math.min(1, v) * 255)), lamp.decor ? 48 : r)
+        : poolSprite(lamp.type || "warm", r);
       lctx.drawImage(sprite, sx * s - r, sy * s - r, r * 2, r * 2);
     }
   };
@@ -232,6 +240,7 @@ function glowSprite(rgb, r) {
   const cv = document.createElement("canvas");
   cv.width = cv.height = Math.max(2, r * 2);
   paintLightPool(cv.getContext("2d"), LIGHT.stops, rgb, r);
+  if (glows.size >= 256) glows.delete(glows.keys().next().value);
   glows.set(key, cv);
   return cv;
 }

@@ -31,7 +31,8 @@ async function inspect(id, weather) {
   }, id);
 
   return page.evaluate(async (sourceRadius) => {
-    const g = document.querySelector("#game-canvas").getContext("2d");
+    // En el mundo mixto los halos se componen en el lienzo sobre Three.
+    const g = (document.querySelector("#game-over") ?? document.querySelector("#game-canvas")).getContext("2d");
     const proto = CanvasRenderingContext2D.prototype;
     const originalGradient = proto.createRadialGradient;
     const originalClip = proto.clip;
@@ -74,7 +75,7 @@ try {
   await page.goto(url.href, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.Game?.state.running);
   await page.waitForFunction(() => document.querySelector("#game-perspective")?.style.visibility === "visible"
-    && !document.querySelector("#game-world-blend"));
+    && !!document.querySelector("#game-over") && !document.querySelector("#game-world-blend"));
   assert.equal((await inspect("estadio", "night")).halos, 5, "Three.js must preserve the five Lito Pérez halos");
   assert.equal((await inspect("estadio_playitas", "night")).halos, 4, "Three.js must preserve the four Las Playitas halos");
   assert.equal((await inspect("estadio_playitas", "sunny")).halos, 0, "Three.js floodlights must stay off in daylight");

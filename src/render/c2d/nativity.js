@@ -3,7 +3,7 @@ import { emitLight } from "./nightlights.js";
 import { hexRgb } from "../lightModel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
-import { NATIVITY, curtainTop, nativityEntryFront, nativityEntryHeight, nativityHeight } from "../../domain/nativity.js";
+import { NATIVITY, nativityRoof, figureSpace, curtainTop, nativityEntryFront, nativityEntryHeight, nativityHeight } from "../../domain/nativity.js";
 import { reliefAt } from "../centroRelief.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import { normalizeAvatar, statureOf } from "../../avatar/index.js";
@@ -135,8 +135,7 @@ function walkways(R, item) {
 
 function stable(R, item) {
   const { shelter, upper } = NATIVITY, [back, front] = shelter.postV;
-  const ridge = upper.height + shelter.ridge, eave = upper.height + shelter.eaves;
-  const canopy = 5.2;
+  const { ridge, eave, canopy, lip } = nativityRoof;
   R.at(eave - 1, () => {
     for (const u of [-shelter.postU, shelter.postU]) {
       for (const v of shelter.postV) {
@@ -164,7 +163,6 @@ function stable(R, item) {
           INK.shingles[i % 3]);
       }
     }
-    const lip = front + 0.68;
     const beamWidth = 0.22, rafterWidth = 0.25;
     R.line([[-canopy, lip, eave], [0, lip, ridge], [canopy, lip, eave]], rafterWidth, item.trim);
     R.line([[-canopy, lip, eave], [canopy, lip, eave]], beamWidth, item.foliage[0]);
@@ -180,7 +178,7 @@ function stable(R, item) {
     // Cortina de luces y estrellas del adelanto, delante de la pared trasera. Detrás del ángel cada tira termina
     // debajo de su silueta (`curtainTop`): ninguna le cruza las alas y el borde sigue su contorno.
     for (let j = -11; j <= 11; j++) {
-      const x = j * 0.34, low = 5.1 + 0.49 * Math.cos(j * 1.77), y = back + 0.35;
+      const [x, y, low] = nativityRoof.curtain(j);
       R.line([[x,y,curtainTop(x, eave-0.1)],[x,y,low]],0.027,INK.crib);
       for (let i = 0; i < 3; i++) R.glow([x,y,low+0.38*i],0.064,CREAM);
       if (j % 3 === 0) star(R,x,y,low-0.18,0.192);
@@ -204,16 +202,11 @@ function stable(R, item) {
       R.glow(strand[i], strandBulb, item.lights[((i - 1) / 2) % item.lights.length]);
     }
     // la estrella con el centro en la punta del frontón, donde se juntan las dos alas del techo
-    star(R, 0, lip + 0.18, ridge, 0.93);
+    star(R, ...nativityRoof.star, 0.93);
   });
 }
 
 // Las formas son estatuas pintadas: volúmenes facetados, pliegues y remates de metal.
-function figureSpace(f, z0) {
-  const c = Math.cos(f.angle), s = Math.sin(f.angle), h = f.h;
-  return (u, v, z) => [f.u + (u * c - v * s) * h, f.v + (u * s + v * c) * h, z0 + z * h];
-}
-
 function band(R, lo, hi, colors) {
   for (let i = 0; i < lo.length; i++) {
     const j = (i + 1) % lo.length;
@@ -431,7 +424,7 @@ export function nativity(R, item) {
     const height = f.base ?? nativityHeight(f.u, f.v, 0);
     if (f.role === "nino") {
       manger(R, f, height, item.infant);
-      if (item.infant) cribLight(R, item, f, height);
+      if (item.infant && !sink3d()) cribLight(R, item, f, height);
     }
     else if (animals[f.role]) animal(R, f, height);
     else human(R, f, height, item);

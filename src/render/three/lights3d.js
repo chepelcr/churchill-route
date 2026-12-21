@@ -133,9 +133,10 @@ export function createLampLights(scene, renderer) {
         field.update(view, ppm, []);
         return;
       }
-      const ranked = [], points = [], pools = [];
+      const ranked = [], points = [], pools = [], bulbs = [];
       const fx = focus ? focus.x / ppm : eye.x, fz = focus ? focus.y / ppm : eye.z;
       for (const lamp of lampsInView(view)) {
+        if (lamp.decor) { bulbs.push(lamp); continue; }
         if (lamp.beam) { if (lamp.player) ranked.push({ d: -1, beam: lamp }); continue; }
         const Lt = lampLight(lamp, strength);
         if (!Lt.intensity) continue;
@@ -161,7 +162,7 @@ export function createLampLights(scene, renderer) {
       }
       allocate(ranked, active, 48);
       placePoints(points);
-      field.update(view, ppm, pools);
+      field.update(view, ppm, pools, bulbs, strength);
       // LOS FAROS DEL JUGADOR VAN PRIMERO, en el foco que tira sombra: manejando, lo que alumbran es lo que uno mira, y
       // así una sombrilla o una persona frente al carro se alumbra de lado y tira su sombra hacia adelante (`d: -1`)
       near.forEach((light, i) => {

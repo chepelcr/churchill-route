@@ -34,7 +34,8 @@ try {
     const lamp = (a, b) => ({ x: a * ppm, y: b * ppm, type: "warm", r: 9 * ppm, heightM: 6 });
     const row = Array.from({ length: 400 }, (_, i) => lamp(i % 20 - 10, Math.floor(i / 20) - 10));
     const last = { ...lamp(x, z), r: LAMP_POOL_R, heightM: 4.5 };
-    registerLampSource(() => [...row, last]);
+    let bulbs = [];
+    registerLampSource(() => [...row, last, ...bulbs]);
     const gl = renderer.getContext(), pixel = new Uint8Array(4);
     function sample(eyeX, height, strength = 1) {
       const eye = { x: eyeX, z }, r = 160 * ppm;
@@ -63,10 +64,37 @@ try {
     const off = sample(x, 0, 0);
     last.intensity = 0;
     const disabled = sample(0, 0);
+    // El foco más alto no atraviesa las gradas. La misma luz alcanza la
+    // pared a su altura en cualquier vista, sin ocupar un SpotLight.
+    const star = { ...lamp(x, z), decor: true, baseM: 3, heightM: 9, r: 4 * ppm, rgb: [255, 0, 0], intensity: 0.54 };
+    bulbs = [star];
+    const volume = {
+      ground: sample(x, 0), hair: sample(x, 7), edge: sample(x, 9),
+      near: sample(x, 12), far: sample(0, 12), day: sample(x, 12, 0),
+    };
+    bulbs = [{ ...star, rgb: [0, 255, 255] }];
+    volume.teal = sample(x, 12);
+    volume.green = pixel[1];
+    const small = { ...star, heightM: 8, r: 2 * ppm, rgb: [0, 255, 0] };
+    bulbs = [star, small];
+    volume.overlap = sample(x, 12);
+    volume.overlapGreen = pixel[1];
+    bulbs = [star];
+    volume.restored = sample(x, 12);
+    volume.strayGreen = pixel[1];
+    bulbs = [];
+    volume.end = sample(x, 12);
+    volume.endGreen = pixel[1];
     const jump = Math.max(...walk.slice(1).map((v, i) => Math.abs(v - walk[i])));
-    return { profiles, far, face, above, minimum: Math.min(...walk), near: walk.at(-1), jump, off, disabled };
+    return { volume, profiles, far, face, above, minimum: Math.min(...walk), near: walk.at(-1), jump, off, disabled };
   });
   console.log(JSON.stringify(results));
+  const v = results.volume;
+  assert.equal(v.ground + v.hair + v.day + v.teal + v.end + v.endGreen, 0, "stray light from ornaments");
+  assert.ok(v.edge > 0 && v.edge < v.near && v.near < 128 && v.green > 50, "falloff, overexposure or wrong color");
+  assert.equal(v.near, v.far, "ornament depends on view");
+  assert.ok(v.overlapGreen > 0 && v.overlap === v.near, "overlapping lights interfere");
+  assert.ok(v.restored === v.near && !v.strayGreen, "local updates leave a color behind");
   for (const { remote, nearby } of results.profiles) {
     for (const values of [remote, nearby]) {
       assert.ok(values[0] > 85 && values[2] > 58 && values[4] > 24, "weak street lighting");

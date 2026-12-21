@@ -17,6 +17,12 @@ const ramps = [
 // El canto sigue el borde norte del sendero diagonal tras girar el conjunto.
 const entry = { left: -2.7, right: 2.7, back: lower.front, front: 16.26, skew: -0.17, lip: 0.12 };
 const shelter = { postU: 4.5, postV: [-10.6, -6.25], eaves: 7.4, ridge: 9.45 };
+const ridge = upper.height + shelter.ridge, lip = shelter.postV[1] + 0.68;
+export const nativityRoof = {
+  ridge, lip, eave: upper.height + shelter.eaves, canopy: 5.2,
+  star: [0, lip + 0.18, ridge],
+  curtain: j => [j * 0.34, shelter.postV[0] + 0.35, 5.1 + 0.49 * Math.cos(j * 1.77)],
+};
 const crib = { role: "nino", u: 0, v: -8, h: 1.65, radius: 1.02, angle: 0 };
 // EL ÁNGEL CUELGA PEGADO A LA PARED DE ATRÁS. Sus alas (`avatars.json → costumes.wings`) nacen en los omóplatos y
 // llegan 0,73 m detrás de la espalda y 1,72 m a cada lado; a esta profundidad la punta queda a 5 cm de las tablas
@@ -87,6 +93,11 @@ export const NATIVITY = {
   lower: withRails(lower, [stair, ...ramps, entry]),
   stair, ramps, entry, shelter, figures,
 };
+
+export function figureSpace(f, z0) {
+  const c = Math.cos(f.angle), s = Math.sin(f.angle), h = f.h;
+  return (u, v, z) => [f.u + (u * c - v * s) * h, f.v + (u * s + v * c) * h, z0 + z * h];
+}
 
 const inside = (box, u, v) => u >= box.left && u <= box.right && v >= box.back && v <= box.front;
 const between = (a, b, t) => a + (b - a) * t;

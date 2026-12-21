@@ -116,3 +116,49 @@ export function lightBand(t, start, position) {
   const age = t - start - travel * position;
   return Math.min(1, Math.max(0, age * 6), Math.max(0, (duration - t) * 2.2));
 }
+
+// Coordenadas locales en metros. El dibujo y la iluminación deben recorrer
+// el mismo cable en el mismo orden, incluso en los túneles girados.
+export function treeProfile(item) {
+  const h = item.heightM, r = item.widthM / 2;
+  const base = h * 0.075, tip = h * 0.86, topperRadius = h * 0.072;
+  const radius = z => r * Math.max(0.075, 1 - (z - base) / (tip - base));
+  const bulb = (t, i) => {
+    const z = base + (tip - base) * Math.pow(t, 1.42), a = t * Math.PI * 30.5 + (i % 2) * Math.PI;
+    return [(radius(z) + 0.07) * Math.cos(a), (radius(z) + 0.07) * Math.sin(a), z];
+  };
+  return { h, r, base, tip, radius, bulb, topperRadius, topperZ: h - topperRadius };
+}
+
+export function tunnelProfile(item) {
+  const half = item.widthM / 2, h = item.heightM, depth = Math.min(7.6, item.widthM * 0.82);
+  const rise = Math.min(half, h * 0.43), shoulder = h - rise;
+  const point = (t, y) => {
+    if (t < 0.19) return [-half, y, 0.16 + (shoulder - 0.16) * t / 0.19];
+    if (t > 0.81) return [half, y, 0.16 + (shoulder - 0.16) * (1 - t) / 0.19];
+    const a = Math.PI * (t - 0.19) / 0.62;
+    return [-half * Math.cos(a), y, shoulder + rise * Math.sin(a)];
+  };
+  const bulb = (t, i) => {
+    const strip = Math.floor(t * 9.99), y = depth * (t * 9.99 % 1 - 0.5);
+    const [x, , z] = point((strip + 0.5) / 10 + 0.032 * Math.cos(y * 2 + i * 0.28), y);
+    return [x, y, z + 0.12];
+  };
+  const path = (side, t) => [side * half * 0.69, (item.reverse ? -1 : 1) * (t - 0.5) * (depth + 5)];
+  return { half, h, depth, point, bulb, path };
+}
+
+export const tankBands = [11.78, 14.2, 16.22];
+export function tankProfile(item) {
+  const r = item.widthM / 2, crown = item.heightM * 0.863, radius = r + 0.52;
+  const band = (height, t) => {
+    const a = t * 2 * Math.PI;
+    return [(r + 0.32) * Math.cos(a), (r + 0.32) * Math.sin(a), height - 0.36 * Math.sin(a * 6) ** 2];
+  };
+  const pillar = (side, end, i) => [side * 4.59, end * 4.59, 0.45 + i * 0.317];
+  return { radius, crown, band, pillar };
+}
+
+export function strandBulb(item, delta, t) {
+  return [item.dx * t, 5 * t, item.heightM - 0.1 + delta * t - 0.84 * Math.sin(Math.PI * t)];
+}

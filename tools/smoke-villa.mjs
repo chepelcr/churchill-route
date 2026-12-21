@@ -302,6 +302,28 @@ try {
     const lamps = () => window.seasons.seasonFixtures(place).filter(p=>p.kind==="villa-lamp");
     const { islandCorners } = await import("/src/domain/parkLamps.js");
     check(lamps().length === islandCorners.length, "lamp count");
+    const { seasonLights } = await import("/src/render/seasonLights.js");
+    const { nativityRoof } = await import("/src/domain/nativity.js");
+    const sources = (items, time) => seasonLights(items, !!villa(),
+      time == null ? null : { time, color: "#16cabc" }, W.groundZAt);
+    const teal = l => l.rgb.join() === "22,202,188";
+    check(sources(lamps()).every(l => l.rgb.join() === "255,255,255" && l.intensity < 0.3), "dim white corners");
+    const ornament = kind => villa().fixtures.find(it => it.kind === kind);
+    const cribLights = sources([scene]);
+    const [u, v, height] = nativityRoof.star, at = offset(scene, u, v);
+    check(cribLights.some(l => l.heightM === height && Math.hypot(l.x - at.x, l.y - at.y) < 0.001), "roof star offset");
+    check(cribLights.every(l => l.decor && l.r <= 5 * W.PX_PER_M && Number.isFinite(l.heightM)), "overhead manger spot");
+    check(cribLights.some(l => l.heightM < 2) && cribLights.some(l => l.heightM > 5 && l.heightM < 7), "rails or curtain dark");
+    const tunnel = ornament("light-tunnel"), tank = ornament("tank-wreath"), tree = ornament("christmas-tree");
+    const unlitTunnel = sources([tunnel]);
+    const partial = sources([tunnel], tunnel.waveStart + 0.33);
+    check(partial.some(teal) && !partial.every(teal) && partial.length > unlitTunnel.length, "tunnel lights out of phase");
+    check(sources([tunnel], tunnel.waveStart + 1.2).every(teal), "wave did not reach end of tunnel");
+    check(sources([tunnel], duration).every((l, i) => l === unlitTunnel[i]), "wave did not clear");
+    const tankLights = sources([tank], 3);
+    check(tankLights.every(teal) && tankLights.some(l => l.heightM > 17) && tankLights.some(l => l.heightM < 2), "tank lights");
+    const tip = time => sources([tree], time).find(l => l.heightM > tree.heightM * 0.9);
+    check(!teal(tip(16)) && teal(tip(18)) && !teal(tip(duration)), "tree star out of phase");
     check(villa().fixtures.filter(p => p.kind === "villa-strand").length === 14, "strand count");
     for (let j = 0; j < 8; j++) {
       const a = Math.PI * j / 4;
@@ -420,6 +442,7 @@ try {
     walk.stride = walk.gait = 0;
     villa().end = 0;
     check(lamps().length===islandCorners.length, "permanent lamps");
+    check(sources(lamps()).every(l => l.intensity === 1 && !l.rgb), "park lighting after the season");
     check(!parkFooting(walk.actor.x,walk.actor.y), "path should have expired");
     updateParkWalk(0.016);
     check(!walk.visit && parkFooting(walk.actor.x,walk.actor.y), "guest trapped after season");

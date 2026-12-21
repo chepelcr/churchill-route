@@ -6,12 +6,13 @@ import {
   OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3, WebGLRenderTarget,
 } from "three";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import { createBulbField } from "./bulbField.js";
 
 const L = MATERIALS.light3d;
 
 export function createLampField(renderer) {
   const scene = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
-  const clearColor = new Color();
+  const clearColor = new Color(), bulbs = createBulbField();
   const target = new WebGLRenderTarget(L.mapSize, L.mapSize, { depthBuffer: false });
   const area = { value: new Vector3() }, map = { value: target.texture };
   const ink = new ShaderMaterial({
@@ -58,7 +59,8 @@ export function createLampField(renderer) {
   let batch;
   const matrix = new Matrix4(), color = new Color();
 
-  function update(view, ppm, lights) {
+  function update(view, ppm, lights, decor = [], strength = 0) {
+    bulbs.update(decor, ppm, strength);
     if (!lights.length) { area.value.z = 0; return; }
     if (!batch || lights.length > batch.instanceMatrix.count) {
       if (batch) { scene.remove(batch); batch.geometry.dispose(); batch.dispose(); }
@@ -113,6 +115,7 @@ export function createLampField(renderer) {
     material.customProgramCacheKey = () => key + "|lampField";
     material.onBeforeCompile = function (shader, renderer) {
       original.call(this, shader, renderer);
+      Object.assign(shader.uniforms, bulbs.uniforms);
       shader.uniforms.lampArea = area;
       shader.uniforms.lampMap = map;
       shader.vertexShader = "varying vec3 vLampWorld;\n" + shader.vertexShader.replace(
@@ -120,6 +123,9 @@ export function createLampField(renderer) {
       shader.fragmentShader = `varying vec3 vLampWorld;
         uniform sampler2D lampMap;
         uniform vec3 lampArea;
+        uniform highp sampler3D bulbMap;
+        uniform vec3 bulbOrigin, bulbScale;
+        uniform float bulbStrength;
         ` + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
         vec2 lampOffset = (vLampWorld.xz - lampArea.xy) * lampArea.z;
         if (lampArea.z > 0.0 && all(lessThan(abs(lampOffset), vec2(0.5)))) {
@@ -131,6 +137,12 @@ export function createLampField(renderer) {
           float up = dot(normal, viewMatrix[1].xyz);
           float diffuseK = 0.5 + 0.5 * max(up, -0.8);
           reflectedLight.indirectDiffuse += diffuseColor.rgb * light.rgb * amount * diffuseK;
+        }
+        if (bulbStrength > 0.0) {
+          vec3 uvw = (vLampWorld - bulbOrigin) * bulbScale;
+          if (all(greaterThanEqual(uvw, vec3(0.0))) && all(lessThanEqual(uvw, vec3(1.0)))) {
+            reflectedLight.indirectDiffuse += diffuseColor.rgb * texture(bulbMap, uvw).rgb * bulbStrength;
+          }
         }`);
     };
     return material;

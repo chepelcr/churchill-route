@@ -89,3 +89,9 @@ export function hexRgb(hex) {
   const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
   return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
 }
+
+// Distancia al cuadrado dividida por el radio al cuadrado. La contribución
+// de un foquito es finita incluso al pasar justo a su altura.
+export function bulbFalloff(d2) {
+  return d2 >= 1 ? 0 : (1 - d2) ** 2 / (1 + 2.4 * d2);
+}

@@ -1,11 +1,11 @@
 // Una receta del catálogo alimenta el mismo aparejo en Canvas y Three.js.
-import { lightBand, wreathPoint } from "../../domain/villaLights.js";
+import { lightBand, strandBulb, tankBands, tankProfile, treeProfile, tunnelProfile, wreathPoint } from "../../domain/villaLights.js";
 import { lighting } from "../../game/villa.js";
 import { gardenScene, bell } from "./villaGardens.js";
 import { mailbox, pavilion, ride, workshop, gifts } from "./villa.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import LIGHTS from "../../assets/lights.json" with { type: "json" };
-import { hexRgb } from "../lightModel.js";
+import { seasonLights } from "../seasonLights.js";
 import { seasonFixtures, villa } from "../../content/seasons.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { reliefAt } from "../centroRelief.js";
@@ -51,10 +51,7 @@ function starOutline(radius, at, points = 5) {
 }
 
 function christmasTree(R, item) {
-  const h = item.heightM, r = item.widthM / 2;
-  // el follaje termina en `tip`; encima va la pirámide dorada y sobre su punta la estrella, cuyo tope es el alto
-  const base = h * 0.075, tip = h * 0.86;
-  const radius = (z) => r * Math.max(0.075, 1 - (z - base) / (tip - base));
+  const { h, r, base, tip, radius, bulb, topperRadius, topperZ } = treeProfile(item);
   R.at(0, () => {
     R.poly(rings(20, (t) => polar(r * 0.69, t * TAU, 0.14)), M.treeSkirt, item.trim, 0.14);
     R.box(0, 0, 0.1, base + 0.1, 0.84, 0.84, M.trunk);
@@ -80,15 +77,11 @@ function christmasTree(R, item) {
   }
   // LA PUNTA DEL ÁRBOL, como un adorno de verdad: el follaje cierra en una punta (antes quedaba cortado en un disco)
   // y esa punta entra en el casquillo de la estrella, que es parte de la misma pieza (`topper`).
-  const topperRadius = h * 0.072, topperZ = h - topperRadius;
   const rim = lower;
   R.at(tip, () => band(R, rim, rings(24, () => [0, 0, tip + 0.4]), item.foliage));
   R.at(h, () => {
     // Las espirales intercaladas dejan focos desde la copa hasta el pie.
-    bulbs(R, item, (t, i) => {
-      const z = base + (tip - base) * Math.pow(t, 1.42);
-      return polar(radius(z) + 0.07, t * TAU * 15.25 + (i % 2) * Math.PI, z);
-    }, 0.13);
+    bulbs(R, item, bulb, 0.13);
     for (let ring = 0; ring < 4; ring++) {
       const z = base + (tip - base) * (0.18 + ring * 0.175), n = ring < 2 ? 5 : 3;
       for (let j = 0; j < n; j++) {
@@ -197,12 +190,14 @@ function socket(R, notch, foliageTop, core, lit, shade) {
 function arch(R, item) {
   const half = item.widthM / 2, h = item.heightM, rise = Math.min(h * 0.44, half), base = h - rise;
   const point = (t) => [-Math.cos(t * Math.PI) * half, 0, base + Math.sin(t * Math.PI) * rise];
+  const show = lighting();
   R.at(2, () => {
     for (const side of [-1, 1]) {
+      const lit = show && lightBand(show.time, item.waveStart, side < 0 ? 0 : 1);
       R.box(side * half, 0, 0, 0.3, 0.61, 0.64, item.trim);
       R.line([[side * half, 0, 0.25], [side * half, 0, base]], 0.39, item.foliage[0]);
       for (let i = 1; i <= 4; i++) {
-        R.glow([side * half, 0, base * i / 5], 0.14, colorAt(item.lights, i));
+        R.glow([side * half, 0, base * i / 5], 0.14, lit ? show.color : colorAt(item.lights, i));
       }
     }
   });
@@ -241,19 +236,12 @@ function forwardBow(R, x, y, z, size) {
 }
 
 function tunnel(R, item) {
-  const half = item.widthM / 2, h = item.heightM, depth = Math.min(7.6, item.widthM * 0.82);
-  const rise = Math.min(half, h * 0.43), shoulder = h - rise, hoops = 5;
+  const { half, h, depth, point, bulb, path } = tunnelProfile(item), hoops = 5;
   const ground = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
   const origin = ground(item.x, item.y);
   const foot = (u, v) => {
     const [x, y] = R.P(u, v, 0);
     return [u, v, ground(x, y) - origin - 0.04];
-  };
-  const point = (t, y) => {
-    if (t < 0.19) return [-half, y, 0.16 + (shoulder - 0.16) * t / 0.19];
-    if (t > 0.81) return [half, y, 0.16 + (shoulder - 0.16) * (1 - t) / 0.19];
-    const a = Math.PI * (t - 0.19) / 0.62;
-    return [-half * Math.cos(a), y, shoulder + rise * Math.sin(a)];
   };
   R.at(h, () => {
     // El pulso llega por los dos cantos del adoquín y sube por los arcos.
@@ -261,7 +249,7 @@ function tunnel(R, item) {
     if (show) for (let j = 0; j < 17; j++) {
       const power = lightBand(show.time + 0.24, item.waveStart, j/16);
       if (power) for (const side of [-1,1]) {
-        const [x,y,z] = foot(side * half * 0.69, (item.reverse ? -1 : 1) * (j/16 - 0.5) * (depth + 5));
+        const [x,y,z] = foot(...path(side, j / 16));
         R.glow([x,y,z+0.17],0.13 * power,show.color);
       }
     }
@@ -273,15 +261,14 @@ function tunnel(R, item) {
     for (const t of [0.08, 0.25, 0.43, 0.57, 0.75, 0.92]) {
       R.line(positions.map((y, i) => point(t + (i % 2 ? 0.032 : -0.032), y)), 0.05, M.metal);
     }
-    bulbs(R, item, (t, i) => {
-      const strip = Math.floor(t * 9.99), y = depth * (t * 9.99 % 1 - 0.5);
-      const [x, , z] = point((strip + 0.5) / 10 + 0.032 * Math.cos(y * 2 + i * 0.28), y);
-      return [x, y, z + 0.12];
-    }, 0.16);
+    bulbs(R, item, bulb, 0.16);
     for (const y of [positions[0], positions.at(-1)]) {
       const trim = rings(13, (_, i) => point(0.35 + i * 0.025, y));
       R.line(trim, 0.3, item.foliage[0]);
-      trim.forEach((p, i) => R.glow(p, 0.15, i % 3 ? item.lights[0] : M.bow));
+      trim.forEach((p, i) => {
+        const lit = show && lightBand(show.time, item.waveStart, 0.35 + i * 0.025);
+        R.glow(p, 0.15, lit ? show.color : i % 3 ? item.lights[0] : M.bow);
+      });
       // El lazo va por fuera de la guirnalda (0,15 m de radio y sus focos encima): a 0,14 m del eje quedaba
       // enterrado en el follaje. Se ata al frente, un poco bajo la cima, mirando hacia quien llega.
       const outward = Math.sign(y);
@@ -291,10 +278,8 @@ function tunnel(R, item) {
 }
 
 function tankWreath(R, item) {
-  const r = item.widthM / 2, h = item.heightM;
-  const crown = h * 0.863;
+  const { radius, crown, band: bandPoint, pillar } = tankProfile(item);
   R.at(crown, () => {
-    const radius = r + 0.52;
     const torus = rings(72, t => polar(radius, t * TAU, crown));
     R.line([...torus, torus[0]], 0.84, item.foliage[0]);
     torus.forEach(([x, y, z], i) => {
@@ -309,13 +294,13 @@ function tankWreath(R, item) {
     // independientes de la espiral que abraza la corona superior.
     const show = lighting();
     const color = (i,t) => show && lightBand(show.time,0,t) ? show.color : colorAt(item.lights,i);
-    for (const height of [11.78,14.2,16.22]) {
-      const band = rings(72,(t,i)=>polar(r+0.32,TAU*t,height-0.36*Math.sin(t*TAU*6)**2));
+    for (const height of tankBands) {
+      const band = rings(72, t => bandPoint(height, t));
       R.line([...band,band[0]],0.046,M.villa.pine);
       band.forEach((p,i)=>R.glow(p,0.107,color(i,i/72)));
     }
     for (const side of [-1,1]) for (const end of [-1,1]) {
-      const line = Array.from({length:36},(_,i)=>[side*4.59,end*4.59,0.45+i*0.317]);
+      const line = Array.from({length:36},(_, i) => pillar(side, end, i));
       R.line(line,0.038,M.villa.pine);
       line.forEach((p,i)=>R.glow(p,0.103,color(i,i/36)));
     }
@@ -323,17 +308,18 @@ function tankWreath(R, item) {
 }
 
 function villaLamp(R) {
+  const active = !!villa();
   const { pine, merlot, scarlet, ivory, gold } = M.villa;
   R.at(4.3, () => {
     R.box(0,0,-0.07,0.31,0.36,0.36,pine);
     R.box(0,0,0.3,3.65,0.145,0.145,pine);
     for (const z of [0.3, 3.41]) R.box(0,0,z,z+0.103,0.215,0.215,gold);
     R.box(0,0,3.54,3.63,0.58,0.58,merlot);
-    R.glow([0,0,3.91],0.39,ivory);
+    R.glow([0, 0, 3.91], active ? 0.32 : 0.39, active ? LIGHTS.light.season.corner.color : ivory);
     R.box(0,0,4.17,4.28,0.68,0.68,scarlet);
     R.box(0,0,4.28,4.37,0.4,0.4,merlot);
     R.glow([0,0,4.39],0.08,gold);
-    if (villa()) {
+    if (active) {
       const vine = Array.from({length:35},(_,i)=>[0.125*Math.cos(i*0.76),0.125*Math.sin(i*0.76),0.52+i*0.081]);
       R.line(vine,0.106,M.villa.garland);
       for(let j=1;j<vine.length;j+=4) R.glow(vine[j],0.071,j%8===1?gold:ivory);
@@ -354,10 +340,7 @@ function garland(R, item) {
     const [x,y] = R.ground(item.dx,5);
     const ground = (a,b) => W.groundZAt(a,b)+reliefAt(a,b);
     const delta = ground(x,y) - ground(item.x,item.y);
-    const arc = rings(13, (_, i) => {
-      const t = i / 12;
-      return [item.dx*t,5*t,item.heightM-0.1+delta*t-0.84*Math.sin(Math.PI*t)];
-    });
+    const arc = rings(13, (_, i) => strandBulb(item, delta, i / 12));
     R.line(arc,0.06,pine);
     arc.slice(1,-1).forEach((p,i) => {
       const power = show && lightBand(show.time, item.waveStart, (i+1)/32);
@@ -430,37 +413,11 @@ export function drawSeasonFixtures(fixtures) {
   }
 }
 
-// LOS ADORNOS ALUMBRAN CON SUS BOMBILLAS (`lights.json → light.season`): del color promedio de su paleta, y cuando pasa
-// la onda del espectáculo, del color de la onda y más fuerte, en la medida en que la onda los cubre
-const SEASON_LIGHT = LIGHTS.light.season;
-const paletteRgb = new Map();
-function meanRgb(colors) {
-  const key = (colors || []).join("|");
-  if (paletteRgb.has(key)) return paletteRgb.get(key);
-  const all = (colors || []).map(hexRgb).filter(Boolean);
-  const out = all.length ? [0, 1, 2].map((k) => all.reduce((a, c) => a + c[k], 0) / all.length) : null;
-  paletteRgb.set(key, out);
-  return out;
-}
+const terrain = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
 registerLampSource((view, pad) => {
-  const show = lighting(), wave = show && hexRgb(show.color);
-  return seasonFixtures(view, pad)
-    .filter((item) => item.kind !== "park-speaker")
-    .map((item) => {
-      // LOS FAROLES DEL PARQUE (`domain/parkLamps.js`, `villa-lamp`) no son un adorno: son el alumbrado del parque, una
-      // luminaria de su tipo con su fuerza, a su alto
-      if (SEASON_LIGHT.lampKinds.includes(item.kind)) {
-        return { x: item.x, y: item.y, type: SEASON_LIGHT.lampType, intensity: 1, heightM: item.heightM };
-      }
-      const base = meanRgb(item.lights) || undefined;
-      // cuánto de este adorno ya alcanzó la onda (la mitad de sus bombillas basta para leerla)
-      const lit = wave ? lightBand(show.time, item.waveStart, 0.5) : 0;
-      const rgb = base && wave ? base.map((v, k) => v + (wave[k] - v) * lit) : base;
-      const k = SEASON_LIGHT.intensity[item.kind] ?? SEASON_LIGHT.intensity.default;
-      return {
-        x: item.x, y: item.y, type: "warm", rgb,
-        r: SEASON_LIGHT.wideKinds.includes(item.kind) ? item.widthM * PX_PER_M * SEASON_LIGHT.rK : SEASON_LIGHT.rM * PX_PER_M,
-        intensity: k * (1 + (SEASON_LIGHT.waveBoost - 1) * lit),
-      };
-    });
+  const pack = villa(), items = seasonFixtures(view, pad);
+  for (const p of pack?.plantLights || []) {
+    if (p.x > view.x0 - pad && p.x < view.x1 + pad && p.y > view.y0 - pad && p.y < view.y1 + pad) items.push(p);
+  }
+  return seasonLights(items, !!pack, lighting(), terrain);
 });

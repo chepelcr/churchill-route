@@ -96,7 +96,8 @@
     },
     "view3d": {
       "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos lo que baja la cabeza (lo mayor de `lensDropM` y el alto de `headM`) y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). CADA LUZ TIENE SU DIRECCIÓN: un farol cae derecho desde su lente; una luz con `from` (la torre de un estadio) sale de ese punto —a su alto, o `towerHeightM`— inclinada hacia donde cae su pozo, con `towerCandela`; y los faros alumbran hacia adelante. Los faros del jugador son un foco más, el PRIMERO —el que tira sombra— cuando se maneja de noche (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
-      "candela": 160,
+      "candela": 215,
+      "maxGroundGain": 2.38,
       "towerHeightM": 18,
       "towerCandela": 520,
       "beamCandela": 90,
@@ -105,7 +106,7 @@
       "lensClearM": 0.25,
       "pointLights": 3,
       "pointCandela": 9,
-      "_candela": "three reparte la luz directa entre π (`BRDF_Lambert`): bajo un farol a 6,5 m el suelo recibe candela/42/π; con 160 eso es ~1,2 en el rojo del sodio, o sea el suelo vuelve a su color como en el mapa del lienzo. `pointLights`/`pointCandela`: las luces chicas que salen de un punto (`point`).",
+      "_candela": "La intensidad sobre el suelo cae con el cuadrado de la distancia. maxGroundGain limita el centro de las farolas bajas para conservar el color del adoquín. pointLights y pointCandela controlan las luces pequeñas.",
       "decay": 2,
       "reachK": 1.25,
       "coneDeg": 72,

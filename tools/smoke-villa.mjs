@@ -24,12 +24,12 @@ try {
     const { state, pedestrians } = await import("/src/game/state.js");
     const { loadProgress } = await import("/src/game/progress.js");
     const { parkWalkFloor, parkFooting, updateParkWalk, openPhoto, closePhoto, resetPhoto, framePhoto, orbitParkWalk, zoomParkWalk } = await import("/src/game/parkWalk.js");
-    const { occupied, changingSeats } = await import("/src/game/villaGuests.js");
+    const { occupied, changingSeats, passengerGate } = await import("/src/game/villaGuests.js");
     const { visit, updateVisit, ridePhase, advanceVisitors, lighting, ringBell, updateBell, leaveRide, wishes, boardwalkFloor, railBlocked, accessRails, nearby } = await import("/src/game/villa.js");
     const { exitWaypoints } = await import("/src/game/carouselExit.js");
     const { onPromenade } = await import("/src/game/strollers.js");
     const { SURFACE } = await import("/src/game/surfaces.js");
-    const { mounts, isSleigh, rideDuration, seatPose, berth, exitAngle, rideAngle, boarding } = await import("/src/domain/carousel.js");
+    const { mounts, boardingEdge, isSleigh, rideDuration, seatPose, berth, exitAngle, rideAngle, boarding } = await import("/src/domain/carousel.js");
     const item = villa().fixtures.find(it => it.kind === "carousel"), scene = villa().nativity;
     await W.ready(item.x, item.y, 1000, 1000);
     const check = (ok, msg) => { if (!ok) throw Error(msg); };
@@ -118,18 +118,68 @@ try {
     const visits = new Set(), activities = new Set(), gaps = new Map();
     step();
     const people = guests();
+    const initialQueue = people.filter(p => p.queueIndex != null);
+    const arch = villa().fixtures.find(p => p.id === "salida-oeste-central");
+    check(initialQueue.length >= 4 && +local(initialQueue[0], item)[1] < -8.62, "missing queue at ramp");
+    check(initialQueue.slice(2).every(p => {
+      const [across, along] = local(p, arch).map(Number);
+      return across > 0 && across < arch.widthM / 2 && Math.abs(along) < arch.widthM * 0.41;
+    }), "line must turn under one side of the tunnel");
+    // El costado libre admite al jugador en silla con la fila formada.
+    const savedWalk = state.parkWalk, savedPlayer = state.player;
+    state.player = { avatar: { wheelchair: { enabled: true } } };
+    state.parkWalk = { direct: true, actor: offset(item, -0.66, -12.1) };
+    for (let n = 0; n <= 80; n++) {
+      const p = offset(item, -0.66, -12 + n * 0.07);
+      check(parkFooting(p.x, p.y, true), "queue blocked wheelchair at " + n);
+      state.parkWalk.actor = p;
+    }
+    state.parkWalk = savedWalk;
+    state.player = savedPlayer;
+    const order = [...initialQueue];
+    let minGap = Infinity, waiting = 0, arrived = 0, openGates = 0;
     for (let f = 0; f < 4200; f++) {
       const before = ridePhase(item), seats = people.map(p => p.slot);
       step();
       const angle = ridePhase(item);
       if (before === angle) still++; else moving++;
+      // Un asiento reservado todavía puede pertenecer a alguien a pie.
+      const line = people.filter(p => p.queueIndex != null);
+      for (let i = 0; i < line.length; i++) {
+        const p = line[i];
+        for (const q of line.slice(i + 1)) minGap = Math.min(minGap, Math.hypot(p.x - q.x, p.y - q.y) / W.PX_PER_M);
+        check(Math.abs(ground(p) + p.baseM - parkWalkFloor(p.x, p.y)) < 0.001, "visitor above ramp");
+        if (p.slot != null) {
+          check(!p.rider && parkFooting(p.x, p.y), "passenger left ramp");
+          check(!line.some(q => q !== p && q.queueIndex === 0), "premature advance");
+        }
+      }
+      const visitor = passengerGate();
+      if (visitor && !visitor.rider?.seated && visitor.queueIndex == null) {
+        const [u, v] = local(visitor, item).map(Number);
+        if (Math.abs(v + boardingEdge(item.widthM / 2)) < 0.01 && Math.abs(u) < 0.01) {
+          check(Math.abs(ground(visitor) + visitor.baseM - parkWalkFloor(visitor.x, visitor.y)) < 0.001, "floating at top");
+          waiting++;
+        } else if (waiting) {
+          check(waiting >= 10, "did not wait for boarding");
+          if (isSleigh(visitor.slot)) {
+            check(visitor.gate === 1, "stepped toward a closed sleigh");
+            openGates++;
+          }
+          arrived++;
+          waiting = 0;
+        }
+      }
       const taken = new Set();
       for (const [i,p] of people.entries()) {
         check(Number.isFinite(p.x + p.y + p.ang + p.baseM), "invalid visitor");
         if (p.slot != null) {
           check(!taken.has(p.slot), "duplicate seat");
           taken.add(p.slot);
-          if (seats[i] == null) board++;
+          if (seats[i] == null) {
+            if (order.length) check(order.shift() === p, "overtaking in line");
+            board++;
+          }
         } else {
           if (seats[i] != null) exit++;
           if (p.activity) activities.add(p.activity);
@@ -139,7 +189,9 @@ try {
       }
       check(mounts.some((_, i) => isSleigh(i) && !occupied(i)), "no accessible seat");
     }
-    console.log(JSON.stringify({board,exit,still,moving,visits:[...visits],activities:[...activities],gaps:[...gaps]}));
+    check(openGates > 0 && !order.length, "missing sleigh or stalled queue");
+    check(minGap >= 1.49 && arrived >= board - 1, "spacing or boarding " + [minGap,arrived,board]);
+    console.log(JSON.stringify({board,exit,still,moving,minGap,arrived,openGates,visits:[...visits],activities:[...activities],gaps:[...gaps]}));
     check(board > 5 && exit > 5 && moving > still && still > 100, "automatic cycle");
     check(visits.size >= 2 && activities.size === 2, "villa tour");
     check(!gaps.size, "invalid path");
@@ -204,7 +256,7 @@ try {
     }
     check(braked && !walk.visit && parkFooting(walk.actor.x, walk.actor.y), "early exit");
     const { economy } = await import("/src/game/economy.js");
-    const { designs, duration, bellRadius } = await import("/src/domain/villaLights.js");
+    const { designs, lanternDesign, duration, bellRadius } = await import("/src/domain/villaLights.js");
     const fixture = kind => villa().fixtures.find(p => p.kind === kind);
     const bell = fixture("villa-bell"), mail = fixture("christmas-mail");
     check(villa().fixtures.filter(p => p.kind === "villa-garden").length === 6, "garden count");
@@ -214,7 +266,7 @@ try {
     const workshop = fixture("lantern-workshop");
     for (const f of [item, workshop, mail]) {
       const edges = accessRails(f);
-      check(edges.length === (f === item ? 8 : 2), "missing handrails");
+      check(edges.length === (f === item ? 8 : f === mail ? 4 : 2), "missing handrails");
       for (const {from,to} of edges) {
         const p = offset(f, (from[0]+to[0])/2, (from[1]+to[1])/2);
         check(railBlocked(p.x,p.y,0.2) && !parkFooting(p.x,p.y), "rail crossing");
@@ -273,10 +325,10 @@ try {
     }
     state.progress.coins = 500;
     check(economy.buyHoliday("lantern") && economy.buyHoliday("lantern"), "second lantern");
-    const draft = { ...designs[0], id: 1, name: "Paseo", power: 1.4, pulse: true, glow: "#ffdcaa" };
+    const draft = { ...lanternDesign(designs[0]), id: 1, name: "Paseo", power: 1.4, pulse: true, glow: "#ffdcaa" };
     check(economy.draftLantern(1,draft) && loadProgress().holiday.lanterns[0].draft.name === "Paseo", "draft");
-    check(!economy.saveLantern({ ...draft, power: 42 }) && !economy.saveLantern({ ...draft, trim: "bad" }), "bad kit");
-    check(economy.saveLantern(draft) && economy.saveLantern({ ...designs[2], id: 2 }, false), "save kit");
+    check(!economy.saveLantern({ ...draft, power: 42 }) && !economy.saveLantern({ ...draft, king: "bad" }), "bad kit");
+    check(economy.saveLantern(draft) && economy.saveLantern({ ...lanternDesign(designs[2]), id: 2 }, false), "save kit");
     const saved = loadProgress().holiday;
     check(saved.active === 1 && !saved.lanterns[0].draft && saved.lanterns[0].pulse && saved.lanterns[1].ready, "kit state");
     Object.assign(walk.actor, offset(workshop,0,1.74));

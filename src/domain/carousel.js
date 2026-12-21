@@ -23,6 +23,7 @@ export function mirrorLayout(radius) {
   const high = canopyBase - shieldM, spring = high - halfWidth;
   return { center, distance: center + 0.036, halfWidth, low: 1.01, spring, high };
 }
+export const boardingEdge = radius => radius + 0.45;
 export const exitLane = 1.5;
 export const exitAngle = radius => Math.acos(Math.min(1, exitLane / radius));
 

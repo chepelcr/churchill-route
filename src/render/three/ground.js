@@ -413,7 +413,7 @@ function chunkMesh(i, j, tex, hilly, lighting, drop = 0) {
  * El suelo de cerca: `update(x, y, t)` con el punto que mira la cámara (px de mundo), una vez por cuadro.
  * `wallMaterial`: el de las paredes del cordón (colores por vértice, como las estructuras).
  */
-export function createGroundDetail(wallMaterial) {
+export function createGroundDetail(wallMaterial, applyLamps) {
   const group = new Group();
   const lighting = { direction: { value: new Vector3() }, strength: { value: 0 } };
   group.name = "suelo de cerca";
@@ -469,6 +469,8 @@ export function createGroundDetail(wallMaterial) {
     for (let p = 0; p < mask.length; p++) mask[p] = rgba[p * 4 + 3];
     const texUp = texture(upper), texDown = texture(canvas);
     const up = chunkMesh(w.i, w.j, texUp, hilly, lighting), down = chunkMesh(w.i, w.j, texDown, hilly, lighting, KERB_M);
+    applyLamps(up.material);
+    applyLamps(down.material);
     const faces = kerbWalls(mask, w.i, w.j, hilly);
     const meshes = [up, down];
     let walls = null;

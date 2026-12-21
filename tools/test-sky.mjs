@@ -2,7 +2,7 @@
 //   node --test tools/test-sky.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hourAngle, moonAt, skyDayOfYear, sunAt } from "../src/game/astro.js";
+import { calendarMoonPhase, hourAngle, lunarExposure, moonAt, skyDayOfYear, sunAt } from "../src/game/astro.js";
 import { cloudVoxels, eachCloud } from "../src/render/cloudShapes.js";
 import { hash01 } from "../src/render/c2d/primitives.js";
 import EFFECTS from "../src/assets/effects.json" with { type: "json" };
@@ -67,4 +67,20 @@ test("cada nube de la vista de arriba cae sobre su sombra: la misma retícula qu
     assert.ok(blobs.has(`${c.x.toFixed(3)}:${c.y.toFixed(3)}`), `nube ${c.gx},${c.gy} sin sombra`);
   });
   assert.ok(clouds > 10);
+});
+
+test("el calendario inicial y la luz siguen la fase, el horizonte y la tormenta", () => {
+  const epoch = Date.parse("2000-01-06T18:14:00Z");
+  assert.equal(calendarMoonPhase(epoch), 0);
+  const januaryFull = calendarMoonPhase(Date.parse("2000-01-21T04:40:00Z"));
+  assert.ok(moonAt(0.74, januaryFull, 21).lit > 0.995);
+  const n = day("2026-12-21");
+  const full = moonAt(0.74, 0.5, n);
+  assert.equal(lunarExposure(full, 1, 0), 1);
+  assert.equal(lunarExposure(full, 0, 0), 0);
+  assert.equal(lunarExposure(moonAt(0.25, 0.5, n), 1, 0), 0);
+  assert.equal(lunarExposure(moonAt(0.25, 0, n), 1, 0), 0);
+  assert.ok(lunarExposure(full, 1, 1) < 0.1);
+  assert.equal(lunarExposure({ lit: 0.5, z: 1 }, 1, 0), 0.5);
+  assert.ok(lunarExposure({ lit: 1, z: 0.01 }, 1, 0) < 0.05);
 });

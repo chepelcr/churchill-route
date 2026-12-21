@@ -41,8 +41,8 @@ function buildGeometry(carved) {
 }
 
 
-export function createAvatarLayer(parent) {
-  const material = new MeshLambertMaterial({ vertexColors: true });
+export function createAvatarLayer(parent, applyLamps = m => m) {
+  const material = applyLamps(new MeshLambertMaterial({ vertexColors: true }));
   const litTrim = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const group = new Group();
   group.name = "avatares";
@@ -52,7 +52,7 @@ export function createAvatarLayer(parent) {
   const pose = { rot: new Float32Array(BONES.length * 3), root: [0, 0, 0] };
   const stats = { people: 0, shapes: 0, built: 0 };
   const paints = new Map();   // las tintas lisas de las sillas y las cañas, una por color
-  const paint = (hex) => { let m = paints.get(hex); if (!m) { m = new MeshLambertMaterial({ color: new Color(hex) }); paints.set(hex, m); } return m; };
+  const paint = (hex) => { let m = paints.get(hex); if (!m) { m = applyLamps(new MeshLambertMaterial({ color: new Color(hex) })); paints.set(hex, m); } return m; };
   let frame = 0, now = 0;
 
   function shapeFor(carved) {

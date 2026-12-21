@@ -8,15 +8,17 @@ const RAD = Math.PI / 180, TAU = Math.PI * 2;
 const LAT = SKY.latitudeDeg * RAD, SIN_LAT = Math.sin(LAT), COS_LAT = Math.cos(LAT);
 const TILT = 23.44 * RAD;
 
-/** El día del año (1..365) de la fecha del cielo: la del aparato, o la que fije el registro o `?skyDate=`. */
+// La fecha elegida para el cielo también fija la fase inicial de Recorrer.
+function skyDate() {
+  let fixed = SKY.date !== "auto" ? SKY.date : null;
+  try { fixed = new URLSearchParams(globalThis.location?.search || "").get("skyDate") || fixed; } catch { /* sin URL */ }
+  const date = fixed ? new Date(`${fixed}T12:00:00`) : new Date();
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
+/** El día del año (1..366) del aparato o de la fecha fija del cielo. */
 export function skyDayOfYear(now = null) {
-  let date = now;
-  if (!date) {
-    let fixed = SKY.date !== "auto" ? SKY.date : null;
-    try { fixed = new URLSearchParams(globalThis.location?.search || "").get("skyDate") || fixed; } catch { /* sin URL */ }
-    date = fixed ? new Date(`${fixed}T12:00:00`) : new Date();
-    if (Number.isNaN(date.getTime())) date = new Date();
-  }
+  const date = now ?? skyDate();
   const start = new Date(date.getFullYear(), 0, 0);
   return Math.max(1, Math.min(366, Math.floor((date - start) / 86400000)));
 }
@@ -78,4 +80,19 @@ export function moonAt(u, phase, day = null) {
   const h = hourAngle(u) + S.equationOfTime - phase * TAU;
   const declination = Math.asin(Math.sin(TILT) * Math.sin(S.longitude + phase * TAU));
   return { ...onSky(h, declination), phase, lit: (1 - Math.cos(phase * TAU)) / 2 };
+}
+
+// Aproximación para el inicio de Recorrer. Luna nueva de referencia y mes medio
+// https://eclipse.gsfc.nasa.gov/phase/phases1901.html (Fred Espenak, NASA/GSFC)
+// https://eclipse.gsfc.nasa.gov/SEsaros/SEsaros.html
+export function calendarMoonPhase(now = skyDate().getTime()) {
+  const months = (now - Date.UTC(2000, 0, 6, 18, 14)) / (29.530589 * 86400000);
+  return months - Math.floor(months);
+}
+
+// La luz sube de forma continua desde el horizonte. La fase es la misma
+// fracción iluminada que dibuja el cielo. El techo de tormenta la atenúa.
+export function lunarExposure(moon, night, storm) {
+  const height = Math.max(0, Math.min(1, moon.z / 0.65));
+  return night * moon.lit * height * (2 - height) * (1 - 0.95 * storm);
 }

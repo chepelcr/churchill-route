@@ -129,7 +129,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const lensMesh = new Mesh(new BufferGeometry(), materials.lenses);
   lensMesh.frustumCulled = false;
   group.add(lensMesh);
-  const avatars = createAvatarLayer(group);
+  const avatars = createAvatarLayer(group, materials.applyLamps);
   const playerMesh = new Mesh(new BufferGeometry(), materials.structures);
   const playerPeople = new Set(); // los avatares entregados con la marca del jugador: su chofer
   playerMesh.frustumCulled = false;

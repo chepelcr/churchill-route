@@ -9,11 +9,11 @@ import { tuning } from "../../game/tuning.js";
 import { autoRenderZoneAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
-import { nightLevel, stormLevel, skyBlend, moonlight, stormForce, lightning, lightLevel } from "../../game/daynight.js";
+import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel } from "../../game/daynight.js";
 import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
 import { createSky } from "./sky3d.js";
-import { skyLight } from "../../game/sky.js";
+import { moonGlow, skyLight } from "../../game/sky.js";
 import { ambientLight } from "../lightModel.js";
 import { createLampLights } from "./lights3d.js";
 import { surfacePoint } from "./geometry.js";
@@ -48,6 +48,7 @@ const flashWhite = new Color(PALETTE.flash);   // el cielo de un relámpago
 const skyBounce = new Color(PALETTE.skyBounce), landBounce = new Color(PALETTE.landBounce), sunWhite = new Color(PALETTE.sun);
 // la luz del cielo del modelo, por canal (`lightModel.js → ambientLight`), reusada cada cuadro
 const skyLightK = new Color();
+const moonWhite = new Color(0xf2f6ff), moonSky = new Color(0xbac9e4), moonBounce = new Color(0x8694b1);
 const day = new Color(PALETTE.day);
 // LA LUZ DE CADA HORA (`materials.json → captureLighting.phases`), mezclada con el continuo del cielo y la tormenta
 const PHASE_LIGHT = Object.fromEntries(Object.entries(PALETTE.phases).map(([k, v]) => [k, {
@@ -68,8 +69,7 @@ function lightNow() {
   const stormHemi = mix(s.hemi, PHASE_LIGHT.night.hemi * 0.8, n), stormSun = mix(s.sunI, PHASE_LIGHT.night.sunI * 0.5, n);
   lit.hemi = mix(mix(a.hemi, b.hemi, k), stormHemi, w * 0.85);
   lit.sunI = mix(mix(a.sunI, b.sunI, k), stormSun, w);
-  // la luna llena alumbra más la noche (`daynight.js → moonlight`)
-  lit.hemi *= 1 + n * (0.5 * moonlight() - 0.15);
+  lit.hemi *= 1 - 0.15 * n;
   return lit;
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -128,8 +128,9 @@ export function setupPerspective(canvas) {
   // EL CIELO (`sky3d.js`): la bóveda, las estrellas, el sol, la luna y las nubes, en su propia escena, pintada
   // antes que el mundo cuando la cámara puede verlo (`haze` > 0: a pie, detrás del vehículo, el dron)
   const sky3d = createSky(renderer), flatSky = scene.background;
-  const lamps3d = createLampLights(scene);
+  const lamps3d = createLampLights(scene, renderer);
   const materials = {
+    applyLamps: lamps3d.apply,
     ground: new MeshLambertMaterial({ color: PALETTE.white, alphaTest: 0.52, side: DoubleSide }),
     structures: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
     lenses: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
@@ -141,7 +142,9 @@ export function setupPerspective(canvas) {
     fx: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.45, depthWrite: false }),
   };
   // el suelo de cerca, pintado por el compositor del lienzo en trozos de 80 m, con la calzada un cordón más abajo
-  const groundDetail = createGroundDetail(materials.structures);
+  lamps3d.apply(materials.structures);
+  lamps3d.apply(materials.veiled);
+  const groundDetail = createGroundDetail(materials.structures, lamps3d.apply);
   scene.add(groundDetail.group);
   // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira; lo que anda
   // por la calzada baja con ella
@@ -225,8 +228,27 @@ export function setupPerspective(canvas) {
       sun.color.copy(L.sun);
       sun.intensity = L.sunI;
     }
+    // Se reutiliza la direccional del sol. La claridad difusa alcanza las
+    // caras que quedan de espaldas a la luna sin volver emisiva la ropa.
+    const night = nightLevel(), moon = moonGlow();
+    if (night > 0) {
+      const day = sun.intensity * (1 - night), silver = 0.53 * moon;
+      sun.intensity = day + silver;
+      sun.color.lerp(moonWhite, silver / (sun.intensity || 1));
+      sky.color.lerp(moonSky, moon * (1 - mapWeight));
+      sky.groundColor.lerp(moonBounce, moon * (1 - mapWeight));
+      sky.intensity += moon * 0.28 * (1 - mapWeight);
+    }
     if (state.inMunicipalTunnel) sun.intensity = 0.32;
     return L;
+  }
+
+  function positionSun(x, y, z, ray, skyWeight) {
+    const real = skyLight();
+    const lx = mix(-ray.x, real.x, skyWeight), ly = mix(-ray.y, real.y, skyWeight), lz = mix(ray.z, real.z, skyWeight);
+    const k = 400 / (Math.hypot(lx, ly, lz) || 1);
+    sun.target.position.set(x, y, z);
+    sun.position.set(x + lx * k, y + lz * k, z + ly * k);
   }
 
   function draw(frame, amount, dt, shot, tSeconds = 0, screenAtmosphere = 0, fromMixed = false) {
@@ -297,16 +319,9 @@ export function setupPerspective(canvas) {
       groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M, dark: darkness });
     // el sol, donde lo pone el juego: su rayo (x, y, z) es hacia donde cae la sombra; la luz viene del otro lado
     const ray = sunDirection3(), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
-    sun.target.position.set(FX, fz, FZ);
-    // DESDE ARRIBA la luz es la del lienzo (su rayo de arte: las sombras caen donde las pinta el 2D). CON LA CÁMARA
-    // LIBRE se ve el cielo, y la luz viene de donde ESTÁ el sol —o la luna— (`game/sky.js → skyLight`): si no, uno
-    // camina con su sombra apuntando al sol
-    {
-      const real = skyLight();
-      let lx = mix(-ray.x, real.x, haze), ly = mix(-ray.y, real.y, haze), lz = mix(ray.z, real.z, haze);
-      const ll = Math.hypot(lx, ly, lz) || 1; lx /= ll; ly /= ll; lz /= ll;
-      sun.position.set(FX + lx * 400, fz + lz * 400, FZ + ly * 400);
-    }
+    // De día el mapa conserva el rayo de arte. Con la cámara libre y de
+    // noche la luz sigue al astro que se ve en el cielo.
+    positionSun(FX, fz, FZ, ray, Math.max(haze, darkness));
     // LA SOMBRA ENCAJADA AL TEXEL: con el punto que mira la cámara moviéndose de a centímetros, el mapa de sombras se
     // corría por fracciones de texel y los bordes de cada sombra temblaban al caminar. Se corre el sol (y su blanco)
     // a la retícula de texeles del propio mapa, en el plano que ve la luz
@@ -328,11 +343,10 @@ export function setupPerspective(canvas) {
     collectAround(collector, tSeconds, frame, focusX, focusY, reachM * W.PX_PER_M);
     // La recolección ya registró los faros y las demás luces móviles de esta pose.
     {
-      const lampReach = Math.min(state.parkWalk ? 110 : 260, Math.max(60, above * 1.4)) * W.PX_PER_M;
+      const lampReach = reachM * W.PX_PER_M;
       lamps3d.update({ view: { x0: focusX - lampReach, y0: focusY - lampReach, x1: focusX + lampReach, y1: focusY + lampReach },
         // un pozo se nota en la oscuridad: con el cielo claro (una tormenta a mediodía) las lámparas prenden y casi no se ven
         strength: lightLevel() * mix(clamp(1.15 - L.hemi / 2.3, 0, 1), 1, mapWeight), eye: camera.position,
-        poolOpacity: 1 - floorWeight,
         groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M });
     }
     if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats };
@@ -419,8 +433,7 @@ export function setupPerspective(canvas) {
     setLighting(1);
     // el sol del lienzo: las sombras de lo 3D caen hacia donde caen las del 2D
     const ray = sunDirection3(), FX = fx / W.PX_PER_M, FZ = fy / W.PX_PER_M;
-    sun.target.position.set(FX, gz, FZ);
-    sun.position.set(FX - ray.x * 400, gz + ray.z * 400, FZ - ray.y * 400);
+    positionSun(FX, gz, FZ, ray, darkness);
     sun.target.updateMatrixWorld();
     fog.near = FOG_CLEAR_M; fog.far = FOG_CLEAR_M + 1;
     // sin lluvia (la pone el lienzo encima), pero el tornado sí: el embudo 3D, visto desde arriba

@@ -30,7 +30,9 @@ function addPool(faces, water, pool) {
 // pasada de recolección (`collect.js`) desde los mismos pintores del lienzo.
 export function buildTile(tile, materials) {
   const group = new Group();
-  group.add(buildTerrain(tile, materials.ground, surveyedPools));
+  const terrain = buildTerrain(tile, materials.ground, surveyedPools);
+  materials.applyLamps(terrain.material);
+  group.add(terrain);
   const figures = new Faces(), wet = new Faces();
   if (tunnelPoints.length && inTile(tile, ...tunnelPoints[0])) addTunnel(figures);
   for (const p of surveyedPools) if (inTile(tile, p.pts[0], p.pts[1])) addPool(figures, wet, p);

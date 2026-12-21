@@ -1,33 +1,22 @@
-// src/render/three/lights3d.js — EL ALUMBRADO EN 3D, de la MISMA fuente que el del lienzo.
-//
-// El lienzo hace la noche como una capa que las lámparas perforan (`c2d/nightlights.js`): pide las lámparas que
-// alcanzan la vista a `lampsInView` —el alumbrado de los tiles más las fuentes registradas: torres de estadio,
-// feria, muelles, temporada— y les lee el tipo a `lights.json`. Aquí se pide lo mismo y se ilumina en 3D: cada
-// lámpara deja su POZO DE LUZ en el suelo (un disco suave, del color y del radio de su tipo) y las más
-// cercanas al ojo son luces de verdad, para que alumbren también paredes, gente y vehículos. Cuánto alumbran lo
-// dice `lightLevel()` (`daynight.js`), el mismo número que enciende las lámparas en 2D. Una lámpara nueva, de un
-// tipo nuevo o de una fuente nueva, aparece en las dos vistas a la vez: no hay una lista de luces del 3D.
+// Las mismas fuentes que en el lienzo. La luz difusa cubre toda la vista y
+// se combina gradualmente con los focos y las sombras de las luces cercanas.
 import {
-  AddEquation, CanvasTexture, CircleGeometry, Color, CustomBlending, OneMinusDstColorFactor, DynamicDrawUsage, InstancedMesh,
-  Mesh, MeshBasicMaterial, Object3D, OneFactor, PlaneGeometry, PointLight, ShadowMaterial, SpotLight,
+  CircleGeometry, MathUtils, Mesh, PointLight, ShadowMaterial, SpotLight,
 } from "three";
-import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { lampsInView } from "../c2d/nightlights.js";
-import { LAMP_POOL_R } from "../../domain/units.js";
 import { LIGHT, lampLight } from "../lightModel.js";
 import { tuning } from "../../game/tuning.js";
+import { createLampField } from "./lampField.js";
 
-const L3 = MATERIALS.light3d;
-
-/** El disco del pozo: una caída suave del centro al borde (`materials.json → light3d.falloff`), sin borde marcado. */
-function poolTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const g = c.getContext("2d"), grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-  for (const [at, a] of L3.falloff) grad.addColorStop(at, `rgba(255,255,255,${a})`);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
-  return new CanvasTexture(c);
+// Cuando dos luces intercambian el último foco, su parte directa ya vale
+// cero. La luz que falta la aporta el mapa, también en calidad baja.
+function allocate(lights, limit, range) {
+  lights.sort((a, b) => a.d - b.d);
+  const edge = Math.min(range, lights[limit]?.d ?? range);
+  for (let i = 0; i < Math.min(limit, lights.length); i++) {
+    const r = lights[i];
+    r.direct = edge > 0 ? 0.85 * (1 - MathUtils.smoothstep(r.d, edge * 0.45, edge)) : 0;
+  }
 }
 
 // LA SOMBRA DE UN FOCO SE APAGA HACIA EL BORDE, como su luz: un `ShadowMaterial` que además multiplica por la caída
@@ -61,7 +50,7 @@ function aimBeam(light, lamp, strength, groundAt, ppm) {
 
 // UNA LUZ CON ORIGEN (`lamp.from`: la cabeza de la torre de un estadio): el foco sale de ahí, a su alto, y apunta
 // INCLINADO al centro de su pozo en la cancha, abriendo lo justo para cubrirlo
-function aimFrom(light, r, strength, groundAt, ppm) {
+function aimFrom(light, r, groundAt, ppm) {
   const V3 = LIGHT.view3d, f = r.from, G0 = groundAt(f.x, f.y), sx = f.x / ppm, sz = f.y / ppm, sy = G0 + f.heightM;
   light.position.set(sx, sy, sz);
   light.target.position.set(r.X, r.G, r.Z);
@@ -70,27 +59,11 @@ function aimFrom(light, r, strength, groundAt, ppm) {
   const span = Math.hypot(r.X - sx, r.G - sy, r.Z - sz), poolM = r.Lt.rPx / ppm;
   light.distance = span + poolM * V3.reachK;
   light.angle = Math.min(V3.coneDeg * Math.PI / 180, Math.atan2(poolM, span));
-  light.intensity = V3.towerCandela * r.Lt.intensity;
+  light.intensity = V3.towerCandela * r.Lt.intensity * r.direct;
 }
 
-export function createLampLights(scene) {
-  const MAX = L3.maxPools;
-  const geo = new PlaneGeometry(1, 1);
-  geo.rotateX(-Math.PI / 2);
-  // Mezcla de trama (screen), igual que en el mapa. Cada luz aporta una fracción del margen
-  // que le queda a cada canal: destino + (1 - destino) × luz. Conserva el detalle de la piedra.
-  // OneMinusDstColorFactor usa RGB. Premultiplicar aplica la caída radial antes de mezclar.
-  const mat = new MeshBasicMaterial({
-    map: poolTexture(), transparent: true, premultipliedAlpha: true, depthWrite: false,
-    toneMapped: false, fog: false, blending: CustomBlending, blendEquation: AddEquation,
-    blendSrc: OneMinusDstColorFactor, blendDst: OneFactor,
-  });
-  const pools = new InstancedMesh(geo, mat, MAX);
-  pools.instanceMatrix.setUsage(DynamicDrawUsage);
-  pools.frustumCulled = false;
-  pools.count = 0;
-  pools.renderOrder = 2;
-  scene.add(pools);
+export function createLampLights(scene, renderer) {
+  const field = createLampField(renderer);
   // LOS FOCOS: uno por lámpara cercana, del mismo color, fuerza y alcance que su pozo en el lienzo
   // (`lightModel.js → lampLight`), mirando hacia abajo desde su cabeza. Son siempre los mismos `SpotLight`: cambiar
   // cuántas luces hay en la escena recompila todos los materiales, así que los que sobran se apagan (intensidad 0).
@@ -124,16 +97,16 @@ export function createLampLights(scene) {
     scene.add(light);
     return light;
   });
-  function placePoints(points, strength, groundAt, ppm, fx, fz) {
-    points.sort((a, b) => ((a.x / ppm - fx) ** 2 + (a.y / ppm - fz) ** 2) - ((b.x / ppm - fx) ** 2 + (b.y / ppm - fz) ** 2));
+  function placePoints(points) {
+    allocate(points, PL.length, 15);
     PL.forEach((light, i) => {
-      const lamp = points[i];
-      if (!lamp) { light.intensity = 0; return; }
-      const Lt = lampLight(lamp, strength);
-      light.position.set(lamp.x / ppm, groundAt(lamp.x, lamp.y) + Lt.heightM, lamp.y / ppm);
-      light.color.setRGB(Lt.rgb[0], Lt.rgb[1], Lt.rgb[2]).convertSRGBToLinear();
-      light.distance = Lt.rPx / ppm;
-      light.intensity = V3.pointCandela * Lt.intensity;
+      const r = points[i];
+      if (!r?.direct) { light.intensity = 0; return; }
+      const { Lt, X, G, Z, radius } = r;
+      light.position.set(X, G + Lt.heightM, Z);
+      light.color.setRGB(...Lt.rgb).convertSRGBToLinear();
+      light.distance = radius;
+      light.intensity = V3.pointCandela * Lt.intensity * r.direct;
     });
   }
   let shadowsFor = -1;
@@ -142,74 +115,53 @@ export function createLampLights(scene) {
     shadowsFor = k;
     near.forEach((l, i) => { l.castShadow = i < k; });
   };
-  const dummy = new Object3D(), color = new Color(), halo = new Color();
 
   return {
+    apply: field.apply,
     /**
      * Un cuadro. `view`: el rectángulo (px de mundo) que se ilumina; `strength`: `lightLevel()`; `eye`: el ojo
      * (metros de three); `groundAt(x, y)`: la altura del suelo en metros para un punto en px; `ppm`.
      */
-    update({ view, strength, eye, groundAt, ppm, mixed = false, focus = null, poolOpacity = 1 }) {
+    update({ view, strength, eye, groundAt, ppm, mixed = false, focus = null }) {
       const Q = tuning.quality(), active = Math.min(SPOTS, Q.lampLights ?? SPOTS);
       setShadows(Math.min(active, Q.lampShadows ?? 0));
-      const on = strength > 0.02;
-      // El piso del mapa ya trae la luz de sus faroles.
-      mat.opacity = poolOpacity;
-      pools.visible = on && !mixed && L3.groundPools;
-      if (!on) { for (const l of near) l.intensity = 0; for (const l of PL) l.intensity = 0; for (const d of discs) d.visible = false; pools.count = 0; return; }
-      const lamps = lampsInView(view);
-      const ranked = [], points = [];
-      // Contamos las lámparas que pueden coincidir cerca del centro de cada halo.
-      // Una celda de medio radio evita atenuarlo por las luces de la otra acera.
-      const cell = LAMP_POOL_R * L3.poolK / 2, crowd = new Map();
-      const key = (l) => `${Math.floor(l.x / cell)},${Math.floor(l.y / cell)}`;
-      for (const l of lamps) crowd.set(key(l), (crowd.get(key(l)) || 0) + 1);
-      const around = (l) => {
-        const cx = Math.floor(l.x / cell), cy = Math.floor(l.y / cell);
-        let c = 0;
-        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) c += crowd.get(`${cx + dx},${cy + dy}`) || 0;
-        return c;
-      };
-      // a qué lámparas les toca un foco: las más cercanas a lo que se mira (el centro del cuadro en el mundo mixto,
-      // el ojo con la cámara libre)
+      const on = strength > 0.001;
+      if (!on) {
+        for (const l of near) l.intensity = 0;
+        for (const l of PL) l.intensity = 0;
+        for (const d of discs) d.visible = false;
+        field.update(view, ppm, []);
+        return;
+      }
+      const ranked = [], points = [], pools = [];
       const fx = focus ? focus.x / ppm : eye.x, fz = focus ? focus.y / ppm : eye.z;
-      for (const lamp of lamps) {
-        // LOS FAROS: el del jugador es un foco, el primero de todos; los del tráfico alumbran sólo el suelo del lienzo
+      for (const lamp of lampsInView(view)) {
         if (lamp.beam) { if (lamp.player) ranked.push({ d: -1, beam: lamp }); continue; }
-        // UNA LUZ CHICA QUE SALE DE UN PUNTO (el farol en la mano, la luz del Niño, la tira de una rampa): una luz
-        // puntual a su alto, en todas las direcciones; ni foco hacia abajo ni pozo en el suelo
-        if (lamp.point) { points.push(lamp); continue; }
-        const Lt = lampLight(lamp, strength), X = lamp.x / ppm, Z = lamp.y / ppm, G = groundAt(lamp.x, lamp.y);
-        ranked.push({ d: (X - fx) ** 2 + (Z - fz) ** 2, X, G, Z, Lt, from: lamp.from, lamp });
-      }
-      ranked.sort((a, b) => a.d - b.d);
-      // LOS POZOS SON PARA LAS LÁMPARAS QUE SE QUEDAN SIN FOCO. Sólo hay `lampLights` focos (6 u 8): con la cámara
-      // libre o a pie, todo farol más allá de ellos se quedaba apagado sobre el suelo y la noche parecía encender las
-      // lámparas sólo al acercarse. Las cercanas las alumbra su foco (que también alumbra a la gente); las demás dejan
-      // su pozo en el piso, a `farLiftM` para quedar sobre la acera y el adoquín levantados, que tapaban el de antes
-      let n = 0;
-      if (!mixed && L3.groundPools) {
-        for (let i = active; i < ranked.length && n < MAX; i++) {
-          const r = ranked[i];
-          if (r.beam || !(r.Lt.intensity > 0)) continue;
-          const rgb = r.Lt.spec.halo || [255, 224, 125], rM = (r.Lt.rPx / ppm) * L3.poolK;
-          dummy.position.set(r.X, r.G + (L3.farLiftM ?? L3.liftM), r.Z);
-          dummy.scale.set(rM * 2, 1, rM * 2);
-          dummy.updateMatrix();
-          pools.setMatrixAt(n, dummy.matrix);
-          halo.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
-          // Los vecinos aportan solo parte de su luz por la caída radial. El factor expresa brillo
-          // en pantalla y se guarda en lineal porque Three lo convierte a sRGB al final del shader.
-          const overlap = 1 + (around(r.lamp) - 1) * 0.5;
-          color.copy(halo).multiplyScalar(L3.poolAlpha * strength / overlap).convertSRGBToLinear();
-          pools.setColorAt(n, color);
-          n++;
+        const Lt = lampLight(lamp, strength);
+        if (!Lt.intensity) continue;
+        const X = lamp.x / ppm, Z = lamp.y / ppm, G = groundAt(lamp.x, lamp.y);
+        const r = { d: Math.hypot(X - fx, Z - fz), X, G, Z, Lt, from: lamp.from, direct: 0 };
+        r.radius = Lt.rPx / ppm;
+        if (lamp.point) {
+          r.gain = 0.52;
+          points.push(r);
+        } else if (lamp.from) {
+          r.gain = V3.towerCandela / (Math.PI * lamp.from.heightM ** 2);
+          ranked.push(r);
+        } else {
+          // Aproximar en el mapa la caída del mismo foco sobre el pavimento.
+          const st = Lt.spec.stand25 || {};
+          r.lens = Math.max(0.5, Lt.heightM - Math.max(st.lensDropM ?? 0.4, st.headM?.[1] ?? 0) - V3.lensClearM);
+          r.cone = Math.min(V3.coneDeg * Math.PI / 180, Math.atan2(r.radius * V3.reachK, r.lens));
+          r.penumbra = V3.penumbra;
+          r.gain = Math.min(V3.maxGroundGain, V3.candela / (Math.PI * r.lens ** 2));
+          ranked.push(r);
         }
+        pools.push(r);
       }
-      pools.count = n;
-      pools.instanceMatrix.needsUpdate = true;
-      if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
-      placePoints(points, strength, groundAt, ppm, fx, fz);
+      allocate(ranked, active, 48);
+      placePoints(points);
+      field.update(view, ppm, pools);
       // LOS FAROS DEL JUGADOR VAN PRIMERO, en el foco que tira sombra: manejando, lo que alumbran es lo que uno mira, y
       // así una sombrilla o una persona frente al carro se alumbra de lado y tira su sombra hacia adelante (`d: -1`)
       near.forEach((light, i) => {
@@ -226,26 +178,23 @@ export function createLampLights(scene) {
           }
           return;
         }
-        if (!r || !(r.Lt.intensity > 0)) { light.intensity = 0; disc.visible = false; return; }
-        if (r.from) { aimFrom(light, r, strength, groundAt, ppm); disc.visible = false; return; }
-        const { Lt } = r, h = Lt.heightM, reachM = (Lt.rPx / ppm) * V3.reachK;
-        // EL FOCO SALE DE LA LENTE, bajo la cabeza del farol: a la altura de la cabeza, la carcasa del propio farol
-        // (que también es 3D) tapaba toda su luz y dejaba un cuadrado de sombra
-        const st = Lt.spec.stand25 || {}, lensM = Math.max(0.5, h - Math.max(st.lensDropM ?? 0.4, st.headM?.[1] ?? 0) - V3.lensClearM);
+        if (!r?.direct) { light.intensity = 0; disc.visible = false; return; }
+        if (r.from) { aimFrom(light, r, groundAt, ppm); disc.visible = false; return; }
+        const { Lt, lens: lensM } = r, reachM = (Lt.rPx / ppm) * V3.reachK;
         light.position.set(r.X, r.G + lensM, r.Z);
         light.target.position.set(r.X, r.G, r.Z);
         light.target.updateMatrixWorld();
         // el color ya viene por `lampGain`; la luz en three va en lineal
         light.color.setRGB(Lt.rgb[0], Lt.rgb[1], Lt.rgb[2]).convertSRGBToLinear();
         light.distance = Math.hypot(reachM, lensM);
-        light.angle = Math.min(V3.coneDeg * Math.PI / 180, Math.atan2(reachM, lensM));
-        light.intensity = V3.candela * Lt.intensity;
+        light.angle = r.cone;
+        light.intensity = Math.PI * lensM ** 2 * r.gain * Lt.intensity * r.direct;
         if (light.castShadow) light.shadow.camera.far = light.distance;
         disc.visible = mixed && light.castShadow;
         if (disc.visible) {
           disc.position.set(r.X, r.G + 0.04, r.Z);
           disc.scale.setScalar(reachM);
-          disc.material.opacity = V3.shadowOpacity * Math.min(1, Lt.intensity);
+          disc.material.opacity = V3.shadowOpacity * Math.min(1, Lt.intensity) * r.direct;
         }
       });
     },

@@ -10,11 +10,11 @@
 //   luz = cielo (`ambientLight`) + Σ lámparas (`lampLight`, con la caída de `lights.json → light.stops`)
 //
 // El lienzo la arma como mapa de luz (`c2d/nightlights.js`); la escena 3D la recibe como un hemisferio teñido por
-// el mismo cielo más un foco por lámpara cercana (`three/lights3d.js`). Los dos leen ESTE archivo, así que una
+// el mismo cielo y un mapa de luz que se combina con focos cercanos (`three/lights3d.js`). Así una
 // lámpara nueva —de un color, una intensidad o un radio nuevos— alumbra igual en las dos capas.
 import LIGHTS from "../assets/lights.json" with { type: "json" };
 import { LAMP_POOL_R } from "../domain/units.js";
-import { lightLevel, moonlight } from "../game/daynight.js";
+import { moonGlow } from "../game/sky.js";
 import { weatherColors } from "./c2d/gfx.js";
 
 export const LIGHT = LIGHTS.light;
@@ -34,7 +34,7 @@ function parseTint(tint) {
  */
 export function ambientLight(tint = weatherColors().tint) {
   let [r, g, b, a] = parseTint(tint);
-  const moon = lightLevel() > 0.001 ? moonlight() : 0;
+  const moon = moonGlow();
   a = Math.min(1, a * (LIGHT.skyK ?? 1));
   if (moon > 0) a *= 1 - moon * 0.34;
   const k = (c) => Math.max(0, Math.min(1, 1 - a + (a * c) / 255));

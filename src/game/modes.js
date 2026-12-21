@@ -10,6 +10,7 @@ import { spawnTraffic, spawnPedestrians, spawnGulls, spawnBoats } from "./spawns
 import { esteroMuelles, ferries, muelleAt, resetFerries, routePoint } from "./ferries.js";
 import { startCrossing, crossingCondition, resetCrossing } from "./crossing.js";
 import { setTide } from "./tides.js";
+import { calendarMoonPhase } from "./astro.js";
 import { forceStorm, setDayCycle } from "./daynight.js";
 import { pickCustomer, pickCustomerNear } from "./delivery.js";
 import { rebuildBarriers, bumpCrossingRuns } from "./progress.js";
@@ -430,7 +431,7 @@ export function startExplore(opts = {}) {
   // back where it left off. An explicit `weather` still wins: asking for one
   // and getting a cycle would be a bug, not a feature.
   applyWeather(opts.weather || authoredWeather());
-  setDayCycle(!opts.weather, Math.random());
+  setDayCycle(!opts.weather, Math.random(), calendarMoonPhase());
   state.timeLeft = UNTIMED;
   // EL MEDIO SALE DEL REALM, y `resolveVehicle` lo hace cumplir: quien no tiene
   // lancha sale en la panga y no en la moto, que es la diferencia entre

@@ -1,7 +1,8 @@
 // Quienes hacen la fila son los mismos paseantes que bajan, recorren el parque y vuelven.
 // Su reloj depende de la simulación, no de la cámara ni de la distancia al jugador.
 import { offset, villa } from "../content/seasons.js";
-import { boarding, berth, exitAngle, mounts, rideDuration, TURN } from "../domain/carousel.js";
+import { boarding, boardingEdge, berth, exitAngle, mounts, rideDuration, TURN } from "../domain/carousel.js";
+import { entryLane } from "../domain/villaAccess.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { pedestrians, state } from "./state.js";
 import { parkRoute } from "./strollers.js";
@@ -21,23 +22,29 @@ export function resumeRide(angle) {
   fair.mode = "travel";
   fair.duration = 7;
 }
-const QUEUE_U = 2.05, QUEUE_HEAD_V = -9.4, QUEUE_TAIL_V = -13.6, MOUTH = [0.15, -9.05];
+const queueGap = 1.5;
+
+// Del pie de la rampa al túnel oeste. La curva ocupa solo la mitad del sendero
+// que da al carrusel. Queda libre la izquierda de la rampa, incluso para la silla.
+function queueMarks(ride) {
+  const [, bottom] = entryLane(ride.widthM / 2);
+  const head = bottom - 0.75;
+  return [
+    offset(ride, 1.05, head), offset(ride, 1.2, head - 1.62),
+    ...Array.from({ length: 6 }, (_, i) => offset(ride, 2.5 + i * 1.65, head - 2.65)),
+  ];
+}
 const separation = (p, q) => Math.hypot(q.x - p.x, q.y - p.y) / ppm;
 const turn = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-// Las calles se enlazan con A*. En la tarima se sube por la escalera y se baja por el otro lado.
-function itineraries(pack, ride) {
+// Los tres paseos convergen en la misma cola. El turno se toma al llegar.
+function itineraries(pack, ride, tail) {
   const find = kind => pack.fixtures.find(item => item.kind === kind);
-  // LA FILA VA A UN COSTADO DE LA RAMPA, no frente a ella: a `QUEUE_U` del eje queda más lejos que el espacio personal
-  // del jugador (1,22 m a pie, 1,52 en silla), así que quien hace fila no le tapa la subida. Se forma en hilera desde
-  // la cola (`entry`) hasta la cabeza (`line`); quien sigue aborda caminando primero al pie de la rampa (`MOUTH`)
-  const entry = offset(ride, QUEUE_U, QUEUE_TAIL_V);
-  const line = offset(ride, QUEUE_U, QUEUE_HEAD_V);
   const exit = exitWaypoints(ride);
   const routes = [];
   const add = (stops) => {
     const path = [...exit];
-    for (const [start, visit] of [...stops, [entry, [line]]]) {
+    for (const [start, visit] of [...stops, [tail, []]]) {
       const link = parkRoute(path.at(-1), start);
       if (!link) return;
       path.push(...link, ...visit);
@@ -64,10 +71,11 @@ function itineraries(pack, ride) {
 }
 
 function createFair(pack, ride) {
-  const routes = itineraries(pack, ride);
+  const marks = queueMarks(ride), queue = [];
+  const routes = itineraries(pack, ride, marks.at(-1));
   const riders = [], guests = [];
   const initial = [1, 4, 7];
-  for (let i = 0; i < (routes.length ? 11 : initial.length); i++) {
+  for (let i = 0; i < initial.length + (routes.length ? marks.length : 0); i++) {
     const pe = { kind: "paseante", villaGuest: true, persistent: true, seed: 5101 + i * 31,
       v: 1.16 + (i % 4) * 0.095, ph: i * 1.7, hue: i * 43 % 360, ang: ride.angle + Math.PI / 2,
       x: ride.x, y: ride.y, wait: 0 };
@@ -75,19 +83,54 @@ function createFair(pack, ride) {
       pe.slot = initial[i];
       riders.push(pe);
     } else {
-      pe.path = routes[(i - initial.length) % routes.length];
-      pe.next = i === 3 ? pe.path.length : i === 4 ? pe.path.length - 1
-        : 1 + Math.floor((pe.path.length - 2) * ((i * 0.382) % 1));
-      const point = pe.path[pe.next - 1];
-      pe.x = point.x; pe.y = point.y;
+      const j = i - initial.length;
+      pe.path = routes[j % routes.length];
+      if (j < 5) {
+        pe.next = pe.path.length;
+        pe.queueIndex = j;
+        queue.push(pe);
+        const point = marks[j], ahead = marks[j - 1] || ride;
+        pe.x = point.x; pe.y = point.y;
+        pe.ang = Math.atan2(ahead.y - pe.y, ahead.x - pe.x);
+      } else {
+        pe.next = 1 + Math.floor((pe.path.length - 2) * ((i * 0.382) % 1));
+        const point = pe.path[pe.next - 1];
+        pe.x = point.x; pe.y = point.y;
+      }
     }
     guests.push(pe);
     pedestrians.push(pe);
   }
-  return { key: pack.key, guests, riders, routes, cycle: 0, angle: 0, mode: "travel", time: 0, duration: 12 };
+  const top = offset(ride, 0, -boardingEdge(ride.widthM / 2));
+  return { key: pack.key, guests, riders, routes, marks, queue, top, cycle: 0, angle: 0, mode: "travel", time: 0, duration: 12 };
 }
 
-function walkRoute(pe, dt, guests) {
+// El mismo paso durante el paseo, al doblar en el túnel y al subir.
+function walkTo(pe, target, dt, blocked) {
+  const d = separation(pe, target), t = Math.min(1, pe.v * dt / (d || 1e-6));
+  const next = { x: pe.x + (target.x - pe.x) * t, y: pe.y + (target.y - pe.y) * t };
+  if (blocked?.(next)) return false;
+  if (d > 0.001) pe.ang += turn(Math.atan2(target.y - pe.y, target.x - pe.x) - pe.ang) * Math.min(1, dt * 7);
+  Object.assign(pe, next);
+  pe.ph += d * t * 4.4;
+  return t === 1;
+}
+
+function walkRoute(pe, dt, f) {
+  const blocks = (p, next, gap) => p && separation(p, next) < gap && separation(p, next) < separation(p, pe);
+  const player = state.parkWalk?.actor;
+  if (pe.queueIndex != null) {
+    const rank = f.queue.indexOf(pe);
+    if (pe.queueIndex <= rank) {
+      const ahead = f.marks[rank - 1] || f.top;
+      pe.ang += turn(Math.atan2(ahead.y - pe.y, ahead.x - pe.x) - pe.ang) * Math.min(1, dt * 7);
+      return;
+    }
+    const leader = f.queue[rank - 1];
+    const blocked = next => blocks(player, next, 1.14) || blocks(leader, next, queueGap);
+    if (walkTo(pe, f.marks[pe.queueIndex - 1], dt, blocked)) pe.queueIndex--;
+    return;
+  }
   if (pe.wait > 0) {
     pe.wait = Math.max(0, pe.wait - dt);
     pe.ph += dt;
@@ -95,28 +138,22 @@ function walkRoute(pe, dt, guests) {
   }
   pe.activity = null;
   const target = pe.path[pe.next];
-  if (!target) return;
-  const d = separation(pe, target), t = Math.min(1, pe.v * dt / (d || 1e-6));
-  const next = { x: pe.x + (target.x - pe.x) * t, y: pe.y + (target.y - pe.y) * t };
-  const blocks = p => p && separation(p, next) < 1.14 && separation(p, next) < separation(p, pe);
-  // Dejar el lado izquierdo de la pasarela al jugador. Al converger los senderos,
-  // dar paso a quien ya esté más cerca de la cabecera de la fila.
-  const line = pe.path.at(-1);
-  const remaining = separation(pe, line);
-  const ahead = p => p.next === p.path.length || (p.path === pe.path && p.next > pe.next)
-    || (remaining < 9 && separation(p, line) < remaining);
-  // quien está abordando sigue parado ahí (o caminando al pie de la rampa) mientras el carrusel se alinea: tiene
-  // asiento, pero todavía estorba — sin esto el siguiente de la fila caminaba hasta su mismo punto y se le paraba encima
-  const boarding = p => p.slot != null && fair?.transfer?.visitor === p && fair.transfer.entering;
-  if (blocks(state.parkWalk?.actor) || guests.some(p => p !== pe && (p.slot == null ? ahead(p) : boarding(p)) && blocks(p))) return;
-  pe.ang += turn(Math.atan2(target.y - pe.y, target.x - pe.x) - pe.ang) * Math.min(1, dt * 7);
-  Object.assign(pe, next);
-  pe.ph += d * t * 4.4;
-  if (t === 1) {
+  const tail = f.marks.at(-1), remaining = separation(pe, tail);
+  // Antes de llegar a la cola ya hay que reservar espacio para el giro.
+  const merging = remaining < 9;
+  const ahead = p => p.queueIndex != null || (p.path === pe.path && p.next > pe.next)
+    || (merging && separation(p, tail) < remaining);
+  const blocked = next => blocks(player, next, 1.14) || f.guests.some(p => p !== pe && p.slot == null
+    && ahead(p) && blocks(p, next, merging ? queueGap + 0.3 : 1.14));
+  if (walkTo(pe, target, dt, blocked)) {
     pe.next++;
     pe.wait = target.wait || 0;
     pe.activity = target.activity;
     if (pe.wait) pe.ang = target.face;
+    if (pe.next === pe.path.length) {
+      pe.queueIndex = f.marks.length - 1;
+      f.queue.push(pe);
+    }
   }
 }
 
@@ -135,16 +172,21 @@ function startTrip(f) {
 }
 
 function loadNext(f) {
-  const pe = f.guests.find(p => p.slot == null && p.next === p.path.length);
-  if (!pe || f.riders.length >= 4) return startTrip(f);
+  const pe = f.queue[0];
+  if (pe?.queueIndex !== 0 || f.riders.length >= 4) return startTrip(f);
+  // Si el jugador ya va subiendo, dejarle este turno.
+  const player = state.parkWalk?.actor;
+  if (player) {
+    const dx = f.top.x - pe.x, dy = f.top.y - pe.y;
+    const t = Math.max(0, Math.min(1, ((player.x - pe.x) * dx + (player.y - pe.y) * dy) / (dx * dx + dy * dy)));
+    if (separation(player, { x: pe.x + dx * t, y: pe.y + dy * t }) < 1.22) return startTrip(f);
+  }
   // Siempre queda un trineo libre para quien llega en silla.
   for (let i = 0; i < mounts.length; i++) {
     const slot = (f.cycle * 3 + i) % mounts.length;
     if (f.riders.some(p => mounts[p.slot] === mounts[slot])) continue;
     pe.slot = slot;
-    pe.start = { x: pe.x, y: pe.y, ang: pe.ang };
     f.riders.push(pe);
-    // antes de subir, del costado de la fila al pie de la rampa; sube por la rampa, no en diagonal por la baranda
     f.transfer = { visitor: pe, entering: true, ready: false };
     align(f, berth(slot));
     return;
@@ -165,8 +207,8 @@ function tick(f, item, dt) {
   } else if (f.mode === "align") {
     const t = Math.min(1, f.time / f.duration);
     f.angle = f.start + f.delta * t * t * (3 - 2 * t);
-    // el pasajero que entra tiene que estar ya al pie de la rampa
-    if (t === 1 && !(f.transfer?.entering && f.transfer.visitor.villaGuest && !f.transfer.ready)) { f.time = 0; f.mode = "stop"; }
+    // El muelle y el pasajero deben estar listos antes de abrir el acceso.
+    if (t === 1 && (!f.transfer.entering || f.transfer.ready)) { f.time = 0; f.mode = "stop"; }
   } else if (f.time >= boarding) {
     const { visitor: pe, entering } = f.transfer;
     f.transfer = null;
@@ -194,22 +236,23 @@ export function advanceGuests(dt, phaseOf, positionRider, floorAt, terrain) {
   const phase = phaseOf(item);
   for (const pe of f.guests) {
     if (pe.slot == null) {
-      walkRoute(pe, dt, f.guests);
+      walkRoute(pe, dt, f);
       // Lejos del parque las baldosas se descargan. La ruta y el reloj siguen activos.
       pe.baseM = floorAt(pe.x, pe.y) - terrain(pe);
       continue;
     }
     const moving = f.transfer?.visitor === pe;
     if (moving && f.transfer.entering && !f.transfer.ready) {
-      // al pie de la rampa, a su paso, mirando hacia donde va
-      const mouth = offset(item, MOUTH[0], MOUTH[1]), d = separation(pe, mouth), k = Math.min(1, pe.v * dt / (d || 1e-6));
-      if (d > 0.02) {
-        pe.ang += turn(Math.atan2(mouth.y - pe.y, mouth.x - pe.x) - pe.ang) * Math.min(1, dt * 7);
-        pe.x += (mouth.x - pe.x) * k; pe.y += (mouth.y - pe.y) * k;
-        pe.ph += d * k * 4.4;
+      // Reservar asiento no cambia la altura ni libera el primer puesto.
+      // Solo al llegar arriba se mueve la fila. Aquí espera mientras se alinea
+      // la montura y durante la apertura, ya sin volver al pie de la rampa.
+      if (walkTo(pe, f.top, dt)) {
+        pe.ang = item.angle + Math.PI / 2;
+        pe.start = { x: pe.x, y: pe.y, ang: pe.ang };
+        f.transfer.ready = true;
+        f.queue.shift();
+        pe.queueIndex = null;
       }
-      if (k === 1 || d <= 0.02) f.transfer.ready = true;
-      pe.start = { x: pe.x, y: pe.y, ang: pe.ang };
       pe.rider = null;
       pe.baseM = floorAt(pe.x, pe.y) - terrain(pe);
       continue;

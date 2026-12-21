@@ -24,7 +24,7 @@
 // lienzo (`render/c2d/clouds.js`). Ejes del mundo: x al este, y al SUR, z arriba.
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 import { moonPhase, nightLevel, skyBlend, stormLevel, timeOfDay } from "./daynight.js";
-import { hourAngle, moonAt, solarDay, sunAt } from "./astro.js";
+import { hourAngle, lunarExposure, moonAt, solarDay, sunAt } from "./astro.js";
 export { skyDayOfYear, solarDay, hourAngle } from "./astro.js";
 
 const SKY = EFFECTS.sky;
@@ -49,6 +49,11 @@ export function sunPosition(u = skyHour(), day = null) { return sunAt(u, day); }
  * ese punto, que es por lo que la luna llena de diciembre pasa alta. `lit` es cuánto de su cara está alumbrada.
  */
 export function moonPosition(u = skyHour(), day = null) { return moonAt(u, moonPhase(), day); }
+
+export function moonGlow() {
+  const night = nightLevel();
+  return night > 0 ? lunarExposure(moonPosition(), night, stormLevel()) : 0;
+}
 
 /** Cuánto ha girado el cielo de estrellas alrededor del polo (radianes). */
 export function starTurn(u = skyHour()) {
@@ -80,7 +85,7 @@ export function starlight() {
 
 /**
  * LA LUZ QUE MANDA EN EL CIELO, para la escena con cámara libre: de día el sol, de noche la luna (o, sin luna,
- * la claridad del cenit). Vector unitario hacia la luz, nunca más bajo que `minElevationDeg` — una luz al ras
+ * intensidad cero). Vector unitario hacia la luz, nunca más bajo que `minElevationDeg` — una luz al ras
  * tira sombras infinitas.
  */
 export function skyLight() {
@@ -90,7 +95,7 @@ export function skyLight() {
     const z = Math.max(floor, p.z), flat = Math.hypot(p.x, p.y) || 1, k = Math.sqrt(Math.max(0, 1 - z * z)) / flat;
     return [p.x * k, p.y * k, z];
   };
-  const a = lift(sun), b = moon.z > 0.05 ? lift(moon) : [0.2, 0.2, 0.96];
+  const a = lift(sun), b = lift(moon);
   const x = a[0] + (b[0] - a[0]) * n, y = a[1] + (b[1] - a[1]) * n, z = a[2] + (b[2] - a[2]) * n;
   const l = Math.hypot(x, y, z) || 1;
   return { x: x / l, y: y / l, z: z / l };

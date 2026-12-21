@@ -3,7 +3,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { villa, offset } from "../content/seasons.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { boarding, docking, TURN, exitAngle, exitLane, mounts, isSleigh, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
+import { boarding, boardingEdge, docking, TURN, exitAngle, exitLane, mounts, isSleigh, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
 import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } from "./villaGuests.js";
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
@@ -311,7 +311,7 @@ function positionRider(actor, item, trip, phase, chair) {
   const angle = pose.angle + item.angle;
   const along = sleigh ? (chair ? 0 : -0.44) : -0.08;
   const seat = offset(item, pose.u + Math.cos(pose.angle) * along, pose.v + Math.sin(pose.angle) * along);
-  const edge = offset(item, (radius + 0.45) * Math.cos(outward), (radius + 0.45) * Math.sin(outward));
+  const edge = offset(item, boardingEdge(radius) * Math.cos(outward), boardingEdge(radius) * Math.sin(outward));
   const side = offset(item, (radius * orbit + 1.02) * Math.cos(outward), (radius * orbit + 1.02) * Math.sin(outward));
   const end = exiting ? offset(item, exitLane, radius + 1.45) : trip.start;
   for (const axis of ["x", "y"]) {
@@ -330,7 +330,10 @@ function positionRider(actor, item, trip, phase, chair) {
   trip.rider = { seated, swing, bench: sleigh };
   trip.boarding = 1 - mount;
   const transfer = Math.min(t, rideDuration - t);
-  trip.gate = sleigh ? ease((transfer - 1.42) / 0.6) * (1 - ease((transfer - 3.22) / 0.18)) : 0;
+  // El NPC espera arriba con el trineo ya alineado. La puerta termina
+  // de abrirse antes de que dé el primer paso hacia el asiento.
+  const openAt = trip.villaGuest && !exiting ? 0.8 : 1.42;
+  trip.gate = sleigh ? ease((transfer - openAt) / 0.6) * (1 - ease((transfer - 3.22) / 0.18)) : 0;
   trip.reach = !sleigh && mount > 0.1 ? { R: [0.43, 0.83, 0.19], L: [0.43, 0.83, -0.19] } : null;
   trip.outward = (mount === 1 ? pose.angle - Math.PI / 2 : outward) + item.angle;
   trip.center = item;

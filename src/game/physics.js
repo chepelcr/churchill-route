@@ -1223,6 +1223,7 @@ function yieldFor(c, people, dt, cars = null) {
 // parado a propósito estorba sin moverse; la hinchada (`advanceFieldPed`), los bañistas, la mejenga y los pasajeros
 // del bus se acomodan solos.
 function crowdRole(pe) {
+  if (pe.villaGuest && pe.queueIndex != null) return "fixed";
   if (pe.swim || pe.field || pe.game || pe.bus || pe.slot != null) return null;
   if (pe.stroll || pe.villaGuest) return "move";
   if (pe.road || pe.stationary || pe.editorRoute) return "fixed";

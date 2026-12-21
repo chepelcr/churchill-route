@@ -76,9 +76,12 @@ const cycle = {
 function rand([lo, hi]) { return lo + Math.random() * (hi - lo); }
 
 /** Start (or stop) the clock. `at` is 0..1 through the day. */
-export function setDayCycle(on, at = 0) {
+export function setDayCycle(on, at = 0, phase = null) {
   cycle.on = on;
   cycle.t = at * DAY_SECONDS;
+  // En Recorrer también la noche fija de la villa recibe una fase inicial.
+  if (phase != null) cycle.days = phase * MOON_DAYS;
+  else if (on) cycle.days = at;
   cycle.phase = -1;
   cycle.stormLeft = 0;
   cycle.before = null;
@@ -150,7 +153,7 @@ export function updateDayCycle(dt) {
   advanceStorm(dt);
   if (!cycle.on) return;
   cycle.t += dt;
-  cycle.days = cycle.t / DAY_SECONDS;
+  cycle.days += dt / DAY_SECONDS;
   apply(false);
   // …y sólo se sortea una tormenta nueva cuando no hay ninguna en curso.
   if (cycle.stormLeft <= 0 && cycle.storm <= 0) {
@@ -339,7 +342,7 @@ export function moonPhase() {
 
 /** Cuánta luna hay: 0 en luna nueva, 1 en llena. */
 export function moonlight() {
-  return 1 - Math.abs(0.5 - moonPhase()) * 2;
+  return (1 - Math.cos(moonPhase() * Math.PI * 2)) / 2;
 }
 
 /**

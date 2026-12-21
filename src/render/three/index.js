@@ -9,7 +9,7 @@ import { tuning } from "../../game/tuning.js";
 import { autoRenderZoneAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
-import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel } from "../../game/daynight.js";
+import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse } from "../../game/daynight.js";
 import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
 import { createSky } from "./sky3d.js";
@@ -49,6 +49,9 @@ const skyBounce = new Color(PALETTE.skyBounce), landBounce = new Color(PALETTE.l
 // la luz del cielo del modelo, por canal (`lightModel.js → ambientLight`), reusada cada cuadro
 const skyLightK = new Color();
 const moonWhite = new Color(0xf2f6ff), moonSky = new Color(0xbac9e4), moonBounce = new Color(0x8694b1);
+const eclipse = EFFECTS.sky.moon.eclipse;
+const redLight = new Color(eclipse.light), redSky = new Color(eclipse.sky), redBounce = new Color(eclipse.bounce);
+const moonTint = new Color();
 const day = new Color(PALETTE.day);
 // LA LUZ DE CADA HORA (`materials.json → captureLighting.phases`), mezclada con el continuo del cielo y la tormenta
 const PHASE_LIGHT = Object.fromEntries(Object.entries(PALETTE.phases).map(([k, v]) => [k, {
@@ -232,12 +235,13 @@ export function setupPerspective(canvas) {
     // caras que quedan de espaldas a la luna sin volver emisiva la ropa.
     const night = nightLevel(), moon = moonGlow();
     if (night > 0) {
-      const day = sun.intensity * (1 - night), silver = 0.53 * moon;
-      sun.intensity = day + silver;
-      sun.color.lerp(moonWhite, silver / (sun.intensity || 1));
-      sky.color.lerp(moonSky, moon * (1 - mapWeight));
-      sky.groundColor.lerp(moonBounce, moon * (1 - mapWeight));
-      sky.intensity += moon * 0.28 * (1 - mapWeight);
+      const red = lunarEclipse.amount, diffuse = moon * (1 - mapWeight);
+      const direct = (0.53 + 0.18 * red) * moon;
+      sun.intensity = sun.intensity * (1 - night) + direct;
+      sun.color.lerp(moonTint.copy(moonWhite).lerp(redLight, red), direct / (sun.intensity || 1));
+      sky.color.lerp(moonTint.copy(moonSky).lerp(redSky, red), diffuse);
+      sky.groundColor.lerp(moonTint.copy(moonBounce).lerp(redBounce, red), diffuse);
+      sky.intensity += diffuse * (0.28 + 0.16 * red);
     }
     if (state.inMunicipalTunnel) sun.intensity = 0.32;
     return L;

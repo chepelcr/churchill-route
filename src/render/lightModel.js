@@ -15,6 +15,7 @@
 import LIGHTS from "../assets/lights.json" with { type: "json" };
 import { LAMP_POOL_R } from "../domain/units.js";
 import { moonGlow } from "../game/sky.js";
+import { lunarEclipse } from "../game/daynight.js";
 import { weatherColors } from "./c2d/gfx.js";
 
 export const LIGHT = LIGHTS.light;
@@ -38,7 +39,8 @@ export function ambientLight(tint = weatherColors().tint) {
   a = Math.min(1, a * (LIGHT.skyK ?? 1));
   if (moon > 0) a *= 1 - moon * 0.34;
   const k = (c) => Math.max(0, Math.min(1, 1 - a + (a * c) / 255));
-  return [k(r), k(g), k(b)];
+  const red = moon * lunarEclipse.amount;
+  return [k(r), k(g) * (1 - 0.36 * red), k(b) * (1 - 0.42 * red)];
 }
 
 /** Lo que alumbra una lámpara: el color de su tipo (0–1, ya por `lampGain`), su fuerza, su radio en px y su alto. */

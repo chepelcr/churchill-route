@@ -16,7 +16,7 @@ import {
   ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Vector3,
 } from "three";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
-import { skyBlend, stormLevel, nightLevel, lightning } from "../../game/daynight.js";
+import { skyBlend, stormLevel, nightLevel, lightning, lunarEclipse } from "../../game/daynight.js";
 import { cloudCover, moonPosition, starTurn, starlight, sunPosition } from "../../game/sky.js";
 import { CLOUD_GRID, cloudVoxels, eachCloud, voxelAt } from "../cloudShapes.js";
 import { tuning } from "../../game/tuning.js";
@@ -154,6 +154,8 @@ void main() {
 }`;
 const MOON_FRAG = `
 uniform vec3 sunDir; uniform vec3 lit; uniform vec3 mare; uniform float alpha;
+uniform vec3 moonDir; uniform vec3 redLit; uniform vec3 redMare;
+uniform float shadowOffset; uniform float night;
 varying vec3 vN; varying vec3 vP;
 float hash3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 void main() {
@@ -163,6 +165,14 @@ void main() {
   vec3 cell = floor(normalize(vP) * 4.5);
   float m = step(0.62, hash3(cell)) * 0.75 + step(0.8, hash3(cell + 9.0)) * 0.25;
   vec3 c = mix(lit, mare, m);
+  // Sombra curva sobre la cara visible. Conserva los mares y el terminador.
+  if (abs(shadowOffset) < 3.0) {
+    vec3 axis = normalize(cross(moonDir, vec3(0.0, 0.0, 1.0)));
+    vec3 n = normalize(vN);
+    vec2 disk = vec2(dot(n, axis), dot(n, cross(moonDir, axis)));
+    float umbra = 1.0 - smoothstep(1.5, 1.95, length(disk - vec2(shadowOffset, 0.05)));
+    c = mix(c, mix(redLit, redMare, m), umbra * night);
+  }
   gl_FragColor = vec4(c * day, day * alpha);
   #include <colorspace_fragment>
 }`;
@@ -235,9 +245,14 @@ export function createSky(renderer) {
 
   // ——— LA LUNA: una esfera alumbrada desde el sol ———
   const M = SKY.moon;
+  const normalHalo = new Color(M.halo), redHalo = new Color(M.eclipse.halo);
   const moonMat = new ShaderMaterial({
     vertexShader: MOON_VERT, fragmentShader: MOON_FRAG, transparent: true, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: new Vector3() }, lit: { value: new Color(M.lit) }, mare: { value: new Color(M.mare) }, alpha: { value: 1 } },
+    uniforms: {
+      sunDir: { value: new Vector3() }, lit: { value: new Color(M.lit) }, mare: { value: new Color(M.mare) }, alpha: { value: 1 },
+      moonDir: { value: new Vector3() }, redLit: { value: new Color(M.eclipse.lit) }, redMare: { value: new Color(M.eclipse.mare) },
+      shadowOffset: { value: -3 }, night: { value: 0 },
+    },
   });
   const moon = new Mesh(new SphereGeometry(R * 0.88 * Math.tan(M.sizeDeg / 2 * RAD), 32, 20), moonMat);
   const moonHalo = new Sprite(new SpriteMaterial({ map: soft, color: new Color(M.halo), transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending }));
@@ -320,15 +335,20 @@ export function createSky(renderer) {
     if (moon.visible) {
       moon.position.copy(camera.position).addScaledVector(moonV, R * 0.88);
       moonMat.uniforms.sunDir.value.copy(sunV);
+      moonMat.uniforms.moonDir.value.copy(moonV);
+      moonMat.uniforms.shadowOffset.value = lunarEclipse.shadowOffset;
+      moonMat.uniforms.night.value = night;
       moonMat.uniforms.alpha.value = moonUp * mix(M.dayAlpha, 1, night);
       moonHalo.position.copy(moon.position);
+      moonHalo.material.color.copy(normalHalo).lerp(redHalo, lunarEclipse.amount);
       moonHalo.material.opacity = 0.42 * night * moonUp * moonAt.lit;
     }
 
     // las nubes: su luz, su bruma y dónde está cada una
     const cl = cloudNow(), flash = lightning();
     hemi.color.copy(cl.top); hemi.groundColor.copy(cl.under); hemi.intensity = cl.ambient + 2.2 * flash;
-    sunLight.color.copy(cl.sun); sunLight.intensity = cl.sunI * (1 - 0.6 * storm);
+    sunLight.color.copy(cl.sun).lerp(redHalo, lunarEclipse.amount * moonUp);
+    sunLight.intensity = cl.sunI * (1 - 0.6 * storm);
     const key = night > 0.5 && moonAt.z > 0 ? moonV : sunV;
     sunLight.position.copy(camera.position).addScaledVector(key.y > -0.05 ? key : up, 1000);
     sunLight.target.position.copy(camera.position);

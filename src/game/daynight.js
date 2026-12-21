@@ -18,6 +18,7 @@
 import { state } from "./state.js";
 import { pushFloat } from "./state.js";
 import { t } from "../i18n/index.js";
+import { LunarEclipse } from "./eclipse.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 
 //: a whole day, in real seconds. Four phases, so ~2.5 min each.
@@ -50,6 +51,7 @@ const TORNADO_ABOVE = SIM.day.tornadoAbove;
 
 //: EL MES LUNAR, en días del juego.
 const MOON_DAYS = SIM.tide.moonDays;
+export const lunarEclipse = new LunarEclipse();
 
 const cycle = {
   on: false, t: 0, phase: -1,
@@ -77,6 +79,7 @@ function rand([lo, hi]) { return lo + Math.random() * (hi - lo); }
 
 /** Start (or stop) the clock. `at` is 0..1 through the day. */
 export function setDayCycle(on, at = 0, phase = null) {
+  lunarEclipse.reset();
   cycle.on = on;
   cycle.t = at * DAY_SECONDS;
   // En Recorrer también la noche fija de la villa recibe una fase inicial.
@@ -151,6 +154,7 @@ export function updateDayCycle(dt) {
   // TORMENTA y la LUNA no: una etapa con tormenta autorada tiene que mojar la
   // calle igual, y la marea lee la luna en las dos.
   advanceStorm(dt);
+  if (state.mode === "explore") lunarEclipse.step(dt, nightLevel(), moonlight());
   if (!cycle.on) return;
   cycle.t += dt;
   cycle.days += dt / DAY_SECONDS;

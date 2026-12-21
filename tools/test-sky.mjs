@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calendarMoonPhase, hourAngle, lunarExposure, moonAt, skyDayOfYear, sunAt } from "../src/game/astro.js";
+import { LunarEclipse } from "../src/game/eclipse.js";
+import SIM from "../src/content/simulation.json" with { type: "json" };
 import { cloudVoxels, eachCloud } from "../src/render/cloudShapes.js";
 import { hash01 } from "../src/render/c2d/primitives.js";
 import EFFECTS from "../src/assets/effects.json" with { type: "json" };
@@ -83,4 +85,59 @@ test("el calendario inicial y la luz siguen la fase, el horizonte y la tormenta"
   assert.ok(lunarExposure(full, 1, 1) < 0.1);
   assert.equal(lunarExposure({ lit: 0.5, z: 1 }, 1, 0), 0.5);
   assert.ok(lunarExposure({ lit: 1, z: 0.01 }, 1, 0) < 0.05);
+});
+
+const { delayS, transitionS, totalityS, minLit, chance } = SIM.day.eclipse;
+const noRoll = () => assert.fail("sorteo de eclipse inesperado");
+
+test("solo hay una oportunidad por noche con la luna llena o casi llena", () => {
+  const e = new LunarEclipse();
+  e.step(60, 0, 1, noRoll);
+  e.step(60, 0.7, 1, noRoll);
+  e.step(60, 1, 0, noRoll);
+  e.step(60, 1, minLit - 0.01, noRoll);
+  e.step(1, 1, minLit, () => chance);
+  e.step(3600, 1, 1, noRoll);
+  assert.equal(e.amount, 0);
+  e.step(1, 0, 1, noRoll);
+  e.step(delayS[0] + transitionS, 1, minLit, () => 0);
+  assert.equal(e.amount, 1);
+  e.reset();
+  assert.equal(e.amount, 0);
+});
+
+test("la sombra cruza la luna en ambos sentidos de la transición y termina en la noche fija", () => {
+  const e = new LunarEclipse();
+  const tick = dt => e.step(dt, 1, 1, noRoll);
+  e.step(delayS[0], 1, 1, () => 0);
+  assert.equal(e.amount, 0);
+  tick(transitionS / 2);
+  assert.equal(e.amount, 0.5);
+  assert.ok(e.shadowOffset < 0);
+  tick(transitionS / 2);
+  assert.equal(e.amount, 1);
+  assert.equal(Math.abs(e.shadowOffset), 0);
+  tick(totalityS);
+  assert.equal(e.amount, 1);
+  tick(transitionS / 2);
+  assert.equal(e.amount, 0.5);
+  assert.ok(e.shadowOffset > 0);
+  tick(transitionS / 2);
+  tick(3600);
+  assert.equal(e.amount, 0);
+  assert.equal(e.shadowOffset, 3);
+});
+
+test("el eclipse se atenúa al amanecer y se reinicia al cambiar de partida", () => {
+  const e = new LunarEclipse();
+  e.step(delayS[0] + transitionS, 1, 1, () => 0);
+  e.step(1, 0.3, 1, noRoll);
+  assert.equal(e.amount, 0.3);
+  e.step(1, 0, 1, noRoll);
+  assert.equal(e.amount, 0);
+  assert.equal(e.shadowOffset, -3);
+  e.step(1, 1, 1, () => 0);
+  e.reset();
+  e.step(1, 1, 0, noRoll);
+  assert.equal(e.amount, 0);
 });

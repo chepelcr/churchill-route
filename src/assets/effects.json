@@ -767,7 +767,13 @@
       "below": {"day": "#5b93ad", "night": "#050912"}
     },
     "sun": {"sizeDeg": 5.5, "haloDeg": 30, "high": "#fffbe8", "low": "#ff7a3a"},
-    "moon": {"sizeDeg": 6.5, "lit": "#f4efda", "mare": "#b9b39c", "dayAlpha": 0.5, "haloDeg": 22, "halo": "#bcc8ff"},
+    "moon": {
+      "sizeDeg": 6.5, "lit": "#f4efda", "mare": "#b9b39c", "dayAlpha": 0.5, "haloDeg": 22, "halo": "#bcc8ff",
+      "eclipse": {
+        "lit": "#ed4529", "mare": "#8f1618", "halo": "#ff3824",
+        "light": "#ff392c", "sky": "#ff5346", "bounce": "#be242a"
+      }
+    },
     "stars": {"count": 2400, "sizePx": [1.5, 4.4], "milkyWay": 0.42, "twinkle": 0.35, "colors": ["#ffffff", "#cfe0ff", "#fff1d0", "#ffd9c2"]},
     "clouds": {
       "fair": [0.12, 0.5],

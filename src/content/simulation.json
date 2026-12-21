@@ -135,6 +135,13 @@
       6.5
     ],
     "lightningNote": "cada cuánto cae un relámpago mientras la tormenta está encima. Dos destellos seguidos y luego nada por seis segundos es lo que lo hace leerse como una tormenta y no como una luz estroboscópica.",
+    "eclipse": {
+      "minLit": 0.95,
+      "chance": 0.3,
+      "delayS": [12, 26],
+      "transitionS": 15,
+      "totalityS": 20
+    },
     "stormEverySeconds": [
       210,
       420

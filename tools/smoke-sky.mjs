@@ -20,8 +20,11 @@
 //     exactamente el defecto que se está buscando: tres horas idénticas y un
 //     brinco entre ellas promedian igual que una transición pareja.
 import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import SIM from "../src/content/simulation.json" with { type: "json" };
 const url = process.argv[2] || "http://localhost:8734/";
-const browser = await chromium.launch();
+const launch = { executablePath: process.env.PLAYWRIGHT_CHROMIUM };
+const browser = await chromium.launch(launch);
 const page = await browser.newPage({ viewport: { width: 900, height: 560 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -80,7 +83,7 @@ const blended = walk.filter((w) => w.k > 0).length;
 // caminar el día deja la luna casi quieta y la marea siempre viva — el paseo de
 // arriba no puede probarla. Éste camina un mes.
 const moonWalk = await (async () => {
-  const b2 = await chromium.launch();
+  const b2 = await chromium.launch(launch);
   const pg = await b2.newPage();
   await pg.goto(url, { waitUntil: "domcontentloaded" });
   await pg.waitForFunction(() => window.Game?.state, null, { timeout: 30000 });
@@ -104,6 +107,37 @@ const moonSwing = Math.max(...moonWalk.map((m) => m.moon)) - Math.min(...moonWal
 const rangeSwing = Math.max(...moonWalk.map((m) => m.range)) - Math.min(...moonWalk.map((m) => m.range));
 const sunSwept = Math.max(...walk.map((w) => w.sunX)) - Math.min(...walk.map((w) => w.sunX));
 const altRange = Math.max(...walk.map((w) => w.alt)) - Math.min(...walk.map((w) => w.alt));
+
+// La villa fija la hora. La ciudad la deja correr. En ambas vistas el eclipse
+// debe alcanzar el mapa y devolverle la luz blanca sin mover la marea.
+const eclipse = await page.evaluate(async ({ delayS, transitionS, totalityS }) => {
+  const dn = await import("/src/game/daynight.js");
+  const { ambientLight } = await import("/src/render/lightModel.js");
+  const random = Math.random;
+  const sample = () => ({ color: ambientLight(), tide: dn.tideRange(), red: dn.lunarEclipse.amount });
+  try {
+    Math.random = () => 0;
+    Game.state.weather = "night";
+    dn.setDayCycle(false, 0, 0);
+    const dark = sample();
+    dn.setDayCycle(false, 0, 0.5);
+    const full = sample();
+    dn.updateDayCycle(delayS[0] + transitionS);
+    const peak = sample();
+    dn.updateDayCycle(totalityS + transitionS);
+    const after = sample();
+    dn.setDayCycle(true, 0.65, 0.5);
+    dn.updateDayCycle(delayS[0] + transitionS);
+    return { dark, full, peak, after, city: sample() };
+  } finally { Math.random = random; }
+}, SIM.day.eclipse);
+assert.ok(eclipse.full.color.every((c, i) => c > eclipse.dark.color[i]));
+assert.equal(eclipse.peak.tide, eclipse.full.tide);
+assert.deepEqual(eclipse.after, eclipse.full);
+for (const { color: [r, g, b], red } of [eclipse.peak, eclipse.city]) {
+  assert.equal(red, 1);
+  assert.ok(r > g && r > b);
+}
 
 // LA TORMENTA ENTRA EN ACTOS, y eso es una secuencia en el TIEMPO: no se ve en
 // una lectura. Se dispara y se mira la rampa, el agarre y si las luces prenden.

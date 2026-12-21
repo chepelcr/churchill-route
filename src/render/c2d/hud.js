@@ -14,7 +14,8 @@ import { tideName } from "../../game/tides.js";
 import { t as tr } from "../../i18n/index.js";
 import HUD from "../../assets/hud.json" with { type: "json" };
 import SIM from "../../content/simulation.json" with { type: "json" };
-import { moonPhase, moonlight } from "../../game/daynight.js";
+import EFFECTS from "../../assets/effects.json" with { type: "json" };
+import { moonPhase, moonlight, lunarEclipse } from "../../game/daynight.js";
 import { alphaColor, ctxRotation, upright } from "./primitives.js";
 import { screenBearing } from "../camera.js";
 import {
@@ -573,6 +574,11 @@ function drawMoon(cx, cy, r) {
     ctx.ellipse(cx, cy, r * (1 - lit * 2 < 0 ? lit * 2 - 1 : 1 - lit * 2), r,
                 0, Math.PI / 2, -Math.PI / 2, lit > 0.5 ? !waxing : waxing);
     ctx.closePath(); ctx.fill();
+  }
+  if (lunarEclipse.amount > 0) {
+    ctx.globalAlpha *= lunarEclipse.amount;
+    ctx.fillStyle = EFFECTS.sky.moon.eclipse.lit;
+    ctx.fill();
   }
   ctx.restore();
 }

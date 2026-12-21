@@ -15,7 +15,7 @@
 import LIGHTS from "../assets/lights.json" with { type: "json" };
 import { LAMP_POOL_R } from "../domain/units.js";
 import { moonGlow } from "../game/sky.js";
-import { lunarEclipse } from "../game/daynight.js";
+import { lunarEclipse, nightLevel } from "../game/daynight.js";
 import { weatherColors } from "./c2d/gfx.js";
 
 export const LIGHT = LIGHTS.light;
@@ -31,16 +31,20 @@ function parseTint(tint) {
 /**
  * LA LUZ DEL CIELO, por canal (0–1): lo que un tinte `rgba(c, a)` puesto encima hacía con el color X —
  * X·(1−a) + c·a— escrito como un producto, X·((1−a) + a·c/255), para que la lámpara pueda SUMARSE a la luz y no
- * al color. La luna aclara la noche bajando el alfa del tinte, como siempre lo hizo.
+ * al color. En la vista superior, la luna aclara la noche y el eclipse tiñe la luz ambiental.
  */
 export function ambientLight(tint = weatherColors().tint) {
   let [r, g, b, a] = parseTint(tint);
-  const moon = moonGlow();
-  a = Math.min(1, a * (LIGHT.skyK ?? 1));
-  if (moon > 0) a *= 1 - moon * 0.34;
-  const k = (c) => Math.max(0, Math.min(1, 1 - a + (a * c) / 255));
-  const red = moon * lunarEclipse.amount;
-  return [k(r), k(g) * (1 - 0.36 * red), k(b) * (1 - 0.42 * red)];
+  // En el mapa, la claridad nocturna permite leer las calles aun sin luna.
+  // El eclipse tiñe sólo la luz del cielo antes de sumar las fuentes locales.
+  const map = LIGHT.mapNight, moon = moonGlow(), red = lunarEclipse.amount;
+  a = Math.min(1, a * (LIGHT.skyK ?? 1)) * (1 - map.lift * nightLevel());
+  a *= 1 - moon * (map.moonLift + (map.eclipseLift - map.moonLift) * red);
+  const channel = (c, i) => {
+    const light = 1 - a + (a * c) / 255;
+    return Math.max(0, Math.min(1, light * (1 - moon * red * (1 - map.eclipseTint[i]))));
+  };
+  return [channel(r, 0), channel(g, 1), channel(b, 2)];
 }
 
 /** Lo que alumbra una lámpara: el color de su tipo (0–1, ya por `lampGain`), su fuerza, su radio en px y su alto. */

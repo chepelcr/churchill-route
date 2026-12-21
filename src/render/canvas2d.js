@@ -26,6 +26,7 @@ import { drawTornado } from "./c2d/tornado.js";
 import { paintClouds } from "./c2d/clouds.js";
 import { paintSkyCover } from "./c2d/skycover.js";
 import { lightLevel, lightning, nightLevel, stormForce, stormLevel, wetLevel } from "../game/daynight.js";
+import { moonGlow } from "../game/sky.js";
 import { drawBarriers, drawSigns } from "./c2d/streets.js";
 import { drawBridge, drawFerries, drawPiers } from "./c2d/structures.js";
 import { drawChannel, drawEstero } from "./c2d/estero.js";
@@ -426,7 +427,9 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   }
   const night = nightLevel();
   if (night > 0.001) {
-    ctx.save(); ctx.globalAlpha = night;
+    // Esta capa se desvanece al bajar la cámara. En el mapa, dejar que la
+    // claridad de la luna alcance las calles de los extremos de la pantalla.
+    ctx.save(); ctx.globalAlpha = night * (0.60 - 0.30 * moonGlow());
     drawNightVignette(vw, vh);
     ctx.restore();
   }

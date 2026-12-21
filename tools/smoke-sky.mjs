@@ -132,7 +132,10 @@ const eclipse = await page.evaluate(async ({ delayS, transitionS, totalityS }) =
     return { dark, full, peak, after, city: sample() };
   } finally { Math.random = random; }
 }, SIM.day.eclipse);
-assert.ok(eclipse.full.color.every((c, i) => c > eclipse.dark.color[i]));
+assert.ok(eclipse.dark.color.every(c => c >= 0.5 && c < 0.6));
+assert.ok(eclipse.full.color.every((c, i) => c > eclipse.dark.color[i] + 0.2));
+assert.ok(Math.max(...eclipse.full.color) - Math.min(...eclipse.full.color) < 0.05);
+assert.ok(eclipse.peak.color[0] > 2 * Math.max(...eclipse.peak.color.slice(1)));
 assert.equal(eclipse.peak.tide, eclipse.full.tide);
 assert.deepEqual(eclipse.after, eclipse.full);
 for (const { color: [r, g, b], red } of [eclipse.peak, eclipse.city]) {

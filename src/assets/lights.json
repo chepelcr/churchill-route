@@ -38,8 +38,14 @@
     "_note": "LA LUZ ES UNA SOLA (`render/lightModel.js`). El suelo y todo lo que se levanta se ven como su color MULTIPLICADO por la luz que les llega: la del cielo (de noche sale del tinte del clima y de la luna) más la de cada lámpara. El lienzo la arma como un mapa de luz a media resolución que multiplica el cuadro (`c2d/nightlights.js`); la escena 3D la recibe como luces de verdad —el cielo, el sol y un foco por lámpara cercana, los primeros con sombra (`three/lights3d.js`)—. Como es un producto y no una suma, una lámpara devuelve a lo sumo el color propio del suelo y nunca lo lava a blanco.",
     "lampGain": 0.66,
     "skyK": 1.25,
-    "_skyK": "cuánto pesa el tinte del clima en la luz del cielo: el tinte de la noche, leído como luz multiplicada, deja el suelo al 57 %, y con eso un farol no tiene contra qué lucirse. A 1,25 la noche queda al ~47 % y el pozo se lee.",
-    "_lampGain": "cuánta luz suma el centro del pozo de una lámpara de intensidad 1 sobre la del cielo, por canal y con el color de su `halo`. Con el cielo de noche (~0,47) y el ámbar de la luminaria, el rojo llega a 1 y el azul se queda en ~0,75: el suelo bajo la lámpara vuelve a su color, cálido, sin quemarse a blanco.",
+    "mapNight": {
+      "lift": 0.11,
+      "moonLift": 0.60,
+      "eclipseLift": 0.78,
+      "eclipseTint": [1, 0.38, 0.33]
+    },
+    "_skyK": "Peso del clima. En vista superior la claridad nocturna deja ver el trazado del puerto. La luz lunar depende además de fase, altura y nubosidad.",
+    "_lampGain": "Aporte de cada lámpara al mapa de luz por canal. El tono lunar sólo afecta al cielo, de modo que las farolas y los adornos conservan su color.",
     "stops": [
       [
         0,

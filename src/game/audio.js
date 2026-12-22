@@ -584,6 +584,16 @@ export const sfx = {
     const r = RECIPES[name];
     if (r) r(arg);
   },
+  /** El mismo sonido, de lejos: `k` de 0 a 1 según la distancia (el pito y la barra de una cancha). */
+  playAt(name, k) {
+    const spec = AUTHORED[name] || AUDIO.recipes[name];
+    if (!spec || !(k > 0.02) || !ctx || this.muted || ctx.state !== "running") return;
+    const g = ctx.createGain();
+    g.gain.value = Math.min(1, k);
+    g.connect(buses[spec.bus] || buses.sfx);
+    playRecipe(ctx, g, noiseBuf, spec);
+    setTimeout(() => g.disconnect(), 4000);
+  },
 
   // continuous voices — call every physics frame
   engine(speedRatio, boosting, vehicleKey) {

@@ -40,6 +40,43 @@ def _lamp_offset(width):
 LAMP_GROUND = (CLS_ACERA, CLS_LAND)
 
 
+def lit_by_towers(stadiums, landmarks):
+    """Las cuadras con torres de luz propias: el contorno (acera incluida) de cada
+    estadio cuyo hito trae `towers`."""
+    out = []
+    for s in stadiums:
+        near = min((lm for lm in landmarks if lm.get("type") == "stadium"),
+                   key=lambda lm: math.hypot(lm["x"] - s["cx"], lm["y"] - s["cy"]), default=None)
+        if near and near.get("towers") and math.hypot(near["x"] - s["cx"], near["y"] - s["cy"]) < px(20):
+            out.append(s["outline"])
+    return out
+
+
+def _within(x, y, pts, reach):
+    """¿Está (x, y) dentro del polígono plano `pts`, o a menos de `reach` de su borde?"""
+    inside, near = False, False
+    n = len(pts) // 2
+    for i in range(n):
+        ax, ay = pts[2 * i], pts[2 * i + 1]
+        bx, by = pts[2 * ((i + 1) % n)], pts[2 * ((i + 1) % n) + 1]
+        if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
+            inside = not inside
+        dx, dy = bx - ax, by - ay
+        k = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / ((dx * dx + dy * dy) or 1)))
+        near = near or math.hypot(x - ax - k * dx, y - ay - k * dy) <= reach
+    return inside or near
+
+
+def off_stadium_blocks(lamps, outlines):
+    """EN LA CUADRA DE UN ESTADIO SÓLO HAY TORRES DE LUZ. El alumbrado de su propia
+    acera quedaba metido bajo las graderías; el de la acera de enfrente se queda."""
+    reach = ACERA_CELLS * GRID_CELL * 0.5
+    kept = [lamp for lamp in lamps if not any(_within(lamp["x"], lamp["y"], o, reach) for o in outlines)]
+    if len(kept) != len(lamps):
+        log("luz", f"{len(lamps) - len(kept)} postes fuera de las cuadras con torres de luz")
+    return kept
+
+
 def place_streetlights(roads, raster=None, kind="warm"):
     """Un poste cada `LAMP_SPACING_M` metros de calzada, alternando de acera.
 

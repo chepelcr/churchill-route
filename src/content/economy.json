@@ -37,7 +37,7 @@
 
   "parts": {
     "_note": "EL TALLER DEL VEHÍCULO (el garaje → «Vehículo»): cuatro piezas que se mejoran POR VEHÍCULO, cada una con su propio tope según la categoría del vehículo (`tierOf`: la bici es 1, el Turbo 5) — `maxLevels[tier]` niveles, y el nivel n cuesta `priceByTier[tier] · growth^(n−1)`, redondeado a 10. Cada nivel suma `perLevel` a su estadística (`stat`: `top` la velocidad máxima, `grip` el agarre, `turn` el giro, `brake` lo que muerde el freno). Lo aplica `editorContent.js → applyOwnedShopEffects` sobre la copia de la corrida; el catálogo del vehículo no se toca.",
-    "tierOf": { "bici": 1, "panga": 1, "scooter": 2, "cart": 2, "lanchataxi": 2, "tuktuk": 3, "pickup": 4, "jeep": 4, "deslizador": 4, "turbo": 5 },
+    "tierOf": { "bici": 1, "chopper": 3, "panga": 1, "scooter": 2, "cart": 2, "lanchataxi": 2, "tuktuk": 3, "pickup": 4, "jeep": 4, "deslizador": 4, "turbo": 5 },
     "maxLevels": [0, 2, 3, 4, 4, 5],
     "priceByTier": [0, 120, 160, 220, 300, 400],
     "growth": 1.75,
@@ -74,6 +74,9 @@
       { "id": "col_fucsia", "name": "Fucsia tropical", "hex": "#ff3d80", "price": 80 },
       { "id": "col_bici_1", "name": "Lima BMX", "hex": "#a4db23", "price": 80 },
       { "id": "col_bici_2", "name": "Mandarina", "hex": "#ff6228", "price": 80 },
+      { "id": "col_chopper", "name": "Naranja chopper", "hex": "#f0641e", "price": 80 },
+      { "id": "col_chopper_1", "name": "Blanco perla", "hex": "#f7f4ea", "price": 80 },
+      { "id": "col_chopper_2", "name": "Rojo clásico", "hex": "#c8202a", "price": 80 },
       { "id": "col_scooter_1", "name": "Menta retro", "hex": "#70d8af", "price": 80 },
       { "id": "col_scooter_2", "name": "Lila pastel", "hex": "#bea1ed", "price": 80 },
       { "id": "col_tuktuk_1", "name": "Amarillo sol", "hex": "#ffda1b", "price": 80 },
@@ -95,7 +98,8 @@
     ],
     "_palettes": "El color de fábrica se incluye aparte. Se conservan compras anteriores y colores del editor.",
     "palettes": {
-      "bici": ["col_bici_1", "col_bici_2", "col_rojo", "col_dorado", "col_musgo", "col_negro", "col_blanco"],
+      "bici": ["col_bici_1", "col_bici_2", "col_rojo", "col_dorado", "col_musgo", "col_azul", "col_blanco"],
+      "chopper": ["col_chopper_1", "col_chopper_2", "col_violeta", "col_azul", "col_dorado", "col_verde", "col_negro"],
       "scooter": ["col_scooter_1", "col_scooter_2", "col_celeste", "col_marfil", "col_rojo", "col_negro", "col_violeta"],
       "tuktuk": ["col_tuktuk_1", "col_tuktuk_2", "col_dorado", "col_rojo", "col_verde", "col_blanco", "col_fucsia"],
       "cart": ["col_cart_1", "col_cart_2", "col_rosa", "col_fucsia", "col_celeste", "col_morado", "col_naranja"],
@@ -106,8 +110,68 @@
       "lanchataxi": ["col_lanchataxi_1", "col_lanchataxi_2", "col_blanco", "col_dorado", "col_rojo", "col_azul", "col_verde"],
       "deslizador": ["col_deslizador_1", "col_deslizador_2", "col_negro", "col_dorado", "col_celeste", "col_violeta", "col_blanco"]
     },
-    "_premium": "Por vehículo, en orden de carrocería, segunda pintura y detalle.",
-    "premium": [
+    "_premium": "LAS PINTURAS PREMIUM SON DE CADA VEHÍCULO: ninguna se repite en otro. `inks` va en orden de carrocería, segunda pintura (`$roof`) y detalle; `pattern` es el motivo, un verbo de `render/vehicleModels.js → displayBody`. El id de la compra es `<id>_<vehículo>`.",
+    "premium": {
+      "bici": [
+        { "id": "rasta", "name": "Rasta", "price": 320, "pattern": "rasta", "inks": ["#1f8a3b", "#f9cf1c", "#d42a2e"] },
+        { "id": "sandia", "name": "Sandía", "price": 360, "pattern": "olas", "inks": ["#e8365c", "#1f7a3c", "#201a24"] },
+        { "id": "flamenco", "name": "Flamenco", "price": 420, "pattern": "gemelas", "inks": ["#ff8fb1", "#2b2430", "#ffe9c9"] },
+        { "id": "lunallena", "name": "Luna llena", "price": 520, "pattern": "chispas", "inks": ["#1b2350", "#e9ecf5", "#ffd75e"] }
+      ],
+      "chopper": [
+        { "id": "blanca70", "name": "Blanca del 70", "price": 360, "pattern": "gemelas", "inks": ["#fbf8ef", "#f0641e", "#c8202a"] },
+        { "id": "naranja70", "name": "Naranja del 70", "price": 360, "pattern": "gemelas", "inks": ["#f2701d", "#fff6e2", "#26222c"] },
+        { "id": "roja70", "name": "Roja del 70", "price": 360, "pattern": "gemelas", "inks": ["#c6202b", "#fdf7ea", "#e8b53a"] },
+        { "id": "ciruela", "name": "Ciruela metálica", "price": 480, "pattern": "chispas", "inks": ["#5b2a86", "#d9c8f2", "#ffcf4a"] }
+      ],
+      "scooter": [
+        { "id": "cremavino", "name": "Crema y vino", "price": 320, "pattern": "ocaso", "inks": ["#f3e6c8", "#7a2036", "#c99a4b"] },
+        { "id": "avispa", "name": "Avispa", "price": 420, "pattern": "barras", "inks": ["#ffcb1f", "#201d26", "#fff7dd"] },
+        { "id": "mentafresca", "name": "Menta y crema", "price": 380, "pattern": "gemelas", "inks": ["#7fd6b8", "#fff5e0", "#2f6f62"] }
+      ],
+      "tuktuk": [
+        { "id": "carreta", "name": "Carreta típica", "price": 480, "pattern": "carreta", "inks": ["#c8372d", "#f6c62f", "#1f5fa8"] },
+        { "id": "feria", "name": "Noche de feria", "price": 420, "pattern": "chispas", "inks": ["#3b2166", "#ff5fa2", "#ffe14d"] },
+        { "id": "cocotero", "name": "Cocotero", "price": 360, "pattern": "olas", "inks": ["#1d7f5f", "#f3e2b6", "#8a4f2a"] }
+      ],
+      "cart": [
+        { "id": "napolitano", "name": "Napolitano", "price": 340, "pattern": "rasta", "inks": ["#f7a8bd", "#6b3b26", "#fff1d6"] },
+        { "id": "copo", "name": "Churchill de fresa", "price": 420, "pattern": "olas", "inks": ["#e2304a", "#fff8ec", "#ffc53d"] },
+        { "id": "mentachoco", "name": "Menta y chocolate", "price": 400, "pattern": "chispas", "inks": ["#a6e3c8", "#4a2b22", "#fff7e6"] }
+      ],
+      "pickup": [
+        { "id": "dostonos", "name": "Dos tonos del campo", "price": 380, "pattern": "ocaso", "inks": ["#efe4cb", "#2f7f86", "#b9892f"] },
+        { "id": "llamas", "name": "Llamas", "price": 560, "pattern": "llamas", "inks": ["#1d1a22", "#f2641e", "#ffd23a"] },
+        { "id": "lenador", "name": "Leñador", "price": 440, "pattern": "meta", "inks": ["#a8272d", "#2a2024", "#e9d9b9"] }
+      ],
+      "jeep": [
+        { "id": "safari", "name": "Safari", "price": 420, "pattern": "barras", "inks": ["#d8c08e", "#4a4a2c", "#f4ead0"] },
+        { "id": "camuflado", "name": "Camuflado", "price": 480, "pattern": "manchas", "inks": ["#5f7a45", "#2f3d27", "#b7a873"] },
+        { "id": "volcan", "name": "Volcán", "price": 560, "pattern": "llamas", "inks": ["#2a2326", "#e0412a", "#ffb13b"] }
+      ],
+      "turbo": [
+        { "id": "meta", "name": "Bandera a cuadros", "price": 600, "pattern": "meta", "inks": ["#f3182c", "#fffbf2", "#161726"] },
+        { "id": "neon", "name": "Neón nocturno", "price": 680, "pattern": "barras", "inks": ["#15131f", "#29f3c3", "#ff2fa0"] },
+        { "id": "oro", "name": "Oro del puerto", "price": 800, "pattern": "oro", "inks": ["#171827", "#ffc44d", "#fff7d1"] }
+      ],
+      "panga": [
+        { "id": "pescador", "name": "Red de pescador", "price": 320, "pattern": "meta", "inks": ["#1f6f8c", "#f3ead2", "#d9763a"] },
+        { "id": "pargo", "name": "Pargo rojo", "price": 380, "pattern": "manchas", "inks": ["#e2533f", "#ffd9b8", "#7a1f2c"] },
+        { "id": "manta", "name": "Mantarraya", "price": 440, "pattern": "chispas", "inks": ["#25344d", "#c9d8e6", "#6fd3e0"] }
+      ],
+      "lanchataxi": [
+        { "id": "marinera", "name": "Marinera", "price": 380, "pattern": "gemelas", "inks": ["#fbfaf4", "#1c3f7c", "#d2363c"] },
+        { "id": "tucan", "name": "Tucán", "price": 460, "pattern": "rasta", "inks": ["#1d1d24", "#ffc928", "#ee5a2b"] },
+        { "id": "arrecife", "name": "Arrecife", "price": 520, "pattern": "olas", "inks": ["#14a3a0", "#ff7d5c", "#fff0c4"] }
+      ],
+      "deslizador": [
+        { "id": "ocaso", "name": "Atardecer", "price": 420, "pattern": "ocaso", "inks": ["#ff466c", "#482260", "#ffc74c"] },
+        { "id": "marea", "name": "Marea eléctrica", "price": 560, "pattern": "marea", "inks": ["#2e20ad", "#00edd4", "#e6ff56"] },
+        { "id": "barracuda", "name": "Barracuda", "price": 680, "pattern": "llamas", "inks": ["#d5dde4", "#1b2a3d", "#ff3b3b"] }
+      ]
+    },
+    "_retired": "Los cuatro diseños que compartían todos hasta el 2026-12-22. Ya no se venden; a quien los compró se le siguen ofreciendo para ponérselos.",
+    "retired": [
       { "id": "ocaso", "name": "Atardecer", "price": 320,
         "vehicles": {
           "bici": ["#f74a51", "#662171", "#ffd34d"],

@@ -1,7 +1,7 @@
 import HolidayLibrary from "../HolidayLibrary.jsx";
-import { dressForVilla } from "../../avatar/holiday.js";
+import { dressForVilla, heldFor } from "../../avatar/holiday.js";
 import { economy } from "../../game/economy.js";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { sfx } from "../../game/audio.js";
@@ -39,7 +39,10 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
   const [storageFail, setStorageFail] = useState(false);
   // MIRAR A TU PERSONAJE: la misma fila que el editor (girar, en 3D, girar)
   const [direction, setDirection] = useState("front");
-  const [view3d, setView3d] = useState(false);
+  // EN 3D DE ENTRADA: es como se ve en el puerto, con lo que lleva en la mano. Sin WebGL queda el dibujo plano
+  const [view3d, setView3d] = useState(true);
+  const worn = dressForVilla(player.avatar, economy.holiday.gear);
+  const held = useMemo(() => heldFor(economy.holiday.gear, economy.holiday), [economy.holiday.gear, economy.holiday.active]); // eslint-disable-line react-hooks/exhaustive-deps
   const turnTo = (step) => {
     sfx.play("menu_move");
     setDirection((d) => LOOKS[(LOOKS.indexOf(d) + step + LOOKS.length) % LOOKS.length]);
@@ -146,8 +149,8 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
         onPointerDown={(e) => { pointer.current = e.pointerType || "mouse"; }} onClick={onAvatar}
         aria-label={t("profile.editAvatar")}>
         {view3d
-          ? <div className="avatar-stage"><Avatar3D profile={dressForVilla(player.avatar, economy.holiday.gear)} walking={false} direction={direction} label={t("profile.editAvatar")} /></div>
-          : <AvatarStage profile={dressForVilla(player.avatar, economy.holiday.gear)} direction={direction} maxScale={7} />}
+          ? <div className="avatar-stage"><Avatar3D profile={worn} held={held} walking={false} direction={direction} label={t("profile.editAvatar")} onFail={() => setView3d(false)} /></div>
+          : <AvatarStage profile={worn} held={held} direction={direction} maxScale={7} />}
         <span className="edit-badge" aria-hidden="true"><Icon name="edit" size={15} /> {t("profile.edit")}</span>
       </button>
     ),

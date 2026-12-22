@@ -68,14 +68,38 @@ export function PixelCells({ sprite, scale = 1, label, className = "", style }) 
   );
 }
 
+// EL BASTÓN EN EL DIBUJO PLANO: Tsuru no tiene nada en la mano, así que se le pinta al lado de su mano derecha —a la
+// izquierda de la pantalla de frente, a la derecha de espaldas—, del suelo a la cintura y con su gancho. Las mismas
+// tintas del 3D; de lado, el cercano va encima del cuerpo y el lejano (mirando a la izquierda) detrás.
+const STICK_INK = { wood: ["#9a5a2c", "#7a4420"], candy: ["#e0334a", "#fbf7ee"] };
+const sticks = new WeakMap();
+function withStick(sprite, direction, profile, kind) {
+  if (!STICK_INK[kind] || profile.wheelchair?.enabled) return sprite;
+  const key = direction + kind, memo = sticks.get(sprite) || {};
+  if (memo[key]) return memo[key];
+  const cells = sprite.cells.map((row) => [...row]), foot = Math.round(sprite.anchorY) - 1, top = foot - 21;
+  const side = direction === "right" || direction === "left", out = direction === "front" || direction === "left" ? -1 : 1;
+  const mid = (sprite.width - 1) / 2, c = Math.round(mid + out * (side ? 5 : 11));
+  const dot = (r, col, i) => {
+    if (!cells[r] || cells[r][col] === undefined) return;
+    if (direction === "left" && cells[r][col]) return;
+    cells[r][col] = STICK_INK[kind][kind === "candy" ? (i >> 1) % 2 : i % 5 === 0 ? 1 : 0];
+  };
+  for (let r = foot, i = 0; r >= top; r--, i++) dot(r, c, i);
+  [[top - 1, 0], [top - 2, 1], [top - 2, 2], [top - 1, 3], [top, 3]].forEach(([r, d], i) => dot(r, c + d * (side ? (direction === "right" ? 1 : -1) : out), i + 1));
+  memo[key] = { ...sprite, cells };
+  sticks.set(sprite, memo);
+  return memo[key];
+}
+
 /**
  * El personaje de cuerpo entero, a la escala entera más grande que quepa en su
  * caja (la mide con un ResizeObserver, así que el CSS decide el tamaño).
  */
 export function AvatarStage({ profile, direction = "front", motion = "idle", playing = true, label,
-  maxScale = 8, className = "", children }) {
+  maxScale = 8, className = "", children, held = null }) {
   const frame = useFrame(motion, playing);
-  const sprite = composeAvatar(profile, { direction, motion, frame });
+  const sprite = withStick(composeAvatar(profile, { direction, motion, frame }), direction, profile, held?.cane);
   const box = useRef(null);
   const [scale, setScale] = useState(3);
   useLayoutEffect(() => {

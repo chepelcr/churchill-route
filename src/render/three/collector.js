@@ -28,6 +28,7 @@ import { roofDecalMeshes, roofTextMesh } from "./roofText.js";
 import { addBody } from "./bodies.js";
 import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
 import { createAvatarLayer } from "./avatars.js";
+import { createCrowd } from "./crowd.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { reliefAt } from "../centroRelief.js";
@@ -137,6 +138,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   lensMesh.frustumCulled = false;
   group.add(lensMesh);
   const avatars = createAvatarLayer(group, materials.applyLamps);
+  const crowd = createCrowd(group, materials.applyLamps);
   const playerMesh = solidBatch("jugador", materials.vehicles);
   const playerPeople = new Set(); // los avatares entregados con la marca del jugador: su chofer
   const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };
@@ -432,6 +434,10 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         towel: o.towel ? { ink: o.towel, y: ground(o.x, o.y) } : null,
       });
     },
+    /** Alguien de una gradería (`three/crowd.js`): una lámina con su modelo horneado, a `z` metros sobre el suelo de `baseAt`. */
+    spectator(p) {
+      crowd.add({ ...p, X: p.x / ppm, Z: p.y / ppm, Y: ground(...p.baseAt) + p.z, heightM: ACTORS.person3d.topM * statureK(sink.vehicleReal) });
+    },
     /** Lo que se entregue hasta el próximo `mark(null)` es del jugador. */
     mark(t) {
       if (t === "player" || (t === null && tag === "player")) for (const flush of pending) flush();
@@ -517,6 +523,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     lenses.reset();
     tag = null;
     avatars.begin();
+    crowd.begin();
   }
   const upload = uploadDynamic;
   function end() {
@@ -601,5 +608,5 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       if (ride.group.visible) stats.mirrorViews += ride.reflect(scene, camera, photo);
     }
   }
-  return { group, sink, begin, end, stats, setPlayerVisible, setPlayerScale, reflectRides };
+  return { faceCrowd: (camera) => crowd.face(camera), group, sink, begin, end, stats, setPlayerVisible, setPlayerScale, reflectRides };
 }

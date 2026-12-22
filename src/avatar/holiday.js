@@ -1,11 +1,16 @@
+import { wearKit } from "./kits.js";
+import { lanternDesign } from "../domain/villaLights.js";
+
 // La ropa de Churchill se superpone al perfil de Tsuru. Al quitarla reaparece el atuendo original.
 export const band = { suit: true, hat: "bandHat", drum: true };
 export const products = { uniform: 200, bandHat: 50, drum: 75, santa: 75, lantern: 150, cane: 50, staff: 60 };
 // Los dos bastones se llevan en la misma mano: el de caramelo (`cane`) o el de madera de José (`staff`).
 export const STICKS = ["cane", "staff"];
 export function dressForVilla(profile, gear, live = false) {
-  if (!profile || !gear || !(gear.hat || gear.suit || gear.drum)) return profile;
-  const result = { ...profile };
+  if (!profile || !gear || !(gear.hat || gear.suit || gear.drum || gear.jersey || gear.shorts)) return profile;
+  // la camiseta y la pantaloneta de fútbol (`football.json`) van debajo: el uniforme de banda manda sobre ellas
+  const sport = !gear.suit && (gear.jersey || gear.shorts);
+  const result = sport ? wearKit(profile, { shirt: gear.jersey, shorts: gear.shorts }) : { ...profile };
   if (gear.suit) Object.assign(result, {
     uniform: true, dress: null, bag: null,
     top: { id: "jacket", color: "#c52b3c" },
@@ -30,6 +35,13 @@ export function selectGear(holiday, gear) {
 export function selectLight(holiday, id) {
   holiday.active = id;
   if (id != null) holiday.gear = { ...holiday.gear, drum: false };
+}
+/** Lo que lleva en las manos un personaje QUIETO —el perfil, el editor, la tienda—, para el visor 3D. */
+export function heldFor(gear, holiday) {
+  if (!gear || gear.drum) return null;
+  const kit = holiday?.active && holiday.lanterns?.find(l => l.ready && l.id === holiday.active);
+  const cane = gear.staff ? "wood" : gear.cane ? "candy" : null;
+  return cane || kit ? { cane, lantern: kit ? lanternDesign(kit) : null } : null;
 }
 export function handItems(holiday, walk) {
   if (!holiday || walk?.visit?.ride || (walk && walk.phase !== "walking")) return {};

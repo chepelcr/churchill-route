@@ -13,6 +13,7 @@ import {
   beachGames,
 } from "../game/state.js";
 import { content } from "../content/remote.js";
+import { activeGrounds } from "../game/matches.js";
 import {
   canvas, ctx, dpr, ZOOM,
   setLastT, setupCanvas, weatherColors,
@@ -44,8 +45,8 @@ import { flushOverBodies } from "./c2d/bodies.js";
 import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
 import { beginAvatarSprites } from "./c2d/avatar2d.js";
 import {
-  drawAnimal, drawArcadeCoin, drawBeachBall, drawBoat, drawCar, drawGull, drawGullFlock, drawPed, drawSchool,
-  drawPlayer, drawParkWalk, drawPlayerCarrying, drawTargetCustomer, drawTrain, drawVendor,
+  drawAnimal, drawArcadeCoin, drawBeachBall, drawMatch, drawBoat, drawCar, drawGull, drawGullFlock, drawPed, drawSchool,
+  drawPlayer, drawParkWalk, drawShootoutPlayer, drawPlayerCarrying, drawTargetCustomer, drawTrain, drawVendor,
   paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./c2d/entities.js";
 import {
@@ -256,6 +257,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
       if (G.ball.x < view.x0 - 20 || G.ball.x > view.x1 + 20) continue;
       drawBeachBall(G);
     }
+    for (const g of activeGrounds()) drawMatch(g, view);
     // los carros, en dos pasadas: primero todas las sombras y después las carrocerías (`drawCar`)
     const parkedIn = parked.filter((pk) => !(pk.x < view.x0 - 20 || pk.x > view.x1 + 20 || pk.y < view.y0 - 20 || pk.y > view.y1 + 20));
     for (const pk of parkedIn) drawCar(pk, "shadow");
@@ -318,7 +320,8 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // CERCA (`three/ground.js`, sumidero con `ground`): su textura se pinta una vez por trozo y lo que pasa por ahí
   // —el aro de la clienta, la carga, los faros— quedaba horneado donde estaba ese cuadro
   if (!state.attract && !sinkAt(state.p.x, state.p.y, "player")?.ground) {
-    if (state.parkWalk) drawParkWalk(state.parkWalk, state.p, state.veh);
+    if (state.shootout) drawShootoutPlayer(state.shootout, state.p, state.veh);
+    else if (state.parkWalk) drawParkWalk(state.parkWalk, state.p, state.veh);
     else {
       drawTargetCustomer(t);
       // tu vehículo, en el mundo mixto, también va en 3D (`claimed3d("player")`)

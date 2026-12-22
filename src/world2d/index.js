@@ -196,6 +196,7 @@ export const WORLD2D = (function () {
   const FIELDS = [
     ...STADIUMS,
     ...PARCELS.filter((p) => (p.use === "plaza" || p.use === "stadium") && !p.whole).map((p) => ({
+      id: p.id,
       x0: p.x0, y0: p.y0, x1: p.x1, y1: p.y1,
       cx: (p.x0 + p.x1) / 2, cy: (p.y0 + p.y1) / 2,
       ang: p.ang || 0, hw: p.hw, hh: p.hh, sport: p.sport,

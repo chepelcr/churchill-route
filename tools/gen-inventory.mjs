@@ -151,6 +151,8 @@ const REGISTRIES = [
   { id: "npc-types", path: "src/game/npcTypes.json", reads: "spawns, editor",
     count: (d) => (d.types || []).length },
   { id: "economy", path: "src/content/economy.json", reads: "wallet, shop, IAP" },
+  { id: "football", path: "src/content/football.json", reads: "equipos, uniformes, partidos, penales, ropa deportiva de la tienda",
+    count: (d) => (d.teams || []).length + Object.keys(d.kits || {}).length },
   { id: "railway-art", path: "src/assets/railway-art.json", reads: "Tren al Puerto: material rodante, obra de fábrica, accesorios y paisajes",
     count: (d) => Object.keys(d.stock || {}).length + Object.keys(d.structures || {}).length
       + Object.keys(d.props || {}).length + Object.keys(d.scenes || {}).length },

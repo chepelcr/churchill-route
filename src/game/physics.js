@@ -13,6 +13,7 @@ import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hu
 import { input, readInput, pollGamepad, applyTouch } from "./input.js";
 import { advanceStroller, strollFree } from "./strollers.js";
 import { keepApart } from "./crowd.js";
+import { advanceMatches, maintainPenaltyOffer } from "./matches.js";
 import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, petFree } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
@@ -776,6 +777,7 @@ export function update(dt) {
   }
   // …y EL PARQUE: en Recorrer ciudad, parado cerca del Parque Mora y Cañas, se ofrece bajarse.
   maintainParkOffer(p);
+  maintainPenaltyOffer(p);
 
   // District identity: fire a "you entered X" title card when the player
   // crosses into a new band (free-roam modes only), and age out the card.
@@ -1022,7 +1024,8 @@ function maintainArcadeCoins(dt) {
   // throwing from them scatters the burst without a rejection loop.
   state.rainWait = Math.max(0, (state.rainWait || 0) - dt);
   const pitch = stadiumUnder(cam.x, cam.y);
-  if (pitch && !state.rainWait && !arr.some((c) => c.rain)) {
+  // con partido, las monedas las pone el gol (`matches.js → goalCoins`), no el reloj
+  if (pitch && !pitch._ground && !state.rainWait && !arr.some((c) => c.rain)) {
     const fans = pedestrians.filter((pe) => pe.stadium === pitch);
     const val = Math.max(COINS_PER_PICKUP,
                          Math.round(ACOIN_RAIN_VALUE / Math.max(1, fans.length)));
@@ -1255,6 +1258,7 @@ export function advanceEntities(dt, withPlayer = true) {
 
   updateAnimals(dt);
   advanceBeachGames(dt);       // the ball each mejenga is played with
+  advanceMatches(dt, state.cam, withPlayer);   // los partidos de las canchas (`matches.js`)
 
   // The heritage train ping-pongs its rail piece (decorative, no collision —
   // the rails aren't drivable)

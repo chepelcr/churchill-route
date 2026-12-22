@@ -20,6 +20,8 @@ import { duration as lightDuration } from "../../domain/villaLights.js";
 // parte `crossfade` del paso que está pegada a ella, mientras la cámara todavía está en esa pose: así
 // «caer a 3D» y «volver a la vista del juego» son UN movimiento de cámara y no un fundido entre dos vistas.
 // Mientras ningún modo toma la entrada, la jugabilidad es la de siempre.
+import FOOTBALL from "../../content/football.json" with { type: "json" };
+import { shotPoint } from "../../game/shootout.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { parkCameraClear, parkWalkFloor } from "../../game/parkWalk.js";
@@ -31,6 +33,7 @@ import { autopilot, createDrone, DRONE, stepDrone } from "../../game/drone.js";
 const V = EFFECTS.view3d;
 const CAM = V.cameras;
 const CAM_H = EFFECTS.parallax.cameraHeightM;
+const SHOT_CAMERA = FOOTBALL.penalties.world.camera;
 const RAD = Math.PI / 180;
 const ppm = W.PX_PER_M;
 const ground = (xm, ym) => W.groundZAt(xm * ppm, ym * ppm);
@@ -202,6 +205,66 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
     pose.aim = lerp3(lerp3(above.aim, focus, smooth(Math.min(1, blend / 0.32))), follow.aim, settle);
   }
   return { pose: { ...pose, free: blend }, blend };
+}
+
+/**
+ * LA CÁMARA DE LOS PENALES (`game/shootout.js`): baja de la vista del juego a detrás del que tira, como la del parque, y
+ * entre un turno y el otro gira hasta quedar detrás del portero. El encuadre es `football.json → penalties.world.camera`;
+ * la apertura se abre en una pantalla angosta para que el arco quepa entero.
+ */
+export function shootoutPose(frame, shoot, reducedMotion) {
+  const { G } = shoot, level = W.groundZAt(G.F.cx, G.F.cy), aspect = frame.viewportWidth / frame.viewportHeight;
+  const place = ({ eye, aim, spanM }) => {
+    // metros de verdad sobre la cancha: a lo ancho, alto, desde el arco
+    const at = ([x, h, z]) => { const [wx, wy] = shotPoint(shoot, x / shoot.kx, 0, z / shoot.kz); return [wx, wy, level + h]; };
+    const far = Math.hypot(eye[2] - aim[2], eye[0] - aim[0]);
+    return { eye: at(eye), aim: at(aim), up: [0, 0, 1], fovDeg: Math.max(34, Math.min(76, 2 * Math.atan(spanM / 2 / far / aspect) / RAD)) };
+  };
+  const C = SHOT_CAMERA, view = smooth(shoot.view), low = view === 0 ? place(C.shoot) : view === 1 ? place(C.keep) : blendPose(place(C.shoot), place(C.keep), view);
+  // a media vuelta la cámara sube, o pasaría a través del arco y de quien tira
+  if (view > 0 && view < 1) { const lift = Math.sin(view * Math.PI) * C.swingM; low.eye[2] += lift; low.aim[2] += lift * 0.25; }
+  // detrás del portero el ojo queda sobre la gradería: se corta lo que hay antes del arco (y nunca el suelo que se ve abajo)
+  if (view > 0.5) {
+    const { b, dist } = frameOf(low), half = low.fovDeg / 2 * RAD, down = Math.asin(b[2]) + half, H = low.eye[2] - level;
+    low.nearM = (view - 0.5) * 2 * Math.min(-C.keep.eye[2] - C.keep.clipM, down > 0 ? H / Math.sin(down) * Math.cos(half) * 0.98 : dist);
+  }
+  const blend = reducedMotion ? +(shoot.progress > 0) : smooth(shoot.progress);
+  shoot.pose = blend === 1 ? low : blendPose(gamePose(frame), low, blend);
+  shoot.aspect = aspect;
+  return { pose: { ...shoot.pose, free: blend }, blend };
+}
+// el rayo de un punto de la pantalla (−1…1, arriba positivo), en metros. El mundo cuenta `y` hacia abajo, así que la
+// derecha de la pantalla es −r
+function rayOf(shoot, nx, ny) {
+  const { r, u, b } = frameOf(shoot.pose), t = Math.tan(shoot.pose.fovDeg / 2 * RAD);
+  return { eye: metres(shoot.pose.eye), d: [0, 1, 2].map((i) => -b[i] - r[i] * nx * t * shoot.aspect + u[i] * ny * t) };
+}
+/** Dónde cae un punto de la pantalla sobre el plano del arco, en metros del modelo. */
+export function pickGoal(shoot, nx, ny) {
+  if (!shoot.pose) return null;
+  const { eye, d } = rayOf(shoot, nx, ny), G = shoot.G;
+  const n = [G.ca * shoot.end, G.sa * shoot.end], o = metres([...shotPoint(shoot, 0, 0, 0).slice(0, 2), W.groundZAt(G.F.cx, G.F.cy)]);
+  const k = ((o[0] - eye[0]) * n[0] + (o[1] - eye[1]) * n[1]) / (d[0] * n[0] + d[1] * n[1]);
+  if (!(k > 0)) return null;
+  const x = eye[0] + d[0] * k - o[0], y = eye[1] + d[1] * k - o[1];
+  return { x: (x * -G.sa + y * G.ca) * shoot.end / shoot.kx, y: (eye[2] + d[2] * k - o[2]) / shoot.ky };
+}
+// LA RESORTERA vive en el piso, alrededor de quien tira: `side` metros a su derecha y `back` hacia la cámara
+/** De la resortera a la pantalla (−1…1); null si queda detrás del ojo. */
+export function slingToScreen(shoot, side, back) {
+  if (!shoot.pose) return null;
+  const { G, end, shooter } = shoot, { r, u, b } = frameOf(shoot.pose), t = Math.tan(shoot.pose.fovDeg / 2 * RAD), eye = metres(shoot.pose.eye);
+  const p = [shooter.x / ppm + end * (-side * G.sa - back * G.ca), shooter.y / ppm + end * (side * G.ca - back * G.sa), W.groundZAt(G.F.cx, G.F.cy) + 0.05];
+  const v = p.map((q, i) => q - eye[i]), dot = (a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2], z = -dot(b);
+  return z > 0.1 ? [-dot(r) / z / t / shoot.aspect, dot(u) / z / t] : null;
+}
+/** …y de la pantalla a la resortera; null si apunta por encima del horizonte. */
+export function pickSling(shoot, nx, ny) {
+  if (!shoot.pose) return null;
+  const { eye, d } = rayOf(shoot, nx, ny), { G, end, shooter } = shoot, k = (W.groundZAt(G.F.cx, G.F.cy) + 0.05 - eye[2]) / d[2];
+  if (!(k > 0)) return null;
+  const x = eye[0] + d[0] * k - shooter.x / ppm, y = eye[1] + d[1] * k - shooter.y / ppm;
+  return { side: end * (y * G.ca - x * G.sa), back: -end * (x * G.ca + y * G.sa) };
 }
 
 const modes = {

@@ -102,6 +102,9 @@ report.push("profile (bienvenida)");
 // ---- el editor del personaje ------------------------------------------------
 await seen(".avatar-tab", 9, "avatar.tabs: las nueve categorías");
 await seen(".avatar-editor-stage canvas", 1, "avatar.stage");
+// abre en 3D: el dado se compara en el dibujo plano, que no gira ni respira
+await click(".avatar-editor-stage ~ * .tool-pill[aria-pressed], .tool-pill[aria-pressed='true']");
+await page.waitForTimeout(300);
 const stagePixels = () => page.locator(".avatar-editor-stage canvas").evaluate((c) => c.toDataURL());
 const look0 = await stagePixels();
 await click(".avatar-stage-tools .tool-action");          // el dado

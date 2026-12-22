@@ -4,6 +4,7 @@ import { walkEquipment, vehicleLantern } from "./villa.js";
 // Moving things + the player: peds, swimmers, traffic, trains, gulls, boats,
 // vendors, animals, the delivery target, arcade coins and the vehicle sprite.
 import { state } from "../../game/state.js";
+import { WORLD2D as W } from "../../world2d/index.js";
 import { nightLevel } from "../../game/daynight.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { evalOn, traceVehicleSilhouette } from "../vehicleShapes.js";
@@ -34,6 +35,8 @@ import { hull3d, hullOutline, paintHullSides } from "./vesselRigs.js";
 import { registerLampSource } from "./nightlights.js";
 import { LIGHT } from "../lightModel.js";
 import { sink3d, claimed3d } from "../sink3d.js";
+import FOOTBALL from "../../content/football.json" with { type: "json" };
+import { stanceOf } from "../../game/shootout.js";
 import PRODUCTS_JSON from "../../../content/world/products.json" with { type: "json" };
 
 // actors.json is the visual source of truth. This file only maps simulation
@@ -148,7 +151,72 @@ function drawPedNow(pe) {
   const art = npcArt(pe.kind || "walker");
   if (BY_ART[art]) { BY_ART[art](pe); return; }
   const id = ACTORS.artMap[art] || ACTORS.artMap.walker;
-  paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe) });
+  paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe), ...(pe.cheering ? CHEER : null) });
+}
+const CHEER = { raised: true, jump: 0.35 };
+
+// EL PARTIDO (`game/matches.js`): los dos equipos, el árbitro —el pito a la boca cuando suena, el brazo en alto
+// después— y la bola. Son personas de Tsuru con su uniforme, por el mismo camino que la gente.
+const inView = (o, view) => o.x > view.x0 - 20 && o.x < view.x1 + 20 && o.y > view.y0 - 20 && o.y < view.y1 + 20;
+function drawMatch(g, view) {
+  if (sink3d()?.ground) return;   // nada de lo que anda se hornea en el suelo de cerca
+  const Q = FOOTBALL.ring, shoot = state.shootout?.G === g ? state.shootout : null;
+  if (!(shoot?.progress > 0.9)) {
+  ctx.save();
+  // el aro del equipo es de la vista de arriba: se va mientras la cámara baja
+  ctx.globalAlpha = Q.alpha * (shoot ? 1 - shoot.progress : 1); ctx.lineWidth = Q.widthM * PX_PER_M;
+  for (const o of g.players) {
+    if (!inView(o, view)) continue;
+    ctx.strokeStyle = o.ring;
+    ctx.beginPath(); ctx.arc(o.x, o.y, Q.radiusM * PX_PER_M, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+  }
+  claimed3d("people", () => {
+    for (const o of g.players) {
+      if (!inView(o, view)) continue;
+      if (shoot) { paintPlayerIn(shoot, o); continue; }
+      paintPerson3d(o, { ...lookOf("walker"), avatar: o._avatar, raised: o.p.cheer > 0 || o.p.dive > 0, jump: o.p.cheer > 0 ? 0.3 : 0 });
+    }
+    const R = g.referee, w = g.match.ref.whistle;
+    if (inView(R, view)) paintPerson3d(R, { ...lookOf("walker"), avatar: R._avatar, phone: w > 0.55, wave: w > 0 && w <= 0.55 });
+  });
+  if (inView(g.ball, view)) drawMatchBall(g.ball, shoot ? BALL_R + (FOOTBALL.penalties.ballR * shoot.ky * 1.25 - BALL_R) * shoot.progress : BALL_R);
+}
+// ALGUIEN DE LA TANDA (`game/shootout.js`), con lo que esté haciendo: el portero tirado, el que celebra, quien espera
+function paintPlayerIn(shoot, o, extra = null) {
+  const s = stanceOf(shoot, o), SK = sink3d(), chair = o._avatar.wheelchair?.enabled ? o._avatar.wheelchair : null;
+  if (SK?.avatar && (s?.reach || s?.roll !== undefined || extra)) {
+    if (SK.avatar(o, o._avatar, { x: s?.x ?? o.x, y: s?.y ?? o.y, facing: s?.ang ?? o.ang, baseM: s?.baseM, roll: s?.roll, reach: s?.reach,
+      arms: s?.raised ? "raised" : null, seated: !!chair, chair, ph: o.ph, ...extra })) return;
+  }
+  paintPerson3d(s?.x === undefined ? o : { ...o, x: s.x, y: s.y, ang: s.ang }, { ...lookOf("walker"), avatar: o._avatar, owner: o, raised: s?.raised, jump: s?.jump || 0, baseM: s?.baseM || extra?.baseM || 0 });
+}
+/** Tu vehículo y vos en la tanda: estacionándose, bajándote, corriendo al punto, tirando y atajando. */
+export function drawShootoutPlayer(shoot, p, veh) {
+  const aboard = shoot.stage === "park" || shoot.stage === "done", door = shoot.door;
+  const seated = aboard || ((shoot.stage === "off" || shoot.stage === "on") && door.progress < 0.12);
+  claimed3d("player", () => paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : door }));
+  if (seated) return;
+  const moving = shoot.stage === "off" || shoot.stage === "on";
+  claimed3d("people", () => paintPlayerIn(shoot, shoot.shooter, moving ? { baseM: door.footHeightM, rider: door.transfer, reach: door.transfer?.reach } : null));
+}
+const BALL = FOOTBALL.ball, BALL_R = FOOTBALL.match.ballM;
+function drawMatchBall(b, BALL_R) {
+  const top = b.zM + BALL_R * 2, sun = sunShadow(1);
+  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha, BALL.shadow, (m) => {
+    const R = makeRig(ctx, b.x, b.y, 0, PX_PER_M, state.cam, m, V3D.shade, top); R.ball([0, 0, b.zM + BALL_R], BALL_R, BALL.white); R.flush(); return R;
+  });
+  claimed3d("people", () => {
+    const R = makeRig(ctx, b.x, b.y, b.heading, PX_PER_M, state.cam, "cam", V3D.shade, top), z = b.zM + BALL_R;
+    R.at(z, () => R.ball([0, 0, z], BALL_R, BALL.white));
+    // los parches ruedan con lo que anduvo: así se ve girar
+    for (let i = 0; i < 5; i++) {
+      const a = b.roll / BALL_R + i * Math.PI * 0.4, side = (i % 2 ? 1 : -1) * 0.34 * BALL_R, up = Math.sin(a);
+      R.at(z + 0.01 + up * 0.01, () => R.ball([Math.cos(a) * BALL_R * 0.72, side, z + up * BALL_R * 0.72], BALL_R * 0.36, BALL.patch, 6));
+    }
+    R.flush();
+  });
 }
 
 // EL PLAYERO. A person on the sand is a person in a swimsuit, and from above
@@ -1057,4 +1125,4 @@ function drawPlayerCarrying(p, veh) {
 }
 
 export {
-  drawGullFlock, drawAnimal, drawArcadeCoin, drawBeachBall, drawBoat, drawCar, drawFisher, drawGull, drawPed, drawSchool, drawPlayer, drawPlayerCarrying, drawSwimmer, drawTargetCustomer, drawTrain, drawTurnWind, drawVendor, paintHull, paintVehicle, paintVehicleModel, vehicleModelBounds };
+  drawGullFlock, drawAnimal, drawArcadeCoin, drawBeachBall, drawMatch, drawBoat, drawCar, drawFisher, drawGull, drawPed, drawSchool, drawPlayer, drawPlayerCarrying, drawSwimmer, drawTargetCustomer, drawTrain, drawTurnWind, drawVendor, paintHull, paintVehicle, paintVehicleModel, vehicleModelBounds };

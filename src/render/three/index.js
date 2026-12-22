@@ -95,6 +95,9 @@ function snapToTexel(light, texel) {
   p.x += sx; p.y += sy; p.z += sz;
 }
 
+/** La cámara está abajo: caminando por el parque o en los penales (`game/shootout.js`). */
+const onGround = () => state.parkWalk || state.shootout;
+
 export function setupPerspective(canvas) {
   const layer = document.createElement("canvas");
   layer.id = "game-perspective";
@@ -201,7 +204,7 @@ export function setupPerspective(canvas) {
   function focusOf(shot, p) {
     if (!shot?.eye) return [p.x, p.y];
     const [ex, ey, ez] = shot.eye, [ax, ay, az] = shot.aim, dz = az - ez;
-    const flatM = Math.hypot(ax - ex, ay - ey) / W.PX_PER_M, ahead = state.parkWalk ? WALK_FOCUS_M : 140;
+    const flatM = Math.hypot(ax - ex, ay - ey) / W.PX_PER_M, ahead = onGround() ? WALK_FOCUS_M : 140;
     let k = dz < -1e-3 ? (W.groundZAt(ax, ay) - ez) / dz : ahead / Math.max(1, flatM);
     k = clamp(k, 0, ahead / Math.max(1, flatM));
     return [ex + (ax - ex) * k, ey + (ay - ey) * k];
@@ -292,11 +295,11 @@ export function setupPerspective(canvas) {
     // profundidad y el suelo de cerca, el cordón y el pie de cada pared titilan. Nada de lo que se levanta pasa de
     // `TALLEST_M`, así que lo que está más cerca que eso del ojo no existe
     const above = camera.position.y - W.groundZAt(camera.position.x * W.PX_PER_M, camera.position.z * W.PX_PER_M);
-    const near = clamp((above - TALLEST_M) * 0.5, 0.09, 40);
+    const near = shot?.nearM || clamp((above - TALLEST_M) * 0.5, 0.09, 40);
     if (Math.abs(camera.near - near) > 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
     // …y LA SOMBRA CUBRE LO QUE SE VE: de cerca, `SHADOW_M` a cada lado del punto que se mira; desde arriba, el suelo
     // que encuadra la apertura (si no, de la vista de toda la cuadra los bordes salían sin sombras)
-    const walking = !!state.parkWalk && !!shot?.eye;
+    const walking = !!onGround() && !!shot?.eye;
     shadowMode(walking);
     const span = walking ? WALK_SHADOW_M
       : clamp(1.25 * Math.max(0, above) * Math.tan(camera.fov / 2 * Math.PI / 180) * Math.max(1, camera.aspect), SHADOW_M, SHADOW_MAX_M);
@@ -312,7 +315,7 @@ export function setupPerspective(canvas) {
     const mapWeight = fromMixed ? 1 - haze : 0;
     // Cerca de la vertical aún se ve el piso del mapa. Terminar de retirarlo
     // antes de que la cámara alcance el primer cuarto del descenso.
-    const transfer = fromMixed && walking && state.parkWalk.phase !== "walking";
+    const transfer = fromMixed && walking && (state.shootout ? state.shootout.progress < 1 : state.parkWalk.phase !== "walking");
     const floorWeight = transfer ? 1 - MathUtils.smoothstep(haze, 0, 0.22) : 0;
     const L = setLighting(mapWeight), darkness = nightLevel();
     skyColor.copy(L.sky);
@@ -334,7 +337,7 @@ export function setupPerspective(canvas) {
     materials.veiled.opacity = veilAlpha();
     // la vista del juego en 3D mira a plomo un rectángulo conocido: se trae y se recolecta sólo eso, sin niebla
     const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12
-      : state.parkWalk ? WALK_COLLECT_R : COLLECT_R;
+      : onGround() ? WALK_COLLECT_R : COLLECT_R;
     groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView);
     groundDetail.setDrivingSurface(floorWeight, frame, tSeconds);
     // la niebla se abre con `haze`: ninguna en la vista del juego, entera en la cámara libre; la del chofer (sin ojo
@@ -359,6 +362,7 @@ export function setupPerspective(canvas) {
     collector.setPlayerScale(mix(1, EFFECTS.view3d.cameras.drone.vehicleScale, free),
       surfacePoint(state.p.x, state.p.y, (state.zM ?? 0) + groundDetail.dropAt(state.p.x, state.p.y)));
     layer.style.visibility = "visible";
+    collector.faceCrowd(camera);
     collector.reflectRides(scene, camera, !!state.parkWalk?.photo?.pending);
     if (haze > 0) {
       // EL CIELO PRIMERO, el mundo encima: la niebla del mundo se funde con el horizonte de la bóveda
@@ -458,6 +462,7 @@ export function setupPerspective(canvas) {
     collector.setPlayerVisible(!state.attract);
     collector.setPlayerScale(1, surfacePoint(state.p.x, state.p.y, state.zM ?? 0));
     layer.style.visibility = "visible";
+    collector.faceCrowd(camera);
     const bg = scene.background;
     scene.background = null;
     renderer.setClearColor(0x000000, 0);

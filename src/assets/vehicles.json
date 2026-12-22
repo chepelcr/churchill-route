@@ -528,63 +528,113 @@
   },
   "vehicles": {
     "bici": {
-      "name": "Bicicleta repartidora",
-      "heightM": 1.6,
+      "name": "Bici banana",
+      "heightM": 1.65,
       "realM": [1.75, 0.6],
-      "body3d": [{"_": "la rueda de atrás", "at": [-0.6, 0], "size": [0.39, 0.08], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true, "wM": 0.05}, {"_": "la rueda de adelante", "at": [0.6, 0], "size": [0.39, 0.08], "z": [0, 0.68], "ink": "#1d1f24", "wheel": true, "wM": 0.05, "steer": true}, {"_": "el tubo de arriba: desde arriba es la bici", "at": [0.1, 0], "size": [0.42, 0.1], "z": [0.8, 0.86], "ink": "$color"}, {"_": "el tubo de abajo", "tube": [[0.32, 0, 0.82], [-0.05, 0, 0.4]], "wM": 0.06, "ink": "$color"}, {"_": "el tubo del asiento", "tube": [[-0.05, 0, 0.4], [-0.13, 0, 0.84]], "wM": 0.05, "ink": "$color"}, {"_": "las vainas de abajo", "tube": [[-0.05, 0, 0.4], [-0.6, 0, 0.34]], "wM": 0.04, "ink": "$color"}, {"_": "las vainas de arriba", "tube": [[-0.13, 0, 0.84], [-0.6, 0, 0.34]], "wM": 0.035, "ink": "$color"}, {"_": "la horquilla", "tube": [[0.33, 0, 0.84], [0.6, 0, 0.34]], "wM": 0.045, "ink": "#3a3a40", "steer": true}, {"_": "el tubo de la dirección", "tube": [[0.31, 0, 0.78], [0.34, 0, 0.96]], "wM": 0.06, "ink": "$color"}, {"_": "la potencia", "tube": [[0.34, 0, 0.96], [0.38, 0, 1.02]], "wM": 0.04, "ink": "#3a3a40", "steer": true}, {"_": "el manubrio", "at": [0.38, 0], "size": [0.04, 0.95], "z": [1.0, 1.05], "ink": "#3a3a40", "steer": true}, {"_": "la tija", "tube": [[-0.13, 0, 0.84], [-0.15, 0, 0.9]], "wM": 0.035, "ink": "#3a3a40"}, {"_": "el sillín", "at": [-0.19, 0], "size": [0.15, 0.3], "z": [0.9, 0.95], "ink": "#2a2a30"}, {"_": "los pedales", "at": [-0.05, 0], "size": [0.1, 0.7], "z": [0.38, 0.42], "ink": "#3a3a40"}],
-      "driver": {"at": [-0.2, 0], "seatM": 0.95, "hands": [0.38, 0.85, 1.05], "legs": {"knee": [0.1, 0.4, 0.74], "foot": [-0.05, 0.5, 0.3], "pedal": [0.12, 0.11]}, "feet": {"crank": {"at": [-0.05, 0.4], "rM": 0.15, "perM": 0.24, "vM": 0.13, "armM": 0.035, "pedalM": [0.1, 0.09], "ink": "#3a3a40"}}},
+      "body3d": [
+        {"_": "la rueda de atrás, de goma gorda en el segundo color", "at": [-0.6, 0], "size": [0.4, 0.13], "z": [0, 0.7], "ink": "$roof", "wheel": true, "wM": 0.085},
+        {"_": "la rueda de adelante", "at": [0.6, 0], "size": [0.4, 0.13], "z": [0, 0.7], "ink": "$roof", "wheel": true, "wM": 0.085, "steer": true},
+        {"_": "los guardabarros: desde arriba es lo que se ve de las ruedas", "at": [-0.62, 0], "size": [0.3, 0.12], "z": [0.71, 0.75], "ink": "$color"},
+        {"_": "el de adelante", "at": [0.6, 0], "size": [0.26, 0.12], "z": [0.71, 0.75], "ink": "$color", "steer": true},
+        {"_": "el tubo curvo de arriba", "tube": [[-0.2, 0, 0.74], [0.08, 0, 0.88]], "wM": 0.055, "ink": "$color"},
+        {"_": "sigue la curva", "tube": [[0.08, 0, 0.88], [0.36, 0, 0.86]], "wM": 0.055, "ink": "$color"},
+        {"_": "el segundo tubo", "tube": [[-0.2, 0, 0.62], [0.1, 0, 0.73]], "wM": 0.04, "ink": "$color"},
+        {"_": "sigue", "tube": [[0.1, 0, 0.73], [0.37, 0, 0.76]], "wM": 0.04, "ink": "$color"},
+        {"_": "el tubo de abajo, en ese", "tube": [[0.37, 0, 0.76], [0.22, 0, 0.5]], "wM": 0.06, "ink": "$color"},
+        {"_": "sigue hasta los pedales", "tube": [[0.22, 0, 0.5], [-0.05, 0, 0.4]], "wM": 0.06, "ink": "$color"},
+        {"_": "el tubo del asiento", "tube": [[-0.05, 0, 0.4], [-0.22, 0, 0.88]], "wM": 0.05, "ink": "$color"},
+        {"_": "las vainas de abajo", "tube": [[-0.05, 0, 0.4], [-0.6, 0, 0.35]], "wM": 0.04, "ink": "$color"},
+        {"_": "las vainas de arriba", "tube": [[-0.2, 0, 0.74], [-0.6, 0, 0.35]], "wM": 0.035, "ink": "$color"},
+        {"_": "la horquilla", "tube": [[0.36, 0, 0.86], [0.6, 0, 0.35]], "wM": 0.05, "ink": "$color", "steer": true},
+        {"_": "la potencia", "tube": [[0.35, 0, 0.86], [0.3, 0, 1.08]], "wM": 0.04, "ink": "#3a3a40", "steer": true},
+        {"_": "el manubrio, echado hacia atrás", "at": [0.28, 0], "size": [0.05, 0.5], "z": [1.07, 1.12], "ink": "#3a3a40", "steer": true},
+        {"_": "un cacho del manubrio", "tube": [[0.3, -0.45, 1.1], [0.12, -0.92, 1.08]], "wM": 0.045, "ink": "$roof", "steer": true},
+        {"_": "un cacho del manubrio", "tube": [[0.3, 0.45, 1.1], [0.12, 0.92, 1.08]], "wM": 0.045, "ink": "$roof", "steer": true},
+        {"_": "la canasta", "at": [0.78, 0], "size": [0.17, 0.5], "z": [0.8, 1.02], "ink": "#3a3a40", "steer": true},
+        {"_": "su fondo, que es lo que se ve adentro", "at": [0.78, 0], "size": [0.14, 0.42], "z": [1.02, 1.03], "ink": "#6b6f78", "steer": true},
+        {"_": "la parrilla", "at": [-0.66, 0], "size": [0.2, 0.34], "z": [0.79, 0.81], "ink": "#3a3a40"},
+        {"_": "el sillín ancho", "at": [-0.26, 0], "size": [0.15, 0.42], "z": [0.92, 0.98], "ink": "#2a2a30"},
+        {"_": "su franja", "at": [-0.3, 0], "size": [0.05, 0.3], "z": [0.98, 0.985], "ink": "$roof"},
+        {"_": "los pedales", "at": [-0.05, 0], "size": [0.1, 0.7], "z": [0.38, 0.42], "ink": "#3a3a40"}
+      ],
+      "driver": {"at": [-0.23, 0], "seatM": 0.98, "hands": [0.18, 0.82, 1.12], "legs": {"knee": [0.1, 0.4, 0.74], "foot": [-0.05, 0.5, 0.3], "pedal": [0.12, 0.11]}, "feet": {"crank": {"at": [-0.05, 0.4], "rM": 0.15, "perM": 0.24, "vM": 0.13, "armM": 0.035, "pedalM": [0.1, 0.09], "ink": "#3a3a40"}}},
       "cargoM": 1.6,
       "kind": "bike",
       "cargo3d": {"at": [-0.66, 0], "zM": 0.8},
       "medium": "land",
-      "stats": {
-        "accel": 212,
-        "top": 225,
-        "turn": 3.4,
-        "grip": 0.9,
-        "melt": 0.7
-      },
+      "stats": {"accel": 212, "top": 225, "turn": 3.4, "grip": 0.9, "melt": 0.7},
       "w": 20,
       "h": 13,
-      "color": "#2e8bd6",
-      "roof": "#ffe6b3",
+      "color": "#26222c",
+      "roof": "#35d04c",
       "free": true,
-      "voice": {
-        "type": "triangle",
-        "base": 190,
-        "span": 150,
-        "filter": 1300,
-        "gain": 0.022,
-        "detune": 3
-      },
+      "voice": {"type": "triangle", "base": 190, "span": 150, "filter": 1300, "gain": 0.022, "detune": 3},
       "voiceNote": "nearly silent — a freewheel whir, not a motor",
       "parts": [
-        {
-          "ref": "bikeWheels"
-        },
-        {
-          "ref": "bikeFrame"
-        },
-        {
-          "ref": "bikeRider"
-        }
+        {"shape": "ellipse", "fill": "$roof", "cx": [-1, 3], "cy": 0, "rx": 3.8, "ry": 2.4},
+        {"shape": "ellipse", "fill": "$roof", "cx": [1, -3.4], "cy": 0, "rx": 3.8, "ry": 2.4},
+        {"ref": "bikeFrame"},
+        {"shape": "roundRect", "fill": "#3a3a40", "note": "la canasta de adelante", "x": [1, -4], "y": -3, "w": 4.4, "h": 6, "r": 1},
+        {"shape": "rect", "fill": "#6b6f78", "x": [1, -3], "y": -2, "w": 2.4, "h": 4},
+        {"ref": "bikeRider"}
       ],
-      "effects": {
-        "headlights": { "frontCount": 1, "rearCount": 1 },
-        "shadow": {},
-        "turnWind": {},
-        "bank": {},
-        "speedLines": {}
-      },
-      "cargo": {
-        "style": "bag",
-        "mount": {
-          "x": -4.2,
-          "y": 0,
-          "scale": 0.72,
-          "straps": true
-        }
-      }
+      "effects": {"headlights": {"frontCount": 1, "rearCount": 1}, "shadow": {}, "turnWind": {}, "bank": {}, "speedLines": {}},
+      "cargo": {"style": "bag", "mount": {"x": -4.2, "y": 0, "scale": 0.72, "straps": true}}
+    },
+    "chopper": {
+      "name": "Chopper",
+      "heightM": 1.75,
+      "realM": [1.65, 0.72],
+      "body3d": [
+        {"_": "la rueda grande de atrás", "at": [-0.58, 0], "size": [0.376, 0.1], "z": [0, 0.62], "ink": "#1d1f24", "wheel": true, "wM": 0.06},
+        {"_": "la chica de adelante", "at": [0.7, 0], "size": [0.27, 0.09], "z": [0, 0.45], "ink": "#1d1f24", "wheel": true, "wM": 0.05, "steer": true},
+        {"_": "el guardabarros cromado de atrás", "at": [-0.6, 0], "size": [0.28, 0.12], "z": [0.63, 0.66], "ink": "#c3cad1"},
+        {"_": "el de adelante", "at": [0.7, 0], "size": [0.2, 0.11], "z": [0.46, 0.49], "ink": "#c3cad1", "steer": true},
+        {"_": "un tubo de arriba", "tube": [[0.42, -0.07, 0.74], [-0.6, -0.12, 0.6]], "wM": 0.035, "ink": "$color"},
+        {"_": "un tubo de arriba", "tube": [[0.42, 0.07, 0.74], [-0.6, 0.12, 0.6]], "wM": 0.035, "ink": "$color"},
+        {"_": "la consola negra sobre el cuadro", "at": [0.18, 0], "size": [0.18, 0.12], "z": [0.72, 0.77], "ink": "#2a2a30"},
+        {"_": "el tubo grueso de abajo", "tube": [[0.44, 0, 0.62], [-0.07, 0, 0.38]], "wM": 0.07, "ink": "$color"},
+        {"_": "el tubo del asiento", "tube": [[-0.07, 0, 0.36], [-0.26, 0, 0.76]], "wM": 0.05, "ink": "$color"},
+        {"_": "las vainas de abajo", "tube": [[-0.07, 0, 0.36], [-0.58, 0, 0.31]], "wM": 0.04, "ink": "$color"},
+        {"_": "las de arriba", "tube": [[-0.6, 0, 0.6], [-0.58, 0, 0.31]], "wM": 0.04, "ink": "$color"},
+        {"_": "la horquilla", "tube": [[0.44, 0, 0.82], [0.7, 0, 0.22]], "wM": 0.05, "ink": "$color", "steer": true},
+        {"_": "la potencia", "tube": [[0.42, 0, 0.8], [0.37, 0, 0.98]], "wM": 0.04, "ink": "#c3cad1", "steer": true},
+        {"_": "el manubrio alto sube", "tube": [[0.37, 0, 0.98], [0.3, -0.62, 1.33]], "wM": 0.035, "ink": "#c3cad1", "steer": true},
+        {"_": "y vuelve atrás hasta el puño", "tube": [[0.3, -0.62, 1.33], [0.04, -0.8, 1.32]], "wM": 0.045, "ink": "#2a2a30", "steer": true},
+        {"_": "el manubrio alto sube", "tube": [[0.37, 0, 0.98], [0.3, 0.62, 1.33]], "wM": 0.035, "ink": "#c3cad1", "steer": true},
+        {"_": "y vuelve atrás hasta el puño", "tube": [[0.3, 0.62, 1.33], [0.04, 0.8, 1.32]], "wM": 0.045, "ink": "#2a2a30", "steer": true},
+        {"_": "el asiento banana", "at": [-0.3, 0], "size": [0.3, 0.32], "z": [0.82, 0.9], "ink": "#2a2a30"},
+        {"_": "su respaldo", "at": [-0.66, 0], "size": [0.07, 0.32], "z": [0.9, 1.14], "ink": "#2a2a30"},
+        {"_": "la barra cromada del respaldo", "tube": [[-0.6, -0.32, 0.6], [-0.74, -0.3, 1.34]], "wM": 0.03, "ink": "#c3cad1"},
+        {"_": "la barra cromada del respaldo", "tube": [[-0.6, 0.32, 0.6], [-0.74, 0.3, 1.34]], "wM": 0.03, "ink": "#c3cad1"},
+        {"_": "su arco", "tube": [[-0.74, -0.3, 1.34], [-0.74, 0.3, 1.34]], "wM": 0.03, "ink": "#c3cad1"},
+        {"_": "la parrilla corta", "at": [-0.88, 0], "size": [0.12, 0.3], "z": [0.62, 0.64], "ink": "#c3cad1"},
+        {"_": "los pedales", "at": [-0.07, 0], "size": [0.1, 0.65], "z": [0.34, 0.38], "ink": "#3a3a40"}
+      ],
+      "driver": {"at": [-0.26, 0], "seatM": 0.9, "hands": [0.12, 0.8, 1.33], "legs": {"knee": [0.12, 0.42, 0.72], "foot": [-0.07, 0.5, 0.28], "pedal": [0.12, 0.11]}, "feet": {"crank": {"at": [-0.07, 0.36], "rM": 0.15, "perM": 0.24, "vM": 0.13, "armM": 0.035, "pedalM": [0.1, 0.09], "ink": "#3a3a40"}}},
+      "cargoM": 1.6,
+      "kind": "bike",
+      "cargo3d": {"at": [-0.9, 0], "zM": 0.64},
+      "medium": "land",
+      "stats": {"accel": 252, "top": 264, "turn": 3.25, "grip": 0.92, "melt": 0.75},
+      "w": 20,
+      "h": 13,
+      "color": "#f0641e",
+      "roof": "#f7f4ea",
+      "voice": {"type": "triangle", "base": 190, "span": 150, "filter": 1300, "gain": 0.022, "detune": 3},
+      "voiceNote": "nearly silent — a freewheel whir, not a motor",
+      "parts": [
+        {"shape": "ellipse", "fill": "#26222c", "cx": [-1, 3], "cy": 0, "rx": 3.6, "ry": 2.2},
+        {"shape": "ellipse", "fill": "#26222c", "cx": [1, -2.4], "cy": 0, "rx": 2.6, "ry": 1.8},
+        {"ref": "bikeFrame"},
+        {"shape": "roundRect", "fill": "#2a2a30", "note": "el asiento banana", "x": [-1, 3.5], "y": -1.9, "w": 7, "h": 3.8, "r": 1.6},
+        {"shape": "rect", "fill": "#c3cad1", "note": "la barra del respaldo", "x": [-1, 2], "y": -2.6, "w": 1.2, "h": 5.2},
+        {"shape": "rect", "fill": "#c3cad1", "note": "el manubrio alto", "x": [1, -6.4], "y": [-1, 0.6], "w": 1.4, "h": [2, -1.2]},
+        {"ref": "bikeRider"}
+      ],
+      "effects": {"headlights": {"frontCount": 1, "rearCount": 1}, "shadow": {}, "turnWind": {}, "bank": {}, "speedLines": {}},
+      "cargo": {"style": "bag", "mount": {"x": -4.2, "y": 0, "scale": 0.72, "straps": true}},
+      "price": 650
     },
     "scooter": {
       "name": "Scooter retro",

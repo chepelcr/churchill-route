@@ -15,9 +15,18 @@
 // La geometría sale en PÍXELES DE MUNDO (el cuerpo se arma con un marco identidad) y las alturas en
 // metros, como cualquier cuerpo. Se arma una vez por estadio.
 import { buildBody } from "./bodyGeometry.js";
-import { queueBody } from "./bodies.js";
+import { queueBody, queueOverLike } from "./bodies.js";
 import { PX_PER_M } from "../../domain/units.js";
-import { lastT } from "./gfx.js";
+import { ctx, lastT } from "./gfx.js";
+import { hash01 } from "./primitives.js";
+import { paintAvatarSprite } from "./avatar2d.js";
+import { sink3d } from "../sink3d.js";
+import { randomAvatar, wearKit } from "../../avatar/index.js";
+import { cheerNear } from "../../game/matches.js";
+import { shootoutCheer } from "../../game/shootout.js";
+import { tuning } from "../../game/tuning.js";
+import ACTORS from "../../assets/actors.json" with { type: "json" };
+import FOOTBALL from "../../content/football.json" with { type: "json" };
 import { registerOccluderSource } from "./nightlights.js";
 import { parallaxOffset } from "./depth.js";
 import { state } from "../../game/state.js";
@@ -144,10 +153,66 @@ function building(q, S, I, ppm, name) {
   return out;
 }
 
+// LA GENTE DE LA GRADERÍA (`football.json → stands`): personas de Tsuru, un asiento por `gapM` en cada escalón y `fill` de
+// ellos ocupados, sin tapar los pasillos. En la tribuna techada van dos filas en el balcón, que desde arriba tapa el techo
+// (`roofed`). Con una semilla por lugar: siempre los mismos, en el mismo asiento.
+const SEATS = FOOTBALL.stands;
+const fans = new Map();
+function fanOf(n) {
+  let look = fans.get(n);
+  if (!look) {
+    look = randomAvatar(`graderia:${n}`, SEATS.wardrobe);
+    look = { ...look, accessories: [], bag: null, wheelchair: { ...look.wheelchair, enabled: false } };
+    if (n < SEATS.looks * SEATS.homeK) look = wearKit({ ...look, dress: null }, { shirt: FOOTBALL.teams[0].kit });
+    fans.set(n, look);
+  }
+  return look;
+}
+function seatsOf(q, S, ppm, salt) {
+  const F = standFrame(q), out = [], Lm = F.L / ppm, facing = Math.atan2(-F.n[1], -F.n[0]);
+  const seat = (p, z, row, i, roofed) => {
+    const h = hash01(salt * 31.7 + row * 17.3 + i * 5.13), k = hash01(h * 977.7 + i);
+    if (h > SEATS.fill) return;
+    const n = Math.floor(k * SEATS.looks), seated = row > 0 && !roofed && hash01(h * 311.1 + 7) > SEATS.standK;
+    out.push({ x: p[0], y: p[1], z: z - (seated ? SEATS.drop : 0), facing, seated, roofed, n, h: h / SEATS.fill, ph: k * 40 });
+  };
+  const count = Math.floor(Lm / SEATS.gapM);
+  if (S.kind === "building") {
+    for (let row = 0; row < 2; row++) for (let i = 0; i < count; i++)
+      seat(add(lerp(F.A, F.B, (i + 0.5) / count), F.n, (-(S.innerM || 0) + 0.7 + row * 1.6) * ppm), S.groundM + 0.25, row, i, true);
+    return out;
+  }
+  const over = (S.overM || 0) * ppm, N = S.steps, aisles = S.aisleEveryM ? Math.max(1, Math.round(Lm / S.aisleEveryM)) : 0;
+  for (let row = 0; row < N; row++) for (let i = 0; i < count; i++) {
+    const v = (i + 0.5 + (row % 2 ? 0.3 : -0.1)) / count;
+    if (aisles) { const a = Math.round(v * aisles); if (a > 0 && a < aisles && Math.abs(v - a / aisles) * Lm < S.aisleM / 2 + 0.55) continue; }
+    const p = lerp(lerp(F.A, F.B, v), lerp(add(F.D, F.n, over), add(F.C, F.n, over), v), (row + 0.35) / N);
+    seat(p, S.frontM + (S.backM - S.frontM) * row / Math.max(1, N - 1), row, i, false);
+  }
+  return out;
+}
+const lean = (x, y) => (m) => { const o = parallaxOffset(state.cam, x, y, m, PX_PER_M); return [o.dx, o.dy]; };
+/** Pinta (o entrega) a la gente de un estadio: se levanta y salta con el gol. */
+function paintSeats(lm, seats) {
+  const SK = sink3d(), shoot = state.shootout, keep = tuning.quality().stands ?? 1, t = lastT / 1000;
+  if (SK && !SK.spectator) return;
+  const mood = shoot ? (shootoutCheer(shoot) ? 2 : 0) : cheerNear(lm.x, lm.y), view = SK ? null : { m: ctx.getTransform(), w: ctx.canvas.width, h: ctx.canvas.height };
+  for (const s of seats) {
+    if (s.h > keep || (s.roofed && !SK)) continue;
+    // con el gol de Puntarenas salta casi todo el estadio; con el de la visita, unos pocos
+    const up = mood === 2 ? s.ph % 1 < 0.85 : mood === 1 ? s.ph % 1 > 0.88 : false;
+    const seated = s.seated && !up, z = s.z + (s.seated && up ? SEATS.drop : 0) + (up ? Math.abs(Math.sin(t * 6 + s.ph)) * SEATS.jumpM : 0), arms = up ? "raised" : null;
+    if (SK) { SK.spectator({ x: s.x, y: s.y, z, baseAt: [lm.x, lm.y], facing: s.facing, look: s.n, profile: fanOf(s.n), seated, arms }); continue; }
+    const sx = view.m.a * s.x + view.m.c * s.y + view.m.e, sy = view.m.b * s.x + view.m.d * s.y + view.m.f;
+    if (sx < -60 || sy < -60 || sx > view.w + 60 || sy > view.h + 120) continue;
+    paintAvatarSprite(ctx, fanOf(s.n), { x: s.x, y: s.y, facing: s.facing, lean: lean(s.x, s.y), floorZ: z, heightM: ACTORS.person3d.topM, ppm: PX_PER_M, moving: false, seated, arms, chair: null });
+  }
+}
+
 /** Arma (una vez) el estadio entero: un cuerpo por clase de grada. */
 function buildStadium(lm, quads, cfg) {
   const ppm = PX_PER_M, sides = lm.stands?.sides || quads.map(() => lm.stands?.side);
-  const groups = {}, occluders = lm.footprint?.length >= 6 ? [lm.footprint] : [], tops = [];
+  const seats = [], groups = {}, occluders = lm.footprint?.length >= 6 ? [lm.footprint] : [], tops = [];
   quads.forEach((q, i) => {
     const S = { roofFrom: cfg.roofFrom, ...(cfg.sides.all || {}), ...(cfg.sides[sides[i]] || {}), ...(cfg.quads?.[i] || {}) };
     // `flip`: la grada mira al otro lado —la baranda en su espalda y la espalda contra la cancha—, sobre la
@@ -158,6 +223,7 @@ function buildStadium(lm, quads, cfg) {
     // LO QUE TAPA LA LUZ DE LA CALLE: la franja donde se para y su TAPA tal como se ve —la grada de su borde
     // de adelante a la espalda que vuela `overM` sobre la calle; la tribuna, su techo—. Lo de debajo del vuelo
     // NO tapa: ahí la calle sigue alumbrada, y la luz se ve salir de abajo de la grada
+    seats.push(...seatsOf(q, S, ppm, i + 1));
     const Fq = standFrame(q);
     occluders.push([...Fq.A, ...Fq.B, ...Fq.C, ...Fq.D]);
     if (S.kind === "terrace") {
@@ -178,7 +244,7 @@ function buildStadium(lm, quads, cfg) {
     S.x = (S.x0 + S.x1) / 2; S.y = (S.y0 + S.y1) / 2;
     return S;
   });
-  return { bodies, occluders, tops };
+  return { bodies, occluders, tops, seats };
 }
 
 // LOS ESTADIOS ENCOLADOS EN ESTE CUADRO, con lo que tapa: `nightlights.js` no deja que el pozo de una lámpara
@@ -207,6 +273,8 @@ export function queueStadium3d(lm, quads, cfg) {
   if (!one) built.set(lm.id, (one = buildStadium(lm, quads, cfg)));
   // la paleta del estadio que el mundo emite (`$tierA`, `$tierB`, `$structure`)
   for (const S of one.bodies) queueBody(S, lm.stands?.palette || null, null, true);
+  // la gente, encima de su grada y debajo de las torres de luz
+  queueOverLike({ x: lm.x, y: lm.y, paint: () => paintSeats(lm, one.seats) }, true);
   queuedOccluders.set(lm.id, { t: lastT, polys: one.occluders, tops: one.tops, towers: !!lm.towers, hasPitch: lm.footprint?.length >= 6 });
   return true;
 }

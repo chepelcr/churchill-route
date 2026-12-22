@@ -51,6 +51,38 @@
   "recipes": {
     "_note": "One-shots, as a list of steps. `tone` is an oscillator with an optional glide and lowpass; `noise` is a burst of the shared white-noise buffer through an optional bandpass. `at` is seconds from the trigger, which is how a three-note arpeggio is three steps and not three timers.",
     "_units": "`from`/`to` Hz, `dur`/`at` seconds, `gain` 0..1, `filterHz`/`band` Hz.",
+    "whistle": {
+      "bus": "sfx",
+      "note": "el pito del árbitro: dos tonos muy juntos que baten, con la bolita (el ruido) encima",
+      "steps": [
+        { "tone": { "type": "square", "from": 2280, "to": 2330, "dur": 0.34, "gain": 0.05 } },
+        { "tone": { "type": "sine", "from": 2360, "to": 2300, "dur": 0.34, "gain": 0.07 } },
+        { "noise": { "dur": 0.3, "gain": 0.03, "band": 2500 } }
+      ]
+    },
+    "kick": {
+      "bus": "sfx",
+      "steps": [
+        { "tone": { "type": "sine", "from": 190, "to": 70, "dur": 0.09, "gain": 0.2 } },
+        { "noise": { "dur": 0.035, "gain": 0.06, "band": 900 } }
+      ]
+    },
+    "crowd_goal": {
+      "bus": "sfx",
+      "note": "la barra que grita el gol: ruido en dos bandas de voz que sube y se apaga",
+      "steps": [
+        { "noise": { "dur": 1.6, "gain": 0.16, "band": 620 } },
+        { "noise": { "dur": 1.9, "gain": 0.11, "band": 1150, "at": 0.12 } },
+        { "noise": { "dur": 1.2, "gain": 0.07, "band": 820, "at": 0.9 } }
+      ]
+    },
+    "crowd_ooh": {
+      "bus": "sfx",
+      "steps": [
+        { "noise": { "dur": 0.7, "gain": 0.09, "band": 480 } },
+        { "noise": { "dur": 0.55, "gain": 0.05, "band": 760, "at": 0.08 } }
+      ]
+    },
     "menu_move": {
       "bus": "sfx",
       "steps": [

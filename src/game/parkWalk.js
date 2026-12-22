@@ -2,7 +2,7 @@ import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { updateBell, updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
-import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
+import { EXPLORE_REALM, GAME_MODE, VEHICLE_KIND } from "../domain/vocabulary.generated.js";
 import { state, pedestrians, traffic } from "./state.js";
 import { input, keys, pad } from "./input.js";
 import { SURFACE } from "./surfaces.js";
@@ -67,6 +67,7 @@ export function parkWalkFloor(x, y) {
 // Tiempo, salida longitudinal, altura al pasar el asiento y cadencia del paso.
 const exits = {
   bici: { time: 1.42, forward: -0.85, lift: 0.34, swing: 0.66 },
+  chopper: { time: 1.46, forward: -0.8, lift: 0.36, swing: 0.7 },
   scooter: { time: 1.56, forward: -0.45, lift: 0.48, swing: 0.82 },
   tuktuk: { time: 1.62, forward: 0.08, lift: 0.18, swing: 0.52 },
   cart: { time: 1.6, forward: 1.3, lift: 0.18, swing: 0.5 },
@@ -438,6 +439,47 @@ function recoverPath(walk) {
   }
 }
 
+/** Un cuadro de bajarse (`leaving`) o de subirse (`boarding`): del asiento a la puerta y de ahí a su lugar. Devuelve
+ *  true al quedar sentado. Lo usa también la tanda de penales (`shootout.js`). */
+export function passDoor(walk, dt) {
+  const actor = walk.actor;
+  const exiting = walk.phase === "leaving";
+  walk.progress = clamp(walk.progress + dt / walk.animation.time * (exiting ? 1 : -1), 0, 1);
+  const u = walk.progress, move = smooth(clamp((u - 0.19) / 0.49, 0, 1));
+  const step = smooth(clamp((u - 0.68) / 0.32, 0, 1));
+  const door = walk.step, foot = exiting ? door : walk.start;
+  const twoWheels = state.veh.kind === VEHICLE_KIND.BIKE;
+  const swing = twoWheels && !inChair() ? Math.sin(move * Math.PI) : 0;
+  for (const k of ["x", "y"]) actor[k] = mix(mix(walk.seat[k], door[k], move), foot[k], step);
+  const stepAngle = twoWheels ? smooth(move) : smooth(clamp(u / 0.46, 0, 1));
+  actor.ang = state.p.a + turn(state.p.a, walk.facing) * stepAngle;
+  if (!exiting) actor.ang += turn(actor.ang, foot.ang) * step;
+  const seatZ = (state.veh.driver?.seatM || 0) * FREE_K;
+  const seated = 1 - smooth(clamp((u - 0.2) / 0.35, 0, 1));
+  walk.transfer = !inChair() && u < 0.68 && !state.veh.driver?.standing ? {
+    seated, swing, side: -walk.side, bench: !twoWheels,
+    reach: twoWheels && move < 0.55 ? { R: [0.59, 0.8, 0.32], L: [0.59, 0.8, -0.32] } : null,
+  } : null;
+  walk.footHeightM = Math.max(0, seatZ - (inChair() ? 0 : 0.41)) * (1 - move)
+    + (inChair() ? 0 : Math.sin(move * Math.PI) * walk.animation.lift);
+  walk.stride = Math.sin(move * Math.PI) * walk.animation.swing;
+  walk.gait = Math.sin(move * Math.PI * 2);
+  if (exiting && u >= 1) {
+    walk.phase = "walking";
+    walk.lookYaw = actor.ang;
+  }
+  return !exiting && u <= 0;
+}
+
+/** La puerta del vehículo del lado que queda más cerca de (x, y). Con la vista del juego el vehículo se ve a su tamaño
+ *  de juego, así que se pisa afuera de ese ancho. */
+export function doorTowards(x, y) {
+  const car = state.p, { seat, animation, steps } = parkingSpots(), c = Math.cos(car.a), s = Math.sin(car.a);
+  const near = steps.sort((a, b) => Math.hypot(a.step.x - x, a.step.y - y) - Math.hypot(b.step.x - x, b.step.y - y))[0];
+  const v = near.side * (state.veh.h / 2 + 0.9 * ppm), u = (near.step.x - car.x) * c + (near.step.y - car.y) * s;
+  return { ...near, step: { x: car.x + u * c - v * s, y: car.y + u * s + v * c }, seat, animation };
+}
+
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
   if (walk.intro) {
@@ -453,32 +495,7 @@ export function updateParkWalk(dt) {
   if (walk.checkPath && walk.phase === "walking") recoverPath(walk);
   const fromX = actor.x, fromY = actor.y;
   if (walk.phase !== "walking") {
-    const exiting = walk.phase === "leaving";
-    walk.progress = clamp(walk.progress + dt / walk.animation.time * (exiting ? 1 : -1), 0, 1);
-    const u = walk.progress, move = smooth(clamp((u - 0.19) / 0.49, 0, 1));
-    const step = smooth(clamp((u - 0.68) / 0.32, 0, 1));
-    const door = walk.step, foot = exiting ? door : walk.start;
-    const twoWheels = state.vehicleKey === "scooter" || state.vehicleKey === "bici";
-    const swing = twoWheels && !inChair() ? Math.sin(move * Math.PI) : 0;
-    for (const k of ["x", "y"]) actor[k] = mix(mix(walk.seat[k], door[k], move), foot[k], step);
-    const stepAngle = twoWheels ? smooth(move) : smooth(clamp(u / 0.46, 0, 1));
-    actor.ang = state.p.a + turn(state.p.a, walk.facing) * stepAngle;
-    if (!exiting) actor.ang += turn(actor.ang, foot.ang) * step;
-    const seatZ = (state.veh.driver?.seatM || 0) * FREE_K;
-    const seated = 1 - smooth(clamp((u - 0.2) / 0.35, 0, 1));
-    walk.transfer = !inChair() && u < 0.68 && !state.veh.driver?.standing ? {
-      seated, swing, side: -walk.side, bench: !twoWheels,
-      reach: twoWheels && move < 0.55 ? { R: [0.59, 0.8, 0.32], L: [0.59, 0.8, -0.32] } : null,
-    } : null;
-    walk.footHeightM = Math.max(0, seatZ - (inChair() ? 0 : 0.41)) * (1 - move)
-      + (inChair() ? 0 : Math.sin(move * Math.PI) * walk.animation.lift);
-    walk.stride = Math.sin(move * Math.PI) * walk.animation.swing;
-    walk.gait = Math.sin(move * Math.PI * 2);
-    if (exiting && u >= 1) {
-      walk.phase = "walking";
-      walk.lookYaw = actor.ang;
-    }
-    if (!exiting && u <= 0) { state.parkWalk = null; stopVehicle(); }
+    if (passDoor(walk, dt)) { state.parkWalk = null; stopVehicle(); }
   } else {
     // el control: el stick derecho gira la cámara como un arrastre, los bumpers acercan y alejan
     if (pad.lookX || pad.lookY) orbitParkWalk(pad.lookX * dt * 420, pad.lookY * dt * 300);

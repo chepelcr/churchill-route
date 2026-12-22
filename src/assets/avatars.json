@@ -771,6 +771,10 @@
       }
     }
   },
+  "crowd3d": {
+    "_note": "LA GENTE DE LAS GRADERÍAS EN 3D (`three/crowd.js`): una lámina por persona con su modelo horneado a `cellPx` píxeles por celda en un atlas de `atlas` px con cuadros de `cell`. Con la cámara más empinada que `steep` (seno) se usa la inclinación de `sprite2d.elevDeg`, y si no `lowElevDeg`. `pushM`: cuánto se acerca la lámina al ojo, de frente y desde arriba, para que el escalón de atrás no la corte. `bakeMs` por cuadro y el atlas sube cada `uploadEvery` cuadros.",
+    "cellPx": 1.7, "cell": [64, 85], "atlas": [1024, 2048], "steep": 0.72, "lowElevDeg": 8, "pushM": [0.25, 2.4], "bakeMs": 4, "uploadEvery": 8
+  },
   "sprite2d": {
     "_note": "LA GENTE EN EL LIENZO 2D (`c2d/avatar2d.js`): cada persona es SU modelo de vóxeles —el mismo de la capa 3D, posado con el mismo paso— rasterizado en la CPU (`avatar/bake2d.js`) por una cámara que la mira desde arriba en ángulo (`elevDeg`): se le ve la coronilla y el cuerpo, con volumen por la luz de arriba (`light`), y un contorno de pixel art. Se para de pie en la pantalla, corrida de lado con el pinhole (`leanK`) y alargada o acortada con lo que el pinhole la empuja hacia arriba o abajo (`leanUpK`, nunca menos de `minK`). Se hornea en `dirs` direcciones y `walkFrames` cuadros del paso, a `cellPx` píxeles por celda, como mucho `bakeMs` milisegundos por cuadro de juego; mientras su modelo se talla o su cuadro se hornea, la persona es su sprite plano de Tsuru (`perFrame` composiciones por cuadro, `cache` guardadas). `crispPx`: desde cuántos píxeles de pantalla por celda va nítido.",
     "leanK": 0.45,

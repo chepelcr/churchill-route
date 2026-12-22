@@ -1,4 +1,6 @@
 import { Paints, Upgrades, PurchaseDialog, Workshop } from "../Workshop.jsx";
+import { SportShelf, sportGear, SportStage } from "../SportKit.jsx";
+import FOOTBALL from "../../content/football.json";
 import CategoryBar from "../CategoryBar.jsx";
 import HolidayLibrary from "../HolidayLibrary.jsx";
 import React, { useState, useEffect } from "react";
@@ -6,7 +8,7 @@ import { PixelCells } from "../avatar/PixelAvatar.jsx";
 import { composeAvatar, cropSprite, DEFAULT_AVATAR } from "../../avatar/index.js";
 import Avatar3D from "../avatar/Avatar3D.jsx";
 import { currentPlayer } from "../../game/profile.js";
-import { products, band, dressForVilla } from "../../avatar/holiday.js";
+import { products, band, dressForVilla, heldFor } from "../../avatar/holiday.js";
 import { villa } from "../../content/seasons.js";
 import { lanternDesign } from "../../domain/villaLights.js";
 import { Game } from "../../game/index.js";
@@ -51,7 +53,7 @@ function SeasonArt({ id }) {
   return <svg width="42" height="42" viewBox="0 0 24 24" aria-hidden="true">{(HAND_ART[id] || HAND_ART.lantern)()}</svg>;
 }
 
-const STANDARD_TABS = new Set(["vehicles", "boats", "upgrades", "boosts", "colors", "packs"]);
+const STANDARD_TABS = new Set(["vehicles", "boats", "upgrades", "boosts", "colors", "packs", "sport"]);
 
 // LO QUE SE PRUEBA DE TEMPORADA: el equipo que ya llevás, más la pieza elegida, sobre tu personaje en 3D.
 // El bastón (de caramelo o de madera) va en la mano derecha y el farol cuelga de su gancho; sin bastón, el
@@ -76,7 +78,7 @@ function SeasonStage({ id, label }) {
   const profile = React.useMemo(() => dressForVilla(avatar, gear), [avatar, JSON.stringify(gear)]); // eslint-disable-line react-hooks/exhaustive-deps
   const showLantern = id === "lantern" || (!gear.drum && !!economy.holiday.active);
   const held = React.useMemo(() => {
-    const cane = gear.drum ? null : gear.staff ? "wood" : gear.cane ? "candy" : null;
+    const cane = heldFor(gear, null)?.cane || null;
     const lantern = showLantern ? lanternInk() : null;
     return cane || lantern ? { cane, lantern } : null;
   }, [gear.drum, gear.staff, gear.cane, showLantern]);
@@ -138,6 +140,7 @@ export default function ShopScreen({ onBack, deepLink }) {
     return economy.ownsVehicle(k) ? k : "scooter";
   });
   const [picked, setPicked] = useState({});           // lo elegido en cada pestaña: { [tab]: id }
+  const [sport, setSport] = useState({ piece: "shirt", kit: FOOTBALL.shop.default });   // lo elegido en «Deportiva»
   const [library, setLibrary] = useState(false);
   const [pending, setPending] = useState(null);        // { label, price, fn, preview } confirm gate
   const [, bump] = useState(0);
@@ -152,6 +155,7 @@ export default function ShopScreen({ onBack, deepLink }) {
   const vehKeys = Object.keys(VEHICLES);
   const ownedVehs = vehKeys.filter((k) => economy.ownsVehicle(k));
   const tabs = SHOP_TABS.filter((item) => item.enabled !== false);
+  tabs.splice(2, 0, { id: "sport", label: t("shop.tab.sport") });
   if (villa()) tabs.unshift({ id: "holiday", label: t("holiday.tab") });
   const holiday = tab === "holiday";
   const authoredItems = holiday ? Object.keys(products).map(id => ({
@@ -198,6 +202,18 @@ export default function ShopScreen({ onBack, deepLink }) {
       {buyButton(authoredPick.price, () => buyAuthored(authoredPick), owned)}
       <button className="btn secondary" onClick={() => setLibrary(true)}>{t("holiday.workshop")}</button>
     </>;
+  } else if (tab === "sport") {
+    const { piece, kit } = sport, owned = economy.ownsSport(piece, kit), locked = economy.sportLocked(piece, kit);
+    const cost = economy.sportPrice(piece, kit), slotOf = piece === "shirt" ? "jersey" : "shorts";
+    const on = economy.holiday.gear[slotOf] === kit && !economy.holiday.gear.suit;
+    const wear = (id) => economy.saveGear(sportGear(economy.holiday.gear, piece, id));
+    stage = <SportStage piece={piece} kit={kit} label={t("sport." + piece)} />;
+    action = owned
+      ? <button className={"btn " + (on ? "secondary" : "gold")} onClick={() => { wear(on ? null : kit); sfx.play("menu_select"); }}>
+        {t(on ? "sport.takeOff" : "sport.wear")}</button>
+      : locked ? <span className="shop-hint">{t("sport.first." + piece)}</span>
+        : <>{buyButton(cost, () => askBuy(t("sport." + piece) + " · " + t("sport.kit." + kit), cost,
+          () => economy.buySport(piece, kit) && wear(kit)), false)}{needs(cost, false)}</>;
   } else if (tab === "packs") {
     stage = <ItemStage title={economy.coins.toLocaleString()}><CoinIcon size={72} /></ItemStage>;
   } else if (!STANDARD_TABS.has(tab) && authoredPick) {
@@ -259,6 +275,7 @@ export default function ShopScreen({ onBack, deepLink }) {
       </div>
     ),
     colors: () => <Paints vehicle={shopVehicle} askBuy={askBuy} />,
+    sport: () => <SportShelf picked={sport} onPick={(piece, kit) => { setSport({ piece, kit }); sfx.play("menu_move"); }} />,
     packs: () => (
       <div className="shop-rows packs-rows">
         {iap.isNative ? (
@@ -299,6 +316,7 @@ export default function ShopScreen({ onBack, deepLink }) {
     onBoosts: tab === "boosts",
     onColors: tab === "colors",
     onPacks: tab === "packs",
+    onSport: tab === "sport",
     hasAuthored: authoredItems.length > 0,
     confirming: !!pending,
   };

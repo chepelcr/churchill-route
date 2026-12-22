@@ -130,6 +130,8 @@ class UIScreen(StrEnum):
     TUTBRIEF = "tutbrief"
     VEHPICK = "vehpick"
     PASSAGE = "passage"
+    # Los penales del Lito Pérez: el mundo queda en pausa detrás.
+    PENALTIES = "penalties"
     PLAYING = "playing"
     PAUSED = "paused"
     OVER = "over"

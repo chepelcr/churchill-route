@@ -95,15 +95,25 @@ class CatalogTests(unittest.TestCase):
             selections.add(frozenset(ids))
         self.assertEqual(len(selections), len(vehicles))
         mixes = set()
-        for design in colors["premium"]:
-            self.assertGreater(design["price"], max(c["price"] for c in colors["list"]))
-            self.assertEqual(set(design["vehicles"]), set(vehicles))
-            for inks in design["vehicles"].values():
-                self.assertEqual(len(set(inks)), 3)
-                self.assertNotIn(tuple(inks), mixes)
-                mixes.add(tuple(inks))
-                for ink in inks:
+        # LAS PREMIUM SON DE CADA VEHÍCULO: ninguna se repite en otro, ni la mezcla ni el nombre
+        self.assertEqual(set(colors["premium"]), set(vehicles))
+        with open(os.path.join(ROOT, "src/render/vehicleModels.js"), encoding="utf-8") as f:
+            patterns = f.read().split("PATTERNS", 1)[1]
+        ids, names = set(), set()
+        for key, designs in colors["premium"].items():
+            self.assertGreaterEqual(len(designs), 3, key)
+            for design in designs:
+                self.assertGreater(design["price"], max(c["price"] for c in colors["list"]))
+                self.assertNotIn(design["id"], ids)
+                self.assertNotIn(design["name"], names)
+                ids.add(design["id"]); names.add(design["name"])
+                self.assertRegex(patterns, r"\b" + design["pattern"] + r"\b", key)
+                self.assertEqual(len(set(design["inks"])), 3)
+                self.assertNotIn(tuple(design["inks"]), mixes)
+                mixes.add(tuple(design["inks"]))
+                for ink in design["inks"]:
                     self.assertRegex(ink, r"^#[0-9a-f]{6}$")
+        self.assertIn("rasta", [d["id"].split("_")[0] for d in colors["premium"]["bici"]])
 
     def test_the_wallet_stayed_in_the_engine(self):
         # `ensureEconomy` is a save migration, not content.

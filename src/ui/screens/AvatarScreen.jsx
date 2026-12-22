@@ -1,6 +1,7 @@
 import CategoryBar from "../CategoryBar.jsx";
 import { economy } from "../../game/economy.js";
-import { band, dressForVilla } from "../../avatar/holiday.js";
+import { band, dressForVilla, heldFor } from "../../avatar/holiday.js";
+import { SportTiles } from "../SportKit.jsx";
 import React, { useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
@@ -21,6 +22,8 @@ import Avatar3D from "../avatar/Avatar3D.jsx";
 
 const CATEGORIES = ["body", "suits", "hair", "top", "bottom", "dress", "shoes", "bag", "accessories", "wheelchair"];
 
+// ponerse la camiseta o la pantaloneta quita el uniforme de banda, que las tapa (el gorro de Santa se queda)
+const OFF_SUIT = { suit: false };
 const crop = (sprite, headOnly) => {
   if (!headOnly) return cropSprite(sprite);
   const cells = sprite.cells.slice(0, HEAD_ROWS);
@@ -69,10 +72,11 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
   const [value, setValue] = useState(initial);
   const [gear, setGear] = useState(economy.holiday.gear);
   const preview = useMemo(() => dressForVilla(value, gear), [value, gear]);
+  const held = useMemo(() => heldFor(gear, economy.holiday), [gear]);
   const [category, setCategory] = useState("body");
   const [direction, setDirection] = useState("front");
   const [walking, setWalking] = useState(false);
-  const [view3d, setView3d] = useState(false);
+  const [view3d, setView3d] = useState(true);   // como se ve en el puerto; sin WebGL vuelve al dibujo plano
   const [focusAcc, setFocusAcc] = useState(null);
   const set = (patch) => setValue((v) => normalizeAvatar({ ...v, ...patch }));
   // con alto de sobra (una computadora, una tableta) las miniaturas crecen; en un teléfono acostado no hay
@@ -198,19 +202,21 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     ], true)],
     top: () => [
       heading("top.h", t("avatar.tab.top"), !value.dress && value.top ? label("top", value.top.id) : null),
-      tiles("top.tiles", catalog.slots.top.map((p, i) => tile(p.id, !value.dress && value.top?.id === p.id, label("top", p.id),
-        () => set({ dress: null, top: piece("top", p.id, value.top), bottom: value.bottom ?? piece("bottom", "jeans") }),
+      tiles("top.tiles", catalog.slots.top.map((p, i) => tile(p.id, !value.dress && !gear.jersey && value.top?.id === p.id, label("top", p.id),
+        () => { setGear((g) => ({ ...g, jersey: null })); set({ dress: null, top: piece("top", p.id, value.top), bottom: value.bottom ?? piece("bottom", "jeans") }); },
         art(thumbs.top[i])))),
       !value.dress && value.top ? swatches("topc", catalog.swatches, pieceColor("top", value.top),
         (color) => set({ top: { ...value.top, color } })) : <p key="topn" className="avatar-note">{t("avatar.dressNote")}</p>,
+      <SportTiles key="sport.top" piece="shirt" worn={gear.suit ? null : gear.jersey} onPick={(kit) => setGear((g) => ({ ...g, ...(kit ? OFF_SUIT : null), jersey: kit }))} />,
     ],
     bottom: () => [
       heading("bottom.h", t("avatar.tab.bottom"), !value.dress && value.bottom ? label("bottom", value.bottom.id) : null),
-      tiles("bottom.tiles", catalog.slots.bottom.map((p, i) => tile(p.id, !value.dress && value.bottom?.id === p.id, label("bottom", p.id),
-        () => set({ dress: null, bottom: piece("bottom", p.id, value.bottom), top: value.top ?? piece("top", "tee") }),
+      tiles("bottom.tiles", catalog.slots.bottom.map((p, i) => tile(p.id, !value.dress && !gear.shorts && value.bottom?.id === p.id, label("bottom", p.id),
+        () => { setGear((g) => ({ ...g, shorts: null })); set({ dress: null, bottom: piece("bottom", p.id, value.bottom), top: value.top ?? piece("top", "tee") }); },
         art(thumbs.bottom[i])))),
       !value.dress && value.bottom ? swatches("bottomc", catalog.swatches, pieceColor("bottom", value.bottom),
         (color) => set({ bottom: { ...value.bottom, color } })) : <p key="bottomn" className="avatar-note">{t("avatar.dressNote")}</p>,
+      <SportTiles key="sport.bottom" piece="shorts" worn={gear.suit ? null : gear.shorts} onPick={(kit) => setGear((g) => ({ ...g, ...(kit ? OFF_SUIT : null), shorts: kit }))} />,
     ],
     dress: () => [
       heading("dress.h", t("avatar.tab.dress"), value.dress ? label("dress", value.dress.id) : t("avatar.noDress")),
@@ -218,7 +224,7 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
         none("none", !value.dress, t("avatar.noDress"),
           () => set({ dress: null, top: value.top ?? piece("top", "tee"), bottom: value.bottom ?? piece("bottom", "jeans") })),
         ...catalog.slots.dress.map((p, i) => tile(p.id, value.dress?.id === p.id, label("dress", p.id),
-          () => set({ dress: piece("dress", p.id, value.dress), top: null, bottom: null }), art(thumbs.dress[i]))),
+          () => { setGear((g) => ({ ...g, jersey: null, shorts: null })); set({ dress: piece("dress", p.id, value.dress), top: null, bottom: null }); }, art(thumbs.dress[i]))),
       ]),
       value.dress ? swatches("dressc", catalog.swatches, pieceColor("dress", value.dress),
         (color) => set({ dress: { ...value.dress, color } })) : null,
@@ -242,9 +248,9 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
       heading("suits.h", t("avatar.tab.suits")),
       <div className="holiday-choices" key="suit">
         <button type="button" className="btn secondary" aria-pressed={!gear.suit}
-          onClick={() => setGear({})}>{t("holiday.plain")}</button>
+          onClick={() => setGear((g) => ({ jersey: g.jersey, shorts: g.shorts }))}>{t("holiday.plain")}</button>
         <button type="button" className="btn gold" disabled={!economy.hasHoliday("uniform")}
-          aria-pressed={!!gear.suit} onClick={() => setGear({ ...band })}>{t("holiday.uniform")}</button>
+          aria-pressed={!!gear.suit} onClick={() => setGear((g) => ({ jersey: g.jersey, shorts: g.shorts, ...band }))}>{t("holiday.uniform")}</button>
       </div>,
       heading("suits.help", t(economy.hasHoliday("uniform") ? "holiday.edit" : "holiday.locked")),
       gear.drum && <p className="holiday-hint" key="suit.hands">{t("holiday.hands")}</p>,
@@ -288,8 +294,8 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
   const SLOTS = {
     // «VER EN 3D»: el mismo personaje en vóxeles, el que camina por el parque; Three.js llega al pedirlo
     stage: () => (view3d
-      ? <div className="avatar-stage avatar-editor-stage"><Avatar3D profile={preview} walking={walking} direction={direction} label={t("avatar.title")} /></div>
-      : <AvatarStage profile={preview} direction={direction} motion={walking ? "walk" : "idle"} maxScale={8}
+      ? <div className="avatar-stage avatar-editor-stage"><Avatar3D profile={preview} held={held} still yaw={0.35} walking={walking} direction={direction} label={t("avatar.title")} onFail={() => setView3d(false)} /></div>
+      : <AvatarStage profile={preview} held={held} direction={direction} motion={walking ? "walk" : "idle"} maxScale={8}
         label={t("avatar.title")} className="avatar-editor-stage" />),
     turn: () => (
       <div className="avatar-stage-tools">

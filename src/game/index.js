@@ -21,6 +21,7 @@ import { tuning } from "./tuning.js";
 import { setDayCycle, forceStorm } from "./daynight.js";
 import { prefetchModel } from "../avatar/models.js";
 import { WORLD2D as W } from "../world2d/index.js";
+import { advanceShootout, beginShootout } from "./shootout.js";
 
 // Progression is loaded once at module init (before any mode start).
 state.progress = loadProgress();
@@ -51,6 +52,7 @@ function loop(t) {
   lastT = t;
   const prof = typeof window !== "undefined" ? window.__prof : null;
   const updateStarted = prof ? performance.now() : 0;
+  if (state.shootout) advanceShootout(Math.min(0.05, dt), stillMotion.matches);
   if (state.running) {
     const steps = Math.max(1, Math.ceil(dt / SUBSTEP));
     for (let k = 0; k < steps; k++) update(dt / steps);
@@ -65,6 +67,15 @@ function loop(t) {
   // y el resto hacía alias, que se lee como ruido y no como un error.
   render(t / 1000);
   requestAnimationFrame(loop);
+}
+
+const stillMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+/** LOS PENALES DE ADENTRO (`shootout.js`): con la escena 3D lista, el vehículo se estaciona y arranca el acomodo. */
+async function enterShootout(id, me) {
+  const car = state.p;
+  await W.ready(car.x, car.y, 1200, 900);
+  if (!await prepareParkPerspective() || state.p !== car || !state.running) return null;
+  return beginShootout(id, me);
 }
 
 let attached = false;
@@ -147,6 +158,7 @@ export const Game = {
   // (`smoke-gate.mjs`) no tiene otra manera de afirmar que abrió, que cerró y que choca
   gates: { list: worldGates, open: gateOpen, leaves: gateLeaves, collide: collideGates },
   attachCanvas, attachTouch, setAttract,
+  enterShootout,
   toggleParkWalk, orbitParkWalk, zoomParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
   // con la oferta a la vista, Three.js se va cargando (salvo con 2D en todo el mapa): el toque no espera la descarga
   // …y tu personaje se va tallando (`avatar/models.js`), para que al bajarte ya esté
@@ -158,7 +170,7 @@ export const Game = {
     if (state.player?.avatar) prefetchModel(state.player.avatar);
   },
   pause: () => { state.paused = !state.paused; },
-  quit: () => { resetParkWalk(); state.running = false; state.over = false; state.won = false; },
+  quit: () => { resetParkWalk(); state.shootout = null; state.running = false; state.over = false; state.won = false; },
   resetProgress: () => {
     // wipe the save and rebuild the fresh default (economy fields included
     // via ensureEconomy inside loadProgress)

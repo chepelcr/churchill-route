@@ -9,10 +9,12 @@ import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
+import Scoreboard from "../Scoreboard.jsx";
+import { scoreboard } from "../../game/matches.js";
 
 const SURF = ["agua", "cuadra", "playa", "calle", "paseo", "puente", "acera"];
 
-export default function HUD({ onPause }) {
+export default function HUD({ onPause, onPenalties }) {
   const t = useT();
   const [muted, setMuted] = useState(sfx.muted);
   const [station, setStation] = useState(sfx.station);
@@ -134,6 +136,10 @@ export default function HUD({ onPause }) {
       </div>
     ),
     // a pie tampoco: el nombre del barrio es de manejar, y caminando tapaba el parque
+    match: () => <Scoreboard board={scoreboard()} />,
+    penaltyOffer: () => (
+      <button type="button" className="btn primary penalty-offer" onClick={onPenalties}>{t("penalties.offer")}<kbd>E</kbd></button>
+    ),
     districtTab: () => !parkLeisure && (
       <div className="district-tab">
         <span className="sw" style={{ background: district.tone }}></span>
@@ -180,6 +186,8 @@ export default function HUD({ onPause }) {
     hasToast: !parkLeisure && !!toast && (toastOpacity > 0 || dismissing?.kind === "toast"),
     hasTip: !!visibleTip,
     carrying: !!s.carrying,
+    hasMatch: !!s.match?.match,
+    penaltyOffer: !!s.penaltyOffer && !!onPenalties,
   };
   const slot = (region) => <Slots screen={UI_SCREEN.PLAYING} region={region} ctx={ctx} slots={SLOTS} />;
 

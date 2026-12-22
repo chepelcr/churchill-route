@@ -16,6 +16,11 @@ export const state = {
   exploreRealm: null,
   // BAJARSE A RECORRER EL PARQUE (`parkWalk.js → maintainParkOffer`): `parkZone` es estar cerca del
   // Parque Mora y Cañas en Recorrer ciudad, con histéresis; `parkOffer`, además parado y sin pedido.
+  // el partido que se juega cerca (`matches.js`): lo que muestra el marcador. `penaltyOffer`: parado junto al Lito
+  // Pérez, se ofrece bajarse a tirar penales (`penalties.js`)
+  match: null, penaltyOffer: false,
+  // la tanda en curso dentro del estadio (`shootout.js`): la cámara baja y la gente del partido se acomoda
+  shootout: null,
   parkZone: false, parkOffer: false, parkOfferHinted: false,
   parkWalk: null,
   parkWalkLoading: false,

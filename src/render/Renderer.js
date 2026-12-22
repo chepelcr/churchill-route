@@ -32,9 +32,10 @@ import { beginLightFrame } from "./c2d/lights.js";
 import { beginCameraFrame } from "./camera.js";
 import { updateTunnelVeil } from "./tunnelVeil.js";
 import { updateFerryVeils } from "./ferryVeil.js";
-import { gamePose, parkWalkPose, setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
+import { gamePose, parkWalkPose, shootoutPose, setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
 import { state } from "../game/state.js";
 import { tuning } from "../game/tuning.js";
+import FOOTBALL from "../content/football.json" with { type: "json" };
 
 const PIXI_LM = (() => {
   try {
@@ -83,6 +84,7 @@ let captureView = null, visibleView = null, fade = 0, lastTime = null;
 let blendCanvas = null;
 let walkHudBlend = 0;
 const WORLD_BLEND_SECONDS = 0.36;
+const SHOT_DESCENT_S = FOOTBALL.penalties.world.descentS;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const { origin, hostname, search } = window.location;
 export const captureAllowed = new URLSearchParams(search).has("capture3d")
@@ -195,7 +197,9 @@ export function render(tSeconds) {
   const dt = Math.min(0.05, elapsed);
   lastTime = tSeconds;
   beginLightFrame();
-  const mode = worldRenderMode(), walk = state.parkWalk;
+  const mode = worldRenderMode();
+  // la cámara que baja: a pie por el parque o en los penales (mientras el vehículo se estaciona sigue la vista del juego)
+  const shoot = state.shootout?.progress > 0 ? state.shootout : null, walk = state.parkWalk || shoot;
   if (mode === "3d" || walk) ensurePerspective();
   // el velo de la Municipalidad, UNA vez por cuadro y antes de los dos pintores: lo leen el lienzo y la cámara
   // de grabación, y con la grabación encima el lienzo ni se pinta
@@ -218,7 +222,7 @@ export function render(tSeconds) {
   let opacity = 1, screenOnly = false, hudBlend = 0, blending = false;
   if (!mixed) {
     leaveMixed();
-    const view = walk && perspective ? parkWalkPose(camera, walk, reducedMotion.matches, dt) : directed;
+    const view = walk && perspective ? (shoot ? shootoutPose(camera, shoot, reducedMotion.matches) : parkWalkPose(camera, walk, reducedMotion.matches, dt)) : directed;
     if (perspective && view && (walk || mode === "3d")) {
       // Desde Recorrer la villa ya empieza en 3D, incluso con calidad baja.
       // Desde el vehículo en modo mixto también hay una sola escena durante todo el viaje.
@@ -227,7 +231,7 @@ export function render(tSeconds) {
         opacity = 1 - view.blend;
         if (walk) hudBlend = view.blend;
         if (walk && !walk.direct && mode === "2d" && !reducedMotion.matches) {
-          const amount = walk.progress * walk.animation.time / WORLD_BLEND_SECONDS;
+          const amount = walk.progress * (walk.animation?.time ?? SHOT_DESCENT_S) / WORLD_BLEND_SECONDS;
           blending = amount < 1;
           if (blending) blendWorld(tSeconds, camera, amount);
         }

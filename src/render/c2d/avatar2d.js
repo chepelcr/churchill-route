@@ -148,6 +148,15 @@ function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = fal
   return remember(baked, key, { canvas: toCanvas(b.width, b.height, b.data), w: b.width, h: b.height, ax: b.ax, ay: b.ay, px: S2.cellPx }, S2.bakeCache);
 }
 
+/** El modelo de una persona de la gradería, horneado del lado `alpha` y con la inclinación `elev` (`three/crowd.js`);
+ *  null mientras se talla. No se guarda aquí: vive en el atlas de quien lo pide. */
+export function bakeCrowdFrame(profile, alpha, elev, px, seated, arms) {
+  const carved = modelFor(profile);
+  if (!carved) return null;
+  const b = bakeSprite(carved, poseOf(carved, "idle", 0, seated, arms), alpha, elev, px);
+  return { canvas: toCanvas(b.width, b.height, b.data), w: b.width, h: b.height, ax: b.ax, ay: b.ay };
+}
+
 /** ¿Se movió desde el cuadro anterior? Una vez por cuadro y dueño, aunque la pinten dos veces. */
 function movingOf(owner, x, y) {
   let m = motion.get(owner);

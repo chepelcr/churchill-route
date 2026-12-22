@@ -14,3 +14,4 @@ export { Raster } from "./tsuru/raster.js";
 export { avatarInks, identityOf, lookFor } from "./people.js";
 export { crownRows, statureOf } from "./voxel.js";
 export { portraitHead } from "./busts.js";
+export { kitColor, kitOf, wearKit } from "./kits.js";

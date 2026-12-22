@@ -454,7 +454,7 @@ export function vehicleLanternDesign(holiday = state.progress?.holiday) {
 }
 export function hangLantern(R, light, key, length, width, height, k = 1) {
   if (!light || !Number.isFinite(height) || VEHICLE_REG.vehicles?.[key]?.medium === VEHICLE_MEDIUM.WATER) return;
-  const two = key === "bici" || key === "scooter";
+  const two = VEHICLE_REG.vehicles?.[key]?.kind === "bike";
   const roof = key === "cart" || key === "tuktuk";
   // `k`: el garaje agranda el vehículo para verlo de cerca (`gait.js → FREE_K`), y el gancho y el farol con él
   const x = -length * (roof ? 0.55 : 0.82), y = two ? 0 : width * 0.64;

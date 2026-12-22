@@ -6,6 +6,7 @@
 
 import { mixHex, outlined, tone } from "./raster.js";
 import { pieceColor, poseFor } from "./schema.js";
+import { paintKitShirt, paintKitShorts } from "../kits.js"; // CHURCHILL: la ropa de fútbol
 export const ALL_LAYERS = [
     "body",
     "face",
@@ -608,6 +609,8 @@ const drawTop = ({ g, geo, p, view }) => {
         for (const r of [25, 28])
             put(g, r, 17, tone(hex, -0.3));
     }
+    if (p.kit?.shirt) // CHURCHILL: el diseño de la camiseta deportiva
+        paintKitShirt({ g, geo, p, view }, { put, as, asArm, asLeg, tone });
 };
 const drawBottom = ({ g, geo, p, view }) => {
     if (!p.bottom || p.dress)
@@ -653,6 +656,8 @@ const drawBottom = ({ g, geo, p, view }) => {
         put(g, geo.hips.r0 + 1, 17, tone(hex, 0.25));
         put(g, geo.hips.r0 + 1, 18, tone(hex, 0.25));
     }
+    if (p.kit?.shorts || p.kit?.socks) // CHURCHILL: la pantaloneta y las medias
+        paintKitShorts({ g, geo, p, view }, { put, as, asArm, asLeg, tone });
 };
 const drawDress = ({ g, geo, p, view }) => {
     if (!p.dress)

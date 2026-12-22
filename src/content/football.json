@@ -1,0 +1,1156 @@
+{
+  "_note": "EL FÚTBOL DEL PUERTO: las camisetas, los equipos, los partidos de las plazas y los estadios, y los penales. Lo leen el pintor de la ropa (`src/avatar/kits.js`), la tienda, la simulación (`src/game/football.js`), el marcador y los penales. Agregar un equipo es una camiseta en `kits` y una fila en `teams`.",
+  "version": 1,
+  "_kits": "LA CAMISETA ES PIXEL ART: `front` y `back` son 12 filas de 12 celdas del torso del avatar, `side` 12 de 8 (la primera columna es la espalda), `sleeve` las cuatro filas de la manga; cada letra es una tinta de `inks`. Sin escudos, marcas ni patrocinadores: son diseños que recuerdan a los colores, no copias.",
+  "kits": {
+    "puntarenas": {
+      "_": "Naranja con cuello, puños y costados blancos; el cuadro del pecho con la banda y el triángulo.",
+      "inks": {
+        "o": "#f2801c",
+        "w": "#fbf7ee",
+        "r": "#e2391e",
+        "d": "#d96c12"
+      },
+      "front": [
+        "oooowwwwoooo",
+        "ooooowwooooo",
+        "oooooooooooo",
+        "owwwwwwwwwwo",
+        "owwwwwwwwowo",
+        "owwwwwwwowwo",
+        "owwwwwwowrwo",
+        "owwwwwowrrwo",
+        "owwwwowrrrwo",
+        "owwwwwwwwwwo",
+        "woooooooooow",
+        "woooooooooow"
+      ],
+      "back": [
+        "oooowwwwoooo",
+        "oooooooooooo",
+        "oooooooooooo",
+        "ooowwwwwwooo",
+        "ooooooowwooo",
+        "oooooowwoooo",
+        "ooooowwooooo",
+        "ooooowwooooo",
+        "oooooooooooo",
+        "oooooooooooo",
+        "woooooooooow",
+        "woooooooooow"
+      ],
+      "side": [
+        "ooowwooo",
+        "oooooooo",
+        "oooooooo",
+        "oooooooo",
+        "oooooooo",
+        "oooooooo",
+        "oooooooo",
+        "ooowwooo",
+        "ooowwooo",
+        "ooowwooo",
+        "ooowwooo",
+        "ooowwooo"
+      ],
+      "sleeve": "ooow",
+      "shorts": {
+        "body": "#fbf7ee",
+        "side": "#f2801c",
+        "hem": "#f2801c"
+      },
+      "socks": {
+        "body": "#f2801c",
+        "top": "#fbf7ee"
+      }
+    },
+    "alajuela": {
+      "_": "Blanca de trama gris, con una franja roja y una negra al centro y el recuadro negro del pecho.",
+      "inks": {
+        "w": "#fbfaf6",
+        "g": "#dcdde4",
+        "r": "#d6262f",
+        "k": "#26262a"
+      },
+      "front": [
+        "wwwrrwwkkwww",
+        "wwgrrwwkkgww",
+        "wgwrrwwkkwgw",
+        "gwwwwwwwwwww",
+        "wgkkkkkkkkww",
+        "wwkkkkkkkkgw",
+        "gwkkkkkkkkww",
+        "wwwwwwwwwwwg",
+        "wgwrrwwkkwgw",
+        "wwgrrwwkkgww",
+        "gwwrrwwkkwwg",
+        "wwwrrwwkkwww"
+      ],
+      "back": [
+        "wwwgggggwwww",
+        "wwgwwwwwwgww",
+        "wgwwwwwwwwgw",
+        "gwwwkkkkwwwg",
+        "wgwwwwwkwwgw",
+        "wwgwwwkkwgww",
+        "gwwwwkkwwwwg",
+        "wwwwwkwwwwww",
+        "wgwwwwwwwwgw",
+        "wwgwwwwwwgww",
+        "gwwwwwwwwwwg",
+        "wwwwwwwwwwww"
+      ],
+      "side": [
+        "wwwwwwww",
+        "wgwwwwgw",
+        "wwgwwgww",
+        "gwwggwwg",
+        "wgwwwwgw",
+        "wwgwwgww",
+        "gwwggwwg",
+        "wgwwwwgw",
+        "wwgwwgww",
+        "gwwggwwg",
+        "wgwwwwgw",
+        "wwwwwwww"
+      ],
+      "sleeve": "wgwg",
+      "shorts": {
+        "body": "#26262a",
+        "side": "#d6262f",
+        "hem": "#26262a"
+      },
+      "socks": {
+        "body": "#26262a",
+        "top": "#d6262f"
+      }
+    },
+    "saprissa": {
+      "_": "Morada con diagonales azul noche de puntas blancas, hombros a franjas y el recuadro rojo.",
+      "inks": {
+        "p": "#4b35b8",
+        "n": "#1d1a45",
+        "w": "#f4f2fb",
+        "r": "#d3222b"
+      },
+      "front": [
+        "nwwwnnnnwwwn",
+        "ppppnwwnpppp",
+        "nppppppnnppp",
+        "nnpppppwnnpp",
+        "pprrrrrrrrpp",
+        "pprrrrrrrrpp",
+        "wwpnnppppnnp",
+        "nnppnnppppnn",
+        "pnnpwwnppppn",
+        "ppnnpnnppppp",
+        "pppnnpnnpppp",
+        "wwppnnpnnppp"
+      ],
+      "back": [
+        "nwwwnnnnwwwn",
+        "pppppppppppp",
+        "nppppppppppp",
+        "nnppwwwwpppp",
+        "pnnppppwpppp",
+        "ppnnppwwppnn",
+        "pppnnwwpppnn",
+        "ppppnwpppppn",
+        "wwpppnnppppp",
+        "nnppppnnpppp",
+        "pnnppppnnppp",
+        "ppnnppppnnpp"
+      ],
+      "side": [
+        "nwwwwwwn",
+        "pppppppp",
+        "npppnnpp",
+        "nnpppnnp",
+        "pnnpppnn",
+        "ppnnpppn",
+        "pppnnppp",
+        "wwppnnpp",
+        "nnpppnnp",
+        "pnnpppnn",
+        "ppnnpppn",
+        "pppnnppp"
+      ],
+      "sleeve": "wnwp",
+      "shorts": {
+        "body": "#4b35b8",
+        "side": "#f4f2fb",
+        "hem": "#1d1a45"
+      },
+      "socks": {
+        "body": "#4b35b8",
+        "top": "#f4f2fb"
+      }
+    },
+    "heredia": {
+      "_": "Roja con cuello, hombros y franja amarilla.",
+      "inks": {
+        "r": "#d1232b",
+        "y": "#ffcf2e",
+        "d": "#a5161f"
+      },
+      "front": [
+        "yyrryyyyrryy",
+        "rrrrryyrrrrr",
+        "rrrrrrrrrrrr",
+        "rrrrrrrrrrrr",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "ddrrrrrrrrdd",
+        "rrrrrrrrrrrr",
+        "rrrrrrrrrrrr",
+        "drrrrrrrrrrd",
+        "rrrrrrrrrrrr",
+        "yrrrrrrrrrry"
+      ],
+      "back": [
+        "yyrryyyyrryy",
+        "rrrrrrrrrrrr",
+        "rrrryyyyrrrr",
+        "rrrrrrryrrrr",
+        "rrrrrryyrrrr",
+        "rrrrrrryrrrr",
+        "rrrryyyyrrrr",
+        "rrrrrrrrrrrr",
+        "rrrrrrrrrrrr",
+        "drrrrrrrrrrd",
+        "rrrrrrrrrrrr",
+        "yrrrrrrrrrry"
+      ],
+      "side": [
+        "yyyyyyyy",
+        "rrrrrrrr",
+        "rrrrrrrr",
+        "rrrrrrrr",
+        "yyyyyyyy",
+        "yyyyyyyy",
+        "rrrddrrr",
+        "rrrddrrr",
+        "rrrddrrr",
+        "rrrddrrr",
+        "rrrddrrr",
+        "rrryyrrr"
+      ],
+      "sleeve": "yrry",
+      "shorts": {
+        "body": "#ffcf2e",
+        "side": "#d1232b",
+        "hem": "#d1232b"
+      },
+      "socks": {
+        "body": "#d1232b",
+        "top": "#ffcf2e"
+      }
+    },
+    "cartago": {
+      "_": "Azul con la banda cruzada blanca.",
+      "inks": {
+        "b": "#1f4fae",
+        "w": "#f6f7fb",
+        "n": "#16357c"
+      },
+      "front": [
+        "bbbbwwwwbbbb",
+        "wbbbbwwbbbbb",
+        "wwbbbbbbbbbb",
+        "wwwbbbbbbbbb",
+        "bwwwbbbbbbbb",
+        "bbwwwbbbbbbb",
+        "bbbwwwbbbbbb",
+        "bbbbwwwbbbbb",
+        "bbbbbwwwbbbb",
+        "bbbbbbwwwbbb",
+        "bbbbbbbwwwbb",
+        "bbbbbbbbwwwb"
+      ],
+      "back": [
+        "bbbbwwwwbbbb",
+        "bbbbbbbbbbbb",
+        "bbbbwwwwbbbb",
+        "bbbbwbbbbbbb",
+        "bbbbwwwbbbbb",
+        "bbbbbbbwbbbb",
+        "bbbbwwwbbbbb",
+        "bbbbbbbbbbbb",
+        "nbbbbbbbbbbn",
+        "nbbbbbbbbbbn",
+        "nbbbbbbbbbbn",
+        "nbbbbbbbbbbn"
+      ],
+      "side": [
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "bbbnnbbb",
+        "bbbnnbbb",
+        "bbbnnbbb",
+        "bbbnnbbb"
+      ],
+      "sleeve": "bbbw",
+      "shorts": {
+        "body": "#f6f7fb",
+        "side": "#1f4fae",
+        "hem": "#1f4fae"
+      },
+      "socks": {
+        "body": "#1f4fae",
+        "top": "#f6f7fb"
+      }
+    },
+    "sporting": {
+      "_": "Negra con vivos dorados y chevrones.",
+      "inks": {
+        "k": "#1c1c22",
+        "y": "#e3b53b",
+        "g": "#33333c"
+      },
+      "front": [
+        "kkkkyyyykkkk",
+        "kkkkkyykkkkk",
+        "kkkkkkkkkkkk",
+        "ykkkkkkkkkky",
+        "yykkkkkkkkyy",
+        "kyykkkkkkyyk",
+        "kkyykkkkyykk",
+        "gkkyykkyykkg",
+        "kgkkyyyykkgk",
+        "kkgkkyykkgkk",
+        "kkkgkkkkgkkk",
+        "ykkkkkkkkkky"
+      ],
+      "back": [
+        "kkkkyyyykkkk",
+        "kkkkkkkkkkkk",
+        "kkkkyyyykkkk",
+        "kkkkykkkkkkk",
+        "kkkkyyyykkkk",
+        "kkkkykkykkkk",
+        "kkkkyyyykkkk",
+        "kkkkkkkkkkkk",
+        "kkkkkkkkkkkk",
+        "kkkkkkkkkkkk",
+        "kkkkkkkkkkkk",
+        "ykkkkkkkkkky"
+      ],
+      "side": [
+        "kkkkkkkk",
+        "kkkkkkkk",
+        "kkkkkkkk",
+        "kkkkkkkk",
+        "kkkyykkk",
+        "kkkyykkk",
+        "kkkyykkk",
+        "kkkyykkk",
+        "kkkyykkk",
+        "kkkyykkk",
+        "kkkyykkk",
+        "kkkyykkk"
+      ],
+      "sleeve": "kkky",
+      "shorts": {
+        "body": "#1c1c22",
+        "side": "#e3b53b",
+        "hem": "#1c1c22"
+      },
+      "socks": {
+        "body": "#1c1c22",
+        "top": "#e3b53b"
+      }
+    },
+    "sancarlos": {
+      "_": "Roja y azul en franjas verticales anchas.",
+      "inks": {
+        "r": "#c9242e",
+        "b": "#20376f",
+        "w": "#f6f4ee"
+      },
+      "front": [
+        "rrbbwwwwbbrr",
+        "rrbbbwwbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr"
+      ],
+      "back": [
+        "rrbbwwwwbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbwwwwbbrr",
+        "rrbbwrrbbbrr",
+        "rrbbwwwwbbrr",
+        "rrbbbrrwbbrr",
+        "rrbbwwwwbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr",
+        "rrbbbrrbbbrr"
+      ],
+      "side": [
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr",
+        "rrbbbrrr"
+      ],
+      "sleeve": "bbbr",
+      "shorts": {
+        "body": "#20376f",
+        "side": "#c9242e",
+        "hem": "#20376f"
+      },
+      "socks": {
+        "body": "#c9242e",
+        "top": "#20376f"
+      }
+    },
+    "perezzeledon": {
+      "_": "Rayada azul y blanca, de rayas finas.",
+      "inks": {
+        "b": "#2461c4",
+        "w": "#f7f8fc",
+        "n": "#173f86"
+      },
+      "front": [
+        "wwbbnnnnbbww",
+        "wwbbwnnwbbww",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb"
+      ],
+      "back": [
+        "wwbbnnnnbbww",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwwwwwwwbb",
+        "bbwwwnnwwwbb",
+        "bbwwwwnwwwbb",
+        "bbwwwwnwwwbb",
+        "bbwwwnnnwwbb",
+        "bbwwwwwwwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb",
+        "bbwwbbbbwwbb"
+      ],
+      "side": [
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb",
+        "bbwwwwbb"
+      ],
+      "sleeve": "bwbn",
+      "shorts": {
+        "body": "#2461c4",
+        "side": "#f7f8fc",
+        "hem": "#173f86"
+      },
+      "socks": {
+        "body": "#f7f8fc",
+        "top": "#2461c4"
+      }
+    },
+    "intersancarlos": {
+      "_": "Amarilla con aros rojos.",
+      "inks": {
+        "y": "#ffd338",
+        "r": "#cf2430",
+        "d": "#e0ae1c"
+      },
+      "front": [
+        "rryyrrrryyrr",
+        "yyyyyrryyyyy",
+        "yyyyyyyyyyyy",
+        "rrrrrrrrrrrr",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "rrrrrrrrrrrr",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "rrrrrrrrrrrr",
+        "yyyyyyyyyyyy",
+        "dyyyyyyyyyyd"
+      ],
+      "back": [
+        "rryyrrrryyrr",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "rrrrrrrrrrrr",
+        "yyyyrrryyyyy",
+        "yyyyyyryyyyy",
+        "rrrrrrrrrrrr",
+        "yyyyyryyyyyy",
+        "yyyyyyyyyyyy",
+        "rrrrrrrrrrrr",
+        "yyyyyyyyyyyy",
+        "dyyyyyyyyyyd"
+      ],
+      "side": [
+        "rrrrrrrr",
+        "yyyyyyyy",
+        "yyyyyyyy",
+        "rrrrrrrr",
+        "yyyyyyyy",
+        "yyyyyyyy",
+        "rrrrrrrr",
+        "yyyyyyyy",
+        "yyyyyyyy",
+        "rrrrrrrr",
+        "yyyyyyyy",
+        "dyyyyyyd"
+      ],
+      "sleeve": "ryry",
+      "shorts": {
+        "body": "#cf2430",
+        "side": "#ffd338",
+        "hem": "#cf2430"
+      },
+      "socks": {
+        "body": "#ffd338",
+        "top": "#cf2430"
+      }
+    },
+    "escorpiones": {
+      "_": "Blanca con el pecho azul y el filo amarillo.",
+      "inks": {
+        "w": "#fafaf5",
+        "b": "#1f58b8",
+        "y": "#ffce2b"
+      },
+      "front": [
+        "bbbbyyyybbbb",
+        "bbbbbyybbbbb",
+        "bbbbbbbbbbbb",
+        "bbbbbbbbbbbb",
+        "ybbbbbbbbbby",
+        "yybbbbbbbbyy",
+        "wyybbbbbbyyw",
+        "wwyybbbbyyww",
+        "wwwyybbyywww",
+        "wwwwyyyywwww",
+        "wwwwwyywwwww",
+        "bwwwwwwwwwwb"
+      ],
+      "back": [
+        "bbbbyyyybbbb",
+        "bbbbbbbbbbbb",
+        "bbbbwwwwbbbb",
+        "bbbbwbbwbbbb",
+        "yyyywyywyyyy",
+        "wwwwwwwwwwww",
+        "wwwwbwwbwwww",
+        "wwwwbbbbwwww",
+        "wwwwwwwwwwww",
+        "wwwwwwwwwwww",
+        "wwwwwwwwwwww",
+        "bwwwwwwwwwwb"
+      ],
+      "side": [
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "bbbbbbbb",
+        "yyyyyyyy",
+        "wwwwwwww",
+        "wwwwwwww",
+        "wwwwwwww",
+        "wwwwwwww",
+        "wwwwwwww",
+        "wwwwwwww",
+        "wwwbbwww"
+      ],
+      "sleeve": "bbby",
+      "shorts": {
+        "body": "#1f58b8",
+        "side": "#ffce2b",
+        "hem": "#1f58b8"
+      },
+      "socks": {
+        "body": "#fafaf5",
+        "top": "#1f58b8"
+      }
+    },
+    "portero_local": {
+      "_": "El portero de casa.",
+      "inks": {
+        "a": "#2fae5c",
+        "b": "#17332a"
+      },
+      "front": [
+        "bbaabbbbaabb",
+        "aaaaabbaaaaa",
+        "aaaaaaaaaaaa",
+        "abbaaaaaabba",
+        "aabbaaaabbaa",
+        "aaabbaabbaaa",
+        "aaaabbbbaaaa",
+        "aaaaabbaaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "baaaaaaaaaab"
+      ],
+      "back": [
+        "bbaabbbbaabb",
+        "aaaaaaaaaaaa",
+        "aaaaaabaaaaa",
+        "aaaaabbaaaaa",
+        "aaaaaabaaaaa",
+        "aaaaaabaaaaa",
+        "aaaaabbbaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "baaaaaaaaaab"
+      ],
+      "side": [
+        "bbbbbbbb",
+        "aaaaaaaa",
+        "aaaaaaaa",
+        "aaaaaaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa"
+      ],
+      "sleeve": "baab",
+      "shorts": {
+        "body": "#17332a",
+        "side": "#2fae5c",
+        "hem": "#17332a"
+      },
+      "socks": {
+        "body": "#2fae5c",
+        "top": "#17332a"
+      }
+    },
+    "portero_visita": {
+      "_": "El portero de la visita.",
+      "inks": {
+        "a": "#e85fa0",
+        "b": "#3a1a30"
+      },
+      "front": [
+        "bbaabbbbaabb",
+        "aaaaabbaaaaa",
+        "aaaaaaaaaaaa",
+        "abbaaaaaabba",
+        "aabbaaaabbaa",
+        "aaabbaabbaaa",
+        "aaaabbbbaaaa",
+        "aaaaabbaaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "baaaaaaaaaab"
+      ],
+      "back": [
+        "bbaabbbbaabb",
+        "aaaaaaaaaaaa",
+        "aaaaaabaaaaa",
+        "aaaaabbaaaaa",
+        "aaaaaabaaaaa",
+        "aaaaaabaaaaa",
+        "aaaaabbbaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "aaaaaaaaaaaa",
+        "baaaaaaaaaab"
+      ],
+      "side": [
+        "bbbbbbbb",
+        "aaaaaaaa",
+        "aaaaaaaa",
+        "aaaaaaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa",
+        "aaabbaaa"
+      ],
+      "sleeve": "baab",
+      "shorts": {
+        "body": "#3a1a30",
+        "side": "#e85fa0",
+        "hem": "#3a1a30"
+      },
+      "socks": {
+        "body": "#e85fa0",
+        "top": "#3a1a30"
+      }
+    },
+    "arbitro": {
+      "_": "El árbitro: amarillo encendido con cuello y puños negros.",
+      "inks": {
+        "y": "#dff03c",
+        "k": "#1f2024"
+      },
+      "front": [
+        "kkyykkkkyykk",
+        "yyyyykkyyyyy",
+        "yyyyyyyyyyyy",
+        "ykkkyyyykkky",
+        "ykkkyyyykkky",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "kyyyyyyyyyyk"
+      ],
+      "back": [
+        "kkyykkkkyykk",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "yyyyyyyyyyyy",
+        "kyyyyyyyyyyk"
+      ],
+      "side": [
+        "kkkkkkkk",
+        "yyyyyyyy",
+        "yyyyyyyy",
+        "yyyyyyyy",
+        "yyykkyyy",
+        "yyykkyyy",
+        "yyykkyyy",
+        "yyykkyyy",
+        "yyykkyyy",
+        "yyykkyyy",
+        "yyykkyyy",
+        "yyykkyyy"
+      ],
+      "sleeve": "kyyk",
+      "shorts": {
+        "body": "#1f2024",
+        "side": "#dff03c",
+        "hem": "#1f2024"
+      },
+      "socks": {
+        "body": "#1f2024",
+        "top": "#dff03c"
+      }
+    }
+  },
+  "_shop": "Lo que se vende. La prenda trae el diseño `default`; cada otro diseño se compra aparte, y se compra por prenda. Los nombres (i18n `sport.kit.<id>`) nunca llevan el del club.",
+  "shop": {
+    "default": "puntarenas",
+    "designs": [
+      "puntarenas",
+      "saprissa",
+      "alajuela",
+      "heredia",
+      "cartago",
+      "sporting",
+      "sancarlos",
+      "perezzeledon",
+      "intersancarlos",
+      "escorpiones"
+    ],
+    "shirt": {
+      "price": 250,
+      "design": 80
+    },
+    "shorts": {
+      "price": 150,
+      "design": 50
+    }
+  },
+  "_teams": "Los diez de la Primera División 2026-27 (consultado el 2026-12-22). `home` es siempre el local.",
+  "home": "puntarenas",
+  "teams": [
+    {
+      "id": "puntarenas",
+      "name": "Puntarenas",
+      "abbr": "PUN",
+      "kit": "puntarenas"
+    },
+    {
+      "id": "saprissa",
+      "name": "Saprissa",
+      "abbr": "SAP",
+      "kit": "saprissa"
+    },
+    {
+      "id": "alajuela",
+      "name": "Alajuela",
+      "abbr": "ALA",
+      "kit": "alajuela"
+    },
+    {
+      "id": "heredia",
+      "name": "Heredia",
+      "abbr": "HER",
+      "kit": "heredia"
+    },
+    {
+      "id": "cartago",
+      "name": "Cartago",
+      "abbr": "CAR",
+      "kit": "cartago"
+    },
+    {
+      "id": "sporting",
+      "name": "Sporting",
+      "abbr": "SPO",
+      "kit": "sporting"
+    },
+    {
+      "id": "sancarlos",
+      "name": "San Carlos",
+      "abbr": "SCA",
+      "kit": "sancarlos"
+    },
+    {
+      "id": "perezzeledon",
+      "name": "Pérez Zeledón",
+      "abbr": "PZE",
+      "kit": "perezzeledon"
+    },
+    {
+      "id": "intersancarlos",
+      "name": "Inter San Carlos",
+      "abbr": "INT",
+      "kit": "intersancarlos"
+    },
+    {
+      "id": "escorpiones",
+      "name": "Escorpiones",
+      "abbr": "ESC",
+      "kit": "escorpiones"
+    }
+  ],
+  "keepers": [
+    "portero_local",
+    "portero_visita"
+  ],
+  "referee": "arbitro",
+  "_boots": "Los tacos, uno por puesto.",
+  "boots": [
+    "#1c1c22",
+    "#f4f4f4",
+    "#e8483a",
+    "#2fb7d8",
+    "#f2c62e"
+  ],
+  "ball": {
+    "_": "La bola: la misma receta en el lienzo y en 3D.",
+    "white": "#f7f5ee",
+    "patch": "#23262d",
+    "shadow": "#000000"
+  },
+  "_ring": "El aro del color del equipo a los pies de cada jugador: desde arriba lo que más se ve es el pelo.",
+  "ring": {
+    "radiusM": 0.78,
+    "widthM": 0.2,
+    "alpha": 0.85
+  },
+  "match": {
+    "_": "EL PARTIDO. Tiempos en segundos de verdad (`halfS` se muestra como 45 minutos, `extraS` como 15); velocidades en m/s, distancias en metros. Empate al 90 = tiempos extra; empate al 120 = penales. `minLenM`/`minWidM`: canchas más chicas no llevan partido. `playersByLen`: jugadores por equipo (con portero) desde ese largo.",
+    "halfS": 80,
+    "extraS": 26,
+    "breakS": 9,
+    "kickoffS": 2.6,
+    "celebrateS": 6,
+    "overS": 14,
+    "restartS": 1.1,
+    "prepS": 3.5,
+    "tackleCoolS": 0.9,
+    "shotSpread": 1.3,
+    "blockP": 0.1,
+    "spotM": 11,
+    "_formations": "Los de cancha por cantidad: fracción del largo desde su propio arco, y del ancho (-1 a 1).",
+    "formations": {
+      "4": [
+        [
+          0.26,
+          0
+        ],
+        [
+          0.48,
+          -0.55
+        ],
+        [
+          0.48,
+          0.55
+        ],
+        [
+          0.74,
+          0
+        ]
+      ],
+      "6": [
+        [
+          0.24,
+          -0.4
+        ],
+        [
+          0.24,
+          0.4
+        ],
+        [
+          0.47,
+          -0.65
+        ],
+        [
+          0.44,
+          0
+        ],
+        [
+          0.47,
+          0.65
+        ],
+        [
+          0.74,
+          0
+        ]
+      ],
+      "8": [
+        [
+          0.23,
+          -0.6
+        ],
+        [
+          0.2,
+          0
+        ],
+        [
+          0.23,
+          0.6
+        ],
+        [
+          0.47,
+          -0.68
+        ],
+        [
+          0.43,
+          0
+        ],
+        [
+          0.47,
+          0.68
+        ],
+        [
+          0.73,
+          -0.36
+        ],
+        [
+          0.73,
+          0.36
+        ]
+      ]
+    },
+    "minLenM": 34,
+    "minWidM": 18,
+    "playersByLen": [
+      [
+        0,
+        5
+      ],
+      [
+        60,
+        7
+      ],
+      [
+        84,
+        9
+      ]
+    ],
+    "activeM": 190,
+    "boardM": 95,
+    "soundM": 130,
+    "crowdM": 2.2,
+    "runMS": 5.6,
+    "dribbleMS": 4.7,
+    "jogMS": 2.6,
+    "keeperMS": 4.4,
+    "accel": 14,
+    "passMS": 15,
+    "shotMS": 21,
+    "shotRangeK": 0.38,
+    "goalK": 1,
+    "decideS": [
+      0.5,
+      1.4
+    ],
+    "tackleM": 1.15,
+    "tackleP": 0.42,
+    "interceptM": 0.9,
+    "saveM": 1.7,
+    "saveP": 0.5,
+    "ballDrag": 0.75,
+    "ballM": 0.44,
+    "goalChancePerMin": 0.013,
+    "penaltyP": 0.74,
+    "penaltyS": 2.6
+  },
+  "goalCoins": {
+    "_": "Las monedas de un gol: caen en la mitad de cancha del equipo que lo metió.",
+    "n": 14,
+    "valueEach": 20,
+    "ttlS": 20
+  },
+  "penalties": {
+    "_": "LOS PENALES, sólo en `fields` por ahora. `offerM`: a cuánto de la cancha, parado, se ofrece bajarse. `kicks` por lado y después muerte súbita. `win`/`goal`: monedas. Medidas del arco en metros; `powerPerS`: lo que sube la fuerza por segundo; pasado `overPower` se va alta. Se tira JALANDO HACIA ATRÁS, como una resortera (`pull`): `radiusM` metros de piso detrás del que tira son toda la fuerza, y el círculo a su alrededor marca `overPower`: de ahí para afuera es inestable; torcido `cornerDeg` sale al palo contrario; menos de `minPower` no es tiro. Cuánto sube la bola lo da la fuerza (`heightM`, de suave a la raya). Se ve la liga, no adónde va a caer la bola. `keeperRead`: qué tan seguido el portero adivina el lado.",
+    "fields": [
+      "estadio"
+    ],
+    "offerM": 4,
+    "stopSpeed": 14,
+    "kicks": 5,
+    "win": 100,
+    "goal": 5,
+    "goalWM": 7.32,
+    "goalHM": 2.44,
+    "spotM": 11,
+    "ballR": 0.13,
+    "flightS": [
+      0.85,
+      0.5
+    ],
+    "powerPerS": 0.95,
+    "overPower": 0.9,
+    "pull": {
+      "radiusM": 3,
+      "cornerDeg": 38,
+      "minPower": 0.14,
+      "heightM": [
+        0.25,
+        2.15
+      ]
+    },
+    "spreadM": [
+      0.12,
+      0.85
+    ],
+    "keeperReachM": 1.05,
+    "keeperRead": 0.46,
+    "keeperDiveM": 2.75,
+    "rivalOnTarget": 0.88,
+    "rivalFlightS": 0.82,
+    "runS": 1.15,
+    "resultS": 1.7,
+    "keeperMS": 6.2,
+    "_world": "LA TANDA EN EL ESTADIO DE VERDAD (`game/shootout.js`). `descentS`: lo que tarda la cámara en bajar (y en subir); `gatherS`: en cuánto llega a su puesto el que está más lejos, a `runMS` o más; `turnS`: el giro de la cámara entre tirar y atajar. Los puestos (metros: a lo ancho, desde el arco): `waitAtM` el tirador rival, `asideAtM` su portero cuando atajás vos, `refereeAtM` el árbitro; `lineGapM`: entre uno y otro en la línea del medio. `camera`: el ojo y el punto que mira al tirar y al atajar, en metros [a lo ancho, alto, desde el arco]; `spanM`: el ancho que tiene que caber. El vehículo se estaciona solo junto a la raya (`parkInM` adentro), entre `parkFromM` de la línea del medio y `parkToM` del arco, a `parkMS` y en `parkMaxS` como mucho. `offerM` es corto a propósito: se ofrece adentro del estadio, porque desde la calle habría que atravesar la gradería corriendo. Atajando, la cámara va más atrás que la gradería de detrás del arco: `clipM` corta lo que quede entre el ojo y esos metros antes de la raya, así el arco se ve entero, del piso al travesaño.",
+    "world": {
+      "goalHeightM": 3.4,
+      "descentS": 2.6,
+      "gatherS": 2.9,
+      "turnS": 1.1,
+      "runMS": 7,
+      "runK": 1.3,
+      "keeperOutM": 0.5,
+      "waitAtM": [
+        9,
+        15
+      ],
+      "asideAtM": [
+        8.5,
+        1.5
+      ],
+      "refereeAtM": [
+        7.5,
+        7
+      ],
+      "lineGapM": 1.9,
+      "camera": {
+        "shoot": {
+          "eye": [
+            1.2,
+            5.5,
+            25
+          ],
+          "aim": [
+            0,
+            0,
+            5.6
+          ],
+          "spanM": 22.5
+        },
+        "keep": {
+          "eye": [
+            0,
+            5,
+            -13
+          ],
+          "aim": [
+            0,
+            1.7,
+            2
+          ],
+          "spanM": 14.5,
+          "clipM": 2.6
+        },
+        "swingM": 5
+      },
+      "parkMS": 11,
+      "parkMaxS": 2.4,
+      "parkFromM": 8,
+      "parkToM": 26,
+      "parkInM": 1.5
+    }
+  },
+  "stands": {
+    "_": "LA GENTE DE LAS GRADERÍAS (`c2d/stadium3d.js → seatsOf`): personas de Tsuru del guardarropa `wardrobe`, `looks` aspectos distintos y `homeK` con la camiseta de Puntarenas. `gapM`: entre asiento y asiento; `fill`: cuántos van ocupados (por `effects.json → quality.<nivel>.stands`); `standK`: cuántos están de pie. `drop`: cuánto bajo su grada apoya los pies quien está sentado. Se ven igual desde arriba y con la cámara abajo (`three/crowd.js`).",
+    "wardrobe": "aficion",
+    "looks": 16,
+    "homeK": 0.55,
+    "gapM": 1.9,
+    "fill": 0.62,
+    "standK": 0.3,
+    "drop": 0.5,
+    "jumpM": 0.45
+  }
+}

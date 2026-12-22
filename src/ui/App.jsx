@@ -15,6 +15,7 @@ import StageBrief from "./screens/StageBrief.jsx";
 import ModeBrief from "./screens/ModeBrief.jsx";
 import RealmPick from "./screens/RealmPick.jsx";
 import PassageScreen from "./screens/PassageScreen.jsx";
+import PenaltiesScreen from "./screens/PenaltiesScreen.jsx";
 import TutorialBrief from "./screens/TutorialBrief.jsx";
 import BootScreen from "./screens/BootScreen.jsx";
 import IntroScreen, { introSeen } from "./screens/IntroScreen.jsx";
@@ -168,6 +169,7 @@ export default function App() {
         return;
       }
       if (screen === UI_SCREEN.PLAYING && !e.repeat && e.key.toLowerCase() === "e") {
+        if (Game.state.penaltyOffer && !walk) { setScreen(UI_SCREEN.PENALTIES); return; }
         void Game.toggleParkWalk();
         return;
       }
@@ -184,7 +186,7 @@ export default function App() {
   // anything that pauses by writing the flag directly is undone the moment the
   // screen it opened lands here.
   useEffect(() => {
-    Game.state.paused = screen === UI_SCREEN.RAILWAY || screen === UI_SCREEN.PAUSED || screen === UI_SCREEN.PASSAGE
+    Game.state.paused = screen === UI_SCREEN.RAILWAY || screen === UI_SCREEN.PAUSED || screen === UI_SCREEN.PASSAGE || screen === UI_SCREEN.PENALTIES
       || (screen === UI_SCREEN.SETTINGS && settingsFrom.current === UI_SCREEN.PAUSED);
   }, [screen]);
 
@@ -431,16 +433,17 @@ export default function App() {
           )}
         </div>
       )}
-      {screen === UI_SCREEN.PLAYING && <><ParkWalkControls /><HUD onPause={() => setScreen(UI_SCREEN.PAUSED)} />{!Game.state.parkWalk && <TouchControls />}{Game.state.tutorial && <TutorialOverlay />}</>}
+      {screen === UI_SCREEN.PLAYING && <><ParkWalkControls /><HUD onPause={() => setScreen(UI_SCREEN.PAUSED)} onPenalties={() => setScreen(UI_SCREEN.PENALTIES)} />{!Game.state.parkWalk && <TouchControls />}{Game.state.tutorial && <TutorialOverlay />}</>}
       {/* El pasaje va SOBRE el mundo, no en el grupo de menús: la cortina de
           agua tiene que tapar el canvas vivo, y la pregunta se hace de pie en
           el muelle. Metida en el grupo, `screen-anim` la habría desmontado. */}
       {screen === UI_SCREEN.PASSAGE && <><HUD /><PassageScreen
         onDone={() => setScreen(UI_SCREEN.PLAYING)}
         onCancel={() => { Game.declinePassage(); setScreen(UI_SCREEN.PLAYING); }} /></>}
+      {screen === UI_SCREEN.PENALTIES && <PenaltiesScreen onDone={() => setScreen(UI_SCREEN.PLAYING)} />}
       {screen === UI_SCREEN.PAUSED && <><HUD /><PauseScreen onResume={() => setScreen(UI_SCREEN.PLAYING)} onRestart={canRestart ? again : null} onSettings={() => openSettings(UI_SCREEN.PAUSED)} onQuit={quit} /></>}
       {(screen === UI_SCREEN.PLAYING || screen === UI_SCREEN.PAUSED) && <GameTweaks />}
-      {holiday && ![UI_SCREEN.PLAYING, UI_SCREEN.RAILWAY].includes(screen) &&
+      {holiday && ![UI_SCREEN.PLAYING, UI_SCREEN.PENALTIES, UI_SCREEN.RAILWAY].includes(screen) &&
         <HolidayTrim boot={screen === UI_SCREEN.BOOT} title={screen === UI_SCREEN.TITLE} />}
       {showRotatePrompt && <RotatePrompt onContinue={() => setAllowPortrait(true)} />}
       <UpdateBanner />

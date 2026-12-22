@@ -106,7 +106,9 @@ function body(key, base, H) {
     case "scooter":
       return scooter(base);
     case "bici":
-      return bici();
+      return bici(H);
+    case "chopper":
+      return chopper(H);
     case "tuktuk":
       return tuktuk(base, H);
     case "cart":
@@ -136,56 +138,121 @@ function body(key, base, H) {
   }
 }
 
-// LA BICI BMX: cuadro de tubos finos en su color, horquilla y manubrio alto cromados, sillín gris, plato junto al eje
-// de los pedales (la biela y los pedales los arma `people3d.js → solesOf`, girando) y llantas delgadas de aro claro
-// con sus rayos. Mismas cotas que antes: el eje de los pedales a 0,40 m, el sillín a 0,95 y el manubrio a 1,05.
+// LAS DOS BICIS. `tube` une dos puntos (`u`, `v` en fracción, altura en metros); lo que gira con el manubrio lleva `steer`.
 const tube = (a, b, wM, color, steer = false) => ({ tube: [a, b], wM, ink: color, steer });
+/** Una línea quebrada de tubos: el cuadro curvo, un manubrio, la barra del respaldo. */
+const pipe = (points, wM, color, steer = false) => points.slice(1).map((b, i) => tube(points[i], b, wM, color, steer));
 // UNA LLANTA ABIERTA: el anillo de la goma, el aro claro por dentro, ocho rayos y la masa — entre los rayos se ve
-// lo de atrás. Anillos de tubos en el plano de la rueda (`u` en fracción, alturas en metros)
-function openWheel(u, steer) {
-  const R = [0.39, 0.34], z = 0.34, n = 16;
-  const ring = (k, wM, color) => Array.from({ length: n }, (_, i) => {
+// lo de atrás. Anillos de tubos en el plano de la rueda. `r` es su radio en metros y `k` lo pasa a fracción del largo
+function openWheel(u, r, k, steer, { tyre = ink, tyreM = 0.055, rimInk = cream } = {}) {
+  const R = [r / k, r], z = r, n = 16, in1 = 1 - tyreM / 2 / r, in2 = 1 - tyreM / r - 0.04;
+  const ring = (f, wM, color) => Array.from({ length: n }, (_, i) => {
     const a = i * 2 * Math.PI / n, b = (i + 1) * 2 * Math.PI / n;
-    return tube([u + Math.cos(a) * R[0] * k, 0, z + Math.sin(a) * R[1] * k], [u + Math.cos(b) * R[0] * k, 0, z + Math.sin(b) * R[1] * k], wM, color, steer);
+    return tube([u + Math.cos(a) * R[0] * f, 0, z + Math.sin(a) * R[1] * f], [u + Math.cos(b) * R[0] * f, 0, z + Math.sin(b) * R[1] * f], wM, color, steer);
   });
   return [
-    ...ring(0.93, 0.055, ink), ...ring(0.8, 0.02, cream),
+    ...ring(in1, tyreM, tyre), ...ring(in2, 0.02, rimInk),
     ...Array.from({ length: 8 }, (_, i) => {
       const a = i * Math.PI / 4;
-      return tube([u, 0, z], [u + Math.cos(a) * R[0] * 0.8, 0, z + Math.sin(a) * R[1] * 0.8], 0.008, cream, steer);
+      return tube([u, 0, z], [u + Math.cos(a) * R[0] * in2, 0, z + Math.sin(a) * R[1] * in2], 0.008, rimInk, steer);
     }),
     box(u, 0, 0.05, 0.16, z - 0.035, z + 0.035, V3D.hub, steer),
   ];
 }
-function bici() {
-  const chrome = V3D.hub, BB = [-0.05, 0, 0.4], seat = [-0.15, 0, 0.82], head = [[0.33, 0, 0.8], [0.36, 0, 0.95]];
+/** El guardabarros: los tramos de un arco sobre la goma, de `a0` a `a1` grados (0 adelante, 90 arriba), desde el eje. */
+function fender(u, r, k, a0, a1) {
+  const n = 7, at = (i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [u + Math.cos(a) * r / k, 0, r * Math.sin(a)]; };
+  return Array.from({ length: n }, (_, i) => [at(i), at(i + 1)]);
+}
+const chrome = V3D.hub;
+
+// LA BANANA: la bici playera de cuadro curvo de dos tubos, goma gorda y puños en el segundo color (`$roof`),
+// guardabarros, canasta de alambre adelante, parrilla atrás, cubrecadena y sillín ancho. El eje de los pedales queda a
+// 0,40 m (la biela la arma `people3d.js → solesOf`), el sillín a 0,98 y los puños a 1,08.
+function bici([hu]) {
+  const BB = [-0.05, 0, 0.4], rear = [-0.6, 0, 0.35], front = [0.6, 0, 0.35], head = [[0.37, 0, 0.74], [0.35, 0, 0.9]];
+  const guard = (u, a0, a1, steer) => fender(u, 0.385, hu, a0, a1).flatMap(([a, b]) => [
+    tube([a[0], 0, a[2] + 0.35], [b[0], 0, b[2] + 0.35], 0.075, paint, steer)]);
+  const B = { u0: 0.62, u1: 0.94, v: 0.5, z0: 0.8, z1: 1.04 };
+  const loop = (z, k = 1) => pipe([[B.u0, -B.v * k, z], [B.u1, -B.v * k, z], [B.u1, B.v * k, z], [B.u0, B.v * k, z], [B.u0, -B.v * k, z]], 0.018, steel, true);
   return [
-    ...openWheel(-0.6, false), ...openWheel(0.6, true),
-    // el cuadro
-    tube(BB, [-0.6, 0, 0.34], 0.035, paint),
-    tube(seat, [-0.6, 0, 0.34], 0.03, paint),
-    tube(BB, seat, 0.045, paint),
-    tube([-0.17, 0, 0.8], head[1], 0.045, paint),
-    tube(BB, head[0], 0.05, paint),
-    tube(head[0], head[1], 0.06, paint),
-    // el plato, del lado de la cadena
-    { at: [-0.05, 0.2], size: [0.1, 0.05], z: [0.31, 0.49], ink, wheel: true, wM: 0.015, hub: chrome, hubK: 0.8 },
-    // la parrilla de atrás, donde va la mochila (`cargo3d`)
-    box(-0.66, 0, 0.16, 0.3, 0.78, 0.8, chrome),
-    ...sides(s => [tube([-0.52, s * 0.12, 0.79], [-0.6, s * 0.1, 0.36], 0.02, chrome), tube([-0.8, s * 0.12, 0.79], [-0.6, s * 0.1, 0.36], 0.02, chrome)]),
-    // la tija y el sillín
-    tube(seat, [-0.17, 0, 0.91], 0.03, chrome),
-    box(-0.19, 0, 0.13, 0.26, 0.9, 0.95, chrome),
-    box(-0.27, 0, 0.04, 0.2, 0.9, 0.94, chrome),
-    // la horquilla y el manubrio alto, que giran con la dirección
-    tube([0.35, 0, 0.84], [0.6, 0, 0.34], 0.04, chrome, true),
-    tube(head[1], [0.38, 0, 0.99], 0.04, chrome, true),
+    ...openWheel(-0.6, 0.35, hu, false, { tyre: trim, tyreM: 0.085 }), ...openWheel(0.6, 0.35, hu, true, { tyre: trim, tyreM: 0.085 }),
+    ...guard(-0.6, 28, 168, false), ...guard(0.6, 62, 158, true),
+    // el cuadro: los dos tubos que bajan en curva del manubrio al sillín, el de abajo en ese y el del asiento
+    ...pipe([head[1], [0.22, 0, 0.92], [0.05, 0, 0.89], [-0.1, 0, 0.81], [-0.22, 0, 0.72], rear], 0.045, paint),
+    ...pipe([[0.37, 0, 0.78], [0.22, 0, 0.79], [0.06, 0, 0.75], [-0.08, 0, 0.68], [-0.19, 0, 0.6]], 0.035, paint),
+    ...pipe([head[0], [0.33, 0, 0.6], [0.24, 0, 0.48], [0.1, 0, 0.41], BB], 0.05, paint),
+    tube(BB, rear, 0.035, paint), tube(BB, [-0.22, 0, 0.84], 0.042, paint), tube(head[0], head[1], 0.06, paint),
+    // el cubrecadena con su franja, y el plato
+    { at: [-0.05, 0.2], size: [0.13, 0.05], z: [0.29, 0.51], ink: paint, wheel: true, wM: 0.02, hub: trim, hubK: 0.72 },
+    box(-0.33, 0.26, 0.27, 0.05, 0.37, 0.45, paint), box(-0.33, 0.29, 0.22, 0.04, 0.395, 0.425, trim),
+    // la parrilla de atrás, donde va la mochila (`cargo3d`), sobre sus patas
+    ...[-0.32, 0, 0.32].map(v => tube([-0.42, v, 0.8], [-0.9, v, 0.8], 0.02, ink)),
+    ...[-0.44, -0.66, -0.88].map(u => tube([u, -0.32, 0.8], [u, 0.32, 0.8], 0.02, ink)),
+    ...sides(s => [tube([-0.7, s * 0.3, 0.8], [-0.6, s * 0.16, 0.36], 0.016, ink)]),
+    // el sillín ancho, con su franja y la punta angosta
+    tube([-0.22, 0, 0.84], [-0.25, 0, 0.93], 0.03, chrome),
+    box(-0.31, 0, 0.09, 0.42, 0.92, 0.99, seat), box(-0.2, 0, 0.09, 0.2, 0.92, 0.98, seat), box(-0.35, 0, 0.045, 0.34, 0.99, 0.997, trim),
+    ...sides(s => [box(-0.35, s * 0.2, 0.03, 0.08, 0.86, 0.92, chrome)]),
+    // la horquilla y el manubrio que vuelve hacia atrás, con los puños del segundo color
+    ...sides(s => [tube([0.355, s * 0.16, 0.8], [0.6, s * 0.16, 0.35], 0.03, paint, true)]),
+    tube(head[1], [0.32, 0, 1.06], 0.035, ink, true),
     ...sides(s => [
-      tube([0.38, s * 0.12, 0.97], [0.36, s * 0.55, 1.05], 0.03, chrome, true),
-      box(0.37, s * 0.8, 0.05, 0.28, 1.0, 1.06, ink, true),
+      ...pipe([[0.32, 0, 1.06], [0.4, s * 0.3, 1.13], [0.36, s * 0.66, 1.13], [0.26, s * 0.82, 1.1]], 0.028, ink, true),
+      tube([0.28, s * 0.8, 1.105], [0.1, s * 0.92, 1.075], 0.05, trim, true),
     ]),
-    box(0.38, 0, 0.03, 1.1, 1.0, 1.03, chrome, true),
-    box(0.375, 0, 0.02, 0.5, 1.07, 1.09, chrome, true),
+    // la canasta de alambre: tres aros, el fondo y sus varillas
+    ...loop(B.z1), ...loop((B.z0 + B.z1) / 2, 0.92), ...loop(B.z0, 0.84),
+    ...sides(s => [0.62, 0.7, 0.78, 0.86, 0.94].map(u => tube([u, s * B.v * 0.84, B.z0], [u, s * B.v, B.z1], 0.01, steel, true))),
+    ...[0.62, 0.94].flatMap(u => [-0.5, 0, 0.5].map(k => tube([u, k * B.v * 0.84, B.z0], [u, k * B.v, B.z1], 0.01, steel, true))),
+    ...[-0.3, 0, 0.3].map(v => tube([B.u0, v, B.z0], [B.u1, v, B.z0], 0.012, steel, true)),
+    box(0.6, 0, 0.03, 0.2, 0.9, 0.98, cream, true),
+  ];
+}
+
+// LA CHOPPER, la premium: rueda chica adelante y grande atrás, el cuadro de dos tubos con su consola, manubrio alto
+// cromado, asiento banana con respaldo sobre resortes y la barra que lo abraza, guardabarros y cubrecadena cromados.
+// `$roof` son los filetes del cuadro. El eje de los pedales a 0,36 m, el asiento a 0,90 y los puños a 1,32.
+function chopper([hu]) {
+  const BB = [-0.07, 0, 0.36], rear = [-0.58, 0, 0.31], front = [0.7, 0, 0.23], head = [[0.45, 0, 0.6], [0.41, 0, 0.82]];
+  const guard = (u, r, a0, a1, steer) => fender(u, r + 0.035, hu, a0, a1).map(([a, b]) => tube([a[0], 0, a[2] + r], [b[0], 0, b[2] + r], 0.06, chrome, steer));
+  return [
+    ...openWheel(-0.58, 0.31, hu, false, { tyreM: 0.06 }), ...openWheel(0.7, 0.23, hu, true, { tyreM: 0.05 }),
+    ...guard(-0.58, 0.31, 30, 150, false), ...guard(0.7, 0.23, 50, 150, true),
+    { at: [-0.58, 0.14], size: [0.12, 0.05], z: [0.21, 0.41], ink: cream, wheel: true, wM: 0.02, hub: chrome, hubK: 0.6 },
+    // el cuadro: los dos tubos de arriba que siguen hasta atrás, el grueso de abajo, el del asiento y las vainas
+    ...sides(s => [
+      ...pipe([[0.43, s * 0.09, 0.74], [-0.26, s * 0.12, 0.66], [-0.66, s * 0.16, 0.62]], 0.028, paint),
+      ...pipe([[-0.6, s * 0.16, 0.62], [-0.52, s * 0.16, 0.44], [-0.58, s * 0.16, 0.31]], 0.03, paint),
+    ]),
+    tube(head[0], BB, 0.066, paint), tube([0.36, 0.12, 0.575], [0.02, 0.12, 0.42], 0.018, trim), tube([0.36, -0.12, 0.575], [0.02, -0.12, 0.42], 0.018, trim),
+    tube(BB, [-0.24, 0, 0.72], 0.05, paint), tube(head[0], head[1], 0.062, paint), tube(BB, rear, 0.03, paint),
+    box(0.17, 0, 0.17, 0.15, 0.72, 0.775, ink), box(0.17, 0, 0.13, 0.08, 0.775, 0.782, trim),
+    // el cubrecadena cromado y el plato
+    { at: [-0.07, 0.2], size: [0.11, 0.05], z: [0.27, 0.45], ink, wheel: true, wM: 0.015, hub: chrome, hubK: 0.8 },
+    box(-0.32, 0.26, 0.22, 0.05, 0.34, 0.43, chrome),
+    // el asiento banana, su respaldo y los resortes; la barra cromada sube por los lados y cierra arriba
+    tube([-0.24, 0, 0.72], [-0.25, 0, 0.84], 0.035, chrome),
+    box(-0.09, 0, 0.09, 0.2, 0.82, 0.88, seat), box(-0.28, 0, 0.12, 0.28, 0.83, 0.9, seat), box(-0.48, 0, 0.1, 0.34, 0.84, 0.92, seat),
+    box(-0.6, 0, 0.05, 0.34, 0.9, 1.0, seat), box(-0.64, 0, 0.045, 0.34, 1.0, 1.1, seat), box(-0.675, 0, 0.04, 0.3, 1.1, 1.18, seat),
+    ...sides(s => [
+      ...[0, 1, 2, 3].map(i => box(-0.6, s * 0.32, 0.03, 0.08, 0.63 + i * 0.05, 0.655 + i * 0.05, i % 2 ? ink : chrome)),
+      ...pipe([[-0.6, s * 0.36, 0.6], [-0.66, s * 0.38, 0.95], [-0.74, s * 0.36, 1.3], [-0.76, s * 0.22, 1.4], [-0.765, 0, 1.43]], 0.022, chrome),
+      box(-0.63, s * 0.36, 0.05, 0.04, 0.88, 0.93, cream),
+    ]),
+    // la parrilla corta de atrás
+    ...sides(s => [tube([-0.66, s * 0.28, 0.63], [-1.0, s * 0.26, 0.63], 0.018, chrome)]),
+    ...[-0.8, -0.9, -1.0].map(u => tube([u, -0.27, 0.63], [u, 0.27, 0.63], 0.018, chrome)),
+    // la horquilla, la potencia y el manubrio alto
+    ...sides(s => [tube([0.44, s * 0.16, 0.64], [0.7, s * 0.16, 0.23], 0.03, paint, true)]),
+    box(0.45, 0, 0.05, 0.4, 0.62, 0.66, paint, true),
+    tube(head[1], [0.38, 0, 0.99], 0.034, chrome, true),
+    ...sides(s => [
+      ...pipe([[0.38, 0, 0.99], [0.39, s * 0.28, 1.0], [0.36, s * 0.52, 1.12], [0.32, s * 0.72, 1.3], [0.24, s * 0.8, 1.35]], 0.026, chrome, true),
+      tube([0.26, s * 0.8, 1.35], [0.04, s * 0.84, 1.31], 0.045, ink, true),
+      tube([0.24, s * 0.76, 1.33], [0.12, s * 0.74, 1.25], 0.014, chrome, true),
+    ]),
+    box(0.5, 0, 0.03, 0.22, 0.8, 0.88, cream, true),
   ];
 }
 
@@ -599,6 +666,70 @@ function showroomBody(key, veh) {
   ];
 }
 
+// LOS MOTIVOS PREMIUM (`economy.json → colors.premium[*].pattern`), en coordenadas del panel (-1 a 1 a lo largo y a lo
+// ancho). `band(x, y, medio largo, medio ancho, color)`; cada diseño es de un solo vehículo y escoge su motivo aquí.
+const PATTERNS = {
+  meta(band, trim, accent) {
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) band((i - 2.5) / 3, (j - 0.5) * 0.26, 1 / 6, 0.13, (i + j) % 2 ? trim : accent);
+  },
+  marea(band, trim, accent) {
+    for (let i = 0; i < 8; i++) {
+      const y = Math.sin(i * Math.PI / 4) * 0.32;
+      band((i - 3.5) / 4, y, 0.125, 0.19, trim);
+      band((i - 3.5) / 4, y + 0.30, 0.125, 0.05, accent);
+    }
+  },
+  ocaso(band, trim, accent) {
+    band(0, -0.32, 1, 0.32, trim); band(0, 0.13, 1, 0.08, accent); band(0, 0.37, 1, 0.035, accent);
+  },
+  gemelas(band, trim, accent) {
+    for (const s of [-1, 1]) { band(0, s * 0.21, 1, 0.13, trim); band(0, s * 0.46, 1, 0.028, accent); }
+  },
+  rasta(band, trim, accent) { band(0, 0, 1, 0.3, trim); band(0, 0.66, 1, 0.34, accent); },
+  olas(band, trim, accent) {
+    for (const s of [-1, 1]) for (let i = 0; i < 8; i++) {
+      const y = s * (0.5 + Math.sin(i * Math.PI / 2) * 0.12);
+      band((i - 3.5) / 4, y, 0.125, 0.13, trim); band((i - 3.5) / 4, y - s * 0.2, 0.125, 0.045, accent);
+    }
+  },
+  barras(band, trim, accent) {
+    for (let i = 0; i < 4; i++) { band(-0.78 + i * 0.52, 0, 0.13, 0.96, trim); band(-0.62 + i * 0.52, 0, 0.025, 0.96, accent); }
+  },
+  llamas(band, trim, accent) {
+    // las lenguas salen de adelante y se afinan hacia atrás
+    [-0.72, -0.24, 0.24, 0.72].forEach((y, k) => {
+      const reach = k % 3 ? 1.5 : 1.05;
+      for (let i = 0; i < 5; i++) {
+        const l = reach / 5, x = 1 - l * (i + 0.5), w = 0.23 * (1 - i / 5.5);
+        band(x, y, l / 2, w, trim);
+        if (i < 3) band(x, y, l / 2, w * 0.45, accent);
+      }
+    });
+  },
+  manchas(band, trim, accent) {
+    for (const [x, y, l, w, second] of [[-0.75, -0.5, 0.2, 0.3], [-0.6, 0.45, 0.17, 0.26, 1], [-0.25, -0.1, 0.22, 0.24], [-0.05, 0.7, 0.2, 0.2],
+      [0.05, -0.7, 0.18, 0.2, 1], [0.35, 0.3, 0.2, 0.28], [0.55, -0.35, 0.2, 0.26], [0.8, 0.6, 0.15, 0.26, 1]]) {
+      band(x, y, l, w, second ? accent : trim); band(x + 0.06, y + 0.12, l * 0.6, w * 0.9, second ? accent : trim);
+    }
+  },
+  chispas(band, trim, accent) {
+    band(0, -0.86, 1, 0.06, trim); band(0, 0.86, 1, 0.06, trim);
+    for (const [x, y, k] of [[-0.7, -0.3, 1], [-0.35, 0.4, 0], [0, -0.1, 1], [0.35, 0.45, 1], [0.6, -0.4, 0], [0.85, 0.15, 1]]) {
+      band(x, y, 0.075, 0.04, k ? trim : accent); band(x, y, 0.022, 0.13, k ? trim : accent);
+    }
+  },
+  // la rueda de la carreta típica: rayos en dos tonos alrededor de un centro
+  carreta(band, trim, accent) {
+    band(0, -0.9, 1, 0.06, accent); band(0, 0.9, 1, 0.06, accent);
+    for (let i = 0; i < 12; i++) for (let r = 1; r < 4; r++) {
+      const a = i * Math.PI / 6;
+      band(Math.cos(a) * r * 0.17, Math.sin(a) * r * 0.24, 0.045 + r * 0.012, 0.055 + r * 0.02, i % 2 ? trim : accent);
+    }
+    band(0, 0, 0.09, 0.13, trim);
+  },
+};
+PATTERNS.oro = PATTERNS.gemelas;
+
 // Acabados del taller. Cada panel sigue la superficie del modelo en el
 // lienzo y en 3D. Las franjas se arman una sola vez por vehículo pintado.
 const finishes = [new WeakMap(), new WeakMap()];
@@ -615,34 +746,22 @@ export function displayBody(key, veh, detailed = true) {
   const panel = (u, length, width, z, steer = false) => {
     const band = (x, y, l, w, color) => parts.push(box(u + x * length, y * width,
       l * length, w * width, z + 0.001, z + 0.01, color, steer));
-    if (pattern === "meta") {
-      for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++)
-        band((i - 2.5) / 3, (j - 0.5) * 0.26, 1 / 6, 0.13, (i + j) % 2 ? trim : accent);
-    } else if (pattern === "marea") {
-      for (let i = 0; i < 8; i++) {
-        const y = Math.sin(i * Math.PI / 4) * 0.32;
-        band((i - 3.5) / 4, y, 0.125, 0.19, trim);
-        band((i - 3.5) / 4, y + 0.30, 0.125, 0.05, accent);
-      }
-    } else if (pattern === "ocaso") {
-      band(0, -0.32, 1, 0.32, trim);
-      band(0, 0.13, 1, 0.08, accent);
-      band(0, 0.37, 1, 0.035, accent);
-    } else {
-      for (const s of [-1, 1]) {
-        band(0, s * 0.21, 1, 0.13, trim);
-        band(0, s * 0.46, 1, 0.028, accent);
-      }
-    }
+    PATTERNS[pattern]?.(band, trim, accent);
   };
   switch (key) {
     case "bici":
-      // El cuadro no tiene capó. La horquilla y el tubo superior llevan
-      // el segundo tono, con la cinta del manubrio a juego con la parrilla.
-      parts.push(tube([0.35, 0, 0.84], [0.6, 0, 0.34], 0.055, trim, true),
-        tube([-0.17, 0, 0.8], [0.36, 0, 0.95], 0.055, trim),
-        box(0.38, 0, 0.04, 1, 1.01, 1.045, accent, true),
-        box(-0.66, 0, 0.16, 0.32, 0.8, 0.82, accent));
+      // El cuadro no tiene capó: el detalle va en el cubrecadena, el tubo de arriba, los guardabarros y el manubrio.
+      // La goma y los puños ya son del segundo tono (`$roof`).
+      parts.push(box(-0.33, 0.3, 0.22, 0.04, 0.392, 0.428, accent),
+        ...pipe([[0.22, 0, 0.945], [0.05, 0, 0.915], [-0.1, 0, 0.835]], 0.03, accent),
+        tube([-0.5, 0, 0.745], [-0.7, 0, 0.745], 0.05, accent), tube([0.5, 0, 0.745], [0.62, 0, 0.75], 0.05, accent, true),
+        box(-0.35, 0, 0.045, 0.34, 0.998, 1.002, accent));
+      break;
+    case "chopper":
+      parts.push(box(0.17, 0, 0.13, 0.08, 0.783, 0.79, accent), ...sides(s => [
+        tube([0.36, s * 0.14, 0.61], [0.02, s * 0.14, 0.455], 0.014, accent),
+        tube([0.4, s * 0.12, 0.755], [-0.26, s * 0.15, 0.68], 0.014, trim),
+        box(-0.28, s * 0.29, 0.28, 0.02, 0.85, 0.875, pattern === "chispas" ? accent : trim)]));
       break;
     case "scooter":
       panel(0.72, 0.13, 0.25, detailed ? 0.62 : 0.6, true);

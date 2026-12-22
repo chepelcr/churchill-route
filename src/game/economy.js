@@ -8,6 +8,7 @@ import { state } from "./state.js";
 import { saveProgress } from "./progress.js";
 import { FREE_VEHICLES, VEHICLES, VEHICLE_PRICES, tintHex } from "./vehicles.js";
 import CATALOG from "../content/economy.json" with { type: "json" };
+import FOOTBALL from "../content/football.json" with { type: "json" };
 
 // WHICH VEHICLES ARE FREE AND WHAT THE REST COST BELONG TO THE VEHICLE, not to
 // the wallet. They were two hand-kept lists here, so the answer to "does this
@@ -62,12 +63,17 @@ const catalogColors = new Set(COLORS.map(c => c.id));
 // Cada combinación es una compra del vehículo. El catálogo de colores lisos
 // se mantiene abierto a las pinturas que añade el editor al arrancar.
 const premium = Object.fromEntries(Object.keys(VEHICLES).map(key => [key,
-  CATALOG.colors.premium.filter(d => d.vehicles[key]).map(d => {
+  (CATALOG.colors.premium[key] || []).map(({ inks: [hex, trim, accent], ...d }) => ({ ...d, id: d.id + "_" + key, hex, trim, accent })),
+]));
+// Los diseños de antes, los mismos para todos: sólo para quien ya los compró.
+const retired = Object.fromEntries(Object.keys(VEHICLES).map(key => [key,
+  CATALOG.colors.retired.filter(d => d.vehicles[key]).map(d => {
     const [hex, trim, accent] = d.vehicles[key];
     return { id: d.id + "_" + key, name: d.name, price: d.price, pattern: d.id, hex, trim, accent };
-  }),
+  }).filter(d => !premium[key].some(c => c.id === d.id)),
 ]));
-export const premiumPaints = key => premium[key] || [];
+export const premiumPaints = key => [...(premium[key] || []),
+  ...(retired[key] || []).filter(c => state.progress?.paintByVehicle?.[key]?.includes(c.id))];
 const paintFor = (key, id) => COLORS.find(c => c.id === id) || premiumPaints(key).find(c => c.id === id);
 export function stockPaint(key) {
   const hex = tintHex(VEHICLES[key]?.color, 0); // normaliza también #fff
@@ -295,7 +301,27 @@ export const economy = {
     emit();
     return true;
   },
+  // --- la ropa de fútbol (`football.json → shop`): `piece` es "shirt" o "shorts" ---
+  ownsSport(piece, kit) {
+    const own = state.progress?.ownedItems;
+    return !!own?.includes(`kit-${piece}`) && (kit === FOOTBALL.shop.default || own.includes(`kit-${piece}-${kit}`));
+  },
+  /** Lo que cuesta un diseño: el de la casa es la prenda misma; los demás, un diseño para la prenda que ya tenés. */
+  sportPrice(piece, kit) { return kit === FOOTBALL.shop.default ? FOOTBALL.shop[piece].price : FOOTBALL.shop[piece].design; },
+  /** Los otros diseños piden la prenda primero. */
+  sportLocked(piece, kit) { return kit !== FOOTBALL.shop.default && !this.ownsSport(piece, FOOTBALL.shop.default); },
+  buySport(piece, kit) {
+    if (!FOOTBALL.shop[piece]?.price || !FOOTBALL.shop.designs.includes(kit) || this.ownsSport(piece, kit)
+      || this.sportLocked(piece, kit)) return false;
+    const price = this.sportPrice(piece, kit);
+    if (!this.canAfford(price)) return false;
+    state.progress.coins -= price;
+    state.progress.ownedItems.push(kit === FOOTBALL.shop.default ? `kit-${piece}` : `kit-${piece}-${kit}`);
+    emit();
+    return true;
+  },
   saveGear(gear) {
+    if (gear.jersey && !this.ownsSport("shirt", gear.jersey) || gear.shorts && !this.ownsSport("shorts", gear.shorts)) return false;
     if (gear.suit && !this.hasHoliday("uniform") || gear.hat && !this.hasHoliday(gear.hat)
       || gear.drum && !this.hasHoliday("drum") || gear.cane && !this.hasHoliday("cane")
       || gear.staff && !this.hasHoliday("staff")) return false;

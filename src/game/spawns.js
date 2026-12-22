@@ -11,6 +11,7 @@ import { VEHICLES, VEHICLE_SIZE_K } from "./vehicles.js";
 import { SURFACE } from "./surfaces.js";
 import { ROAD_ROLE } from "../domain/vocabulary.generated.js";
 import { npcCrowdSize, npcMayStand, npcSpeed, npcSurfaceClasses, npcType } from "./npcs.js";
+import { watchMatch } from "./matches.js";
 import { inStrollPlace, maintainStrollers } from "./strollers.js";
 import { inParkVisit, parkFooting } from "./parkWalk.js";
 import { tunnelAt, tunnelHalfWidth } from "./municipalTunnel.js";
@@ -755,6 +756,7 @@ function crowdSize(S, type = "fan", want) {
 // out onto the acera band the renderer draws over the block edge.
 export function advanceFieldPed(pe, dt) {
   const S = pe.stadium;
+  if (watchMatch(pe, dt)) return;      // hay partido: a la raya, a mirarlo (`matches.js`)
   pe.ph += dt * 6;
   const nx = pe.x + Math.cos(pe.ang) * pe.v * dt;
   const ny = pe.y + Math.sin(pe.ang) * pe.v * dt;

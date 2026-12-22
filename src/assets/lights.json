@@ -107,7 +107,13 @@
       "candela": 215,
       "maxGroundGain": 2.38,
       "towerHeightM": 18,
-      "towerCandela": 520,
+      "towerCandela": 7600,
+      "fillGain": 1.9,
+      "soft": {
+        "_": "UN BAÑO SIN FOCO PROPIO (los juegos y la tarima de la feria): `gain` su fuerza y `falloffK` cuánto cae hacia el borde — un poste cae con `materials.json → light3d.falloffK`",
+        "gain": 1.7,
+        "falloffK": 2.5
+      },
       "beamCandela": 90,
       "beamHeightM": 0.8,
       "beamReachK": 1.4,
@@ -178,13 +184,26 @@
         "sourceK": 0.2,
         "groundK": 0.32,
         "groundStrength": 0.82,
-        "poolM": 40,
-        "reachM": 26,
         "standLitK": 0.72,
         "_standLitK": "cuánto alumbran las torres las graderías de su estadio, enteras: su sombra cae afuera, en la calle, y no encima de ellas",
-        "_pool": "el pozo que la torre abre en la noche: `poolM` de radio, adelantado `reachM` hacia donde mira. Con el de una farola (12 m) las tres torres del sur no pasaban de la primera línea de la cancha. `halo` es amarillo de halogenuro, no blanco: en blanco puro sobre la noche se leía como un hueco"
+        "_halo": "amarillo de halogenuro, no blanco: en blanco puro sobre la noche se leía como un hueco. Dónde cae el pozo y cuánto abre no se escriben: salen de hacia dónde mira la cabeza (`tower`)"
       },
-      "stand25": { "heightM": 22, "armM": 0, "postPx": 3.2, "post": "#3f4648", "housing": "#4c545a", "headM": [7.0, 1.3], "lamps": 4, "lensDropM": 0.9 },
+      "stand25": { "heightM": 22, "armM": 0 },
+      "tower": {
+        "_": "LA TORRE DE LUZ, UN SOLO ELEMENTO PARA TODAS (`render/lightTower.js`), en metros. `mast`: el palo, de `baseDM` a `topDM` de grueso, por tramos (`jointsK`, fracciones del alto) con una brida y sus cartelas en cada junta. `ladder`: la escalerilla de atrás y la jaula de sus últimos `cageM`. `platform`: [fondo, ancho] y su baranda. `head`: el mástil inclinado con `groups` travesaños de `rows` filas y `perSide` reflectores a cada lado, `standOffM` DELANTE del mástil para que no tape ninguno. HACIA DÓNDE MIRA: `yawDeg` la gira a un lado o al otro de su rumbo y `tiltDeg` la baja (0 al horizonte, 90 al piso; nunca menos de `minTiltDeg`); de eso, el mástil se inclina `leanK` y los reflectores ponen el resto. La luz sale de ahí: su pozo cae donde el eje toca el suelo y abre `spreadDeg` (medio ángulo). CADA TORRE PUEDE TRAER LO SUYO —`yawDeg`, `tiltDeg`, `spreadDeg`, `heightM`, `strength`—: las de un estadio en `world-props.json → stadiums3d.<id>.towers`, las que el mundo pone una por una aquí en `places` por su id, y las del editor en `lightYaw`/`lightTilt`.",
+        "mast": { "heightM": 19, "baseDM": 0.56, "topDM": 0.36, "jointsK": [0.34, 0.67], "flangeK": 1.7, "flangeTM": 0.12, "gussets": 8, "gussetM": 0.42 },
+        "ladder": { "fromM": 2.4, "stepM": 0.5, "halfM": 0.24, "cageM": 5.5, "cageRM": 0.42, "hoopM": 0.9 },
+        "platform": { "sizeM": [2.3, 5.2], "offM": -0.35, "railM": 1.1, "joists": 7, "posts": 4 },
+        "head": { "yawDeg": 0, "tiltDeg": 42, "minTiltDeg": 18, "leanK": 0.34, "spreadDeg": 58, "maxReachM": 60, "maxPoolM": 76,
+          "poleDM": 0.3, "fromM": 1.75, "groupM": 1.5, "groups": 3, "overM": 0.75, "standOffM": 0.62,
+          "rows": 2, "rowM": 0.64, "perSide": 4, "gapM": 0.5, "pitchM": 0.64, "lampRM": 0.3, "lampTM": 0.26 },
+        "inks": { "mast": "#c6d0d4", "flange": "#a3afb5", "rail": "#d3dcdf", "housing": "#4b565c", "glass": "#e3eaec", "core": "#fff6e2" },
+        "shade": { "side": "#2b3337", "litK": 0.08, "darkK": 0.4, "bottomK": 0.55, "shadow": "#101820", "shadowK": 0.5 },
+        "places": {
+          "playitas_flood_nw": { "tiltDeg": 38 }, "playitas_flood_ne": { "tiltDeg": 38 },
+          "playitas_flood_sw": { "tiltDeg": 38 }, "playitas_flood_se": { "tiltDeg": 38 }
+        }
+      },
       "parts": [
         { "shape": "ellipse", "fill": "rgba(0,0,0,0.22)", "cx": 0, "cy": 8, "rx": 7, "ry": 2.6 },
         { "shape": "poly", "fill": "#3f4648", "pts": [[-4.2, 8], [-1.6, -25], [1.6, -25], [4.2, 8]] },

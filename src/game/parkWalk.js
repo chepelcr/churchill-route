@@ -1,3 +1,4 @@
+import { attractionContact } from "./attractionContact.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { updateBell, updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
@@ -20,7 +21,16 @@ import { hipRows, statureOf } from "../avatar/voxel.js";
 //: el parque que se recorre a pie: `W.CENTRO.places`, por su id
 export const PARK_DESTINATION = "mora";
 const park = W.CENTRO?.places.find((place) => place.id === PARK_DESTINATION);
+//: EL CAMPO FERIAL también se recorre a pie: por el tablado, sin atravesar los juegos ni la baranda
+const feria = W.FERIA?.[0];
+export const FERIA_DESTINATION = "feria";
 const ppm = W.PX_PER_M;
+/** El lugar que se está recorriendo, o el que se ofrece: `mora` o `feria`. */
+const here = () => state.parkWalk?.place ?? state.parkPlace;
+/** ¿Se puede pisar (x, y) en el lugar que toca? */
+const footing = (x, y, clear = false) => here() === FERIA_DESTINATION ? feriaFooting(x, y, clear) : parkFooting(x, y, clear);
+/** La copia de cada lugar: `park.walk`, y `park.walk.feria` en la feria. */
+export const placeCopy = (key) => here() === FERIA_DESTINATION ? `${key}.feria` : key;
 const margin = 16 * ppm;
 const approach = 2.6 * ppm;
 //: el ritmo con que se normaliza la cadencia del paso (la animación; las velocidades son de `onFoot`)
@@ -141,14 +151,51 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
   }
   // el árbol de Navidad (y lo que la temporada ponga sólido): ni el pie ni el cuerpo adentro de la copa
   if (seasonSolids(x, y, bodyPx).length) return false;
-  if (keepClearOfVehicle) {
-    if (crowded(x, y, state.parkWalk?.actor)) return false;
-    if (state.parkWalk?.direct) return true;
-    const p = state.p, c = Math.cos(p.a), s = Math.sin(p.a), dx = x - p.x, dy = y - p.y;
-    const [hl, hw] = parkedHalfExtents();
-    if (Math.abs(dx * c + dy * s) < hl && Math.abs(dy * c - dx * s) < hw) return false;
+  return !keepClearOfVehicle || clearOfOthers(x, y);
+}
+
+// ni encima de otra persona ni adentro del vehículo que dejaste estacionado
+function clearOfOthers(x, y) {
+  if (crowded(x, y, state.parkWalk?.actor)) return false;
+  if (state.parkWalk?.direct) return true;
+  const p = state.p, c = Math.cos(p.a), s = Math.sin(p.a), dx = x - p.x, dy = y - p.y, [hl, hw] = parkedHalfExtents();
+  return Math.abs(dx * c + dy * s) >= hl || Math.abs(dy * c - dx * s) >= hw;
+}
+
+// a cuántos px está (x, y) del segmento a→b
+function segmentPx(x, y, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, f = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(x - ax - f * dx, y - ay - f * dy);
+}
+// LA BARANDA DEL TABLADO: el borde del campo, abierto en la boca de la entrada, y los dos costados de la rampa — la misma
+// que se dibuja (`attractions.js → drawFeriaRail3d`)
+function nearFeriaRail(x, y) {
+  const gate = feria.entrance, reach = ON_FOOT.railGapM * ppm;
+  if (gate) {
+    const tx = Math.cos(feria.ang || 0), ty = Math.sin(feria.ang || 0), [sx, sy] = feria.sea || [0, 1], len = gate.len * 0.7;
+    for (const e of [-1, 1]) {
+      const ax = gate.x + tx * e * gate.w / 2, ay = gate.y + ty * e * gate.w / 2;
+      if (segmentPx(x, y, ax, ay, ax - sx * len, ay - sy * len) < reach) return true;
+    }
+    if (Math.abs((x - gate.x) * tx + (y - gate.y) * ty) < gate.w / 2) {
+      if (Math.abs((x - gate.x) * sx + (y - gate.y) * sy) < 6 * ppm) return false;
+    }
   }
-  return true;
+  return feria.polys.some((ring) => {
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) if (segmentPx(x, y, ring[j], ring[j + 1], ring[i], ring[i + 1]) < reach) return true;
+    return false;
+  });
+}
+const nearFeria = (x, y) => !!feria && x >= feria.x0 - margin && x <= feria.x1 + margin && y >= feria.y0 - margin - feria.entrance.len && y <= feria.y1 + margin;
+
+export function feriaFooting(x, y, keepClearOfVehicle = false) {
+  if (!nearFeria(x, y) || !W.tileResident(x, y)) return false;
+  const surface = W.surfaceAt(x, y);
+  if (surface === SURFACE.WATER || surface === SURFACE.LAND) return false;
+  if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
+  const at = { x, y }, body = bodyPx + (inChair() ? 0.32 : 0.12) * ppm;
+  if ((W.ATTRACTIONS || []).some((A) => attractionContact(A, at, body)) || nearFeriaRail(x, y)) return false;
+  return !keepClearOfVehicle || clearOfOthers(x, y);
 }
 
 const tallStructures = park?.structures.flatMap(({ tiers }) => tiers.filter((tier) =>
@@ -161,6 +208,7 @@ const tallStructures = park?.structures.flatMap(({ tiers }) => tiers.filter((tie
 export function parkCameraClear(x, y) {
   if (!W.tileResident(x, y)) return true;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
+  if (nearFeria(x, y) && (W.ATTRACTIONS || []).some((A) => attractionContact(A, { x, y }, 0.4 * ppm))) return false;
   if (tallStructures.some((pts) => inPolygon(x, y, pts))) return false;
   const scene = activeNativity();
   if (scene) {
@@ -170,10 +218,10 @@ export function parkCameraClear(x, y) {
   return !seasonSolids(x, y, 0).length;
 }
 
-/** Metros desde (x, y) hasta el suelo del parque (`mora.own`); 0 adentro. */
-export function parkDistanceM(x, y) {
-  if (!park) return Infinity;
-  const pts = park.own;
+/** Metros desde (x, y) hasta el suelo del parque (`mora.own`) o del campo ferial; 0 adentro. */
+export function parkDistanceM(x, y, place = PARK_DESTINATION) {
+  const pts = place === FERIA_DESTINATION ? feria?.polys[0] : park?.own;
+  if (!pts) return Infinity;
   if (inPolygon(x, y, pts)) return 0;
   let best = Infinity;
   for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
@@ -194,14 +242,17 @@ export function parkDistanceM(x, y) {
  * se ofrece: a pie no corre el derretido, y bajarse sería congelar el reloj del churchill.
  */
 export function maintainParkOffer(p) {
-  const eligible = !!park && state.running && state.mode === GAME_MODE.EXPLORE
+  const eligible = state.running && state.mode === GAME_MODE.EXPLORE
     && state.exploreRealm !== EXPLORE_REALM.ESTERO && !!exits[state.vehicleKey];
   if (!eligible) { state.parkZone = false; state.parkOffer = false; return; }
-  const d = parkDistanceM(p.x, p.y), was = state.parkZone;
+  const far = { [PARK_DESTINATION]: parkDistanceM(p.x, p.y), [FERIA_DESTINATION]: parkDistanceM(p.x, p.y, FERIA_DESTINATION) };
+  const place = far[FERIA_DESTINATION] < far[PARK_DESTINATION] ? FERIA_DESTINATION : PARK_DESTINATION;
+  if (place !== state.parkPlace) { state.parkPlace = place; state.parkZone = false; state.parkOfferHinted = false; }
+  const d = far[place], was = state.parkZone;
   state.parkZone = d <= (was ? ON_FOOT.offerLeaveM : ON_FOOT.offerEnterM);
   const stopped = Math.hypot(p.vx || 0, p.vy || 0) <= stopPx;
   if (state.parkZone && !was && !state.parkOfferHinted && (state.carrying || !stopped)) {
-    state.storyTip = t(state.carrying ? "park.offerBusy" : "park.offer");
+    state.storyTip = t(placeCopy(state.carrying ? "park.offerBusy" : "park.offer"));
     state.parkOfferHinted = true;
   }
   state.parkOffer = state.parkZone && stopped && !state.carrying;
@@ -258,7 +309,7 @@ export function startVillaWalk({ intro = false } = {}) {
   const { x, y, a } = state.p;
   state.storyTip = null;
   state.parkWalk = {
-    direct: true, phase: "walking", progress: 1, actor: { x, y, ang: a, ph: 0 },
+    place: PARK_DESTINATION, direct: true, phase: "walking", progress: 1, actor: { x, y, ang: a, ph: 0 },
     footHeightM: parkWalkFloor(x,y) - groundAt(x,y), stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(),
     cameraFacing: a, cameraPitch: 0.16, lookYaw: a, lookPitch: 0.16,
     ...(intro ? { intro: { elapsed: 0, duration: 2.4 } } : {}),
@@ -269,11 +320,11 @@ export function beginParkWalk() {
   if (!parkWalkAvailable() || state.paused || state.parkWalk || Math.hypot(state.p.vx || 0, state.p.vy || 0) > stopPx) return false;
   const car = state.p, { seat, animation, steps } = parkingSpots();
   for (const { side, step } of steps) {
-    if (!parkFooting(step.x, step.y, true)) continue;
+    if (!footing(step.x, step.y, true)) continue;
     stopVehicle();
     state.storyTip = null;
     state.parkWalk = {
-      phase: "leaving", progress: 0, actor: { ...seat, ang: car.a, ph: 0 },
+      place: here(), phase: "leaving", progress: 0, actor: { ...seat, ang: car.a, ph: 0 },
       driveView: { x: state.cam.x, y: state.cam.y },
       seat, step, side, animation, facing: car.a + side * Math.PI / 2,
       footHeightM: 0, stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(),
@@ -297,7 +348,7 @@ function boardingSide() {
   // No atravesar una esquina del vehículo, un poste o a una persona para alcanzar la puerta.
   const count = Math.max(1, Math.ceil(d / (0.2 * ppm)));
   for (let i = 1; i <= count; i++) {
-    if (!parkFooting(mix(actor.x, step.x, i / count), mix(actor.y, step.y, i / count), true)) return null;
+    if (!footing(mix(actor.x, step.x, i / count), mix(actor.y, step.y, i / count), true)) return null;
   }
   return candidate;
 }
@@ -412,7 +463,7 @@ function freeStep(actor, sx, sy) {
     const c = Math.cos(a), sn = Math.sin(a), k = c;
     const dx = (sx * c - sy * sn) * k, dy = (sx * sn + sy * c) * k;
     const x = actor.x + dx, y = actor.y + dy;
-    if (parkFooting(x, y, true) && Math.abs(parkWalkFloor(x, y) - floor) <= rise && (trapped || !inCar(x, y))) return [dx, dy];
+    if (footing(x, y, true) && Math.abs(parkWalkFloor(x, y) - floor) <= rise && (trapped || !inCar(x, y))) return [dx, dy];
   }
   return null;
 }
@@ -422,13 +473,13 @@ function freeStep(actor, sx, sy) {
 function recoverPath(walk) {
   delete walk.checkPath;
   const actor = walk.actor;
-  if (parkFooting(actor.x, actor.y)) return;
+  if (footing(actor.x, actor.y)) return;
   for (let radius = 0.5; radius <= 22; radius += 0.5) {
     for (let i = 0; i < 32; i++) {
       const a = i * Math.PI / 16;
       const x = actor.x + radius * ppm * Math.cos(a);
       const y = actor.y + radius * ppm * Math.sin(a);
-      if (!parkFooting(x, y, true)) continue;
+      if (!footing(x, y, true)) continue;
       actor.x = x;
       actor.y = y;
       walk.footHeightM = parkWalkFloor(x,y) - groundAt(x,y);

@@ -417,10 +417,16 @@
     "dj": {
       "bus": "music",
       "note": "DJ Urtech outside La Takería. Everything else in this file is AMBIENCE; this is MUSIC, and the difference is that music has a clock — the voice owns a bar counter and schedules ahead. DISTANCE IS A FILTER, NOT A FADER: the lowpass opens from `nearHz` to `farHz` as well as the gain, so from down the Paseo you get the kick and only at the booth the whole set.",
-      "filter": {
-        "farHz": 260,
-        "nearHz": 4000
-      }
+      "filter": { "farHz": 260, "nearHz": 4000 },
+      "nearM": 9,
+      "reachM": 150,
+      "level": 0.62,
+      "bpm": 125,
+      "source": "set",
+      "streamUrl": "",
+      "_distance": "A `nearM` metros de los parlantes suena entero y a `reachM` ya no se oye (`game/djSound.js`), al volante y a pie. `level` es su volumen más fuerte.",
+      "_source": "DE DÓNDE SALE LA MÚSICA: `set` es el set procedural del juego; `stream`, la transmisión en vivo de `streamUrl` (audio por HTTPS que el sitio deje leer con CORS: MP3/AAC de Icecast, u otro que el navegador reproduzca). Pasa por el mismo filtro y el mismo volumen por distancia, y si se corta o no arranca vuelve el set procedural y se reintenta a los `retryS` segundos. `Game.setDjStream(url)` la cambia con el juego andando.",
+      "retryS": 20
     },
     "radio": {
       "bus": "music",

@@ -454,6 +454,7 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     const bays = KERB_M > 0 ? centroBaysInView({ x0, y0, x1: x0 + CHUNK_PX, y1: y0 + CHUNK_PX }) : [];
     if (!roads.length && !bays.length) {
       const tex = texture(canvas), mesh = chunkMesh(w.i, w.j, tex, hilly, lighting);
+      applyLamps(mesh.material);   // un trozo sin calle —la playa, el tablado de la feria— también se alumbra
       group.add(mesh);
       return { meshes: [mesh], texs: [tex], mask: null };
     }

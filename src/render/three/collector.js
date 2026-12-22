@@ -29,9 +29,11 @@ import { addBody } from "./bodies.js";
 import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
 import { createAvatarLayer } from "./avatars.js";
 import { createCrowd } from "./crowd.js";
+import { createBeams } from "./beams.js";
 import { createPullArrow } from "./pullArrow.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
+import { towerForm } from "../lightTower.js";
 import { reliefAt } from "../centroRelief.js";
 
 const ppm = W.PX_PER_M;
@@ -47,6 +49,7 @@ function treeRecipe(t, baseZ) {
     r3(t.lean?.dx), r3(t.lean?.dy), t.inks?.lit, t.inks?.trunk, r3(baseZ), t.decorations ? 1 : 0].join("|");
 }
 function lampRecipe(l, baseZ) {
+  if (l.tower) return [r3(l.x), r3(l.y), r3(l.ang), JSON.stringify(l.place), r3(l.baseM), l.lit ? 1 : 0, r3(baseZ)].join("|");
   return [r3(l.x), r3(l.y), r3(l.hx), r3(l.hy), r3(l.heightM), r3(l.postM), l.headM?.join(","), r3(l.ang), r3(l.baseM),
     r3(l.lensDropM), l.post, l.housing, l.core, l.unlit ? 1 : 0, l.lamps, r3(baseZ)].join("|");
 }
@@ -141,6 +144,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const avatars = createAvatarLayer(group, materials.applyLamps);
   const crowd = createCrowd(group, materials.applyLamps);
   const arrow = createPullArrow(group);
+  const beams = createBeams(group);
   const playerMesh = solidBatch("jugador", materials.vehicles);
   const playerPeople = new Set(); // los avatares entregados con la marca del jugador: su chofer
   const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };
@@ -248,10 +252,10 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   }
   // LOS DIBUJOS DEL APAREJO SOBRE UN PLANO (`R.panel`: la cara de una placa de señal): una calcomanía con esas cuatro
   // esquinas, alumbrada como una cara más, y sólo por delante — por detrás se ve lo que el aparejo armó atrás
-  function rigPanel({ corners, box, paint, sig }) {
+  function rigPanel({ corners, box, paint, sig, glow = false }) {
     const [x0, y0, x1, y1] = box, c = corners;
     const key = `pnl:${c[0].map((v) => Math.round(v * 20)).join(":")}`;
-    decal(key, { corners3: c, wPx: x1 - x0, hPx: y1 - y0, lit: true, oneSided: true, sig: sig == null ? null : `pnl:${sig}`,
+    decal(key, { corners3: c, wPx: x1 - x0, hPx: y1 - y0, lit: !glow, oneSided: true, sig: sig == null ? null : `pnl:${sig}`,
       paint: (g) => { g.translate(-(x0 + x1) / 2, -(y0 + y1) / 2); paint(g); } });
   }
   function decal(owner, { x, y, ang = 0, wPx, hPx, zM = 0.03, paint, sig = null, lit = false, glow = false, opacity = 1, player = false, onTop = false, corners3 = null, oneSided = false }) {
@@ -303,6 +307,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       it.seen = frame;
       return;
     }
+    // un rótulo de techo va encima de todo desde arriba; a pie, lo tapa el techo donde está pintado
+    if (onTop) it.mesh.material.depthTest = sink.vehicleReal > 0.5;
     // el cuadrado, en el marco de su dueño (trompa a +x), a `zM` sobre su suelo
     // a ras del suelo MÁS ALTO que pisa: un aro que cae mitad en la acera y mitad en la calzada (que va un cordón más
     // abajo) quedaba cortado por la acera. Lo que va sobre el vehículo se mide desde el suelo de su centro
@@ -356,19 +362,20 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       const lightKey = key + ":lights";
       const cached = statics.get(key);
       const lights = statics.get(lightKey);
-      if (cached?.item === item && cached.z === z && lights) {
-        cached.seen = lights.seen = frame;
-        cached.mesh.visible = lights.mesh.visible = true;
+      if (cached?.item === item && cached.z === z) {
+        for (const it of [cached, lights]) if (it) { it.seen = frame; it.mesh.visible = true; }
+        for (const put of cached.decals) put();      // los letreros se entregan cada cuadro
         return;
       }
-      const faces = new Faces(), bulbs = new Faces();
-      const rig = meshRig(faces, x, y, angle, rigPpm, z, null, { emissive: bulbs });
+      const faces = new Faces(), bulbs = new Faces(), decals = [];
+      const keep = (fn) => (o) => { decals.push(() => fn(o)); fn(o); };
+      const rig = meshRig(faces, x, y, angle, rigPpm, z, null, { emissive: bulbs, onText: keep(rigText), onPanel: keep(rigPanel) });
       paint(rig, item);
       rig.flush();
       commit(key, faces, { stable: true });
       commit(lightKey, bulbs, { stable: true, material: materials.lenses });
-      Object.assign(statics.get(key), { item, z });
-      statics.get(lightKey).mesh.castShadow = false;
+      Object.assign(statics.get(key), { item, z, decals });
+      if (bulbs.positions.length) statics.get(lightKey).mesh.castShadow = false;
     },
     rig(x, y, rot, rigPpm, mode, shade, topM, { roll = 0, veil = null } = {}) {
       if (mode !== "cam") return nullRig(x, y, rot, rigPpm);
@@ -459,6 +466,11 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         for (let k = 0; k < n; k++) fxFaces.quad(at(k, r - w), at(k + 1, r - w), at(k + 1, r + w), at(k, r + w), ink);
       }
     },
+    /** Un haz de luz (`beams.js`): `a` y `b` en [x, y (px del mundo), metros sobre el suelo de `at`]. */
+    beam({ at, a, b, r0, r1, ink, k, ...o }) {
+      const z = ground(...at), W3 = (p) => [p[0] / ppm, z + p[2], p[1] / ppm];
+      beams.add(W3(a), W3(b), r0, r1, ink, k, o);
+    },
     /** La flecha del penal (`pullArrow.js`): `x, y` en px del mundo; lo demás, como lo pide ella. */
     pullArrow({ x, y, ...rest }) { arrow.draw({ x: x / ppm, z: y / ppm, h: ground(x, y) + 0.03, ...rest }); },
     // UN ÁRBOL O UN FAROL QUE NO CAMBIÓ NO SE VUELVE A ARMAR. Antes se armaba la malla entera en cada pasada sólo
@@ -500,7 +512,11 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         return;
       }
       const faces = new Faces(), bulbs = new Faces();
-      lampMesh(faces, bulbs, l, baseZ, ppm);
+      if (l.tower) {
+        const R = meshRig(faces, l.x, l.y, l.ang, ppm, baseZ, null, { emissive: bulbs });
+        towerForm(R, l.tower, l.place, { baseM: l.baseM, lit: l.lit });
+        R.flush();
+      } else lampMesh(faces, bulbs, l, baseZ, ppm);
       append(lenses, bulbs);
       lenses.sig = (Math.imul(lenses.sig, 31) + bulbs.sig) | 0;
       commit(key, faces, { stable: true });
@@ -525,6 +541,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     playerFaces.reset();
     fxFaces.reset();
     arrow.hide();
+    beams.begin();
     lenses.reset();
     tag = null;
     avatars.begin();
@@ -574,6 +591,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     upload(trafficMesh, trafficFaces);
     upload(playerMesh, playerFaces);
     upload(fxMesh, fxFaces);
+    beams.end();
     if (lensSig !== lenses.sig) {
       upload(lensMesh, lenses);
       lensSig = lenses.sig;

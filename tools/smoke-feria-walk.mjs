@@ -1,0 +1,54 @@
+// LA FERIA A PIE: el vehículo parado en el tablado ofrece bajarse, se camina entre los juegos sin atravesarlos ni salirse por
+// la baranda, y el set del DJ crece al acercarse. Contra `vite preview`: node tools/smoke-feria-walk.mjs [url] [carpeta]
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
+
+const base = process.argv[2] || "http://localhost:8799/", shots = process.argv[3];
+const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
+const page = await browser.newPage({ viewport: { width: 1000, height: 560 } }), errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+await onboard(page);
+await page.addInitScript(() => localStorage.setItem("churchill_lang_v1", "es"));
+await page.goto(new URL("?render=2d", base).href);   // la portada, liviana; al bajarse entra la vista 3D
+await page.getByRole("button", { name: /^Recorrer/ }).click();
+await page.locator(".modes .mode").first().click();
+await page.locator(".hero-play").click();
+await page.getByRole("button", { name: /^Jugar$/ }).click();
+await page.waitForFunction(() => Game.state.running && Game.state.mode === "explore");
+await page.evaluate(() => {
+  const { state } = Game, L = WORLD2D.FERIA[0], x = L.entrance.x, y = L.entrance.y + 40;
+  Object.assign(state.p, { x, y, a: Math.PI / 2, vx: 0, vy: 0, speed: 0, drift: 0 });
+  state.cam.x = x; state.cam.y = y; state.carrying = null; state.pendingOrder = null;
+});
+await page.waitForFunction(() => Game.state.parkOffer && Game.state.parkPlace === "feria", null, { timeout: 60000 });
+assert.match(await page.locator(".park-action").innerText(), /feria/i, "el botón nombra la feria");
+assert.ok(await page.evaluate(() => Game.toggleParkWalk()), "no dejó bajarse en la feria");
+await page.waitForFunction(() => Game.state.parkWalk?.phase === "walking", null, { timeout: 60000 });
+if (shots) await page.screenshot({ path: `${shots}/feria-pie-0.png` });
+
+// caminar derecho a la tarima: se frena afuera de ella, y el set suena más fuerte
+const near = (from) => page.evaluate(async (from) => {
+  const { state } = Game, W = WORLD2D, dj = W.ATTRACTIONS.find((A) => A.kind === "dj"), a = state.parkWalk.actor, ppm = W.PX_PER_M;
+  if (from) { a.x = dj.x + from[0] * ppm; a.y = dj.y + from[1] * ppm; state.parkWalk.cam = null; }
+  state.parkWalk.lookYaw = state.parkWalk.cameraFacing = Math.atan2(dj.y - a.y, dj.x - a.x);
+  Game.setParkWalkStick(0, -1.5);
+  await new Promise((ok) => setTimeout(ok, 6000));
+  Game.setParkWalkStick(0, 0);
+  return { d: Math.hypot(a.x - dj.x, a.y - dj.y) / ppm, dj: Game.sfx?.mix?.dj ?? null };
+}, from);
+const far = await near(null), close = await near([0, -26]);
+assert.ok(close.d > 12 && close.d < 26, `la tarima frena al caminante y se llega cerca (${close.d.toFixed(1)} m)`);
+if (far.dj != null) assert.ok(close.dj > far.dj * 1.3, `el DJ suena más fuerte de cerca (${far.dj} → ${close.dj})`);
+if (shots) await page.screenshot({ path: `${shots}/feria-pie-1.png` });
+// contra la baranda del mar: no se sale del tablado
+const edge = await page.evaluate(async () => {
+  const { state } = Game, L = WORLD2D.FERIA[0], a = state.parkWalk.actor, ppm = WORLD2D.PX_PER_M;
+  a.x = 26320; a.y = L.y1 - 30; state.parkWalk.cam = null; state.parkWalk.lookYaw = state.parkWalk.cameraFacing = Math.PI / 2;
+  Game.setParkWalkStick(0, -1.5); await new Promise((ok) => setTimeout(ok, 4000)); Game.setParkWalkStick(0, 0);
+  return { y: a.y, max: L.y1 };
+});
+assert.ok(edge.y < edge.max && edge.y > edge.max - 30, `la baranda frena (${JSON.stringify(edge)})`);
+assert.deepEqual(errors, []);
+await browser.close();
+console.log("✓ la feria a pie:", JSON.stringify({ far, close, edge }));

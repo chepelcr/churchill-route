@@ -54,11 +54,12 @@ export function createLampField(renderer) {
         float edge = max(0.0, 1.0 - d2*d2);
         // Las farolas bajas concentran más luz en su base, sin acortar
         // el radio del halo donde se encuentra con la siguiente farola.
-        float k = max(falloff, vProfile.y * 0.49);
+        // Luz «soft»: un baño parejo, sin la caída brusca de un poste
+        float k = vProfile.x < 0.0 ? -vProfile.x : max(falloff, vProfile.y * 0.49);
         float pool = edge * edge / (1.0 + k * d2);
         // Descontar solo lo que el foco cercano aporta a ESTE punto.
         // Restarlo en todo el disco oscurecía los bordes al acercar la cámara.
-        float direct = vProfile.x * pool;
+        float direct = max(0.0, vProfile.x) * pool;
         if (vProfile.x > 0.0 && vProfile.y > 0.0) {
           float c = inversesqrt(1.0 + d2 * vProfile.y);
           direct = vProfile.x * c*c*c * smoothstep(vProfile.z, vProfile.w, c);
@@ -89,7 +90,7 @@ export function createLampField(renderer) {
     area.value.set(x, z, k);
     const profile = batch.geometry.getAttribute("profile");
     let count = 0;
-    for (const { X, G, Z, Lt, radius, gain, direct, lens, cone, penumbra, beacon } of lights) {
+    for (const { X, G, Z, Lt, radius, gain, direct, lens, cone, penumbra, beacon, wash } of lights) {
       if (!Lt.intensity) continue;
       const size = 4 * radius * k;
       matrix.makeScale(size, size, 1).setPosition(2 * (X - x) * k, 2 * (Z - z) * k, G + Lt.heightM);
@@ -98,6 +99,7 @@ export function createLampField(renderer) {
       // puntuales y las torres inclinadas conservan su reparto propio.
       const ratio = lens && radius > 2 * lens ? radius / lens : 0;
       if (beacon) profile.setXYZW(count, Math.cos(beacon.half), -1, Math.cos(beacon.angle), Math.sin(beacon.angle));
+      else if (wash) profile.setXYZW(count, -wash, 0, 0, 1);
       else profile.setXYZW(count, direct, ratio * ratio, ratio ? Math.cos(cone) : 0, ratio ? Math.cos(cone * (1 - penumbra)) : 1);
       color.setRGB(...Lt.rgb).convertSRGBToLinear().multiplyScalar(gain * Lt.intensity);
       batch.setColorAt(count++, color);
@@ -130,7 +132,12 @@ export function createLampField(renderer) {
       shader.uniforms.lampArea = area;
       shader.uniforms.lampMap = map;
       shader.vertexShader = "varying vec3 vLampWorld;\n" + shader.vertexShader.replace(
-        "#include <project_vertex>", "#include <project_vertex>\nvLampWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+        "#include <project_vertex>", `#include <project_vertex>
+        vec4 lampAt = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          lampAt = instanceMatrix * lampAt;   // sin esto el público de las graderías se alumbraba como si estuviera en el origen
+        #endif
+        vLampWorld = (modelMatrix * lampAt).xyz;`);
       shader.fragmentShader = `varying vec3 vLampWorld;
         uniform sampler2D lampMap;
         uniform vec3 lampArea;

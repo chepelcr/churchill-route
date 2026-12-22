@@ -37,7 +37,7 @@ try {
   await page.getByRole("button", { name: /^Recorrer/ }).click();
   await page.locator(".modes .mode").first().click();
   await page.locator(".hero-play").click();
-  await page.getByRole("button", { name: /Vamos/ }).click();
+  await page.getByRole("button", { name: /^Jugar$/ }).click();
   await page.waitForFunction(() => Game.state.running && Game.state.mode === "explore");
   await page.evaluate(() => {
     const { state } = Game, ppm = WORLD2D.PX_PER_M, park = WORLD2D.CENTRO.places.find((p) => p.id === "mora");

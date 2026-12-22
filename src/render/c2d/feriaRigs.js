@@ -1,10 +1,13 @@
 import { carousel } from "./carousel.js";
+import { stage } from "./djStage.js";
+import { caterpillar, foodstall, octopus, rink, shooting, swings, tagada } from "./feriaRides.js";
 // LAS FORMAS DE LA FERIA EN 3D — la geometría de cada juego que se levanta y se mueve.
 //
 // Mismo corte que la flora: la ESPECIE es data y la FORMA es código. `feriaAssets.json → <juego>.view3d`
 // dice qué forma lo dibuja, sus medidas (en metros, o en fracciones de su radio con sufijo K) y todas
 // sus tintas; acá queda cómo se arma una rueda de Chicago, un martillo, un barco pirata, una tómbola,
-// una casa del terror, el escenario del DJ y un carrito chocón con el aparejo de `rig3d.js`.
+// una casa del terror con el aparejo de `rig3d.js`. La tarima del DJ está en `djStage.js`; la Tagada, el Pulpo, las
+// sillas, los chocones, el Gusanito, el tiro al blanco y los puestos de comida, en `feriaRides.js`.
 //
 // Cada forma ENCOLA sus piezas con su altura (`R.at`) y quien llama hace `R.flush()`. La misma forma
 // se corre dos veces por cuadro: una con el mapeo del sol (su sombra, de un solo color) y otra con el
@@ -172,114 +175,5 @@ function funhouse(R, { rM, t, V }) {
   });
 }
 
-/** La pantalla del DJ: las cuatro esquinas del muro de LED recostado sobre el telón, en metros del
- *  marco del escenario — [abajo-izq, abajo-der, arriba-der, arriba-izq]. La usa la forma (de día,
- *  apagada) y el pase nocturno de `attractions.js` (prendida), así que las dos caen en el mismo lugar. */
-export function djScreenCorners(V, rM) {
-  const S = V.screen, K = (k) => k * rM, [x0, , x1, y1] = V.curtainK.map(K);
-  const ins = (x1 - x0) * S.insetK, th = S.tiltDeg * Math.PI / 180, Ls = V.curtainM * S.heightK;
-  const v0 = y1 + 0.05, h0 = V.deckM + 0.3, v1 = v0 - Ls * Math.sin(th), h1 = h0 + Ls * Math.cos(th);
-  return [[x0 + ins, v0, h0], [x1 - ins, v0, h0], [x1 - ins, v1, h1], [x0 + ins, v1, h1]];
-}
-
-/** EL ESCENARIO DEL DJ: la tarima, el telón al fondo, el truss en el aire con su dosel, las dos torres
- *  de bocinas que laten, la consola con su franja de luz, y el DJ detrás de ella. Mira a +v (al público). */
-function stage(R, { rM, t, V, crew = null }) {
-  const I = V.inks, K = (k) => k * rM, H = V.deckM, T = V.trussM;
-  const [x0, y0, x1, y1] = V.deckK.map(K);
-  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, d = y1 - y0;
-  R.at(H, () => {
-    R.box(cx, cy, 0, H, w, d, { top: I.deck, side: I.deckSide });
-    if (R.shadow) return;
-    for (let k = 1; k < V.planks; k++) { const v = y0 + d * k / V.planks; R.line([[x0 + 0.3, v, H + 0.01], [x1 - 0.3, v, H + 0.01]], 0.08, I.plank); }
-  });
-  const [bx0, by0, bx1, by1] = V.curtainK.map(K);
-  R.at(H + V.curtainM, () => R.box((bx0 + bx1) / 2, (by0 + by1) / 2, H, H + V.curtainM, bx1 - bx0, by1 - by0, { top: I.curtainTop, side: I.curtain }));
-  if (V.screen) R.at(H + V.curtainM + 0.05, () => {
-    const c = djScreenCorners(V, rM);
-    R.poly(c, R.shadow ? I.curtain : V.screen.off, R.shadow ? null : V.screen.frame, 0.25);
-  });
-  const posts = [[x0 + 0.4, y0 + 0.4], [x1 - 0.4, y0 + 0.4], [x0 + 0.4, y1 - 0.4], [x1 - 0.4, y1 - 0.4]];
-  for (const [u, v] of posts) R.at(T * 0.5, () => R.box(u, v, H, T, V.postM, V.postM, I.truss));
-  R.at(T + 0.2, () => {
-    const b = V.beamM;
-    R.box(cx, y0 + 0.4, T, T + b, w - 0.4, b, I.truss); R.box(cx, y1 - 0.4, T, T + b, w - 0.4, b, I.truss);
-    R.box(x0 + 0.4, cy, T, T + b, b, d - 0.4, I.truss); R.box(x1 - 0.4, cy, T, T + b, b, d - 0.4, I.truss);
-  });
-  const [dx0, dy0, dx1, dy1] = V.doselK.map(K);
-  R.at(T + 0.5, () => {
-    R.box((dx0 + dx1) / 2, (dy0 + dy1) / 2, T + 0.1, T + V.doselM, dx1 - dx0, dy1 - dy0, { top: I.dosel, side: I.doselSide });
-    // el nombre, pintado sobre el dosel: sin píldora, las letras sobre la lona
-    const N = V.doselName;
-    if (N) R.text([(dx0 + dx1) / 2, (dy0 + dy1) / 2, T + V.doselM + 0.02], [1, 0, 0], N.text,
-      (dy1 - dy0) * N.heightK, (dx1 - dx0) * N.widthK, N.ink, N.font);
-  });
-  const pump = 1 + Math.sin(t * V.pump.speed * TAU) * V.pump.amp, [sw, sd, shh] = V.speakerM;
-  for (const e of [-1, 1]) {
-    const u = e * K(V.speakerAtK[0]), v = K(V.speakerAtK[1]);
-    R.at(H + shh, () => {
-      R.box(u, v, H, H + shh, sw, sd, I.speaker);
-      if (R.shadow || !R.faces([u, v + sd / 2, H + 1], [0, 1, 0])) return;
-      for (const [hh, rr] of V.cones) R.poly(R.circle([u, v + sd / 2 + 0.03, H + shh * hh], [1, 0, 0], [0, 0, 1], rr * pump, 16), I.cone);
-    });
-  }
-  const [kx0, ky0, kx1, ky1] = V.consoleK.map(K);
-  R.at(H + V.consoleM, () => {
-    R.box((kx0 + kx1) / 2, (ky0 + ky1) / 2, H, H + V.consoleM, kx1 - kx0, ky1 - ky0, { top: I.console, side: I.consoleSide });
-    if (!R.shadow) R.box((kx0 + kx1) / 2, (ky0 + ky1) / 2, H + V.consoleM, H + V.consoleM + 0.05, (kx1 - kx0) * 0.84, (ky1 - ky0) * 0.34, I.consoleLight);
-  });
-  const [px, py] = V.djAtK.map(K), bob = Math.sin(t * V.pump.speed * TAU) * V.djBobM, [tw, td, th] = V.djM;
-  R.at(H + th + V.headM, () => {
-    // EL DJ ES UNA PERSONA DE TSURU (`view3d.person`): mira al público (+v), los brazos arriba, brinca al compás
-    const beat = t * V.pump.speed * Math.PI;
-    if (crew?.place(R, "dj", V.person, px, py, H, Math.PI / 2, { arms: "raised", jump: 2 * V.djBobM, beat, bob: Math.abs(bob) })) return;
-    const k = crew?.inks("dj", V.person);
-    R.box(px, py, H, H + th + bob, tw, td, { top: k ? k.body : I.shirt, side: k ? k.bodySide : I.shirtSide });
-    R.poly(R.circle([px, py, H + th + bob + V.headM * 0.5], [1, 0, 0], [0, 1, 0], V.headM, 14), k ? k.skin : I.skin);
-    if (!R.shadow) R.poly(R.circle([px, py - V.headM * 0.25, H + th + bob + V.headM * 0.55], [1, 0, 0], [0, 1, 0], V.headM * 0.62, 12), k ? k.hair : I.hair);
-  });
-  R.at(H + 0.02, () => {
-    if (R.shadow) return;
-    const n = V.bulbs;
-    for (let i = 0; i < n; i++) {
-      const per = 2 * (w + d) * i / n;
-      const [u, v] = per < w ? [x0 + per, y0] : per < w + d ? [x1, y0 + per - w] : per < 2 * w + d ? [x1 - (per - w - d), y1] : [x0, y1 - (per - 2 * w - d)];
-      const tw2 = 0.55 + 0.45 * Math.sin(t * 3 + i * 1.7);
-      if (tw2 > 0.35) R.dot([u, v, H], V.bulbM, pick(I.bulbs, i));
-    }
-  });
-}
-
-/** UN CARRITO CHOCÓN: la llanta de hule alrededor, la carrocería con su trompa, el asiento, el
- *  chofer, y la vara que sube a la red del techo con su chispa. (u, v) en metros dentro del juego. */
-export function bumperCar(R, u, v, ang, z, color, V, i, t, crew = null) {
-  const I = V.inks, ca = Math.cos(ang), sa = Math.sin(ang);
-  const L = (a, b) => [u + a * ca - b * sa, v + a * sa + b * ca];
-  const [bl, bw] = V.bumperM, [cl, cw] = V.bodyM;
-  R.at(z + 0.4, () => R.box(u, v, z, z + V.bumperHM, bl, bw, I.bumper, ang));
-  R.at(z + 0.9, () => {
-    R.box(u, v, z + V.bumperHM, z + V.bodyHM, cl, cw, { top: color, side: color }, ang);
-    const [nu, nv] = L(cl / 2 - V.noseM[0] / 2 + 0.1, 0);
-    R.box(nu, nv, z + V.bumperHM, z + V.noseHM, V.noseM[0], V.noseM[1], { top: color, side: color }, ang);
-    const [su, sv] = L(-cl * 0.22, 0);
-    R.box(su, sv, z + V.bodyHM, z + V.seatHM, V.seatM[0], V.seatM[1], I.seat, ang);
-  });
-  const [du, dv] = L(-cl * 0.05, 0);
-  R.at(z + V.headHM, () => {
-    // QUIEN MANEJA es una persona de Tsuru sentada (`car.person`), con los pies en el piso del carrito; a ratos suelta el
-    // timón y levanta los brazos
-    if (crew?.place(R, `car${i}`, V.person, du, dv, z + V.bumperHM, ang,
-      { seated: true, arms: Math.sin(t * 0.7 + i * 2.1) > 0.35 ? "raised" : null })) return;
-    const k = crew?.inks(`car${i}`, V.person);
-    R.box(du, dv, z + V.bodyHM, z + V.headHM - V.headM, 0.5, 0.7, k ? k.body : pick(I.shirts, i), ang);
-    R.poly(R.circle([du, dv, z + V.headHM], [1, 0, 0], [0, 1, 0], V.headM, 10), k ? k.skin : I.skin);
-  });
-  const [pu, pv] = L(-cl / 2 + 0.15, 0);
-  R.at(z + V.poleM, () => {
-    R.line([[pu, pv, z + V.bodyHM], [pu, pv, z + V.poleM]], V.poleWM, I.pole);
-    if (!R.shadow && Math.sin(t * 9 + i * 2.3) > 0.6) R.dot([pu, pv, z + V.poleM], V.sparkM, I.spark);
-  });
-}
-
-export const FERIA_FORMS = Object.freeze({ carousel, wheel, hammer, swingboat, wheelstall, funhouse, stage });
+export const FERIA_FORMS = Object.freeze({ carousel, wheel, hammer, swingboat, wheelstall, funhouse, stage, tagada, octopus, swings, rink, caterpillar, shooting, foodstall });
 export const FERIA_FORM_NAMES = Object.freeze(Object.keys(FERIA_FORMS));

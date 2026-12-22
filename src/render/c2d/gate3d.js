@@ -36,7 +36,7 @@ export function drawGate3d(x, y, ang, wPx, text, S, inks) {
       R.line([[-half, vf, H - fr / 2], [half, vf, H - fr / 2]], fr, inks.trim);
       R.line([[-half, vf, H - B + fr / 2], [half, vf, H - B + fr / 2]], fr, inks.trim);
       // en 3D (`rigMesh.js`, sin cámara: toda cara «mira») el letrero va en las dos caras, como calcomanía
-      if (!R.C) for (const f of [bd / 2, -bd / 2]) letteringPanel(R, text, f, half, H - B, H, S, inks.ink);
+      if (R.C[2] > 1e5) for (const f of [bd / 2, -bd / 2]) letteringPanel(R, text, f, half, H - B, H, S, inks.ink);
       else lettering(g, R, text, vf, half, H - B, H, S, inks.ink);
     });
   };

@@ -192,12 +192,14 @@
     "_smoothing": "con qué rapidez `state.grade` persigue la pendiente real. El campo se muestrea cada 32 m; sin esto un borde de celda se siente como un escalón."
   },
   "onFoot": {
-    "_note": "BAJARSE A RECORRER EL PARQUE. En Recorrer ciudad, con el vehículo parado cerca del Parque Mora y Cañas, se ofrece bajarse; el sim sólo levanta la oferta y la UI la contesta. Medidas en METROS y METROS POR SEGUNDO.",
+    "_note": "BAJARSE A RECORRER EL PARQUE O LA FERIA. En Recorrer ciudad, con el vehículo parado cerca del Parque Mora y Cañas o en el campo ferial del Paseo, se ofrece bajarse; el sim sólo levanta la oferta y la UI la contesta. Medidas en METROS y METROS POR SEGUNDO.",
     "offerEnterM": 6,
     "offerLeaveM": 12,
     "_offerZone": "distancia al suelo del parque (`W.CENTRO → mora.own`). Se entra a 6 m y se sale a 12: con un solo radio la oferta parpadea en el borde, el mismo problema que el muelle resolvió con un flanco.",
     "stopSpeedMS": 4.5,
     "bodyRadiusM": 0.4,
+    "railGapM": 0.45,
+    "_railGapM": "en la feria: cuánto se queda el caminante de la baranda del tablado",
     "stickInnerK": 0.38,
     "stickRunK": 0.6,
     "stickDeadzone": 0.1,

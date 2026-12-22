@@ -16,6 +16,7 @@ export const state = {
   exploreRealm: null,
   // BAJARSE A RECORRER EL PARQUE (`parkWalk.js → maintainParkOffer`): `parkZone` es estar cerca del
   // Parque Mora y Cañas en Recorrer ciudad, con histéresis; `parkOffer`, además parado y sin pedido.
+  // `parkPlace`: cuál de los dos lugares es el más cercano, el parque (`mora`) o la `feria`.
   // el partido que se juega cerca (`matches.js`): lo que muestra el marcador. `penaltyOffer`: parado junto al Lito
   // Pérez, se ofrece bajarse a tirar penales (`penalties.js`)
   match: null, penaltyOffer: false,
@@ -25,7 +26,7 @@ export const state = {
   penaltyHinted: false, penaltyResult: null,
   // la tanda en curso dentro del estadio (`shootout.js`): la cámara baja y la gente del partido se acomoda
   shootout: null,
-  parkZone: false, parkOffer: false, parkOfferHinted: false,
+  parkPlace: "mora", parkZone: false, parkOffer: false, parkOfferHinted: false,
   parkWalk: null,
   parkWalkLoading: false,
   // EL PASAJE — los dos muelles del estero como UNA PUERTA, no como un barco.

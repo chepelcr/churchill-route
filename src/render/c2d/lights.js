@@ -24,7 +24,9 @@ import { registerLampSource } from "./nightlights.js";
 import { parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
 import { sink3d, sinkAt } from "../sink3d.js";
-import { hasSurfaceRole, LANDMARK_TYPE } from "../../domain/vocabulary.generated.js";
+import { fillRigShadow, makeRig } from "./rig3d.js";
+import { pitchBearing, towerAim, towerForm, towerPlace, towerPool, towerSpec } from "../lightTower.js";
+import { hasSurfaceRole } from "../../domain/vocabulary.generated.js";
 
 const TYPES = LIGHTS.types;
 //: A light with no type, or with one the registry does not know, is a street
@@ -67,16 +69,6 @@ export function drawFloodlightGlows(toScreen, { zoom, rotation }) {
   ctx.restore();
 }
 
-function pitchBearing(x, y, fallback) {
-  let closest = (90 * PX_PER_M) ** 2, bearing = fallback;
-  for (const field of W.LANDMARKS) {
-    if (field.type !== LANDMARK_TYPE.STADIUM) continue;
-    const dx = field.x - x, dy = field.y - y, d2 = dx * dx + dy * dy;
-    if (d2 < closest) { closest = d2; bearing = Math.atan2(dy, dx); }
-  }
-  return bearing;
-}
-
 /**
  * Paint one luminaire at (x, y) in world pixels.
  *
@@ -87,6 +79,7 @@ function pitchBearing(x, y, fallback) {
  */
 export function paintLight(type, x, y, opts = {}) {
   const spec = lightSpec(type);
+  if (spec.tower && !opts.elevation) return paintTower(type, spec, x, y, opts);
   if (spec.stand25 && !opts.elevation) return paintStanding(type, spec, x, y, opts);
   // Un poste está en ALZADO: con la cámara girada (El Cocal) se para en la
   // pantalla girando alrededor de su pie, igual que un árbol (`standing`).
@@ -122,8 +115,7 @@ function armSide(lamp, ang, reach) {
 
 function paintStanding(type, spec, x, y, opts) {
   const S = spec.stand25, G = LIGHTS.stand, ppm = PX_PER_M, H = S.heightM;
-  const ang = spec.scatter && !opts.fieldTower
-    ? pitchBearing(x, y, opts.ang ?? 0) : opts.ang ?? 0;
+  const ang = opts.ang ?? 0;
   const side = S.armM ? armSide(opts.lamp || { x, y }, ang, G.armProbeM * ppm) : 0;
   const nx = -Math.sin(ang) * side, ny = Math.cos(ang) * side, arm = S.armM * ppm;
   const hx0 = x + nx * arm, hy0 = y + ny * arm;            // la cabeza, en planta
@@ -131,25 +123,16 @@ function paintStanding(type, spec, x, y, opts) {
   const night = opts.unlit ? 0 : opts.night ?? isNight();
   const lensDropM = S.lensDropM || 0;
   const ha = S.armM ? ang : ang + Math.PI / 2;
-  // El halo y el pozo se componen en pantalla. El recolector de geometría también los entrega
-  // en 3D; las pasadas que hornean el terreno no participan.
-  const optical = !SK || (spec.scatter && SK.collectLightEffects);
-  let lx, ly;
-  if (optical) {
-    const lens = parallaxOffset(state.cam, hx0, hy0, H - lensDropM, ppm);
-    lx = hx0 + lens.dx;
-    ly = hy0 + lens.dy;
-    if (spec.scatter && night > 0.001) queueFloodlight(type, spec, x, y, lx, ly, ang, night, opts);
-  }
   if (SK) {
     SK.lamp({ x, y, hx: hx0, hy: hy0, heightM: H, postM: S.postPx / ppm, headM: S.headM, ang: ha,
       baseM: opts.baseM || 0, lensDropM, post: S.post, housing: S.housing, core: spec.core, unlit: opts.unlit, lamps: S.lamps || 1 });
     return;
   }
+  const lens = parallaxOffset(state.cam, hx0, hy0, H - lensDropM, ppm), lx = hx0 + lens.dx, ly = hy0 + lens.dy;
   const top = parallaxOffset(state.cam, x, y, H, ppm), hd = parallaxOffset(state.cam, hx0, hy0, H, ppm);
   const tx = x + top.dx, ty = y + top.dy, hx = hx0 + hd.dx, hy = hy0 + hd.dy;
   const [hl, hw] = S.headM.map((m) => m * ppm);
-  // la cabeza mira a lo largo de la calle; sin brazo (la torre) atraviesa el poste
+  // la cabeza mira a lo largo de la calle; sin brazo atraviesa el poste
   const head = (cx, cy) => {
     ctx.save(); ctx.translate(cx, cy); ctx.rotate(ha);
     ctx.beginPath(); ctx.roundRect(-hl / 2, -hw / 2, hl, hw, hw * 0.45); ctx.fill();
@@ -164,14 +147,11 @@ function paintStanding(type, spec, x, y, opts) {
     head(hx0 + sh.dx, hy0 + sh.dy);
     ctx.restore();
   }
-  // el pie, el poste y el brazo. Una torre parada DENTRO de una gradería (`baseM`, la altura de sus escalones
-  // ahí) sale de entre ellos: el poste arranca a esa altura y no hay pie a la vista
+  // el pie, el poste y el brazo
   ctx.lineCap = "round"; ctx.strokeStyle = S.post; ctx.fillStyle = S.post;
-  let bx = x, by = y;
-  if (opts.baseM > 0) { const b = parallaxOffset(state.cam, x, y, opts.baseM, ppm); bx = x + b.dx; by = y + b.dy; }
-  else { ctx.beginPath(); ctx.arc(x, y, S.postPx * 0.9, 0, Math.PI * 2); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(x, y, S.postPx * 0.9, 0, Math.PI * 2); ctx.fill();
   ctx.lineWidth = S.postPx;
-  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
   // la cabeza vista desde arriba: la LENTE MIRA AL SUELO. Va un poco más abajo que la carcasa
   // (`lensDropM`) y se pinta primero, así lo que se ve es la carcasa oscura y apenas el borde de luz
   // que asoma del lado de la cámara — no un punto amarillo encima del poste.
@@ -180,31 +160,41 @@ function paintStanding(type, spec, x, y, opts) {
   for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.roundRect(-hl / 2 + cell * (i + 0.06), -hw * 0.42, cell * 0.88, hw * 0.84, hw * 0.3); ctx.fill(); }
   ctx.restore();
   ctx.fillStyle = S.housing; head(hx, hy);
-  if (spec.scatter) return;
   // de noche el halo sale de la cabeza: el mismo de siempre, centrado donde está la lente
   const [ox, oy] = spec.haloAt;
   paintLuminaire(ctx, LIGHTS, type, lx - ox, ly - oy, { ...opts, night }, () => {});
 }
 
-function queueFloodlight(type, spec, x, y, lx, ly, ang, night, opts) {
-  const { radiusMin, radiusMax, intensityMax } = LIGHTS.limits;
-  const radius = Math.max(radiusMin, Math.min(radiusMax, Number(opts.radius) || spec.radius));
-  const intensity = Math.max(0, Math.min(intensityMax, Number(opts.intensity ?? 1) || 0));
-  // EL POZO DE UNA TORRE NO ES EL DE UNA FAROLA: alumbra una cancha. Su radio y cuánto se adelanta hacia
-  // donde mira van en METROS (`scatter.poolM`, `scatter.reachM`; la torre puede mandar los suyos), y el
-  // pozo es `field`, así que ninguna pared del estadio lo tapa — lo que tapa es para la luz de la calle.
-  // Las torres de la gradería se derivan en el renderer y no vienen en W.lampsIn.
-  const SC = spec.scatter, reachM = opts.reachM ?? SC.reachM, poolM = opts.poolM ?? SC.poolM;
-  const reach = reachM ? reachM * PX_PER_M : radius * SC.groundK;
-  const pool = opts.fieldTower ? {
-    x: x + Math.cos(ang) * reach, y: y + Math.sin(ang) * reach,
-    type, intensity: intensity * SC.groundStrength, field: true,
-    ...(poolM ? { r: poolM * PX_PER_M } : {}),
-    // DE DÓNDE SALE: la cabeza de la torre. El pozo cae adelantado en la cancha, así que el foco 3D va inclinado de
-    // la torre hacia él (`three/lights3d.js`), y no derecho hacia abajo como un farol
-    from: { x, y, heightM: spec.stand25?.heightM ?? spec.heightM ?? LIGHTS.light.view3d.towerHeightM },
-  } : null;
-  floodlights.set(`${type}:${x}:${y}`, { x: lx, y: ly, ang, radius, brightness: Math.min(1, intensity * night), spec, pool });
+/**
+ * LA TORRE DE LUZ (`lightTower.js`): la misma en el lienzo y en 3D, mirando hacia `ang` con lo suyo (`opts.place`). Su
+ * halo se compone después del tinte desde donde quedaron los reflectores, y su pozo cae donde ellos apuntan.
+ */
+function paintTower(type, spec, x, y, opts) {
+  const T = spec.tower, ppm = PX_PER_M;
+  const ang = opts.fieldTower ? opts.ang ?? 0 : pitchBearing(x, y, opts.ang ?? 0);
+  const place = towerPlace(type, opts.lamp?.id, opts.place), A = towerAim(T, ang, place);
+  const night = opts.unlit ? 0 : opts.night ?? isNight(), lit = night > 0.05;
+  const SK = sinkAt(x, y);
+  // El recolector de geometría también entrega el halo y el pozo; las pasadas que hornean el terreno no participan.
+  if (night > 0.001 && (!SK || SK.collectLightEffects)) {
+    const hx = x + Math.cos(A.yaw) * A.outM * ppm, hy = y + Math.sin(A.yaw) * A.outM * ppm;
+    const o = parallaxOffset(state.cam, hx, hy, A.headM, ppm);
+    const { radiusMin, radiusMax, intensityMax } = LIGHTS.limits;
+    const radius = Math.max(radiusMin, Math.min(radiusMax, Number(opts.radius) || spec.radius));
+    const intensity = Math.max(0, Math.min(intensityMax, Number(opts.intensity ?? 1) || 0));
+    // las torres de un estadio y las del editor no vienen en `W.lampsIn`: su pozo lo pone quien las dibuja
+    floodlights.set(`${type}:${x}:${y}`, { x: hx + o.dx, y: hy + o.dy, ang: A.yaw, radius, brightness: Math.min(1, intensity * night), spec,
+      pool: opts.lamp ? null : towerPool(type, x, y, ang, place, ppm, intensity) });
+  }
+  const topM = A.mastM + 6, baseM = place.baseM || 0;
+  const build = (mode) => {
+    const R = makeRig(ctx, x, y, ang, ppm, state.cam, mode, T.shade, topM);
+    towerForm(R, T, place, { baseM, lit, lite: true }); R.flush(); return R;
+  };
+  const sun = sunShadow(1);
+  if (sun.alpha > 0 && (!SK || SK.flatShadows)) fillRigShadow(ctx, sun.alpha * T.shade.shadowK, T.shade.shadow, build);
+  if (SK) SK.lamp({ x, y, ang, tower: T, place, baseM, lit });
+  else build("cam");
 }
 
 /** An authored point light from the editor (`W.LIGHTS`). */
@@ -217,6 +207,8 @@ export function drawLight(feature) {
   paintLight(type, x, y, {
     radius: properties.lightRadius,
     intensity: properties.lightIntensity,
+    // hacia dónde mira una torre: `lightYaw` a un lado o al otro, `lightTilt` para arriba o para abajo (grados)
+    place: Object.fromEntries([["yawDeg", properties.lightYaw], ["tiltDeg", properties.lightTilt], ["heightM", properties.lightHeight]].filter(([, v]) => Number.isFinite(v))),
   });
 }
 
@@ -240,7 +232,7 @@ export function drawStreetLamps(view) {
     if (replacesParkLamp(lamp)) continue;
     const type = lamp.type || "warm";
     const opts = { night: false, ang: lamp.ang, lamp, unlit: publicLampOff(lamp) };
-    if (lightSpec(type).scatter) opts.night = isNight();
+    if (lightSpec(type).tower) opts.night = isNight();
     paintLight(type, lamp.x, lamp.y, opts);
   }
 }
@@ -304,7 +296,7 @@ export function drawFieldTowers(lm, spec, spots = null) {
     const opts = {
       radius: own.radius ?? spec.radius, intensity: own.intensity ?? spec.intensity,
       night, ang: aim ?? Math.atan2(cy - y, cx - x), fieldTower: true,
-      poolM: extra?.poolM, reachM: extra?.reachM, baseM: extra?.baseM,
+      place: extra,
     };
     if (spots) {
       queueOverLike({ x, y, paint: () => paintLight(type, x, y, opts) }, true);

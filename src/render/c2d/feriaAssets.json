@@ -272,7 +272,37 @@
         "fill": "#ffd166",
         "bg": "#b3243b"
       }
-    ]
+    ],
+    "view3d": {
+      "form": "tagada",
+      "topM": 5,
+      "dishK": 0.92,
+      "panels": 20,
+      "hubM": 2.3,
+      "baseM": 0.6,
+      "baseK": 1.02,
+      "spin": 0.14,
+      "tilt": { "deg": 11, "speed": 0.22, "hopM": 0.35 },
+      "benchM": 0.5,
+      "rimM": 1.25,
+      "seatDropM": 0.5,
+      "riders": 7,
+      "bulbs": 20,
+      "bulbM": 0.13,
+      "person": { "wardrobe": "feria" },
+      "inks": {
+        "base": "#3d4657",
+        "baseTop": "#566176",
+        "hub": "#2b3240",
+        "skirt": ["#e0483f", "#f3c969"],
+        "floor": "#3b465a",
+        "trim": "#f3c969",
+        "bench": "#8a2b2b",
+        "rim": ["#e0483f", "#f6e7c8"],
+        "rail": "#dfe5ec",
+        "bulbs": ["#ffd166", "#ff5d73", "#7ee0f2"]
+      }
+    }
   },
   "martillo": {
     "name": "El Martillo",
@@ -464,7 +494,42 @@
         "fill": "#fff",
         "bg": "#6b2f8f"
       }
-    ]
+    ],
+    "view3d": {
+      "form": "octopus",
+      "topM": 8,
+      "armK": 0.86,
+      "arms": 8,
+      "baseM": 0.7,
+      "baseK": 0.42,
+      "columnM": 0.75,
+      "hubM": 3.3,
+      "headM": 1.35,
+      "armM": 0.42,
+      "archM": 0.7,
+      "lift": { "deg": 6, "swingDeg": 17, "speed": 0.16 },
+      "hangM": 0.7,
+      "carM": [1.8, 1.5, 1.3],
+      "spin": 0.09,
+      "carSpin": 0.12,
+      "seatDropM": 0.3,
+      "riders": 5,
+      "bulbM": 0.11,
+      "person": { "wardrobe": "feria" },
+      "inks": {
+        "base": "#3a4553",
+        "baseTop": "#566176",
+        "hub": "#6b2f8f",
+        "head": "#a45fd0",
+        "eye": "#ffffff",
+        "pupil": "#1d1626",
+        "arms": ["#8f5fb0", "#a874c9"],
+        "cars": ["#e85d75", "#f3c969", "#5fb0d6", "#6fbf99"],
+        "seat": "#2a2933",
+        "trim": "#f3c969",
+        "bulbs": ["#ffd166", "#7ee0f2", "#ff5d73"]
+      }
+    }
   },
   "sillas": {
     "name": "Las Sillas Voladoras",
@@ -527,7 +592,42 @@
         "fill": "#0f1720",
         "bg": "#ffd166"
       }
-    ]
+    ],
+    "view3d": {
+      "form": "swings",
+      "topM": 10,
+      "crownK": 0.6,
+      "crownM": 7,
+      "panels": 16,
+      "tiltDeg": 7,
+      "baseM": 0.5,
+      "baseK": 0.62,
+      "towerM": 0.85,
+      "bandM": 1,
+      "roofM": 1.5,
+      "chainM": 4,
+      "chairs": 12,
+      "openDeg": 34,
+      "swayDeg": 5,
+      "spin": 0.13,
+      "seatDropM": 0.75,
+      "riders": 6,
+      "bulbs": 16,
+      "bulbM": 0.13,
+      "person": { "wardrobe": "feria" },
+      "inks": {
+        "base": "#4a4a55",
+        "baseTop": "#6a6a78",
+        "tower": ["#e0483f", "#f6e7c8"],
+        "trim": "#ffd166",
+        "under": "#7a2b2b",
+        "panels": ["#5fb0d6", "#f6e7c8", "#e0483f", "#f6e7c8"],
+        "roof": ["#e0483f", "#f6e7c8"],
+        "chain": "#c7ccd3",
+        "seats": ["#5fb0d6", "#6fbf99", "#f3c969", "#e85d75"],
+        "bulbs": ["#fff3c4", "#ffd166"]
+      }
+    }
   },
   "carrusel": {
     "name": "El Carrusel",
@@ -660,42 +760,55 @@
       }
     ],
     "view3d": {
+      "form": "rink",
+      "topM": 6,
+      "halfK": [1.0, 0.62],
+      "deckK": [-1.0, -0.62, 1.0, 0.62],
+      "innerK": 0.94,
+      "floorM": 0.4,
+      "curbM": 0.4,
+      "plates": [16, 10],
+      "netM": 5,
+      "beamM": 0.7,
+      "postM": 0.28,
+      "posts": [5, 3],
+      "net": [24, 15],
+      "drive": {
+        "_": "el recorrido de los carritos: `areaK` lo que ocupa, en radios",
+        "n": 7,
+        "areaK": [1.7, 0.9],
+        "speed": 0.22,
+        "palette": ["#e85d75", "#f3c969", "#5fb0d6", "#6fbf99", "#f08a5d", "#c08ae0"]
+      },
+      "inks": {
+        "apron": "#59627a",
+        "side": "#3b4250",
+        "plate": "#5a6478",
+        "plate2": "#525b6e",
+        "curb": ["#e0483f", "#f3c969"],
+        "curbSide": "#24252b",
+        "post": "#e8b43c",
+        "net": "#7b8494"
+      },
       "car": {
-        "bumperM": [
-          4.05,
-          2.7
-        ],
+        "bumperM": [4.05, 2.7],
         "bumperHM": 0.61,
-        "bodyM": [
-          3.38,
-          2.16
-        ],
+        "bodyM": [3.38, 2.16],
         "bodyHM": 1.28,
-        "noseM": [
-          0.94,
-          1.76
-        ],
+        "noseM": [0.94, 1.76],
         "noseHM": 1.08,
-        "seatM": [
-          0.81,
-          1.62
-        ],
+        "seatM": [0.81, 1.62],
         "seatHM": 1.96,
         "headHM": 2.7,
         "headM": 0.38,
-        "poleM": 3.6,
+        "poleM": 4.55,
         "poleWM": 0.07,
         "sparkM": 0.2,
         "inks": {
           "bumper": "#24252b",
           "seat": "#1d1f26",
           "skin": "#f1c8a4",
-          "shirts": [
-            "#f6f1e4",
-            "#2f5d8a",
-            "#c08ae0",
-            "#3fa66b"
-          ],
+          "shirts": ["#f6f1e4", "#2f5d8a", "#c08ae0", "#3fa66b"],
           "pole": "#8d949e",
           "spark": "#fff3c4"
         },
@@ -703,10 +816,7 @@
           "wardrobe": "feria",
           "_note": "QUIEN MANEJA CADA CARRITO es una persona de Tsuru sentada, distinta por carrito y la misma en 2D y en 3D. `shirts` y `skin` quedan para la figura de cajas de la sombra y de la hoja de arte."
         }
-      },
-      "postM": 0.18,
-      "post": "#5d6470",
-      "boundsK": 1.5
+      }
     },
     "_bulbs": "Los bombillos del borde son la GUIRNALDA de `materials.json → feria.lighting` (choconesHangM…), que cuelga sobre la baranda de la pista; una fila propia aquí se pintaba al lado de ella y eran dos."
   },
@@ -847,7 +957,36 @@
         "fill": "#0f1720",
         "bg": "#8fd6ae"
       }
-    ]
+    ],
+    "view3d": {
+      "form": "caterpillar",
+      "topM": 5,
+      "trackK": 0.8,
+      "trackM": 0.9,
+      "waveM": 0.4,
+      "waves": 3,
+      "cars": 6,
+      "riders": 5,
+      "carM": [1.75, 1.5, 1.0],
+      "spin": 0.09,
+      "seatDropM": 0.3,
+      "person": { "wardrobe": "feria" },
+      "inks": {
+        "mat": "#7fbf6a",
+        "rail": "#e8b43c",
+        "post": "#6a7280",
+        "stem": "#f6e7c8",
+        "cap": "#e0483f",
+        "head": "#8fd6ae",
+        "eye": "#ffffff",
+        "pupil": "#1d2a22",
+        "smile": "#1d2a22",
+        "antenna": "#ffd166",
+        "cars": ["#6fbf99", "#8fd6ae", "#4fa87f"],
+        "seat": "#2f5f48",
+        "trim": "#ffd166"
+      }
+    }
   },
   "terror": {
     "name": "La Casa del Terror",
@@ -989,7 +1128,34 @@
         "fill": "#0f1720",
         "bg": "#ffd166"
       }
-    ]
+    ],
+    "view3d": {
+      "form": "shooting",
+      "topM": 5,
+      "sizeK": [1.7, 0.95],
+      "roofM": [4.3, 3.5],
+      "stripes": 10,
+      "prizes": 8,
+      "targets": 4,
+      "targetM": 0.42,
+      "slide": 0.05,
+      "bulbs": 10,
+      "bulbM": 0.11,
+      "keeper": true,
+      "person": { "wardrobe": "feria" },
+      "inks": {
+        "floor": "#7a5230",
+        "counter": "#c1523a",
+        "counterTop": "#f6e7c8",
+        "back": "#2f4a7a",
+        "shelf": "#f6e7c8",
+        "post": "#f6e7c8",
+        "awning": ["#e0483f", "#f6e7c8"],
+        "prizes": ["#f3c969", "#e85d75", "#5fb0d6", "#6fbf99", "#c08ae0"],
+        "target": ["#e0483f", "#ffffff", "#e0483f", "#ffd166"],
+        "bulbs": ["#fff3c4", "#ffd166"]
+      }
+    }
   },
   "tombola": {
     "name": "La Tómbola",
@@ -1169,6 +1335,21 @@
         "jointPx": 1.6
       }
     ],
+    "view3d": {
+      "_": "LO QUE HAY DEBAJO DEL TOLDO (`feriaRides.js → foodstall`): mostrador, vitrina con lo que vende, menú y quien atiende. Desde arriba lo tapa el toldo (`world-props.json → bodies.chinamo`), así que sólo se arma en 3D. `light`: el bombillo del puesto, que alumbra de verdad",
+      "form": "foodstall",
+      "sizeM": [6.6, 6.1],
+      "roofM": 3.62,
+      "counterM": 1.1,
+      "goods": 5,
+      "bulbs": 4,
+      "bulbM": 0.09,
+      "font": "'Bungee', sans-serif",
+      "menuNote": "HOY",
+      "light": { "rM": 7, "heightM": 2.9, "strength": 0.85, "rgb": [255, 214, 150] },
+      "person": { "wardrobe": "feria" },
+      "inks": { "floor": "#8a6a48", "post": "#dfe3e8", "back": "#f1ead8", "steel": "#c9ced4", "tray": "#9aa0a8", "menu": "#22301f", "bulb": "#ffe9b8" }
+    },
     "foods": {
       "canton": {
         "label": "CANTONÉS",
@@ -1407,14 +1588,11 @@
     ],
     "view3d": {
       "form": "stage",
-      "deckK": [
-        -1.0,
-        -0.62,
-        1.0,
-        0.78
-      ],
+      "deckK": [-1.0, -0.62, 1.0, 0.68],
       "deckM": 1.4,
       "planks": 8,
+      "skirts": 14,
+      "stairsM": [4.4, 3, 0.55],
       "curtainK": [
         -0.82,
         -0.6,
@@ -1423,8 +1601,13 @@
       ],
       "curtainM": 5.5,
       "trussM": 8.0,
-      "postM": 0.5,
-      "beamM": 0.45,
+      "trussInM": 0.7,
+      "truss": {
+        "_": "LA CELOSÍA DEL PUENTE: `sizeM` de lado, largueros de `chordM` y un cruce cada `bayM` (el lienzo cruza la mitad)",
+        "sizeM": 0.7,
+        "chordM": 0.1,
+        "bayM": 1.3
+      },
       "doselK": [
         -1.04,
         -0.72,
@@ -1443,40 +1626,32 @@
           "family": "'Space Grotesk', sans-serif"
         }
       },
-      "speakerAtK": [
-        0.8,
-        0.26
-      ],
-      "speakerM": [
-        3.0,
-        2.6,
-        5.2
-      ],
-      "cones": [
-        [
-          0.72,
-          0.7
-        ],
-        [
-          0.32,
-          1.0
-        ]
-      ],
-      "pump": {
-        "amp": 0.14,
-        "speed": 2.0
+      "pump": { "amp": 0.14, "speed": 2.0833333, "_": "`speed`: golpes por segundo del cono, los platos y el DJ — 125 por minuto" },
+      "speakers": {
+        "_": "LOS PARLANTES DE VERDAD, a los dos lados (`atM`: u de su columna, v hacia el público). En el piso, `cols` × `rows` bajos de `subM` [ancho, fondo, alto] y encima un medio `midM`; cada boca es [u, alto (fracciones de la caja), radio en metros, ¿bocina?]. Del puente cuelga a `arrayAtM` un arreglo de `arrayN` cajas `arrayM` que se inclinan `arrayStepDeg` cada una",
+        "atM": [14.6, 9.4],
+        "cols": 2,
+        "rows": 2,
+        "subM": [2.3, 1.9, 1.5],
+        "subMouths": [[-0.24, 0.5, 0.52], [0.24, 0.5, 0.52]],
+        "midM": [2.6, 1.6, 1.9],
+        "midMouths": [[-0.25, 0.32, 0.46], [0.25, 0.32, 0.46], [0, 0.78, 0.6, true]],
+        "arrayAtM": 18.2,
+        "arrayM": [1.9, 0.95, 0.52],
+        "arrayN": 7,
+        "arrayStepDeg": 5
       },
-      "consoleK": [
-        -0.3,
-        -0.04,
-        0.3,
-        0.2
-      ],
-      "consoleM": 1.2,
-      "djAtK": [
-        0,
-        -0.16
-      ],
+      "booth": {
+        "_": "LA MESA DEL DJ, a `atM` [u, v] y de `sizeM` [ancho, fondo, alto], con su controladora `deckM` encima: dos platos de radio `jogM`, dos filas de pads, cuatro canales y vúmetros. `logo` va calado en el frente",
+        "atM": [0, 8.6],
+        "sizeM": [7.4, 2.5, 1.25],
+        "deckM": [4.6, 1.6, 0.16],
+        "jogM": 0.56,
+        "logo": "DJ URTECH",
+        "font": { "weight": "800", "family": "'Space Grotesk', sans-serif" }
+      },
+      "monitorM": 5.2,
+      "djBackM": 2.15,
       "djM": [
         1.8,
         1.1,
@@ -1485,31 +1660,49 @@
       "headM": 0.75,
       "djBobM": 0.08,
       "bulbs": 24,
-      "bulbM": 0.25,
+      "bulbM": 0.16,
       "inks": {
         "deck": "#9c7650",
         "deckSide": "#463225",
         "plank": "#c39a68",
-        "curtain": "#291d38",
+        "curtain": "#33254a",
         "curtainTop": "#3a2b4e",
-        "truss": "#a7a4b2",
+        "truss": "#bdbbc8",
         "dosel": "#7b3fa0",
         "doselSide": "#5a2c78",
-        "speaker": "#141019",
-        "cone": "#8b7ca7",
-        "console": "#241d2e",
-        "consoleSide": "#18121f",
-        "consoleLight": "#f4d77a",
+        "speaker": "#34313d",
         "shirt": "#5fb0d6",
         "shirtSide": "#3f86a8",
         "skin": "#f1c8a4",
         "hair": "#2a1d14",
-        "bulbs": [
-          "#fff3c4",
-          "#ff5d73",
-          "#7ee0f2",
-          "#c08ae0"
-        ]
+        "bulbs": ["#fff3c4", "#ff5d73", "#7ee0f2", "#c08ae0"],
+        "skirt": "#2a2036",
+        "skirt2": "#34283f",
+        "speakerTop": "#484452",
+        "grille": "#4a4756",
+        "rim": "#6d6a78",
+        "surround": "#1b1922",
+        "cone": "#5a5666",
+        "dustCap": "#aaa6b8",
+        "steel": "#4c4a55",
+        "table": "#40364f",
+        "tableSide": "#2f2840",
+        "tablePanel": "#1d1730",
+        "logo": "#63f5ff",
+        "unit": "#4a4856",
+        "unitSide": "#1d1c22",
+        "jogRing": "#8f8d9b",
+        "jog": "#45434f",
+        "jogMark": "#ffffff",
+        "padOff": "#2a2933",
+        "pads": ["#ff4fd8", "#63f5ff", "#ffd166", "#a8ff60"],
+        "vu": ["#6fe07c", "#ffd166", "#ff5d73"],
+        "slot": "#101014",
+        "knob": "#15141a",
+        "knobTop": "#c9c6d4",
+        "laptop": "#101a3a",
+        "fixture": "#26242c",
+        "lensOff": "#4a4856"
       },
       "boundsK": 1.7,
       "topM": 11,
@@ -1519,26 +1712,60 @@
       ],
       "_originK": "corre la tarima entera dentro de su marco (fracción del radio; +v es hacia el público, arriba en pantalla) para que no la pise el rótulo",
       "screen": {
-        "_note": "LA PANTALLA DEL DJ: un muro de LED sobre el telón, RECOSTADO `tiltDeg` hacia atrás (parado derecho, desde arriba sería una franja) y de `heightK` del alto del telón. De día está apagada (`off`, con su marco `frame`); de noche se enciende (se pinta en el pase nocturno, encima del velo, como los láseres). Un fondo `bg`, `bars` barras de ecualizador que laten a `beatHz` con los colores de `palette`, y una onda que se desliza. `insetK` deja el marco del telón a la vista.",
+        "_note": "LA PANTALLA DEL DJ: un muro de LED sobre el telón, RECOSTADO `tiltDeg` hacia atrás y de `heightK` del alto del telón (`djStage.js`, `djShow.js → ledCells`). Una matriz de celdas: `bars` columnas de `rows` filas que laten a `beatHz` con los colores de `palette`; la celda de arriba de cada una, en `wave`. `gapK` es la separación entre celdas y `dayK` cuánto se ve de día. Alumbra lo que tiene delante (`show.wall`).",
         "bg": "#160b2a",
-        "palette": [
-          "#ff4fd8",
-          "#63f5ff",
-          "#a8ff60",
-          "#8b7cff",
-          "#ffd166"
-        ],
-        "bars": 16,
-        "beatHz": 2.0,
+        "palette": ["#ff4fd8", "#63f5ff", "#a8ff60", "#8b7cff", "#ffd166"],
+        "bars": 28,
+        "beatHz": 2.0833333,
         "insetK": 0.06,
-        "bgAlpha": 0.92,
-        "barAlpha": 0.85,
         "wave": "#ffffff",
-        "waveAlpha": 0.55,
         "tiltDeg": 16,
         "heightK": 0.95,
         "off": "#0d0a14",
-        "frame": "#2a2236"
+        "frame": "#2a2236",
+        "rows": 12,
+        "gapK": 0.12,
+        "dayK": 0.35
+      },
+      "show": {
+        "_": "EL SHOW DE LUCES (`render/djShow.js`), en metros y grados del marco de la tarima. `lasers`: rayas finas desde el puente de atrás; `crossDeg` lo que abre el abanico, `sweepDeg` cuánto barre cada una, `tiltDeg`±`nodDeg` cuánto sube y baja: la que baja termina en el tablado y ahí alumbra un punto de `spotM`. `wash`: las cabezas móviles del puente del frente, conos que caen sobre el público entre `reachM` metros del borde, con un pozo de `poolM`; `gatherK` cuánto se juntan al centro y `panM` cuánto pasean. `coreM`/`haloM`: el grosor del haz y de su bruma en 3D, y `coreK`/`haloK` su fuerza. `candela` y `strength`: la luz que tiran de verdad en 3D y en el mapa. `wall`: lo que alumbra la pantalla, `atM` metros delante de ella",
+        "lasers": {
+          "count": 10,
+          "inks": ["#63f5ff", "#ff4fd8", "#a8ff60", "#8b7cff"],
+          "lengthM": 46,
+          "crossDeg": 62,
+          "sweepDeg": 16,
+          "tiltDeg": 3,
+          "nodDeg": 13,
+          "speed": 0.16,
+          "spotM": 2.6,
+          "coreM": 0.045,
+          "haloM": 0.2,
+          "coreK": 0.95,
+          "haloK": 0.16,
+          "strength": 0.6
+        },
+        "wash": {
+          "count": 6,
+          "inks": ["#ff4fd8", "#63f5ff", "#ffd166", "#8b7cff", "#ff6a4d"],
+          "reachM": [7, 20],
+          "gatherK": 0.8,
+          "panM": 7,
+          "poolM": 6.5,
+          "speed": 0.11,
+          "lensM": 0.24,
+          "haloK": 0.2,
+          "candela": 2400,
+          "strength": 1
+        },
+        "wall": { "atM": 6, "rM": 17, "heightM": 3, "strength": 0.7 },
+        "house": {
+          "_": "la luz pareja del puente: baña el equipo y las primeras filas (`atM` [u, v], `rM` a la redonda)",
+          "ink": "#c9b8ff",
+          "spots": [{"atM": [-11, 6], "rM": 14}, {"atM": [11, 6], "rM": 14}, {"atM": [-9, 24], "rM": 15}, {"atM": [9, 24], "rM": 15}],
+          "heightM": 8.5,
+          "strength": 0.9
+        }
       },
       "person": {
         "wardrobe": "feria",
@@ -1569,6 +1796,13 @@
       "bottomK": 0.55
     },
     "topM": 8,
+    "glow": {
+      "_": "CADA JUEGO ALUMBRA LO SUYO de noche con sus bombillos: un baño cálido de `rK` radios desde `heightM`, además de las farolas de los pasillos",
+      "rgb": [255, 206, 140],
+      "rK": 2.1,
+      "heightM": 6,
+      "strength": 0.5
+    },
     "$topM": "`topM` (aquí y en cada `view3d`): lo más alto del juego, en metros. El tope de perspectiva de la casa (`effects.json → parallax.maxOffsetPx`) se reparte sobre esa altura: si el juego entero se correría más, se encoge TODA su altura por igual. Recortar punto por punto aplanaba la cima de la rueda."
   }
 }

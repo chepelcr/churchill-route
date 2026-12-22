@@ -21,7 +21,7 @@
 // is scenery you drive around, like a vendor's cart or a parada.
 import { drawGate3d } from "./gate3d.js";
 import { WORLD2D as W } from "../../world2d/index.js";
-import { aabbInView, blendPalette, ctx, flatMultiPath, hash01, mixColor } from "./gfx.js";
+import { aabbInView, blendPalette, ctx, lastT, flatMultiPath, hash01, mixColor } from "./gfx.js";
 import { lightLevel, nightLevel } from "../../game/daynight.js";
 import { PX_PER_M } from "../../domain/units.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -29,11 +29,14 @@ import PROPS from "../../assets/world-props.json" with { type: "json" };
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { liftPoint, parallaxOffset } from "./depth.js";
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
-import { FERIA_FORMS, bumperCar, djScreenCorners } from "./feriaRigs.js";
+import { FERIA_FORMS } from "./feriaRigs.js";
+import { djScreenCorners } from "./djStage.js";
+import { djBeams, ledCells } from "../djShow.js";
+import { hexRgb } from "../lightModel.js";
 import { state } from "../../game/state.js";
 import { localShadow, sunShadow } from "./shadows.js";
 import { upright } from "./primitives.js";
-import { registerLampSource } from "./nightlights.js";
+import { emitLight, registerLampSource } from "./nightlights.js";
 import { paintLight } from "./lights.js";
 import { FERIA_SHAPES } from "./feriaShapes.js";
 import ASSETS from "./feriaAssets.json";
@@ -42,7 +45,7 @@ const AUDIENCE = SIM.crowds.feriaAudience;
 import ACTORS_REG from "../../assets/actors.json" with { type: "json" };
 import { avatarInks, lookFor } from "../../avatar/index.js";
 import { paintAvatarSprite } from "./avatar2d.js";
-import { sink3d } from "../sink3d.js";
+import { sink3d, sinkAt } from "../sink3d.js";
 
 /**
  * LA GENTE DE LOS JUEGOS ES DE TSURU, la misma en las dos capas (`view3d.person`: su guardarropa). Cada juego
@@ -166,6 +169,19 @@ function queueChinamo(A) {
   const ang = (A.ang || 0) + FACING_OFFSET[ASSETS.chinamo.facing || "+x"] + Math.PI;
   queueBody(bodyAt(spec, A.x, A.y, ang, `chinamo:${A.food}`),
     { body: KIOSK.chinamoBody, awning: food.accent, awning2: food.ink });
+  // debajo del toldo: el puesto de verdad (sólo en 3D; desde arriba lo tapa) y su bombillo
+  const V = ASSETS.chinamo.view3d, L = V?.light, on = lightLevel();
+  if (!V || !sinkAt(A.x, A.y)) return;
+  runForm(FERIA_FORMS[V.form], A, A.x, A.y, ang + Math.PI, V, { t: lastT / 1000, V, food, crew: crewOf(A) });
+  if (L && on > 0.001) emitLight(`puesto:${A.id}`, { x: A.x, y: A.y, r: L.rM * PX_PER_M, rgb: L.rgb, heightM: L.heightM, intensity: L.strength, soft: true });
+}
+/** Una forma en 3D, en dos aparejos: lo quieto, que el sumidero guarda armado, y lo que se mueve, que se rearma cada cuadro. */
+function runForm(form, A, x, y, rot, V, data) {
+  const SK = sinkAt(A.x, A.y), it = (A._still ??= {});
+  if (it.x !== x || it.y !== y || it.angle !== rot) A._still = { x, y, angle: rot };
+  if (SK.fixedRig) SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, (R) => form(R, { ...data, part: "still" }));
+  const R = makeRig(ctx, x, y, rot, PX_PER_M, state.cam, "cam", SHADE(), V.topM ?? V3.topM);
+  form(R, { ...data, part: "live" }); R.flush();
 }
 function foodOf(A) {
   const foods = ASSETS.chinamo.foods, keys = Object.keys(foods);
@@ -232,6 +248,37 @@ function withShadow(A, r, alpha, draw) {
 
 const SHADE = () => ({ ...V3.shade, shadow: V3.shadowInk });
 
+// las formas que saben armar lo quieto aparte de lo que se mueve (`part`)
+const SPLIT = new Set(["stage", "rink", "shooting", "foodstall"]);
+
+/**
+ * LAS LUCES DE LA TARIMA ALUMBRAN DE VERDAD (`djShow.js`): cada cabeza móvil tira su foco desde el puente hasta donde cae,
+ * cada láser que baja deja su punto, y la pantalla tiñe lo que tiene delante. En 3D, además, el haz se ve en el aire
+ * (`three/beams.js`); en el lienzo solo lo pinta el pase nocturno (`drawFeriaNightEffects`).
+ */
+function lightShow(A, V, rM, t, night, ox, oy, rot) {
+  if (night <= 0.001) return;
+  const ppm = PX_PER_M, c = Math.cos(rot), s = Math.sin(rot), H = V.deckM, S = V.show, SK = sinkAt(A.x, A.y);
+  const at = ([u, v, h]) => [ox + (u * c - v * s) * ppm, oy + (u * s + v * c) * ppm, h];
+  for (const b of djBeams(V, rM, t)) {
+    const o = at(b.o), e = at(b.end), wash = b.kind === "wash", C = wash ? S.wash : S.lasers, key = `dj:${A.id}:${b.kind}${b.i}`;
+    if (wash) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: o[2], intensity: C.strength * night, from: { x: o[0], y: o[1], heightM: o[2], candela: C.candela } });
+    else if (b.lands) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: H + 1, intensity: C.strength * night, soft: true });
+    if (!SK?.beam) continue;
+    if (wash) SK.beam({ at: [A.x, A.y], a: o, b: e, r0: C.lensM, r1: b.rM * 0.72, ink: b.ink, k: C.haloK * night, fade: 0.12 });
+    else {
+      SK.beam({ at: [A.x, A.y], a: o, b: e, r0: C.coreM, r1: C.coreM, ink: b.ink, k: C.coreK * night, fade: b.lands ? 1 : 0.1, softK: 0 });
+      SK.beam({ at: [A.x, A.y], a: o, b: e, r0: C.haloM * 0.6, r1: C.haloM, ink: b.ink, k: C.haloK * night, fade: b.lands ? 1 : 0.1 });
+    }
+  }
+  const W3 = S.wall, SC = V.screen, k = Math.floor(t * SC.beatHz), wall = djScreenCorners(V, rM)[0], p = at([0, wall[1] + W3.atM, 0]);
+  emitLight(`dj:${A.id}:pantalla`, { x: p[0], y: p[1], r: W3.rM * ppm, rgb: hexRgb(SC.palette[k % SC.palette.length]), heightM: H + V.curtainM, intensity: W3.strength * night, soft: true });
+  S.house.spots.forEach((h, i) => { const q = at([...h.atM, 0]); emitLight(`dj:${A.id}:puente${i}`, { x: q[0], y: q[1], r: h.rM * ppm, rgb: hexRgb(S.house.ink), heightM: S.house.heightM, intensity: S.house.strength * night, soft: true }); });
+  if (SK?.beam) shownIn3d = performance.now();
+}
+// cuándo se entregó por última vez el show a la escena: ese cuadro el pase nocturno del lienzo no lo repite
+let shownIn3d = -1e9;
+
 function drawRide3d(A, spec, r, t, ph) {
   const ppm = PX_PER_M, rot = A.ang != null ? A.ang + FACING_OFFSET[spec.facing || "+x"] : 0;
   const ca = Math.cos(-rot), sa = Math.sin(-rot);
@@ -251,29 +298,24 @@ function drawRide3d(A, spec, r, t, ph) {
     // `originK`: la forma entera corrida dentro de su marco (el rótulo se queda donde está)
     const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r), cr = Math.cos(rot), sr = Math.sin(rot);
     const ox = A.x + ou * cr - ov * sr, oy = A.y + ou * sr + ov * cr;
-    const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, SHADE(), V.topM ?? V3.topM); form(R, { rM, t, ph, V, A, crew: crewOf(A) }); R.flush(); return R; };
+    const night = nightLevel(), data = { rM, t, ph, V, A, crew: crewOf(A), night };
+    const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, SHADE(), V.topM ?? V3.topM); form(R, data); R.flush(); return R; };
     // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`)
     if (lit) fillRigShadow(ctx, sun.alpha * V3.shadowAlpha, V3.shadowInk, (m) => run(ctx, m));
-    queueBodyLike({ x: A.x, y: A.y, paint: () => { run(ctx, "cam"); drawSigns(); } });
+    const G = V3.glow, on = lightLevel();
+    if (!V.show && on > 0.001) emitLight(`juego:${A.id}`, { x: A.x, y: A.y, r: r * G.rK, rgb: G.rgb, heightM: G.heightM, intensity: G.strength * on, soft: true });
+    if (V.show) lightShow(A, V, rM, t, night, ox, oy, rot);
+    queueBodyLike({ x: A.x, y: A.y, paint: () => {
+      if (sinkAt(A.x, A.y) && SPLIT.has(V.form)) runForm(form, A, ox, oy, rot, V, data); else run(ctx, "cam");
+      for (const strand of feriaStrings()) if (strand.owner === A.id) drawStrand(strand);
+      drawSigns();
+    } });
     return;
   }
 
   // ── POR PIEZAS: cada una es un piso a `liftM`, con costados desde `baseM` ──
-  const parts = spec.parts.filter((p) => p.shape !== "sign" && !(V.car && p.shape === "cars"));
+  const parts = spec.parts.filter((p) => p.shape !== "sign");
   const casters = parts.filter((p) => !V3.noShadow.includes(p.shape));
-  const carPart = V.car && spec.parts.find((p) => p.shape === "cars");
-  // los carritos chocones: el mismo recorrido que el arte plano (`cars`), cada uno un carrito en 3D
-  const drawCars = (g, mode) => {
-    if (!carPart) return;
-    const R = makeRig(g, A.x, A.y, rot, ppm, state.cam, mode, SHADE(), V3.topM), p = carPart, crew = crewOf(A);
-    const n = p.n || 6, w = (p.areaW || 1.6) * r, h = (p.areaH || 0.9) * r;
-    for (let i = 0; i < n; i++) {
-      const s = hash01(i * 3.7 + ph) * TAU;
-      const x = Math.cos(t * (p.speed || 0.5) + s) * w * 0.4, y = Math.sin(t * (p.speed || 0.5) * 1.3 + s * 1.7) * h * 0.34;
-      bumperCar(R, x / ppm, y / ppm, Math.sin(t * 0.7 + s) * 0.9, p.liftM || 0, p.palette[i % p.palette.length], V.car, i, t, crew);
-    }
-    R.flush();
-  };
   if (lit) withShadow(A, r, sun.alpha * V3.shadowAlpha, (g) => {
     g.save(); enter(g);
     for (const p of casters) {
@@ -286,7 +328,6 @@ function drawRide3d(A, spec, r, t, ph) {
       }
     }
     g.restore();
-    drawCars(g, "sun");     // el aparejo lleva su propio marco de mundo
   });
 
   // ── lo que se levanta va con los cuerpos: encima de la gente que pasa por debajo ──
@@ -306,8 +347,6 @@ function drawRide3d(A, spec, r, t, ph) {
       ctx.save(); ctx.translate(o[0], o[1]); drawPart(ctx, p, r, t, ph, A, spec); ctx.restore();
     }
     ctx.restore();
-    drawCars(ctx, "cam");
-    for (const strand of feriaStrings()) if (strand.owner === A.id) drawStrand(strand);
     drawSigns();
   };
   queueBodyLike({ x: A.x, y: A.y, paint });
@@ -458,26 +497,20 @@ function strandAt(st, q, dropM = 0) {
   return [x + o.dx, y + o.dy];
 }
 
-// la guirnalda: sus dos postes, el cable con su comba y los bombillos colgando un poco más abajo
+// la guirnalda: sus dos postes, el cable con su comba y los bombillos colgando un poco más abajo. Con el aparejo, así que
+// en 3D cuelga en el aire de verdad, con sus bombillos prendidos
 function drawStrand(st) {
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = LIGHTING.post; ctx.lineWidth = LIGHTING.postPx;
-  for (const e of [st.a, st.b]) {
-    const o = parallaxOffset(state.cam, e.x, e.y, st.hangM + LIGHTING.postTopM, PX_PER_M);
-    ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + o.dx, e.y + o.dy); ctx.stroke();
-  }
-  ctx.strokeStyle = LIGHTING.cable; ctx.lineWidth = LIGHTING.cablePx;
-  ctx.beginPath();
-  for (let i = 0; i <= 20; i++) { const p = strandAt(st, i / 20); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }
-  ctx.stroke();
-  ctx.fillStyle = LIGHTING.bulbCore;
+  if (sinkAt(st.a.x, st.a.y)) shownIn3d = performance.now();
+  const ppm = PX_PER_M, L = LIGHTING, len = Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y) / ppm, on = lightLevel() > 0.02;
+  const R = makeRig(ctx, st.a.x, st.a.y, Math.atan2(st.b.y - st.a.y, st.b.x - st.a.x), ppm, state.cam, "cam", SHADE(), st.hangM);
+  const at = (q, drop = 0) => [len * q, 0, st.hangM - st.sagM * 4 * q * (1 - q) - drop];
+  for (const q of [0, 1]) R.line([[len * q, 0, 0], [len * q, 0, st.hangM + L.postTopM]], L.postM, L.post);
+  R.line(Array.from({ length: 21 }, (_, i) => at(i / 20)), L.cableM, L.cableInk);
   for (const b of st.bulbs) {
-    const w = strandAt(st, b.q), p = strandAt(st, b.q, LIGHTING.bulbDropM);
-    ctx.beginPath(); ctx.moveTo(w[0], w[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
-    ctx.beginPath(); ctx.arc(p[0], p[1], LIGHTING.bulbPx, 0, TAU); ctx.fill();
+    R.line([at(b.q), at(b.q, L.bulbDropM)], L.cableM * 0.8, L.cableInk);
+    if (on) R.glow(at(b.q, L.bulbDropM), L.bulbM, L.bulbCore); else R.dot(at(b.q, L.bulbDropM), L.bulbM, L.bulbCore);
   }
-  ctx.restore();
+  R.flush();
 }
 
 // las guirnaldas de la comida van con los cuerpos (encima de la gente); las de los chocones las pinta
@@ -503,10 +536,11 @@ function drawFeriaAreaLights() {
 function drawFeriaNightEffects(view, t, toScreen, zoom) {
   const lamps = lightLevel(), night = nightLevel();
   if (lamps <= 0.001) return;
+  const in3d = performance.now() - shownIn3d < 150;
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.globalAlpha = lamps;
-  for (const strand of feriaStrings()) for (const b of strand.bulbs) {
+  if (!in3d) for (const strand of feriaStrings()) for (const b of strand.bulbs) {
     if (b.x < view.x0 || b.x > view.x1 || b.y < view.y0 || b.y > view.y1) continue;
     const at = strandAt(strand, b.q, LIGHTING.bulbDropM);
     const [x, y] = toScreen(at[0], at[1]), r = Math.max(1.2, LIGHTING.bulbPx * zoom);
@@ -515,71 +549,66 @@ function drawFeriaNightEffects(view, t, toScreen, zoom) {
     ctx.fillStyle = LIGHTING.bulbCore;
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
   }
-  if (night > 0.001) for (const A of W.ATTRACTIONS || []) if (A.kind === "dj" && ASSETS.dj.view3d?.screen) drawDjScreen(A, t, toScreen, night, view);
-  if (night > 0.001) {
-    const laser = LIGHTING.lasers;
-    for (const A of W.ATTRACTIONS || []) {
-      if (A.kind !== "dj") continue;
-      const reach = laser.lengthM * PX_PER_M;
-      if (A.x + reach < view.x0 || A.x - reach > view.x1 || A.y + reach < view.y0 || A.y - reach > view.y1) continue;
-      const facing = A.ang || 0, sideAxis = facing + Math.PI / 2;
-      for (let i = 0; i < laser.count; i++) {
-        const side = i % 2 ? 1 : -1, band = Math.floor(i / 2);
-        const spread = laser.spread * (band / Math.max(1, laser.count / 2 - 1) - 0.5);
-        const a = facing + spread + Math.sin(t * laser.speed * TAU + i * 0.83) * laser.sweep;
-        const AR = attractionR(A);
-        const sx = A.x + Math.cos(sideAxis) * side * AR * 0.68 - Math.cos(facing) * AR * 0.35;
-        const sy = A.y + Math.sin(sideAxis) * side * AR * 0.68 - Math.sin(facing) * AR * 0.35;
-        const len = reach * (0.86 + 0.14 * Math.sin(t * 0.7 + i));
-        const [x0, y0] = toScreen(sx, sy);
-        const [x1, y1] = toScreen(sx + Math.cos(a) * len, sy + Math.sin(a) * len);
-        ctx.strokeStyle = laser.colors[i % laser.colors.length];
-        ctx.lineCap = "round";
-        ctx.globalAlpha = night * 0.15; ctx.lineWidth = laser.haloWidthPx;
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.globalAlpha = night * 0.88; ctx.lineWidth = laser.widthPx;
-        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-        ctx.fillStyle = laser.colors[i % laser.colors.length];
-        ctx.beginPath(); ctx.arc(x1, y1, 2.2, 0, TAU); ctx.fill();
-      }
+  ctx.restore();
+  if (night > 0.001 && !in3d) for (const A of W.ATTRACTIONS || []) if (A.kind === "dj" && ASSETS.dj.view3d?.show) paintShow(A, t, toScreen, night, view, zoom);
+}
+
+// EL SHOW DEL DJ EN EL LIENZO SOLO (el modo 2D): la pantalla prendida y los haces, proyectados desde su altura con la MISMA
+// cámara que la tarima. Se pinta en este pase, después de la noche, así que brilla. En 3D lo hace la escena (`lightShow`).
+function paintShow(A, t, toScreen, night, view, zoom) {
+  const spec = ASSETS.dj, V = spec.view3d, S = V.show, r = attractionR(A), ppm = PX_PER_M, rM = r / ppm, reach = S.lasers.lengthM * ppm + r;
+  if (A.x + reach < view.x0 || A.x - reach > view.x1 || A.y + reach < view.y0 || A.y - reach > view.y1) return;
+  const rot = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"], cr = Math.cos(rot), sr = Math.sin(rot);
+  const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r);
+  const R = makeRig(null, A.x + ou * cr - ov * sr, A.y + ou * sr + ov * cr, rot, ppm, state.cam, "cam", SHADE(), V.topM ?? V3.topM);
+  const at = (p) => toScreen(...R.P(...p));
+  ctx.save();
+  // la cara de la pantalla: si la cámara está detrás, no se ve
+  const c = djScreenCorners(V, rM), th = V.screen.tiltDeg * Math.PI / 180;
+  if (R.faces(c[0], [0, Math.cos(th), Math.sin(th)])) {
+    const p00 = at(c[0]), p10 = at(c[1]), p01 = at(c[3]);
+    ctx.save();
+    // el cuadrado unidad es la pantalla: x de izquierda a derecha, y de abajo hacia arriba
+    ctx.transform(p10[0] - p00[0], p10[1] - p00[1], p01[0] - p00[0], p01[1] - p00[1], p00[0], p00[1]);
+    ctx.globalAlpha = night; ctx.fillStyle = V.screen.bg; ctx.fillRect(0, 0, 1, 1);
+    for (const [x0, y0, x1, y1, ink] of ledCells(V.screen, t, true)) { ctx.fillStyle = ink; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+    ctx.restore();
+  }
+  ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+  for (const b of djBeams(V, rM, t)) {
+    const [x0, y0] = at(b.o), [x1, y1] = at(b.end), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, px = zoom * ppm;
+    if (b.kind === "wash") {
+      const w = b.rM * 0.72 * px, g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, b.ink); g.addColorStop(1, "transparent");
+      ctx.globalAlpha = night * S.wash.haloK * 2; ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - dy / l * w, y1 + dx / l * w); ctx.lineTo(x1 + dy / l * w, y1 - dx / l * w); ctx.closePath(); ctx.fill();
+      continue;
     }
+    ctx.strokeStyle = b.ink; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+    ctx.globalAlpha = night * S.lasers.haloK; ctx.lineWidth = Math.max(4, S.lasers.haloM * 4 * px); ctx.stroke();
+    ctx.globalAlpha = night * S.lasers.coreK; ctx.lineWidth = Math.max(1.1, S.lasers.coreM * 2 * px); ctx.stroke();
   }
   ctx.restore();
 }
 
-// LA PANTALLA DEL DJ, PRENDIDA. La cara del telón que mira al público, proyectada con la MISMA
-// cámara que la tarima (el aparejo de `rig3d.js`, sin pintar nada con él), y llenada de noche con
-// visuales: se pinta en este pase, después del velo, así que brilla como los láseres. Si la cámara
-// está detrás del telón la cara no se ve y no se pinta.
-function drawDjScreen(A, t, toScreen, night, view) {
-  const spec = ASSETS.dj, V = spec.view3d, S = V.screen, r = attractionR(A), ppm = PX_PER_M, rM = r / ppm;
-  if (A.x + 2 * r < view.x0 || A.x - 2 * r > view.x1 || A.y + 2 * r < view.y0 || A.y - 2 * r > view.y1) return;
-  const rot = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"], cr = Math.cos(rot), sr = Math.sin(rot);
-  const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r);
-  const R = makeRig(null, A.x + ou * cr - ov * sr, A.y + ou * sr + ov * cr, rot, ppm, state.cam, "cam", SHADE(), V.topM ?? V3.topM);
-  const c = djScreenCorners(V, rM);
-  // la cara mira hacia adelante y arriba: se ve si la cámara queda de ese lado de su plano
-  const th = V.screen.tiltDeg * Math.PI / 180;
-  if (!R.faces(c[0], [0, Math.cos(th), Math.sin(th)])) return;
-  const p00 = toScreen(...R.P(...c[0])), p10 = toScreen(...R.P(...c[1])), p01 = toScreen(...R.P(...c[3]));
-  ctx.save();
-  ctx.globalCompositeOperation = "source-over";
-  // el cuadrado unidad es la pantalla: x de izquierda a derecha, y de abajo hacia arriba
-  ctx.transform(p10[0] - p00[0], p10[1] - p00[1], p01[0] - p00[0], p01[1] - p00[1], p00[0], p00[1]);
-  ctx.globalAlpha = night * S.bgAlpha; ctx.fillStyle = S.bg; ctx.fillRect(0, 0, 1, 1);
-  ctx.globalCompositeOperation = "lighter";
-  const n = S.bars, beat = t * S.beatHz * TAU;
-  for (let i = 0; i < n; i++) {
-    const h = 0.12 + 0.8 * Math.abs(Math.sin(beat * 0.5 + i * 0.7) * Math.sin(beat * 0.13 + i * 1.9));
-    ctx.globalAlpha = night * S.barAlpha;
-    ctx.fillStyle = S.palette[(i + Math.floor(t * S.beatHz)) % S.palette.length];
-    ctx.fillRect((i + 0.15) / n, 0.04, 0.7 / n, h * 0.9);
+/** LA BARANDA DEL TABLADO EN 3D: sus postes y dos pasamanos alrededor, abierta en la boca de la entrada (`feria.deck.rail3d`). */
+function drawFeriaRail3d(L, C, SK) {
+  const V = DECK.rail3d, ppm = PX_PER_M, gate = L.entrance, runs = [];
+  let run = null;
+  const pen = { moveTo(x, y) { runs.push(run = [[x, y]]); }, lineTo(x, y) { run.push([x, y]); } };
+  for (const ring of L.polys) railRing(pen, ring, gate, DECK.postM * ppm);
+  if (gate) {
+    const tx = Math.cos(L.ang || 0), ty = Math.sin(L.ang || 0), [sx, sy] = L.sea || [0, 1], k = gate.len * 0.7;
+    for (const e of [-1, 1]) { const x = gate.x + tx * e * gate.w / 2, y = gate.y + ty * e * gate.w / 2; runs.push([[x, y], [x - sx * k, y - sy * k]]); }
   }
-  ctx.globalAlpha = night * S.waveAlpha; ctx.strokeStyle = S.wave;
-  ctx.lineWidth = 0.035; ctx.beginPath();
-  for (let k = 0; k <= 40; k++) { const u = k / 40, y = 0.55 + 0.25 * Math.sin(u * TAU * 2 + t * 3) * Math.sin(beat * 0.25); k ? ctx.lineTo(u, y) : ctx.moveTo(u, y); }
-  ctx.stroke();
-  ctx.restore();
+  const [ox, oy] = [L.cx, L.cy];
+  SK.fixedRig(`feria:baranda:${ox},${oy}`, (L._rail ??= { x: ox, y: oy, angle: 0 }), ppm, (R) => {
+    for (const pts of runs) {
+      const P = pts.map(([x, y]) => [(x - ox) / ppm, (y - oy) / ppm]);
+      for (const [u, v] of P) R.box(u, v, 0, V.heightM, V.postM, V.postM, C.post);
+      if (P.length > 1) for (const h of V.railsM) R.line(P.map(([u, v]) => [u, v, h]), V.tubeM, C.rail);
+    }
+  });
 }
 
 /** La baranda de un anillo del contorno: tramos entre postes, con un HUECO en
@@ -729,6 +758,8 @@ function drawFeriaDeck(view) {
     // el canto: la tabla de frente que tapa la estructura
     ctx.strokeStyle = C.fascia; ctx.lineWidth = DECK.fasciaPx; ctx.lineJoin = "round";
     ctx.stroke(L._path);
+    const SK = sinkAt(L.cx, L.cy);
+    if (SK) { if (SK.fixedRig) drawFeriaRail3d(L, DECK.clear, SK); continue; }
     // LA BARANDA, alrededor de todo menos de la boca. Sigue el contorno que el
     // mundo emitió, que es también donde el carro deja de poder pasar: lo que
     // se ve como baranda ES la pared.

@@ -1067,8 +1067,18 @@
     "overPower": 0.9,
     "pull": {
       "radiusM": 4.2,
-      "arrow": { "fromM": 0.7, "widthM": 0.58, "headM": [1.3, 1.5], "edgeM": 0.09, "cycleS": 1.5, "shakeDeg": 2.5,
-        "inks": { "idle": "#fffdf2", "pull": "#ffd24a", "wild": "#ff6a4d", "edge": "#1d4a2c" } },
+      "arrow": {
+        "_": "LA FLECHA, EN PIXEL ART como la gente del juego: cuadritos de `cellM` metros pintados en el césped. `shaftCells` de ancho el cuerpo y `headCells` la punta, que se cierra en escalones; el cuerpo son tramos de `dashCells` con un hueco de `gapCells` que avanzan hacia la punta. Cada tinta es [brillo, base, sombra] y `edge` el contorno. Quieta baja y se desvanece en `cycleS`; pasada la raya tiembla `shakeDeg`",
+        "cellM": 0.13,
+        "fromM": 0.7,
+        "shaftCells": 5,
+        "headCells": 11,
+        "dashCells": 4,
+        "gapCells": 1,
+        "cycleS": 1.5,
+        "shakeDeg": 2.5,
+        "inks": { "idle": ["#ffffff", "#f4efd9", "#c9c2a4"], "pull": ["#fff0a8", "#ffc93c", "#d98e1f"], "wild": ["#ffb199", "#ff5d43", "#b83227"], "edge": "#1b2a24" }
+      },
       "cornerDeg": 38,
       "minPower": 0.14,
       "heightM": [

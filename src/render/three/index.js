@@ -345,7 +345,8 @@ export function setupPerspective(canvas) {
     fog.near = mix(FOG_CLEAR_M, FOG_NEAR_M, haze);
     fog.far = mix(FOG_CLEAR_M + 1, range, haze);
     collector.sink.vehicleReal = free;
-    collector.sink.collectLightEffects = screenAtmosphere > 0;
+    // las torres y las luces que se dibujan alumbran también con la cámara abajo: si no se registran, la cancha queda a oscuras
+    collector.sink.collectLightEffects = true;
     collectAround(collector, tSeconds, frame, focusX, focusY, reachM * W.PX_PER_M);
     // La recolección ya registró los faros y las demás luces móviles de esta pose.
     {

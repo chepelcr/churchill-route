@@ -20,7 +20,10 @@ import { PX_PER_M } from "../../domain/units.js";
 import { ctx, lastT } from "./gfx.js";
 import { hash01 } from "./primitives.js";
 import { paintAvatarSprite } from "./avatar2d.js";
-import { sink3d } from "../sink3d.js";
+import { sink3d, sinkAt } from "../sink3d.js";
+import { hexRgb } from "../lightModel.js";
+import { lightLevel } from "../../game/daynight.js";
+import { makeRig } from "./rig3d.js";
 import { randomAvatar, wearKit } from "../../avatar/index.js";
 import { cheerNear } from "../../game/matches.js";
 import { shootoutCheer } from "../../game/shootout.js";
@@ -28,7 +31,7 @@ import { tuning } from "../../game/tuning.js";
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import FOOTBALL from "../../content/football.json" with { type: "json" };
 import { fanState, riseOf } from "../../game/fans.js";
-import { registerOccluderSource } from "./nightlights.js";
+import { emitLight, registerOccluderSource } from "./nightlights.js";
 import { parallaxOffset } from "./depth.js";
 import { state } from "../../game/state.js";
 import LIGHTS from "../../assets/lights.json" with { type: "json" };
@@ -248,10 +251,35 @@ function paintSeats(lm, seats) {
   }
 }
 
+/** LOS BOMBILLOS BAJO EL TECHO de una tribuna (`stadiums3d → sides.<lado>.bulbs`): dónde cuelga cada regleta, en el marco
+ *  de su franja (u a lo largo, v hacia la calle) y en el mundo. */
+function roofBulbs(F, S, ppm) {
+  const B = S.bulbs, Lm = F.L / ppm, inner = S.innerM || 0, deep = F.depth / ppm + inner, n = Math.max(1, Math.round(Lm / B.everyM));
+  const at = [];
+  for (const k of B.acrossK) for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n, p = add(lerp(F.A, F.B, u), F.n, (k * deep - inner) * ppm);
+    at.push({ x: p[0], y: p[1], z: S.roofHighM + (S.roofLowM - S.roofHighM) * k - B.dropM });
+  }
+  return { B, at, ang: Math.atan2(F.B[1] - F.A[1], F.B[0] - F.A[0]) };
+}
+/** Las prende: su luz al mapa (`fill`: baña lo que tiene debajo sin gastar un foco) y, en 3D, la regleta que se ve. */
+function lightRoof(id, { B, at, ang }) {
+  const on = lightLevel(), rgb = hexRgb(B.ink);
+  at.forEach((p, i) => {
+    if (on > 0.001) emitLight(`techo:${id}:${i}`, { x: p.x, y: p.y, r: B.poolM * PX_PER_M, rgb, heightM: p.z, intensity: B.strength, fill: true });
+    if (!sinkAt(p.x, p.y)) return;       // desde arriba, en el lienzo, las tapa el techo
+    const R = makeRig(ctx, p.x, p.y, ang, PX_PER_M, state.cam, "cam", null), [w, d, h] = B.sizeM;
+    R.box(0, 0, p.z, p.z + h, w, d, B.housing);
+    const lens = [[-w / 2, -d / 2, p.z - 0.01], [w / 2, -d / 2, p.z - 0.01], [w / 2, d / 2, p.z - 0.01], [-w / 2, d / 2, p.z - 0.01]];
+    if (on > 0.001) R.glowPoly(lens, B.ink); else R.poly(lens, B.ink);
+    R.flush();
+  });
+}
+
 /** Arma (una vez) el estadio entero: un cuerpo por clase de grada. */
 function buildStadium(lm, quads, cfg) {
   const ppm = PX_PER_M, sides = lm.stands?.sides || quads.map(() => lm.stands?.side);
-  const seats = [], groups = {}, occluders = lm.footprint?.length >= 6 ? [lm.footprint] : [], tops = [];
+  const seats = [], bulbs = [], groups = {}, occluders = lm.footprint?.length >= 6 ? [lm.footprint] : [], tops = [];
   quads.forEach((q, i) => {
     const S = { roofFrom: cfg.roofFrom, ...(cfg.sides.all || {}), ...(cfg.sides[sides[i]] || {}), ...(cfg.quads?.[i] || {}) };
     // `flip`: la grada mira al otro lado —la baranda en su espalda y la espalda contra la cancha—, sobre la
@@ -272,6 +300,7 @@ function buildStadium(lm, quads, cfg) {
       const inner = (S.innerM || 0) * ppm, hi = S.roofHighM || 0, lo = S.roofLowM || hi;
       tops.push([[...add(Fq.A, Fq.n, -inner), hi], [...add(Fq.B, Fq.n, -inner), hi], [...Fq.C, lo], [...Fq.D, lo]]);
     }
+    if (S.bulbs) bulbs.push(roofBulbs(Fq, S, ppm));
     const I = { ...(cfg.inks || {}), ...(S.inks || {}) };
     (groups[S.kind] ||= []).push(...(S.kind === "building" ? building(q, S, I, ppm, lm.name) : terrace(q, S, I, ppm)));
   });
@@ -283,7 +312,7 @@ function buildStadium(lm, quads, cfg) {
     S.x = (S.x0 + S.x1) / 2; S.y = (S.y0 + S.y1) / 2;
     return S;
   });
-  return { bodies, occluders, tops, seats };
+  return { bodies, occluders, tops, seats, bulbs };
 }
 
 // LOS ESTADIOS ENCOLADOS EN ESTE CUADRO, con lo que tapa: `nightlights.js` no deja que el pozo de una lámpara
@@ -313,13 +342,13 @@ export function queueStadium3d(lm, quads, cfg) {
   // la paleta del estadio que el mundo emite (`$tierA`, `$tierB`, `$structure`)
   for (const S of one.bodies) queueBody(S, lm.stands?.palette || null, null, true);
   // la gente, encima de su grada y debajo de las torres de luz
-  queueOverLike({ x: lm.x, y: lm.y, paint: () => paintSeats(lm, one.seats) }, true);
+  queueOverLike({ x: lm.x, y: lm.y, paint: () => { for (const b of one.bulbs) lightRoof(lm.id, b); paintSeats(lm, one.seats); } }, true);
   queuedOccluders.set(lm.id, { t: lastT, polys: one.occluders, tops: one.tops, towers: !!lm.towers, hasPitch: lm.footprint?.length >= 6 });
   return true;
 }
 
 /** Las torres de luz donde las pone el registro: sobre la baranda de un lado, a una fracción de su largo,
- *  metidas `inM` hacia la cancha. `[[x, y], …]` en píxeles de mundo. */
+ *  metidas `inM` hacia la cancha. `[[x, y, rumbo, lo suyo], …]` en píxeles de mundo. */
 export function stadiumTowerSpots(lm, quads, cfg) {
   const ppm = PX_PER_M, sides = lm.stands?.sides || quads.map(() => lm.stands?.side), out = [];
   for (const T of cfg?.towers || []) {
@@ -328,11 +357,10 @@ export function stadiumTowerSpots(lm, quads, cfg) {
     const F = standFrame(quads[i]);
     // `aim`: sin él la torre mira al centro de la cancha. `"cross"` es la diagonal contraria —el rumbo al centro
     // reflejado a lo largo del lado—: desde una punta alumbra la gradería de esa esquina y no la cancha.
-    // `poolM`/`reachM` mandan sobre los del tipo de luz (`lights.json → stadium.scatter`); `baseM` es la altura de
-    // la gradería donde está parada: el poste sale de entre los escalones, no de encima.
+    // `yawDeg`, `tiltDeg`, `spreadDeg`, `heightM`, `strength`: hacia dónde mira su cabeza y lo que alumbra
+    // (`lightTower.js`), uno para todas o una lista con el de cada una; `baseM` es la altura de la gradería donde está parada: el poste sale de entre los escalones, no de encima.
     const ex = (F.B[0] - F.A[0]) / F.L, ey = (F.B[1] - F.A[1]) / F.L;
-    const extra = { poolM: T.poolM, reachM: T.reachM, baseM: T.baseM };
-    for (const f of T.at) {
+    for (const [n, f] of T.at.entries()) {
       const p = add(lerp(F.A, F.B, f), F.n, -(T.inM || 0) * ppm);
       let ang;
       // `"in"`: recta, sin ángulo — perpendicular a su gradería, hacia la cancha
@@ -341,7 +369,9 @@ export function stadiumTowerSpots(lm, quads, cfg) {
         const vx = lm.x - p[0], vy = lm.y - p[1], d = vx * ex + vy * ey;
         ang = Math.atan2(vy - 2 * d * ey, vx - 2 * d * ex);
       }
-      out.push([p[0], p[1], ang, extra]);
+      const own = { baseM: T.baseM };
+      for (const k of ["yawDeg", "tiltDeg", "spreadDeg", "heightM", "strength"]) { const v = Array.isArray(T[k]) ? T[k][n] : T[k]; if (v !== undefined) own[k] = v; }
+      out.push([p[0], p[1], ang, own]);
     }
   }
   return out;

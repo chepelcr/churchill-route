@@ -59,7 +59,7 @@ function aimFrom(light, r, groundAt, ppm) {
   const span = Math.hypot(r.X - sx, r.G - sy, r.Z - sz), poolM = r.Lt.rPx / ppm;
   light.distance = span + poolM * V3.reachK;
   light.angle = Math.min(V3.coneDeg * Math.PI / 180, Math.atan2(poolM, span));
-  light.intensity = V3.towerCandela * r.Lt.intensity * r.direct;
+  light.intensity = (f.candela ?? V3.towerCandela) * r.Lt.intensity * r.direct;
 }
 
 export function createLampLights(scene, renderer) {
@@ -147,11 +147,15 @@ export function createLampLights(scene, renderer) {
           // El par de haces gira en el mapa de luz sin ocupar focos de la calle.
           r.beacon = lamp.beacon;
           r.gain = 1;
+        } else if (lamp.fill || lamp.soft) {
+          // bajo un techo (`fill`), o una luz que tiñe sin foco propio (`soft`): baña a su altura para abajo
+          r.gain = lamp.soft ? V3.soft.gain : V3.fillGain;
+          if (lamp.soft) r.wash = V3.soft.falloffK;
         } else if (lamp.point) {
           r.gain = 0.52;
           points.push(r);
         } else if (lamp.from) {
-          r.gain = V3.towerCandela / (Math.PI * lamp.from.heightM ** 2);
+          r.gain = (lamp.from.candela ?? V3.towerCandela) / (Math.PI * lamp.from.heightM ** 2);
           ranked.push(r);
         } else {
           // Aproximar en el mapa la caída del mismo foco sobre el pavimento.

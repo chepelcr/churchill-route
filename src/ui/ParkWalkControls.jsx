@@ -8,7 +8,7 @@ import { economy } from "../game/economy.js";
 import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
-import { openPhoto, closePhoto, resetPhoto, framePhoto, STICK_MAX } from "../game/parkWalk.js";
+import { openPhoto, closePhoto, resetPhoto, framePhoto, placeCopy, STICK_MAX } from "../game/parkWalk.js";
 import SIM from "../content/simulation.json";
 
 // el recorrido de la perilla hasta el borde, en fracciones del ancho del aro (`simulation.json → onFoot`)
@@ -137,7 +137,7 @@ export default function ParkWalkControls() {
     {!photo && !walk?.library && <div className="park-walk-prompt" data-walking={walking || undefined}>
       {activeAction && <button className="btn primary park-action" type="button" disabled={s.parkWalkLoading}
         onClick={() => void Game.toggleParkWalk()}>
-        {t(walking ? "park.board" : "park.walk")}<kbd>E</kbd>
+        {t(walking ? "park.board" : placeCopy("park.walk"))}<kbd>E</kbd>
       </button>}
       {station?.kind === "lantern-workshop" && <button className="btn primary park-action" type="button"
         onClick={() => { Game.setParkWalkStick(0, 0); walk.library = true; }}>{t("holiday.workshop")}</button>}

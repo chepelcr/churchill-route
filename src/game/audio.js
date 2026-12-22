@@ -39,6 +39,32 @@ let fountainV = null;   // { jet, spray, body, level } — a PARK fountain
 let poolV = null;       // { lap, edge, level }        — the Balneario
 let wavesV = null;      // { swell, foam, lfo*, level } — surf out on the muelles
 let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
+// EL DJ EN VIVO (`audio.json → voices.dj.source: "stream"`): un `<audio>` que entra por el MISMO filtro y la misma ganancia
+// que el set procedural, así que acercarse se oye igual. Lejos se suelta, para no gastar datos y volver a entrar en vivo.
+const DJ = AUDIO.voices.dj;
+let djUrl = DJ.source === "stream" ? DJ.streamUrl : "", live = null, liveRetryAt = 0;
+function djLiveStop() {
+  if (!live) return;
+  const { el, node } = live;
+  live = null;
+  node.disconnect(); el.pause(); el.removeAttribute("src"); el.load();
+}
+/** ¿Está sonando la transmisión? La conecta al acercarse (`near`) y la suelta al alejarse. */
+function djLive(near) {
+  if (!djUrl || !near) { if (live) djLiveStop(); return false; }
+  if (!live && Date.now() >= liveRetryAt) {
+    const el = new Audio();
+    el.crossOrigin = "anonymous"; el.preload = "none"; el.src = djUrl;
+    const node = ctx.createMediaElementSource(el), me = live = { el, node, on: false };
+    node.connect(djV.filter);
+    const fail = () => { if (live !== me) return; djLiveStop(); liveRetryAt = Date.now() + DJ.retryS * 1000; };
+    el.addEventListener("playing", () => { me.on = true; });
+    el.addEventListener("waiting", () => { me.on = false; });
+    el.addEventListener("error", fail); el.addEventListener("ended", fail);
+    el.play().catch(fail);
+  }
+  return !!live?.on;
+}
 let djV = null;         // { gain, filter, nextAt, bar } — DJ Urtech on the Paseo
 // LA VILLA NAVIDEÑA (`audio.json → villa`): sus canciones en ciclo. Una sola reproducción para todos los parlantes,
 // que se pausa al salir del parque y sigue donde iba al volver
@@ -244,7 +270,7 @@ function unlock() {
   // you get close. That is what makes driving toward it feel like arriving.
   const djG = ctx.createGain(); djG.gain.value = 0;
   const djF = ctx.createBiquadFilter();
-  djF.type = "lowpass"; djF.frequency.value = 260; djF.Q.value = 0.9;
+  djF.type = "lowpass"; djF.frequency.value = DJ.filter.farHz; djF.Q.value = 0.9;
   djF.connect(djG); djG.connect(busOf("dj"));
   djV = { gain: djG, filter: djF, nextAt: 0, bar: 0, level: 0 };
 
@@ -726,10 +752,12 @@ export const sfx = {
     const a = Math.max(0, Math.min(1, amount));
     djV.level = a;
     const now = ctx.currentTime;
-    djV.gain.gain.setTargetAtTime(a * 0.5, now, 0.25);
-    djV.filter.frequency.setTargetAtTime(260 + a * a * 3800, now, 0.3);
+    djV.gain.gain.setTargetAtTime(a * DJ.level, now, 0.25);
+    djV.filter.frequency.setTargetAtTime(DJ.filter.farHz + a * a * (DJ.filter.nearHz - DJ.filter.farHz), now, 0.3);
+    // la transmisión en vivo, si hay una y está sonando; mientras conecta o si se cae, el set de siempre
+    if (djLive(a > 0.01)) { djV.nextAt = Math.max(djV.nextAt, now); return; }
     if (a <= 0.01) { djV.nextAt = Math.max(djV.nextAt, now); return; }
-    const BPM = 128, beat = 60 / BPM, bar = beat * 4;
+    const beat = 60 / DJ.bpm, bar = beat * 4;
     if (now < djV.nextAt - bar * 0.5) return;      // this bar is already queued
     const t0 = Math.max(now + 0.05, djV.nextAt);
     const bass = [55, 55, 82.4, 55, 65.4, 55, 73.4, 82.4];   // A1 … a two-bar walk
@@ -753,6 +781,9 @@ export const sfx = {
     djV.bar = (djV.bar + 1) % 2;
     djV.nextAt = t0 + bar;
   },
+
+  /** Pone (o quita, con null) la transmisión en vivo del DJ sin tocar el registro. */
+  setDjStream(url) { djLiveStop(); djUrl = url || ""; liveRetryAt = 0; },
 
   // LA RADIO: call every frame while it should be heard. `duck` is DJ Urtech's
   // level — the station steps aside as his set comes in, so arriving at the
@@ -839,6 +870,7 @@ export const sfx = {
       fountainV.body.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     }
     if (djV) {
+      djLive(false);
       djV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       djV.nextAt = ctx.currentTime;
     }

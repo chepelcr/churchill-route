@@ -30,6 +30,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { publicLampOff } from "../../content/seasons.js";
 import { LIGHT, ambientLight, beamLights, bulbFalloff, lampLight, lightCss } from "../lightModel.js";
 import { LAMP_POOL_R, PX_PER_M } from "../../domain/units.js";
+import { pitchBearing, towerPlace, towerPool, towerSpec } from "../lightTower.js";
 import { ctx, dpr, lastT } from "./gfx.js";
 import { paintBeacon, paintBeamLight, paintLightPool } from "./systemShapes.js";
 
@@ -116,10 +117,15 @@ function traceOccluders(g, polys, toScreen, k) {
   }
 }
 
+const TOWER_PAD = Math.max(LAMP_POOL_R, ...Object.values(LIGHTS.types).map((t) => (t.tower ? (t.tower.head.maxReachM + t.tower.head.maxPoolM) * PX_PER_M : 0)));
+
 /** Every lamp whose pool can reach the view, from the streamed tiles. The pad
  *  is the pool's own reach: a lamp just off-screen still lights what is on it. */
 export function lampsInView(view) {
-  const out = W.lampsIn ? W.lampsIn(view, LAMP_POOL_R).filter((lamp) => !publicLampOff(lamp)).map((lamp) => {
+  const out = W.lampsIn ? W.lampsIn(view, TOWER_PAD).filter((lamp) => !publicLampOff(lamp) && (towerSpec(lamp.type)
+    || (lamp.x > view.x0 - LAMP_POOL_R && lamp.x < view.x1 + LAMP_POOL_R && lamp.y > view.y0 - LAMP_POOL_R && lamp.y < view.y1 + LAMP_POOL_R))).map((lamp) => {
+    // una torre no alumbra su pie: su pozo cae donde mira (`lightTower.js`)
+    if (towerSpec(lamp.type)) return towerPool(lamp.type, lamp.x, lamp.y, pitchBearing(lamp.x, lamp.y, lamp.ang ?? 0), towerPlace(lamp.type, lamp.id), PX_PER_M);
     if (!lamp.armSide) return lamp;
     // Los brazos con orientación fija llevan el pozo al sendero que queda bajo la lente.
     const arm = (LIGHTS.types[lamp.type]?.stand25?.armM || 0) * PX_PER_M * lamp.armSide;
@@ -174,7 +180,7 @@ export function drawNightLights(vw, vh, view, tint, toScreen, strength = 1) {
   lctx.globalCompositeOperation = "lighter";
   const add = (field) => {
     for (const lamp of lamps) {
-      if (!!lamp.field !== field) continue;
+      if (lamp.fill || !!lamp.field !== field) continue;   // `fill`: bajo un techo, que desde arriba la tapa
       if (lamp.beam) { beamLight(lamp, toScreen, s); continue; }
       const L = lampLight(lamp, strength);
       if (!(L.intensity > 0)) continue;

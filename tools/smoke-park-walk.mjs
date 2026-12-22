@@ -29,7 +29,7 @@ async function enterPark(mobile) {
   assert.equal(await page.locator(".modes .mode").count(), 2, "Recorrer ofrece la ciudad y el estero; el parque no es una tarjeta");
   await page.locator(".modes .mode").first().click();
   await page.locator(".hero-play").click();
-  await page.getByRole("button", { name: /Vamos/ }).click();
+  await page.getByRole("button", { name: /^Jugar$/ }).click();
   await page.waitForFunction(() => Game.state.running && Game.state.mode === "explore");
   const opened = await page.evaluate(() => ({
     unlocked: [...Game.state.progress.unlocked],

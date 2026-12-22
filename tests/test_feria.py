@@ -136,7 +136,8 @@ class CatalogTests(unittest.TestCase):
     def test_the_3d_forms_author_no_colour(self):
         """Toda tinta de una forma llega de `view3d.inks`: ni el aparejo ni las
         formas escriben un color."""
-        for path in (FERIA_RIGS, RIG3D):
+        here = os.path.dirname(FERIA_RIGS)
+        for path in (FERIA_RIGS, RIG3D, os.path.join(here, "djStage.js"), os.path.join(here, "feriaRides.js"), os.path.join(here, "bumperCar.js")):
             src = read(path)
             self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d", src), [],
                              f"{os.path.basename(path)} trae colores escritos")

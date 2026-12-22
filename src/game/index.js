@@ -8,7 +8,7 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
   crossTheEstero, declinePassage } from "./modes.js";
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
-import { villaEntrance, beginParkWalk, orbitParkWalk, parkWalkAvailable, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
+import { villaEntrance, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { t } from "../i18n/index.js";
 import { attachTouch, attachThrottle } from "./input.js";
 import { update } from "./physics.js";
@@ -92,7 +92,7 @@ async function toggleParkWalk() {
   if (state.paused || state.parkWalkLoading) return false;
   if (!parkWalkAvailable()) {
     // cerca del parque pero andando, o con un pedido encima: se dice por qué no
-    if (state.parkZone) state.storyTip = t(state.carrying ? "park.offerBusy" : "park.stop");
+    if (state.parkZone) state.storyTip = t(state.carrying ? placeCopy("park.offerBusy") : "park.stop");
     return false;
   }
   const car = state.p;
@@ -162,6 +162,7 @@ export const Game = {
   toggleParkWalk, orbitParkWalk, zoomParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
   // con la oferta a la vista, Three.js se va cargando (salvo con 2D en todo el mapa): el toque no espera la descarga
   // …y tu personaje se va tallando (`avatar/models.js`), para que al bajarte ya esté
+  setDjStream: (url) => sfx.setDjStream(url),
   prefetchParkWalk: () => { prefetchParkPerspective(); prefetchModel(state.player?.avatar); },
   // EL JUGADOR (`profile.js`): la UI lo pone al arrancar y al editar, el sim lo lee de `state.player`
   setPlayer: (player) => {

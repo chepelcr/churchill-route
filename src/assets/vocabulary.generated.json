@@ -194,7 +194,8 @@
     ],
     "STAGE_KIND": [
       "delivery",
-      "crossing"
+      "crossing",
+      "penalties"
     ],
     "VEHICLE_MEDIUM": [
       "land",

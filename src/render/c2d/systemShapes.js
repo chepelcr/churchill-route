@@ -13,6 +13,7 @@
 // que después dibuja el juego.
 
 import { hash01 } from "./primitives.js";
+import { paintAt } from "./shapes.js";
 
 const TAU = Math.PI * 2;
 const WHITE = [255, 255, 255];
@@ -548,19 +549,11 @@ export function paintCompassDial(g, compass, x, y, angle, mode = "idle") {
   g.strokeStyle = compass.ring;
   g.lineWidth = 1;
   g.stroke();
+  // EL ANCLA apunta con la cruz, el extremo de los brazos: visto así es una punta de flecha
   g.translate(x, y);
   g.rotate(angle);
-  g.fillStyle = compass.needle[mode] || compass.needle.idle;
-  g.beginPath();
-  const points = compass.needle.points;
-  points.forEach(([px, py], index) => {
-    if (index) g.lineTo(px, py); else g.moveTo(px, py);
-  });
-  g.closePath();
-  g.fill();
-  g.strokeStyle = compass.outline;
-  g.lineWidth = compass.needle.outlineWidth;
-  g.stroke();
+  const inks = { ...compass.anchor.inks, mode: compass.needle[mode] || compass.needle.idle };
+  paintAt(compass.anchor.parts, 0, 0, { g, S: (v) => v, color: (c) => inks[c.slice(1)] });
   g.restore();
 }
 

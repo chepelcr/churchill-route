@@ -39,10 +39,19 @@
       "note": "on the malecón and the bulevar — the town's crowd, on a Sunday"
     },
     "feriaAudience": {
-      "_note": "EL PÚBLICO DEL DJ: dos hileras en arco frente a la tarima, a `firstRowK` radios del centro y `rowGapK` entre hileras, abiertas `spreadRad` a cada lado. La tarima se levanta en 3D y avanza hacia el público, así que la primera hilera tiene que quedar FUERA de ella o la tapa.",
-      "firstRowK": 1.6,
-      "rowGapK": 0.3,
-      "spreadRad": 0.72
+      "_note": "EL PÚBLICO DEL DJ (`game/rave.js`): un rave frente a la tarima. `depthK` de dónde a dónde, en radios desde el centro (la tarima se levanta en 3D hacia el público: más cerca los tapa); `widthK` lo ancho; `frontBias` mayor que 1 aprieta a la gente adelante; `gapM` lo menos entre dos; `groupChance` cuántos bailan en grupito, viéndose. `crowdK` multiplica el `audience` del mundo. Cada quien se mece `swayM`, se gira hasta `turnRad`, va hasta `offBeat` radianes fuera del compás y cambia de baile (`dances`, los de `gait.js → DANCES`) cada `changeBars` compases.",
+      "wardrobe": "feria",
+      "crowdK": 1.6,
+      "depthK": [1.15, 1.95],
+      "widthK": 1.15,
+      "frontBias": 1.5,
+      "gapM": 1.9,
+      "groupChance": 0.35,
+      "swayM": 0.45,
+      "turnRad": 0.75,
+      "offBeat": 0.5,
+      "changeBars": 6,
+      "dances": ["party", "groove", "rage", "clap", "party"]
     },
     "puntaPools": {
       "_note": "LOS BAÑISTAS DE LAS PISCINAS DEL BALNEARIO DEL FARO: uno por cada `areaPerSwimmerM2` de lámina de agua, al menos `min` y nunca más de `max` por piscina. Las ZONAS (`zone: true`: la parte bajita y la honda) son pedazos de la piscina grande, no piscinas aparte. Nadan DENTRO del contorno de su piscina con el cuerpo entero, como los del Balneario Municipal dentro de su agua.",

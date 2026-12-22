@@ -325,7 +325,8 @@ export function deliverOrder() {
     analytics.track("stage_clear", { stage_id: state.stage.id, score: state.score });
     if (state.stage.unlock) unlockDistrict(state.stage.unlock);
     // also unlock the next stage's district as a stretch
-    const nextS = W.STAGES[state.stageIdx + 1];
+    // (el siguiente QUE ABRA uno: el nivel de penales va entre dos repartos y no abre ninguno)
+    const nextS = W.STAGES.slice(state.stageIdx + 1).find((s) => s.unlock);
     if (nextS && nextS.unlock) unlockDistrict(nextS.unlock);
   } else {
     pickCustomer();

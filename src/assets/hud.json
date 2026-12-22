@@ -16,38 +16,241 @@
     "historic": "#b0895f"
   },
   "compass": {
-    "_note": "The arrow at the top of the screen. It points at the customer when you are carrying, the nearest kiosk when you are not — and on the estero at the MOUTH of the next gate, never at a buoy, because steering at a mark steers you into it.",
+    "_note": "The anchor at the top of the screen (it was an arrow until 2026-12-22). It points at the customer when you are carrying, the nearest kiosk when you are not — and on the estero at the MOUTH of the next gate, never at a buoy, because steering at a mark steers you into it.",
     "_history": "The crossing refused a compass on principle for a while: the estuary was meant to be read diegetically, off the marks and the water. That held while the boat was on a rail. Freed, the same 7 km read as a corridor, because the only thing keeping you on the channel was a drag that punished you for leaving it. The drag is gone and this took its place.",
-    "radius": 24,
-    "centreY": 92,
+    "radius": 29,
+    "gap": 10,
+    "fadeS": 0.25,
+    "_place": "va a la izquierda del botón de ubicaciones, a su misma altura y a `gap` px; si las tarjetas de la izquierda no dejan campo, justo debajo de él. `centreY` es sólo el respaldo, sin botones que medir. `fadeS`: lo que tardan el ancla y el mapa en irse al bajarse del vehículo.",
+    "centreY": 98,
     "minDistance": 40,
     "minDistanceNote": "px — closer than this and the arrow stops, because at arm's length it would spin",
     "panel": "rgba(20,16,40,0.78)",
     "ring": "rgba(255,255,255,0.18)",
     "outline": "rgba(0,0,0,0.4)",
+    "anchor": {
+      "_note": "EL ANCLA DEL CLUB ROTARIO, en El Cocal: la azul de la rotonda, con la argolla, el cepo doblado que termina en bola y las uñas. Reemplaza la flecha. Apunta hacia +x con la cruz. En píxeles del disco, de las fotos de churchill-trailer (publicaciones/el-cocal). El color del estado va en el borde ($mode), porque el azul es el ancla.",
+      "inks": {
+        "iron": "#2f6fd0",
+        "lite": "#8fbcf5"
+      },
+      "parts": [
+        {
+          "shape": "stroke",
+          "stroke": "$mode",
+          "width": 7,
+          "cap": "round",
+          "join": "round",
+          "pts": [
+            [-15, 0],
+            [19, 0]
+          ]
+        },
+        {
+          "shape": "stroke",
+          "stroke": "$mode",
+          "width": 7.4,
+          "cap": "round",
+          "join": "round",
+          "pts": [
+            [5, -15],
+            {
+              "c": [
+                [14, -13],
+                [19.5, -7]
+              ],
+              "to": [19.5, 0]
+            },
+            {
+              "c": [
+                [19.5, 7],
+                [14, 13]
+              ],
+              "to": [5, 15]
+            }
+          ]
+        },
+        {
+          "shape": "stroke",
+          "stroke": "$mode",
+          "width": 6.6,
+          "cap": "round",
+          "join": "round",
+          "runs": [
+            [
+              [1.5, -13.5],
+              [10, -17.5]
+            ],
+            [
+              [1.5, 13.5],
+              [10, 17.5]
+            ]
+          ]
+        },
+        {
+          "shape": "stroke",
+          "stroke": "$mode",
+          "width": 5.8,
+          "cap": "round",
+          "join": "round",
+          "pts": [
+            [-10.5, -11],
+            [-10.5, 9],
+            {
+              "q": [-10.5, 13],
+              "to": [-6, 13]
+            }
+          ]
+        },
+        {
+          "shape": "ring",
+          "stroke": "$mode",
+          "width": 5.2,
+          "cx": -18.5,
+          "cy": 0,
+          "r": 3.4
+        },
+        {
+          "shape": "ellipse",
+          "fill": "$mode",
+          "cx": -10.5,
+          "cy": -12,
+          "rx": 4.3,
+          "ry": 4.3
+        },
+        {
+          "shape": "ellipse",
+          "fill": "$mode",
+          "cx": -5.5,
+          "cy": 13,
+          "rx": 4.3,
+          "ry": 4.3
+        },
+        {
+          "shape": "stroke",
+          "stroke": "$iron",
+          "width": 4,
+          "cap": "round",
+          "join": "round",
+          "pts": [
+            [-15, 0],
+            [19, 0]
+          ]
+        },
+        {
+          "shape": "stroke",
+          "stroke": "$iron",
+          "width": 4.4,
+          "cap": "round",
+          "join": "round",
+          "pts": [
+            [5, -15],
+            {
+              "c": [
+                [14, -13],
+                [19.5, -7]
+              ],
+              "to": [19.5, 0]
+            },
+            {
+              "c": [
+                [19.5, 7],
+                [14, 13]
+              ],
+              "to": [5, 15]
+            }
+          ]
+        },
+        {
+          "shape": "stroke",
+          "stroke": "$iron",
+          "width": 3.6,
+          "cap": "round",
+          "join": "round",
+          "runs": [
+            [
+              [1.5, -13.5],
+              [10, -17.5]
+            ],
+            [
+              [1.5, 13.5],
+              [10, 17.5]
+            ]
+          ]
+        },
+        {
+          "shape": "stroke",
+          "stroke": "$iron",
+          "width": 2.8,
+          "cap": "round",
+          "join": "round",
+          "pts": [
+            [-10.5, -11],
+            [-10.5, 9],
+            {
+              "q": [-10.5, 13],
+              "to": [-6, 13]
+            }
+          ]
+        },
+        {
+          "shape": "ring",
+          "stroke": "$iron",
+          "width": 2.2,
+          "cx": -18.5,
+          "cy": 0,
+          "r": 3.4
+        },
+        {
+          "shape": "ellipse",
+          "fill": "$iron",
+          "cx": -10.5,
+          "cy": -12,
+          "rx": 2.8,
+          "ry": 2.8
+        },
+        {
+          "shape": "ellipse",
+          "fill": "$iron",
+          "cx": -5.5,
+          "cy": 13,
+          "rx": 2.8,
+          "ry": 2.8
+        },
+        {
+          "shape": "stroke",
+          "stroke": "$lite",
+          "width": 1.1,
+          "cap": "round",
+          "join": "round",
+          "pts": [
+            [-13, -1],
+            [14, -1]
+          ]
+        },
+        {
+          "shape": "stroke",
+          "stroke": "$lite",
+          "width": 1.1,
+          "cap": "round",
+          "join": "round",
+          "pts": [
+            [8, -14],
+            {
+              "c": [
+                [14, -12],
+                [18, -6]
+              ],
+              "to": [18.6, 0]
+            }
+          ]
+        }
+      ]
+    },
     "needle": {
       "crossing": "#9fd7ef",
       "carrying": "#ff3d80",
       "idle": "#ffe06b",
-      "points": [
-        [
-          17,
-          0
-        ],
-        [
-          -9,
-          -11
-        ],
-        [
-          -4,
-          0
-        ],
-        [
-          -9,
-          11
-        ]
-      ],
-      "outlineWidth": 1.5,
       "_note": "three states, three colours — a glance has to answer 'am I fetching or delivering' without reading the label"
     }
   },

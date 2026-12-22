@@ -8,6 +8,7 @@
 // los pinte `c2d/entities.js → drawMatch`), el pito y la barra según la distancia, las monedas del gol en la mitad de
 // cancha de quien lo metió, y `state.match`, el partido que muestra el marcador.
 import FOOTBALL from "../content/football.json" with { type: "json" };
+import PROPS from "../assets/world-props.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { FIELD_SPORT_ROLE, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { goalMouth, pitchOf } from "../domain/pitch.js";
@@ -17,9 +18,10 @@ import { t } from "../i18n/index.js";
 import { attackDir, fastForward, minuteOf, newMatch, step } from "./football.js";
 import { pushFloat, state } from "./state.js";
 import { sfx } from "./audio.js";
+import { penaltyVenue } from "./penaltyStage.js";
 
 const C = FOOTBALL.match, COINS = FOOTBALL.goalCoins;
-const ppm = W.PX_PER_M;
+const ppm = W.PX_PER_M, STADIUMS = PROPS.stadiums3d || {};
 export const teamById = Object.fromEntries(FOOTBALL.teams.map((team) => [team.id, team]));
 const rivals = FOOTBALL.teams.filter((team) => team.id !== FOOTBALL.home);
 
@@ -41,6 +43,37 @@ function groundsOf() {
     grounds.push(ground);
   }
   return grounds;
+}
+/** Por dónde anda la gente de una cancha: el césped si tiene anillo —su huella llega debajo de la tribuna—, o la huella. */
+export const roamOf = (S) => { groundsOf(); const F = S._ground?.F; return F?.ring ? F.poly : S.footprint; };
+// LA TRIBUNA TECHADA ES PARED TAMBIÉN DONDE SE METE EN LA CUADRA (`stadiums3d → innerM`): el mundo sólo estampó su franja
+let tribunes = null;
+function tribunesOf() {
+  if (tribunes) return tribunes;
+  tribunes = [];
+  for (const lm of W.LANDMARKS || []) {
+    const cfg = STADIUMS[lm.id];
+    if (!cfg?.sides || !lm.stands) continue;
+    lm.stands.quads.forEach((q, i) => {
+      const inner = cfg.sides[lm.stands.sides?.[i]]?.innerM;
+      if (!inner) return;
+      const ex = q[2] - q[0], ey = q[3] - q[1], L = Math.hypot(ex, ey) || 1;
+      let n = [-ey / L, ex / L];
+      if (n[0] * (lm.x - q[0]) + n[1] * (lm.y - q[1]) < 0) n = [-n[0], -n[1]];
+      tribunes.push({ x: q[0], y: q[1], u: [ex / L, ey / L], n, L, d: inner * ppm });
+    });
+  }
+  return tribunes;
+}
+/** ¿(x, y) px cae bajo la parte de una tribuna techada que se mete en la cuadra? */
+export function inTribune(x, y) {
+  for (const T of tribunesOf()) {
+    const dx = x - T.x, dy = y - T.y, v = dx * T.n[0] + dy * T.n[1];
+    if (v < 0 || v > T.d) continue;
+    const u = dx * T.u[0] + dy * T.u[1];
+    if (u >= 0 && u <= T.L) return true;
+  }
+  return false;
 }
 export const groundById = (id) => groundsOf().find((g) => g.id === id) || null;
 const toWorld = (g, u, v) => [g.F.cx + (u * g.ca - v * g.sa) * ppm, g.F.cy + (u * g.sa + v * g.ca) * ppm];
@@ -166,12 +199,16 @@ export function advanceMatches(dt, eye, live) {
   state.match = shown;
 }
 /** PARADO junto a una cancha con penales (`football.json → penalties.fields`), se ofrece bajarse a tirarlos. No en
- *  Historia —una etapa tiene lo suyo— ni en lancha. */
+ *  lancha ni en una etapa de Historia, que tiene lo suyo — salvo el nivel que es de esto, y ahí sólo en su cancha. */
 export function maintainPenaltyOffer(p) {
-  const P = FOOTBALL.penalties;
-  state.penaltyOffer = state.running && state.mode !== GAME_MODE.STORY && !state.tutorial && !state.afloat
-    && Math.hypot(p.vx || 0, p.vy || 0) <= P.stopSpeed
-    && P.fields.some((id) => { const g = groundById(id); return !!g && groundDistM(g, p.x, p.y) <= P.offerM; });
+  const P = FOOTBALL.penalties, venue = penaltyVenue();
+  const fields = venue ? [venue.id] : state.mode === GAME_MODE.STORY ? [] : P.fields;
+  const within = (m) => fields.some((id) => { const g = groundById(id); return !!g && groundDistM(g, p.x, p.y) <= m; });
+  state.penaltyOffer = state.running && !state.tutorial && !state.afloat
+    && Math.hypot(p.vx || 0, p.vy || 0) <= P.stopSpeed && within(P.offerM);
+  if (venue && !state.penaltyHinted && within(P.hintM)) { state.penaltyHinted = true; state.storyTip = t("penalties.park"); }
+  // con el botón a la vista el aviso ya sobra
+  if (venue && state.penaltyOffer && state.storyTip === t("penalties.park")) state.storyTip = null;
 }
 /** Los que se están jugando a la vista, para el pintor. */
 export const activeGrounds = () => (grounds || []).filter((g) => g.active && g.match);
@@ -194,7 +231,7 @@ export function watchMatch(pe, dt) {
     if (pe.kind !== "mascot" && pe.seat % 2 === 0) pe._avatar = wearKit(randomAvatar(`cancha:barra:${pe.seat % 8}`, "aficion"), { shirt: FOOTBALL.teams[0].kit });
   }
   const side = pe.seat % 2 ? 1 : -1, k = ((pe.seat >> 1) * 0.382 + 0.11) % 1;
-  const u = (k * 2 - 1) * g.hw * 0.86, v = side * (g.hh + (g.F.ring ? 1.4 : -0.35));
+  const u = (k * 2 - 1) * g.hw * 0.86, v = side * (g.hh + (g.F.ring ? C.sideM : -0.35));
   const [x, y] = toWorld(g, u, v);
   if (!pe.watching) { pe.watching = true; pe.x = x; pe.y = y; }   // recién llegada: ya está en su lugar, no cruza la cancha
   const dx = x - pe.x, dy = y - pe.y, d = Math.hypot(dx, dy);

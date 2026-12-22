@@ -5,13 +5,15 @@
 // and are recycled when they hit a wall or drift out of range. This replaces the
 // old global arclength model (place-once across the whole corridor via ROADS +
 // roadPointAt), which cannot work when most of the map isn't loaded.
+import { lookFor } from "../avatar/index.js";
+import { raveSpots } from "./rave.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { state, traffic, pedestrians, gulls, boats, parked, vendors, animals, trains, schools, beachGames, gullFlocks } from "./state.js";
 import { VEHICLES, VEHICLE_SIZE_K } from "./vehicles.js";
 import { SURFACE } from "./surfaces.js";
 import { ROAD_ROLE } from "../domain/vocabulary.generated.js";
 import { npcCrowdSize, npcMayStand, npcSpeed, npcSurfaceClasses, npcType } from "./npcs.js";
-import { watchMatch } from "./matches.js";
+import { roamOf, watchMatch } from "./matches.js";
 import { inStrollPlace, maintainStrollers } from "./strollers.js";
 import { inParkVisit, parkFooting } from "./parkWalk.js";
 import { tunnelAt, tunnelHalfWidth } from "./municipalTunnel.js";
@@ -720,7 +722,7 @@ function fieldPoint(S) {
       for (let i = 0; i < 40; i++) {
         const x = S.x0 + Math.random() * (S.x1 - S.x0);
         const y = S.y0 + Math.random() * (S.y1 - S.y0);
-        if (!deepInside(x, y, S.footprint, m)) continue;
+        if (!deepInside(x, y, roamOf(S), m)) continue;
         if (gap && crowded(x, y, S, gap)) continue;
         return { x, y };
       }
@@ -760,7 +762,7 @@ export function advanceFieldPed(pe, dt) {
   pe.ph += dt * 6;
   const nx = pe.x + Math.cos(pe.ang) * pe.v * dt;
   const ny = pe.y + Math.sin(pe.ang) * pe.v * dt;
-  if (deepInside(nx, ny, S.footprint, pe.inset || 0)) { pe.x = nx; pe.y = ny; }
+  if (deepInside(nx, ny, roamOf(S), pe.inset || 0)) { pe.x = nx; pe.y = ny; }
   else pe.ang += Math.PI * (0.6 + Math.random() * 0.8);
   if (Math.random() < 0.02) pe.ang += (Math.random() - 0.5) * 0.9;
   // KEEP APART. Spacing them at spawn is not enough — they wander, and two
@@ -775,7 +777,7 @@ export function advanceFieldPed(pe, dt) {
     // hacia el otro se empujaran y volvieran cuadro a cuadro — en la cancha se veían temblar.
     const d = Math.sqrt(d2), push = (FAN_GAP - d) * Math.min(0.5, dt * 2.5);
     const px = pe.x + (dx / d) * push, py = pe.y + (dy / d) * push;
-    if (deepInside(px, py, S.footprint, pe.inset || 0)) { pe.x = px; pe.y = py; }
+    if (deepInside(px, py, roamOf(S), pe.inset || 0)) { pe.x = px; pe.y = py; }
     else pe.ang = Math.atan2(-dy, -dx);   // pinned against the edge: turn away
   }
 }
@@ -813,29 +815,19 @@ function maintainStadiumPeds() {
   }
 }
 
-// EL PÚBLICO DEL DJ. Son peatones reales, no figuras dentro del asset: dos
-// hileras en arco frente a la tarima, todos mirando al centro y sin vagar por
-// encima del escenario. El tamaño del arco sale del radio de la tarima.
+// EL PÚBLICO DEL DJ. Son peatones reales, no figuras dentro del asset, regados frente a la tarima (`rave.js`).
 function maintainFeriaAudience() {
+  const AU = SIM.crowds.feriaAudience;
   for (const A of W.ATTRACTIONS || []) {
-    const want = A.kind === "dj" ? (A.audience || 0) : 0;
+    const want = A.kind === "dj" ? Math.round((A.audience || 0) * AU.crowdK) : 0;
     if (!want || Math.hypot(A.x - _cam.x, A.y - _cam.y) > SPAWN_R + 400) continue;
-    let have = 0;
-    for (const pe of pedestrians) if (pe.fairAudience === A.id) have++;
-    const slots = Math.ceil(want / 2);
-    for (let i = have; i < want; i++) {
-      const row = i % 2, slot = Math.floor(i / 2);
-      const AU = SIM.crowds.feriaAudience;
-      const spread = slots > 1 ? -AU.spreadRad + 2 * AU.spreadRad * slot / (slots - 1) : 0;
-      const a = (A.ang || 0) + spread;
-      const d = A.r * (ACTORS_REG.attraction.scaleByKind?.[A.kind] ?? 1) * (AU.firstRowK + row * AU.rowGapK);
-      pedestrians.push({
-        x: A.x + Math.cos(a) * d, y: A.y + Math.sin(a) * d,
-        ang: a + Math.PI, v: 0, hue: (i * 47 + Math.round(A.x)) % 360,
-        ph: i * 0.73, kind: "fan", fairAudience: A.id,
-        stationary: true, persistent: true,
-      });
-    }
+    if (pedestrians.some((pe) => pe.fairAudience === A.id)) continue;
+    const spots = raveSpots({ x: A.x, y: A.y, ang: A.ang || 0 }, A.r * (ACTORS_REG.attraction.scaleByKind?.[A.kind] ?? 1), W.PX_PER_M, want, AU,
+      (x, y) => { const c = W.surfaceAt(x, y); return c !== SURFACE.WATER && c !== SURFACE.LAND; });
+    spots.forEach((q, i) => pedestrians.push({
+      ...q, v: 0, hue: (i * 47 + Math.round(A.x)) % 360, ph: 0, kind: "fan", fairAudience: A.id,
+      stationary: true, persistent: true, _avatar: lookFor(AU.wardrobe, `${A.id}:publico:${i}`), rave: { ...q, k: (i * 0.618) % 1 },
+    }));
   }
 }
 

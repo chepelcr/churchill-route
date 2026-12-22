@@ -19,6 +19,10 @@ export const state = {
   // el partido que se juega cerca (`matches.js`): lo que muestra el marcador. `penaltyOffer`: parado junto al Lito
   // Pérez, se ofrece bajarse a tirar penales (`penalties.js`)
   match: null, penaltyOffer: false,
+  // el nivel de penales (`penaltyStage.js`): si ya se dijo cómo entrar a la cancha, y cómo quedó la última tanda
+  // dónde va el ancla que guía, junto a los botones (`HUD.jsx` lo mide)
+  compassAt: null,
+  penaltyHinted: false, penaltyResult: null,
   // la tanda en curso dentro del estadio (`shootout.js`): la cámara baja y la gente del partido se acomoda
   shootout: null,
   parkZone: false, parkOffer: false, parkOfferHinted: false,

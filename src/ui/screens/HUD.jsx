@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Game } from "../../game/index.js";
 import { pushFloat } from "../../game/state.js";
 import { WORLD2D as WORLD } from "../../world2d/index.js";
@@ -11,6 +11,8 @@ import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import Scoreboard from "../Scoreboard.jsx";
 import { scoreboard } from "../../game/matches.js";
+import HUD_ART from "../../assets/hud.json";
+import { isPenaltyStage } from "../../game/penaltyStage.js";
 
 const SURF = ["agua", "cuadra", "playa", "calle", "paseo", "puente", "acera"];
 
@@ -29,7 +31,7 @@ export default function HUD({ onPause, onPenalties }) {
   const [dismissedTip, setDismissedTip] = useState("");
   const [dismissing, setDismissing] = useState(null);
   const s = Game.state;
-  const parkLeisure = !!s.parkWalk;
+  const parkLeisure = !!s.parkWalk, penaltyStage = isPenaltyStage(s.stage);
   const visibleTip = s.storyTip && s.storyTip !== dismissedTip ? s.storyTip : "";
   const dismissToast = (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -108,7 +110,8 @@ export default function HUD({ onPause, onPenalties }) {
     stageProgress: () => (
       <div className="hud-card">
         <div className="lbl">{t("hud.level", { n: String(s.stage.num).padStart(2, "0") })}</div>
-        <div className="val">{s.stageDeliveries}/{s.stageTarget}</div>
+        {penaltyStage ? <div className="val" style={{ fontSize: 14 }}>{t("hud.penalties")}</div>
+          : <div className="val">{s.stageDeliveries}/{s.stageTarget}</div>}
       </div>
     ),
     deliveries: () => !parkLeisure && (
@@ -138,9 +141,9 @@ export default function HUD({ onPause, onPenalties }) {
     // a pie tampoco: el nombre del barrio es de manejar, y caminando tapaba el parque
     match: () => <Scoreboard board={scoreboard()} />,
     penaltyOffer: () => (
-      <button type="button" className="btn primary penalty-offer" onClick={onPenalties}>{t("penalties.offer")}<kbd>E</kbd></button>
+      <button type="button" className="btn primary penalty-offer" onClick={onPenalties}>{t(penaltyStage ? "penalties.offerStage" : "penalties.offer")}<kbd>E</kbd></button>
     ),
-    districtTab: () => !parkLeisure && (
+    districtTab: () => (
       <div className="district-tab">
         <span className="sw" style={{ background: district.tone }}></span>
         <span className="nm">{district.name}</span>
@@ -178,7 +181,7 @@ export default function HUD({ onPause, onPenalties }) {
   // NEGACIONES Y COMPUESTOS SON LLAVES, nunca expresiones: `Slots` no sabe
   // interpretar una, a propósito.
   const ctx = {
-    isTimed: isTimed(s), untimed: !isTimed(s),
+    isTimed: isTimed(s), openRun: !isTimed(s) && !s.stage, hasCombo: !penaltyStage,
     inStage: !!s.stage, freeRun: !s.stage,
     canPause: !!onPause,
     debugOn: !!debug,
@@ -186,13 +189,30 @@ export default function HUD({ onPause, onPenalties }) {
     hasToast: !parkLeisure && !!toast && (toastOpacity > 0 || dismissing?.kind === "toast"),
     hasTip: !!visibleTip,
     carrying: !!s.carrying,
-    hasMatch: !!s.match?.match,
+    hasMatch: !!s.match?.match, showDistrict: !parkLeisure && !s.match?.match,
     penaltyOffer: !!s.penaltyOffer && !!onPenalties,
   };
   const slot = (region) => <Slots screen={UI_SCREEN.PLAYING} region={region} ctx={ctx} slots={SLOTS} />;
 
+  // el ancla la pinta el lienzo, pero su lugar lo dan los botones: pegada al de ubicaciones, o debajo si no cabe
+  const layer = useRef(null);
+  useLayoutEffect(() => {
+    const cards = layer.current.querySelector(".hud-top"), tools = layer.current.querySelector(".hud-right");
+    if (!tools) return;
+    const { radius, gap } = HUD_ART.compass;
+    const place = () => {
+      const x = tools.offsetLeft - gap - radius, y = tools.offsetTop + tools.offsetHeight / 2;
+      const fits = x - radius - gap >= cards.offsetLeft + cards.offsetWidth;
+      Game.state.compassAt = fits ? { x, y } : { x: tools.offsetLeft + radius, y: tools.offsetTop + tools.offsetHeight + gap + radius };
+    };
+    const watch = new ResizeObserver(place);
+    [layer.current, cards, tools].forEach((el) => watch.observe(el));
+    place();
+    return () => watch.disconnect();
+  }, []);
+
   return (
-    <div className="ui-layer">
+    <div className="ui-layer" ref={layer}>
       <div className="hud-top">{slot("top")}</div>
       {slot("tools")}
       {slot("overlay")}

@@ -19,7 +19,9 @@ from ..config import (
     MARINE_POOL_MIN_SPACING_PX, MARINE_POOL_RAIL_CLEAR_PX, MARINE_POOL_SCALE,
     RAIL_ALIGN_ON, TILE_PX, px,
 )
-from ..content import CROSSING_STAGES, MARINE_BUILDING_NAMES, SITE_DECOR, STAGES
+from ..content import (
+    CROSSING_STAGES, MARINE_BUILDING_NAMES, PENALTY_STAGES, SITE_DECOR, STAGES,
+)
 from ..enums import SignKind
 
 
@@ -36,7 +38,7 @@ def ordered_stages():
     list it labels — which is exactly the bug this function exists to avoid.
     """
     out = list(STAGES)
-    for spec in CROSSING_STAGES:
+    for spec in CROSSING_STAGES + PENALTY_STAGES:
         after = spec.get("after")
         at = next((i + 1 for i, s in enumerate(out) if s["id"] == after), len(out))
         out.insert(at, spec)

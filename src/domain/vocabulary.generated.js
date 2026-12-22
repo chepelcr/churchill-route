@@ -208,8 +208,9 @@ export const FIELD_SPORT_VALUES = Object.freeze(["soccer", "basketball", "skateb
 export const STAGE_KIND = Object.freeze({
   DELIVERY: "delivery",
   CROSSING: "crossing",
+  PENALTIES: "penalties",
 });
-export const STAGE_KIND_VALUES = Object.freeze(["delivery", "crossing"]);
+export const STAGE_KIND_VALUES = Object.freeze(["delivery", "crossing", "penalties"]);
 
 export const VEHICLE_MEDIUM = Object.freeze({
   LAND: "land",

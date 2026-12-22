@@ -3,7 +3,9 @@ import { useT, stageName, stageBrief } from "../../i18n/index.js";
 import { STAGE_KIND, UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { gateCount, crossingCondition } from "../../game/crossing.js";
 import { crossingRuns } from "../../game/progress.js";
+import { isPenaltyStage, PENALTY_KICKS } from "../../game/penaltyStage.js";
 import Icon from "../Icon.jsx";
+import StageShot from "../StageShot.jsx";
 import Slots from "../Slots.jsx";
 import { WEATHER_ICON } from "./StageSelect.jsx";
 
@@ -25,16 +27,16 @@ export default function StageBrief({ stage }) {
 
   const SLOTS = {
     kicker: () => <h2>{t("brief.level", { n: String(stage.num).padStart(2, "0") })}</h2>,
-    name: () => (
-      <div style={{ font: "20px 'Bungee', sans-serif", color: "var(--gold)", marginBottom: 10 }}>{stageName(stage)}</div>
-    ),
-    body: () => <p style={{ opacity: 0.85, lineHeight: 1.5, fontSize: 13 }}>{stageBrief(stage)}</p>,
+    shot: () => <StageShot id={stage.id} />,
+    name: () => <div className="brief-name">{stageName(stage)}</div>,
+    body: () => <p>{stageBrief(stage)}</p>,
     objective: () => (
-      <div style={{ display: "flex", justifyContent: "space-around", margin: "14px 0", font: "12px 'JetBrains Mono', monospace", opacity: 0.85 }}>
+      <div className="brief-meta">
         {isCrossing
           ? <span><Icon name="pin" size={14} /> {t("brief.gates", { n: gates })}</span>
+          : isPenaltyStage(stage) ? <span><Icon name="target" size={14} /> {t("brief.penalties", { n: PENALTY_KICKS })}</span>
           : <span><Icon name="target" size={14} /> {stage.targetDeliveries} {t("select.deliveries")}</span>}
-        <span><Icon name="clock" size={14} /> {stage.timeLimit}s</span>
+        {stage.timeLimit && <span><Icon name="clock" size={14} /> {stage.timeLimit}s</span>}
         <span><Icon name={WEATHER_ICON[weather] || "sun"} size={14} /> {t(`weather.${weather}`)}</span>
       </div>
     ),
@@ -42,7 +44,7 @@ export default function StageBrief({ stage }) {
     // different levels and the player should know which one they are about to
     // sail before they pick a hull for it.
     condition: () => (
-      <div style={{ marginTop: -6, marginBottom: 10, font: "12px 'JetBrains Mono', monospace", color: "var(--teal)" }}>
+      <div className="brief-cond">
         {t(`cond.${cond.id}`)}
       </div>
     ),
@@ -52,5 +54,14 @@ export default function StageBrief({ stage }) {
   };
   const slot = (region) => <Slots screen={UI_SCREEN.BRIEF} region={region} ctx={ctx} slots={SLOTS} />;
 
-  return <div className="garage-brief">{slot("main")}</div>;
+  // CADA PIEZA A LA ALTURA DE SU PAR en la tarjeta del vehículo (`styles.css → .stage-brief`): el título con su nombre,
+  // la descripción con sus características y los datos con los botones. La foto se lleva lo que sobra.
+  return (
+    <div className="garage-brief stage-brief">
+      <div className="brief-art">{slot("art")}</div>
+      {slot("title")}
+      <div className="brief-text">{slot("text")}</div>
+      {slot("meta")}
+    </div>
+  );
 }

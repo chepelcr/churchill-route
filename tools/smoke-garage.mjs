@@ -161,7 +161,7 @@ try {
   await page.waitForFunction(() => Game.state.mode === "explore" && Game.state.vehicleKey === "panga");
   await open();
   await click(".modes .mode", 3);
-  await click(".railway-level .hero-play");
+  await click(".stage-hero .hero-play");
   await click(".railway-page .hero-play");
   await page.locator(".workshop .railway-buy").first().waitFor();
   await shot("train");

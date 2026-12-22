@@ -289,7 +289,7 @@ export function buildBody(spec, base, rot, F) {
       const zs = p3.map((p) => p[2]);
       return { facet: p3, pts: p3.flatMap((p) => [p[0], p[1]]), z0: Math.min(...zs), z1: Math.max(...zs), sortZ: Math.min(...zs) + 0.01,
         ink: t.ink, ink2: t.ink2, wallFacet: !!t.wallFacet, ...(t.sortM != null ? { sortZ: t.sortM } : {}),
-        ...(t.noShadow ? { noShadow: true } : {}), ...(t.seam === false ? { noSeam: true } : {}), ...(t.only3d ? { only3d: true } : {}),
+        ...(t.noShadow ? { noShadow: true } : {}), ...(t.seam === false ? { noSeam: true } : {}), ...(t.only3d ? { only3d: true } : {}), ...(t.only2d ? { only2d: true } : {}),
         ...(t.capText ? { capText: capTextOf(t.capText, base, rot, F) } : {}) };
     }
     const uv = footprint(t, base, rot), o = { pts: flat(uv), z0: t.z[0], z1: t.z[1], wall: t.wall, cap: t.cap };

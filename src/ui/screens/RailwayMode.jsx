@@ -28,6 +28,7 @@ import { buildConsist, ladderView, trainStats } from "../../game/railway/stats.j
 import {
   applyResult, buyTrain, buyUpgrade, loadProgress, saveProgress,
 } from "../../game/railway/save.js";
+import LevelCarousel, { LevelDots } from "../LevelCarousel.jsx";
 import ScenePreview from "./railway/ScenePreview.jsx";
 import TrainFigure from "./railway/TrainFigure.jsx";
 import RailwayStage from "./railway/RailwayStage.jsx";
@@ -40,13 +41,13 @@ export default function RailwayMode({ onBack }) {
   const t = useT();
   const [progress, setProgress] = useState(() => loadProgress(RAILWAY_CATALOG));
   const [phase, setPhase] = useState("levels");
-  const [pinned, setPinned] = useState(null);
   const [levelId, setLevelId] = useState(RAILWAY_CATALOG.campaign[0]);
+  const line = RAILWAY_CATALOG.line;
+  const [cur, setCur] = useState(() => Math.max(0, line.findIndex((r) => r.level === levelId)));
   const [trainId, setTrainId] = useState(progress.train);
   const [game, setGame] = useState(null);
   const [paused, setPaused] = useState(false);
   const [result, setResult] = useState(null);
-  const [sceneId, setSceneId] = useState(null);
   const [error, setError] = useState(null);
   const economy = RAILWAY_CATALOG.economy;
   const persist = useRef(progress);
@@ -95,7 +96,8 @@ export default function RailwayMode({ onBack }) {
 
   useEffect(() => {
     const key = (e) => {
-      if (e.key !== "Escape" || phase === "playing") return;
+      // en el selector, el teclado es de la carrusela
+      if (e.key !== "Escape" || phase === "playing" || phase === "levels") return;
       e.preventDefault();
       back();
     };
@@ -105,9 +107,9 @@ export default function RailwayMode({ onBack }) {
 
   const BACK_KEY = { levels: "select.back", trains: "railway.backLevels",
     garage: "railway.backTrains", results: "railway.backLevels" };
-  const page = (title, pill, children) => (
+  const page = (title, pill, children, shell = "") => (
     <div className="title-bg railway-page">
-      <div className="title-shell shell-col">
+      <div className={"title-shell shell-col" + shell}>
         <div className="shell-nav">
           <button className="btn secondary" onClick={back}>
             {t(BACK_KEY[phase] || "railway.backLevels")}
@@ -122,73 +124,44 @@ export default function RailwayMode({ onBack }) {
 
   const coinPill = <span className="railway-coins">◈ {progress.coins}</span>;
 
-  const line = RAILWAY_CATALOG.line;
+  const row = line[cur];
+  const toTrains = () => {
+    if (!row.level) { sfx.play("menu_denied"); return; }
+    sfx.play("menu_select"); setPhase("trains");
+  };
   const owned = progress.owned.includes(trainId);
 
   const SLOTS = {
     levels: () => page(t("mode.pacific-railway"), t("railway.pill"), (
-      <div className="railway-select">
-        <div className="railway-level glass-card">
-          <ScenePreview consist={consist} onScene={setSceneId} pinned={pinned} />
-          <div className="railway-line">
-            <div className="railway-line-head">
-              <p className="railway-kicker">{t("railway.line")}</p>
-              {coinPill}
-            </div>
-            <ul>
-              {line.map((row) => {
-                const playable = !!row.level;
-                const rec = playable
-                  ? (progress.levels[row.level] || { stars: 0, bestS: null })
-                  : null;
-                const on = playable && row.level === levelId;
-                return (
-                  <li key={row.id}>
-                    <button
-                      className={`railway-tramo${on ? " on" : ""}${playable ? "" : " soon"}`}
-                      aria-current={on || undefined}
-                      onClick={() => {
-                        sfx.play("menu_move");
-                        setPinned(row.scene);
-                        if (playable) setLevelId(row.level);
-                      }}
-                    >
-                      <span className="railway-num">{String(row.number).padStart(2, "0")}</span>
-                      <span className="railway-tramo-name">
-                        <strong>{t(row.nameKey)}</strong>
-                        <small>km {row.fromKm.toFixed(2)} – {row.toKm.toFixed(2)}</small>
-                      </span>
-                      {playable
-                        ? <b className="railway-tramo-stars">{stars(rec.stars)}</b>
-                        : <em className="railway-tramo-soon">{t("railway.soon")}</em>}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-          <div className="railway-level-body">
-            <p className="railway-brief">{t(level.briefKey)}</p>
-            <ul className="railway-facts">
-              <li><b>{stars(record.stars)}</b><span>{t("railway.stars")}</span></li>
-              <li><b>{record.bestS ? clock(record.bestS) : "—"}</b><span>{t("railway.best")}</span></li>
-              <li><b>↻ {level.loops.length}</b><span>{t("railway.loops")}</span></li>
-              <li><b>{level.structures.length}</b><span>{t("railway.bridges")}</span></li>
-            </ul>
-            {sceneId && (
-              <p className="railway-scene-tag">
-                {t("railway.sceneNow")} <b>{t(RAILWAY_ART.scenes[sceneId].nameKey)}</b>
-              </p>
-            )}
-            {error && <p className="railway-error" role="alert">{error}</p>}
-            <button className="btn gold hero-play" onClick={() => { sfx.play("menu_select"); setPhase("trains"); }}>
-              {t("railway.toGarage")}
-            </button>
-            <p className="railway-note">{t("railway.soonNote")}</p>
-          </div>
+      <LevelCarousel count={line.length} cur={cur} onMove={(i) => { setCur(i); if (line[i].level) setLevelId(line[i].level); }}
+        onPlay={toTrains} onBack={back} locked={!row.level} done={record.cleared && !!row.level}
+        art={<div className="hero-shot"><ScenePreview consist={consist} pinned={row.scene} /></div>}
+        head={<>
+          <span className="hero-num">{String(row.number).padStart(2, "0")}</span>
+          <span className="hero-count">{t("select.of", { n: row.number, total: line.length })}</span>
+          {!row.level && <span className="hero-badge no">{t("railway.soon")}</span>}
+          {coinPill}
+        </>}
+        footer={<LevelDots cur={cur} onMove={(i) => { setCur(i); if (line[i].level) setLevelId(line[i].level); }}
+          levels={line.map((r) => ({ id: r.id, locked: !r.level, cleared: !!r.level && !!progress.levels[r.level]?.cleared,
+            label: t("select.level", { n: r.number }) }))} />}>
+        <div className="hero-name">{t(row.nameKey)}</div>
+        <p className="hero-brief">{t(row.level ? level.briefKey : "railway.soonNote")}</p>
+        <div className="hero-meta">
+          <span><b>{(row.toKm - row.fromKm).toFixed(1)}</b> km</span>
+          {row.level && <>
+            <span><b>{stars(record.stars)}</b></span>
+            {record.bestS && <span><b>{clock(record.bestS)}</b> {t("railway.best")}</span>}
+            <span><b>{level.loops.length}</b> {t("railway.loops")}</span>
+            <span><b>{level.structures.length}</b> {t("railway.bridges")}</span>
+          </>}
         </div>
-      </div>
-    )),
+        {error && <p className="railway-error" role="alert">{error}</p>}
+        <button className="btn gold hero-play" disabled={!row.level} onClick={toTrains}>
+          {t(row.level ? "railway.toGarage" : "select.playSoon")}
+        </button>
+      </LevelCarousel>
+    ), " story-shell"),
 
     trains: () => page(t("railway.trains"), t("railway.trainsPill"), (
       <div className="railway-select">

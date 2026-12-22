@@ -50,7 +50,7 @@ import {
   paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./c2d/entities.js";
 import {
-  drawCompass, drawCrossingHud, drawDebugGrid, drawGullBlind, drawMinimap,
+  drawCompass, drivingHudAlpha, drawCrossingHud, drawDebugGrid, drawGullBlind, drawMinimap,
   drawNightVignette, drawPoiNames, drawPoiTags, drawRain, drawRainSplash,
 } from "./c2d/hud.js";
 import { drawEditorWorld } from "./c2d/editorWorld.js";
@@ -456,13 +456,17 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     // smoke-perf interleaves the same scene with/without the map so its cost is
     // measured instead of guessed. Keep the direct section timer as the second
     // witness beside whole-frame time.
-    if (window.__perfFlags?.minimap !== false) {
+    const driving = drivingHudAlpha(t);
+    ctx.save();
+    ctx.globalAlpha = driving;
+    if (driving && window.__perfFlags?.minimap !== false) {
       const _miniT0 = window.__prof ? performance.now() : 0;
       drawMinimap(vw, vh, t);
       if (window.__prof) window.__prof.minimap = (window.__prof.minimap || 0)
         + performance.now() - _miniT0;
     }
-    if (window.__perfFlags?.compass !== false) drawCompass(vw, vh, camera);
+    if (driving && window.__perfFlags?.compass !== false) drawCompass(vw, vh, camera);
+    ctx.restore();
     drawCrossingHud(vw, vh);
   }
   phase("overlays");

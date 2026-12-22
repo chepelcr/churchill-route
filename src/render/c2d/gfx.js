@@ -158,7 +158,10 @@ function weatherColors() {
  * ENLACES VIVOS de este archivo: leerlos una vez y guardárselos daría una
  * textura afinada para el zoom que había al arrancar.
  */
-function textureScale() { return ZOOM * dpr; }
+//: el suelo que se pinta como textura (`three/ground.js`) va a su propia escala, no a la del zoom de la pantalla
+let TEXTURE_K = 0;
+export function withTextureScale(k, paint) { const was = TEXTURE_K; TEXTURE_K = k; try { return paint(); } finally { TEXTURE_K = was; } }
+function textureScale() { return TEXTURE_K || ZOOM * dpr; }
 
 function flatAABB(pts) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

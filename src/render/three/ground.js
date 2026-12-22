@@ -26,7 +26,7 @@ import {
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { render as paintCanvas } from "../canvas2d.js";
-import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext } from "../c2d/gfx.js";
+import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext, withTextureScale } from "../c2d/gfx.js";
 import { roadPath } from "../c2d/cache.js";
 import { CANO_PX } from "../c2d/streets.js";
 import { centroBaysInView, paintCentroBayAsphalt, paintCentroBayCano } from "../c2d/centro.js";
@@ -34,6 +34,7 @@ import { withMixed3d, withSink3d } from "../sink3d.js";
 import { nullRig } from "./rigMesh.js";
 import { Faces, surfacePoint } from "./geometry.js";
 import { reliefAt, reliefPending, reliefSun, reliefTouches } from "../centroRelief.js";
+import { tuning } from "../../game/tuning.js";
 
 const ppm = W.PX_PER_M;
 const CHUNK_PX = W.TILE_PX / 10;   // 80 m: diez por mosaico, así un trozo nunca cruza el borde de uno
@@ -88,20 +89,23 @@ const DISCARD = {
   avatar: () => true,
 };
 
-function paintChunk(i, j, size, tSeconds) {
+const paintChunk = (i, j, size, tSeconds) => paintGround(i * CHUNK_PX, j * CHUNK_PX, CHUNK_PX, CHUNK_PX, size / CHUNK_PX, tSeconds);
+
+// un rectángulo del suelo (px de mundo) pintado a `k` texeles por px
+function paintGround(x0, y0, w, h, k, tSeconds) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
+  canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
   const g = canvas.getContext("2d");
-  const x0 = i * CHUNK_PX, y0 = j * CHUNK_PX, k = size / CHUNK_PX, D = dpr || 1;
+  const D = dpr || 1;
   // un marco de cámara que lleva el trozo a la textura (`camera.js → cameraAffine`): escala `k`, sin giro
   const frame = {
-    x: x0 + CHUNK_PX / 2, y: y0 + CHUNK_PX / 2, zoom: k / D, rotation: 0, shakeX: 0, shakeY: 0,
-    viewportWidth: size / D, viewportHeight: size / D, worldWidth: CHUNK_PX, worldHeight: CHUNK_PX,
-    view: { x0: x0 - 40, y0: y0 - 40, x1: x0 + CHUNK_PX + 40, y1: y0 + CHUNK_PX + 40 },
+    x: x0 + w / 2, y: y0 + h / 2, zoom: k / D, rotation: 0, shakeX: 0, shakeY: 0,
+    viewportWidth: canvas.width / D, viewportHeight: canvas.height / D, worldWidth: w, worldHeight: h,
+    view: { x0: x0 - 40, y0: y0 - 40, x1: x0 + w + 40, y1: y0 + h + 40 },
   };
   const was = setLabelsOff(true);
   try {
-    withCanvasContext(g, () => withSink3d(DISCARD, () => paintCanvas(tSeconds, frame, { collect: true })));
+    withTextureScale(k, () => withCanvasContext(g, () => withSink3d(DISCARD, () => paintCanvas(tSeconds, frame, { collect: true }))));
   } finally { setLabelsOff(was); }
   return canvas;
 }
@@ -486,6 +490,50 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     return { meshes, texs: [texUp, texDown], mask, walls };
   }
 
+  // LA CANCHA QUE SE PISA, EN SU PROPIA TEXTURA: a pie y en los penales el ojo va a metro y medio del césped, y a la
+  // medida de los trozos sus rayas se veían a escalones. Una lámina sobre los trozos, recortada a la huella del campo,
+  // pintada a `quality.<nivel>.pitchPxM` texeles por metro; se arma apenas hay suelo alrededor del ojo y se suelta al irse
+  let pitch = null;
+  const PITCH_TEX = 4096, PITCH_NEAR_M = 25;
+  function freePitch() {
+    if (!pitch) return;
+    group.remove(pitch.mesh); pitch.mesh.geometry.dispose(); pitch.mesh.material.map.dispose(); pitch.mesh.material.dispose(); pitch = null;
+  }
+  function updatePitch(fx, fy, tSeconds, on, ready) {
+    const pxM = on ? tuning.quality().pitchPxM || 0 : 0;
+    const S = pxM && (W.STADIUMS || []).find((s) => s.footprint && Math.hypot(Math.max(s.x0 - fx, 0, fx - s.x1), Math.max(s.y0 - fy, 0, fy - s.y1)) < PITCH_NEAR_M * ppm);
+    if (!S) { freePitch(); return; }
+    const pk = tone(), ratio = [1, 1, 1];
+    let stale = !pitch || pitch.S !== S || pitch.pxM !== pxM;
+    if (!stale && pitch.tint !== pk) {
+      retint(pitch.pk, pk, ratio);
+      stale = Math.max(...ratio.map((r) => Math.abs(r - 1))) > RETINT_MAX;
+      if (!stale) { pitch.tint = pk; pitch.mesh.material.color.setRGB(...ratio); }
+    }
+    if (!stale || !ready) return;
+    const w = S.x1 - S.x0, h = S.y1 - S.y0, k = Math.min(pxM / ppm, PITCH_TEX / Math.max(w, h));
+    const canvas = paintGround(S.x0, S.y0, w, h, k, tSeconds), g = canvas.getContext("2d"), f = S.footprint;
+    g.setTransform(k, 0, 0, k, -S.x0 * k, -S.y0 * k);
+    g.globalCompositeOperation = "destination-in";
+    g.beginPath();
+    for (let i = 0; i < f.length; i += 2) g.lineTo(f[i], f[i + 1]);
+    g.fill();
+    stats.pitchTex = [canvas.width, canvas.height];
+    freePitch();
+    const geo = new PlaneGeometry(w / ppm, h / ppm, 8, 8);
+    geo.rotateX(-Math.PI / 2);
+    const cx = (S.x0 + S.x1) / 2, cy = (S.y0 + S.y1) / 2, pos = geo.attributes.position;
+    for (let v = 0; v < pos.count; v++) pos.setY(v, W.groundZAt(cx + pos.getX(v) * ppm, cy + pos.getZ(v) * ppm) + LIFT_M + 0.004);
+    geo.computeVertexNormals();
+    const mat = new MeshLambertMaterial({ map: texture(canvas), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
+    applyLamps(mat);
+    const mesh = new Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    mesh.position.set(cx / ppm, 0, cy / ppm);
+    group.add(mesh);
+    pitch = { S, pxM, mesh, pk, tint: pk };
+  }
+
   // `farM`: hasta dónde se pinta (la vista del juego sabe cuánto suelo encuadra); de cerca, siempre `NEAR_M`.
   // `fine`: la cámara está baja (a pie, el dron) y el suelo junto al ojo va a `FINE_TEX`
   function update(fx, fy, tSeconds, farM = FAR_M, fine = false) {
@@ -513,6 +561,8 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     want.sort((a, b) => a.d - b.d);
     let built = 0;
     const pk = tone(), ratio = [1, 1, 1];
+    // la cancha de cerca, apenas está cubierto lo que rodea al ojo
+    updatePitch(fx, fy, tSeconds, fine, want.slice(0, 4).every((w) => chunks.has(w.key)));
     // MIENTRAS FALTE SUELO, PRIMERO SE CUBRE: un trozo nuevo que pide el escalón fino sale a su tamaño de siempre, y
     // se afina cuando ya no falta ninguno. Pintar a `FINE_TEX` de entrada demoraba la vista a pie lo que tarda en
     // pintarse el doble de píxeles, y en un lienzo por software eso pasaba de medio minuto

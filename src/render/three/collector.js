@@ -29,6 +29,7 @@ import { addBody } from "./bodies.js";
 import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
 import { createAvatarLayer } from "./avatars.js";
 import { createCrowd } from "./crowd.js";
+import { createPullArrow } from "./pullArrow.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { reliefAt } from "../centroRelief.js";
@@ -139,6 +140,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   group.add(lensMesh);
   const avatars = createAvatarLayer(group, materials.applyLamps);
   const crowd = createCrowd(group, materials.applyLamps);
+  const arrow = createPullArrow(group);
   const playerMesh = solidBatch("jugador", materials.vehicles);
   const playerPeople = new Set(); // los avatares entregados con la marca del jugador: su chofer
   const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };
@@ -457,6 +459,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         for (let k = 0; k < n; k++) fxFaces.quad(at(k, r - w), at(k + 1, r - w), at(k + 1, r + w), at(k, r + w), ink);
       }
     },
+    /** La flecha del penal (`pullArrow.js`): `x, y` en px del mundo; lo demás, como lo pide ella. */
+    pullArrow({ x, y, ...rest }) { arrow.draw({ x: x / ppm, z: y / ppm, h: ground(x, y) + 0.03, ...rest }); },
     // UN ÁRBOL O UN FAROL QUE NO CAMBIÓ NO SE VUELVE A ARMAR. Antes se armaba la malla entera en cada pasada sólo
     // para comparar su firma con la guardada; ahora se compara primero la RECETA (lo que el pintor entregó) y, si es
     // la misma, se reusa la malla sin tocar un triángulo. Las lentes de cada uno se guardan aparte y se suman.
@@ -520,6 +524,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     trafficFaces.reset();
     playerFaces.reset();
     fxFaces.reset();
+    arrow.hide();
     lenses.reset();
     tag = null;
     avatars.begin();

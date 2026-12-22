@@ -105,6 +105,17 @@ class HudRegistryTests(unittest.TestCase):
         colours = {needle[state] for state in ("crossing", "carrying", "idle")}
         self.assertEqual(len(colours), 3, "two states share a colour")
 
+    def test_the_compass_is_an_anchor_that_carries_the_state(self):
+        # El azul es el ancla; lo que dice «recogiendo o entregando» es su borde.
+        anchor, radius = self.doc["compass"]["anchor"], self.doc["compass"]["radius"]
+        inks = {p.get("stroke") or p.get("fill") for p in anchor["parts"]}
+        self.assertEqual(inks, {"$mode", *("$" + k for k in anchor["inks"])})
+        for part in anchor["parts"]:
+            for run in part.get("runs") or [part.get("pts") or [[part.get("cx", 0), part.get("cy", 0)]]]:
+                for pt in run:
+                    x, y = pt["to"] if isinstance(pt, dict) else pt
+                    self.assertLess((x * x + y * y) ** 0.5, radius, "se sale del disco al girar")
+
     def test_every_poi_tone_is_a_colour(self):
         for key, value in self.doc["poiTags"].items():
             if key.startswith("_"):

@@ -36,6 +36,21 @@ function freshProgress() {
   return { unlocked: [...STARTS_UNLOCKED], clearedStages: [], best: 0 };
 }
 export function isMvpLocked(id) { return MVP_LOCKED.includes(id); }
+/**
+ * ¿Está cerrado el nivel `i`? A STAGE MAY STAND OUTSIDE THE CHAIN, and that is TWO properties, not one: an `openAlways`
+ * stage never locks, AND never gates the one after it. Only the first half would leave everything behind it still behind
+ * it — la Travesía once sat fourth and put four levels behind it. Lo preguntan la lista de niveles y el botón «Siguiente»:
+ * un nivel siempre abierto en medio de la cadena no puede ser un atajo al que le sigue.
+ */
+export function isStageLocked(i) {
+  const stage = W.STAGES[i], gate = stageGate(i);
+  if (isMvpLocked(stage.district)) return true;
+  return !stage.openAlways && !!gate && !state.progress.clearedStages.includes(gate.id);
+}
+/** El nivel que hay que superar para abrir el `i`: el más cercano de atrás que sí cierra. */
+export function stageGate(i) {
+  return W.STAGES.slice(0, i).reverse().find((s) => !s.openAlways) || null;
+}
 //: LO QUE RECORRER YA TIENE ABIERTO sin que el progreso lo diga (`unlocks.exploreOpen`). Es una
 //: pregunta del MODO y no del guardado: Historia conserva su orden y `progress.unlocked` no cambia.
 const EXPLORE_OPEN = PROGRESSION.unlocks.exploreOpen || [];

@@ -31,6 +31,8 @@
     "smoke:mixed": "node tools/smoke-render-zones.mjs",
     "smoke:football": "node --test tools/test-football.mjs",
     "smoke:penalties": "node tools/smoke-penalties.mjs",
+    "smoke:penaltystage": "node tools/smoke-penalty-stage.mjs",
+    "world:stages": "python3 tools/emit_stages.py --emit && node tools/gen-inventory.mjs",
     "smoke:avatar": "node tools/smoke-avatar.mjs",
     "smoke:curves": "node tools/smoke-curves.mjs",
     "smoke:feria": "node tools/smoke-feria.mjs",

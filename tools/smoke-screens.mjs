@@ -39,7 +39,7 @@ page.on("console", (m) => {
 let bad = 0;
 const fail = (m) => { console.log("[screens] FAIL — " + m); bad++; };
 
-await page.goto(url, { waitUntil: "load" });
+await page.goto(url, { waitUntil: "commit" });   // el logo pasa en segundos: esperar al `load` se lo puede perder
 
 const count = (sel) => page.locator(sel).count();
 const seen = async (sel, n, what) => {
@@ -60,11 +60,13 @@ const click = async (sel, i = 0) => {
 const report = [];
 
 // ---- boot -----------------------------------------------------------------
-await page.waitForTimeout(600);
+// SE ESPERA AL ELEMENTO, no a un reloj: en una máquina cargada el arranque tarda más y la prueba miraba antes
+const arrives = (sel) => page.locator(sel).first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+await arrives(".boot-logo");
 await seen(".boot-screen", 1, "boot");
 await seen(".boot-water", 1, "boot (el agua es el marco, no un slot)");
 await seen(".boot-logo", 1, "boot.logo");
-await page.waitForTimeout(2600);
+await arrives(".boot-loading");
 await seen(".boot-lockup .boot-emblem", 1, "boot.art (emblema junto al nombre)");
 await seen(".boot-title .brand-title__line", 2, "boot.art (título oficial)");
 await seen(".boot-bar", 1, "boot.bar");
@@ -76,7 +78,7 @@ report.push("boot");
 // LA BIENVENIDA ES PARA TODOS: sin perfil guardado, los mensajes del puerto, y
 // después el nombre y el personaje. Una partida nueva termina en el tutorial.
 const screen = () => page.evaluate(() => document.body.dataset.gameScreen);
-await page.waitForTimeout(3600);
+await arrives(".intro-page");
 await seen(".intro-page", 1, "intro (un perfil nuevo ve los mensajes del puerto)");
 await seen(".intro-text", 1, "intro.text");
 await seen(".intro-dots .dot", 3, "intro.dots");
@@ -240,6 +242,13 @@ await seen(".hero-name", 1, "stagepick.name");
 await seen(".hero-brief", 1, "stagepick.brief");
 await seen(".hero-meta span", 3, "stagepick.meta");
 await seen(".stage-dots .dot", 5, "stagepick.dots");
+// un nivel CERRADO tiene su propio texto (qué nivel hay que superar): también tiene que dibujar
+await page.locator(".stage-dots .dot.locked").last().click();
+await page.waitForTimeout(400);
+await seen(".hero-badge.no", 1, "stagepick.locked");
+if (!(await page.locator(".hero-brief").innerText().catch(() => "")).trim()) fail("stagepick: un nivel cerrado no dice qué falta");
+await page.locator(".stage-dots .dot").first().click();
+await page.waitForTimeout(400);
 report.push("stagepick");
 
 await page.locator(".hero-play").click();
@@ -253,6 +262,13 @@ report.push("vehpick");
 await page.locator(".picker-veh .hero-play").click();
 await page.waitForTimeout(700);
 await seen(".garage-brief h2", 1, "brief.kicker");
+await seen(".stage-brief .hero-shot img", 1, "brief.shot");
+// cada pieza a la altura de su par en la tarjeta del vehículo
+for (const [a, b, edge] of [[".veh-name", ".brief-name", "mid"], [".veh-stats", ".brief-text", "top"], [".workshop-action", ".brief-meta", "mid"]]) {
+  const [ra, rb] = [await page.locator(".workshop " + a).boundingBox(), await page.locator(b).boundingBox()];
+  const at = (r) => (edge === "top" ? r.y : r.y + r.height / 2);
+  if (Math.abs(at(ra) - at(rb)) > 2) fail(`brief: ${b} no está a la altura de ${a} (${at(ra).toFixed(0)} / ${at(rb).toFixed(0)})`);
+}
 await seen(".workshop .hero-play", 1, "brief.go");
 report.push("brief");
 
@@ -316,13 +332,18 @@ await page.goto(url, { waitUntil: "load" });
 await page.waitForTimeout(6200);
 await click(".modes .mode", 3);           // Tren al Puerto es la cuarta tarjeta
 await page.waitForTimeout(900);
-await seen(".railway-level canvas.railway-preview", 1, "railway.levels: el paisaje en vivo");
-await seen(".railway-line .railway-tramo", 9, "railway.levels: los nueve tramos de la línea");
-await seen(".railway-line .railway-tramo.soon", 8, "railway.levels: los ocho que esperan su arte");
-await seen(".railway-facts li", 4, "railway.levels: las fichas del tramo");
+await seen(".stage-hero canvas.railway-preview", 1, "railway.levels: el paisaje en vivo");
+await seen(".stage-dots .dot", 9, "railway.levels: los nueve tramos de la línea");
+await seen(".stage-dots .dot.locked", 8, "railway.levels: los ocho que esperan su arte");
+await seen(".hero-meta span", 4, "railway.levels: los datos del tramo");
+await page.keyboard.press("ArrowRight");
+await page.waitForTimeout(300);
+await seen(".hero-badge.no", 1, "railway.levels: un tramo en construcción");
+await page.keyboard.press("ArrowLeft");
+await page.waitForTimeout(300);
 report.push("railway.levels");
 
-await click(".railway-level-body .btn.gold");
+await click(".stage-hero .hero-play");
 await page.waitForTimeout(600);
 await seen(".railway-roster-grid .railway-card", 6, "railway.trains: las seis máquinas");
 await seen(".railway-roster-grid canvas.railway-figure", 6, "railway.trains: los seis retratos");

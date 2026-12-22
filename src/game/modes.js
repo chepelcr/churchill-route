@@ -17,6 +17,7 @@ import { rebuildBarriers, bumpCrossingRuns } from "./progress.js";
 import { initTutorial } from "./tutorial.js";
 import { ARCADE_DURATION_S, DEFAULT_STAGE_DURATION_S, UNTIMED } from "./timers.js";
 import { economy, FREE_VEHICLES } from "./economy.js";
+import { isPenaltyStage } from "./penaltyStage.js";
 import { t, stageBrief } from "../i18n/index.js";
 import { analytics } from "../monetize/analytics.js";
 import { resetEditorTriggers } from "./editorGameplay.js";
@@ -276,7 +277,9 @@ export function startStage(stageIdx, vehicleKey) {
   } else {
     setTide(0.5);
   }
-  state.timeLeft = stg.timeLimit ?? DEFAULT_STAGE_DURATION_S;
+  // un nivel de penales no lleva reloj: se gana en la cancha
+  state.timeLeft = isPenaltyStage(stg) ? UNTIMED : stg.timeLimit ?? DEFAULT_STAGE_DURATION_S;
+  state.penaltyHinted = false; state.penaltyResult = null;
   state.stageDeliveries = 0;
   state.stageTarget = stg.targetDeliveries;
   const rv = resolveVehicle(authoredVehicle("story", vehicleKey), stageMedium(stg));
@@ -315,7 +318,8 @@ export function startStage(stageIdx, vehicleKey) {
     sp = authoredSpawn("story", q);
   } else {
     // place player near first kiosk of stage (on its street-snapped spawn)
-    const k = W.landmarkById((stg.kiosks || [])[0]);
+    // (un nivel de penales dice junto a qué hito arranca: `start`)
+    const k = W.landmarkById(stg.start || (stg.kiosks || [])[0]);
     sp = authoredSpawn("story", spawnAtKiosk(k));
   }
   // Last resort: a stage that resolved neither a boat nor a kiosk still has to

@@ -700,7 +700,7 @@
           "spark": "#fff3c4"
         },
         "person": {
-          "wardrobe": "fiesta",
+          "wardrobe": "feria",
           "_note": "QUIEN MANEJA CADA CARRITO es una persona de Tsuru sentada, distinta por carrito y la misma en 2D y en 3D. `shirts` y `skin` quedan para la figura de cajas de la sombra y de la hoja de arte."
         }
       },
@@ -1541,8 +1541,9 @@
         "frame": "#2a2236"
       },
       "person": {
-        "wardrobe": "fiesta",
-        "_note": "EL DJ es una persona de Tsuru (`avatars.json → wardrobes`), la misma en 2D (su sprite) y en 3D (sus vóxeles), con los brazos arriba y brincando al compás. Sus tintas de abajo (`shirt`, `skin`, `hair`) quedan para la figura de cajas de la sombra y de la hoja de arte."
+        "wardrobe": "feria",
+        "dance": "rage",
+        "_note": "EL DJ es una persona de Tsuru (`avatars.json → wardrobes`), la misma en 2D (su sprite) y en 3D (sus vóxeles), con el baile `dance` (`gait.js → DANCES`) al compás de sus parlantes. Sus tintas de abajo (`shirt`, `skin`, `hair`) quedan para la figura de cajas de la sombra y de la hoja de arte."
       }
     }
   },

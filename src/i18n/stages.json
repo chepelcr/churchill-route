@@ -31,6 +31,10 @@
     "s8": {
       "name": "Estuary Crossing",
       "brief": "Run the lancha down the channel to Pitahaya. Dodge the fishermen's pangas and the mangrove roots — three hits and she goes down. Cut through the shoals: land with fish and you land better."
+    },
+    "s9": {
+      "name": "Penalties at Lito Pérez",
+      "brief": "Puntarenas F.C. has nobody left to take the penalties. Leave the Lighthouse, follow the anchor to Lito Pérez and win the shootout."
     }
   }
 }

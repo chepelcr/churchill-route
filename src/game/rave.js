@@ -1,0 +1,46 @@
+// src/game/rave.js — EL PÚBLICO DEL DJ: un montón de gente bailando frente a la tarima, no una orquesta en filas.
+//
+// Dónde se para cada quien sale de una semilla (`simulation.json → crowds.feriaAudience`): apretados adelante y más
+// sueltos atrás, con grupitos que bailan entre ellos. Cada uno se mece en su lugar, se da vuelta y cambia de baile a su
+// tiempo; el compás es uno solo, el de los parlantes. Puro: sin DOM.
+import { hash01 } from "../render/c2d/primitives.js";
+
+const TAU = Math.PI * 2;
+
+/** `n` lugares frente a una tarima en (x, y) que mira a `ang`, con radio `r` en píxeles: `{ x, y, ang }`. */
+export function raveSpots({ x, y, ang }, r, ppm, n, AU, free = () => true) {
+  const out = [], fx = Math.cos(ang), fy = Math.sin(ang), [f0, f1] = AU.depthK, gap = AU.gapM * ppm;
+  const put = (f, s, look) => {
+    const p = { x: x + fx * f - fy * s, y: y + fy * f + fx * s, ang: look };
+    if (!free(p.x, p.y) || out.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < gap)) return false;
+    out.push(p); return true;
+  };
+  for (let i = 0; out.length < n && i < n * 40; i++) {
+    const h = (k) => hash01(i * 12.9 + k * 78.2 + 3.1);
+    const u = h(1) ** AU.frontBias, f = (f0 + (f1 - f0) * u) * r;
+    // más ancho atrás que contra la tarima, y sin borde recto
+    const s = (h(2) + h(3) - 1) * AU.widthK * (0.75 + 0.45 * u) * r;
+    if (!put(f, s, ang + Math.PI + (h(4) - 0.5) * 2 * AU.turnRad)) continue;
+    // UN GRUPITO: uno o dos amigos al lado, viéndose
+    if (h(5) < AU.groupChance) for (let k = 0; k < 1 + (h(6) > 0.5) && out.length < n; k++) {
+      const a = h(7 + k) * TAU, d = gap * 1.15, me = out[out.length - 1 - k];
+      if (put(f + Math.cos(a) * d, s + Math.sin(a) * d, 0)) {
+        const q = out[out.length - 1];
+        q.ang = Math.atan2(me.y - q.y, me.x - q.x);
+        if (!k) me.ang = q.ang + Math.PI;
+      }
+    }
+  }
+  return out;
+}
+
+/** Baila: `beat` es el compás de los parlantes en radianes (una vuelta, dos tiempos). `pe.rave` = { x, y, ang, k }. */
+export function advanceRaver(pe, beat, AU, ppm) {
+  const { x, y, ang, k } = pe.rave, w = beat * 0.11 + k * TAU, sway = AU.swayM * ppm;
+  pe.ph = beat + (k - 0.5) * AU.offBeat;
+  pe.x = x + Math.sin(w) * sway; pe.y = y + Math.cos(w * 0.73 + k * 9) * sway;
+  pe.ang = ang + Math.sin(w * 0.6 + k * 17) * AU.turnRad;
+  // el baile cambia cada tantos compases, cada quien por su lado
+  const turn = Math.floor(beat / TAU / AU.changeBars + k);
+  pe.dance = AU.dances[Math.floor(hash01(turn * 7.7 + k * 91.3) * AU.dances.length)];
+}

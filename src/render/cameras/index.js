@@ -258,6 +258,12 @@ export function slingToScreen(shoot, side, back) {
   const v = p.map((q, i) => q - eye[i]), dot = (a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2], z = -dot(b);
   return z > 0.1 ? [-dot(r) / z / t / shoot.aspect, dot(u) / z / t] : null;
 }
+/** Hacia dónde cae en el piso «derecho para abajo» de la pantalla desde los pies (radianes desde `back`): la cámara no
+ *  está justo detrás de quien tira, y la flecha y el jalón al centro van derechos para quien mira. */
+export function slingDown(shoot) {
+  const foot = slingToScreen(shoot, 0, 0), p = foot && pickSling(shoot, foot[0], foot[1] - 0.3);
+  return p ? Math.atan2(p.side, p.back) : 0;
+}
 /** …y de la pantalla a la resortera; null si apunta por encima del horizonte. */
 export function pickSling(shoot, nx, ny) {
   if (!shoot.pose) return null;

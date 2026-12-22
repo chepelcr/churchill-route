@@ -655,6 +655,18 @@
         }
       }
     },
+    "feria": {
+      "_note": "LA GENTE DE LA FERIA: el DJ, su público y quien maneja los carritos chocones. Todos con lentes oscuros.",
+      "pool": 24,
+      "dressChance": 0.3,
+      "dress": { "sundress": 2, "midi": 1 },
+      "top": { "tee": 3, "shirt": 2, "blouse": 2, "hoodie": 1 },
+      "accessories": {
+        "eyes": { "sunglasses": 1 },
+        "head": { "none": 75, "cap": 18, "hat": 7 }
+      },
+      "wheelchair": { "chance": 0 }
+    },
     "fiesta": {
       "pool": 24,
       "dressChance": 0.3,
@@ -777,6 +789,8 @@
   },
   "sprite2d": {
     "_note": "LA GENTE EN EL LIENZO 2D (`c2d/avatar2d.js`): cada persona es SU modelo de vóxeles —el mismo de la capa 3D, posado con el mismo paso— rasterizado en la CPU (`avatar/bake2d.js`) por una cámara que la mira desde arriba en ángulo (`elevDeg`): se le ve la coronilla y el cuerpo, con volumen por la luz de arriba (`light`), y un contorno de pixel art. Se para de pie en la pantalla, corrida de lado con el pinhole (`leanK`) y alargada o acortada con lo que el pinhole la empuja hacia arriba o abajo (`leanUpK`, nunca menos de `minK`). Se hornea en `dirs` direcciones y `walkFrames` cuadros del paso, a `cellPx` píxeles por celda, como mucho `bakeMs` milisegundos por cuadro de juego; mientras su modelo se talla o su cuadro se hornea, la persona es su sprite plano de Tsuru (`perFrame` composiciones por cuadro, `cache` guardadas). `crispPx`: desde cuántos píxeles de pantalla por celda va nítido.",
+    "danceFrames": 12,
+    "_danceFrames": "en cuántos cuadros se hornea una vuelta de baile (`gait.js → DANCES`)",
     "leanK": 0.45,
     "leanUpK": 0.3,
     "minK": 0.6,

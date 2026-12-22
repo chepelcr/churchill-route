@@ -299,6 +299,7 @@ function addTiers(mesh, body, municipal) {
   const base = W.groundZAt(body.x, body.y);
   for (const tier of body.tiers) {
     if (tier.shadowOnly) continue;
+    if (tier.only2d) continue;
     if (tier.facet) {
       mesh.polygon(tier.facet.map(([x, y, z]) => [x / W.PX_PER_M, base + z, y / W.PX_PER_M]), inkOf(tier.ink), tier.wallFacet);
       continue;

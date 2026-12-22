@@ -5,6 +5,7 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
 import { nearestKiosk } from "../../game/delivery.js";
+import { penaltyVenue } from "../../game/penaltyStage.js";
 import { ensureRenderCache, roadPath } from "./cache.js";
 import { tuning } from "../../game/tuning.js";
 import { CUAD, aabbInView, ctx, flatMultiPath, flatPath, hash01, label, polyBBox } from "./gfx.js";
@@ -125,8 +126,18 @@ function drawDebugGrid(view, zoom) {
   }
 }
 
-// Objective compass: pinned at the top-center of the SCREEN (never lost
-// off-view), rotating to point at the target. The needle's angle is the
+// EL MAPA Y EL ANCLA SON DE MANEJAR: apenas uno se baja —a pie por el parque o la villa, o a la cancha en los penales—
+// se van, y vuelven con el vehículo. No esperan a la cámara: mientras uno se baja la vista todavía es la de arriba.
+let driveHud = 1, driveHudT = 0;
+function drivingHudAlpha(t) {
+  const dt = Math.min(0.05, Math.max(0, t - driveHudT)); driveHudT = t;
+  const on = !state.parkWalk && !state.shootout;
+  driveHud = Math.max(0, Math.min(1, driveHud + (on ? dt : -dt) / HUD.compass.fadeS));
+  return driveHud;
+}
+
+// Objective compass: pinned beside the HUD's own buttons (`HUD.jsx` measures them into `state.compassAt`), never lost
+// off-view, rotating to point at the target. The needle's angle is the
 // target's bearing ON SCREEN, taken from the camera's own projection.
 function drawCompass(vw, vh, frame) {
   const p = state.p;
@@ -143,7 +154,8 @@ function drawCompass(vw, vh, frame) {
   // there the estero is a place, not a course.
   const C = HUD.compass;
   const cross = crossingTarget();
-  const target = cross || (state.carrying ? state.carrying.customer : nearestKiosk(p).lm);
+  const venue = penaltyVenue();
+  const target = cross || venue || (state.carrying ? state.carrying.customer : nearestKiosk(p).lm);
   if (!target) return;
   const dx = target.x - p.x, dy = target.y - p.y;
   const d = Math.hypot(dx, dy);
@@ -153,7 +165,7 @@ function drawCompass(vw, vh, frame) {
     : Math.atan2(dy, dx) + camRot();
   if (typeof window !== "undefined") window.__compassAngle = a;   // smoke:rotated
   if (d < C.minDistance) return;
-  const cx = vw / 2, cy = C.centreY;
+  const { x: cx, y: cy } = state.compassAt || { x: vw / 2, y: C.centreY };
   const mode = cross ? "crossing" : state.carrying ? "carrying" : "idle";
   paintCompassDial(ctx, C, cx, cy, a, mode);
   const meters = Math.round(d / ((W.META && W.META.pxPerMeter) || 1.3));
@@ -167,9 +179,9 @@ function drawCompass(vw, vh, frame) {
       : `${cross.gate}/${cross.gates} · ${meters} m`)
     : `${meters} m`;
   const lw = ctx.measureText(label).width + 10;
-  ctx.fillRect(cx - lw / 2, cy + 28, lw, 15);
+  ctx.fillRect(cx - lw / 2, cy + C.radius + 4, lw, 15);
   ctx.fillStyle = cross ? C.needle.crossing : state.carrying ? C.needle.carrying : C.needle.idle;
-  ctx.fillText(label, cx, cy + 39);
+  ctx.fillText(label, cx, cy + C.radius + 15);
 }
 
 /**
@@ -769,7 +781,7 @@ function drawMinimap(vw, vh, t) {
   // El blip del destino se dibuja en coordenadas de PANTALLA, fuera del marco
   // del dial, así que le toca girar por su cuenta: era un desplazamiento del
   // mundo escalado y nada más, correcto sólo mientras la cámara no girara.
-  const tgt = state.carrying ? state.carrying.customer : nearestKiosk(p).lm;
+  const tgt = penaltyVenue() || (state.carrying ? state.carrying.customer : nearestKiosk(p).lm);
   if (tgt) {
     const rot = camRot(), cr = Math.cos(rot), sr = Math.sin(rot);
     const wx = (tgt.x - p.x) * s, wy = (tgt.y - p.y) * s;
@@ -792,4 +804,4 @@ function drawMinimap(vw, vh, t) {
   paintMinimapRim(ctx, dial, cx, cy);
 }
 
-export { drawCompass, drawCrossingHud, drawDebugGrid, drawGullBlind, drawMinimap, drawNightVignette, drawPoiNames, drawPoiTags, drawRain, drawRainSplash };
+export { drawCompass, drivingHudAlpha, drawCrossingHud, drawDebugGrid, drawGullBlind, drawMinimap, drawNightVignette, drawPoiNames, drawPoiTags, drawRain, drawRainSplash };

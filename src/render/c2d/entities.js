@@ -37,6 +37,7 @@ import { LIGHT } from "../lightModel.js";
 import { sink3d, claimed3d } from "../sink3d.js";
 import FOOTBALL from "../../content/football.json" with { type: "json" };
 import { stanceOf } from "../../game/shootout.js";
+import { pullAngle } from "../../game/penalties.js";
 import PRODUCTS_JSON from "../../../content/world/products.json" with { type: "json" };
 
 // actors.json is the visual source of truth. This file only maps simulation
@@ -151,7 +152,7 @@ function drawPedNow(pe) {
   const art = npcArt(pe.kind || "walker");
   if (BY_ART[art]) { BY_ART[art](pe); return; }
   const id = ACTORS.artMap[art] || ACTORS.artMap.walker;
-  paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe), ...(pe.cheering ? CHEER : null) });
+  paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe), ...(pe.cheering ? CHEER : null), dance: pe.dance });
 }
 const CHEER = { raised: true, jump: 0.35 };
 
@@ -199,6 +200,9 @@ export function drawShootoutPlayer(shoot, p, veh) {
   claimed3d("player", () => paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : door }));
   if (seated) return;
   const moving = shoot.stage === "off" || shoot.stage === "on";
+  const { g, G, end } = shoot;
+  if (g?.phase === "aim" && shoot.settled && shoot.started) sink3d()?.pullArrow?.({ x: shoot.shooter.x, y: shoot.shooter.y, t: performance.now() / 1000,
+    back: [-end * G.ca, -end * G.sa], side: [-end * G.sa, end * G.ca], power: g.power, angle: pullAngle(g) + (shoot.down || 0), rest: shoot.down || 0 });
   claimed3d("people", () => paintPlayerIn(shoot, shoot.shooter, moving ? { baseM: door.footHeightM, rider: door.transfer, reach: door.transfer?.reach } : null));
 }
 const BALL = FOOTBALL.ball, BALL_R = FOOTBALL.match.ballM;

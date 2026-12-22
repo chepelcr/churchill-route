@@ -107,7 +107,7 @@ class StageOverlayTests(unittest.TestCase):
         # other, so a check that only read `stages` would report the one stage
         # that IS translated as an orphan.
         self.ids = ({s["id"] for s in stages["stages"]}
-                    | {s["id"] for s in stages["crossingStages"]})
+                    | {s["id"] for s in stages["crossingStages"] + stages["penaltyStages"]})
 
     def test_every_overlay_stage_exists(self):
         for lang, table in self.overlay.items():

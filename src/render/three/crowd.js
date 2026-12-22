@@ -1,15 +1,17 @@
-// src/render/three/crowd.js — LA GRADERÍA LLENA EN 3D: las personas de Tsuru como láminas que miran a la cámara.
+// src/render/three/crowd.js — LA GRADERÍA LLENA EN 3D: las personas de Tsuru, con cuerpo, y de lámina las del fondo.
 //
-// Una gradería lleva cientos de personas; cada una como `SkinnedMesh` (`avatars.js`) serían un millón de triángulos. Aquí
-// cada quien es UN cuadro con su mismo modelo de vóxeles horneado (`avatar/bake2d.js`), del lado y con la inclinación con
-// que la cámara lo ve: desde arriba el mismo sprite del lienzo, y de frente cuando la cámara baja. Todas van en una sola
+// Las más cercanas a la cámara (`effects.json → quality.<nivel>.standBodies`) son cuerpos de vóxeles animados
+// (`crowdBodies.js`). Las que pasan de ahí —y las que todavía no tienen su modelo— son UN cuadro con su mismo modelo
+// horneado (`avatar/bake2d.js`), del lado y con la inclinación con que la cámara lo ve. Todas las láminas van en una sola
 // malla con un atlas, alumbradas como lo demás. Hornear tiene presupuesto por cuadro: mientras el cuadro que toca se
 // hornea, se usa otro de la misma persona, así nadie desaparece al cambiar la vista.
 import {
-  BufferGeometry, CanvasTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, LinearMipmapLinearFilter, Mesh,
-  MeshLambertMaterial, SRGBColorSpace, Vector3,
+  BufferGeometry, CanvasTexture, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Frustum, Matrix4, LinearMipmapLinearFilter, Mesh,
+  MeshLambertMaterial, Sphere, SRGBColorSpace, Vector3,
 } from "three";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
+import { createCrowdBodies } from "./crowdBodies.js";
+import { tuning } from "../../game/tuning.js";
 import { bakeCrowdFrame } from "../c2d/avatar2d.js";
 import { crownRows, statureOf } from "../../avatar/index.js";
 
@@ -21,6 +23,7 @@ export function createCrowd(group, applyLamps) {
   let mesh = null, tex = null, g = null, used = 0, fresh = 0, wait = 0;
   const cells = new Map(), byLook = new Map(), wanted = [];
   let people = [];
+  const bodies = createCrowdBodies(group, applyLamps), cone = new Frustum(), ball = new Sphere(new Vector3(), 2.6), clip = new Matrix4();
   const look = new Vector3(), up = new Vector3(), right = new Vector3();
 
   function build() {
@@ -71,21 +74,28 @@ export function createCrowd(group, applyLamps) {
     add(p) { people.push(p); },
     /** Con la cámara ya puesta: elige el cuadro de cada una y gira su lámina hacia ella. */
     face(camera) {
-      if (!people.length) { if (mesh) mesh.visible = false; return; }
+      bodies.begin();
+      if (!people.length) { bodies.hide(); if (mesh) mesh.visible = false; return; }
       if (!mesh) build();
-      room(people.length);
       camera.updateMatrixWorld();
+      // sólo quien se ve; con cuerpo, los más cercanos
+      cone.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const seen0 = people.filter((p) => { ball.center.set(p.X, p.Y + 1, p.Z); return cone.intersectsSphere(ball); });
+      const most = tuning.quality().standBodies ?? 0, eye = camera.position;
+      if (seen0.length > most) { for (const p of seen0) p.d = (p.X - eye.x) ** 2 + (p.Y - eye.y) ** 2 + (p.Z - eye.z) ** 2; seen0.sort((a, b) => a.d - b.d); }
+      const flat = [...bodies.draw(seen0.slice(0, most)), ...seen0.slice(most)];
+      room(flat.length);
       right.setFromMatrixColumn(camera.matrixWorld, 0); up.setFromMatrixColumn(camera.matrixWorld, 1); look.setFromMatrixColumn(camera.matrixWorld, 2);
       const steep = Math.max(0, look.y), elev = steep > C.steep ? 1 : 0, pos = mesh.geometry.attributes.position.array, uv = mesh.geometry.attributes.uv.array;
       // hacia la cámara, para que el escalón de atrás no le corte la cabeza a quien se ve desde arriba
       const push = C.pushM[0] + (C.pushM[1] - C.pushM[0]) * steep, E = camera.position;
       let n = 0;
       wanted.length = 0;
-      for (const p of people) {
+      for (const p of flat) {
         // de qué lado se la ve: desde arriba, desde abajo de la pantalla; de cerca, desde donde está el ojo
         const vx = elev ? -up.x : E.x - p.X, vz = elev ? -up.z : E.z - p.Z, fx = Math.cos(p.facing), fz = Math.sin(p.facing);
         const alpha = Math.atan2(vx * -fz + vz * fx, vx * fx + vz * fz), dir = ((Math.round(alpha / TAU * DIRS) % DIRS) + DIRS) % DIRS;
-        const key = `${p.look}|${dir}|${elev}|${p.seated ? 1 : 0}|${p.arms || ""}`;
+        const key = `${p.look}|${dir}|${elev}|${p.seated || 0}|${p.arms || ""}`;
         let c = cells.get(key);
         if (!c) { if (wanted.length < 24) wanted.push({ key, profile: p.profile, dir, elev, seated: p.seated, arms: p.arms }); c = byLook.get(p.profile); }
         if (!c) continue;

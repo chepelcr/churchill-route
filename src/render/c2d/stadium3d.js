@@ -27,6 +27,7 @@ import { shootoutCheer } from "../../game/shootout.js";
 import { tuning } from "../../game/tuning.js";
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import FOOTBALL from "../../content/football.json" with { type: "json" };
+import { fanState, riseOf } from "../../game/fans.js";
 import { registerOccluderSource } from "./nightlights.js";
 import { parallaxOffset } from "./depth.js";
 import { state } from "../../game/state.js";
@@ -51,6 +52,21 @@ function standFrame(q) {
 // caras con su barrido y su trazo cada una costaban más de diez milisegundos por cuadro—
 const facet = (pts, ink, ink2 = null, wall = false) => ({ facet: pts.map(([x, y, z]) => [r1(x), r1(y), z]), ink, noShadow: true, seam: false,
   ...(wall ? { wallFacet: true } : { ink2: ink2 || ink }) });
+
+/** LA FRANJA DE UN PASILLO EN 3D: pintada sobre la escalera, huella y contrahuella de cada peldaño, seguida del piso hasta
+ *  arriba. `at(k, v)`: el borde del peldaño `k`; `z(k)` su altura (`z(-1)`, el piso). */
+function stairStrip(at, N, z, v0, v1, ink) {
+  const out = [], up = 0.03, face = (k, za, zb) => {
+    // un pelo delante de la contrahuella, hacia la baranda
+    const p = [at(k - 0.03, v0), at(k - 0.03, v1)];
+    out.push({ ...facet([[...p[0], za], [...p[1], za], [...p[1], zb], [...p[0], zb]], ink, null, true), only3d: true });
+  };
+  for (let k = 0; k < N; k++) {
+    face(k, z(k - 1) + up, z(k) + up);
+    out.push({ ...facet([[...at(k - 0.03, v0), z(k) + up], [...at(k - 0.03, v1), z(k) + up], [...at(k + 1, v1), z(k) + up], [...at(k + 1, v0), z(k) + up]], ink), only3d: true });
+  }
+  return out;
+}
 
 /** UNA GRADERÍA ABIERTA: escalones de la baranda a la espalda, que se alarga `overM` sobre la calle. */
 function terrace(q, S, I, ppm) {
@@ -91,7 +107,9 @@ function terrace(q, S, I, ppm) {
       // que sea plana—, así que un pasillo sigue costando un relleno
       const side = (vv) => { const pts = []; for (let k = 0; k < N; k++) { const z = zStep(k) + 0.04, zp = k ? zStep(k - 1) + 0.04 : 0;
         pts.push([...at(k / N, vv), zp], [...at(k / N, vv), z], [...at((k + 1) / N, vv), z]); } return pts; };
-      out.push({ ...facet([...side(v - hw), ...side(v + hw).reverse()], I.aisle), sortM: zb + 0.1 });
+      out.push({ ...facet([...side(v - hw), ...side(v + hw).reverse()], I.aisle), sortM: zb + 0.1, only2d: true });
+      // en 3D una cara quebrada no es una cara: rellena de un tirón salían triángulos sueltos entre los escalones
+      out.push(...stairStrip((k, vv) => at(k / N, vv), N, (k) => (k < 0 ? 0 : zStep(k)), v - hw, v + hw, I.aisle));
     }
   }
   // LA SOMBRA DE LA GRADA, de una vez: un bloque que sólo existe para tirarla
@@ -117,6 +135,21 @@ function building(q, S, I, ppm, name) {
   out.push({ poly, z: [0, S.groundM], wall: I.wall, cap: I.slab, bands: [[0, 0.55, I.base]], openings: [...holes, ...doors] });
   // la tribuna de arriba: su piso, las columnas de la baranda de la calle y el frontón del centro
   out.push({ poly, z: [S.groundM, S.groundM + 0.25], wall: I.slab, cap: I.slab });
+  // LAS GRADAS DE LA TRIBUNA, bajo el techo: escalones que suben hacia la calle, con sus pasillos. Desde arriba las
+  // tapa el techo, así que sólo existen en 3D
+  const G = S.seats;
+  if (G) {
+    const at = (k, v) => add(lerp(Ai, Bi, v), F.n, (G.fromM + k * G.treadM) * ppm), z0 = S.groundM + 0.25, z = (k) => +(z0 + (k + 1) * G.riseM).toFixed(2), N = G.rows, V = [0.01, 0.99];
+    const add3 = (pts, ink, wall) => out.push({ ...facet(pts, ink, null, wall), only3d: true });
+    for (let k = 0; k < N; k++) {
+      add3([[...at(k, V[0]), z(k - 1)], [...at(k, V[1]), z(k - 1)], [...at(k, V[1]), z(k)], [...at(k, V[0]), z(k)]], I.riser, true);
+      add3([[...at(k, V[0]), z(k)], [...at(k, V[1]), z(k)], [...at(k + 1, V[1]), z(k)], [...at(k + 1, V[0]), z(k)]], I.tread);
+      for (const v of V) add3([[...at(k, v), z0], [...at(k + 1, v), z0], [...at(k + 1, v), z(k)], [...at(k, v), z(k)]], I.side, true);
+    }
+    add3([[...at(N, V[0]), z0], [...at(N, V[1]), z0], [...at(N, V[1]), z(N - 1)], [...at(N, V[0]), z(N - 1)]], I.back, true);
+    const cnt = Math.max(1, Math.round(Lm / S.aisleEveryM)), hw = S.aisleM / 2 / Lm;
+    for (let a = 1; a < cnt; a++) out.push(...stairStrip(at, N, z, a / cnt - hw, a / cnt + hw, I.aisle));
+  }
   const cols = Math.max(2, Math.round(Lm / S.columnEveryM));
   for (let k = 0; k <= cols; k++) {
     const [x, y] = add(lerp(Ao, Bo, k / cols), F.n, -0.4 * ppm), w = 0.35 * ppm;
@@ -154,7 +187,7 @@ function building(q, S, I, ppm, name) {
 }
 
 // LA GENTE DE LA GRADERÍA (`football.json → stands`): personas de Tsuru, un asiento por `gapM` en cada escalón y `fill` de
-// ellos ocupados, sin tapar los pasillos. En la tribuna techada van dos filas en el balcón, que desde arriba tapa el techo
+// ellos ocupados, sin tapar los pasillos. En la tribuna techada van en sus gradas (`stadiums3d → seats`), que desde arriba tapa el techo
 // (`roofed`). Con una semilla por lugar: siempre los mismos, en el mismo asiento.
 const SEATS = FOOTBALL.stands;
 const fans = new Map();
@@ -173,39 +206,45 @@ function seatsOf(q, S, ppm, salt) {
   const seat = (p, z, row, i, roofed) => {
     const h = hash01(salt * 31.7 + row * 17.3 + i * 5.13), k = hash01(h * 977.7 + i);
     if (h > SEATS.fill) return;
-    const n = Math.floor(k * SEATS.looks), seated = row > 0 && !roofed && hash01(h * 311.1 + 7) > SEATS.standK;
-    out.push({ x: p[0], y: p[1], z: z - (seated ? SEATS.drop : 0), facing, seated, roofed, n, h: h / SEATS.fill, ph: k * 40 });
+    const n = Math.floor(k * SEATS.looks);
+    out.push({ x: p[0], y: p[1], z, facing, roofed, n, h: h / SEATS.fill, ph: k * 40 });
   };
   const count = Math.floor(Lm / SEATS.gapM);
   if (S.kind === "building") {
-    for (let row = 0; row < 2; row++) for (let i = 0; i < count; i++)
-      seat(add(lerp(F.A, F.B, (i + 0.5) / count), F.n, (-(S.innerM || 0) + 0.7 + row * 1.6) * ppm), S.groundM + 0.25, row, i, true);
+    const G = S.seats, aisles = G && Math.max(1, Math.round(Lm / S.aisleEveryM));
+    for (let row = 0; row < (G?.rows || 0); row++) for (let i = 0; i < count; i++) {
+      const v = (i + 0.5 + (row % 2 ? 0.25 : -0.1)) / count, a = Math.round(v * aisles);
+      if (a > 0 && a < aisles && Math.abs(v - a / aisles) * Lm < S.aisleM / 2 + 0.55) continue;
+      seat(add(lerp(F.A, F.B, v), F.n, (-(S.innerM || 0) + G.fromM + row * G.treadM + SEATS.sit.edgeM) * ppm), S.groundM + 0.25 + (row + 1) * G.riseM, row, i, true);
+    }
     return out;
   }
   const over = (S.overM || 0) * ppm, N = S.steps, aisles = S.aisleEveryM ? Math.max(1, Math.round(Lm / S.aisleEveryM)) : 0;
   for (let row = 0; row < N; row++) for (let i = 0; i < count; i++) {
     const v = (i + 0.5 + (row % 2 ? 0.3 : -0.1)) / count;
     if (aisles) { const a = Math.round(v * aisles); if (a > 0 && a < aisles && Math.abs(v - a / aisles) * Lm < S.aisleM / 2 + 0.55) continue; }
-    const p = lerp(lerp(F.A, F.B, v), lerp(add(F.D, F.n, over), add(F.C, F.n, over), v), (row + 0.35) / N);
+    const p = lerp(lerp(F.A, F.B, v), lerp(add(F.D, F.n, over), add(F.C, F.n, over), v), row / N + SEATS.sit.edgeM * ppm / (F.depth + over));
     seat(p, S.frontM + (S.backM - S.frontM) * row / Math.max(1, N - 1), row, i, false);
   }
   return out;
 }
 const lean = (x, y) => (m) => { const o = parallaxOffset(state.cam, x, y, m, PX_PER_M); return [o.dx, o.dy]; };
-/** Pinta (o entrega) a la gente de un estadio: se levanta y salta con el gol. */
+/** Pinta (o entrega) a la gente de un estadio: sentada en su grada; con el gol se para, salta y se vuelve a sentar. */
 function paintSeats(lm, seats) {
   const SK = sink3d(), shoot = state.shootout, keep = tuning.quality().stands ?? 1, t = lastT / 1000;
   if (SK && !SK.spectator) return;
   const mood = shoot ? (shootoutCheer(shoot) ? 2 : 0) : cheerNear(lm.x, lm.y), view = SK ? null : { m: ctx.getTransform(), w: ctx.canvas.width, h: ctx.canvas.height };
+  // cuándo empezó este gol: cada quien se para a su tiempo y se vuelve a sentar, aunque los jugadores sigan celebrando
+  if (!mood) seats.goalAt = null; else seats.goalAt ??= t;
+  const age = mood ? t - seats.goalAt : 0, share = mood === 2 ? SEATS.upK : SEATS.awayK, [S0, S1] = SEATS.upS;
   for (const s of seats) {
     if (s.h > keep || (s.roofed && !SK)) continue;
-    // con el gol de Puntarenas salta casi todo el estadio; con el de la visita, unos pocos
-    const up = mood === 2 ? s.ph % 1 < 0.85 : mood === 1 ? s.ph % 1 > 0.88 : false;
-    const seated = s.seated && !up, z = s.z + (s.seated && up ? SEATS.drop : 0) + (up ? Math.abs(Math.sin(t * 6 + s.ph)) * SEATS.jumpM : 0), arms = up ? "raised" : null;
-    if (SK) { SK.spectator({ x: s.x, y: s.y, z, baseAt: [lm.x, lm.y], facing: s.facing, look: s.n, profile: fanOf(s.n), seated, arms }); continue; }
+    const u = s.ph % 1, up = mood > 0 && u < share ? riseOf(age, (s.ph * 7 % 1) * SEATS.reactS, S0 + (s.ph * 3 % 1) * (S1 - S0)) : 0;
+    const fan = fanState(s, t, up), over = fan.mix > 0.5, clip = over ? fan.b : fan.a, z = s.z, seated = up > 0.5 ? false : "bench", arms = `fan:${clip}`;
+    if (SK) { SK.spectator({ x: s.x, y: s.y, z, baseAt: [lm.x, lm.y], facing: s.facing, look: s.n, profile: fanOf(s.n), seated, arms, fan }); continue; }
     const sx = view.m.a * s.x + view.m.c * s.y + view.m.e, sy = view.m.b * s.x + view.m.d * s.y + view.m.f;
     if (sx < -60 || sy < -60 || sx > view.w + 60 || sy > view.h + 120) continue;
-    paintAvatarSprite(ctx, fanOf(s.n), { x: s.x, y: s.y, facing: s.facing, lean: lean(s.x, s.y), floorZ: z, heightM: ACTORS.person3d.topM, ppm: PX_PER_M, moving: false, seated, arms, chair: null });
+    paintAvatarSprite(ctx, fanOf(s.n), { x: s.x, y: s.y, facing: s.facing, lean: lean(s.x, s.y), floorZ: z, heightM: ACTORS.person3d.topM, ppm: PX_PER_M, moving: false, seated, arms, ph: (over ? fan.kb : fan.ka) * Math.PI * 2, chair: null });
   }
 }
 

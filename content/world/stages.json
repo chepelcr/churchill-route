@@ -165,6 +165,26 @@
       "openAlways": true
     }
   ],
+  "penaltyStages": [
+    {
+      "id": "s9",
+      "after": "s2",
+      "kind": "penalties",
+      "name": "Penales en el Lito Pérez",
+      "district": "paseo",
+      "brief": "El Puntarenas F.C. se quedó sin quién cobre los penales. Salí del Faro, seguí el ancla hasta el Lito Pérez y ganá la tanda.",
+      "start": "kios_faro",
+      "venue": "estadio",
+      "kiosks": [],
+      "customers": [],
+      "targetDeliveries": 0,
+      "timeLimit": null,
+      "weather": "sunset",
+      "unlock": null,
+      "openAlways": true,
+      "_": "UN NIVEL SIN ENTREGAS NI RELOJ: se maneja de `start` (el hito a cuyo lado se aparece) a `venue` (la cancha, que tiene que estar en `football.json → penalties.fields`), y se gana ganando la tanda. Va tercero porque el Lito Pérez queda en el Paseo, entre el Faro y el Mercado, y corta dos niveles de reparto con otra cosa. `openAlways` para que quien ya iba por el Mercado no lo encuentre cerrado otra vez."
+    }
+  ],
   "lanchas": [
     {
       "id": "pitahaya",

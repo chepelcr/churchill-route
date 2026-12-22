@@ -14,7 +14,7 @@ import {
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { BONES, PARENT, rigOf, statureOf } from "../../avatar/voxel.js";
-import { reachArms } from "../../avatar/skeleton.js";
+import { reachArms, legScale } from "../../avatar/skeleton.js";
 import { costumePieces, costumeReach, heldPieces, heldReach, robedBody } from "../../avatar/costumes.js";
 import { chairMeshes, seatInChair } from "../../avatar/wheelchair.js";
 import { modelFor, pumpModels } from "../../avatar/models.js";
@@ -24,7 +24,7 @@ const KEEP_FRAMES = 120;
 const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
 /** La geometría de un modelo tallado: posiciones en CELDAS, colores lineales, un hueso por vértice. */
-function buildGeometry(carved) {
+export function buildGeometry(carved) {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(carved.positions, 3));
   g.setAttribute("normal", new BufferAttribute(carved.normals, 3));
@@ -314,17 +314,9 @@ export function createAvatarLayer(parent, applyLamps = m => m) {
       // estirón del muslo le engordaría la canilla (que va a 90° de él) y el de la canilla, el pie: se devuelven
       if (pose.legs) {
         // (con la rodilla a 90°, el largo del muslo cae en el espesor de la canilla)
-        const { thigh: kT, shin: kS, knee: back = 0, shift = 0 } = pose.legs;
+        const { thigh: kT, knee: back = 0, shift = 0 } = pose.legs;
         thighBack = shift;
-        pose.scale = new Float32Array(BONES.length * 3).fill(1);
-        for (const s of ["R", "L"]) {
-          pose.scale.set([1, kT, 1], BONES.indexOf("thigh" + s) * 3);
-          pose.scale.set([1 / kT, kS, 1], BONES.indexOf("shin" + s) * 3);
-          // el pie va girado respecto de la canilla (en el pedal): el estirón de ella le cae de sesgo, y se le devuelve
-          // por eje según su ángulo (la mejor diagonal que la deshace)
-          const f = BONES.indexOf("foot" + s), sn = Math.sin(pose.rot[f * 3 + 2]) ** 2;
-          pose.scale.set([1 / (1 + (kS - 1) * sn), 1 / (1 + (kS - 1) * (1 - sn)), 1], f * 3);
-        }
+        pose.scale = legScale(pose);
         knees = back / kT; // la rodilla, `back` celdas más cerca de la cadera (en el marco del muslo, que va estirado)
       }
       // EN SU SILLA DE RUEDAS (`avatar/wheelchair.js`): sentada en ella y, sin otro papel para los brazos, con las

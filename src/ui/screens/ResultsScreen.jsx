@@ -4,8 +4,10 @@ import { STAGE_KIND, UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { WORLD2D as WORLD } from "../../world2d/index.js";
 import { useT, stageName } from "../../i18n/index.js";
 import { ads } from "../../monetize/ads.js";
+import { isPenaltyStage } from "../../game/penaltyStage.js";
+import { teamById } from "../../game/matches.js";
 import { economy } from "../../game/economy.js";
-import { isMvpLocked, crossingRecord } from "../../game/progress.js";
+import { isStageLocked, crossingRecord } from "../../game/progress.js";
 import { content } from "../../content/remote.js";
 import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
@@ -24,7 +26,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
   // Offer "Next" only when the following stage is actually playable — never
   // into a PRÓXIMAMENTE (MVP-locked / WIP) level that ships in a later release.
   const nextStage = isStage ? stages[s.stageIdx + 1] : null;
-  const hasNext = !!nextStage && !isMvpLocked(nextStage.district);
+  const hasNext = !!nextStage && !isStageLocked(s.stageIdx + 1);
   // rewarded "continue": a lost timed run, once per run, when an ad is ready
   const canContinue = !won && !isTutorial && (s.mode === "arcade" || s.mode === "story")
     && !s.usedAdContinue && ads.canOfferRewarded() && onContinue;
@@ -46,6 +48,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
   };
   // The Travesía reports itself: fish, gates and the clock, not deliveries.
   const isCrossing = isStage && s.stage.kind === STAGE_KIND.CROSSING;
+  const isPenalties = isStage && isPenaltyStage(s.stage), shootout = s.penaltyResult;
   const cross = s.crossing || null;
   const fish = cross ? cross.fish : 0;
   const gatesTaken = cross ? cross.gateIndex : 0;
@@ -81,6 +84,10 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
       {record?.bestFish > 0 && (
         <div className="row"><span>{t("crossing.bestFish")}</span><span>{record.bestFish}</span></div>
       )}
+    </>,
+    penaltyStats: () => <>
+      <div className="row"><span>{t("penalties.score")}</span><span>{shootout.scored} – {shootout.against}</span></div>
+      <div className="row"><span>{t("penalties.rival")}</span><span>{teamById[shootout.rival].name}</span></div>
     </>,
     deliveryStats: () => <>
       <div className="row"><span>{t("results.deliveries")}</span><span>{isStage ? `${s.stageDeliveries}/${s.stageTarget}` : s.deliveries}</span></div>
@@ -127,7 +134,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
   // `Slots` deliberately cannot parse `!isCrossing`, because the moment it can,
   // screens.json is a language.
   const ctx = {
-    isStage, isCrossing, notCrossing: !isCrossing,
+    isStage, isCrossing, isPenalties: isPenalties && !!shootout, isDelivery: !isCrossing && !isPenalties,
     notTutorial: !isTutorial,
     earnedCoins: !isTutorial && (s.runCoins || 0) > 0,
     canContinue: !!canContinue, canDouble, hasNext: isStage && won && hasNext,

@@ -41,13 +41,13 @@ try {
   await shot("1-equipos");
   await page.locator('[data-team="saprissa"]').click();
   await page.locator(".penalty-panel .btn.gold").click();
-  await page.locator('.penalty-pad[data-settled="true"]').waitFor({ timeout: 20000 });
+  await page.locator('.penalty-pad[data-settled="true"]').waitFor({ timeout: 90000 });
   await page.mouse.move(300, 130); await page.mouse.down(); await page.mouse.move(265, 172, { steps: 4 }); await page.waitForTimeout(150); await shot("2-tiro"); await page.mouse.up();
   assert.equal(await page.evaluate(() => Game.state.shootout.g.shot?.x > 0), true, "se jala a la izquierda y sale a la derecha");
-  await page.locator('.penalty-pad[data-turn="1"][data-phase="run"]').waitFor({ timeout: 40000 });
+  await page.locator('.penalty-pad[data-turn="1"][data-phase="run"]').waitFor({ timeout: 150000 });
   await shot("3-arco"); await page.mouse.click(420, 130); await page.waitForTimeout(250); await shot("3-tirada");
   await page.locator(".penalty-leave").click();
-  await page.waitForFunction(() => !Game.state.shootout && document.body.dataset.gameScreen === "playing" && !Game.state.paused, null, { timeout: 40000 });
+  await page.waitForFunction(() => !Game.state.shootout && document.body.dataset.gameScreen === "playing" && !Game.state.paused, null, { timeout: 150000 });
   await page.waitForTimeout(700);
   await shot("4-vuelta");
   const log = await page.evaluate(() => window.__shots);

@@ -55,6 +55,7 @@ export function rotBetween(a, b) {
 
 /**
  * Los huesos posados: `M[b]` (giro y escala) y `T[b]` llevan un punto en reposo (celdas) a `M[b]·(v − J_b) + T[b]`.
+ * `pose.offset[b]` = [x, y] corre el arranque de un hueso en el marco de su padre (las piernas de quien va sentado).
  * `R[b]` es el giro solo, para quien necesite el marco de un hueso sin su estiramiento.
  */
 export function boneMatrices(joints, pose) {
@@ -67,7 +68,7 @@ export function boneMatrices(joints, pose) {
       T[b] = [J[0] + pose.root[0], J[1] + pose.root[1], J[2] + pose.root[2]];
       continue;
     }
-    const o = apply3(M[p], J[0] - joints[p][0], J[1] - joints[p][1], J[2] - joints[p][2]);
+    const f = pose.offset?.[b], o = apply3(M[p], J[0] - joints[p][0] + (f?.[0] || 0), J[1] - joints[p][1] + (f?.[1] || 0), J[2] - joints[p][2]);
     M[b] = mul3(M[p], Ml); R[b] = mul3(R[p], Rl);
     T[b] = [T[p][0] + o[0], T[p][1] + o[1], T[p][2] + o[2]];
   }
@@ -125,4 +126,20 @@ export function reachArms(pose, joints, targets, maxStretch = 6) {
 function axisScale(r, k) {
   const ax = Math.abs(r[0]), ay = Math.abs(r[1]), az = Math.abs(r[2]);
   return ay >= ax && ay >= az ? [1, k, 1] : ax >= az ? [k, 1, 1] : [1, 1, k];
+}
+
+/**
+ * Las piernas estiradas de quien va sentado (`pose.legs`, `gait.js → seatedLegs`) como escala por hueso: el muslo y la
+ * canilla a lo largo de su hueso, devolviéndole a cada hijo el estirón de su padre. El pie va girado respecto de la
+ * canilla (en el pedal): el estirón de ella le cae de sesgo, y se le devuelve por eje según su ángulo.
+ */
+export function legScale(pose) {
+  const { thigh: kT, shin: kS } = pose.legs, scale = new Float32Array(48).fill(1);
+  for (const t of [10, 13]) {
+    const sn = Math.sin(pose.rot[(t + 2) * 3 + 2]) ** 2;
+    scale.set([1, kT, 1], t * 3);
+    scale.set([1 / kT, kS, 1], (t + 1) * 3);
+    scale.set([1 / (1 + (kS - 1) * sn), 1 / (1 + (kS - 1) * (1 - sn)), 1], (t + 2) * 3);
+  }
+  return scale;
 }

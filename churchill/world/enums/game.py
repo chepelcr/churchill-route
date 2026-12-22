@@ -24,6 +24,7 @@ class StageKind(StrEnum):
     listed, and then started as a delivery run with no kiosk."""
     DELIVERY = "delivery"
     CROSSING = "crossing"
+    PENALTIES = "penalties"
 
 
 class VehicleMedium(StrEnum):

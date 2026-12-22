@@ -137,12 +137,15 @@ class Stage(WorldModel):
     kiosks: list[str]
     kioskSequence: bool = False
     targetDeliveries: int
-    timeLimit: int
+    timeLimit: int | None = Field(description="seconds; null is a stage without a clock")
     weather: Weather
     customers: list[str]
     unlock: str | None = None
     kind: StageKind = StageKind.DELIVERY
     ferry: str | None = Field(default=None, description="which boat a crossing sails")
+    start: str | None = Field(default=None, description=(
+        "the landmark a penalties stage starts beside; a delivery one starts at its first kiosk"))
+    venue: str | None = Field(default=None, description="the pitch a penalties stage is won on")
     rotate: int = Field(default=0, description=(
         "degrees the stage's CAMERA is turned. Not the world: no coordinate "
         "changes, and the touch model is corrected by the same angle."))

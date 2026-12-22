@@ -191,7 +191,7 @@ export function textureFor(g, name, worldToDevice) {
   const spec = TEXTURES[name];
   if (!spec || spec.off || !VERBS[spec.kind]) return null;
   if (typeof DOMMatrix === "undefined") return null;
-  const q = Math.max(0.25, Math.min(6, Math.round((worldToDevice || 1) * 4) / 4));
+  const q = Math.max(0.25, Math.min(16, Math.round((worldToDevice || 1) * 4) / 4));
   const key = `${name}@${q}`;
   let entry = cache.get(key);
   if (!entry) {

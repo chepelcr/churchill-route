@@ -30,6 +30,8 @@ export function pull(g, dx, dy) {
   g.power = dy > 0 ? clamp(Math.hypot(dx, dy), 0, 1) : 0;
   aimSide(g, -Math.atan2(dx, Math.max(dy, 1e-6)) / (P.pull.cornerDeg * Math.PI / 180) * HW);
 }
+/** Hacia dónde se está jalando (radianes desde «para atrás», positivo a la derecha): lo contrario de adonde sale. */
+export const pullAngle = (g) => -g.aim.x / HW * P.pull.cornerDeg * Math.PI / 180;
 /** Hacia dónde sale, a lo ancho (también con las flechas del teclado). */
 export function aimSide(g, x) { if (g.phase === "aim") g.aim.x = clamp(x, -HW * 1.5, HW * 1.5); }
 /** La fuerza con el teclado: sube mientras se mantiene. */

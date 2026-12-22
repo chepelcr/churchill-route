@@ -51,6 +51,23 @@ class FootballTests(unittest.TestCase):
                 self.assertLessEqual(len(name), 13, name)
                 self.assertNotIn(name.lower(), clubs)
 
+    def test_the_story_level_is_in_the_world_and_has_a_penalty_field(self):
+        with open(os.path.join(ROOT, "src", "world2d", "manifest.json"), encoding="utf-8") as fh:
+            world = json.load(fh)
+        ids = {lm["id"]: lm for lm in world["landmarks"]}
+        stages = [s for s in world["stages"] if s.get("kind") == "penalties"]
+        self.assertTrue(stages)
+        for s in stages:
+            self.assertIn(s["venue"], self.doc["penalties"]["fields"])
+            self.assertTrue(ids[s["start"]].get("spawn"), "se arranca en una calle")
+            self.assertTrue(s["openAlways"], "cerraría niveles a quien ya los tenía abiertos")
+
+    def test_the_shipped_stages_are_the_authored_ones(self):
+        # si no: python3 tools/emit_stages.py --emit
+        from churchill.world.pipeline.finish import ordered_stages
+        with open(os.path.join(ROOT, "src", "world2d", "manifest.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["stages"], ordered_stages())
+
     def test_the_penalty_fields_exist(self):
         world = json.loads(read("src/world2d/manifest.json"))
         ids = {p["id"] for p in world["parcels"]} | {lm["id"] for lm in world["landmarks"]}

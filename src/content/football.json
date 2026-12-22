@@ -900,6 +900,7 @@
   "match": {
     "_": "EL PARTIDO. Tiempos en segundos de verdad (`halfS` se muestra como 45 minutos, `extraS` como 15); velocidades en m/s, distancias en metros. Empate al 90 = tiempos extra; empate al 120 = penales. `minLenM`/`minWidM`: canchas más chicas no llevan partido. `playersByLen`: jugadores por equipo (con portero) desde ese largo.",
     "halfS": 80,
+    "sideM": 0.65, "_sideM": "a cuántos metros de la raya mira el partido la gente de la banda: entre la raya norte del Lito Pérez y el muro de su tribuna hay 1,5",
     "extraS": 26,
     "breakS": 9,
     "kickoffS": 2.6,
@@ -1043,13 +1044,15 @@
     "ttlS": 20
   },
   "penalties": {
-    "_": "LOS PENALES, sólo en `fields` por ahora. `offerM`: a cuánto de la cancha, parado, se ofrece bajarse. `kicks` por lado y después muerte súbita. `win`/`goal`: monedas. Medidas del arco en metros; `powerPerS`: lo que sube la fuerza por segundo; pasado `overPower` se va alta. Se tira JALANDO HACIA ATRÁS, como una resortera (`pull`): `radiusM` metros de piso detrás del que tira son toda la fuerza, y el círculo a su alrededor marca `overPower`: de ahí para afuera es inestable; torcido `cornerDeg` sale al palo contrario; menos de `minPower` no es tiro. Cuánto sube la bola lo da la fuerza (`heightM`, de suave a la raya). Se ve la liga, no adónde va a caer la bola. `keeperRead`: qué tan seguido el portero adivina el lado.",
+    "_": "LOS PENALES, sólo en `fields` por ahora. `offerM`: a cuánto de la cancha, parado, se ofrece bajarse. `kicks` por lado y después muerte súbita. `win`/`goal`: monedas. Medidas del arco en metros; `powerPerS`: lo que sube la fuerza por segundo; pasado `overPower` se va alta. Se tira JALANDO HACIA ATRÁS, como una resortera (`pull`): `radiusM` metros de piso detrás del que tira son toda la fuerza, y pasado `overPower` es inestable; torcido `cornerDeg` sale al palo contrario; menos de `minPower` no es tiro. Cuánto sube la bola lo da la fuerza (`heightM`, de suave a la raya). La instrucción es la FLECHA pintada en el césped (`arrow`, `three/pullArrow.js`): sin tocar nada baja del jugador y se desvanece cada `cycleS`; jalando sigue al dedo (`inks.pull`) y pasada la raya cambia (`inks.wild`) y tiembla `shakeDeg`. Metros: `fromM` desde los pies, `widthM` el cuerpo, `headM` [largo, ancho] de la punta, `edgeM` su borde. No se ve adónde va a caer la bola. `keeperRead`: qué tan seguido el portero adivina el lado.",
     "fields": [
       "estadio"
     ],
     "offerM": 4,
+    "hintM": 25,
     "stopSpeed": 14,
     "kicks": 5,
+    "stageScore": { "goal": 700, "stop": 500, "win": 1500, "_": "el puntaje del nivel de Historia (`penaltyStage.js`); con cinco goles y la tanda ganada ya da para arriba en el rango" },
     "win": 100,
     "goal": 5,
     "goalWM": 7.32,
@@ -1063,7 +1066,9 @@
     "powerPerS": 0.95,
     "overPower": 0.9,
     "pull": {
-      "radiusM": 3,
+      "radiusM": 4.2,
+      "arrow": { "fromM": 0.7, "widthM": 0.58, "headM": [1.3, 1.5], "edgeM": 0.09, "cycleS": 1.5, "shakeDeg": 2.5,
+        "inks": { "idle": "#fffdf2", "pull": "#ffd24a", "wild": "#ff6a4d", "edge": "#1d4a2c" } },
       "cornerDeg": 38,
       "minPower": 0.14,
       "heightM": [
@@ -1143,14 +1148,26 @@
     }
   },
   "stands": {
-    "_": "LA GENTE DE LAS GRADERÍAS (`c2d/stadium3d.js → seatsOf`): personas de Tsuru del guardarropa `wardrobe`, `looks` aspectos distintos y `homeK` con la camiseta de Puntarenas. `gapM`: entre asiento y asiento; `fill`: cuántos van ocupados (por `effects.json → quality.<nivel>.stands`); `standK`: cuántos están de pie. `drop`: cuánto bajo su grada apoya los pies quien está sentado. Se ven igual desde arriba y con la cámara abajo (`three/crowd.js`).",
+    "_": "LA GENTE DE LAS GRADERÍAS (`c2d/stadium3d.js → seatsOf`): personas de Tsuru del guardarropa `wardrobe`, `looks` aspectos distintos y `homeK` con la camiseta de Puntarenas. `gapM`: entre asiento y asiento; `fill`: cuántos van ocupados (por `effects.json → quality.<nivel>.stands`); todos van sentados en su escalón (`sit`: las piernas con el ajuste de quien va en moto o en bici, `dropM` lo que hay hasta el escalón de abajo, `kneesDeg` cuánto abre las rodillas, `edgeM` a cuánto del borde del escalón se sienta, así las canillas cuelgan por delante, `armStretch` lo más que se estira un brazo) y cada quien en su gesto (`game/fans.js`): en `clips`, `s` lo que dura una vuelta y `w` qué tan seguido sale; lo cambia cada `holdS` segundos, en `blendS`. `frames`: cuadros por gesto en 3D; `spriteFrames`, en el lienzo. Se paran y se sientan en `riseS`; `upClapK` aplaude y el resto brinca. Con un gol se paran a celebrar (`upK` de la afición si lo mete el Puntarenas, `awayK` si es de la visita) y se vuelven a sentar a los `upS` segundos, cada quien a su tiempo. Se ven igual desde arriba y con la cámara abajo (`three/crowd.js`).",
     "wardrobe": "aficion",
     "looks": 16,
     "homeK": 0.55,
     "gapM": 1.9,
     "fill": 0.62,
-    "standK": 0.3,
-    "drop": 0.5,
-    "jumpM": 0.45
+    "upK": 0.88,
+    "awayK": 0.12,
+    "upS": [1.8, 3],
+    "reactS": 0.35,
+    "riseS": 0.38,
+    "upClapK": 0.3,
+    "sit": { "dropM": 0.55, "kneesDeg": 2, "edgeM": 0.38, "armStretch": 1.3 },
+    "holdS": [6, 15],
+    "blendS": 0.8,
+    "frames": 24,
+    "spriteFrames": 4,
+    "clips": {
+      "rest": { "s": 7, "w": 5 }, "lean": { "s": 6, "w": 3 }, "cross": { "s": 7, "w": 2 }, "clap": { "s": 1.7, "w": 1.5 },
+      "chat": { "s": 5, "w": 2.5 }, "fist": { "s": 2.4, "w": 0.8 }, "upParty": { "s": 1.1, "w": 0 }, "upClap": { "s": 1.2, "w": 0 }
+    }
   }
 }

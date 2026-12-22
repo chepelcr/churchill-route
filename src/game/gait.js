@@ -110,9 +110,69 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
     }
     rot[5] = -0.19 * swing - 0.05 * k;
   }
-  armsPose(rot, opts.arms, st.t, opts.ph);
+  if (DANCES[opts.arms]) DANCES[opts.arms](rig, out, a, b, opts.ph || 0);
+  else armsPose(rot, opts.arms, st.t, opts.ph);
   return out;
 }
+
+/**
+ * LOS BAILES (el público y el DJ de la feria): el cuerpo entero, no sólo los brazos. `ph` es el compás —una vuelta, dos
+ * tiempos—, así que toda la gente cae junta en el golpe. `stand` mueve la cadera (corrida a un lado, abajo y arriba, en
+ * celdas) y dobla las piernas para que los pies se queden en su sitio.
+ */
+function stand(rig, out, a, b, side, dip, hop = 0) {
+  const rot = out.rot, L = a + b, tilt = Math.asin(clamp(side / L, -0.4, 0.4)), bend = Math.acos(clamp(1 - dip / L, 0.5, 1));
+  out.root[1] += hop - dip; out.root[2] += side;
+  for (const i of [10, 13]) {
+    rot[i * 3] = tilt; rot[i * 3 + 2] = bend; rot[(i + 1) * 3 + 2] = -2 * bend; rot[(i + 2) * 3] = -tilt; rot[(i + 2) * 3 + 2] = bend;
+  }
+}
+const arm = (rot, k, out, up, elbow) => { rot[k * 3] = (k === 4 ? -1 : 1) * out; rot[k * 3 + 2] = up; rot[(k + 1) * 3 + 2] = elbow; };
+const DANCES = {
+  // de lado a lado, un brazo arriba y el otro al pecho, cambiando con la cadera
+  groove(rig, out, a, b, ph) {
+    const w = Math.sin(ph), hit = Math.abs(Math.sin(ph)), rot = out.rot;
+    stand(rig, out, a, b, w * 2.2, 0.6 + 1.6 * (1 - hit));
+    rot[3] = -w * 0.2; rot[4] = w * 0.35; rot[9] = w * 0.22; rot[11] = -0.12 * hit;
+    for (const [k, s] of [[4, 1], [7, -1]]) { const u = smooth(0.5 + 0.5 * s * w); arm(rot, k, mix(0.45, 2.45, u), mix(0.9, 0.25, u), mix(1.5, 0.25, u)); }
+  },
+  // brincando con los dos brazos arriba
+  party(rig, out, a, b, ph) {
+    const up = Math.abs(Math.sin(ph)), rot = out.rot;
+    stand(rig, out, a, b, 0, 2.2 * (1 - up) ** 2, 4.5 * up);
+    rot[4] = 0.25 * Math.sin(ph); rot[11] = 0.15 * up;
+    for (const k of [4, 7]) arm(rot, k, 2.2 + 0.3 * up, 0.2, 0.7 - 0.6 * up);
+  },
+  // la cabeza y el torso al golpe, un puño en alto que baja con él
+  rage(rig, out, a, b, ph) {
+    const down = 0.5 + 0.5 * Math.cos(2 * ph), rot = out.rot;
+    stand(rig, out, a, b, 0.7 * Math.sin(ph), 0.8 + 1.8 * down);
+    rot[5] = -0.08 - 0.34 * down; rot[8] = -0.12 * down; rot[11] = 0.12 - 0.5 * down;
+    arm(rot, 4, 2.4, 0.3 + 0.5 * down, 0.1 + 0.8 * down); arm(rot, 7, 0.5, 0.5, 1.5);
+  },
+  // las palmas al frente, abriendo bien los brazos
+  clap(rig, out, a, b, ph) {
+    const w = Math.sin(ph), shut = Math.abs(Math.sin(ph)) ** 2, rot = out.rot;
+    stand(rig, out, a, b, w * 1.4, 0.5 + 1.3 * (1 - shut));
+    rot[3] = -w * 0.12; rot[9] = w * 0.15;
+    for (const k of [4, 7]) arm(rot, k, mix(1.5, 0.1, shut), mix(0.7, 1.5, shut), 0.6);
+  },
+};
+/** EN LA GRADA (sólo las piernas; el resto del cuerpo, `fans.js`): sentada como quien va en una moto o en bici (`seatedLegs`: el muslo largo desde detrás de la pelvis, la
+ *  rodilla al ras y la canilla a plomo hasta su piso), con el asiento en 0 en vez de los pies y el escalón de abajo a
+ *  `sit.dropM`; las rodillas casi juntas. `sit`: `football.json`. */
+export function benchPose(rig, pose, sit) {
+  const st = newGait(), seat = rig.hip + gaitPose(st, rig, pose, { seated: true }).root[1] - rig.seatDrop;
+  const floor = [null, seat - sit.dropM / rig.cellM], rot = pose.rot;
+  gaitPose(st, rig, pose, { seated: true, feet: { R: floor, L: floor } });
+  for (const [t, s] of [[10, -1], [13, 1]]) rot[t * 3 + 1] = s * sit.kneesDeg * RAD;
+  const { thigh, knee, shift } = pose.legs;
+  pose.offset = { 10: [-shift, 0], 13: [-shift, 0], 11: [0, knee / thigh], 14: [0, knee / thigh] };
+  pose.root[1] -= seat;
+  return pose;
+}
+
+export const isDance = (arms) => !!DANCES[arms];
 
 /**
  * LAS PIERNAS DE QUIEN VA SENTADO, CON UN SOLO QUIEBRE: el muslo sale horizontal del asiento y la canilla baja en

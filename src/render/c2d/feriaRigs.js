@@ -266,8 +266,10 @@ export function bumperCar(R, u, v, ang, z, color, V, i, t, crew = null) {
   });
   const [du, dv] = L(-cl * 0.05, 0);
   R.at(z + V.headHM, () => {
-    // QUIEN MANEJA es una persona de Tsuru sentada (`car.person`), con los pies en el piso del carrito
-    if (crew?.place(R, `car${i}`, V.person, du, dv, z + V.bumperHM, ang, { seated: true })) return;
+    // QUIEN MANEJA es una persona de Tsuru sentada (`car.person`), con los pies en el piso del carrito; a ratos suelta el
+    // timón y levanta los brazos
+    if (crew?.place(R, `car${i}`, V.person, du, dv, z + V.bumperHM, ang,
+      { seated: true, arms: Math.sin(t * 0.7 + i * 2.1) > 0.35 ? "raised" : null })) return;
     const k = crew?.inks(`car${i}`, V.person);
     R.box(du, dv, z + V.bodyHM, z + V.headHM - V.headM, 0.5, 0.7, k ? k.body : pick(I.shirts, i), ang);
     R.poly(R.circle([du, dv, z + V.headHM], [1, 0, 0], [0, 1, 0], V.headM, 10), k ? k.skin : I.skin);

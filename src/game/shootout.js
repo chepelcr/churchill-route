@@ -91,7 +91,7 @@ export function setShootoutTeams(shoot, mine, rival, dress = true) {
 }
 
 /** Otra tanda, sin salir de la cancha. */
-export function restartShootout(shoot) { shoot.g = newShootout(); shoot.settled = false; }
+export function restartShootout(shoot) { shoot.g = newShootout(); shoot.settled = false; shoot.started = true; }
 
 /** De vuelta a la vista del juego: cada quien a lo suyo mientras la cámara sube. */
 export function leaveShootout() {

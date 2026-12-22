@@ -62,14 +62,14 @@ function crewOf(A) {
         if (!SK.avatar || !R.ground) return false;
         const [x, y] = R.ground(u, v);
         // `beat`: un brinco por tiempo (|sen| del compás), en la fase con que brinca la gente (`person3d.jumpRate`)
-        const ph = m.beat === undefined ? m.ph : m.beat / ACTORS_REG.person3d.jumpRate;
-        return !!SK.avatar(owner, look, { x, y, facing: R.rot + face, baseM: z, seated: m.seated, arms: m.arms, jump: m.jump, ph });
+        const ph = m.beat === undefined || person.dance ? m.beat ?? m.ph : m.beat / ACTORS_REG.person3d.jumpRate;
+        return !!SK.avatar(owner, look, { x, y, facing: R.rot + face, baseM: z, seated: m.seated, arms: person.dance || m.arms, jump: person.dance ? 0 : m.jump, ph });
       }
       if (!R.g) return false;
       const base = R.P(u, v, 0), lean = (h) => { const p = R.P(u, v, h); return [p[0] - base[0], p[1] - base[1]]; };
       return paintAvatarSprite(R.g, look, {
-        x: base[0], y: base[1], facing: R.rot + face, lean, floorZ: z + (m.bob || 0), heightM: ACTORS_REG.person3d.topM,
-        ppm: R.ppm, moving: false, seated: !!m.seated, ph: m.ph2d || 0,
+        x: base[0], y: base[1], facing: R.rot + face, lean, floorZ: z + (person.dance ? 0 : m.bob || 0), heightM: ACTORS_REG.person3d.topM,
+        ppm: R.ppm, moving: false, seated: !!m.seated, arms: person.dance || m.arms, ph: m.beat || m.ph2d || 0,
       });
     },
   };
@@ -419,8 +419,8 @@ function feriaAreaLights() {
       const a = row[i], b = row[i + 1];
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
       if (x - a.x < a.r + clearance || b.x - x < b.r + clearance) continue;
-      // ni sobre la tarima ni entre su público: el hueco llega hasta la última fila (`feriaAudience`)
-      if (dj && Math.hypot(x - dj.x, y - dj.y) < attractionR(dj) * (AUDIENCE.firstRowK + AUDIENCE.rowGapK) + clearance * 2) continue;
+      // ni sobre la tarima ni entre su público: el hueco llega hasta el último (`feriaAudience`)
+      if (dj && Math.hypot(x - dj.x, y - dj.y) < attractionR(dj) * AUDIENCE.depthK[1] + clearance * 2) continue;
       if (entrance && Math.abs(x - entrance.x) < entrance.w / 2 + clearance
         && Math.abs(y - entrance.y) < clearance * 2) continue;
       areaLights.push({ x, y, type: "warm", intensity: LIGHTING.areaIntensity });

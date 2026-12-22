@@ -41,28 +41,12 @@
       "background": "editorScreenBg",
       "_why": "Lo que la etapa PROMETE. Una travesía no tiene entregas ni cielo fijo, así que el objetivo y la condición son bloques distintos y condicionales: informarla como «0 entregas · Soleado» eran dos datos falsos y la peor descripción posible del nivel.",
       "slots": [
-        {
-          "id": "kicker",
-          "region": "main"
-        },
-        {
-          "id": "name",
-          "region": "main"
-        },
-        {
-          "id": "body",
-          "region": "main"
-        },
-        {
-          "id": "objective",
-          "region": "main"
-        },
-        {
-          "id": "condition",
-          "region": "main",
-          "when": "hasCondition",
-          "note": "la travesía rota entre cuatro condiciones por intento; «Bajamar despejada» y «Aguacero con marea alta» son dos niveles distintos"
-        }
+        {"id": "kicker", "region": "art"},
+        {"id": "shot", "region": "art", "note": "la misma foto del selector de niveles"},
+        {"id": "name", "region": "title"},
+        {"id": "body", "region": "text"},
+        {"id": "condition", "region": "text", "when": "hasCondition", "note": "la travesía rota entre cuatro condiciones por intento; «Bajamar despejada» y «Aguacero con marea alta» son dos niveles distintos"},
+        {"id": "objective", "region": "meta"}
       ]
     },
     "intro": {
@@ -147,9 +131,14 @@
           "note": "A CROSSING HAS NO DELIVERIES AND NO COMBO. Showing '0/0 entregas' after a 7 km run down the channel describes a delivery the player never attempted; what they earned is fish, gates and the clock."
         },
         {
+          "id": "penaltyStats",
+          "region": "stats",
+          "when": "isPenalties"
+        },
+        {
           "id": "deliveryStats",
           "region": "stats",
-          "when": "notCrossing"
+          "when": "isDelivery"
         },
         {
           "id": "rank",
@@ -222,8 +211,14 @@
         { "id": "rival", "region": "main", "when": "picking" },
         { "id": "result", "region": "main", "when": "finished" },
         { "id": "start", "region": "actions", "when": "picking" },
-        { "id": "again", "region": "actions", "when": "finished" },
-        { "id": "leave", "region": "actions" }
+        { "id": "again", "region": "actions", "when": "canRetry" },
+        {
+          "id": "finish",
+          "region": "actions",
+          "when": "stageWon",
+          "note": "en el nivel de Historia, ganada la tanda sólo queda salir: la cámara sube y vienen los resultados"
+        },
+        { "id": "leave", "region": "actions", "when": "canLeave" }
       ]
     },
     "paused": {
@@ -272,12 +267,13 @@
         },
         {
           "id": "combo",
-          "region": "top"
+          "region": "top",
+          "when": "hasCombo"
         },
         {
           "id": "modeCard",
           "region": "top",
-          "when": "untimed",
+          "when": "openRun",
           "note": "una corrida sin reloj lo dice en `timeLeft`, no en una lista de nombres de modo — esa lista se guardaba en tres sitios y uno ya estaba mal"
         },
         {
@@ -320,7 +316,9 @@
         },
         {
           "id": "districtTab",
-          "region": "overlay"
+          "region": "overlay",
+          "when": "showDistrict",
+          "note": "de manejar por la calle: ni a pie, ni con un partido al lado, donde su lugar lo toma el marcador"
         },
         {
           "id": "districtToast",
@@ -640,7 +638,7 @@
           "id": "levels",
           "region": "main",
           "when": "levels",
-          "note": "LA LÍNEA ENTERA en vertical y arriba: los nueve tramos de Pacífico a Puntarenas, el jugable y los ocho que esperan su arte. Un selector de un solo tramo no enseña a dónde va la campaña."
+          "note": "Los nueve tramos de Pacífico a Puntarenas en la misma carrusela de Historia (`LevelCarousel.jsx`): el jugable y los ocho que esperan su arte, con su paisaje ya pasando."
         },
         {
           "id": "trains",

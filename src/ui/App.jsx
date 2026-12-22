@@ -37,7 +37,7 @@ import ParkWalkControls from "./ParkWalkControls.jsx";
 import GameTweaks from "./GameTweaks.jsx";
 import { enterImmersive, needsRotation } from "./immersive.js";
 import { sfx } from "../game/audio.js";
-import { isMvpLocked } from "../game/progress.js";
+import { isStageLocked } from "../game/progress.js";
 import { currentPlayer, needsOnboarding, savePlayer } from "../game/profile.js";
 import { tutorialPlayed } from "../game/tutorial.js";
 import { ads } from "../monetize/ads.js";
@@ -312,7 +312,7 @@ export default function App() {
     const stg = WORLD.STAGES[next];
     // never advance into a PRÓXIMAMENTE (MVP-locked / WIP) level — those ship
     // later; clearing the last open level returns to the menu instead.
-    if (stg && !isMvpLocked(stg.district)) {
+    if (stg && !isStageLocked(next)) {
       pickStage(next);
     } else { setScreen(UI_SCREEN.TITLE); }
   }

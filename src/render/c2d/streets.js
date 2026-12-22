@@ -73,6 +73,21 @@ const MARK = MATERIALS.street.mark;   // every line on a field is this one white
 // axis-aligned stripes with a square white box on a tilted field read as a
 // mistake. Shared by the whole-cuadra estadios and by plaza/stadium parcels, so
 // a plaza gets exactly the estadio's field.
+// UNA RAYA DE TIZA (`materials.json → streets.field.chalk`): la base blanca y encima el grano, el polvo de los lados y las
+// briznas que asoman. `draw` traza el camino con el estilo puesto
+const CHALK = ST.field.chalk;
+//: las texturas de la tiza, por su nombre en el registro
+const CHALK_TEX = { chalk: (k) => textureFor(ctx, "chalk", k), chalkDust: (k) => textureFor(ctx, "chalkDust", k), chalkWear: (k) => textureFor(ctx, "chalkWear", k) };
+function chalk(width, draw = () => ctx.stroke()) {
+  const k = textureScale(), alpha = ctx.globalAlpha;
+  ctx.strokeStyle = MARK; ctx.lineWidth = width * CHALK.baseK; ctx.globalAlpha = alpha * CHALK.baseA; draw();
+  ctx.globalAlpha = alpha;
+  for (const [name, widthK] of CHALK.layers) {
+    const tex = CHALK_TEX[name](k);
+    if (tex) { ctx.strokeStyle = tex; ctx.lineWidth = width * widthK; draw(); }
+  }
+  ctx.strokeStyle = MARK; ctx.lineWidth = width;
+}
 function paintField(path, F, sport) {
   ctx.save();
   ctx.clip(path, "evenodd");
@@ -89,13 +104,14 @@ function paintField(path, F, sport) {
     ctx.strokeStyle = ST.field.lines; ctx.lineWidth = 2; ctx.stroke(path); return; }
   ctx.fillStyle = ST.field.mow;                            // mow stripes, along the pitch
   for (let sy = -hh; sy < hh; sy += 14) ctx.fillRect(-hw, sy, hw * 2, 7);
+  if (textureScale() >= ST.field.turfScale) overlayTexture(ctx, "turf", textureScale(), () => ctx.fillRect(-hw * 1.2, -hh * 1.2, hw * 2.4, hh * 2.4));
   // LEVEL OF DETAIL. 27 of the map's canchas are under 60 px on their short
   // side; a halfway line and a centre circle on a 16x28 px pitch is not a
   // football pitch, it is two white marks and an outline. Below the threshold
   // the grass and the kerb say everything.
   if (Math.min(hw, hh) < 22) {
     ctx.restore();
-    ctx.strokeStyle = MARK; ctx.lineWidth = 2; ctx.stroke(path);
+    chalk(2, () => ctx.stroke(path));
     return;
   }
   // THE TOUCHLINE IS THE PITCH FOOTPRINT, at the acera's inner edge — there is
@@ -111,8 +127,8 @@ function paintField(path, F, sport) {
   // halfway line and centre circle. La Plaza is nearly twice that.
   const m = Math.max(6, Math.min(hw, hh) * 0.10);          // marking inset
   ctx.strokeStyle = MARK; ctx.lineWidth = 2; ctx.fillStyle = MARK;
-  ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, hh); ctx.stroke();       // halfway line
-  ctx.beginPath(); ctx.arc(0, 0, Math.min(hw, hh) * 0.26, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -hh); ctx.lineTo(0, hh); chalk(2);       // halfway line
+  ctx.beginPath(); ctx.arc(0, 0, Math.min(hw, hh) * 0.26, 0, Math.PI * 2); chalk(2);
   const flush = F.boxes === "penalty" && F.poly?.length === 8;
   if (flush) {
     ctx.save();
@@ -120,22 +136,21 @@ function paintField(path, F, sport) {
     paintFlushAreasAndGoals(F);
     ctx.restore();
   } else if (F.boxes !== "penalty") paintGoals(hw, hh, F);
-  ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, Math.PI * 2); ctx.fill();          // centre spot
+  ctx.beginPath(); ctx.arc(0, 0, 0.8, 0, Math.PI * 2); chalk(1.7);          // centre spot
   if (!flush && F.boxes !== false && hw >= 80 && hh >= 55) {
     const { bw, bh, inset, spot } = penaltyArea(hw, hh, F.boxes);   // la misma que usa la tanda (`game/shootout.js`)
     for (const sd of [-1, 1]) {
       const x0 = sd < 0 ? -hw + inset : hw - inset - bw;
-      ctx.strokeRect(x0, -bh, bw, bh * 2);                                     // penalty area
+      chalk(2, () => ctx.strokeRect(x0, -bh, bw, bh * 2));                                     // penalty area
       if (F.boxes !== "penalty") {
         const gx = sd < 0 ? -hw + m : hw - m - bw * 0.38;
-        ctx.strokeRect(gx, -bh * 0.45, bw * 0.38, bh * 0.9);                   // goal box
+        chalk(2, () => ctx.strokeRect(gx, -bh * 0.45, bw * 0.38, bh * 0.9));                   // goal box
       }
-      ctx.beginPath(); ctx.arc(sd * (hw - spot), 0, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sd * (hw - spot), 0, 0.8, 0, Math.PI * 2); chalk(1.7);
     }
   }
   ctx.restore();
-  ctx.strokeStyle = MARK; ctx.lineWidth = F.boxes === false ? 2.6 : 2;
-  ctx.stroke(path);                                             // pitch touchline
+  chalk(F.boxes === false ? 2.6 : 2, () => ctx.stroke(path));                                             // pitch touchline
 }
 
 // LA PORTERÍA DE PIE (`materials.json → streets.field.goal3d`). En el suelo queda el marco de atrás (lo
@@ -251,11 +266,10 @@ function paintFlushAreasAndGoals(F) {
     const at = (t, inset = 0) => [ax + dx * t + nx * inset, ay + dy * t + ny * inset];
     const a = at(0.2), b = at(0.8);
     const ai2 = at(0.2, depth), bi2 = at(0.8, depth);
-    ctx.strokeStyle = MARK; ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(...a); ctx.lineTo(...ai2); ctx.lineTo(...bi2); ctx.lineTo(...b);
-    ctx.stroke();
-    ctx.beginPath(); ctx.arc(mx + nx * depth * 0.72, my + ny * depth * 0.72, 1.6, 0, Math.PI * 2); ctx.fill();
+    chalk(2);
+    ctx.beginPath(); ctx.arc(mx + nx * depth * 0.72, my + ny * depth * 0.72, 0.8, 0, Math.PI * 2); chalk(1.7);
     ctx.strokeStyle = ST.field.goals;
     ctx.lineWidth = Math.max(1.4, Math.min(2.4, F.hh * 0.035));
     ctx.beginPath();

@@ -13,7 +13,7 @@ import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hu
 import { input, readInput, pollGamepad, applyTouch } from "./input.js";
 import { advanceStroller, strollFree } from "./strollers.js";
 import { keepApart } from "./crowd.js";
-import { advanceMatches, maintainPenaltyOffer } from "./matches.js";
+import { advanceMatches, inTribune, maintainPenaltyOffer } from "./matches.js";
 import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, petFree } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
@@ -23,6 +23,7 @@ import { tutorialTick } from "./tutorial.js";
 import { economy, COINS_PER_PICKUP } from "./economy.js";
 import ACTORS from "../assets/actors.json" with { type: "json" };
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };   // la tarima del DJ: su choque es su dibujo
+import { advanceRaver } from "./rave.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import { tuning } from "./tuning.js";
 import { advanceFerries, carry, deckAt, ferries, muelleAt, routePoint } from "./ferries.js";
@@ -321,6 +322,7 @@ export function update(dt) {
     // su calle auxiliar y las bajadas y el Muelle del Faro son ROAD/BRIDGE.
     // El build todavía la cuenta en DRIVABLE para su compuerta de alcance; eso
     // sólo la hace más permisiva, nunca deja una entrega sin calle.
+    if (!afloat && inTribune(x, y)) return true;
     const c = W.surfaceAt(x, y);
     // A BOAT'S WORLD IS THE INVERSE OF A CAR'S. Water is the only ground she
     // has, and everything else is a wall — including the muelle deck (BRIDGE),
@@ -1235,6 +1237,7 @@ export function advanceEntities(dt, withPlayer = true) {
     const oldX = pe.x, oldY = pe.y;
     if (pe.stroll) advanceStroller(pe, dt);                                       // paseando por el parque o la Catedral
     else if (pe.editorRoute) { advanceEditorRoute(pe, dt); pe.ph += dt * 6; }
+    else if (pe.rave) advanceRaver(pe, performance.now() / 1000 * FERIA.dj.view3d.pump.speed * Math.PI, SIM.crowds.feriaAudience, W.PX_PER_M); // el reloj del dibujo del DJ
     else if (pe.stationary) pe.ph += dt * 2;
     else if (pe.bus) advancePassenger(pe, dt);                                   // waiting at / boarding / leaving a parada
     else if (pe.road) advancePed(pe, dt);

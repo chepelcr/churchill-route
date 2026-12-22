@@ -8,7 +8,8 @@ import { groundById, teamById } from "../../game/matches.js";
 import { Game } from "../../game/index.js";
 import { aimSide, charge, dive, prize, pull, release, stepShootout } from "../../game/penalties.js";
 import { leaveShootout, restartShootout, setShootoutTeams } from "../../game/shootout.js";
-import { pickGoal, pickSling, slingToScreen } from "../../render/cameras/index.js";
+import { pickGoal, pickSling, slingDown, slingToScreen } from "../../render/cameras/index.js";
+import { isPenaltyStage, settlePenaltyStage } from "../../game/penaltyStage.js";
 import { currentPlayer } from "../../game/profile.js";
 import { useT } from "../../i18n/index.js";
 import CoinIcon from "../CoinIcon.jsx";
@@ -21,13 +22,14 @@ import { PixelCells } from "../avatar/PixelAvatar.jsx";
 // bajás y corrés al punto mientras baja la cámara y la gente del partido se acomoda. Ya abajo se elige el equipo
 // —cualquiera, juegue hoy o no— y se tira y se ataja por turnos. Puntarenas es local: si elegís otro, el rival es
 // Puntarenas; con Puntarenas, el que esté jugando ahí, o el que querás. Se tira con una resortera: se jala hacia atrás y se
-// suelta, y pasado el círculo es inestable; se ataja tocando el lado y la altura. En teclado, flechas y espacio. El reloj del mundo queda en pausa (`App.jsx`).
+// En el nivel de Historia no se elige: se juega por Puntarenas contra el que esté ahí, y se gana la tanda para superarlo.
+// suelta, y la flecha pintada en el césped (`three/pullArrow.js`) dice cómo: pasada la raya es inestable; se ataja tocando el lado y la altura. En teclado, flechas y espacio. El reloj del mundo queda en pausa (`App.jsx`).
 const { teams, home, penalties: P } = FOOTBALL;
 const SOUND = { whistle: "whistle", kick: "kick", save: "crowd_ooh", out: "crowd_ooh" };
 
 function Stage({ shoot, onScore, onOver }) {
   const t = useT();
-  const pad = useRef(null), sling = useRef(null);
+  const pad = useRef(null);
   const [view, setView] = useState({ phase: "aim", turn: 0, outcome: null, settled: false });
   useEffect(() => {
     let raf = 0, last = 0, seen = "";
@@ -43,10 +45,13 @@ function Stage({ shoot, onScore, onOver }) {
     };
     const move = (e) => {
       if (from?.[0] !== e.pointerId) return;
-      // lo que corre el dedo, llevado al piso desde los pies: la liga le sigue el paso toque donde toque
+      // lo que corre el dedo, llevado al piso desde los pies: la flecha le sigue el paso toque donde toque
       const foot = slingToScreen(shoot, 0, 0), r = el.getBoundingClientRect(); if (!foot) return;
       const p = pickSling(shoot, foot[0] + (e.clientX - from[1]) / r.width * 2, foot[1] - (e.clientY - from[2]) / r.height * 2);
-      if (p) pull(g, p.side / P.pull.radiusM, p.back / P.pull.radiusM); else pull(g, 0, 0);
+      if (!p) { pull(g, 0, 0); return; }
+      // jalar derecho para abajo es tirar al centro, esté donde esté la cámara
+      const c = Math.cos(shoot.down) / P.pull.radiusM, s = Math.sin(shoot.down) / P.pull.radiusM;
+      pull(g, p.side * c - p.back * s, p.side * s + p.back * c);
     };
     const up = (e) => { if (from?.[0] === e.pointerId) { from = null; release(g); } };
     const drop = () => { from = null; g.charging = false; g.power = 0; };
@@ -66,23 +71,6 @@ function Stage({ shoot, onScore, onOver }) {
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", drop);
     window.addEventListener("keydown", key); window.addEventListener("keyup", key);
-    // LA RESORTERA: el círculo de lo estable y la liga, dibujados sobre el piso de la cancha
-    const [ring, band, knob] = sling.current.children;
-    const draw = () => {
-      const on = aiming(), w = el.clientWidth, h = el.clientHeight;
-      sling.current.style.display = on ? "" : "none";
-      if (!on) return;
-      const px = (side, back) => { const p = slingToScreen(shoot, side, back); return p ? [(p[0] + 1) / 2 * w, (1 - p[1]) / 2 * h] : [0, h * 2]; };
-      const path = (pts) => pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join("");
-      const R = P.pull.radiusM, k = g.power * R, a = -g.aim.x / (P.goalWM / 2) * P.pull.cornerDeg * Math.PI / 180, end = [Math.sin(a) * k, Math.cos(a) * k];
-      ring.setAttribute("d", path(Array.from({ length: 48 }, (_, i) => px(Math.cos(i / 24 * Math.PI) * R * P.overPower, Math.sin(i / 24 * Math.PI) * R * P.overPower))) + "Z");
-      // la liga sale de los dos lados del que tira
-      const tip = px(...end), c = Math.cos(a) * 0.45, s = -Math.sin(a) * 0.45;
-      band.setAttribute("d", k ? path([px(c, s), tip, px(-c, -s)]) : "");
-      knob.setAttribute("cx", tip[0]); knob.setAttribute("cy", tip[1]); knob.style.display = k ? "" : "none";
-      sling.current.dataset.wild = g.power > P.overPower;
-      sling.current.dataset.pulling = k > 0;
-    };
     const frame = (now) => {
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
       last = now;
@@ -95,9 +83,10 @@ function Stage({ shoot, onScore, onOver }) {
       for (const e of g.events.splice(0)) {
         sfx.play(e.type === "over" ? (e.winner === 0 ? "crowd_goal" : "whistle") : e.type === "goal" ? (e.turn === 0 ? "crowd_goal" : "crowd_ooh") : SOUND[e.type]);
         if (["goal", "save", "out"].includes(e.type)) onScore(g.kicks.map((k) => [...k]));
-        if (e.type === "over") onOver({ winner: g.winner, coins: prize(g) });
+        if (e.type === "over") onOver({ winner: g.winner, coins: prize(g) }, g);
       }
-      draw();
+      if (aiming()) shoot.down = slingDown(shoot);
+      el.dataset.pulling = aiming() && g.power > 0;
       const now_ = `${g.phase}|${g.turn}|${g.outcome}|${shoot.settled}`;
       if (now_ !== seen) { seen = now_; setView({ phase: g.phase, turn: g.turn, outcome: g.outcome, settled: shoot.settled }); }
       raf = requestAnimationFrame(frame);
@@ -112,13 +101,13 @@ function Stage({ shoot, onScore, onOver }) {
     <div ref={pad} className="penalty-pad" data-phase={view.phase} data-turn={view.turn} data-settled={view.settled} role="img" aria-label={t("penalties.canvas")} />
     {shout && <div className="penalty-shout" role="status" data-good={(view.outcome === "goal") === (view.turn === 0)}>{shout}</div>}
     {help && <p className="penalty-help" data-low={aiming}>{t(help)}</p>}
-    <svg ref={sling} className="penalty-sling" aria-hidden="true"><path className="ring" /><path className="band" /><circle r="11" /></svg>
   </>;
 }
 
 export default function PenaltiesScreen({ onDone }) {
   const t = useT();
-  const playing = groundById(P.fields[0])?.match?.teams[1];
+  const story = isPenaltyStage(Game.state.stage), field = story ? Game.state.stage.venue : P.fields[0];
+  const playing = groundById(field)?.match?.teams[1];
   const [mine, setMine] = useState(home), [foe, setFoe] = useState(playing || teams[1].id);
   const [round, setRound] = useState(0), [kicks, setKicks] = useState([[], []]), [over, setOver] = useState(null);
   // `arriving`: el vehículo se estaciona y todos se acomodan; `ready`: la cámara ya está abajo; `leaving`: de vuelta
@@ -134,7 +123,7 @@ export default function PenaltiesScreen({ onDone }) {
       if (s.stage === "play") setStage((now) => (now === "arriving" ? "ready" : now));
       raf = requestAnimationFrame(watch);
     };
-    Game.enterShootout(P.fields[0], currentPlayer().avatar).then((s) => {
+    Game.enterShootout(field, currentPlayer().avatar).then((s) => {
       if (gone) return;
       if (!s) { setStage("failed"); return; }
       shoot.current = s; watch();
@@ -150,10 +139,12 @@ export default function PenaltiesScreen({ onDone }) {
     sfx.play("menu_select"); setKicks([[], []]); setOver(null); setRound((n) => n + 1);
     setShootoutTeams(shoot.current, mine, rival); restartShootout(shoot.current);
   };
-  const picking = round === 0, team = (id, i) => ({ ...teamById[id], color: kitColor(teamById[id].kit), score: kicks[i].filter(Boolean).length, pens: kicks[i] });
+  useEffect(() => { if (story && stage === "ready" && round === 0) begin(); }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  const picking = round === 0 && !story, team = (id, i) => ({ ...teamById[id], color: kitColor(teamById[id].kit), score: kicks[i].filter(Boolean).length, pens: kicks[i] });
   const ctx = {
     picking,
     finished: !!over,
+    stageWon: story && over?.winner === 0, canRetry: !!over && !(story && over.winner === 0), canLeave: !(story && over?.winner === 0),
   };
   useEffect(() => {
     const key = (e) => { if (e.key === "Escape") leave(); };
@@ -180,14 +171,15 @@ export default function PenaltiesScreen({ onDone }) {
     </>,
     start: () => <button type="button" className="btn gold" onClick={begin}>{t("penalties.start")}</button>,
     again: () => <button type="button" className="btn gold" onClick={begin}>{t("penalties.again")}</button>,
+    finish: () => <button type="button" className="btn gold" onClick={leave}>{t("penalties.finish")}</button>,
     leave: () => <button type="button" className="btn secondary" onClick={leave}>{t("penalties.leave")}</button>,
   };
   const slot = (region) => <Slots screen={UI_SCREEN.PENALTIES} region={region} ctx={ctx} slots={SLOTS} />;
   const down = stage === "ready";
   return (
     <div className="penalties" data-stage={stage}>
-      {down && !picking && <>
-        <Stage key={round} shoot={shoot.current} onScore={setKicks} onOver={(r) => { if (r.coins) economy.addCoins(r.coins); setOver(r); }} />
+      {down && round > 0 && <>
+        <Stage key={round} shoot={shoot.current} onScore={setKicks} onOver={(r, g) => { if (r.coins) economy.addCoins(r.coins); settlePenaltyStage(g, rival, r.coins); setOver(r); }} />
         <Scoreboard board={{ home: team(mine, 0), away: team(rival, 1), phase: over ? "over" : "shootout", winner: over?.winner, cheer: null, only: true }} slots={P.kicks} />
       </>}
       {stage === "failed" && <p className="penalty-help" role="alert">{t("penalties.nogl")}</p>}

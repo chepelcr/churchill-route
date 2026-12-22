@@ -13,18 +13,21 @@
 //
 // Cada sprite se pone con su matriz compuesta con la de la cámara (`setTransform`) y la base se repone al
 // final: nunca `save/translate/restore` por sprite (CLAUDE.md, «NINGÚN SPRITE SE PONE CON save/translate/restore»).
+import { fanPose } from "../../game/fans.js";
+import FOOTBALL from "../../content/football.json" with { type: "json" };
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import { FRAMES, avatarKey, composeAvatar, crownRows, poseFor, statureOf } from "../../avatar/index.js";
 import { modelFor } from "../../avatar/models.js";
 import { rigOf } from "../../avatar/voxel.js";
 import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
-import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
-import { reachArms } from "../../avatar/skeleton.js";
+import { advanceGait, gaitPose, newGait, isDance } from "../../game/gait.js";
+import { reachArms, legScale } from "../../avatar/skeleton.js";
 import { costumePieces, costumeReach, robedBody } from "../../avatar/costumes.js";
 import { chairFit, chairPieces, pushCycle, seatInChair } from "../../avatar/wheelchair.js";
 
 const S2 = AVATARS.sprite2d;
-const SWIM_FRAMES = 4;
+const SWIM_FRAMES = 4, FAN_FRAMES = FOOTBALL.stands.spriteFrames;
+const isFan = (arms) => arms?.startsWith?.("fan:");
 const TAU = Math.PI * 2;
 const ELEV = (S2.elevDeg * Math.PI) / 180;
 
@@ -95,7 +98,7 @@ export function spriteFrame(profile, pose, act, frame, direction, force = false)
 function poseOf(carved, act, k, seated, arms, lying = false, reach = null) {
   let mine = poses.get(carved);
   if (!mine) { mine = new Map(); poses.set(carved, mine); }
-  const key = `${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}`;
+  const key = `${act}|${k}|${seated || 0}|${arms || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}`;
   let pose = mine.get(key);
   if (pose) return pose;
   const rig = { ...rigOf(carved), cellM: AVATARS.gait.scale.walkTopM / crownRows() };
@@ -107,7 +110,9 @@ function poseOf(carved, act, k, seated, arms, lying = false, reach = null) {
   }
   // el crol en `SWIM_FRAMES` cuadros: el reloj de la brazada en el medio del cuadro `k` (`gait.js → armsPose`)
   if (arms === "swim") gait.t = ((k + 0.5) / SWIM_FRAMES) * TAU / 3.2;
-  pose = gaitPose(gait, rig, { rot: new Float32Array(48), root: [0, 0, 0] }, { seated, arms });
+  pose = gaitPose(gait, rig, { rot: new Float32Array(48), root: [0, 0, 0] }, { seated, arms, ph: isDance(arms) ? ((k + 0.5) / S2.danceFrames) * TAU : 0 });
+  // EN LA GRADA (`game/fans.js`): el gesto que tenga, en su escalón o de pie
+  if (isFan(arms)) pose = fanPose(rig, carved.joints, arms.slice(4), (k + 0.5) / FAN_FRAMES);
   if (reach) reachArms(pose, carved.joints, reach);
   // acostada: la cadera (hueso 0) un cuarto de vuelta alrededor de su derecha — boca arriba la cara al cielo,
   // boca abajo (`"down"`, quien nada) la cara al agua y la cabeza hacia adelante
@@ -122,7 +127,7 @@ function poseOf(carved, act, k, seated, arms, lying = false, reach = null) {
  * acostada, quien nada); si no, desde arriba en ángulo, en la dirección `dir` de `sprite2d.dirs`.
  */
 function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = false, lying = false, reach = null, cut = -Infinity, dress = null, chair = null) {
-  const key = `${keyOf(profile)}|${top ? "top" : dir}|${act}|${k}|${seated ? 1 : 0}|${arms || ""}|${helmet || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}|${cut}|${dress?.key || ""}|${chair ? chair.model + chair.color : ""}`;
+  const key = `${keyOf(profile)}|${top ? "top" : dir}|${act}|${k}|${seated || 0}|${arms || ""}|${helmet || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}|${cut}|${dress?.key || ""}|${chair ? chair.model + chair.color : ""}`;
   let s = baked.get(key);
   if (s) { baked.delete(key); baked.set(key, s); return s; }
   const carved = modelFor(profile);
@@ -148,12 +153,15 @@ function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = fal
   return remember(baked, key, { canvas: toCanvas(b.width, b.height, b.data), w: b.width, h: b.height, ax: b.ax, ay: b.ay, px: S2.cellPx }, S2.bakeCache);
 }
 
+// De frente se le ven las piernas colgando; de espaldas las tapa su propio escalón
+const benchCut = (seated, alpha) => (seated === "bench" && Math.cos(alpha) < 0.35 ? 0 : -Infinity);
+
 /** El modelo de una persona de la gradería, horneado del lado `alpha` y con la inclinación `elev` (`three/crowd.js`);
  *  null mientras se talla. No se guarda aquí: vive en el atlas de quien lo pide. */
 export function bakeCrowdFrame(profile, alpha, elev, px, seated, arms) {
   const carved = modelFor(profile);
   if (!carved) return null;
-  const b = bakeSprite(carved, poseOf(carved, "idle", 0, seated, arms), alpha, elev, px);
+  const b = bakeSprite(carved, poseOf(carved, "idle", 0, seated, arms), alpha, elev, px, null, benchCut(seated, alpha));
   return { canvas: toCanvas(b.width, b.height, b.data), w: b.width, h: b.height, ax: b.ax, ay: b.ay };
 }
 
@@ -217,7 +225,7 @@ const TSURU_DIRS = ["front", "right", "back", "left"];
  */
 export function paintAvatarSprite(g, profile, o) {
   const moving = o.moving ?? (o.owner && typeof o.owner === "object" ? movingOf(o.owner, o.x, o.y) : false);
-  const pose = poseFor(profile, o.seated ? "sit" : "stand"), seated = pose === "sit";
+  const pose = poseFor(profile, o.seated ? "sit" : "stand"), seated = pose === "sit" && (o.seated || true);
   // en su silla de ruedas, si quien llama no dice otra cosa (`o.chair`: null, sin silla); rodando, «roll»
   const chair = o.chair !== undefined ? o.chair : profile.wheelchair?.enabled ? profile.wheelchair : null;
   const act = moving && !seated ? "walk" : moving && chair ? "roll" : "idle";
@@ -238,8 +246,10 @@ export function paintAvatarSprite(g, profile, o) {
   let sp = null;
   {
     const dir = ((Math.round((alpha / TAU) * S2.dirs) % S2.dirs) + S2.dirs) % S2.dirs;
-    const k = act !== "idle" ? ((Math.floor(turns * S2.walkFrames) % S2.walkFrames) + S2.walkFrames) % S2.walkFrames : 0;
-    sp = bakedFrame(profile, dir, act, k, seated, o.arms, o.helmet, o.force, false, false, null, -Infinity, o.dress, chair);
+    const fan = isFan(o.arms), D = fan ? FAN_FRAMES : S2.danceFrames, k = act === "idle" && (fan || isDance(o.arms)) ? ((Math.floor(turns * D) % D) + D) % D : act !== "idle" ? ((Math.floor(turns * S2.walkFrames) % S2.walkFrames) + S2.walkFrames) % S2.walkFrames : 0;
+    sp = bakedFrame(profile, dir, act, k, seated, o.arms, o.helmet, o.force, false, false, null, benchCut(seated, (dir * TAU) / S2.dirs), o.dress, chair);
+    // mientras se hornea su gesto se queda en el de descanso, no en el sprite plano
+    if (!sp && fan) sp = bakedFrame(profile, dir, act, 0, "bench", "fan:rest", o.helmet, true, false, false, null, benchCut("bench", (dir * TAU) / S2.dirs), o.dress, chair);
   }
   let flatHelmet = false;
   if (!sp) {

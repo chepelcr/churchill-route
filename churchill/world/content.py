@@ -170,6 +170,8 @@ CUSTOMER_DEFS = _cu["customers"]
 
 STAGES = _st["stages"]
 CROSSING_STAGES = _st["crossingStages"]
+#: Los niveles de penales: se maneja a una cancha y se gana la tanda.
+PENALTY_STAGES = _st["penaltyStages"]
 LANCHA_DEFS = _st["lanchas"]
 
 #: The east end of the sea front — where Paseo León Cortés runs out.

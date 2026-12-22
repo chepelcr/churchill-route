@@ -1,9 +1,6 @@
 {
-  "_note": "LA FOTO DE CADA NIVEL en el modo Historia (`ui/screens/StageSelect.jsx`): una vista 3D de costado de lo que el nivel es, sacada con la cámara libre por `tools/shot-stages.mjs` y guardada en `public/stages/<id>.jpg`. Por nivel: `lm` (el hito al que se mira), `poi` (un punto del mapa por su nombre) o `ll` [lat, lon]; `ferry` (+ `along` 0..1) un punto de la ruta de una lancha; `fromLm` pone el ojo en otro hito en vez de `fromDeg`/`distM`, corrido `fromOffsetM` hacia lo que se mira; `fromDeg` el rumbo de brújula DESDE donde mira la cámara (0 norte, 90 este); `distM` cuán lejos y `heightM` cuán alto está el ojo; `aimM` a qué alto del hito apunta; `hour` 0..1 del día (`simulation.json → day`). Cambiar un encuadre es editar esto y volver a correr la herramienta.",
-  "size": [
-    640,
-    360
-  ],
+  "_note": "LA FOTO DE CADA NIVEL en el modo Historia (`ui/StageShot.jsx`: el selector y el garaje; `size` es más ancha que los dos marcos para que nunca se corte arriba ni abajo): una vista 3D de costado de lo que el nivel es, sacada con la cámara libre por `tools/shot-stages.mjs` y guardada en `public/stages/<id>.jpg`. Por nivel: `lm` (el hito al que se mira), `poi` (un punto del mapa por su nombre) o `ll` [lat, lon]; `ferry` (+ `along` 0..1) un punto de la ruta de una lancha; `fromLm` pone el ojo en otro hito en vez de `fromDeg`/`distM`, corrido `fromOffsetM` hacia lo que se mira; `fromDeg` el rumbo de brújula DESDE donde mira la cámara (0 norte, 90 este); `distM` cuán lejos y `heightM` cuán alto está el ojo; `aimM` a qué alto del hito apunta; `hour` 0..1 del día (`simulation.json → day`). Cambiar un encuadre es editar esto y volver a correr la herramienta.",
+  "size": [1120, 360],
   "shots": {
     "s1": {
       "lm": "faro",
@@ -62,6 +59,14 @@
       "heightM": 35,
       "aimM": 6,
       "hour": 0.3
+    },
+    "s9": {
+      "lm": "estadio",
+      "fromDeg": 215,
+      "distM": 95,
+      "heightM": 42,
+      "aimM": 2,
+      "hour": 0.55
     },
     "s8": {
       "ferry": "pitahaya",

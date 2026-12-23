@@ -2,12 +2,12 @@
 // puente de hamaca, los túneles con sus horcones, el salón de adentro del cerro con lo que esconde, los rótulos de madera y la
 // neblina. Todo de madera, bejuco y piedra. Las medidas y las tintas, `feriaAssets.json → iriria.view3d.isle`; por dónde va cada
 // sendero y qué es cada tramo, `domain/isle.js`.
-import { garden, isleOf, rnd, speakers } from "../../domain/isle.js";
+import { garden, isleOf, rnd, signsOf, speakers } from "../../domain/isle.js";
 import { SPECIES, creature, isMesh, lump, mix, pick, rock } from "./isleFlora.js";
 import { face, gems, glints, litRig, rockLight, shrooms, spike } from "./isleCave.js";
-import { bulbText } from "./bulbFont.js";
 import { piece } from "./rigPiece.js";
 import { turned } from "../../game/feriaMotion.js";
+import { GATE } from "../../game/feriaGates.js";
 
 const TAU = Math.PI * 2, { cos, sin, hypot, min, max, round, floor } = Math;
 const side3 = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
@@ -138,7 +138,7 @@ function fence(R, V, t) {
 /** EL PUENTE COLGANTE entre los dos cerros, como los del bosque nuboso de Monteverde: dos cables que bajan en V desde lo alto de
  *  las torres hasta la baranda, un tirante cada tanto, la malla de los lados y el piso de paneles de rejilla, con su musgo. */
 function hangingRun(R, V, rows, posts = true) {
-  const I = V.isle, K = I.inks, B = I.walk.hanging, w = I.walk.halfM, G = isleOf(V), n = rows.length - 1, mesh = isMesh(R), first = posts ? round(B.inM / 0.5) : 0, tower = posts ? B.towerM : B.hallM, last = n - first, C = K.bridge;
+  const I = V.isle, K = I.inks, B = I.walk.hanging, w = I.walk.halfM, G = isleOf(V), n = rows.length - 1, mesh = isMesh(R), first = posts ? round(B.inM / 0.5) : 0, tower = posts ? rows[0].trail.towerM ?? B.towerM : B.hallM, last = n - first, C = K.bridge;
   for (let i = 0; i < n; i += 2) {
     const a = rows[i], b = rows[min(n, i + 2)], p = (q, x, z) => at(q, x * w, z);
     R.at(a.p[2], () => {
@@ -247,15 +247,21 @@ function speaker(R, V, { p: [u, v, z], f }) {
     if (isMesh(R)) for (const d of [-0.34, 0.28]) R.line([...ring(d, r * 0.99), ring(d, r * 0.99)[0]], 0.06, K.rope);
   });
 }
-/** Un rótulo de madera: dos horcones, la tabla y su palabra. */
-function signpost(R, V, { at: [u, v], deg, text }) {
-  const K = V.isle.inks, z = isleOf(V).height(u, v), a = deg * Math.PI / 180;
-  R.at(z + 1.5, () => piece(R, null, turned(a, [u, v, z]), (R) => { const w = text.length * 0.13 + 0.35; for (const e of [-1, 1]) R.line([[0, e * (w - 0.15), -0.4], [0, e * (w - 0.15), 1.75]], 0.16, K.wood[0]); R.box(0, 0, 0.85, 1.6, 0.12, w * 2, K.wood[1]); R.box(0, 0, 1.6, 1.68, 0.2, w * 2 + 0.2, K.thatch[0]); wood(R, text, w, K.sign); }));
-}
-// las letras, de bloquecitos sobre las dos caras de la tabla
-function wood(R, text, w, ink) {
-  if (R.shadow || !isMesh(R)) return; const c = min(0.075, (w * 2 - 0.3) / (text.length * 6));
-  for (const e of [-1, 1]) for (const [x, y] of bulbText(text)) R.box(e * 0.07, -e * x * c, 1.225 + (y - 0.5) * c, 1.225 + (y + 0.5) * c, 0.03, c, ink);
+/** Un rótulo de madera, a lo largo de su sendero: dos horcones, la tabla y el nombre, en una o dos líneas que siempre caben. */
+function signpost(R, V, { lines, p: [u, v, z], f, s }) {
+  const K = V.isle.inks, G = isleOf(V), w = max(...lines.map((t) => t.length)) * 0.13 + 0.35, H = 0.75, Z = 1.2, PX = 64, on = (x, y, h) => [u + f[0] * x + s[0] * y, v + f[1] * x + s[1] * y, z + h], a = Math.atan2(f[1], f[0]);
+  R.at(z + 1.5, () => {
+    for (const e of [-1, 1]) { const p = on(e * (w - 0.15), 0, Z + H + 0.15); R.line([[p[0], p[1], min(z, G.height(p[0], p[1])) - 0.4], p], 0.16, K.wood[0]); }
+    R.box(u, v, z + Z, z + Z + H, w * 2, 0.12, K.wood[1], a); R.box(u, v, z + Z + H, z + Z + H + 0.08, w * 2 + 0.2, 0.2, K.thatch[0], a);
+    if (!R.shadow) for (const e of [1, -1]) {
+      const n = [s[0] * e, s[1] * e, 0], o = on(0, 0.1 * e, Z + H / 2); if (!R.faces(o, n)) continue;
+      const hw = w * PX, hh = H / 2 * PX, d = n[0] * -f[1] + n[1] * f[0] > 0 ? 1 : -1;
+      R.panel(o, [f[0] * d / PX, f[1] * d / PX, 0], [0, 0, -1 / PX], [-hw, -hh, hw, hh], (ctx) => {
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = K.sign;
+        const row = hh * 2 / lines.length; lines.forEach((t, i) => { ctx.font = `${row * (lines.length > 1 ? 0.84 : 0.72)}px '${GATE.font}', sans-serif`; ctx.fillText(t, 0, (i + 0.5) * row - hh + 2, hw * 2 - 14); });
+      }, `sendero:${lines.join(" ")}`, true);
+    }
+  });
 }
 
 export function roomsAndTrails(R, V) {
@@ -264,7 +270,7 @@ export function roomsAndTrails(R, V) {
   for (const J of isleOf(V).joints) joint(R, V, J);
   for (const t of isleOf(V).trails) for (const r of runsOf(t)) (r.kind === "ledge" ? ledgeRun : r.kind === "tunnel" ? tunnelRun : r.kind === "bridge" || t.look === "deck" ? bridgeRun : groundRun)(R, V, t, r.rows);
   for (const [u, v] of I.trailLamps) { const z = isleOf(V).height(u, v); R.at(z + 1, () => R.line([[u, v, z - 0.5], [u, v, z + 2], [u + 0.35, v, z + 2.15]], 0.13, I.inks.wood[0])); lamp(R, V, [u + 0.38, v, z + 1.75]); }
-  for (const s of I.signs) signpost(R, V, s);
+  for (const s of signsOf(V)) signpost(R, V, s);
   for (const s of speakers(V)) speaker(R, V, s);
   for (const H of isleOf(V).halls) room(R, V, H);
   if (isMesh(R)) { const O = isleOf(V).cable; for (const rows of Object.values(O.lanes)) { let run = []; const done = () => { if (run.length > 1) bore(R, V, run, { half: run[0].half, high: run[0].high, drop: 1, every: 10, sides: 14, sky: true }); run = []; }; rows.forEach((q, i) => { if ([-1, 0, 1].some((k) => rows[i + k]?.kind === "tunnel")) run.push(q); else done(); }); done(); } }

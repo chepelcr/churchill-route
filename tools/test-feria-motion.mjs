@@ -90,7 +90,7 @@ test("de la puerta al asiento se sube por gradas: nunca un escalón que haya que
       const F = seatFrame(V.form, V, rM, M, i), way = boardWay(ride, F, key, 1.3, M);
       assert.ok(way.flat().every(Number.isFinite), kind);
       // de la plataforma para adentro: pasos de menos de medio metro, y el piso del barco, que sube despacio
-      const top = way.findIndex((p) => p[2] >= L.h - 1e-6);
+      const top = way.findIndex((p) => p[2] >= L.h + ((key === "out" && V.gates.outZ) || 0) - 1e-6);
       for (let k = top + 1; k < way.length; k++) assert.ok(Math.abs(way[k][2] - way[k - 1][2]) < 0.5, `${kind}: un brinco de ${(way[k][2] - way[k - 1][2]).toFixed(2)} m`);
       const at = way.at(-1); assert.ok(Math.hypot(at[0] - F.p[0], at[1] - F.p[1]) < 2.2, `${kind}: queda lejos del asiento`);
     }

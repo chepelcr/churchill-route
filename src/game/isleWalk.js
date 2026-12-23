@@ -4,8 +4,8 @@
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { deckRise } from "../domain/feriaDeck.js";
-import { flumePosts, forest, garden, inTree, isleOf, postHits, speakers } from "../domain/isle.js";
+import { deckRise, inIslet } from "../domain/feriaDeck.js";
+import { flumePosts, forest, garden, inTree, isleOf, postHits, signsOf, speakers } from "../domain/isle.js";
 import { FACING_OFFSET } from "./attractionContact.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
@@ -48,6 +48,8 @@ export function warmIsle() {
   idle(step);
 }
 
+// por la puerta de salida de la Tuca Loca se sale, no se entra: a pie, su portón está cerrado
+const exitBar = () => { const { out, outZ } = FERIA.tuca.view3d.gates, [u, v] = I.flume.at; return [-1, 0, 1].map((e) => [u - out[1] + e * 0.8, v + out[0] - 0.3, 0.45, outZ]); };
 // los troncos, las piedras, los animales y lo construido: círculos [u, v, radio, alto del pie]
 let solids = null;
 const C = 4;
@@ -55,8 +57,8 @@ function solidsNear(u, v) {
   if (!solids) {
     solids = new Map(); const G = isleOf(V), all = [];
     for (const q of forest(V)) all.push([q.o[0], q.o[1], q.r + 1, q.o[2], q]);
-    for (const [a, b, r] of I.stones) all.push([a, b, r * 0.8, G.height(a, b)]);
-    all.push([...I.house.at, I.house.rM + 0.2, I.house.floorM], [...I.campfire.at, I.campfire.rM + 0.2, G.height(...I.campfire.at)], [...I.hollow.relic.at, 1.5, I.hollow.relic.zM], ...flumePosts(V).flatMap((q) => q.feet.filter(Boolean).map((p) => [p[0], p[1], 0.3, G.height(p[0], p[1])])), ...speakers(V).map((q) => [q.p[0], q.p[1], 0.45, q.p[2]]), ...garden(V).map((q) => [q.o[0], q.o[1], q.r + 1, q.o[2], q]), [...I.spring.at, I.spring.rM[1], I.spring.zM]);
+    for (const [a, b, r] of [...I.stones, ...I.islet.rocks]) all.push([a, b, r * 0.8, G.height(a, b)]);
+    all.push([...I.house.at, I.house.rM + 0.2, I.house.floorM], [...I.campfire.at, I.campfire.rM + 0.2, G.height(...I.campfire.at)], [...I.hollow.relic.at, 1.5, I.hollow.relic.zM], ...flumePosts(V).flatMap((q) => q.feet.filter(Boolean).map((p) => [p[0], p[1], 0.3, G.height(p[0], p[1])])), ...speakers(V).map((q) => [q.p[0], q.p[1], 0.45, q.p[2]]), ...exitBar(), ...signsOf(V).flatMap((q) => [-1, 0, 1].map((e) => [q.p[0] + q.f[0] * e, q.p[1] + q.f[1] * e, 0.3, q.p[2]])), ...garden(V).map((q) => [q.o[0], q.o[1], q.r + 1, q.o[2], q]), [...I.spring.at, I.spring.rM[1], I.spring.zM]);
     for (const q of all) for (let a = floor((q[0] - q[2] - 1) / C); a <= floor((q[0] + q[2] + 1) / C); a++) for (let b = floor((q[1] - q[2] - 1) / C); b <= floor((q[1] + q[2] + 1) / C); b++) { const k = a * 1000 + b; (solids.get(k) || solids.set(k, []).get(k)).push(q); }
   }
   return solids.get(floor(u / C) * 1000 + floor(v / C)) || [];
@@ -77,6 +79,16 @@ export function isleFooting(x, y, z, body) {
   const O = G.cableNear(u, v, 2.7 + body); if (O && O.q.kind === "air" && O.q.p[2] - f < 2.4 && f - O.q.p[2] < 3.4) return false;
   return !solidsNear(u, v).some((s) => s[4] ? !path && inTree(V, s[4], u, v, f) : Math.abs(s[3] - f) < 2.2 && hypot(u - s[0], v - s[1]) < s[2] + body * (path ? 0.4 : 1));
 }
+/** EL ISLOTE pegado a la feria se pisa con el tablado: ¿estorban ahí su baranda (`islet.ring`, abierta en cada paso), una mata o una piedra? */
+export function isletFooting(x, y, body) {
+  const p = toIsle(x, y), Y = I.islet; if (!p || !inIslet(W.FERIA?.[0], x, y)) return true;
+  // la góndola sale del islote bajita: debajo de ella no se para nadie
+  const O = isleOf(V).cableNear(...p, 2.7 + body); if (O && O.q.p[2] - FERIA.teleferico.view3d.cabin.bellyM < 2.2) return false;
+  if (Y.gaps.some(([u, v, m]) => hypot(p[0] - u, p[1] - v) < m)) return true;
+  for (const r of [Y.ring, ...Y.necks.flatMap(([u, m]) => [-1, 1].map((e) => Y.neckV.map((v) => [u + e * m, v])))]) for (let i = 0; i < r.length - (r === Y.ring ? 0 : 1); i++) if (toLine(p, r[i], r[(i + 1) % r.length]) < body) return false;
+  return !solidsNear(...p).some((s) => (s[4] ? inTree(V, s[4], ...p, Y.topM) : hypot(p[0] - s[0], p[1] - s[1]) < s[2] + body));
+}
+const toLine = ([u, v], a, b) => { const du = b[0] - a[0], dv = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return hypot(u - a[0] - du * k, v - a[1] - dv * k); };
 /** El escalón que se sube: por el monte, el de una piedra. */
 export const isleRise = (x, y) => (onIsle(x, y) ? I.stepM : 0);
 

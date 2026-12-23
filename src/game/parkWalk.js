@@ -1,9 +1,9 @@
 import MATERIALS from "../assets/materials.json" with { type: "json" };
-import { deckRise } from "../domain/feriaDeck.js";
+import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { attractionContact, contactR } from "./attractionContact.js";
 import { onDanceFloor } from "./rave.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
-import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, onIsle } from "./isleWalk.js";
+import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle } from "./isleWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { dropFeriaVisit, lookFromRide, updateFeriaVisit } from "./feriaVisit.js";
@@ -199,7 +199,8 @@ function nearFeriaRail(x, y) {
       if (Math.abs((x - gate.x) * sx + (y - gate.y) * sy) < 6 * ppm) return false;
     }
   }
-  if (feria.mouths?.some((m) => Math.hypot(x - m.x, y - m.y) < m.w / 2 - gap)) return false;
+  // cada boca del islote: entre sus dos postes se pasa derecho, de un lado al otro del canto
+  if (feria.mouths?.some((m) => Math.abs(x - m.x) < m.w / 2 + ppm * 0.3 - bodyPx && Math.abs(y - m.y) < reach + ppm)) return false;
   return feria.polys.some((ring) => {
     for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) if (segmentPx(x, y, ring[j], ring[j + 1], ring[i], ring[i + 1]) < reach) return true;
     return false;
@@ -208,14 +209,16 @@ function nearFeriaRail(x, y) {
 const nearFeria = (x, y) => !!feria && x >= feria.x0 - margin && x <= feria.x1 + margin && y >= feria.y0 - margin - feria.entrance.len && y <= feria.y1 + margin;
 
 export function feriaFooting(x, y, keepClearOfVehicle = false) {
-  const isle = isleFooting(x, y, feetZ() ?? groundAt(x, y), ON_FOOT.bodyRadiusM);
+  const z = feetZ() ?? groundAt(x, y), isle = isleFooting(x, y, z, ON_FOOT.bodyRadiusM);
+  // de un puente de la isla que pasa por encima del tablado no se salta
+  if (isle === undefined && state.parkWalk?.isleZ != null && z - groundAt(x, y) > 1.2) return false;
   if (isle !== undefined) return isle && (!keepClearOfVehicle || clearOfOthers(x, y));
   if (!nearFeria(x, y) || !W.tileResident(x, y)) return false;
   const surface = W.surfaceAt(x, y);
-  if (surface === SURFACE.WATER || surface === SURFACE.LAND) return false;
+  if ((surface === SURFACE.WATER || surface === SURFACE.LAND) && !inIslet(feria, x, y)) return false;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
   const at = { x, y }, body = bodyPx + (inChair() ? 0.32 : 0.12) * ppm;
-  if ((W.ATTRACTIONS || []).some((A) => attractionContact(A, at, body, ppm)) || nearFeriaRail(x, y)) return false;
+  if ((W.ATTRACTIONS || []).some((A) => attractionContact(A, at, body, ppm)) || nearFeriaRail(x, y) || !isletFooting(x, y, ON_FOOT.bodyRadiusM)) return false;
   return !keepClearOfVehicle || clearOfOthers(x, y);
 }
 

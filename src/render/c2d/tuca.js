@@ -6,7 +6,6 @@ import { doorK, hinge, occupied, put, seatCount, seatFrame, steady, tucaLog } fr
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { flumePosts, rnd } from "../../domain/isle.js";
 import FERIA from "./feriaAssets.json" with { type: "json" };
-import { bulbText } from "./bulbFont.js";
 import { rail } from "./feriaGates.js";
 import { SPECIES, band, cone, isMesh, lump, mix, pick, rock } from "./isleFlora.js";
 import { paintSheets, pond, ribbon } from "./isleWater.js";
@@ -28,13 +27,15 @@ function course(V) {
   let brink = top; while (z(brink) - z(brink + 2) < 0.2) brink++;
   let foot = brink; while (!wet(T.rows[foot].p)) foot++;
   let out = foot; while (wet(T.rows[out % N].p)) out++;
-  const res = { T, N, low, wet, top, lift, brink, foot, out };
+  // donde cae, la laguna queda abierta; unos metros después el tronco entra otra vez al canal de tablones (`mouth`), que cruza la laguna hasta el muelle
+  const mouth = foot + round(V.trough.mouthM / (T.L / N));
+  const res = { T, N, low, wet, top, lift, brink, foot, out, mouth };
   const w = V.trough.halfM * 1.86, h = V.trough.waterM, at = (i, foam = 0, lift = 0) => { const p = T.rows[((i % N) + N) % N].p; return [p[0], p[1], (lift || p[2]) + h, w, foam]; };
   // los chorros de los lados, más bajos, que saltan sobre la piedra
   const beside = (a, b, e) => Array.from({ length: b - a + 1 }, (_, k) => { const q = T.rows[(a + k) % N], l = hypot(q.f[0], q.f[1]), o = e * (V.trough.halfM + 1.15 + sin(k * 0.5 + e) * 0.18), j = k / (b - a); return [q.p[0] - q.f[1] / l * o, q.p[1] + q.f[0] / l * o, max(low + h, q.p[2] - 0.62 + sin(k * 0.8 + e * 2) * 0.1), 2.3, 0.35 + 0.4 * j]; });
   const run = (a, b, f = () => 0, lift) => Array.from({ length: b - a + 1 }, (_, k) => at(a + k, f(k / (b - a)), lift)), C = V.coaster.water;
   res.sheets = [
-    ribbon(run(out - 1, N + lift + 5, (k) => max(0, 0.5 - k * 6), low), C.floatMS, 0), ribbon(run(top - 1, brink), C.floatMS, 0), ribbon(run(brink, foot + 1, (k) => 0.12 + max(0, k - 0.6)), 9, 1), ribbon(beside(brink + 2, foot + 1, 1), 8, 1), ribbon(beside(brink + 2, foot + 1, -1), 8, 1),
+    ribbon(run(mouth - 2, N + lift + 5, (k) => max(0, 0.5 - k * 6), low), C.floatMS, 0), ribbon(run(top - 1, brink), C.floatMS, 0), ribbon(run(brink, foot + 1, (k) => 0.12 + max(0, k - 0.6)), 9, 1), ribbon(beside(brink + 2, foot + 1, 1), 8, 1), ribbon(beside(brink + 2, foot + 1, -1), 8, 1),
     pond({ at: P.at, rM: P.rM }, low + h - 0.01, T.rows[(foot + 3) % N].p, 6, 0.5),
   ];
   cache.set(V, res);
@@ -44,14 +45,16 @@ const nearRow = (r) => { const s = [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2]
 
 // EL CANAL: la artesa de tablones, sus aros, sus bombillos y los pilotes que la paran en la ladera. En la cascada es de piedra
 function trough(R, V) {
-  const I = V.inks, K = V.trough, { T, N, wet, lift, top } = course(V), H = K.halfM, step = isMesh(R) ? 2 : 4;
+  const I = V.inks, K = V.trough, { T, N, wet, lift, top, foot, mouth } = course(V), S = V.coaster.station, H = K.halfM, step = isMesh(R) ? 2 : 4;
   const inner = [[-H, K.lipM], [-H * 0.93, -0.04], [-H * 0.6, K.bottomM], [H * 0.6, K.bottomM], [H * 0.93, -0.04], [H, K.lipM]], outer = inner.map(([y, z], i) => [y * 1.09, z - (i > 1 && i < 4 ? 0.14 : i % 5 ? 0.1 : 0)]);
-  const on = (i, [y, z]) => put(nearRow(T.rows[((i % N) + N) % N]), [0, y, z]);
+  const row = (i) => T.rows[((i % N) + N) % N], on = (i, [y, z]) => put(nearRow(row(i)), [0, y, z]);
+  // dentro de la laguna los costados suben un poco más, menos frente al muelle, por donde se aborda
+  const side = (i) => { const p = row(i).p, u = max(S.u[0] - p[0], p[0] - V.gates.out[0] + 1); return wet(p) ? K.wetM * (p[1] > S.roofV[0] - 1 ? max(0, min(1, u)) : 1) : 0; }, lip = (i, [y, z]) => [y, z > 0 ? z + side(i) : z];
   for (let i = 0; i < N; i += step) {
-    const a = T.rows[i], b = i + step; if (wet(a.p) && wet(T.rows[b % N].p)) continue;
+    const a = T.rows[i], b = i + step; if (i >= foot && i < mouth) continue;
     const falls = a.f[2] < -0.3, ink = falls ? I.rock : I.plank;
     R.at(a.p[2], () => {
-      for (let j = 0; j + 1 < inner.length; j++) { R.poly([on(i, inner[j]), on(b, inner[j]), on(b, inner[j + 1]), on(i, inner[j + 1])], pick(ink, floor(i / 12) + j)); if (isMesh(R)) R.poly([on(i, outer[j]), on(b, outer[j]), on(b, outer[j + 1]), on(i, outer[j + 1])], pick(I.plank, floor(i / 12) + j + 1)); }
+      for (let j = 0; j + 1 < inner.length; j++) { R.poly([on(i, lip(i, inner[j])), on(b, lip(b, inner[j])), on(b, lip(b, inner[j + 1])), on(i, lip(i, inner[j + 1]))], pick(ink, floor(i / 12) + j)); if (isMesh(R)) R.poly([on(i, lip(i, outer[j])), on(b, lip(b, outer[j])), on(b, lip(b, outer[j + 1])), on(i, lip(i, outer[j + 1]))], pick(I.plank, floor(i / 12) + j + 1)); }
       if (falls) {
         // la laja que la sostiene —por debajo pasa el sendero— y las piedras de la orilla
         const w = H + 2.5, c = (e, z) => [on(i, [e * w, z]), on(b, [e * w, z])], [p, q] = c(-1, -0.95), [s, u] = c(1, -0.95), [p2, q2] = c(-1, -1.4), [s2, u2] = c(1, -1.4);
@@ -59,10 +62,15 @@ function trough(R, V) {
         if (i % 4 === 0) for (const e of [-1, 1]) { rock(R, on(i, [e * (H + 0.15), 0.12]), 0.42 + rnd(i, e) * 0.2, I.rock, i); rock(R, on(i, [e * (H + 2.35 + rnd(i, 3) * 0.5), -0.75]), 0.6 + rnd(i, e, 1) * 0.5, I.rock, i + 1); if (i % 12 === 0) lump(R, on(i, [e * (H + 2.4), -0.3]), 0.6, 0.3, I.moss); }
         return;
       }
-      for (const e of [0, 5]) R.line([on(i, inner[e]), on(b, inner[e])], 0.2, I.beam);
-      if (i % (round(K.ribEveryM / (T.L / N) / step) * step) === 0) { R.line(outer.map((q) => on(i, q)), 0.18, I.iron); if (!R.shadow) for (const e of [-1, 1]) R.glow(on(i, [e * (H + 0.14), K.lipM + 0.16]), 0.11, pick(I.bulbs, i / step)); }
+      for (const e of [0, 5]) R.line([on(i, lip(i, inner[e])), on(b, lip(b, inner[e]))], 0.2, I.beam);
+      if (i % (round(K.ribEveryM / (T.L / N) / step) * step) === 0) { R.line(outer.map((q) => on(i, lip(i, q))), 0.18, I.iron); if (!R.shadow) for (const e of [-1, 1]) R.glow(on(i, [e * (H + 0.14), K.lipM + 0.16 + side(i)]), 0.11, pick(I.bulbs, i / step)); }
     });
   }
+  // los pilotes del canal dentro del agua: uno a cada lado, con su travesaño por debajo
+  for (let i = mouth, n = round(K.wetPostM / (T.L / N)); i < N; i += n) if (wet(row(i).p) && row(i).p[1] < S.roofV[0] - 1) R.at(row(i).p[2], () => {
+    for (const e of [-1, 1]) R.line([on(i, [e * (H + 0.2), -2.4]), on(i, [e * (H + 0.2), K.lipM + side(i) + 0.3])], K.postM * 0.8, I.beam);
+    R.line([on(i, [-H - 0.2, K.bottomM - 0.2]), on(i, [H + 0.2, K.bottomM - 0.2])], K.postM * 0.6, I.beam);
+  });
   // la cadena de la subida, en su zanja
   R.at(6, () => { for (const e of [-0.16, 0.16]) R.line(Array.from({ length: ceilTo(top - lift, 4) + 1 }, (_, k) => on(min(top, lift + k * 4), [e, K.bottomM + 0.06])), 0.07, I.chain); });
   // los pilotes: dos patas abiertas con su cruz, donde la ladera queda lejos (`isle.js → flumePosts`)
@@ -96,6 +104,8 @@ function islets(R, V) {
 // EL EMBARCADERO: las gradas que bajan de la feria, el muelle pegado a la laguna con su techo de palma, y el rótulo arriba
 function station(R, V) {
   const I = V.inks, S = V.coaster.station, [u0, u1] = S.u, D = V.dock, [a0, , a1, v2] = V.gates.rectM, h = D.halfM, n = round(-D.hM / D.stepM), run = (D.topV - D.footV) / n, foot = D.hM - 1.4;
+  // arriba, la plataforma de tablones entre el portón y las gradas
+  R.at(0.1, () => { const m = round((v2 - D.topV) / 0.42), d = (v2 - D.topV) / m; for (let i = 0; i < m; i++) R.box(0, D.topV + (i + 0.5) * d, -0.12, 0.03, h * 2 + 0.3, d - 0.03, { top: i % 2 ? I.platform : I.plank[0], side: I.platformSide }); R.box(0, D.topV + 0.1, -0.4, -0.12, h * 2 + 0.3, 0.22, I.beam); });
   // las gradas: tablones gruesos sobre sus vigas
   for (let i = 1; i < n; i++) { const z = D.hM * i / n, v = D.topV - (i - 0.5) * run; R.at(z, () => R.box(0, v, z - 0.14, z, h * 2, run + 0.06, { top: pick(I.plank, i), side: I.platformSide })); }
   R.at(D.hM / 2, () => { for (const e of [-1, -0.34, 0.34, 1]) { R.line([[e * (h - 0.15), D.topV, -0.3], [e * (h - 0.15), D.footV, D.hM - 0.25]], 0.26, I.beam); R.line([[e * (h - 0.15), (D.topV + D.footV) / 2, D.hM / 2 - 0.2], [e * (h - 0.15), (D.topV + D.footV) / 2, foot]], 0.24, I.beam); } });
@@ -106,10 +116,13 @@ function station(R, V) {
   });
   // el muelle
   R.at(D.hM, () => { const m = round(h * 2 / 0.42), d = D.footV - D.edgeV, v = (D.footV + D.edgeV) / 2; for (let i = 0; i < m; i++) R.box(mix(-h, h, (i + 0.5) / m), v, D.hM - 0.14, D.hM, h * 2 / m - 0.03, d, { top: i % 2 ? I.platform : I.plank[0], side: I.platformSide }); R.box(0, D.edgeV + 0.12, D.hM - 0.42, D.hM - 0.14, h * 2, 0.2, I.beam); for (let i = 0; i <= 5; i++) R.line([[mix(-h + 0.2, h - 0.2, i / 5), D.edgeV + 0.2, D.hM - 0.2], [mix(-h + 0.2, h - 0.2, i / 5), D.edgeV + 0.2, foot]], 0.26, I.beam); });
-  for (const e of [-1, 1]) rail(R, [[e * h, D.footV], [e * h, D.edgeV + 0.1]], 0.95, D.hM, I.trim);
-  // arriba, la cerca con sus dos puertas, y la baranda del canto a los lados de las gradas
-  const stairs = [V.gates.in[0], V.gates.out[0]].sort((a, b) => a - b), gap = 1.64;
-  for (const [a, b] of [[a0, stairs[0] - gap], [stairs[0] + gap, stairs[1] - gap], [stairs[1] + gap, a1]]) rail(R, [[a, v2], [b, v2]], 1, 0, I.trim);
+  // por la punta de la isla se sale: ahí la baranda se abre (`gates.out`)
+  rail(R, [[-h, D.footV], [-h, D.edgeV + 0.1]], 0.95, D.hM, I.trim);
+  for (const v of [D.footV, D.edgeV + 0.1]) rail(R, [[v === D.footV ? h : h + 0.4, v], [V.gates.out[0] - 0.2, v]], 0.95, D.hM, I.trim);
+  R.at(D.hM, () => { const g = V.gates.out, x = g[0] + 0.3, n = round((x - h) / 0.42); for (let i = 0; i < n; i++) R.box(mix(h, x, (i + 0.5) / n), g[1], D.hM - 0.14, D.hM, (x - h) / n - 0.03, D.footV - D.edgeV, { top: i % 2 ? I.platform : I.plank[0], side: I.platformSide }); for (let i = 1; i <= 3; i++) for (const v of [D.footV - 0.2, D.edgeV + 0.2]) R.line([[mix(h, x, i / 3) - 0.2, v, D.hM - 0.14], [mix(h, x, i / 3) - 0.2, v, foot]], 0.26, I.beam); });
+  // arriba, la cerca con su puerta de entrada, y la baranda del canto a los lados de las gradas
+  const door = V.gates.in[0], gap = 1.64;
+  for (const [a, b] of [[a0, door - gap], [door + gap, a1]]) rail(R, [[a, v2], [b, v2]], 1, 0, I.trim);
   for (const e of [-1, 1]) rail(R, [[e * a1, v2], [e * a1, D.topV + 0.1], [e * h, D.topV + 0.1]], 1, 0, I.trim);
   const [back, front] = S.roofV;
   R.at(S.roofM + 1, () => {
@@ -118,22 +131,21 @@ function station(R, V) {
     thatchRoof(R, { u: [u0, u1], v: [back, front], z: S.roofM, riseM: S.riseM, rows: S.thatchRows, inks: I.thatch });
     if (!R.shadow) for (let i = 0; i <= 18; i++) R.glow([mix(u0, u1, i / 18), front + 0.8, S.roofM - 0.5], 0.1, pick(I.bulbs, i));
   });
-  const N = V.sign, half = ((N.text.length * 6 - 1) / 2 + 2) * N.cellM, v = N.v;
-  R.at(N.zM + 1, () => {
-    R.box(0, v - 0.12, N.zM - N.halfM, N.zM + N.halfM, half * 2, 0.2, I.signBoard);
-    for (const z of [-1, 1]) R.line([[-half, v, N.zM + z * N.halfM], [half, v, N.zM + z * N.halfM]], 0.18, I.trim);
-    for (const e of [-1, 1]) R.line([[e * (half - 0.4), v - 0.3, 0], [e * (half - 0.4), v - 0.3, N.zM + 0.6]], 0.22, I.beam);
-    if (!R.shadow) for (const [c, r] of bulbText(N.text)) R.glow([c * N.cellM, v + 0.06, N.zM + r * N.cellM], N.bulbM, I.signBulb);
-  });
 }
-function wheelStand(R, V) { const Q = V.wheel, I = V.inks; for (const e of [-1, 1]) R.at(Q.hubM, () => { const v = Q.at[1] + e * (Q.wM / 2 + 0.35); for (const x of [-1, 1]) R.line([[Q.at[0] + x * 1.3, v, Q.hubM - 2.4], [Q.at[0], v, Q.hubM + 0.2]], 0.28, I.beam); }); }
+// el marco de la rueda: de canto al canal (`deg`), con el eje hacia él
+const wheelAxes = (Q) => { const a = Q.deg * Math.PI / 180; return { h: [cos(a), sin(a)], s: [-sin(a), cos(a)] }; };
+function wheelStand(R, V) {
+  const Q = V.wheel, I = V.inks, { h, s } = wheelAxes(Q), on = (x, y, z) => [Q.at[0] + h[0] * x + s[0] * y, Q.at[1] + h[1] * x + s[1] * y, z];
+  for (const y of [-(Q.wM / 2 + 0.35), Q.axleM - 0.3]) R.at(Q.hubM, () => { for (const x of [-1, 1]) R.line([on(x * 1.3, y, Q.hubM - 2.6), on(0, y, Q.hubM + 0.2)], 0.28, I.beam); });
+}
 // la rueda de agua, que mueve la cadena
 function waterwheel(R, V, M) {
-  const Q = V.wheel, I = V.inks, a = -M.clock * Q.speed * TAU, F = { p: [...Q.at, Q.hubM], f: [cos(a), 0, sin(a)], up: [-sin(a), 0, cos(a)], s: [0, 1, 0] };
+  const Q = V.wheel, I = V.inks, a = -M.clock * Q.speed * TAU, { h, s } = wheelAxes(Q), F = { p: [...Q.at, Q.hubM], f: [h[0] * cos(a), h[1] * cos(a), sin(a)], up: [-h[0] * sin(a), -h[1] * sin(a), cos(a)], s: [...s, 0] };
   piece(R, "tuca:rueda", F, (R) => R.at(0, () => {
     const n = 20, ring = (r, y) => Array.from({ length: n + 1 }, (_, i) => [cos(i / n * TAU) * r, y, sin(i / n * TAU) * r]);
     for (const e of [-1, 1]) { R.line(ring(Q.rM, e * Q.wM / 2), 0.2, I.bark[0]); R.line(ring(Q.rM * 0.62, e * Q.wM / 2), 0.13, I.bark[1]); }
-    R.line([[0, -Q.wM * 0.9, 0], [0, Q.wM * 0.9, 0]], 0.34, I.iron);
+    // el eje llega hasta el canal: su piñón es el que le da vuelta a la cadena que sube los troncos
+    R.line([[0, -Q.wM * 0.9, 0], [0, Q.axleM, 0]], 0.34, I.iron); for (const y of [Q.axleM - 0.12, Q.axleM + 0.12]) R.line(Array.from({ length: 13 }, (_, i) => [cos(i / 12 * TAU) * 0.62, y, sin(i / 12 * TAU) * 0.62]), 0.16, I.iron); for (let i = 0; i < 4; i++) R.line([[0, Q.axleM, 0], [cos(i / 4 * TAU) * 0.62, Q.axleM, sin(i / 4 * TAU) * 0.62]], 0.13, I.beam);
     for (let i = 0; i < Q.blades; i++) { const c = cos(i / Q.blades * TAU), s = sin(i / Q.blades * TAU), y = Q.wM / 2; for (const e of [-1, 1]) R.line([[0, e * y, 0], [c * Q.rM, e * y, s * Q.rM]], 0.13, I.bark[2]); for (const ink of [pick(I.plank, i)]) R.poly([[c * Q.rM * 0.66, -y, s * Q.rM * 0.66], [c * Q.rM * 1.08, -y, s * Q.rM * 1.08], [c * Q.rM * 1.08, y, s * Q.rM * 1.08], [c * Q.rM * 0.66, y, s * Q.rM * 0.66]], ink); }
   }), { pixel: "fauna" });
 }

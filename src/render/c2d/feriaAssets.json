@@ -2311,6 +2311,15 @@
         "waterM": -0.1,
         "beachK": 0.18,
         "shores": [{"at": [14, 47], "rM": [78, 40], "square": 3.2}, {"at": [-75, 69], "rM": [68, 55], "square": 3}, {"at": [-122, 22], "rM": [28, 20], "square": 4}],
+        "islet": {"_": "EL ISLOTE pegado a la feria, donde se toman el Teleférico y la Tuca Loca: `at` y `halfM`, lo plano que se camina —a `topM`, el nivel del tablado, con las esquinas a `cornerM`—; de ahí baja al agua `bankK` metros por metro, hasta `reachM`. `ring` es el contorno que se pisa, el mismo que emite el mundo (`content/world/attractions.json → feria.isletLL`; `tools/test-isle.mjs` los compara), y por él corre la baranda de bejuco, abierta en cada paso (`gaps` [u, v, medio ancho]). `necks` [u, medio ancho]: los pasos de troncos al tablado, en `neckV`. `paths`: por dónde está pisado el suelo, `pathM` de medio ancho; `ground` y `path`, sus tintas; `trees` y `rocks`, lo que crece adentro ([mata, u, v, tamaño 0..1] y [u, v, radio]); el monte de la isla no se le arrima a menos de `clearM`. `dip`, el suelo gastado por donde da la vuelta la góndola",
+          "at": [-160, 27.3], "halfM": [19, 15.1], "cornerM": 4, "topM": -0.08, "bankK": 0.75, "reachM": 7, "clearM": 4, "dip": {"at": [-164.2, 30.1], "rM": 4.4, "deepM": 0.22},
+          "ring": [[-175, 13.4], [-147, 13.4], [-142.1, 16], [-142.1, 37.6], [-146, 41.4], [-176.4, 41.4], [-178, 39.6], [-178, 17]],
+          "gaps": [[-166, 13.4, 1.6], [-150, 13.4, 1.6], [-142.1, 20.5, 6.5], [-162, 41.4, 1.5]],
+          "necks": [[-166, 1.7], [-150, 1.7]], "neckV": [10.1, 13.4],
+          "ground": "grass", "path": "earth", "pathM": 1.3,
+          "paths": [[[-166, 12], [-166.7, 24]], [[-150, 12], [-149.4, 20], [-150, 32], [-153.6, 38], [-162, 40]], [[-149.6, 17.5], [-144, 17.5]], [[-166, 18], [-149.6, 18.6]], [[-166.6, 20], [-171, 22], [-173.7, 26], [-173.4, 33], [-169.6, 38], [-162, 40], [-162, 42]], [[-173.7, 31.7], [-169.6, 31.7]]],
+          "trees": [["coco", -158.4, 15.4, 0.7], ["platanillo", -160.8, 15, 0.6], ["platanillo", -155.8, 15.4, 0.9], ["cacao", -155.4, 21.4, 0.4], ["platanillo", -158.6, 21.4, 0.5], ["coco", -176.4, 20, 0.3], ["platanillo", -176.6, 24, 0.8], ["platanillo", -176.6, 30.4, 0.5], ["platanillo", -147, 39.6, 0.6], ["platanillo", -144.6, 38.6, 0.8], ["platanillo", -171.6, 15, 0.7]],
+          "rocks": [[-162.6, 14.8, 0.6], [-176.8, 27, 0.5], [-149, 40, 0.7], [-144.4, 14.9, 0.5]]},
         "hills": [
           {"at": [12, 51], "rM": [33, 26], "hM": 21, "steep": 1.8}, {"at": [31, 46], "rM": [20, 26], "hM": 10, "steep": 1.5},
           {"at": [19, 43], "rM": [15, 12], "hM": 21, "steep": 1.7}, {"at": [60, 39], "rM": [17, 13], "hM": 9, "steep": 1.4},
@@ -2322,7 +2331,7 @@
         "campfire": {"_": "la fogata frente a la casa: `rM` su rueda de piedras, los troncos para sentarse a `logsM`, y las llamas (`highM` lo que suben)", "at": [1.8, 55.4], "rM": 1.05, "logsM": 2.9, "logsDeg": [60, 150, 240], "flames": 26, "flameHz": 1.1, "flameM": 0.62, "highM": 2.1, "sparks": 9},
         "river": {"_": "nace en la laguna de la cascada y termina en una lagunita cerrada (`end`), en la que cae con un saltico de `stepM` de ancho: el agua dulce no sale al mar", "wM": 5, "flowMS": 1.3, "points": [[6, 28], [-3, 28.5], [-13, 34], [-20, 36.6], [-26, 37.4]], "end": {"at": [-26.5, 37.6], "rM": [6, 4.4], "waterM": -1.6, "stepM": 3.4}},
         "creek": {"_": "EL RÍO SIGUE: sale de la lagunita y baja por la costa hasta la laguna de la Tuca Loca (`cove`), donde termina; tampoco sale al mar. `points` [u, v, nivel del agua]", "wM": 3.4, "flowMS": 1.2, "points": [[-30.5, 37.8, -1.62], [-38, 36.8, -1.66], [-45, 37.8, -1.72], [-54, 36.4, -1.8], [-64, 36, -1.88], [-75, 34.8, -1.98], [-85, 33.6, -2.08], [-92, 32.6, -2.16], [-97, 28.6, -2.24], [-101, 23.8, -2.32], [-107, 22, -2.36]]},
-        "cove": {"_": "LA CALA DE LA TUCA LOCA, en la esquina de la isla que da a la feria: el suelo baja a `groundM`, alrededor de su laguna (`lagoon`) y al pie de los tablados (`rects` [u0, v0, u1, v1]); sube al resto de la isla a `bankK` metros por metro. `pit`, el hueco bajo las gradas y el muelle, que no asome tierra entre los tablones; `islet`, donde se para la ceiba", "groundM": -2.1, "bankK": 0.9, "beachM": 1.5, "rects": [[-156, 4, -131.5, 38], [-156, -5, -90, 10.6]], "pit": { "rect": [-142.4, 14.4, -136.2, 26.6], "groundM": -3.4, "bankK": 2 }, "lagoon": {"at": [-121, 22], "rM": [18, 11], "waterM": -2.36}, "islet": {"at": [-120.5, 25], "rM": 4.8, "topM": -1.7}},
+        "cove": {"_": "LA CALA DE LA TUCA LOCA, en la esquina de la isla que da a la feria: el suelo baja a `groundM`, alrededor de su laguna (`lagoon`) y al pie de los tablados (`rects` [u0, v0, u1, v1]); sube al resto de la isla a `bankK` metros por metro. `pits`, los huecos bajo las gradas, el muelle y la tarima de salida, que no asome tierra entre los tablones: le ganan también al islote; `islet`, donde se para la ceiba", "groundM": -2.1, "bankK": 0.9, "beachM": 1.5, "rects": [[-141.6, 4, -131.5, 38], [-141.6, -5, -90, 10.6]], "pits": [{"rect": [-142.6, 15, -136.2, 26], "groundM": -3.4, "bankK": 4}, {"rect": [-139.6, 26, -136.4, 33.6], "groundM": -2.9, "bankK": 2}], "lagoon": {"at": [-121, 22], "rM": [18, 11], "waterM": -2.36}, "islet": {"at": [-120.5, 25], "rM": 4.8, "topM": -1.7}},
         "flume": {"_": "EL CANAL de la Tuca Loca pasa por la isla: qué juego, dónde queda su origen ([u, v]), cuánto campo se le abre en el monte y el lomo de piedra por el que cae su cascada (`ridge`: medio ancho y falda)", "ride": "tuca", "at": [-142.7, 20.5], "halfM": 2.9, "underM": 1, "bankK": 1.4, "ridge": {"halfM": 4.4, "underM": 1.15, "sideK": 1.3}},
         "clear": {"roofM": 4.8, "minCaveM": 8, "reachM": 9, "underM": 1.5, "halfM": 2.3, "bankK": 1.4},
         "_terreno": "EL TERRENO ES UNA MALLA SUAVE de `cellM` (en la vista 2D, de `lowCells` celdas); `rough`: sus lomitas, de `hM` metros cada `everyM`. `bareK`: desde qué pendiente asoma la tierra y desde cuál la piedra, en capas de `strataM`. A pie se sube un escalón de `stepM` y una ladera de hasta `climbK` metros por metro.",
@@ -2436,19 +2445,30 @@
           {"at": [-90, 80], "rM": [19, 18], "zM": 37, "thickM": 5, "n": 16, "sizeM": [4, 8], "alpha": 0.16, "speed": -0.024},
           {"at": [-34, 78], "rM": [27, 9], "zM": 15.5, "thickM": 8, "n": 34, "sizeM": [4, 8], "alpha": 0.22, "speed": 0.02}, {"at": [4, 46], "rM": [30, 24], "zM": 15, "thickM": 5, "n": 10, "sizeM": [4, 7], "alpha": 0.1, "speed": 0.02}
         ],
+        "_signs": "LOS RÓTULOS de los senderos: van a lo largo del que nombran (`trail`), a `m` metros de su principio y del lado `side`, a `signOutM` de la orilla, detrás de la baranda. `text`: una o dos líneas; la letra se achica hasta caber en la tabla.", "signOutM": 0.5,
         "signs": [
-          {"_": "LOS RÓTULOS de los senderos: `deg` hacia dónde mira la tabla", "at": [-138.4, 45.6], "deg": 150, "text": "MANGLAR"}, {"at": [-121.4, 65.6], "deg": 180, "text": "CUEVA"},
-          {"at": [-119.4, 49.4], "deg": 200, "text": "SENDERO COSTERO"}, {"at": [-50.6, 83.4], "deg": 0, "text": "BOSQUE NUBOSO"}, {"at": [-76.4, 87.8], "deg": 60, "text": "PARAMO"},
-          {"at": [-38.4, 56], "deg": 190, "text": "SABANA"}, {"at": [-41.4, 88], "deg": -90, "text": "BOSQUE SECO"}, {"at": [-39.4, 44], "deg": 150, "text": "PUENTE DE HAMACA"},
-          {"at": [-13, 40], "deg": 180, "text": "SELVA"}, {"at": [23.4, 77.4], "deg": -100, "text": "PLAYA"}
+          {"trail": "manglar", "m": 14.5, "side": -1, "text": ["MANGLAR"]},
+          {"trail": "cueva", "m": 4, "side": -1, "text": ["CUEVA"]},
+          {"trail": "costa", "m": 9, "side": 1, "text": ["SENDERO", "COSTERO"]},
+          {"trail": "cumbre", "m": 7, "side": 1, "text": ["BOSQUE", "NUBOSO"]},
+          {"trail": "cumbre", "m": 174, "side": 1, "text": ["PÁRAMO"]},
+          {"trail": "sabana", "m": 46, "side": 1, "text": ["SABANA"]},
+          {"trail": "seco", "m": 8, "side": 1, "text": ["BOSQUE", "SECO"]},
+          {"trail": "hamaca", "m": 5.5, "side": 1, "text": ["PUENTE", "DE HAMACA"]},
+          {"trail": "laguna", "m": 24, "side": 1, "text": ["SELVA"]},
+          {"trail": "playa", "m": 56, "side": -1, "text": ["PLAYA"]}
         ],
         "_speakers": "LOS PARLANTES: troncos huecos con parche de cuero, al lado de un sendero (`trail`, a `m` metros, del lado `side`) o en un punto (`at`, `deg`). `kind`, a qué suena (`audio.json → voices.isle.kinds`)", "speakers": [
           {"trail": "manglar", "m": 22, "side": 1, "kind": "manglar"}, {"trail": "costa", "m": 20, "side": 1, "kind": "manglar"}, {"trail": "costa", "m": 62, "side": -1, "kind": "mar"}, {"trail": "costa", "m": 122, "side": -1, "kind": "seco"}, {"trail": "sabana", "m": 42, "side": 1, "kind": "seco"}, {"trail": "seco", "m": 20, "side": -1, "kind": "seco"}, {"trail": "cumbre", "m": 34, "side": 1, "kind": "bosque"}, {"trail": "cumbre", "m": 86, "side": 1, "kind": "nuboso"}, {"trail": "cumbre", "m": 146, "side": 1, "kind": "nuboso"}, {"trail": "cumbre", "m": 206, "side": 1, "kind": "cumbre"}, {"trail": "hamaca", "m": 40, "side": 1, "kind": "bosque"}, {"trail": "casa", "m": 20, "side": -1, "kind": "nuboso"}, {"trail": "laguna", "m": 30, "side": 1, "kind": "bosque"}, {"trail": "playa", "m": 30, "side": -1, "kind": "bosque"}, {"trail": "playa", "m": 74, "side": -1, "kind": "mar"}, {"trail": "playa", "m": 112, "side": -1, "kind": "mar"},
           {"at": [-99, 91, 1], "deg": -50, "kind": "caverna"}, {"at": [-80, 72, 1], "deg": 140, "kind": "caverna"}, {"at": [22, 59.4, 1], "deg": -120, "kind": "nuboso"}],
         "trailLamps": [[-124.6, 49.4], [-123.6, 64], [-109.6, 37.6], [-91.4, 30.2], [-76.4, 26.6], [-60, 27.6], [-49.4, 32.6], [-43.4, 50], [-28.6, 60], [-28.8, 74], [-41.6, 78.4], [-55.6, 77.6], [-43, 90], [-38.6, 105], [-79, 81.6], [-0.4, 21.4], [9, 21.4], [28, 81], [44, 78], [61, 67.4], [76.6, 55], [84, 42], [-139.8, 34.6], [-133, 40]],
         "trails": [
-          {"id": "manglar", "look": "deck", "points": [[-146.56, 37.5, 0.05], [-146.56, 41.6, 0.35], [-144.9, 44.4, 0.7], [-141, 45.6, 1], [-136.6, 45.8, 1.2], [-133, 47.6, 1.2], [-130, 53, 1.2], [-129.4, 61, 1.1], [-125.6, 67.4, 0.8]]},
-          {"id": "cala", "look": "deck", "points": [[-142.4, 31, 0.03], [-141.6, 31, 0], [-138, 31, -2.05], [-137.4, 34.8, -2.05], [-136, 39, -1.2], [-133.6, 43.4, 0.4], [-133, 47.6, 1.2]]}, {"id": "costa", "look": "earth", "points": [[-133, 47.6, 1.2], [-127.4, 47.4, 1], [-120.4, 48.4, 0.9], [-114, 45.8, 0.8], [-110, 41, 0.7], [-105.6, 38.6, 0.66], [-100, 37.2, 0.66], [-95.2, 33, 0.66], [-91.6, 27.4, 0.66], [-84, 24.6, 0.66], [-72, 24.6, 0.66], [-62, 25.4, 0.66], [-54, 28.4, 0.66], [-46.4, 34.4, 0.66], [-43.4, 42, 0.66], [-41, 50.4, 0.66], [-33.6, 53.8, 0.66], [-24.6, 63.4, 0.66], [-26.6, 71, 0.66]]},
+          {"id": "manglar", "look": "deck", "points": [[-127.4, 47.4, 1.1], [-130.2, 50, 1.2], [-130.8, 53, 1.2], [-129.7, 56, 1.15], [-129.2, 61, 1.05], [-125.6, 67.4, 0.8]]},
+          {"id": "islote", "look": "hanging", "towerM": 6.6, "points": [[-162, 45.4, 0], [-160.8, 49, 0.1], [-155, 53.2, 0.3], [-146, 55.8, 0.5], [-137, 56.6, 0.9], [-129.7, 56, 1.15]]},
+          {"id": "paso", "look": "deck", "points": [[-162, 40.8, -0.02], [-162, 43, 0], [-162, 45.4, 0]]},
+          {"id": "muelle", "look": "deck", "points": [[-137.9, 33.6, -2.2], [-137.9, 36.6, -2], [-138.4, 40, -1.6], [-140.8, 43.6, -1.1], [-146, 45.4, -0.6], [-153, 45.8, -0.1], [-162, 45.4, 0]]},
+          {"id": "salida", "look": "hanging", "towerM": 3.6, "points": [[-11.4, 9.3, 5.2], [-11.3, 10.6, 5.13], [-9.4, 12, 4.9], [-5, 11.7, 4.4], [0, 11.2, 3.8], [5, 11.4, 3], [8.2, 13, 2.3], [9.6, 16, 1.3], [9.6, 19.4, 0.66]]},
+          {"id": "costa", "look": "earth", "points": [[-127.4, 47.4, 1.1], [-120.4, 48.4, 0.9], [-114, 45.8, 0.8], [-110, 41, 0.7], [-105.6, 38.6, 0.66], [-100, 37.2, 0.66], [-95.2, 33, 0.66], [-91.6, 27.4, 0.66], [-84, 24.6, 0.66], [-72, 24.6, 0.66], [-62, 25.4, 0.66], [-54, 28.4, 0.66], [-46.4, 34.4, 0.66], [-43.4, 42, 0.66], [-41, 50.4, 0.66], [-33.6, 53.8, 0.66], [-24.6, 63.4, 0.66], [-26.6, 71, 0.66]]},
           {"id": "cueva", "look": "earth", "points": [[-125.6, 67.4, 0.8], [-118, 69.4, 0.8], [-110, 71.4, 0.9], [-102, 76.6, 1], [-96, 80, 1]]},
           {"id": "sabana", "look": "earth", "points": [[-84, 80, 1], [-74, 80, 1], [-64, 80.6, 0.8], [-54, 80, 0.66], [-45, 77.6, 0.66], [-35, 74.4, 0.66], [-26.6, 71, 0.66]]},
           {"id": "seco", "look": "earth", "points": [[-49, 79, 0.66], [-45.4, 85.6, 0.66], [-39, 93, 0.66], [-41, 101, 0.66], [-36, 108.4, 0.9]]},
@@ -2466,6 +2486,8 @@
           {"id": "playa", "look": "logs", "points": [[21.6,43.6,21.66],[26.1,44.5,20.8],[29.6,46.5,19],[32,49.7,17.2],[32.8,53.6,15.3],[32.6,57.8,13.5],[31.2,61.7,11.5],[28.7,65.2,9.6],[25.6,68.2,7.6],[22.1,70.9,5.6],[17.9,73.2,3.4],[15.6,76.6,1.4],[20,79.6,0.66],[32,79,0.66],[45,76,0.66],[57,69,0.66],[65,61,0.66],[74,54.4,0.66],[80,45,0.66],[84,35,0.66]]}
         ],
         "forest": {
+          "_deck": "EL TABLADO DE LA FERIA, de `u0` a `u1` hasta `v`: ninguna mata lo pisa ni le echa la copa encima",
+          "deck": [[-182, 27.5, 8.96], [-8, 70, 8.4]],
           "_": "El bosque: un árbol por cuadro de `stepM`, corrido al azar (siempre el mismo); a `trackM` del riel (y a `headM` de las cabezas de quien pasa, que en las curvas van ladeadas) no se para ninguno, ni en una cuesta de más de `slopeM` por metro. Cuáles salen lo dice cada ambiente (`biomes`). `glades`: los claros [u, v, radio] —la fogata, la pocita y la vista de la casa desde la vía—. `placed`: los que van en un lugar escogido.",
           "glades": [[1.8, 55.4, 4.6], [-2, 64.5, 4], [7, 57, 3], [2.4, 39.2, 5.4], [19.6, 42.8, 5.5], [-90, 80, 6.5]],
           "stepM": 3.4,
@@ -2475,9 +2497,9 @@
           "placed": [["gigante", -57, 90], ["gigante", -57, 72], ["gigante", -49, 72], ["gigante", -50, 88.5], ["gigante", -42, 71], ["gigante", -33.6, 87], ["gigante", -28, 86], ["gigante", -28.6, 69.4], ["gigante", -22, 68.6], ["gigante", -20, 84.6], ["gigante", -13, 83], ["ceiba", -7, 13], ["ceiba", -26, 29], ["ceiba", 31, 63], ["guanacaste", -47, 50], ["guanacaste", -62, 88], ["guanacaste", -30, 80]]
         },
         "stones": [
-          [3, 25.5, 0.9], [15.5, 25, 1.2], [17, 30, 1.5], [-3.6, 32.6, 1.1], [-6, 31.5, 0.8], [-9, 34, 1], [-17, 33, 0.9],
+          [3, 25.5, 0.9], [15.5, 25, 1.2], [17, 30, 1.5], [-2.3, 32.9, 1.1], [-6, 31.5, 0.8], [-9, 34, 1], [-17, 33, 0.9],
           [-24, 42.6, 1.2], [-32.2, 35.2, 0.9], [-30.6, 41.6, 1], [30, 16, 1.4], [-14, 12, 1.2], [6, 10, 1.1], [44, 30, 1.6],
-          [11, 69, 1.5], [-5.2, 24.6, 0.7], [14.6, 32, 0.8]
+          [11, 69, 1.5], [-3.4, 25, 0.7], [14.6, 32, 0.8]
         ],
         "creatures": {
           "_": "LOS ANIMALES, de bloques como los del pesebre: cajas [x, y, alto de abajo, alto de arriba, largo, ancho, tinta] con la nariz hacia +x. `wing`: el ala desde el hombro, [x, y, largo, ancho, tinta]. Metros; `k` los agranda donde se ponen.",
@@ -2995,7 +3017,7 @@
       "trainLamp": {"_": "los faroles del tren: una luz suave que baña la vía y a quien va montado (`soft`: sin foco propio, que a metro y medio quemaba el primer carro)", "radiusM": 6, "intensity": 0.9, "ink": "#fff0c4", "every": 3},
       "gates": {"rectM": [-19.5, -4.6, 17.5, 5.6], "in": [2.4, -4.6, -90], "out": [-19.5, -2.95, 180]},
       "doorM": [-0.3, 0.62], "floorM": 0.14,
-      "landing": {"_": "Se sube por la plataforma del frente y se baja por la de ATRÁS, del otro lado de la vía. `bridge` es el puente que cruza por encima del tren hasta la SALIDA, a la derecha: su alto, dónde cruza (`u`), por dónde se sube a él (`v`), en qué `u` se deja la plataforma (`fromU`) y su ancho.", "own": true, "hM": 1.5, "edgeM": 1.1, "depthM": 1.65, "bridge": {"hM": 5.2, "u": -11.4, "v": 4.2, "fromU": -5.5, "wM": 1.9}}
+      "landing": {"_": "Se sube por la plataforma del frente y se baja por la de ATRÁS, del otro lado de la vía. `bridge` es el puente que cruza por encima del tren hasta la SALIDA, a la derecha: su alto, dónde cruza (`u`), por dónde se sube a él (`v`), en qué `u` se deja la plataforma (`fromU`) y su ancho.", "own": true, "hM": 1.5, "edgeM": 1.1, "depthM": 1.65, "bridge": {"hM": 5.2, "u": -11.4, "v": 4.2, "fromU": -5.5, "wM": 1.9, "_isle": "arriba se escoge: seguir a la rampa de la feria, o tomar el puente colgante a la isla (sendero `salida`), que empieza en `toV`; `atV`, su portón, y `backV`, el que da a la feria", "isle": {"atV": 6.2, "toV": 9.3, "backV": 1.6, "text": "A LA ISLA", "back": "A LA FERIA"}}}
     }
   },
   "tuca": {
@@ -3021,23 +3043,23 @@
         "water": {"floatMS": 2.4, "drag": 0.3, "chuteDrag": 0.012, "poolDrag": 0.32},
         "station": { "hM": -2.2,"u": [-6, 6], "roofV": [-9.8, -4.7], "backFrom": 0, "roofM": 2.1, "riseM": 1.9, "thatchRows": 5}
       },
-      "dock": {"_": "EL EMBARCADERO, abajo en la cala: del canto del tablado (`topV`) bajan unas gradas de `stepM` hasta el muelle (`footV` a `edgeV`, a `hM`), pegado a la laguna; `halfM` su medio largo", "hM": -2.2, "topV": -0.65, "footV": -3.8, "edgeV": -6, "halfM": 5.6, "stepM": 0.2},
+      "dock": {"_": "EL EMBARCADERO, abajo en la cala: del canto del tablado (`topV`) bajan unas gradas de `stepM` hasta el muelle (`footV` a `edgeV`, a `hM`), pegado a la laguna; `halfM` su medio largo. La tarima sigue derecho, del mismo ancho, hasta la puerta de salida (`gates.out`), a medio camino del sendero", "hM": -2.2, "topV": -0.65, "footV": -3.6, "edgeV": -6, "halfM": 5.6, "stepM": 0.2},
       "_log": "LA TUCA: largo, medio ancho, el alto del piso y el del borde, cuánto se separan sus dos apoyos en el agua (`gripM`), dónde va cada banca y dónde el portillo de cada una.",
       "log": {"lengthM": 5.9, "halfM": 1.02, "floorM": 0.36, "rimM": 0.86, "gripM": 2.1, "benchM": 0.34, "seatsM": [1.5, 0, -1.5], "doorM": [0.02, 0.78]},
-      "_trough": "EL CANAL: medio ancho, el fondo y el borde respecto a la vía, a qué alto va el agua, cada cuánto un aro y cada cuánto un pilote (y su fondo en el mar).",
-      "trough": {"halfM": 2.2, "bottomM": -0.46, "lipM": 0.42, "waterM": 0.26, "ribEveryM": 2.4, "postEveryM": 4.2, "postM": 0.34},
+      "_trough": "EL CANAL: medio ancho, el fondo y el borde respecto a la vía, a qué alto va el agua, cada cuánto un aro y cada cuánto un pilote (y su fondo en el mar). Cruza también la laguna: vuelve a empezar a `mouthM` de donde cae el tronco, con los costados `wetM` más altos y pilotes cada `wetPostM`.",
+      "trough": {"halfM": 2.2, "bottomM": -0.46, "lipM": 0.42, "waterM": 0.26, "ribEveryM": 2.4, "postEveryM": 4.2, "postM": 0.34, "mouthM": 5, "wetM": 0.3, "wetPostM": 4},
       "pool": {"at": [1.5, -21.7], "rM": [11, 18]},
       "_splash": "EL SALPICÓN: cuántas gotas, a cuánto salen de lado y para arriba, y cuánto dura.",
       "splash": {"n": 84, "sideMS": [2, 5.6], "upMS": [4.5, 9], "forS": 1.9, "puffs": 16, "puffM": [0.5, 1.7]},
       "ceiba": {"at": [4.5, -22.2], "footM": -2.2, "hM": 32, "rM": 9.5, "trunkM": 2.3, "trunk": "#a39a86", "crown": ["#4f9a4a", "#2f6d3a"], "vines": 14},
       "isletM": 4.4,
-      "wheel": {"at": [9.9, -16.3], "rM": 2.3, "wM": 1.1, "hubM": -1.1, "blades": 10, "speed": 0.09},
+      "_wheel": "LA RUEDA DE AGUA, en la laguna y de canto al canal (`deg`): su eje llega hasta él (`axleM`) y es el que mueve la cadena de la subida.",
+      "wheel": {"at": [10.9, -15], "deg": -53, "axleM": 1.9, "rM": 2.3, "wM": 1.1, "hubM": -1.1, "blades": 10, "speed": 0.09},
       "rocks": [[7.1, -30.1, 1.3], [1.1, -15.1, 1.2], [0.1, -27.1, 1], [6.5, -13.1, 1.4], [-3.1, -36.7, 1.1], [-7.1, -4.7, 1.2]],
       "waterLook": {"pxM": 0.26, "deep": "#1d86a6", "mid": "#35a7c2", "light": "#7fd6e4", "foam": "#f4fcff"},
-      "sign": {"text": "LA TUCA LOCA", "cellM": 0.17, "bulbM": 0.095, "halfM": 0.95, "zM": 6.2, "v": -0.4},
       "person": {"wardrobe": "feria"},
       "riderSeats": [1, 2],
-      "gates": {"rectM": [-6.6, -9.4, 6.6, 1.7], "in": [-3, 1.7, 90], "out": [3, 1.7, 90]},
+      "gates": {"rectM": [-6.6, -9.4, 6.6, 1.7], "in": [-3, 1.7, 90], "out": [13, -4.8, 0], "outZ": -2.2, "isle": true},
       "landing": {"hM": 0, "edgeM": -0.5, "depthM": 1, "wM": 12, "doorX": 0, "own": true},
       "ride": {
         "cycleS": 46, "viewM": 34, "viewUpM": 16, "aimM": 6, "eyeUpM": 0.35,
@@ -3069,9 +3091,8 @@
       "_cabin": "LA GÓNDOLA, una jícara con techo de palma: medio largo y medio ancho, alto de la pared y de la panza, el alero y la punta del techo, a cuánto del centro va cada banca y su alto, el ancho de la puerta y el escalón para subir.",
       "cabin": {"halfM": [1.95, 1.08], "wallM": 0.98, "bellyM": 0.62, "eaveM": 3.12, "apexM": 3.86, "seatM": 1.04, "benchM": 0.5, "doorM": 1.3, "stepM": 0.2},
       "station": {"halfM": [3.7, 3.5], "roofM": 5.2, "riseM": 2.1, "thatchRows": 6},
-      "sign": {"text": "TELEFERICO", "cellM": 0.13, "bulbM": 0.075, "halfM": 0.75, "zM": 4.1, "atM": [6.6, -6.5]},
       "person": {"wardrobe": "feria"}, "riderSeats": [2, 5, 6, 10, 11, 14, 19, 20], "lampM": 6,
-      "gates": {"rectM": [-5.4, -6.2, 12.6, 7.7], "in": [-2.6, -6.2, -90], "out": [-5.4, 1.6, 180]},
+      "gates": {"rectM": [-5.4, -6.2, 12.6, 5.6], "in": [-2.6, -6.2, -90], "out": [-5.4, 1.6, 180], "isle": true},
       "_top": "LA TERMINAL DE LA ISLA, del otro lado de la montaña y sobre pilotes de madera: sus dos portones, el de entrada y el de salida, el alto de su piso sobre el tablado (el de `iriria.view3d.isle.cable.terminal`) y su muelle de tablas (`deck` [u0, v0, u1, v1], desde el centro de la rueda). Volver a la feria se paga como la ida.",
       "top": {"standZ": 7, "deck": [2.95, -4.7, 6.2, 4.7], "gates": {"in": [223.16, 23.52, 0], "out": [223.16, 28.32, 0]}},
       "ride": {"cycleS": 240, "viewM": 30, "viewUpM": 12, "aimM": 4, "eyeUpM": 0.1, "follow": {"from": "cable", "deg": 158, "m": 6.4, "upM": 2.5, "caveUpDeg": 14, "aimM": 1.5, "fovDeg": 70}},

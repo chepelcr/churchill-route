@@ -39,8 +39,8 @@ export function follow(who, ride, leg, points, dt, paceK = 1) {
   if (k >= 1) leg.step++;
   return leg.step >= points.length;
 }
-// los pies a `h` metros del piso del juego
-function lift(who, ride, h) { who.footHeightM = h ? floorAt(ride.A.x, ride.A.y) + h - floorAt(who.actor.x, who.actor.y) : 0; }
+// los pies a `h` metros del piso del juego; a ras se pisa lo que haya, salvo que ahí el piso ya no esté (la plataforma de la Tuca, sobre su hueco)
+function lift(who, ride, h) { const d = floorAt(ride.A.x, ride.A.y) + h - floorAt(who.actor.x, who.actor.y); who.footHeightM = h || d > 0.5 ? d : 0; }
 
 /** El camino para subirse por la puerta `key` a la plaza cuyo asiento es `F`; al revés, el de bajarse. */
 export const wayIn = (ride, F, key, outM, M) => boardWay(ride, F, key, outM, M);

@@ -269,14 +269,15 @@ def place_feria(ctx, project_ll):
         else:
             beach += 1
     cells |= seams
-    # EL BRAZO (`wingLL`): más tablado, sin mover el centro ni el rumbo del lote.
-    wing = [project_ll(lat, lon) for lat, lon in FERIA_DEF.get("wingLL") or []]
-    if wing:
-        w0, w1 = (raster.cell_of(min(p[0] for p in wing), min(p[1] for p in wing)),
-                  raster.cell_of(max(p[0] for p in wing), max(p[1] for p in wing)))
-        cells |= {(c, r) for r in range(w0[1], w1[1] + 1) for c in range(w0[0], w1[0] + 1)
-                  if raster.in_bounds(c, r) and raster.at(c, r) in take
-                  and point_in_poly(((c + 0.5) * GRID_CELL, (r + 0.5) * GRID_CELL), wing)}
+    # EL ISLOTE (`isletLL`): se pisa como el tablado, pero es suelo de la isla — sus celdas van aparte de las tablas.
+    islet = set()
+    for ring in FERIA_DEF.get("isletLL") or []:
+        part = [project_ll(lat, lon) for lat, lon in ring]
+        i0, j0 = raster.cell_of(min(p[0] for p in part), min(p[1] for p in part))
+        i1, j1 = raster.cell_of(max(p[0] for p in part), max(p[1] for p in part))
+        islet |= {(c, r) for r in range(j0, j1 + 1) for c in range(i0, i1 + 1)
+                  if raster.in_bounds(c, r) and (c, r) not in cells and raster.at(c, r) in take
+                  and point_in_poly(((c + 0.5) * GRID_CELL, (r + 0.5) * GRID_CELL), part)}
     if not cells:
         ctx.failures.append("feria(el contorno mapeado no cubre nada de malecón)")
         return None, None, None
@@ -302,7 +303,7 @@ def place_feria(ctx, project_ll):
             "w": round(math.hypot(mx1 - mx0, my1 - my0)),
             "len": round(math.hypot((sx0 + sx1) / 2 - ex, (sy0 + sy1) / 2 - ey)),
         }
-    for c, r in cells | ramp:
+    for c, r in cells | ramp | islet:
         raster.buf[r * raster.cols + c] = DECK_CLASS
     # ¿SE ENTRA? El tablado no sirve si no toca la calle: se cuentan las celdas
     # suyas con calzada al lado, y si no hay ninguna el build falla.
@@ -312,8 +313,8 @@ def place_feria(ctx, project_ll):
     if not mouth:
         ctx.failures.append("feria(el tablado no toca ninguna calzada: no se puede entrar)")
     polys = outline_polys(cells, GRID_CELL)
-    xs = [c for c, _ in cells]
-    ys = [r for _, r in cells]
+    xs = [c for c, _ in cells | islet]
+    ys = [r for _, r in cells | islet]
     lot = {
         "id": FERIA_DEF["id"], "name": FERIA_DEF["name"],
         "polys": polys, "ang": round(ang, 4),
@@ -326,6 +327,9 @@ def place_feria(ctx, project_ll):
     if entrance:
         lot["entrance"] = entrance
         lot["ramp"] = outline_polys(ramp, GRID_CELL) if ramp else []
+    if islet:
+        # tal como se mapeó: es la orilla que se camina, y los pasos son angostos para calcarlos de las celdas
+        lot["islet"] = [[round(q, 1) for ll in ring for q in project_ll(*ll)] for ring in FERIA_DEF["isletLL"]]
     if FERIA_DEF.get("mouths"):
         lot["mouths"] = [{"x": round(x), "y": round(y), "w": round(m["w"])} for m in FERIA_DEF["mouths"]
                          for x, y in [project_ll(*m["ll"])]]

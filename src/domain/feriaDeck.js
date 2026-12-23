@@ -26,7 +26,7 @@ function prepared() {
       return { pts, lo, hi };
     });
     const xs = [], ys = [];
-    for (const r of [...L.polys, ...(L.ramp || [])]) for (let i = 0; i < r.length; i += 2) { xs.push(r[i]); ys.push(r[i + 1]); }
+    for (const r of [...L.polys, ...(L.islet || []), ...(L.ramp || [])]) for (let i = 0; i < r.length; i += 2) { xs.push(r[i]); ys.push(r[i + 1]); }
     return { L, sx, sy, ramps, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
   });
   return lots;
@@ -40,12 +40,15 @@ export function deckLevel(L) {
   return (L._level = Math.max(W.groundZAt(L.cx, L.cy), g ? W.groundZAt(g.x, g.y) : 0) + DECK_RISE_M);
 }
 
+/** ¿(x, y) px cae en EL ISLOTE del lote (`islet`)? Se pisa al nivel del tablado, pero su suelo lo pone la isla (`domain/isle.js`). */
+export const inIslet = (L, x, y) => !!L?.islet?.some((r) => insideRing(x, y, r));
+
 /** Cuántos metros sube el piso de la feria sobre el terreno en (x, y) px: 0 afuera, lo que falte hasta su nivel adentro, la cuesta en la rampa. */
 export function deckRise(x, y) {
   for (const o of prepared()) {
     if (x < o.x0 || x > o.x1 || y < o.y0 || y > o.y1) continue;
     const level = deckLevel(o.L), up = level ? Math.max(0, level - W.groundZAt(x, y)) : DECK_RISE_M;
-    if (o.L.polys.some((r) => insideRing(x, y, r))) return up;
+    if (o.L.polys.some((r) => insideRing(x, y, r)) || inIslet(o.L, x, y)) return up;
     for (const r of o.ramps) if (insideRing(x, y, r.pts)) {
       return up * Math.max(0, Math.min(1, (x * o.sx + y * o.sy - r.lo) / (r.hi - r.lo)));
     }

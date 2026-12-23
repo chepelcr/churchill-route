@@ -17,16 +17,17 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { hexRgb } from "../lightModel.js";
 import { piece } from "./rigPiece.js";
 import { rail, stairs } from "./feriaGates.js";
-import { bridgeOf } from "../../game/feriaGates.js";
+import { GATE, bridgeOf, forkGates } from "../../game/feriaGates.js";
+import { gateLeaves, isleGate } from "./isleGate.js";
 import { forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
 import { eye3d } from "../sink3d.js";
 import { toIsle } from "../../game/isleWalk.js";
-import { SPECIES, band, cone, creature, isMesh, lump, mix, pick, rock } from "./isleFlora.js";
+import { SPECIES, band, cone, creature, isMesh, lump, mix, pick, planted, rock } from "./isleFlora.js";
 import { cutter, holes, mist, roomsAndTrails, mouth } from "./isleTrails.js";
 import { face, rockLight } from "./isleCave.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
-import { doorK, frame, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
+import { doorK, frame, gateK, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
 
 const TAU = Math.PI * 2, { cos, sin, hypot, min, max, round, floor } = Math;
 const sideOf = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
@@ -39,7 +40,9 @@ function island(R, V) {
   // LA BOCA DE UN TÚNEL, del tren o de un sendero: el cuadro que topa con él se parte, y los pedacitos que caen adentro no se ponen
   const cut = cutter(V), near = (P) => holes(V).some(([a, b, c, d, e, f]) => max(P[0][0], P[2][0]) > a && min(P[0][0], P[2][0]) < d && max(P[0][1], P[2][1]) > b && min(P[0][1], P[2][1]) < e && max(...P.map((p) => p[2])) > c && min(...P.map((p) => p[2])) < f);
   // EL COLOR DEL SUELO: arrecife, arena y lo que crece en cada ambiente; donde la ladera se para, asoma la tierra, y en lo parado, piedra en capas
+  const Y = I.islet, trodden = (u, v) => Y.paths.some((p) => p.some((b, i) => i && toLine(u, v, p[i - 1], b) < Y.pathM));
   const ink = (u, v, z, s) => {
+    if (z > Y.topM - 0.3 && G.isletOut(u, v) < 0.5) return pick(K[trodden(u, v) ? Y.path : Y.ground], floor(rnd(round(u * 3), round(v * 3)) * 97));
     const q = rnd(round(u * 3), round(v * 3), round(z * 2)), k = floor(q * 97); if (z < I.landM - 1.2) return pick(K.reef, k);
     const E = I.biomes[G.biome(u, v, z)], beach = z < I.landM - 0.35;
     // la piedra asoma por parches, no en todo lo parado; lo demás de la ladera es monte, con manchas amarillentas según la zona
@@ -61,13 +64,15 @@ function island(R, V) {
     const g = Array.from({ length: m + 1 }, (_, y) => Array.from({ length: m + 1 }, (_, x) => at4(Q, x / m, y / m)));
     for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) if (!open || !cut(at4(Q, (x + 0.5) / m, (y + 0.5) / m).p)) patch([g[y][x], g[y][x + 1], g[y + 1][x + 1], g[y + 1][x]]);
   }
-  for (const t of forest(V)) R.at(t.o[2] + t.h * 0.5, () => SPECIES[I.trees[t.kind].form](R, t.o, t.h, t.r, I.trees[t.kind], t.a));
+  // cada mata, plantada: el tronco baja hasta el suelo más hondo que toca, y las raíces, cada una hasta el suyo
+  const ground = (u, v) => G.height(u, v);
+  for (const t of forest(V)) { const Q = I.trees[t.kind]; R.at(t.o[2] + t.h * 0.5, () => { planted(R, t.o, Q, ground); SPECIES[Q.form](R, t.o, t.h, t.r, { ...Q, ground }, t.a); }); }
   // las piedras del agua y de la orilla
   for (const [u, v, r] of I.stones) R.at(0.4, () => rock(R, [u, v, max(I.waterM, G.height(u, v)) + r * 0.15], r, K.rock));
   summit(R, V, G);
   // las perchas: un palo seco con su rama, para los que viven arriba
   for (const c of I.placed) if (c.perch) { const z = G.height(...c.at), h = c.upM - 0.06, d = c.deg * Math.PI / 180, s = [-sin(d), cos(d)], [u, v] = c.at, p = (a, b) => [u + s[0] * a, v + s[1] * a, z + b]; R.at(z + 1, () => { R.line([p(0.9, -0.5), p(0.8, h * 0.6), p(0.62, h + 0.7)], 0.24, K.wood[0]); R.line([p(0.74, h - 0.25), p(0, h), p(-0.8, h + 0.05)], 0.15, K.wood[1]); R.line([p(0.7, h * 0.7), p(1.3, h * 0.95)], 0.1, K.wood[0]); R.poly([p(-0.8, h + 0.05), p(-1.05, h + 0.3), p(-0.7, h + 0.25)], K.moss[0]); R.poly([p(1.3, h * 0.95), p(1.55, h * 1.1), p(1.2, h * 1.12)], K.moss[1]); }); }
-  house(R, V); projectors(R, V); roomsAndTrails(R, V); if (mesh) for (const c of G.caves) tunnel(R, V, c);
+  islet(R, V); house(R, V); projectors(R, V); roomsAndTrails(R, V); if (mesh) for (const c of G.caves) tunnel(R, V, c);
   // las mazorcas de cacao que alumbran la subida
   const Q = I.pods, every = round(Q.everyM / (T.L / T.N));
   for (let i = round(Q.fromM / (T.L / T.N)); i * T.L / T.N < T.top; i += every) {
@@ -237,6 +242,8 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
     trackWork(R, V, T); station(R, V);
   }
   if (part === "still") return;
+  // las hojas de los dos portones de arriba: la de la isla, de caña; la de la feria se abre con la salida
+  if (!R.shadow) for (const g of forkGates(V)) gateLeaves(R, g, { z: V.landing.bridge.hM, k: M ? gateK(M, g.key === "isle" ? "isle" : "out") : 0, key: `iriria:${g.key}`, ink: GATE[g.key === "isle" ? "in" : "out"].board, wM: V.landing.bridge.wM });
   if (!R.shadow) { waters(R, V, t); mist(R, V, t); campfire(R, V, t); animals(R, V, t, night); flyers(R, V, t, night); }
   const front = trainCar(V, M, 0), Lt = V.trainLamp;
   if (!R.shadow && night > 0 && A) for (let i = 0; i <= V.cars; i += Lt.every) { const p = trainCar(V, M, i).p, [x, y] = R.ground(p[0], p[1]); emitLight(`${A.id}:tren${i}`, { x, y, r: Lt.radiusM * R.ppm, rgb: hexRgb(Lt.ink), heightM: p[2] + 2.4, intensity: Lt.intensity * night, soft: true, baseM: deckLevel(W.FERIA[0]) }); }
@@ -286,6 +293,29 @@ function trackWork(R, V, T) {
     });
   }
 }
+const toLine = (u, v, a, b) => { const du = b[0] - a[0], dv = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return hypot(u - a[0] - du * k, v - a[1] - dv * k); };
+// EL ISLOTE del Teleférico y de la Tuca Loca: sus piedras, la baranda de bejuco de la orilla, y los pasos de troncos que lo unen a la
+// feria con su portón
+function islet(R, V) {
+  const Y = V.isle.islet, K = V.isle.inks, z = Y.topM, F = V.isle.walk.fence, open = ([u, v]) => Y.gaps.some(([a, b, m]) => hypot(a - u, b - v) < m - 0.05);
+  Y.rocks.forEach(([u, v, r], i) => R.at(r, () => rock(R, [u, v, z + r * 0.1], r, K.rock, i)));
+  const post = (p, d = -0.4) => R.at(0.6, () => R.line([[...p, z + d], [...p, z + F.highM + 0.06]], F.postM * 1.3, K.wood[floor(rnd(p[0], p[1]) * 2)]));
+  const rope = (a, b) => R.at(0.9, () => { for (const h of [F.highM, F.highM * 0.55]) R.line([[...a, z + h], [mix(a[0], b[0], 0.5), mix(a[1], b[1], 0.5), z + h - F.sagM], [...b, z + h]], F.ropeM, h === F.highM ? K.wood[1] : K.rope); });
+  Y.ring.forEach((a, i) => {
+    const b = Y.ring[(i + 1) % Y.ring.length], len = hypot(b[0] - a[0], b[1] - a[1]), at = (d) => [0, 1].map((k) => mix(a[k], b[k], d / len));
+    // los cortes de este lado: dónde lo toca cada paso
+    const cuts = Y.gaps.filter(([u, v]) => toLine(u, v, a, b) < 0.05).map(([u, v, m]) => { const d = hypot(u - a[0], v - a[1]); return [d - m, d + m]; }).sort((p, q) => p[0] - q[0]);
+    const ends = [0, ...cuts.flat(), len]; for (let k = 0; k < ends.length; k += 2) {
+      const [c, d] = [ends[k], ends[k + 1]], n = max(1, round((d - c) / F.everyM)); if (d - c < 0.3) continue;
+      for (let j = 0; j <= n; j++) { const p = at(mix(c, d, j / n)); if (j || k || !open(a)) post(p); if (j) rope(at(mix(c, d, (j - 1) / n)), p); }
+    }
+  });
+  const [v0, v1] = Y.neckV; for (const [u, m] of Y.necks) {
+    const n = round((v1 - v0) / 0.4); R.at(0, () => { for (let i = 0; i < n; i++) { const v = mix(v0, v1, (i + 0.5) / n); R.box(u, v, z - 0.24, z + 0.02, m * 2 + 0.3 * rnd(i, u), (v1 - v0) / n - 0.05, K.wood[i % 2]); } for (const e of [-1, 1]) for (const v of [v0 + 0.5, v0 + 2.4]) R.line([[u + e * (m - 0.2), v, -4], [u + e * (m - 0.2), v, z - 0.2]], 0.3, K.wood[0]); });
+    for (const e of [-1, 1]) for (let i = 0; i < 2; i++) { const a = [u + e * m, mix(v0, v1, i / 2)], b = [u + e * m, mix(v0, v1, (i + 1) / 2)]; if (i) post(a, -0.2); rope(a, b); }
+    isleGate(R, { p: [u, v0 + 0.6], n: [0, -1], a: -Math.PI / 2 }, { wM: m * 2 - 0.3 });
+  }
+}
 // LA ESTACIÓN: un rancho de palma con horcones, su franja tejida y el rótulo de bombillos hacia la feria
 // POR DONDE SE SALE: la plataforma de atrás, del otro lado de la vía, y el puente de madera que pasa por encima del tren
 function exitWay(R, V) {
@@ -301,7 +331,13 @@ function exitWay(R, V) {
     for (const e of [-1, 1]) for (const v of [y0 + 0.15, front + w - 0.1, B.v - w + 0.1, v1 - 0.15]) R.line([[B.u + e * (w - 0.12), v, 0], [B.u + e * (w - 0.12), v, h - 0.3]], 0.2, K.wood[0]);
     if (!R.shadow) for (let i = 0; i <= 12; i++) for (const e of [-1, 1]) R.glow([B.u + e * w, mix(front + w, B.v - w, i / 12), h - 0.05], 0.08, pick(I.bulbs, i));
   });
-  rail(R, [[B.u - w, front + w], [B.u - w, v1], [B.u + w, v1]], 0.95, h, I.trim); rail(R, [[B.u - w, front - w], [B.u + w, front - w], [B.u + w, B.v - w]], 0.95, h, I.trim);
+  // en la esquina de arriba se escoge: la rampa de la feria, o el puente colgante a la isla
+  const Q = B.isle, n = round((Q.toV - v1) / 0.42); R.at(h, () => {
+    for (let i = 0; i < n; i++) R.box(B.u, mix(v1, Q.toV, (i + 0.5) / n), h - 0.1, h, B.wM, (Q.toV - v1) / n - 0.04, { top: K.wood[i % 2], side: K.wood[0] });
+    for (const e of [-1, 1]) { R.box(B.u + e * (w - 0.12), (v1 + Q.toV) / 2, h - 0.34, h - 0.1, 0.18, Q.toV - v1, K.wood[0]); R.line([[B.u + e * (w - 0.12), Q.toV - 0.5, 0], [B.u + e * (w - 0.12), Q.toV - 0.5, h - 0.3]], 0.26, K.wood[0]); }
+  });
+  for (const g of forkGates(V)) isleGate(R, g, { text: g.text, z: h, wM: B.wM });
+  rail(R, [[B.u - w, front + w], [B.u - w, Q.toV]], 0.95, h, I.trim); rail(R, [[B.u + w, v1], [B.u + w, Q.toV]], 0.95, h, I.trim); rail(R, [[B.u - w, front - w], [B.u + w, front - w], [B.u + w, B.v - w]], 0.95, h, I.trim);
 }
 function station(R, V) {
   const I = V.inks, S = V.coaster.station, K = V.isle.inks, [u0, u1] = S.u, mid = (u0 + u1) / 2, len = u1 - u0, [v0, v1] = S.v, back = S.backM;

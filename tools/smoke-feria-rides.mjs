@@ -76,13 +76,15 @@ const rows = await page.evaluate(async (only) => {
       s.parkWalk = walk; s.paused = false;
       economy.addCoins(100); const coins = economy.coins;
       // hasta dónde puede llevarlo a uno: la montaña rusa, hasta el punto más lejano de su propia vía
-      const far = Math.max(60, ...(R.rideAt(A).V.coaster?.points || (R.rideAt(A).V.line ? [[190, 10]] : [])).map((q) => Math.hypot(q[0], q[1]) + 15));
+      const far = Math.max(60, ...(R.rideAt(A).V.coaster?.points || (R.rideAt(A).V.line ? [[250, 10]] : [])).map((q) => Math.hypot(q[0], q[1]) + 15));
       const ok = V.mountRide(walk, feriaFooting), trip = walk.visit, dt = 1 / 30, seen = {};
       if (!ok) { row.bad.push("no se montó"); out.push(row); s.parkWalk = null; s.paused = true; continue; }
       row.paid = coins - economy.coins; row.seat = trip.seat;
       let last = null, travel = 0, top = 0, flip = 1, feet = null;
       for (let i = 0; i < 12000 && walk.visit; i++) {
         world(dt); updateParkWalk(dt);
+        // la montaña rusa pregunta por dónde se sale: dos veces por la rampa de la feria y dos por el puente a la isla
+        if (V.exitChoice(trip)) { V.chooseExit(walk, q % 2 ? "isla" : "feria"); row.to = trip.to; }
         // de la puerta al asiento y de vuelta, sin brincos: cada cuadro, un paso
         { const n = [walk.actor.x / ppm, walk.actor.y / ppm, floorAt(walk.actor.x, walk.actor.y) + walk.footHeightM]; if (feet && ["enter", "board", "leave", "away"].includes(trip.stage) && Math.hypot(n[0] - feet[0], n[1] - feet[1], n[2] - feet[2]) > 0.4) row.bad.push(`brincó en ${trip.stage}`); feet = n; }
         // por la puerta que toca, y abierta
@@ -105,9 +107,9 @@ const rows = await page.evaluate(async (only) => {
       Game.setParkWalkStick(0, 0);
       row.s = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +v.toFixed(1)]));
       row.travelM = Math.round(travel); row.topM = +top.toFixed(1); row.flip = +flip.toFixed(2); row.bumps = trip.bumped;
-      if (!row.in || !row.out) row.bad.push("no usó las dos puertas");
+      if (!row.in || !row.out && row.to !== "isla") row.bad.push("no usó las dos puertas");
       if (walk.visit) row.bad.push(`no terminó: ${trip.stage}`);
-      else if (!feriaFooting(walk.actor.x, walk.actor.y)) row.bad.push("quedó parado donde no se pisa");
+      else if (row.to === "isla" ? walk.isleZ == null : !feriaFooting(walk.actor.x, walk.actor.y)) row.bad.push("quedó parado donde no se pisa");
       if (row.paid !== V.RIDES.price) row.bad.push(`cobró ${row.paid}`);
       if (travel < 25) row.bad.push("casi no se movió");
       if (trip.M.sim || trip.M.mine != null) row.bad.push("el juego no volvió a andar solo");

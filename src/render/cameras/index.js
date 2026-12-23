@@ -143,7 +143,7 @@ function personArm(walk, yaw, back = MOUNT.backM / Math.max(0.7, Math.min(1.5, g
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
 function underSign(trip, arm) {
   if (trip.stage !== "enter" && trip.stage !== "away") return arm;
-  const G = trip.gates[trip.stage === "enter" ? "in" : "out"], [gx, gy, gz] = toWorld(trip.ride, [...G.p, trip.ride.V.standZ || 0]), flat = Math.cos(arm.pitch) * arm.dist;
+  const G = trip.gates[trip.stage === "enter" ? "in" : "out"], [gx, gy, gz] = toWorld(trip.ride, [...G.p, (trip.ride.V.standZ || 0) + (G === trip.gates.out && trip.ride.V.gates.outZ || 0)]), flat = Math.cos(arm.pitch) * arm.dist;
   const d = Math.hypot(arm.p[0] - Math.cos(arm.yaw) * flat - gx / ppm, arm.p[1] - Math.sin(arm.yaw) * flat - gy / ppm);
   const k = smooth(clamp01((MOUNT.signM[0] - d) / (MOUNT.signM[0] - MOUNT.signM[1]))), top = gz + RIDES.gate.heightM - RIDES.gate.boardM - MOUNT.signGapM;
   const over = arm.p[2] - Math.sin(arm.pitch) * arm.dist - top;

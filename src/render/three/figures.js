@@ -146,6 +146,9 @@ export function personMesh(faces, pe, look, facing, baseZ, ppm) {
 // el mismo pelo que el lienzo (`hash01(hue * 0.13 + 3.1)` en people3d.js), sin importar gfx.js
 function hashHue(hue) { const x = Math.sin((hue * 0.13 + 3.1) * 12.9898) * 43758.5453; return x - Math.floor(x); }
 
+//: cuánto entra el tronco en la tierra: en una ladera el lado de abajo quedaba en el aire
+const ROOT_M = 0.7;
+
 // ── los árboles ──────────────────────────────────────────────────────────────────────────────────────────
 /**
  * Un árbol de la receta desde arriba: `t` es lo que entrega `flora.js → paintFlora` (especie, forma, `rPx`
@@ -168,7 +171,7 @@ export function treeMesh(faces, t, baseZ) {
   // dimensiona con esto
   const ICO_Y = ICO_V[0][1];
   if (kind === "palm" || kind === "fan") {
-    tube(faces, at(0), at(trunkTop), tw, trunkInk, tw * taper);
+    tube(faces, at(-ROOT_M), at(trunkTop), tw, trunkInk, tw * taper);
     // las frondas: hojas largas que salen de la corona y caen
     const n = Math.round(pick(seed, 1, P.fronds || P.leaves || [8, 10]));
     const top = at(trunkTop);
@@ -187,7 +190,7 @@ export function treeMesh(faces, t, baseZ) {
     return;
   }
   if (kind === "conifer" || kind === "pine") {
-    tube(faces, at(0), at(trunkTop), tw, trunkInk, tw * taper);
+    tube(faces, at(-ROOT_M), at(trunkTop), tw, trunkInk, tw * taper);
     // pisos de cono, del más ancho abajo al más chico arriba
     const rings = P.rings || P.tiers || 4, shrink = P.shrink ?? P.tierShrink ?? 0.62;
     let r = R, h0 = Math.max(trunkTop * 0.6, hTop * 0.12);
@@ -208,7 +211,7 @@ export function treeMesh(faces, t, baseZ) {
     // RAMAS PELADAS NO ES UN PALO: el indio desnudo y el árbol seco llevan en el lienzo sus racimos de hojas
     // (`leaves`, `leafKeep`, `leafPer`), y en 3D salían sólo tronco y cinco varas — un palo vacío. Aquí cada rama
     // se abre en horquilla (`shrink`) y en la punta de cada brote, según su semilla, va un racimo de hojas
-    tube(faces, at(0), at(trunkTop), tw, trunkInk, tw * taper);
+    tube(faces, at(-ROOT_M), at(trunkTop), tw, trunkInk, tw * taper);
     const n = Math.round(pick(seed, 1, P.limbs || [5, 7]));
     const top = at(trunkTop), leafInks = P.leaves && P.leaves.length ? P.leaves : canopy;
     const leafR = (P.leafR ? (P.leafR[0] + P.leafR[1]) / 2 : 0.1) * R * 2.2;
@@ -243,7 +246,7 @@ export function treeMesh(faces, t, baseZ) {
     const U = P.umbrella3d, H = hTop * (U.heightK ?? 0.62), RU = R * (U.widthK ?? 1.5);
     const under = H * (U.underK ?? 0.36), thick = H - under, tk = tw * (U.trunkK ?? 1.6);
     const fork = under * 0.82;
-    tube(faces, at(0), at(fork), tk, trunkInk, tk * 0.8);
+    tube(faces, at(-ROOT_M), at(fork), tk, trunkInk, tk * 0.8);
     const limbs = Math.round(pick(seed, 3, U.limbs || [5, 7]));
     for (let i = 0; i < limbs; i++) {
       const a = (i + rand(seed, 130 + i) * 0.7) / limbs * TAU, d = RU * pick(seed, 140 + i, [0.45, 0.7]);
@@ -279,7 +282,7 @@ export function treeMesh(faces, t, baseZ) {
   // copa baja hasta donde el tronco se abre (`hBase`), con lóbulos abajo alrededor del tronco y unas ramas que
   // van del tronco a ellos: vista desde abajo se lee como un árbol, no como una bola sobre un palo
   const cy = (hBase + hTop) / 2, ry = Math.max(0.8, (hTop - hBase) / 2);
-  tube(faces, at(0), at(cy), tw, trunkInk, tw * taper);
+  tube(faces, at(-ROOT_M), at(cy), tw, trunkInk, tw * taper);
   const bottom = hBase - ry * 0.12, cc = (bottom + hTop) / 2, cr = (hTop - bottom) / 2 / ICO_Y;
   blob(faces, at(cc), R * (P.coreR ?? 0.62), cr, R * (P.coreR ?? 0.62), shade);
   const lobes = Math.round(pick(seed, 1, P.lobes || [6, 8]));

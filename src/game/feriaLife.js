@@ -12,7 +12,7 @@ import { lookFor } from "../avatar/people.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { FACING_OFFSET, attractionContact, contactR } from "./attractionContact.js";
 import { advanceLines, closeLines, inYourWay, joinLine, openTo, stepTo, tailOf } from "./feriaGuests.js";
-import { beyond, gatesOf } from "./feriaGates.js";
+import { beyond, gatesOf, guestDoor } from "./feriaGates.js";
 import { RIDES, toWorld } from "./feriaTrip.js";
 import { advanceRaver, raveSpots } from "./rave.js";
 import { pedestrians, state } from "./state.js";
@@ -147,7 +147,7 @@ function finish(g) {
 }
 // quien terminó su vuelta sale a la plaza a esperar a los suyos
 function backFromRide(pe, ride) {
-  const g = pe.group, i = g.people.indexOf(pe), out = beyond(gatesOf(ride.V).out, RIDES.queue.offM + L.meetM), n = gatesOf(ride.V).out.n;
+  const g = pe.group, i = g.people.indexOf(pe), door = gatesOf(ride.V)[guestDoor(ride.V)], out = beyond(door, RIDES.queue.offM + L.meetM), n = door.n;
   const [x, y] = toWorld(ride, [out[0] - n[1] * (i - 1) * L.gapM, out[1] + n[0] * (i - 1) * L.gapM]);
   pe.loose = true; pe.meet = clearAt(x, y) ? [x, y] : null;
 }

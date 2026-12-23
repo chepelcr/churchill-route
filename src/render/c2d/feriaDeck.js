@@ -55,10 +55,13 @@ export function railRuns(L) {
     }
     // empieza después de la boca, así el anillo es un solo tramo abierto
     const open = ([x, y]) => mouths.some((g) => Math.hypot(x - g.x, y - g.y) < g.w / 2 + 1), m = turn.length;
-    const from = turn.findIndex((p, i) => open(turn[(i + m - 1) % m]) && !open(p));
+    // una boca angosta no tiene ningún poste adentro: se corta entre los dos de sus orillas
+    const cut = (p, q) => open(p) || open([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
+    const from = turn.findIndex((p, i) => cut(turn[(i + m - 1) % m], p) && !open(p));
     for (let i = 0; i < m; i++) {
       const p = turn[(Math.max(0, from) + i) % m];
       if (open(p)) { run = null; continue; }
+      if (run && cut(turn[(Math.max(0, from) + i - 1) % m], p)) run = null;
       if (!run) runs.push(run = []);
       run.push([...p, DECK_RISE_M]);
     }

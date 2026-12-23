@@ -2,8 +2,8 @@
 // por adentro la montaña de las gemas y el bosque nuboso de la otra, da la vuelta en una terminal sobre pilotes y vuelve por fuera.
 // Las estaciones son ranchos de horcones; las torres, troncos. Cómo se mueve la línea, `game/cableway.js`; medidas y tintas, `feriaAssets.json →
 // teleferico.view3d`.
-import { bulbText } from "./bulbFont.js";
 import { rail } from "./feriaGates.js";
+import { gateLeaves, isleGate } from "./isleGate.js";
 import { GATE, gatesOf } from "../../game/feriaGates.js";
 import { piece } from "./rigPiece.js";
 import { emitLight } from "./nightlights.js";
@@ -66,7 +66,7 @@ export function cableway(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t,
   const I = V.inks, L = cableLoop(V), K = V.line;
   if (part !== "live") { ropes(R, V, L); if (!R.shadow) towers(R, V); L.ends.forEach((q, k) => station(R, V, q, k)); }
   if (part === "still") return;
-  if (!R.shadow) isleLeaves(R, V, M);
+  if (!R.shadow) for (const key of ["in", "out"]) gateLeaves(R, gatesOf(V.top)[key], { z: V.top.standZ, key, ink: GATE[key].board, k: M?.gates?.[key]?.top ? gateK(M, key) : 0 });
   // las ruedas, que giran con la línea
   const spin = (M.line || 0) / (K.gaugeM / 2);
   for (const q of L.ends) piece(R, "teleferico:rueda", turned(-spin, [q.p[0], q.p[1], q.p[2] + K.cableM]), (R) => R.at(0, () => {
@@ -126,44 +126,7 @@ function lonePost(R, V, { p, pole, s, f, kind, foot, roof, z, on, beside }) {
     else { R.line([on(-0.6, 0, z + 0.66), on(0.6, 0, z + 0.66)], 0.22, I.wood[0]); for (const e of [-1, 1]) R.line([on(e * 0.5, 0, z + 0.7), on(e * 0.3, 0, roof + 0.5)], 0.1, I.rope); }
   });
 }
-// ── LA TERMINAL DE LA ISLA ── su muelle de tablas sobre pilotes de madera y sus dos portones: horcones amarrados con bejuco, un techito
-// de palma, la tabla labrada con su letrero y jícaras que alumbran
-const PX = 48;
-function isleGate(R, V, g, S) {
-  const I = V.inks, s = [-g.n[1], g.n[0]], w = GATE.wM / 2 + GATE.postM / 2, z0 = V.top.standZ, H = z0 + GATE.heightM, B = GATE.boardM, on = (x, y = 0, z = 0) => [g.p[0] + s[0] * x + g.n[0] * y, g.p[1] + s[1] * x + g.n[1] * y, z];
-  R.at(H - B, () => { for (const e of [-1, 1]) {
-    const p = on(e * w); R.line([[p[0], p[1], z0 - 0.4], [p[0], p[1], H + 0.12]], 0.3, I.wood[0]); for (const [q, ink] of [[1.35, I.bands[0]], [1.6, I.bands[1]], [H - z0 - B - 0.2, I.rope]]) R.box(p[0], p[1], z0 + q, z0 + q + 0.18, 0.42, 0.42, ink, g.a);
-    R.line([on(e * w, 0, H - B - 0.75), on(e * (w - 0.62), 0, H - B - 0.05)], 0.13, I.wood[1]);
-    if (!R.shadow) { const q = on(e * (w + 0.02), 0.42, H - B - 0.5); lump(R, q, 0.17, 0.21, I.jicara); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; R.glow([q[0] + cos(a) * 0.15, q[1] + sin(a) * 0.15, q[2]], 0.05, I.lamp); } }
-  } });
-  R.at(H, () => {
-    const c = on(0); R.box(c[0], c[1], H - B, H, 0.2, w * 2 + 0.5, { top: I.wood[1], side: I.signBoard }, g.a);
-    for (const z of [H - B, H]) for (const f of [-1, 1]) R.line([on(-w - 0.3, f * 0.12, z), on(w + 0.3, f * 0.12, z)], 0.1, I.rope);
-    // el techito: dos faldas de palma
-    const m = 9; for (const f of [-1, 1]) for (let i = 0; i < m; i++) for (const [k0, k1] of [[1, 0.42], [0.55, 0]]) { const x0 = mix(-w - 0.55, w + 0.55, i / m), x1 = mix(-w - 0.55, w + 0.55, (i + 1) / m), q = (k) => H + 0.62 - k * 0.55; R.poly([on(x0, f * k0 * 0.8, q(k0)), on(x1, f * k0 * 0.8, q(k0) + (rnd(i, f) - 0.5) * 0.08), on(x1, f * k1 * 0.8, q(k1)), on(x0, f * k1 * 0.8, q(k1))], pick(I.thatch, i + (k1 ? 0 : 2))); }
-    R.line([on(-w - 0.6, 0, H + 0.64), on(w + 0.6, 0, H + 0.64)], 0.16, I.thatch[3]);
-    if (R.shadow) return;
-    for (const f of [1, -1]) {
-      const o = on(0, f * 0.13, H - B / 2), hw = (w + 0.2) * PX, hh = B / 2 * PX; if (!R.faces(o, [g.n[0] * f, g.n[1] * f, 0])) continue;
-      R.panel(o, [-s[0] * f / PX, -s[1] * f / PX, 0], [0, 0, -1 / PX], [-hw, -hh, hw, hh], (ctx) => {
-        // una greca en cada punta, y el nombre en el color de su puerta
-        for (const e of [-1, 1]) I.bands.forEach((ink, i) => { ctx.fillStyle = ink; const x = e * (hw - 8 - i * 9); ctx.beginPath(); ctx.moveTo(x - 5, hh * 0.55); ctx.lineTo(x + 5, hh * 0.55); ctx.lineTo(x, -hh * 0.55); ctx.fill(); });
-        ctx.font = `${GATE.fontM * PX * 0.86}px '${GATE.font}', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = I.carve; ctx.fillText(S.text, 0, 0.03 * PX, hw * 1.35);
-      }, `terminal:${S.text}`, true);
-    }
-  });
-}
-// las hojas de caña brava, que se abren sólo para quien pasa
-function isleLeaves(R, V, M) {
-  const G = gatesOf(V.top), I = V.inks, z = V.top.standZ;
-  for (const key of ["in", "out"]) {
-    const g = G[key], F = frame([g.p[0], g.p[1], z], [-g.n[1], g.n[0], 0]), w = GATE.wM / 2 - 0.05, L = w - 0.06, k = M?.gates?.[key]?.top ? gateK(M, key) : 0;
-    for (const e of [-1, 1]) piece(R, `terminal:hoja:${key}`, hinge(F, [e * w, 0, 0], -e, -1, k), (R) => R.at(GATE.leafM, () => {
-      for (let i = 0; i <= 8; i++) R.line([[L * i / 8, 0, 0.12], [L * i / 8, 0, GATE.leafM + (i % 2 ? 0.1 : -0.02)]], 0.1, i % 2 ? I.wood[1] : I.fence);
-      for (const h of [0.35, 0.95]) R.line([[0, 0.02, h], [L, 0.02, h]], 0.09, I.rope); R.box(L / 2, 0, 0.55, 0.75, L * 0.7, 0.13, GATE[key].board);
-    }));
-  }
-}
+// ── LA TERMINAL DE LA ISLA ── su muelle de tablas sobre pilotes de madera; los portones de las dos estaciones, `isleGate.js`
 function terminal(R, V, foot) {
   const I = V.inks, [u0, v0, u1, v1] = V.top.deck, w = 0.42, n = round((v1 - v0) / w);
   R.at(0, () => {
@@ -197,14 +160,7 @@ function station(R, V, q, k) {
     // el escalón para subirse
     R.at(0.3, () => { const x = V.line.gaugeM / 2 + V.cabin.halfM[1] + 0.6; R.box(x, 0, -z, V.cabin.stepM - z, 0.85, 2.2, { top: I.plank[0], side: I.wood[0] }); });
   });
-  if (k) { const G = gatesOf(V.top); for (const key of ["in", "out"]) isleGate(R, V, G[key], GATE[key]); return; }
+  if (k) { const G = gatesOf(V.top); for (const key of ["in", "out"]) isleGate(R, G[key], { text: GATE[key].text, z: V.top.standZ }); return; }
   const [u0, v0, u1, v1] = V.gates.rectM, g = 1.64, [iu] = V.gates.in, ov = V.gates.out[1];
-  R.at(1, () => { for (const run of [[[iu - g, v0], [u0, v0], [u0, ov - g]], [[u0, ov + g], [u0, v1]], [[iu + g, v0], [u1, v0], [u1, v1]]]) rail(R, run, 1, 0, I.fence); });
-  // el rótulo, hacia las comidas
-  const W = V.sign, half = ((W.text.length * 6 - 1) / 2 + 2) * W.cellM, [u, v] = W.atM;
-  R.at(W.zM + 1, () => {
-    R.box(u, v + 0.12, W.zM - W.halfM, W.zM + W.halfM, half * 2, 0.2, I.signBoard);
-    for (const e of [-1, 1]) { R.line([[u - half, v, W.zM + e * W.halfM], [u + half, v, W.zM + e * W.halfM]], 0.18, I.rope); R.line([[u + e * (half - 0.4), v + 0.2, 0], [u + e * (half - 0.4), v + 0.2, W.zM]], 0.28, I.wood[0]); }
-    if (!R.shadow) for (const [c, r] of bulbText(W.text)) R.glow([u - c * W.cellM, v - 0.06, W.zM + r * W.cellM], W.bulbM, I.signBulb);
-  });
+  R.at(1, () => { for (const run of [[[iu - g, v0], [u0, v0], [u0, ov - g]], [[u0, ov + g], [u0, v1]], [[iu + g, v0], [u1, v0], [u1, v1]], [[u0, v1], [V.station.halfM[0], v1]]]) rail(R, run, 1, 0, I.fence); });
 }

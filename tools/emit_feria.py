@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from emit_streets import encode  # noqa: E402
 from preview_feria import WORLD, EmittedRaster, _Ctx  # noqa: E402
 
-from churchill.world.config import CLS_BRIDGE, CLS_MALECON  # noqa: E402
+from churchill.world.config import CLS_BRIDGE, CLS_MALECON, CLS_WATER  # noqa: E402
 from churchill.world.content import FERIA_DEF  # noqa: E402
 from churchill.world.service import attraction  # noqa: E402
 from churchill.world.service.street import StreetIndex  # noqa: E402
@@ -38,8 +38,10 @@ def main():
     box = (old["cx"] - 2500, old["cy"] - 2500, old["cx"] + 2500, old["cy"] + 2500)
     project = lambda lat, lon: (geo["ax"] * lon + geo["bx"], geo["ay"] * lat + geo["by"])  # noqa: E731
     # lo ya entablado vuelve a ser paseo mientras se mide: el servicio sólo toma paseo, arena y agua
-    for key in ("outlineLL", "wingLL", "entranceLL"):
-        pts = [project(*ll) for ll in FERIA_DEF.get(key) or []]
+    rings = [[project(*ll) for ll in FERIA_DEF.get(key) or []] for key in ("outlineLL", "entranceLL")]
+    flat = lambda ring: list(zip(ring[::2], ring[1::2]))  # noqa: E731
+    land = [flat(r) for r in old["polys"] + (old.get("islet") or [])]
+    for pts in rings + land:
         c0, r0 = raster.cell_of(min(p[0] for p in pts), min(p[1] for p in pts))
         c1, r1 = raster.cell_of(max(p[0] for p in pts), max(p[1] for p in pts))
         for r in range(r0, r1 + 1):
@@ -52,6 +54,11 @@ def main():
     if ctx.failures:
         sys.exit("[feria] " + "; ".join(ctx.failures))
     over, changed = raster._over, {}
+    # lo que era tablado o islote mar adentro y ya no lo es, vuelve a ser mar
+    for (c, r), cls in over.items():
+        at = ((c + 0.5) * raster.cell, (r + 0.5) * raster.cell)
+        if cls == CLS_MALECON and not any(point_in_poly(at, pts) for pts in rings):
+            over[(c, r)] = CLS_WATER
     raster._over = {}
     for (c, r), cls in over.items():
         if raster.at(c, r) != cls:

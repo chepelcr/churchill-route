@@ -9,7 +9,7 @@
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { SEATS, brakeTo, gateK, occupied, openGate, release, seatCount, seatFrame } from "./feriaMotion.js";
-import { gatesOf, queueMarks } from "./feriaGates.js";
+import { gatesOf, guestDoor, queueMarks } from "./feriaGates.js";
 import { liveMotion, rideAt } from "./feriaRides.js";
 import { RIDES, follow, headingOf, sitDown, toWorld, wayIn } from "./feriaTrip.js";
 import { state } from "./state.js";
@@ -63,13 +63,13 @@ const readyN = (f) => { let n = 0; while (n < f.queue.length && f.queue[n].spot 
 const lengthOf = (path) => path.reduce((n, p, i) => i ? n + hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0, 0);
 
 function tick(f, M, dt, leave) {
-  const { ride } = f, { V, rM, form, S } = ride, G = gatesOf(V), swap = S.swapN ?? Q.swapN, pace = f.claimed ? 1.6 : 1, walk = RIDES.innerK * Q.walkMS / RIDES.walkMS * pace;
+  const { ride } = f, { V, rM, form, S } = ride, G = gatesOf(V), OUT = guestDoor(V), swap = S.swapN ?? Q.swapN, pace = f.claimed ? 1.6 : 1, walk = RIDES.innerK * Q.walkMS / RIDES.walkMS * pace;
   const seatOf = (i) => seatFrame(form, V, rM, M, i, form === "wheel"), stop = (key, i) => brakeTo(ride, M, S.dock === "rim" ? G[key].a : S.dock, i);
   const go = (at) => { f.at = at; f.t = 0; };
   // los que suben o bajan juntos van en fila: por el portón pasa uno cada `stepS`
   const file = (key) => {
     const speed = RIDES.innerK * Q.walkMS, out = key === "out";
-    const list = f.batch.map((seat) => { const path = wayIn(ride, seatOf(seat), key, Q.offM, M); if (out) path.reverse(); return { seat, path, len: lengthOf(path) }; }).sort((a, b) => out ? a.len - b.len : b.len - a.len);
+    const list = f.batch.map((seat) => { const path = wayIn(ride, seatOf(seat), out ? OUT : key, Q.offM, M); if (out) path.reverse(); return { seat, path, len: lengthOf(path) }; }).sort((a, b) => out ? a.len - b.len : b.len - a.len);
     let eta = -Infinity;
     for (const m of list) { m.wait = out ? max(0, eta + Q.stepS - m.len / speed) : max(0, eta + Q.stepS); eta = m.wait + (out ? m.len / speed : 0); }
     return list;
@@ -95,9 +95,9 @@ function tick(f, M, dt, leave) {
     }
     case "stopOut":
       if (!M.docked) return;
-      openGate(ride, M, "out", f.batch[0]); go("openOut"); return;
+      openGate(ride, M, OUT, f.batch[0]); go("openOut"); return;
     case "openOut":
-      if (gateK(M, "out") < 0.85) return;
+      if (gateK(M, OUT) < 0.85) return;
       f.movers = file("out").map((m) => ({ ...m, k: 1 })); go("outs"); return;
     case "outs":
       for (const m of [...f.movers]) {
@@ -109,10 +109,10 @@ function tick(f, M, dt, leave) {
           if (!m.k) { m.pe.rider = m.pe.basis = m.pe.reach = null; m.leg = { step: 1, h: m.path[0][2] }; }
         } else if (follow(walker(m.pe), ride, m.leg, m.path, dt, walk)) { m.pe.foot = 0; f.movers.splice(f.movers.indexOf(m), 1); leave(m.pe, ride); }
       }
-      if (!f.movers.length) { openGate(ride, M, "out", f.batch[0], false); go("closeOut"); }
+      if (!f.movers.length) { openGate(ride, M, OUT, f.batch[0], false); go("closeOut"); }
       return;
     case "closeOut":
-      if (gateK(M, "out") > 0) return;
+      if (gateK(M, OUT) > 0) return;
       if (f.outs.length && !f.claimed) { f.batch = f.outs.shift(); stop("out", f.batch[0]); go("stopOut"); } else inside();
       return;
     case "stopIn":

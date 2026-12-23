@@ -35,6 +35,7 @@
     "test:gulls": "node --test tools/test-gulls.mjs",
     "test:walkgrid": "node --test tools/test-walk-grid.mjs",
     "smoke:isle": "node tools/smoke-isle.mjs",
+    "smoke:islet": "node tools/smoke-islet.mjs http://localhost:8736/",
     "smoke:cableway": "node tools/smoke-cableway.mjs http://localhost:8736/",
     "test:isle": "node --test tools/test-isle.mjs tools/test-cableway.mjs tools/test-tuca.mjs",
     "smoke:launch": "node tools/smoke-launch.mjs",

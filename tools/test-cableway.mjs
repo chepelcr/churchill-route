@@ -52,13 +52,14 @@ test("cruza por adentro las dos montañas y vuelve por fuera de la segunda", () 
   assert.ok(go.includes(G.halls[0]) && go.includes(G.halls[1]) && go.lastIndexOf(G.halls[0]) < go.indexOf(G.halls[1])); assert.ok(back.includes(G.halls[0]) && !back.includes(G.halls[1]));
 });
 
-test("la terminal está del otro lado, sobre pilotes, con entrada y salida a su sendero; y el brazo del tablado da a la isla", () => {
+test("la terminal está del otro lado, sobre pilotes, con entrada y salida a su sendero; y el tablado da al islote", () => {
   const t = G.trails.find((q) => q.id === "estacion"), end = G.cable.end.p;
   assert.ok(abs(end[2] - V.top.standZ) < 0.01 && end[2] - G.height(...end) > 4 && end[0] > ISLE.isle.woods.at[0] + ISLE.isle.woods.rM[0] + 20);
   const gates = ["in", "out"].map((k) => toIsleM(V, V.top.gates[k])); assert.ok(hypot(gates[0][0] - gates[1][0], gates[0][1] - gates[1][1]) > 3.4, "los portones no se montan");
   for (const g of gates) { assert.ok(G.along(g[0] + 0.4, g[1], 1.25).some((q) => q.q.trail === t && abs(q.z - V.top.standZ) < 0.1)); assert.ok(!G.railAt(g[0] + 0.3, g[1], V.top.standZ, 0.4), "la baranda no tapa el portón"); }
-  const lot = world.feria[0], ppm = world.meta.pxPerMeter, I = world.attractions.find((q) => q.kind === "iriria"), m = G.trails.find((q) => q.id === "manglar").rows[0].p;
-  assert.ok(lot.mouths.some((b) => hypot(b.x - I.x - m[0] * ppm, b.y - I.y - m[1] * ppm) < b.w / 2));
+  const lot = world.feria[0], ppm = world.meta.pxPerMeter, I = world.attractions.find((q) => q.kind === "iriria"), Y = ISLE.isle.islet;
+  for (const [u] of Y.necks) assert.ok(lot.mouths.some((b) => hypot(b.x - I.x - u * ppm, b.y - I.y - Y.neckV[0] * ppm) < b.w / 2), "cada paso cae en una boca de la baranda");
+  assert.ok(G.isletOut(...toIsleM(V, [0, 0, 0])) < -3, "la estación de abajo se para en el islote");
 });
 
 test("el paso queda limpio: ni roca, ni arcos, ni gemas, ni palos por donde va la góndola", async () => {

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import AUDIO from "../src/assets/audio.json" with { type: "json" };
-import { isleOf, speakers } from "../src/domain/isle.js";
+import { isleOf, postHits, speakers } from "../src/domain/isle.js";
 import { animalAt, fauna } from "../src/domain/isleFauna.js";
 import { isleVoices } from "../src/game/isleSound.js";
 
@@ -59,7 +59,7 @@ test("el agua y los ambientes no dan brincos cuando el tren pasa volando", async
 });
 
 test("quien camina no queda metido en una copa ni en un pilote, y por los senderos se pasa", async () => {
-  const { forest, garden, inTree, postHits, trackPosts } = await import("../src/domain/isle.js"), G = isleOf(V), B = V.isle.walk.body, trees = [...forest(V), ...garden(V)];
+  const { forest, garden, inTree, trackPosts } = await import("../src/domain/isle.js"), G = isleOf(V), B = V.isle.walk.body, trees = [...forest(V), ...garden(V)];
   // al pie de un cacao o de un pino la copa le da por la cara: no se puede estar ahí; al lado, sí
   for (const kind of ["cacao", "pino"]) { const q = trees.find((t) => t.kind === kind); assert.ok(inTree(V, q, q.o[0] + q.r * 0.8, q.o[1], q.o[2]), kind); assert.ok(!inTree(V, q, q.o[0] + q.r + B.headM + 0.2, q.o[1], q.o[2]), `${kind}: de lejos`); }
   const post = trackPosts(V).find((p) => p.top[2] - p.feet[0]?.[2] > 5), f = post.feet[0]; assert.ok(postHits(V, f[0] + 0.5, f[1], f[2] + 0.6), "el pilote no se atraviesa");
@@ -79,4 +79,50 @@ test("las uniones de los senderos quedan limpias: un descanso plano y cada brazo
   }
   // y por todo sendero se sigue subiendo sin gradas imposibles
   for (const t of G.trails) for (let i = 1; i < t.rows.length; i++) { const a = t.rows[i - 1].p, b = t.rows[i].p; assert.ok(Math.abs(b[2] - a[2]) < 0.45, `${t.id} sube ${(b[2] - a[2]).toFixed(2)} en ${b.map((x) => x.toFixed(1))}`); }
+});
+
+test("el islote de la feria: el contorno del mapa es el de la isla, plano por dentro, y sus puentes llegan a la isla grande", async () => {
+  const { readFileSync } = await import("node:fs"), { bridgeOf, forkOf } = await import("../src/game/feriaGates.js"), G = isleOf(V), Y = V.isle.islet;
+  const world = JSON.parse(readFileSync(new URL("../src/world2d/manifest.json", import.meta.url))), O = world.attractions.find((a) => a.kind === "iriria"), ppm = world.meta.pxPerMeter, ring = world.feria[0].islet[0];
+  assert.equal(ring.length, Y.ring.length * 2);
+  Y.ring.forEach(([u, v], i) => assert.ok(Math.hypot((ring[i * 2] - O.x) / ppm - u, (ring[i * 2 + 1] - O.y) / ppm - v) < 0.3, `la punta ${i} del islote no es la del mapa`));
+  for (const [u, v] of Y.ring) assert.ok(G.isletOut(u, v) < 0.01, `(${u}, ${v}) queda en la ladera`);
+  for (const [u, v] of Y.trees.map((t) => t.slice(1))) assert.ok(G.isletOut(u, v) < -0.5);
+  const trail = (id) => G.trails.find((q) => q.id === id), door = trail("paso").rows[0].p, meets = (...ids) => G.joints.some((J) => ids.every((id) => J.arms.some((a) => a.t.id === id)));
+  assert.ok(G.isletOut(door[0], door[1]) < 0 && Math.abs(door[2] - Y.topM) < 0.15 && Math.abs(door[0] - (Y.at[0])) < 4, "se sale por el medio del islote");
+  // la baranda del tablado se abre en las dos bocas del islote
+  await import("./lib/viteish.mjs"); const { railRuns } = await import("../src/render/c2d/feriaDeck.js");
+  for (const m of world.feria[0].mouths) for (const run of railRuns(world.feria[0])) for (let i = 1; i < run.length; i++) for (let k = 0; k <= 10; k++) assert.ok(Math.hypot(run[i - 1][0] + (run[i][0] - run[i - 1][0]) * k / 10 - m.x, run[i - 1][1] + (run[i][1] - run[i - 1][1]) * k / 10 - m.y) > m.w / 2 - 0.5, "la baranda tapa una boca");
+  // el puente colgante es el único paso a la isla: ahí se juntan la puerta del islote y el muelle de la Tuca Loca, y del otro lado empieza el resto
+  assert.ok(meets("paso", "muelle", "islote") && meets("islote", "manglar") && meets("manglar", "costa"));
+  for (const t of G.trails) if (!["paso", "muelle", "islote"].includes(t.id)) for (const id of ["paso", "muelle"]) assert.ok(!meets(t.id, id), `${t.id} llega a ${id} sin pasar por el puente`);
+  for (const [u, v] of Y.gaps.slice(2)) assert.ok(Math.hypot(u - door[0], v - door[1]) < 1.5 || Math.abs(u - Y.ring[2][0]) < 0.1, "otra abertura en la baranda");
+  // LA SALIDA DE LA MONTAÑA RUSA: arriba del puente, a la rampa o al colgante, que pasa por debajo de la vía con campo para la cabeza
+  const K = forkOf(V), t = G.trails.find((q) => q.id === "salida"), end = K.to.at(-1);
+  assert.ok(bridgeOf(V).walk.some((p) => p[0] === K.at[0] && p[1] === K.at[1]), "el camino de siempre pasa por donde se escoge");
+  assert.ok(G.along(end[0], end[1], 0.4).some((q) => q.q.trail === t && Math.abs(q.z - end[2]) < 0.1), "el puente recibe a quien lo escoge");
+  for (const q of t.rows) for (const n of G.near(q.p[0], q.p[1], 2.8)) assert.ok(n.z - q.p[2] > 3.4, `la vía le pega al puente en ${q.p}`);
+  for (const q of t.rows.slice(2)) assert.ok(!postHits(V, q.p[0], q.p[1], q.p[2]), `un pilote en medio del puente en ${q.p}`);
+});
+
+test("ninguna mata pisa el tablado ni le echa la copa encima, y todas llegan con el tronco y las raíces hasta el suelo", async () => {
+  await import("./lib/viteish.mjs");
+  const { forest } = await import("../src/domain/isle.js"), { SPECIES, planted } = await import("../src/render/c2d/isleFlora.js"), { readFileSync } = await import("node:fs"), G = isleOf(V);
+  const world = JSON.parse(readFileSync(new URL("../src/world2d/manifest.json", import.meta.url))), O = world.attractions.find((a) => a.kind === "iriria"), ppm = world.meta.pxPerMeter;
+  const decks = world.feria[0].polys.map((r) => Array.from({ length: r.length / 2 }, (_, i) => [(r[i * 2] - O.x) / ppm, (r[i * 2 + 1] - O.y) / ppm]));
+  const on = (P, u, v) => { let q = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > v) !== (P[j][1] > v) && u < (P[j][0] - P[i][0]) * (v - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) q = !q; return q; };
+  for (const t of forest(V)) {
+    for (let a = 0; a < 8; a++) for (const k of [0, 1.1]) assert.ok(!decks.some((P) => on(P, t.o[0] + Math.cos(a * 0.785) * t.r * k, t.o[1] + Math.sin(a * 0.785) * t.r * k)), `${t.kind} sobre el tablado en ${t.o}`);
+    const S = V.isle.trees[t.kind]; if (["tuft", "heliconia"].includes(S.form)) continue;
+    // las puntas de abajo de cada palo: ninguna en el aire
+    const ends = [], R = { C: [0, 0, 1e6], at: (_, f) => f(), line: (p) => ends.push(p[0], p.at(-1)), poly() {}, skin() {}, box() {}, ball() {}, dot() {}, glow() {} };
+    planted(R, t.o, S, G.height); SPECIES[S.form](R, t.o, t.h, t.r, { ...S, ground: G.height }, t.a);
+    assert.ok(ends.some((p) => Math.hypot(p[0] - t.o[0], p[1] - t.o[1]) < 0.01 && p[2] < G.height(p[0], p[1])), `el tronco de ${t.kind} no llega al suelo en ${t.o}`);
+    if (S.form === "mangrove") for (const p of ends) if (p[2] < t.o[2] + 0.1 && Math.hypot(p[0] - t.o[0], p[1] - t.o[1]) > 0.1) assert.ok(p[2] < G.height(p[0], p[1]) - 0.1, `una raíz en el aire en ${p}`);
+  }
+});
+
+test("ninguna piedra suelta queda atravesada en un sendero", () => {
+  const V = FERIA.iriria.view3d, G = isleOf(V), I = V.isle;
+  for (const [u, v, r] of I.stones) for (const t of G.trails) for (const q of t.rows) if (Math.abs(q.p[2] - G.height(u, v)) < 2) assert.ok(Math.hypot(q.p[0] - u, q.p[1] - v) > I.walk.halfM + r * 0.8, `la piedra de (${u}, ${v}) estorba en ${t.id}`);
 });

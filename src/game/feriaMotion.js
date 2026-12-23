@@ -223,7 +223,7 @@ export const SEATS = {
     // en fila dentro del tronco, cada quien con su portillo; de la feria se bajan las gradas (`dock`) hasta el muelle, que queda al ras del borde de la tuca
     n: (V) => V.log.seatsM.length, pick: (V, rM, M) => [...Array(V.log.seatsM.length).keys()].find((i) => !occupied("flume", V, i, M)), unit: (i) => i, standM: 0.4,
     seat: (V, rM, M, i) => facing(tucaLog(V, M), V.log.seatsM[i], 0, V.log.floorM + BENCH),
-    way: (V, rM, F, L) => { const D = V.dock, n = Math.round(-D.hM / D.stepM); return [L.at(L.x, D.topV, 0), ...Array.from({ length: n - 1 }, (_, i) => L.at(L.x, D.topV + (D.footV - D.topV) * (i + 0.5) / n, D.hM * (i + 1) / n)), L.at(L.x, D.footV, D.hM), [F.p[0] + F.f[0] * 0.4, D.edgeV + 0.5, D.hM]]; },
+    way: (V, rM, F, L) => { const D = V.dock, n = Math.round(-D.hM / D.stepM), by = [F.p[0] + F.f[0] * 0.4, D.edgeV + 0.5, D.hM]; if (L.key === "out") return [by]; return [L.at(L.x, D.topV, 0), ...Array.from({ length: n - 1 }, (_, i) => L.at(L.x, D.topV + (D.footV - D.topV) * (i + 0.5) / n, D.hM * (i + 1) / n)), L.at(L.x, D.footV, D.hM), by]; },
   },
   carousel: {
     dock: "rim", n: () => mounts.length, hop: true, unit: (i) => i,
@@ -273,7 +273,7 @@ export const SEATS = {
 export function boardWay({ form, V, rM }, F, key, outM, M = null) {
   const S = SEATS[form], L = landingOf(V, key), d = S.standM ?? 0.5;
   const stand = S.stand ? S.stand(V, rM, F, L) : [F.p[0] + F.f[0] * d, F.p[1] + F.f[1] * d, S.floor ? S.floor(V) : F.p[2]];
-  return [...climb(V, key, outM).map(([u, v, z]) => [u, v, (z || 0) + (V.standZ || 0)]), ...S.way(V, rM, F, L, M), stand];
+  return [...climb(V, key, outM).map(([u, v, z]) => [u, v, (z || 0) + (V.standZ || 0) + ((key === "out" && V.gates.outZ) || 0)]), ...S.way(V, rM, F, L, M), stand];
 }
 
 // ── LAS PUERTAS ──  `M.gates`: cuánto va abierto cada portón (`in`, `out`); `M.door`: la puerta del carro que está en la
@@ -287,7 +287,7 @@ export const gateK = (M, key) => M.gates?.[key]?.k || 0;
 /** Cuánto va abierta la puerta del carro `u` (del lado `side`, si tiene dos): 0 cerrada, 1 abierta. */
 export const doorK = (M, u, side = null) => (M.door && M.door.u === u && (side == null || side === M.door.side) ? smooth(M.door.k) : 0);
 function advanceDoors(M, dt) {
-  for (const D of [M.gates?.in, M.gates?.out, M.door]) if (D) D.k = max(0, min(1, D.k + (D.on ? dt : -dt) / GATE.openS));
+  for (const D of [...Object.values(M.gates || {}), M.door]) if (D) D.k = max(0, min(1, D.k + (D.on ? dt : -dt) / GATE.openS));
 }
 /** Una hoja con su bisagra en `at` del marco `F`: su largo va hacia `dir` (±1) y se abre hacia `side`. */
 export const hinge = (F, at, dir, side, k) => { const a = k * 1.75; return inside(F, frame(at, [dir * cos(a), side * sin(a), 0])); };

@@ -97,10 +97,12 @@
     ],
     "_outlineLL": "EL TABLADO, mapeado a mano vértice por vértice, como el contorno de una cuadra: el frente SIGUE EL CORDÓN del Paseo y toda la plataforma se extiende POR IGUAL hacia el mar. Cruza el paseo y la playa (`overSand`) y continúa sobre pilotes (`overWater`). Sólo se entra por `entranceLL`; nunca se entabla calzada. Su ángulo —por donde corren las tablas— es el eje largo del polígono.",
     "_floor": "EL TURNO TIENE SU PROPIO SUELO: un tablado de madera ELEVADO junto a la calle, no encima. Se estampa `Surface.BRIDGE` —la clase de las cubiertas de muelle: se maneja sobre ella y no es una calle a la que enlazar— y `materials.json -> feria.deck` dice cómo se ve: tablas, pilotes perimetrales, baranda, sombra y cartel.",
-    "wingLL": [[9.97349694, -84.84492325], [9.97349694, -84.84461678], [9.97320745, -84.84461678], [9.97320745, -84.84492325]],
-    "_wingLL": "EL BRAZO DEL TELEFÉRICO: el pedazo de tablado que sale hacia la isla detrás de las comidas y deja la feria en L. Va aparte de `outlineLL` porque el centro y el rumbo del lote salen de aquél, y los juegos se mapearon con ellos.",
-    "mouths": [{"ll": [9.97320745, -84.84465801], "wM": 3}, {"ll": [9.9733636, -84.84461678], "wM": 14}, {"ll": [9.97326861, -84.84461697], "wM": 3}],
-    "_mouths": "Dónde se abre la baranda hacia la isla (además de la entrada) y, del lado del mar, el andén de la Tuca Loca, que trae su propia baranda: el punto sobre el borde y el ancho del paso.",
+    "isletLL": [[[9.97342783, -84.84491705], [9.97342783, -84.84466166], [9.97340431, -84.84461697], [9.97320892, -84.84461697], [9.97317454, -84.84465254], [9.97317454, -84.84492982], [9.97319083, -84.84494441], [9.97339526, -84.84494441]],
+      [[9.97347125, -84.84485046], [9.97347125, -84.84481945], [9.9734224, -84.84481945], [9.9734224, -84.84485046]],
+      [[9.97347125, -84.84470453], [9.97347125, -84.84467352], [9.9734224, -84.84467352], [9.9734224, -84.84470453]]],
+    "_isletLL": "EL ISLOTE del Teleférico y de la Tuca Loca: suelo de la isla de Iriria pegado a la feria, detrás de las comidas, y los dos pasos de troncos que llegan a él. Se pisa al mismo nivel del tablado y se emite aparte (`islet`): no lleva tablas ni pilotes, su terreno lo pone `feriaAssets.json → iriria.view3d.isle.islet`. Va aparte de `outlineLL` porque el centro y el rumbo del lote salen de aquél.",
+    "mouths": [{"ll": [9.9734576, -84.84483496], "wM": 3}, {"ll": [9.973459, -84.84468902], "wM": 3}],
+    "_mouths": "Dónde se abre la baranda del tablado hacia el islote (además de la entrada): el punto sobre el borde y el ancho del paso.",
     "entranceLL": [
       [
         9.97451915,

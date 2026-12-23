@@ -11,7 +11,7 @@ import { PX_PER_M as ppm } from "../domain/units.js";
 import { attractionContact } from "./attractionContact.js";
 import { advanceMotion, brakeTo, gateK, openGate, release, rinkCar, seatFrame } from "./feriaMotion.js";
 import { motionOf, rideAt } from "./feriaRides.js";
-import { beyond, gatesOf, wayAround } from "./feriaGates.js";
+import { beyond, forkOf, gatesOf, wayAround } from "./feriaGates.js";
 import { claimRide, unclaimRide } from "./feriaGuests.js";
 import { nextDock, stopRoom } from "./cableway.js";
 import { RIDES, dirToWorld, floorAt, follow, headingOf, sitDown, toRide, toWorld, wayIn } from "./feriaTrip.js";
@@ -92,6 +92,19 @@ export function lookFromRide(trip, dx, dy) {
 /** «Bajar»: el juego termina la vuelta ahí mismo y frena. */
 export function leaveFeriaRide(walk) { const trip = walk?.visit; if (trip?.feria && trip.stage === "ride" && !trip.line) trip.leave = true; }
 
+/** ¿Le toca escoger por dónde sale? (la montaña rusa: la rampa de la feria o el puente colgante a la isla) */
+export const exitChoice = (trip) => !!trip?.feria && !trip.to && !!forkOf(trip.ride.V) && ["brake", "leave", "away"].includes(trip.stage);
+/** `to`: "feria" o "isla". */
+export function chooseExit(walk, to) { const trip = walk?.visit; if (exitChoice(trip)) trip.to = to; }
+// arriba del puente: sigue a la rampa, toma el puente a la isla, o espera a que escoja. false mientras espera
+function atFork(trip) {
+  const K = forkOf(trip.ride.V), { path, leg, M } = trip; if (!K) return true;
+  const i = path.findIndex((p) => hypot(p[0] - K.at[0], p[1] - K.at[1]) < 0.01); if (leg.step <= i || trip.forked) return true;
+  if (!trip.to) return false;
+  trip.forked = true;
+  if (trip.to === "isla") { trip.path = [...path.slice(0, i + 1), ...K.to]; trip.isle = K.to.at(-1)[2]; openGate(trip.ride, M, "out", trip.seat, false); M.gates.isle = { k: M.gates.isle?.k || 0, on: true }; }
+  return true;
+}
 // EL CARRITO CHOCÓN: la perilla (o las teclas) dice hacia dónde; el carrito gira hacia ahí y rebota contra lo que toque
 function driveCar(trip, dt, [right, ahead]) {
   const { ride: { V, rM }, M } = trip, D = V.ride, C = M.car, pull = min(1, hypot(right, ahead));
@@ -184,12 +197,12 @@ export function updateFeriaVisit(walk, dt, want) {
     trip.k = max(0, trip.k - dt / RIDES.boardS);
     sit(walk, trip, F(), trip.k);
     if (!trip.k) { trip.stage = "away"; trip.leg = { step: 1, h: trip.stand[2] }; trip.rider = trip.basis = null; }
-  } else if (follow(walk, ride, trip.leg, trip.path, dt, RIDES.innerK)) {
-    openGate(ride, M, "out", seat, false);
+  } else if (atFork(trip) && (!trip.forked || trip.to !== "isla" || trip.leg.step < trip.path.length - 1 || gateK(M, "isle") > 0.6) && follow(walk, ride, trip.leg, trip.path, dt, RIDES.innerK)) {
+    if (trip.isle == null) openGate(ride, M, "out", seat, false); else M.gates.isle.on = false;
     dropFeriaVisit(walk);
     walk.footHeightM = 0; walk.cam = null; walk.checkPath = true;
-    // arriba, los pies quedan en la isla
-    if (V.standZ) { walk.isleZ = toWorld(ride, [0, 0, V.standZ])[2]; walk.footHeightM = walk.isleZ - floorAt(walk.actor.x, walk.actor.y); }
+    // en la otra estación, en el muelle de la Tuca Loca y en el puente colgante, los pies quedan en la isla
+    const high = V.standZ || trip.isle || V.gates.outZ; if (high) { walk.isleZ = toWorld(ride, [0, 0, high])[2]; walk.footHeightM = walk.isleZ - floorAt(walk.actor.x, walk.actor.y); }
     walk.lookYaw = walk.cameraFacing = trip.cam?.yaw ?? walk.actor.ang;
     if (trip.cam && !trip.fixed) walk.handoff = { arm: trip.cam, k: 0 };
     delete walk.visit;
@@ -208,6 +221,6 @@ export function dropFeriaVisit(walk) {
   const trip = walk?.visit;
   if (!trip?.feria) return;
   const { M, ride } = trip;
-  if (trip.seat != null) { release(M); M.sim = false; M.mine = null; for (const k of ["in", "out"]) if (M.gates?.[k]) M.gates[k].on = false; if (M.door) M.door.on = false; }
+  if (trip.seat != null) { release(M); M.sim = false; M.mine = null; for (const g of Object.values(M.gates || {})) g.on = false; if (M.door) M.door.on = false; }
   unclaimRide(ride);
 }

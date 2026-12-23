@@ -38,12 +38,21 @@ export function creature(R, C, inks, k = 1) {
   for (const [x, y, z0, z1, w, d, ink] of C.boxes) (R.soft || R.box)(x * k, y * k, z0 * k, z1 * k, w * k, d * k, inks[ink], SOFT);
 }
 
+/** Dónde entra a la tierra una raíz que sale en (x, y): `z`, o más abajo si ahí el suelo (`S.ground`) queda más hondo. */
+const into = (S, x, y, z) => (S.ground ? min(z, S.ground(x, y) - 0.35) : z);
+/** El pie del tronco: en una ladera, hasta el lado de abajo. Las macollas no tienen. */
+export function planted(R, o, S, ground) {
+  if (S.form === "tuft" || S.form === "heliconia") return;
+  const m = S.trunkM * 0.6, low = min(...[[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].map(([a, b]) => ground(o[0] + a, o[1] + b))) - 0.35;
+  if (low < o[2] - 0.02) R.line([[o[0], o[1], low], o], S.trunkM, S.trunk);
+}
+
 // ── EL BOSQUE ── cada especie es una forma; cuáles hay y cuánto miden lo dice `isle.trees`
 export const SPECIES = {
   // copa ancha en pisos, tronco alto con gambas
   ceiba(R, o, h, r, S, a) {
     R.line([o, [o[0], o[1], o[2] + h * 0.8]], S.trunkM, S.trunk);
-    if (isMesh(R)) for (let i = 0; i < 5; i++) { const q = a + i / 5 * TAU; R.poly([[o[0] + cos(q) * S.trunkM * 2, o[1] + sin(q) * S.trunkM * 2, o[2] - 0.3], [o[0], o[1], o[2] - 0.3], [o[0], o[1], o[2] + h * 0.26]], S.trunk); }
+    if (isMesh(R)) for (let i = 0; i < 5; i++) { const q = a + i / 5 * TAU; const x = o[0] + cos(q) * S.trunkM * 2, y = o[1] + sin(q) * S.trunkM * 2; R.poly([[x, y, into(S, x, y, o[2] - 0.3)], [o[0], o[1], o[2] - 0.3], [o[0], o[1], o[2] + h * 0.26]], S.trunk); }
     lump(R, [o[0], o[1], o[2] + h * 0.86], r, h * 0.16, S.crown);
     if (isMesh(R)) for (let i = 0; i < 4; i++) { const q = a + i / 4 * TAU; lump(R, [o[0] + cos(q) * r * 0.7, o[1] + sin(q) * r * 0.7, o[2] + h * (0.74 + 0.06 * (i % 2))], r * 0.55, h * 0.11, S.crown); }
   },
@@ -116,7 +125,7 @@ export const SPECIES = {
     R.line([o, [o[0], o[1], o[2] + h * 0.6]], S.trunkM, S.trunk);
     lump(R, [o[0], o[1], o[2] + h * 0.74], r, h * 0.26, S.crown); if (!isMesh(R)) return;
     // los gigantes: más ramas, y lianas que cuelgan de la copa
-    const n = h > 16 ? 7 : 3; if (n > 3) { for (let i = 0; i < 14; i++) { const q = a + i * 2.4, k = r * (0.35 + 0.6 * rnd(i, a)), z = o[2] + h * (0.6 + 0.12 * rnd(i, a, 2)), x = [o[0] + cos(q) * k, o[1] + sin(q) * k]; R.line([[...x, z], [x[0] + 0.15, x[1], z - 1.5], [...x, z - 2 - rnd(i, a, 3) * 5]], 0.07, S.crown[1]); } for (let i = 0; i < 5; i++) { const q = a + i / 5 * TAU; R.poly([[o[0] + cos(q) * S.trunkM * 2.2, o[1] + sin(q) * S.trunkM * 2.2, o[2] - 0.3], [o[0], o[1], o[2] - 0.3], [o[0], o[1], o[2] + h * 0.2]], S.trunk); } }
+    const n = h > 16 ? 7 : 3; if (n > 3) { for (let i = 0; i < 14; i++) { const q = a + i * 2.4, k = r * (0.35 + 0.6 * rnd(i, a)), z = o[2] + h * (0.6 + 0.12 * rnd(i, a, 2)), x = [o[0] + cos(q) * k, o[1] + sin(q) * k]; R.line([[...x, z], [x[0] + 0.15, x[1], z - 1.5], [...x, z - 2 - rnd(i, a, 3) * 5]], 0.07, S.crown[1]); } for (let i = 0; i < 5; i++) { const q = a + i / 5 * TAU; const x = o[0] + cos(q) * S.trunkM * 2.2, y = o[1] + sin(q) * S.trunkM * 2.2; R.poly([[x, y, into(S, x, y, o[2] - 0.3)], [o[0], o[1], o[2] - 0.3], [o[0], o[1], o[2] + h * 0.2]], S.trunk); } }
     for (let i = 0; i < n; i++) {
       const q = a + i / n * TAU * (n > 3 ? 2 : 1), e = [o[0] + cos(q) * r * 0.72, o[1] + sin(q) * r * 0.72, o[2] + h * (0.58 + 0.07 * i)];
       R.line([[o[0], o[1], o[2] + h * (0.38 + 0.05 * i)], e], S.trunkM * 0.45, S.trunk); lump(R, [e[0], e[1], e[2] + 0.4], r * 0.55, h * 0.13, S.crown);
@@ -132,11 +141,11 @@ export const SPECIES = {
     for (let i = 0; i < 9; i++) { const q = a + i / 9 * TAU, c = cos(q), s = sin(q), at = (d, z, w) => [o[0] + c * d * r - s * w, o[1] + s * d * r + c * w, y + z * r]; R.poly([at(0.05, 0, 0), at(0.5, 0.34, 0.2 * r), at(1, 0.06, 0), at(0.5, 0.34, -0.2 * r)], S.crown[i % 2]); }
     R.line([top, [o[0] + 0.1, o[1], y + 0.4], [o[0] + 0.25, o[1], y + 0.35]], 0.1, S.crown[1]);
   },
-  // el mangle: parado en sus raíces, con el agua por debajo
+  // el mangle: el tronco y sus raíces de zanco, todos metidos en el barro
   mangrove(R, o, h, r, S, a) {
     const y = o[2] + h * 0.34;
-    for (let i = 0; i < 7; i++) { const q = a + i / 7 * TAU, k = r * (0.5 + 0.2 * (i % 2)), p = (d, z) => [o[0] + cos(q) * k * d, o[1] + sin(q) * k * d, z]; R.line([p(1, o[2] - 0.6), p(0.72, o[2] + h * 0.17), p(0, y)], S.trunkM * 0.55, S.trunk); }
-    R.line([[o[0], o[1], y - 0.2], [o[0], o[1], o[2] + h * 0.66]], S.trunkM, S.trunk);
+    for (let i = 0; i < 7; i++) { const q = a + i / 7 * TAU, k = r * (0.5 + 0.2 * (i % 2)), p = (d, z) => [o[0] + cos(q) * k * d, o[1] + sin(q) * k * d, z], e = p(1, 0); R.line([p(1, into(S, e[0], e[1], o[2] - 0.6)), p(0.72, o[2] + h * 0.17), p(0, y)], S.trunkM * 0.55, S.trunk); }
+    R.line([o, [o[0], o[1], o[2] + h * 0.66]], S.trunkM, S.trunk);
     lump(R, [o[0], o[1], o[2] + h * 0.76], r, h * 0.24, S.crown); if (isMesh(R)) lump(R, [o[0] + cos(a) * r * 0.6, o[1] + sin(a) * r * 0.6, o[2] + h * 0.62], r * 0.6, h * 0.16, S.crown);
   },
 };

@@ -23,7 +23,7 @@ export function openAt(V, q, pad = 0.45) {
   if (!V.isle) return true;
   const S = V.coaster.station;
   if (q[0] > S.u[0] - 1 && q[0] < S.u[1] + 1 && q[1] > S.v[0] - 1.5 && q[1] < S.backM + 1.5 && q[2] > S.roofM - 0.4 && q[2] < S.roofM + S.riseM + 0.5) return false;
-  const B = V.landing.bridge; if (Math.abs(q[0] - B.u) < B.wM / 2 + 0.4 && q[1] > V.gates.out[1] - 1.5 && q[1] < B.v + 1.5 && Math.abs(q[2] - B.hM) < 0.35) return false;
+  const B = V.landing.bridge; if (Math.abs(q[0] - B.u) < B.wM / 2 + 0.4 && q[1] > V.gates.out[1] - 1.5 && q[1] < (B.isle ? B.isle.toV : B.v) + 1.5 && Math.abs(q[2] - B.hM) < 0.35) return false;
   if (V.gates.rectM[3] < q[1] && isleOf(V).height(q[0], q[1]) + pad > q[2]) return false;
   return openTrees(V, q, pad);
 }

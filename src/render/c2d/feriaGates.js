@@ -3,6 +3,7 @@
 // Medidas, tintas y letreros: `feriaAssets.json → $rides.gate`; dónde: `game/feriaGates.js`.
 import { GATE, gatesOf, landingOf } from "../../game/feriaGates.js";
 import { frame, gateK, hinge } from "../../game/feriaMotion.js";
+import { gateLeaves, isleGate } from "./isleGate.js";
 import { piece } from "./rigPiece.js";
 
 const PX = 48;
@@ -133,6 +134,7 @@ function landings(R, V) {
 export function rideLeaves(R, V, M) {
   const G = gatesOf(V); if (!G) return;
   // la casa del terror no espera turno: las suyas quedan abiertas
+  if (V.gates.isle) { for (const key of ["in", "out"]) gateLeaves(R, G[key], { z: key === "out" ? V.gates.outZ : 0, key, ink: GATE[key].board, k: M && !M.gates?.[key]?.top ? gateK(M, key) : 0 }); return; }
   for (const key of ["in", "out"]) leaves(R, key, G[key], M ? M.gates?.[key]?.top ? 0 : gateK(M, key) : 0.85, GATE[key]);
 }
 /** Las dos puertas del juego, su cerca y su plataforma. Van en lo quieto. */
@@ -157,5 +159,6 @@ export function rideGates(R, V) {
     }
   }
   landings(R, V);
-  arch(R, G.in, GATE.in); arch(R, G.out, GATE.out);
+  // `isle`: los del islote son de madera, bejuco y palma
+  for (const key of ["in", "out"]) if (V.gates.isle) isleGate(R, G[key], { text: GATE[key].text, z: key === "out" ? V.gates.outZ : 0 }); else arch(R, G[key], GATE[key]);
 }

@@ -980,6 +980,9 @@
       "wood": "#7b4b26",
       "woodKnot": "#5a3418",
       "lanternCells": 6,
+      "_food": "La comida de los puestos de la feria y el teléfono con que se toma una foto. `restCells`, `mouthCells` y `atCells` se miden desde el cuello: adelante, abajo y a su derecha.",
+      "food": {"restCells": [7, 6, 5], "mouthCells": [8, -2.5, 1], "stickR": 0.28},
+      "phone": {"atCells": [9, -3, 0], "sizeCells": [0.5, 2.6, 4.6], "ink": "#20242c", "screen": "#8fd6ff"},
       "lanternHandCells": [6, 11, -8]
     },
     "staff": {

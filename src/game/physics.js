@@ -27,9 +27,7 @@ import { t } from "../i18n/index.js";
 import { tutorialTick } from "./tutorial.js";
 import { economy, COINS_PER_PICKUP } from "./economy.js";
 import ACTORS from "../assets/actors.json" with { type: "json" };
-import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };   // el pulso del DJ
-import { advanceRaver } from "./rave.js";
-import { advanceFeriaGuests } from "./feriaGuests.js";
+import { advanceFeriaLife, fairFree, fairRole } from "./feriaLife.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import { tuning } from "./tuning.js";
 import { advanceFerries, carry, deckAt, ferries, muelleAt, routePoint } from "./ferries.js";
@@ -1154,7 +1152,7 @@ function yieldFor(c, people, dt, cars = null) {
 // parado a propósito estorba sin moverse; la hinchada (`advanceFieldPed`), los bañistas, la mejenga y los pasajeros
 // del bus se acomodan solos.
 function crowdRole(pe) {
-  if (pe.feriaGuest) return pe.hidden || pe.rider || pe.foot ? null : "fixed";   // en la fila, o de camino
+  if (pe.feriaGuest) return fairRole(pe);
   if (pe.villaGuest && pe.queueIndex != null) return "fixed";
   if (pe.swim || pe.field || pe.game || pe.bus || pe.slot != null) return null;
   if (pe.stroll || pe.villaGuest) return "move";
@@ -1165,6 +1163,7 @@ function crowdFree(pe, x, y) {
   if (pe.pet) return petFree(pe, x, y);
   if (pe.stroll) return strollFree(pe, x, y);
   if (pe.villaGuest) return parkFooting(x, y);
+  if (pe.feriaGuest) return fairFree(pe, x, y);
   return (pe.cls || PED_CLS).includes(W.surfaceAt(x, y));
 }
 const crowdWalking = (pe) => pe.pet ? !(pe.pause > 0) : pe.stroll ? !(pe.stroll.wait > 0) : !(pe.wait > 0) && !pe.stationary;
@@ -1238,7 +1237,7 @@ export function advanceEntities(dt, withPlayer = true) {
   if (walker) bodies.push({ x: walker.x, y: walker.y, ang: walker.ang || 0, drummer: true });
   keepApart(bodies, W.PX_PER_M, (pe) => (pe.drummer ? "fixed" : crowdRole(pe)), crowdFree, crowdWalking);
   advanceVisitors(dt, parkWalkFloor);
-  advanceFeriaGuests(dt, feriaFooting, state.cam);
+  advanceFeriaLife(dt, feriaFooting, state.cam);
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
   // a speeding player makes them bolt across the street
   for (const pe of pedestrians) {
@@ -1247,7 +1246,6 @@ export function advanceEntities(dt, withPlayer = true) {
     const oldX = pe.x, oldY = pe.y;
     if (pe.stroll) advanceStroller(pe, dt);                                       // paseando por el parque o la Catedral
     else if (pe.editorRoute) { advanceEditorRoute(pe, dt); pe.ph += dt * 6; }
-    else if (pe.rave) advanceRaver(pe, performance.now() / 1000 * FERIA.dj.view3d.pump.speed * Math.PI, SIM.crowds.feriaAudience, W.PX_PER_M); // el reloj del dibujo del DJ
     else if (pe.stationary) pe.ph += dt * 2;
     else if (pe.bus) advancePassenger(pe, dt);                                   // waiting at / boarding / leaving a parada
     else if (pe.road) advancePed(pe, dt);

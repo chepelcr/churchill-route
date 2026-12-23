@@ -2204,7 +2204,7 @@
   },
   "iriria": {
     "name": "Viaje a Iriria",
-    "note": "La montaña rusa: sale del tablado hacia su isla, sube el cerro entre el bosque, cae al río, atraviesa la cascada y cruza la montaña por dentro.",
+    "note": "La montaña rusa: sale del tablado hacia su isla, sube el cerro entre el bosque, cae al río, atraviesa una cascada de luz y cruza la montaña por dentro.",
     "parts": [
       {"shape": "track", "r": 1, "widthPx": 6, "stroke": "#7a5534", "liftM": 0.8, "baseM": 0},
       {"shape": "track", "r": 1, "widthPx": 2, "stroke": "#d8452f", "liftM": 0.8},
@@ -2242,35 +2242,42 @@
       "lamps": [
         {
           "at": [
-            [-8, 0, 2.4], [17, 3.4, 3], [30.8, 23.7, 9], [42.5, 44.5, 16.8], [29.8, 64.8, 24.2], [5.5, 69.1, 28.9],
-            [-12.8, 56.2, 19.2], [-17.1, 37, 3.9], [1.5, 21.8, 6.5], [-10.9, 53.9, 7.8], [-33.7, 46, 8.6], [-29.3, 22.4, 7.2],
-            [-16.8, 0.8, 2.5]
+            [-8, 0, 2.4], [17.8, 4.4, 3.2], [32.3, 24.9, 9.5], [42.2, 47.5, 17.8], [26.4, 66.8, 25.2], [0.6, 67.5, 28.8],
+            [-14.8, 52.8, 14.7], [-15.4, 30, 3.8], [4, 14.2, 8.3], [30.1, 14.1, 8.6], [71.4, 23.3, 5.8], [71.4, 45.5, 16],
+            [48.1, 44.1, 11.2], [28.1, 26.5, 5.9], [-32.9, 58.8, 10.7], [-54.3, 51.4, 7], [-40.5, 30.6, 8.8],
+            [-24.9, 10.3, 4.4]
           ],
           "radiusM": 9,
           "intensity": 0.85,
           "inks": ["#ffe2ae", "#ffd166", "#ffb06a"]
         },
         {
-          "_": "la laguna y la cascada, por dentro del agua; la casa; la cueva",
-          "at": [[11, 31, 5], [6, 27, 3]],
-          "radiusM": 12,
+          "_": "la cortina de luz; la casa y su fogata; la cascada de agua y la laguna, por debajo; la cueva",
+          "at": [[11, 31, 6]],
+          "radiusM": 13,
           "intensity": 1,
-          "inks": ["#7fe0ff"]
+          "inks": ["#6fd8ff"]
         },
-        {"at": [[11.5, 45, 24.5]], "radiusM": 12, "intensity": 1.1, "inks": ["#ffb347"]},
+        {"at": [[3.6, 60.6, 24.2]], "radiusM": 14, "intensity": 1.3, "inks": ["#ff9d45"]},
+        {"at": [[1.5, 29, 3]], "radiusM": 11, "intensity": 0.8, "inks": ["#bfeaff"]},
         {"at": [[4.8, 48.3, 7.1]], "radiusM": 14, "intensity": 0.9, "inks": ["#8fa6ff"]}
       ],
-      "ride": {"follow": {"from": "track", "deg": 18, "m": 4.6, "upM": 2.5, "backUpM": 3.6, "aimM": 2.1, "tuckRate": 9, "openRate": 1.6, "fovDeg": 72}, "cycleS": 62, "viewM": 62, "viewUpM": 34, "aimM": 9, "eyeUpM": 0.8},
+      "ride": {"follow": {"from": "track", "deg": 18, "m": 4.6, "upM": 2.5, "backUpM": 3.6, "aimM": 2.1, "tuckRate": 9, "openRate": 1.6, "fovDeg": 72}, "cycleS": 92, "viewM": 62, "viewUpM": 34, "aimM": 9, "eyeUpM": 0.8},
       "coaster": {
         "points": [
-          [-14, 0, 1.2], [-7, 0, 1.2], [0, 0, 1.2], [7, 0, 1.2], [12.5, 0.6, 1.3], [17, 3.4, 1.8], [19.6, 8.4, 2.6], [21.5, 14.5, 4],
-          [26, 20, 6], [33, 25.5, 8.6], [39.5, 33, 11.6], [42.5, 42, 14.8], [41, 51.5, 18], [35.5, 60, 21], [27, 66.5, 23.8],
-          [17, 70, 26.2], [7, 69.5, 27.6], [-1.5, 66.5, 27.4], [-8, 62, 24.5], [-12.6, 56.5, 18.4], [-15.8, 50.4, 10.6],
-          [-17.4, 44, 5], [-17.2, 37.5, 2.8], [-14.5, 31, 2.3], [-10, 26.2, 2.6], [-4, 23, 4.6], [1.5, 21.8, 5.4], [6.5, 22.6, 3.6],
-          [10.2, 26.4, 2.6], [11.2, 32, 2.7], [10.4, 39, 3.3], [7, 46, 4.2], [1, 51, 5.2], [-7, 53.4, 6.2], [-16, 54, 7.2],
-          [-25, 53, 8.6], [-32, 48.5, 8.4], [-35.5, 41, 5.6], [-35, 33, 5.4], [-31.5, 26, 6.8], [-27.5, 19.5, 5], [-24.5, 13, 3.4],
-          [-22.4, 7.4, 2.6], [-19.4, 2.4, 1.6]
+          [-14, 0, 1.2], [-7, 0, 1.2], [0, 0, 1.2], [7, 0, 1.2], [12.5, 0.6, 1.3], [17, 3.4, 1.8], [19.6, 8.4, 2.6],
+          [21.5, 14.5, 4], [26, 20, 6], [33, 25.5, 8.6], [39.5, 33, 11.6], [42.5, 42, 14.8], [41, 51.5, 18], [35.5, 60, 21],
+          [27, 66.5, 23.8], [17, 70, 26.2], [7, 69.5, 27.6], [-1.5, 66.5, 27.4], [-8, 62, 24.5], [-12.6, 56.5, 18.4],
+          [-15.8, 50.4, 10.6], [-17.4, 44, 5], [-17.2, 37.5, 2.8], [-15.4, 30, 2.6], [-11, 22.4, 3], [-3.4, 16.6, 4.6],
+          [7, 13.6, 8], [19.5, 13, 10.6], [31, 14.2, 7], [40, 15.8, 3.2], [46, 16, 2.2], [51, 16, 2.2], [64, 20.2, 2.5],
+          [71.5, 23.4, 4.6], [76, 30.5, 8.4], [75.5, 39.5, 12.4], [70, 46.6, 15.2], [61.5, 49.2, 16], [53.5, 47.4, 12.8],
+          [47, 43.2, 9.4], [41, 37.6, 7.2], [34.5, 31.6, 5.6], [27.6, 26.2, 4.6], [20.4, 23.6, 3.8], [14.4, 25.4, 3.1],
+          [11.4, 30.4, 2.7], [11, 36, 3], [9.8, 41.4, 3.6], [6.4, 47, 4.4], [0.6, 51.2, 5.3], [-7, 53.4, 6.2], [-16, 54, 7.2],
+          [-25.5, 55.4, 8.4], [-34.5, 59.4, 9.6], [-43.5, 61.4, 9], [-51.4, 57.4, 7.2], [-54.6, 49.4, 5.4], [-52, 41.4, 4.8],
+          [-45.4, 36, 6], [-39.8, 29.4, 7.8], [-37.6, 21.6, 6.6], [-32.6, 15.6, 4.8], [-26.2, 11.6, 3.5], [-21.6, 6.2, 2.2],
+          [-18, 1.7, 1.4]
         ],
+        "loop": {"_": "EL LOOP: sale del punto `after` en el rumbo `dir`; `topM` y `lowM` son sus radios arriba y abajo, `sideM` lo que se corre a un lado y `legM` lo que abren las patas de sus torres", "after": 31, "dir": [1, 0], "topM": 5, "lowM": 8.6, "sideM": 4.2, "legM": 5},
         "gapM": 2.25,
         "dockM": 19,
         "liftMS": 5.6,
@@ -2292,28 +2299,34 @@
         "bulbM": 0.09,
         "deckV": 6,
         "station": {"u": [-9.4, 6.4], "v": [-2.75, -1.1], "exitV": [1.1, 2.75], "hM": 1.5, "backM": 2.9, "roofM": 5.3, "riseM": 2.6, "thatchRows": 6},
-        "fence": [-40, -4.6, 46, 74],
-        "_": "LA VÍA (`game/coasterTrack.js`): `points` es la curva cerrada, [u, v, alto] en metros desde el centro de la estación, empezando en ella; +v es el mar. `gapM` de carro a carro, `dockM` dónde para la cabeza; `topMS` con cuánto pasa la cima, `fallK` lo que la bajada le devuelve y `lossK` lo que la vuelta se va comiendo, `maxBank` el peralte (rad), `restS` lo que descansa entre vueltas sin nadie que espere, `smoothM` cuánto se redondean las cimas y los valles. `deckV`: hasta dónde llega el tablado."
+        "fence": [-58, -4.6, 80, 74],
+        "_": "LA VÍA (`game/coasterTrack.js`): `points` es la curva cerrada, [u, v, alto] en metros desde el centro de la estación, empezando en ella; +v es el mar. `gapM` de carro a carro, `dockM` dónde para la cabeza; `topMS` con cuánto pasa la cima, `fallK` lo que la bajada le devuelve y `lossK` lo que la vuelta se va comiendo, `maxBank` el peralte (rad), `restS` lo que descansa entre vueltas sin nadie que espere, `loop` el tramo que da la vuelta entera, `smoothM` cuánto se redondean las cimas y los valles. `deckV`: hasta dónde llega el tablado."
       },
       "isle": {
         "seaM": -5,
         "landM": 0.6,
         "waterM": -0.1,
         "roughM": 0.7,
-        "shore": {"at": [4, 44], "rM": [48, 39], "beachK": 0.22},
+        "shore": {"at": [11, 47], "rM": [72, 40], "square": 3.2, "beachK": 0.2},
         "hills": [
           {"at": [12, 51], "rM": [30, 25], "hM": 21, "steep": 1.7}, {"at": [31, 46], "rM": [20, 26], "hM": 10, "steep": 1.5},
-          {"at": [-28, 50], "rM": [14, 16], "hM": 4, "steep": 1.5}
+          {"at": [-28, 50], "rM": [14, 16], "hM": 4, "steep": 1.5},
+          {"at": [60, 39], "rM": [17, 13], "hM": 9, "steep": 1.4}, {"at": [-43, 49], "rM": [9, 9], "hM": 5, "steep": 1.5}
         ],
-        "cliff": {"v": 34, "u": [0, 22], "sideM": 3, "sideK": 3},
-        "pool": {"at": [9, 28], "rM": [8.5, 6]},
-        "river": {"_": "nace en la laguna de la cascada y termina en una lagunita cerrada (`end`): el agua dulce no sale al mar", "wM": 5, "points": [[6, 28], [-3, 28.5], [-13, 34], [-20, 36.6], [-26, 37.4]], "end": {"at": [-26.5, 37.6], "rM": [6, 4.4]}},
+        "cliff": {"v": 34, "u": [-3, 22], "sideM": 3, "sideK": 3},
+        "pool": {"at": [7, 28], "rM": [11, 6.3]},
+        "spring": {"_": "la pocita de arriba, de donde sale la cascada: `zM` su agua, `brimM` lo que sube la orilla, `rimM` lo ancho de ella; por `mouthM` se sale hasta el borde", "at": [2.4, 39.2], "rM": [3.6, 3.1], "zM": 17.4, "brimM": 0.35, "rimM": 2.2, "mouthM": 4.6, "stones": 15, "stoneM": [0.55, 1.05]},
+        "campfire": {"_": "la fogata frente a la casa: `rM` su rueda de piedras, los troncos para sentarse a `logsM`, y las llamas (`highM` lo que suben)", "at": [3.6, 60.6], "rM": 1.05, "logsM": 2.9, "logsDeg": [60, 150, 240], "flames": 26, "flameHz": 1.1, "flameM": 0.62, "highM": 2.1, "sparks": 9},
+        "river": {"_": "nace en la laguna de la cascada y termina en una lagunita cerrada (`end`), en la que cae con un saltico de `stepM` de ancho: el agua dulce no sale al mar", "wM": 5, "flowMS": 1.3, "points": [[6, 28], [-3, 28.5], [-13, 34], [-20, 36.6], [-26, 37.4]], "end": {"at": [-26.5, 37.6], "rM": [6, 4.4], "waterM": -1.6, "stepM": 3.4}},
         "clear": {"roofM": 4.8, "minCaveM": 8, "reachM": 9, "underM": 1.5, "halfM": 2.3, "bankK": 1.4},
-        "cellM": 2,
-        "lowCellM": 5,
-        "house": {"at": [13, 52], "floorM": 21.9, "rM": 6.4, "hM": 12.5, "layers": 9, "doorDeg": -100, "doorM": [2.4, 3.4], "vines": 8, "starM": 0.17},
+        "blockM": 1.5,
+        "stepM": 0.75,
+        "lowBlocks": 3,
+        "house": {"at": [13, 52], "floorM": 21.9, "rM": 6.4, "hM": 12.5, "layers": 9, "doorDeg": 138, "doorM": [2.4, 3.4], "vines": 8, "starM": 0.17},
         "tunnel": {"halfM": 2.5, "heightM": 4.7, "stars": 5, "starM": 0.1},
-        "fall": {"at": [11, 34], "wM": 8, "topM": 17.5, "outM": 1.6, "cols": 9, "rows": 8, "fallHz": 2.2, "mist": {"n": 16, "lifeS": 3, "riseM": 2.6, "sizeM": [0.8, 2.6], "alpha": 0.3}, "foam": 14},
+        "fall": {"_": "LA CASCADA DE AGUA, al costado de la casa: sale de la pocita y cae derecho a la laguna, lejos de la vía. `outM` lo que se aparta de la peña, `boilM` hasta dónde hierve la laguna", "wM": 4.2, "outM": 2, "fallMS": 7, "boilM": 4.2, "drops": 26, "mist": {"n": 18, "lifeS": 3, "riseM": 3, "sizeM": [0.8, 2.8], "alpha": 0.32}},
+        "waterLook": {"_": "el agua (`three/flow.js`): cuadritos de `pxM` y sus tonos, del hondo a la espuma", "pxM": 0.26, "deep": "#1d86a6", "mid": "#35a7c2", "light": "#7fd6e4", "foam": "#f4fcff"},
+        "holo": {"_": "LA CASCADA DE LUZ: la que atraviesa el tren no moja — es una cortina de pixeles que proyectan dos barras (`metal`)", "at": [11, 33.2], "wM": 8, "topM": 16.4, "fallMS": 6, "metal": "#2b2f3d", "look": {"pxM": 0.3, "light": "#5ff2ff", "mid": "#4a7dff", "deep": "#b45cff", "foam": "#eafcff"}},
         "pods": {"fromM": 44, "everyM": 9, "sideM": 2.3, "upM": 1.1},
         "trees": {
           "ceiba": {"form": "ceiba", "weight": 0, "hM": [13, 16], "rM": [4.2, 5.2], "trunkM": 0.75, "trunk": "#a39a86", "crown": ["#4f9a4a", "#2f6d3a"]},
@@ -2343,7 +2356,8 @@
           }
         },
         "forest": {
-          "_": "El bosque: un árbol por cuadro de `stepM`, corrido al azar (siempre el mismo); a `trackM` del riel (y a `headM` de las cabezas de quien pasa, que en las curvas van ladeadas) no se para ninguno, ni en una cuesta de más de `slopeM` por metro. Donde no cabe uno grande va uno de `under`. `placed`: los que van en un lugar escogido.",
+          "_": "El bosque: un árbol por cuadro de `stepM`, corrido al azar (siempre el mismo); a `trackM` del riel (y a `headM` de las cabezas de quien pasa, que en las curvas van ladeadas) no se para ninguno, ni en una cuesta de más de `slopeM` por metro. Donde no cabe uno grande va uno de `under`. `glades`: los claros [u, v, radio] —la fogata, la pocita y la vista de la casa desde la vía—. `placed`: los que van en un lugar escogido.",
+          "glades": [[3.6, 60.6, 4.6], [-2, 64.5, 4], [7, 57, 3], [2.4, 39.2, 5.4]],
           "stepM": 4.1,
           "trackM": 1.9, "headM": 1.3,
           "slopeM": 2.3,
@@ -2352,91 +2366,195 @@
           "placed": [["ceiba", -7, 13], ["ceiba", -26, 29], ["ceiba", 31, 60], ["ceiba", -8, 45]]
         },
         "stones": [
-          [3, 25.5, 0.9], [15.5, 25, 1.2], [17, 30, 1.5], [2.4, 31.6, 1.1], [-6, 31.5, 0.8], [-9, 34, 1], [-17, 33, 0.9],
+          [3, 25.5, 0.9], [15.5, 25, 1.2], [17, 30, 1.5], [-3.6, 32.6, 1.1], [-6, 31.5, 0.8], [-9, 34, 1], [-17, 33, 0.9],
           [-24, 42.6, 1.2], [-32.2, 35.2, 0.9], [-30.6, 41.6, 1], [30, 16, 1.4], [-14, 12, 1.2], [6, 10, 1.1], [44, 30, 1.6],
-          [20, 72, 1.5], [7.4, 30.4, 0.6], [14.6, 32, 0.8]
+          [20, 72, 1.5], [-5.2, 24.6, 0.7], [14.6, 32, 0.8]
         ],
         "creatures": {
-          "_": "LOS ANIMALES, en cajas [x, y, alto de abajo, alto de arriba, largo, ancho, tinta] con la nariz hacia +x, y sus manchas [x, y, alto, radio, tinta]. `wing`: el ala desde el hombro, [x, y, largo, ancho, tinta]. Metros; `k` los agranda donde se ponen.",
+          "_": "LOS ANIMALES, de bloques como los del pesebre: cajas [x, y, alto de abajo, alto de arriba, largo, ancho, tinta] con la nariz hacia +x. `wing`: el ala desde el hombro, [x, y, largo, ancho, tinta]. Metros; `k` los agranda donde se ponen.",
           "danta": {
             "boxes": [
-              [-0.1, 0, 0.62, 1.34, 1.55, 0.8, "danta"], [-0.8, 0, 0.68, 1.26, 0.3, 0.66, "danta"],
-              [0.72, 0, 0.82, 1.46, 0.55, 0.56, "danta"], [1.15, 0, 0.86, 1.4, 0.55, 0.46, "danta"],
-              [1.5, 0, 0.88, 1.18, 0.3, 0.34, "dantaPale"], [1.68, 0, 0.76, 1.06, 0.16, 0.26, "dantaDark"],
-              [1.05, 0, 0.84, 0.94, 0.5, 0.4, "dantaPale"], [0.95, 0.2, 1.4, 1.62, 0.1, 0.14, "dantaDark"],
-              [0.95, -0.2, 1.4, 1.62, 0.1, 0.14, "dantaDark"], [0.95, 0.2, 1.62, 1.67, 0.1, 0.14, "white"],
-              [0.95, -0.2, 1.62, 1.67, 0.1, 0.14, "white"], [0.52, 0.26, 0, 0.64, 0.24, 0.24, "dantaDark"],
-              [0.52, -0.26, 0, 0.64, 0.24, 0.24, "dantaDark"], [-0.52, 0.26, 0, 0.64, 0.24, 0.24, "dantaDark"],
-              [-0.52, -0.26, 0, 0.64, 0.24, 0.24, "dantaDark"]
-            ],
-            "dots": [[1.3, 0.235, 1.24, 0.05, "black"], [1.3, -0.235, 1.24, 0.05, "black"]]
+              [0.55, 0.26, 0, 0.14, 0.28, 0.28, "black"], [0.55, -0.26, 0, 0.14, 0.28, 0.28, "black"],
+              [-0.6, 0.26, 0, 0.14, 0.28, 0.28, "black"], [-0.6, -0.26, 0, 0.14, 0.28, 0.28, "black"],
+              [0.55, 0.26, 0.14, 0.74, 0.22, 0.22, "dantaDark"], [0.55, -0.26, 0.14, 0.74, 0.22, 0.22, "dantaDark"],
+              [-0.6, 0.26, 0.14, 0.6, 0.22, 0.22, "dantaDark"], [-0.6, -0.26, 0.14, 0.6, 0.22, 0.22, "dantaDark"],
+              [-0.62, 0.27, 0.55, 0.95, 0.4, 0.24, "danta"], [-0.62, -0.27, 0.55, 0.95, 0.4, 0.24, "danta"],
+              [-0.05, 0, 0.56, 0.76, 1.2, 0.6, "dantaDark"], [-0.1, 0, 0.72, 1.26, 1.56, 0.82, "danta"],
+              [-0.12, 0, 1.26, 1.4, 1.3, 0.6, "dantaLit"], [-0.94, 0, 0.76, 1.2, 0.2, 0.62, "danta"],
+              [-1.08, 0, 0.98, 1.12, 0.1, 0.12, "dantaDark"], [0.6, 0, 0.76, 1.42, 0.4, 0.7, "danta"],
+              [0.86, 0, 0.88, 1.5, 0.36, 0.54, "danta"], [0.82, 0, 1.5, 1.62, 0.56, 0.12, "dantaDark"],
+              [1.16, 0, 0.94, 1.5, 0.44, 0.5, "danta"], [1.16, 0, 0.84, 0.96, 0.42, 0.44, "dantaPale"],
+              [1.46, 0, 0.94, 1.32, 0.24, 0.4, "dantaPale"], [1.64, 0, 0.88, 1.2, 0.16, 0.3, "dantaDark"],
+              [1.72, 0, 0.76, 0.98, 0.12, 0.22, "dantaDark"], [1.785, 0.06, 0.84, 0.9, 0.02, 0.05, "black"],
+              [1.785, -0.06, 0.84, 0.9, 0.02, 0.05, "black"], [1.24, 0.255, 1.24, 1.36, 0.12, 0.03, "black"],
+              [1.24, -0.255, 1.24, 1.36, 0.12, 0.03, "black"], [1.27, 0.27, 1.31, 1.36, 0.04, 0.02, "white"],
+              [1.27, -0.27, 1.31, 1.36, 0.04, 0.02, "white"], [1.0, 0.2, 1.48, 1.7, 0.1, 0.16, "dantaDark"],
+              [1.0, -0.2, 1.48, 1.7, 0.1, 0.16, "dantaDark"], [1.0, 0.2, 1.7, 1.77, 0.1, 0.16, "white"],
+              [1.0, -0.2, 1.7, 1.77, 0.1, 0.16, "white"], [1.055, 0.2, 1.52, 1.68, 0.02, 0.09, "dantaPale"],
+              [1.055, -0.2, 1.52, 1.68, 0.02, 0.09, "dantaPale"]
+            ]
           },
           "dantita": {
             "boxes": [
-              [-0.05, 0, 0.36, 0.76, 0.85, 0.42, "cria"], [0.52, 0, 0.5, 0.86, 0.34, 0.3, "cria"],
-              [0.76, 0, 0.5, 0.68, 0.2, 0.2, "dantaDark"], [0.28, 0.13, 0, 0.38, 0.13, 0.13, "dantaDark"],
-              [0.28, -0.13, 0, 0.38, 0.13, 0.13, "dantaDark"], [-0.28, 0.13, 0, 0.38, 0.13, 0.13, "dantaDark"],
-              [-0.28, -0.13, 0, 0.38, 0.13, 0.13, "dantaDark"], [-0.05, 0.215, 0.46, 0.51, 0.8, 0.02, "white"],
-              [-0.05, 0.215, 0.62, 0.67, 0.8, 0.02, "white"], [-0.05, -0.215, 0.46, 0.51, 0.8, 0.02, "white"],
-              [-0.05, -0.215, 0.62, 0.67, 0.8, 0.02, "white"]
-            ],
-            "dots": [[0.62, 0.155, 0.74, 0.05, "black"], [0.62, -0.155, 0.74, 0.05, "black"]]
+              [0.308, 0.146, 0.0, 0.078, 0.157, 0.157, "black"], [0.308, -0.146, 0.0, 0.078, 0.157, 0.157, "black"],
+              [-0.336, 0.146, 0.0, 0.078, 0.157, 0.157, "black"], [-0.336, -0.146, 0.0, 0.078, 0.157, 0.157, "black"],
+              [0.308, 0.146, 0.078, 0.414, 0.123, 0.123, "dantaDark"],
+              [0.308, -0.146, 0.078, 0.414, 0.123, 0.123, "dantaDark"],
+              [-0.336, 0.146, 0.078, 0.336, 0.123, 0.123, "dantaDark"],
+              [-0.336, -0.146, 0.078, 0.336, 0.123, 0.123, "dantaDark"], [-0.347, 0.151, 0.308, 0.532, 0.224, 0.134, "cria"],
+              [-0.347, -0.151, 0.308, 0.532, 0.224, 0.134, "cria"], [-0.028, 0.0, 0.314, 0.426, 0.672, 0.336, "dantaDark"],
+              [-0.056, 0.0, 0.403, 0.706, 0.874, 0.459, "cria"], [-0.067, 0.0, 0.706, 0.784, 0.728, 0.336, "cria"],
+              [-0.526, 0.0, 0.426, 0.672, 0.112, 0.347, "cria"], [-0.605, 0.0, 0.549, 0.627, 0.056, 0.067, "dantaDark"],
+              [0.336, 0.0, 0.426, 0.795, 0.224, 0.392, "cria"], [0.482, 0.0, 0.493, 0.84, 0.202, 0.302, "cria"],
+              [0.459, 0.0, 0.84, 0.907, 0.314, 0.067, "dantaDark"], [0.65, 0.0, 0.526, 0.84, 0.246, 0.28, "cria"],
+              [0.65, 0.0, 0.47, 0.538, 0.235, 0.246, "cream"], [0.818, 0.0, 0.526, 0.739, 0.134, 0.224, "cream"],
+              [0.918, 0.0, 0.493, 0.672, 0.09, 0.168, "dantaDark"], [0.963, 0.0, 0.426, 0.549, 0.067, 0.123, "dantaDark"],
+              [1.0, 0.034, 0.47, 0.504, 0.011, 0.028, "black"], [1.0, -0.034, 0.47, 0.504, 0.011, 0.028, "black"],
+              [0.694, 0.143, 0.694, 0.762, 0.067, 0.017, "black"], [0.694, -0.143, 0.694, 0.762, 0.067, 0.017, "black"],
+              [0.711, 0.151, 0.734, 0.762, 0.022, 0.011, "white"], [0.711, -0.151, 0.734, 0.762, 0.022, 0.011, "white"],
+              [0.56, 0.112, 0.829, 0.952, 0.056, 0.09, "dantaDark"], [0.56, -0.112, 0.829, 0.952, 0.056, 0.09, "dantaDark"],
+              [0.56, 0.112, 0.952, 0.991, 0.056, 0.09, "white"], [0.56, -0.112, 0.952, 0.991, 0.056, 0.09, "white"],
+              [0.591, 0.112, 0.851, 0.941, 0.011, 0.05, "cream"], [0.591, -0.112, 0.851, 0.941, 0.011, 0.05, "cream"],
+              [-0.42, 0.235, 0.47, 0.515, 0.09, 0.02, "white"], [-0.42, -0.235, 0.47, 0.515, 0.09, 0.02, "white"],
+              [-0.26, 0.235, 0.47, 0.515, 0.09, 0.02, "white"], [-0.26, -0.235, 0.47, 0.515, 0.09, 0.02, "white"],
+              [-0.1, 0.235, 0.47, 0.515, 0.09, 0.02, "white"], [-0.1, -0.235, 0.47, 0.515, 0.09, 0.02, "white"],
+              [0.06, 0.235, 0.47, 0.515, 0.09, 0.02, "white"], [0.06, -0.235, 0.47, 0.515, 0.09, 0.02, "white"],
+              [0.22, 0.235, 0.47, 0.515, 0.09, 0.02, "white"], [0.22, -0.235, 0.47, 0.515, 0.09, 0.02, "white"],
+              [-0.37, 0.235, 0.57, 0.615, 0.09, 0.02, "white"], [-0.37, -0.235, 0.57, 0.615, 0.09, 0.02, "white"],
+              [-0.21, 0.235, 0.57, 0.615, 0.09, 0.02, "white"], [-0.21, -0.235, 0.57, 0.615, 0.09, 0.02, "white"],
+              [-0.05, 0.235, 0.57, 0.615, 0.09, 0.02, "white"], [-0.05, -0.235, 0.57, 0.615, 0.09, 0.02, "white"],
+              [0.11, 0.235, 0.57, 0.615, 0.09, 0.02, "white"], [0.11, -0.235, 0.57, 0.615, 0.09, 0.02, "white"],
+              [0.27, 0.235, 0.57, 0.615, 0.09, 0.02, "white"], [0.27, -0.235, 0.57, 0.615, 0.09, 0.02, "white"],
+              [-0.42, 0.235, 0.66, 0.705, 0.09, 0.02, "white"], [-0.42, -0.235, 0.66, 0.705, 0.09, 0.02, "white"],
+              [-0.26, 0.235, 0.66, 0.705, 0.09, 0.02, "white"], [-0.26, -0.235, 0.66, 0.705, 0.09, 0.02, "white"],
+              [-0.1, 0.235, 0.66, 0.705, 0.09, 0.02, "white"], [-0.1, -0.235, 0.66, 0.705, 0.09, 0.02, "white"],
+              [0.06, 0.235, 0.66, 0.705, 0.09, 0.02, "white"], [0.06, -0.235, 0.66, 0.705, 0.09, 0.02, "white"],
+              [0.22, 0.235, 0.66, 0.705, 0.09, 0.02, "white"], [0.22, -0.235, 0.66, 0.705, 0.09, 0.02, "white"]
+            ]
           },
           "jaguar": {
             "boxes": [
-              [0, 0, 0.52, 1.02, 1.3, 0.45, "jaguar"], [0.6, 0, 0.56, 1.08, 0.35, 0.5, "jaguar"],
-              [0.95, 0, 0.82, 1.24, 0.42, 0.4, "jaguar"], [1.2, 0, 0.84, 1.02, 0.16, 0.26, "cream"],
-              [1.29, 0, 0.96, 1.02, 0.04, 0.12, "black"], [0.86, 0.15, 1.24, 1.36, 0.1, 0.12, "jaguar"],
-              [0.86, -0.15, 1.24, 1.36, 0.1, 0.12, "jaguar"], [0, 0, 0.47, 0.54, 1.1, 0.36, "cream"],
-              [-0.85, 0, 0.8, 0.92, 0.5, 0.12, "jaguar"], [-1.15, 0, 0.88, 1.0, 0.25, 0.11, "black"],
-              [0.5, 0.16, 0, 0.54, 0.17, 0.17, "jaguar"], [0.5, -0.16, 0, 0.54, 0.17, 0.17, "jaguar"],
-              [-0.5, 0.16, 0, 0.54, 0.17, 0.17, "jaguar"], [-0.5, -0.16, 0, 0.54, 0.17, 0.17, "jaguar"]
-            ],
-            "dots": [
-              [-0.21, 0.235, 0.68, 0.055, "black"], [0.18, 0.235, 0.65, 0.055, "black"], [0.04, 0.235, 0.76, 0.055, "black"],
-              [-0.53, 0.235, 0.81, 0.055, "black"], [-0.56, 0.235, 0.78, 0.055, "black"], [-0.52, 0.235, 0.65, 0.055, "black"],
-              [-0.09, 0.235, 0.93, 0.055, "black"], [-0.45, 0.235, 0.7, 0.055, "black"], [0.15, 0.235, 0.98, 0.055, "black"],
-              [0.09, -0.235, 0.77, 0.055, "black"], [0.57, -0.235, 0.64, 0.055, "black"], [0.43, -0.235, 0.73, 0.055, "black"],
-              [-0.43, -0.235, 0.66, 0.055, "black"], [-0.23, -0.235, 0.93, 0.055, "black"], [-0.38, -0.235, 0.84, 0.055, "black"],
-              [0.17, -0.235, 0.76, 0.055, "black"], [0.06, -0.235, 0.64, 0.055, "black"], [-0.53, -0.235, 0.7, 0.055, "black"],
-              [0.22, -0.02, 1.055, 0.055, "black"], [-0.22, 0.03, 1.055, 0.055, "black"], [-0.06, -0.06, 1.055, 0.055, "black"],
-              [0.35, 0.06, 1.055, 0.055, "black"], [-0.31, 0.02, 1.055, 0.055, "black"], [0.03, 0.11, 1.055, 0.055, "black"],
-              [0.28, -0.06, 1.055, 0.055, "black"], [1.17, 0.13, 1.1, 0.05, "black"], [1.17, -0.13, 1.1, 0.05, "black"]
+              [0.52, 0.15, 0, 0.1, 0.24, 0.18, "cream"], [0.52, -0.15, 0, 0.1, 0.24, 0.18, "cream"],
+              [-0.5, 0.16, 0, 0.1, 0.24, 0.18, "cream"], [-0.5, -0.16, 0, 0.1, 0.24, 0.18, "cream"],
+              [0.5, 0.15, 0.1, 0.58, 0.17, 0.17, "jaguar"], [0.5, -0.15, 0.1, 0.58, 0.17, 0.17, "jaguar"],
+              [-0.56, 0.16, 0.1, 0.4, 0.15, 0.16, "jaguar"], [-0.56, -0.16, 0.1, 0.4, 0.15, 0.16, "jaguar"],
+              [-0.48, 0.17, 0.36, 0.82, 0.36, 0.2, "jaguar"], [-0.48, -0.17, 0.36, 0.82, 0.36, 0.2, "jaguar"],
+              [0.48, 0.17, 0.5, 0.92, 0.32, 0.18, "jaguar"], [0.48, -0.17, 0.5, 0.92, 0.32, 0.18, "jaguar"],
+              [0, 0, 0.48, 0.58, 1.1, 0.34, "cream"], [0, 0, 0.56, 0.96, 1.3, 0.44, "jaguar"],
+              [-0.02, 0, 0.96, 1.03, 1.1, 0.3, "jaguarDark"], [0.7, 0, 0.66, 1.12, 0.24, 0.38, "jaguar"],
+              [0.94, 0, 0.82, 1.24, 0.36, 0.42, "jaguar"], [1.16, 0, 0.82, 1.02, 0.14, 0.28, "cream"],
+              [1.24, 0, 0.98, 1.05, 0.05, 0.12, "nose"], [1.2, 0, 0.88, 0.9, 0.08, 0.16, "black"],
+              [1.13, 0.12, 1.06, 1.14, 0.03, 0.08, "eye"], [1.13, -0.12, 1.06, 1.14, 0.03, 0.08, "eye"],
+              [1.148, 0.12, 1.06, 1.14, 0.01, 0.03, "black"], [1.148, -0.12, 1.06, 1.14, 0.01, 0.03, "black"],
+              [0.84, 0.15, 1.24, 1.35, 0.09, 0.13, "jaguarDark"], [0.84, -0.15, 1.24, 1.35, 0.09, 0.13, "jaguarDark"],
+              [0.89, 0.15, 1.25, 1.32, 0.02, 0.07, "cream"], [0.89, -0.15, 1.25, 1.32, 0.02, 0.07, "cream"],
+              [-0.74, 0, 0.82, 0.94, 0.24, 0.13, "jaguar"], [-0.92, 0, 0.88, 1.06, 0.18, 0.12, "jaguar"],
+              [-1.04, 0, 1.02, 1.24, 0.14, 0.12, "jaguarDark"], [-1.08, 0, 1.24, 1.36, 0.13, 0.12, "black"],
+              [-0.48, 0.272, 0.78, 0.8999999999999999, 0.13, 0.02, "black"],
+              [-0.48, -0.272, 0.78, 0.8999999999999999, 0.13, 0.02, "black"],
+              [-0.48, 0.28, 0.8099999999999999, 0.87, 0.06, 0.02, "jaguarDark"],
+              [-0.48, -0.28, 0.8099999999999999, 0.87, 0.06, 0.02, "jaguarDark"],
+              [-0.28, 0.232, 0.6200000000000001, 0.74, 0.13, 0.02, "black"],
+              [-0.28, -0.232, 0.6200000000000001, 0.74, 0.13, 0.02, "black"],
+              [-0.28, 0.24000000000000002, 0.65, 0.7100000000000001, 0.06, 0.02, "jaguarDark"],
+              [-0.28, -0.24000000000000002, 0.65, 0.7100000000000001, 0.06, 0.02, "jaguarDark"],
+              [-0.24, 0.232, 0.8, 0.9199999999999999, 0.13, 0.02, "black"],
+              [-0.24, -0.232, 0.8, 0.9199999999999999, 0.13, 0.02, "black"],
+              [-0.24, 0.24000000000000002, 0.83, 0.89, 0.06, 0.02, "jaguarDark"],
+              [-0.24, -0.24000000000000002, 0.83, 0.89, 0.06, 0.02, "jaguarDark"],
+              [-0.06, 0.232, 0.6799999999999999, 0.8, 0.13, 0.02, "black"],
+              [-0.06, -0.232, 0.6799999999999999, 0.8, 0.13, 0.02, "black"],
+              [-0.06, 0.24000000000000002, 0.71, 0.77, 0.06, 0.02, "jaguarDark"],
+              [-0.06, -0.24000000000000002, 0.71, 0.77, 0.06, 0.02, "jaguarDark"],
+              [0.04, 0.232, 0.8200000000000001, 0.94, 0.13, 0.02, "black"],
+              [0.04, -0.232, 0.8200000000000001, 0.94, 0.13, 0.02, "black"],
+              [0.04, 0.24000000000000002, 0.85, 0.91, 0.06, 0.02, "jaguarDark"],
+              [0.04, -0.24000000000000002, 0.85, 0.91, 0.06, 0.02, "jaguarDark"],
+              [0.16, 0.232, 0.6000000000000001, 0.72, 0.13, 0.02, "black"],
+              [0.16, -0.232, 0.6000000000000001, 0.72, 0.13, 0.02, "black"],
+              [0.16, 0.24000000000000002, 0.63, 0.6900000000000001, 0.06, 0.02, "jaguarDark"],
+              [0.16, -0.24000000000000002, 0.63, 0.6900000000000001, 0.06, 0.02, "jaguarDark"],
+              [0.3, 0.232, 0.76, 0.8799999999999999, 0.13, 0.02, "black"],
+              [0.3, -0.232, 0.76, 0.8799999999999999, 0.13, 0.02, "black"],
+              [0.3, 0.24000000000000002, 0.7899999999999999, 0.85, 0.06, 0.02, "jaguarDark"],
+              [0.3, -0.24000000000000002, 0.7899999999999999, 0.85, 0.06, 0.02, "jaguarDark"],
+              [0.46, 0.272, 0.6599999999999999, 0.78, 0.13, 0.02, "black"],
+              [0.46, -0.272, 0.6599999999999999, 0.78, 0.13, 0.02, "black"],
+              [0.46, 0.28, 0.69, 0.75, 0.06, 0.02, "jaguarDark"], [0.46, -0.28, 0.69, 0.75, 0.06, 0.02, "jaguarDark"],
+              [-0.54, 0.272, 0.56, 0.6799999999999999, 0.13, 0.02, "black"],
+              [-0.54, -0.272, 0.56, 0.6799999999999999, 0.13, 0.02, "black"],
+              [-0.54, 0.28, 0.59, 0.65, 0.06, 0.02, "jaguarDark"], [-0.54, -0.28, 0.59, 0.65, 0.06, 0.02, "jaguarDark"],
+              [-0.4, 0.08, 1.02, 1.045, 0.1, 0.08, "black"], [-0.22, -0.08, 1.02, 1.045, 0.1, 0.08, "black"],
+              [-0.04, 0.08, 1.02, 1.045, 0.1, 0.08, "black"], [0.14, -0.08, 1.02, 1.045, 0.1, 0.08, "black"],
+              [0.32, 0.08, 1.02, 1.045, 0.1, 0.08, "black"]
             ]
           },
           "mono": {
             "boxes": [
-              [0, 0, 0, 0.5, 0.3, 0.32, "mono"], [0.05, 0, 0.5, 0.78, 0.28, 0.28, "mono"], [0.2, 0, 0.54, 0.7, 0.06, 0.2, "dantaPale"],
-              [0.12, 0.2, 0.05, 0.42, 0.12, 0.1, "mono"], [0.12, -0.2, 0.05, 0.42, 0.12, 0.1, "mono"],
-              [-0.3, 0, 0, 0.1, 0.4, 0.08, "mono"]
-            ],
-            "dots": [[0.24, 0.06, 0.66, 0.05, "black"], [0.24, -0.06, 0.66, 0.05, "black"]]
+              [0.1, 0.13, 0, 0.1, 0.34, 0.14, "monoLit"], [0.1, -0.13, 0, 0.1, 0.34, 0.14, "monoLit"],
+              [0.0, 0.17, 0.06, 0.3, 0.26, 0.14, "mono"], [0.0, -0.17, 0.06, 0.3, 0.26, 0.14, "mono"],
+              [-0.04, 0, 0.02, 0.3, 0.3, 0.32, "mono"], [-0.02, 0, 0.3, 0.52, 0.26, 0.36, "mono"],
+              [0.05, 0.21, 0.2, 0.5, 0.12, 0.1, "mono"], [0.05, -0.21, 0.2, 0.5, 0.12, 0.1, "mono"],
+              [0.15, 0.2, 0.12, 0.22, 0.2, 0.1, "monoLit"], [0.15, -0.2, 0.12, 0.22, 0.2, 0.1, "monoLit"],
+              [0.04, 0, 0.5, 0.8, 0.28, 0.3, "mono"], [0.19, 0, 0.54, 0.72, 0.05, 0.2, "dantaPale"],
+              [0.23, 0, 0.54, 0.63, 0.06, 0.14, "dantaPale"], [0.265, 0, 0.565, 0.58, 0.01, 0.1, "black"],
+              [0.22, 0.055, 0.66, 0.71, 0.02, 0.04, "black"], [0.22, -0.055, 0.66, 0.71, 0.02, 0.04, "black"],
+              [0.03, 0.17, 0.62, 0.71, 0.08, 0.05, "dantaPale"], [0.03, -0.17, 0.62, 0.71, 0.08, 0.05, "dantaPale"],
+              [-0.02, 0, 0.8, 0.85, 0.18, 0.2, "monoLit"], [0.16, 0, 0.44, 0.54, 0.1, 0.18, "monoLit"],
+              [-0.26, 0, 0, 0.08, 0.2, 0.08, "mono"], [-0.36, 0, 0.02, 0.3, 0.08, 0.08, "mono"],
+              [-0.3, 0, 0.28, 0.36, 0.16, 0.08, "mono"]
+            ]
           },
           "tucan": {
             "boxes": [
-              [0, 0, 0.05, 0.4, 0.24, 0.22, "black"], [0.1, 0, 0.3, 0.6, 0.22, 0.22, "tucan"], [0.33, 0, 0.42, 0.56, 0.32, 0.1, "pico"],
-              [-0.22, 0, 0.02, 0.12, 0.26, 0.14, "black"]
-            ],
-            "dots": [[0.14, 0.115, 0.53, 0.05, "black"], [0.14, -0.115, 0.53, 0.05, "black"]]
+              [0.02, 0.06, 0, 0.06, 0.12, 0.05, "azul"], [0.02, -0.06, 0, 0.06, 0.12, 0.05, "azul"],
+              [-0.02, 0, 0.06, 0.34, 0.26, 0.24, "black"], [0.06, 0, 0.3, 0.44, 0.2, 0.22, "tucan"],
+              [0.08, 0, 0.42, 0.62, 0.2, 0.21, "black"], [0.16, 0, 0.42, 0.52, 0.08, 0.19, "tucan"],
+              [0.26, 0, 0.45, 0.57, 0.16, 0.1, "pico"], [0.38, 0, 0.43, 0.55, 0.1, 0.09, "lapa"],
+              [0.45, 0, 0.41, 0.5, 0.06, 0.08, "black"], [0.12, 0.108, 0.52, 0.58, 0.07, 0.01, "lima"],
+              [0.12, -0.108, 0.52, 0.58, 0.07, 0.01, "lima"], [0.125, 0.115, 0.535, 0.565, 0.03, 0.01, "black"],
+              [0.125, -0.115, 0.535, 0.565, 0.03, 0.01, "black"], [-0.05, 0.125, 0.1, 0.3, 0.22, 0.03, "plumaje"],
+              [-0.05, -0.125, 0.1, 0.3, 0.22, 0.03, "plumaje"], [-0.2, 0, 0.02, 0.12, 0.16, 0.14, "black"],
+              [-0.31, 0, -0.04, 0.06, 0.12, 0.12, "black"], [-0.13, 0, 0.02, 0.08, 0.08, 0.15, "lapa"]
+            ]
           },
           "murcielago": {
             "boxes": [
-              [0, 0, -0.42, -0.08, 0.16, 0.18, "mono"], [0.02, 0, -0.6, -0.42, 0.16, 0.16, "bat"], [0, 0.13, -0.46, 0, 0.07, 0.1, "bat"],
-              [0, -0.13, -0.46, 0, 0.07, 0.1, "bat"], [0, 0.05, -0.7, -0.6, 0.04, 0.05, "bat"],
-              [0, -0.05, -0.7, -0.6, 0.04, 0.05, "bat"]
+              [0, 0, -0.38, -0.1, 0.15, 0.17, "mono"], [0.02, 0, -0.36, -0.16, 0.13, 0.13, "bat"],
+              [0.02, 0, -0.54, -0.38, 0.16, 0.17, "bat"], [0.11, 0, -0.5, -0.43, 0.04, 0.07, "dantaPale"],
+              [0.105, 0.05, -0.46, -0.42, 0.01, 0.03, "black"], [0.105, -0.05, -0.46, -0.42, 0.01, 0.03, "black"],
+              [0, 0.06, -0.64, -0.54, 0.04, 0.06, "bat"], [0, -0.06, -0.64, -0.54, 0.04, 0.06, "bat"],
+              [0, 0.12, -0.44, -0.02, 0.08, 0.08, "mono"], [0, -0.12, -0.44, -0.02, 0.08, 0.08, "mono"],
+              [-0.03, 0.17, -0.34, -0.08, 0.05, 0.05, "bat"], [-0.03, -0.17, -0.34, -0.08, 0.05, 0.05, "bat"],
+              [0, 0.04, -0.1, 0, 0.05, 0.05, "mono"], [0, -0.04, -0.1, 0, 0.05, 0.05, "mono"]
             ]
           },
           "lapa": {
             "boxes": [
-              [0, 0, -0.09, 0.11, 0.5, 0.2, "lapa"], [0.31, 0, 0.0, 0.18, 0.18, 0.17, "lapa"], [0.42, 0, -0.01, 0.1, 0.1, 0.08, "cream"],
-              [-0.55, 0, -0.03, 0.03, 0.65, 0.1, "lapa"]
+              [0, 0, -0.1, 0.1, 0.4, 0.2, "lapa"], [0.04, 0, -0.13, -0.1, 0.26, 0.14, "lapaDark"],
+              [0.24, 0, -0.04, 0.15, 0.12, 0.18, "lapa"], [0.34, 0, 0.0, 0.2, 0.14, 0.17, "lapa"],
+              [0.36, 0, 0.03, 0.13, 0.12, 0.175, "cream"], [0.44, 0, 0.05, 0.14, 0.08, 0.09, "cream"],
+              [0.47, 0, -0.02, 0.06, 0.05, 0.07, "black"], [0.37, 0.09, 0.11, 0.15, 0.04, 0.01, "black"],
+              [0.37, -0.09, 0.11, 0.15, 0.04, 0.01, "black"], [-0.26, 0, -0.05, 0.07, 0.16, 0.16, "azul"],
+              [-0.44, 0, -0.03, 0.04, 0.24, 0.12, "lapa"], [-0.66, 0, -0.02, 0.03, 0.24, 0.08, "lapa"],
+              [-0.84, 0, -0.01, 0.02, 0.16, 0.05, "azul"]
             ],
-            "dots": [[0.34, 0.09, 0.12, 0.05, "black"], [0.34, -0.09, 0.12, 0.05, "black"]],
-            "wing": [[0.05, 0.25, 0.3, 0.3, "lapa"], [0, 0.5, 0.3, 0.24, "pico"], [-0.05, 0.76, 0.24, 0.3, "azul"]]
+            "wing": [
+              [0.06, 0.17, 0.3, 0.14, "lapa"], [0.04, 0.31, 0.3, 0.14, "lapa"], [0.02, 0.45, 0.28, 0.14, "pico"],
+              [-0.02, 0.59, 0.26, 0.14, "azul"], [-0.06, 0.73, 0.22, 0.14, "azul"], [-0.1, 0.86, 0.14, 0.12, "azulDark"],
+              [-0.16, 0.24, 0.14, 0.24, "pico"], [-0.16, 0.48, 0.12, 0.22, "azul"]
+            ]
           },
           "morpho": {
-            "boxes": [[0, 0, -0.02, 0.03, 0.24, 0.04, "black"]],
-            "wing": [[0.05, 0.16, 0.24, 0.28, "morpho"], [-0.12, 0.12, 0.18, 0.22, "morphoDark"], [0.09, 0.31, 0.16, 0.05, "black"]]
+            "boxes": [
+              [0, 0, -0.02, 0.03, 0.24, 0.04, "black"], [0.14, 0, -0.01, 0.03, 0.06, 0.05, "black"],
+              [0.19, 0.02, 0.03, 0.05, 0.08, 0.01, "black"], [0.19, -0.02, 0.03, 0.05, 0.08, 0.01, "black"]
+            ],
+            "wing": [
+              [0.06, 0.1, 0.2, 0.12, "morpho"], [0.09, 0.21, 0.2, 0.1, "morpho"], [0.12, 0.31, 0.16, 0.08, "morphoDark"],
+              [0.14, 0.38, 0.1, 0.05, "black"], [-0.1, 0.1, 0.14, 0.12, "morphoDark"], [-0.12, 0.2, 0.12, 0.08, "morpho"],
+              [-0.18, 0.12, 0.04, 0.12, "black"], [0.2, 0.2, 0.03, 0.16, "black"]
+            ]
           }
         },
         "placed": [
@@ -2461,14 +2579,16 @@
           {"kind": "morpho", "at": [-31, 30], "rM": [3, 2.0999999999999996], "zM": 8.4, "bobM": 0.7, "speed": 0.45, "flapHz": 3.1, "k": 1.9}
         ],
         "inks": {
+          "fringe": ["#3f8436", "#468f3c", "#387a31"],
+          "earth": ["#8a6a48", "#7d5f40", "#947350"],
+          "flame": ["#fff3b0", "#ffd04a", "#ff9a2e", "#f2552c"],
+          "smoke": "#cfd2d6",
           "reef": ["#5d6a62", "#6b776c", "#525f5a"],
           "sand": ["#d9c48f", "#cdb680", "#e2d09f"],
           "grass": ["#4c9440", "#4f8f3f", "#5a9c47", "#468538", "#639f45"],
           "high": ["#5f9f49", "#6cab50", "#568f41"],
           "rock": ["#77705f", "#857d6a", "#6a6355", "#918874"],
           "cave": ["#1b1730", "#221c3b", "#17142a"],
-          "water": ["#2f9fb5"],
-          "fall": ["#eaf8fb", "#bfe6ef", "#8fd0e0"],
           "wood": ["#7a5534", "#a07a4c"],
           "thatch": ["#b08d4f", "#9c7a42", "#c19c5a", "#7e6135"],
           "night": "#1a1420",
@@ -2476,6 +2596,15 @@
           "stars": ["#fff6d0", "#bfe3ff", "#ffd58a"],
           "pods": ["#f0a02e", "#d9442e", "#f2cb45"],
           "danta": "#6d5a4b",
+          "dantaLit": "#7f6b5a",
+          "jaguarDark": "#b8762a",
+          "nose": "#c9736a",
+          "eye": "#d8e04a",
+          "monoLit": "#4a3a32",
+          "lima": "#8fd04a",
+          "plumaje": "#2b2624",
+          "lapaDark": "#a8241f",
+          "azulDark": "#1f4fa0",
           "dantaDark": "#4a3d34",
           "dantaPale": "#a8937d",
           "cria": "#8a6a4c",
@@ -2492,7 +2621,7 @@
           "morpho": "#3f8cff",
           "morphoDark": "#2a62c9"
         },
-        "_": "LA ISLA (`domain/isle.js`): el terreno son unas lomas (`hills`: centro, radios, alto, qué tan pronto llega arriba), el acantilado de la cascada (`cliff`), la laguna y el río; la vía le abre campo (`clear`) y donde el cerro le queda `roofM` por encima es una cueva. Metros sobre el tablado. Las fuentes del cuento: `docs/design/viaje-a-iriria.md`."
+        "_": "LA ISLA (`domain/isle.js`): el terreno son unas lomas (`hills`: centro, radios, alto, qué tan pronto llega arriba), el acantilado de las cascadas (`cliff`), la pocita de arriba (`spring`), la laguna y el río, todo en bloques de `blockM` con gradas de `stepM` (en el lienzo, de `lowBlocks` bloques); la vía le abre campo (`clear`) y donde el cerro le queda `roofM` por encima es una cueva. Metros sobre el tablado. Las fuentes del cuento: `docs/design/viaje-a-iriria.md`."
       },
       "riderSeats": [1, 2, 3, 4, 5],
       "trainLamp": {"_": "los faroles del tren: una luz suave que baña la vía y a quien va montado (`soft`: sin foco propio, que a metro y medio quemaba el primer carro)", "radiusM": 6, "intensity": 0.9, "ink": "#fff0c4", "every": 3},
@@ -3714,17 +3843,21 @@
     "climbK": 0.62,
     "innerK": 0.75,
     "queue": {
-      "_": "LA GENTE QUE HACE FILA (`game/feriaGuests.js`), en metros y segundos: `n` cuántas personas esperan en cada juego (cuántas según la calidad gráfica: `effects.json → quality.<nivel>.feriaQueue`), `offM` a cuánto de la cerca, `firstM` la primera desde el poste de la puerta, `gapM` entre una y otra, `passM` por cuánto rodea la fila quien vuelve; `runS` lo que dura la tanda sin vos, `firstS`/`spreadS` el arranque escalonado, `giveUpS` cuánto espera el juego a que alguien llegue, `nearM` hasta dónde de la cámara hay fila.",
+      "_": "LA GENTE QUE HACE FILA (`game/feriaGuests.js`), en metros y segundos: `n` cuántas personas esperan en cada juego al abrir (según la calidad gráfica: `effects.json → quality.<nivel>.feriaQueue`) y `max` cuántas caben, `offM` a cuánto de la cerca, `firstM` la primera desde el poste de la puerta, `gapM` entre una y otra, `passM` por cuánto se arrima por fuera quien llega; `runS` lo que dura la tanda sin vos, `swapN` cuántos se cambian en cada parada y en cuántas veces (`stops`, cada vez con otro carro frente a la puerta), `stepS` cada cuánto pasa uno por el portón, `retryS` cuánto espera si no hay a quién cambiar, `firstS`/`spreadS` el arranque escalonado, `nearM` hasta dónde de la cámara hay gente.",
       "n": 3,
+      "max": 5,
       "walkMS": 1.5,
       "offM": 1.25,
       "firstM": 0.55,
       "gapM": 1.05,
       "passM": 1.5,
       "runS": 24,
+      "swapN": 3,
+      "stops": 2,
+      "stepS": 1.3,
+      "retryS": 6,
       "firstS": 3,
       "spreadS": 14,
-      "giveUpS": 8,
       "nearM": 420
     },
     "_body": "LA MEDIDA DE LA GENTE: sentada, la persona más grande con afro ocupa 1,66 m de ancho, 3 m de alto desde los pies y 1,6 m de fondo. Todo asiento, techo, baranda y cadena respeta eso (`tools/test-feria-motion.mjs`, medido sobre el modelo tallado)."

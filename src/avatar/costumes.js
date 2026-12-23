@@ -482,7 +482,8 @@ export function nativityProfile(role, people) {
 /**
  * LO QUE LLEVA TU PERSONAJE EN LA MANO (la tienda de temporada): `held` = { cane: "candy" | "wood" | null,
  * lantern: { color, trim, glow } | null }. El bastón es el cayado de José en la mano derecha; el farol cuelga de
- * su gancho, o de la mano izquierda si no hay bastón. Devuelve piezas como `costumePieces`.
+ * su gancho, o de la mano izquierda si no hay bastón. Y lo de la gente de la feria: `food` = { form, ink, base } en la
+ * derecha, o `phone` tomando una foto con las dos. Devuelve piezas como `costumePieces`.
  */
 export function heldPieces(carved, held) {
   if (!held) return [];
@@ -506,6 +507,8 @@ export function heldPieces(carved, held) {
       m.normals.push(...M.normals); m.colors.push(...M.colors); m.indices.push(...M.indices);
     }, unlit);
   };
+  if (held.food) piece("hips", (m) => foodPiece(m, handAt(J, H.food.restCells), held.food, H.food));
+  if (held.phone) piece("hips", (m) => { const P = H.phone, at = handAt(J, P.atCells); box(m, at, P.sizeCells, rgb(P.ink)); box(m, [at[0] - P.sizeCells[0] / 2 - 0.02, at[1], at[2]], [0.05, P.sizeCells[1] * 0.84, P.sizeCells[2] * 0.88], rgb(P.screen)); });
   if (held.cane) {
     const [sx, sz] = K.staff.atCells;
     const pts = staffPoints(sx, sz, 0, crown + K.staff.aboveCells);
@@ -528,9 +531,27 @@ export function heldPieces(carved, held) {
   return out;
 }
 
-/** ADÓNDE VAN LAS MANOS con lo que lleva: la derecha al bastón, la izquierda adelante con el farol. */
-export function heldReach(carved, held) {
-  if (!held || (!held.cane && !held.lantern)) return null;
+// un punto medido desde el cuello: [adelante, abajo, a su derecha], en celdas
+const handAt = (J, [f, down, side]) => [f, J[B.neck][1] - down, side];
+/** LA COMIDA DE LOS PUESTOS, en la mano (`simulation.json → feriaLife.hand`): `at` es la mano que la agarra. */
+function foodPiece(m, at, { form, ink, base }, F) {
+  const [x, y, z] = at, top = rgb(ink), low = rgb(base);
+  const lump = (c, s) => { box(m, c, [s, s * 0.6, s * 0.6], top); box(m, c, [s * 0.6, s, s * 0.6], top); box(m, c, [s * 0.6, s * 0.6, s], top); };   // un copo de vóxeles
+  const rod = (h, r, ink) => tube(m, [[x, y - 0.6, z], [x, y + h, z]], r, ink, 6);
+  if (form === "ball") { rod(3, F.stickR, low); lump([x, y + 3.6, z], 2.6); }
+  else if (form === "cloud") { rod(3.2, F.stickR, low); lump([x, y + 5.4, z], 5.2); lump([x + 0.5, y + 7.2, z - 0.6], 3.4); }
+  else if (form === "stick") { box(m, [x, y, z], [1.7, 1.8, 1.7], low); tube(m, [[x, y + 0.6, z], [x, y + 5, z]], 0.62, top, 6); }
+  else if (form === "cone") { for (let i = 0; i < 4; i++) box(m, [x, y - 0.6 + i * 0.8, z], [0.7 + i * 0.5, 0.8, 0.7 + i * 0.5], low); lump([x, y + 3.6, z], 2.8); }
+  else if (form === "cup") { for (let i = 0; i < 3; i++) box(m, [x, y - 0.6 + i, z], [1.7 + i * 0.3, 1, 1.7 + i * 0.3], low); lump([x, y + 2.7, z], 2.4); }
+  else { box(m, [x + 0.8, y + 0.7, z - 0.8], [4.4, 0.4, 4.4], low); lump([x + 0.8, y + 1.3, z - 0.8], 2.6); }
+}
+
+/** ADÓNDE VAN LAS MANOS con lo que lleva: la derecha al bastón, la izquierda adelante con el farol. `bite` 0…1: la comida a la boca. */
+export function heldReach(carved, held, bite = 0) {
+  if (!held) return null;
+  if (held.food) { const F = K.held.food, a = handAt(carved.joints, F.restCells), b = handAt(carved.joints, F.mouthCells); return { R: a.map((v, i) => v + (b[i] - v) * bite), from: a }; }
+  if (held.phone) { const P = K.held.phone, [x, y, z] = handAt(carved.joints, P.atCells), w = P.sizeCells[2] / 2; return { R: [x - 0.6, y - 0.8, z + w], L: [x - 0.6, y - 0.8, z - w] }; }
+  if (!held.cane && !held.lantern) return null;
   const J = carved.joints, neck = J[B.neck][1], out = {};
   if (held.cane) { const [sx, sz] = K.staff.atCells; out.R = [sx, neck - K.staff.gripDownCells, sz]; }
   if (held.lantern && !held.cane) {

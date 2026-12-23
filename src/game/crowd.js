@@ -41,6 +41,7 @@ export function keepApart(people, ppm, role, free, moving = () => true) {
         // cada par una sola vez, y no entre dos que no se pueden mover
         if (b.i <= a.i || (a.fixed && b.fixed)) continue;
         // una pareja que pasea junta se acomoda sola a su lado (`strollers.js`)
+        if (a.pe.group && a.pe.group === b.pe.group) continue;
         if (a.pe.stroll?.leader === b.pe || b.pe.stroll?.leader === a.pe) continue;
         const ex = b.pe.x - a.pe.x, ey = b.pe.y - a.pe.y, d = Math.hypot(ex, ey);
         if (d >= gap) continue;

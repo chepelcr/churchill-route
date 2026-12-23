@@ -31,6 +31,7 @@ import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
 import { createAvatarLayer } from "./avatars.js";
 import { createCrowd } from "./crowd.js";
 import { createBeams } from "./beams.js";
+import { createFlow } from "./flow.js";
 import { createSteam } from "./steam.js";
 import { createParts } from "./parts.js";
 import { createPullArrow } from "./pullArrow.js";
@@ -150,7 +151,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const avatars = createAvatarLayer(group, materials.applyLamps);
   const crowd = createCrowd(group, materials.applyLamps);
   const arrow = createPullArrow(group);
-  const beams = createBeams(group), steam = createSteam(group);
+  const beams = createBeams(group), steam = createSteam(group), flow = createFlow(group);
   const playerMesh = solidBatch("jugador", materials.vehicles);
   const playerPeople = new Set(); // los avatares entregados con la marca del jugador: su chofer
   const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };
@@ -396,7 +397,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         else commit(key, faces);
       };
       pending.push(flush);
-      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText, onPanel: rigPanel, onPuff: steam.add,
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText, onPanel: rigPanel, onPuff: steam.add, onWater: flow.add,
         onPart: (name, F, paint, opts) => parts.add(name, x / ppm, ground(x, y), y / ppm, rot, F, paint, opts) });
     },
     body(S, vars, veil) {
@@ -445,7 +446,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         // `heightM` exacto lo trae quien ya sabe su tamaño (el chofer, del tamaño de su vehículo)
         heightM: o.heightM ?? ACTORS.person3d.topM * statureK(sink.vehicleReal) * (o.scale || 1), gait: o.gait, seated: o.seated, rider: o.rider,
         arms: o.arms, jump: o.jump, ph: o.ph, chair: o.chair, rod: o.rod, roll: o.roll, helmet: o.helmet,
-        reach: o.reach, feet: o.feet, lying: o.lying, headroomM: o.headroomM,
+        reach: o.reach, held: o.held, bite: o.bite, feet: o.feet, lying: o.lying, headroomM: o.headroomM,
         seatY: o.seatM != null ? ground(...(o.baseAt || [o.x, o.y])) + o.seatM : null, dress: o.dress, chairOnly: o.chairOnly,
         towel: o.towel ? { ink: o.towel, y: ground(o.x, o.y) } : null,
       });
@@ -552,7 +553,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     playerFaces.reset();
     fxFaces.reset();
     arrow.hide();
-    beams.begin(); steam.begin();
+    beams.begin(); steam.begin(); flow.begin();
     parts.begin();
     lenses.reset();
     tag = null;

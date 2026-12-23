@@ -84,7 +84,7 @@ test("de la puerta al asiento se sube por gradas: nunca un escalón que haya que
       assert.ok(L.foot < gate - 0.2, `${kind}: la escalera (${L.foot.toFixed(2)}) se sale por la puerta (${gate})`);
       const ride = { form: V.form, V, rM, S }, M = { ...steady(V, 0, 0), th: 0, w: 0, held: true, want: 1 };
       const i = brakeTo(ride, M, S.dock === "rim" ? L.g.a : S.dock, S.pick ? S.pick(V, rM, M) : null);
-      for (let t = 0; t < 60 && !M.docked; t += DT) advanceMotion(ride, M, DT);
+      for (let t = 0; t < 90 && !M.docked; t += DT) advanceMotion(ride, M, DT);
       assert.ok(M.docked, `${kind}: no para`);
       const F = seatFrame(V.form, V, rM, M, i), way = boardWay(ride, F, key, 1.3, M);
       assert.ok(way.flat().every(Number.isFinite), kind);

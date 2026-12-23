@@ -20,9 +20,9 @@ export function feriaSounds(p, aboard = null) {
     const ride = rideAt(A), M = liveMotion(A), K = CFG.forms[ride.form]; if (!M || !K) continue;
     let d = Math.hypot(A.x - p.x, A.y - p.y) / ppm - ride.rM;
     if (ride.form === "coaster") { const [u, v, z] = trainCar(ride.V, M, 1).p, c = Math.cos(ride.rot), s = Math.sin(ride.rot); d = Math.hypot(A.x + (u * c - v * s) * ppm - p.x, A.y + (u * s + v * c) * ppm - p.y, (z - 1.6) * ppm) / ppm; }
-    // la cascada, con la voz de la fuente: quien va en el tren la oye venir, la atraviesa y la deja atrás
+    // la cascada, con la voz de la fuente: quien va en el tren la oye venir, le pasa al lado y la deja atrás
     if (ride.V.isle) {
-      const F = ride.V.isle.fall.at, c = Math.cos(ride.rot), s = Math.sin(ride.rot), q = A.id === aboard ? trainCar(ride.V, M, 0).p : null;
+      const F = [ride.V.isle.spring.at[0], ride.V.isle.cliff.v - ride.V.isle.fall.outM], c = Math.cos(ride.rot), s = Math.sin(ride.rot), q = A.id === aboard ? trainCar(ride.V, M, 0).p : null;
       const away = q ? Math.hypot(q[0] - F[0], q[1] - F[1], q[2] - 2) : Math.hypot(A.x + (F[0] * c - F[1] * s) * ppm - p.x, A.y + (F[0] * s + F[1] * c) * ppm - p.y) / ppm;
       fall = Math.max(0, 1 - away / CFG.fallM) ** 1.5;
     }

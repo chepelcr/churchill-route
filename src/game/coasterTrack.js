@@ -1,19 +1,36 @@
 // LA VÍA DE LA MONTAÑA RUSA — una curva cerrada que pasa por los puntos del registro (`feriaAssets.json → iriria.view3d.
 // coaster.points`: [u, v, alto] en metros del juego), con su peralte. Puro. Se pregunta en METROS recorridos.
+// EL LOOP (`coaster.loop`) se arma aparte, entre dos de esos puntos: ahí el riel da la vuelta entera y el tren va de cabeza.
 const G = 9.8, STEP = 0.4, { cos, sin, hypot, sqrt, max, min } = Math;
 const cache = new WeakMap();
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (v) => { const l = hypot(...v) || 1; return v.map((n) => n / l); };
 const lerp = (a, b, k) => a.map((n, i) => n + (b[i] - n) * k);
 
+/** El lazo: [u, v, alto] desde `a` en el rumbo `dir`, más cerrado arriba (`topM`) que abajo (`lowM`) y corrido `b` a un lado, para
+ *  que al salir no se tope con la entrada. Devuelve también a dónde sale. */
+function loopOf(a, dir, { topM, lowM, sideM }) {
+  const n = 160, out = [], mid = (lowM + topM) / 2, amp = (lowM - topM) / 2, left = [-dir[1], dir[0]]; let x = 0, z = 0;
+  for (let i = 0; i <= n; i++) {
+    const k = i / n, q = k * Math.PI * 2, y = sideM * (k - sin(q) / (2 * Math.PI));
+    out.push([a[0] + dir[0] * x + left[0] * y, a[1] + dir[1] * x + left[1] * y, a[2] + z]);
+    const m = (k + 0.5 / n) * Math.PI * 2, r = (mid + amp * cos(m)) * Math.PI * 2 / n; x += cos(m) * r; z += sin(m) * r;
+  }
+  return out;
+}
 /** { L, rows, at(s) }: `at` da el marco del riel { p, f, up, s } a `s` metros. */
 export function coasterTrack(V) {
   const C = V.coaster;
   if (cache.has(C)) return cache.get(C);
-  const P = C.points, n = P.length, fine = [];
+  const P = [...C.points], K = C.loop, fine = []; let ring = null, marks = [-1, -1];
+  if (K) { const a = P[K.after]; ring = loopOf(a, K.dir, K); P.splice(K.after + 1, 0, ring.at(-1)); }
+  const n = P.length, ahead = (p, d) => [p[0] + K.dir[0] * d, p[1] + K.dir[1] * d, p[2]];
   for (let i = 0; i < n; i++) {
     // Catmull-Rom centrípeta: pasa por cada punto sin lazos ni picos donde los puntos quedan juntos
+    if (K && i === K.after) { marks = [fine.length, fine.length + ring.length - 2]; fine.push(...ring.slice(0, -1)); continue; }
     const q = [-1, 0, 1, 2].map((d) => P[(i + d + n) % n]), t = [0];
+    // al lazo se entra y se sale derecho
+    if (K && i === K.after - 1) q[3] = ahead(q[2], 6); if (K && i === K.after + 1) q[0] = ahead(q[1], -6);
     for (let k = 0; k < 3; k++) t.push(t[k] + sqrt(hypot(...q[k + 1].map((x, j) => x - q[k][j]))));
     for (let k = 0; k < 24; k++) {
       const x = t[1] + (t[2] - t[1]) * k / 24, m = (a, b, ta, tb) => lerp(a, b, (x - ta) / (tb - ta));
@@ -23,14 +40,14 @@ export function coasterTrack(V) {
   }
   const len = [0]; for (let i = 0; i < fine.length; i++) { const a = fine[i], b = fine[(i + 1) % fine.length]; len.push(len[i] + hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])); }
   const L = len[fine.length], N = Math.round(L / STEP), rows = [];
-  for (let i = 0, j = 0; i < N; i++) { const s = i / N * L; while (len[j + 1] < s) j++; rows.push({ p: lerp(fine[j], fine[(j + 1) % fine.length], (s - len[j]) / (len[j + 1] - len[j])) }); }
+  for (let i = 0, j = 0; i < N; i++) { const s = i / N * L; while (len[j + 1] < s) j++; rows.push({ loop: j >= marks[0] && j <= marks[1], p: lerp(fine[j], fine[(j + 1) % fine.length], (s - len[j]) / (len[j + 1] - len[j])) }); }
   const wrap = (i) => rows[((i % N) + N) % N];
   // las cimas y los valles, redondeados en `smoothM` metros a cada lado: en un valle cerrado las cabezas de dos vagones se
   // juntan (`tools/test-feria-motion.mjs`)
   const w = Math.round((C.smoothM || 0) / (L / N));
   for (let pass = 0; w && pass < 2; pass++) {
     const z = rows.map((r) => r.p[2]);
-    rows.forEach((r, i) => { let sum = 0; for (let k = -w; k <= w; k++) sum += z[(((i + k) % N) + N) % N]; r.p[2] = sum / (2 * w + 1); });
+    rows.forEach((r, i) => { if (r.loop) return; let sum = 0; for (let k = -w; k <= w; k++) sum += z[(((i + k) % N) + N) % N]; r.p[2] = sum / (2 * w + 1); });
   }
   rows.forEach((r, i) => { r.f = unit(wrap(i + 1).p.map((x, k) => x - wrap(i - 1).p[k])); });
   const H = max(...rows.map((r) => r.p[2])), peak = rows.findIndex((r) => r.p[2] >= H - 0.01) / N * L;
@@ -38,19 +55,22 @@ export function coasterTrack(V) {
     const a = wrap(i - 3).f, b = wrap(i + 3).f, turn = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) / (6 * L / N);
     // lo que la bajada devuelve, menos lo que el camino se va comiendo (`lossK`: al final de la vuelta, qué parte)
     r.v = sqrt(C.topMS ** 2 + 2 * G * C.fallK * max(0, H - r.p[2]) * (1 - (C.lossK || 0) * max(0, i / N * L - peak) / L));
-    r.lean = max(-C.maxBank, min(C.maxBank, turn * r.v * r.v / G));
+    r.lean = r.loop ? 0 : max(-C.maxBank, min(C.maxBank, turn * r.v * r.v / G));
   });
+  // cuánto falta para el lazo, en metros: ahí el peralte se endereza
+  const looped = rows.flatMap((r, i) => r.loop ? [i / N * L] : []), from = looped[0], to = looped.at(-1), off = (m) => !looped.length ? 1e9 : m < from ? from - m : m > to ? m - to : 0;
+  const loopK = (s) => max(0, 1 - off(((s % L) + L) % L) / 7);
   const flat = rows.map((r) => r.lean);
   rows.forEach((r, i) => {
     let sum = 0; for (let k = -6; k <= 6; k++) sum += flat[((i + k) % N + N) % N];
-    const m = i / N * L, bank = sum / 13 * max(0, min(1, (m - C.dockM - 4) / 9, (L - m) / 9)), left = unit(cross([0, 0, 1], r.f)), up = cross(r.f, left);
+    const m = i / N * L, bank = sum / 13 * max(0, min(1, (m - C.dockM - 4) / 9, (L - m) / 9, off(m) / 8)), left = r.loop ? [-K.dir[1], K.dir[0], 0] : unit(cross([0, 0, 1], r.f)), up = cross(r.f, left);
     r.up = unit(up.map((x, k) => x * cos(bank) + left[k] * sin(bank)));
   });
   const at = (s) => {
     const x = (((s % L) + L) % L) / L * N, i = Math.floor(x), k = x - i, a = wrap(i), b = wrap(i + 1), f = unit(lerp(a.f, b.f, k)), u = lerp(a.up, b.up, k), side = unit(cross(u, f));
     return { p: lerp(a.p, b.p, k), f, up: cross(f, side), s: side, v: a.v + (b.v - a.v) * k };
   };
-  const T = { L, N, rows, top: peak, H, at };
+  const T = { L, N, rows, top: peak, H, at, loopK, loop: looped.length ? [from, to] : null };
   cache.set(C, T);
   return T;
 }
@@ -59,6 +79,8 @@ export function coasterTrack(V) {
 export function coasterStep(V, M, dt) {
   const C = V.coaster, T = coasterTrack(V), mid = M.s - V.cars * C.gapM / 2, here = ((mid % T.L) + T.L) % T.L, left = (((C.dockM - M.s) % T.L) + T.L) % T.L;
   if (M.docked && !M.want) { M.v = 0; return; }
+  // parado en la estación y le piden quedarse (bajaron unos, suben otros): no da otra vuelta para volver a parar
+  if (!M.want && !M.v && (left < 0.01 || left > T.L - 0.01)) { M.docked = true; return; }
   // en la estación descansa un rato entre vuelta y vuelta, salvo que ya lleve a alguien
   if (M.want && !M.held && (left < 0.05 || left > T.L - 0.05) && (M.rest = (M.rest || 0) + dt) < C.restS) { M.v = 0; return; }
   if (left > 1 && left < T.L - 1) M.rest = 0;

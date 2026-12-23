@@ -7,7 +7,6 @@
 // roadPointAt), which cannot work when most of the map isn't loaded.
 import { onIsle } from "./feriaRides.js";
 import { lookFor } from "../avatar/index.js";
-import { raveSpots } from "./rave.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { state, traffic, pedestrians, gulls, boats, parked, vendors, animals, trains, schools, beachGames, gullFlocks } from "./state.js";
 import { VEHICLES, VEHICLE_SIZE_K } from "./vehicles.js";
@@ -800,22 +799,6 @@ function maintainStadiumPeds() {
   }
 }
 
-// EL PÚBLICO DEL DJ. Son peatones reales, no figuras dentro del asset, regados frente a la tarima (`rave.js`).
-function maintainFeriaAudience() {
-  const AU = SIM.crowds.feriaAudience;
-  for (const A of W.ATTRACTIONS || []) {
-    const want = A.kind === "dj" ? Math.round((A.audience || 0) * AU.crowdK) : 0;
-    if (!want || Math.hypot(A.x - _cam.x, A.y - _cam.y) > SPAWN_R + 400) continue;
-    if (pedestrians.some((pe) => pe.fairAudience === A.id)) continue;
-    const spots = raveSpots({ x: A.x, y: A.y, ang: A.ang || 0 }, A.r * (ACTORS_REG.attraction.scaleByKind?.[A.kind] ?? 1), W.PX_PER_M, want, AU,
-      (x, y) => { const c = W.surfaceAt(x, y); return c !== SURFACE.WATER && c !== SURFACE.LAND; });
-    spots.forEach((q, i) => pedestrians.push({
-      ...q, v: 0, hue: (i * 47 + Math.round(A.x)) % 360, ph: 0, kind: "fan", fairAudience: A.id,
-      stationary: true, persistent: true, _avatar: lookFor(AU.wardrobe, `${A.id}:publico:${i}`), rave: { ...q, k: (i * 0.618) % 1 },
-    }));
-  }
-}
-
 // Balneario Municipal: a sea-water inlet. Swimmers (kind "swimmer") bob inside
 // its bbox and a leisure boat drifts back and forth — both CONTAINED, another
 // NPC type distinct from city walkers and stadium fans.
@@ -1044,7 +1027,6 @@ export function maintainStreaming() {
   maintainBalneario();
   maintainPuntaPools();
   maintainPierFishers();
-  maintainFeriaAudience();
   maintainSurfaceCrowds();
   maintainBeachGames();
   topUp(trains, TARGET.trains, spawnOneTrain, (e) => Math.hypot(e.x - _cam.x, e.y - _cam.y) > KEEP_R + 600);

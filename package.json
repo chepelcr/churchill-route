@@ -32,6 +32,7 @@
     "smoke:mixed": "node tools/smoke-render-zones.mjs",
     "test:progress": "node --test tools/test-progress.mjs tools/test-menu-rows.mjs",
     "test:gulls": "node --test tools/test-gulls.mjs",
+    "test:walkgrid": "node --test tools/test-walk-grid.mjs",
     "smoke:launch": "node tools/smoke-launch.mjs",
     "test:feria3d": "node --test tools/test-feria3d.mjs tools/test-feria-motion.mjs tools/test-carousel.mjs tools/test-ride-sounds.mjs",
     "smoke:football": "node --test tools/test-football.mjs",

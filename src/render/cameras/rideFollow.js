@@ -57,6 +57,8 @@ export function followRide({ V, M, seat, F, orbit, zoom = 1, dt, mem, clear = ()
     const v = M.v || 0, k = min(fits(s), fits(s + v * 0.15), fits(s + v * 0.35));
     mem.k = mem.k == null ? k : mix(mem.k, k, ease(k < mem.k ? K.tuckRate : K.openRate));
     eye = trackEye(V, s, K, phi, orbit.pitch, zoom, mem.k, side);
+    // en el loop la cámara se pone de cabeza con el tren
+    const T = coasterTrack(V), w = T.loopK(s); if (w > 0) { const u = T.at(s).up; up = up.map((x, i) => mix(x, u[i], w)); }
   } else if (K.from === "frame") {
     const c = cos(orbit.yaw), n = sin(orbit.yaw), x = K.atM[0], z = K.atM[2],
       // siempre por el lado de afuera: por el de adentro se le atraviesa quien va en la banca de al lado

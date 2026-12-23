@@ -1,4 +1,5 @@
 // MONTARSE EN CADA JUEGO DE LA FERIA, de principio a fin y sin esperar el reloj: el paso de la simulación se corre a mano.
+// Antes, LA GENTE (`game/feriaLife.js`): que rote — se monte, compre, baile y pasee—, sin brincos y por portones abiertos.
 // Para cada juego con vuelta: se ofrece al llegar, cobra una vez, frena con un asiento libre frente a uno, uno queda
 // EN su asiento (y no a medio camino) toda la vuelta, el juego se mueve de verdad, y al bajar uno está de pie en el
 // tablado, afuera del juego, con el juego otra vez andando solo.
@@ -6,7 +7,8 @@
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
 
-const url = process.argv[2] || "http://localhost:8736/";
+// Un tercer argumento escoge los juegos (`iriria,barco`) y se salta la gente: así se corre por partes a la vez.
+const url = process.argv[2] || "http://localhost:8736/", only = process.argv[3]?.split(",") || null;
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 const errors = [];
@@ -14,41 +16,52 @@ page.on("pageerror", (e) => errors.push(String(e.stack || e)));
 await onboard(page);
 await page.goto(url, { waitUntil: "load" });
 await page.waitForFunction(() => window.Game?.state && window.WORLD2D, null, { timeout: 60000 });
-const rows = await page.evaluate(async () => {
+const rows = await page.evaluate(async (only) => {
   const W = WORLD2D, F = W.FERIA[0], s = Game.state;
   Game.setAttract(false); Game.startExplore({ x: F.entrance.x, y: F.entrance.y - 60 });
-  const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { attractionContact }, G, { gatesOf }, { gateK }, { pedestrians }] = await Promise.all(
-    ["parkWalk", "feriaVisit", "gait", "economy", "feriaRides", "attractionContact", "feriaGuests", "feriaGates", "feriaMotion", "state"].map((m) => import(`/src/game/${m}.js`)));
+  const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { attractionContact }, G, { gatesOf }, { gateK }, { pedestrians }, life] = await Promise.all(
+    ["parkWalk", "feriaVisit", "gait", "economy", "feriaRides", "attractionContact", "feriaGuests", "feriaGates", "feriaMotion", "state", "feriaLife"].map((m) => import(`/src/game/${m}.js`)));
   await W.ready((F.x0 + F.x1) / 2, (F.y0 + F.y1) / 2, 1600, 1200);
   s.paused = true; s.p.x = F.x0 - 400;
   const ppm = W.PX_PER_M, out = [];
   // el reloj del dibujo y el de la gente, a mano: `world(dt)` avanza los juegos y sus filas
   const rides = W.ATTRACTIONS.filter((A) => R.rideAt(A)?.ride), cam = { x: (F.x0 + F.x1) / 2, y: (F.y0 + F.y1) / 2 };
   let clock = 1000;
-  const world = (dt) => { clock += dt; for (const A of rides) R.motionOf(A, R.rideAt(A).V, clock, 0); G.advanceFeriaGuests(dt, feriaFooting, cam); };
+  const world = (dt) => { clock += dt; for (const A of rides) R.motionOf(A, R.rideAt(A).V, clock, 0); life.advanceFeriaLife(dt, feriaFooting, cam); };
   for (const A of rides) R.motionOf(A, R.rideAt(A).V, clock, 0);
   // LA FILA: en unos minutos, en cada juego alguien se baja y alguien se sube, sin brincos y con el portón abierto
-  const fila = {}, was = new Map();
+  const fila = {}, was = new Map(), did = {}, visited = new Map(), plans = new Map(), crowd = { id: "la gente", fila: true, bad: [] }; let thin = 99, food = 0;
   for (const A of rides) fila[A.id] = { kind: A.kind, up: 0, down: 0, bad: [] };
-  for (let i = 0, at = {}; i < 150 * 30; i++) {
+  for (let i = 0, at = {}; i < (only && only[0] !== "gente" ? 0 : 170 * 30); i++) {
     world(1 / 30);
     for (const A of rides) {
-      const f = G.fairOf(A.id), r = fila[A.id], M = R.liveMotion(A); if (!f) { r.bad.push("sin fila"); continue; }
+      const f = G.lineOf(A.id), r = fila[A.id], M = R.liveMotion(A); if (!f) { r.bad.push("sin fila"); continue; }
       r.n = f.marks.length;
       if (at[A.id] !== f.at) { if (f.at === "closeIn") r.up++; if (f.at === "closeOut") r.down++; at[A.id] = f.at; }
-      if ((f.at === "goIn" && gateK(M, "in") < 0.8) || (f.at === "goOut" && gateK(M, "out") < 0.8)) r.bad.push("cruzó el portón cerrado");
-      if (["goIn", "sit", "rise", "goOut"].includes(f.at) && !M.docked) r.bad.push("el juego se movió con alguien en las gradas");
-      for (const pe of f.people) {
+      if ((f.at === "ins" && gateK(M, "in") < 0.8) || (f.at === "outs" && gateK(M, "out") < 0.8)) r.bad.push("cruzó el portón cerrado");
+      if (["ins", "outs"].includes(f.at) && !M.docked) r.bad.push("el juego se movió con alguien en las gradas");
+      if (f.queue.length + f.coming > f.marks.length) r.bad.push("la fila se rebalsó");
+    }
+    {
+      const Lf = life.feriaLife(), r = crowd; if (!Lf) { r.bad.push("no hay gente"); break; }
+      for (const g of Lf.groups) if (g.plan && plans.get(g) !== g.plan) { plans.set(g, g.plan); did[g.does] = (did[g.does] || 0) + 1; for (const pe of g.people) visited.set(pe, (visited.get(pe) || new Set()).add(g.plan.id || g.does)); }
+      thin = Math.min(thin, Lf.spots.filter((q) => q.pe?.rave).length); food = Math.max(food, Lf.people.filter((pe) => pe.food).length);
+      for (const pe of Lf.people) {
         if (pe.hidden) { was.delete(pe); continue; }
         const p = [pe.x / ppm, pe.y / ppm, W.groundZAt(pe.x, pe.y) + pe.foot], q = was.get(pe); was.set(pe, p);
         if (!p.every(Number.isFinite)) r.bad.push("NaN");
-        if (q && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.3) r.bad.push(`brincó en ${f.at} (${Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]).toFixed(1)} m)`);
+        if (q && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.3) r.bad.push(`brincó en ${pe.group.at}/${pe.group.does} (${Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]).toFixed(1)} m)`);
       }
     }
   }
-  for (const r of Object.values(fila)) { r.bad = [...new Set(r.bad)]; if (!r.up || !r.down) r.bad.push("nadie subió o nadie bajó"); if (r.n < 2) r.bad.push("la fila no cabe"); out.push({ ...r, fila: true }); }
+  if (!only || only[0] === "gente") { for (const does of ["ride", "eat", "dance", "play", "watch", "chat", "stroll"]) if (!did[does]) crowd.bad.push(`nadie: ${does}`);
+  const rotan = [...visited.values()].filter((v) => v.size > 1).length;
+  if (rotan < visited.size * 0.5) crowd.bad.push(`sólo ${rotan} de ${visited.size} cambiaron de lugar`);
+  if (thin < 4) crowd.bad.push(`la pista del DJ quedó con ${thin}`); if (food < 2) crowd.bad.push("nadie anda comiendo");
+  crowd.bad = [...new Set(crowd.bad)]; out.push({ ...crowd, did, rotan, thin, food });
+  for (const r of Object.values(fila)) { r.bad = [...new Set(r.bad)]; if (!r.up || !r.down) r.bad.push("nadie subió o nadie bajó"); if (r.n < 2) r.bad.push("la fila no cabe"); out.push({ ...r, fila: true }); } }
   for (const A of W.ATTRACTIONS) {
-    if (!R.rideAt(A)?.ride) continue;
+    if (!R.rideAt(A)?.ride || only && !only.includes(A.kind)) continue;
     for (let q = 0; q < 4; q++) {
       const row = { id: A.id, kind: A.kind, from: q, bad: [] };
       let at = null;
@@ -66,7 +79,7 @@ const rows = await page.evaluate(async () => {
       if (!ok) { row.bad.push("no se montó"); out.push(row); s.parkWalk = null; s.paused = true; continue; }
       row.paid = coins - economy.coins; row.seat = trip.seat;
       let last = null, travel = 0, top = 0, flip = 1, feet = null;
-      for (let i = 0; i < 4500 && walk.visit; i++) {
+      for (let i = 0; i < 7500 && walk.visit; i++) {
         world(dt); updateParkWalk(dt);
         // de la puerta al asiento y de vuelta, sin brincos: cada cuadro, un paso
         { const n = [walk.actor.x / ppm, walk.actor.y / ppm, W.groundZAt(walk.actor.x, walk.actor.y) + walk.footHeightM]; if (feet && ["enter", "board", "leave", "away"].includes(trip.stage) && Math.hypot(n[0] - feet[0], n[1] - feet[1], n[2] - feet[2]) > 0.4) row.bad.push(`brincó en ${trip.stage}`); feet = n; }
@@ -101,7 +114,7 @@ const rows = await page.evaluate(async () => {
     }
   }
   return out;
-});
+}, only);
 await browser.close();
 const kinds = new Set(rows.map((r) => r.kind)), tried = new Set(rows.filter((r) => !r.skip).map((r) => r.kind));
 let failed = errors.length > 0;
@@ -109,9 +122,9 @@ for (const r of rows.filter((r) => r.fila)) { console.log(r.bad.length ? "✗ fi
 rows.splice(0, rows.length, ...rows.filter((r) => !r.fila));
 for (const r of rows) { if (!r.skip) console.log(r.bad.length ? "✗" : "✓", r.kind, JSON.stringify({ ...r, id: undefined, kind: undefined })); failed ||= r.bad.length > 0; }
 for (const k of kinds) if (!tried.has(k)) { console.log(`✗ ${k}: no se ofrece desde ningún lado`); failed = true; }
-if (kinds.size < 9) { console.log(`✗ sólo ${kinds.size} juegos con vuelta`); failed = true; }
+if (!only && kinds.size < 9) { console.log(`✗ sólo ${kinds.size} juegos con vuelta`); failed = true; }
 // el martillo de verdad da la vuelta entera
-if (!rows.some((r) => r.kind === "martillo" && r.flip < -0.9)) { console.log("✗ el martillo no se volteó"); failed = true; }
+if (!only && !rows.some((r) => r.kind === "martillo" && r.flip < -0.9)) { console.log("✗ el martillo no se volteó"); failed = true; }
 for (const e of errors) console.log("ERROR", e);
 console.log(failed ? "✗ MONTARSE EN LA FERIA" : "✓ MONTARSE EN LA FERIA");
 process.exit(failed ? 1 : 0);

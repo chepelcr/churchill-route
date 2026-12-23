@@ -14,12 +14,13 @@ import { WORLD2D as W } from "../world2d/index.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import { activeNativity, seasonSolids } from "../content/seasons.js";
 import { nativityBlocked, nativityHeight } from "../domain/nativity.js";
+import { cellAt, centre, makeGrid, route as findRoute } from "./walkGrid.js";
 // un número de 0 a 1 por semilla: el mismo paseo cada vez, nunca `Math.random`
 const hash01 = (n) => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
 
 const S = SIM.strollers;
 const ppm = () => W.PX_PER_M;
-const grids = new Map(); // id del lugar → { x0, y0, cols, rows, cell, ok (Uint8Array), clear (Uint8Array) }
+const grids = new Map(); // id del lugar → { x0, y0, cols, rows, cell, clear (Uint8Array) }
 
 function inPoly(x, y, pts) {
   let c = false;
@@ -62,106 +63,29 @@ function gridOf(place) {
   if (G) return G;
   const cell = ppm(), x0 = place.x0, y0 = place.y0;
   const cols = Math.ceil((place.x1 - x0) / cell), rows = Math.ceil((place.y1 - y0) / cell);
-  const ok = new Uint8Array(cols * rows);
   const blocks = (place.structures || []).flatMap((s) => (s.tiers || []).filter((t) => t.pts && !t.facet).map((t) => t.pts));
   const scene = activeNativity();
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const x = x0 + (c + 0.5) * cell, y = y0 + (r + 0.5) * cell;
-    if (!inPoly(x, y, place.own)) continue;
-    const paved = onPromenade(place, x, y);
-    if (!paved || blocks.some((pts) => inPoly(x, y, pts)) || seasonSolids(x, y, cell).length) continue;
+  // la distancia al borde de lo caminable sale de `walkGrid.js`: para ir por el medio del sendero
+  const grid = makeGrid({ x0, y0, cols, rows, cell }, (x, y) => {
+    if (!inPoly(x, y, place.own) || !onPromenade(place, x, y)) return false;
+    if (blocks.some((pts) => inPoly(x, y, pts)) || seasonSolids(x, y, cell).length) return false;
     // Medio metro para el cuerpo más la semidiagonal de la celda. Un
     // atajo entre centros tampoco puede cortar un pilar de la torre.
-    if (place.id === "mora" && parkObstacle(place,x,y,cell*1.29)) continue;
+    if (place.id === "mora" && parkObstacle(place, x, y, cell * 1.29)) return false;
     if (scene && Math.hypot(x - scene.x, y - scene.y) < cell * 20) {
       const dx = (x - scene.x) / cell, dy = (y - scene.y) / cell, cs = Math.cos(scene.angle), sn = Math.sin(scene.angle);
       const u = dx * cs + dy * sn, v = dy * cs - dx * sn;
-      if (nativityHeight(u, v, 0) !== null || nativityBlocked(u, v, 0.6)) continue; // alrededor del pesebre, no encima
+      if (nativityHeight(u, v, 0) !== null || nativityBlocked(u, v, 0.6)) return false; // alrededor del pesebre, no encima
     }
-    ok[r * cols + c] = 1;
-  }
-  // la distancia al borde de lo caminable, en celdas (hasta 6): para ir por el medio del sendero
-  const clear = new Uint8Array(cols * rows);
-  for (let i = 0; i < ok.length; i++) clear[i] = ok[i] ? 6 : 0;
-  for (let pass = 0; pass < 2; pass++) {
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const i = r * cols + c;
-      if (!clear[i]) continue;
-      const n = (rr, cc) => (rr < 0 || cc < 0 || rr >= rows || cc >= cols ? 0 : clear[rr * cols + cc]);
-      clear[i] = Math.min(clear[i], n(r - 1, c) + 1, n(r, c - 1) + 1, n(r + 1, c) + 1, n(r, c + 1) + 1);
-    }
-    for (let r = rows - 1; r >= 0; r--) for (let c = cols - 1; c >= 0; c--) {
-      const i = r * cols + c;
-      if (!clear[i]) continue;
-      const n = (rr, cc) => (rr < 0 || cc < 0 || rr >= rows || cc >= cols ? 0 : clear[rr * cols + cc]);
-      clear[i] = Math.min(clear[i], n(r - 1, c) + 1, n(r, c - 1) + 1, n(r + 1, c) + 1, n(r, c + 1) + 1);
-    }
-  }
-  G = { x0, y0, cols, rows, cell, ok, clear, open: [], sig: seasonSig(place) };
-  for (let i = 0; i < clear.length; i++) if (clear[i] >= S.clearCells) G.open.push(i);
+    return true;
+  });
+  G = { ...grid, open: [], sig: seasonSig(place) };
+  for (let i = 0; i < G.clear.length; i++) if (G.clear[i] >= S.clearCells) G.open.push(i);
   grids.set(place.id, G);
   return G;
 }
 
-const centre = (G, i) => [G.x0 + ((i % G.cols) + 0.5) * G.cell, G.y0 + (Math.floor(i / G.cols) + 0.5) * G.cell];
-const cellAt = (G, x, y) => {
-  const c = Math.floor((x - G.x0) / G.cell), r = Math.floor((y - G.y0) / G.cell);
-  return c < 0 || r < 0 || c >= G.cols || r >= G.rows ? -1 : r * G.cols + c;
-};
-
-/** A* sobre la retícula, de celda a celda, prefiriendo el medio de los senderos. */
-function route(G, from, to) {
-  const n = G.cols * G.rows, g = new Float32Array(n).fill(Infinity), came = new Int32Array(n).fill(-1);
-  const open = [from], tx = to % G.cols, ty = Math.floor(to / G.cols);
-  const h = (i) => Math.hypot((i % G.cols) - tx, Math.floor(i / G.cols) - ty);
-  const f = new Float32Array(n).fill(Infinity);
-  g[from] = 0; f[from] = h(from);
-  let guard = 0;
-  while (open.length && guard++ < 40000) {
-    let bi = 0;
-    for (let k = 1; k < open.length; k++) if (f[open[k]] < f[open[bi]]) bi = k;
-    const cur = open[bi];
-    open[bi] = open[open.length - 1]; open.pop();
-    if (cur === to) break;
-    const cx = cur % G.cols, cy = Math.floor(cur / G.cols);
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if (!dx && !dy) continue;
-      const nx = cx + dx, ny = cy + dy;
-      if (nx < 0 || ny < 0 || nx >= G.cols || ny >= G.rows) continue;
-      const ni = ny * G.cols + nx;
-      if (!G.clear[ni]) continue;
-      if (dx && dy && (!G.clear[cy * G.cols + nx] || !G.clear[ny * G.cols + cx])) continue; // sin cortar esquinas
-      // por el medio: cerca del borde cuesta más
-      const step = (dx && dy ? 1.414 : 1) * (1 + S.edgeCost / G.clear[ni]);
-      if (g[cur] + step < g[ni]) {
-        if (g[ni] === Infinity) open.push(ni);
-        g[ni] = g[cur] + step; f[ni] = g[ni] + h(ni); came[ni] = cur;
-      }
-    }
-  }
-  if (came[to] < 0 && to !== from) return null;
-  const cells = [];
-  for (let i = to; i >= 0; i = came[i]) { cells.push(i); if (i === from) break; }
-  cells.reverse();
-  // se poda: de cada punto, al más lejano que se ve en línea recta sin salir del sendero
-  const pts = [centre(G, cells[0])];
-  let a = 0;
-  while (a < cells.length - 1) {
-    let b = cells.length - 1;
-    while (b > a + 1 && !sees(G, cells[a], cells[b])) b--;
-    pts.push(centre(G, cells[b]));
-    a = b;
-  }
-  return pts;
-}
-function sees(G, i, j) {
-  const [ax, ay] = centre(G, i), [bx, by] = centre(G, j), n = Math.ceil(Math.hypot(bx - ax, by - ay) / (G.cell * 0.5));
-  for (let k = 1; k < n; k++) {
-    const c = cellAt(G, ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n);
-    if (c < 0 || G.clear[c] < S.clearCells) return false;
-  }
-  return true;
-}
+const route = (G, from, to) => findRoute(G, from, to, S);
 
 function pick(G, seed, from = null) {
   for (let k = 0; k < 12; k++) {

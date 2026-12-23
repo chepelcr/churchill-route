@@ -132,15 +132,18 @@ function lookOf(id) {
 // pintores habían quedado sin nadie que los llamara
 const BY_ART = { playero: (pe) => drawPlayero(pe), jugador: (pe) => drawJugador(pe), passenger: (pe) => drawPassenger(pe),
   muellero: (pe) => drawMuellero(pe), swimmer: (pe) => drawSwimmer(pe), fisher: (pe) => drawFisher(pe) };
+const PHOTO = { phone: true };
 // …y la gente también (`claimed3d("people")`): su persona de Tsuru en 3D, su toalla en el piso de la escena
 function drawPed(pe) { claimed3d("people", () => drawPedNow(pe)); }
 function drawPedNow(pe) {
   if (pe.editorNpc) { drawEditorNpc(pe); return; }
-  // la fila de un juego de la feria (`game/feriaGuests.js`): quien ya va sentado lo pinta su juego
+  // la gente de la feria (`game/feriaLife.js`): quien ya va sentado lo pinta su juego
   if (pe.feriaGuest) {
     if (pe.hidden) return;
-    if (!sink3d()?.avatar?.(pe, pe._avatar, { x: pe.x, y: pe.y, facing: pe.ang, baseM: pe.foot, rider: pe.rider, basis: pe.basis, reach: pe.reach, ph: pe.ph }))
-      paintPerson3d(pe, { ...lookOf("walker"), baseM: pe.foot, avatar: pe._avatar });
+    const P = pe.pose, chair = pe._avatar.wheelchair?.enabled ? pe._avatar.wheelchair : null;
+    if (!sink3d()?.avatar?.(pe, pe._avatar, { x: pe.x, y: pe.y, facing: pe.ang, baseM: pe.foot, rider: pe.rider, basis: pe.basis, reach: pe.reach || P?.reach, ph: pe.ph,
+      arms: pe.dance || P?.arms, jump: P?.jump, chair, seated: !!chair, held: pe.food ? (pe.food.held ??= { food: { ...pe.food } }) : P?.photo ? PHOTO : null, bite: pe.bite }))
+      paintPerson3d(pe, { ...lookOf("walker"), baseM: pe.foot, avatar: pe._avatar, dance: pe.dance, raised: P?.arms === "raised", wave: P?.arms === "wave", phone: P?.arms === "phone", jump: P?.jump || 0 });
     return;
   }
   if (pe.villaGuest) {

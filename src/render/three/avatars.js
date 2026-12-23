@@ -331,9 +331,11 @@ export function createAvatarLayer(parent, applyLamps = m => m) {
       if (o.chair) seatInChair(carved, o.chair, pose, travel, !o.arms);
       if (o.dress) reachArms(pose, shape.joints, costumeReach(carved, o.dress.look));
       else if (o.reach) reachArms(pose, shape.joints, { R: toCells(o.reach.R), L: toCells(o.reach.L) });
-      else if (o.held) reachArms(pose, shape.joints, heldReach(carved, o.held));
+      else if (o.held) reachArms(pose, shape.joints, heldReach(carved, o.held, o.bite));
       dressOf(p, o.dress, carved);
       heldOf(p, o.held, carved);
+      // la comida va con la mano que se la lleva a la boca
+      if (o.held?.food) { const h = heldReach(carved, o.held, o.bite); for (const m of p.held) m.position.set(...h.R.map((v, i) => v - h.from[i])); }
       const S = pose.scale;
       for (let i = 0; i < BONES.length; i++) {
         p.bones[i].rotation.set(pose.rot[i * 3], pose.rot[i * 3 + 1], pose.rot[i * 3 + 2]);

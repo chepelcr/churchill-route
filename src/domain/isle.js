@@ -19,6 +19,13 @@ function away(u, v, pts) {
   return best;
 }
 
+const pondWet = ({ at, rM }, u, v) => (hypot((u - at[0]) / rM[0], (v - at[1]) / rM[1]) - 1) * rM[1];   // metros fuera del agua
+/** LA POCITA DE ARRIBA, de donde sale la cascada: el cerro se aplana a su alrededor y le abre un canal hasta el borde. */
+function springAt(P, K, u, v, h) {
+  if (v < K.v) return h;
+  const d = min(pondWet(P, u, v), v < P.at[1] ? Math.abs(u - P.at[0]) - P.mouthM / 2 : 99), brim = P.zM + P.brimM;
+  return d < 0 ? P.zM - 0.8 : min(max(h, brim - max(0, d - P.rimM) * 2.2), brim + d * 1.2);
+}
 /** { raw, height, near, caves }: el terreno sin la vía, con ella, los tramos de vía cerca de un punto y las cuevas. */
 export function isleOf(V) {
   if (cache.has(V)) return cache.get(V);
@@ -31,29 +38,38 @@ export function isleOf(V) {
     }
     return out;
   };
-  const shore = (u, v) => 1 - hypot((u - I.shore.at[0]) / I.shore.rM[0], (v - I.shore.at[1]) / I.shore.rM[1]);   // 1 al centro, 0 en la orilla
+  const shore = (u, v) => { const n = I.shore.square; return 1 - (Math.abs((u - I.shore.at[0]) / I.shore.rM[0]) ** n + Math.abs((v - I.shore.at[1]) / I.shore.rM[1]) ** n) ** (1 / n); };   // 1 al centro, 0 en la orilla
   const raw = (u, v) => {
     let h = I.seaM + (I.landM - I.seaM) * ease(shore(u, v) / I.shore.beachK);
     if (h > I.landM - 0.4) for (const L of I.hills) { const k = 1 - hypot((u - L.at[0]) / L.rM[0], (v - L.at[1]) / L.rM[1]); if (k > 0) h = max(h, I.landM + L.hM * ease(min(1, k * L.steep))); }
     // el acantilado de la cascada: hacia el norte de su línea el cerro se corta a pico
-    const K = I.cliff; if (v < K.v && u > K.u[0] && u < K.u[1]) h = min(h, I.landM + max(0, K.sideM - min(u - K.u[0], K.u[1] - u)) * K.sideK);
+    const K = I.cliff, P = I.spring; h = springAt(P, K, u, v, h); if (v < K.v && u > K.u[0] && u < K.u[1]) h = min(h, I.landM + max(0, K.sideM - min(u - K.u[0], K.u[1] - u)) * K.sideK);
     // el agua: la laguna y el río hunden el suelo
-    const wet = min(...[I.pool, I.river.end].map(({ at, rM }) => hypot((u - at[0]) / rM[0], (v - at[1]) / rM[1]) * rM[1] - rM[1]), away(u, v, I.river.points) - I.river.wM / 2);
-    if (wet < 6 && v < K.v + 1) h = min(h, I.waterM - 0.8 + max(0, wet + 0.6) * 1.1); else if (wet < 6) h = min(h, max(I.waterM - 0.8 + max(0, wet + 0.6) * 1.1, u > K.u[0] && u < K.u[1] ? h : -9));
+    if (v < K.v || u < K.u[0] || u > K.u[1]) for (const [wet, level] of [[pondWet(I.pool, u, v), I.waterM], [away(u, v, I.river.points) - I.river.wM / 2, I.waterM], [pondWet(I.river.end, u, v), I.river.end.waterM]]) if (wet < 6) h = min(h, level - 0.8 + max(0, wet + 0.6) * 1.1);
     return h;
   };
   const bump = (u, v) => (hash01(round(u * 7) * 12.9898 + round(v * 7) * 78.233) - 0.5) * I.roughM;
   // UNA CUEVA es donde el cerro queda más de `roofM` por encima del riel; los tramos muy cortos no cuentan
   const inside = T.rows.map((r) => raw(r.p[0], r.p[1]) > r.p[2] + C.roofM), caves = [];
   for (let i = 0; i < T.N; i++) if (inside[i] && !inside[(i - 1 + T.N) % T.N]) { let n = 1; while (inside[(i + n) % T.N]) n++; if (n * T.L / T.N > C.minCaveM) caves.push([i, i + n - 1]); else for (let k = 0; k < n; k++) inside[(i + k) % T.N] = false; }
-  const height = (u, v) => {
+  const smooth = (u, v) => {
     let h = raw(u, v) + bump(u, v);
     const N = near(u, v, C.reachM); let cave = 1e9;
     for (const q of N) if (inside[q.i]) cave = min(cave, q.d);
     for (const q of N) if (!inside[q.i] && !(cave < q.d && h > q.z + 1)) h = min(h, q.z - C.underM + max(0, q.d - C.halfM) * C.bankK);
     return h;
   };
-  const out = { T, raw, height, near, caves, inside, shore };
+  // EL TERRENO ES DE BLOQUES: cada cuadro de `blockM` queda a un solo alto, por gradas de `stepM`. Al lado de la vía se toma
+  // lo más bajo del cuadro, para que ninguna esquina le estorbe al tren
+  const blocks = new Map(), B = I.blockM, [bu, bv] = [I.cliff.u[0], I.cliff.v];
+  const block = (i, j, n = 1) => {
+    const key = (i + 500) * 4000 + (j + 500) * 4 + (n > 1 ? 1 : 0); if (blocks.has(key)) return blocks.get(key);
+    const w = B * n, u = bu + (i + 0.5) * w, v = bv + (j + 0.5) * w, rail = near(u, v, C.halfM + w).some((q) => !inside[q.i]);
+    let h = smooth(u, v); if (rail) for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) h = min(h, smooth(u + a * w, v + b * w));
+    h = I.landM + (rail ? floor : round)((h - I.landM) / I.stepM) * I.stepM; blocks.set(key, h); return h;
+  };
+  const height = (u, v) => block(floor((u - bu) / B), floor((v - bv) / B));
+  const out = { T, raw, block, height, near, caves, inside, shore };
   cache.set(V, out);
   return out;
 }
@@ -74,7 +90,7 @@ export function forest(V) {
     const S = I.trees[kind], h = mix(...S.hM, k), r = mix(...S.rM, k), z = G.height(u, v), K = I.cliff;
     if (z < I.landM - 0.5 || !free(u, v, z, h, r)) return false;
     if (max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => Math.abs(G.height(u + a, v + b) - z))) > F.slopeM) return false;
-    if (hypot(u - I.house.at[0], v - I.house.at[1]) < I.house.rM + F.houseM + r || u > K.u[0] - 1 && u < K.u[1] + 1 && v < K.v && v > I.pool.at[1] - I.pool.rM[1] - 7 && h > 3) return false;
+    if (hypot(u - I.house.at[0], v - I.house.at[1]) < I.house.rM + F.houseM + r || F.glades.some(([a, b, m]) => hypot(u - a, v - b) < m + r * 0.6) || u > K.u[0] - 1 && u < K.u[1] + 1 && v < K.v && v > I.pool.at[1] - I.pool.rM[1] - 7 && h > 3) return false;
     out.push({ kind, o: [u, v, z - 0.15], h, r, a: rnd(u, v, 9) * TAU });
     return true;
   };

@@ -307,11 +307,26 @@ export async function villaEntrance() {
   return null;
 }
 
-export function startVillaWalk({ intro = false } = {}) {
+/** La entrada de la feria: unos pasos adentro de la rampa, mirando a la tarima del DJ. */
+export async function feriaEntrance() {
+  if (!feria) return null;
+  const g = feria.entrance, dj = (W.ATTRACTIONS || []).find((A) => A.kind === "dj");
+  await W.ready(g.x, g.y, 1600, 1400);
+  state.parkPlace = FERIA_DESTINATION;   // `crowded` y el pie preguntan por este lugar
+  for (const v of [12, 9, 16, 20]) for (const u of [0, -2, 2, -4, 4]) {
+    const x = g.x + u * ppm, y = g.y + v * ppm;
+    if (feriaFooting(x, y) && !crowded(x, y)) return { x, y, angle: dj ? Math.atan2(dj.y - y, dj.x - x) : Math.PI / 2 };
+  }
+  return null;
+}
+
+/** Entrar directo a pie, sin vehículo: a la villa o a la feria (`place`). */
+export function startDirectWalk({ place = PARK_DESTINATION, intro = false } = {}) {
   const { x, y, a } = state.p;
   state.storyTip = null;
+  state.parkPlace = place;
   state.parkWalk = {
-    place: PARK_DESTINATION, direct: true, phase: "walking", progress: 1, actor: { x, y, ang: a, ph: 0 },
+    place, direct: true, phase: "walking", progress: 1, actor: { x, y, ang: a, ph: 0 },
     footHeightM: parkWalkFloor(x,y) - groundAt(x,y), stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(),
     cameraFacing: a, cameraPitch: 0.16, lookYaw: a, lookPitch: 0.16,
     ...(intro ? { intro: { elapsed: 0, duration: 2.4 } } : {}),

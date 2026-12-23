@@ -3,7 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { djBeams, ledCells } from "../src/render/djShow.js";
+import { djBeams, hitDj, floorTiles, ledCells } from "../src/render/djShow.js";
+import { paintLogo } from "../src/render/c2d/logo.js";
+import { performerLook } from "../src/avatar/performers.js";
+import { composeAvatar } from "../src/avatar/tsuru/compose.js";
 import { attractionContact } from "../src/game/attractionContact.js";
 import { arrowCells } from "../src/game/pullArrowCells.js";
 
@@ -13,7 +16,7 @@ const feria = json("src/render/c2d/feriaAssets.json"), V = feria.dj.view3d, foot
 test("cada haz del DJ sale del puente, y las cabezas móviles caen en el público", () => {
   for (const t of [0, 3.7, 21, 60]) {
     const beams = djBeams(V, 20.8, t);
-    assert.equal(beams.length, V.show.lasers.count + V.show.wash.count);
+    assert.equal(beams.length, V.show.lasers.count + V.show.wash.count + 1);
     for (const b of beams) {
       assert.ok(b.o[2] > V.deckM + 4 && b.o[2] <= V.trussM + 0.5, `sale a ${b.o[2]} m`);
       assert.ok([...b.o, ...b.end].every(Number.isFinite));
@@ -69,4 +72,53 @@ test("la baranda se para en el tablado y el rótulo lleva su nombre bien arriba"
   assert.ok(D.rail3d.insetM > 0, "adentro del canto");
   assert.ok(D.riseM > 1 && D.sign.postHeightM - D.sign.boardM > 7, "por debajo pasa la gente y el carro");
   assert.ok(D.sign.capM > 0 && D.sign.clearM > 0);
+});
+
+test("el foco del DJ cuelga del frente, le pega en el pecho y tira hacia atrás", () => {
+  const k = djBeams(V, 20.8, 1).find((b) => b.kind === "key"), back = V.booth.atM[1] - V.djBackM;
+  assert.ok(k.o[1] > back + 3 && k.end[1] < back, "sale de adelante y cae detrás de él");
+  const q = (back - k.o[1]) / k.d[1], h = k.o[2] + k.d[2] * q - V.deckM;
+  assert.ok(Math.abs(k.o[0] + k.d[0] * q) < 0.2 && h > 0.6 && h < 3.2 + V.djRiser.sizeM[2], "pasa por su cuerpo");
+});
+
+test("el logo del DJ cabe en su caja en los dos acomodos, y el piso de LED en la tarima", () => {
+  for (const layout of ["stack", "wide"]) {
+    let m = [1, 0, 0]; const stack = [], pts = [];
+    const add = (x, y) => pts.push([m[0] * x + m[1], m[0] * y + m[2]]);
+    const g = { save: () => stack.push(m), restore: () => { m = stack.pop(); }, translate: (x, y) => { m = [m[0], m[1] + m[0] * x, m[2] + m[0] * y]; }, scale: (k) => { m = [m[0] * k, m[1], m[2]]; },
+      beginPath() {}, closePath() {}, fill() {}, stroke() {}, moveTo: add, lineTo: add, arcTo: add };
+    paintLogo(g, V.logo, layout, 400, 100, "#fff");
+    assert.ok(pts.length > 40);
+    for (const [x, y] of pts) assert.ok(Math.abs(x) <= 200.5 && Math.abs(y) <= 50.5, `${layout}: ${x}, ${y}`);
+  }
+  const F = V.floor;
+  for (const [a, b, c, d] of floorTiles(F, 3, V.pump.speed)) assert.ok(Math.abs(a) <= F.sizeM[0] / 2 && Math.abs(c) <= F.sizeM[0] / 2 && Math.min(Math.abs(a), Math.abs(c)) > F.logoM / 2 && b >= F.atM[1] - F.sizeM[1] / 2 && d <= F.atM[1] + F.sizeM[1] / 2);
+});
+
+test("DJ Urtech es él: audífonos en las cuatro vistas, brazos al aire y su cadena", () => {
+  const p = performerLook(V.person.performer);
+  assert.ok(p && p === performerLook("urtech") && !performerLook("nadie"));
+  for (const direction of ["front", "right", "back", "left"]) {
+    const s = composeAvatar(p, { pose: "stand", motion: "idle", frame: 0, direction, parts: true, outline: false });
+    assert.ok(s.parts.tags.flat().filter((t) => t === "acc.headphones").length > 12, direction);
+    assert.ok(s.cells.flat().includes(p.skin));
+  }
+});
+
+test("un láser que le pega al DJ se detiene en él, y ninguno lo atraviesa", () => {
+  const back = V.booth.atM[1] - V.djBackM, base = V.deckM + V.djRiser.sizeM[2];
+  let hits = 0;
+  for (const djM of [2, 3.2]) {
+    const [r, , top] = V.show.solid.partsK[1];
+    for (let t = 0; t < 400; t += 0.25) for (const b of djBeams(V, 20.8, t, djM)) {
+      if (b.kind !== "laser") continue;
+      if (b.hit) { hits++; assert.ok(b.lands && Math.hypot(b.end[0], b.end[1] - back) <= r * djM + 0.01); }
+      for (let q = 0; q < 1; q += 0.004) {
+        const p = b.o.map((v, k) => v + (b.end[k] - v) * q), h = (p[2] - base) / djM;
+        if (h > 0.56 && h < top - 0.01) assert.ok(Math.hypot(p[0], p[1] - back) > r * djM - 0.02, "ningún punto del haz queda adentro de su cabeza");
+      }
+    }
+  }
+  assert.ok(hits > 0, "alguno le pega");
+  assert.equal(hitDj(V, 2, [0, back - 5, base + 1.5], [0, -1, 0]), Infinity);
 });

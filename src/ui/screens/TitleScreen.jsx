@@ -8,6 +8,8 @@ import { useT } from "../../i18n/index.js";
 import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
+import MenuGrid from "../MenuGrid.jsx";
+import { menuRows } from "../menuRows.js";
 import BrandTitle from "../BrandTitle.jsx";
 import { AvatarHead } from "../avatar/PixelAvatar.jsx";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
@@ -39,7 +41,7 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
   const pick = (id) => { sfx.play("menu_select"); if(id === "pacific-railway")onRailway();else onPickMode(id); };
   const [idx, setIdx] = useMenuNav({
     count: MODE_IDS.length,
-    cols: 2,
+    rows: menuRows(MODE_IDS.length),
     onSelect: (i) => pick(MODE_IDS[i].id),
   });
 
@@ -86,16 +88,14 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
       </div>
     ),
     modes: () => (
-      <div className="modes" style={{ gridTemplateColumns: "repeat(2, 1fr)", maxWidth: 760, margin: "16px auto" }}>
-        {MODE_IDS.map((m, i) => (
-          <button key={m.id}
-            className={"mode" + (idx === i ? " focused" : "")}
-            onMouseEnter={() => setIdx(i)} onClick={() => pick(m.id)}>
-            <div className="mt"><span className="sw" style={{ background: m.swatch }}></span>{t(`mode.${m.id}`)}</div>
-            <div className="ms">{t(`mode.${m.id}.tag`)}</div>
-          </button>
-        ))}
-      </div>
+      <MenuGrid items={MODE_IDS} render={(m, i, style) => (
+        <button key={m.id} style={style}
+          className={"mode" + (idx === i ? " focused" : "")}
+          onMouseEnter={() => setIdx(i)} onClick={() => pick(m.id)}>
+          <div className="mt"><span className="sw" style={{ background: m.swatch }}></span>{t(`mode.${m.id}`)}</div>
+          <div className="ms">{t(`mode.${m.id}.tag`)}</div>
+        </button>
+      )} />
     ),
     apk: () => (
       <a className="apk-btn" href="/churchill.apk" download>

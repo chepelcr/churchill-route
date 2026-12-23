@@ -110,7 +110,7 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
     }
     rot[5] = -0.19 * swing - 0.05 * k;
   }
-  if (DANCES[opts.arms]) DANCES[opts.arms](rig, out, a, b, opts.ph || 0);
+  if (DANCES[opts.arms]) DANCES[opts.arms](rig, out, a, b, opts.ph || 0, !!opts.reach && !opts.reach.R);
   else armsPose(rot, opts.arms, st.t, opts.ph);
   return out;
 }
@@ -149,6 +149,15 @@ const DANCES = {
     stand(rig, out, a, b, 0.7 * Math.sin(ph), 0.8 + 1.8 * down);
     rot[5] = -0.08 - 0.34 * down; rot[8] = -0.12 * down; rot[11] = 0.12 - 0.5 * down;
     arm(rot, 4, 2.4, 0.3 + 0.5 * down, 0.1 + 0.8 * down); arm(rot, 7, 0.5, 0.5, 1.5);
+  },
+  // mezclando (el DJ): inclinado sobre la mesa, la cabeza abajo asintiendo al golpe y los brazos al frente. En 3D las manos
+  // van a la controladora (`djStage.js → djReach`), y cuando suelta una, esta pose la tiene en alto
+  mix(rig, out, a, b, ph, free) {
+    const hit = 0.5 + 0.5 * Math.cos(2 * ph), w = Math.sin(ph), rot = out.rot;
+    stand(rig, out, a, b, 0.9 * w, 0.4 + 1.1 * hit);
+    rot[3] = -0.05 * w; rot[4] = 0.08 * w; rot[5] = -0.16 - 0.05 * hit; rot[11] = -0.12 - 0.2 * hit; rot[10] = 0.16 * Math.sin(ph * 0.5);
+    if (free) arm(rot, 4, 2.5 + 0.12 * hit, 0.3 + 0.25 * hit, 0.15 + 0.5 * hit); else arm(rot, 4, 0.1, 0.75, 0.75 + 0.1 * w);
+    arm(rot, 7, 0.1, 0.75, 0.75 - 0.1 * w);
   },
   // las palmas al frente, abriendo bien los brazos
   clap(rig, out, a, b, ph) {

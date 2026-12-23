@@ -408,15 +408,11 @@ export default function App() {
               stage is sailed and so is Recorrer del Estero, so the picker must
               offer boats and only boats; everything else is driven. */}
           {screen === UI_SCREEN.VEHPICK && <VehiclePicker onGo={beginFromPicker} selected={selected} onSelect={setSelected} medium={runMedium} onShop={(ctx) => { setSelected(ctx.veh); setShopCtx(ctx); shopFrom.current = UI_SCREEN.VEHPICK; setScreen(UI_SCREEN.SHOP); }} onBack={() => setScreen(pendingMode === GAME_MODE.STORY ? UI_SCREEN.STAGEPICK : pendingMode === GAME_MODE.EXPLORE ? UI_SCREEN.REALMPICK : UI_SCREEN.TITLE)} />}
-          {screen === UI_SCREEN.REALMPICK && <RealmPick onPenalties={async () => {
+          {screen === UI_SCREEN.REALMPICK && <RealmPick onDirect={async (id) => {
             enterImmersive();
-            const ready = await Game.enterPenalties(() => screenRef.current === UI_SCREEN.REALMPICK);
-            if (ready) setScreen(UI_SCREEN.PENALTIES);
-            return ready;
-          }} onVilla={async () => {
-            enterImmersive();
-            const ready = await Game.enterVilla(() => screenRef.current === UI_SCREEN.REALMPICK);
-            if (ready) setScreen(UI_SCREEN.PLAYING);
+            const enter = { penalties: Game.enterPenalties, villa: Game.enterVilla, feria: Game.enterFeria }[id];
+            const ready = await enter(() => screenRef.current === UI_SCREEN.REALMPICK);
+            if (ready) setScreen(id === "penalties" ? UI_SCREEN.PENALTIES : UI_SCREEN.PLAYING);
             return ready;
           }} onPick={pickRealm} onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.STAGEPICK && <StageSelect onStart={pickStage} onBack={() => setScreen(UI_SCREEN.TITLE)} />}

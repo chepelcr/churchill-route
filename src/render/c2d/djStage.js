@@ -6,7 +6,8 @@
 // `part`: la vista 3D pide lo quieto (`"still"`, que se guarda armado) aparte de lo que se mueve (`"live"`: los conos, los
 // platos, las cabezas, la pantalla); el lienzo pide las dos juntas. Lo de menos de un píxel desde arriba sólo se arma en 3D.
 import { mixColor } from "./gfx.js";
-import { deckOf, djBeams, ledCells } from "../djShow.js";
+import { deckOf, djBeams, floorTiles, ledCells, logoScene } from "../djShow.js";
+import { paintLogo } from "./logo.js";
 
 const TAU = Math.PI * 2, U = [1, 0, 0], N = [0, 1, 0], Z = [0, 0, 1];
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
@@ -22,6 +23,20 @@ export function djScreenCorners(V, rM) {
   const v0 = y1 + 0.15 + Ls * Math.sin(th), h0 = V.deckM + 0.3, v1 = v0 - Ls * Math.sin(th), h1 = h0 + Ls * Math.cos(th);
   return [[x0 + ins, v0, h0], [x1 - ins, v0, h0], [x1 - ins, v1, h1], [x0 + ins, v1, h1]];
 }
+
+/** Dónde va el logo en la pantalla: `{ o, ex, ey, w, h, layout }` — su centro, los ejes del dibujo en metros por píxel
+ *  (`LOGO_PX` px por metro) y su caja, en px. La usan la forma y el pase nocturno del lienzo. */
+export const LOGO_PX = 40;
+export function screenLogo(V, rM, t) {
+  const SC = V.screen, L = SC.logo;
+  if (!L) return null;
+  const c = djScreenCorners(V, rM), W = c[1][0] - c[0][0], up = [0, c[3][1] - c[0][1], c[3][2] - c[0][2]], H = Math.hypot(...up), layout = logoScene(SC, t), wide = layout === "wide";
+  const y = wide ? (1 + L.lowK) / 2 : 0.5, o = [(c[0][0] + c[1][0]) / 2, c[0][1] + up[1] * y + 0.09, c[0][2] + up[2] * y];
+  return { o, ex: [1 / LOGO_PX, 0, 0], ey: up.map((v) => -v / H / LOGO_PX), w: W * (wide ? 0.9 : L.clearK) * LOGO_PX, h: H * (wide ? 1 - L.lowK : 1) * L.fillK * LOGO_PX, layout };
+}
+// un dibujo acostado, derecho para quien lo ve desde arriba en el mapa (el público queda arriba en pantalla)
+const FLAT = [[-1 / LOGO_PX, 0, 0], [0, -1 / LOGO_PX, 0]];
+const boxOf = (w, h) => [-w / 2, -h / 2, w / 2, h / 2];
 
 // un tramo de puente: cuatro largueros y su celosía; desde arriba, los dos de encima y el zigzag de esa cara
 function truss(R, a, b, T, ink) {
@@ -84,12 +99,8 @@ function booth(R, V, t, z, I, { still, live }) {
       const f = cv + d / 2 + 0.03;
       R.box(cu, f, z + 0.12, top - 0.12, w - 0.3, 0.04, I.tablePanel);
       if (R.faces([cu, f, z + h / 2], N)) {
-        const k = 40, bw = (w - 0.6) * k, bh = (h - 0.36) * k;
-        R.panel([cu, f + 0.04, z + h / 2], [-1 / k, 0, 0], [0, 0, -1 / k], [-bw / 2, -bh / 2, bw / 2, bh / 2], (g) => {
-          g.fillStyle = I.logo; g.textAlign = "center"; g.textBaseline = "middle";
-          g.font = `${B.font.weight} ${bh * 0.8}px ${B.font.family}`;
-          const m = g.measureText(B.logo).width; g.save(); if (m > bw * 0.94) g.scale(bw * 0.94 / m, 1); g.fillText(B.logo, 0, bh * 0.04); g.restore();
-        }, `mesa:${B.logo}`, true);
+        const bw = (w - 0.6) * LOGO_PX, bh = (h - 0.36) * LOGO_PX;
+        R.panel([cu, f + 0.04, z + h / 2], [1 / LOGO_PX, 0, 0], [0, 0, -1 / LOGO_PX], boxOf(bw, bh), (g) => paintLogo(g, V.logo, "wide", bw, bh, I.logo), "mesa:logo", true);
       }
     }
     if (live && !R.shadow) for (const zz of [z + 0.06, top - 0.05]) R.glowLine([[cu - w / 2, cv + d / 2 + 0.05, zz], [cu + w / 2, cv + d / 2 + 0.05, zz]], 0.06, pick(V.show.wash.inks, Math.floor(t * V.pump.speed / 4)));
@@ -154,6 +165,15 @@ function booth(R, V, t, z, I, { still, live }) {
   });
 }
 
+/** LAS MANOS DEL DJ EN LA CONTROLADORA, desde sus pies [adelante, arriba, a su derecha] en metros: la derecha en las
+ *  perillas, la izquierda en el plato; al final de cada vuelta de compases suelta la derecha y levanta el puño (`gait.js → mix`). */
+function djReach(V, beat) {
+  const D = V.djHands, B = V.booth, top = B.sizeM[2] + B.deckM[2] + 0.1 - V.djRiser.sizeM[2], w = Math.sin(beat) * D.swayM, q = Math.sin(beat * 0.5) * D.swayM;
+  const at = ([u, v], du, dv) => [V.djBackM + v + dv, top, -(u + du)];
+  return { R: mixLifts(beat, D) ? null : at(D.R, q, w * 0.5), L: at(D.L, w * 0.7, q) };
+}
+const mixLifts = (beat, D) => (beat / Math.PI / 4 / D.cycle) % 1 > 1 - D.upK;
+
 /** EL ESCENARIO DEL DJ. */
 export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
   const I = V.inks, H = V.deckM, T = V.trussM, still = part !== "live", live = part !== "still", on = { still, live };
@@ -187,11 +207,17 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
       R.line([[X[0], v, T + 0.1], [X[1], v, T + 0.1]], 0.12, I.steel);
       for (let k = 0; k <= 4; k++) { const u = X[0] + (X[1] - X[0]) * k / 4; R.line([[u, Y[0], T + 0.1], [u, v, T + 0.1]], 0.1, I.steel); }
     });
-    const [dx0, dy0, dx1, dy1] = V.doselK.map((k) => k * rM), D = V.doselName;
+    const [dx0, dy0, dx1, dy1] = V.doselK.map((k) => k * rM), D = V.doselLogo;
     R.at(T + 0.5, () => {
       R.box((dx0 + dx1) / 2, (dy0 + dy1) / 2, T + 0.45, T + V.doselM, dx1 - dx0, dy1 - dy0, { top: I.dosel, side: I.doselSide });
-      // el nombre, pintado sobre el dosel: sin píldora, las letras sobre la lona
-      if (D) R.text([(dx0 + dx1) / 2, (dy0 + dy1) / 2, T + V.doselM + 0.02], U, D.text, (dy1 - dy0) * D.heightK, (dx1 - dx0) * D.widthK, D.ink, D.font);
+      if (!D || R.shadow) return;
+      const w = (dx1 - dx0) * 0.9 * LOGO_PX, h = (dy1 - dy0) * D.heightK * LOGO_PX;
+      R.panel([(dx0 + dx1) / 2, (dy0 + dy1) / 2, T + V.doselM + 0.03], ...FLAT, boxOf(w, h), (g) => paintLogo(g, V.logo, "wide", w, h, D.ink), "dosel:logo", true);
+    });
+    // la losa del piso de LED
+    if (V.floor && !R.shadow) R.at(H + 0.02, () => {
+      const F = V.floor, [fu, fv] = F.atM, [fw, fd] = F.sizeM, q = (g, z) => [[fu - fw / 2 - g, fv - fd / 2 - g, z], [fu + fw / 2 + g, fv - fd / 2 - g, z], [fu + fw / 2 + g, fv + fd / 2 + g, z], [fu - fw / 2 - g, fv + fd / 2 + g, z]];
+      R.poly(q(0.18, H + 0.02), F.frame); R.poly(q(0, H + 0.03), F.base);
     });
     // los monitores de piso, mirando al DJ
     for (const e of [-1, 1]) R.at(H + 0.7, () => {
@@ -226,6 +252,12 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
   }
   booth(R, V, t, H, I, on);
   if (!live) return;
+  // ── el piso de LED: las baldosas que laten y el logo, encendido
+  if (V.floor && !R.shadow) R.at(H + 0.03, () => {
+    const F = V.floor, k = F.dayK + (1 - F.dayK) * night, z = H + 0.05, h = F.logoM * LOGO_PX, w = h * 1.24;
+    for (const [a, b, c, d, ink] of floorTiles(F, t, V.pump.speed)) R.glowPoly([[a, b, z], [c, b, z], [c, d, z], [a, d, z]], ink ? mixColor(F.tileOff, ink, k * 0.8) : F.tileOff);
+    R.panel([F.atM[0], F.atM[1], z + 0.01], ...FLAT, boxOf(w, h), (g) => paintLogo(g, V.logo, "stack", w, h, F.ink), "piso:logo", true);
+  });
   // ── la pantalla de LED: celdas (en 3D) o columnas enteras (desde arriba); de día se ve lavada
   if (V.screen && !R.shadow) R.at(H + V.curtainM + 0.05, () => {
     const c = djScreenCorners(V, rM), SC = V.screen, k = SC.dayK + (1 - SC.dayK) * night, at = (x, y, o = 0) => { const p = c[0], a = c[1], b = c[3]; return [p[0] + (a[0] - p[0]) * x + (b[0] - p[0]) * y, p[1] + (a[1] - p[1]) * x + (b[1] - p[1]) * y + o, p[2] + (a[2] - p[2]) * x + (b[2] - p[2]) * y]; };
@@ -233,11 +265,13 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
     R.poly([at(-0.01, -0.03), at(1.01, -0.03), at(1.01, 1.03), at(-0.01, 1.03)], SC.frame);
     R.glowPoly([at(0, 0, 0.04), at(1, 0, 0.04), at(1, 1, 0.04), at(0, 1, 0.04)], mixColor(SC.off, SC.bg, k));
     for (const [a, b, e, f, ink] of ledCells(SC, t, !mesh)) R.glowPoly([at(a, b, 0.07), at(e, b, 0.07), at(e, f, 0.07), at(a, f, 0.07)], mixColor(SC.off, ink, k));
+    const G = screenLogo(V, rM, t), lit = SC.logo && Math.round((SC.logo.dayK + (1 - SC.logo.dayK) * night) * 8) / 8;
+    if (G) R.panel(G.o, G.ex, G.ey, boxOf(G.w, G.h), (g) => paintLogo(g, V.logo, G.layout, G.w, G.h, mixColor(SC.off, SC.logo.ink, lit)), `pantalla:${G.layout}:${lit}`, true);
   });
   // ── las cabezas móviles y los láseres, cada uno mirando a donde tira su haz
   for (const b of djBeams(V, rM, t)) R.at(T + 0.1, () => {
     const { at, d: f } = b, l = Math.hypot(f[0], f[1]) || 1, s = [-f[1] / l, f[0] / l, 0], u = [s[1] * f[2], -s[0] * f[2], s[0] * f[1] - s[1] * f[0]];
-    const [bl, bw, bh] = V.show[b.kind === "wash" ? "wash" : "lasers"].bodyM, r = Math.min(bw, bh) * 0.86;
+    const [bl, bw, bh] = V.show[b.kind === "laser" ? "lasers" : b.kind].bodyM, r = Math.min(bw, bh) * 0.86;
     // la lira que lo cuelga, y el aparato girado hacia su haz
     R.line([[at[0], at[1], T + 0.1], at], 0.1, I.steel);
     for (const e of [-1, 1]) R.line([[at[0], at[1], at[2] + bh + 0.1], add([at[0], at[1], at[2] + bh + 0.1], s, e * (bw + 0.05)), add(at, s, e * (bw + 0.05))], 0.05, I.steel);
@@ -245,14 +279,15 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
     if (!R.shadow && R.faces(b.o, f)) { R.poly(R.circle(b.o, s, u, r, 16), I.steel); R.glowPoly(R.circle(add(b.o, f, 0.01), s, u, r * 0.78, 16), mixColor(I.lensOff, b.ink, night)); }
   });
   // ── EL DJ ES UNA PERSONA DE TSURU (`view3d.person`): detrás de la mesa, mirando al público, al compás
-  const [px, py] = [V.booth.atM[0], V.booth.atM[1] - V.djBackM], bob = Math.sin(t * V.pump.speed * TAU) * V.djBobM, [tw, td, th] = V.djM;
-  R.at(H + th + V.headM, () => {
+  const [px, py] = [V.booth.atM[0], V.booth.atM[1] - V.djBackM], bob = Math.sin(t * V.pump.speed * TAU) * V.djBobM, [tw, td, th] = V.djM, [rw, rd, rh] = V.djRiser.sizeM, F0 = H + rh;
+  if (still) R.at(H + rh * 0.5, () => R.box(px, py, H, F0, rw, rd, { top: I.riser, side: I.riserSide }));
+  R.at(F0 + th + V.headM, () => {
     const beat = t * V.pump.speed * Math.PI;
-    if (crew?.place(R, "dj", V.person, px, py, H, Math.PI / 2, { arms: "raised", jump: 2 * V.djBobM, beat, bob: Math.abs(bob) })) return;
+    if (crew?.place(R, "dj", V.person, px, py, F0, Math.PI / 2, { beat, bob: Math.abs(bob), reach: djReach(V, beat) })) return;
     const k = crew?.inks("dj", V.person);
-    R.box(px, py, H, H + th + bob, tw, td, { top: k ? k.body : I.shirt, side: k ? k.bodySide : I.shirtSide });
-    R.poly(R.circle([px, py, H + th + bob + V.headM * 0.5], U, N, V.headM, 14), k ? k.skin : I.skin);
-    if (!R.shadow) R.poly(R.circle([px, py - V.headM * 0.25, H + th + bob + V.headM * 0.55], U, N, V.headM * 0.62, 12), k ? k.hair : I.hair);
+    R.box(px, py, F0, F0 + th + bob, tw, td, { top: k ? k.body : I.shirt, side: k ? k.bodySide : I.shirtSide });
+    R.poly(R.circle([px, py, F0 + th + bob + V.headM * 0.5], U, N, V.headM, 14), k ? k.skin : I.skin);
+    if (!R.shadow) R.poly(R.circle([px, py - V.headM * 0.25, F0 + th + bob + V.headM * 0.55], U, N, V.headM * 0.62, 12), k ? k.hair : I.hair);
   });
   // ── los bombillos del borde
   R.at(H + 0.02, () => {

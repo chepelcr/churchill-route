@@ -8,7 +8,7 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
   crossTheEstero, declinePassage } from "./modes.js";
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
-import { villaEntrance, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
+import { villaEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { t } from "../i18n/index.js";
 import { attachTouch, attachThrottle } from "./input.js";
 import { update } from "./physics.js";
@@ -124,17 +124,20 @@ async function toggleParkWalk() {
   return true;
 }
 
-async function enterVilla(stillHere) {
+const enterVilla = (stillHere) => enterOnFoot(stillHere, villaEntrance, { villaIntro: true });
+const enterFeria = (stillHere) => enterOnFoot(stillHere, feriaEntrance, { place: FERIA_DESTINATION });
+/** Entrar de una vez a pie a un lugar, de noche y con sus luces: `entrance` dice dónde se aparece. */
+async function enterOnFoot(stillHere, entrance, opts) {
   state.parkWalkLoading = true;
   try {
     if (!await prepareParkPerspective() || !stillHere()) return false;
-    const spot = await villaEntrance();
+    const spot = await entrance();
     if (!spot || !stillHere()) return false;
-    // Dejar los mosaicos del parque residentes antes de mostrar la cámara.
+    // Dejar los mosaicos del lugar residentes antes de mostrar la cámara.
     await W.ready(spot.x, spot.y, state.cam.vw || 1600, state.cam.vh || 1000);
     if (!stillHere()) return false;
     state.armedBoosts = null;
-    startExplore({ ...spot, weather: "night", onFoot: true, villaIntro: true });
+    startExplore({ ...spot, weather: "night", onFoot: true, ...opts });
     return true;
   } finally {
     state.parkWalkLoading = false;
@@ -142,7 +145,7 @@ async function enterVilla(stillHere) {
 }
 
 export const Game = {
-  enterVilla, enterPenalties,
+  enterVilla, enterFeria, enterPenalties,
   state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
   ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
   // The estero's contents, for the console and for the checks in tools/. The

@@ -2717,17 +2717,29 @@
         -0.56
       ],
       "doselM": 1.6,
-      "doselName": {
-        "_": "EL NOMBRE DEL DJ, PINTADO SOBRE EL DOSEL MORADO, SIN PÍLDORA (`feriaRigs.js → stage`, `rig3d.js → text`). Volvió cuando se apagaron los rótulos de los juegos (`$view3d.signs`): el del DJ se perdía con los demás. `heightK`: el alto de la letra en fondos del dosel; `widthK`: lo más ancho que puede ir, en anchos del dosel.",
-        "text": "DJ URTECH",
-        "ink": "#ffffff",
-        "heightK": 0.72,
-        "widthK": 0.86,
-        "font": {
-          "weight": "800",
-          "family": "'Space Grotesk', sans-serif"
-        }
+      "logo": {
+        "_": "EL LOGO DE DJ URTECH, calcado de su arte (1254 x 1254 px) en polígonos y trazos (`c2d/logo.js`): `mark` la figura, `name` el nombre, `tag` la raya con «DJ». Cada trazo lleva su grueso `w`, su esquina `rPx` y sus puntos. `wide`: la figura al lado del nombre, cuyo alto es `nameK` del de la figura. Sale en la pantalla de LED, en el piso de la tarima, sobre el dosel y en el frente de la mesa.",
+        "mark": {"box": [368, 325, 906, 714], "polys": [[[368, 486], [619, 325], [906, 527], [828, 527], [620, 385], [463, 486]], [[512, 714], [512, 476], [507, 476], [605, 414], [605, 714]]]},
+        "name": {"box": [291, 762, 967, 824], "polys": [[[457, 805], [475, 824], [493.3, 824], [475, 805]]], "strokes": [{"w": 13.3, "rPx": 13, "pts": [[297.7, 762], [297.7, 817.4], [360.3, 817.4], [360.3, 762]]}, {"w": 13.3, "pts": [[428.3, 762], [428.3, 824]]}, {"w": 13.3, "rPx": 14, "pts": [[421.7, 768.7], [490, 768.7], [490, 798.7], [441.3, 798.7]]}, {"w": 13.3, "pts": [[546, 768.7], [612.7, 768.7]]}, {"w": 13.3, "pts": [[579, 762], [579, 824]]}, {"w": 13.3, "pts": [[726, 768.7], [670.2, 768.7], [670.2, 817.4], [726, 817.4]]}, {"w": 13.3, "pts": [[670.2, 793.2], [722, 793.2]]}, {"w": 13.3, "rPx": 13, "pts": [[842, 768.7], [782.3, 768.7], [782.3, 817.4], [842, 817.4]]}, {"w": 13.3, "pts": [[900.3, 762], [900.3, 824]]}, {"w": 13.3, "pts": [[957.8, 762], [957.8, 824]]}, {"w": 13.3, "pts": [[900.3, 793.2], [957.8, 793.2]]}]},
+        "tag": {"box": [390, 869, 865, 894], "strokes": [{"w": 4, "pts": [[390, 883], [520, 883]]}, {"w": 4, "pts": [[735.7, 883], [865, 883]]}, {"w": 5.7, "rPx": 6, "pts": [[582.8, 891.2], [582.8, 872.2], [604.2, 872.2], [604.2, 891.2], [580, 891.2]]}, {"w": 5.7, "rPx": 6, "pts": [[672.2, 869.3], [672.2, 891.2], [653.3, 891.2]]}]},
+        "wide": { "nameK": 0.46, "gapK": 0.42, "dropK": 0.14 }
       },
+      "floor": {
+        "_": "EL PISO DE LED: una losa negra a `atM` [u, v] y de `sizeM`, con el logo encendido de `logoM` de alto y, a cada lado, `tiles` [columnas, filas] de baldosas que laten con el compás. Está para que el logo se vea desde arriba. `dayK`: cuánto se ve de día; `light`: la luz que devuelve.",
+        "atM": [0, -2],
+        "sizeM": [31, 12],
+        "logoM": 10.4,
+        "tiles": [4, 6],
+        "gapK": 0.07,
+        "base": "#0b0a12",
+        "frame": "#34304a",
+        "ink": "#ffffff",
+        "tileOff": "#17142a",
+        "palette": ["#ff4fd8", "#63f5ff", "#8b7cff", "#ffd166"],
+        "dayK": 0.45,
+        "light": { "ink": "#b9c4ff", "rM": 13, "strength": 0.55 }
+      },
+      "doselLogo": { "_": "EL NOMBRE DEL DJ SOBRE EL DOSEL MORADO, SIN PÍLDORA: su logo a lo largo, de `heightK` del fondo del dosel", "ink": "#ffffff", "heightK": 0.86 },
       "pump": {
         "amp": 0.14,
         "speed": 2.0833333,
@@ -2791,30 +2803,16 @@
         "arrayStepDeg": 5
       },
       "booth": {
-        "_": "LA MESA DEL DJ, a `atM` [u, v] y de `sizeM` [ancho, fondo, alto], con su controladora `deckM` encima: dos platos de radio `jogM`, dos filas de pads, cuatro canales y vúmetros. `logo` va calado en el frente",
-        "atM": [
-          0,
-          8.6
-        ],
-        "sizeM": [
-          7.4,
-          2.5,
-          1.25
-        ],
-        "deckM": [
-          4.6,
-          1.6,
-          0.16
-        ],
-        "jogM": 0.56,
-        "logo": "DJ URTECH",
-        "font": {
-          "weight": "800",
-          "family": "'Space Grotesk', sans-serif"
-        }
+        "_": "LA MESA DEL DJ, a `atM` [u, v] y de `sizeM` [ancho, fondo, alto], con su controladora `deckM` encima: dos platos de radio `jogM`, dos filas de pads, cuatro canales y vúmetros. En el frente, calado, su logo a lo largo (`logo`)",
+        "atM": [0, 8.6],
+        "sizeM": [7.4, 2.1, 1.1],
+        "deckM": [4.6, 1.6, 0.16],
+        "jogM": 0.56
       },
       "monitorM": 5.2,
-      "djBackM": 2.15,
+      "djBackM": 1.36,
+      "djRiser": { "_": "LA GRADA DONDE SE PARA, `sizeM` [ancho, fondo, alto]: sin ella, desde la pista la mesa sólo deja verle la frente", "sizeM": [3.4, 1.5, 0.55] },
+      "djHands": { "_": "DÓNDE TOCA LA CONTROLADORA, en metros desde el centro de la mesa: la derecha en las perillas y la izquierda en el plato (`[u, v]`), que se mueven `swayM` al compás; de cada `cycle` compases, en los últimos `upK` levanta el puño", "R": [-0.22, -0.5], "L": [0.92, -0.5], "swayM": 0.14, "cycle": 8, "upK": 0.25 },
       "djM": [
         1.8,
         1.1,
@@ -2833,6 +2831,8 @@
         "truss": "#bdbbc8",
         "dosel": "#7b3fa0",
         "doselSide": "#5a2c78",
+        "riser": "#2a2440",
+        "riserSide": "#16121f",
         "speaker": "#34313d",
         "shirt": "#5fb0d6",
         "shirtSide": "#3f86a8",
@@ -2889,8 +2889,9 @@
       ],
       "_originK": "corre la tarima entera dentro de su marco (fracción del radio; +v es hacia el público, arriba en pantalla) para que no la pise el rótulo",
       "screen": {
-        "_note": "LA PANTALLA DEL DJ: un muro de LED sobre el telón, RECOSTADO `tiltDeg` hacia atrás y de `heightK` del alto del telón (`djStage.js`, `djShow.js → ledCells`). Una matriz de celdas: `bars` columnas de `rows` filas que laten a `beatHz` con los colores de `palette`; la celda de arriba de cada una, en `wave`. `gapK` es la separación entre celdas y `dayK` cuánto se ve de día. Alumbra lo que tiene delante (`show.wall`).",
+        "_note": "LA PANTALLA DEL DJ: un muro de LED sobre el telón, RECOSTADO `tiltDeg` hacia atrás y de `heightK` del alto del telón (`djStage.js`, `djShow.js → ledCells`). Una matriz de celdas: `bars` columnas de `rows` filas que laten a `beatHz` con los colores de `palette`; la celda de arriba de cada una, en `wave`. `gapK` es la separación entre celdas y `dayK` cuánto se ve de día. Alumbra lo que tiene delante (`show.wall`). `logo`: el logo del DJ encendido encima, en dos escenas que se turnan cada `beats` compases — `stack`, el logo entero al centro y el ecualizador a los lados (deja libre `clearK` del ancho); `wide`, el logo a todo lo ancho con el ecualizador bajito (`lowK`).",
         "bg": "#160b2a",
+        "logo": { "ink": "#ffffff", "beats": 16, "fillK": 0.92, "clearK": 0.22, "lowK": 0.2, "dayK": 0.8 },
         "palette": [
           "#ff4fd8",
           "#63f5ff",
@@ -2921,8 +2922,8 @@
             "#8b7cff"
           ],
           "lengthM": 46,
-          "crossDeg": 62,
-          "sweepDeg": 16,
+          "crossDeg": 44,
+          "sweepDeg": 11,
           "tiltDeg": 3,
           "nodDeg": 13,
           "speed": 0.16,
@@ -2965,6 +2966,19 @@
             0.34,
             0.34
           ]
+        },
+        "solid": { "_": "EL CUERPO DEL DJ, para que un láser que le pega se detenga en él: `[radio, desde, hasta]` en fracciones de su estatura — el torso con los brazos y la cabeza con los audífonos", "partsK": [[0.18, 0, 0.58], [0.25, 0.55, 1.04]] },
+        "key": {
+          "_": "EL FOCO DEL DJ: cuelga del centro del puente del frente y alumbra de adelante para atrás, a `aimM` [u, v, alto] sobre el tablado — su pecho. `poolM`: lo ancho del círculo a la altura del DJ; `candela` lo que tira en 3D y `strength` en el mapa; `faceM`, el baño parejo a su alrededor",
+          "ink": "#fff0d2",
+          "aimM": [0, 7, 2],
+          "poolM": 2.3,
+          "lensM": 0.3,
+          "haloK": 0.34,
+          "candela": 420,
+          "strength": 0.7,
+          "faceM": 5,
+          "bodyM": [0.55, 0.4, 0.4]
         },
         "wall": {
           "atM": 6,
@@ -3010,9 +3024,9 @@
         }
       },
       "person": {
-        "wardrobe": "feria",
-        "dance": "rage",
-        "_note": "EL DJ es una persona de Tsuru (`avatars.json → wardrobes`), la misma en 2D (su sprite) y en 3D (sus vóxeles), con el baile `dance` (`gait.js → DANCES`) al compás de sus parlantes. Sus tintas de abajo (`shirt`, `skin`, `hair`) quedan para la figura de cajas de la sombra y de la hoja de arte."
+        "performer": "urtech",
+        "dance": "mix",
+        "_note": "EL DJ ES DJ URTECH (`avatars.json → performers.urtech`), el mismo en 2D (su sprite) y en 3D (sus vóxeles): mezcla al compás de sus parlantes (`gait.js → DANCES.mix`) con las manos en la controladora (`djHands`). Sus tintas de abajo (`shirt`, `skin`, `hair`) quedan para la figura de cajas de la sombra y de la hoja de arte."
       }
     }
   },

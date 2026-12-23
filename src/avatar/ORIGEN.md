@@ -31,6 +31,8 @@ que existan las cuentas (LRC-R26-02), y viceversa.
    - **`outline: false`**: sin la tinta del contorno y con el mismo marco, para que una
      celda quede en la misma fila y columna con contorno o sin él.
 
+   Además, de último, lo propio de un artista del puerto (`performers.js`: DJ Urtech). Sin `profile.performer` no pinta nada.
+
    Para eso, `put` es el único que escribe en la cuadrícula (dos bucles que escribían
    directo ahora pasan por él) y la geometría le pone `id` a cada brazo y pierna. Los
    rasgos de la cara (ojos, boca, rubor) son una parte propia, `face`: en vóxeles pintan

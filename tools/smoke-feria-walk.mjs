@@ -49,6 +49,12 @@ const edge = await page.evaluate(async () => {
   return { y: a.y, max: L.y1 };
 });
 assert.ok(edge.y < edge.max && edge.y > edge.max - 30, `la baranda frena (${JSON.stringify(edge)})`);
+// el botón de Recorrer: directo adentro, a pie, de noche y sin vehículo
+await page.goto(new URL("?render=2d", base).href);
+await page.getByRole("button", { name: /^Recorrer/ }).click();
+await page.locator('[data-realm="feria"]').click();
+await page.waitForFunction(() => Game.state.running && Game.state.parkWalk?.place === "feria", null, { timeout: 60000 });
+assert.ok(await page.evaluate(() => { const { parkWalk: w, weather } = Game.state, L = WORLD2D.FERIA[0]; return w.direct && weather === "night" && w.actor.y > L.entrance.y && w.actor.y < L.y1; }), "se aparece adentro de la feria");
 assert.deepEqual(errors, []);
 await browser.close();
 console.log("✓ la feria a pie:", JSON.stringify({ far, close, edge }));

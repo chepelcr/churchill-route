@@ -7,6 +7,7 @@
 import { mixHex, outlined, tone } from "./raster.js";
 import { pieceColor, poseFor } from "./schema.js";
 import { paintKitShirt, paintKitShorts } from "../kits.js"; // CHURCHILL: la ropa de fútbol
+import { paintPerformer } from "../performers.js"; // CHURCHILL: los artistas (DJ Urtech)
 export const ALL_LAYERS = [
     "body",
     "face",
@@ -1217,6 +1218,8 @@ export const composeAvatar = (profile, options = {}) => {
             drawBag(ctx);
         if (has("accessories"))
             drawAccessories(ctx);
+        if (profile.performer) // CHURCHILL: lo propio de un artista
+            paintPerformer(ctx, { put, as, asArm, tone });
         if (santa) {
             // Recoger el pelo bajo el gorro también en la máscara que usa el tallado.
             const covered = profile.hair.style === "afro" ? 3 : 4;

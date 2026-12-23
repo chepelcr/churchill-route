@@ -191,7 +191,6 @@
 .railway-overlay{position:absolute;inset:0;display:grid;place-items:center;background:#06111ab8;z-index:3}
 .railway-pause-card{padding:26px 32px;text-align:center;max-width:min(460px,90vw)}
 .railway-pause-card strong{display:block;font-size:22px;margin-bottom:16px}
-.railway-result-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:16px}
 
 @media(max-width:860px){
   .railway-facts li{min-width:70px;padding:7px 10px}

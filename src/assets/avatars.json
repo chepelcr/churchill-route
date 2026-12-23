@@ -444,6 +444,79 @@
     "walkMS": 1.4,
     "marginM": 0.3
   },
+  "performers": {
+    "_note": "LOS ARTISTAS DEL PUERTO (`src/avatar/performers.js`): gente con nombre y aspecto propio, no sacada de un guardarropa. `profile` es un perfil de Tsuru; `sleeveRows` cuántas filas de manga le quedan (sin mangas); `bracelet` en qué brazo; `cells` lo que Tsuru no trae, en tramos [parte, fila0, fila1, columna0, columna1, tinta] de su cuadrícula, por vista (la tinta `hair` es la de su pelo). La parte `acc.headphones` se talla: unos audífonos de verdad sobre la cabeza.",
+    "urtech": {
+      "_note": "DJ URTECH, por su foto: pelo negro liso con el flequillo picado, audífonos negros grandes con el borde claro, camiseta negra sin mangas con su estampado blanco en el pecho, cadena y pulsera plateadas.",
+      "profile": { "v": 2, "body": "standard", "height": 1, "weight": 0, "skin": "#ecc19f", "facial_hair": "none",
+        "hair": { "style": "short", "color": "#191512" }, "top": { "id": "tee", "color": "#16171d" }, "bottom": { "id": "jeans", "color": "#2b2f36" },
+        "dress": null, "shoes": { "id": "sneakers", "color": "#f4f1ea" }, "bag": null, "accessories": [], "wheelchair": { "enabled": false, "model": "classic", "color": "#2b2f36" } },
+      "sleeveRows": 1,
+      "bracelet": { "arm": "armL", "ink": "#d5dae2" },
+      "inks": { "shell": "#15161b", "shine": "#4a4d58", "pad": "#b9b4ae", "ring": "#8d909b", "chain": "#d5dae2", "print": "#f4f4f6", "printDim": "#a9acb6" },
+      "cells": {
+        "front": [
+          ["hair", 7, 8, 13, 22, "hair"],
+          ["hair", 9, 9, 13, 14, "hair"],
+          ["hair", 9, 9, 16, 17, "hair"],
+          ["hair", 9, 9, 19, 19, "hair"],
+          ["hair", 9, 9, 21, 22, "hair"],
+          ["torso", 20, 21, 14, 14, "chain"],
+          ["torso", 20, 21, 21, 21, "chain"],
+          ["torso", 22, 22, 15, 15, "chain"],
+          ["torso", 22, 22, 20, 20, "chain"],
+          ["torso", 23, 23, 16, 19, "chain"],
+          ["torso", 25, 25, 19, 19, "print"],
+          ["torso", 25, 25, 21, 22, "print"],
+          ["torso", 26, 26, 19, 21, "print"],
+          ["torso", 27, 27, 20, 22, "printDim"],
+          ["torso", 28, 28, 19, 20, "print"],
+          ["torso", 28, 28, 22, 22, "print"],
+          ["acc.headphones", 1, 1, 13, 22, "shell"],
+          ["acc.headphones", 2, 2, 11, 13, "shell"],
+          ["acc.headphones", 2, 2, 22, 24, "shell"],
+          ["acc.headphones", 3, 3, 10, 11, "shell"],
+          ["acc.headphones", 3, 3, 24, 25, "shell"],
+          ["acc.headphones", 4, 8, 9, 10, "shell"],
+          ["acc.headphones", 4, 8, 25, 26, "shell"],
+          ["acc.headphones", 1, 1, 15, 20, "shine"],
+          ["acc.headphones", 9, 14, 8, 9, "shell"],
+          ["acc.headphones", 9, 14, 26, 27, "shell"],
+          ["acc.headphones", 9, 14, 10, 10, "pad"],
+          ["acc.headphones", 9, 14, 25, 25, "pad"],
+          ["acc.headphones", 10, 10, 8, 8, "shine"],
+          ["acc.headphones", 10, 10, 27, 27, "shine"]
+        ],
+        "side": [
+          ["hair", 5, 8, 21, 23, "hair"],
+          ["hair", 9, 9, 21, 22, "hair"],
+          ["acc.headphones", 1, 3, 16, 18, "shell"],
+          ["acc.headphones", 4, 8, 16, 18, "shell"],
+          ["acc.headphones", 9, 14, 15, 19, "shell"],
+          ["acc.headphones", 8, 8, 16, 18, "shell"],
+          ["acc.headphones", 15, 15, 16, 18, "shell"],
+          ["acc.headphones", 10, 13, 16, 18, "ring"],
+          ["acc.headphones", 11, 12, 17, 17, "shell"]
+        ],
+        "back": [
+          ["acc.headphones", 1, 1, 13, 22, "shell"],
+          ["acc.headphones", 2, 2, 11, 13, "shell"],
+          ["acc.headphones", 2, 2, 22, 24, "shell"],
+          ["acc.headphones", 3, 3, 10, 11, "shell"],
+          ["acc.headphones", 3, 3, 24, 25, "shell"],
+          ["acc.headphones", 4, 8, 9, 10, "shell"],
+          ["acc.headphones", 4, 8, 25, 26, "shell"],
+          ["acc.headphones", 1, 1, 15, 20, "shine"],
+          ["acc.headphones", 9, 14, 8, 9, "shell"],
+          ["acc.headphones", 9, 14, 26, 27, "shell"],
+          ["acc.headphones", 9, 14, 10, 10, "pad"],
+          ["acc.headphones", 9, 14, 25, 25, "pad"],
+          ["acc.headphones", 10, 10, 8, 8, "shine"],
+          ["acc.headphones", 10, 10, 27, 27, "shine"]
+        ]
+      }
+    }
+  },
   "wardrobes": {
     "_note": "LOS GUARDARROPAS: con qué se viste la gente según lo que hace. Cada uno pisa los pesos de `random` que nombra (lo demás queda igual) y `pool` dice cuántas personas DISTINTAS tiene: una persona del puerto se elige de ese grupo por su identidad, así dos que se cruzan casi nunca se repiten y el caché de modelos 3D no se desborda tallando una por peatón. Cada tipo de `src/game/npcTypes.json` nombra el suyo (`wardrobe`).",
     "puerto": {

@@ -187,7 +187,8 @@ class TheWardrobes(unittest.TestCase):
                 self.assertIn(t["wardrobe"], self.wardrobes, f"npcTypes {t['id']}: wardrobe {t['wardrobe']}")
 
     def test_the_fair_people_name_a_wardrobe_that_exists(self):
-        """El DJ y quien maneja cada carrito chocón son gente de Tsuru: su `person` nombra un guardarropa."""
+        """El DJ y quien maneja cada carrito chocón son gente de Tsuru: su `person` nombra un guardarropa o un artista."""
+        performers = json.loads((ROOT / "src" / "assets" / "avatars.json").read_text(encoding="utf-8"))["performers"]
         fair = json.loads((ROOT / "src" / "render" / "c2d" / "feriaAssets.json").read_text(encoding="utf-8"))
         found = []
 
@@ -195,7 +196,10 @@ class TheWardrobes(unittest.TestCase):
             if isinstance(node, dict):
                 if isinstance(node.get("person"), dict):
                     found.append(where)
-                    self.assertIn(node["person"].get("wardrobe"), self.wardrobes, f"{where}.person")
+                    if "performer" in node["person"]:
+                        self.assertIn(node["person"]["performer"], performers, f"{where}.person")
+                    else:
+                        self.assertIn(node["person"].get("wardrobe"), self.wardrobes, f"{where}.person")
                 for k, v in node.items():
                     walk(v, f"{where}.{k}")
         walk(fair, "feriaAssets")

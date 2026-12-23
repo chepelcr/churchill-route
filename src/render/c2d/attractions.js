@@ -32,7 +32,8 @@ import { parallaxOffset } from "./depth.js";
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { FERIA_FORMS } from "./feriaRigs.js";
 import { motionOf, rideAt } from "../../game/feriaRides.js";
-import { djScreenCorners } from "./djStage.js";
+import { djScreenCorners, screenLogo } from "./djStage.js";
+import { paintLogo } from "./logo.js";
 import { djBeams, ledCells } from "../djShow.js";
 import { hexRgb } from "../lightModel.js";
 import { state } from "../../game/state.js";
@@ -42,7 +43,7 @@ import { emitLight } from "./nightlights.js";
 import { FERIA_SHAPES } from "./feriaShapes.js";
 import ASSETS from "./feriaAssets.json" with { type: "json" };
 import ACTORS_REG from "../../assets/actors.json" with { type: "json" };
-import { avatarInks, lookFor } from "../../avatar/index.js";
+import { avatarInks, lookFor, performerLook } from "../../avatar/index.js";
 import { paintAvatarSprite } from "./avatar2d.js";
 import { sink3d, sinkAt } from "../sink3d.js";
 
@@ -58,7 +59,7 @@ export function seatedAvatar(R, F, m = {}) {
   return { x, y, baseM: F.p[2], facing: 0, basis: { f: w(F.f), up: w(F.up) }, rider: { seated: 1, swing: 0, bench: !F.astride }, ...m };
 }
 function crewOf(A) {
-  const lookOf = (role, person) => lookFor(person.wardrobe, `${A.id}:${role}`);
+  const lookOf = (role, person) => (person.performer && performerLook(person.performer)) || lookFor(person.wardrobe, `${A.id}:${role}`);
   return {
     inks: (role, person) => (person ? avatarInks(lookOf(role, person)) : null),
     /** Sentada en un asiento de un juego (`game/feriaMotion.js → seatFrame`): el marco entero, así que se ladea y se voltea con él. */
@@ -76,7 +77,7 @@ function crewOf(A) {
         const [x, y] = R.ground(u, v);
         // `beat`: un brinco por tiempo (|sen| del compás), en la fase con que brinca la gente (`person3d.jumpRate`)
         const ph = m.beat === undefined || person.dance ? m.beat ?? m.ph : m.beat / ACTORS_REG.person3d.jumpRate;
-        return !!SK.avatar(owner, look, { x, y, facing: R.rot + face, baseM: z, seated: m.seated, arms: person.dance || m.arms, jump: person.dance ? 0 : m.jump, ph });
+        return !!SK.avatar(owner, look, { x, y, facing: R.rot + face, baseM: z, seated: m.seated, arms: person.dance || m.arms, jump: person.dance ? 0 : m.jump, ph, reach: m.reach });
       }
       if (!R.g) return false;
       const base = R.P(u, v, 0), lean = (h) => { const p = R.P(u, v, h); return [p[0] - base[0], p[1] - base[1]]; };
@@ -269,10 +270,19 @@ function lightShow(A, V, rM, t, night, ox, oy, rot) {
   if (night <= 0.001) return;
   const ppm = PX_PER_M, c = Math.cos(rot), s = Math.sin(rot), H = V.deckM, S = V.show, SK = sinkAt(A.x, A.y);
   const at = ([u, v, h]) => [ox + (u * c - v * s) * ppm, oy + (u * s + v * c) * ppm, h];
-  for (const b of djBeams(V, rM, t)) {
+  for (const b of djBeams(V, rM, t, sinkAt(A.x, A.y)?.personTopM?.() ?? ACTORS_REG.person3d.topM)) {
     const o = at(b.o), e = at(b.end), wash = b.kind === "wash", C = wash ? S.wash : S.lasers, key = `dj:${A.id}:${b.kind}${b.i}`;
+    if (b.kind === "key") {
+      // EL FOCO DEL DJ, del frente hacia atrás: la luz de verdad apunta por encima del tablado, así que su pozo cae más atrás; el
+      // baño a su altura (`faceM`) es lo que lo alumbra en el mapa
+      const K = S.key, g = at(b.ground), f = at(b.aim);
+      emitLight(key, { x: g[0], y: g[1], r: K.poolM * 1.7 * ppm, rgb: hexRgb(K.ink), heightM: o[2], intensity: K.strength * night, from: { x: o[0], y: o[1], heightM: o[2], candela: K.candela }, first: true });
+      emitLight(`${key}:cara`, { x: f[0], y: f[1], r: K.faceM * ppm, rgb: hexRgb(K.ink), heightM: f[2] + 1.5, intensity: K.strength * night, soft: true });
+      if (SK?.beam) SK.beam({ at: [A.x, A.y], a: o, b: e, r0: K.lensM, r1: b.rM * 0.8, ink: b.ink, k: K.haloK * night, fade: 0.25 });
+      continue;
+    }
     if (wash) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: o[2], intensity: C.strength * night, from: { x: o[0], y: o[1], heightM: o[2], candela: C.candela } });
-    else if (b.lands) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: H + 1, intensity: C.strength * night, soft: true });
+    else if (b.lands) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: b.hit ? e[2] + 0.4 : H + 1, intensity: C.strength * night, soft: true });
     if (!SK?.beam) continue;
     if (wash) SK.beam({ at: [A.x, A.y], a: o, b: e, r0: C.lensM, r1: b.rM * 0.72, ink: b.ink, k: C.haloK * night, fade: 0.12 });
     else {
@@ -283,6 +293,8 @@ function lightShow(A, V, rM, t, night, ox, oy, rot) {
   const W3 = S.wall, SC = V.screen, k = Math.floor(t * SC.beatHz), wall = djScreenCorners(V, rM)[0], p = at([0, wall[1] + W3.atM, 0]);
   emitLight(`dj:${A.id}:pantalla`, { x: p[0], y: p[1], r: W3.rM * ppm, rgb: hexRgb(SC.palette[k % SC.palette.length]), heightM: H + V.curtainM, intensity: W3.strength * night, soft: true });
   S.house.spots.forEach((h, i) => { const q = at([...h.atM, 0]); emitLight(`dj:${A.id}:puente${i}`, { x: q[0], y: q[1], r: h.rM * ppm, rgb: hexRgb(S.house.ink), heightM: S.house.heightM, intensity: S.house.strength * night, soft: true }); });
+  const F = V.floor;
+  if (F) { const q = at([...F.atM, H]); emitLight(`dj:${A.id}:piso`, { x: q[0], y: q[1], r: F.light.rM * ppm, rgb: hexRgb(F.light.ink), heightM: H + 1, intensity: F.light.strength * night, soft: true }); }
   if (SK?.beam) shownIn3d = performance.now();
 }
 // cuándo se entregó por última vez el show a la escena: ese cuadro el pase nocturno del lienzo no lo repite
@@ -530,14 +542,22 @@ function paintShow(A, t, toScreen, night, view, zoom) {
     ctx.globalAlpha = night; ctx.fillStyle = V.screen.bg; ctx.fillRect(0, 0, 1, 1);
     for (const [x0, y0, x1, y1, ink] of ledCells(V.screen, t, true)) { ctx.fillStyle = ink; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
     ctx.restore();
+    const G = screenLogo(V, rM, t);
+    if (G) {
+      const add = (e) => at(G.o.map((v, i) => v + e[i])), o = at(G.o), ex = add(G.ex), ey = add(G.ey);
+      ctx.save(); ctx.globalAlpha = night;
+      ctx.transform(ex[0] - o[0], ex[1] - o[1], ey[0] - o[0], ey[1] - o[1], o[0], o[1]);
+      paintLogo(ctx, V.logo, G.layout, G.w, G.h, V.screen.logo.ink);
+      ctx.restore();
+    }
   }
   ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
-  for (const b of djBeams(V, rM, t)) {
+  for (const b of djBeams(V, rM, t, sinkAt(A.x, A.y)?.personTopM?.() ?? ACTORS_REG.person3d.topM)) {
     const [x0, y0] = at(b.o), [x1, y1] = at(b.end), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, px = zoom * ppm;
-    if (b.kind === "wash") {
+    if (b.kind !== "laser") {
       const w = b.rM * 0.72 * px, g = ctx.createLinearGradient(x0, y0, x1, y1);
       g.addColorStop(0, b.ink); g.addColorStop(1, "transparent");
-      ctx.globalAlpha = night * S.wash.haloK * 2; ctx.fillStyle = g;
+      ctx.globalAlpha = night * S[b.kind].haloK * 2; ctx.fillStyle = g;
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - dy / l * w, y1 + dx / l * w); ctx.lineTo(x1 + dy / l * w, y1 - dx / l * w); ctx.closePath(); ctx.fill();
       continue;
     }

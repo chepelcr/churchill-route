@@ -141,7 +141,8 @@ export function createLampLights(scene, renderer) {
         const Lt = lampLight(lamp, strength);
         if (!Lt.intensity) continue;
         const X = lamp.x / ppm, Z = lamp.y / ppm, G = groundAt(lamp.x, lamp.y);
-        const r = { d: Math.hypot(X - fx, Z - fz), X, G, Z, Lt, from: lamp.from, direct: 0 };
+        // `first`: la que no se puede quedar sin foco si está cerca (la que alumbra al DJ)
+        const r = { d: Math.hypot(X - fx, Z - fz) * (lamp.first ? 0.2 : 1), X, G, Z, Lt, from: lamp.from, direct: 0 };
         r.radius = Lt.rPx / ppm;
         if (lamp.beacon) {
           // El par de haces gira en el mapa de luz sin ocupar focos de la calle.

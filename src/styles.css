@@ -2023,6 +2023,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 /* al borde y fuera de la vista mientras se jala: ahí abajo está la flecha */
 .penalty-help[data-low="true"] { bottom: max(8px, env(safe-area-inset-bottom)); }
 .penalty-pad[data-pulling="true"] ~ .penalty-help { opacity: 0; }
+/* atajar: el lado se toca en media pantalla; la flecha dice cuál, y se prende con la carrera */
+.penalty-side { position: absolute; top: 50%; width: clamp(52px, 11vw, 92px); aspect-ratio: 1; transform: translateY(-50%); pointer-events: none; opacity: 0.45; transition: opacity 0.15s, scale 0.15s; }
+.penalty-side[data-side="-1"] { left: max(18px, env(safe-area-inset-left)); transform: translateY(-50%) scaleX(-1); }
+.penalty-side[data-side="1"] { right: max(18px, env(safe-area-inset-right)); }
+.penalty-side svg { width: 100%; height: 100%; overflow: visible; fill: var(--paper); stroke: var(--ink); stroke-width: 0.6; paint-order: stroke fill; }
+.penalty-side[data-live="true"] { opacity: 0.95; }
+.penalty-side[data-on="true"] { scale: 1.2; }
+.penalty-side[data-on="true"] svg { fill: var(--gold); }
 .penalty-shout { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); pointer-events: none; font: clamp(34px, 8vw, 72px)/1 var(--font-display); color: var(--coral); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
 .penalty-shout[data-good="true"] { color: var(--gold); }
 .penalty-panel { width: min(640px, 100%); }

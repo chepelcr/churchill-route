@@ -4,7 +4,7 @@ import HolidayLibrary from "./HolidayLibrary.jsx";
 import CoinIcon from "./CoinIcon.jsx";
 import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
-import { RIDES, leaveFeriaRide, mountRide, rideOffer } from "../game/feriaVisit.js";
+import { RIDES, entranceHint, leaveFeriaRide, mountRide, rideOffer } from "../game/feriaVisit.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
@@ -25,7 +25,7 @@ export default function ParkWalkControls() {
   const look = useRef(new Map()), pinch = useRef(null), joystick = useRef(null), knob = useRef(null), running = useRef(false);
   // EL CARRUSEL SE OFRECE EN DOS TIEMPOS: al llegar sólo «Montarse»; las monturas, al tocarlo. Se cierra al irse
   // de la rampa o al montarse.
-  const station = nearby(walk), fair = station ? null : rideOffer(walk);
+  const station = nearby(walk), fair = station ? null : rideOffer(walk), lost = station || fair ? null : entranceHint(walk);
   const [seats, setSeats] = useState(false);
   useEffect(() => { setSeats(false); }, [station?.id, !!trip]);
   useEffect(() => () => { Game.setParkWalkStick(0, 0); }, []);
@@ -159,6 +159,7 @@ export default function ParkWalkControls() {
         </button>
         {!economy.canAfford(RIDES.price) && <span>{t("villa.short", { n: RIDES.price - economy.coins })}</span>}
       </>}
+      {lost && <span className="park-walk-help">{t("feria.entrance", { name: lost.name })}</span>}
       {trip?.feria && trip.stage === "walk" && <span role="status">{t("feria.stopping")}</span>}
       {driving && <span className="park-walk-help">{t("feria.drive")}</span>}
       {station?.kind === "lantern-workshop" && <button className="btn primary park-action" type="button"

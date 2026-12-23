@@ -1,8 +1,9 @@
 import { carousel } from "./carousel.js";
 import { stage } from "./djStage.js";
 import { piece } from "./rigPiece.js";
+import { bulbText } from "./bulbFont.js";
 import { mixColor } from "./gfx.js";
-import { SHIP_DOOR, doorK, frame, hinge, hammerCabin, hammerHub, occupied, seatFrame, shipBench, shipDeck, shipHull, steady, wheelCabin } from "../../game/feriaMotion.js";
+import { SHIP_DOOR, doorK, frame, hinge, hammerCabin, hammerHalf, hammerHub, occupied, seatFrame, shipBench, shipDeck, shipHull, steady, wheelCabin } from "../../game/feriaMotion.js";
 import { coaster, foodstall, octopus, rink, shooting, swings, tagada } from "./feriaRides.js";
 // LAS FORMAS DE LA FERIA EN 3D — la geometría de cada juego que se levanta y se mueve.
 //
@@ -126,117 +127,181 @@ function wheel(R, { rM, t, ph, V, crew, night = 0, M = steady(V, t, ph), part = 
   }
 }
 
-/** EL MARTILLO: el caballete en A con su eje bien arriba y, a cada lado, un brazo de celosía de los de verdad — en una
- *  punta la cabina atravesada, que es la cabeza del martillo, con su jaula y sus asientos espalda con espalda; en la
- *  otra, el contrapeso. Los brazos van en espejo: se mecen cada vez más alto hasta dar la vuelta entera. */
+/** EL MARTILLO, como el Sky Master: el mástil con su escalera y, a cada lado, un brazo de cajón con bombillos en flecha, el
+ *  disco de rayos en el eje, el contrapeso con su rótulo curvo en una punta y en la otra la cabina, doblada al medio. Los
+ *  brazos van en espejo: se mecen cada vez más alto hasta dar la vuelta entera. */
 function hammer(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null }) {
-  const I = V.inks, L = V.armK * rM, Lc = V.counterK * L, H = hammerHub(V, rM), [bw, , bh] = V.baseM, out = V.armOutM;
+  const I = V.inks, H = hammerHub(V, rM), bh = V.baseM[2], out = V.armOutM, [mw, md] = V.mastM;
   if (part !== "live") {
     platform(R, V, I);
-    for (const e of [-1, 1]) for (const s of [-1, 1]) R.at(H * 0.5, () => truss(R, [e * bw * V.legK, s * V.legGapM, bh], [e * 0.28, s * V.legGapM, H + 0.2], [0.24, 0, 0], 14, V.legM, I.tower, I.towerTop));
-    for (const e of [-1, 1]) R.at(H * 0.5, () => {
-      for (const k of [0.2, 0.42, 0.64, 0.86]) { const x = e * (bw * V.legK + (0.28 - bw * V.legK) * k), z = bh + (H - bh) * k; R.line([[x, -V.legGapM, z], [x, V.legGapM, z]], V.legM * 0.7, I.towerTop); }
-      if (!R.shadow) for (let i = 1; i < V.legBulbs; i++) for (const s of [-1, 1]) { const k = i / V.legBulbs; R.glow([e * (bw * V.legK + (0.28 - bw * V.legK) * k), s * (V.legGapM + 0.09), bh + (H - bh) * k], V.bulbM, pick(I.bulbs, i)); }
+    R.at(H * 0.5, () => {
+      // el mástil, sus cuñas al pie y la escalera de mantenimiento
+      R.box(0, 0, bh, H + 0.3, mw, md, { top: I.towerTop, side: I.tower });
+      R.box(0, 0, bh, bh + 0.35, mw + 1.5, md + 0.9, { top: I.towerTop, side: I.hub });
+      for (const e of [-1, 1]) for (const s of [-1, 1]) R.poly([[e * mw / 2, s * md / 2, bh + 2.6], [e * mw / 2, s * md / 2, bh + 0.35], [e * (mw / 2 + 0.7), s * md / 2, bh + 0.35]], I.towerTop);
+      if (R.shadow) return;
+      const x = -mw / 2 - 0.16;
+      for (const s of [-1, 1]) R.line([[x, s * 0.27, bh + 0.35], [x, s * 0.27, H - 0.6]], 0.07, I.rail);
+      for (let z = bh + 0.7; z < H - 0.7; z += 0.42) R.line([[x, -0.27, z], [x, 0.27, z]], 0.05, I.rail);
     });
-    R.at(H * 0.3, () => { const k = 0.3, x = bw * V.legK + (0.28 - bw * V.legK) * k, z = bh + (H - bh) * k; for (const s of [-1, 1]) R.line([[-x, s * V.legGapM, z], [x, s * V.legGapM, z]], V.legM, I.tower); });
     R.at(H + 0.4, () => {
-      R.line([[0, -out - 0.25, H], [0, out + 0.25, H]], V.axleM, I.hub);
-      R.box(0, 0, H - 0.5, H + 0.5, 1.3, V.legGapM * 2 + 0.3, { top: I.towerTop, side: I.hub });
+      R.line([[0, -out, H], [0, out, H]], V.axleM, I.hub);
+      // la caja del motor, con sus dos bombas
+      R.box(0, 0, H - 0.75, H + 0.6, mw + 0.5, md + 0.5, { top: I.towerTop, side: I.hub });
+      for (const s of [-1, 1]) R.box(mw / 2 + 0.35, s * 0.3, H - 1.9, H - 0.8, 0.4, 0.4, { top: I.towerTop, side: I.hub });
     });
     // la caseta de quien lo opera
     const [bu, bv, w, z] = V.boothM;
-    R.at(z, () => { R.box(bu, bv, 0, z * 0.45, w, w, { top: I.trim, side: I.booth }); for (const e of [-1, 1]) for (const s of [-1, 1]) R.line([[bu + e * w * 0.44, bv + s * w * 0.44, z * 0.45], [bu + e * w * 0.44, bv + s * w * 0.44, z]], 0.08, I.trim); R.box(bu, bv, z, z + 0.14, w * 1.25, w * 1.25, { top: I.trim, side: I.booth }); });
+    R.at(z, () => { R.box(bu, bv, 0, z * 0.45, w, w, { top: I.trim, side: I.booth }); for (const e of [-1, 1]) for (const s of [-1, 1]) R.line([[bu + e * w * 0.44, bv + s * w * 0.44, z * 0.45], [bu + e * w * 0.44, bv + s * w * 0.44, z]], 0.08, I.trim); R.box(bu, bv, z, z + 0.14, w * 1.25, w * 1.25, { top: I.trim, side: I.disc }); });
   }
   if (part === "still") return;
-  const step = Math.floor(t * 6) % 3;
+  const step = Math.floor(t * 6) % 3, per = V.rowsM.length * 4;
   V.arms.forEach((side, k) => {
-    const C = hammerCabin(V, rM, M, k), hub = { ...C, p: [0, side * out, H] }, half = V.cabM[2] / 2;
-    piece(R, `martillo:brazo:${rM}:${step}`, hub, (R) => {
-      const low = -(L - half), w = V.armWM / 2, y = w * 0.62;
-      R.at(low / 2, () => {
-        for (const s of [-1, 1]) truss(R, [0, s * y, low], [0, s * y, Lc], [w, 0, 0], 16, V.armTubeM, I.arm, I.armZig);
-        if (!R.shadow) for (const e of [-1, 1]) truss(R, [e * w, 0, low], [e * w, 0, Lc], [0, y, 0], 16, V.armTubeM * 0.7, I.arm, I.armZig);
-        for (const s of [-1, 1]) { R.poly(R.circle([0, s * (y + 0.12), 0], [1, 0, 0], [0, 0, 1], V.hubM, 24), I.hub); R.poly(R.circle([0, s * (y + 0.15), 0], [1, 0, 0], [0, 0, 1], V.hubM * 0.62, 20), I.trim); }
-        // la horqueta que agarra la cabina, y el contrapeso con sus franjas
-        R.box(0, 0, low - 0.02, low + 0.32, 1.7, y * 2 + 0.24, { top: I.trim, side: I.hub });
-        const [cw, cd, ch] = V.counterM;
-        R.box(0, 0, Lc - ch / 2, Lc + ch / 2, cw, cd, { top: I.counterTop, side: I.counter });
-        for (const q of [-0.28, 0, 0.28]) R.box(0, 0, Lc + ch * q - 0.07, Lc + ch * q + 0.07, cw + 0.04, cd + 0.04, I.trim);
-        if (R.shadow) return;
-        const n = V.armBulbs;
-        for (let i = 0; i < n; i++) for (const s of [-1, 1]) for (const e of [-1, 1]) {
-          const z = low + 0.5 + (Lc - low - 1.4) * i / (n - 1);
-          R.glow([e * w, s * (y + 0.07), z], i % 3 === step ? V.bulbM * 1.5 : V.bulbM, I.bulbs[i % 3 === step ? 0 : 1]);
-        }
-      });
-    });
-    piece(R, `martillo:cabina:${k}`, C, (R) => hammerCab(R, V, pick(I.gondola, k), pick(I.gondolaTop, k), side));
+    const C = hammerCabin(V, rM, M, k), ink = pick(I.gondola, k), light = pick(I.gondolaTop, k);
+    piece(R, `martillo:brazo:${rM}:${k}:${step}`, { ...C, p: [0, side * out, H] }, (R) => hammerArm(R, V, V.armK * rM, side, step));
+    piece(R, `martillo:cuna:${k}`, C, (R) => hammerWedge(R, V, ink, light));
+    for (const e of [1, -1]) piece(R, `martillo:cabina:${k}:${e}`, hammerHalf(V, C, e), (R) => hammerCab(R, V, ink, light, e > 0 ? side : 0));
     // la puerta de adelante, del lado de afuera
-    piece(R, `martillo:puerta:${k}`, hinge(C, [V.doorM[1], side * half * V.cabM[1] / V.cabM[2], 0], -1, side, doorK(M, k)), (R) => hammerDoor(R, V, pick(I.gondola, k), side));
-    for (let i = k * 4; i < k * 4 + 4; i++) if (occupied("hammer", V, i, M) && i !== M.mine) R.at(C.p[2], () => crew?.sit(R, `m${i}`, V.person, seatFrame("hammer", V, rM, M, i), { guest: M.seats?.[i], arms: Math.sin(t * 0.8 + i) > 0.2 ? "raised" : null }));
+    piece(R, `martillo:puerta:${k}`, hinge(hammerHalf(V, C, 1), [V.doorM[1], side * V.cabM[1] / 2, 0.3 - V.cabM[2] / 2], -1, side, doorK(M, k)), (R) => hammerDoor(R, V, ink));
+    for (let i = k * per; i < (k + 1) * per; i++) if (occupied("hammer", V, i, M) && i !== M.mine) R.at(C.p[2], () => crew?.sit(R, `m${i}`, V.person, seatFrame("hammer", V, rM, M, i), { guest: M.seats?.[i], arms: Math.sin(t * 0.8 + i) > 0.2 ? "raised" : null }));
   });
 }
-/** La cabina del martillo: una cápsula acostada con las trompas cerradas, la tina abajo, el techo arriba y rejas en el medio. */
-const cabAt = (w, h) => (x, a, k = 1) => { const c = Math.cos(a), s = Math.sin(a); return [x, w * k * Math.sign(c) * Math.abs(c) ** 0.55, h * k * Math.sign(s) * Math.abs(s) ** 0.55]; };
-//: el hueco de la puerta en el costado: de la altura del piso al arranque del techo, en radianes
-const CAB_DOOR = [-0.42, 0.95];
-/** La hoja de la puerta: el pedazo de costado que le falta a la cabina, con su reja y su tirador, desde su bisagra. */
-function hammerDoor(R, V, ink, side) {
-  const I = V.inks, [, w, h] = V.cabM.map((v) => v / 2), at = cabAt(w, h), L = V.doorM[1] - V.doorM[0] - 0.04;
-  // `dir` −1: el marco de la hoja mira al revés, y su costado con él
-  const p = (x, a, k = 1) => { const q = at(0, a, k); return [x, -side * (q[1] - w), q[2]]; };
-  R.at(0.1, () => {
-    for (let i = 0; i < 3; i++) { const a = CAB_DOOR[0] * (1 - i / 3), b = CAB_DOOR[0] * (1 - (i + 1) / 3); R.poly([p(0, a), p(L, a), p(L, b), p(0, b)], ink); }
-    const rows = [CAB_DOOR[0], 0, CAB_DOOR[1] * 0.5, CAB_DOOR[1]];
-    for (const a of rows) R.line([p(0, a, 1.02), p(L, a, 1.02)], 0.07, I.trim);
-    for (const x of [0, 0.25, 0.5, 0.75, 1]) R.line([0, 0.33, 0.66, 1].map((q) => p(x * L, (x % 1 ? 0 : CAB_DOOR[0]) + (CAB_DOOR[1] - (x % 1 ? 0 : CAB_DOOR[0])) * q, 1.02)), x % 1 ? V.barM : 0.07, x % 1 ? I.cage : I.trim);
+/** Un brazo entero en el marco de su eje: abajo (-z) va la cabina, arriba el contrapeso y su rótulo. */
+function hammerArm(R, V, L, side, step) {
+  const I = V.inks, [w0, w1, d] = V.arm, y = d / 2, low = -(L - V.cabM[2] / 2), [b0, b1, bw] = V.block, half = V.discM, S = V.sign, [r0, r1] = S.rM;
+  const wide = (z) => { const q = Math.min(1, Math.abs(z) / -low); return (w0 + (w1 - w0) * q) / 2; };
+  // una lámina con forma, con su grueso: las dos caras y el canto
+  const slab = (P, e, ink, edge) => {
+    P.forEach((a, i) => { const b = P[(i + 1) % P.length]; R.poly([[a[0], -e, a[1]], [b[0], -e, b[1]], [b[0], e, b[1]], [a[0], e, a[1]]], edge); });
+    for (const s of [-1, 1]) if (R.shadow || R.faces([P[0][0], s * e, P[0][1]], [0, s, 0])) R.poly(P.map(([x, z]) => [x, s * e, z]), ink);
+  };
+  // las luces van sólo en la cara de afuera: la que da al mástil es lata lisa
+  const lights = (P, e, r, ink) => { if (!R.shadow && R.faces([0, side * e, 0], [0, side, 0])) for (const [x, z, q] of P) R.glow([x, side * (e + 0.04), z], r * (q || 1), ink); };
+  // flechas de bombillos que corren hacia la punta
+  const chevrons = (from, to, w) => {
+    const P = [], dir = Math.sign(to - from), n = Math.floor(Math.abs(to - from) / V.chevronM);
+    for (let i = 0; i < n; i++) for (const q of [-1, -0.5, 0, 0.5, 1]) { const z = from + dir * (i + 0.5) * V.chevronM, x = q * (w(z) - 0.17); P.push([x, z + dir * (0.5 - Math.abs(q)) * V.chevronM * 0.9, (i + step * 2) % 3 ? 1 : 1.55]); }
+    return P;
+  };
+  R.at(low / 2, () => {
+    const beam = [[-w0 / 2, 0], [-w1 / 2, low], [w1 / 2, low], [w0 / 2, 0], [w0 / 2, b0], [-w0 / 2, b0]];
+    slab(beam, y, I.arm, I.counterTop);
+    for (const s of [-1, 1]) for (const e of [-1, 1]) R.line([[e * w1 / 2, s * y, low], [e * w0 / 2, s * y, 0], [e * w0 / 2, s * y, b0]], 0.06, I.armEdge);
+    lights([...chevrons(-half, low + 0.2, wide), ...chevrons(half, b0, () => w0 / 2)], y, V.bulbM, I.bulbs[0]);
+    // la horqueta que agarra la cabina y los tirantes a sus dos puntas
+    R.box(0, 0, low - 0.05, low + 0.4, 2.2, d + 0.5, { top: I.counterTop, side: I.hub });
+    for (const e of [-1, 1]) R.line([[e * wide(low * 0.45), 0, low * 0.45], [e * V.cabM[0] * 0.42, 0, low + V.cabM[0] * 0.42 * Math.sin(V.bendDeg * Math.PI / 180)]], 0.09, I.hub);
   });
-}
-function hammerCab(R, V, ink, light, side) {
-  const I = V.inks, [l, w, h] = V.cabM.map((v) => v / 2), mid = l * V.cabMidK, at = cabAt(w, h), [d0, d1] = V.doorM;
-  const strip = (x0, x1, a0, a1, n, color) => { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n; R.poly([at(x0, a), at(x1, a), at(x1, b), at(x0, b)], color); } };
-  const top = 0.95;   // hasta dónde baja el techo, en radianes desde el costado
-  R.at(0, () => {
-    // la tina, con el hueco de la puerta del lado de afuera
-    const D = side > 0 ? CAB_DOOR[0] : -Math.PI - CAB_DOOR[0];
-    if (side > 0) strip(-mid, mid, -Math.PI, D, 12, ink); else strip(-mid, mid, D, 0, 12, ink);
-    for (const [a, b] of [[-mid, d0], [d1, mid]]) strip(a, b, side > 0 ? D : -Math.PI, side > 0 ? 0 : D, 3, ink);
-    R.box(0, 0, V.seatAtM[2] - 0.52, V.seatAtM[2] - 0.44, mid * 2, w * 1.7, I.floor);
-    R.box(0, 0, V.seatAtM[2] - 0.44, V.seatAtM[2] + V.backM, 0.16, w * 1.7, I.seat);
-    for (const e of [-1, 1]) for (const s of [-1, 1]) {
-      R.box(e * 0.42, s * V.seatAtM[1], V.seatAtM[2] - 0.44, V.seatAtM[2], 0.68, 0.8, I.seat);
-      if (!R.shadow) R.line([[e * 0.85, s * w * 0.9, V.seatAtM[2] + 0.36], [e * 0.85, 0.04 * s, V.seatAtM[2] + 0.36]], 0.09, I.trim);
+  R.at(b1, () => {
+    // el contrapeso, en punta de flecha
+    const c = 0.42, m = bw / 2;
+    slab([[-w0 / 2, b0 - 0.1], [-m, b0 + c], [-m, b1 - c], [-m + c, b1], [m - c, b1], [m, b1 - c], [m, b0 + c], [w0 / 2, b0 - 0.1]], y + 0.3, I.counter, I.counterTop);
+    lights(chevrons(b0 + 0.15, b1 - 0.1, () => m), y + 0.3, V.bulbM, I.bulbs[0]);
+    // el rótulo curvo, con el centro en el eje; sus letras van sólo en la cara de afuera, así cada frente de la atracción muestra las suyas
+    const cells = bulbText(S.text), r = (r0 + r1) / 2, a1 = ((S.text.length * 6 - 1) / 2 * S.cellM + S.padM) / r, N = 18, arc = (rr, k) => { const a = a1 * k; return [Math.sin(a) * rr, Math.cos(a) * rr]; };
+    const ring = [...Array.from({ length: N + 1 }, (_, i) => arc(r1, i / N * 2 - 1)), ...Array.from({ length: N + 1 }, (_, i) => arc(r0, 1 - i / N * 2))];
+    const e = 0.14;
+    for (let i = 0; i < N; i++) { const p = i / N * 2 - 1, q = (i + 1) / N * 2 - 1; for (const s of [-1, 1]) if (R.shadow || R.faces([0, s * e, r], [0, s, 0])) (R.shadow || s !== side ? R.poly : R.glowPoly)([arc(r0, p), arc(r0, q), arc(r1, q), arc(r1, p)].map(([x, z]) => [x, s * e, z]), I.sign); }
+    ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; R.poly([[a[0], -e, a[1]], [b[0], -e, b[1]], [b[0], e, b[1]], [a[0], e, a[1]]], I.sign); });
+    for (const q of [-0.35, 0.35]) R.box(q * 2, 0, b1 - 0.1, r0 + 0.15, 0.14, 0.2, I.hub);
+    for (const q of [-1, 1]) R.line([[q * w0 / 2, 0, b0 * 0.5], [...arc(r0, q * 0.86)].reduce((p, v, i) => { p[i * 2] = v; return p; }, [0, 0, 0])], 0.05, I.armEdge);
+    if (R.shadow) return;
+    const s = side;
+    if (R.faces([0, s * e, r], [0, s, 0])) {
+      R.glowLine([...ring, ring[0]].map(([x, z]) => [x, s * (e + 0.02), z]), 0.05, I.bulbs[0]);
+      const h = S.cellM * 0.45;
+      // desde +v la izquierda es -x; desde el otro lado, al revés
+      for (const [c, w] of cells) { const a = s * c * S.cellM / r, rr = r + w * S.cellM, u = [Math.cos(a), -Math.sin(a)], v = [Math.sin(a), Math.cos(a)], p = v.map((n) => n * rr); R.glowPoly([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [p[0] + (u[0] * i + v[0] * j) * h, s * (e + 0.03), p[1] + (u[1] * i + v[1] * j) * h]), I.bulbs[0]); }
     }
   });
+  // el disco del eje, con sus rayos de bombillos
+  R.at(0.2, () => {
+    const v = side * (y + 0.16), at = (q) => R.circle([0, v + side * q, 0], [1, 0, 0], [0, 0, 1], half * (1 - q * 4), 28);
+    slab(R.circle([0, 0, 0], [1, 0, 0], [0, 0, 1], half, 28).map((p) => [p[0], p[2]]), y + 0.16, I.arm, I.counterTop);
+    if (R.shadow || !R.faces([0, v, 0], [0, side, 0])) return;
+    R.poly(at(0.04), I.disc);
+    for (let i = 0; i < 28; i++) { const a = i / 28 * TAU; R.glow([Math.cos(a) * half * 0.93, v + side * 0.05, Math.sin(a) * half * 0.93], V.bulbM * 0.9, I.bulbs[0]); }
+    for (let i = 0; i < 16; i++) for (let q = 0; q < 4; q++) { const a = i / 16 * TAU, r = half * (0.3 + q * 0.155); R.glow([Math.cos(a) * r, v + side * 0.09, Math.sin(a) * r], V.bulbM * (q % 3 === step ? 1.1 : 0.75), I.bulbs[0]); }
+  });
+}
+/** La cuña donde la cabina se dobla: tapa el hueco entre las dos mitades, del techo al piso. */
+function hammerWedge(R, V, ink, light) {
+  const [, w, h] = V.cabM.map((v) => v / 2), a = V.bendDeg * Math.PI / 180, A = cabRing(V), n = A.length, at = (e, [y, z]) => [e * Math.sin(a) * (h - z), y, h - Math.cos(a) * (h - z)];
+  R.at(-0.1, () => { for (let i = 0; i < n; i++) { const p = A[i], q = A[(i + 1) % n]; if (i !== 3) R.poly([at(-1, p), at(1, p), at(1, q), at(-1, q)], i === 2 || i === 4 ? light : ink); } });
+  if (!R.shadow) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) R.glow([0, s * (w + 0.05), -h * 0.8 + i * h * 0.4], V.bulbM, V.inks.bulbs[0]);
+}
+
+// LA CABINA DEL MARTILLO: larga y rectangular, como un bus. `cabRing` es su corte —costados rectos, techo y piso achaflanados—
+// a `k` del tamaño, en [al lado, alto]
+const cabRing = (V, k = 1) => { const w = V.cabM[1] / 2, h = V.cabM[2] / 2, b = 0.42; return [[w - b * 0.6, -h], [w, -h + b * 0.6], [w, h - b], [w - b, h], [b - w, h], [-w, h - b], [-w, -h + b * 0.6], [b * 0.6 - w, -h]].map((p) => p.map((v) => v * k)); };
+/** La hoja de la puerta, desde su bisagra: la lata de abajo y la ventana con sus barrotes. */
+function hammerDoor(R, V, ink) {
+  const I = V.inks, L = V.doorM[1] - V.doorM[0] - 0.05, H = V.cabM[2] - 0.75, p = V.panelM - 0.3;
   R.at(0.1, () => {
-    // las trompas: secciones que se cierran, con una franja clara y el faro en la punta
-    for (const e of [-1, 1]) {
-      const rows = [[mid, 1], [mid + (l - mid) * 0.3, 0.95], [mid + (l - mid) * 0.62, 0.78], [mid + (l - mid) * 0.88, 0.5], [l, 0.24]], n = 20;
-      for (let j = 1; j < rows.length; j++) for (let i = 0; i < n; i++) {
-        const a = i / n * TAU, b = (i + 1) / n * TAU, [x0, k0] = rows[j - 1], [x1, k1] = rows[j];
-        // la trompa es abierta de la mitad para arriba, con su reja: el parabrisas de quien va adelante
-        if (Math.sin((a + b) / 2) > 0.1) { if (!R.shadow) { R.line([at(e * x0, b, k0), at(e * x1, b, k1)], V.barM, I.cage); R.line([at(e * x1, a, k1), at(e * x1, b, k1)], V.barM * 1.4, I.trim); } continue; }
-        R.poly([at(e * x0, a, k0), at(e * x0, b, k0), at(e * x1, b, k1), at(e * x1, a, k1)], j === 2 ? light : ink);
+    R.box(L / 2, 0, 0, p, L, 0.08, ink);
+    R.line([[0, 0, 0], [0, 0, H], [L, 0, H], [L, 0, 0]], 0.08, I.trim); R.line([[0, 0, p], [L, 0, p]], 0.08, I.trim);
+    if (!R.shadow) { for (const q of [0.33, 0.66]) R.line([[L * q, 0, p], [L * q, 0, H]], V.barM, I.cage); R.line([[L - 0.16, 0.08, p * 0.55], [L - 0.16, 0.08, p * 0.85]], 0.06, I.trim); }
+  });
+}
+/** Media cabina, del doblez a su punta. `side`: de qué lado lleva la puerta, 0 si no lleva. */
+function hammerCab(R, V, ink, light, side) {
+  const I = V.inks, [l, w, h] = V.cabM.map((v) => v / 2), [d0, d1] = V.doorM, sill = -h + V.panelM, eave = h - 0.42, floor = V.seatHM - 0.41, body = l - 0.45, nose = 0.9;
+  R.at(-0.2, () => {
+    R.box(body / 2, 0, -h, floor, body, w * 2 - 0.5, { top: I.floor, side: I.hub });
+    // las filas: respaldo, banca y la barra que cierra sobre las piernas
+    R.box(0.08, 0, floor, V.seatHM + V.backM, 0.14, w * 2 - 0.3, I.seat);
+    V.rowsM.forEach((x, r) => {
+      for (const e of [1]) for (const s of [-1, 1]) {
+        R.box(e * (x - 0.02), s * V.sideM, V.seatHM - 0.16, V.seatHM, 0.86, V.sideM * 1.8, I.seat);
+        if (r) R.box(e * (x - 0.5), s * V.sideM, floor, V.seatHM + V.backM, 0.12, V.sideM * 1.8, I.seat);
+        if (!R.shadow) R.line([[e * (x - 0.44), s * (V.sideM * 1.9), V.seatHM + 0.75], [e * (x + 0.5), s * (V.sideM * 1.9), V.seatHM + 0.42], [e * (x + 0.5), s * 0.08, V.seatHM + 0.42]], 0.08, I.trim);
       }
-      R.poly(Array.from({ length: n }, (_, i) => at(e * l, i / n * TAU, 0.24)), I.trim);
-      if (!R.shadow) R.glow([e * (l + 0.06), 0, 0], 0.17, I.bulbs[0]);
-      R.line(Array.from({ length: n + 1 }, (_, i) => at(e * mid, i / n * TAU, 1.02)), 0.11, I.trim);
+    });
+  });
+  R.at(0, () => {
+    const lo = cabRing(V), runs = (s) => (s === side ? [[0, d0], [d1, body]] : [[0, body]]);
+    for (const s of [-1, 1]) for (const [a, b] of runs(s)) {
+      // la lata del costado con su chaflán de abajo, la franja y el marco de las ventanas
+      R.poly([[a, s * lo[0][0], -h], [b, s * lo[0][0], -h], [b, s * w, lo[1][1]], [a, s * w, lo[1][1]]], ink);
+      R.poly([[a, s * w, lo[1][1]], [b, s * w, lo[1][1]], [b, s * w, sill], [a, s * w, sill]], ink);
+      R.poly([[a, s * (w + 0.02), sill - 0.62], [b, s * (w + 0.02), sill - 0.62], [b, s * (w + 0.02), sill - 0.36], [a, s * (w + 0.02), sill - 0.36]], light);
+      R.line([[a, s * w, sill], [b, s * w, sill]], 0.1, I.trim);
+      if (R.shadow) continue;
+      const n = Math.max(1, Math.round((b - a) / V.windowM));
+      for (let i = 0; i <= n; i++) { const x = a + (b - a) * i / n; R.line([[x, s * w, sill], [x, s * w, eave]], i % 3 && i < n ? V.barM : 0.09, i % 3 && i < n ? I.cage : I.trim); }
+      R.line([[a, s * w, (sill + eave) / 2], [b, s * w, (sill + eave) / 2]], V.barM, I.cage);
+      for (let i = 0; i < n; i += 2) R.glow([a + (b - a) * (i + 0.5) / n, s * (w + 0.05), sill - 0.18], V.bulbM, pick(I.bulbs, i / 2));
+    }
+    // la punta: la lata que se cierra, el parabrisas con sus barrotes, el bómper y los faros
+    for (const e of [1]) {
+      const A = cabRing(V), B = cabRing(V, nose), n = A.length;
+      const p = (r, x, i) => [e * x, r[i % n][0], r[i % n][1]], mid = (r, s, x) => [e * x, s * r[2][0], sill * (r === B ? nose : 1)];
+      // de la ventana para abajo, cerrada; arriba, sólo su marco
+      for (const i of [0, 7, 6]) { const j = (i + 1) % n; if (i === 6) R.poly([p(A, body, 6), mid(A, -1, body), mid(B, -1, l), p(B, l, 6)], ink); else R.poly([p(A, body, i), p(A, body, j), p(B, l, j), p(B, l, i)], ink); }
+      R.poly([p(A, body, 1), mid(A, 1, body), mid(B, 1, l), p(B, l, 1)], ink);
+      R.poly([p(B, l, 0), p(B, l, 1), mid(B, 1, l), mid(B, -1, l), p(B, l, 6), p(B, l, 7)], ink);
+      R.poly([[e * (l + 0.01), -w * nose, sill * nose - 0.6], [e * (l + 0.01), w * nose, sill * nose - 0.6], [e * (l + 0.01), w * nose, sill * nose - 0.34], [e * (l + 0.01), -w * nose, sill * nose - 0.34]], light);
+      R.box(e * (l + 0.06), 0, -h * nose + 0.12, -h * nose + 0.36, 0.16, w * 1.7, I.trim);
+      R.line([mid(A, -1, body), mid(B, -1, l), mid(B, 1, l), mid(A, 1, body)], 0.09, I.trim);
+      for (const i of [2, 3, 4, 5]) R.line([p(A, body, i), p(B, l, i)], 0.08, I.trim);
+      R.line([mid(B, 1, l), ...[2, 3, 4, 5].map((i) => p(B, l, i)), mid(B, -1, l)], 0.09, I.trim);
+      if (R.shadow) continue;
+      for (const q of [-0.6, -0.2, 0.2, 0.6]) R.line([[e * l, q * w * nose, sill * nose], [e * l, q * w * nose, h * nose]], V.barM, I.cage);
+      for (const s of [-1, 1]) { R.poly(R.circle([e * (l + 0.03), s * w * 0.62, sill * nose - 0.86], [0, 1, 0], [0, 0, 1], 0.24, 16), I.trim); R.glowPoly(R.circle([e * (l + 0.05), s * w * 0.62, sill * nose - 0.86], [0, 1, 0], [0, 0, 1], 0.17, 16), I.bulbs[0]); }
     }
   });
   R.at(h, () => {
-    strip(-mid, mid, top, Math.PI - top, 6, light);
-    for (const s of [0, 1]) {
-      const A = (a) => (s ? Math.PI - a : a);
-      const mine = s === (side > 0 ? 0 : 1), runs = mine ? [[-mid, d0], [d1, mid]] : [[-mid, mid]];
-      for (const [a, b] of runs) R.line([at(a, A(0), 1.02), at(b, A(0), 1.02)], 0.1, I.trim); R.line([at(-mid, A(top), 1.01), at(mid, A(top), 1.01)], 0.1, I.trim);
-      if (R.shadow) continue;
-      for (let i = 1; i < V.bars; i++) { const x = (i / V.bars * 2 - 1) * mid; if (mine && x > d0 && x < d1) continue; R.line([0, 0.25, 0.5, 0.75, 1].map((q) => at(x, A(q * top), 1.01)), V.barM, I.cage); }
-      for (const [a, b] of runs) R.line([at(a, A(top * 0.42), 1.01), at(b, A(top * 0.42), 1.01)], V.barM, I.cage);
-      for (let i = 0; i < 6; i++) R.glow(at(((i + 0.5) / 6 * 2 - 1) * mid, A(top), 1.07), V.bulbM, pick(I.bulbs, i));
-      // la estrella pintada en la tina
-      const o = at(0, A(-0.35), 1.02), star = Array.from({ length: 10 }, (_, i) => { const q = i / 10 * TAU + Math.PI / 2, r = i % 2 ? 0.14 : 0.34; return [o[0] + Math.cos(q) * r, o[1], -h * 0.38 + Math.sin(q) * r]; });
-      for (let i = 0; i < 10; i++) R.poly([[0, o[1], -h * 0.38], star[i], star[(i + 1) % 10]], light);
+    // el techo, con sus dos chaflanes, sus nervios y los bombillos del alero
+    const A = cabRing(V), B = cabRing(V, nose);
+    for (const i of [2, 3, 4]) {
+      R.poly([[0, ...A[i]], [body, ...A[i]], [body, ...A[i + 1]], [0, ...A[i + 1]]], light);
+      for (const e of [1]) R.poly([[e * body, ...A[i]], [e * body, ...A[i + 1]], [e * l, ...B[i + 1]], [e * l, ...B[i]]], ink);
     }
+    for (const s of [-1, 1]) {
+      R.line([[0, s * w, eave], [body, s * w, eave]], 0.1, I.trim);
+      if (!R.shadow) for (let i = 0; i < 5; i++) R.glow([(i + 0.5) / 5 * body, s * (w + 0.04), eave + 0.06], V.bulbM, pick(I.bulbs, i));
+    }
+    if (!R.shadow) for (let i = 1; i < 4; i++) { const x = i / 3 * body; R.line([2, 3, 4, 5].map((k) => [x, A[k][0] * 1.005, A[k][1] * 1.01]), 0.06, I.trim); }
   });
 }
 

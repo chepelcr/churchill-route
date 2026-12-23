@@ -43,7 +43,7 @@ function leaves(R, key, g, k, S) {
   }));
 }
 // ── LA PLATAFORMA METÁLICA Y SU ESCALERA ──
-const M = GATE.metal, ST = GATE.stairs;
+const M = GATE.metal, ST = GATE.stairs, dotUV = (a, b) => a[0] * b[0] + a[1] * b[1];
 // una baranda a `hM` de lo que pisa cada punto: pasamanos, barra del medio y un balaustre cada tanto
 function handrail(R, pts) {
   R.at(pts[0][2] + M.handM, () => {
@@ -68,7 +68,7 @@ function stairs(R, L) {
   if (h > 0.3) for (const e of [-1, 1]) handrail(R, [at(x + e * w, top, h), at(x + e * w, foot, 0)]);
 }
 // el piso de rejilla con sus patas arriostradas; baranda en todo lo que no sea la escalera o el paso al carro
-function deck(R, L, gaps) {
+function deck(R, L, gaps, exit = null) {
   const { h, edgeM: r0, top: r1, wM, at, g } = L, cx = L.doorX != null ? 0 : L.x, a = cx - wM / 2, b = cx + wM / 2, c = at(cx, (r0 + r1) / 2), ang = Math.atan2(g.n[0], -g.n[1]);
   R.at(h, () => {
     R.box(c[0], c[1], h - M.slabM, h, wM, r1 - r0, { top: M.deck, side: M.side }, ang);
@@ -85,11 +85,11 @@ function deck(R, L, gaps) {
       }
     }
   });
-  const rung = (x, r) => at(x, r, h), w = ST.wM / 2, door = L.doorX ?? L.x, side = 0.95;
+  const rung = (x, r) => at(x, r, h), w = ST.wM / 2, door = L.doorX != null ? L.doorX * at(1, 0)[0] : L.x, side = 0.95;
   // el borde de afuera, abierto en cada escalera
   let from = a; for (const x of gaps.sort((p, q) => p - q)) { if (x - w - from > 0.15) handrail(R, [rung(from, r1), rung(x - w, r1)]); from = x + w; }
   if (b - from > 0.15) handrail(R, [rung(from, r1), rung(b, r1)]);
-  for (const x of [a, b]) handrail(R, [rung(x, r0 + 0.05), rung(x, r1)]);
+  for (const x of [a, b]) if (!exit || dotUV(at(x, 0), exit.n) < 0) handrail(R, [rung(x, r0 + 0.05), rung(x, r1)]);
   // y el de adentro, abierto donde queda la puerta del carro
   if (wM > 4) for (const [p, q] of [[a, door - side], [door + side, b]]) if (q - p > 0.3) handrail(R, [rung(p, r0 + 0.05), rung(q, r0 + 0.05)]);
 }
@@ -98,10 +98,10 @@ function landings(R, V) {
   const L = [landingOf(V, "in"), landingOf(V, "out")], same = Math.abs(L[0].g.a - L[1].g.a) < 0.01;
   for (const l of L) stairs(R, l);
   if (V.landing.own) return;
-  if (same) deck(R, L[0], L.map((l) => l.x)); else for (const l of L) deck(R, l, [l.x]);
+  if (V.landing.side) deck(R, L[0], [L[0].x], L[1].g); else if (same) deck(R, L[0], L.map((l) => l.x)); else for (const l of L) deck(R, l, [l.x]);
   // la gemela del otro lado, para quien opera el juego
   if (V.landing.mirror) {
-    const g = { ...L[0].g, n: L[0].g.n.map((c) => -c) }, s = [-g.n[1], g.n[0]], m = { ...L[0], g, x: 0, doorX: -V.landing.doorX, at: (x, r, z = 0) => [s[0] * x + g.n[0] * r, s[1] * x + g.n[1] * r, z] };
+    const g = { ...L[0].g, n: L[0].g.n.map((c) => -c) }, s = [-g.n[1], g.n[0]], m = { ...L[0], g, x: 0, at: (x, r, z = 0) => [s[0] * x + g.n[0] * r, s[1] * x + g.n[1] * r, z] };
     stairs(R, m); deck(R, m, [0]);
   }
 }

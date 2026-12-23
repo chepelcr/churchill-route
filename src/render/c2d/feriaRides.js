@@ -89,7 +89,9 @@ export function octopus(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nu
         if (!R.shadow) for (let j = 0; j < 7; j++) R.glow(at(0.3 + j * 0.1, V.armM * 0.62), V.bulbM, pick(I.bulbs, i + j + step));
       });
     });
-    R.at(end[2], () => R.line([end, put(car, [0, 0, ch])], 0.16, I.base));
+    // la horquilla que cuelga el carro: pasa por los dos lados de la persona, no por el medio
+    const top = ch + V.hangM, side = cd / 2 - 0.04;
+    piece(R, `pulpo:horquilla`, car, (R) => R.at(top, () => { R.line([[0, -side, ch * 0.72], [0, -side, top - 0.3], [0, -side + 0.3, top], [0, side - 0.3, top], [0, side, top - 0.3], [0, side, ch * 0.72]], V.forkM, I.trim); }));
     piece(R, `pulpo:carro:${i % I.cars.length}`, car, (R) => R.at(ch * 0.5, () => {
       const ink = pick(I.cars, i), n = 20, rim = (k, z) => loop(n, (q) => { const x = Math.cos(q), y = Math.sin(q); return [Math.sign(x) * Math.abs(x) ** 0.7 * cw / 2 * k, Math.sign(y) * Math.abs(y) ** 0.7 * cd / 2 * k, z]; });
       // la tina, con el hueco de su puerta del lado de afuera
@@ -144,17 +146,19 @@ export function swings(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nul
     });
   });
   for (let i = 0; i < V.chairs; i++) {
-    const { top, seat } = swingsChair(V, rM, M, i, F);
-    R.at(seat.p[2] + 0.7, () => { for (const e of [-1, 1]) R.line([[top[0] + seat.s[0] * e * 0.36, top[1] + seat.s[1] * e * 0.36, top[2]], put(seat, [0, e * 0.38, 0.75])], 0.05, I.chain); });
+    // las cadenas bajan de un separador más ancho que la persona, así no le pasan por los brazos ni por el pelo
+    const { top, seat } = swingsChair(V, rM, M, i, F), [sd, sw] = V.chairM, hw = sw / 2 + 0.06;
+    R.at(seat.p[2] + 0.7, () => { for (const e of [-1, 1]) R.line([top, put(seat, [0, e * hw, V.barM]), put(seat, [0, e * hw, 0.75])], 0.05, I.chain); R.line([put(seat, [0, -hw, V.barM]), put(seat, [0, hw, V.barM])], 0.08, I.trim); });
     piece(R, `sillas:silla:${i % I.seats.length}`, seat, (R) => R.at(0.2, () => {
       const ink = pick(I.seats, i);
-      R.box(0, 0, -0.08, 0.08, 0.8, 0.8, ink); R.box(-0.38, 0, 0, 0.85, 0.1, 0.8, ink);
+      R.box(0, 0, -0.08, 0.08, sd, sw, ink); R.box(-sd / 2, 0, 0, 1.05, 0.1, sw, ink);
+      for (const e of [-1, 1]) R.line([[-sd / 2, e * hw, 0], [-sd / 2, e * hw, 0.75], [0, e * hw, 0.75]], 0.06, I.trim);
     }));
     // la barra que lo asegura a uno: sube para sentarse y baja antes de arrancar
     const a = doorK(M, i) * 1.9, c = Math.cos(a), s = Math.sin(a);
-    piece(R, "sillas:barra", inside(seat, frame([-0.36, 0, 0.72], [c, 0, s], [-s, 0, c])), (R) => R.at(0, () => {
-      if (!R.shadow) for (const e of [-1, 1]) R.line([[0, e * 0.38, 0], [0.74, e * 0.38, -0.3]], 0.05, I.chain);
-      R.line([[0.74, -0.38, -0.3], [0.74, 0.38, -0.3]], 0.07, I.trim);
+    piece(R, "sillas:barra", inside(seat, frame([-sd / 2 + 0.02, 0, 0.78], [c, 0, s], [-s, 0, c])), (R) => R.at(0, () => {
+      if (!R.shadow) for (const e of [-1, 1]) R.line([[0, e * hw, 0], [sd + 0.1, e * hw, -0.3]], 0.05, I.chain);
+      R.line([[sd + 0.1, -hw, -0.3], [sd + 0.1, hw, -0.3]], 0.07, I.trim);
     }));
   }
   riders(R, "swings", V, rM, M, crew, t);

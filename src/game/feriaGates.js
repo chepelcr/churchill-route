@@ -52,14 +52,15 @@ export function wayAround(V, rM, from, goal, clearM, ok = () => true) {
 
 // ── LA PLATAFORMA Y SU ESCALERA ──  (`view3d.landing`: `hM` su alto, `edgeM` dónde empieza y `depthM` su fondo, desde el
 // centro del juego hacia la puerta; `wM` el largo; `own` si el juego ya trae su piso y sólo hace falta la escalera; `mirror`
-// si lleva otra igual del otro lado). La escalera baja derecho hacia cada puerta.
+// si lleva otra igual del otro lado; `side` si la salida es por la punta; `doorX` dónde queda la puerta del carro). La escalera baja derecho hacia cada puerta.
 const S = GATE.stairs;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 /** La de la puerta `key`: su marco y sus medidas. `at(x, r, z)`: un punto a `x` de lado y `r` hacia la puerta. */
 export function landingOf(V, key) {
   const L = V.landing, g = gatesOf(V)[key], s = [-g.n[1], g.n[0]], x = dot(g.p, s), at = (a, r, z = 0) => [s[0] * a + g.n[0] * r, s[1] * a + g.n[1] * r, z];
   if (!L) return { g, s, x, at, h: 0, top: dot(g.p, g.n), foot: dot(g.p, g.n), n: 0 };
-  const top = L.edgeM + L.depthM, n = Math.max(1, Math.ceil(L.hM / S.riseM));
+  // `side`: la salida baja por la punta de la misma plataforma, hacia el costado
+  const top = L.side && key === "out" ? L.wM / 2 : L.edgeM + L.depthM, n = Math.max(1, Math.ceil(L.hM / S.riseM));
   return { ...L, g, s, x, at, h: L.hM, top, n, foot: top + (n - 1) * S.runM + 0.12 };
 }
 /** De la puerta, por fuera, al borde de la plataforma: [u, v, alto]. */

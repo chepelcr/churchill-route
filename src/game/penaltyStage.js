@@ -16,16 +16,16 @@ export function penaltyVenue() {
   return isPenaltyStage(state.stage) && !state.won ? W.landmarkById(state.stage.venue) || null : null;
 }
 
-/** Terminó una tanda. Ganada, el nivel queda superado ya; los resultados salen cuando la cámara vuelva arriba. */
+/** Terminó la tanda y con ella el nivel: ganada, superado; perdida, perdido. Los resultados salen cuando la cámara vuelva arriba. */
 export function settlePenaltyStage(g, rival, coins) {
   if (!isPenaltyStage(state.stage)) return;
   const S = FOOTBALL.penalties.stageScore, scored = g.kicks[0].filter(Boolean).length, against = g.kicks[1].filter(Boolean).length;
   state.runCoins += coins;
   state.penaltyResult = { scored, against, rival };
-  if (g.winner !== 0) return;
-  state.score = scored * S.goal + (g.kicks[1].length - against) * S.stop + S.win;
-  state.won = true;
+  state.won = g.winner === 0;
   state.over = true;
+  state.score = scored * S.goal + (g.kicks[1].length - against) * S.stop + (state.won ? S.win : 0);
+  if (!state.won) return;
   markStageCleared(state.stage.id, state.score);
   analytics.track("stage_clear", { stage_id: state.stage.id, score: state.score });
 }

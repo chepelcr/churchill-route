@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import { GATE, gatesOf, landingOf, queueMarks } from "../src/game/feriaGates.js";
 import { advanceMotion, boardWay, brakeTo, SEATS, seatCount, seatFrame, steady } from "../src/game/feriaMotion.js";
+import { hammerCabin, hammerHalf, hammerHub, put } from "../src/game/feriaMotion.js";
+import { spells } from "../src/render/c2d/bulbFont.js";
 import { coasterTrack } from "../src/game/coasterTrack.js";
 
 const DT = 1 / 60;
@@ -39,7 +41,7 @@ test("la montaña rusa cierra, respeta su espacio y vuelve a la estación", () =
   }
   for (let i = 0; i < T.N; i++) for (let j = i + 20; j < T.N - Math.max(0, 20 - i); j++) {
     const a = T.rows[i].p, b = T.rows[j].p;
-    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < V.carM[1]) assert.ok(Math.abs(a[2] - b[2]) > 3.2, "una persona sentada pasa por debajo");
+    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < V.carM[1]) assert.ok(Math.abs(a[2] - b[2]) > 3.6, "una persona sentada pasa por debajo");
   }
   const { M } = run("gusano", 6.08, (M, t) => { if (t > 20) M.want = 0; return M.docked; });
   assert.ok(M.docked && Math.abs((M.s - C.dockM) / T.L - Math.round((M.s - C.dockM) / T.L)) < 1e-6);
@@ -80,4 +82,59 @@ test("de la puerta al asiento se sube por gradas: nunca un escalón que haya que
     }
     assert.ok(queueMarks(V, 3).length === 3, `${kind}: sin fila`);
   }
+});
+
+test("por cada puerta pasa la persona más alta con afro, sin tocar el letrero", async () => {
+  const { carveAvatar, normalizeAvatar, statureOf } = await import("../src/avatar/index.js").then(async (m) => ({ ...m, ...(await import("../src/avatar/voxel.js")) }));
+  const { lookFor } = await import("../src/avatar/people.js"), AVATARS = (await import("../src/assets/avatars.json", { with: { type: "json" } })).default;
+  const who = normalizeAvatar({ ...lookFor("feria", "puerta"), height: 2, weight: 2, hair: { style: "afro", color: "#222222" } });
+  const carved = carveAvatar(who), k = AVATARS.gait.scale.walkTopM * statureOf(who) / carved.crown;
+  let top = 0, side = 0;
+  for (let i = 0; i < carved.positions.length; i += 3) { side = Math.max(side, Math.abs(carved.positions[i])); top = Math.max(top, carved.positions[i + 1]); }
+  assert.ok(top * k > 3.2, "la persona de la prueba es alta");
+  assert.ok(GATE.heightM - GATE.boardM > top * k + 0.3, `el arco deja ${GATE.heightM - GATE.boardM} m y pasa alguien de ${(top * k).toFixed(2)}`);
+  assert.ok(GATE.wM > side * k * 2 + 0.6, "a lo ancho también");
+  // y bajo el techo de la estación, parada en el andén
+  for (const [kind, { view3d: V }] of Object.entries(FERIA)) { const st = V?.coaster?.station; if (st) assert.ok(st.roofM - st.hM > top * k + 0.2, kind); }
+});
+
+const RADII = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, gusano: 6.08, carrusel: 6.72, chocones: 32 };
+test("la persona más grande con afro cabe sentada: ni por los lados, ni en el techo, ni en el respaldo de al lado", async () => {
+  const { biggest, seatedBody } = await import("./lib/seatedBody.mjs");
+  const B = Object.values(seatedBody(biggest())), lo = (k) => Math.min(...B.map((b) => b[k])), hi = (k) => Math.max(...B.map((b) => b[k]));
+  const body = { back: -lo(0), front: hi(1), half: hi(3), top: hi(5) }, trunk = seatedBody(biggest()), wide = Math.max(trunk.body[3], trunk.legs[3]);
+  assert.ok(body.top > 2.8 && body.half > 0.75, "la persona de la prueba es grande");
+  const V = (k) => FERIA[k].view3d, BENCH = 0.41, fits = (name, room) => { for (const k in room) assert.ok(room[k] >= body[k] - 1e-9, `${name}: ${k} deja ${room[k].toFixed(2)} m y ocupa ${body[k].toFixed(2)}`); };
+  const w = V("rueda"), W2 = w.cabinM[0] / 2, at = w.cabinM[0] * 0.26;
+  fits("rueda", { back: W2 - at, half: w.cabinM[1] / 2, top: w.cabinM[2] - 0.32 - (w.benchM - BENCH) });
+  assert.ok(w.depthM / 2 > w.cabinM[1] / 2, "la góndola pasa entre los dos aros");
+  const h = V("martillo"), feet = h.seatHM - BENCH;
+  fits("martillo", { top: h.cabM[2] / 2 - feet, half: h.cabM[1] / 2 - h.sideM + (h.sideM - body.half) });
+  assert.ok(h.cabM[1] / 2 - h.sideM >= wide, "no se sale por la ventana"); assert.ok(h.sideM * 2 >= wide * 2, "caben dos por fila");
+  assert.ok(h.rowsM.every((x, i) => (h.rowsM[i + 1] ?? h.cabM[0] / 2) - x > body.front), "caben las piernas");
+  const o = V("pulpo"); fits("pulpo", { half: o.carM[1] / 2 - 0.04, back: 1, top: o.carM[2] + o.hangM - (o.carM[2] * 0.45 - BENCH) });
+  const s = V("sillas"); fits("sillas", { half: s.chairM[1] / 2 + 0.06, top: s.barM - 0.08 + BENCH });
+  assert.ok(s.chainM * s.shortK > s.barM, "el separador cuelga de su cadena");
+  const g = V("gusano"); assert.ok(g.carM[1] / 2 - 0.2 >= wide, "gusanito: el cuerpo no atraviesa la lata"); fits("gusanito", { front: g.carM[0] / 2 + 0.1, back: g.coaster.gapM - body.front });
+  // las cabezas de dos vecinos no se meten una en la otra, ande como ande el juego
+  const seen = Array.from({ length: 24 }, () => 0);
+  for (const [kind, rM] of Object.entries(RADII)) {
+    const A = V(kind), n = seatCount(A.form, A);
+    for (const q of seen.keys()) {
+      const M = { ...steady(A, q * 1.7, 0), power: q % 3 / 2 }, heads = Array.from({ length: n }, (_, i) => { const F = seatFrame(A.form, A, rM, M, i, A.form === "wheel" && i % 2); return F.p.map((p, k) => p + F.up[k] * 2.1 - F.f[k] * 0.1); });
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const d = Math.hypot(...heads[i].map((p, k) => p - heads[j][k])); assert.ok(d > 1.2, `${kind}: las plazas ${i} y ${j} quedan a ${d.toFixed(2)} m`); }
+    }
+  }
+});
+
+test("la cabina del martillo da la vuelta sin tocar el piso, el mástil, la plataforma ni la caseta, y su rótulo se escribe entero", () => {
+  const V = FERIA.martillo.view3d, rM = RADII.martillo, [l, w, h] = V.cabM.map((v) => v / 2), hub = hammerHub(V, rM), rest = { th: 0 };
+  let low = 99; for (let th = -3.2; th < 3.2; th += 0.05) for (const e of [-1, 1]) for (const x of [0, l]) low = Math.min(low, put(hammerHalf(V, hammerCabin(V, rM, { th }, 0), e), [x, 0, -h])[2]);
+  assert.ok(low > V.baseM[2] + 0.3, `roza el piso (${low})`); assert.ok(hub > V.sign.rM[1] + V.baseM[2] + 0.3, "el rótulo roza el piso");
+  assert.ok(V.armOutM - w > V.mastM[1] / 2 + 0.2, "roza el mástil");
+  assert.ok(V.armOutM + w < V.landing.edgeM && V.armOutM + w < V.boothM[1] - V.boothM[2], "roza la plataforma o la caseta");
+  const door = put(hammerHalf(V, hammerCabin(V, rM, rest, 0), 1), [(V.doorM[0] + V.doorM[1]) / 2, 0, V.seatHM - 0.41]);
+  assert.ok(Math.abs(door[2] - V.landing.hM) < 0.05 && Math.abs(door[0] - V.landing.doorX) < 0.05, `se entra a nivel: ${door}`);
+  assert.ok(spells(V.sign.text), "al rótulo le faltan letras");
+  const foot = V.landing.edgeM + V.landing.depthM + (Math.ceil(V.landing.hM / 0.27) - 1) * 0.3 + 0.12; assert.ok(foot < V.gates.in[1] - 0.2, "la escalera pega en el portón");
 });

@@ -211,14 +211,8 @@
         { "id": "rival", "region": "main", "when": "picking" },
         { "id": "result", "region": "main", "when": "finished" },
         { "id": "start", "region": "actions", "when": "picking" },
-        { "id": "again", "region": "actions", "when": "canRetry" },
-        {
-          "id": "finish",
-          "region": "actions",
-          "when": "stageWon",
-          "note": "en el nivel de Historia, ganada la tanda sólo queda salir: la cámara sube y vienen los resultados"
-        },
-        { "id": "leave", "region": "actions", "when": "canLeave" }
+        { "id": "again", "region": "actions", "when": "finished" },
+        { "id": "leave", "region": "actions" }
       ]
     },
     "paused": {

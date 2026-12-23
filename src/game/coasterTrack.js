@@ -25,6 +25,13 @@ export function coasterTrack(V) {
   const L = len[fine.length], N = Math.round(L / STEP), rows = [];
   for (let i = 0, j = 0; i < N; i++) { const s = i / N * L; while (len[j + 1] < s) j++; rows.push({ p: lerp(fine[j], fine[(j + 1) % fine.length], (s - len[j]) / (len[j + 1] - len[j])) }); }
   const wrap = (i) => rows[((i % N) + N) % N];
+  // las cimas y los valles, redondeados en `smoothM` metros a cada lado: en un valle cerrado las cabezas de dos vagones se
+  // juntan (`tools/test-feria-motion.mjs`)
+  const w = Math.round((C.smoothM || 0) / (L / N));
+  for (let pass = 0; w && pass < 2; pass++) {
+    const z = rows.map((r) => r.p[2]);
+    rows.forEach((r, i) => { let sum = 0; for (let k = -w; k <= w; k++) sum += z[(((i + k) % N) + N) % N]; r.p[2] = sum / (2 * w + 1); });
+  }
   rows.forEach((r, i) => { r.f = unit(wrap(i + 1).p.map((x, k) => x - wrap(i - 1).p[k])); });
   const H = max(...rows.map((r) => r.p[2]));
   rows.forEach((r, i) => {

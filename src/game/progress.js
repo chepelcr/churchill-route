@@ -37,15 +37,15 @@ function freshProgress() {
 }
 export function isMvpLocked(id) { return MVP_LOCKED.includes(id); }
 /**
- * ¿Está cerrado el nivel `i`? A STAGE MAY STAND OUTSIDE THE CHAIN, and that is TWO properties, not one: an `openAlways`
- * stage never locks, AND never gates the one after it. Only the first half would leave everything behind it still behind
- * it — la Travesía once sat fourth and put four levels behind it. Lo preguntan la lista de niveles y el botón «Siguiente»:
- * un nivel siempre abierto en medio de la cadena no puede ser un atajo al que le sigue.
+ * ¿Está cerrado el nivel `i`? LOS NIVELES VAN EN ORDEN: cada uno abre cuando se gana el anterior, los de penales y la
+ * Travesía incluidos. Uno que ya se ganó no se vuelve a cerrar, así que meter un nivel en medio de la cadena no le quita
+ * a nadie los que ya había pasado. Lo preguntan la lista de niveles y el botón «Siguiente». Un nivel `openAlways` se
+ * sale de la cadena por los dos lados: no se bloquea y no bloquea al que sigue.
  */
 export function isStageLocked(i) {
-  const stage = W.STAGES[i], gate = stageGate(i);
+  const stage = W.STAGES[i], gate = stageGate(i), cleared = state.progress.clearedStages;
   if (isMvpLocked(stage.district)) return true;
-  return !stage.openAlways && !!gate && !state.progress.clearedStages.includes(gate.id);
+  return !stage.openAlways && !cleared.includes(stage.id) && !!gate && !cleared.includes(gate.id);
 }
 /** El nivel que hay que superar para abrir el `i`: el más cercano de atrás que sí cierra. */
 export function stageGate(i) {
@@ -54,9 +54,23 @@ export function stageGate(i) {
 //: LO QUE RECORRER YA TIENE ABIERTO sin que el progreso lo diga (`unlocks.exploreOpen`). Es una
 //: pregunta del MODO y no del guardado: Historia conserva su orden y `progress.unlocked` no cambia.
 const EXPLORE_OPEN = PROGRESSION.unlocks.exploreOpen || [];
-/** ¿Se puede andar por este barrio en Recorrer? Lo desbloqueado o lo que el modo abre de entrada. */
+// HASTA DÓNDE LLEGAN LOS NIVELES, en x: el quiosco o el cliente más al este de cada uno. Las vallas de Recorrer salen de
+// ahí y no de una lista de barrios: Mata de Limón y Caldera quedan pasando Chacarita, El Roble y Barranca, que ningún
+// nivel abre, y con la lista la valla de Chacarita —en La Angostura— no se quitaba nunca, ni con todo ganado.
+const eastOf = (stage) => Math.max(-Infinity, ...[...(stage.kiosks || []).map((id) => W.landmarkById(id)), ...(stage.customers || []).map((id) => W.customerById(id))].filter(Boolean).map((p) => p.x));
+const deliveries = () => W.STAGES.map((s, i) => ({ s, i, east: eastOf(s) })).filter((r) => Number.isFinite(r.east));
+/** ¿Se puede andar por este barrio en Recorrer? Lo desbloqueado, lo que el modo abre de entrada, y todo lo que queda de
+ *  camino a un nivel que ya se puede jugar. Con todos los repartos ganados, el mapa entero. */
 export function openInExplore(id) {
-  return EXPLORE_OPEN.includes(id) || !!state.progress?.unlocked.includes(id);
+  if (EXPLORE_OPEN.includes(id) || state.progress?.unlocked.includes(id)) return true;
+  const d = W.DISTRICTS.find((x) => x.id === id), runs = deliveries();
+  return !!d && !!state.progress && (runs.some((r) => r.east > d.x0 && !isStageLocked(r.i))
+    || runs.every((r) => state.progress.clearedStages.includes(r.s.id)));
+}
+/** El número del nivel que hay que ganar para que se quite la valla de un barrio: lo que dice su rótulo. */
+export function opensAfter(d) {
+  const runs = deliveries(), first = runs.find((r) => r.east > d.x0), opener = W.STAGES.find((s) => s.unlock === d.id);
+  return Math.min(first ? stageGate(first.i)?.num ?? 0 : runs.at(-1).s.num, opener?.num ?? Infinity);
 }
 /**
  * The MVP gate, as the BARRIOS THEMSELVES rather than a line.
@@ -154,12 +168,10 @@ export function rebuildBarriers() {
     if (isMvpLocked(d.id)) continue; // already behind the MVP wall
     if (openInExplore(d.id)) continue;
     // place a barrier at the district's western edge
-    // required stage = the story stage whose clear unlocks this district
-    const unlockStage = W.STAGES.findIndex(s => s.unlock === d.id);
     state.barriers.push({
       x: d.x0 + 4,
       district: d.id,
-      requiredStage: unlockStage >= 0 ? unlockStage + 1 : i,
+      requiredStage: opensAfter(d),
     });
   }
 }

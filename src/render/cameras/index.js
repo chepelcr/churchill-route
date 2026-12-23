@@ -267,16 +267,6 @@ function rayOf(shoot, nx, ny) {
   const { r, u, b } = frameOf(shoot.pose), t = Math.tan(shoot.pose.fovDeg / 2 * RAD);
   return { eye: metres(shoot.pose.eye), d: [0, 1, 2].map((i) => -b[i] - r[i] * nx * t * shoot.aspect + u[i] * ny * t) };
 }
-/** Dónde cae un punto de la pantalla sobre el plano del arco, en metros del modelo. */
-export function pickGoal(shoot, nx, ny) {
-  if (!shoot.pose) return null;
-  const { eye, d } = rayOf(shoot, nx, ny), G = shoot.G;
-  const n = [G.ca * shoot.end, G.sa * shoot.end], o = metres([...shotPoint(shoot, 0, 0, 0).slice(0, 2), W.groundZAt(G.F.cx, G.F.cy)]);
-  const k = ((o[0] - eye[0]) * n[0] + (o[1] - eye[1]) * n[1]) / (d[0] * n[0] + d[1] * n[1]);
-  if (!(k > 0)) return null;
-  const x = eye[0] + d[0] * k - o[0], y = eye[1] + d[1] * k - o[1];
-  return { x: (x * -G.sa + y * G.ca) * shoot.end / shoot.kx, y: (eye[2] + d[2] * k - o[2]) / shoot.ky };
-}
 // LA RESORTERA vive en el piso, alrededor de quien tira: `side` metros a su derecha y `back` hacia la cámara
 /** De la resortera a la pantalla (−1…1); null si queda detrás del ojo. */
 export function slingToScreen(shoot, side, back) {

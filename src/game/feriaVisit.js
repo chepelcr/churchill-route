@@ -7,7 +7,7 @@
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { attractionContact, contactR } from "./attractionContact.js";
+import { attractionContact } from "./attractionContact.js";
 import { advanceMotion, brakeTo, gateK, openGate, release, rinkCar, seatFrame } from "./feriaMotion.js";
 import { motionOf, rideAt } from "./feriaRides.js";
 import { beyond, gatesOf, wayAround } from "./feriaGates.js";
@@ -22,16 +22,28 @@ const { cos, sin, hypot, atan2, min, max } = Math;
 const GATE_OUT = 1.3;
 const clamp = (n, a, b) => max(a, min(b, n));
 
-/** El juego que se ofrece a quien está a pie: el más cercano con vuelta, a `reachM` de lo que choca. null si ninguno. */
+/** El juego al que se le puede entrar desde donde uno está: SÓLO junto a su puerta de entrada. null si ninguno. */
 export function rideOffer(walk) {
-  if (walk?.phase !== "walking" || walk.place !== "feria" || walk.visit || walk.photo || walk.library) return null;
   let best = null;
-  for (const A of W.ATTRACTIONS || []) {
-    if (!FERIA[A.kind]?.view3d?.ride || !attractionContact(A, walk.actor, RIDES.reachM * ppm, ppm)) continue;
-    const d = hypot(A.x - walk.actor.x, A.y - walk.actor.y) - contactR(A);
-    if (!best || d < best.d) best = { A, d };
-  }
+  if (free(walk)) for (const { A, near, exit } of ridesAround(walk)) if (near <= RIDES.gateReachM && near < exit && (!best || near < best.near)) best = { A, near };
   return best?.A ?? null;
+}
+/** El juego que uno tiene al lado sin estar en su entrada (también frente a la salida): para decirle por dónde es. */
+export function entranceHint(walk) {
+  if (!free(walk) || rideOffer(walk)) return null;
+  const p = { ...walk.actor };
+  return ridesAround(walk).filter(({ A, exit }) => exit <= RIDES.gateReachM || attractionContact(A, p, RIDES.reachM * ppm, ppm)).sort((a, b) => Math.min(a.near, a.exit) - Math.min(b.near, b.exit))[0]?.A ?? null;
+}
+const free = (walk) => walk?.phase === "walking" && walk.place === "feria" && !walk.visit && !walk.photo && !walk.library;
+// cada juego con vuelta y a cuántos metros quedan sus dos puertas
+function ridesAround(walk) {
+  const out = [];
+  for (const A of W.ATTRACTIONS || []) {
+    if (!FERIA[A.kind]?.view3d?.ride || hypot(A.x - walk.actor.x, A.y - walk.actor.y) > 60 * ppm) continue;
+    const ride = rideAt(A), p = toRide(ride, walk.actor), G = gatesOf(ride.V), to = (g) => hypot(p[0] - g.p[0], p[1] - g.p[1]);
+    out.push({ A, near: to(G.in), exit: to(G.out) });
+  }
+  return out;
 }
 
 export function mountRide(walk, footing = () => true) {

@@ -15,28 +15,35 @@ export function hangAt(V, rM, bridge, i, n) {
   return [u, bridge === "front" ? v1 - V.trussInM : v0 + V.trussInM, V.trussM - 0.25];
 }
 
+/** El aparato: cuelga en `at` y mira hacia `d`; su lente —de donde sale el haz— queda en la punta de su cuerpo. */
+const lens = (at, d, body) => at.map((v, k) => v + d[k] * (body[0] + 0.02));
+
 /**
- * Los haces de este instante: `{ kind, i, o, end, ink, lands, rM }`. `kind` "laser" es una raya fina que barre por
+ * Los haces de este instante: `{ kind, i, at, d, o, end, ink, lands, rM }`. `at` es donde cuelga el aparato, `d` hacia
+ * dónde mira y `o` su lente: el haz va de `o` a `end` por el eje del aparato. `kind` "laser" es una raya fina que barre por
  * encima del público, y la que baja termina en el tablado (`lands`); "wash" es una cabeza móvil: un cono ancho que
  * siempre cae sobre la pista, con `rM` de pozo.
  */
 export function djBeams(V, rM, t) {
   const S = V.show, L = S.lasers, W = S.wash, out = [];
   for (let i = 0; i < L.count; i++) {
-    const o = hangAt(V, rM, "back", i, L.count), k = L.count > 1 ? i / (L.count - 1) - 0.5 : 0;
+    const at = hangAt(V, rM, "back", i, L.count), k = L.count > 1 ? i / (L.count - 1) - 0.5 : 0;
     const yaw = (-k * L.crossDeg + Math.sin(t * L.speed * TAU + i * 0.83) * L.sweepDeg) * RAD;
     const el = (L.tiltDeg + Math.sin(t * L.speed * 0.71 * TAU + i * 1.9) * L.nodDeg) * RAD;
+    at[1] += L.outM;
     const d = [Math.sin(yaw) * Math.cos(el), Math.cos(yaw) * Math.cos(el), Math.sin(el)];
+    const o = lens(at, d, L.bodyM);
     const floor = d[2] < 0 ? -o[2] / d[2] : Infinity, len = Math.min(L.lengthM, floor);
-    out.push({ kind: "laser", i, o, end: [o[0] + d[0] * len, o[1] + d[1] * len, o[2] + d[2] * len],
+    out.push({ kind: "laser", i, at, d, o, end: [o[0] + d[0] * len, o[1] + d[1] * len, o[2] + d[2] * len],
       ink: pick(L.inks, i), lands: floor <= L.lengthM, rM: L.spotM });
   }
   const [, , , v1] = deckOf(V, rM);
   for (let i = 0; i < W.count; i++) {
-    const o = hangAt(V, rM, "front", i, W.count), a = t * W.speed * TAU + i * 2.1;
-    const end = [o[0] * W.gatherK + Math.sin(a) * W.panM, v1 + W.reachM[0] + (W.reachM[1] - W.reachM[0]) * (0.5 + 0.5 * Math.sin(a * 0.7 + i)), 0];
+    const at = hangAt(V, rM, "front", i, W.count), a = t * W.speed * TAU + i * 2.1;
+    const end = [at[0] * W.gatherK + Math.sin(a) * W.panM, v1 + W.reachM[0] + (W.reachM[1] - W.reachM[0]) * (0.5 + 0.5 * Math.sin(a * 0.7 + i)), 0];
+    const l = Math.hypot(...end.map((v, k) => v - at[k])), d = end.map((v, k) => (v - at[k]) / l), o = lens(at, d, W.bodyM);
     // cada compás cambia de color, corrido de una cabeza a la otra
-    out.push({ kind: "wash", i, o, end, ink: pick(W.inks, i + Math.floor(t * V.pump.speed / 4)), lands: true, rM: W.poolM });
+    out.push({ kind: "wash", i, at, d, o, end, ink: pick(W.inks, i + Math.floor(t * V.pump.speed / 4)), lands: true, rM: W.poolM });
   }
   return out;
 }

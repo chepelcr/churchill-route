@@ -3,7 +3,7 @@
 // El mundo dice cuál suelo es (`manifest.feria`), `materials.json → feria.deck` cómo se ve y `domain/feriaDeck.js` cuánto
 // sube. DOS CAPAS, UNA RECETA:
 //   * en el lienzo el tablado es el plano de la pantalla —el del carro— y su canto BAJA (`drawSides`);
-//   * en 3D es un piso de verdad (`three/feriaDeck.js`: las mismas tablas de `paintPlanks` como textura, a `riseM`), y acá
+//   * en 3D es un piso de verdad (`three/feriaDeck.js`: con un mosaico fino de tablas, `paintBoardTile`, a `riseM`), y acá
 //     sólo se ENTREGA lo que lleva cuerpo: la viga del canto, los pilotes, la rampa y la baranda. En la textura del suelo de
 //     cerca no se pinta nada: horneados ahí, los pilotes y la baranda salían dibujados en el piso y corridos hacia el mar.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -156,40 +156,63 @@ function giveDeck3d(L, SK) {
 }
 
 // ── las tablas ──
-/** LAS TABLAS del lote y de su rampa sobre `g`, en px de mundo. `fine`: de cerca, con la veta de cada tabla y sus clavos. */
-export function paintPlanks(g, L, C, fine = false) {
-  const S = DECK.structure;
+/** LAS TABLAS EN EL LIENZO: el lote y su rampa, en la paleta `C` de la hora. */
+export function paintPlanks(g, L, C) {
   if (!L._path) L._path = flatMultiPath(L.polys);
   if (!L._ramp && L.ramp?.length) L._ramp = flatMultiPath(L.ramp);
-  const plank = DECK.plankM * PX_PER_M, joist = DECK.joistM * PX_PER_M;
-  const boards = (path, base, across) => {
+  const w = DECK.plankM * PX_PER_M, joist = DECK.joistM * PX_PER_M;
+  const boards = (path, base) => {
     g.fillStyle = base; g.fill(path, "evenodd");
     g.save(); g.clip(path, "evenodd");
     // en el marco del lote: u a lo largo de la calle, v mar adentro
-    g.translate(L.cx, L.cy); g.rotate((L.ang || 0) + (across ? Math.PI / 2 : 0));
-    const hu = Math.max(L.x1 - L.x0, L.y1 - L.y0) * 0.6 + 60, hv = hu, w = fine ? plank / 4 : plank, n = Math.ceil(hu / w);
-    for (let i = -n; i <= n; i++) {
-      if (!fine) { if (i % 2 === 0) { g.fillStyle = C.plankAlt; g.fillRect(i * w, -hv, w, hv * 2); } continue; }
-      g.fillStyle = mixColor(i & 1 ? C.plankAlt : base, C.edge, hash01(i * 12.7 + (across ? 5 : 0)) * S.jitterK); g.fillRect(i * w, -hv, w, hv * 2);
-    }
-    g.strokeStyle = C.seam; g.lineWidth = fine ? 0.12 : 1;
-    g.beginPath();
+    g.translate(L.cx, L.cy); g.rotate(L.ang || 0);
+    const hu = Math.max(L.x1 - L.x0, L.y1 - L.y0) * 0.6 + 60, hv = hu, n = Math.ceil(hu / w);
+    g.fillStyle = C.plankAlt;
+    for (let i = -n; i <= n; i++) if (i % 2 === 0) g.fillRect(i * w, -hv, w, hv * 2);
+    g.strokeStyle = C.seam; g.lineWidth = 1; g.beginPath();
     for (let i = -n; i <= n; i++) { g.moveTo(i * w, -hv); g.lineTo(i * w, hv); }
-    // de cerca, cada tabla se corta en su propio sitio
-    if (fine) for (let i = -n; i < n; i++) for (let v = -hv + hash01(i * 3.1) * joist * 1.5; v < hv; v += joist * 1.5) { g.moveTo(i * w, v); g.lineTo((i + 1) * w, v); }
     g.stroke();
-    if (fine) {
-      g.fillStyle = S.nail;
-      for (let i = -n; i < n; i++) for (let v = -hv + hash01(i * 3.1) * joist * 1.5; v < hv; v += joist * 1.5) for (const e of [-0.45, 0.45]) for (const f of [0.25, 0.75]) g.fillRect((i + f) * w - 0.07, v + e, 0.14, 0.14);
-    } else {
-      g.strokeStyle = C.joist; g.lineWidth = 2; g.beginPath();
-      for (let v = -Math.ceil(hv / joist) * joist; v <= hv; v += joist) { g.moveTo(-hu, v); g.lineTo(hu, v); }
-      g.stroke();
-    }
+    g.strokeStyle = C.joist; g.lineWidth = 2; g.beginPath();
+    for (let v = -Math.ceil(hv / joist) * joist; v <= hv; v += joist) { g.moveTo(-hu, v); g.lineTo(hu, v); }
+    g.stroke();
     g.restore();
   };
-  if (L._ramp) boards(L._ramp, C.ramp, fine);
-  boards(L._path, C.plank, false);
+  if (L._ramp) boards(L._ramp, C.ramp);
+  boards(L._path, C.plank);
+}
+
+/** Lo que mide el mosaico de las tablas de cerca, en metros: [a lo ancho de las tablas, a lo largo]. */
+export const BOARD_TILE_M = [DECK.structure.boards.n * DECK.plankM / 4, DECK.joistM * 1.5];
+/** LAS TABLAS DE CERCA, para la vista 3D (`three/feriaDeck.js`): un mosaico de `BOARD_TILE_M` que calza consigo mismo por los
+ *  cuatro lados. `w`, `h`: su tamaño en píxeles. Cada tabla lleva su tono, sus vetas, a veces un nudo, y se corta en su sitio. */
+export function paintBoardTile(g, w, h, C) {
+  const S = DECK.structure, B = S.boards, [WM, LM] = BOARD_TILE_M, b = WM / B.n;
+  g.save(); g.scale(w / WM, h / LM);
+  for (let i = 0; i < B.n; i++) {
+    const x = i * b, r = (q) => hash01(i * 12.7 + q * 3.31), cut = r(1) * LM;
+    g.fillStyle = mixColor(i & 1 ? C.plankAlt : C.plank, C.edge, r(2) * S.jitterK); g.fillRect(x, 0, b, LM);
+    g.save(); g.beginPath(); g.rect(x, 0, b, LM); g.clip();
+    // las vetas ondulan con vueltas enteras de la tabla, para que el mosaico empalme
+    g.lineWidth = B.streakM;
+    for (let q = 0; q < B.streaks; q++) {
+      const at = x + b * r(10 + q), amp = b * 0.05 * r(40 + q), turns = 1 + Math.floor(3 * r(70 + q)), ph = TAU * r(100 + q);
+      g.strokeStyle = q % 3 ? B.dark : B.light; g.beginPath();
+      for (let k = 0; k <= 48; k++) g.lineTo(at + amp * Math.sin(ph + TAU * turns * k / 48), LM * k / 48);
+      g.stroke();
+    }
+    if (r(3) < B.knotK) {
+      const kx = x + b * (0.3 + 0.4 * r(4)), ky = LM * (0.1 + 0.8 * r(5));
+      g.fillStyle = B.knot; g.beginPath(); g.ellipse(kx, ky, B.knotM * 0.55, B.knotM, 0, 0, TAU); g.fill();
+      g.strokeStyle = B.dark;
+      for (const e of [1.5, 2.1]) { g.beginPath(); g.ellipse(kx, ky, B.knotM * 0.55 * e, B.knotM * e * 1.3, 0, 0, TAU); g.stroke(); }
+    }
+    g.restore();
+    g.fillStyle = C.seam; g.fillRect(x, 0, B.seamM / 2, LM); g.fillRect(x + b - B.seamM / 2, 0, B.seamM / 2, LM);
+    g.fillRect(x, cut - B.seamM / 2, b, B.seamM);
+    g.fillStyle = S.nail;
+    for (const e of [-0.12, 0.12]) for (const f of [0.25, 0.75]) { g.beginPath(); g.arc(x + f * b, (cut + e + LM) % LM, B.nailM / 2, 0, TAU); g.fill(); }
+  }
+  g.restore();
 }
 
 /** EL CANTO EN EL LIENZO: baja `sides.depthM` con el pinhole de la casa y se ve sólo donde la cámara lo deja ver. */

@@ -8,7 +8,7 @@ import { groundById, teamById } from "../../game/matches.js";
 import { Game } from "../../game/index.js";
 import { aimSide, charge, dive, prize, pull, release, stepShootout } from "../../game/penalties.js";
 import { leaveShootout, restartShootout, setShootoutTeams } from "../../game/shootout.js";
-import { pickGoal, pickSling, slingDown, slingToScreen } from "../../render/cameras/index.js";
+import { pickSling, slingDown, slingToScreen } from "../../render/cameras/index.js";
 import { isPenaltyStage, settlePenaltyStage } from "../../game/penaltyStage.js";
 import { currentPlayer } from "../../game/profile.js";
 import { useT } from "../../i18n/index.js";
@@ -23,7 +23,7 @@ import { PixelCells } from "../avatar/PixelAvatar.jsx";
 // —cualquiera, juegue hoy o no— y se tira y se ataja por turnos. Puntarenas es local: si elegís otro, el rival es
 // Puntarenas; con Puntarenas, el que esté jugando ahí, o el que querás. Se tira con una resortera: se jala hacia atrás y se
 // En el nivel de Historia no se elige: se juega por Puntarenas contra el que esté ahí, y se gana la tanda para superarlo.
-// suelta, y la flecha pintada en el césped (`three/pullArrow.js`) dice cómo: pasada la raya es inestable; se ataja tocando el lado y la altura. En teclado, flechas y espacio. El reloj del mundo queda en pausa (`App.jsx`).
+// suelta, y la flecha pintada en el césped (`three/pullArrow.js`) dice cómo: pasada la raya es inestable; se ataja tocando el lado, y las manos buscan la bola solas. En teclado, flechas y espacio. El reloj del mundo queda en pausa (`App.jsx`).
 const { teams, home, penalties: P } = FOOTBALL;
 const SOUND = { whistle: "whistle", kick: "kick", save: "crowd_ooh", out: "crowd_ooh" };
 
@@ -34,14 +34,14 @@ function Stage({ shoot, onScore, onOver }) {
   useEffect(() => {
     let raf = 0, last = 0, seen = "";
     const g = shoot.g, keys = new Set(), el = pad.current;
-    const at = (e) => { const r = el.getBoundingClientRect(); return pickGoal(shoot, (e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); };
     // atajando se ve el arco desde atrás: la derecha de la pantalla es la izquierda del que tira
     const right = () => (g.turn === 1 ? -1 : 1), aiming = () => g.phase === "aim" && shoot.settled;
     let from = null;
     const down = (e) => {
       if (aiming()) { el.setPointerCapture?.(e.pointerId); from = [e.pointerId, e.clientX, e.clientY]; g.charging = false; g.power = 0; return; }
-      const p = at(e);
-      if (p) dive(g, p.x, p.y);
+      // atajando, media pantalla es un lado y media el otro
+      const r = el.getBoundingClientRect();
+      dive(g, right() * (e.clientX - r.left < r.width / 2 ? -1 : 1));
     };
     const move = (e) => {
       if (from?.[0] !== e.pointerId) return;
@@ -65,7 +65,7 @@ function Stage({ shoot, onScore, onOver }) {
       if (k === "Space" && aiming()) charge(g);
       if (g.turn === 1) {
         const s = right() * ((k === "ArrowRight") - (k === "ArrowLeft"));
-        if (s || k !== "Space") dive(g, s * P.keeperDiveM * 0.8, keys.has("ArrowUp") ? 1.8 : keys.has("ArrowDown") ? 0.4 : 1);
+        if (s) dive(g, s);
       }
     };
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move);
@@ -87,8 +87,9 @@ function Stage({ shoot, onScore, onOver }) {
       }
       if (aiming()) shoot.down = slingDown(shoot);
       el.dataset.pulling = aiming() && g.power > 0;
-      const now_ = `${g.phase}|${g.turn}|${g.outcome}|${shoot.settled}`;
-      if (now_ !== seen) { seen = now_; setView({ phase: g.phase, turn: g.turn, outcome: g.outcome, settled: shoot.settled }); }
+      const dove = g.turn === 1 && g.keeper.dive ? right() * Math.sign(g.keeper.dive.x) : 0;
+      const now_ = `${g.phase}|${g.turn}|${g.outcome}|${shoot.settled}|${dove}`;
+      if (now_ !== seen) { seen = now_; setView({ phase: g.phase, turn: g.turn, outcome: g.outcome, settled: shoot.settled, dove }); }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -96,11 +97,13 @@ function Stage({ shoot, onScore, onOver }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const aiming = view.phase === "aim" && view.settled;
   const shout = view.phase === "result" && t("penalties." + view.outcome);
-  const help = aiming ? "penalties.aim" : view.turn === 1 && ["ready", "run"].includes(view.phase) ? "penalties.dive" : null;
+  const help = aiming ? "penalties.aim" : view.turn === 1 && ["ready", "run", "fly"].includes(view.phase) && !view.dove ? "penalties.dive" : null;
   return <>
     <div ref={pad} className="penalty-pad" data-phase={view.phase} data-turn={view.turn} data-settled={view.settled} role="img" aria-label={t("penalties.canvas")} />
+    {view.turn === 1 && view.settled && ["ready", "run", "fly"].includes(view.phase) && [-1, 1].map((s) => <span key={s} className="penalty-side" data-side={s}
+      data-live={view.phase !== "ready"} data-on={view.dove === s} aria-hidden="true"><svg viewBox="0 0 8 8" shapeRendering="crispEdges"><path d="M4 0h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-1v-2h-4v-4h4z" /></svg></span>)}
     {shout && <div className="penalty-shout" role="status" data-good={(view.outcome === "goal") === (view.turn === 0)}>{shout}</div>}
-    {help && <p className="penalty-help" data-low={aiming}>{t(help)}</p>}
+    {help && <p className="penalty-help" data-low="true">{t(help)}</p>}
   </>;
 }
 
@@ -140,11 +143,12 @@ export default function PenaltiesScreen({ onDone }) {
     setShootoutTeams(shoot.current, mine, rival); restartShootout(shoot.current);
   };
   useEffect(() => { if (story && stage === "ready" && round === 0) begin(); }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
+  // en el nivel no hay panel: se ve cómo quedó, la cámara sube y salen los resultados, ganado o perdido
+  useEffect(() => { if (story && over) { const id = setTimeout(leave, P.stageEndS * 1000); return () => clearTimeout(id); } }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
   const picking = round === 0 && !story, team = (id, i) => ({ ...teamById[id], color: kitColor(teamById[id].kit), score: kicks[i].filter(Boolean).length, pens: kicks[i] });
   const ctx = {
     picking,
     finished: !!over,
-    stageWon: story && over?.winner === 0, canRetry: !!over && !(story && over.winner === 0), canLeave: !(story && over?.winner === 0),
   };
   useEffect(() => {
     const key = (e) => { if (e.key === "Escape") leave(); };
@@ -171,7 +175,6 @@ export default function PenaltiesScreen({ onDone }) {
     </>,
     start: () => <button type="button" className="btn gold" onClick={begin}>{t("penalties.start")}</button>,
     again: () => <button type="button" className="btn gold" onClick={begin}>{t("penalties.again")}</button>,
-    finish: () => <button type="button" className="btn gold" onClick={leave}>{t("penalties.finish")}</button>,
     leave: () => <button type="button" className="btn secondary" onClick={leave}>{t("penalties.leave")}</button>,
   };
   const slot = (region) => <Slots screen={UI_SCREEN.PENALTIES} region={region} ctx={ctx} slots={SLOTS} />;
@@ -183,9 +186,9 @@ export default function PenaltiesScreen({ onDone }) {
         <Scoreboard board={{ home: team(mine, 0), away: team(rival, 1), phase: over ? "over" : "shootout", winner: over?.winner, cheer: null, only: true }} slots={P.kicks} />
       </>}
       {stage === "failed" && <p className="penalty-help" role="alert">{t("penalties.nogl")}</p>}
-      {down && (picking || over)
+      {down && !(story && over) && (picking || over)
         ? <div className="overlay penalty-overlay"><div className="panel penalty-panel">{slot("main")}<div className="btn-row">{slot("actions")}</div></div></div>
-        : stage !== "leaving" && <button type="button" className="btn secondary penalty-leave" onClick={leave}>{t("penalties.leave")}</button>}
+        : stage !== "leaving" && !over && <button type="button" className="btn secondary penalty-leave" onClick={leave}>{t("penalties.leave")}</button>}
     </div>
   );
 }

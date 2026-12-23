@@ -267,28 +267,12 @@ class StageChainTests(unittest.TestCase):
         for i, s in enumerate(self.stages):
             self.assertEqual(s["num"], i + 1, f"{s['id']} labels position {i + 1}")
 
-    def test_the_travesia_does_not_stand_between_two_delivery_stages(self):
-        """It is the level that still needs tuning, and it used to sit FOURTH:
-        Las Playitas, El Cocal, Mata de Limón and Caldera were all behind it.
-        A stage that is not a delivery run may not gate one unless it says
-        `openAlways`."""
-        for i, s in enumerate(self.stages):
-            if s.get("kind") != "crossing" or s.get("openAlways"):
-                continue
-            after = self.stages[i + 1:]
-            self.assertFalse(
-                [x for x in after if x.get("kind", "delivery") == "delivery"],
-                f"{s['id']} is a crossing that gates "
-                f"{[x['id'] for x in after]} and is not openAlways")
-
-    def test_the_delivery_stages_chain_among_themselves(self):
-        """Walking only the stages that GATE must reach every delivery stage —
-        i.e. removing the open ones leaves an unbroken run."""
-        chain = [s for s in self.stages if not s.get("openAlways")]
-        self.assertEqual([s["id"] for s in chain],
-                         [s["id"] for s in self.stages
-                          if s.get("kind", "delivery") == "delivery"],
-                         "the gating chain is not exactly the delivery stages")
+    def test_the_stages_open_in_order_without_exceptions(self):
+        """Para jugar un nivel hay que haber ganado el anterior: ninguno se sale de la cadena. Y la Travesía,
+        que es la que falta afinar, va al final para no dejar repartos detrás."""
+        self.assertEqual([s["id"] for s in self.stages if s.get("openAlways")], [])
+        kinds = [s.get("kind", "delivery") for s in self.stages]
+        self.assertNotIn("delivery", kinds[kinds.index("crossing"):])
 
 
 class KioskTests(unittest.TestCase):

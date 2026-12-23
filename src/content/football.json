@@ -1044,7 +1044,7 @@
     "ttlS": 20
   },
   "penalties": {
-    "_": "LOS PENALES, sólo en `fields` por ahora. `offerM`: a cuánto de la cancha, parado, se ofrece bajarse. `kicks` por lado y después muerte súbita. `win`/`goal`: monedas. Medidas del arco en metros; `powerPerS`: lo que sube la fuerza por segundo; pasado `overPower` se va alta. Se tira JALANDO HACIA ATRÁS, como una resortera (`pull`): `radiusM` metros de piso detrás del que tira son toda la fuerza, y pasado `overPower` es inestable; torcido `cornerDeg` sale al palo contrario; menos de `minPower` no es tiro. Cuánto sube la bola lo da la fuerza (`heightM`, de suave a la raya). La instrucción es la FLECHA pintada en el césped (`arrow`, `three/pullArrow.js`): sin tocar nada baja del jugador y se desvanece cada `cycleS`; jalando sigue al dedo (`inks.pull`) y pasada la raya cambia (`inks.wild`) y tiembla `shakeDeg`. Metros: `fromM` desde los pies, `widthM` el cuerpo, `headM` [largo, ancho] de la punta, `edgeM` su borde. No se ve adónde va a caer la bola. `keeperRead`: qué tan seguido el portero adivina el lado.",
+    "_": "LOS PENALES, sólo en `fields` por ahora. `offerM`: a cuánto de la cancha, parado, se ofrece bajarse. `kicks` por lado y después muerte súbita. `win`/`goal`: monedas. Medidas del arco en metros; `powerPerS`: lo que sube la fuerza por segundo; pasado `overPower` se va alta. Se tira JALANDO HACIA ATRÁS, como una resortera (`pull`): `radiusM` metros de piso detrás del que tira son toda la fuerza, y pasado `overPower` es inestable; torcido `cornerDeg` sale al palo contrario; menos de `minPower` no es tiro. Cuánto sube la bola lo da la fuerza (`heightM`, de suave a la raya). La instrucción es la FLECHA pintada en el césped (`arrow`, `three/pullArrow.js`): sin tocar nada baja del jugador y se desvanece cada `cycleS`; jalando sigue al dedo (`inks.pull`) y pasada la raya cambia (`inks.wild`) y tiembla `shakeDeg`. Metros: `fromM` desde los pies, `widthM` el cuerpo, `headM` [largo, ancho] de la punta, `edgeM` su borde. No se ve adónde va a caer la bola. `keeperRead`: qué tan seguido el portero adivina el lado. ATAJAR ES ESCOGER EL LADO (`keep`): si es el de la bola, tus manos van solas a ella a `ms` metros por segundo y la agarran a `reachM`; al otro, se va `sideM` para allá. La bola tarda `rivalFlightS` y nunca va al puro centro (`fromK` del medio arco para afuera), así que da tiempo de mirarla y tocar; tocar tarde es gol.",
     "fields": [
       "estadio"
     ],
@@ -1094,11 +1094,13 @@
     "keeperRead": 0.46,
     "keeperDiveM": 2.75,
     "rivalOnTarget": 0.88,
-    "rivalFlightS": 0.82,
+    "rivalFlightS": 1.1,
+    "keep": { "ms": 9, "reachM": 1.3, "sideM": 2.2, "fromK": 0.3 },
     "runS": 1.15,
+    "stageEndS": 1.6,
     "resultS": 1.7,
     "keeperMS": 6.2,
-    "_world": "LA TANDA EN EL ESTADIO DE VERDAD (`game/shootout.js`). `descentS`: lo que tarda la cámara en bajar (y en subir); `gatherS`: en cuánto llega a su puesto el que está más lejos, a `runMS` o más; `turnS`: el giro de la cámara entre tirar y atajar. Los puestos (metros: a lo ancho, desde el arco): `waitAtM` el tirador rival, `asideAtM` su portero cuando atajás vos, `refereeAtM` el árbitro; `lineGapM`: entre uno y otro en la línea del medio. `camera`: el ojo y el punto que mira al tirar y al atajar, en metros [a lo ancho, alto, desde el arco]; `spanM`: el ancho que tiene que caber. El vehículo se estaciona solo junto a la raya (`parkInM` adentro), entre `parkFromM` de la línea del medio y `parkToM` del arco, a `parkMS` y en `parkMaxS` como mucho. `offerM` es corto a propósito: se ofrece adentro del estadio, porque desde la calle habría que atravesar la gradería corriendo. Atajando, la cámara va más atrás que la gradería de detrás del arco: `clipM` corta lo que quede entre el ojo y esos metros antes de la raya, así el arco se ve entero, del piso al travesaño.",
+    "_world": "LA TANDA EN EL ESTADIO DE VERDAD (`game/shootout.js`). `descentS`: lo que tarda la cámara en bajar (y en subir); `gatherS`: en cuánto llega a su puesto el que está más lejos, a `runMS` o más; `turnS`: el giro de la cámara entre tirar y atajar. Los puestos (metros: a lo ancho, desde el arco): `waitAtM` el tirador rival, `asideAtM` su portero cuando atajás vos, `refereeAtM` el árbitro; `lineGapM`: entre uno y otro en la línea del medio. `camera`: el ojo y el punto que mira al tirar y al atajar, en metros [a lo ancho, alto, desde el arco]; `spanM`: el ancho que tiene que caber. El vehículo se estaciona solo junto a la raya (`parkInM` adentro), entre `parkFromM` de la línea del medio y `parkToM` del arco, a `parkMS` y en `parkMaxS` como mucho. `offerM` es corto a propósito: se ofrece adentro del estadio, porque desde la calle habría que atravesar la gradería corriendo. Atajando, la cámara mira de arriba hacia abajo, con el que tira entero bajo el marcador, y va más atrás que la gradería de detrás del arco: `clipM` corta lo que quede entre el ojo y esos metros antes de la raya, así el arco se ve entero, del piso al travesaño.",
     "world": {
       "goalHeightM": 3.4,
       "descentS": 2.6,
@@ -1123,29 +1125,29 @@
       "camera": {
         "shoot": {
           "eye": [
-            1.2,
-            5.5,
-            25
+            1.6,
+            8.5,
+            33
           ],
           "aim": [
             0,
             0,
-            5.6
+            6.5
           ],
           "spanM": 22.5
         },
         "keep": {
           "eye": [
             0,
-            5,
-            -13
+            10.5,
+            -14
           ],
           "aim": [
             0,
-            1.7,
-            2
+            0.8,
+            7
           ],
-          "spanM": 14.5,
+          "spanM": 30,
           "clipM": 2.6
         },
         "swingM": 5

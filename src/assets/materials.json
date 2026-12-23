@@ -1413,7 +1413,7 @@
       "fasciaPx": 5,
       "sides": {"_note": "EL CANTO DEL TABLADO EN 3D (`attractions.js → drawFeriaSides`): baja `depthM` hasta el agua —más que los `heightM` de la sombra, EXAGERADO A PROPÓSITO: a 3,2 m desde una cámara a 60 el canto medía dos píxeles— por el pinhole de la casa. Se ve desde AFUERA —desde el Paseo la cara del norte, desde la playa la de su lado—: parado encima, ninguna cara mira a la cámara, como en cualquier muelle. La cara que mira al sol se aclara hacia `lit` y la otra se oscurece hacia `dark`; arriba va la viga del borde, de `beamM` de alto, en la tinta `edge` de la paleta del cielo. Reemplaza a `facePx`, el canto plano que se corría siempre hacia el sur de la pantalla.", "depthM": 5.5, "lit": "#ffe2b0", "litK": 0.12, "dark": "#1a120a", "darkK": 0.32, "beamM": 0.7},
       "structure": {
-        "_": "LO QUE SOSTIENE EL TABLADO EN 3D (`feriaDeck.js → structureForm`): el piso va `riseM` sobre el malecón y la rampa lo sube desde la calle. La viga del canto mide `beamM`, los pilotes van cada `pileM`, de `pileWM` de grueso y `pileInM` adentro del canto, con un travesaño a media altura (`braceM`); el fondo oscuro va `recessM` adentro. `texM`: texeles por metro de las tablas",
+        "_": "LO QUE SOSTIENE EL TABLADO EN 3D (`feriaDeck.js → structureForm`): el piso va `riseM` sobre el malecón y la rampa lo sube desde la calle. La viga del canto mide `beamM`, los pilotes van cada `pileM`, de `pileWM` de grueso y `pileInM` adentro del canto, con un travesaño a media altura (`braceM`); el fondo oscuro va `recessM` adentro. LAS TABLAS DE CERCA (`boards`) son un mosaico que se repite, de `n` tablas (cuatro por `plankM`) por lo que mide una, pintado a `texPx` por lado: unos 200 texeles por metro en todo el tablado, donde una sola imagen del lote daba 15. Cada tabla lleva `streaks` vetas de `streakM` a lo largo y a veces un nudo (`knotK`); `seamM` es la rendija y `nailM` el clavo",
         "beamM": 0.34,
         "beamWM": 0.16,
         "pileM": 2.6,
@@ -1422,7 +1422,7 @@
         "braceM": 0.14,
         "recessM": 2.4,
         "back": "#2b1d12",
-        "texM": 15,
+        "boards": { "n": 16, "texPx": 2048, "seamM": 0.022, "nailM": 0.03, "streaks": 13, "streakM": 0.011, "dark": "rgba(92,56,26,0.20)", "light": "rgba(255,226,178,0.16)", "knot": "rgba(84,48,22,0.42)", "knotM": 0.07, "knotK": 0.35 },
         "nail": "rgba(60,36,18,0.55)",
         "jitterK": 0.1
       },

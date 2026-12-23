@@ -181,6 +181,12 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
       for (const v of Y) truss(R, [X[0], v, T], [X[1], v, T], V.truss, I.truss);
       for (const u of X) truss(R, [u, Y[0], T], [u, Y[1], T], V.truss, I.truss);
     });
+    // la barra de los láseres, sacada del puente de atrás con sus brazos
+    if (V.show) R.at(T + 0.15, () => {
+      const v = Y[0] + V.show.lasers.outM;
+      R.line([[X[0], v, T + 0.1], [X[1], v, T + 0.1]], 0.12, I.steel);
+      for (let k = 0; k <= 4; k++) { const u = X[0] + (X[1] - X[0]) * k / 4; R.line([[u, Y[0], T + 0.1], [u, v, T + 0.1]], 0.1, I.steel); }
+    });
     const [dx0, dy0, dx1, dy1] = V.doselK.map((k) => k * rM), D = V.doselName;
     R.at(T + 0.5, () => {
       R.box((dx0 + dx1) / 2, (dy0 + dy1) / 2, T + 0.45, T + V.doselM, dx1 - dx0, dy1 - dy0, { top: I.dosel, side: I.doselSide });
@@ -230,11 +236,13 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
   });
   // ── las cabezas móviles y los láseres, cada uno mirando a donde tira su haz
   for (const b of djBeams(V, rM, t)) R.at(T + 0.1, () => {
-    const o = b.o, L = Math.hypot(b.end[0] - o[0], b.end[1] - o[1], b.end[2] - o[2]) || 1, f = [(b.end[0] - o[0]) / L, (b.end[1] - o[1]) / L, (b.end[2] - o[2]) / L];
-    const l = Math.hypot(f[0], f[1]) || 1, s = [-f[1] / l, f[0] / l, 0], u = [s[1] * f[2], -s[0] * f[2], s[0] * f[1] - s[1] * f[0]], big = b.kind === "wash", r = big ? 0.34 : 0.2;
-    R.box(o[0], o[1], o[2] + 0.1, o[2] + 0.3, r * 2, r * 1.6, I.steel);
-    R.obox(o, f.map((v) => v * r * 1.3), s.map((v) => v * r), u.map((v) => v * r), I.fixture);
-    if (!R.shadow && R.faces(add(o, f, r * 1.3), f)) R.glowPoly(R.circle(add(o, f, r * 1.3 + 0.02), s, u, r * 0.8, 12), mixColor(I.lensOff, b.ink, night));
+    const { at, d: f } = b, l = Math.hypot(f[0], f[1]) || 1, s = [-f[1] / l, f[0] / l, 0], u = [s[1] * f[2], -s[0] * f[2], s[0] * f[1] - s[1] * f[0]];
+    const [bl, bw, bh] = V.show[b.kind === "wash" ? "wash" : "lasers"].bodyM, r = Math.min(bw, bh) * 0.86;
+    // la lira que lo cuelga, y el aparato girado hacia su haz
+    R.line([[at[0], at[1], T + 0.1], at], 0.1, I.steel);
+    for (const e of [-1, 1]) R.line([[at[0], at[1], at[2] + bh + 0.1], add([at[0], at[1], at[2] + bh + 0.1], s, e * (bw + 0.05)), add(at, s, e * (bw + 0.05))], 0.05, I.steel);
+    R.obox(at, f.map((v) => v * bl), s.map((v) => v * bw), u.map((v) => v * bh), I.fixture);
+    if (!R.shadow && R.faces(b.o, f)) { R.poly(R.circle(b.o, s, u, r, 16), I.steel); R.glowPoly(R.circle(add(b.o, f, 0.01), s, u, r * 0.78, 16), mixColor(I.lensOff, b.ink, night)); }
   });
   // ── EL DJ ES UNA PERSONA DE TSURU (`view3d.person`): detrás de la mesa, mirando al público, al compás
   const [px, py] = [V.booth.atM[0], V.booth.atM[1] - V.djBackM], bob = Math.sin(t * V.pump.speed * TAU) * V.djBobM, [tw, td, th] = V.djM;

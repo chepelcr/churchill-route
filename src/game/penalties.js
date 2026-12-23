@@ -1,7 +1,7 @@
 // LOS PENALES DEL LITO PÉREZ — la tanda que se juega bajándose del vehículo. Sin DOM ni dibujo.
 //
 // Metros: `x` a lo ancho del arco (0 al centro), `y` hacia arriba, `z` del arco hacia la cancha. Se turnan: uno tira
-// (jala hacia atrás y suelta) y después ataja (toca hacia dónde tirarse). Gana el mejor de `kicks`, y
+// (jala hacia atrás y suelta) y después ataja (escoge el lado). Gana el mejor de `kicks`, y
 // después muerte súbita: la regla es la misma del partido (`football.js → shootoutWinner`). Las perillas,
 // `content/football.json → penalties`.
 import FOOTBALL from "../content/football.json" with { type: "json" };
@@ -52,10 +52,11 @@ export function release(g) {
   g.phase = "run"; g.t = 0;
   return true;
 }
-/** Tirarse: vale desde que el otro arranca. */
-export function dive(g, x, y) {
+/** Tirarse a un lado (−1 o 1): vale desde que el otro arranca. Si es el lado de la bola, las manos la buscan solas. */
+export function dive(g, side) {
   if (g.turn !== 1 || (g.phase !== "run" && g.phase !== "fly") || g.keeper.dive) return;
-  g.keeper.dive = { x: clamp(x, -P.keeperDiveM, P.keeperDiveM), y: clamp(y, 0.2, P.goalHM) };
+  const s = g.shot, right = Math.sign(s.x) === Math.sign(side) && onGoal(s);
+  g.keeper.dive = right ? { x: clamp(s.x, -P.keeperDiveM, P.keeperDiveM), y: s.y } : { x: Math.sign(side) * P.keep.sideM, y: 1 };
 }
 
 const onGoal = (s) => Math.abs(s.x) < HW - P.ballR * 0.5 && s.y < P.goalHM - P.ballR * 0.5;
@@ -64,7 +65,7 @@ export const hands = (K) => (K.dive ? { x: K.dive.x * K.k, y: 1.05 + (K.dive.y -
 
 function settle(g) {
   const s = g.shot, h = hands(g.keeper), on = onGoal(s);
-  const saved = on && Math.hypot(s.x - h.x, s.y - h.y) < P.keeperReachM;
+  const saved = on && Math.hypot(s.x - h.x, s.y - h.y) < (g.turn === 1 ? P.keep.reachM : P.keeperReachM);
   g.outcome = saved ? "save" : on ? "goal" : "out";
   g.kicks[g.turn].push(g.outcome === "goal");
   g.events.push({ type: g.outcome, turn: g.turn });
@@ -74,13 +75,13 @@ function settle(g) {
 export function stepShootout(g, dt) {
   g.t += dt;
   const K = g.keeper, b = g.ball, s = g.shot;
-  if (K.dive) K.k = Math.min(1, K.k + dt * P.keeperMS / Math.max(1.6, Math.hypot(K.dive.x, K.dive.y - 1.05)));
+  if (K.dive) K.k = Math.min(1, K.k + dt * (g.turn === 1 ? P.keep.ms : P.keeperMS) / Math.max(1.6, Math.hypot(K.dive.x, K.dive.y - 1.05)));
   else { K.sway += dt; K.x = Math.sin(K.sway * 2.1) * (g.turn === 0 ? 0.35 : 0.12); }
   if (g.phase === "aim") { if (g.charging) g.power = Math.min(1, g.power + dt * P.powerPerS); return; }
   if (g.phase === "ready") {
     if (g.t < 1.2) return;
     const wide = g.rng() > P.rivalOnTarget, side = g.rng() < 0.5 ? -1 : 1;
-    g.shot = { x: side * (wide ? HW + 0.5 : HW * (0.15 + g.rng() * 0.75)), y: 0.25 + g.rng() * 1.95, T: P.rivalFlightS, x0: 0, z0: P.spotM };
+    g.shot = { x: side * (wide ? HW + 0.5 : HW * (P.keep.fromK + g.rng() * (0.9 - P.keep.fromK))), y: 0.25 + g.rng() * 1.95, T: P.rivalFlightS, x0: 0, z0: P.spotM };
     g.events.push({ type: "whistle" });
     g.phase = "run"; g.t = 0;
     return;

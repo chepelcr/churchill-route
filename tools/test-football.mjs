@@ -106,7 +106,7 @@ test("los penales: una tanda contra la máquina se termina y se puede ganar y pe
         pull(g, Math.sin(a) * k, Math.cos(a) * k); release(g);
       }
       // quien sabe, lee la bola en el aire; quien no, no se tira
-      if (skill && g.phase === "fly" && g.turn === 1 && g.t > 0.22) dive(g, g.shot.x, g.shot.y);
+      if (skill && g.phase === "fly" && g.turn === 1 && g.t > 0.4) dive(g, g.shot.x);
       stepShootout(g, 1 / 60);
     }
     assert.equal(g.phase, "over");
@@ -120,6 +120,19 @@ test("los penales: una tanda contra la máquina se termina y se puede ganar y pe
   }
   console.log(`# gana ${good}/60 quien sabe, ${bad}/60 quien no`);
   assert.ok(good > 40 && bad < 25);
+});
+
+test("los penales: atajar es escoger el lado, y tarde ya no", async () => {
+  const { dive, newShootout, stepShootout } = await import("../src/game/penalties.js");
+  const kick = (seed, wait, same) => {
+    const g = newShootout(lcg(seed), 1);
+    for (let i = 0; i < 60 * 10 && !g.outcome; i++) { if (g.phase === "fly" && g.t >= wait) dive(g, same ? g.shot.x : -g.shot.x); stepShootout(g, 1 / 60); }
+    return g.outcome;
+  };
+  const rate = (wait, same) => { let on = 0, saved = 0; for (let s = 1; s <= 200; s++) { const o = kick(s * 17, wait, same); if (o !== "out") { on++; saved += o === "save"; } } return saved / on; };
+  assert.equal(rate(0.6, true), 1, "medio segundo mirando la bola alcanza");
+  assert.equal(rate(0, false), 0, "al otro lado es gol");
+  assert.ok(rate(1.04, true) < 0.5, "tarde es gol casi siempre");
 });
 
 test("los penales: se jala hacia atrás y sale para el otro lado, más duro entre más atrás", async () => {

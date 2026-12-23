@@ -1,6 +1,6 @@
 // EL NIVEL DE PENALES (`content/world/stages.json → penaltyStages`), contra `vite preview`: se aparece junto al Faro sin
-// reloj ni pedido, el ancla apunta al Lito Pérez, parado en la cancha sale «Empezar minijuego», perder deja intentar de
-// nuevo y ganar supera el nivel.   node tools/smoke-penalty-stage.mjs [url] [carpeta]
+// reloj ni pedido, el ancla apunta al Lito Pérez, parado en la cancha sale «Empezar nivel», perder la tanda es
+// perder el nivel y ganarla lo supera y abre el que sigue.   node tools/smoke-penalty-stage.mjs [url] [carpeta]
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
@@ -36,7 +36,7 @@ try {
     await WORLD2D.ready(x, y, 1600, 1000);
   }, at);
   await page.locator(".penalty-offer").waitFor({ timeout: 20000 });
-  assert.match(await page.locator(".penalty-offer").innerText(), /Empezar minijuego/);
+  assert.match(await page.locator(".penalty-offer").innerText(), /Empezar nivel/);
   assert.equal(await page.locator(".district-tab").count(), 0, "en el estadio sólo va el marcador");
   assert.equal(await page.locator(".scoreboard").count(), 1);
   await shot("2-estadio");
@@ -52,26 +52,28 @@ try {
     const { g } = Game.state.shootout;
     g.kicks = [Array(5).fill(mine), Array(5).fill(theirs)]; g.phase = "result"; g.outcome = "goal"; g.t = 9;
   }, [mine, theirs]);
+  // perder la tanda es perder el nivel: sin panel en medio, la pantalla de derrota
+  const again = async () => {
+    await page.evaluate(async ({ x, y }) => { const { p, cam } = Game.state; Object.assign(p, { x, y: y + 52, vx: 0, vy: 0 }); cam.x = x; cam.y = y; await WORLD2D.ready(x, y, 1600, 1000); }, at);
+    await page.locator(".penalty-offer").click({ timeout: 20000 });
+    await page.locator('.penalty-pad[data-settled="true"]').waitFor({ timeout: 60000 });
+  };
   await end(false, true);
-  await page.locator(".penalty-panel").waitFor({ timeout: 20000 });
-  assert.equal(await page.evaluate(() => Game.state.over || Game.state.won), false, "perder no acaba el nivel");
+  await page.locator(".results-stats").waitFor({ timeout: 40000 });
   await shot("4-perdida");
-  await page.locator(".penalty-panel .btn.gold").click();
-  await page.locator(".penalty-panel").waitFor({ state: "detached" });
-  await page.locator('.penalty-pad[data-settled="true"]').waitFor({ timeout: 20000 });
+  assert.match(await page.locator("h2").first().innerText(), /PERDISTE LOS PENALES/i);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("churchill_progress_v1") || "{}").clearedStages?.length || 0), 0, "perdido no queda superado");
+  assert.equal(await page.getByText("+60s").count(), 0, "un nivel sin reloj no vende segundos");
+  await page.getByText("Repetir").click();
+  await again();
   await end(true, false);
-  await page.locator(".penalty-panel").waitFor({ timeout: 20000 });
-  assert.equal(await page.locator(".penalty-panel .btn").count(), 1, "ganada, sólo queda terminar");
-  await shot("5-ganada");
-  await page.locator(".penalty-panel .btn.gold").click();
   await page.locator(".results-stats").waitFor({ timeout: 40000 });
   await shot("6-resultados");
   const r = await page.evaluate(() => ({ cleared: JSON.parse(localStorage.getItem("churchill_progress_v1")).clearedStages, score: Game.state.score, coins: Game.state.runCoins, left: Game.state.shootout }));
   assert.ok(r.cleared.includes(at.id), "el nivel queda superado");
   assert.ok(r.score > 0 && r.coins > 0 && !r.left);
   assert.match(await page.locator(".results-stats").innerText(), /5 – 0/);
-  // con el Paseo sin hacer, este nivel no puede ser un atajo al que sigue
-  assert.equal(await page.getByText("Siguiente nivel").count(), 0, "«Siguiente» se salta el candado");
+  assert.equal(await page.getByText("Siguiente nivel").count(), 1, "ganado, abre el Mercado");
   assert.deepEqual(errors, []);
   console.log(`nivel de penales OK: ${at.id}, ${r.score} puntos, ${r.coins} monedas`);
 } finally {

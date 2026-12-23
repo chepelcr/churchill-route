@@ -60,7 +60,7 @@ class FootballTests(unittest.TestCase):
         for s in stages:
             self.assertIn(s["venue"], self.doc["penalties"]["fields"])
             self.assertTrue(ids[s["start"]].get("spawn"), "se arranca en una calle")
-            self.assertTrue(s["openAlways"], "cerraría niveles a quien ya los tenía abiertos")
+            self.assertFalse(s.get("openAlways"), "los niveles van en orden")
 
     def test_the_shipped_stages_are_the_authored_ones(self):
         # si no: python3 tools/emit_stages.py --emit

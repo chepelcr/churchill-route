@@ -161,8 +161,7 @@
       "timeLimit": 150,
       "weather": "sunny",
       "unlock": null,
-      "_openAlways": "La Travesía no encadena. Va al FINAL de la Historia porque es la que falta afinar, y abierta porque si no cuatro etapas de entrega quedarían detrás de la que no está lista. Una etapa `openAlways` nunca se bloquea Y nunca bloquea a la siguiente: las dos cosas, o moverla mañana vuelve a tapar lo que venga detrás.",
-      "openAlways": true
+      "_order": "La Travesía va al FINAL de la Historia y se abre ganando Caldera: los niveles van en orden, sin saltos."
     }
   ],
   "penaltyStages": [
@@ -181,8 +180,7 @@
       "timeLimit": null,
       "weather": "sunset",
       "unlock": null,
-      "openAlways": true,
-      "_": "UN NIVEL SIN ENTREGAS NI RELOJ: se maneja de `start` (el hito a cuyo lado se aparece) a `venue` (la cancha, que tiene que estar en `football.json → penalties.fields`), y se gana ganando la tanda. Va tercero porque el Lito Pérez queda en el Paseo, entre el Faro y el Mercado, y corta dos niveles de reparto con otra cosa. `openAlways` para que quien ya iba por el Mercado no lo encuentre cerrado otra vez."
+      "_": "UN NIVEL SIN ENTREGAS NI RELOJ: se maneja de `start` (el hito a cuyo lado se aparece) a `venue` (la cancha, que tiene que estar en `football.json → penalties.fields`), y se gana ganando la tanda. Va tercero porque el Lito Pérez queda en el Paseo, entre el Faro y el Mercado, y corta dos niveles de reparto con otra cosa. Está en la cadena como los demás: se abre ganando el Paseo y abre el Mercado; quien ya había ganado el Mercado no lo pierde (`progress.js → isStageLocked`)."
     }
   ],
   "lanchas": [

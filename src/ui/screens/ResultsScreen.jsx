@@ -29,7 +29,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
   const hasNext = !!nextStage && !isStageLocked(s.stageIdx + 1);
   // rewarded "continue": a lost timed run, once per run, when an ad is ready
   const canContinue = !won && !isTutorial && (s.mode === "arcade" || s.mode === "story")
-    && !s.usedAdContinue && ads.canOfferRewarded() && onContinue;
+    && !isPenaltyStage(s.stage) && !s.usedAdContinue && ads.canOfferRewarded() && onContinue;
   const watchAd = async () => {
     if (adBusy) return;
     setAdBusy(true);
@@ -55,7 +55,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
   const gatesTotal = cross ? cross.gates : 0;
   const record = isCrossing ? crossingRecord(s.stage.id) : null;
   const title = isTutorial ? t("results.tutorial")
-    : isStage ? (won ? t("results.win", { n: s.stage.num }) : t("results.lose"))
+    : isStage ? (won ? t("results.win", { n: s.stage.num }) : t(isPenaltyStage(s.stage) ? "results.losePenalties" : "results.lose"))
     : s.mode === "arcade" && !won ? t("results.lose") : t("results.title");
   // THE BLOCKS THIS SCREEN CAN SHOW — `src/ui/screens.json` decides which of
   // them appear and in what order. Each one is the JSX it always was, lifted

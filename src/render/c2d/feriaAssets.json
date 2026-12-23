@@ -90,7 +90,7 @@
       },
       {
         "shape": "ring",
-        "r": 1.0,
+        "r": 1,
         "widthPx": 3,
         "stroke": "#dfe5ec",
         "spin": 0.02
@@ -106,7 +106,7 @@
         "shape": "spokes",
         "n": 10,
         "r0": 0.1,
-        "r1": 1.0,
+        "r1": 1,
         "widthPx": 1.6,
         "stroke": "#b6bdc7",
         "spin": 0.02
@@ -114,7 +114,7 @@
       {
         "shape": "cabins",
         "n": 10,
-        "r": 1.0,
+        "r": 1,
         "wPx": 9,
         "hPx": 7,
         "hang": true,
@@ -155,16 +155,16 @@
     "view3d": {
       "form": "wheel",
       "wheelK": 0.95,
-      "clearM": 3.2,
+      "clearM": 4.35,
       "depthM": 2.4,
       "legOutM": 0.8,
       "legSpreadK": 0.62,
       "spin": 0.02,
       "cabins": 10,
       "cabinM": [
-        2.5,
-        1.9,
-        2.35
+        3.5,
+        2,
+        3.5
       ],
       "hangM": 0.3,
       "innerK": 0.72,
@@ -221,13 +221,13 @@
         ],
         "cabinShade": "#2a2433"
       },
-      "topM": 22,
+      "topM": 24,
       "lamps": [
         {
           "_": "UN ANILLO PARADO, a la altura de las góndolas (`zM` su centro, `rK` su radio): cada carrito pasa siempre por la misma luz, arriba y abajo, y la plataforma no se lleva más que los de más abajo",
           "upright": 14,
           "rK": 0.95,
-          "zM": 10.2,
+          "zM": 11.35,
           "radiusM": 4.6,
           "intensity": 0.7,
           "inks": [
@@ -250,9 +250,9 @@
         "spinK": 2.4,
         "rampS": 4,
         "stopS": 5,
-        "viewM": 21,
+        "viewM": 23,
         "viewUpM": 9,
-        "aimM": 8.5
+        "aimM": 9.6
       },
       "cabinLamp": {
         "_": "EL FAROLITO DE CADA GÓNDOLA, cada una de su color: el bombillo bajo su techo y, de noche, el techo, un plafón y una franja en las paredes de adentro encendidos por igual. La luz que recibe quien va montado es la del anillo de `lamps`. `insideK`: cuánto de ese brillo tienen las paredes y el plafón de adentro, en penumbra (se ve desde el asiento). `shadeK`: cuánto del color de la góndola queda en su forro de adentro, en sombra.",
@@ -294,12 +294,12 @@
     "parts": [
       {
         "shape": "dish",
-        "r": 1.0,
+        "r": 1,
         "fill": "#2f3a4a",
         "rim": "#e0483f",
         "rimPx": 5,
-        "liftM": 1.0,
-        "baseM": 0.0
+        "liftM": 1,
+        "baseM": 0
       },
       {
         "shape": "ring",
@@ -399,7 +399,7 @@
       "lamps": [
         {
           "n": 8,
-          "rK": 1.0,
+          "rK": 1,
           "zM": 2.2,
           "radiusM": 5.8,
           "intensity": 0.83,
@@ -443,7 +443,7 @@
         "x": -0.16,
         "y": -0.1,
         "w": 0.32,
-        "h": 1.0,
+        "h": 1,
         "fill": "#77808c"
       },
       {
@@ -507,48 +507,28 @@
       }
     ],
     "view3d": {
-      "_": "EL MARTILLO DE VERDAD (los «Hammers», Loop-O-Plane): dos brazos de celosía a los lados de un caballete en A; en una punta la cabina atravesada —la cabeza del martillo—, en la otra el contrapeso. `cabM` es [largo, ancho, alto] de la cabina y `cabMidK` lo que ocupa la jaula; `armOutM` lo que cada brazo se sale del caballete; `seatAtM` dónde va cada asiento [adelante, al lado, alto del banco].",
+      "_": "EL MARTILLO, calcado del Sky Master del Parque Diversiones: un mástil con su escalera y a cada lado un brazo de cajón (`arm`: ancho en el eje y en la punta, grueso) cubierto de bombillos en flecha; en el eje el disco (`discM`) con sus rayos de luz; en una punta el contrapeso (`block`: de dónde a dónde, ancho) y encima el rótulo curvo (`sign`: su texto, entre qué radios, cuánto mide cada bombillo); en la otra la cabina, larga como un bus y DOBLADA al medio `bendDeg` por mitad. `cabM` es [largo, ancho, alto]. Las filas van espalda con espalda desde el medio, a `rowsM` hacia cada punta, de a dos a `sideM` del eje; `seatHM` es el alto del asiento desde el centro; `panelM` lo que sube la lata. `mastM` es [ancho, fondo] del mástil y `armOutM` lo que cada brazo se sale de él.",
       "form": "hammer",
-      "armK": 0.8,
+      "armK": 1.14,
       "counterK": 0.42,
-      "clearM": 0.75,
+      "clearM": 1.1,
       "baseM": [
-        7.6,
-        6.0,
+        9.2,
+        8.4,
         0.5
       ],
-      "legK": 0.42,
-      "legGapM": 0.42,
-      "legM": 0.17,
-      "legBulbs": 9,
-      "armOutM": 1.95,
-      "armWM": 0.8,
-      "armTubeM": 0.12,
-      "armBulbs": 12,
-      "hubM": 0.78,
-      "axleM": 0.5,
-      "counterM": [
-        1.7,
-        1.25,
-        1.5
-      ],
+      "armOutM": 2.55,
+      "axleM": 0.6,
       "cabM": [
-        4.7,
-        2.1,
-        2.4
+        7.6,
+        3.5,
+        3.6
       ],
-      "cabMidK": 0.56,
-      "bars": 7,
       "barM": 0.045,
-      "backM": 0.75,
-      "seatAtM": [
-        0.42,
-        0.46,
-        -0.5
-      ],
+      "backM": 1.05,
       "boothM": [
-        -4.5,
-        2.6,
+        -7.6,
+        5.7,
         1.1,
         2.3
       ],
@@ -563,7 +543,12 @@
       "riderSeats": [
         1,
         2,
-        6
+        4,
+        7,
+        8,
+        11,
+        13,
+        14
       ],
       "person": {
         "wardrobe": "feria"
@@ -571,51 +556,53 @@
       "pendulum": {
         "_": "LA FÍSICA DEL MARTILLO, un péndulo de verdad con contrapeso: `massK` lo que pesa el contrapeso respecto de la cabina cargada (la equilibra: por eso el martillo es más lento que un péndulo suelto y su motor puede con él). El motor (`motor`, rad/s²) empuja siempre a favor: se mece cada vez más alto, pasa arriba apenas, agarra velocidad y la sostiene (`cruiseRadS`, abajo) hasta completar `turns` vueltas; ahí se suelta: la fricción (`coast`, 1/s) le roba impulso, ya no pasa arriba, se mece cada vez menos y el freno de zapata (`brake`, 1/s, cuando queda por debajo de `brakeRad`) lo deja quieto. Sin nadie que espere descansa `restS` y la tanda siguiente gira al revés.",
         "massK": 0.85,
-        "motor": 0.23,
-        "cruiseRadS": 2.75,
+        "motor": 0.175,
+        "cruiseRadS": 2.35,
         "turns": 7,
-        "coast": 0.2,
-        "brake": 0.75,
+        "coast": 0.19,
+        "brake": 0.68,
         "brakeRad": 1.1,
         "restS": 7,
         "showRad": 1.15
       },
       "ride": {
         "cycleS": 90,
-        "viewM": 17,
-        "viewUpM": 7,
-        "aimM": 7
+        "viewM": 28,
+        "viewUpM": 10,
+        "aimM": 10.5
       },
       "inks": {
-        "base": "#7d1f2d",
+        "base": "#a02a22",
         "baseTop": "#8b929c",
-        "trim": "#ffc93c",
+        "trim": "#e8ebef",
         "rail": "#e8ebef",
-        "tower": "#f4f1e8",
-        "towerTop": "#c9313f",
-        "hub": "#2b3040",
-        "arm": "#f4f1e8",
-        "armZig": "#c9313f",
-        "counter": "#2b3040",
-        "counterTop": "#49516a",
+        "tower": "#2f5865",
+        "towerTop": "#3d6f7e",
+        "hub": "#24434e",
+        "arm": "#2f5865",
+        "counter": "#2f5865",
+        "counterTop": "#3d6f7e",
         "gondola": [
-          "#d8243c",
-          "#1f6fc4"
+          "#e23b26",
+          "#e23b26"
         ],
         "gondolaTop": [
-          "#ffc93c",
-          "#ffc93c"
+          "#2f5865",
+          "#2f5865"
         ],
         "cage": "#dfe5ec",
         "seat": "#23262f",
         "floor": "#5b626e",
-        "booth": "#1f6fc4",
+        "booth": "#2f5865",
         "bulbs": [
-          "#fff6d0",
-          "#ffc246"
-        ]
+          "#ffffff",
+          "#ffe9c4"
+        ],
+        "armEdge": "#dfe5ec",
+        "sign": "#e23b26",
+        "disc": "#e23b26"
       },
-      "topM": 14,
+      "topM": 21,
       "lamps": [
         {
           "n": 4,
@@ -631,7 +618,7 @@
         {
           "n": 2,
           "rK": 0.1,
-          "zM": 6,
+          "zM": 10,
           "radiusM": 8.8,
           "intensity": 0.92,
           "inks": [
@@ -641,34 +628,69 @@
       ],
       "gates": {
         "rectM": [
-          -8.3,
-          -6.3,
-          8.3,
-          6.3
+          -10.8,
+          -8.9,
+          10.8,
+          8.9
         ],
         "fence": true,
         "in": [
           -2.1,
-          6.3,
+          8.9,
           90
         ],
         "out": [
-          2.1,
-          6.3,
-          90
+          10.8,
+          5.38,
+          0
         ]
       },
       "doorM": [
-        0.06,
-        1.2
+        1.05,
+        2.05
       ],
       "landing": {
-        "hM": 1.32,
-        "edgeM": 3.12,
-        "depthM": 1.25,
+        "hM": 2.07,
+        "edgeM": 4.4,
+        "depthM": 1.95,
         "wM": 6.4,
-        "doorX": 0.63,
-        "mirror": true
+        "doorX": 2.13,
+        "mirror": true,
+        "side": true
+      },
+      "rowsM": [
+        0.85,
+        2.6
+      ],
+      "sideM": 0.8,
+      "seatHM": -1.24,
+      "panelM": 1.3,
+      "windowM": 0.42,
+      "bendDeg": 10,
+      "arm": [
+        1.25,
+        0.72,
+        0.5
+      ],
+      "chevronM": 0.34,
+      "discM": 1.25,
+      "mastM": [
+        1.5,
+        1.1
+      ],
+      "block": [
+        3.7,
+        5.5,
+        1.9
+      ],
+      "sign": {
+        "text": "EL MARTILLO",
+        "rM": [
+          5.75,
+          7.25
+        ],
+        "cellM": 0.145,
+        "padM": 0.32
       }
     }
   },
@@ -681,12 +703,12 @@
         "r": 0.34,
         "fill": "#3a4553",
         "liftM": 2.4,
-        "baseM": 0.0
+        "baseM": 0
       },
       {
         "shape": "arms",
         "n": 8,
-        "r": 1.0,
+        "r": 1,
         "widthPx": 3.5,
         "stroke": "#8f5fb0",
         "spin": 0.12,
@@ -730,13 +752,13 @@
     ],
     "view3d": {
       "form": "octopus",
-      "topM": 8,
+      "topM": 10.5,
       "armK": 0.86,
       "arms": 8,
       "baseM": 0.7,
       "baseK": 0.42,
-      "columnM": 0.75,
-      "hubM": 3.3,
+      "columnM": 1,
+      "hubM": 5.9,
       "headM": 1.35,
       "armM": 0.42,
       "archM": 0.7,
@@ -745,11 +767,11 @@
         "swingDeg": 17,
         "speed": 0.16
       },
-      "hangM": 0.7,
+      "hangM": 2.2,
       "carM": [
-        1.8,
-        1.5,
-        1.3
+        2.3,
+        2,
+        1.35
       ],
       "spin": 0.09,
       "carSpin": 0.12,
@@ -787,7 +809,7 @@
         {
           "n": 8,
           "rK": 0.75,
-          "zM": 3.2,
+          "zM": 3.6,
           "radiusM": 6.2,
           "intensity": 0.78,
           "inks": [
@@ -803,8 +825,8 @@
         "spinK": 1.5,
         "stopS": 4,
         "viewM": 17,
-        "viewUpM": 8,
-        "aimM": 3
+        "viewUpM": 9,
+        "aimM": 4
       },
       "gates": {
         "ringM": 10.1,
@@ -816,7 +838,8 @@
         "edgeM": 7.6,
         "depthM": 1.05,
         "wM": 3.2
-      }
+      },
+      "forkM": 0.1
     }
   },
   "sillas": {
@@ -827,8 +850,8 @@
         "shape": "disc",
         "r": 0.2,
         "fill": "#4a4a55",
-        "liftM": 5.0,
-        "baseM": 0.0
+        "liftM": 5,
+        "baseM": 0
       },
       {
         "shape": "disc",
@@ -847,7 +870,7 @@
       {
         "shape": "arms",
         "n": 12,
-        "r": 1.0,
+        "r": 1,
         "widthPx": 1,
         "stroke": "rgba(220,226,232,0.8)",
         "spin": 0.15,
@@ -884,7 +907,7 @@
     "view3d": {
       "form": "swings",
       "topM": 11.5,
-      "crownK": 0.6,
+      "crownK": 0.68,
       "crownM": 8.2,
       "panels": 16,
       "tiltDeg": 7,
@@ -958,7 +981,7 @@
           ]
         }
       ],
-      "restM": 1.0,
+      "restM": 1,
       "shortK": 0.86,
       "ride": {
         "cycleS": 34,
@@ -979,7 +1002,12 @@
         "hM": 0.5,
         "edgeM": 0,
         "depthM": 5.2
-      }
+      },
+      "chairM": [
+        1,
+        1.6
+      ],
+      "barM": 3
     }
   },
   "carrusel": {
@@ -1001,7 +1029,7 @@
       "lamps": [
         {
           "n": 12,
-          "rK": 1.0,
+          "rK": 1,
           "zM": 4.9,
           "radiusM": 6.2,
           "intensity": 0.78,
@@ -1035,14 +1063,14 @@
     "parts": [
       {
         "shape": "disc",
-        "r": 1.0,
+        "r": 1,
         "fill": "#f6e7c8",
         "liftM": 0.6,
-        "baseM": 0.0
+        "baseM": 0
       },
       {
         "shape": "ring",
-        "r": 1.0,
+        "r": 1,
         "widthPx": 3,
         "stroke": "#e0483f",
         "liftM": 0.6
@@ -1069,12 +1097,12 @@
         "shape": "disc",
         "r": 0.22,
         "fill": "#e0483f",
-        "liftM": 4.0,
+        "liftM": 4,
         "baseM": 0.6
       },
       {
         "shape": "canopy",
-        "r": 1.0,
+        "r": 1,
         "n": 12,
         "palette": [
           "#e0483f",
@@ -1111,14 +1139,14 @@
     "parts": [
       {
         "shape": "box",
-        "x": -1.0,
+        "x": -1,
         "y": -0.62,
-        "w": 2.0,
+        "w": 2,
         "h": 1.24,
         "fill": "#3b4250",
         "roundPx": 6,
         "liftM": 0.35,
-        "baseM": 0.0
+        "baseM": 0
       },
       {
         "shape": "box",
@@ -1162,13 +1190,13 @@
       "form": "rink",
       "topM": 6,
       "halfK": [
-        1.0,
+        1,
         0.62
       ],
       "deckK": [
-        -1.0,
+        -1,
         -0.62,
-        1.0,
+        1,
         0.62
       ],
       "innerK": 0.94,
@@ -1393,7 +1421,7 @@
       "pivotK": 0.62,
       "clearM": 2.3,
       "lengthK": 1.3,
-      "beamM": 3.0,
+      "beamM": 4.2,
       "legSpreadK": 0.72,
       "frameOutM": 0.6,
       "sheerM": 1.35,
@@ -1467,26 +1495,26 @@
       "gates": {
         "rectM": [
           -8.6,
-          -5.95,
+          -6.7,
           8.6,
-          5.95
+          6.7
         ],
         "fence": true,
         "in": [
           1.11,
-          5.95,
+          6.7,
           90
         ],
         "out": [
           1.11,
-          -5.95,
+          -6.7,
           -90
         ]
       },
       "aisleM": 0.62,
       "landing": {
         "hM": 2.18,
-        "edgeM": 1.72,
+        "edgeM": 2.32,
         "depthM": 1.15,
         "wM": 4.6,
         "doorX": 1.11
@@ -1499,15 +1527,15 @@
     "parts": [
       {
         "shape": "track",
-        "r": 1.0,
+        "r": 1,
         "widthPx": 6,
         "stroke": "#6a7280",
         "liftM": 0.8,
-        "baseM": 0.0
+        "baseM": 0
       },
       {
         "shape": "track",
-        "r": 1.0,
+        "r": 1,
         "widthPx": 2,
         "stroke": "#9aa3ae",
         "liftM": 0.8
@@ -1515,7 +1543,7 @@
       {
         "shape": "cabins",
         "n": 6,
-        "r": 1.0,
+        "r": 1,
         "wPx": 7,
         "hPx": 6,
         "spin": 0.13,
@@ -1532,7 +1560,7 @@
         "r": 0.18,
         "fill": "#4a4a55",
         "liftM": 0.6,
-        "baseM": 0.0
+        "baseM": 0
       },
       {
         "shape": "bulbs",
@@ -1559,8 +1587,8 @@
       "cars": 6,
       "carM": [
         1.75,
-        1.5,
-        1.0
+        2,
+        1
       ],
       "person": {
         "wardrobe": "feria"
@@ -1726,17 +1754,17 @@
           [
             -2.79,
             -7,
-            2.1
+            3.3
           ],
           [
             2.7,
             -7,
-            4.9
+            4.6
           ],
           [
             8.2,
             -6.6,
-            2.9
+            3.3
           ],
           [
             12.42,
@@ -1819,7 +1847,7 @@
             1.2
           ]
         ],
-        "gapM": 2.05,
+        "gapM": 2.25,
         "dockM": 11.5,
         "liftMS": 2.7,
         "topMS": 2.6,
@@ -1827,8 +1855,8 @@
         "brakeMS2": 2.2,
         "launchMS2": 3.2,
         "restS": 9,
-        "maxBank": 0.62,
-        "gaugeM": 0.95,
+        "maxBank": 0.5,
+        "gaugeM": 1.2,
         "railM": 0.13,
         "spineM": 0.22,
         "tieEvery": 3,
@@ -1846,7 +1874,7 @@
             18.9
           ],
           "hM": 1.3,
-          "roofM": 4.2
+          "roofM": 5.2
         },
         "fence": [
           -25.18,
@@ -1854,7 +1882,9 @@
           15.89,
           20.6
         ],
-        "fenceM": 1.05
+        "fenceM": 1.05,
+        "smoothM": 1.7,
+        "_smoothM": "cuánto se redondean las cimas y los valles de `points`, en metros a cada lado"
       },
       "riderSeats": [
         1,
@@ -1916,7 +1946,7 @@
           "fill": "#0d0a12"
         },
         "liftM": 4.2,
-        "baseM": 0.0
+        "baseM": 0
       },
       {
         "shape": "bulbs",
@@ -1945,11 +1975,11 @@
       "form": "funhouse",
       "widthK": 1.5,
       "depthK": 0.95,
-      "heightM": 4.6,
+      "heightM": 5.9,
       "parapetM": 0.5,
       "doorM": [
-        1.6,
-        2.6
+        2.1,
+        3.8
       ],
       "doorAtK": 0.2746212121212121,
       "signM": [
@@ -1957,7 +1987,7 @@
         0.8
       ],
       "eyeK": 0.3,
-      "eyeHM": 3.3,
+      "eyeHM": 4.8,
       "eyeM": 0.5,
       "blinkHz": 0.4,
       "bulbs": 18,
@@ -1978,13 +2008,13 @@
         ],
         "doorFrame": "#c08ae0"
       },
-      "topM": 5.5,
+      "topM": 6.8,
       "lamps": [
         {
           "n": 8,
           "rK": 0.95,
-          "zM": 4.4,
-          "radiusM": 6.2,
+          "zM": 5.7,
+          "radiusM": 7.4,
           "intensity": 0.74,
           "inks": [
             "#7ee0f2",
@@ -1996,12 +2026,12 @@
       "gates": {
         "in": [
           -2.9,
-          4.0,
+          4,
           90
         ],
         "out": [
           2.9,
-          4.0,
+          4,
           90
         ]
       }
@@ -2017,8 +2047,8 @@
         "h": 0.7,
         "fill": "#c1523a",
         "top": "#f6e7c8",
-        "liftM": 1.0,
-        "baseM": 0.0
+        "liftM": 1,
+        "baseM": 0
       },
       {
         "shape": "awning",
@@ -2123,7 +2153,7 @@
           "n": 3,
           "rK": 0.55,
           "zM": 3.2,
-          "radiusM": 6.0,
+          "radiusM": 6,
           "intensity": 0.92,
           "inks": [
             "#fff3c4",
@@ -2143,8 +2173,8 @@
         "h": 0.6,
         "fill": "#2f5d8a",
         "top": "#f6e7c8",
-        "liftM": 1.0,
-        "baseM": 0.0
+        "liftM": 1,
+        "baseM": 0
       },
       {
         "shape": "disc",
@@ -2156,7 +2186,7 @@
       {
         "shape": "spokes",
         "n": 8,
-        "r0": 0.0,
+        "r0": 0,
         "r1": 0.62,
         "widthPx": 1.4,
         "stroke": "#b3243b",
@@ -2243,7 +2273,7 @@
           "n": 4,
           "rK": 0.7,
           "zM": 2.4,
-          "radiusM": 6.0,
+          "radiusM": 6,
           "intensity": 0.92,
           "inks": [
             "#fff3c4",
@@ -2493,18 +2523,18 @@
     "note": "DJ URTECH, UN ESCENARIO COMPLETO en el CENTRO INFERIOR del turno y DE CARA A LA CALLE: plataforma, telón, dosel, truss, luces, dos torres de bocinas, consola y DJ en el centro. El tamaño viene de `content/world/attractions.json` (`rM: 16`) y el público son 18 NPC reales que `spawns.js` dispone frente a la tarima. El sonido procedural sigue siendo `sfx.dj`.",
     "stage": {
       "heightM": 1.8,
-      "x": -1.0,
+      "x": -1,
       "y": -0.62,
-      "w": 2.0,
+      "w": 2,
       "h": 1.4
     },
     "parts": [
       {
         "_": "la estructura y el canto de la plataforma",
         "shape": "box",
-        "x": -1.0,
+        "x": -1,
         "y": -0.62,
-        "w": 2.0,
+        "w": 2,
         "h": 1.4,
         "fill": "#463225",
         "roundPx": 5
@@ -2601,7 +2631,7 @@
         "cone": "#8b7ca7",
         "pump": {
           "amp": 0.14,
-          "speed": 2.0
+          "speed": 2
         }
       },
       {
@@ -2652,9 +2682,9 @@
     "view3d": {
       "form": "stage",
       "deckK": [
-        -1.0,
+        -1,
         -0.62,
-        1.0,
+        1,
         0.68
       ],
       "deckM": 1.4,
@@ -2672,7 +2702,7 @@
         -0.5
       ],
       "curtainM": 5.5,
-      "trussM": 8.0,
+      "trussM": 8,
       "trussInM": 0.7,
       "truss": {
         "_": "LA CELOSÍA DEL PUENTE: `sizeM` de lado, largueros de `chordM` y un cruce cada `bayM` (el lienzo cruza la mitad)",
@@ -2881,7 +2911,7 @@
         "dayK": 0.35
       },
       "show": {
-        "_": "EL SHOW DE LUCES (`render/djShow.js`), en metros y grados del marco de la tarima. `lasers`: rayas finas desde el puente de atrás; `crossDeg` lo que abre el abanico, `sweepDeg` cuánto barre cada una, `tiltDeg`±`nodDeg` cuánto sube y baja: la que baja termina en el tablado y ahí alumbra un punto de `spotM`. `wash`: las cabezas móviles del puente del frente, conos que caen sobre el público entre `reachM` metros del borde, con un pozo de `poolM`; `gatherK` cuánto se juntan al centro y `panM` cuánto pasean. `coreM`/`haloM`: el grosor del haz y de su bruma en 3D, y `coreK`/`haloK` su fuerza. `candela` y `strength`: la luz que tiran de verdad en 3D y en el mapa. `wall`: lo que alumbra la pantalla, `atM` metros delante de ella",
+        "_": "EL SHOW DE LUCES (`render/djShow.js`), en metros y grados del marco de la tarima. `lasers`: rayas finas desde el puente de atrás; `crossDeg` lo que abre el abanico, `sweepDeg` cuánto barre cada una, `tiltDeg`±`nodDeg` cuánto sube y baja: la que baja termina en el tablado y ahí alumbra un punto de `spotM`. `wash`: las cabezas móviles del puente del frente, conos que caen sobre el público entre `reachM` metros del borde, con un pozo de `poolM`; `gatherK` cuánto se juntan al centro y `panM` cuánto pasean. `coreM`/`haloM`: el grosor del haz y de su bruma en 3D, y `coreK`/`haloK` su fuerza. `candela` y `strength`: la luz que tiran de verdad en 3D y en el mapa. `wall`: lo que alumbra la pantalla, `atM` metros delante de ella. `bodyM`: medio largo, ancho y alto del aparato; el haz sale de su lente. `outM`: cuánto sale la barra de los láseres delante del puente, para que el dosel no la tape desde arriba",
         "lasers": {
           "count": 10,
           "inks": [
@@ -2901,7 +2931,13 @@
           "haloM": 0.2,
           "coreK": 0.95,
           "haloK": 0.16,
-          "strength": 0.6
+          "strength": 0.6,
+          "outM": 0.95,
+          "bodyM": [
+            0.34,
+            0.2,
+            0.18
+          ]
         },
         "wash": {
           "count": 6,
@@ -2923,7 +2959,12 @@
           "lensM": 0.24,
           "haloK": 0.2,
           "candela": 2400,
-          "strength": 1
+          "strength": 1,
+          "bodyM": [
+            0.44,
+            0.34,
+            0.34
+          ]
         },
         "wall": {
           "atM": 6,
@@ -3000,11 +3041,12 @@
     "$topM": "`topM` (aquí y en cada `view3d`): lo más alto del juego, en metros. El tope de perspectiva de la casa (`effects.json → parallax.maxOffsetPx`) se reparte sobre esa altura: si el juego entero se correría más, se encoge TODA su altura por igual. Recortar punto por punto aplanaba la cima de la rueda."
   },
   "$rides": {
-    "_": "MONTARSE (`game/feriaVisit.js`): cuánto cuesta, desde qué tan cerca se ofrece (metros más allá de lo que choca), a qué paso se camina hasta la entrada, cuánto tarda en sentarse, dónde van las manos (adelante, arriba, a la derecha de los pies) y la cámara de quien va sentado (`eyeM` sobre los pies). Lo de cada juego va en su `view3d.ride`: la vuelta (`cycleS`), cuánto más rápido gira con vos (`spinK`), lo que tarda en frenar y desde dónde se ve de afuera. `climbK`: cuánto más despacio se va por las gradas; `innerK`: el paso de la puerta para adentro.",
+    "_": "MONTARSE (`game/feriaVisit.js`): cuánto cuesta, desde qué tan cerca de la puerta de ENTRADA se ofrece (`gateReachM`; por la de salida no se sube nadie, y al lado del juego, a `reachM` de lo que choca, sólo se dice dónde está la entrada), a qué paso se camina hasta la entrada, cuánto tarda en sentarse, dónde van las manos (adelante, arriba, a la derecha de los pies) y la cámara de quien va sentado (`eyeM` sobre los pies). Lo de cada juego va en su `view3d.ride`: la vuelta (`cycleS`), cuánto más rápido gira con vos (`spinK`), lo que tarda en frenar y desde dónde se ve de afuera. `climbK`: cuánto más despacio se va por las gradas; `innerK`: el paso de la puerta para adentro.",
     "price": 25,
     "reachM": 2.3,
+    "gateReachM": 4.5,
     "walkMS": 3.8,
-    "boardS": 2.0,
+    "boardS": 2,
     "hands": {
       "R": [
         0.5,
@@ -3030,18 +3072,18 @@
       "fovDeg": 62
     },
     "gate": {
-      "_": "LAS PUERTAS DE CADA JUEGO (`game/feriaGates.js`, `c2d/feriaGates.js`): un arco de entrada y uno de salida con sus hojas abiertas, y la cerca de los redondos. En metros. Dónde va cada una: `<juego>.view3d.gates` — `ringM` y sus dos rumbos, o `in`/`out` [u, v, rumbo]. Las hojas se abren en `openS` segundos, sólo para quien pasa. `stairs`: la escalera (alto y fondo de cada grada, ancho). `metal`: la plataforma y su baranda — su medida va en `<juego>.view3d.landing`.",
-      "wM": 2.4,
-      "heightM": 3.5,
-      "boardM": 0.72,
+      "_": "LAS PUERTAS DE CADA JUEGO (`game/feriaGates.js`, `c2d/feriaGates.js`): un arco de entrada y uno de salida con sus hojas abiertas, y la cerca de los redondos. En metros. Por debajo del letrero (`heightM` menos `boardM`) tiene que pasar la persona más alta con afro: 3,4 m (`tools/test-feria-motion.mjs`). Dónde va cada una: `<juego>.view3d.gates` — `ringM` y sus dos rumbos, o `in`/`out` [u, v, rumbo]. Las hojas se abren en `openS` segundos, sólo para quien pasa. `stairs`: la escalera (alto y fondo de cada grada, ancho). `metal`: la plataforma y su baranda — su medida va en `<juego>.view3d.landing`.",
+      "wM": 2.8,
+      "heightM": 4.75,
+      "boardM": 0.8,
       "depthM": 0.3,
       "postM": 0.24,
-      "leafM": 1.05,
-      "fontM": 0.5,
+      "leafM": 1.25,
+      "fontM": 0.56,
       "font": "Bungee",
       "bulbs": 5,
       "bulbM": 0.09,
-      "fenceM": 1.0,
+      "fenceM": 1,
       "railM": 0.07,
       "stakeM": 1.5,
       "fenceInk": "#dfe5ec",
@@ -3098,6 +3140,7 @@
       "spreadS": 14,
       "giveUpS": 8,
       "nearM": 420
-    }
+    },
+    "_body": "LA MEDIDA DE LA GENTE: sentada, la persona más grande con afro ocupa 1,66 m de ancho, 3 m de alto desde los pies y 1,6 m de fondo. Todo asiento, techo, baranda y cadena respeta eso (`tools/test-feria-motion.mjs`, medido sobre el modelo tallado)."
   }
 }

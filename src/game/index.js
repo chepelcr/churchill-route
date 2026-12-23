@@ -22,6 +22,8 @@ import { setDayCycle, forceStorm } from "./daynight.js";
 import { prefetchModel } from "../avatar/models.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { advanceShootout, beginShootout } from "./shootout.js";
+import { groundById } from "./matches.js";
+import FOOTBALL from "../content/football.json" with { type: "json" };
 
 // Progression is loaded once at module init (before any mode start).
 state.progress = loadProgress();
@@ -78,6 +80,21 @@ async function enterShootout(id, me) {
   return beginShootout(id, me);
 }
 
+/** Recorrer → «Penales»: se aparece ya en la cancha, con su partido armado, y la pantalla de los penales sigue de ahí. */
+async function enterPenalties(stillHere) {
+  const id = FOOTBALL.penalties.fields[0], lm = W.landmarkById(id);
+  if (!lm || !await prepareParkPerspective() || !stillHere()) return false;
+  await W.ready(lm.x, lm.y, state.cam.vw || 1600, state.cam.vh || 1000);
+  if (!stillHere()) return false;
+  state.armedBoosts = null;
+  startExplore({ x: lm.x, y: lm.y, vehicleKey: state.vehicleKey });
+  for (const until = performance.now() + 4000; !groundById(id)?.match;) {
+    if (performance.now() > until || !stillHere()) return false;
+    await new Promise(requestAnimationFrame);
+  }
+  return true;
+}
+
 let attached = false;
 function attachCanvas(c) {
   if (attached) return;
@@ -125,7 +142,7 @@ async function enterVilla(stillHere) {
 }
 
 export const Game = {
-  enterVilla,
+  enterVilla, enterPenalties,
   state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
   ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
   // The estero's contents, for the console and for the checks in tools/. The

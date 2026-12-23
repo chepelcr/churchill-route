@@ -45,6 +45,11 @@ export function hammerCabin(V, rM, M, k) {
   const side = k ? -1 : 1, th = M.th * side, L = V.armK * rM;
   return frame([sin(th) * L, side * V.armOutM, hammerHub(V, rM) - cos(th) * L], [cos(th), 0, sin(th)], [-sin(th), 0, cos(th)]);
 }
+/** Una mitad de la cabina: va doblada al medio, `e` 1 o -1. Su x siempre apunta a la punta; el doblez está en el techo. */
+export function hammerHalf(V, C, e) {
+  const a = V.bendDeg * Math.PI / 180, c = cos(a), n = sin(a), top = V.cabM[2] / 2;
+  return inside(C, frame([e * n * top, 0, top - c * top], [e * c, 0, n], [-e * n, 0, c]));
+}
 export function shipHull(V, rM, M) {
   const r = V.pivotK * rM, a = M.th;
   return frame([r * sin(a), 0, r + V.clearM - r * cos(a)], [cos(a), 0, sin(a)], [-sin(a), 0, cos(a)]);
@@ -89,11 +94,12 @@ export function rinkCar(V, rM, M, i) {
   const D = V.drive;
   // el primero es el que se ofrece: vacío y arrimado al borde, o donde lo dejó quien lo maneja
   if (i === 0) return M.car ? turned(M.car.ang, [M.car.u, M.car.v, V.floorM + 0.03]) : turned(D.parkAt[2], [D.parkAt[0] * rM, D.parkAt[1] * rM, V.floorM + 0.03]);
-  const s = frac(i * 0.618 + M.ph) * TAU, w = D.areaK[0] * rM * 0.4, h = D.areaK[1] * rM * 0.34, k1 = M.clock * D.speed + s, k2 = M.clock * D.speed * 1.3 + s * 1.7;
-  const b = M.bumps?.[i], du = -sin(k1) * w, dv = cos(k2) * h * 1.3;
-  return turned(Math.atan2(dv, du), [cos(k1) * w + (b?.[0] || 0), sin(k2) * h + (b?.[1] || 0), V.floorM + 0.03]);
+  // los demás dan vueltas a la pista repartidos parejo, cada uno abriéndose y cerrándose a su aire: nunca se atraviesan
+  const b = M.bumps?.[i], w = D.areaK[0] * rM * 0.4, h = D.areaK[1] * rM * 0.4, s = i * 2.4 + M.ph;
+  const at = (t) => { const a = (i - 1) / (D.n - 1) * TAU + t * D.speed + M.ph + 0.16 * sin(t * D.speed * 2.3 + s), k = 0.8 + 0.2 * sin(t * D.speed * 1.7 + s); return [cos(a) * w * k, sin(a) * h * k]; };
+  const [u, v] = at(M.clock), [u2, v2] = at(M.clock + 0.1);
+  return turned(Math.atan2(v2 - v, u2 - u), [u + (b?.[0] || 0), v + (b?.[1] || 0), V.floorM + 0.03]);
 }
-const frac = (x) => x - Math.floor(x);
 /** La montura `i` del carrusel (`domain/carousel.js`): la misma cuenta del de la villa. */
 export function carouselMount(V, rM, M, i) {
   const { u, v, angle, lift } = seatPose(i, M.spin, rM);
@@ -115,10 +121,11 @@ export const SEATS = {
     unit: (i) => i, way: (V, rM, F, L) => [[0, L.g.n[1] * (V.cabinM[1] / 2 + 0.75), L.h]],
   },
   hammer: {
-    // cuatro por cabina, espalda con espalda: 0 y 1 miran adelante, 2 y 3 atrás. La puerta es la de adelante
-    n: (V) => V.arms.length * 4, pick: () => 0, reach: (i) => i < 2, unit: (i) => i >> 2, standM: 0.35,
-    seat: (V, rM, M, i) => facing(hammerCabin(V, rM, M, i >> 2), (i & 2 ? -1 : 1) * V.seatAtM[0], (i & 1 ? -1 : 1) * V.seatAtM[1], V.seatAtM[2], !!(i & 2)),
-    way: (V, rM, F, L) => { const x = (V.doorM[0] + V.doorM[1]) / 2; return [[x, L.edgeM + 0.35, L.h], [x, V.armOutM + V.cabM[1] * 0.36, F.p[2]]]; },
+    // filas de dos, espalda con espalda desde el medio: 0 y 1 miran adelante, 2 y 3 atrás, y las de afuera después. La
+    // puerta da a la primera fila de adelante
+    n: (V) => V.arms.length * V.rowsM.length * 4, pick: () => 0, reach: (i) => i < 2, unit: (i, V) => Math.floor(i / (V.rowsM.length * 4)), standM: 0.6,
+    seat: (V, rM, M, i) => { const n = V.rowsM.length * 4, j = i % n; return facing(hammerHalf(V, hammerCabin(V, rM, M, Math.floor(i / n)), i & 2 ? -1 : 1), V.rowsM[j >> 2], (i & 1 ? -1 : 1) * V.sideM, V.seatHM); },
+    way: (V, rM, F, L) => { const p = put(hammerHalf(V, frame([0, 0, 0], [1, 0, 0]), 1), [(V.doorM[0] + V.doorM[1]) / 2, 0, V.seatHM - BENCH]); return [[p[0], L.edgeM + 0.35, L.h], [p[0], V.armOutM + V.cabM[1] * 0.3, hammerHub(V, rM) - V.armK * rM + p[2]]]; },
   },
   swingboat: {
     // dos por banca, mirando al centro del barco; se embarca en la punta, que es donde más se siente
@@ -141,7 +148,7 @@ export const SEATS = {
     way: (V, rM, F, L) => [polar(L.g.a, L.edgeM + 0.35, L.h)],
   },
   swings: {
-    dock: "rim", n: (V) => V.chairs, angle: (V, i) => i / V.chairs * TAU, unit: (i) => i, standM: 0.62,
+    dock: "rim", n: (V) => V.chairs, angle: (V, i) => i / V.chairs * TAU, unit: (i) => i, standM: 0.95,
     seat: (V, rM, M, i) => facing(swingsChair(V, rM, M, i).seat, 0, 0, 0.08),
     way: (V, rM, F, L) => [polar(L.g.a, V.baseK * rM - 0.4, L.h)], floor: (V) => V.baseM,
   },
@@ -177,7 +184,7 @@ export function boardWay({ form, V, rM }, F, key, outM) {
 // plataforma, de qué lado da. Se abren y se cierran con el paso del juego (`advanceMotion`)
 export function openGate(ride, M, key, seat, on = true) {
   (M.gates ??= {})[key] = { k: M.gates[key]?.k || 0, on };
-  const u = SEATS[ride.form].unit(seat), side = gatesOf(ride.V)[key].n[1] < 0 ? -1 : 1;
+  const u = SEATS[ride.form].unit(seat, ride.V), side = gatesOf(ride.V)[key].n[1] < 0 ? -1 : 1;
   if (on) M.door = { u, side, k: 0, on: true }; else if (M.door) M.door.on = false;
 }
 export const gateK = (M, key) => M.gates?.[key]?.k || 0;

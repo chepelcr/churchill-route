@@ -40,9 +40,9 @@ const COLLECT_R = 220;   // m alrededor de lo que se mira: más allá la niebla 
 // recolectarlo cada cuadro era la mitad del trabajo. El foco, además, se queda cerca del peatón (`WALK_FOCUS_M`): a
 // 140 m adelante pedía trozos de suelo que nadie veía cada vez que uno miraba al horizonte.
 const WALK_COLLECT_R = 160, WALK_FOCUS_M = 30;
-// …y la sombra a pie cubre lo que se ve de cerca con un mapa más chico: ±50 m en 1024² son ~10 cm por texel, lo mismo
-// que ±120 m en 2048², a un cuarto del costo
-const WALK_SHADOW_M = 50, WALK_SHADOW_MAP = 1024, SHADOW_MAP = 2048;
+// …y la sombra a pie cubre lo que se ve de cerca con un mapa propio: ±50 m, con los texeles
+// que diga la calidad (`effects.json → quality.<nivel>.walkShadowPx`)
+const WALK_SHADOW_M = 50, SHADOW_MAP = 2048;
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 const SHADOW_M = 120;    // m del mapa de sombras a cada lado del punto que se mira (de cerca)
 const SHADOW_MAX_M = 260; // …y lo más que se estira para la vista de arriba
@@ -214,11 +214,12 @@ export function setupPerspective(canvas) {
     return [ex + (ax - ex) * k, ey + (ay - ey) * k];
   }
   // la sombra a pie: un mapa más chico sobre lo que se ve de cerca (cambiar el tamaño pide soltar el mapa viejo)
-  let shadowWalk = false;
+  // — cuántos texeles lleva lo dice la calidad: con 1024 un poste de puerta o una baranda mide dos y su sombra se borra
+  let shadowSize = SHADOW_MAP;
   function shadowMode(walking) {
-    if (walking === shadowWalk) return;
-    shadowWalk = walking;
-    const size = walking ? WALK_SHADOW_MAP : SHADOW_MAP;
+    const size = walking ? tuning.quality().walkShadowPx : SHADOW_MAP;
+    if (size === shadowSize) return;
+    shadowSize = size;
     sun.shadow.mapSize.set(size, size);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }

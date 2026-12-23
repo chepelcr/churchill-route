@@ -506,8 +506,6 @@ function finish() {
   markStageCleared(state.stage.id, state.score);
   recordCrossing(state.stage.id, _crossing);
   if (state.stage.unlock) unlockDistrict(state.stage.unlock);
-  const nextS = W.STAGES[state.stageIdx + 1];
-  if (nextS && nextS.unlock) unlockDistrict(nextS.unlock);
 }
 
 /** Best time and best catch, beside the stage records in the same save. */

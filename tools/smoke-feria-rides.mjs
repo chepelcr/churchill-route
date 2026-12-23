@@ -50,9 +50,14 @@ const rows = await page.evaluate(async () => {
   for (const A of W.ATTRACTIONS) {
     if (!R.rideAt(A)?.ride) continue;
     for (let q = 0; q < 4; q++) {
-      const row = { id: A.id, kind: A.kind, from: q, bad: [] }, a = q * Math.PI / 2 + 0.6;
+      const row = { id: A.id, kind: A.kind, from: q, bad: [] };
       let at = null;
-      for (let d = 3; d < 60 && !at; d += 0.5) { const p = { x: A.x + Math.cos(a) * d * ppm / 2, y: A.y + Math.sin(a) * d * ppm / 2 }; if (feriaFooting(p.x, p.y)) at = p; }
+      // se ofrece SÓLO en la entrada: un lugar pisable a unos metros de su puerta, por los cuatro costados
+      const ride0 = R.rideAt(A), gates = gatesOf(ride0.V), by = (g, d, side) => { const [x, y] = V.toWorld(ride0, [g.p[0] + g.n[0] * d - g.n[1] * side, g.p[1] + g.n[1] * d + g.n[0] * side, 0]); return feriaFooting(x, y) ? { x, y } : null; };
+      at = by(gates.in, 1 + q * 0.7, (q - 1.5) * 0.8);
+      const exit = by(gates.out, 1.2, 0), idle = { place: "feria", phase: "walking" };
+      if (exit && V.rideOffer({ ...idle, actor: exit })?.id === A.id) row.bad.push("se ofrece en la salida");
+      if (exit && !V.entranceHint({ ...idle, actor: exit }) && !V.rideOffer({ ...idle, actor: exit })) row.bad.push("en la salida no dice por dónde se entra");
       const walk = { place: "feria", phase: "walking", progress: 1, actor: { ...at, ang: 0, ph: 0 }, footHeightM: 0, stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(), cameraFacing: 0, cameraPitch: 0.2, lookYaw: 0, lookPitch: 0.2 };
       if (!at || V.rideOffer(walk)?.id !== A.id) { row.skip = true; out.push(row); continue; }
       s.parkWalk = walk; s.paused = false;

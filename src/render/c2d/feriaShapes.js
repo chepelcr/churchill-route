@@ -93,7 +93,7 @@ export const FERIA_SHAPES = {
     }
   },
 
-  // boxes round a circle — gondolas, the tagada's riders, the gusanito's train
+  // boxes round a circle — gondolas, the tagada's riders, the coaster's train
   cabins(g, p, r, t, ph, A, spec, spinA) {
     const n = p.n || 8, rad = (p.r || 1) * r;
     const w = p.wPx || 8, h = p.hPx || 6;

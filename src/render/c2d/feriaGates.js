@@ -28,7 +28,7 @@ function arch(R, g, S) {
       R.panel(o, [-s[0] * f / PX, -s[1] * f / PX, 0], [0, 0, -1 / PX], [-hw, -hh, hw, hh], (ctx) => {
         ctx.font = `${GATE.fontM * PX}px '${GATE.font}', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillStyle = S.ink; ctx.fillText(S.text, 0, 0.03 * PX, hw * 1.8);
-      }, `puerta:${S.text}`);
+      }, `puerta:${S.text}`, true);
     }
     for (let i = 0; i < GATE.bulbs; i++) { const p = on((i / (GATE.bulbs - 1) - 0.5) * half * 1.9, 0, H + 0.05); R.glow(p, GATE.bulbM, S.bulb); }
   });
@@ -93,11 +93,34 @@ function deck(R, L, gaps, exit = null) {
   // y el de adentro, abierto donde queda la puerta del carro
   if (wM > 4) for (const [p, q] of [[a, door - side], [door + side, b]]) if (q - p > 0.3) handrail(R, [rung(p, r0 + 0.05), rung(q, r0 + 0.05)]);
 }
+/** La de un juego REDONDO: un gajo que sigue su contorno. El borde de adentro va pegado al juego (`edgeM`), las barandas de los
+ *  lados llegan hasta él, y el de afuera deja abierta sólo la escalera. */
+function roundDeck(R, L) {
+  const { h, edgeM: r0, top, wM, g } = L, w = ST.wM / 2, r1 = Math.hypot(top, w), half = wM / 2 / r0, open = Math.asin(w / r1), n = 8;
+  const at = (q, r, z = h) => [Math.cos(g.a + q) * r, Math.sin(g.a + q) * r, z], arc = (a, b, r, z = h, k = n) => Array.from({ length: k + 1 }, (_, i) => at(a + (b - a) * i / k, r, z));
+  R.at(h, () => {
+    const I = arc(-half, half, r0), O = arc(-half, half, r1), low = (p) => [p[0], p[1], h - M.slabM];
+    for (let i = 0; i < n; i++) { R.poly([I[i], O[i], O[i + 1], I[i + 1]], M.deck); R.poly([O[i], low(O[i]), low(O[i + 1]), O[i + 1]], M.side); R.poly([I[i + 1], low(I[i + 1]), low(I[i]), I[i]], M.side); }
+    for (const [p, q] of [[O[0], I[0]], [I[n], O[n]]]) R.poly([p, q, low(q), low(p)], M.side);
+    if (!R.shadow) {
+      for (const [a, b] of [[r0, r0 + 0.11], [r1 - 0.11, r1]]) { const A = arc(-half, half, a, h + 0.012), B = arc(-half, half, b, h + 0.012); for (let i = 0; i < n; i++) R.poly([A[i], B[i], B[i + 1], A[i + 1]], M.deckEdge); }
+      for (let i = 1; i < n; i++) { const q = -half + 2 * half * i / n; R.line([at(q, r0 + 0.14, h + 0.012), at(q, r1 - 0.14, h + 0.012)], 0.03, M.side); }
+    }
+    const legs = [-1, 0, 1].map((e) => e * (half - 0.02));
+    legs.forEach((q, i) => { for (const r of [r0 + 0.14, r1 - 0.14]) {
+      R.line([at(q, r, 0), at(q, r, h - M.slabM)], M.legM, M.leg);
+      if (i < 2 && h > 0.7) { R.line([at(q, r, 0.1), at(legs[i + 1], r, h - M.slabM)], M.legM * 0.5, M.leg); R.line([at(legs[i + 1], r, 0.1), at(q, r, h - M.slabM)], M.legM * 0.5, M.leg); }
+    } });
+  });
+  // de una sola pieza a cada lado: de la escalera, por el borde de afuera, y hasta pegar con el juego
+  for (const e of [-1, 1]) handrail(R, [...arc(e * open, e * (half - 0.005), r1, h, 3), at(e * (half - 0.005), r0)]);
+}
 function landings(R, V) {
   if (!V.landing) return;
   const L = [landingOf(V, "in"), landingOf(V, "out")], same = Math.abs(L[0].g.a - L[1].g.a) < 0.01;
   for (const l of L) stairs(R, l);
   if (V.landing.own) return;
+  if (V.gates.ringM) { for (const l of L) roundDeck(R, l); return; }
   if (V.landing.side) deck(R, L[0], [L[0].x], L[1].g); else if (same) deck(R, L[0], L.map((l) => l.x)); else for (const l of L) deck(R, l, [l.x]);
   // la gemela del otro lado, para quien opera el juego
   if (V.landing.mirror) {

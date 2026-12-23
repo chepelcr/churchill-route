@@ -428,9 +428,9 @@
       "doorDeg": 18,
       "landing": {
         "hM": 1.35,
-        "edgeM": 7.5,
-        "depthM": 1.15,
-        "wM": 3.6
+        "edgeM": 7.42,
+        "depthM": 1.23,
+        "wM": 3.8
       }
     }
   },
@@ -694,6 +694,669 @@
       }
     }
   },
+  "tazas": {
+    "name": "Las Tazas del Chorreador",
+    "note": "Six enamel mugs spinning round a giant Costa Rican coffee dripper. Each mug turns on its own saucer while the floor turns the other way.",
+    "parts": [
+      {
+        "shape": "disc",
+        "r": 0.98,
+        "fill": "#f3dfb4",
+        "liftM": 0.6,
+        "baseM": 0
+      },
+      {
+        "shape": "ring",
+        "r": 0.96,
+        "widthPx": 2,
+        "stroke": "#d9443a",
+        "liftM": 0.6
+      },
+      {
+        "shape": "arms",
+        "n": 6,
+        "r": 0.63,
+        "widthPx": 1,
+        "stroke": "#f2b632",
+        "spin": 0.07,
+        "cap": {
+          "radiusPx": 6,
+          "palette": [
+            "#1f5fb0",
+            "#d8361f",
+            "#1f8f6a"
+          ]
+        },
+        "liftM": 1.6
+      },
+      {
+        "shape": "disc",
+        "r": 0.3,
+        "fill": "#7a4a2a",
+        "liftM": 6,
+        "baseM": 0.6
+      }
+    ],
+    "view3d": {
+      "form": "teacups",
+      "topM": 8.4,
+      "deckM": 0.6,
+      "baseK": 0.98,
+      "orbitK": 0.635,
+      "cups": 6,
+      "turnsK": -3,
+      "spin": 0.07,
+      "riders": 6,
+      "bulbM": 0.11,
+      "person": {
+        "wardrobe": "feria"
+      },
+      "_cup": "LA TAZA, en metros: el piso y el borde (`floorR`, `lipR`), a cuánto del centro va sentada cada persona (`seatR`), la banca, el volante y la oreja. `turnsK`: cuántas vueltas da sobre sí misma por cada una de la plataforma; tiene que ser entero con resto 1 al dividirlo entre 4 (−3, 1, 5…), que es lo que deja su puerta hacia afuera en la entrada y en la salida. Es el jarro de peltre de las casas ticas, blanco con el borde azul: `inks.cups[].bouquet` es el ramo pintado, trazo por trazo —[clase, x, y, tamaño, tinta, …] en metros desde su centro: `leaf` con su rumbo en grados; `stem` y `berry`; `flower` con botón, pétalos y la vuelta de adentro—, y `cup.bouquetDeg`, dónde va.",
+      "cup": {
+        "floorR": 1.86,
+        "lipR": 1.98,
+        "hM": 1.5,
+        "seatR": 1.12,
+        "benchM": 0.5,
+        "saucerR": 2.12,
+        "wheelM": 0.95,
+        "wheelR": 0.3,
+        "earDeg": 90,
+        "bouquetDeg": [
+          44,
+          136,
+          -12,
+          192
+        ]
+      },
+      "_brewer": "EL CHORREADOR, en metros: la isla fija, el disco de madera (`discR`, a `topM` del suelo) con sus dos patas (`legR`: cuánto se abren abajo y arriba), la bolsa de manta (`bagR`, hasta `tipM`) y la tetera de aluminio.",
+      "brewer": {
+        "islandR": 2.1,
+        "topM": 5.9,
+        "discR": 1.45,
+        "discM": 0.3,
+        "legR": [
+          1.62,
+          1.42
+        ],
+        "legM": 0.42,
+        "bagR": 0.68,
+        "tipM": 2.75,
+        "kettle": {
+          "rM": 1.12,
+          "hM": 1.72,
+          "spoutDeg": 65
+        }
+      },
+      "inks": {
+        "skirt": [
+          "#7a4a2a",
+          "#8d5832"
+        ],
+        "deck": [
+          "#f3dfb4",
+          "#d9443a",
+          "#f2b632",
+          "#1f8f8a"
+        ],
+        "trim": "#f6e7c8",
+        "floor": "#efe6d4",
+        "inside": "#fbfbfd",
+        "metal": "#c9d3da",
+        "coffee": "#3a1e12",
+        "damp": "#c7a67a",
+        "cloth": "#f0e4cb",
+        "wood": "#8a5630",
+        "woodDark": "#6a3f22",
+        "island": "#4d7a3a",
+        "islandTop": "#69984a",
+        "leaf": "#2c7a3f",
+        "leafLit": "#4aa052",
+        "cherry": [
+          "#d8361f",
+          "#e85a3a",
+          "#f2b632"
+        ],
+        "steam": "#ffffff",
+        "bulbs": [
+          "#ffd166",
+          "#fff4d6",
+          "#ff8a4c"
+        ],
+        "cups": [
+          {
+            "seat": "#24408f",
+            "bouquet": [
+              [
+                "leaf",
+                0.1,
+                0.3,
+                0.5,
+                "#6c7a2e",
+                150
+              ],
+              [
+                "leaf",
+                0.2,
+                0.3,
+                0.45,
+                "#7a4a26",
+                60
+              ],
+              [
+                "stem",
+                -0.15,
+                0.05,
+                0.035,
+                "#2f62c4",
+                -0.75,
+                0.32
+              ],
+              [
+                "stem",
+                -0.2,
+                0.0,
+                0.03,
+                "#3f7a3a",
+                -0.7,
+                0.12
+              ],
+              [
+                "leaf",
+                0.75,
+                -0.1,
+                0.4,
+                "#3f7a3a",
+                -60
+              ],
+              [
+                "berry",
+                -0.5,
+                0.22,
+                0.07,
+                "#c8262b"
+              ],
+              [
+                "berry",
+                -0.62,
+                0.1,
+                0.07,
+                "#c8262b"
+              ],
+              [
+                "berry",
+                -0.4,
+                0.08,
+                0.075,
+                "#c8262b"
+              ],
+              [
+                "berry",
+                -0.72,
+                0.3,
+                0.05,
+                "#2f62c4"
+              ],
+              [
+                "flower",
+                -0.3,
+                -0.22,
+                0.17,
+                "#c8262b",
+                "#f0b92e",
+                5
+              ],
+              [
+                "flower",
+                -0.02,
+                -0.36,
+                0.17,
+                "#c8262b",
+                "#f0b92e",
+                5
+              ],
+              [
+                "flower",
+                0.1,
+                0.02,
+                0.28,
+                "#2f62c4",
+                "#f0b92e",
+                9,
+                "#ffffff"
+              ],
+              [
+                "flower",
+                0.38,
+                -0.32,
+                0.26,
+                "#f0b92e",
+                "#a33a1c",
+                7,
+                "#f7d469"
+              ],
+              [
+                "flower",
+                0.56,
+                0.18,
+                0.42,
+                "#c8262b",
+                "#f0b92e",
+                7,
+                "#e2585a"
+              ]
+            ]
+          },
+          {
+            "seat": "#c8262b",
+            "bouquet": [
+              [
+                "leaf",
+                -0.1,
+                0.2,
+                0.62,
+                "#3f7a3a",
+                140
+              ],
+              [
+                "leaf",
+                -0.15,
+                0.05,
+                0.66,
+                "#2f6330",
+                172
+              ],
+              [
+                "leaf",
+                -0.1,
+                -0.15,
+                0.6,
+                "#6c7a2e",
+                205
+              ],
+              [
+                "leaf",
+                0.05,
+                -0.3,
+                0.5,
+                "#3f7a3a",
+                240
+              ],
+              [
+                "leaf",
+                0.45,
+                -0.3,
+                0.45,
+                "#2f6330",
+                300
+              ],
+              [
+                "leaf",
+                0.6,
+                0.3,
+                0.4,
+                "#3f7a3a",
+                40
+              ],
+              [
+                "flower",
+                0.25,
+                0.02,
+                0.62,
+                "#c8262b",
+                "#f0b92e",
+                8,
+                "#dd4a4a"
+              ],
+              [
+                "flower",
+                0.25,
+                0.02,
+                0.34,
+                "#a81a22",
+                "#f0b92e",
+                6,
+                "#ef7a70"
+              ]
+            ]
+          },
+          {
+            "seat": "#e0a72a",
+            "bouquet": [
+              [
+                "stem",
+                0.1,
+                -0.1,
+                0.04,
+                "#4c84b8",
+                -0.35,
+                0.62
+              ],
+              [
+                "stem",
+                0.0,
+                -0.1,
+                0.04,
+                "#3f7a3a",
+                -0.6,
+                0.5
+              ],
+              [
+                "stem",
+                -0.1,
+                -0.2,
+                0.04,
+                "#4c84b8",
+                -0.8,
+                0.25
+              ],
+              [
+                "stem",
+                -0.1,
+                -0.3,
+                0.035,
+                "#6c7a2e",
+                -0.75,
+                -0.42
+              ],
+              [
+                "leaf",
+                0.3,
+                0.25,
+                0.5,
+                "#3f7a3a",
+                75
+              ],
+              [
+                "leaf",
+                0.6,
+                -0.2,
+                0.5,
+                "#6c7a2e",
+                -40
+              ],
+              [
+                "leaf",
+                0.3,
+                -0.25,
+                0.5,
+                "#3f7a3a",
+                -95
+              ],
+              [
+                "leaf",
+                0.6,
+                0.2,
+                0.45,
+                "#2f6330",
+                30
+              ],
+              [
+                "berry",
+                -0.62,
+                -0.05,
+                0.07,
+                "#f0b92e"
+              ],
+              [
+                "berry",
+                -0.5,
+                -0.2,
+                0.06,
+                "#c8262b"
+              ],
+              [
+                "flower",
+                -0.35,
+                0.12,
+                0.19,
+                "#2f62c4",
+                "#f0b92e",
+                7
+              ],
+              [
+                "flower",
+                -0.12,
+                -0.16,
+                0.2,
+                "#ffffff",
+                "#f0b92e",
+                7,
+                "#8fb0ea"
+              ],
+              [
+                "flower",
+                -0.3,
+                -0.32,
+                0.13,
+                "#2f62c4",
+                "#f0b92e",
+                6
+              ],
+              [
+                "flower",
+                0.38,
+                0.05,
+                0.42,
+                "#f0b92e",
+                "#c9791f",
+                8,
+                "#f7dc7a"
+              ]
+            ]
+          },
+          {
+            "seat": "#3f7a3a",
+            "bouquet": [
+              [
+                "leaf",
+                0.2,
+                -0.05,
+                0.85,
+                "#8a3d1f",
+                165
+              ],
+              [
+                "leaf",
+                0.2,
+                -0.12,
+                0.8,
+                "#6c7a2e",
+                185
+              ],
+              [
+                "leaf",
+                0.25,
+                -0.2,
+                0.7,
+                "#b0522a",
+                208
+              ],
+              [
+                "leaf",
+                0.3,
+                -0.1,
+                0.55,
+                "#3f7a3a",
+                120
+              ],
+              [
+                "stem",
+                0.25,
+                -0.1,
+                0.035,
+                "#3f7a3a",
+                -0.15,
+                0.42
+              ],
+              [
+                "stem",
+                0.3,
+                -0.1,
+                0.03,
+                "#3f7a3a",
+                0.1,
+                0.55
+              ],
+              [
+                "leaf",
+                -0.12,
+                0.18,
+                0.42,
+                "#f0b92e",
+                105
+              ],
+              [
+                "leaf",
+                -0.13,
+                0.22,
+                0.25,
+                "#d9641e",
+                105
+              ],
+              [
+                "leaf",
+                -0.3,
+                -0.34,
+                0.42,
+                "#f0b92e",
+                190
+              ],
+              [
+                "leaf",
+                -0.34,
+                -0.34,
+                0.24,
+                "#d9641e",
+                190
+              ],
+              [
+                "flower",
+                0.08,
+                0.5,
+                0.13,
+                "#c8262b",
+                "#f0b92e",
+                5
+              ],
+              [
+                "flower",
+                0.3,
+                0.42,
+                0.13,
+                "#c8262b",
+                "#f0b92e",
+                5
+              ],
+              [
+                "flower",
+                0.2,
+                0.24,
+                0.12,
+                "#e2585a",
+                "#f0b92e",
+                5
+              ],
+              [
+                "flower",
+                0.48,
+                -0.05,
+                0.36,
+                "#c8262b",
+                "#f0b92e",
+                7,
+                "#e2585a"
+              ]
+            ]
+          }
+        ],
+        "stain": "#6b3f22",
+        "enamel": "#f4f5f8",
+        "enamelLow": "#d5d9e2",
+        "rim": "#1d2f86",
+        "clothLit": "#f8f2e4",
+        "woodLit": "#a9713f",
+        "alu": [
+          "#c3c9ce",
+          "#aab1b8",
+          "#d6dade"
+        ],
+        "grip": "#1c1b1d",
+        "rust": "#7a4630",
+        "steamNight": "#aab4c8"
+      },
+      "lamps": [
+        {
+          "n": 6,
+          "rK": 0.8,
+          "zM": 3,
+          "radiusM": 6,
+          "intensity": 0.8,
+          "inks": [
+            "#ffd166",
+            "#fff4d6",
+            "#ff8a4c"
+          ]
+        }
+      ],
+      "ride": {
+        "cycleS": 32,
+        "spinK": 1.5,
+        "stopS": 4,
+        "viewM": 15,
+        "viewUpM": 8,
+        "aimM": 2.4
+      },
+      "gates": {
+        "ringM": 9.8,
+        "inDeg": 135,
+        "outDeg": 45
+      },
+      "landing": {
+        "hM": 0.95,
+        "edgeM": 6.92,
+        "depthM": 1.18,
+        "wM": 3.4
+      },
+      "steam": {
+        "_": "EL HUMITO del chorreador: de dónde sale cada hilo (`from`), cuántas motas lleva, cuánto viven (s), cuánto suben y de qué tamaño nacen y mueren (m). `windM`: cuánto se las lleva la brisa.",
+        "alpha": 0.5,
+        "windM": [
+          0.9,
+          -0.35
+        ],
+        "from": {
+          "kettle": {
+            "n": 14,
+            "lifeS": 3.4,
+            "riseM": 3.2,
+            "sizeM": [
+              0.35,
+              1.25
+            ]
+          },
+          "spout": {
+            "n": 8,
+            "lifeS": 2.4,
+            "riseM": 1.9,
+            "sizeM": [
+              0.16,
+              0.75
+            ]
+          },
+          "bag": {
+            "n": 10,
+            "lifeS": 3.8,
+            "riseM": 2.6,
+            "sizeM": [
+              0.4,
+              1.3
+            ]
+          }
+        }
+      }
+    }
+  },
   "pulpo": {
     "name": "El Pulpo",
     "note": "Eight arms off a hub, a car swinging on each. The one everybody's stomach remembers.",
@@ -829,7 +1492,7 @@
         "hM": 0.95,
         "edgeM": 7.6,
         "depthM": 1.05,
-        "wM": 3.2
+        "wM": 3.4
       },
       "_arms": "LOS BRAZOS, COMO LOS DEL PULPO DEL PARQUE DIVERSIONES (por las fotos): `armPath` es el cuello de cisne en su propio marco —[fracción del largo, metros de alto]—, sube en arco, baja y se vuelve a parar en la punta, y el carro va ENCIMA (`postM`). `armM`/`armDeepM` son el ancho y el alto de la viga en la columna y en la punta; `railK`, entre qué fracciones corre la canaleta de los focos; `strut`, los tirantes al mástil (`mastM` sobre el eje). `shell`: la altura del casco del carro atrás, en la puerta y en la nariz, en altos de `carM`.",
       "mastM": 3.1,
@@ -1068,17 +1731,17 @@
       },
       "gates": {
         "ringM": 8.6,
-        "inDeg": -135,
-        "outDeg": -45
+        "inDeg": 135,
+        "outDeg": 45
       },
       "landing": {
         "hM": 0.81,
-        "edgeM": 5.72,
-        "depthM": 1.05,
+        "edgeM": 5.7,
+        "depthM": 1.07,
         "wM": 3.2
       }
     },
-    "note": "Los caballitos. The one the small ones are put on first.",
+    "note": "El carrusel de carretas típicas: cuatro carretas y sus cuatro bueyes (`materials.json → carousels.feria`).",
     "parts": [
       {
         "shape": "disc",
@@ -1540,413 +2203,303 @@
       }
     }
   },
-  "gusano": {
-    "name": "El Gusanito",
-    "note": "The caterpillar, grown into a family coaster: lift hill, drop, humps, a high turn and a dive under its own track.",
+  "iriria": {
+    "name": "Viaje a Iriria",
+    "note": "La montaña rusa: sale del tablado hacia su isla, sube el cerro entre el bosque, cae al río, atraviesa la cascada y cruza la montaña por dentro.",
     "parts": [
-      {
-        "shape": "track",
-        "r": 1,
-        "widthPx": 6,
-        "stroke": "#6a7280",
-        "liftM": 0.8,
-        "baseM": 0
-      },
-      {
-        "shape": "track",
-        "r": 1,
-        "widthPx": 2,
-        "stroke": "#9aa3ae",
-        "liftM": 0.8
-      },
-      {
-        "shape": "cabins",
-        "n": 6,
-        "r": 1,
-        "wPx": 7,
-        "hPx": 6,
-        "spin": 0.13,
-        "palette": [
-          "#6fbf99",
-          "#8fd6ae",
-          "#4fa87f"
-        ],
-        "liftM": 1.5,
-        "baseM": 0.8
-      },
-      {
-        "shape": "disc",
-        "r": 0.18,
-        "fill": "#4a4a55",
-        "liftM": 0.6,
-        "baseM": 0
-      },
-      {
-        "shape": "bulbs",
-        "n": 10,
-        "r": 1.08,
-        "radiusPx": 1.3,
-        "spin": 0.13,
-        "palette": [
-          "#ffd166"
-        ],
-        "liftM": 1.6
-      },
-      {
-        "shape": "sign",
-        "text": "GUSANITO",
-        "dyPx": -1.4,
-        "fill": "#0f1720",
-        "bg": "#8fd6ae"
-      }
+      {"shape": "track", "r": 1, "widthPx": 6, "stroke": "#7a5534", "liftM": 0.8, "baseM": 0},
+      {"shape": "track", "r": 1, "widthPx": 2, "stroke": "#d8452f", "liftM": 0.8},
+      {"shape": "cabins", "n": 6, "r": 1, "wPx": 7, "hPx": 6, "spin": 0.13, "palette": ["#9a3324", "#c98a2e", "#2f6b4a"], "liftM": 1.5, "baseM": 0.8},
+      {"shape": "disc", "r": 0.45, "fill": "#4f8f3f", "liftM": 0.9, "baseM": 0},
+      {"shape": "bulbs", "n": 10, "r": 1.08, "radiusPx": 1.3, "spin": 0.13, "palette": ["#ffd166"], "liftM": 1.6},
+      {"shape": "sign", "text": "VIAJE A IRIRIA", "dyPx": -1.4, "fill": "#ffd27a", "bg": "#2a1a14"}
     ],
     "view3d": {
       "form": "coaster",
-      "topM": 11,
+      "topM": 37,
+      "headK": 0.95,
+      "headDropM": 0.32,
       "cars": 6,
-      "carM": [
-        1.75,
-        2,
-        1
-      ],
-      "person": {
-        "wardrobe": "feria"
-      },
+      "carM": [1.75, 2, 1],
+      "person": {"wardrobe": "feria"},
+      "sign": {"text": "VIAJE A IRIRIA", "cellM": 0.17, "bulbM": 0.095, "halfM": 0.95, "zM": 6.6, "outM": 0.95},
       "inks": {
-        "rail": "#e8b43c",
-        "post": "#6a7280",
-        "stem": "#f6e7c8",
-        "head": "#8fd6ae",
-        "eye": "#ffffff",
-        "pupil": "#1d2a22",
-        "smile": "#1d2a22",
-        "antenna": "#ffd166",
-        "cars": [
-          "#6fbf99",
-          "#8fd6ae",
-          "#4fa87f"
-        ],
-        "seat": "#2f5f48",
-        "trim": "#ffd166",
-        "spine": "#4fa87f",
-        "tie": "#6a7280",
+        "rail": "#d8452f",
+        "spine": "#7a3324",
+        "tie": "#e9d3a1",
+        "stem": "#8a6340",
+        "cars": ["#9a3324", "#c98a2e", "#2f6b4a"],
+        "wood": "#6b472c",
+        "seat": "#4a3222",
+        "trim": "#e9d3a1",
+        "weave": ["#1c1816", "#e9d3a1", "#c23a28"],
         "platform": "#a8743f",
         "platformSide": "#7a4a32",
-        "roof": [
-          "#e0483f",
-          "#f6e7c8"
-        ],
-        "bulbs": [
-          "#fff3c4",
-          "#ffd166",
-          "#8fd6ae"
-        ]
+        "signBoard": "#2a1a14",
+        "signBulb": "#ffd27a",
+        "lamp": "#ffe2ae",
+        "bulbs": ["#fff3c4", "#ffb84d", "#ff7a45"]
       },
       "lamps": [
         {
           "at": [
-            [
-              -1.52,
-              18,
-              3.8
-            ],
-            [
-              -18.42,
-              -5.5,
-              6.5
-            ],
-            [
-              -21.38,
-              6,
-              4.5
-            ],
-            [
-              -7.44,
-              -7.4,
-              4
-            ],
-            [
-              2.7,
-              -6.8,
-              4.2
-            ],
-            [
-              12.85,
-              2,
-              4.6
-            ],
-            [
-              5.66,
-              10,
-              4.4
-            ],
-            [
-              -5.75,
-              8,
-              2.6
-            ],
-            [
-              -15.04,
-              2.6,
-              3.6
-            ],
-            [
-              -2.79,
-              -0.2,
-              2.8
-            ],
-            [
-              9.04,
-              8,
-              2.4
-            ]
+            [-8, 0, 2.4], [17, 3.4, 3], [30.8, 23.7, 9], [42.5, 44.5, 16.8], [29.8, 64.8, 24.2], [5.5, 69.1, 28.9],
+            [-12.8, 56.2, 19.2], [-17.1, 37, 3.9], [1.5, 21.8, 6.5], [-10.9, 53.9, 7.8], [-33.7, 46, 8.6], [-29.3, 22.4, 7.2],
+            [-16.8, 0.8, 2.5]
           ],
-          "radiusM": 7.5,
-          "intensity": 0.8,
-          "inks": [
-            "#ffe2ae",
-            "#fff0c4",
-            "#ffd166"
-          ]
-        }
+          "radiusM": 9,
+          "intensity": 0.85,
+          "inks": ["#ffe2ae", "#ffd166", "#ffb06a"]
+        },
+        {
+          "_": "la laguna y la cascada, por dentro del agua; la casa; la cueva",
+          "at": [[11, 31, 5], [6, 27, 3]],
+          "radiusM": 12,
+          "intensity": 1,
+          "inks": ["#7fe0ff"]
+        },
+        {"at": [[11.5, 45, 24.5]], "radiusM": 12, "intensity": 1.1, "inks": ["#ffb347"]},
+        {"at": [[4.8, 48.3, 7.1]], "radiusM": 14, "intensity": 0.9, "inks": ["#8fa6ff"]}
       ],
-      "ride": {
-        "cycleS": 34,
-        "viewM": 36,
-        "viewUpM": 17,
-        "aimM": 3,
-        "eyeUpM": 0.8
-      },
+      "ride": {"cycleS": 62, "viewM": 62, "viewUpM": 34, "aimM": 9, "eyeUpM": 0.8},
       "coaster": {
-        "_": "LA MONTAÑA RUSA DEL GUSANITO (`game/coasterTrack.js`): `points` es la vía cerrada, [u, v, alto] en metros desde el centro del juego, empezando en la estación. `gapM` de carro a carro, `dockM` dónde para la cabeza; `topMS` con cuánto pasa la cima, `fallK` lo que la bajada le devuelve, `maxBank` el peralte (rad), `restS` lo que descansa entre vueltas sin nadie que espere.",
         "points": [
-          [
-            3.55,
-            16,
-            1.2
-          ],
-          [
-            -1.52,
-            16,
-            1.2
-          ],
-          [
-            -6.59,
-            16,
-            1.2
-          ],
-          [
-            -12.5,
-            15.8,
-            1.3
-          ],
-          [
-            -18.84,
-            13.5,
-            2.2
-          ],
-          [
-            -21.8,
-            7.5,
-            4
-          ],
-          [
-            -21.8,
-            0,
-            6.2
-          ],
-          [
-            -18.84,
-            -5.5,
-            8.1
-          ],
-          [
-            -13.35,
-            -7.8,
-            8.4
-          ],
-          [
-            -7.86,
-            -7.6,
-            5.2
-          ],
-          [
-            -2.79,
-            -7,
-            3.3
-          ],
-          [
-            2.7,
-            -7,
-            4.6
-          ],
-          [
-            8.2,
-            -6.6,
-            3.3
-          ],
-          [
-            12.42,
-            -3,
-            4.2
-          ],
-          [
-            13.52,
-            3,
-            5.4
-          ],
-          [
-            10.99,
-            8.6,
-            5.6
-          ],
-          [
-            5.66,
-            10.3,
-            5.2
-          ],
-          [
-            0.17,
-            9.2,
-            3
-          ],
-          [
-            -5.75,
-            8.2,
-            2
-          ],
-          [
-            -11.24,
-            6.6,
-            3.8
-          ],
-          [
-            -15.55,
-            2.8,
-            4.4
-          ],
-          [
-            -13.35,
-            -1.7,
-            3.6
-          ],
-          [
-            -8.28,
-            -2.2,
-            1.8
-          ],
-          [
-            -2.79,
-            -0.2,
-            3.1
-          ],
-          [
-            2.28,
-            2.2,
-            1.9
-          ],
-          [
-            6.93,
-            4.6,
-            1.4
-          ],
-          [
-            9.97,
-            8.6,
-            1.2
-          ],
-          [
-            10.48,
-            12.8,
-            1.2
-          ],
-          [
-            7.77,
-            15.7,
-            1.2
-          ]
+          [-14, 0, 1.2], [-7, 0, 1.2], [0, 0, 1.2], [7, 0, 1.2], [12.5, 0.6, 1.3], [17, 3.4, 1.8], [19.6, 8.4, 2.6], [21.5, 14.5, 4],
+          [26, 20, 6], [33, 25.5, 8.6], [39.5, 33, 11.6], [42.5, 42, 14.8], [41, 51.5, 18], [35.5, 60, 21], [27, 66.5, 23.8],
+          [17, 70, 26.2], [7, 69.5, 27.6], [-1.5, 66.5, 27.4], [-8, 62, 24.5], [-12.6, 56.5, 18.4], [-15.8, 50.4, 10.6],
+          [-17.4, 44, 5], [-17.2, 37.5, 2.8], [-14.5, 31, 2.3], [-10, 26.2, 2.6], [-4, 23, 4.6], [1.5, 21.8, 5.4], [6.5, 22.6, 3.6],
+          [10.2, 26.4, 2.6], [11.2, 32, 2.7], [10.4, 39, 3.3], [7, 46, 4.2], [1, 51, 5.2], [-7, 53.4, 6.2], [-16, 54, 7.2],
+          [-25, 53, 8.6], [-32, 48.5, 8.4], [-35.5, 41, 5.6], [-35, 33, 5.4], [-31.5, 26, 6.8], [-27.5, 19.5, 5], [-24.5, 13, 3.4],
+          [-22.4, 7.4, 2.6], [-19.4, 2.4, 1.6]
         ],
         "gapM": 2.25,
-        "dockM": 11.5,
-        "liftMS": 2.7,
-        "topMS": 2.6,
+        "dockM": 19,
+        "liftMS": 5.6,
+        "topMS": 4,
         "fallK": 0.62,
-        "brakeMS2": 2.2,
-        "launchMS2": 3.2,
+        "lossK": 0.62,
+        "maxBank": 0.95,
+        "smoothM": 1.7,
+        "brakeMS2": 3,
+        "launchMS2": 3.6,
         "restS": 9,
-        "maxBank": 0.5,
         "gaugeM": 1.2,
         "railM": 0.13,
-        "spineM": 0.22,
+        "spineM": 0.24,
         "tieEvery": 3,
-        "postEveryM": 4.2,
-        "postM": 0.2,
-        "bulbEvery": 4,
+        "postEveryM": 4.6,
+        "postM": 0.24,
+        "bulbEvery": 6,
         "bulbM": 0.09,
-        "station": {
-          "u": [
-            -7.86,
-            5.66
-          ],
-          "v": [
-            17.1,
-            18.9
-          ],
-          "hM": 1.3,
-          "roofM": 5.2
+        "deckV": 6,
+        "station": {"u": [-10.6, 6.4], "v": [-2.9, -1.1], "hM": 1.3, "backM": 2.4, "roofM": 5.3, "riseM": 2.6, "thatchRows": 6},
+        "fence": [-40, -4.6, 46, 74],
+        "_": "LA VÍA (`game/coasterTrack.js`): `points` es la curva cerrada, [u, v, alto] en metros desde el centro de la estación, empezando en ella; +v es el mar. `gapM` de carro a carro, `dockM` dónde para la cabeza; `topMS` con cuánto pasa la cima, `fallK` lo que la bajada le devuelve y `lossK` lo que la vuelta se va comiendo, `maxBank` el peralte (rad), `restS` lo que descansa entre vueltas sin nadie que espere, `smoothM` cuánto se redondean las cimas y los valles. `deckV`: hasta dónde llega el tablado."
+      },
+      "isle": {
+        "seaM": -5,
+        "landM": 0.6,
+        "waterM": -0.1,
+        "roughM": 0.7,
+        "shore": {"at": [4, 44], "rM": [48, 39], "beachK": 0.22},
+        "hills": [
+          {"at": [12, 51], "rM": [30, 25], "hM": 21, "steep": 1.7}, {"at": [31, 46], "rM": [20, 26], "hM": 10, "steep": 1.5},
+          {"at": [-28, 50], "rM": [14, 16], "hM": 4, "steep": 1.5}
+        ],
+        "cliff": {"v": 34, "u": [0, 22], "sideM": 3, "sideK": 3},
+        "pool": {"at": [9, 28], "rM": [8.5, 6]},
+        "river": {"wM": 5, "points": [[6, 28], [-3, 28.5], [-13, 34], [-22, 36.5], [-31, 38], [-46, 41]]},
+        "clear": {"roofM": 4.8, "minCaveM": 8, "reachM": 9, "underM": 1.5, "halfM": 2.3, "bankK": 1.4},
+        "cellM": 2,
+        "lowCellM": 5,
+        "house": {"at": [13, 52], "floorM": 21.9, "rM": 6.4, "hM": 12.5, "layers": 9, "doorDeg": -100, "doorM": [2.4, 3.4], "vines": 8, "starM": 0.17},
+        "tunnel": {"halfM": 2.5, "heightM": 4.3, "stars": 5, "starM": 0.1},
+        "fall": {"at": [11, 34], "wM": 8, "topM": 17.5, "outM": 1.6, "cols": 9, "rows": 8, "fallHz": 2.2, "mist": {"n": 16, "lifeS": 3, "riseM": 2.6, "sizeM": [0.8, 2.6], "alpha": 0.3}, "foam": 14},
+        "pods": {"fromM": 44, "everyM": 9, "sideM": 2.3, "upM": 1.1},
+        "trees": {
+          "ceiba": {"form": "ceiba", "weight": 0, "hM": [13, 16], "rM": [4.2, 5.2], "trunkM": 0.75, "trunk": "#a39a86", "crown": ["#4f9a4a", "#2f6d3a"]},
+          "roble": {"form": "broadleaf", "weight": 5, "hM": [6, 10], "rM": [1.9, 2.9], "trunkM": 0.34, "trunk": "#6f5236", "crown": ["#3f8f47", "#265f36"]},
+          "guarumo": {"form": "broadleaf", "weight": 3, "hM": [7, 11], "rM": [1.7, 2.4], "trunkM": 0.26, "trunk": "#b3a88f", "crown": ["#7fb84f", "#4b8a3a"]},
+          "palma": {"form": "palm", "weight": 3, "hM": [6, 10], "rM": [2, 2.7], "trunkM": 0.24, "trunk": "#8a6b48", "crown": ["#5fae4c", "#3f8a42"]},
+          "cortez": {"form": "broadleaf", "weight": 0.7, "hM": [6, 9], "rM": [2, 2.6], "trunkM": 0.3, "trunk": "#6f5236", "crown": ["#f2c33a", "#d69a22"]},
+          "cacao": {
+            "form": "cacao",
+            "weight": 1.6,
+            "hM": [3, 4],
+            "rM": [1.2, 1.6],
+            "trunkM": 0.24,
+            "trunk": "#6b4a30",
+            "crown": ["#4a8f42", "#2d6634"],
+            "fruit": ["#e8862e", "#c93b2c", "#f0b93a"]
+          },
+          "platanillo": {
+            "form": "heliconia",
+            "weight": 1.2,
+            "hM": [1.3, 2],
+            "rM": [0.8, 1.1],
+            "trunkM": 0.1,
+            "trunk": "#4a8f42",
+            "crown": ["#5fb54e", "#3d8f43"],
+            "fruit": ["#e33d2e", "#f0a52e"]
+          }
         },
-        "fence": [
-          -25.18,
-          -10.6,
-          15.89,
-          20.6
+        "forest": {
+          "_": "El bosque: un árbol por cuadro de `stepM`, corrido al azar (siempre el mismo); a `trackM` del riel no se para ninguno, ni en una cuesta de más de `slopeM` por metro. Donde no cabe uno grande va uno de `under`. `placed`: los que van en un lugar escogido.",
+          "stepM": 4.1,
+          "trackM": 1.9,
+          "slopeM": 2.3,
+          "houseM": 2.5,
+          "under": ["cacao", "platanillo"],
+          "placed": [["ceiba", -7, 13], ["ceiba", -26, 29], ["ceiba", 31, 60], ["ceiba", -8, 45]]
+        },
+        "stones": [
+          [3, 25.5, 0.9], [15.5, 25, 1.2], [17, 30, 1.5], [2.4, 31.6, 1.1], [-6, 31.5, 0.8], [-9, 34, 1], [-17, 33, 0.9],
+          [-24, 40, 1.2], [-29, 35.5, 0.8], [-40, 38, 1.3], [30, 16, 1.4], [-14, 12, 1.2], [6, 10, 1.1], [44, 30, 1.6],
+          [20, 72, 1.5], [7.4, 30.4, 0.6], [14.6, 32, 0.8]
         ],
-        "fenceM": 1.05,
-        "smoothM": 1.7,
-        "_smoothM": "cuánto se redondean las cimas y los valles de `points`, en metros a cada lado"
-      },
-      "riderSeats": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "trainLamp": {
-        "_": "los faroles del tren: alumban la vía y a quien va montado",
-        "radiusM": 5,
-        "intensity": 0.85,
-        "ink": "#fff0c4",
-        "every": 3
-      },
-      "gates": {
-        "rectM": [
-          -25.18,
-          -10.6,
-          15.89,
-          20.6
+        "creatures": {
+          "_": "LOS ANIMALES, en cajas [x, y, alto de abajo, alto de arriba, largo, ancho, tinta] con la nariz hacia +x, y sus manchas [x, y, alto, radio, tinta]. `wing`: el ala desde el hombro, [x, y, largo, ancho, tinta]. Metros; `k` los agranda donde se ponen.",
+          "danta": {
+            "boxes": [
+              [-0.1, 0, 0.62, 1.34, 1.55, 0.8, "danta"], [-0.8, 0, 0.68, 1.26, 0.3, 0.66, "danta"],
+              [0.72, 0, 0.82, 1.46, 0.55, 0.56, "danta"], [1.15, 0, 0.86, 1.4, 0.55, 0.46, "danta"],
+              [1.5, 0, 0.88, 1.18, 0.3, 0.34, "dantaPale"], [1.68, 0, 0.76, 1.06, 0.16, 0.26, "dantaDark"],
+              [1.05, 0, 0.84, 0.94, 0.5, 0.4, "dantaPale"], [0.95, 0.2, 1.4, 1.62, 0.1, 0.14, "dantaDark"],
+              [0.95, -0.2, 1.4, 1.62, 0.1, 0.14, "dantaDark"], [0.95, 0.2, 1.62, 1.67, 0.1, 0.14, "white"],
+              [0.95, -0.2, 1.62, 1.67, 0.1, 0.14, "white"], [0.52, 0.26, 0, 0.64, 0.24, 0.24, "dantaDark"],
+              [0.52, -0.26, 0, 0.64, 0.24, 0.24, "dantaDark"], [-0.52, 0.26, 0, 0.64, 0.24, 0.24, "dantaDark"],
+              [-0.52, -0.26, 0, 0.64, 0.24, 0.24, "dantaDark"]
+            ],
+            "dots": [[1.3, 0.235, 1.24, 0.05, "black"], [1.3, -0.235, 1.24, 0.05, "black"]]
+          },
+          "dantita": {
+            "boxes": [
+              [-0.05, 0, 0.36, 0.76, 0.85, 0.42, "cria"], [0.52, 0, 0.5, 0.86, 0.34, 0.3, "cria"],
+              [0.76, 0, 0.5, 0.68, 0.2, 0.2, "dantaDark"], [0.28, 0.13, 0, 0.38, 0.13, 0.13, "dantaDark"],
+              [0.28, -0.13, 0, 0.38, 0.13, 0.13, "dantaDark"], [-0.28, 0.13, 0, 0.38, 0.13, 0.13, "dantaDark"],
+              [-0.28, -0.13, 0, 0.38, 0.13, 0.13, "dantaDark"], [-0.05, 0.215, 0.46, 0.51, 0.8, 0.02, "white"],
+              [-0.05, 0.215, 0.62, 0.67, 0.8, 0.02, "white"], [-0.05, -0.215, 0.46, 0.51, 0.8, 0.02, "white"],
+              [-0.05, -0.215, 0.62, 0.67, 0.8, 0.02, "white"]
+            ],
+            "dots": [[0.62, 0.155, 0.74, 0.05, "black"], [0.62, -0.155, 0.74, 0.05, "black"]]
+          },
+          "jaguar": {
+            "boxes": [
+              [0, 0, 0.52, 1.02, 1.3, 0.45, "jaguar"], [0.6, 0, 0.56, 1.08, 0.35, 0.5, "jaguar"],
+              [0.95, 0, 0.82, 1.24, 0.42, 0.4, "jaguar"], [1.2, 0, 0.84, 1.02, 0.16, 0.26, "cream"],
+              [1.29, 0, 0.96, 1.02, 0.04, 0.12, "black"], [0.86, 0.15, 1.24, 1.36, 0.1, 0.12, "jaguar"],
+              [0.86, -0.15, 1.24, 1.36, 0.1, 0.12, "jaguar"], [0, 0, 0.47, 0.54, 1.1, 0.36, "cream"],
+              [-0.85, 0, 0.8, 0.92, 0.5, 0.12, "jaguar"], [-1.15, 0, 0.88, 1.0, 0.25, 0.11, "black"],
+              [0.5, 0.16, 0, 0.54, 0.17, 0.17, "jaguar"], [0.5, -0.16, 0, 0.54, 0.17, 0.17, "jaguar"],
+              [-0.5, 0.16, 0, 0.54, 0.17, 0.17, "jaguar"], [-0.5, -0.16, 0, 0.54, 0.17, 0.17, "jaguar"]
+            ],
+            "dots": [
+              [-0.21, 0.235, 0.68, 0.055, "black"], [0.18, 0.235, 0.65, 0.055, "black"], [0.04, 0.235, 0.76, 0.055, "black"],
+              [-0.53, 0.235, 0.81, 0.055, "black"], [-0.56, 0.235, 0.78, 0.055, "black"], [-0.52, 0.235, 0.65, 0.055, "black"],
+              [-0.09, 0.235, 0.93, 0.055, "black"], [-0.45, 0.235, 0.7, 0.055, "black"], [0.15, 0.235, 0.98, 0.055, "black"],
+              [0.09, -0.235, 0.77, 0.055, "black"], [0.57, -0.235, 0.64, 0.055, "black"], [0.43, -0.235, 0.73, 0.055, "black"],
+              [-0.43, -0.235, 0.66, 0.055, "black"], [-0.23, -0.235, 0.93, 0.055, "black"], [-0.38, -0.235, 0.84, 0.055, "black"],
+              [0.17, -0.235, 0.76, 0.055, "black"], [0.06, -0.235, 0.64, 0.055, "black"], [-0.53, -0.235, 0.7, 0.055, "black"],
+              [0.22, -0.02, 1.055, 0.055, "black"], [-0.22, 0.03, 1.055, 0.055, "black"], [-0.06, -0.06, 1.055, 0.055, "black"],
+              [0.35, 0.06, 1.055, 0.055, "black"], [-0.31, 0.02, 1.055, 0.055, "black"], [0.03, 0.11, 1.055, 0.055, "black"],
+              [0.28, -0.06, 1.055, 0.055, "black"], [1.17, 0.13, 1.1, 0.05, "black"], [1.17, -0.13, 1.1, 0.05, "black"]
+            ]
+          },
+          "mono": {
+            "boxes": [
+              [0, 0, 0, 0.5, 0.3, 0.32, "mono"], [0.05, 0, 0.5, 0.78, 0.28, 0.28, "mono"], [0.2, 0, 0.54, 0.7, 0.06, 0.2, "dantaPale"],
+              [0.12, 0.2, 0.05, 0.42, 0.12, 0.1, "mono"], [0.12, -0.2, 0.05, 0.42, 0.12, 0.1, "mono"],
+              [-0.3, 0, 0, 0.1, 0.4, 0.08, "mono"]
+            ],
+            "dots": [[0.24, 0.06, 0.66, 0.05, "black"], [0.24, -0.06, 0.66, 0.05, "black"]]
+          },
+          "tucan": {
+            "boxes": [
+              [0, 0, 0.05, 0.4, 0.24, 0.22, "black"], [0.1, 0, 0.3, 0.6, 0.22, 0.22, "tucan"], [0.33, 0, 0.42, 0.56, 0.32, 0.1, "pico"],
+              [-0.22, 0, 0.02, 0.12, 0.26, 0.14, "black"]
+            ],
+            "dots": [[0.14, 0.115, 0.53, 0.05, "black"], [0.14, -0.115, 0.53, 0.05, "black"]]
+          },
+          "murcielago": {
+            "boxes": [
+              [0, 0, -0.42, -0.08, 0.16, 0.18, "mono"], [0.02, 0, -0.6, -0.42, 0.16, 0.16, "bat"], [0, 0.13, -0.46, 0, 0.07, 0.1, "bat"],
+              [0, -0.13, -0.46, 0, 0.07, 0.1, "bat"], [0, 0.05, -0.7, -0.6, 0.04, 0.05, "bat"],
+              [0, -0.05, -0.7, -0.6, 0.04, 0.05, "bat"]
+            ]
+          },
+          "lapa": {
+            "boxes": [
+              [0, 0, -0.09, 0.11, 0.5, 0.2, "lapa"], [0.31, 0, 0.0, 0.18, 0.18, 0.17, "lapa"], [0.42, 0, -0.01, 0.1, 0.1, 0.08, "cream"],
+              [-0.55, 0, -0.03, 0.03, 0.65, 0.1, "lapa"]
+            ],
+            "dots": [[0.34, 0.09, 0.12, 0.05, "black"], [0.34, -0.09, 0.12, 0.05, "black"]],
+            "wing": [[0.05, 0.25, 0.3, 0.3, "lapa"], [0, 0.5, 0.3, 0.24, "pico"], [-0.05, 0.76, 0.24, 0.3, "azul"]]
+          },
+          "morpho": {
+            "boxes": [[0, 0, -0.02, 0.03, 0.24, 0.04, "black"]],
+            "wing": [[0.05, 0.16, 0.24, 0.28, "morpho"], [-0.12, 0.12, 0.18, 0.22, "morphoDark"], [0.09, 0.31, 0.16, 0.05, "black"]]
+          }
+        },
+        "placed": [
+          {"kind": "danta", "at": [3.6, 19.4], "deg": 110, "k": 1.25},
+          {"kind": "dantita", "at": [1.8, 18.2], "deg": 80, "k": 1.25},
+          {"kind": "jaguar", "at": [17.2, 37.6], "deg": -110, "k": 1.5},
+          {"kind": "danta", "at": [-21, 33.2], "deg": 20, "k": 1.2},
+          {"kind": "mono", "at": [30.6, 30.6], "deg": 200, "k": 1.4, "upM": 0},
+          {"kind": "mono", "at": [5.8, 60.6], "deg": 120, "k": 1.4},
+          {"kind": "tucan", "at": [-10.8, 1.2], "deg": -60, "k": 1.3, "zM": 7.6},
+          {"kind": "tucan", "at": [6.6, -1.2], "deg": -120, "k": 1.3, "zM": 7.6},
+          {"kind": "jaguar", "at": [-27.6, 46.5], "deg": 160, "k": 1.4}
         ],
-        "in": [
-          -5.2,
-          20.6,
-          90
+        "flyers": [
+          {"kind": "lapa", "at": [8, 30], "rM": [20, 13], "zM": 18, "bobM": 1.2, "speed": 0.32, "flapHz": 1.9, "k": 1.7},
+          {"kind": "lapa", "at": [8.5, 30.5], "rM": [20, 13], "zM": 19, "bobM": 1, "speed": 0.32, "flapHz": 2.1, "k": 1.7},
+          {"kind": "lapa", "at": [14, 52], "rM": [13, 12], "zM": 31, "bobM": 1.4, "speed": -0.26, "flapHz": 1.8, "k": 1.7},
+          {"kind": "lapa", "at": [14.6, 52.6], "rM": [13, 12], "zM": 32, "bobM": 1.1, "speed": -0.26, "flapHz": 2, "k": 1.7},
+          {"kind": "morpho", "at": [5, 24], "rM": [4, 2.8], "zM": 4.2, "bobM": 0.7, "speed": 0.5, "flapHz": 3.1, "k": 1.9},
+          {"kind": "morpho", "at": [-12, 31], "rM": [3.4, 2.38], "zM": 4.4, "bobM": 0.7, "speed": -0.55, "flapHz": 3.1, "k": 1.9},
+          {"kind": "morpho", "at": [24, 21], "rM": [3, 2.0999999999999996], "zM": 8.4, "bobM": 0.7, "speed": 0.6, "flapHz": 3.1, "k": 1.9},
+          {"kind": "morpho", "at": [-31, 30], "rM": [3, 2.0999999999999996], "zM": 8.4, "bobM": 0.7, "speed": 0.45, "flapHz": 3.1, "k": 1.9}
         ],
-        "out": [
-          2.8,
-          20.6,
-          90
-        ]
+        "inks": {
+          "reef": ["#5d6a62", "#6b776c", "#525f5a"],
+          "sand": ["#d9c48f", "#cdb680", "#e2d09f"],
+          "grass": ["#4c9440", "#4f8f3f", "#5a9c47", "#468538", "#639f45"],
+          "high": ["#5f9f49", "#6cab50", "#568f41"],
+          "rock": ["#77705f", "#857d6a", "#6a6355", "#918874"],
+          "cave": ["#1b1730", "#221c3b", "#17142a"],
+          "water": ["#2f9fb5"],
+          "fall": ["#eaf8fb", "#bfe6ef", "#8fd0e0"],
+          "wood": ["#7a5534", "#a07a4c"],
+          "thatch": ["#b08d4f", "#9c7a42", "#c19c5a", "#7e6135"],
+          "night": "#1a1420",
+          "fire": "#ffb347",
+          "stars": ["#fff6d0", "#bfe3ff", "#ffd58a"],
+          "pods": ["#f0a02e", "#d9442e", "#f2cb45"],
+          "danta": "#6d5a4b",
+          "dantaDark": "#4a3d34",
+          "dantaPale": "#a8937d",
+          "cria": "#8a6a4c",
+          "jaguar": "#e0a040",
+          "cream": "#f3e4c4",
+          "black": "#1c1816",
+          "white": "#f7f3e8",
+          "mono": "#2e2420",
+          "bat": "#4b3a44",
+          "tucan": "#f4d43c",
+          "pico": "#f2b632",
+          "lapa": "#d8332b",
+          "azul": "#2f6fd0",
+          "morpho": "#3f8cff",
+          "morphoDark": "#2a62c9"
+        },
+        "_": "LA ISLA (`domain/isle.js`): el terreno son unas lomas (`hills`: centro, radios, alto, qué tan pronto llega arriba), el acantilado de la cascada (`cliff`), la laguna y el río; la vía le abre campo (`clear`) y donde el cerro le queda `roofM` por encima es una cueva. Metros sobre el tablado. Las fuentes del cuento: `docs/design/viaje-a-iriria.md`."
       },
-      "doorM": [
-        -0.3,
-        0.62
-      ],
-      "landing": {
-        "own": true,
-        "hM": 1.3,
-        "edgeM": 17.1,
-        "depthM": 1.8
-      }
+      "riderSeats": [1, 2, 3, 4, 5],
+      "trainLamp": {"_": "los faroles del tren: una luz suave que baña la vía y a quien va montado (`soft`: sin foco propio, que a metro y medio quemaba el primer carro)", "radiusM": 6, "intensity": 0.9, "ink": "#fff0c4", "every": 3},
+      "gates": {"rectM": [-19.5, -4.6, 17.5, 5.6], "in": [2.4, -4.6, -90], "out": [-5.6, -4.6, -90]},
+      "doorM": [-0.3, 0.62],
+      "landing": {"own": true, "hM": 1.3, "edgeM": 1.1, "depthM": 1.8}
     }
   },
   "terror": {

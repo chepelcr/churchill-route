@@ -129,3 +129,21 @@ class CatalogTests(unittest.TestCase):
         could disagree — a price for a key with no vehicle simply did nothing."""
         self.assertNotIn("VEHICLE_PRICES = {", self.js)
         self.assertIn("price", read(VEHICLES))
+
+
+class AccessoryTests(unittest.TestCase):
+    """Los accesorios de la tienda: cada uno existe, y ninguno se cobra dos veces."""
+
+    def setUp(self):
+        self.acc = json.loads(read(CATALOG))["accessories"]
+        self.wear = json.loads(read(os.path.join(ROOT, "src", "assets", "avatars.json")))["wear"]
+        tsuru = json.loads(read(os.path.join(ROOT, "src", "avatar", "tsuru", "catalog.json")))
+        self.ids = {e["id"] for e in tsuru["slots"]["accessory"]}
+
+    def test_every_accessory_exists(self):
+        self.assertEqual([k for k in self.acc["urtech"] if k not in self.wear], [])
+        self.assertEqual([k for k in [*self.acc["free"], *self.acc["classic"]] if k not in self.ids], [])
+
+    def test_free_ones_have_no_price(self):
+        self.assertEqual(set(self.acc["free"]) & {*self.acc["classic"], *self.acc["urtech"]}, set())
+        self.assertTrue(all(p > 0 for g in ("classic", "urtech") for p in self.acc[g].values()))

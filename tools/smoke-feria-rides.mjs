@@ -85,7 +85,7 @@ const rows = await page.evaluate(async () => {
           last = h; top = Math.max(top, h[2]); flip = Math.min(flip, trip.seatFrame.up[2]);
           if (trip.drive) { const k = Math.floor(trip.elapsed / 2) % 4; Game.setParkWalkStick([0, 0.6, 0, -0.6][k], -0.9); }
         }
-        if (Math.hypot(walk.actor.x - p[0], walk.actor.y - p[1]) / ppm > 60) { row.bad.push("se fue volando"); break; }
+        if (Math.hypot(walk.actor.x - p[0], walk.actor.y - p[1]) / ppm > (A.kind === "iriria" ? 120 : 60)) { row.bad.push("se fue volando"); break; }
       }
       Game.setParkWalkStick(0, 0);
       row.s = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +v.toFixed(1)]));

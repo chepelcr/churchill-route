@@ -6,6 +6,7 @@ import { products, selectGear, selectLight } from "../avatar/holiday.js";
 import { lanternDesign, LANTERN_FORMS, LANTERN_SEALS, LANTERN_KINGS } from "../domain/villaLights.js";
 import { state } from "./state.js";
 import { saveProgress } from "./progress.js";
+import { setWearOwner } from "./profile.js";
 import { FREE_VEHICLES, VEHICLES, VEHICLE_PRICES, tintHex } from "./vehicles.js";
 import CATALOG from "../content/economy.json" with { type: "json" };
 import FOOTBALL from "../content/football.json" with { type: "json" };
@@ -358,3 +359,4 @@ export const economy = {
     return true;
   },
 };
+setWearOwner((id) => economy.ownsAccessory(id));

@@ -1,4 +1,4 @@
-// LOS JUEGOS DE LA FERIA QUE FALTABAN EN 3D: la Tagada, el Pulpo, las Sillas Voladoras, los Chocones, el Gusanito, el
+// LOS JUEGOS DE LA FERIA QUE FALTABAN EN 3D: la Tagada, el Pulpo, las Sillas Voladoras, los Chocones, el
 // Tiro al Blanco y los puestos de comida. Mismo trato que `feriaRigs.js`: la forma es código, y sus medidas (metros, o
 // fracciones del radio con sufijo K) y todas sus tintas son data (`feriaAssets.json → <juego>.view3d`). Cada uno lleva su
 // gente (`riders`: cuántos asientos van ocupados).
@@ -9,8 +9,7 @@ import { hexRgb } from "../lightModel.js";
 import { piece } from "./rigPiece.js";
 import { rail } from "./feriaGates.js";
 import { GATE, gatesOf } from "../../game/feriaGates.js";
-import { coasterTrack } from "../../game/coasterTrack.js";
-import { doorK, hinge, inside, frame, occupied, octopusArm, put, rinkCar, seatCount, seatFrame, steady, swingsChair, swingsCrown, tagadaDish, turned, wormCar } from "../../game/feriaMotion.js";
+import { doorK, hinge, inside, frame, occupied, octopusArm, put, rinkCar, seatCount, seatFrame, steady, swingsChair, swingsCrown, tagadaDish, turned } from "../../game/feriaMotion.js";
 
 const TAU = Math.PI * 2, U = [1, 0, 0], N = [0, 1, 0], Z = [0, 0, 1];
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
@@ -241,79 +240,6 @@ export function rink(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null 
   for (let i = 0; i < D.n; i++) bumperCar(R, rinkCar(V, rM, M, i), pick(D.palette, i), i % D.palette.length, C, i, t, i && occupied("rink", V, i, M) ? crew : null, M.seats?.[i]);
 }
 
-/** EL GUSANITO: el tren de siempre, en una montaña rusa familiar — la cadena lo sube a la loma, cae, salta dos lomas, dobla
- *  en lo alto y se mete por debajo de su propia vía. La vía entera es una pieza quieta; sólo se mueven los carros. */
-export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, ph), part = null }) {
-  const I = V.inks, C = V.coaster, T = coasterTrack(V), [cl, cw, ch] = V.carM;
-  if (part !== "live") {
-    const [u0, v0, u1, v1] = C.fence, S = C.station, mid = (S.u[0] + S.u[1]) / 2, len = S.u[1] - S.u[0];
-    // la cerca, abierta en sus dos puertas
-    R.at(C.fenceM, () => {
-      const G = gatesOf(V), g = GATE.wM / 2 + GATE.postM;
-      rail(R, [[G.in.p[0] + g, v1], [G.out.p[0] - g, v1]], C.fenceM, 0, I.rail);
-      rail(R, [[G.in.p[0] - g, v1], [u0, v1], [u0, v0], [u1, v0], [u1, v1], [G.out.p[0] + g, v1]], C.fenceM, 0, I.rail);
-    });
-    // los postes: uno cada tanto, salvo que le caiga encima a un tramo de más abajo
-    const every = Math.max(1, Math.round(C.postEveryM / (T.L / T.N)));
-    for (let i = 0; i < T.N; i += every) {
-      const r = T.rows[i], [u, v, z] = r.p;
-      if (z < 0.8 || T.rows.some((q) => q.p[2] < z - 0.8 && Math.hypot(q.p[0] - u, q.p[1] - v) < 1.6)) continue;
-      R.at(z * 0.6, () => {
-        const s = [r.f[1], -r.f[0]], w = z > 3 ? z * 0.12 : 0;
-        if (w) { for (const e of [-1, 1]) R.line([[u + s[0] * w * e, v + s[1] * w * e, 0], [u, v, z - C.spineM * 2]], C.postM, I.stem); R.line([[u - s[0] * w * 0.5, v - s[1] * w * 0.5, z * 0.5], [u + s[0] * w * 0.5, v + s[1] * w * 0.5, z * 0.5]], C.postM * 0.7, I.stem); }
-        else R.line([[u, v, 0], [u, v, z - C.spineM]], C.postM, I.stem);
-      });
-    }
-    // la vía en tramos: la espina, los dos rieles, los durmientes y sus bombillos
-    const chunk = 12, on = (i, y, z) => put(frameOf(T.rows[i % T.N]), [0, y, z]);
-    for (let a = 0; a < T.N; a += chunk) {
-      const ids = Array.from({ length: Math.min(chunk, T.N - a) + 1 }, (_, k) => a + k);
-      R.at(T.rows[a].p[2], () => {
-        R.line(ids.map((i) => on(i, 0, -0.32)), C.spineM, I.spine);
-        for (const e of [-1, 1]) R.line(ids.map((i) => on(i, e * C.gaugeM / 2, 0)), C.railM, I.rail);
-        for (const i of ids) {
-          if (i % C.tieEvery === 0) R.line([on(i, -C.gaugeM / 2, 0), on(i, 0, -0.32), on(i, C.gaugeM / 2, 0)], C.railM * 0.7, I.tie);
-          if (!R.shadow && i % C.bulbEvery === 0) for (const e of [-1, 1]) R.glow(on(i, e * (C.gaugeM / 2 + 0.16), 0), C.bulbM, pick(I.bulbs, i / C.bulbEvery));
-        }
-      });
-    }
-    // la estación: el andén con sus gradas y su techo a rayas
-    R.at(S.hM, () => {
-      R.box(mid, (S.v[0] + S.v[1]) / 2, 0, S.hM, len, S.v[1] - S.v[0], { top: I.platform, side: I.platformSide });
-    });
-    R.at(S.roofM + 1, () => {
-      const v0 = C.points[0][1] - 1.7, v1 = S.v[1], n = 10, w = len / n;
-      for (const u of [S.u[0] + 0.3, mid, S.u[1] - 0.3]) for (const v of [v0 + 0.3, v1 - 0.25]) R.line([[u, v, 0], [u, v, S.roofM]], 0.18, I.stem);
-      for (let i = 0; i < n; i++) { const a = S.u[0] + i * w, ink = pick(I.roof, i), ridge = (v0 + v1) / 2; for (const v of [v0 - 0.3, v1 + 0.3]) R.poly([[a, v, S.roofM], [a + w, v, S.roofM], [a + w, ridge, S.roofM + 1.1], [a, ridge, S.roofM + 1.1]], ink); }
-      if (!R.shadow) for (let i = 0; i <= n * 2; i++) for (const v of [v0 - 0.3, v1 + 0.3]) R.glow([S.u[0] + i * w / 2, v, S.roofM - 0.06], 0.11, pick(I.bulbs, i));
-    });
-  }
-  if (part === "still") return;
-  const front = wormCar(V, M, 0), Lt = V.trainLamp;
-  if (!R.shadow && night > 0 && A) for (let i = 0; i <= V.cars; i += Lt.every) { const p = wormCar(V, M, i).p, [x, y] = R.ground(p[0], p[1]); emitLight(`${A.id}:tren${i}`, { x, y, r: Lt.radiusM * R.ppm, rgb: hexRgb(Lt.ink), heightM: p[2] + 2.4, intensity: Lt.intensity * night }); }
-  piece(R, "gusano:cabeza", front, (R) => R.at(2, () => {
-    const hz = 0.95;
-    R.ball([0, 0, hz], 0.98, I.head, 16); R.box(-0.5, 0, 0, 0.3, 1.2, 1.1, I.seat);
-    if (R.shadow) return;
-    for (const e of [-1, 1]) {
-      R.ball([0.72, 0.4 * e, hz + 0.42], 0.3, I.eye, 10); R.ball([0.95, 0.4 * e, hz + 0.46], 0.15, I.pupil, 8);
-      R.line([[0.1, 0.3 * e, hz + 0.85], [0.25, 0.55 * e, hz + 1.5]], 0.08, I.pupil); R.glow([0.25, 0.55 * e, hz + 1.55], 0.17, I.antenna);
-    }
-    R.line([-0.42, -0.2, 0, 0.2, 0.42].map((w) => [0.97, w, hz - 0.22 - 0.14 * (1 - (w / 0.42) ** 2)]), 0.09, I.smile);
-  }));
-  for (let i = 1; i <= V.cars; i++) piece(R, `gusano:carro:${i % I.cars.length}`, wormCar(V, M, i), (R) => R.at(ch, () => {
-    const ink = pick(I.cars, i);
-    R.box(0, 0, 0, ch * 0.35, cl, cw, { top: I.seat, side: ink }); R.box(-cl * 0.2, 0, ch * 0.35, ch * 0.5, cl * 0.4, cw - 0.3, I.seat);
-    // los costados; el de la estación (−1), con el hueco de la puerta
-    const [d0, d1] = V.doorM;
-    R.box((d0 - cl / 2) / 2, -(cw / 2 - 0.1), ch * 0.35, ch * 0.8, d0 + cl / 2, 0.2, ink); R.box((d1 + cl / 2) / 2, -(cw / 2 - 0.1), ch * 0.35, ch * 0.8, cl / 2 - d1, 0.2, ink); R.box(0, cw / 2 - 0.1, ch * 0.35, ch * 0.8, cl, 0.2, ink);
-    for (const e of [-1, 1]) { R.box(e * (cl / 2 - 0.1), 0, ch * 0.35, e < 0 ? ch * 1.25 : ch * 0.8, 0.2, cw, ink); if (!R.shadow) { R.glow([cl * 0.4, e * (cw / 2 + 0.03), ch * 0.6], 0.1, I.antenna); } }
-    R.line([[-cl / 2, 0, 0.12], [-cl / 2 - 0.35, 0, 0.12]], 0.16, I.tie);
-  }));
-  for (let i = 1; i <= V.cars; i++) piece(R, `gusano:puerta:${i % I.cars.length}`, hinge(wormCar(V, M, i), [V.doorM[1], -(cw / 2 - 0.05), ch * 0.35], -1, -1, doorK(M, i)), (R) => R.at(0.3, () => { const w = V.doorM[1] - V.doorM[0]; R.box(w / 2, 0, 0, ch * 0.45, w - 0.04, 0.1, pick(I.cars, i)); if (!R.shadow) R.dot([w / 2, 0.06, ch * 0.2], 0.18, I.antenna); }));
-  riders(R, "coaster", V, rM, M, crew, t);
-}
-const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]] });
 
 // un toldo a rayas de un agua: alto atrás (−v), bajo al frente, con su caída de flecos
 function awning(R, w, v0, v1, z0, z1, dropM, n, inks) {

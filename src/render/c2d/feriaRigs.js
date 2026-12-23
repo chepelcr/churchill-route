@@ -4,14 +4,16 @@ import { piece } from "./rigPiece.js";
 import { bulbText } from "./bulbFont.js";
 import { mixColor } from "./gfx.js";
 import { SHIP_DOOR, doorK, frame, hinge, hammerCabin, hammerHalf, hammerHub, occupied, seatFrame, shipBench, shipDeck, shipHull, steady, wheelCabin } from "../../game/feriaMotion.js";
-import { coaster, foodstall, octopus, rink, shooting, swings, tagada } from "./feriaRides.js";
+import { coaster } from "./iriria.js";
+import { teacups } from "./tazas.js";
+import { foodstall, octopus, rink, shooting, swings, tagada } from "./feriaRides.js";
 // LAS FORMAS DE LA FERIA EN 3D — la geometría de cada juego que se levanta y se mueve.
 //
 // Mismo corte que la flora: la ESPECIE es data y la FORMA es código. `feriaAssets.json → <juego>.view3d`
 // dice qué forma lo dibuja, sus medidas (en metros, o en fracciones de su radio con sufijo K) y todas
 // sus tintas; acá queda cómo se arma una rueda de Chicago, un martillo, un barco pirata, una tómbola,
 // una casa del terror con el aparejo de `rig3d.js`. La tarima del DJ está en `djStage.js`; la Tagada, el Pulpo, las
-// sillas, los chocones, el Gusanito, el tiro al blanco y los puestos de comida, en `feriaRides.js`.
+// sillas, los chocones, el tiro al blanco y los puestos de comida, en `feriaRides.js`.
 //
 // Cada forma ENCOLA sus piezas con su altura (`R.at`) y quien llama hace `R.flush()`. La misma forma
 // se corre dos veces por cuadro: una con el mapeo del sol (su sombra, de un solo color) y otra con el
@@ -415,5 +417,5 @@ function funhouse(R, { rM, t, V }) {
   });
 }
 
-export const FERIA_FORMS = Object.freeze({ carousel, wheel, hammer, swingboat, wheelstall, funhouse, stage, tagada, octopus, swings, rink, coaster, shooting, foodstall });
+export const FERIA_FORMS = Object.freeze({ carousel, wheel, hammer, swingboat, wheelstall, funhouse, stage, tagada, octopus, swings, teacups, rink, coaster, shooting, foodstall });
 export const FERIA_FORM_NAMES = Object.freeze(Object.keys(FERIA_FORMS));

@@ -4,10 +4,11 @@
 // (`tools/gen_carretas.py`), que el aparejo 3D pega con `R.decal`. En el lienzo no se ven: a plomo los tapa el toldo.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { mounts, platform, saddle, TURN } from "../../domain/carousel.js";
+import { animalCells, mountCells } from "./voxelAnimal.js";
 import { cartFloor } from "../../domain/carreta.js";
 
 const RIDES = MATERIALS.carousels.rides, C = RIDES.cart, SHEET = C.sheet;
-const { gold, gilt, dark, ivory } = MATERIALS.seasons.villa;
+const { gold, gilt, dark } = MATERIALS.seasons.villa;
 const { sin, cos } = Math;
 const mix = (a, b, k) => a + (b - a) * k;
 const half = C.lengthM / 2, side = C.widthM / 2;
@@ -117,55 +118,28 @@ export function rampa(R, name) {
   R.line([[0, -w, L], [0, w, L]], 0.065, K.trim);
 }
 
-/** EL BUEY que jala la carreta de atrás: con su giba, su papada, el yugo pintado, la frontalera de borlas y su manta. */
+/** EL BUEY que jala la carreta de atrás: el cuerpo de la vaca del pesebre (`voxelAnimal.js`) con giba y papada, su yugo pintado
+ *  tras los cuernos, la frontalera de borlas y la manta del diseño de su carreta. */
 export function buey(R, coat) {
-  const O = RIDES.ox, H = O.coats[coat], z = saddle, p = (x, y, h) => [x, y, z + h];
-  const line = (pts, w, ink) => R.line(pts.map((q) => p(...q)), w, ink), dot = (x, y, h, r, ink) => R.dot(p(x, y, h), r, ink), ball = (x, y, h, r, ink) => R.ball(p(x, y, h), r, ink);
-  // tallado por anillos a lo largo del cuerpo: [x, alto del centro, medio ancho, medio alto]
-  const n = 18, loft = (rows, ink, belly = ink) => {
-    let last;
-    for (const [x, h, ry, rz] of rows) {
-      const ring = Array.from({ length: n }, (_, i) => p(x, ry * cos(i / n * TURN), h + rz * sin(i / n * TURN)));
-      if (last) for (let i = 0; i < n; i++) R.poly([last[i], last[(i + 1) % n], ring[(i + 1) % n], ring[i]], i >= n * 0.58 && i < n * 0.92 ? belly : ink); else R.poly(ring, ink);
-      last = ring;
-    }
-    R.poly(last, ink);
-  };
-  loft([[-1.08, -0.34, 0.13, 0.17], [-1.0, -0.33, 0.29, 0.31], [-0.8, -0.38, 0.375, 0.39], [-0.45, -0.43, 0.38, 0.43], [-0.1, -0.44, 0.385, 0.44], [0.25, -0.41, 0.385, 0.44], [0.5, -0.34, 0.36, 0.45], [0.74, -0.22, 0.29, 0.41], [0.96, -0.06, 0.225, 0.32], [1.14, 0.08, 0.18, 0.24]], H.hide, H.belly);
-  loft([[0.36, -0.02, 0.1, 0.05], [0.46, 0.03, 0.17, 0.12], [0.58, 0.07, 0.18, 0.16], [0.7, 0.06, 0.15, 0.13], [0.82, 0.02, 0.09, 0.07]], H.shade);   // la giba
-  // la papada y la cabeza, un poco baja, como quien jala
-  R.poly([p(0.62, 0, -0.62), p(0.9, 0, -0.62), p(1.12, 0, -0.4), p(1.32, 0, -0.1), p(1.1, 0, 0), p(0.7, 0, -0.35)], H.shade);
-  loft([[1.06, 0.2, 0.13, 0.13], [1.16, 0.2, 0.185, 0.19], [1.3, 0.13, 0.18, 0.195], [1.46, 0.0, 0.14, 0.16], [1.6, -0.12, 0.125, 0.13]], H.hide);
-  loft([[1.58, -0.12, 0.128, 0.132], [1.68, -0.18, 0.14, 0.125], [1.76, -0.2, 0.11, 0.09]], H.muzzle);
-  line([[-1.04, 0, -0.12], [-1.16, 0, -0.3], [-1.17, 0.02, -0.8]], 0.075, H.hide); ball(-1.17, 0.02, -0.9, 0.09, H.tail);
+  const O = RIDES.ox, H = O.coats[coat], K = C.paints[O.blanket[coat]], { c, put } = mountCells(R, platform, saddle - platform);
+  animalCells({ coats: [H.hide, H.shade, H.belly], hoof: dark, muzzle: H.muzzle, horn: O.horn, hump: true }, put, { eye: dark, nostril: dark });
+  for (const s of [-1, 1]) { put(s * 3.3, 5, 15.7, 1, 1, 1.5, O.horn); put(s * 3.3, 5, 17.2, 0.8, 0.8, 0.6, gilt); }
+  const at = (u, v, z) => [v * c, -u * c, platform + z * c], line = (pts, w, ink) => R.line(pts.map((q) => at(...q)), w, ink), ball = (u, v, z, r, ink) => R.ball(at(u, v, z), r, ink);
+  // la manta: la misma franja de su carreta, con sus borlas
+  put(0, -1.2, 7.6, 8.7, 6.6, 5.6, K.box); put(0, -1.2, 13, 5.4, 4.6, 0.45, K.trim);
   for (const s of [-1, 1]) {
-    // las cuatro patas, al paso
-    for (const [x0, x1, x2] of s > 0 ? [[-0.78, -0.92, -0.86], [0.52, 0.66, 0.6]] : [[-0.78, -0.72, -0.62], [0.52, 0.46, 0.38]]) {
-      const y = s * 0.22, foot = platform - z + 0.08;
-      line([[x0, y, -0.5], [mix(x0, x1, 0.6), y, -0.78]], 0.29, H.hide); line([[mix(x0, x1, 0.55), y, -0.74], [x1, y, -1.02]], 0.2, H.hide);
-      dot(x1, y, -1.02, 0.18, H.shade); line([[x1, y, -1.02], [x2, y, foot + 0.12]], 0.135, H.sock); line([[x2, y, foot + 0.14], [x2 + 0.02, y, foot + 0.02]], 0.18, dark);
-    }
-    // cuernos, orejas, ojos y hocico
-    line([[1.14, s * 0.12, 0.33], [1.14, s * 0.3, 0.38], [1.17, s * 0.46, 0.5]], 0.1, O.horn); line([[1.17, s * 0.45, 0.49], [1.22, s * 0.52, 0.66], [1.26, s * 0.48, 0.82]], 0.065, O.horn); ball(1.26, s * 0.48, 0.84, 0.045, gilt);
-    R.poly([p(1.12, s * 0.16, 0.2), p(1.1, s * 0.34, 0.24), p(1.07, s * 0.46, 0.12), p(1.12, s * 0.32, 0.08)], H.shade);
-    ball(1.38, s * 0.145, 0.12, 0.036, dark); ball(1.4, s * 0.165, 0.135, 0.013, ivory); ball(1.75, s * 0.06, -0.17, 0.022, dark);
-    // la manta: la misma franja de su carreta, con sus borlas
-    const q = (x, h, d = 0) => p(x - 0.1, s * (0.402 + d), h), K = C.paints[O.blanket[coat]];
-    R.poly([q(-0.36, -0.08), q(0.36, -0.08), q(0.36, -0.56), q(-0.36, -0.56)], K.box);
-    face(R, K, "side", [q(-0.33, -0.12, 0.006), q(0.33, -0.12, 0.006), q(0.33, -0.52, 0.006), q(-0.33, -0.52, 0.006)], [0.02, 0.36, 0.32, 0.99]);
-    R.line([q(-0.36, -0.08), q(0.36, -0.08), q(0.36, -0.56), q(-0.36, -0.56), q(-0.36, -0.08)], 0.04, K.trim);
-    for (let i = 0; i <= 8; i++) R.line([q(-0.36 + 0.09 * i, -0.56, 0.01), q(-0.36 + 0.09 * i, -0.66, 0.015)], 0.036, i % 2 ? K.trim : K.post);
-    line([[0.13, s * 0.41, -0.06], [0.13, s * 0.425, -0.58]], 0.045, H.muzzle); R.box(0.13, s * 0.43, z - 0.6, z - 0.54, 0.2, 0.1, gilt);
+    const q = (v, z) => at(s * 4.4, v, z);
+    face(R, K, "side", [q(-4.2, 12.8), q(1.8, 12.8), q(1.8, 8), q(-4.2, 8)], [0.02, 0.36, 0.32, 0.99]);
+    line([[s * 4.42, -4.5, 7.7], [s * 4.42, 2.1, 7.7]], 0.045, K.trim); line([[s * 4.42, -4.5, 13.1], [s * 4.42, 2.1, 13.1]], 0.045, K.trim);
+    for (let i = 0; i <= 8; i++) put(s * 4.4, -4.3 + i * 0.78, 6.7, 0.3, 0.42, 1, i % 2 ? K.trim : K.post);
+    line([[s * 4.6, 0.6, 12.8], [s * 4.8, 0.8, 7]], 0.045, H.muzzle); put(s * 4.9, 0.8, 6.4, 1, 1.7, 0.55, gilt);
   }
-  const K = C.paints[O.blanket[coat]];
-  R.box(-0.1, 0, z - 0.12, z - 0.04, 0.76, 0.8, K.box); R.box(-0.1, 0, z - 0.05, z, 0.56, 0.5, K.trim); R.box(-0.42, 0, z - 0.05, z + 0.17, 0.09, 0.44, K.box);
   // el yugo pintado, sobre la nuca, y la frontalera
-  const Y = O.yoke, yz = platform + Y.hM - z;
-  const beam = [-1, -0.72, -0.4, 0, 0.4, 0.72, 1].map((k, i) => [Y.xM, k * Y.halfM, yz + [0.02, 0.1, 0.24, 0.3, 0.24, 0.1, 0.02][i]]);
-  line(beam, 0.17, K.box); line(beam.map(([x, y, h]) => [x + 0.01, y, h + 0.07]), 0.075, K.trim);
-  for (const [x, y, h] of beam) { ball(x + 0.085, y, h, 0.04, K.post); ball(x - 0.085, y, h, 0.04, K.post); }
-  for (const s of [-1, 1]) { ball(Y.xM, s * (Y.halfM + 0.05), yz + 0.02, 0.1, K.trim); line([[Y.xM, s * 0.3, yz + 0.2], [Y.xM + 0.02, s * 0.27, -0.42], [Y.xM + 0.02, 0, -0.64]], 0.05, H.muzzle); }
-  line([[1.24, -0.19, 0.3], [1.27, 0, 0.345], [1.24, 0.19, 0.3]], 0.07, K.box);
-  for (let i = -2; i <= 2; i++) { line([[1.28, i * 0.075, 0.31], [1.36, i * 0.08, 0.2]], 0.045, i % 2 ? K.trim : K.box); ball(1.375, i * 0.08, 0.18, 0.03, K.post); }
-  ball(Y.xM + 0.04, 0, -0.74, 0.085, gold);   // el cencerro
+  const Y = O.yoke, w = Y.halfM / c, v = Y.xM / c, z = Y.hM / c;
+  put(0, v, z - 0.6, w * 2, 1.3, 1.2, K.box); put(0, v, z + 0.6, w * 1.5, 1, 0.5, K.trim);
+  for (let i = -4; i <= 4; i++) for (const e of [-1, 1]) put(i * w / 4.8, v + e * 0.68, z - 0.25, 0.55, 0.12, 0.55, i % 2 ? K.trim : K.post);
+  for (const s of [-1, 1]) { ball(s * (w + 0.3), v, z, 0.09, K.trim); line([[s * 2.6, v, z - 0.4], [s * 2.9, v + 0.5, 6.4], [0, v + 0.9, 4.6]], 0.05, H.muzzle); }
+  put(0, 9.08, 12.6, 5, 0.2, 0.9, K.box);
+  for (let i = -2; i <= 2; i++) { put(i, 9.16, 11.4, 0.45, 0.2, 1.3, i % 2 ? K.trim : K.box); put(i, 9.2, 10.9, 0.55, 0.3, 0.55, K.post); }
+  ball(0, 7.6, 4.9, 0.09, gold);   // el cencerro
 }

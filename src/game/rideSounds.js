@@ -1,0 +1,61 @@
+// CÓMO SUENA CADA JUEGO DE LA FERIA. Sale de su MOVIMIENTO (`feriaMotion.js`), no de un reloj aparte: la cadena de la montaña
+// rusa hace «clac» cada tantos metros de subida, el viento crece con la velocidad del brazo del martillo, y todo calla cuando el
+// juego está parado. Puro: `rideSound` dice cuánto suenan el motor, el viento y el rodar, y qué golpes caen en este cuadro.
+// Cuánto, a qué tono y con qué golpes, en `audio.json → voices.rides`; quien lo toca es `audio.js → rides`.
+import { hash01 } from "../render/c2d/primitives.js";
+import { coasterState } from "./coasterTrack.js";
+
+const TAU = Math.PI * 2, { abs, cos, floor, max, min, sin, sign } = Math;
+const unit = (x) => max(0, min(1, x));
+
+/** Lo que cada forma cuenta de sí misma: `drive` (el motor, 0..1), `air` (el viento), `roll`, `pitch` (lo que sube el tono),
+ *  `beat` (un contador: cada vez que cambia de entero suena el golpe `K.beat`) y `cue` (golpes sueltos de este cuadro). */
+const FORMS = {
+  wheel: ({ V, M }) => ({ drive: M.power, air: M.power * 0.6, pitch: M.power, beat: M.spin / TAU * V.cabins }),
+  carousel: ({ M }) => ({ drive: M.power, air: 0, roll: M.power, pitch: M.power, beat: M.spin / TAU * 8 }),
+  teacups: ({ V, M }) => ({ drive: M.power, air: M.power * 0.5, roll: M.power, pitch: M.power, beat: M.spin / TAU * V.cups * 2 }),
+  swings: ({ V, M }) => ({ drive: M.power, air: M.power * (0.75 + 0.25 * sin(M.clock * 0.8)), pitch: M.power, beat: M.spin / TAU * V.chairs / 2 }),
+  tagada: ({ V, M }) => ({ drive: M.power, air: M.power * 0.4, roll: M.power, pitch: M.power * (0.7 + 0.3 * sin(M.clock * 0.6)), beat: M.power > 0.3 ? M.clock * V.tilt.speed * 4 : 0 }),
+  // el aceite empuja los brazos: el motor canta más agudo cuando los sube
+  octopus: ({ V, M }) => ({ drive: M.power, air: M.power * 0.6, pitch: M.power * (0.6 + 0.4 * sin(M.clock * V.lift.speed * TAU * 2)), beat: M.power > 0.3 ? M.clock * V.lift.speed * 2 : 0 }),
+  // los péndulos silban por su velocidad, más fuerte abajo, que es donde pasa junto a uno; y crujen en cada vaivén
+  hammer: ({ V, M, was }) => {
+    const v = unit(abs(M.w) / V.pendulum.cruiseRadS), on = M.want > 0 && !M.over && v > 0.02;
+    return { drive: on ? 0.45 + 0.55 * v : v * 0.25, air: v ** 1.6 * (0.72 + 0.28 * cos(M.th)), pitch: v, beat: (M.turns || 0), cue: [was.over === false && M.over && "ride_hiss", swung(M, was) && "ride_creak"] };
+  },
+  swingboat: ({ V, M, was }) => {
+    const v = unit(abs(M.w) / 1.4), on = M.want > 0 && (M.held || M.clock % (V.pendulum.onS + V.pendulum.offS) < V.pendulum.onS) && abs(M.th) < 0.5;
+    return { drive: on ? 0.5 + 0.5 * v : 0, air: v ** 1.5 * (0.75 + 0.25 * cos(M.th * 2)), pitch: v, beat: 0, cue: [swung(M, was) && "ride_creak"] };
+  },
+  // los carritos: el zumbido de la malla, que sube con el tuyo, y los topes — el tuyo cuando pega, y los ajenos de vez en cuando
+  rink: ({ M, was, mem }) => {
+    const mine = M.car ? Math.hypot(M.car.vu, M.car.vv) / 5 : 0.5, n = floor(M.clock / 1.9), other = n !== mem.other && hash01(n * 7.3) > 0.45;
+    mem.other = n;
+    return { drive: 0.7 + 0.3 * mine, air: 0, roll: 0.4 + 0.6 * mine, pitch: mine, beat: 0, cue: [M.car && M.car.hit > (was.hit || 0) + 0.02 && "ride_bump", other && ["ride_bump", 0.35]] };
+  },
+  // LA MONTAÑA RUSA: la cadena la sube diente por diente; en la cima se suelta, y de ahí en adelante es viento y riel
+  coaster: ({ V, M, was, K }) => {
+    const { lift, left, top } = coasterState(V, M), v = unit((M.v || 0) / top), moving = (M.v || 0) > 0.2;
+    const braking = !lift && left < 26 && moving;
+    return {
+      lift, drive: lift && moving ? 1 : 0, air: lift ? 0 : v ** 1.7, roll: moving ? 0.25 + 0.75 * v : 0, pitch: v, beat: lift ? M.s / K.beatM : null,
+      braking, cue: [was.lift && !lift && moving && "ride_release", braking && !was.braking && "ride_hiss"],
+    };
+  },
+};
+const swung = (M, was) => !!was.dir && sign(M.w) !== was.dir && abs(M.th) > 0.35;
+
+/** Un cuadro de sonido de un juego. `mem`: lo que recuerda de un cuadro a otro (uno por juego). null si esa forma no suena. */
+export function rideSound({ form, V }, M, mem, K) {
+  const f = FORMS[form]; if (!f || !K) return null;
+  const was = mem.was || {}, S = f({ V, M, was, mem, K }), cues = (S.cue || []).filter(Boolean).map((c) => (Array.isArray(c) ? c : [c, 1]));
+  const beat = S.beat == null ? null : floor(S.beat);
+  if (K.beat && beat != null && was.beat != null && beat !== was.beat) cues.push([K.beat, K.beatLevel ?? 1]);
+  // las puertas, y el freno de aire cuando queda en su sitio
+  const gate = !!(M.gates?.in?.on || M.gates?.out?.on), docked = !!M.docked;
+  if (mem.was && gate !== was.gate) cues.push(["ride_gate", 0.8]);
+  if (mem.was && docked && !was.docked && form !== "coaster") cues.push(["ride_hiss", 0.7]);
+  mem.was = { beat, gate, docked, over: !!M.over, dir: abs(M.w || 0) > 0.02 ? sign(M.w) : was.dir, hit: M.car?.hit, lift: S.lift, braking: S.braking };
+  return { drive: unit(S.drive || 0), air: unit(S.air || 0), roll: unit(S.roll || 0), pitch: unit(S.pitch || 0), cues };
+}
+export const RIDE_SOUND_FORMS = Object.freeze(Object.keys(FORMS));

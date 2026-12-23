@@ -229,7 +229,8 @@
       "id": "rueda",
       "name": "La Rueda de Chicago",
       "kind": "rueda",
-      "ll": [9.97423514, -84.84286554],
+      "ll": [9.97423079, -84.84308591],
+      "ang": 1.5708,
       "rM": 8.8
     },
     {
@@ -275,10 +276,10 @@
       "rM": 7.6
     },
     {
-      "id": "gusano",
-      "name": "El Gusanito",
-      "kind": "gusano",
-      "ll": [9.97423514, -84.84327417],
+      "id": "iriria",
+      "name": "Viaje a Iriria",
+      "kind": "iriria",
+      "ll": [9.97354905, -84.84332086],
       "rM": 6.0
     },
     {
@@ -289,10 +290,17 @@
       "rM": 5.2
     },
     {
+      "id": "tazas",
+      "name": "Las Tazas del Chorreador",
+      "kind": "tazas",
+      "ll": [9.97422790, -84.84282614],
+      "rM": 7.0
+    },
+    {
       "id": "carrusel",
       "name": "El Carrusel",
       "kind": "carrusel",
-      "ll": [9.97359826, -84.84327417],
+      "ll": [9.97422500, -84.84333400],
       "rM": 6.8
     },
     {
@@ -350,5 +358,5 @@
     }
   ],
   "_size": "LOS TAMAÑOS SE AUTORAN EN METROS con `rM`; el contenido los convierte con la escala del mundo. La rueda mide ~18 m de diámetro, el carrusel ~14 y un chinamo ~11 de frente. El escenario de DJ Urtech tiene 32 m de diámetro de composición y los chocones 64 m de diámetro, con espacio libre alrededor para que los carros se lean en movimiento. El radio también es el COLISIONADOR (`actors.json -> attraction`).",
-  "_layoutNote": "COMIDA A LA IZQUIERDA, ESCENARIO AL CENTRO INFERIOR, JUEGOS A LA DERECHA. El tablado se amplía por igual hacia el mar en todo su frente. Diez chinamos llenan cinco hileras de dos en el extremo oeste: todos dan su frente a la derecha, hacia la tarima. DJ Urtech queda en el borde inferior, a la misma distancia de Sillas Voladoras y Pulpo, con 18 NPC de público frente a la tarima. Terror y Martillo quedan al oeste de la entrada y las Sillas Voladoras alineadas con Terror. Al este hay dos columnas alineadas: Barco/Tagada/Pulpo y Gusanito/Argollas/Carrusel. La Tómbola queda a mitad de camino entre Terror y las Sillas Voladoras; la rueda ocupa la esquina superior exterior y los chocones la inferior, con pasos de circulación entre todos los juegos. Nada se para en la calzada: las dos vías del Paseo quedan abiertas."
+  "_layoutNote": "COMIDA A LA IZQUIERDA, ESCENARIO AL CENTRO INFERIOR, JUEGOS A LA DERECHA. El tablado se amplía por igual hacia el mar en todo su frente. Diez chinamos llenan cinco hileras de dos en el extremo oeste: todos dan su frente a la derecha, hacia la tarima. DJ Urtech queda en el borde inferior, a la misma distancia de Sillas Voladoras y Pulpo, con 18 NPC de público frente a la tarima. Terror y Martillo quedan al oeste de la entrada y las Sillas Voladoras alineadas con Terror. Arriba, a lo largo de la calle, van repartidos por igual el Barco, el Carrusel, la rueda —girada para que se vea de canto y sus canastas miren al norte y al sur— y las Tazas locas en la esquina. Debajo del Barco, Tagada y Pulpo; más al este, Argollas y la estación de Viaje a Iriria, cuya isla queda mar adentro. La Tómbola queda a mitad de camino entre Terror y las Sillas Voladoras; los chocones ocupan la esquina inferior, con pasos de circulación entre todos los juegos. Nada se para en la calzada: las dos vías del Paseo quedan abiertas."
 }

@@ -5,7 +5,10 @@
 export const choices = ["snow", "deer", "chestnut", "sleigh"];
 export const mounts = [...choices, ...choices];
 export const platform = 0.81, orbit = 0.66, saddle = platform + 1.51;
-export const sleighFloor = platform + 0.14, bench = sleighFloor + 0.41;
+export const sleighFloor = platform + 0.14, benchM = 0.62, bench = sleighFloor + benchM;
+// EL TRINEO, a la medida de quien lo monta: `sleighK` agranda el cajón a lo largo y a lo ancho, `sleighHK` a lo alto. El banco
+// (`benchM`, sobre su piso) llega a la canilla de la persona más alta: el muslo queda a nivel y a nadie le suben las rodillas
+export const sleighK = 1.2, sleighHK = 1.36, sleighSeatU = -0.44 * sleighK;
 export const roofLift = 1.2;
 export const rideHeight = width => 5.93 + roofLift + width * 0.45;
 export const rimRadius = radius => radius * 0.845;

@@ -14,11 +14,11 @@ export const SHOTS = [
     { b: 0, at: [-13, -13, 3], look: ["rueda", 0, 0, 8] },
     { b: 1, at: [-4, -18, 9], look: ["rueda", 0, 0, 10] },
     { b: 2.2, at: [8, -18, 18], look: ["rueda", 0, 0, 10] } ] },
-  // el Gusanito, al paso del tren
-  { id: "gusano", song: "mar_de_leva", from: 26, bars: 2, ref: "gusano", warmS: 14, path: [
-    { b: 0, at: [20, -15, 8], look: ["gusano", 3, 0, 3] },
-    { b: 1, at: [4, -16, 6], look: ["gusano", 0, 0, 3.4] },
-    { b: 2.2, at: [-14, -15, 7.5], look: ["gusano", -3, 0, 3.4] } ] },
+  // Viaje a Iriria
+  { id: "iriria", song: "mar_de_leva", from: 26, bars: 2, ref: "iriria", warmS: 14, path: [
+    { b: 0, at: [20, -15, 8], look: ["iriria", 3, 0, 3] },
+    { b: 1, at: [4, -16, 6], look: ["iriria", 0, 0, 3.4] },
+    { b: 2.2, at: [-14, -15, 7.5], look: ["iriria", -3, 0, 3.4] } ] },
   // el martillo dando la vuelta
   { id: "martillo", song: "barrio_carmen", from: 24, bars: 2, ref: "martillo", warmS: 58, path: [
     { b: 0, at: [14, 20, 3], look: ["martillo", 0, 0, 10] },

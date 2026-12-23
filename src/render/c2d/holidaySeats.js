@@ -1,6 +1,7 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { TURN, platform, saddle, bench, sleighFloor, canopyBase } from "../../domain/carousel.js";
+import { TURN, platform, saddle, bench, sleighFloor, sleighK, sleighHK, sleighSeatU, canopyBase } from "../../domain/carousel.js";
 import { buey, carreta } from "./carretas.js";
+import { animalCells, mountCells } from "./voxelAnimal.js";
 
 const V = MATERIALS.seasons.villa;
 const { bronze, gold, gilt, glint, scarlet, merlot, dark, ivory, antler } = V;
@@ -25,69 +26,26 @@ export function bushings(R) {
   }
 }
 
+/** EL VENADO: el mismo cuerpo de los animales del pesebre (`voxelAnimal.js`), con el cuello en alto y sus astas, y su arreo de fiesta. */
 function deer(R, coat) {
-  const hide = coat === "snow" ? ivory : V[coat];
-  const tuft = coat === "snow" ? V.canopy : ivory;
-  const z = saddle;
-  const p = (x, y, h) => [x, y, z + h];
-  const line = (pts, w, ink) => R.line(pts.map(q => p(...q)), w, ink);
-  const dot = (x, y, h, r, ink) => R.dot(p(x, y, h), r, ink);
-  const loft = (rows, ink) => {
-    let last;
-    for (const [x, h, rx, ry] of rows) {
-      const ring = path(10, t => p(x + rx * Math.cos(t * TURN), ry * Math.sin(t * TURN), h));
-      if (!last) R.poly(ring.slice(1), ink);
-      else for (let i = 0; i < 10; i++) R.poly([last[i], last[i + 1], ring[i + 1], ring[i]], ink);
-      last = ring;
-    }
-    R.poly(last.slice(1), ink);
-  };
-  loft([[-0.04,-0.69,0.4,0.14],[-0.03,-0.58,0.68,0.27],[-0.04,-0.29,0.77,0.325],[-0.05,-0.1,0.66,0.27],[-0.08,-0.04,0.42,0.2]], hide);
-  loft([[0.45,-0.53,0.29,0.25],[0.51,-0.15,0.25,0.23],[0.62,0.26,0.187,0.17],[0.69,0.53,0.155,0.14]], hide);
-  loft([[0.86,0.31,0.105,0.105],[0.85,0.4,0.265,0.165],[0.76,0.56,0.267,0.205],[0.69,0.69,0.16,0.137]], hide);
-  loft([[0.99,0.318,0.09,0.105],[1.01,0.414,0.12,0.135],[1.02,0.467,0.074,0.088]], tuft);
-  R.ball(p(1.12,0,0.452), 0.071, coat === "deer" ? V.carmine : dark);
-  line([[-0.68,0,-0.19],[-0.92,0,-0.08],[-0.96,0,-0.015]],0.116,tuft);
-  for (const s of [-1,1]) {
-    const y = s * 0.183;
-    // Corvejones, rodilla delantera y pezuñas en diagonales opuestas.
-    for (const f of [-1,1]) {
-      const high = s === f, x = f * (high ? 0.76 : 0.51), h = high ? -0.86 : -1.225;
-      const knee = [x, y, h + 0.285], hoof = [x - (high ? 0.235 : 0.045), y, h];
-      line([[f * 0.48,y,-0.4], [f * 0.515,y,-0.655], knee],0.164,hide);
-      line([knee, hoof],0.114,hide);
-      dot(...knee,0.107,hide);
-      R.box(hoof[0],y,z+h-0.105,z+h+0.012,0.16,0.145,dark);
-    }
-    R.poly([p(0.57,y,-0.45),p(0.77,y * 0.69,0.34),p(0.81,0,0.28),p(0.77,0,-0.28)],tuft);
-    line([[0.59,y*0.7,0.56],[0.45,y*1.7,0.69]],0.091,hide);
-    dot(0.45,y*1.68,0.69,0.065,tuft);
-    // Astas abiertas hacia los lados, por delante de la cabeza de quien monta.
-    line([[0.69,y*0.51,0.62],[0.62,y*1.35,0.85],[0.48,y*2.1,1.02],[0.4,y*2.43,1.22]],0.082,antler);
-    for (const [x,k,h] of [[0.64,1.26,0.82],[0.56,1.74,0.93],[0.47,2.1,1.04]]) {
-      line([[x,y*k,h],[x+0.088,y*(k+0.2),h+0.12],[x+0.07,y*(k+0.26),h+0.255]],0.057,antler);
-    }
-    dot(0.837,y*1.06,0.562,0.055,dark);
-    dot(0.854,y*1.26,0.583,0.022,ivory);
-    line([[0.65,y,0.65],[0.745,y*1.15,0.419],[0.97,y*0.96,0.39],[1,0,0.316]],0.031,V.carmine);
-    line([[0.75,y*1.15,0.423],[0.78,y,0.238],[0.26,y*1.44,0.083]],0.028,merlot);
-    dot(0.753,y*1.19,0.418,0.051,gilt);
-    line([[0.37,y*1.28,0.105],[0.59,y*1.25,0.015],[0.8,0,-0.03]],0.068,gold);
-    dot(0.596,y*1.32,0.02,0.056,glint);
-    // Manta roja, ribete de tachuelas y abeto bordado.
-    const q = (x,h,d=0) => p(x-0.1,s*(0.339+d),h);
-    const edge = [q(-0.358,-0.072),q(-0.306,-0.4),q(-0.21,-0.487),q(0,-0.52),q(0.21,-0.487),q(0.306,-0.4),q(0.358,-0.072)];
-    R.poly(edge,scarlet);
-    R.line(edge,0.054,gold);
-    for (const pt of edge) R.dot(pt,0.046,glint);
-    for (const h of [-0.15,-0.236]) R.poly([q(0,h,0.013),q(-0.108,h-0.17,0.013),q(0.108,h-0.17,0.013)],V.garland);
-    line([[0.13,s*0.363,-0.06],[0.13,s*0.39,-0.58]],0.039,V.wood);
-    R.box(0.13,s*0.39,z-0.59,z-0.54,0.193,0.09,gilt);
+  const snow = coat === "snow", hide = snow ? ivory : V[coat], tuft = snow ? V.canopy : ivory, { c, put } = mountCells(R, platform, saddle - platform);
+  animalCells({ coats: [hide, V.deerShade[coat], tuft], hoof: dark, muzzle: tuft, antler }, put, { eye: dark, nostril: coat === "deer" ? V.carmine : dark });
+  if (coat === "deer") put(0, 10.8, 14.2, 1.5, 0.9, 1.4, V.carmine);
+  const at = (u, v, z) => [v * c, -u * c, platform + z * c], line = (pts, w, ink) => R.line(pts.map((q) => at(...q)), w, ink);
+  // la manta roja, con su ribete de tachuelas y un abeto bordado
+  put(0, -1.2, 7.6, 8.7, 6.4, 5.6, scarlet); put(0, -1.2, 13, 5.2, 4.6, 0.45, merlot);
+  for (const s of [-1, 1]) {
+    for (const z of [7.6, 12.9]) put(s * 4.36, -1.2, z, 0.2, 6.5, 0.5, gold);
+    for (const v of [-4.3, 1.9]) put(s * 4.36, v, 7.6, 0.2, 0.5, 5.6, gold);
+    for (let i = 0; i < 7; i++) put(s * 4.46, -4.3 + i * 1.03, 7.62, 0.2, 0.42, 0.42, glint);
+    for (const [z, w] of [[8.7, 3], [9.7, 2], [10.7, 1]]) put(s * 4.4, -1.2, z, 0.16, w, 1, V.garland);
+    put(s * 4.42, -1.2, 11.7, 0.18, 0.6, 0.6, glint);
+    line([[s * 4.6, 0.6, 12.8], [s * 4.8, 0.8, 7]], 0.04, V.wood); put(s * 4.9, 0.8, 6.4, 1, 1.7, 0.55, gilt);
+    line([[s * 2.6, 9.2, 14.6], [s * 3, 4, 14.4], [s * 2.6, 1, 14]], 0.035, merlot);
   }
-  R.box(-0.1,0,z-0.13,z-0.046,0.718,0.69,scarlet);
-  R.box(-0.1,0,z-0.05,z,0.52,0.48,merlot);
-  line([[0.29,-0.18,-0.07],[0.29,-0.18,0.47],[0.29,0.18,0.47],[0.29,0.18,-0.07]],0.049,gilt);
-  dot(0.8,0,-0.04,0.092,gilt);
+  // el collar con su campana y la jáquima
+  put(0, 5, 10.6, 4.5, 3.9, 1, gold); put(0, 7.1, 9.6, 1.1, 0.9, 1.1, gilt); put(0, 9.3, 14.9, 5.2, 0.7, 0.5, V.carmine);
+  line([[-1.6, 2.6, 12.6], [-1.6, 2.6, 17], [1.6, 2.6, 17], [1.6, 2.6, 12.6]], 0.049, gilt);
 }
 
 function scroll(R, x, y, z, r, s) {
@@ -97,8 +55,15 @@ function scroll(R, x, y, z, r, s) {
   }),0.05,gilt);
 }
 
+// El mismo aparejo con el trineo agrandado: a lo largo y a lo ancho todo; a lo alto, lo que está sobre su piso `z`
+const roomy = (R, z) => {
+  const h = (q) => (q > z ? z + (q - z) * sleighHK : q), at = (p) => [p[0] * sleighK, p[1] * sleighK, h(p[2])];
+  return { box: (u, v, z0, z1, w, d, ink) => R.box(u * sleighK, v * sleighK, h(z0), h(z1), w * sleighK, d * sleighK, ink), poly: (pts, ink) => R.poly(pts.map(at), ink), line: (pts, w, ink) => R.line(pts.map(at), w, ink), dot: (p, r, ink) => R.dot(at(p), r, ink) };
+};
+
 // El panel exterior gira sobre su borde inferior y hace de puente.
-export function gate(R) {
+export function gate(R0) {
+  const R = roomy(R0, 0);
   R.box(0,0,0,0.48,1.42,0.075,V.lacquer);
   R.box(0,0,0.44,0.494,1.43,0.089,gilt);
   for (const s of [-1,1]) {
@@ -109,11 +74,11 @@ export function gate(R) {
 }
 
 export function sleighSeat(R) {
-  R.box(-0.44,0,sleighFloor,bench,0.47,1.03,V.berry);
+  R.box(sleighSeatU,0,sleighFloor,bench,0.62,1.03*sleighK,V.berry);
 }
 
-function sleigh(R) {
-  const z = sleighFloor;
+function sleigh(R0) {
+  const z = sleighFloor, R = roomy(R0, z);
   R.box(0,0,z-0.093,z,1.94,1.19,merlot);
   R.box(-0.705,0,z,bench+0.374,0.099,1.05,merlot);
   R.box(0.905,0,z,z+0.645,0.1,1.15,V.lacquer);

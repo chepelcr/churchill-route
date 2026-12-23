@@ -31,6 +31,7 @@ import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
 import { createAvatarLayer } from "./avatars.js";
 import { createCrowd } from "./crowd.js";
 import { createBeams } from "./beams.js";
+import { createSteam } from "./steam.js";
 import { createParts } from "./parts.js";
 import { createPullArrow } from "./pullArrow.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
@@ -149,7 +150,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const avatars = createAvatarLayer(group, materials.applyLamps);
   const crowd = createCrowd(group, materials.applyLamps);
   const arrow = createPullArrow(group);
-  const beams = createBeams(group);
+  const beams = createBeams(group), steam = createSteam(group);
   const playerMesh = solidBatch("jugador", materials.vehicles);
   const playerPeople = new Set(); // los avatares entregados con la marca del jugador: su chofer
   const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };
@@ -395,7 +396,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         else commit(key, faces);
       };
       pending.push(flush);
-      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText, onPanel: rigPanel,
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText, onPanel: rigPanel, onPuff: steam.add,
         onPart: (name, F, paint, opts) => parts.add(name, x / ppm, ground(x, y), y / ppm, rot, F, paint, opts) });
     },
     body(S, vars, veil) {
@@ -551,7 +552,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     playerFaces.reset();
     fxFaces.reset();
     arrow.hide();
-    beams.begin();
+    beams.begin(); steam.begin();
     parts.begin();
     lenses.reset();
     tag = null;
@@ -603,7 +604,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     upload(trafficMesh, trafficFaces);
     upload(playerMesh, playerFaces);
     upload(fxMesh, fxFaces);
-    beams.end();
+    beams.end(); steam.end();
     if (lensSig !== lenses.sig) {
       upload(lensMesh, lenses);
       lensSig = lenses.sig;

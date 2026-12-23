@@ -171,6 +171,13 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
       g.restore();
       R.dot(p, r, ink);
     },
+    /** UNA MOTA DE VAPOR: suave y traslúcida, `k` cuánto se ve. No tira sombra. */
+    puff(p, r, ink, k) {
+      if (sh || collect) return;
+      g.save(); g.globalAlpha *= k * 0.4;
+      for (const q of [1, 0.68, 0.38]) R.dot(p, r * q, ink);
+      g.restore();
+    },
     /** UNA BOLA (una cabeza, el pelo, un casco): en el lienzo, el disco que se ve desde arriba —el mismo
      *  polígono de siempre—; en la vista 3D (`three/rigMesh.js`), una esfera */
     ball(o, r, ink, n = 14) { R.poly(R.circle(o, [1, 0, 0], [0, 1, 0], r, n), ink); },

@@ -56,7 +56,7 @@ import { sink3d, sinkAt } from "../sink3d.js";
  */
 export function seatedAvatar(R, F, m = {}) {
   const [x, y] = R.ground(F.p[0], F.p[1]), c = Math.cos(R.rot), s = Math.sin(R.rot), w = ([a, b, h]) => [a * c - b * s, a * s + b * c, h];
-  return { x, y, baseM: F.p[2], facing: 0, basis: { f: w(F.f), up: w(F.up) }, rider: { seated: 1, swing: 0, bench: !F.astride }, ...m };
+  return { x, y, baseAt: R.ground(0, 0), baseM: F.p[2], facing: 0, basis: { f: w(F.f), up: w(F.up) }, rider: { seated: 1, swing: 0, bench: !F.astride }, ...m };
 }
 function crewOf(A) {
   const lookOf = (role, person) => (person.performer && performerLook(person.performer)) || lookFor(person.wardrobe, `${A.id}:${role}`);
@@ -259,7 +259,7 @@ function withShadow(A, r, alpha, draw) {
 const SHADE = () => ({ ...V3.shade, shadow: V3.shadowInk });
 
 // las formas que saben armar lo quieto aparte de lo que se mueve (`part`)
-const SPLIT = new Set(["stage", "rink", "shooting", "foodstall", "wheel", "hammer", "swingboat", "carousel", "tagada", "octopus", "swings", "coaster"]);
+const SPLIT = new Set(["stage", "rink", "shooting", "foodstall", "wheel", "hammer", "swingboat", "carousel", "tagada", "octopus", "swings", "teacups", "coaster"]);
 
 /**
  * LAS LUCES DE LA TARIMA ALUMBRAN DE VERDAD (`djShow.js`): cada cabeza móvil tira su foco desde el puente hasta donde cae,

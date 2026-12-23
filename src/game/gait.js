@@ -76,7 +76,8 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
   out.legs = null;
   const a = rig.hip - rig.knee, b = rig.knee - rig.ankle, L = a + b;
   if (opts.seated) { seatPose(rig, out, a, b, opts.feet); armsPose(rot, opts.arms, st.t, opts.ph); return out; }
-  legsAndArms(st, rig, out, a, b, L);
+  // quien va montado se mueve con su montura, no con sus pies: sentado, el paso se apaga entero (piernas, brazos y rebote)
+  legsAndArms(opts.rider ? { ...st, speed: st.speed * (1 - opts.rider.seated) } : st, rig, out, a, b, L);
   // La reverencia se articula desde la cintura, con ambos pies plantados.
   if (st.bow) {
     rot[5] -= st.bow;           // columna
@@ -97,7 +98,7 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
     }
     // en el banco del trineo la que se apoya es la PERSONA, no la articulación: la cadera sube lo que queda del
     // muslo y la pelvis por debajo de ella (`voxel.js → seatDropOf`), o se hundía en el asiento
-    out.root[1] = mix(out.root[1], 0.41 / rig.cellM - rig.hip + (bench ? rig.seatDrop || 0 : 0), seated);
+    out.root[1] = mix(out.root[1], (typeof bench === "number" ? bench : 0.41) / rig.cellM - rig.hip + (bench ? rig.seatDrop || 0 : 0), seated);
     // EN EL BANCO, RODILLAS EN ESCUADRA Y LOS PIES EN EL PISO DEL TRINEO (la raíz): con la canilla a plomo, a la
     // estatura del juego el pie atravesaba el piso
     if (bench && seated > 0.5) {

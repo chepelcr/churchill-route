@@ -2,6 +2,7 @@ import LIGHTS from "../../assets/lights.json" with { type: "json" };
 import { emitLight } from "./nightlights.js";
 import { hexRgb } from "../lightModel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import { animalCells } from "./voxelAnimal.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { NATIVITY, nativityRoof, figureSpace, curtainTop, nativityEntryFront, nativityEntryHeight, nativityHeight } from "../../domain/nativity.js";
 import { reliefAt } from "../centroRelief.js";
@@ -364,45 +365,11 @@ function statue(R, f, z0, item) {
 }
 
 function animal(R, f, z0) {
-  const a = animals[f.role], [coat, shade, light] = a.coats, cell = f.h / 16;
-  const at = figureSpace(f, z0);
-  // Escalones y detalles de una celda, con el mismo volumen en 2D y 3D.
-  const voxel = (u, v, bottom, width, depth, height, ink) => {
+  const cell = f.h / 16, at = figureSpace(f, z0);
+  animalCells(animals[f.role], (u, v, bottom, width, depth, height, ink) => {
     const [x, y, z] = at(u / 16, v / 16, bottom / 16);
     R.at(z + height * cell * 0.5, () => R.box(x, y, z, z + height * cell, width * cell, depth * cell, ink, f.angle));
-  };
-  for (const u of [-3, 3]) for (const v of [-5, 3]) {
-    voxel(u, v, 0, 2, 2, 2, a.hoof);
-    voxel(u, v, 2, 2, 2, 5, a.wool ? a.muzzle : shade);
-  }
-  voxel(0, -1, 6, 8, 13, 5, coat);
-  voxel(0, -1, 11, 6, 11, 2, light);
-  voxel(0, 4, 7, 5.6, 4, 5.8, coat);
-  voxel(0, 6.5, 9, 5, 5, 5, a.wool ? a.muzzle : coat);
-  voxel(0, 9.5, 9, 4, 2, 3, a.muzzle);
-  voxel(0, -8, 7, 1, 2, 4, shade);
-  voxel(0, -8.5, 6, 1.4, 1.4, 2, a.hoof);
-  for (const side of [-1, 1]) {
-    voxel(side * 2.46, 7.5, 12, 0.24, 1, 1, INK.eye);
-    voxel(side * 1, 10.5, 10, 0.75, 0.24, 0.75, INK.nostril);
-    if (a.tall) {
-      voxel(side * 2, 5.9, 13, 1.2, 1.4, 4, coat);
-      voxel(side * 2, 6.6, 14, 0.7, 0.28, 2.4, a.muzzle);
-    } else {
-      voxel(side * 3, 5.5, 12, 2, 1.5, 1.4, a.wool ? a.muzzle : shade);
-    }
-    if (a.horn) {
-      voxel(side * 2, 5, 13.5, 1.5, 1.1, 1.5, a.horn);
-      voxel(side * 2.6, 5, 14.8, 1, 1, 1.2, a.horn);
-      voxel(side * 3.9, side * 2 - 2, 8, 0.45, 4, 2.8, shade);
-      voxel(side * 3.9, side * 2 - 0.5, 10.8, 0.45, 1.6, 0.8, shade);
-    }
-    if (a.wool) for (const [v, lift, color] of [[-5, 9, light], [-1, 10, coat], [3, 9, light]]) {
-      voxel(side * 3.5, v, lift, 2.3, 3.5, 3, color);
-    }
-  }
-  if (a.wool) voxel(0, 6, 13, 4, 3, 2, light);
-  if (a.tall) voxel(0, 4, 12, 2, 3, 3, a.hoof);
+  }, INK);
 }
 
 // LA LUZ DEL NIÑO TAMBIÉN ALUMBRA EL SUELO DEL LIENZO (`lights.json → light.crib`): las mismas dos fuentes que en 3D

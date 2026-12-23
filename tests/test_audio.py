@@ -435,6 +435,36 @@ class VillaMusicTests(unittest.TestCase):
             self.assertNotIn(forbidden, code, f"carol.js must not touch {forbidden}")
 
 
+class FeriaSoundTests(unittest.TestCase):
+    """Las canciones de DJ Urtech y los juegos: lo que un arreglo o una forma nombra tiene que existir."""
+
+    def setUp(self):
+        with open(os.path.join(ROOT, "src", "assets", "audio.json"), encoding="utf-8") as fh:
+            self.reg = json.load(fh)
+        with open(os.path.join(ROOT, "src", "render", "c2d", "feriaAssets.json"), encoding="utf-8") as fh:
+            self.feria = json.load(fh)
+
+    def test_every_song_plays_tracks_it_has(self):
+        songs = self.reg["voices"]["dj"]["songs"]
+        self.assertEqual(len({s["id"] for s in songs}), len(songs))
+        for song in songs:
+            tracks = {t["id"] for t in song["tracks"]}
+            for part in song["arrangement"]:
+                self.assertEqual(set(part["play"]) - tracks, set(), song["id"])
+            for t in song["tracks"]:
+                self.assertTrue(all(len(p) % 16 == 0 for p in t.get("patterns", [])), f'{song["id"]}.{t["id"]}')
+
+    def test_every_ride_has_its_sound(self):
+        rides = self.reg["voices"]["rides"]
+        self.assertGreater(rides["reachM"], rides["nearM"])
+        forms = {a["view3d"]["form"] for a in self.feria.values() if isinstance(a, dict) and a.get("view3d", {}).get("ride")}
+        # la casa del terror se camina: no es una máquina
+        self.assertEqual(forms - set(rides["forms"]) - {"ghosthouse"}, set())
+        for form, spec in rides["forms"].items():
+            if "beat" in spec:
+                self.assertIn(spec["beat"], self.reg["recipes"], form)
+
+
 class VehicleSoundTests(unittest.TestCase):
     """Cada vehículo suena a sí mismo (`vehicles.json → voice`), y las bicis no tienen motor."""
 

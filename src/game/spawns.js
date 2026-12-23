@@ -5,6 +5,7 @@
 // and are recycled when they hit a wall or drift out of range. This replaces the
 // old global arclength model (place-once across the whole corridor via ROADS +
 // roadPointAt), which cannot work when most of the map isn't loaded.
+import { onIsle } from "./feriaRides.js";
 import { lookFor } from "../avatar/index.js";
 import { raveSpots } from "./rave.js";
 import { WORLD2D as W } from "../world2d/index.js";
@@ -525,7 +526,7 @@ function spawnOneFlock() {
 }
 function spawnOneBoat() {
   const pt = sampleNear(_cam.x, _cam.y, [0], 300, KEEP_R);
-  if (!pt) return null;
+  if (!pt || onIsle(pt.x, pt.y, W.ATTRACTIONS)) return null;
   return { x: pt.x, y: pt.y, vx: (Math.random() < 0.5 ? 1 : -1) * (10 + Math.random() * 14),
            kind: Math.random() < 0.2 ? "ferry" : "panga", wake: 0 };
 }
@@ -538,7 +539,7 @@ function spawnOneBoat() {
 // circling nothing.
 function spawnOneSchool() {
   const pt = sampleNear(_cam.x, _cam.y, [0], 520, KEEP_R);
-  if (!pt) return null;
+  if (!pt || onIsle(pt.x, pt.y, W.ATTRACTIONS, 60)) return null;
   // …and it has to be OPEN water, not a slot between two piers: sample the
   // ring around it before committing, or a school lands in the harbour and its
   // fleet orbits through the muelle.

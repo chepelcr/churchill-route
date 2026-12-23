@@ -160,6 +160,18 @@
         }
       ]
     },
+    "ride_clack": {"bus": "sfx", "note": "el diente de la cadena que sube el tren de la montaña rusa: CLAC. Un golpe seco de metal y su madera debajo", "steps": [{"noise": {"dur": 0.022, "gain": 0.3, "band": 3400}}, {"tone": {"type": "square", "from": 410, "to": 170, "dur": 0.05, "gain": 0.13, "filterHz": 2600}}, {"tone": {"type": "sine", "from": 150, "to": 70, "dur": 0.07, "gain": 0.16, "at": 0.004}}, {"noise": {"dur": 0.03, "gain": 0.12, "band": 1500, "at": 0.028}}]},
+    "ride_release": {"bus": "sfx", "note": "la cima: el tren se suelta de la cadena. El gancho cae, y sale el aire", "steps": [{"tone": {"type": "square", "from": 320, "to": 90, "dur": 0.12, "gain": 0.14, "filterHz": 1800}}, {"noise": {"dur": 0.05, "gain": 0.3, "band": 2200}}, {"tone": {"type": "sine", "from": 110, "to": 48, "dur": 0.22, "gain": 0.22}}, {"noise": {"dur": 0.7, "gain": 0.12, "band": 900, "at": 0.1}}, {"noise": {"dur": 1.1, "gain": 0.1, "band": 2400, "at": 0.25}}]},
+    "ride_hiss": {"bus": "sfx", "note": "el freno de aire: el escape largo del compresor", "steps": [{"noise": {"dur": 0.5, "gain": 0.13, "band": 5200}}, {"noise": {"dur": 0.28, "gain": 0.1, "band": 2600, "at": 0.02}}, {"tone": {"type": "sine", "from": 90, "to": 55, "dur": 0.1, "gain": 0.1}}]},
+    "ride_gate": {"bus": "sfx", "note": "el portón o la puerta de un carro: el pasador y el golpe de la hoja", "steps": [{"noise": {"dur": 0.03, "gain": 0.16, "band": 2800}}, {"tone": {"type": "square", "from": 240, "to": 150, "dur": 0.05, "gain": 0.07, "filterHz": 1500}}, {"tone": {"type": "sine", "from": 140, "to": 80, "dur": 0.09, "gain": 0.12, "at": 0.09}}, {"noise": {"dur": 0.04, "gain": 0.12, "band": 1700, "at": 0.09}}]},
+    "ride_creak": {"bus": "sfx", "note": "la estructura que cruje cuando el péndulo se devuelve", "steps": [{"tone": {"type": "sawtooth", "from": 210, "to": 150, "dur": 0.2, "gain": 0.045, "filterHz": 900}}, {"tone": {"type": "sawtooth", "from": 233, "to": 170, "dur": 0.24, "gain": 0.035, "at": 0.06, "filterHz": 1000}}, {"noise": {"dur": 0.12, "gain": 0.02, "band": 700, "at": 0.05}}]},
+    "ride_gear": {"bus": "sfx", "note": "el engrane de la rueda cuando pasa una góndola", "steps": [{"tone": {"type": "triangle", "from": 190, "to": 120, "dur": 0.06, "gain": 0.1}}, {"noise": {"dur": 0.025, "gain": 0.07, "band": 1300}}]},
+    "ride_wood": {"bus": "sfx", "note": "el piso de madera del carrusel, a cada montura que pasa", "steps": [{"tone": {"type": "triangle", "from": 260, "to": 180, "dur": 0.05, "gain": 0.06}}, {"noise": {"dur": 0.03, "gain": 0.035, "band": 900}}, {"tone": {"type": "sawtooth", "from": 150, "to": 190, "dur": 0.1, "gain": 0.014, "at": 0.03, "filterHz": 700}}]},
+    "ride_turn": {"bus": "sfx", "note": "el martillo pasa por abajo en cada vuelta: el eje entero suena", "steps": [{"tone": {"type": "sine", "from": 92, "to": 44, "dur": 0.35, "gain": 0.24}}, {"noise": {"dur": 0.3, "gain": 0.1, "band": 420}}, {"tone": {"type": "triangle", "from": 180, "to": 120, "dur": 0.12, "gain": 0.07}}]},
+    "ride_piston": {"bus": "sfx", "note": "el pistón de la Tagada, o el del brazo del pulpo: empuja y suelta aire", "steps": [{"tone": {"type": "sine", "from": 130, "to": 62, "dur": 0.12, "gain": 0.15}}, {"noise": {"dur": 0.16, "gain": 0.09, "band": 3000, "at": 0.03}}]},
+    "ride_chain": {"bus": "sfx", "note": "las cadenas de las sillas voladoras", "steps": [{"tone": {"type": "triangle", "from": 2300, "to": 2100, "dur": 0.05, "gain": 0.022}}, {"tone": {"type": "triangle", "from": 3100, "to": 2900, "dur": 0.04, "gain": 0.018, "at": 0.035}}, {"noise": {"dur": 0.03, "gain": 0.014, "band": 5200, "at": 0.01}}]},
+    "ride_cup": {"bus": "sfx", "note": "un jarro de peltre que tintinea", "steps": [{"tone": {"type": "sine", "from": 1560, "to": 1540, "dur": 0.22, "gain": 0.035}}, {"tone": {"type": "sine", "from": 2630, "to": 2600, "dur": 0.14, "gain": 0.02}}, {"noise": {"dur": 0.012, "gain": 0.04, "band": 4200}}]},
+    "ride_bump": {"bus": "sfx", "note": "dos carritos chocones que se dan: el hule y la lata", "steps": [{"tone": {"type": "sine", "from": 170, "to": 60, "dur": 0.16, "gain": 0.26}}, {"noise": {"dur": 0.06, "gain": 0.18, "band": 900}}, {"tone": {"type": "square", "from": 300, "to": 210, "dur": 0.05, "gain": 0.05, "at": 0.01, "filterHz": 1200}}]},
     "pickup": {
       "bus": "sfx",
       "note": "the churchill leaving the kiosk",
@@ -542,6 +554,20 @@
         [[784, 0, 0.2], [659, 0.24, 0.2], [784, 0.48, 0.2], [1047, 0.72, 0.42], [988, 1.2, 0.2], [880, 1.44, 0.2], [784, 1.68, 0.44], [698, 2.16, 0.2], [880, 2.4, 0.2], [784, 2.64, 0.2], [659, 2.88, 0.2], [587, 3.12, 0.2], [523, 3.36, 0.6]],
         [[659, 0, 0.2], [698, 0.24, 0.2], [784, 0.48, 0.42], [1047, 0.96, 0.2], [1175, 1.2, 0.2], [1319, 1.44, 0.42], [1175, 1.92, 0.2], [1047, 2.16, 0.2], [880, 2.4, 0.2], [988, 2.64, 0.2], [1047, 2.88, 0.7]]
       ]
+    },
+    "rides": {"bus": "ambience", "note": "LOS JUEGOS DE LA FERIA (`game/rideSounds.js`, `game/feriaSound.js`): cada uno suena por lo que está haciendo. `forms` es por forma (`feriaAssets.json → <juego>.view3d.form`): `motor` (de qué onda, su tono `hz` y su filtro `cutHz` de quieto a lo más rápido), `air` el viento que corta, `roll` lo que rueda, `beat` el golpe que se repite con la vuelta (una receta de arriba; en la montaña rusa, cada `beatM` metros de cadena). `nearM`/`reachM`: hasta dónde suena entero y desde dónde ya no; `voices` cuántos juegos a la vez; montado, el tuyo entero y los demás a `othersK`.", "nearM": 4, "fallM": 48, "reachM": 38, "voices": 4, "nearK": 0.75, "othersK": 0.22,
+      "forms": {
+        "wheel": {"motor": {"type": "triangle", "hz": [52, 74], "cutHz": [260, 420], "gain": 0.06}, "air": {"hz": [300, 520], "q": 0.6, "gain": 0.05}, "beat": "ride_gear", "beatLevel": 0.55},
+        "hammer": {"motor": {"type": "sawtooth", "hz": [46, 128], "cutHz": [260, 900], "gain": 0.075}, "air": {"hz": [220, 1150], "q": 0.9, "gain": 0.5}, "beat": "ride_turn", "beatLevel": 0.9},
+        "swingboat": {"motor": {"type": "sawtooth", "hz": [62, 96], "cutHz": [300, 620], "gain": 0.05}, "air": {"hz": [240, 880], "q": 0.8, "gain": 0.36}},
+        "tagada": {"motor": {"type": "sawtooth", "hz": [55, 104], "cutHz": [320, 800], "gain": 0.06}, "air": {"hz": [300, 700], "q": 0.7, "gain": 0.1}, "roll": {"hz": [90, 190], "gain": 0.3}, "beat": "ride_piston", "beatLevel": 0.8},
+        "octopus": {"motor": {"type": "sawtooth", "hz": [70, 150], "cutHz": [380, 980], "gain": 0.05}, "air": {"hz": [300, 800], "q": 0.7, "gain": 0.13}, "beat": "ride_piston", "beatLevel": 0.5},
+        "swings": {"motor": {"type": "triangle", "hz": [74, 132], "cutHz": [420, 760], "gain": 0.07}, "air": {"hz": [420, 980], "q": 0.7, "gain": 0.24}, "beat": "ride_chain", "beatLevel": 0.8},
+        "teacups": {"motor": {"type": "triangle", "hz": [60, 98], "cutHz": [320, 600], "gain": 0.08}, "air": {"hz": [320, 640], "q": 0.6, "gain": 0.06}, "roll": {"hz": [110, 200], "gain": 0.2}, "beat": "ride_cup", "beatLevel": 0.8},
+        "carousel": {"motor": {"type": "triangle", "hz": [44, 58], "cutHz": [220, 340], "gain": 0.045}, "roll": {"hz": [90, 150], "gain": 0.16}, "beat": "ride_wood", "beatLevel": 0.7},
+        "rink": {"motor": {"type": "sawtooth", "hz": [118, 236], "cutHz": [420, 1300], "gain": 0.035}, "roll": {"hz": [160, 320], "gain": 0.14}},
+        "coaster": {"motor": {"type": "sawtooth", "hz": [48, 60], "cutHz": [300, 380], "gain": 0.07}, "air": {"hz": [320, 1900], "q": 0.55, "gain": 0.62}, "roll": {"hz": [90, 420], "gain": 0.5}, "beat": "ride_clack", "beatLevel": 0.9, "beatM": 1.1}
+      }
     },
     "dj": {
       "bus": "music",

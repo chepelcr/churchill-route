@@ -39,6 +39,7 @@ let driftV = null;      // { src, filter, gain }
 let fountainV = null;   // { jet, spray, body, level } — a PARK fountain
 let poolV = null;       // { lap, edge, level }        — the Balneario
 let wavesV = null;      // { swell, foam, lfo*, level } — surf out on the muelles
+let ridesV = [];        // [{ id, motor, sub, cut, … }] — los juegos de la feria que se oyen a la vez
 let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 // EL DJ EN VIVO (`audio.json → voices.dj.source: "stream"`): un `<audio>` que entra por el MISMO filtro y la misma ganancia
 // que el set procedural, así que acercarse se oye igual. Lejos se suelta, para no gastar datos y volver a entrar en vivo.
@@ -283,6 +284,17 @@ function unlock() {
 
   // LA RADIO — see `src/audio/radio.js`. It lives on the music bus, so the
   // Music slider is all it answers to besides the general volume and mute.
+  // LOS JUEGOS DE LA FERIA: unas pocas voces iguales —motor (dos osciladores por un filtro), viento y rodar (ruido por el suyo)—
+  // que se reparten los juegos más cercanos (`sfx.rides`). Los números de cada juego son del registro.
+  ridesV = Array.from({ length: AUDIO.voices.rides.voices }, () => {
+    const osc = (type) => { const o = ctx.createOscillator(); o.type = type; o.start(); return o; };
+    const bed = (type) => { const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; n.loopStart = Math.random() * 0.3; f.type = type; g.gain.value = 0; n.connect(f); f.connect(g); g.connect(busOf("rides")); n.start(); return { f, g }; };
+    const a = osc("sawtooth"), b = osc("square"), cut = ctx.createBiquadFilter(), motor = ctx.createGain();
+    cut.type = "lowpass"; motor.gain.value = 0; b.detune.value = -1207;
+    a.connect(cut); b.connect(cut); cut.connect(motor); motor.connect(busOf("rides"));
+    return { id: null, a, b, cut, motor, air: bed("bandpass"), roll: bed("lowpass") };
+  });
+
   radioV = createRadio(ctx, busOf("radio"), noiseBuf, AUDIO.stations || {});
   radioV.setStation(sfx.station === "off" ? null : sfx.station);
 }
@@ -787,6 +799,27 @@ export const sfx = {
     djV.set.tick(true);
   },
 
+  /** Los juegos de la feria que se oyen en este cuadro: [{ id, form, level, S }], del más fuerte al más bajo
+   *  (`game/feriaSound.js`). Cada uno conserva su voz mientras suene; una voz que cambia de juego primero calla. */
+  rides(list) {
+    if (!ridesV.length || !ctx || ctx.state !== "running") return;
+    const now = ctx.currentTime, C = AUDIO.voices.rides, hush = (V) => { for (const g of [V.motor, V.air.g, V.roll.g]) g.gain.setTargetAtTime(0, now, 0.12); };
+    for (const V of ridesV) if (V.id && !list.some((r) => r.id === V.id)) { V.id = null; V.freeAt = now + 0.4; hush(V); }
+    for (const { id, form, level, S } of list) {
+      const K = C.forms[form];
+      for (const [cue, k] of S.cues) if (level * k > 0.02) this.playAt(cue, level * k);
+      const V = ridesV.find((v) => v.id === id) || ridesV.find((v) => !v.id && now >= (v.freeAt || 0)); if (!V) continue;
+      const set = (param, to, s = 0.08) => param.setTargetAtTime(to, now, s), mix = ([a, b], k) => a + (b - a) * k;
+      if (V.id !== id) { V.id = id; V.a.type = K.motor?.type || "sawtooth"; V.air.f.Q.value = K.air?.q ?? 0.8; }
+      if (K.motor) { const hz = mix(K.motor.hz, S.pitch); set(V.a.frequency, hz, 0.15); set(V.b.frequency, hz, 0.15); set(V.cut.frequency, mix(K.motor.cutHz, S.pitch), 0.15); }
+      set(V.motor.gain, K.motor ? S.drive * level * K.motor.gain : 0);
+      if (K.air) set(V.air.f.frequency, mix(K.air.hz, S.air));
+      set(V.air.g.gain, K.air ? S.air * level * K.air.gain : 0);
+      if (K.roll) set(V.roll.f.frequency, mix(K.roll.hz, S.pitch));
+      set(V.roll.g.gain, K.roll ? S.roll * level * K.roll.gain : 0);
+    }
+  },
+
   /** Pone (o quita, con null) la transmisión en vivo del DJ sin tocar el registro. */
   setDjStream(url) { djLiveStop(); djUrl = url || ""; liveRetryAt = 0; },
 
@@ -857,6 +890,7 @@ export const sfx = {
       radio: radioV ? radioV.level : null,
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,
+      rides: ridesV.filter((v) => v.id).map((v) => ({ id: v.id, motor: v.motor.gain.value, air: v.air.g.gain.value, roll: v.roll.g.gain.value })),
       djSong: djV ? djV.set.song : null,
       buses: Object.fromEntries(Object.entries(buses).map(([id, g]) => [id, g.gain.value])),
     };
@@ -882,6 +916,7 @@ export const sfx = {
       djV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       djV.set.stop();
     }
+    for (const V of ridesV) for (const g of [V.motor, V.air.g, V.roll.g]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     if (radioV) radioV.stop();
   },
   // Has the AudioContext actually unlocked? A one-shot fired before the first

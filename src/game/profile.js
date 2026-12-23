@@ -12,7 +12,6 @@
 
 import AVATARS from "../assets/avatars.json" with { type: "json" };
 import PROGRESSION from "../content/progression.json" with { type: "json" };
-import { economy } from "./economy.js";
 import { normalizeAvatar, randomAvatar, validateAvatar } from "../avatar/index.js";
 
 export const PLAYER_KEY = "churchill_player_v1";
@@ -52,12 +51,16 @@ export function nameProblem(raw) {
 let sessionOnboarded = false;
 let memory = null; // la última versión buena, por si el almacenamiento no responde
 
+// qué accesorios son del jugador lo dice la tienda al cargarse (`economy.js`): el perfil se lee también sin el mundo
+let ownsWear = () => true;
+export const setWearOwner = (fn) => { ownsWear = fn; };
+
 /** Un personaje nuevo al azar: la semilla es una tirada de dados de esta instalación. */
 export function freshAvatar() {
   const roll = (globalThis.crypto?.getRandomValues?.(new Uint32Array(1))[0]) ?? Date.now();
   const look = randomAvatar(`player:${roll}`);
   // sólo con accesorios que ya son del jugador: los demás se compran
-  return { ...look, accessories: look.accessories.filter((a) => economy.ownsAccessory(a.id)) };
+  return { ...look, accessories: look.accessories.filter((a) => ownsWear(a.id)) };
 }
 
 function sanitize(raw) {

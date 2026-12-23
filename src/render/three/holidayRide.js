@@ -1,7 +1,7 @@
 import { Group } from "three";
 import { Faces } from "./geometry.js";
 import { meshRig } from "./rigMesh.js";
-import { mounts, isSleigh, seatPose, sleighFloor, platform } from "../../domain/carousel.js";
+import { mounts, isSleigh, sleighK, seatPose, sleighFloor, platform } from "../../domain/carousel.js";
 import { holidaySeat, gate, pole, bushings, sleighSeat } from "../c2d/holidaySeats.js";
 import { carouselKit } from "../c2d/christmasCarousel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -42,7 +42,7 @@ export function createHolidayRide(renderer, materials, item) {
     const flap = type === "sleigh" ? door.clone() : null;
     const seat = flap && bench.clone();
     if (flap) {
-      flap.position.set(0, sleighFloor, -0.598);
+      flap.position.set(0, sleighFloor, -0.598 * sleighK);
       root.add(flap, seat);
     } else if (!isSleigh(i)) {
       // la barra va con el venado (sube y baja con él); los casquillos, con el plato

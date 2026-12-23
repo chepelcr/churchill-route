@@ -9,6 +9,7 @@ import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks,
 import { advanceParade, advanceVisitors, musicLevel, paradeBodies } from "./villa.js";
 import { attractionContact } from "./attractionContact.js";
 import { djLevel } from "./djSound.js";
+import { feriaSounds } from "./feriaSound.js";
 import { PARK_DESTINATION, maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting, feriaFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
@@ -17,6 +18,7 @@ import { input, readInput, pollGamepad, applyTouch } from "./input.js";
 import { advanceStroller, strollFree } from "./strollers.js";
 import { keepApart } from "./crowd.js";
 import { advanceMatches, inTribune, maintainPenaltyOffer } from "./matches.js";
+import { onIsle } from "./feriaRides.js";
 import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, petFree } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
@@ -177,6 +179,7 @@ export function update(dt) {
     // el set del DJ, desde donde está parado quien camina; la radio es del vehículo
     const set = djLevel(actor);
     sfx.dj(set);
+    feriaSounds(actor, walk.visit?.feria && walk.visit.stage !== "walk" ? walk.visit.id : null);
     if (level || set) sfx.radioStop();
     // a pie también pasa el tornado: se ve desde abajo en 3D (`three/storm3d.js`)
     updateDayCycle(dt); updateTide(dt); updateTornado(dt); advanceFerries(dt, null);
@@ -919,6 +922,7 @@ export function update(dt) {
   // kick and only up close the whole set.
   const dj = djLevel(p);
   sfx.dj(dj);
+  feriaSounds(p);
   // LA RADIO, the station picked in Ajustes. It ducks under Urtech's set by his
   // own level, so the closer you get to the booth the more it is his music.
   sfx.radio(Math.max(dj, jingle * jingle));   // el nivel va al cuadrado: `radio` lo lee con raíz
@@ -1303,8 +1307,9 @@ export function advanceEntities(dt, withPlayer = true) {
     // se va (`maintainStreaming` siembra otra en el agua). Sólo se pregunta donde el mosaico ya llegó: sin él,
     // `surfaceAt` dice agua en todas partes.
     const nx = b.x + b.vx * dt;
-    if (W.tileResident(nx, b.y) && !W.inWater(nx, b.y)) {
-      if (W.tileResident(b.x, b.y) && !W.inWater(b.x, b.y)) { b.dead = true; continue; }
+    const ashore = (x) => (W.tileResident(x, b.y) && !W.inWater(x, b.y)) || onIsle(x, b.y, W.ATTRACTIONS);
+    if (ashore(nx)) {
+      if (ashore(b.x)) { b.dead = true; continue; }
       b.vx = -b.vx;
     } else b.x = nx;
     if (b.x < -120) b.x = W.W + 80;

@@ -137,7 +137,7 @@ class CatalogTests(unittest.TestCase):
         """Toda tinta de una forma llega de `view3d.inks`: ni el aparejo ni las
         formas escriben un color."""
         here = os.path.dirname(FERIA_RIGS)
-        for path in (FERIA_RIGS, RIG3D, os.path.join(here, "djStage.js"), os.path.join(here, "feriaRides.js"), os.path.join(here, "bumperCar.js")):
+        for path in (FERIA_RIGS, RIG3D, os.path.join(here, "djStage.js"), os.path.join(here, "feriaRides.js"), os.path.join(here, "bumperCar.js"), *(os.path.join(here, f) for f in ("iriria.js", "carretas.js", "tazas.js", "voxelAnimal.js", "feriaGates.js"))):
             src = read(path)
             self.assertEqual(re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d", src), [],
                              f"{os.path.basename(path)} trae colores escritos")

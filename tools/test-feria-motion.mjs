@@ -1,10 +1,11 @@
 // CÓMO SE MUEVEN LOS JUEGOS DE LA FERIA (`game/feriaMotion.js`, `game/coasterTrack.js`), sin navegador.
+import { isleOf } from "../src/domain/isle.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import { GATE, gatesOf, landingOf, queueMarks } from "../src/game/feriaGates.js";
 import { advanceMotion, boardWay, brakeTo, SEATS, seatCount, seatFrame, steady } from "../src/game/feriaMotion.js";
-import { hammerCabin, hammerHalf, hammerHub, put } from "../src/game/feriaMotion.js";
+import { teacup, hammerCabin, hammerHalf, hammerHub, put } from "../src/game/feriaMotion.js";
 import { spells } from "../src/render/c2d/bulbFont.js";
 import { coasterTrack } from "../src/game/coasterTrack.js";
 
@@ -33,7 +34,7 @@ test("el martillo se mece, pasa arriba, da sus vueltas y se va parando solo", ()
 });
 
 test("la montaña rusa cierra, respeta su espacio y vuelve a la estación", () => {
-  const V = FERIA.gusano.view3d, C = V.coaster, T = coasterTrack(V), [u0, v0, u1, v1] = C.fence, half = V.carM[1] / 2;
+  const V = FERIA.iriria.view3d, C = V.coaster, T = coasterTrack(V), [u0, v0, u1, v1] = C.fence, half = V.carM[1] / 2;
   for (const r of T.rows) {
     const [u, v, z] = r.p;
     assert.ok(u - half > u0 && u + half < u1 && v - half > v0 && v + half < v1 && z > 0.8, `fuera de la cerca en ${r.p}`);
@@ -43,10 +44,21 @@ test("la montaña rusa cierra, respeta su espacio y vuelve a la estación", () =
     const a = T.rows[i].p, b = T.rows[j].p;
     if (Math.hypot(a[0] - b[0], a[1] - b[1]) < V.carM[1]) assert.ok(Math.abs(a[2] - b[2]) > 3.6, "una persona sentada pasa por debajo");
   }
-  const { M } = run("gusano", 6.08, (M, t) => { if (t > 20) M.want = 0; return M.docked; });
+  const { M } = run("iriria", 6.08, (M, t) => { if (t > 20) M.want = 0; return M.docked; });
   assert.ok(M.docked && Math.abs((M.s - C.dockM) / T.L - Math.round((M.s - C.dockM) / T.L)) < 1e-6);
 });
 
+test("la vía va siempre por encima del suelo de la isla, y la que va por dentro del cerro va en su cueva", () => {
+  const V = FERIA.iriria.view3d, G = isleOf(V), T = coasterTrack(V);
+  T.rows.forEach((r, i) => { const z = G.height(r.p[0], r.p[1]); assert.ok(G.inside[i] || z < r.p[2] + 0.05, `en el punto ${i} el suelo tapa la vía: ${z.toFixed(1)} sobre ${r.p[2].toFixed(1)}`); });
+});
+test("las plataformas de los juegos redondos llegan hasta el juego sin topar su cerca", () => {
+  for (const kind of ["tagada", "tazas", "pulpo", "carrusel"]) {
+    const V = FERIA[kind].view3d, L = V.landing;
+    assert.ok(L.edgeM + L.depthM < V.gates.ringM - 0.4, `${kind}: la plataforma topa su cerca`);
+    assert.ok(L.wM / 2 / L.edgeM < 0.45, `${kind}: el gajo es muy ancho`);
+  }
+});
 test("todos los juegos que se montan dejan un asiento libre", () => {
   for (const [kind, A] of Object.entries(FERIA)) {
     const V = A.view3d;
@@ -62,7 +74,7 @@ test("todos los juegos que se montan dejan un asiento libre", () => {
 test("de la puerta al asiento se sube por gradas: nunca un escalón que haya que brincar", () => {
   for (const [kind, art] of Object.entries(FERIA)) {
     const V = art.view3d; if (!V?.ride) continue;
-    const rM = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, gusano: 6.08, carrusel: 6.72, chocones: 32 }[kind], S = SEATS[V.form], G = gatesOf(V);
+    const rM = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, iriria: 6.08, carrusel: 6.72, tazas: 7.04, chocones: 32 }[kind], S = SEATS[V.form], G = gatesOf(V);
     assert.ok(V.gates && V.landing, `${kind}: sin puertas o sin plataforma`);
     assert.ok(Math.hypot(G.in.p[0] - G.out.p[0], G.in.p[1] - G.out.p[1]) > GATE.wM + 1, `${kind}: la entrada y la salida se pisan`);
     for (const key of ["in", "out"]) {
@@ -98,7 +110,7 @@ test("por cada puerta pasa la persona más alta con afro, sin tocar el letrero",
   for (const [kind, { view3d: V }] of Object.entries(FERIA)) { const st = V?.coaster?.station; if (st) assert.ok(st.roofM - st.hM > top * k + 0.2, kind); }
 });
 
-const RADII = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, gusano: 6.08, carrusel: 6.72, chocones: 32 };
+const RADII = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, iriria: 6.08, carrusel: 6.72, tazas: 7.04, chocones: 32 };
 test("la persona más grande con afro cabe sentada: ni por los lados, ni en el techo, ni en el respaldo de al lado", async () => {
   const { biggest, seatedBody } = await import("./lib/seatedBody.mjs");
   const B = Object.values(seatedBody(biggest())), lo = (k) => Math.min(...B.map((b) => b[k])), hi = (k) => Math.max(...B.map((b) => b[k]));
@@ -115,7 +127,8 @@ test("la persona más grande con afro cabe sentada: ni por los lados, ni en el t
   const o = V("pulpo"); fits("pulpo", { half: o.carM[1] / 2 - 0.04, back: 1 });
   const s = V("sillas"); fits("sillas", { half: s.chairM[1] / 2 + 0.06, top: s.barM - 0.08 + BENCH });
   assert.ok(s.chainM * s.shortK > s.barM, "el separador cuelga de su cadena");
-  const g = V("gusano"); assert.ok(g.carM[1] / 2 - 0.2 >= wide, "gusanito: el cuerpo no atraviesa la lata"); fits("gusanito", { front: g.carM[0] / 2 + 0.1, back: g.coaster.gapM - body.front });
+  const g = V("iriria"); assert.ok(g.carM[1] / 2 - 0.2 >= wide, "iriria: el cuerpo no atraviesa la lata"); fits("iriria", { front: g.carM[0] / 2 + 0.1, back: g.coaster.gapM - body.front });
+  const c = V("tazas"); fits("tazas", { back: c.cup.lipR - c.cup.seatR, front: c.cup.seatR });
   // las cabezas de dos vecinos no se meten una en la otra, ande como ande el juego
   const seen = Array.from({ length: 24 }, () => 0);
   for (const [kind, rM] of Object.entries(RADII)) {
@@ -137,4 +150,12 @@ test("la cabina del martillo da la vuelta sin tocar el piso, el mástil, la plat
   assert.ok(Math.abs(door[2] - V.landing.hM) < 0.05 && Math.abs(door[0] - V.landing.doorX) < 0.05, `se entra a nivel: ${door}`);
   assert.ok(spells(V.sign.text), "al rótulo le faltan letras");
   const foot = V.landing.edgeM + V.landing.depthM + (Math.ceil(V.landing.hM / 0.27) - 1) * 0.3 + 0.12; assert.ok(foot < V.gates.in[1] - 0.2, "la escalera pega en el portón");
+});
+
+test("las tazas dan la puerta hacia afuera en la entrada y en la salida, y no se tocan", () => {
+  const V = FERIA.tazas.view3d, rM = RADII.tazas, r = V.orbitK * rM, rad = Math.PI / 180;
+  assert.ok(Number.isInteger(V.turnsK) && ((V.turnsK % 4) + 4) % 4 === 1, "turnsK");
+  for (const deg of [V.gates.inDeg, V.gates.outDeg]) { const F = teacup(V, rM, { spin: deg * rad }, 0); assert.ok(Math.abs(-F.s[0] - Math.cos(deg * rad)) < 1e-6 && Math.abs(-F.s[1] - Math.sin(deg * rad)) < 1e-6, `puerta a ${deg}`); }
+  assert.ok(2 * r * Math.sin(Math.PI / V.cups) > V.cup.saucerR * 2, "platillo con platillo");
+  assert.ok(r - V.cup.saucerR > V.brewer.islandR, "taza con chorreador"); assert.ok(r + V.cup.lipR < V.baseK * rM && V.baseK * rM < V.landing.edgeM);
 });

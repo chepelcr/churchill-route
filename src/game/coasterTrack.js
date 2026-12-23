@@ -1,4 +1,4 @@
-// LA VÍA DE LA MONTAÑA RUSA — una curva cerrada que pasa por los puntos del registro (`feriaAssets.json → gusano.view3d.
+// LA VÍA DE LA MONTAÑA RUSA — una curva cerrada que pasa por los puntos del registro (`feriaAssets.json → iriria.view3d.
 // coaster.points`: [u, v, alto] en metros del juego), con su peralte. Puro. Se pregunta en METROS recorridos.
 const G = 9.8, STEP = 0.4, { cos, sin, hypot, sqrt, max, min } = Math;
 const cache = new WeakMap();
@@ -33,10 +33,11 @@ export function coasterTrack(V) {
     rows.forEach((r, i) => { let sum = 0; for (let k = -w; k <= w; k++) sum += z[(((i + k) % N) + N) % N]; r.p[2] = sum / (2 * w + 1); });
   }
   rows.forEach((r, i) => { r.f = unit(wrap(i + 1).p.map((x, k) => x - wrap(i - 1).p[k])); });
-  const H = max(...rows.map((r) => r.p[2]));
+  const H = max(...rows.map((r) => r.p[2])), peak = rows.findIndex((r) => r.p[2] >= H - 0.01) / N * L;
   rows.forEach((r, i) => {
     const a = wrap(i - 3).f, b = wrap(i + 3).f, turn = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) / (6 * L / N);
-    r.v = sqrt(C.topMS ** 2 + 2 * G * C.fallK * max(0, H - r.p[2]));
+    // lo que la bajada devuelve, menos lo que el camino se va comiendo (`lossK`: al final de la vuelta, qué parte)
+    r.v = sqrt(C.topMS ** 2 + 2 * G * C.fallK * max(0, H - r.p[2]) * (1 - (C.lossK || 0) * max(0, i / N * L - peak) / L));
     r.lean = max(-C.maxBank, min(C.maxBank, turn * r.v * r.v / G));
   });
   const flat = rows.map((r) => r.lean);
@@ -45,12 +46,11 @@ export function coasterTrack(V) {
     const m = i / N * L, bank = sum / 13 * max(0, min(1, (m - C.dockM - 4) / 9, (L - m) / 9)), left = unit(cross([0, 0, 1], r.f)), up = cross(r.f, left);
     r.up = unit(up.map((x, k) => x * cos(bank) + left[k] * sin(bank)));
   });
-  const top = rows.findIndex((r) => r.p[2] >= H - 0.01) / N * L;
   const at = (s) => {
     const x = (((s % L) + L) % L) / L * N, i = Math.floor(x), k = x - i, a = wrap(i), b = wrap(i + 1), f = unit(lerp(a.f, b.f, k)), u = lerp(a.up, b.up, k), side = unit(cross(u, f));
     return { p: lerp(a.p, b.p, k), f, up: cross(f, side), s: side, v: a.v + (b.v - a.v) * k };
   };
-  const T = { L, N, rows, top, H, at };
+  const T = { L, N, rows, top: peak, H, at };
   cache.set(C, T);
   return T;
 }
@@ -63,11 +63,17 @@ export function coasterStep(V, M, dt) {
   if (M.want && !M.held && (left < 0.05 || left > T.L - 0.05) && (M.rest = (M.rest || 0) + dt) < C.restS) { M.v = 0; return; }
   if (left > 1 && left < T.L - 1) M.rest = 0;
   const lift = here < T.top - 1, waiting = !M.want && !M.held;
-  let go = lift ? C.liftMS * (waiting ? 2 : 1) : T.at(mid).v * (waiting ? 1.25 : 1);
+  let go = lift ? C.liftMS * (waiting ? 3 : 1) : T.at(mid).v * (waiting ? 1.25 : 1);
   const stop = !M.want || !M.held;
   if (left < T.L / 2) go = min(go, sqrt((stop ? 0.02 : C.liftMS ** 2) + 2 * C.brakeMS2 * left));
   M.v = go < (M.v || 0) ? go : min(go, (M.v || 0) + C.launchMS2 * dt);
   const step = M.v * dt;
   if (stop && left > 0.001 && step >= left - 0.01 && left < 5) { M.s = Math.round((M.s + left - C.dockM) / T.L) * T.L + C.dockM; M.v = 0; M.docked = !M.want; }
   else M.s += step;
+}
+/** En qué va el tren: ¿lo sube la cadena?, cuánto le falta para la estación y con cuánto pasa por lo más hondo (m/s). */
+export function coasterState(V, M) {
+  const C = V.coaster, T = coasterTrack(V), here = (((M.s - V.cars * C.gapM / 2) % T.L) + T.L) % T.L;
+  const left = (((C.dockM - M.s) % T.L) + T.L) % T.L;
+  return { lift: here < T.top - 1 && left > T.L / 2, left, top: T.fast ??= max(...T.rows.map((r) => r.v)) };
 }

@@ -2504,6 +2504,7 @@
       "silver": "#edfaff",
       "antler": "#ffda91",
       "chestnut": "#8c4429",
+      "deerShade": { "snow": "#d6cdbb", "deer": "#8f4f2b", "chestnut": "#5f2c1b" },
       "pineLight": "#339b56",
       "amber": "#ffad44",
       "lamp": "#fff5cc",
@@ -2614,7 +2615,7 @@
       },
       "ox": {
         "bobM": 0.07, "horn": "#efe3c4",
-        "yoke": { "xM": 0.92, "halfM": 0.6, "hM": 1.5 },
+        "yoke": { "xM": 0.44, "halfM": 0.6, "hM": 1.62 },
         "blanket": { "blanco": "sarchi", "colorado": "celeste", "pinto": "naranja", "barcino": "verde" },
         "coats": {
           "blanco": { "hide": "#f1ead9", "belly": "#d9cfba", "shade": "#d3c8b2", "sock": "#e6dcc6", "muzzle": "#5a4a44", "tail": "#3a302c" },

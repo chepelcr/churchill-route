@@ -3,7 +3,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { villa, offset } from "../content/seasons.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { boarding, boardingEdge, docking, TURN, exitAngle, exitLane, mounts, isSleigh, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
+import { boarding, boardingEdge, docking, TURN, exitAngle, exitLane, mounts, isSleigh, sleighSeatU, benchM, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
 import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } from "./villaGuests.js";
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
@@ -309,7 +309,7 @@ function positionRider(actor, item, trip, phase, chair) {
   const radius = item.widthM / 2;
   const outward = exiting ? exitAngle(radius) : -Math.PI / 2;
   const angle = pose.angle + item.angle;
-  const along = sleigh ? (chair ? 0 : -0.44) : -0.08;
+  const along = sleigh ? (chair ? 0 : sleighSeatU) : -0.08;
   const seat = offset(item, pose.u + Math.cos(pose.angle) * along, pose.v + Math.sin(pose.angle) * along);
   const edge = offset(item, boardingEdge(radius) * Math.cos(outward), boardingEdge(radius) * Math.sin(outward));
   const side = offset(item, (radius * orbit + 1.02) * Math.cos(outward), (radius * orbit + 1.02) * Math.sin(outward));
@@ -327,7 +327,7 @@ function positionRider(actor, item, trip, phase, chair) {
   const floor = mount < 1 ? boardwalkFloor(actor.x, actor.y) : null;
   const deck = floor == null ? platform : floor - terrain(item);
   const footHeight = terrain(item) - terrain(actor) + deck + (height - deck) * mount + 0.28 * swing;
-  trip.rider = { seated, swing, bench: sleigh };
+  trip.rider = { seated, swing, bench: sleigh && benchM };
   trip.boarding = 1 - mount;
   const transfer = Math.min(t, rideDuration - t);
   // El NPC espera arriba con el trineo ya alineado. La puerta termina

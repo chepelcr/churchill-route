@@ -90,8 +90,8 @@ export function swingsChair(V, rM, M, i, crown = swingsCrown(V, rM, M)) {
   const a = q + M.spin, o = (V.openDeg + V.swayDeg * sin(M.clock * 0.8 + M.ph)) * Math.PI / 180 * M.power, l = V.chainM * (i % 2 ? 1 : V.shortK), c = cos(a), s = sin(a);
   return { top, seat: frame([top[0] + c * sin(o) * l, top[1] + s * sin(o) * l, top[2] - cos(o) * l], [-s, c, 0], [-c * sin(o), -s * sin(o), cos(o)]) };
 }
-/** El carro `i` del Gusanito (0 es la cabeza) en su montaña rusa: el piso, un poco sobre el riel, con su peralte. */
-export function wormCar(V, M, i) {
+/** El carro `i` del tren de la montaña rusa (0 es la danta): el piso, un poco sobre el riel, con su peralte. */
+export function trainCar(V, M, i) {
   const F = coasterTrack(V).at(M.s - i * V.coaster.gapM);
   return { ...F, p: put(F, [0, 0, 0.18]) };
 }
@@ -105,6 +105,13 @@ export function rinkCar(V, rM, M, i) {
   const at = (t) => { const a = (i - 1) / (D.n - 1) * TAU + t * D.speed + M.ph + 0.16 * sin(t * D.speed * 2.3 + s), k = 0.8 + 0.2 * sin(t * D.speed * 1.7 + s); return [cos(a) * w * k, sin(a) * h * k]; };
   const [u, v] = at(M.clock), [u2, v2] = at(M.clock + 0.1);
   return turned(Math.atan2(v2 - v, u2 - u), [u + (b?.[0] || 0), v + (b?.[1] || 0), V.floorM + 0.03]);
+}
+/** La taza `i`: recorre la órbita y además gira sobre sí misma, `turnsK` vueltas por cada una de la plataforma. Su puerta (−y de su
+ *  marco) queda hacia afuera frente a la entrada Y a la salida: por eso `turnsK` es entero y deja resto 1 al dividirlo entre 4,
+ *  con las dos puertas a 90° una de otra. */
+export function teacup(V, rM, M, i) {
+  const a = i / V.cups * TAU + M.spin, a0 = V.gates.inDeg * Math.PI / 180, r = V.orbitK * rM;
+  return turned(V.turnsK * (a - a0) + a0 + Math.PI / 2, [cos(a) * r, sin(a) * r, V.deckM + 0.26]);
 }
 /** ¿La plaza `i` del carrusel es una carreta? Lo dice su tema (`materials.json → carousels.<tema>.seats`). */
 export const isCart = (V, i) => { const S = MATERIALS.carousels[V.theme].seats; return S[i % S.length].startsWith("carreta"); };
@@ -160,9 +167,15 @@ export const SEATS = {
     seat: (V, rM, M, i) => facing(swingsChair(V, rM, M, i).seat, 0, 0, 0.08),
     way: (V, rM, F, L) => [polar(L.g.a, V.baseK * rM - 0.4, L.h)], floor: (V) => V.baseM,
   },
+  teacups: {
+    // dos por taza, una frente a la otra con el volante en medio
+    dock: "rim", n: (V) => V.cups * 2, angle: (V, i) => (i >> 1) / V.cups * TAU, unit: (i) => i >> 1, standM: 0.62,
+    seat: (V, rM, M, i) => facing(teacup(V, rM, M, i >> 1), (i & 1 ? 1 : -1) * V.cup.seatR, 0, V.cup.benchM, !!(i & 1)),
+    way: (V, rM, F, L) => { const o = V.orbitK * rM, z = F.p[2]; return [polar(L.g.a, L.edgeM + 0.3, L.h), polar(L.g.a, o + V.cup.lipR * 0.62, z)]; },
+  },
   coaster: {
     n: (V) => V.cars, pick: (V, rM, M) => [...Array(V.cars).keys()].find((i) => !occupied("coaster", V, i, M)), unit: (i) => i + 1, standM: 0.38,
-    seat: (V, rM, M, i) => facing(wormCar(V, M, i + 1), -0.1, 0, V.carM[2] * 0.5),
+    seat: (V, rM, M, i) => facing(trainCar(V, M, i + 1), -0.1, 0, V.carM[2] * 0.5),
     way: (V, rM, F, L) => [[F.p[0] + F.f[0] * 0.38, L.edgeM + 0.3, L.h]],
   },
   carousel: {

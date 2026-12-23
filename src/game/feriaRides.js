@@ -23,3 +23,13 @@ export function motionOf(A, V, t, ph) {
   return M;
 }
 export const liveMotion = (A) => live.get(A.id);
+/** ¿(x, y) px cae sobre la isla de un juego (`view3d.isle`), con `m` metros de margen? El ráster ahí dice agua: lo que navega
+ *  pregunta aquí para no atravesarla. */
+export function onIsle(x, y, list, m = 6) {
+  for (const A of list) {
+    const I = FERIA[A.kind]?.view3d?.isle?.shore; if (!I) continue;
+    const { rot } = rideAt(A), c = Math.cos(rot), s = sin(rot), dx = (x - A.x) / PX_PER_M, dy = (y - A.y) / PX_PER_M;
+    if (Math.hypot((dx * c + dy * s - I.at[0]) / (I.rM[0] + m), (dy * c - dx * s - I.at[1]) / (I.rM[1] + m)) < 1) return true;
+  }
+  return false;
+}

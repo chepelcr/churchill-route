@@ -48,8 +48,17 @@ const ICO_V = [[-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0], [0, -1, P
   [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1]].map((v) => { const l = Math.hypot(...v); return v.map((x) => x / l); });
 const ICO_F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
   [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+const BALL_V = [...ICO_V], BALL_F = (() => {
+  const mid = new Map(), half = (a, b) => { const k = a < b ? a * 99 + b : b * 99 + a; if (!mid.has(k)) { const m = [0, 1, 2].map((q) => ICO_V[a][q] + ICO_V[b][q]), l = Math.hypot(...m); mid.set(k, BALL_V.push(m.map((x) => x / l)) - 1); } return mid.get(k); };
+  return ICO_F.flatMap(([a, b, c]) => { const x = half(a, b), y = half(b, c), z = half(c, a); return [[a, x, z], [x, b, y], [z, y, c], [x, y, z]]; });
+})();
 /** Un elipsoide de veinte caras centrado en `o` (three) con radios rx, ry (alto), rz; `inkOf(n)` por cara. */
 function blob(faces, o, rx, ry, rz, inkOf) {
+  if (rx > 0.75) {   // una copa grande, partida una vez más: los cuadritos (`pixelSkin.js`) piden que sea redonda
+    const v = BALL_V.map(([x, y, z]) => [o[0] + x * rx, o[1] + y * ry, o[2] + z * rz]);
+    for (const [a, b, c] of BALL_F) { const at = (i) => inkOf(BALL_V[i][1]); faces.triangle(v[a], v[b], v[c], [at(a), at(b), at(c)]); }
+    return;
+  }
   const v = ICO_V.map(([x, y, z]) => [o[0] + x * rx, o[1] + y * ry, o[2] + z * rz]);
   for (const [a, b, c] of ICO_F) {
     const ny = (ICO_V[a][1] + ICO_V[b][1] + ICO_V[c][1]) / 3;

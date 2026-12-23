@@ -5,7 +5,7 @@ import CoinIcon from "./CoinIcon.jsx";
 import Icon from "./Icon.jsx";
 import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
-import { RIDES, entranceHint, leaveFeriaRide, mountRide, rideOffer } from "../game/feriaVisit.js";
+import { RIDES, entranceHint, leaveFeriaRide, mountRide, rideOffer, stayOnRide } from "../game/feriaVisit.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
@@ -118,8 +118,9 @@ export default function ParkWalkControls() {
           {t(trip.view === "seat" ? "feria.outside" : "feria.inside")}</button>}
         <button type="button" className="btn secondary" disabled={trip.snap?.status === "saving"}
           onClick={() => { trip.snap = { pending: true, status: "saving", subject: trip.view !== "seat" }; }}>{t("holiday.take")}</button>
-        <button type="button" className="btn gold" disabled={trip.stage !== "ride" || trip.leave} onClick={() => leaveFeriaRide(walk)}>
-          {t(trip.leave ? "villa.braking" : "villa.leave")}</button>
+        {trip.choose && <button type="button" className="btn secondary" onClick={() => stayOnRide(walk)}>{t("feria.cableBack")}</button>}
+        <button type="button" className="btn gold" disabled={!trip.choose && (trip.stage !== "ride" || trip.leave)} onClick={() => leaveFeriaRide(walk)}>
+          {t(trip.choose ? "feria.cableHere" : trip.line ? trip.leave ? "feria.cableNext" : "feria.cableOff" : trip.leave ? "villa.braking" : "villa.leave")}</button>
         {trip.snap?.failedBlob && <DownloadPhoto blob={trip.snap.failedBlob} label={t("holiday.download")} />}
         {trip.snap?.status && <span role="status">{t("holiday." + trip.snap.status)}</span>}
       </div>}
@@ -154,11 +155,11 @@ export default function ParkWalkControls() {
         {t(walking ? "park.board" : placeCopy("park.walk"))}<kbd>E</kbd>
       </button>}
       {fair && <>
-        <button type="button" className="btn primary park-action" disabled={!economy.canRide(fair.id, RIDES.price)}
+        <button type="button" className="btn primary park-action" disabled={!fair.free && !economy.canRide(fair.id, RIDES.price)}
           onClick={() => { Game.setParkWalkStick(0, 0); mountRide(walk, feriaFooting); }}>
-          {t("feria.mount", { name: fair.name })} · {economy.hasRidePass(fair.id) ? <><Icon name="ticket" size={14} /> {t("feria.pass")}</> : <><CoinIcon size={14} /> {RIDES.price}</>}
+          {fair.free ? t("feria.cableDown") : t("feria.mount", { name: fair.name })}{!fair.free && " · "}{fair.free ? null : economy.hasRidePass(fair.id) ? <><Icon name="ticket" size={14} /> {t("feria.pass")}</> : <><CoinIcon size={14} /> {RIDES.price}</>}
         </button>
-        {!economy.canRide(fair.id, RIDES.price) && <span>{t("villa.short", { n: RIDES.price - economy.coins })}</span>}
+        {!fair.free && !economy.canRide(fair.id, RIDES.price) && <span>{t("villa.short", { n: RIDES.price - economy.coins })}</span>}
       </>}
       {walking && !trip && !fair && walk.place === "feria" && economy.ridePasses > 0 &&
         <span><Icon name="ticket" size={13} /> {t(economy.ridePasses === 1 ? "feria.passesOne" : "feria.passes", { n: economy.ridePasses })}</span>}

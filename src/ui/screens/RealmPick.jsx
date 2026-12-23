@@ -39,7 +39,7 @@ export default function RealmPick({ onPick, onBack, onDirect }) {
   const [idx, setIdx] = useMenuNav({
     count: options.length, rows: menuRows(options.length),
     onSelect: i => pick(options[i]?.id),
-    onBack,
+    onBack: () => { if (!busy) onBack(); },
   });
 
   // Los bloques que esta pantalla PUEDE mostrar; `src/ui/screens.json` decide

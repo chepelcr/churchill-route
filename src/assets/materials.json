@@ -1,4 +1,10 @@
 {
+  "_voxelSkin": "LOS CUADRITOS del juego (`three/pixelSkin.js`), los mismos de los avatares: la tierra y lo construido de la isla, la flora y la fauna. `cellM` lo que mide el cubito de cerca; de lejos se dobla, para que ocupe `minPx` puntos de la pantalla, hasta `farM`. `ditherM`: de qué tan lejos toma su tinta, así dos que se juntan quedan salpicadas; `tones` los cuatro tonos que le tocan, `patchK` cuánto varían las manchas grandes y `sides` cuánto se oscurecen sus costados (los dos lados y abajo). `softM`: el canto que se le mata a las cajas de un animal",
+  "voxelSkin": {
+    "isla": { "cellM": 0.2, "farM": 0.4, "minPx": 2.6, "ditherM": 0.35, "tones": [0.9, 0.97, 1.02, 1.08], "patchK": 0.08, "sides": [0.85, 0.76, 0.6] },
+    "flora": { "cellM": 0.16, "farM": 0.64, "minPx": 2.6, "ditherM": 0.3, "tones": [0.86, 0.96, 1.03, 1.12], "patchK": 0.08, "sides": [0.85, 0.76, 0.6] },
+    "fauna": { "cellM": 0.055, "farM": 0.11, "minPx": 2.6, "ditherM": 0.03, "tones": [0.82, 0.95, 1.05, 1.2], "patchK": 0.03, "sides": [0.88, 0.8, 0.66], "softM": 0.12 }
+  },
   "_note": "LOS MATERIALES — what the world's non-surface families are MADE OF, keyed by the vocabulary that already names them. The surface classes got their own registry on 2026-08-11 (src/assets/surfaces.json); this is the other half of that gate, for the families §13 left open: parcels, greens, piers, street furniture, structures and the minimap.",
   "version": 1,
   "_scope": "MEASURED, not assumed. The audit row said 'duplicated Canvas/Pixi/editor colors'; scanning the tree found canvas ∩ pixi = ZERO — the Pixi backend has no hex literals at all since it started reading surfaces.json — and canvas ∩ editor = 40. Those 40 are what is here, minus the ones that merely SHARE A NUMBER: `#e85d75` is the scooter's paint, a feria cabin and the editor's default feature colour, and `#f3c969` is the tuk-tuk, a ride's trim and a gold coin. Per §13's own rule, an identical number in two files is not automatically one constant, and merging those would only move the hard-coding.",

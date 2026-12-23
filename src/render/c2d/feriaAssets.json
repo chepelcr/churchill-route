@@ -445,13 +445,13 @@
         "y": -0.1,
         "w": 0.32,
         "h": 1,
-        "fill": "#77808c"
+        "fill": "#d9620f"
       },
       {
         "shape": "mast",
         "hPx": 30,
         "widthPx": 7,
-        "fill": "#9aa3ae"
+        "fill": "#f6f3ec"
       },
       {
         "shape": "pendulum",
@@ -461,7 +461,7 @@
         "cab": {
           "wPx": 11,
           "hPx": 9,
-          "fill": "#e85d75"
+          "fill": "#f07a1a"
         },
         "swing": {
           "amp": 2.7,
@@ -477,7 +477,7 @@
         "cab": {
           "wPx": 11,
           "hPx": 9,
-          "fill": "#f3c969"
+          "fill": "#f6f3ec"
         },
         "swing": {
           "amp": 2.7,
@@ -503,8 +503,8 @@
         "shape": "sign",
         "text": "MARTILLO",
         "dyPx": -1.5,
-        "fill": "#0f1720",
-        "bg": "#f3c969"
+        "fill": "#ffffff",
+        "bg": "#f07a1a"
       }
     ],
     "view3d": {
@@ -573,35 +573,29 @@
         "aimM": 10.5
       },
       "inks": {
-        "base": "#a02a22",
-        "baseTop": "#8b929c",
+        "base": "#c9560f",
+        "baseTop": "#e4dfd5",
         "trim": "#e8ebef",
         "rail": "#e8ebef",
-        "tower": "#2f5865",
-        "towerTop": "#3d6f7e",
-        "hub": "#24434e",
-        "arm": "#2f5865",
-        "counter": "#2f5865",
-        "counterTop": "#3d6f7e",
-        "gondola": [
-          "#e23b26",
-          "#e23b26"
-        ],
-        "gondolaTop": [
-          "#2f5865",
-          "#2f5865"
-        ],
+        "tower": "#f6f3ec",
+        "towerTop": "#ffffff",
+        "hub": "#d9620f",
+        "arm": "#f07a1a",
+        "counter": "#f07a1a",
+        "counterTop": "#f6f3ec",
+        "gondola": ["#f07a1a", "#f6f3ec"],
+        "gondolaTop": ["#f6f3ec", "#f07a1a"],
         "cage": "#dfe5ec",
         "seat": "#23262f",
         "floor": "#5b626e",
-        "booth": "#2f5865",
+        "booth": "#f07a1a",
         "bulbs": [
           "#ffffff",
           "#ffe9c4"
         ],
-        "armEdge": "#dfe5ec",
-        "sign": "#e23b26",
-        "disc": "#e23b26"
+        "armEdge": "#ffffff",
+        "sign": "#e2650f",
+        "disc": "#e2650f"
       },
       "topM": 21,
       "lamps": [
@@ -2213,6 +2207,7 @@
       {"shape": "sign", "text": "VIAJE A IRIRIA", "dyPx": -1.4, "fill": "#ffd27a", "bg": "#2a1a14"}
     ],
     "view3d": {
+      "pixel": "isla",
       "form": "coaster",
       "spreadM": 165,
       "topM": 37,
@@ -2302,7 +2297,7 @@
         "spineM": 0.24,
         "tieEvery": 3,
         "postEveryM": 4.6,
-        "postM": 0.24,
+        "postM": 0.24, "leanM": 14,
         "bulbEvery": 6,
         "bulbM": 0.09,
         "deckV": 6,
@@ -2314,7 +2309,6 @@
         "seaM": -5,
         "landM": 0.6,
         "waterM": -0.1,
-        "roughM": 0.7,
         "beachK": 0.18,
         "shores": [{"at": [14, 47], "rM": [78, 40], "square": 3.2}, {"at": [-75, 69], "rM": [68, 55], "square": 3}],
         "hills": [
@@ -2328,9 +2322,20 @@
         "campfire": {"_": "la fogata frente a la casa: `rM` su rueda de piedras, los troncos para sentarse a `logsM`, y las llamas (`highM` lo que suben)", "at": [3.6, 60.6], "rM": 1.05, "logsM": 2.9, "logsDeg": [60, 150, 240], "flames": 26, "flameHz": 1.1, "flameM": 0.62, "highM": 2.1, "sparks": 9},
         "river": {"_": "nace en la laguna de la cascada y termina en una lagunita cerrada (`end`), en la que cae con un saltico de `stepM` de ancho: el agua dulce no sale al mar", "wM": 5, "flowMS": 1.3, "points": [[6, 28], [-3, 28.5], [-13, 34], [-20, 36.6], [-26, 37.4]], "end": {"at": [-26.5, 37.6], "rM": [6, 4.4], "waterM": -1.6, "stepM": 3.4}},
         "clear": {"roofM": 4.8, "minCaveM": 8, "reachM": 9, "underM": 1.5, "halfM": 2.3, "bankK": 1.4},
-        "blockM": 1.5,
-        "stepM": 0.75,
-        "lowBlocks": 3,
+        "_terreno": "EL TERRENO ES UNA MALLA SUAVE de `cellM` (en la vista 2D, de `lowCells` celdas); `rough`: sus lomitas, de `hM` metros cada `everyM`. `bareK`: desde qué pendiente asoma la tierra y desde cuál la piedra, en capas de `strataM`. A pie se sube un escalón de `stepM` y una ladera de hasta `climbK` metros por metro.",
+        "cellM": 1,
+        "lowCells": 3,
+        "rough": {"hM": 0.45, "everyM": 5},
+        "bareK": [0.95, 1.6],
+        "strataM": 0.9,
+        "_ladera": "`rockAt`: en qué parte de una ladera asoma la piedra (más alto, menos); `warmAt`: cuánta ladera sale con la tinta amarillenta de su ambiente (`biomes.<uno>.warm`). `skirt`: la falda de los cerros de más de `fromM`: sale hasta `outK` veces su radio y arranca a `hK` de su alto",
+        "rockAt": 0.2,
+        "warmAt": 0.1,
+        "skirt": {"fromM": 15, "outK": 1.35, "hK": 0.62, "riseK": 1.5},
+        "_pines": "los pinos de las laderas: uno cada `everyM` metros de ladera desde la pendiente `slope[0]`, a más de `apartM` uno de otro; cuáles, por ambiente",
+        "pines": {"slope": [0.55, 7], "cover": 0.85, "everyM": 2.5, "apartM": 1.9, "kinds": {"lluvioso": ["pino", "pino", "pinoAlto", "pinito"], "nuboso": ["pinoAlto", "pino", "pinoAlto", "pinito"], "paramo": ["pinito", "pinito", "pino"], "sabana": ["pinoDorado", "pinito", "pinoAlto"], "seco": ["pinoDorado", "pinoDorado", "pinito"], "manglar": ["pino"]}},
+        "stepM": 0.3,
+        "climbK": 1.5,
         "house": {"at": [13, 52], "floorM": 21.9, "rM": 6.4, "hM": 12.5, "layers": 9, "doorDeg": 138, "doorM": [2.4, 3.4], "vines": 8, "starM": 0.17},
         "tunnel": {"halfM": 2.5, "heightM": 4.7, "stars": 5, "starM": 0.1},
         "fall": {"_": "LA CASCADA DE AGUA, al costado de la casa: sale de la pocita y cae derecho a la laguna, lejos de la vía. `outM` lo que se aparta de la peña, `boilM` hasta dónde hierve la laguna", "wM": 4.2, "outM": 2, "fallMS": 7, "boilM": 4.2, "drops": 26, "mist": {"n": 18, "lifeS": 3, "riseM": 3, "sizeM": [0.8, 2.8], "alpha": 0.32}},
@@ -2372,6 +2377,10 @@
           "robleEncino": {"form": "mossy", "hM": [8, 12], "rM": [2.2, 3.2], "lowK": 0.45, "trunkM": 0.5, "trunk": "#5d5a45", "crown": ["#3f7a52", "#2a5a40"], "fruit": ["#d8453a", "#f08a3c", "#c25ab0"]},
           "helecho": {"form": "fern", "hM": [3.4, 5.4], "rM": [1.7, 2.3], "lowK": 0.62, "trunkM": 0.24, "trunk": "#4a3b2c", "crown": ["#5fae5a", "#3f8a4a"]},
           "sombrilla": {"form": "heliconia", "hM": [1, 1.7], "rM": [0.9, 1.3], "trunkM": 0.1, "trunk": "#4a8f42", "crown": ["#4f9a5e", "#3b7f50"], "fruit": ["#c8456a", "#e07a96"]},
+          "pino": {"form": "pine", "hM": [4.5, 7.5], "rM": [1.2, 1.8], "bare": 0.14, "tiers": 5, "trunkM": 0.26, "trunk": "#6b4a32", "crown": ["#4f9a55", "#235c3c", "#3d8449"]},
+          "pinoAlto": {"form": "pine", "hM": [8, 12], "rM": [1.3, 1.9], "bare": 0.42, "tiers": 5, "lowK": 0.42, "trunkM": 0.32, "trunk": "#7a5236", "crown": ["#5ba65a", "#2a6a40", "#46904c"]},
+          "pinito": {"form": "pine", "hM": [2, 3.6], "rM": [0.75, 1.15], "bare": 0.08, "tiers": 4, "trunkM": 0.18, "trunk": "#6b4a32", "crown": ["#86b552", "#3f7a40", "#6ba24c"]},
+          "pinoDorado": {"form": "pine", "hM": [4, 7], "rM": [1.1, 1.6], "bare": 0.2, "tiers": 5, "trunkM": 0.24, "trunk": "#7a5a3a", "crown": ["#c9b84e", "#7d8a3a", "#a9a845"]},
           "arrayan": {"form": "broadleaf", "hM": [1.4, 2.4], "rM": [0.8, 1.2], "trunkM": 0.16, "trunk": "#6a5642", "crown": ["#8a6f3e", "#66623a"]},
           "batamba": {"form": "tuft", "hM": [1, 1.9], "rM": [0.6, 1], "trunkM": 0.1, "trunk": "#8f9a4c", "crown": ["#a9ad58", "#868f45", "#bdb668"]},
           "mangle": {"form": "mangrove", "wades": true, "hM": [5, 8], "rM": [1.8, 2.7], "lowK": 0.5, "trunkM": 0.26, "trunk": "#8a6a52", "crown": ["#3f8f55", "#2b6b42"]},
@@ -2381,17 +2390,17 @@
         },
         "biomes": {
           "_": "LOS AMBIENTES DE COSTA RICA: `at` las manchas [u, v, radio, radio] donde manda cada uno (el que pese más ahí), `cover` qué tan tupido, `trees` sus matas y cuánto salen, `under` la que cabe donde no cabe una grande, y las tintas del suelo. `above`: desde ese alto manda otro.",
-          "lluvioso": {"at": [[8, 46, 52, 46]], "cover": 0.95, "trees": {"roble": 5, "guarumo": 3, "palma": 3, "cacao": 1.8, "platanillo": 1.4, "helecho": 0.6}, "under": ["cacao", "platanillo"], "ground": "grass", "high": "high"},
+          "lluvioso": {"at": [[8, 46, 52, 46]], "cover": 0.95, "trees": {"roble": 5, "guarumo": 3, "palma": 3, "cacao": 1.8, "platanillo": 1.4, "helecho": 0.6}, "under": ["cacao", "platanillo"], "ground": "grass", "high": "high", "warm": "sunny"},
           "playa": {"at": [[84, 52, 32, 52]], "cover": 0.62, "trees": {"coco": 5, "almendro": 2, "uva": 2}, "under": ["uva"], "ground": "coast", "high": "grass"},
-          "sabana": {"at": [[-46, 58, 27, 44]], "cover": 0.8, "trees": {"pasto": 13, "jicaro": 1.5, "coyol": 0.6, "robleSabana": 0.35, "cortez": 0.3}, "under": ["pasto"], "ground": "savanna", "high": "savanna"},
-          "seco": {"at": [[-38, 106, 44, 28]], "cover": 0.85, "trees": {"pochote": 3, "indio": 3, "robleSabana": 1.6, "cortez": 1.6, "coyol": 1, "pasto": 2.5}, "under": ["pasto"], "ground": "dry", "high": "dry"},
-          "nuboso": {"at": [[-90, 80, 46, 42], [-40, 80, 30, 15]], "above": {"zM": 34, "biome": "paramo"}, "cover": 1, "trees": {"robleEncino": 5, "helecho": 3.4, "sombrilla": 2.4}, "under": ["helecho", "sombrilla"], "ground": "moss", "high": "moss"},
-          "paramo": {"cover": 0.8, "trees": {"batamba": 7, "arrayan": 1.6}, "under": ["batamba"], "ground": "paramo", "high": "paramo"},
+          "sabana": {"at": [[-46, 58, 27, 44]], "cover": 0.8, "trees": {"pasto": 13, "jicaro": 1.5, "coyol": 0.6, "robleSabana": 0.35, "cortez": 0.3}, "under": ["pasto"], "ground": "savanna", "high": "savanna", "warm": "golden"},
+          "seco": {"at": [[-38, 106, 44, 28]], "cover": 0.85, "trees": {"pochote": 3, "indio": 3, "robleSabana": 1.6, "cortez": 1.6, "coyol": 1, "pasto": 2.5}, "under": ["pasto"], "ground": "dry", "high": "dry", "warm": "golden"},
+          "nuboso": {"at": [[-90, 80, 46, 42], [-40, 80, 30, 15]], "above": {"zM": 34, "biome": "paramo"}, "cover": 1, "trees": {"robleEncino": 5, "helecho": 3.4, "sombrilla": 2.4}, "under": ["helecho", "sombrilla"], "ground": "moss", "high": "moss", "warm": "sunny"},
+          "paramo": {"cover": 0.8, "trees": {"batamba": 7, "arrayan": 1.6}, "under": ["batamba"], "ground": "paramo", "high": "paramo", "warm": "golden"},
           "manglar": {"at": [[-138, 60, 26, 46], [-116, 28, 26, 20]], "cover": 0.8, "trees": {"mangle": 1}, "under": [], "ground": "mud", "high": "moss"}
         },
-        "walk": {"_": "CAMINAR LA ISLA: `halfM` medio sendero; de más de `bridgeM` sobre el suelo es puente y de más de `roofM` bajo el cerro es túnel (`tunnel`: medio ancho y alto); el terreno se le arrima hasta `reachM`, rellenando (`fillK`) o cortando (`cutK`) por metro", "halfM": 1.25, "roofM": 5.6, "bridgeM": 1.3, "reachM": 7, "fillK": 1, "cutK": 2.4, "tunnel": {"halfM": 1.9, "heightM": 4.3}, "_fence": "las barandas de los senderos: a `outM` de la orilla, un poste cada `everyM`, `highM` de alto; se abren cada `gapM` donde al lado hay suelo parejo. `newelM`, el pilote donde empiezan y terminan", "fence": {"everyM": 2, "highM": 1.02, "outM": 0.1, "postM": 0.15, "newelM": 0.32, "ropeM": 0.085, "sagM": 0.08, "gapM": 15}, "_hanging": "el puente colgante: sus torres a `inM` de cada punta y de `towerM` de alto, y a cuánto del piso baja el cable en el medio (`lowM`)", "hanging": {"inM": 2, "towerM": 8.6, "hallM": 4.4, "lowM": 1.25, "legM": 9}},
-        "cable": {"_": "POR DÓNDE PASA EL TELEFÉRICO: `points` [u, v, alto del piso de la góndola], de la feria a la segunda montaña, por encima de la vía y por adentro de la grande. `halfM` y `heightM`: el medio ancho y el alto de su túnel", "halfM": 3.6, "heightM": 6.2,
-          "points": [[-164, 30, 0.4], [-156, 35.4, 1.6], [-147, 41.6, 6], [-134, 50.6, 14], [-121, 59.6, 22], [-112, 65.8, 27], [-105, 70.6, 29], [-97, 76.4, 29.4], [-90, 79, 29.4], [-82, 77, 29.4], [-72, 73, 29], [-60, 68.2, 28.2], [-44, 61.6, 26.6], [-26, 53.8, 24.6], [-10, 46.6, 23], [2, 42.6, 22.2], [12, 40.6, 21.8], [22, 40, 21.7]]},
+        "walk": {"_": "CAMINAR LA ISLA: `halfM` medio sendero; de más de `bridgeM` sobre el suelo es puente y de más de `roofM` bajo el cerro es túnel (`tunnel`: medio ancho y alto); el terreno se le arrima hasta `reachM`, rellenando (`fillK`) o cortando (`cutK`) por metro", "halfM": 1.25, "roofM": 5.6, "bridgeM": 1.3, "reachM": 7, "fillK": 1, "cutK": 2.4, "tunnel": {"halfM": 1.9, "heightM": 4.3}, "_fence": "las barandas de los senderos: a `outM` de la orilla, un poste cada `everyM`, `highM` de alto; se abren cada `gapM` donde al lado hay suelo parejo. `newelM`, el pilote donde empiezan y terminan", "fence": {"everyM": 2, "highM": 1.02, "outM": 0.1, "postM": 0.15, "newelM": 0.32, "ropeM": 0.085, "sagM": 0.08, "gapM": 24}, "_hanging": "el puente colgante: sus torres a `inM` de cada punta y de `towerM` de alto, y a cuánto del piso baja el cable en el medio (`lowM`)", "hanging": {"inM": 2, "towerM": 8.6, "hallM": 4.4, "lowM": 1.25, "legM": 9}},
+        "cable": {"_": "POR DÓNDE PASA EL TELEFÉRICO: `points` [u, v, alto del piso de la góndola], de la feria a la segunda montaña, por encima de la vía y por adentro de la grande. `halfM` y `heightM`: el medio ancho y el alto de su túnel", "halfM": 4.1, "heightM": 6.6,
+          "points": [[-164, 30, 0.4], [-156, 35.4, 1.6], [-147, 41.6, 6], [-134, 50.6, 14], [-121, 59.6, 24.8], [-112, 65.8, 29.5], [-105, 70.6, 29.5], [-97, 76.4, 29.4], [-90, 79, 29.4], [-82, 77, 29.4], [-72, 73, 29], [-60, 68.2, 28.2], [-44, 61.6, 26.6], [-26, 53.8, 24.6], [-10, 46.6, 23], [2, 42.6, 22.2], [12, 40.2, 21.8], [22, 39.2, 21.7]]},
         "gems": {"_": "LAS PIEDRAS PRECIOSAS de adentro del cerro (`c2d/isleCave.js`): además de las del piso del salón (`hollow.crystals`), `wallN` son las de su pared y su bóveda, de `wallK`; en los túneles va un racimo cada `everyM`, a `riseM` del piso. Alumbran la peña hasta `reachM`, con `power`. `prisms` por racimo; `facets`, el brillo de cada cara", "everyM": 4.6, "riseM": [0.3, 0.7, 2.6], "tunnelK": 0.62, "reachM": 4.4, "power": 1.2, "prisms": 7, "facets": [1, 0.62, 1.35, 0.8, 1.15, 0.5], "glintM": 0.12, "wallN": 46, "wallK": [0.9, 1.9]},
         "hollow": {
           "_": "LA MONTAÑA ES HUECA: un atrio con el piso a `floorM`, la pared hasta `wallM` y la bóveda a `highM`. El tren lo cruza abajo, por la orilla norte; los senderos entran por los dos lados y a sus balcones (`trails`: balcon, mirador, tesoro, alto), y el teleférico lo cruza arriba (`cable`). `crystals` [u, v, tamaño] los del piso. `garden`: las matas del fondo. `sun`: el topacio que cuelga de la bóveda, que lo alumbra. `relic` es lo que se perdió, en el balcón al que sólo se llega por la grada de adentro (`zM`): se encuentra a pie (`findM`), da `coins` una sola vez; del teleférico se ve, y desde el tren apenas",
@@ -2429,7 +2438,7 @@
           {"at": [-99, 91, 1], "deg": -50, "kind": "caverna"}, {"at": [-80, 72, 1], "deg": 140, "kind": "caverna"}, {"at": [22, 59.4, 1], "deg": -120, "kind": "nuboso"}],
         "trailLamps": [[-128, 45.6], [-123.6, 64], [-109.4, 36], [-93, 28.6], [-76.4, 26.6], [-60, 27.6], [-48.6, 38], [-43.4, 50], [-28.6, 60], [-28.8, 74], [-41.6, 78.4], [-55.6, 77.6], [-43, 90], [-38.6, 105], [-79, 81.6], [-0.4, 21.4], [9, 21.4], [28, 81], [44, 78], [61, 67.4], [76.6, 55], [84, 42]],
         "trails": [
-          {"id": "manglar", "look": "deck", "points": [[-150, 36, 0.1], [-143, 39.6, 0.9], [-135, 44.6, 1.2], [-130, 53, 1.2], [-129.4, 61, 1.1], [-125.6, 67.4, 0.8]]},
+          {"id": "manglar", "look": "deck", "points": [[-147.2, 37.4, 0.05], [-143, 39.6, 0.9], [-135, 44.6, 1.2], [-130, 53, 1.2], [-129.4, 61, 1.1], [-125.6, 67.4, 0.8]]},
           {"id": "costa", "look": "earth", "points": [[-133, 47.6, 1.2], [-127, 43.4, 0.9], [-118, 39.6, 0.66], [-107, 32.6, 0.66], [-95, 26.4, 0.66], [-84, 24.6, 0.66], [-72, 24.6, 0.66], [-62, 25.4, 0.66], [-54, 28.4, 0.66], [-46.4, 34.4, 0.66], [-43.4, 42, 0.66], [-41, 50.4, 0.66], [-33.6, 53.8, 0.66], [-24.6, 63.4, 0.66], [-26.6, 71, 0.66]]},
           {"id": "cueva", "look": "earth", "points": [[-125.6, 67.4, 0.8], [-118, 69.4, 0.8], [-110, 71.4, 0.9], [-102, 76.6, 1], [-96, 80, 1]]},
           {"id": "sabana", "look": "earth", "points": [[-84, 80, 1], [-74, 80, 1], [-64, 80.6, 0.8], [-54, 80, 0.66], [-45, 77.6, 0.66], [-35, 74.4, 0.66], [-26.6, 71, 0.66]]},
@@ -2444,6 +2453,7 @@
           {"id": "hamaca", "look": "rope", "points": [[-41, 50.4, 0.66], [-37.6, 46.6, 1.6], [-33.4, 42.6, 3.4], [-31.6, 46.4, 5], [-31, 51.4, 6.6], [-26.8, 51.4, 8], [-24.4, 46.6, 9.2], [-22, 42.8, 9.4], [-16, 42, 9.1], [-9.9, 42.3, 9.5]]},
           {"id": "casa", "look": "logs", "points": [[-9.9,42.3,9.5],[-11.2,47,11.3],[-10.7,51.2,13],[-9.1,55,14.7],[-6.4,58.1,16.4],[-3.4,60.4,17.9],[-0.1,61.8,19.4],[3,63.6,21],[6.6,62,21.66]]},
           {"id": "laguna", "look": "stone", "points": [[-9.9,42.3,9.5],[-7,40.4,7.4],[-5.6,38.7,5.6],[-4.8,36.4,3.8],[-4.4,33.7,2],[-4.6,30.4,1.4],[-6,25.6,1],[-3.4,20.6,0.66],[4,19.4,0.66],[13,19.4,0.66]]},
+          {"id": "estacion", "look": "deck", "points": [[25.3, 38.9, 21.7], [28, 39.4, 21.7], [29, 42.2, 21.1], [28.2, 45.6, 19.75]]},
           {"id": "playa", "look": "logs", "points": [[21.6,43.6,21.66],[26.1,44.5,20.8],[29.6,46.5,19],[32,49.7,17.2],[32.8,53.6,15.3],[32.6,57.8,13.5],[31.2,61.7,11.5],[28.7,65.2,9.6],[25.6,68.2,7.6],[22.1,70.9,5.6],[17.9,73.2,3.4],[15.6,76.6,1.4],[20,79.6,0.66],[32,79,0.66],[45,76,0.66],[57,69,0.66],[65,61,0.66],[74,54.4,0.66],[80,45,0.66],[84,35,0.66]]}
         ],
         "forest": {
@@ -2907,7 +2917,7 @@
           {"kind": "morpho", "at": [-84, 110], "rM": [3, 2], "zM": 12.6, "bobM": 0.7, "speed": -0.5, "flapHz": 3.1, "k": 1.9}
         ],
         "inks": {
-          "fringe": ["#3f8436", "#468f3c", "#387a31"],
+          "sunny": ["#a9b84c", "#8fb04a", "#bdbf56", "#7ba344"], "golden": ["#d6b94f", "#c3b04a", "#e0c866", "#a8a848"], "fringe": ["#3f8436", "#468f3c", "#387a31"],
           "earth": ["#8a6a48", "#7d5f40", "#947350"],
           "flame": ["#fff3b0", "#ffd04a", "#ff9a2e", "#f2552c"],
           "smoke": "#cfd2d6",
@@ -2977,6 +2987,91 @@
       "gates": {"rectM": [-19.5, -4.6, 17.5, 5.6], "in": [2.4, -4.6, -90], "out": [-19.5, -2.95, 180]},
       "doorM": [-0.3, 0.62], "floorM": 0.14,
       "landing": {"_": "Se sube por la plataforma del frente y se baja por la de ATRÁS, del otro lado de la vía. `bridge` es el puente que cruza por encima del tren hasta la SALIDA, a la derecha: su alto, dónde cruza (`u`), por dónde se sube a él (`v`), en qué `u` se deja la plataforma (`fromU`) y su ancho.", "own": true, "hM": 1.5, "edgeM": 1.1, "depthM": 1.65, "bridge": {"hM": 5.2, "u": -11.4, "v": 4.2, "fromU": -5.5, "wM": 1.9}}
+    }
+  },
+  "tuca": {
+    "name": "La Tuca Loca",
+    "note": "El tobogán de troncos: la tuca flota, la cadena la sube, le da la vuelta a la ceiba y se tira a la poza.",
+    "parts": [
+      {"shape": "track", "r": 1, "widthPx": 6, "stroke": "#a07a4c", "liftM": 1.4, "baseM": 0},
+      {"shape": "track", "r": 1, "widthPx": 3, "stroke": "#35a7c2", "liftM": 1.4},
+      {"shape": "cabins", "n": 1, "r": 1, "wPx": 9, "hPx": 5, "spin": 0.05, "palette": ["#7a5534"], "liftM": 1.8, "baseM": 1.2},
+      {"shape": "sign", "text": "LA TUCA LOCA", "dyPx": -1.4, "fill": "#9fe8ff", "bg": "#2a1a14"}
+    ],
+    "view3d": {
+      "_": "LA TUCA LOCA: un tronco hueco que flota por un canal de madera, sube por una cadena, le da la vuelta a una ceiba gigante y se tira en picada a una poza. Todo en METROS, con el origen en el canto del tablado, que es de donde salen los altos: +u a lo largo del andén, +v la feria, -v el mar; el canal pasa a 3,3 m. Movimiento: `game/coasterTrack.js`; dibujo: `c2d/tuca.js`.",
+      "pixel": "isla",
+      "form": "flume",
+      "spreadM": 40,
+      "topM": 34,
+      "cars": 1,
+      "_coaster": "EL CANAL, la misma vía cerrada de la montaña rusa (`points` [u, v, alto], desde el andén). `water` la vuelve agua: `floatMS` a cuánto lleva la corriente, `drag` cuánto frena el agua (1/m) en lo plano, `chuteDrag` en la caída, `poolDrag` en la poza.",
+      "coaster": {
+        "points": [[0, -3.3, 1], [4.6, -3.3, 1], [9.2, -4.6, 1], [11.8, -8.3, 1], [11.4, -11.1, 1.15], [10.2, -13.7, 2.7], [8.2, -17.3, 5.9], [4.8, -23.3, 11.2], [3.2, -26.5, 13.2], [2.3, -29.9, 13.15], [-0.6, -33.5, 13.05], [-4.8, -33.7, 12.95], [-7.6, -30.3, 12.8], [-7.8, -27.3, 12.2], [-7.8, -22.8, 8.4], [-7.8, -18.3, 4.6], [-7.8, -14.9, 1.5], [-7.8, -11.5, 1], [-7.6, -7.9, 1], [-5.4, -4.3, 1], [-2, -3.3, 1]],
+        "gapM": 0, "dockM": 0, "liftMS": 2.6, "topMS": 2.2, "fallK": 0.88, "maxBank": 0, "smoothM": 1.6, "brakeMS2": 5, "launchMS2": 8, "restS": 8,
+        "water": {"floatMS": 2.4, "drag": 0.3, "chuteDrag": 0.012, "poolDrag": 0.32},
+        "station": {"u": [-5.6, 5.6], "hM": 1.42, "roofM": 5.6, "riseM": 2, "thatchRows": 5}
+      },
+      "_log": "LA TUCA: largo, medio ancho, el alto del piso y el del borde, cuánto se separan sus dos apoyos en el agua (`gripM`), dónde va cada banca y dónde el portillo de cada una.",
+      "log": {"lengthM": 5.9, "halfM": 1.02, "floorM": 0.24, "rimM": 0.86, "gripM": 2.1, "benchM": 0.4, "seatsM": [1.5, 0, -1.5], "doorM": [0.02, 0.78]},
+      "_trough": "EL CANAL: medio ancho, el fondo y el borde respecto a la vía, a qué alto va el agua, cada cuánto un aro y cada cuánto un pilote (y su fondo en el mar).",
+      "trough": {"halfM": 1.72, "bottomM": -0.46, "lipM": 0.42, "waterM": 0.26, "ribEveryM": 2.4, "postEveryM": 4.2, "postM": 0.34, "seaM": -5},
+      "pool": {"at": [-7.7, -10.9], "rM": [3.3, 6.9], "wallM": 0.5},
+      "_splash": "EL SALPICÓN: cuántas gotas, a cuánto salen de lado y para arriba, y cuánto dura.",
+      "splash": {"n": 84, "sideMS": [2, 5.6], "upMS": [4.5, 9], "forS": 1.9, "puffs": 16, "puffM": [0.5, 1.7]},
+      "ceiba": {"at": [-2.7, -28.9], "footM": -4, "hM": 36, "rM": 9.5, "trunkM": 2.3, "trunk": "#a39a86", "crown": ["#4f9a4a", "#2f6d3a"], "vines": 14},
+      "isletM": 5.2,
+      "wheel": {"at": [4.6, -7.7], "rM": 2.5, "wM": 1.1, "hubM": 2.1, "blades": 10, "speed": 0.09},
+      "rocks": [[2.6, -14.3, 1.5], [-0.8, -17.3, 1.9], [-2.6, -12.9, 1.1], [14.4, -6.5, 1.2], [-11.6, -22.3, 1.4], [4.4, -19.1, 1]],
+      "waterLook": {"pxM": 0.26, "deep": "#1d86a6", "mid": "#35a7c2", "light": "#7fd6e4", "foam": "#f4fcff"},
+      "sign": {"text": "LA TUCA LOCA", "cellM": 0.17, "bulbM": 0.095, "halfM": 0.95, "zM": 6.6, "outM": 0.9},
+      "person": {"wardrobe": "feria"},
+      "riderSeats": [1, 2],
+      "gates": {"rectM": [-7, -6.3, 7, 1.7], "in": [-3, 1.7, 90], "out": [3, 1.7, 90]},
+      "landing": {"hM": 1.42, "edgeM": -1.52, "depthM": 1.25, "wM": 10.6, "doorX": 0, "own": true},
+      "ride": {
+        "cycleS": 46, "viewM": 34, "viewUpM": 16, "aimM": 6, "eyeUpM": 0.35,
+        "follow": {"from": "track", "deg": 22, "m": 5.4, "upM": 2.4, "backUpM": 3.6, "aimM": 1.9, "tuckRate": 9, "openRate": 1.6, "fovDeg": 72}
+      },
+      "inks": {
+        "bark": ["#7a5534", "#6b472c", "#8a6340"], "wood": ["#d9b27a", "#b98a52"], "inside": "#c79a62", "bench": "#c23a28", "plank": ["#a07a4c", "#8f6a3e", "#b08a58"], "beam": "#6b472c", "iron": "#4a4f52", "chain": "#2f3538",
+        "platform": "#a8743f", "platformSide": "#7a4a32", "thatch": ["#b08d4f", "#9c7a42", "#c19c5a", "#7e6135"], "trim": "#e9d3a1", "eye": "#fdfbf2", "pupil": "#1c1816", "tongue": "#e0563a", "leaf": ["#4f9a4a", "#7cc05a"],
+        "rock": ["#77705f", "#857d6a", "#6a6355"], "moss": ["#5f8f45", "#4a7a3a"], "signBoard": "#2a1a14", "signBulb": "#9fe8ff", "bulbs": ["#fff3c4", "#7fe0ff", "#ffb84d"], "lamp": "#ffe2ae"
+      },
+      "lamps": [{"at": [[0, -3.3, 5.2]], "radiusM": 11, "intensity": 0.95, "inks": ["#ffe2ae"]}, {"at": [[11, -10.3, 5], [5.6, -22.3, 13], [-2.7, -33.3, 16], [-7.8, -23.3, 11]], "radiusM": 9, "intensity": 0.85, "inks": ["#ffe2ae", "#ffd166"]}, {"at": [[-7.7, -11.3, 4]], "radiusM": 12, "intensity": 1, "inks": ["#8fe6ff"]}]
+    }
+  },
+  "teleferico": {
+    "name": "Teleférico de Iriria",
+    "note": "La góndola: sale de detrás de las comidas, pasa por encima de la montaña rusa, cruza por adentro la montaña de las gemas y llega a la cumbre de la casa.",
+    "parts": [
+      {"shape": "track", "r": 1, "widthPx": 5, "stroke": "#7a5534", "liftM": 4, "baseM": 0},
+      {"shape": "cabins", "n": 3, "r": 1, "wPx": 6, "hPx": 5, "spin": 0.05, "palette": ["#c98a3e", "#2f8f7a", "#c23a28"], "liftM": 3, "baseM": 0.4},
+      {"shape": "sign", "text": "TELEFERICO", "dyPx": -1.4, "fill": "#ffd27a", "bg": "#2a1a14"}
+    ],
+    "view3d": {
+      "pixel": "isla",
+      "form": "cableway", "spreadM": 215, "topM": 46,
+      "_offM": "EL MARCO: a cuántos metros [u, v] del centro de la isla (`iriria`) está parado; por dónde va la línea sale de `iriria.view3d.isle.cable`, así que el túnel y el cable son uno solo. Tiene que calzar con el mapa (`tools/test-cableway.mjs`).",
+      "offM": [-164.16, 30.08],
+      "_line": "LA LÍNEA (`game/cableway.js`): cuántas góndolas, a qué paso, cómo acelera y frena, cuánto hay entre el cable que sube y el que baja (`gaugeM`), a qué alto del piso de la góndola va el cable (`cableM`), cuánto tarda en dejar de mecerse (`dampS`), y cada cuánto va una torre o, adentro del cerro, de dónde cuelga.",
+      "line": {"cabins": 12, "speedMS": 4, "accelMS2": 0.8, "brakeMS2": 0.7, "gaugeM": 3.3, "cableM": 4.4, "dampS": 0.9, "postFromM": -14, "postEveryM": 24, "hangEveryM": 10, "beamM": 3.2},
+      "_cabin": "LA GÓNDOLA, una jícara con techo de palma: medio largo y medio ancho, alto de la pared y de la panza, el alero y la punta del techo, a cuánto del centro va cada banca y su alto, el ancho de la puerta y el escalón para subir.",
+      "cabin": {"halfM": [1.95, 1.08], "wallM": 0.98, "bellyM": 0.62, "eaveM": 3.12, "apexM": 3.86, "seatM": 1.04, "benchM": 0.5, "doorM": 1.3, "stepM": 0.2},
+      "station": {"halfM": [3.7, 3.5], "roofM": 5.2, "riseM": 2.1, "thatchRows": 6},
+      "sign": {"text": "TELEFERICO", "cellM": 0.13, "bulbM": 0.075, "halfM": 0.75, "zM": 4.1, "atM": [6.6, -6.5]},
+      "person": {"wardrobe": "feria"}, "riderSeats": [2, 5, 6, 10, 11, 14, 19, 20], "lampM": 6,
+      "gates": {"rectM": [-5.4, -6.2, 12.6, 7.7], "in": [-2.6, -6.2, -90], "out": [-5.4, 1.6, 180]},
+      "_top": "LA ESTACIÓN DE LA CUMBRE: su puerta (la misma para bajar y para volver a subir) y el alto de su piso sobre el tablado. Volver a la feria no se paga.",
+      "top": {"standZ": 21.7, "gates": {"in": [191.2, 9.2, 0], "out": [191.2, 9.2, 0]}},
+      "ride": {"cycleS": 240, "viewM": 30, "viewUpM": 12, "aimM": 4, "eyeUpM": 0.1, "follow": {"from": "cable", "deg": 158, "m": 6.4, "upM": 2.5, "aimM": 1.5, "fovDeg": 70}},
+      "lamps": [{"at": [[0, 0, 4.6]], "radiusM": 11, "intensity": 0.9, "inks": ["#ffe2ae"]}, {"at": [[186.2, 9.1, 26]], "radiusM": 11, "intensity": 0.9, "inks": ["#ffe2ae"]}],
+      "inks": {
+        "wood": ["#7a5534", "#a07a4c"], "plank": ["#a8743f"], "thatch": ["#b08d4f", "#9c7a42", "#c19c5a", "#7e6135"], "rope": "#c9ab72", "cable": "#2f352f",
+        "jicara": ["#8a4f28", "#7c4522", "#955831"], "carve": "#f0dcb0", "inside": "#d9b98a", "floor": "#9a6a3c", "cushion": "#c23a28",
+        "cabins": ["#2f8f7a", "#c23a28", "#e0a02e", "#2f6fd0"], "bands": ["#c23a28", "#e9d3a1", "#1c1816"], "rock": ["#77705f", "#857d6a", "#6a6355"],
+        "fence": "#a07a4c", "lamp": "#ffe2ae", "bulbs": ["#fff3c4", "#ffb84d", "#ff7a45"], "signBoard": "#2a1a14", "signBulb": "#ffd27a"
+      }
     }
   },
   "terror": {

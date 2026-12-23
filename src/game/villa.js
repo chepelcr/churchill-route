@@ -163,11 +163,13 @@ export function paradeBodies() {
   return drummerBody;
 }
 
-export function musicLevel(actor) {
+/** Cuánto se oye la música de la villa donde está `actor`: a pie, o desde el vehículo (`audio.json → villa.reach`). */
+export function musicLevel(actor, driving = false) {
   const pack = villa();
   if (!pack) return 0;
   const nearest = Math.min(...pack.speakers.map(p => distance(p, actor)), parade.path.length ? distance(parade, actor) : Infinity);
-  return ease((30 - nearest) / 25);
+  const [full, none] = AUDIO.villa.reach[driving ? "drive" : "walk"];
+  return ease((none - nearest) / (none - full));
 }
 
 // Los mismos tramos de pasarela definen el dibujo y el piso permitido.

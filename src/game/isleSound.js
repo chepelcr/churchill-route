@@ -15,25 +15,30 @@ function due(mem, k, every, seed) {
   if (mem.t < n.at) return false; mem.next.set(k, { at: mem.t + wait(n.j), j: n.j + 1 }); return true;
 }
 /** `ear` [u, v, alto] en metros de la isla (null: no está ahí); `mem` la memoria de quien oye. Devuelve { dj (0..1), list }. */
-export function isleVoices(ear, night, dt, mem, clock = 0) {
-  mem.dj = min(1, max(0, (mem.dj ?? 1) + (ear ? -dt : dt) / CFG.djFadeS)); mem.t = (mem.t || 0) + dt; mem.next ??= new Map();
-  const list = [];
+export function isleVoices(ear, night, dt, mem, clock = 0, gain = 1) {
+  mem.dj = min(1, max(0, (mem.dj ?? 1) + (ear ? -dt : dt) / CFG.djFadeS)); mem.t = (mem.t || 0) + dt; mem.next ??= new Map(); mem.levels ??= new Map();
+  const list = [], want = new Map(), ease = 1 - Math.exp(-dt / CFG.easeS);
   // la peña tapa: de un salón afuera, o al revés, casi no pasa el sonido
   const G = isleOf(V), hall = ear && G.hallAt(ear[0], ear[1], ear[2] + 1);
-  if (ear) speakers(V).forEach((s, i) => {
-    const d = hypot(s.p[0] - ear[0], s.p[1] - ear[1], (s.p[2] - ear[2]) * 1.4), level = max(0, min(1, (CFG.reachM - d) / (CFG.reachM - CFG.nearM))) ** 2 * (1 - mem.dj) * (G.hallAt(s.p[0], s.p[1], s.p[2] + 1) === hall ? 1 : 0.12);
-    if (level > 0.004) list.push({ id: i, kind: s.kind, level, cues: [] });
-  });
+  // suena el AMBIENTE, no cada parlante: de uno a otro del mismo no hay corte, y al pasar volando en el tren nada entra de golpe
+  if (ear) for (const s of speakers(V)) {
+    const d = hypot(s.p[0] - ear[0], s.p[1] - ear[1], (s.p[2] - ear[2]) * 1.4), level = max(0, min(1, (CFG.reachM - d) / (CFG.reachM - CFG.nearM))) ** 2 * (1 - mem.dj) * gain * (G.hallAt(s.p[0], s.p[1], s.p[2] + 1) === hall ? 1 : 0.12);
+    want.set(s.kind, max(want.get(s.kind) || 0, level));
+  }
+  for (const kind of Object.keys(CFG.kinds)) {
+    const was = mem.levels.get(kind) || 0, level = was + ((want.get(kind) || 0) - was) * ease; mem.levels.set(kind, level);
+    if (level > 0.004) list.push({ id: kind, kind, level, cues: [] });
+  }
   list.sort((a, b) => b.level - a.level); list.length = min(list.length, CFG.voices);
   // los animales, cada uno desde donde anda
   const calls = [], hour = night > 0.5 ? "night" : "day";
   if (ear) for (const a of fauna(V)) {
     const say = a.L.voice?.[hour]; if (!say || hypot(a.home[0] - ear[0], a.home[1] - ear[1]) > CFG.faunaM + 8) continue;
-    const q = animalAt(V, a, clock, night), d = hypot(q.p[0] - ear[0], q.p[1] - ear[1], q.p[2] - ear[2]), level = q.up < 0.5 ? 0 : max(0, 1 - d / CFG.faunaM) ** 1.5 * (1 - mem.dj);
+    const q = animalAt(V, a, clock, night), d = hypot(q.p[0] - ear[0], q.p[1] - ear[1], q.p[2] - ear[2]), level = q.up < 0.5 ? 0 : max(0, 1 - d / CFG.faunaM) ** 1.5 * (1 - mem.dj) * gain;
     if (level > 0.02 && due(mem, `a${a.i}`, say[1], a.i * 7.7)) calls.push([say[0], level]);
   }
   for (const q of list) for (const [cue, every] of Object.entries(CFG.kinds[q.kind][night > 0.5 ? "night" : "day"])) {
-    if (due(mem, `${q.id}:${cue}`, every, q.id * 13.7 + cue.length)) q.cues.push(cue);
+    if (due(mem, `${q.id}:${cue}`, every, q.kind.length * 13.7 + cue.length)) q.cues.push(cue);
   }
   return { dj: mem.dj, list, calls };
 }

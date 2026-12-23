@@ -1,8 +1,11 @@
 // LAS MATAS DE LA ISLA — cada especie es una forma; cuáles hay, cuánto miden y de qué color son lo dice `feriaAssets.json →
 // iriria.view3d.isle.trees`, y cuáles salen en cada ambiente, `biomes`. También sus piedras y sus animales de bloques.
 import { rnd } from "../../domain/isle.js";
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
-const TAU = Math.PI * 2, { cos, sin, hypot, floor } = Math;
+const SOFT = MATERIALS.voxelSkin.fauna.softM;
+
+const TAU = Math.PI * 2, { cos, sin, hypot, floor, min } = Math;
 export const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
 export const isMesh = (R) => R.C[2] > 1e5;
 export const mix = (a, b, k) => a + (b - a) * k;
@@ -11,22 +14,28 @@ export const mix = (a, b, k) => a + (b - a) * k;
 const PHI = (1 + Math.sqrt(5)) / 2;
 const ICO = [[-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0], [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI], [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1]].map((v) => v.map((x) => x / hypot(1, PHI)));
 const FACES = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-export function lump(R, o, r, rz, inks) {
+// el mismo bulto, partido una vez más: ochenta caras
+const MID = new Map(), BALL = ICO.map((p) => p), half = (a, b) => { const k = a < b ? a * 99 + b : b * 99 + a; if (!MID.has(k)) { const m = [0, 1, 2].map((q) => ICO[a][q] + ICO[b][q]), l = hypot(...m); MID.set(k, BALL.push(m.map((x) => x / l)) - 1); } return MID.get(k); };
+const FINE = FACES.flatMap(([a, b, c]) => { const x = half(a, b), y = half(b, c), z = half(c, a); return [[a, x, z], [x, b, y], [z, y, c], [x, y, z]]; });
+/** Un bulto redondo de radio `r` y medio alto `rz`; `rough` lo abolla. La tinta va por punta: arriba la clara, abajo la oscura. */
+export function lump(R, o, r, rz, inks, rough = 0) {
   if (!isMesh(R)) { R.ball(o, r, inks[0], 9); return; }
-  const v = ICO.map((p) => [o[0] + p[0] * r, o[1] + p[1] * r, o[2] + p[2] * rz]);
-  for (const [a, b, c] of FACES) R.poly([v[a], v[b], v[c]], ICO[a][2] + ICO[b][2] + ICO[c][2] > -0.3 ? inks[0] : inks[1]);
+  const fine = r > 0.3, list = fine ? BALL : ICO, k = (p, i) => 1 + (rough ? (rnd(o[0] + i, o[1], i) - 0.6) * rough : 0);
+  const v = list.map((p, i) => { const q = k(p, i); return [o[0] + p[0] * r * q, o[1] + p[1] * r * q, o[2] + p[2] * rz * q]; });
+  const n = list.map((p) => [p[0] / r, p[1] / r, p[2] / rz]), c = list.map((p, i) => (inks.length > 2 ? pick(inks, floor(rnd(i, o[0], o[1]) * 9)) : p[2] > -0.15 ? inks[0] : inks[1]));
+  for (const t of fine ? FINE : FACES) R.skin(t.map((i) => v[i]), t.map((i) => c[i]), t.map((i) => n[i]));
 }
 export const cone = (n, r, z, o = [0, 0], a0 = 0) => Array.from({ length: n }, (_, i) => [o[0] + cos(a0 + i / n * TAU) * r, o[1] + sin(a0 + i / n * TAU) * r, z]);
 export function band(R, A, B, inks) { for (let i = 0; i < A.length; i++) { const j = (i + 1) % A.length; R.poly([A[i], A[j], B[j], B[i]], Array.isArray(inks) ? pick(inks, i) : inks); } }
 
-/** Una piedra de bloques. */
+/** Una piedra: un bulto abollado, con otro más chico recostado. */
 export function rock(R, [x, y, z], r, inks, n = 0) {
-  const a = floor(rnd(x, y, n) * 9), k = 0.8 + rnd(y, x, n) * 0.3;
-  R.box(x, y, z - r * 0.5, z + r * 0.45, r * 1.7 * k, r * 1.7, pick(inks, a)); R.box(x + r * 0.18, y - r * 0.12, z + r * 0.45, z + r * 0.85 * k, r * 1.1, r * 1.15, pick(inks, a + 1)); R.box(x - r * 0.75, y + r * 0.3, z - r * 0.5, z + r * 0.15, r * 0.7, r * 1.1, pick(inks, a + 2));
+  const k = 0.8 + rnd(y, x, n) * 0.3, a = rnd(x, y, n) * TAU, tones = inks.length > 2 ? inks : [...inks, inks[0]];
+  lump(R, [x, y, z], r * 0.95, r * 0.8 * k, tones, 0.35); if (r > 0.4) lump(R, [x + cos(a) * r * 0.7, y + sin(a) * r * 0.7, z - r * 0.2], r * 0.6, r * 0.5, tones, 0.35);
 }
 /** Un animal de `isle.creatures`, de bloques como los del pesebre: cajas [x, y, z0, z1, largo, ancho, tinta], la nariz hacia +x. */
 export function creature(R, C, inks, k = 1) {
-  for (const [x, y, z0, z1, w, d, ink] of C.boxes) R.box(x * k, y * k, z0 * k, z1 * k, w * k, d * k, inks[ink]);
+  for (const [x, y, z0, z1, w, d, ink] of C.boxes) (R.soft || R.box)(x * k, y * k, z0 * k, z1 * k, w * k, d * k, inks[ink], SOFT);
 }
 
 // ── EL BOSQUE ── cada especie es una forma; cuáles hay y cuánto miden lo dice `isle.trees`
@@ -86,6 +95,16 @@ export const SPECIES = {
   bare(R, o, h, r, S, a) {
     const y = o[2] + h * 0.5; R.line([o, [o[0], o[1], y]], S.trunkM, S.trunk);
     for (let i = 0; i < 6; i++) { const q = a + i * 2.4, k = 0.6 + 0.4 * (i % 2), e = [o[0] + cos(q) * r * k, o[1] + sin(q) * r * k, o[2] + h * (0.7 + 0.05 * i)]; R.line([[o[0], o[1], o[2] + h * (0.34 + 0.03 * i)], e], S.trunkM * 0.4, S.trunk); if (i % 2 === 0) lump(R, e, r * 0.34, h * 0.07, S.crown); }
+  },
+  // el pino: derecho para arriba, en pisos de ramas que se angostan, con el tronco pelado hasta `S.bare` de su alto
+  pine(R, o, h, r, S, a) {
+    const z0 = o[2] + h * S.bare, H = h * (1 - S.bare), top = o[2] + h, n = 9, mesh = isMesh(R); R.line([[o[0], o[1], o[2] - 1], [o[0], o[1], top - H * 0.3]], S.trunkM, S.trunk);
+    if (!mesh) { for (let i = 0; i < 3; i++) R.ball([o[0], o[1], mix(z0, top, i / 3 + 0.1)], r * (1 - i * 0.28), pick(S.crown, i), 9); return; }
+    for (let i = 0; i < S.tiers; i++) {
+      const k = i / S.tiers, w = r * (1 - k * 0.78), low = z0 + H * k, tip = [o[0], o[1], min(top, low + H * (1.75 / S.tiers))], rim = Array.from({ length: n * 2 }, (_, j) => { const q = a + i * 0.7 + j / n / 2 * TAU, d = w * (j % 2 ? 0.74 : 1) * (0.92 + rnd(i, j, a) * 0.16); return [o[0] + cos(q) * d, o[1] + sin(q) * d, low + (j % 2 ? 0.1 : -0.06) * w]; });
+      const out = (p) => [(p[0] - o[0]) / w, (p[1] - o[1]) / w, 0.75], dark = pick(S.crown, 1), lit = pick(S.crown, i % 2 ? 2 : 0);
+      rim.forEach((p, j) => { const q = rim[(j + 1) % rim.length], m = [(p[0] + q[0]) / 2 - o[0], (p[1] + q[1]) / 2 - o[1]]; R.skin([p, q, tip], [dark, dark, lit], [out(p), out(q), [m[0] / w, m[1] / w, 1]]); R.poly([p, q, [o[0], o[1], low + w * 0.2]], dark); });
+    }
   },
   // una macolla: jaragua, batamba
   tuft(R, o, h, r, S, a) {

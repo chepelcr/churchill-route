@@ -49,14 +49,14 @@ function hingeAt(p, e, a, s) {
 function build(R, b) {
   const stand = b.fold > 0.75 && b.z < 0.4, p = b.pitch - (b.peck ? 0.7 : 0), c = cos(p), s = sin(p), r = b.bank || 0;
   const f = [c, 0, s], F = frame([0, 0, b.z + (stand ? V.legM : 0.09) * K], f, [-s * cos(r), -sin(r), c * cos(r)]);
-  piece(R, `gaviota:${K}:${stand ? "parada" : "cuerpo"}`, F, (R) => R.at(0, () => body(R, stand)));
+  piece(R, `gaviota:${K}:${stand ? "parada" : "cuerpo"}`, F, (R) => R.at(0, () => body(R, stand)), { pixel: "fauna" });
   if (stand) return;
   const W = V.wing, fold = b.fold, beat = sin(b.ph), late = sin(b.ph - W.lagRad), k = b.flap;
   for (const e of [-1, 1]) {
     const a = (W.restDeg[0] + (W.beatDeg[0] * beat) * k) * RAD * (1 - fold * 0.6), a2 = (W.restDeg[1] + (W.beatDeg[1] * late) * k) * RAD * (1 - fold * 0.5);
     const IN = inside(F, hingeAt([0.035, e * 0.045, 0.03], e, a, fold * W.sweepDeg[0] * RAD)), OUT = inside(IN, hingeAt([0, e * W.innerM, 0], e, a2, (W.sweepDeg[2] + fold * W.sweepDeg[1]) * RAD));
-    piece(R, `gaviota:${K}:ala:${e}`, IN, (R) => R.at(0.1, () => wing(R, e, W.innerM, W.chordM, [0, 0], 1)));
-    piece(R, `gaviota:${K}:punta:${e}`, OUT, (R) => R.at(0.1, () => wing(R, e, W.outerM, [W.chordM[1], W.chordM[2]], [0, -0.03], W.tipK)));
+    piece(R, `gaviota:${K}:ala:${e}`, IN, (R) => R.at(0.1, () => wing(R, e, W.innerM, W.chordM, [0, 0], 1)), { pixel: "fauna" });
+    piece(R, `gaviota:${K}:punta:${e}`, OUT, (R) => R.at(0.1, () => wing(R, e, W.outerM, [W.chordM[1], W.chordM[2]], [0, -0.03], W.tipK)), { pixel: "fauna" });
   }
 }
 /** Una gaviota donde va (`game/gulls.js`). */

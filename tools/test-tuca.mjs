@@ -1,0 +1,53 @@
+// LA TUCA LOCA (`tuca.view3d`, `c2d/tuca.js`), sin navegador: que quepa en su canal, que nadie se golpee y que corra como agua.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
+import { readFileSync } from "node:fs";
+import { coasterTrack } from "../src/game/coasterTrack.js";
+import { SEATS, advanceMotion, boardWay, put, seatFrame, steady, tucaLog } from "../src/game/feriaMotion.js";
+import { spells } from "../src/render/c2d/bulbFont.js";
+import { followRide } from "../src/render/cameras/rideFollow.js";
+
+const V = FERIA.tuca.view3d, T = coasterTrack(V), { hypot, abs, max, min } = Math, C = V.coaster, low = C.points[0][2];
+const lap = (each) => { const M = { ...steady(V, 0, 0), s: 0, held: true, want: 1 }; let t = 0; while (M.s < T.L && t < 120) { advanceMotion({ V, form: V.form, rM: 6 }, M, 1 / 60); t += 1 / 60; each?.(M, t); } return { M, t }; };
+
+test("la tuca cabe en su canal en todas las curvas y no toca el fondo en la caída", () => {
+  const L = V.log, K = V.trough;
+  for (let i = 0; i < T.N; i++) {
+    const F = tucaLog(V, { s: i / T.N * T.L });
+    for (const x of [-L.lengthM / 2, -L.lengthM / 4, 0, L.lengthM / 4, L.lengthM / 2]) for (const y of [-L.halfM, L.halfM]) {
+      const p = put(F, [x, y, 0]), r = T.rows.reduce((a, b) => (hypot(...b.p.map((q, k) => q - p[k])) < hypot(...a.p.map((q, k) => q - p[k])) ? b : a)), l = hypot(r.f[0], r.f[1]), d = abs((p[0] - r.p[0]) * -r.f[1] + (p[1] - r.p[1]) * r.f[0]) / l;
+      assert.ok(d < K.halfM + 0.02, `se sale ${(d - K.halfM).toFixed(2)} m en el metro ${(i / T.N * T.L).toFixed(0)}`);
+      assert.ok((p[2] - r.p[2]) * l - 0.2 > K.bottomM - 0.12, `pega en el fondo en el metro ${(i / T.N * T.L).toFixed(0)}: ${(p[2] - r.p[2]).toFixed(2)}`);
+    }
+  }
+});
+test("flota despacio, sube por la cadena, se tira rápido y la poza la frena antes de la curva", () => {
+  let fast = 0, plunge = 0, splash = 0; const { M, t } = lap((M, t) => { fast = max(fast, M.v); if (M.v > 5) plunge += 1 / 60; if (M.splash != null && !splash) splash = t; });
+  assert.ok(M.s >= T.L, "da la vuelta entera"); assert.ok(t > 25 && t < V.ride.cycleS, `la vuelta dura ${t.toFixed(0)} s`);
+  assert.ok(fast > 11 && fast < 17, `cae a ${fast.toFixed(1)} m/s`); assert.ok(plunge > 1 && plunge < 6); assert.ok(splash > 0, "hay salpicón");
+  assert.ok(T.at(T.L - 6).v < 5, `entra a la curva del andén a ${T.at(T.L - 6).v.toFixed(1)} m/s`);
+  assert.ok(T.H - low > 12, "la caída es de las buenas"); assert.ok(spells(V.sign.text));
+});
+test("a la persona más grande con afro no la toca nada en toda la vuelta: ni el techo, ni la ceiba, ni los pilotes", async () => {
+  await import("./lib/viteish.mjs");
+  const { biggest, seatedBody } = await import("./lib/seatedBody.mjs"), { cloud } = await import("./lib/solidRig.mjs"), { flume } = await import("../src/render/c2d/tuca.js");
+  const B = Object.values(seatedBody(biggest())), box = [0, 2, 4].map((k) => min(...B.map((b) => b[k]))).concat([1, 3, 5].map((k) => max(...B.map((b) => b[k]))));
+  const pts = cloud((R) => flume(R, { rM: 6, t: 0, ph: 0, V, part: "still" }), 0.35), hits = new Set();
+  for (let i = 0; i < T.N; i += 2) for (const seat of V.log.seatsM.keys()) {
+    const F = seatFrame("flume", V, 6, { s: i / T.N * T.L }, seat);
+    for (const p of pts) { const d = [p[0] - F.p[0], p[1] - F.p[1], p[2] - F.p[2]]; if (abs(d[0]) + abs(d[1]) + abs(d[2]) > 7) continue; const q = [F.f, F.s, F.up].map((a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2]);
+      if (q[2] > 0.75 && q[0] > box[0] && q[0] < box[3] && q[1] > box[1] - 0.05 && q[1] < box[4] + 0.05 && q[2] < box[5] + 0.1) hits.add(`${p[3]} en el metro ${(i / T.N * T.L).toFixed(0)}`); }
+  }
+  assert.deepEqual([...hits], []);
+});
+test("se sube y se baja por la plataforma, a ras, y el lugar que declara el mapa la deja en el agua, pegada al tablado", () => {
+  const world = JSON.parse(readFileSync(new URL("../src/world2d/manifest.json", import.meta.url))), A = world.attractions.find((a) => a.kind === "tuca"), ppm = world.meta.pxPerMeter;
+  for (const key of ["in", "out"]) for (const i of V.log.seatsM.keys()) { const M = { s: 0 }, F = seatFrame("flume", V, 6, M, i), way = boardWay({ form: "flume", V, rM: 6, S: SEATS.flume }, F, key, 1.3, M), [a, b] = way.slice(-2); assert.ok(abs(a[2] - b[2]) < 0.25 && abs(a[0] - b[0]) < 0.1, `plaza ${i}`); }
+  // el centro va sobre el tablado, que es de donde salen los altos; el tablado llega hasta donde arranca la escalera, y no hasta el canal
+  const edge = (A.x - max(...world.feria[0].polys.flatMap((p) => p.filter((_, i) => i % 2 === 0 && abs(p[i + 1] - A.y) < 60 && p[i] < A.x + 3 * ppm)))) / ppm, L = V.landing;
+  assert.ok(edge < L.edgeM + L.depthM && edge > L.edgeM && edge < -0.3, `el canto del tablado queda a ${edge.toFixed(2)} m`);
+});
+test("la cámara de afuera la sigue sin brincos, también de cabeza en la caída", () => {
+  for (const yaw of [0, 1.4, Math.PI]) { const mem = {}; let was = null; lap((M) => { const F = seatFrame("flume", V, 6, M, 1), { eye } = followRide({ V, M, seat: 1, F, orbit: { yaw, pitch: 0 }, dt: 1 / 60, mem }); if (was) assert.ok(hypot(...eye.map((x, k) => x - was[k])) < max(1, M.v) / 60 * 2.4 + 0.35, `brinca en ${M.s.toFixed(0)}`); assert.ok(eye[2] > 0.8); was = eye; }); }
+});

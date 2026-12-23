@@ -78,9 +78,10 @@ export class Faces {
   }
 
   triangle(a, b, c, ink, normals = null) {
-    const color = colorOf(ink);
+    // `ink` puede traer una tinta por punta
+    const many = Array.isArray(ink), color = colorOf(many ? ink[0] : ink);
     this.sig = (Math.imul(this.sig, 31) + (quant(a[0]) * 73856093 ^ quant(a[1]) * 19349663 ^ quant(a[2]) * 83492791
-      ^ quant(b[0]) * 2654435761 ^ quant(c[2]) * 40503 ^ inkId(ink))) | 0;
+      ^ quant(b[0]) * 2654435761 ^ quant(c[2]) * 40503 ^ (many ? inkId(ink[0]) * 31 + inkId(ink[1]) * 7 + inkId(ink[2]) : inkId(ink)))) | 0;
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -93,7 +94,8 @@ export class Faces {
     P[o + 6] = c[0]; P[o + 7] = c[1]; P[o + 8] = c[2];
     const lx = nx / length, ly = ny / length, lz = nz / length;
     for (let k = o; k < o + 9; k += 3) {
-      C[k] = color.r; C[k + 1] = color.g; C[k + 2] = color.b;
+      const q = many && k > o ? colorOf(ink[(k - o) / 3]) : color;
+      C[k] = q.r; C[k + 1] = q.g; C[k + 2] = q.b;
       const n = normals?.[(k - o) / 3];
       N[k] = n ? n[0] : lx; N[k + 1] = n ? n[1] : ly; N[k + 2] = n ? n[2] : lz;
     }

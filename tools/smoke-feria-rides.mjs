@@ -19,8 +19,8 @@ await page.waitForFunction(() => window.Game?.state && window.WORLD2D, null, { t
 const rows = await page.evaluate(async (only) => {
   const W = WORLD2D, F = W.FERIA[0], s = Game.state;
   Game.setAttract(false); Game.startExplore({ x: F.entrance.x, y: F.entrance.y - 60 });
-  const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { attractionContact }, G, { gatesOf }, { gateK }, { pedestrians }, life] = await Promise.all(
-    ["parkWalk", "feriaVisit", "gait", "economy", "feriaRides", "attractionContact", "feriaGuests", "feriaGates", "feriaMotion", "state", "feriaLife"].map((m) => import(`/src/game/${m}.js`)));
+  const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { attractionContact }, G, { gatesOf }, { gateK }, { pedestrians }, life, { floorAt }] = await Promise.all(
+    ["parkWalk", "feriaVisit", "gait", "economy", "feriaRides", "attractionContact", "feriaGuests", "feriaGates", "feriaMotion", "state", "feriaLife", "feriaTrip"].map((m) => import(`/src/game/${m}.js`)));
   await W.ready((F.x0 + F.x1) / 2, (F.y0 + F.y1) / 2, 1600, 1200);
   s.paused = true; s.p.x = F.x0 - 400;
   const ppm = W.PX_PER_M, out = [];
@@ -48,7 +48,7 @@ const rows = await page.evaluate(async (only) => {
       thin = Math.min(thin, Lf.spots.filter((q) => q.pe?.rave).length); food = Math.max(food, Lf.people.filter((pe) => pe.food).length);
       for (const pe of Lf.people) {
         if (pe.hidden) { was.delete(pe); continue; }
-        const p = [pe.x / ppm, pe.y / ppm, W.groundZAt(pe.x, pe.y) + pe.foot], q = was.get(pe); was.set(pe, p);
+        const p = [pe.x / ppm, pe.y / ppm, floorAt(pe.x, pe.y) + pe.foot], q = was.get(pe); was.set(pe, p);
         if (!p.every(Number.isFinite)) r.bad.push("NaN");
         if (q && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.3) r.bad.push(`brincó en ${pe.group.at}/${pe.group.does} (${Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]).toFixed(1)} m)`);
       }
@@ -76,7 +76,7 @@ const rows = await page.evaluate(async (only) => {
       s.parkWalk = walk; s.paused = false;
       economy.addCoins(100); const coins = economy.coins;
       // hasta dónde puede llevarlo a uno: la montaña rusa, hasta el punto más lejano de su propia vía
-      const far = Math.max(60, ...(R.rideAt(A).V.coaster?.points || []).map((q) => Math.hypot(q[0], q[1]) + 15));
+      const far = Math.max(60, ...(R.rideAt(A).V.coaster?.points || (R.rideAt(A).V.line ? [[190, 10]] : [])).map((q) => Math.hypot(q[0], q[1]) + 15));
       const ok = V.mountRide(walk, feriaFooting), trip = walk.visit, dt = 1 / 30, seen = {};
       if (!ok) { row.bad.push("no se montó"); out.push(row); s.parkWalk = null; s.paused = true; continue; }
       row.paid = coins - economy.coins; row.seat = trip.seat;
@@ -84,7 +84,7 @@ const rows = await page.evaluate(async (only) => {
       for (let i = 0; i < 12000 && walk.visit; i++) {
         world(dt); updateParkWalk(dt);
         // de la puerta al asiento y de vuelta, sin brincos: cada cuadro, un paso
-        { const n = [walk.actor.x / ppm, walk.actor.y / ppm, W.groundZAt(walk.actor.x, walk.actor.y) + walk.footHeightM]; if (feet && ["enter", "board", "leave", "away"].includes(trip.stage) && Math.hypot(n[0] - feet[0], n[1] - feet[1], n[2] - feet[2]) > 0.4) row.bad.push(`brincó en ${trip.stage}`); feet = n; }
+        { const n = [walk.actor.x / ppm, walk.actor.y / ppm, floorAt(walk.actor.x, walk.actor.y) + walk.footHeightM]; if (feet && ["enter", "board", "leave", "away"].includes(trip.stage) && Math.hypot(n[0] - feet[0], n[1] - feet[1], n[2] - feet[2]) > 0.4) row.bad.push(`brincó en ${trip.stage}`); feet = n; }
         // por la puerta que toca, y abierta
         for (const [st, key] of [["enter", "in"], ["away", "out"]]) if (trip.stage === st) {
           const g = gatesOf(trip.ride.V)[key], g0 = V.toWorld(trip.ride, [...g.p, 0]), d = Math.hypot(walk.actor.x - g0[0], walk.actor.y - g0[1]) / ppm;

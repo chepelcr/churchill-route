@@ -1,3 +1,4 @@
+import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { deckRise } from "../domain/feriaDeck.js";
 import { attractionContact } from "./attractionContact.js";
 import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, onIsle } from "./isleWalk.js";
@@ -54,6 +55,11 @@ const HIP_M = AVATARS.gait.scale.walkTopM * AVATARS.gait.scale.hipK;
 function walkerHipM() {
   const carved = state.player?.avatar && modelFor(state.player.avatar);
   return carved ? hipRows(carved) / carved.crown * AVATARS.gait.scale.walkTopM * statureOf(state.player.avatar) : HIP_M;
+}
+/** De los pies a lo más alto del pelo o del sombrero, en metros: lo que la cámara a pie tiene que encuadrar. */
+export function walkerTopM() {
+  const A = state.player?.avatar, carved = A && modelFor(A), topM = AVATARS.gait.scale.walkTopM;
+  return (carved ? carved.tall / carved.crown * topM * statureOf(A) : topM) * (A?.wheelchair?.enabled ? 0.78 : 1);
 }
 const smooth = (n) => n * n * (3 - 2 * n);
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -175,20 +181,23 @@ function segmentPx(x, y, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, f = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
   return Math.hypot(x - ax - f * dx, y - ay - f * dy);
 }
+const RAIL = MATERIALS.feria.deck.rail3d;
 // LA BARANDA DEL TABLADO: el borde del campo, abierto en la boca de la entrada, y los dos costados de la rampa — la misma
 // que se dibuja (`attractions.js → drawFeriaRail3d`)
 function nearFeriaRail(x, y) {
-  const gate = feria.entrance, reach = ON_FOOT.railGapM * ppm;
+  // la baranda va `insetM` adentro del canto, y el cuerpo se queda a `railGapM` de ella
+  const gate = feria.entrance, gap = ON_FOOT.railGapM * ppm, reach = gap + RAIL.insetM * ppm;
   if (gate) {
     const tx = Math.cos(feria.ang || 0), ty = Math.sin(feria.ang || 0), [sx, sy] = feria.sea || [0, 1], len = gate.len * 0.7;
     for (const e of [-1, 1]) {
       const ax = gate.x + tx * e * gate.w / 2, ay = gate.y + ty * e * gate.w / 2;
-      if (segmentPx(x, y, ax, ay, ax - sx * len, ay - sy * len) < reach) return true;
+      if (segmentPx(x, y, ax, ay, ax - sx * len, ay - sy * len) < gap) return true;
     }
-    if (Math.abs((x - gate.x) * tx + (y - gate.y) * ty) < gate.w / 2) {
+    if (Math.abs((x - gate.x) * tx + (y - gate.y) * ty) < gate.w / 2 - gap) {
       if (Math.abs((x - gate.x) * sx + (y - gate.y) * sy) < 6 * ppm) return false;
     }
   }
+  if (feria.mouths?.some((m) => Math.hypot(x - m.x, y - m.y) < m.w / 2 - gap)) return false;
   return feria.polys.some((ring) => {
     for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) if (segmentPx(x, y, ring[j], ring[j + 1], ring[i], ring[i + 1]) < reach) return true;
     return false;
@@ -562,7 +571,7 @@ export function doorTowards(x, y) {
 
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
-  if (walk.intro) {
+  if (walk.intro && !walk.intro.hold) {
     walk.intro.elapsed = Math.min(walk.intro.duration, walk.intro.elapsed + Math.max(0, dt));
     if (walk.intro.elapsed >= walk.intro.duration) { delete walk.intro; if (walk.welcome) state.storyTip = walk.welcome; }
   }

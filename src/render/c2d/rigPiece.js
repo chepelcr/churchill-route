@@ -19,11 +19,13 @@ function moved(R, F) {
       const c = Math.cos(ang), s = Math.sin(ang);
       M.obox([x, y, (z0 + z1) / 2], [c * w / 2, s * w / 2, 0], [-s * d / 2, c * d / 2, 0], [0, 0, (z1 - z0) / 2], ink);
     },
+    skin: R.skin && ((P, inks, N, glow) => R.skin(P.map(at), inks, N && N.map(v), glow)),
+    soft: (x, y, z0, z1, w, d, ink) => M.box(x, y, z0, z1, w, d, ink),
     faces: (p, n) => R.faces(at(p), v(n)),
   };
   return M;
 }
-/** `opts.gloss`: esmaltada, con el brillo de `materials.json → carousels.rides.gloss` (sólo en 3D). */
+/** `opts.gloss`: esmaltada, con el brillo de `materials.json → carousels.rides.gloss` (sólo en 3D). `opts.pixel`: de cuadritos (`materials.json → voxelSkin`). */
 export function piece(R, name, F, paint, opts) {
   if (R.part) R.part(name, F, paint, opts); else paint(moved(R, F));
 }

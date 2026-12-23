@@ -417,7 +417,7 @@ class VillaMusicTests(unittest.TestCase):
                     self.assertIn(part["voice"], self.voices, f"{sid}: {part}")
 
     def test_villa_recordings_keep_the_drummers_beat(self):
-        self.assertEqual(self.villa["playlist"], ["tamborilero", "peces", "campana"])
+        self.assertEqual(self.villa["playlist"], ["campana", "peces", "tamborilero"])
         songs = self.villa["songs"]
         for sid in self.villa["playlist"]:
             song = songs[sid]

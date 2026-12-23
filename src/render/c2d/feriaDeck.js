@@ -50,7 +50,7 @@ export function railRuns(L) {
       for (let q = 0; q < k; q++) turn.push([ax + (bx - ax) * q / k, ay + (by - ay) * q / k]);
     }
     // empieza después de la boca, así el anillo es un solo tramo abierto
-    const open = ([x, y]) => gate && Math.hypot(x - gate.x, y - gate.y) < gate.w / 2 + 1, m = turn.length;
+    const mouths = [gate, ...(L.mouths || [])].filter(Boolean), open = ([x, y]) => mouths.some((g) => Math.hypot(x - g.x, y - g.y) < g.w / 2 + 1), m = turn.length;
     const from = turn.findIndex((p, i) => open(turn[(i + m - 1) % m]) && !open(p));
     for (let i = 0; i < m; i++) {
       const p = turn[(Math.max(0, from) + i) % m];

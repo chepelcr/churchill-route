@@ -5,7 +5,7 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { deckRise } from "../domain/feriaDeck.js";
-import { forest, garden, isleOf, speakers } from "../domain/isle.js";
+import { forest, garden, isleOf, postAt, speakers } from "../domain/isle.js";
 import { FACING_OFFSET } from "./attractionContact.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
@@ -58,12 +58,17 @@ export function isleFooting(x, y, z, body) {
   const G = isleOf(V), [u, v] = p, f = G.floorAt(u, v, z - isleLevel()), path = G.along(u, v, I.walk.halfM - body * 0.4).some((q) => Math.abs(q.z - f) < 0.6);
   // el agua no se pisa; la vía tampoco (por debajo de ella, sólo donde cabe una persona)
   if (!path && (f < I.landM - 0.6 || G.near(u, v, 1.7).some((q) => q.z - f < 3 && q.z - f > -1.5))) return false;
+  // una ladera muy parada no se sube: hay que buscar el sendero
+  if (!path && Math.abs(f - G.height(u, v)) < 0.05 && hypot(...G.slope(u, v)) > I.climbK) return false;
   if (path && G.near(u, v, 1.3).some((q) => q.z - f < 2 && q.z - f > -0.6)) return false;
   if (G.railAt(u, v, f, body)) return false;
+  if (postAt(V, u, v, f, body * 0.9)) return false;
+  // por donde pasan las góndolas a ras del suelo, no
+  const O = G.cableNear(u, v, 2.7 + body); if (O && O.q.kind === "air" && O.q.p[2] - f < 2.4 && f - O.q.p[2] < 3.4) return false;
   return !solidsNear(u, v).some((s) => Math.abs(s[3] - f) < 2.2 && hypot(u - s[0], v - s[1]) < s[2] + body * (path ? 0.4 : 1));
 }
-/** El escalón que se sube: por el monte, una grada de bloques. */
-export const isleRise = (x, y) => (onIsle(x, y) ? I.stepM + 0.08 : 0);
+/** El escalón que se sube: por el monte, el de una piedra. */
+export const isleRise = (x, y) => (onIsle(x, y) ? I.stepM : 0);
 
 /** ¿Está a cubierto —en un túnel o en el salón— con los pies a `z`? Devuelve el alto del techo, o null. */
 export function isleRoof(x, y, z) {

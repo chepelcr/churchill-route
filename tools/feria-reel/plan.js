@@ -8,13 +8,23 @@ export const SHOTS = [
     { b: 2.3, at: [3, -15, 4.6], look: ["entrada", 0, 30, 5] },
     { b: 2.9, at: [0, 2, 3.8], look: ["dj_urtech", 0, 0, 5] },
     { b: 4.3, at: [-3, 30, 4.4], look: ["dj_urtech", 0, 0, 5] } ] },
-  // Viaje a Iriria: sobre la laguna hacia la cascada, y para arriba hasta ver el cerro entero
-  { id: "iriria", song: "mar_de_leva", from: 24, bars: 4, ref: "iriria", warmS: 34, path: [
-    { b: 0, at: [30, -6, 9], look: ["iriria", 8, 30, 9] },
-    { b: 1.2, at: [17, 7, 11], look: ["iriria", 6, 44, 14] },
-    { b: 2.2, at: [0, 4, 19], look: ["iriria", 4, 50, 17] },
-    { b: 3.2, at: [-26, 0, 27], look: ["iriria", 3, 46, 16] },
-    { b: 4.4, at: [-48, 0, 33], look: ["iriria", 2, 42, 13] } ] },
+  // Viaje a Iriria: el tren atraviesa la cascada de luz (`set`: en qué metro de la vía empieza cada quien)
+  { id: "iriria", song: "mar_de_leva", from: 24, bars: 2, ref: "iriria", warmS: 2, set: { iriria: { s: 414 } }, path: [
+    { b: 0, at: [30, 7, 14], look: ["iriria", 14, 31, 10] },
+    { b: 1, at: [25, 9, 13], look: ["iriria", 11, 33, 11] },
+    { b: 2.2, at: [17, 8, 15], look: ["iriria", 8, 36, 13] } ] },
+  // la vuelta de cabeza, junto al tablado
+  { id: "loop", song: "mar_de_leva", from: 26, bars: 2, ref: "iriria", warmS: 2, set: { iriria: { s: 264 } }, path: [
+    { b: 0, at: [38, -2, 8], look: ["iriria", 50, 17, 9] },
+    { b: 1, at: [46, -4, 10], look: ["iriria", 53, 18, 12] },
+    { b: 2.2, at: [57, -3, 13], look: ["iriria", 55, 18, 11] } ] },
+  // el teleférico entrando a la montaña de las gemas: detrás de una góndola, por su mismo cable
+  { id: "teleferico", song: "mar_de_leva", from: 28, bars: 4, ref: "teleferico", warmS: 2, fovDeg: 80, set: { teleferico: { line: 64, v: 4 } }, path: [
+    { b: 0, at: [38.6, 26.2, 25.8], look: ["teleferico", 46.5, 33.8, 32] },
+    { b: 1, at: [44.8, 32.6, 31.4], look: ["teleferico", 54, 39, 33.6] },
+    { b: 2, at: [51.2, 37.2, 35], look: ["teleferico", 61, 44, 34] },
+    { b: 3, at: [57.6, 41.6, 36], look: ["teleferico", 68, 48.6, 33.6] },
+    { b: 4.4, at: [66, 47, 36], look: ["teleferico", 80, 50, 32] } ] },
   // el martillo dando la vuelta
   { id: "martillo", song: "barrio_carmen", from: 24, bars: 2, ref: "martillo", warmS: 24, path: [
     { b: 0, at: [14, 20, 3], look: ["martillo", 0, 0, 10] },

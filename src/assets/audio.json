@@ -162,6 +162,7 @@
     },
     "ride_clack": {"bus": "sfx", "note": "el diente de la cadena que sube el tren de la montaña rusa: CLAC. Un golpe seco de metal y su madera debajo", "steps": [{"noise": {"dur": 0.022, "gain": 0.3, "band": 3400}}, {"tone": {"type": "square", "from": 410, "to": 170, "dur": 0.05, "gain": 0.13, "filterHz": 2600}}, {"tone": {"type": "sine", "from": 150, "to": 70, "dur": 0.07, "gain": 0.16, "at": 0.004}}, {"noise": {"dur": 0.03, "gain": 0.12, "band": 1500, "at": 0.028}}]},
     "ride_release": {"bus": "sfx", "note": "la cima: el tren se suelta de la cadena. El gancho cae, y sale el aire", "steps": [{"tone": {"type": "square", "from": 320, "to": 90, "dur": 0.12, "gain": 0.14, "filterHz": 1800}}, {"noise": {"dur": 0.05, "gain": 0.3, "band": 2200}}, {"tone": {"type": "sine", "from": 110, "to": 48, "dur": 0.22, "gain": 0.22}}, {"noise": {"dur": 0.7, "gain": 0.12, "band": 900, "at": 0.1}}, {"noise": {"dur": 1.1, "gain": 0.1, "band": 2400, "at": 0.25}}]},
+    "ride_splash": {"bus": "sfx", "note": "la tuca contra la poza: el planazo, el agua que se abre y la que vuelve a caer", "steps": [{"tone": {"type": "sine", "from": 130, "to": 38, "dur": 0.32, "gain": 0.3}}, {"noise": {"dur": 0.5, "gain": 0.34, "band": 900}}, {"noise": {"dur": 1.1, "gain": 0.2, "band": 2600, "at": 0.08}}, {"noise": {"dur": 1.5, "gain": 0.1, "band": 4800, "at": 0.35}}]},
     "ride_hiss": {"bus": "sfx", "note": "el freno de aire: el escape largo del compresor", "steps": [{"noise": {"dur": 0.5, "gain": 0.13, "band": 5200}}, {"noise": {"dur": 0.28, "gain": 0.1, "band": 2600, "at": 0.02}}, {"tone": {"type": "sine", "from": 90, "to": 55, "dur": 0.1, "gain": 0.1}}]},
     "ride_gate": {"bus": "sfx", "note": "el portón o la puerta de un carro: el pasador y el golpe de la hoja", "steps": [{"noise": {"dur": 0.03, "gain": 0.16, "band": 2800}}, {"tone": {"type": "square", "from": 240, "to": 150, "dur": 0.05, "gain": 0.07, "filterHz": 1500}}, {"tone": {"type": "sine", "from": 140, "to": 80, "dur": 0.09, "gain": 0.12, "at": 0.09}}, {"noise": {"dur": 0.04, "gain": 0.12, "band": 1700, "at": 0.09}}]},
     "ride_creak": {"bus": "sfx", "note": "la estructura que cruje cuando el péndulo se devuelve", "steps": [{"tone": {"type": "sawtooth", "from": 210, "to": 150, "dur": 0.2, "gain": 0.045, "filterHz": 900}}, {"tone": {"type": "sawtooth", "from": 233, "to": 170, "dur": 0.24, "gain": 0.035, "at": 0.06, "filterHz": 1000}}, {"noise": {"dur": 0.12, "gain": 0.02, "band": 700, "at": 0.05}}]},
@@ -590,7 +591,7 @@
         [[659, 0, 0.2], [698, 0.24, 0.2], [784, 0.48, 0.42], [1047, 0.96, 0.2], [1175, 1.2, 0.2], [1319, 1.44, 0.42], [1175, 1.92, 0.2], [1047, 2.16, 0.2], [880, 2.4, 0.2], [988, 2.64, 0.2], [1047, 2.88, 0.7]]
       ]
     },
-    "isle": {"bus": "ambience", "note": "LA ISLA SUENA A LO QUE ES (`game/isleSound.js`): unos parlantes escondidos en troncos (`feriaAssets.json → iriria.view3d.isle.speakers`), cada uno con el sonido de su ambiente. Ahí el set del DJ se apaga (`djFadeS`). `kinds`: `bed`, el fondo de ruido filtrado que respira a `swellHz`; `day` y `night`, cada cuántos segundos, más o menos, canta cada receta. `nearM`/`reachM`: hasta dónde suena entero y desde dónde ya no; `voices`, cuántos a la vez.", "nearM": 6, "reachM": 40, "voices": 3, "_fauna": "los animales suenan desde donde están (`…isle.creatures.<animal>.life.voice`), hasta `faunaM` metros", "faunaM": 30, "djFadeS": 1.6, "kinds": {
+    "isle": {"bus": "ambience", "note": "LA ISLA SUENA A LO QUE ES (`game/isleSound.js`): unos parlantes escondidos en troncos (`feriaAssets.json → iriria.view3d.isle.speakers`), cada uno con el sonido de su ambiente. Ahí el set del DJ se apaga (`djFadeS`). `kinds`: `bed`, el fondo de ruido filtrado que respira a `swellHz`; `day` y `night`, cada cuántos segundos, más o menos, canta cada receta. `nearM`/`reachM`: hasta dónde suena entero y desde dónde ya no; `voices`, cuántos a la vez.", "nearM": 6, "reachM": 40, "voices": 4, "_fauna": "los animales suenan desde donde están (`…isle.creatures.<animal>.life.voice`), hasta `faunaM` metros", "faunaM": 30, "djFadeS": 1.6, "_ease": "cada ambiente entra y sale en `easeS` segundos, y dos parlantes del mismo ambiente son uno solo; montado en un juego la isla queda de fondo, a `aboardK`", "easeS": 1.4, "aboardK": 0.45, "kinds": {
         "mar": {"bed": {"type": "lowpass", "hz": 620, "q": 0.4, "gain": 0.07, "swellHz": 0.11, "swellK": 0.7}, "day": {"isle_ola": 7, "gull_cry": 19}, "night": {"isle_ola": 7}},
         "manglar": {"bed": {"type": "bandpass", "hz": 760, "q": 0.6, "gain": 0.022, "swellHz": 0.35, "swellK": 0.5}, "day": {"isle_ranita": 6, "isle_yiguirro": 9, "isle_congo": 38}, "night": {"isle_rana": 3.4, "isle_ranita": 4.6, "isle_grillo": 3}},
         "bosque": {"bed": {"type": "bandpass", "hz": 1500, "q": 0.4, "gain": 0.02, "swellHz": 0.07, "swellK": 0.6}, "day": {"isle_yiguirro": 6, "isle_lapa": 21, "isle_campana": 17, "isle_congo": 33}, "night": {"isle_grillo": 1.9, "isle_ranita": 5}},
@@ -599,7 +600,7 @@
         "caverna": {"bed": {"type": "lowpass", "hz": 210, "q": 0.6, "gain": 0.05, "swellHz": 0.05, "swellK": 0.5}, "day": {"isle_gota": 3.1, "isle_gema": 8}, "night": {"isle_gota": 3.1, "isle_gema": 8}},
         "cumbre": {"bed": {"type": "bandpass", "hz": 560, "q": 0.7, "gain": 0.06, "swellHz": 0.08, "swellK": 0.8}, "day": {"isle_jilguero": 19}, "night": {"isle_grillo": 7}}
       }},
-    "rides": {"bus": "ambience", "note": "LOS JUEGOS DE LA FERIA (`game/rideSounds.js`, `game/feriaSound.js`): cada uno suena por lo que está haciendo. `forms` es por forma (`feriaAssets.json → <juego>.view3d.form`): `motor` (de qué onda, su tono `hz` y su filtro `cutHz` de quieto a lo más rápido), `air` el viento que corta, `roll` lo que rueda, `beat` el golpe que se repite con la vuelta (una receta de arriba; en la montaña rusa, cada `beatM` metros de cadena). `nearM`/`reachM`: hasta dónde suena entero y desde dónde ya no; `voices` cuántos juegos a la vez; montado, el tuyo entero y los demás a `othersK`.", "nearM": 4, "fallM": 48, "reachM": 38, "voices": 4, "nearK": 0.75, "othersK": 0.22,
+    "rides": {"bus": "ambience", "note": "LOS JUEGOS DE LA FERIA (`game/rideSounds.js`, `game/feriaSound.js`): cada uno suena por lo que está haciendo. `forms` es por forma (`feriaAssets.json → <juego>.view3d.form`): `motor` (de qué onda, su tono `hz` y su filtro `cutHz` de quieto a lo más rápido), `air` el viento que corta, `roll` lo que rueda, `beat` el golpe que se repite con la vuelta (una receta de arriba; en la montaña rusa, cada `beatM` metros de cadena, y en las demás cuestas a lo sumo `climbHz` por segundo). `nearM`/`reachM`: hasta dónde suena entero y desde dónde ya no; `voices` cuántos juegos a la vez; montado, el tuyo entero y los demás a `othersK` — salvo en uno callado (`quiet`, el teleférico), desde donde se oyen como a pie. Un juego puede traer los suyos: `nearM`, `reachM`, `nearK`. `rub`: el roce de las ruedas en el riel, dos bandas metálicas (`hz` de quieto a lo más rápido, la segunda a `ringK`), más fuerte en las curvas; `passK`: cuánto sube y baja el tono al pasarle a uno, por m/s.", "nearM": 4, "_fall": "la cascada de la isla, con la voz de la fuente: hasta `fallM` metros, sin pasar de `fallTop` (a pie, montado), y se acerca y se aleja en `fallEaseS` segundos: el tren le pasa al lado volando y el agua no puede dar brincos", "fallM": 60, "fallTop": [0.7, 0.35], "fallEaseS": [0.9, 2.6], "reachM": 38, "voices": 4, "nearK": 0.75, "othersK": 0.22,
       "forms": {
         "wheel": {"motor": {"type": "triangle", "hz": [52, 74], "cutHz": [260, 420], "gain": 0.06}, "air": {"hz": [300, 520], "q": 0.6, "gain": 0.05}, "beat": "ride_gear", "beatLevel": 0.55},
         "hammer": {"motor": {"type": "sawtooth", "hz": [46, 128], "cutHz": [260, 900], "gain": 0.075}, "air": {"hz": [220, 1150], "q": 0.9, "gain": 0.5}, "beat": "ride_turn", "beatLevel": 0.9},
@@ -607,10 +608,13 @@
         "tagada": {"motor": {"type": "sawtooth", "hz": [55, 104], "cutHz": [320, 800], "gain": 0.06}, "air": {"hz": [300, 700], "q": 0.7, "gain": 0.1}, "roll": {"hz": [90, 190], "gain": 0.3}, "beat": "ride_piston", "beatLevel": 0.8},
         "octopus": {"motor": {"type": "sawtooth", "hz": [70, 150], "cutHz": [380, 980], "gain": 0.05}, "air": {"hz": [300, 800], "q": 0.7, "gain": 0.13}, "beat": "ride_piston", "beatLevel": 0.5},
         "swings": {"motor": {"type": "triangle", "hz": [74, 132], "cutHz": [420, 760], "gain": 0.07}, "air": {"hz": [420, 980], "q": 0.7, "gain": 0.24}, "beat": "ride_chain", "beatLevel": 0.8},
+        "cableway": {"motor": {"type": "triangle", "hz": [48, 72], "cutHz": [220, 360], "gain": 0.045}, "air": {"hz": [260, 620], "q": 0.6, "gain": 0.12}, "roll": {"hz": [120, 210], "gain": 0.1}, "beat": "ride_wood", "beatLevel": 0.5, "quiet": true},
+        "flume": {"motor": {"type": "sawtooth", "hz": [50, 62], "cutHz": [260, 360], "gain": 0.05}, "air": {"hz": [420, 1500], "q": 0.5, "gain": 0.5}, "roll": {"hz": [520, 1300], "gain": 0.16}, "beat": "ride_clack", "beatLevel": 0.7, "beatM": 0.9, "nearM": 4, "reachM": 34},
         "teacups": {"motor": {"type": "triangle", "hz": [60, 98], "cutHz": [320, 600], "gain": 0.08}, "air": {"hz": [320, 640], "q": 0.6, "gain": 0.06}, "roll": {"hz": [110, 200], "gain": 0.2}, "beat": "ride_cup", "beatLevel": 0.8},
         "carousel": {"motor": {"type": "triangle", "hz": [44, 58], "cutHz": [220, 340], "gain": 0.045}, "roll": {"hz": [90, 150], "gain": 0.16}, "beat": "ride_wood", "beatLevel": 0.7},
         "rink": {"motor": {"type": "sawtooth", "hz": [118, 236], "cutHz": [420, 1300], "gain": 0.035}, "roll": {"hz": [160, 320], "gain": 0.14}},
-        "coaster": {"motor": {"type": "sawtooth", "hz": [48, 60], "cutHz": [300, 380], "gain": 0.07}, "air": {"hz": [320, 1900], "q": 0.55, "gain": 0.62}, "roll": {"hz": [90, 420], "gain": 0.5}, "beat": "ride_clack", "beatLevel": 0.9, "beatM": 1.1}
+        "coaster": {"motor": {"type": "sawtooth", "hz": [48, 60], "cutHz": [300, 380], "gain": 0.1}, "air": {"hz": [320, 1900], "q": 0.55, "gain": 0.62}, "roll": {"hz": [90, 420], "gain": 0.5}, "beat": "ride_clack", "beatLevel": 1, "beatM": 1.1, "climbHz": 9,
+          "nearM": 3, "reachM": 46, "nearK": 1, "passK": 0.009, "rub": {"hz": [1150, 2700], "q": [7, 16], "ringK": 1.62, "gain": [0.3, 0.22]}}
       }
     },
     "dj": {
@@ -1374,12 +1378,13 @@
     }
   },
   "villa": {
-    "_note": "Música de los parlantes de la villa. El desfile sigue el pulso de cada pista (beatS o 60/bpm) a partir de offsetS.",
+    "_note": "Música de los parlantes de la villa. `reach`: a cuántos metros de un parlante suena entera y a cuántos ya no se oye, a pie (`walk`) y al volante (`drive`: el carro va por la calle y oye desde más lejos, y la radio se baja). El desfile sigue el pulso de cada pista (beatS o 60/bpm) a partir de offsetS.",
     "level": 0.75,
+    "reach": { "walk": [5, 30], "drive": [16, 75] },
     "playlist": [
-      "tamborilero",
+      "campana",
       "peces",
-      "campana"
+      "tamborilero"
     ],
     "songs": {
       "tamborilero": {

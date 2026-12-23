@@ -13,7 +13,7 @@ import { FPS, SHOTS, BARS } from "./plan.js";
 const [frames, music, out] = process.argv.slice(2), root = path.resolve(import.meta.dirname, "../..");
 const dj = JSON.parse(fs.readFileSync(path.join(root, "src/assets/audio.json"))).voices.dj, bar = 240 / (dj.bpm || dj.songs[0].bpm);
 const total = fs.readdirSync(frames).filter((f) => /^\d+\.jpg$/.test(f)).length / FPS, main = Math.round(BARS * bar * FPS) / FPS;
-const NAMES = { iriria: "Viaje a Iriria", martillo: "El Martillo", barco: "El barco", rueda: "La rueda", tazas: "Tazas locas", carrusel: "El carrusel", pulpo: "El pulpo", dj: "DJ Urtech" };
+const NAMES = { iriria: "Viaje a Iriria", loop: "¡De cabeza!", teleferico: "El teleférico", martillo: "El Martillo", barco: "El barco", rueda: "La rueda", tazas: "Tazas locas", carrusel: "El carrusel", pulpo: "El pulpo", dj: "DJ Urtech" };
 const font = (f) => fs.readFileSync(path.join(root, "node_modules/@fontsource", f)).toString("base64");
 const icon = fs.readFileSync(path.join(root, "public/icons/icon-512.png")).toString("base64");
 const css = `@font-face{font-family:B;src:url(data:font/woff2;base64,${font("bungee/files/bungee-latin-400-normal.woff2")})}@font-face{font-family:G;font-weight:700;src:url(data:font/woff2;base64,${font("space-grotesk/files/space-grotesk-latin-700-normal.woff2")})}

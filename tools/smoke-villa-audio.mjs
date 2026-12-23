@@ -57,7 +57,7 @@ try {
     await page.waitForFunction(n => window.probe.starts.length >= n, i);
   }
   const starts = await page.evaluate(() => probe.starts);
-  assert.deepEqual(starts.map(s => s.seconds), [168, 168, 79, 50, 168]);
+  assert.deepEqual(starts.map(s => s.seconds), [50, 50, 79, 168, 50]);
   assert.ok(starts.every(s => s.inPark));
   assert.ok(starts[1].offset > 0, "resume at the saved position");
   assert.deepEqual(requests.sort(), audio.villa.playlist.map(id => audio.villa.songs[id].file).sort());

@@ -54,6 +54,8 @@ function parcel(ride, seats) {
 function nextOut({ ride, ride: { form, V, rM, S } }, M, n) {
   const on = Object.keys(M.seats).map(Number).filter((i) => M.seats[i] && (!S.reach || S.reach(i, V)));
   if (S.drive) { const g = gatesOf(V).out.p, d = (i) => { const p = seatFrame(form, V, rM, M, i).p; return hypot(p[0] - g[0], p[1] - g[1]); }; on.sort((a, b) => d(a) - d(b)); }
+  // en el teleférico, la góndola que viene llegando
+  else if (S.left) on.sort((a, b) => S.left(ride, M, a) - S.left(ride, M, b));
   else on.sort((a, b) => M.seats[a].since - M.seats[b].since);
   return on.slice(0, n);
 }
@@ -61,7 +63,7 @@ const readyN = (f) => { let n = 0; while (n < f.queue.length && f.queue[n].spot 
 const lengthOf = (path) => path.reduce((n, p, i) => i ? n + hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0, 0);
 
 function tick(f, M, dt, leave) {
-  const { ride } = f, { V, rM, form, S } = ride, G = gatesOf(V), pace = f.claimed ? 1.6 : 1, walk = RIDES.innerK * Q.walkMS / RIDES.walkMS * pace;
+  const { ride } = f, { V, rM, form, S } = ride, G = gatesOf(V), swap = S.swapN ?? Q.swapN, pace = f.claimed ? 1.6 : 1, walk = RIDES.innerK * Q.walkMS / RIDES.walkMS * pace;
   const seatOf = (i) => seatFrame(form, V, rM, M, i, form === "wheel"), stop = (key, i) => brakeTo(ride, M, S.dock === "rim" ? G[key].a : S.dock, i);
   const go = (at) => { f.at = at; f.t = 0; };
   // los que suben o bajan juntos van en fila: por el portón pasa uno cada `stepS`
@@ -73,7 +75,8 @@ function tick(f, M, dt, leave) {
     return list;
   };
   const inside = () => {
-    const n = min(f.free.length, readyN(f), Q.swapN);
+    if (S.left) f.free.sort((a, b) => S.left(ride, M, a, true) - S.left(ride, M, b, true));
+    const n = min(f.free.length, readyN(f), swap);
     f.ins = n && !f.claimed ? parcel(ride, f.free.slice(0, n)) : [];
     if (f.ins.length) { f.batch = f.ins.shift(); stop("in", f.batch[0]); go("stopIn"); } else { if (!f.claimed) release(M); go("run"); }
   };
@@ -83,7 +86,7 @@ function tick(f, M, dt, leave) {
       if (f.claimed || !f.marks.length) return;
       // los péndulos terminan su tanda solos; los demás, a su tiempo
       if (V.pendulum?.turns ? !(M.over && M.docked) : f.t < Q.runS) return;
-      const ready = readyN(f), n = min(Q.swapN, ready ? ready - f.free.length : f.free.length < Q.swapN ? 1 : 0);
+      const ready = readyN(f), n = min(swap, ready ? ready - f.free.length : f.free.length < swap ? 1 : 0);
       f.outs = n > 0 ? parcel(ride, nextOut(f, M, n)) : [];
       if (f.outs.length) { f.batch = f.outs.shift(); stop("out", f.batch[0]); go("stopOut"); }
       else if (ready && f.free.length) inside();

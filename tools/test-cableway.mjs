@@ -1,0 +1,74 @@
+// EL TELEFÉRICO: que calce con el mapa, que nada se le atraviese, que pare justo en cada estación y que uno quepa en la góndola.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
+import { cabinAt, cableLoop, cablePosts, nextDock, stopRoom, toIsleM } from "../src/game/cableway.js";
+import { advanceMotion, boardWay, brakeTo, release, seatFrame, steady } from "../src/game/feriaMotion.js";
+import { forest, isleOf } from "../src/domain/isle.js";
+
+const V = FERIA.teleferico.view3d, ISLE = FERIA.iriria.view3d, G = isleOf(ISLE), L = cableLoop(V), C = V.cabin, { hypot, abs, max } = Math;
+const world = JSON.parse(readFileSync(new URL("../src/world2d/manifest.json", import.meta.url)));
+const spots = Array.from({ length: Math.floor(L.L / 0.5) }, (_, i) => { const q = L.at(i * 0.5), p = toIsleM(V, q.p); return { p, f: q.f, s: [-q.f[1], q.f[0]] }; });
+
+test("está parado donde dice el mapa: el túnel y el cable son uno", () => {
+  const [A, B] = ["teleferico", "iriria"].map((k) => world.attractions.find((a) => a.kind === k)), ppm = world.meta.pxPerMeter;
+  assert.ok(abs((A.x - B.x) / ppm - V.offM[0]) < 0.02 && abs((A.y - B.y) / ppm - V.offM[1]) < 0.02, `${(A.x - B.x) / ppm}, ${(A.y - B.y) / ppm}`);
+});
+
+test("la línea es una vuelta sin saltos", () => {
+  for (let s = 0; s < L.L; s += 0.5) { const a = L.at(s), b = L.at(s + 0.5); assert.ok(hypot(...a.p.map((x, i) => x - b.p[i])) < 0.56); assert.ok(a.f[0] * b.f[0] + a.f[1] * b.f[1] > 0.85, `quiebre en ${s}`); }
+});
+
+test("la góndola no toca el cerro, la vía, un sendero, un árbol ni una torre", () => {
+  const trees = forest(ISLE), posts = cablePosts(V).filter((q) => q.kind === "air");
+  for (const { p, f, s } of spots) {
+    const [u, v, z] = p, box = (x, y) => [u + f[0] * x + s[0] * y, v + f[1] * x + s[1] * y], q = G.cableNear(u, v, 6)?.q, inHill = q && q.kind !== "air";
+    const inside = (a, b, r) => { const d = [a - u, b - v]; return abs(d[0] * f[0] + d[1] * f[1]) < C.halfM[0] + r && abs(d[0] * s[0] + d[1] * s[1]) < C.halfM[1] + r; };
+    for (const x of [-1, 0, 1]) for (const y of [-1, 1]) { const [a, b] = box(x * C.halfM[0], y * C.halfM[1]); if (!inHill && !G.hallAt(a, b, z) && G.cableNear(a, b, 6)?.q.kind === "air") assert.ok(G.height(a, b) < z - 0.25 + (hypot(a - 22, b - 39) < 5 ? 0.3 : 0), `el cerro en ${a.toFixed(1)}, ${b.toFixed(1)}: ${G.height(a, b)} contra ${z}`); }
+    for (const r of G.near(u, v, 4)) { const t = G.T.rows[r.i].p; if (inside(t[0], t[1], 1.3)) assert.ok(t[2] + 3.5 < z - C.bellyM || t[2] - 1 > z + V.line.cableM + 0.4, `la vía en ${t.map((x) => x.toFixed(1))} contra ${z.toFixed(1)}`); }
+    for (const r of G.along(u, v, 4)) if (r.q.trail.id !== "estacion" && inside(r.q.p[0], r.q.p[1], 0.6)) assert.ok(r.z + 3.2 < z - C.bellyM || r.z - 0.6 > z + V.line.cableM, `${r.q.trail.id} en ${r.q.p.map((x) => x.toFixed(1))} contra ${z.toFixed(1)}`);
+    if (!inHill) for (const t of trees) if (inside(t.o[0], t.o[1], t.r * 0.8)) assert.ok(t.o[2] + t.h < z - 0.3 || t.o[2] > z + 5, `${t.kind} en ${t.o.map((x) => x.toFixed(1))}, alto ${t.h.toFixed(1)}`);
+    for (const t of posts) assert.ok(!inside(...toIsleM(V, t.p).slice(0, 2), 0.42), "una torre");
+  }
+});
+
+test("para justo en las dos estaciones, quieta, y uno entra por su puerta", () => {
+  const ride = { V, form: "cableway", rM: 3.2, A: { id: "x" } }, top = { ...ride, V: { ...V, ...V.top } }, M = steady(V, 3, 0); M.want = 1;
+  for (const [dock, at] of [[0, ride], [1, top], [0, ride], [1, top]]) {
+    const seat = brakeTo(ride, M, dock); let t = 0, was = M.line; assert.ok(seat != null);
+    while (!M.docked && t < 60) { advanceMotion(ride, M, 1 / 30); t += 1 / 30; assert.ok(M.line - was < V.line.speedMS / 30 + 0.01 && M.line >= was); was = M.line; }
+    assert.ok(M.docked, `estación ${dock}`);
+    const F = seatFrame("cableway", V, 3.2, M, seat), way = boardWay(at, F, "in", 1.3, M);
+    assert.ok(abs(F.cab.p[2] - (dock ? V.top.standZ : 0.4)) < 0.02); assert.ok(!dock || abs(way[0][2] - V.top.standZ) < 0.01);
+    for (let i = 1; i < way.length; i++) assert.ok(abs(way[i][2] - way[i - 1][2]) < 0.3, `grada de ${way[i][2] - way[i - 1][2]}`);
+    release(M); for (let i = 0; i < 90; i++) { advanceMotion(ride, M, 1 / 30); assert.ok(abs(M.sway[0]) < 0.14); }
+    assert.equal(nextDock(V, M, seat >> 1).dock, 1 - dock); assert.ok(stopRoom(V, M) < 16);
+  }
+});
+
+test("la estación de la cumbre da a su sendero, y el brazo del tablado a la isla", () => {
+  const t = G.trails.find((q) => q.id === "estacion"), g = toIsleM(V, V.top.gates.in), a = t.rows[0].p;
+  assert.ok(G.along(g[0], g[1], 1.2).some((q) => q.q.trail === t && abs(q.z - V.top.standZ) < 0.1));
+  const F = cabinAt(V, { line: L.docks[1] }, 0), door = toIsleM(V, F.p.map((x, i) => x + F.s[i] * (C.halfM[1] + 0.3)));
+  assert.ok(hypot(door[0] - a[0], door[1] - a[1]) < 0.7, `${door} contra ${a}`);
+  const lot = world.feria[0], ppm = world.meta.pxPerMeter, I = world.attractions.find((q) => q.kind === "iriria"), m = G.trails.find((q) => q.id === "manglar").rows[0].p;
+  assert.ok(lot.mouths.some((b) => hypot(b.x - I.x - m[0] * ppm, b.y - I.y - m[1] * ppm) < b.w / 2));
+});
+
+test("el paso queda limpio: ni roca, ni arcos, ni gemas, ni palos por donde va la góndola", async () => {
+  await import("./lib/viteish.mjs"); const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js"), { cableway } = await import("../src/render/c2d/teleferico.js");
+  const line = Array.from({ length: Math.ceil(L.L / 0.4) }, (_, i) => { const q = L.at(i * 0.4); return { p: toIsleM(V, q.p), f: q.f }; }), cell = new Map(), key = (u, v) => Math.floor(u / 4) * 1000 + Math.floor(v / 4);
+  for (const q of line) for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) { const k = key(q.p[0] + a, q.p[1] + b); (cell.get(k) || cell.set(k, new Set()).get(k)).add(q); }
+  const isle = cloud((R) => coaster(R, { rM: 6, t: 0, ph: 0, V: ISLE, part: "still" }), 0.3, (p, m) => m < 4 && !cell.has(key(p[0], p[1])));
+  const own = cloud((R) => cableway(R, { rM: 3, t: 0, ph: 0, V, part: "still" }), 0.3).map(([u, v, z, tag]) => [...toIsleM(V, [u, v, z]), `teleférico, ${tag}`]);
+  const hits = new Map(); assert.ok(isle.length > 1e4 && own.length > 1e3);
+  for (const [u, v, z, tag] of [...isle, ...own]) for (const q of cell.get(key(u, v)) || []) {
+    const du = u - q.p[0], dv = v - q.p[1], x = du * q.f[0] + dv * q.f[1], y = Math.abs(dv * q.f[0] - du * q.f[1]), h = z - q.p[2];
+    if (Math.abs(x) > 0.25 || h < -C.bellyM || h > C.apexM + 0.05) continue;
+    // la panza, la pared con las bancas y la gente, y el alero
+    const half = h < 0 ? C.halfM[1] * 0.6 : h > C.eaveM - 0.15 ? C.halfM[1] + 0.22 : C.halfM[1] + 0.05;
+    if (y < half) { const k = `${tag} en ${[u, v].map((a) => Math.round(a / 4) * 4)}`; hits.set(k, [u, v, z].map((a) => +a.toFixed(1)).concat(`a ${h.toFixed(1)} m del piso`)); }
+  }
+  assert.equal(hits.size, 0, [...hits].slice(0, 25).map(([k, p]) => `${k}: ${p}`).join("\n"));
+});

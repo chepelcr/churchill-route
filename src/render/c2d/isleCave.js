@@ -47,10 +47,10 @@ export function rockLight(V) {
     return hex(tone(ink).map((x, q) => x * min(1.35, c[q])));
   };
 }
-/** Una cara de peña, con su luz. `eye`: un punto del lado de adentro. */
+/** Una cara de peña, con su luz por punta. `ink` puede ser la lista: cada punta toma la suya, y se salpican. `eye`: un punto del lado de adentro. */
 export function face(R, light, P, ink, eye) {
   const m = [0, 1, 2].map((k) => P.reduce((a, p) => a + p[k], 0) / P.length); let n = unit(cross(sub(P[1], P[0]), sub(P[2], P[0]))); if (dot(n, sub(eye, m)) < 0) n = n.map((x) => -x);
-  R.glowPoly(P, light(m, n, ink));
+  const C = P.map((p) => light(p, n, Array.isArray(ink) ? pick(ink, floor(rnd(p[0], p[1], p[2]) * 9)) : ink)); for (let i = 1; i + 1 < P.length; i++) R.skin([P[0], P[i], P[i + 1]], [C[0], C[i], C[i + 1]], null, true);
 }
 /** El mismo aparejo, pero alumbrado por las gemas: lo que se pinta con él adentro del cerro —la madera, las matas— toma su color. */
 export function litRig(R, light) {
@@ -59,6 +59,7 @@ export function litRig(R, light) {
   Q.line = (pts, w, ink) => { for (let i = 0; i + 1 < pts.length; i++) R.glowLine([pts[i], pts[i + 1]], w, light(pts[i].map((x, k) => (x + pts[i + 1][k]) / 2), [0, 0, 1], ink, true)); };
   Q.obox = (c, a, b, h, ink) => { for (const [e, x, y] of [[a, b, h], [b, a, h], [h, a, b]]) for (const g of [-1, 1]) { const o = c.map((v, k) => v + e[k] * g), P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => o.map((v, k) => v + x[k] * i + y[k] * j)); R.glowPoly(P, light(o, unit(e.map((v) => v * g)), ink)); } };
   Q.box = (x, y, z0, z1, w, d, ink) => Q.obox([x, y, (z0 + z1) / 2], [w / 2, 0, 0], [0, d / 2, 0], [0, 0, (z1 - z0) / 2], ink);
+  Q.skin = (P, inks, N) => R.skin(P, P.map((p, i) => light(p, unit(N[i]), Array.isArray(inks) ? inks[i] : inks, true)), N, true);
   return Q;
 }
 /** Una estalagmita (`up` 1) o una estalactita (-1), de caras. */

@@ -32,7 +32,7 @@ import FOOTBALL from "../../content/football.json" with { type: "json" };
 import { shotPoint } from "../../game/shootout.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
-import { parkCameraClear, parkWalkFloor } from "../../game/parkWalk.js";
+import { parkCameraClear, parkWalkFloor, walkerTopM } from "../../game/parkWalk.js";
 import { state as gameState } from "../../game/state.js";
 import { tuning } from "../../game/tuning.js";
 import { reliefAt } from "../centroRelief.js";
@@ -143,7 +143,7 @@ function personArm(walk, yaw, back = MOUNT.backM / Math.max(0.7, Math.min(1.5, g
 const clamp01 = (k) => Math.max(0, Math.min(1, k));
 function underSign(trip, arm) {
   if (trip.stage !== "enter" && trip.stage !== "away") return arm;
-  const G = trip.gates[trip.stage === "enter" ? "in" : "out"], [gx, gy, gz] = toWorld(trip.ride, [...G.p, 0]), flat = Math.cos(arm.pitch) * arm.dist;
+  const G = trip.gates[trip.stage === "enter" ? "in" : "out"], [gx, gy, gz] = toWorld(trip.ride, [...G.p, trip.ride.V.standZ || 0]), flat = Math.cos(arm.pitch) * arm.dist;
   const d = Math.hypot(arm.p[0] - Math.cos(arm.yaw) * flat - gx / ppm, arm.p[1] - Math.sin(arm.yaw) * flat - gy / ppm);
   const k = smooth(clamp01((MOUNT.signM[0] - d) / (MOUNT.signM[0] - MOUNT.signM[1]))), top = gz + RIDES.gate.heightM - RIDES.gate.boardM - MOUNT.signGapM;
   const over = arm.p[2] - Math.sin(arm.pitch) * arm.dist - top;
@@ -253,7 +253,9 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
       up: [0, 0, 1], fovDeg: 47, free: 1,
     } };
   }
-  const wantM = Math.min(C.maxDistM, Math.max(C.minDistM, C.backM / (tuning.zoom || 1) / (gameState.walkZoom || 1)));
+  // de los pies al pelo ocupa a lo sumo `fillK` del alto de la pantalla; sólo el pellizco acerca más que eso
+  const topM = walkerTopM(), fitM = topM / 2 / Math.tan(C.fovDeg * C.fillK * RAD / 2);
+  const wantM = Math.min(C.maxDistM, Math.max(C.minDistM, Math.max(fitM, C.backM / (tuning.zoom || 1)) / (gameState.walkZoom || 1)));
   const transitionRoom = walking ? 0 : Math.sin(Math.PI * walk.progress);
   const back = (wantM + 2 * transitionRoom) * Math.cos(walk.cameraPitch) * ppm;
   let limit = back;
@@ -283,9 +285,12 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   cam.fov += (C.fovDeg + (walk.running ? C.runFovDeg : 0) - cam.fov) * (1 - Math.exp(-k * 4));
   const local = walk.progress;
   const blend = reducedMotion ? (walk.phase === "boarding" ? 0 : 1) : local * local * (3 - 2 * local);
+  // mira a la mitad de la persona, vista desde el ojo: tanto aire bajo los pies como sobre el pelo. Alzar la mirada la baja
+  const awayM = Math.max(1.6, cam.dist / ppm), upM = cam.z - height, middle = (Math.atan2(topM - upM, awayM) - Math.atan2(upM, awayM)) / 2;
+  const aimUpM = upM + Math.tan(middle) * (awayM + C.aimAheadM) + Math.max(0, Math.sin(C.levelPitch) - tilt) * C.lookUpM;
   const follow = {
     eye: [cam.x, cam.y, cam.z],
-    aim: [actor.x + c * ppm * C.aimAheadM, actor.y + s * ppm * C.aimAheadM, height + Math.max(0.35, 1.4 - tilt * 5.8)],
+    aim: [actor.x + c * ppm * C.aimAheadM, actor.y + s * ppm * C.aimAheadM, height + aimUpM],
     up: [0, 0, 1], fovDeg: cam.fov,
   };
   if (walk.photo?.subject) {

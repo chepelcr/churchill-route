@@ -1,5 +1,6 @@
 // LA VÍA DE LA MONTAÑA RUSA — una curva cerrada que pasa por los puntos del registro (`feriaAssets.json → iriria.view3d.
 // coaster.points`: [u, v, alto] en metros del juego), con su peralte. Puro. Se pregunta en METROS recorridos.
+// Con `coaster.water` es un canal de agua: la Tuca Loca (`tuca.view3d`).
 // LOS LOOPS (`coaster.loops`) se arman aparte, cada uno entre dos de esos puntos: ahí el riel da la vuelta entera y el tren va de cabeza.
 const G = 9.8, STEP = 0.4, { cos, sin, hypot, sqrt, max, min } = Math;
 const cache = new WeakMap();
@@ -58,6 +59,15 @@ export function coasterTrack(V) {
     r.v = sqrt(C.topMS ** 2 + 2 * G * C.fallK * max(0, H - r.p[2]) * (1 - (C.lossK || 0) * max(0, i / N * L - peak) / L));
     r.lean = r.loop ? 0 : max(-C.maxBank, min(C.maxBank, turn * r.v * r.v / G));
   });
+  // EL AGUA (`water`, la Tuca Loca): en lo plano manda la corriente (`floatMS`), en la caída la gravedad, y en la poza el agua la frena
+  if (C.water) {
+    const F = C.water, d = L / N, i0 = Math.round(peak / d); let q = F.floatMS ** 2, fell = false;
+    for (let k = 0; k < N; k++) {
+      const r = wrap(i0 + k), down = r.p[2] - wrap(i0 + k + 1).p[2], steep = down / d > 0.12; if (i0 + k >= N) { r.v = F.floatMS; continue; }
+      if (steep) fell = true; r.v = sqrt(q);
+      q = max(F.floatMS ** 2 * 0.8, q + 2 * G * C.fallK * down - (steep ? F.chuteDrag : fell ? F.poolDrag : F.drag) * (q - F.floatMS ** 2) * d);
+    }
+  }
   // cuánto falta para el lazo, en metros: ahí el peralte se endereza
   const loops = (C.loops || []).map((K) => { const at = rows.flatMap((r, i) => r.loop === K ? [i / N * L] : []); return { K, from: at[0], to: at.at(-1) }; }), off = (m) => min(1e9, ...loops.map(({ from, to }) => m < from ? from - m : m > to ? m - to : 0));
   const loopK = (s) => max(0, 1 - off(((s % L) + L) % L) / 7);

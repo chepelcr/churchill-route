@@ -363,7 +363,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       ride.group.rotation.y = -item.angle;
       ride.update(phase, slot, open, wheelchair);
     },
-    fixedRig(key, item, rigPpm, paint) {
+    /** `pixel`: la piel de cuadritos (`pixelSkin.js`), si ese lugar la lleva. */
+    fixedRig(key, item, rigPpm, paint, { pixel = null } = {}) {
       const { x, y, angle } = item;
       const z = ground(x, y);
       const lightKey = key + ":lights";
@@ -376,11 +377,11 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       }
       const faces = new Faces(), bulbs = new Faces(), decals = [];
       const keep = (fn) => (o) => { decals.push(() => fn(o)); fn(o); };
-      const rig = meshRig(faces, x, y, angle, rigPpm, z, null, { emissive: bulbs, onText: keep(rigText), onPanel: keep(rigPanel) });
+      const rig = meshRig(faces, x, y, angle, rigPpm, z, null, { emissive: bulbs, onText: keep(rigText), onPanel: keep(rigPanel), round: !!pixel });
       paint(rig, item);
       rig.flush();
-      commit(key, faces, { stable: true });
-      commit(lightKey, bulbs, { stable: true, material: materials.lenses });
+      commit(key, faces, { stable: true, material: pixel ? materials.pixels(pixel).solid : materials.structures });
+      commit(lightKey, bulbs, { stable: true, material: pixel ? materials.pixels(pixel).glow : materials.lenses });
       Object.assign(statics.get(key), { item, z, decals });
       if (bulbs.positions.length) statics.get(lightKey).mesh.castShadow = false;
     },
@@ -507,7 +508,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         append(lenses, bulbs);
         lenses.sig = (Math.imul(lenses.sig, 31) + bulbs.sig) | 0;
       }
-      commit(key, faces, { stable: true });
+      commit(key, faces, { stable: true, material: materials.pixels("flora").solid });
       const entry = statics.get(key);
       if (entry) Object.assign(entry, { recipe, bulbs });
     },

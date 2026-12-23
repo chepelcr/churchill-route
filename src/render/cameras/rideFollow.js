@@ -6,6 +6,8 @@
 //        "frame"  pegada al asiento (`atM`: adelante, hacia afuera, arriba): se mece y se voltea con él
 //        "track"  en la montaña rusa, sobre la MISMA VÍA, `m` metros adelante: pasa por donde pasa el tren, así que nunca se
 //                 mete en el cerro, en una cueva ni en una copa. Lo que se corre a un lado se recoge donde no hay campo
+import FERIA from "../c2d/feriaAssets.json" with { type: "json" };
+import { cabinAt, cabinS, cableLoop, toIsleM } from "../../game/cableway.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { put } from "../../game/feriaMotion.js";
 import { forest, isleOf } from "../../domain/isle.js";
@@ -23,6 +25,9 @@ export function openAt(V, q, pad = 0.45) {
   if (V.gates.rectM[3] < q[1] && isleOf(V).height(q[0], q[1]) + pad > q[2]) return false;
   return !forest(V).some((t) => { const d = hypot(t.o[0] - q[0], t.o[1] - q[1]); return d < t.r + pad && q[2] < t.o[2] + t.h + pad && (d < 0.5 + pad || q[2] > t.o[2] + t.h * 0.3 - pad); });
 }
+const ISLE = FERIA.iriria.view3d;
+/** ¿Hay aire en `q` (marco del teleférico)? Adentro de la montaña, sólo por el eje de la línea. */
+function airAt(V, q) { const p = toIsleM(V, q), G = isleOf(ISLE); return p[1] < 11 ? q[2] > 0.8 : G.height(p[0], p[1]) + 0.6 < p[2] && !G.hallAt(...p) && openAt(ISLE, p); }
 /** El ojo sobre la vía: `phi` 0 lo ve de frente, ±π por la espalda; `k` cuánto se sale de ella. En 0 va encima del riel,
  *  `side` 1 adelante o -1 atrás: nunca de lado, que ahí iría parado sobre quien va sentado. */
 export function trackEye(V, s, K, phi, lift, zoom, k, side = cos(phi) < 0 ? -1 : 1) {
@@ -31,6 +36,7 @@ export function trackEye(V, s, K, phi, lift, zoom, k, side = cos(phi) < 0 ? -1 :
 }
 /** ¿Va por la cueva a `s` metros, o a menos de `m` de una boca? */
 export function inCave(V, s, m = 4) {
+  if (!V.isle) return false;
   const G = isleOf(V), T = G.T, at = (x) => G.inside[((Math.round(x / T.L * T.N) % T.N) + T.N) % T.N];
   for (let d = -m; d <= m; d += 1) if (at(s + d)) return true;
   return false;
@@ -59,6 +65,12 @@ export function followRide({ V, M, seat, F, orbit, zoom = 1, dt, mem, clear = ()
     eye = trackEye(V, s, K, phi, orbit.pitch, zoom, mem.k, side);
     // en el loop la cámara se pone de cabeza con el tren
     const T = coasterTrack(V), w = T.loopK(s); if (w > 0) { const u = T.at(s).up; up = up.map((x, i) => mix(x, u[i], w)); }
+  } else if (K.from === "cable") {
+    // por la misma línea, detrás o delante de la góndola; de lado sólo donde hay aire
+    const s = cabinS(V, M, seat >> 1), L = cableLoop(V), phi = K.deg * RAD + orbit.yaw, D = K.m * zoom, side = cos(phi) < 0 ? -1 : 1, here = cabinAt(V, M, seat >> 1);
+    const spot = (k) => { const G = L.at(s + D * mix(side, cos(phi), k)), w = D * sin(phi) * k; return [G.p[0] - here.s[0] * w, G.p[1] - here.s[1] * w, max(G.p[2], here.p[2]) + K.upM + max(-0.6, sin(orbit.pitch)) * D * k]; };
+    let k = 1; for (; k > 0; k -= 0.25) { const q = spot(k), eyes = [here.p[0], here.p[1], here.p[2] + 1.6]; if ([1, 0.75, 0.5].every((e) => airAt(V, q.map((x, i) => mix(eyes[i], x, e))))) break; }
+    mem.k = mem.k == null ? max(0, k) : mix(mem.k, max(0, k), ease(k < mem.k ? 6 : 1.4)); eye = spot(mem.k);
   } else if (K.from === "frame") {
     const c = cos(orbit.yaw), n = sin(orbit.yaw), x = K.atM[0], z = K.atM[2],
       // siempre por el lado de afuera: por el de adentro se le atraviesa quien va en la banca de al lado

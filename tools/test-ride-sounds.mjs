@@ -27,7 +27,10 @@ test("todo juego que se monta suena, y cada golpe que nombra es una receta", () 
 test("la montaña rusa sube a clac, clac, clac; se suelta una vez y ahí queda sólo el viento", () => {
   const all = listen("iriria", 100), L = coasterTrack(FERIA.iriria.view3d).L, rows = all.filter((r) => r.s < all[0].s + L - 1), clacks = said(rows, "ride_clack"), drop = said(rows, "ride_release");
   assert.ok(clacks.length > 20, `${clacks.length} golpes de cadena`); assert.equal(drop.length, 1);
-  assert.ok(clacks.at(-1).t <= drop[0].t + 0.05, "después de soltarse no hay cadena");
+  const after = clacks.filter((r) => r.t > drop[0].t + 0.05), T = coasterTrack(FERIA.iriria.view3d);
+  // en las demás cuestas vuelve el traca-traca, y en ninguna bajada
+  assert.ok(after.length > 25, `${after.length} dientes en las otras cuestas`); assert.ok(after.every((r) => T.at(r.s - 8).f[2] > -0.25), "de bajada no hay cadena");
+  clacks.splice(clacks.length - after.length);
   const gaps = clacks.slice(6).map((c, i) => c.t - clacks[i + 5].t), mean = gaps.reduce((a, b) => a + b) / gaps.length;
   assert.ok(mean > 0.14 && mean < 0.35, `uno cada ${mean.toFixed(2)} s`); assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.06, "parejo");
   assert.ok(rows.filter((r) => r.t < drop[0].t).every((r) => r.air === 0), "subiendo no silba");

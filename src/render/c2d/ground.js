@@ -13,7 +13,7 @@ import {
   floraSeed, paintFloraSpecies, resolveFloraMixSpecies,
 } from "./floraShapes.js";
 import { beginFloraBatchIfIdle, endFloraBatch, paintFlora } from "./flora.js";
-import { aabbInView, ctx, flatMultiPath, hash01, textureScale, weatherColors } from "./gfx.js";
+import { aabbInView, asTexture, ctx, flatMultiPath, hash01, mixColor, textureScale, weatherColors } from "./gfx.js";
 import { overlayTexture, paintScatter } from "./materials.js";
 import {
   drawCurrents, drawRipples, drawShoreBreak, drawSwell, isBalneario,
@@ -25,7 +25,8 @@ function drawWaterAll(view, t) {
   const C = weatherColors();
   const g = ctx.createLinearGradient(0, view.y0, 0, view.y1);
   g.addColorStop(0, C.waterTop); g.addColorStop(1, C.waterBot);
-  ctx.fillStyle = g;
+  // como textura del suelo 3D, de un solo tono: el degradé empezaba de nuevo en cada pedazo y el mar salía cortado en franjas
+  ctx.fillStyle = asTexture() ? mixColor(C.waterTop, C.waterBot, 0.45) : g;
   ctx.fillRect(view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0);
   // EL OLEAJE, replacing the flat shimmer rows that used to live here. They
   // ran dead horizontal at a fixed spacing, so the gulf read as a striped

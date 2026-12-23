@@ -2069,3 +2069,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .launch-status { display: grid; justify-items: center; gap: 10px; font-weight: 600; }
 .launch-status span { width: 34px; height: 34px; border-radius: 50%; border: 4px solid rgba(var(--fg-rgb), 0.25); border-top-color: var(--gold); animation: launch-spin 0.9s linear infinite; }
 @keyframes launch-spin { to { transform: rotate(1turn); } }
+/* entrar de una vez a un lugar: nada del mundo a medio armar se ve detrás */
+.launch-card { background: var(--deep); }
+.boot-screen.arrival { z-index: 60; }
+.boot-screen.arrival .launch-status { color: var(--lrc-lagoon-ink); }
+.boot-screen.arrival .title-main { margin: 0; }

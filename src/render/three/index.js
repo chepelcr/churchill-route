@@ -17,6 +17,7 @@ import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel, lu
 import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
 import { createGloss } from "./gloss.js";
+import { pixelSkin } from "./pixelSkin.js";
 import { createSky } from "./sky3d.js";
 import { moonGlow } from "../../game/sky.js";
 import { ambientLight } from "../lightModel.js";
@@ -165,6 +166,11 @@ export function setupPerspective(canvas) {
   lamps3d.apply(materials.vehicles);
   lamps3d.apply(materials.veiled);
   Object.assign(materials, createGloss(lamps3d.apply, Math.min(renderer.capabilities.getMaxAnisotropy(), software ? 4 : EFFECTS.view3d.groundAnisotropy)));
+  const pixelSets = new Map();
+  materials.pixels = (name) => {
+    if (!pixelSets.has(name)) { const S = MATERIALS.voxelSkin[name]; const solid = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }); lamps3d.apply(solid); pixelSets.set(name, { solid: pixelSkin(solid, S), glow: pixelSkin(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), S) }); }
+    return pixelSets.get(name);
+  };
   const groundDetail = createGroundDetail(materials.structures, lamps3d.apply);
   scene.add(groundDetail.group);
   const feriaDeck = createFeriaDeck(lamps3d.apply, Math.min(renderer.capabilities.getMaxAnisotropy(), software ? 4 : EFFECTS.view3d.groundAnisotropy));

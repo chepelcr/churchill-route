@@ -39,6 +39,7 @@ Las horas de la lechuza, el cuyeo, los congos y el pájaro campana son de conoci
 | El nombre | Iriria, la niña tierra, se volvió la tierra fértil. UNA, <https://repositorio.una.ac.cr/bitstreams/94cdb697-7a90-47b0-a0b6-1938250120fb/download>; <https://en.wikipedia.org/wiki/Talamancan_mythology> |
 | La danta que va adelante del tren, y los animales sueltos | Duwàlök, rey y dueño de los animales, cura a la danta herida. UCR, <https://cian.fcs.ucr.ac.cr/images/Libros/Tradicion_oral_indigena_costarricense_11.pdf> |
 | Los murciélagos colgados en la cueva | Quedaron así por lo que cuenta la historia de Iriria (UNA, la misma) |
+| Las góndolas del teleférico | La jícara, un recipiente de uso cotidiano; su labrado es geometría del juego, no copia de una pieza |
 | Los cacaotales | El cacao en la tradición bribri (UNA y UCR, las mismas) |
 
 Las páginas se encontraron por buscador y se leyeron en sus resúmenes: desde el entorno donde se hizo esto no se podían abrir.

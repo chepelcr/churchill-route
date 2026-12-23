@@ -3,12 +3,12 @@
 // juego está parado. Puro: `rideSound` dice cuánto suenan el motor, el viento y el rodar, y qué golpes caen en este cuadro.
 // Cuánto, a qué tono y con qué golpes, en `audio.json → voices.rides`; quien lo toca es `audio.js → rides`.
 import { hash01 } from "../render/c2d/primitives.js";
-import { coasterState } from "./coasterTrack.js";
+import { coasterState, coasterTrack } from "./coasterTrack.js";
 
 const TAU = Math.PI * 2, { abs, cos, floor, max, min, sin, sign } = Math;
 const unit = (x) => max(0, min(1, x));
 
-/** Lo que cada forma cuenta de sí misma: `drive` (el motor, 0..1), `air` (el viento), `roll`, `pitch` (lo que sube el tono),
+/** Lo que cada forma cuenta de sí misma: `drive` (el motor, 0..1), `air` (el viento), `roll`, `rub` (el roce del metal), `pitch` (lo que sube el tono),
  *  `beat` (un contador: cada vez que cambia de entero suena el golpe `K.beat`) y `cue` (golpes sueltos de este cuadro). */
 const FORMS = {
   wheel: ({ V, M }) => ({ drive: M.power, air: M.power * 0.6, pitch: M.power, beat: M.spin / TAU * V.cabins }),
@@ -34,16 +34,29 @@ const FORMS = {
     mem.other = n;
     return { drive: 0.7 + 0.3 * mine, air: 0, roll: 0.4 + 0.6 * mine, pitch: mine, beat: 0, cue: [M.car && M.car.hit > (was.hit || 0) + 0.02 && "ride_bump", other && ["ride_bump", 0.35]] };
   },
-  // LA MONTAÑA RUSA: la cadena la sube diente por diente; en la cima se suelta, y de ahí en adelante es viento y riel
-  coaster: ({ V, M, was, K }) => {
-    const { lift, left, top } = coasterState(V, M), v = unit((M.v || 0) / top), moving = (M.v || 0) > 0.2;
-    const braking = !lift && left < 26 && moving;
+  // EL TELEFÉRICO: casi callado; el cable zumba y tac-tac al pasar por cada torre
+  cableway: ({ V, M }) => { const v = unit((M.v || 0) / V.line.speedMS); return { drive: v * 0.6, air: v * 0.5, roll: v * 0.6, pitch: v, beat: (M.line || 0) / V.line.postEveryM, cue: [] }; },
+  // LA TUCA LOCA: la cadena que la sube, el agua que corre siempre, la caída que chifla y el planazo contra la poza
+  flume: ({ V, M, was, mem, K }) => {
+    const { lift, top } = coasterState(V, M), v = unit((M.v || 0) / top), T = coasterTrack(V), slope = (T.at(M.s + 2).p[2] - T.at(M.s - 2).p[2]) / 4, up = lift && slope > 0.1 && (M.v || 0) > 0.2;
+    if (up) mem.teeth = (mem.teeth || 0) + max(0, M.s - (mem.s ?? M.s)) / K.beatM; mem.s = M.s;
+    const hit = M.splash != null && M.splash !== mem.splash && mem.splash !== undefined; mem.splash = M.splash ?? null;
+    return { lift: up, drive: up ? 1 : 0.25, air: v ** 1.4, roll: 0.35 + 0.65 * v, pitch: v, beat: up ? mem.teeth : null, cue: [hit && "ride_splash", was.lift && !up && slope > -0.1 && "ride_release"] };
+  },
+  // LA MONTAÑA RUSA: la cadena la sube diente por diente, y en cada cuesta que sigue vuelve el traca-traca de los dientes que no la
+  // dejan devolverse, más lento mientras más se frena; de bajada chifla el viento y se oye el roce de las ruedas en el riel
+  coaster: ({ V, M, was, mem, K }) => {
+    const { lift, left, top } = coasterState(V, M), v = unit((M.v || 0) / top), moving = (M.v || 0) > 0.2, T = coasterTrack(V), mid = M.s - V.cars * V.coaster.gapM / 2;
+    const slope = (T.at(mid + 5).p[2] - T.at(mid - 5).p[2]) / 10, up = !lift && moving && T.loopK(mid) < 0.2 && slope > (was.up ? 0.08 : 0.16), down = unit(-slope * 1.6), braking = !lift && left < 26 && moving;
+    mem.teeth = (mem.teeth || 0) + max(0, M.s - (mem.s ?? M.s)) / (lift ? K.beatM : max(K.beatM, (M.v || 0) / K.climbHz)); mem.s = M.s;
     return {
-      lift, drive: lift && moving ? 1 : 0, air: lift ? 0 : v ** 1.7, roll: moving ? 0.25 + 0.75 * v : 0, pitch: v, beat: lift ? M.s / K.beatM : null,
-      braking, cue: [was.lift && !lift && moving && "ride_release", braking && !was.braking && "ride_hiss"],
+      lift, up, drive: lift && moving ? 1 : up ? 0.75 : 0, air: lift ? 0 : up ? v ** 1.5 * 0.5 : v ** 1.3 * (0.6 + 0.5 * down), roll: moving ? 0.35 + 0.65 * unit(v + down * 0.25) : 0, pitch: v, beat: lift || up ? mem.teeth : null,
+      rub: moving ? v * (0.45 + 0.55 * unit(bendOf(T, mid) * 7)) : 0, braking, cue: [was.lift && !lift && moving && "ride_release", braking && !was.braking && "ride_hiss"],
     };
   },
 };
+// cuánto dobla la vía ahí (1/m): en la curva las ruedas se arriman al riel y chilla más
+const bendOf = (T, s) => { const a = T.at(s - 2.5).f, b = T.at(s + 2.5).f; return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 5; };
 const swung = (M, was) => !!was.dir && sign(M.w) !== was.dir && abs(M.th) > 0.35;
 
 /** Un cuadro de sonido de un juego. `mem`: lo que recuerda de un cuadro a otro (uno por juego). null si esa forma no suena. */
@@ -56,7 +69,7 @@ export function rideSound({ form, V }, M, mem, K) {
   const gate = !!(M.gates?.in?.on || M.gates?.out?.on), docked = !!M.docked;
   if (mem.was && gate !== was.gate) cues.push(["ride_gate", 0.8]);
   if (mem.was && docked && !was.docked && form !== "coaster") cues.push(["ride_hiss", 0.7]);
-  mem.was = { beat, gate, docked, over: !!M.over, dir: abs(M.w || 0) > 0.02 ? sign(M.w) : was.dir, hit: M.car?.hit, lift: S.lift, braking: S.braking };
-  return { drive: unit(S.drive || 0), air: unit(S.air || 0), roll: unit(S.roll || 0), pitch: unit(S.pitch || 0), cues };
+  mem.was = { beat, gate, docked, over: !!M.over, dir: abs(M.w || 0) > 0.02 ? sign(M.w) : was.dir, hit: M.car?.hit, lift: S.lift, up: S.up, braking: S.braking };
+  return { drive: unit(S.drive || 0), air: unit(S.air || 0), roll: unit(S.roll || 0), rub: unit(S.rub || 0), pitch: unit(S.pitch || 0), cues };
 }
 export const RIDE_SOUND_FORMS = Object.freeze(Object.keys(FORMS));

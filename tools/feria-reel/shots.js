@@ -54,6 +54,7 @@ export async function setup(index) {
   let clock = startOf[index] / FPS - Math.round(shot.warmS * FPS) * dt;
   const step = () => { clock += dt; state.showS = clock; for (const [A, r] of rides) motionOf(A, r.V, clock, 0); advanceEntities(dt, false); state.cam.x = focus[0] * ppm; state.cam.y = focus[1] * ppm; };
   for (let i = 0; i < Math.round(shot.warmS * FPS); i++) { step(); if (i % 60 === 0) { maintainStreaming(); await new Promise((r) => setTimeout(r)); } }
+  for (const [A, r] of rides) if (shot.set?.[A.id]) Object.assign(motionOf(A, r.V, clock, 0), shot.set[A.id]);
   const p0 = plan.points[0], drone = createDrone({ x: p0.at[0], y: p0.at[1], z: ground(...p0.at) + p0.at[2] });
   const d0 = p0.look.map((v, i) => v - p0.at[i]); drone.yaw = Math.atan2(d0[1], d0[0]); drone.pitch = Math.atan2(d0[2], Math.hypot(d0[0], d0[1]));
   { const c = autopilot(drone, plan, 0, ground); [drone.vx, drone.vy, drone.vz] = c.velocity; }

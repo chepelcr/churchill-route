@@ -74,8 +74,9 @@ test("todos los juegos que se montan dejan un asiento libre", () => {
 
 test("de la puerta al asiento se sube por gradas: nunca un escalón que haya que brincar", () => {
   for (const [kind, art] of Object.entries(FERIA)) {
-    const V = art.view3d; if (!V?.ride) continue;
-    const rM = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, iriria: 6.08, carrusel: 6.72, tazas: 7.04, chocones: 32 }[kind], S = SEATS[V.form], G = gatesOf(V);
+    // el teleférico se aborda a ras del tablado, con un escalón: lo suyo está en test-cableway.mjs
+    const V = art.view3d; if (!V?.ride || V.line) continue;
+    const rM = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, iriria: 6.08, carrusel: 6.72, tazas: 7.04, chocones: 32, teleferico: 3.2, tuca: 6 }[kind], S = SEATS[V.form], G = gatesOf(V);
     assert.ok(V.gates && V.landing, `${kind}: sin puertas o sin plataforma`);
     assert.ok(Math.hypot(G.in.p[0] - G.out.p[0], G.in.p[1] - G.out.p[1]) > GATE.wM + 1, `${kind}: la entrada y la salida se pisan`);
     for (const key of ["in", "out"]) {
@@ -111,7 +112,7 @@ test("por cada puerta pasa la persona más alta con afro, sin tocar el letrero",
   for (const [kind, { view3d: V }] of Object.entries(FERIA)) { const st = V?.coaster?.station; if (st) assert.ok(st.roofM - st.hM > top * k + 0.2, kind); }
 });
 
-const RADII = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, iriria: 6.08, carrusel: 6.72, tazas: 7.04, chocones: 32 };
+const RADII = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, iriria: 6.08, carrusel: 6.72, tazas: 7.04, chocones: 32, teleferico: 3.2, tuca: 6 };
 test("la persona más grande con afro cabe sentada: ni por los lados, ni en el techo, ni en el respaldo de al lado", async () => {
   const { biggest, seatedBody } = await import("./lib/seatedBody.mjs");
   const B = Object.values(seatedBody(biggest())), lo = (k) => Math.min(...B.map((b) => b[k])), hi = (k) => Math.max(...B.map((b) => b[k]));
@@ -121,6 +122,7 @@ test("la persona más grande con afro cabe sentada: ni por los lados, ni en el t
   const w = V("rueda"), W2 = w.cabinM[0] / 2, at = w.cabinM[0] * 0.26;
   fits("rueda", { back: W2 - at, half: w.cabinM[1] / 2, top: w.cabinM[2] - 0.32 - (w.benchM - BENCH) });
   assert.ok(w.depthM / 2 > w.cabinM[1] / 2, "la góndola pasa entre los dos aros");
+  const j = V("teleferico").cabin; fits("teleferico", { back: j.halfM[0] - j.seatM - 0.14, front: j.seatM, half: j.halfM[1] * 0.94, top: j.eaveM - (j.benchM - BENCH) });
   const h = V("martillo"), feet = h.seatHM - BENCH;
   fits("martillo", { top: h.cabM[2] / 2 - feet, half: h.cabM[1] / 2 - h.sideM + (h.sideM - body.half) });
   assert.ok(h.cabM[1] / 2 - h.sideM >= wide, "no se sale por la ventana"); assert.ok(h.sideM * 2 >= wide * 2, "caben dos por fila");

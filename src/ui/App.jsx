@@ -15,6 +15,7 @@ import StageBrief from "./screens/StageBrief.jsx";
 import ModeBrief from "./screens/ModeBrief.jsx";
 import RealmPick from "./screens/RealmPick.jsx";
 import LaunchScreen from "./screens/LaunchScreen.jsx";
+import ArrivalScreen from "./ArrivalScreen.jsx";
 import { clearLaunch, readLaunch } from "../app/launch.js";
 import PassageScreen from "./screens/PassageScreen.jsx";
 import PenaltiesScreen from "./screens/PenaltiesScreen.jsx";
@@ -52,6 +53,7 @@ import useProfileAccount, { profileAccountsEnabled } from "./useProfileAccount.j
 //: is a room tone, not a beach.
 const MENU_SEA = 0.55;
 
+const ARRIVAL_OUT_MS = 500;   // lo que dura `boot-out` (styles.css)
 export default function App() {
   // screens: boot (every launch) | intro (first run only) | title | stagepick |
   //          brief | playing | paused | over | settings | supporters | shop | vehpick
@@ -93,6 +95,17 @@ export default function App() {
   // UN ENLACE O UN CÓDIGO QR (`app/launch.js`): salta la portada y el tutorial y entra de una vez a su lugar. Quien no
   // tiene perfil crea su nombre y su personaje primero, sin los mensajes del puerto.
   const [launch, setLaunch] = useState(readLaunch);
+  // a dónde se está entrando de una vez (`ArrivalScreen.jsx`): { id, out }
+  const [arrival, setArrival] = useState(null);
+  const arrive = async (id, enter, next) => {
+    setArrival({ id });
+    let ready = false;
+    try { ready = await enter(); } finally {
+      if (!ready) setArrival(null);
+      else { setScreen(next); setArrival({ id, out: true }); setTimeout(() => setArrival(null), ARRIVAL_OUT_MS); }
+    }
+    return ready;
+  };
 
   function leaveBoot() {
     if (launch) Game.prefetchParkWalk();   // el lugar se va cargando mientras se crea el perfil
@@ -423,9 +436,7 @@ export default function App() {
           {screen === UI_SCREEN.REALMPICK && <RealmPick onDirect={async (id) => {
             enterImmersive();
             const enter = { penalties: Game.enterPenalties, villa: Game.enterVilla, feria: Game.enterFeria }[id];
-            const ready = await enter(() => screenRef.current === UI_SCREEN.REALMPICK);
-            if (ready) setScreen(id === "penalties" ? UI_SCREEN.PENALTIES : UI_SCREEN.PLAYING);
-            return ready;
+            return arrive(id, () => enter(() => screenRef.current === UI_SCREEN.REALMPICK), id === "penalties" ? UI_SCREEN.PENALTIES : UI_SCREEN.PLAYING);
           }} onPick={pickRealm} onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.LAUNCH && launch && <LaunchScreen link={launch}
             onEnter={async () => {
@@ -466,6 +477,7 @@ export default function App() {
       {holiday && ![UI_SCREEN.PLAYING, UI_SCREEN.PENALTIES, UI_SCREEN.RAILWAY].includes(screen) &&
         <HolidayTrim boot={screen === UI_SCREEN.BOOT} title={screen === UI_SCREEN.TITLE} />}
       {showRotatePrompt && <RotatePrompt onContinue={() => setAllowPortrait(true)} />}
+      {arrival && <ArrivalScreen {...arrival} />}
       <UpdateBanner />
     </>
   );

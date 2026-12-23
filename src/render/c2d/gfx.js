@@ -161,6 +161,8 @@ function weatherColors() {
 //: el suelo que se pinta como textura (`three/ground.js`) va a su propia escala, no a la del zoom de la pantalla
 let TEXTURE_K = 0;
 export function withTextureScale(k, paint) { const was = TEXTURE_K; TEXTURE_K = k; try { return paint(); } finally { TEXTURE_K = was; } }
+/** ¿Se está pintando un pedazo de suelo como textura? Ahí cada pedazo tiene su propia vista: lo que dependa de ella se corta en la orilla. */
+export const asTexture = () => TEXTURE_K > 0;
 function textureScale() { return TEXTURE_K || ZOOM * dpr; }
 
 function flatAABB(pts) {

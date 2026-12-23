@@ -269,6 +269,14 @@ def place_feria(ctx, project_ll):
         else:
             beach += 1
     cells |= seams
+    # EL BRAZO (`wingLL`): más tablado, sin mover el centro ni el rumbo del lote.
+    wing = [project_ll(lat, lon) for lat, lon in FERIA_DEF.get("wingLL") or []]
+    if wing:
+        w0, w1 = (raster.cell_of(min(p[0] for p in wing), min(p[1] for p in wing)),
+                  raster.cell_of(max(p[0] for p in wing), max(p[1] for p in wing)))
+        cells |= {(c, r) for r in range(w0[1], w1[1] + 1) for c in range(w0[0], w1[0] + 1)
+                  if raster.in_bounds(c, r) and raster.at(c, r) in take
+                  and point_in_poly(((c + 0.5) * GRID_CELL, (r + 0.5) * GRID_CELL), wing)}
     if not cells:
         ctx.failures.append("feria(el contorno mapeado no cubre nada de malecón)")
         return None, None, None
@@ -318,6 +326,9 @@ def place_feria(ctx, project_ll):
     if entrance:
         lot["entrance"] = entrance
         lot["ramp"] = outline_polys(ramp, GRID_CELL) if ramp else []
+    if FERIA_DEF.get("mouths"):
+        lot["mouths"] = [{"x": round(x), "y": round(y), "w": round(m["w"])} for m in FERIA_DEF["mouths"]
+                         for x, y in [project_ll(*m["ll"])]]
     if FERIA_DEF.get("sign"):
         lot["sign"] = FERIA_DEF["sign"]
     log("feria", f"tablado mapeado ({len(outline)} vértices) en ({round(lx)},{round(ly)}) "

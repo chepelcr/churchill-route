@@ -293,7 +293,7 @@ function unlock() {
     const a = osc("sawtooth"), b = osc("square"), cut = ctx.createBiquadFilter(), motor = ctx.createGain();
     cut.type = "lowpass"; motor.gain.value = 0; b.detune.value = -1207;
     a.connect(cut); b.connect(cut); cut.connect(motor); motor.connect(busOf("rides"));
-    return { id: null, a, b, cut, motor, air: bed("bandpass"), roll: bed("lowpass") };
+    return { id: null, a, b, cut, motor, air: bed("bandpass"), roll: bed("lowpass"), rub: bed("bandpass"), ring: bed("bandpass") };
   });
 
   // LA ISLA: por parlante, un fondo de ruido filtrado que respira (la marea sumada a su ganancia)
@@ -825,7 +825,7 @@ export const sfx = {
    *  (`game/feriaSound.js`). Cada uno conserva su voz mientras suene; una voz que cambia de juego primero calla. */
   rides(list) {
     if (!ridesV.length || !ctx || ctx.state !== "running") return;
-    const now = ctx.currentTime, C = AUDIO.voices.rides, hush = (V) => { for (const g of [V.motor, V.air.g, V.roll.g]) g.gain.setTargetAtTime(0, now, 0.12); };
+    const now = ctx.currentTime, C = AUDIO.voices.rides, hush = (V) => { for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, now, 0.12); };
     for (const V of ridesV) if (V.id && !list.some((r) => r.id === V.id)) { V.id = null; V.freeAt = now + 0.4; hush(V); }
     for (const { id, form, level, S } of list) {
       const K = C.forms[form];
@@ -835,9 +835,14 @@ export const sfx = {
       if (V.id !== id) { V.id = id; V.a.type = K.motor?.type || "sawtooth"; V.air.f.Q.value = K.air?.q ?? 0.8; }
       if (K.motor) { const hz = mix(K.motor.hz, S.pitch); set(V.a.frequency, hz, 0.15); set(V.b.frequency, hz, 0.15); set(V.cut.frequency, mix(K.motor.cutHz, S.pitch), 0.15); }
       set(V.motor.gain, K.motor ? S.drive * level * K.motor.gain : 0);
-      if (K.air) set(V.air.f.frequency, mix(K.air.hz, S.air));
+      if (K.air) set(V.air.f.frequency, mix(K.air.hz, S.air) * (S.bend ?? 1));
       set(V.air.g.gain, K.air ? S.air * level * K.air.gain : 0);
-      if (K.roll) set(V.roll.f.frequency, mix(K.roll.hz, S.pitch));
+      if (K.roll) set(V.roll.f.frequency, mix(K.roll.hz, S.pitch) * (S.bend ?? 1));
+      // el roce de las ruedas en el riel: dos bandas angostas que chillan juntas, con su tono según pase
+      for (const [i, B] of [V.rub, V.ring].entries()) {
+        if (K.rub) { B.f.Q.value = K.rub.q[i]; set(B.f.frequency, mix(K.rub.hz, S.pitch) * (i ? K.rub.ringK : 1) * (S.bend ?? 1)); }
+        set(B.g.gain, K.rub ? S.rub * level * K.rub.gain[i] : 0);
+      }
       set(V.roll.g.gain, K.roll ? S.roll * level * K.roll.gain : 0);
     }
   },
@@ -938,7 +943,7 @@ export const sfx = {
       djV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       djV.set.stop();
     }
-    for (const V of ridesV) for (const g of [V.motor, V.air.g, V.roll.g]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    for (const V of ridesV) for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     if (radioV) radioV.stop();
   },
   // Has the AudioContext actually unlocked? A one-shot fired before the first

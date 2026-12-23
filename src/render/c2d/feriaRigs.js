@@ -5,6 +5,8 @@ import { bulbText } from "./bulbFont.js";
 import { mixColor } from "./gfx.js";
 import { SHIP_DOOR, doorK, frame, hinge, inside, hammerCabin, hammerHalf, hammerHub, occupied, seatFrame, shipBench, shipDeck, shipHull, steady, wheelCabin } from "../../game/feriaMotion.js";
 import { coaster } from "./iriria.js";
+import { flume } from "./tuca.js";
+import { cableway } from "./teleferico.js";
 import { teacups } from "./tazas.js";
 import { foodstall, octopus, rink, shooting, swings, tagada } from "./feriaRides.js";
 // LAS FORMAS DE LA FERIA EN 3D — la geometría de cada juego que se levanta y se mueve.
@@ -425,5 +427,5 @@ function funhouse(R, { rM, t, V }) {
   });
 }
 
-export const FERIA_FORMS = Object.freeze({ carousel, wheel, hammer, swingboat, wheelstall, funhouse, stage, tagada, octopus, swings, teacups, rink, coaster, shooting, foodstall });
+export const FERIA_FORMS = Object.freeze({ carousel, wheel, hammer, swingboat, wheelstall, funhouse, stage, tagada, octopus, swings, teacups, rink, coaster, flume, cableway, shooting, foodstall });
 export const FERIA_FORM_NAMES = Object.freeze(Object.keys(FERIA_FORMS));

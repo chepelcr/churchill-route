@@ -21,7 +21,8 @@ import { loadProgress, saveProgress, rebuildBarriers } from "./progress.js";
 import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
 import { tuning } from "./tuning.js";
 import { setDayCycle, forceStorm } from "./daynight.js";
-import { prefetchModel } from "../avatar/models.js";
+import { modelStats, prefetchModel } from "../avatar/models.js";
+import EFFECTS from "../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { advanceShootout, beginShootout } from "./shootout.js";
 import { groundById } from "./matches.js";
@@ -135,6 +136,26 @@ async function enterLaunch(link, stillHere) {
   if (gift && state.parkWalk) state.parkWalk.welcome = t(`launch.${link.id}.gift`);   // se dice al terminar de bajar
   return true;
 }
+const ARRIVAL = EFFECTS.view3d.cameras.arrival;
+/** CARGAR DETRÁS DE LA PANTALLA: se pinta la bajada por adelantado —abajo, a medio camino y arriba— hasta que los cuadros
+ *  salgan parejos y no falte nadie por tallar. Después la cámara queda arriba, lista para bajar de verdad. */
+async function settleArrival(stillHere) {
+  const I = state.parkWalk?.intro, A = ARRIVAL;
+  if (!I) return;
+  I.hold = true;
+  for (const k of [1, 0.6, 0.3, 0]) {
+    I.elapsed = I.duration * k;
+    if (state.parkWalk) state.parkWalk.cam = null;
+    const times = [], until = performance.now() + A.stepMaxS * 1000;
+    for (let last = performance.now(); performance.now() < until && stillHere();) {
+      await new Promise(requestAnimationFrame);
+      const now = performance.now(); times.push(now - last); last = now;
+      const run = times.slice(-A.evenFrames);
+      if (run.length === A.evenFrames && !modelStats().pending && Math.max(...run) < Math.min(...run) * A.evenK + A.evenMs) break;
+    }
+  }
+  I.elapsed = 0; I.hold = false;
+}
 /** Entrar de una vez a pie a un lugar, de noche y con sus luces: `entrance` dice dónde se aparece. */
 async function enterOnFoot(stillHere, entrance, opts) {
   state.parkWalkLoading = true;
@@ -146,10 +167,13 @@ async function enterOnFoot(stillHere, entrance, opts) {
     await W.ready(spot.x, spot.y, state.cam.vw || 1600, state.cam.vh || 1000);
     if (!stillHere()) return false;
     state.armedBoosts = null;
+    state.arriving = true;
     startExplore({ ...spot, weather: "night", onFoot: true, ...opts });
-    return true;
+    await settleArrival(stillHere);
+    return stillHere();
   } finally {
     state.parkWalkLoading = false;
+    state.arriving = false;
   }
 }
 

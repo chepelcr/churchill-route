@@ -7,8 +7,8 @@
 // propia sombra: la retícula, la semilla y el viento son los de `skyCover`, y la cobertura del cielo
 // (`game/sky.js → cloudCover`) decide cuántas hay, para las dos.
 //
-// Con tormenta se cierran, se oscurecen y se espesan casi hasta tapar la vista; sobre tu vehículo bajan a
-// `underAlpha` (o `stormUnderAlpha`), así siempre se ve por dónde vas. Se pintan en el pase de encima, después de la
+// Con tormenta se cierran, se oscurecen y tapan todo el puerto menos un claro cuadriculado alrededor tuyo (`clearing`), corrido hacia donde vas: se maneja con lo que se alcanza a ver. Con buen tiempo, sobre tu vehículo bajan a
+// `underAlpha` así siempre se ve por dónde vas. Se pintan en el pase de encima, después de la
 // noche y antes de la lluvia: la noche las tiñe con su paleta propia, no con el tinte.
 //
 // Cada lámina es un sprite pequeño pintado una vez por variante y por fase (`sky.clouds.top.phases`), con
@@ -18,6 +18,7 @@ import { skyBlend, stormLevel } from "../../game/daynight.js";
 import { cloudCover } from "../../game/sky.js";
 import { CLOUD_GRID, cloudVoxels, eachCloud, voxelAt } from "../cloudShapes.js";
 import { hash01 } from "./primitives.js";
+import { PX_PER_M } from "../../domain/units.js";
 import { tuning } from "../../game/tuning.js";
 
 const TOP = EFFECTS.sky.clouds.top, CL = EFFECTS.sky.clouds, SC = EFFECTS.skyCover;
@@ -76,7 +77,7 @@ function coversPoint(c, kind, px, py, lx, ly, cellPx, rot) {
  */
 export function paintClouds(g, camera, toScreen, t, player) {
   if (!TOP || !tuning.quality().clouds) return;
-  const { cover } = cloudCover(t), storm = Math.min(1, stormLevel());
+  const storm = Math.min(1, stormLevel()), { cover } = cloudCover(t);
   if (cover < 0.02) return;
   const { from, to, k } = skyBlend();
   const drift = SC.driftPxPerS || [0, 0];
@@ -89,6 +90,22 @@ export function paintClouds(g, camera, toScreen, t, player) {
   const pad = SC.r[1] * grow * 1.6;
   const smoothing = g.imageSmoothingEnabled, base = g.getTransform();
   g.imageSmoothingEnabled = false;
+  // EL CLARO: cuadros de `cellM` pegados al mundo, así el borde se deshace en cuadritos al avanzar. Se abre de lo ancho de la vista a
+  // `halfM` mientras la tormenta se cierra, y va `leadS` segundos adelante de quien maneja
+  const H = TOP.clearing, hole = [], fringe = [];
+  if (storm > 0.02 && player) {
+    const size = H.cellM * PX_PER_M, half = (H.openM + (H.halfM - H.openM) * Math.sqrt(storm)) * PX_PER_M, speed = Math.hypot(player.vx || 0, player.vy || 0), lead = Math.min(H.leadMaxM * PX_PER_M, speed * H.leadS) / (speed || 1);
+    const hx = player.x + (player.vx || 0) * lead, hy = player.y + (player.vy || 0) * lead, n = Math.ceil(half / size) + 2, gx = Math.floor(hx / size), gy = Math.floor(hy / size), corner = (x, y) => toScreen(x * size, y * size).map((q) => (rot ? q : Math.round(q)));
+    for (let y = gy - n; y <= gy + n; y++) for (let x = gx - n; x <= gx + n; x++) {
+      const d = Math.max(Math.abs((x + 0.5) * size - hx), Math.abs((y + 0.5) * size - hy)) + (hash01(x * 5.3 + y * 9.1) - 0.5) * size * 1.6;
+      if (d < half + size) { const q = [corner(x, y), corner(x + 1, y), corner(x + 1, y + 1), corner(x, y + 1)]; hole.push(q); if (d > half - size) fringe.push([q, d > half ? 0.62 : 0.3]); }
+    }
+    g.save(); g.beginPath(); g.rect(-10, -10, camera.viewportWidth + 20, camera.viewportHeight + 20);
+    for (const q of hole) { g.moveTo(...q[0]); for (const p of q.slice(1)) g.lineTo(...p); g.closePath(); }
+    g.clip("evenodd");
+    // detrás de las nubes, la cerrazón: entre una y otra tampoco se ve la calle
+    g.globalAlpha = H.veil * storm; g.fillStyle = TOP.phases.storm[0]; g.fillRect(0, 0, camera.viewportWidth, camera.viewportHeight); g.globalAlpha = 1;
+  }
   const seen = new Set();
   eachCloud(view.x0, view.y0, view.x1, view.y1, { tile: SC.tile, seed: SC.seed || 0, dx: t * drift[0], dy: t * drift[1],
     cover, variants: CL.variants, pad }, (c) => {
@@ -117,13 +134,14 @@ export function paintClouds(g, camera, toScreen, t, player) {
         g.drawImage(img, -img.width * s / 2, -img.height * s / 2, img.width * s, img.height * s);
       };
       // la hora: la fase de donde viene y, encima, a la que va con su mezcla; la tormenta encima con su rampa
-      draw(from, alpha);
-      if (k > 0.01 && to !== from) draw(to, alpha * k);
+      const fair = alpha * (1 - storm);
+      if (fair > 0.01) { draw(from, fair); if (k > 0.01 && to !== from) draw(to, fair * k); }
       if (storm > 0.01) draw("storm", alpha * storm);
     }
   });
   for (const id of fades.keys()) if (!seen.has(id)) fades.delete(id);
   g.setTransform(base);
+  if (hole.length) { g.restore(); g.fillStyle = TOP.phases.storm[1]; for (const [q, a] of fringe) { g.globalAlpha = a * storm; g.beginPath(); g.moveTo(...q[0]); for (const p of q.slice(1)) g.lineTo(...p); g.fill(); } }
   g.globalAlpha = 1;
   g.imageSmoothingEnabled = smoothing;
 }

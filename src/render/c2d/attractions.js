@@ -189,7 +189,7 @@ function queueChinamo(A) {
 function runForm(form, A, x, y, rot, V, data) {
   const SK = sinkAt(A.x, A.y), it = (A._still ??= {});
   if (it.x !== x || it.y !== y || it.angle !== rot) A._still = { x, y, angle: rot };
-  if (SK.fixedRig) SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, (R) => { form(R, { ...data, part: "still" }); rideGates(R, V); });
+  if (SK.fixedRig) SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, (R) => { form(R, { ...data, part: "still" }); rideGates(R, V); }, { pixel: V.pixel });
   const R = makeRig(ctx, x, y, rot, PX_PER_M, state.cam, "cam", SHADE(), V.topM ?? V3.topM);
   form(R, { ...data, part: "live" }); rideLeaves(R, V, data.M); R.flush();
 }
@@ -259,7 +259,7 @@ function withShadow(A, r, alpha, draw) {
 const SHADE = () => ({ ...V3.shade, shadow: V3.shadowInk });
 
 // las formas que saben armar lo quieto aparte de lo que se mueve (`part`)
-const SPLIT = new Set(["stage", "rink", "shooting", "foodstall", "wheel", "hammer", "swingboat", "carousel", "tagada", "octopus", "swings", "teacups", "coaster"]);
+const SPLIT = new Set(["stage", "rink", "shooting", "foodstall", "wheel", "hammer", "swingboat", "carousel", "tagada", "octopus", "swings", "teacups", "coaster", "flume", "cableway"]);
 
 /**
  * LAS LUCES DE LA TARIMA ALUMBRAN DE VERDAD (`djShow.js`): cada cabeza móvil tira su foco desde el puente hasta donde cae,

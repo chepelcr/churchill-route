@@ -7,7 +7,7 @@ const mix = (a, b, k) => a + (b - a) * k;
 const near = (p, at, r) => at ? max(0, 1 - hypot(p[0] - at[0], p[1] - at[1]) / r) : 0;
 
 /** Una poza: anillos alrededor de su centro. `foot`: dónde le cae el agua, que ahí hierve. */
-function pond({ at, rM }, z, foot, footM, speed = 0.3) {
+export function pond({ at, rM }, z, foot, footM, speed = 0.3) {
   const P = [], Q = [], n = 28, m = 7;
   for (let j = 0; j <= m; j++) {
     const row = [], q = [];
@@ -17,7 +17,7 @@ function pond({ at, rM }, z, foot, footM, speed = 0.3) {
   return { P, Q, speed, fall: 0 };
 }
 /** Una cinta de agua a lo largo de `path` ([u, v, alto, ancho, espuma]). */
-function ribbon(path, speed, fall, cols = 6) {
+export function ribbon(path, speed, fall, cols = 6) {
   const P = [], Q = []; let s = 0;
   path.forEach((p, i) => {
     const a = path[max(0, i - 1)], b = path[min(path.length - 1, i + 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];

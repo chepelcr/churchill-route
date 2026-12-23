@@ -11,6 +11,7 @@
 //
 // UN MARCO `{ p, f, up, s }` es una pieza rígida en metros del juego: dónde está, hacia dónde mira, su arriba y su
 // derecha. El de un asiento tiene `p` en los PIES de quien va sentado.
+import { cabinAt, cableBrake, cableStep, dockLeft } from "./cableway.js";
 import { coasterStep, coasterTrack } from "./coasterTrack.js";
 import { GATE, climb, gatesOf, landingOf } from "./feriaGates.js";
 import { seatPose, mounts, orbit, saddle } from "../domain/carousel.js";
@@ -119,6 +120,12 @@ export function trainCar(V, M, i) {
   const F = coasterTrack(V).at(M.s - i * V.coaster.gapM);
   return { ...F, p: put(F, [0, 0, 0.18]) };
 }
+/** LA TUCA: un tronco rígido apoyado en dos puntos del canal, a `gripM` del medio: en el filo de la caída y en la poza se inclina
+ *  entera, y todos los que van en ella con ella. `p`, en el agua, sobre la vía. */
+export function tucaLog(V, M) {
+  const T = coasterTrack(V), g = V.log.gripM, a = T.at(M.s - g).p, b = T.at(M.s + g).p, d = b.map((x, i) => x - a[i]), l = hypot(...d), f = d.map((x) => x / l), h = hypot(f[0], f[1]);
+  return frame(a.map((x, i) => (x + b[i]) / 2), f, [-f[0] * f[2] / h, -f[1] * f[2] / h, h]);
+}
 /** El carrito chocón `i`: su recorrido de siempre, o donde lo dejó quien lo maneja (`M.car`), más el empujón que le dieron. */
 export function rinkCar(V, rM, M, i) {
   const D = V.drive;
@@ -212,6 +219,12 @@ export const SEATS = {
     // la plataforma queda al ras del piso del carro: se entra caminando derecho por el vano de su puerta
     way: (V, rM, F, L) => [[F.p[0] + F.f[0] * 0.38, (L.g.n[1] < -0.5 ? -1 : 1) * (L.edgeM + 0.55), V.landing.hM]],
   },
+  flume: {
+    // en fila dentro del tronco, cada quien con su portillo; la plataforma queda al ras del borde del canal
+    n: (V) => V.log.seatsM.length, pick: (V, rM, M) => [...Array(V.log.seatsM.length).keys()].find((i) => !occupied("flume", V, i, M)), unit: (i) => i, standM: 0.4,
+    seat: (V, rM, M, i) => facing(tucaLog(V, M), V.log.seatsM[i], 0, V.log.floorM + BENCH),
+    way: (V, rM, F, L) => [[F.p[0] + F.f[0] * 0.4, L.edgeM + 0.5, L.h]],
+  },
   carousel: {
     dock: "rim", n: () => mounts.length, hop: true, unit: (i) => i,
     // se ofrece una carreta, no siempre la misma; si van todas llenas, el primer buey que pase
@@ -224,6 +237,14 @@ export const SEATS = {
     },
     way: (V, rM, F, L) => { const at = (x, z) => put(F, [x - CART.benchM.xM, -rampY, z - cartFloor]); return [polar(L.g.a, L.edgeM, L.h), ...(F.astride ? [] : Array.from({ length: 5 }, (_, i) => at(mix(rampFoot, rampHinge[0], i / 4), mix(L.h, cartFloor, i / 4))))]; },
     stand: (V, rM, F, L) => (F.astride ? polar(L.g.a, rM * 0.79, L.h) : put(F, [0.62, 0, 0])),
+  },
+  cableway: {
+    // dos por góndola, una frente a la otra; se sube y se baja por la puerta de afuera, con la góndola a media vuelta de la rueda
+    dock: 0, line: true, n: (V) => V.line.cabins * 2, angle: (V, i) => i >> 1, unit: (i) => i >> 1, standM: 0.66,
+    seat: (V, rM, M, i) => { const C = cabinAt(V, M, i >> 1); return { ...facing(C, (i & 1 ? 1 : -1) * V.cabin.seatM, 0, V.cabin.benchM, !!(i & 1)), cab: C }; },
+    way: (V, rM, F) => { const w = V.cabin.halfM[1], out = put(F.cab, [0, w + 0.55, 0]); return [[out[0], out[1], V.standZ ?? V.cabin.stepM], put(F.cab, [0, w * 0.35, 0])]; },
+    swapN: 1, left: ({ V }, M, i, here = false) => dockLeft(V, M, i >> 1, here),
+    brake: ({ V }, M, dock, only) => cableBrake(V, M, dock, only, (i) => occupied("cableway", V, i, M)),
   },
   rink: {
     n: (V) => V.drive.n, pick: () => 0, drive: true, unit: (i) => i,
@@ -252,7 +273,7 @@ export const SEATS = {
 export function boardWay({ form, V, rM }, F, key, outM, M = null) {
   const S = SEATS[form], L = landingOf(V, key), d = S.standM ?? 0.5;
   const stand = S.stand ? S.stand(V, rM, F, L) : [F.p[0] + F.f[0] * d, F.p[1] + F.f[1] * d, S.floor ? S.floor(V) : F.p[2]];
-  return [...climb(V, key, outM), ...S.way(V, rM, F, L, M), stand];
+  return [...climb(V, key, outM).map(([u, v, z]) => [u, v, (z || 0) + (V.standZ || 0)]), ...S.way(V, rM, F, L, M), stand];
 }
 
 // ── LAS PUERTAS ──  `M.gates`: cuánto va abierto cada portón (`in`, `out`); `M.door`: la puerta del carro que está en la
@@ -285,7 +306,7 @@ export const seatCount = (form, V) => SEATS[form].n(V);
 // ── EL MOVIMIENTO ──
 /** El de siempre, sin nadie encima, como función del reloj: lo que usan la hoja de arte y las pruebas. */
 export function steady(V, t, ph = 0) {
-  return { spin: t * (V.spin || 0) * TAU + ph, power: 1, clock: t, ph, ...(V.coaster && { s: V.coaster.dockM + t * 6, v: 0 }), th: V.pendulum ? sin(t * 1.1 + ph) * V.pendulum.showRad : 0, w: 0, want: 1 };
+  return { spin: t * (V.spin || 0) * TAU + ph, power: 1, clock: t, ph, ...(V.coaster && { s: V.coaster.dockM + t * 6, v: 0 }), ...(V.line && { line: t * V.line.speedMS, v: V.line.speedMS }), th: V.pendulum ? sin(t * 1.1 + ph) * V.pendulum.showRad : 0, w: 0, want: 1 };
 }
 const G = 9.8;
 /** Lo que vale g/L en el péndulo del juego (1/s²). Con contrapeso (`massK`, a `counterK` del brazo, del otro lado del eje)
@@ -316,7 +337,13 @@ function swingStep(P, k, M, dt) {
 /** Avanza un juego `dt` segundos. `M.want` 0 lo frena, 1 lo pone a andar; `M.stop` es el frenado que deja un asiento en su sitio. */
 export function advanceMotion(ride, M, dt) {
   advanceDoors(M, dt);
-  if (ride.V.coaster) { M.clock += dt; coasterStep(ride.V, M, dt); return; }
+  if (ride.V.line) { cableStep(ride.V, M, dt); return; }
+  if (ride.V.coaster) {
+    const was = M.s; M.clock += dt; coasterStep(ride.V, M, dt);
+    // la tuca cae a la poza: desde ahí se cuenta el salpicón
+    if (ride.V.pool) { const T = coasterTrack(ride.V), at = (T.pool ??= T.rows.findIndex((r, i) => i / T.N * T.L > T.top + 6 && r.p[2] < ride.V.coaster.points[0][2] + 0.3) / T.N * T.L) - ride.V.log.gripM; if (Math.floor((was - at) / T.L) !== Math.floor((M.s - at) / T.L)) M.splash = M.clock; }
+    return;
+  }
   const { V, rM } = ride, ramp = V.ride?.rampS || 3, was = M.spin;
   if (M.stop) {
     const S = M.stop; S.e = min(S.T, S.e + dt);
@@ -343,6 +370,7 @@ export function advanceMotion(ride, M, dt) {
 export function brakeTo(ride, M, angle, only = null) {
   const { V, rM, form } = ride, S = SEATS[form];
   M.want = 0; M.docked = false;
+  if (S.brake) return S.brake(ride, M, angle, only);
   if (S.dock == null) return only;
   const v0 = (V.spin || 0) * TAU * M.power * (M.held ? V.ride?.spinK || 1 : 1), T = V.ride?.stopS || 4, least = M.spin + v0 * T * 0.42;
   let best = null;

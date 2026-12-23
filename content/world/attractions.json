@@ -97,6 +97,10 @@
     ],
     "_outlineLL": "EL TABLADO, mapeado a mano vértice por vértice, como el contorno de una cuadra: el frente SIGUE EL CORDÓN del Paseo y toda la plataforma se extiende POR IGUAL hacia el mar. Cruza el paseo y la playa (`overSand`) y continúa sobre pilotes (`overWater`). Sólo se entra por `entranceLL`; nunca se entabla calzada. Su ángulo —por donde corren las tablas— es el eje largo del polígono.",
     "_floor": "EL TURNO TIENE SU PROPIO SUELO: un tablado de madera ELEVADO junto a la calle, no encima. Se estampa `Surface.BRIDGE` —la clase de las cubiertas de muelle: se maneja sobre ella y no es una calle a la que enlazar— y `materials.json -> feria.deck` dice cómo se ve: tablas, pilotes perimetrales, baranda, sombra y cartel.",
+    "wingLL": [[9.97349694, -84.84492325], [9.97349694, -84.84461678], [9.97320745, -84.84461678], [9.97320745, -84.84492325]],
+    "_wingLL": "EL BRAZO DEL TELEFÉRICO: el pedazo de tablado que sale hacia la isla detrás de las comidas y deja la feria en L. Va aparte de `outlineLL` porque el centro y el rumbo del lote salen de aquél, y los juegos se mapearon con ellos.",
+    "mouths": [{"ll": [9.97320745, -84.84465801], "wM": 4.6}, {"ll": [9.9733636, -84.84461678], "wM": 14}],
+    "_mouths": "Dónde se abre la baranda hacia la isla (además de la entrada) y, del lado del mar, el andén de la Tuca Loca, que trae su propia baranda: el punto sobre el borde y el ancho del paso.",
     "entranceLL": [
       [
         9.97451915,
@@ -274,6 +278,21 @@
       "kind": "barco",
       "ll": [9.97423514, -84.84362441],
       "rM": 7.6
+    },
+    {
+      "id": "teleferico",
+      "name": "Teleférico de Iriria",
+      "kind": "teleferico",
+      "ll": [9.97327693, -84.84481818],
+      "rM": 3.2
+    },
+    {
+      "id": "tuca",
+      "name": "La Tuca Loca",
+      "kind": "tuca",
+      "ll": [9.9733636, -84.84462244],
+      "ang": 1.57079633,
+      "rM": 6.0
     },
     {
       "id": "iriria",

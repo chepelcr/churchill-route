@@ -45,7 +45,7 @@ function circlePts(o, e1, e2, r, n = 20, a0 = 0) {
  * Un aparejo que arma su pieza en `faces` (un `Faces` de `three/geometry.js`), parado en (x, y) px de mundo,
  * girado `rot`, con el suelo a `baseZ` metros. `onFlush()` se llama cuando el pintor termina (`R.flush()`).
  */
-export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces, onText = null, onPanel = null, onPart = null, onPuff = null, onWater = null, onDecal = null } = {}) {
+export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces, onText = null, onPanel = null, onPart = null, onPuff = null, onWater = null, onDecal = null, round = false } = {}) {
   const c = Math.cos(rot), s = Math.sin(rot), X0 = x / ppm, Z0 = y / ppm;
   // la pieza ACOSTADA (`roll`): la misma vuelta alrededor de su eje largo que `c2d/rig3d.js → makeRig`, aplicada
   // a cada punto antes de llevarlo al mundo; las normales salen de los triángulos ya acostados
@@ -55,6 +55,15 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     : (p) => [X0 + p[0] * c - p[1] * s, baseZ + p[2], Z0 + p[0] * s + p[1] * c];
   const items = [];
   const tri = (a, b, d, ink, target = faces) => target.triangle(W(a), W(b), W(d), ink);
+  // UNA PIEL SUAVE: un triángulo con una tinta y una normal por punta (`N`, en el marco de la pieza). El marco se espeja al pasar al
+  // mundo, así que se voltea si la cara quedó mirando al revés que sus normales
+  const turnN = (n) => { const l = Math.hypot(n[0], n[1], n[2]) || 1; return [(n[0] * c - n[1] * s) / l, n[2] / l, (n[0] * s + n[1] * c) / l]; };
+  function skin([p, q, d], ink, N, target = faces) {
+    const A = W(p), B = W(q), D = W(d); if (!N) { target.triangle(A, B, D, ink); return; }
+    const n = N.map(turnN), g = cross([B[0] - A[0], B[1] - A[1], B[2] - A[2]], [D[0] - A[0], D[1] - A[1], D[2] - A[2]]), many = Array.isArray(ink);
+    if (g[0] * (n[0][0] + n[1][0] + n[2][0]) + g[1] * (n[0][1] + n[1][1] + n[2][1]) + g[2] * (n[0][2] + n[1][2] + n[2][2]) >= 0) target.triangle(A, B, D, ink, n);
+    else target.triangle(A, D, B, many ? [ink[0], ink[2], ink[1]] : ink, [n[0], n[2], n[1]]);
+  }
   const quad = (a, b, d, e, ink, target) => { tri(a, b, d, ink, target); tri(a, d, e, ink, target); };
 
   // un polígono 3D cualquiera (plano o casi): se triangula en el plano de su normal (Newell)
@@ -146,6 +155,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
       const A = rings[i], B = rings[i + 1];
       for (let j = 0; j < sides; j++) {
         const k = (j + 1) % sides;
+        if (round && target === faces) { const oA = P[i % n], oB = P[(i + 1) % n], na = sub3(A[j], oA), nb = sub3(B[j], oB), nc = sub3(B[k], oB), nd = sub3(A[k], oA); skin([A[j], B[j], B[k]], ink, [na, nb, nc]); skin([A[j], B[k], A[k]], ink, [na, nc, nd]); continue; }
         quad(A[j], B[j], B[k], A[k], ink, target);
       }
     }
@@ -211,6 +221,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
       if (onFlush) onFlush();
     },
     line, dot,
+    skin(P, inks, N = null, glow = false) { skin(P, inks, N, glow ? emissive : faces); },
     glowLine(pts, width, ink) { line(pts, width, ink, emissive); },
     glow(p, r, ink) { dot(p, r, ink, emissive); },
     poly(pts, ink) { polygon(pts, ink); },
@@ -233,6 +244,17 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     box(u, v, z0, z1, w, d, ink, ang = 0) {
       const ca = Math.cos(ang), sa = Math.sin(ang);
       obox([u, v, (z0 + z1) / 2], [ca * w / 2, sa * w / 2, 0], [-sa * d / 2, ca * d / 2, 0], [0, 0, (z1 - z0) / 2], ink);
+    },
+    /** Una caja con los cantos matados `cut` metros: con los cuadritos encima (`pixelSkin.js`) queda redondeada en gradas. */
+    soft(u, v, z0, z1, w, d, ink, cut) {
+      const h = [w / 2, d / 2, (z1 - z0) / 2], k = Math.min(cut, h[0] * 0.6, h[1] * 0.6, h[2] * 0.6), o = [u, v, (z0 + z1) / 2]; if (k < 0.02) { R.box(u, v, z0, z1, w, d, ink); return; }
+      const side = typeof ink === "string" ? ink : ink.side, top = typeof ink === "string" ? ink : ink.top;
+      // el vértice de la esquina `s` que toca la cara del eje `a`
+      const P = (s, a) => s.map((q, i) => o[i] + q * (i === a ? h[i] : h[i] - k)), sg = [-1, 1];
+      for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, c = (a + 2) % 3, at = (x, y, z) => { const s = [0, 0, 0]; s[a] = x; s[b] = y; s[c] = z; return s; }, tone = (x) => (a === 2 && x > 0 ? top : side);
+        for (const x of sg) quad(P(at(x, 1, 1), a), P(at(x, 1, -1), a), P(at(x, -1, -1), a), P(at(x, -1, 1), a), tone(x));
+        for (const x of sg) for (const y of sg) quad(P(at(x, y, 1), a), P(at(x, y, -1), a), P(at(x, y, -1), b), P(at(x, y, 1), b), a === 2 && x > 0 || b === 2 && y > 0 ? top : side); }
+      for (const x of sg) for (const y of sg) for (const z of sg) tri(P([x, y, z], 0), P([x, y, z], 1), P([x, y, z], 2), z > 0 ? top : side);
     },
     // UNA RUEDA ES REDONDA: un cilindro del alto de su caja (`z1 - z0` de diámetro, apoyado en `z0`), con su eje a lo
     // ancho (`d`, el `v` de la caja girado `ang`: la rueda de adelante dobla con el manubrio) y su masa clara en cada

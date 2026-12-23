@@ -140,7 +140,7 @@ export function createLampLights(scene, renderer) {
         if (lamp.beam) { if (lamp.player) ranked.push({ d: -1, beam: lamp }); continue; }
         const Lt = lampLight(lamp, strength);
         if (!Lt.intensity) continue;
-        const X = lamp.x / ppm, Z = lamp.y / ppm, G = groundAt(lamp.x, lamp.y);
+        const X = lamp.x / ppm, Z = lamp.y / ppm, G = lamp.baseM ?? groundAt(lamp.x, lamp.y);   // `baseM`: su alto se mide desde otro piso (el del tablado, sobre el agua)
         // `first`: la que no se puede quedar sin foco si está cerca (la que alumbra al DJ)
         const r = { d: Math.hypot(X - fx, Z - fz) * (lamp.first ? 0.2 : 1), X, G, Z, Lt, from: lamp.from, direct: 0 };
         r.radius = Lt.rPx / ppm;

@@ -5,12 +5,12 @@ import CoinIcon from "./CoinIcon.jsx";
 import Icon from "./Icon.jsx";
 import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
-import { RIDES, entranceHint, leaveFeriaRide, mountRide, rideOffer, stayOnRide } from "../game/feriaVisit.js";
+import { RIDES, entranceHint, leaveFeriaRide, mountRide, rideOffer } from "../game/feriaVisit.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
-import { openPhoto, closePhoto, resetPhoto, framePhoto, placeCopy, feriaFooting, STICK_MAX } from "../game/parkWalk.js";
+import { openPhoto, closePhoto, resetPhoto, framePhoto, placeCopy, feriaFooting, danceOffer, dance, stopDancing, STICK_MAX } from "../game/parkWalk.js";
 import SIM from "../content/simulation.json";
 
 // el recorrido de la perilla hasta el borde, en fracciones del ancho del aro (`simulation.json → onFoot`)
@@ -27,6 +27,7 @@ export default function ParkWalkControls() {
   // EL CARRUSEL SE OFRECE EN DOS TIEMPOS: al llegar sólo «Montarse»; las monturas, al tocarlo. Se cierra al irse
   // de la rampa o al montarse.
   const station = nearby(walk), fair = station ? null : rideOffer(walk), lost = station || fair ? null : entranceHint(walk);
+  const floor = !station && !fair && danceOffer(walk);
   const [seats, setSeats] = useState(false);
   useEffect(() => { setSeats(false); }, [station?.id, !!trip]);
   useEffect(() => () => { Game.setParkWalkStick(0, 0); }, []);
@@ -118,9 +119,8 @@ export default function ParkWalkControls() {
           {t(trip.view === "seat" ? "feria.outside" : "feria.inside")}</button>}
         <button type="button" className="btn secondary" disabled={trip.snap?.status === "saving"}
           onClick={() => { trip.snap = { pending: true, status: "saving", subject: trip.view !== "seat" }; }}>{t("holiday.take")}</button>
-        {trip.choose && <button type="button" className="btn secondary" onClick={() => stayOnRide(walk)}>{t("feria.cableBack")}</button>}
-        <button type="button" className="btn gold" disabled={!trip.choose && (trip.stage !== "ride" || trip.leave)} onClick={() => leaveFeriaRide(walk)}>
-          {t(trip.choose ? "feria.cableHere" : trip.line ? trip.leave ? "feria.cableNext" : "feria.cableOff" : trip.leave ? "villa.braking" : "villa.leave")}</button>
+        <button type="button" className="btn gold" disabled={trip.line || trip.stage !== "ride" || trip.leave} onClick={() => leaveFeriaRide(walk)}>
+          {t(trip.line ? "feria.cableNext" : trip.leave ? "villa.braking" : "villa.leave")}</button>
         {trip.snap?.failedBlob && <DownloadPhoto blob={trip.snap.failedBlob} label={t("holiday.download")} />}
         {trip.snap?.status && <span role="status">{t("holiday." + trip.snap.status)}</span>}
       </div>}
@@ -155,14 +155,18 @@ export default function ParkWalkControls() {
         {t(walking ? "park.board" : placeCopy("park.walk"))}<kbd>E</kbd>
       </button>}
       {fair && <>
-        <button type="button" className="btn primary park-action" disabled={!fair.free && !economy.canRide(fair.id, RIDES.price)}
+        <button type="button" className="btn primary park-action" disabled={!economy.canRide(fair.id, RIDES.price)}
           onClick={() => { Game.setParkWalkStick(0, 0); mountRide(walk, feriaFooting); }}>
-          {fair.free ? t("feria.cableDown") : t("feria.mount", { name: fair.name })}{!fair.free && " · "}{fair.free ? null : economy.hasRidePass(fair.id) ? <><Icon name="ticket" size={14} /> {t("feria.pass")}</> : <><CoinIcon size={14} /> {RIDES.price}</>}
+          {t("feria.mount", { name: fair.name })}{" · "}{economy.hasRidePass(fair.id) ? <><Icon name="ticket" size={14} /> {t("feria.pass")}</> : <><CoinIcon size={14} /> {RIDES.price}</>}
         </button>
-        {!fair.free && !economy.canRide(fair.id, RIDES.price) && <span>{t("villa.short", { n: RIDES.price - economy.coins })}</span>}
+        {!economy.canRide(fair.id, RIDES.price) && <span>{t("villa.short", { n: RIDES.price - economy.coins })}</span>}
       </>}
       {walking && !trip && !fair && walk.place === "feria" && economy.ridePasses > 0 &&
         <span><Icon name="ticket" size={13} /> {t(economy.ridePasses === 1 ? "feria.passesOne" : "feria.passes", { n: economy.ridePasses })}</span>}
+      {floor && <>
+        <button type="button" className="btn primary park-action" onClick={() => dance(walk)}>{t(walk.dance ? "feria.danceNext" : "feria.dance")}{!near && <kbd>E</kbd>}</button>
+        {walk.dance && <button type="button" className="btn secondary park-action" onClick={() => stopDancing(walk)}>{t("feria.danceStop")}</button>}
+      </>}
       {lost && <span className="park-walk-help">{t("feria.entrance", { name: lost.name })}</span>}
       {trip?.feria && trip.stage === "walk" && <span role="status">{t("feria.stopping")}</span>}
       {driving && <span className="park-walk-help">{t("feria.drive")}</span>}
@@ -207,7 +211,7 @@ export default function ParkWalkControls() {
         <strong>{t(trip.elapsed >= 2.55 ? "villa.sent" : trip.choice)}</strong>
         <small>{t("villa.postmark")}</small>
       </div>}
-      {walking && !station && !fair && !trip && <>
+      {walking && !station && !fair && !trip && !floor && <>
         {!walk.direct && !near && <span>{t("park.return")}</span>}
         <span className="park-walk-help" aria-hidden="true">{t("park.keys")}</span>
       </>}

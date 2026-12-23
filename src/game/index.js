@@ -1,6 +1,7 @@
 // Game facade + main loop. Wires the simulation (physics) to the render
 // backend and exposes the public API the React UI drives. Also mirrors the
 // facade onto window.Game for the dev tweaks/deck host and debugging.
+import { sfx } from "./audio.js";
 import { collideGates, gateLeaves, gateOpen, worldGates } from "./gates.js";
 import { state, traffic, pedestrians, gulls, boats, schools, animals } from "./state.js";
 import { VEHICLES } from "./vehicles.js";
@@ -9,6 +10,7 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
 import { villaEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
+import { warmIsle } from "./isleWalk.js";
 import { rideIds } from "./feriaVisit.js";
 import { economy } from "./economy.js";
 import { t } from "../i18n/index.js";
@@ -215,7 +217,9 @@ export const Game = {
   toggleParkWalk, orbitParkWalk, zoomParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
   // con la oferta a la vista, Three.js se va cargando (salvo con 2D en todo el mapa): el toque no espera la descarga
   // …y tu personaje se va tallando (`avatar/models.js`), para que al bajarte ya esté
+  sfx,   // para las pruebas y la consola: qué está sonando (`sfx.mix`)
   setDjStream: (url) => sfx.setDjStream(url),
+  warmIsle,
   prefetchParkWalk: () => { prefetchParkPerspective(); prefetchModel(state.player?.avatar); },
   // EL JUGADOR (`profile.js`): la UI lo pone al arrancar y al editar, el sim lo lee de `state.player`
   setPlayer: (player) => {

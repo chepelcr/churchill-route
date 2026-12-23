@@ -917,6 +917,7 @@ export const sfx = {
       radio: radioV ? radioV.level : null,
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,
+      waves: wavesV ? wavesV.level : null,
       rides: ridesV.filter((v) => v.id).map((v) => ({ id: v.id, motor: v.motor.gain.value, air: v.air.g.gain.value, roll: v.roll.g.gain.value })),
       djSong: djV ? djV.set.song : null,
       buses: Object.fromEntries(Object.entries(buses).map(([id, g]) => [id, g.gain.value])),

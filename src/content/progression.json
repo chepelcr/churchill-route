@@ -68,6 +68,11 @@
     "open": false
   },
 
+  "screenAwake": {
+    "_": "LA PANTALLA ENCENDIDA mientras se juega (`ui/screenAwake.js`): siempre que pase algo que se mira —un juego, su fila, las campanas, el baile— y, si no pasa nada, hasta `idleS` segundos después del último toque. `checkS`: cada cuánto se revisa",
+    "idleS": 300,
+    "checkS": 2
+  },
   "modes": {
     "_note": "What each mode starts with. Durations live in `src/game/timers.js` — they are seconds, and the untimed modes carry no clock at all rather than a large number nobody counts down.",
     "arcade": {

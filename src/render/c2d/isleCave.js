@@ -29,7 +29,7 @@ export function gemsOf(V) {
   const N = I.tunnel, along = (rows, w, h, up) => { let e = 1, far = S.everyM; rows.forEach((r, i) => { const b = rows[i - 1]; if (b) far += hypot(...sub(r.p, b.p)); const s = r.s ? [...r.s.slice(0, 2), 0] : side3(r); if (far < S.everyM) return; const lift = S.riseM[floor(rnd(i, 3) * S.riseM.length)], y = w * Math.sqrt(max(0, 1 - (lift / h) ** 2)) * 0.98, p = r.p.map((x, k) => x + s[k] * e * y + (up ? r.up[k] * lift : k === 2 ? lift : 0)); if (!open(p) || near(p)) return; out.push({ p, n: unit(s.map((x, k) => -x * e + (k === 2 ? 0.25 : 0))), k: S.tunnelK * (0.75 + rnd(i, 4) * 0.5), c: out.length }); e = -e; far = 0; }); };
   for (const [a, b] of G.caves) along(Array.from({ length: b - a }, (_, i) => G.T.rows[(a + i + G.T.N) % G.T.N]), N.halfM, N.heightM, true);
   for (const t of G.trails) along(t.rows.filter((r) => r.kind === "tunnel"), I.walk.tunnel.halfM, I.walk.tunnel.heightM, false);
-  along(G.cable.rows.filter((r) => r.kind === "tunnel"), I.cable.halfM, I.cable.heightM, false);
+  along(G.cable.lanes.trunk.filter((r) => r.kind === "tunnel"), I.cable.halfM, I.cable.heightM, false);
   kept.set(V, out);
   return out;
 }

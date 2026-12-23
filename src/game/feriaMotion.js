@@ -220,10 +220,10 @@ export const SEATS = {
     way: (V, rM, F, L) => [[F.p[0] + F.f[0] * 0.38, (L.g.n[1] < -0.5 ? -1 : 1) * (L.edgeM + 0.55), V.landing.hM]],
   },
   flume: {
-    // en fila dentro del tronco, cada quien con su portillo; la plataforma queda al ras del borde del canal
+    // en fila dentro del tronco, cada quien con su portillo; de la feria se bajan las gradas (`dock`) hasta el muelle, que queda al ras del borde de la tuca
     n: (V) => V.log.seatsM.length, pick: (V, rM, M) => [...Array(V.log.seatsM.length).keys()].find((i) => !occupied("flume", V, i, M)), unit: (i) => i, standM: 0.4,
     seat: (V, rM, M, i) => facing(tucaLog(V, M), V.log.seatsM[i], 0, V.log.floorM + BENCH),
-    way: (V, rM, F, L) => [[F.p[0] + F.f[0] * 0.4, L.edgeM + 0.5, L.h]],
+    way: (V, rM, F, L) => { const D = V.dock, n = Math.round(-D.hM / D.stepM); return [L.at(L.x, D.topV, 0), ...Array.from({ length: n - 1 }, (_, i) => L.at(L.x, D.topV + (D.footV - D.topV) * (i + 0.5) / n, D.hM * (i + 1) / n)), L.at(L.x, D.footV, D.hM), [F.p[0] + F.f[0] * 0.4, D.edgeV + 0.5, D.hM]]; },
   },
   carousel: {
     dock: "rim", n: () => mounts.length, hop: true, unit: (i) => i,
@@ -279,7 +279,7 @@ export function boardWay({ form, V, rM }, F, key, outM, M = null) {
 // ── LAS PUERTAS ──  `M.gates`: cuánto va abierto cada portón (`in`, `out`); `M.door`: la puerta del carro que está en la
 // plataforma, de qué lado da. Se abren y se cierran con el paso del juego (`advanceMotion`)
 export function openGate(ride, M, key, seat, on = true) {
-  (M.gates ??= {})[key] = { k: M.gates[key]?.k || 0, on };
+  (M.gates ??= {})[key] = { k: M.gates[key]?.k || 0, on, top: !!ride.A?.station };   // `top`: los de la otra estación
   const { V, rM } = ride, S = SEATS[ride.form], u = S.unit(seat, V), side = S.side ? S.side(V, rM, S.seat(V, rM, M, seat), landingOf(V, key), M) : gatesOf(V)[key].n[1] < 0 ? -1 : 1;
   if (on) M.door = { u, side, k: 0, on: true }; else if (M.door) M.door.on = false;
 }

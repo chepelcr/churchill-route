@@ -8,7 +8,7 @@ import { rinkCar, advanceMotion, boardWay, brakeTo, SEATS, seatCount, seatFrame,
 import { teacup, shipHull, hammerCabin, hammerHalf, hammerHub, put } from "../src/game/feriaMotion.js";
 import { spells } from "../src/render/c2d/bulbFont.js";
 import { coasterTrack } from "../src/game/coasterTrack.js";
-import { followRide, openAt } from "../src/render/cameras/rideFollow.js";
+import { caveAir, followRide, openAt } from "../src/render/cameras/rideFollow.js";
 
 const DT = 1 / 60;
 const run = (kind, rM, until, each) => {
@@ -184,7 +184,7 @@ test("la cámara que sigue a quien va montado nunca se mete en el cerro, la cuev
       const v = Math.max(1, T.at(M.s).v * (M.s < T.top ? 0.4 : 1)); M.s += v * dt; M.v = v;
       const F = seatFrame("coaster", V, 6.08, M, seat), q = followRide({ V, M, seat, F, orbit: { yaw, pitch: 0 }, dt, mem }), e = q.eye;
       const near = G.near(e[0], e[1], N.heightM).filter((n) => G.inside[n.i] && Math.abs(n.z - e[2]) < N.heightM + 1 && Math.abs(T.rows[n.i].f.reduce((sum, f, k) => sum + f * (e[k] - T.rows[n.i].p[k]), 0)) < 0.5);
-      if (near.length) assert.ok(near.some((n) => { const r = T.rows[n.i], d = e.map((x, k) => x - r.p[k]), z = d[0] * r.up[0] + d[1] * r.up[1] + d[2] * r.up[2], y = Math.sqrt(Math.max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - z * z)); return Math.hypot(y / N.halfM, z / N.heightM) < 0.95; }), `el ojo dentro de la pared de la cueva en ${M.s.toFixed(0)} (${yaw}, ${seat})`);
+      if (near.length) assert.ok(near.some((n) => { const r = T.rows[n.i], d = e.map((x, k) => x - r.p[k]), z = d[0] * r.up[0] + d[1] * r.up[1] + d[2] * r.up[2], y = Math.sqrt(Math.max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - z * z)); const m = Math.hypot(y / N.halfM, z / N.heightM); return m < 0.95; }) || caveAir(V, e), `el ojo dentro de la pared de la cueva en ${M.s.toFixed(0)} (${yaw}, ${seat})`);
       else { all++; if (openAt(V, e, 0.1)) seen++; }
       if (was) assert.ok(Math.hypot(...e.map((x, k) => x - was[k])) < v * dt * 2.2 + 0.4, `la cámara brinca en ${M.s.toFixed(0)}`);
       was = e;

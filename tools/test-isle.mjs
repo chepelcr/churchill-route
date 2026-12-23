@@ -57,3 +57,26 @@ test("el agua y los ambientes no dan brincos cuando el tren pasa volando", async
   for (let s = T.top + 5, t = 0; s < T.L - 40; t += 1 / 30) { s += T.at(s).v / 30; const p = trainCar(V, { s }, 1).p; for (const q of isleVoices(p[1] > V.isle.cliff.v ? p : null, 0, 1 / 30, mem, t, voice.aboardK).list) { if (t > 4) assert.ok(Math.abs(q.level - (was.get(q.kind) || 0)) < 0.025, `${q.kind} brincó`); was.set(q.kind, q.level); n++; } }
   assert.ok(n > 100);
 });
+
+test("quien camina no queda metido en una copa ni en un pilote, y por los senderos se pasa", async () => {
+  const { forest, garden, inTree, postHits, trackPosts } = await import("../src/domain/isle.js"), G = isleOf(V), B = V.isle.walk.body, trees = [...forest(V), ...garden(V)];
+  // al pie de un cacao o de un pino la copa le da por la cara: no se puede estar ahí; al lado, sí
+  for (const kind of ["cacao", "pino"]) { const q = trees.find((t) => t.kind === kind); assert.ok(inTree(V, q, q.o[0] + q.r * 0.8, q.o[1], q.o[2]), kind); assert.ok(!inTree(V, q, q.o[0] + q.r + B.headM + 0.2, q.o[1], q.o[2]), `${kind}: de lejos`); }
+  const post = trackPosts(V).find((p) => p.top[2] - p.feet[0]?.[2] > 5), f = post.feet[0]; assert.ok(postHits(V, f[0] + 0.5, f[1], f[2] + 0.6), "el pilote no se atraviesa");
+  for (const t of G.trails) for (const r of t.rows) if (r.kind !== "tunnel") assert.ok(!postHits(V, ...r.p), `un pilote en ${t.id}: ${r.p.map((x) => x.toFixed(1))}`);
+});
+
+test("las uniones de los senderos quedan limpias: un descanso plano y cada brazo con su paso libre", () => {
+  const G = isleOf(V), half = V.isle.walk.halfM; assert.ok(G.joints.length > 9);
+  for (const J of G.joints) {
+    const name = `${J.arms.map((a) => a.t.id)} en ${J.p.map((x) => x.toFixed(1))}`;
+    for (const a of J.arms) for (const e of [-0.68, 0, 0.68]) for (let k = 0; k <= 1; k += 0.1) {
+      const q = a.q, p = [0, 1].map((i) => J.p[i] + (q.p[i] + q.s[i] * e * half - J.p[i]) * k); assert.ok(Math.abs(G.floorAt(...p, J.p[2]) - J.p[2]) < 0.05, `no es plano: ${name}`); assert.ok(!G.railAt(...p, J.p[2], 0.4), `una baranda en el paso: ${name}`);
+    }
+    // el terreno no se asoma por encima del descanso, ni un brazo se le mete a otro
+    for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, p = [J.p[0] + Math.cos(a) * 1.2, J.p[1] + Math.sin(a) * 1.2]; if (J.kind !== "ledge") assert.ok(G.height(...p) < J.p[2] + 0.12, `el suelo tapa ${name}: ${G.height(...p)}`); }
+    for (const a of J.arms) for (const b of J.arms) if (a !== b) for (const e of [-1, 1]) for (let i = b.i; i !== b.stop; i += b.dir) { const r = b.t.rows[i].p, q = a.q; assert.ok(Math.hypot(q.p[0] + q.s[0] * e * half - r[0], q.p[1] + q.s[1] * e * half - r[1]) > half, `${a.t.id} se monta en ${b.t.id}: ${name}`); }
+  }
+  // y por todo sendero se sigue subiendo sin gradas imposibles
+  for (const t of G.trails) for (let i = 1; i < t.rows.length; i++) { const a = t.rows[i - 1].p, b = t.rows[i].p; assert.ok(Math.abs(b[2] - a[2]) < 0.45, `${t.id} sube ${(b[2] - a[2]).toFixed(2)} en ${b.map((x) => x.toFixed(1))}`); }
+});

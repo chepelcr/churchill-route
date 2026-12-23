@@ -39,7 +39,12 @@ page.on("console", (m) => {
 let bad = 0;
 const fail = (m) => { console.log("[screens] FAIL — " + m); bad++; };
 
-await page.goto(url, { waitUntil: "commit" });   // el logo pasa en segundos: esperar al `load` se lo puede perder
+// EL LOGO PASA EN SEGUNDOS: con la máquina ocupada, preguntar por él después de cargar llega tarde. La página misma lo anota
+// apenas aparece, y si nunca apareció sigue siendo un fallo.
+await page.addInitScript(() => {
+  new MutationObserver(() => { if (document.querySelector(".boot-screen .boot-logo")) window.__sawLogo = true; }).observe(document, { childList: true, subtree: true });
+});
+await page.goto(url, { waitUntil: "commit" });
 
 const count = (sel) => page.locator(sel).count();
 const seen = async (sel, n, what) => {
@@ -62,11 +67,11 @@ const report = [];
 // ---- boot -----------------------------------------------------------------
 // SE ESPERA AL ELEMENTO, no a un reloj: en una máquina cargada el arranque tarda más y la prueba miraba antes
 const arrives = (sel) => page.locator(sel).first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
-await arrives(".boot-logo");
+await arrives(".boot-screen");
 await seen(".boot-screen", 1, "boot");
 await seen(".boot-water", 1, "boot (el agua es el marco, no un slot)");
-await seen(".boot-logo", 1, "boot.logo");
 await arrives(".boot-loading");
+if (!await page.evaluate(() => window.__sawLogo)) fail("boot.logo: `.boot-logo` no salió nunca");
 await seen(".boot-lockup .boot-emblem", 1, "boot.art (emblema junto al nombre)");
 await seen(".boot-title .brand-title__line", 2, "boot.art (título oficial)");
 await seen(".boot-bar", 1, "boot.bar");

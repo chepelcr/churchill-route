@@ -99,7 +99,7 @@
     "_floor": "EL TURNO TIENE SU PROPIO SUELO: un tablado de madera ELEVADO junto a la calle, no encima. Se estampa `Surface.BRIDGE` —la clase de las cubiertas de muelle: se maneja sobre ella y no es una calle a la que enlazar— y `materials.json -> feria.deck` dice cómo se ve: tablas, pilotes perimetrales, baranda, sombra y cartel.",
     "wingLL": [[9.97349694, -84.84492325], [9.97349694, -84.84461678], [9.97320745, -84.84461678], [9.97320745, -84.84492325]],
     "_wingLL": "EL BRAZO DEL TELEFÉRICO: el pedazo de tablado que sale hacia la isla detrás de las comidas y deja la feria en L. Va aparte de `outlineLL` porque el centro y el rumbo del lote salen de aquél, y los juegos se mapearon con ellos.",
-    "mouths": [{"ll": [9.97320745, -84.84465801], "wM": 4.6}, {"ll": [9.9733636, -84.84461678], "wM": 14}],
+    "mouths": [{"ll": [9.97320745, -84.84465801], "wM": 3}, {"ll": [9.9733636, -84.84461678], "wM": 14}, {"ll": [9.97326861, -84.84461697], "wM": 3}],
     "_mouths": "Dónde se abre la baranda hacia la isla (además de la entrada) y, del lado del mar, el andén de la Tuca Loca, que trae su propia baranda: el punto sobre el borde y el ancho del paso.",
     "entranceLL": [
       [

@@ -34,6 +34,12 @@ export function raveSpots({ x, y, ang }, r, ppm, n, AU, free = () => true) {
   return out;
 }
 
+/** ¿(px, py) está en la pista: el frente de la tarima en (x, y) que mira a `ang`, con radio `r`? */
+export function onDanceFloor({ x, y, ang }, r, AU, px, py) {
+  const dx = px - x, dy = py - y, f = dx * Math.cos(ang) + dy * Math.sin(ang), s = dy * Math.cos(ang) - dx * Math.sin(ang);
+  return f > 0 && f < AU.floor.depthK * r && Math.abs(s) < AU.floor.widthK * r;
+}
+
 /** Baila: `beat` es el compás de los parlantes en radianes (una vuelta, dos tiempos). `pe.rave` = { x, y, ang, k }. */
 export function advanceRaver(pe, beat, AU, ppm) {
   const { x, y, ang, k } = pe.rave, w = beat * 0.11 + k * TAU, sway = AU.swayM * ppm;

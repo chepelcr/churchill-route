@@ -43,7 +43,7 @@ function island(R, V) {
     const q = rnd(round(u * 3), round(v * 3), round(z * 2)), k = floor(q * 97); if (z < I.landM - 1.2) return pick(K.reef, k);
     const E = I.biomes[G.biome(u, v, z)], beach = z < I.landM - 0.35;
     // la piedra asoma por parches, no en todo lo parado; lo demás de la ladera es monte, con manchas amarillentas según la zona
-    const stony = E.ground === "coast" || (v < I.cliff.v + 1.2 && u > I.cliff.u[0] - 1 && u < I.cliff.u[1] + 1) || G.wave(u / 4 + v / 7, z / 3.2 + v / 9, 23) > I.rockAt - min(0.12, s * 0.02);
+    const stony = E.ground === "coast" || z > -2.6 && G.ridgeAt(u, v) > z - 0.6 || (v < I.cliff.v + 1.2 && u > I.cliff.u[0] - 1 && u < I.cliff.u[1] + 1) || G.wave(u / 4 + v / 7, z / 3.2 + v / 9, 23) > I.rockAt - min(0.12, s * 0.02);
     if (s > I.bareK[1] + q * 0.5 && stony) return pick(z < I.landM - 0.4 ? K.sand : K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0));
     if (beach) return pick(E.ground === "mud" ? K.mud : K.sand, k);
     if (s > I.bareK[0] + q * 0.4 && stony) return pick(E.ground === "coast" ? K.sand : K.earth, k);

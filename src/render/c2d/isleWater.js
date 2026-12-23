@@ -48,6 +48,9 @@ export function isleWaters(V) {
   water.push(ribbon(run.map((p, i) => [...p, z - 0.03, mix(w, E.stepM, max(0, 1 - (run.length - 1 - i) / 5)), i > run.length - 3 ? 0.4 : 0]), I.river.flowMS, 0));
   const a = run.at(-1), b = run.at(-2), l = hypot(a[0] - b[0], a[1] - b[1]), d = [(a[0] - b[0]) / l, (a[1] - b[1]) / l], out = 1.1, foot2 = [a[0] + d[0] * out, a[1] + d[1] * out];
   water.push(ribbon(drop(a, d, out, z - 0.03, E.waterM, E.stepM, E.stepM * 1.1, 6), 3.4, 1), pond(E, E.waterM, foot2, 2.6));
+  // el río que sigue por la costa hasta la laguna de la Tuca Loca, que la pinta su propio juego
+  const way2 = curve(I.creek.points.map((p) => p.slice(0, 2))), end = way2.length - 1, zAt = (i) => { const q = i / 5, k = min(I.creek.points.length - 2, Math.floor(q)); return mix(I.creek.points[k][2], I.creek.points[k + 1][2], q - k); };
+  water.push(ribbon(way2.map((p, i) => [p[0], p[1], zAt(i), I.creek.wM + 1.2, i < 3 || i > end - 5 ? 0.3 : 0]), I.creek.flowMS, 0));
   // LA CORTINA DE LUZ: dos láminas, una detrás de otra
   const H = I.holo, light = [0, 0.7].map((back) => ribbon([[H.at[0], H.at[1] + back, H.topM, H.wM], [H.at[0], H.at[1] + back - 0.001, z + 0.05, H.wM]], H.fallMS * (back ? 0.6 : 1), 2, 1));
   const res = { water, light, feet: [[...foot, z, F.wM], [...foot2, E.waterM, E.stepM]] };

@@ -48,6 +48,7 @@
     "shot:streetlamps": "node tools/shot-streetlamps.mjs",
     "smoke:feria": "node tools/smoke-feria.mjs",
     "smoke:feriarides": "node tools/smoke-feria-rides.mjs",
+    "smoke:dance": "node tools/smoke-dance.mjs",
     "smoke:feriawalk": "node tools/smoke-feria-walk.mjs",
     "smoke:centro": "node tools/smoke-centro.mjs",
     "smoke:rotated": "node tools/smoke-rotated.mjs",

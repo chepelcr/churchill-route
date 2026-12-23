@@ -2,7 +2,7 @@
 // Cada superficie sabe hacia dónde corre y dónde están su orilla y su espuma; el dibujo se hace aquí, cuadrito por cuadrito
 // (`pxM`), como el resto del juego: tres tonos de agua y espuma, que se arman y se deshacen mientras bajan. La luz del sol, de las
 // lámparas y las sombras le caen como a todo lo demás. La cortina de luz sólo SUMA color, como los láseres (`beams.js`).
-import { AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Mesh, MeshLambertMaterial, OneFactor, ShaderMaterial, ZeroFactor } from "three";
+import { AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Matrix4, Mesh, MeshLambertMaterial, OneFactor, ShaderMaterial, Vector2, ZeroFactor } from "three";
 
 const NOISE = `
   float h21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
@@ -12,13 +12,15 @@ const VERT = `attribute vec4 lane; attribute vec2 run; varying vec4 vLane; varyi
 export function createFlow(group) {
   const time = { value: 0 }, sheets = new Map(), looks = new Map();
   const uniforms = (L) => ({ uT: time, uPx: { value: L.pxM }, uDeep: { value: new Color(L.deep) }, uMid: { value: new Color(L.mid) }, uLight: { value: new Color(L.light) }, uFoam: { value: new Color(L.foam) } });
+  // EL CASCO que va flotando (`hull`: su marco y medio largo, medio ancho): adentro de él no hay agua
+  const hullOf = { m: { value: new Matrix4() }, half: { value: new Vector2() } };
   const DECL = `uniform float uT, uPx; uniform vec3 uDeep, uMid, uLight, uFoam; varying vec4 vLane; varying vec2 vRun; ${NOISE}`;
   function waterLook(L) {
     const m = new MeshLambertMaterial({ side: DoubleSide });
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, uniforms(L));
-      s.vertexShader = s.vertexShader.replace("void main() {", `${VERT}\nvoid main() { vLane = lane; vRun = run;`);
-      s.fragmentShader = s.fragmentShader.replace("void main() {", `${DECL}\nvoid main() {`).replace("#include <color_fragment>", `#include <color_fragment>
+      Object.assign(s.uniforms, uniforms(L), { uHull: hullOf.m, uHalf: hullOf.half });
+      s.vertexShader = s.vertexShader.replace("void main() {", `${VERT} uniform mat4 uHull; varying vec3 vHull;\nvoid main() { vLane = lane; vRun = run; vHull = (uHull * vec4(position, 1.0)).xyz;`);
+      s.fragmentShader = s.fragmentShader.replace("void main() {", `${DECL} uniform vec2 uHalf; varying vec3 vHull;\nvoid main() { if (abs(vHull.x) < uHalf.x && abs(vHull.y) < uHalf.y && vHull.z > -0.6 && vHull.z < 1.4) discard;`).replace("#include <color_fragment>", `#include <color_fragment>
         { float t = floor(uT * 14.0) / 14.0, fall = vRun.y, go = vRun.x * t;
           vec2 q = (floor(vLane.xy / uPx) + 0.5) * uPx;
           float n, foam;
@@ -70,7 +72,8 @@ export function createFlow(group) {
   return {
     begin() { for (const s of sheets.values()) s.visible = false; },
     /** Las láminas `list` (en el marco de quien las pide, que `W` pasa a three) con el aspecto `look`; `glow`: de luz. */
-    add(key, W, list, look, t, glow) {
+    add(key, W, list, look, t, glow, hull) {
+      if (hull) { const { F } = hull, o = W(F.p), ax = [F.f, F.s, F.up].map((d) => { const q = W(F.p.map((x, i) => x + d[i])); return q.map((x, i) => x - o[i]); }); hullOf.m.value.set(ax[0][0], ax[1][0], ax[2][0], o[0], ax[0][1], ax[1][1], ax[2][1], o[1], ax[0][2], ax[1][2], ax[2][2], o[2], 0, 0, 0, 1).invert(); hullOf.half.value.fromArray(hull.half); }
       time.value = t % 3600;
       let s = sheets.get(key);
       if (!s) {

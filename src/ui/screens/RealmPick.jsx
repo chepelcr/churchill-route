@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Game } from "../../game/index.js";
 import { villa } from "../../content/seasons.js";
 import { waterOpen } from "../../content/water.js";
 import { useMenuNav } from "../useMenuNav.js";
@@ -18,6 +19,8 @@ const REALMS = [
 const DIRECT = { penalties: "penalties.nogl", feria: "realm.feria.error", villa: "realm.villa.error" };
 
 export default function RealmPick({ onPick, onBack, onDirect }) {
+  // lo de la feria se va adelantando mientras se escoge
+  useEffect(() => { Game.prefetchParkWalk(); Game.warmIsle(); }, []);
   const t = useT();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);

@@ -230,7 +230,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     // era un disco de canto: no se veía)
     /** UNA MOTA DE VAPOR (`three/steam.js`): `k` cuánto se ve, 0..1. */
     /** AGUA QUE CORRE, o una cortina de luz (`three/flow.js`): `sheets` de `c2d/isleWater.js`, `look` sus tintas. */
-    water(key, sheets, look, t, glow = false) { onWater?.(key, W, sheets, look, t, glow); },
+    water(key, sheets, look, t, glow = false, hull = null) { onWater?.(key, W, sheets, look, t, glow, hull); },
     puff(p, r, ink, k) { onPuff?.(W(p), r, ink, k); },
     ball(o, r, ink) {
       const nu = 12, nv = 7, at = (i, j) => {

@@ -178,6 +178,8 @@ export function update(dt) {
     const actor = updateParkWalk(dt);
     // el set del DJ, desde donde está parado quien camina; la radio es del vehículo
     const aboard = walk.visit?.feria && walk.visit.stage !== "walk" ? walk.visit.id : null;
+    // el mar de los menús (y el del muelle) se calla: a pie suena sólo el ambiente del lugar
+    sfx.waves(0);
     if (!state.arriving) {
       // en la isla el set se apaga y suenan sus parlantes: el mar, el bosque, la caverna
       const set = djLevel(actor) * isleSounds({ x: actor.x, y: actor.y, isleZ: walk.isleZ }, dt, aboard);

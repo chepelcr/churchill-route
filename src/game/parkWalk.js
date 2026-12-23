@@ -1,6 +1,8 @@
 import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { deckRise } from "../domain/feriaDeck.js";
-import { attractionContact } from "./attractionContact.js";
+import { attractionContact, contactR } from "./attractionContact.js";
+import { onDanceFloor } from "./rave.js";
+import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, onIsle } from "./isleWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
@@ -400,6 +402,24 @@ export function returnToParkVehicle() {
   return true;
 }
 
+// BAILAR EN LA PISTA DEL DJ: el botón sale al pisarla; se baila en el puesto, al compás de los parlantes, y al moverse se
+// sigue caminando. Los pasos son los del público (`simulation.json → crowds.feriaAudience.dances`)
+const AU = SIM.crowds.feriaAudience, STEPS = [...new Set(AU.dances)], LISTENING = Math.PI * FERIA.dj.view3d.pump.speed;
+/** ¿Se le ofrece bailar a quien camina? */
+export function danceOffer(walk) {
+  if (walk?.phase !== "walking" || walk.place !== FERIA_DESTINATION || walk.visit || walk.photo || walk.library || walk.isleZ != null) return false;
+  const { x, y } = walk.actor;
+  return (W.ATTRACTIONS || []).some((A) => A.kind === "dj" && onDanceFloor({ x: A.x, y: A.y, ang: A.ang || 0 }, contactR(A), AU, x, y));
+}
+/** Se pone a bailar, o cambia de paso si ya baila. */
+export function dance(walk) {
+  if (!danceOffer(walk)) return;
+  setParkWalkStick(0, 0);
+  const at = walk.dance ? STEPS.indexOf(walk.dance.arms) + 1 : 0;
+  walk.dance = { arms: STEPS[at % STEPS.length], ph: walk.dance?.ph || 0, ang: walk.dance?.ang ?? walk.actor.ang };
+}
+export function stopDancing(walk) { if (walk?.dance) { walk.actor.ang = walk.dance.ang; walk.dance = null; } }
+
 let stick = [0, 0];
 /** La perilla en radios del recorrido interior: el borde es 1, y hasta `STICK_MAX` se corre. */
 export function setParkWalkStick(x, y) {
@@ -621,6 +641,10 @@ export function updateParkWalk(dt) {
         speedMS = keys.c ? F.keyWalkMS : mix(F.walkMinMS, F.jogMS, amount ** F.curvePow);
         if (keys.shift || pad.run) speedMS = F.runMS;
       }
+    }
+    if (walk.dance) {
+      if (speedMS || !danceOffer(walk)) stopDancing(walk);
+      else { const beat = (state.showS ?? performance.now() / 1000) * LISTENING; walk.dance.ph = beat; actor.ang = walk.dance.ang + Math.sin(beat * 0.07) * AU.turnRad; }
     }
     const speed = speedMS * ppm;
     walk.running = speedMS > F.jogMS + 0.1;

@@ -42,15 +42,19 @@ export function railRuns(L) {
   if (L._runs) return L._runs;
   const runs = [], gate = L.entrance, step = DECK.postM * PX_PER_M, inset = DECK.rail3d.insetM * PX_PER_M;
   for (const poly of L.polys) {
-    const ring = insetRing(poly, inset), n = ring.length / 2, turn = [];
+    const mouths = [gate, ...(L.mouths || [])].filter(Boolean), ring = insetRing(poly, inset), n = ring.length / 2, turn = [];
     let run = null;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, ax = ring[i * 2], ay = ring[i * 2 + 1], bx = ring[j * 2], by = ring[j * 2 + 1];
       const k = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / step));
       for (let q = 0; q < k; q++) turn.push([ax + (bx - ax) * q / k, ay + (by - ay) * q / k]);
+      // un poste justo en cada orilla de una boca: la baranda llega hasta la del puente que sale por ahí, sin dejar hueco
+      const len = Math.hypot(bx - ax, by - ay) || 1, dx = (bx - ax) / len, dy = (by - ay) / len, cuts = [];
+      for (const g of mouths) { const s = (g.x - ax) * dx + (g.y - ay) * dy, off = Math.abs((g.x - ax) * dy - (g.y - ay) * dx), r = g.w / 2 + 1.01; if (off < r) for (const e of [-1, 1]) { const c = s + e * Math.sqrt(r * r - off * off); if (c > 0 && c < len) cuts.push(c); } }
+      if (cuts.length) { const mine = turn.splice(turn.length - k).map((p) => [(p[0] - ax) * dx + (p[1] - ay) * dy, p]); for (const c of cuts) mine.push([c, [ax + dx * c, ay + dy * c]]); mine.sort((a, b) => a[0] - b[0]); turn.push(...mine.filter(([s], i) => cuts.includes(s) || !cuts.some((c) => Math.abs(c - s) < step * 0.25)).map(([, p]) => p)); }
     }
     // empieza después de la boca, así el anillo es un solo tramo abierto
-    const mouths = [gate, ...(L.mouths || [])].filter(Boolean), open = ([x, y]) => mouths.some((g) => Math.hypot(x - g.x, y - g.y) < g.w / 2 + 1), m = turn.length;
+    const open = ([x, y]) => mouths.some((g) => Math.hypot(x - g.x, y - g.y) < g.w / 2 + 1), m = turn.length;
     const from = turn.findIndex((p, i) => open(turn[(i + m - 1) % m]) && !open(p));
     for (let i = 0; i < m; i++) {
       const p = turn[(Math.max(0, from) + i) % m];

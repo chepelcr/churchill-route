@@ -1,9 +1,10 @@
-// EL TELEFÉRICO DE IRIRIA — góndolas que son jícaras labradas con techo de palma, colgadas de un cable que sale de la feria, pasa
-// por encima de la montaña rusa, cruza por adentro la montaña de las gemas y llega a la cumbre de la otra. Las estaciones son
-// ranchos de horcones; las torres, troncos. Cómo se mueve la línea, `game/cableway.js`; medidas y tintas, `feriaAssets.json →
+// EL TELEFÉRICO DE IRIRIA — góndolas que son jícaras labradas con techo de palma, colgadas de un cable que sale de la feria, cruza
+// por adentro la montaña de las gemas y el bosque nuboso de la otra, da la vuelta en una terminal sobre pilotes y vuelve por fuera.
+// Las estaciones son ranchos de horcones; las torres, troncos. Cómo se mueve la línea, `game/cableway.js`; medidas y tintas, `feriaAssets.json →
 // teleferico.view3d`.
 import { bulbText } from "./bulbFont.js";
 import { rail } from "./feriaGates.js";
+import { GATE, gatesOf } from "../../game/feriaGates.js";
 import { piece } from "./rigPiece.js";
 import { emitLight } from "./nightlights.js";
 import { deckLevel } from "../../domain/feriaDeck.js";
@@ -11,11 +12,11 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { hexRgb } from "../lightModel.js";
 import { isMesh, lump, mix, pick, rock } from "./isleFlora.js";
 import { cabinAt, cableLoop, cablePosts, toIsleM } from "../../game/cableway.js";
-import { doorK, hinge, occupied, seatCount, seatFrame, steady, turned } from "../../game/feriaMotion.js";
+import { doorK, frame, gateK, hinge, occupied, seatCount, seatFrame, steady, turned } from "../../game/feriaMotion.js";
 import { isleOf, rnd } from "../../domain/isle.js";
 import FERIA from "./feriaAssets.json" with { type: "json" };
 
-const TAU = Math.PI * 2, { cos, sin, abs, sign, max, round, hypot } = Math;
+const TAU = Math.PI * 2, { cos, sin, abs, sign, max, round, floor, hypot } = Math;
 
 // ── LA GÓNDOLA, en su marco: el piso en z 0, la puerta a +y ──
 // el contorno de la jícara a la fracción `k` de su medida: más cuadrada que un huevo, que la gente quepa
@@ -65,6 +66,7 @@ export function cableway(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t,
   const I = V.inks, L = cableLoop(V), K = V.line;
   if (part !== "live") { ropes(R, V, L); if (!R.shadow) towers(R, V); L.ends.forEach((q, k) => station(R, V, q, k)); }
   if (part === "still") return;
+  if (!R.shadow) isleLeaves(R, V, M);
   // las ruedas, que giran con la línea
   const spin = (M.line || 0) / (K.gaugeM / 2);
   for (const q of L.ends) piece(R, "teleferico:rueda", turned(-spin, [q.p[0], q.p[1], q.p[2] + K.cableM]), (R) => R.at(0, () => {
@@ -93,8 +95,9 @@ function ropes(R, V, L) {
 }
 function towers(R, V) {
   const I = V.inks, h = V.line.cableM, g = V.line.gaugeM / 2;
-  for (const { p, s, f, kind, foot, roof } of cablePosts(V)) {
+  for (const { p, pole, one, e: beside, s, f, kind, foot, roof } of cablePosts(V)) {
     const z = p[2] + h, on = (x, y, q) => [p[0] + s[0] * x + f[0] * y, p[1] + s[1] * x + f[1] * y, q], arm = (w, q) => R.line([on(-w, 0, q), on(w, 0, q)], 0.26, I.wood[0]);
+    if (one) { lonePost(R, V, { p, pole, s, f, kind, foot, roof, z, on, beside }); continue; }
     R.at(z, () => {
       // de donde agarra el cable: una horqueta y su rodillo a cada lado
       for (const e of [-1, 1]) { R.line([on(e * g, 0, z + 0.62), on(e * g, 0, z + 0.12)], 0.14, I.wood[1]); R.line([on(e * g, -0.5, z + 0.16), on(e * g, 0.5, z + 0.16)], 0.16, I.wood[1]); }
@@ -109,7 +112,72 @@ function towers(R, V) {
     });
   }
 }
-/** UNA ESTACIÓN: el rancho sobre la rueda. La de la feria (`k` 0), con su cerca y su rótulo hacia las comidas; la de arriba, en zancos. */
+// el apoyo de UN cable: afuera, un tronco al lado con su brazo; adentro del cerro, colgado de la bóveda o de una viga de pared a pared
+function lonePost(R, V, { p, pole, s, f, kind, foot, roof, z, on, beside }) {
+  const I = V.inks, b = V.line.besideM * beside;
+  R.at(z, () => {
+    R.line([on(0, 0, z + 0.62), on(0, 0, z + 0.12)], 0.14, I.wood[1]); R.line([on(0, -0.5, z + 0.16), on(0, 0.5, z + 0.16)], 0.16, I.wood[1]);
+    if (kind === "air") {
+      R.line([[pole[0], pole[1], foot - 1], [pole[0], pole[1], z + 1]], 0.46, I.wood[0]); R.line([on(b * 1.18, 0, z + 0.66), on(-0.45 * beside, 0, z + 0.66)], 0.26, I.wood[0]); R.line([[pole[0], pole[1], z - 0.6], on(b * 0.45, 0, z + 0.62)], 0.16, I.wood[1]);
+      if (z - foot > 7) for (const e of [-1, 1]) R.line([on(b, e * 1.6, foot - 1), [pole[0], pole[1], foot + (z - foot) * 0.42]], 0.28, I.wood[1]);
+      I.bands.forEach((ink, i) => { const q = z - 2 - i * 0.34; R.box(pole[0], pole[1], q, q + 0.24, 0.58, 0.58, ink); });
+      rock(R, [pole[0] + f[0] * 0.6, pole[1] + f[1] * 0.6, foot + 0.1], 0.55, I.rock); rock(R, [pole[0] + s[0] * 0.5, pole[1] + s[1] * 0.5, foot + 0.1], 0.42, I.rock, 1);
+    } else if (kind === "tunnel") R.line([on(-1.7, 0, z + 0.66), on(1.7, 0, z + 0.66)], 0.24, I.wood[0]);
+    else { R.line([on(-0.6, 0, z + 0.66), on(0.6, 0, z + 0.66)], 0.22, I.wood[0]); for (const e of [-1, 1]) R.line([on(e * 0.5, 0, z + 0.7), on(e * 0.3, 0, roof + 0.5)], 0.1, I.rope); }
+  });
+}
+// ── LA TERMINAL DE LA ISLA ── su muelle de tablas sobre pilotes de madera y sus dos portones: horcones amarrados con bejuco, un techito
+// de palma, la tabla labrada con su letrero y jícaras que alumbran
+const PX = 48;
+function isleGate(R, V, g, S) {
+  const I = V.inks, s = [-g.n[1], g.n[0]], w = GATE.wM / 2 + GATE.postM / 2, z0 = V.top.standZ, H = z0 + GATE.heightM, B = GATE.boardM, on = (x, y = 0, z = 0) => [g.p[0] + s[0] * x + g.n[0] * y, g.p[1] + s[1] * x + g.n[1] * y, z];
+  R.at(H - B, () => { for (const e of [-1, 1]) {
+    const p = on(e * w); R.line([[p[0], p[1], z0 - 0.4], [p[0], p[1], H + 0.12]], 0.3, I.wood[0]); for (const [q, ink] of [[1.35, I.bands[0]], [1.6, I.bands[1]], [H - z0 - B - 0.2, I.rope]]) R.box(p[0], p[1], z0 + q, z0 + q + 0.18, 0.42, 0.42, ink, g.a);
+    R.line([on(e * w, 0, H - B - 0.75), on(e * (w - 0.62), 0, H - B - 0.05)], 0.13, I.wood[1]);
+    if (!R.shadow) { const q = on(e * (w + 0.02), 0.42, H - B - 0.5); lump(R, q, 0.17, 0.21, I.jicara); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; R.glow([q[0] + cos(a) * 0.15, q[1] + sin(a) * 0.15, q[2]], 0.05, I.lamp); } }
+  } });
+  R.at(H, () => {
+    const c = on(0); R.box(c[0], c[1], H - B, H, 0.2, w * 2 + 0.5, { top: I.wood[1], side: I.signBoard }, g.a);
+    for (const z of [H - B, H]) for (const f of [-1, 1]) R.line([on(-w - 0.3, f * 0.12, z), on(w + 0.3, f * 0.12, z)], 0.1, I.rope);
+    // el techito: dos faldas de palma
+    const m = 9; for (const f of [-1, 1]) for (let i = 0; i < m; i++) for (const [k0, k1] of [[1, 0.42], [0.55, 0]]) { const x0 = mix(-w - 0.55, w + 0.55, i / m), x1 = mix(-w - 0.55, w + 0.55, (i + 1) / m), q = (k) => H + 0.62 - k * 0.55; R.poly([on(x0, f * k0 * 0.8, q(k0)), on(x1, f * k0 * 0.8, q(k0) + (rnd(i, f) - 0.5) * 0.08), on(x1, f * k1 * 0.8, q(k1)), on(x0, f * k1 * 0.8, q(k1))], pick(I.thatch, i + (k1 ? 0 : 2))); }
+    R.line([on(-w - 0.6, 0, H + 0.64), on(w + 0.6, 0, H + 0.64)], 0.16, I.thatch[3]);
+    if (R.shadow) return;
+    for (const f of [1, -1]) {
+      const o = on(0, f * 0.13, H - B / 2), hw = (w + 0.2) * PX, hh = B / 2 * PX; if (!R.faces(o, [g.n[0] * f, g.n[1] * f, 0])) continue;
+      R.panel(o, [-s[0] * f / PX, -s[1] * f / PX, 0], [0, 0, -1 / PX], [-hw, -hh, hw, hh], (ctx) => {
+        // una greca en cada punta, y el nombre en el color de su puerta
+        for (const e of [-1, 1]) I.bands.forEach((ink, i) => { ctx.fillStyle = ink; const x = e * (hw - 8 - i * 9); ctx.beginPath(); ctx.moveTo(x - 5, hh * 0.55); ctx.lineTo(x + 5, hh * 0.55); ctx.lineTo(x, -hh * 0.55); ctx.fill(); });
+        ctx.font = `${GATE.fontM * PX * 0.86}px '${GATE.font}', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = I.carve; ctx.fillText(S.text, 0, 0.03 * PX, hw * 1.35);
+      }, `terminal:${S.text}`, true);
+    }
+  });
+}
+// las hojas de caña brava, que se abren sólo para quien pasa
+function isleLeaves(R, V, M) {
+  const G = gatesOf(V.top), I = V.inks, z = V.top.standZ;
+  for (const key of ["in", "out"]) {
+    const g = G[key], F = frame([g.p[0], g.p[1], z], [-g.n[1], g.n[0], 0]), w = GATE.wM / 2 - 0.05, L = w - 0.06, k = M?.gates?.[key]?.top ? gateK(M, key) : 0;
+    for (const e of [-1, 1]) piece(R, `terminal:hoja:${key}`, hinge(F, [e * w, 0, 0], -e, -1, k), (R) => R.at(GATE.leafM, () => {
+      for (let i = 0; i <= 8; i++) R.line([[L * i / 8, 0, 0.12], [L * i / 8, 0, GATE.leafM + (i % 2 ? 0.1 : -0.02)]], 0.1, i % 2 ? I.wood[1] : I.fence);
+      for (const h of [0.35, 0.95]) R.line([[0, 0.02, h], [L, 0.02, h]], 0.09, I.rope); R.box(L / 2, 0, 0.55, 0.75, L * 0.7, 0.13, GATE[key].board);
+    }));
+  }
+}
+function terminal(R, V, foot) {
+  const I = V.inks, [u0, v0, u1, v1] = V.top.deck, w = 0.42, n = round((v1 - v0) / w);
+  R.at(0, () => {
+    for (let i = 0; i < n; i++) R.box((u0 + u1) / 2, v0 + (i + 0.5) * w, -0.13, -0.01, u1 - u0, w - 0.03, { top: pick(I.plank, floor(rnd(i, 4) * 9)), side: I.wood[0] });
+    // las vigas y los pilotes: en pares, arriostrados, hasta el suelo
+    for (const x of [u0 + 0.25, u1 - 0.25]) R.line([[x, v0 - 0.2, -0.28], [x, v1 + 0.2, -0.28]], 0.28, I.wood[1]);
+    for (const y of [v0 + 0.3, 0, v1 - 0.3]) { for (const x of [u0 + 0.25, u1 - 0.25]) R.line([[x, y, foot(x, y)], [x, y, -0.2]], 0.36, I.wood[0]); const a = [u0 + 0.25, y], b = [u1 - 0.25, y], q = foot(...a) + 1.4; R.line([[...a, q], [...b, -0.5]], 0.16, I.wood[1]); R.line([[...b, q], [...a, -0.5]], 0.16, I.wood[1]); }
+    for (const x of [u0 + 0.25, u1 - 0.25]) for (const [a, b] of [[v0 + 0.3, 0], [0, v1 - 0.3]]) { const q = foot(x, a) + 1.4; R.line([[x, a, q], [x, b, -0.5]], 0.15, I.wood[1]); R.line([[x, b, q], [x, a, -0.5]], 0.15, I.wood[1]); }
+  });
+  const g = 1.64; // la cerca de caña, abierta en cada portón
+  const [a, b] = ["in", "out"].map((k) => V.top.gates[k][1] - (V.top.gates.in[1] + V.top.gates.out[1]) / 2), x = u1 - 0.2;
+  R.at(1, () => { for (const run of [[[u0 + 0.2, v0], [x, v0], [x, a - g]], [[x, a + g], [x, b - g]], [[x, b + g], [x, v1], [u0 + 0.2, v1]]]) rail(R, run, 1, 0, I.fence); });
+}
+/** UNA ESTACIÓN: el rancho sobre la rueda. La de la feria (`k` 0), con su cerca y su rótulo hacia las comidas; la de la isla, sobre pilotes. */
 function station(R, V, q, k) {
   const I = V.inks, S = V.station, dir = k ? 1 : -1, a = Math.atan2(q.f[1] * dir, q.f[0] * dir), z = q.p[2], [hu, hv] = S.halfM, T = S.roofM, G = isleOf(FERIA.iriria.view3d);
   // en su marco, +x es hacia donde da la puerta de la góndola
@@ -125,11 +193,11 @@ function station(R, V, q, k) {
       for (const e of [-1, 1]) R.poly([[e * (w - 0.5), -hv, T], [e * (w - 0.5), hv, T], [e * (w - 0.5), 0, T - 0.35 + S.riseM]], I.wood[1]);
       if (!R.shadow) for (let i = 0; i <= 12; i++) for (const e of [-1, 1]) R.glow([mix(-hu, hu, i / 12), e * o, T - 0.28], 0.09, pick(I.bulbs, i));
     });
-    if (k) return;
+    if (k) { terminal(R, V, foot); return; }
     // el escalón para subirse
     R.at(0.3, () => { const x = V.line.gaugeM / 2 + V.cabin.halfM[1] + 0.6; R.box(x, 0, -z, V.cabin.stepM - z, 0.85, 2.2, { top: I.plank[0], side: I.wood[0] }); });
   });
-  if (k) return;
+  if (k) { const G = gatesOf(V.top); for (const key of ["in", "out"]) isleGate(R, V, G[key], GATE[key]); return; }
   const [u0, v0, u1, v1] = V.gates.rectM, g = 1.64, [iu] = V.gates.in, ov = V.gates.out[1];
   R.at(1, () => { for (const run of [[[iu - g, v0], [u0, v0], [u0, ov - g]], [[u0, ov + g], [u0, v1]], [[iu + g, v0], [u1, v0], [u1, v1]]]) rail(R, run, 1, 0, I.fence); });
   // el rótulo, hacia las comidas

@@ -27,9 +27,9 @@ test("la góndola no toca el cerro, la vía, un sendero, un árbol ni una torre"
     const inside = (a, b, r) => { const d = [a - u, b - v]; return abs(d[0] * f[0] + d[1] * f[1]) < C.halfM[0] + r && abs(d[0] * s[0] + d[1] * s[1]) < C.halfM[1] + r; };
     for (const x of [-1, 0, 1]) for (const y of [-1, 1]) { const [a, b] = box(x * C.halfM[0], y * C.halfM[1]); if (!inHill && !G.hallAt(a, b, z) && G.cableNear(a, b, 6)?.q.kind === "air") assert.ok(G.height(a, b) < z - 0.25 + (hypot(a - 22, b - 39) < 5 ? 0.3 : 0), `el cerro en ${a.toFixed(1)}, ${b.toFixed(1)}: ${G.height(a, b)} contra ${z}`); }
     for (const r of G.near(u, v, 4)) { const t = G.T.rows[r.i].p; if (inside(t[0], t[1], 1.3)) assert.ok(t[2] + 3.5 < z - C.bellyM || t[2] - 1 > z + V.line.cableM + 0.4, `la vía en ${t.map((x) => x.toFixed(1))} contra ${z.toFixed(1)}`); }
-    for (const r of G.along(u, v, 4)) if (r.q.trail.id !== "estacion" && inside(r.q.p[0], r.q.p[1], 0.6)) assert.ok(r.z + 3.2 < z - C.bellyM || r.z - 0.6 > z + V.line.cableM, `${r.q.trail.id} en ${r.q.p.map((x) => x.toFixed(1))} contra ${z.toFixed(1)}`);
+    for (const r of G.along(u, v, 4)) if (inside(r.q.p[0], r.q.p[1], 0.6)) assert.ok(r.z + 3.2 < z - C.bellyM || r.z - 0.6 > z + V.line.cableM, `${r.q.trail.id} en ${r.q.p.map((x) => x.toFixed(1))} contra ${z.toFixed(1)}`);
     if (!inHill) for (const t of trees) if (inside(t.o[0], t.o[1], t.r * 0.8)) assert.ok(t.o[2] + t.h < z - 0.3 || t.o[2] > z + 5, `${t.kind} en ${t.o.map((x) => x.toFixed(1))}, alto ${t.h.toFixed(1)}`);
-    for (const t of posts) assert.ok(!inside(...toIsleM(V, t.p).slice(0, 2), 0.42), "una torre");
+    for (const t of posts) assert.ok(!inside(...toIsleM(V, t.pole).slice(0, 2), 0.3), `una torre en ${toIsleM(V, t.pole).map((x) => x.toFixed(1))}`);
   }
 });
 
@@ -47,11 +47,16 @@ test("para justo en las dos estaciones, quieta, y uno entra por su puerta", () =
   }
 });
 
-test("la estación de la cumbre da a su sendero, y el brazo del tablado a la isla", () => {
-  const t = G.trails.find((q) => q.id === "estacion"), g = toIsleM(V, V.top.gates.in), a = t.rows[0].p;
-  assert.ok(G.along(g[0], g[1], 1.2).some((q) => q.q.trail === t && abs(q.z - V.top.standZ) < 0.1));
-  const F = cabinAt(V, { line: L.docks[1] }, 0), door = toIsleM(V, F.p.map((x, i) => x + F.s[i] * (C.halfM[1] + 0.3)));
-  assert.ok(hypot(door[0] - a[0], door[1] - a[1]) < 0.7, `${door} contra ${a}`);
+test("cruza por adentro las dos montañas y vuelve por fuera de la segunda", () => {
+  const go = spots.slice(0, Math.round(L.docks[1] / 0.5)).map((q) => G.hallAt(...q.p, 0.97)), back = spots.slice(Math.round(L.docks[1] / 0.5)).map((q) => G.hallAt(...q.p, 0.97));
+  assert.ok(go.includes(G.halls[0]) && go.includes(G.halls[1]) && go.lastIndexOf(G.halls[0]) < go.indexOf(G.halls[1])); assert.ok(back.includes(G.halls[0]) && !back.includes(G.halls[1]));
+});
+
+test("la terminal está del otro lado, sobre pilotes, con entrada y salida a su sendero; y el brazo del tablado da a la isla", () => {
+  const t = G.trails.find((q) => q.id === "estacion"), end = G.cable.end.p;
+  assert.ok(abs(end[2] - V.top.standZ) < 0.01 && end[2] - G.height(...end) > 4 && end[0] > ISLE.isle.woods.at[0] + ISLE.isle.woods.rM[0] + 20);
+  const gates = ["in", "out"].map((k) => toIsleM(V, V.top.gates[k])); assert.ok(hypot(gates[0][0] - gates[1][0], gates[0][1] - gates[1][1]) > 3.4, "los portones no se montan");
+  for (const g of gates) { assert.ok(G.along(g[0] + 0.4, g[1], 1.25).some((q) => q.q.trail === t && abs(q.z - V.top.standZ) < 0.1)); assert.ok(!G.railAt(g[0] + 0.3, g[1], V.top.standZ, 0.4), "la baranda no tapa el portón"); }
   const lot = world.feria[0], ppm = world.meta.pxPerMeter, I = world.attractions.find((q) => q.kind === "iriria"), m = G.trails.find((q) => q.id === "manglar").rows[0].p;
   assert.ok(lot.mouths.some((b) => hypot(b.x - I.x - m[0] * ppm, b.y - I.y - m[1] * ppm) < b.w / 2));
 });

@@ -1,9 +1,16 @@
 package dev.jcampos.churchill;
 
+import android.os.Bundle;
 import android.view.View;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(ScreenAwakePlugin.class);   // antes de armar el puente
+        super.onCreate(savedInstanceState);
+    }
+
     // Sticky immersive: hide status + navigation bars while the game runs;
     // a swipe from the edge peeks them temporarily.
     @Override

@@ -22,8 +22,6 @@ export { RIDES, dirToWorld, toRide, toWorld };
 const { cos, sin, hypot, atan2, min, max } = Math;
 //: a cuántos metros de la puerta se llega y se queda, por fuera
 const GATE_OUT = 1.3;
-//: cuántos segundos espera la góndola en la cumbre a que uno decida
-const CHOOSE_S = 14;
 const clamp = (n, a, b) => max(a, min(b, n));
 
 /** Todos los juegos en los que uno se monta: a los que alcanza un pase gratis. */
@@ -46,7 +44,7 @@ const free = (walk) => walk?.phase === "walking" && walk.place === "feria" && !w
 function ridesAround(walk) {
   const out = [];
   for (const A of W.ATTRACTIONS || []) {
-    const up = topOf(A); if (up && walk.isleZ != null && Math.abs(walk.isleZ - toWorld(rideAt(A), [0, 0, up.ride.V.standZ])[2]) < 2.5) { const p = toRide(up.ride, walk.actor), g = gatesOf(up.ride.V).in.p; out.push({ A: up, near: hypot(p[0] - g[0], p[1] - g[1]), exit: Infinity }); }
+    const up = topOf(A); if (up && walk.isleZ != null && Math.abs(walk.isleZ - toWorld(rideAt(A), [0, 0, up.ride.V.standZ])[2]) < 2.5) { const p = toRide(up.ride, walk.actor), G = gatesOf(up.ride.V), to = (g) => hypot(p[0] - g.p[0], p[1] - g.p[1]); out.push({ A: up, near: to(G.in), exit: to(G.out) }); }
     if (!FERIA[A.kind]?.view3d?.ride || hypot(A.x - walk.actor.x, A.y - walk.actor.y) > 60 * ppm) continue;
     const ride = rideAt(A), p = toRide(ride, walk.actor), G = gatesOf(ride.V), to = (g) => hypot(p[0] - g.p[0], p[1] - g.p[1]);
     out.push({ A, near: to(G.in), exit: to(G.out) });
@@ -54,17 +52,17 @@ function ridesAround(walk) {
   return out;
 }
 
-// LA ESTACIÓN DE ARRIBA de un juego que lleva a otra parte (`view3d.top`): el mismo juego y el mismo movimiento, con sus propias
-// puertas y su alto. Ahí no se paga: el boleto es de ida y vuelta
+// LA OTRA ESTACIÓN de un juego que lleva a otra parte (`view3d.top`): el mismo juego y el mismo movimiento, con sus propias puertas
+// y su alto. Se paga igual: cada boleto es un viaje
 const tops = new Map();
 function topOf(A) {
   if (!FERIA[A.kind]?.view3d?.top) return null;
-  if (tops.get(A.id)?.of !== A) { const it = { ...A, of: A, station: 1, free: true }, ride = rideAt(A); it.ride = { ...ride, A: it, V: { ...ride.V, ...ride.V.top } }; tops.set(A.id, it); }
+  if (tops.get(A.id)?.of !== A) { const it = { ...A, of: A, station: 1 }, ride = rideAt(A); it.ride = { ...ride, A: it, V: { ...ride.V, ...ride.V.top } }; tops.set(A.id, it); }
   return tops.get(A.id);
 }
 export function mountRide(walk, footing = () => true) {
   const A = rideOffer(walk);
-  if (!A || state.paused || !A.free && !economy.payRide(A.id, RIDES.price)) return false;
+  if (!A || state.paused || !economy.payRide(A.id, RIDES.price)) return false;
   const ride = A.ride || rideAt(A), { V, rM, S } = ride, M = motionOf(A, V, 0, 0), G = gatesOf(V), rim = S.dock === "rim", from = toRide(ride, walk.actor);
   // hasta la puerta de ENTRADA por fuera del juego; el juego para con un asiento libre frente a ella
   const ok = (p) => footing(...toWorld(ride, p).slice(0, 2));
@@ -92,9 +90,7 @@ export function lookFromRide(trip, dx, dy) {
   L.pitch = clamp(L.pitch - dy * 0.005 * (seat ? 1 : -1), seat ? -1.1 : -0.35, seat ? 1.1 : 0.9);
 }
 /** «Bajar»: el juego termina la vuelta ahí mismo y frena. */
-export function leaveFeriaRide(walk) { const trip = walk?.visit; if (trip?.feria && (trip.stage === "ride" || trip.choose)) { trip.leave = true; trip.choose = null; } }
-/** En la cumbre: quedarse sentado y seguir de vuelta a la feria. */
-export function stayOnRide(walk) { const trip = walk?.visit; if (trip?.choose) { trip.choose = null; trip.stage = "ride"; release(trip.M); trip.M.held = true; } }
+export function leaveFeriaRide(walk) { const trip = walk?.visit; if (trip?.feria && trip.stage === "ride" && !trip.line) trip.leave = true; }
 
 // EL CARRITO CHOCÓN: la perilla (o las teclas) dice hacia dónde; el carrito gira hacia ahí y rebota contra lo que toque
 function driveCar(trip, dt, [right, ahead]) {
@@ -167,7 +163,7 @@ export function updateFeriaVisit(walk, dt, want) {
     if (trip.drive) driveCar(trip, dt, want);
     sit(walk, trip, F(), 1);
     if (trip.line) {
-      // EL TELEFÉRICO para en cada estación; en la de arriba, uno decide si se baja
+      // EL TELEFÉRICO lleva hasta la otra estación, y ahí se baja todo el mundo
       const next = nextDock(V, M, seat >> 1);
       if (next && next.left <= stopRoom(V, M)) { trip.stage = "brake"; trip.dockOut = next.dock; brakeTo(ride, M, next.dock, seat); }
     } else if (trip.leave || M.over || trip.elapsed >= V.ride.cycleS) { trip.stage = "brake"; trip.leave = true; brakeTo(ride, M, trip.dockOut, seat); }
@@ -175,8 +171,7 @@ export function updateFeriaVisit(walk, dt, want) {
     if (trip.drive) { const k = Math.exp(-dt * 3); M.car.vu *= k; M.car.vv *= k; driveCar(trip, dt, [0, 0]); }
     sit(walk, trip, F(), 1);
     if (M.docked && trip.line && !trip.off) {
-      if (trip.dockOut && !trip.leave) { trip.choose ??= CHOOSE_S; if ((trip.choose -= dt) <= 0) stayOnRide(walk); }
-      else { trip.off = trip.leave = true; const base = ride.A.of || ride.A; trip.ride = trip.dockOut ? topOf(base).ride : rideAt(base); trip.gates = gatesOf(trip.ride.V); }
+      trip.off = trip.leave = true; const base = ride.A.of || ride.A; trip.ride = trip.dockOut ? topOf(base).ride : rideAt(base); trip.gates = gatesOf(trip.ride.V);
     } else if (M.docked) {
       if (!M.gates?.out?.on) openGate(ride, M, "out", seat);
       if (gateK(M, "out") > 0.85) {

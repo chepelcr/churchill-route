@@ -937,6 +937,7 @@ export function drawParkWalk(walk, p, veh) {
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
     x: walk.actor.x, y: walk.actor.y, facing: walk.actor.ang, baseM: walk.footHeightM, gait: walk.gaitState, basis: trip?.basis,
     seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
+    arms: walk.dance?.arms, ph: walk.dance?.ph,
     reach: walk.visit?.reach ? { ...playing, ...walk.visit.reach } : walk.transfer?.reach || playing,
   })) return;
   const driver = VEHICLE_REG.driver3d;

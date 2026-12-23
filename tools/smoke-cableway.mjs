@@ -1,5 +1,5 @@
-// EL TELEFÉRICO DE PUNTA A PUNTA: se paga abajo, se baja uno en la cumbre, camina por la isla, vuelve a subirse sin pagar y llega a
-// la feria. Y si no escoge nada arriba, la góndola lo devuelve. La cámara, siempre con aire. El reloj va a mano.
+// EL TELEFÉRICO DE PUNTA A PUNTA: se paga abajo, se baja uno en la terminal de la isla, camina, paga otra vez en su portón y vuelve
+// a la feria. La cámara, siempre con aire. El reloj va a mano.
 // Contra un servidor FRESCO (importa módulos fuente): node tools/smoke-cableway.mjs http://localhost:8736/
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
@@ -22,18 +22,17 @@ const out = await page.evaluate(async () => {
   let feet = null; const run = (until, name) => { let i = 0; for (; i < 7000 && !until(); i++) { tick(); const n = [walk.actor.x / ppm, walk.actor.y / ppm, z()]; if (feet && Math.hypot(...n.map((x, k) => x - feet[k])) > 0.45) bad.push(`brincó: ${name} (${walk.visit?.stage}) ${n.map((x, k) => (x - feet[k]).toFixed(2))}`); feet = n; } if (!until()) bad.push(`no terminó: ${name}`); log.push([name, +(i / 30).toFixed(1), +z().toFixed(1)]); };
   s.parkWalk = walk; s.paused = false; economy.addCoins(100);
   const c0 = economy.coins; if (!V.mountRide(walk, feriaFooting)) bad.push("no se montó");
-  const top = () => walk.visit?.choose != null; run(top, "a la cumbre");
-  if (z() < 20) bad.push("la cumbre está baja"); V.leaveFeriaRide(walk); run(() => !walk.visit, "bajarse arriba");
-  if (Math.abs(z() - 21.7) > 0.3) bad.push(`arriba quedó a ${z()}`); if (!feriaFooting(walk.actor.x, walk.actor.y)) bad.push("no se pisa arriba");
-  // camina y vuelve
+  run(() => !walk.visit, "a la terminal"); const TOP = ride.V.top, high = TOP.standZ;
+  if (c0 - economy.coins !== V.RIDES.price) bad.push(`la ida cobró ${c0 - economy.coins}`);
+  if (Math.abs(z() - high) > 0.3) bad.push(`en la terminal quedó a ${z()}`); if (!feriaFooting(walk.actor.x, walk.actor.y)) bad.push("no se pisa la terminal");
+  // camina hasta el portón de entrada, y paga otra vez
+  feet = null; for (let i = 0; i < 40; i++) tick(); feet = null;
   const p0 = [walk.actor.x, walk.actor.y]; Game.setParkWalkStick(0, -1); for (let i = 0; i < 60; i++) tick(); Game.setParkWalkStick(0, 0); feet = null;
-  if (z() < 15) bad.push(`se cayó: ${z()}`); const moved = Math.hypot(walk.actor.x - p0[0], walk.actor.y - p0[1]) / ppm; if (moved < 0.8) bad.push(`arriba no camina (${moved.toFixed(1)} m)`);
-  [walk.actor.x, walk.actor.y] = p0; for (let i = 0; i < 40; i++) tick(); feet = null;
-  const o = V.rideOffer(walk); if (o?.id !== A.id || !o.free) bad.push(`arriba no se ofrece gratis: ${o?.id}`);
-  const c1 = economy.coins; if (!V.mountRide(walk, feriaFooting)) bad.push("no se montó arriba"); run(() => !walk.visit, "de vuelta");
-  if (economy.coins !== c1 || c0 - c1 !== V.RIDES.price) bad.push(`cobró ${c0 - c1} y ${c1 - economy.coins}`); if (z() > 0.5 || !feriaFooting(walk.actor.x, walk.actor.y)) bad.push("no quedó en la feria");
-  // sin escoger, de ida y vuelta
-  [walk.actor.x, walk.actor.y] = at; for (let i = 0; i < 40; i++) tick(); feet = null; V.mountRide(walk, feriaFooting); run(() => !walk.visit, "ida y vuelta"); if (z() > 0.5) bad.push("se quedó arriba");
+  if (z() < high - 3) bad.push(`se cayó: ${z()}`); const moved = Math.hypot(walk.actor.x - p0[0], walk.actor.y - p0[1]) / ppm; if (moved < 0.5) bad.push(`en la terminal no camina (${moved.toFixed(1)} m)`);
+  const g = V.toWorld(ride, [TOP.gates.in[0] + 1.3, TOP.gates.in[1], 0]); [walk.actor.x, walk.actor.y] = g; walk.footHeightM = level + high - floorAt(...g); for (let i = 0; i < 40; i++) tick(); feet = null;
+  const o = V.rideOffer(walk); if (o?.id !== A.id) bad.push(`en la terminal no se ofrece: ${o?.id}, a ${z()}`);
+  const c1 = economy.coins; if (!V.mountRide(walk, feriaFooting)) bad.push("no se montó en la terminal"); run(() => !walk.visit, "de vuelta");
+  if (c1 - economy.coins !== V.RIDES.price) bad.push(`la vuelta cobró ${c1 - economy.coins}`); if (z() > 0.5 || !feriaFooting(walk.actor.x, walk.actor.y)) bad.push("no quedó en la feria");
   return { bad: [...new Set(bad)], log };
 });
 await browser.close();

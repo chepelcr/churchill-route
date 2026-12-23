@@ -259,7 +259,9 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const transitionRoom = walking ? 0 : Math.sin(Math.PI * walk.progress);
   const back = (wantM + 2 * transitionRoom) * Math.cos(walk.cameraPitch) * ppm;
   let limit = back;
-  const tilt = Math.sin(walk.cameraPitch), wantZ = height + C.eyeUpM + tilt * wantM;
+  // adentro de una cueva el brazo se encoge, y el ojo sube o baja con lo que de verdad mide: si no, se pegaba al techo
+  const covered = isleRoof(actor.x, actor.y, height) !== null, armM = covered && walk.cam ? Math.min(wantM, Math.max(1.2, walk.cam.dist / ppm)) : wantM;
+  const tilt = Math.sin(walk.cameraPitch), wantZ = height + C.eyeUpM + tilt * armM;
   for (let step = C.probeStepM * ppm; step < back; step += C.probeStepM * ppm) {
     if (!parkCameraClear(actor.x - c * step, actor.y - s * step, wantZ)) { limit = Math.max(0, step - C.clearM * ppm); break; }
   }

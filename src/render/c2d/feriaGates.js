@@ -133,7 +133,7 @@ function landings(R, V) {
 export function rideLeaves(R, V, M) {
   const G = gatesOf(V); if (!G) return;
   // la casa del terror no espera turno: las suyas quedan abiertas
-  for (const key of ["in", "out"]) leaves(R, key, G[key], M ? gateK(M, key) : 0.85, GATE[key]);
+  for (const key of ["in", "out"]) leaves(R, key, G[key], M ? M.gates?.[key]?.top ? 0 : gateK(M, key) : 0.85, GATE[key]);
 }
 /** Las dos puertas del juego, su cerca y su plataforma. Van en lo quieto. */
 export function rideGates(R, V) {

@@ -1,5 +1,5 @@
 import VehicleGarage from "./VehicleGarage.jsx";
-import { closePhoto } from "../game/parkWalk.js";
+import { closePhoto, dance, danceOffer } from "../game/parkWalk.js";
 import React, { useState, useEffect, useRef } from "react";
 import { Game } from "../game/index.js";
 import { addTime } from "../game/timers.js";
@@ -39,6 +39,7 @@ import TouchControls from "./TouchControls.jsx";
 import ParkWalkControls from "./ParkWalkControls.jsx";
 import GameTweaks from "./GameTweaks.jsx";
 import { enterImmersive, needsRotation } from "./immersive.js";
+import { keepAwake } from "./screenAwake.js";
 import { sfx } from "../game/audio.js";
 import { isStageLocked } from "../game/progress.js";
 import { economy } from "../game/economy.js";
@@ -99,6 +100,8 @@ export default function App() {
   const [arrival, setArrival] = useState(null);
   const arrive = async (id, enter, next) => {
     setArrival({ id });
+    // que la pantalla de carga salga YA: armar el lugar ocupa el hilo entero, y antes empezaba sin haberla pintado
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     let ready = false;
     try { ready = await enter(); } finally {
       if (!ready) setArrival(null);
@@ -108,7 +111,7 @@ export default function App() {
   };
 
   function leaveBoot() {
-    if (launch) Game.prefetchParkWalk();   // el lugar se va cargando mientras se crea el perfil
+    if (launch) { Game.prefetchParkWalk(); Game.warmIsle(); }   // el lugar se va cargando mientras se crea el perfil
     if (!needsOnboarding()) setScreen(launch ? UI_SCREEN.LAUNCH : UI_SCREEN.TITLE);
     else if (launch) openProfileWelcome();
     else if (tutorialPlayed() || introSeen()) openProfileWelcome();
@@ -195,7 +198,7 @@ export default function App() {
       }
       if (screen === UI_SCREEN.PLAYING && !e.repeat && e.key.toLowerCase() === "e") {
         if (Game.state.penaltyOffer && !walk) { setScreen(UI_SCREEN.PENALTIES); return; }
-        void Game.toggleParkWalk();
+        if (danceOffer(walk) && !Game.parkWalkNearVehicle()) dance(walk); else void Game.toggleParkWalk();
         return;
       }
       if (e.key.toLowerCase() === "p" || e.key === "Escape") {
@@ -239,6 +242,9 @@ export default function App() {
     sfx.resume();          // no-op until the first gesture unlocks the context
     sfx.waves(MENU_SEA);
   }, [screen]);
+
+  // La pantalla del teléfono no se apaga a media vuelta de un juego, en la fila ni con las campanas
+  useEffect(() => keepAwake(() => [UI_SCREEN.PLAYING, UI_SCREEN.LAUNCH, UI_SCREEN.RAILWAY].includes(screenRef.current)), []);
 
   // Auto-pause when the tab/app goes to the background mid-run.
   useEffect(() => {

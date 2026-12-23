@@ -7,7 +7,7 @@
 //        "track"  en la montaña rusa, sobre la MISMA VÍA, `m` metros adelante: pasa por donde pasa el tren, así que nunca se
 //                 mete en el cerro, en una cueva ni en una copa. Lo que se corre a un lado se recoge donde no hay campo
 import FERIA from "../c2d/feriaAssets.json" with { type: "json" };
-import { cabinAt, cabinS, cableLoop, toIsleM } from "../../game/cableway.js";
+import { cabinAt, cabinS, cableLoop, fromIsleM, toIsleM } from "../../game/cableway.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { put } from "../../game/feriaMotion.js";
 import { forest, isleOf } from "../../domain/isle.js";
@@ -18,14 +18,43 @@ const mix = (a, b, k) => a + (b - a) * k;
 
 /** ¿Se puede parar el ojo en `q`? Ni bajo el suelo, ni dentro de una copa, ni en el techo de la estación. */
 export function openAt(V, q, pad = 0.45) {
+  // la Tuca Loca anda por la isla: lo mismo, en el marco de ella
+  if (V.form === "flume") { const A = ISLE.isle.flume.at, p = [A[0] - q[1], A[1] + q[0], q[2]], S = V.coaster.station; return !(q[2] > S.roofM - 0.6 && q[2] < S.roofM + S.riseM + 0.6 && q[0] > S.u[0] - 1.4 && q[0] < S.u[1] + 1.4 && q[1] > S.roofV[0] - 1.4 && q[1] < S.roofV[1] + 1.4) && isleOf(ISLE).height(p[0], p[1]) + pad < p[2] && openTrees(ISLE, p, pad); }
   if (!V.isle) return true;
   const S = V.coaster.station;
   if (q[0] > S.u[0] - 1 && q[0] < S.u[1] + 1 && q[1] > S.v[0] - 1.5 && q[1] < S.backM + 1.5 && q[2] > S.roofM - 0.4 && q[2] < S.roofM + S.riseM + 0.5) return false;
   const B = V.landing.bridge; if (Math.abs(q[0] - B.u) < B.wM / 2 + 0.4 && q[1] > V.gates.out[1] - 1.5 && q[1] < B.v + 1.5 && Math.abs(q[2] - B.hM) < 0.35) return false;
   if (V.gates.rectM[3] < q[1] && isleOf(V).height(q[0], q[1]) + pad > q[2]) return false;
-  return !forest(V).some((t) => { const d = hypot(t.o[0] - q[0], t.o[1] - q[1]); return d < t.r + pad && q[2] < t.o[2] + t.h + pad && (d < 0.5 + pad || q[2] > t.o[2] + t.h * 0.3 - pad); });
+  return openTrees(V, q, pad);
 }
+const openTrees = (V, q, pad) => !forest(V).some((t) => { const d = hypot(t.o[0] - q[0], t.o[1] - q[1]); return d < t.r + pad && q[2] < t.o[2] + t.h + pad && (d < 0.5 + pad || q[2] > t.o[2] + t.h * 0.3 - pad); });
 const ISLE = FERIA.iriria.view3d;
+// ── ADENTRO DE UNA CUEVA la cámara gira alrededor de quien va montado igual que afuera: el brazo sólo se encoge hasta donde hay
+// aire. Antes se recogía sobre la línea y, al girarla, saltaba de adelante para atrás.
+/** ¿Hay aire en `p` (marco de la isla): en un salón, en el túnel del tren, en el del teleférico, o ya afuera? */
+export function caveAir(V, p) {
+  const G = isleOf(V), I = V.isle, [u, v, z] = p, H = G.hallAt(u, v, z + 0.4, 0.95);
+  if (H) return z > H.floorM + 0.5 && !G.along(u, v, I.walk.halfM).some((q) => Math.abs(q.z - z) < 0.4);
+  // la pared del túnel es una cáscara: ni en ella ni pegado
+  let shell = false;
+  if (G.near(u, v, I.tunnel.heightM).some(({ i }) => { const { p: o, f, up } = G.T.rows[i]; if (!G.inside[i]) return false; const d = [u - o[0], v - o[1], z - o[2]], a = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], h = d[0] * up[0] + d[1] * up[1] + d[2] * up[2], w = Math.sqrt(max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - a * a - h * h)); const m = hypot(w / I.tunnel.halfM, h / I.tunnel.heightM); if (Math.abs(a) >= 0.6 || h < -0.6) return false; if (m >= 0.88 && m < 1.18) shell = true; return h > 0.35 && m < 0.88; })) return true;
+  if (shell) return false;
+  const c = G.cableNear(u, v, I.cable.halfM)?.q; if (c && c.kind !== "air") { const w = (u - c.p[0]) * c.s[0] + (v - c.p[1]) * c.s[1], h = z - c.p[2] + 1; if (h > 0.3 && hypot(w / c.half, h / (c.high + 1)) < 0.88) return true; }
+  return G.height(u, v) + 0.45 < z && openAt(V, p);
+}
+/** El ojo alrededor de `eyes` (marco de la isla), hacia `yaw` (de dónde mira) y a `el` de alto: hasta `far`, lo que quepa. */
+export function caveEye(V, eyes, yaw, el, far) {
+  const c = cos(el), d = [cos(yaw) * c, sin(yaw) * c, sin(el)], at = (m) => eyes.map((x, i) => x + d[i] * m); let m = 0.6;
+  while (m < far && caveAir(V, at(m + 0.35))) m += 0.2;
+  return { d, m: min(m, far) };
+}
+// mezcla el ojo de afuera con el de cueva: `on` si va por una; el brazo se encoge de una vez y se estira despacio
+function caveArm(mem, on, eye, eyes, yaw, el, far, dt, ahead = []) {
+  mem.cave = mem.cave == null ? +on : max(0, min(1, mem.cave + (on ? dt : -dt) * 1.8)); if (!mem.cave) { mem.arm = null; return eye; }
+  // lo que va a caber en un momento: el brazo se recoge antes de llegar a la boca
+  const q = caveEye(ISLE, eyes, yaw, el, far), want = min(q.m, ...ahead.map(([e, a]) => caveEye(ISLE, e, a, el, far).m)); mem.arm = mem.arm == null ? q.m : min(q.m, mix(mem.arm, want, 1 - exp(-(want < mem.arm ? 9 : 2) * dt)));
+  const k = mem.cave * mem.cave * (3 - 2 * mem.cave); return eye.map((x, i) => mix(x, eyes[i] + q.d[i] * mem.arm, k));
+}
 /** ¿Hay aire en `q` (marco del teleférico)? Adentro de la montaña, sólo por el eje de la línea. */
 function airAt(V, q) { const p = toIsleM(V, q), G = isleOf(ISLE); return p[1] < 11 ? q[2] > 0.8 : G.height(p[0], p[1]) + 0.6 < p[2] && !G.hallAt(...p) && openAt(ISLE, p); }
 /** El ojo sobre la vía: `phi` 0 lo ve de frente, ±π por la espalda; `k` cuánto se sale de ella. En 0 va encima del riel,
@@ -63,14 +92,20 @@ export function followRide({ V, M, seat, F, orbit, zoom = 1, dt, mem, clear = ()
     const v = M.v || 0, k = min(fits(s), fits(s + v * 0.15), fits(s + v * 0.35));
     mem.k = mem.k == null ? k : mix(mem.k, k, ease(k < mem.k ? K.tuckRate : K.openRate));
     eye = trackEye(V, s, K, phi, orbit.pitch, zoom, mem.k, side);
+    if (V.isle) {
+    const G = isleOf(V), spot = (x) => { const q = coasterTrack(V).at(x); return [put(q, [0, 0, K.aimM]), atan2(q.f[1], q.f[0]) + phi, q.p]; }, [eyes, yaw, here] = spot(s), el = max(-0.25, K.caveUpDeg * RAD + orbit.pitch);
+    eye = caveArm(mem, inCave(V, s, 5) || inCave(V, s + v * 0.6, v * 0.35 + 2) || !!G.hallAt(...here, 0.96), eye, eyes, yaw, el, D, dt, [0.12, 0.25, 0.4, 0.6].map((k) => spot(s + v * k)));
+    }
     // en el loop la cámara se pone de cabeza con el tren
     const T = coasterTrack(V), w = T.loopK(s); if (w > 0) { const u = T.at(s).up; up = up.map((x, i) => mix(x, u[i], w)); }
   } else if (K.from === "cable") {
     // por la misma línea, detrás o delante de la góndola; de lado sólo donde hay aire
     const s = cabinS(V, M, seat >> 1), L = cableLoop(V), phi = K.deg * RAD + orbit.yaw, D = K.m * zoom, side = cos(phi) < 0 ? -1 : 1, here = cabinAt(V, M, seat >> 1);
-    const spot = (k) => { const G = L.at(s + D * mix(side, cos(phi), k)), w = D * sin(phi) * k; return [G.p[0] - here.s[0] * w, G.p[1] - here.s[1] * w, max(G.p[2], here.p[2]) + K.upM + max(-0.6, sin(orbit.pitch)) * D * k]; };
+    const spot = (k) => { const G = L.at(s + D * mix(side, cos(phi), k)), w = D * sin(phi) * k; return [G.p[0] + here.s[0] * w, G.p[1] + here.s[1] * w, max(G.p[2], here.p[2]) + K.upM + max(-0.6, sin(orbit.pitch)) * D * k]; };
     let k = 1; for (; k > 0; k -= 0.25) { const q = spot(k), eyes = [here.p[0], here.p[1], here.p[2] + 1.6]; if ([1, 0.75, 0.5].every((e) => airAt(V, q.map((x, i) => mix(eyes[i], x, e))))) break; }
     mem.k = mem.k == null ? max(0, k) : mix(mem.k, max(0, k), ease(k < mem.k ? 6 : 1.4)); eye = spot(mem.k);
+    const go = L.at(s).f, G = isleOf(ISLE), p = toIsleM(V, here.p), near = (m) => { const q = toIsleM(V, L.at(s + m).p); return G.hallAt(...q) || (G.cableNear(q[0], q[1], 3)?.q.kind ?? "air") !== "air"; };
+    eye = fromIsleM(V, caveArm(mem, !!(near(0) || near(5) || near(-3)), toIsleM(V, eye), [p[0], p[1], p[2] + K.aimM], atan2(go[1], go[0]) - phi, K.caveUpDeg * RAD + orbit.pitch, D, dt));
   } else if (K.from === "frame") {
     const c = cos(orbit.yaw), n = sin(orbit.yaw), x = K.atM[0], z = K.atM[2],
       // siempre por el lado de afuera: por el de adentro se le atraviesa quien va en la banca de al lado

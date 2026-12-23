@@ -15,6 +15,286 @@
     "shadow": "rgba(22,26,30,0.42)",
     "armProbeM": 3.0
   },
+  "street": {
+    "_": "EL ALUMBRADO DE LA CALLE (`render/streetLamp.js`): un poste es un MODELO, y cada sector tiene el suyo. `types`: los tipos de luz que se visten con un modelo (una torre o un pilote se dibujan aparte). `models`, en METROS: `type` es la luz que da (su color, de `types`); `mast` el palo (`footM` [ancho, alto] de su base, `classic` si va torneada, `collarsM` a qué altura lleva collares); `arms` sus brazos como [hacia la calzada, sobre la punta del palo] —`smooth` los redondea—; `rings` aros [v, z, radio]; `heads` las cabezas (cobra, panel, dome, globe, lantern, louvre) y dónde nacen; `mirror` repite del otro lado todo lo que no va al centro; `poolM` e `intensity`, si alumbra menos que un poste de calle. LAS ALTURAS van con la exageración de la gente (`avatars.json → gait.scale`: 2,5 m por 1,75): un poste de barrio de 8 m mide 11,5 y uno de carretera de 10 mide 14; a 7,5, caminando se leían enanos. `sectors`: quién lleva cuál; manda la PRIMERA regla que calza (`road` por nombre, `cls` de la vía, `district`), y varios modelos se alternan por posición.",
+    "types": ["warm", "led", "amber"],
+    "lensDropM": 0.45,
+    "halo": {
+      "_": "EL DESTELLO DE CADA CABEZA DE NOCHE, visto desde arriba: un disco suave del color de su luz de `rM` metros y otro chico de `coreM`, con su fuerza",
+      "rM": 2.1,
+      "alpha": 0.5,
+      "coreM": 0.62,
+      "coreAlpha": 0.95
+    },
+    "inks": { "post": "#24454f", "housing": "#1b3640", "trim": "#3d6470" },
+    "shade": { "side": "#0e1c21", "litK": 0.1, "darkK": 0.42, "bottomK": 0.55, "shadow": "#161a1e", "shadowK": 0.42 },
+    "sectors": [
+      {
+        "_": "el frente del mar: candelabros en el Paseo de los Turistas, campanas dobles hasta el Muelle de Cruceros",
+        "road": ["Paseo de Los Turistas"],
+        "model": "candelabro"
+      },
+      { "road": ["Paseo León Cortés Castro"], "model": "dobleCampana" },
+      { "_": "la avenida del centro", "road": ["Avenida Centenario"], "district": ["centro", "playitas", "paseo"], "model": "candelabroDoble" },
+      { "_": "lo que se camina", "cls": ["pedestrian"], "model": ["globo", "bolardo", "bolardoLiso"] },
+      { "_": "las carreteras", "cls": ["trunk"], "model": "autopista" },
+      { "cls": ["trunk_link", "primary_link", "tertiary_link"], "model": "panelAlto" },
+      { "cls": ["primary"], "model": "tirante" },
+      { "cls": ["secondary"], "model": "tijera" },
+      { "_": "el puerto viejo", "district": ["centro"], "cls": ["tertiary"], "model": "farolDoble" },
+      { "district": ["centro"], "model": ["farolDoble", "farol"] },
+      { "district": ["carmen"], "cls": ["service"], "model": "farolCorto" },
+      { "district": ["carmen"], "model": "farol" },
+      { "district": ["faro"], "cls": ["service"], "model": "persiana" },
+      { "district": ["faro"], "model": "campana" },
+      { "district": ["paseo"], "model": "voluta" },
+      { "district": ["playitas"], "cls": ["tertiary"], "model": "dobleZigzag" },
+      { "district": ["playitas"], "model": "zigzag" },
+      { "district": ["cocal"], "model": "anillo" },
+      { "_": "tierra adentro", "cls": ["tertiary"], "district": ["esparza"], "model": "dobleCurva" },
+      { "cls": ["tertiary"], "model": "dobleT" },
+      { "cls": ["service"], "model": "ele" },
+      { "cls": ["unclassified"], "model": "brazoCorto" },
+      { "district": ["chacarita"], "model": "brazoRecto" },
+      { "district": ["elroble"], "model": "cobra" },
+      { "district": ["barranca"], "model": "cuello" },
+      { "district": ["esparza"], "model": "farol" },
+      { "district": ["caldera"], "model": "panelInclinado" },
+      { "model": "cuelloSimple" }
+    ],
+    "models": {
+      "autopista": {
+        "_": "doble cobra en Y, con su tirante",
+        "type": "led",
+        "mast": { "heightM": 14, "baseDM": 0.36, "topDM": 0.2, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, 0], [1.1, 0.75], [3.2, 1.18]], "wM": 0.14}, {"path": [[0, 0.55], [0.55, 0.4]], "wM": 0.09}],
+        "mirror": true,
+        "heads": [{"form": "cobra", "at": [3.1, 1.15], "sizeM": [1.7, 0.62, 0.24], "tiltDeg": 8}],
+        "inks": { "post": "#7f8b91", "housing": "#4c585e", "trim": "#a3afb5" }
+      },
+      "tijera": {
+        "_": "doble cobra sobre una celosía abierta",
+        "type": "led",
+        "mast": { "heightM": 13.5, "baseDM": 0.34, "topDM": 0.2, "footM": [0.62, 1.3] },
+        "arms": [
+          { "path": [[0, -2.1], [1.7, 1.05], [2.8, 1.32]], "wM": 0.12 },
+          { "path": [[0, 0.1], [0.95, -0.35]], "wM": 0.08 },
+          { "path": [[0, 1.1], [1.7, 1.05]], "wM": 0.08 }
+        ],
+        "mirror": true,
+        "heads": [{"form": "cobra", "at": [2.7, 1.3], "sizeM": [1.7, 0.62, 0.24], "tiltDeg": 0}],
+        "inks": { "post": "#7f8b91", "housing": "#4c585e", "trim": "#a3afb5" }
+      },
+      "dobleT": {
+        "_": "dos cobras rectas sobre una horqueta",
+        "type": "warm",
+        "mast": { "heightM": 12.5, "baseDM": 0.32, "topDM": 0.19, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, -0.9], [0.9, 1.0], [1.8, 1.1]], "wM": 0.12}, {"path": [[0, 0.45], [0.62, 0.42]], "wM": 0.08}],
+        "mirror": true,
+        "heads": [{"form": "cobra", "at": [1.7, 1.1], "sizeM": [1.7, 0.62, 0.24], "tiltDeg": 0}]
+      },
+      "dobleCurva": {
+        "_": "dos cuellos que salen de la punta",
+        "type": "warm",
+        "mast": { "heightM": 12.5, "baseDM": 0.32, "topDM": 0.18, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, -0.6], [0.12, 0.6], [0.6, 1.2], [1.7, 1.35]], "wM": 0.12, "smooth": true}],
+        "mirror": true,
+        "heads": [{"form": "cobra", "at": [1.6, 1.35], "sizeM": [1.7, 0.62, 0.24], "tiltDeg": 0}]
+      },
+      "tirante": {
+        "_": "brazo recto sostenido por un tirante en diagonal",
+        "type": "led",
+        "mast": { "heightM": 13, "baseDM": 0.33, "topDM": 0.18, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, 0], [1.6, 1.38], [2.6, 1.5]], "wM": 0.13}, {"path": [[0, -1.5], [0, 0]], "wM": 0.13}, {"path": [[0, -1.5], [1.6, 1.38]], "wM": 0.07}],
+        "heads": [{"form": "cobra", "at": [2.5, 1.5], "sizeM": [1.7, 0.62, 0.24], "tiltDeg": 4}],
+        "inks": { "post": "#7f8b91", "housing": "#4c585e", "trim": "#a3afb5" }
+      },
+      "brazoRecto": {
+        "_": "un panel a escuadra sobre un brazo corto",
+        "type": "led",
+        "mast": { "heightM": 11.5, "baseDM": 0.28, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, 0], [0, 0.25], [0.6, 0.25]], "wM": 0.14}],
+        "heads": [{"form": "panel", "at": [0.55, 0.25], "sizeM": [1.7, 0.5, 0.14], "tiltDeg": 0}],
+        "inks": { "post": "#7f8b91", "housing": "#4c585e", "trim": "#a3afb5" }
+      },
+      "cobra": {
+        "_": "la cobra de cuello levantado, con su aro en la horqueta",
+        "type": "warm",
+        "mast": { "heightM": 11.5, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, -0.5], [0.2, 0.25], [0.8, 0.95], [1.8, 1.34]], "wM": 0.12, "smooth": true}],
+        "rings": [[0, 0.3, 0.26]],
+        "heads": [{"form": "cobra", "at": [1.7, 1.3], "sizeM": [1.7, 0.62, 0.24], "tiltDeg": 14}]
+      },
+      "cuello": {
+        "_": "el cuello de ganso con doble trazo",
+        "type": "warm",
+        "mast": { "heightM": 11.5, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [
+          { "path": [[0, -0.4], [0.12, 0.9], [0.7, 1.6], [2.0, 1.72]], "wM": 0.12, "smooth": true },
+          { "path": [[0, -1.3], [0.5, -0.95], [0.62, -0.1], [0.62, 1.5]], "wM": 0.07, "smooth": true }
+        ],
+        "heads": [{"form": "cobra", "at": [1.9, 1.7], "sizeM": [1.7, 0.62, 0.24], "tiltDeg": 0}]
+      },
+      "cuelloSimple": {
+        "_": "el cuello de ganso de siempre",
+        "type": "warm",
+        "mast": { "heightM": 11.5, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, -0.3], [0.12, 0.8], [0.7, 1.4], [1.8, 1.52]], "wM": 0.13, "smooth": true}],
+        "heads": [{"form": "cobra", "at": [1.7, 1.5], "sizeM": [1.7, 0.62, 0.24], "tiltDeg": 0}]
+      },
+      "anillo": {
+        "_": "la campana que cuelga de un aro",
+        "type": "warm",
+        "mast": { "heightM": 10.5, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, 0], [0.35, 0.95], [1.0, 1.02], [1.45, 0.6]], "wM": 0.11, "smooth": true}],
+        "rings": [[0, 0.42, 0.42]],
+        "heads": [{"form": "dome", "at": [1.45, 0.62], "rM": 0.62}]
+      },
+      "voluta": {
+        "_": "el gancho con su voluta",
+        "type": "warm",
+        "mast": { "heightM": 10.5, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, -0.6], [0.35, 0.3], [0.75, 0.85], [1.1, 0.62]], "wM": 0.11, "smooth": true}],
+        "rings": [[0.42, 0.42, 0.4]],
+        "heads": [{"form": "cobra", "at": [1.0, 0.6], "sizeM": [1.5, 0.6, 0.24], "tiltDeg": -6}]
+      },
+      "campana": {
+        "_": "la campana al final de un codo redondo",
+        "type": "warm",
+        "mast": { "heightM": 10.5, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, 0], [0.06, 0.75], [0.5, 1.02], [1.2, 1.02], [1.56, 0.8], [1.6, 0.33]], "wM": 0.13, "smooth": true}],
+        "heads": [{"form": "dome", "at": [1.6, 0.35], "rM": 0.62}]
+      },
+      "zigzag": {
+        "_": "la campana de brazo quebrado",
+        "type": "warm",
+        "mast": { "heightM": 10.2, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, 0], [0.75, 0.9], [1.7, 0.1]], "wM": 0.12}],
+        "heads": [{"form": "dome", "at": [1.7, 0.12], "rM": 0.58}]
+      },
+      "dobleCampana": {
+        "_": "dos campanas colgando de un arco",
+        "type": "warm",
+        "mast": { "heightM": 9.8, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, 0], [0.05, 0.62], [0.55, 0.92], [1.2, 0.88], [1.56, 0.62], [1.6, 0.18]], "wM": 0.12, "smooth": true}],
+        "mirror": true,
+        "heads": [{"form": "dome", "at": [1.6, 0.2], "rM": 0.6}]
+      },
+      "dobleZigzag": {
+        "_": "dos campanas en zigzag",
+        "type": "warm",
+        "mast": { "heightM": 10.2, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[0, 0], [0.95, 0.75], [1.95, 0.03]], "wM": 0.11}],
+        "mirror": true,
+        "heads": [{"form": "dome", "at": [1.95, 0.05], "rM": 0.56}]
+      },
+      "brazoCorto": {
+        "_": "una cobra chica sobre una repisa con su puntal",
+        "type": "amber",
+        "mast": { "heightM": 10.8, "baseDM": 0.3, "topDM": 0.17, "footM": [0.62, 1.3] },
+        "arms": [{"path": [[-0.35, 0.12], [1.35, 0.12]], "wM": 0.11}, {"path": [[0, -0.7], [0.75, 0.12]], "wM": 0.08}],
+        "heads": [{"form": "cobra", "at": [1.25, 0.12], "sizeM": [1.4, 0.55, 0.22], "tiltDeg": 0}]
+      },
+      "ele": {
+        "_": "el poste delgado con su lámina",
+        "type": "led",
+        "mast": { "heightM": 9.5, "baseDM": 0.2, "topDM": 0.14, "footM": [0.42, 0.35] },
+        "heads": [{"form": "panel", "at": [0.05, 0.05], "sizeM": [1.3, 0.34, 0.1], "tiltDeg": 0}],
+        "inks": { "post": "#7f8b91", "housing": "#4c585e", "trim": "#a3afb5" }
+      },
+      "panelAlto": {
+        "_": "una lámina larga echada hacia la calle",
+        "type": "led",
+        "mast": { "heightM": 11.5, "baseDM": 0.26, "topDM": 0.18, "footM": [0.5, 0.4] },
+        "arms": [{"path": [[0, 0], [0, 0.28]], "wM": 0.2}],
+        "heads": [{"form": "panel", "at": [-0.35, 0.2], "sizeM": [2.5, 0.5, 0.14], "tiltDeg": 12}],
+        "inks": { "post": "#e4e8e6", "housing": "#33505a", "trim": "#c9d2d1" }
+      },
+      "panelInclinado": {
+        "_": "una lámina corta muy echada",
+        "type": "led",
+        "mast": { "heightM": 10.8, "baseDM": 0.26, "topDM": 0.17, "footM": [0.5, 0.4] },
+        "heads": [{"form": "panel", "at": [0, 0.1], "sizeM": [1.7, 0.4, 0.13], "tiltDeg": 28}],
+        "inks": { "post": "#e4e8e6", "housing": "#33505a", "trim": "#c9d2d1" }
+      },
+      "candelabro": {
+        "_": "tres globos: dos en sus volutas y uno arriba",
+        "type": "warm",
+        "mast": { "heightM": 7.6, "baseDM": 0.3, "topDM": 0.18, "footM": [0.7, 1.5], "classic": true, "collarsM": [4.18, 7.25] },
+        "arms": [{"path": [[0, -0.75], [0.45, -0.95], [0.95, -0.62], [1.05, -0.1]], "wM": 0.1, "smooth": true}, {"path": [[0, -0.35], [1.05, -0.35]], "wM": 0.07}],
+        "rings": [[0.42, -0.62, 0.2]],
+        "mirror": true,
+        "heads": [{"form": "globe", "at": [1.05, -0.05], "rM": 0.44}, {"form": "globe", "at": [0, 0.25], "rM": 0.48}],
+        "inks": { "post": "#1f4a45", "housing": "#183a37", "trim": "#c79a4b" }
+      },
+      "candelabroDoble": {
+        "_": "dos globos en su horqueta",
+        "type": "warm",
+        "mast": { "heightM": 7.2, "baseDM": 0.3, "topDM": 0.18, "footM": [0.7, 1.5], "classic": true, "collarsM": [3.96, 6.85] },
+        "arms": [{"path": [[0, -0.55], [0.35, -0.62], [0.7, -0.3], [0.72, 0.2]], "wM": 0.1, "smooth": true}, {"path": [[0, 0], [0.72, 0]], "wM": 0.07}],
+        "mirror": true,
+        "heads": [{"form": "globe", "at": [0.72, 0.2], "rM": 0.42}],
+        "inks": { "post": "#1f4a45", "housing": "#183a37", "trim": "#c79a4b" }
+      },
+      "globo": {
+        "_": "un globo sobre su palo",
+        "type": "warm",
+        "mast": { "heightM": 5.6, "baseDM": 0.22, "topDM": 0.13, "footM": [0.7, 1.5], "classic": true, "collarsM": [3.08, 5.25] },
+        "heads": [{"form": "globe", "at": [0, 0.12], "rM": 0.42}],
+        "inks": { "post": "#1f4a45", "housing": "#183a37", "trim": "#c79a4b" },
+        "poolM": 18
+      },
+      "farol": {
+        "_": "el farol de vidrio",
+        "type": "warm",
+        "mast": { "heightM": 6.2, "baseDM": 0.24, "topDM": 0.14, "footM": [0.7, 1.5], "classic": true, "collarsM": [3.41, 5.85] },
+        "heads": [{"form": "lantern", "at": [0, 0.2], "rM": 0.42}],
+        "inks": { "post": "#1f4a45", "housing": "#183a37", "trim": "#c79a4b" },
+        "poolM": 20
+      },
+      "farolCorto": {
+        "_": "el farol bajo, de cabeza ancha",
+        "type": "warm",
+        "mast": { "heightM": 5.2, "baseDM": 0.24, "topDM": 0.15, "footM": [0.7, 1.5], "classic": true, "collarsM": [2.86, 4.85] },
+        "heads": [{"form": "lantern", "at": [0, 0.2], "rM": 0.46}],
+        "inks": { "post": "#1f4a45", "housing": "#183a37", "trim": "#e0b45a" },
+        "poolM": 18
+      },
+      "farolDoble": {
+        "_": "dos faroles en su horqueta",
+        "type": "warm",
+        "mast": { "heightM": 7.4, "baseDM": 0.28, "topDM": 0.16, "footM": [0.7, 1.5], "classic": true, "collarsM": [4.07, 7.05] },
+        "arms": [{"path": [[0, -0.95], [0.4, -1.02], [0.82, -0.62], [0.85, -0.2]], "wM": 0.1, "smooth": true}, {"path": [[0, -0.5], [0.85, -0.5]], "wM": 0.07}],
+        "mirror": true,
+        "heads": [{"form": "lantern", "at": [0.85, -0.05], "rM": 0.4}],
+        "inks": { "post": "#1f4a45", "housing": "#183a37", "trim": "#c79a4b" }
+      },
+      "persiana": {
+        "_": "la luz entre aros",
+        "type": "warm",
+        "mast": { "heightM": 5.8, "baseDM": 0.26, "topDM": 0.2, "footM": [0.55, 0.5] },
+        "heads": [{"form": "louvre", "at": [0, 0], "rM": 0.27, "heightM": 0.95, "bands": 4}],
+        "inks": { "post": "#1f4a45", "housing": "#183a37", "trim": "#c79a4b" },
+        "poolM": 17
+      },
+      "bolardo": {
+        "_": "el bolardo de aros, a la rodilla",
+        "type": "amber",
+        "mast": { "heightM": 1.15, "baseDM": 0.42, "topDM": 0.42, "footM": [0.56, 0.3] },
+        "heads": [{"form": "louvre", "at": [0, 0], "rM": 0.24, "heightM": 0.6, "bands": 3}],
+        "poolM": 8,
+        "intensity": 0.8
+      },
+      "bolardoLiso": {
+        "_": "el bolardo liso con una franja de luz",
+        "type": "led",
+        "mast": { "heightM": 1.35, "baseDM": 0.36, "topDM": 0.36, "footM": [0.44, 0.12] },
+        "heads": [{"form": "louvre", "at": [0, 0], "rM": 0.2, "heightM": 0.42, "bands": 1}],
+        "poolM": 8,
+        "intensity": 0.8
+      }
+    }
+  },
 
   "limits": {
     "intensityMax": 4,
@@ -106,6 +386,8 @@
       "_note": "LOS FOCOS EN 3D: un `SpotLight` por lámpara cercana, mirando hacia abajo desde su lente: la altura de su cabeza (`stand25.heightM` del tipo, o `defaultHeightM`) menos lo que baja la cabeza (lo mayor de `lensDropM` y el alto de `headM`) y `lensClearM` más, para que la carcasa del farol no tape su propia luz. `candela` es la intensidad de una lámpara de intensidad 1 (caída física con `decay`), `reachK` cuántos radios de pozo alcanza, `coneDeg` el tope del medio ángulo del cono. Cuántos focos y cuántos con sombra lo dice la calidad gráfica (`effects.json → quality.<nivel>.lampLights` / `lampShadows`). CADA LUZ TIENE SU DIRECCIÓN: un farol cae derecho desde su lente; una luz con `from` (la torre de un estadio) sale de ese punto —a su alto, o `towerHeightM`— inclinada hacia donde cae su pozo, con `towerCandela`; y los faros alumbran hacia adelante. Los faros del jugador son un foco más, el PRIMERO —el que tira sombra— cuando se maneja de noche (`beamCandela`, desde `beamHeightM` sobre el suelo en la trompa, hasta `beamReachK` veces el alcance del cono), que va primero. En el mundo mixto el suelo es el lienzo, así que la sombra de un foco se recibe en un disco (`ShadowMaterial`, `shadowOpacity`) bajo la lámpara.",
       "candela": 215,
       "maxGroundGain": 2.38,
+      "refLensM": 6.4,
+      "_refLensM": "un poste más alto que esto lleva un bombillo más fuerte: el suelo recibe lo mismo que desde esta altura",
       "towerHeightM": 18,
       "towerCandela": 7600,
       "fillGain": 1.9,

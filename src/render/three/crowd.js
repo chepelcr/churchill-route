@@ -84,6 +84,8 @@ export function createCrowd(group, applyLamps) {
       const most = tuning.quality().standBodies ?? 0, eye = camera.position;
       if (seen0.length > most) { for (const p of seen0) p.d = (p.X - eye.x) ** 2 + (p.Y - eye.y) ** 2 + (p.Z - eye.z) ** 2; seen0.sort((a, b) => a.d - b.d); }
       const flat = [...bodies.draw(seen0.slice(0, most)), ...seen0.slice(most)];
+      // toda la gradería a la vista tiene cuerpo: no hay láminas que armar (y la malla puede no tener atributos todavía)
+      if (!flat.length) { mesh.visible = false; return; }
       room(flat.length);
       right.setFromMatrixColumn(camera.matrixWorld, 0); up.setFromMatrixColumn(camera.matrixWorld, 1); look.setFromMatrixColumn(camera.matrixWorld, 2);
       const steep = Math.max(0, look.y), elev = steep > C.steep ? 1 : 0, pos = mesh.geometry.attributes.position.array, uv = mesh.geometry.attributes.uv.array;

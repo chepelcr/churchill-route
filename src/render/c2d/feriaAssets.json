@@ -206,7 +206,11 @@
           "#ff8fa3"
         ]
       },
-      "topM": 19
+      "topM": 19,
+      "lamps": [
+        { "n": 4, "rK": 0.25, "zM": 2.4, "radiusM": 6.9, "intensity": 0.97, "inks": ["#ffe2ae"] },
+        { "n": 6, "rK": 0.75, "zM": 6, "radiusM": 8.1, "intensity": 0.69, "inks": ["#fff3c4", "#ffd166", "#ff8fa3"] }
+      ]
     }
   },
   "tagada": {
@@ -301,7 +305,8 @@
         "rim": ["#e0483f", "#f6e7c8"],
         "rail": "#dfe5ec",
         "bulbs": ["#ffd166", "#ff5d73", "#7ee0f2"]
-      }
+      },
+      "lamps": [{"n": 8, "rK": 1.0, "zM": 2.2, "radiusM": 5.8, "intensity": 0.83, "inks": ["#ffd166", "#ff5d73", "#7ee0f2"]}]
     }
   },
   "martillo": {
@@ -436,7 +441,11 @@
           "#ffd166"
         ]
       },
-      "topM": 15
+      "topM": 15,
+      "lamps": [
+        { "n": 4, "rK": 0.62, "zM": 1.2, "radiusM": 6.2, "intensity": 0.92, "inks": ["#ffd166", "#fff3c4"] },
+        { "n": 2, "rK": 0.1, "zM": 6, "radiusM": 8.8, "intensity": 0.92, "inks": ["#ffe2ae"] }
+      ]
     }
   },
   "pulpo": {
@@ -528,7 +537,8 @@
         "seat": "#2a2933",
         "trim": "#f3c969",
         "bulbs": ["#ffd166", "#7ee0f2", "#ff5d73"]
-      }
+      },
+      "lamps": [{"n": 8, "rK": 0.75, "zM": 3.2, "radiusM": 6.2, "intensity": 0.78, "inks": ["#ffd166", "#7ee0f2", "#ff5d73"]}]
     }
   },
   "sillas": {
@@ -626,12 +636,16 @@
         "chain": "#c7ccd3",
         "seats": ["#5fb0d6", "#6fbf99", "#f3c969", "#e85d75"],
         "bulbs": ["#fff3c4", "#ffd166"]
-      }
+      },
+      "lamps": [
+        { "n": 8, "rK": 0.55, "zM": 6.4, "radiusM": 8.8, "intensity": 0.78, "inks": ["#fff3c4", "#ffd166"] },
+        { "n": 4, "rK": 0.5, "zM": 1.4, "radiusM": 5.6, "intensity": 0.69, "inks": ["#ffe2ae"] }
+      ]
     }
   },
   "carrusel": {
     "name": "El Carrusel",
-    "view3d": { "form": "carousel", "topM": 6.7 },
+    "view3d": { "form": "carousel", "topM": 6.7, "lamps": [{"n": 12, "rK": 1.0, "zM": 4.9, "radiusM": 6.2, "intensity": 0.78, "inks": ["#ffe2ae"]}] },
     "note": "Los caballitos. The one the small ones are put on first.",
     "parts": [
       {
@@ -816,7 +830,8 @@
           "wardrobe": "feria",
           "_note": "QUIEN MANEJA CADA CARRITO es una persona de Tsuru sentada, distinta por carrito y la misma en 2D y en 3D. `shirts` y `skin` quedan para la figura de cajas de la sombra y de la hoja de arte."
         }
-      }
+      },
+      "lamps": [{"grid": [7, 4], "areaK": [0.84, 0.48], "zM": 4.6, "radiusM": 10, "intensity": 0.85, "inks": ["#fff0cf"], "bulbM": 0.22}]
     },
     "_bulbs": "Los bombillos del borde son la GUIRNALDA de `materials.json → feria.lighting` (choconesHangM…), que cuelga sobre la baranda de la pista; una fila propia aquí se pintaba al lado de ella y eran dos."
   },
@@ -895,7 +910,8 @@
         "bench": "#6b4428",
         "frame": "#8d949e"
       },
-      "topM": 11
+      "topM": 11,
+      "lamps": [{"n": 6, "rK": 0.8, "zM": 3.4, "radiusM": 6.5, "intensity": 0.83, "inks": ["#ffe2ae", "#ffd166"]}]
     }
   },
   "gusano": {
@@ -985,7 +1001,8 @@
         "cars": ["#6fbf99", "#8fd6ae", "#4fa87f"],
         "seat": "#2f5f48",
         "trim": "#ffd166"
-      }
+      },
+      "lamps": [{"n": 6, "rK": 0.8, "zM": 2.4, "radiusM": 5.8, "intensity": 0.78, "inks": ["#d8ffb0", "#ffd166"]}]
     }
   },
   "terror": {
@@ -1066,7 +1083,8 @@
         ],
         "doorFrame": "#c08ae0"
       },
-      "topM": 5.5
+      "topM": 5.5,
+      "lamps": [{"n": 8, "rK": 0.95, "zM": 4.4, "radiusM": 6.2, "intensity": 0.74, "inks": ["#7ee0f2", "#c08ae0", "#ff5d73"]}]
     }
   },
   "argollas": {
@@ -1154,7 +1172,8 @@
         "prizes": ["#f3c969", "#e85d75", "#5fb0d6", "#6fbf99", "#c08ae0"],
         "target": ["#e0483f", "#ffffff", "#e0483f", "#ffd166"],
         "bulbs": ["#fff3c4", "#ffd166"]
-      }
+      },
+      "lamps": [{"n": 3, "rK": 0.55, "zM": 3.2, "radiusM": 6.0, "intensity": 0.92, "inks": ["#fff3c4", "#ffd166"]}]
     }
   },
   "tombola": {
@@ -1261,7 +1280,8 @@
       "drumK": 0.36,
       "drumTopM": 0.6,
       "tiltDeg": 55,
-      "topM": 6
+      "topM": 6,
+      "lamps": [{"n": 4, "rK": 0.7, "zM": 2.4, "radiusM": 6.0, "intensity": 0.92, "inks": ["#fff3c4", "#ffd166"]}]
     }
   },
   "chinamo": {
@@ -1336,7 +1356,7 @@
       }
     ],
     "view3d": {
-      "_": "LO QUE HAY DEBAJO DEL TOLDO (`feriaRides.js → foodstall`): mostrador, vitrina con lo que vende, menú y quien atiende. Desde arriba lo tapa el toldo (`world-props.json → bodies.chinamo`), así que sólo se arma en 3D. `light`: el bombillo del puesto, que alumbra de verdad",
+      "_": "LO QUE HAY DEBAJO DEL TOLDO (`feriaRides.js → foodstall`): mostrador, vitrina con lo que vende, menú y quien atiende. Desde arriba lo tapa el toldo (`world-props.json → bodies.chinamo`), así que sólo se arma en 3D. `lamps`: lo que alumbra (`feriaLights.js`)",
       "form": "foodstall",
       "sizeM": [6.6, 6.1],
       "roofM": 3.62,
@@ -1346,9 +1366,9 @@
       "bulbM": 0.09,
       "font": "'Bungee', sans-serif",
       "menuNote": "HOY",
-      "light": { "rM": 7, "heightM": 2.9, "strength": 0.85, "rgb": [255, 214, 150] },
       "person": { "wardrobe": "feria" },
-      "inks": { "floor": "#8a6a48", "post": "#dfe3e8", "back": "#f1ead8", "steel": "#c9ced4", "tray": "#9aa0a8", "menu": "#22301f", "bulb": "#ffe9b8" }
+      "inks": { "floor": "#8a6a48", "post": "#dfe3e8", "back": "#f1ead8", "steel": "#c9ced4", "tray": "#9aa0a8", "menu": "#22301f", "bulb": "#ffe9b8" },
+      "lamps": [{"n": 2, "rK": 0.5, "zM": 2.7, "radiusM": 6.5, "intensity": 1.15, "inks": ["#ffd696"]}]
     },
     "foods": {
       "canton": {
@@ -1796,13 +1816,6 @@
       "bottomK": 0.55
     },
     "topM": 8,
-    "glow": {
-      "_": "CADA JUEGO ALUMBRA LO SUYO de noche con sus bombillos: un baño cálido de `rK` radios desde `heightM`, además de las farolas de los pasillos",
-      "rgb": [255, 206, 140],
-      "rK": 2.1,
-      "heightM": 6,
-      "strength": 0.5
-    },
     "$topM": "`topM` (aquí y en cada `view3d`): lo más alto del juego, en metros. El tope de perspectiva de la casa (`effects.json → parallax.maxOffsetPx`) se reparte sobre esa altura: si el juego entero se correría más, se encoge TODA su altura por igual. Recortar punto por punto aplanaba la cima de la rueda."
   }
 }

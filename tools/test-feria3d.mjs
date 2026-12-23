@@ -53,3 +53,20 @@ test("los bombillos bajo el techo de sombra y las torres miran a la cancha", () 
   assert.ok(S.sides.north.bulbs.strength > 0);
   for (const T of Object.values(S.towers)) if (T && typeof T === "object") { assert.notEqual(T.aim, "cross"); if (T.tiltDeg != null) assert.ok(T.tiltDeg > 10 && T.tiltDeg < 45); }
 });
+
+test("ningún poste alumbra la feria: cada luz es de una guirnalda, de la baranda o de un juego", () => {
+  const F = json("src/assets/materials.json").feria.lighting;
+  for (const k of ["food", "chocones", "rail"]) for (const f of ["radiusM", "intensity", "ink"]) assert.ok(F[k][f], `${k}.${f}`);
+  for (const k of ["areaIntensity", "pileIntensity"]) assert.equal(F[k], undefined);
+  for (const [kind, A] of Object.entries(feria)) {
+    if (kind[0] === "$" || !A.view3d || kind === "dj") continue;
+    assert.ok(A.view3d.lamps?.length, `${kind} no alumbra`);
+    for (const p of A.view3d.lamps) assert.ok(p.radiusM > 0 && p.intensity > 0 && p.zM > 0 && p.inks.length && (p.n || p.grid), kind);
+  }
+});
+test("la baranda se para en el tablado y el rótulo lleva su nombre bien arriba", () => {
+  const D = json("src/assets/materials.json").feria.deck;
+  assert.ok(D.rail3d.insetM > 0, "adentro del canto");
+  assert.ok(D.riseM > 1 && D.sign.postHeightM - D.sign.boardM > 7, "por debajo pasa la gente y el carro");
+  assert.ok(D.sign.capM > 0 && D.sign.clearM > 0);
+});

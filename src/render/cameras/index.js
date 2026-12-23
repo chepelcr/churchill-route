@@ -1,4 +1,6 @@
+import { deckRise } from "../../domain/feriaDeck.js";
 import { villaTour } from "./villaTour.js";
+import { gameEye } from "../camera.js";
 import { duration as lightDuration } from "../../domain/villaLights.js";
 // LAS CÁMARAS — un contrato, varios modos y un director que los mezcla (`effects.json → view3d`).
 //
@@ -32,7 +34,6 @@ import { autopilot, createDrone, DRONE, stepDrone } from "../../game/drone.js";
 
 const V = EFFECTS.view3d;
 const CAM = V.cameras;
-const CAM_H = EFFECTS.parallax.cameraHeightM;
 const SHOT_CAMERA = FOOTBALL.penalties.world.camera;
 const RAD = Math.PI / 180;
 const ppm = W.PX_PER_M;
@@ -92,10 +93,7 @@ function blendPose(A, B, e) {
 /** La pose equivalente a la vista del juego para el marco `frame` (`camera.js → beginCameraFrame`). */
 export function gamePose(frame) {
   const gz = W.groundZAt(frame.x, frame.y);
-  const heightM = frame.viewportHeight / frame.zoom / ppm;   // el suelo que encuadra, de arriba a abajo
-  let h = CAM_H, fov = 2 * Math.atan(heightM / 2 / h) / RAD;
-  if (fov > CAM.game.maxFovDeg) { fov = CAM.game.maxFovDeg; h = heightM / 2 / Math.tan(fov / 2 * RAD); }
-  if (fov < CAM.game.minFovDeg) { fov = CAM.game.minFovDeg; h = heightM / 2 / Math.tan(fov / 2 * RAD); }
+  const { h, fov } = gameEye(frame);
   const r = frame.rotation || 0;
   return {
     eye: [frame.x, frame.y, gz + h], aim: [frame.x, frame.y, gz],
@@ -114,7 +112,7 @@ export function gamePose(frame) {
 export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const C = CAM.walk, actor = walk.actor, a = walk.cameraFacing, c = Math.cos(a), s = Math.sin(a);
   const walking = walk.phase === "walking";
-  const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y)
+  const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y) + deckRise(actor.x, actor.y)
     + (walking ? walk.footHeightM : 0);
   const trip = walk.visit;
   // Con movimiento reducido, dos encuadres fijos. Al soltar la cuerda se ve el parque entero.

@@ -31,7 +31,10 @@ import { publicLampOff } from "../../content/seasons.js";
 import { LIGHT, ambientLight, beamLights, bulbFalloff, lampLight, lightCss } from "../lightModel.js";
 import { LAMP_POOL_R, PX_PER_M } from "../../domain/units.js";
 import { pitchBearing, towerPlace, towerPool, towerSpec } from "../lightTower.js";
+import { dressLamp } from "../streetLamp.js";
 import { ctx, dpr, lastT } from "./gfx.js";
+import { parallaxOffset } from "./depth.js";
+import { state } from "../../game/state.js";
 import { paintBeacon, paintBeamLight, paintLightPool } from "./systemShapes.js";
 
 //: La capa de oscuridad, a media resolución. Se reusa entre cuadros: crear un
@@ -126,6 +129,9 @@ export function lampsInView(view) {
     || (lamp.x > view.x0 - LAMP_POOL_R && lamp.x < view.x1 + LAMP_POOL_R && lamp.y > view.y0 - LAMP_POOL_R && lamp.y < view.y1 + LAMP_POOL_R))).map((lamp) => {
     // una torre no alumbra su pie: su pozo cae donde mira (`lightTower.js`)
     if (towerSpec(lamp.type)) return towerPool(lamp.type, lamp.x, lamp.y, pitchBearing(lamp.x, lamp.y, lamp.ang ?? 0), towerPlace(lamp.type, lamp.id), PX_PER_M);
+    // un poste con modelo alumbra bajo sus cabezas, a su alto y del color de su tipo (`streetLamp.js`)
+    const street = dressLamp(lamp);
+    if (street) return street.pool;
     if (!lamp.armSide) return lamp;
     // Los brazos con orientación fija llevan el pozo al sendero que queda bajo la lente.
     const arm = (LIGHTS.types[lamp.type]?.stand25?.armM || 0) * PX_PER_M * lamp.armSide;
@@ -261,6 +267,34 @@ function glowSprite(rgb, r) {
 }
 // «alumbrado entero» es luz 1 en los tres canales: el color propio de lo que se ve
 const LIT_CSS = lightCss([1, 1, 1]);
+
+/**
+ * LAS CABEZAS DE LOS POSTES, PRENDIDAS, en la vista de arriba (`lights.json → street.halo`). Desde arriba la carcasa tapa
+ * la lente, así que un poste encendido se leía apagado sobre su propio pozo de luz: cada cabeza lleva su destello, a su
+ * altura, con la perspectiva con que se levantó el poste: la de la escena (`eyeM`, el alto de su ojo) o la del lienzo.
+ */
+export function drawStreetHalos(view, toScreen, zoom, strength, eyeM = 0) {
+  if (!W.lampsIn || strength <= 0.01) return;
+  const H = LIGHTS.street.halo;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const lamp of W.lampsIn(view, 0)) {
+    const st = !publicLampOff(lamp) && dressLamp(lamp);
+    if (!st) continue;
+    const rgb = lampLight({ type: st.M.type }).rgb.map((v) => Math.round(Math.min(1, v) * 255));
+    for (const h of st.heads) {
+      const k = h.hM / (eyeM - h.hM);
+      const o = eyeM ? { dx: (h.x - state.cam.x) * k, dy: (h.y - state.cam.y) * k } : parallaxOffset(state.cam, h.x, h.y, h.hM, PX_PER_M);
+      const [x, y] = toScreen(h.x + o.dx, h.y + o.dy);
+      for (const [rM, a] of [[H.rM, H.alpha], [H.coreM, H.coreAlpha]]) {
+        const r = Math.max(2, rM * PX_PER_M * zoom);
+        ctx.globalAlpha = a * strength;
+        ctx.drawImage(glowSprite(rgb, 32), x - r, y - r, r * 2, r * 2);
+      }
+    }
+  }
+  ctx.restore();
+}
 
 //: El zoom vigente, puesto por el compositor antes de llamar — el pozo es una
 //: distancia del MUNDO y tiene que encoger y crecer con la cámara.

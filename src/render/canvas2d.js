@@ -20,7 +20,7 @@ import {
 } from "./c2d/gfx.js";
 import { drawMangroves, drawWaterAll } from "./c2d/ground.js";
 import { drawWorld2D } from "./c2d/world.js";
-import { drawNightLights, setLightZoom } from "./c2d/nightlights.js";
+import { drawNightLights, drawStreetHalos, setLightZoom } from "./c2d/nightlights.js";
 import { drawFloodlightGlows } from "./c2d/lights.js";
 import { drawFloodedStreets, drawRoadSplashes } from "./c2d/downpour.js";
 import { drawTornado } from "./c2d/tornado.js";
@@ -39,7 +39,7 @@ import { drawSeasonFixtures, isSeasonArch, seasonArchTouchesCrown } from "./c2d/
 import { seasonFixtures } from "../content/seasons.js";
 import { drawCentroStructures } from "./c2d/centro.js";
 import { drawMunicipalTunnel, drawTunnelUnderside } from "./c2d/municipalTunnel.js";
-import { sink3d, sinkAt, claimed3d } from "./sink3d.js";
+import { sink3d, sinkAt, claimed3d, isMixedFrame } from "./sink3d.js";
 import { beginFloraBatch, endFloraBatch, paintTreeCrowns } from "./c2d/flora.js";
 import { flushOverBodies } from "./c2d/bodies.js";
 import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
@@ -57,7 +57,7 @@ import { drawEditorWorld } from "./c2d/editorWorld.js";
 import HUD from "../assets/hud.json" with { type: "json" };
 import { alphaColor, upright } from "./c2d/primitives.js";
 import { paintSpeedLines } from "./c2d/systemShapes.js";
-import { beginCameraFrame, cameraAffine, worldToScreen } from "./camera.js";
+import { beginCameraFrame, cameraAffine, mapEye, worldToScreen } from "./camera.js";
 
 // ---- Main render ----------------------------------------------------------
 // Overlay mode (legacy full-hybrid experiment): Pixi draws the world +
@@ -409,6 +409,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   if (lit > 0.001) {
     const toScreen = (wx, wy) => worldToScreen(camera, wx, wy);
     drawFloodlightGlows(toScreen, camera);
+    drawStreetHalos(view, toScreen, camera.zoom, lit, isMixedFrame() ? mapEye().h : 0);
     drawFeriaNightEffects(view, t, toScreen, camera.zoom);
     drawPuntaNight(camera, t, toScreen, nightLevel());   // el haz del Faro
   }

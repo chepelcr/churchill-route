@@ -7,7 +7,8 @@
 // random shake or reinterpret the camera independently.
 import { state } from "../game/state.js";
 import { tuning } from "../game/tuning.js";
-import { MIN_ZOOM, VIEW_WIDTH_PX } from "../domain/units.js";
+import EFFECTS from "../assets/effects.json" with { type: "json" };
+import { MIN_ZOOM, PX_PER_M, VIEW_WIDTH_PX } from "../domain/units.js";
 
 /** Responsive screen-pixels/world-pixel magnification. */
 export function computeZoom(wCss, _hCss) {
@@ -30,6 +31,7 @@ export function resizeCamera(wCss, hCss) {
  * `random` is injectable for small deterministic checks; production uses the
  * page's Math.random (the screenshot gate seeds that before mode startup).
  */
+let current = null;
 export function beginCameraFrame({
   viewportWidth = state.cam.vw || (typeof window !== "undefined" ? window.innerWidth : 1),
   viewportHeight = state.cam.vh || (typeof window !== "undefined" ? window.innerHeight : 1),
@@ -67,10 +69,10 @@ export function beginCameraFrame({
   state.cam._sx = shakeX;
   state.cam._sy = shakeY;
 
-  return {
+  return (current = {
     x, y, zoom, rotation, shakeX, shakeY,
     viewportWidth, viewportHeight, worldWidth, worldHeight, view,
-  };
+  });
 }
 
 /** Canvas-compatible [a,b,c,d,e,f], including device-pixel scaling. */
@@ -110,5 +112,21 @@ export function screenBearing(frame, fromX, fromY, toX, toY) {
   const [bx, by] = worldToScreen(frame, toX, toY);
   return Math.atan2(by - ay, bx - ax);
 }
+
+/**
+ * EL OJO DE LA VISTA DEL JUEGO EN 3D: a qué altura (m) y con qué apertura (grados) encuadra el mismo suelo que el lienzo.
+ * Arranca en la altura del pinhole y sube si la apertura pasa de `view3d.cameras.game.maxFovDeg`.
+ */
+export function gameEye(frame) {
+  const { maxFovDeg, minFovDeg } = EFFECTS.view3d.cameras.game, RAD = Math.PI / 180;
+  const half = frame.viewportHeight / frame.zoom / PX_PER_M / 2;   // medio suelo encuadrado, de arriba a abajo
+  let h = EFFECTS.parallax.cameraHeightM, fov = 2 * Math.atan(half / h) / RAD;
+  const cut = Math.min(maxFovDeg, Math.max(minFovDeg, fov));
+  if (cut !== fov) { fov = cut; h = half / Math.tan(fov / 2 * RAD); }
+  return { h, fov };
+}
+
+/** El ojo de la vista del juego de ESTE cuadro (lo que pinta el lienzo debajo de la escena lo necesita). */
+export const mapEye = () => gameEye(current);
 
 export { VIEW_WIDTH_PX };

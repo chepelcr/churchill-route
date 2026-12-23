@@ -1,3 +1,4 @@
+import { deckRise } from "../domain/feriaDeck.js";
 import { attractionContact } from "./attractionContact.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
@@ -54,7 +55,7 @@ function walkerHipM() {
 }
 const smooth = (n) => n * n * (3 - 2 * n);
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
-const groundAt = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
+const groundAt = (x, y) => W.groundZAt(x, y) + reliefAt(x, y) + deckRise(x, y);
 
 function nativityLocal(x, y, scene) {
   const dx = (x - scene.x) / ppm, dy = (y - scene.y) / ppm;

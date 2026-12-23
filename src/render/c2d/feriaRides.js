@@ -10,6 +10,9 @@ const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
 const isMesh = (R) => R.C[2] > 1e5;
 const loop = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * TAU, i));
 
+/** Los puntos de una retícula de bombillos, en radios del juego. */
+export const lampGrid = ({ grid: [n, m], areaK: [a, b] }) => Array.from({ length: n * m }, (_, i) => [(i % n / (n - 1) * 2 - 1) * a, (Math.floor(i / n) / (m - 1) * 2 - 1) * b]);
+
 // una franja cerrada entre dos anillos de puntos, a tramos de color
 function band(R, A, B, inks) {
   for (let i = 0; i < A.length; i++) { const j = (i + 1) % A.length; R.poly([A[i], A[j], B[j], B[i]], Array.isArray(inks) ? pick(inks, i) : inks); }
@@ -155,6 +158,8 @@ export function rink(R, { rM, t, ph, V, crew, part = null }) {
     if (!R.shadow) R.at(H + 0.05, () => {
       for (let i = 1; i < V.net[0]; i++) { const u = -hu + 2 * hu * i / V.net[0]; R.line([[u, -hv, H], [u, hv, H]], 0.04, I.net); }
       for (let i = 1; i < V.net[1]; i++) { const v = -hv + 2 * hv * i / V.net[1]; R.line([[-hu, v, H], [hu, v, H]], 0.04, I.net); }
+      // los bombillos que cuelgan de la red, que son los que alumbran la pista
+      for (const p of V.lamps || []) for (const [u, v] of lampGrid(p)) { R.line([[u * rM, v * rM, H], [u * rM, v * rM, p.zM]], 0.05, I.post); R.glow([u * rM, v * rM, p.zM], p.bulbM, p.inks[0]); }
     });
   }
   if (part === "still") return;
@@ -267,7 +272,7 @@ export function foodstall(R, { t, V, crew, food, part = null }) {
     // el rótulo del frente, colgado bajo el toldo, y el menú de la pared
     const sign = (v, z, sw, sh, dir, bg, ink, lines, key) => {
       const k = 48, bw = sw * k, bh = sh * k;
-      R.panel([0, v, z], [-dir / k, 0, 0], [0, 0, -1 / k], [-bw / 2, -bh / 2, bw / 2, bh / 2], (g) => {
+      R.panel([0, v, z], [dir / k, 0, 0], [0, 0, -1 / k], [-bw / 2, -bh / 2, bw / 2, bh / 2], (g) => {
         g.fillStyle = bg; g.fillRect(-bw / 2, -bh / 2, bw, bh);
         g.fillStyle = ink; g.textAlign = "center"; g.textBaseline = "middle";
         lines.forEach((txt, i) => { const h = bh / lines.length; g.font = `${h * 0.66}px ${V.font}`; const m = g.measureText(txt).width; g.save(); g.translate(0, -bh / 2 + h * (i + 0.54)); if (m > bw * 0.92) g.scale(bw * 0.92 / m, 1); g.fillText(txt, 0, 0); g.restore(); });

@@ -13,6 +13,7 @@
 //   * lo que dejó de entregarse se esconde, y si no vuelve en un rato se libera.
 //
 // Los cuerpos (`queueBody`) se reconocen por su identidad: `bodyAt`/`buildingBody` ya los cachean.
+import { deckRise } from "../../domain/feriaDeck.js";
 import LIGHTS from "../../assets/lights.json" with { type: "json" };
 import {
   BufferGeometry, CanvasTexture, DoubleSide, FrontSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
@@ -33,6 +34,7 @@ import { createBeams } from "./beams.js";
 import { createPullArrow } from "./pullArrow.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
+import { streetLampForm } from "../streetLamp.js";
 import { towerForm } from "../lightTower.js";
 import { reliefAt } from "../centroRelief.js";
 
@@ -40,7 +42,7 @@ const ppm = W.PX_PER_M;
 const SWIRL_HM = 0.45;   // a qué altura va el remolino de giro: la del cubo de las ruedas
 const KEEP_FRAMES = 240;
 // la cota de lo que se para en el suelo: la del terreno, más la loma de una isla verde (`render/centroRelief.js`)
-const terrainZ = (x, y) => W.groundZAt(x, y) + reliefAt(x, y);
+const terrainZ = (x, y) => W.groundZAt(x, y) + reliefAt(x, y) + deckRise(x, y);
 // LA RECETA de un árbol y de un farol: todo lo que su malla lee, en un texto. Dos pasadas con la misma receta
 // arman lo mismo, así que la segunda se salta el armado (`sink.tree`, `sink.lamp`).
 const r3 = (v) => (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : v);
@@ -49,6 +51,7 @@ function treeRecipe(t, baseZ) {
     r3(t.lean?.dx), r3(t.lean?.dy), t.inks?.lit, t.inks?.trunk, r3(baseZ), t.decorations ? 1 : 0].join("|");
 }
 function lampRecipe(l, baseZ) {
+  if (l.street) return [l.street.name, r3(l.x), r3(l.y), r3(l.ang), l.side, r3(l.baseM), l.unlit ? 1 : 0, r3(baseZ)].join("|");
   if (l.tower) return [r3(l.x), r3(l.y), r3(l.ang), JSON.stringify(l.place), r3(l.baseM), l.lit ? 1 : 0, r3(baseZ)].join("|");
   return [r3(l.x), r3(l.y), r3(l.hx), r3(l.hy), r3(l.heightM), r3(l.postM), l.headM?.join(","), r3(l.ang), r3(l.baseM),
     r3(l.lensDropM), l.post, l.housing, l.core, l.unlit ? 1 : 0, l.lamps, r3(baseZ)].join("|");
@@ -406,8 +409,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         const mesh = freeze(faces.mesh(veil ? materials.veiled : materials.structures));
         const depth = veil ? addVeilDepth(mesh) : null;
         for (const T of S.tiers) {
-          if (T.capText && !T.shadowOnly) mesh.add(roofTextMesh(T, W.groundZAt(S.x, S.y), vars));
-          if (T.decal?.roof && !T.shadowOnly) for (const d of roofDecalMeshes(T, W.groundZAt(S.x, S.y), vars)) mesh.add(d);
+          if (T.capText && !T.shadowOnly) mesh.add(roofTextMesh(T, terrainZ(S.x, S.y), vars));
+          if (T.decal?.roof && !T.shadowOnly) for (const d of roofDecalMeshes(T, terrainZ(S.x, S.y), vars)) mesh.add(d);
         }
         group.add(mesh);
         it = { kind: want, vars, mesh, depth, seen: frame };
@@ -515,6 +518,10 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       if (l.tower) {
         const R = meshRig(faces, l.x, l.y, l.ang, ppm, baseZ, null, { emissive: bulbs });
         towerForm(R, l.tower, l.place, { baseM: l.baseM, lit: l.lit });
+        R.flush();
+      } else if (l.street) {
+        const R = meshRig(faces, l.x, l.y, l.ang, ppm, baseZ, null, { emissive: bulbs });
+        streetLampForm(R, l.street.M, l);
         R.flush();
       } else lampMesh(faces, bulbs, l, baseZ, ppm);
       append(lenses, bulbs);

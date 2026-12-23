@@ -1,6 +1,7 @@
 // Per-frame simulation: driving physics, surface handling, collisions
 // (cuadras, buildings, barriers, traffic, pedestrians), delivery proximity,
 // melt, camera follow, and entity advancement.
+import { deckRise } from "../domain/feriaDeck.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
 import { GAME_MODE, GEOMETRY_KIND, SURFACE_ROLE, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
@@ -769,7 +770,7 @@ export function update(dt) {
   state.inMunicipalTunnel = !!tunnelEnd;
   const gr = W.groundGradeAt(p.x, p.y);
   const along = gr.dzdx * Math.cos(p.a) + gr.dzdy * Math.sin(p.a);
-  state.zM = tunnelEnd ? tunnelFloor(W, tunnelEnd) : W.groundZAt(p.x, p.y);
+  state.zM = tunnelEnd ? tunnelFloor(W, tunnelEnd) : W.groundZAt(p.x, p.y) + deckRise(p.x, p.y);
   const slope = tunnelEnd ? tunnelGradeAlong(tunnelEnd, p.a) : along;
   state.grade += (slope - state.grade) * Math.min(1, dt * SIM.grade.smoothing);
 

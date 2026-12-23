@@ -1,3 +1,4 @@
+import { deckRise } from "../../domain/feriaDeck.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { ShapeUtils, Vector2 } from "three";
 import { tunnelDriveAt, tunnelFloor, tunnelSpec } from "../../game/municipalTunnel.js";
@@ -296,7 +297,7 @@ export function addBody(mesh, body, municipal = false, vars = null) {
 }
 
 function addTiers(mesh, body, municipal) {
-  const base = W.groundZAt(body.x, body.y);
+  const base = W.groundZAt(body.x, body.y) + deckRise(body.x, body.y);
   for (const tier of body.tiers) {
     if (tier.shadowOnly) continue;
     if (tier.only2d) continue;

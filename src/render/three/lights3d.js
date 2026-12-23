@@ -160,10 +160,10 @@ export function createLampLights(scene, renderer) {
         } else {
           // Aproximar en el mapa la caída del mismo foco sobre el pavimento.
           const st = Lt.spec.stand25 || {};
-          r.lens = Math.max(0.5, Lt.heightM - Math.max(st.lensDropM ?? 0.4, st.headM?.[1] ?? 0) - V3.lensClearM);
+          r.lens = lamp.lensM ?? Math.max(0.5, Lt.heightM - Math.max(st.lensDropM ?? 0.4, st.headM?.[1] ?? 0) - V3.lensClearM);
           r.cone = Math.min(V3.coneDeg * Math.PI / 180, Math.atan2(r.radius * V3.reachK, r.lens));
           r.penumbra = V3.penumbra;
-          r.gain = Math.min(V3.maxGroundGain, V3.candela / (Math.PI * r.lens ** 2));
+          r.gain = Math.min(V3.maxGroundGain, V3.candela / (Math.PI * Math.min(r.lens, V3.refLensM) ** 2));
           ranked.push(r);
         }
         pools.push(r);

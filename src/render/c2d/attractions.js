@@ -21,13 +21,13 @@
 // is scenery you drive around, like a vendor's cart or a parada.
 import { drawGate3d } from "./gate3d.js";
 import { WORLD2D as W } from "../../world2d/index.js";
-import { aabbInView, blendPalette, ctx, lastT, flatMultiPath, hash01, mixColor } from "./gfx.js";
+import { ctx, lastT, hash01, mixColor } from "./gfx.js";
 import { lightLevel, nightLevel } from "../../game/daynight.js";
 import { PX_PER_M } from "../../domain/units.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import PROPS from "../../assets/world-props.json" with { type: "json" };
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
-import { liftPoint, parallaxOffset } from "./depth.js";
+import { parallaxOffset } from "./depth.js";
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { FERIA_FORMS } from "./feriaRigs.js";
 import { djScreenCorners } from "./djStage.js";
@@ -35,13 +35,10 @@ import { djBeams, ledCells } from "../djShow.js";
 import { hexRgb } from "../lightModel.js";
 import { state } from "../../game/state.js";
 import { localShadow, sunShadow } from "./shadows.js";
-import { upright } from "./primitives.js";
-import { emitLight, registerLampSource } from "./nightlights.js";
-import { paintLight } from "./lights.js";
+import { deckColors, gateOnRamp, railGlow } from "./feriaDeck.js";
+import { emitLight } from "./nightlights.js";
 import { FERIA_SHAPES } from "./feriaShapes.js";
-import ASSETS from "./feriaAssets.json";
-import SIM from "../../content/simulation.json" with { type: "json" };
-const AUDIENCE = SIM.crowds.feriaAudience;
+import ASSETS from "./feriaAssets.json" with { type: "json" };
 import ACTORS_REG from "../../assets/actors.json" with { type: "json" };
 import { avatarInks, lookFor } from "../../avatar/index.js";
 import { paintAvatarSprite } from "./avatar2d.js";
@@ -169,11 +166,10 @@ function queueChinamo(A) {
   const ang = (A.ang || 0) + FACING_OFFSET[ASSETS.chinamo.facing || "+x"] + Math.PI;
   queueBody(bodyAt(spec, A.x, A.y, ang, `chinamo:${A.food}`),
     { body: KIOSK.chinamoBody, awning: food.accent, awning2: food.ink });
-  // debajo del toldo: el puesto de verdad (sólo en 3D; desde arriba lo tapa) y su bombillo
-  const V = ASSETS.chinamo.view3d, L = V?.light, on = lightLevel();
+  // debajo del toldo: el puesto de verdad (sólo en 3D; desde arriba lo tapa) y su bombillo (`feriaLights.js`)
+  const V = ASSETS.chinamo.view3d;
   if (!V || !sinkAt(A.x, A.y)) return;
   runForm(FERIA_FORMS[V.form], A, A.x, A.y, ang + Math.PI, V, { t: lastT / 1000, V, food, crew: crewOf(A) });
-  if (L && on > 0.001) emitLight(`puesto:${A.id}`, { x: A.x, y: A.y, r: L.rM * PX_PER_M, rgb: L.rgb, heightM: L.heightM, intensity: L.strength, soft: true });
 }
 /** Una forma en 3D, en dos aparejos: lo quieto, que el sumidero guarda armado, y lo que se mueve, que se rearma cada cuadro. */
 function runForm(form, A, x, y, rot, V, data) {
@@ -302,8 +298,6 @@ function drawRide3d(A, spec, r, t, ph) {
     const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, SHADE(), V.topM ?? V3.topM); form(R, data); R.flush(); return R; };
     // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`)
     if (lit) fillRigShadow(ctx, sun.alpha * V3.shadowAlpha, V3.shadowInk, (m) => run(ctx, m));
-    const G = V3.glow, on = lightLevel();
-    if (!V.show && on > 0.001) emitLight(`juego:${A.id}`, { x: A.x, y: A.y, r: r * G.rK, rgb: G.rgb, heightM: G.heightM, intensity: G.strength * on, soft: true });
     if (V.show) lightShow(A, V, rM, t, night, ox, oy, rot);
     queueBodyLike({ x: A.x, y: A.y, paint: () => {
       if (sinkAt(A.x, A.y) && SPLIT.has(V.form)) runForm(form, A, ox, oy, rot, V, data); else run(ctx, "cam");
@@ -379,7 +373,6 @@ function warnMissingShape(shape, kind) {
 const DECK = MATERIALS.feria.deck;
 const LIGHTING = MATERIALS.feria.lighting;
 
-function deckColors() { return blendPalette(DECK, "clear"); }
 
 let foodStrings = [], foodStringsKey = "";
 
@@ -397,7 +390,7 @@ function feriaStrings() {
   // UNA GUIRNALDA CUELGA EN EL AIRE: de un poste a otro a `hangM` de alto, con su comba HACIA ABAJO
   // (`sagM`, en metros de alto, no hacia abajo de la pantalla). Se guarda en planta; la cámara la
   // levanta en cada cuadro (`strandAt`). El bombillo, en planta, es donde cae su pozo de luz.
-  const addString = (a, b, sagM, spacing, intensity, poolEvery, hangM, owner = null) => {
+  const addString = (a, b, sagM, spacing, light, poolEvery, hangM, owner = null) => {
     const bulbs = [];
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     const n = Math.max(2, Math.round(length / spacing));
@@ -405,7 +398,7 @@ function feriaStrings() {
       const q = i / n;
       bulbs.push({ x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, q });
     }
-    foodStrings.push({ a, b, sagM, hangM, bulbs, intensity, poolEvery, owner });
+    foodStrings.push({ a, b, sagM, hangM, bulbs, light, poolEvery, owner });
   };
 
   if (stalls.length) {
@@ -416,7 +409,7 @@ function feriaStrings() {
     const strandYs = rows.slice(1).map((y, i) => (rows[i] + y) / 2);
     for (const y of strandYs) addString({ x: x0, y }, { x: x1, y },
       LIGHTING.sagM, LIGHTING.bulbSpacingM * PX_PER_M,
-      LIGHTING.foodIntensity, LIGHTING.poolEvery, LIGHTING.hangM);
+      LIGHTING.food, LIGHTING.poolEvery, LIGHTING.hangM);
   }
 
   const body = ASSETS.chocones.parts.find((p) => p.shape === "box");
@@ -430,70 +423,17 @@ function feriaStrings() {
         y: A.y + (x * s + y * c) * A.r }));
     for (let i = 0; i < corners.length; i++) addString(corners[i], corners[(i + 1) % corners.length],
       LIGHTING.choconesSagM, LIGHTING.choconesBulbSpacingM * PX_PER_M,
-      LIGHTING.choconesIntensity, LIGHTING.choconesPoolEvery, LIGHTING.choconesHangM, A.id);
+      LIGHTING.chocones, LIGHTING.choconesPoolEvery, LIGHTING.choconesHangM, A.id);
   }
   return foodStrings;
 }
 
-let areaLights = [], areaLightsKey = "";
-
-function feriaAreaLights() {
-  const rides = (W.ATTRACTIONS || []).filter((A) => !["dj", "chinamo", "chocones"].includes(A.kind));
-  const key = rides.map((A) => `${A.id}:${A.x},${A.y},${A.r},${A.ang || 0}`).join("|");
-  if (key === areaLightsKey) return areaLights;
-  areaLightsKey = key;
-  areaLights = [];
-  const rows = [];
-  for (const A of [...rides].sort((a, b) => a.y - b.y)) {
-    const row = rows[rows.length - 1];
-    if (row && A.y - row[row.length - 1].y < LIGHTING.rowClusterM * PX_PER_M) row.push(A);
-    else rows.push([A]);
-  }
-  const dj = (W.ATTRACTIONS || []).find((A) => A.kind === "dj");
-  const entrance = (W.FERIA || [])[0]?.entrance;
-  const clearance = LIGHTING.rowClusterM * PX_PER_M / 2;
-  for (const row of rows) {
-    row.sort((a, b) => a.x - b.x);
-    for (let i = 0; i < row.length - 1; i++) {
-      const a = row[i], b = row[i + 1];
-      const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-      if (x - a.x < a.r + clearance || b.x - x < b.r + clearance) continue;
-      // ni sobre la tarima ni entre su público: el hueco llega hasta el último (`feriaAudience`)
-      if (dj && Math.hypot(x - dj.x, y - dj.y) < attractionR(dj) * AUDIENCE.depthK[1] + clearance * 2) continue;
-      if (entrance && Math.abs(x - entrance.x) < entrance.w / 2 + clearance
-        && Math.abs(y - entrance.y) < clearance * 2) continue;
-      areaLights.push({ x, y, type: "warm", intensity: LIGHTING.areaIntensity });
-    }
-  }
-  return areaLights;
-}
-
-function feriaLightPilings(L) {
-  const gate = L.entrance;
-  if (!gate) return feriaPilings(L);
-  return feriaPilings(L).filter((p) => Math.hypot(p.x - gate.x, p.y - gate.y) >= gate.w / 2 + 1);
-}
-
-function feriaLampsIn(view, pad) {
-  const out = [];
-  const visible = (p) => p.x >= view.x0 - pad && p.x <= view.x1 + pad && p.y >= view.y0 - pad && p.y <= view.y1 + pad;
-  for (const strand of feriaStrings()) {
-    for (let i = 0; i < strand.bulbs.length; i += strand.poolEvery) {
-      const b = strand.bulbs[i];
-      if (visible(b)) out.push({ x: b.x, y: b.y, type: "warm", intensity: strand.intensity });
-    }
-  }
-  for (const lamp of feriaAreaLights()) if (visible(lamp)) out.push(lamp);
-  for (const L of W.FERIA || []) for (const pile of feriaLightPilings(L)) {
-    if (visible(pile)) out.push({ x: pile.x, y: pile.y, type: "pile", intensity: LIGHTING.pileIntensity });
-  }
-  return out;
-}
-
+/** A cuántos metros sobre el tablado cuelga el cable a la fracción `q` de su largo. */
+const strandHeight = (st, q) => st.hangM - st.sagM * 4 * q * (1 - q);
 // un punto de la guirnalda a la fracción `q`, `dropM` por debajo del cable, ya levantado por la cámara
 function strandAt(st, q, dropM = 0) {
   const x = st.a.x + (st.b.x - st.a.x) * q, y = st.a.y + (st.b.y - st.a.y) * q;
-  const h = st.hangM - st.sagM * 4 * q * (1 - q) - dropM, o = parallaxOffset(state.cam, x, y, h, PX_PER_M);
+  const h = strandHeight(st, q) - dropM, o = parallaxOffset(state.cam, x, y, h, PX_PER_M);
   return [x + o.dx, y + o.dy];
 }
 
@@ -524,15 +464,6 @@ function drawFeriaStringLights(view) {
   }
 }
 
-function drawFeriaAreaLights() {
-  for (const lamp of feriaAreaLights()) {
-    paintLight(lamp.type, lamp.x, lamp.y, { intensity: lamp.intensity });
-  }
-  for (const L of W.FERIA || []) for (const pile of feriaLightPilings(L)) {
-    paintLight("pile", pile.x, pile.y, { intensity: LIGHTING.pileIntensity });
-  }
-}
-
 function drawFeriaNightEffects(view, t, toScreen, zoom) {
   const lamps = lightLevel(), night = nightLevel();
   if (lamps <= 0.001) return;
@@ -540,6 +471,7 @@ function drawFeriaNightEffects(view, t, toScreen, zoom) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.globalAlpha = lamps;
+  if (!in3d) for (const L of W.FERIA || []) railGlow(L, view, toScreen, zoom);
   if (!in3d) for (const strand of feriaStrings()) for (const b of strand.bulbs) {
     if (b.x < view.x0 || b.x > view.x1 || b.y < view.y0 || b.y > view.y1) continue;
     const at = strandAt(strand, b.q, LIGHTING.bulbDropM);
@@ -591,218 +523,18 @@ function paintShow(A, t, toScreen, night, view, zoom) {
   ctx.restore();
 }
 
-/** LA BARANDA DEL TABLADO EN 3D: sus postes y dos pasamanos alrededor, abierta en la boca de la entrada (`feria.deck.rail3d`). */
-function drawFeriaRail3d(L, C, SK) {
-  const V = DECK.rail3d, ppm = PX_PER_M, gate = L.entrance, runs = [];
-  let run = null;
-  const pen = { moveTo(x, y) { runs.push(run = [[x, y]]); }, lineTo(x, y) { run.push([x, y]); } };
-  for (const ring of L.polys) railRing(pen, ring, gate, DECK.postM * ppm);
-  if (gate) {
-    const tx = Math.cos(L.ang || 0), ty = Math.sin(L.ang || 0), [sx, sy] = L.sea || [0, 1], k = gate.len * 0.7;
-    for (const e of [-1, 1]) { const x = gate.x + tx * e * gate.w / 2, y = gate.y + ty * e * gate.w / 2; runs.push([[x, y], [x - sx * k, y - sy * k]]); }
-  }
-  const [ox, oy] = [L.cx, L.cy];
-  SK.fixedRig(`feria:baranda:${ox},${oy}`, (L._rail ??= { x: ox, y: oy, angle: 0 }), ppm, (R) => {
-    for (const pts of runs) {
-      const P = pts.map(([x, y]) => [(x - ox) / ppm, (y - oy) / ppm]);
-      for (const [u, v] of P) R.box(u, v, 0, V.heightM, V.postM, V.postM, C.post);
-      if (P.length > 1) for (const h of V.railsM) R.line(P.map(([u, v]) => [u, v, h]), V.tubeM, C.rail);
-    }
-  });
-}
-
-/** La baranda de un anillo del contorno: tramos entre postes, con un HUECO en
- *  la boca de la entrada. Devuelve los postes; los tramos se trazan en `g`. */
-function railRing(g, ring, gate, step) {
-  const posts = [];
-  const n = ring.length / 2;
-  for (let i = 0; i < n; i++) {
-    const ax = ring[i * 2], ay = ring[i * 2 + 1];
-    const bx = ring[((i + 1) % n) * 2], by = ring[((i + 1) % n) * 2 + 1];
-    const len = Math.hypot(bx - ax, by - ay);
-    if (len < 1) continue;
-    const k = Math.max(1, Math.round(len / step));
-    let pen = false;
-    for (let j = 0; j <= k; j++) {
-      const x = ax + (bx - ax) * (j / k), y = ay + (by - ay) * (j / k);
-      const open = gate && Math.hypot(x - gate.x, y - gate.y) < gate.w / 2 + 1;
-      if (open) { pen = false; continue; }
-      if (pen) g.lineTo(x, y); else g.moveTo(x, y);
-      pen = true;
-      posts.push(x, y);
-    }
-  }
-  return posts;
-}
-
-const pilingsByLot = new WeakMap();
-
-function feriaPilings(L) {
-  const cached = pilingsByLot.get(L);
-  if (cached) return cached;
-  const piles = [], step = DECK.pileM * PX_PER_M;
-  for (const ring of L.polys) {
-    const n = ring.length / 2;
-    for (let i = 0; i < n; i++) {
-      const ax = ring[i * 2], ay = ring[i * 2 + 1];
-      const bx = ring[((i + 1) % n) * 2], by = ring[((i + 1) % n) * 2 + 1];
-      const len = Math.hypot(bx - ax, by - ay);
-      if (len < 1) continue;
-      const k = Math.max(1, Math.round(len / step));
-      for (let j = 0; j < k; j++) {
-        const x = ax + (bx - ax) * (j / k), y = ay + (by - ay) * (j / k);
-        const dx = x - L.cx, dy = y - L.cy, d = Math.hypot(dx, dy) || 1;
-        piles.push({ x: x + dx / d * DECK.pileOffsetPx, y: y + dy / d * DECK.pileOffsetPx });
-      }
-    }
-  }
-  pilingsByLot.set(L, piles);
-  return piles;
-}
-
-/** EL TABLADO TIENE CANTO, Y EL CANTO BAJA HASTA EL AGUA. Era un relleno del mismo contorno corrido
- *  `facePx` hacia abajo de la pantalla: el mismo canto a cualquier hora y desde cualquier lado, y
- *  ninguno en los costados que no miraban al sur. Ahora la tabla de frente baja `sides.depthM` con el
- *  pinhole de la casa (`liftPoint` con altura NEGATIVA: lo que baja del suelo se corre hacia la
- *  cámara, como el canto de un muelle), cada cara con su luz según el sol, la viga del borde arriba
- *  y los pilotes de pie del agua al tablado. Los juegos se paran sobre la cubierta, que sigue siendo
- *  el plano del carro: el canto se mete por debajo y se ve sólo donde la cámara lo deja ver. */
-function drawFeriaSides(L, C, sh) {
-  const cam = state.cam, S3 = DECK.sides, H = S3.depthM;
-  const down = (x, y, z = H) => liftPoint(cam, x, y, -z);
-  const sun = sunShadow(1);
-  for (const ring of L.polys) {
-    const n = ring.length / 2;
-    const lit = new Set(facingEdgesOf(ring, sun.dx, sun.dy));
-    for (let i = 0; i < n; i++) {
-      const ax = ring[i * 2], ay = ring[i * 2 + 1], bx = ring[((i + 1) % n) * 2], by = ring[((i + 1) % n) * 2 + 1];
-      const a2 = down(ax, ay), b2 = down(bx, by);
-      ctx.fillStyle = mixColor(C.fascia, lit.has(i * 2) ? S3.lit : S3.dark, lit.has(i * 2) ? S3.litK : S3.darkK);
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(b2[0], b2[1]); ctx.lineTo(a2[0], a2[1]); ctx.closePath(); ctx.fill();
-      // la viga del borde: una franja más oscura bajo la cubierta
-      const a3 = down(ax, ay, S3.beamM), b3 = down(bx, by, S3.beamM);
-      ctx.fillStyle = C.edge;
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(b3[0], b3[1]); ctx.lineTo(a3[0], a3[1]); ctx.closePath(); ctx.fill();
-    }
-  }
-  // LOS PILOTES, de pie: del agua al canto, con su sombra en el agua y la cabeza al pie
-  const rad = DECK.pilePx;
-  for (const { x: px, y: py } of feriaPilings(L)) {
-    const foot = down(px, py);
-    ctx.save(); ctx.globalAlpha *= sh.alpha;
-    ctx.fillStyle = C.shadow;
-    ctx.beginPath(); ctx.ellipse(foot[0] + sh.dx * 0.25, foot[1] + sh.dy * 0.25, rad * 1.15, rad * 0.75, 0, 0, TAU); ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = DECK.pile; ctx.lineWidth = rad * 1.4; ctx.lineCap = "butt";
-    ctx.beginPath(); ctx.moveTo(foot[0], foot[1]); ctx.lineTo(px, py); ctx.stroke();
-    // LA CABEZA VA ARRIBA, a ras del tablado: ahí está su luz (`feriaLampsIn`, `drawFeriaAreaLights`).
-    // Pintada al pie, en el agua, las luces se veían corridas de sus pilotes.
-    ctx.fillStyle = DECK.pileCap;
-    ctx.beginPath(); ctx.arc(px, py, rad * 0.7, 0, TAU); ctx.fill();
-  }
-}
-/** Las aristas de un anillo plano cuya normal exterior mira hacia (vx, vy) — al sol. */
-function facingEdgesOf(ring, vx, vy) {
-  let a = 0; const n = ring.length;
-  for (let i = 0; i < n; i += 2) { const j = (i + 2) % n; a += ring[i] * ring[j + 1] - ring[j] * ring[i + 1]; }
-  const sgn = a >= 0 ? 1 : -1, out = [];
-  for (let i = 0; i < n; i += 2) {
-    const j = (i + 2) % n, ex = ring[j] - ring[i], ey = ring[j + 1] - ring[i + 1];
-    if (ey * sgn * vx - ex * sgn * vy < 0) out.push(i);
-  }
-  return out;
-}
-
-function drawFeriaDeck(view) {
-  const lots = W.FERIA;
-  if (!lots || !lots.length) return;
-  for (const L of lots) {
-    if (!L.polys || !L.polys.length) continue;
-    if (!L._aabb) L._aabb = { x0: L.x0, y0: L.y0, x1: L.x1, y1: L.y1 };
-    if (!aabbInView(L._aabb, view, 60)) continue;
-    if (!L._path) L._path = flatMultiPath(L.polys);
-    if (!L._ramp && L.ramp && L.ramp.length) L._ramp = flatMultiPath(L.ramp);
-    const C = deckColors();
-    const plank = DECK.plankM * PX_PER_M, joist = DECK.joistM * PX_PER_M;
-    // ESTÁ EN EL AIRE: la sombra cae al paseo, con el sol y con su altura. Es lo
-    // que lo despega del suelo — sin ella es un rectángulo café sobre el malecón.
-    const sh = sunShadow(DECK.heightM);
-    ctx.save(); ctx.globalAlpha *= sh.alpha;
-    ctx.translate(sh.dx, sh.dy);
-    ctx.fillStyle = C.shadow;
-    ctx.fill(L._path, "evenodd");
-    if (L._ramp) ctx.fill(L._ramp, "evenodd");
-    ctx.restore();
-    drawFeriaSides(L, C, sh);
-    // la rampa: tablas más claras, del cordón a la boca
-    if (L._ramp) { ctx.fillStyle = C.ramp; ctx.fill(L._ramp, "evenodd"); }
-    ctx.fillStyle = C.plank;
-    ctx.fill(L._path, "evenodd");
-    ctx.save();
-    ctx.clip(L._path, "evenodd");
-    // en el marco del lote: u a lo largo de la calle, v mar adentro
-    ctx.translate(L.cx, L.cy); ctx.rotate(L.ang || 0);
-    const hu = (L.x1 - L.x0) * 0.6 + 40, hv = (L.y1 - L.y0) * 0.6 + 40;
-    const n = Math.ceil(hu / plank);
-    ctx.fillStyle = C.plankAlt;
-    for (let i = -n; i <= n; i += 2) ctx.fillRect(i * plank, -hv, plank, hv * 2);
-    ctx.strokeStyle = C.seam; ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let i = -n; i <= n; i++) { ctx.moveTo(i * plank, -hv); ctx.lineTo(i * plank, hv); }
-    ctx.stroke();
-    ctx.strokeStyle = C.joist; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let v = -Math.ceil(hv / joist) * joist; v <= hv; v += joist) { ctx.moveTo(-hu, v); ctx.lineTo(hu, v); }
-    ctx.stroke();
-    ctx.restore();
-    // el canto: la tabla de frente que tapa la estructura
-    ctx.strokeStyle = C.fascia; ctx.lineWidth = DECK.fasciaPx; ctx.lineJoin = "round";
-    ctx.stroke(L._path);
-    const SK = sinkAt(L.cx, L.cy);
-    if (SK) { if (SK.fixedRig) drawFeriaRail3d(L, DECK.clear, SK); continue; }
-    // LA BARANDA, alrededor de todo menos de la boca. Sigue el contorno que el
-    // mundo emitió, que es también donde el carro deja de poder pasar: lo que
-    // se ve como baranda ES la pared.
-    const gate = L.entrance || null;
-    ctx.beginPath();
-    let posts = [];
-    for (const ring of L.polys) posts = posts.concat(railRing(ctx, ring, gate, DECK.postM * PX_PER_M));
-    if (gate) {
-      // los dos pasamanos de la rampa, de la boca hacia la calle
-      const tx = Math.cos(L.ang || 0), ty = Math.sin(L.ang || 0);
-      const [sx, sy] = L.sea || [0, 1];
-      for (const side of [-1, 1]) {
-        const x = gate.x + tx * side * gate.w / 2, y = gate.y + ty * side * gate.w / 2;
-        ctx.moveTo(x, y); ctx.lineTo(x - sx * gate.len * 0.7, y - sy * gate.len * 0.7);
-        posts.push(x, y, x - sx * gate.len * 0.7, y - sy * gate.len * 0.7);
-      }
-    }
-    ctx.lineCap = "round";
-    ctx.save(); ctx.globalAlpha *= sh.alpha;
-    ctx.translate(sh.dx * 0.35, sh.dy * 0.35);
-    ctx.strokeStyle = C.shadow; ctx.lineWidth = DECK.railPx + 1; ctx.stroke();
-    ctx.restore();
-    ctx.strokeStyle = C.rail; ctx.lineWidth = DECK.railPx; ctx.stroke();
-    ctx.fillStyle = C.post;
-    const ps = DECK.postPx;
-    for (let i = 0; i < posts.length; i += 2) ctx.fillRect(posts[i] - ps / 2, posts[i + 1] - ps / 2, ps, ps);
-  }
-}
-
-/** EL CARTEL, SOBRE EL TRAMO DE LA RAMPA QUE DA A LA CALLE. `rampFraction`
- *  lo acerca a la boca sin devolverlo al interior: desde el Paseo se lee el
- *  nombre antes de subir. El carro pasa por DEBAJO del rótulo: postes y tablero
- *  en 3D, con el letrero sobre la cara que mira a la cámara. */
+/** EL CARTEL, SOBRE LA RAMPA (`rampFraction` 0 = en la boca, 1 = en la calle), con una pata a cada costado de ella
+ *  (`feriaDeck.js → gateOnRamp`: la rampa es sesgada, y centrado en la boca quedaba una pata adentro y otra afuera). El nombre
+ *  va en las dos caras y sobre la marquesina, que es lo que se ve desde arriba. */
 function drawFeriaSign(L, view) {
   const gate = L.entrance;
   if (!gate || !L.sign) return;
-  const [sx, sy] = L.sea || [0, 1];
-  const C = deckColors(), S = DECK.sign;
-  const along = S.rampFraction ?? 1;
-  const x = gate.x - sx * gate.len * along, y = gate.y - sy * gate.len * along;
+  const C = deckColors(), S = DECK.sign, at = (L._gate ??= gateOnRamp(L, S.rampFraction ?? 1, (S.postM / 2 + S.clearM) * PX_PER_M));
+  if (!at) return;
+  const { x, y } = at;
   if (x < view.x0 - 200 || x > view.x1 + 200 || y < view.y0 - 200 || y > view.y1 + 200) return;
   // EN 3D (`gate3d.js`): postes y tablero con su grosor, el letrero en la cara que mira a la cámara
-  drawGate3d(x, y, L.ang || 0, gate.w, L.sign, S, { post: C.signPost, board: C.signBoard, trim: C.signTrim, ink: C.signInk });
+  drawGate3d(x, y, at.ang, at.w, L.sign, S, { post: C.signPost, board: C.signBoard, trim: C.signTrim, ink: C.signInk });
 }
 
 function drawAttractions(view, t) {
@@ -816,9 +548,6 @@ function drawAttractions(view, t) {
       || A.y + pad < view.y0 || A.y - pad > view.y1) continue;
     drawAttraction(A, t);
   }
-  drawFeriaAreaLights();
 }
 
-registerLampSource(feriaLampsIn);
-
-export { drawAttractions, drawFeriaDeck, drawFeriaNightEffects };
+export { drawAttractions, drawFeriaNightEffects, feriaStrings, strandHeight };

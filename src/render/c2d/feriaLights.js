@@ -1,0 +1,64 @@
+// LAS LUCES DE LA FERIA — todas del sistema de iluminación, ningún poste.
+//
+// El campo se alumbra con lo que tiene colgado: las guirnaldas de la comida y de los chocones, los bombillos de la baranda, el
+// foco de cada puesto y los bombillos de cada juego (`feriaAssets.json → <juego>.view3d.lamps`). Cada uno es una luz `decor`
+// (`lightModel.js`): alumbra a su alto, en su radio y de su color, en las dos capas — en 3D entran al volumen de luz de los
+// foquitos (`three/bulbField.js`), así que el mostrador bajo una guirnalda, el carrito que pasa y la gente reciben su luz.
+//
+// Se arman UNA vez y se entregan los mismos objetos mientras algo del campo esté a la vista: el volumen compara por
+// identidad, y recortarlos con la cámara lo rehacía a cada paso.
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import ASSETS from "./feriaAssets.json" with { type: "json" };
+import { PX_PER_M } from "../../domain/units.js";
+import { DECK_RISE_M, deckLevel } from "../../domain/feriaDeck.js";
+import { contactR, FACING_OFFSET } from "../../game/attractionContact.js";
+import { WORLD2D as W } from "../../world2d/index.js";
+import { hexRgb } from "../lightModel.js";
+import { registerLampSource } from "./nightlights.js";
+import { lampGrid } from "./feriaRides.js";
+import { railBulbs } from "./feriaDeck.js";
+import { feriaStrings, strandHeight } from "./attractions.js";
+
+const L3 = MATERIALS.feria.lighting;
+let lamps = null, box = null;
+
+function build() {
+  const out = [];
+  const level = deckLevel(W.FERIA[0]);
+  // `zM` sobre el tablado; `floorM`, el piso que alumbra visto desde él (la rampa baja)
+  const add = (x, y, zM, { radiusM, intensity, ink }, floorM = 0) => out.push({
+    x, y, baseM: level, heightM: floorM + zM, floorM, decor: true, r: radiusM * PX_PER_M, intensity, rgb: hexRgb(ink),
+  });
+  for (const st of feriaStrings()) for (let i = 0; i < st.bulbs.length; i += st.poolEvery) {
+    const b = st.bulbs[i]; add(b.x, b.y, strandHeight(st, b.q) - L3.bulbDropM, st.light);
+  }
+  for (const F of W.FERIA || []) for (const b of railBulbs(F)) add(b.x, b.y, b.zM - b.floorM, L3.rail, b.floorM - DECK_RISE_M);
+  for (const A of W.ATTRACTIONS || []) {
+    const spec = ASSETS[A.kind], P = spec?.view3d?.lamps;
+    if (!P) continue;
+    const r = contactR(A), rot = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"];
+    for (const p of [P].flat()) if (p.grid) {
+      // una retícula (los bombillos de la red de los chocones, los mismos que dibuja `feriaRides.js → rink`)
+      const c = Math.cos(rot), s = Math.sin(rot);
+      for (const [u, v] of lampGrid(p)) add(A.x + (c * u - s * v) * r, A.y + (s * u + c * v) * r, p.zM, { ...p, ink: p.inks[0] });
+    } else for (let i = 0; i < p.n; i++) {
+      const a = i / p.n * Math.PI * 2 + rot;
+      add(A.x + Math.cos(a) * p.rK * r, A.y + Math.sin(a) * p.rK * r, p.zM, { ...p, ink: p.inks[i % p.inks.length] });
+    }
+  }
+  return out;
+}
+
+export function feriaLamps() {
+  if (lamps) return lamps;
+  lamps = build();
+  box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const l of lamps) { box.x0 = Math.min(box.x0, l.x - l.r); box.y0 = Math.min(box.y0, l.y - l.r); box.x1 = Math.max(box.x1, l.x + l.r); box.y1 = Math.max(box.y1, l.y + l.r); }
+  return lamps;
+}
+
+registerLampSource((view) => {
+  if (!W.FERIA?.length || !deckLevel(W.FERIA[0])) return null;
+  const all = feriaLamps();
+  return box.x1 < view.x0 || box.x0 > view.x1 || box.y1 < view.y0 || box.y0 > view.y1 ? null : all;
+});

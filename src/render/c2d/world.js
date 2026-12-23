@@ -18,7 +18,8 @@ import {
 import { drawMalecon } from "./malecon.js";
 import { drawPunta, drawPuntaSea, drawPuntaStreetside } from "./punta.js";
 import { drawCentro, drawCentroStreetside } from "./centro.js";
-import { drawFeriaDeck } from "./attractions.js";
+import { drawFeriaDeck } from "./feriaDeck.js";
+import "./feriaLights.js";
 import { paintRelief } from "./relief.js";
 import { drawSeasonShadows } from "./seasons.js";
 import { sink3d } from "../sink3d.js";

@@ -1,3 +1,5 @@
+import { deckRise } from "../../domain/feriaDeck.js";
+import { createFeriaDeck } from "./feriaDeck.js";
 import { capturePhoto } from "../../game/photos.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
@@ -156,6 +158,8 @@ export function setupPerspective(canvas) {
   lamps3d.apply(materials.veiled);
   const groundDetail = createGroundDetail(materials.structures, lamps3d.apply);
   scene.add(groundDetail.group);
+  const feriaDeck = createFeriaDeck(lamps3d.apply, Math.min(renderer.capabilities.getMaxAnisotropy(), software ? 4 : EFFECTS.view3d.groundAnisotropy));
+  scene.add(feriaDeck.group);
   // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira; lo que anda
   // por la calzada baja con ella
   const collector = createCollector(materials, { renderer, dropAt: groundDetail.dropAt });
@@ -340,6 +344,7 @@ export function setupPerspective(canvas) {
       : onGround() ? WALK_COLLECT_R : COLLECT_R;
     groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView);
     groundDetail.setDrivingSurface(floorWeight, frame, tSeconds);
+    feriaDeck.update(focusX, focusY, floorWeight > 0);
     // la niebla se abre con `haze`: ninguna en la vista del juego, entera en la cámara libre; la del chofer (sin ojo
     // propio) la lleva siempre
     fog.near = mix(FOG_CLEAR_M, FOG_NEAR_M, haze);
@@ -354,7 +359,7 @@ export function setupPerspective(canvas) {
       lamps3d.update({ view: { x0: focusX - lampReach, y0: focusY - lampReach, x1: focusX + lampReach, y1: focusY + lampReach },
         // un pozo se nota en la oscuridad: con el cielo claro (una tormenta a mediodía) las lámparas prenden y casi no se ven
         strength: lightLevel() * mix(clamp(1.15 - L.hemi / 2.3, 0, 1), 1, mapWeight), eye: camera.position,
-        groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M });
+        groundAt: (x, y) => W.groundZAt(x, y) + deckRise(x, y), ppm: W.PX_PER_M });
     }
     if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats };
     // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve
@@ -448,6 +453,7 @@ export function setupPerspective(canvas) {
     storm3d.update({ eye: camera.position, t: tSeconds, force: 0, show: 0, tor: liveTornado(), ceilingM: above,
       groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M, dark: darkness });
     materials.veiled.opacity = veilAlpha();
+    feriaDeck.update(fx, fy, true);
     collector.sink.vehicleReal = 0;
     collector.sink.collectLightEffects = true;
     collector.sink.flatShadows = true;
@@ -459,7 +465,7 @@ export function setupPerspective(canvas) {
     // El pase del mapa registra los faros en la posición actual. Si se lee antes,
     // al acelerar el vehículo se adelanta a su propia luz y tapa el haz con su sombra.
     lamps3d.update({ view: frame.view, strength: lightLevel(), eye: camera.position, mixed: true, focus: { x: fx, y: fy },
-      groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M });
+      groundAt: (x, y) => W.groundZAt(x, y) + deckRise(x, y), ppm: W.PX_PER_M });
     collector.setPlayerVisible(!state.attract);
     collector.setPlayerScale(1, surfacePoint(state.p.x, state.p.y, state.zM ?? 0));
     layer.style.visibility = "visible";

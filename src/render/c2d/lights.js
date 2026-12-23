@@ -26,6 +26,7 @@ import { sunShadow } from "./shadows.js";
 import { sink3d, sinkAt } from "../sink3d.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { pitchBearing, towerAim, towerForm, towerPlace, towerPool, towerSpec } from "../lightTower.js";
+import { dressLamp, streetLampForm } from "../streetLamp.js";
 import { hasSurfaceRole } from "../../domain/vocabulary.generated.js";
 
 const TYPES = LIGHTS.types;
@@ -80,6 +81,8 @@ export function drawFloodlightGlows(toScreen, { zoom, rotation }) {
 export function paintLight(type, x, y, opts = {}) {
   const spec = lightSpec(type);
   if (spec.tower && !opts.elevation) return paintTower(type, spec, x, y, opts);
+  const street = opts.lamp && !opts.elevation ? dressLamp(opts.lamp) : null;
+  if (street) return paintStreetLamp(street, x, y, opts);
   if (spec.stand25 && !opts.elevation) return paintStanding(type, spec, x, y, opts);
   // Un poste está en ALZADO: con la cámara girada (El Cocal) se para en la
   // pantalla girando alrededor de su pie, igual que un árbol (`standing`).
@@ -166,6 +169,23 @@ function paintStanding(type, spec, x, y, opts) {
 }
 
 /**
+ * UN POSTE DE LA CALLE CON SU MODELO (`streetLamp.js`, `lights.json → street`): se levanta con el aparejo de la casa, en
+ * el lienzo y en 3D. Su luz no se pinta aquí: la pone `nightlights.js` desde `street.pool`.
+ */
+function paintStreetLamp(street, x, y, opts) {
+  const { M, side, ang } = street, ppm = PX_PER_M, SK = sinkAt(x, y), G = LIGHTS.street.shade;
+  const form = { side, baseM: opts.baseM || 0, unlit: !!opts.unlit };
+  if (SK) { SK.lamp({ x, y, ang, street, ...form }); return; }
+  const build = (mode) => {
+    const R = makeRig(ctx, x, y, ang, ppm, state.cam, mode, G, M.mast.heightM + 2);
+    streetLampForm(R, M, { ...form, lite: true }); R.flush(); return R;
+  };
+  const sun = sunShadow(1);
+  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * G.shadowK, G.shadow, build);
+  build("cam");
+}
+
+/**
  * LA TORRE DE LUZ (`lightTower.js`): la misma en el lienzo y en 3D, mirando hacia `ang` con lo suyo (`opts.place`). Su
  * halo se compone después del tinte desde donde quedaron los reflectores, y su pozo cae donde ellos apuntan.
  */
@@ -204,7 +224,11 @@ export function drawLight(feature) {
   // `street-light` features predate the type field, and a bare `light` was the
   // stadium one. Both defaults are kept so no authored light moves.
   const type = properties.lightType || (feature.type === "light" ? "stadium" : "warm");
+  // una farola suelta se viste como las de su sector, o con el modelo que se le ponga (`lightModel`)
+  if (!feature._lamp || feature._lamp.x !== x || feature._lamp.y !== y || feature._lamp.model !== properties.lightModel || feature._lamp.type !== type)
+    feature._lamp = { x, y, type, ang: 0, model: properties.lightModel };
   paintLight(type, x, y, {
+    lamp: lightSpec(type).tower ? undefined : feature._lamp,
     radius: properties.lightRadius,
     intensity: properties.lightIntensity,
     // hacia dónde mira una torre: `lightYaw` a un lado o al otro, `lightTilt` para arriba o para abajo (grados)

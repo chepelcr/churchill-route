@@ -351,3 +351,37 @@ class HeadlightTests(unittest.TestCase):
         params = json.loads(blob)["vehicle"]["headlights"]["params"]
         self.assertNotIn("night", params)
         self.assertNotIn("weather", params)
+
+
+class StreetLampModelTests(unittest.TestCase):
+    """EL ALUMBRADO POR SECTOR (`lights.json → street`): cada regla nombra un modelo que existe, la última las agarra
+    todas, y ningún modelo queda dibujado sin que alguien lo use."""
+
+    def setUp(self):
+        blob = json.loads(read(os.path.join(ROOT, "src", "assets", "lights.json")))
+        self.types, self.street = blob["types"], blob["street"]
+        self.src = read(os.path.join(ROOT, "src", "render", "streetLamp.js"))
+
+    def test_every_model_names_a_type_and_heads_the_painter_draws(self):
+        heads = set(re.findall(r"^  (\w+)[(:]", self.src.split("const HEADS = {", 1)[1].split("\n};", 1)[0], re.M))
+        for name, m in self.street["models"].items():
+            with self.subTest(model=name):
+                self.assertIn(m["type"], self.types)
+                self.assertTrue(m["heads"])
+                for h in m["heads"]:
+                    self.assertIn(h["form"], heads)
+
+    def test_the_sectors_cover_everything_and_use_every_model(self):
+        used, rules = set(), self.street["sectors"]
+        for r in rules:
+            names = r["model"] if isinstance(r["model"], list) else [r["model"]]
+            used |= set(names)
+        self.assertEqual(used, set(self.street["models"]))
+        self.assertFalse(set(rules[-1]) & {"road", "cls", "district"}, "la última regla las agarra todas")
+
+    def test_no_street_post_is_shorter_than_a_person_reads(self):
+        for name, m in self.street["models"].items():
+            if name.startswith("bolardo"):
+                continue
+            with self.subTest(model=name):
+                self.assertGreaterEqual(m["mast"]["heightM"], 5)

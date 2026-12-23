@@ -24,12 +24,13 @@ import { ctx } from "./gfx.js";
  */
 export function drawGate3d(x, y, ang, wPx, text, S, inks) {
   const ppm = PX_PER_M, H = S.postHeightM, B = S.boardM, hw = wPx / ppm / 2, ov = S.overhangM;
-  const pw = S.postM, bd = S.boardDepthM, half = hw + ov;
+  const pw = S.postM, bd = S.boardDepthM, CAP_M = 0.35, half = hw + ov;
   const form = (R, g) => {
-    for (const s of [-1, 1]) R.at(H - B, () => R.box(s * hw, 0, 0, H - B, pw, pw, inks.post));
+    for (const s of [-1, 1]) R.at(H - B, () => R.box(s * hw, 0, R.C[2] > 1e5 ? -(S.footM || 0) : 0, H - B, pw, pw, inks.post));
     R.at(H, () => {
       R.box(0, 0, H - B, H, 2 * half, bd, inks.board);
-      if (R.shadow) return;
+      const roof = () => { if (S.capM) R.box(0, 0, H, H + CAP_M, 2 * half + 0.4, S.capM, { top: inks.board, side: inks.trim }); };
+      if (R.shadow) { roof(); return; }
       // la cara que mira a la cámara: su marco y su letrero
       const vf = R.faces([0, bd / 2, H - B / 2], [0, 1, 0]) ? bd / 2 : -bd / 2;
       const fr = 0.18;
@@ -37,7 +38,10 @@ export function drawGate3d(x, y, ang, wPx, text, S, inks) {
       R.line([[-half, vf, H - B + fr / 2], [half, vf, H - B + fr / 2]], fr, inks.trim);
       // en 3D (`rigMesh.js`, sin cámara: toda cara «mira») el letrero va en las dos caras, como calcomanía
       if (R.C[2] > 1e5) for (const f of [bd / 2, -bd / 2]) letteringPanel(R, text, f, half, H - B, H, S, inks.ink);
-      else lettering(g, R, text, vf, half, H - B, H, S, inks.ink);
+      else if (!S.capM) lettering(g, R, text, vf, half, H - B, H, S, inks.ink);
+      // el nombre sobre la marquesina: se lee desde arriba
+      roof();
+      if (S.capM) R.text([0, 0, H + CAP_M + 0.02], [1, 0, 0], text, S.capFontM, 2 * half - 0.6, inks.ink, { weight: "400", family: `'${S.font}', sans-serif` });
     });
   };
   const sun = sunShadow(1), reach = (half + H) * ppm * 1.5;
@@ -53,7 +57,7 @@ export function drawGate3d(x, y, ang, wPx, text, S, inks) {
 // EL LETRERO EN 3D (`R.panel`): el mismo texto sobre la cara v = vf, derecho para quien lo mira de frente
 const LETTER_PX_PER_M = 24;
 function letteringPanel(R, text, vf, half, z0, z1, S, ink) {
-  const k = LETTER_PX_PER_M, Wm = 2 * half, Bm = z1 - z0, d = vf > 0 ? -1 : 1;
+  const k = LETTER_PX_PER_M, Wm = 2 * half, Bm = z1 - z0, d = vf > 0 ? 1 : -1;
   const o = [0, vf * 1.02, (z0 + z1) / 2];
   R.panel(o, [d / k, 0, 0], [0, 0, -1 / k], [-half * k, -Bm / 2 * k, half * k, Bm / 2 * k], (g) => {
     let fm = S.fontM * k;

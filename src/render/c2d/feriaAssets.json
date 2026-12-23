@@ -245,7 +245,7 @@
       "gateM": 2.2,
       "fenceM": 1,
       "bulbs": 16,
-      "ride": {
+      "ride": {"follow": {"from": "side", "deg": 60, "m": 5, "upDeg": 10}, 
         "cycleS": 44,
         "spinK": 2.4,
         "rampS": 4,
@@ -366,7 +366,8 @@
         "speed": 0.22,
         "hopM": 0.35
       },
-      "benchM": 0.5,
+      "benchK": 0.86,
+        "benchM": 0.5,
       "rimM": 1.25,
       "riders": 7,
       "bulbs": 20,
@@ -411,7 +412,7 @@
         }
       ],
       "seats": 10,
-      "ride": {
+      "ride": {"follow": {"from": "frame", "atM": [3.9, 0.7, 2.1]}, 
         "cycleS": 30,
         "spinK": 1.2,
         "stopS": 4,
@@ -565,7 +566,7 @@
         "restS": 7,
         "showRad": 1.15
       },
-      "ride": {
+      "ride": {"follow": {"from": "frame", "atM": [1.5, 2.9, 1.7]}, 
         "cycleS": 90,
         "viewM": 28,
         "viewUpM": 10,
@@ -1299,7 +1300,7 @@
           ]
         }
       ],
-      "ride": {
+      "ride": {"follow": {"from": "out", "deg": 0, "m": 5.2, "upDeg": 24, "rate": 3}, 
         "cycleS": 32,
         "spinK": 1.5,
         "stopS": 4,
@@ -1433,7 +1434,8 @@
       "spin": 0.09,
       "carSpin": 0.12,
       "riders": 5,
-      "bulbM": 0.11,
+      "bulbToK": 0.88,
+        "bulbM": 0.11,
       "person": {
         "wardrobe": "feria"
       },
@@ -1475,7 +1477,7 @@
         }
       ],
       "carSwing": 0.7,
-      "ride": {
+      "ride": {"follow": {"from": "out", "deg": 40, "m": 5, "upDeg": 26}, 
         "cycleS": 32,
         "spinK": 1.5,
         "stopS": 4,
@@ -1665,7 +1667,7 @@
       ],
       "restM": 1,
       "shortK": 0.86,
-      "ride": {
+      "ride": {"follow": {"from": "out", "deg": 25, "m": 5.6, "upDeg": 6}, 
         "cycleS": 34,
         "spinK": 1.15,
         "rampS": 5,
@@ -1720,7 +1722,7 @@
           ]
         }
       ],
-      "ride": {
+      "ride": {"follow": {"from": "out", "deg": 40, "m": 5, "upDeg": 16}, 
         "cycleS": 36,
         "spinK": 1.3,
         "rampS": 4,
@@ -1939,7 +1941,11 @@
           4.05,
           2.7
         ],
-        "bumperHM": 0.61,
+        "bumperHM": 0.5,
+        "floorM": 0.6,
+        "doorM": [-0.55, 0.4],
+        "stepM": [0.25, 0.3],
+        "_door": "SE SUBE POR SU PUERTA (`doorM`: el vano a lo largo del carrito, una hoja en cada costado): del piso de la pista al estribo (`stepM`: alto y cuánto sale), de ahí al hule y al piso del carrito, `floorM`.",
         "bodyM": [
           3.38,
           2.16
@@ -1975,7 +1981,7 @@
         "wallM": 0.22,
         "driverAtM": [
           -0.62,
-          0.98
+          1.01
         ],
         "hands": {
           "R": [
@@ -2013,7 +2019,7 @@
           "bulbM": 0.22
         }
       ],
-      "ride": {
+      "ride": {"follow": {"from": "face", "deg": 0, "m": 6.4, "upDeg": 22, "rate": 4}, 
         "_": "este se maneja: velocidad tope, aceleración, giro y lo que aguanta cada choque",
         "cycleS": 45,
         "speedMS": 5.2,
@@ -2099,7 +2105,7 @@
       }
     ],
     "view3d": {
-      "form": "swingboat",
+      "form": "swingboat", "barM": [0.72, 0.62, 0.09],
       "pivotK": 0.62,
       "clearM": 2.3,
       "lengthK": 1.3,
@@ -2157,22 +2163,15 @@
       "railM": 0.55,
       "bulbM": 0.09,
       "pendulum": {
-        "_": "péndulo con motor de llanta: empuja a favor hasta `topK` de lo que haría falta para dar la vuelta",
-        "topK": 0.34,
-        "motor": 0.16,
-        "onS": 24,
-        "offS": 8,
-        "coast": 0.35,
-        "brake": 1.3,
-        "brakeRad": 0.8,
-        "showRad": 0.75
-      },
-      "ride": {
-        "cycleS": 32,
+        "_": "LA FÍSICA DEL BARCO, un péndulo de verdad: baja porque pesa, y abajo pasa a toda velocidad. El motor de llanta (`motor`, rad/s²) empuja siempre a favor y trabaja más cuando el barco SUBE; de bajada la gravedad hace el trabajo y él sólo acompaña (`downK` de su fuerza). `topK` es hasta dónde llega, en parte de lo que haría falta para dar la vuelta entera: 0,5 son 90 grados por lado; con 0,62 pasa de 100, y queda más que acostado de los dos lados.", "topK": 0.62, "motor": 0.42, "downK": 0.35, "topRadS": 2.3, "onS": 40, "offS": 8, "coast": 0.35, "brake": 1.3, "brakeRad": 0.8, "showRad": 1.2},
+      "ride": {"follow": {"from": "frame", "atM": [2.9, -0.7, 3.8]}, 
+        "cycleS": 40,
         "viewM": 17,
         "viewUpM": 5.5,
         "aimM": 4.5,
-        "eyeUpM": 0.45
+        "walkDownDeg": 40,
+          "_walkDownDeg": "cuánto mira hacia abajo la cámara mientras uno camina por dentro del casco, entre las bancas",
+          "eyeUpM": 0.45
       },
       "gates": {
         "rectM": [
@@ -2261,7 +2260,7 @@
         {"at": [[11.5, 45, 24.5]], "radiusM": 12, "intensity": 1.1, "inks": ["#ffb347"]},
         {"at": [[4.8, 48.3, 7.1]], "radiusM": 14, "intensity": 0.9, "inks": ["#8fa6ff"]}
       ],
-      "ride": {"cycleS": 62, "viewM": 62, "viewUpM": 34, "aimM": 9, "eyeUpM": 0.8},
+      "ride": {"follow": {"from": "track", "deg": 18, "m": 4.6, "upM": 2.5, "backUpM": 3.6, "aimM": 2.1, "tuckRate": 9, "openRate": 1.6, "fovDeg": 72}, "cycleS": 62, "viewM": 62, "viewUpM": 34, "aimM": 9, "eyeUpM": 0.8},
       "coaster": {
         "points": [
           [-14, 0, 1.2], [-7, 0, 1.2], [0, 0, 1.2], [7, 0, 1.2], [12.5, 0.6, 1.3], [17, 3.4, 1.8], [19.6, 8.4, 2.6], [21.5, 14.5, 4],
@@ -2292,7 +2291,7 @@
         "bulbEvery": 6,
         "bulbM": 0.09,
         "deckV": 6,
-        "station": {"u": [-10.6, 6.4], "v": [-2.9, -1.1], "hM": 1.3, "backM": 2.4, "roofM": 5.3, "riseM": 2.6, "thatchRows": 6},
+        "station": {"u": [-9.4, 6.4], "v": [-2.75, -1.1], "exitV": [1.1, 2.75], "hM": 1.5, "backM": 2.9, "roofM": 5.3, "riseM": 2.6, "thatchRows": 6},
         "fence": [-40, -4.6, 46, 74],
         "_": "LA VÍA (`game/coasterTrack.js`): `points` es la curva cerrada, [u, v, alto] en metros desde el centro de la estación, empezando en ella; +v es el mar. `gapM` de carro a carro, `dockM` dónde para la cabeza; `topMS` con cuánto pasa la cima, `fallK` lo que la bajada le devuelve y `lossK` lo que la vuelta se va comiendo, `maxBank` el peralte (rad), `restS` lo que descansa entre vueltas sin nadie que espere, `smoothM` cuánto se redondean las cimas y los valles. `deckV`: hasta dónde llega el tablado."
       },
@@ -2308,12 +2307,12 @@
         ],
         "cliff": {"v": 34, "u": [0, 22], "sideM": 3, "sideK": 3},
         "pool": {"at": [9, 28], "rM": [8.5, 6]},
-        "river": {"wM": 5, "points": [[6, 28], [-3, 28.5], [-13, 34], [-22, 36.5], [-31, 38], [-46, 41]]},
+        "river": {"_": "nace en la laguna de la cascada y termina en una lagunita cerrada (`end`): el agua dulce no sale al mar", "wM": 5, "points": [[6, 28], [-3, 28.5], [-13, 34], [-20, 36.6], [-26, 37.4]], "end": {"at": [-26.5, 37.6], "rM": [6, 4.4]}},
         "clear": {"roofM": 4.8, "minCaveM": 8, "reachM": 9, "underM": 1.5, "halfM": 2.3, "bankK": 1.4},
         "cellM": 2,
         "lowCellM": 5,
         "house": {"at": [13, 52], "floorM": 21.9, "rM": 6.4, "hM": 12.5, "layers": 9, "doorDeg": -100, "doorM": [2.4, 3.4], "vines": 8, "starM": 0.17},
-        "tunnel": {"halfM": 2.5, "heightM": 4.3, "stars": 5, "starM": 0.1},
+        "tunnel": {"halfM": 2.5, "heightM": 4.7, "stars": 5, "starM": 0.1},
         "fall": {"at": [11, 34], "wM": 8, "topM": 17.5, "outM": 1.6, "cols": 9, "rows": 8, "fallHz": 2.2, "mist": {"n": 16, "lifeS": 3, "riseM": 2.6, "sizeM": [0.8, 2.6], "alpha": 0.3}, "foam": 14},
         "pods": {"fromM": 44, "everyM": 9, "sideM": 2.3, "upM": 1.1},
         "trees": {
@@ -2344,9 +2343,9 @@
           }
         },
         "forest": {
-          "_": "El bosque: un árbol por cuadro de `stepM`, corrido al azar (siempre el mismo); a `trackM` del riel no se para ninguno, ni en una cuesta de más de `slopeM` por metro. Donde no cabe uno grande va uno de `under`. `placed`: los que van en un lugar escogido.",
+          "_": "El bosque: un árbol por cuadro de `stepM`, corrido al azar (siempre el mismo); a `trackM` del riel (y a `headM` de las cabezas de quien pasa, que en las curvas van ladeadas) no se para ninguno, ni en una cuesta de más de `slopeM` por metro. Donde no cabe uno grande va uno de `under`. `placed`: los que van en un lugar escogido.",
           "stepM": 4.1,
-          "trackM": 1.9,
+          "trackM": 1.9, "headM": 1.3,
           "slopeM": 2.3,
           "houseM": 2.5,
           "under": ["cacao", "platanillo"],
@@ -2354,7 +2353,7 @@
         },
         "stones": [
           [3, 25.5, 0.9], [15.5, 25, 1.2], [17, 30, 1.5], [2.4, 31.6, 1.1], [-6, 31.5, 0.8], [-9, 34, 1], [-17, 33, 0.9],
-          [-24, 40, 1.2], [-29, 35.5, 0.8], [-40, 38, 1.3], [30, 16, 1.4], [-14, 12, 1.2], [6, 10, 1.1], [44, 30, 1.6],
+          [-24, 42.6, 1.2], [-32.2, 35.2, 0.9], [-30.6, 41.6, 1], [30, 16, 1.4], [-14, 12, 1.2], [6, 10, 1.1], [44, 30, 1.6],
           [20, 72, 1.5], [7.4, 30.4, 0.6], [14.6, 32, 0.8]
         ],
         "creatures": {
@@ -2497,9 +2496,9 @@
       },
       "riderSeats": [1, 2, 3, 4, 5],
       "trainLamp": {"_": "los faroles del tren: una luz suave que baña la vía y a quien va montado (`soft`: sin foco propio, que a metro y medio quemaba el primer carro)", "radiusM": 6, "intensity": 0.9, "ink": "#fff0c4", "every": 3},
-      "gates": {"rectM": [-19.5, -4.6, 17.5, 5.6], "in": [2.4, -4.6, -90], "out": [-5.6, -4.6, -90]},
-      "doorM": [-0.3, 0.62],
-      "landing": {"own": true, "hM": 1.3, "edgeM": 1.1, "depthM": 1.8}
+      "gates": {"rectM": [-19.5, -4.6, 17.5, 5.6], "in": [2.4, -4.6, -90], "out": [-19.5, -2.95, 180]},
+      "doorM": [-0.3, 0.62], "floorM": 0.14,
+      "landing": {"_": "Se sube por la plataforma del frente y se baja por la de ATRÁS, del otro lado de la vía. `bridge` es el puente que cruza por encima del tren hasta la SALIDA, a la derecha: su alto, dónde cruza (`u`), por dónde se sube a él (`v`), en qué `u` se deja la plataforma (`fromU`) y su ancho.", "own": true, "hM": 1.5, "edgeM": 1.1, "depthM": 1.65, "bridge": {"hM": 5.2, "u": -11.4, "v": 4.2, "fromU": -5.5, "wM": 1.9}}
     }
   },
   "terror": {
@@ -3627,6 +3626,7 @@
     "$topM": "`topM` (aquí y en cada `view3d`): lo más alto del juego, en metros. El tope de perspectiva de la casa (`effects.json → parallax.maxOffsetPx`) se reparte sobre esa altura: si el juego entero se correría más, se encoge TODA su altura por igual. Recortar punto por punto aplanaba la cima de la rueda."
   },
   "$rides": {
+    "_follow": "LA VISTA DESDE AFUERA SIGUE A LA PERSONA (`render/cameras/rideFollow.js`): `<juego>.view3d.ride.follow` dice desde dónde (`from`), a cuántos metros (`m`), corrida cuántos grados (`deg`) y qué tan alta (`upDeg`); pegada al asiento, en `atM`. En la montaña rusa va sobre la vía: `upM` de alto viéndole la cara y `backUpM` por detrás; `tuckRate`, qué tan rápido se recoge al riel cuando llega una cueva o una copa, y `openRate`, qué tan despacio vuelve a salir.",
     "_": "MONTARSE (`game/feriaVisit.js`): cuánto cuesta, desde qué tan cerca de la puerta de ENTRADA se ofrece (`gateReachM`; por la de salida no se sube nadie, y al lado del juego, a `reachM` de lo que choca, sólo se dice dónde está la entrada), a qué paso se camina hasta la entrada, cuánto tarda en sentarse, dónde van las manos (adelante, arriba, a la derecha de los pies) y la cámara de quien va sentado (`eyeM` sobre los pies). Lo de cada juego va en su `view3d.ride`: la vuelta (`cycleS`), cuánto más rápido gira con vos (`spinK`), lo que tarda en frenar y desde dónde se ve de afuera. `climbK`: cuánto más despacio se va por las gradas; `innerK`: el paso de la puerta para adentro.",
     "price": 25,
     "reachM": 2.3,

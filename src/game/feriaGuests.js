@@ -81,7 +81,7 @@ function tick(f, M, dt, footing) {
     case "openOut":
       if (gateK(M, "out") < 0.85) return;
       f.who = M.seats[f.seat]; f.who.hidden = false; M.seats[f.seat] = null; f.empty = f.seat;
-      f.path = wayIn(ride, F(), "out", Q.offM).reverse(); f.k = 1; go("rise");
+      f.path = wayIn(ride, F(), "out", Q.offM, M).reverse(); f.k = 1; go("rise");
       // falls through
     case "rise":
       f.k = max(0, f.k - dt * pace / RIDES.boardS);
@@ -103,7 +103,7 @@ function tick(f, M, dt, footing) {
       openGate(ride, M, "in", f.seat); go("openIn"); return;
     case "openIn":
       if (gateK(M, "in") < 0.85) return;
-      f.who = f.queue.shift(); f.path = wayIn(ride, F(), "in", Q.offM); f.leg = { step: 0, h: 0 }; go("goIn"); return;
+      f.who = f.queue.shift(); f.path = wayIn(ride, F(), "in", Q.offM, M); f.leg = { step: 0, h: 0 }; go("goIn"); return;
     case "goIn":
       if (!follow(walker(f.who), ride, f.leg, f.path, dt, RIDES.innerK * Q.walkMS / RIDES.walkMS * pace)) return;
       f.k = 0; f.facing = f.who.ang; go("sit"); return;

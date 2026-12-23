@@ -3,7 +3,7 @@ import { stage } from "./djStage.js";
 import { piece } from "./rigPiece.js";
 import { bulbText } from "./bulbFont.js";
 import { mixColor } from "./gfx.js";
-import { SHIP_DOOR, doorK, frame, hinge, hammerCabin, hammerHalf, hammerHub, occupied, seatFrame, shipBench, shipDeck, shipHull, steady, wheelCabin } from "../../game/feriaMotion.js";
+import { SHIP_DOOR, doorK, frame, hinge, inside, hammerCabin, hammerHalf, hammerHub, occupied, seatFrame, shipBench, shipDeck, shipHull, steady, wheelCabin } from "../../game/feriaMotion.js";
 import { coaster } from "./iriria.js";
 import { teacups } from "./tazas.js";
 import { foodstall, octopus, rink, shooting, swings, tagada } from "./feriaRides.js";
@@ -345,6 +345,14 @@ function swingboat(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null })
       R.line([[-e * 0.97, 0, z], [-e * 1.05, 0, z + V.prowM + 0.6]], 0.34, I.trim); R.box(-e * 1.03, 0, z + 0.5, z + V.prowM + 0.4, 0.12, 1.1, I.hull2);
     });
   });
+  // la barra de cada banca: arriba para sentarse, sobre las piernas mientras anda
+  const [ahead, high, thick] = V.barM, shut = 1 - (M.bar ?? (M.docked ? 0 : 1));
+  for (let b = 0; b < V.benches; b++) {
+    const x = shipBench(V, rM, b), D = shipDeck(V, rM, x), w = D.half * 0.9 - V.aisleM / 2, back = b > (V.benches - 1) / 2 ? 1 : -1, a = shut * 1.9, c = Math.cos(a), n = Math.sin(a);
+    for (const s of [-1, 1]) piece(R, `barco:barra:${w.toFixed(2)}`, inside(F, frame([x + back * 0.3, s * (V.aisleM + w) / 2, D.z + V.benchHM + high], [-back * c, 0, n], [back * n, 0, c])), (R) => R.at(1, () => {
+      for (const e of [-1, 1]) R.line([[0, e * (w / 2 - 0.04), 0], [ahead + 0.3, e * (w / 2 - 0.04), 0]], thick, I.trim); R.line([[ahead + 0.3, -w / 2, 0], [ahead + 0.3, w / 2, 0]], thick * 1.6, I.trim);
+    }));
+  }
   // las dos puertas de la borda
   for (const s of [-1, 1]) {
     const w = SHIP_DOOR[1] - SHIP_DOOR[0], a = shipDeck(V, rM, SHIP_DOOR[0]);

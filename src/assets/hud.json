@@ -362,23 +362,6 @@
       "cell": 26,
       "dryingNote": "la lámina se va con `wetGrip()`, que ya dura más que la nube — el asfalto sigue mojado un rato después de que escampa."
     },
-    "gullBlind": {
-      "duration": 1.1,
-      "shadowRgb": "18,28,38",
-      "shadowAlpha": 0.13,
-      "wingRgb": "255,255,255",
-      "wingAlphaBase": 0.55,
-      "wingAlphaRange": 0.4,
-      "countBase": 14,
-      "countRange": 12,
-      "sizeBase": 12,
-      "sizeRange": 30,
-      "flapScale": 0.4,
-      "flapSpeed": 0.022,
-      "lineWidthBase": 1.6,
-      "lineWidthRange": 2.4,
-      "note": "A BIRD THAT CROSSED YOU IS BETWEEN YOU AND EVERYTHING. The estero's gulls go over the CAMERA, which is why they are drawn up here with the weather and not in the world pass."
-    },
     "lightning": {
       "rgb": "214,232,255",
       "alphaMax": 0.5

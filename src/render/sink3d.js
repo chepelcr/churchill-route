@@ -38,7 +38,7 @@ export function withSink3d(sink, fn) {
 // `sinkAt` es `sink3d()` y `claimed3d` corre el pintor tal cual.
 let mixed = null;
 
-const MIXED_KINDS = new Set(["traffic", "player", "people", "animals"]);
+const MIXED_KINDS = new Set(["traffic", "player", "people", "animals", "birds"]);
 
 /** Un solo criterio para separar el suelo de los modelos, incluso al preparar la cámara a pie. */
 export function withMixed3d(sink, at, paint) {

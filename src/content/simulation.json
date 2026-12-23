@@ -17,7 +17,7 @@
     "vendors": 10,
     "animals": 18,
     "_animalsNote": "LOS ANIMALES DE LA CALLE: cuántos viven cerca de la cámara (gatos y perros, `c2d/pets.js`). Dónde y cuáles los decide `pets`.",
-    "gulls": 16,
+    "gulls": 12,
     "gullFlocks": 2,
     "_gullFlocksNote": "LAS ORDAS DE GAVIOTAS, y esto es un PISO, no un privilegio de una etapa. Se escribió como `state.stage?.hazards?.gullFlocks || 0`, o sea que en Recorrer —que no tiene etapa— no salía ninguna: el jugador veía gaviotas pintadas (las sueltas del golfo, que nunca chocaron) y ninguna se comportaba como estorbo. El mundo abierto es donde más se anda, así que las ordas viven ahí también; una etapa sigue mandando sobre esto con `hazards.gullFlocks`, y El Cocal pide más porque ése es su carácter. Poner 0 en una etapa la deja sin ordas, que es lo que hace que siga siendo una decisión.",
     "boats": 6,
@@ -27,6 +27,17 @@
     "_pedestriansNote": "The walker count is NOT here — it comes from `src/game/npcTypes.json`, because 'how many people are on the sidewalk' belongs to the NPC registry the editor already authors. Same for `playero` and `paseante` below.",
     "buses": 2,
     "_busesNote": "How many of the traffic are buses on the ruta urbana. It is a FLOOR, not a probability: at the old 9 % roll on main-road spawns the paradas went unvisited for minutes at a time."
+  },
+  "gulls": {
+    "_note": "CÓMO VUELAN Y CÓMO ATACAN LAS GAVIOTAS (`src/game/gulls.js`; cuántas hay, en `population`). Metros y segundos del juego. `fly`: el vuelo de todas — `glideS`, cuánto planea entre aleteos de `flapS`. `flock`: la bandada posada; algo a `scareM` de su borde la levanta y se va a posar a otro lado. `circle`: las que le dan vueltas al vehículo antes de tirarse. `dive`: la picada — `warnS` avisa quieta en el aire mientras el blanco se cierra en el suelo, `downS` baja, `upS` sube; `leadK` es cuánto le adivina el camino al vehículo (1: si nadie dobla ni frena, acierta), `hitM` a cuánto del vehículo acierta y `meltK` la parte del pedido que se lleva. `visits`: en Recorrer y Arcade, cada cuánto llega un grupo, cuánto se queda, cuántas son y cada cuánto se tira una. En un nivel lo dice `stages.json → hazards.gullRaid`, por entregas hechas.",
+    "fly": { "heightM": [5, 9], "ringM": [14, 34], "speedMS": 9, "turnDegS": 95, "bankDeg": 38, "climbMS": 5, "beatHz": 2.6, "flapS": 1.2, "glideS": [1.5, 5] },
+    "flock": { "birds": [8, 14], "radiusM": 9, "heightM": 6.5, "scareM": 9, "calmS": 7, "staggerS": 0.7, "moveM": [38, 90] },
+    "circle": { "radiusM": 13, "heightM": 7.5, "fromM": 48, "goneM": 70, "chaseMS": 34 },
+    "dive": { "warnS": 0.75, "downS": 0.95, "upS": 1.5, "leadK": 0.92, "lowM": 0.9, "reachM": 2.4, "hitM": 2.5, "tuckK": 0.7, "meltK": 0.14, "slowK": 0.72, "shake": 7 },
+    "visits": {
+      "explore": { "everyS": [70, 170], "lastS": [18, 32], "birds": [1, 3], "diveS": [3.5, 6] },
+      "arcade": { "everyS": [35, 75], "lastS": [16, 28], "birds": [2, 4], "diveS": [2.6, 4.5] }
+    }
   },
   "crowds": {
     "_note": "Las multitudes de superficie — people who belong to a KIND of ground rather than to a street. `sitting` is the fraction that are not going anywhere, and it is the whole trick: a beach where everybody is walking reads as a corridor, and the towels and the people on the bancas are what make it read as a place people are AT.",

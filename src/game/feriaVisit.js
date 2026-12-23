@@ -17,11 +17,14 @@ import { RIDES, dirToWorld, follow, headingOf, sitDown, toRide, toWorld, wayIn }
 import { economy } from "./economy.js";
 import { state } from "./state.js";
 
-export { RIDES, dirToWorld, toWorld };
+export { RIDES, dirToWorld, toRide, toWorld };
 const { cos, sin, hypot, atan2, min, max } = Math;
 //: a cuántos metros de la puerta se llega y se queda, por fuera
 const GATE_OUT = 1.3;
 const clamp = (n, a, b) => max(a, min(b, n));
+
+/** Todos los juegos en los que uno se monta: a los que alcanza un pase gratis. */
+export const rideIds = () => (W.ATTRACTIONS || []).filter((A) => FERIA[A.kind]?.view3d?.ride).map((A) => A.id);
 
 /** El juego al que se le puede entrar desde donde uno está: SÓLO junto a su puerta de entrada. null si ninguno. */
 export function rideOffer(walk) {
@@ -49,7 +52,7 @@ function ridesAround(walk) {
 
 export function mountRide(walk, footing = () => true) {
   const A = rideOffer(walk);
-  if (!A || state.paused || !economy.spend(RIDES.price)) return false;
+  if (!A || state.paused || !economy.payRide(A.id, RIDES.price)) return false;
   const ride = rideAt(A), { V, rM, S } = ride, M = motionOf(A, V, 0, 0), G = gatesOf(V), rim = S.dock === "rim", from = toRide(ride, walk.actor);
   // hasta la puerta de ENTRADA por fuera del juego; el juego para con un asiento libre frente a ella
   const ok = (p) => footing(...toWorld(ride, p).slice(0, 2));
@@ -131,7 +134,7 @@ export function updateFeriaVisit(walk, dt, want) {
       // el portón se abre, y adentro: la escalera, la plataforma, la puerta del carro, hasta quedar frente al asiento
       if (!M.gates?.in?.on) openGate(ride, M, "in", seat);
       if (gateK(M, "in") > 0.85) {
-        trip.path = wayIn(ride, F(), "in", GATE_OUT); trip.leg.step = 0; trip.stage = "enter";
+        trip.path = wayIn(ride, F(), "in", GATE_OUT, M); trip.leg.step = 0; trip.stage = "enter";
       }
     }
   } else if (trip.stage === "enter") {
@@ -157,7 +160,7 @@ export function updateFeriaVisit(walk, dt, want) {
       if (!M.gates?.out?.on) openGate(ride, M, "out", seat);
       if (gateK(M, "out") > 0.85) {
         trip.stage = "leave"; trip.k = 1;
-        trip.path = wayIn(ride, F(), "out", GATE_OUT).reverse();
+        trip.path = wayIn(ride, F(), "out", GATE_OUT, M).reverse();
         trip.stand = trip.path[0]; trip.facing = headingOf(ride, trip.stand, trip.path[1]);
       }
     }

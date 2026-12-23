@@ -102,13 +102,17 @@ const out = await page.evaluate(async () => {
   // porque una prueba sobre un lugar tiene que afirmar el lugar.
   const city = W.geoToWorld(9.977564, -84.836707);
   const lx = city.x, ly = city.y;
-  p.x = lx; p.y = ly; p.a = wa; p.vx = 0; p.vy = 0; p.speed = 0;
+  // un tile que no ha llegado contesta AGUA: con el mundo a medio cargar, el casco arrancaba «en la calle»
+  G.state.paused = true; p.x = lx; p.y = ly; G.state.cam.x = lx; G.state.cam.y = ly;
+  for (let i = 0; i < 100 && !W.tileResident(lx, ly); i++) await new Promise((r) => setTimeout(r, 100));
+  p.x = lx; p.y = ly; p.a = wa; p.vx = 0; p.vy = 0; p.speed = 0; G.state.paused = false;
   const lFrom = { x: p.x, y: p.y };
   res.landTop = 0;
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "w" }));
   for (let i = 0; i < 8; i++) {
     await new Promise((r) => setTimeout(r, 300));
-    res.landTop = Math.max(res.landTop, p.speed || 0);
+    // el primer segundo no cuenta: es el empujón contra la pared
+    if (i > 2) res.landTop = Math.max(res.landTop, p.speed || 0);
   }
   window.dispatchEvent(new KeyboardEvent("keyup", { key: "w" }));
   res.landBlocked = Math.round(Math.hypot(p.x - lFrom.x, p.y - lFrom.y));

@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
+import StageShot, { modeShot } from "../StageShot.jsx";
 
 // What-you're-about-to-play card for Recorrer y Arcade, so those modes get the
 // same "here's the deal" beat Historia gets from StageBrief instead of dropping
@@ -21,16 +22,13 @@ const SKIES = ["sunny", "sunset", "night", "storm"];
 // deliveries, and out there neither exists.
 export default function ModeBrief({ mode, brief = mode, sky, setSky }) {
   const t = useT();
+  const [shot] = useState(() => modeShot(brief));   // la misma mientras esté abierto el garaje
   const SLOTS = {
-    // the MODE is the title — "MODO" alone read as the heading, with the mode
-    // itself demoted to a subtitle under it
-    heading: () => (
-      <h2 style={{ marginBottom: 10, font: "20px 'Bungee', sans-serif" }}>
-        {t(`modebrief.${brief}.kicker`)}{" "}
-        <span style={{ color: "var(--gold)" }}>{t(`modebrief.${brief}.title`)}</span>
-      </h2>
-    ),
-    body: () => <p style={{ opacity: 0.85, lineHeight: 1.5, fontSize: 13 }}>{t(`modebrief.${brief}.body`)}</p>,
+    // la misma tarjeta del nivel (`StageBrief.jsx`): cada pieza a la altura de su par en la del vehículo
+    kicker: () => <h2>{t(`modebrief.${brief}.kicker`)}</h2>,
+    shot: () => <StageShot id={shot} />,
+    name: () => <div className="brief-name">{t(`modebrief.${brief}.title`)}</div>,
+    body: () => <p>{t(`modebrief.${brief}.body`)}</p>,
     sky: () => (
       <div className="mode-sky">
         <div className="vehicle-card-title">{t("arcade.sky")}</div>
@@ -42,9 +40,9 @@ export default function ModeBrief({ mode, brief = mode, sky, setSky }) {
         </div>
       </div>
     ),
-    cycleNote: () => <p style={{ opacity: 0.7, fontSize: 12 }}>☀︎ {t("explore.cycle")}</p>,
+    cycleNote: () => <p className="brief-note"><Icon name="sun" size={13} /> {t("explore.cycle")}</p>,
     rules: () => (
-      <div style={{ display: "flex", justifyContent: "space-around", margin: "14px 0", font: "12px 'JetBrains Mono', monospace", opacity: 0.85 }}>
+      <div className="brief-rules">
         <span><Icon name={MODE_ICON[brief] || "target"} size={14} /> {t(`modebrief.${brief}.rule1`)}</span>
         <span><Icon name="target" size={14} /> {t(`modebrief.${brief}.rule2`)}</span>
       </div>
@@ -53,5 +51,12 @@ export default function ModeBrief({ mode, brief = mode, sky, setSky }) {
   const ctx = { picksSky: mode === "arcade", turnsTheDay: brief === "explore" };
   const slot = (region) => <Slots screen={UI_SCREEN.MODEBRIEF} region={region} ctx={ctx} slots={SLOTS} />;
 
-  return <div className="garage-brief">{slot("main")}</div>;
+  return (
+    <div className="garage-brief stage-brief">
+      <div className="brief-art">{slot("art")}</div>
+      {slot("title")}
+      <div className="brief-text">{slot("text")}</div>
+      <div className="brief-meta mode-meta">{slot("meta")}</div>
+    </div>
+  );
 }

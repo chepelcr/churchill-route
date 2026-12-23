@@ -14,6 +14,7 @@ separaron el 2026-08-17, porque son dos cosas distintas:
 
 | archivo | estado | de qué habla |
 |---|---|---|
+| `2026-12-23-la-feria-del-paseo.md` | 📝 preparada, sin publicar | reel de 55 s de la feria con la música de DJ Urtech, y afiche con código QR |
 | `2026-12-18-entrar-a-la-villa.md` | 📝 en revisión, sin publicar | Después del reel, carrusel y cuatro historias sobre cómo llegar desde la ciudad o entrar a pie |
 | `2026-12-13-segui-el-tambor.md` | 📝 en revisión, sin publicar | Villa Navideña del Parque Mora y Cañas. Reel de 42 s con audio en el sitio privado, pendiente de aprobación |
 | `2026-12-05-parque-mora-y-canas.md` | 📝 preparada, sin publicar | reel del Parque Mora y Cañas: todo en 3D, de la vista de arriba del juego al dron, por detrás del Palacio y de vuelta sobre el tanque, en una sola toma |

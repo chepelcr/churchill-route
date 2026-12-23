@@ -14,6 +14,8 @@ import ResultsScreen from "./screens/ResultsScreen.jsx";
 import StageBrief from "./screens/StageBrief.jsx";
 import ModeBrief from "./screens/ModeBrief.jsx";
 import RealmPick from "./screens/RealmPick.jsx";
+import LaunchScreen from "./screens/LaunchScreen.jsx";
+import { clearLaunch, readLaunch } from "../app/launch.js";
 import PassageScreen from "./screens/PassageScreen.jsx";
 import PenaltiesScreen from "./screens/PenaltiesScreen.jsx";
 import TutorialBrief from "./screens/TutorialBrief.jsx";
@@ -88,8 +90,14 @@ export default function App() {
     setScreen(UI_SCREEN.PROFILE);
   }
 
+  // UN ENLACE O UN CÓDIGO QR (`app/launch.js`): salta la portada y el tutorial y entra de una vez a su lugar. Quien no
+  // tiene perfil crea su nombre y su personaje primero, sin los mensajes del puerto.
+  const [launch, setLaunch] = useState(readLaunch);
+
   function leaveBoot() {
-    if (!needsOnboarding()) setScreen(UI_SCREEN.TITLE);
+    if (launch) Game.prefetchParkWalk();   // el lugar se va cargando mientras se crea el perfil
+    if (!needsOnboarding()) setScreen(launch ? UI_SCREEN.LAUNCH : UI_SCREEN.TITLE);
+    else if (launch) openProfileWelcome();
     else if (tutorialPlayed() || introSeen()) openProfileWelcome();
     else setScreen(UI_SCREEN.INTRO);
   }
@@ -119,10 +127,10 @@ export default function App() {
       applyUiContent(content.ui);
       applyScreen(screenRef.current, { manifestUi: WORLD.EDITOR_UI, contentUi: content.ui });
     });
-    const launch = new URLSearchParams(window.location.search);
-    if (launch.get("editorPlay") === "1") {
-      const x = Number(launch.get("x"));
-      const y = Number(launch.get("y"));
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("editorPlay") === "1") {
+      const x = Number(query.get("x"));
+      const y = Number(query.get("y"));
       if (Number.isFinite(x) && Number.isFinite(y)) {
         Game.startExplore({ x, y });
         setScreen(UI_SCREEN.PLAYING);
@@ -203,7 +211,7 @@ export default function App() {
 
   // Menu screens show the live world drifting behind them (attract mode).
   useEffect(() => { Game.setAttract([UI_SCREEN.BOOT, UI_SCREEN.INTRO, UI_SCREEN.TITLE, UI_SCREEN.STAGEPICK,
-    UI_SCREEN.SUPPORTERS, UI_SCREEN.SHOP, UI_SCREEN.VEHPICK, UI_SCREEN.MODEBRIEF, UI_SCREEN.TUTBRIEF, UI_SCREEN.PROFILE,
+    UI_SCREEN.SUPPORTERS, UI_SCREEN.SHOP, UI_SCREEN.VEHPICK, UI_SCREEN.MODEBRIEF, UI_SCREEN.TUTBRIEF, UI_SCREEN.LAUNCH, UI_SCREEN.PROFILE,
     UI_SCREEN.AVATAR].includes(screen) || (screen === UI_SCREEN.SETTINGS && settingsFrom.current !== UI_SCREEN.PAUSED)); }, [screen]);
 
   // Engine/drift hum only while actually driving; menu blips stay available.
@@ -387,7 +395,7 @@ export default function App() {
       <canvas ref={canvasRef} id="game-canvas"></canvas>
       {screen === UI_SCREEN.RAILWAY && <RailwayMode onBack={() => setScreen(UI_SCREEN.TITLE)} />}
       {screen === UI_SCREEN.BOOT && <BootScreen hold={showRotatePrompt} onDone={leaveBoot} />}
-      {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK || screen === UI_SCREEN.PROFILE || screen === UI_SCREEN.AVATAR) && (
+      {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK || screen === UI_SCREEN.LAUNCH || screen === UI_SCREEN.PROFILE || screen === UI_SCREEN.AVATAR) && (
         <div className="screen-anim" key={screen}>
           {screen === UI_SCREEN.INTRO && <IntroScreen onDone={openProfileWelcome} />}
           {screen === UI_SCREEN.PROFILE && <ProfileScreen firstTime={profileFirst} player={player}
@@ -403,7 +411,7 @@ export default function App() {
             onDone={() => {
               if (!profileFirst) { setScreen(UI_SCREEN.PROFILE); return; }
               setProfileFirst(false);
-              setScreen(tutorialPlayed() ? UI_SCREEN.TITLE : UI_SCREEN.TUTBRIEF);
+              setScreen(launch ? UI_SCREEN.LAUNCH : tutorialPlayed() ? UI_SCREEN.TITLE : UI_SCREEN.TUTBRIEF);
             }} />}
           {screen === UI_SCREEN.TITLE && <TitleScreen editorConfig={WORLD.EDITOR_UI?.screens?.title} player={player} onPickMode={pickMode} onRailway={() => { enterImmersive(); setScreen(UI_SCREEN.RAILWAY); }} onProfile={() => { setProfileFirst(false); setScreen(UI_SCREEN.PROFILE); }} onSupporters={() => setScreen(UI_SCREEN.SUPPORTERS)} onShop={() => { setShopCtx(null); shopFrom.current = UI_SCREEN.TITLE; setScreen(UI_SCREEN.SHOP); }} />}
           {screen === UI_SCREEN.SUPPORTERS && <SupportersScreen onBack={() => setScreen(UI_SCREEN.TITLE)} />}
@@ -419,6 +427,13 @@ export default function App() {
             if (ready) setScreen(id === "penalties" ? UI_SCREEN.PENALTIES : UI_SCREEN.PLAYING);
             return ready;
           }} onPick={pickRealm} onBack={() => setScreen(UI_SCREEN.TITLE)} />}
+          {screen === UI_SCREEN.LAUNCH && launch && <LaunchScreen link={launch}
+            onEnter={async () => {
+              const ready = await Game.enterLaunch(launch, () => screenRef.current === UI_SCREEN.LAUNCH);
+              if (ready) { clearLaunch(); setLaunch(null); setScreen(UI_SCREEN.PLAYING); analytics.track("launch_link", { link: launch.id }); }
+              return ready;
+            }}
+            onTitle={() => { clearLaunch(); setLaunch(null); setScreen(UI_SCREEN.TITLE); }} />}
           {screen === UI_SCREEN.STAGEPICK && <StageSelect onStart={pickStage} onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {(screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF) && (
             <VehicleGarage vehicle={selected} onBack={() => setScreen(UI_SCREEN.VEHPICK)}

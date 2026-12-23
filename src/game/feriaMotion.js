@@ -19,7 +19,7 @@ import { cartFloor, rampHinge, rampRun } from "../domain/carreta.js";
 
 const CART = MATERIALS.carousels.rides.cart, rampY = -rampHinge[1], rampFoot = rampHinge[0] + rampRun + 0.2;
 
-const TAU = Math.PI * 2, { cos, sin, max, min } = Math;
+const TAU = Math.PI * 2, { cos, sin, max, min, hypot } = Math;
 const mix = (a, b, k) => a + (b - a) * k;
 export const smooth = (k) => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
 
@@ -129,6 +129,15 @@ export function carouselMount(V, rM, M, i) {
 const BENCH = 0.41;   // lo que levanta el asiento sobre los pies (`gait.js`)
 const facing = (F, x, y, z, back = false) => inside(F, frame([x, y, z - BENCH], [back ? -1 : 1, 0, 0]));
 const polar = (a, r, z) => [cos(a) * r, sin(a) * r, z];
+// AL LADO DE UN CARRITO CHOCÓN: `at(x, y, z)` en su marco, con `y` hacia el costado `e`; los otros carros; y por cuál costado
+// se sube o se baja — el que da a la puerta, si no queda contra el borde ni contra otro carro
+const rinkBeside = (V, F, e) => (x, y, z = V.floorM) => [0, 1].map((i) => F.p[i] + F.f[i] * (x - V.car.driverAtM[0]) + F.s[i] * e * y).concat(z);
+const rinkOthers = (V, rM, F, M) => (M ? [...Array(V.drive.n).keys()].map((i) => rinkCar(V, rM, M, i).p) : []).filter((o) => hypot(o[0] - F.p[0], o[1] - F.p[1]) > 0.9);
+function rinkSide(V, rM, F, L, M) {
+  const g = L.at(L.x, L.top - 1), hw = V.halfK[0] * V.innerK * rM - 0.45, hh = V.halfK[1] * V.innerK * rM - 0.45;
+  const cost = (e) => { const p = rinkBeside(V, F, e)(0, 1.95); return hypot(p[0] - g[0], p[1] - g[1]) + (Math.abs(p[0]) > hw || Math.abs(p[1]) > hh ? 200 : 0) + (rinkOthers(V, rM, F, M).some((o) => hypot(o[0] - p[0], o[1] - p[1]) < 2.2) ? 100 : 0); };
+  return cost(-1) < cost(1) ? -1 : 1;
+}
 export const SEATS = {
   wheel: {
     dock: -Math.PI / 2, n: (V) => V.cabins, angle: (V, i) => i / V.cabins * TAU,
@@ -159,7 +168,7 @@ export const SEATS = {
   },
   octopus: {
     dock: "rim", n: (V) => V.arms, angle: (V, i) => i / V.arms * TAU, unit: (i) => i, standM: 0.42,
-    seat: (V, rM, M, i) => facing(octopusArm(V, rM, M, i).car, -V.carM[0] * 0.12, 0, V.carM[2] * 0.45),
+    seat: (V, rM, M, i) => facing(octopusArm(V, rM, M, i).car, -V.carM[0] * 0.12, 0, V.carM[2] * 0.2 + BENCH + 0.02),
     way: (V, rM, F, L) => [polar(L.g.a, L.edgeM + 0.35, L.h)],
   },
   swings: {
@@ -175,8 +184,9 @@ export const SEATS = {
   },
   coaster: {
     n: (V) => V.cars, pick: (V, rM, M) => [...Array(V.cars).keys()].find((i) => !occupied("coaster", V, i, M)), unit: (i) => i + 1, standM: 0.38,
-    seat: (V, rM, M, i) => facing(trainCar(V, M, i + 1), -0.1, 0, V.carM[2] * 0.5),
-    way: (V, rM, F, L) => [[F.p[0] + F.f[0] * 0.38, L.edgeM + 0.3, L.h]],
+    seat: (V, rM, M, i) => facing(trainCar(V, M, i + 1), -0.1, 0, V.floorM + BENCH),
+    // la plataforma queda al ras del piso del carro: se entra caminando derecho por el vano de su puerta
+    way: (V, rM, F, L) => [[F.p[0] + F.f[0] * 0.38, (L.g.n[1] < -0.5 ? -1 : 1) * (L.edgeM + 0.55), V.landing.hM]],
   },
   carousel: {
     dock: "rim", n: () => mounts.length, hop: true, unit: (i) => i,
@@ -192,25 +202,40 @@ export const SEATS = {
     stand: (V, rM, F, L) => (F.astride ? polar(L.g.a, rM * 0.79, L.h) : put(F, [0.62, 0, 0])),
   },
   rink: {
-    n: (V) => V.drive.n, pick: () => 0, drive: true, hop: true, unit: () => 0,
+    n: (V) => V.drive.n, pick: () => 0, drive: true, unit: (i) => i,
     seat: (V, rM, M, i) => facing(rinkCar(V, rM, M, i), V.car.driverAtM[0], 0, V.car.driverAtM[1]),
-    // el carrito queda donde queda: se camina por la pista hasta su costado
-    way: (V, rM, F, L) => [L.at(L.x, L.top - 1, L.h)],
-    stand: (V, rM, F) => { const s = F.p[1] + 1.9 > V.halfK[1] * V.innerK * rM - 0.5 ? -1 : 1, e = F.s[1] * s < 0 ? -1 : 1; return [F.p[0] + F.s[0] * e * 1.75, F.p[1] + F.s[1] * e * 1.75, V.floorM]; },
+    // el carrito queda donde queda: se camina por la pista hasta su puerta, rodeando los demás; estribo, hule y adentro
+    way: (V, rM, F, L, M) => {
+      const C = V.car, e = rinkSide(V, rM, F, L, M), at = rinkBeside(V, F, e), x = (C.doorM[0] + C.doorM[1]) / 2, g = L.at(L.x, L.top - 1, L.h), end = at(x, 1.95), c = at(0, 0);
+      const rel = [0, 1].map((i) => g[i] - c[i]), along = rel[0] * F.f[0] + rel[1] * F.f[1], w = along < 0 ? -1 : 1, lat = (rel[0] * F.s[0] + rel[1] * F.s[1]) * e;
+      const walk = [g, ...(lat < -1.5 ? [at(w * 2.6, -1.95)] : []), ...(lat < 1.5 || Math.abs(along) > 2.6 ? [at(w * 2.6, 1.95)] : []), end], out = [g];
+      for (let k = 1; k < walk.length; k++) {
+        const a = walk[k - 1], b = walk[k], d = hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        for (const q of rinkOthers(V, rM, F, M).map((o) => ({ o, q: ((o[0] - a[0]) * (b[0] - a[0]) + (o[1] - a[1]) * (b[1] - a[1])) / d })).sort((m, n) => m.q - n.q)) {
+          if (q.q < 0 || q.q > d) continue;
+          const n = [-(b[1] - a[1]) / d, (b[0] - a[0]) / d], off = (a[0] - q.o[0]) * n[0] + (a[1] - q.o[1]) * n[1], sg = off < 0 ? -1 : 1;
+          if (Math.abs(off) < 2.5) out.push([q.o[0] + n[0] * sg * 2.8, q.o[1] + n[1] * sg * 2.8, V.floorM]);
+        }
+        out.push(b);
+      }
+      const z = V.floorM + 0.03;
+      return [...out, at(x, C.bumperM[1] / 2 + C.stepM[1] / 2, z + C.stepM[0]), at(x, C.bumperM[1] / 2 - 0.12, z + C.bumperHM), at(x, 0.35, F.p[2])];
+    },
+    side: (V, rM, F, L, M) => rinkSide(V, rM, F, L, M),
   },
 };
 /** De afuera de la puerta `key` hasta quedar de pie frente a la plaza `i`, con el juego ya parado: [[u, v, alto]…]. */
-export function boardWay({ form, V, rM }, F, key, outM) {
+export function boardWay({ form, V, rM }, F, key, outM, M = null) {
   const S = SEATS[form], L = landingOf(V, key), d = S.standM ?? 0.5;
   const stand = S.stand ? S.stand(V, rM, F, L) : [F.p[0] + F.f[0] * d, F.p[1] + F.f[1] * d, S.floor ? S.floor(V) : F.p[2]];
-  return [...climb(V, key, outM), ...S.way(V, rM, F, L), stand];
+  return [...climb(V, key, outM), ...S.way(V, rM, F, L, M), stand];
 }
 
 // ── LAS PUERTAS ──  `M.gates`: cuánto va abierto cada portón (`in`, `out`); `M.door`: la puerta del carro que está en la
 // plataforma, de qué lado da. Se abren y se cierran con el paso del juego (`advanceMotion`)
 export function openGate(ride, M, key, seat, on = true) {
   (M.gates ??= {})[key] = { k: M.gates[key]?.k || 0, on };
-  const u = SEATS[ride.form].unit(seat, ride.V), side = gatesOf(ride.V)[key].n[1] < 0 ? -1 : 1;
+  const { V, rM } = ride, S = SEATS[ride.form], u = S.unit(seat, V), side = S.side ? S.side(V, rM, S.seat(V, rM, M, seat), landingOf(V, key), M) : gatesOf(V)[key].n[1] < 0 ? -1 : 1;
   if (on) M.door = { u, side, k: 0, on: true }; else if (M.door) M.door.on = false;
 }
 export const gateK = (M, key) => M.gates?.[key]?.k || 0;
@@ -257,7 +282,7 @@ function swingStep(P, k, M, dt) {
     if (on && !M.held) on = M.clock % (P.onS + P.offS) < P.onS;
     room = energy < 2 * k * P.topK;
   }
-  if (on && room) M.w += (M.w * way < -1e-4 ? -way : M.w * way > 1e-4 ? way : way) * P.motor * dt;
+  if (on && room) M.w += (M.w * way < -1e-4 ? -way : way) * P.motor * (M.w * M.th < 0 ? P.downK ?? 1 : 1) * dt;
   else if (!on) M.w *= Math.exp(-dt * (energy < k * (1 - cos(P.brakeRad)) && (M.want === 0 || M.over) ? P.brake : P.coast));
   M.w -= k * sin(M.th) * dt;
   M.th += M.w * dt;
@@ -281,6 +306,8 @@ export function advanceMotion(ride, M, dt) {
     if (!M.want && !V.pendulum && !M.power) M.docked = true;
   }
   M.clock += dt * M.power;
+  // las barras del barco: bajan cuando arranca y suben cuando ya paró
+  if (V.barM) M.bar = max(0, min(1, (M.bar ?? (M.docked ? 0 : 1)) + (M.docked ? -dt : dt) / 0.8));
   if (V.pendulum) {
     const n = max(1, Math.ceil(dt * 120)), k = pendulumK(ride);
     for (let i = 0; i < n; i++) swingStep(V.pendulum, k, M, dt / n);

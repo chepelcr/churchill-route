@@ -136,6 +136,12 @@ The procedure is three steps and it is not optional:
 | **la montaña rusa «Viaje a Iriria»** — vía, isla, bosque, cascada, casa, criaturas | `feriaAssets.json → iriria.view3d` (`coaster`, `isle`) → vía `game/coasterTrack.js`, terreno y cuevas `src/domain/isle.js`, dibujo `c2d/iriria.js`. **Antes de tocarle un motivo, leer `docs/design/viaje-a-iriria.md`**: de dónde sale cada cosa y qué no se representa |
 | **las tazas locas** y su chorreador que humea | `feriaAssets.json → tazas.view3d` (`steam`: el humito) → `c2d/tazas.js`; el vapor es el verbo `R.puff` del aparejo (`rig3d.js`, `three/steam.js`) |
 | **cómo suena cada juego de la feria** — motor, aire, rodada, cadena, compuerta, golpes; desde qué distancia | `audio.json → voices.rides` (por `form`) y recetas `ride_*` → `src/game/rideSounds.js` (puro: del movimiento al sonido) y `feriaSound.js` (quién se oye). `node --test tools/test-ride-sounds.mjs` |
+| **las gaviotas** — su cuerpo, cómo vuelan, las bandadas que se posan, **las que se tiran por el churchill** y cuántas según las entregas | cómo son: `actors.json → actors.gull.view3d` (`scaleK`: desde arriba / a pie; `mark`, el blanco en el suelo) → `c2d/gulls.js`; cómo vuelan y atacan: `simulation.json → gulls` → `src/game/gulls.js` (puro; `visits` es Recorrer y Arcade, al azar); en un nivel, `stages.json → hazards.gullRaid`, por entregas HECHAS (`pnpm world:stages`). `pnpm test:gulls` |
+| **la foto del garaje en Recorrer y Arcade** (la de la temporada, o una al azar) | `src/content/stage-shots.json → modes` y `places` → `StageShot.jsx → modeShot`; la de la villa se saca con Vite en `GITHUB_REF=refs/heads/development` |
+| **dónde se empieza** en Recorrer (el fondo del Muelle de Cruceros) y en Arcade (un puesto al azar) | `src/content/progression.json → modes.explore` (`startPier`, `startInM`) / `modes.arcade.startNear` → `src/game/modes.js` |
+| **los enlaces de un código QR** — a dónde llevan, qué regalan (`/?qr=urtech`: la feria con una vuelta gratis por atracción) | `src/content/progression.json → launch` → `src/app/launch.js`, la pantalla `ui/screens/LaunchScreen.jsx`; los pases, `game/economy.js → payRide/claimGift`. `pnpm smoke:launch` |
+| **la llegada desde el cielo** a la feria y a la villa | `effects.json → view3d.cameras.entrance` |
+| **la vista de afuera de quien va montado** | `feriaAssets.json → <juego>.view3d.ride.follow` → `src/render/cameras/rideFollow.js` (puro) |
 | **la cámara que acompaña al subir y bajar de un juego** | `effects.json → view3d.cameras.mount` → `src/render/cameras/rideCamera.js` |
 | **las canciones de DJ Urtech** | `audio.json → voices.dj.songs` → `src/audio/djSet.js`; a WAV, `tools/render-dj.mjs` |
 | **los accesorios de la tienda** (audífonos, cadena, gorras) | precio y cuáles vienen gratis: `economy.json → accessories`; cómo son: `avatars.json → wear` → `src/avatar/wear.js`; el estante, `src/ui/WearShelf.jsx` |
@@ -791,14 +797,11 @@ lenta), así que a un sitio que ESTÁ sobre el malecón se le contaba su propio
 suelo como pisada y no cabía ni al 60 % de sí mismo. Lo que es suelo declarado
 de un sitio no es invasión.
 
-**LO QUE UNA ETAPA AJUSTA, EL REGISTRO LO PONE POR DEFECTO.** Las ordas de
+**LO QUE UNA ETAPA AJUSTA, EL REGISTRO LO PONE POR DEFECTO.** Las bandadas de
 gaviotas se leían `state.stage?.hazards?.gullFlocks || 0`, y **Recorrer no tiene
-etapa**: en el mundo abierto, que es donde más se anda, no salía ni una — y lo
-que se ve volando ahí son las gaviotas sueltas del golfo, que nunca fueron un
-estorbo y a simple vista no se distinguen de una orda, así que parecía colisión
-rota. El piso vive en `simulation.json` y la etapa manda SOBRE él con `??` y no
-con `||`, de modo que una etapa que pide 0 sigue siendo una decisión y no una
-omisión.
+etapa**: en el mundo abierto, que es donde más se anda, no salía ni una. El piso
+vive en `simulation.json` y la etapa manda SOBRE él con `??` y no con `||`, de
+modo que una etapa que pide 0 sigue siendo una decisión y no una omisión.
 
 **LA TRAVESÍA DEL ESTERO: the lane is MEASURED, and the hull has its own model.**
 Two separate things were wrong and each one is worth not re-introducing.

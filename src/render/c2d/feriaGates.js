@@ -54,11 +54,12 @@ function handrail(R, pts) {
     }
   });
 }
-function stairs(R, L) {
-  const { h, n, top, foot, x, at, g } = L, w = ST.wM / 2, ang = Math.atan2(g.n[0], -g.n[1]);
-  R.at(h * 0.6, () => {
+// `z0`: de qué alto arranca, si no es del suelo
+export function stairs(R, L) {
+  const { h, n, top, foot, x, g, z0 = 0 } = L, at = (a, r, z = 0) => L.at(a, r, z + z0), w = ST.wM / 2, ang = Math.atan2(g.n[0], -g.n[1]);
+  R.at(z0 + h * 0.6, () => {
     for (let k = 1; k < n; k++) {
-      const z = h * (1 - k / n), c = at(x, top + (k - 0.5) * ST.runM), e = at(x, top + k * ST.runM - 0.03);
+      const z = z0 + h * (1 - k / n), c = at(x, top + (k - 0.5) * ST.runM), e = at(x, top + k * ST.runM - 0.03);
       R.box(c[0], c[1], z - ST.treadM, z, ST.wM, ST.runM * 0.98, { top: M.tread, side: M.side }, ang);
       R.box(e[0], e[1], z, z + 0.012, ST.wM, 0.05, M.nosing, ang);
     }

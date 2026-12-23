@@ -78,5 +78,16 @@
       "hour": 0.28,
       "_": "el estero, en el tramo de salida de la lancha de la Travesía"
     }
+  },
+  "_modes": "LA FOTO DEL GARAJE en Recorrer y Arcade (`ui/screens/ModeBrief.jsx`). `places`: encuadres de lugares que no son un nivel —mismas llaves que `shots`, y `feria: true` para la feria—; la herramienta los saca igual. `modes`: de cuáles escoge cada modo, al azar cada vez que se abre; `seasonal`, los que salen mientras haya villa navideña (para sacar esa foto, el servidor de Vite con `GITHUB_REF=refs/heads/development`, que es el que trae la temporada adentro).",
+  "places": {
+    "villa": { "place": "mora", "fromDeg": 188, "distM": 73, "heightM": 9, "aimM": 8, "hour": 0.6 },
+    "muelle": { "pier": "muelle_nacional", "fromDeg": 192, "distM": 120, "heightM": 14, "aimM": 2, "hour": 0.3 },
+    "feria": { "feria": true, "fromDeg": 20, "distM": 95, "heightM": 34, "aimM": 4, "hour": 0.72 }
+  },
+  "modes": {
+    "explore": { "seasonal": ["villa"], "always": ["muelle"] },
+    "estero": { "always": ["s8"] },
+    "arcade": { "always": ["s1", "s2", "s3", "s4", "s5", "muelle", "feria"] }
   }
 }

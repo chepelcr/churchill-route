@@ -24,6 +24,7 @@ import { alphaColor } from "./primitives.js";
 import { lookFor } from "../../avatar/index.js";
 import { paintAvatarSprite } from "./avatar2d.js";
 import { sink3d } from "../sink3d.js";
+import { drawGull } from "./gulls.js";
 
 // LA PALETA DE LOS OCHO ENCUENTROS vive en `materials.json` -> `estero`. Cuáles
 // existen ya estaba tipado (`EsteroEncounterKind`); de qué color era cada uno,
@@ -220,16 +221,11 @@ function drawFish(e, view, t) {
   });
 }
 
-// Una horda de gaviotas crossing the channel: they take the VIEW, not health.
+// Una bandada que cruza el canal: la misma gaviota del puerto (`c2d/gulls.js`), dando vueltas sobre su punto.
 function drawGulls(e, view, t) {
-  for (let i = 0; i < 11; i++) {
-    const a = e.ph + i * 0.55;
-    const x = e.x + Math.cos(a + t * 0.7) * (14 + i * 3.2);
-    const y = e.y + Math.sin(a + t * 0.9) * (9 + i * 1.7) - Math.sin(t * 3 + i) * 3;
-    const w = 3.4 + (i % 3) * 0.7;
-    paintActor(ctx, ACTORS, "esteroGull", {
-      x, y, phase: i, timeMs: t * 1000, wingW: w, negW: -w,
-    });
+  for (let i = 0; i < 7; i++) {
+    const a = e.ph + i * 0.9 + t * 0.5, r = 22 + i * 7;
+    drawGull({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r * 0.8, z: 4 + (i % 3), ang: a + Math.PI / 2, bank: 0.4, pitch: 0, ph: t * 14 + i * 2, flap: 0.5 + 0.5 * Math.sin(t + i * 2), fold: 0 });
   }
 }
 

@@ -53,7 +53,7 @@ export function tagada(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nul
       R.poly(loop(n, (q) => D(q, r * 0.97, 0.02)), I.floor);
       if (R.shadow) return;
       for (const k of [0.3, 0.6]) R.line([...loop(n, (q) => D(q, r * k, 0.05)), D(0, r * k, 0.05)], 0.07, I.trim);
-      for (let i = 1; i < n; i++) { const [a, b] = at(i); R.poly([D(a, r * 0.8, V.benchM), D(b, r * 0.8, V.benchM), D(b, r, V.benchM), D(a, r, V.benchM)], pick([].concat(I.bench), i)); R.poly([D(a, r * 0.8, 0), D(b, r * 0.8, 0), D(b, r * 0.8, V.benchM), D(a, r * 0.8, V.benchM)], I.trim); }
+      for (let i = 1; i < n; i++) { const [a, b] = at(i); R.poly([D(a, r * V.benchK, V.benchM), D(b, r * V.benchK, V.benchM), D(b, r, V.benchM), D(a, r, V.benchM)], pick([].concat(I.bench), i)); R.poly([D(a, r * V.benchK, 0), D(b, r * V.benchK, 0), D(b, r * V.benchK, V.benchM), D(a, r * V.benchK, V.benchM)], I.trim); }
     });
     R.at(0.6, () => { for (let i = 1; i < n; i++) { const [a, b] = at(i); R.poly([D(a, r, 0), D(b, r, 0), D(b, r * 1.04, V.rimM), D(a, r * 1.04, V.rimM)], pick([].concat(I.rim), i)); } });
     R.at(V.rimM + 0.1, () => {
@@ -99,7 +99,7 @@ export function octopus(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nu
         }
         R.poly([g.at(-1, 1), g.at(1, 1), b.at(1, 1), b.at(-1, 1)], I.armTop);
         // los bombillos, colgados del filo de abajo todo el largo
-        if (!R.shadow) for (const e of [-1, 1]) R.glow(b.at(e * 1.05, -1.25), V.bulbM, pick(I.bulbs, i + n + step));
+        if (!R.shadow && b.k < V.bulbToK) for (const e of [-1, 1]) R.glow(b.at(e * 1.05, -1.25), V.bulbM, pick(I.bulbs, i + n + step));
       }); });
       const z = V.armPath.at(-1)[1]; R.at(z, () => R.line([[L, 0, z], [L, 0, z + V.postM]], 0.4, I.trim));
     });
@@ -122,7 +122,7 @@ export function octopus(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nu
         const j = (i + 1) % n; R.poly([A[i], A[j], B[j], B[i]], I.carLow); if (!gap(i)) side(R, i, (p) => p);
       }
       R.poly(B, I.seat);
-      R.box(-cw * 0.16, 0, ch * 0.2, ch * 0.45, cw * 0.36, cd * 0.66, I.seat); R.box(-cw * 0.38, 0, ch * 0.45, ch * 1.1, 0.16, cd * 0.56, I.seat);
+      R.box(-cw * 0.16, 0, ch * 0.2, ch * 0.2 + 0.4, cw * 0.36, cd * 0.66, I.seat); R.box(-cw * 0.38, 0, ch * 0.45, ch * 1.1, 0.16, cd * 0.56, I.seat);
       // la nariz: del borde de adelante a un lomo redondo sobre las piernas
       const nose = E.filter((p) => p[0] > cw * V.shell.deckK).sort((p, q) => p[1] - q[1]), dome = (p, k) => [p[0] * (1 - k) + cw * V.shell.deckK * k, p[1] * (1 - k * 0.12), p[2] + Math.sin(k * Math.PI / 2) * V.shell.domeM];
       for (let i = 1; i < nose.length; i++) for (let q = 0; q < 3; q++) R.poly([dome(nose[i - 1], q / 3), dome(nose[i], q / 3), dome(nose[i], (q + 1) / 3), dome(nose[i - 1], (q + 1) / 3)], q ? I.car : I.carTop);
@@ -237,7 +237,7 @@ export function rink(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null 
   }
   if (part === "still") return;
   const C = V.car, D = V.drive;
-  for (let i = 0; i < D.n; i++) bumperCar(R, rinkCar(V, rM, M, i), pick(D.palette, i), i % D.palette.length, C, i, t, i && occupied("rink", V, i, M) ? crew : null, M.seats?.[i]);
+  for (let i = 0; i < D.n; i++) bumperCar(R, rinkCar(V, rM, M, i), pick(D.palette, i), i % D.palette.length, C, i, t, i && occupied("rink", V, i, M) ? crew : null, M.seats?.[i], (e) => doorK(M, i, e));
 }
 
 

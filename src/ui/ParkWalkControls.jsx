@@ -2,6 +2,7 @@ import { occupied } from "../game/villaGuests.js";
 import { mounts, isSleigh, rideDuration, boarding, docking } from "../domain/carousel.js";
 import HolidayLibrary from "./HolidayLibrary.jsx";
 import CoinIcon from "./CoinIcon.jsx";
+import Icon from "./Icon.jsx";
 import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
 import { RIDES, entranceHint, leaveFeriaRide, mountRide, rideOffer } from "../game/feriaVisit.js";
@@ -36,7 +37,7 @@ export default function ParkWalkControls() {
   }, [controls]);
   // la oferta de bajarse nace del mundo (`maintainParkOffer`): apenas aparece, Three.js empieza a cargar
   useEffect(() => { if (s.parkOffer) Game.prefetchParkWalk(); }, [s.parkOffer]);
-  if (!s.parkWalk && !s.parkOffer) return null;
+  if (!s.parkWalk && !s.parkOffer || walk?.intro) return null;   // mientras la cámara baja, sólo se mira
 
   // LA PERILLA: adentro del aro va de paso a trote; pasado el borde, hasta el aro de correr, CORRE — como el
   // turbo de manejar con el dedo lejos. Se mide en radios del recorrido interior (`STICK_MAX` es el aro de correr).
@@ -153,12 +154,14 @@ export default function ParkWalkControls() {
         {t(walking ? "park.board" : placeCopy("park.walk"))}<kbd>E</kbd>
       </button>}
       {fair && <>
-        <button type="button" className="btn primary park-action" disabled={!economy.canAfford(RIDES.price)}
+        <button type="button" className="btn primary park-action" disabled={!economy.canRide(fair.id, RIDES.price)}
           onClick={() => { Game.setParkWalkStick(0, 0); mountRide(walk, feriaFooting); }}>
-          {t("feria.mount", { name: fair.name })} · <CoinIcon size={14} /> {RIDES.price}
+          {t("feria.mount", { name: fair.name })} · {economy.hasRidePass(fair.id) ? <><Icon name="ticket" size={14} /> {t("feria.pass")}</> : <><CoinIcon size={14} /> {RIDES.price}</>}
         </button>
-        {!economy.canAfford(RIDES.price) && <span>{t("villa.short", { n: RIDES.price - economy.coins })}</span>}
+        {!economy.canRide(fair.id, RIDES.price) && <span>{t("villa.short", { n: RIDES.price - economy.coins })}</span>}
       </>}
+      {walking && !trip && !fair && walk.place === "feria" && economy.ridePasses > 0 &&
+        <span><Icon name="ticket" size={13} /> {t(economy.ridePasses === 1 ? "feria.passesOne" : "feria.passes", { n: economy.ridePasses })}</span>}
       {lost && <span className="park-walk-help">{t("feria.entrance", { name: lost.name })}</span>}
       {trip?.feria && trip.stage === "walk" && <span role="status">{t("feria.stopping")}</span>}
       {driving && <span className="park-walk-help">{t("feria.drive")}</span>}

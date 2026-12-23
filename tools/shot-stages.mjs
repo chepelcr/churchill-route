@@ -6,13 +6,13 @@ import { readFileSync, mkdirSync } from "node:fs";
 import { onboard } from "./lib/onboarded.mjs";
 const REG = JSON.parse(readFileSync(new URL("../src/content/stage-shots.json", import.meta.url), "utf8"));
 const [url = "http://localhost:8734/", ...only] = process.argv.slice(2);
-const ids = only.length ? only : Object.keys(REG.shots);
+const ids = only.length ? only : Object.keys({ ...REG.shots, ...REG.places });
 mkdirSync(new URL("../public/stages/", import.meta.url), { recursive: true });
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const [w, h] = REG.size;
 const errors = [];
 for (const id of ids) {
-  const S = REG.shots[id];
+  const S = REG.shots[id] || REG.places[id];
   const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   page.on("pageerror", (e) => errors.push(`${id}: ${e}`));
   await onboard(page);
@@ -26,7 +26,10 @@ for (const id of ids) {
     // o un punto de la ruta de una lancha (`ferry`, a `along` 0..1 de su largo): el estero de la Travesía
     const F = S.ferry ? (W.FERRIES || []).find((f) => f.id === S.ferry) : null;
     const fp = F ? (() => { const n = F.route.length / 2, i = Math.min(n - 1, Math.round((S.along ?? 0.2) * (n - 1))); return { x: F.route[i * 2], y: F.route[i * 2 + 1] }; })() : null;
-    const at = lm || poi || fp || (S.ll ? W.geoToWorld(S.ll[0], S.ll[1]) : null);
+    const pier = S.pier ? W.PIERS.find((p) => p.id === S.pier) : null, mid = pier && { x: (pier.pts[0] + pier.pts.at(-2)) / 2, y: (pier.pts[1] + pier.pts.at(-1)) / 2 };
+    const fair = S.feria ? { x: W.FERIA.x ?? W.ATTRACTIONS.reduce((s, a) => s + a.x, 0) / W.ATTRACTIONS.length, y: W.FERIA.y ?? W.ATTRACTIONS.reduce((s, a) => s + a.y, 0) / W.ATTRACTIONS.length } : null;
+    const site = S.place ? W.CENTRO.places.find((p) => p.id === S.place) : null, block = site && { x: site.ox, y: site.oy };
+    const at = block || lm || poi || fp || mid || fair || (S.ll ? W.geoToWorld(S.ll[0], S.ll[1]) : null);
     if (!at) return false;
     G.setAttract(false);
     G.startExplore({ weather: "sunny", x: at.x, y: at.y });
@@ -47,7 +50,7 @@ for (const id of ids) {
     G.setCaptureView({ eye, aim: [at.x, at.y, z + S.aimM], blend: 1 });
     return true;
   }, S);
-  if (!ok) { errors.push(`${id}: no encuentro ${S.lm || S.poi || S.ferry || S.ll}`); await page.close(); continue; }
+  if (!ok) { errors.push(`${id}: no encuentro ${S.place || S.lm || S.poi || S.ferry || S.ll || S.pier || "la feria"}`); await page.close(); continue; }
   await page.waitForTimeout(10000);
   await page.addStyleTag({ content: "body *:not(canvas):not(:has(#game-canvas)):not(:has(#game-perspective)) { display: none !important } canvas:not(#game-canvas):not(#game-perspective) { display: none !important } body *:not(canvas) { background: none !important; backdrop-filter: none !important } body *::before, body *::after { display: none !important }" });
   await page.waitForTimeout(300);

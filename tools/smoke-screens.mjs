@@ -297,7 +297,8 @@ if (waterChips === landChips) {
 }
 await page.locator(".picker-veh .hero-play").click();
 await page.waitForTimeout(700);
-await seen(".garage-brief h2", 1, "modebrief.heading");
+await seen(".garage-brief h2", 1, "modebrief.kicker");
+await seen(".stage-brief .hero-shot img", 1, "modebrief.shot");
 report.push("modebrief");
 
 // ---- playing: el HUD ------------------------------------------------------

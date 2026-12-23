@@ -43,6 +43,7 @@
 // has `targetDeliveries: 0` — so the level could only ever end by its own
 // timeout, always as a loss. Landing at Pitahaya and sinking in the mangrove
 // were the same outcome. `finish()` below is where that is put right.
+import ACTORS from "../assets/actors.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { SURFACE } from "./surfaces.js";
 import { CROSSING_OUTCOME, ESTERO_ENCOUNTER, STAGE_KIND } from "../domain/vocabulary.generated.js";
@@ -1122,14 +1123,15 @@ export function advanceEstero(dt, p, veh) {
     if (e.taken) continue;
     const d = Math.hypot(e.x - p.x, e.y - p.y);
     // A rozada is only worth something against a thing that could have HURT
-    // you, so the shoal and the gulls — which pay and blind, but never knock —
+    // you, so the shoal and the gulls — which pay and scatter, but never knock —
     // are not part of the streak.
     if (e.kind === ESTERO_ENCOUNTER.PANGA) nearMiss(e, d, reach);
     if (d > e.r + reach) continue;
     if (e.kind === ESTERO_ENCOUNTER.FISH) { e.taken = true; catchFish(3); }
-    // …and the blind is shorter. 1.1 s at the old hull speed was a beat; at an
-    // arcade boat's it is most of a bend taken with the screen full of gulls.
-    else if (e.kind === ESTERO_ENCOUNTER.GULLS) { e.taken = true; state.gullBlind = 0.7; }
+    else if (e.kind === ESTERO_ENCOUNTER.GULLS) { 
+      e.taken = true;   // se levantan todas de una, en un reguero de plumas
+      for (let i = 0; i < 14; i++) state.particles.push({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 220, vy: (Math.random() - 0.5) * 220, life: 1, r: 2.2, c: ACTORS.actors.gull.view3d.inks.white });
+    }
     else {
       e.taken = true;
       // A panga you clip should also SHOVE you — she is a boat with mass, and

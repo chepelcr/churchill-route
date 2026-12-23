@@ -103,6 +103,9 @@ export function ensureEconomy(p) {
   if (!p.vehicleUpgrades || typeof p.vehicleUpgrades !== "object") p.vehicleUpgrades = {};
   if (!p.vehicleParts || typeof p.vehicleParts !== "object") p.vehicleParts = {};
   if (!p.boosts || typeof p.boosts !== "object") p.boosts = {};
+  // los pases gratis de la feria (qué juegos quedan) y qué regalos ya se entregaron en este aparato
+  if (!Array.isArray(p.ridePasses)) p.ridePasses = [];
+  if (!Array.isArray(p.gifts)) p.gifts = [];
   if (!p.colors || typeof p.colors !== "object") p.colors = {};
   if (!Array.isArray(p.ownedColors)) p.ownedColors = [];
   // Las pinturas viejas quedan donde estaban aplicadas. Las demás se asignan una vez sin cobrar.
@@ -146,6 +149,26 @@ export const economy = {
   spend(n) {
     if (!this.canAfford(n)) return false;
     state.progress.coins -= n;
+    emit();
+    return true;
+  },
+
+  // --- los pases gratis de la feria ---
+  hasRidePass(id) { return state.progress.ridePasses.includes(id); },
+  get ridePasses() { return state.progress.ridePasses.length; },
+  /** Lo que cuesta montarse ahora: nada con un pase de ese juego. */
+  canRide(id, price) { return this.hasRidePass(id) || this.canAfford(price); },
+  payRide(id, price) {
+    if (!this.hasRidePass(id)) return this.spend(price);
+    state.progress.ridePasses = state.progress.ridePasses.filter((x) => x !== id);
+    emit();
+    return true;
+  },
+  /** El regalo de un enlace (`app/launch.js`), una vez por aparato: un pase por cada juego de `rides`. */
+  claimGift(id, { ridePasses } = {}, rides = []) {
+    if (state.progress.gifts.includes(id)) return false;
+    state.progress.gifts.push(id);
+    if (ridePasses) state.progress.ridePasses = [...new Set([...state.progress.ridePasses, ...rides])];
     emit();
     return true;
   },

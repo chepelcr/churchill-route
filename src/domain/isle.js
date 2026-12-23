@@ -4,7 +4,9 @@
 import { hash01 } from "../render/c2d/primitives.js";
 import { coasterTrack } from "../game/coasterTrack.js";
 
-const { hypot, max, min, round, floor } = Math;
+const { hypot, max, min, round, floor } = Math, TAU = Math.PI * 2;
+const mix = (a, b, k) => a + (b - a) * k;
+export const rnd = (a, b, k = 0) => hash01(a * 12.9898 + b * 78.233 + k * 37.719 + 4.1);
 const ease = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
 const cache = new WeakMap();
 /** De un punto a una polilínea, en planta. */
@@ -36,7 +38,7 @@ export function isleOf(V) {
     // el acantilado de la cascada: hacia el norte de su línea el cerro se corta a pico
     const K = I.cliff; if (v < K.v && u > K.u[0] && u < K.u[1]) h = min(h, I.landM + max(0, K.sideM - min(u - K.u[0], K.u[1] - u)) * K.sideK);
     // el agua: la laguna y el río hunden el suelo
-    const wet = min(hypot((u - I.pool.at[0]) / I.pool.rM[0], (v - I.pool.at[1]) / I.pool.rM[1]) * I.pool.rM[1] - I.pool.rM[1], away(u, v, I.river.points) - I.river.wM / 2);
+    const wet = min(...[I.pool, I.river.end].map(({ at, rM }) => hypot((u - at[0]) / rM[0], (v - at[1]) / rM[1]) * rM[1] - rM[1]), away(u, v, I.river.points) - I.river.wM / 2);
     if (wet < 6 && v < K.v + 1) h = min(h, I.waterM - 0.8 + max(0, wet + 0.6) * 1.1); else if (wet < 6) h = min(h, max(I.waterM - 0.8 + max(0, wet + 0.6) * 1.1, u > K.u[0] && u < K.u[1] ? h : -9));
     return h;
   };
@@ -53,5 +55,38 @@ export function isleOf(V) {
   };
   const out = { T, raw, height, near, caves, inside, shore };
   cache.set(V, out);
+  return out;
+}
+
+// EL BOSQUE: dónde se para cada árbol. Aquí y no en el pintor porque también lo preguntan la cámara que sigue a quien va montado
+// (`render/cameras/index.js`) y la prueba de que a nadie le pega una copa (`tools/test-feria-motion.mjs`)
+const forests = new WeakMap();
+/** Dónde va cada árbol: una retícula corrida al azar (siempre el mismo), sin estorbarle a la vía, al agua ni a la casa. */
+export function forest(V) {
+  if (forests.has(V)) return forests.get(V);
+  const I = V.isle, G = isleOf(V), out = [], names = Object.keys(I.trees), F = I.forest, total = names.reduce((s, n) => s + I.trees[n].weight, 0);
+  const free = (u, v, z, h, r) => !G.near(u, v, r + F.trackM + 3).some((q) => {
+    if (G.inside[q.i] && z > q.z + 3) return false;
+    const { p, up } = G.T.rows[q.i];
+    return (q.d < r * 0.8 + F.trackM && q.z - 1.6 < z + h) || [1.6, 3.2].some((k) => hypot(p[0] + up[0] * k - u, p[1] + up[1] * k - v) < r + F.headM && p[2] + up[2] * k - 0.6 < z + h);
+  });
+  const add = (kind, u, v, k) => {
+    const S = I.trees[kind], h = mix(...S.hM, k), r = mix(...S.rM, k), z = G.height(u, v), K = I.cliff;
+    if (z < I.landM - 0.5 || !free(u, v, z, h, r)) return false;
+    if (max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => Math.abs(G.height(u + a, v + b) - z))) > F.slopeM) return false;
+    if (hypot(u - I.house.at[0], v - I.house.at[1]) < I.house.rM + F.houseM + r || u > K.u[0] - 1 && u < K.u[1] + 1 && v < K.v && v > I.pool.at[1] - I.pool.rM[1] - 7 && h > 3) return false;
+    out.push({ kind, o: [u, v, z - 0.15], h, r, a: rnd(u, v, 9) * TAU });
+    return true;
+  };
+  for (const [kind, u, v] of F.placed) add(kind, u, v, 1);
+  const big = out.length, [u0, v0, u1, v1] = [I.shore.at[0] - I.shore.rM[0], I.shore.at[1] - I.shore.rM[1], I.shore.at[0] + I.shore.rM[0], I.shore.at[1] + I.shore.rM[1]];
+  for (let v = v0, j = 0; v < v1; v += F.stepM, j++) for (let u = u0, i = 0; u < u1; u += F.stepM, i++) {
+    const x = u + rnd(i, j, 1) * F.stepM, y = v + rnd(i, j, 2) * F.stepM;
+    let w = rnd(i, j, 3) * total, kind = names[0];
+    for (const n of names) { if ((w -= I.trees[n].weight) <= 0) { kind = n; break; } }
+    if (out.slice(0, big).some((t) => hypot(t.o[0] - x, t.o[1] - y) < t.r * 0.8)) continue;
+    if (!add(kind, x, y, rnd(i, j, 4))) for (const low of F.under) if (add(low, x, y, rnd(i, j, 5))) break;
+  }
+  forests.set(V, out);
   return out;
 }

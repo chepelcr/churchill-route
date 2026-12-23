@@ -8,35 +8,41 @@ export const SHOTS = [
     { b: 2.3, at: [3, -15, 4.6], look: ["entrada", 0, 30, 5] },
     { b: 2.9, at: [0, 2, 3.8], look: ["dj_urtech", 0, 0, 5] },
     { b: 4.3, at: [-3, 30, 4.4], look: ["dj_urtech", 0, 0, 5] } ] },
-  // los juegos del frente se ven desde la calle, con la feria y el show de fondo
-  // la rueda, de abajo hacia arriba
-  { id: "rueda", song: "mar_de_leva", from: 24, bars: 2, ref: "rueda", warmS: 16, path: [
-    { b: 0, at: [-13, -13, 3], look: ["rueda", 0, 0, 8] },
-    { b: 1, at: [-4, -18, 9], look: ["rueda", 0, 0, 10] },
-    { b: 2.2, at: [8, -18, 18], look: ["rueda", 0, 0, 10] } ] },
-  // Viaje a Iriria
-  { id: "iriria", song: "mar_de_leva", from: 26, bars: 2, ref: "iriria", warmS: 14, path: [
-    { b: 0, at: [20, -15, 8], look: ["iriria", 3, 0, 3] },
-    { b: 1, at: [4, -16, 6], look: ["iriria", 0, 0, 3.4] },
-    { b: 2.2, at: [-14, -15, 7.5], look: ["iriria", -3, 0, 3.4] } ] },
+  // Viaje a Iriria: sobre la laguna hacia la cascada, y para arriba hasta ver el cerro entero
+  { id: "iriria", song: "mar_de_leva", from: 24, bars: 4, ref: "iriria", warmS: 34, path: [
+    { b: 0, at: [30, -6, 9], look: ["iriria", 8, 30, 9] },
+    { b: 1.2, at: [17, 7, 11], look: ["iriria", 6, 44, 14] },
+    { b: 2.2, at: [0, 4, 19], look: ["iriria", 4, 50, 17] },
+    { b: 3.2, at: [-26, 0, 27], look: ["iriria", 3, 46, 16] },
+    { b: 4.4, at: [-48, 0, 33], look: ["iriria", 2, 42, 13] } ] },
   // el martillo dando la vuelta
-  { id: "martillo", song: "barrio_carmen", from: 24, bars: 2, ref: "martillo", warmS: 58, path: [
+  { id: "martillo", song: "barrio_carmen", from: 24, bars: 2, ref: "martillo", warmS: 24, path: [
     { b: 0, at: [14, 20, 3], look: ["martillo", 0, 0, 10] },
     { b: 1, at: [4, 23, 5], look: ["martillo", 0, 0, 10] },
     { b: 2.2, at: [-10, 22, 9], look: ["martillo", 0, 0, 10] } ] },
-  { id: "barco", song: "barrio_carmen", from: 26, bars: 2, ref: "barco", warmS: 14, path: [
+  // los del frente se ven desde la calle, con la feria y el show de fondo
+  { id: "barco", song: "barrio_carmen", from: 26, bars: 2, ref: "barco", warmS: 65, path: [
     { b: 0, at: [13, -14, 3.6], look: ["barco", 0, 0, 5] },
     { b: 1, at: [3, -16, 5], look: ["barco", 0, 0, 5] },
     { b: 2.2, at: [-9, -15, 7], look: ["barco", 0, 0, 5] } ] },
-  // el pulpo, rodeado
-  { id: "pulpo", song: "faro", from: 24, bars: 2, ref: "pulpo", warmS: 14, path: [
-    { b: 0, at: [13, -13, 3.4], look: ["pulpo", 0, 0, 5] },
-    { b: 1, at: [0, -17, 6], look: ["pulpo", 0, 0, 5] },
-    { b: 2.2, at: [-14, -12, 9], look: ["pulpo", 0, 0, 5] } ] },
+  // la rueda, de lado y de abajo hacia arriba
+  { id: "rueda", song: "barrio_carmen", from: 28, bars: 2, ref: "rueda", warmS: 16, path: [
+    { b: 0, at: [-15, -14, 3], look: ["rueda", 0, 0, 8] },
+    { b: 1, at: [-19, -4, 9], look: ["rueda", 0, 0, 10] },
+    { b: 2.2, at: [-17, 9, 18], look: ["rueda", 0, 0, 10] } ] },
+  { id: "tazas", song: "faro", from: 24, bars: 2, ref: "tazas", warmS: 14, path: [
+    { b: 0, at: [-12, -11, 3.4], look: ["tazas", 0, 0, 2.6] },
+    { b: 1, at: [0, -14.5, 5], look: ["tazas", 0, 0, 2.6] },
+    { b: 2.2, at: [12, -9, 9], look: ["tazas", 0, 0, 2] } ] },
   { id: "carrusel", song: "faro", from: 26, bars: 2, ref: "carrusel", warmS: 14, path: [
     { b: 0, at: [-12, -10, 2.6], look: ["carrusel", 0, 0, 3.4] },
     { b: 1, at: [-2, -14, 3], look: ["carrusel", 0, 0, 3.6] },
     { b: 2.2, at: [10, -13, 5], look: ["carrusel", 0, 0, 3.6] } ] },
+  // el pulpo, rodeado
+  { id: "pulpo", song: "faro", from: 28, bars: 2, ref: "pulpo", warmS: 14, path: [
+    { b: 0, at: [13, -13, 3.4], look: ["pulpo", 0, 0, 5] },
+    { b: 1, at: [0, -17, 6], look: ["pulpo", 0, 0, 5] },
+    { b: 2.2, at: [-14, -12, 9], look: ["pulpo", 0, 0, 5] } ] },
   // y al final, DJ Urtech: por encima del público, hasta la mesa, y para atrás con todo el show
   { id: "dj", song: "zinc", from: 22, bars: 8, ref: "dj_urtech", warmS: 14, fovDeg: 72, path: [
     { b: 0, at: [24, -58, 12], look: ["dj_urtech", 0, 0, 5] },

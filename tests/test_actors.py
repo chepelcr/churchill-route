@@ -104,7 +104,8 @@ class ActorRegistryTests(unittest.TestCase):
                 continue
             with self.subTest(actor=actor_id):
                 resolved = self.resolve(actor_id)
-                self.assertIn(resolved.get("form"), self.forms)
+                if not resolved.get("view3d", {}).get("body"):   # la que se arma con el aparejo no lleva forma plana
+                    self.assertIn(resolved.get("form"), self.forms)
                 self.assertGreaterEqual(resolved.get("heightM", -1), 0)
 
     def test_animations_use_only_the_finite_wave_vocabulary(self):
@@ -191,7 +192,7 @@ class ActorRegistryTests(unittest.TestCase):
 
     def test_estero_objects_delegate_their_silhouettes_and_motion(self):
         expected = {
-            "esteroPanga", "esteroFish", "esteroGull", "esteroRoots",
+            "esteroPanga", "esteroFish", "esteroRoots",
             "esteroRemolino", "esteroPescadorBoat", "esteroYacht",
         }
         self.assertTrue(expected.issubset(self.actors))

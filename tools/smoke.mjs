@@ -54,8 +54,10 @@ if (!(await page.evaluate(() => !!window.Game))) { fail("window.Game never appea
 
 // A run, not the attract loop: the attract camera does not read input, so a
 // broken player path would go unnoticed.
-await page.evaluate(() => { window.Game.setAttract(false); window.Game.startArcade(); });
-await page.waitForTimeout(1500);
+await page.evaluate(() => { window.Game.setAttract(false); window.Game.startArcade();
+  // Arcade empieza junto a un puesto AL AZAR: la prueba siempre maneja desde el mismo
+  const G = window.Game, [x, y] = window.WORLD2D.landmarkById("kios_paseo2").spawn; Object.assign(G.state.p, { x, y }); G.state.cam.x = x; G.state.cam.y = y; });
+await page.waitForTimeout(2500);
 
 // Drive. The exact route does not matter — what matters is that the loop keeps
 // ticking and the car answers the throttle, which a dead frame cannot fake.

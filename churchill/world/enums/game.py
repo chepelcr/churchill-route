@@ -131,6 +131,8 @@ class UIScreen(StrEnum):
     TUTBRIEF = "tutbrief"
     VEHPICK = "vehpick"
     PASSAGE = "passage"
+    # La invitación de un enlace o un código QR, mientras se abre su lugar.
+    LAUNCH = "launch"
     # Los penales del Lito Pérez: el mundo queda en pausa detrás.
     PENALTIES = "penalties"
     PLAYING = "playing"

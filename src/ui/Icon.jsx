@@ -7,6 +7,7 @@ import React from "react";
 const P = {
   fir: <g fill="currentColor"><path d="M12 1 5 10h3l-5 6h4l-4 4h8v3h2v-3h8l-4-4h4l-5-6h3Z" /></g>,
   wheel: <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="10" r="7" /><path d="M12 3v14M5 10h14M7 5l10 10M17 5 7 15M12 10 8 22M12 10l4 12M6 22h12" /><circle cx="12" cy="10" r="1.6" fill="currentColor" /></g>,
+  ticket: <g fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round"><path d="M3 7h18v3.2a1.9 1.9 0 0 0 0 3.6V17H3v-3.2a1.9 1.9 0 0 0 0-3.6Z" /><path d="M14.5 7v10" strokeDasharray="2 2" /></g>,
   cart:    <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4h3l2.5 11h9.5l2.5-8H7" /><circle cx="10" cy="19" r="1.6" fill="currentColor" /><circle cx="17" cy="19" r="1.6" fill="currentColor" /></g>,
   heart:   <path d="M12 20s-7-4.6-9.2-9C1.2 7.7 3 4.5 6.2 4.5c2 0 3.3 1.1 4 2.3.4.7 1.2.7 1.6 0 .7-1.2 2-2.3 4-2.3 3.2 0 5 3.2 3.4 6.5C17 15.4 12 20 12 20z" fill="currentColor" />,
   gear:    <g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="5.6" strokeWidth="2.2" /><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none" /><path d="M12 3.2v3M12 17.8v3M3.2 12h3M17.8 12h3M5.8 5.8l2.1 2.1M16.1 16.1l2.1 2.1M18.2 5.8l-2.1 2.1M7.9 16.1l-2.1 2.1" strokeWidth="2.6" strokeLinecap="round" /></g>,

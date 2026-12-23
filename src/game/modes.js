@@ -20,6 +20,7 @@ import { economy, FREE_VEHICLES } from "./economy.js";
 import { isPenaltyStage } from "./penaltyStage.js";
 import { t, stageBrief } from "../i18n/index.js";
 import { analytics } from "../monetize/analytics.js";
+import PROGRESSION from "../content/progression.json" with { type: "json" };
 import { resetEditorTriggers } from "./editorGameplay.js";
 import { applyOwnedShopEffects, consumeEditorBoosts } from "./editorContent.js";
 
@@ -212,6 +213,19 @@ function editorPlayer(mode) {
     return playerMode === "all" || playerMode === mode;
   }) || null;
 }
+// ARCADE EMPIEZA junto a un puesto al azar, y no repite el de la vez pasada
+let lastStand = null;
+function arcadeStand() {
+  const ids = PROGRESSION.modes.arcade.startNear.filter((id) => id !== lastStand && W.landmarkById(id));
+  return W.landmarkById(lastStand = ids[Math.floor(Math.random() * ids.length)]);
+}
+// RECORRER EMPIEZA en la punta de un muelle, mirando a tierra
+function pierStart() {
+  const { startPier, startInM } = PROGRESSION.modes.explore, P = W.PIERS.find((q) => q.id === startPier); if (!P) return null;
+  const n = P.pts.length, end = P.seaEnd === "first" ? [P.pts[0], P.pts[1], P.pts[2], P.pts[3]] : [P.pts[n - 2], P.pts[n - 1], P.pts[n - 4], P.pts[n - 3]];
+  const a = Math.atan2(end[3] - end[1], end[2] - end[0]), d = startInM * W.PX_PER_M;
+  return { x: end[0] + Math.cos(a) * d, y: end[1] + Math.sin(a) * d, a };
+}
 function authoredSpawn(mode, fallback, explicit = null) {
   if (explicit && Number.isFinite(explicit.x) && Number.isFinite(explicit.y)) return explicit;
   const feature = editorPlayer(mode);
@@ -388,8 +402,7 @@ export function startArcade(opts = {}) {
   state.inMunicipalTunnel = false;
   state.over = false; state.won = false; state.running = true; state.paused = false;
   state.usedAdContinue = false;
-  const k0 = W.landmarkById("kios_paseo1");
-  { const _sp = authoredSpawn("arcade", spawnAtKiosk(k0)); state.p = { x: _sp.x, y: _sp.y, a: _sp.a || 0, vx: 0, vy: 0, speed: 0, drift: 0 }; }
+  { const _sp = authoredSpawn("arcade", spawnAtKiosk(arcadeStand())); state.p = { x: _sp.x, y: _sp.y, a: _sp.a || 0, vx: 0, vy: 0, speed: 0, drift: 0 }; }
   state.cam.x = state.p.x; state.cam.y = state.p.y; state.cam.shake = 0;
   state.storyTip = t("tip.arcade");
   rebuildBarriers(); // MVP wall (arcade has no progression barriers)
@@ -451,7 +464,7 @@ export function startExplore(opts = {}) {
   state.inMunicipalTunnel = false;
   state.over = false; state.won = false; state.running = true; state.paused = false;
   state.usedAdContinue = false;
-  // Spawn on the faro muelle by default. The world editor may provide an exact
+  // En el fondo del muelle de cruceros (`progression.json → modes.explore`). The world editor may provide an exact
   // generated-world point for a one-click playtest.
   const editorSpawn = Number.isFinite(opts.x) && Number.isFinite(opts.y)
     ? { x: opts.x, y: opts.y }
@@ -462,8 +475,7 @@ export function startExplore(opts = {}) {
   // ciudad aquí sería un casco en medio del Paseo.
   const esteroFerry = afloat ? oneWayFerry() : null;
   const esteroStart = esteroFerry ? startAtBerth(esteroFerry) : null;
-  const kf = W.landmarkById("kios_faro"), f0 = W.landmarkById("faro");
-  const fallback = (kf && kf.spawn) ? { x: kf.spawn[0], y: kf.spawn[1] } : null;
+  const f0 = W.landmarkById("faro"), fallback = pierStart() || spawnAtKiosk(W.landmarkById("kios_faro"));
   const sp = esteroStart || authoredSpawn("explore", fallback, editorSpawn);
   state.p = sp ? { x: sp.x ?? sp[0], y: sp.y ?? sp[1], a: sp.a ?? opts.angle ?? 0, vx: 0, vy: 0, speed: 0, drift: 0 }
                : { x: f0.x + 60, y: f0.y, a: 0, vx: 0, vy: 0, speed: 0, drift: 0 };
@@ -491,7 +503,7 @@ export function startExplore(opts = {}) {
   // camino ya existía porque el trasbordo del muelle lo usaba; lo que cambió es
   // que ahora se escoge, en vez de aparecer por parquear en el sitio equivocado.
   if (afloat) { if (esteroFerry) startCrossing(esteroFerry, { level: false }); }
-  else if (opts.onFoot) startDirectWalk({ place: opts.place, intro: !!opts.villaIntro });
+  else if (opts.onFoot) startDirectWalk({ place: opts.place, intro: opts.intro });
   else pickCustomer();
   analytics.track("run_start", { mode: "explore", realm, vehicle: opts.onFoot ? "onFoot" : state.vehicleKey });
 }

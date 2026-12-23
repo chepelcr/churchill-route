@@ -9,12 +9,12 @@
 // La forma es código; las medidas (metros), las tintas, los animales y dónde va cada uno son data (`feriaAssets.json →
 // iriria.view3d`). El terreno lo calcula `domain/isle.js` y la vía `game/coasterTrack.js`, los mismos que mide la prueba.
 import { bulbText } from "./bulbFont.js";
-import { hash01 } from "./primitives.js";
 import { emitLight } from "./nightlights.js";
 import { hexRgb } from "../lightModel.js";
 import { piece } from "./rigPiece.js";
-import { rail } from "./feriaGates.js";
-import { isleOf } from "../../domain/isle.js";
+import { rail, stairs } from "./feriaGates.js";
+import { bridgeOf } from "../../game/feriaGates.js";
+import { forest, isleOf, rnd } from "../../domain/isle.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { doorK, frame, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
 
@@ -22,7 +22,6 @@ const TAU = Math.PI * 2, { cos, sin, hypot, min, max, round, floor } = Math;
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
 const isMesh = (R) => R.C[2] > 1e5;
 const mix = (a, b, k) => a + (b - a) * k;
-const rnd = (a, b, k = 0) => hash01(a * 12.9898 + b * 78.233 + k * 37.719 + 4.1);
 const sideOf = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
 const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: sideOf(r) });
 
@@ -81,39 +80,12 @@ const SPECIES = {
     if (isMesh(R)) for (let i = 0; i < 5; i++) { const q = a + i * 2.1; lump(R, [o[0] + cos(q) * S.trunkM * 1.1, o[1] + sin(q) * S.trunkM * 1.1, o[2] + h * (0.16 + i * 0.09)], 0.17, 0.3, [pick(S.fruit, i), pick(S.fruit, i)]); }
   },
 };
-const forests = new WeakMap();
-/** Dónde va cada árbol: una retícula corrida al azar (siempre el mismo), sin estorbarle a la vía, al agua ni a la casa. */
-export function forest(V) {
-  if (forests.has(V)) return forests.get(V);
-  const I = V.isle, G = isleOf(V), out = [], names = Object.keys(I.trees), F = I.forest, total = names.reduce((s, n) => s + I.trees[n].weight, 0);
-  const free = (u, v, z, h, r) => !G.near(u, v, r + F.trackM).some((q) => q.z - 1.6 < z + h && !(G.inside[q.i] && z > q.z + 3));
-  const add = (kind, u, v, k) => {
-    const S = I.trees[kind], h = mix(...S.hM, k), r = mix(...S.rM, k), z = G.height(u, v), K = I.cliff;
-    if (z < I.landM - 0.5 || !free(u, v, z, h, r * 0.8)) return false;
-    if (max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => Math.abs(G.height(u + a, v + b) - z))) > F.slopeM) return false;
-    if (hypot(u - I.house.at[0], v - I.house.at[1]) < I.house.rM + F.houseM + r || u > K.u[0] - 1 && u < K.u[1] + 1 && v < K.v && v > I.pool.at[1] - I.pool.rM[1] - 7 && h > 3) return false;
-    out.push({ kind, o: [u, v, z - 0.15], h, r, a: rnd(u, v, 9) * TAU });
-    return true;
-  };
-  for (const [kind, u, v] of F.placed) add(kind, u, v, 1);
-  const big = out.length, [u0, v0, u1, v1] = [I.shore.at[0] - I.shore.rM[0], I.shore.at[1] - I.shore.rM[1], I.shore.at[0] + I.shore.rM[0], I.shore.at[1] + I.shore.rM[1]];
-  for (let v = v0, j = 0; v < v1; v += F.stepM, j++) for (let u = u0, i = 0; u < u1; u += F.stepM, i++) {
-    const x = u + rnd(i, j, 1) * F.stepM, y = v + rnd(i, j, 2) * F.stepM;
-    let w = rnd(i, j, 3) * total, kind = names[0];
-    for (const n of names) { if ((w -= I.trees[n].weight) <= 0) { kind = n; break; } }
-    if (out.slice(0, big).some((t) => hypot(t.o[0] - x, t.o[1] - y) < t.r * 0.8)) continue;
-    if (!add(kind, x, y, rnd(i, j, 4))) for (const low of F.under) if (add(low, x, y, rnd(i, j, 5))) break;
-  }
-  forests.set(V, out);
-  return out;
-}
-
 // ── LA ISLA ──
 function island(R, V) {
   const I = V.isle, K = I.inks, G = isleOf(V), mesh = isMesh(R), step = mesh ? I.cellM : I.lowCellM, T = G.T;
   const [u0, v0] = [I.shore.at[0] - I.shore.rM[0], I.shore.at[1] - I.shore.rM[1]], nu = Math.ceil(I.shore.rM[0] * 2 / step), nv = Math.ceil(I.shore.rM[1] * 2 / step);
   const H = Array.from({ length: nv + 1 }, (_, j) => Array.from({ length: nu + 1 }, (_, i) => { const u = u0 + i * step, v = v0 + j * step; return [u, v, G.height(u, v)]; }));
-  const cut = (p) => G.near(p[0], p[1], I.tunnel.halfM + 0.2).some((q) => G.inside[q.i] && p[2] > q.z - 1.6 && p[2] < q.z + I.tunnel.heightM + 2.4 || q.z > p[2] - 0.2 && q.z < p[2] + 0.9 && G.inside[q.i]);
+  const cut = (p) => G.near(p[0], p[1], max(I.tunnel.halfM, I.tunnel.heightM * 0.8) + 0.2).some((q) => G.inside[q.i] && p[2] > q.z - 1.6 && p[2] < q.z + I.tunnel.heightM + 2.4 || q.z > p[2] - 0.2 && q.z < p[2] + 0.9 && G.inside[q.i]);
   const ink = (a, b, c, n) => {
     const z = (a[2] + b[2] + c[2]) / 3, steep = max(a[2], b[2], c[2]) - min(a[2], b[2], c[2]), list = z < I.landM - 1.2 ? K.reef : z < I.landM - 0.35 ? K.sand : steep > step * 1.35 ? K.rock : z > I.house.floorM - 2 ? K.high : K.grass;
     return pick(list, floor(n * 97));
@@ -124,9 +96,9 @@ function island(R, V) {
     if (max(a[2], b[2], c[2], d[2]) < (mesh ? I.seaM + 0.6 : I.landM - 2)) continue;
     R.at(min(a[2], b[2], c[2], d[2]), () => { let k = 0; for (const t of (i + j) % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]) { const m = [0, 1, 2].map((q) => (t[0][q] + t[1][q] + t[2][q]) / 3); if (mesh && cut(m)) { k++; continue; } R.poly(t, ink(...t, rnd(i, j, k++))); } });
   }
-  // el agua quieta: la laguna y el río hasta el mar
+  // el agua quieta: la laguna y el río, que termina en ella
   R.at(I.waterM + 0.05, () => {
-    R.poly(cone(20, 1, I.waterM).map(([x, y, z]) => [I.pool.at[0] + x * (I.pool.rM[0] + 0.6), I.pool.at[1] + y * (I.pool.rM[1] + 0.6), z]), K.water[0]);
+    for (const { at, rM } of [I.pool, I.river.end]) R.poly(cone(20, 1, I.waterM).map(([x, y, z]) => [at[0] + x * (rM[0] + 0.6), at[1] + y * (rM[1] + 0.6), z]), K.water[0]);
     const P = I.river.points, w = I.river.wM / 2 + 1.2, L = P.map((p, i) => { const a = P[max(0, i - 1)], b = P[min(P.length - 1, i + 1)], d = hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / d, (b[0] - a[0]) / d]; return [-1, 1].map((e) => [p[0] + n[0] * w * e, p[1] + n[1] * w * e, I.waterM - 0.04]); });
     for (let i = 0; i + 1 < L.length; i++) R.poly([L[i][0], L[i + 1][0], L[i + 1][1], L[i][1]], K.water[0]);
   });
@@ -163,24 +135,26 @@ function house(R, V) {
 }
 /** LA CUEVA: por dentro el cerro es la gran casa del mundo — los arcos son sus varas y las estrellas, las puntas de los bejucos. */
 function tunnel(R, V, [a, b]) {
+  // LA CUEVA SE LADEA CON LA VÍA: el tren entra peraltado, y las cabezas van hacia adentro de la curva, no para arriba. Derecha,
+  // la más alta de pelo afro sacaba media cabeza por la pared (`tools/test-feria-motion.mjs`)
   const I = V.isle, K = I.inks, N = I.tunnel, T = coasterTrack(V), n = 10, stepN = 3, ring = (i, k = 1) => {
-    const r = T.rows[((i % T.N) + T.N) % T.N], s = [r.f[1], -r.f[0]], l = hypot(...s);
-    return Array.from({ length: n + 1 }, (_, j) => { const q = Math.PI * (1.12 - 1.24 * j / n), y = cos(q) * N.halfM * k, z = sin(q); return [r.p[0] + s[0] / l * y, r.p[1] + s[1] / l * y, r.p[2] + (z > 0 ? z * N.heightM * k : z * 3.2)]; });
+    const r = T.rows[((i % T.N) + T.N) % T.N], F = frameOf(r);
+    return Array.from({ length: n + 1 }, (_, j) => { const q = Math.PI * (1.12 - 1.24 * j / n), y = cos(q) * N.halfM * k, z = sin(q); return put(F, [0, y, z > 0 ? z * N.heightM * k : z * 3.2]); });
   };
-  const from = a - 1, to = b + 1, rings = []; for (let i = from; i < to; i += stepN) rings.push(ring(i)); rings.push(ring(to));
+  const from = a - 3, to = b + 4, rings = []; for (let i = from; i < to; i += stepN) rings.push(ring(i)); rings.push(ring(to));
   rings.forEach((A, i) => {
     const B = rings[i + 1]; if (!B) return;
     R.at(A[0][2], () => {
       for (let j = 0; j < n; j++) R.poly([A[j], B[j], B[j + 1], A[j + 1]], pick(K.cave, floor(rnd(i, j) * 9)));
       R.poly([A[0], A[n], B[n], B[0]], K.cave[0]);
       for (let k = 0; k < N.stars; k++) { const j = 1 + floor(rnd(i, k, 3) * (n - 2)), P = A[j].map((x, q) => mix(x, B[j][q], rnd(i, k, 5))), r = T.rows[(from + i * stepN + T.N) % T.N].p, C = [r[0], r[1], r[2] + 1.5]; R.glow(P.map((x, q) => mix(x, C[q], 0.1)), N.starM * (0.55 + rnd(i, k, 6)), pick(K.stars, k + i)); }
-      if (i % 3 === 1) { const Q = ring(from + i * stepN, 0.95); R.line(Q, 0.13, K.wood[1]); for (const j of [2, 5, 8]) { const p = Q[j], z = p[2] - 0.5 - rnd(i, j) * 0.7; R.line([p, [p[0], p[1], z]], 0.05, K.wood[1]); R.glow([p[0], p[1], z], N.starM * 1.5, pick(K.stars, j)); } }
+      if (i % 3 === 1) { const Q = ring(from + i * stepN, 0.95); R.line(Q, 0.13, K.wood[1]); for (const j of [2, 5, 8]) { const p = Q[j], up = T.rows[(from + i * stepN + T.N) % T.N].up, d = 0.45 + rnd(i, j) * 0.4, q = p.map((x, k) => x - up[k] * d); R.line([p, q], 0.05, K.wood[1]); R.glow(q, N.starM * 1.5, pick(K.stars, j)); } }
       if (i % 4 === 2) { const p = A[n / 2 + (i % 8 === 2 ? 1 : -1)]; piece(R, null, turned(rnd(i, 1) * TAU, [p[0], p[1], p[2] - 0.05]), (R) => creature(R, I.creatures.murcielago, K, 1.5)); }
     });
   });
   // las dos bocas: un arco de piedras, y arriba el cerro
   for (const [i, e] of [[from, -1], [to, 1]]) {
-    const r = T.rows[((i % T.N) + T.N) % T.N], F = frame([...r.p], [r.f[0] * e, r.f[1] * e, 0], [0, 0, 1]), G = isleOf(V);
+    const r = T.rows[((i % T.N) + T.N) % T.N], F = frame([...r.p], r.f.map((x) => x * e), r.up), G = isleOf(V);
     R.at(r.p[2], () => piece(R, null, F, (R) => {
       for (let y = -6; y <= 6; y++) for (let z = -2; z < 24; z++) {
         const w = y * 1.05, x = (rnd(y, z, i) - 0.5) * 0.5, edge = hypot(w / N.halfM, max(0, z + 0.5) / N.heightM); if (edge < 1.02) continue;
@@ -234,16 +208,16 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
   // LA DANTA que lleva el tren: la que Duwàlök curó
   piece(R, "iriria:danta", front, (R) => R.at(1, () => { creature({ ...R, box: (x, y, a, b, ...o) => R.box(x, y, max(0, a - V.headDropM), b - V.headDropM, ...o), dot: (p, ...o) => R.dot([p[0], p[1], p[2] - V.headDropM], ...o) }, V.isle.creatures.danta, V.isle.inks, V.headK); if (!R.shadow) for (const e of [-1, 1]) R.glow([V.headK * 1.1, e * V.headK * 0.42, V.headK * 0.9], 0.13, I.lamp); }));
   for (let i = 1; i <= V.cars; i++) piece(R, `iriria:carro:${i % I.cars.length}`, trainCar(V, M, i), (R) => R.at(ch, () => {
-    const ink = pick(I.cars, i), [d0, d1] = V.doorM, y = cw / 2 - 0.1, H = ch * 0.8, z = ch * 0.35;
-    R.box(0, 0, 0, z, cl, cw, { top: I.seat, side: I.wood }); R.box(-cl * 0.2, 0, z, ch * 0.5, cl * 0.4, cw - 0.3, I.seat);
-    // los costados; el de la estación (−1), con el hueco de la puerta
-    R.box((d0 - cl / 2) / 2, -y, z, H, d0 + cl / 2, 0.2, ink); R.box((d1 + cl / 2) / 2, -y, z, H, cl / 2 - d1, 0.2, ink); R.box(0, y, z, H, cl, 0.2, ink);
+    const ink = pick(I.cars, i), [d0, d1] = V.doorM, y = cw / 2 - 0.1, H = ch * 0.8, z = V.floorM, band = ch * 0.35;
+    R.box(0, 0, 0, z, cl, cw, { top: I.seat, side: I.wood }); R.box(-cl * 0.25, 0, z, z + 0.38, cl * 0.36, cw - 0.3, I.seat);
+    // los costados, cada uno con el hueco de su puerta: por una se sube y por la otra se baja
+    for (const e of [-1, 1]) { R.box((d0 - cl / 2) / 2, e * y, z, H, d0 + cl / 2, 0.2, ink); R.box((d1 + cl / 2) / 2, e * y, z, H, cl / 2 - d1, 0.2, ink); }
     for (const e of [-1, 1]) R.box(e * (cl / 2 - 0.1), 0, z, e < 0 ? ch * 1.25 : H, 0.2, cw, ink);
-    for (const e of [-1, 1]) { weave(R, [-cl / 2, e * cw / 2], [cl / 2, e * cw / 2], 0.03, z - 0.03, [0, e], 9, I.weave); R.line([[-cl / 2, e * cw / 2, z], [cl / 2, e * cw / 2, z]], 0.07, I.trim); if (!R.shadow) R.glow([cl * 0.42, e * (cw / 2 + 0.03), ch * 0.6], 0.09, I.lamp); }
+    for (const e of [-1, 1]) { weave(R, [-cl / 2, e * cw / 2], [d0, e * cw / 2], z, band - 0.03, [0, e], 3, I.weave); R.line([[-cl / 2, e * cw / 2, band], [d0, e * cw / 2, band]], 0.07, I.trim); R.line([[d1, e * cw / 2, band], [cl / 2, e * cw / 2, band]], 0.07, I.trim); if (!R.shadow) R.glow([cl * 0.42, e * (cw / 2 + 0.03), ch * 0.6], 0.09, I.lamp); }
     weave(R, [-cl / 2, -cw / 2], [-cl / 2, cw / 2], ch * 0.45, ch * 1.1, [-1, 0], 5, I.weave);
     R.line([[-cl / 2, 0, 0.12], [-cl / 2 - 0.35, 0, 0.12]], 0.16, I.tie);
   }));
-  for (let i = 1; i <= V.cars; i++) piece(R, `iriria:puerta:${i % I.cars.length}`, hinge(trainCar(V, M, i), [V.doorM[1], -(cw / 2 - 0.05), ch * 0.35], -1, -1, doorK(M, i)), (R) => R.at(0.3, () => { const w = V.doorM[1] - V.doorM[0]; R.box(w / 2, 0, 0, ch * 0.45, w - 0.04, 0.1, pick(I.cars, i)); if (!R.shadow) R.dot([w / 2, 0.06, ch * 0.2], 0.16, I.trim); }));
+  for (let i = 1; i <= V.cars; i++) for (const e of [-1, 1]) piece(R, `iriria:puerta:${i % I.cars.length}`, hinge(trainCar(V, M, i), [V.doorM[1], e * (cw / 2 - 0.05), V.floorM + 0.02], -1, e, doorK(M, i, e)), (R) => R.at(0.3, () => { const w = V.doorM[1] - V.doorM[0]; R.box(w / 2, 0, 0, ch * 0.8 - V.floorM - 0.02, w - 0.04, 0.1, pick(I.cars, i)); if (!R.shadow) for (const s of [-1, 1]) R.dot([w / 2, s * 0.06, ch * 0.4], 0.16, I.trim); }));
   if (R.shadow || !crew) return;
   for (let i = 0; i < seatCount("coaster", V); i++) {
     if (i === M.mine || !occupied("coaster", V, i, M)) continue;
@@ -292,13 +266,30 @@ function trackWork(R, V, T) {
   }
 }
 // LA ESTACIÓN: un rancho de palma con horcones, su franja tejida y el rótulo de bombillos hacia la feria
+// POR DONDE SE SALE: la plataforma de atrás, del otro lado de la vía, y el puente de madera que pasa por encima del tren
+function exitWay(R, V) {
+  const I = V.inks, K = V.isle.inks, S = V.coaster.station, L = V.landing, B = L.bridge, U = bridgeOf(V).up, [u0, u1] = S.u, [w0, w1] = S.exitV, w = B.wM / 2, h = B.hM, z = S.hM;
+  const a0 = U.foot - 0.02, a1 = 2 * B.fromU - a0, v1 = B.v + w, front = V.gates.out[1], floor = (x0, x1, y0, y1) => R.box((x0 + x1) / 2, (y0 + y1) / 2, 0, z, x1 - x0, y1 - y0, { top: I.platform, side: I.platformSide });
+  R.at(z, () => { floor(u0, u1, w0, w1); floor(a0, a1, w1, v1); weave(R, [u0, w0], [u1, w0], 0.15, z - 0.35, [0, -1], round((u1 - u0) / 0.7), I.weave); });
+  for (const pts of [[[u0, w0], [u0, w1], [a0, w1], [a0, B.v - w]], [[a0, v1], [a1, v1], [a1, w1], [u1, w1], [u1, w0]]]) rail(R, pts, 0.95, z, I.trim);
+  stairs(R, U);
+  R.at(h, () => {
+    const y0 = front - w, n = round((v1 - y0) / 0.42);
+    for (let i = 0; i < n; i++) R.box(B.u, mix(y0, v1, (i + 0.5) / n), h - 0.1, h, B.wM, (v1 - y0) / n - 0.04, { top: i % 2 ? I.platform : K.wood[2] ?? I.platform, side: I.platformSide });
+    for (const e of [-1, 1]) R.box(B.u + e * (w - 0.12), (y0 + v1) / 2, h - 0.34, h - 0.1, 0.18, v1 - y0, K.wood[0]);
+    for (const e of [-1, 1]) for (const v of [y0 + 0.15, front + w - 0.1, B.v - w + 0.1, v1 - 0.15]) R.line([[B.u + e * (w - 0.12), v, 0], [B.u + e * (w - 0.12), v, h - 0.3]], 0.2, K.wood[0]);
+    if (!R.shadow) for (let i = 0; i <= 12; i++) for (const e of [-1, 1]) R.glow([B.u + e * w, mix(front + w, B.v - w, i / 12), h - 0.05], 0.08, pick(I.bulbs, i));
+  });
+  rail(R, [[B.u - w, front + w], [B.u - w, v1], [B.u + w, v1]], 0.95, h, I.trim); rail(R, [[B.u - w, front - w], [B.u + w, front - w], [B.u + w, B.v - w]], 0.95, h, I.trim);
+}
 function station(R, V) {
   const I = V.inks, S = V.coaster.station, K = V.isle.inks, [u0, u1] = S.u, mid = (u0 + u1) / 2, len = u1 - u0, [v0, v1] = S.v, back = S.backM;
   const [a0, , a1, a3] = V.gates.rectM, G = V.gates, g = 1.4 + 0.24;
-  R.at(1, () => { const outs = [G.in[0], G.out[0]].sort((a, b) => a - b), y = V.gates.rectM[1]; rail(R, [[outs[0] - g, y], [a0, y], [a0, a3]], 1, 0, I.trim); rail(R, [[outs[0] + g, y], [outs[1] - g, y]], 1, 0, I.trim); rail(R, [[outs[1] + g, y], [a1, y], [a1, a3]], 1, 0, I.trim); });
+  R.at(1, () => { const y = V.gates.rectM[1]; rail(R, [[G.in[0] - g, y], [a0, y]], 1, 0, I.trim); rail(R, [[a0, G.out[1] + g], [a0, a3]], 1, 0, I.trim); rail(R, [[G.in[0] + g, y], [a1, y], [a1, a3]], 1, 0, I.trim); });
   R.at(S.hM, () => { R.box(mid, (v0 + v1) / 2, 0, S.hM, len, v1 - v0, { top: I.platform, side: I.platformSide }); weave(R, [u0, v1], [u1, v1], 0.15, S.hM - 0.35, [0, 1], round(len / 0.7), I.weave); weave(R, [u0, v0], [u1, v0], 0.15, S.hM - 0.35, [0, -1], round(len / 0.7), I.weave); });
+  exitWay(R, V);
   R.at(S.roofM + 1, () => {
-    for (let i = 0; i <= 4; i++) for (const v of [v0 + 0.25, back - 0.25]) { const u = mix(u0 + 0.3, u1 - 0.3, i / 4); R.line([[u, v, 0], [u, v, S.roofM + 0.1]], 0.24, K.wood[0]); }
+    for (let i = 0; i <= 3; i++) for (const v of [v0 + 0.25, back - 0.25]) { const u = mix(u0 + 0.3, u1 - 0.3, i / 3); R.line([[u, v, 0], [u, v, S.roofM + 0.1]], 0.24, K.wood[0]); }
     const ridge = (v0 + back) / 2, L = S.thatchRows;
     for (const e of [-1, 1]) for (let l = 0; l < L; l++) {
       const eave = e < 0 ? v0 - 0.8 : back + 0.8, a = [mix(eave, ridge, l / L), S.roofM - 0.5 + S.riseM * l / L], b = [mix(eave, ridge, (l + 1.12) / L), S.roofM - 0.5 + S.riseM * (l + 0.98) / L], o = 0.12, m = isMesh(R) ? 12 : 4;

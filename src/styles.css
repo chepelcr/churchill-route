@@ -1862,6 +1862,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   .workshop-body:has(.stage-brief) :is(.veh-stats, .brief-text) { grid-row: 4; align-self: start; }
   .workshop-body:has(.stage-brief) :is(.workshop-action, .brief-meta) { grid-row: 5; align-self: center; margin-top: 8px; }
 }
+.mode-meta { flex-direction: column; gap: 6px; opacity: 1; }
+.brief-rules { display: flex; justify-content: space-around; gap: 8px; opacity: 0.85; }
+.mode-sky .shop-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.mode-sky .btn { margin: 0; padding: 6px 2px; font-size: 11px; }
+.brief-text .brief-note { margin-top: 4px; font-size: 12px; opacity: 0.7; }
 .garage-boost { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 12px 0; gap: 8px; }
 .garage-boost > div { grid-column: 1/-1; }
 .garage-boost small { display: block; }
@@ -2058,3 +2063,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .penalty-versus { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 0; }
 @media (max-height: 420px) { .penalty-panel { padding: 12px 18px; } .team-tile { min-height: 58px; padding: 5px 3px; gap: 3px; } .penalty-title { margin-bottom: 7px; } .penalty-versus { margin-top: 7px; } .penalty-panel .btn-row { margin-top: 9px; } }
 @media (max-width: 560px) { .team-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* ----- La invitación de un código QR (`LaunchScreen`) ----- */
+.launch-card .page-body { justify-content: center; align-items: center; text-align: center; gap: 14px; }
+.launch-status { display: grid; justify-items: center; gap: 10px; font-weight: 600; }
+.launch-status span { width: 34px; height: 34px; border-radius: 50%; border: 4px solid rgba(var(--fg-rgb), 0.25); border-top-color: var(--gold); animation: launch-spin 0.9s linear infinite; }
+@keyframes launch-spin { to { transform: rotate(1turn); } }

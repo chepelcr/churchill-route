@@ -52,21 +52,32 @@ export function wayAround(V, rM, from, goal, clearM, ok = () => true) {
 
 // ── LA PLATAFORMA Y SU ESCALERA ──  (`view3d.landing`: `hM` su alto, `edgeM` dónde empieza y `depthM` su fondo, desde el
 // centro del juego hacia la puerta; `wM` el largo; `own` si el juego ya trae su piso y sólo hace falta la escalera; `mirror`
-// si lleva otra igual del otro lado; `side` si la salida es por la punta; `doorX` dónde queda la puerta del carro). La escalera baja derecho hacia cada puerta.
+// si lleva otra igual del otro lado; `side` si la salida es por la punta; `bridge` si se sale por un puente; `doorX` dónde queda la puerta del carro). La escalera baja derecho hacia cada puerta.
 const S = GATE.stairs;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 /** La de la puerta `key`: su marco y sus medidas. `at(x, r, z)`: un punto a `x` de lado y `r` hacia la puerta. */
 export function landingOf(V, key) {
   const L = V.landing, g = gatesOf(V)[key], s = [-g.n[1], g.n[0]], x = dot(g.p, s), at = (a, r, z = 0) => [s[0] * a + g.n[0] * r, s[1] * a + g.n[1] * r, z];
   if (!L) return { g, s, x, at, h: 0, top: dot(g.p, g.n), foot: dot(g.p, g.n), n: 0 };
+  // `bridge`: de la salida se baja por la escalera del puente, que da a su puerta por un costado
+  if (L.bridge && key === "out") { const B = L.bridge, n = Math.ceil(B.hM / S.riseM), top = B.wM / 2 - B.u; return { ...L, g, s, x, at, h: B.hM, top, n, foot: top + (n - 1) * S.runM + 0.12 }; }
   // `side`: la salida baja por la punta de la misma plataforma, hacia el costado
   const top = L.side && key === "out" ? L.wM / 2 : L.edgeM + L.depthM, n = Math.max(1, Math.ceil(L.hM / S.riseM));
   return { ...L, g, s, x, at, h: L.hM, top, n, foot: top + (n - 1) * S.runM + 0.12 };
 }
+/** EL PUENTE DE LA SALIDA: la escalera que sube de la plataforma de atrás, y por dónde se camina, de la puerta para adentro. */
+export function bridgeOf(V) {
+  const L = V.landing, B = L.bridge, n = Math.ceil((B.hM - L.hM) / S.riseM), top = B.u + B.wM / 2, foot = top + (n - 1) * S.runM + 0.12;
+  const at = (x, r, z = 0) => [r, x, z], down = Array.from({ length: n + 1 }, (_, i) => at(B.v, top + (foot - top) * i / n, B.hM + (L.hM - B.hM) * i / n));
+  return {
+    up: { h: B.hM - L.hM, z0: L.hM, n, top, foot, x: B.v, at, g: { n: [1, 0] } },
+    walk: [[B.u, gatesOf(V).out.p[1], B.hM], [B.u, B.v, B.hM], ...down, at(B.v, B.fromU, L.hM), at(L.edgeM + 0.55, B.fromU, L.hM)],
+  };
+}
 /** De la puerta, por fuera, al borde de la plataforma: [u, v, alto]. */
 export function climb(V, key, outM) {
   const L = landingOf(V, key), r = dot(L.g.p, L.g.n);
-  return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - 0.1, L.h)] : [])];
+  return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - 0.1, L.h)] : []), ...(L.bridge && key === "out" ? bridgeOf(V).walk : [])];
 }
 /** Dónde espera la fila de la puerta de entrada, de la primera persona hacia atrás, a lo largo de la cerca. */
 export function queueMarks(V, n, ok = () => true) {

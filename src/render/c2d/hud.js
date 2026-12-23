@@ -20,7 +20,7 @@ import { moonPhase, moonlight, lunarEclipse } from "../../game/daynight.js";
 import { alphaColor, ctxRotation, upright } from "./primitives.js";
 import { screenBearing } from "../camera.js";
 import {
-  paintCompassDial, paintGullBlind, paintMinimapPlayer, paintMinimapRim,
+  paintCompassDial, paintMinimapPlayer, paintMinimapRim,
   paintNightVignette, paintRain, paintRainSplash,
 } from "./systemShapes.js";
 //: …y su bloque de paleta. El minimapa, la brújula y las etiquetas de POI ya
@@ -210,20 +210,6 @@ function drawRain(vw, vh, t, force = 1) {
   // lluvia fuerte sigue teniéndola — sólo que ahora llega.
   paintRain(ctx, vw, vh, t, { ...R, alphaCap: RAIN_CAP },
     (state.weatherIntensity || 1) * force);
-}
-// LA HORDA DE GAVIOTAS, from where the pilot is sitting. The flock in the
-// estero is supposed to "take the view away for a moment without touching you",
-// and until now nothing drew it: `crossing.js` set `state.gullBlind`, physics
-// decayed it, and the player never saw a bird. This is that second — a flurry
-// of wings across the CAMERA, not across the world, because these are the birds
-// that went OVER you, not birds you are looking at.
-//
-// The timer runs ~1.1s → 0, and it is read here and never written: whoever owns
-// the sim owns the clock. Wing positions come off `hash01`, never `Math.random`,
-// so the same instant of the pass draws the same frame.
-function drawGullBlind(vw, vh, t) {
-  const G = HUD.weather.gullBlind;
-  paintGullBlind(ctx, vw, vh, t, G, state.gullBlind || 0);
 }
 function drawNightVignette(vw, vh) {
   paintNightVignette(ctx, vw, vh, HP.vignette);
@@ -804,4 +790,4 @@ function drawMinimap(vw, vh, t) {
   paintMinimapRim(ctx, dial, cx, cy);
 }
 
-export { drawCompass, drivingHudAlpha, drawCrossingHud, drawDebugGrid, drawGullBlind, drawMinimap, drawNightVignette, drawPoiNames, drawPoiTags, drawRain, drawRainSplash };
+export { drawCompass, drivingHudAlpha, drawCrossingHud, drawDebugGrid, drawMinimap, drawNightVignette, drawPoiNames, drawPoiTags, drawRain, drawRainSplash };

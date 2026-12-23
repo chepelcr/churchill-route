@@ -36,11 +36,19 @@
     "version": 2
   },
 
+  "launch": {
+    "_note": "DE DÓNDE VIENE EL JUGADOR: `churchill.jcampos.dev/?qr=<id>` abre la fila <id> de `links` (`src/app/launch.js`). `to` es a dónde se entra de una vez, sin portada ni tutorial (`feria` | `villa`); quien no tiene nombre y personaje los crea primero. `gift.ridePasses` regala un pase por cada juego de la feria: se gasta al montarse, uno por juego, y lo que quede sigue guardado para otra visita, entrando por el menú o llegando manejando. Cada regalo se entrega UNA vez por aparato: volver a escanear lleva a la feria pero no recarga los pases. Los textos son `launch.<id>.title/body/gift` en `src/i18n`.",
+    "param": "qr",
+    "links": {
+      "urtech": { "to": "feria", "gift": { "ridePasses": true }, "_note": "el código que comparte DJ Urtech" }
+    }
+  },
+
   "unlocks": {
     "_note": "Which districts a new save starts with, and which are closed for the MVP.",
     "startsUnlocked": ["faro", "carmen"],
-    "exploreOpen": ["paseo"],
-    "_exploreOpenNote": "RECORRER ABRE ESTOS BARRIOS DESDE LA PRIMERA PARTIDA, sin tocar el progreso: Historia conserva su orden y `progress.unlocked` no cambia. El Paseo está aquí porque el Parque Mora y Cañas es suyo, y bajarse a recorrerlo nace del mundo (acercarse en Recorrer ciudad), no de una tarjeta del menú que se saltaba la valla.",
+    "exploreOpen": ["paseo", "centro"],
+    "_exploreOpenNote": "RECORRER ABRE ESTOS BARRIOS DESDE LA PRIMERA PARTIDA, sin tocar el progreso: Historia conserva su orden y `progress.unlocked` no cambia. El Paseo está aquí porque el Parque Mora y Cañas es suyo, y bajarse a recorrerlo nace del mundo (acercarse en Recorrer ciudad), no de una tarjeta del menú que se saltaba la valla. El Centro, porque Recorrer empieza en el fondo del Muelle de Cruceros y de ahí se sale a la ciudad para los dos lados.",
 
     "mvpLocked": [],
     "_mvpOpened": "2026-08-15: la valla del MVP se bajó y el mundo entero quedó abierto. La lista se conserva VACÍA y no borrada porque volver a cerrar un barrio tiene que seguir siendo una fila de JSON: los barrios eran cocal, mata, caldera, chacarita, elroble, barranca y esparza.",
@@ -58,10 +66,15 @@
   "modes": {
     "_note": "What each mode starts with. Durations live in `src/game/timers.js` — they are seconds, and the untimed modes carry no clock at all rather than a large number nobody counts down.",
     "arcade": {
+      "startNear": ["kios_faro", "kios_paseo_burger", "kios_paseo1", "kios_paseo2", "kios_paseo3", "kios_centro", "kios_play", "kios_cocal2", "kios_cocal"],
+      "_startNear": "DÓNDE EMPIEZA: junto a uno de estos puestos, al azar; nunca dos veces seguidas en el mismo.",
       "weatherCycle": false,
       "note": "ARCADE PICKS ITS SKY. Three minutes is shorter than any phase of the day, so a cycle would either never turn or strobe. `cycle` is offered for anyone who wants the turn."
     },
     "explore": {
+      "startPier": "muelle_nacional",
+      "startInM": 14,
+      "_start": "DÓNDE EMPIEZA: en el fondo del Muelle de Cruceros, a `startInM` metros de su punta y mirando a la ciudad, para ir saliendo a encontrársela.",
       "weatherCycle": true,
       "note": "RECORRER GETS A DAY. Ten real minutes for a full turn — sunny, atardecer, night, amanecer — with a storm rolling in now and then and handing the sky back where it left off. An explicit `weather` still wins: asking for one and getting a cycle would be a bug."
     },

@@ -43,7 +43,7 @@ export function follow(who, ride, leg, points, dt, paceK = 1) {
 function lift(who, ride, h) { who.footHeightM = h ? floorAt(ride.A.x, ride.A.y) + h - floorAt(who.actor.x, who.actor.y) : 0; }
 
 /** El camino para subirse por la puerta `key` a la plaza cuyo asiento es `F`; al revés, el de bajarse. */
-export const wayIn = (ride, F, key, outM) => boardWay(ride, F, key, outM);
+export const wayIn = (ride, F, key, outM, M) => boardWay(ride, F, key, outM, M);
 
 /**
  * DE PIE FRENTE AL ASIENTO → SENTADA. `k` 0…1, y al revés para levantarse. Primero se da vuelta, después baja al asiento;

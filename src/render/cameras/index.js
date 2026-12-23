@@ -1,7 +1,10 @@
 import { deckRise } from "../../domain/feriaDeck.js";
 import { villaTour } from "./villaTour.js";
-import { RIDES, dirToWorld, toWorld } from "../../game/feriaVisit.js";
+import { RIDES, dirToWorld, toRide, toWorld } from "../../game/feriaVisit.js";
+import FERIA from "../c2d/feriaAssets.json" with { type: "json" };
+import { attractionContact } from "../../game/attractionContact.js";
 import { gameEye } from "../camera.js";
+import { followRide } from "./rideFollow.js";
 import { armOf, followArm, mixArm, poseOf, turn } from "./rideCamera.js";
 import { duration as lightDuration } from "../../domain/villaLights.js";
 // LAS CÁMARAS — un contrato, varios modos y un director que los mezcla (`effects.json → view3d`).
@@ -135,13 +138,30 @@ function personArm(walk, yaw, back = MOUNT.backM / Math.max(0.7, Math.min(1.5, g
   const { x, y } = walk.actor, feet = W.groundZAt(x, y) + reliefAt(x, y) + deckRise(x, y) + (walk.footHeightM || 0);
   return { p: [x / ppm, y / ppm, feet + MOUNT.pivotM], yaw, pitch: -MOUNT.downDeg * RAD, dist: back, fov: MOUNT.fovDeg, up: [0, 0, 1] };
 }
+// EL LETRERO DEL PORTÓN está a la altura del ojo de quien va por la plataforma: cerca de uno, la cámara pasa por debajo.
+const clamp01 = (k) => Math.max(0, Math.min(1, k));
+function underSign(trip, arm) {
+  if (trip.stage !== "enter" && trip.stage !== "away") return arm;
+  const G = trip.gates[trip.stage === "enter" ? "in" : "out"], [gx, gy, gz] = toWorld(trip.ride, [...G.p, 0]), flat = Math.cos(arm.pitch) * arm.dist;
+  const d = Math.hypot(arm.p[0] - Math.cos(arm.yaw) * flat - gx / ppm, arm.p[1] - Math.sin(arm.yaw) * flat - gy / ppm);
+  const k = smooth(clamp01((MOUNT.signM[0] - d) / (MOUNT.signM[0] - MOUNT.signM[1]))), top = gz + RIDES.gate.heightM - RIDES.gate.boardM - MOUNT.signGapM;
+  const over = arm.p[2] - Math.sin(arm.pitch) * arm.dist - top;
+  return k > 0 && over > 0 ? { ...arm, pitch: Math.asin(Math.max(-0.7, Math.min(0.7, (arm.p[2] - top - over * (1 - k)) / arm.dist))) } : arm;
+}
 // UN JUEGO DE LA FERIA (`game/feriaVisit.js`): detrás de uno hasta la plataforma, de frente al sentarse, y a los ojos de
 // quien va sentado, que se ladean y se voltean con el juego. Con movimiento reducido, sólo de afuera.
 function feriaPose(walk, trip, dt) {
   const { ride, stage } = trip, R = ride.V.ride, actor = walk.actor, leaving = stage === "leave";
   let want;
   if (stage === "enter" || stage === "walk") want = personArm(walk, actor.ang + MOUNT.sideDeg * RAD * (stage === "walk" ? 1 : 0.4));
-  else if (stage === "away") want = personArm(walk, actor.ang + Math.PI);   // viene caminando hacia la cámara
+  else if (stage === "away") {
+    // viene caminando hacia la cámara; si le toca subir gradas, de costado: de frente, el ojo quedaría metido debajo de ellas
+    const climbs = trip.path.slice(trip.leg.step, trip.leg.step + 3).some((p) => p[2] > (trip.leg.h || 0) + 0.15);
+    let ahead = actor.ang;
+    // en la pista de los chocones, de cara a la salida: girando con cada paso, el ojo se metía entre los postes de la orilla
+    if (trip.drive) { const at = trip.path.at(-3), [x, y] = toWorld(trip.ride, at); if (Math.hypot(x - actor.x, y - actor.y) > 3 * ppm) ahead = Math.atan2(y - actor.y, x - actor.x); }
+    want = personArm(walk, ahead + (climbs ? Math.PI / 2 : Math.PI));
+  }
   else {
     // el ojo se queda en la plataforma, por donde uno llegó (o por donde va a salir), y se corre un poco hacia la cara de
     // quien va sentado: se le ve de frente al sentarse y al pararse
@@ -149,8 +169,21 @@ function feriaPose(walk, trip, dt) {
     want = personArm(walk, look + Math.max(-max, Math.min(max, f ? turn(look, Math.atan2(f[1], f[0]) + Math.PI) : 0)), MOUNT.closeM);
     if (leaving && trip.inside > 0.95) trip.cam = { ...want, v: 0 };
   }
-  let arm = followArm(trip.cam, want, dt, MOUNT);
-  if (trip.out > 0) {
+  if (R.walkDownDeg && (stage === "enter" || stage === "away")) {
+    const u = toRide(ride, actor)[1], edge = ride.V.landing.edgeM;   // adentro del casco, desde arriba: de frente, el ojo se metía entre las bancas
+    want.pitch = -(MOUNT.downDeg + (R.walkDownDeg - MOUNT.downDeg) * smooth(clamp01((edge + 0.9 - Math.abs(u)) / 1.2))) * RAD;
+  }
+  let arm = underSign(trip, followArm(trip.cam, want, dt, MOUNT));
+  if (trip.out > 0 && !trip.fixed && trip.seatFrame) {
+    // en tercera persona, con quien se montó
+    const q = followRide({ V: ride.V, M: trip.M, seat: trip.seat, F: trip.seatFrame, orbit: trip.orbit, zoom: 1 / Math.max(0.7, Math.min(1.5, gameState.walkZoom || 1)), dt, mem: (trip.follow ??= {}),
+      clear: (p) => { const [x, y] = toWorld(ride, p); return !(W.ATTRACTIONS || []).some((B) => B !== ride.A && (FERIA[B.kind]?.view3d?.topM || 0) > p[2] - 1 && attractionContact(B, { x, y }, ppm * 0.6, ppm)); } });
+    const seen = { eye: toWorld(ride, q.eye), aim: toWorld(ride, q.aim), up: dirToWorld(ride, q.up), fovDeg: q.fovDeg };
+    if (trip.out >= 1) return { ...seen, free: 1 };
+    if (seen.up[2] < 0.35) return { ...blendPose(poseOf(arm, ppm), seen, smooth(trip.out)), free: 1 };
+    const out = armOf(seen, ppm);
+    arm = mixArm(arm, out, smooth(trip.out), trip.turns.out);
+  } else if (trip.out > 0) {
     const [cx, cy, cz] = toWorld(ride, [0, 0, 0]), el = Math.atan2(R.viewUpM * MOUNT.outUpK - R.aimM * 0.6, R.viewM) + trip.orbit.pitch;
     const out = { p: [cx / ppm, cy / ppm, cz + R.aimM], yaw: trip.away + trip.orbit.yaw + Math.PI, pitch: -el, dist: R.viewM / (gameState.walkZoom || 1), fov: RIDES.outFovDeg, up: [0, 0, 1] };
     const low = cz + 1.2 - out.p[2]; if (Math.sin(el) * out.dist < low) out.pitch = -Math.asin(low / out.dist);
@@ -257,12 +290,10 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
     return { blend: 1, pose: { ...follow, free: 1 } };
   }
   if (walk.direct && walk.intro) {
-    const progress = smooth(Math.max(0, Math.min(1, walk.intro.elapsed / walk.intro.duration)));
-    const overhead = {
-      eye: [actor.x, actor.y, height + 72],
-      aim: [actor.x, actor.y, height],
-      up: [0, 1, 0], fovDeg: 66,
-    };
+    // el lugar entero desde arriba, quieto `holdS`, y de ahí a la persona (`effects.json → cameras.entrance`)
+    const I = walk.intro, progress = smooth(Math.max(0, Math.min(1, (I.elapsed - I.holdS) / (I.duration - I.holdS))));
+    const x = actor.x + (I.offM?.[0] || 0) * ppm, y = actor.y + (I.offM?.[1] || 0) * ppm;
+    const overhead = { eye: [x, y, height + I.heightM], aim: [x, y, height], up: [0, 1, 0], fovDeg: I.fovDeg };
     return { blend: 1, pose: { ...blendPose(overhead, follow, progress), free: 1 } };
   }
   const above = gamePose(frame), pose = blendPose(above, follow, blend);

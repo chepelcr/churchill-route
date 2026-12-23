@@ -3,7 +3,7 @@
 //   node tools/feria-reel/record.mjs <carpeta> <ancho> [toma,toma…|all] [cada cuántos cuadros] [alto/ancho]
 //
 // Cada toma se simula sola (con su semilla), así que varias corren a la vez en procesos distintos y dan lo mismo.
-// `SKIP=1` retoma una grabación cortada. Los cuadros salen numerados en el reel: `0000.jpg`…
+// `SKIP=1` retoma una grabación cortada; `FROM`/`TO` graban sólo esos cuadros de la toma (para partir una larga entre procesos). Los cuadros salen numerados en el reel: `0000.jpg`…
 import { createServer } from "vite";
 import { chromium } from "playwright";
 import fs from "node:fs";
@@ -33,7 +33,7 @@ try {
     // la última toma sigue un segundo y medio más: el cierre se funde sobre ella
     const n = count + (index === SHOTS.length - 1 ? 45 : 0);
     console.log(id, "lista", ((Date.now() - began) / 1000).toFixed(1), "s;", n, "cuadros desde", first);
-    for (let i = 0; i < n; i += +every) {
+    for (let i = +(process.env.FROM || 0); i < Math.min(n, +(process.env.TO || n)); i += +every) {
       const file = path.join(dest, `${String(first + i).padStart(4, "0")}.jpg`);
       if (process.env.SKIP && fs.existsSync(file)) continue;
       const at = Date.now(); fs.writeFileSync(file, Buffer.from(await page.evaluate((i) => window.capture(i), i), "base64"));

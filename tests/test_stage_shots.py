@@ -25,6 +25,15 @@ class StageShotTests(unittest.TestCase):
                 self.assertTrue(os.path.exists(os.path.join(ROOT, "public", "stages", f"{sid}.jpg")),
                                 "falta la foto: node tools/shot-stages.mjs")
 
+    def test_the_modes_have_their_pictures(self):
+        places = {**self.reg["shots"], **self.reg["places"]}
+        for mode in ("explore", "arcade"):
+            for pid in self.reg["modes"][mode].get("seasonal", []) + self.reg["modes"][mode]["always"]:
+                with self.subTest(mode=mode, shot=pid):
+                    self.assertIn(pid, places)
+                    self.assertTrue(os.path.exists(os.path.join(ROOT, "public", "stages", f"{pid}.jpg")), "falta la foto: node tools/shot-stages.mjs")
+        self.assertGreater(len(self.reg["modes"]["arcade"]["always"]), 3, "Arcade sale al azar")
+
     def test_no_shot_for_a_stage_that_does_not_exist(self):
         for sid in self.reg["shots"]:
             with self.subTest(shot=sid):

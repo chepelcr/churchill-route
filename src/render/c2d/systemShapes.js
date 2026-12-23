@@ -501,34 +501,6 @@ export function paintRain(g, width, height, t, rain, intensity = 1) {
   }
 }
 
-export function paintGullBlind(g, width, height, t, gull, secondsLeft) {
-  if (!(secondsLeft > 0)) return;
-  const strength = Math.min(1, secondsLeft / gull.duration);
-  const pass = 1 - strength;
-  g.save();
-  g.fillStyle = rgba(gull.shadowRgb, gull.shadowAlpha * strength);
-  g.fillRect(0, 0, width, height);
-  g.strokeStyle = rgba(gull.wingRgb, gull.wingAlphaBase + strength * gull.wingAlphaRange);
-  g.lineCap = "round";
-  const count = gull.countBase + Math.round(strength * gull.countRange);
-  for (let i = 0; i < count; i += 1) {
-    const h1 = hash01(i * 12.9898 + 1.7);
-    const h2 = hash01(i * 78.233 + 4.1);
-    const progress = pass + h1 * 0.6;
-    const x = (h1 * 1.3 - 0.15 + progress * 0.7) * width;
-    const y = (h2 * 1.3 - 0.2 - progress * 0.45) * height;
-    const size = gull.sizeBase + h2 * gull.sizeRange;
-    const flap = Math.sin(t * gull.flapSpeed + i * 1.7) * size * gull.flapScale;
-    g.lineWidth = gull.lineWidthBase + h1 * gull.lineWidthRange;
-    g.beginPath();
-    g.moveTo(x - size, y + flap);
-    g.quadraticCurveTo(x - size * 0.42, y - size * 0.34 + flap, x, y);
-    g.quadraticCurveTo(x + size * 0.42, y - size * 0.34 + flap, x + size, y + flap);
-    g.stroke();
-  }
-  g.restore();
-}
-
 export function paintNightVignette(g, width, height, vignette) {
   const gradient = g.createRadialGradient(
     width / 2, height / 2, height * 0.15,

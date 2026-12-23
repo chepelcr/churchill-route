@@ -69,7 +69,7 @@
       "num": 4,
       "name": "Atardecer en Las Playitas",
       "district": "playitas",
-      "brief": "Atardece sobre el Yacht Club. Abrí gas por la Ruta 17, pero cuidado: el equipo de fútbol anda entrenando.",
+      "brief": "Atardece sobre el Yacht Club. Abrí gas por la Ruta 17 y esquivá las gaviotas: con cada entrega llegan más, y todas quieren tu Churchill.",
       "kiosks": [
         "kios_play",
         "kios_centro"
@@ -82,6 +82,8 @@
         "c11",
         "c12"
       ],
+      "_hazards": "LAS GAVIOTAS DE LAS PLAYITAS: mientras uno reparte le dan vueltas y se tiran por el churchill. `gullRaid` va por entregas HECHAS —la primera cifra es antes de la primera—: cuántas hay encima y cada cuántos segundos se tira una. Hay que irlas esquivando (`src/game/gulls.js`).",
+      "hazards": { "gullRaid": { "birds": [1, 2, 3, 4, 6], "everyS": [6, 4.6, 3.6, 2.8, 2.1] } },
       "unlock": "cocal"
     },
     {
@@ -101,7 +103,7 @@
         "c14"
       ],
       "unlock": "mata",
-      "_hazards": "LAS ORDAS DE GAVIOTAS DEL COCAL. El resto de las etapas se juega igual y eso las vuelve intercambiables; ésta pide otra cosa. Las gaviotas ambientales no sirven: `spawnOneGull` las siembra sobre AGUA ABIERTA y en el Cocal la cámara va tierra adentro por el arenal, así que no encuentra dónde ponerlas y no sale casi ninguna — que es exactamente lo que se veía. Una orda es una BANDADA sobre el arenal, con su propio centro que deriva, y hay que esquivarla: atravesarla ciega la pantalla y puede tumbarte el churchill.",
+      "_hazards": "LAS ORDAS DE GAVIOTAS DEL COCAL. El resto de las etapas se juega igual y eso las vuelve intercambiables; ésta pide otra cosa. Las gaviotas ambientales no sirven: `spawnOneGull` las siembra sobre AGUA ABIERTA y en el Cocal la cámara va tierra adentro por el arenal, así que no encuentra dónde ponerlas y no sale casi ninguna — que es exactamente lo que se veía. Una orda es una BANDADA sobre el arenal, con su propio centro que deriva, y hay que esquivarla: si le pasás por encima cuando levanta el vuelo se lleva un poco del churchill.",
       "hazards": {
         "gullFlocks": 5
       },

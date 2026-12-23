@@ -15,6 +15,7 @@ import { SURFACE } from "./surfaces.js";
 import { ROAD_ROLE } from "../domain/vocabulary.generated.js";
 import { npcCrowdSize, npcMayStand, npcSpeed, npcSurfaceClasses, npcType } from "./npcs.js";
 import { roamOf, watchMatch } from "./matches.js";
+import { newFlock, newLoner, scaleGulls } from "./gulls.js";
 import { inStrollPlace, maintainStrollers } from "./strollers.js";
 import { inParkVisit, parkFooting } from "./parkWalk.js";
 import { tunnelAt, tunnelHalfWidth } from "./municipalTunnel.js";
@@ -489,40 +490,23 @@ export function advanceTrain(tr, dt) {
   poseTrain(tr);
 }
 
+scaleGulls(W.PX_PER_M);
 function spawnOneGull() {
-  const pt = sampleNear(_cam.x, _cam.y, [0], 200, KEEP_R); // open water
-  if (!pt) return null;
-  return { x: pt.x, y: pt.y, vx: (Math.random() < 0.5 ? 1 : -1) * (40 + Math.random() * 50),
-           vy: (Math.random() - 0.5) * 20, ph: Math.random() * Math.PI * 2 };
+  const pt = sampleNear(_cam.x, _cam.y, [SURFACE.WATER, SURFACE.BEACH], 200, KEEP_R);
+  return pt && newLoner(pt.x, pt.y);
 }
 
-// UNA ORDA DE GAVIOTAS — la bandada posada en el arenal, no la gaviota suelta
-// sobre el golfo.
-//
-// La ambiental no sirve para esto y la razón es concreta: `spawnOneGull` siembra
-// sobre AGUA ABIERTA (clase 0), y en El Cocal la cámara va tierra adentro por el
-// arenal, así que `sampleNear` no encuentra dónde ponerlas y no sale casi
-// ninguna. Una orda vive sobre la ARENA y la CALLE, que es donde de verdad se
-// paran a comer, y por eso es un estorbo: hay que rodearla.
-//
-// La bandada es UNA entidad con su propio centro que deriva, y los pájaros son
-// suyos — igual que el banco de atún es una entidad y no tres cosas que se
-// pueden despegar. Sin eso una «orda» es sólo el contador de gaviotas más alto,
-// que es ruido, no dificultad.
+// UNA BANDADA posada en el arenal o la calle, que es donde de verdad se paran a comer: hay que rodearla. Es UNA entidad con su
+// centro y los pájaros son suyos. La suelta no sirve para esto: vive sobre el agua.
 const FLOCK_CLASSES = [SURFACE.BEACH, SURFACE.ROAD, SURFACE.BARRO, SURFACE.MALECON];
 function spawnOneFlock() {
   const pt = sampleNear(_cam.x, _cam.y, FLOCK_CLASSES, 260, KEEP_R);
-  if (!pt) return null;
-  const n = 9 + ((Math.random() * 8) | 0);
-  const birds = [];
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 46;
-    birds.push({ dx: Math.cos(a) * r, dy: Math.sin(a) * r,
-                 ph: Math.random() * Math.PI * 2, lift: 0 });
-  }
-  return { x: pt.x, y: pt.y,
-           vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10,
-           r: 54, birds, spooked: 0 };
+  return pt && newFlock(pt.x, pt.y);
+}
+/** A dónde se va a posar la bandada que alzó el vuelo. */
+export function flockSpot(f) {
+  const [a, b] = SIM.gulls.flock.moveM;
+  return sampleNear(f.x, f.y, FLOCK_CLASSES, a * W.PX_PER_M, b * W.PX_PER_M);
 }
 function spawnOneBoat() {
   const pt = sampleNear(_cam.x, _cam.y, [0], 300, KEEP_R);
@@ -1071,13 +1055,11 @@ export function maintainStreaming() {
   topUp(pedestrians, TARGET.pedestrians, spawnOnePed, discardPed, (e) => !!e.road);
   topUp(vendors, TARGET.vendors, spawnOneVendor, far);
   topUp(animals, TARGET.animals, spawnOneAnimal, (e) => e.dead || far(e));
-  topUp(gulls, TARGET.gulls, spawnOneGull, far);
+  topUp(gulls, TARGET.gulls, spawnOneGull, (g) => far(g.home));
   // …y las ordas. Cuántas hay es del REGISTRO y una etapa manda sobre el
   // registro — no al revés. Estaba escrito `state.stage?.hazards?.gullFlocks
   // || 0`, y Recorrer no tiene etapa: en el mundo abierto, que es donde más se
-  // anda, no salía ni una. Lo que se veía volando ahí son las gaviotas sueltas
-  // del golfo, que nunca fueron un estorbo y no se distinguen a simple vista de
-  // una orda, así que parecía que la colisión estaba rota. El `??` es lo que
+  // anda, no salía ni una. El `??` es lo que
   // hace la diferencia: una etapa que pide 0 se queda sin ordas a propósito,
   // que es como sigue siendo una decisión y no una omisión.
   const wantFlocks = state.stage?.hazards?.gullFlocks ?? (TARGET.gullFlocks || 0);
@@ -1309,5 +1291,5 @@ export function spawnAmbient() {
   vendors.length = 0;
   animals.length = 0;
 }
-export function spawnGulls() { gulls.length = 0; }
+export function spawnGulls() { gulls.length = gullFlocks.length = 0; state.gullRaid = null; }
 export function spawnBoats() { boats.length = 0; }

@@ -27,11 +27,12 @@ await page.goto(url, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => document.fonts.size > 0, null, { timeout: 20000 });
 await page.evaluate(async () => { await document.fonts.ready; });
 const drew = await page.evaluate(async ({ W, H }) => {
-  const [ent, gfx, st, veh] = await Promise.all([
+  const [ent, gfx, st, veh, gul] = await Promise.all([
     import("/src/render/c2d/entities.js"),
     import("/src/render/c2d/gfx.js"),
     import("/src/game/state.js"),
     import("/src/game/vehicles.js"),
+    import("/src/render/c2d/gulls.js"),
   ]);
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
@@ -83,7 +84,7 @@ const drew = await page.evaluate(async ({ W, H }) => {
     ["train", (x, y) => ent.drawTrain({ cars: [
       { x: x + 18, y, ang: 0.1 }, { x: x - 16, y: y - 3, ang: 0.1 },
     ] }, T)],
-    ["gull", (x, y) => ent.drawGull({ x, y, ph: 1.4, ang: 0.2 })],
+    ["gull", (x, y) => gul.drawGull({ x, y, z: 3, ph: 1.4, ang: 0.2, bank: 0, pitch: 0, flap: 1, fold: 0 })],
     ["boat", (x, y) => ent.drawBoat({ x, y, ang: 0.5, vx: 1, vy: 0, kind: "panga", w: 26, h: 10, ph: 0.7 })],
     // A school is a boil AND its fleet — `sc.fleet` is iterated, so it is
     // required even when empty. One boat here, because the fleet is half of

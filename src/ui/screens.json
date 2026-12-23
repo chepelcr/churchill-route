@@ -82,27 +82,36 @@
       "_why": "«Aquí está el trato» para Recorrer y Arcade. Arcade ESCOGE su cielo y Recorrer lo hace girar, así que son dos bloques excluyentes y no un control con un modo apagado.",
       "slots": [
         {
-          "id": "heading",
-          "region": "main"
+          "id": "kicker",
+          "region": "art"
+        },
+        {
+          "id": "shot",
+          "region": "art",
+          "note": "`content/stage-shots.json → modes`: la temática de la temporada en Recorrer, un lugar del puerto al azar en Arcade"
+        },
+        {
+          "id": "name",
+          "region": "title"
         },
         {
           "id": "body",
-          "region": "main"
+          "region": "text"
+        },
+        {
+          "id": "cycleNote",
+          "region": "text",
+          "when": "turnsTheDay"
         },
         {
           "id": "sky",
-          "region": "main",
+          "region": "meta",
           "when": "picksSky",
           "note": "tres minutos son más cortos que cualquier fase de un día de diez, así que un Arcade con ciclo o no giraría o parpadearía: escoger es el control honesto"
         },
         {
-          "id": "cycleNote",
-          "region": "main",
-          "when": "turnsTheDay"
-        },
-        {
           "id": "rules",
-          "region": "main"
+          "region": "meta"
         }
       ]
     },
@@ -199,6 +208,17 @@
           "region": "actions",
           "when": "asking"
         }
+      ]
+    },
+    "launch": {
+      "name": "Invitación",
+      "accent": "gold",
+      "background": "editorScreenBg",
+      "_why": "Lo que se ve mientras un código QR o un enlace abre su lugar (`progression.json → launch`). Entra sola: el bloque de error sólo sale si el lugar no se pudo abrir.",
+      "slots": [
+        { "id": "invite", "region": "main" },
+        { "id": "status", "region": "footer", "when": "loading" },
+        { "id": "error", "region": "footer", "when": "failed" }
       ]
     },
     "penalties": {
@@ -766,5 +786,5 @@
       ]
     }
   },
-  "_partial": "LAS DIECINUEVE ESTÁN (el perfil y el editor del personaje nacieron con los avatares de Tsuru, el 2026-12-11). `over` y `title` fueron las dos primeras, `realmpick` y `passage` nacieron aquí, y las doce restantes se migraron el 2026-08-28. Lo que NO entró está decidido y no pendiente: el agua del arranque, la fila de herramientas de la portada, las flechas de la carrusela, las pestañas de la tienda y el paso de diapositiva del intro son el MARCO — están en todos los renders de su pantalla y no hay ninguna decisión por pantalla en ellos. Un registro que los listara estaría describiendo el marco como si fuera contenido, y ésa es la misma línea que impide que esto se vuelva un lenguaje de maquetado."
+  "_partial": "LAS VEINTE ESTÁN (el perfil y el editor del personaje nacieron con los avatares de Tsuru, el 2026-12-11). `over` y `title` fueron las dos primeras, `realmpick` y `passage` nacieron aquí, y las doce restantes se migraron el 2026-08-28. Lo que NO entró está decidido y no pendiente: el agua del arranque, la fila de herramientas de la portada, las flechas de la carrusela, las pestañas de la tienda y el paso de diapositiva del intro son el MARCO — están en todos los renders de su pantalla y no hay ninguna decisión por pantalla en ellos. Un registro que los listara estaría describiendo el marco como si fuera contenido, y ésa es la misma línea que impide que esto se vuelva un lenguaje de maquetado."
 }

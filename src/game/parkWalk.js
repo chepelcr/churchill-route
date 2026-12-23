@@ -43,7 +43,7 @@ const stopPx = ON_FOOT.stopSpeedMS * ppm;
 const bodyPx = ON_FOOT.bodyRadiusM * ppm;
 //: hasta dónde llega la perilla, en radios del recorrido interior: el borde es 1 y el aro de correr, esto
 export const STICK_MAX = 1 + ON_FOOT.stickRunK / ON_FOOT.stickInnerK;
-const WALK_CAM = EFFECTS.view3d.cameras.walk;
+const WALK_CAM = EFFECTS.view3d.cameras.walk, ENTRANCE = EFFECTS.view3d.cameras.entrance;
 const approachRate = (dt, rate) => 1 - Math.exp(-dt * rate);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, n) => a + (b - a) * n;
@@ -321,7 +321,7 @@ export async function feriaEntrance() {
 }
 
 /** Entrar directo a pie, sin vehículo: a la villa o a la feria (`place`). */
-export function startDirectWalk({ place = PARK_DESTINATION, intro = false } = {}) {
+export function startDirectWalk({ place = PARK_DESTINATION, intro = null } = {}) {
   const { x, y, a } = state.p;
   state.storyTip = null;
   state.parkPlace = place;
@@ -329,7 +329,7 @@ export function startDirectWalk({ place = PARK_DESTINATION, intro = false } = {}
     place, direct: true, phase: "walking", progress: 1, actor: { x, y, ang: a, ph: 0 },
     footHeightM: parkWalkFloor(x,y) - groundAt(x,y), stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(),
     cameraFacing: a, cameraPitch: 0.16, lookYaw: a, lookPitch: 0.16,
-    ...(intro ? { intro: { elapsed: 0, duration: 2.4 } } : {}),
+    ...(ENTRANCE[intro] ? { intro: { elapsed: 0, duration: ENTRANCE[intro].durationS, ...ENTRANCE[intro] } } : {}),
   };
 }
 
@@ -554,7 +554,7 @@ export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
   if (walk.intro) {
     walk.intro.elapsed = Math.min(walk.intro.duration, walk.intro.elapsed + Math.max(0, dt));
-    if (walk.intro.elapsed >= walk.intro.duration) delete walk.intro;
+    if (walk.intro.elapsed >= walk.intro.duration) { delete walk.intro; if (walk.welcome) state.storyTip = walk.welcome; }
   }
   const before = [actor.x, actor.y];
   if (walk.visit?.feria && (pad.lookX || pad.lookY)) lookFromRide(walk.visit, pad.lookX * dt * 420, pad.lookY * dt * 300);

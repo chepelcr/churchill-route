@@ -24,8 +24,9 @@ const FORMS = {
     return { drive: on ? 0.45 + 0.55 * v : v * 0.25, air: v ** 1.6 * (0.72 + 0.28 * cos(M.th)), pitch: v, beat: (M.turns || 0), cue: [was.over === false && M.over && "ride_hiss", swung(M, was) && "ride_creak"] };
   },
   swingboat: ({ V, M, was }) => {
-    const v = unit(abs(M.w) / 1.4), on = M.want > 0 && (M.held || M.clock % (V.pendulum.onS + V.pendulum.offS) < V.pendulum.onS) && abs(M.th) < 0.5;
-    return { drive: on ? 0.5 + 0.5 * v : 0, air: v ** 1.5 * (0.75 + 0.25 * cos(M.th * 2)), pitch: v, beat: 0, cue: [swung(M, was) && "ride_creak"] };
+    const v = unit(abs(M.w) / V.pendulum.topRadS), up = M.w * M.th > 0, on = M.want > 0 && (M.held || M.clock % (V.pendulum.onS + V.pendulum.offS) < V.pendulum.onS);
+    // el motor se oye esforzarse cuando lo sube; de bajada casi se calla, y lo que se oye es el viento
+    return { drive: on ? (up ? 0.65 + 0.35 * v : 0.22) : 0, air: v ** 1.5 * (0.75 + 0.25 * cos(M.th)), pitch: on && up ? 0.35 + 0.65 * v : v * 0.6, beat: 0, cue: [swung(M, was) && "ride_creak"] };
   },
   // los carritos: el zumbido de la malla, que sube con el tuyo, y los topes — el tuyo cuando pega, y los ajenos de vez en cuando
   rink: ({ M, was, mem }) => {

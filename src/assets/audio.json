@@ -423,6 +423,15 @@
       {"tone": {"type": "sawtooth", "from": 787.1, "dur": 0.62, "gain": 0.03, "at": 0.81, "filterHz": 3000, "hold": 0.7}},
       {"tone": {"type": "square", "from": 1568, "dur": 0.434, "gain": 0.008, "at": 0.81, "filterHz": 4200, "hold": 0.7}}
     ]},
+    "gull_cry": {"bus": "sfx", "note": "la gaviota que se va a tirar: dos graznidos que caen, kiau-kiau", "steps": [
+      {"tone": {"type": "sawtooth", "from": 1250, "to": 1720, "dur": 0.07, "gain": 0.05, "filterHz": 3200}}, {"tone": {"type": "sawtooth", "from": 1720, "to": 820, "dur": 0.2, "gain": 0.055, "at": 0.07, "filterHz": 3000}},
+      {"tone": {"type": "triangle", "from": 2480, "to": 1640, "dur": 0.2, "gain": 0.03, "at": 0.07}}, {"tone": {"type": "sawtooth", "from": 1300, "to": 1660, "dur": 0.06, "gain": 0.045, "at": 0.33, "filterHz": 3000}},
+      {"tone": {"type": "sawtooth", "from": 1660, "to": 760, "dur": 0.24, "gain": 0.05, "at": 0.39, "filterHz": 2800}}]},
+    "gull_wings": {"bus": "sfx", "note": "la bandada que alza el vuelo: el aleteo de muchas a la vez", "steps": [
+      {"noise": {"dur": 0.09, "gain": 0.05, "band": 700}}, {"noise": {"dur": 0.08, "gain": 0.05, "band": 850, "at": 0.11}}, {"noise": {"dur": 0.08, "gain": 0.045, "band": 780, "at": 0.21}}, {"noise": {"dur": 0.07, "gain": 0.04, "band": 900, "at": 0.31}},
+      {"noise": {"dur": 0.07, "gain": 0.03, "band": 820, "at": 0.42}}, {"tone": {"type": "sawtooth", "from": 1500, "to": 900, "dur": 0.16, "gain": 0.03, "at": 0.15, "filterHz": 2800}}]},
+    "gull_peck": {"bus": "sfx", "note": "la que acertó: el picotazo y el hielo que salta", "steps": [
+      {"tone": {"type": "square", "from": 420, "to": 160, "dur": 0.08, "gain": 0.07, "filterHz": 1500}}, {"noise": {"dur": 0.12, "gain": 0.07, "band": 3800, "at": 0.03}}, {"noise": {"dur": 0.1, "gain": 0.04, "band": 700, "at": 0.1}}]},
     "veh_shift": {"bus": "engine", "note": "el cambio de marcha del Turbo Churchill: el corte del motor y el petardo del escape", "steps": [
       {"noise": {"dur": 0.05, "gain": 0.09, "band": 420}},
       {"noise": {"dur": 0.03, "gain": 0.05, "band": 2400, "at": 0.012}},

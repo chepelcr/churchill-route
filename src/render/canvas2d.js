@@ -6,6 +6,7 @@
 // binding from ./c2d/gfx.js. The Pixi backend (src/render/pixi) is the WebGL alternative
 // behind Renderer.js.
 // The game loop (src/game/index.js) calls setupCanvas(canvas) then render(t).
+import { drawDiveMark, drawGull } from "./c2d/gulls.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { vehicleEffects } from "../game/vehicles.js";
 import {
@@ -45,12 +46,12 @@ import { flushOverBodies } from "./c2d/bodies.js";
 import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
 import { beginAvatarSprites } from "./c2d/avatar2d.js";
 import {
-  drawAnimal, drawArcadeCoin, drawBeachBall, drawMatch, drawBoat, drawCar, drawGull, drawGullFlock, drawPed, drawSchool,
+  drawAnimal, drawArcadeCoin, drawBeachBall, drawMatch, drawBoat, drawCar, drawPed, drawSchool,
   drawPlayer, drawParkWalk, drawShootoutPlayer, drawPlayerCarrying, drawTargetCustomer, drawTrain, drawVendor,
   paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./c2d/entities.js";
 import {
-  drawCompass, drivingHudAlpha, drawCrossingHud, drawDebugGrid, drawGullBlind, drawMinimap,
+  drawCompass, drivingHudAlpha, drawCrossingHud, drawDebugGrid, drawMinimap,
   drawNightVignette, drawPoiNames, drawPoiTags, drawRain, drawRainSplash,
 } from "./c2d/hud.js";
 import { drawEditorWorld } from "./c2d/editorWorld.js";
@@ -75,6 +76,12 @@ function setPixiLandmarks(v) { PIXI_LANDMARKS = !!v; }
 // until the Pixi landmark path is verified.
 const PIXI_MIGRATED = new Set();
 
+// LAS GAVIOTAS, por encima de todo: antes, dónde se va a tirar cada una, marcado en el suelo.
+function drawGulls(view, marks) {
+  const seen = (b) => b.x > view.x0 - 60 && b.x < view.x1 + 60 && b.y > view.y0 - 60 && b.y < view.y1 + 60, raid = state.gullRaid?.birds || [];
+  if (marks) for (const b of raid) drawDiveMark(b);
+  for (const flock of [gulls, ...gullFlocks.map((f) => f.birds), raid]) for (const b of flock) if (seen(b)) drawGull(b);
+}
 function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src/game/index.js)
   if (!ctx) return;
   beginAvatarSprites(); // los sprites de Tsuru nuevos de este cuadro (`c2d/avatar2d.js`)
@@ -342,24 +349,13 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // True over-player layer. Covered lanes and stadium roofs live here while
   // physics independently decides whether the vehicle may drive below them.
   drawEditorWorld(view, "roofs");
+  if (!OVERLAY) drawGulls(view, !COLLECT);
   }
   if (COLLECT) return;
   if (opts?.worldOnly) {
     // el mundo mixto: la luz multiplica el lienzo del mundo aquí, bajo la escena 3D
     paintFrameLight(camera, view, vw, vh, weatherColors().tint, lightLevel());
     return;
-  }
-  // Gulls above
-  if (!OVERLAY) for (const g of gulls) {
-    if (g.x < view.x0 - 30 || g.x > view.x1 + 30
-      || g.y < view.y0 - 30 || g.y > view.y1 + 30) continue;
-    drawGull(g);
-  }
-  // …y las ordas, que van con ellas porque son lo mismo visto en bandada.
-  if (!OVERLAY) for (const f of gullFlocks) {
-    if (f.x + f.r < view.x0 || f.x - f.r > view.x1
-      || f.y + f.r < view.y0 || f.y - f.r > view.y1) continue;
-    drawGullFlock(f);
   }
   // Floats — `+ CHURCHILL`, `+₡250`, `¡SE DERRITIÓ!`, lo que dice el cliente.
   // Se paran contra el mundo: son lo que el juego te está DICIENDO, y en El
@@ -447,10 +443,6 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     ctx.fillStyle = alphaColor(flash.rgb, bolt * flash.alphaMax);
     ctx.fillRect(0, 0, vw, vh);
   }
-  // The estero's gulls go over the CAMERA, so they belong up here with the
-  // weather and not in the world pass — a bird that crossed you is between you
-  // and everything, including the boat.
-  drawGullBlind(vw, vh, t);
 
   if (!state.attract) {
     // Performance harness escape hatch. The normal game never defines this;

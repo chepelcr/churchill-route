@@ -9,6 +9,8 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
 import { villaEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
+import { rideIds } from "./feriaVisit.js";
+import { economy } from "./economy.js";
 import { t } from "../i18n/index.js";
 import { attachTouch, attachThrottle } from "./input.js";
 import { update } from "./physics.js";
@@ -124,8 +126,15 @@ async function toggleParkWalk() {
   return true;
 }
 
-const enterVilla = (stillHere) => enterOnFoot(stillHere, villaEntrance, { villaIntro: true });
-const enterFeria = (stillHere) => enterOnFoot(stillHere, feriaEntrance, { place: FERIA_DESTINATION });
+const enterVilla = (stillHere) => enterOnFoot(stillHere, villaEntrance, { intro: "villa" });
+const enterFeria = (stillHere) => enterOnFoot(stillHere, feriaEntrance, { place: FERIA_DESTINATION, intro: "feria" });
+/** Entrar por un enlace o un código (`app/launch.js`): el regalo queda guardado antes de abrir el lugar. */
+async function enterLaunch(link, stillHere) {
+  const gift = link.gift && economy.claimGift(link.id, link.gift, rideIds());
+  if (!await { feria: enterFeria, villa: enterVilla }[link.to](stillHere)) return false;
+  if (gift && state.parkWalk) state.parkWalk.welcome = t(`launch.${link.id}.gift`);   // se dice al terminar de bajar
+  return true;
+}
 /** Entrar de una vez a pie a un lugar, de noche y con sus luces: `entrance` dice dónde se aparece. */
 async function enterOnFoot(stillHere, entrance, opts) {
   state.parkWalkLoading = true;
@@ -145,7 +154,7 @@ async function enterOnFoot(stillHere, entrance, opts) {
 }
 
 export const Game = {
-  enterVilla, enterFeria, enterPenalties,
+  enterVilla, enterFeria, enterPenalties, enterLaunch,
   state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
   ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
   // The estero's contents, for the console and for the checks in tools/. The

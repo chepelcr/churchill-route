@@ -505,20 +505,6 @@ function drawTrain(tr, t) {
   });
 }
 
-function drawGull(g) {
-  paintActor(ctx, ACTORS, "gull", actorFrame("gull", g));
-}
-
-/** UNA ORDA POSADA — la misma gaviota del catálogo, muchas veces.
- *
- *  No hay un segundo pájaro y no debe haberlo: una bandada dibujada con su
- *  propio arte se despega del ave que ya existe en cuanto alguien retoque una.
- *  Lo único propio de la orda es la DISPOSICIÓN — dónde está cada una y cuánto
- *  ha levantado el vuelo — y eso vive en la entidad, no en el arte.
- *
- *  `lift` es lo que hace legible el estorbo ANTES de llegar: la bandada se alza
- *  cuando el carro se acerca, así que se ve venir y se puede rodear. Una nube
- *  que sólo reacciona al chocarla sería un castigo, no un obstáculo. */
 /** «ARRIBA DE LA PANTALLA», en el mundo: lo que se levanta del suelo sube en
  *  la pantalla, no hacia el norte. Con la cámara derecha es (0, -k), lo de
  *  siempre; en El Cocal (90°) el norte del mundo es la derecha de la pantalla
@@ -528,13 +514,6 @@ function screenUp(k) {
   return r ? [-Math.sin(r) * k, -Math.cos(r) * k] : [0, -k];
 }
 
-function drawGullFlock(f) {
-  for (const b of f.birds) {
-    const [ux, uy] = screenUp(b.lift * 9);
-    drawGull({ x: f.x + b.dx + ux, y: f.y + b.dy + uy,
-               vx: f.vx || 1, vy: f.vy, ph: b.ph });
-  }
-}
 // The boats on the water. Both were flat rectangles seen from directly above,
 // which is not how anything else in this game is drawn: the loading screen's
 // little lancha has a white hull, a red boot-top and a cabin, and that is the
@@ -1138,4 +1117,4 @@ function drawPlayerCarrying(p, veh) {
 }
 
 export {
-  drawGullFlock, drawAnimal, drawArcadeCoin, drawBeachBall, drawMatch, drawBoat, drawCar, drawFisher, drawGull, drawPed, drawSchool, drawPlayer, drawPlayerCarrying, drawSwimmer, drawTargetCustomer, drawTrain, drawTurnWind, drawVendor, paintHull, paintVehicle, paintVehicleModel, vehicleModelBounds };
+  drawAnimal, drawArcadeCoin, drawBeachBall, drawMatch, drawBoat, drawCar, drawFisher, drawPed, drawSchool, drawPlayer, drawPlayerCarrying, drawSwimmer, drawTargetCustomer, drawTrain, drawTurnWind, drawVendor, paintHull, paintVehicle, paintVehicleModel, vehicleModelBounds };

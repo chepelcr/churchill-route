@@ -19,6 +19,8 @@ import { motionOf, rideAt } from "/src/game/feriaRides.js";
 import { deckRise } from "/src/domain/feriaDeck.js";
 import { autopilot, createDrone, stepDrone } from "/src/game/drone.js";
 import audio from "/src/assets/audio.json";
+import "@fontsource/bungee/400.css";
+import "@fontsource/space-grotesk/700.css";
 import { FPS, SHOTS, BARS } from "./plan.js";
 
 const dt = 1 / FPS, ppm = W.PX_PER_M, bar = 240 / (audio.voices.dj.bpm || audio.voices.dj.songs[0].bpm);
@@ -29,6 +31,8 @@ export const startOf = SHOTS.map((s, i) => Math.round(SHOTS.slice(0, i).reduce((
 export async function setup(index) {
   const shot = SHOTS[index], canvas = document.querySelector("canvas"), feria = W.FERIA[0];
   const place = (name) => { const A = name === "entrada" ? feria.entrance : W.ATTRACTIONS.find((a) => a.id === name); return [A.x / ppm, A.y / ppm]; };
+  // los rótulos del mundo llevan la letra del juego
+  await Promise.all(["400 40px Bungee", "700 40px 'Space Grotesk'"].map((f) => document.fonts.load(f)));
   setupCanvas(canvas);
   state.progress = loadProgress(); state.player = { name: "Puerto", avatar: DEFAULT_AVATAR };
   await W.ready(feria.cx, feria.cy, 2400, 2000);

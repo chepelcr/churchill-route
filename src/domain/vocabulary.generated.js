@@ -256,6 +256,7 @@ export const UI_SCREEN = Object.freeze({
   TUTBRIEF: "tutbrief",
   VEHPICK: "vehpick",
   PASSAGE: "passage",
+  LAUNCH: "launch",
   PENALTIES: "penalties",
   PLAYING: "playing",
   PAUSED: "paused",
@@ -267,7 +268,7 @@ export const UI_SCREEN = Object.freeze({
   PROFILE: "profile",
   AVATAR: "avatar",
 });
-export const UI_SCREEN_VALUES = Object.freeze(["boot", "intro", "title", "stagepick", "realmpick", "brief", "modebrief", "tutbrief", "vehpick", "passage", "penalties", "playing", "paused", "over", "settings", "supporters", "shop", "railway", "profile", "avatar"]);
+export const UI_SCREEN_VALUES = Object.freeze(["boot", "intro", "title", "stagepick", "realmpick", "brief", "modebrief", "tutbrief", "vehpick", "passage", "launch", "penalties", "playing", "paused", "over", "settings", "supporters", "shop", "railway", "profile", "avatar"]);
 
 export const COIN_TYPE = Object.freeze({
   GOLD: "gold",

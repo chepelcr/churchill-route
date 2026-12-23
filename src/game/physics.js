@@ -19,7 +19,7 @@ import { advanceStroller, strollFree } from "./strollers.js";
 import { keepApart } from "./crowd.js";
 import { advanceMatches, inTribune, maintainPenaltyOffer } from "./matches.js";
 import { onIsle } from "./feriaRides.js";
-import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, petFree } from "./spawns.js";
+import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, flockSpot, petFree } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
 import { sfx } from "./audio.js";
@@ -41,6 +41,7 @@ import { updateEditorTriggers } from "./editorGameplay.js";
 import { collideGates, updateGates } from "./gates.js";
 import { activeEditorBoost, tickEditorBoosts } from "./editorContent.js";
 import { nearestEdgePoint, pointInPoly } from "../domain/geometry.js";
+import { advanceFlock, advanceLoner, advanceRaid, newRaid, raidPlan } from "./gulls.js";
 import { diskContact, gridContact, roadEdges, tankCollider, vehicleFootprint } from "./vehicleContact.js";
 import { seasonSolids } from "../content/seasons.js";
 
@@ -216,7 +217,6 @@ export function update(dt) {
   // ESTERO rather than by standing on a hull that is under way. `modes.js`
   // starts it for the crossing stage; in Recorrer, swapping to a lancha at the
   // muelle is what arms it (see `takeTheLancha`).
-  state.gullBlind = Math.max(0, (state.gullBlind || 0) - dt);
   state.aboard = aboard ? aboard.id : null;
   // AT SEA. The melt and the surf both key off this, and both are declared up
   // here so neither reads it before it exists (it used to be defined 60 lines
@@ -1172,6 +1172,30 @@ const crowdWalking = (pe) => pe.pet ? !(pe.pause > 0) : pe.stroll ? !(pe.stroll.
 // World-entity advancement (traffic, pedestrians, animals, gulls, boats,
 // floats/particles). Also drives the menu attract mode, where there is no
 // player: withPlayer=false skips every player-proximity interaction.
+// LAS GAVIOTAS (`gulls.js`): las sueltas, las bandadas y las que se le tiran al vehículo. Lo que roban sale del pedido.
+function advanceBirds(dt, withPlayer) {
+  const p = state.p, driving = withPlayer && !state.parkWalk && !state.shootout, who = withPlayer && state.parkWalk ? state.parkWalk.actor : p;
+  for (const g of gulls) advanceLoner(g, dt);
+  for (const f of gullFlocks) {
+    advanceFlock(f, dt, (F) => withPlayer ? Math.hypot(F.x - who.x, F.y - who.y) : Infinity, flockSpot);
+    if (f.took) { f.took = false; sfx.play("gull_wings"); if (driving && Math.hypot(p.vx, p.vy) > 60) steal(null, 0.5); }
+  }
+  const raid = state.gullRaid ??= newRaid();
+  const plan = driving && !state.over && !(state.veh?.medium === VEHICLE_MEDIUM.WATER) ? raidPlan(raid, { hazard: state.stage?.hazards?.gullRaid, deliveries: state.stageDeliveries, mode: state.stage ? null : state.mode, dt }) : null;
+  if (plan && !raid.tip) { raid.tip = true; state.storyTip = t("tip.gulls"); }
+  if (plan || raid.birds.length) advanceRaid(raid, who, plan, dt, {
+    dive: () => sfx.play("gull_cry"),
+    hit: (b) => { state.cam.shake = Math.max(state.cam.shake, SIM.gulls.dive.shake); p.vx *= SIM.gulls.dive.slowK; p.vy *= SIM.gulls.dive.slowK; sfx.play("gull_peck"); steal(b, 1); },
+  });
+}
+function steal(b, k) {
+  const p = state.p, at = b || p;
+  for (let i = 0; i < 9 * k; i++) state.particles.push({ x: at.x, y: at.y, vx: (Math.random() - 0.5) * 130, vy: (Math.random() - 0.5) * 130, life: 0.9, r: 2.2, c: ACTORS.actors.gull.view3d.inks.white });
+  if (!state.carrying) return;
+  state.carrying.melt = Math.min(state.carrying.total, state.carrying.melt + state.carrying.total * SIM.gulls.dive.meltK * k);
+  if (b) pushFloat(p.x, p.y, 18, t("float.gull"), ACTORS.actors.gull.view3d.inks.bill);
+}
+
 export function advanceEntities(dt, withPlayer = true) {
   const p = state.p;
 
@@ -1253,44 +1277,7 @@ export function advanceEntities(dt, withPlayer = true) {
   // the rails aren't drivable)
   for (const tr of trains) advanceTrain(tr, dt);
 
-  // Gulls
-  for (const g of gulls) {
-    g.x += g.vx * dt; g.y += g.vy * dt; g.ph += dt * 8;
-    if (g.x < 0) g.x = W.W; if (g.x > W.W) g.x = 0;
-    // Gulls hover over open water; if one drifts over land, steer it back.
-    if (!W.inWater(g.x, g.y)) g.vy = -g.vy || 20;
-    if (withPlayer && state.carrying && Math.hypot(g.x - p.x, g.y - p.y) < 70 && Math.random() < 0.005) {
-      if (Math.random() < 0.3) dropOrder();
-    }
-  }
-  // LAS ORDAS. Una bandada posada deriva despacio; cuando el carro entra en
-  // ella ALZA EL VUELO — y eso es el estorbo: la nube te ciega y te puede tumbar
-  // el churchill. `gullBlind` y su pintor ya existían para la Travesía y no los
-  // usaba nadie más; aquí es exactamente el mismo efecto y no un segundo.
-  //
-  // Se ESQUIVA, no se atraviesa: por eso el radio es generoso y el aviso es
-  // visual (los pájaros se levantan antes de que llegues), no un golpe seco.
-  for (const f of gullFlocks) {
-    f.x += f.vx * dt; f.y += f.vy * dt;
-    f.spooked = Math.max(0, f.spooked - dt);
-    const d = Math.hypot(f.x - p.x, f.y - p.y);
-    if (withPlayer && d < f.r + 40) {
-      f.spooked = 1.2;
-      // huyen del carro, no en una dirección inventada
-      const k = 26 / (d || 1);
-      f.vx += (f.x - p.x) * k * dt; f.vy += (f.y - p.y) * k * dt;
-    }
-    const sp = Math.hypot(f.vx, f.vy);
-    if (sp > 70) { f.vx *= 70 / sp; f.vy *= 70 / sp; }
-    for (const b of f.birds) {
-      b.ph += dt * (6 + f.spooked * 10);
-      b.lift += ((f.spooked ? 1 : 0) - b.lift) * Math.min(1, dt * 4);
-    }
-    if (withPlayer && d < f.r) {
-      state.gullBlind = Math.max(state.gullBlind || 0, 0.55);
-      if (state.carrying && Math.random() < 0.012) dropOrder();
-    }
-  }
+  advanceBirds(dt, withPlayer);
 
   // Boats drift
   for (const b of boats) {

@@ -4,19 +4,21 @@
 // with edge detection and a repeat gate, which driving input doesn't need.
 import { useState, useEffect, useRef } from "react";
 import { sfx } from "../game/audio.js";
+import { rowStep } from "./menuRows.js";
 
 const REPEAT_MS = 220;
 
-export function useMenuNav({ count, cols = 1, onSelect, onBack }) {
+/** `rows`: cuántas opciones lleva cada fila (`menuRows.js`), si no son todas iguales; si no, `cols`. */
+export function useMenuNav({ count, cols = 1, rows = null, onSelect, onBack }) {
   const [idx, setIdx] = useState(0);
   const ref = useRef({});
-  ref.current = { idx, count, cols, onSelect, onBack };
+  ref.current = { idx, count, cols, rows, onSelect, onBack };
 
   useEffect(() => {
     const move = (dir) => {
-      const { idx, count, cols } = ref.current;
+      const { idx, count, cols, rows } = ref.current;
       const delta = dir === "left" ? -1 : dir === "right" ? 1 : dir === "up" ? -cols : cols;
-      const next = Math.max(0, Math.min(count - 1, idx + delta));
+      const next = rows && (dir === "up" || dir === "down") ? rowStep(rows, idx, dir === "up" ? -1 : 1) : Math.max(0, Math.min(count - 1, idx + delta));
       if (next !== idx) { setIdx(next); sfx.play("menu_move"); }
       return next !== idx;
     };

@@ -29,7 +29,7 @@
     "smoke:walkperf": "node tools/smoke-walk-perf.mjs",
     "test:sky": "node --test tools/test-sky.mjs",
     "smoke:mixed": "node tools/smoke-render-zones.mjs",
-    "test:progress": "node --test tools/test-progress.mjs",
+    "test:progress": "node --test tools/test-progress.mjs tools/test-menu-rows.mjs",
     "test:feria3d": "node --test tools/test-feria3d.mjs tools/test-feria-motion.mjs",
     "smoke:football": "node --test tools/test-football.mjs",
     "smoke:penalties": "node tools/smoke-penalties.mjs",

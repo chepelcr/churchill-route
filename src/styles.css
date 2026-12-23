@@ -298,6 +298,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 }
 @media (max-width: 720px) {
   .modes { grid-template-columns: 1fr !important; }
+  .modes > .mode { grid-column: auto !important; }
 }
 .mode {
   background: rgba(var(--panel-rgb),0.64); border: 1px solid rgba(var(--sky-rgb),0.32);

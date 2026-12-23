@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { villa } from "../../content/seasons.js";
 import { useMenuNav } from "../useMenuNav.js";
+import { MAX_PER_ROW, menuRows } from "../menuRows.js";
 import { sfx } from "../../game/audio.js";
 import { useT } from "../../i18n/index.js";
 import Icon from "../Icon.jsx";
@@ -19,8 +20,8 @@ export default function RealmPick({ onPick, onBack, onPenalties, onVilla }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const options = [...REALMS, { id: "penalties", icon: "target", swatch: "var(--hot)" }, ...(villa() ? [{ id: "villa", icon: "fir", swatch: "var(--gold)" }] : [])];
-  // hasta tres opciones van en una fila; con cuatro, dos y dos
-  const cols = options.length > 3 ? 2 : options.length;
+  // las filas salen de cuántas opciones haya (`menuRows.js`); en la retícula de seis, una de tres ocupa 2 y una de dos, 3
+  const rows = menuRows(options.length), spans = rows.flatMap((n) => Array(n).fill(6 / n));
   async function pick(id) {
     if (!id || busy) return;
     sfx.play("menu_select");
@@ -36,7 +37,7 @@ export default function RealmPick({ onPick, onBack, onPenalties, onVilla }) {
     }
   }
   const [idx, setIdx] = useMenuNav({
-    count: options.length, cols,
+    count: options.length, rows,
     onSelect: i => pick(options[i]?.id),
     onBack,
   });
@@ -49,9 +50,9 @@ export default function RealmPick({ onPick, onBack, onPenalties, onVilla }) {
       <div className="title-sub">{t("realm.sub")}</div>
     </>,
     realms: () => (
-      <div className="modes" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, maxWidth: cols === 3 ? 840 : 640, margin: "16px auto" }}>
+      <div className="modes" style={{ gridTemplateColumns: "repeat(6, minmax(0, 1fr))", maxWidth: rows[0] === MAX_PER_ROW ? 840 : 640, margin: "16px auto" }}>
         {options.map((r, i) => (
-          <button key={r.id} data-realm={r.id} disabled={!!busy}
+          <button key={r.id} data-realm={r.id} disabled={!!busy} style={{ gridColumn: `span ${spans[i]}` }}
             className={"mode" + (idx === i ? " focused" : "")}
             onMouseEnter={() => setIdx(i)} onClick={() => pick(r.id)}>
             <div className="mt">

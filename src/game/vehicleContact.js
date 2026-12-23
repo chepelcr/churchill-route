@@ -19,7 +19,7 @@ function outline(key, veh, ppm) {
     line(pts, width) { for (const [x, y] of pts) box(x, y, 0, 0, width, width); },
     ball([x, y], r) { box(x, y, 0, 0, 2 * r, 2 * r); },
   };
-  if (veh.body3d) rigBoxes(rig, displayBody(key, veh), veh.w / 2, veh.h / 2, ink => ink, ppm);
+  if (veh.body3d) rigBoxes(rig, displayBody(key, veh), veh.w / 2, veh.h / 2, ink => ink, ppm * (veh.bodyK || 1));
   if (!points.length) box(0, 0, 0, 0, veh.w, veh.h);
 
   return convexHull(points);
@@ -27,17 +27,24 @@ function outline(key, veh, ppm) {
 
 // Teorema de ejes separadores. Al girar se preparan los planos del contorno
 // y los cuatro de la celda. La traslación reutiliza esos planos en cada subpaso.
-export function vehicleFootprint(key, veh, angle, ppm) {
+// `core`: el mismo carro sin lo que sobresale a lo largo (tan largo como ancho). Es lo que choca mientras se da la
+// vuelta en una calle donde el carro entero no cabe atravesado (`physics.js → p.tight`).
+export function vehicleFootprint(key, veh, angle, ppm, core = false) {
   let model = outlines.get(veh);
   if (!model || model.key !== key || model.ppm !== ppm || model.w !== veh.w || model.h !== veh.h) {
     model = { key, ppm, w: veh.w, h: veh.h, hull: outline(key, veh, ppm) };
     outlines.set(veh, model);
   }
-  if (model.pose?.angle === angle) return model.pose;
+  const slot = core ? "corePose" : "pose";
+  if (model[slot]?.angle === angle) return model[slot];
+  if (core && !model.core) {
+    const half = Math.max(...model.hull.map(([, v]) => Math.abs(v)));
+    model.core = convexHull(model.hull.map(([u, v]) => [Math.max(-half, Math.min(half, u)), v]));
+  }
   const c = Math.cos(angle), s = Math.sin(angle);
-  const vertices = model.hull.map(([u,v]) => [u*c - v*s, u*s + v*c]);
-  model.pose = { angle, ...footprint(vertices) };
-  return model.pose;
+  const vertices = (core ? model.core : model.hull).map(([u,v]) => [u*c - v*s, u*s + v*c]);
+  model[slot] = { angle, ...footprint(vertices) };
+  return model[slot];
 }
 
 function footprint(vertices) {

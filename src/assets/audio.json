@@ -50,7 +50,7 @@
   },
   "recipes": {
     "_note": "One-shots, as a list of steps. `tone` is an oscillator with an optional glide and lowpass; `noise` is a burst of the shared white-noise buffer through an optional bandpass. `at` is seconds from the trigger, which is how a three-note arpeggio is three steps and not three timers.",
-    "_units": "`from`/`to` Hz, `dur`/`at` seconds, `gain` 0..1, `filterHz`/`band` Hz.",
+    "_units": "`from`/`to` Hz, `dur`/`at` seconds, `gain` 0..1, `filterHz`/`band` Hz; `hold` 0..1, la parte de la nota que se sostiene antes de apagarse.",
     "whistle": {
       "bus": "sfx",
       "note": "el pito del árbitro: dos tonos muy juntos que baten, con la bolita (el ruido) encima",
@@ -320,6 +320,128 @@
         }
       ]
     },
+    "veh_freewheel": {"bus": "engine", "note": "el piñón libre: un clic por diente", "steps": [
+      {"noise": {"dur": 0.012, "gain": 0.05, "band": 5200}},
+      {"tone": {"type": "square", "from": 2600, "to": 1500, "dur": 0.008, "gain": 0.012}}
+    ]},
+    "veh_squeak": {"bus": "engine", "note": "la bici banana: el chirrido metálico de una cadena sin aceite, hiii-ñi", "steps": [
+      {"tone": {"type": "triangle", "from": 1850, "to": 2650, "dur": 0.13, "gain": 0.03, "at": 0}},
+      {"tone": {"type": "triangle", "from": 1906, "to": 2730, "dur": 0.13, "gain": 0.02, "at": 0}},
+      {"tone": {"type": "triangle", "from": 3737, "to": 5353, "dur": 0.13, "gain": 0.009, "at": 0}},
+      {"noise": {"dur": 0.13, "gain": 0.014, "at": 0, "band": 4200}},
+      {"tone": {"type": "triangle", "from": 2700, "to": 2050, "dur": 0.16, "gain": 0.03, "at": 0.17}},
+      {"tone": {"type": "triangle", "from": 2781, "to": 2112, "dur": 0.16, "gain": 0.02, "at": 0.17}},
+      {"tone": {"type": "triangle", "from": 5454, "to": 4141, "dur": 0.16, "gain": 0.009, "at": 0.17}},
+      {"noise": {"dur": 0.16, "gain": 0.014, "at": 0.17, "band": 4200}}
+    ]},
+    "veh_bell": {"bus": "engine", "note": "la chopper: la campanita del manubrio, rin-rin (parciales de campana, sin armonía de cuerda)", "steps": [
+      {"tone": {"type": "sine", "from": 2093, "dur": 0.34, "gain": 0.05, "at": 0.0}},
+      {"tone": {"type": "sine", "from": 3322, "dur": 0.2, "gain": 0.028, "at": 0.0}},
+      {"tone": {"type": "sine", "from": 5290, "dur": 0.09, "gain": 0.015, "at": 0.0}},
+      {"tone": {"type": "sine", "from": 2093, "dur": 0.34, "gain": 0.035, "at": 0.052}},
+      {"tone": {"type": "sine", "from": 3322, "dur": 0.2, "gain": 0.019, "at": 0.052}},
+      {"tone": {"type": "sine", "from": 5290, "dur": 0.09, "gain": 0.011, "at": 0.052}},
+      {"tone": {"type": "sine", "from": 2093, "dur": 0.34, "gain": 0.05, "at": 0.104}},
+      {"tone": {"type": "sine", "from": 3322, "dur": 0.2, "gain": 0.028, "at": 0.104}},
+      {"tone": {"type": "sine", "from": 5290, "dur": 0.09, "gain": 0.015, "at": 0.104}},
+      {"tone": {"type": "sine", "from": 2093, "dur": 0.34, "gain": 0.035, "at": 0.156}},
+      {"tone": {"type": "sine", "from": 3322, "dur": 0.2, "gain": 0.019, "at": 0.156}},
+      {"tone": {"type": "sine", "from": 5290, "dur": 0.09, "gain": 0.011, "at": 0.156}},
+      {"tone": {"type": "sine", "from": 2093, "dur": 0.34, "gain": 0.05, "at": 0.208}},
+      {"tone": {"type": "sine", "from": 3322, "dur": 0.2, "gain": 0.028, "at": 0.208}},
+      {"tone": {"type": "sine", "from": 5290, "dur": 0.09, "gain": 0.015, "at": 0.208}},
+      {"tone": {"type": "sine", "from": 2093, "dur": 0.34, "gain": 0.035, "at": 0.44}},
+      {"tone": {"type": "sine", "from": 3322, "dur": 0.2, "gain": 0.019, "at": 0.44}},
+      {"tone": {"type": "sine", "from": 5290, "dur": 0.09, "gain": 0.011, "at": 0.44}},
+      {"tone": {"type": "sine", "from": 2093, "dur": 0.34, "gain": 0.05, "at": 0.492}},
+      {"tone": {"type": "sine", "from": 3322, "dur": 0.2, "gain": 0.028, "at": 0.492}},
+      {"tone": {"type": "sine", "from": 5290, "dur": 0.09, "gain": 0.015, "at": 0.492}},
+      {"tone": {"type": "sine", "from": 2093, "dur": 0.34, "gain": 0.035, "at": 0.544}},
+      {"tone": {"type": "sine", "from": 3322, "dur": 0.2, "gain": 0.019, "at": 0.544}},
+      {"tone": {"type": "sine", "from": 5290, "dur": 0.09, "gain": 0.011, "at": 0.544}},
+      {"tone": {"type": "sine", "from": 2093, "dur": 0.34, "gain": 0.05, "at": 0.596}},
+      {"tone": {"type": "sine", "from": 3322, "dur": 0.2, "gain": 0.028, "at": 0.596}},
+      {"tone": {"type": "sine", "from": 5290, "dur": 0.09, "gain": 0.015, "at": 0.596}}
+    ]},
+    "veh_scooter": {"bus": "engine", "note": "el pitillo de la scooter: pi-pí, agudo y corto", "steps": [
+      {"tone": {"type": "square", "from": 880, "to": 867, "dur": 0.1, "gain": 0.034, "at": 0, "filterHz": 5200, "hold": 0.7}},
+      {"tone": {"type": "square", "from": 1112, "to": 1095, "dur": 0.1, "gain": 0.034, "at": 0, "filterHz": 5200, "hold": 0.7}},
+      {"tone": {"type": "square", "from": 880, "to": 867, "dur": 0.17, "gain": 0.034, "at": 0.15, "filterHz": 5200, "hold": 0.7}},
+      {"tone": {"type": "square", "from": 1112, "to": 1095, "dur": 0.17, "gain": 0.034, "at": 0.15, "filterHz": 5200, "hold": 0.7}}
+    ]},
+    "veh_tuktuk": {"bus": "engine", "note": "el pito de pera del tuktuk: mec-mec, que baja al soltar la goma", "steps": [
+      {"tone": {"type": "sawtooth", "from": 415, "to": 300, "dur": 0.17, "gain": 0.07, "at": 0, "filterHz": 2200}},
+      {"tone": {"type": "square", "from": 830, "to": 590, "dur": 0.13, "gain": 0.022, "at": 0, "filterHz": 2600}},
+      {"noise": {"dur": 0.05, "gain": 0.02, "at": 0, "band": 900}},
+      {"tone": {"type": "sawtooth", "from": 415, "to": 300, "dur": 0.17, "gain": 0.07, "at": 0.24, "filterHz": 2200}},
+      {"tone": {"type": "square", "from": 830, "to": 590, "dur": 0.13, "gain": 0.022, "at": 0.24, "filterHz": 2600}},
+      {"noise": {"dur": 0.05, "gain": 0.02, "at": 0.24, "band": 900}}
+    ]},
+    "veh_pickup": {"bus": "engine", "note": "la bocina del pickup: dos cornetas gruesas a una tercera, poom-poooom", "steps": [
+      {"tone": {"type": "sawtooth", "from": 311, "to": 306, "dur": 0.16, "gain": 0.05, "at": 0, "filterHz": 1500, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 392, "to": 386, "dur": 0.16, "gain": 0.05, "at": 0, "filterHz": 1500, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 313.5, "to": 309, "dur": 0.16, "gain": 0.05, "at": 0, "filterHz": 1500, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 311, "to": 306, "dur": 0.5, "gain": 0.05, "at": 0.26, "filterHz": 1500, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 392, "to": 386, "dur": 0.5, "gain": 0.05, "at": 0.26, "filterHz": 1500, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 313.5, "to": 309, "dur": 0.5, "gain": 0.05, "at": 0.26, "filterHz": 1500, "hold": 0.7}}
+    ]},
+    "veh_jeep": {"bus": "engine", "note": "el Jeep: una trompeta que toca su diana (melodía propia)", "steps": [
+      {"noise": {"dur": 0.03, "gain": 0.012, "at": 0, "band": 1800}},
+      {"tone": {"type": "sawtooth", "from": 380, "to": 392, "dur": 0.11, "gain": 0.052, "at": 0, "filterHz": 3600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 393.6, "dur": 0.11, "gain": 0.03, "at": 0, "filterHz": 3000, "hold": 0.7}},
+      {"tone": {"type": "square", "from": 784, "dur": 0.077, "gain": 0.008, "at": 0, "filterHz": 4200, "hold": 0.7}},
+      {"noise": {"dur": 0.03, "gain": 0.012, "at": 0.13, "band": 1800}},
+      {"tone": {"type": "sawtooth", "from": 507, "to": 523, "dur": 0.11, "gain": 0.052, "at": 0.13, "filterHz": 3600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 525.1, "dur": 0.11, "gain": 0.03, "at": 0.13, "filterHz": 3000, "hold": 0.7}},
+      {"tone": {"type": "square", "from": 1046, "dur": 0.077, "gain": 0.008, "at": 0.13, "filterHz": 4200, "hold": 0.7}},
+      {"noise": {"dur": 0.03, "gain": 0.012, "at": 0.26, "band": 1800}},
+      {"tone": {"type": "sawtooth", "from": 639, "to": 659, "dur": 0.11, "gain": 0.052, "at": 0.26, "filterHz": 3600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 661.6, "dur": 0.11, "gain": 0.03, "at": 0.26, "filterHz": 3000, "hold": 0.7}},
+      {"tone": {"type": "square", "from": 1318, "dur": 0.077, "gain": 0.008, "at": 0.26, "filterHz": 4200, "hold": 0.7}},
+      {"noise": {"dur": 0.03, "gain": 0.012, "at": 0.39, "band": 1800}},
+      {"tone": {"type": "sawtooth", "from": 760, "to": 784, "dur": 0.26, "gain": 0.052, "at": 0.39, "filterHz": 3600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 787.1, "dur": 0.26, "gain": 0.03, "at": 0.39, "filterHz": 3000, "hold": 0.7}},
+      {"tone": {"type": "square", "from": 1568, "dur": 0.182, "gain": 0.008, "at": 0.39, "filterHz": 4200, "hold": 0.7}},
+      {"noise": {"dur": 0.03, "gain": 0.012, "at": 0.68, "band": 1800}},
+      {"tone": {"type": "sawtooth", "from": 639, "to": 659, "dur": 0.11, "gain": 0.052, "at": 0.68, "filterHz": 3600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 661.6, "dur": 0.11, "gain": 0.03, "at": 0.68, "filterHz": 3000, "hold": 0.7}},
+      {"tone": {"type": "square", "from": 1318, "dur": 0.077, "gain": 0.008, "at": 0.68, "filterHz": 4200, "hold": 0.7}},
+      {"noise": {"dur": 0.03, "gain": 0.012, "at": 0.81, "band": 1800}},
+      {"tone": {"type": "sawtooth", "from": 760, "to": 784, "dur": 0.62, "gain": 0.052, "at": 0.81, "filterHz": 3600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 787.1, "dur": 0.62, "gain": 0.03, "at": 0.81, "filterHz": 3000, "hold": 0.7}},
+      {"tone": {"type": "square", "from": 1568, "dur": 0.434, "gain": 0.008, "at": 0.81, "filterHz": 4200, "hold": 0.7}}
+    ]},
+    "veh_shift": {"bus": "engine", "note": "el cambio de marcha del Turbo Churchill: el corte del motor y el petardo del escape", "steps": [
+      {"noise": {"dur": 0.05, "gain": 0.09, "band": 420}},
+      {"noise": {"dur": 0.03, "gain": 0.05, "band": 2400, "at": 0.012}},
+      {"tone": {"type": "sawtooth", "from": 520, "to": 170, "dur": 0.07, "gain": 0.035, "filterHz": 1800}}
+    ]},
+    "veh_turbo": {"bus": "engine", "note": "el Turbo Churchill: el turbo que descarga, psssh, con su silbido", "steps": [
+      {"noise": {"dur": 0.42, "gain": 0.06, "band": 3400}},
+      {"noise": {"dur": 0.28, "gain": 0.035, "band": 6200, "at": 0.03}},
+      {"tone": {"type": "sine", "from": 3100, "to": 1100, "dur": 0.36, "gain": 0.018}}
+    ]},
+    "veh_panga": {"bus": "engine", "note": "la panga: el caracol de los pescadores, un soplo largo", "steps": [
+      {"tone": {"type": "triangle", "from": 196, "to": 220, "dur": 0.95, "gain": 0.11, "filterHz": 1200, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 197.4, "to": 221.5, "dur": 0.9, "gain": 0.03, "filterHz": 900, "hold": 0.7}},
+      {"noise": {"dur": 0.5, "gain": 0.02, "band": 700}}
+    ]},
+    "veh_lanchataxi": {"bus": "engine", "note": "la lancha taxi: la campana de abordar, dos toques", "steps": [
+      {"tone": {"type": "sine", "from": 740, "dur": 1.0, "gain": 0.06, "at": 0}},
+      {"tone": {"type": "sine", "from": 1221, "dur": 0.7, "gain": 0.035, "at": 0}},
+      {"tone": {"type": "sine", "from": 2840, "dur": 0.35, "gain": 0.014, "at": 0}},
+      {"tone": {"type": "sine", "from": 740, "dur": 1.0, "gain": 0.06, "at": 0.38}},
+      {"tone": {"type": "sine", "from": 1221, "dur": 0.7, "gain": 0.035, "at": 0.38}},
+      {"tone": {"type": "sine", "from": 2840, "dur": 0.35, "gain": 0.014, "at": 0.38}}
+    ]},
+    "veh_deslizador": {"bus": "engine", "note": "el deslizador: bocina de aire, tres toques", "steps": [
+      {"tone": {"type": "sawtooth", "from": 494, "to": 487, "dur": 0.12, "gain": 0.045, "at": 0, "filterHz": 2600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 622, "to": 613, "dur": 0.12, "gain": 0.045, "at": 0, "filterHz": 2600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 494, "to": 487, "dur": 0.12, "gain": 0.045, "at": 0.17, "filterHz": 2600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 622, "to": 613, "dur": 0.12, "gain": 0.045, "at": 0.17, "filterHz": 2600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 494, "to": 487, "dur": 0.42, "gain": 0.045, "at": 0.34, "filterHz": 2600, "hold": 0.7}},
+      {"tone": {"type": "sawtooth", "from": 622, "to": 613, "dur": 0.42, "gain": 0.045, "at": 0.34, "filterHz": 2600, "hold": 0.7}}
+    ]},
     "_coded": "`horn` and `combo` keep their code and are not here. The horn is two blasts of a three-note chord, each note doubled by a twin detuned 0.6 % so the pair BEATS — that beating is what makes a horn sound like air and not like a bass note — and expressing a nested loop over an interval table as JSON would be arithmetic in JSON. `combo` scales its pitch with the streak, so it is a function of an argument, not a fixed list."
   },
   "voices": {
@@ -412,7 +534,14 @@
     },
     "icecream": {
       "bus": "music",
-      "note": "the cart's melody while you are carrying"
+      "note": "EL CARRITO DE HELADOS: su cajita de música suena siempre que lo manejás —bajita vacío, entera con un churchill a bordo— y la radio se hace a un lado (`duck`). Dos frases propias en do mayor que se turnan, con un toque de campana al empezar; cada nota es [Hz, cuándo, cuánto dura] en segundos, y `everyS` lo que hay de una frase a la otra.",
+      "level": {"empty": 0.45, "carrying": 1}, "duck": 0.75, "everyS": 6.4,
+      "gain": 0.05, "shineGain": 0.016, "bassGain": 0.03, "bell": {"hz": 2093, "gain": 0.02},
+      "bass": [[262, 0, 0.3], [330, 0.72, 0.3], [349, 1.44, 0.3], [294, 2.16, 0.3], [262, 2.88, 0.5]],
+      "phrases": [
+        [[784, 0, 0.2], [659, 0.24, 0.2], [784, 0.48, 0.2], [1047, 0.72, 0.42], [988, 1.2, 0.2], [880, 1.44, 0.2], [784, 1.68, 0.44], [698, 2.16, 0.2], [880, 2.4, 0.2], [784, 2.64, 0.2], [659, 2.88, 0.2], [587, 3.12, 0.2], [523, 3.36, 0.6]],
+        [[659, 0, 0.2], [698, 0.24, 0.2], [784, 0.48, 0.42], [1047, 0.96, 0.2], [1175, 1.2, 0.2], [1319, 1.44, 0.42], [1175, 1.92, 0.2], [1047, 2.16, 0.2], [880, 2.4, 0.2], [988, 2.64, 0.2], [1047, 2.88, 0.7]]
+      ]
     },
     "dj": {
       "bus": "music",

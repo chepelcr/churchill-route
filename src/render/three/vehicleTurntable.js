@@ -106,7 +106,7 @@ export function mountVehicle(canvas) {
       const faces = new Faces(), rig = meshRig(faces, 0, 0, 0, 1, 0);
       const K = veh.realM ? FREE_K : 1, [l, w] = veh.realM || [5.2, 5.2 * veh.h / veh.w];
       const hwM = l * K / 2, hhM = w * K / 2;
-      rigBoxes(rig, displayBody(key, veh), hwM, hhM, spec => partColor(spec, veh), K);
+      rigBoxes(rig, displayBody(key, veh), hwM, hhM, spec => partColor(spec, veh), K * (veh.bodyK || 1));
       // QUIEN MANEJA: tu personaje con la misma pose que en el juego (la biela de la bici se arma en este aparejo)
       const d = veh.driver && scaledDriver(veh.driver, K);
       const me = dressForVilla(state.player?.avatar, state.progress?.holiday?.gear, true);

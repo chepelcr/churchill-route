@@ -1005,7 +1005,10 @@ if (process.argv.includes("--emit")) {
   }
   const strip = (pts, w, cls, except, tag) => { for (let k = 0; k + 3 < pts.length; k += 2) { const ax = pts[k], ay = pts[k + 1], bx = pts[k + 2], by2 = pts[k + 3], L = Math.hypot(bx - ax, by2 - ay) || 1, nx = -(by2 - ay) / L * w / 2, ny = (bx - ax) / L * w / 2, ex = (bx - ax) / L * w / 4, ey = (by2 - ay) / L * w / 4;
     fill([ax - ex + nx, ay - ey + ny, bx + ex + nx, by2 + ey + ny, bx + ex - nx, by2 + ey - ny, ax - ex - nx, ay - ey - ny], cls, except, tag); } };
-  const S = (...v) => new Set(v);
+  // UNA CALLE ES CALLE AUNQUE SEA DE BARRO O DE LASTRE (clases 8 y 9): lo que no pisa el asfalto tampoco las pisa a ellas.
+  // Sin esto la playa y el malecón le comían la mitad sur al Paseo León Cortés donde se vuelve de barro, a la entrada
+  // de El Cocal, y el carro chocaba con una pared que no se veía. Lo ya publicado lo repara `tools/emit_streets.py`
+  const S = (...v) => new Set(v.includes(C.road) ? [...v, 8, 9] : v);
   // 1) el mar que tapa la costa vieja (nunca sobre una calle)
   // …ni sobre el TABLADO DE LA FERIA: su cubierta (clase 5) sale sobre pilotes al mar a propósito
   // (`attractions.json → feria.overWater`), y este parche la volvía agua — por eso el carro no pasaba de

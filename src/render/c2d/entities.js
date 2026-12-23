@@ -423,7 +423,7 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   // sombra— y lo que tiene `steer` gira con el manubrio, las manos del chofer incluidas
   const roll = bank ? bank.roll : 0, steer = bank && bank.steer ? { ang: bank.steer, at: bank.steerAt } : null;
   const build = (R) => {
-    if (body && veh.body3d) rigBoxes(R, displayBody(state.vehicleKey, veh), hwM, hhM, ink, zk, steer);
+    if (body && veh.body3d) rigBoxes(R, displayBody(state.vehicleKey, veh), hwM, hhM, ink, zk * (veh.bodyK || 1), steer);
     // LA CARGA CON VOLUMEN, en su lugar del vehículo (`cargo3d`): sólo en 3D; en el lienzo sigue su arte de siempre
     if (body && state.carrying && veh.cargo3d && sink3d() && !R.shadow) paintCargo3d(R, state.vehicleKey, veh, hwM, hhM, zk);
     if (body && (!state.parkWalk || state.parkWalk.progress < 0.5)) vehicleLantern(R, hwM, hhM, veh.heightM * zk);
@@ -1099,7 +1099,7 @@ function paintVehicleModel(g, key, veh, { lean = MODEL_LEAN } = {}) {
   if (veh.body3d || (veh.driver && !veh.heightM)) {
     const hwM = veh.w / 2 / ppm, hhM = veh.h / 2 / ppm, topM = (veh.heightM || 1.5) + 1.5;
     const R = makeRig(g, 0, 0, 0, ppm, cam, "cam", V3D.shade, topM);
-    if (veh.body3d) rigBoxes(R, displayBody(key, veh, false), hwM, hhM, (spec) => partColor(spec, veh));
+    if (veh.body3d) rigBoxes(R, displayBody(key, veh, false), hwM, hhM, (spec) => partColor(spec, veh), veh.bodyK || 1);
     if (veh.driver) paintRider(R, veh.driver, VEHICLE_REG.driver3d, (spec) => partColor(spec, veh), hwM, hhM);
     R.flush();
     return;

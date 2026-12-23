@@ -2,6 +2,8 @@
   "_note": "EL GARAJE, as data. One record per vehicle, holding everything a designer would expect to change: how it drives, what it is made of, what it costs, how it sounds and what it LOOKS like. Four files used to own those five things between them — src/game/vehicles.js (stats), economy.js (price), audio.js (engine voice), and a 90-line if/else chain in c2d/entities.js (the art). What stays engine: the physics, the WebAudio synthesis, and the interpreter that walks `parts`.",
   "version": 1,
   "sizeK": 0.85,
+  "_voice": "CÓMO SUENA CADA VEHÍCULO (`voice`; lo toca `src/game/audio.js → engine`, cada sonido es una receta de `audio.json`): el motor (`type`, `base`+`span` Hz según la velocidad, `filter`, `gain`, `detune`); `motor: false` si no tiene —las bicis—; `roll`, lo que suena al rodar, cada `everyS` [despacio, rápido] segundos; `gears`, marchas: el tono sube y cae `drop` en cada cambio; y `call`, SU SONIDO PROPIO de vez en cuando mientras anda, cada `everyS` [mínimo, máximo] segundos.",
+  "_bodyK": "LA MÁQUINA AL LADO DE QUIEN LA MANEJA (`bodyK` de cada vehículo; sin él, 1): agranda o achica el vehículo ENTERO —largo, ancho, alturas, asiento, manubrio, pedales, choque— y deja a la persona como es (`src/game/vehicles.js → sized`). Pedido el 2026-12-23: la bici le quedaba chica al avatar, y el pickup y el jeep, un poco grandes.",
   "_sizeK": "EL TAMAÑO DE JUEGO DE TODOS LOS VEHÍCULOS, el tuyo y el tráfico (`actors.json → traffic.kinds.<tipo>.gameM`): multiplica `w`/`h` al cargar (`src/game/vehicles.js`), así que mueve igual lo que se ve y lo que choca, en el lienzo y en 3D. Pedido el 2026-12-19: «bastante grande, reduzcamos el tamaño un poco». En 1 es el tamaño de los estilos anteriores.",
   "_geometry": "EVERY NUMBER IS IN THE VEHICLE'S OWN FRAME: centred at (0,0), facing +x, y down. A bare number is PIXELS. A pair [k, px] means k times the HALF-EXTENT of that value's own axis, plus px — so on x, [1,0] is the bow and [-1,3] is three pixels in from the transom; a width of [2,-6] is the full beam less six. That is the exact shape the hand-written art already had (`-veh.w/2 + 3`, `veh.h * 0.45`), which is why it can be transcribed without moving a pixel.",
   "_shapes": "The finite vocabulary the interpreter implements, and the only thing a part may ask for: rect, roundRect, ellipse, disc, poly (with quadratic segments), stripes, strokeRect, stroke. Same contract as the feria's shape DSL — data may compose these, never invent one.",
@@ -528,6 +530,7 @@
   },
   "vehicles": {
     "bici": {
+      "bodyK": 1.25,
       "name": "Bici banana",
       "heightM": 1.65,
       "realM": [1.75, 0.6],
@@ -540,24 +543,24 @@
         {"_": "sigue la curva", "tube": [[0.08, 0, 0.88], [0.36, 0, 0.86]], "wM": 0.055, "ink": "$color"},
         {"_": "el segundo tubo", "tube": [[-0.2, 0, 0.62], [0.1, 0, 0.73]], "wM": 0.04, "ink": "$color"},
         {"_": "sigue", "tube": [[0.1, 0, 0.73], [0.37, 0, 0.76]], "wM": 0.04, "ink": "$color"},
-        {"_": "el tubo de abajo, en ese", "tube": [[0.37, 0, 0.76], [0.22, 0, 0.5]], "wM": 0.06, "ink": "$color"},
-        {"_": "sigue hasta los pedales", "tube": [[0.22, 0, 0.5], [-0.05, 0, 0.4]], "wM": 0.06, "ink": "$color"},
-        {"_": "el tubo del asiento", "tube": [[-0.05, 0, 0.4], [-0.22, 0, 0.88]], "wM": 0.05, "ink": "$color"},
-        {"_": "las vainas de abajo", "tube": [[-0.05, 0, 0.4], [-0.6, 0, 0.35]], "wM": 0.04, "ink": "$color"},
+        {"_": "el tubo de abajo, en ese", "tube": [[0.37, 0, 0.76], [0.27, 0, 0.5]], "wM": 0.06, "ink": "$color"},
+        {"_": "sigue hasta los pedales", "tube": [[0.27, 0, 0.5], [0.08, 0, 0.4]], "wM": 0.06, "ink": "$color"},
+        {"_": "el tubo del asiento", "tube": [[0.08, 0, 0.4], [-0.22, 0, 0.88]], "wM": 0.05, "ink": "$color"},
+        {"_": "las vainas de abajo", "tube": [[0.08, 0, 0.4], [-0.6, 0, 0.35]], "wM": 0.04, "ink": "$color"},
         {"_": "las vainas de arriba", "tube": [[-0.2, 0, 0.74], [-0.6, 0, 0.35]], "wM": 0.035, "ink": "$color"},
         {"_": "la horquilla", "tube": [[0.36, 0, 0.86], [0.6, 0, 0.35]], "wM": 0.05, "ink": "$color", "steer": true},
         {"_": "la potencia", "tube": [[0.35, 0, 0.86], [0.3, 0, 1.08]], "wM": 0.04, "ink": "#3a3a40", "steer": true},
         {"_": "el manubrio, echado hacia atrás", "at": [0.28, 0], "size": [0.05, 0.5], "z": [1.07, 1.12], "ink": "#3a3a40", "steer": true},
         {"_": "un cacho del manubrio", "tube": [[0.3, -0.45, 1.1], [0.12, -0.92, 1.08]], "wM": 0.045, "ink": "$roof", "steer": true},
         {"_": "un cacho del manubrio", "tube": [[0.3, 0.45, 1.1], [0.12, 0.92, 1.08]], "wM": 0.045, "ink": "$roof", "steer": true},
-        {"_": "la canasta", "at": [0.78, 0], "size": [0.17, 0.5], "z": [0.8, 1.02], "ink": "#3a3a40", "steer": true},
-        {"_": "su fondo, que es lo que se ve adentro", "at": [0.78, 0], "size": [0.14, 0.42], "z": [1.02, 1.03], "ink": "#6b6f78", "steer": true},
+        {"_": "la canasta, colgada del manubrio", "at": [0.6, 0], "size": [0.15, 0.5], "z": [0.86, 1.1], "ink": "#3a3a40", "steer": true},
+        {"_": "su fondo, que es lo que se ve adentro", "at": [0.6, 0], "size": [0.12, 0.42], "z": [1.1, 1.11], "ink": "#6b6f78", "steer": true},
         {"_": "la parrilla", "at": [-0.66, 0], "size": [0.2, 0.34], "z": [0.79, 0.81], "ink": "#3a3a40"},
         {"_": "el sillín ancho", "at": [-0.26, 0], "size": [0.15, 0.42], "z": [0.92, 0.98], "ink": "#2a2a30"},
         {"_": "su franja", "at": [-0.3, 0], "size": [0.05, 0.3], "z": [0.98, 0.985], "ink": "$roof"},
-        {"_": "los pedales", "at": [-0.05, 0], "size": [0.1, 0.7], "z": [0.38, 0.42], "ink": "#3a3a40"}
+        {"_": "los pedales", "at": [0.08, 0], "size": [0.1, 0.7], "z": [0.38, 0.42], "ink": "#3a3a40"}
       ],
-      "driver": {"at": [-0.23, 0], "seatM": 0.98, "hands": [0.18, 0.82, 1.12], "legs": {"knee": [0.1, 0.4, 0.74], "foot": [-0.05, 0.5, 0.3], "pedal": [0.12, 0.11]}, "feet": {"crank": {"at": [-0.05, 0.4], "rM": 0.15, "perM": 0.24, "vM": 0.13, "armM": 0.035, "pedalM": [0.1, 0.09], "ink": "#3a3a40"}}},
+      "driver": {"at": [-0.23, 0], "seatM": 0.98, "hands": [0.18, 0.82, 1.12], "legs": {"knee": [0.1, 0.4, 0.74], "foot": [0.08, 0.5, 0.3], "pedal": [0.12, 0.11]}, "feet": {"crank": {"at": [0.08, 0.4], "rM": 0.15, "perM": 0.24, "vM": 0.13, "armM": 0.035, "pedalM": [0.1, 0.09], "ink": "#3a3a40"}}},
       "cargoM": 1.6,
       "kind": "bike",
       "cargo3d": {"at": [-0.66, 0], "zM": 0.8},
@@ -568,8 +571,7 @@
       "color": "#26222c",
       "roof": "#35d04c",
       "free": true,
-      "voice": {"type": "triangle", "base": 190, "span": 150, "filter": 1300, "gain": 0.022, "detune": 3},
-      "voiceNote": "nearly silent — a freewheel whir, not a motor",
+      "voice": {"motor": false, "roll": {"sound": "veh_freewheel", "everyS": [0.2, 0.06], "level": 0.5}, "call": {"sound": "veh_squeak", "everyS": [3, 7]}},
       "parts": [
         {"shape": "ellipse", "fill": "$roof", "cx": [-1, 3], "cy": 0, "rx": 3.8, "ry": 2.4},
         {"shape": "ellipse", "fill": "$roof", "cx": [1, -3.4], "cy": 0, "rx": 3.8, "ry": 2.4},
@@ -582,6 +584,7 @@
       "cargo": {"style": "bag", "mount": {"x": -4.2, "y": 0, "scale": 0.72, "straps": true}}
     },
     "chopper": {
+      "bodyK": 1.25,
       "name": "Chopper",
       "heightM": 1.75,
       "realM": [1.65, 0.72],
@@ -593,9 +596,9 @@
         {"_": "un tubo de arriba", "tube": [[0.42, -0.07, 0.74], [-0.6, -0.12, 0.6]], "wM": 0.035, "ink": "$color"},
         {"_": "un tubo de arriba", "tube": [[0.42, 0.07, 0.74], [-0.6, 0.12, 0.6]], "wM": 0.035, "ink": "$color"},
         {"_": "la consola negra sobre el cuadro", "at": [0.18, 0], "size": [0.18, 0.12], "z": [0.72, 0.77], "ink": "#2a2a30"},
-        {"_": "el tubo grueso de abajo", "tube": [[0.44, 0, 0.62], [-0.07, 0, 0.38]], "wM": 0.07, "ink": "$color"},
-        {"_": "el tubo del asiento", "tube": [[-0.07, 0, 0.36], [-0.26, 0, 0.76]], "wM": 0.05, "ink": "$color"},
-        {"_": "las vainas de abajo", "tube": [[-0.07, 0, 0.36], [-0.58, 0, 0.31]], "wM": 0.04, "ink": "$color"},
+        {"_": "el tubo grueso de abajo", "tube": [[0.44, 0, 0.62], [0.09, 0, 0.38]], "wM": 0.07, "ink": "$color"},
+        {"_": "el tubo del asiento", "tube": [[0.09, 0, 0.36], [-0.26, 0, 0.76]], "wM": 0.05, "ink": "$color"},
+        {"_": "las vainas de abajo", "tube": [[0.09, 0, 0.36], [-0.58, 0, 0.31]], "wM": 0.04, "ink": "$color"},
         {"_": "las de arriba", "tube": [[-0.6, 0, 0.6], [-0.58, 0, 0.31]], "wM": 0.04, "ink": "$color"},
         {"_": "la horquilla", "tube": [[0.44, 0, 0.82], [0.7, 0, 0.22]], "wM": 0.05, "ink": "$color", "steer": true},
         {"_": "la potencia", "tube": [[0.42, 0, 0.8], [0.37, 0, 0.98]], "wM": 0.04, "ink": "#c3cad1", "steer": true},
@@ -609,9 +612,9 @@
         {"_": "la barra cromada del respaldo", "tube": [[-0.6, 0.32, 0.6], [-0.74, 0.3, 1.34]], "wM": 0.03, "ink": "#c3cad1"},
         {"_": "su arco", "tube": [[-0.74, -0.3, 1.34], [-0.74, 0.3, 1.34]], "wM": 0.03, "ink": "#c3cad1"},
         {"_": "la parrilla corta", "at": [-0.88, 0], "size": [0.12, 0.3], "z": [0.62, 0.64], "ink": "#c3cad1"},
-        {"_": "los pedales", "at": [-0.07, 0], "size": [0.1, 0.65], "z": [0.34, 0.38], "ink": "#3a3a40"}
+        {"_": "los pedales", "at": [0.09, 0], "size": [0.1, 0.65], "z": [0.34, 0.38], "ink": "#3a3a40"}
       ],
-      "driver": {"at": [-0.26, 0], "seatM": 0.9, "hands": [0.12, 0.8, 1.33], "legs": {"knee": [0.12, 0.42, 0.72], "foot": [-0.07, 0.5, 0.28], "pedal": [0.12, 0.11]}, "feet": {"crank": {"at": [-0.07, 0.36], "rM": 0.15, "perM": 0.24, "vM": 0.13, "armM": 0.035, "pedalM": [0.1, 0.09], "ink": "#3a3a40"}}},
+      "driver": {"at": [-0.26, 0], "seatM": 0.9, "hands": [0.12, 0.8, 1.33], "legs": {"knee": [0.12, 0.42, 0.72], "foot": [0.09, 0.5, 0.28], "pedal": [0.12, 0.11]}, "feet": {"crank": {"at": [0.09, 0.36], "rM": 0.15, "perM": 0.24, "vM": 0.13, "armM": 0.035, "pedalM": [0.1, 0.09], "ink": "#3a3a40"}}},
       "cargoM": 1.6,
       "kind": "bike",
       "cargo3d": {"at": [-0.9, 0], "zM": 0.64},
@@ -621,8 +624,7 @@
       "h": 13,
       "color": "#f0641e",
       "roof": "#f7f4ea",
-      "voice": {"type": "triangle", "base": 190, "span": 150, "filter": 1300, "gain": 0.022, "detune": 3},
-      "voiceNote": "nearly silent — a freewheel whir, not a motor",
+      "voice": {"motor": false, "roll": {"sound": "veh_freewheel", "everyS": [0.22, 0.07], "level": 0.4}, "call": {"sound": "veh_bell", "everyS": [6, 12]}},
       "parts": [
         {"shape": "ellipse", "fill": "#26222c", "cx": [-1, 3], "cy": 0, "rx": 3.6, "ry": 2.2},
         {"shape": "ellipse", "fill": "#26222c", "cx": [1, -2.4], "cy": 0, "rx": 2.6, "ry": 1.8},
@@ -658,14 +660,7 @@
       "color": "#e85d75",
       "roof": "#fff",
       "free": true,
-      "voice": {
-        "type": "sawtooth",
-        "base": 68,
-        "span": 110,
-        "filter": 720,
-        "gain": 0.075,
-        "detune": 9
-      },
+      "voice": {"type": "sawtooth", "base": 68, "span": 110, "filter": 720, "gain": 0.075, "detune": 9, "call": {"sound": "veh_scooter", "everyS": [12, 22]}},
       "parts": [
         {
           "ref": "bikeWheels"
@@ -741,14 +736,7 @@
       "color": "#1d8fd8",
       "roof": "#f6c42a",
       "free": true,
-      "voice": {
-        "type": "square",
-        "base": 36,
-        "span": 50,
-        "filter": 420,
-        "gain": 0.06,
-        "detune": 5
-      },
+      "voice": {"type": "square", "base": 36, "span": 50, "filter": 420, "gain": 0.06, "detune": 5, "call": {"sound": "veh_tuktuk", "everyS": [12, 22]}},
       "parts": [
         {
           "shape": "ellipse",
@@ -1197,6 +1185,7 @@
       }
     },
     "pickup": {
+      "bodyK": 0.88,
       "name": "Pickup pescador",
       "heightM": 1.8,
       "realM": [4.6, 1.9],
@@ -1218,14 +1207,7 @@
       "color": "#f2951f",
       "roof": "#4a3a2a",
       "price": 900,
-      "voice": {
-        "type": "sawtooth",
-        "base": 30,
-        "span": 55,
-        "filter": 380,
-        "gain": 0.075,
-        "detune": 6
-      },
+      "voice": {"type": "sawtooth", "base": 30, "span": 55, "filter": 380, "gain": 0.075, "detune": 6, "call": {"sound": "veh_pickup", "everyS": [14, 26]}},
       "parts": [
         {
           "shape": "roundRect",
@@ -1358,6 +1340,7 @@
       }
     },
     "jeep": {
+      "bodyK": 0.88,
       "name": "Jeep montañero",
       "_note": "EL JEEP: abierto, con barra antivuelco y llantas grandes, para los caminos de lastre de tierra adentro. Agarra más que el pickup y corre un poco menos. En 3D lo arma `vehicleModels.js → jeep` (la referencia verde del 2026-12-18); quien maneja va a la izquierda.",
       "heightM": 1.9,
@@ -1374,7 +1357,7 @@
       "color": "#4f7d5a",
       "roof": "#e8913a",
       "price": 1200,
-      "voice": {"type": "sawtooth", "base": 34, "span": 60, "filter": 420, "gain": 0.075, "detune": 8},
+      "voice": {"type": "sawtooth", "base": 34, "span": 60, "filter": 420, "gain": 0.075, "detune": 8, "call": {"sound": "veh_jeep", "everyS": [14, 26]}},
       "parts": [
         {
           "shape": "rect",
@@ -1671,14 +1654,7 @@
       "color": "#7b35c8",
       "roof": "#fff36b",
       "price": 1500,
-      "voice": {
-        "type": "sawtooth",
-        "base": 50,
-        "span": 130,
-        "filter": 950,
-        "gain": 0.085,
-        "detune": 12
-      },
+      "voice": {"type": "sawtooth", "base": 95, "span": 330, "filter": 2100, "gain": 0.05, "detune": 14, "gears": {"n": 6, "drop": 0.42, "sound": "veh_shift"}, "call": {"sound": "veh_turbo", "everyS": [9, 18]}},
       "parts": [
         {
           "shape": "rect",
@@ -1819,6 +1795,7 @@
       }
     },
     "panga": {
+      "voice": {"type": "square", "base": 30, "span": 44, "filter": 460, "gain": 0.055, "detune": 10, "call": {"sound": "veh_panga", "everyS": [16, 30]}},
       "name": "Panga de trabajo",
       "heightM": 0.9,
       "driver": {"at": [-0.72, 0], "seatM": 0.9, "hands": [-0.95, 0.05, 1.2], "scale": 0.85},
@@ -1885,6 +1862,7 @@
       }
     },
     "lanchataxi": {
+      "voice": {"type": "sawtooth", "base": 36, "span": 52, "filter": 480, "gain": 0.06, "detune": 7, "call": {"sound": "veh_lanchataxi", "everyS": [16, 30]}},
       "name": "Lancha taxi",
       "heightM": 1.4,
       "driver": {"at": [-0.45, 0.22], "roofM": 1.88, "seatM": 1.0, "hands": [-0.25, 0.22, 1.6], "scale": 0.85},
@@ -1932,6 +1910,7 @@
       }
     },
     "deslizador": {
+      "voice": {"type": "sawtooth", "base": 58, "span": 130, "filter": 900, "gain": 0.065, "detune": 12, "call": {"sound": "veh_deslizador", "everyS": [14, 26]}},
       "name": "Deslizador",
       "heightM": 0.8,
       "driver": {"at": [-0.15, 0], "seatM": 0.8, "hands": [0.25, 0.28, 1.15], "scale": 0.85},

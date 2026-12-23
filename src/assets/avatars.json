@@ -407,7 +407,7 @@
       "kneeDeg": 86,
       "elbowDeg": 52,
       "armDeg": 18,
-      "thighK": 2.6, "shinMaxK": 2.4,
+      "thighK": 2.6, "shinMaxK": 2.4, "shinMinK": 0.8,
       "_legsNote": "SENTADA, UN SOLO QUIEBRE (`gait.js → seatedLegs`): el muslo se alarga `thighK` para salir horizontal del asiento, la rodilla se corre atrás lo que sobresale la canilla (al ras del muslo), y la canilla lo que falte para tocar el piso, hasta `shinMaxK`; la rodilla queda en escuadra. Las piernas de Tsuru son cortas y sin esto la pelvis y el muslo se leían como dos escalones."
     },
     "scale": {

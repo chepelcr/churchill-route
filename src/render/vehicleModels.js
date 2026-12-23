@@ -167,13 +167,13 @@ function fender(u, r, k, a0, a1) {
 const chrome = V3D.hub;
 
 // LA BANANA: la bici playera de cuadro curvo de dos tubos, goma gorda y puños en el segundo color (`$roof`),
-// guardabarros, canasta de alambre adelante, parrilla atrás, cubrecadena y sillín ancho. El eje de los pedales queda a
+// guardabarros, canasta de alambre colgada del manubrio, parrilla atrás, cubrecadena y sillín ancho. El eje de los pedales queda a
 // 0,40 m (la biela la arma `people3d.js → solesOf`), el sillín a 0,98 y los puños a 1,08.
 function bici([hu]) {
-  const BB = [-0.05, 0, 0.4], rear = [-0.6, 0, 0.35], front = [0.6, 0, 0.35], head = [[0.37, 0, 0.74], [0.35, 0, 0.9]];
+  const BB = [0.08, 0, 0.4], rear = [-0.6, 0, 0.35], front = [0.6, 0, 0.35], head = [[0.37, 0, 0.74], [0.35, 0, 0.9]];
   const guard = (u, a0, a1, steer) => fender(u, 0.385, hu, a0, a1).flatMap(([a, b]) => [
     tube([a[0], 0, a[2] + 0.35], [b[0], 0, b[2] + 0.35], 0.075, paint, steer)]);
-  const B = { u0: 0.62, u1: 0.94, v: 0.5, z0: 0.8, z1: 1.04 };
+  const B = { u0: 0.44, u1: 0.74, v: 0.5, z0: 0.86, z1: 1.11 };
   const loop = (z, k = 1) => pipe([[B.u0, -B.v * k, z], [B.u1, -B.v * k, z], [B.u1, B.v * k, z], [B.u0, B.v * k, z], [B.u0, -B.v * k, z]], 0.018, steel, true);
   return [
     ...openWheel(-0.6, 0.35, hu, false, { tyre: trim, tyreM: 0.085 }), ...openWheel(0.6, 0.35, hu, true, { tyre: trim, tyreM: 0.085 }),
@@ -181,11 +181,11 @@ function bici([hu]) {
     // el cuadro: los dos tubos que bajan en curva del manubrio al sillín, el de abajo en ese y el del asiento
     ...pipe([head[1], [0.22, 0, 0.92], [0.05, 0, 0.89], [-0.1, 0, 0.81], [-0.22, 0, 0.72], rear], 0.045, paint),
     ...pipe([[0.37, 0, 0.78], [0.22, 0, 0.79], [0.06, 0, 0.75], [-0.08, 0, 0.68], [-0.19, 0, 0.6]], 0.035, paint),
-    ...pipe([head[0], [0.33, 0, 0.6], [0.24, 0, 0.48], [0.1, 0, 0.41], BB], 0.05, paint),
+    ...pipe([head[0], [0.35, 0, 0.6], [0.29, 0, 0.48], [0.19, 0, 0.41], BB], 0.05, paint),
     tube(BB, rear, 0.035, paint), tube(BB, [-0.22, 0, 0.84], 0.042, paint), tube(head[0], head[1], 0.06, paint),
     // el cubrecadena con su franja, y el plato
-    { at: [-0.05, 0.2], size: [0.13, 0.05], z: [0.29, 0.51], ink: paint, wheel: true, wM: 0.02, hub: trim, hubK: 0.72 },
-    box(-0.33, 0.26, 0.27, 0.05, 0.37, 0.45, paint), box(-0.33, 0.29, 0.22, 0.04, 0.395, 0.425, trim),
+    { at: [BB[0], 0.2], size: [0.13, 0.05], z: [0.29, 0.51], ink: paint, wheel: true, wM: 0.02, hub: trim, hubK: 0.72 },
+    box((BB[0] + rear[0]) / 2, 0.26, 0.33, 0.05, 0.37, 0.45, paint), box((BB[0] + rear[0]) / 2, 0.29, 0.28, 0.04, 0.395, 0.425, trim),
     // la parrilla de atrás, donde va la mochila (`cargo3d`), sobre sus patas
     ...[-0.32, 0, 0.32].map(v => tube([-0.42, v, 0.8], [-0.9, v, 0.8], 0.02, ink)),
     ...[-0.44, -0.66, -0.88].map(u => tube([u, -0.32, 0.8], [u, 0.32, 0.8], 0.02, ink)),
@@ -203,10 +203,15 @@ function bici([hu]) {
     ]),
     // la canasta de alambre: tres aros, el fondo y sus varillas
     ...loop(B.z1), ...loop((B.z0 + B.z1) / 2, 0.92), ...loop(B.z0, 0.84),
-    ...sides(s => [0.62, 0.7, 0.78, 0.86, 0.94].map(u => tube([u, s * B.v * 0.84, B.z0], [u, s * B.v, B.z1], 0.01, steel, true))),
-    ...[0.62, 0.94].flatMap(u => [-0.5, 0, 0.5].map(k => tube([u, k * B.v * 0.84, B.z0], [u, k * B.v, B.z1], 0.01, steel, true))),
+    ...sides(s => [0, 0.25, 0.5, 0.75, 1].map(k => B.u0 + (B.u1 - B.u0) * k).map(u => tube([u, s * B.v * 0.84, B.z0], [u, s * B.v, B.z1], 0.01, steel, true))),
+    ...[B.u0, B.u1].flatMap(u => [-0.5, 0, 0.5].map(k => tube([u, k * B.v * 0.84, B.z0], [u, k * B.v, B.z1], 0.01, steel, true))),
     ...[-0.3, 0, 0.3].map(v => tube([B.u0, v, B.z0], [B.u1, v, B.z0], 0.012, steel, true)),
-    box(0.6, 0, 0.03, 0.2, 0.9, 0.98, cream, true),
+    // colgada del manubrio: dos ganchos que lo abrazan arriba y dos tirantes a la dirección abajo; el foco, al frente
+    ...sides(s => [
+      tube([0.4, s * 0.3, 1.13], [B.u0, s * 0.32, B.z1], 0.026, ink, true),
+      tube([0.36, s * 0.08, 0.84], [B.u0 + 0.06, s * 0.24, B.z0], 0.02, ink, true),
+    ]),
+    box(B.u1 + 0.02, 0, 0.025, 0.18, 0.94, 1.02, cream, true),
   ];
 }
 
@@ -214,7 +219,7 @@ function bici([hu]) {
 // cromado, asiento banana con respaldo sobre resortes y la barra que lo abraza, guardabarros y cubrecadena cromados.
 // `$roof` son los filetes del cuadro. El eje de los pedales a 0,36 m, el asiento a 0,90 y los puños a 1,32.
 function chopper([hu]) {
-  const BB = [-0.07, 0, 0.36], rear = [-0.58, 0, 0.31], front = [0.7, 0, 0.23], head = [[0.45, 0, 0.6], [0.41, 0, 0.82]];
+  const BB = [0.09, 0, 0.36], rear = [-0.58, 0, 0.31], front = [0.7, 0, 0.23], head = [[0.45, 0, 0.6], [0.41, 0, 0.82]];
   const guard = (u, r, a0, a1, steer) => fender(u, r + 0.035, hu, a0, a1).map(([a, b]) => tube([a[0], 0, a[2] + r], [b[0], 0, b[2] + r], 0.06, chrome, steer));
   return [
     ...openWheel(-0.58, 0.31, hu, false, { tyreM: 0.06 }), ...openWheel(0.7, 0.23, hu, true, { tyreM: 0.05 }),
@@ -225,12 +230,12 @@ function chopper([hu]) {
       ...pipe([[0.43, s * 0.09, 0.74], [-0.26, s * 0.12, 0.66], [-0.66, s * 0.16, 0.62]], 0.028, paint),
       ...pipe([[-0.6, s * 0.16, 0.62], [-0.52, s * 0.16, 0.44], [-0.58, s * 0.16, 0.31]], 0.03, paint),
     ]),
-    tube(head[0], BB, 0.066, paint), tube([0.36, 0.12, 0.575], [0.02, 0.12, 0.42], 0.018, trim), tube([0.36, -0.12, 0.575], [0.02, -0.12, 0.42], 0.018, trim),
+    tube(head[0], BB, 0.066, paint), tube([0.36, 0.12, 0.575], [0.16, 0.12, 0.43], 0.018, trim), tube([0.36, -0.12, 0.575], [0.16, -0.12, 0.43], 0.018, trim),
     tube(BB, [-0.24, 0, 0.72], 0.05, paint), tube(head[0], head[1], 0.062, paint), tube(BB, rear, 0.03, paint),
     box(0.17, 0, 0.17, 0.15, 0.72, 0.775, ink), box(0.17, 0, 0.13, 0.08, 0.775, 0.782, trim),
     // el cubrecadena cromado y el plato
-    { at: [-0.07, 0.2], size: [0.11, 0.05], z: [0.27, 0.45], ink, wheel: true, wM: 0.015, hub: chrome, hubK: 0.8 },
-    box(-0.32, 0.26, 0.22, 0.05, 0.34, 0.43, chrome),
+    { at: [BB[0], 0.2], size: [0.11, 0.05], z: [0.27, 0.45], ink, wheel: true, wM: 0.015, hub: chrome, hubK: 0.8 },
+    box((BB[0] + rear[0]) / 2, 0.26, 0.29, 0.05, 0.34, 0.43, chrome),
     // el asiento banana, su respaldo y los resortes; la barra cromada sube por los lados y cierra arriba
     tube([-0.24, 0, 0.72], [-0.25, 0, 0.84], 0.035, chrome),
     box(-0.09, 0, 0.09, 0.2, 0.82, 0.88, seat), box(-0.28, 0, 0.12, 0.28, 0.83, 0.9, seat), box(-0.48, 0, 0.1, 0.34, 0.84, 0.92, seat),
@@ -640,7 +645,11 @@ export function detailBody(key, base, realM = null) {
 // Las lanchas del lienzo tienen la planta dibujada. En el expositor el casco
 // se estrecha hacia la proa y cada modelo conserva su cubierta y motor.
 function showroomBody(key, veh) {
-  if (veh.body3d) return detailBody(key, veh.body3d, veh.realM);
+  if (veh.body3d) {
+    // lo que la receta mide en metros sale de la máquina SIN `bodyK`: `rigBoxes` la agranda entera después
+    const k = veh.bodyK || 1;
+    return detailBody(key, veh.body3d, veh.realM?.map(m => m / k));
+  }
   if (veh.medium !== VEHICLE_MEDIUM.WATER) {
     return detailBody("car", ACTORS.actors.traffic.kinds.car.body3d)
       .map(p => p.ink === "$tyres" ? { ...p, ink } : p);

@@ -306,6 +306,26 @@ function legsAndArms(st, rig, out, a, b, L) {
   return out;
 }
 
+/**
+ * EL MUSLO ESTIRADO, CON LA RODILLA A CUALQUIER ÁNGULO (la bici). El estirón de un hueso le llega a sus hijos en el eje
+ * del MUSLO, no en el de ellos: con la rodilla en escuadra sólo engorda la canilla, pero casi recta también la alarga y
+ * la tuerce, y el pie pasaba de largo del pedal. Aquí se busca el giro y la escala propios de la canilla y del pie que,
+ * con el estirón encima, los dejan donde los puso el IK, con su largo, su grueso y el pie plano (`skeleton.js → legScale`).
+ */
+function stretchedLeg(out, ti, thigh, kn, kT, kS) {
+  const k2 = Math.atan2(kT * Math.sin(kn), Math.cos(kn)), c = Math.cos(k2), s = Math.sin(k2);
+  const sx = 1 / Math.hypot(c, kT * s), sy = kS / Math.hypot(s, kT * c);
+  // la matriz de la canilla en el mundo, en el plano de la marcha: giro del muslo · estirón · giro · escala
+  const ct = Math.cos(thigh), st = Math.sin(thigh);
+  const m = (x, y) => { const u = c * x * sx - s * y * sy, v = kT * (s * x * sx + c * y * sy); return [ct * u - st * v, st * u + ct * v]; };
+  const X = m(1, 0), Y = m(0, 1), det = X[0] * Y[1] - X[1] * Y[0];
+  // el pie: el giro que deja su largo horizontal
+  const ft = Math.atan2(-X[1] / det, Y[1] / det), cf = Math.cos(ft), sf = Math.sin(ft);
+  out.rot[(ti + 1) * 3 + 2] = k2;
+  out.rot[(ti + 2) * 3 + 2] = ft;
+  (out.legs.sides ??= {})[ti] = { shin: [sx, sy], foot: [1 / Math.hypot(...m(cf, sf)), 1 / Math.hypot(...m(-sf, cf))] };
+}
+
 /** Sentada: muslos al frente, canillas abajo, pies planos y las manos en el regazo. */
 function seatPose(rig, out, a, b, feet = null) {
   const rot = out.rot, S = G.seat;
@@ -324,13 +344,17 @@ function seatPose(rig, out, a, b, feet = null) {
   // hacia el punto con el mismo IK de dos huesos que el paso, y el pie queda plano
   if (feet) {
     const hy = rig.hip + out.root[1], hx = rig.hipX || 0;
-    // En la bici, si la canilla llega a su límite, el muslo completa
-    // el alcance al pedal de abajo sin agrandar el torso ni la cabeza.
-    let reach = 0;
-    for (const f of [feet.R, feet.L]) if (f && f[0] != null) reach = Math.max(reach, Math.hypot(f[0] - hx, f[1] + rig.ankle - hy));
-    const kS = clamp((reach - a) / b * 1.001, 1, S.shinMaxK || 1);
-    const kT = clamp((reach - b * kS) / a * 1.001, 1, S.thighK || 1);
-    if (kS > 1 || kT > 1) out.legs = { thigh: kT, shin: kS, knee: 0, shift: 0 };
+    // EN LA BICI (`hub`, el eje de los pedales): las MISMAS piernas de la gradería (`seatedLegs`) —el muslo sale largo y
+    // recto desde detrás de la pelvis, la rodilla en escuadra y la canilla a plomo—, medidas sobre el eje: con ese
+    // largo, los pies siguen su pedal y las rodillas suben y bajan solas
+    let kS = 1, kT = 1, shift = 0, back = 0;
+    if (feet.hub) {
+      shift = rig.hipsBack || 0; back = rig.shinFront || 0;
+      const A = clamp(feet.hub[0] - hx + shift, a, a * (S.thighK || 1) + shift);
+      kT = (A + back) / a;
+      kS = clamp((hy - feet.hub[1] - rig.ankle) / b, S.shinMinK, S.shinMaxK || 1);
+      out.legs = { thigh: kT, shin: kS, knee: back, shift };
+    }
     for (const [side, ti] of [["R", 10], ["L", 13]]) {
       const f = feet[side];
       if (!f) continue;
@@ -340,8 +364,8 @@ function seatPose(rig, out, a, b, feet = null) {
         rot[ti * 3 + 2] = th; rot[(ti + 1) * 3 + 2] = kn; rot[(ti + 2) * 3 + 2] = ft;
         continue;
       }
-      const dx = f[0] - hx, dy = f[1] + rig.ankle - hy;
-      const far = Math.hypot(dx, dy), A = a * kT, B = b * kS, d = Math.min(far, (A + B) * 0.9999);
+      const dx = f[0] - hx + shift, dy = f[1] + rig.ankle - hy;
+      const far = Math.hypot(dx, dy), A = a * kT - back, B = b * kS, d = Math.min(far, (A + B) * 0.9999);
       const phi = Math.atan2(dx, -dy);
       const alpha = Math.acos(clamp((A * A + d * d - B * B) / (2 * A * d), -1, 1));
       const gamma = Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1));
@@ -349,6 +373,7 @@ function seatPose(rig, out, a, b, feet = null) {
       rot[ti * 3 + 2] = thigh;
       rot[(ti + 1) * 3 + 2] = kn;
       rot[(ti + 2) * 3 + 2] = -(thigh + kn);
+      if (feet.hub) stretchedLeg(out, ti, thigh, kn, kT, kS);
     }
   }
   for (const k of [4, 7]) {

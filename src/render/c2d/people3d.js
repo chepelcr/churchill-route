@@ -15,6 +15,7 @@ import { dressForVilla } from "../../avatar/holiday.js";
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { state } from "../../game/state.js";
+export { scaledDriver } from "../../game/vehicles.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { ctx, hash01 } from "./gfx.js";
 import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
@@ -299,7 +300,7 @@ function solesOf(R, F, u, feet, hwM, x, y, owner) {
   const moved = Math.hypot(x - st.x, y - st.y) / PX_PER_M;
   if (moved < 4) st.turn += moved * C.perM * TAU;
   st.x = x; st.y = y;
-  const cu = C.at[0] * hwM, cz = C.at[1], out = {};
+  const cu = C.at[0] * hwM, cz = C.at[1], out = { hub: [cu - u, cz + 0.02 - feet] };
   for (const [side, s, a] of [["R", 1, st.turn], ["L", -1, st.turn + Math.PI]]) {
     const pu = cu + Math.cos(a) * C.rM, pz = cz + Math.sin(a) * C.rM, pv = s * C.vM;
     R.at(pz + 0.05, () => {
@@ -328,24 +329,6 @@ export function riderPose(R, owner, look, d, D, hwM, hhM, steer, x, y) {
   const headroomM = d.roofM != null ? d.roofM - d.seatM : null;
   return { baseM: feet, seatM: seated ? d.seatM : null, heightM: cellM * crownRows(), headroomM, seated, reach, feet: soles };
 }
-/** Los pies del chofer con el vehículo agrandado `zk` (sus alturas y el largo de la biela; `u` es fracción). */
-export function scaledFeet(F, zk) {
-  if (F.at) return { at: [F.at[0], F.at[1] * zk] };
-  const C = F.crank;
-  return { crank: { ...C, at: [C.at[0], C.at[1] * zk], rM: C.rM * zk, vM: C.vM * zk, perM: C.perM / zk } };
-}
-/** El chofer de un vehículo agrandado `zk`: el asiento, las manos y los pies suben con él. */
-export function scaledDriver(d, zk) {
-  if (zk === 1) return d;
-  const up = ([u, v, z]) => [u, v, z * zk];
-  const legs = d.legs;
-  return { ...d, seatM: d.seatM * zk, ...(d.roofM != null ? { roofM: d.roofM * zk } : {}),
-    ...(d.hands ? { hands: up(d.hands) } : {}),
-    ...(legs ? { legs: { knee: up(legs.knee), foot: up(legs.foot),
-      ...(legs.pedal ? { pedal: [legs.pedal[0], legs.pedal[1] * zk] } : {}) } } : {}),
-    ...(d.feet ? { feet: scaledFeet(d.feet, zk) } : {}) };
-}
-
 /**
  * UNA PERSONA DE TSURU SENTADA (o de pie) EN UN VEHÍCULO, en las dos capas: tu chofer y la gente que maneja el tráfico
  * (`owner` la distingue entre cuadros; `look` es su perfil). Mide lo que medía el chofer de cajas del asiento a la

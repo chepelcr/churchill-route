@@ -49,8 +49,23 @@ import EFFECTS from "../assets/effects.json" with { type: "json" };
 /** La perilla de tamaño de juego de todos los vehículos (`vehicles.json → sizeK`): el tuyo y el tráfico. */
 export const VEHICLE_SIZE_K = REGISTRY.sizeK ?? 1;
 
+/** Las alturas del chofer con la máquina `k` veces más grande: asiento, manubrio, techo y pies suben con ella; la
+ *  persona no cambia (`scale` es de ella). `u`/`v` son fracciones, así que ya van con el largo y el ancho. */
+export function scaledDriver(d, k) {
+  if (!d || k === 1) return d;
+  const up = ([u, v, z]) => [u, v, z * k];
+  const { legs, feet } = d, C = feet?.crank;
+  return { ...d, seatM: d.seatM * k, ...(d.roofM != null ? { roofM: d.roofM * k } : {}),
+    ...(d.hands ? { hands: up(d.hands) } : {}),
+    ...(legs ? { legs: { knee: up(legs.knee), foot: up(legs.foot),
+      ...(legs.pedal ? { pedal: [legs.pedal[0], legs.pedal[1] * k] } : {}) } } : {}),
+    ...(feet ? { feet: C
+      ? { crank: { ...C, at: [C.at[0], C.at[1] * k], rM: C.rM * k, vM: C.vM * k, perM: C.perM / k } }
+      : { at: [feet.at[0], feet.at[1] * k] } } : {}) };
+}
+
 export const VEHICLES = Object.fromEntries(
-  Object.entries(REGISTRY.vehicles).map(([key, v]) => [key, {
+  Object.entries(REGISTRY.vehicles).map(([key, v]) => [key, sized(v, v.bodyK ?? 1, {
     name: v.name,
     ...v.stats,
     color: v.color,
@@ -69,8 +84,20 @@ export const VEHICLES = Object.fromEntries(
     cargo3d: v.cargo3d,
     kind: v.kind,
     medium: v.medium,
-  }]),
+  })]),
 );
+
+/** EL TAMAÑO DE LA MÁQUINA AL LADO DE QUIEN LA MANEJA (`vehicles.json → bodyK`): agranda o achica el vehículo entero
+ *  —largo, ancho, alturas, asiento, carga— y deja a la persona como es. `rigBoxes` recibe `bodyK` con su receta. */
+function sized(v, k, out) {
+  if (k === 1) return out;
+  return { ...out, bodyK: k, w: out.w * k, h: out.h * k,
+    ...(v.heightM ? { heightM: v.heightM * k } : {}),
+    ...(v.cargoM ? { cargoM: v.cargoM * k } : {}),
+    ...(v.realM ? { realM: v.realM.map((m) => m * k) } : {}),
+    ...(v.cargo3d ? { cargo3d: { ...v.cargo3d, zM: v.cargo3d.zM * k } } : {}),
+    driver: scaledDriver(v.driver, k) };
+}
 
 /** Vehicles a player owns without buying one. MUTABLE and order-significant:
  *  `freeVehicleFor` takes the FIRST entry of a medium, so this is also the
@@ -89,11 +116,7 @@ export const VEHICLE_PRICES = Object.fromEntries(
 
 /** Engine character per vehicle: oscillator flavour, pitch range (base..base+
  *  span Hz across the speed range), filter opening and loudness.
- *
- *  THE LANCHAS HAVE NO ENTRY, and that is the behaviour as shipped, not an
- *  oversight in the transcription: all three fall back to the scooter's voice,
- *  so an outboard currently sounds like a moped. Left exactly as it was —
- *  giving them a voice is an audio change, not a migration. */
+ *  Lo demás —`motor: false`, `roll`, `gears`, `call`— está dicho en `vehicles.json → _voice`. */
 export const ENGINE_VOICES = Object.fromEntries(
   Object.entries(REGISTRY.vehicles)
     .filter(([, v]) => v.voice)

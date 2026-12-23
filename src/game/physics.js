@@ -306,9 +306,10 @@ export function update(dt) {
   };
   const br = veh.h * 0.5 * HULL.probeF + 1.5;
   const bo = Math.max(0, veh.w * 0.5 * HULL.probeF - br);
-  const contactAt = (x, y, ang = p.a) => {
+  // `core`: con el cuerpo corto (`vehicleContact.js`), el que choca mientras se da la vuelta en una calle angosta
+  const contactAt = (x, y, ang = p.a, core = p.tight) => {
     if (!afloat) {
-      const shape = vehicleFootprint(state.vehicleKey, veh, ang, W.PX_PER_M);
+      const shape = vehicleFootprint(state.vehicleKey, veh, ang, W.PX_PER_M, core);
       const ground = gridContact(shape, x, y, CELL, (cx, cy) => isWall(cx, cy, true));
       const tank = tankContact(shape, x, y);
       return tank && (!ground || tank.depth > ground.depth) ? tank : ground;
@@ -427,8 +428,18 @@ export function update(dt) {
         if (clearSpot(nx, ny)) { p.x = nx; p.y = ny; ok = true; break; }
       }
     }
+    // DAR LA VUELTA DONDE EL CARRO NO CABE ATRAVESADO. El pickup y el jeep son más largos que una calle auxiliar, así
+    // que ningún empujoncito alcanza y el veto los dejaba pegados mirando la pared. Mientras gira, choca sólo su cuerpo
+    // corto —la trompa y la cola pasan un poco sobre la acera, como quien maniobra— y al caber entero vuelve a chocar
+    // entero (`p.tight`, abajo)
+    if (!ok && !afloat && !contactAt(p.x, p.y, p.a, true)) ok = p.tight = true;
     if (!ok) p.a = prevA;
   }
+  // ATRAVESADO EN LA CALLE: lo que sobresale no avanza más sobre la acera (se le quita la velocidad hacia allá, después
+  // de acelerar) y, apenas el carro cabe entero, se acaba la maniobra
+  if (afloat) p.tight = false;
+  const over = p.tight ? contactAt(p.x, p.y, p.a, false) : null;
+  if (p.tight && !over) p.tight = false;
 
   // WALL CONTACT from the previous frame (the collision response below records
   // the kerb's normal). Sliding along a wall was still ending in a dead stop:
@@ -527,6 +538,15 @@ export function update(dt) {
     * (afloat ? hullTopMul(spdFac) : 1);
   const sp3 = Math.hypot(p.vx, p.vy);
   if (sp3 > top) { p.vx *= top / sp3; p.vy *= top / sp3; }
+  if (over) {
+    const into = p.vx * over.nx + p.vy * over.ny;
+    if (into < 0) { p.vx -= into * over.nx; p.vy -= into * over.ny; }
+    // …y sin girar, el carro se acomoda solo hacia la calle
+    if (!turning) {
+      const step = Math.min(over.depth, 40 * dt), sx = p.x + over.nx * step, sy = p.y + over.ny * step;
+      if (!contactAt(sx, sy)) { p.x = sx; p.y = sy; }
+    }
+  }
 
   // THE BANK YOU FEEL BEFORE YOU TOUCH IT. The manglar is still solid — see
   // `isWall`; "no walls" means the estero must not feel FENCED, not that a hull
@@ -875,7 +895,8 @@ export function update(dt) {
 
   sfx.engine(p.speed / (veh.top || 1), !!input.boost, state.vehicleKey);
   sfx.drift(p.drift > 0.4 && p.speed > 80 ? p.drift : 0);
-  sfx.iceCream(state.vehicleKey === "cart" && !!state.carrying);
+  // la cajita de música: `false` si no es el carrito; si lo es, la carga (o null, vacío)
+  const jingle = sfx.iceCream(state.vehicleKey === "cart" ? state.carrying || null : false);
   // Water ambience, by WHAT the water is. A park fountain and the Balneario
   // used to share one voice, which meant a sea-water inlet with swimmers in it
   // trickled like a garden jet. Two distances, two beds:
@@ -900,7 +921,7 @@ export function update(dt) {
   sfx.dj(dj);
   // LA RADIO, the station picked in Ajustes. It ducks under Urtech's set by his
   // own level, so the closer you get to the booth the more it is his music.
-  sfx.radio(dj);
+  sfx.radio(Math.max(dj, jingle * jingle));   // el nivel va al cuadrado: `radio` lo lee con raíz
 
   if (state.weather === "storm") state.rainT += dt;
 

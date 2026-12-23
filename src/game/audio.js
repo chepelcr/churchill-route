@@ -274,14 +274,13 @@ function unlock() {
   djF.connect(djG); djG.connect(busOf("dj"));
   djV = { gain: djG, filter: djF, nextAt: 0, bar: 0, level: 0 };
 
-  // ICE-CREAM CART — its music-box speaker is silent unless the cart is
-  // carrying a churchill. Notes are scheduled into this dedicated gain so a
+  // ICE-CREAM CART — its music box plays while you drive it. Notes are scheduled into this dedicated gain so a
   // delivery, spill, pause or vehicle swap can silence an in-flight phrase
   // immediately instead of waiting for the last scheduled note to finish.
   const iceCreamG = ctx.createGain();
   iceCreamG.gain.value = 0;
   iceCreamG.connect(busOf("icecream"));
-  iceCreamV = { gain: iceCreamG, nextAt: 0 };
+  iceCreamV = { gain: iceCreamG, nextAt: 0, n: 0 };
 
   // LA RADIO — see `src/audio/radio.js`. It lives on the music bus, so the
   // Music slider is all it answers to besides the general volume and mute.
@@ -325,13 +324,11 @@ function noiseHit(opts) {
 // vehicle's own record in `src/assets/vehicles.json`. The synthesis below is
 // engine; WHICH voice a vehicle has is part of what that vehicle IS, and
 // keeping it here meant adding a vehicle in one file and hearing it in another.
-// The bici is nearly silent on purpose: a freewheel whir, not a motor.
-//
-// THE THREE LANCHAS HAVE NO VOICE and fall back to the scooter's, so an
-// outboard currently sounds like a moped. That is the behaviour as shipped, not
-// a gap opened by moving the table — kept deliberately, because giving them one
-// is an audio change rather than a migration.
+// Las bicis no tienen motor, y cada vehículo —las lanchas también— trae su sonido propio (`voice.call`). Un vehículo
+// autorado en el editor sin `voice` suena como la scooter.
 const DEFAULT_VOICE = ENGINE_VOICES.scooter;
+// cuándo toca el próximo sonido propio del vehículo, y en qué marcha va (`vehicleSounds`, `engine`)
+let callV = { key: null, at: 0, roll: 0 };
 
 // THE STEP LIST IS DATA, THE PLAYER IS CODE — `src/assets/audio.json`.
 //
@@ -626,46 +623,78 @@ export const sfx = {
     if (!engineV || !ctx || ctx.state !== "running") return;
     const v = ENGINE_VOICES[vehicleKey] || DEFAULT_VOICE;
     const r = Math.max(0, Math.min(1.2, speedRatio || 0));
-    const f = (v.base + r * v.span) * (boosting ? 1.3 : 1);
     const t = ctx.currentTime;
+    this.vehicleSounds(v, r, vehicleKey, t);
+    // LAS BICIS NO TIENEN MOTOR (`motor: false`): sólo su piñón y su sonido propio
+    if (v.motor === false) { engineV.gain.gain.setTargetAtTime(0, t, 0.05); return; }
+    // CON MARCHAS (`gears`): dentro de cada una el tono sube, y al cambiar cae `drop` de lo que subió
+    let k = r;
+    if (v.gears) {
+      const { n, drop, sound } = v.gears, was = callV.gear ?? 0;
+      let g = Math.min(n - 1, Math.floor(r * n));
+      if (g === was - 1 && r * n > was - 0.3) g = was;   // justo en el límite no va y viene entre dos marchas
+      const rise = Math.max(0, Math.min(1, r * n - g));
+      k = (1 - drop) * (g / (n - 1)) + drop * rise;
+      if (callV.gear !== undefined && g > callV.gear) this.playAt(sound, 1);
+      callV.gear = g;
+    }
+    const f = (v.base + k * v.span) * (boosting ? 1.3 : 1);
     if (engineV.oscA.type !== v.type) { engineV.oscA.type = v.type; engineV.oscB.type = v.type; }
     engineV.oscB.detune.setTargetAtTime(v.detune, t, 0.1);
-    engineV.oscA.frequency.setTargetAtTime(f, t, 0.08);
-    engineV.oscB.frequency.setTargetAtTime(f, t, 0.08);
+    engineV.oscA.frequency.setTargetAtTime(f, t, v.gears ? 0.035 : 0.08);
+    engineV.oscB.frequency.setTargetAtTime(f, t, v.gears ? 0.035 : 0.08);
     engineV.filter.frequency.setTargetAtTime(boosting ? v.filter * 2 : v.filter * 0.7 + r * v.filter * 0.6, t, 0.1);
     engineV.gain.gain.setTargetAtTime(r > 0.02 ? v.gain * (0.6 + 0.5 * r) : 0, t, 0.09);
+  },
+  /** LO PROPIO DE CADA VEHÍCULO (`vehicles.json → voice`): lo que suena al rodar (`roll`: el piñón de la bici) y su
+   *  sonido de vez en cuando (`call`: el chirrido, la campanita, la trompeta del Jeep). Sólo andando: parado, calla, y
+   *  al arrancar no espera la vuelta entera. */
+  vehicleSounds(v, r, key, t) {
+    if (callV.key !== key) callV = { key, at: 0, roll: 0 };
+    if (r < 0.06) { callV.idle = true; return; }
+    const between = ([a, b], k) => a + (b - a) * k;
+    if (v.roll && t >= callV.roll) {
+      this.playAt(v.roll.sound, v.roll.level ?? 1);
+      callV.roll = t + between(v.roll.everyS, Math.min(1, r));
+    }
+    if (!v.call) return;
+    if (!callV.at) callV.at = t + between(v.call.everyS, 0) * 0.4;
+    else if (callV.idle && callV.at < t) callV.at = t + 0.8;   // estuvo parado: que no suene en el mismo arranque
+    callV.idle = false;
+    if (t < callV.at) return;
+    this.playAt(v.call.sound, v.call.level ?? 1);
+    callV.at = t + between(v.call.everyS, Math.random());
   },
   drift(amount) {
     if (!driftV || !ctx || ctx.state !== "running") return;
     driftV.gain.gain.setTargetAtTime(Math.max(0, Math.min(1, amount)) * 0.12, ctx.currentTime, 0.06);
   },
 
-  // A short original music-box phrase, repeated with breathing room like a
-  // neighborhood ice-cream cart. It is active only for the cart + churchill
-  // combination; calling with false also cuts off already-scheduled notes.
-  iceCream(active) {
-    if (!iceCreamV || !ctx || ctx.state !== "running") return;
+  // LA CAJITA DE MÚSICA DEL CARRITO (`audio.json → voices.icecream`): sus frases son del registro; aquí sólo se
+  // programan en su propia ganancia, para que cambiar de vehículo o pausar corte también las notas ya agendadas.
+  // `level`: 0 callada, y cuánto suena vacío o con un churchill a bordo. Devuelve cuánto se aparta la radio.
+  iceCream(carrying) {
+    const C = AUDIO.voices.icecream, level = carrying === false ? 0 : carrying ? C.level.carrying : C.level.empty;
+    if (!iceCreamV || !ctx || ctx.state !== "running") return 0;
     const now = ctx.currentTime;
-    if (!active) {
+    if (!level) {
       iceCreamV.gain.gain.setTargetAtTime(0, now, 0.035);
       iceCreamV.nextAt = now;
-      return;
+      return 0;
     }
-    iceCreamV.gain.gain.setTargetAtTime(1, now, 0.12);
-    if (now < iceCreamV.nextAt) return;
-    const phrase = [
-      [659, 0.00, 0.22], [784, 0.25, 0.22], [988, 0.50, 0.34],
-      [784, 0.88, 0.22], [698, 1.14, 0.22], [880, 1.40, 0.34],
-      [587, 1.84, 0.22], [698, 2.10, 0.22], [880, 2.36, 0.22],
-      [784, 2.62, 0.42],
-    ];
-    for (const [f, at, dur] of phrase) {
-      tone({ type: "sine", from: f, dur, gain: 0.055, at: at + 0.04,
-             destination: iceCreamV.gain });
-      tone({ type: "triangle", from: f * 2, dur: dur * 0.72, gain: 0.016,
-             at: at + 0.04, destination: iceCreamV.gain });
+    iceCreamV.gain.gain.setTargetAtTime(level, now, 0.12);
+    if (now >= iceCreamV.nextAt) {
+      const destination = iceCreamV.gain, t0 = 0.04;
+      const phrase = C.phrases[iceCreamV.n++ % C.phrases.length];
+      tone({ type: "sine", from: C.bell.hz, dur: 0.9, gain: C.bell.gain, at: t0, destination });
+      for (const [f, at, dur] of phrase) {
+        tone({ type: "sine", from: f, dur: dur * 1.6, gain: C.gain, at: t0 + at, destination });
+        tone({ type: "triangle", from: f * 2, dur, gain: C.shineGain, at: t0 + at, destination });
+      }
+      for (const [f, at, dur] of C.bass) tone({ type: "triangle", from: f, dur, gain: C.bassGain, at: t0 + at, destination });
+      iceCreamV.nextAt = now + C.everyS;
     }
-    iceCreamV.nextAt = now + 7.2;
+    return C.duck * level;
   },
 
   // FUENTE: 0..1 by nearness to the closest PARK fountain. Jet + splash + basin
@@ -847,6 +876,8 @@ export const sfx = {
   /** What the mix is doing right now — for a probe or the console, never logic. */
   get mix() {
     return {
+      engine: engineV ? engineV.gain.gain.value : null,
+      iceCream: iceCreamV ? iceCreamV.gain.gain.value : null,
       radio: radioV ? radioV.level : null,
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,

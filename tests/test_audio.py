@@ -433,3 +433,34 @@ class VillaMusicTests(unittest.TestCase):
         self.assertNotIn("import ", code)
         for forbidden in ("window", "document", "Math.random", "localStorage"):
             self.assertNotIn(forbidden, code, f"carol.js must not touch {forbidden}")
+
+
+class VehicleSoundTests(unittest.TestCase):
+    """Cada vehículo suena a sí mismo (`vehicles.json → voice`), y las bicis no tienen motor."""
+
+    def setUp(self):
+        self.recipes = json.loads(read(AUDIO_JSON))["recipes"]
+        self.vehicles = {k: v for k, v in json.loads(read(os.path.join(ROOT, "src", "assets", "vehicles.json")))["vehicles"].items()
+                         if not k.startswith("_")}
+
+    def test_the_bikes_have_no_motor(self):
+        silent = {k for k, v in self.vehicles.items() if v["voice"].get("motor") is False}
+        self.assertEqual(silent, {"bici", "chopper"})
+
+    def test_each_vehicle_has_a_sound_of_its_own(self):
+        calls = {k: v["voice"]["call"]["sound"] for k, v in self.vehicles.items() if "call" in v["voice"]}
+        self.assertEqual(set(self.vehicles) - set(calls), {"cart"}, "el carrito lleva su cajita de música")
+        self.assertEqual(len(set(calls.values())), len(calls), "dos vehículos comparten sonido")
+
+    def test_every_sound_named_exists(self):
+        for k, v in self.vehicles.items():
+            for part in ("call", "roll", "gears"):
+                if part in v["voice"]:
+                    self.assertIn(v["voice"][part]["sound"], self.recipes, f"{k}: {part}")
+                    lo_hi = v["voice"][part].get("everyS", [1, 1])
+                    self.assertTrue(min(lo_hi) > 0, f"{k}: {part}")
+
+    def test_the_cart_phrases_fit_before_the_next_one(self):
+        cart = json.loads(read(AUDIO_JSON))["voices"]["icecream"]
+        for phrase in cart["phrases"]:
+            self.assertLess(max(at + dur for _hz, at, dur in phrase), cart["everyS"])

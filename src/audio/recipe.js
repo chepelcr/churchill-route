@@ -22,8 +22,10 @@
  */
 export function tone(ctx, dest, {
   type = "square", from = 440, to = null, dur = 0.08, gain = 0.15,
-  at = 0, filterHz = null,
+  at = 0, filterHz = null, hold = 0,
 } = {}) {
+  // `hold`: qué parte de la nota (0..1) se sostiene entera antes de apagarse — una bocina o una trompeta se soplan,
+  // no se golpean. Sin él, la nota se apaga desde que nace, como siempre
   const t0 = ctx.currentTime + at;
   const o = ctx.createOscillator();
   o.type = type;
@@ -33,12 +35,14 @@ export function tone(ctx, dest, {
   g.gain.setValueAtTime(gain, t0);
   // exponential, never linear: a linear fade to zero is audible as a click,
   // and 0.001 rather than 0 because an exponential ramp cannot reach it.
+  if (hold) g.gain.setValueAtTime(gain, t0 + dur * hold);
   g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
   let head = o;
   if (filterHz) {
     const f = ctx.createBiquadFilter();
     f.type = "lowpass";
     f.frequency.setValueAtTime(filterHz, t0);
+    if (hold) f.frequency.setValueAtTime(filterHz, t0 + dur * hold);
     f.frequency.exponentialRampToValueAtTime(120, t0 + dur);
     o.connect(f); head = f;
   }

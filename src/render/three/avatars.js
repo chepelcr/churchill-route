@@ -311,7 +311,7 @@ export function createAvatarLayer(parent, applyLamps = m => m) {
         p.root.position.y += lift * cellM;
       }
       const toCells = (f) => f && f.map((v, i) => (v == null ? null : v / cellM - (i === 1 ? lift : 0)));
-      const feet = o.feet ? { R: toCells(o.feet.R), L: toCells(o.feet.L) } : null;
+      const feet = o.feet ? { R: toCells(o.feet.R), L: toCells(o.feet.L), hub: toCells(o.feet.hub) } : null;
       gaitPose(gait, rig, pose, { rider: o.rider, seated: o.seated || !!o.chair, arms: o.arms, ph: o.ph, feet });
       // LAS MANOS A UN PUNTO (el manubrio, el timón): `reach` en metros de su marco (adelante, arriba, a su derecha)
       pose.scale = null;

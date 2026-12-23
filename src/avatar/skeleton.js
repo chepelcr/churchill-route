@@ -136,6 +136,13 @@ function axisScale(r, k) {
 export function legScale(pose) {
   const { thigh: kT, shin: kS } = pose.legs, scale = new Float32Array(48).fill(1);
   for (const t of [10, 13]) {
+    const own = pose.legs.sides?.[t]; // la pierna estirada con la rodilla a cualquier ángulo (`gait.js → stretchedLeg`)
+    if (own) {
+      scale.set([1, kT, 1], t * 3);
+      scale.set([...own.shin, 1], (t + 1) * 3);
+      scale.set([...own.foot, 1], (t + 2) * 3);
+      continue;
+    }
     const sn = Math.sin(pose.rot[(t + 2) * 3 + 2]) ** 2;
     scale.set([1, kT, 1], t * 3);
     scale.set([1 / kT, kS, 1], (t + 1) * 3);

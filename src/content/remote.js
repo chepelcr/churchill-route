@@ -125,6 +125,7 @@ function sanitizeUi(ui) {
         if (clean.from === null) continue;
         if (Number.isFinite(v.to)) clean.to = num(v.to, 20, 20000, clean.from);
         if (Number.isFinite(v.filterHz)) clean.filterHz = num(v.filterHz, 20, 20000, null);
+        if (Number.isFinite(v.hold)) clean.hold = num(v.hold, 0, 0.95, 0);
         if (["sine", "square", "sawtooth", "triangle"].includes(v.type)) clean.type = v.type;
       } else if (Number.isFinite(v.band)) {
         clean.band = num(v.band, 20, 20000, null);

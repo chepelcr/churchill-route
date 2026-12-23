@@ -13,7 +13,11 @@
 // derecha. El de un asiento tiene `p` en los PIES de quien va sentado.
 import { coasterStep, coasterTrack } from "./coasterTrack.js";
 import { GATE, climb, gatesOf, landingOf } from "./feriaGates.js";
-import { seatPose, mounts, isSleigh, saddle, sleighFloor } from "../domain/carousel.js";
+import { seatPose, mounts, orbit, saddle } from "../domain/carousel.js";
+import MATERIALS from "../assets/materials.json" with { type: "json" };
+import { cartFloor, rampHinge, rampRun } from "../domain/carreta.js";
+
+const CART = MATERIALS.carousels.rides.cart, rampY = -rampHinge[1], rampFoot = rampHinge[0] + rampRun + 0.2;
 
 const TAU = Math.PI * 2, { cos, sin, max, min } = Math;
 const mix = (a, b, k) => a + (b - a) * k;
@@ -102,10 +106,12 @@ export function rinkCar(V, rM, M, i) {
   const [u, v] = at(M.clock), [u2, v2] = at(M.clock + 0.1);
   return turned(Math.atan2(v2 - v, u2 - u), [u + (b?.[0] || 0), v + (b?.[1] || 0), V.floorM + 0.03]);
 }
-/** La montura `i` del carrusel (`domain/carousel.js`): la misma cuenta del de la villa. */
+/** ¿La plaza `i` del carrusel es una carreta? Lo dice su tema (`materials.json → carousels.<tema>.seats`). */
+export const isCart = (V, i) => { const S = MATERIALS.carousels[V.theme].seats; return S[i % S.length].startsWith("carreta"); };
+/** La montura `i` del carrusel (`domain/carousel.js`): la órbita del de la villa; los bueyes cabecean despacio con su barra. */
 export function carouselMount(V, rM, M, i) {
-  const { u, v, angle, lift } = seatPose(i, M.spin, rM);
-  return { F: turned(angle, [u, v, 0]), lift };
+  const { u, v, angle } = seatPose(i, M.spin, rM);
+  return { F: turned(angle, [u, v, 0]), lift: isCart(V, i) ? 0 : MATERIALS.carousels.rides.ox.bobM * (1 - cos(4 * M.spin + i)) };
 }
 
 // ── LOS ASIENTOS ──  `n` cuántos, `dock` a qué ángulo del juego se embarca ("rim": frente a la puerta), `angle(i)` qué
@@ -160,12 +166,17 @@ export const SEATS = {
     way: (V, rM, F, L) => [[F.p[0] + F.f[0] * 0.38, L.edgeM + 0.3, L.h]],
   },
   carousel: {
-    dock: "rim", n: () => mounts.length, angle: (V, i) => i / mounts.length * TAU, hop: true, unit: () => 0,
+    dock: "rim", n: () => mounts.length, hop: true, unit: (i) => i,
+    // se ofrece una carreta, no siempre la misma; si van todas llenas, el primer buey que pase
+    pick: (V, rM, M) => { const n = mounts.length, from = Math.floor(M.clock); for (let k = 0; k < n; k++) { const i = (from + k) % n; if (isCart(V, i) && !occupied("carousel", V, i, M)) return i; } return null; },
+    // a la carreta se sube por el frente: lo que para ante la puerta es el pie de su rampa, no ella
+    angle: (V, i, rM) => i / mounts.length * TAU + (isCart(V, i) ? Math.atan2(rampFoot, rM * orbit) : 0),
     seat: (V, rM, M, i) => {
-      const { F, lift } = carouselMount(V, rM, M, i), cart = isSleigh(i);
-      return { ...inside(F, frame([cart ? -0.44 : -0.08, 0, cart ? sleighFloor : saddle - 0.35 + lift])), astride: !cart };
+      const { F, lift } = carouselMount(V, rM, M, i), cart = isCart(V, i);
+      return { ...inside(F, frame(cart ? [CART.benchM.xM, 0, cartFloor] : [-0.08, 0, saddle - 0.35 + lift])), astride: !cart };
     },
-    way: (V, rM, F, L) => [polar(L.g.a, L.edgeM, L.h)], stand: (V, rM, F, L) => polar(L.g.a, rM * 0.79, L.h),
+    way: (V, rM, F, L) => { const at = (x, z) => put(F, [x - CART.benchM.xM, -rampY, z - cartFloor]); return [polar(L.g.a, L.edgeM, L.h), ...(F.astride ? [] : Array.from({ length: 5 }, (_, i) => at(mix(rampFoot, rampHinge[0], i / 4), mix(L.h, cartFloor, i / 4))))]; },
+    stand: (V, rM, F, L) => (F.astride ? polar(L.g.a, rM * 0.79, L.h) : put(F, [0.62, 0, 0])),
   },
   rink: {
     n: (V) => V.drive.n, pick: () => 0, drive: true, hop: true, unit: () => 0,

@@ -45,7 +45,7 @@ function circlePts(o, e1, e2, r, n = 20, a0 = 0) {
  * Un aparejo que arma su pieza en `faces` (un `Faces` de `three/geometry.js`), parado en (x, y) px de mundo,
  * girado `rot`, con el suelo a `baseZ` metros. `onFlush()` se llama cuando el pintor termina (`R.flush()`).
  */
-export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces, onText = null, onPanel = null, onPart = null } = {}) {
+export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces, onText = null, onPanel = null, onPart = null, onDecal = null } = {}) {
   const c = Math.cos(rot), s = Math.sin(rot), X0 = x / ppm, Z0 = y / ppm;
   // la pieza ACOSTADA (`roll`): la misma vuelta alrededor de su eje largo que `c2d/rig3d.js → makeRig`, aplicada
   // a cada punto antes de llevarlo al mundo; las normales salen de los triángulos ya acostados
@@ -262,6 +262,8 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     },
     faces: () => true,
   };
+  // un pedazo de lámina sobre una cara plana y convexa: sus puntos y, por cada uno, su lugar en la imagen (fracciones)
+  if (onDecal) R.decal = (src, pts, uvs) => onDecal(src, pts.map(W), uvs);
   if (onPart) R.part = onPart;   // una pieza rígida que se repite (`c2d/rigPiece.js`)
   return R;
 }

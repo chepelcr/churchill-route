@@ -23,6 +23,7 @@ function moved(R, F) {
   };
   return M;
 }
-export function piece(R, name, F, paint) {
-  if (R.part) R.part(name, F, paint); else paint(moved(R, F));
+/** `opts.gloss`: esmaltada, con el brillo de `materials.json → carousels.rides.gloss` (sólo en 3D). */
+export function piece(R, name, F, paint, opts) {
+  if (R.part) R.part(name, F, paint, opts); else paint(moved(R, F));
 }

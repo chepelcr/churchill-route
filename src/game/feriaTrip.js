@@ -50,7 +50,7 @@ export const wayIn = (ride, F, key, outM) => boardWay(ride, F, key, outM);
  * en los caballos y los carritos (`hop`) pasa la pierna y se sube de un impulso. Devuelve la pose para quien la pinta.
  */
 export function sitDown(who, ride, stand, F, k, from) {
-  const S = SEATS[ride.form], hop = S.hop, yaw = atan2(F.f[1], F.f[0]) + ride.rot;
+  const S = SEATS[ride.form], hop = S.hop && F.astride !== false, yaw = atan2(F.f[1], F.f[0]) + ride.rot;
   const face = from ?? yaw, spin = smooth(k / (hop ? 0.5 : 0.4)), e = smooth((k - (hop ? 0.2 : 0.36)) / (hop ? 0.8 : 0.64));
   const p = [0, 1, 2].map((i) => mix(stand[i], F.p[i], e)); if (hop) p[2] += sin(e * Math.PI) * 0.25;
   const [x, y, z] = toWorld(ride, p), a = face + turn(face, yaw) * spin, f = dirToWorld(ride, F.f), up = dirToWorld(ride, F.up);

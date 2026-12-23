@@ -396,7 +396,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       };
       pending.push(flush);
       return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText, onPanel: rigPanel,
-        onPart: (name, F, paint) => parts.add(name, x / ppm, ground(x, y), y / ppm, rot, F, paint) });
+        onPart: (name, F, paint, opts) => parts.add(name, x / ppm, ground(x, y), y / ppm, rot, F, paint, opts) });
     },
     body(S, vars, veil) {
       if (!S || !S.tiers) return;

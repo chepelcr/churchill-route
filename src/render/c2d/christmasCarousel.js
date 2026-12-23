@@ -1,7 +1,7 @@
 // Tallado por secciones en metros. COMO UN CARRUSEL DE VERDAD, la base queda fija y todo lo demás gira junto: el
 // plato, el centro con sus espejos y el techo (`rotor`), y cada venado sube y baja con su barra.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { TURN, platform, roofLift, rimRadius, mirrorCount, mirrorLayout, canopyBase, mounts, seatPose, isSleigh, saddle, bench } from "../../domain/carousel.js";
+import { TURN, platform, roofLift, rimRadius, mirrorCount, mirrorLayout, canopyBase, mounts, seatPose, saddle, bench } from "../../domain/carousel.js";
 import { poleU } from "./holidaySeats.js";
 
 const crystal = (R, points, ink) => R.glowPoly ? R.glowPoly(points, ink) : R.poly(points, ink);
@@ -259,7 +259,7 @@ export function carouselKit(theme) {
       // Desde el sol rasante se ven también las monturas que el toldo oculta en planta.
       for (let i = 0; i < mounts.length; i++) {
         const { u, v, angle, lift } = seatPose(i, spin, r);
-        if (isSleigh(i)) {
+        if (/^(sleigh|carreta)/.test(T.seats[i % T.seats.length])) {
           R.box(u, v, platform, bench + 0.6, 2.1, 1.2, bronze, angle);
         } else {
           const x = Math.cos(angle), y = Math.sin(angle), z = saddle + lift;

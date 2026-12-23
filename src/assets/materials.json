@@ -2588,25 +2588,42 @@
     "metal": "#c8b99c"
   },
   "carousels": {
-    "_": "LOS CARRUSELES, POR TEMA: el mismo carrusel tallado (`c2d/christmasCarousel.js → carouselKit`) con las tintas de cada uno sobre las de la villa. `seats` son las cuatro monturas, repetidas dos veces; la cuarta es la de sentarse al ras (trineo o carreta). `rides`: las tintas de los caballos y las carretas. Para que el de la villa también lleve caballos y carretas basta copiarle los `seats` de la feria.",
+    "_": "LOS CARRUSELES, POR TEMA: el mismo carrusel tallado (`c2d/christmasCarousel.js → carouselKit`) con las tintas de cada uno sobre las de la villa. `seats`: las monturas en orden, repetidas hasta llenar las ocho plazas. `rides`: las carretas típicas y los bueyes de la feria, cada buey jalando la carreta que lleva atrás.",
     "villa": { "garlands": true, "seats": ["snow", "deer", "chestnut", "sleigh"], "inks": {} },
     "feria": {
       "garlands": false,
-      "seats": ["caballo:blanco", "caballo:bayo", "caballo:alazan", "carreta"],
+      "seats": ["carreta:sarchi", "buey:blanco", "carreta:celeste", "buey:colorado", "carreta:naranja", "buey:pinto", "carreta:verde", "buey:barcino"],
       "inks": { "scarlet": "#1f9bb8", "carmine": "#0f6f8c", "lacquer": "#12607c", "merlot": "#0e4159", "drum": "#e2553f", "berry": "#c98a55", "canopy": "#fff3d6" }
     },
     "rides": {
-      "coats": {
-        "blanco": { "hide": "#f6efe0", "mane": "#c9a26b", "sock": "#ffffff", "saddleInk": "#7a3b22", "blanket": "#d8323c" },
-        "bayo": { "hide": "#b8733c", "mane": "#33201a", "sock": "#f3e6cf", "saddleInk": "#5a2c1c", "blanket": "#1f7fb0" },
-        "alazan": { "hide": "#7a3a24", "mane": "#e3b878", "sock": "#f6efe0", "saddleInk": "#3f241b", "blanket": "#2f9d62" }
+      "_": "LAS CARRETAS TÍPICAS Y SUS BUEYES (`c2d/carretas.js`), en metros sobre el plato. Cada carreta es una fila de la lámina pintada (`sheet`, la escribe `tools/gen_carretas.py`); `ramp`: la compuerta de adelante, que se baja y es la rampa para subirse; `gloss`: el brillo del esmalte (`three/index.js`).",
+      "cart": {
+        "lengthM": 2.7, "widthM": 1.3, "floorM": 0.64, "beamM": [0.36, 0.6], "wallM": [0.68, 1.06], "flareM": 0.14, "artSplitK": 0.352,
+        "stakesM": [-1.28, -0.42, 0.42, 1.28],
+        "wheel": { "rM": 0.76, "xM": -0.4, "yM": 0.86, "thickM": 0.1, "artK": 0.97 },
+        "benchM": { "xM": -0.55, "dM": 0.46, "hM": 0.41 },
+        "ramp": { "wM": 0.96, "lenM": 1.06, "leanDeg": 6 },
+        "iron": "#33363f", "wood": "#7a4a2a", "plank": "#a8703f",
+        "sheet": { "src": "/sprites/carretas.webp", "sizePx": 2048, "rowPx": 512, "parts": { "wheel": [0, 0, 512, 512], "side": [512, 0, 1024, 400], "band": [512, 400, 1024, 112], "door": [1536, 0, 512, 432] } },
+        "paints": {
+          "sarchi": { "row": 0, "box": "#d8361f", "inner": "#a92a18", "trim": "#f2b632", "post": "#1a93b8", "hub": "#2f9b57", "cushion": "#1f9fc4" },
+          "celeste": { "row": 1, "box": "#58b7ea", "inner": "#2f7fbd", "trim": "#f7cf4a", "post": "#e35aa6", "hub": "#e8622a", "cushion": "#e35aa6" },
+          "naranja": { "row": 2, "box": "#ea5a24", "inner": "#b8421a", "trim": "#ffd45a", "post": "#1f7d4c", "hub": "#1f5fb0", "cushion": "#1f7d4c" },
+          "verde": { "row": 3, "box": "#1c7a43", "inner": "#125c33", "trim": "#ffd45a", "post": "#e8622a", "hub": "#d6188c", "cushion": "#e8622a" }
+        }
       },
-      "maneLight": "#d9b98a",
-      "stripe": "#f6efe0",
-      "box": "#e8622a",
-      "boxDark": "#b0431d",
-      "iron": "#3a3f4a",
-      "wheel": { "base": "#e8622a", "petals": ["#fff3d6", "#1f7fb0"], "inner": ["#d8323c", "#ffcf4a"], "dot": "#2f9d62" }
+      "ox": {
+        "bobM": 0.07, "horn": "#efe3c4",
+        "yoke": { "xM": 0.92, "halfM": 0.6, "hM": 1.5 },
+        "blanket": { "blanco": "sarchi", "colorado": "celeste", "pinto": "naranja", "barcino": "verde" },
+        "coats": {
+          "blanco": { "hide": "#f1ead9", "belly": "#d9cfba", "shade": "#d3c8b2", "sock": "#e6dcc6", "muzzle": "#5a4a44", "tail": "#3a302c" },
+          "colorado": { "hide": "#a4532c", "belly": "#8a4322", "shade": "#7e3b1e", "sock": "#e8d8bd", "muzzle": "#d9a48a", "tail": "#4a2415" },
+          "pinto": { "hide": "#e8dfd0", "belly": "#c9b9a2", "shade": "#8b5a38", "sock": "#8b5a38", "muzzle": "#c98f7c", "tail": "#6b4228" },
+          "barcino": { "hide": "#5d4636", "belly": "#46342a", "shade": "#33261f", "sock": "#2b211c", "muzzle": "#241c1a", "tail": "#1c1512" }
+        }
+      },
+      "gloss": { "reflect": 0.6, "specular": "#4a463f", "shininess": 60, "sky": "#05080c", "horizon": "#2c231a", "ground": "#030202", "bulb": "#fff6dc", "bulbs": 18 }
     }
   }
 }

@@ -2,12 +2,13 @@ import { Group, Matrix4, Mesh, PerspectiveCamera, Vector3 } from "three";
 import { createRideMirrors, reflectionPanels, setReflectionCamera } from "../src/render/three/rideMirrors.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TURN, mounts, isSleigh, rideHeight, seatPose, rideAngle, transferPose, rideDuration, boarding, spinning, exitAngle, berth, canopyBase, mirrorCount, mirrorLayout } from "../src/domain/carousel.js";
+import { TURN, mounts, isSleigh, rideHeight, seatPose, rideAngle, transferPose, rideDuration, boarding, spinning, exitAngle, berth, canopyBase, mirrorCount, mirrorLayout, orbit, platform, rimRadius } from "../src/domain/carousel.js";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import { carousel } from "../src/render/c2d/carousel.js";
 import { christmasFrame, mirrorPanels } from "../src/render/c2d/christmasCarousel.js";
 import { holidaySeat, gate, pole, bushings, sleighSeat } from "../src/render/c2d/holidaySeats.js";
 import MATERIALS from "../src/assets/materials.json" with { type: "json" };
+import { rampHinge, rampLean, rampRun } from "../src/domain/carreta.js";
 import { meshRig } from "../src/render/three/rigMesh.js";
 
 test("Las ocho plazas conservan su radio y los dos trineos van al ras", () => {
@@ -53,12 +54,22 @@ test("Ambas variantes generan geometría válida para Three", () => {
   }
 });
 
-test("El carrusel de la feria lleva caballos y carretas, y nada de Navidad", () => {
-  const { villa, feria } = MATERIALS.carousels;
-  assert.equal(mounts.length % feria.seats.length, 0);
-  assert.ok(feria.seats.some((s) => s.startsWith("caballo")) && feria.seats.includes("carreta"));
-  for (const s of feria.seats) assert.ok(!["sleigh", "deer"].includes(s), s);
+test("El carrusel de la feria: cuatro carretas típicas, cada una con su buey adelante, y nada de Navidad", () => {
+  const { villa, feria, rides } = MATERIALS.carousels;
+  assert.equal(feria.seats.length, mounts.length);
+  feria.seats.forEach((s, i) => { const [kind, name] = s.split(":"); assert.equal(kind, i % 2 ? "buey" : "carreta"); assert.ok(i % 2 ? rides.ox.coats[name] && rides.ox.blanket[name] : rides.cart.paints[name], s); });
+  assert.equal(new Set(feria.seats).size, mounts.length, "no se repite ninguna");
   assert.ok(villa.seats.includes("sleigh"));
+});
+
+test("La carreta cabe en el plato, su rampa llega al piso y no toca al buey", () => {
+  const C = MATERIALS.carousels.rides.cart, r = 6.72, o = r * orbit, W = C.wheel;
+  assert.ok(Math.hypot(o + W.yM + W.thickM / 2 + 0.17, Math.abs(W.xM) + 0.05) < rimRadius(r), "la bocina se sale");
+  assert.ok(Math.hypot(o + W.yM + W.thickM / 2, Math.abs(W.xM) + W.rM) < rimRadius(r), "la rueda se sale");
+  assert.ok(Math.hypot(o + C.widthM / 2 + C.flareM, C.lengthM / 2 + 0.1) < rimRadius(r), "la baranda se sale");
+  const a = rampLean(1); assert.ok(Math.abs(rampHinge[2] + Math.cos(a) * C.ramp.lenM - platform) < 1e-6, "el pie no apoya");
+  const turn = TURN / mounts.length, rump = [o * Math.sin(turn) - 1.08 * Math.cos(turn), o * (1 - Math.cos(turn)) - 1.08 * Math.sin(turn)];
+  assert.ok(Math.hypot(rump[0] - rampHinge[0] - rampRun, rump[1] - rampHinge[1]) > 0.6, "la rampa pega en el buey");
 });
 
 test("El plato espera al jinete, da dos vueltas y la montura se detiene frente a la salida", () => {

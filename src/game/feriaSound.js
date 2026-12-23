@@ -7,7 +7,20 @@ import { PX_PER_M as ppm } from "../domain/units.js";
 import { liveMotion, rideAt } from "./feriaRides.js";
 import { trainCar } from "./feriaMotion.js";
 import { rideSound } from "./rideSounds.js";
+import { isleVoices } from "./isleSound.js";
+import { isleLevel, onIsle } from "./isleWalk.js";
+import { nightLevel } from "./daynight.js";
 import { sfx } from "./audio.js";
+
+// el mismo reloj con que se pintan los animales
+const ears = {}, isleClock = () => performance.now() / 1000;
+/** LA ISLA, desde quien oye —a pie o en el tren—: suelta los sonidos de sus parlantes y devuelve cuánto se oye el DJ (0..1). */
+export function isleSounds(p, dt, aboard = null) {
+  let ear = null; const A = aboard && (W.ATTRACTIONS || []).find((a) => a.id === aboard);
+  if (A) { const ride = rideAt(A); if (ride?.form === "coaster") { const q = trainCar(ride.V, liveMotion(A), 1).p; if (q[1] > ride.V.isle.cliff.v) ear = q; } }
+  else if (p.isleZ != null || p.onIsle !== false) { const q = onIsle(p.x, p.y); if (q) ear = [...q, (p.isleZ ?? isleLevel()) - isleLevel()]; }
+  const { dj, list, calls } = isleVoices(ear, nightLevel(), dt, ears, isleClock()); sfx.isle(list); for (const [cue, k] of calls) sfx.playAt(cue, k); return dj;
+}
 
 const CFG = AUDIO.voices.rides, memory = new Map();
 let falling = false;

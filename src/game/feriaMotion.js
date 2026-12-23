@@ -87,8 +87,32 @@ export function swingsCrown(V, rM, M) {
 /** La silla `i`: de dónde cuelga y su marco (el asiento, inclinado con sus cadenas). */
 export function swingsChair(V, rM, M, i, crown = swingsCrown(V, rM, M)) {
   const q = i / V.chairs * TAU, k = V.crownK * rM * 0.9, top = put(crown, [cos(q) * k, sin(q) * k, -0.05]);
-  const a = q + M.spin, o = (V.openDeg + V.swayDeg * sin(M.clock * 0.8 + M.ph)) * Math.PI / 180 * M.power, l = V.chainM * (i % 2 ? 1 : V.shortK), c = cos(a), s = sin(a);
-  return { top, seat: frame([top[0] + c * sin(o) * l, top[1] + s * sin(o) * l, top[2] - cos(o) * l], [-s, c, 0], [-c * sin(o), -s * sin(o), cos(o)]) };
+  const a = q + M.spin, l = chairLine(V, i), c = cos(a), s = sin(a), [o, p] = M.fly?.[i] ?? [flightAt(k, l, (V.spin || 0) * TAU * M.power), 0];
+  // `o` lo que se abre hacia afuera, `p` lo que se adelanta o se atrasa del giro
+  const out = sin(o) * cos(p), along = sin(p), up = [-c * out + s * along, -s * out - c * along, cos(o) * cos(p)];
+  const f = [-s, c, 0], d = f[0] * up[0] + f[1] * up[1], g = f.map((n, j) => n - up[j] * d), m = hypot(...g);
+  return { top, seat: frame(top.map((n, j) => n - up[j] * l), g.map((n) => n / m), up) };
+}
+/** Lo que mide la silla `i` de la copa al asiento: una sí y una no, más corta. */
+export const chairLine = (V, i) => V.chainM * (i % 2 ? 1 : V.shortK);
+/** Cuánto se abre un péndulo de largo `l` colgado a `k` metros del eje que gira a `w` rad/s: donde el giro y la gravedad empatan. */
+function flightAt(k, l, w) { let o = 0; for (let n = 0; n < 24; n++) o = (o + Math.atan(w * w * (k + l * sin(o)) / G)) / 2; return o; }
+/** EL VUELO DE LAS SILLAS: el giro las abre, la gravedad las baja y el aire las frena; si el juego acelera o frena, se atrasan o
+ *  se adelantan. `M.fly[i]` = [abierta, adelantada, y sus velocidades]. */
+function flySwings({ V, rM }, M, was, dt) {
+  const w = (M.spin - was) / dt, a = M.wFly == null ? 0 : (w - M.wFly) / dt, k = V.crownK * rM * 0.9, F = V.flight, tilt = V.tiltDeg * Math.PI / 180 * M.power, turnBy = M.clock * 0.35 + M.ph;
+  M.fly ??= Array.from({ length: V.chairs }, (_, i) => [flightAt(k, chairLine(V, i), w), 0, 0, 0]); M.wFly = w;
+  const n = max(1, Math.ceil(dt * 90)), h = dt / n, drag = F.drag + (1 - M.power) * F.handDrag;
+  M.fly.forEach((q, i) => {
+    // la copa va ladeada: el gancho sube y baja en cada vuelta, y eso la mece
+    const l = chairLine(V, i), lift = -k * sin(tilt) * (w - 0.35 * M.power) ** 2 * cos(i / V.chairs * TAU + M.spin - turnBy), g = G + lift;
+    for (let e = 0; e < n; e++) {
+      q[2] += ((w * w * (k + l * sin(q[0])) * cos(q[0]) - g * sin(q[0])) / l - drag * q[2]) * h;
+      q[3] += (-(g * sin(q[1]) + a * (k + l * sin(q[0]))) / l - drag * q[3]) * h;
+      q[0] += q[2] * h; q[1] += q[3] * h;
+    }
+  });
+  if (M.docked && M.fly.some((q) => max(Math.abs(q[0]), Math.abs(q[1])) > F.dockDeg * Math.PI / 180 || max(Math.abs(q[2]), Math.abs(q[3])) > 0.06)) M.docked = false;
 }
 /** El carro `i` del tren de la montaña rusa (0 es la danta): el piso, un poco sobre el riel, con su peralte. */
 export function trainCar(V, M, i) {
@@ -293,7 +317,7 @@ function swingStep(P, k, M, dt) {
 export function advanceMotion(ride, M, dt) {
   advanceDoors(M, dt);
   if (ride.V.coaster) { M.clock += dt; coasterStep(ride.V, M, dt); return; }
-  const { V, rM } = ride, ramp = V.ride?.rampS || 3;
+  const { V, rM } = ride, ramp = V.ride?.rampS || 3, was = M.spin;
   if (M.stop) {
     const S = M.stop; S.e = min(S.T, S.e + dt);
     const k = S.e / S.T, k2 = k * k, k3 = k2 * k;
@@ -306,6 +330,7 @@ export function advanceMotion(ride, M, dt) {
     if (!M.want && !V.pendulum && !M.power) M.docked = true;
   }
   M.clock += dt * M.power;
+  if (V.flight && dt > 0) flySwings(ride, M, was, dt);
   // las barras del barco: bajan cuando arranca y suben cuando ya paró
   if (V.barM) M.bar = max(0, min(1, (M.bar ?? (M.docked ? 0 : 1)) + (M.docked ? -dt : dt) / 0.8));
   if (V.pendulum) {

@@ -63,6 +63,11 @@
     "open": false
   },
 
+  "railway": {
+    "_note": "EL TREN AL PUERTO, GUARDADO MIENTRAS SE PULE (2026-12-23): con `open` en false no sale en el menú principal. Nada se borra — los trenes y el progreso de cada quien siguen guardados — y volver a mostrarlo es poner `true`. Para probarlo sin publicarlo: `?tren` en la dirección (`src/content/railway.js`).",
+    "open": false
+  },
+
   "modes": {
     "_note": "What each mode starts with. Durations live in `src/game/timers.js` — they are seconds, and the untimed modes carry no clock at all rather than a large number nobody counts down.",
     "arcade": {

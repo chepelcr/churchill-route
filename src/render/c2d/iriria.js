@@ -16,104 +16,43 @@ import { piece } from "./rigPiece.js";
 import { rail, stairs } from "./feriaGates.js";
 import { bridgeOf } from "../../game/feriaGates.js";
 import { forest, isleOf, rnd } from "../../domain/isle.js";
+import { along, animalAt, fauna } from "../../domain/isleFauna.js";
+import { eye3d } from "../sink3d.js";
+import { toIsle } from "../../game/isleWalk.js";
+import { SPECIES, band, cone, creature, isMesh, lump, mix, pick, rock } from "./isleFlora.js";
+import { cutter, holes, mist, roomsAndTrails, mouth } from "./isleTrails.js";
+import { face, rockLight } from "./isleCave.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { doorK, frame, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
 
 const TAU = Math.PI * 2, { cos, sin, hypot, min, max, round, floor } = Math;
-const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
-const isMesh = (R) => R.C[2] > 1e5;
-const mix = (a, b, k) => a + (b - a) * k;
 const sideOf = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
 const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: sideOf(r) });
 
-// un bulto de veinte caras: copas, frutos, piedras. `inks` [arriba, abajo]
-const PHI = (1 + Math.sqrt(5)) / 2;
-const ICO = [[-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0], [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI], [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1]].map((v) => v.map((x) => x / hypot(1, PHI)));
-const FACES = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-function lump(R, o, r, rz, inks) {
-  if (!isMesh(R)) { R.ball(o, r, inks[0], 9); return; }
-  const v = ICO.map((p) => [o[0] + p[0] * r, o[1] + p[1] * r, o[2] + p[2] * rz]);
-  for (const [a, b, c] of FACES) R.poly([v[a], v[b], v[c]], ICO[a][2] + ICO[b][2] + ICO[c][2] > -0.3 ? inks[0] : inks[1]);
-}
-const cone = (n, r, z, o = [0, 0], a0 = 0) => Array.from({ length: n }, (_, i) => [o[0] + cos(a0 + i / n * TAU) * r, o[1] + sin(a0 + i / n * TAU) * r, z]);
-function band(R, A, B, inks) { for (let i = 0; i < A.length; i++) { const j = (i + 1) % A.length; R.poly([A[i], A[j], B[j], B[i]], Array.isArray(inks) ? pick(inks, i) : inks); } }
-
-/** Una piedra de bloques. */
-function rock(R, [x, y, z], r, inks, n = 0) {
-  const a = floor(rnd(x, y, n) * 9), k = 0.8 + rnd(y, x, n) * 0.3;
-  R.box(x, y, z - r * 0.5, z + r * 0.45, r * 1.7 * k, r * 1.7, pick(inks, a)); R.box(x + r * 0.18, y - r * 0.12, z + r * 0.45, z + r * 0.85 * k, r * 1.1, r * 1.15, pick(inks, a + 1)); R.box(x - r * 0.75, y + r * 0.3, z - r * 0.5, z + r * 0.15, r * 0.7, r * 1.1, pick(inks, a + 2));
-}
-/** Un animal de `isle.creatures`, de bloques como los del pesebre: cajas [x, y, z0, z1, largo, ancho, tinta], la nariz hacia +x. */
-function creature(R, C, inks, k = 1) {
-  for (const [x, y, z0, z1, w, d, ink] of C.boxes) R.box(x * k, y * k, z0 * k, z1 * k, w * k, d * k, inks[ink]);
-}
-
-// ── EL BOSQUE ── cada especie es una forma; cuáles hay y cuánto miden lo dice `isle.trees`
-const SPECIES = {
-  // copa ancha en pisos, tronco alto con gambas
-  ceiba(R, o, h, r, S, a) {
-    R.line([o, [o[0], o[1], o[2] + h * 0.8]], S.trunkM, S.trunk);
-    if (isMesh(R)) for (let i = 0; i < 5; i++) { const q = a + i / 5 * TAU; R.poly([[o[0] + cos(q) * S.trunkM * 2, o[1] + sin(q) * S.trunkM * 2, o[2] - 0.3], [o[0], o[1], o[2] - 0.3], [o[0], o[1], o[2] + h * 0.26]], S.trunk); }
-    lump(R, [o[0], o[1], o[2] + h * 0.86], r, h * 0.16, S.crown);
-    if (isMesh(R)) for (let i = 0; i < 4; i++) { const q = a + i / 4 * TAU; lump(R, [o[0] + cos(q) * r * 0.7, o[1] + sin(q) * r * 0.7, o[2] + h * (0.74 + 0.06 * (i % 2))], r * 0.55, h * 0.11, S.crown); }
-  },
-  broadleaf(R, o, h, r, S, a) {
-    R.line([o, [o[0], o[1], o[2] + h * 0.6]], S.trunkM, S.trunk);
-    lump(R, [o[0], o[1], o[2] + h * 0.68], r, h * 0.32, S.crown);
-    if (isMesh(R)) for (let i = 0; i < 2; i++) { const q = a + i * 2.4; lump(R, [o[0] + cos(q) * r * 0.55, o[1] + sin(q) * r * 0.55, o[2] + h * (0.52 + 0.24 * i)], r * 0.66, h * 0.2, S.crown); }
-  },
-  palm(R, o, h, r, S, a) {
-    const top = [o[0] + cos(a) * h * 0.1, o[1] + sin(a) * h * 0.1, o[2] + h * 0.86];
-    R.line([o, [o[0] + cos(a) * h * 0.03, o[1] + sin(a) * h * 0.03, o[2] + h * 0.5], top], S.trunkM, S.trunk);
-    if (!isMesh(R)) { R.ball(top, r * 0.8, S.crown[0], 7); return; }
-    for (let i = 0; i < 8; i++) {
-      const q = a + i / 8 * TAU, c = cos(q), s = sin(q), at = (d, z, w) => [top[0] + c * d * r - s * w, top[1] + s * d * r + c * w, top[2] + z * r];
-      R.poly([at(0, 0.05, 0), at(0.5, 0.3, 0.24 * r), at(0.55, 0.36, 0), at(0.5, 0.3, -0.24 * r)], S.crown[i % 2]);
-      R.poly([at(0.5, 0.3, 0.24 * r), at(1, -0.25, 0), at(0.5, 0.3, -0.24 * r)], S.crown[i % 2]);
-    }
-  },
-  // el platanillo: hojas largas paradas y la flor roja
-  heliconia(R, o, h, r, S, a) {
-    if (!isMesh(R)) { R.dot([o[0], o[1], o[2] + h * 0.6], r * 0.6, S.crown[0]); return; }
-    for (let i = 0; i < 5; i++) { const q = a + i / 5 * TAU, c = cos(q), s = sin(q), w = h * 0.13; R.poly([[o[0], o[1], o[2]], [o[0] + c * r * 0.5 - s * w, o[1] + s * r * 0.5 + c * w, o[2] + h * 0.6], [o[0] + c * r, o[1] + s * r, o[2] + h], [o[0] + c * r * 0.5 + s * w, o[1] + s * r * 0.5 - c * w, o[2] + h * 0.6]], S.crown[i % 2]); }
-    for (let i = 0; i < 3; i++) R.box(o[0], o[1] + (i - 1) * 0.12, o[2] + h * (0.45 + i * 0.13), o[2] + h * (0.55 + i * 0.13), 0.12, 0.32, S.fruit[i % S.fruit.length]);
-  },
-  // el cacao: bajito, con las mazorcas pegadas al tronco
-  cacao(R, o, h, r, S, a) {
-    R.line([o, [o[0], o[1], o[2] + h * 0.62]], S.trunkM, S.trunk);
-    lump(R, [o[0], o[1], o[2] + h * 0.8], r, h * 0.24, S.crown);
-    if (isMesh(R)) for (let i = 0; i < 5; i++) { const q = a + i * 2.1; lump(R, [o[0] + cos(q) * S.trunkM * 1.1, o[1] + sin(q) * S.trunkM * 1.1, o[2] + h * (0.16 + i * 0.09)], 0.17, 0.3, [pick(S.fruit, i), pick(S.fruit, i)]); }
-  },
-};
 // ── LA ISLA ──
 function island(R, V) {
   const I = V.isle, K = I.inks, G = isleOf(V), mesh = isMesh(R), n = mesh ? 1 : I.lowBlocks, B = I.blockM * n, T = G.T, slab = I.stepM * 2, bottom = mesh ? I.seaM + 0.6 : I.landM - 2;
-  const [bu, bv] = [I.cliff.u[0], I.cliff.v], [i0, i1] = [-1, 1].map((e) => Math.ceil((I.shore.at[0] + e * I.shore.rM[0] - bu) / B)), [j0, j1] = [-1, 1].map((e) => Math.ceil((I.shore.at[1] + e * I.shore.rM[1] - bv) / B));
-  // LA BOCA DE LA CUEVA: el bloque que topa con el túnel se parte en bloquecitos, y los que caen adentro no se ponen
-  const N = I.tunnel, cut = (p) => G.near(p[0], p[1], N.heightM).some((q) => {
-    if (!G.inside[q.i]) return false;
-    const r = T.rows[q.i], d = p.map((x, k) => x - r.p[k]), on = (a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2], z = on(r.up);
-    return Math.abs(on(r.f)) < 0.6 && z > -1.7 && hypot(on(sideOf(r)) / N.halfM, max(0, z) / N.heightM) < 1.02;
-  });
-  const near = (P) => mesh && G.near((P[0][0] + P[2][0]) / 2, (P[0][1] + P[2][1]) / 2, N.heightM + 2).some((q) => G.inside[q.i] && max(P[0][2], P[2][2]) > q.z - 3 && min(P[0][2], P[2][2]) < q.z + N.heightM + 1);
+  const [bu, bv] = [I.cliff.u[0], I.cliff.v], [i0, i1] = [0, 2].map((e) => Math.ceil((G.box[e] - bu) / B)), [j0, j1] = [1, 3].map((e) => Math.ceil((G.box[e] - bv) / B));
+  // LA BOCA DE UN TÚNEL, del tren o de un sendero: el bloque que topa con él se parte en bloquecitos, y los que caen adentro no se ponen
+  const cut = cutter(V), near = (P) => mesh && holes(V).some(([a, b, c, d, e, f]) => max(P[0][0], P[2][0]) > a && min(P[0][0], P[2][0]) < d && max(P[0][1], P[2][1]) > b && min(P[0][1], P[2][1]) < e && max(P[0][2], P[2][2]) > c && min(P[0][2], P[2][2]) < f);
   const wall = (P, ink) => {
     if (!near(P)) { R.poly(P, ink); return; }
     const m = 4, at = (i, j) => [0, 1, 2].map((q) => mix(mix(P[0][q], P[1][q], i / m), mix(P[3][q], P[2][q], i / m), j / m));
     for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) if (!cut(at(i + 0.5, j + 0.5))) R.poly([at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], ink);
   };
   // el color de cada bloque: arrecife, arena, zacate; la pared, tierra bajo el zacate y piedra en capas
-  const skin = (z) => z < I.landM - 1.2 ? K.reef : z < I.landM - 0.35 ? K.sand : z > I.house.floorM - 2 ? K.high : K.grass;
+  const skin = (z, u, v) => { if (z < I.landM - 1.2) return K.reef; const E = I.biomes[G.biome(u, v, z)]; return z < I.landM - 0.35 ? (E.ground === "mud" ? K.mud : K.sand) : K[z > I.house.floorM - 2 ? E.high : E.ground]; };
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const z = G.block(i, j, n), u = bu + i * B, v = bv + j * B; if (z < bottom) continue;
-    const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => max(bottom, G.block(i + a, j + b, n))), sheer = max(...next.map((q) => z - q)), top = [[u, v, z], [u + B, v, z], [u + B, v + B, z], [u, v + B, z]], list = skin(z);
+    const next = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => max(bottom, G.block(i + a, j + b, n))), sheer = max(...next.map((q) => z - q)), top = [[u, v, z], [u + B, v, z], [u + B, v + B, z], [u, v + B, z]], list = skin(z, u, v), beach = list === K.sand || list === K.coast || list === K.mud, turf = K[`${I.biomes[G.biome(u, v, z)].ground}Fringe`] || K.fringe;
     R.at(z, () => {
-      wall(top, pick(sheer > I.stepM * 5 && rnd(i, j, 8) < 0.45 && list !== K.sand ? K.rock : list, floor(rnd(i, j) * 97)));
+      wall(top, pick(sheer > I.stepM * 5 && rnd(i, j, 8) < 0.45 && !beach ? K.rock : list, floor(rnd(i, j) * 97)));
       const S = [[[u + B, v], [u + B, v + B]], [[u, v + B], [u, v]], [[u + B, v + B], [u, v + B]], [[u, v], [u + B, v]]];
       S.forEach(([a, b], d) => {
         for (let q = z; q > next[d] + 0.01;) {
           // la capa de arriba es delgada: el zacate que cuelga; después, bloques parejos
           const low = max(next[d], q === z ? z - I.stepM * 0.6 : (Math.ceil(q / slab - 1e-6) - 1) * slab), P = [[...a, low], [...b, low], [...b, q], [...a, q]], L = floor(low / slab);
-          wall(P, q === z && list !== K.reef ? pick(list === K.sand ? K.sand : K.fringe, floor(rnd(i, j, d) * 9)) : pick(low < I.landM - 1.2 ? K.reef : low < I.landM - 0.4 ? K.sand : z - low < slab ? K.earth : K.rock, floor((rnd(i * 4 + d, j, L) * 0.7 + rnd(L, 3) * 0.3) * 97)));
+          wall(P, q === z && list !== K.reef ? pick(beach ? list : turf, floor(rnd(i, j, d) * 9)) : pick(low < I.landM - 1.2 ? K.reef : low < I.landM - 0.4 ? K.sand : z - low < slab ? K.earth : K.rock, floor((rnd(i * 4 + d, j, L) * 0.7 + rnd(L, 3) * 0.3) * 97)));
           q = low;
         }
       });
@@ -123,8 +62,9 @@ function island(R, V) {
   // las piedras del agua y de la orilla
   for (const [u, v, r] of I.stones) R.at(0.4, () => rock(R, [u, v, max(I.waterM, G.height(u, v)) + r * 0.15], r, K.rock));
   summit(R, V, G);
-  for (const c of I.placed) { const z = c.zM ?? G.height(c.at[0], c.at[1]) + (c.upM || 0); R.at(z + 1, () => piece(R, null, turned(c.deg * Math.PI / 180, [...c.at, z]), (R) => creature(R, I.creatures[c.kind], K, c.k))); }
-  house(R, V); projectors(R, V); if (mesh) for (const c of G.caves) tunnel(R, V, c);
+  // las perchas: un palo seco con su rama, para los que viven arriba
+  for (const c of I.placed) if (c.perch) { const z = G.height(...c.at), h = c.upM - 0.06, d = c.deg * Math.PI / 180, s = [-sin(d), cos(d)], [u, v] = c.at, p = (a, b) => [u + s[0] * a, v + s[1] * a, z + b]; R.at(z + 1, () => { R.line([p(0.9, -0.5), p(0.8, h * 0.6), p(0.62, h + 0.7)], 0.24, K.wood[0]); R.line([p(0.74, h - 0.25), p(0, h), p(-0.8, h + 0.05)], 0.15, K.wood[1]); R.line([p(0.7, h * 0.7), p(1.3, h * 0.95)], 0.1, K.wood[0]); R.poly([p(-0.8, h + 0.05), p(-1.05, h + 0.3), p(-0.7, h + 0.25)], K.moss[0]); R.poly([p(1.3, h * 0.95), p(1.55, h * 1.1), p(1.2, h * 1.12)], K.moss[1]); }); }
+  house(R, V); projectors(R, V); roomsAndTrails(R, V); if (mesh) for (const c of G.caves) tunnel(R, V, c);
   // las mazorcas de cacao que alumbran la subida
   const Q = I.pods, every = round(Q.everyM / (T.L / T.N));
   for (let i = round(Q.fromM / (T.L / T.N)); i * T.L / T.N < T.top; i += every) {
@@ -189,12 +129,16 @@ function tunnel(R, V, [a, b]) {
     const r = T.rows[((i % T.N) + T.N) % T.N], F = frameOf(r);
     return Array.from({ length: n + 1 }, (_, j) => { const q = Math.PI * (1.12 - 1.24 * j / n), y = cos(q) * N.halfM * k, z = sin(q); return put(F, [0, y, z > 0 ? z * N.heightM * k : z * 3.2]); });
   };
-  const from = a - 1, to = b + 2, rings = []; for (let i = from; i < to; i += stepN) rings.push(ring(i)); rings.push(ring(to));
+  const light = isMesh(R) && rockLight(V), rockFace = (P, ink, eye) => (light ? face(R, light, P, pick(hypot((P[0][0] - I.woods.at[0]) / I.woods.rM[0], (P[0][1] - I.woods.at[1]) / I.woods.rM[1]) < 1.9 ? K.woodsRock : K.room, ink), eye) : R.poly(P, pick(K.cave, ink)));
+  const openings = cutter(V, "walk"), from = a - 1, to = b + 2, rings = []; for (let i = from; i < to; i += stepN) rings.push(ring(i)); rings.push(ring(to));
   rings.forEach((A, i) => {
     const B = rings[i + 1]; if (!B) return;
     R.at(A[0][2], () => {
-      for (let j = 0; j < n; j++) { const P = [A[j], B[j], B[j + 1], A[j + 1]], m = [0, 1, 2].map((q) => (P[0][q] + P[1][q] + P[2][q] + P[3][q]) / 4); if (G.height(m[0], m[1]) > m[2]) R.poly(P, pick(K.cave, floor(rnd(i, j) * 9))); }   // sólo donde hay cerro
-      R.poly([A[0], A[n], B[n], B[0]], K.cave[0]);
+      for (let j = 0; j < n; j++) { const P = [A[j], B[j], B[j + 1], A[j + 1]], m = [0, 1, 2].map((q) => (P[0][q] + P[1][q] + P[2][q] + P[3][q]) / 4); if (G.height(m[0], m[1]) > m[2] && !G.hollow(m[0], m[1], m[2], 0.98) && !openings(m)) rockFace(P, floor(rnd(i, j) * 9), T.rows[(from + i * stepN + T.N) % T.N].p); }   // sólo donde hay cerro
+      const F0 = T.rows[(from + i * stepN + T.N) % T.N].p, room = G.hollow(F0[0], F0[1], F0[2], 0.98), F1 = T.rows[(from + (i + 1) * stepN + T.N) % T.N].p;
+      if (light && room !== G.hollow(F1[0], F1[1], F1[2], 0.98)) mouth(R, light, room ? A : B, [F0[0], F0[1], F0[2] + 1], F0, K, i);
+      if (room) return;
+      rockFace([A[0], A[n], B[n], B[0]], 0, F0);
       for (let k = 0; k < N.stars; k++) { const j = 1 + floor(rnd(i, k, 3) * (n - 2)), P = A[j].map((x, q) => mix(x, B[j][q], rnd(i, k, 5))), r = T.rows[(from + i * stepN + T.N) % T.N].p, C = [r[0], r[1], r[2] + 1.5]; R.glow(P.map((x, q) => mix(x, C[q], 0.1)), N.starM * (0.55 + rnd(i, k, 6)), pick(K.stars, k + i)); }
       if (i % 3 === 1) { const Q = ring(from + i * stepN, 0.95); R.line(Q, 0.13, K.wood[1]); for (const j of [2, 5, 8]) { const p = Q[j], up = T.rows[(from + i * stepN + T.N) % T.N].up, d = 0.45 + rnd(i, j) * 0.4, q = p.map((x, k) => x - up[k] * d); R.line([p, q], 0.05, K.wood[1]); R.glow(q, N.starM * 1.5, pick(K.stars, j)); } }
       if (i % 4 === 2) { const p = A[n / 2 + (i % 8 === 2 ? 1 : -1)]; piece(R, null, turned(rnd(i, 1) * TAU, [p[0], p[1], p[2] - 0.05]), (R) => creature(R, I.creatures.murcielago, K, 1.5)); }
@@ -227,11 +171,49 @@ function projectors(R, V) {
     if (!R.shadow) R.glowPoly([[x - 0.3, v - 0.31, I.waterM + 0.3], [x + 0.3, v - 0.31, I.waterM + 0.3], [x + 0.3, v - 0.31, I.waterM + 0.7], [x - 0.3, v - 0.31, I.waterM + 0.7]], K.mid);
   });
 }
+// LOS ANIMALES: cada quien donde le toca a esta hora (`domain/isleFauna.js`). El que duerme se echa; el que es de noche asoma de su
+// cueva al oscurecer. Las serpientes van por anillos sobre su propio rastro; las zompopas, en fila con su hoja
+function animals(R, V, t, night) {
+  const I = V.isle, K = I.inks, mesh = isMesh(R), G = isleOf(V), E = eye3d(), eye = E && toIsle(E.x, E.y), far = (p, m) => (eye ? hypot(p[0] - eye[0], p[1] - eye[1]) > m : m < 100);
+  for (const a of fauna(V)) {
+    const C = a.C, small = C.snake || a.L.speedMS < 0.3; if (small && !mesh || far(a.home, small ? 55 : 130)) continue;
+    const q = animalAt(V, a, t, night); if (q.hid < 0.02) continue;
+    if (C.snake) { snake(R, V, a, q, t); continue; }
+    const sleep = a.L.when === "day" ? 1 - q.up : 0, hop = q.moving ? Math.abs(sin(q.s * 5 / a.k)) * 0.05 * a.k : 0, legs = a.path.length || a.L.roamM ? 0.3 * a.k * sleep : 0, k = q.hid, f = [...q.f, 0];
+    piece(R, `iriria:${a.kind}:${a.k}`, { p: [q.p[0], q.p[1], q.p[2] + hop - legs - (1 - k) * 0.6], f, up: [0, 0, 1], s: [-f[1], f[0], 0] }, (R) => R.at(1, () => creature(R, C, K, a.k)));
+  }
+  if (!mesh) return;
+  const N = I.ants;
+  for (const row of N.rows) {
+    if (far(row[0], 45)) continue; const len = [0]; for (let i = 1; i < row.length; i++) len.push(len[i - 1] + hypot(row[i][0] - row[i - 1][0], row[i][1] - row[i - 1][1])); const L = len.at(-1);
+    for (let i = 0, n = floor(2 * L / N.gapM); i < n; i++) {
+      const s = (i * N.gapM + t * N.speedMS) % (2 * L), back = s > L, m = back ? 2 * L - s : s; let j = 0; while (j < row.length - 2 && len[j + 1] < m) j++;
+      const A = row[j], B = row[j + 1], e = (m - len[j]) / (len[j + 1] - len[j]), l = len[j + 1] - len[j], d = back ? -1 : 1, f = [(B[0] - A[0]) / l * d, (B[1] - A[1]) / l * d, 0], x = 0.14 + sin(i * 7) * 0.05, u = A[0] + (B[0] - A[0]) * e - f[1] * x, v = A[1] + (B[1] - A[1]) * e + f[0] * x, hall = G.hallAt(u, v, 2), F = { p: [u, v, hall ? hall.floorM : G.height(u, v)], f, up: [0, 0, 1], s: [-f[1], f[0], 0] };
+      piece(R, "iriria:zompopa", F, (R) => R.at(0, () => creature(R, I.creatures.zompopa, K, N.k)));
+      if (back) piece(R, "iriria:zompopa:hoja", F, (R) => R.at(0.1, () => { for (const y of [-0.01, 0.01]) R.poly([[0.12, y, 0.2], [0.26, y, 0.34], [0.12, y, 0.52], [-0.06, y, 0.46], [-0.04, y, 0.26]], K.hoja); }));
+    }
+  }
+  const Y = I.fireflies; if (night > 0.35) Y.at.forEach(([u, v, r], c) => { if (far([u, v], 70)) return; for (let i = 0; i < Y.n; i++) { const a = rnd(i, c, 61) * TAU + sin(t * 0.13 + i) * 0.9, q = r * Math.sqrt(rnd(i, c, 62)), x = u + cos(a) * q, y = v + sin(a) * q, hall = G.hallAt(x, y, 2), z = (hall ? hall.floorM : G.height(x, y)) + mix(...Y.upM, rnd(i, c, 63)) + sin(t * 0.8 + i * 2) * 0.35, k = max(0, sin(t * (0.9 + rnd(i, c, 64)) + i * 1.9)) ** 3 * min(1, (night - 0.35) * 3); if (k > 0.05) { R.glow([x, y, z], Y.rM * k, Y.ink); R.puff?.([x, y, z], Y.rM * 9 * k, Y.ink, 0.35 * k); } } });
+}
+function snake(R, V, a, q, t) {
+  const S = a.C.snake, K = V.isle.inks, r = S.rM * a.k, gap = r * 2.1, k = q.hid, pts = [];
+  for (let j = 0; j < S.n; j++) {
+    // andando sigue su rastro culebreando; quieta en una rama o dormida, se enrosca
+    const w = sin((q.s - j * gap) * 3.4) * r * 2.1;
+    if (a.path.length && a.all) { const P = along(V, a, q.s - j * gap); pts.push([P.p[0] - P.f[1] * w, P.p[1] + P.f[0] * w, P.p[2] + r * 0.9]); } else { const e = j * 0.62, c = 0.5 * a.k * (1 - j / S.n * 0.6); pts.push([q.p[0] + cos(e) * c, q.p[1] + sin(e) * c, q.p[2] + r + j * r * 0.16]); }
+  }
+  pts.forEach((p, j) => {
+    const n = pts[max(0, j - 1)], m = pts[min(S.n - 1, j + 1)], l = hypot(n[0] - m[0], n[1] - m[1], n[2] - m[2]) || 1, f = [0, 1, 2].map((x) => (n[x] - m[x]) / l), h = hypot(f[0], f[1]) || 1, s = [-f[1] / h, f[0] / h, 0], up = [f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]], thin = j > S.n * 0.6 ? 1 - (j / S.n - 0.6) * 1.9 : 1, size = Math.round(thin * 4) / 4, ink = K[S.inks[j % S.inks.length]], F = { p: [p[0], p[1], p[2] - (1 - k) * 0.5], f, up, s };
+    if (j) piece(R, `iriria:${a.kind}:${j % S.inks.length}:${size}`, F, (R) => R.at(0, () => R.box(0, 0, -r * 0.8 * size, r * 0.8 * size, gap * 1.15, r * 2 * size, ink)));
+    else { piece(R, `iriria:${a.kind}:cabeza`, F, (R) => R.at(0, () => { R.box(r * 0.6, 0, -r * 0.8, r * 0.9, r * 3.4, r * 2.6, K[S.head]); for (const e of [-1, 1]) R.box(r * 1.3, e * r * 1.3, r * 0.1, r * 0.7, r * 0.5, r * 0.1, K.black); })); if (sin(t * 2.3 + a.i) > 0.6) piece(R, "iriria:lengua", F, (R) => R.at(0, () => { R.box(r * 3, 0, -r * 0.3, -r * 0.15, r * 1.6, r * 0.18, K.rojo); })); }
+  });
+}
 // LO QUE VUELA: lapas en pareja y morphos, cada uno en su ronda
-function flyers(R, V, t) {
+function flyers(R, V, t, night) {
   const I = V.isle, K = I.inks;
   I.flyers.forEach((f, i) => {
-    const C = I.creatures[f.kind], a = t * f.speed + i * 1.9, p = [f.at[0] + cos(a) * f.rM[0], f.at[1] + sin(a) * f.rM[1], f.zM + sin(t * 0.9 + i * 2) * f.bobM], d = [-sin(a) * f.rM[0] * Math.sign(f.speed), cos(a) * f.rM[1] * Math.sign(f.speed), 0], l = hypot(...d), F = frame(p, d.map((x) => x / l), [0, 0, 1]);
+    const C = I.creatures[f.kind]; if (night > 0.75 && f.kind !== "murcielago") return;
+    const a = t * f.speed + i * 1.9, p = [f.at[0] + cos(a) * f.rM[0], f.at[1] + sin(a) * f.rM[1], f.zM + sin(t * 0.9 + i * 2) * f.bobM], d = [-sin(a) * f.rM[0] * Math.sign(f.speed), cos(a) * f.rM[1] * Math.sign(f.speed), 0], l = hypot(...d), F = frame(p, d.map((x) => x / l), [0, 0, 1]);
     piece(R, `iriria:${f.kind}`, F, (R) => R.at(0, () => creature(R, C, K, f.k)));
     const flap = sin(t * f.flapHz * TAU + i) * 0.75 + 0.15;
     for (const e of [-1, 1]) { const s = F.s.map((x, q) => x * e * cos(flap) + F.up[q] * sin(flap)); piece(R, `iriria:${f.kind}:ala`, { p, f: F.f, up: F.up.map((x, q) => x * cos(flap) - F.s[q] * e * sin(flap)), s }, (R) => R.at(0.1, () => { for (const [x, y, w, d2, ink] of C.wing) R.box(x * f.k, y * f.k, -0.02, 0.02, w * f.k, d2 * f.k, K[ink]); })); }
@@ -252,7 +234,7 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
     trackWork(R, V, T); station(R, V);
   }
   if (part === "still") return;
-  if (!R.shadow) { waters(R, V, t); campfire(R, V, t); flyers(R, V, t); }
+  if (!R.shadow) { waters(R, V, t); mist(R, V, t); campfire(R, V, t); animals(R, V, t, night); flyers(R, V, t, night); }
   const front = trainCar(V, M, 0), Lt = V.trainLamp;
   if (!R.shadow && night > 0 && A) for (let i = 0; i <= V.cars; i += Lt.every) { const p = trainCar(V, M, i).p, [x, y] = R.ground(p[0], p[1]); emitLight(`${A.id}:tren${i}`, { x, y, r: Lt.radiusM * R.ppm, rgb: hexRgb(Lt.ink), heightM: p[2] + 2.4, intensity: Lt.intensity * night, soft: true }); }
   // LA DANTA que lleva el tren: la que Duwàlök curó
@@ -302,8 +284,8 @@ function trackWork(R, V, T) {
     });
   }
   // EL LOOP cuelga de dos torres, una a cada lado, con su travesaño encima
-  if (T.loop) {
-    const K = C.loop, ring = T.rows.filter((r) => r.loop), hi = ring.reduce((a, b) => b.p[2] > a.p[2] ? b : a).p, side = [-K.dir[1], K.dir[0]], G = isleOf(V), top = hi[2] + 1.6, half = Math.abs(K.sideM) / 2 + 2.6;
+  for (const { K } of T.loops) {
+    const ring = T.rows.filter((r) => r.loop === K), hi = ring.reduce((a, b) => b.p[2] > a.p[2] ? b : a).p, side = [-K.dir[1], K.dir[0]], G = isleOf(V), top = hi[2] + 1.6, half = Math.abs(K.sideM) / 2 + 2.6;
     const feet = [-1, 1].map((e) => [hi[0] + side[0] * half * e, hi[1] + side[1] * half * e]);
     for (const p of feet) for (const e of [-1, 1]) { const q = [p[0] + K.dir[0] * K.legM * e, p[1] + K.dir[1] * K.legM * e], z = max(V.isle.seaM, G.height(...q)) - 1; R.at(top * 0.6, () => { R.line([[...q, z], [...p, top]], C.postM * 1.5, I.stem); for (const k of [0.35, 0.65]) R.line([[mix(q[0], p[0], k), mix(q[1], p[1], k), mix(z, top, k)], [mix(2 * p[0] - q[0], p[0], k), mix(2 * p[1] - q[1], p[1], k), mix(z, top, k)]], C.postM * 0.7, I.stem); }); }
     R.at(top, () => { R.line([[...feet[0], top], [...feet[1], top]], C.postM * 1.8, I.rail); R.line([[hi[0], hi[1], top], [hi[0], hi[1], hi[2] + 0.3]], C.postM * 1.4, I.stem); if (!R.shadow) for (let i = 0; i <= 8; i++) R.glow([mix(feet[0][0], feet[1][0], i / 8), mix(feet[0][1], feet[1][1], i / 8), top + 0.28], C.bulbM * 1.4, pick(I.bulbs, i)); });

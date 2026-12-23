@@ -10,6 +10,7 @@ import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import MenuGrid from "../MenuGrid.jsx";
 import { menuRows } from "../menuRows.js";
+import { railwayOpen } from "../../content/railway.js";
 import BrandTitle from "../BrandTitle.jsx";
 import { AvatarHead } from "../avatar/PixelAvatar.jsx";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
@@ -26,7 +27,7 @@ const MODE_IDS = [
   { id: "story",    swatch: "var(--amber)" },
   { id: "explore",  swatch: "var(--mint)" },
   { id: "arcade",   swatch: "var(--rose)" },
-  { id: "pacific-railway", swatch: "var(--mint)" },
+  ...(railwayOpen ? [{ id: "pacific-railway", swatch: "var(--mint)" }] : []),
 ];
 
 export default function TitleScreen({ editorConfig, player, onPickMode, onRailway, onProfile, onSupporters, onShop }) {

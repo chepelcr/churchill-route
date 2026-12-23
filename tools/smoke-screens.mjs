@@ -137,7 +137,7 @@ report.push("avatar");
 
 // ---- llegar a la portada ----------------------------------------------------
 await page.goto(url, { waitUntil: "load" });
-await page.waitForTimeout(6200);
+await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 await seen(".title-page", 1, "title");
 await seen(".modes .mode", 3, "title.modes");
 await seen(".title-tools .tool-pill", 4, "title (la fila de herramientas es el marco)");
@@ -228,7 +228,7 @@ await seen(".panel h2", 1, "tutbrief.kicker");
 await seen(".panel .drive-tuning, .panel input[type=range]", 1, "tutbrief.tuning");
 report.push("tutbrief");
 await page.goto(url, { waitUntil: "load" });
-await page.waitForTimeout(6200);
+await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 
 // ---- Historia: stagepick -> vehpick -> brief -------------------------------
 await click(".modes .mode", 0);          // Historia es la primera tarjeta
@@ -275,7 +275,7 @@ report.push("brief");
 
 // ---- Recorrer: realmpick -> vehpick(agua) -> modebrief ---------------------
 await page.goto(url, { waitUntil: "load" });
-await page.waitForTimeout(6200);
+await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 await click(".modes .mode", 1);          // Recorrer es la segunda
 await page.waitForTimeout(700);
 const realms = await count(".modes .mode");
@@ -284,7 +284,7 @@ report.push("realmpick");
 if (await count('[data-realm="estero"]')) fail("realmpick: el estero está guardado y sale igual");
 // el estero está guardado (`progression.json → water`): se recorre con `?estero`, para que siga dibujando
 await page.goto(new URL("?estero", url).href, { waitUntil: "load" });
-await page.waitForTimeout(6200);
+await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 await click(".modes .mode", 1);
 await page.waitForTimeout(700);
 await page.locator('[data-realm="estero"]').click();
@@ -336,8 +336,11 @@ report.push("over");
 // lazo de dibujo arrancó. Un `<canvas>` montado y vacío se ve exactamente igual
 // que uno pintando, así que además de contar bloques se le pregunta al propio
 // estado de la partida si avanzó.
-await page.goto(url, { waitUntil: "load" });
-await page.waitForTimeout(6200);
+// está guardado (`progression.json → railway`): el menú sale en una sola fila de tres, y con `?tren` se recorre
+await page.goto(url, { waitUntil: "load" }); await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
+if (await count(".modes .mode") !== 3) fail("title: tenían que salir tres modos, sin el tren");
+await page.goto(new URL("?tren", url).href, { waitUntil: "load" });
+await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 await click(".modes .mode", 3);           // Tren al Puerto es la cuarta tarjeta
 await page.waitForTimeout(900);
 await seen(".stage-hero canvas.railway-preview", 1, "railway.levels: el paisaje en vivo");

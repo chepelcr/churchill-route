@@ -31,8 +31,8 @@ try {
     const canvas = document.querySelector('.veh-canvas[data-view="3d"]');
     return canvas && canvas.width !== 300 && canvas.getContext("webgl2");
   });
-  const open = async () => {
-    await page.goto(process.argv[2]);
+  const open = async (with_ = "") => {
+    await page.goto(process.argv[2] + with_);
     await page.locator(".modes .mode").first().waitFor();
   };
   await open();
@@ -149,7 +149,8 @@ try {
   await click(".workshop .hero-play");
   await page.waitForFunction(() => Game.state.mode === "arcade" && Game.state.weather === "night");
   await shot("arcade");
-  await open();
+  // el estero también está guardado (`progression.json → water.open`): se abre con `?estero`
+  await open("?estero");
   await click(".modes .mode", 1);
   await click(".modes .mode", 1);
   await check3D();
@@ -159,7 +160,8 @@ try {
   assert.equal(await page.locator(".garage-boost").count(), 1);
   await click(".workshop .hero-play");
   await page.waitForFunction(() => Game.state.mode === "explore" && Game.state.vehicleKey === "panga");
-  await open();
+  // el tren está guardado mientras se pule (`progression.json → railway.open`): se abre con `?tren`
+  await open("?tren");
   await click(".modes .mode", 3);
   await click(".stage-hero .hero-play");
   await click(".railway-page .hero-play");

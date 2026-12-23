@@ -1,3 +1,4 @@
+import { isleRoof } from "../../game/isleWalk.js";
 import { deckRise } from "../../domain/feriaDeck.js";
 import { villaTour } from "./villaTour.js";
 import { RIDES, dirToWorld, toRide, toWorld } from "../../game/feriaVisit.js";
@@ -256,10 +257,10 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const transitionRoom = walking ? 0 : Math.sin(Math.PI * walk.progress);
   const back = (wantM + 2 * transitionRoom) * Math.cos(walk.cameraPitch) * ppm;
   let limit = back;
+  const tilt = Math.sin(walk.cameraPitch), wantZ = height + C.eyeUpM + tilt * wantM;
   for (let step = C.probeStepM * ppm; step < back; step += C.probeStepM * ppm) {
-    if (!parkCameraClear(actor.x - c * step, actor.y - s * step)) { limit = Math.max(0, step - C.clearM * ppm); break; }
+    if (!parkCameraClear(actor.x - c * step, actor.y - s * step, wantZ)) { limit = Math.max(0, step - C.clearM * ppm); break; }
   }
-  const tilt = Math.sin(walk.cameraPitch);
   const k = Math.min(0.05, Math.max(0, dt));
   let cam = walk.cam;
   if (!cam || reducedMotion) {
@@ -275,7 +276,9 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   // …pero nunca más lejos de lo que el choque deja: el resorte no puede meter el ojo en la pared
   const ox = cam.x - actor.x, oy = cam.y - actor.y, od = Math.hypot(ox, oy);
   if (od > cam.dist + 0.01 && od > 0) { cam.x = actor.x + ox / od * cam.dist; cam.y = actor.y + oy / od * cam.dist; }
-  const eyeZ = Math.max(parkWalkFloor(cam.x, cam.y) + 0.62, height + C.eyeUpM + tilt * wantM);
+  // adentro de un túnel o del cerro, el ojo no pasa del techo
+  const roof = isleRoof(cam.x, cam.y, height);
+  const eyeZ = Math.min(roof === null ? Infinity : roof - 0.45, Math.max(parkWalkFloor(cam.x, cam.y) + 0.62, wantZ));
   cam.z = cam.z === null ? eyeZ : cam.z + (eyeZ - cam.z) * (1 - Math.exp(-k * C.floorRate));
   cam.fov += (C.fovDeg + (walk.running ? C.runFovDeg : 0) - cam.fov) * (1 - Math.exp(-k * 4));
   const local = walk.progress;

@@ -126,8 +126,8 @@ test("la persona más grande con afro cabe sentada: ni por los lados, ni en el t
   assert.ok(h.cabM[1] / 2 - h.sideM >= wide, "no se sale por la ventana"); assert.ok(h.sideM * 2 >= wide * 2, "caben dos por fila");
   assert.ok(h.rowsM.every((x, i) => (h.rowsM[i + 1] ?? h.cabM[0] / 2) - x > body.front), "caben las piernas");
   const o = V("pulpo"); fits("pulpo", { half: o.carM[1] / 2 - 0.04, back: 1 });
-  const s = V("sillas"); fits("sillas", { half: s.chairM[1] / 2 + 0.06, top: s.barM - 0.08 + BENCH });
-  assert.ok(s.chainM * s.shortK > s.barM, "el separador cuelga de su cadena");
+  const s = V("sillas"); fits("sillas", { half: s.chairM[2] / 2 + 0.06, top: s.barM - 0.08 + BENCH });
+  assert.ok(s.chainM * s.shortK > s.barM + s.yokeM + 0.8, "el separador cuelga de su cadena");
   const g = V("iriria"); assert.ok(g.carM[1] / 2 - 0.2 >= wide, "iriria: el cuerpo no atraviesa la lata"); fits("iriria", { front: g.carM[0] / 2 + 0.1, back: g.coaster.gapM - body.front });
   const c = V("tazas"); fits("tazas", { back: c.cup.lipR - c.cup.seatR, front: c.cup.seatR });
   // las cabezas de dos vecinos no se meten una en la otra, ande como ande el juego
@@ -231,4 +231,19 @@ test("al carrito chocón se sube y se baja por su puerta, sin atravesarlo ni a �
       for (const o of cars.slice(1)) assert.ok(Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) > 1.6, `${key} ${n}: atraviesa otro carrito`);
     }
   }
+});
+
+test("las sillas voladoras vuelan alto por lo que giran, las baja la gravedad, y los pies cuelgan delante del asiento", async () => {
+  const { seatedBody, riderLook } = await import("./lib/seatedBody.mjs"), V = FERIA.sillas.view3d, rM = RADII.sillas, deg = 180 / Math.PI;
+  let top = 0, low = 99, jump = 0, late = 0, was = null;
+  const { M, t } = run("sillas", rM, (M, t) => { if (t > 40) M.want = 0; return t > 41 && M.docked; }, (M, t) => {
+    const o = M.fly.map((q) => q[0] * deg); if (t > 25 && t < 40) { top = Math.max(top, ...o); low = Math.min(low, ...o); }
+    if (was) jump = Math.max(jump, ...o.map((a, i) => Math.abs(a - was[i]))); was = o; late = Math.max(late, ...M.fly.map((q) => Math.abs(q[1]) * deg));
+  });
+  assert.ok(low > 42 && top < 66, `vuelan entre ${low.toFixed(0)}° y ${top.toFixed(0)}°`); assert.ok(jump < 2.5, `brincan ${jump.toFixed(1)}° en un cuadro`); assert.ok(late < 20, `se atrasan ${late.toFixed(0)}°`);
+  assert.ok(M.docked && t < 75, `para en ${t.toFixed(0)} s`);
+  for (let i = 0; i < V.chairs; i++) assert.ok(seatFrame("swings", V, rM, { ...M, power: 0 }, i).p[2] > V.baseM - 0.1, "cuelga sin tocar la base");
+  // el borde del asiento queda detrás de las canillas
+  for (let i = 0; i < 12; i++) assert.ok(seatedBody(riderLook(i)).legs[0] > -0.6);
+  assert.ok(V.chairM[1] <= 0.04 && V.chairM[0] < -0.4);
 });

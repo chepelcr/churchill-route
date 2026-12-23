@@ -1590,9 +1590,9 @@
     ],
     "view3d": {
       "form": "swings",
-      "topM": 11.5,
+      "topM": 13,
       "crownK": 0.68,
-      "crownM": 8.2,
+      "crownM": 9.8,
       "panels": 16,
       "tiltDeg": 7,
       "baseM": 0.5,
@@ -1600,11 +1600,10 @@
       "towerM": 0.85,
       "bandM": 1,
       "roofM": 1.5,
-      "chainM": 4,
+      "chainM": 5.8,
       "chairs": 12,
-      "openDeg": 34,
-      "swayDeg": 5,
-      "spin": 0.13,
+      "spin": 0.165,
+      "flight": {"_": "EL VUELO: cada silla es un péndulo de verdad que cuelga de la copa; se abre por lo que gira y la baja la gravedad. `drag`: el aire, por segundo; `handDrag`, además, cuando el juego va parando; `dockDeg`: qué tan quieta tiene que colgar para que alguien se baje. Baja de la copa un solo cable hasta el separador (`barM` sobre el asiento), y de `yokeM` más arriba del separador se abre en el triángulo", "drag": 0.35, "handDrag": 1.5, "dockDeg": 1.5},
       "riders": 6,
       "bulbs": 16,
       "bulbM": 0.13,
@@ -1666,14 +1665,14 @@
         }
       ],
       "restM": 1,
-      "shortK": 0.86,
+      "shortK": 0.9,
       "ride": {"follow": {"from": "out", "deg": 25, "m": 5.6, "upDeg": 6}, 
         "cycleS": 34,
         "spinK": 1.15,
         "rampS": 5,
         "stopS": 5,
-        "viewM": 17,
-        "viewUpM": 7,
+        "viewM": 20,
+        "viewUpM": 8,
         "aimM": 5
       },
       "gates": {
@@ -1687,11 +1686,11 @@
         "edgeM": 0,
         "depthM": 5.2
       },
-      "chairM": [
-        1,
-        1.6
-      ],
-      "barM": 3
+      "_chairM": "el asiento, de `chairM[0]` (el respaldo) a `chairM[1]` (el borde de adelante, detrás de las canillas de quien va sentado: los pies le cuelgan libres), y su ancho",
+      "chairM": [-0.46, 0.02, 1.6],
+      "lapM": 1.1,
+      "barM": 2.7,
+      "yokeM": 0.75
     }
   },
   "carrusel": {
@@ -2215,6 +2214,7 @@
     ],
     "view3d": {
       "form": "coaster",
+      "spreadM": 165,
       "topM": 37,
       "headK": 0.95,
       "headDropM": 0.32,
@@ -2262,7 +2262,7 @@
         {"at": [[1.5, 29, 3]], "radiusM": 11, "intensity": 0.8, "inks": ["#bfeaff"]},
         {"at": [[4.8, 48.3, 7.1]], "radiusM": 14, "intensity": 0.9, "inks": ["#8fa6ff"]}
       ],
-      "ride": {"follow": {"from": "track", "deg": 18, "m": 4.6, "upM": 2.5, "backUpM": 3.6, "aimM": 2.1, "tuckRate": 9, "openRate": 1.6, "fovDeg": 72}, "cycleS": 92, "viewM": 62, "viewUpM": 34, "aimM": 9, "eyeUpM": 0.8},
+      "ride": {"follow": {"from": "track", "deg": 18, "m": 4.6, "upM": 2.5, "backUpM": 3.6, "aimM": 2.1, "tuckRate": 9, "openRate": 1.6, "fovDeg": 72}, "cycleS": 150, "viewM": 62, "viewUpM": 34, "aimM": 9, "eyeUpM": 0.8},
       "coaster": {
         "points": [
           [-14, 0, 1.2], [-7, 0, 1.2], [0, 0, 1.2], [7, 0, 1.2], [12.5, 0.6, 1.3], [17, 3.4, 1.8], [19.6, 8.4, 2.6],
@@ -2273,12 +2273,20 @@
           [71.5, 23.4, 4.6], [76, 30.5, 8.4], [75.5, 39.5, 12.4], [70, 46.6, 15.2], [61.5, 49.2, 16], [53.5, 47.4, 12.8],
           [47, 43.2, 9.4], [41, 37.6, 7.2], [34.5, 31.6, 5.6], [27.6, 26.2, 4.6], [20.4, 23.6, 3.8], [14.4, 25.4, 3.1],
           [11.4, 30.4, 2.7], [11, 36, 3], [9.8, 41.4, 3.6], [6.4, 47, 4.4], [0.6, 51.2, 5.3], [-7, 53.4, 6.2], [-16, 54, 7.2],
-          [-25.5, 55.4, 8.4], [-34.5, 59.4, 9.6], [-43.5, 61.4, 9], [-51.4, 57.4, 7.2], [-54.6, 49.4, 5.4], [-52, 41.4, 4.8],
-          [-45.4, 36, 6], [-39.8, 29.4, 7.8], [-37.6, 21.6, 6.6], [-32.6, 15.6, 4.8], [-26.2, 11.6, 3.5], [-21.6, 6.2, 2.2],
+          [-25.5, 57, 6.2], [-34.5, 60.4, 4], [-43, 62, 2.4], [-62, 67.4, 2.9], [-70, 69, 4], [-79, 69.4, 5.6],
+          [-88, 69, 6.2], [-97, 71, 6.2], [-106, 76.4, 5.4], [-116, 83.4, 4.4], [-124, 90.4, 4.4], [-129, 99, 5.6],
+          [-127, 108.4, 7.8], [-118.4, 114.6, 10], [-106.5, 117.6, 11.6], [-94.5, 118, 10.4], [-83, 118, 7.4],
+          [-71, 116, 4.6], [-60.4, 109.6, 3.4], [-52.6, 101, 4.2], [-47, 91.8, 6.8], [-41.2, 82.8, 9.4], [-35.2, 74, 12],
+          [-33, 64, 13.6], [-35, 54, 12.8], [-41, 45.2, 9.6], [-49.4, 38.4, 6.4], [-59, 33.6, 4.2], [-68, 31.8, 4.8],
+          [-75.8, 28, 6.4], [-77.4, 21.6, 6.6], [-71, 17.4, 5], [-61, 17, 3.4], [-50, 18.4, 4.2], [-40, 19.4, 5.4],
+          [-32.4, 15.8, 4.6], [-26.4, 11.4, 3.4], [-21.6, 6.2, 2.2],
           [-18, 1.7, 1.4]
         ],
-        "loop": {"_": "EL LOOP: sale del punto `after` en el rumbo `dir`; `topM` y `lowM` son sus radios arriba y abajo, `sideM` lo que se corre a un lado y `legM` lo que abren las patas de sus torres", "after": 31, "dir": [1, 0], "topM": 5, "lowM": 8.6, "sideM": 4.2, "legM": 5},
-        "gapM": 2.25,
+        "loops": [
+          {"_": "LOS LOOPS: cada uno sale del punto `after` en el rumbo `dir`; `topM` y `lowM` son sus radios arriba y abajo, `sideM` lo que se corre a un lado y `legM` lo que abren las patas de sus torres", "after": 31, "dir": [1, 0], "topM": 5, "lowM": 8.6, "sideM": 4.2, "legM": 5},
+          {"after": 54, "dir": [-1, 0], "topM": 5, "lowM": 8.8, "sideM": -4.2, "legM": 5}
+        ],
+                "gapM": 2.25,
         "dockM": 19,
         "liftMS": 5.6,
         "topMS": 4,
@@ -2299,19 +2307,20 @@
         "bulbM": 0.09,
         "deckV": 6,
         "station": {"u": [-9.4, 6.4], "v": [-2.75, -1.1], "exitV": [1.1, 2.75], "hM": 1.5, "backM": 2.9, "roofM": 5.3, "riseM": 2.6, "thatchRows": 6},
-        "fence": [-58, -4.6, 80, 74],
-        "_": "LA VÍA (`game/coasterTrack.js`): `points` es la curva cerrada, [u, v, alto] en metros desde el centro de la estación, empezando en ella; +v es el mar. `gapM` de carro a carro, `dockM` dónde para la cabeza; `topMS` con cuánto pasa la cima, `fallK` lo que la bajada le devuelve y `lossK` lo que la vuelta se va comiendo, `maxBank` el peralte (rad), `restS` lo que descansa entre vueltas sin nadie que espere, `loop` el tramo que da la vuelta entera, `smoothM` cuánto se redondean las cimas y los valles. `deckV`: hasta dónde llega el tablado."
+        "fence": [-134, -4.6, 80, 121],
+        "_": "LA VÍA (`game/coasterTrack.js`): `points` es la curva cerrada, [u, v, alto] en metros desde el centro de la estación, empezando en ella; +v es el mar. `gapM` de carro a carro, `dockM` dónde para la cabeza; `topMS` con cuánto pasa la cima, `fallK` lo que la bajada le devuelve y `lossK` lo que la vuelta se va comiendo, `maxBank` el peralte (rad), `restS` lo que descansa entre vueltas sin nadie que espere, `loops` los tramos que dan la vuelta entera, `smoothM` cuánto se redondean las cimas y los valles. `deckV`: hasta dónde llega el tablado."
       },
       "isle": {
         "seaM": -5,
         "landM": 0.6,
         "waterM": -0.1,
         "roughM": 0.7,
-        "shore": {"at": [11, 47], "rM": [72, 40], "square": 3.2, "beachK": 0.2},
+        "beachK": 0.18,
+        "shores": [{"at": [14, 47], "rM": [78, 40], "square": 3.2}, {"at": [-75, 69], "rM": [68, 55], "square": 3}],
         "hills": [
-          {"at": [12, 51], "rM": [30, 25], "hM": 21, "steep": 1.7}, {"at": [31, 46], "rM": [20, 26], "hM": 10, "steep": 1.5},
-          {"at": [-28, 50], "rM": [14, 16], "hM": 4, "steep": 1.5},
-          {"at": [60, 39], "rM": [17, 13], "hM": 9, "steep": 1.4}, {"at": [-43, 49], "rM": [9, 9], "hM": 5, "steep": 1.5}
+          {"at": [12, 51], "rM": [33, 26], "hM": 21, "steep": 1.8}, {"at": [31, 46], "rM": [20, 26], "hM": 10, "steep": 1.5},
+          {"at": [19, 43], "rM": [15, 12], "hM": 21, "steep": 1.7}, {"at": [60, 39], "rM": [17, 13], "hM": 9, "steep": 1.4},
+          {"at": [-26, 48], "rM": [10, 10], "hM": 8, "steep": 1.7}, {"at": [-90, 80], "rM": [40, 37], "hM": 44, "steep": 1.45}
         ],
         "cliff": {"v": 34, "u": [-3, 22], "sideM": 3, "sideK": 3},
         "pool": {"at": [7, 28], "rM": [11, 6.3]},
@@ -2329,14 +2338,13 @@
         "holo": {"_": "LA CASCADA DE LUZ: la que atraviesa el tren no moja — es una cortina de pixeles que proyectan dos barras (`metal`)", "at": [11, 33.2], "wM": 8, "topM": 16.4, "fallMS": 6, "metal": "#2b2f3d", "look": {"pxM": 0.3, "light": "#5ff2ff", "mid": "#4a7dff", "deep": "#b45cff", "foam": "#eafcff"}},
         "pods": {"fromM": 44, "everyM": 9, "sideM": 2.3, "upM": 1.1},
         "trees": {
-          "ceiba": {"form": "ceiba", "weight": 0, "hM": [13, 16], "rM": [4.2, 5.2], "trunkM": 0.75, "trunk": "#a39a86", "crown": ["#4f9a4a", "#2f6d3a"]},
-          "roble": {"form": "broadleaf", "weight": 5, "hM": [6, 10], "rM": [1.9, 2.9], "trunkM": 0.34, "trunk": "#6f5236", "crown": ["#3f8f47", "#265f36"]},
-          "guarumo": {"form": "broadleaf", "weight": 3, "hM": [7, 11], "rM": [1.7, 2.4], "trunkM": 0.26, "trunk": "#b3a88f", "crown": ["#7fb84f", "#4b8a3a"]},
-          "palma": {"form": "palm", "weight": 3, "hM": [6, 10], "rM": [2, 2.7], "trunkM": 0.24, "trunk": "#8a6b48", "crown": ["#5fae4c", "#3f8a42"]},
-          "cortez": {"form": "broadleaf", "weight": 0.7, "hM": [6, 9], "rM": [2, 2.6], "trunkM": 0.3, "trunk": "#6f5236", "crown": ["#f2c33a", "#d69a22"]},
+          "ceiba": {"form": "ceiba", "hM": [13, 16], "rM": [4.2, 5.2], "trunkM": 0.75, "trunk": "#a39a86", "crown": ["#4f9a4a", "#2f6d3a"]},
+          "roble": {"form": "broadleaf", "hM": [6, 10], "rM": [1.9, 2.9], "trunkM": 0.34, "trunk": "#6f5236", "crown": ["#3f8f47", "#265f36"]},
+          "guarumo": {"form": "broadleaf", "hM": [7, 11], "rM": [1.7, 2.4], "trunkM": 0.26, "trunk": "#b3a88f", "crown": ["#7fb84f", "#4b8a3a"]},
+          "palma": {"form": "palm", "hM": [6, 10], "rM": [2, 2.7], "trunkM": 0.24, "trunk": "#8a6b48", "crown": ["#5fae4c", "#3f8a42"]},
+          "cortez": {"form": "broadleaf", "hM": [6, 9], "rM": [2, 2.6], "trunkM": 0.3, "trunk": "#6f5236", "crown": ["#f2c33a", "#d69a22"]},
           "cacao": {
             "form": "cacao",
-            "weight": 1.6,
             "hM": [3, 4],
             "rM": [1.2, 1.6],
             "trunkM": 0.24,
@@ -2346,33 +2354,267 @@
           },
           "platanillo": {
             "form": "heliconia",
-            "weight": 1.2,
             "hM": [1.3, 2],
             "rM": [0.8, 1.1],
             "trunkM": 0.1,
             "trunk": "#4a8f42",
             "crown": ["#5fb54e", "#3d8f43"],
             "fruit": ["#e33d2e", "#f0a52e"]
+          },
+          "guanacaste": {"form": "umbrella", "hM": [11, 13], "rM": [8.5, 10], "lowK": 0.6, "trunkM": 1.2, "trunk": "#8d8474", "crown": ["#6f9c3e", "#4d7a34"]},
+          "jicaro": {"form": "jicaro", "hM": [3.2, 4.6], "rM": [1.7, 2.4], "trunkM": 0.24, "trunk": "#8a7a62", "crown": ["#8a9a48", "#6b7c38"], "fruit": ["#7fa04a", "#b08a4a"]},
+          "pochote": {"form": "broadleaf", "hM": [6, 9], "rM": [1.8, 2.6], "lowK": 0.42, "trunkM": 0.42, "trunk": "#8f7f68", "crown": ["#a3a04a", "#7d8238"]},
+          "indio": {"form": "bare", "hM": [6, 9], "rM": [1.8, 2.6], "lowK": 0.45, "trunkM": 0.36, "trunk": "#b5542f", "crown": ["#b98f3e", "#98742f"]},
+          "robleSabana": {"form": "broadleaf", "hM": [6, 8.5], "rM": [2, 2.8], "lowK": 0.42, "trunkM": 0.32, "trunk": "#7b6b56", "crown": ["#f0a6c8", "#d97fae"]},
+          "coyol": {"form": "palm", "hM": [5, 8], "rM": [1.7, 2.2], "lowK": 0.6, "trunkM": 0.3, "trunk": "#5b4a38", "crown": ["#8fa84a", "#6d8a3c"]},
+          "pasto": {"form": "tuft", "hM": [0.7, 1.3], "rM": [0.55, 0.95], "trunkM": 0.1, "trunk": "#c9a94e", "crown": ["#e0c060", "#c49a3e", "#d3ad4c"]},
+          "gigante": {"form": "mossy", "hM": [21, 25], "rM": [4.4, 5.4], "lowK": 0.45, "trunkM": 1, "trunk": "#5d5a45", "crown": ["#3f7a52", "#2a5a40"], "fruit": ["#d8453a", "#f08a3c", "#c25ab0"]},
+          "robleEncino": {"form": "mossy", "hM": [8, 12], "rM": [2.2, 3.2], "lowK": 0.45, "trunkM": 0.5, "trunk": "#5d5a45", "crown": ["#3f7a52", "#2a5a40"], "fruit": ["#d8453a", "#f08a3c", "#c25ab0"]},
+          "helecho": {"form": "fern", "hM": [3.4, 5.4], "rM": [1.7, 2.3], "lowK": 0.62, "trunkM": 0.24, "trunk": "#4a3b2c", "crown": ["#5fae5a", "#3f8a4a"]},
+          "sombrilla": {"form": "heliconia", "hM": [1, 1.7], "rM": [0.9, 1.3], "trunkM": 0.1, "trunk": "#4a8f42", "crown": ["#4f9a5e", "#3b7f50"], "fruit": ["#c8456a", "#e07a96"]},
+          "arrayan": {"form": "broadleaf", "hM": [1.4, 2.4], "rM": [0.8, 1.2], "trunkM": 0.16, "trunk": "#6a5642", "crown": ["#8a6f3e", "#66623a"]},
+          "batamba": {"form": "tuft", "hM": [1, 1.9], "rM": [0.6, 1], "trunkM": 0.1, "trunk": "#8f9a4c", "crown": ["#a9ad58", "#868f45", "#bdb668"]},
+          "mangle": {"form": "mangrove", "wades": true, "hM": [5, 8], "rM": [1.8, 2.7], "lowK": 0.5, "trunkM": 0.26, "trunk": "#8a6a52", "crown": ["#3f8f55", "#2b6b42"]},
+          "coco": {"form": "palm", "hM": [7, 10], "rM": [2.4, 3], "lowK": 0.6, "trunkM": 0.26, "trunk": "#a08a68", "crown": ["#6fb84e", "#4b9644"], "fruit": ["#8a6a3c", "#6fa04a"]},
+          "almendro": {"form": "broadleaf", "hM": [5, 7], "rM": [2.2, 3], "lowK": 0.42, "trunkM": 0.32, "trunk": "#7a6248", "crown": ["#57a04a", "#b5642f"]},
+          "uva": {"form": "broadleaf", "hM": [1.4, 2.4], "rM": [1, 1.5], "trunkM": 0.18, "trunk": "#7a6248", "crown": ["#6aa85a", "#4a8a4a"]}
+        },
+        "biomes": {
+          "_": "LOS AMBIENTES DE COSTA RICA: `at` las manchas [u, v, radio, radio] donde manda cada uno (el que pese más ahí), `cover` qué tan tupido, `trees` sus matas y cuánto salen, `under` la que cabe donde no cabe una grande, y las tintas del suelo. `above`: desde ese alto manda otro.",
+          "lluvioso": {"at": [[8, 46, 52, 46]], "cover": 0.95, "trees": {"roble": 5, "guarumo": 3, "palma": 3, "cacao": 1.8, "platanillo": 1.4, "helecho": 0.6}, "under": ["cacao", "platanillo"], "ground": "grass", "high": "high"},
+          "playa": {"at": [[84, 52, 32, 52]], "cover": 0.62, "trees": {"coco": 5, "almendro": 2, "uva": 2}, "under": ["uva"], "ground": "coast", "high": "grass"},
+          "sabana": {"at": [[-46, 58, 27, 44]], "cover": 0.8, "trees": {"pasto": 13, "jicaro": 1.5, "coyol": 0.6, "robleSabana": 0.35, "cortez": 0.3}, "under": ["pasto"], "ground": "savanna", "high": "savanna"},
+          "seco": {"at": [[-38, 106, 44, 28]], "cover": 0.85, "trees": {"pochote": 3, "indio": 3, "robleSabana": 1.6, "cortez": 1.6, "coyol": 1, "pasto": 2.5}, "under": ["pasto"], "ground": "dry", "high": "dry"},
+          "nuboso": {"at": [[-90, 80, 46, 42], [-40, 80, 30, 15]], "above": {"zM": 34, "biome": "paramo"}, "cover": 1, "trees": {"robleEncino": 5, "helecho": 3.4, "sombrilla": 2.4}, "under": ["helecho", "sombrilla"], "ground": "moss", "high": "moss"},
+          "paramo": {"cover": 0.8, "trees": {"batamba": 7, "arrayan": 1.6}, "under": ["batamba"], "ground": "paramo", "high": "paramo"},
+          "manglar": {"at": [[-138, 60, 26, 46], [-116, 28, 26, 20]], "cover": 0.8, "trees": {"mangle": 1}, "under": [], "ground": "mud", "high": "moss"}
+        },
+        "walk": {"_": "CAMINAR LA ISLA: `halfM` medio sendero; de más de `bridgeM` sobre el suelo es puente y de más de `roofM` bajo el cerro es túnel (`tunnel`: medio ancho y alto); el terreno se le arrima hasta `reachM`, rellenando (`fillK`) o cortando (`cutK`) por metro", "halfM": 1.25, "roofM": 5.6, "bridgeM": 1.3, "reachM": 7, "fillK": 1, "cutK": 2.4, "tunnel": {"halfM": 1.9, "heightM": 4.3}, "_fence": "las barandas de los senderos: a `outM` de la orilla, un poste cada `everyM`, `highM` de alto; se abren cada `gapM` donde al lado hay suelo parejo. `newelM`, el pilote donde empiezan y terminan", "fence": {"everyM": 2, "highM": 1.02, "outM": 0.1, "postM": 0.15, "newelM": 0.32, "ropeM": 0.085, "sagM": 0.08, "gapM": 15}, "_hanging": "el puente colgante: sus torres a `inM` de cada punta y de `towerM` de alto, y a cuánto del piso baja el cable en el medio (`lowM`)", "hanging": {"inM": 2, "towerM": 8.6, "hallM": 4.4, "lowM": 1.25, "legM": 9}},
+        "cable": {"_": "POR DÓNDE PASA EL TELEFÉRICO: `points` [u, v, alto del piso de la góndola], de la feria a la segunda montaña, por encima de la vía y por adentro de la grande. `halfM` y `heightM`: el medio ancho y el alto de su túnel", "halfM": 3.6, "heightM": 6.2,
+          "points": [[-164, 30, 0.4], [-156, 35.4, 1.6], [-147, 41.6, 6], [-134, 50.6, 14], [-121, 59.6, 22], [-112, 65.8, 27], [-105, 70.6, 29], [-97, 76.4, 29.4], [-90, 79, 29.4], [-82, 77, 29.4], [-72, 73, 29], [-60, 68.2, 28.2], [-44, 61.6, 26.6], [-26, 53.8, 24.6], [-10, 46.6, 23], [2, 42.6, 22.2], [12, 40.6, 21.8], [22, 40, 21.7]]},
+        "gems": {"_": "LAS PIEDRAS PRECIOSAS de adentro del cerro (`c2d/isleCave.js`): además de las del piso del salón (`hollow.crystals`), `wallN` son las de su pared y su bóveda, de `wallK`; en los túneles va un racimo cada `everyM`, a `riseM` del piso. Alumbran la peña hasta `reachM`, con `power`. `prisms` por racimo; `facets`, el brillo de cada cara", "everyM": 4.6, "riseM": [0.3, 0.7, 2.6], "tunnelK": 0.62, "reachM": 4.4, "power": 1.2, "prisms": 7, "facets": [1, 0.62, 1.35, 0.8, 1.15, 0.5], "glintM": 0.12, "wallN": 46, "wallK": [0.9, 1.9]},
+        "hollow": {
+          "_": "LA MONTAÑA ES HUECA: un atrio con el piso a `floorM`, la pared hasta `wallM` y la bóveda a `highM`. El tren lo cruza abajo, por la orilla norte; los senderos entran por los dos lados y a sus balcones (`trails`: balcon, mirador, tesoro, alto), y el teleférico lo cruza arriba (`cable`). `crystals` [u, v, tamaño] los del piso. `garden`: las matas del fondo. `sun`: el topacio que cuelga de la bóveda, que lo alumbra. `relic` es lo que se perdió, en el balcón al que sólo se llega por la grada de adentro (`zM`): se encuentra a pie (`findM`), da `coins` una sola vez; del teleférico se ve, y desde el tren apenas",
+          "at": [-90, 80], "rM": [16, 15], "floorM": 1, "wallM": 30, "highM": 40, "stones": 30,
+          "crystals": [[-101.4, 88, 1.5], [-79, 88.4, 1.6], [-92.6, 92.6, 1.2], [-103, 75, 1.1], [-84.4, 92, 0.9], [-77.4, 74.6, 1.2]],
+          "sun": {"zM": 40.4, "k": 3.4, "ink": 5},
+          "garden": {"n": 58, "k": 0.8, "scale": [0.42, 0.62], "trees": {"cacao": 3, "helecho": 3, "palma": 2, "cortez": 1.4, "platanillo": 4, "sombrilla": 3}},
+          "relic": {
+            "at": [-89.5,92.4], "zM": 22.9, "deg": -90, "k": 0.62, "findM": 4.2, "coins": 150,
+            "boxes": [
+              [0, 0, 0, 0.5, 3.4, 3.4, "piedra"], [0, 0, 0.5, 0.8, 2.6, 2.6, "piedra"], [0, 0, 0.8, 1.05, 1.5, 1.5, "vaso", 1],
+              [0, 0, 1.05, 1.9, 1.7, 1.7, "siropeHondo", 1], [0, 0, 1.9, 2.9, 1.9, 1.9, "sirope", 1], [0, 0, 2.9, 3.5, 2.05, 2.05, "leche", 1],
+              [0, 0, 3.5, 4.3, 2.2, 2.2, "hielo", 1], [0, 0, 4.3, 4.45, 2.45, 2.45, "vaso", 1], [0, 0, 4.45, 5.2, 1.9, 1.9, "helado", 1],
+              [0, 0, 5.2, 5.6, 1.3, 1.3, "helado", 1], [0.1, 0.1, 5.6, 5.95, 0.45, 0.45, "sirope", 1], [-0.7, 0.6, 4.45, 6.3, 0.35, 0.35, "barquillo", 1]
+            ]
           }
         },
+        "woods": {"_": "LA MONTAÑA DE LA CASA TAMBIÉN ES HUECA, y adentro es un bosque nuboso: mismas medidas que `hollow`; `cloudK` la neblina de adentro, `skyM`/`skyK` la claridad que baja de la bóveda, `vines` lianas y `shrooms` [u, v, tamaño] hongos que alumbran. El puente colgante la cruza entre las copas y el tren le pasa por una orilla", "at": [16, 53], "rM": [14, 11], "floorM": 1, "wallM": 12, "highM": 17, "stones": 14, "crystals": [], "cloudK": 0.85, "cloudFarM": 26, "skyM": 13, "skyK": 1.5, "vines": 46,
+          "garden": {"n": 90, "k": 0.9, "scale": [0.8, 1.05], "trees": {"robleEncino": 3, "helecho": 5, "sombrilla": 4, "platanillo": 3}},
+          "shrooms": [[10.6, 60.4, 1], [21.6, 60, 1.2], [26.6, 55, 0.9], [24, 46.4, 1.1], [16.8, 45.2, 0.9], [18.4, 52, 1.2], [11, 53.6, 1], [27, 50, 0.8], [18.6, 57.4, 0.8]]},
+        "cloud": {"_": "LA NUBE: adentro de sus manchas [u, v, alto] la niebla se cierra y sólo se ve de `nearM` a `farM`, como en el bosque nuboso; la cumbre queda por encima. `edgeK` lo suave de la orilla, `easeS` lo que tarda en cerrarse", "blobs": [{"at": [-90, 80, 21], "rM": [43, 41, 15]}, {"at": [-34, 78, 20], "rM": [36, 17, 13]}], "nearM": 2, "farM": 46, "edgeK": 0.35, "easeS": 0.7},
+        "mist": [
+          {"_": "LA NEBLINA: jirones que dan la vuelta a la montaña. `rM` su anillo, `zM` a qué alto, `thickM` lo que se riega", "at": [-90, 80], "rM": [29, 28], "zM": 21, "thickM": 9, "n": 34, "sizeM": [5, 10], "alpha": 0.2, "speed": 0.018},
+          {"at": [-90, 80], "rM": [19, 18], "zM": 37, "thickM": 5, "n": 16, "sizeM": [4, 8], "alpha": 0.16, "speed": -0.024},
+          {"at": [-34, 78], "rM": [27, 9], "zM": 15.5, "thickM": 8, "n": 34, "sizeM": [4, 8], "alpha": 0.22, "speed": 0.02}, {"at": [4, 46], "rM": [30, 24], "zM": 15, "thickM": 5, "n": 10, "sizeM": [4, 7], "alpha": 0.1, "speed": 0.02}
+        ],
+        "signs": [
+          {"_": "LOS RÓTULOS de los senderos: `deg` hacia dónde mira la tabla", "at": [-138.4, 45.6], "deg": 150, "text": "MANGLAR"}, {"at": [-121.4, 65.6], "deg": 180, "text": "CUEVA"},
+          {"at": [-113, 33.4], "deg": 200, "text": "SENDERO COSTERO"}, {"at": [-50.6, 83.4], "deg": 0, "text": "BOSQUE NUBOSO"}, {"at": [-76.4, 87.8], "deg": 60, "text": "PARAMO"},
+          {"at": [-38.4, 56], "deg": 190, "text": "SABANA"}, {"at": [-41.4, 88], "deg": -90, "text": "BOSQUE SECO"}, {"at": [-39.4, 44], "deg": 150, "text": "PUENTE DE HAMACA"},
+          {"at": [-13, 40], "deg": 180, "text": "SELVA"}, {"at": [23.4, 77.4], "deg": -100, "text": "PLAYA"}
+        ],
+        "_speakers": "LOS PARLANTES: troncos huecos con parche de cuero, al lado de un sendero (`trail`, a `m` metros, del lado `side`) o en un punto (`at`, `deg`). `kind`, a qué suena (`audio.json → voices.isle.kinds`)", "speakers": [
+          {"trail": "manglar", "m": 22, "side": 1, "kind": "manglar"}, {"trail": "costa", "m": 20, "side": 1, "kind": "manglar"}, {"trail": "costa", "m": 62, "side": -1, "kind": "mar"}, {"trail": "costa", "m": 122, "side": -1, "kind": "seco"}, {"trail": "sabana", "m": 42, "side": 1, "kind": "seco"}, {"trail": "seco", "m": 20, "side": -1, "kind": "seco"}, {"trail": "cumbre", "m": 34, "side": 1, "kind": "bosque"}, {"trail": "cumbre", "m": 86, "side": 1, "kind": "nuboso"}, {"trail": "cumbre", "m": 146, "side": 1, "kind": "nuboso"}, {"trail": "cumbre", "m": 206, "side": 1, "kind": "cumbre"}, {"trail": "hamaca", "m": 40, "side": 1, "kind": "bosque"}, {"trail": "casa", "m": 20, "side": -1, "kind": "nuboso"}, {"trail": "laguna", "m": 30, "side": 1, "kind": "bosque"}, {"trail": "playa", "m": 30, "side": -1, "kind": "bosque"}, {"trail": "playa", "m": 74, "side": -1, "kind": "mar"}, {"trail": "playa", "m": 112, "side": -1, "kind": "mar"},
+          {"at": [-99, 91, 1], "deg": -50, "kind": "caverna"}, {"at": [-80, 72, 1], "deg": 140, "kind": "caverna"}, {"at": [22, 59.4, 1], "deg": -120, "kind": "nuboso"}],
+        "trailLamps": [[-128, 45.6], [-123.6, 64], [-109.4, 36], [-93, 28.6], [-76.4, 26.6], [-60, 27.6], [-48.6, 38], [-43.4, 50], [-28.6, 60], [-28.8, 74], [-41.6, 78.4], [-55.6, 77.6], [-43, 90], [-38.6, 105], [-79, 81.6], [-0.4, 21.4], [9, 21.4], [28, 81], [44, 78], [61, 67.4], [76.6, 55], [84, 42]],
+        "trails": [
+          {"id": "manglar", "look": "deck", "points": [[-150, 36, 0.1], [-143, 39.6, 0.9], [-135, 44.6, 1.2], [-130, 53, 1.2], [-129.4, 61, 1.1], [-125.6, 67.4, 0.8]]},
+          {"id": "costa", "look": "earth", "points": [[-133, 47.6, 1.2], [-127, 43.4, 0.9], [-118, 39.6, 0.66], [-107, 32.6, 0.66], [-95, 26.4, 0.66], [-84, 24.6, 0.66], [-72, 24.6, 0.66], [-62, 25.4, 0.66], [-54, 28.4, 0.66], [-46.4, 34.4, 0.66], [-43.4, 42, 0.66], [-41, 50.4, 0.66], [-33.6, 53.8, 0.66], [-24.6, 63.4, 0.66], [-26.6, 71, 0.66]]},
+          {"id": "cueva", "look": "earth", "points": [[-125.6, 67.4, 0.8], [-118, 69.4, 0.8], [-110, 71.4, 0.9], [-102, 76.6, 1], [-96, 80, 1]]},
+          {"id": "sabana", "look": "earth", "points": [[-84, 80, 1], [-74, 80, 1], [-64, 80.6, 0.8], [-54, 80, 0.66], [-45, 77.6, 0.66], [-35, 74.4, 0.66], [-26.6, 71, 0.66]]},
+          {"id": "seco", "look": "earth", "points": [[-49, 79, 0.66], [-45.4, 85.6, 0.66], [-39, 93, 0.66], [-41, 101, 0.66], [-36, 108.4, 0.9]]},
+          {"id": "cumbre", "look": "logs", "points": [[-54,80,0.66],[-54.5,84,1.1],[-55.4,91.6,2.3],[-60.2,97.9,3.7],[-66,102.9,5.2],[-72.7,106.6,6.6],[-79.9,108.8,8.1],[-87.2,109.5,9.5],[-94.4,108.7,11],[-101,106.4,12.4],[-106.7,103,13.9],[-111.4,98.5,15.3],[-114.8,93.3,16.8],[-116.8,87.6,18.2],[-117.4,81.8,19.7],[-116.5,76.1,21.1],[-114.3,70.9,22.6],[-111,66.4,24],[-106.8,62.8,25.3],[-101.9,60.2,26.7],[-96.6,58.7,28],[-91.2,58.4,29.4],[-86.1,59.3,30.7],[-81.4,61.2,32.1],[-77.4,63.9,33.4],[-73.7,68.2,35.1],[-71.6,73.1,36.7],[-70.7,78.1,37.5],[-71.3,83,38.3],[-73.4,87.5,39.2],[-76.7,91.1,40],[-80.8,93.6,40.9],[-85.4,94.9,41.7],[-90,94.8,42.5],[-94.2,93.5,43.4],[-97.6,91.3,44],[-99.9,88.3,44.4],[-93,80.5,44.6]]},
+          {"id": "balcon", "look": "ledge", "points": [[-95.4,108.4,11.2],[-93.1,96.5,11.2],[-92.3,92.4,11.2],[-89.5,92.6,11.2],[-86.7,92.2,11.2],[-84.1,91.3,11.2],[-81.7,89.9,11.2],[-79.7,88.1,11.2],[-78.1,85.9,11.2]]},
+          {"id": "mirador", "look": "rope", "points": [[-117,86.7,18.4],[-107.3,84.3,18.4],[-103,83.3,18.4],[-97,81.7,18.3],[-90,80,18.2],[-83,78.3,18.3],[-77,76.7,18.4],[-76.6,79.1,18.4],[-76.6,81.4,18.4],[-77.2,83.7,18.4],[-78.1,85.9,18.4]]},
+          {"id": "tesoro", "look": "hidden", "points": [[-114.8,93.3,16.8],[-110.1,92.3,16.9],[-106.2,93.7,18],[-102.4,96,20],[-98.8,97.7,22],[-95.4,96.6,22.9],[-93.1,92.6,22.9],[-91.6,92.5,22.9]]},
+          {"id": "alto", "look": "ledge", "points": [[-82.4,60.6,31.7],[-83.9,64.2,31.7],[-85.4,68.2,31.7],[-88.4,67.5,31.7],[-91.6,67.5,31.7],[-94.6,68.2,31.7]]},
+          {"id": "colgante", "look": "hanging", "points": [[-76.6,80.9,18.4],[-72.1,81.2,18.4],[-66,81.2,18.4],[-61,81,17.8],[-50,80.4,16.7],[-38,79,15.6],[-26,76,13.6],[-15,71.6,11.7],[-6.5,66.6,10.7],[-1,63.4,10.5],[4,60.4,10.4],[9.5,57.4,10.1],[17,54,9.9],[25,51,10],[31.6,49.5,10],[38.5,49,9.6],[43,51.5,7.5],[45.5,56.5,5.1],[46,62,3],[48,67.5,1.2],[52.5,70.4,0.66],[57,69,0.66]]},
+          {"id": "bosque", "look": "earth", "points": [[15.6,76.6,1.4],[13.8,71.6,1.2],[14,66,1],[15,60.6,1]]},
+          {"id": "hamaca", "look": "rope", "points": [[-41, 50.4, 0.66], [-37.6, 46.6, 1.6], [-33.4, 42.6, 3.4], [-31.6, 46.4, 5], [-31, 51.4, 6.6], [-26.8, 51.4, 8], [-24.4, 46.6, 9.2], [-22, 42.8, 9.4], [-16, 42, 9.1], [-9.9, 42.3, 9.5]]},
+          {"id": "casa", "look": "logs", "points": [[-9.9,42.3,9.5],[-11.2,47,11.3],[-10.7,51.2,13],[-9.1,55,14.7],[-6.4,58.1,16.4],[-3.4,60.4,17.9],[-0.1,61.8,19.4],[3,63.6,21],[6.6,62,21.66]]},
+          {"id": "laguna", "look": "stone", "points": [[-9.9,42.3,9.5],[-7,40.4,7.4],[-5.6,38.7,5.6],[-4.8,36.4,3.8],[-4.4,33.7,2],[-4.6,30.4,1.4],[-6,25.6,1],[-3.4,20.6,0.66],[4,19.4,0.66],[13,19.4,0.66]]},
+          {"id": "playa", "look": "logs", "points": [[21.6,43.6,21.66],[26.1,44.5,20.8],[29.6,46.5,19],[32,49.7,17.2],[32.8,53.6,15.3],[32.6,57.8,13.5],[31.2,61.7,11.5],[28.7,65.2,9.6],[25.6,68.2,7.6],[22.1,70.9,5.6],[17.9,73.2,3.4],[15.6,76.6,1.4],[20,79.6,0.66],[32,79,0.66],[45,76,0.66],[57,69,0.66],[65,61,0.66],[74,54.4,0.66],[80,45,0.66],[84,35,0.66]]}
+        ],
         "forest": {
-          "_": "El bosque: un árbol por cuadro de `stepM`, corrido al azar (siempre el mismo); a `trackM` del riel (y a `headM` de las cabezas de quien pasa, que en las curvas van ladeadas) no se para ninguno, ni en una cuesta de más de `slopeM` por metro. Donde no cabe uno grande va uno de `under`. `glades`: los claros [u, v, radio] —la fogata, la pocita y la vista de la casa desde la vía—. `placed`: los que van en un lugar escogido.",
-          "glades": [[3.6, 60.6, 4.6], [-2, 64.5, 4], [7, 57, 3], [2.4, 39.2, 5.4]],
-          "stepM": 4.1,
+          "_": "El bosque: un árbol por cuadro de `stepM`, corrido al azar (siempre el mismo); a `trackM` del riel (y a `headM` de las cabezas de quien pasa, que en las curvas van ladeadas) no se para ninguno, ni en una cuesta de más de `slopeM` por metro. Cuáles salen lo dice cada ambiente (`biomes`). `glades`: los claros [u, v, radio] —la fogata, la pocita y la vista de la casa desde la vía—. `placed`: los que van en un lugar escogido.",
+          "glades": [[3.6, 60.6, 4.6], [-2, 64.5, 4], [7, 57, 3], [2.4, 39.2, 5.4], [19.6, 42.8, 5.5], [-90, 80, 6.5]],
+          "stepM": 3.4,
           "trackM": 1.9, "headM": 1.3,
           "slopeM": 2.3,
           "houseM": 2.5,
-          "under": ["cacao", "platanillo"],
-          "placed": [["ceiba", -7, 13], ["ceiba", -26, 29], ["ceiba", 31, 60], ["ceiba", -8, 45]]
+          "placed": [["gigante", -57, 90], ["gigante", -57, 72], ["gigante", -49, 72], ["gigante", -50, 88.5], ["gigante", -42, 71], ["gigante", -33.6, 87], ["gigante", -28, 86], ["gigante", -28.6, 69.4], ["gigante", -22, 68.6], ["gigante", -20, 84.6], ["gigante", -13, 83], ["ceiba", -7, 13], ["ceiba", -26, 29], ["ceiba", 31, 63], ["guanacaste", -47, 50], ["guanacaste", -62, 88], ["guanacaste", -30, 80]]
         },
         "stones": [
           [3, 25.5, 0.9], [15.5, 25, 1.2], [17, 30, 1.5], [-3.6, 32.6, 1.1], [-6, 31.5, 0.8], [-9, 34, 1], [-17, 33, 0.9],
           [-24, 42.6, 1.2], [-32.2, 35.2, 0.9], [-30.6, 41.6, 1], [30, 16, 1.4], [-14, 12, 1.2], [6, 10, 1.1], [44, 30, 1.6],
-          [20, 72, 1.5], [-5.2, 24.6, 0.7], [14.6, 32, 0.8]
+          [11, 69, 1.5], [-5.2, 24.6, 0.7], [14.6, 32, 0.8]
         ],
         "creatures": {
           "_": "LOS ANIMALES, de bloques como los del pesebre: cajas [x, y, alto de abajo, alto de arriba, largo, ancho, tinta] con la nariz hacia +x. `wing`: el ala desde el hombro, [x, y, largo, ancho, tinta]. Metros; `k` los agranda donde se ponen.",
+          "_life": "LA VIDA de cada animal (`domain/isleFauna.js`): `when` cuándo sale (de día, de noche o a toda hora), `roamM` qué tan lejos llega su ronda, `speedMS` y `restS` cómo anda y cuánto descansa, `voice` qué dice de día y de noche [receta, cada cuántos segundos]. `snake`: el cuerpo en `n` anillos de `rM`",
+          "pizote": {"life": {"when": "day", "roamM": 7, "speedMS": 1.1, "restS": 4, "voice": {"day": ["isle_pizote", 12]}}, "boxes": [[-0.28, 0.1, 0, 0.26, 0.09, 0.09, "pizoteDark"], [-0.28, -0.1, 0, 0.26, 0.09, 0.09, "pizoteDark"], [0.26, 0.1, 0, 0.26, 0.09, 0.09, "pizoteDark"], [0.26, -0.1, 0, 0.26, 0.09, 0.09, "pizoteDark"], [0, 0, 0.22, 0.5, 0.8, 0.26, "pizote"], [0.48, 0, 0.34, 0.58, 0.26, 0.2, "pizote"], [0.68, 0, 0.36, 0.46, 0.22, 0.1, "cream"], [0.8, 0, 0.37, 0.44, 0.04, 0.07, "black"], [0.46, 0.09, 0.56, 0.64, 0.06, 0.05, "cream"], [0.46, -0.09, 0.56, 0.64, 0.06, 0.05, "cream"], [0.58, 0.1, 0.48, 0.53, 0.05, 0.02, "black"], [0.58, -0.1, 0.48, 0.53, 0.05, 0.02, "black"], [-0.46, 0, 0.4, 0.56, 0.1, 0.1, "cream"], [-0.49, 0, 0.56, 0.7200000000000001, 0.1, 0.1, "pizoteDark"], [-0.52, 0, 0.72, 0.8800000000000001, 0.1, 0.1, "cream"], [-0.55, 0, 0.88, 1.04, 0.1, 0.1, "pizoteDark"], [-0.5800000000000001, 0, 1.04, 1.2000000000000002, 0.1, 0.1, "cream"], [-0.61, 0, 1.2000000000000002, 1.36, 0.1, 0.1, "pizoteDark"]]},
+          "cusuco": {"life": {"when": "night", "roamM": 6, "speedMS": 0.6, "restS": 4, "voice": {"night": ["isle_hojas", 5]}}, "boxes": [[-0.2, 0.1, 0, 0.12, 0.07, 0.07, "cusucoDark"], [-0.2, -0.1, 0, 0.12, 0.07, 0.07, "cusucoDark"], [0.2, 0.1, 0, 0.12, 0.07, 0.07, "cusucoDark"], [0.2, -0.1, 0, 0.12, 0.07, 0.07, "cusucoDark"], [-0.05, 0, 0.1, 0.38, 0.6, 0.32, "cusuco"], [-0.05, 0, 0.36, 0.43, 0.44, 0.22, "cusuco"], [-0.2, 0, 0.12, 0.445, 0.025, 0.335, "cusucoDark"], [-0.1, 0, 0.12, 0.445, 0.025, 0.335, "cusucoDark"], [0.0, 0, 0.12, 0.445, 0.025, 0.335, "cusucoDark"], [0.10000000000000003, 0, 0.12, 0.445, 0.025, 0.335, "cusucoDark"], [0.32, 0, 0.14, 0.3, 0.2, 0.16, "cusuco"], [0.46, 0, 0.14, 0.22, 0.14, 0.08, "cusucoDark"], [0.28, 0.06, 0.28, 0.42, 0.05, 0.05, "cusucoDark"], [0.28, -0.06, 0.28, 0.42, 0.05, 0.05, "cusucoDark"], [-0.45, 0, 0.1, 0.18, 0.26, 0.07, "cusucoDark"], [-0.64, 0, 0.06, 0.12, 0.18, 0.05, "cusucoDark"], [0.4, 0.085, 0.22, 0.26, 0.03, 0.01, "black"], [0.4, -0.085, 0.22, 0.26, 0.03, 0.01, "black"]]},
+          "martilla": {"life": {"when": "night", "voice": {"night": ["isle_martilla", 14]}}, "boxes": [[-0.2, 0.08, 0, 0.14, 0.08, 0.08, "martilla"], [-0.2, -0.08, 0, 0.14, 0.08, 0.08, "martilla"], [0.2, 0.08, 0, 0.14, 0.08, 0.08, "martilla"], [0.2, -0.08, 0, 0.14, 0.08, 0.08, "martilla"], [0, 0, 0.12, 0.34, 0.56, 0.22, "martilla"], [0.34, 0, 0.2, 0.42, 0.22, 0.22, "martilla"], [0.46, 0, 0.22, 0.32, 0.06, 0.1, "cream"], [0.455, 0.07, 0.32, 0.38, 0.02, 0.06, "eye"], [0.455, -0.07, 0.32, 0.38, 0.02, 0.06, "eye"], [0.32, 0.1, 0.4, 0.48, 0.05, 0.07, "martilla"], [0.32, -0.1, 0.4, 0.48, 0.05, 0.07, "martilla"], [-0.36, 0, 0.2, 0.28, 0.2, 0.08, "martilla"], [-0.5, 0, -0.12, 0.26, 0.08, 0.08, "martilla"], [-0.44, 0, -0.2, -0.12, 0.16, 0.08, "martilla"]]},
+          "lechuza": {"life": {"when": "night", "voice": {"night": ["isle_lechuza", 13]}}, "boxes": [[0, 0, 0, 0.5, 0.26, 0.32, "buho"], [0.1, 0, 0.04, 0.4, 0.1, 0.26, "cream"], [0.02, 0, 0.46, 0.78, 0.3, 0.36, "buho"], [0.175, 0.085, 0.54, 0.7, 0.03, 0.14, "cream"], [0.175, -0.085, 0.54, 0.7, 0.03, 0.14, "cream"], [0.195, 0.085, 0.58, 0.66, 0.02, 0.07, "black"], [0.195, -0.085, 0.58, 0.66, 0.02, 0.07, "black"], [0.2, 0, 0.5, 0.57, 0.06, 0.05, "naranja"], [-0.02, 0.19, 0.08, 0.46, 0.24, 0.05, "buhoDark"], [-0.02, -0.19, 0.08, 0.46, 0.24, 0.05, "buhoDark"], [-0.14, 0, -0.16, 0.12, 0.08, 0.2, "buhoDark"], [0.02, 0.13, 0.78, 0.88, 0.06, 0.06, "buhoDark"], [0.02, -0.13, 0.78, 0.88, 0.06, 0.06, "buhoDark"], [0.155, -0.07, 0.12, 0.15, 0.02, 0.05, "buhoDark"], [0.155, 0.05, 0.18, 0.21, 0.02, 0.05, "buhoDark"], [0.155, -0.03, 0.25, 0.28, 0.02, 0.05, "buhoDark"], [0.155, 0.08, 0.31, 0.33999999999999997, 0.02, 0.05, "buhoDark"]]},
+          "cuyeo": {"life": {"when": "night", "voice": {"night": ["isle_cuyeo", 6]}}, "boxes": [[0, 0, 0, 0.14, 0.36, 0.18, "buhoDark"], [0.2, 0, 0.04, 0.2, 0.14, 0.15, "buho"], [0.28, 0, 0.08, 0.12, 0.05, 0.04, "black"], [-0.26, 0, 0.04, 0.1, 0.24, 0.12, "buho"], [0.24, 0.078, 0.13, 0.17, 0.04, 0.01, "fire"], [0.24, -0.078, 0.13, 0.17, 0.04, 0.01, "fire"], [0.13, 0, 0.02, 0.06, 0.08, 0.19, "cream"]]},
+          "tarantula": {"life": {"when": "night", "roamM": 2.2, "speedMS": 0.22, "restS": 7}, "boxes": [[-0.12, 0, 0.06, 0.24, 0.24, 0.22, "black"], [0.08, 0, 0.07, 0.18, 0.18, 0.16, "mono"], [0.18, 0.03, 0.05, 0.1, 0.05, 0.03, "black"], [0.18, -0.03, 0.05, 0.1, 0.05, 0.03, "black"], [-0.046, 0.14, 0.12, 0.17, 0.04, 0.14, "black"], [-0.088, 0.24, 0.1, 0.18, 0.05, 0.07, "naranja"], [-0.10200000000000001, 0.3, 0, 0.14, 0.035, 0.05, "black"], [-0.046, -0.14, 0.12, 0.17, 0.04, 0.14, "black"], [-0.088, -0.24, 0.1, 0.18, 0.05, 0.07, "naranja"], [-0.10200000000000001, -0.3, 0, 0.14, 0.035, 0.05, "black"], [0.045, 0.14, 0.12, 0.17, 0.04, 0.14, "black"], [0.045, 0.24, 0.1, 0.18, 0.05, 0.07, "naranja"], [0.04500000000000001, 0.3, 0, 0.14, 0.035, 0.05, "black"], [0.045, -0.14, 0.12, 0.17, 0.04, 0.14, "black"], [0.045, -0.24, 0.1, 0.18, 0.05, 0.07, "naranja"], [0.04500000000000001, -0.3, 0, 0.14, 0.035, 0.05, "black"], [0.136, 0.14, 0.12, 0.17, 0.04, 0.14, "black"], [0.178, 0.24, 0.1, 0.18, 0.05, 0.07, "naranja"], [0.192, 0.3, 0, 0.14, 0.035, 0.05, "black"], [0.136, -0.14, 0.12, 0.17, 0.04, 0.14, "black"], [0.178, -0.24, 0.1, 0.18, 0.05, 0.07, "naranja"], [0.192, -0.3, 0, 0.14, 0.035, 0.05, "black"], [0.214, 0.14, 0.12, 0.17, 0.04, 0.14, "black"], [0.292, 0.24, 0.1, 0.18, 0.05, 0.07, "naranja"], [0.318, 0.3, 0, 0.14, 0.035, 0.05, "black"], [0.214, -0.14, 0.12, 0.17, 0.04, 0.14, "black"], [0.292, -0.24, 0.1, 0.18, 0.05, 0.07, "naranja"], [0.318, -0.3, 0, 0.14, 0.035, 0.05, "black"]]},
+          "hercules": {"life": {"when": "night", "roamM": 2, "speedMS": 0.16, "restS": 6, "voice": {"night": ["isle_escarabajo", 9]}}, "boxes": [[-0.06, 0, 0.05, 0.22, 0.34, 0.24, "escarabajo"], [-0.06, 0, 0.2, 0.25, 0.26, 0.16, "escarabajo"], [-0.06, 0, 0.215, 0.255, 0.28, 0.012, "black"], [0.15, 0, 0.05, 0.19, 0.12, 0.2, "black"], [0.25, 0, 0.14, 0.18, 0.2, 0.04, "black"], [0.33, 0, 0.17, 0.22, 0.08, 0.035, "black"], [0.24, 0, 0.04, 0.08, 0.14, 0.035, "black"], [-0.14, 0.15, 0, 0.08, 0.035, 0.12, "black"], [-0.14, -0.15, 0, 0.08, 0.035, 0.12, "black"], [0.02, 0.15, 0, 0.08, 0.035, 0.12, "black"], [0.02, -0.15, 0, 0.08, 0.035, 0.12, "black"], [0.14, 0.15, 0, 0.08, 0.035, 0.12, "black"], [0.14, -0.15, 0, 0.08, 0.035, 0.12, "black"]]},
+          "escarabajoOro": {"life": {"when": "both", "roamM": 1.6, "speedMS": 0.14, "restS": 5}, "boxes": [[-0.03, 0, 0.04, 0.17, 0.26, 0.19, "oro"], [-0.03, 0, 0.16, 0.2, 0.19, 0.12, "oroLit"], [-0.03, 0, 0.168, 0.204, 0.2, 0.01, "oroDark"], [0.13, 0, 0.04, 0.15, 0.08, 0.16, "oroDark"], [0.19, 0, 0.05, 0.1, 0.05, 0.09, "oroDark"], [-0.1, 0.12, 0, 0.06, 0.03, 0.09, "oroDark"], [-0.1, -0.12, 0, 0.06, 0.03, 0.09, "oroDark"], [0.02, 0.12, 0, 0.06, 0.03, 0.09, "oroDark"], [0.02, -0.12, 0, 0.06, 0.03, 0.09, "oroDark"], [0.11, 0.12, 0, 0.06, 0.03, 0.09, "oroDark"], [0.11, -0.12, 0, 0.06, 0.03, 0.09, "oroDark"]]},
+          "zompopa": {"life": {"when": "both"}, "boxes": [[-0.09, 0, 0.04, 0.12, 0.1, 0.08, "zompopa"], [0, 0, 0.05, 0.1, 0.1, 0.04, "zompopa"], [0.09, 0, 0.05, 0.13, 0.08, 0.09, "zompopa"], [-0.03, 0.06, 0, 0.06, 0.015, 0.09, "zompopa"], [-0.03, -0.06, 0, 0.06, 0.015, 0.09, "zompopa"], [0.01, 0.06, 0, 0.06, 0.015, 0.09, "zompopa"], [0.01, -0.06, 0, 0.06, 0.015, 0.09, "zompopa"], [0.05, 0.06, 0, 0.06, 0.015, 0.09, "zompopa"], [0.05, -0.06, 0, 0.06, 0.015, 0.09, "zompopa"]]},
+          "boa": {"life": {"when": "both", "roamM": 5, "speedMS": 0.28, "restS": 8}, "snake": {"n": 22, "rM": 0.1, "inks": ["boa", "boaDark", "boa", "cream"], "head": "boa"}},
+          "terciopelo": {"life": {"when": "night", "roamM": 4, "speedMS": 0.24, "restS": 10, "voice": {"night": ["isle_serpiente", 17]}}, "snake": {"n": 18, "rM": 0.08, "inks": ["terciopelo", "terciopeloDark", "terciopelo"], "head": "terciopelo"}},
+          "oropel": {"life": {"when": "both", "roamM": 0, "speedMS": 0.1, "restS": 9}, "snake": {"n": 12, "rM": 0.055, "inks": ["oropel", "oropel", "naranja"], "head": "oropel"}},
+          "lora": {"life": {"when": "night", "roamM": 2.4, "speedMS": 0.18, "restS": 9}, "snake": {"n": 13, "rM": 0.055, "inks": ["loraVerde", "loraVerde", "cielo"], "head": "loraVerde"}},
+          "coral": {"life": {"when": "both", "roamM": 3, "speedMS": 0.3, "restS": 8}, "snake": {"n": 16, "rM": 0.05, "inks": ["rojo", "oropel", "black", "oropel"], "head": "black"}},
+          "venado": {
+            "life": {"when": "both", "roamM": 7, "speedMS": 0.8, "restS": 7},
+            "boxes": [
+              [-0.45, 0.15, 0, 0.12, 0.13, 0.13, "black"], [-0.45, 0.15, 0.12, 0.72, 0.13, 0.13, "venado"],
+              [-0.45, -0.15, 0, 0.12, 0.13, 0.13, "black"], [-0.45, -0.15, 0.12, 0.72, 0.13, 0.13, "venado"],
+              [0.42, 0.15, 0, 0.12, 0.13, 0.13, "black"], [0.42, 0.15, 0.12, 0.72, 0.13, 0.13, "venado"],
+              [0.42, -0.15, 0, 0.12, 0.13, 0.13, "black"], [0.42, -0.15, 0.12, 0.72, 0.13, 0.13, "venado"],
+              [0, 0, 0.68, 1.12, 1.2, 0.42, "venado"], [-0.05, 0, 0.64, 0.72, 1, 0.34, "cream"],
+              [0.58, 0, 0.95, 1.5, 0.26, 0.24, "venado"], [0.72, 0, 1.4, 1.72, 0.42, 0.26, "venado"],
+              [0.98, 0, 1.42, 1.6, 0.2, 0.18, "cream"], [1.09, 0, 1.5, 1.58, 0.04, 0.1, "black"],
+              [-0.64, 0, 0.86, 1.16, 0.14, 0.18, "white"], [0.58, 0.2, 1.66, 1.84, 0.08, 0.16, "venado"],
+              [0.58, -0.2, 1.66, 1.84, 0.08, 0.16, "venado"], [0.6, 0.1, 1.72, 2.02, 0.07, 0.07, "cuerno"],
+              [0.55, 0.2, 1.98, 2.32, 0.07, 0.07, "cuerno"], [0.68, 0.22, 2.1, 2.18, 0.24, 0.06, "cuerno"],
+              [0.55, 0.3, 2.28, 2.36, 0.07, 0.22, "cuerno"], [0.6, -0.1, 1.72, 2.02, 0.07, 0.07, "cuerno"],
+              [0.55, -0.2, 1.98, 2.32, 0.07, 0.07, "cuerno"], [0.68, -0.22, 2.1, 2.18, 0.24, 0.06, "cuerno"],
+              [0.55, -0.3, 2.28, 2.36, 0.07, 0.22, "cuerno"], [0.8, 0.135, 1.56, 1.63, 0.07, 0.03, "black"],
+              [0.8, -0.135, 1.56, 1.63, 0.07, 0.03, "black"]
+            ]
+          },
+          "cebu": {
+            "life": {"when": "day", "roamM": 4, "speedMS": 0.45, "restS": 12, "voice": {"day": ["isle_cebu", 26]}},
+            "boxes": [
+              [-0.7, 0.26, 0, 0.12, 0.24, 0.24, "black"], [-0.7, 0.26, 0.12, 0.7, 0.24, 0.24, "cebuDark"],
+              [-0.7, -0.26, 0, 0.12, 0.24, 0.24, "black"], [-0.7, -0.26, 0.12, 0.7, 0.24, 0.24, "cebuDark"],
+              [0.62, 0.26, 0, 0.12, 0.24, 0.24, "black"], [0.62, 0.26, 0.12, 0.7, 0.24, 0.24, "cebuDark"],
+              [0.62, -0.26, 0, 0.12, 0.24, 0.24, "black"], [0.62, -0.26, 0.12, 0.7, 0.24, 0.24, "cebuDark"],
+              [0, 0, 0.66, 1.34, 1.9, 0.78, "cebu"], [-0.1, 0, 0.6, 0.7, 1.5, 0.5, "cebuDark"],
+              [0.5, 0, 1.34, 1.72, 0.5, 0.4, "cebuDark"], [0.95, 0, 0.95, 1.5, 0.36, 0.5, "cebu"],
+              [0.86, 0, 0.5, 1, 0.26, 0.1, "cebuDark"], [1.24, 0, 1.02, 1.48, 0.44, 0.42, "cebu"],
+              [1.5, 0, 1.02, 1.28, 0.2, 0.34, "dantaPale"], [1.61, 0, 1.1, 1.2, 0.03, 0.2, "black"],
+              [-1, 0, 0.6, 1.24, 0.08, 0.08, "cebuDark"], [-1, 0, 0.42, 0.62, 0.12, 0.12, "black"],
+              [1.1, 0.36, 1.22, 1.36, 0.12, 0.34, "cebuDark"], [1.1, -0.36, 1.22, 1.36, 0.12, 0.34, "cebuDark"],
+              [1.08, 0.2, 1.46, 1.86, 0.1, 0.1, "cuerno"], [1.08, -0.2, 1.46, 1.86, 0.1, 0.1, "cuerno"],
+              [1.3, 0.22, 1.32, 1.4, 0.08, 0.03, "black"], [1.3, -0.22, 1.32, 1.4, 0.08, 0.03, "black"]
+            ]
+          },
+          "garrobo": {
+            "life": {"when": "day", "roamM": 5, "speedMS": 1.4, "restS": 9},
+            "boxes": [
+              [0, 0, 0.08, 0.26, 0.8, 0.24, "garrobo"], [-0.65, 0, 0.08, 0.18, 0.6, 0.12, "garroboDark"],
+              [-1.1, 0, 0.07, 0.14, 0.45, 0.07, "garrobo"], [0.5, 0, 0.16, 0.36, 0.26, 0.2, "garrobo"],
+              [0.68, 0, 0.16, 0.3, 0.16, 0.16, "garroboDark"], [0.42, 0, 0.02, 0.18, 0.12, 0.05, "cream"],
+              [-0.5, 0, 0.18, 0.24, 0.1, 0.14, "black"], [-0.85, 0, 0.18, 0.22, 0.1, 0.1, "black"],
+              [-0.3, 0, 0.26, 0.34, 0.08, 0.05, "garroboDark"], [-0.14, 0, 0.26, 0.38, 0.08, 0.05, "garroboDark"],
+              [0.02, 0, 0.26, 0.4, 0.08, 0.05, "garroboDark"], [0.18, 0, 0.26, 0.38, 0.08, 0.05, "garroboDark"],
+              [0.34, 0, 0.26, 0.36, 0.08, 0.05, "garroboDark"], [-0.28, 0.2, 0, 0.12, 0.1, 0.22, "garroboDark"],
+              [-0.28, -0.2, 0, 0.12, 0.1, 0.22, "garroboDark"], [0.28, 0.2, 0, 0.12, 0.1, 0.22, "garroboDark"],
+              [0.28, -0.2, 0, 0.12, 0.1, 0.22, "garroboDark"], [0.56, 0.105, 0.27, 0.31, 0.04, 0.03, "black"],
+              [0.56, -0.105, 0.27, 0.31, 0.04, 0.03, "black"]
+            ]
+          },
+          "urraca": {
+            "life": {"when": "day", "voice": {"day": ["isle_urraca", 9]}},
+            "boxes": [
+              [0, 0, 0.2, 0.44, 0.42, 0.2, "urraca"], [0.02, 0, 0.18, 0.3, 0.36, 0.17, "white"],
+              [0.24, 0, 0.4, 0.62, 0.2, 0.18, "white"], [0.22, 0, 0.58, 0.66, 0.2, 0.16, "urraca"],
+              [0.16, 0, 0.66, 0.86, 0.05, 0.05, "black"], [0.2, 0, 0.84, 0.92, 0.12, 0.05, "black"],
+              [0.38, 0, 0.46, 0.53, 0.14, 0.07, "black"], [-0.42, 0, 0.26, 0.34, 0.5, 0.12, "urracaDark"],
+              [-0.05, 0.11, 0.26, 0.42, 0.36, 0.04, "urracaDark"],
+              [-0.05, -0.11, 0.26, 0.42, 0.36, 0.04, "urracaDark"], [0.02, 0.05, 0, 0.2, 0.03, 0.03, "black"],
+              [0.02, -0.05, 0, 0.2, 0.03, 0.03, "black"], [0.27, 0.095, 0.52, 0.56, 0.04, 0.03, "black"],
+              [0.27, -0.095, 0.52, 0.56, 0.04, 0.03, "black"]
+            ]
+          },
+          "quetzal": {
+            "life": {"when": "day", "voice": {"day": ["isle_quetzal", 10]}},
+            "boxes": [
+              [0, 0, 0.2, 0.52, 0.34, 0.24, "quetzal"], [0.05, 0, 0.14, 0.38, 0.28, 0.21, "rojo"],
+              [0.16, 0, 0.48, 0.72, 0.22, 0.22, "quetzal"], [0.14, 0, 0.7, 0.82, 0.16, 0.06, "quetzal"],
+              [0.3, 0, 0.54, 0.61, 0.12, 0.09, "pico"], [-0.12, 0.12, 0.22, 0.46, 0.2, 0.05, "quetzalDark"],
+              [-0.12, -0.12, 0.22, 0.46, 0.2, 0.05, "quetzalDark"], [-0.2, 0, -0.3, 0.24, 0.09, 0.14, "white"],
+              [-0.24, 0.05, -1.25, 0.3, 0.05, 0.05, "quetzal"], [-0.24, -0.05, -1.1, 0.3, 0.05, 0.05, "quetzal"],
+              [0.2, 0.115, 0.6, 0.65, 0.05, 0.03, "black"], [0.2, -0.115, 0.6, 0.65, 0.05, 0.03, "black"]
+            ]
+          },
+          "perezoso": {
+            "life": {"when": "both"},
+            "boxes": [
+              [0, 0, 0, 0.62, 0.36, 0.46, "perezoso"], [0.08, 0, 0.05, 0.5, 0.3, 0.36, "cria"],
+              [0.12, 0, 0.6, 0.94, 0.32, 0.36, "cream"], [-0.06, 0, 0.66, 0.98, 0.12, 0.38, "perezoso"],
+              [0.12, 0, 0.92, 0.98, 0.3, 0.34, "perezoso"], [0.29, 0, 0.7, 0.76, 0.03, 0.08, "black"],
+              [0.28, 0.09, 0.76, 0.82, 0.03, 0.12, "cria"], [0.28, -0.09, 0.76, 0.82, 0.03, 0.12, "cria"],
+              [0.1, 0.3, 0.3, 1.3, 0.12, 0.12, "perezoso"], [0.1, -0.3, 0.3, 1.3, 0.12, 0.12, "perezoso"],
+              [0.22, 0.24, -0.05, 0.12, 0.4, 0.12, "perezoso"], [0.22, -0.24, -0.05, 0.12, 0.4, 0.12, "perezoso"],
+              [0.1, 0.3, 1.3, 1.38, 0.18, 0.08, "cream"], [0.1, -0.3, 1.3, 1.38, 0.18, 0.08, "cream"],
+              [0.29, 0.09, 0.77, 0.81, 0.04, 0.03, "black"], [0.29, -0.09, 0.77, 0.81, 0.04, 0.03, "black"]
+            ]
+          },
+          "rana": {
+            "life": {"when": "both", "voice": {"night": ["isle_rana", 4]}},
+            "boxes": [
+              [0, 0, 0.08, 0.24, 0.34, 0.22, "rojo"], [0.16, 0, 0.14, 0.3, 0.16, 0.2, "rojo"],
+              [0.2, 0.08, 0.28, 0.34, 0.07, 0.07, "black"], [0.2, -0.08, 0.28, 0.34, 0.07, 0.07, "black"],
+              [-0.12, 0.17, 0, 0.14, 0.22, 0.1, "azul"], [-0.12, -0.17, 0, 0.14, 0.22, 0.1, "azul"],
+              [0.12, 0.15, 0, 0.12, 0.08, 0.08, "azul"], [0.12, -0.15, 0, 0.12, 0.08, 0.08, "azul"]
+            ]
+          },
+          "garza": {
+            "life": {"when": "day", "roamM": 3, "speedMS": 0.4, "restS": 10, "voice": {"day": ["isle_garza", 28]}},
+            "boxes": [
+              [0, 0.07, 0, 0.7, 0.04, 0.04, "black"], [0, -0.07, 0, 0.7, 0.04, 0.04, "black"],
+              [0, 0, 0.66, 0.96, 0.6, 0.26, "white"], [-0.34, 0, 0.68, 0.84, 0.24, 0.18, "white"],
+              [0.3, 0, 0.86, 1.2, 0.1, 0.1, "white"], [0.22, 0, 1.16, 1.5, 0.1, 0.1, "white"],
+              [0.3, 0, 1.44, 1.6, 0.22, 0.12, "white"], [0.52, 0, 1.48, 1.54, 0.3, 0.05, "pico"],
+              [0.08, 0, 1.54, 1.58, 0.3, 0.03, "white"], [0.33, 0.06, 1.52, 1.56, 0.04, 0.03, "black"],
+              [0.33, -0.06, 1.52, 1.56, 0.04, 0.03, "black"]
+            ]
+          },
+          "cangrejo": {
+            "life": {"when": "both", "roamM": 3, "speedMS": 0.7, "restS": 3},
+            "boxes": [
+              [0, 0, 0.12, 0.28, 0.3, 0.42, "rojo"], [0.05, 0, 0.26, 0.32, 0.2, 0.3, "lapaDark"],
+              [0.16, 0.1, 0.28, 0.38, 0.04, 0.04, "black"], [0.16, -0.1, 0.28, 0.38, 0.04, 0.04, "black"],
+              [-0.12, 0.3, 0, 0.16, 0.05, 0.22, "naranja"], [-0.12, -0.3, 0, 0.16, 0.05, 0.22, "naranja"],
+              [0, 0.3, 0, 0.16, 0.05, 0.22, "naranja"], [0, -0.3, 0, 0.16, 0.05, 0.22, "naranja"],
+              [0.1, 0.3, 0, 0.16, 0.05, 0.22, "naranja"], [0.1, -0.3, 0, 0.16, 0.05, 0.22, "naranja"],
+              [0.24, 0.26, 0.1, 0.26, 0.22, 0.16, "naranja"], [0.24, -0.26, 0.1, 0.26, 0.22, 0.16, "naranja"]
+            ]
+          },
+          "tortuga": {
+            "life": {"when": "both", "roamM": 5, "speedMS": 0.16, "restS": 6},
+            "boxes": [
+              [0, 0, 0.1, 0.34, 1, 0.8, "tortugaDark"], [0, 0, 0.32, 0.46, 0.74, 0.56, "tortuga"],
+              [0, 0, 0.44, 0.52, 0.44, 0.3, "tortugaDark"], [0.62, 0, 0.14, 0.36, 0.3, 0.24, "cria"],
+              [0.36, 0.5, 0.04, 0.12, 0.3, 0.44, "cria"], [0.36, -0.5, 0.04, 0.12, 0.3, 0.44, "cria"],
+              [-0.42, 0.34, 0.04, 0.12, 0.26, 0.26, "cria"], [-0.42, -0.34, 0.04, 0.12, 0.26, 0.26, "cria"],
+              [0.68, 0.125, 0.24, 0.29, 0.05, 0.03, "black"], [0.68, -0.125, 0.24, 0.29, 0.05, 0.03, "black"]
+            ]
+          },
+          "colibri": {
+            "boxes": [
+              [0, 0, -0.06, 0.08, 0.26, 0.12, "quetzal"], [0.14, 0, 0, 0.13, 0.12, 0.11, "morado"],
+              [0.3, 0, 0.05, 0.08, 0.24, 0.025, "black"], [-0.2, 0, -0.05, 0.02, 0.18, 0.07, "quetzalDark"]
+            ],
+            "wing": [[0, 0.16, 0.12, 0.3, "quetzalDark"]]
+          },
           "danta": {
+            "life": {"when": "both", "voice": {"day": ["isle_danta", 30]}},
             "boxes": [
               [0.55, 0.26, 0, 0.14, 0.28, 0.28, "black"], [0.55, -0.26, 0, 0.14, 0.28, 0.28, "black"],
               [-0.6, 0.26, 0, 0.14, 0.28, 0.28, "black"], [-0.6, -0.26, 0, 0.14, 0.28, 0.28, "black"],
@@ -2395,6 +2637,7 @@
             ]
           },
           "dantita": {
+            "life": {"when": "both"},
             "boxes": [
               [0.308, 0.146, 0.0, 0.078, 0.157, 0.157, "black"], [0.308, -0.146, 0.0, 0.078, 0.157, 0.157, "black"],
               [-0.336, 0.146, 0.0, 0.078, 0.157, 0.157, "black"], [-0.336, -0.146, 0.0, 0.078, 0.157, 0.157, "black"],
@@ -2433,6 +2676,7 @@
             ]
           },
           "jaguar": {
+            "life": {"when": "both", "voice": {"night": ["isle_jaguar", 30]}},
             "boxes": [
               [0.52, 0.15, 0, 0.1, 0.24, 0.18, "cream"], [0.52, -0.15, 0, 0.1, 0.24, 0.18, "cream"],
               [-0.5, 0.16, 0, 0.1, 0.24, 0.18, "cream"], [-0.5, -0.16, 0, 0.1, 0.24, 0.18, "cream"],
@@ -2490,6 +2734,7 @@
             ]
           },
           "mono": {
+            "life": {"when": "day", "roamM": 4, "speedMS": 1.1, "restS": 5, "voice": {"day": ["isle_congo", 21]}},
             "boxes": [
               [0.1, 0.13, 0, 0.1, 0.34, 0.14, "monoLit"], [0.1, -0.13, 0, 0.1, 0.34, 0.14, "monoLit"],
               [0.0, 0.17, 0.06, 0.3, 0.26, 0.14, "mono"], [0.0, -0.17, 0.06, 0.3, 0.26, 0.14, "mono"],
@@ -2506,6 +2751,7 @@
             ]
           },
           "tucan": {
+            "life": {"when": "day", "voice": {"day": ["isle_tucan", 8]}},
             "boxes": [
               [0.02, 0.06, 0, 0.06, 0.12, 0.05, "azul"], [0.02, -0.06, 0, 0.06, 0.12, 0.05, "azul"],
               [-0.02, 0, 0.06, 0.34, 0.26, 0.24, "black"], [0.06, 0, 0.3, 0.44, 0.2, 0.22, "tucan"],
@@ -2558,16 +2804,91 @@
           }
         },
         "placed": [
-          {"kind": "danta", "at": [3.6, 19.4], "deg": 110, "k": 1.25},
-          {"kind": "dantita", "at": [1.8, 18.2], "deg": 80, "k": 1.25},
+          {"kind": "pizote", "at": [-46, 60], "deg": 0, "k": 1.5},
+          {"kind": "pizote", "at": [-44, 61.4], "deg": 0, "k": 1.5},
+          {"kind": "pizote", "at": [-47, 62], "deg": 0, "k": 1.5},
+          {"kind": "pizote", "at": [24, 34], "deg": 0, "k": 1.5},
+          {"kind": "pizote", "at": [-66, 102], "deg": 0, "k": 1.5},
+          {"kind": "cusuco", "at": [-40, 86], "deg": 0, "k": 1.5},
+          {"kind": "cusuco", "at": [-34, 36], "deg": 0, "k": 1.5},
+          {"kind": "cusuco", "at": [34, 72], "deg": 0, "k": 1.5},
+          {"kind": "lechuza", "at": [-18.6, 57.8], "deg": -40, "k": 1.5, "upM": 2.6, "perch": true},
+          {"kind": "lechuza", "at": [27.4, 60], "deg": 120, "k": 1.5, "upM": 2.6, "perch": true},
+          {"kind": "lechuza", "at": [-112, 46], "deg": 30, "k": 1.5, "upM": 2.6, "perch": true},
+          {"kind": "cuyeo", "at": [-58, 79], "deg": 20, "k": 1.7},
+          {"kind": "cuyeo", "at": [40, 80], "deg": 200, "k": 1.7},
+          {"kind": "cuyeo", "at": [-48, 92], "deg": 90, "k": 1.7},
+          {"kind": "martilla", "at": [-28, 60], "deg": 40, "k": 1.6, "upM": 2.5, "perch": true},
+          {"kind": "martilla", "at": [10, 64.6], "deg": -80, "k": 1.6, "upM": 2.5, "perch": true},
+          {"kind": "tarantula", "at": [-56, 84], "deg": 0, "k": 1.6},
+          {"kind": "tarantula", "at": [-22, 38], "deg": 0, "k": 1.6},
+          {"kind": "tarantula", "at": [20, 49], "deg": 0, "k": 1.6},
+          {"kind": "hercules", "at": [-96, 58], "deg": 0, "k": 1.7},
+          {"kind": "hercules", "at": [-30, 56], "deg": 0, "k": 1.7},
+          {"kind": "hercules", "at": [14, 57], "deg": 0, "k": 1.7},
+          {"kind": "hercules", "at": [22, 56], "deg": 0, "k": 1.7},
+          {"kind": "escarabajoOro", "at": [-88, 60], "deg": 0, "k": 1.8},
+          {"kind": "escarabajoOro", "at": [21, 51], "deg": 0, "k": 1.8},
+          {"kind": "escarabajoOro", "at": [-110, 96], "deg": 0, "k": 1.8},
+          {"kind": "escarabajoOro", "at": [12, 34], "deg": 0, "k": 1.8},
+          {"kind": "boa", "at": [-52, 88], "deg": 0, "k": 1.4},
+          {"kind": "boa", "at": [30, 42], "deg": 0, "k": 1.4},
+          {"kind": "terciopelo", "at": [-24, 29], "deg": 0, "k": 1.4},
+          {"kind": "terciopelo", "at": [-60, 36], "deg": 0, "k": 1.4},
+          {"kind": "terciopelo", "at": [36, 60], "deg": 0, "k": 1.4},
+          {"kind": "lora", "at": [-104, 58], "deg": 0, "k": 1.4},
+          {"kind": "lora", "at": [24, 58], "deg": 0, "k": 1.4},
+          {"kind": "coral", "at": [-20, 46], "deg": 0, "k": 1.4},
+          {"kind": "coral", "at": [50, 60], "deg": 0, "k": 1.4},
+          {"kind": "danta", "at": [6.5, 15.6], "deg": 110, "k": 1.25},
+          {"kind": "dantita", "at": [3.8, 15.2], "deg": 80, "k": 1.25},
           {"kind": "jaguar", "at": [17.2, 37.6], "deg": -110, "k": 1.5},
-          {"kind": "danta", "at": [-21, 33.2], "deg": 20, "k": 1.2},
+          {"kind": "danta", "at": [-23, 31], "deg": 20, "k": 1.2},
           {"kind": "mono", "at": [30.6, 30.6], "deg": 200, "k": 1.4, "upM": 0},
           {"kind": "mono", "at": [5.8, 60.6], "deg": 120, "k": 1.4},
           {"kind": "tucan", "at": [-10.8, 1.2], "deg": -60, "k": 1.3, "zM": 7.6},
           {"kind": "tucan", "at": [6.6, -1.2], "deg": -120, "k": 1.3, "zM": 7.6},
-          {"kind": "jaguar", "at": [-27.6, 46.5], "deg": 160, "k": 1.4}
+          {"kind": "jaguar", "at": [-12.4, 36.4], "deg": 100, "k": 1.4},
+          {"kind": "cebu", "at": [-48, 44], "deg": 30, "k": 1.3},
+          {"kind": "cebu", "at": [-52.5, 46.5], "deg": 200, "k": 1.3},
+          {"kind": "cebu", "at": [-56, 42.6], "deg": -60, "k": 1.3},
+          {"kind": "cebu", "at": [-37, 64.6], "deg": 120, "k": 1.3},
+          {"kind": "venado", "at": [-51, 72], "deg": -40, "k": 1.25},
+          {"kind": "venado", "at": [-53.6, 70.4], "deg": 10, "k": 1.25},
+          {"kind": "venado", "at": [-41, 69], "deg": 160, "k": 1.25},
+          {"kind": "venado", "at": [-30, 88], "deg": 70, "k": 1.25},
+          {"kind": "venado", "at": [-46, 97], "deg": -120, "k": 1.25},
+          {"kind": "garrobo", "at": [-42.5, 37], "deg": 60, "k": 1.5},
+          {"kind": "garrobo", "at": [-44.6, 83], "deg": -20, "k": 1.5},
+          {"kind": "garrobo", "at": [-33.4, 104], "deg": 140, "k": 1.5},
+          {"kind": "garrobo", "at": [66.6, 64], "deg": 40, "k": 1.5},
+          {"kind": "urraca", "at": [-43.2, 53.4], "deg": 20, "k": 1.5},
+          {"kind": "urraca", "at": [-36.4, 97.4], "deg": -100, "k": 1.5},
+          {"kind": "quetzal", "at": [-101.5, 65.8], "deg": -60, "k": 1.7, "upM": 2.6, "perch": true},
+          {"kind": "quetzal", "at": [-79, 69.4], "deg": 70, "k": 1.7, "upM": 2.4, "perch": true},
+          {"kind": "quetzal", "at": [-88, 104], "deg": -90, "k": 1.7, "upM": 2.6, "perch": true},
+          {"kind": "perezoso", "at": [-110.6, 81], "deg": 180, "k": 1.4, "upM": 2.2, "perch": true},
+          {"kind": "perezoso", "at": [-83, 102.6], "deg": 90, "k": 1.4, "upM": 2.2, "perch": true},
+          {"kind": "rana", "at": [-104, 60.4], "deg": -40, "k": 1.8},
+          {"kind": "rana", "at": [-117.6, 84], "deg": 150, "k": 1.8},
+          {"kind": "rana", "at": [-87.4, 86.6], "deg": 120, "k": 1.8},
+          {"kind": "rana", "at": [-94.6, 87.4], "deg": 60, "k": 1.8},
+          {"kind": "rana", "at": [-1.6, 18], "deg": 70, "k": 1.8},
+          {"kind": "garza", "at": [-137.6, 50], "deg": 60, "k": 1.35},
+          {"kind": "garza", "at": [-126.4, 57], "deg": -150, "k": 1.35},
+          {"kind": "garza", "at": [-139, 68], "deg": 20, "k": 1.35},
+          {"kind": "garza", "at": [-112, 30], "deg": -80, "k": 1.35},
+          {"kind": "cangrejo", "at": [-132.6, 58.6], "deg": 0, "k": 1.6},
+          {"kind": "cangrejo", "at": [-127.4, 50], "deg": 70, "k": 1.6},
+          {"kind": "cangrejo", "at": [82.4, 39], "deg": 160, "k": 1.6},
+          {"kind": "cangrejo", "at": [76, 50], "deg": -50, "k": 1.6},
+          {"kind": "cangrejo", "at": [58.6, 71.6], "deg": 30, "k": 1.6},
+          {"kind": "tortuga", "at": [86.4, 41], "deg": 10, "k": 1.6},
+          {"kind": "tortuga", "at": [80.6, 56], "deg": -20, "k": 1.6},
+          {"kind": "tortuga", "at": [84.6, 30.4], "deg": 60, "k": 1.6}
         ],
+        "ants": {"_": "LAS ZOMPOPAS: una fila que va y viene entre el hormiguero y la mata, por el suelo; las que vuelven traen su hoja", "k": 1.5, "gapM": 0.85, "speedMS": 0.3, "rows": [[[-39.5, 33], [-37, 34.6], [-35, 33.4], [-32.6, 32]], [[9, 48.6], [12, 49.6], [15, 48], [19, 48.4], [22, 47]], [[-70, 33], [-66.6, 34.6], [-63, 34], [-60.4, 36]]]},
+        "fireflies": {"_": "LAS LUCIÉRNAGAS, de noche: `at` [u, v, radio], `n` en cada mancha; prenden y apagan cada quien a su ritmo", "n": 16, "ink": "#d8ff6a", "rM": 0.07, "upM": [0.5, 3.4], "at": [[-46, 58, 12], [-60, 92, 11], [-28, 34, 9], [30, 72, 10], [-120, 44, 10], [16, 53, 9], [8, 26, 8]]},
         "flyers": [
           {"kind": "lapa", "at": [8, 30], "rM": [20, 13], "zM": 18, "bobM": 1.2, "speed": 0.32, "flapHz": 1.9, "k": 1.7},
           {"kind": "lapa", "at": [8.5, 30.5], "rM": [20, 13], "zM": 19, "bobM": 1, "speed": 0.32, "flapHz": 2.1, "k": 1.7},
@@ -2576,7 +2897,14 @@
           {"kind": "morpho", "at": [5, 24], "rM": [4, 2.8], "zM": 4.2, "bobM": 0.7, "speed": 0.5, "flapHz": 3.1, "k": 1.9},
           {"kind": "morpho", "at": [-12, 31], "rM": [3.4, 2.38], "zM": 4.4, "bobM": 0.7, "speed": -0.55, "flapHz": 3.1, "k": 1.9},
           {"kind": "morpho", "at": [24, 21], "rM": [3, 2.0999999999999996], "zM": 8.4, "bobM": 0.7, "speed": 0.6, "flapHz": 3.1, "k": 1.9},
-          {"kind": "morpho", "at": [-31, 30], "rM": [3, 2.0999999999999996], "zM": 8.4, "bobM": 0.7, "speed": 0.45, "flapHz": 3.1, "k": 1.9}
+          {"kind": "morpho", "at": [-31, 30], "rM": [3, 2.0999999999999996], "zM": 8.4, "bobM": 0.7, "speed": 0.45, "flapHz": 3.1, "k": 1.9},
+          {"kind": "lapa", "at": [-70, 96], "rM": [16, 12], "zM": 18, "bobM": 1.4, "speed": 0.28, "flapHz": 1.9, "k": 1.7},
+          {"kind": "lapa", "at": [-69.4, 96.6], "rM": [16, 12], "zM": 19, "bobM": 1.1, "speed": 0.28, "flapHz": 2.1, "k": 1.7},
+          {"kind": "colibri", "at": [-98, 63.6], "rM": [1.6, 1.2], "zM": 31.4, "bobM": 0.4, "speed": 0.8, "flapHz": 7, "k": 1.8},
+          {"kind": "colibri", "at": [-84, 88], "rM": [1.6, 1.2], "zM": 46.6, "bobM": 0.4, "speed": -0.9, "flapHz": 7, "k": 1.8},
+          {"kind": "colibri", "at": [-94, 76], "rM": [1.6, 1.2], "zM": 46.8, "bobM": 0.4, "speed": 0.7, "flapHz": 7, "k": 1.8},
+          {"kind": "morpho", "at": [-103, 68], "rM": [3, 2.4], "zM": 27, "bobM": 0.7, "speed": 0.5, "flapHz": 3.1, "k": 1.9},
+          {"kind": "morpho", "at": [-84, 110], "rM": [3, 2], "zM": 12.6, "bobM": 0.7, "speed": -0.5, "flapHz": 3.1, "k": 1.9}
         ],
         "inks": {
           "fringe": ["#3f8436", "#468f3c", "#387a31"],
@@ -2585,12 +2913,33 @@
           "smoke": "#cfd2d6",
           "reef": ["#5d6a62", "#6b776c", "#525f5a"],
           "sand": ["#d9c48f", "#cdb680", "#e2d09f"],
+          "coast": ["#e2cf96", "#dcc78a", "#e8d8a6", "#d5bf80"],
+          "savanna": ["#d2b352", "#dcbf60", "#c7a447", "#b9ad50"],
+          "dry": ["#b89c56", "#a98d4c", "#9a9a4e", "#c2a866"],
+          "moss": ["#3b7f4a", "#347243", "#458c52", "#2f6a40"],
+          "paramo": ["#a3a055", "#8f9149", "#b1ab63", "#7f8748"],
+          "mud": ["#6f6350", "#64594a", "#7a6d57"],
           "grass": ["#4c9440", "#4f8f3f", "#5a9c47", "#468538", "#639f45"],
           "high": ["#5f9f49", "#6cab50", "#568f41"],
           "rock": ["#77705f", "#857d6a", "#6a6355", "#918874"],
           "cave": ["#1b1730", "#221c3b", "#17142a"],
           "wood": ["#7a5534", "#a07a4c"],
           "thatch": ["#b08d4f", "#9c7a42", "#c19c5a", "#7e6135"],
+          "trail": ["#a8845a", "#9c7850", "#b38f63", "#94714a"],
+          "plank": ["#a8743f", "#94642f", "#b8854c", "#9d6c39"],
+          "rope": "#c9ab72",
+          "sign": "#ffe9b8",
+          "jicara": ["#c98a3e", "#8a5526"],
+          "room": ["#9a90b4", "#887ea3", "#aaa0c2", "#928ab0"], "speaker": {"bark": ["#7a4e2c", "#6a4226", "#87592f"], "rim": "#d9b47a", "cone": ["#3a2a20", "#46342a"], "dot": "#c8472f"}, "caveAir": "#2f2a4c", "woodsRock": ["#7c9271", "#6b8462", "#8a9a78", "#5f7d5c", "#80866c"], "woodsAir": "#5c7268", "woodsSky": "#e6f4dc", "shroom": ["#7dffc4", "#dffbe9", "#b4ffdc"], "starlight": "#ffffff",
+          "bridge": {"cable": "#2f352f", "rail": "#5a3b2c", "mesh": "#4c544a", "frame": "#6f6b52", "moss": "#8d8a33", "grate": ["#8b866e", "#7d7962", "#958f77"]},
+          "_crystal": "las piedras preciosas: aguamarina, amatista, esmeralda, rubí, zafiro y topacio", "crystal": ["#4fd8f0", "#a86bf5", "#2ee08a", "#ff4f7e", "#4f86ff", "#ffc04a"],
+          "mist": "#eef4f6",
+          "savannaFringe": ["#b8963c", "#a88632", "#c4a348"],
+          "dryFringe": ["#96803f", "#8a7538", "#a38c49"],
+          "mossFringe": ["#2c6a3d", "#26603a", "#347546"],
+          "paramoFringe": ["#7f7d3f", "#737238", "#8c8a4a"],
+          "vaso": "#bfeef5", "hielo": "#f2fbff", "sirope": "#ff4d5e", "siropeHondo": "#d92e52", "leche": "#fff4d6", "helado": "#ffd9e4", "barquillo": "#e0a552", "piedra": "#6b6680",
+          "venado": "#a8683a", "pizote": "#8a5a34", "pizoteDark": "#4f3524", "cusuco": "#8d8579", "cusucoDark": "#655e56", "martilla": "#b98a48", "buho": "#8a7358", "buhoDark": "#5d4a38", "escarabajo": "#7f8a3a", "oro": "#d9a72e", "oroLit": "#ffe08a", "oroDark": "#8a6418", "zompopa": "#8a3f22", "hoja": "#6fbf4a", "boa": "#a07a52", "boaDark": "#5b3d28", "terciopelo": "#6e6146", "terciopeloDark": "#352c1f", "oropel": "#ffd23c", "loraVerde": "#3fae4c", "cielo": "#7fd0d8", "cuerno": "#d8c49a", "cebu": "#d9d4c8", "cebuDark": "#aaa396", "garrobo": "#6f7a4a", "garroboDark": "#4a5434", "urraca": "#5f9fe0", "urracaDark": "#2f66b8", "quetzal": "#1fae7a", "quetzalDark": "#12795c", "rojo": "#d8332b", "naranja": "#f08a3c", "perezoso": "#8f8266", "tortuga": "#7f8f5a", "tortugaDark": "#4f5a42", "morado": "#8a4fd0",
           "night": "#1a1420",
           "fire": "#ffb347",
           "stars": ["#fff6d0", "#bfe3ff", "#ffd58a"],

@@ -182,18 +182,18 @@ export function swings(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nul
   });
   for (let i = 0; i < V.chairs; i++) {
     // las cadenas bajan de un separador más ancho que la persona, así no le pasan por los brazos ni por el pelo
-    const { top, seat } = swingsChair(V, rM, M, i, F), [sd, sw] = V.chairM, hw = sw / 2 + 0.06;
-    R.at(seat.p[2] + 0.7, () => { for (const e of [-1, 1]) R.line([top, put(seat, [0, e * hw, V.barM]), put(seat, [0, e * hw, 0.75])], 0.05, I.chain); R.line([put(seat, [0, -hw, V.barM]), put(seat, [0, hw, V.barM])], 0.08, I.trim); });
+    const { top, seat } = swingsChair(V, rM, M, i, F), [x0, x1, sw] = V.chairM, hw = sw / 2 + 0.06, yoke = put(seat, [0, 0, V.barM + V.yokeM]);
+    R.at(seat.p[2] + 0.7, () => { R.line([top, yoke], 0.06, I.chain); for (const e of [-1, 1]) R.line([yoke, put(seat, [0, e * hw, V.barM]), put(seat, [0, e * hw, 0.75])], 0.05, I.chain); R.line([put(seat, [0, -hw, V.barM]), put(seat, [0, hw, V.barM])], 0.08, I.trim); });
     piece(R, `sillas:silla:${i % I.seats.length}`, seat, (R) => R.at(0.2, () => {
       const ink = pick(I.seats, i);
-      R.box(0, 0, -0.08, 0.08, sd, sw, ink); R.box(-sd / 2, 0, 0, 1.05, 0.1, sw, ink);
-      for (const e of [-1, 1]) R.line([[-sd / 2, e * hw, 0], [-sd / 2, e * hw, 0.75], [0, e * hw, 0.75]], 0.06, I.trim);
+      R.box((x0 + x1) / 2, 0, -0.08, 0.08, x1 - x0, sw, ink); R.box(x0, 0, -0.08, 1.05, 0.1, sw, ink);
+      for (const e of [-1, 1]) R.line([[x0, e * hw, 0], [x0, e * hw, 0.75], [0, e * hw, 0.75]], 0.06, I.trim);
     }));
     // la barra que lo asegura a uno: sube para sentarse y baja antes de arrancar
     const a = doorK(M, i) * 1.9, c = Math.cos(a), s = Math.sin(a);
-    piece(R, "sillas:barra", inside(seat, frame([-sd / 2 + 0.02, 0, 0.78], [c, 0, s], [-s, 0, c])), (R) => R.at(0, () => {
-      if (!R.shadow) for (const e of [-1, 1]) R.line([[0, e * hw, 0], [sd + 0.1, e * hw, -0.3]], 0.05, I.chain);
-      R.line([[sd + 0.1, -hw, -0.3], [sd + 0.1, hw, -0.3]], 0.07, I.trim);
+    piece(R, "sillas:barra", inside(seat, frame([x0 + 0.02, 0, 0.78], [c, 0, s], [-s, 0, c])), (R) => R.at(0, () => {
+      if (!R.shadow) for (const e of [-1, 1]) R.line([[0, e * hw, 0], [V.lapM, e * hw, -0.3]], 0.05, I.chain);
+      R.line([[V.lapM, -hw, -0.3], [V.lapM, hw, -0.3]], 0.07, I.trim);
     }));
   }
   riders(R, "swings", V, rM, M, crew, t);

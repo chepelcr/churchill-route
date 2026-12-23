@@ -75,11 +75,13 @@ const rows = await page.evaluate(async (only) => {
       if (!at || V.rideOffer(walk)?.id !== A.id) { row.skip = true; out.push(row); continue; }
       s.parkWalk = walk; s.paused = false;
       economy.addCoins(100); const coins = economy.coins;
+      // hasta dónde puede llevarlo a uno: la montaña rusa, hasta el punto más lejano de su propia vía
+      const far = Math.max(60, ...(R.rideAt(A).V.coaster?.points || []).map((q) => Math.hypot(q[0], q[1]) + 15));
       const ok = V.mountRide(walk, feriaFooting), trip = walk.visit, dt = 1 / 30, seen = {};
       if (!ok) { row.bad.push("no se montó"); out.push(row); s.parkWalk = null; s.paused = true; continue; }
       row.paid = coins - economy.coins; row.seat = trip.seat;
       let last = null, travel = 0, top = 0, flip = 1, feet = null;
-      for (let i = 0; i < 7500 && walk.visit; i++) {
+      for (let i = 0; i < 12000 && walk.visit; i++) {
         world(dt); updateParkWalk(dt);
         // de la puerta al asiento y de vuelta, sin brincos: cada cuadro, un paso
         { const n = [walk.actor.x / ppm, walk.actor.y / ppm, W.groundZAt(walk.actor.x, walk.actor.y) + walk.footHeightM]; if (feet && ["enter", "board", "leave", "away"].includes(trip.stage) && Math.hypot(n[0] - feet[0], n[1] - feet[1], n[2] - feet[2]) > 0.4) row.bad.push(`brincó en ${trip.stage}`); feet = n; }
@@ -98,7 +100,7 @@ const rows = await page.evaluate(async (only) => {
           last = h; top = Math.max(top, h[2]); flip = Math.min(flip, trip.seatFrame.up[2]);
           if (trip.drive) { const k = Math.floor(trip.elapsed / 2) % 4; Game.setParkWalkStick([0, 0.6, 0, -0.6][k], -0.9); }
         }
-        if (Math.hypot(walk.actor.x - p[0], walk.actor.y - p[1]) / ppm > (A.kind === "iriria" ? 120 : 60)) { row.bad.push("se fue volando"); break; }
+        if (Math.hypot(walk.actor.x - p[0], walk.actor.y - p[1]) / ppm > far) { row.bad.push("se fue volando"); break; }
       }
       Game.setParkWalkStick(0, 0);
       row.s = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +v.toFixed(1)]));

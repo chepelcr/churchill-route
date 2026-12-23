@@ -1,5 +1,6 @@
 import { deckRise } from "../domain/feriaDeck.js";
 import { attractionContact } from "./attractionContact.js";
+import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, onIsle } from "./isleWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { dropFeriaVisit, lookFromRide, updateFeriaVisit } from "./feriaVisit.js";
@@ -64,7 +65,12 @@ function nativityLocal(x, y, scene) {
   return { u: dx * c + dy * s, v: dy * c - dx * s, c, s };
 }
 
-export function parkWalkFloor(x, y) {
+//: a qué alto absoluto tiene los pies quien camina: en la isla, un mismo punto puede tener varios pisos
+const feetZ = () => { const w = state.parkWalk; return w?.isleZ ?? (w ? groundAt(w.actor.x, w.actor.y) + (w.footHeightM || 0) : undefined); };
+
+export function parkWalkFloor(x, y, z = feetZ()) {
+  const isle = isleFloor(x, y, z);
+  if (isle !== null) return isle;
   const deck = boardwalkFloor(x, y);
   if (deck !== null) return deck;
   const ground = groundAt(x, y), scene = activeNativity();
@@ -191,6 +197,8 @@ function nearFeriaRail(x, y) {
 const nearFeria = (x, y) => !!feria && x >= feria.x0 - margin && x <= feria.x1 + margin && y >= feria.y0 - margin - feria.entrance.len && y <= feria.y1 + margin;
 
 export function feriaFooting(x, y, keepClearOfVehicle = false) {
+  const isle = isleFooting(x, y, feetZ() ?? groundAt(x, y), ON_FOOT.bodyRadiusM);
+  if (isle !== undefined) return isle && (!keepClearOfVehicle || clearOfOthers(x, y));
   if (!nearFeria(x, y) || !W.tileResident(x, y)) return false;
   const surface = W.surfaceAt(x, y);
   if (surface === SURFACE.WATER || surface === SURFACE.LAND) return false;
@@ -205,9 +213,11 @@ const tallStructures = park?.structures.flatMap(({ tiers }) => tiers.filter((tie
 /**
  * ¿Puede estar la CÁMARA a pie en (x, y)? Sólo la tapa lo ALTO: edificios, cuerpos del parque que pasan la
  * altura del ojo, el pesebre y el árbol de la temporada. Una banca o una cerca no — el ojo va por encima, y
- * frenar la cámara contra ellas la hacía saltar al pasar al lado.
+ * frenar la cámara contra ellas la hacía saltar al pasar al lado. `eyeZ`: a qué alto va el ojo (en la isla, el cerro lo tapa).
  */
-export function parkCameraClear(x, y) {
+export function parkCameraClear(x, y, eyeZ = Infinity) {
+  const isle = here() === FERIA_DESTINATION ? isleCameraClear(x, y, eyeZ, feetZ()) : null;
+  if (isle !== null) return isle;
   if (!W.tileResident(x, y)) return true;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
   if (nearFeria(x, y) && (W.ATTRACTIONS || []).some((A) => attractionContact(A, { x, y }, 0.4 * ppm, ppm))) return false;
@@ -477,7 +487,7 @@ function inCar(x, y) {
 function freeStep(actor, sx, sy) {
   const floor = parkWalkFloor(actor.x, actor.y), trapped = inCar(actor.x, actor.y);
   // a pie se sube un escalón; en silla, sólo lo que una rampa sube en un tramo (`onFoot.chair.stepM`)
-  const rise = inChair() ? ON_FOOT.chair.stepM : 0.29;
+  const rise = Math.max(inChair() ? ON_FOOT.chair.stepM : 0.29, isleRise(actor.x, actor.y));
   for (const a of SLIDES) {
     const c = Math.cos(a), sn = Math.sin(a), k = c;
     const dx = (sx * c - sy * sn) * k, dy = (sx * sn + sy * c) * k;
@@ -639,8 +649,14 @@ export function updateParkWalk(dt) {
     actor.ph += moved / ppm * mix(8.2, 6.4, activity / 1.38);
     walk.stride = mix(walk.stride, activity, approachRate(dt, 13));
     walk.gait = Math.sin(actor.ph);
-    const raised = parkWalkFloor(actor.x, actor.y) - groundAt(actor.x, actor.y);
-    walk.footHeightM = mix(walk.footHeightM, raised, approachRate(dt, 19));
+    const floor = parkWalkFloor(actor.x, actor.y), raised = floor - groundAt(actor.x, actor.y);
+    if (onIsle(actor.x, actor.y) || walk.isleZ != null) {
+      // la isla no está sobre el terreno del mundo: el pie sigue su propio alto, y no el salto de abajo
+      walk.footHeightM += groundAt(beforeX, beforeY) - groundAt(actor.x, actor.y);
+      walk.isleZ = onIsle(actor.x, actor.y) ? floor : null;
+      discover(walk);
+    }
+    walk.footHeightM = mix(walk.footHeightM, raised, approachRate(dt, onIsle(actor.x, actor.y) ? 12 : 19));
   }
   if (walk.phase === "leaving") walk.cameraFacing += turn(walk.cameraFacing, actor.ang) * approachRate(dt, 9);
   // EL PASO AVANZA CON LA DISTANCIA (`gait.js`): contra una pared no se camina en el lugar, y al bajarse del

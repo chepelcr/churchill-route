@@ -588,7 +588,7 @@ function drawAttractions(view, t) {
   for (const L of W.FERIA || []) drawFeriaSign(L, view);
   if (!arr || !arr.length) return;
   for (const A of arr) {
-    const pad = attractionR(A) * Math.max(2, ...(ASSETS[A.kind]?.view3d?.deckK || []).map(Math.abs)) + 30 + Math.max(0, ...(ASSETS[A.kind]?.view3d?.gates?.rectM || []).map(Math.abs)) * PX_PER_M;
+    const pad = attractionR(A) * Math.max(2, ...(ASSETS[A.kind]?.view3d?.deckK || []).map(Math.abs)) + 30 + (ASSETS[A.kind]?.view3d?.spreadM || 0) * PX_PER_M + Math.max(0, ...(ASSETS[A.kind]?.view3d?.gates?.rectM || []).map(Math.abs)) * PX_PER_M;
     if (A.x + pad < view.x0 || A.x - pad > view.x1
       || A.y + pad < view.y0 || A.y - pad > view.y1) continue;
     drawAttraction(A, t);

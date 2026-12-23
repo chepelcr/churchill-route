@@ -40,6 +40,7 @@ let fountainV = null;   // { jet, spray, body, level } — a PARK fountain
 let poolV = null;       // { lap, edge, level }        — the Balneario
 let wavesV = null;      // { swell, foam, lfo*, level } — surf out on the muelles
 let ridesV = [];        // [{ id, motor, sub, cut, … }] — los juegos de la feria que se oyen a la vez
+let isleV = [];          // los parlantes de la isla: { f, g, lfo, deep }
 let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 // EL DJ EN VIVO (`audio.json → voices.dj.source: "stream"`): un `<audio>` que entra por el MISMO filtro y la misma ganancia
 // que el set procedural, así que acercarse se oye igual. Lejos se suelta, para no gastar datos y volver a entrar en vivo.
@@ -293,6 +294,14 @@ function unlock() {
     cut.type = "lowpass"; motor.gain.value = 0; b.detune.value = -1207;
     a.connect(cut); b.connect(cut); cut.connect(motor); motor.connect(busOf("rides"));
     return { id: null, a, b, cut, motor, air: bed("bandpass"), roll: bed("lowpass") };
+  });
+
+  // LA ISLA: por parlante, un fondo de ruido filtrado que respira (la marea sumada a su ganancia)
+  isleV = Array.from({ length: AUDIO.voices.isle.voices }, () => {
+    const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), deep = ctx.createGain();
+    n.buffer = noiseBuf; n.loop = true; g.gain.value = 0; deep.gain.value = 0;
+    n.connect(f); f.connect(g); g.connect(busOf("isle")); lfo.connect(deep); deep.connect(g.gain); n.start(0, Math.random() * 0.8); lfo.start();
+    return { id: null, f, g, lfo, deep };
   });
 
   radioV = createRadio(ctx, busOf("radio"), noiseBuf, AUDIO.stations || {});
@@ -797,6 +806,19 @@ export const sfx = {
     // la transmisión en vivo, si hay una y está sonando; mientras conecta o si se cae, el set de siempre
     if (djLive(a > 0.01) || a <= 0.01) { djV.set.tick(false); return; }
     djV.set.tick(true);
+  },
+
+  /** Los parlantes de la isla que se oyen en este cuadro: [{ id, kind, level, cues }] (`game/isleSound.js`). */
+  isle(list) {
+    if (!isleV.length || !ctx || ctx.state !== "running") return;
+    const now = ctx.currentTime, C = AUDIO.voices.isle;
+    for (const v of isleV) if (v.id != null && !list.some((q) => q.id === v.id)) { v.id = null; v.freeAt = now + 0.8; v.g.gain.setTargetAtTime(0, now, 0.25); v.deep.gain.setTargetAtTime(0, now, 0.25); }
+    for (const { id, kind, level, cues } of list) {
+      for (const cue of cues) this.playAt(cue, level);
+      const v = isleV.find((x) => x.id === id) || isleV.find((x) => x.id == null && now >= (x.freeAt || 0)), B = C.kinds[kind].bed; if (!v) continue;
+      if (v.id !== id) { v.id = id; v.f.type = B.type; v.f.frequency.value = B.hz; v.f.Q.value = B.q; v.lfo.frequency.value = B.swellHz; }
+      v.g.gain.setTargetAtTime(level * B.gain * (1 - B.swellK / 2), now, 0.3); v.deep.gain.setTargetAtTime(level * B.gain * B.swellK / 2, now, 0.3);
+    }
   },
 
   /** Los juegos de la feria que se oyen en este cuadro: [{ id, form, level, S }], del más fuerte al más bajo

@@ -164,10 +164,11 @@ export const economy = {
     emit();
     return true;
   },
-  /** El regalo de un enlace (`app/launch.js`), una vez por aparato: un pase por cada juego de `rides`. */
-  claimGift(id, { ridePasses } = {}, rides = []) {
+  /** Un regalo, una vez por aparato: el de un enlace (`app/launch.js`: un pase por cada juego de `rides`) o un hallazgo (`coins`). */
+  claimGift(id, { ridePasses, coins } = {}, rides = []) {
     if (state.progress.gifts.includes(id)) return false;
     state.progress.gifts.push(id);
+    if (coins) this.addCoins(coins);
     if (ridePasses) state.progress.ridePasses = [...new Set([...state.progress.ridePasses, ...rides])];
     emit();
     return true;

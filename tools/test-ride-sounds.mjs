@@ -25,7 +25,7 @@ test("todo juego que se monta suena, y cada golpe que nombra es una receta", () 
   for (const f of Object.values(VOICE.forms)) if (f.beat) assert.ok(AUDIO.recipes[f.beat], f.beat);
 });
 test("la montaña rusa sube a clac, clac, clac; se suelta una vez y ahí queda sólo el viento", () => {
-  const all = listen("iriria", 60), L = coasterTrack(FERIA.iriria.view3d).L, rows = all.filter((r) => r.s < all[0].s + L - 1), clacks = said(rows, "ride_clack"), drop = said(rows, "ride_release");
+  const all = listen("iriria", 100), L = coasterTrack(FERIA.iriria.view3d).L, rows = all.filter((r) => r.s < all[0].s + L - 1), clacks = said(rows, "ride_clack"), drop = said(rows, "ride_release");
   assert.ok(clacks.length > 20, `${clacks.length} golpes de cadena`); assert.equal(drop.length, 1);
   assert.ok(clacks.at(-1).t <= drop[0].t + 0.05, "después de soltarse no hay cadena");
   const gaps = clacks.slice(6).map((c, i) => c.t - clacks[i + 5].t), mean = gaps.reduce((a, b) => a + b) / gaps.length;

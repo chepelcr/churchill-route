@@ -85,3 +85,8 @@ export function bodyPoint(S) {
 export function claimHere(fn) {
   return current || !mixed ? fn() : withSink3d(mixed.sink, fn);
 }
+
+// DESDE DÓNDE MIRA LA CÁMARA 3D este cuadro (px del mundo), o null: con eso un pintor se ahorra lo chiquito que queda lejos
+let eye = null;
+export const setEye3d = (p) => { eye = p; };
+export const eye3d = () => eye;

@@ -5,13 +5,14 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import {
   Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, MeshBasicMaterial,
-  MeshLambertMaterial, MeshPhongMaterial, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer,
+  Mesh, MeshLambertMaterial, MeshPhongMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer,
 } from "three";
-import { withMixed3d } from "../sink3d.js";
+import { setEye3d, withMixed3d } from "../sink3d.js";
 import { tuning } from "../../game/tuning.js";
 import { autoRenderZoneAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
+import { CLOUD, CLOUD_INK, cloudAt, cloudFar } from "../../game/isleWalk.js";
 import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse } from "../../game/daynight.js";
 import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
@@ -35,6 +36,12 @@ const range = 560;
 // LA NIEBLA ES DE LA CÁMARA LIBRE: empieza a `FOG_NEAR_M` del ojo. La vista del juego mira a plomo un rectángulo
 // conocido y no tiene — la niebla se corre más allá del plano lejano (`FOG_CLEAR_M`) en vez de quitarse, así el
 // paso entre la vista del juego y el dron la abre de a poco y ningún material se recompila al despegar
+let cloudK = 0, cloudT = 0;
+const cloudInk = new Color();
+// el velo que tapa el cielo cuando uno está adentro de la nube: un cuadro pegado a la pantalla
+const veil = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false, uniforms: { ink: { value: new Color() }, k: { value: 0 } },
+  vertexShader: "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform vec3 ink; uniform float k; void main() { gl_FragColor = vec4(ink, k); \n#include <colorspace_fragment>\n }" }));
+veil.frustumCulled = false;
 const FOG_NEAR_M = 115, FOG_CLEAR_M = 2400;
 const COLLECT_R = 220;   // m alrededor de lo que se mira: más allá la niebla ya se lo come
 // A PIE la cámara va a la altura de una persona: lo de más de ~160 m lo tapan la niebla, los árboles y las casas, y
@@ -352,10 +359,18 @@ export function setupPerspective(canvas) {
     // propio) la lleva siempre
     fog.near = mix(FOG_CLEAR_M, FOG_NEAR_M, haze);
     fog.far = mix(FOG_CLEAR_M + 1, range, haze);
+    // LA NUBE: adentro del bosque nuboso la niebla se cierra alrededor del ojo (`game/isleWalk.js → cloudAt`)
+    {
+      const k = haze > 0 ? cloudAt(camera.position.x * W.PX_PER_M, camera.position.z * W.PX_PER_M, camera.position.y) * haze : 0, dt = clamp(tSeconds - cloudT, 0, 0.1); cloudT = tSeconds;
+      cloudK += clamp(k - cloudK, -dt / CLOUD.easeS, dt / CLOUD.easeS); if (shot?.cut || dt >= 0.1) cloudK = k;
+      fog.near = mix(fog.near, CLOUD.nearM, cloudK); fog.far = mix(fog.far, cloudFar(camera.position.x * W.PX_PER_M, camera.position.z * W.PX_PER_M, camera.position.y), cloudK ** 0.5);
+    }
     collector.sink.vehicleReal = free;
     // las torres y las luces que se dibujan alumbran también con la cámara abajo: si no se registran, la cancha queda a oscuras
     collector.sink.collectLightEffects = true;
+    setEye3d(worldView ? null : { x: camera.position.x * W.PX_PER_M, y: camera.position.z * W.PX_PER_M });
     collectAround(collector, tSeconds, frame, focusX, focusY, reachM * W.PX_PER_M);
+    setEye3d(null);
     // La recolección ya registró los faros y las demás luces móviles de esta pose.
     {
       const lampReach = reachM * W.PX_PER_M;
@@ -375,11 +390,13 @@ export function setupPerspective(canvas) {
     collector.reflectRides(scene, camera, !!state.parkWalk?.photo?.pending);
     if (haze > 0) {
       // EL CIELO PRIMERO, el mundo encima: la niebla del mundo se funde con el horizonte de la bóveda
-      fog.color.copy(sky3d.horizon);
+      cloudInk.set(CLOUD_INK).multiplyScalar(mix(1, 0.13, darkness)).lerp(sky3d.horizon, 0.3);
+      fog.color.copy(sky3d.horizon).lerp(cloudInk, cloudK);
       renderer.autoClear = false;
       renderer.setClearColor(sky3d.horizon, 1);
       renderer.clear();
       sky3d.render(camera, tSeconds);
+      if (cloudK > 0.01) { veil.material.uniforms.ink.value.copy(fog.color); veil.material.uniforms.k.value = cloudK * 0.94; renderer.render(veil, camera); }
       renderer.clearDepth();
       scene.background = null;
       renderer.render(scene, camera);

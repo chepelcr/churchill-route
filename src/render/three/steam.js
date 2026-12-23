@@ -2,7 +2,7 @@
 // bruma al pie de una cascada. Cada una con su tamaño en metros, su tinta y cuánto se ve. No tapan ni tiran sombra.
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Points, ShaderMaterial, Vector2 } from "three";
 
-const ROOM = 256, ink = new Color(), size = new Vector2();
+const ROOM = 512, ink = new Color(), size = new Vector2();
 export function createSteam(group) {
   const geo = new BufferGeometry(), attr = (name, k) => { const a = new BufferAttribute(new Float32Array(ROOM * k), k).setUsage(DynamicDrawUsage); geo.setAttribute(name, a); return a; };
   const pos = attr("position", 3), col = attr("tint", 4), rad = attr("radius", 1);

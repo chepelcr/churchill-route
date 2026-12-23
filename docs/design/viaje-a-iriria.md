@@ -6,8 +6,29 @@ dibujo `src/render/c2d/iriria.js`; sonido `src/game/rideSounds.js`.
 
 ## El recorrido
 
-Estación → curva sobre el mar → cuesta con cadena hasta la cumbre → caída por el acantilado → **a través de la cascada** →
-el río → una cueva → lomas entre ceibas y cacao → la estación.
+La isla es tan larga como la feria. El tren (1,6 km) la recorre entera: sube con cadena, cae junto a la **cascada de luz**, da
+una **vuelta completa**, cruza por dentro del cerro de las gemas y vuelve entre la sabana, el bosque seco y el manglar, pasando
+varias veces por encima y por debajo de su propia vía. A pie se llega a todo lo demás por dieciséis senderos que nunca pisan la
+vía: van por túneles, puentes de tronco y un **puente colgante** de cerro a cerro.
+
+- **El cerro de las gemas** es hueco: jardín al fondo, balcones a tres alturas. El **Churchill Perdido** está en un balcón al que
+  se entra por fuera, detrás de unas lianas; se ve de lejos desde el tren.
+- **El otro cerro** guarda un bosque nuboso por dentro. Arriba, la casa cónica, su pocita y una fogata.
+- La cascada por la que pasa el tren es de luz; el río y la otra cascada son de agua.
+
+## Los ecosistemas
+
+| en el juego | la fuente |
+|---|---|
+| Bosque nuboso: robles y gigantes con musgo, bromelias, neblina, el puente colgante | <https://en.wikipedia.org/wiki/Monteverde_Cloud_Forest_Reserve>, <https://www.nathab.com/blog/costa-ricas-monteverde-cloud-forest> |
+| Páramo en lo más alto | <https://en.wikipedia.org/wiki/Talamanca_Paramo>, <https://www.mobot.org/mobot/research/paramo_ecosystem/costarica-panama.shtml> |
+| Sabana y bosque seco: guanacaste, pochote, indio desnudo, jícaro | <https://en.wikipedia.org/wiki/Enterolobium_cyclocarpum> |
+| La variedad de ecosistemas del país | <https://www.undp.org/sites/g/files/zskgke326/files/migration/cr/undp_cr_EstadodelaBiodiversidad_19.pdf> |
+| Chicharras de día, grillos de noche | <https://birdnote.org/node/13645> |
+| Quién sale de noche (martilla, tarántula, culebras) | <https://www.gondwanaecotours.com/trip-tips-costa-rica/wildlife/nocturnal-wildlife/>, <https://www.twoweeksincostarica.com/night-walk-monteverde/>, <https://www.aaa.com/tripcanvas/thing-to-do/monteverde-cloud-forest-night-wildlife-experience-23968P2> |
+| Esperanzas y mamíferos del bosque seco | <https://vozdeguanacaste.com/en/discover-10-fantastic-species-in-the-guanacaste-conservation-area/>, <https://revistas.ucr.ac.cr/index.php/rrbt/article/view/3589> |
+
+Las horas de la lechuza, el cuyeo, los congos y el pájaro campana son de conocimiento general: no salen de esas páginas.
 
 ## De dónde sale cada cosa
 

@@ -9,7 +9,7 @@ import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks,
 import { advanceParade, advanceVisitors, musicLevel, paradeBodies } from "./villa.js";
 import { attractionContact } from "./attractionContact.js";
 import { djLevel } from "./djSound.js";
-import { feriaSounds } from "./feriaSound.js";
+import { feriaSounds, isleSounds } from "./feriaSound.js";
 import { PARK_DESTINATION, maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting, feriaFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
@@ -176,9 +176,11 @@ export function update(dt) {
     const walk = state.parkWalk;
     const actor = updateParkWalk(dt);
     // el set del DJ, desde donde está parado quien camina; la radio es del vehículo
-    const set = djLevel(actor);
+    const aboard = walk.visit?.feria && walk.visit.stage !== "walk" ? walk.visit.id : null;
+    // en la isla el set se apaga y suenan sus parlantes: el mar, el bosque, la caverna
+    const set = djLevel(actor) * isleSounds({ x: actor.x, y: actor.y, isleZ: walk.isleZ }, dt, aboard);
     sfx.dj(set);
-    feriaSounds(actor, walk.visit?.feria && walk.visit.stage !== "walk" ? walk.visit.id : null);
+    feriaSounds(actor, aboard);
     if (level || set) sfx.radioStop();
     // a pie también pasa el tornado: se ve desde abajo en 3D (`three/storm3d.js`)
     updateDayCycle(dt); updateTide(dt); updateTornado(dt); advanceFerries(dt, null);
@@ -920,7 +922,7 @@ export function update(dt) {
   // kick and only up close the whole set.
   const dj = djLevel(p);
   sfx.dj(dj);
-  feriaSounds(p);
+  feriaSounds(p); isleSounds({ onIsle: false }, dt);
   // LA RADIO, the station picked in Ajustes. It ducks under Urtech's set by his
   // own level, so the closer you get to the booth the more it is his music.
   sfx.radio(Math.max(dj, jingle * jingle));   // el nivel va al cuadrado: `radio` lo lee con raíz

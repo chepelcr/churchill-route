@@ -349,6 +349,7 @@
         {
           "id": "esteroNote",
           "region": "footer",
+          "when": "waterOpen",
           "note": "el estero no reparte: todos los clientes están en tierra, así que decirlo aquí evita que se lea como un modo roto"
         }
       ]

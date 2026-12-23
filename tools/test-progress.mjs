@@ -29,11 +29,16 @@ test("cada nivel se abre ganando el anterior, y ninguno antes", () => {
   }
 });
 
+test("con el agua cerrada no hay Travesía, y los números no dejan hueco", () => {
+  assert.ok(!W.STAGES.some((s) => s.kind === "crossing"));
+  assert.deepEqual(W.STAGES.map((s) => s.num), W.STAGES.map((_, i) => i + 1));
+});
+
 test("lo que ya se había ganado no se vuelve a cerrar al meter un nivel en medio", () => {
   save(0);
   state.progress.clearedStages = ["s1", "s2", "s3", "s4"];
   const locked = Object.fromEntries(W.STAGES.map((s, i) => [s.id, P.isStageLocked(i)]));
-  assert.deepEqual(locked, { s1: false, s2: false, s9: false, s3: false, s4: false, s5: false, s6: true, s7: true, s8: true });
+  assert.deepEqual(locked, { s1: false, s2: false, s9: false, s3: false, s4: false, s5: false, s6: true, s7: true });
 });
 
 test("en Recorrer se llega a todo nivel que ya se puede jugar, y cada valla dice el nivel que la quita", () => {
@@ -46,5 +51,5 @@ test("en Recorrer se llega a todo nivel que ya se puede jugar, y cada valla dice
       if (b.requiredStage > 1) assert.ok(save(b.requiredStage - 1).some((x) => x.district === b.district), `${b.district} se abría antes del ${b.requiredStage}`);
     }
   }
-  assert.deepEqual(save(W.STAGES.at(-2).num), [], "con el último reparto ganado, el mapa entero");
+  assert.deepEqual(save(W.STAGES.filter((s) => s.customers?.length).at(-1).num), [], "con el último reparto ganado, el mapa entero");
 });

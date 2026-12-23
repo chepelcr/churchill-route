@@ -14,7 +14,8 @@ import manifest from "./manifest.json";
 import BUILDING_STYLES from "../assets/building-styles.json";
 // The grid's vocabulary, generated from churchill/world/enums/surface.py — the
 // same enum whose values are the bytes this file decodes out of the RLE.
-import { SURFACE } from "../domain/vocabulary.generated.js";
+import { waterOpen } from "../content/water.js";
+import { STAGE_KIND, SURFACE } from "../domain/vocabulary.generated.js";
 
 // () => Promise<{default: tileJson}> per tile, keyed by module path. Vite turns
 // each tile into an on-demand chunk; nothing is fetched until first referenced.
@@ -94,7 +95,7 @@ export const WORLD2D = (function () {
     }),
   ];
   const STAGES = [
-    ...manifest.stages,
+    ...manifest.stages.filter((stage) => waterOpen || stage.kind !== STAGE_KIND.CROSSING),
     ...EDITOR_FEATURES.filter((feature) => feature.type === "stage").map((feature, index) => {
       const properties = feature.properties || {};
       return {

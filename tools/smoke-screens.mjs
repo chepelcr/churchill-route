@@ -218,6 +218,7 @@ await page.waitForTimeout(700);
 await seen(".store-page .avatar-tab", 3, "shop.tabs");
 await seen(".store-page #shop-panel", 1, "shop: el panel de la pestaña abierta");
 await seen(".store-page .workshop-ride .veh-preview", 1, "shop: el vehículo a la izquierda, como en el garaje");
+if (await count(".store-page #shop-tab-boats")) fail("shop: las lanchas están guardadas y salen igual");
 report.push("shop");
 await click(".page-head .btn.secondary");
 
@@ -278,9 +279,15 @@ await page.waitForTimeout(6200);
 await click(".modes .mode", 1);          // Recorrer es la segunda
 await page.waitForTimeout(700);
 const realms = await count(".modes .mode");
-if (realms !== 4 + await count('[data-realm="villa"]')) fail(`realmpick: tarjetas inesperadas ${realms}`);
+if (realms !== 3 + await count('[data-realm="villa"]')) fail(`realmpick: tarjetas inesperadas ${realms}`);
 report.push("realmpick");
-await page.locator(".modes .mode").nth(1).click();     // el estero
+if (await count('[data-realm="estero"]')) fail("realmpick: el estero está guardado y sale igual");
+// el estero está guardado (`progression.json → water`): se recorre con `?estero`, para que siga dibujando
+await page.goto(new URL("?estero", url).href, { waitUntil: "load" });
+await page.waitForTimeout(6200);
+await click(".modes .mode", 1);
+await page.waitForTimeout(700);
+await page.locator('[data-realm="estero"]').click();
 await page.waitForTimeout(800);
 const waterChips = await count(".vehicle-picker .dot");
 if (!waterChips) fail("vehpick(estero): ni un casco");

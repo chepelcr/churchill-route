@@ -50,6 +50,11 @@
     "_graph": "The unlock GRAPH is not here: a stage names the district it opens (`unlock` in content/world/stages.json), so there is one place a stage's reward is written and it sits with the stage."
   },
 
+  "water": {
+    "_note": "EL AGUA, GUARDADA MIENTRAS SE PULE (2026-12-23): con `open` en false no salen la Travesía del Estero en Historia, El estero en Recorrer ni las lanchas en la tienda. Nada se borra — el progreso y las lanchas de cada quien siguen guardados — y volver a abrirla es poner `true`. Para probarla sin publicarla: `?estero` en la dirección (`src/content/water.js`).",
+    "open": false
+  },
+
   "modes": {
     "_note": "What each mode starts with. Durations live in `src/game/timers.js` — they are seconds, and the untimed modes carry no clock at all rather than a large number nobody counts down.",
     "arcade": {

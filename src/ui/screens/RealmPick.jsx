@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { villa } from "../../content/seasons.js";
+import { waterOpen } from "../../content/water.js";
 import { useMenuNav } from "../useMenuNav.js";
 import { menuRows } from "../menuRows.js";
 import MenuGrid from "../MenuGrid.jsx";
@@ -11,7 +12,7 @@ import { EXPLORE_REALM, UI_SCREEN } from "../../domain/vocabulary.generated.js";
 
 const REALMS = [
   { id: EXPLORE_REALM.CIUDAD, icon: "pin",  swatch: "var(--mint)" },
-  { id: EXPLORE_REALM.ESTERO, icon: "boat", swatch: "var(--sky)" },
+  ...(waterOpen ? [{ id: EXPLORE_REALM.ESTERO, icon: "boat", swatch: "var(--sky)" }] : []),
 ];
 // Los penales, la feria y la villa no son una Puntarenas: se entra de una vez, sin pasar por la selección de vehículos.
 const DIRECT = { penalties: "penalties.nogl", feria: "realm.feria.error", villa: "realm.villa.error" };
@@ -65,7 +66,7 @@ export default function RealmPick({ onPick, onBack, onDirect }) {
       <p style={{ opacity: 0.7, fontSize: 12, textAlign: "center" }}>{t("realm.estero.note")}</p>
     ),
   };
-  const ctx = { always: true };
+  const ctx = { always: true, waterOpen: waterOpen };
   const slot = (region) => <Slots screen={UI_SCREEN.REALMPICK} region={region} ctx={ctx} slots={SLOTS} />;
 
   return (

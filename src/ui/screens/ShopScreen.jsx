@@ -10,6 +10,7 @@ import Avatar3D from "../avatar/Avatar3D.jsx";
 import { currentPlayer } from "../../game/profile.js";
 import { products, band, dressForVilla, heldFor } from "../../avatar/holiday.js";
 import { villa } from "../../content/seasons.js";
+import { waterOpen } from "../../content/water.js";
 import { lanternDesign } from "../../domain/villaLights.js";
 import { Game } from "../../game/index.js";
 import { VEHICLES, vehicleMedium } from "../../game/vehicles.js";
@@ -17,7 +18,7 @@ import { economy, VEHICLE_PRICES, BOOSTS, COIN_PACKS } from "../../game/economy.
 import { iap } from "../../monetize/iap.js";
 import { sfx } from "../../game/audio.js";
 import { useT } from "../../i18n/index.js";
-import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
+import { UI_SCREEN, VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
 import VehiclePreview, { VehicleSprite } from "../VehiclePreview.jsx";
 import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
@@ -53,6 +54,8 @@ function SeasonArt({ id }) {
   return <svg width="42" height="42" viewBox="0 0 24 24" aria-hidden="true">{(HAND_ART[id] || HAND_ART.lantern)()}</svg>;
 }
 
+// las lanchas no salen mientras el agua esté cerrada: ni en su pestaña ni entre los vehículos que se mejoran y se pintan
+const onSale = (k) => waterOpen || vehicleMedium(k) !== VEHICLE_MEDIUM.WATER;
 const STANDARD_TABS = new Set(["vehicles", "boats", "upgrades", "boosts", "colors", "packs", "sport"]);
 
 // LO QUE SE PRUEBA DE TEMPORADA: el equipo que ya llevás, más la pieza elegida, sobre tu personaje en 3D.
@@ -137,7 +140,7 @@ export default function ShopScreen({ onBack, deepLink }) {
   });
   const [shopVehicle, setShopVehicle] = useState(() => {
     const k = deepLink?.veh || Game.state.vehicleKey;
-    return economy.ownsVehicle(k) ? k : "scooter";
+    return economy.ownsVehicle(k) && onSale(k) ? k : "scooter";
   });
   const [picked, setPicked] = useState({});           // lo elegido en cada pestaña: { [tab]: id }
   const [sport, setSport] = useState({ piece: "shirt", kit: FOOTBALL.shop.default });   // lo elegido en «Deportiva»
@@ -152,9 +155,9 @@ export default function ShopScreen({ onBack, deepLink }) {
   const price = (n) => <span className="coin-price"><CoinIcon size={16} /> {n}</span>;
   const pick = (id) => { setPicked((p) => ({ ...p, [tab]: id })); sfx.play("menu_move"); };
 
-  const vehKeys = Object.keys(VEHICLES);
+  const vehKeys = Object.keys(VEHICLES).filter(onSale);
   const ownedVehs = vehKeys.filter((k) => economy.ownsVehicle(k));
-  const tabs = SHOP_TABS.filter((item) => item.enabled !== false);
+  const tabs = SHOP_TABS.filter((item) => item.enabled !== false && (waterOpen || item.medium !== VEHICLE_MEDIUM.WATER));
   tabs.splice(2, 0, { id: "sport", label: t("shop.tab.sport") });
   if (villa()) tabs.unshift({ id: "holiday", label: t("holiday.tab") });
   const holiday = tab === "holiday";

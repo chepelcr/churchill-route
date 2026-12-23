@@ -41,7 +41,8 @@ page.on("console", (m) => {
 let bad = 0;
 const fail = (m) => { console.log("[boat] FAIL — " + m); bad++; };
 
-await page.goto(url, { waitUntil: "load" });
+await page.goto(new URL("?estero", url).href, {   // el agua está guardada (`progression.json → water`)
+  waitUntil: "load" });
 await page.waitForTimeout(3000);
 if (!(await page.evaluate(() => !!window.Game))) { fail("window.Game never appeared"); bad++; }
 

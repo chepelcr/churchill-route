@@ -376,7 +376,7 @@ export function paintRider(R, d, D, ink, hwM, hhM, steer = null) {
   if (d.roofM != null && !d.open && !sink3d()) return;
   // EL CHOFER ERES VOS: la camisa, el pantalón, la piel, el pelo y los zapatos de tu personaje (`state.player`)
   const gear = state.progress?.holiday?.gear;
-  const me = dressForVilla(state.player?.avatar, d.helmet && gear?.hat ? { ...gear, hat: null } : gear, true), A = me ? avatarInks(me) : null;
+  const me = dressForVilla(state.player?.avatar, d.helmet && (gear?.hat || gear?.headphones) ? { ...gear, hat: null, headphones: false } : gear, true), A = me ? avatarInks(me) : null;
   if (A) D = { ...D, shirt: A.body, pants: A.pants, skin: A.skin, hair: A.hair, shoe: A.shoe };
   const k = d.scale || 1, u = d.at[0] * hwM, v = d.at[1] * hhM, z0 = d.seatM;
   const [td, tw, th] = D.torsoM.map((x) => x * k), hr = D.headM * k;

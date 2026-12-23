@@ -752,27 +752,21 @@
     ],
     "view3d": {
       "form": "octopus",
-      "topM": 10.5,
+      "topM": 9.5,
       "armK": 0.86,
       "arms": 8,
       "baseM": 0.7,
       "baseK": 0.42,
       "columnM": 1,
-      "hubM": 5.9,
-      "headM": 1.35,
-      "armM": 0.42,
-      "archM": 0.7,
+      "hubM": 2.5,
+      "headM": 1.05,
+      "armM": [0.55, 0.36],
       "lift": {
-        "deg": 6,
-        "swingDeg": 17,
+        "deg": 16,
+        "swingDeg": 15,
         "speed": 0.16
       },
-      "hangM": 2.2,
-      "carM": [
-        2.3,
-        2,
-        1.35
-      ],
+      "carM": [2.3, 2, 1.35],
       "spin": 0.09,
       "carSpin": 0.12,
       "riders": 5,
@@ -781,29 +775,27 @@
         "wardrobe": "feria"
       },
       "inks": {
-        "base": "#3a4553",
-        "baseTop": "#566176",
-        "hub": "#6b2f8f",
-        "head": "#a45fd0",
+        "base": "#2f4f7a",
+        "baseTop": "#4d78a8",
+        "hub": "#1f7f96",
+        "head": "#4fb7c9",
         "eye": "#ffffff",
         "pupil": "#1d1626",
-        "arms": [
-          "#8f5fb0",
-          "#a874c9"
-        ],
-        "cars": [
-          "#e85d75",
-          "#f3c969",
-          "#5fb0d6",
-          "#6fbf99"
-        ],
         "seat": "#2a2933",
-        "trim": "#f3c969",
+        "trim": "#c9d3da",
         "bulbs": [
+          "#fff4d6",
           "#ffd166",
-          "#7ee0f2",
-          "#ff5d73"
-        ]
+          "#7ee0f2"
+        ],
+        "arm": "#35b0bd",
+        "armTop": "#5cc7cf",
+        "armLow": "#1f5fc0",
+        "rail": "#c9d3da",
+        "car": "#2bb3ab",
+        "carLow": "#1f57b8",
+        "carTop": "#57cbc2",
+        "lip": "#d5e4e6"
       },
       "lamps": [
         {
@@ -813,9 +805,9 @@
           "radiusM": 6.2,
           "intensity": 0.78,
           "inks": [
+            "#fff4d6",
             "#ffd166",
-            "#7ee0f2",
-            "#ff5d73"
+            "#7ee0f2"
           ]
         }
       ],
@@ -839,7 +831,34 @@
         "depthM": 1.05,
         "wM": 3.2
       },
-      "forkM": 0.1
+      "_arms": "LOS BRAZOS, COMO LOS DEL PULPO DEL PARQUE DIVERSIONES (por las fotos): `armPath` es el cuello de cisne en su propio marco —[fracción del largo, metros de alto]—, sube en arco, baja y se vuelve a parar en la punta, y el carro va ENCIMA (`postM`). `armM`/`armDeepM` son el ancho y el alto de la viga en la columna y en la punta; `railK`, entre qué fracciones corre la canaleta de los focos; `strut`, los tirantes al mástil (`mastM` sobre el eje). `shell`: la altura del casco del carro atrás, en la puerta y en la nariz, en altos de `carM`.",
+      "mastM": 3.1,
+      "armDeepM": [0.72, 0.36],
+      "armPath": [
+        [0.08, 0],
+        [0.2, 1.15],
+        [0.36, 2.2],
+        [0.52, 2.35],
+        [0.66, 1.55],
+        [0.78, 0.5],
+        [0.9, 0.02],
+        [1, 0.3]
+      ],
+      "postM": 0.4,
+      "tiltK": 0.6,
+      "railK": [0.2, 0.62],
+      "strut": {
+        "atK": 0.36,
+        "wM": 0.2,
+        "bulbs": 5
+      },
+      "shell": {
+        "back": 1.3,
+        "side": 0.86,
+        "nose": 0.8,
+        "deckK": 0.2,
+        "domeM": 0.22
+      }
     }
   },
   "sillas": {

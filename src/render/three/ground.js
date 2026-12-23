@@ -35,6 +35,8 @@ import { nullRig } from "./rigMesh.js";
 import { Faces, surfacePoint } from "./geometry.js";
 import { reliefAt, reliefPending, reliefSun, reliefTouches } from "../centroRelief.js";
 import { tuning } from "../../game/tuning.js";
+import { deckRise } from "../../domain/feriaDeck.js";
+import { gameEye } from "../camera.js";
 
 const ppm = W.PX_PER_M;
 const CHUNK_PX = W.TILE_PX / 10;   // 80 m: diez por mosaico, así un trozo nunca cruza el borde de uno
@@ -130,7 +132,9 @@ function drivingSurface(frame, tSeconds) {
     () => paintCanvas(tSeconds, frame, { worldOnly: true })));
   // Entre el terreno y los modelos, sin alterar la profundidad de la calzada ni
   // de las lomas. La mezcla constante mantiene la textura en el pase opaco.
-  const geo = new PlaneGeometry(worldWidth / ppm, worldHeight / ppm);
+  // Sobre el tablado de la feria va a la altura del tablado, encogida lo justo para calzar igual vista desde arriba.
+  const rise = deckRise(x, y), k = 1 - rise / gameEye(frame).h;
+  const geo = new PlaneGeometry(worldWidth / ppm * k, worldHeight / ppm * k);
   geo.rotateX(-Math.PI / 2);
   geo.rotateY(frame.rotation);
   const mesh = new Mesh(geo, new MeshBasicMaterial({
@@ -138,7 +142,7 @@ function drivingSurface(frame, tSeconds) {
     blending: CustomBlending, blendSrc: ConstantAlphaFactor, blendDst: OneMinusConstantAlphaFactor,
   }));
   mesh.renderOrder = 1;
-  mesh.position.set(...surfacePoint(x, y, W.groundZAt(x, y)));
+  mesh.position.set(...surfacePoint(x, y, W.groundZAt(x, y) + rise));
   return mesh;
 }
 

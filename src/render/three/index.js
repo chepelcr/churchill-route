@@ -345,7 +345,7 @@ export function setupPerspective(canvas) {
       : onGround() ? WALK_COLLECT_R : COLLECT_R;
     groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView);
     groundDetail.setDrivingSurface(floorWeight, frame, tSeconds);
-    feriaDeck.update(focusX, focusY, floorWeight > 0);
+    feriaDeck.update(focusX, focusY, false);
     // la niebla se abre con `haze`: ninguna en la vista del juego, entera en la cámara libre; la del chofer (sin ojo
     // propio) la lleva siempre
     fog.near = mix(FOG_CLEAR_M, FOG_NEAR_M, haze);

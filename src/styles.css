@@ -1936,6 +1936,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .shop-tile .veh-sprite { flex: none; display: block; position: static; }
 .shop-tile b { font-size: 12px; line-height: 1.15; }
 .shop-tile .shop-pick-state { font-size: 12px; }
+.avatar-tile.locked { position: relative; }
+.avatar-tile.locked .pixel-canvas { opacity: 0.38; }
+.tile-price { position: absolute; right: 3px; bottom: 2px; display: inline-flex; align-items: center; gap: 2px; font-size: 10px; font-weight: 700; }
 .sport-shelf + .sport-shelf { margin-top: 14px; }
 .sport-shelf .pixel-canvas { flex: none; }
 @media (max-height: 500px) {

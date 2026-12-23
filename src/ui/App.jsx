@@ -38,6 +38,7 @@ import GameTweaks from "./GameTweaks.jsx";
 import { enterImmersive, needsRotation } from "./immersive.js";
 import { sfx } from "../game/audio.js";
 import { isStageLocked } from "../game/progress.js";
+import { economy } from "../game/economy.js";
 import { currentPlayer, needsOnboarding, savePlayer } from "../game/profile.js";
 import { tutorialPlayed } from "../game/tutorial.js";
 import { ads } from "../monetize/ads.js";
@@ -69,6 +70,9 @@ export default function App() {
   const profileSession = useProfileAccount();
   const accountProfile = profileSession.account?.profile;
   const player = accountProfile ?? guest;
+
+  // los accesorios que ya llevabas antes de que se vendieran siguen siendo tuyos
+  useEffect(() => economy.keepWorn(player.avatar), [player.avatar]);
 
   async function saveProfile(patch) {
     if (accountProfile) {
@@ -403,7 +407,7 @@ export default function App() {
             }} />}
           {screen === UI_SCREEN.TITLE && <TitleScreen editorConfig={WORLD.EDITOR_UI?.screens?.title} player={player} onPickMode={pickMode} onRailway={() => { enterImmersive(); setScreen(UI_SCREEN.RAILWAY); }} onProfile={() => { setProfileFirst(false); setScreen(UI_SCREEN.PROFILE); }} onSupporters={() => setScreen(UI_SCREEN.SUPPORTERS)} onShop={() => { setShopCtx(null); shopFrom.current = UI_SCREEN.TITLE; setScreen(UI_SCREEN.SHOP); }} />}
           {screen === UI_SCREEN.SUPPORTERS && <SupportersScreen onBack={() => setScreen(UI_SCREEN.TITLE)} />}
-          {screen === UI_SCREEN.SHOP && <ShopScreen deepLink={shopCtx} onBack={() => { setShopCtx(null); const back = shopFrom.current; shopFrom.current = UI_SCREEN.TITLE; setScreen(back); }} />}
+          {screen === UI_SCREEN.SHOP && <ShopScreen deepLink={shopCtx} player={player} saveProfile={saveProfile} onBack={() => { setShopCtx(null); const back = shopFrom.current; shopFrom.current = UI_SCREEN.TITLE; setScreen(back); }} />}
           {/* The medium the pending run needs — see `runMedium`. A crossing
               stage is sailed and so is Recorrer del Estero, so the picker must
               offer boats and only boats; everything else is driven. */}

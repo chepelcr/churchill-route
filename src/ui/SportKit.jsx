@@ -26,7 +26,7 @@ export function kitSprite(piece, kit) {
 
 /** El equipo con una prenda puesta (o quitada, `kit` null). El uniforme de banda la taparía, así que se lo quita. */
 export function sportGear(gear, piece, kit) {
-  return { ...gear, ...(kit ? { suit: false } : null), [piece === "shirt" ? "jersey" : "shorts"]: kit };
+  return { ...gear, ...(kit ? { suit: false, ...(piece === "shirt" ? { sleeveless: false } : null) } : null), [piece === "shirt" ? "jersey" : "shorts"]: kit };
 }
 
 /** Lo elegido, sobre tu personaje y con lo que ya llevás. */

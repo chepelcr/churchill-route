@@ -1,5 +1,6 @@
 import { Paints, Upgrades, PurchaseDialog, Workshop } from "../Workshop.jsx";
 import { SportShelf, sportGear, SportStage } from "../SportKit.jsx";
+import { WearShelf, WearStage, putOn, wearName, wearing } from "../WearShelf.jsx";
 import FOOTBALL from "../../content/football.json";
 import CategoryBar from "../CategoryBar.jsx";
 import HolidayLibrary from "../HolidayLibrary.jsx";
@@ -56,7 +57,7 @@ function SeasonArt({ id }) {
 
 // las lanchas no salen mientras el agua esté cerrada: ni en su pestaña ni entre los vehículos que se mejoran y se pintan
 const onSale = (k) => waterOpen || vehicleMedium(k) !== VEHICLE_MEDIUM.WATER;
-const STANDARD_TABS = new Set(["vehicles", "boats", "upgrades", "boosts", "colors", "packs", "sport"]);
+const STANDARD_TABS = new Set(["vehicles", "boats", "upgrades", "boosts", "colors", "packs", "sport", "wear"]);
 
 // LO QUE SE PRUEBA DE TEMPORADA: el equipo que ya llevás, más la pieza elegida, sobre tu personaje en 3D.
 // El bastón (de caramelo o de madera) va en la mano derecha y el farol cuelga de su gancho; sin bastón, el
@@ -126,7 +127,7 @@ function PickRow({ on, onPick, art, name, desc, state }) {
 // lancha opens on Lanchas, not on an empty list of carros.
 const vehicleTabs = () => SHOP_TABS.filter((x) => x.medium && x.enabled !== false);
 
-export default function ShopScreen({ onBack, deepLink }) {
+export default function ShopScreen({ onBack, deepLink, player, saveProfile }) {
   const t = useT();
   const [tab, setTab] = useState(() => {
     const want = deepLink?.tab;
@@ -144,6 +145,7 @@ export default function ShopScreen({ onBack, deepLink }) {
   });
   const [picked, setPicked] = useState({});           // lo elegido en cada pestaña: { [tab]: id }
   const [sport, setSport] = useState({ piece: "shirt", kit: FOOTBALL.shop.default });   // lo elegido en «Deportiva»
+  const [wear, setWear] = useState("headphones");      // lo elegido en «Accesorios»
   const [library, setLibrary] = useState(false);
   const [pending, setPending] = useState(null);        // { label, price, fn, preview } confirm gate
   const [, bump] = useState(0);
@@ -158,7 +160,7 @@ export default function ShopScreen({ onBack, deepLink }) {
   const vehKeys = Object.keys(VEHICLES).filter(onSale);
   const ownedVehs = vehKeys.filter((k) => economy.ownsVehicle(k));
   const tabs = SHOP_TABS.filter((item) => item.enabled !== false && (waterOpen || item.medium !== VEHICLE_MEDIUM.WATER));
-  tabs.splice(2, 0, { id: "sport", label: t("shop.tab.sport") });
+  tabs.splice(2, 0, { id: "wear", label: t("shop.tab.wear") }, { id: "sport", label: t("shop.tab.sport") });
   if (villa()) tabs.unshift({ id: "holiday", label: t("holiday.tab") });
   const holiday = tab === "holiday";
   const authoredItems = holiday ? Object.keys(products).map(id => ({
@@ -217,6 +219,13 @@ export default function ShopScreen({ onBack, deepLink }) {
       : locked ? <span className="shop-hint">{t("sport.first." + piece)}</span>
         : <>{buyButton(cost, () => askBuy(t("sport." + piece) + " · " + t("sport.kit." + kit), cost,
           () => economy.buySport(piece, kit) && wear(kit)), false)}{needs(cost, false)}</>;
+  } else if (tab === "wear") {
+    const name = wearName(t, wear), cost = economy.accessoryPrice(wear), on = wearing(player.avatar, wear);
+    const put = (yes) => putOn(player, saveProfile, wear, yes).catch(() => false);
+    stage = <WearStage player={player} id={wear} label={name} />;
+    action = economy.ownsAccessory(wear)
+      ? <button className={"btn " + (on ? "secondary" : "gold")} onClick={() => { put(!on); sfx.play("menu_select"); }}>{t(on ? "wear.takeOff" : "wear.putOn")}</button>
+      : <>{buyButton(cost, () => askBuy(name, cost, () => economy.buyAccessory(wear) && (put(true), true)), false)}{needs(cost, false)}</>;
   } else if (tab === "packs") {
     stage = <ItemStage title={economy.coins.toLocaleString()}><CoinIcon size={72} /></ItemStage>;
   } else if (!STANDARD_TABS.has(tab) && authoredPick) {
@@ -279,6 +288,7 @@ export default function ShopScreen({ onBack, deepLink }) {
     ),
     colors: () => <Paints vehicle={shopVehicle} askBuy={askBuy} />,
     sport: () => <SportShelf picked={sport} onPick={(piece, kit) => { setSport({ piece, kit }); sfx.play("menu_move"); }} />,
+    wear: () => <WearShelf picked={wear} onPick={(id) => { setWear(id); sfx.play("menu_move"); }} />,
     packs: () => (
       <div className="shop-rows packs-rows">
         {iap.isNative ? (
@@ -320,6 +330,7 @@ export default function ShopScreen({ onBack, deepLink }) {
     onColors: tab === "colors",
     onPacks: tab === "packs",
     onSport: tab === "sport",
+    onWear: tab === "wear",
     hasAuthored: authoredItems.length > 0,
     confirming: !!pending,
   };

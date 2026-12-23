@@ -25,9 +25,10 @@
 /** Every instrument verb a station may name. `tests/test_audio.py` reads this. */
 export const RADIO_VERBS = [
   "kick", "snare", "clap", "hat", "shaker", "bass", "arp", "lead", "pad", "pluck",
+  "sub", "stab", "riser", "crash",
 ];
 
-const DRUMS = new Set(["kick", "snare", "clap", "hat", "shaker"]);
+const DRUMS = new Set(["kick", "snare", "clap", "hat", "shaker", "riser", "crash"]);
 
 /** Deterministic 0..1 from integers. */
 function hash01(a, b = 0, c = 0) {
@@ -128,10 +129,33 @@ const PLAY = {
       band: tr.band ?? 5200, q: 1.4 });
   },
   bass(c, d, b, t, tr, ch, m) {
-    osc(c, d, t, midiHz(m.note), { type: tr.osc ?? "sawtooth", dur: m.len, gain: tr.gain ?? 0.16,
+    // `detune`: dos sierras que se baten una contra otra, el bajo ancho del deep
+    for (const det of tr.detune ? [-tr.detune, tr.detune] : [0]) osc(c, d, t, midiHz(m.note), { detune: det, type: tr.osc ?? "sawtooth", dur: m.len, gain: (tr.gain ?? 0.16) / (tr.detune ? 1.5 : 1),
       attack: 0.004, release: Math.min(0.08, m.len * 0.4), sustain: tr.sustain ?? 0.6,
       filterHz: tr.filterHz ?? 700, q: tr.q ?? 4, sweep: tr.sweep ?? true });
   },
+  // EL SUBGRAVE: un seno redondo, y encima un poco de sierra muy filtrada (`grit`) para que el bajo se siga oyendo en el
+  // parlante de un teléfono, que un seno de 50 Hz no lo mueve
+  sub(c, d, b, t, tr, ch, m) {
+    const g = (tr.gain ?? 0.35) * (ch === "X" ? 1.15 : 1), rel = Math.min(0.09, m.len * 0.4);
+    osc(c, d, t, midiHz(m.note), { type: "sine", dur: m.len, gain: g, attack: 0.008, release: rel, sustain: 0.9 });
+    osc(c, d, t, midiHz(m.note) * 2, { type: "sawtooth", dur: m.len, gain: g * (tr.grit ?? 0.22), attack: 0.006, release: rel,
+      sustain: 0.5, filterHz: tr.filterHz ?? 420, q: tr.q ?? 3, sweep: true });
+  },
+  // el acorde corto y ancho del deep house: todas las voces de golpe, y el filtro se cierra detrás
+  stab(c, d, b, t, tr, ch, m) {
+    m.chord.forEach((n, i) => osc(c, d, t, midiHz(n), { type: tr.osc ?? "sawtooth", dur: m.len, detune: (i % 2 ? 1 : -1) * (tr.detune ?? 7),
+      gain: (tr.gain ?? 0.09) / Math.sqrt(m.chord.length), attack: 0.004, release: m.len * 0.6, sustain: 0.45, filterHz: tr.filterHz ?? 1500, q: tr.q ?? 1.4, sweep: true }));
+  },
+  // el barrido que anuncia el cambio, y el platillo que lo recibe
+  riser(c, d, b, t, tr, ch, m) {
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = b; s.loop = true; f.type = "bandpass"; f.Q.value = 1.6;
+    f.frequency.setValueAtTime(tr.band ?? 400, t); f.frequency.exponentialRampToValueAtTime(tr.high ?? 7000, t + m.len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(tr.gain ?? 0.12, t + m.len * 0.97); g.gain.linearRampToValueAtTime(0.0001, t + m.len);
+    s.connect(f); f.connect(g); g.connect(d); s.start(t); s.stop(t + m.len + 0.02);
+  },
+  crash(c, d, b, t, tr) { burst(c, d, b, t, { dur: tr.dur ?? 0.95, gain: tr.gain ?? 0.09, high: tr.high ?? 5200, q: 0.5 }); },
   arp(c, d, b, t, tr, ch, m) {
     osc(c, d, t, midiHz(m.note), { type: tr.osc ?? "square", dur: m.len, gain: tr.gain ?? 0.05,
       attack: 0.003, release: m.len * 0.6, sustain: 0.4, filterHz: tr.filterHz ?? 2600, q: 1, sweep: true });
@@ -160,6 +184,19 @@ const PLAY = {
   },
 };
 
+/**
+ * LA PARTE de la canción en que cae el compás (`arrangement`: [{ bars, play: [ids], open: [de, a] }], en ciclo): qué pistas
+ * suenan (`null`: todas), y cuánto está abierto el filtro de lo que canta, que se mueve a lo largo de la parte.
+ */
+export function sectionAt(station, bar) {
+  const A = station.arrangement;
+  if (!A) return { play: null, open: 1, first: false, last: false };
+  let k = bar % A.reduce((n, s) => n + s.bars, 0), i = 0;
+  while (k >= A[i].bars) k -= A[i++].bars;
+  const { bars, play, open: [a, b] = [1, 1] } = A[i];
+  return { play, open: a + (b - a) * (bars > 1 ? k / (bars - 1) : 1), first: k === 0, last: k === bars - 1 };
+}
+
 /** The pattern a track plays on bar `bar`: a variant by phrase, a fill at the end. */
 function patternFor(station, tr, ti, bar) {
   const every = station.fillEvery || 8;
@@ -184,16 +221,39 @@ export function scheduleBar(ctx, dest, noiseBuf, station, bar, t0, state = {}) {
   const root = station.root;
   const chordDeg = [degree, degree + 2, degree + 4];
   const swing = station.swing || 0;
+  const part = sectionAt(station, bar), on = (tr) => (!part.play || part.play.includes(tr.id))
+    && (!tr.when || (tr.when === "first" ? part.first : part.last));
+  // EL BOMBO AGACHA A LOS DEMÁS (`pump`): lo que canta baja con cada golpe y vuelve antes del siguiente
+  let tonal = dest;
+  const kick = station.pump && station.tracks.findIndex((tr) => tr.verb === "kick" && on(tr));
+  if (station.pump && kick >= 0) {
+    tonal = ctx.createGain(); tonal.connect(dest);
+    const hits = patternFor(station, station.tracks[kick], kick, bar);
+    for (let i = 0; i < 16; i++) if (hits[i] !== "." && hits[i] !== "-") {
+      tonal.gain.setTargetAtTime(1 - station.pump, t0 + i * step, 0.006);
+      tonal.gain.setTargetAtTime(1, t0 + i * step + 0.05, step * 0.8);
+    }
+  }
 
-  station.tracks.forEach((tr, ti) => {
+  station.tracks.forEach((track, ti) => {
+    if (!on(track)) return;
+    const drum = DRUMS.has(track.verb), tr = drum || part.open === 1 ? track : { ...track, filterHz: (track.filterHz ?? 1200) * part.open };
+    let out = drum ? dest : tonal;
+    if (tr.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = tr.pan; p.connect(out); out = p; }
+    if (tr.echo && state.echo) {
+      const mixG = ctx.createGain(), send = ctx.createGain(); send.gain.value = tr.echo;
+      mixG.connect(out); mixG.connect(send); send.connect(state.echo); out = mixG;
+    }
     const pat = patternFor(station, tr, ti, bar);
     const oct = 12 * (tr.octave || 0);
-    const chord = chordDeg.map((d) => root + oct + degreeSemis(scale, d));
+    const chord = (tr.voicing ? tr.voicing.map((v) => degree + v) : chordDeg).map((d) => root + oct + degreeSemis(scale, d));
     // the lead is seeded by the PHRASE and the bar within it, so a phrase
     // repeats once before the next one walks somewhere else
     const phrase = Math.floor(bar / 8);
     const inPhrase = bar % 4;
-    let arpI = 0;
+    let arpI = 0, noteI = 0;
+    // `notes`: la línea escrita, en grados de la escala, un renglón por compás; si no, cada verbo escoge la suya
+    const line = tr.notes?.[bar % tr.notes.length];
     if (tr.verb === "lead" && state[ti] === undefined) state[ti] = degree + 4;
     for (let i = 0; i < 16; i++) {
       const ch = pat[i];
@@ -207,7 +267,9 @@ export function scheduleBar(ctx, dest, noiseBuf, station, bar, t0, state = {}) {
       const m = { len, chord };
       if (DRUMS.has(tr.verb)) {
         // nothing to pick
-      } else if (tr.verb === "bass") {
+      } else if (line) {
+        m.note = root + oct + degreeSemis(scale, line[noteI++ % line.length]);
+      } else if (tr.verb === "bass" || tr.verb === "sub") {
         // x = the chord's root, 3 = its third, 5 = a fifth above, 8 = the octave
         m.note = ch === "3" ? chord[1] : chord[0] + (ch === "5" ? 7 : ch === "8" ? 12 : 0);
       } else if (tr.verb === "arp") {
@@ -233,11 +295,11 @@ export function scheduleBar(ctx, dest, noiseBuf, station, bar, t0, state = {}) {
       } else if (tr.verb === "pluck") {
         const k = Math.floor(hash01(phrase, inPhrase * 16 + i, ti + 9) * 4);
         m.note = chord[k % 3] + (k === 3 ? 12 : 0);
-      } else if (tr.verb === "pad") {
+      } else if (tr.verb === "pad" || tr.verb === "stab") {
         m.chord = chord;
       }
       const play = PLAY[tr.verb];
-      if (play) play(ctx, dest, noiseBuf, t, tr, ch, m);
+      if (play) play(ctx, out, noiseBuf, t, tr, ch, m);
     }
   });
   return 16 * step;

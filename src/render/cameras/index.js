@@ -2,6 +2,7 @@ import { deckRise } from "../../domain/feriaDeck.js";
 import { villaTour } from "./villaTour.js";
 import { RIDES, dirToWorld, toWorld } from "../../game/feriaVisit.js";
 import { gameEye } from "../camera.js";
+import { armOf, followArm, mixArm, poseOf, turn } from "./rideCamera.js";
 import { duration as lightDuration } from "../../domain/villaLights.js";
 // LAS CÁMARAS — un contrato, varios modos y un director que los mezcla (`effects.json → view3d`).
 //
@@ -35,6 +36,7 @@ import { autopilot, createDrone, DRONE, stepDrone } from "../../game/drone.js";
 
 const V = EFFECTS.view3d;
 const CAM = V.cameras;
+const MOUNT = CAM.mount;
 const SHOT_CAMERA = FOOTBALL.penalties.world.camera;
 const RAD = Math.PI / 180;
 const ppm = W.PX_PER_M;
@@ -111,33 +113,82 @@ export function gamePose(frame) {
  * ajuste «Zoom de la cámara» y del pellizco de la partida (`state.walkZoom`). El estado del resorte vive en `walk.cam`.
  */
 export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
-  const view = walkerPose(frame, walk, reducedMotion, dt), trip = walk.visit;
-  if (!trip?.feria) return view;
-  // MONTADO EN UN JUEGO DE LA FERIA (`game/feriaVisit.js`): de la cámara de caminar se pasa a verlo de afuera, y de ahí
-  // a los ojos de quien va sentado, que se ladea y se voltea con el juego. Con movimiento reducido, sólo de afuera.
-  trip.fixed = reducedMotion;
-  const { ride } = trip, R = ride.V.ride, [cx, cy, cz] = toWorld(ride, [0, 0, 0]), actor = walk.actor;
-  const yaw = trip.away + trip.orbit.yaw, el = Math.atan2(R.viewUpM - R.aimM * 0.6, R.viewM) + trip.orbit.pitch, dist = R.viewM / (gameState.walkZoom || 1);
-  const out = {
-    eye: [cx + Math.cos(yaw) * Math.cos(el) * dist * ppm, cy + Math.sin(yaw) * Math.cos(el) * dist * ppm, Math.max(cz + 1.2, cz + R.aimM * 0.8 + Math.sin(el) * dist)],
-    aim: [cx, cy, cz + R.aimM], up: [0, 0, 1], fovDeg: RIDES.outFovDeg,
-  };
-  let pose = blendPose(view.pose, out, smooth(trip.near));
-  if (trip.inside > 0 && trip.seatFrame) {
-    const F = trip.seatFrame, f = dirToWorld(ride, F.f), up = dirToWorld(ride, F.up), side = dirToWorld(ride, F.s), L = trip.look, S = RIDES.seat;
-    const at = (x, z) => toWorld(ride, [0, 1, 2].map((i) => F.p[i] + F.f[i] * x + F.up[i] * z)), cl = Math.cos(L.pitch);
-    let seat;
-    if (trip.drive) {
-      const C = RIDES.chase, a = Math.atan2(f[1], f[0]) + L.yaw, eye = at(0, C.upM);
-      trip.chase = trip.chase === undefined ? a : trip.chase + Math.atan2(Math.sin(a - trip.chase), Math.cos(a - trip.chase)) * (1 - Math.exp(-dt * 5));
-      seat = { eye: [actor.x - Math.cos(trip.chase) * C.backM * ppm, actor.y - Math.sin(trip.chase) * C.backM * ppm, eye[2]], aim: [actor.x + Math.cos(trip.chase) * 2.5 * ppm, actor.y + Math.sin(trip.chase) * 2.5 * ppm, eye[2] - C.upM + 1.1], up: [0, 0, 1], fovDeg: C.fovDeg };
-    } else {
-      const eye = at(S.aheadM, S.eyeM + (R.eyeUpM || 0)), d = [0, 1, 2].map((i) => (f[i] * Math.cos(L.yaw) + side[i] * Math.sin(L.yaw)) * cl + up[i] * (Math.sin(L.pitch) - S.downM / 6));
-      seat = { eye, aim: [eye[0] + d[0] * 6 * ppm, eye[1] + d[1] * 6 * ppm, eye[2] + d[2] * 6], up, fovDeg: S.fovDeg };
-    }
-    pose = blendPose(pose, seat, smooth(trip.inside));
+  const trip = walk.visit, mounted = trip && (trip.feria || (trip.ride && trip.center && !reducedMotion));
+  const view = walkerPose(frame, walk, reducedMotion, dt);
+  if (!mounted) {
+    // al bajarse, la cámara vuelve a ser de quien camina sin saltar
+    const H = walk.handoff;
+    if (!H) return view;
+    H.k += dt / MOUNT.handoffS;
+    if (H.k >= 1 || walk.photo || reducedMotion) { walk.handoff = null; return view; }
+    followArm(H.arm, personArm(walk, H.arm.yaw), dt, MOUNT);
+    return { blend: 1, pose: poseOf(mixArm(H.arm, armOf(view.pose, ppm, H.arm.dist), smooth(H.k)), ppm) };
   }
-  return { blend: 1, pose: { ...pose, free: 1 } };
+  walk.handoff = null;
+  trip.fixed = reducedMotion;
+  trip.turns ??= { seat: {}, out: {} };
+  trip.cam ??= { ...armOf(view.pose, ppm, MOUNT.backM), v: 0 };
+  return { blend: 1, pose: trip.feria ? feriaPose(walk, trip, dt) : carouselPose(walk, trip, dt) };
+}
+/** El brazo detrás de la persona, mirando hacia `yaw`. */
+function personArm(walk, yaw, back = MOUNT.backM / Math.max(0.7, Math.min(1.5, gameState.walkZoom || 1))) {
+  const { x, y } = walk.actor, feet = W.groundZAt(x, y) + reliefAt(x, y) + deckRise(x, y) + (walk.footHeightM || 0);
+  return { p: [x / ppm, y / ppm, feet + MOUNT.pivotM], yaw, pitch: -MOUNT.downDeg * RAD, dist: back, fov: MOUNT.fovDeg, up: [0, 0, 1] };
+}
+// UN JUEGO DE LA FERIA (`game/feriaVisit.js`): detrás de uno hasta la plataforma, de frente al sentarse, y a los ojos de
+// quien va sentado, que se ladean y se voltean con el juego. Con movimiento reducido, sólo de afuera.
+function feriaPose(walk, trip, dt) {
+  const { ride, stage } = trip, R = ride.V.ride, actor = walk.actor, leaving = stage === "leave";
+  let want;
+  if (stage === "enter" || stage === "walk") want = personArm(walk, actor.ang + MOUNT.sideDeg * RAD * (stage === "walk" ? 1 : 0.4));
+  else if (stage === "away") want = personArm(walk, actor.ang + Math.PI);   // viene caminando hacia la cámara
+  else {
+    // el ojo se queda en la plataforma, por donde uno llegó (o por donde va a salir), y se corre un poco hacia la cara de
+    // quien va sentado: se le ve de frente al sentarse y al pararse
+    const F = trip.seatFrame, f = F && dirToWorld(ride, F.f), max = MOUNT.frontDeg * RAD, look = trip.facing + (leaving ? Math.PI : 0);
+    want = personArm(walk, look + Math.max(-max, Math.min(max, f ? turn(look, Math.atan2(f[1], f[0]) + Math.PI) : 0)), MOUNT.closeM);
+    if (leaving && trip.inside > 0.95) trip.cam = { ...want, v: 0 };
+  }
+  let arm = followArm(trip.cam, want, dt, MOUNT);
+  if (trip.out > 0) {
+    const [cx, cy, cz] = toWorld(ride, [0, 0, 0]), el = Math.atan2(R.viewUpM * MOUNT.outUpK - R.aimM * 0.6, R.viewM) + trip.orbit.pitch;
+    const out = { p: [cx / ppm, cy / ppm, cz + R.aimM], yaw: trip.away + trip.orbit.yaw + Math.PI, pitch: -el, dist: R.viewM / (gameState.walkZoom || 1), fov: RIDES.outFovDeg, up: [0, 0, 1] };
+    const low = cz + 1.2 - out.p[2]; if (Math.sin(el) * out.dist < low) out.pitch = -Math.asin(low / out.dist);
+    arm = mixArm(arm, out, smooth(trip.out), trip.turns.out);
+  }
+  const inside = smooth(trip.inside);
+  if (!(inside > 0) || !trip.seatFrame) { trip.turns.seat.d = null; return poseOf(arm, ppm); }
+  const seat = seatPose(walk, trip, dt);
+  if (inside >= 1) return { ...seat, free: 1 };
+  // de cabeza no hay brazo que valga: ahí se gira derecho a donde mira
+  if (seat.up[2] < 0.35) return { ...blendPose(poseOf(arm, ppm), seat, inside), free: 1 };
+  return poseOf(mixArm(arm, armOf(seat, ppm, 0), inside, trip.turns.seat), ppm);
+}
+function seatPose(walk, trip, dt) {
+  const { ride } = trip, actor = walk.actor, S = RIDES.seat, L = trip.look;
+  const F = trip.seatFrame, f = dirToWorld(ride, F.f), up = dirToWorld(ride, F.up), side = dirToWorld(ride, F.s), feet = toWorld(ride, F.p);
+  if (trip.drive) {
+    const C = RIDES.chase, a = Math.atan2(f[1], f[0]) + L.yaw, z = feet[2];
+    trip.chase = trip.chase === undefined ? a : trip.chase + turn(trip.chase, a) * (1 - Math.exp(-dt * 5));
+    return { eye: [actor.x - Math.cos(trip.chase) * C.backM * ppm, actor.y - Math.sin(trip.chase) * C.backM * ppm, z + C.upM], aim: [actor.x + Math.cos(trip.chase) * 2.5 * ppm, actor.y + Math.sin(trip.chase) * 2.5 * ppm, z + 1.1], up: [0, 0, 1], fovDeg: C.fovDeg };
+  }
+  const at = (x, z) => [0, 1, 2].map((i) => feet[i] + (f[i] * x + up[i] * z) * (i < 2 ? ppm : 1)), cl = Math.cos(L.pitch);
+  const eye = at(S.aheadM, S.eyeM + (ride.V.ride.eyeUpM || 0)), d = [0, 1, 2].map((i) => (f[i] * Math.cos(L.yaw) + side[i] * Math.sin(L.yaw)) * cl + up[i] * (Math.sin(L.pitch) - S.downM / 6));
+  return { eye, aim: [eye[0] + d[0] * 6 * ppm, eye[1] + d[1] * 6 * ppm, eye[2] + d[2] * 6], up, fovDeg: S.fovDeg };
+}
+// EL CARRUSEL DE LA VILLA: detrás de quien sube; montado, la cámara gira por fuera del alero mirando la montura, a su
+// altura; y al bajar se le ve de frente, viniendo.
+function carouselPose(walk, trip, dt) {
+  const arm = followArm(trip.cam, personArm(walk, trip.outward + Math.PI), dt, MOUNT);   // siempre desde afuera hacia el plato
+  const yaw = trip.outward + 0.23, radius = trip.center.widthM / 2 + 3.12, cx = trip.center.x / ppm, cy = trip.center.y / ppm;
+  const seat = armOf({ eye: [(cx + Math.cos(yaw) * radius) * ppm, (cy + Math.sin(yaw) * radius) * ppm, trip.base + 3.02], aim: [trip.center.x, trip.center.y, trip.base + 2.59], fovDeg: 58 }, ppm, MOUNT.backM);
+  trip.inside = Math.max(0, Math.min(1, (trip.inside || 0) + (trip.boarding < 0.4 ? dt : -dt) / MOUNT.insideS));
+  // montado, el brazo de caminar espera ya donde se le va a ver bajar
+  if (trip.inside >= 1) Object.assign(trip.cam, seat, { v: 0 });
+  const pose = poseOf(mixArm(arm, seat, smooth(trip.inside), trip.turns.seat), ppm);
+  // dónde quedó el ojo, para esconder sólo lo que se le mete adelante (`rideSight.js`)
+  trip.eye = { x: pose.eye[0], y: pose.eye[1] };
+  return pose;
 }
 function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const C = CAM.walk, actor = walk.actor, a = walk.cameraFacing, c = Math.cos(a), s = Math.sin(a);
@@ -154,21 +205,11 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
       return { blend: 1, pose: villaTour(show, t, ppm, level, reducedMotion) };
     }
   }
-  if (trip?.ride && trip.center) {
-    // Mirar desde fuera del alero. El eje de la cámara sigue el radio de la montura.
-    // Plano general al embarcar. Una vez a bordo, encuadrar el asiento y el rostro.
-    const fixed = reducedMotion || trip.fixed;
-    const wide = fixed ? 1 : trip.boarding;
-    const a = trip.outward + 0.23;
-    const radius = (trip.center.widthM / 2 + (3.12 + 6.28 * wide)) * ppm;
-    const yaw = fixed ? trip.center.angle - Math.PI / 2 : a;
-    // dónde quedó el ojo, para esconder sólo lo que se le mete adelante (`rideSight.js`)
+  if (reducedMotion && trip?.ride && trip.center) {
+    // Movimiento reducido: un encuadre fijo por fuera del alero, a la altura de las monturas.
+    const yaw = trip.center.angle - Math.PI / 2, radius = (trip.center.widthM / 2 + 9.4) * ppm;
     trip.eye = { x: trip.center.x + Math.cos(yaw) * radius, y: trip.center.y + Math.sin(yaw) * radius };
-    return { blend: 1, pose: {
-      eye: [trip.eye.x, trip.eye.y, trip.base + 3.02 + 3.52 * wide],
-      aim: [trip.center.x, trip.center.y, trip.base + 2.59 + 2.42 * wide],
-      up: [0, 0, 1], fovDeg: 58, free: 1,
-    } };
+    return { blend: 1, pose: { eye: [trip.eye.x, trip.eye.y, trip.base + 4.4], aim: [trip.center.x, trip.center.y, trip.base + 3.4], up: [0, 0, 1], fovDeg: 58, free: 1 } };
   }
   if (trip && !trip.ride && !trip.feria && trip.outward != null) {
     const a = trip.outward - 1.16;

@@ -71,52 +71,88 @@ export function tagada(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nul
   riders(R, "tagada", V, rM, M, crew, t);
 }
 
-/** EL PULPO: la cabeza con sus ojos arriba del eje y ocho brazos que suben y bajan, con un carro en cada punta. */
+/** EL PULPO: ocho brazos de cuello de cisne que salen bajos de la columna, hacen un arco y se vuelven a parar en la punta con
+ *  el carro encima; los tirantes con bombillos al mástil, y arriba la cabeza con sus ojos. */
 export function octopus(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null }) {
-  const I = V.inks, L = V.armK * rM, hz = V.hubM, step = Math.floor(t * 3) % I.bulbs.length, [cw, cd, ch] = V.carM;
-  if (part !== "live") {
-    R.at(V.baseM, () => drum(R, 0, 0, 0, V.baseM, V.baseK * rM, V.baseK * rM * 0.92, I.base, I.baseTop, 20));
-    R.at(hz * 0.5, () => drum(R, 0, 0, V.baseM, hz, V.columnM, V.columnM * 0.8, I.hub, null, 12));
-  }
+  const I = V.inks, L = V.armK * rM, hz = V.hubM, step = Math.floor(t * 3) % I.bulbs.length, [cw, cd, ch] = V.carM, mast = hz + V.mastM;
+  if (part !== "live") R.at(V.baseM, () => drum(R, 0, 0, 0, V.baseM, V.baseK * rM, V.baseK * rM * 0.92, I.base, I.baseTop, 20));
   if (part === "still") return;
+  R.at(hz * 0.6, () => { drum(R, 0, 0, V.baseM, hz + 0.35, V.columnM, V.columnM * 0.85, I.hub, I.trim, 12); drum(R, 0, 0, hz + 0.35, mast, 0.3, 0.2, I.hub, null, 8); });
+  const path = smoothPath(V.armPath, 4), K = V.strut;
   for (let i = 0; i < V.arms; i++) {
-    const { a, el, end, car } = octopusArm(V, rM, M, i), c = Math.cos(el), s = Math.sin(el), A = turned(a, [0, 0, hz]);
+    const { a, el } = octopusArm(V, rM, M, i), c = Math.cos(el), s = Math.sin(el), A = turned(a, [0, 0, hz]);
     A.f = [Math.cos(a) * c, Math.sin(a) * c, s]; A.up = [-Math.cos(a) * s, -Math.sin(a) * s, c];
-    piece(R, `pulpo:brazo:${rM}:${i % 2}:${(i + step) % 3}`, A, (R) => {
-      const at = (k, up = 0) => [L * k, 0, Math.sin(k * Math.PI) * V.archM + up];
-      R.at(0.5, () => {
-        R.line([0.1, 0.25, 0.4, 0.55, 0.7, 0.85, 1].map((k) => at(k)), V.armM, pick(I.arms, i));
-        if (!R.shadow) for (let j = 0; j < 7; j++) R.glow(at(0.3 + j * 0.1, V.armM * 0.62), V.bulbM, pick(I.bulbs, i + j + step));
+    piece(R, `pulpo:brazo:${rM}:${(i + step) % I.bulbs.length}`, A, (R) => {
+      // la viga, de cajón: ancha y alta en la columna, delgada en la punta
+      const wide = (k) => V.armM[0] + (V.armM[1] - V.armM[0]) * k, deep = (k) => V.armDeepM[0] + (V.armDeepM[1] - V.armDeepM[0]) * k;
+      const cut = path.map(([k, z], n) => {
+        const [p, q] = [path[Math.max(0, n - 1)], path[Math.min(path.length - 1, n + 1)]], dx = (q[0] - p[0]) * L, dz = q[1] - p[1], d = Math.hypot(dx, dz), h = deep(k) / 2, w = wide(k) / 2;
+        // `at(lado, alto)`: a lo ancho y a lo alto de la viga, de −1 a 1
+        return { k, at: (e, u) => [k * L - dz / d * h * u, e * w, z + dx / d * h * u] };
       });
+      cut.slice(1).forEach((b, n) => { const g = cut[n]; R.at(b.at(0, 0)[2], () => {
+        R.poly([g.at(-1, -1), g.at(1, -1), b.at(1, -1), b.at(-1, -1)], I.armLow);
+        for (const e of [-1, 1]) {
+          R.poly([g.at(e, -1), g.at(e, 0.1), b.at(e, 0.1), b.at(e, -1)], I.armLow);
+          R.poly([g.at(e, 0.1), g.at(e, 1), b.at(e, 1), b.at(e, 0.1)], I.arm);
+          // la canaleta plateada de los focos, por el costado del arco
+          if (!R.shadow && b.k > V.railK[0] && b.k < V.railK[1]) R.poly([g.at(e * 1.05, -0.2), g.at(e * 1.05, 0.35), b.at(e * 1.05, 0.35), b.at(e * 1.05, -0.2)], I.rail);
+        }
+        R.poly([g.at(-1, 1), g.at(1, 1), b.at(1, 1), b.at(-1, 1)], I.armTop);
+        // los bombillos, colgados del filo de abajo todo el largo
+        if (!R.shadow) for (const e of [-1, 1]) R.glow(b.at(e * 1.05, -1.25), V.bulbM, pick(I.bulbs, i + n + step));
+      }); });
+      const z = V.armPath.at(-1)[1]; R.at(z, () => R.line([[L, 0, z], [L, 0, z + V.postM]], 0.4, I.trim));
     });
-    // la horquilla que cuelga el carro: pasa por los dos lados de la persona, no por el medio
-    const top = ch + V.hangM, side = cd / 2 - 0.04;
-    piece(R, `pulpo:horquilla`, car, (R) => R.at(top, () => { R.line([[0, -side, ch * 0.72], [0, -side, top - 0.3], [0, -side + 0.3, top], [0, side - 0.3, top], [0, side, top - 0.3], [0, side, ch * 0.72]], V.forkM, I.trim); }));
-    piece(R, `pulpo:carro:${i % I.cars.length}`, car, (R) => R.at(ch * 0.5, () => {
-      const ink = pick(I.cars, i), n = 20, rim = (k, z) => loop(n, (q) => { const x = Math.cos(q), y = Math.sin(q); return [Math.sign(x) * Math.abs(x) ** 0.7 * cw / 2 * k, Math.sign(y) * Math.abs(y) ** 0.7 * cd / 2 * k, z]; });
-      // la tina, con el hueco de su puerta del lado de afuera
-      const gap = (i) => { const q = (i + 0.5) / n * TAU; return Math.abs(q - TAU * 0.75) < 0.42; }, A = rim(0.7, 0), B = rim(0.86, ch * 0.2), C = rim(1, ch * 0.4), E = rim(1.04, ch * 0.72), T = rim(1.05, ch * 0.72);
-      for (let i = 0; i < n; i++) { const j = (i + 1) % n; R.poly([A[i], A[j], B[j], B[i]], ink); if (gap(i)) continue; R.poly([B[i], B[j], C[j], C[i]], ink); R.poly([C[i], C[j], E[j], E[i]], ink); R.line([T[i], T[j]], 0.12, I.trim); }
-      R.poly(B, I.seat);
-      R.box(-cw * 0.2, 0, ch * 0.15, ch * 0.45, cw * 0.42, cd * 0.8, I.seat); R.box(-cw * 0.42, 0, ch * 0.45, ch * 1.15, 0.22, cd * 0.8, ink);
-      for (const e of [-1, 1]) R.line([[-cw * 0.42, e * cd * 0.4, ch * 0.7], [0, 0, ch + 0.02]], 0.08, I.base);
-    }));
+    // los dos tirantes: del mástil a la rodilla del brazo
+    const knee = path.reduce((b, p) => Math.abs(p[0] - K.atK) < Math.abs(b[0] - K.atK) ? p : b), to = put(A, [knee[0] * L, 0, knee[1] + V.armDeepM[0] * 0.4]), from = [Math.cos(a) * 0.25, Math.sin(a) * 0.25, mast - 0.3];
+    R.at(mast, () => { R.line([from, to], K.wM, I.rail); if (!R.shadow) for (let n = 1; n <= K.bulbs; n++) { const q = n / (K.bulbs + 1); R.glow(from.map((x, k) => x + (to[k] - x) * q + (k === 2 ? 0.12 : 0)), V.bulbM, pick(I.bulbs, i + n + step)); } });
   }
   for (let i = 0; i < V.arms; i++) {
-    const { car } = octopusArm(V, rM, M, i), ink = pick(I.cars, i), w = cw * 0.56;
-    piece(R, `pulpo:puerta:${i % I.cars.length}`, hinge(car, [w / 2, -cd / 2 * 0.99, ch * 0.2], -1, -1, doorK(M, i)), (R) => R.at(0.3, () => { R.box(w / 2, 0, 0, ch * 0.52, w - 0.04, 0.07, ink); R.line([[0.03, 0, ch * 0.52], [w - 0.03, 0, ch * 0.52]], 0.12, I.trim); }));
+    const { car } = octopusArm(V, rM, M, i), w = cw * 0.5, hx = [w / 2, -cd / 2 * 1.01, ch * 0.2];
+    const n = 28, ring = (k, z) => loop(n, (q) => { const x = Math.cos(q), y = Math.sin(q); return [Math.sign(x) * Math.abs(x) ** 0.75 * cw / 2 * k, Math.sign(y) * Math.abs(y) ** 0.6 * cd / 2 * k, typeof z === "function" ? z(x) : z]; });
+    const lip = (x) => ch * (x < -0.45 ? V.shell.back : x < 0.05 ? V.shell.back + (V.shell.side - V.shell.back) * (x + 0.45) / 0.5 : V.shell.side + (V.shell.nose - V.shell.side) * Math.min(1, (x - 0.05) / 0.5));
+    const gap = (i) => Math.abs((i + 0.5) / n * TAU - TAU * 0.75) < 0.42;
+    const A = ring(0.72, 0), B = ring(0.92, ch * 0.2), C = ring(1, ch * 0.44), E = ring(1.03, lip);
+    // un tramo del costado, del piso al borde: el mismo casco dibuja la puerta, corrido a su bisagra
+    const side = (R, i, at) => { const [b, d, e, f, g, h] = [B[i], B[(i + 1) % n], C[(i + 1) % n], C[i], E[(i + 1) % n], E[i]].map(at); R.poly([b, d, e, f], I.carLow); R.poly([f, e, g, h], I.car); R.line([f, e], 0.05, I.trim); R.line([h, g], 0.1, I.lip); };
+    piece(R, "pulpo:carro", car, (R) => R.at(ch * 0.5, () => {
+      // la tina de dos tonos: el casco de atrás envuelve la espalda y baja en la puerta; la nariz va tapada
+      R.poly(A, I.carLow);
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n; R.poly([A[i], A[j], B[j], B[i]], I.carLow); if (!gap(i)) side(R, i, (p) => p);
+      }
+      R.poly(B, I.seat);
+      R.box(-cw * 0.16, 0, ch * 0.2, ch * 0.45, cw * 0.36, cd * 0.66, I.seat); R.box(-cw * 0.38, 0, ch * 0.45, ch * 1.1, 0.16, cd * 0.56, I.seat);
+      // la nariz: del borde de adelante a un lomo redondo sobre las piernas
+      const nose = E.filter((p) => p[0] > cw * V.shell.deckK).sort((p, q) => p[1] - q[1]), dome = (p, k) => [p[0] * (1 - k) + cw * V.shell.deckK * k, p[1] * (1 - k * 0.12), p[2] + Math.sin(k * Math.PI / 2) * V.shell.domeM];
+      for (let i = 1; i < nose.length; i++) for (let q = 0; q < 3; q++) R.poly([dome(nose[i - 1], q / 3), dome(nose[i], q / 3), dome(nose[i], (q + 1) / 3), dome(nose[i - 1], (q + 1) / 3)], q ? I.car : I.carTop);
+      R.line([[cw * 0.12, -cd * 0.42, ch * 0.72], [cw * 0.12, cd * 0.42, ch * 0.72]], 0.09, I.trim);
+    }));
+    piece(R, "pulpo:puerta", hinge(car, hx, -1, -1, doorK(M, i)), (R) => R.at(0.3, () => { for (let i = 0; i < n; i++) if (gap(i)) side(R, i, (p) => [hx[0] - p[0], hx[1] - p[1], p[2] - hx[2]]); }));
   }
   riders(R, "octopus", V, rM, M, crew, t);
-  // la cabeza, con sus dos ojos hacia donde gira despacio
-  const hr = V.headM, look = Math.PI / 2 + Math.sin(t * 0.5) * 0.7, hc = [0, 0, hz + hr * 0.75];
-  R.at(hz + hr * 2.2, () => {
+  // la cabeza: el globo a gajos con sus bombillos, y los dos ojos hacia donde gira despacio
+  const hr = V.headM, look = Math.PI / 2 + Math.sin(t * 0.5) * 0.7, hc = [0, 0, mast + hr * 0.8];
+  R.at(mast + hr * 2.2, () => {
     R.ball(hc, hr, I.head, 18);
     if (R.shadow) return;
+    for (let n = 0; n < 8; n++) for (const up of [-0.45, 0.1, 0.62]) { const q = n / 8 * TAU + M.spin, r = Math.sqrt(1 - up * up) * hr * 1.03; R.glow([Math.cos(q) * r, Math.sin(q) * r, hc[2] + up * hr], V.bulbM, pick(I.bulbs, n + step)); }
     for (const e of [-1, 1]) {
       const q = look + e * 0.42, p = (k, up) => [Math.cos(q) * hr * k, Math.sin(q) * hr * k, hc[2] + hr * up];
       R.ball(p(0.86, 0.32), hr * 0.26, I.eye, 10); R.ball(p(1.04, 0.35), hr * 0.14, I.pupil, 8);
     }
   });
+}
+
+// una curva que pasa por los puntos `[x, z]`, `n` tramos entre cada dos (Catmull-Rom)
+function smoothPath(P, n) {
+  const out = [P[0]], at = (i) => P[Math.max(0, Math.min(P.length - 1, i))];
+  for (let i = 0; i < P.length - 1; i++) for (let j = 1; j <= n; j++) {
+    const k = j / n, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    out.push([0, 1].map((e) => 0.5 * (2 * b[e] + (c[e] - a[e]) * k + (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * k * k + (3 * b[e] - a[e] - 3 * c[e] + d[e]) * k ** 3)));
+  }
+  return out;
 }
 
 /** LAS SILLAS VOLADORAS: la torre, la copa a rayas que gira ladeada, y las sillas que se abren colgadas de sus cadenas. */

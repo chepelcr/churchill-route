@@ -12,6 +12,7 @@
 
 import AVATARS from "../assets/avatars.json" with { type: "json" };
 import PROGRESSION from "../content/progression.json" with { type: "json" };
+import { economy } from "./economy.js";
 import { normalizeAvatar, randomAvatar, validateAvatar } from "../avatar/index.js";
 
 export const PLAYER_KEY = "churchill_player_v1";
@@ -54,7 +55,9 @@ let memory = null; // la última versión buena, por si el almacenamiento no res
 /** Un personaje nuevo al azar: la semilla es una tirada de dados de esta instalación. */
 export function freshAvatar() {
   const roll = (globalThis.crypto?.getRandomValues?.(new Uint32Array(1))[0]) ?? Date.now();
-  return randomAvatar(`player:${roll}`);
+  const look = randomAvatar(`player:${roll}`);
+  // sólo con accesorios que ya son del jugador: los demás se compran
+  return { ...look, accessories: look.accessories.filter((a) => economy.ownsAccessory(a.id)) };
 }
 
 function sanitize(raw) {

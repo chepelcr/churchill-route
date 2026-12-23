@@ -66,14 +66,16 @@ export function tagadaDish(V, rM, M) {
   const dir = M.clock * V.tilt.speed * TAU + M.ph, live = 0.55 + 0.45 * sin(M.clock * 0.6 + M.ph);
   return tilted([0, 0, mix(V.restM, V.hubM, M.power) + M.power * V.tilt.hopM * Math.abs(sin(M.clock * V.tilt.speed * TAU * 2 + M.ph))], M.spin, dir, V.tilt.deg * Math.PI / 180 * live * M.power);
 }
-/** El brazo `i` del pulpo: su ángulo, su elevación, y su carro. Parado, el brazo baja hasta dejar el carro a ras. */
+/** El brazo `i` del pulpo: su ángulo, su elevación, y su carro, parado ENCIMA de la punta. El brazo es un cuello de cisne
+ *  (`armPath`, en su propio marco: [fracción del largo, metros de alto]) que gira en la columna; quieto, baja hasta dejar el
+ *  carro a ras de la plataforma, y andando el carro se ladea con él (`tiltK`). */
 export function octopusArm(V, rM, M, i) {
-  const L = V.armK * rM, a = i / V.arms * TAU + M.spin, drop = V.hangM + V.carM[2];
-  const low = Math.asin(max(-0.9, min(0.9, (V.baseM + 0.15 + drop - V.hubM) / L)));
+  const L = V.armK * rM, a = i / V.arms * TAU + M.spin, tip = V.armPath.at(-1)[1] + V.postM, r = Math.hypot(L, tip);
+  const low = Math.asin(max(-0.9, min(0.9, (V.baseM + 0.15 - V.hubM) / r))) - Math.atan2(tip, L);
   const live = (V.lift.deg + V.lift.swingDeg * sin(M.clock * V.lift.speed * TAU + i * TAU / V.arms * 3 + M.ph)) * Math.PI / 180;
   const el = mix(low, live, M.power);
-  const end = [cos(a) * L * cos(el), sin(a) * L * cos(el), V.hubM + L * sin(el)];
-  return { a, el, end, car: turned(a + Math.PI / 2 + M.power * sin(M.clock * V.carSpin * TAU + i) * V.carSwing, [end[0], end[1], end[2] - drop]) };
+  const out = L * cos(el) - tip * sin(el), end = [cos(a) * out, sin(a) * out, V.hubM + L * sin(el) + tip * cos(el)];
+  return { a, el, car: tilted(end, a + Math.PI / 2 + M.power * sin(M.clock * V.carSpin * TAU + i) * V.carSwing, a, -el * V.tiltK * M.power) };
 }
 export function swingsCrown(V, rM, M) {
   return tilted([0, 0, mix(V.chainM + V.restM, V.crownM, M.power)], M.spin, M.clock * 0.35 + M.ph, V.tiltDeg * Math.PI / 180 * M.power);

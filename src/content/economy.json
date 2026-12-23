@@ -231,6 +231,13 @@
     ]
   },
 
+  "accessories": {
+    "_note": "LOS ACCESORIOS DE TU PERSONAJE (tienda → Accesorios). `free` vienen con el juego; los demás se compran, a su precio en monedas. `urtech` es el atuendo de DJ Urtech (`avatars.json → wear`); `classic`, los accesorios de siempre del editor (ids del catálogo de Tsuru). Quien ya llevaba uno puesto lo conserva.",
+    "free": ["glasses", "earrings", "cap"],
+    "urtech": { "headphones": 320, "sleeveless": 220, "chain": 180, "bracelet": 90 },
+    "classic": { "sunglasses": 150, "necklace": 110, "scarf": 90, "hat": 130, "headband": 70 }
+  },
+
   "coinPacks": {
     "_note": "REAL MONEY. `productId` is a Play Billing CONSUMABLE product id and it must match what is configured in the Play Console exactly — a typo here is a purchase that takes the money and credits nothing. `usd` is display copy only; the store is the authority on what a player is actually charged in their own currency.",
     "list": [

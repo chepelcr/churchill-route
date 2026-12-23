@@ -346,7 +346,8 @@ function animateRide(walk, item, trip) {
   walk.footHeightM = positionRider(walk.actor, item, trip, phase, inChair());
   if (!trip.brake && trip.elapsed >= rideDuration) {
     resumeRide(phase);
-    walk.cameraFacing = walk.lookYaw = walk.actor.ang;
+    walk.cameraFacing = walk.lookYaw = trip.cam?.yaw ?? walk.actor.ang;
+    if (trip.cam) walk.handoff = { arm: trip.cam, k: 0 };
     walk.cam = null;
     delete walk.visit;
   }

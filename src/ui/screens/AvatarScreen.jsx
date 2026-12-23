@@ -2,12 +2,13 @@ import CategoryBar from "../CategoryBar.jsx";
 import { economy } from "../../game/economy.js";
 import { band, dressForVilla, heldFor } from "../../avatar/holiday.js";
 import { SportTiles } from "../SportKit.jsx";
+import { LockTile, WearTiles } from "../WearShelf.jsx";
 import React, { useMemo, useRef, useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { sfx } from "../../game/audio.js";
 import { ONBOARDING_VERSION, freshAvatar } from "../../game/profile.js";
-import { HEAD_ROWS, catalog, composeAvatar, cropSprite, normalizeAvatar, pieceColor } from "../../avatar/index.js";
+import { HEAD_ROWS, WEAR, catalog, composeAvatar, cropSprite, normalizeAvatar, pieceColor, toggleAccessory as withAccessory, toggleWear } from "../../avatar/index.js";
 import Icon from "../Icon.jsx";
 import TurnRow from "../avatar/TurnRow.jsx";
 import Slots from "../Slots.jsx";
@@ -63,6 +64,8 @@ const piece = (slot, id, current) => {
   return { id, color: (current?.id === id && current.color) || entry?.color };
 };
 const groupOf = (id) => catalog.slots.accessory.find((a) => a.id === id)?.group;
+// las piezas de Urtech siguen puestas al cambiar de traje
+const keepWear = (g) => Object.fromEntries(WEAR.map((id) => [id, g[id]]));
 
 export default function AvatarScreen({ firstTime = false, profile, onSave, onBack, onDone }) {
   const t = useT();
@@ -168,16 +171,12 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
   const tiles = (key, children) => <div key={key} className="avatar-tiles" role="radiogroup">{children}</div>;
   const accIds = value.accessories.map((a) => a.id);
   const toggleAccessory = (id) => {
-    if (groupOf(id) === "head") setGear(prev => ({ ...prev, hat: null }));
-    if (accIds.includes(id)) {
-      set({ accessories: value.accessories.filter((a) => a.id !== id) });
-      if (focusAcc === id) setFocusAcc(null);
-      return;
-    }
-    const kept = value.accessories.filter((a) => groupOf(a.id) !== groupOf(id));
-    if (kept.length >= catalog.limits.accessories) return;
-    set({ accessories: [...kept, piece("accessory", id)] });
-    setFocusAcc(id);
+    if (groupOf(id) === "head") setGear((g) => ({ ...g, hat: null, headphones: false }));
+    if (groupOf(id) === "neck") setGear((g) => ({ ...g, chain: false }));
+    const next = withAccessory(value, id);
+    if (!next) return;
+    set({ accessories: next.accessories });
+    setFocusAcc(accIds.includes(id) ? null : id);
   };
   const focused = value.accessories.find((a) => a.id === focusAcc
     && catalog.slots.accessory.find((i) => i.id === a.id)?.tint !== false);
@@ -202,12 +201,12 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     ], true)],
     top: () => [
       heading("top.h", t("avatar.tab.top"), !value.dress && value.top ? label("top", value.top.id) : null),
-      tiles("top.tiles", catalog.slots.top.map((p, i) => tile(p.id, !value.dress && !gear.jersey && value.top?.id === p.id, label("top", p.id),
-        () => { setGear((g) => ({ ...g, jersey: null })); set({ dress: null, top: piece("top", p.id, value.top), bottom: value.bottom ?? piece("bottom", "jeans") }); },
+      tiles("top.tiles", catalog.slots.top.map((p, i) => tile(p.id, !value.dress && !gear.jersey && !gear.sleeveless && value.top?.id === p.id, label("top", p.id),
+        () => { setGear((g) => ({ ...g, jersey: null, sleeveless: false })); set({ dress: null, top: piece("top", p.id, value.top), bottom: value.bottom ?? piece("bottom", "jeans") }); },
         art(thumbs.top[i])))),
       !value.dress && value.top ? swatches("topc", catalog.swatches, pieceColor("top", value.top),
         (color) => set({ top: { ...value.top, color } })) : <p key="topn" className="avatar-note">{t("avatar.dressNote")}</p>,
-      <SportTiles key="sport.top" piece="shirt" worn={gear.suit ? null : gear.jersey} onPick={(kit) => setGear((g) => ({ ...g, ...(kit ? OFF_SUIT : null), jersey: kit }))} />,
+      <SportTiles key="sport.top" piece="shirt" worn={gear.suit ? null : gear.jersey} onPick={(kit) => setGear((g) => ({ ...g, ...(kit ? { ...OFF_SUIT, sleeveless: false } : null), jersey: kit }))} />,
     ],
     bottom: () => [
       heading("bottom.h", t("avatar.tab.bottom"), !value.dress && value.bottom ? label("bottom", value.bottom.id) : null),
@@ -224,7 +223,7 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
         none("none", !value.dress, t("avatar.noDress"),
           () => set({ dress: null, top: value.top ?? piece("top", "tee"), bottom: value.bottom ?? piece("bottom", "jeans") })),
         ...catalog.slots.dress.map((p, i) => tile(p.id, value.dress?.id === p.id, label("dress", p.id),
-          () => { setGear((g) => ({ ...g, jersey: null, shorts: null })); set({ dress: piece("dress", p.id, value.dress), top: null, bottom: null }); }, art(thumbs.dress[i]))),
+          () => { setGear((g) => ({ ...g, jersey: null, shorts: null, sleeveless: false })); set({ dress: piece("dress", p.id, value.dress), top: null, bottom: null }); }, art(thumbs.dress[i]))),
       ]),
       value.dress ? swatches("dressc", catalog.swatches, pieceColor("dress", value.dress),
         (color) => set({ dress: { ...value.dress, color } })) : null,
@@ -248,14 +247,26 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
       heading("suits.h", t("avatar.tab.suits")),
       <div className="holiday-choices" key="suit">
         <button type="button" className="btn secondary" aria-pressed={!gear.suit}
-          onClick={() => setGear((g) => ({ jersey: g.jersey, shorts: g.shorts }))}>{t("holiday.plain")}</button>
+          onClick={() => setGear((g) => ({ ...keepWear(g), jersey: g.jersey, shorts: g.shorts }))}>{t("holiday.plain")}</button>
         <button type="button" className="btn gold" disabled={!economy.hasHoliday("uniform")}
-          aria-pressed={!!gear.suit} onClick={() => setGear((g) => ({ jersey: g.jersey, shorts: g.shorts, ...band }))}>{t("holiday.uniform")}</button>
+          aria-pressed={!!gear.suit} onClick={() => setGear((g) => ({ ...keepWear(g), jersey: g.jersey, shorts: g.shorts, ...band }))}>{t("holiday.uniform")}</button>
       </div>,
       heading("suits.help", t(economy.hasHoliday("uniform") ? "holiday.edit" : "holiday.locked")),
       gear.drum && <p className="holiday-hint" key="suit.hands">{t("holiday.hands")}</p>,
     ],
     accessories: () => [
+      heading("acc.h", t("avatar.accessoryLimit", { n: catalog.limits.accessories })),
+      <div key="acc" className="avatar-tiles" role="group">
+        {catalog.slots.accessory.map((a, i) => (
+          <LockTile key={a.id} id={a.id} on={accIds.includes(a.id)} name={label("accessory", a.id)}
+            onPick={() => { sfx.play("menu_move"); toggleAccessory(a.id); }}>{art(thumbs.accessory[i])}</LockTile>
+        ))}
+      </div>,
+      focused ? heading("accc.h", t("avatar.color"), label("accessory", focused.id)) : null,
+      focused ? swatches("accc", catalog.swatches, pieceColor("accessory", focused),
+        (color) => set({ accessories: value.accessories.map((a) => (a.id === focused.id ? { ...a, color } : a)) })) : null,
+      heading("wear.h", t("wear.shelf.urtech")),
+      <WearTiles key="wear" gear={gear} onPick={(id) => { sfx.play("menu_move"); setGear((g) => toggleWear(g, id)); }} />,
       heading("season.h", t("holiday.tab")),
       <p className="holiday-hint" key="season.hands">{t("holiday.hands")}</p>,
       <div className="holiday-choices" key="season">
@@ -264,18 +275,10 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
           const isOn = head ? gear.hat === id : !!gear[id];
           return <button key={id} className={"btn " + (isOn ? "gold" : "secondary")}
             disabled={!economy.hasHoliday(id)} aria-pressed={isOn}
-            onClick={() => setGear(head ? { ...gear, hat: isOn ? null : id }
+            onClick={() => setGear(head ? { ...gear, headphones: false, hat: isOn ? null : id }
                 : { ...gear, drum: false, cane: false, staff: false, [id]: !isOn })}>{t("holiday." + id)}</button>;
         })}
       </div>,
-      heading("acc.h", t("avatar.accessoryLimit", { n: catalog.limits.accessories })),
-      <div key="acc" className="avatar-tiles" role="group">
-        {catalog.slots.accessory.map((a, i) => tile(a.id, accIds.includes(a.id), label("accessory", a.id),
-          () => toggleAccessory(a.id), art(thumbs.accessory[i]), true))}
-      </div>,
-      focused ? heading("accc.h", t("avatar.color"), label("accessory", focused.id)) : null,
-      focused ? swatches("accc", catalog.swatches, pieceColor("accessory", focused),
-        (color) => set({ accessories: value.accessories.map((a) => (a.id === focused.id ? { ...a, color } : a)) })) : null,
     ],
     wheelchair: () => [
       heading("chair.h", t("avatar.wheelchair"),

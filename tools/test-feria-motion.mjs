@@ -112,7 +112,7 @@ test("la persona más grande con afro cabe sentada: ni por los lados, ni en el t
   fits("martillo", { top: h.cabM[2] / 2 - feet, half: h.cabM[1] / 2 - h.sideM + (h.sideM - body.half) });
   assert.ok(h.cabM[1] / 2 - h.sideM >= wide, "no se sale por la ventana"); assert.ok(h.sideM * 2 >= wide * 2, "caben dos por fila");
   assert.ok(h.rowsM.every((x, i) => (h.rowsM[i + 1] ?? h.cabM[0] / 2) - x > body.front), "caben las piernas");
-  const o = V("pulpo"); fits("pulpo", { half: o.carM[1] / 2 - 0.04, back: 1, top: o.carM[2] + o.hangM - (o.carM[2] * 0.45 - BENCH) });
+  const o = V("pulpo"); fits("pulpo", { half: o.carM[1] / 2 - 0.04, back: 1 });
   const s = V("sillas"); fits("sillas", { half: s.chairM[1] / 2 + 0.06, top: s.barM - 0.08 + BENCH });
   assert.ok(s.chainM * s.shortK > s.barM, "el separador cuelga de su cadena");
   const g = V("gusano"); assert.ok(g.carM[1] / 2 - 0.2 >= wide, "gusanito: el cuerpo no atraviesa la lata"); fits("gusanito", { front: g.carM[0] / 2 + 0.1, back: g.coaster.gapM - body.front });

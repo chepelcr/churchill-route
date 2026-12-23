@@ -460,6 +460,12 @@
           "when": "onColors"
         },
         {
+          "id": "wear",
+          "region": "main",
+          "when": "onWear",
+          "note": "los accesorios del personaje: el atuendo de DJ Urtech y los de siempre (`content/economy.json → accessories`)"
+        },
+        {
           "id": "sport",
           "region": "main",
           "when": "onSport",

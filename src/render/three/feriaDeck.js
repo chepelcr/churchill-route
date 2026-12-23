@@ -49,6 +49,9 @@ function geometry(lot) {
 export function createFeriaDeck(applyLamps, anisotropy) {
   const group = new Group(), built = new Map();
   group.name = "tablado";
+  // con el suelo de cerca (`ground.js`): sobre él y DEBAJO del mapa que se desvanece mientras baja la cámara. Con el
+  // tablado invisible en ese paso se veía la playa de abajo
+  group.renderOrder = -1;
   const depthOnly = new MeshBasicMaterial({ colorWrite: false });
   let mat = null;
   // siempre la paleta del día: en 3D la hora la pone la luz
@@ -79,7 +82,7 @@ export function createFeriaDeck(applyLamps, anisotropy) {
       if (!it) built.set(lot, it = build(lot));
       it.visible = true;
       it.material = mixed ? depthOnly : mat;
-      it.renderOrder = -1;
+      it.renderOrder = 0.5;
     }
   }
   return { group, update };

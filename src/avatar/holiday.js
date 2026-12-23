@@ -1,4 +1,5 @@
 import { wearKit } from "./kits.js";
+import { WEAR, wearPieces } from "./wear.js";
 import { lanternDesign } from "../domain/villaLights.js";
 
 // La ropa de Churchill se superpone al perfil de Tsuru. Al quitarla reaparece el atuendo original.
@@ -7,7 +8,7 @@ export const products = { uniform: 200, bandHat: 50, drum: 75, santa: 75, lanter
 // Los dos bastones se llevan en la misma mano: el de caramelo (`cane`) o el de madera de José (`staff`).
 export const STICKS = ["cane", "staff"];
 export function dressForVilla(profile, gear, live = false) {
-  if (!profile || !gear || !(gear.hat || gear.suit || gear.drum || gear.jersey || gear.shorts)) return profile;
+  if (!profile || !gear || !(gear.hat || gear.suit || gear.drum || gear.jersey || gear.shorts || WEAR.some((id) => gear[id]))) return profile;
   // la camiseta y la pantaloneta de fútbol (`football.json`) van debajo: el uniforme de banda manda sobre ellas
   const sport = !gear.suit && (gear.jersey || gear.shorts);
   const result = sport ? wearKit(profile, { shirt: gear.jersey, shorts: gear.shorts }) : { ...profile };
@@ -20,7 +21,8 @@ export function dressForVilla(profile, gear, live = false) {
   result.accessories = profile.accessories.filter(a => !(gear.hat && ["cap", "hat", "headband"].includes(a.id)));
   if (gear.hat) result.accessories.push({ id: gear.hat, color: "#cc283a" });
   if (gear.drum && !live) result.accessories.push({ id: "drum", color: "#b52039" });
-  return result;
+  // las piezas de Urtech van encima; el uniforme de banda tapa la camiseta y el gorro, los audífonos
+  return wearPieces(result, WEAR.filter((id) => gear[id] && !(id === "sleeveless" && (gear.suit || gear.jersey)) && !(id === "headphones" && gear.hat)));
 }
 
 // Equipar cambia la selección. Subir a una atracción sólo libera las manos durante la visita.

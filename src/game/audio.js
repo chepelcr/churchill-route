@@ -11,6 +11,7 @@ import {
   seededNoise, tone as toneStep,
 } from "../audio/recipe.js";
 import { createRadio } from "../audio/radio.js";
+import { createDjSet } from "../audio/djSet.js";
 import { renderSong } from "../audio/carol.js";
 
 const MUTE_KEY = "churchill_muted_v1";
@@ -65,7 +66,7 @@ function djLive(near) {
   }
   return !!live?.on;
 }
-let djV = null;         // { gain, filter, nextAt, bar } — DJ Urtech on the Paseo
+let djV = null;         // { gain, filter, level, set } — DJ Urtech on the Paseo
 // LA VILLA NAVIDEÑA (`audio.json → villa`): sus canciones en ciclo. Una sola reproducción para todos los parlantes,
 // que se pausa al salir del parque y sigue donde iba al volver
 const VILLA = AUDIO.villa || { playlist: [], songs: {}, level: 0.75 };
@@ -258,11 +259,8 @@ function unlock() {
 
   // DJ URTECH — the set outside La Takería, on the Paseo.
   //
-  // Everything else in this file is AMBIENCE; this is MUSIC, and the difference
-  // is that music has a clock. So the voice owns a bar counter and schedules a
-  // bar at a time (like `iceCream`, and for the same reason: a scheduled note
-  // must be droppable the instant the player drives away). What it is: a
-  // four-on-the-floor kick, an offbeat hat, and a filtered saw bassline.
+  // Everything else in this file is AMBIENCE; this is MUSIC: a set of songs (`voices.dj.songs`), mixed one into the
+  // next by `src/audio/djSet.js`, which owns the bar clock and drops what is queued when you leave.
   //
   // DISTANCE IS A FILTER, NOT A FADER. A sound system heard from two blocks
   // away is not quieter techno, it is the kick and nothing else — so the level
@@ -272,7 +270,8 @@ function unlock() {
   const djF = ctx.createBiquadFilter();
   djF.type = "lowpass"; djF.frequency.value = DJ.filter.farHz; djF.Q.value = 0.9;
   djF.connect(djG); djG.connect(busOf("dj"));
-  djV = { gain: djG, filter: djF, nextAt: 0, bar: 0, level: 0 };
+  // cada visita empieza el set en otra de sus canciones (`voices.dj.songs`), y de ahí sigue en orden
+  djV = { gain: djG, filter: djF, level: 0, set: createDjSet(ctx, djF, noiseBuf, DJ, Math.floor(Math.random() * DJ.songs.length)) };
 
   // ICE-CREAM CART — its music box plays while you drive it. Notes are scheduled into this dedicated gain so a
   // delivery, spill, pause or vehicle swap can silence an in-flight phrase
@@ -771,7 +770,7 @@ export const sfx = {
   // DJ URTECH: 0..1 by distance, called every physics frame.
   //
   // The level does two things at once. It rides the GAIN, as every other voice
-  // does — and it opens the LOWPASS from 260 Hz to ~4 kHz, which is what turns
+  // does — and it opens the LOWPASS from `farHz` to `nearHz`, which is what turns
   // "quieter" into "closer": from down the Paseo you get the kick through the
   // wall of the night, and only at the booth do the hats and the bassline
   // arrive. One bar is scheduled at a time so driving away silences the set on
@@ -784,31 +783,8 @@ export const sfx = {
     djV.gain.gain.setTargetAtTime(a * DJ.level, now, 0.25);
     djV.filter.frequency.setTargetAtTime(DJ.filter.farHz + a * a * (DJ.filter.nearHz - DJ.filter.farHz), now, 0.3);
     // la transmisión en vivo, si hay una y está sonando; mientras conecta o si se cae, el set de siempre
-    if (djLive(a > 0.01)) { djV.nextAt = Math.max(djV.nextAt, now); return; }
-    if (a <= 0.01) { djV.nextAt = Math.max(djV.nextAt, now); return; }
-    const beat = 60 / DJ.bpm, bar = beat * 4;
-    if (now < djV.nextAt - bar * 0.5) return;      // this bar is already queued
-    const t0 = Math.max(now + 0.05, djV.nextAt);
-    const bass = [55, 55, 82.4, 55, 65.4, 55, 73.4, 82.4];   // A1 … a two-bar walk
-    for (let i = 0; i < 4; i++) {
-      // el bombo — a pitch-swept sine is a kick; a click on top is the beater
-      tone({ type: "sine", from: 130, to: 44, dur: 0.20, gain: 0.42,
-             at: t0 - now + i * beat, destination: djV.filter });
-      tone({ type: "square", from: 1100, to: 240, dur: 0.02, gain: 0.10,
-             at: t0 - now + i * beat, destination: djV.filter });
-      // el hi-hat, a contratiempo
-      tone({ type: "square", from: 8200, to: 7000, dur: 0.035, gain: 0.06,
-             at: t0 - now + i * beat + beat / 2, destination: djV.filter });
-      // el bajo, dos notas por tiempo
-      for (const half of [0, 0.5]) {
-        const n = bass[(djV.bar * 4 + i * 2 + half * 2) % bass.length];
-        tone({ type: "sawtooth", from: n, dur: beat * 0.42, gain: 0.16,
-               at: t0 - now + (i + half) * beat, filterHz: 900,
-               destination: djV.filter });
-      }
-    }
-    djV.bar = (djV.bar + 1) % 2;
-    djV.nextAt = t0 + bar;
+    if (djLive(a > 0.01) || a <= 0.01) { djV.set.tick(false); return; }
+    djV.set.tick(true);
   },
 
   /** Pone (o quita, con null) la transmisión en vivo del DJ sin tocar el registro. */
@@ -881,6 +857,7 @@ export const sfx = {
       radio: radioV ? radioV.level : null,
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,
+      djSong: djV ? djV.set.song : null,
       buses: Object.fromEntries(Object.entries(buses).map(([id, g]) => [id, g.gain.value])),
     };
   },
@@ -903,7 +880,7 @@ export const sfx = {
     if (djV) {
       djLive(false);
       djV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
-      djV.nextAt = ctx.currentTime;
+      djV.set.stop();
     }
     if (radioV) radioV.stop();
   },

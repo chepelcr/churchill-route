@@ -87,6 +87,8 @@ export function paintPalette(key) {
   return COLORS.filter(c => c !== stock && (!ids || ids.includes(c.id) || !catalogColors.has(c.id)
     || p.paintByVehicle[key]?.includes(c.id) || p.paintCredits.includes(c.id)));
 }
+/** Los accesorios del personaje: `free`, `urtech` (el atuendo del DJ) y `classic` (los de siempre), con su precio. */
+export const ACCESSORIES = CATALOG.accessories;
 /** Play Billing consumable products. */
 export const COIN_PACKS = CATALOG.coinPacks.list;
 
@@ -320,7 +322,24 @@ export const economy = {
     emit();
     return true;
   },
+  // --- los accesorios (`economy.json → accessories`): los de DJ Urtech y los de siempre ---
+  accessoryPrice(id) { return ACCESSORIES.urtech[id] ?? ACCESSORIES.classic[id] ?? 0; },
+  ownsAccessory(id) { return !this.accessoryPrice(id) || !!state.progress?.ownedItems?.includes("acc-" + id); },
+  buyAccessory(id) {
+    const price = this.accessoryPrice(id);
+    if (this.ownsAccessory(id) || !this.canAfford(price)) return false;
+    state.progress.coins -= price;
+    state.progress.ownedItems.push("acc-" + id);
+    emit();
+    return true;
+  },
+  /** Lo que un personaje ya llevaba puesto antes de que se vendiera sigue siendo suyo. */
+  keepWorn(avatar) {
+    const had = (avatar?.accessories || []).filter((a) => !this.ownsAccessory(a.id)).map((a) => "acc-" + a.id);
+    if (had.length) { state.progress.ownedItems.push(...had); emit(); }
+  },
   saveGear(gear) {
+    if (Object.keys(ACCESSORIES.urtech).some((id) => gear[id] && !this.ownsAccessory(id))) return false;
     if (gear.jersey && !this.ownsSport("shirt", gear.jersey) || gear.shorts && !this.ownsSport("shorts", gear.shorts)) return false;
     if (gear.suit && !this.hasHoliday("uniform") || gear.hat && !this.hasHoliday(gear.hat)
       || gear.drum && !this.hasHoliday("drum") || gear.cane && !this.hasHoliday("cane")

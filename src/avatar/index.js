@@ -16,3 +16,4 @@ export { crownRows, statureOf } from "./voxel.js";
 export { portraitHead } from "./busts.js";
 export { kitColor, kitOf, wearKit } from "./kits.js";
 export { performerLook } from "./performers.js";
+export { WEAR, toggleWear, toggleAccessory } from "./wear.js";

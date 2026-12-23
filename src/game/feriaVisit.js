@@ -4,6 +4,7 @@
 // El juego y su movimiento son los de siempre (`feriaRides.js`, `feriaMotion.js`): mientras vas montado los avanza ESTE
 // paso y no el reloj del render, así que la pausa también lo detiene. Los chocones se manejan. Perillas:
 // `feriaAssets.json → $rides` y `<juego>.view3d.ride`.
+import EFFECTS from "../assets/effects.json" with { type: "json" };
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
@@ -55,7 +56,7 @@ export function mountRide(walk, footing = () => true) {
   walk.visit = {
     feria: true, id: A.id, kind: A.kind, ride, M, seat: null, gates: G, dock: rim ? G.in.a : S.dock, dockOut: rim ? G.out.a : S.dock, drive: !!S.drive,
     path: [from, ...wayAround(V, rM, from, beyond(G.in, GATE_OUT), GATE_OUT, ok)], leg: { step: 0, h: 0 },
-    stage: "walk", elapsed: 0, k: 0, view: "seat", near: 0, inside: 0, look: { yaw: 0, pitch: 0 }, orbit: { yaw: 0, pitch: 0 }, start: { ...walk.actor },
+    stage: "walk", elapsed: 0, k: 0, view: "seat", out: 0, inside: 0, look: { yaw: 0, pitch: 0 }, orbit: { yaw: 0, pitch: 0 }, start: { ...walk.actor },
     away: outsideYaw(ride, atan2(G.in.p[1], G.in.p[0]) + ride.rot),
   };
   walk.vx = walk.vy = 0;
@@ -168,14 +169,17 @@ export function updateFeriaVisit(walk, dt, want) {
     openGate(ride, M, "out", seat, false);
     dropFeriaVisit(walk);
     walk.footHeightM = 0; walk.cam = null; walk.checkPath = true;
-    walk.lookYaw = walk.cameraFacing = walk.actor.ang;
+    walk.lookYaw = walk.cameraFacing = trip.cam?.yaw ?? walk.actor.ang;
+    if (trip.cam && !trip.fixed) walk.handoff = { arm: trip.cam, k: 0 };
     delete walk.visit;
     return true;
   }
-  // la cámara: `near` despega de la de caminar, `inside` entra al asiento
-  const aboard = trip.stage === "board" || trip.stage === "ride" || trip.stage === "brake", ease = (v, on, s) => clamp(v + (on ? dt : -dt) / s, 0, 1);
-  trip.near = ease(trip.near, trip.stage !== "away" && (trip.stage !== "leave" || trip.k > 0.5), 1.4);
-  trip.inside = ease(trip.inside, trip.view === "seat" && !trip.fixed && aboard && (trip.stage !== "board" || trip.k > 0.6), 0.9);
+  // la cámara (`render/cameras/rideCamera.js`): `inside` entra a los ojos de quien ya se sentó, y al bajar sale antes
+  // de que se pare; `out` se va a la vista de afuera. Con movimiento reducido, de afuera todo el rato
+  const C = EFFECTS.view3d.cameras.mount, aboard = trip.stage === "ride" || trip.stage === "brake" || (trip.stage === "board" && trip.k >= 1);
+  const ease = (v, on, s) => clamp(v + (on ? dt : -dt) / s, 0, 1);
+  trip.out = ease(trip.out, trip.fixed ? trip.stage !== "away" : aboard && trip.view !== "seat", C.outS);
+  trip.inside = ease(trip.inside, trip.view === "seat" && !trip.fixed && aboard, C.insideS);
   return true;
 }
 /** Si se corta el paseo (salir al menú), el juego vuelve a andar solo. */

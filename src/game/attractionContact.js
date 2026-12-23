@@ -12,22 +12,26 @@ export const FACING_OFFSET = Object.freeze({ "+x": 0, "+y": -Math.PI / 2, "-x": 
 /** El radio con el que se dibuja y choca un juego (px). */
 export const contactR = (A) => (A.r || 24) * (AT.scaleByKind?.[A.kind] ?? 1);
 
-/** ¿El punto `p` (px), con `padPx` de cuerpo, está adentro del juego `A`? El borde por donde sale y su normal, o null. */
-export function attractionContact(A, p, padPx) {
-  const r = contactR(A), dx = p.x - A.x, dy = p.y - A.y, art = FERIA[A.kind], deck = art?.view3d?.deckK;
+/** `ppm`: píxeles por metro del mundo — quien llama lo sabe, y así este módulo no arrastra el mundo entero.
+ * ¿El punto `p` (px), con `padPx` de cuerpo, está adentro del juego `A`? El borde por donde sale y su normal, o null. */
+export function attractionContact(A, p, padPx, ppm) {
+  const r = contactR(A), dx = p.x - A.x, dy = p.y - A.y, art = FERIA[A.kind], V = art?.view3d;
+  // su planta en px: la cerca con sus puertas (`gates.rectM`, metros) o la del arte (`deckK`, radios)
+  const deck = V?.gates?.rectM?.map((m) => m * ppm) ?? V?.deckK?.map((k) => k * r);
   if (deck) {
     const rot = (A.ang || 0) + FACING_OFFSET[art.facing || "+x"], c = Math.cos(rot), s = Math.sin(rot);
     // en el marco del arte, desde el ORIGEN de la forma: `originK` la corre dentro de su marco
     const [ou, ov] = (art.view3d.originK || [0, 0]).map((k) => k * r);
     const u = dx * c + dy * s - ou, v = -dx * s + dy * c - ov;
-    const u0 = deck[0] * r - padPx, v0 = deck[1] * r - padPx, u1 = deck[2] * r + padPx, v1 = deck[3] * r + padPx;
+    const u0 = deck[0] - padPx, v0 = deck[1] - padPx, u1 = deck[2] + padPx, v1 = deck[3] + padPx;
     if (u <= u0 || u >= u1 || v <= v0 || v >= v1) return null;
     // sale por el borde más cercano: de lado, por el costado; de frente, por el frente
     const pen = [[u - u0, -1, 0], [u1 - u, 1, 0], [v - v0, 0, -1], [v1 - v, 0, 1]].sort((a, b) => a[0] - b[0])[0];
     const lu = (pen[1] ? (pen[1] < 0 ? u0 : u1) : u) + ou, lv = (pen[2] ? (pen[2] < 0 ? v0 : v1) : v) + ov;
     return { x: A.x + lu * c - lv * s, y: A.y + lu * s + lv * c, nx: pen[1] * c - pen[2] * s, ny: pen[1] * s + pen[2] * c };
   }
-  const reach = r * AT.radiusScale + padPx, d2 = dx * dx + dy * dy;
+  // un juego con su cerca choca donde está la cerca
+  const reach = (art?.view3d?.gates?.ringM ? art.view3d.gates.ringM * ppm : r * AT.radiusScale) + padPx, d2 = dx * dx + dy * dy;
   if (d2 > reach * reach) return null;
   const d = Math.sqrt(d2) || 0.0001;
   // en el centro exacto no hay normal por dónde salir: se escoge una, o el carro se va a NaN

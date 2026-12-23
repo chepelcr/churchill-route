@@ -1,6 +1,7 @@
 // Un asiento en el mismo marco local para el modelo y para quien lo monta.
 // El muelle de entrada apunta al norte, la salida al sureste.
 // Dos juegos enfrentados. Cada plaza tiene su propio número.
+// (qué montura se VE en cada plaza es del tema: `materials.json → carousels.<tema>.seats`)
 export const choices = ["snow", "deer", "chestnut", "sleigh"];
 export const mounts = [...choices, ...choices];
 export const platform = 0.81, orbit = 0.66, saddle = platform + 1.51;

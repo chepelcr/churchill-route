@@ -1,0 +1,88 @@
+// LAS PUERTAS DE UN JUEGO DE LA FERIA — por una se entra y por la otra se sale. Puro: lo leen quien dibuja la puerta
+// (`c2d/feriaGates.js`), quien camina hasta ella (`feriaVisit.js`) y el choque (`attractionContact.js`).
+//
+// `feriaAssets.json → <juego>.view3d.gates`: un juego redondo da el radio de su cerca y el rumbo de cada puerta (`ringM`,
+// `inDeg`, `outDeg`); uno con plataforma, pista o estación, cada puerta con su lugar y hacia dónde da (`in`/`out`:
+// [u, v, rumbo en grados], en metros).
+import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
+
+export const GATE = FERIA.$rides.gate;
+const RAD = Math.PI / 180;
+const at = (g, k) => {
+  const a = (g.ringM ? g[`${k}Deg`] : g[k][2]) * RAD, n = [Math.cos(a), Math.sin(a)];
+  return { p: g.ringM ? [n[0] * g.ringM, n[1] * g.ringM] : g[k].slice(0, 2), n, a };
+};
+/** { in, out }: cada una su punto en el suelo, su normal hacia afuera y su rumbo. null si el juego no tiene. */
+export const gatesOf = (V) => V.gates ? { in: at(V.gates, "in"), out: at(V.gates, "out") } : null;
+/** El punto a `d` metros de la puerta: positivo afuera, negativo adentro. */
+export const beyond = (g, d) => [g.p[0] + g.n[0] * d, g.p[1] + g.n[1] * d];
+
+/** El camino por fuera del juego hasta `goal`: en arco si es redondo, doblando las esquinas si es un rectángulo.
+ *  `ok(punto)`: si se puede pisar; de los dos lados se toma el que se camina, y si ambos, el más corto. */
+export function wayAround(V, rM, from, goal, clearM, ok = () => true) {
+  const D = V.gates.rectM || V.deckK?.map((k) => k * rM);
+  const ways = [1, -1].map((dir) => {
+    const pts = [];
+    if (D) {
+      const [u0, v0, u1, v1] = [D[0] - clearM, D[1] - clearM, D[2] + clearM, D[3] + clearM];
+      const w = u1 - u0, h = v1 - v0, per = 2 * (w + h), corners = [0, w, w + h, 2 * w + h];
+      const xy = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+      const s = ([u, v]) => {
+        const d = [[Math.abs(v - v0), u - u0], [Math.abs(u - u1), w + v - v0], [Math.abs(v - v1), w + h + u1 - u], [Math.abs(u - u0), 2 * w + h + v1 - v]].sort((a, b) => a[0] - b[0])[0];
+        return ((d[1] % per) + per) % per;
+      };
+      const a = s(from), run = (((s(goal) - a) * dir % per) + per) % per;
+      corners.map((c, i) => [(((c - a) * dir % per) + per) % per, xy[i]]).filter(([d]) => d < run).sort((p, q) => p[0] - q[0]).forEach(([, p]) => pts.push(p));
+    } else {
+      const a = Math.atan2(from[1], from[0]), TAU = Math.PI * 2, run = (((Math.atan2(goal[1], goal[0]) - a) * dir % TAU) + TAU) % TAU;
+      const r0 = Math.hypot(...from), R = Math.max(r0, Math.hypot(...goal)), n = Math.ceil(run / 0.15);
+      for (let i = 1; i < n; i++) { const q = a + dir * run * i / n, r = r0 + (R - r0) * Math.min(1, i / 3); pts.push([Math.cos(q) * r, Math.sin(q) * r]); }
+    }
+    pts.push(goal);
+    let len = 0, bad = 0, p = from;
+    for (const q of pts) {
+      const d = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(d));
+      for (let i = 1; i <= n; i++) if (!ok([p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n])) bad++;
+      len += d; p = q;
+    }
+    return { pts, cost: len + bad * 1000 };
+  });
+  return ways.sort((a, b) => a.cost - b.cost)[0].pts;
+}
+
+// ── LA PLATAFORMA Y SU ESCALERA ──  (`view3d.landing`: `hM` su alto, `edgeM` dónde empieza y `depthM` su fondo, desde el
+// centro del juego hacia la puerta; `wM` el largo; `own` si el juego ya trae su piso y sólo hace falta la escalera; `mirror`
+// si lleva otra igual del otro lado). La escalera baja derecho hacia cada puerta.
+const S = GATE.stairs;
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+/** La de la puerta `key`: su marco y sus medidas. `at(x, r, z)`: un punto a `x` de lado y `r` hacia la puerta. */
+export function landingOf(V, key) {
+  const L = V.landing, g = gatesOf(V)[key], s = [-g.n[1], g.n[0]], x = dot(g.p, s), at = (a, r, z = 0) => [s[0] * a + g.n[0] * r, s[1] * a + g.n[1] * r, z];
+  if (!L) return { g, s, x, at, h: 0, top: dot(g.p, g.n), foot: dot(g.p, g.n), n: 0 };
+  const top = L.edgeM + L.depthM, n = Math.max(1, Math.ceil(L.hM / S.riseM));
+  return { ...L, g, s, x, at, h: L.hM, top, n, foot: top + (n - 1) * S.runM + 0.12 };
+}
+/** De la puerta, por fuera, al borde de la plataforma: [u, v, alto]. */
+export function climb(V, key, outM) {
+  const L = landingOf(V, key), r = dot(L.g.p, L.g.n);
+  return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - 0.1, L.h)] : [])];
+}
+/** Dónde espera la fila de la puerta de entrada, de la primera persona hacia atrás, a lo largo de la cerca. */
+export function queueMarks(V, n, ok = () => true) {
+  const { in: g, out } = gatesOf(V), Q = FERIA.$rides.queue, R = V.gates.ringM, s = [-g.n[1], g.n[0]];
+  const line = (dir) => {
+    const marks = [];
+    for (let i = 0; i < n; i++) {
+      const d = GATE.wM / 2 + Q.firstM + i * Q.gapM;
+      let p, look;
+      if (R) { const r = R + Q.offM, a = g.a + dir * d / r; p = [Math.cos(a) * r, Math.sin(a) * r]; look = a - dir * Math.PI / 2; }
+      else { p = [g.p[0] + g.n[0] * Q.offM + s[0] * dir * d, g.p[1] + g.n[1] * Q.offM + s[1] * dir * d]; look = Math.atan2(-s[1] * dir, -s[0] * dir); }
+      if (!ok(p)) break;
+      marks.push([...p, look]);
+    }
+    return marks;
+  };
+  // del lado contrario al de la salida, si cabe
+  const far = dot([out.p[0] - g.p[0], out.p[1] - g.p[1]], s) > 0 ? -1 : 1, a = line(far), b = line(-far);
+  return a.length >= b.length ? a : b;
+}

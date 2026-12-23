@@ -136,6 +136,13 @@ const BY_ART = { playero: (pe) => drawPlayero(pe), jugador: (pe) => drawJugador(
 function drawPed(pe) { claimed3d("people", () => drawPedNow(pe)); }
 function drawPedNow(pe) {
   if (pe.editorNpc) { drawEditorNpc(pe); return; }
+  // la fila de un juego de la feria (`game/feriaGuests.js`): quien ya va sentado lo pinta su juego
+  if (pe.feriaGuest) {
+    if (pe.hidden) return;
+    if (!sink3d()?.avatar?.(pe, pe._avatar, { x: pe.x, y: pe.y, facing: pe.ang, baseM: pe.foot, rider: pe.rider, basis: pe.basis, reach: pe.reach, ph: pe.ph }))
+      paintPerson3d(pe, { ...lookOf("walker"), baseM: pe.foot, avatar: pe._avatar });
+    return;
+  }
   if (pe.villaGuest) {
     const avatar = avatarOf(pe);
     const reach = pe.activity === "christmas-mail" && pe.wait > 1.45
@@ -928,7 +935,9 @@ function drawPlayer(p, veh) {
 export function drawParkWalk(walk, p, veh) {
   const seated = walk.progress < 0.12;
   if (!walk.direct) paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
-  if (seated || (walk.photo && !walk.photo.subject)) return;
+  const trip = walk.visit?.feria ? walk.visit : null;
+  // desde tu asiento no te ves a vos: la cámara está en tus ojos
+  if (seated || (walk.photo && !walk.photo.subject) || (trip?.inside > 0.8 && !trip.drive)) return;
   // EL CAMINANTE ES TU PERSONAJE (`three/avatars.js`), con el paso que la simulación avanzó por distancia. Si su
   // modelo todavía se está tallando, ese cuadro sale la figura de siempre
   const gear = state.progress?.holiday?.gear;
@@ -938,13 +947,13 @@ export function drawParkWalk(walk, p, veh) {
   const SK = sink3d(), avatar = dressForVilla(state.player?.avatar, gear, true), chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
   // EN SILLA DE RUEDAS NO SE PONE DE PIE: mientras se baja (o se sube), la silla la espera vacía junto al vehículo y
   // la persona pasa sentada del asiento a ella; al llegar, la silla va con ella
-  const transfer = chair && walk.phase !== "walking";
+  const transfer = chair && (walk.phase !== "walking" || !!trip?.rider);
   if (transfer && SK?.avatar && avatar) {
-    const spot = walk.phase === "leaving" ? walk.step : walk.start;
+    const spot = trip ? trip.chairAt ??= { ...walk.actor } : walk.phase === "leaving" ? walk.step : walk.start;
     SK.avatar(walk.chairSpot ??= {}, avatar, { x: spot.x, y: spot.y, facing: walk.facing ?? walk.actor.ang, seated: true, chair, chairOnly: true });
   }
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
-    x: walk.actor.x, y: walk.actor.y, facing: walk.actor.ang, baseM: walk.footHeightM, gait: walk.gaitState,
+    x: walk.actor.x, y: walk.actor.y, facing: walk.actor.ang, baseM: walk.footHeightM, gait: walk.gaitState, basis: trip?.basis,
     seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
     reach: walk.visit?.reach ? { ...playing, ...walk.visit.reach } : walk.transfer?.reach || playing,
   })) return;

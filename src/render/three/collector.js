@@ -31,6 +31,7 @@ import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
 import { createAvatarLayer } from "./avatars.js";
 import { createCrowd } from "./crowd.js";
 import { createBeams } from "./beams.js";
+import { createParts } from "./parts.js";
 import { createPullArrow } from "./pullArrow.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
@@ -72,6 +73,7 @@ function statureK(free) {
 export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const ground = dropAt ? (x, y) => terrainZ(x, y) + dropAt(x, y) : terrainZ;
   const group = new Group();
+  const parts = createParts(group, materials);
   group.name = "recolector";
   // Dos fuentes cálidas a lo largo del lecho. La luz incide en la
   // geometría, así el primer plano ocluye el brillo al pasar ante la cuna.
@@ -393,7 +395,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         else commit(key, faces);
       };
       pending.push(flush);
-      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText, onPanel: rigPanel });
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText, onPanel: rigPanel,
+        onPart: (name, F, paint) => parts.add(name, x / ppm, ground(x, y), y / ppm, rot, F, paint) });
     },
     body(S, vars, veil) {
       if (!S || !S.tiers) return;
@@ -437,7 +440,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       if (tag === "player") playerPeople.add(owner);
       return avatars.draw(owner, profile, {
         // `baseAt`: el punto cuyo suelo es la base (el pesebre: su tarima se mide desde el centro del conjunto)
-        X: o.x / ppm, Z: o.y / ppm, Y: ground(...(o.baseAt || [o.x, o.y])) + (o.baseM || 0), facing: o.facing || 0,
+        X: o.x / ppm, Z: o.y / ppm, Y: ground(...(o.baseAt || [o.x, o.y])) + (o.baseM || 0), facing: o.facing || 0, basis: o.basis, visible: o.visible,
         // `heightM` exacto lo trae quien ya sabe su tamaño (el chofer, del tamaño de su vehículo)
         heightM: o.heightM ?? ACTORS.person3d.topM * statureK(sink.vehicleReal) * (o.scale || 1), gait: o.gait, seated: o.seated, rider: o.rider,
         arms: o.arms, jump: o.jump, ph: o.ph, chair: o.chair, rod: o.rod, roll: o.roll, helmet: o.helmet,
@@ -549,6 +552,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     fxFaces.reset();
     arrow.hide();
     beams.begin();
+    parts.begin();
     lenses.reset();
     tag = null;
     avatars.begin();
@@ -559,6 +563,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     // un aparejo que el pintor no vació con `flush()` se entrega igual
     for (const flush of pending) flush();
     pending.length = 0;
+    parts.end();
     for (const [key, ride] of rides) {
       if (ride.seen === frame) continue;
       ride.group.visible = false;

@@ -25,7 +25,7 @@ export function nullRig(x, y, rot, ppm) {
     ppm, C: [0, 0, 1e6], shadow: true, items: [], silhouette: null,
     P: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm],
     ground: (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm], rot, roll: 0,
-    ink: (k) => k, at() {}, flush() {}, line() {}, glowLine() {}, glowPoly() {}, poly() {}, dot() {}, glow() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {}, panel() {},
+    ink: (k) => k, at() {}, flush() {}, line() {}, glowLine() {}, glowPoly() {}, poly() {}, dot() {}, glow() {}, ball() {}, obox() {}, box() {}, wheel() {}, text() {}, panel() {}, part() {},
     circle: (o, e1, e2, r, n = 20, a0 = 0) => circlePts(o, e1, e2, r, n, a0),
     faces: () => true,
   };
@@ -45,7 +45,7 @@ function circlePts(o, e1, e2, r, n = 20, a0 = 0) {
  * Un aparejo que arma su pieza en `faces` (un `Faces` de `three/geometry.js`), parado en (x, y) px de mundo,
  * girado `rot`, con el suelo a `baseZ` metros. `onFlush()` se llama cuando el pintor termina (`R.flush()`).
  */
-export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces, onText = null, onPanel = null } = {}) {
+export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0, emissive = faces, onText = null, onPanel = null, onPart = null } = {}) {
   const c = Math.cos(rot), s = Math.sin(rot), X0 = x / ppm, Z0 = y / ppm;
   // la pieza ACOSTADA (`roll`): la misma vuelta alrededor de su eje largo que `c2d/rig3d.js → makeRig`, aplicada
   // a cada punto antes de llevarlo al mundo; las normales salen de los triángulos ya acostados
@@ -262,5 +262,6 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     },
     faces: () => true,
   };
+  if (onPart) R.part = onPart;   // una pieza rígida que se repite (`c2d/rigPiece.js`)
   return R;
 }

@@ -1,5 +1,6 @@
 import { deckRise } from "../../domain/feriaDeck.js";
 import { villaTour } from "./villaTour.js";
+import { RIDES, dirToWorld, toWorld } from "../../game/feriaVisit.js";
 import { gameEye } from "../camera.js";
 import { duration as lightDuration } from "../../domain/villaLights.js";
 // LAS CÁMARAS — un contrato, varios modos y un director que los mezcla (`effects.json → view3d`).
@@ -110,6 +111,35 @@ export function gamePose(frame) {
  * ajuste «Zoom de la cámara» y del pellizco de la partida (`state.walkZoom`). El estado del resorte vive en `walk.cam`.
  */
 export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
+  const view = walkerPose(frame, walk, reducedMotion, dt), trip = walk.visit;
+  if (!trip?.feria) return view;
+  // MONTADO EN UN JUEGO DE LA FERIA (`game/feriaVisit.js`): de la cámara de caminar se pasa a verlo de afuera, y de ahí
+  // a los ojos de quien va sentado, que se ladea y se voltea con el juego. Con movimiento reducido, sólo de afuera.
+  trip.fixed = reducedMotion;
+  const { ride } = trip, R = ride.V.ride, [cx, cy, cz] = toWorld(ride, [0, 0, 0]), actor = walk.actor;
+  const yaw = trip.away + trip.orbit.yaw, el = Math.atan2(R.viewUpM - R.aimM * 0.6, R.viewM) + trip.orbit.pitch, dist = R.viewM / (gameState.walkZoom || 1);
+  const out = {
+    eye: [cx + Math.cos(yaw) * Math.cos(el) * dist * ppm, cy + Math.sin(yaw) * Math.cos(el) * dist * ppm, Math.max(cz + 1.2, cz + R.aimM * 0.8 + Math.sin(el) * dist)],
+    aim: [cx, cy, cz + R.aimM], up: [0, 0, 1], fovDeg: RIDES.outFovDeg,
+  };
+  let pose = blendPose(view.pose, out, smooth(trip.near));
+  if (trip.inside > 0 && trip.seatFrame) {
+    const F = trip.seatFrame, f = dirToWorld(ride, F.f), up = dirToWorld(ride, F.up), side = dirToWorld(ride, F.s), L = trip.look, S = RIDES.seat;
+    const at = (x, z) => toWorld(ride, [0, 1, 2].map((i) => F.p[i] + F.f[i] * x + F.up[i] * z)), cl = Math.cos(L.pitch);
+    let seat;
+    if (trip.drive) {
+      const C = RIDES.chase, a = Math.atan2(f[1], f[0]) + L.yaw, eye = at(0, C.upM);
+      trip.chase = trip.chase === undefined ? a : trip.chase + Math.atan2(Math.sin(a - trip.chase), Math.cos(a - trip.chase)) * (1 - Math.exp(-dt * 5));
+      seat = { eye: [actor.x - Math.cos(trip.chase) * C.backM * ppm, actor.y - Math.sin(trip.chase) * C.backM * ppm, eye[2]], aim: [actor.x + Math.cos(trip.chase) * 2.5 * ppm, actor.y + Math.sin(trip.chase) * 2.5 * ppm, eye[2] - C.upM + 1.1], up: [0, 0, 1], fovDeg: C.fovDeg };
+    } else {
+      const eye = at(S.aheadM, S.eyeM + (R.eyeUpM || 0)), d = [0, 1, 2].map((i) => (f[i] * Math.cos(L.yaw) + side[i] * Math.sin(L.yaw)) * cl + up[i] * (Math.sin(L.pitch) - S.downM / 6));
+      seat = { eye, aim: [eye[0] + d[0] * 6 * ppm, eye[1] + d[1] * 6 * ppm, eye[2] + d[2] * 6], up, fovDeg: S.fovDeg };
+    }
+    pose = blendPose(pose, seat, smooth(trip.inside));
+  }
+  return { blend: 1, pose: { ...pose, free: 1 } };
+}
+function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const C = CAM.walk, actor = walk.actor, a = walk.cameraFacing, c = Math.cos(a), s = Math.sin(a);
   const walking = walk.phase === "walking";
   const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y) + deckRise(actor.x, actor.y)
@@ -140,7 +170,7 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
       up: [0, 0, 1], fovDeg: 58, free: 1,
     } };
   }
-  if (trip && !trip.ride && trip.outward != null) {
+  if (trip && !trip.ride && !trip.feria && trip.outward != null) {
     const a = trip.outward - 1.16;
     return { blend: 1, pose: {
       eye: [actor.x + Math.cos(a) * 3.4 * ppm, actor.y + Math.sin(a) * 3.4 * ppm, height + 2.1],

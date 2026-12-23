@@ -3,6 +3,7 @@ import { createRideMirrors, reflectionPanels, setReflectionCamera } from "../src
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TURN, mounts, isSleigh, rideHeight, seatPose, rideAngle, transferPose, rideDuration, boarding, spinning, exitAngle, berth, canopyBase, mirrorCount, mirrorLayout } from "../src/domain/carousel.js";
+import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import { carousel } from "../src/render/c2d/carousel.js";
 import { christmasFrame, mirrorPanels } from "../src/render/c2d/christmasCarousel.js";
 import { holidaySeat, gate, pole, bushings, sleighSeat } from "../src/render/c2d/holidaySeats.js";
@@ -40,16 +41,24 @@ test("Ambas variantes generan geometría válida para Three", () => {
         if (type === "sleigh") { gate(rig); sleighSeat(rig); }
         else { pole(rig); bushings(rig); }
       }
-    } else carousel(rig, { rM: 4, t: 1.36, ph: 0 });
+    } else carousel(rig, { rM: 6.72, t: 1.36, ph: 0, V: FERIA.carrusel.view3d });
     rig.flush();
     if (holiday) {
       assert.ok(Math.abs(tallest - 11.81) < 0.02);
       assert.ok(count > 10000 && count < 70000);
     } else {
-      assert.ok(tallest > 5 && tallest < 7.35);
-      assert.ok(count > 1000 && count < 30000);
+      assert.ok(tallest > 8 && tallest < 16, `alto ${tallest}`);
+      assert.ok(count > 5000 && count < 120000, `caras ${count}`);
     }
   }
+});
+
+test("El carrusel de la feria lleva caballos y carretas, y nada de Navidad", () => {
+  const { villa, feria } = MATERIALS.carousels;
+  assert.equal(mounts.length % feria.seats.length, 0);
+  assert.ok(feria.seats.some((s) => s.startsWith("caballo")) && feria.seats.includes("carreta"));
+  for (const s of feria.seats) assert.ok(!["sleigh", "deer"].includes(s), s);
+  assert.ok(villa.seats.includes("sleigh"));
 });
 
 test("El plato espera al jinete, da dos vueltas y la montura se detiene frente a la salida", () => {

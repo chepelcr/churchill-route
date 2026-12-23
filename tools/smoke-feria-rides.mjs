@@ -1,0 +1,112 @@
+// MONTARSE EN CADA JUEGO DE LA FERIA, de principio a fin y sin esperar el reloj: el paso de la simulación se corre a mano.
+// Para cada juego con vuelta: se ofrece al llegar, cobra una vez, frena con un asiento libre frente a uno, uno queda
+// EN su asiento (y no a medio camino) toda la vuelta, el juego se mueve de verdad, y al bajar uno está de pie en el
+// tablado, afuera del juego, con el juego otra vez andando solo.
+// Contra un servidor FRESCO (importa módulos fuente): node tools/smoke-feria-rides.mjs http://localhost:8736/
+import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
+
+const url = process.argv[2] || "http://localhost:8736/";
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e.stack || e)));
+await onboard(page);
+await page.goto(url, { waitUntil: "load" });
+await page.waitForFunction(() => window.Game?.state && window.WORLD2D, null, { timeout: 60000 });
+const rows = await page.evaluate(async () => {
+  const W = WORLD2D, F = W.FERIA[0], s = Game.state;
+  Game.setAttract(false); Game.startExplore({ x: F.entrance.x, y: F.entrance.y - 60 });
+  const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { attractionContact }, G, { gatesOf }, { gateK }, { pedestrians }] = await Promise.all(
+    ["parkWalk", "feriaVisit", "gait", "economy", "feriaRides", "attractionContact", "feriaGuests", "feriaGates", "feriaMotion", "state"].map((m) => import(`/src/game/${m}.js`)));
+  await W.ready((F.x0 + F.x1) / 2, (F.y0 + F.y1) / 2, 1600, 1200);
+  s.paused = true; s.p.x = F.x0 - 400;
+  const ppm = W.PX_PER_M, out = [];
+  // el reloj del dibujo y el de la gente, a mano: `world(dt)` avanza los juegos y sus filas
+  const rides = W.ATTRACTIONS.filter((A) => R.rideAt(A)?.ride), cam = { x: (F.x0 + F.x1) / 2, y: (F.y0 + F.y1) / 2 };
+  let clock = 1000;
+  const world = (dt) => { clock += dt; for (const A of rides) R.motionOf(A, R.rideAt(A).V, clock, 0); G.advanceFeriaGuests(dt, feriaFooting, cam); };
+  for (const A of rides) R.motionOf(A, R.rideAt(A).V, clock, 0);
+  // LA FILA: en unos minutos, en cada juego alguien se baja y alguien se sube, sin brincos y con el portón abierto
+  const fila = {}, was = new Map();
+  for (const A of rides) fila[A.id] = { kind: A.kind, up: 0, down: 0, bad: [] };
+  for (let i = 0, at = {}; i < 150 * 30; i++) {
+    world(1 / 30);
+    for (const A of rides) {
+      const f = G.fairOf(A.id), r = fila[A.id], M = R.liveMotion(A); if (!f) { r.bad.push("sin fila"); continue; }
+      r.n = f.marks.length;
+      if (at[A.id] !== f.at) { if (f.at === "closeIn") r.up++; if (f.at === "closeOut") r.down++; at[A.id] = f.at; }
+      if ((f.at === "goIn" && gateK(M, "in") < 0.8) || (f.at === "goOut" && gateK(M, "out") < 0.8)) r.bad.push("cruzó el portón cerrado");
+      if (["goIn", "sit", "rise", "goOut"].includes(f.at) && !M.docked) r.bad.push("el juego se movió con alguien en las gradas");
+      for (const pe of f.people) {
+        if (pe.hidden) { was.delete(pe); continue; }
+        const p = [pe.x / ppm, pe.y / ppm, W.groundZAt(pe.x, pe.y) + pe.foot], q = was.get(pe); was.set(pe, p);
+        if (!p.every(Number.isFinite)) r.bad.push("NaN");
+        if (q && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 0.3) r.bad.push(`brincó en ${f.at} (${Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]).toFixed(1)} m)`);
+      }
+    }
+  }
+  for (const r of Object.values(fila)) { r.bad = [...new Set(r.bad)]; if (!r.up || !r.down) r.bad.push("nadie subió o nadie bajó"); if (r.n < 2) r.bad.push("la fila no cabe"); out.push({ ...r, fila: true }); }
+  for (const A of W.ATTRACTIONS) {
+    if (!R.rideAt(A)?.ride) continue;
+    for (let q = 0; q < 4; q++) {
+      const row = { id: A.id, kind: A.kind, from: q, bad: [] }, a = q * Math.PI / 2 + 0.6;
+      let at = null;
+      for (let d = 3; d < 60 && !at; d += 0.5) { const p = { x: A.x + Math.cos(a) * d * ppm / 2, y: A.y + Math.sin(a) * d * ppm / 2 }; if (feriaFooting(p.x, p.y)) at = p; }
+      const walk = { place: "feria", phase: "walking", progress: 1, actor: { ...at, ang: 0, ph: 0 }, footHeightM: 0, stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(), cameraFacing: 0, cameraPitch: 0.2, lookYaw: 0, lookPitch: 0.2 };
+      if (!at || V.rideOffer(walk)?.id !== A.id) { row.skip = true; out.push(row); continue; }
+      s.parkWalk = walk; s.paused = false;
+      economy.addCoins(100); const coins = economy.coins;
+      const ok = V.mountRide(walk, feriaFooting), trip = walk.visit, dt = 1 / 30, seen = {};
+      if (!ok) { row.bad.push("no se montó"); out.push(row); s.parkWalk = null; s.paused = true; continue; }
+      row.paid = coins - economy.coins; row.seat = trip.seat;
+      let last = null, travel = 0, top = 0, flip = 1, feet = null;
+      for (let i = 0; i < 4500 && walk.visit; i++) {
+        world(dt); updateParkWalk(dt);
+        // de la puerta al asiento y de vuelta, sin brincos: cada cuadro, un paso
+        { const n = [walk.actor.x / ppm, walk.actor.y / ppm, W.groundZAt(walk.actor.x, walk.actor.y) + walk.footHeightM]; if (feet && ["enter", "board", "leave", "away"].includes(trip.stage) && Math.hypot(n[0] - feet[0], n[1] - feet[1], n[2] - feet[2]) > 0.4) row.bad.push(`brincó en ${trip.stage}`); feet = n; }
+        // por la puerta que toca, y abierta
+        for (const [st, key] of [["enter", "in"], ["away", "out"]]) if (trip.stage === st) {
+          const g = gatesOf(trip.ride.V)[key], g0 = V.toWorld(trip.ride, [...g.p, 0]), d = Math.hypot(walk.actor.x - g0[0], walk.actor.y - g0[1]) / ppm;
+          if (d < 0.5) { row[key] = true; if (gateK(trip.M, key) < 0.8) row.bad.push(`portón cerrado (${key})`); }
+        }
+        seen[trip.stage] = (seen[trip.stage] || 0) + dt;
+        const p = V.toWorld(trip.ride, [0, 0, 0]);
+        if (![walk.actor.x, walk.actor.y, walk.footHeightM].every(Number.isFinite)) { row.bad.push(`NaN en ${trip.stage}`); break; }
+        if (trip.stage === "ride") {
+          const g = V.toWorld(trip.ride, trip.seatFrame.p), h = [walk.actor.x, walk.actor.y, walk.footHeightM];
+          if (Math.hypot(g[0] - h[0], g[1] - h[1]) > 0.5) row.bad.push("fuera del asiento");
+          if (last) travel += Math.hypot((h[0] - last[0]) / ppm, (h[1] - last[1]) / ppm, h[2] - last[2]);
+          last = h; top = Math.max(top, h[2]); flip = Math.min(flip, trip.seatFrame.up[2]);
+          if (trip.drive) { const k = Math.floor(trip.elapsed / 2) % 4; Game.setParkWalkStick([0, 0.6, 0, -0.6][k], -0.9); }
+        }
+        if (Math.hypot(walk.actor.x - p[0], walk.actor.y - p[1]) / ppm > 60) { row.bad.push("se fue volando"); break; }
+      }
+      Game.setParkWalkStick(0, 0);
+      row.s = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +v.toFixed(1)]));
+      row.travelM = Math.round(travel); row.topM = +top.toFixed(1); row.flip = +flip.toFixed(2); row.bumps = trip.bumped;
+      if (!row.in || !row.out) row.bad.push("no usó las dos puertas");
+      if (walk.visit) row.bad.push(`no terminó: ${trip.stage}`);
+      else if (!feriaFooting(walk.actor.x, walk.actor.y)) row.bad.push("quedó parado donde no se pisa");
+      if (row.paid !== V.RIDES.price) row.bad.push(`cobró ${row.paid}`);
+      if (travel < 25) row.bad.push("casi no se movió");
+      if (trip.M.sim || trip.M.mine != null) row.bad.push("el juego no volvió a andar solo");
+      row.bad = [...new Set(row.bad)];
+      s.parkWalk = null; s.paused = true; out.push(row);
+    }
+  }
+  return out;
+});
+await browser.close();
+const kinds = new Set(rows.map((r) => r.kind)), tried = new Set(rows.filter((r) => !r.skip).map((r) => r.kind));
+let failed = errors.length > 0;
+for (const r of rows.filter((r) => r.fila)) { console.log(r.bad.length ? "✗ fila" : "✓ fila", JSON.stringify(r)); failed ||= r.bad.length > 0; }
+rows.splice(0, rows.length, ...rows.filter((r) => !r.fila));
+for (const r of rows) { if (!r.skip) console.log(r.bad.length ? "✗" : "✓", r.kind, JSON.stringify({ ...r, id: undefined, kind: undefined })); failed ||= r.bad.length > 0; }
+for (const k of kinds) if (!tried.has(k)) { console.log(`✗ ${k}: no se ofrece desde ningún lado`); failed = true; }
+if (kinds.size < 9) { console.log(`✗ sólo ${kinds.size} juegos con vuelta`); failed = true; }
+// el martillo de verdad da la vuelta entera
+if (!rows.some((r) => r.kind === "martillo" && r.flip < -0.9)) { console.log("✗ el martillo no se volteó"); failed = true; }
+for (const e of errors) console.log("ERROR", e);
+console.log(failed ? "✗ MONTARSE EN LA FERIA" : "✓ MONTARSE EN LA FERIA");
+process.exit(failed ? 1 : 0);

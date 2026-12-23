@@ -33,12 +33,12 @@ test("la flecha del penal: punta en escalones, contorno cerrado y simétrica", (
     if (tone >= 0) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) assert.ok(ink.has(`${r + a},${i + b}`), "todo borde lleva contorno");
   }
 });
-test("la pista y la tarima chocan con su rectángulo; un juego redondo, con su disco", () => {
+test("la pista y la tarima chocan con su rectángulo; un juego redondo, con el disco de su cerca", () => {
   const rink = { kind: "chocones", r: 100, x: 0, y: 0, ang: 0 };
-  const hits = [[90, 0], [0, 90]].map(([x, y]) => !!attractionContact(rink, { x, y }, 0));
+  const hits = [[90, 0], [0, 90]].map(([x, y]) => !!attractionContact(rink, { x, y }, 0, 3.125));
   assert.equal(hits.filter(Boolean).length, 1, "larga de un lado y angosta del otro");
   const ride = { kind: "tagada", r: 24, x: 0, y: 0, ang: 0 };
-  assert.ok(attractionContact(ride, { x: 10, y: 0 }, 0)); assert.equal(attractionContact(ride, { x: 30, y: 0 }, 2), null);
+  assert.ok(attractionContact(ride, { x: 10, y: 0 }, 0, 3.125)); assert.equal(attractionContact(ride, { x: 40, y: 0 }, 2, 3.125), null);
 });
 test("el DJ: fuente conocida, y una transmisión lleva su dirección por HTTPS", () => {
   assert.ok(["set", "stream"].includes(dj.source));
@@ -61,7 +61,7 @@ test("ningún poste alumbra la feria: cada luz es de una guirnalda, de la barand
   for (const [kind, A] of Object.entries(feria)) {
     if (kind[0] === "$" || !A.view3d || kind === "dj") continue;
     assert.ok(A.view3d.lamps?.length, `${kind} no alumbra`);
-    for (const p of A.view3d.lamps) assert.ok(p.radiusM > 0 && p.intensity > 0 && p.zM > 0 && p.inks.length && (p.n || p.grid), kind);
+    for (const p of A.view3d.lamps) assert.ok(p.radiusM > 0 && p.intensity > 0 && (p.zM > 0 || p.at) && p.inks.length && (p.n || p.grid || p.at || p.upright), kind);
   }
 });
 test("la baranda se para en el tablado y el rótulo lleva su nombre bien arriba", () => {

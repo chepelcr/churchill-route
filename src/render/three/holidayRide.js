@@ -1,9 +1,9 @@
 import { Group } from "three";
 import { Faces } from "./geometry.js";
 import { meshRig } from "./rigMesh.js";
-import { choices, mounts, seatPose, sleighFloor, platform } from "../../domain/carousel.js";
+import { mounts, isSleigh, seatPose, sleighFloor, platform } from "../../domain/carousel.js";
 import { holidaySeat, gate, pole, bushings, sleighSeat } from "../c2d/holidaySeats.js";
-import { rotor } from "../c2d/christmasCarousel.js";
+import { carouselKit } from "../c2d/christmasCarousel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
 // una pieza armada una vez: lo que tiene cuerpo y, aparte, lo que alumbra (focos y vidrios de luz)
@@ -30,21 +30,21 @@ const disposeOf = (group) => { for (const m of group.userData.meshes || []) m.ge
  * armado fijo (`c2d/villa.js → pavilion`).
  */
 export function createHolidayRide(renderer, materials, item) {
-  const radius = item.widthM / 2;
+  const radius = item.widthM / 2, { rotor, seats: types } = carouselKit(item.theme || "villa");   // qué monturas trae: `materials.json → carousels.villa.seats`
   const group = new Group();
-  const models = choices.map(type => piece(materials, R => holidaySeat(R, type)));
+  const models = types.map(type => piece(materials, R => holidaySeat(R, type)));
   const door = piece(materials, gate), rod = piece(materials, pole), bench = piece(materials, sleighSeat), bush = piece(materials, bushings);
   const crown = piece(materials, R => rotor(R, item));
   group.add(crown);
-  const seats = mounts.map(type => {
-    const root = new Group(), model = models[choices.indexOf(type)].clone();
+  const seats = mounts.map((_, i) => {
+    const type = types[i % types.length], root = new Group(), model = models[i % types.length].clone();
     root.add(model);
     const flap = type === "sleigh" ? door.clone() : null;
     const seat = flap && bench.clone();
     if (flap) {
       flap.position.set(0, sleighFloor, -0.598);
       root.add(flap, seat);
-    } else {
+    } else if (!isSleigh(i)) {
       // la barra va con el venado (sube y baja con él); los casquillos, con el plato
       model.add(rod.clone());
       root.add(bush.clone());

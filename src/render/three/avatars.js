@@ -8,7 +8,7 @@
 // Las personas se piden por DUEÑO (el objeto que la entrega cada cuadro: el actor del paseo, un peatón): una
 // que no se pidió en este cuadro se esconde, y una que no se pide en un rato se suelta.
 import {
-  Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  Matrix4, Vector3, Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute,
 } from "three";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
@@ -41,6 +41,7 @@ export function buildGeometry(carved) {
 }
 
 
+const bf = new Vector3(), bu = new Vector3(), bs = new Vector3(), bm = new Matrix4();   // el marco de quien va en un asiento
 export function createAvatarLayer(parent, applyLamps = m => m) {
   const material = applyLamps(new MeshLambertMaterial({ vertexColors: true }));
   const litTrim = new MeshBasicMaterial({ vertexColors: true, toneMapped: false });
@@ -291,6 +292,11 @@ export function createAvatarLayer(parent, applyLamps = m => m) {
       // acostada: un cuarto de vuelta alrededor de su derecha, desde los pies — boca arriba (en su toalla) la cara
       // al cielo; boca abajo (`"down"`, quien nada) la cara al agua y la cabeza hacia adelante
       p.root.rotation.set(o.roll || 0, -o.facing, o.lying === "down" ? -Math.PI / 2 : o.lying ? Math.PI / 2 : 0);
+      // EN UN ASIENTO QUE SE VOLTEA (`basis`, hacia dónde mira y su arriba, en el mundo): el martillo, el barco, las sillas
+      if (o.basis) {
+        const { f, up } = o.basis;
+        bf.set(f[0], f[2], f[1]); bu.set(up[0], up[2], up[1]); p.root.quaternion.setFromRotationMatrix(bm.makeBasis(bf, bu, bs.crossVectors(bf, bu)));
+      }
       p.root.scale.setScalar(cellM);
       // los pies a su apoyo (`feet`, metros desde la raíz: adelante, arriba), en celdas
       // SENTADA SOBRE EL ASIENTO (`seatY`, metros de three): la raíz baja hasta que lo que queda bajo la cadera —el

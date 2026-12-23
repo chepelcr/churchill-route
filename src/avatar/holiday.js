@@ -44,7 +44,7 @@ export function heldFor(gear, holiday) {
   return cane || kit ? { cane, lantern: kit ? lanternDesign(kit) : null } : null;
 }
 export function handItems(holiday, walk) {
-  if (!holiday || walk?.visit?.ride || (walk && walk.phase !== "walking")) return {};
+  if (!holiday || walk?.visit?.ride || walk?.visit?.feria || (walk && walk.phase !== "walking")) return {};
   if (holiday.gear.drum) return walk?.visit ? {} : { drum: true, hideRightStick: !!walk?.bellPull };
   const light = holiday.active && holiday.lanterns.find(l => l.ready && l.id === holiday.active);
   const stick = holiday.gear.staff ? "wood" : holiday.gear.cane ? "candy" : false;

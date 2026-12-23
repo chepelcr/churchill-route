@@ -1,0 +1,137 @@
+// LAS PUERTAS DE LOS JUEGOS, dibujadas: un arco verde con ENTRADA y uno rojo con SALIDA, su portón de dos hojas que se abre
+// sólo para quien pasa, la cerca entre una y otra, y —donde el asiento queda alto— la plataforma metálica con su escalera.
+// Medidas, tintas y letreros: `feriaAssets.json → $rides.gate`; dónde: `game/feriaGates.js`.
+import { GATE, gatesOf, landingOf } from "../../game/feriaGates.js";
+import { frame, gateK, hinge } from "../../game/feriaMotion.js";
+import { piece } from "./rigPiece.js";
+
+const PX = 48;
+export function rail(R, pts, hM, z = 0, ink = GATE.fenceInk) {
+  R.at(z + hM, () => {
+    for (const h of [0.5, 1]) R.line(pts.map(([u, v]) => [u, v, z + hM * h]), GATE.railM, ink);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a, b] = [pts[i], pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / GATE.stakeM));
+      for (let k = i ? 1 : 0; k <= n; k++) { const u = a[0] + (b[0] - a[0]) * k / n, v = a[1] + (b[1] - a[1]) * k / n; R.line([[u, v, z], [u, v, z + hM]], GATE.railM, ink); }
+    }
+  });
+}
+function arch(R, g, S) {
+  const s = [-g.n[1], g.n[0]], w = GATE.wM / 2 + GATE.postM / 2, H = GATE.heightM, B = GATE.boardM, half = w + GATE.postM;
+  const on = (x, y = 0, z = 0) => [g.p[0] + s[0] * x + g.n[0] * y, g.p[1] + s[1] * x + g.n[1] * y, z];
+  R.at(H - B, () => { for (const e of [-1, 1]) { const p = on(e * w); R.box(p[0], p[1], 0, H - B, GATE.postM, GATE.postM, S.post, g.a); } });
+  R.at(H, () => {
+    const c = on(0); R.box(c[0], c[1], H - B, H, GATE.depthM, half * 2, { top: S.trim, side: S.board }, g.a);
+    if (R.shadow) return;
+    for (const f of [1, -1]) {
+      const o = on(0, f * (GATE.depthM / 2 + 0.02), H - B / 2), hw = half * PX, hh = B / 2 * PX;
+      if (!R.faces(o, [g.n[0] * f, g.n[1] * f, 0])) continue;
+      R.panel(o, [-s[0] * f / PX, -s[1] * f / PX, 0], [0, 0, -1 / PX], [-hw, -hh, hw, hh], (ctx) => {
+        ctx.font = `${GATE.fontM * PX}px '${GATE.font}', sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = S.ink; ctx.fillText(S.text, 0, 0.03 * PX, hw * 1.8);
+      }, `puerta:${S.text}`);
+    }
+    for (let i = 0; i < GATE.bulbs; i++) { const p = on((i / (GATE.bulbs - 1) - 0.5) * half * 1.9, 0, H + 0.05); R.glow(p, GATE.bulbM, S.bulb); }
+  });
+}
+// el portón: dos hojas en el vano del arco, que abren hacia afuera
+function leaves(R, key, g, k, S) {
+  const F = frame([g.p[0], g.p[1], 0], [-g.n[1], g.n[0], 0]), w = GATE.wM / 2 - 0.05, L = w - 0.06;
+  for (const e of [-1, 1]) piece(R, `porton:${key}`, hinge(F, [e * w, 0, 0], -e, -1, k), (R) => R.at(GATE.leafM, () => {
+    R.line([[0, 0, 0.15], [0, 0, GATE.leafM], [L, 0, GATE.leafM], [L, 0, 0.15], [0, 0, 0.15]], GATE.railM * 1.3, S.board);
+    for (const q of [0.25, 0.5, 0.75]) R.line([[L * q, 0, 0.15], [L * q, 0, GATE.leafM]], GATE.railM * 0.8, S.board);
+    R.line([[0, 0, 0.15], [L, 0, GATE.leafM]], GATE.railM * 0.8, S.trim);
+  }));
+}
+// ── LA PLATAFORMA METÁLICA Y SU ESCALERA ──
+const M = GATE.metal, ST = GATE.stairs;
+// una baranda a `hM` de lo que pisa cada punto: pasamanos, barra del medio y un balaustre cada tanto
+function handrail(R, pts) {
+  R.at(pts[0][2] + M.handM, () => {
+    for (const h of [0.5, 1]) R.line(pts.map(([u, v, z]) => [u, v, z + M.handM * h]), M.railM * (h < 1 ? 0.8 : 1.2), M.rail);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a, b] = [pts[i], pts[i + 1]], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / M.stakeM));
+      for (let k = i ? 1 : 0; k <= n; k++) { const p = a.map((x, j) => x + (b[j] - x) * k / n); R.line([p, [p[0], p[1], p[2] + M.handM]], M.railM, M.rail); }
+    }
+  });
+}
+function stairs(R, L) {
+  const { h, n, top, foot, x, at, g } = L, w = ST.wM / 2, ang = Math.atan2(g.n[0], -g.n[1]);
+  R.at(h * 0.6, () => {
+    for (let k = 1; k < n; k++) {
+      const z = h * (1 - k / n), c = at(x, top + (k - 0.5) * ST.runM), e = at(x, top + k * ST.runM - 0.03);
+      R.box(c[0], c[1], z - ST.treadM, z, ST.wM, ST.runM * 0.98, { top: M.tread, side: M.side }, ang);
+      R.box(e[0], e[1], z, z + 0.012, ST.wM, 0.05, M.nosing, ang);
+    }
+    // las zancas que cargan las gradas, por los dos lados
+    for (const e of [-1, 1]) R.line([at(x + e * w, top - 0.04, h - 0.1), at(x + e * w, foot, 0.08)], 0.14, M.side);
+  });
+  if (h > 0.3) for (const e of [-1, 1]) handrail(R, [at(x + e * w, top, h), at(x + e * w, foot, 0)]);
+}
+// el piso de rejilla con sus patas arriostradas; baranda en todo lo que no sea la escalera o el paso al carro
+function deck(R, L, gaps) {
+  const { h, edgeM: r0, top: r1, wM, at, g } = L, cx = L.doorX != null ? 0 : L.x, a = cx - wM / 2, b = cx + wM / 2, c = at(cx, (r0 + r1) / 2), ang = Math.atan2(g.n[0], -g.n[1]);
+  R.at(h, () => {
+    R.box(c[0], c[1], h - M.slabM, h, wM, r1 - r0, { top: M.deck, side: M.side }, ang);
+    if (!R.shadow) {
+      for (const r of [r0 + 0.06, r1 - 0.06]) { const p = at(cx, r); R.box(p[0], p[1], h, h + 0.015, wM, 0.1, M.deckEdge, ang); }
+      for (let i = 1; i < Math.round(wM / 0.4); i++) { const x = a + i * 0.4; if (x < b) R.line([at(x, r0 + 0.12, h + 0.012), at(x, r1 - 0.12, h + 0.012)], 0.03, M.side); }
+    }
+    const legs = Math.max(2, Math.round(wM / 2.2) + 1);
+    for (let i = 0; i < legs; i++) {
+      const x = a + 0.12 + (wM - 0.24) * i / (legs - 1), next = a + 0.12 + (wM - 0.24) * (i + 1) / (legs - 1);
+      for (const r of [r0 + 0.12, r1 - 0.12]) {
+        R.line([at(x, r, 0), at(x, r, h - M.slabM)], M.legM, M.leg);
+        if (i + 1 < legs && h > 0.7) { R.line([at(x, r, 0.1), at(next, r, h - M.slabM)], M.legM * 0.5, M.leg); R.line([at(next, r, 0.1), at(x, r, h - M.slabM)], M.legM * 0.5, M.leg); }
+      }
+    }
+  });
+  const rung = (x, r) => at(x, r, h), w = ST.wM / 2, door = L.doorX ?? L.x, side = 0.95;
+  // el borde de afuera, abierto en cada escalera
+  let from = a; for (const x of gaps.sort((p, q) => p - q)) { if (x - w - from > 0.15) handrail(R, [rung(from, r1), rung(x - w, r1)]); from = x + w; }
+  if (b - from > 0.15) handrail(R, [rung(from, r1), rung(b, r1)]);
+  for (const x of [a, b]) handrail(R, [rung(x, r0 + 0.05), rung(x, r1)]);
+  // y el de adentro, abierto donde queda la puerta del carro
+  if (wM > 4) for (const [p, q] of [[a, door - side], [door + side, b]]) if (q - p > 0.3) handrail(R, [rung(p, r0 + 0.05), rung(q, r0 + 0.05)]);
+}
+function landings(R, V) {
+  if (!V.landing) return;
+  const L = [landingOf(V, "in"), landingOf(V, "out")], same = Math.abs(L[0].g.a - L[1].g.a) < 0.01;
+  for (const l of L) stairs(R, l);
+  if (V.landing.own) return;
+  if (same) deck(R, L[0], L.map((l) => l.x)); else for (const l of L) deck(R, l, [l.x]);
+  // la gemela del otro lado, para quien opera el juego
+  if (V.landing.mirror) {
+    const g = { ...L[0].g, n: L[0].g.n.map((c) => -c) }, s = [-g.n[1], g.n[0]], m = { ...L[0], g, x: 0, doorX: -V.landing.doorX, at: (x, r, z = 0) => [s[0] * x + g.n[0] * r, s[1] * x + g.n[1] * r, z] };
+    stairs(R, m); deck(R, m, [0]);
+  }
+}
+/** Los portones, que se mueven: en 3D van aparte de lo quieto. */
+export function rideLeaves(R, V, M) {
+  const G = gatesOf(V); if (!G) return;
+  // la casa del terror no espera turno: las suyas quedan abiertas
+  for (const key of ["in", "out"]) leaves(R, key, G[key], M ? gateK(M, key) : 0.85, GATE[key]);
+}
+/** Las dos puertas del juego, su cerca y su plataforma. Van en lo quieto. */
+export function rideGates(R, V) {
+  const G = gatesOf(V); if (!G) return;
+  const ring = V.gates.ringM;
+  if (ring) {
+    const gap = (GATE.wM / 2 + GATE.postM) / ring, TAU = Math.PI * 2;
+    for (const [a, b] of [[G.in.a, G.out.a], [G.out.a, G.in.a]]) {
+      const span = ((b - a) % TAU + TAU) % TAU - gap * 2, n = Math.max(1, Math.round(span * ring / GATE.stakeM));
+      rail(R, Array.from({ length: n + 1 }, (_, i) => { const q = a + gap + span * i / n; return [Math.cos(q) * ring, Math.sin(q) * ring]; }), GATE.fenceM);
+    }
+  }
+  // la cerca de un rectángulo, abierta en cada puerta que caiga en su lado
+  if (V.gates.fence) {
+    const [u0, v0, u1, v1] = V.gates.rectM, gap = GATE.wM / 2 + GATE.postM, c = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    for (let k = 0; k < 4; k++) {
+      const p = c[k], q = c[(k + 1) % 4], len = Math.hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+      const cuts = Object.values(G).filter((g) => Math.abs((g.p[0] - p[0]) * d[1] - (g.p[1] - p[1]) * d[0]) < 0.05).map((g) => (g.p[0] - p[0]) * d[0] + (g.p[1] - p[1]) * d[1]).sort((a, b) => a - b);
+      const ends = [0, ...cuts.flatMap((t) => [t - gap, t + gap]), len];
+      for (let i = 0; i < ends.length; i += 2) rail(R, [ends[i], ends[i + 1]].map((t) => [p[0] + d[0] * t, p[1] + d[1] * t]), GATE.fenceM);
+    }
+  }
+  landings(R, V);
+  arch(R, G.in, GATE.in); arch(R, G.out, GATE.out);
+}

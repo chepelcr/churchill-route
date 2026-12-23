@@ -9,7 +9,7 @@ import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks,
 import { advanceParade, advanceVisitors, musicLevel, paradeBodies } from "./villa.js";
 import { attractionContact } from "./attractionContact.js";
 import { djLevel } from "./djSound.js";
-import { PARK_DESTINATION, maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting } from "./parkWalk.js";
+import { PARK_DESTINATION, maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting, feriaFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
 import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hullTopMul, hullTurn } from "./boat.js";
@@ -27,6 +27,7 @@ import { economy, COINS_PER_PICKUP } from "./economy.js";
 import ACTORS from "../assets/actors.json" with { type: "json" };
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };   // el pulso del DJ
 import { advanceRaver } from "./rave.js";
+import { advanceFeriaGuests } from "./feriaGuests.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import { tuning } from "./tuning.js";
 import { advanceFerries, carry, deckAt, ferries, muelleAt, routePoint } from "./ferries.js";
@@ -656,7 +657,7 @@ export function update(dt) {
   // rebote no puede costar una reconstrucción del mundo.
   const AT = ACTORS.attraction;
   for (const A of W.ATTRACTIONS || []) {
-    const hit = attractionContact(A, p, CAR_PAD_PX);
+    const hit = attractionContact(A, p, CAR_PAD_PX, W.PX_PER_M);
     if (hit) bounceOff(p, hit, AT);
   }
   // …y LO QUE PONE LA TEMPORADA: el árbol de Navidad de la entrada sur es un disco del ancho de su copa
@@ -1128,6 +1129,7 @@ function yieldFor(c, people, dt, cars = null) {
 // parado a propósito estorba sin moverse; la hinchada (`advanceFieldPed`), los bañistas, la mejenga y los pasajeros
 // del bus se acomodan solos.
 function crowdRole(pe) {
+  if (pe.feriaGuest) return pe.hidden || pe.rider || pe.foot ? null : "fixed";   // en la fila, o de camino
   if (pe.villaGuest && pe.queueIndex != null) return "fixed";
   if (pe.swim || pe.field || pe.game || pe.bus || pe.slot != null) return null;
   if (pe.stroll || pe.villaGuest) return "move";
@@ -1187,10 +1189,11 @@ export function advanceEntities(dt, withPlayer = true) {
   if (walker) bodies.push({ x: walker.x, y: walker.y, ang: walker.ang || 0, drummer: true });
   keepApart(bodies, W.PX_PER_M, (pe) => (pe.drummer ? "fixed" : crowdRole(pe)), crowdFree, crowdWalking);
   advanceVisitors(dt, parkWalkFloor);
+  advanceFeriaGuests(dt, feriaFooting, state.cam);
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
   // a speeding player makes them bolt across the street
   for (const pe of pedestrians) {
-    if (pe.villaGuest) continue;
+    if (pe.villaGuest || pe.feriaGuest) continue;
     const walker = state.parkWalk?.actor;
     const oldX = pe.x, oldY = pe.y;
     if (pe.stroll) advanceStroller(pe, dt);                                       // paseando por el parque o la Catedral

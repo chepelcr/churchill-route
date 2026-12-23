@@ -4,6 +4,13 @@
 // gente (`riders`: cuántos asientos van ocupados).
 import { hash01 } from "./primitives.js";
 import { bumperCar } from "./bumperCar.js";
+import { emitLight } from "./nightlights.js";
+import { hexRgb } from "../lightModel.js";
+import { piece } from "./rigPiece.js";
+import { rail } from "./feriaGates.js";
+import { GATE, gatesOf } from "../../game/feriaGates.js";
+import { coasterTrack } from "../../game/coasterTrack.js";
+import { doorK, hinge, inside, frame, occupied, octopusArm, put, rinkCar, seatCount, seatFrame, steady, swingsChair, swingsCrown, tagadaDish, turned, wormCar } from "../../game/feriaMotion.js";
 
 const TAU = Math.PI * 2, U = [1, 0, 0], N = [0, 1, 0], Z = [0, 0, 1];
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
@@ -22,65 +29,82 @@ function drum(R, u, v, z0, z1, r0, r1, side, top, n = 16) {
   const A = loop(n, (a) => [u + Math.cos(a) * r0, v + Math.sin(a) * r0, z0]), B = loop(n, (a) => [u + Math.cos(a) * r1, v + Math.sin(a) * r1, z1]);
   band(R, A, B, side); if (top) R.poly(B, top);
 }
-// alguien sentado: su persona de Tsuru, o su caja mientras se talla
-function rider(R, crew, role, V, u, v, z, face, arms = null) {
-  if (crew?.place(R, role, V.person, u, v, z, face, { seated: true, arms })) return;
-  const k = crew?.inks(role, V.person);
-  R.box(u, v, z, z + 0.95, 0.5, 0.7, k ? k.body : V.inks.trim, face);
-  R.ball([u, v, z + 1.25], 0.36, k ? k.skin : V.inks.trim, 10);
-}
-
-/** LA TAGADA: el plato que gira, se ladea y brinca, con la gente sentada en el borde agarrada de la baranda. */
-export function tagada(R, { rM, t, ph, V, crew }) {
-  const I = V.inks, r = V.dishK * rM, n = V.panels, spin = t * V.spin * TAU + ph, dir = t * V.tilt.speed * TAU + ph;
-  const a = V.tilt.deg * Math.PI / 180 * (0.55 + 0.45 * Math.sin(t * 0.6 + ph)), hop = V.tilt.hopM * Math.abs(Math.sin(t * V.tilt.speed * TAU * 2 + ph));
-  const cz = V.hubM + hop, dx = Math.cos(dir) * Math.sin(a), dy = Math.sin(dir) * Math.sin(a);
-  // del marco del plato (ángulo, radio, alto) al de la feria: gira y se ladea hacia `dir`
-  const D = (q, k, h) => { const u = Math.cos(q + spin) * k, v = Math.sin(q + spin) * k; return [u + dx * h, v + dy * h, cz + h - u * dx - v * dy]; };
-  R.at(0.3, () => { drum(R, 0, 0, 0, V.baseM, V.baseK * rM, V.baseK * rM * 0.96, I.base, I.baseTop, 20); });
-  R.at(V.baseM + 0.1, () => { drum(R, 0, 0, V.baseM, cz - 0.3, r * 0.3, r * 0.22, I.hub, null, 10); });
-  R.at(cz - 0.1, () => band(R, loop(n, (q) => D(q, r * 0.5, -0.75)), loop(n, (q) => D(q, r, 0)), I.skirt));
-  R.at(cz, () => {
-    R.poly(loop(n, (q) => D(q, r * 0.97, 0.02)), I.floor);
-    if (R.shadow) return;
-    for (const k of [0.3, 0.6]) R.line([...loop(n, (q) => D(q, r * k, 0.05)), D(0, r * k, 0.05)], 0.07, I.trim);
-    band(R, loop(n, (q) => D(q, r * 0.8, V.benchM)), loop(n, (q) => D(q, r, V.benchM)), I.bench);
-    band(R, loop(n, (q) => D(q, r * 0.8, 0)), loop(n, (q) => D(q, r * 0.8, V.benchM)), I.trim);
-  });
-  R.at(cz + 0.6, () => band(R, loop(n, (q) => D(q, r, 0)), loop(n, (q) => D(q, r * 1.04, V.rimM)), I.rim));
-  R.at(cz + V.rimM + 0.1, () => {
-    R.line([...loop(n, (q) => D(q, r * 1.04, V.rimM + 0.12)), D(0, r * 1.04, V.rimM + 0.12)], 0.14, I.rail);
-    if (!R.shadow) loop(V.bulbs, (q, i) => R.glow(D(q, r * 1.06, V.rimM * 0.6), V.bulbM, pick(I.bulbs, i + Math.floor(t * 4))));
-  });
-  if (!R.shadow) for (let i = 0; i < V.riders; i++) {
-    const q = i / V.riders * TAU + 0.2, p = D(q, r * 0.88, V.benchM);
-    R.at(p[2] + 0.5, () => rider(R, crew, `t${i}`, V, p[0], p[1], p[2] - V.seatDropM, q + spin + Math.PI, Math.sin(t * 0.9 + i * 2.4) > 0 ? "raised" : null));
+// la gente de un juego, cada quien en su plaza (`game/feriaMotion.js`); la tuya (`M.mine`) la ocupás vos
+function riders(R, form, V, rM, M, crew, t) {
+  if (R.shadow || !crew) return;
+  for (let i = 0; i < seatCount(form, V); i++) {
+    if (i === M.mine || !occupied(form, V, i, M)) continue;
+    const F = seatFrame(form, V, rM, M, i);
+    R.at(F.p[2] + 1, () => crew.sit(R, `${form}${i}`, V.person, F, { guest: M.seats?.[i], arms: Math.sin(t * 0.9 + i * 2.4) > 0.1 ? "raised" : null }));
   }
 }
 
-/** EL PULPO: la cabeza con sus ojos arriba del eje y ocho brazos que suben y bajan, con un carro en cada punta. */
-export function octopus(R, { rM, t, ph, V, crew }) {
-  const I = V.inks, L = V.armK * rM, spin = t * V.spin * TAU + ph, hz = V.hubM;
-  R.at(V.baseM, () => drum(R, 0, 0, 0, V.baseM, V.baseK * rM, V.baseK * rM * 0.92, I.base, I.baseTop, 16));
-  R.at(hz * 0.5, () => drum(R, 0, 0, V.baseM, hz, V.columnM, V.columnM * 0.8, I.hub, null, 12));
-  loop(V.arms, (a0, i) => {
-    const a = a0 + spin, el = (V.lift.deg + V.lift.swingDeg * Math.sin(t * V.lift.speed * TAU + i * TAU / V.arms * 3 + ph)) * Math.PI / 180;
-    const at = (k, up = 0) => [Math.cos(a) * L * k * Math.cos(el), Math.sin(a) * L * k * Math.cos(el), hz + L * k * Math.sin(el) + Math.sin(k * Math.PI) * V.archM + up];
-    const arm = [0.1, 0.35, 0.6, 0.82, 1].map((k) => at(k)), end = at(1), z = end[2] - V.hangM, [cw, cd, ch] = V.carM, face = a + t * V.carSpin * TAU * (i % 2 ? 1 : -1);
-    R.at(end[2] + 0.1, () => {
-      R.line(arm, V.armM, pick(I.arms, i));
+/** LA TAGADA: el plato que gira, se ladea y brinca, con la gente sentada en el borde agarrada de la baranda. */
+export function tagada(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null }) {
+  const I = V.inks, r = V.dishK * rM, n = V.panels, F = tagadaDish(V, rM, M), cz = F.p[2];
+  if (part !== "live") R.at(0.3, () => { drum(R, 0, 0, 0, V.baseM, V.baseK * rM, V.baseK * rM * 0.96, I.base, I.baseTop, 28); if (!R.shadow) loop(24, (q, i) => R.glow([Math.cos(q) * V.baseK * rM, Math.sin(q) * V.baseK * rM, V.baseM * 0.5], V.bulbM, pick(I.bulbs, i))); });
+  if (part === "still") return;
+  R.at(V.baseM + 0.1, () => drum(R, 0, 0, V.baseM, cz - 0.3, r * 0.3, r * 0.22, I.hub, null, 10));
+  const step = Math.floor(t * 4) % I.bulbs.length, D = (q, k, h) => [Math.cos(q) * k, Math.sin(q) * k, h];
+  // el tramo `i` del borde; el cero es la puerta
+  const door = V.doorDeg * Math.PI / 180, at = (i) => [door + (i - 0.5) / n * TAU, door + (i + 0.5) / n * TAU];
+  piece(R, `tagada:${rM}:${step}`, F, (R) => {
+    R.at(-0.1, () => band(R, loop(n, (q) => D(q, r * 0.5, -0.75)), loop(n, (q) => D(q, r, 0)), I.skirt));
+    R.at(0, () => {
+      R.poly(loop(n, (q) => D(q, r * 0.97, 0.02)), I.floor);
       if (R.shadow) return;
-      for (const k of [0.4, 0.62, 0.84]) R.glow(at(k, V.armM * 0.62), V.bulbM, pick(I.bulbs, i + Math.round(k * 5) + Math.floor(t * 3)));
-      R.line([end, [end[0], end[1], z]], 0.16, I.base);
+      for (const k of [0.3, 0.6]) R.line([...loop(n, (q) => D(q, r * k, 0.05)), D(0, r * k, 0.05)], 0.07, I.trim);
+      for (let i = 1; i < n; i++) { const [a, b] = at(i); R.poly([D(a, r * 0.8, V.benchM), D(b, r * 0.8, V.benchM), D(b, r, V.benchM), D(a, r, V.benchM)], pick([].concat(I.bench), i)); R.poly([D(a, r * 0.8, 0), D(b, r * 0.8, 0), D(b, r * 0.8, V.benchM), D(a, r * 0.8, V.benchM)], I.trim); }
     });
-    R.at(z, () => {
-      const c = Math.cos(face), s = Math.sin(face);
-      R.box(end[0], end[1], z - ch, z - ch * 0.45, cw, cd, { top: I.seat, side: pick(I.cars, i) }, face);
-      R.box(end[0] - c * cw * 0.42, end[1] - s * cw * 0.42, z - ch * 0.45, z + 0.25, 0.25, cd, pick(I.cars, i), face);
-      for (const e of [-1, 1]) R.box(end[0] - s * e * cd * 0.45, end[1] + c * e * cd * 0.45, z - ch * 0.45, z - ch * 0.1, cw, 0.16, pick(I.cars, i), face);
+    R.at(0.6, () => { for (let i = 1; i < n; i++) { const [a, b] = at(i); R.poly([D(a, r, 0), D(b, r, 0), D(b, r * 1.04, V.rimM), D(a, r * 1.04, V.rimM)], pick([].concat(I.rim), i)); } });
+    R.at(V.rimM + 0.1, () => {
+      R.line(Array.from({ length: n }, (_, i) => D(at(i)[1], r * 1.04, V.rimM + 0.12)), 0.14, I.rail);
+      if (!R.shadow) for (let i = 1; i < V.bulbs; i++) R.glow(D(door + i / V.bulbs * TAU, r * 1.06, V.rimM * 0.6), V.bulbM, pick(I.bulbs, i + step));
     });
-    if (!R.shadow && i * V.riders % V.arms < V.riders) R.at(z + 0.4, () => rider(R, crew, `p${i}`, V, end[0], end[1], z - ch * 0.45 - V.seatDropM, face, i % 2 ? "raised" : null));
   });
+  // la puerta del borde, de dos hojas
+  const leaf = r * 1.02 * Math.sin(Math.PI / n), rad = turned(door + Math.PI / 2);
+  for (const e of [-1, 1]) {
+    const q = door + e * Math.PI / n, H = hinge(inside(F, { ...rad, p: D(q, r * 1.02, 0) }), [0, 0, 0], -e, -1, doorK(M, 0));
+    piece(R, `tagada:hoja:${rM}`, H, (R) => R.at(0.6, () => { R.box(leaf / 2, 0, 0.05, V.rimM, leaf - 0.05, 0.07, pick([].concat(I.rim), 0)); R.line([[0, 0, V.rimM + 0.12], [leaf - 0.04, 0, V.rimM + 0.12]], 0.14, I.rail); }));
+  }
+  riders(R, "tagada", V, rM, M, crew, t);
+}
+
+/** EL PULPO: la cabeza con sus ojos arriba del eje y ocho brazos que suben y bajan, con un carro en cada punta. */
+export function octopus(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null }) {
+  const I = V.inks, L = V.armK * rM, hz = V.hubM, step = Math.floor(t * 3) % I.bulbs.length, [cw, cd, ch] = V.carM;
+  if (part !== "live") {
+    R.at(V.baseM, () => drum(R, 0, 0, 0, V.baseM, V.baseK * rM, V.baseK * rM * 0.92, I.base, I.baseTop, 20));
+    R.at(hz * 0.5, () => drum(R, 0, 0, V.baseM, hz, V.columnM, V.columnM * 0.8, I.hub, null, 12));
+  }
+  if (part === "still") return;
+  for (let i = 0; i < V.arms; i++) {
+    const { a, el, end, car } = octopusArm(V, rM, M, i), c = Math.cos(el), s = Math.sin(el), A = turned(a, [0, 0, hz]);
+    A.f = [Math.cos(a) * c, Math.sin(a) * c, s]; A.up = [-Math.cos(a) * s, -Math.sin(a) * s, c];
+    piece(R, `pulpo:brazo:${rM}:${i % 2}:${(i + step) % 3}`, A, (R) => {
+      const at = (k, up = 0) => [L * k, 0, Math.sin(k * Math.PI) * V.archM + up];
+      R.at(0.5, () => {
+        R.line([0.1, 0.25, 0.4, 0.55, 0.7, 0.85, 1].map((k) => at(k)), V.armM, pick(I.arms, i));
+        if (!R.shadow) for (let j = 0; j < 7; j++) R.glow(at(0.3 + j * 0.1, V.armM * 0.62), V.bulbM, pick(I.bulbs, i + j + step));
+      });
+    });
+    R.at(end[2], () => R.line([end, put(car, [0, 0, ch])], 0.16, I.base));
+    piece(R, `pulpo:carro:${i % I.cars.length}`, car, (R) => R.at(ch * 0.5, () => {
+      const ink = pick(I.cars, i), n = 20, rim = (k, z) => loop(n, (q) => { const x = Math.cos(q), y = Math.sin(q); return [Math.sign(x) * Math.abs(x) ** 0.7 * cw / 2 * k, Math.sign(y) * Math.abs(y) ** 0.7 * cd / 2 * k, z]; });
+      // la tina, con el hueco de su puerta del lado de afuera
+      const gap = (i) => { const q = (i + 0.5) / n * TAU; return Math.abs(q - TAU * 0.75) < 0.42; }, A = rim(0.7, 0), B = rim(0.86, ch * 0.2), C = rim(1, ch * 0.4), E = rim(1.04, ch * 0.72), T = rim(1.05, ch * 0.72);
+      for (let i = 0; i < n; i++) { const j = (i + 1) % n; R.poly([A[i], A[j], B[j], B[i]], ink); if (gap(i)) continue; R.poly([B[i], B[j], C[j], C[i]], ink); R.poly([C[i], C[j], E[j], E[i]], ink); R.line([T[i], T[j]], 0.12, I.trim); }
+      R.poly(B, I.seat);
+      R.box(-cw * 0.2, 0, ch * 0.15, ch * 0.45, cw * 0.42, cd * 0.8, I.seat); R.box(-cw * 0.42, 0, ch * 0.45, ch * 1.15, 0.22, cd * 0.8, ink);
+      for (const e of [-1, 1]) R.line([[-cw * 0.42, e * cd * 0.4, ch * 0.7], [0, 0, ch + 0.02]], 0.08, I.base);
+    }));
+  }
+  for (let i = 0; i < V.arms; i++) {
+    const { car } = octopusArm(V, rM, M, i), ink = pick(I.cars, i), w = cw * 0.56;
+    piece(R, `pulpo:puerta:${i % I.cars.length}`, hinge(car, [w / 2, -cd / 2 * 0.99, ch * 0.2], -1, -1, doorK(M, i)), (R) => R.at(0.3, () => { R.box(w / 2, 0, 0, ch * 0.52, w - 0.04, 0.07, ink); R.line([[0.03, 0, ch * 0.52], [w - 0.03, 0, ch * 0.52]], 0.12, I.trim); }));
+  }
+  riders(R, "octopus", V, rM, M, crew, t);
   // la cabeza, con sus dos ojos hacia donde gira despacio
   const hr = V.headM, look = Math.PI / 2 + Math.sin(t * 0.5) * 0.7, hc = [0, 0, hz + hr * 0.75];
   R.at(hz + hr * 2.2, () => {
@@ -94,43 +118,51 @@ export function octopus(R, { rM, t, ph, V, crew }) {
 }
 
 /** LAS SILLAS VOLADORAS: la torre, la copa a rayas que gira ladeada, y las sillas que se abren colgadas de sus cadenas. */
-export function swings(R, { rM, t, ph, V, crew }) {
-  const I = V.inks, r = V.crownK * rM, spin = t * V.spin * TAU + ph, Hc = V.crownM, n = V.panels, a = V.tiltDeg * Math.PI / 180, dir = t * 0.35 + ph;
-  const dx = Math.cos(dir) * Math.sin(a), dy = Math.sin(dir) * Math.sin(a);
-  const D = (q, k, h) => { const u = Math.cos(q + spin) * k, v = Math.sin(q + spin) * k; return [u + dx * h, v + dy * h, Hc + h - u * dx - v * dy]; };
-  R.at(V.baseM, () => drum(R, 0, 0, 0, V.baseM, V.baseK * rM, V.baseK * rM * 0.95, I.base, I.baseTop, 20));
+export function swings(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null }) {
+  const I = V.inks, r = V.crownK * rM, n = V.panels, F = swingsCrown(V, rM, M), Hc = F.p[2], step = Math.floor(t * 3) % I.bulbs.length;
+  if (part !== "live") R.at(V.baseM, () => {
+    drum(R, 0, 0, 0, V.baseM, V.baseK * rM, V.baseK * rM * 0.95, I.base, I.baseTop, 28);
+    if (!R.shadow) loop(20, (q, i) => R.glow([Math.cos(q) * V.baseK * rM, Math.sin(q) * V.baseK * rM, V.baseM * 0.5], V.bulbM, pick(I.bulbs, i)));
+    drum(R, 0, 0, V.baseM, V.chainM * 0.9, V.towerM * 1.25, V.towerM * 1.1, I.tower, I.trim, 12);
+  });
+  if (part === "still") return;
+  // la torre de adentro sube con la copa al arrancar, y baja al parar
   R.at(Hc * 0.5, () => {
-    drum(R, 0, 0, V.baseM, Hc, V.towerM, V.towerM * 0.72, I.tower, null, 10);
-    if (!R.shadow) for (const k of [0.25, 0.5, 0.75]) drum(R, 0, 0, Hc * k, Hc * k + 0.25, V.towerM * 1.08, V.towerM * 1.05, I.trim, null, 10);
+    drum(R, 0, 0, V.chainM * 0.9, Hc, V.towerM * 0.95, V.towerM * 0.85, I.tower, null, 12);
+    if (!R.shadow) drum(R, 0, 0, Hc - 1.1, Hc - 0.85, V.towerM * 1.05, V.towerM * 1.05, I.trim, null, 12);
   });
-  const open = (V.openDeg + V.swayDeg * Math.sin(t * 0.8 + ph)) * Math.PI / 180;
-  for (let i = 0; i < V.chairs; i++) {
-    const q = i / V.chairs * TAU, top = D(q, r * 0.9, -0.05), ca = Math.cos(q + spin), sa = Math.sin(q + spin), l = V.chainM * (i % 2 ? 1 : 0.86);
-    const p = [top[0] + ca * Math.sin(open) * l, top[1] + sa * Math.sin(open) * l, top[2] - Math.cos(open) * l], face = q + spin + Math.PI / 2;
-    R.at(p[2] + 0.6, () => {
-      for (const e of [-1, 1]) R.line([[top[0] - sa * e * 0.2, top[1] + ca * e * 0.2, top[2]], [p[0] - ca * 0.05 + sa * -e * 0.0 + Math.cos(face) * 0.05, p[1] + Math.sin(face) * 0.05, p[2] + 0.35]], 0.05, I.chain);
-      R.box(p[0], p[1], p[2] - 0.08, p[2] + 0.08, 0.75, 0.75, pick(I.seats, i), face);
-      R.box(p[0] - Math.cos(face) * 0.36, p[1] - Math.sin(face) * 0.36, p[2], p[2] + 0.8, 0.1, 0.75, pick(I.seats, i), face);
+  piece(R, `sillas:copa:${rM}:${step}`, F, (R) => {
+    const D = (q, k, h) => [Math.cos(q) * k, Math.sin(q) * k, h];
+    R.at(0.5, () => { band(R, loop(n, (q) => D(q, r, 0)), loop(n, (q) => D(q, r * 1.04, V.bandM)), I.panels); R.poly(loop(n, (q) => D(q, r, 0)), I.under); });
+    R.at(V.bandM + 0.6, () => {
+      const rim = loop(n, (q) => D(q, r * 1.04, V.bandM)), tip = [0, 0, V.bandM + V.roofM];
+      for (let i = 0; i < n; i++) R.poly([rim[i], rim[(i + 1) % n], tip], pick(I.roof, i));
+      if (R.shadow) return;
+      R.line([...rim, rim[0]], 0.12, I.trim);
+      loop(V.bulbs, (q, i) => { R.glow(D(q, r * 1.07, V.bandM * 0.5), V.bulbM, pick(I.bulbs, i + step)); R.glow(D(q, r * 0.6, -0.06), V.bulbM, I.bulbs[0]); });
+      R.glow([0, 0, tip[2] + 0.2], V.bulbM * 2, I.bulbs[0]);
     });
-    if (!R.shadow && i * V.riders % V.chairs < V.riders) R.at(p[2] + 0.9, () => rider(R, crew, `s${i}`, V, p[0], p[1], p[2] + 0.08 - V.seatDropM, face, i % 3 ? null : "raised"));
+  });
+  for (let i = 0; i < V.chairs; i++) {
+    const { top, seat } = swingsChair(V, rM, M, i, F);
+    R.at(seat.p[2] + 0.7, () => { for (const e of [-1, 1]) R.line([[top[0] + seat.s[0] * e * 0.36, top[1] + seat.s[1] * e * 0.36, top[2]], put(seat, [0, e * 0.38, 0.75])], 0.05, I.chain); });
+    piece(R, `sillas:silla:${i % I.seats.length}`, seat, (R) => R.at(0.2, () => {
+      const ink = pick(I.seats, i);
+      R.box(0, 0, -0.08, 0.08, 0.8, 0.8, ink); R.box(-0.38, 0, 0, 0.85, 0.1, 0.8, ink);
+    }));
+    // la barra que lo asegura a uno: sube para sentarse y baja antes de arrancar
+    const a = doorK(M, i) * 1.9, c = Math.cos(a), s = Math.sin(a);
+    piece(R, "sillas:barra", inside(seat, frame([-0.36, 0, 0.72], [c, 0, s], [-s, 0, c])), (R) => R.at(0, () => {
+      if (!R.shadow) for (const e of [-1, 1]) R.line([[0, e * 0.38, 0], [0.74, e * 0.38, -0.3]], 0.05, I.chain);
+      R.line([[0.74, -0.38, -0.3], [0.74, 0.38, -0.3]], 0.07, I.trim);
+    }));
   }
-  R.at(Hc + 0.5, () => {
-    band(R, loop(n, (q) => D(q, r, 0)), loop(n, (q) => D(q, r * 1.04, V.bandM)), I.panels);
-    R.poly(loop(n, (q) => D(q, r, 0)), I.under);
-  });
-  R.at(Hc + V.bandM + 0.6, () => {
-    const rim = loop(n, (q) => D(q, r * 1.04, V.bandM)), tip = D(0, 0, V.bandM + V.roofM);
-    for (let i = 0; i < n; i++) R.poly([rim[i], rim[(i + 1) % n], tip], pick(I.roof, i));
-    if (R.shadow) return;
-    R.line([...rim, rim[0]], 0.12, I.trim);
-    loop(V.bulbs, (q, i) => R.glow(D(q, r * 1.07, V.bandM * 0.5), V.bulbM, pick(I.bulbs, i + Math.floor(t * 3))));
-    R.glow([tip[0], tip[1], tip[2] + 0.2], V.bulbM * 2, pick(I.bulbs, 0));
-  });
+  riders(R, "swings", V, rM, M, crew, t);
 }
 
 /** LOS CHOCONES: la pista de acero con su borde de hule, el marco de tubos que sostiene la red electrificada, y los carritos
  *  con su recorrido de siempre. Abierta por arriba: desde la cámara del juego se ve la pista. */
-export function rink(R, { rM, t, ph, V, crew, part = null }) {
+export function rink(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null }) {
   const I = V.inks, hu = V.halfK[0] * rM, hv = V.halfK[1] * rM, z = V.floorM, H = V.netM;
   if (part !== "live") {
     R.at(z, () => {
@@ -145,7 +177,9 @@ export function rink(R, { rM, t, ph, V, crew, part = null }) {
     const c = [[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(([u, v]) => [u * 0.985, v * 0.985]);
     for (let k = 0; k < 4; k++) {
       const [p, q] = [c[k], c[(k + 1) % 4]], n = k % 2 ? V.posts[1] : V.posts[0], ang = Math.atan2(q[1] - p[1], q[0] - p[0]), L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      R.at(z + V.curbM, () => R.box((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z, z + V.curbM, L, 0.5, { top: pick(I.curb, k), side: I.curbSide }, ang));
+      // el bordillo, abierto en las dos puertas (en el lado que da al pasillo)
+      const g = GATE.wM / 2 + GATE.postM, cuts = k === 2 ? Object.values(gatesOf(V)).map((G) => p[0] - G.p[0]).sort((a, b) => a - b) : [], ends = [0, ...cuts.flatMap((s) => [s - g, s + g]), L];
+      R.at(z + V.curbM, () => { for (let i = 0; i < ends.length; i += 2) { const f = (ends[i] + ends[i + 1]) / 2 / L; R.box(p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, z, z + V.curbM, ends[i + 1] - ends[i], 0.5, { top: pick(I.curb, k), side: I.curbSide }, ang); } });
       for (let i = 0; i < n; i++) { const f = i / n, u = p[0] + (q[0] - p[0]) * f, v = p[1] + (q[1] - p[1]) * f; R.at(H * 0.6, () => R.line([[u, v, 0], [u, v, H]], V.postM, I.post)); }
       R.at(H, () => {
         for (const h of [H, H - V.beamM]) R.line([[...p, h], [...q, h]], V.postM * 0.7, I.post);
@@ -163,50 +197,83 @@ export function rink(R, { rM, t, ph, V, crew, part = null }) {
     });
   }
   if (part === "still") return;
-  const C = V.car, M = V.drive;
-  for (let i = 0; i < M.n; i++) {
-    const s = hash01(i * 3.7 + ph) * TAU, w = M.areaK[0] * rM, h = M.areaK[1] * rM;
-    bumperCar(R, Math.cos(t * M.speed + s) * w * 0.4, Math.sin(t * M.speed * 1.3 + s * 1.7) * h * 0.34, Math.sin(t * 0.7 + s) * 0.9, z + 0.03, pick(M.palette, i), C, i, t, crew);
-  }
+  const C = V.car, D = V.drive;
+  for (let i = 0; i < D.n; i++) bumperCar(R, rinkCar(V, rM, M, i), pick(D.palette, i), i % D.palette.length, C, i, t, i && occupied("rink", V, i, M) ? crew : null, M.seats?.[i]);
 }
 
-/** EL GUSANITO: la vía ondulada sobre sus parales, y el tren con su cabeza de ojos saltones. */
-export function caterpillar(R, { rM, t, ph, V, crew }) {
-  const I = V.inks, r = V.trackK * rM, zAt = (a) => V.trackM + V.waveM * Math.sin(a * V.waves), n = 48;
-  R.at(0.1, () => R.poly(loop(28, (a) => [Math.cos(a) * r * 1.22, Math.sin(a) * r * 1.22, 0.05]), I.mat));
-  const rail = (k) => { const p = loop(n, (a) => [Math.cos(a) * r * k, Math.sin(a) * r * k, zAt(a)]); return [...p, p[0]]; };
-  R.at(V.trackM, () => {
-    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, c = Math.cos(a), s = Math.sin(a), z = zAt(a); R.line([[c * r, s * r, 0], [c * r, s * r, z]], 0.16, I.post); R.line([[c * r * 0.9, s * r * 0.9, z], [c * r * 1.1, s * r * 1.1, z]], 0.12, I.post); }
-    for (const k of [0.93, 1.07]) R.line(rail(k), 0.14, I.rail);
-  });
-  // el hongo del centro
-  R.at(2.4, () => { drum(R, 0, 0, 0, 1.5, 0.6, 0.45, I.stem, null, 10); const e = loop(14, (a) => [Math.cos(a) * 1.7, Math.sin(a) * 1.7, 1.4]); for (let i = 0; i < 14; i++) R.poly([e[i], e[(i + 1) % 14], [0, 0, 2.7]], I.cap); if (!R.shadow) for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; R.dot([Math.cos(a) * 0.95, Math.sin(a) * 0.95, 2.0], 0.24, I.stem); } });
-  const [cl, cw, ch] = V.carM, step = (cl + 0.35) / r, lead = t * V.spin * TAU + ph;
-  for (let i = 0; i <= V.cars; i++) {
-    const a = lead - i * step, z = zAt(a) + 0.12, u = Math.cos(a) * r, v = Math.sin(a) * r, face = a + Math.PI / 2, f = [Math.cos(face), Math.sin(face)], s = [Math.cos(a), Math.sin(a)];
-    if (!i) {
-      const hz = z + 0.95;
-      R.at(hz + 1.2, () => {
-        R.ball([u, v, hz], 0.98, I.head, 16);
-        if (R.shadow) return;
-        for (const e of [-1, 1]) {
-          const p = (k, w, h) => [u + f[0] * k + s[0] * w * e, v + f[1] * k + s[1] * w * e, hz + h];
-          R.ball(p(0.72, 0.4, 0.42), 0.3, I.eye, 10); R.ball(p(0.95, 0.4, 0.46), 0.15, I.pupil, 8);
-          R.line([p(0.1, 0.3, 0.85), p(0.25, 0.55, 1.5)], 0.08, I.pupil); R.ball(p(0.25, 0.55, 1.55), 0.17, I.antenna, 8);
-        }
-        R.line([-0.42, -0.2, 0, 0.2, 0.42].map((w) => [u + f[0] * 0.97 + s[0] * w, v + f[1] * 0.97 + s[1] * w, hz - 0.22 - 0.14 * (1 - (w / 0.42) ** 2)]), 0.09, I.smile);
-      });
-      continue;
-    }
-    R.at(z + ch, () => {
-      const ink = pick(I.cars, i);
-      R.box(u, v, z, z + ch * 0.35, cl, cw, { top: I.seat, side: ink }, face);
-      for (const e of [-1, 1]) { R.box(u + s[0] * e * (cw / 2 - 0.1), v + s[1] * e * (cw / 2 - 0.1), z + ch * 0.35, z + ch * 0.8, cl, 0.2, ink, face); R.box(u + f[0] * e * (cl / 2 - 0.1), v + f[1] * e * (cl / 2 - 0.1), z + ch * 0.35, z + (e < 0 ? ch * 1.25 : ch * 0.8), 0.2, cw, ink, face); }
-      if (!R.shadow) for (const e of [-1, 1]) R.dot([u + s[0] * e * cw / 2, v + s[1] * e * cw / 2, z + ch * 0.4], 0.2, I.antenna);
+/** EL GUSANITO: el tren de siempre, en una montaña rusa familiar — la cadena lo sube a la loma, cae, salta dos lomas, dobla
+ *  en lo alto y se mete por debajo de su propia vía. La vía entera es una pieza quieta; sólo se mueven los carros. */
+export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, ph), part = null }) {
+  const I = V.inks, C = V.coaster, T = coasterTrack(V), [cl, cw, ch] = V.carM;
+  if (part !== "live") {
+    const [u0, v0, u1, v1] = C.fence, S = C.station, mid = (S.u[0] + S.u[1]) / 2, len = S.u[1] - S.u[0];
+    // la cerca, abierta en sus dos puertas
+    R.at(C.fenceM, () => {
+      const G = gatesOf(V), g = GATE.wM / 2 + GATE.postM;
+      rail(R, [[G.in.p[0] + g, v1], [G.out.p[0] - g, v1]], C.fenceM, 0, I.rail);
+      rail(R, [[G.in.p[0] - g, v1], [u0, v1], [u0, v0], [u1, v0], [u1, v1], [G.out.p[0] + g, v1]], C.fenceM, 0, I.rail);
     });
-    if (!R.shadow && i <= V.riders) R.at(z + ch + 0.5, () => rider(R, crew, `g${i}`, V, u, v, z + ch * 0.35 - V.seatDropM, face, i % 2 ? null : "raised"));
+    // los postes: uno cada tanto, salvo que le caiga encima a un tramo de más abajo
+    const every = Math.max(1, Math.round(C.postEveryM / (T.L / T.N)));
+    for (let i = 0; i < T.N; i += every) {
+      const r = T.rows[i], [u, v, z] = r.p;
+      if (z < 0.8 || T.rows.some((q) => q.p[2] < z - 0.8 && Math.hypot(q.p[0] - u, q.p[1] - v) < 1.6)) continue;
+      R.at(z * 0.6, () => {
+        const s = [r.f[1], -r.f[0]], w = z > 3 ? z * 0.12 : 0;
+        if (w) { for (const e of [-1, 1]) R.line([[u + s[0] * w * e, v + s[1] * w * e, 0], [u, v, z - C.spineM * 2]], C.postM, I.stem); R.line([[u - s[0] * w * 0.5, v - s[1] * w * 0.5, z * 0.5], [u + s[0] * w * 0.5, v + s[1] * w * 0.5, z * 0.5]], C.postM * 0.7, I.stem); }
+        else R.line([[u, v, 0], [u, v, z - C.spineM]], C.postM, I.stem);
+      });
+    }
+    // la vía en tramos: la espina, los dos rieles, los durmientes y sus bombillos
+    const chunk = 12, on = (i, y, z) => put(frameOf(T.rows[i % T.N]), [0, y, z]);
+    for (let a = 0; a < T.N; a += chunk) {
+      const ids = Array.from({ length: Math.min(chunk, T.N - a) + 1 }, (_, k) => a + k);
+      R.at(T.rows[a].p[2], () => {
+        R.line(ids.map((i) => on(i, 0, -0.32)), C.spineM, I.spine);
+        for (const e of [-1, 1]) R.line(ids.map((i) => on(i, e * C.gaugeM / 2, 0)), C.railM, I.rail);
+        for (const i of ids) {
+          if (i % C.tieEvery === 0) R.line([on(i, -C.gaugeM / 2, 0), on(i, 0, -0.32), on(i, C.gaugeM / 2, 0)], C.railM * 0.7, I.tie);
+          if (!R.shadow && i % C.bulbEvery === 0) for (const e of [-1, 1]) R.glow(on(i, e * (C.gaugeM / 2 + 0.16), 0), C.bulbM, pick(I.bulbs, i / C.bulbEvery));
+        }
+      });
+    }
+    // la estación: el andén con sus gradas y su techo a rayas
+    R.at(S.hM, () => {
+      R.box(mid, (S.v[0] + S.v[1]) / 2, 0, S.hM, len, S.v[1] - S.v[0], { top: I.platform, side: I.platformSide });
+    });
+    R.at(S.roofM + 1, () => {
+      const v0 = C.points[0][1] - 1.7, v1 = S.v[1], n = 10, w = len / n;
+      for (const u of [S.u[0] + 0.3, mid, S.u[1] - 0.3]) for (const v of [v0 + 0.3, v1 - 0.25]) R.line([[u, v, 0], [u, v, S.roofM]], 0.18, I.stem);
+      for (let i = 0; i < n; i++) { const a = S.u[0] + i * w, ink = pick(I.roof, i), ridge = (v0 + v1) / 2; for (const v of [v0 - 0.3, v1 + 0.3]) R.poly([[a, v, S.roofM], [a + w, v, S.roofM], [a + w, ridge, S.roofM + 1.1], [a, ridge, S.roofM + 1.1]], ink); }
+      if (!R.shadow) for (let i = 0; i <= n * 2; i++) for (const v of [v0 - 0.3, v1 + 0.3]) R.glow([S.u[0] + i * w / 2, v, S.roofM - 0.06], 0.11, pick(I.bulbs, i));
+    });
   }
+  if (part === "still") return;
+  const front = wormCar(V, M, 0), Lt = V.trainLamp;
+  if (!R.shadow && night > 0 && A) for (let i = 0; i <= V.cars; i += Lt.every) { const p = wormCar(V, M, i).p, [x, y] = R.ground(p[0], p[1]); emitLight(`${A.id}:tren${i}`, { x, y, r: Lt.radiusM * R.ppm, rgb: hexRgb(Lt.ink), heightM: p[2] + 2.4, intensity: Lt.intensity * night }); }
+  piece(R, "gusano:cabeza", front, (R) => R.at(2, () => {
+    const hz = 0.95;
+    R.ball([0, 0, hz], 0.98, I.head, 16); R.box(-0.5, 0, 0, 0.3, 1.2, 1.1, I.seat);
+    if (R.shadow) return;
+    for (const e of [-1, 1]) {
+      R.ball([0.72, 0.4 * e, hz + 0.42], 0.3, I.eye, 10); R.ball([0.95, 0.4 * e, hz + 0.46], 0.15, I.pupil, 8);
+      R.line([[0.1, 0.3 * e, hz + 0.85], [0.25, 0.55 * e, hz + 1.5]], 0.08, I.pupil); R.glow([0.25, 0.55 * e, hz + 1.55], 0.17, I.antenna);
+    }
+    R.line([-0.42, -0.2, 0, 0.2, 0.42].map((w) => [0.97, w, hz - 0.22 - 0.14 * (1 - (w / 0.42) ** 2)]), 0.09, I.smile);
+  }));
+  for (let i = 1; i <= V.cars; i++) piece(R, `gusano:carro:${i % I.cars.length}`, wormCar(V, M, i), (R) => R.at(ch, () => {
+    const ink = pick(I.cars, i);
+    R.box(0, 0, 0, ch * 0.35, cl, cw, { top: I.seat, side: ink }); R.box(-cl * 0.2, 0, ch * 0.35, ch * 0.5, cl * 0.4, cw - 0.3, I.seat);
+    // los costados; el de la estación (−1), con el hueco de la puerta
+    const [d0, d1] = V.doorM;
+    R.box((d0 - cl / 2) / 2, -(cw / 2 - 0.1), ch * 0.35, ch * 0.8, d0 + cl / 2, 0.2, ink); R.box((d1 + cl / 2) / 2, -(cw / 2 - 0.1), ch * 0.35, ch * 0.8, cl / 2 - d1, 0.2, ink); R.box(0, cw / 2 - 0.1, ch * 0.35, ch * 0.8, cl, 0.2, ink);
+    for (const e of [-1, 1]) { R.box(e * (cl / 2 - 0.1), 0, ch * 0.35, e < 0 ? ch * 1.25 : ch * 0.8, 0.2, cw, ink); if (!R.shadow) { R.glow([cl * 0.4, e * (cw / 2 + 0.03), ch * 0.6], 0.1, I.antenna); } }
+    R.line([[-cl / 2, 0, 0.12], [-cl / 2 - 0.35, 0, 0.12]], 0.16, I.tie);
+  }));
+  for (let i = 1; i <= V.cars; i++) piece(R, `gusano:puerta:${i % I.cars.length}`, hinge(wormCar(V, M, i), [V.doorM[1], -(cw / 2 - 0.05), ch * 0.35], -1, -1, doorK(M, i)), (R) => R.at(0.3, () => { const w = V.doorM[1] - V.doorM[0]; R.box(w / 2, 0, 0, ch * 0.45, w - 0.04, 0.1, pick(I.cars, i)); if (!R.shadow) R.dot([w / 2, 0.06, ch * 0.2], 0.18, I.antenna); }));
+  riders(R, "coaster", V, rM, M, crew, t);
 }
+const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]] });
 
 // un toldo a rayas de un agua: alto atrás (−v), bajo al frente, con su caída de flecos
 function awning(R, w, v0, v1, z0, z1, dropM, n, inks) {

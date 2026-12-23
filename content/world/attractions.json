@@ -132,7 +132,7 @@
       "ll": [9.97426409, -84.84487947],
       "food": "canton",
       "rM": 5.6,
-      "ang": 3.14159265
+      "ang": 0.0
     },
     {
       "id": "chin_manzanas",
@@ -141,7 +141,7 @@
       "ll": [9.97426409, -84.84470435],
       "food": "manzana",
       "rM": 5.6,
-      "ang": -1.57079633
+      "ang": 0.0
     },
     {
       "id": "chin_churros",
@@ -150,7 +150,7 @@
       "ll": [9.97409039, -84.84487947],
       "food": "churro",
       "rM": 5.6,
-      "ang": 3.14159265
+      "ang": 0.0
     },
     {
       "id": "chin_pinto",
@@ -168,7 +168,7 @@
       "ll": [9.9739167, -84.84487947],
       "food": "ceviche",
       "rM": 5.6,
-      "ang": 3.14159265
+      "ang": 0.0
     },
     {
       "id": "chin_algodon",
@@ -186,7 +186,7 @@
       "ll": [9.97374301, -84.84487947],
       "food": "granizado",
       "rM": 5.6,
-      "ang": 3.14159265
+      "ang": 0.0
     },
     {
       "id": "chin_vigoron",
@@ -204,7 +204,7 @@
       "ll": [9.97354037, -84.84486488],
       "food": "helado",
       "rM": 5.6,
-      "ang": 3.14159265
+      "ang": 0.0
     },
     {
       "id": "chin_mango",
@@ -213,7 +213,7 @@
       "ll": [9.97354037, -84.84470435],
       "food": "mango",
       "rM": 5.6,
-      "ang": 1.57079633
+      "ang": 0.0
     },
     {
       "id": "dj_urtech",
@@ -350,5 +350,5 @@
     }
   ],
   "_size": "LOS TAMAÑOS SE AUTORAN EN METROS con `rM`; el contenido los convierte con la escala del mundo. La rueda mide ~18 m de diámetro, el carrusel ~14 y un chinamo ~11 de frente. El escenario de DJ Urtech tiene 32 m de diámetro de composición y los chocones 64 m de diámetro, con espacio libre alrededor para que los carros se lean en movimiento. El radio también es el COLISIONADOR (`actors.json -> attraction`).",
-  "_layoutNote": "COMIDA A LA IZQUIERDA, ESCENARIO AL CENTRO INFERIOR, JUEGOS A LA DERECHA. El tablado se amplía por igual hacia el mar en todo su frente. Diez chinamos llenan cinco hileras de dos en el extremo oeste: la columna izquierda mira a la izquierda; el puesto superior derecho mira arriba, los centrales miran a la derecha y el inferior derecho mira abajo. DJ Urtech queda en el borde inferior, a la misma distancia de Sillas Voladoras y Pulpo, con 18 NPC de público frente a la tarima. Terror y Martillo quedan al oeste de la entrada y las Sillas Voladoras alineadas con Terror. Al este hay dos columnas alineadas: Barco/Tagada/Pulpo y Gusanito/Argollas/Carrusel. La Tómbola queda a mitad de camino entre Terror y las Sillas Voladoras; la rueda ocupa la esquina superior exterior y los chocones la inferior, con pasos de circulación entre todos los juegos. Nada se para en la calzada: las dos vías del Paseo quedan abiertas."
+  "_layoutNote": "COMIDA A LA IZQUIERDA, ESCENARIO AL CENTRO INFERIOR, JUEGOS A LA DERECHA. El tablado se amplía por igual hacia el mar en todo su frente. Diez chinamos llenan cinco hileras de dos en el extremo oeste: todos dan su frente a la derecha, hacia la tarima. DJ Urtech queda en el borde inferior, a la misma distancia de Sillas Voladoras y Pulpo, con 18 NPC de público frente a la tarima. Terror y Martillo quedan al oeste de la entrada y las Sillas Voladoras alineadas con Terror. Al este hay dos columnas alineadas: Barco/Tagada/Pulpo y Gusanito/Argollas/Carrusel. La Tómbola queda a mitad de camino entre Terror y las Sillas Voladoras; la rueda ocupa la esquina superior exterior y los chocones la inferior, con pasos de circulación entre todos los juegos. Nada se para en la calzada: las dos vías del Paseo quedan abiertas."
 }

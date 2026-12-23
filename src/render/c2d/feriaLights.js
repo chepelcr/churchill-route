@@ -41,6 +41,15 @@ function build() {
       // una retícula (los bombillos de la red de los chocones, los mismos que dibuja `feriaRides.js → rink`)
       const c = Math.cos(rot), s = Math.sin(rot);
       for (const [u, v] of lampGrid(p)) add(A.x + (c * u - s * v) * r, A.y + (s * u + c * v) * r, p.zM, { ...p, ink: p.inks[0] });
+    } else if (p.at) {
+      const c = Math.cos(rot), s = Math.sin(rot);
+      p.at.forEach(([u, v, z], i) => add(A.x + (c * u - s * v) * PX_PER_M, A.y + (s * u + c * v) * PX_PER_M, z, { ...p, ink: p.inks[i % p.inks.length] }));
+    } else if (p.upright) {
+      // un anillo parado (la rueda), en el plano del juego
+      for (let i = 0; i < p.upright; i++) {
+        const a = i / p.upright * Math.PI * 2, u = Math.cos(a) * p.rK * r;
+        add(A.x + Math.cos(rot) * u, A.y + Math.sin(rot) * u, p.zM + Math.sin(a) * p.rK * r / PX_PER_M, { ...p, ink: p.inks[i % p.inks.length] });
+      }
     } else for (let i = 0; i < p.n; i++) {
       const a = i / p.n * Math.PI * 2 + rot;
       add(A.x + Math.cos(a) * p.rK * r, A.y + Math.sin(a) * p.rK * r, p.zM, { ...p, ink: p.inks[i % p.inks.length] });

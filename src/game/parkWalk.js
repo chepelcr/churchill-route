@@ -2,6 +2,7 @@ import { deckRise } from "../domain/feriaDeck.js";
 import { attractionContact } from "./attractionContact.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
+import { dropFeriaVisit, lookFromRide, updateFeriaVisit } from "./feriaVisit.js";
 import { updateBell, updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { EXPLORE_REALM, GAME_MODE, VEHICLE_KIND } from "../domain/vocabulary.generated.js";
@@ -195,7 +196,7 @@ export function feriaFooting(x, y, keepClearOfVehicle = false) {
   if (surface === SURFACE.WATER || surface === SURFACE.LAND) return false;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
   const at = { x, y }, body = bodyPx + (inChair() ? 0.32 : 0.12) * ppm;
-  if ((W.ATTRACTIONS || []).some((A) => attractionContact(A, at, body)) || nearFeriaRail(x, y)) return false;
+  if ((W.ATTRACTIONS || []).some((A) => attractionContact(A, at, body, ppm)) || nearFeriaRail(x, y)) return false;
   return !keepClearOfVehicle || clearOfOthers(x, y);
 }
 
@@ -209,7 +210,7 @@ const tallStructures = park?.structures.flatMap(({ tiers }) => tiers.filter((tie
 export function parkCameraClear(x, y) {
   if (!W.tileResident(x, y)) return true;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
-  if (nearFeria(x, y) && (W.ATTRACTIONS || []).some((A) => attractionContact(A, { x, y }, 0.4 * ppm))) return false;
+  if (nearFeria(x, y) && (W.ATTRACTIONS || []).some((A) => attractionContact(A, { x, y }, 0.4 * ppm, ppm))) return false;
   if (tallStructures.some((pts) => inPolygon(x, y, pts))) return false;
   const scene = activeNativity();
   if (scene) {
@@ -422,6 +423,7 @@ export function zoomParkWalk(factor) {
 
 export function orbitParkWalk(dx, dy) {
   const walk = state.parkWalk;
+  if (walk?.visit?.feria && !state.paused) return lookFromRide(walk.visit, dx, dy);
   if (walk?.visit || state.paused || walk?.phase !== "walking") return;
   walk.lookYaw -= dx * 0.008;
   const pitch = walk.lookPitch + dy * 0.007;
@@ -430,6 +432,7 @@ export function orbitParkWalk(dx, dy) {
 
 export function resetParkWalk() {
   if (state.parkWalk?.photo) closePhoto(state.parkWalk);
+  dropFeriaVisit(state.parkWalk);
   state.parkWalk = null;
   state.parkWalkLoading = false;
   state.parkZone = false; state.parkOffer = false; state.parkOfferHinted = false;
@@ -539,7 +542,9 @@ export function updateParkWalk(dt) {
     if (walk.intro.elapsed >= walk.intro.duration) delete walk.intro;
   }
   const before = [actor.x, actor.y];
-  if (updateBell(walk) || updateVisit(walk, dt)) {
+  if (walk.visit?.feria && (pad.lookX || pad.lookY)) lookFromRide(walk.visit, pad.lookX * dt * 420, pad.lookY * dt * 300);
+  const steer = Math.hypot(...stick) > ON_FOOT.stickDeadzone ? [stick[0], -stick[1]] : [input.right - input.left, input.up - input.down];
+  if (updateBell(walk) || updateFeriaVisit(walk, dt, steer) || updateVisit(walk, dt)) {
     const distance = walk.visit?.rider?.seated > 0.3 ? 0 : Math.hypot(actor.x - before[0], actor.y - before[1]) / ppm;
     if (walk.gaitState) advanceGait(walk.gaitState, distance, dt, walkerHipM());
     return actor;

@@ -20,6 +20,7 @@
 // ferial's raised wooden deck and that is what the car interacts with; a ride
 // is scenery you drive around, like a vendor's cart or a parada.
 import { drawGate3d } from "./gate3d.js";
+import { rideGates, rideLeaves } from "./feriaGates.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { ctx, lastT, hash01, mixColor } from "./gfx.js";
 import { lightLevel, nightLevel } from "../../game/daynight.js";
@@ -30,6 +31,7 @@ import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { parallaxOffset } from "./depth.js";
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { FERIA_FORMS } from "./feriaRigs.js";
+import { motionOf, rideAt } from "../../game/feriaRides.js";
 import { djScreenCorners } from "./djStage.js";
 import { djBeams, ledCells } from "../djShow.js";
 import { hexRgb } from "../lightModel.js";
@@ -51,13 +53,24 @@ import { sink3d, sinkAt } from "../sink3d.js";
  * (`three/avatars.js`), en el lienzo su sprite (`avatar2d.js`). Devuelve false en la pasada de la sombra o
  * mientras su modelo se talla, y entonces quien llama dibuja sus cajas con `inks`: las de esa misma persona.
  */
+export function seatedAvatar(R, F, m = {}) {
+  const [x, y] = R.ground(F.p[0], F.p[1]), c = Math.cos(R.rot), s = Math.sin(R.rot), w = ([a, b, h]) => [a * c - b * s, a * s + b * c, h];
+  return { x, y, baseM: F.p[2], facing: 0, basis: { f: w(F.f), up: w(F.up) }, rider: { seated: 1, swing: 0, bench: !F.astride }, ...m };
+}
 function crewOf(A) {
   const lookOf = (role, person) => lookFor(person.wardrobe, `${A.id}:${role}`);
   return {
     inks: (role, person) => (person ? avatarInks(lookOf(role, person)) : null),
+    /** Sentada en un asiento de un juego (`game/feriaMotion.js → seatFrame`): el marco entero, así que se ladea y se voltea con él. */
+    sit(R, role, person, F, m = {}) {
+      const SK = sink3d(), look = m.guest?._avatar;
+      if (R.shadow || !person) return false;
+      if (!SK) return F.up[2] > 0.6 && this.place(R, role, person, F.p[0], F.p[1], F.p[2], Math.atan2(F.f[1], F.f[0]), { seated: true, arms: m.arms, look });
+      return !!SK.avatar && SK.avatar((A._crew ??= {})[role] ??= {}, look || lookOf(role, person), seatedAvatar(R, F, m));
+    },
     place(R, role, person, u, v, z, face, m = {}) {
       if (R.shadow || !person) return false;
-      const look = lookOf(role, person), owner = ((A._crew ??= {})[role] ??= {}), SK = sink3d();
+      const look = m.look || lookOf(role, person), owner = ((A._crew ??= {})[role] ??= {}), SK = sink3d();
       if (SK) {
         if (!SK.avatar || !R.ground) return false;
         const [x, y] = R.ground(u, v);
@@ -175,9 +188,9 @@ function queueChinamo(A) {
 function runForm(form, A, x, y, rot, V, data) {
   const SK = sinkAt(A.x, A.y), it = (A._still ??= {});
   if (it.x !== x || it.y !== y || it.angle !== rot) A._still = { x, y, angle: rot };
-  if (SK.fixedRig) SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, (R) => form(R, { ...data, part: "still" }));
+  if (SK.fixedRig) SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, (R) => { form(R, { ...data, part: "still" }); rideGates(R, V); });
   const R = makeRig(ctx, x, y, rot, PX_PER_M, state.cam, "cam", SHADE(), V.topM ?? V3.topM);
-  form(R, { ...data, part: "live" }); R.flush();
+  form(R, { ...data, part: "live" }); rideLeaves(R, V, data.M); R.flush();
 }
 function foodOf(A) {
   const foods = ASSETS.chinamo.foods, keys = Object.keys(foods);
@@ -245,7 +258,7 @@ function withShadow(A, r, alpha, draw) {
 const SHADE = () => ({ ...V3.shade, shadow: V3.shadowInk });
 
 // las formas que saben armar lo quieto aparte de lo que se mueve (`part`)
-const SPLIT = new Set(["stage", "rink", "shooting", "foodstall"]);
+const SPLIT = new Set(["stage", "rink", "shooting", "foodstall", "wheel", "hammer", "swingboat", "carousel", "tagada", "octopus", "swings", "coaster"]);
 
 /**
  * LAS LUCES DE LA TARIMA ALUMBRAN DE VERDAD (`djShow.js`): cada cabeza móvil tira su foco desde el puente hasta donde cae,
@@ -294,8 +307,8 @@ function drawRide3d(A, spec, r, t, ph) {
     // `originK`: la forma entera corrida dentro de su marco (el rótulo se queda donde está)
     const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r), cr = Math.cos(rot), sr = Math.sin(rot);
     const ox = A.x + ou * cr - ov * sr, oy = A.y + ou * sr + ov * cr;
-    const night = nightLevel(), data = { rM, t, ph, V, A, crew: crewOf(A), night };
-    const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, SHADE(), V.topM ?? V3.topM); form(R, data); R.flush(); return R; };
+    const night = nightLevel(), data = { rM, t, ph, V, A, crew: crewOf(A), night, ...(rideAt(A) && { M: motionOf(A, V, t, ph) }) };
+    const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, SHADE(), V.topM ?? V3.topM); form(R, data); rideGates(R, V); rideLeaves(R, V, data.M); R.flush(); return R; };
     // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`)
     if (lit) fillRigShadow(ctx, sun.alpha * V3.shadowAlpha, V3.shadowInk, (m) => run(ctx, m));
     if (V.show) lightShow(A, V, rM, t, night, ox, oy, rot);
@@ -543,7 +556,7 @@ function drawAttractions(view, t) {
   for (const L of W.FERIA || []) drawFeriaSign(L, view);
   if (!arr || !arr.length) return;
   for (const A of arr) {
-    const pad = attractionR(A) * 2 + 30;
+    const pad = attractionR(A) * Math.max(2, ...(ASSETS[A.kind]?.view3d?.deckK || []).map(Math.abs)) + 30 + Math.max(0, ...(ASSETS[A.kind]?.view3d?.gates?.rectM || []).map(Math.abs)) * PX_PER_M;
     if (A.x + pad < view.x0 || A.x - pad > view.x1
       || A.y + pad < view.y0 || A.y - pad > view.y1) continue;
     drawAttraction(A, t);

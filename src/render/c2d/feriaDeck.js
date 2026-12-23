@@ -72,6 +72,8 @@ export function gateOnRamp(L, along, outPx) {
   const [p, q] = s.map(at).sort((a, b) => a[0] - b[0]);
   return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, w: Math.hypot(q[0] - p[0], q[1] - p[1]), ang: Math.atan2(q[1] - p[1], q[0] - p[0]) };
 }
+/** Dónde se para el rótulo de un lote, una vez: una pata a cada costado de la rampa. */
+export const signGate = (L) => (L._gate ??= gateOnRamp(L, DECK.sign.rampFraction ?? 1, (DECK.sign.postM / 2 + DECK.sign.clearM) * PX_PER_M));
 /** Los dos costados de la rampa, de arriba a abajo, `insetM` adentro, con sus postes. */
 function rampSides(L, pts, inset = DECK.rail3d.insetM * PX_PER_M) {
   const [sx, sy] = L.sea || [0, 1], gate = L.entrance, tx = -sy, ty = sx;

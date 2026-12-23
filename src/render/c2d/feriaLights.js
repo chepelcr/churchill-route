@@ -10,13 +10,13 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import ASSETS from "./feriaAssets.json" with { type: "json" };
 import { PX_PER_M } from "../../domain/units.js";
-import { DECK_RISE_M, deckLevel } from "../../domain/feriaDeck.js";
+import { DECK_RISE_M, deckLevel, deckRise } from "../../domain/feriaDeck.js";
 import { contactR, FACING_OFFSET } from "../../game/attractionContact.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { hexRgb } from "../lightModel.js";
 import { registerLampSource } from "./nightlights.js";
 import { lampGrid } from "./feriaRides.js";
-import { railBulbs } from "./feriaDeck.js";
+import { railBulbs, signGate } from "./feriaDeck.js";
 import { feriaStrings, strandHeight } from "./attractions.js";
 
 const L3 = MATERIALS.feria.lighting;
@@ -33,6 +33,16 @@ function build() {
     const b = st.bulbs[i]; add(b.x, b.y, strandHeight(st, b.q) - L3.bulbDropM, st.light);
   }
   for (const F of W.FERIA || []) for (const b of railBulbs(F)) add(b.x, b.y, b.zM - b.floorM, L3.rail, b.floorM - DECK_RISE_M);
+  // las lámparas bajo el rótulo de la entrada, a lo ancho del tablero (`materials.json → feria.deck.sign.light.lamps`)
+  for (const F of W.FERIA || []) {
+    const g = F.sign && signGate(F), S = MATERIALS.feria.deck.sign, P = S.light.lamps;
+    if (!g) continue;
+    const floorM = W.groundZAt(g.x, g.y) + deckRise(g.x, g.y) - level;
+    for (let i = 0; i < P.n; i++) {
+      const u = ((i + 0.5) / P.n - 0.5) * g.w;
+      add(g.x + Math.cos(g.ang) * u, g.y + Math.sin(g.ang) * u, S.postHeightM - S.boardM - P.dropM, P, floorM);
+    }
+  }
   for (const A of W.ATTRACTIONS || []) {
     const spec = ASSETS[A.kind], P = spec?.view3d?.lamps;
     if (!P) continue;

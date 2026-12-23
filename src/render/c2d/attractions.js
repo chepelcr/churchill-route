@@ -19,7 +19,7 @@
 // Everything here is DRAWN, NEVER STAMPED. The ground under it is the campo
 // ferial's raised wooden deck and that is what the car interacts with; a ride
 // is scenery you drive around, like a vendor's cart or a parada.
-import { drawGate3d } from "./gate3d.js";
+import { drawGate3d, drawGateLight } from "./gate3d.js";
 import { rideGates, rideLeaves } from "./feriaGates.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { ctx, lastT, hash01, mixColor } from "./gfx.js";
@@ -37,7 +37,7 @@ import { djBeams, ledCells } from "../djShow.js";
 import { hexRgb } from "../lightModel.js";
 import { state } from "../../game/state.js";
 import { localShadow, sunShadow } from "./shadows.js";
-import { deckColors, gateOnRamp, railGlow } from "./feriaDeck.js";
+import { deckColors, signGate, railGlow } from "./feriaDeck.js";
 import { emitLight } from "./nightlights.js";
 import { FERIA_SHAPES } from "./feriaShapes.js";
 import ASSETS from "./feriaAssets.json" with { type: "json" };
@@ -495,6 +495,18 @@ function drawFeriaNightEffects(view, t, toScreen, zoom) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
   }
   ctx.restore();
+  // el rótulo, prendido por encima de la noche (y de los bombillos de la baranda, que quedan debajo de él)
+  if (!in3d) for (const L of W.FERIA || []) {
+    const g = L.sign && signGate(L);
+    if (!g || g.x < view.x0 - 200 || g.x > view.x1 + 200 || g.y < view.y0 - 200 || g.y > view.y1 + 200) continue;
+    const o = toScreen(g.x, g.y), ex = toScreen(g.x + 1, g.y), ey = toScreen(g.x, g.y + 1);
+    ctx.save();
+    ctx.globalAlpha = lamps;
+    const a = ex[0] - o[0], b = ex[1] - o[1], c = ey[0] - o[0], d = ey[1] - o[1];
+    ctx.transform(a, b, c, d, o[0] - a * g.x - c * g.y, o[1] - b * g.x - d * g.y);
+    drawGateLight(g.x, g.y, g.ang, g.w, L.sign, DECK.sign);
+    ctx.restore();
+  }
   if (night > 0.001 && !in3d) for (const A of W.ATTRACTIONS || []) if (A.kind === "dj" && ASSETS.dj.view3d?.show) paintShow(A, t, toScreen, night, view, zoom);
 }
 
@@ -537,17 +549,17 @@ function paintShow(A, t, toScreen, night, view, zoom) {
 }
 
 /** EL CARTEL, SOBRE LA RAMPA (`rampFraction` 0 = en la boca, 1 = en la calle), con una pata a cada costado de ella
- *  (`feriaDeck.js → gateOnRamp`: la rampa es sesgada, y centrado en la boca quedaba una pata adentro y otra afuera). El nombre
+ *  (`feriaDeck.js → signGate`: la rampa es sesgada, y centrado en la boca quedaba una pata adentro y otra afuera). El nombre
  *  va en las dos caras y sobre la marquesina, que es lo que se ve desde arriba. */
 function drawFeriaSign(L, view) {
   const gate = L.entrance;
   if (!gate || !L.sign) return;
-  const C = deckColors(), S = DECK.sign, at = (L._gate ??= gateOnRamp(L, S.rampFraction ?? 1, (S.postM / 2 + S.clearM) * PX_PER_M));
+  const C = deckColors(), S = DECK.sign, at = signGate(L);
   if (!at) return;
   const { x, y } = at;
   if (x < view.x0 - 200 || x > view.x1 + 200 || y < view.y0 - 200 || y > view.y1 + 200) return;
   // EN 3D (`gate3d.js`): postes y tablero con su grosor, el letrero en la cara que mira a la cámara
-  drawGate3d(x, y, at.ang, at.w, L.sign, S, { post: C.signPost, board: C.signBoard, trim: C.signTrim, ink: C.signInk });
+  drawGate3d(x, y, at.ang, at.w, L.sign, S, { post: C.signPost, board: C.signBoard, trim: C.signTrim, ink: C.signInk }, lightLevel() > 0.02);
 }
 
 function drawAttractions(view, t) {

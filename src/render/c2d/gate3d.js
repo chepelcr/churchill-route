@@ -20,15 +20,16 @@ import { ctx } from "./gfx.js";
 /**
  * Un arco en (x, y) de mundo, con el tablero a lo largo de `ang` y `wPx` entre postes.
  * `S`: { postHeightM, boardM, overhangM, postM, boardDepthM, fontM, font, shade, shadowAlpha }.
- * `inks`: { post, board, trim, ink }.
+ * `inks`: { post, board, trim, ink }. `lit`: prendido con `S.light` (caja de luz, letras y bombillos).
  */
-export function drawGate3d(x, y, ang, wPx, text, S, inks) {
+export function drawGate3d(x, y, ang, wPx, text, S, inks, lit = false) {
   const ppm = PX_PER_M, H = S.postHeightM, B = S.boardM, hw = wPx / ppm / 2, ov = S.overhangM;
-  const pw = S.postM, bd = S.boardDepthM, CAP_M = 0.35, half = hw + ov;
+  const pw = S.postM, bd = S.boardDepthM, half = hw + ov;
   const form = (R, g) => {
     for (const s of [-1, 1]) R.at(H - B, () => R.box(s * hw, 0, R.C[2] > 1e5 ? -(S.footM || 0) : 0, H - B, pw, pw, inks.post));
     R.at(H, () => {
       R.box(0, 0, H - B, H, 2 * half, bd, inks.board);
+      if (lit && !R.shadow) { litSign(R, text, half, S); return; }
       const roof = () => { if (S.capM) R.box(0, 0, H, H + CAP_M, 2 * half + 0.4, S.capM, { top: inks.board, side: inks.trim }); };
       if (R.shadow) { roof(); return; }
       // la cara que mira a la cámara: su marco y su letrero
@@ -54,9 +55,45 @@ export function drawGate3d(x, y, ang, wPx, text, S, inks) {
   queueOverLike({ x, y, paint: () => { const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", S.shade, H); form(R, ctx); R.flush(); } });
 }
 
+/** Lo prendido del arco, otra vez y SOLO eso, para el pase que va después de la noche (el modo 2D): el mapa de luz multiplica
+ *  todo lo pintado antes, y una caja de luz brilla por su cuenta. `ctx` ya viene en coordenadas de mundo. */
+export function drawGateLight(x, y, ang, wPx, text, S) {
+  const R = makeRig(ctx, x, y, ang, PX_PER_M, state.cam, "cam", S.shade, S.postHeightM);
+  litSign(R, text, wPx / PX_PER_M / 2 + S.overhangM, S);
+}
+
+const CAP_M = 0.35;   // el grueso de la marquesina
+// EL RÓTULO PRENDIDO: cada cara y la tapa son una lámina de luz con su nombre, su filo y sus bombillos alrededor
+function litSign(R, text, half, S) {
+  const L = S.light, H = S.postHeightM, z0 = H - S.boardM, bd = S.boardDepthM / 2, in3d = R.C[2] > 1e5;
+  const frame = (P) => {
+    R.glowLine([...P, P[0]], 0.18, L.trim);
+    P.forEach((a, i) => {
+      const b = P[(i + 1) % 4], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / L.bulbEveryM));
+      for (let k = 0; k < n; k++) R.glow(a.map((c, j) => c + (b[j] - c) * k / n), L.bulbM, L.bulb);
+    });
+  };
+  const cap = S.capM ? S.capM / 2 : 0, w = half + 0.2, zc = H + CAP_M;
+  if (cap) R.box(0, 0, H, zc, 2 * w, S.capM, { top: L.board, side: L.trim });
+  for (const d of [1, -1]) {
+    if (!R.faces([0, d * bd, (z0 + H) / 2], [0, d, 0])) continue;
+    const v = d * (bd + 0.03);
+    // el orden de las esquinas da la cara: hacia afuera del tablero
+    R.glowPoly([[d * half, v, z0], [-d * half, v, z0], [-d * half, v, H], [d * half, v, H]], L.board);
+    if (in3d) letteringPanel(R, text, d * (bd + 0.06), half, z0, H, S, L.ink, true);
+    else if (!cap) lettering(ctx, R, text, v, half, z0, H, S, L.ink);
+    const f = half - 0.25, vb = d * (bd + 0.1);
+    frame([[-f, vb, z0 + 0.25], [f, vb, z0 + 0.25], [f, vb, H - 0.25], [-f, vb, H - 0.25]]);
+  }
+  if (!cap) return;
+  R.glowPoly([[-w, -cap, zc + 0.02], [w, -cap, zc + 0.02], [w, cap, zc + 0.02], [-w, cap, zc + 0.02]], L.board);
+  frame([[-w, -cap, zc + 0.08], [w, -cap, zc + 0.08], [w, cap, zc + 0.08], [-w, cap, zc + 0.08]]);
+  R.text([0, 0, zc + 0.02], [1, 0, 0], text, S.capFontM, 2 * half - 0.6, L.ink, { weight: "400", family: `'${S.font}', sans-serif` });
+}
+
 // EL LETRERO EN 3D (`R.panel`): el mismo texto sobre la cara v = vf, derecho para quien lo mira de frente
 const LETTER_PX_PER_M = 24;
-function letteringPanel(R, text, vf, half, z0, z1, S, ink) {
+function letteringPanel(R, text, vf, half, z0, z1, S, ink, glow = false) {
   const k = LETTER_PX_PER_M, Wm = 2 * half, Bm = z1 - z0, d = vf > 0 ? 1 : -1;
   const o = [0, vf * 1.02, (z0 + z1) / 2];
   R.panel(o, [d / k, 0, 0], [0, 0, -1 / k], [-half * k, -Bm / 2 * k, half * k, Bm / 2 * k], (g) => {
@@ -66,7 +103,7 @@ function letteringPanel(R, text, vf, half, z0, z1, S, ink) {
     if (tw > room) { fm *= room / tw; g.font = `${fm.toFixed(2)}px '${S.font}', sans-serif`; }
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink;
     g.fillText(text, 0, 0.05 * k);
-  }, `gate:${text}:${ink}:${S.fontM}:${half.toFixed(2)}:${Bm.toFixed(2)}`);
+  }, `gate:${text}:${ink}:${S.fontM}:${half.toFixed(2)}:${Bm.toFixed(2)}`, glow);
 }
 
 // el texto sobre la cara v = vf del tablero, de u = -half a +half y de z0 a z1 (metros)

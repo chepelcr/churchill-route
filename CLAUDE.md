@@ -346,7 +346,7 @@ cd android && ./gradlew assembleDebug
 ```
 
 Release builds need a signing keystore (keep out of git; `*.keystore` is
-ignored). In the WebView the service worker is skipped (`!window.Capacitor`
+ignored). In the WebView the service worker is skipped (`isNative()`, `src/app/native.js`;
 guard in `src/main.jsx`) and `enterImmersive()` no-ops — the native shell
 already forces landscape + immersive.
 

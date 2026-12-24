@@ -16,10 +16,11 @@
 //    the same publisher (ca-pub-…). It serves once the site is approved in
 //    AdSense with H5 Games Ads enabled; until then adBreak calls are silent
 //    no-ops and the game just continues (see docs/MONETIZATION.md).
+import { isNative } from "../app/native.js";
 import { iap } from "./iap.js";
 import SERVICES from "../content/services.json" with { type: "json" };
 
-const NATIVE = typeof window !== "undefined" && !!window.Capacitor;
+const NATIVE = isNative();
 const BROWSER = typeof window !== "undefined" && !NATIVE;
 const COUNT_KEY = "churchill_runs_since_ad_v1";
 const TOTAL_KEY = "churchill_runs_total_v1";

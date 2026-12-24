@@ -1,3 +1,5 @@
+import { isNative } from "../app/native.js";
+
 // Fullscreen + landscape lock for touch devices, called from user-gesture
 // handlers (mode buttons). Every failure is swallowed: iPhone Safari has no
 // element-fullscreen API (the installed PWA covers that via the manifest's
@@ -8,7 +10,7 @@
 // one-time hint for it.
 const IOS_HINT_KEY = "churchill_ios_hint_v1";
 export function needsIosFullscreenHint() {
-  if (typeof window === "undefined" || window.Capacitor) return false;
+  if (typeof window === "undefined" || isNative()) return false;
   const ua = navigator.userAgent;
   const isIos = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Mac") && "ontouchend" in document);
   const standalone = window.navigator.standalone === true
@@ -23,7 +25,7 @@ export function dismissIosFullscreenHint() {
 }
 
 export function needsRotation() {
-  if (window.Capacitor || !window.matchMedia("(pointer: coarse)").matches) return false;
+  if (isNative() || !window.matchMedia("(pointer: coarse)").matches) return false;
   const { innerWidth, innerHeight, visualViewport } = window;
   // In-app browsers may update the visible area while the orientation media
   // query still reports portrait. Ignore the dimensions of a zoomed-in view.
@@ -33,7 +35,7 @@ export function needsRotation() {
 
 export function enterImmersive() {
   if (typeof window === "undefined") return;
-  if (window.Capacitor) return; // native shell is already fullscreen+landscape
+  if (isNative()) return; // native shell is already fullscreen+landscape
   if (!window.matchMedia("(pointer: coarse)").matches) return; // not on desktop
   if (needsRotation()) return; // keep portrait play available when chosen
   if (document.fullscreenElement || document.webkitFullscreenElement) return;

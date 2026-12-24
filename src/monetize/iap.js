@@ -4,10 +4,11 @@
 // no-op (nothing to buy in the browser). The remove-ads entitlement is
 // persisted locally and re-validated by the store's restore flow — fine for
 // a single unlock per the monetization plan (no backend needed).
+import { isNative } from "../app/native.js";
 import { economy, COIN_PACKS } from "../game/economy.js";
 import SERVICES from "../content/services.json" with { type: "json" };
 
-const NATIVE = typeof window !== "undefined" && !!window.Capacitor;
+const NATIVE = isNative();
 const OWNED_KEY = "churchill_noads_v1";
 export const PRODUCT_ID = SERVICES.iap.removeAds;
 

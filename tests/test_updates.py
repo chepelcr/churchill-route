@@ -55,5 +55,18 @@ class UpdateChainTests(unittest.TestCase):
             self.assertTrue(U["sites"][branch].startswith("https://"))
 
 
+    def test_only_one_file_decides_whether_this_is_the_apk(self):
+        """Importar `@capacitor/core` crea `window.Capacitor` también en la web: preguntar por el objeto a secas dejó al
+        navegador sin pantalla completa, sin service worker y sin el enlace del APK. Se pregunta en `app/native.js`."""
+        for folder, _, files in os.walk(os.path.join(ROOT, "src")):
+            for name in files:
+                path = os.path.join(folder, name)
+                if not name.endswith((".js", ".jsx")) or path.endswith(os.path.join("app", "native.js")):
+                    continue
+                with open(path, encoding="utf-8") as fh:
+                    code = re.sub(r"//.*|/\*.*?\*/", "", fh.read())
+                self.assertNotRegex(code, r"(window|globalThis)\.Capacitor\b", path)
+
+
 if __name__ == "__main__":
     unittest.main()

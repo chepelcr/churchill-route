@@ -4,13 +4,14 @@
 //
 // En el navegador es la Screen Wake Lock API: el sistema la suelta al esconder la página, y acá se vuelve a pedir. El
 // WebView del APK no la trae siempre, así que ahí lo hace la actividad (`ScreenAwakePlugin.java`).
+import { isNative } from "../app/native.js";
 import { registerPlugin } from "@capacitor/core";
 import { state } from "../game/state.js";
 import { lighting } from "../game/villa.js";
 import PROGRESSION from "../content/progression.json";
 
 const { idleS, checkS } = PROGRESSION.screenAwake;
-const native = typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.() ? registerPlugin("ScreenAwake") : null;
+const native = isNative() ? registerPlugin("ScreenAwake") : null;
 let lock = null, asking = false, held = false, touched = 0;
 
 /** ¿Está pasando algo que se mira sin tocar la pantalla? */

@@ -1,3 +1,4 @@
+import { isNative } from "../../app/native.js";
 import React, { useState, useEffect, useRef } from "react";
 import { useMenuNav } from "../useMenuNav.js";
 import { sfx } from "../../game/audio.js";
@@ -16,7 +17,7 @@ import { AvatarHead } from "../avatar/PixelAvatar.jsx";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 
 // Hide the APK download in the native app (only offer it on the web).
-const IS_NATIVE = typeof window !== "undefined" && !!window.Capacitor;
+const IS_NATIVE = isNative();
 
 // The swatch is the mode's accent, and each of these three was an exact
 // duplicate of a theme token (`--amber`, `--mint`, `--rose`) written out again

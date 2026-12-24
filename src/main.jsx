@@ -1,3 +1,4 @@
+import { isNative } from "./app/native.js";
 import "./render/lowCamera.js";   // primero: `?camaraBaja=` baja el pinhole antes de que lo copie ningún pintor
 import React from "react";
 import ReactDOM from "react-dom/client";
@@ -19,7 +20,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(<App />);
 
 // Register the offline service worker (served from the site root). Inside the
 // Capacitor shell the app is already local — a SW would only cache stale bundles.
-if ("serviceWorker" in navigator && !window.Capacitor) {
+if ("serviceWorker" in navigator && !isNative()) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("SW registration failed:", e));
   });

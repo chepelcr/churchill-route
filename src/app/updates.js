@@ -7,12 +7,13 @@
 // suyo, avisa (`onUpdate`) y `applyUpdate()` hace la actualización entera: el service worker nuevo, la caché vacía y
 // la página recargada con una URL que ninguna caché tiene. En el APK la página viene dentro de la app: se pregunta al
 // sitio publicado de su rama (con el HTTP nativo, que no pasa por CORS) y el botón baja el APK nuevo, que es lo único que la actualiza.
+import { isNative } from "./native.js";
 import SERVICES from "../content/services.json" with { type: "json" };
 
 const U = SERVICES.updates || {};
 const BUILD = typeof __BUILD_ID__ !== "undefined" ? __BUILD_ID__ : "dev";
 const CHANNEL = typeof __RELEASE_CHANNEL__ !== "undefined" ? __RELEASE_CHANNEL__ : null;
-const NATIVE = typeof window !== "undefined" && !!window.Capacitor;
+const NATIVE = isNative();
 // el parámetro con que se recarga una versión nueva: se quita de la barra en cuanto la página arranca
 const BUST = "v";
 

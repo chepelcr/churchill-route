@@ -1,3 +1,4 @@
+import { isNative } from "../app/native.js";
 // Google Analytics 4 — audience + in-game exposure telemetry.
 //
 // Why: sponsorship pitches to Puntarenas businesses need real numbers —
@@ -28,7 +29,7 @@ export const analytics = {
     window.gtag("js", new Date());
     window.gtag("config", GA_ID);
     // split every report web vs. the Android (Capacitor) app
-    window.gtag("set", "user_properties", { platform: window.Capacitor ? "android" : "web" });
+    window.gtag("set", "user_properties", { platform: isNative() ? "android" : "web" });
     const s = document.createElement("script");
     s.async = true;
     s.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;

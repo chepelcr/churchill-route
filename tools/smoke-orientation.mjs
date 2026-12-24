@@ -32,7 +32,7 @@ async function openMobileBrowser({ device, app = "", seenIntro = false, denyClip
       }
       return result;
     };
-    Element.prototype.requestFullscreen = () => Promise.reject(new Error("Fullscreen denied"));
+    Element.prototype.requestFullscreen = () => { window.__askedFullscreen = true; return Promise.reject(new Error("Fullscreen denied")); };
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: async (url) => {
         if (denyClipboard) throw new Error("Clipboard denied");
@@ -112,6 +112,10 @@ try {
   await regular.page.locator(".rotate-overlay > button").tap();
   await regular.page.locator(".rotate-overlay").waitFor({ state: "hidden" });
   await regular.page.locator(".title-page").waitFor({ state: "visible" });
+  // PANTALLA COMPLETA: acostado, el primer toque la pide (se perdió cuando el navegador se creyó el APK)
+  await regular.page.setViewportSize(landscape);
+  await regular.page.locator(".title-page h1").first().tap();
+  await regular.page.waitForFunction(() => window.__askedFullscreen, null, { timeout: 5000 });
   assert.deepEqual(regular.errors, []);
 
   const messenger = await openMobileBrowser({ device: "Pixel 7", app: "[FB_IAB/MESSENGER;FBAV/500.0.0.0.0;]" });

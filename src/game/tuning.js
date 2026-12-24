@@ -18,12 +18,12 @@
 //           it follows that default if it is ever retuned.
 // speed + zoom are offered up front during the tutorial; all four live in
 // Settings' GAMEPLAY section.
+import { isNative } from "../app/native.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 
 const KEY = "churchill_tuning_v1";
 const RES = EFFECTS.resolution;
 const FPS = EFFECTS.frameRate;
-const isNative = () => typeof window !== "undefined" && !!window.Capacitor?.isNativePlatform?.();
 
 export const tuning = {
   speed: 1,

@@ -13,6 +13,9 @@ import { PX_PER_M } from "../../domain/units.js";
 import { DECK_RISE_M, deckLevel, deckRise } from "../../domain/feriaDeck.js";
 import { contactR, FACING_OFFSET } from "../../game/attractionContact.js";
 import { WORLD2D as W } from "../../world2d/index.js";
+import { GATE, forkGates, gatesOf } from "../../game/feriaGates.js";
+import { fromIsle, toIsle } from "../../game/isleWalk.js";
+import { crowns, isleOf, moons } from "../../domain/isle.js";
 import { hexRgb } from "../lightModel.js";
 import { registerLampSource } from "./nightlights.js";
 import { lampGrid } from "./feriaRides.js";
@@ -30,7 +33,9 @@ function build() {
     x, y, baseM: level, heightM: floorM + zM, floorM, decor: true, r: radiusM * PX_PER_M, intensity, rgb: hexRgb(ink),
   });
   for (const st of feriaStrings()) for (let i = 0; i < st.bulbs.length; i += st.poolEvery) {
-    const b = st.bulbs[i]; add(b.x, b.y, strandHeight(st, b.q) - L3.bulbDropM, st.light);
+    const b = st.bulbs[i], F = W.FERIA[0], D = L3.floor, far = Math.hypot((b.x - F.cx) / PX_PER_M - D.at[0], (b.y - F.cy) / PX_PER_M - D.at[1]) - D.rM;
+    // la pista del DJ queda a oscuras: la luz de una guirnalda llega hasta su orilla
+    if (far > 3) add(b.x, b.y, strandHeight(st, b.q) - L3.bulbDropM, { ...st.light, radiusM: Math.min(st.light.radiusM, far) });
   }
   for (const F of W.FERIA || []) for (const b of railBulbs(F)) add(b.x, b.y, b.zM - b.floorM, L3.rail, b.floorM - DECK_RISE_M);
   // las lámparas bajo el rótulo de la entrada, a lo ancho del tablero (`materials.json → feria.deck.sign.light.lamps`)
@@ -43,10 +48,21 @@ function build() {
       add(g.x + Math.cos(g.ang) * u, g.y + Math.sin(g.ang) * u, S.postHeightM - S.boardM - P.dropM, P, floorM);
     }
   }
+  // la isla y el islote: sus luces de luna y los faroles de jícara de los senderos, cada una sobre su suelo
+  const I = ASSETS.iriria.view3d.isle; if (toIsle(0, 0)) {
+    const isle = ([u, v], z, floor, P) => add(...fromIsle(u, v), z - floor, P, floor);
+    for (const p of moons(ASSETS.iriria.view3d)) isle(p, p[2], p[2] - I.walk.fence.highM - I.moon.upM, I.moon);
+    for (const p of crowns(ASSETS.iriria.view3d)) isle(p, p[2], isleOf(ASSETS.iriria.view3d).height(p[0], p[1]), { ...I.canopy, radiusM: p[3] });
+    for (const p of I.trailLamps) { const z = isleOf(ASSETS.iriria.view3d).height(...p); isle(p, z + 1.75, z, I.jicara); }
+  }
   for (const A of W.ATTRACTIONS || []) {
-    const spec = ASSETS[A.kind], P = spec?.view3d?.lamps;
+    const spec = ASSETS[A.kind], P = spec?.view3d?.lamps, V = spec?.view3d, rot = (A.ang || 0) + FACING_OFFSET[spec?.facing || "+x"];
+    // los letreros de ENTRADA y SALIDA alumbran su puerta (`$rides.gate.lamp`)
+    const G = GATE.lamp, sign = (g, side, floorM = 0) => { const c = Math.cos(rot), s = Math.sin(rot), [u, v] = g.p; add(A.x + (c * u - s * v) * PX_PER_M, A.y + (s * u + c * v) * PX_PER_M, GATE.heightM - GATE.boardM - G.dropM, { ...G, ink: G[side] }, floorM); };
+    const doors = V && gatesOf(V); if (doors) { sign(doors.in, "in"); sign(doors.out, "out", V.gates.outZ || 0); }
+    if (V?.landing?.bridge?.isle) for (const g of forkGates(V)) sign(g, "in", V.landing.bridge.hM);
     if (!P) continue;
-    const r = contactR(A), rot = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"];
+    const r = contactR(A);
     for (const p of [P].flat()) if (p.grid) {
       // una retícula (los bombillos de la red de los chocones, los mismos que dibuja `feriaRides.js → rink`)
       const c = Math.cos(rot), s = Math.sin(rot);

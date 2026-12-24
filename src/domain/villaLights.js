@@ -99,8 +99,9 @@ export function addGardens(fixtures, site, toWorld) {
       widthM: 0.68, heightM: 4.3, ...extra });
   };
   for (const side of [-1, 1]) {
-    for (let i = 0; i <= 6; i++) prop("villa-strand", side * (5.2 + 0.13 * i), 12 + 5 * i,
-      { heightM:5.45, dx: side * 0.13, last: i === 6, waveStart: 12.6 + i * 0.34 });
+    // de poste a poste caben un carro y su gente: por debajo se pasa
+    for (let i = 0; i <= 3; i++) prop("villa-strand", side * (5.2 + 0.26 * i), 12 + STRAND_M * i,
+      { heightM:5.45, dx: side * 0.26, last: i === 3, waveStart: 12.6 + i * 0.68 });
   }
   for (const [scene, u, v] of [...gardens, ["bell", 1.8, 9.4]]) {
     const [x, y] = toWorld(u, v);
@@ -159,6 +160,8 @@ export function tankProfile(item) {
   return { radius, crown, band, pillar };
 }
 
+/** Lo que hay entre dos postes de una guirnalda de la villa (m). */
+export const STRAND_M = 10;
 export function strandBulb(item, delta, t) {
-  return [item.dx * t, 5 * t, item.heightM - 0.1 + delta * t - 0.84 * Math.sin(Math.PI * t)];
+  return [item.dx * t, STRAND_M * t, item.heightM - 0.1 + delta * t - 1.05 * Math.sin(Math.PI * t)];
 }

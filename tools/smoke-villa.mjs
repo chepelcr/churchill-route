@@ -365,13 +365,13 @@ try {
     const tip = time => sources([tree], time).find(l => l.heightM > tree.heightM * 0.9);
     check(!teal(tip(16)) && teal(tip(18)) && !teal(tip(duration)), "tree star out of phase");
     const strands = villa().fixtures.filter(p => p.kind === "villa-strand");
-    check(strands.length === 14, "strand count");
+    check(strands.length === 8, "strand count");
     const { bulbFalloff } = await import("/src/render/lightModel.js");
     const street = sources(strands), wave = sources(strands, 16);
     check(!sources(strands, 12).some(teal) && wave.every(teal) &&
       sources(strands, duration).every((l,i) => l === street[i]), "avenue wave timing");
-    for (let j = 1; j < 6; j++) {
-      const a = strands[j], b = strands[j + 7];
+    for (let j = 1; j < 3; j++) {
+      const a = strands[j], b = strands[j + 4];
       const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
       const level = lamps => lamps.reduce((sum, l) => sum + l.intensity * bulbFalloff(
         ((x - l.x)**2 + (y - l.y)**2 + ((l.heightM + l.baseM - W.groundZAt(x, y)) * W.PX_PER_M)**2) / (l.r*l.r)), 0);

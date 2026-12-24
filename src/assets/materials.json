@@ -1484,8 +1484,24 @@
       "choconesHangM": 5.3,
       "choconesBulbSpacingM": 3.6,
       "choconesPoolEvery": 1,
-      "food": { "radiusM": 8.5, "intensity": 0.95, "ink": "#ffd08a" },
-      "chocones": { "radiusM": 8.5, "intensity": 0.8, "ink": "#ffd9a0" },
+      "_aisles": "LAS GUIRNALDAS DE LOS PASILLOS, donde no hay ningún juego que alumbre: tiras de poste a poste, en METROS desde el centro del campo [x, y] (+y el mar), todas por los pasillos y fuera del vuelo de cada juego. `aisle`: su luz, ancha y suave para que el tablado se vea parejo y no un camino bajo cada tira; alumbra uno de cada `every` bombillos. Frente al DJ y a los costados de su tarima no hay: ahí manda su escenario",
+      "aisles": [
+        [[-76, -43], [-76, -21], [-76, -2], [-76, 16], [-76, 32], [-76, 45]],
+        [[-76, -21], [-57, -21], [-48, -21], [-38, -21], [-19, -21], [0, -21], [13, -21], [30, -21], [48, -21], [64, -21], [80, -21]],
+        [[-76, 16], [-59, 16]],
+        [[-48, -43], [-48, -21]],
+        [[30, 15], [48, 15], [64, 15], [80, 15]],
+        [[48, -43], [48, -21], [48, -2], [48, 15], [48, 30]],
+        [[13, -43], [13, -21]],
+        [[-17, -33], [13, -33]],
+        [[76, -43], [76, -21], [80, -2], [80, 15]],
+        [[103, -46], [103, -27]]
+      ],
+      "aisle": { "radiusM": 30, "intensity": 0.08, "ink": "#ffd08a", "every": 3 },
+      "_floor": "LA PISTA DEL DJ, a oscuras: ninguna guirnalda alumbra a menos de `rM` de `at` (metros desde el centro del campo); ahí sólo están las luces del escenario",
+      "floor": { "at": [-15.7, 6], "rM": 17 },
+      "food": { "radiusM": 13, "intensity": 0.4, "ink": "#ffd08a" },
+      "chocones": { "radiusM": 8.5, "intensity": 0.6, "ink": "#ffd9a0" },
       "rail": { "radiusM": 5.5, "intensity": 0.7, "ink": "#ffc878" }
     }
   },

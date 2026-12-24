@@ -12,6 +12,7 @@ import { bulbText } from "./bulbFont.js";
 import { thatchRoof } from "./thatch.js";
 import { isleWaters, paintSheets } from "./isleWater.js";
 import { emitLight } from "./nightlights.js";
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { deckLevel } from "../../domain/feriaDeck.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { hexRgb } from "../lightModel.js";
@@ -293,9 +294,10 @@ function trackWork(R, V, T) {
     });
   }
 }
+const RAIL = MATERIALS.feria.deck.rail3d;
 const toLine = (u, v, a, b) => { const du = b[0] - a[0], dv = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return hypot(u - a[0] - du * k, v - a[1] - dv * k); };
 // EL ISLOTE del Teleférico y de la Tuca Loca: sus piedras, la baranda de bejuco de la orilla, y los pasos de troncos que lo unen a la
-// feria con su portón
+// feria
 function islet(R, V) {
   const Y = V.isle.islet, K = V.isle.inks, z = Y.topM, F = V.isle.walk.fence, open = ([u, v]) => Y.gaps.some(([a, b, m]) => hypot(a - u, b - v) < m - 0.05);
   Y.rocks.forEach(([u, v, r], i) => R.at(r, () => rock(R, [u, v, z + r * 0.1], r, K.rock, i)));
@@ -310,10 +312,11 @@ function islet(R, V) {
       for (let j = 0; j <= n; j++) { const p = at(mix(c, d, j / n)); if (j || k || !open(a)) post(p); if (j) rope(at(mix(c, d, (j - 1) / n)), p); }
     }
   });
-  const [v0, v1] = Y.neckV; for (const [u, m] of Y.necks) {
+  const [v0, v1] = Y.neckV; for (const [u, m, from] of Y.necks) {
     const n = round((v1 - v0) / 0.4); R.at(0, () => { for (let i = 0; i < n; i++) { const v = mix(v0, v1, (i + 0.5) / n); R.box(u, v, z - 0.24, z + 0.02, m * 2 + 0.3 * rnd(i, u), (v1 - v0) / n - 0.05, K.wood[i % 2]); } for (const e of [-1, 1]) for (const v of [v0 + 0.5, v0 + 2.4]) R.line([[u + e * (m - 0.2), v, -4], [u + e * (m - 0.2), v, z - 0.2]], 0.3, K.wood[0]); });
-    for (const e of [-1, 1]) for (let i = 0; i < 2; i++) { const a = [u + e * m, mix(v0, v1, i / 2)], b = [u + e * m, mix(v0, v1, (i + 1) / 2)]; if (i) post(a, -0.2); rope(a, b); }
-    isleGate(R, { p: [u, v0 + 0.6], n: [0, -1], a: -Math.PI / 2 }, { wM: m * 2 - 0.3 });
+    // la baranda sale del poste del tablado, a la altura de sus pasamanos, y baja pareja hasta el poste del islote
+    const high = (k) => [...RAIL.railsM].reverse().map((h, i) => mix(h, z + F.highM * (i ? 0.55 : 1), k));
+    for (const e of [-1, 1]) { const x = u + e * m, vm = mix(from, v1, 0.5); post([x, vm], -0.2); R.at(0.9, () => high(0).forEach((h, i) => R.line([[x, from, h], [x, vm, high(0.5)[i]], [x, v1, high(1)[i]]], F.ropeM, i ? K.rope : K.wood[1]))); }
   }
 }
 // LA ESTACIÓN: un rancho de palma con horcones, su franja tejida y el rótulo de bombillos hacia la feria

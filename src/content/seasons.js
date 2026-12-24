@@ -150,7 +150,7 @@ export function activeNativity(now = seasonNow()) {
 const SOLID_RADIUS_M = { "villa-strand": () => 0.08, "villa-lamp": () => 0.14, "villa-bell": () => 0.52, "lantern-workshop": () => 0.8, "gift-display": () => 1.45, carousel: i => i.widthM / 2, "christmas-mail": () => 0.49, "christmas-tree": (item) => item.widthM / 2 };
 
 /** Discos sólidos de las temporadas activas cerca de (x, y): `{ x, y, r }` en px de mundo. */
-export function seasonSolids(x, y, padPx = 0) {
+export function seasonSolids(x, y, padPx = 0, wheels = false) {
   const now = seasonNow(), out = [];
   const r = W.PX_PER_M*0.18;
   for (const p of parkLights.lamps) if ((x-p.x)**2+(y-p.y)**2 <= (r+padPx)**2) out.push({x:p.x,y:p.y,r});
@@ -158,7 +158,8 @@ export function seasonSolids(x, y, padPx = 0) {
     if (now < pack.start || now >= pack.end) continue;
     for (const item of pack.fixtures) {
       const radiusOf = SOLID_RADIUS_M[item.kind];
-      if (!radiusOf) continue;
+      // bajo las guirnaldas se maneja: sus postes sólo le estorban a quien va a pie
+      if (!radiusOf || (wheels && item.kind === "villa-strand")) continue;
       const r = radiusOf(item) * W.PX_PER_M, reach = r + padPx;
       if ((x - item.x) ** 2 + (y - item.y) ** 2 <= reach * reach) out.push({ x: item.x, y: item.y, r });
     }

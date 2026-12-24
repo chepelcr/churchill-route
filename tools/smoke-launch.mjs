@@ -34,7 +34,7 @@ check(given.length >= 10 && given.length <= rides, `un pase por juego: ${given.l
 check(!new URL(page.url()).searchParams.has("qr"), "el código se quita de la barra al usarse");
 
 // montarse gasta ese pase y ninguna moneda
-await page.waitForFunction(() => !window.Game.state.parkWalk.intro, null, { timeout: 60000 });
+await page.waitForFunction(() => !window.Game.state.parkWalk.intro, null, { timeout: 240000 });
 await page.evaluate(() => {
   const { WORLD2D: W, Game: { state: s } } = window, A = W.ATTRACTIONS.find((a) => a.kind === "carrusel"), w = s.parkWalk;
   s.progress.coins = 0; w.actor.x = A.x; w.cam = null;

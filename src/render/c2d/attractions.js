@@ -426,6 +426,13 @@ function feriaStrings() {
     foodStrings.push({ a, b, sagM, hangM, bulbs, light, poolEvery, owner });
   };
 
+  // los pasillos: donde no llega la luz de ningún juego (`feria.lighting.aisles`)
+  const F = W.FERIA?.[0];
+  if (F) for (const run of LIGHTING.aisles) for (let i = 1; i < run.length; i++) {
+    const [a, b] = [run[i - 1], run[i]].map(([x, y]) => ({ x: F.cx + x * PX_PER_M, y: F.cy + y * PX_PER_M }));
+    addString(a, b, LIGHTING.sagM, LIGHTING.bulbSpacingM * PX_PER_M, LIGHTING.aisle, LIGHTING.aisle.every, LIGHTING.hangM);
+  }
+
   if (stalls.length) {
     const margin = LIGHTING.strandMarginM * PX_PER_M;
     const x0 = Math.min(...stalls.map((A) => A.x)) - margin;

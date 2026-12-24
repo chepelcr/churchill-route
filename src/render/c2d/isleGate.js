@@ -1,5 +1,5 @@
 // EL PORTÓN DE LA ISLA: horcones amarrados con bejuco, un techito de palma, la tabla labrada con su letrero y jícaras que alumbran; y sus
-// hojas de caña brava. Lo llevan las dos estaciones del Teleférico, la Tuca Loca, los pasos del tablado al islote y la salida de la montaña rusa.
+// hojas de caña brava. Lo llevan las dos estaciones del Teleférico, la Tuca Loca y la salida de la montaña rusa.
 // Las tintas son las del Teleférico (`feriaAssets.json → teleferico.view3d.inks`); las medidas, las de toda puerta (`$rides.gate`).
 import { GATE } from "../../game/feriaGates.js";
 import { frame, hinge } from "../../game/feriaMotion.js";

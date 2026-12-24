@@ -7,23 +7,22 @@
 import { chromium } from "playwright";
 import fs from "node:fs";
 import path from "node:path";
+import { BRAND_CSS, FONTS, djLogo, gameLogo, grad } from "./marca.mjs";
 import { py, qrSvg } from "./qr.mjs";
 
 const [back, out, link = "https://churchill.jcampos.dev/?qr=urtech"] = process.argv.slice(2), root = path.resolve(import.meta.dirname, "../..");
-const b64 = (f) => fs.readFileSync(path.join(root, f)).toString("base64"), bg = fs.readFileSync(back).toString("base64");
+const bg = fs.readFileSync(back).toString("base64");
 const code = qrSvg(link);
-const html = `<style>@font-face{font-family:B;src:url(data:font/woff2;base64,${b64("node_modules/@fontsource/bungee/files/bungee-latin-400-normal.woff2")})}@font-face{font-family:G;font-weight:700;src:url(data:font/woff2;base64,${b64("node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2")})}
-*{margin:0;box-sizing:border-box}body{width:1080px;height:1350px;overflow:hidden;position:relative;color:#fff;font:700 34px G;text-align:center;background:#0b1226 url(data:image/jpeg;base64,${bg}) 50% ${process.env.BACK_Y || "40%"}/cover}
-.veil{position:absolute;inset:0;background:linear-gradient(#0b1226e8,#0b122633 27%,#0b122600 44%,#0b1226b0 62%,#0b1226f2)}
-.b{font-family:B;font-weight:400;line-height:.98;text-shadow:0 7px 0 #0b1226,0 0 46px #0b1226}
-.top{position:absolute;left:40px;right:40px;top:52px}.kicker{font-size:36px;letter-spacing:.02em;text-shadow:0 2px 12px #0b1226}.kicker b{color:#ffd166}
-h1{font-size:132px;margin-top:14px}.gold{color:#ffd166}
-.row{position:absolute;left:54px;right:54px;bottom:58px;display:flex;gap:44px;align-items:center;text-align:left}
-.qr{flex:none;width:452px;height:452px;padding:36px;border-radius:44px;background:#fff8ea;box-shadow:0 0 0 8px #ffd166,0 0 0 16px #c2187c,0 0 90px #ff4fb488}
-.say .b{font-size:62px}.say p{margin-top:20px;font-size:36px;line-height:1.25;text-shadow:0 2px 12px #0b1226}.url{display:inline-block;margin-top:24px;padding:12px 20px;border-radius:16px;background:#ffd166;color:#14103a;font-size:31px}</style>
-<div class="veil"></div><div class="top"><div class="kicker"><b>♪</b> DJ Urtech te invita a</div><h1 class="b">La feria<br><span class="gold">del Paseo</span></h1></div>
+const html = `<style>${FONTS}${BRAND_CSS}
+*{margin:0;box-sizing:border-box}body{width:1080px;height:1350px;overflow:hidden;position:relative;color:var(--white);font:700 34px G;text-align:center;background:var(--page) url(data:image/jpeg;base64,${bg}) 50% ${process.env.BACK_Y || "40%"}/cover}
+.veil{position:absolute;inset:0;background:linear-gradient(#0a0414f0,#0a041499 24%,#0a041400 42%,#0a0414b8 60%,#0a0414f7 78%)}
+.top{position:absolute;left:0;right:0;top:40px}.kicker{margin:26px 0 12px;font-size:36px;text-shadow:0 2px 12px var(--page)}
+.row{position:absolute;left:54px;right:54px;bottom:54px;display:flex;gap:50px;align-items:center}
+.qr{flex:none;width:452px;height:452px;padding:36px;border-radius:44px;background:var(--white);box-shadow:0 0 0 8px var(--gold),0 0 0 16px var(--magenta),0 0 90px #ff3d8088}
+.say{flex:1;display:flex;flex-direction:column;align-items:center}.say h2{font:400 56px/1.02 B;text-shadow:0 6px 0 var(--page)}.say p{margin:12px 0 18px;font-size:31px}.say .pill{padding:13px 24px;font-size:30px}.dj{margin-top:34px;filter:drop-shadow(0 0 22px #ff3d80aa)}</style>
+<div class="veil"></div><div class="top">${gameLogo(150)}<div class="kicker">DJ Urtech te invita a</div>${grad("LA FERIA", 124)}<br>${grad("DEL PASEO", 124)}</div>
 <div class="row"><div class="qr">${code}</div>
-<div class="say"><div class="b">Escaneá<br>y montate</div><p>Un pase gratis para cada juego.</p><div class="url">churchill.jcampos.dev</div></div></div>`;
+<div class="say"><h2>Escaneá<br>y montate</h2><p>Un pase gratis para cada juego</p><div class="pill">churchill.jcampos.dev</div><div class="dj">${djLogo(170)}</div></div></div>`;
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 1080, height: 1350 } });
 await page.setContent(html); await page.evaluate(() => document.fonts.ready);
 fs.mkdirSync(path.dirname(out), { recursive: true });

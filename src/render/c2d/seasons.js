@@ -1,5 +1,5 @@
 // Una receta del catálogo alimenta el mismo aparejo en Canvas y Three.js.
-import { lightBand, strandBulb, tankBands, tankProfile, treeProfile, tunnelProfile, wreathPoint } from "../../domain/villaLights.js";
+import { STRAND_M, lightBand, strandBulb, tankBands, tankProfile, treeProfile, tunnelProfile, wreathPoint } from "../../domain/villaLights.js";
 import { lighting } from "../../game/villa.js";
 import { gardenScene, bell } from "./villaGardens.js";
 import { mailbox, pavilion, ride, workshop, gifts } from "./villa.js";
@@ -343,10 +343,10 @@ function garland(R, item) {
     const lit = show && lightBand(show.time, item.waveStart, 0);
     R.glow([0,0,item.heightM],0.15,lit ? show.color : glint);
     if (item.last) return;
-    const [x,y] = R.ground(item.dx,5);
+    const [x,y] = R.ground(item.dx,STRAND_M);
     const ground = (a,b) => W.groundZAt(a,b)+reliefAt(a,b);
     const delta = ground(x,y) - ground(item.x,item.y);
-    const arc = rings(13, (_, i) => strandBulb(item, delta, i / 12));
+    const arc = rings(25, (_, i) => strandBulb(item, delta, i / 24));
     R.line(arc,0.06,pine);
     arc.slice(1,-1).forEach((p,i) => {
       const power = show && lightBand(show.time, item.waveStart, (i+1)/32);

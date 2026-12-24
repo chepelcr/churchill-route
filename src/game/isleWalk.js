@@ -69,7 +69,7 @@ export function isleFooting(x, y, z, body) {
   const p = onIsle(x, y); if (!p) return undefined;
   const G = isleOf(V), [u, v] = p, f = G.floorAt(u, v, z - isleLevel()), path = G.along(u, v, I.walk.halfM - body * 0.4).some((q) => Math.abs(q.z - f) < 0.6);
   // el agua no se pisa; la vía tampoco (por debajo de ella, sólo donde cabe una persona)
-  if (!path && (f < I.landM - 0.6 && !G.onCove(u, v) || G.flume.near(u, v, 2.4).some((q) => q.z - f < 3.2 && q.z - f > -1.5) || G.near(u, v, 1.7).some((q) => q.z - f < 3 && q.z - f > -1.5))) return false;
+  if (!path && (f < I.landM - 0.6 && !G.onCove(u, v) && !G.yards().inYard(u, v) || G.flume.near(u, v, 2.4).some((q) => q.z - f < 3.2 && q.z - f > -1.5) || G.near(u, v, 1.7).some((q) => q.z - f < 3 && q.z - f > -1.5))) return false;
   // una ladera muy parada no se sube: hay que buscar el sendero
   if (!path && Math.abs(f - G.height(u, v)) < 0.05 && hypot(...G.slope(u, v)) > I.climbK) return false;
   if (path && G.near(u, v, 1.3).some((q) => q.z - f < 2 && q.z - f > -0.6)) return false;
@@ -85,7 +85,7 @@ export function isletFooting(x, y, body) {
   // la góndola sale del islote bajita: debajo de ella no se para nadie
   const O = isleOf(V).cableNear(...p, 2.7 + body); if (O && O.q.p[2] - FERIA.teleferico.view3d.cabin.bellyM < 2.2) return false;
   if (Y.gaps.some(([u, v, m]) => hypot(p[0] - u, p[1] - v) < m)) return true;
-  for (const r of [Y.ring, ...Y.necks.flatMap(([u, m]) => [-1, 1].map((e) => Y.neckV.map((v) => [u + e * m, v])))]) for (let i = 0; i < r.length - (r === Y.ring ? 0 : 1); i++) if (toLine(p, r[i], r[(i + 1) % r.length]) < body) return false;
+  for (const r of [Y.ring, ...Y.necks.flatMap(([u, m, from]) => [-1, 1].map((e) => [from, Y.neckV[1]].map((v) => [u + e * m, v])))]) for (let i = 0; i < r.length - (r === Y.ring ? 0 : 1); i++) if (toLine(p, r[i], r[(i + 1) % r.length]) < body) return false;
   return !solidsNear(...p).some((s) => (s[4] ? inTree(V, s[4], ...p, Y.topM) : hypot(p[0] - s[0], p[1] - s[1]) < s[2] + body));
 }
 const toLine = ([u, v], a, b) => { const du = b[0] - a[0], dv = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return hypot(u - a[0] - du * k, v - a[1] - dv * k); };

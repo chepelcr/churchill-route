@@ -12,11 +12,25 @@ const V = FERIA.iriria.view3d, I = V.isle, G = isleOf(V), voice = AUDIO.voices.i
 test("todo sendero lleva baranda, y ninguna atraviesa otro sendero", () => {
   for (const t of G.trails) {
     const { list } = G.rails(t), open = t.rows.filter((q) => q.kind === "ground").length;
-    for (const e of [-1, 1]) { const m = list.filter((r) => r.e === e).reduce((s, r) => s + r.b - r.a, 0); if (open > 60) assert.ok(m > open * 0.55, `${t.id}: ${m} de ${open}`); }
+    // de cada lado, o hay baranda o se sale a una planicie
+    const x = I.walk.halfM + I.walk.fence.outM, yard = (q, e) => G.yards().inYard(q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x);
+    for (const e of [-1, 1]) { const m = list.filter((r) => r.e === e).reduce((s, r) => s + r.b - r.a, 0) + t.rows.filter((q) => q.kind === "ground" && yard(q, e)).length; if (open > 60) assert.ok(m > open * 0.8, `${t.id}: ${m} de ${open}`); }
     for (const r of list) { const q = t.rows[r.a], x = r.e * (I.walk.halfM + I.walk.fence.outM), u = q.p[0] + q.s[0] * x, v = q.p[1] + q.s[1] * x; for (const { q: o, d } of G.along(u, v, I.walk.halfM)) assert.ok(o.trail === t || o.kind === "tunnel" || Math.abs(o.p[2] - q.p[2]) > 1.3, `${t.id} le cierra el paso a ${o.trail.id} en ${u.toFixed(1)}, ${v.toFixed(1)} (${d.toFixed(1)} m)`); }
     // toda baranda arranca y termina en un pilote
     for (const e of [-1, 1]) { const own = list.filter((r) => r.e === e); assert.equal(own.filter((r) => r.endA).length, own.filter((r) => r.endB).length, t.id); own.forEach((r, i) => assert.ok(r.endB || own[i + 1]?.a === r.b, t.id)); }
   }
+});
+test("la isla está bordeada: quien sale de los senderos anda por las planicies y no llega a la orilla ni a las laderas", () => {
+  const Y = G.yards(), [u0, v0, u1, v1] = G.box, step = 0.5, w = Math.ceil((u1 - u0) / step), h = Math.ceil((v1 - v0) / step), seen = new Uint8Array(w * h), list = [], side = I.walk.halfM + I.walk.fence.outM;
+  const push = (i, j) => { const k = j * w + i; if (i < 0 || j < 0 || i >= w || j >= h || seen[k]) return; seen[k] = 1; list.push(k); };
+  // se arranca en la sabana y se camina por el suelo; las barandas, la vía y los pilotes no se atraviesan
+  const s = G.trails.find((t) => t.id === "sabana").rows.at(-2).p; push(Math.round((s[0] - u0) / step), Math.round((s[1] - v0) / step)); let out = 0, yard = 0; const far = [];
+  for (let n = 0; n < list.length; n++) {
+    const k = list[n], i = k % w, j = (k - i) / w, u = u0 + i * step, v = v0 + j * step, z = G.height(u, v), path = G.along(u, v, side + 0.8).some((q) => Math.abs(q.z - z) < 1.5), at = Y.inYard(u, v);
+    if (at) yard++; else if (!path) { out++; if (far.length < 6) far.push([u, v]); if (out > 400) break; }
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = u + a * step, y = v + b * step, q = G.height(x, y); if (Math.abs(q - z) > 0.8 || G.railAt(x, y, q, 0.6) || G.near(x, y, 1.7).some((t) => t.z - q < 3 && t.z - q > -1.5)) continue; push(i + a, j + b); }
+  }
+  assert.ok(yard > 4000, `planicies: ${yard}`); assert.ok(out < 60, `se sale por ${far.map((p) => p.map((x) => x.toFixed(0)))} (${out})`);
 });
 test("los animales caminan sin saltar, y cada quien sale a su hora", () => {
   const all = fauna(V); assert.ok(all.length > 60);
@@ -91,8 +105,15 @@ test("el islote de la feria: el contorno del mapa es el de la isla, plano por de
   const trail = (id) => G.trails.find((q) => q.id === id), door = trail("paso").rows[0].p, meets = (...ids) => G.joints.some((J) => ids.every((id) => J.arms.some((a) => a.t.id === id)));
   assert.ok(G.isletOut(door[0], door[1]) < 0 && Math.abs(door[2] - Y.topM) < 0.15 && Math.abs(door[0] - (Y.at[0])) < 4, "se sale por el medio del islote");
   // la baranda del tablado se abre en las dos bocas del islote
-  await import("./lib/viteish.mjs"); const { railRuns } = await import("../src/render/c2d/feriaDeck.js");
+  await import("./lib/viteish.mjs"); const { railRuns } = await import("../src/render/c2d/feriaDeck.js"), lot = world.attractions.find((a) => a.kind === "iriria");
   for (const m of world.feria[0].mouths) for (const run of railRuns(world.feria[0])) for (let i = 1; i < run.length; i++) for (let k = 0; k <= 10; k++) assert.ok(Math.hypot(run[i - 1][0] + (run[i][0] - run[i - 1][0]) * k / 10 - m.x, run[i - 1][1] + (run[i][1] - run[i - 1][1]) * k / 10 - m.y) > m.w / 2 - 0.5, "la baranda tapa una boca");
+  // las barandas del tablado, del paso y del islote van en la misma línea: el último poste de cada una es el primero de la que sigue
+  const ends = railRuns(world.feria[0]).flatMap((r) => [r[0], r.at(-1)]).map(([x, y]) => [(x - lot.x) / world.meta.pxPerMeter, (y - lot.y) / world.meta.pxPerMeter]);
+  for (const [i, [u, m, from]] of Y.necks.entries()) for (const e of [-1, 1]) {
+    assert.ok(ends.some(([a, b]) => Math.hypot(a - u - e * m, b - from) < 0.1), `la baranda del paso ${i} no calza con la del tablado`);
+    assert.ok(Math.abs(Y.gaps[i][0] - u) < 0.01 && Math.abs(Y.gaps[i][2] - m) < 0.01, `la baranda del paso ${i} no calza con la del islote`);
+  }
+  assert.ok(Math.abs(Y.gaps.at(-1)[2] - V.isle.walk.halfM - V.isle.walk.fence.outM) < 0.01 && Math.abs(door[1] - Y.gaps.at(-1)[1]) < 0.01, "la salida al puente no calza con la baranda del islote");
   // el puente colgante es el único paso a la isla: ahí se juntan la puerta del islote y el muelle de la Tuca Loca, y del otro lado empieza el resto
   assert.ok(meets("paso", "muelle", "islote") && meets("islote", "manglar") && meets("manglar", "costa"));
   for (const t of G.trails) if (!["paso", "muelle", "islote"].includes(t.id)) for (const id of ["paso", "muelle"]) assert.ok(!meets(t.id, id), `${t.id} llega a ${id} sin pasar por el puente`);

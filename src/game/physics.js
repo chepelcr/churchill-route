@@ -691,7 +691,7 @@ export function update(dt) {
   // …y LO QUE PONE LA TEMPORADA: el árbol de Navidad de la entrada sur es un disco del ancho de su copa
   // (`seasons.js → seasonSolids`). Rebota igual que la feria, con las mismas perillas.
   const shape = !afloat && vehicleFootprint(state.vehicleKey, veh, p.a, W.PX_PER_M);
-  if (shape) for (const solid of seasonSolids(p.x, p.y, shape.radius)) {
+  if (shape) for (const solid of seasonSolids(p.x, p.y, shape.radius, true)) {
     const hit = diskContact(shape, solid.x - p.x, solid.y - p.y, solid.r);
     if (hit) bounceOff(p, { ...hit, x: p.x + hit.nx * hit.depth, y: p.y + hit.ny * hit.depth }, AT);
   }

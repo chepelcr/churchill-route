@@ -2,7 +2,7 @@
 // puente de hamaca, los túneles con sus horcones, el salón de adentro del cerro con lo que esconde, los rótulos de madera y la
 // neblina. Todo de madera, bejuco y piedra. Las medidas y las tintas, `feriaAssets.json → iriria.view3d.isle`; por dónde va cada
 // sendero y qué es cada tramo, `domain/isle.js`.
-import { garden, isleOf, rnd, signsOf, speakers } from "../../domain/isle.js";
+import { garden, isleOf, moons, rnd, signsOf, speakers } from "../../domain/isle.js";
 import { SPECIES, creature, isMesh, lump, mix, pick, rock } from "./isleFlora.js";
 import { face, gems, glints, litRig, rockLight, shrooms, spike } from "./isleCave.js";
 import { piece } from "./rigPiece.js";
@@ -134,6 +134,12 @@ function fence(R, V, t) {
     if (endB) newel(R, V, at(n, e * w), F.highM + 0.22, down(n));
     R.at((q.p[2] + n.p[2]) / 2 + 0.7, () => { for (const h of mesh ? [F.highM, F.highM * 0.55] : [F.highM]) { const A = at(q, e * w, h), B = at(n, e * w, h), m = t.rows[(a + b) >> 1]; R.line([A, at(m, e * w, h - F.sagM), B], F.ropeM, h === F.highM ? K.wood[1] : K.rope); } });
   }
+}
+/** LA BARANDA de las planicies y de la costa (`domain/isleYards.js`): la misma de los senderos, siguiendo el suelo. */
+function yardFence(R, V, run) {
+  const K = V.isle.inks, F = V.isle.walk.fence, mesh = isMesh(R), n = run.length - 1, round = run[0] === run[n];
+  run.forEach((p, i) => { if (!round && (i === 0 || i === n)) newel(R, V, p, F.highM + 0.22, -0.5); else if (i) R.at(p[2] + 0.6, () => R.line([[p[0], p[1], p[2] - 0.5], [p[0], p[1], p[2] + F.highM + 0.06]], F.postM, K.wood[i % 2])); });
+  for (let i = 0; i < n; i++) { const a = run[i], b = run[i + 1]; R.at((a[2] + b[2]) / 2 + 0.7, () => { for (const h of mesh ? [F.highM, F.highM * 0.55] : [F.highM]) R.line([[a[0], a[1], a[2] + h], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + h - F.sagM], [b[0], b[1], b[2] + h]], F.ropeM, h === F.highM ? K.wood[1] : K.rope); }); }
 }
 /** EL PUENTE COLGANTE entre los dos cerros, como los del bosque nuboso de Monteverde: dos cables que bajan en V desde lo alto de
  *  las torres hasta la baranda, un tirante cada tanto, la malla de los lados y el piso de paneles de rejilla, con su musgo. */
@@ -267,9 +273,12 @@ function signpost(R, V, { lines, p: [u, v, z], f, s }) {
 export function roomsAndTrails(R, V) {
   const I = V.isle;
   for (const t of isleOf(V).trails) fence(R, V, t);
+  for (const run of isleOf(V).yards().runs) yardFence(R, V, run);
   for (const J of isleOf(V).joints) joint(R, V, J);
   for (const t of isleOf(V).trails) for (const r of runsOf(t)) (r.kind === "ledge" ? ledgeRun : r.kind === "tunnel" ? tunnelRun : r.kind === "bridge" || t.look === "deck" ? bridgeRun : groundRun)(R, V, t, r.rows);
   for (const [u, v] of I.trailLamps) { const z = isleOf(V).height(u, v); R.at(z + 1, () => R.line([[u, v, z - 0.5], [u, v, z + 2], [u + 0.35, v, z + 2.15]], 0.13, I.inks.wood[0])); lamp(R, V, [u + 0.38, v, z + 1.75]); }
+  // las luces de luna, cada una en su casquito sobre el poste
+  const L = I.moon; for (const [u, v, z] of moons(V)) R.at(z + 0.2, () => { R.box(u, v, z - 0.14, z - 0.06, 0.24, 0.24, I.inks.wood[0]); if (!R.shadow) R.glow([u, v, z + L.rM * 0.5], L.rM, L.glow); });
   for (const s of signsOf(V)) signpost(R, V, s);
   for (const s of speakers(V)) speaker(R, V, s);
   for (const H of isleOf(V).halls) room(R, V, H);

@@ -4,7 +4,7 @@ import LIGHTS from "../assets/lights.json" with { type: "json" };
 import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { NATIVITY, figureSpace, nativityEntryFront, nativityEntryHeight, nativityHeight, nativityRoof } from "../domain/nativity.js";
 import { PX_PER_M } from "../domain/units.js";
-import { lightBand, strandBulb, tankBands, tankProfile, treeProfile, tunnelProfile, wreathPoint } from "../domain/villaLights.js";
+import { STRAND_M, lightBand, strandBulb, tankBands, tankProfile, treeProfile, tunnelProfile, wreathPoint } from "../domain/villaLights.js";
 import { hexRgb } from "./lightModel.js";
 
 const L = LIGHTS.light.season, M = MATERIALS.seasons;
@@ -116,10 +116,10 @@ function layout(item, baseM, terrain) {
       // A 5,45 m de altura, cada grupo debe alcanzar también el eje del pasillo.
       add([0, 0, h], L.avenue, M.villa.glint, 0);
       if (item.last) break;
-      const delta = ground(item.dx, 5);
-      for (const i of [3, 9]) {
-        const p = strandBulb(item, delta, i / 12);
-        add(p, L.avenue, i === 3 ? M.villa.gold : M.villa.ivory, i / 32, ground(p[0], p[1]));
+      const delta = ground(item.dx, STRAND_M);
+      for (const i of [3, 9, 12, 15, 21]) {
+        const p = strandBulb(item, delta, i / 24);
+        add(p, L.avenue, i % 9 === 3 ? M.villa.gold : M.villa.ivory, i / 32, ground(p[0], p[1]));
       }
       break;
     }

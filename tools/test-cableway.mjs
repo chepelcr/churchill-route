@@ -78,3 +78,20 @@ test("el paso queda limpio: ni roca, ni arcos, ni oro, ni palos por donde va la 
   }
   assert.equal(hits.size, 0, [...hits].slice(0, 25).map(([k, p]) => `${k}: ${p}`).join("\n"));
 });
+
+// el cable entra sesgado al salón: el centro del túnel ya iba por adentro y un costado todavía por la peña, sin pared, y se veía afuera
+test("mientras un costado va por la peña, ese costado tiene pared", async () => {
+  await import("./lib/viteish.mjs"); const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js"), tris = [];
+  cloud((R) => coaster({ ...R, skin: (P) => { if (P.some((p) => G.cableNear(p[0], p[1], 9))) tris.push(P); } }, { rM: 6, t: 0, ph: 0, V: ISLE, part: "still" }), 1, () => true);
+  const cell = new Map(), key = (u, v) => Math.floor(u / 3) * 1000 + Math.floor(v / 3);
+  for (const T of tris) for (const k of new Set(T.flatMap((p) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => key(p[0] + a * 3, p[1] + b * 3)))))) (cell.get(k) || cell.set(k, []).get(k)).push(T);
+  const sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const hit = ([a, b, c], o, d) => { const e = sub(b, a), g = sub(c, a), h = cross(d, g), k = dot(e, h); if (abs(k) < 1e-9) return 99; const s = sub(o, a), u = dot(s, h) / k, q = cross(s, e), v = dot(d, q) / k; return u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6 ? 99 : dot(g, q) / k; };
+  const gaps = []; let n = 0;
+  for (const rows of Object.values(G.cable.lanes)) for (const q of rows) if (q.kind !== "air") for (const e of [-1, 1]) for (const h of [0.5, 1.7, 2.9]) {
+    const d = [q.s[0] * e, q.s[1] * e, 0], o = [q.p[0], q.p[1], q.p[2] + h], w = o.map((x, i) => x + d[i] * q.half);
+    if (G.hollow(...w, 1.02) || G.height(w[0], w[1]) < w[2] + 1.5) continue;
+    n++; if (!(cell.get(key(w[0], w[1])) || []).some((T) => { const t = hit(T, o, d); return t > 0 && t < q.half + 0.7; })) gaps.push(`${q.lane} ${w.map((x) => x.toFixed(1))}`);
+  }
+  assert.ok(n > 150, `${n} rayos`); assert.equal(gaps.length, 0, gaps.slice(0, 12).join("\n"));
+});

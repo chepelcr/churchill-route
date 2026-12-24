@@ -25,7 +25,7 @@ import { along, animalAt, fauna } from "../../domain/isleFauna.js";
 import { eye3d } from "../sink3d.js";
 import { toIsle } from "../../game/isleWalk.js";
 import { SPECIES, band, cone, creature, isMesh, lump, mix, pick, planted, rock } from "./isleFlora.js";
-import { cutter, holes, mist, roomsAndTrails, mouth } from "./isleTrails.js";
+import { cutter, holes, inkAt, mist, roomsAndTrails, mouth } from "./isleTrails.js";
 import { face, rockLight } from "./isleCave.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { doorK, frame, gateK, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
@@ -139,15 +139,22 @@ function tunnel(R, V, [a, b]) {
     return Array.from({ length: n + 1 }, (_, j) => { const q = Math.PI * (1.12 - 1.24 * j / n), y = cos(q) * N.halfM * k, z = sin(q); return put(F, [0, y, z > 0 ? z * N.heightM * k : z * 3.2]); });
   };
   const light = isMesh(R) && rockLight(V), rockFace = (P, ink, eye) => (light ? face(R, light, P, hypot((P[0][0] - I.woods.at[0]) / I.woods.rM[0], (P[0][1] - I.woods.at[1]) / I.woods.rM[1]) < 1.9 ? K.woodsRock : K.room, eye) : R.poly(P, pick(K.cave, ink)));
-  const openings = cutter(V, "walk"), from = a - 1, to = b + 2, rings = []; for (let i = from; i < to; i += stepN) rings.push(ring(i)); rings.push(ring(to));
+  const openings = cutter(V, "walk"), from = a - 1, to = b + 2, rings = []; for (let i = from; i < to; i += stepN) rings.push(ring(i)); rings.push(ring(to)); const was = [];
   rings.forEach((A, i) => {
     const B = rings[i + 1]; if (!B) return;
     R.at(A[0][2], () => {
-      for (let j = 0; j < n; j++) { const P = [A[j], B[j], B[j + 1], A[j + 1]], m = [0, 1, 2].map((q) => (P[0][q] + P[1][q] + P[2][q] + P[3][q]) / 4); if (G.height(m[0], m[1]) > m[2] && !G.hollow(m[0], m[1], m[2], 0.98) && !openings(m)) rockFace(P, floor(rnd(i, j) * 9), T.rows[(from + i * stepN + T.N) % T.N].p); }   // sólo donde hay cerro
-      const F0 = T.rows[(from + i * stepN + T.N) % T.N].p, room = G.hollow(F0[0], F0[1], F0[2], 0.98), F1 = T.rows[(from + (i + 1) * stepN + T.N) % T.N].p;
-      if (light && room !== G.hollow(F1[0], F1[1], F1[2], 0.98)) mouth(R, light, room ? A : B, [F0[0], F0[1], F0[2] + 1], F0, K, i);
+      for (let j = 0; j < n; j++) { const P = [A[j], B[j], B[j + 1], A[j + 1]], m = [0, 1, 2].map((q) => (P[0][q] + P[1][q] + P[2][q] + P[3][q]) / 4), open = G.hollow(m[0], m[1], m[2], 0.9), eye = T.rows[(from + i * stepN + T.N) % T.N].p; if (G.height(m[0], m[1]) > m[2] && !open && !openings(m)) rockFace(P, floor(rnd(i, j) * 9), eye);   // sólo donde hay cerro
+        if (light && i && was[j] !== open) mouth(R, light, A.slice(j, j + 2), T.rows[(from + (i + (open ? 2 : -2)) * stepN + T.N) % T.N].p, eye, { ...K, room: inkAt(V, eye) }, i, 1.7, j); was[j] = open; }
+      const F0 = T.rows[(from + i * stepN + T.N) % T.N].p, room = G.hollow(F0[0], F0[1], F0[2], 0.98), edge = light && G.hollow(F0[0], F0[1], F0[2], 1.25);
+      // por la orilla de un salón el tren va medio metido en la pared: de ese lado, el piso sigue hasta ella
+      if (edge) {
+        for (let k = 0; k < 6; k++) {
+          const e = (P, Q, x) => P.map((v, q) => mix(v, Q[q], x)), P = [e(A[0], A[n], k / 6), e(A[0], A[n], (k + 1) / 6), e(B[0], B[n], (k + 1) / 6), e(B[0], B[n], k / 6)], m = e(e(P[0], P[2], 0.5), e(P[1], P[3], 0.5), 0.5); if (G.hollow(...m, 0.86)) continue;
+          rockFace(P, 0, F0); P.forEach((p, q) => { const w = P[(q + 1) % 4], low = (a) => [a[0], a[1], a[2] - 1.6]; rockFace([p, w, low(w), low(p)], 0, [2 * p[0] - m[0], 2 * p[1] - m[1], p[2]]); });   // con su canto, hasta la pared de abajo
+        }
+      }
       if (room) return;
-      rockFace([A[0], A[n], B[n], B[0]], 0, F0);
+      if (!edge) rockFace([A[0], A[n], B[n], B[0]], 0, F0);
       for (let k = 0; k < N.stars; k++) { const j = 1 + floor(rnd(i, k, 3) * (n - 2)), P = A[j].map((x, q) => mix(x, B[j][q], rnd(i, k, 5))), r = T.rows[(from + i * stepN + T.N) % T.N].p, C = [r[0], r[1], r[2] + 1.5]; R.glow(P.map((x, q) => mix(x, C[q], 0.1)), N.starM * (0.55 + rnd(i, k, 6)), pick(K.stars, k + i)); }
       if (i % 3 === 1) { const Q = ring(from + i * stepN, 0.95); R.line(Q, 0.13, K.wood[1]); for (const j of [2, 5, 8]) { const p = Q[j], up = T.rows[(from + i * stepN + T.N) % T.N].up, d = 0.45 + rnd(i, j) * 0.4, q = p.map((x, k) => x - up[k] * d); R.line([p, q], 0.05, K.wood[1]); R.glow(q, N.starM * 1.5, pick(K.stars, j)); } }
       if (i % 4 === 2) { const p = A[n / 2 + (i % 8 === 2 ? 1 : -1)]; piece(R, null, turned(rnd(i, 1) * TAU, [p[0], p[1], p[2] - 0.05]), (R) => creature(R, I.creatures.murcielago, K, 1.5), { pixel: "fauna" }); }

@@ -42,10 +42,14 @@ import { deckColors, signGate, railGlow } from "./feriaDeck.js";
 import { emitLight } from "./nightlights.js";
 import { FERIA_SHAPES } from "./feriaShapes.js";
 import ASSETS from "./feriaAssets.json" with { type: "json" };
+import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import ACTORS_REG from "../../assets/actors.json" with { type: "json" };
 import { avatarInks, lookFor, performerLook } from "../../avatar/index.js";
 import { paintAvatarSprite } from "./avatar2d.js";
-import { sink3d, sinkAt } from "../sink3d.js";
+import { eye3d, sink3d, sinkAt } from "../sink3d.js";
+import { LIVE } from "./world3dLive.js";
+import { deckLevel } from "../../domain/feriaDeck.js";
+import { toIsle } from "../../game/isleWalk.js";
 
 /**
  * LA GENTE DE LOS JUEGOS ES DE TSURU, la misma en las dos capas (`view3d.person`: su guardarropa). Cada juego
@@ -186,11 +190,26 @@ function queueChinamo(A) {
   runForm(FERIA_FORMS[V.form], A, A.x, A.y, ang + Math.PI, V, { t: lastT / 1000, V, food, crew: crewOf(A) });
 }
 const FAR = new Set(["coaster", "flume", "cableway"]), AWAY_M = 20;
+const stillOf = (A, V) => (FAR.has(V.form) ? { kind: A.kind, rM: attractionR(A) / PX_PER_M } : null);
+LIVE.emitLight = emitLight; LIVE.hexRgb = hexRgb; LIVE.deckZ = () => deckLevel(W.FERIA[0]); LIVE.islePoint = () => { const E = eye3d(); return E && toIsle(E.x, E.y); };
+// dónde se para la forma: `originK`, la forma entera corrida dentro de su marco (el rótulo se queda donde está)
+function standOf(A, V, r, rot) { const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r), c = Math.cos(rot), s = Math.sin(rot); return [A.x + ou * c - ov * s, A.y + ou * s + ov * c]; }
+/** LA ISLA SE VA ARMANDO ANTES DE VERLA (`three/stills.js`): al acercarse a la feria ya está lista, y el juego no se detiene. */
+function warmStills() {
+  for (const A of W.ATTRACTIONS) {
+    const spec = ASSETS[A.kind], V = spec?.view3d; if (!V || !FAR.has(V.form) || Math.hypot(A.x - state.p.x, A.y - state.p.y) > EFFECTS.view3d.stills.warmM * PX_PER_M || !W.tileResident(A.x, A.y)) continue;
+    const SK = sinkAt(A.x, A.y); if (!SK?.fixedRig) continue;
+    const rot = A.ang != null ? A.ang + FACING_OFFSET[spec.facing || "+x"] : 0, [x, y] = standOf(A, V, attractionR(A), rot), it = A._still;
+    if (it?.x !== x || it.y !== y || it.angle !== rot) A._still = { x, y, angle: rot };
+    SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, null, { pixel: V.pixel, still: stillOf(A, V), ahead: true });
+  }
+}
 /** Una forma en 3D, en dos aparejos: lo quieto, que el sumidero guarda armado, y lo que se mueve, que se rearma cada cuadro. */
 function runForm(form, A, x, y, rot, V, data) {
   const SK = sinkAt(A.x, A.y), it = (A._still ??= {});
   if (it.x !== x || it.y !== y || it.angle !== rot) A._still = { x, y, angle: rot };
-  if (SK.fixedRig) SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, (R) => { form(R, { ...data, part: "still" }); rideGates(R, V); }, { pixel: V.pixel });
+  // mientras se arma en su hilo no se ve nada del juego: con sólo lo que se mueve, el agua y las góndolas flotarían sueltas
+  if (SK.fixedRig && SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, (R) => { form(R, { ...data, part: "still" }); rideGates(R, V); }, { pixel: V.pixel, still: stillOf(A, V) }) === false) return;
   // lo que se mueve, sólo si está a la vista: con el margen caben su sombra y lo que alumbra (los que andan por media isla, siempre)
   if (!FAR.has(V.form) && SK.away?.(A.x, A.y, attractionR(A) / PX_PER_M + (V.topM ?? V3.topM) + AWAY_M)) return;
   const R = makeRig(ctx, x, y, rot, PX_PER_M, state.cam, "cam", SHADE(), V.topM ?? V3.topM);
@@ -319,9 +338,7 @@ function drawRide3d(A, spec, r, t, ph) {
   // ── UNA FORMA: la geometría del juego, en metros, la arma `feriaRigs.js` ──
   const form = V.form && FERIA_FORMS[V.form];
   if (form) {
-    // `originK`: la forma entera corrida dentro de su marco (el rótulo se queda donde está)
-    const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r), cr = Math.cos(rot), sr = Math.sin(rot);
-    const ox = A.x + ou * cr - ov * sr, oy = A.y + ou * sr + ov * cr;
+    const [ox, oy] = standOf(A, V, r, rot);
     const night = nightLevel(), data = { rM, t, ph, V, A, crew: crewOf(A), night, ...(rideAt(A) && { M: motionOf(A, V, t, ph) }) };
     const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, SHADE(), V.topM ?? V3.topM); form(R, data); rideGates(R, V); rideLeaves(R, V, data.M); R.flush(); return R; };
     // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`)
@@ -615,6 +632,7 @@ function drawAttractions(view, t) {
   drawFeriaStringLights(view);
   for (const L of W.FERIA || []) drawFeriaSign(L, view);
   if (!arr || !arr.length) return;
+  warmStills();
   for (const A of arr) {
     const pad = attractionR(A) * Math.max(2, ...(ASSETS[A.kind]?.view3d?.deckK || []).map(Math.abs)) + 30 + (ASSETS[A.kind]?.view3d?.spreadM || 0) * PX_PER_M + Math.max(0, ...(ASSETS[A.kind]?.view3d?.gates?.rectM || []).map(Math.abs)) * PX_PER_M;
     if (A.x + pad < view.x0 || A.x - pad > view.x1

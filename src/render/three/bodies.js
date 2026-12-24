@@ -3,7 +3,7 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { ShapeUtils, Vector2 } from "three";
 import { tunnelDriveAt, tunnelFloor, tunnelSpec } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
-import { polygonPoints } from "./geometry.js";
+import { polygonPoints } from "./points.js";
 import { hash01 } from "../c2d/primitives.js";
 import { sculptMesh } from "./sculpture.js";
 import { alongWall, grilleStrips, openingOutline } from "../c2d/bodyGeometry.js";

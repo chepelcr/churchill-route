@@ -421,7 +421,16 @@ export function drawSeasonShadows(view) {
   }
 }
 
+// LO QUE NO CAMBIA DE UN ADORNO SE ARMA UNA VEZ (follaje, postes, alambres) y sólo sus focos van cada cuadro: la villa entera
+// rearmaba sus guirnaldas en cada uno. Sólo los que no miran a quien pasa ni al espectáculo más que con sus luces.
+const QUIET = new Set(["villa-lamp", "villa-strand", "holiday-arch", "light-tunnel", "tank-wreath", "park-speaker"]);
+const SOLID = ["line", "dot", "poly", "box", "obox", "ball", "wheel", "soft", "text", "panel"], GLOW = ["glow", "glowLine", "glowPoly"];
+const only = (R, off) => { const Q = { ...R }; for (const k of off) if (Q[k]) Q[k] = () => {}; return Q; };
+const quiet = new WeakMap();
+const resident = (item) => W.tileResident(item.x, item.y) && (item.last || item.dx == null || W.tileResident(item.x + Math.cos(item.angle) * item.dx * PX_PER_M, item.y + Math.sin(item.angle) * item.dx * PX_PER_M));
+
 export function drawSeasonFixtures(fixtures) {
+  const active = !!villa();
   for (const item of fixtures) {
     // montado en el carrusel, sólo se esconde el arco que se le mete a la cámara (`rideSight.js`)
     if (riding() && isSeasonArch(item) && blocksRide(box(item.x, item.y, item.angle, item.widthM * PX_PER_M / 2,
@@ -440,7 +449,12 @@ export function drawSeasonFixtures(fixtures) {
         sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, pavilion);
       }
       const R = makeRig(ctx, item.x, item.y, item.angle, PX_PER_M, state.cam, "cam", M.shade, item.heightM + 0.5);
-      recipes[item.kind](R, item);
+      if (QUIET.has(item.kind) && sink?.fixedRig && resident(item)) {
+        let place = quiet.get(item);
+        if (place?.active !== active) quiet.set(item, place = { x: item.x, y: item.y, angle: item.angle, active });
+        sink.fixedRig(`season:${item.season}:${item.id}`, place, PX_PER_M, (Q) => recipes[item.kind](only(Q, GLOW), item));
+        recipes[item.kind](only(R, SOLID), item);
+      } else recipes[item.kind](R, item);
       R.flush();
     } }, item.kind === "tank-wreath");
   }

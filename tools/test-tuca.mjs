@@ -23,6 +23,12 @@ test("la tuca cabe en su canal en todas las curvas y no toca el fondo en la caí
     }
   }
 });
+test("el muelle no se monta sobre el canal ni lo roza el tronco", async () => {
+  await import("./lib/viteish.mjs"); const { cloud } = await import("./lib/solidRig.mjs"), { trough } = await import("../src/render/c2d/tuca.js"), D = V.dock, L = V.log;
+  const under = cloud((R) => trough(R, V), 0.2).filter((p) => p[0] > -D.halfM && p[0] < V.gates.out[0] && p[1] > D.edgeV + 0.12 && p[1] < D.footV && p[2] < 0);
+  assert.equal(under.length, 0, `tablas del canal debajo del muelle: ${under.slice(0, 3).map((p) => p.slice(0, 3).map((x) => x.toFixed(1)))}`);
+  for (let s = 0; s < T.L; s += 0.1) { const F = tucaLog(V, { s }); for (const x of [-1, 0, 1]) for (const y of [-1, 1]) { const p = put(F, [x * L.lengthM / 2, y * L.halfM, 0.5]); if (p[2] < 0 && p[0] > -D.halfM && p[0] < V.gates.out[0]) assert.ok(p[1] < D.edgeV - 0.1, `el tronco roza el muelle en el metro ${s.toFixed(1)}`); } }
+});
 test("flota despacio, sube por la cadena, se tira rápido y la poza la frena antes de la curva", () => {
   let fast = 0, plunge = 0, splash = 0; const { M, t } = lap((M, t) => { fast = max(fast, M.v); if (M.v > 5) plunge += 1 / 60; if (M.splash != null && !splash) splash = t; });
   assert.ok(M.s >= T.L, "da la vuelta entera"); assert.ok(t > 25 && t < V.ride.cycleS, `la vuelta dura ${t.toFixed(0)} s`);

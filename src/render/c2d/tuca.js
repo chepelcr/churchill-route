@@ -44,17 +44,19 @@ function course(V) {
 const nearRow = (r) => { const s = [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]]; return { p: r.p, f: r.f, up: r.up, s }; };
 
 // EL CANAL: la artesa de tablones, sus aros, sus bombillos y los pilotes que la paran en la ladera. En la cascada es de piedra
-function trough(R, V) {
+export function trough(R, V) {
   const I = V.inks, K = V.trough, { T, N, wet, lift, top, foot, mouth } = course(V), S = V.coaster.station, H = K.halfM, step = isMesh(R) ? 2 : 4;
   const inner = [[-H, K.lipM], [-H * 0.93, -0.04], [-H * 0.6, K.bottomM], [H * 0.6, K.bottomM], [H * 0.93, -0.04], [H, K.lipM]], outer = inner.map(([y, z], i) => [y * 1.09, z - (i > 1 && i < 4 ? 0.14 : i % 5 ? 0.1 : 0)]);
-  const row = (i) => T.rows[((i % N) + N) % N], on = (i, [y, z]) => put(nearRow(row(i)), [0, y, z]);
+  const row = (i) => T.rows[((i % N) + N) % N], edge = V.dock.edgeV;
+  // frente al muelle la pared del canal va pegada a su canto (`cm` más adentro): el muelle nunca queda montado sobre la artesa
+  const on = (i, [y, z], cm = 0) => { const p = put(nearRow(row(i)), [0, y, z]); return p[1] > edge - cm && p[2] < 0 && p[1] < 0 ? [p[0], edge - cm, p[2]] : p; };
   // dentro de la laguna los costados suben un poco más, menos frente al muelle, por donde se aborda
   const side = (i) => { const p = row(i).p, u = max(S.u[0] - p[0], p[0] - V.gates.out[0] + 1); return wet(p) ? K.wetM * (p[1] > S.roofV[0] - 1 ? max(0, min(1, u)) : 1) : 0; }, lip = (i, [y, z]) => [y, z > 0 ? z + side(i) : z];
   for (let i = 0; i < N; i += step) {
     const a = T.rows[i], b = i + step; if (i >= foot && i < mouth) continue;
     const falls = a.f[2] < -0.3, ink = falls ? I.rock : I.plank;
     R.at(a.p[2], () => {
-      for (let j = 0; j + 1 < inner.length; j++) { R.poly([on(i, lip(i, inner[j])), on(b, lip(b, inner[j])), on(b, lip(b, inner[j + 1])), on(i, lip(i, inner[j + 1]))], pick(ink, floor(i / 12) + j)); if (isMesh(R)) R.poly([on(i, lip(i, outer[j])), on(b, lip(b, outer[j])), on(b, lip(b, outer[j + 1])), on(i, lip(i, outer[j + 1]))], pick(I.plank, floor(i / 12) + j + 1)); }
+      for (let j = 0; j + 1 < inner.length; j++) { R.poly([on(i, lip(i, inner[j]), 0.1), on(b, lip(b, inner[j]), 0.1), on(b, lip(b, inner[j + 1]), 0.1), on(i, lip(i, inner[j + 1]), 0.1)], pick(ink, floor(i / 12) + j)); if (isMesh(R)) R.poly([on(i, lip(i, outer[j])), on(b, lip(b, outer[j])), on(b, lip(b, outer[j + 1])), on(i, lip(i, outer[j + 1]))], pick(I.plank, floor(i / 12) + j + 1)); }
       if (falls) {
         // la laja que la sostiene —por debajo pasa el sendero— y las piedras de la orilla
         const w = H + 2.5, c = (e, z) => [on(i, [e * w, z]), on(b, [e * w, z])], [p, q] = c(-1, -0.95), [s, u] = c(1, -0.95), [p2, q2] = c(-1, -1.4), [s2, u2] = c(1, -1.4);
@@ -62,8 +64,8 @@ function trough(R, V) {
         if (i % 4 === 0) for (const e of [-1, 1]) { rock(R, on(i, [e * (H + 0.15), 0.12]), 0.42 + rnd(i, e) * 0.2, I.rock, i); rock(R, on(i, [e * (H + 2.35 + rnd(i, 3) * 0.5), -0.75]), 0.6 + rnd(i, e, 1) * 0.5, I.rock, i + 1); if (i % 12 === 0) lump(R, on(i, [e * (H + 2.4), -0.3]), 0.6, 0.3, I.moss); }
         return;
       }
-      for (const e of [0, 5]) R.line([on(i, lip(i, inner[e])), on(b, lip(b, inner[e]))], 0.2, I.beam);
-      if (i % (round(K.ribEveryM / (T.L / N) / step) * step) === 0) { R.line(outer.map((q) => on(i, lip(i, q))), 0.18, I.iron); if (!R.shadow) for (const e of [-1, 1]) R.glow(on(i, [e * (H + 0.14), K.lipM + 0.16 + side(i)]), 0.11, pick(I.bulbs, i / step)); }
+      for (const e of [0, 5]) R.line([on(i, lip(i, inner[e]), 0.1), on(b, lip(b, inner[e]), 0.1)], 0.2, I.beam);
+      if (i % (round(K.ribEveryM / (T.L / N) / step) * step) === 0) { R.line(outer.map((q) => on(i, lip(i, q))), 0.18, I.iron); if (!R.shadow) for (const e of [-1, 1]) { const q = on(i, [e * (H + 0.14), K.lipM + 0.16 + side(i)]); if (q[1] !== edge) R.glow(q, 0.11, pick(I.bulbs, i / step)); } }
     });
   }
   // los pilotes del canal dentro del agua: uno a cada lado, con su travesaño por debajo

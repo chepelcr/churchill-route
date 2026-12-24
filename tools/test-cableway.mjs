@@ -95,3 +95,10 @@ test("mientras un costado va por la peña, ese costado tiene pared", async () =>
   }
   assert.ok(n > 150, `${n} rayos`); assert.equal(gaps.length, 0, gaps.slice(0, 12).join("\n"));
 });
+test("la puerta de la góndola gira en su canto y se abre hacia la plataforma, no hacia adentro", async () => {
+  await import("./lib/viteish.mjs"); const { doorHinge } = await import("../src/render/c2d/teleferico.js"), { hinge, put } = await import("../src/game/feriaMotion.js"), C = FERIA.teleferico.view3d.cabin;
+  const at = doorHinge(C), F = { p: [0, 0, 0], f: [1, 0, 0], s: [0, 1, 0], up: [0, 0, 1] }, tip = (k) => put(hinge(F, [...at, 0], 1, -1, k), [-2 * at[0], 0, 0]);
+  assert.ok(at[1] > C.halfM[1] * 0.95 && at[0] >= C.doorM / 2, "la bisagra va sobre la pared");
+  assert.ok(Math.hypot(tip(0)[0] + at[0], tip(0)[1] - at[1]) < 0.01, "cerrada tapa el hueco");
+  for (const k of [0.2, 0.5, 1]) assert.ok(tip(k)[1] > at[1] + 0.2, "se abre hacia afuera"); assert.ok(tip(1)[0] > at[0] - 0.05, "y deja libre todo el paso");
+});

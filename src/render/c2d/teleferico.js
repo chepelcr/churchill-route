@@ -75,7 +75,7 @@ export function cableway(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t,
   for (let i = 0; i < K.cabins; i++) {
     const F = cabinAt(V, M, i), ink = pick(I.cabins, i), C = V.cabin, open = doorK(M, i);
     piece(R, `teleferico:gondola:${i % I.cabins.length}`, F, (R) => cabin(R, V, ink));
-    if (isMesh(R)) piece(R, `teleferico:puerta:${i % I.cabins.length}`, hinge(F, [C.doorM / 2, 0, 0], 1, 1, open), (R) => R.at(C.wallM, () => shell(moved(R, -C.doorM / 2), V, ink, true)));
+    if (isMesh(R)) piece(R, `teleferico:puerta:${i % I.cabins.length}`, hinge(F, [...doorHinge(C), 0], 1, -1, open), (R) => R.at(C.wallM, () => leaf(R, V, ink)));
     // la luz de la góndola en que uno va, y de la que espera
     if (A && night > 0 && !R.shadow && (M.mine != null ? M.mine >> 1 === i : i % 3 === 0)) { const [x, y] = R.ground(F.p[0], F.p[1]); emitLight(`${A.id}:gondola${i}`, { x, y, r: V.lampM * R.ppm, rgb: hexRgb(I.lamp), heightM: F.p[2] + C.eaveM, intensity: night * 0.9, soft: true, baseM: deckLevel(W.FERIA[0]) }); }
   }
@@ -87,7 +87,13 @@ export function cableway(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t,
   }
 }
 // la misma pieza corrida `dx` a lo largo: la puerta se arma desde su bisagra
-const moved = (R, dx) => ({ ...R, poly: (pts, ...o) => R.poly(pts.map(([x, y, z]) => [x + dx, y, z]), ...o) });
+const moved = (R, [dx, dy]) => ({ ...R, poly: (pts, ...o) => R.poly(pts.map(([x, y, z]) => [x - dx, y - dy, z]), ...o) });
+/** Dónde va la bisagra: en el canto del hueco, sobre la pared de la jícara. La hoja se abre hacia AFUERA, a la plataforma. */
+export const doorHinge = (C) => { let i = 0; while (!isDoor(C, i)) i++; return rim(C, i / N * TAU); };
+function leaf(R, V, ink) {
+  const C = V.cabin, at = doorHinge(C); shell(moved(R, at), V, ink, true);
+  const lip = []; for (let i = 0; i <= N; i++) if (isDoor(C, i) || isDoor(C, i - 1)) { const p = rim(C, i / N * TAU, 0.99); lip.push([p[0] - at[0], p[1] - at[1], C.wallM]); } R.line(lip, 0.1, V.inks.rope);
+}
 
 function ropes(R, V, L) {
   const I = V.inks, h = V.line.cableM, n = round(L.L / 3), pts = Array.from({ length: n + 1 }, (_, i) => { const { p } = L.at(i / n * L.L); return [p[0], p[1], p[2] + h]; });

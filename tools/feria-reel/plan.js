@@ -23,7 +23,7 @@ export const SHOTS = [
     { b: 0, at: [21, -5, 4.4], look: ["tuca", 42, 16, 9] },
     { b: 1, at: [19.5, -4, 4.8], look: ["tuca", 38, 8, 4] },
     { b: 2.2, at: [16, -3, 6], look: ["tuca", 31, 1, 0] } ] },
-  // el teleférico entrando a la montaña de las gemas: detrás de una góndola, por arriba de su mismo cable
+  // el teleférico entrando a la montaña de oro: detrás de una góndola, por arriba de su mismo cable
   { id: "teleferico", song: "mar_de_leva", from: 30, bars: 4, ref: "teleferico", warmS: 2, fovDeg: 80, set: { teleferico: { line: 64, v: 4 } }, path: [
     { b: 0, at: [38.2, 23.9, 26.4], look: ["teleferico", 46.5, 30.4, 31] },
     { b: 1, at: [44.8, 28.6, 31.6], look: ["teleferico", 54, 35.2, 33] },

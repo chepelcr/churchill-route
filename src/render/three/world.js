@@ -3,7 +3,8 @@ import { Group } from "three";
 import { tunnelPoints } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { inTile } from "./bodies.js";
-import { Faces, polygonPoints } from "./geometry.js";
+import { Faces } from "./geometry.js";
+import { polygonPoints } from "./points.js";
 import { buildTerrain } from "./terrain.js";
 import { addTunnel } from "./tunnel.js";
 

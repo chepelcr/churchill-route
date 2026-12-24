@@ -11,19 +11,14 @@
 import { bulbText } from "./bulbFont.js";
 import { thatchRoof } from "./thatch.js";
 import { isleWaters, paintSheets } from "./isleWater.js";
-import { emitLight } from "./nightlights.js";
+import { LIVE } from "./world3dLive.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { deckLevel } from "../../domain/feriaDeck.js";
-import { WORLD2D as W } from "../../world2d/index.js";
-import { hexRgb } from "../lightModel.js";
 import { piece } from "./rigPiece.js";
 import { rail, stairs } from "./feriaGates.js";
 import { GATE, bridgeOf, forkGates } from "../../game/feriaGates.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
 import { forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
-import { eye3d } from "../sink3d.js";
-import { toIsle } from "../../game/isleWalk.js";
 import { SPECIES, band, cone, creature, isMesh, lump, mix, pick, planted, rock } from "./isleFlora.js";
 import { cutter, holes, inkAt, mist, roomsAndTrails, mouth } from "./isleTrails.js";
 import { face, rockLight } from "./isleCave.js";
@@ -190,7 +185,7 @@ function projectors(R, V) {
 // LOS ANIMALES: cada quien donde le toca a esta hora (`domain/isleFauna.js`). El que duerme se echa; el que es de noche asoma de su
 // cueva al oscurecer. Las serpientes van por anillos sobre su propio rastro; las zompopas, en fila con su hoja
 function animals(R, V, t, night) {
-  const I = V.isle, K = I.inks, mesh = isMesh(R), G = isleOf(V), E = eye3d(), eye = E && toIsle(E.x, E.y), far = (p, m) => (eye ? hypot(p[0] - eye[0], p[1] - eye[1]) > m : m < 100);
+  const I = V.isle, K = I.inks, mesh = isMesh(R), G = isleOf(V), eye = LIVE.islePoint(), far = (p, m) => (eye ? hypot(p[0] - eye[0], p[1] - eye[1]) > m : m < 100);
   for (const a of fauna(V)) {
     const C = a.C, small = C.snake || a.L.speedMS < 0.3; if (small && !mesh || far(a.home, small ? 55 : 130)) continue;
     const q = animalAt(V, a, t, night); if (q.hid < 0.02) continue;
@@ -254,7 +249,7 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
   if (!R.shadow) for (const g of forkGates(V)) gateLeaves(R, g, { z: V.landing.bridge.hM, k: M ? gateK(M, g.key === "isle" ? "isle" : "out") : 0, key: `iriria:${g.key}`, ink: GATE[g.key === "isle" ? "in" : "out"].board, wM: V.landing.bridge.wM });
   if (!R.shadow) { waters(R, V, t); mist(R, V, t); campfire(R, V, t); animals(R, V, t, night); flyers(R, V, t, night); }
   const front = trainCar(V, M, 0), Lt = V.trainLamp;
-  if (!R.shadow && night > 0 && A) for (let i = 0; i <= V.cars; i += Lt.every) { const p = trainCar(V, M, i).p, [x, y] = R.ground(p[0], p[1]); emitLight(`${A.id}:tren${i}`, { x, y, r: Lt.radiusM * R.ppm, rgb: hexRgb(Lt.ink), heightM: p[2] + 2.4, intensity: Lt.intensity * night, soft: true, baseM: deckLevel(W.FERIA[0]) }); }
+  if (!R.shadow && night > 0 && A) for (let i = 0; i <= V.cars; i += Lt.every) { const p = trainCar(V, M, i).p, [x, y] = R.ground(p[0], p[1]); LIVE.emitLight(`${A.id}:tren${i}`, { x, y, r: Lt.radiusM * R.ppm, rgb: LIVE.hexRgb(Lt.ink), heightM: p[2] + 2.4, intensity: Lt.intensity * night, soft: true, baseM: LIVE.deckZ() }); }
   // LA DANTA que lleva el tren: la que Duwàlök curó
   piece(R, "iriria:danta", front, (R) => R.at(1, () => { creature({ ...R, soft: (x, y, a, b, ...o) => (R.soft || R.box)(x, y, max(0, a - V.headDropM), b - V.headDropM, ...o) }, V.isle.creatures.danta, V.isle.inks, V.headK); if (!R.shadow) for (const e of [-1, 1]) R.glow([V.headK * 1.1, e * V.headK * 0.42, V.headK * 0.9], 0.13, I.lamp); }));
   for (let i = 1; i <= V.cars; i++) piece(R, `iriria:carro:${i % I.cars.length}`, trainCar(V, M, i), (R) => R.at(ch, () => {

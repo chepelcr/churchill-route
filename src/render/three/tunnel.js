@@ -1,7 +1,7 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { tunnelFloor, tunnelHalfWidth, tunnelPortals, tunnelSection, tunnelSections, tunnelSpec, tunnelTerrainOpen } from "../../game/municipalTunnel.js";
 import { WORLD2D as W } from "../../world2d/index.js";
-import { surfacePoint } from "./geometry.js";
+import { surfacePoint } from "./points.js";
 
 const PALETTE = MATERIALS.tunnel3d;
 

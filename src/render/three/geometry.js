@@ -1,7 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, Mesh, ShapeUtils, Vector2,
 } from "three";
-import { PX_PER_M } from "../../domain/units.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
 const colors = new Map();
@@ -22,16 +21,6 @@ function colorOf(ink) {
 const quant = (v) => Math.round(v * 100) | 0;
 const inkIds = new Map();
 const inkId = (ink) => { let id = inkIds.get(ink); if (id === undefined) { id = inkIds.size + 1; inkIds.set(ink, id); } return id; };
-
-export function surfacePoint(x, y, height) {
-  return [x / PX_PER_M, height, y / PX_PER_M];
-}
-
-export function polygonPoints(pts, height) {
-  const points = [];
-  for (let i = 0; i < pts.length; i += 2) points.push(surfacePoint(pts[i], pts[i + 1], height));
-  return points;
-}
 
 // LAS CARAS VIVEN EN MEMORIA TIPADA QUE SE REUSA. Eran arreglos de JS que crecían con `push(...a, ...b, ...c)` por
 // triángulo y se tiraban en cada pasada: con el búfer dinámico (la gente, el tráfico, el jugador) eso era basura
@@ -127,24 +116,32 @@ export class Faces {
     return new Mesh(geo, material);
   }
 
-  /** Lo mismo, en trozos si es grande: cada trozo sólo se dibuja si la cámara (o la luz que tira la sombra) lo alcanza. */
+  /** Los triángulos repartidos en trozos `{ positions, normals, colors }`, cada uno con su propia memoria. */
+  chunks() {
+    const count = this.n / 9; if (!count) return [];
+    const groups = count <= CHUNK_TRIS * 1.5 ? [Uint32Array.from({ length: count }, (_, i) => i)] : clusters(this._p, count);
+    return groups.map((ids) => {
+      const take = (from) => { const to = new Float32Array(ids.length * 9); for (let k = 0; k < ids.length; k++) { const o = ids[k] * 9, d = k * 9; for (let i = 0; i < 9; i++) to[d + i] = from[o + i]; } return to; };
+      return { positions: take(this._p), normals: take(this._n), colors: take(this._c) };
+    });
+  }
+
+  /** Lo mismo que `mesh`, en trozos si es grande: cada trozo sólo se dibuja si la cámara (o la luz que tira la sombra) lo alcanza. */
   mesh3d(material) {
     if (this.n / 9 <= CHUNK_TRIS * 1.5) return this.mesh(material);
     const root = new Group();
-    for (const ids of clusters(this._p, this.n / 9)) {
-      const part = new Faces();
-      part._room(ids.length * 9); part.n = ids.length * 9;
-      ids.forEach((t, k) => { for (const a of ["_p", "_c", "_n"]) for (let i = 0; i < 9; i++) part[a][k * 9 + i] = this[a][t * 9 + i]; });
-      const mesh = part.mesh(material);
-      mesh.matrixAutoUpdate = false;
-      root.add(mesh);
-    }
+    for (const c of this.chunks()) root.add(chunkMesh(c, material));
     return root;
   }
 }
+export function chunkMesh(c, material) {
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new BufferAttribute(c.positions, 3)); geo.setAttribute("normal", new BufferAttribute(c.normals, 3)); geo.setAttribute("color", new BufferAttribute(c.colors, 3));
+  const mesh = new Mesh(geo, material); mesh.matrixAutoUpdate = false; return mesh;
+}
 
 // LO GRANDE VA EN TROZOS. La isla era una malla de medio millón de triángulos: con una esquina en pantalla se dibujaba
-// entera, y otra vez para cada mapa de sombras. Se parte por la mitad de su lado más largo hasta que cada trozo sea chico;
+// entera, y otra vez para cada mapa de sombras. Se parte por la media de su lado más largo hasta que cada trozo sea chico;
 // son los mismos triángulos, así que la imagen no cambia.
 const CHUNK_TRIS = 5000;
 function clusters(P, count) {
@@ -155,8 +152,11 @@ function clusters(P, count) {
     if (ids.length <= CHUNK_TRIS) { out.push(ids); continue; }
     let axis = 0, wide = -1;
     for (let k = 0; k < 3; k++) { let a = Infinity, b = -Infinity; for (const t of ids) { const v = mid[k][t]; if (v < a) a = v; if (v > b) b = v; } if (b - a > wide) { wide = b - a; axis = k; } }
-    const m = mid[axis]; ids.sort((a, b) => m[a] - m[b]);
-    const half = ids.length >> 1;
+    // por la media de ese lado, sin ordenar: ordenar medio millón costaba dos segundos
+    const m = mid[axis]; let sum = 0; for (const t of ids) sum += m[t];
+    const at = sum / ids.length; let a = 0, b = ids.length - 1;
+    while (a <= b) { if (m[ids[a]] < at) a++; else { const q = ids[a]; ids[a] = ids[b]; ids[b--] = q; } }
+    const half = a > 0 && a < ids.length ? a : ids.length >> 1;
     todo.push(ids.subarray(0, half), ids.subarray(half));
   }
   return out;

@@ -22,7 +22,7 @@ import { createSky } from "./sky3d.js";
 import { moonGlow } from "../../game/sky.js";
 import { ambientLight } from "../lightModel.js";
 import { createLampLights } from "./lights3d.js";
-import { surfacePoint } from "./geometry.js";
+import { surfacePoint } from "./points.js";
 import { buildTile, disposeTile } from "./world.js";
 import { createCollector } from "./collector.js";
 import { collectAround } from "./collect.js";
@@ -121,6 +121,8 @@ export function setupPerspective(canvas) {
   const context = layer.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: true });
   if (!context) return null;
   const renderer = new WebGLRenderer({ canvas: layer, context });
+  // pedirle a la tarjeta el parte de cada sombreador detiene el cuadro hasta que lo compila: sólo desarrollando
+  renderer.debug.checkShaderErrors = !!import.meta.env?.DEV;
   // EL FILTRO ANISOTRÓPICO DEL SUELO: en una tarjeta de verdad 8 es casi gratis y afila el suelo visto de costado; un
   // dibujante por software (SwiftShader, llvmpipe) emula cada muestra y ahí cuesta un tercio del cuadro: 4
   const glInfo = context.getExtension("WEBGL_debug_renderer_info");

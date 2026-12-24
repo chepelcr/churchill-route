@@ -24,6 +24,7 @@ import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, c
 import { tuning } from "./tuning.js";
 import { setDayCycle, forceStorm } from "./daynight.js";
 import { modelStats, prefetchModel } from "../avatar/models.js";
+import { stillsBusy } from "../render/three/stills.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { advanceShootout, beginShootout } from "./shootout.js";
@@ -150,11 +151,11 @@ async function settleArrival(stillHere) {
     I.elapsed = I.duration * k;
     if (state.parkWalk) state.parkWalk.cam = null;
     const times = [], until = performance.now() + A.stepMaxS * 1000;
-    for (let last = performance.now(); performance.now() < until && stillHere();) {
+    for (let last = performance.now(); (performance.now() < until || (stillsBusy() && performance.now() < until + A.buildMaxS * 1000)) && stillHere();) {
       await new Promise(requestAnimationFrame);
       const now = performance.now(); times.push(now - last); last = now;
       const run = times.slice(-A.evenFrames);
-      if (run.length === A.evenFrames && !modelStats().pending && Math.max(...run) < Math.min(...run) * A.evenK + A.evenMs) break;
+      if (run.length === A.evenFrames && !modelStats().pending && !stillsBusy() && Math.max(...run) < Math.min(...run) * A.evenK + A.evenMs) break;
     }
   }
   I.elapsed = 0; I.hold = false;

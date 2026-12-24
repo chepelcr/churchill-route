@@ -6,6 +6,8 @@ import { holidaySeat, gate, pole, bushings, sleighSeat } from "../c2d/holidaySea
 import { carouselKit } from "../c2d/christmasCarousel.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
+// las mallas de cada pieza, por aparte: en `userData`, `clone()` las copiaba pasándolas por JSON (80 ms en el cuadro en que aparece el carrusel)
+const meshesOf = new WeakMap();
 // una pieza armada una vez: lo que tiene cuerpo y, aparte, lo que alumbra (focos y vidrios de luz)
 function piece(materials, paint) {
   const faces = new Faces(), lights = new Faces(), rig = meshRig(faces, 0, 0, 0, 1, 0, null, { emissive: lights });
@@ -19,10 +21,10 @@ function piece(materials, paint) {
     group.add(mesh);
     meshes.push(mesh);
   }
-  group.userData.meshes = meshes;
+  meshesOf.set(group, meshes);
   return group;
 }
-const disposeOf = (group) => { for (const m of group.userData.meshes || []) m.geometry.dispose(); };
+const disposeOf = (group) => { for (const m of meshesOf.get(group) || []) m.geometry.dispose(); };
 
 /**
  * EL CARRUSEL QUE GIRA (`item`: el del catálogo). Como uno de verdad, gira todo junto: el plato, el centro con sus

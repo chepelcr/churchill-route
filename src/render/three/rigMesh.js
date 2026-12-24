@@ -11,7 +11,7 @@
 //
 // Coordenadas: un punto del aparejo es (u, v, h) en METROS en el marco de su pieza (parada en x, y de
 // mundo y girada `rot`); el de three es [X, Y, Z] = [x/ppm + u·c − v·s, cota + h, y/ppm + u·s + v·c] —
-// el mismo que `three/geometry.js → surfacePoint`.
+// el mismo que `three/points.js → surfacePoint`.
 import { ShapeUtils, Vector2 } from "three";
 
 const TAU = Math.PI * 2;

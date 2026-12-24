@@ -8,7 +8,7 @@
 // El lienzo no pasa por aquí: en 2D una escultura se ve desde arriba (`c2d/bodies.js → paintSculpt`).
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import { portraitHead } from "../../avatar/index.js";
-import { surfacePoint } from "./geometry.js";
+import { surfacePoint } from "./points.js";
 
 const TAU = Math.PI * 2;
 

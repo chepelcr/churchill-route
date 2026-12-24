@@ -22,7 +22,8 @@ import {
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state as gameState } from "../../game/state.js";
 import { tunnelBounds } from "../../game/municipalTunnel.js";
-import { Faces, uploadDynamic } from "./geometry.js";
+import { Faces, chunkMesh, uploadDynamic } from "./geometry.js";
+import { askStill, hurried, setPutting } from "./stills.js";
 import { createHolidayRide } from "./holidayRide.js";
 import { meshRig, nullRig } from "./rigMesh.js";
 import { roofDecalMeshes, roofTextMesh } from "./roofText.js";
@@ -35,6 +36,7 @@ import { createFlow } from "./flow.js";
 import { createSteam } from "./steam.js";
 import { createParts } from "./parts.js";
 import { createPullArrow } from "./pullArrow.js";
+import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { streetLampForm } from "../streetLamp.js";
@@ -43,7 +45,7 @@ import { reliefAt } from "../centroRelief.js";
 
 const ppm = W.PX_PER_M;
 const SWIRL_HM = 0.45;   // a qué altura va el remolino de giro: la del cubo de las ruedas
-const KEEP_FRAMES = 240;
+const KEEP_FRAMES = 240, STILLS = EFFECTS.view3d.stills;
 // la cota de lo que se para en el suelo: la del terreno, más la loma de una isla verde (`render/centroRelief.js`)
 const terrainZ = (x, y) => W.groundZAt(x, y) + reliefAt(x, y) + deckRise(x, y);
 // LA RECETA de un árbol y de un farol: todo lo que su malla lee, en un texto. Dos pasadas con la misma receta
@@ -369,17 +371,34 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       ride.update(phase, slot, open, wheelchair);
     },
     /** `pixel`: la piel de cuadritos (`pixelSkin.js`), si ese lugar la lleva. */
-    fixedRig(key, item, rigPpm, paint, { pixel = null } = {}) {
+    /** `still`: { kind, rM } de lo que se arma en el hilo aparte (`stills.js`); `ahead`: sólo irlo armando, todavía no se ve. Devuelve
+     *  `false` mientras falta algo. */
+    fixedRig(key, item, rigPpm, paint, { pixel = null, still = null, ahead = false } = {}) {
       const { x, y, angle } = item;
       const z = ground(x, y);
       const lightKey = key + ":lights";
       const cached = statics.get(key);
       const lights = statics.get(lightKey);
       if (cached?.item === item && cached.z === z) {
+        if (ahead) return;
         for (const it of [cached, lights]) if (it) { it.seen = frame; it.mesh.visible = true; }
         for (const put of cached.decals) put();      // los letreros se entregan cada cuadro
-        return;
+        return !cached.feed;
       }
+      const mats = pixel ? [materials.pixels(pixel).solid, materials.pixels(pixel).glow] : [materials.structures, materials.lenses];
+      const made = still ? askStill(key, { ...still, x, y, angle, ppm: rigPpm, z, round: !!pixel }) : false;
+      if (made === null) return false;      // se está armando
+      if (made) {
+        for (const it of [cached, lights]) if (it) dispose(it.mesh);
+        statics.delete(lightKey);
+        const put = ([kind, o]) => (kind === "text" ? () => rigText(o) : () => rigPanel(o));
+        for (const [, o] of made.signs) if (o.log) { const { log } = o; o.paint = (g) => { for (const [k, a, v] of log) if (a) g[k](...a); else g[k] = v; }; }
+        // vacía y a la espera: los trozos entran de a pocos (`feedStills`), que subirlos todos en un cuadro también se siente
+        [[key, made.faces, true], [lightKey, made.bulbs, false]].forEach(([k, feed, shadow], i) => { if (!feed.length) return; const mesh = new Group(); mesh.matrixAutoUpdate = false; group.add(mesh); statics.set(k, { mesh, sig: 0, seen: frame, item, z, decals: [], feed, shadow, material: mats[i], held: true }); });
+        statics.get(key).decals = made.signs.map(put); stats.built++;
+        return false;
+      }
+      if (ahead) return;
       const faces = new Faces(), bulbs = new Faces(), decals = [];
       const keep = (fn) => (o) => { decals.push(() => fn(o)); fn(o); };
       const rig = meshRig(faces, x, y, angle, rigPpm, z, null, { emissive: bulbs, onText: keep(rigText), onPanel: keep(rigPanel), round: !!pixel });
@@ -567,11 +586,22 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     crowd.begin();
   }
   const upload = uploadDynamic;
+  function feedStills() {
+    let left = 0, room = hurried() ? STILLS.hurryChunks : STILLS.chunksPerFrame;
+    for (const it of statics.values()) {
+      if (!it.feed) continue;
+      for (; room > 0 && it.feed.length; room--) { const m = chunkMesh(it.feed.pop(), it.material); m.castShadow = it.shadow; m.receiveShadow = true; it.mesh.add(m); }
+      left += it.feed.length; if (!it.feed.length) it.feed = null;
+    }
+    setPutting(left);
+  }
+  // lo del hilo aparte no se suelta al perderse de vista, sólo al irse lejos
+  const gone = (it) => (it.held ? Math.hypot(gameState.p.x - it.item.x, gameState.p.y - it.item.y) / ppm > STILLS.keepM : frame - it.seen > KEEP_FRAMES);
   function end() {
     // un aparejo que el pintor no vació con `flush()` se entrega igual
     for (const flush of pending) flush();
     pending.length = 0;
-    parts.end();
+    parts.end(); feedStills();
     for (const [key, ride] of rides) {
       if (ride.seen === frame) continue;
       ride.group.visible = false;
@@ -584,7 +614,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     for (const [key, it] of statics) {
       if (it.seen === frame) continue;
       it.mesh.visible = false;
-      if (frame - it.seen > KEEP_FRAMES) { dispose(it.mesh); statics.delete(key); }
+      if (gone(it)) { dispose(it.mesh); statics.delete(key); }
     }
     for (const [key, c] of candidates) if (frame - c.frame > 2) candidates.delete(key);
     // una calcomanía que no se entregó en esta pasada no está: el pedido se entregó, el carro se fue

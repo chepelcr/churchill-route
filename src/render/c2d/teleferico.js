@@ -6,10 +6,7 @@ import { rail } from "./feriaGates.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
 import { GATE, gatesOf } from "../../game/feriaGates.js";
 import { piece } from "./rigPiece.js";
-import { emitLight } from "./nightlights.js";
-import { deckLevel } from "../../domain/feriaDeck.js";
-import { WORLD2D as W } from "../../world2d/index.js";
-import { hexRgb } from "../lightModel.js";
+import { LIVE } from "./world3dLive.js";
 import { isMesh, lump, mix, pick, rock } from "./isleFlora.js";
 import { cabinAt, cableLoop, cablePosts, toIsleM } from "../../game/cableway.js";
 import { doorK, frame, gateK, hinge, occupied, seatCount, seatFrame, steady, turned } from "../../game/feriaMotion.js";
@@ -77,7 +74,7 @@ export function cableway(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t,
     piece(R, `teleferico:gondola:${i % I.cabins.length}`, F, (R) => cabin(R, V, ink));
     if (isMesh(R)) piece(R, `teleferico:puerta:${i % I.cabins.length}`, hinge(F, [...doorHinge(C), 0], 1, -1, open), (R) => R.at(C.wallM, () => leaf(R, V, ink)));
     // la luz de la góndola en que uno va, y de la que espera
-    if (A && night > 0 && !R.shadow && (M.mine != null ? M.mine >> 1 === i : i % 3 === 0)) { const [x, y] = R.ground(F.p[0], F.p[1]); emitLight(`${A.id}:gondola${i}`, { x, y, r: V.lampM * R.ppm, rgb: hexRgb(I.lamp), heightM: F.p[2] + C.eaveM, intensity: night * 0.9, soft: true, baseM: deckLevel(W.FERIA[0]) }); }
+    if (A && night > 0 && !R.shadow && (M.mine != null ? M.mine >> 1 === i : i % 3 === 0)) { const [x, y] = R.ground(F.p[0], F.p[1]); LIVE.emitLight(`${A.id}:gondola${i}`, { x, y, r: V.lampM * R.ppm, rgb: LIVE.hexRgb(I.lamp), heightM: F.p[2] + C.eaveM, intensity: night * 0.9, soft: true, baseM: LIVE.deckZ() }); }
   }
   if (R.shadow || !crew) return;
   for (let i = 0; i < seatCount("cableway", V); i++) {

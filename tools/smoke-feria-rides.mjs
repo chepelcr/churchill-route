@@ -19,7 +19,7 @@ await page.waitForFunction(() => window.Game?.state && window.WORLD2D, null, { t
 const rows = await page.evaluate(async (only) => {
   const W = WORLD2D, F = W.FERIA[0], s = Game.state;
   Game.setAttract(false); Game.startExplore({ x: F.entrance.x, y: F.entrance.y - 60 });
-  const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { attractionContact }, G, { gatesOf }, { gateK }, { pedestrians }, life, { floorAt }] = await Promise.all(
+  const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { attractionContact }, G, { gatesOf, guestDoor }, { gateK }, { pedestrians }, life, { floorAt }] = await Promise.all(
     ["parkWalk", "feriaVisit", "gait", "economy", "feriaRides", "attractionContact", "feriaGuests", "feriaGates", "feriaMotion", "state", "feriaLife", "feriaTrip"].map((m) => import(`/src/game/${m}.js`)));
   await W.ready((F.x0 + F.x1) / 2, (F.y0 + F.y1) / 2, 1600, 1200);
   s.paused = true; s.p.x = F.x0 - 400;
@@ -38,7 +38,7 @@ const rows = await page.evaluate(async (only) => {
       const f = G.lineOf(A.id), r = fila[A.id], M = R.liveMotion(A); if (!f) { r.bad.push("sin fila"); continue; }
       r.n = f.marks.length;
       if (at[A.id] !== f.at) { if (f.at === "closeIn") r.up++; if (f.at === "closeOut") r.down++; at[A.id] = f.at; }
-      if ((f.at === "ins" && gateK(M, "in") < 0.8) || (f.at === "outs" && gateK(M, "out") < 0.8)) r.bad.push("cruzó el portón cerrado");
+      if ((f.at === "ins" && gateK(M, "in") < 0.8) || (f.at === "outs" && gateK(M, guestDoor(R.rideAt(A).V)) < 0.8)) r.bad.push("cruzó el portón cerrado");
       if (["ins", "outs"].includes(f.at) && !M.docked) r.bad.push("el juego se movió con alguien en las gradas");
       if (f.queue.length + f.coming > f.marks.length) r.bad.push("la fila se rebalsó");
     }

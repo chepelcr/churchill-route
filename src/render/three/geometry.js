@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Mesh, ShapeUtils, Vector2,
+  BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, Mesh, ShapeUtils, Vector2,
 } from "three";
 import { PX_PER_M } from "../../domain/units.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -126,6 +126,40 @@ export class Faces {
     geo.setAttribute("color", new Float32BufferAttribute(this.colors, 3));
     return new Mesh(geo, material);
   }
+
+  /** Lo mismo, en trozos si es grande: cada trozo sólo se dibuja si la cámara (o la luz que tira la sombra) lo alcanza. */
+  mesh3d(material) {
+    if (this.n / 9 <= CHUNK_TRIS * 1.5) return this.mesh(material);
+    const root = new Group();
+    for (const ids of clusters(this._p, this.n / 9)) {
+      const part = new Faces();
+      part._room(ids.length * 9); part.n = ids.length * 9;
+      ids.forEach((t, k) => { for (const a of ["_p", "_c", "_n"]) for (let i = 0; i < 9; i++) part[a][k * 9 + i] = this[a][t * 9 + i]; });
+      const mesh = part.mesh(material);
+      mesh.matrixAutoUpdate = false;
+      root.add(mesh);
+    }
+    return root;
+  }
+}
+
+// LO GRANDE VA EN TROZOS. La isla era una malla de medio millón de triángulos: con una esquina en pantalla se dibujaba
+// entera, y otra vez para cada mapa de sombras. Se parte por la mitad de su lado más largo hasta que cada trozo sea chico;
+// son los mismos triángulos, así que la imagen no cambia.
+const CHUNK_TRIS = 5000;
+function clusters(P, count) {
+  const mid = [0, 1, 2].map((k) => { const m = new Float32Array(count); for (let t = 0; t < count; t++) m[t] = P[t * 9 + k] + P[t * 9 + 3 + k] + P[t * 9 + 6 + k]; return m; });
+  const out = [], todo = [Uint32Array.from({ length: count }, (_, i) => i)];
+  while (todo.length) {
+    const ids = todo.pop();
+    if (ids.length <= CHUNK_TRIS) { out.push(ids); continue; }
+    let axis = 0, wide = -1;
+    for (let k = 0; k < 3; k++) { let a = Infinity, b = -Infinity; for (const t of ids) { const v = mid[k][t]; if (v < a) a = v; if (v > b) b = v; } if (b - a > wide) { wide = b - a; axis = k; } }
+    const m = mid[axis]; ids.sort((a, b) => m[a] - m[b]);
+    const half = ids.length >> 1;
+    todo.push(ids.subarray(0, half), ids.subarray(half));
+  }
+  return out;
 }
 
 // UNA MALLA QUE SE RELLENA CADA CUADRO SIN CREARSE DE NUEVO. El búfer dinámico creaba un `BufferGeometry` con

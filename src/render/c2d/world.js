@@ -9,7 +9,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { ROAD_ORDER, ensureTileCuts } from "./cache.js";
 import { beginFloraBatch, endFloraBatch, keepsTree, paintPalm, paintRoadsideTrees, paintTree, paintWoods, tileTrees } from "./flora.js";
 import { drawStreetLamps } from "./lights.js";
-import { aabbInView, ctx, textureScale } from "./gfx.js";
+import { aabbInView, ctx, flatUnseen, textureScale } from "./gfx.js";
 import { depthKey } from "./depth.js";
 import { state } from "../../game/state.js";
 import {
@@ -36,11 +36,12 @@ function drawWorld2D(view, t, deferredCrowns) {
     prof[key] = (prof[key] || 0) + now - phaseT;
     phaseT = now;
   };
-  drawLandBase(view, t);   // includes the park/plaza green ground rects
+  const flat = !flatUnseen();   // en la pasada que sólo junta lo que se levanta, el suelo no se pinta
+  if (flat) drawLandBase(view, t);   // includes the park/plaza green ground rects
   // el malecón, over the sand and under the streets: the acera band and the
   // asphalt still paint over anything of its paving that reached the kerb.
-  drawPuntaSea(view, t);   // el mar que tapa la costa vieja: el mismo del golfo, antes del malecón
-  drawMalecon(view);
+  if (flat) drawPuntaSea(view, t);   // el mar que tapa la costa vieja: el mismo del golfo, antes del malecón
+  if (flat) drawMalecon(view);
   drawPunta(view, t);       // El Faro y el Balneario: suelo, piscinas y los dos pisos
   drawCentro(view);         // el centro cívico: césped y piso del Parque Mora y Cañas y de la manzana de la Catedral
   phase("worldGround");

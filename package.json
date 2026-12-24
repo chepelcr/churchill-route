@@ -28,6 +28,7 @@
     "smoke:passage": "node tools/smoke_passage.mjs",
     "smoke:gate": "node tools/smoke-gate.mjs",
     "smoke:screens": "node tools/smoke-screens.mjs",
+    "smoke:cull": "node tools/smoke-cull.mjs",
     "smoke:walkperf": "node tools/smoke-walk-perf.mjs",
     "test:sky": "node --test tools/test-sky.mjs",
     "smoke:mixed": "node tools/smoke-render-zones.mjs",

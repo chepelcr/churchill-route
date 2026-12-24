@@ -20,7 +20,7 @@
 // Se pinta después del malecón y ANTES de las calles, así que la banda de
 // acera y el asfalto siguen tapando lo que llegue al cordón.
 import { WORLD2D as W } from "../../world2d/index.js";
-import { aabbInView, blendPalette, ctx, flatAABB, flatPath, hash01, lastT, textureScale, upright, weatherColors } from "./gfx.js";
+import { aabbInView, blendPalette, ctx, flatAABB, flatPath, flatUnseen, hash01, lastT, textureScale, upright, weatherColors } from "./gfx.js";
 import { registerLampSource } from "./nightlights.js";
 import { lightLevel, nightLevel } from "../../game/daynight.js";
 import { overlayTexture } from "./materials.js";
@@ -668,7 +668,7 @@ function drawPunta(view, t = 0) {
   }
   // la acera que rodea las bahías sueltas (la del Faro), antes de la calle como la del parqueo
   for (const q of P.bays || []) { if (!q.ring || !seenPts(view, q, q.ring)) continue; if (!q._ringP) q._ringP = flatPath(q.ring, true); ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); }
-  for (const line of P.riprap || []) if (seenPts(view, line, line.pts, line.w + PIECE_MARGIN_PX)) paintRiprap(line, view);
+  if (!flatUnseen()) for (const line of P.riprap || []) if (seenPts(view, line, line.pts, line.w + PIECE_MARGIN_PX)) paintRiprap(line, view);
 
 
   // el suelo, en el orden en que el mundo lo trae: terreno, deck, malecones…

@@ -402,6 +402,7 @@ export function setupPerspective(canvas) {
     // las torres y las luces que se dibujan alumbran también con la cámara abajo: si no se registran, la cancha queda a oscuras
     collector.sink.collectLightEffects = true;
     setEye3d(worldView ? null : { x: camera.position.x * W.PX_PER_M, y: camera.position.z * W.PX_PER_M });
+    collector.lookFrom(camera);
     collectAround(collector, tSeconds, frame, focusX, focusY, reachM * W.PX_PER_M);
     setEye3d(null);
     // La recolección ya registró los faros y las demás luces móviles de esta pose.
@@ -412,7 +413,6 @@ export function setupPerspective(canvas) {
         strength: lightLevel() * mix(clamp(1.15 - L.hemi / 2.3, 0, 1), 1, mapWeight), eye: camera.position,
         groundAt: (x, y) => W.groundZAt(x, y) + deckRise(x, y), ppm: W.PX_PER_M });
     }
-    if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats };
     // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve
     collector.setPlayerVisible(!state.attract && (!!shot?.eye || amount < 0.91));
     // …y a la escala que pida el dron (`view3d.cameras.drone.vehicleScale`)
@@ -511,6 +511,7 @@ export function setupPerspective(canvas) {
     collector.sink.collectLightEffects = true;
     collector.sink.flatShadows = true;
     const prof = typeof window !== "undefined" ? window.__prof : null;
+    collector.lookFrom(camera);
     collector.begin();
     try { withMixed3d(collector.sink, tuning.quality().claim3d === "all" ? everywhere : inZone, paint); }
     finally { collector.end(); collector.sink.flatShadows = false; }
@@ -533,5 +534,7 @@ export function setupPerspective(canvas) {
     return true;
   }
 
+  // para medir y para las herramientas: qué hay en la escena y cuánto se rearma
+  if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats, scene, camera };
   return { draw, hide, drawMixed, layer };
 }

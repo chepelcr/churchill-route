@@ -160,6 +160,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const append = (into, f) => into.append(f);
   const dispose = (mesh) => {
     group.remove(mesh);
+    if (mesh.isGroup) { for (const part of mesh.children) part.geometry.dispose(); return; }
     mesh.geometry.dispose();
     for (const roofText of mesh.children) {
       roofText.geometry.dispose();
@@ -167,7 +168,9 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       roofText.material.dispose();
     }
   };
-  const freeze = (mesh) => { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); mesh.castShadow = mesh.receiveShadow = true; return mesh; };
+  // (lo grande es un grupo de trozos, `geometry.js → mesh3d`)
+  const shade = (mesh, on) => { for (const m of mesh.isGroup ? mesh.children : [mesh]) { m.castShadow = on; m.receiveShadow = true; } };
+  const freeze = (mesh) => { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); shade(mesh, true); return mesh; };
 
   // Primero profundidad, después el color translúcido de la cara más cercana.
   function addVeilDepth(mesh) {
@@ -206,7 +209,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     const cand = candidates.get(key);
     if (stable || (cand && cand.sig === faces.sig && cand.frame === frame - 1)) {
       if (it) dispose(it.mesh);
-      const mesh = freeze(faces.mesh(material));
+      const mesh = freeze(faces.mesh3d(material));
       group.add(mesh);
       statics.set(key, { mesh, sig: faces.sig, seen: frame });
       candidates.delete(key);
@@ -344,6 +347,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const rides = new Map();
   const sink = {
     decal,
+    /** ¿Queda fuera del cuadro de esta pasada una bola de `rM` metros parada en (x, y)? */
+    away: (x, y, rM) => avatars.away(x / ppm, ground(x, y), y / ppm, rM),
     illuminateCrib,
     // la coronilla de una persona sin alto propio (el caminante): lo que mide con la cámara de ahora
     personTopM: () => ACTORS.person3d.topM * statureK(sink.vehicleReal),
@@ -383,7 +388,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       commit(key, faces, { stable: true, material: pixel ? materials.pixels(pixel).solid : materials.structures });
       commit(lightKey, bulbs, { stable: true, material: pixel ? materials.pixels(pixel).glow : materials.lenses });
       Object.assign(statics.get(key), { item, z, decals });
-      if (bulbs.positions.length) statics.get(lightKey).mesh.castShadow = false;
+      if (bulbs.positions.length) shade(statics.get(lightKey).mesh, false);
     },
     rig(x, y, rot, rigPpm, mode, shade, topM, { roll = 0, veil = null } = {}) {
       if (mode !== "cam") return nullRig(x, y, rot, rigPpm);
@@ -537,7 +542,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       if (entry) Object.assign(entry, { recipe, bulbs: bulbs.n ? bulbs : null });
       // EL FAROL NO TIRA SOMBRA: su foco sale de debajo de su cabeza (`lights3d.js`) y la carcasa le tapaba toda la luz
       // —un cuadrado de sombra bajo cada farol—. Con la cámara libre se pierde la sombra de sol del poste, que es poca
-      if (entry) entry.mesh.castShadow = false;
+      if (entry) shade(entry.mesh, false);
     },
   };
 
@@ -646,5 +651,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       if (ride.group.visible) stats.mirrorViews += ride.reflect(scene, camera, photo);
     }
   }
-  return { faceCrowd: (camera) => crowd.face(camera), group, sink, begin, end, stats, setPlayerVisible, setPlayerScale, reflectRides };
+  /** Desde dónde se va a mirar esta pasada: a quien queda lejos del cuadro no hace falta moverle los huesos. Con un espejo a la vista, sí. */
+  const lookFrom = (camera) => avatars.lookFrom(stats.mirrorViews ? null : camera);
+  return { lookFrom, faceCrowd: (camera) => crowd.face(camera), group, sink, begin, end, stats, setPlayerVisible, setPlayerScale, reflectRides };
 }

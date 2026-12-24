@@ -8,7 +8,7 @@
 // Las personas se piden por DUEÑO (el objeto que la entrega cada cuadro: el actor del paseo, un peatón): una
 // que no se pidió en este cuadro se esconde, y una que no se pide en un rato se suelta.
 import {
-  Matrix4, Vector3, Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  Frustum, Matrix4, Sphere, Vector3, Bone, BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
   Skeleton, SkinnedMesh, SphereGeometry, Uint16BufferAttribute,
 } from "three";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
@@ -21,6 +21,7 @@ import { modelFor, pumpModels } from "../../avatar/models.js";
 import { advanceGait, gaitPose, newGait } from "../../game/gait.js";
 
 const KEEP_FRAMES = 120;
+const OFFSCREEN_M = 14;   // cuánto fuera del cuadro sigue contando alguien: lo más larga que sale su sombra
 const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
 /** La geometría de un modelo tallado: posiciones en CELDAS, colores lineales, un hueso por vértice. */
@@ -54,7 +55,9 @@ export function createAvatarLayer(parent, applyLamps = m => m) {
   const stats = { people: 0, shapes: 0, built: 0 };
   const paints = new Map();   // las tintas lisas de las sillas y las cañas, una por color
   const paint = (hex) => { let m = paints.get(hex); if (!m) { m = applyLamps(new MeshLambertMaterial({ color: new Color(hex) })); paints.set(hex, m); } return m; };
-  let frame = 0, now = 0;
+  let frame = 0, now = 0, looking = false;
+  const view = new Frustum(), viewM = new Matrix4(), near = new Sphere(), eyeAt = new Vector3();
+  const away = (X, Y, Z, r) => looking && !view.intersectsSphere(near.set(eyeAt.set(X, Y, Z), r));
 
   function shapeFor(carved) {
     let s = shapes.get(carved);
@@ -81,7 +84,8 @@ export function createAvatarLayer(parent, applyLamps = m => m) {
     mesh.add(bones[0]);
     mesh.bind(new Skeleton(bones));
     mesh.castShadow = mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    // su esfera no se mide (serían los huesos de cada cuadro): el cuerpo entero con los brazos abiertos cabe en su alto
+    mesh.boundingSphere = new Sphere(new Vector3(0, shape.rig.tall / 2, 0), shape.rig.tall * 1.1);
     const root = new Group();
     root.rotation.order = "YXZ"; // primero hacia dónde mira, después cuánto se acuesta (el chofer en la curva)
     root.add(mesh);
@@ -251,7 +255,11 @@ export function createAvatarLayer(parent, applyLamps = m => m) {
   }
 
   return {
-    group, stats,
+    group, stats, away,
+    lookFrom(camera) {
+      looking = !!camera;
+      if (camera) { camera.updateMatrixWorld(); view.setFromProjectionMatrix(viewM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+    },
     begin() { frame++; now = performance.now() / 1000; pumpModels(); },
     /**
      * Una persona este cuadro. `o`: { X, Y, Z (metros de three, los pies), facing (rad, del mundo), heightM,
@@ -287,6 +295,9 @@ export function createAvatarLayer(parent, applyLamps = m => m) {
         gait = p.gait ??= newGait();
         advanceGait(gait, moved, dt, shape.rig.hip * cellM); // su zancada, de SU cadera: una persona alta da pasos más largos
       }
+      // FUERA DE CÁMARA (con su sombra y todo): ya dio su paso, y no hay para qué posarla
+      p.away = away(o.X, o.Y + 1, o.Z, OFFSCREEN_M);
+      if (p.away) { p.root.visible = false; if (p.towel) p.towel.visible = false; return true; }
       const jump = o.jump ? Math.abs(Math.sin((o.ph || 0) * ACTORS.person3d.jumpRate)) * o.jump : 0;
       p.root.position.set(o.X, o.Y + jump, o.Z);
       // acostada: un cuarto de vuelta alrededor de su derecha, desde los pies — boca arriba (en su toalla) la cara
@@ -356,7 +367,7 @@ export function createAvatarLayer(parent, applyLamps = m => m) {
     },
     /** Muestra o esconde a alguien dibujado ESTE cuadro (el chofer, en primera persona); a quien no se dibujó no
      *  lo vuelve a mostrar: el chofer de cuando ibas manejando se quedaba sentado en el vehículo estacionado. */
-    visible(owner, on) { const p = people.get(owner); if (p) p.root.visible = !!on && p.seen === frame; },
+    visible(owner, on) { const p = people.get(owner); if (p) p.root.visible = !!on && p.seen === frame && !p.away; },
     end() {
       for (const [owner, p] of people) {
         if (p.seen === frame) continue;

@@ -54,6 +54,10 @@ function setupCanvas(c) {
 }
 
 
+/** La pasada que sólo junta lo que se levanta (`three/collect.js`) pinta en un lienzo de UN píxel: lo plano ahí no lo ve
+ *  nadie, y quien es pura tinta sobre el suelo se la ahorra. */
+export const flatUnseen = () => ctx.canvas.width === 1;
+
 /** Dibuja una capa en otra superficie sin redimensionar el lienzo del juego. */
 export function withCanvasContext(target, draw) {
   const previous = ctx;

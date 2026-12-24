@@ -185,11 +185,14 @@ function queueChinamo(A) {
   if (!V || !sinkAt(A.x, A.y)) return;
   runForm(FERIA_FORMS[V.form], A, A.x, A.y, ang + Math.PI, V, { t: lastT / 1000, V, food, crew: crewOf(A) });
 }
+const FAR = new Set(["coaster", "flume", "cableway"]), AWAY_M = 20;
 /** Una forma en 3D, en dos aparejos: lo quieto, que el sumidero guarda armado, y lo que se mueve, que se rearma cada cuadro. */
 function runForm(form, A, x, y, rot, V, data) {
   const SK = sinkAt(A.x, A.y), it = (A._still ??= {});
   if (it.x !== x || it.y !== y || it.angle !== rot) A._still = { x, y, angle: rot };
   if (SK.fixedRig) SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, (R) => { form(R, { ...data, part: "still" }); rideGates(R, V); }, { pixel: V.pixel });
+  // lo que se mueve, sólo si está a la vista: con el margen caben su sombra y lo que alumbra (los que andan por media isla, siempre)
+  if (!FAR.has(V.form) && SK.away?.(A.x, A.y, attractionR(A) / PX_PER_M + (V.topM ?? V3.topM) + AWAY_M)) return;
   const R = makeRig(ctx, x, y, rot, PX_PER_M, state.cam, "cam", SHADE(), V.topM ?? V3.topM);
   form(R, { ...data, part: "live" }); rideLeaves(R, V, data.M); R.flush();
 }
@@ -480,9 +483,15 @@ function strandAt(st, q, dropM = 0) {
 // en 3D cuelga en el aire de verdad, con sus bombillos prendidos
 function drawStrand(st) {
   if (sinkAt(st.a.x, st.a.y)) shownIn3d = performance.now();
-  const ppm = PX_PER_M, L = LIGHTING, len = Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y) / ppm, on = lightLevel() > 0.02;
+  const ppm = PX_PER_M, len = Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y) / ppm, on = lightLevel() > 0.02;
   const R = makeRig(ctx, st.a.x, st.a.y, Math.atan2(st.b.y - st.a.y, st.b.x - st.a.x), ppm, state.cam, "cam", SHADE(), st.hangM);
-  const at = (q, drop = 0) => [len * q, 0, st.hangM - st.sagM * 4 * q * (1 - q) - drop];
+  // en 3D no se vuelve a armar cada cuadro: es una pieza, prendida o apagada
+  if (R.part) R.part((st.parts ||= [0, 1].map((k) => `guirnalda:${st.a.x},${st.a.y},${st.b.x},${st.b.y}:${k}`))[on ? 1 : 0], STILL, (Q) => hang(Q, st, len, on)); else hang(R, st, len, on);
+  R.flush();
+}
+const STILL = { p: [0, 0, 0], f: [1, 0, 0], up: [0, 0, 1], s: [0, 1, 0] };
+function hang(R, st, len, on) {
+  const L = LIGHTING, at = (q, drop = 0) => [len * q, 0, st.hangM - st.sagM * 4 * q * (1 - q) - drop];
   for (const q of [0, 1]) R.line([[len * q, 0, 0], [len * q, 0, st.hangM + L.postTopM]], L.postM, L.post);
   R.line(Array.from({ length: 21 }, (_, i) => at(i / 20)), L.cableM, L.cableInk);
   for (const b of st.bulbs) {
@@ -495,7 +504,6 @@ function drawStrand(st) {
     for (const e of [-1, 1]) R.obox([u, 0, h + e * k * 1.2], [k * 1.15, 0, 0], [0, k * 1.15, 0], [0, 0, 0.03], N.frame);
     if (on) R.glow([u, 0, h], k * 0.85, N.ink); else R.dot([u, 0, h], k * 0.85, N.ink);
   }
-  R.flush();
 }
 
 // las guirnaldas de la comida van con los cuerpos (encima de la gente); las de los chocones las pinta

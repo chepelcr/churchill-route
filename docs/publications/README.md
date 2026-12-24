@@ -32,6 +32,7 @@ separaron el 2026-08-17, porque son dos cosas distintas:
 | `2026-08-17-el-cielo.md` | 📄 material de fondo | transiciones, sol, tormentas, tornado, luna |
 | **`2026-11-14-la-punta-y-el-paseo.md`** | 📝 escrita, sin publicar | del Faro al Parque Marino: explanada, terminal de ferris, Concha, Muellero |
 | **`2026-11-14-trailer.md`** | 📝 preparada, sin publicar | el trailer de 38 s, horizontal y vertical, con su texto único para Facebook e Instagram |
+| **`2026-12-24-nochebuena.md`** | 📝 preparada, sin publicar | el nacimiento de las 8 p. m.: afiche con QR a la villa y reel de 34 s |
 
 ## Por qué un hito y no once posts
 

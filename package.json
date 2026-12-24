@@ -31,6 +31,7 @@
     "smoke:walkperf": "node tools/smoke-walk-perf.mjs",
     "test:sky": "node --test tools/test-sky.mjs",
     "smoke:mixed": "node tools/smoke-render-zones.mjs",
+    "test:passes": "node --test tools/test-passes.mjs",
     "test:progress": "node --test tools/test-progress.mjs tools/test-menu-rows.mjs",
     "test:gulls": "node --test tools/test-gulls.mjs",
     "test:walkgrid": "node --test tools/test-walk-grid.mjs",

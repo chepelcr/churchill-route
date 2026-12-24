@@ -134,6 +134,8 @@ export function vehicleLevel(progress, vehicle, line) {
   return Math.max(progress?.upgrades?.[line] || 0, progress?.vehicleUpgrades?.[vehicle]?.[line] || 0);
 }
 
+// la cuenta de quien entró (`passAccount.js`), y el pase que el servidor acaba de gastar y todavía no se sube a nada
+let account = null, ticket = null;
 const listeners = new Set();
 function emit() { saveProgress(); for (const fn of listeners) fn(); }
 
@@ -154,12 +156,33 @@ export const economy = {
   },
 
   // --- los pases gratis de la feria ---
-  hasRidePass(id) { return state.progress.ridePasses.includes(id); },
-  get ridePasses() { return state.progress.ridePasses.length; },
+  hasRidePass(id) { return ticket === id || (account || state.progress).ridePasses.includes(id); },
+  get ridePasses() { return (account || state.progress).ridePasses.length; },
+  /** Entró con su cuenta: lo que este aparato había reclamado pasa a ella (una sola vez; lo ya gastado no vuelve) y desde ahí manda ella. */
+  async linkPasses(remote, links, rides, here = () => true) {
+    await remote.load();
+    const mine = state.progress.ridePasses;
+    for (const id of state.progress.gifts) if (links[id]?.gift?.ridePasses && !remote.gifts.includes(id)) await remote.claim(id, rides.filter((r) => !mine.includes(r)));
+    state.progress.ridePasses = [];
+    if (!here()) { emit(); return; }
+    account = { get ridePasses() { return remote.passes; }, use: remote.use }; ticket = null;
+    emit();
+  },
+  /** Salió de la cuenta: sus pases se quedan en ella. */
+  unlinkPasses() { if (account) { account = ticket = null; emit(); } },
+  /** Antes de montarse: con cuenta, el servidor gasta el pase. false si ya no lo tenía; sin cuenta o sin pase, no hay nada que pedir. */
+  async redeem(id) {
+    if (!account || ticket === id || !account.ridePasses.includes(id)) return true;
+    const ok = await account.use(id);
+    if (ok) ticket = id;
+    emit();
+    return ok;
+  },
   /** Lo que cuesta montarse ahora: nada con un pase de ese juego. */
   canRide(id, price) { return this.hasRidePass(id) || this.canAfford(price); },
   payRide(id, price) {
     if (!this.hasRidePass(id)) return this.spend(price);
+    if (account) { if (ticket !== id) return false; ticket = null; emit(); return true; }
     state.progress.ridePasses = state.progress.ridePasses.filter((x) => x !== id);
     emit();
     return true;

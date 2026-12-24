@@ -16,7 +16,7 @@ import ModeBrief from "./screens/ModeBrief.jsx";
 import RealmPick from "./screens/RealmPick.jsx";
 import LaunchScreen from "./screens/LaunchScreen.jsx";
 import ArrivalScreen from "./ArrivalScreen.jsx";
-import { clearLaunch, readLaunch } from "../app/launch.js";
+import { LINKS as LAUNCH_LINKS, clearLaunch, readLaunch } from "../app/launch.js";
 import PassageScreen from "./screens/PassageScreen.jsx";
 import PenaltiesScreen from "./screens/PenaltiesScreen.jsx";
 import TutorialBrief from "./screens/TutorialBrief.jsx";
@@ -43,6 +43,8 @@ import { keepAwake } from "./screenAwake.js";
 import { sfx } from "../game/audio.js";
 import { isStageLocked } from "../game/progress.js";
 import { economy } from "../game/economy.js";
+import { accountPasses } from "../game/passAccount.js";
+import { rideIds } from "../game/feriaVisit.js";
 import { currentPlayer, needsOnboarding, savePlayer } from "../game/profile.js";
 import { tutorialPlayed } from "../game/tutorial.js";
 import { ads } from "../monetize/ads.js";
@@ -78,6 +80,15 @@ export default function App() {
 
   // los accesorios que ya llevabas antes de que se vendieran siguen siendo tuyos
   useEffect(() => economy.keepWorn(player.avatar), [player.avatar]);
+  // LOS PASES DE LA FERIA VIVEN EN LA CUENTA mientras uno está adentro (`game/passAccount.js`). Si el servidor no contesta,
+  // quedan los del aparato, como a quien juega sin cuenta
+  const accountClient = profileSession.account?.client;
+  useEffect(() => {
+    if (!accountClient) return undefined;
+    let here = true;
+    economy.linkPasses(accountPasses(accountClient), LAUNCH_LINKS, rideIds(), () => here).catch((e) => console.warn("pases:", e.message));
+    return () => { here = false; economy.unlinkPasses(); };
+  }, [accountClient]);
 
   async function saveProfile(patch) {
     if (accountProfile) {

@@ -7,6 +7,7 @@
 import PROGRESSION from "../content/progression.json" with { type: "json" };
 
 const L = PROGRESSION.launch;
+export const LINKS = L.links;
 /** A dónde sabe llevar el juego; cada uno lo implementa `App.jsx`. */
 export const DESTINATIONS = ["feria", "villa"];
 

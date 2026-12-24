@@ -534,6 +534,8 @@
   "feria.entrance": "{name}: se entra por la puerta verde",
   "feria.pass": "pase gratis",
   "feria.passes": "Pases gratis: {n} juegos",
+  "feria.passes.gone": "Ese pase ya se había usado. Podés montarte con monedas.",
+  "feria.passes.unavailable": "No se pudo revisar tu pase. Revisá tu conexión y volvé a tocar.",
   "feria.passesOne": "Pase gratis: te queda 1 juego",
   "launch.urtech.title": "DJ Urtech te invita",
   "launch.urtech.body": "Entrás directo a la feria, con un pase gratis para cada juego.",

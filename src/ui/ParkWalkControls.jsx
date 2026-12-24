@@ -38,6 +38,15 @@ export default function ParkWalkControls() {
   }, [controls]);
   // la oferta de bajarse nace del mundo (`maintainParkOffer`): apenas aparece, Three.js empieza a cargar
   useEffect(() => { if (s.parkOffer) Game.prefetchParkWalk(); }, [s.parkOffer]);
+  // montarse: con cuenta, el pase lo gasta el servidor antes de caminar a la entrada
+  const [asking, setAsking] = useState(false), [passIssue, setPassIssue] = useState(null);
+  useEffect(() => setPassIssue(null), [fair?.id]);
+  const ride = async (id) => {
+    Game.setParkWalkStick(0, 0); setAsking(true); setPassIssue(null);
+    try { if (await economy.redeem(id)) mountRide(Game.state.parkWalk, feriaFooting); else setPassIssue("feria.passes.gone"); }
+    catch { setPassIssue("feria.passes.unavailable"); }
+    setAsking(false);
+  };
   if (!s.parkWalk && !s.parkOffer || walk?.intro) return null;   // mientras la cámara baja, sólo se mira
 
   // LA PERILLA: adentro del aro va de paso a trote; pasado el borde, hasta el aro de correr, CORRE — como el
@@ -155,10 +164,11 @@ export default function ParkWalkControls() {
         {t(walking ? "park.board" : placeCopy("park.walk"))}<kbd>E</kbd>
       </button>}
       {fair && <>
-        <button type="button" className="btn primary park-action" disabled={!economy.canRide(fair.id, RIDES.price)}
-          onClick={() => { Game.setParkWalkStick(0, 0); mountRide(walk, feriaFooting); }}>
+        <button type="button" className="btn primary park-action" disabled={asking || !economy.canRide(fair.id, RIDES.price)}
+          onClick={() => ride(fair.id)}>
           {t("feria.mount", { name: fair.name })}{" · "}{economy.hasRidePass(fair.id) ? <><Icon name="ticket" size={14} /> {t("feria.pass")}</> : <><CoinIcon size={14} /> {RIDES.price}</>}
         </button>
+        {passIssue && <span role="alert">{t(passIssue)}</span>}
         {!economy.canRide(fair.id, RIDES.price) && <span>{t("villa.short", { n: RIDES.price - economy.coins })}</span>}
       </>}
       {walking && !trip && !fair && walk.place === "feria" && economy.ridePasses > 0 &&

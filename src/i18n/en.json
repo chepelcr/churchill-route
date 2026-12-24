@@ -534,6 +534,8 @@
   "feria.entrance": "{name}: enter through the green gate",
   "feria.pass": "free pass",
   "feria.passes": "Free passes: {n} rides",
+  "feria.passes.gone": "That pass was already used. You can ride with coins.",
+  "feria.passes.unavailable": "Your pass could not be checked. Check your connection and tap again.",
   "feria.passesOne": "Free pass: 1 ride left",
   "launch.urtech.title": "DJ Urtech invites you",
   "launch.urtech.body": "Straight into the fair, with a free pass for every ride.",

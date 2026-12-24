@@ -430,7 +430,14 @@ function feriaStrings() {
   const F = W.FERIA?.[0];
   if (F) for (const run of LIGHTING.aisles) for (let i = 1; i < run.length; i++) {
     const [a, b] = [run[i - 1], run[i]].map(([x, y]) => ({ x: F.cx + x * PX_PER_M, y: F.cy + y * PX_PER_M }));
-    addString(a, b, LIGHTING.sagM, LIGHTING.bulbSpacingM * PX_PER_M, LIGHTING.aisle, LIGHTING.aisle.every, LIGHTING.hangM);
+    addString(a, b, LIGHTING.sagM, LIGHTING.bulbSpacingM * PX_PER_M, null, 0, LIGHTING.hangM);
+  }
+  // una lamparita colgada al medio de cada tramo, con su distancia; en la pista del DJ, ninguna
+  const N = LIGHTING.lantern, D = LIGHTING.floor, lit = [];
+  for (const st of foodStrings) {
+    const b = st.bulbs[st.bulbs.length >> 1];
+    if (Math.hypot(b.x - F.cx - D.at[0] * PX_PER_M, b.y - F.cy - D.at[1] * PX_PER_M) < (D.rM + N.radiusM) * PX_PER_M || lit.some((o) => Math.hypot(o.x - b.x, o.y - b.y) < N.everyM * PX_PER_M)) continue;
+    lit.push(b); st.lantern = b;
   }
 
   if (stalls.length) {
@@ -481,6 +488,12 @@ function drawStrand(st) {
   for (const b of st.bulbs) {
     R.line([at(b.q), at(b.q, L.bulbDropM)], L.cableM * 0.8, L.cableInk);
     if (on) R.glow(at(b.q, L.bulbDropM), L.bulbM, L.bulbCore); else R.dot(at(b.q, L.bulbDropM), L.bulbM, L.bulbCore);
+  }
+  if (st.lantern) {
+    const N = L.lantern, q = st.lantern.q, k = N.sizeM / 2, [u, , h] = at(q, N.dropM);
+    R.line([at(q), [u, 0, h + k]], L.cableM, L.cableInk);
+    for (const e of [-1, 1]) R.obox([u, 0, h + e * k * 1.2], [k * 1.15, 0, 0], [0, k * 1.15, 0], [0, 0, 0.03], N.frame);
+    if (on) R.glow([u, 0, h], k * 0.85, N.ink); else R.dot([u, 0, h], k * 0.85, N.ink);
   }
   R.flush();
 }

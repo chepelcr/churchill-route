@@ -32,7 +32,13 @@ function build() {
   const add = (x, y, zM, { radiusM, intensity, ink }, floorM = 0) => out.push({
     x, y, baseM: level, heightM: floorM + zM, floorM, decor: true, r: radiusM * PX_PER_M, intensity, rgb: hexRgb(ink),
   });
-  for (const st of feriaStrings()) for (let i = 0; i < st.bulbs.length; i += st.poolEvery) {
+  // las lamparitas de los pasillos: focos de verdad, que tiran sombra
+  const N = L3.lantern;
+  for (const st of feriaStrings()) if (st.lantern) {
+    const heightM = strandHeight(st, st.lantern.q) - N.dropM;
+    out.push({ x: st.lantern.x, y: st.lantern.y, type: "warm", baseM: level, heightM, lensM: heightM - N.sizeM, r: N.radiusM * PX_PER_M, intensity: N.intensity, rgb: hexRgb(N.ink) });
+  }
+  for (const st of feriaStrings()) if (st.light) for (let i = 0; i < st.bulbs.length; i += st.poolEvery) {
     const b = st.bulbs[i], F = W.FERIA[0], D = L3.floor, far = Math.hypot((b.x - F.cx) / PX_PER_M - D.at[0], (b.y - F.cy) / PX_PER_M - D.at[1]) - D.rM;
     // la pista del DJ queda a oscuras: la luz de una guirnalda llega hasta su orilla
     if (far > 3) add(b.x, b.y, strandHeight(st, b.q) - L3.bulbDropM, { ...st.light, radiusM: Math.min(st.light.radiusM, far) });
@@ -56,14 +62,14 @@ function build() {
     for (const p of I.trailLamps) { const z = isleOf(ASSETS.iriria.view3d).height(...p); isle(p, z + 1.75, z, I.jicara); }
   }
   for (const A of W.ATTRACTIONS || []) {
-    const spec = ASSETS[A.kind], P = spec?.view3d?.lamps, V = spec?.view3d, rot = (A.ang || 0) + FACING_OFFSET[spec?.facing || "+x"];
+    const dim = (p) => ({ ...p, intensity: p.intensity * L3.ridesK }), spec = ASSETS[A.kind], P = spec?.view3d?.lamps && [spec.view3d.lamps].flat().map(dim), V = spec?.view3d, rot = (A.ang || 0) + FACING_OFFSET[spec?.facing || "+x"];
     // los letreros de ENTRADA y SALIDA alumbran su puerta (`$rides.gate.lamp`)
-    const G = GATE.lamp, sign = (g, side, floorM = 0) => { const c = Math.cos(rot), s = Math.sin(rot), [u, v] = g.p; add(A.x + (c * u - s * v) * PX_PER_M, A.y + (s * u + c * v) * PX_PER_M, GATE.heightM - GATE.boardM - G.dropM, { ...G, ink: G[side] }, floorM); };
+    const G = GATE.lamp, sign = (g, side, floorM = 0) => { const c = Math.cos(rot), s = Math.sin(rot), [u, v] = g.p; add(A.x + (c * u - s * v) * PX_PER_M, A.y + (s * u + c * v) * PX_PER_M, GATE.heightM - GATE.boardM - G.dropM, { ...G, intensity: G.intensity * L3.ridesK, ink: G[side] }, floorM); };
     const doors = V && gatesOf(V); if (doors) { sign(doors.in, "in"); sign(doors.out, "out", V.gates.outZ || 0); }
     if (V?.landing?.bridge?.isle) for (const g of forkGates(V)) sign(g, "in", V.landing.bridge.hM);
     if (!P) continue;
     const r = contactR(A);
-    for (const p of [P].flat()) if (p.grid) {
+    for (const p of P) if (p.grid) {
       // una retícula (los bombillos de la red de los chocones, los mismos que dibuja `feriaRides.js → rink`)
       const c = Math.cos(rot), s = Math.sin(rot);
       for (const [u, v] of lampGrid(p)) add(A.x + (c * u - s * v) * r, A.y + (s * u + c * v) * r, p.zM, { ...p, ink: p.inks[0] });

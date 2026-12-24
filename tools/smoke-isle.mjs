@@ -49,7 +49,7 @@ if (relic.got !== relic.want) bad++;
 console.log("lo perdido", JSON.stringify(relic));
 if (shots) {
   await page.addStyleTag({ content: "body *:not(canvas):not(:has(#game-canvas)):not(:has(#game-perspective)) { display: none !important } canvas:not(#game-canvas):not(#game-perspective) { display: none !important } body *:not(canvas) { background: none !important; backdrop-filter: none !important } body *::before, body *::after { display: none !important }" });
-  const spots = [["manglar", 24], ["cueva", 40], ["sabana", 8], ["cumbre", 120], ["cumbre", 300], ["hamaca", 60], ["casa", 40], ["playa", 200], ["relic", 0], ["seco", 30], ["colgante", 60], ["colgante", 185], ["bosque", 26], ["mirador", 60], ["tesoro", 30]].filter((_, i) => !process.argv[4] || process.argv[4].split(",").includes(String(i)));
+  const spots = [["manglar", 24], ["cueva", 40], ["sabana", 8], ["cumbre", 120], ["cumbre", 300], ["hamaca", 60], ["casa", 40], ["playa", 200], ["relic", 0], ["seco", 30], ["colgante", 60], ["colgante", 185], ["bosque", 26], ["mirador", 60], ["tesoro", 30], ["cumbre", 158], ["balcon", 18], ["balcon", 40], ["alto", 4], ["tesoro", 44], ["mirador", 12]].filter((_, i) => !process.argv[4] || process.argv[4].split(",").includes(String(i)));
   for (const [k, [id, i]] of spots.entries()) {
     await page.evaluate(({ id, i }) => {
       const { K, G, I } = __isle, s = Game.state, w = s.parkWalk, a = w.actor, H = I.hollow, rows = id === "relic" ? null : G.trails.find((t) => t.id === id).rows, q = rows?.[Math.min(i, rows.length - 6)], n = rows?.[Math.min(i, rows.length - 6) + 5];

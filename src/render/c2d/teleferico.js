@@ -1,5 +1,5 @@
 // EL TELEFÉRICO DE IRIRIA — góndolas que son jícaras labradas con techo de palma, colgadas de un cable que sale de la feria, cruza
-// por adentro la montaña de las gemas y el bosque nuboso de la otra, da la vuelta en una terminal sobre pilotes y vuelve por fuera.
+// por adentro la montaña de oro y el bosque nuboso de la otra, da la vuelta en una terminal sobre pilotes y vuelve por fuera.
 // Las estaciones son ranchos de horcones; las torres, troncos. Cómo se mueve la línea, `game/cableway.js`; medidas y tintas, `feriaAssets.json →
 // teleferico.view3d`.
 import { rail } from "./feriaGates.js";

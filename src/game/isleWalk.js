@@ -5,7 +5,8 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { deckRise, inIslet } from "../domain/feriaDeck.js";
-import { flumePosts, forest, garden, inTree, isleOf, postHits, signsOf, speakers } from "../domain/isle.js";
+import { forest, inTree, isleOf } from "../domain/isle.js";
+import { solidsNear, standsAt } from "../domain/isleFooting.js";
 import { FACING_OFFSET } from "./attractionContact.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
@@ -33,7 +34,7 @@ export function onIsle(x, y) {
   const p = toIsle(x, y); if (!p) return null;
   const G = isleOf(V), [u0, v0, u1, v1] = G.box, m = 24;
   if (p[0] < u0 - m || p[0] > u1 + m || p[1] < v0 - m || p[1] > v1 + m || deckRise(x, y) > 0.05) return null;
-  return G.shore(...p) > 0 || G.along(...p, I.walk.halfM).length ? p : null;
+  return G.shore(...p) > 0 || G.onTrail(...p).length ? p : null;
 }
 /** El piso (m, absoluto) en (x, y) para quien tiene los pies a `z`; null fuera de la isla. */
 export function isleFloor(x, y, z) {
@@ -51,37 +52,8 @@ export function warmIsle() {
   idle(step);
 }
 
-// por la puerta de salida de la Tuca Loca se sale, no se entra: a pie, su portón está cerrado
-const exitBar = () => { const { out, outZ } = FERIA.tuca.view3d.gates, [u, v] = I.flume.at; return [-1, 0, 1].map((e) => [u - out[1] + e * 0.8, v + out[0] - 0.3, 0.45, outZ]); };
-// los troncos, las piedras, los animales y lo construido: círculos [u, v, radio, alto del pie]
-let solids = null;
-const C = 4;
-function solidsNear(u, v) {
-  if (!solids) {
-    solids = new Map(); const G = isleOf(V), all = [];
-    for (const q of forest(V)) all.push([q.o[0], q.o[1], q.r + 1, q.o[2], q]);
-    for (const [a, b, r] of [...I.stones, ...I.islet.rocks]) all.push([a, b, r * 0.8, G.height(a, b)]);
-    all.push([...I.house.at, I.house.rM + 0.2, I.house.floorM], [...I.campfire.at, I.campfire.rM + 0.2, G.height(...I.campfire.at)], [...I.hollow.relic.at, 1.5, I.hollow.relic.zM], ...flumePosts(V).flatMap((q) => q.feet.filter(Boolean).map((p) => [p[0], p[1], 0.3, G.height(p[0], p[1])])), ...speakers(V).map((q) => [q.p[0], q.p[1], 0.45, q.p[2]]), ...exitBar(), ...signsOf(V).flatMap((q) => [-1, 0, 1].map((e) => [q.p[0] + q.f[0] * e, q.p[1] + q.f[1] * e, 0.3, q.p[2]])), ...garden(V).map((q) => [q.o[0], q.o[1], q.r + 1, q.o[2], q]), [...I.spring.at, I.spring.rM[1], I.spring.zM]);
-    for (const q of all) for (let a = floor((q[0] - q[2] - 1) / C); a <= floor((q[0] + q[2] + 1) / C); a++) for (let b = floor((q[1] - q[2] - 1) / C); b <= floor((q[1] + q[2] + 1) / C); b++) { const k = a * 1000 + b; (solids.get(k) || solids.set(k, []).get(k)).push(q); }
-  }
-  return solids.get(floor(u / C) * 1000 + floor(v / C)) || [];
-}
-
 /** ¿Se puede pisar (x, y) con los pies cerca de `z`? undefined si no es la isla. */
-export function isleFooting(x, y, z, body) {
-  const p = onIsle(x, y); if (!p) return undefined;
-  const G = isleOf(V), [u, v] = p, f = G.floorAt(u, v, z - isleLevel()), path = G.along(u, v, I.walk.halfM - body * 0.4).some((q) => Math.abs(q.z - f) < 0.6);
-  // el agua no se pisa; la vía tampoco (por debajo de ella, sólo donde cabe una persona)
-  if (!path && (f < I.landM - 0.6 && !G.onCove(u, v) && !G.yards().inYard(u, v) || G.flume.near(u, v, 2.4).some((q) => q.z - f < 3.2 && q.z - f > -1.5) || G.near(u, v, 1.7).some((q) => q.z - f < 3 && q.z - f > -1.5))) return false;
-  // una ladera muy parada no se sube: hay que buscar el sendero
-  if (!path && Math.abs(f - G.height(u, v)) < 0.05 && hypot(...G.slope(u, v)) > I.climbK) return false;
-  if (path && G.near(u, v, 1.3).some((q) => q.z - f < 2 && q.z - f > -0.6)) return false;
-  if (G.railAt(u, v, f, RAIL_M)) return false;
-  if (postHits(V, u, v, f)) return false;
-  // por donde pasan las góndolas a ras del suelo, no
-  const O = G.cableNear(u, v, 2.7 + body); if (O && O.q.kind === "air" && O.q.p[2] - f < 2.4 && f - O.q.p[2] < 3.4) return false;
-  return !solidsNear(u, v).some((s) => s[4] ? !path && inTree(V, s[4], u, v, f) : Math.abs(s[3] - f) < 2.2 && hypot(u - s[0], v - s[1]) < s[2] + body * (path ? 0.4 : 1));
-}
+export function isleFooting(x, y, z, body) { const p = onIsle(x, y); return p ? standsAt(...p, z - isleLevel(), body, RAIL_M) : undefined; }
 /** EL ISLOTE pegado a la feria se pisa con el tablado: ¿estorban ahí su baranda (`islet.ring`, abierta en cada paso), una mata o una piedra? */
 export function isletFooting(x, y, body) {
   const p = toIsle(x, y), Y = I.islet; if (!p || !inIslet(W.FERIA?.[0], x, y)) return true;

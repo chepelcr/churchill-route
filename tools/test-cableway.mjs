@@ -62,7 +62,7 @@ test("la terminal está del otro lado, sobre pilotes, con entrada y salida a su 
   assert.ok(G.isletOut(...toIsleM(V, [0, 0, 0])) < -3, "la estación de abajo se para en el islote");
 });
 
-test("el paso queda limpio: ni roca, ni arcos, ni gemas, ni palos por donde va la góndola", async () => {
+test("el paso queda limpio: ni roca, ni arcos, ni oro, ni palos por donde va la góndola", async () => {
   await import("./lib/viteish.mjs"); const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js"), { cableway } = await import("../src/render/c2d/teleferico.js");
   const line = Array.from({ length: Math.ceil(L.L / 0.4) }, (_, i) => { const q = L.at(i * 0.4); return { p: toIsleM(V, q.p), f: q.f }; }), cell = new Map(), key = (u, v) => Math.floor(u / 4) * 1000 + Math.floor(v / 4);
   for (const q of line) for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) { const k = key(q.p[0] + a, q.p[1] + b); (cell.get(k) || cell.set(k, new Set()).get(k)).add(q); }

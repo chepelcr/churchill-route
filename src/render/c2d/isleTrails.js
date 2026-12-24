@@ -4,7 +4,7 @@
 // sendero y qué es cada tramo, `domain/isle.js`.
 import { garden, isleOf, moons, rnd, signsOf, speakers } from "../../domain/isle.js";
 import { SPECIES, creature, isMesh, lump, mix, pick, rock } from "./isleFlora.js";
-import { face, gems, glints, litRig, rockLight, shrooms, spike } from "./isleCave.js";
+import { face, glints, gold, litRig, rockLight, shrooms, spike } from "./isleCave.js";
 import { piece } from "./rigPiece.js";
 import { turned } from "../../game/feriaMotion.js";
 import { GATE } from "../../game/feriaGates.js";
@@ -47,9 +47,9 @@ const runsOf = (t) => { const out = []; t.rows.forEach((q, i) => { const w = t.r
 const at = (q, x, z = 0) => [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2] + z];
 
 function groundRun(R, V, t, rows, tunnel, light) {
-  const I = V.isle, K = I.inks, w = tunnel ? I.walk.tunnel.halfM + 0.1 : I.walk.halfM, every = 2;
+  const I = V.isle, K = I.inks, wide = (q) => (tunnel ? I.walk.tunnel.halfM + 0.1 : q.w), every = 2;
   for (let i = 0; i + 1 < rows.length; i += every) {
-    const a = rows[i], b = rows[min(rows.length - 1, i + every)], n = floor(rnd(i, a.m) * 9), wa = w * (0.9 + rnd(i, 5) * 0.2), wb = w * (0.9 + rnd(i + every, 5) * 0.2);
+    const a = rows[i], b = rows[min(rows.length - 1, i + every)], n = floor(rnd(i, a.m) * 9), w = wide(a), wa = w * (0.9 + rnd(i, 5) * 0.2), wb = wide(b) * (0.9 + rnd(i + every, 5) * 0.2);
     R.at(a.p[2] + 0.1, () => {
       const P = [at(a, -wa), at(b, -wb), at(b, wb), at(a, wa)]; if (light) face(R, light, P, pick(inkAt(V, a.p), n), at(a, 0, 2)); else R.poly(P, pick(tunnel ? K.cave : t.look === "stone" ? K.rock : K.trail, n));
       if (isMesh(R) && !tunnel) for (const e of [-1, 1]) R.poly([at(a, e * wa), at(b, e * wb), at(b, e * (wb + 0.25), -0.8), at(a, e * (wa + 0.25), -0.8)], pick(K.earth, n));
@@ -61,21 +61,21 @@ function groundRun(R, V, t, rows, tunnel, light) {
   }
 }
 function bridgeRun(R, V, t, rows) {
-  const I = V.isle, K = I.inks, w = I.walk.halfM, G = isleOf(V), L = rows.at(-1).m - rows[0].m, rope = t.look === "rope" && L > 9;
-  if (t.look === "hanging" && L > 20) { hangingRun(R, V, rows); return; }
+  const I = V.isle, K = I.inks, G = isleOf(V), rope = t.look === "rope" && rows[0].hung;
+  if (t.look === "hanging" && rows[0].hung) { hangingRun(R, V, rows); return; }
   // las tablas, una por una
-  for (let i = 0; i < rows.length; i++) { const q = rows[i], z = -0.07; R.at(q.p[2], () => R.obox([q.p[0], q.p[1], q.p[2] + z], [q.f[0] * 0.21, q.f[1] * 0.21, 0], [q.s[0] * w * (0.96 + rnd(i, 2) * 0.08), q.s[1] * w * (0.96 + rnd(i, 2) * 0.08), 0], [0, 0, 0.06], pick(K.plank, floor(rnd(i, 3) * 9)))); }
+  for (let i = 0; i < rows.length; i++) { const q = rows[i], z = -0.07, w = q.w; R.at(q.p[2], () => R.obox([q.p[0], q.p[1], q.p[2] + z], [q.f[0] * 0.21, q.f[1] * 0.21, 0], [q.s[0] * w * (0.96 + rnd(i, 2) * 0.08), q.s[1] * w * (0.96 + rnd(i, 2) * 0.08), 0], [0, 0, 0.06], pick(K.plank, floor(rnd(i, 3) * 9)))); }
   if (rope) for (const e of [-1, 1]) {
     // el pasamanos: bejuco que cuelga de poste a poste
     const step = rope ? 5 : 5, posts = []; for (let i = 0; i < rows.length; i += step) posts.push(rows[i]); if (posts.at(-1) !== rows.at(-1)) posts.push(rows.at(-1));
     for (let i = 0; i < posts.length; i++) {
-      const q = posts[i], foot = G.height(...at(q, e * w).slice(0, 2)), high = rope ? 1.15 : 1.05, down = rope && i && i < posts.length - 1 ? -0.1 : max(I.seaM, foot) - q.p[2] - 0.4;
-      R.at(q.p[2] + 0.6, () => { R.line([at(q, e * w, max(-14, down)), at(q, e * w, high)], rope ? 0.09 : 0.16, K.wood[0]); const n = posts[i + 1]; if (!n) return; for (const h of rope ? [high, 0.6] : [high, 0.5]) { const a = at(q, e * w, h), b = at(n, e * w, h); R.line([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.16], b], rope ? 0.075 : 0.1, rope ? K.rope : K.wood[1]); } });
+      const q = posts[i], foot = G.height(...at(q, e * q.w).slice(0, 2)), high = rope ? 1.15 : 1.05, down = rope && i && i < posts.length - 1 ? -0.1 : max(I.seaM, foot) - q.p[2] - 0.4;
+      R.at(q.p[2] + 0.6, () => { R.line([at(q, e * q.w, max(-14, down)), at(q, e * q.w, high)], rope ? 0.09 : 0.16, K.wood[0]); const n = posts[i + 1]; if (!n) return; for (const h of rope ? [high, 0.6] : [high, 0.5]) { const a = at(q, e * q.w, h), b = at(n, e * n.w, h); R.line([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.16], b], rope ? 0.075 : 0.1, rope ? K.rope : K.wood[1]); } });
     }
     // el de hamaca cuelga de cuatro horcones, con sus cables por debajo
-    if (rope) { for (const q of [rows[0], rows.at(-1)]) R.at(q.p[2] + 1, () => R.line([at(q, e * (w + 0.12), -3), at(q, e * (w + 0.12), 3)], 0.36, K.wood[0])); R.at(rows[0].p[2] + 2, () => { const a = at(rows[0], e * (w + 0.12), 2.8), b = at(rows.at(-1), e * (w + 0.12), 2.8), m = rows[rows.length >> 1]; R.line(Array.from({ length: 13 }, (_, i) => { const k = i / 12, q = rows[round(k * (rows.length - 1))], c = 4 * k * (1 - k); return at(q, e * (w + 0.12), mix(2.8, 1.2, c)); }), 0.12, K.rope); }); }
+    if (rope) { for (const q of [rows[0], rows.at(-1)]) R.at(q.p[2] + 1, () => R.line([at(q, e * (q.w + 0.12), -3), at(q, e * (q.w + 0.12), 3)], 0.36, K.wood[0])); R.at(rows[0].p[2] + 2, () => { const a = at(rows[0], e * (rows[0].w + 0.12), 2.8), b = at(rows.at(-1), e * (rows.at(-1).w + 0.12), 2.8), m = rows[rows.length >> 1]; R.line(Array.from({ length: 13 }, (_, i) => { const k = i / 12, q = rows[round(k * (rows.length - 1))], c = 4 * k * (1 - k); return at(q, e * (q.w + 0.12), mix(2.8, 1.2, c)); }), 0.12, K.rope); }); }
   }
-  if (rope) for (const q of [rows[0], rows.at(-1)]) R.at(q.p[2] + 3, () => R.line([at(q, -w - 0.5, 2.9), at(q, w + 0.5, 2.9)], 0.26, K.wood[1]));
+  if (rope) for (const q of [rows[0], rows.at(-1)]) R.at(q.p[2] + 3, () => R.line([at(q, -q.w - 0.5, 2.9), at(q, q.w + 0.5, 2.9)], 0.26, K.wood[1]));
 }
 /** EL MARCO DE UNA BOCA: el anillo de peña que sella el hueco entre el túnel y la pared, con un poquito de fondo. */
 export function mouth(R, light, ring, eye, foot, K, seed, k = 1.3) {
@@ -129,12 +129,13 @@ function joint(R0, V, J) {
 }
 /** LAS BARANDAS de un sendero (`domain/isle.js → rails`): postes de tronco y dos bejucos; donde se abren o terminan, un pilote. */
 function fence(R, V, t) {
-  const I = V.isle, K = I.inks, F = I.walk.fence, G = isleOf(V), w = I.walk.halfM + F.outM, mesh = isMesh(R);
+  const I = V.isle, K = I.inks, F = I.walk.fence, G = isleOf(V), mesh = isMesh(R), on = (q, e, z) => at(q, e * (q.w + F.outM), z);
   for (const { e, a, b, endA, endB } of G.rails(t).list) {
-    const q = t.rows[a], n = t.rows[b], down = (r) => (r.kind === "bridge" ? max(-14, max(I.seaM, G.height(...at(r, e * w).slice(0, 2))) - r.p[2] - 0.4) : min(-0.3, max(-3, G.height(...at(r, e * w).slice(0, 2)) - r.p[2] - 0.3)));
-    if (endA) newel(R, V, at(q, e * w), F.highM + 0.22, down(q)); else R.at(q.p[2] + 0.6, () => R.line([at(q, e * w, down(q)), at(q, e * w, F.highM + 0.06)], F.postM, K.wood[(a >> 2) % 2]));
-    if (endB) newel(R, V, at(n, e * w), F.highM + 0.22, down(n));
-    R.at((q.p[2] + n.p[2]) / 2 + 0.7, () => { for (const h of mesh ? [F.highM, F.highM * 0.55] : [F.highM]) { const A = at(q, e * w, h), B = at(n, e * w, h), m = t.rows[(a + b) >> 1]; R.line([A, at(m, e * w, h - F.sagM), B], F.ropeM, h === F.highM ? K.wood[1] : K.rope); } });
+    const q = t.rows[a], n = t.rows[b], ground = (r) => G.height(...on(r, e).slice(0, 2)) - r.p[2], down = (r) => (r.kind === "bridge" ? max(-14, max(I.seaM - r.p[2], ground(r)) - 0.4) : min(-0.3, max(-3, ground(r) - 0.3)));
+    if (endA) newel(R, V, on(q, e), F.highM + 0.22, down(q)); else R.at(q.p[2] + 0.6, () => R.line([on(q, e, down(q)), on(q, e, F.highM + 0.06)], F.postM, K.wood[(a >> 2) % 2]));
+    if (endB) newel(R, V, on(n, e), F.highM + 0.22, down(n));
+    // el bejuco pasa por cada fila: en una curva sigue la orilla, y en ella se frena
+    R.at((q.p[2] + n.p[2]) / 2 + 0.7, () => { for (const h of mesh ? [F.highM, F.highM * 0.55] : [F.highM]) R.line(t.rows.slice(a, b + 1).map((r, i) => on(r, e, h - F.sagM * sin(Math.PI * i / (b - a)))), F.ropeM, h === F.highM ? K.wood[1] : K.rope); });
   }
 }
 /** LA BARANDA de las planicies y de la costa (`domain/isleYards.js`): la misma de los senderos, siguiendo el suelo. */
@@ -146,9 +147,9 @@ function yardFence(R, V, run) {
 /** EL PUENTE COLGANTE entre los dos cerros, como los del bosque nuboso de Monteverde: dos cables que bajan en V desde lo alto de
  *  las torres hasta la baranda, un tirante cada tanto, la malla de los lados y el piso de paneles de rejilla, con su musgo. */
 function hangingRun(R, V, rows, posts = true) {
-  const I = V.isle, K = I.inks, B = I.walk.hanging, w = I.walk.halfM, G = isleOf(V), n = rows.length - 1, mesh = isMesh(R), first = posts ? round(B.inM / 0.5) : 0, tower = posts ? rows[0].trail.towerM ?? B.towerM : B.hallM, last = n - first, C = K.bridge;
+  const I = V.isle, K = I.inks, B = I.walk.hanging, G = isleOf(V), n = rows.length - 1, mesh = isMesh(R), first = posts ? round(B.inM / 0.5) : 0, tower = posts ? rows[0].trail.towerM ?? B.towerM : B.hallM, last = n - first, C = K.bridge;
   for (let i = 0; i < n; i += 2) {
-    const a = rows[i], b = rows[min(n, i + 2)], p = (q, x, z) => at(q, x * w, z);
+    const a = rows[i], b = rows[min(n, i + 2)], p = (q, x, z) => at(q, x * q.w, z);
     R.at(a.p[2], () => {
       for (const e of [-1, 1]) R.poly([p(a, e * 0.04, -0.02), p(b, e * 0.04, -0.02), p(b, e * 0.9, -0.02), p(a, e * 0.9, -0.02)], pick(C.grate, floor(rnd(i, e) * 9)));
       if (!mesh) return;
@@ -159,23 +160,23 @@ function hangingRun(R, V, rows, posts = true) {
       for (const e of [-1, 1]) if (rnd(i, e, 5) < 0.28) { const q = p(a, e * 0.97, 0); for (let k = 0; k < 4; k++) R.line([q, [q[0] + (rnd(i, k, 1) - 0.5) * 0.35, q[1] + (rnd(i, k, 2) - 0.5) * 0.35, q[2] + 0.12 + rnd(i, k, 3) * 0.2]], 0.045, pick(K.moss, k)); }
     });
   }
-  const cable = (i) => { const k = max(0, min(1, (i - first) / (last - first))); return mix(B.lowM, tower, Math.abs(2 * k - 1) ** 1.7); }, out = (z) => w + 0.05 + z * 0.09;
+  const cable = (i) => { const k = max(0, min(1, (i - first) / (last - first))); return mix(B.lowM, tower, Math.abs(2 * k - 1) ** 1.7); }, out = (z, q) => q.w + 0.05 + z * 0.09;
   for (const e of [-1, 1]) {
-    if (posts) for (const i of [first, last]) { const q = rows[i], foot = G.height(...at(q, e * (w + 0.6)).slice(0, 2)) - q.p[2] - 0.5, a = rows[i === first ? 0 : n]; R.at(q.p[2] + 2, () => { R.line([at(q, e * (w + 0.6), min(-0.6, max(-B.legM, foot))), at(q, e * out(tower), tower + 0.5)], 0.5, K.wood[0]); R.line([at(q, e * out(tower), tower), at(a, e * (w + 1.2), 0.1)], 0.12, C.cable); }); }
+    if (posts) for (const i of [first, last]) { const q = rows[i], foot = G.height(...at(q, e * (q.w + 0.6)).slice(0, 2)) - q.p[2] - 0.5, a = rows[i === first ? 0 : n]; R.at(q.p[2] + 2, () => { R.line([at(q, e * (q.w + 0.6), min(-0.6, max(-B.legM, foot))), at(q, e * out(tower, q), tower + 0.5)], 0.5, K.wood[0]); R.line([at(q, e * out(tower, q), tower), at(a, e * (a.w + 1.2), 0.1)], 0.12, C.cable); }); }
     for (let i = 0; i < n; i += 4) {
       const b = min(n, i + 4), q = rows[i], c = rows[b];
       R.at(q.p[2] + 1, () => {
-        if (i >= first && b <= last) R.line([at(q, e * out(cable(i)), cable(i)), at(c, e * out(cable(b)), cable(b))], 0.11, C.cable);
-        if (i >= first && i <= last) R.line([at(q, e * w, -0.1), at(q, e * w, 1.15), at(q, e * out(cable(i)), max(1.16, cable(i)))], 0.042, C.cable);
-        R.line([at(q, e * w, 1.15), at(c, e * w, 1.15)], 0.085, C.rail);
+        if (i >= first && b <= last) R.line([at(q, e * out(cable(i), q), cable(i)), at(c, e * out(cable(b), c), cable(b))], 0.11, C.cable);
+        if (i >= first && i <= last) R.line([at(q, e * q.w, -0.1), at(q, e * q.w, 1.15), at(q, e * out(cable(i), q), max(1.16, cable(i)))], 0.042, C.cable);
+        R.line([at(q, e * q.w, 1.15), at(c, e * c.w, 1.15)], 0.085, C.rail);
         // la malla: rombos de alambre
-        if (mesh) for (let k = 0; k < 4; k++) { const z = (x) => mix(0, 1.1, x), g = (x, h) => { const j = min(b, i + x), r = rows[floor(j)], t = rows[min(n, floor(j) + 1)], f = j - floor(j), A = at(r, e * w, h), D = at(t, e * w, h); return A.map((v, m) => mix(v, D[m], f)); }; for (const [h0, h1] of [[0, 0.5], [0.5, 1]]) { R.line([g(k, z(h0)), g(k + 1, z(h1))], 0.02, C.mesh); R.line([g(k, z(h1)), g(k + 1, z(h0))], 0.02, C.mesh); } }
+        if (mesh) for (let k = 0; k < 4; k++) { const z = (x) => mix(0, 1.1, x), g = (x, h) => { const j = min(b, i + x), r = rows[floor(j)], t = rows[min(n, floor(j) + 1)], f = j - floor(j), A = at(r, e * r.w, h), D = at(t, e * t.w, h); return A.map((v, m) => mix(v, D[m], f)); }; for (const [h0, h1] of [[0, 0.5], [0.5, 1]]) { R.line([g(k, z(h0)), g(k + 1, z(h1))], 0.02, C.mesh); R.line([g(k, z(h1)), g(k + 1, z(h0))], 0.02, C.mesh); } }
       });
     }
   }
   // las barandas salen de un pilote firme en cada punta, donde el puente ya está sobre la peña
-  if (posts) for (const i of [0, n]) for (const e of [-1, 1]) newel(R, V, at(rows[i], e * w), 1.5, max(-3, min(-0.4, G.height(...at(rows[i], e * w).slice(0, 2)) - rows[i].p[2] - 0.4)));
-  if (posts) for (const i of [first, last]) for (const h of [tower + 0.1, tower - 1.6]) R.at(rows[i].p[2] + 4, () => R.line([at(rows[i], -out(h) - 0.4, h), at(rows[i], out(h) + 0.4, h)], 0.34, K.wood[1]));
+  if (posts) for (const i of [0, n]) for (const e of [-1, 1]) newel(R, V, at(rows[i], e * rows[i].w), 1.5, max(-3, min(-0.4, G.height(...at(rows[i], e * rows[i].w).slice(0, 2)) - rows[i].p[2] - 0.4)));
+  if (posts) for (const i of [first, last]) for (const h of [tower + 0.1, tower - 1.6]) R.at(rows[i].p[2] + 4, () => R.line([at(rows[i], -out(h, rows[i]) - 0.4, h), at(rows[i], out(h, rows[i]) + 0.4, h)], 0.34, K.wood[1]));
 }
 function tunnelRun(R, V, t, rows) {
   const W = V.isle.walk.tunnel, light = isMesh(R) && rockLight(V);
@@ -189,18 +190,20 @@ function curtain(R, V, q) {
 /** LOS BALCONES de adentro: tablas sobre ménsulas metidas en la peña, con baranda del lado del vacío. El que cruza va colgado. */
 function ledgeRun(R0, V, t, rows) {
   if (!isMesh(R0)) return; if (t.look === "hanging" && rows.length > 24) { hangingRun(litRig(R0, rockLight(V)), V, rows, false); return; }
-  const I = V.isle, K = I.inks, H = I.hollow, w = I.walk.halfM, R = litRig(R0, rockLight(V)), far = (q) => hypot((q.p[0] - H.at[0]) / H.rM[0], (q.p[1] - H.at[1]) / H.rM[1]), high = 1.1;
-  for (let i = 0; i < rows.length; i++) { const q = rows[i]; R.obox([q.p[0], q.p[1], q.p[2] - 0.07], [q.f[0] * 0.23, q.f[1] * 0.23, 0], [q.s[0] * w * (0.97 + rnd(i, 2) * 0.06), q.s[1] * w * (0.97 + rnd(i, 2) * 0.06), 0], [0, 0, 0.06], pick(K.plank, floor(rnd(i, 3) * 9))); }
-  const step = 4, posts = []; for (let i = 0; i < rows.length; i += step) posts.push(rows[i]); if (posts.at(-1) !== rows.at(-1)) posts.push(rows.at(-1));
-  posts.forEach((q, i) => {
-    const n = posts[i + 1], hang = far(q) < 0.68, radial = Math.abs((q.p[0] - H.at[0]) * q.f[0] + (q.p[1] - H.at[1]) * q.f[1]) / (hypot(q.p[0] - H.at[0], q.p[1] - H.at[1]) || 1) > 0.7, inner = ((H.at[0] - q.p[0]) * q.s[0] + (H.at[1] - q.p[1]) * q.s[1]) > 0 ? 1 : -1;
-    for (const e of hang || radial ? [-1, 1] : [inner]) {
-      R.line([at(q, e * w, -0.15), at(q, e * w, high)], 0.13, K.wood[0]);
-      if (n) for (const h of [high, 0.58]) { const a = at(q, e * w, h), b = at(n, e * w, h); R.line([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - 0.1], b], 0.08, h === high && !hang ? K.wood[1] : K.rope); }
+  const I = V.isle, K = I.inks, F = I.walk.fence, G = isleOf(V), H = I.hollow, R = litRig(R0, rockLight(V)), far = (q) => hypot((q.p[0] - H.at[0]) / H.rM[0], (q.p[1] - H.at[1]) / H.rM[1]), high = 1.1;
+  for (let i = 0; i < rows.length; i++) { const q = rows[i]; R.obox([q.p[0], q.p[1], q.p[2] - 0.07], [q.f[0] * 0.23, q.f[1] * 0.23, 0], [q.s[0] * q.w * (0.97 + rnd(i, 2) * 0.06), q.s[1] * q.w * (0.97 + rnd(i, 2) * 0.06), 0], [0, 0, 0.06], pick(K.plank, floor(rnd(i, 3) * 9))); }
+  // LA BARANDA, de los dos lados: también contra la peña, que entre la tabla y la pared queda un hueco. Sólo se quita donde la piedra ya la tapa
+  const on = (q, e, z) => at(q, e * (q.w + F.outM), z), shown = (q, e) => { const p = on(q, e, 0.5), u = G.hallAt(...p) || I.hollow; return hypot((p[0] - u.at[0]) / u.rM[0], (p[1] - u.at[1]) / u.rM[1]) < 0.995; };
+  const step = 4, last = rows.length - 1, posts = []; for (let i = 0; i < last; i += step) posts.push(i); if (last - posts.at(-1) < 2 && posts.length > 1) posts.pop(); posts.push(last);
+  posts.forEach((i, k) => {
+    const q = rows[i], n = posts[k + 1], hang = far(q) < 0.68, inner = ((H.at[0] - q.p[0]) * q.s[0] + (H.at[1] - q.p[1]) * q.s[1]) > 0 ? 1 : -1;
+    for (const e of [-1, 1]) {
+      if (shown(q, e)) R.line([on(q, e, -0.15), on(q, e, high)], 0.13, K.wood[0]);
+      if (n) { const run = rows.slice(i, n + 1); if (run.some((r) => shown(r, e))) for (const h of [high, 0.58]) R.line(run.map((r, j) => on(r, e, h - 0.1 * sin(Math.PI * j / (run.length - 1)))), 0.08, h === high && !hang ? K.wood[1] : K.rope); }
     }
     // la ménsula, hasta la pared
-    if (!hang) { const k = 1.02 / far(q), foot = [H.at[0] + (q.p[0] - H.at[0]) * k, H.at[1] + (q.p[1] - H.at[1]) * k]; R.line([at(q, inner * w * 0.8, -0.2), [...foot, q.p[2] - 2.2]], 0.22, K.wood[0]); R.line([at(q, inner * w, -0.2), [...foot, q.p[2] - 0.2]], 0.2, K.wood[1]); }
-    if (i === posts.length - 1 && t.rows.at(-1) === rows.at(-1)) for (const h of [high, 0.58]) R.line([at(q, -w, h), at(q, w, h)], 0.08, K.wood[1]);
+    if (!hang) { const k = 1.02 / far(q), foot = [H.at[0] + (q.p[0] - H.at[0]) * k, H.at[1] + (q.p[1] - H.at[1]) * k]; R.line([at(q, inner * q.w * 0.8, -0.2), [...foot, q.p[2] - 2.2]], 0.22, K.wood[0]); R.line([at(q, inner * q.w, -0.2), [...foot, q.p[2] - 0.2]], 0.2, K.wood[1]); }
+    if (i === last && t.rows.at(-1) === q) for (const h of [high, 0.58]) R.line([on(q, -1, h), on(q, 1, h)], 0.08, K.wood[1]);
   });
 }
 /** Una lámpara de jícara: calada, con la luz saliéndole por los huecos. */
@@ -208,7 +211,7 @@ function lamp(R, V, p) {
   const K = V.isle.inks;
   R.at(p[2], () => { lump(R, p, 0.24, 0.3, [K.jicara[0], K.jicara[1]]); if (!R.shadow) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; R.glow([p[0] + cos(a) * 0.2, p[1] + sin(a) * 0.2, p[2] + (i % 2 ? 0.08 : -0.06)], 0.065, K.fire); } });
 }
-/** UN SALÓN de adentro de una montaña: la peña en cuadros y su jardín. En la caverna, las gemas y lo que se perdió; en el bosque
+/** UN SALÓN de adentro de una montaña: la peña en cuadros y su jardín. En la caverna, el oro y lo que se perdió; en el bosque
  *  nuboso, musgo en las paredes, lianas que cuelgan y hongos que alumbran. */
 function room(R, V, H) {
   const I = V.isle, green = H === I.woods, K = green ? { ...I.inks, room: I.inks.woodsRock, grass: I.inks.moss } : I.inks, n = green ? 28 : 34, wn = green ? 6 : 13, m = wn + 7, cut = cutter(V), eye = [...H.at, H.floorM + 3]; if (!isMesh(R)) return;
@@ -235,7 +238,7 @@ function room(R, V, H) {
     for (let i = 0; i < H.vines; i++) { const a = rnd(i, 31) * TAU, q = Math.sqrt(rnd(i, 32)) * 0.9, u = H.at[0] + cos(a) * H.rM[0] * q, v = H.at[1] + sin(a) * H.rM[1] * q, z = H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(1 - q * q) + 0.1, l = 1.5 + rnd(i, 33) * (G.along(u, v, 2.6).length ? 1 : 6); if (G.cableNear(u, v, 2.6)) continue; L.line([[u, v, z], [u + 0.1, v, z - l / 2], [u, v, z - l]], 0.07, K.moss[i % 4]); for (let k = 0.5; k < l; k += 0.55) L.poly([[u, v, z - k], [u + cos(k * 9) * 0.28, v + sin(k * 9) * 0.28, z - k - 0.12], [u + cos(k * 9 + 0.7) * 0.2, v + sin(k * 9 + 0.7) * 0.2, z - k - 0.3]], K.moss[(i + 1) % 4]); }
     return;
   }
-  gems(R, V);
+  gold(R, V, cut);
   relic(R, V);
 }
 /** LO QUE SE PERDIÓ: un churchill gigante de bloques, en su nicho. Desde el tren apenas se ve; hay que venir caminando. */

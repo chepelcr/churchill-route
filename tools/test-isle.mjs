@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import AUDIO from "../src/assets/audio.json" with { type: "json" };
 import { isleOf, postHits, speakers } from "../src/domain/isle.js";
+import { standsAt } from "../src/domain/isleFooting.js";
 import { animalAt, fauna } from "../src/domain/isleFauna.js";
 import { isleVoices } from "../src/game/isleSound.js";
 
@@ -13,9 +14,9 @@ test("todo sendero lleva baranda, y ninguna atraviesa otro sendero", () => {
   for (const t of G.trails) {
     const { list } = G.rails(t), open = t.rows.filter((q) => q.kind === "ground").length;
     // de cada lado, o hay baranda o se sale a una planicie
-    const x = I.walk.halfM + I.walk.fence.outM, yard = (q, e) => G.yards().inYard(q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x);
-    for (const e of [-1, 1]) { const m = list.filter((r) => r.e === e).reduce((s, r) => s + r.b - r.a, 0) + t.rows.filter((q) => q.kind === "ground" && yard(q, e)).length; if (open > 60) assert.ok(m > open * 0.8, `${t.id}: ${m} de ${open}`); }
-    for (const r of list) { const q = t.rows[r.a], x = r.e * (I.walk.halfM + I.walk.fence.outM), u = q.p[0] + q.s[0] * x, v = q.p[1] + q.s[1] * x; for (const { q: o, d } of G.along(u, v, I.walk.halfM)) assert.ok(o.trail === t || o.kind === "tunnel" || Math.abs(o.p[2] - q.p[2]) > 1.3, `${t.id} le cierra el paso a ${o.trail.id} en ${u.toFixed(1)}, ${v.toFixed(1)} (${d.toFixed(1)} m)`); }
+    const yard = (q, e) => G.yards().inYard(q.p[0] + q.s[0] * e * (q.w + I.walk.fence.outM), q.p[1] + q.s[1] * e * (q.w + I.walk.fence.outM));
+    for (const e of [-1, 1]) { const m = list.filter((r) => r.e === e).reduce((s, r) => s + r.b - r.a + (r.endB ? 1 : 0), 0) + t.rows.filter((q) => q.kind === "ground" && yard(q, e)).length; if (open > 60) assert.ok(m > open * 0.8, `${t.id}: ${m} de ${open}`); }
+    for (const r of list) { const q = t.rows[r.a], x = r.e * (q.w + I.walk.fence.outM), u = q.p[0] + q.s[0] * x, v = q.p[1] + q.s[1] * x; for (const { q: o, d } of G.along(u, v, I.walk.halfM)) assert.ok(o.trail === t || o.kind === "tunnel" || Math.abs(o.p[2] - q.p[2]) > 1.3, `${t.id} le cierra el paso a ${o.trail.id} en ${u.toFixed(1)}, ${v.toFixed(1)} (${d.toFixed(1)} m)`); }
     // toda baranda arranca y termina en un pilote
     for (const e of [-1, 1]) { const own = list.filter((r) => r.e === e); assert.equal(own.filter((r) => r.endA).length, own.filter((r) => r.endB).length, t.id); own.forEach((r, i) => assert.ok(r.endB || own[i + 1]?.a === r.b, t.id)); }
   }
@@ -151,11 +152,30 @@ test("ninguna piedra suelta queda atravesada en un sendero", () => {
 test("nadie se mete en una baranda: por todo sendero, medio cuerpo antes ya no se pisa", () => {
   const G = isleOf(V), W = V.isle.walk, gap = 0.6; let seen = 0;
   for (const t of G.trails) for (const [i, q] of t.rows.entries()) {
-    const hung = !q.pad && (q.kind === "ledge" || (q.kind === "bridge" && (t.look === "rope" || t.look === "hanging")));
+    const hung = !q.pad && (q.kind === "ledge" || q.hung);
     for (const e of [-1, 1]) {
-      const at = (x) => [q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x, q.p[2]]; if (hung ? G.jointAt(...at(1)) || G.along(...at(1), W.halfM).some((o) => o.q.trail !== t) : !G.rails(t).at(i, e)) continue;
-      seen++; for (let x = W.halfM + W.fence.outM - gap + 0.12; x < W.halfM; x += 0.1) assert.ok(G.railAt(...at(x), gap), `${t.id} fila ${i}: a ${x.toFixed(2)} m del centro se mete en la baranda`);
+      const at = (x) => [q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x, q.p[2]]; if (hung ? G.jointAt(...at(1)) || G.along(...at(1), W.halfM).some((o) => o.q.trail !== t) : !G.rails(t).at(i, e) || !(G.rails(t).at(i + 1, e) || G.rails(t).at(i - 1, e))) continue;
+      seen++; for (let x = q.w + W.fence.outM - gap + 0.12; x < q.w; x += 0.1) assert.ok(G.railAt(...at(x), gap), `${t.id} fila ${i}: a ${x.toFixed(2)} m del centro se mete en la baranda`);
     }
   }
   assert.ok(seen > 1000);
+});
+
+test("de la isla no se cae nadie: probando cada paso desde cada sendero, sólo se sale a una planicie", () => {
+  const st = 0.25, W = I.walk, seen = new Set(), list = [], out = [], key = (i, j, z) => `${i},${j},${Math.round(z / 1.2)}`;
+  const push = (i, j, z) => { const k = key(i, j, z); if (!seen.has(k)) { seen.add(k); list.push([i, j, z]); } };
+  for (const t of G.trails) for (let n = 4; n < t.rows.length - 4; n += 8) { const q = t.rows[n], i = Math.round(q.p[0] / st), j = Math.round(q.p[1] / st); push(i, j, G.floorAt(i * st, j * st, q.p[2])); }
+  const kept = (u, v, z) => G.along(u, v, W.tunnel.halfM + 0.35).some((q) => Math.abs(q.z - z) < 0.9) || G.yards().inYard(u, v) || G.onCove(u, v) || G.halls.some((H) => Math.abs(H.floorM - z) < 0.3) || G.joints.some((J) => Math.abs(J.p[2] - z) < 1.2 && Math.hypot(u - J.p[0], v - J.p[1]) < J.r + 0.4);
+  for (let n = 0; n < list.length; n++) { const [i, j, z] = list[n]; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = (i + a) * st, v = (j + b) * st; if (!standsAt(u, v, z, 0.4, 0.6)) continue; const f = G.floorAt(u, v, z); if (Math.abs(f - z) > I.stepM) continue; if (!kept(u, v, f)) out.push([u, v, f]); push(i + a, j + b, f); } }
+  assert.ok(list.length > 40000, `${list.length}`); assert.equal(out.length, 0, `se sale por ${out.slice(0, 5).map((p) => p.map((x) => x.toFixed(1)))}`);
+});
+test("ningún sendero queda abierto a una caída, y su piso llega a cada cueva del ancho de la boca", () => {
+  const W = I.walk;
+  for (const t of G.trails) t.rows.forEach((q, i) => {
+    if (!q.pad && q.kind !== "tunnel" && q.kind !== "ledge" && !q.hung && t.look !== "hidden") for (const e of [-1, 1]) {
+      const at = (x) => [q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x], x = q.w + W.fence.outM;
+      if (!G.rails(t).at(i, e) && !G.yards().inYard(...at(x))) assert.ok(G.height(...at(x + 1.2)) > q.p[2] - 2.2 || G.onTrail(...at(x + 1.2), 0.4).length, `${t.id} fila ${i} queda sin baranda sobre una caída`);
+    }
+    if (q.kind === "tunnel") for (const n of [t.rows[i - 1], t.rows[i + 1]]) if (n && n.kind !== "tunnel" && !(t.look === "hidden" && n.kind === "ground")) assert.ok(n.w > W.tunnel.halfM - W.mouth.inM - 0.01, `${t.id} fila ${n.i}: ${n.w}`);
+  });
 });

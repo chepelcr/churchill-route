@@ -34,7 +34,7 @@ const ISLE = FERIA.iriria.view3d;
 /** ¿Hay aire en `p` (marco de la isla): en un salón, en el túnel del tren, en el del teleférico, o ya afuera? */
 export function caveAir(V, p) {
   const G = isleOf(V), I = V.isle, [u, v, z] = p, H = G.hallAt(u, v, z + 0.4, 0.95);
-  if (H) return z > H.floorM + 0.5 && !G.along(u, v, I.walk.halfM).some((q) => Math.abs(q.z - z) < 0.4);
+  if (H) return z > H.floorM + 0.5 && !G.onTrail(u, v).some((q) => Math.abs(q.z - z) < 0.4);
   // la pared del túnel es una cáscara: ni en ella ni pegado
   let shell = false;
   if (G.near(u, v, I.tunnel.heightM).some(({ i }) => { const { p: o, f, up } = G.T.rows[i]; if (!G.inside[i]) return false; const d = [u - o[0], v - o[1], z - o[2]], a = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], h = d[0] * up[0] + d[1] * up[1] + d[2] * up[2], w = Math.sqrt(max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - a * a - h * h)); const m = hypot(w / I.tunnel.halfM, h / I.tunnel.heightM); if (Math.abs(a) >= 0.6 || h < -0.6) return false; if (m >= 0.88 && m < 1.18) shell = true; return h > 0.35 && m < 0.88; })) return true;

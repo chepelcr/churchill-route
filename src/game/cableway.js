@@ -1,5 +1,5 @@
 // EL TELEFÉRICO DE IRIRIA — una línea cerrada: sale de la feria, cruza por adentro las dos montañas, da la vuelta en la terminal del
-// otro lado y vuelve por fuera de la segunda y otra vez por la caverna de las gemas. Puro.
+// otro lado y vuelve por fuera de la segunda y otra vez por la caverna de oro. Puro.
 // Por dónde pasa lo dice la isla (`feriaAssets.json → iriria.view3d.isle.cable`: el mismo eje con que se le abrió su túnel), y lo
 // demás —cuántas góndolas, a qué paso, cuánto se separan los dos cables— `teleferico.view3d.line`. Todas van agarradas al
 // mismo cable: para que una pare en la estación, para la línea entera.

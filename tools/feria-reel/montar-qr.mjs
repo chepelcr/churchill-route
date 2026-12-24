@@ -67,5 +67,5 @@ const done = new Promise((r) => ff.on("close", r));
 for (let i = 0; i < Math.round(total * FPS); i++) { await draw(i / FPS); if (!ff.stdin.write(await page.screenshot({ type: "jpeg", quality: 95 }))) await new Promise((r) => ff.stdin.once("drain", r)); }
 ff.stdin.end(); if (await done) process.exit(1);
 await browser.close();
-execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-c:v", "libx264", "-preset", "medium", "-b:v", "3800k", "-maxrate", "6000k", "-bufsize", "9000k", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out.replace(/\.mp4$/, "-redes.mp4")], { stdio: "inherit" });
+execFileSync("ffmpeg", ["-v", "error", "-y", "-i", out, "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "11000k", "-bufsize", "16000k", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out.replace(/\.mp4$/, "-redes.mp4")], { stdio: "inherit" });
 console.log(out, total.toFixed(2), "s");

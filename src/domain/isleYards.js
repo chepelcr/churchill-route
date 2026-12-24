@@ -23,7 +23,7 @@ export function yardsOf(V, G, posts) {
     flat[k] = 1;
   }
   // el sendero que va por el suelo es parte de su planicie
-  for (const t of G.trails) for (const q of t.rows) if (q.kind === "ground") stamp(flat, q.p[0], q.p[1], side, (k, m) => { if (abs(z[k] - q.p[2]) < 0.9) m[k] = 1; });
+  for (const t of G.trails) for (const q of t.rows) if (q.kind === "ground") stamp(flat, q.p[0], q.p[1], q.w + I.walk.fence.outM, (k, m) => { if (abs(z[k] - q.p[2]) < 0.9) m[k] = 1; });
   const disc = (r) => { const out = []; for (let a = -r | 0; a <= r; a++) for (let b = -r | 0; b <= r; b++) if (hypot(a, b) <= r) out.push(a + b * w); return out; };
   const grow = (m, r, to) => { const D = disc(r), out = Uint8Array.from(m); for (let j = 4; j < h - 4; j++) for (let i = 4; i < w - 4; i++) { const k = at(i, j); if (m[k] === to) for (const d of D) out[k + d] = to; } return out; };
   const parts = (m, to, keep) => { const seen = new Uint8Array(N); for (let s = 0; s < N; s++) if (m[s] === to && !seen[s]) { const list = [s]; seen[s] = 1; for (let q = 0; q < list.length; q++) { const k = list[q], i = k % w; for (const [d, ok] of [[1, i < w - 1], [-1, i > 0], [w, k < N - w], [-w, k >= w]]) if (ok && m[k + d] === to && !seen[k + d]) { seen[k + d] = 1; list.push(k + d); } } if (!keep(list)) for (const k of list) m[k] = 1 - to; } };
@@ -63,7 +63,7 @@ export function yardsOf(V, G, posts) {
       if (reach[i] === 1) run.push(q); else { if (reach[i] > 0.1) run.push(to(p, q, reach[i])); run = null; }
     }
   };
-  const crossed = (u, v, q) => G.along(u, v, side - 0.1).some((n) => n.q.kind !== "tunnel" && n.q.kind !== "ledge" && n.z - q < 2.4 && n.z - q > -1.2) || G.near(u, v, 1.7).some((n) => !G.inside[n.i] && n.z - q < 2.2 && n.z - q > -1.2) || G.flume.near(u, v, 1.9).some((n) => n.z - q < 2.2);
+  const crossed = (u, v, q) => G.onTrail(u, v, I.walk.fence.outM - 0.1).some((n) => n.q.kind !== "tunnel" && n.q.kind !== "ledge" && n.z - q < 2.4 && n.z - q > -1.2) || G.near(u, v, 1.7).some((n) => !G.inside[n.i] && n.z - q < 2.2 && n.z - q > -1.2) || G.flume.near(u, v, 1.9).some((n) => n.z - q < 2.2);
   for (const l of contour(F)) posted(l, crossed);
   const grid = new Map(), key = (a, b) => a * 1000 + b, put = (run) => { for (let i = 1; i < run.length; i++) { const e = [run[i - 1], run[i]]; for (let a = floor((min(e[0][0], e[1][0]) - 1) / 4); a <= floor((max(e[0][0], e[1][0]) + 1) / 4); a++) for (let b = floor((min(e[0][1], e[1][1]) - 1) / 4); b <= floor((max(e[0][1], e[1][1]) + 1) / 4); b++) (grid.get(key(a, b)) || grid.set(key(a, b), []).get(key(a, b))).push(e); } };
   runs.forEach(put);

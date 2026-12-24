@@ -7,11 +7,11 @@ dibujo `src/render/c2d/iriria.js`; sonido `src/game/rideSounds.js`.
 ## El recorrido
 
 La isla es tan larga como la feria. El tren (1,6 km) la recorre entera: sube con cadena, cae junto a la **cascada de luz**, da
-una **vuelta completa**, cruza por dentro del cerro de las gemas y vuelve entre la sabana, el bosque seco y el manglar, pasando
+una **vuelta completa**, cruza por dentro del cerro de oro y vuelve entre la sabana, el bosque seco y el manglar, pasando
 varias veces por encima y por debajo de su propia vía. A pie se llega a todo lo demás por dieciséis senderos que nunca pisan la
 vía: van por túneles, puentes de tronco y un **puente colgante** de cerro a cerro.
 
-- **El cerro de las gemas** es hueco: jardín al fondo, balcones a tres alturas. El **Churchill Perdido** está en un balcón al que
+- **El cerro de oro** es hueco: discos, ranas, aves, lagartos y vasijas de oro, y vetas en la peña; jardín al fondo, balcones a tres alturas. El **Churchill Perdido** está en un balcón al que
   se entra por fuera, detrás de unas lianas; se ve de lejos desde el tren.
 - **El otro cerro** guarda un bosque nuboso por dentro. Arriba, la casa cónica, su pocita y una fogata.
 - La cascada por la que pasa el tren es de luz; el río y la otra cascada son de agua.
@@ -40,6 +40,7 @@ Las horas de la lechuza, el cuyeo, los congos y el pájaro campana son de conoci
 | La danta que va adelante del tren, y los animales sueltos | Duwàlök, rey y dueño de los animales, cura a la danta herida. UCR, <https://cian.fcs.ucr.ac.cr/images/Libros/Tradicion_oral_indigena_costarricense_11.pdf> |
 | Los murciélagos colgados en la cueva | Quedaron así por lo que cuenta la historia de Iriria (UNA, la misma) |
 | Las góndolas del teleférico | La jícara, un recipiente de uso cotidiano; su labrado es geometría del juego, no copia de una pieza |
+| La caverna de oro: piezas martilladas (los discos) y de bulto, y el amarillo rojizo de algunas | El martillado y la cera fundida, las dos técnicas del Museo del Oro Precolombino: <https://delfino.cr/2023/11/volver-al-museo-del-oro-precolombino-un-viaje-al-pasado-y-bajo-tierra>. La tumbaga, aleación de oro y cobre: <https://link.springer.com/article/10.1007/s13632-025-01230-1>. Las ranas, las aves, los lagartos y los discos con cuentas son motivos conocidos de ese arte, de conocimiento general |
 | Los cacaotales | El cacao en la tradición bribri (UNA y UCR, las mismas) |
 
 Las páginas se encontraron por buscador y se leyeron en sus resúmenes: desde el entorno donde se hizo esto no se podían abrir.
@@ -50,7 +51,8 @@ Las páginas se encontraron por buscador y se leyeron en sus resúmenes: desde e
 - **Los objetos de los awapa** (bastones, piedras, maracas) ni un ritual.
 - Palabras en bribri como adorno: sólo el nombre propio Iriria.
 
-Los triángulos y rayas de los carros son geometría del juego, no copia de una pieza.
+Los triángulos y rayas de los carros son geometría del juego, no copia de una pieza. Las piezas de oro de la caverna también: ninguna
+reproduce una del museo, no se recogen ni se venden, y no se dice de qué pueblo son.
 
 **Pendiente de revisión** con gente del territorio bribri (por ejemplo, las asociaciones de desarrollo de Talamanca) antes de
 usar la atracción como pieza de promoción cultural.

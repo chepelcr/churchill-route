@@ -7,7 +7,7 @@
 
 🎢 Viaje a Iriria recorre la isla, te pone de cabeza y cruza una cascada de luz.
 🪵 La Tuca Loca te tira en un tronco a la laguna.
-🚡 El teleférico entra a una montaña llena de gemas.
+🚡 El teleférico entra a una montaña llena de oro.
 🔨 El Martillo te da la vuelta entera.
 ☕ Las tazas locas giran alrededor de un chorreador que humea.
 🐂 El carrusel lleva carretas pintadas, cada una con su buey.

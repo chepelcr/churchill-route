@@ -317,7 +317,7 @@ class SunShadowRegistry(unittest.TestCase):
         shadows = read(SHADOWS)
         self.assertIn("return sunShadow2(heightM, PX_PER_M)", shadows)
         three = read(os.path.join(ROOT, "src", "render", "three", "index.js"))
-        self.assertIn("positionSun(FX, fz, FZ, ray)", three)
+        self.assertIn("positionSun(camera.position.x + toX * pull, fz, camera.position.z + toZ * pull, ray)", three)
         self.assertIn("positionSun(FX, gz, FZ, ray)", three)
 
     def test_the_colour_is_a_triple_because_the_painter_builds_the_alpha(self):

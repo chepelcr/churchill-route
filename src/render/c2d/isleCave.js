@@ -1,6 +1,7 @@
-// LA CAVERNA DE LAS PIEDRAS PRECIOSAS: lo de adentro del cerro —el salón y los túneles— alumbrado por sus gemas. La peña recibe
-// la luz ya pintada (`rockLight`): cada cara toma el color de las piedras que tiene cerca, así que se ve igual de día y de noche
-// y no gasta ni una luz de la escena. Las perillas, `feriaAssets.json → iriria.view3d.isle.gems`.
+// LA CAVERNA DE ORO: lo de adentro del cerro —el salón y los túneles— alumbrado por sus piezas de oro, a la manera del orfebre
+// precolombino: discos repujados, ranas, aves, lagartos y vasijas, más las pepitas y las vetas de la peña. La peña recibe la luz ya
+// pintada (`rockLight`): cada cara toma el color del oro que tiene cerca, así que se ve igual de día y de noche y no gasta ni una luz
+// de la escena. Las piezas y las perillas, `feriaAssets.json → iriria.view3d.isle.gold`; son diseños del juego, no copia de una pieza.
 import { isleOf, rnd } from "../../domain/isle.js";
 import { pick } from "./isleFlora.js";
 
@@ -12,21 +13,21 @@ const hex = (c) => "#" + c.map((x) => min(255, round(max(0, x) * 255 / 5) * 5).t
 const side3 = (r) => cross(r.f, r.up).map((x) => -x);
 
 const kept = new WeakMap();
-/** Los racimos de gemas: { p: el pie, n: hacia dónde crecen, k: tamaño, c: de qué piedra }. */
-export function gemsOf(V) {
+/** Lo de oro: { p: el pie, n: hacia dónde mira o crece, k: tamaño, c: de qué tinta, what: qué pieza (`gold.pieces`), «disco» o «pepita» }. */
+export function goldOf(V) {
   if (kept.has(V)) return kept.get(V);
-  const I = V.isle, S = I.gems, H = I.hollow, G = isleOf(V), out = [], open = (p) => !G.hollow(...p, 1) && G.height(p[0], p[1]) > p[2] + 1.5;
-  H.crystals.forEach(([u, v, k], c) => out.push({ p: [u, v, H.floorM], n: [0, 0, 1], k, c }));
+  const I = V.isle, S = I.gold, H = I.hollow, G = isleOf(V), out = [], open = (p) => !G.hollow(...p, 1) && G.height(p[0], p[1]) > p[2] + 1.5;
+  H.pieces.forEach(([u, v, k, what], c) => out.push({ p: [u, v, H.floorM], n: [0, 0, 1], k, c, what }));
   // en la pared y la bóveda, regadas en espiral, lejos de los balcones y de las bocas
-  const top = H.wallM + (H.highM - H.wallM) * 0.8, busy = (p, r) => G.near(p[0], p[1], r).some((q) => G.inside[q.i] && p[2] > G.T.rows[q.i].p[2] - 2 && p[2] < G.T.rows[q.i].p[2] + 5.4) || G.along(p[0], p[1], r).some(({ q }) => p[2] > q.p[2] - 0.6 && p[2] < q.p[2] + 4.6) || (() => { const c = G.cableNear(p[0], p[1], r + 3); return c && p[2] > c.q.p[2] - 1 && p[2] < c.q.p[2] + 7.5; })();
+  const top = H.wallM + (H.highM - H.wallM) * 0.8, busy = (p, r) => G.near(p[0], p[1], r).some((q) => G.inside[q.i] && p[2] > G.T.rows[q.i].p[2] - 2 && p[2] < G.T.rows[q.i].p[2] + 5.4) || G.along(p[0], p[1], r).some(({ q }) => p[2] > q.p[2] - 0.6 && p[2] < q.p[2] + 4.6) || (() => { const c = G.cableNear(p[0], p[1], r + 3); return c && p[2] > c.q.p[2] - 3 && p[2] < c.q.p[2] + 7.5; })();
   for (let i = 0; i < S.wallN; i++) {
     const a = i * 2.39996 + 0.4, z = 2.5 + (top - 2.5) * (i + 0.5) / S.wallN, r = z < H.wallM ? 1 : Math.sqrt(max(0, 1 - ((z - H.wallM) / (H.highM - H.wallM)) ** 2)), p = [H.at[0] + cos(a) * H.rM[0] * r * 0.99, H.at[1] + sin(a) * H.rM[1] * r * 0.99, H.floorM + z];
-    if (!busy(p, 2.6)) out.push({ p, n: unit([H.at[0] - p[0], H.at[1] - p[1], z < H.wallM ? 1.5 : -8]), k: S.wallK[0] + (S.wallK[1] - S.wallK[0]) * rnd(i, 21), c: i });
+    if (!busy(p, 2.6)) out.push({ p, n: unit([H.at[0] - p[0], H.at[1] - p[1], z < H.wallM ? 1.5 : -8]), k: S.wallK[0] + (S.wallK[1] - S.wallK[0]) * rnd(i, 21), c: i, what: z < H.wallM ? pick(S.wall, i) : "disco" });
   }
-  out.push({ p: [H.at[0], H.at[1], H.sun.zM], n: [0, 0, -1], k: H.sun.k, c: H.sun.ink });
+  out.push({ p: [H.at[0], H.at[1], H.sun.zM], n: [0, 0, -1], k: H.sun.k, c: H.sun.ink, what: "disco" });
   const near = (p) => { const W = I.woods; return hypot((p[0] - W.at[0]) / W.rM[0], (p[1] - W.at[1]) / W.rM[1]) < 1.9; };
   // a lo largo del túnel del tren y de los de a pie, un lado y otro
-  const N = I.tunnel, along = (rows, w, h, up) => { let e = 1, far = S.everyM; rows.forEach((r, i) => { const b = rows[i - 1]; if (b) far += hypot(...sub(r.p, b.p)); const s = r.s ? [...r.s.slice(0, 2), 0] : side3(r); if (far < S.everyM) return; const lift = S.riseM[floor(rnd(i, 3) * S.riseM.length)], y = w * Math.sqrt(max(0, 1 - (lift / h) ** 2)) * 0.98, p = r.p.map((x, k) => x + s[k] * e * y + (up ? r.up[k] * lift : k === 2 ? lift : 0)); if (!open(p) || near(p)) return; out.push({ p, n: unit(s.map((x, k) => -x * e + (k === 2 ? 0.25 : 0))), k: S.tunnelK * (0.75 + rnd(i, 4) * 0.5), c: out.length }); e = -e; far = 0; }); };
+  const N = I.tunnel, along = (rows, w, h, up) => { let e = 1, far = S.everyM; rows.forEach((r, i) => { const b = rows[i - 1]; if (b) far += hypot(...sub(r.p, b.p)); const s = r.s ? [...r.s.slice(0, 2), 0] : side3(r); if (far < S.everyM) return; const lift = S.riseM[floor(rnd(i, 3) * S.riseM.length)], y = w * Math.sqrt(max(0, 1 - (lift / h) ** 2)) * 0.98, p = r.p.map((x, k) => x + s[k] * e * y + (up ? r.up[k] * lift : k === 2 ? lift : 0)); if (!open(p) || near(p)) return; out.push({ p, n: unit(s.map((x, k) => -x * e + (k === 2 ? 0.25 : 0))), k: S.tunnelK * (0.75 + rnd(i, 4) * 0.5), c: out.length, what: lift > 2 ? "disco" : "pepita" }); e = -e; far = 0; }); };
   for (const [a, b] of G.caves) along(Array.from({ length: b - a }, (_, i) => G.T.rows[(a + i + G.T.N) % G.T.N]), N.halfM, N.heightM, true);
   for (const t of G.trails) along(t.rows.filter((r) => r.kind === "tunnel"), I.walk.tunnel.halfM, I.walk.tunnel.heightM, false);
   along(G.cable.lanes.trunk.filter((r) => r.kind === "tunnel"), I.cable.halfM, I.cable.heightM, false);
@@ -36,7 +37,7 @@ export function gemsOf(V) {
 
 /** Con qué color queda la peña `ink` en el punto `p`, viendo hacia `n`. */
 export function rockLight(V) {
-  const S = V.isle.gems, K = V.isle.inks, W = V.isle.woods, air = [tone(K.caveAir), tone(K.woodsAir)], E = V.isle.hollow.relic, L = gemsOf(V).map((g) => ({ p: g.p.map((x, k) => x + g.n[k] * g.k), ink: tone(pick(K.crystal, g.c)), r: S.reachM * Math.sqrt(g.k), w: S.power }));
+  const S = V.isle.gold, K = V.isle.inks, W = V.isle.woods, air = [tone(K.caveAir), tone(K.woodsAir)], E = V.isle.hollow.relic, L = goldOf(V).map((g) => ({ p: g.p.map((x, k) => x + g.n[k] * g.k), ink: tone(S.lightInk), r: S.reachM * Math.sqrt(g.k), w: S.power }));
   L.push({ p: [E.at[0], E.at[1], E.zM + 3], ink: tone(K.fire), r: S.reachM * 1.4, w: S.power });
   // el bosque de adentro: la claridad que baja de la bóveda, y sus hongos que alumbran
   L.push({ p: [W.at[0], W.at[1], W.floorM + W.highM - 1.5], ink: tone(K.woodsSky), r: W.skyM, w: W.skyK });
@@ -52,13 +53,13 @@ export function face(R, light, P, ink, eye) {
   const m = [0, 1, 2].map((k) => P.reduce((a, p) => a + p[k], 0) / P.length); let n = unit(cross(sub(P[1], P[0]), sub(P[2], P[0]))); if (dot(n, sub(eye, m)) < 0) n = n.map((x) => -x);
   const C = P.map((p) => light(p, n, Array.isArray(ink) ? pick(ink, floor(rnd(p[0], p[1], p[2]) * 9)) : ink)); for (let i = 1; i + 1 < P.length; i++) R.skin([P[0], P[i], P[i + 1]], [C[0], C[i], C[i + 1]], null, true);
 }
-/** El mismo aparejo, pero alumbrado por las gemas: lo que se pinta con él adentro del cerro —la madera, las matas— toma su color. */
+/** El mismo aparejo, pero alumbrado por el oro: lo que se pinta con él adentro del cerro —la madera, las matas— toma su color. */
 export function litRig(R, light) {
   const both = (P) => { const m = [0, 1, 2].map((k) => P.reduce((a, p) => a + p[k], 0) / P.length), n = unit(cross(sub(P[1], P[0]), sub(P[2], P[0]))); return [m, n]; }, Q = Object.create(R);
   Q.poly = (P, ink) => { const [m, n] = both(P); R.glowPoly(P, light(m, n, ink, true)); };
   Q.line = (pts, w, ink) => { for (let i = 0; i + 1 < pts.length; i++) R.glowLine([pts[i], pts[i + 1]], w, light(pts[i].map((x, k) => (x + pts[i + 1][k]) / 2), [0, 0, 1], ink, true)); };
   Q.obox = (c, a, b, h, ink) => { for (const [e, x, y] of [[a, b, h], [b, a, h], [h, a, b]]) for (const g of [-1, 1]) { const o = c.map((v, k) => v + e[k] * g), P = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => o.map((v, k) => v + x[k] * i + y[k] * j)); R.glowPoly(P, light(o, unit(e.map((v) => v * g)), ink)); } };
-  Q.box = (x, y, z0, z1, w, d, ink) => Q.obox([x, y, (z0 + z1) / 2], [w / 2, 0, 0], [0, d / 2, 0], [0, 0, (z1 - z0) / 2], ink);
+  Q.box = (x, y, z0, z1, w, d, ink, a = 0) => Q.obox([x, y, (z0 + z1) / 2], [cos(a) * w / 2, sin(a) * w / 2, 0], [-sin(a) * d / 2, cos(a) * d / 2, 0], [0, 0, (z1 - z0) / 2], ink);
   Q.skin = (P, inks, N) => R.skin(P, P.map((p, i) => light(p, unit(N[i]), Array.isArray(inks) ? inks[i] : inks, true)), N, true);
   return Q;
 }
@@ -67,20 +68,60 @@ export function spike(R, light, [u, v, z], r, h, up, ink, seed) {
   const n = 5, ring = (k, y) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU + seed, w = r * k * (0.85 + rnd(i, seed) * 0.3); return [u + cos(a) * w, v + sin(a) * w, z + up * y]; }), A = ring(1, -0.2), B = ring(0.55, h * 0.45), tip = [u, v, z + up * h];
   for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = (i + 0.5) / n * TAU + seed, out = [u + cos(a) * 9, v + sin(a) * 9, z]; face(R, light, [A[i], A[j], B[j], B[i]], ink, out); face(R, light, [B[i], B[j], tip], ink, out); }
 }
-/** Un racimo: prismas de seis caras con su punta, cada cara con su brillo. */
-function cluster(R, V, g, i) {
-  const S = V.isle.gems, K = V.isle.inks, c = tone(pick(K.crystal, g.c)), s = unit(Math.abs(g.n[2]) > 0.8 ? [1, 0, 0] : [-g.n[1], g.n[0], 0]), t = cross(g.n, s), n = 6;
-  for (let b = 0; b < S.prisms; b++) {
-    const a = b / (S.prisms - 1) * TAU + i, o = b ? 0.34 * g.k : 0, lean = b ? 0.55 : 0, h = g.k * (b ? 0.55 + rnd(i, b) * 0.6 : 1.45), w = g.k * (b ? 0.13 + rnd(i, b, 2) * 0.06 : 0.22), d = unit(g.n.map((x, k) => x + (s[k] * cos(a) + t[k] * sin(a)) * lean)), e = unit(cross(d, Math.abs(d[2]) > 0.8 ? [1, 0, 0] : [0, 0, 1])), f = cross(d, e);
-    const at = (j, y, r) => { const q = j / n * TAU; return [0, 1, 2].map((k) => g.p[k] + (s[k] * cos(a) + t[k] * sin(a)) * o + d[k] * y + (e[k] * cos(q) + f[k] * sin(q)) * r); }, tip = at(0, h, 0);
-    for (let j = 0; j < n; j++) { const k = S.facets[(j + b) % S.facets.length], ink = hex(c.map((x) => (k > 1 ? x + (1 - x) * (k - 1) : x * k))), up = hex(c.map((x) => x + (1 - x) * min(1, k * 0.45))); R.glowPoly([at(j, -0.15, w), at(j + 1, -0.15, w), at(j + 1, h * 0.72, w), at(j, h * 0.72, w)], ink); R.glowPoly([at(j, h * 0.72, w), at(j + 1, h * 0.72, w), tip], up); }
+/** El brillo del oro: cada cara según hacia dónde mira, de la sombra tostada al reflejo casi blanco. */
+const shine = (S, ink, n) => { const k = S.shade[0] + S.shade[1] * max(0, n[2]) + S.shade[2] * (0.5 + 0.5 * (n[0] * 0.8 + n[1] * 0.6)); const c = tone(ink), l = tone(S.gleam); return hex(c.map((x, i) => (k > 1 ? x + (l[i] - x) * min(1, k - 1) : x * k))); };
+/** El marco de una pieza: `x` a lo ancho, `y` hacia donde mira, `z` hacia arriba; contra una pared, lo de arriba queda contra ella. */
+function stand(V, g) {
+  const H = V.isle.hollow, flat = Math.abs(g.n[2]) > 0.8, f = unit(flat ? [H.at[0] - g.p[0], H.at[1] - g.p[1], 0] : [g.n[0], g.n[1], g.n[2]]), up = flat ? [0, 0, 1] : unit([-f[0] * f[2], -f[1] * f[2], 1 - f[2] * f[2]]), x = cross(f, up);
+  return { x, y: f, z: up, to: (a, b, c) => [0, 1, 2].map((k) => g.p[k] + (x[k] * a + f[k] * b + up[k] * c) * g.k), dir: (a, b, c) => [0, 1, 2].map((k) => x[k] * a + f[k] * b + up[k] * c) };
+}
+/** Una caja de oro en el marco `F`: `[x, y, z0, z1, ancho, fondo]`, y a cuánto se angosta arriba. */
+function slab(R, S, F, [x, y, z0, z1, w, d, k = 1], ink) {
+  const c = (e, g, z, m) => F.to(x + e * w / 2 * m, y + g * d / 2 * m, z), Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  for (let i = 0; i < 4; i++) { const [a, b] = [Q[i], Q[(i + 1) % 4]]; R.glowPoly([c(...a, z0, 1), c(...b, z0, 1), c(...b, z1, k), c(...a, z1, k)], shine(S, ink, F.dir((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (1 - k) * 0.6))); }
+  R.glowPoly(Q.map((q) => c(...q, z1, k)), shine(S, ink, F.dir(0, 0, 1))); R.glowPoly(Q.map((q) => c(...q, z0, 1)), shine(S, ink, F.dir(0, 0, -1)));
+}
+/** Un disco repujado: el plato, su cordón, los anillos y las cuentas martilladas por detrás. */
+function disc(R, V, g) {
+  const S = V.isle.gold, D = S.disc, ink = pick(V.isle.inks.gold, g.c), n = g.n, s = unit(Math.abs(n[2]) > 0.8 ? [1, 0, 0] : [-n[1], n[0], 0]), t = cross(n, s), N = D.sides;
+  const at = (r, a, h) => [0, 1, 2].map((k) => g.p[k] + ((s[k] * cos(a) + t[k] * sin(a)) * r + n[k] * h) * g.k);
+  for (let i = 0; i < N; i++) {
+    const a = i / N * TAU, b = (i + 1) / N * TAU, m = (a + b) / 2, side = s.map((x, k) => x * cos(m) + t[k] * sin(m));
+    for (let j = 0; j + 1 < D.rings.length; j++) { const [r0, h0] = D.rings[j], [r1, h1] = D.rings[j + 1], q = unit(n.map((x, k) => x * (r1 - r0) + side[k] * (h0 - h1))); R.glowPoly(r0 ? [at(r0, a, h0), at(r0, b, h0), at(r1, b, h1), at(r1, a, h1)] : [at(0, 0, h0), at(r1, a, h1), at(r1, b, h1)], shine(S, ink, q)); }
+  }
+  for (const [n0, r, k] of D.beads) for (let i = 0; i < n0; i++) { const a = i / n0 * TAU, c = at(r, a, D.beadM), rim = (j) => { const q = j / 5 * TAU; return at(r + cos(q) * k, a + sin(q) * k / r, D.beadM * 0.3); }; for (let j = 0; j < 5; j++) { const q = (j + 0.5) / 5 * TAU; R.glowPoly([rim(j), rim(j + 1), c], shine(S, ink, unit(n.map((x, z) => x + (s[z] * cos(a + q) + t[z] * sin(a + q)) * 0.9)))); } }
+}
+/** Un puñado de pepitas: bultos de caras desparejas. */
+function nugget(R, V, g, i) {
+  const S = V.isle.gold, F = stand(V, g), n = 5;
+  for (let b = 0; b < S.nuggets; b++) {
+    const a = b * 2.4 + i, o = b ? 0.42 : 0, r = (b ? 0.16 + rnd(i, b) * 0.14 : 0.34), ink = pick(V.isle.inks.gold, i + b), c = [cos(a) * o, Math.abs(g.n[2]) > 0.8 ? sin(a) * o : 0.05, Math.abs(g.n[2]) > 0.8 ? 0 : sin(a) * o];
+    const v = (j, k) => { const q = (j % n) / n * TAU + k * 0.6, w = r * (k ? 0.62 : 1) * (0.8 + rnd(i * 7 + b, j % n, k) * 0.4); return [c[0] + cos(q) * w, c[1] + sin(q) * w, c[2] + (k ? r * 0.75 : -r * 0.2)]; }, top = [c[0], c[1], c[2] + r * 1.05];
+    const tri = (P) => { const W = P.map((p) => F.to(...p)), m = P[0].map((_, k) => P.reduce((q, p) => q + p[k], 0) / P.length - c[k]); R.glowPoly(W, shine(S, ink, unit(F.dir(...m)))); };
+    for (let j = 0; j < n; j++) { tri([v(j, 0), v(j + 1, 0), v(j + 1, 1), v(j, 1)]); tri([v(j, 1), v(j + 1, 1), top]); }
   }
 }
-export function gems(R, V) { gemsOf(V).forEach((g, i) => R.at(g.p[2] + 0.5, () => cluster(R, V, g, i))); }
-/** Los destellos: a cada rato, una punta chispea. */
+/** Las vetas: hilos de oro que serpentean por la peña y se parten en ramitas, sin cruzar una boca. */
+function veins(R, V, cut) {
+  const H = V.isle.hollow, S = V.isle.gold, K = V.isle.inks.vein, on = (a, z) => { const k = z < H.wallM ? 0.965 : 0.965 * Math.sqrt(max(0, 1 - ((z - H.wallM) / (H.highM - H.wallM)) ** 2)); return [H.at[0] + cos(a) * H.rM[0] * k, H.at[1] + sin(a) * H.rM[1] * k, H.floorM + z]; };
+  const thread = (a, z, n, dir, w, seed) => { let p = on(a, z); for (let i = 0; i < n && z < H.wallM + 3; i++) { a += dir * (0.02 + rnd(seed, i) * 0.06); z += 0.15 + rnd(seed, i, 1) * 0.7; if (rnd(seed, i, 2) < 0.4) dir = -dir; const from = p, q = on(a, z), m = p.map((x, k) => (x + q[k]) / 2); if (!cut(m) && !cut(q) && !cut(p)) R.at(q[2], () => R.glowLine([from, q], w * (1 - i / n * 0.6), pick(K, seed + i))); if (w > 0.1 && i % 5 === 3) thread(a, z, 5, -dir, w * 0.55, seed * 7 + i); p = q; } };
+  for (let i = 0; i < S.veins; i++) thread(i * 2.39996, 0.5 + rnd(i, 41) * (H.wallM - 6), 16, i % 2 ? 1 : -1, S.veinM * (0.7 + rnd(i, 42) * 0.7), i + 60);
+}
+export function gold(R, V, cut) {
+  veins(R, V, cut);
+  const S = V.isle.gold, K = V.isle.inks, rocky = litRig(R, rockLight(V));
+  goldOf(V).forEach((g, i) => R.at(g.p[2] + 0.5, () => {
+    if (g.what === "disco") return disc(R, V, g); const P = S.pieces[g.what]; if (!P) return nugget(R, V, g, i);
+    // las del piso, sobre su pedestal de piedra
+    const foot = Math.abs(g.n[2]) > 0.8 ? S.standM : 0, F = stand(V, foot ? { ...g, p: [g.p[0], g.p[1], g.p[2] + foot] } : g), ink = pick(K.gold, g.c);
+    if (foot) for (const [w, a, b] of S.stand) rocky.box(g.p[0], g.p[1], g.p[2] + foot * a, g.p[2] + foot * b, w * g.k, w * g.k, pick(K.room, g.c), Math.atan2(F.y[1], F.y[0]));
+    for (const q of P) { slab(R, S, F, q, ink); if (q[0] && q[7] !== 0) slab(R, S, F, [-q[0], ...q.slice(1)], ink); }
+  }));
+}
+/** Los destellos: a cada rato, una pieza chispea. */
 export function glints(R, V, t) {
-  if (R.shadow) return; const K = V.isle.inks, S = V.isle.gems;
-  gemsOf(V).forEach((g, i) => { const q = sin(t * 1.7 + i * 2.4) ** 15; if (q > 0.15) R.at(g.p[2] + 1, () => R.glow(g.p.map((x, k) => x + g.n[k] * g.k * 1.5), S.glintM * q, K.starlight)); });
+  if (R.shadow) return; const K = V.isle.inks, S = V.isle.gold;
+  goldOf(V).forEach((g, i) => { const q = sin(t * 1.7 + i * 2.4) ** 15; if (q > 0.15) R.at(g.p[2] + 1, () => R.glow(g.p.map((x, k) => x + g.n[k] * g.k * 1.5), S.glintM * q, K.starlight)); });
 }
 /** Los hongos que alumbran, al pie de los árboles del bosque de adentro. */
 export function shrooms(R, V) {

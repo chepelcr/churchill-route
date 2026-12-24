@@ -85,7 +85,7 @@ test("las uniones de los senderos quedan limpias: un descanso plano y cada brazo
   for (const J of G.joints) {
     const name = `${J.arms.map((a) => a.t.id)} en ${J.p.map((x) => x.toFixed(1))}`;
     for (const a of J.arms) for (const e of [-0.68, 0, 0.68]) for (let k = 0; k <= 1; k += 0.1) {
-      const q = a.q, p = [0, 1].map((i) => J.p[i] + (q.p[i] + q.s[i] * e * half - J.p[i]) * k); assert.ok(Math.abs(G.floorAt(...p, J.p[2]) - J.p[2]) < 0.05, `no es plano: ${name}`); assert.ok(!G.railAt(...p, J.p[2], 0.4), `una baranda en el paso: ${name}`);
+      const q = a.q, p = [0, 1].map((i) => J.p[i] + (q.p[i] + q.s[i] * e * half - J.p[i]) * k); assert.ok(Math.abs(G.floorAt(...p, J.p[2]) - J.p[2]) < 0.05, `no es plano: ${name}`); assert.ok(e || !G.railAt(...p, J.p[2], 0.45), `una baranda en el paso: ${name}`);
     }
     // el terreno no se asoma por encima del descanso, ni un brazo se le mete a otro
     for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, p = [J.p[0] + Math.cos(a) * 1.2, J.p[1] + Math.sin(a) * 1.2]; if (J.kind !== "ledge") assert.ok(G.height(...p) < J.p[2] + 0.12, `el suelo tapa ${name}: ${G.height(...p)}`); }
@@ -146,4 +146,16 @@ test("ninguna mata pisa el tablado ni le echa la copa encima, y todas llegan con
 test("ninguna piedra suelta queda atravesada en un sendero", () => {
   const V = FERIA.iriria.view3d, G = isleOf(V), I = V.isle;
   for (const [u, v, r] of I.stones) for (const t of G.trails) for (const q of t.rows) if (Math.abs(q.p[2] - G.height(u, v)) < 2) assert.ok(Math.hypot(q.p[0] - u, q.p[1] - v) > I.walk.halfM + r * 0.8, `la piedra de (${u}, ${v}) estorba en ${t.id}`);
+});
+
+test("nadie se mete en una baranda: por todo sendero, medio cuerpo antes ya no se pisa", () => {
+  const G = isleOf(V), W = V.isle.walk, gap = 0.6; let seen = 0;
+  for (const t of G.trails) for (const [i, q] of t.rows.entries()) {
+    const hung = !q.pad && (q.kind === "ledge" || (q.kind === "bridge" && (t.look === "rope" || t.look === "hanging")));
+    for (const e of [-1, 1]) {
+      const at = (x) => [q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x, q.p[2]]; if (hung ? G.jointAt(...at(1)) || G.along(...at(1), W.halfM).some((o) => o.q.trail !== t) : !G.rails(t).at(i, e)) continue;
+      seen++; for (let x = W.halfM + W.fence.outM - gap + 0.12; x < W.halfM; x += 0.1) assert.ok(G.railAt(...at(x), gap), `${t.id} fila ${i}: a ${x.toFixed(2)} m del centro se mete en la baranda`);
+    }
+  }
+  assert.ok(seen > 1000);
 });

@@ -16,7 +16,7 @@ const r = await page.evaluate(async () => {
     for (const off of [-1.4, -0.9, -0.4, 0, 0.4, 0.9, 1.4]) for (const skew of [-0.5, 0, 0.5]) {
       // del portón de la Tuca se sale ya del otro lado: por él no se vuelve a entrar
       const deck = path.length < 3, i0 = id === "muelle" ? 5 : 2, p = path[deck ? 0 : i0], q = path[Math.min(i0 + 6, path.length - 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
-      const st = deck ? path[0] : [p[0] - d[0] * 1, p[1] - d[1] * 1, p[2]];
+      const st = deck ? path[0] : p;   // sobre el sendero: un metro atrás en línea recta, en una curva, ya era la baranda
       [a.x, a.y] = K.fromIsle(st[0] - d[1] * off, st[1] + d[0] * off); w.isleZ = !deck ? level + p[2] : null; w.footHeightM = 0; w.vx = w.vy = 0; w.cam = null;
       if (!P.parkWalkFloor) break; n++; let z0 = null, far = 0;
       for (let t = 0; t < 200; t++) {

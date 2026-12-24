@@ -9,9 +9,12 @@ import { flumePosts, forest, garden, inTree, isleOf, postHits, signsOf, speakers
 import { FACING_OFFSET } from "./attractionContact.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
+import SIM from "../content/simulation.json" with { type: "json" };
 import { t } from "../i18n/index.js";
 
 const V = FERIA.iriria.view3d, I = V.isle, { hypot, min, max, cos, sin, floor } = Math;
+// a cuánto de una baranda queda el centro de quien camina: medio cuerpo y el tubo, como en el tablado
+const RAIL_M = SIM.onFoot.railGapM;
 const place = () => (W.ATTRACTIONS || []).find((A) => A.kind === "iriria");
 let frame = null;
 function frameOf() {
@@ -73,7 +76,7 @@ export function isleFooting(x, y, z, body) {
   // una ladera muy parada no se sube: hay que buscar el sendero
   if (!path && Math.abs(f - G.height(u, v)) < 0.05 && hypot(...G.slope(u, v)) > I.climbK) return false;
   if (path && G.near(u, v, 1.3).some((q) => q.z - f < 2 && q.z - f > -0.6)) return false;
-  if (G.railAt(u, v, f, body)) return false;
+  if (G.railAt(u, v, f, RAIL_M)) return false;
   if (postHits(V, u, v, f)) return false;
   // por donde pasan las góndolas a ras del suelo, no
   const O = G.cableNear(u, v, 2.7 + body); if (O && O.q.kind === "air" && O.q.p[2] - f < 2.4 && f - O.q.p[2] < 3.4) return false;
@@ -85,7 +88,7 @@ export function isletFooting(x, y, body) {
   // la góndola sale del islote bajita: debajo de ella no se para nadie
   const O = isleOf(V).cableNear(...p, 2.7 + body); if (O && O.q.p[2] - FERIA.teleferico.view3d.cabin.bellyM < 2.2) return false;
   if (Y.gaps.some(([u, v, m]) => hypot(p[0] - u, p[1] - v) < m)) return true;
-  for (const r of [Y.ring, ...Y.necks.flatMap(([u, m, from]) => [-1, 1].map((e) => [from, Y.neckV[1]].map((v) => [u + e * m, v])))]) for (let i = 0; i < r.length - (r === Y.ring ? 0 : 1); i++) if (toLine(p, r[i], r[(i + 1) % r.length]) < body) return false;
+  for (const r of [Y.ring, ...Y.necks.flatMap(([u, m, from]) => [-1, 1].map((e) => [from, Y.neckV[1]].map((v) => [u + e * m, v])))]) for (let i = 0; i < r.length - (r === Y.ring ? 0 : 1); i++) if (toLine(p, r[i], r[(i + 1) % r.length]) < RAIL_M) return false;
   return !solidsNear(...p).some((s) => (s[4] ? inTree(V, s[4], ...p, Y.topM) : hypot(p[0] - s[0], p[1] - s[1]) < s[2] + body));
 }
 const toLine = ([u, v], a, b) => { const du = b[0] - a[0], dv = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return hypot(u - a[0] - du * k, v - a[1] - dv * k); };
@@ -97,8 +100,14 @@ export function isleRoof(x, y, z) {
   const p = onIsle(x, y); if (!p) return null;
   const G = isleOf(V), level = isleLevel(), h = z - level, H = G.hallAt(...p, h + 1, 0.94);
   if (H) { const q = hypot((p[0] - H.at[0]) / H.rM[0], (p[1] - H.at[1]) / H.rM[1]); return level + H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(max(0, 1 - q * q)); }
-  for (const { q, d } of G.along(...p, I.walk.tunnel.halfM)) if (q.kind === "tunnel" && Math.abs(q.p[2] - h) < 1.5) return level + q.p[2] + I.walk.tunnel.heightM * Math.sqrt(max(0, 1 - (d / I.walk.tunnel.halfM) ** 2));
-  return null;
+  // la bóveda la da la fila que se tiene encima, no la primera que aparezca: con una de más allá salía bajita y la cámara se pegaba
+  let top = null;
+  for (const { q } of G.along(...p, I.walk.tunnel.halfM)) {
+    const du = p[0] - q.p[0], dv = p[1] - q.p[1], x = du * q.s[0] + dv * q.s[1];
+    // (las primeras tablas del balcón, antes de la pared del salón, siguen bajo la boca)
+    if ((q.kind === "tunnel" || q.kind === "ledge") && Math.abs(q.p[2] - h) < 2.8 && Math.abs(du * q.f[0] + dv * q.f[1]) < 0.6) top = max(top ?? -1e9, level + q.p[2] + I.walk.tunnel.heightM * Math.sqrt(max(0, 1 - (x / I.walk.tunnel.halfM) ** 2)));
+  }
+  return top;
 }
 /** ¿Cabe el ojo de la cámara en (x, y) a `eyeZ`, con la persona pisando a `z`? null si no es la isla. */
 export function isleCameraClear(x, y, eyeZ, z) {

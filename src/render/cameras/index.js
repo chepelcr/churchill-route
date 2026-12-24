@@ -261,7 +261,9 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   let limit = back;
   // adentro de una cueva el brazo se encoge, y el ojo sube o baja con lo que de verdad mide: si no, se pegaba al techo
   const covered = isleRoof(actor.x, actor.y, height) !== null, armM = covered && walk.cam ? Math.min(wantM, Math.max(1.2, walk.cam.dist / ppm)) : wantM;
-  const tilt = Math.sin(walk.cameraPitch), wantZ = height + C.eyeUpM + tilt * armM;
+  const tilt = Math.sin(walk.cameraPitch), wantZ = height + C.eyeUpM + tilt * armM
+    // donde no cabe el brazo, el ojo sube por encima del hombro en vez de meterse en la persona
+    + (covered ? Math.max(0, 1 - armM / C.shoulderM) * C.shoulderUpM : 0);
   for (let step = C.probeStepM * ppm; step < back; step += C.probeStepM * ppm) {
     if (!parkCameraClear(actor.x - c * step, actor.y - s * step, wantZ)) { limit = Math.max(0, step - C.clearM * ppm); break; }
   }
@@ -282,7 +284,9 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   if (od > cam.dist + 0.01 && od > 0) { cam.x = actor.x + ox / od * cam.dist; cam.y = actor.y + oy / od * cam.dist; }
   // adentro de un túnel o del cerro, el ojo no pasa del techo
   const roof = isleRoof(cam.x, cam.y, height);
-  const eyeZ = Math.min(roof === null ? Infinity : roof - 0.45, Math.max(parkWalkFloor(cam.x, cam.y) + 0.62, wantZ));
+  // …y el suelo del cerro, que ahí queda por encima, no lo empuja contra la bóveda
+  const floor = parkWalkFloor(cam.x, cam.y) + 0.62;
+  const eyeZ = Math.min(roof === null ? Infinity : roof - 0.45, Math.max(roof === null ? floor : Math.min(floor, height + C.coverUpM), wantZ));
   cam.z = cam.z === null ? eyeZ : cam.z + (eyeZ - cam.z) * (1 - Math.exp(-k * C.floorRate));
   cam.fov += (C.fovDeg + (walk.running ? C.runFovDeg : 0) - cam.fov) * (1 - Math.exp(-k * 4));
   const local = walk.progress;

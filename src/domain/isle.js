@@ -270,13 +270,20 @@ export function isleOf(V) {
     const shutRows = [new Set(), new Set()]; for (const r of list) for (let i = r.a; i <= r.b; i++) shutRows[r.e > 0 ? 1 : 0].add(i);
     const res = { list, at: (i, side) => shutRows[side > 0 ? 1 : 0].has(i) }; fences.set(t, res); return res;
   };
-  /** ¿Hay una baranda en (u, v), con los pies a `z`? */
-  const railAt = (u, v, z, body) => (out.yards().fenced(u, v, body * 0.6) && Math.abs(height(u, v) - z) < 1.3)
+  /** ¿Hay una baranda a menos de `body` metros (en las esquinas de una unión, que son angostas, un poco menos) de (u, v), con los pies a `z`? */
+  const railAt = (u, v, z, body) => (out.yards().fenced(u, v, body) && Math.abs(height(u, v) - z) < 1.3)
     // debajo de un puente bajito no se cabe (quien va por él, sí)
-    || !along(u, v, W.halfM).some(({ q }) => Math.abs(q.p[2] - z) < 0.6) && along(u, v, W.halfM + F.outM).some(({ q }) => q.kind === "bridge" && q.p[2] - z > 0.7 && q.p[2] - z < 2) || joints.some((J) => Math.abs(J.p[2] - z) < 1.3 && hypot(u - J.p[0], v - J.p[1]) < J.r + 1 && J.sides.some(([a, b]) => { const x = b[0] - a[0], y = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * x + (v - a[1]) * y) / (x * x + y * y))); return hypot(a[0] + x * k - u, a[1] + y * k - v) < body * 0.6; })) || along(u, v, W.halfM + F.outM + 0.5).some(({ q }) => {
+    || !along(u, v, W.halfM).some(({ q }) => Math.abs(q.p[2] - z) < 0.6) && along(u, v, W.halfM + F.outM).some(({ q }) => q.kind === "bridge" && q.p[2] - z > 0.7 && q.p[2] - z < 2) || joints.some((J) => Math.abs(J.p[2] - z) < 1.3 && hypot(u - J.p[0], v - J.p[1]) < J.r + 1 && J.sides.some(([a, b]) => { const x = b[0] - a[0], y = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * x + (v - a[1]) * y) / (x * x + y * y))); return hypot(a[0] + x * k - u, a[1] + y * k - v) < body * 0.75; })) || along(u, v, W.halfM + F.outM + 0.5).some(({ q }) => {
     const x = (u - q.p[0]) * q.s[0] + (v - q.p[1]) * q.s[1], y = (u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1];
-    return Math.abs(y) < 0.3 && Math.abs(q.p[2] - z) < 1.3 && Math.abs(Math.abs(x) - W.halfM - F.outM) < body * 0.6 && rails(q.trail).at(q.i, x);
-  });
+    return Math.abs(y) < 0.3 && Math.abs(q.p[2] - z) < 1.3 && Math.abs(Math.abs(x) - W.halfM - F.outM) < body && rails(q.trail).at(q.i, x);
+  }) || edgeAt(u, v, z, body);
+  // los puentes de mecate, el colgante y los balcones llevan la suya en la orilla, de punta a punta
+  const edgeAt = (u, v, z, body) => {
+    if (jointAt(u, v, z)) return false;
+    // de cada sendero, la fila que se tiene al lado
+    const by = new Map(); for (const { q } of along(u, v, W.halfM)) if (Math.abs(q.p[2] - z) < 0.6) { const y = Math.abs((u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]); if (!(by.get(q.trail)?.y <= y)) by.set(q.trail, { q, y, x: Math.abs((u - q.p[0]) * q.s[0] + (v - q.p[1]) * q.s[1]) }); }
+    return by.size > 0 && [...by.values()].every(({ q, x }) => !q.pad && (q.kind === "ledge" || (q.kind === "bridge" && (q.trail.look === "rope" || q.trail.look === "hanging"))) && x > W.halfM - body);
+  };
   /** ¿Es suelo seco de la cala? Ahí se camina aunque esté más bajo que el resto de la isla. */
   const onCove = (u, v) => coveOut(u, v) < 4 && pondWet(Q.lagoon, u, v) > 0.5 && height(u, v) > Q.groundM - 0.35;
   const out = { isletOut, coveOut, joints, padAt, jointAt, flume: FL, ridgeAt, onCove, rails, railAt, cable, cableNear, opens, halls, hallAt, hollow, floorAt, T, raw, height, near, along, trails, caves, inside, shore, box, biome, knot, slope, wave };

@@ -20,8 +20,10 @@ export function cutter(V, which = null) {
     const r = G.T.rows[q.i], d = p.map((x, k) => x - r.p[k]), on = (a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2], z = on(r.up);
     return Math.abs(on(r.f)) < 0.6 && z > -1.7 && hypot(on(side3(r)) / N.halfM, max(0, z) / N.heightM) < 0.99;
   });
+  // el túnel termina un poco antes de la pared del salón: la boca se abre también en las primeras tablas del balcón
+  const mouthRow = (q) => q.kind === "ledge" && [1, 2, 3, 4, 5, 6].some((k) => q.trail.rows[q.i - k]?.kind === "tunnel" || q.trail.rows[q.i + k]?.kind === "tunnel");
   const walk = (p) => G.along(p[0], p[1], W.halfM + 0.4).some(({ q }) => {
-    if (q.kind !== "tunnel") return false;
+    if (q.kind !== "tunnel" && !mouthRow(q)) return false;
     const u = p[0] - q.p[0], v = p[1] - q.p[1], z = p[2] - q.p[2];
     return Math.abs(u * q.f[0] + v * q.f[1]) < 0.7 && z > -0.1 && hypot((u * q.s[0] + v * q.s[1]) / W.halfM, z / W.heightM) < 0.99;
   });

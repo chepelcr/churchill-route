@@ -315,7 +315,10 @@ export function setupPerspective(canvas) {
     // profundidad y el suelo de cerca, el cordón y el pie de cada pared titilan. Nada de lo que se levanta pasa de
     // `TALLEST_M`, así que lo que está más cerca que eso del ojo no existe
     const above = camera.position.y - W.groundZAt(camera.position.x * W.PX_PER_M, camera.position.z * W.PX_PER_M);
-    const near = shot?.nearM || clamp((above - TALLEST_M) * 0.5, 0.09, 40);
+    // …y a pie la altura es la del ojo SOBRE QUIEN CAMINA: en la cumbre de la isla, a más de 40 m del mar, medida contra
+    // el suelo del mundo borraba a la persona, las gradas y la peña, y se veía la bóveda de adentro del cerro
+    const over = onGround() && shot?.aim ? Math.min(above, camera.position.y - shot.aim[2]) : above;
+    const near = shot?.nearM || clamp((over - TALLEST_M) * 0.5, 0.09, 40);
     if (Math.abs(camera.near - near) > 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
     // …y LA SOMBRA CUBRE LO QUE SE VE: de cerca, `SHADOW_M` a cada lado del punto que se mira; desde arriba, el suelo
     // que encuadra la apertura (si no, de la vista de toda la cuadra los bordes salían sin sombras)

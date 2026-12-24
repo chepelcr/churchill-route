@@ -14,6 +14,9 @@ import { FPS, SHOTS, BARS } from "./plan.js";
 const [frames, music, out] = process.argv.slice(2), root = path.resolve(import.meta.dirname, "../..");
 const dj = JSON.parse(fs.readFileSync(path.join(root, "src/assets/audio.json"))).voices.dj, bar = 240 / (dj.bpm || dj.songs[0].bpm);
 const total = fs.readdirSync(frames).filter((f) => /^\d+\.jpg$/.test(f)).length / FPS, main = Math.round(BARS * bar * FPS) / FPS;
+// una música hecha con un plan viejo deja el final en silencio
+const sound = +execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", music]);
+if (sound < total - 1.5) throw new Error(`la música dura ${sound.toFixed(1)} s y el reel ${total.toFixed(1)}: volvé a sacarla con el MIX de plan.js`);
 const NAMES = { iriria: "Viaje a Iriria", loop: "¡De cabeza!", tuca: "La Tuca Loca", teleferico: "El teleférico", martillo: "El Martillo", barco: "El barco", rueda: "La rueda", tazas: "Tazas locas", carrusel: "El carrusel", pulpo: "El pulpo", dj: "DJ Urtech" };
 const css = `${FONTS}${BRAND_CSS}
 *{margin:0;box-sizing:border-box}body{width:1080px;height:1920px;font-family:G;font-weight:700;color:var(--white);text-align:center;position:relative}

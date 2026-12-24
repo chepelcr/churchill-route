@@ -1,6 +1,6 @@
 import { occupied } from "../game/villaGuests.js";
 import { mounts, isSleigh, rideDuration, boarding, docking } from "../domain/carousel.js";
-import HolidayLibrary from "./HolidayLibrary.jsx";
+import LanternWorkshop from "./LanternWorkshop.jsx";
 import CoinIcon from "./CoinIcon.jsx";
 import Icon from "./Icon.jsx";
 import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
@@ -147,7 +147,7 @@ export default function ParkWalkControls() {
           openPhoto(walk);
         }}>{t("holiday.camera")}</button>}
       </div>}
-      {walk.library && <HolidayLibrary workshop onEquip={() => { walk.library = false; visit(walk, "lantern"); }} onClose={() => { walk.library = false; }} />}
+      {walk.library && <LanternWorkshop onEquip={() => { walk.library = false; visit(walk, "lantern"); }} onClose={() => { walk.library = false; }} />}
       {controls && <div className="park-stick" role="group" aria-label={t("park.joystick")}
         onPointerDown={(e) => {
           if (joystick.current != null) return;

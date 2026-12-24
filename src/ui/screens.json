@@ -216,6 +216,12 @@
       "background": "editorScreenBg",
       "_why": "Lo que se ve mientras un código QR o un enlace abre su lugar (`progression.json → launch`). Entra sola: el bloque de error sólo sale si el lugar no se pudo abrir.",
       "slots": [
+        {
+          "id": "reward",
+          "region": "footer",
+          "when": "rewarded",
+          "note": "un código que sólo entrega un regalo: dice qué se recibió"
+        },
         { "id": "invite", "region": "main" },
         { "id": "status", "region": "footer", "when": "loading" },
         { "id": "error", "region": "footer", "when": "failed" }
@@ -239,14 +245,14 @@
       "name": "Pausa",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "Los cuatro botones son slots propios porque el ORDEN de una fila de botones es una decisión de diseño —cuál queda de primero es cuál se pulsa sin mirar— y uno de ellos ya era condicional.",
+      "_why": "LA PAUSA ES UNA PÁGINA con la forma de `profile`: tu personaje a la izquierda con «Editar»; a la derecha, seguir jugando, Ajustes y el menú principal sobre la tarjeta de la biblioteca. El orden de una fila de botones es una decisión de diseño, y por eso cada botón es su propio slot.",
       "slots": [
         {
-          "id": "title",
-          "region": "main"
+          "id": "avatar",
+          "region": "avatar"
         },
         {
-          "id": "body",
+          "id": "name",
           "region": "main"
         },
         {
@@ -261,11 +267,15 @@
         },
         {
           "id": "settings",
-          "region": "actions"
+          "region": "menu"
         },
         {
           "id": "quit",
-          "region": "actions"
+          "region": "menu"
+        },
+        {
+          "id": "library",
+          "region": "library"
         }
       ]
     },
@@ -689,20 +699,8 @@
       "name": "Tu perfil",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "TU PERSONAJE ES EL BOTÓN DE EDITARLO: con mouse, pasar por encima muestra el lápiz y el clic abre el editor; con el dedo, el primer toque muestra el botón tres segundos y el segundo lo abre. La BARRA sí son bloques —cuáles acciones se ofrecen es una decisión de esta pantalla— y su orden es el del DOM, de izquierda a derecha: ajustes, editar, sesión (o sea, leída de derecha a izquierda: sesión, editar, ajustes). En la bienvenida (`firstTime`) no hay barra ni vuelta: se pide el nombre y se sigue.",
+      "_why": "LA MISMA FORMA QUE LA PAUSA: tu personaje a la izquierda con «Editar» y, a la derecha, tu nombre, Ajustes y el menú principal, la biblioteca y el canje de un código. Arriba sólo queda la sesión, cuando las cuentas están habilitadas. En la bienvenida (`firstTime`) se pide el nombre y se sigue.",
       "slots": [
-        {
-          "id": "settings",
-          "region": "nav",
-          "when": "returning",
-          "note": "Ajustes vive aquí desde que salió de la portada; al cerrarlo se vuelve al perfil"
-        },
-        {
-          "id": "edit",
-          "region": "nav",
-          "when": "returning",
-          "note": "edita el nombre ahí mismo, con Guardar o Cancelar"
-        },
         {
           "id": "session",
           "region": "nav",
@@ -714,12 +712,6 @@
           "region": "avatar"
         },
         {
-          "id": "turn",
-          "region": "avatar",
-          "when": "returning",
-          "note": "girar, verlo en 3D, girar: la misma fila que el editor"
-        },
-        {
           "id": "ask",
           "region": "main",
           "when": "firstTime"
@@ -727,11 +719,6 @@
         {
           "id": "name",
           "region": "main"
-        },
-        {
-          "id": "hint",
-          "region": "main",
-          "when": "showHint"
         },
         {
           "id": "storage",
@@ -748,6 +735,63 @@
           "id": "next",
           "region": "actions",
           "when": "firstTime"
+        },
+        {
+          "id": "settings",
+          "region": "menu",
+          "when": "browsing",
+          "note": "al cerrarlo se vuelve al perfil"
+        },
+        {
+          "id": "menu",
+          "region": "menu",
+          "when": "browsing"
+        },
+        {
+          "id": "library",
+          "region": "library",
+          "when": "browsing",
+          "note": "tus últimas fotos; abre la pantalla `library`"
+        },
+        {
+          "id": "redeem",
+          "region": "library",
+          "when": "browsing",
+          "note": "el código de un QR escrito a mano: `progression.json → launch.links`"
+        }
+      ]
+    },
+    "library": {
+      "name": "Biblioteca",
+      "accent": "gold",
+      "background": "editorScreenBg",
+      "_why": "Tus fotos en cuadrícula y tus objetos de la temporada. Las dos pestañas son el marco; lo que va debajo son bloques. Vuelve a donde se abrió: el perfil o la pausa.",
+      "slots": [
+        {
+          "id": "failed",
+          "region": "main",
+          "when": "failed"
+        },
+        {
+          "id": "empty",
+          "region": "main",
+          "when": "noPhotos"
+        },
+        {
+          "id": "photos",
+          "region": "main",
+          "when": "hasPhotos",
+          "note": "la cuadrícula, o la foto abierta con descargar y eliminar"
+        },
+        {
+          "id": "objects",
+          "region": "main",
+          "when": "showObjects"
+        },
+        {
+          "id": "local",
+          "region": "main",
+          "when": "browsing"
         }
       ]
     },

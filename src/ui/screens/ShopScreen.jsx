@@ -3,7 +3,7 @@ import { SportShelf, sportGear, SportStage } from "../SportKit.jsx";
 import { WearShelf, WearStage, putOn, wearName, wearing } from "../WearShelf.jsx";
 import FOOTBALL from "../../content/football.json";
 import CategoryBar from "../CategoryBar.jsx";
-import HolidayLibrary from "../HolidayLibrary.jsx";
+import LanternWorkshop from "../LanternWorkshop.jsx";
 import React, { useState, useEffect } from "react";
 import { PixelCells } from "../avatar/PixelAvatar.jsx";
 import { composeAvatar, cropSprite, DEFAULT_AVATAR } from "../../avatar/index.js";
@@ -349,7 +349,7 @@ export default function ShopScreen({ onBack, deepLink, player, saveProfile }) {
           {slot("main")}
         </div>
       </Workshop>
-      {library && <HolidayLibrary onClose={() => setLibrary(false)} workshop />}
+      {library && <LanternWorkshop onClose={() => setLibrary(false)} />}
       {slot("modal")}
     </>
   );

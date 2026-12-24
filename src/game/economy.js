@@ -165,7 +165,7 @@ export const economy = {
     for (const id of state.progress.gifts) if (links[id]?.gift?.ridePasses && !remote.gifts.includes(id)) await remote.claim(id, rides.filter((r) => !mine.includes(r)));
     state.progress.ridePasses = [];
     if (!here()) { emit(); return; }
-    account = { get ridePasses() { return remote.passes; }, use: remote.use }; ticket = null;
+    account = { get ridePasses() { return remote.passes; }, use: remote.use, claim: remote.claim }; ticket = null;
     emit();
   },
   /** Salió de la cuenta: sus pases se quedan en ella. */
@@ -187,11 +187,22 @@ export const economy = {
     emit();
     return true;
   },
+  /** El regalo de un enlace o de un código escrito. Devuelve LO QUE SE RECIBIÓ, por clase, o null si ya se había canjeado. Con
+   *  cuenta, los pases los da el servidor, una vez por cuenta; sin ella, una vez por aparato. */
+  async claimLaunch(id, gift = {}, rides = []) {
+    if (account && gift.ridePasses) {
+      const granted = await account.claim(id);
+      this.claimGift(id, granted ? { ...gift, ridePasses: false } : {});
+      if (!granted) return null;
+    } else if (!this.claimGift(id, gift, rides)) return null;
+    return { ...gift, ...(gift.ridePasses && { ridePasses: rides.length }) };
+  },
   /** Un regalo, una vez por aparato: el de un enlace (`app/launch.js`: un pase por cada juego de `rides`) o un hallazgo (`coins`). */
-  claimGift(id, { ridePasses, coins } = {}, rides = []) {
+  claimGift(id, { ridePasses, coins, accessories = [] } = {}, rides = []) {
     if (state.progress.gifts.includes(id)) return false;
     state.progress.gifts.push(id);
     if (coins) this.addCoins(coins);
+    state.progress.ownedItems = [...new Set([...(state.progress.ownedItems || []), ...accessories.map((a) => "acc-" + a)])];
     if (ridePasses) state.progress.ridePasses = [...new Set([...state.progress.ridePasses, ...rides])];
     emit();
     return true;

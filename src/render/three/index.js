@@ -410,7 +410,7 @@ export function setupPerspective(canvas) {
       renderer.autoClear = true;
     } else renderer.render(scene, camera);
     // la foto a pie o la de la vuelta en el carrusel: las dos son lo que está en pantalla
-    capturePhoto(state.parkWalk?.photo || state.parkWalk?.visit?.snap, renderer.domElement);
+    capturePhoto(state.parkWalk?.photo || state.parkWalk?.visit?.snap, renderer.domElement, state.parkWalk?.place === "feria" ? "feria" : "mora");
     return true;
   }
 

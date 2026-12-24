@@ -20,7 +20,7 @@ export const listPhotos = () => album("readonly", store => store.getAll());
 export const removePhoto = date => album("readwrite", store => store.delete(date));
 
 // Consumir la solicitud dentro del cuadro, antes de que WebGL descarte el buffer.
-export function capturePhoto(photo, canvas) {
+export function capturePhoto(photo, canvas, place = "mora") {
   if (!photo?.pending) return;
   photo.pending = false;
   delete photo.failedBlob;
@@ -29,7 +29,7 @@ export function capturePhoto(photo, canvas) {
   try {
     canvas.toBlob(blob => {
       if (!blob) return fail();
-      album("readwrite", store => store.add({ date: Date.now(), blob, subject, place: "mora" }))
+      album("readwrite", store => store.add({ date: Date.now(), blob, subject, place }))
         .then(() => { photo.status = "saved"; }, () => { photo.failedBlob = blob; fail(); });
     }, "image/jpeg", 0.94);
   } catch { fail(); }

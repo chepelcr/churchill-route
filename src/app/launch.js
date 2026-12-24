@@ -8,14 +8,29 @@ import PROGRESSION from "../content/progression.json" with { type: "json" };
 
 const L = PROGRESSION.launch;
 export const LINKS = L.links;
-/** A dónde sabe llevar el juego; cada uno lo implementa `App.jsx`. */
-export const DESTINATIONS = ["feria", "villa"];
+/** Los lugares del mundo a los que se entra de una vez, y todo a lo que puede llevar un código; `App.jsx` implementa cada uno.
+ *  Un código sin `to` sólo entrega su regalo. */
+export const PLACES = ["feria", "villa"];
+export const DESTINATIONS = [...PLACES, "shop", "avatar"];
+/** Las clases de regalo: `ridePasses` (true), `coins` (cuántas), `accessories` (ids de la tienda). Cada una tiene su renglón en
+ *  `ui/RewardNotice.jsx` y la entrega `economy.claimLaunch`. */
+export const GIFTS = ["ridePasses", "coins", "accessories"];
 
 /** El enlace de una dirección: { id, to, gift, … }, o null si no trae uno conocido. */
 export function readLaunch(search = globalThis.location?.search || "") {
-  const id = new URLSearchParams(search).get(L.param)?.trim().toLowerCase();
+  return byId(new URLSearchParams(search).get(L.param));
+}
+
+/** El de un código escrito a mano (`ui/RedeemCode.jsx`): su nombre, o la dirección entera pegada. */
+export function findLink(code) {
+  const query = code.indexOf("?");
+  return query < 0 ? byId(code) : readLaunch(code.slice(query).trim());
+}
+
+function byId(raw) {
+  const id = raw?.replace(/\s+/g, "").toLowerCase();
   const link = id && Object.hasOwn(L.links, id) ? L.links[id] : null;
-  return link && DESTINATIONS.includes(link.to) ? { id, ...link } : null;
+  return link && (!link.to || DESTINATIONS.includes(link.to)) ? { id, ...link } : null;
 }
 
 /** Ya se usó: se quita de la barra, para que recargar abra la portada como siempre. */

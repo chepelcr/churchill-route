@@ -146,6 +146,8 @@ class UIScreen(StrEnum):
     # abre PROFILE desde el círculo de la derecha; Ajustes se abre desde ahí.
     PROFILE = "profile"
     AVATAR = "avatar"
+    # Tus fotos y objetos; se abre desde el perfil y desde la pausa.
+    LIBRARY = "library"
 
 
 class CoinType(StrEnum):

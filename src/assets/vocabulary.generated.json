@@ -241,7 +241,8 @@
       "shop",
       "railway",
       "profile",
-      "avatar"
+      "avatar",
+      "library"
     ],
     "COIN_TYPE": [
       "gold",

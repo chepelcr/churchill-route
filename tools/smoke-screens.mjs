@@ -156,13 +156,57 @@ report.push("title");
 // ---- tu perfil, Ajustes y el editor ------------------------------------------
 await click(".title-tools .avatar-pill");
 if (await screen() !== "profile") fail("title: el círculo no abre el perfil");
-// LA BARRA, en el DOM de izquierda a derecha: ajustes y editar. La de sesión espera a las cuentas.
-const navButtons = await count(".profile-nav .tool-pill");
-if (navButtons !== 2) fail(`profile: la barra tiene ${navButtons} botones y sin cuentas son 2 (ajustes, editar)`);
-await click(".profile-nav .tool-pill", 1);                   // editar el nombre
+// SIN BARRA ARRIBA: Ajustes y el menú principal van sobre la biblioteca; la sesión espera a las cuentas
+if (await count(".profile-page .page-head button")) fail("profile: sin cuentas, la cabecera no lleva botones");
+await seen(".profile-menu .btn", 2, "profile: ajustes y menú principal");
+await seen(".library-card .library-preview", 4, "profile.library: la tarjeta con sus fotos");
+await click(".profile-name-row .tool-pill");                 // editar el nombre
 await seen(".profile-name-input:not(.profile-age-input)", 1, "profile.edit: el nombre se edita ahí mismo");
 await click(".profile-name-actions .btn.secondary");         // cancelar
-await click(".profile-nav .tool-pill", 0);                   // ajustes
+// CANJEAR A MANO: un código que no existe lo dice; el de verdad da los pases una sola vez
+const redeem = async (code) => { await page.locator(".redeem input").fill(code); await click(".redeem .btn"); };
+const ridePasses = () => page.evaluate(() => window.Game.state.progress.ridePasses.length);
+await redeem("nada");
+await seen(".redeem [role=status].warn", 1, "redeem: un código que no existe avisa");
+if (await ridePasses()) fail("redeem: un código inventado dio pases");
+await redeem(" UrTech ");
+const givenPasses = await ridePasses();
+if (givenPasses < 10) fail(`redeem: el código dio ${givenPasses} pases`);
+await seen("dialog.reward li", 1, "reward: el aviso dice qué se recibió");
+await seen("dialog.reward .reward-actions .btn", 2, "reward: ir a su lugar o volver al menú");
+await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+await redeem("https://churchill.jcampos.dev/?qr=urtech");
+if (await ridePasses() !== givenPasses) fail("redeem: canjear otra vez cambió los pases");
+if (await count("dialog.reward li")) fail("reward: un código repetido dice que entregó algo");
+await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+if (await screen() !== "profile" || await count("dialog.reward")) fail("reward: cerrar el aviso no deja en el perfil");
+// LA BIBLIOTECA con dos fotos guardadas: la tarjeta las muestra, la página las abre y las elimina
+await page.evaluate(async () => {
+  const c = Object.assign(document.createElement("canvas"), { width: 320, height: 180 });
+  c.getContext("2d").fillRect(0, 0, 200, 180);
+  const blob = await new Promise((done) => c.toBlob(done, "image/jpeg"));
+  await new Promise((done, bad) => {
+    const open = indexedDB.open("churchill-park", 1);
+    open.onsuccess = () => { const tx = open.result.transaction("photos", "readwrite"); for (const [i, place] of ["mora", "feria"].entries()) tx.objectStore("photos").add({ date: Date.now() + i, blob, place }); tx.oncomplete = () => { open.result.close(); done(); }; tx.onerror = bad; };
+    open.onupgradeneeded = () => open.result.createObjectStore("photos", { keyPath: "date" });
+  });
+});
+await click(".library-card");
+if (await screen() !== "library") fail("profile: la tarjeta no abre la biblioteca");
+await seen(".library-tile img", 2, "library.photos: la cuadrícula");
+await click(".library-tile");
+await seen(".library-viewer img", 1, "library: la foto abierta");
+page.once("dialog", (d) => d.accept());
+await click(".library-viewer .btn", 2);
+if (await count(".library-tile") !== 1) fail("library: eliminar no quitó una foto");
+await click(".library-page .title-tools .btn", 1);
+await seen(".library-objects", 1, "library.objects");
+await page.keyboard.press("Escape"); await page.waitForTimeout(520);
+if (await screen() !== "profile") fail("library: Escape no vuelve al perfil");
+await arrives(".library-preview img");
+await seen(".library-preview img", 1, "library: la tarjeta muestra la foto que queda");
+report.push("library");
+await click(".profile-menu .btn", 0);                        // ajustes
 if (await screen() !== "settings") fail("profile: el engranaje no abre Ajustes");
 // LAS CUATRO PESTAÑAS SON REGIONES: cada una monta sus filas y ninguna queda vacía
 await seen(".page-card .avatar-tab", 4, "settings: las cuatro pestañas");
@@ -181,32 +225,13 @@ if (!stationLayout) fail("settings: todas las emisoras deben compartir una fila 
 report.push("settings");
 await click(".page-head .btn.secondary");
 if (await screen() !== "profile") fail("settings: al salir no volvió al perfil");
-// con el dedo: el primer toque muestra el botón, el segundo abre el editor; solo, se esconde a los 3 s
-const avatarButton = page.locator(".profile-avatar");
-const armed = () => avatarButton.evaluate((b) => b.classList.contains("armed"));
-const tap = async () => {
-  await avatarButton.dispatchEvent("pointerdown", { pointerType: "touch" });
-  await avatarButton.dispatchEvent("click");
-};
-await tap();
-await page.waitForTimeout(200);
-if (!(await armed())) fail("profile: el primer toque no muestra el botón de editar");
-if (await screen() !== "profile") fail("profile: el primer toque ya abrió el editor");
-await page.waitForTimeout(3300);
-if (await armed()) fail("profile: el botón de editar no se escondió a los 3 s");
-await tap();
-await page.waitForTimeout(150);
-await tap();
-await page.waitForTimeout(520);
-if (await screen() !== "avatar") fail("profile: el segundo toque no abrió el editor");
+await click(".profile-edit-avatar");
+if (await screen() !== "avatar") fail("profile: «Editar» no abre el editor");
 await click(".avatar-page .page-head .btn.secondary");
-await avatarButton.click();                                  // con mouse, directo
-await page.waitForTimeout(520);
-if (await screen() !== "avatar") fail("profile: con mouse el clic no abre el editor");
-await click(".avatar-page .page-head .btn.secondary");
+if (await screen() !== "profile") fail("avatar: «Volver» no lleva al perfil");
 report.push("profile");
-await click(".profile-page .page-head .btn.secondary");
-if (await screen() !== "title") fail("profile: «Volver» no lleva a la portada");
+await click(".profile-menu .btn", 1);
+if (await screen() !== "title") fail("profile: «Menú principal» no lleva a la portada");
 
 // ---- supporters / shop --------------------------------------------------------
 await page.locator(".more-items .tool-pill").last().click();        // mute
@@ -315,13 +340,18 @@ await seen(".hud-right .hud-btn", 3, "playing.tools");
 await seen(".district-tab", 1, "playing.districtTab");
 report.push("playing");
 
-// ---- paused: el HUD SIN sus botones + el panel -----------------------------
+// ---- paused: la página, y lo que se abre desde ella vuelve con la partida detenida
 await page.locator(".hud-right .hud-btn").last().click();
 await page.waitForTimeout(600);
-await seen(".pause-actions .btn", 3, "paused: los botones");
-const toolsWhilePaused = await count(".hud-right");
-if (toolsWhilePaused !== 0) {
-  fail("paused: el HUD dibujó sus botones — `canPause` debería apagar esa región");
+await seen(".pause-actions .btn", 1, "paused: continuar");
+await seen(".profile-menu .btn", 2, "paused: ajustes y menú principal");
+if (await count(".hud-right")) fail("paused: el HUD sigue detrás de la página");
+for (const [sel, i, name] of [[".profile-edit-avatar", 0, "avatar"], [".library-card", 0, "library"], [".profile-menu .btn", 0, "settings"]]) {
+  await click(".pause-page " + sel, i);
+  if (await screen() !== name) fail(`paused: no abre ${name}`);
+  if (!await page.evaluate(() => window.Game.state.paused && window.Game.state.running)) fail(`paused → ${name}: la partida no sigue detenida`);
+  await click(".page-head .btn.secondary");
+  if (await screen() !== "paused") fail(`${name}: no volvió a la pausa`);
 }
 report.push("paused");
 

@@ -133,7 +133,8 @@ const enterVilla = (stillHere) => enterOnFoot(stillHere, villaEntrance, { intro:
 const enterFeria = (stillHere) => enterOnFoot(stillHere, feriaEntrance, { place: FERIA_DESTINATION, intro: "feria" });
 /** Entrar por un enlace o un código (`app/launch.js`): el regalo queda guardado antes de abrir el lugar. */
 async function enterLaunch(link, stillHere) {
-  const gift = link.gift && economy.claimGift(link.id, link.gift, rideIds());
+  // si el servidor de la cuenta no contesta, se entra igual: el regalo queda para la próxima
+  const gift = link.gift && await economy.claimLaunch(link.id, link.gift, rideIds()).catch(() => false);
   if (!await { feria: enterFeria, villa: enterVilla }[link.to](stillHere)) return false;
   if (gift && state.parkWalk) state.parkWalk.welcome = t(`launch.${link.id}.gift`);   // se dice al terminar de bajar
   return true;

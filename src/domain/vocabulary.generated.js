@@ -267,8 +267,9 @@ export const UI_SCREEN = Object.freeze({
   RAILWAY: "railway",
   PROFILE: "profile",
   AVATAR: "avatar",
+  LIBRARY: "library",
 });
-export const UI_SCREEN_VALUES = Object.freeze(["boot", "intro", "title", "stagepick", "realmpick", "brief", "modebrief", "tutbrief", "vehpick", "passage", "launch", "penalties", "playing", "paused", "over", "settings", "supporters", "shop", "railway", "profile", "avatar"]);
+export const UI_SCREEN_VALUES = Object.freeze(["boot", "intro", "title", "stagepick", "realmpick", "brief", "modebrief", "tutbrief", "vehpick", "passage", "launch", "penalties", "playing", "paused", "over", "settings", "supporters", "shop", "railway", "profile", "avatar", "library"]);
 
 export const COIN_TYPE = Object.freeze({
   GOLD: "gold",

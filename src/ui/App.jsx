@@ -16,7 +16,7 @@ import ModeBrief from "./screens/ModeBrief.jsx";
 import RealmPick from "./screens/RealmPick.jsx";
 import LaunchScreen from "./screens/LaunchScreen.jsx";
 import ArrivalScreen from "./ArrivalScreen.jsx";
-import { LINKS as LAUNCH_LINKS, clearLaunch, readLaunch } from "../app/launch.js";
+import { LINKS as LAUNCH_LINKS, PLACES, clearLaunch, readLaunch } from "../app/launch.js";
 import PassageScreen from "./screens/PassageScreen.jsx";
 import PenaltiesScreen from "./screens/PenaltiesScreen.jsx";
 import TutorialBrief from "./screens/TutorialBrief.jsx";
@@ -24,6 +24,7 @@ import BootScreen from "./screens/BootScreen.jsx";
 import IntroScreen, { introSeen } from "./screens/IntroScreen.jsx";
 import ProfileScreen from "./screens/ProfileScreen.jsx";
 import AvatarScreen from "./screens/AvatarScreen.jsx";
+import LibraryScreen from "./screens/LibraryScreen.jsx";
 import RotatePrompt from "./RotatePrompt.jsx";
 import UpdateBanner from "./UpdateBanner.jsx";
 import SettingsScreen from "./screens/SettingsScreen.jsx";
@@ -122,7 +123,7 @@ export default function App() {
   };
 
   function leaveBoot() {
-    if (launch) { Game.prefetchParkWalk(); Game.warmIsle(); }   // el lugar se va cargando mientras se crea el perfil
+    if (PLACES.includes(launch?.to)) { Game.prefetchParkWalk(); Game.warmIsle(); }   // el lugar se va cargando mientras se crea el perfil
     if (!needsOnboarding()) setScreen(launch ? UI_SCREEN.LAUNCH : UI_SCREEN.TITLE);
     else if (launch) openProfileWelcome();
     else if (tutorialPlayed() || introSeen()) openProfileWelcome();
@@ -132,8 +133,11 @@ export default function App() {
   const [, setTick] = useState(0);
   const tickRef = useRef(0);
   const screenRef = useRef(screen);
-  // where Settings returns to (opened from title or from pause)
-  const settingsFrom = useRef(UI_SCREEN.TITLE);
+  // a dónde vuelven Ajustes, el editor del personaje y la biblioteca: el perfil o la pausa
+  const pageFrom = useRef(UI_SCREEN.PROFILE);
+  // la pausa y lo que se abre desde ella: la partida sigue detenida y el mundo no se pasea detrás
+  const inPause = screen === UI_SCREEN.PAUSED
+    || ([UI_SCREEN.SETTINGS, UI_SCREEN.AVATAR, UI_SCREEN.LIBRARY].includes(screen) && pageFrom.current === UI_SCREEN.PAUSED);
   const shopFrom = useRef(UI_SCREEN.TITLE);
   useEffect(() => { screenRef.current = screen; }, [screen]);
   useEffect(() => { Game.setPlayer(player); }, [player]);
@@ -225,8 +229,7 @@ export default function App() {
   // anything that pauses by writing the flag directly is undone the moment the
   // screen it opened lands here.
   useEffect(() => {
-    Game.state.paused = screen === UI_SCREEN.RAILWAY || screen === UI_SCREEN.PAUSED || screen === UI_SCREEN.PASSAGE || screen === UI_SCREEN.PENALTIES
-      || (screen === UI_SCREEN.SETTINGS && settingsFrom.current === UI_SCREEN.PAUSED);
+    Game.state.paused = inPause || screen === UI_SCREEN.RAILWAY || screen === UI_SCREEN.PASSAGE || screen === UI_SCREEN.PENALTIES;
   }, [screen]);
 
   // World-editor screen contract: each main screen can override the shared
@@ -237,9 +240,9 @@ export default function App() {
   }, [screen]);
 
   // Menu screens show the live world drifting behind them (attract mode).
-  useEffect(() => { Game.setAttract([UI_SCREEN.BOOT, UI_SCREEN.INTRO, UI_SCREEN.TITLE, UI_SCREEN.STAGEPICK,
+  useEffect(() => { Game.setAttract(!inPause && [UI_SCREEN.BOOT, UI_SCREEN.INTRO, UI_SCREEN.TITLE, UI_SCREEN.STAGEPICK,
     UI_SCREEN.SUPPORTERS, UI_SCREEN.SHOP, UI_SCREEN.VEHPICK, UI_SCREEN.MODEBRIEF, UI_SCREEN.TUTBRIEF, UI_SCREEN.LAUNCH, UI_SCREEN.PROFILE,
-    UI_SCREEN.AVATAR].includes(screen) || (screen === UI_SCREEN.SETTINGS && settingsFrom.current !== UI_SCREEN.PAUSED)); }, [screen]);
+    UI_SCREEN.AVATAR, UI_SCREEN.LIBRARY, UI_SCREEN.SETTINGS].includes(screen)); }, [screen]);
 
   // Engine/drift hum only while actually driving; menu blips stay available.
   // AND THE SEA UNDER THE MENUS. Puntarenas is a sandbar four blocks wide —
@@ -396,9 +399,17 @@ export default function App() {
     Game.startTutorial({ vehicleKey: Game.state.vehicleKey });
     setScreen(UI_SCREEN.PLAYING);
   }
-  function openSettings(from) {
-    settingsFrom.current = from;
-    setScreen(UI_SCREEN.SETTINGS);
+  // «Ir a…» después de canjear un código: a su lugar del mundo, a la tienda o a tu personaje (`launch.js → DESTINATIONS`)
+  function goToLink(link) {
+    enterImmersive();
+    if (PLACES.includes(link.to)) { setLaunch({ ...link, redeemed: true }); setScreen(UI_SCREEN.LAUNCH); return; }
+    clearLaunch(); setLaunch(null);
+    if (link.to === "avatar") { openPage(UI_SCREEN.AVATAR, UI_SCREEN.PROFILE); return; }
+    setShopCtx(null); shopFrom.current = UI_SCREEN.TITLE; setScreen(UI_SCREEN.SHOP);
+  }
+  function openPage(page, from) {
+    pageFrom.current = from;
+    setScreen(page);
   }
 
   const briefStage = pendingStage ? WORLD.STAGES[pendingStage.idx] : null;
@@ -425,24 +436,33 @@ export default function App() {
       <canvas ref={canvasRef} id="game-canvas"></canvas>
       {screen === UI_SCREEN.RAILWAY && <RailwayMode onBack={() => setScreen(UI_SCREEN.TITLE)} />}
       {screen === UI_SCREEN.BOOT && <BootScreen hold={showRotatePrompt} onDone={leaveBoot} />}
-      {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK || screen === UI_SCREEN.LAUNCH || screen === UI_SCREEN.PROFILE || screen === UI_SCREEN.AVATAR) && (
+      {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK || screen === UI_SCREEN.LAUNCH || screen === UI_SCREEN.PROFILE || screen === UI_SCREEN.AVATAR || screen === UI_SCREEN.LIBRARY || screen === UI_SCREEN.PAUSED) && (
         <div className="screen-anim" key={screen}>
           {screen === UI_SCREEN.INTRO && <IntroScreen onDone={openProfileWelcome} />}
           {screen === UI_SCREEN.PROFILE && <ProfileScreen firstTime={profileFirst} player={player}
             session={profileAccountsEnabled ? profileSession : null} guest={guest}
             onBack={() => setScreen(UI_SCREEN.TITLE)}
-            onSettings={() => openSettings(UI_SCREEN.PROFILE)}
-            onEditAvatar={() => setScreen(UI_SCREEN.AVATAR)}
-            onNext={() => setScreen(UI_SCREEN.AVATAR)}
+            onSettings={() => openPage(UI_SCREEN.SETTINGS, UI_SCREEN.PROFILE)}
+            onEditAvatar={() => openPage(UI_SCREEN.AVATAR, UI_SCREEN.PROFILE)}
+            onLibrary={() => openPage(UI_SCREEN.LIBRARY, UI_SCREEN.PROFILE)}
+            onRedeemed={goToLink}
+            onNext={() => openPage(UI_SCREEN.AVATAR, UI_SCREEN.PROFILE)}
             onSave={saveProfile} />}
           {/* Al terminar la bienvenida, una partida nueva va al tutorial y quien ya jugaba, a la portada. */}
           {screen === UI_SCREEN.AVATAR && <AvatarScreen firstTime={profileFirst} profile={player.avatar} onSave={saveProfile}
-            onBack={() => setScreen(UI_SCREEN.PROFILE)}
+            onBack={() => setScreen(pageFrom.current)}
             onDone={() => {
-              if (!profileFirst) { setScreen(UI_SCREEN.PROFILE); return; }
+              if (!profileFirst) { setScreen(pageFrom.current); return; }
               setProfileFirst(false);
               setScreen(launch ? UI_SCREEN.LAUNCH : tutorialPlayed() ? UI_SCREEN.TITLE : UI_SCREEN.TUTBRIEF);
             }} />}
+          {screen === UI_SCREEN.LIBRARY && <LibraryScreen onBack={() => setScreen(pageFrom.current)} />}
+          {screen === UI_SCREEN.PAUSED && <PauseScreen player={player}
+            onResume={() => setScreen(UI_SCREEN.PLAYING)} onRestart={canRestart ? again : null}
+            onSettings={() => openPage(UI_SCREEN.SETTINGS, UI_SCREEN.PAUSED)}
+            onEditAvatar={() => openPage(UI_SCREEN.AVATAR, UI_SCREEN.PAUSED)}
+            onLibrary={() => openPage(UI_SCREEN.LIBRARY, UI_SCREEN.PAUSED)}
+            onQuit={quit} />}
           {screen === UI_SCREEN.TITLE && <TitleScreen editorConfig={WORLD.EDITOR_UI?.screens?.title} player={player} onPickMode={pickMode} onRailway={() => { enterImmersive(); setScreen(UI_SCREEN.RAILWAY); }} onProfile={() => { setProfileFirst(false); setScreen(UI_SCREEN.PROFILE); }} onSupporters={() => setScreen(UI_SCREEN.SUPPORTERS)} onShop={() => { setShopCtx(null); shopFrom.current = UI_SCREEN.TITLE; setScreen(UI_SCREEN.SHOP); }} />}
           {screen === UI_SCREEN.SUPPORTERS && <SupportersScreen onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.SHOP && <ShopScreen deepLink={shopCtx} player={player} saveProfile={saveProfile} onBack={() => { setShopCtx(null); const back = shopFrom.current; shopFrom.current = UI_SCREEN.TITLE; setScreen(back); }} />}
@@ -461,6 +481,7 @@ export default function App() {
               if (ready) { clearLaunch(); setLaunch(null); setScreen(UI_SCREEN.PLAYING); analytics.track("launch_link", { link: launch.id }); }
               return ready;
             }}
+            onGo={goToLink}
             onTitle={() => { clearLaunch(); setLaunch(null); setScreen(UI_SCREEN.TITLE); }} />}
           {screen === UI_SCREEN.STAGEPICK && <StageSelect onStart={pickStage} onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {(screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF) && (
@@ -475,9 +496,9 @@ export default function App() {
           {screen === UI_SCREEN.OVER && <ResultsScreen onAgain={again} onNext={nextStage} onMenu={() => setScreen(UI_SCREEN.TITLE)} onContinue={continueRun} />}
           {screen === UI_SCREEN.SETTINGS && (
             <SettingsScreen
-              onBack={() => setScreen(settingsFrom.current)}
+              onBack={() => setScreen(pageFrom.current)}
               onTutorial={() => setScreen(UI_SCREEN.TUTBRIEF)}
-              onSupporters={settingsFrom.current !== UI_SCREEN.PAUSED ? () => setScreen(UI_SCREEN.SUPPORTERS) : null} />
+              onSupporters={pageFrom.current !== UI_SCREEN.PAUSED ? () => setScreen(UI_SCREEN.SUPPORTERS) : null} />
           )}
         </div>
       )}
@@ -489,7 +510,6 @@ export default function App() {
         onDone={() => setScreen(UI_SCREEN.PLAYING)}
         onCancel={() => { Game.declinePassage(); setScreen(UI_SCREEN.PLAYING); }} /></>}
       {screen === UI_SCREEN.PENALTIES && <PenaltiesScreen onDone={() => setScreen(UI_SCREEN.PLAYING)} />}
-      {screen === UI_SCREEN.PAUSED && <><HUD /><PauseScreen onResume={() => setScreen(UI_SCREEN.PLAYING)} onRestart={canRestart ? again : null} onSettings={() => openSettings(UI_SCREEN.PAUSED)} onQuit={quit} /></>}
       {(screen === UI_SCREEN.PLAYING || screen === UI_SCREEN.PAUSED) && <GameTweaks />}
       {holiday && ![UI_SCREEN.PLAYING, UI_SCREEN.PENALTIES, UI_SCREEN.RAILWAY].includes(screen) &&
         <HolidayTrim boot={screen === UI_SCREEN.BOOT} title={screen === UI_SCREEN.TITLE} />}

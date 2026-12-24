@@ -37,6 +37,20 @@ class UpdateChainTests(unittest.TestCase):
         self.assertIn("skip-waiting", sw)
         self.assertIn("skip-waiting", read("src", "app", "updates.js"))
 
+    def test_the_root_is_asked_as_index_html(self):
+        """El CDN guarda `/` aparte y se quedó en una versión vieja: el SW, el aviso y el botón piden `/index.html`."""
+        self.assertIn('fetch("/index.html" + url.search', read("public", "sw.js"))
+        src = read("src", "app", "updates.js")
+        self.assertIn("/index.html?t=", src)
+        self.assertIn('url.pathname = "/index.html"', src)
+        self.assertIn("isNewer(build)", src)
+
+    def test_the_deploy_check_asks_like_a_browser(self):
+        """Sin compresión el CDN responde otra copia: la comprobación daba por buena una portada vieja."""
+        sh = read(".github", "scripts", "check-live-site.sh")
+        self.assertIn("Accept-Encoding", sh)
+        self.assertIn("dist/index.html", sh)
+
     def test_the_banner_is_mounted_and_speaks_every_language(self):
         self.assertIn("<UpdateBanner />", read("src", "ui", "App.jsx"))
         keys = set(re.findall(r'"(update\.[a-zA-Z]+)"', read("src", "ui", "UpdateBanner.jsx")))

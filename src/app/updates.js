@@ -39,7 +39,7 @@ export async function checkForUpdate() {
   if (BUILD === "dev" || base === null) return null;
   try {
     const { build } = await readVersion(`${base}/version.json?t=${Date.now()}`);
-    if (!build || build === BUILD) return null;
+    if (!isNewer(build)) return null;
     // EN LA WEB SE AVISA SÓLO CUANDO RECARGAR TRAE OTRO CÓDIGO: el CDN puede seguir sirviendo el `index.html` viejo un
     // rato después de publicar (no mira los parámetros de la dirección), y entonces `version.json` ya dice «nueva»
     // pero la recarga vuelve a abrir la misma — el aviso salía otra vez después de cada «Actualizar». Se pide la
@@ -57,6 +57,11 @@ export async function checkForUpdate() {
     return null;
   }
 }
+
+// SÓLO SE OFRECE LO MÁS NUEVO, nunca lo distinto: el CDN alterna entre copias de `version.json` y una vieja también es
+// «otra». El identificador termina en la hora del build en base 36 (`vite.config.js → BUILD_ID`)
+const builtAt = (id) => parseInt(String(id).split("-").pop(), 36);
+export const isNewer = (build, mine = BUILD) => !!build && builtAt(build) > builtAt(mine);
 
 // EN EL APK SE PREGUNTA CON EL HTTP NATIVO (`CapacitorHttp`): la página de la app vive en `https://localhost` y el
 // sitio publicado no la deja leer su `version.json` por CORS; una petición nativa no pasa por esa regla del navegador
@@ -79,7 +84,7 @@ function runningEntry() {
   return el ? el.src.match(ENTRY)[0] : null;
 }
 async function servedEntry() {
-  const res = await fetch(`/?t=${Date.now()}`, { cache: "no-store" });
+  const res = await fetch(`/index.html?t=${Date.now()}`, { cache: "no-store" });
   if (!res.ok) return null;
   const m = (await res.text()).match(ENTRY);
   return m ? m[0] : null;
@@ -117,6 +122,8 @@ export async function applyUpdate() {
   } catch { /* sin Cache Storage, igual */ }
   if (latest?.entry) sessionStorage.setItem(TRIED, latest.entry);
   const url = new URL(window.location.href);
+  // por `/index.html`, que el CDN guarda aparte de `/`; `stripBust` devuelve la barra a la raíz
+  if (url.pathname === "/") url.pathname = "/index.html";
   url.searchParams.set(BUST, latest?.build || String(Date.now()));
   window.location.replace(url.toString());
 }
@@ -127,6 +134,7 @@ function stripBust() {
     const url = new URL(window.location.href);
     if (!url.searchParams.has(BUST)) return;
     url.searchParams.delete(BUST);
+    if (url.pathname === "/index.html") url.pathname = "/";
     window.history.replaceState(window.history.state, "", url.toString());
   } catch { /* nada */ }
 }

@@ -28,6 +28,18 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+// LA RAÍZ SE PIDE COMO `/index.html`: el CDN guarda `/` aparte (y una copia por compresión), y esa copia se quedó tres
+// despliegues atrás mientras `/index.html` ya traía la nueva. La barra sigue diciendo `/`. Una respuesta que no
+// sirva (error o redirigida, que una navegación no acepta) cae a la dirección original
+async function page(req, url) {
+  const opts = { cache: "no-cache", credentials: "same-origin" };
+  if (url.pathname === "/") {
+    const res = await fetch("/index.html" + url.search, opts);
+    if (res.ok && !res.redirected) return res;
+  }
+  return fetch(req.url, opts);
+}
+
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
@@ -50,8 +62,8 @@ self.addEventListener("fetch", (e) => {
     // UNA NAVEGACIÓN SE REVALIDA SIEMPRE (`no-cache`): el `index.html` es lo que dice qué build cargar, y servido de
     // la caché HTTP del navegador una recarga podía seguir abriendo el viejo. `version.json` nunca se guarda
     // ni la pregunta por la página publicada (`updates.js → servedEntry`, `/?t=…`): guardarla llenaría la caché
-    if (url.pathname === "/version.json" || (url.pathname === "/" && url.searchParams.has("t"))) return;
-    const response = req.mode === "navigate" ? fetch(req.url, { cache: "no-cache", credentials: "same-origin" }) : fetch(req);
+    if (url.pathname === "/version.json" || ((url.pathname === "/" || url.pathname === "/index.html") && url.searchParams.has("t"))) return;
+    const response = req.mode === "navigate" ? page(req, url) : fetch(req);
     e.waitUntil(response.then(res => {
       if (res.status !== 200) return;
       const copy = res.clone();

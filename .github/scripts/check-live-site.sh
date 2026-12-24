@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
-# Comprueba, después de publicar en Amplify, que la portada responde y que el módulo inicial que nombra existe.
-# Una portada vieja que pide un /assets/index-<hash>.js que ya no está es lo que deja la página en blanco.
-# El CDN es el de Amplify (cada despliegue se publica entero), así que aquí no hay nada que invalidar: sólo se
-# espera a que el borde sirva la versión nueva y, si no la sirve, el job falla.
+# Comprueba, después de publicar en Amplify, que el CDN sirve ESTA versión y que su módulo inicial existe.
+# El CDN guarda una copia por compresión y por dirección: `/` en Brotli —la que pide un navegador— se quedó tres
+# despliegues atrás mientras `/` sin comprimir ya era la nueva. Se piden todas y se comparan con `dist/index.html`.
 set -euo pipefail
 : "${SITE_DOMAIN:?SITE_DOMAIN es obligatoria}"
-for attempt in 1 2 3 4 5 6; do
-  html=$(curl -fsSL -H 'Cache-Control: no-cache' "https://${SITE_DOMAIN}/?v=${GITHUB_SHA:-0}" || true)
-  entry=$(printf '%s' "$html" | grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' | head -1 || true)
-  if [ -n "$entry" ] && curl -fsS -o /dev/null "https://${SITE_DOMAIN}${entry}"; then
-    echo "La portada responde y su módulo inicial ${entry} existe."
+entry_of() { grep -oE '/assets/index-[A-Za-z0-9_-]+\.js' | head -1 || true; }
+want=$(entry_of < "${DIST_INDEX:-dist/index.html}")
+[ -n "$want" ] || { echo "::error::dist/index.html no nombra un módulo inicial."; exit 1; }
+attempts=${CHECK_ATTEMPTS:-6}
+for attempt in $(seq 1 "$attempts"); do
+  stale=""
+  for path in / /index.html; do
+    for encoding in identity gzip "gzip, deflate, br, zstd"; do
+      got=$(curl -fsSL --compressed -H "Accept-Encoding: ${encoding}" "https://${SITE_DOMAIN}${path}" | entry_of || true)
+      [ "$got" = "$want" ] || stale+=" ${path} (${encoding}): ${got:-ninguno};"
+    done
+  done
+  if [ -z "$stale" ] && curl -fsS -o /dev/null "https://${SITE_DOMAIN}${want}"; then
+    echo "El CDN sirve la versión publicada: ${want}."
     exit 0
   fi
-  echo "Intento ${attempt}: la portada todavía no sirve un módulo inicial válido (${entry:-ninguno}); espero 20 s."
-  sleep 20
+  echo "Intento ${attempt}: falta ${want} en${stale:- su propio archivo}"
+  [ "$attempt" = "$attempts" ] || sleep "${CHECK_WAIT:-20}"
 done
-echo "::error::https://${SITE_DOMAIN}/ no sirve un módulo inicial que exista después del despliegue."
+echo "::error::https://${SITE_DOMAIN}/ sigue sirviendo otra versión después del despliegue."
 exit 1

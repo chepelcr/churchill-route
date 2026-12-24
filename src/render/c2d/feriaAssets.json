@@ -4162,10 +4162,10 @@
           "atM": 6,
           "rM": 17,
           "heightM": 3,
-          "strength": 0.7
+          "strength": 0.4
         },
         "house": {
-          "_": "la luz pareja del puente: baña el equipo y las primeras filas (`atM` [u, v], `rM` a la redonda)",
+          "_": "la luz pareja del puente: baña el equipo; al público lo alumbran las cabezas móviles, que sí tiran sombra (`atM` [u, v], `rM` a la redonda)",
           "ink": "#c9b8ff",
           "spots": [
             {
@@ -4181,24 +4181,10 @@
                 6
               ],
               "rM": 14
-            },
-            {
-              "atM": [
-                -9,
-                24
-              ],
-              "rM": 15
-            },
-            {
-              "atM": [
-                9,
-                24
-              ],
-              "rM": 15
             }
           ],
           "heightM": 8.5,
-          "strength": 0.9
+          "strength": 0.45
         }
       },
       "person": {

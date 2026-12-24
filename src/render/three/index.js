@@ -56,6 +56,7 @@ const feriaRay = (({ elevationDeg: e, bearingDeg: b }) => { const r = Math.PI / 
 const WALK_SHADOW_M = 50, SHADOW_MAP = 2048;
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 const SHADOW_M = 120;    // m del mapa de sombras a cada lado del punto que se mira (de cerca)
+const SHADOW_LOW_M = 70; // …volando bajo (o montado), alrededor de lo que hay delante de la cámara
 const SHADOW_MAX_M = 260; // …y lo más que se estira para la vista de arriba
 const TALLEST_M = 40;    // lo más alto que se levanta cerca de la cámara (la torre del tanque, el Palacio, una iglesia)
 const flashWhite = new Color(PALETTE.flash);   // el cielo de un relámpago
@@ -277,18 +278,20 @@ export function setupPerspective(canvas) {
   }
 
   // LA PENUMBRA DE LA FERIA (`materials.json → feria.lighting.night`): con la cámara abajo siempre hay una luz de luna alta
-  // que da volumen y la sombra de cada quien, aunque la luna de esa noche esté nueva o acostada. Devuelve su rayo, o el del cielo
+  // que da volumen y la sombra de cada quien, esté como esté la luna de esa noche. Devuelve su rayo, o el del cielo
   let moonShade = 0;
-  function feriaMoon(x, y, mapWeight, ray) {
+  function feriaMoon(x, y, mapWeight, ray, L) {
     moonShade = 0;
     const F = W.FERIA?.[0]; if (!F) return ray;
     // cubre la feria y su isla, y se apaga de a poco hacia la ciudad
     const near = clamp((FERIA_REACH_M - Math.hypot(x - F.cx, y - F.cy) / W.PX_PER_M) / 60, 0, 1);
-    const k = nightLevel() * (1 - mapWeight) * (1 - 0.8 * stormLevel()) * near;
+    const k = nightLevel() * (1 - mapWeight) * (1 - 0.8 * stormLevel()) * (1 - lunarEclipse.amount) * near;
     if (k <= 0) return ray;
-    moonShade = k; sky.intensity += FERIA_NIGHT.sky * k;
-    if (sun.intensity >= FERIA_NIGHT.direct * k && ray.z > 0.5) return ray;
-    sun.intensity = Math.max(sun.intensity, FERIA_NIGHT.direct * k); sun.color.lerp(feriaInk, k);
+    // la luna llena aclaraba tanto el cielo que lavaba la sombra: aquí la penumbra es la misma en cualquier fase
+    moonShade = k;
+    sky.intensity = mix(sky.intensity, L.hemi + FERIA_NIGHT.sky, k);
+    sky.color.lerp(L.hemiSky, k); sky.groundColor.lerp(L.hemiGround, k);
+    sun.intensity = mix(sun.intensity, FERIA_NIGHT.direct, k); sun.color.lerp(feriaInk, k);
     return feriaRay;
   }
   function positionSun(x, y, z, ray) {
@@ -341,7 +344,9 @@ export function setupPerspective(canvas) {
     // que encuadra la apertura (si no, de la vista de toda la cuadra los bordes salían sin sombras)
     const walking = !!onGround() && !!shot?.eye;
     shadowMode(walking);
-    const span = walking ? WALK_SHADOW_M
+    // el punto que se mira puede quedar a 140 m: volando bajo, lo de cerca se salía del mapa y no tiraba sombra
+    const low = !walking && !!shot?.eye && !shot.world && !shot.game && above < 40;
+    const span = walking ? WALK_SHADOW_M : low ? SHADOW_LOW_M
       : clamp(1.25 * Math.max(0, above) * Math.tan(camera.fov / 2 * Math.PI / 180) * Math.max(1, camera.aspect), SHADOW_M, SHADOW_MAX_M);
     if (Math.abs(sun.shadow.camera.right - span) > 1) {
       Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
@@ -366,8 +371,9 @@ export function setupPerspective(canvas) {
     // LA LLUVIA Y EL TORNADO EN 3D (`storm3d.js`): la lluvia, si la pasada de pantalla no la pinta ya; el tornado, siempre
     storm3d.update({ eye: camera.position, t: tSeconds, force: stormForce(), show: 1, tor: liveTornado(), ceilingM: above,
       groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M, dark: darkness });
-    const ray = feriaMoon(focusX, focusY, mapWeight, sunDirection3()), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
-    positionSun(FX, fz, FZ, ray);
+    const ray = feriaMoon(focusX, focusY, mapWeight, sunDirection3(), L), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
+    const toX = FX - camera.position.x, toZ = FZ - camera.position.z, pull = low ? Math.min(1, SHADOW_LOW_M * 0.75 / (Math.hypot(toX, toZ) || 1)) : 1;
+    positionSun(camera.position.x + toX * pull, fz, camera.position.z + toZ * pull, ray);
     // LA SOMBRA ENCAJADA AL TEXEL: con el punto que mira la cámara moviéndose de a centímetros, el mapa de sombras se
     // corría por fracciones de texel y los bordes de cada sombra temblaban al caminar. Se corre el sol (y su blanco)
     // a la retícula de texeles del propio mapa, en el plano que ve la luz

@@ -59,6 +59,7 @@ function aimFrom(light, r, groundAt, ppm) {
   const span = Math.hypot(r.X - sx, r.G - sy, r.Z - sz), poolM = r.Lt.rPx / ppm;
   light.distance = span + poolM * V3.reachK;
   light.angle = Math.min(V3.coneDeg * Math.PI / 180, Math.atan2(poolM, span));
+  if (light.castShadow) light.shadow.camera.far = light.distance;
   light.intensity = (f.candela ?? V3.towerCandela) * r.Lt.intensity * r.direct;
 }
 
@@ -142,7 +143,7 @@ export function createLampLights(scene, renderer) {
         if (!Lt.intensity) continue;
         const X = lamp.x / ppm, Z = lamp.y / ppm, G = lamp.baseM ?? groundAt(lamp.x, lamp.y);   // `baseM`: su alto se mide desde otro piso (el del tablado, sobre el agua)
         // `first`: la que no se puede quedar sin foco si está cerca (la que alumbra al DJ)
-        const r = { d: Math.hypot(X - fx, Z - fz) * (lamp.first ? 0.2 : 1), X, G, Z, Lt, from: lamp.from, direct: 0 };
+        const r = { d: Math.hypot(X - fx, Z - fz) * (lamp.first ? 0.2 : 1), X, G, Z, Lt, from: lamp.from, shadow: lamp.shadow, first: lamp.first, direct: 0 };
         r.radius = Lt.rPx / ppm;
         if (lamp.beacon) {
           // El par de haces gira en el mapa de luz sin ocupar focos de la calle.
@@ -170,6 +171,12 @@ export function createLampLights(scene, renderer) {
         pools.push(r);
       }
       allocate(ranked, active, 48);
+      // LA SOMBRA ES DE QUIEN ALUMBRA A LA GENTE: el foco que tira sombra es la cabeza móvil del medio (`shadow`; siempre la
+      // misma, para que no salte de una a otra) o la lámpara más cercana, nunca el foco fijo del DJ
+      if (!ranked[0]?.beam) {
+        const cast = ranked.slice(0, active), k = cast.findIndex((r) => r.shadow && r.d < 34), i = k >= 0 ? k : cast.findIndex((r) => !r.first);
+        if (i > 0) ranked.unshift(...ranked.splice(i, 1));
+      }
       placePoints(points);
       field.update(view, ppm, pools, bulbs, strength);
       // LOS FAROS DEL JUGADOR VAN PRIMERO, en el foco que tira sombra: manejando, lo que alumbran es lo que uno mira, y

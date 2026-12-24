@@ -281,7 +281,7 @@ function lightShow(A, V, rM, t, night, ox, oy, rot) {
       if (SK?.beam) SK.beam({ at: [A.x, A.y], a: o, b: e, r0: K.lensM, r1: b.rM * 0.8, ink: b.ink, k: K.haloK * night, fade: 0.25 });
       continue;
     }
-    if (wash) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: o[2], intensity: C.strength * night, from: { x: o[0], y: o[1], heightM: o[2], candela: C.candela } });
+    if (wash) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: o[2], intensity: C.strength * night, from: { x: o[0], y: o[1], heightM: o[2], candela: C.candela }, shadow: b.i === S.wash.count >> 1 });
     else if (b.lands) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: b.hit ? e[2] + 0.4 : H + 1, intensity: C.strength * night, soft: true });
     if (!SK?.beam) continue;
     if (wash) SK.beam({ at: [A.x, A.y], a: o, b: e, r0: C.lensM, r1: b.rM * 0.72, ink: b.ink, k: C.haloK * night, fade: 0.12 });

@@ -4,6 +4,7 @@
 // que nombra (`ref`), con el tiempo en COMPASES (`b`) del set de DJ Urtech. Los lugares se le preguntan al mundo.
 // Cada toma suena con su canción (`song`, desde el compás `from`), y los cortes caen en el uno: de aquí sale también el
 // plan de la mezcla (`plan`), que es lo que `tools/render-dj.mjs` toca.
+import { tuning } from "/src/game/tuning.js";
 import { WORLD2D as W } from "/src/world2d/index.js";
 import { state } from "/src/game/state.js";
 import { setupCanvas } from "/src/render/canvas2d.js";
@@ -33,6 +34,7 @@ export async function setup(index) {
   const place = (name) => { const A = name === "entrada" ? feria.entrance : W.ATTRACTIONS.find((a) => a.id === name); return [A.x / ppm, A.y / ppm]; };
   // los rótulos del mundo llevan la letra del juego
   await Promise.all(["400 40px Bungee", "700 40px 'Space Grotesk'"].map((f) => document.fonts.load(f)));
+  tuning.setResolution("alta");
   setupCanvas(canvas);
   state.progress = loadProgress(); state.player = { name: "Puerto", avatar: DEFAULT_AVATAR };
   await W.ready(feria.cx, feria.cy, 2400, 2000);

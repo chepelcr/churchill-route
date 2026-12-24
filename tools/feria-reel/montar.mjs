@@ -42,7 +42,8 @@ for (const [i, [html]] of cards.entries()) {
 }
 await browser.close();
 const F = 0.25, inputs = cards.flatMap((_, i) => ["-loop", "1", "-framerate", String(FPS), "-t", String(total), "-i", path.join(dir, `${i}.png`)]);
-let graph = "", last = "0:v";
+// grabado más grande que el reel (1440), se reduce: bordes y tablas salen más limpios
+let graph = "[0:v]scale=1080:1920:flags=lanczos,setsar=1[base];", last = "base";
 cards.forEach(([, a, b], i) => {
   graph += `[${i + 2}:v]format=rgba,fade=in:st=${a.toFixed(3)}:d=${F}:alpha=1${b < total ? `,fade=out:st=${(b - F).toFixed(3)}:d=${F}:alpha=1` : ""}[t${i}];[${last}][t${i}]overlay=enable='between(t,${a.toFixed(3)},${b.toFixed(3)})':shortest=1[v${i}];`;
   last = `v${i}`;
@@ -50,6 +51,6 @@ cards.forEach(([, a, b], i) => {
 graph += `[${last}]fade=out:st=${(total - 0.7).toFixed(3)}:d=0.7,format=yuv420p[v];[1:a]apad,atrim=0:${total},afade=in:d=0.05,afade=out:st=${(total - 1.8).toFixed(3)}:d=1.8[a]`;
 const ff = (args) => execFileSync("ffmpeg", ["-v", "error", "-y", ...args], { stdio: "inherit" });
 ff(["-framerate", String(FPS), "-i", path.join(frames, "%04d.jpg"), "-i", music, ...inputs, "-filter_complex", graph, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", process.env.PRESET || "medium", "-crf", "17", "-c:a", "aac", "-b:a", "256k", "-t", String(total), "-movflags", "+faststart", out]);
-ff(["-i", out, "-c:v", "libx264", "-preset", "medium", "-b:v", "3800k", "-maxrate", "6000k", "-bufsize", "9000k", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out.replace(/\.mp4$/, "-redes.mp4")]);
+ff(["-i", out, "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "11000k", "-bufsize", "16000k", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out.replace(/\.mp4$/, "-redes.mp4")]);
 fs.rmSync(dir, { recursive: true });
 console.log(out, total.toFixed(2), "s");

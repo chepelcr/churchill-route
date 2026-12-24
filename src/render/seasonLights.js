@@ -80,6 +80,11 @@ function layout(item, baseM, terrain) {
     case "nativity":
       manger(add, ground);
       break;
+    case "holy-family":
+      // la tarima del Faro: un baño cálido de frente, que les alumbra la cara, y otro a cada lado
+      for (const side of [-1, 1]) add([side * 2.6, 4.2, 4.6], L.family, M.nativity.light);
+      add([0, -3, 3.6], L.star, M.nativity.cream);
+      break;
     case "christmas-tree": {
       const { bulb, topperZ } = treeProfile(item);
       sample(5, bulb, L.strand);
@@ -114,12 +119,12 @@ function layout(item, baseM, terrain) {
     }
     case "villa-strand": {
       // A 5,45 m de altura, cada grupo debe alcanzar también el eje del pasillo.
-      add([0, 0, h], L.avenue, M.villa.glint, 0);
+      add([0, 0, h], L.avenue, ink(0), 0);
       if (item.last) break;
       const delta = ground(item.dx, STRAND_M);
       for (const i of [3, 9, 12, 15, 21]) {
         const p = strandBulb(item, delta, i / 24);
-        add(p, L.avenue, i % 9 === 3 ? M.villa.gold : M.villa.ivory, i / 32, ground(p[0], p[1]));
+        add(p, L.avenue, ink(i / 3), i / 32, ground(p[0], p[1]));
       }
       break;
     }
@@ -168,8 +173,9 @@ export function seasonLights(items, active, show, terrain) {
     if (item.kind === "park-speaker") continue;
     const baseM = terrain(item.x, item.y);
     let group = layouts.get(item);
-    if (!group || group.baseM !== baseM) {
+    if (!group || group.baseM !== baseM || group.inks !== item.lights) {
       group = layout(item, baseM, terrain);
+      group.inks = item.lights;
       layouts.set(item, group);
     }
     const start = item.kind === "villa-bell" || item.kind === "villa-garden" ? 0 : item.waveStart;

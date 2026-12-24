@@ -1,6 +1,7 @@
 // Una receta del catálogo alimenta el mismo aparejo en Canvas y Three.js.
 import { STRAND_M, lightBand, strandBulb, tankBands, tankProfile, treeProfile, tunnelProfile, wreathPoint } from "../../domain/villaLights.js";
 import { lighting } from "../../game/villa.js";
+import { cribInfant } from "../../game/nativityShow.js";
 import { gardenScene, bell } from "./villaGardens.js";
 import { mailbox, pavilion, ride, workshop, gifts } from "./villa.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -17,7 +18,7 @@ import { fillRigShadow, makeRig } from "./rig3d.js";
 import { sunShadow } from "./shadows.js";
 import { queueOverLike } from "./bodies.js";
 import { registerLampSource } from "./nightlights.js";
-import { nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
+import { holyFamily, nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
 import { sink3d } from "../sink3d.js";
 import { blocksRide, box, riding } from "../rideSight.js";
 
@@ -335,8 +336,8 @@ function villaLamp(R) {
 }
 
 function garland(R, item) {
-  const { pine, gold, ivory, glint, teal } = M.villa;
-  const show = lighting(), palette = [glint, ivory, gold, ivory, teal];
+  const { pine, glint } = M.villa;
+  const show = lighting(), palette = item.lights;
   R.at(item.heightM, () => {
     R.box(0,0,-0.12,0.23,0.23,0.23,pine);
     R.line([[0,0,0],[0,0,item.heightM-0.08]],0.103,pine);
@@ -365,6 +366,7 @@ const recipes = {
   "light-tunnel": tunnel,
   "tank-wreath": tankWreath,
   nativity,
+  "holy-family": holyFamily,
   "park-speaker": parkSpeaker,
   "christmas-mail": mailbox,
   carousel: ride,
@@ -408,12 +410,12 @@ export function drawSeasonShadows(view) {
     fillRigShadow(ctx, sun.alpha * M.shade.shadowAlpha, M.shade.shadow, mode => {
       const fixed = !moving.has(item.kind);
       const prev = fixed && silhouettes.get(item);
-      if (prev && prev.infant === item.infant && prev.active === active &&
+      if (prev && prev.infant === cribInfant(item) && prev.active === active &&
           Math.hypot(prev.dx - sun.dx, prev.dy - sun.dy) * item.heightM < 0.1) return prev;
       const R = makeRig(ctx, item.x, item.y, item.angle, PX_PER_M, state.cam, mode, M.shade);
       recipes[item.kind](R, item);
       R.flush();
-      if (fixed) silhouettes.set(item, { dx: sun.dx, dy: sun.dy, infant: item.infant, active, silhouette: R.silhouette });
+      if (fixed) silhouettes.set(item, { dx: sun.dx, dy: sun.dy, infant: cribInfant(item), active, silhouette: R.silhouette });
       return R;
     });
   }
@@ -426,9 +428,9 @@ export function drawSeasonFixtures(fixtures) {
       archDepthM(item) * PX_PER_M / 2), 0.9 * PX_PER_M)) continue;
     queueOverLike({ x: item.x, y: item.y, paint() {
       const sink = sink3d();
-      if (item.kind === "nativity" && sink?.fixedRig) {
+      if ((item.kind === "nativity" || item.kind === "holy-family") && sink?.fixedRig) {
         if (W.tileResident(item.x, item.y)) {
-          sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, nativity);
+          sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, recipes[item.kind]);
           placeNativityPeople(item, sink); // las figuras, personas de Tsuru: cada cuadro, junto al armado fijo
         }
         return;

@@ -40,7 +40,8 @@
     "_note": "DE DÓNDE VIENE EL JUGADOR: `churchill.jcampos.dev/?qr=<id>` abre la fila <id> de `links` (`src/app/launch.js`). `to` es a dónde se entra de una vez, sin portada ni tutorial (`feria` | `villa`); quien no tiene nombre y personaje los crea primero. `to` también puede ser `shop` o `avatar`, o no ir: esos códigos no entran a ningún lugar, sólo entregan el regalo y dicen qué se recibió, con el botón que corresponda (`src/ui/RewardNotice.jsx`). Escrito a mano en el perfil, cualquier código muestra ese aviso. `gift` puede llevar `ridePasses`, `coins` (cuántas) y `accessories` (ids de `economy.json → accessories`), solos o juntos. `gift.ridePasses` regala un pase por cada juego de la feria: se gasta al montarse, uno por juego, y lo que quede sigue guardado para otra visita, entrando por el menú o llegando manejando. Cada regalo se entrega UNA vez por aparato: volver a escanear lleva a la feria pero no recarga los pases. Los textos son `launch.<id>.title/body/gift` en `src/i18n`.",
     "param": "qr",
     "links": {
-      "urtech": { "to": "feria", "gift": { "ridePasses": true }, "_note": "el código que comparte DJ Urtech" }
+      "urtech": { "to": "feria", "gift": { "ridePasses": true }, "_note": "el código que comparte DJ Urtech" },
+      "navidad": { "to": "villa", "_note": "el afiche de Nochebuena: directo a la villa, donde empieza el nacimiento" }
     }
   },
 

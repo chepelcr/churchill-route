@@ -490,6 +490,36 @@
       {"tone": {"type": "sawtooth", "from": 494, "to": 487, "dur": 0.42, "gain": 0.045, "at": 0.34, "filterHz": 2600, "hold": 0.7}},
       {"tone": {"type": "sawtooth", "from": 622, "to": 613, "dur": 0.42, "gain": 0.045, "at": 0.34, "filterHz": 2600, "hold": 0.7}}
     ]},
+    "catedral_mayor": {"bus": "sfx", "note": "la campana mayor de la Catedral (mi bemol): los parciales de una campana de bronce —zumbido una octava abajo, prima, tercia menor, quinta y nominal—, cada uno con su propia caída. El orden de los toques es `simulation.json → nativityShow.peal`", "steps": [
+      {"noise": {"dur": 0.05, "gain": 0.059, "band": 2400}},
+      {"tone": {"type": "sine", "from": 155.6, "dur": 3.8, "gain": 0.105}},
+      {"tone": {"type": "sine", "from": 311.1, "dur": 3.0, "gain": 0.136}},
+      {"tone": {"type": "sine", "from": 373.3, "dur": 2.3, "gain": 0.085}},
+      {"tone": {"type": "sine", "from": 466.7, "dur": 1.7, "gain": 0.044}},
+      {"tone": {"type": "sine", "from": 622.2, "dur": 1.9, "gain": 0.119}},
+      {"tone": {"type": "sine", "from": 830.6, "dur": 1.0, "gain": 0.034}},
+      {"tone": {"type": "sine", "from": 936.4, "dur": 0.7, "gain": 0.024}}
+    ]},
+    "catedral_media": {"bus": "sfx", "note": "la campana del medio (sol)", "steps": [
+      {"noise": {"dur": 0.05, "gain": 0.049, "band": 2400}},
+      {"tone": {"type": "sine", "from": 196.0, "dur": 3.8, "gain": 0.087}},
+      {"tone": {"type": "sine", "from": 392.0, "dur": 3.0, "gain": 0.112}},
+      {"tone": {"type": "sine", "from": 470.4, "dur": 2.3, "gain": 0.07}},
+      {"tone": {"type": "sine", "from": 588.0, "dur": 1.7, "gain": 0.036}},
+      {"tone": {"type": "sine", "from": 784.0, "dur": 1.9, "gain": 0.098}},
+      {"tone": {"type": "sine", "from": 1046.6, "dur": 1.0, "gain": 0.028}},
+      {"tone": {"type": "sine", "from": 1179.9, "dur": 0.7, "gain": 0.02}}
+    ]},
+    "catedral_menor": {"bus": "sfx", "note": "la esquila (si bemol)", "steps": [
+      {"noise": {"dur": 0.05, "gain": 0.042, "band": 2400}},
+      {"tone": {"type": "sine", "from": 233.1, "dur": 3.8, "gain": 0.074}},
+      {"tone": {"type": "sine", "from": 466.2, "dur": 3.0, "gain": 0.096}},
+      {"tone": {"type": "sine", "from": 559.4, "dur": 2.3, "gain": 0.06}},
+      {"tone": {"type": "sine", "from": 699.3, "dur": 1.7, "gain": 0.031}},
+      {"tone": {"type": "sine", "from": 932.4, "dur": 1.9, "gain": 0.084}},
+      {"tone": {"type": "sine", "from": 1244.8, "dur": 1.0, "gain": 0.024}},
+      {"tone": {"type": "sine", "from": 1403.3, "dur": 0.7, "gain": 0.017}}
+    ]},
     "_coded": "`horn` and `combo` keep their code and are not here. The horn is two blasts of a three-note chord, each note doubled by a twin detuned 0.6 % so the pair BEATS — that beating is what makes a horn sound like air and not like a bass note — and expressing a nested loop over an interval table as JSON would be arithmetic in JSON. `combo` scales its pitch with the streak, so it is a function of an argument, not a fixed list."
   },
   "voices": {
@@ -1387,6 +1417,74 @@
       "tamborilero"
     ],
     "songs": {
+      "burra": {
+        "title": "Hacia Belén va una burra",
+        "_source": "Popular andaluza. Arreglo propio de 31 segundos para el Nacimiento, leído de una partitura coral en mi bemol: los 3/8 del papel van en 3/4 con los valores al doble. No está en `playlist`: no la toca la villa, la pide la cinemática (`simulation.json → nativityShow`), cuyos cortes caen en estos compases — el estribillo entra en el 15 (13,7 s, el Niño aparece) y se repite desde el 23 (21,5 s, el Faro).",
+        "_parts": "La melodía va una vez en `bars`. Una parte con sus propios `bars` toca otra cosa (la segunda voz, las campanitas) y `from`/`to` son los compases en que entra y sale, contados desde 0.",
+        "bpm": 184,
+        "meter": [3, 4],
+        "bars": [
+          "r:2.", "r:2 Bb3:4", "Eb4:4 Eb4:4 Eb4:4", "Eb4:2 G4:4",
+          "Bb4:4 Ab4:4 G4:4", "F4:4 F4:8 Eb4:8 D4:8 Eb4:8", "F4:8 G4:8 F4:8 Eb4:8 D4:8 Eb4:8", "F4:4 F4:8 Eb4:8 D4:8 Eb4:8",
+          "F4:8 G4:8 F4:8 Eb4:8 D4:8 Eb4:8", "F4:4 r:4 F4:4", "G4:4 Ab4:4 C5:4", "Bb4:2 Ab4:4",
+          "G4:2 F4:4", "Eb4:4 r:4 G4:8 Ab4:8", "Bb4:4 Bb4:4 F4:4", "G4:2 G4:8 Ab4:8",
+          "Bb4:4 Bb4:4 F4:4", "G4:2 Eb4:8 Eb4:8", "Ab4:4 Ab4:4 F4:4", "G4:2 Eb4:8 Eb4:8",
+          "F4:4 F4:4 D4:4", "Eb4:2 G4:8 Ab4:8", "Bb4:4 Bb4:4 F4:4", "G4:2 G4:8 Ab4:8",
+          "Bb4:4 Bb4:4 F4:4", "G4:2 Eb4:8 Eb4:8", "Ab4:4 Ab4:4 F4:4", "G4:2 Eb4:8 Eb4:8",
+          "F4:4 F4:4 D4:4", "Eb4:2.", "r:2.", "r:2."
+        ],
+        "chords": ["Eb4", "Bb3", "Eb4", "Eb4", "Eb4", "Bb3", "Ab3", "Bb3", "Ab3", "Bb3", "Ab3", "Bb3", "Ab3", "Eb4", "Bb3", "Eb4", "Bb3", "Eb4", "Ab3", "Eb4", "Bb3", "Eb4", "Bb3", "Eb4", "Bb3", "Eb4", "Ab3", "Eb4", "Bb3", "Eb4", "Eb4", "Eb4"],
+        "parts": [
+          {"voice": "clarinet", "octave": 0, "gain": 0.8, "pan": -0.2, "to": 14},
+          {"voice": "flute", "octave": 1, "gain": 0.85, "pan": 0.15},
+          {"voice": "violin", "octave": 0, "gain": 0.42, "pan": -0.35, "from": 6},
+          {"voice": "trumpet", "octave": 0, "gain": 0.42, "pan": 0.3, "from": 22},
+          {"voice": "horn", "octave": 0, "gain": 0.6, "pan": 0.35, "bars": [
+            "r:2.", "r:2.", "r:2.", "r:2.",
+            "r:2.", "r:2.", "r:2.", "r:2.",
+            "r:2.", "r:2.", "r:2.", "r:2.",
+            "r:2.", "r:2 Eb4:8 F4:8", "D4:4 D4:4 D4:4", "Eb4:2 Eb4:8 F4:8",
+            "D4:4 D4:4 D4:4", "Eb4:2 Bb3:8 Bb3:8", "C4:4 C4:4 C4:4", "Bb3:2 G3:8 G3:8",
+            "Bb3:4 Bb3:4 Ab3:4", "G3:2 Eb4:8 F4:8", "D4:4 D4:4 D4:4", "Eb4:2 Eb4:8 F4:8",
+            "D4:4 D4:4 D4:4", "Eb4:2 Bb3:8 Bb3:8", "C4:4 C4:4 C4:4", "Bb3:2 G3:8 G3:8",
+            "Bb3:4 Bb3:4 Ab3:4", "G3:2.", "r:2.", "r:2."
+          ]},
+          {"voice": "bells", "octave": 1, "gain": 0.6, "pan": 0.1, "bars": [
+            "Eb5:4 Bb4:4 G4:4", "Ab4:4 F4:4 Bb4:4", "r:8 G4:8 r:8 Bb4:8 r:8 Eb5:8", "r:8 G4:8 r:8 Bb4:8 r:8 Eb5:8",
+            "r:4 r:4 Bb4:4", "r:8 F4:8 r:8 Bb4:8 r:8 D5:8", "r:8 Eb4:8 r:8 Ab4:8 r:8 C5:8", "r:8 F4:8 r:8 Bb4:8 r:8 D5:8",
+            "r:8 Eb4:8 r:8 Ab4:8 r:8 C5:8", "F4:8 Bb4:8 D5:8 Bb4:8 r:4", "r:8 Eb4:8 r:8 Ab4:8 r:8 C5:8", "r:8 F4:8 r:8 Bb4:8 r:8 D5:8",
+            "r:8 Eb4:8 r:8 Ab4:8 r:8 C5:8", "Eb5:8 Bb4:8 G4:8 Bb4:8 r:4", "D5:8 Bb4:8 F4:8 Bb4:8 D5:8 Bb4:8", "Eb5:8 Bb4:8 G4:8 Bb4:8 Eb5:8 Bb4:8",
+            "D5:8 Bb4:8 F4:8 Bb4:8 D5:8 Bb4:8", "Eb5:8 Bb4:8 G4:8 Bb4:8 Eb5:8 Bb4:8", "Eb5:8 C5:8 Ab4:8 C5:8 Eb5:8 C5:8", "Eb5:8 Bb4:8 G4:8 Bb4:8 Eb5:8 Bb4:8",
+            "D5:8 Bb4:8 F4:8 Bb4:8 D5:8 Bb4:8", "Eb5:8 Bb4:8 G4:8 Bb4:8 Eb5:8 Bb4:8", "D5:8 Bb4:8 F4:8 Bb4:8 D5:8 Bb4:8", "Eb5:8 Bb4:8 G4:8 Bb4:8 Eb5:8 Bb4:8",
+            "D5:8 Bb4:8 F4:8 Bb4:8 D5:8 Bb4:8", "Eb5:8 Bb4:8 G4:8 Bb4:8 Eb5:8 Bb4:8", "Eb5:8 C5:8 Ab4:8 C5:8 Eb5:8 C5:8", "Eb5:8 Bb4:8 G4:8 Bb4:8 Eb5:8 Bb4:8",
+            "D5:8 Bb4:8 F4:8 Bb4:8 D5:8 Bb4:8", "Eb5:8 G5:8 Bb5:8 G5:8 Eb5:4", "Eb4:8 G4:8 Bb4:8 Eb5:8 G5:8 Bb5:8", "Eb5:2."
+          ]},
+          {"voice": "handbell", "octave": 1, "gain": 0.4, "pan": -0.4, "bars": [
+            "r:2.", "r:2.", "r:2.", "r:2.",
+            "r:2.", "r:2.", "C5:4 Ab4:4 Eb4:4", "F4:4 Bb4:4 D5:4",
+            "C5:4 Ab4:4 Eb4:4", "F4:4 Bb4:4 D5:4", "C5:4 Ab4:4 Eb4:4", "F4:4 Bb4:4 D5:4",
+            "C5:4 Ab4:4 Eb4:4", "G4:4 Bb4:4 Eb5:4", "D5:4 Bb4:4 F4:4", "G4:4 Bb4:4 Eb5:4",
+            "D5:4 Bb4:4 F4:4", "G4:4 Bb4:4 Eb5:4", "C5:4 Ab4:4 Eb4:4", "G4:4 Bb4:4 Eb5:4",
+            "D5:4 Bb4:4 F4:4", "G4:4 Bb4:4 Eb5:4", "D5:4 Bb4:4 F4:4", "G4:4 Bb4:4 Eb5:4",
+            "D5:4 Bb4:4 F4:4", "G4:4 Bb4:4 Eb5:4", "C5:4 Ab4:4 Eb4:4", "G4:4 Bb4:4 Eb5:4",
+            "D5:4 Bb4:4 F4:4", "G4:4 Bb4:4 Eb5:4", "Eb5:4 Bb4:4 G4:4", "Eb5:2."
+          ]},
+          {"voice": "tubular", "octave": 0, "gain": 0.62, "pan": 0.25, "bars": [
+            "Eb4:2.", "r:2.", "Eb4:2.", "r:2.",
+            "Eb4:2.", "r:2.", "Ab3:2.", "r:2.",
+            "Ab3:2.", "r:2.", "Ab3:2.", "r:2.",
+            "Ab3:2.", "Eb4:2.", "Bb3:2.", "Eb4:2.",
+            "Bb3:2.", "Eb4:2.", "Ab3:2.", "Eb4:2.",
+            "Bb3:2.", "Eb4:2.", "Bb3:2.", "Eb4:2.",
+            "Bb3:2.", "Eb4:2.", "Ab3:2.", "Eb4:2.",
+            "Bb3:2.", "Eb4:2.", "Eb4:4 Bb3:4 G3:4", "Eb3:2."
+          ]}
+        ],
+        "bass": {"voice": "bass", "gain": 1.05, "from": 2, "to": 30},
+        "drum": {"voice": "drum", "pattern": "X...o.o...o.", "gain": 0.55, "from": 6, "to": 30},
+        "tambourine": {"voice": "tambourine", "pattern": "x.x.X.x.x.X.", "gain": 0.5, "from": 14, "to": 30},
+        "sleigh": {"voice": "sleigh", "pattern": "X.xxx.X.xxx.", "gain": 0.5, "to": 31}
+      },
       "tamborilero": {
         "title": "El tamborilero",
         "file": "audio/El_Tamborilero.ogg",

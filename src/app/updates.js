@@ -76,6 +76,28 @@ async function readVersion(url) {
   return res.ok ? res.json() : {};
 }
 
+/**
+ * LA HORA DEL SITIO, en milisegundos: la de la red y nunca la del aparato. `Date` es de cuándo el CDN guardó su copia
+ * (`s-maxage` de un año: puede tener horas o semanas), y `Age` dice cuántos segundos lleva guardada: la hora es la
+ * suma. Con `Date` solo, un estreno programado no llegaba nunca. En el APK se le pregunta al sitio publicado.
+ */
+export async function siteTime(signal) {
+  let get;
+  if (NATIVE) {
+    const base = origin();
+    if (!base) return NaN;
+    const { CapacitorHttp } = await import("@capacitor/core");
+    const { headers = {} } = await CapacitorHttp.get({ url: `${base}/version.json?hora=${Date.now()}`, headers: { "Cache-Control": "no-cache" } });
+    const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+    get = (name) => lower[name];
+  } else {
+    const res = await fetch("/?villa-hora", { method: "HEAD", cache: "no-store", signal, credentials: "omit" });
+    if (!res.ok) return NaN;
+    get = (name) => res.headers.get(name);
+  }
+  return Date.parse(get("date")) + (Number(get("age")) || 0) * 1000;
+}
+
 // el módulo de entrada de la página: el que corre (en su `<script>`) y el que sirve hoy el sitio (en su `index.html`)
 const ENTRY = /\/assets\/index-[\w-]+\.js/;
 const TRIED = "churchill_update_tried";

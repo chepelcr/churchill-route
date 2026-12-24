@@ -21,6 +21,7 @@ import { channels, esteroThings, laneAt } from "./crossing.js";
 import { setTide } from "./tides.js";
 import { loadProgress, saveProgress, rebuildBarriers } from "./progress.js";
 import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
+import { SHOW, resetNativityShow, setShowLoader, showCamera } from "./nativityShow.js";
 import { tuning } from "./tuning.js";
 import { setDayCycle, forceStorm } from "./daynight.js";
 import { modelStats, prefetchModel } from "../avatar/models.js";
@@ -140,25 +141,44 @@ async function enterLaunch(link, stillHere) {
   return true;
 }
 const ARRIVAL = EFFECTS.view3d.cameras.arrival;
+/** Espera a que los cuadros salgan parejos y no falte nadie por tallar, a lo sumo `stepMaxS`. */
+async function evenFrames(stillHere) {
+  const A = ARRIVAL, times = [], until = performance.now() + A.stepMaxS * 1000;
+  for (let last = performance.now(); performance.now() < until && stillHere();) {
+    await new Promise(requestAnimationFrame);
+    const now = performance.now(); times.push(now - last); last = now;
+    const run = times.slice(-A.evenFrames);
+    if (run.length === A.evenFrames && !modelStats().pending && Math.max(...run) < Math.min(...run) * A.evenK + A.evenMs) break;
+  }
+}
 /** CARGAR DETRÁS DE LA PANTALLA: se pinta la bajada por adelantado —abajo, a medio camino y arriba— hasta que los cuadros
  *  salgan parejos y no falte nadie por tallar. Después la cámara queda arriba, lista para bajar de verdad. */
 async function settleArrival(stillHere) {
-  const I = state.parkWalk?.intro, A = ARRIVAL;
+  const I = state.parkWalk?.intro;
   if (!I) return;
   I.hold = true;
   for (const k of [1, 0.6, 0.3, 0]) {
     I.elapsed = I.duration * k;
     if (state.parkWalk) state.parkWalk.cam = null;
-    const times = [], until = performance.now() + A.stepMaxS * 1000;
-    for (let last = performance.now(); performance.now() < until && stillHere();) {
-      await new Promise(requestAnimationFrame);
-      const now = performance.now(); times.push(now - last); last = now;
-      const run = times.slice(-A.evenFrames);
-      if (run.length === A.evenFrames && !modelStats().pending && Math.max(...run) < Math.min(...run) * A.evenK + A.evenMs) break;
-    }
+    await evenFrames(stillHere);
   }
   I.elapsed = 0; I.hold = false;
 }
+/** LA CARGA DEL NACIMIENTO, detrás del telón: se pinta por adelantado un cuadro de cada tramo —el Faro primero, que
+ *  queda más lejos— hasta que salgan parejos, y la función empieza sin tirones. */
+setShowLoader(async (show) => {
+  if (!await prepareParkPerspective()) return false;
+  for (const at of SHOW.probes) {
+    if (state.nativityShow !== show) return false;
+    show.probe = at;
+    await new Promise(requestAnimationFrame);
+    const { x, y } = showCamera();
+    await W.ready(x, y, state.cam.vw || 1600, state.cam.vh || 1000);
+    await evenFrames(() => state.nativityShow === show && !state.paused);
+  }
+  return true;
+});
+
 /** Entrar de una vez a pie a un lugar, de noche y con sus luces: `entrance` dice dónde se aparece. */
 async function enterOnFoot(stillHere, entrance, opts) {
   state.parkWalkLoading = true;
@@ -229,7 +249,7 @@ export const Game = {
     if (state.player?.avatar) prefetchModel(state.player.avatar);
   },
   pause: () => { state.paused = !state.paused; },
-  quit: () => { resetParkWalk(); state.shootout = null; state.running = false; state.over = false; state.won = false; },
+  quit: () => { resetParkWalk(); resetNativityShow(); state.shootout = null; state.running = false; state.over = false; state.won = false; },
   resetProgress: () => {
     // wipe the save and rebuild the fresh default (economy fields included
     // via ensureEconomy inside loadProgress)

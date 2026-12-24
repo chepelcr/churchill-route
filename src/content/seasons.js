@@ -1,5 +1,8 @@
 import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
+import { state } from "../game/state.js";
+import { siteTime } from "../app/updates.js";
+import SIM from "./simulation.json" with { type: "json" };
 import { addGardens } from "../domain/villaLights.js";
 import { rideHeight } from "../domain/carousel.js";
 
@@ -20,10 +23,17 @@ const refreshMs = 60_000;
 const retryMs = 10_000;
 const requestTimeoutMs = 12_000;
 
+// LAS LUCES DE COLORES (`materials.json → seasons.festive`): blanco, rojo, verde, oro y azul combinados, que corren un
+// foco por paso. Es el MISMO arreglo hasta el paso siguiente, así nadie rehace nada mientras no cambia.
+const FESTIVE = MATERIALS.seasons.festive;
+const festiveKinds = new Set(["christmas-tree", "holiday-arch", "light-tunnel", "tank-wreath", "tree-lights", "palm-lights", "villa-strand"]);
+const rounds = FESTIVE.inks.map((_, k) => FESTIVE.inks.map((_, i) => FESTIVE.inks[(i + k) % FESTIVE.inks.length]));
+export const festiveInks = () => rounds[Math.floor((state.villaClock || 0) / FESTIVE.stepS) % rounds.length];
+
 let packs = [];
 let serverClock = null;
 
-function seasonNow() {
+export function seasonNow() {
   return serverClock ? serverClock.time + (performance.now() - serverClock.at) : Date.now();
 }
 
@@ -104,6 +114,7 @@ function prepare(body) {
       if (fixtures.some(p => p.kind === "carousel" && Math.hypot(p.x - tree[0], p.y - tree[1]) < (p.widthM / 2 + 2) * ppm)
           && !markerNear(hiddenTrees, ...tree)) hiddenTrees.push(tree);
     }
+    for (const item of fixtures) if (festiveKinds.has(item.kind)) Object.defineProperty(item, "lights", { get: festiveInks });
     if (bulbs > 2200) throw Error("Season circuit budget");
     const scenes = fixtures.filter((item) => item.kind === "nativity");
     if (scenes.length > 1 || pack.placements.some((p) => assets.get(p.asset).kind === "nativity" && p.scale !== 1)) throw Error("Season scene");
@@ -127,7 +138,8 @@ export function seasonFixtures(view, pad = 64) {
   for (const p of parkLights.lamps) {
     if (p.x>view.x0-pad && p.x<view.x1+pad && p.y>view.y0-pad && p.y<view.y1+pad) out.push(p);
   }
-  const scene = activeNativity(now);
+  const scene = activeNativity(now), family = faroFamily(scene), far = 8 * W.PX_PER_M + pad;
+  if (family && family.x > view.x0 - far && family.x < view.x1 + far && family.y > view.y0 - far && family.y < view.y1 + far) out.push(family);
   for (const pack of packs) {
     if (now < pack.start || now >= pack.end) continue;
     for (const item of pack.fixtures) {
@@ -137,6 +149,21 @@ export function seasonFixtures(view, pad = 64) {
     }
   }
   return out;
+}
+
+// JESÚS, MARÍA Y JOSÉ EN EL FARO (`simulation.json → nativityShow.family`): aparecen con el Niño y se quedan hasta que
+// termina la temporada. Es el mismo Niño del pesebre: sin él no hay familia que poner.
+const FAMILY = SIM.nativityShow.family;
+const families = new WeakMap();
+export function faroFamily(scene = activeNativity()) {
+  if (!scene?.infant) return null;
+  if (!families.has(scene)) {
+    const faro = W.landmarkById("faro"), [u, v] = FAMILY.offM;
+    families.set(scene, faro ? { kind: "holy-family", id: "familia-del-faro", season: scene.season, infant: scene.infant,
+      x: faro.x + u * W.PX_PER_M, y: faro.y + v * W.PX_PER_M, angle: FAMILY.angleDeg * Math.PI / 180,
+      foliage: scene.foliage, lights: scene.lights, trim: scene.trim, bulbs: 0, widthM: FAMILY.solidM * 2, heightM: 6.4 } : null);
+  }
+  return families.get(scene);
 }
 
 export function activeNativity(now = seasonNow()) {
@@ -154,6 +181,8 @@ export function seasonSolids(x, y, padPx = 0, wheels = false) {
   const now = seasonNow(), out = [];
   const r = W.PX_PER_M*0.18;
   for (const p of parkLights.lamps) if ((x-p.x)**2+(y-p.y)**2 <= (r+padPx)**2) out.push({x:p.x,y:p.y,r});
+  const family = faroFamily(activeNativity(now)), clear = FAMILY.solidM * W.PX_PER_M;
+  if (family && (x - family.x) ** 2 + (y - family.y) ** 2 <= (clear + padPx) ** 2) out.push({ x: family.x, y: family.y, r: clear });
   for (const pack of packs) {
     if (now < pack.start || now >= pack.end) continue;
     for (const item of pack.fixtures) {
@@ -196,8 +225,17 @@ export function seasonTreeHidden({ x, y }) {
   return activeMarkerNear("hiddenTrees", x, y);
 }
 
+// EL ENSAYO (`?nacimiento`, o `?nacimiento=30` para que nazca a los 30 s): la hora del estreno adelantada, para ver el
+// evento antes de tiempo en local y en `development`. En el sitio público (`main`) no hace nada.
+const CHANNEL = typeof __RELEASE_CHANNEL__ !== "undefined" ? __RELEASE_CHANNEL__ : null;
+const rehearse = CHANNEL !== "main" && typeof location !== "undefined"
+  ? new URLSearchParams(location.search).get("nacimiento") : null;
+function rehearsal(revealAt) {
+  return rehearse === null ? null : revealAt + performance.now() - (rehearse ? Number(rehearse) * 1000 : -3600000);
+}
+
 // En el alojamiento estático sin API de temporadas, la fecha HTTP del
-// sitio decide cuándo se ve la figura. HEAD evita la caché del service worker.
+// sitio decide cuándo se ve la figura (`updates.js → siteTime`).
 // No se usa la fecha del teléfono para adelantar el estreno.
 function followPublicCalendar(initial) {
   const scene = packs[0]?.nativity;
@@ -210,11 +248,8 @@ function followPublicCalendar(initial) {
     const timeout = setTimeout(() => pending?.abort(), requestTimeoutMs);
     let delay = refreshMs;
     try {
-      const response = await fetch("/?villa-hora", {
-        method: "HEAD", cache: "no-store", signal: pending.signal, credentials: "omit",
-      });
-      const time = Date.parse(response.headers.get("Date"));
-      if (stopped || !response.ok || !Number.isFinite(time)) return;
+      const time = rehearsal(scene.revealAt) ?? await siteTime(pending.signal);
+      if (stopped || !Number.isFinite(time)) return;
       serverClock = { time, at: performance.now() };
       if (time >= packs[0].end) { delay = 0; return; }
       if (time < scene.revealAt) {
@@ -254,13 +289,15 @@ export function startSeasonUpdates() {
   const initial = import.meta.env.VILLA_PUBLIC;
   if (initial) packs = prepare({ schemaVersion: 1, seasons: [initial] });
   const url = endpoint();
-  if (!url) return initial ? followPublicCalendar(initial) : () => {};
+  if (!url || (rehearse !== null && initial)) return initial ? followPublicCalendar(initial) : () => {};
   const cacheKey = `churchill_seasons_v4:${url}`;
   try { packs = prepare(JSON.parse(localStorage.getItem(cacheKey))); } catch { /* no usable cache */ }
 
   let pending;
   let timer;
   let stopped = false;
+  // MIENTRAS EL SERVICIO NO CONTESTE, el catálogo incluido sigue su horario con la hora del sitio; apenas contesta, manda él
+  let stopFallback = null, answered = false;
   async function refresh() {
     if (pending || stopped) return;
     clearTimeout(timer);
@@ -277,12 +314,14 @@ export function startSeasonUpdates() {
       packs = prepare(body);
       const time = Date.parse(body.serverTime);
       if (Number.isFinite(time)) serverClock = { time, at: performance.now() };
-      updated = true;
+      updated = answered = true;
+      stopFallback?.();
       try { localStorage.setItem(cacheKey, json); } catch { /* private mode */ }
     } catch { /* expire the last good pack against its own schedule */ }
     finally {
       clearTimeout(timeout);
       pending = null;
+      if (!stopped && !answered && initial) stopFallback ??= followPublicCalendar(initial);
       // Reintenta antes al arrancar sin un catálogo vigente. Una respuesta vacía válida
       // conserva la frecuencia normal, igual que un fallo con decoraciones ya cargadas.
       if (!stopped) {
@@ -306,6 +345,7 @@ export function startSeasonUpdates() {
   void refresh();
   return () => {
     stopped = true;
+    stopFallback?.();
     pending?.abort();
     clearTimeout(timer);
     window.removeEventListener("online", refresh);

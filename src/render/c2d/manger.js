@@ -158,8 +158,15 @@ function child(R, bed, infant) {
   head(0, 0.151, 0.262, 0.078, 0.029, 0.02, lip);
 }
 
+const bedOf = (R, f, z) => frame(R, [f.u, f.v, z + 1.015], 0.32);
+
+/** El Niño solo, sobre su cuna: en 3D es una malla aparte, para que aparezca sin volver a armar el pesebre. */
+export function mangerChild(R, f, z, infant) {
+  R.at(z + 1, () => child(R, bedOf(R, f, z), infant));
+}
+
 export function manger(R, f, z, infant) {
-  const bed = frame(R, [f.u, f.v, z + 1.015], 0.32);
+  const bed = bedOf(R, f, z);
   R.at(z + 1, () => {
     for (const s of sides) {
       const x = f.u + s * 0.41;

@@ -867,5 +867,21 @@
   "penalties.won": "You won the shootout!",
   "penalties.lost": "{team} won",
   "penalties.canvas": "The goal at Lito Pérez",
-  "penalties.nogl": "This device can’t open the 3D pitch."
+  "penalties.nogl": "This device can’t open the 3D pitch.",
+  "nativity.invite": "Come visit the Christmas Village",
+  "nativity.invite.note": "On December 24 at 8 p.m., the Cathedral bells will ring.",
+  "nativity.invite.born": "The Cathedral bells are ringing: baby Jesus has been born in the nativity scene at Parque Mora y Cañas.",
+  "nativity.invite.go": "Go to the village",
+  "nativity.later": "Not now",
+  "nativity.call": "Something is happening in the port!",
+  "nativity.call.note": "The Cathedral bells are ringing.",
+  "nativity.call.go": "Let's go see",
+  "nativity.bells": "The Cathedral bells are ringing…",
+  "nativity.born": "Baby Jesus is born",
+  "nativity.title": "Merry Christmas, Puntarenas",
+  "nativity.skip": "Skip",
+  "nativity.watch": "Watch the nativity",
+  "launch.navidad.title": "Come to the Christmas Village",
+  "launch.navidad.body": "You go straight to Parque Mora y Cañas. Turn up the sound: the Cathedral bells are ringing.",
+  "launch.navidad.again": "You go straight to Parque Mora y Cañas. Turn up the sound: the Cathedral bells are ringing."
 }

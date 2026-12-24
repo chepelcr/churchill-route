@@ -867,5 +867,21 @@
   "penalties.won": "¡Ganaste la tanda!",
   "penalties.lost": "Ganó {team}",
   "penalties.canvas": "El arco del Lito Pérez",
-  "penalties.nogl": "Este aparato no puede abrir la cancha en 3D."
+  "penalties.nogl": "Este aparato no puede abrir la cancha en 3D.",
+  "nativity.invite": "Vení a visitar la Villa Navideña",
+  "nativity.invite.note": "Este 24 de diciembre, a las 8 de la noche, repican las campanas de la Catedral.",
+  "nativity.invite.born": "Suenan las campanas de la Catedral: en el pesebre del Parque Mora y Cañas nació el Niño Jesús.",
+  "nativity.invite.go": "Ir a la villa",
+  "nativity.later": "Ahora no",
+  "nativity.call": "¡Algo está pasando en el Puerto!",
+  "nativity.call.note": "Suenan las campanas de la Catedral.",
+  "nativity.call.go": "Vamos a ver",
+  "nativity.bells": "Suenan las campanas de la Catedral…",
+  "nativity.born": "Ha nacido el Niño Jesús",
+  "nativity.title": "Feliz Navidad, Puntarenas",
+  "nativity.skip": "Saltar",
+  "nativity.watch": "Ver nacimiento",
+  "launch.navidad.title": "Vení a la Villa Navideña",
+  "launch.navidad.body": "Entrás directo al Parque Mora y Cañas. Subile el volumen: suenan las campanas de la Catedral.",
+  "launch.navidad.again": "Entrás directo al Parque Mora y Cañas. Subile el volumen: suenan las campanas de la Catedral."
 }

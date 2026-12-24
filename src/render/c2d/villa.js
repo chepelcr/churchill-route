@@ -373,13 +373,13 @@ export function walkEquipment(walk) {
 }
 
 export function drawDrummer(view) {
-  const { x, y, angle, beat } = parade;
+  const { x, y, angle, beat, baseM } = parade;
   if (!parade.path.length || x < view.x0 - 35 || x > view.x1 + 35 || y < view.y0 - 35 || y > view.y1 + 35) return;
   queueOverLike({ x, y, paint() {
     const R = makeRig(ctx, x, y, angle, PX_PER_M, state.cam, "cam", MATERIALS.seasons.shade, 2.6);
     const heightM = 2.35, k = heightM / DRUM_BODY_M;
-    const reach = playDrum(scaled(R, k), beat, k);
-    const person = { x, y, facing: angle, heightM, reach };
+    const reach = playDrum(scaled(R, k, baseM), beat, k);
+    const person = { x, y, facing: angle, baseM, heightM, reach };
     const sink = sink3d();
     if (sink) sink.avatar?.(parade, profile, person);
     else paintAvatarSprite(ctx, profile, { ...person, floorZ: 0, ppm: PX_PER_M, moving: true, ph: state.villaClock * 6,

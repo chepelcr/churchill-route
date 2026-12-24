@@ -3,7 +3,8 @@ import { resetParkWalk, startDirectWalk } from "./parkWalk.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { px } from "../domain/units.js";
 import UNITS from "../assets/world-units.json" with { type: "json" };
-import { EXPLORE_REALM, STAGE_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
+import { resetNativityShow } from "./nativityShow.js";
+import { EXPLORE_REALM, GAME_MODE, STAGE_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state } from "./state.js";
 import { VEHICLES, vehicleMedium, paintedVehicle } from "./vehicles.js";
 import { spawnTraffic, spawnPedestrians, spawnGulls, spawnBoats } from "./spawns.js";
@@ -246,6 +247,7 @@ function authoredWeather(fallback = "sunny") {
 // (picked in the vehicle picker; each is one use).
 function armRun() {
   resetParkWalk();
+  resetNativityShow(state.mode === GAME_MODE.EXPLORE && state.exploreRealm === EXPLORE_REALM.CIUDAD);
   state.runCoins = 0;
   state.icepackT = 0; state.headstartT = 0;
   const armed = state.armedBoosts || {};

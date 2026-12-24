@@ -36,6 +36,8 @@ import HolidayTrim from "./HolidayTrim.jsx";
 import { villa, startSeasonUpdates } from "../content/seasons.js";
 import { content } from "../content/remote.js";
 import { applyUiContent, applyScreen } from "./theme.js";
+import { NativityNotice, NativityStage } from "./NativityShow.jsx";
+import { showOwnsFrame } from "../game/nativityShow.js";
 import TouchControls from "./TouchControls.jsx";
 import ParkWalkControls from "./ParkWalkControls.jsx";
 import GameTweaks from "./GameTweaks.jsx";
@@ -212,6 +214,7 @@ export default function App() {
         return;
       }
       if (screen === UI_SCREEN.PLAYING && !e.repeat && e.key.toLowerCase() === "e") {
+        if (showOwnsFrame()) return;
         if (Game.state.penaltyOffer && !walk) { setScreen(UI_SCREEN.PENALTIES); return; }
         if (danceOffer(walk) && !Game.parkWalkNearVehicle()) dance(walk); else void Game.toggleParkWalk();
         return;
@@ -400,6 +403,12 @@ export default function App() {
     setScreen(UI_SCREEN.PLAYING);
   }
   // «Ir a…» después de canjear un código: a su lugar del mundo, a la tienda o a tu personaje (`launch.js → DESTINATIONS`)
+  // a la villa desde un aviso: lo que se estuviera jugando se deja, como con «Salir»
+  function visitVilla() {
+    enterImmersive();
+    if (Game.state.running) quit();
+    void arrive("villa", () => Game.enterVilla(() => true), UI_SCREEN.PLAYING);
+  }
   function goToLink(link) {
     enterImmersive();
     if (PLACES.includes(link.to)) { setLaunch({ ...link, redeemed: true }); setScreen(UI_SCREEN.LAUNCH); return; }
@@ -502,7 +511,9 @@ export default function App() {
           )}
         </div>
       )}
-      {screen === UI_SCREEN.PLAYING && <><ParkWalkControls /><HUD onPause={() => setScreen(UI_SCREEN.PAUSED)} onPenalties={() => setScreen(UI_SCREEN.PENALTIES)} />{!Game.state.parkWalk && <TouchControls />}{Game.state.tutorial && <TutorialOverlay />}</>}
+      {screen === UI_SCREEN.PLAYING && <NativityStage />}
+      <NativityNotice screen={arrival ? null : screen} onVilla={visitVilla} />
+      {screen === UI_SCREEN.PLAYING && !showOwnsFrame() && <><ParkWalkControls /><HUD onPause={() => setScreen(UI_SCREEN.PAUSED)} onPenalties={() => setScreen(UI_SCREEN.PENALTIES)} />{!Game.state.parkWalk && <TouchControls />}{Game.state.tutorial && <TutorialOverlay />}</>}
       {/* El pasaje va SOBRE el mundo, no en el grupo de menús: la cortina de
           agua tiene que tapar el canvas vivo, y la pregunta se hace de pie en
           el muelle. Metida en el grupo, `screen-anim` la habría desmontado. */}

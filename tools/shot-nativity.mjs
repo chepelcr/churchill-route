@@ -1,0 +1,51 @@
+// EL NACIMIENTO, CUADRO POR CUADRO — entra a la villa como cualquiera, espera la función y fotografía los segundos pedidos.
+//
+//   node tools/shot-nativity.mjs <carpeta> [url] [segundos] [ancho] [alto]
+//
+// Contra un build de ensayo (`GITHUB_REF=refs/heads/development pnpm build` y `pnpm preview --port 8799`): `?nacimiento`
+// adelanta la hora. Cada segundo se pinta quieto, detrás del telón (`nativityShow.js → probe`), así que la máquina
+// puede ser lenta. PLAYWRIGHT_CHROMIUM elige el navegador; TITULO=1 deja el texto final puesto.
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+import { onboard } from "./lib/onboarded.mjs";
+
+const [out, url = "http://localhost:8799/", list = "0,4,7.5,10.5,13.2,16.8,21.4,22.5,25,28,32", w = 1280, h = 720] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
+const page = await browser.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: +(process.env.DPR || 1) });
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.stack || e.message));
+page.on("console", (m) => { if (m.type() === "error" && !/Failed to load|ERR_/.test(m.text())) errors.push(m.text()); });
+try {
+  await onboard(page);
+  await page.goto(url + "?nacimiento");
+  const invite = page.locator(".nativity-notice .btn.gold");
+  await invite.waitFor({ timeout: 60000 });
+  await page.screenshot({ path: `${out}/invitacion.png` });
+  await invite.click();
+  await page.waitForFunction(() => window.Game?.state.nativityShow?.phase === "load", null, { timeout: 150000 });
+  await page.evaluate(() => {
+    // se congela en la carga: el cuadro lo decide `probe`
+    const S = Game.state.nativityShow;
+    Object.defineProperty(S, "ready", { get: () => false, set() {} });
+    Object.defineProperty(S, "failed", { get: () => false, set() {} });
+    let at = 0;
+    Object.defineProperty(S, "probe", { get: () => at, set() {} });
+    window.stillAt = (t) => { at = t; };
+  });
+  if (!process.env.TITULO) await page.addStyleTag({ content: ".nativity-show{display:none}" });
+  else await page.addStyleTag({ content: ".nativity-curtain,.nativity-line,.nativity-skip{display:none}" });
+  for (const t of list.split(",").map(Number)) {
+    await page.evaluate((t) => window.stillAt(t), t);
+    await page.waitForTimeout(+(process.env.ESPERA || 5000));
+    if (process.env.TITULO) await page.evaluate((text) => {
+      document.querySelector(".nativity-title")?.remove();
+      const el = Object.assign(document.createElement("h2"), { className: "nativity-title", textContent: text });
+      document.querySelector(".nativity-show").append(el); el.style.animation = "none";
+    }, "Feliz Navidad, Puntarenas");
+    await page.screenshot({ path: `${out}/t${String(t).padStart(4, "0")}.png` });
+  }
+} finally {
+  if (errors.length) { console.error("ERRORES:\n" + [...new Set(errors)].slice(0, 6).join("\n")); process.exitCode = 1; }
+  await browser.close();
+}

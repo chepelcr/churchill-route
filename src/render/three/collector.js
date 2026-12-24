@@ -27,7 +27,7 @@ import { createHolidayRide } from "./holidayRide.js";
 import { meshRig, nullRig } from "./rigMesh.js";
 import { roofDecalMeshes, roofTextMesh } from "./roofText.js";
 import { addBody } from "./bodies.js";
-import { lampMesh, personMesh, treeLightsMesh, treeMesh } from "./figures.js";
+import { lampMesh, personMesh, recolorTreeLights, treeLightsMesh, treeMesh } from "./figures.js";
 import { createAvatarLayer } from "./avatars.js";
 import { createCrowd } from "./crowd.js";
 import { createBeams } from "./beams.js";
@@ -494,6 +494,9 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       const key = keyOf(`t${Math.round(t.x * 4)},${Math.round(t.y * 4)}`);
       const baseZ = ground(t.x, t.y);
       const recipe = treeRecipe(t, baseZ), it = statics.get(key);
+      // las luces de un árbol cambian de color sin volver a buscarles lugar en la copa
+      const strung = t.decorations && treeLenses.get(t.decorations);
+      if (strung && strung.inks !== t.decorations.lights) recolorTreeLights(strung.bulbs, strung.inks = t.decorations.lights);
       if (it && it.recipe === recipe) {
         it.seen = frame; it.mesh.visible = true;
         if (it.bulbs) { append(lenses, it.bulbs); lenses.sig = (Math.imul(lenses.sig, 31) + it.bulbs.sig) | 0; }
@@ -505,7 +508,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       if (t.decorations) {
         let cached = treeLenses.get(t.decorations);
         if (cached?.treeSig !== faces.sig) {
-          cached = { treeSig: faces.sig, bulbs: new Faces() };
+          cached = { treeSig: faces.sig, bulbs: new Faces(), inks: t.decorations.lights };
           treeLightsMesh(faces, cached.bulbs, t, baseZ);
           treeLenses.set(t.decorations, cached);
         }

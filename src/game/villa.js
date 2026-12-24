@@ -22,7 +22,7 @@ const ease = t => {
 };
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / ppm;
 export const wishes = ["villa.hug", "villa.reunion", "villa.joy"];
-export const parade = { path: [], angle: 0, beat: 0, x: 0, y: 0 };
+export const parade = { path: [], angle: 0, beat: 0, x: 0, y: 0, baseM: 0 };
 export function lighting() {
   const show = state.parkWalk?.lights;
   if (!show) return null;

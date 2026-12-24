@@ -7,7 +7,7 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 const colors = new Map();
 // una tinta del registro → un Color de three. `rgba(...)` pierde su alfa (three la ignora y avisa por cada una);
 // una tinta que falta sale con la de lo que falta (`centro.missing`, chillona a propósito), no rompe la malla
-function colorOf(ink) {
+export function colorOf(ink) {
   let color = colors.get(ink);
   if (color) return color;
   let css = typeof ink === "string" && ink ? ink : MATERIALS.centro.missing;
@@ -21,7 +21,7 @@ function colorOf(ink) {
 // lo mismo dan la misma firma, y entonces la malla de la pasada anterior se reusa sin subir nada a la GPU
 const quant = (v) => Math.round(v * 100) | 0;
 const inkIds = new Map();
-const inkId = (ink) => { let id = inkIds.get(ink); if (id === undefined) { id = inkIds.size + 1; inkIds.set(ink, id); } return id; };
+export const inkId = (ink) => { let id = inkIds.get(ink); if (id === undefined) { id = inkIds.size + 1; inkIds.set(ink, id); } return id; };
 
 export function surfacePoint(x, y, height) {
   return [x / PX_PER_M, height, y / PX_PER_M];

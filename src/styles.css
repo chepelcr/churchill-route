@@ -2024,6 +2024,20 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .update-banner .btn { padding: 6px 14px; min-height: 0; }
 .update-banner .update-close { min-width: 30px; min-height: 30px; padding: 0; }
 
+/* EL NACIMIENTO (`NativityShow.jsx`): el telón, el resplandor y los textos de la cinemática */
+.nativity-show { position: fixed; inset: 0; z-index: 40; pointer-events: none; color: var(--lrc-cream); text-align: center; }
+.nativity-show > * { position: absolute; margin: 0; }
+.nativity-curtain, .nativity-glow { inset: 0; opacity: 0; }
+.nativity-curtain { background: rgba(var(--shadow-rgb), 1); }
+.nativity-glow { background: radial-gradient(circle at 50% 55%, var(--lrc-cream) 0%, var(--lrc-gold) 34%, transparent 78%); mix-blend-mode: screen; }
+.nativity-line, .nativity-title { left: 5vw; right: 5vw; font-family: var(--font-display); text-shadow: 0 2px 14px rgba(var(--shadow-rgb), 0.9), 0 0 3px rgba(var(--shadow-rgb), 0.8); animation: nativity-in 900ms ease both; }
+.nativity-line { bottom: max(9vh, calc(env(safe-area-inset-bottom) + 18px)); font-size: clamp(20px, 5.4vmin, 40px); }
+.nativity-title { bottom: max(4vh, calc(env(safe-area-inset-bottom) + 10px)); font-size: clamp(32px, 10.5vmin, 88px); line-height: 1.05; color: var(--lrc-gold); }
+.nativity-skip { pointer-events: auto; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); min-height: 44px; }
+.nativity-call span { text-align: left; }
+@keyframes nativity-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { .nativity-line, .nativity-title { animation: none; } }
+
 /* LA TARJETA DE NIVEL: la foto del nivel a la izquierda y lo que dice a la derecha (`StageSelect.jsx`) */
 .stage-hero { flex-direction: row; gap: clamp(10px, 2vw, 22px); padding: clamp(10px, 2vh, 18px); }
 .hero-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: clamp(5px, 1.1vh, 11px); }

@@ -405,14 +405,17 @@ class VillaMusicTests(unittest.TestCase):
             if "bars" not in song:
                 continue
             n, d = song["meter"]
-            for i, bar in enumerate(song["bars"], 1):
-                total = sum(self.beats(t) for t in bar.split())
-                self.assertAlmostEqual(total, n * 4 / d, msg=f"{sid} bar {i}: {bar}")
+            # la melodía y cada parte que trae sus propios compases
+            for line in [song["bars"]] + [part["bars"] for part in song["parts"] if "bars" in part]:
+                self.assertEqual(len(line), len(song["bars"]), sid)
+                for i, bar in enumerate(line, 1):
+                    total = sum(self.beats(t) for t in bar.split())
+                    self.assertAlmostEqual(total, n * 4 / d, msg=f"{sid} bar {i}: {bar}")
             self.assertEqual(len(song.get("chords", song["bars"])), len(song["bars"]))
 
     def test_every_part_names_an_instrument_the_band_has(self):
         for sid, song in self.villa["songs"].items():
-            for part in song.get("parts", []) + [song.get("bass") or {}, song.get("drum") or {}]:
+            for part in song.get("parts", []) + [song.get(k) or {} for k in ("bass", "drum", "tambourine", "sleigh")]:
                 if part:
                     self.assertIn(part["voice"], self.voices, f"{sid}: {part}")
 

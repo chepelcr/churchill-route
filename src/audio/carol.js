@@ -14,6 +14,7 @@
 /** Los instrumentos que una parte puede nombrar. `tests/test_audio.py` lo lee. */
 export const CAROL_VOICES = [
   "flute", "violin", "oboe", "clarinet", "trumpet", "sax", "horn", "trombone", "viola", "bass", "drum",
+  "bells", "handbell", "tubular", "tambourine", "sleigh",
 ];
 
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -40,11 +41,11 @@ export function parseToken(token) {
 export const barBeats = ([n, d]) => n * 4 / d;
 
 /** La melodía entera, con su repetición: [{ t (s), dur (s), midi, bar }]. */
-export function melodyEvents(song) {
+export function melodyEvents(song, bars = song.bars) {
   const beat = 60 / song.bpm, perBar = barBeats(song.meter), out = [];
   let t = song.offsetS || 0;
   for (let pass = 0; pass < (song.repeat || 1); pass++) {
-    song.bars.forEach((bar, b) => {
+    bars.forEach((bar, b) => {
       let at = 0;
       for (const token of bar.trim().split(/\s+/)) {
         const { midi, beats } = parseToken(token);
@@ -152,6 +153,45 @@ function drumHit(ctx, dest, noise, t0, gain) {
   s.start(t0, (t0 * 5.3) % 0.8); s.stop(t0 + 0.14);
 }
 
+// LAS CAMPANAS, de la chica a la grande: láminas de metal, campanas de mano y tubos de orquesta. No se sostienen
+// —cada parcial [razón, nivel, cuánto dura] se apaga solo, los agudos primero—, así que no pasan por la envolvente de
+// los que soplan. Los tubos llevan el zumbido una octava abajo y la tercera menor: eso es lo que las hace campanotas.
+const BELLS = {
+  bells: [[1, 1, 1.15], [2.76, 0.32, 0.5], [5.4, 0.12, 0.2]],
+  handbell: [[1, 1, 1.7], [2, 0.3, 1.1], [3, 0.34, 0.7], [4.2, 0.1, 0.3]],
+  tubular: [[0.5, 0.5, 3.2], [1, 1, 2.6], [1.2, 0.34, 1.7], [1.5, 0.26, 1.4], [2, 0.6, 1.5], [2.67, 0.2, 0.7], [4, 0.1, 0.35]],
+};
+function bellNote(ctx, dest, t0, hz, gain, partials) {
+  for (const [ratio, level, dur] of partials) {
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.value = hz * ratio;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain * level, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(dest);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+}
+
+// La pandereta: sólo las sonajas, ruido por arriba de los 6 kHz. Los cascabeles del trineo son lo mismo, más largo y
+// en una banda angosta.
+function jingle(ctx, dest, noise, t0, gain, loud, sleigh) {
+  const s = ctx.createBufferSource();
+  s.buffer = noise;
+  const f = ctx.createBiquadFilter();
+  f.type = sleigh ? "bandpass" : "highpass"; f.frequency.value = sleigh ? 7800 : 6200;
+  if (sleigh) f.Q.value = 2.4;
+  const g = ctx.createGain(), dur = (loud ? 0.17 : 0.07) * (sleigh ? 1.5 : 1);
+  g.gain.setValueAtTime(gain, t0);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  s.connect(f); f.connect(g); g.connect(dest);
+  s.start(t0, (t0 * 7.1) % 0.8); s.stop(t0 + dur + 0.02);
+}
+
+/** ¿Toca este músico en el compás `bar`? `from`/`to`: en cuál entra y en cuál ya calló. */
+const plays = (who, bar) => bar >= (who.from ?? 0) && bar < (who.to ?? Infinity);
+
 /** "A3m" → [raíz MIDI, menor]. El bajo sólo toca raíz y quinta, que el modo no cambia. */
 function chordRoot(name) {
   const minor = name.endsWith("m");
@@ -168,11 +208,11 @@ export function scheduleSong(ctx, dest, noise, song) {
     return p;
   };
   for (const part of song.parts) {
-    const T = TIMBRE[part.voice];
-    if (!T) throw new Error(`instrumento sin banda: ${part.voice}`);
+    const T = TIMBRE[part.voice], bells = BELLS[part.voice];
+    if (!T && !bells) throw new Error(`instrumento sin banda: ${part.voice}`);
     const out = channel(part.pan || 0), gain = 0.1 * (part.gain ?? 1);
     let vib = null;
-    if (T.vib) {
+    if (T?.vib) {
       const lfo = ctx.createOscillator();
       lfo.frequency.value = T.vib[0];
       vib = ctx.createGain();
@@ -180,8 +220,10 @@ export function scheduleSong(ctx, dest, noise, song) {
       lfo.connect(vib);
       lfo.start(0);
     }
-    for (const e of events) {
+    for (const e of part.bars ? melodyEvents(song, part.bars) : events) {
+      if (!plays(part, e.bar)) continue;
       const midi = e.midi + 12 * (part.octave || 0), hz = midiHz(midi);
+      if (bells) { bellNote(ctx, out, e.t, hz, gain, bells); continue; }
       // la articulación: una nota repetida se separa de la siguiente, como la lengua o el arco
       const dur = e.dur * (e.dur < beat * 0.6 ? 0.78 : 0.9);
       voiceNote(ctx, out, e.t, dur, hz, gain, T, vib);
@@ -192,6 +234,7 @@ export function scheduleSong(ctx, dest, noise, song) {
   if (song.bass && song.chords) {
     const T = TIMBRE[song.bass.voice || "bass"], gain = 0.1 * (song.bass.gain ?? 1);
     for (let k = 0; k < total; k++) {
+      if (!plays(song.bass, k % song.bars.length)) continue;
       const [root] = chordRoot(song.chords[k % song.chords.length]);
       const at = t0 + k * perBar * beat;
       // fundamental en el primer tiempo y la quinta en el segundo: el paso de una banda que marcha
@@ -201,13 +244,17 @@ export function scheduleSong(ctx, dest, noise, song) {
       }
     }
   }
-  if (song.drum?.pattern) {
-    const steps = song.drum.pattern, step = perBar * beat / steps.length, gain = 0.1 * (song.drum.gain ?? 1);
+  for (const who of [song.drum, song.tambourine, song.sleigh]) {
+    if (!who?.pattern) continue;
+    const steps = who.pattern, step = perBar * beat / steps.length, gain = 0.1 * (who.gain ?? 1);
     for (let k = 0; k < total; k++) {
+      if (!plays(who, k % song.bars.length)) continue;
       for (let i = 0; i < steps.length; i++) {
         const ch = steps[i];
         if (ch === ".") continue;
-        drumHit(ctx, dest, noise, t0 + k * perBar * beat + i * step, gain * (ch === "X" ? 1.3 : 0.8));
+        const at = t0 + k * perBar * beat + i * step, g = gain * (ch === "X" ? 1.3 : 0.8);
+        if (who === song.drum) drumHit(ctx, dest, noise, at, g);
+        else jingle(ctx, dest, noise, at, g, ch === "X", who === song.sleigh);
       }
     }
   }

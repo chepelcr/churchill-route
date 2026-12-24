@@ -366,7 +366,8 @@
       "avenue": { "radiusM": 10.5, "intensity": 0.26 },
       "tunnel": { "radiusM": 5.4, "intensity": 0.19 },
       "path": { "radiusM": 5.2, "intensity": 0.32 },
-      "star": { "radiusM": 4.8, "intensity": 0.54 }
+      "star": { "radiusM": 4.8, "intensity": 0.54 },
+      "family": { "radiusM": 9, "intensity": 0.95 }
     },
     "crib": {
       "_note": "LA LUZ DEL NIÑO EN EL PESEBRE: dos fuentes cálidas a lo largo del lecho (`atM`: [corrida a lo largo de la cuna, alto] desde el Niño, `distanceM`, `decay`), que en 3D son `PointLight` (`three/collector.js → illuminateCrib`: la geometría del primer plano tapa el brillo al pasar ante la cuna) y en el lienzo un pozo en el mapa de luz con `mapIntensity` (`c2d/nativity.js`). `halos`: la aureola detrás de la cabeza y el resplandor sobre la manta, con la caída `halo`.",

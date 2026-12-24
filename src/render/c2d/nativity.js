@@ -11,7 +11,9 @@ import { normalizeAvatar, statureOf } from "../../avatar/index.js";
 import { nativityProfile } from "../../avatar/costumes.js";
 import { modelFor } from "../../avatar/models.js";
 import { paintAvatarSprite } from "./avatar2d.js";
-import { manger } from "./manger.js";
+import { manger, mangerChild } from "./manger.js";
+import { cribInfant } from "../../game/nativityShow.js";
+import SIM from "../../content/simulation.json" with { type: "json" };
 import { sink3d } from "../sink3d.js";
 import { PX_PER_M } from "../../domain/units.js";
 
@@ -289,21 +291,32 @@ function human(R, f, z0, item) {
   statue(R, f, z0, item);
 }
 
-/** EN 3D: cada figura, su avatar en su lugar del pesebre, parada en la tarima (medida desde el centro del conjunto). */
+// LOS DOS LUGARES DONDE ESTÁ LA FAMILIA: el pesebre del parque y, desde que nace el Niño, la tarima del Faro, con las
+// mismas figuras a la misma medida. `floor`: el alto en que se para cada una, en metros del conjunto.
+const crib = NATIVITY.figures.find((f) => f.role === "nino");
+const PLINTH = SIM.nativityShow.family.plinthM;
+const family = NATIVITY.figures.filter((f) => ["maria", "jose", "nino"].includes(f.role)).map((f) => ({ ...f, v: f.v - crib.v - 0.35, base: PLINTH[2] }));
+const castOf = (item) => item.kind === "holy-family" ? family : NATIVITY.figures;
+const floorOf = (f) => f.base ?? nativityHeight(f.u, f.v, 0);
+const cribOf = (item) => castOf(item).find((f) => f.role === "nino");
+/** La malla del Niño (`fixedRig`), aparte de la del conjunto. */
+const childRig = (R, item) => { const f = cribOf(item); mangerChild(R, f, floorOf(f), item.infant); };
+
+/** EN 3D: cada figura, su avatar en su lugar, parada en la tarima (medida desde el centro del conjunto), y el Niño. */
 export function placeNativityPeople(item, SK) {
-  if (item.infant) {
-    const crib = NATIVITY.figures.find(f => f.role === "nino");
-    SK?.illuminateCrib?.(item, crib, NATIVITY.upper.height);
+  if (cribInfant(item)) {
+    const f = cribOf(item);
+    SK?.fixedRig?.(`season:${item.season}:${item.id}:nino`, item, PX_PER_M, childRig);
+    SK?.illuminateCrib?.(item, f, floorOf(f));
   }
 
   if (!SK?.avatar) return;
   const c = Math.cos(item.angle), s = Math.sin(item.angle), ppm = PX_PER_M;
-  for (const f of NATIVITY.figures) {
+  for (const f of castOf(item)) {
     const profile = profileOf(f.role);
     if (!profile) continue; // los animales y el Niño en su pesebre van con el armado
-    const z0 = f.base ?? nativityHeight(f.u, f.v, 0);
     SK.avatar((item._people ??= {})[f.role] ??= {}, profile, {
-      x: item.x + (f.u * c - f.v * s) * ppm, y: item.y + (f.u * s + f.v * c) * ppm, baseAt: [item.x, item.y], baseM: z0,
+      x: item.x + (f.u * c - f.v * s) * ppm, y: item.y + (f.u * s + f.v * c) * ppm, baseAt: [item.x, item.y], baseM: floorOf(f),
       facing: item.angle + f.angle + Math.PI / 2, heightM: sizeOf(f, profile), dress: dressOf(f.role),
     });
   }
@@ -384,18 +397,38 @@ function cribLight(R, item, f, base) {
   });
 }
 
-export function nativity(R, item) {
-  walkways(R, item);
-  stable(R, item);
-  for (const f of NATIVITY.figures) {
-    const height = f.base ?? nativityHeight(f.u, f.v, 0);
+function figures(R, item) {
+  const infant = cribInfant(item);
+  for (const f of castOf(item)) {
+    const height = floorOf(f);
     if (f.role === "nino") {
-      manger(R, f, height, item.infant);
-      if (item.infant && !sink3d()) cribLight(R, item, f, height);
+      manger(R, f, height, sink3d() ? null : infant);
+      if (infant && !sink3d()) cribLight(R, item, f, height);
     }
     else if (animals[f.role]) animal(R, f, height);
     else human(R, f, height, item);
   }
+}
+
+export function nativity(R, item) {
+  walkways(R, item);
+  stable(R, item);
+  figures(R, item);
+}
+
+/** La familia en el Faro: una tarima de madera con su borde de luces, sin techo — el techo es la noche. */
+export function holyFamily(R, item) {
+  const [w, d, h] = PLINTH;
+  R.at(h, () => {
+    R.box(0, 0, -0.1, h - 0.12, w, d, item.foliage[0]);
+    for (let i = 0, n = 12; i < n; i++) {
+      const u = -w / 2 + (i + 0.5) * w / n;
+      plank(R, u - w / n / 2, u + w / n / 2, -d / 2 - 0.12, d / 2 + 0.12, h - 0.12, h, item.foliage[i % 2 + 1]);
+    }
+    for (const v of [-d / 2 - 0.14, d / 2 + 0.14]) R.glowLine([[-w / 2, v, h - 0.05], [w / 2, v, h - 0.05]], 0.05, LIGHT);
+    for (const u of [-w / 2 - 0.02, w / 2 + 0.02]) R.glowLine([[u, -d / 2, h - 0.05], [u, d / 2, h - 0.05]], 0.05, LIGHT);
+  });
+  figures(R, item);
 }
 
 export function parkSpeaker(R, item) {

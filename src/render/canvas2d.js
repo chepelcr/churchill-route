@@ -33,6 +33,7 @@ import { drawBarriers, drawSigns } from "./c2d/streets.js";
 import { drawBridge, drawFerries, drawPiers } from "./c2d/structures.js";
 import { drawChannel, drawEstero } from "./c2d/estero.js";
 import { drawLandmark, drawLote, drawParcels } from "./c2d/landmarks.js";
+import { showOnStage, stageClearing } from "../game/nativityShow.js";
 import { drawAttractions, drawFeriaNightEffects } from "./c2d/attractions.js";
 import { drawPuntaGates, drawPuntaNight } from "./c2d/punta.js";
 import { drawDrummer } from "./c2d/villa.js";
@@ -248,7 +249,9 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
       drawBoat(b);
     }
     if (prof) prof.pedCandidates = (prof.pedCandidates || 0) + pedestrians.length;
+    const stage = stageClearing();
     for (const pe of pedestrians) {
+      if (stage && (pe.x - stage.x) ** 2 + (pe.y - stage.y) ** 2 < stage.r ** 2) continue;
       if (pe.x < view.x0 - 20 || pe.x > view.x1 + 20) continue;
       if (prof) {
         prof.pedXPass = (prof.pedXPass || 0) + 1;
@@ -326,7 +329,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // El vehículo estacionado y el peatón conservan sus posiciones independientes. NADA de esto va en el SUELO DE
   // CERCA (`three/ground.js`, sumidero con `ground`): su textura se pinta una vez por trozo y lo que pasa por ahí
   // —el aro de la clienta, la carga, los faros— quedaba horneado donde estaba ese cuadro
-  if (!state.attract && !sinkAt(state.p.x, state.p.y, "player")?.ground) {
+  if (!state.attract && !showOnStage() && !sinkAt(state.p.x, state.p.y, "player")?.ground) {
     if (state.shootout) drawShootoutPlayer(state.shootout, state.p, state.veh);
     else if (state.parkWalk) drawParkWalk(state.parkWalk, state.p, state.veh);
     else {

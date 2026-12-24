@@ -22,6 +22,7 @@
 import { WORLD2D as W } from "../../world2d/index.js";
 import { aabbInView, blendPalette, ctx, flatAABB, flatPath, flatUnseen, hash01, lastT, textureScale, upright, weatherColors } from "./gfx.js";
 import { registerLampSource } from "./nightlights.js";
+import { isMixedFrame, sink3d } from "../sink3d.js";
 import { lightLevel, nightLevel } from "../../game/daynight.js";
 import { overlayTexture } from "./materials.js";
 import { sunShadow } from "./shadows.js";
@@ -779,6 +780,7 @@ function drawPunta(view, t = 0) {
 // misma pieza 3D que el cartel de la feria (`gate3d.js`), con su propia tinta.
 function drawPuntaGates(view, t = 0) {
   const P = W.PUNTA;
+  sendBeacon(view, t);
   if (!P || !P.gates) return;
   // LAS BANDERAS DEL MUELLE, en 2.5D (`flag3d.js`): asta, paño que vuela con el viento y flamea, su
   // sombra al sol. Cada asta lleva el país que el mundo le emitió (`cruiseFlags.js`).
@@ -811,6 +813,21 @@ registerLampSource(view => {
     intensity: B.alpha * night / lightLevel(),
     beacon: { angle: beaconAngle(lastT / 1000), half: B.halfAngleDeg * RAD } }];
 });
+
+// EL HAZ EN EL AIRE DE LA CÁMARA LIBRE: el mismo giro, como un cono que se suma a la noche (`three/beams.js`). En la
+// vista del juego lo pinta el lienzo, abajo.
+function sendBeacon(view, t) {
+  const SK = sink3d(), faro = W.PUNTA?.beams?.length && !isMixedFrame() && SK?.beam && W.landmarkById("faro");
+  const night = faro ? nightLevel() : 0;
+  if (night <= 0.001) return;
+  const B = M.beam, A = B.air3d, r = B.lengthM * W.PX_PER_M;
+  if (faro.x + r < view.x0 || faro.x - r > view.x1 || faro.y + r < view.y0 || faro.y - r > view.y1) return;
+  const [cr, cg, cb] = B.rgb, turn = beaconAngle(t);
+  for (const a of [turn, turn + Math.PI]) {
+    SK.beam({ at: [faro.x, faro.y], a: [faro.x, faro.y, beaconHeight], b: [faro.x + Math.cos(a) * r, faro.y + Math.sin(a) * r, beaconHeight],
+      r0: A.lensM, r1: B.lengthM * Math.tan(A.halfAngleDeg * RAD), ink: `rgb(${cr},${cg},${cb})`, k: A.k * night, fade: A.fade });
+  }
+}
 
 function drawPuntaNight(camera, t, toScreen, night) {
   if (!W.PUNTA?.beams?.length || night <= 0.001) return;

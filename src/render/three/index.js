@@ -12,6 +12,7 @@ import { tuning } from "../../game/tuning.js";
 import { autoRenderZoneAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
+import { showOnStage } from "../../game/nativityShow.js";
 import { CLOUD, CLOUD_INK, cloudAt, cloudFar } from "../../game/isleWalk.js";
 import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse } from "../../game/daynight.js";
 import { tornado as liveTornado } from "../../game/tornado.js";
@@ -110,7 +111,7 @@ function snapToTexel(light, texel) {
 }
 
 /** La cámara está abajo: caminando por el parque o en los penales (`game/shootout.js`). */
-const onGround = () => state.parkWalk || state.shootout;
+const onGround = () => state.parkWalk || state.shootout || showOnStage();
 
 export function setupPerspective(canvas) {
   const layer = document.createElement("canvas");
@@ -360,7 +361,7 @@ export function setupPerspective(canvas) {
     const mapWeight = fromMixed ? 1 - haze : 0;
     // Cerca de la vertical aún se ve el piso del mapa. Terminar de retirarlo
     // antes de que la cámara alcance el primer cuarto del descenso.
-    const transfer = fromMixed && walking && (state.shootout ? state.shootout.progress < 1 : state.parkWalk.phase !== "walking");
+    const transfer = fromMixed && walking && !showOnStage() && (state.shootout ? state.shootout.progress < 1 : state.parkWalk.phase !== "walking");
     const floorWeight = transfer ? 1 - MathUtils.smoothstep(haze, 0, 0.22) : 0;
     const L = setLighting(mapWeight), darkness = nightLevel();
     skyColor.copy(L.sky);

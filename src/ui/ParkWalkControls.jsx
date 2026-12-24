@@ -6,6 +6,7 @@ import Icon from "./Icon.jsx";
 import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
 import { RIDES, chooseExit, entranceHint, exitChoice, leaveFeriaRide, mountRide, rideOffer } from "../game/feriaVisit.js";
+import { canWatch, nearNativity, startNativity } from "../game/nativityShow.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
@@ -177,6 +178,8 @@ export default function ParkWalkControls() {
         <button type="button" className="btn primary park-action" onClick={() => dance(walk)}>{t(walk.dance ? "feria.danceNext" : "feria.dance")}{!near && <kbd>E</kbd>}</button>
         {walk.dance && <button type="button" className="btn secondary park-action" onClick={() => stopDancing(walk)}>{t("feria.danceStop")}</button>}
       </>}
+      {walking && !trip && !station && canWatch() && nearNativity(walk) && <button type="button" className="btn primary park-action"
+        onClick={() => { Game.setParkWalkStick(0, 0); startNativity(); }}>{t("nativity.watch")}</button>}
       {lost && <span className="park-walk-help">{t("feria.entrance", { name: lost.name })}</span>}
       {exitChoice(trip) && <>
         <span>{t("feria.exitAsk")}</span>

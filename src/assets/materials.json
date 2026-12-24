@@ -1979,7 +1979,9 @@
       "halfAngleDeg": 10,
       "turnsPerSec": 0.06,
       "glowM": 4.0,
-      "glowAlpha": 0.25
+      "glowAlpha": 0.25,
+      "_air3d": "el cono que se ve en el aire con la cámara libre 3D: de la lente al final del alcance, más angosto que lo que alumbra",
+      "air3d": { "lensM": 0.7, "halfAngleDeg": 4, "k": 0.42, "fade": 0.04 }
     },
     "roofs": {
       "_note": "LOS TECHOS SIN PAREDES de La Punta: el toldo tensado (lona clara con sus limatesas al centro) y la pérgola (viguetas sobre el piso). Los edificios con paredes siguen siendo edificios.",
@@ -2604,6 +2606,8 @@
       }
     },
     "shade": { "side": "#29352a", "shadow": "#161a18", "shadowAlpha": 0.43, "litK": 0.15, "darkK": 0.32, "bottomK": 0.5 },
+    "_festive": "LAS LUCES DE COLORES DE LA VILLA (`content/seasons.js → festiveInks`): las tiras del árbol, los túneles, las palmeras, los pasillos y la corona del tanque llevan estas tintas combinadas y corren un foco cada `stepS` segundos. El pesebre se queda en su luz cálida.",
+    "festive": { "inks": ["#fff4d6", "#ff2b3d", "#2fe36c", "#fff4d6", "#ffbf2e", "#3f9bff"], "stepS": 1.2 },
     "treeSkirt": "#882c38",
     "trunk": "#664937",
     "giftWrap": ["#811f3d", "#b1832f", "#23585b", "#9a3446"],

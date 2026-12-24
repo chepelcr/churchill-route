@@ -35,6 +35,7 @@ import { updateTunnelVeil } from "./tunnelVeil.js";
 import { updateFerryVeils } from "./ferryVeil.js";
 import { gamePose, parkWalkPose, shootoutPose, setCameraMode as setDirectorMode, updateCameras } from "./cameras/index.js";
 import { state } from "../game/state.js";
+import { nativityPose } from "../game/nativityShow.js";
 import { tuning } from "../game/tuning.js";
 import FOOTBALL from "../content/football.json" with { type: "json" };
 
@@ -206,6 +207,16 @@ export function render(tSeconds) {
   // de grabación, y con la grabación encima el lienzo ni se pinta
   updateTunnelVeil(tSeconds);
   updateFerryVeils(tSeconds);
+  // LA FUNCIÓN DEL NACIMIENTO (`game/nativityShow.js`): la escena 3D sola, sin la interfaz del lienzo encima
+  const stage = nativityPose(camera.viewportWidth / camera.viewportHeight);
+  if (stage) {
+    ensurePerspective();
+    leaveMixed();
+    if (!perspective?.draw(camera, 1, dt, stage, tSeconds)) perspective?.hide();
+    canvas.style.opacity = "0";
+    if (blendCanvas) { blendCanvas.remove(); blendCanvas = null; }
+    return;
+  }
   // Elegir la cámara antes de colocar las capas. Las dos vistas de Three comparten
   // los modelos, pero en perspectiva el lienzo de pantalla va encima de la escena.
   const directed = captureAllowed && !walk ? updateCameras({

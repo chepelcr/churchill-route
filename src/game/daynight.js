@@ -120,6 +120,21 @@ export function forceStorm({ ramp = false, severity = null, hold = false } = {})
   state.weather = "storm";
 }
 
+/** El cielo prestado: `at` y `moon` por lo que dure una cinemática, despejado. `releaseSky` lo deja como estaba. */
+let lent = null;
+export function holdSky(at, moon) {
+  lent ??= { cycle: { ...cycle }, weather: state.weather };
+  lunarEclipse.reset();
+  Object.assign(cycle, { on: true, t: at * DAY_SECONDS, days: moon * MOON_DAYS, phase: -1, storm: 0, stormLeft: 0, wet: 0, bolt: 0 });
+  apply(true);
+}
+export function releaseSky() {
+  if (!lent) return;
+  Object.assign(cycle, lent.cycle);
+  state.weather = lent.weather;
+  lent = null;
+}
+
 export function dayCycleOn() { return cycle.on; }
 
 /** 0..1 through the day — for anything that wants a continuous hour. */

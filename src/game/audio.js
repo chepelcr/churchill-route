@@ -6,6 +6,7 @@
 // drift voices are created once and steered with setTargetAtTime.
 import { ENGINE_VOICES } from "./vehicles.js";
 import AUDIO from "../assets/audio.json" with { type: "json" };
+import SIM from "../content/simulation.json" with { type: "json" };
 import {
   encodeWav, noise as noiseStep, playRecipe, recipeDuration, renderRecipe,
   seededNoise, tone as toneStep,
@@ -72,7 +73,8 @@ let djV = null;         // { gain, filter, level, set } — DJ Urtech on the Pas
 // LA VILLA NAVIDEÑA (`audio.json → villa`): sus canciones en ciclo. Una sola reproducción para todos los parlantes,
 // que se pausa al salir del parque y sigue donde iba al volver
 const VILLA = AUDIO.villa || { playlist: [], songs: {}, level: 0.75 };
-let villaGain = null, villaIndex = 0;
+const SHOW_SONG = SIM.nativityShow.song;
+let villaGain = null, showGain = null, villaIndex = 0;
 const villaTracks = {};   // id → descarga comprimida, búfer de reproducción y posición
 let radioV = null;      // createRadio(…) — the stations, on the music bus
 
@@ -906,6 +908,25 @@ export const sfx = {
     }
     return (elapsed - offsetS) / beatS;
   },
+  /** LA MÚSICA DE LA CINEMÁTICA (`nativityShow.js`): la canción `id` entera, una vez. Devuelve su segundo, para que la
+   *  cámara siga a la música y no al revés; null si todavía no suena. Con `level` 0 se queda donde va (la pausa). */
+  showSong(id, level) {
+    if (!level) { villaPause(id); return null; }
+    const tr = villaTrack(id);
+    if (!ctx || ctx.state !== "running" || !tr.buffer) return null;
+    if (!showGain) { showGain = ctx.createGain(); showGain.connect(buses.music); }
+    showGain.gain.setTargetAtTime(level, ctx.currentTime, 0.08);
+    if (!tr.source && tr.offset < tr.buffer.duration - 0.1) {
+      const src = tr.source = ctx.createBufferSource();
+      src.buffer = tr.buffer;
+      src.connect(showGain);
+      tr.startedAt = ctx.currentTime - tr.offset;
+      src.start(0, tr.offset);
+    }
+    return tr.source ? ctx.currentTime - tr.startedAt : null;
+  },
+  /** Se va armando (se toca fuera de línea). `true` cuando ya está lista. */
+  prepareShowSong(id) { villaTrack(id).offset = 0; return !!villaTracks[id].buffer; },
   /** La canción que suena (o sonaría) en la villa: su id del registro. */
   get villaSong() { return VILLA.playlist[villaIndex] || null; },
   radioStop() { if (radioV && ctx) radioV.stop(); },
@@ -928,6 +949,7 @@ export const sfx = {
   // context alive so menu blips still play
   quiet() {
     this.villaRadio(0);
+    this.showSong(SHOW_SONG, 0);
     if (!ctx) return;
     if (engineV) engineV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     if (driftV) driftV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);

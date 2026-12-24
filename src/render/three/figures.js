@@ -8,6 +8,7 @@
 //     copa y la copa por su forma — lóbulos de una frondosa, frondas de una palmera, pisos de un pino o de
 //     un ciprés, ramas peladas —, con la paleta de su especie (`flora.json`);
 //   * un farol es `lights.json → stand25`: pie, poste, brazo hacia la calzada y la cabeza con su lente.
+import { colorOf, inkId } from "./geometry.js";
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { hslHex } from "../c2d/people3d.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -333,6 +334,16 @@ function outerTreeSurface({ positions, normals }, x, y, z, dx, dz) {
     if (wa >= -1e-6 && wb >= -1e-6 && wa + wb <= 1 + 1e-6) far = d;
   }
   return far > 0 ? [x + dx * (far + 0.07), y, z + dz * (far + 0.07)] : null;
+}
+
+/** Los mismos focos con otras tintas: cada foco es un `blob` chico, siempre con la misma cantidad de caras. */
+export function recolorTreeLights(lenses, lights) {
+  const per = ICO_F.length * 9, colors = lenses.colors;
+  for (let i = 0; i * per < colors.length; i++) {
+    const { r, g, b } = colorOf(lights[i % lights.length]);
+    for (let k = i * per; k < (i + 1) * per; k += 3) { colors[k] = r; colors[k + 1] = g; colors[k + 2] = b; }
+  }
+  lenses.sig = (Math.imul(lenses.sig, 31) + inkId(lights[0]) * 7 + inkId(lights[1])) | 0;
 }
 
 /** Guirnalda del tronco y focos sobre el exterior real de la copa a varias alturas. */

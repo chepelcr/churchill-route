@@ -5,7 +5,7 @@
   "seasons": [
     {
       "slug": "navidad-mora-2026",
-      "revision": 17,
+      "revision": 18,
       "startsAt": "2026-12-10T00:00:00-06:00",
       "endsAt": "2027-01-07T00:00:00-06:00",
       "pack": {
@@ -570,7 +570,7 @@
             "u": 16.6,
             "v": -46.5,
             "angle": -10,
-            "infantRevealsAt": "2026-12-25T00:00:00-06:00",
+            "infantRevealsAt": "2026-12-24T20:00:00-06:00",
             "scale": 1
           },
           {

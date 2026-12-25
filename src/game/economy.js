@@ -178,6 +178,14 @@ export const economy = {
     emit();
     return ok;
   },
+  // --- la vuelta gratis del carrusel de la villa: siempre en el progreso del aparato (la cuenta sólo guarda los de la feria) ---
+  get carouselPass() { return !!state.progress.carouselPass; },
+  payCarousel(price) {
+    if (!this.carouselPass) return this.spend(price);
+    state.progress.carouselPass = false;
+    emit();
+    return true;
+  },
   /** Lo que cuesta montarse ahora: nada con un pase de ese juego. */
   canRide(id, price) { return this.hasRidePass(id) || this.canAfford(price); },
   payRide(id, price) {
@@ -198,11 +206,12 @@ export const economy = {
     return { ...gift, ...(gift.ridePasses && { ridePasses: rides.length }) };
   },
   /** Un regalo, una vez por aparato: el de un enlace (`app/launch.js`: un pase por cada juego de `rides`) o un hallazgo (`coins`). */
-  claimGift(id, { ridePasses, coins, accessories = [] } = {}, rides = []) {
+  claimGift(id, { ridePasses, carouselPass, coins, accessories = [] } = {}, rides = []) {
     if (state.progress.gifts.includes(id)) return false;
     state.progress.gifts.push(id);
     if (coins) this.addCoins(coins);
     state.progress.ownedItems = [...new Set([...(state.progress.ownedItems || []), ...accessories.map((a) => "acc-" + a)])];
+    if (carouselPass) state.progress.carouselPass = true;
     if (ridePasses) state.progress.ridePasses = [...new Set([...state.progress.ridePasses, ...rides])];
     emit();
     return true;

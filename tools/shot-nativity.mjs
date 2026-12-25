@@ -23,7 +23,7 @@ try {
   await invite.waitFor({ timeout: 60000 });
   await page.screenshot({ path: `${out}/invitacion.png` });
   await invite.click();
-  await page.waitForFunction(() => window.Game?.state.nativityShow?.phase === "load", null, { timeout: 150000 });
+  await page.waitForFunction(() => window.Game?.state.nativityShow?.phase === "load", null, { timeout: 400000 });
   await page.evaluate(() => {
     // se congela en la carga: el cuadro lo decide `probe`
     const S = Game.state.nativityShow;

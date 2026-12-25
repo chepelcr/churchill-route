@@ -92,7 +92,7 @@ export const hipRows = (carved) => carved.joints[BONES.indexOf("thighR")][1];
 /** Las alturas de cadera, rodilla y tobillo (celdas) que el paso necesita (`gait.js → gaitPose`), del modelo tallado. */
 export function rigOf(carved) {
   const at = (name) => carved.joints[BONES.indexOf(name)];
-  return { hip: hipRows(carved), hipX: at("thighR")[0], knee: at("shinR")[1], ankle: at("footR")[1], tall: carved.tall, crown: carved.crown,
+  return { hip: hipRows(carved), hipX: at("thighR")[0], hipZ: Math.abs(at("thighR")[2]), knee: at("shinR")[1], ankle: at("footR")[1], tall: carved.tall, crown: carved.crown,
     seatDrop: seatDropOf(carved), shinFront: shinFrontOf(carved), hipsBack: hipsBackOf(carved) };
 }
 

@@ -1,4 +1,4 @@
-// GRABA EL REEL DEL NACIMIENTO, en el juego de verdad: entra por el código QR (`?qr=navidad`) y toma la función cuadro por cuadro.
+// GRABA EL REEL DEL NACIMIENTO, en el juego de verdad: entra por el código QR (`?qr=feliz-navidad`) y toma la función cuadro por cuadro.
 //
 //   node tools/nacimiento/grabar.mjs <carpeta> [desde s] [hasta s] [ancho] [url de vite preview]
 //
@@ -32,7 +32,7 @@ const look = () => page.evaluate(() => {
   const S = window.Game?.state.nativityShow;
   return { screen: document.body.dataset.gameScreen, phase: S?.phase, time: S?.time };
 });
-await page.goto(url + "?qr=navidad&nacimiento", { waitUntil: "commit" });
+await page.goto(url + "?qr=feliz-navidad&nacimiento", { waitUntil: "commit" });
 let s, was;
 for (;;) {
   await step(100); s = await look();

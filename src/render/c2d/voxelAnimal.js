@@ -6,14 +6,14 @@
 // `tall` (orejas largas), `hump` (giba), `antler` (astas: además lleva el cuello en alto).
 export const SPINE = 13;
 export function animalCells(a, put, { eye, nostril }) {
-  const [coat, shade, light] = a.coats, up = a.antler ? 4 : 0;
-  for (const u of [-3, 3]) for (const v of [-5, 3]) {
+  const [coat, shade, light] = a.coats, up = a.antler ? 4 : 0, w = a.slim || 1;   // `slim`: el tronco más angosto
+  for (const u of [-3 * w, 3 * w]) for (const v of [-5, 3]) {
     put(u, v, 0, 2, 2, 2, a.hoof);
     put(u, v, 2, 2, 2, 5, a.wool ? a.muzzle : shade);
   }
-  put(0, -1, 6, 8, 13, 5, coat);
-  put(0, -1, 11, 6, 11, 2, light);
-  put(0, 4, 7, 5.6, 4, 5.8, coat);
+  put(0, -1, 6, 8 * w, 13, 5, coat);
+  put(0, -1, 11, 6 * w, 11, 2, light);
+  put(0, 4, 7, Math.max(4.2, 5.6 * w), 4, 5.8, coat);
   if (up) put(0, 5, 10, 4, 3.4, 5, coat);
   put(0, 6.5, 9 + up, 5, 5, 5, a.wool ? a.muzzle : coat);
   put(0, 9.5, 9 + up, 4, 2, 3, a.muzzle);
@@ -40,7 +40,7 @@ export function animalCells(a, put, { eye, nostril }) {
     if (a.antler) {
       // las astas, abiertas hacia los lados, con sus puntas adelante
       for (const [u, v, z, w, d, h] of [[1.5, 6, 18, 0.9, 0.9, 1.8], [2.6, 5.8, 19.4, 2.4, 0.9, 0.9], [3.5, 5.6, 20, 0.9, 0.9, 2.8], [2.2, 7, 19.6, 0.8, 1.8, 0.8], [3.5, 6.7, 21.2, 0.8, 1.8, 0.8], [4.3, 5.6, 21, 1.4, 0.8, 0.8]]) put(side * u, v, z, w, d, h, a.antler);
-      for (const [u, v, z] of [[4.05, -4, 9.4], [4.05, -1.6, 8.6], [4.05, -5.8, 8.2]]) put(side * u, v, z, 0.12, 0.9, 0.9, light);
+      for (const [u, v, z] of [[4.05, -4, 9.4], [4.05, -1.6, 8.6], [4.05, -5.8, 8.2]]) put(side * u * w, v, z, 0.12, 0.9, 0.9, light);
     }
   }
   if (a.wool) put(0, 6, 13, 4, 3, 2, light);

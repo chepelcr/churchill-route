@@ -1,5 +1,5 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import { TURN, platform, saddle, bench, sleighFloor, sleighK, sleighHK, sleighSeatU, canopyBase } from "../../domain/carousel.js";
+import { TURN, platform, saddle, bench, sleighFloor, sleighK, sleighHK, sleighSeatU, canopyBase, deerSlimK, girthM, stirrup } from "../../domain/carousel.js";
 import { buey, carreta } from "./carretas.js";
 import { animalCells, mountCells } from "./voxelAnimal.js";
 
@@ -29,19 +29,21 @@ export function bushings(R) {
 /** EL VENADO: el mismo cuerpo de los animales del pesebre (`voxelAnimal.js`), con el cuello en alto y sus astas, y su arreo de fiesta. */
 function deer(R, coat) {
   const snow = coat === "snow", hide = snow ? ivory : V[coat], tuft = snow ? V.canopy : ivory, { c, put } = mountCells(R, platform, saddle - platform);
-  animalCells({ coats: [hide, V.deerShade[coat], tuft], hoof: dark, muzzle: tuft, antler }, put, { eye: dark, nostril: coat === "deer" ? V.carmine : dark });
+  animalCells({ coats: [hide, V.deerShade[coat], tuft], hoof: dark, muzzle: tuft, antler, slim: deerSlimK }, put, { eye: dark, nostril: coat === "deer" ? V.carmine : dark });
   if (coat === "deer") put(0, 10.8, 14.2, 1.5, 0.9, 1.4, V.carmine);
   const at = (u, v, z) => [v * c, -u * c, platform + z * c], line = (pts, w, ink) => R.line(pts.map((q) => at(...q)), w, ink);
   // la manta roja, con su ribete de tachuelas y un abeto bordado
-  put(0, -1.2, 7.6, 8.7, 6.4, 5.6, scarlet); put(0, -1.2, 13, 5.2, 4.6, 0.45, merlot);
+  const W = 4.35 * deerSlimK;   // media manta
+  put(0, -1.2, 7.6, W * 2, 6.4, 5.6, scarlet); put(0, -1.2, 13, 5.2 * deerSlimK, 4.6, 0.45, merlot);
   for (const s of [-1, 1]) {
-    for (const z of [7.6, 12.9]) put(s * 4.36, -1.2, z, 0.2, 6.5, 0.5, gold);
-    for (const v of [-4.3, 1.9]) put(s * 4.36, v, 7.6, 0.2, 0.5, 5.6, gold);
-    for (let i = 0; i < 7; i++) put(s * 4.46, -4.3 + i * 1.03, 7.62, 0.2, 0.42, 0.42, glint);
-    for (const [z, w] of [[8.7, 3], [9.7, 2], [10.7, 1]]) put(s * 4.4, -1.2, z, 0.16, w, 1, V.garland);
-    put(s * 4.42, -1.2, 11.7, 0.18, 0.6, 0.6, glint);
-    line([[s * 4.6, 0.6, 12.8], [s * 4.8, 0.8, 7]], 0.04, V.wood); put(s * 4.9, 0.8, 6.4, 1, 1.7, 0.55, gilt);
-    line([[s * 2.6, 9.2, 14.6], [s * 3, 4, 14.4], [s * 2.6, 1, 14]], 0.035, merlot);
+    for (const z of [7.6, 12.9]) put(s * (W + 0.01), -1.2, z, 0.2, 6.5, 0.5, gold);
+    for (const v of [-4.3, 1.9]) put(s * (W + 0.01), v, 7.6, 0.2, 0.5, 5.6, gold);
+    for (let i = 0; i < 7; i++) put(s * (W + 0.11), -4.3 + i * 1.03, 7.62, 0.2, 0.42, 0.42, glint);
+    for (const [z, w] of [[8.7, 3], [9.7, 2], [10.7, 1]]) put(s * (W + 0.05), -1.2, z, 0.16, w, 1, V.garland);
+    put(s * (W + 0.07), -1.2, 11.7, 0.18, 0.6, 0.6, glint);
+    const z = (stirrup - platform) / c, out = s * (girthM / c + 1.6);   // el estribo, donde queda la planta
+    line([[s * (W + 0.2), 0.8, 12.8], [out, 1.2, z]], 0.04, V.wood); put(out, 1.2, z - 0.55, 2.6, 1.7, 0.5, gilt);
+    line([[s * 2.6, 9.2, 14.6], [s * 2.3, 4, 14.2], [s * 1.7, 1, 13.6]], 0.035, merlot);
   }
   // el collar con su campana y la jáquima
   put(0, 5, 10.6, 4.5, 3.9, 1, gold); put(0, 7.1, 9.6, 1.1, 0.9, 1.1, gilt); put(0, 9.3, 14.9, 5.2, 0.7, 0.5, V.carmine);

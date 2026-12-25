@@ -9,6 +9,7 @@ import { wearName } from "./WearShelf.jsx";
 // (`app/launch.js → GIFTS`) tiene su renglón, y el botón sale del `to` del enlace; sin `to` no hay a dónde ir.
 const LINES = {
   ridePasses: (t, n) => [{ icon: <Icon name="ticket" size={30} />, name: t("reward.ridePasses", { n }), note: t("reward.ridePasses.note") }],
+  carouselPass: (t) => [{ icon: <Icon name="ticket" size={30} />, name: t("reward.carouselPass"), note: t("reward.carouselPass.note") }],
   coins: (t, n) => [{ icon: <CoinIcon size={30} />, name: t("reward.coins", { n }) }],
   accessories: (t, ids) => ids.map((id) => ({ icon: <Icon name="heart" size={26} />, name: wearName(t, id), note: t("reward.accessory.note") })),
 };

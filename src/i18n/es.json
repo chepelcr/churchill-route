@@ -881,7 +881,11 @@
   "nativity.title": "Feliz Navidad, Puntarenas",
   "nativity.skip": "Saltar",
   "nativity.watch": "Ver nacimiento",
-  "launch.navidad.title": "Vení a la Villa Navideña",
-  "launch.navidad.body": "Entrás directo al Parque Mora y Cañas. Subile el volumen: suenan las campanas de la Catedral.",
-  "launch.navidad.again": "Entrás directo al Parque Mora y Cañas. Subile el volumen: suenan las campanas de la Catedral."
+  "launch.feliz-navidad.title": "¡Feliz Navidad!",
+  "launch.feliz-navidad.body": "Entrás directo a la Villa Navideña, con una vuelta gratis en el carrusel. Subile el volumen: suenan las campanas.",
+  "launch.feliz-navidad.again": "Entrás directo a la Villa Navideña. La vuelta gratis del carrusel se reclama una sola vez: si no la usaste, ahí te espera.",
+  "launch.feliz-navidad.gift": "¡Feliz Navidad! Tenés una vuelta gratis en el carrusel de la villa. Se gasta al montarte.",
+  "reward.carouselPass": "1 vuelta gratis en el carrusel",
+  "reward.carouselPass.note": "En la Villa Navideña. Se gasta al montarte.",
+  "villa.passNote": "Esta vuelta va por cuenta de la casa"
 }

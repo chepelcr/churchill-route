@@ -227,3 +227,10 @@ test("Los espejos reparten el trabajo y restauran el destino y las sombras inclu
   glass.material.dispose();
   glass.geometry.dispose();
 });
+
+test("Quien monta un venado lleva las piernas por fuera, también la persona más grande", async () => {
+  const { legsInside } = await import("./lib/mountFit.mjs"), { biggest, riderLook } = await import("./lib/seatedBody.mjs");
+  for (const who of [biggest(), ...[0, 1, 2, 3, 4, 5].map((i) => riderLook(i, { height: i % 3 }))]) for (const coat of ["snow", "deer", "chestnut"]) {
+    for (const [part, o] of Object.entries(legsInside(who, coat).out)) assert.ok(o.deep < 0.04, `${coat}: ${part} se mete ${o.deep.toFixed(2)} m`);
+  }
+});

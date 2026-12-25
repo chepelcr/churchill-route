@@ -12,9 +12,9 @@ export const LINKS = L.links;
  *  Un código sin `to` sólo entrega su regalo. */
 export const PLACES = ["feria", "villa"];
 export const DESTINATIONS = [...PLACES, "shop", "avatar"];
-/** Las clases de regalo: `ridePasses` (true), `coins` (cuántas), `accessories` (ids de la tienda). Cada una tiene su renglón en
+/** Las clases de regalo: `ridePasses` (true), `carouselPass` (true: una vuelta en el de la villa), `coins` (cuántas), `accessories` (ids de la tienda). Cada una tiene su renglón en
  *  `ui/RewardNotice.jsx` y la entrega `economy.claimLaunch`. */
-export const GIFTS = ["ridePasses", "coins", "accessories"];
+export const GIFTS = ["ridePasses", "carouselPass", "coins", "accessories"];
 
 /** El enlace de una dirección: { id, to, gift, … }, o null si no trae uno conocido. */
 export function readLaunch(search = globalThis.location?.search || "") {
@@ -28,8 +28,10 @@ export function findLink(code) {
 }
 
 function byId(raw) {
-  const id = raw?.replace(/\s+/g, "").toLowerCase();
-  const link = id && Object.hasOwn(L.links, id) ? L.links[id] : null;
+  // «Feliz Navidad», «FELIZ-NAVIDAD» y «feliznavidad» son el mismo código
+  const plain = (s) => s.replace(/[\s-]+/g, "").toLowerCase(), asked = raw && plain(raw);
+  const id = asked && Object.keys(L.links).find((key) => plain(key) === asked);
+  const link = id ? L.links[id] : null;
   return link && (!link.to || DESTINATIONS.includes(link.to)) ? { id, ...link } : null;
 }
 

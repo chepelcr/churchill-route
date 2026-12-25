@@ -10,7 +10,7 @@ import path from "node:path";
 import { BRAND_CSS, FONTS, gameLogo, grad } from "../feria-reel/marca.mjs";
 import { py, qrSvg } from "../feria-reel/qr.mjs";
 
-const [back, out, link = "https://churchill.jcampos.dev/?qr=navidad"] = process.argv.slice(2);
+const [back, out, link = "https://churchill.jcampos.dev/?qr=feliz-navidad"] = process.argv.slice(2);
 const bg = fs.readFileSync(back).toString("base64");
 const html = `<style>${FONTS}${BRAND_CSS}
 *{margin:0;box-sizing:border-box}body{width:1080px;height:1350px;overflow:hidden;position:relative;color:var(--white);font:700 34px G;text-align:center;background:var(--page) url(data:image/png;base64,${bg}) 50% ${process.env.BACK_Y || "0px"}/${process.env.BACK_W || "1080px"} no-repeat}

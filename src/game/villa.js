@@ -3,7 +3,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { villa, offset } from "../content/seasons.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { boarding, boardingEdge, docking, TURN, exitAngle, exitLane, mounts, isSleigh, sleighSeatU, benchM, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
+import { boarding, boardingEdge, docking, TURN, exitAngle, exitLane, mounts, isSleigh, sleighSeatU, benchM, girthM, stirrup, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
 import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } from "./villaGuests.js";
 import { paradePath } from "./strollers.js";
 import { economy } from "./economy.js";
@@ -277,12 +277,13 @@ export function visit(walk, choice) {
   const gift = item.kind === "lantern-workshop" && choice === "lantern" && !!economy.holiday.active;
   const ride = item.kind === "carousel";
   if (ride && inChair() && !isSleigh(choice)) return;
-  if (ride && (!Number.isInteger(choice) || choice < 0 || choice >= mounts.length || occupied(choice) || !economy.spend(price))) return;
+  if (ride && (!Number.isInteger(choice) || choice < 0 || choice >= mounts.length || occupied(choice) || !economy.payCarousel(price))) return;
   if (!ride && !gift && (item.kind !== "christmas-mail" || !wishes.includes(choice))) return;
   if (!ride && !gift) {
     const { color, motif } = colorOf(economy.holiday, walk.palette);
     walk.postcard = { color, motif, choice };
   }
+  if (walk.welcome && state.storyTip === walk.welcome) state.storyTip = null;   // el aviso del regalo no tapa la vuelta
   const initial = ridePhase(item);
   const slot = ride ? choice : null, pending = ride && changingSeats();
   walk.visit = { id: item.id, initial, choice, slot, pending, gift, elapsed: 0, start: { ...walk.actor }, ride };
@@ -329,7 +330,7 @@ function positionRider(actor, item, trip, phase, chair) {
   const floor = mount < 1 ? boardwalkFloor(actor.x, actor.y) : null;
   const deck = floor == null ? platform : floor - terrain(item);
   const footHeight = terrain(item) - terrain(actor) + deck + (height - deck) * mount + 0.28 * swing;
-  trip.rider = { seated, swing, bench: sleigh && benchM };
+  trip.rider = { seated, swing, bench: sleigh && benchM, ...(!sleigh && { girthM, stirrupM: stirrup - (saddle - 0.35) }) };
   trip.boarding = 1 - mount;
   const transfer = Math.min(t, rideDuration - t);
   // El NPC espera arriba con el trineo ya alineado. La puerta termina

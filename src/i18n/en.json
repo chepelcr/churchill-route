@@ -881,7 +881,11 @@
   "nativity.title": "Merry Christmas, Puntarenas",
   "nativity.skip": "Skip",
   "nativity.watch": "Watch the nativity",
-  "launch.navidad.title": "Come to the Christmas Village",
-  "launch.navidad.body": "You go straight to Parque Mora y Cañas. Turn up the sound: the Cathedral bells are ringing.",
-  "launch.navidad.again": "You go straight to Parque Mora y Cañas. Turn up the sound: the Cathedral bells are ringing."
+  "launch.feliz-navidad.title": "Merry Christmas!",
+  "launch.feliz-navidad.body": "You go straight to the Christmas Village, with a free carousel ride. Turn up the sound: the bells are ringing.",
+  "launch.feliz-navidad.again": "You go straight to the Christmas Village. The free carousel ride can be claimed once: if you haven't used it, it's waiting for you.",
+  "launch.feliz-navidad.gift": "Merry Christmas! You have a free ride on the village carousel. It's used when you get on.",
+  "reward.carouselPass": "1 free carousel ride",
+  "reward.carouselPass.note": "At the Christmas Village. It's used when you get on.",
+  "villa.passNote": "This ride is on the house"
 }

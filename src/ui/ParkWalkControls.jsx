@@ -30,6 +30,7 @@ export default function ParkWalkControls() {
   const station = nearby(walk), fair = station ? null : rideOffer(walk), lost = station || fair ? null : entranceHint(walk);
   const floor = !station && !fair && danceOffer(walk);
   const [seats, setSeats] = useState(false);
+  const afford = economy.carouselPass || economy.canAfford(price);
   useEffect(() => { setSeats(false); }, [station?.id, !!trip]);
   useEffect(() => () => { Game.setParkWalkStick(0, 0); }, []);
   useEffect(() => {
@@ -204,19 +205,19 @@ export default function ParkWalkControls() {
       {station?.kind === "carousel" && !seats && <>
         <button type="button" className="btn primary park-action"
           onClick={() => { Game.setParkWalkStick(0, 0); setSeats(true); }}>
-          {t("villa.mount")} · <CoinIcon size={14} /> {price}
+          {t("villa.mount")} · {economy.carouselPass ? <><Icon name="ticket" size={14} /> {t("feria.pass")}</> : <><CoinIcon size={14} /> {price}</>}
         </button>
-        {!economy.canAfford(price) && <span>{t("villa.short", { n: price - economy.coins })}</span>}
+        {!afford && <span>{t("villa.short", { n: price - economy.coins })}</span>}
       </>}
       {station?.kind === "carousel" && seats && <>
-        <span>{t("villa.price", { price })}</span>
-        {!economy.canAfford(price) && <span>{t("villa.short", { n: price - economy.coins })}</span>}
+        <span>{economy.carouselPass ? t("villa.passNote") : t("villa.price", { price })}</span>
+        {!afford && <span>{t("villa.short", { n: price - economy.coins })}</span>}
         <div className="villa-seats" role="group" aria-label={t("villa.pick")}>
           {mounts.map((label, i) => {
             if (s.player?.avatar?.wheelchair?.enabled && !isSleigh(i)) return null;
             const full = occupied(i);
             return <button type="button" className="btn primary park-action" key={i}
-              disabled={full || !economy.canAfford(price)} onClick={() => { Game.setParkWalkStick(0, 0); visit(s.parkWalk, i); }}>
+              disabled={full || !afford} onClick={() => { Game.setParkWalkStick(0, 0); visit(s.parkWalk, i); }}>
               <b>{i + 1}</b><span>{t(`villa.${label}`)}{full && <small>{t("villa.busy")}</small>}</span>
             </button>;
           })}

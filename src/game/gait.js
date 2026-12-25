@@ -109,6 +109,7 @@ export function gaitPose(st, rig, out = { rot: new Float32Array(48), root: [0, 0
         rot[(i + 2) * 3 + 2] = mix(rot[(i + 2) * 3 + 2], ft, seated);
       }
     }
+    if (opts.rider.girthM && seated > 0) astride(rig, out, a, b, opts.rider, side);
     rot[5] = -0.19 * swing - 0.05 * k;
   }
   if (DANCES[opts.arms]) DANCES[opts.arms](rig, out, a, b, opts.ph || 0, !!opts.reach && !opts.reach.R);
@@ -183,6 +184,27 @@ export function benchPose(rig, pose, sit) {
 }
 
 export const isDance = (arms) => !!DANCES[arms];
+
+/**
+ * A CABALLO, UNA PIERNA A CADA LADO (los venados de la villa): el muslo cruza el lomo hacia afuera y adelante, y la canilla
+ * cae por el costado, por FUERA del animal (`girthM`, la mitad de su ancho en la montura). Las piernas de Tsuru son más
+ * cortas que medio lomo: sin estirar el muslo, los pies quedaban adentro del cuerpo. Y se apoya la persona, no su cadera.
+ */
+const ASTRIDE = { yaw: 1.05, legCells: 3, maxK: 4, kneeDeg: 88, shinK: [0.6, 2.2] };
+function astride(rig, out, a, b, { seated, swing, girthM, stirrupM = 0 }, side) {
+  const rot = out.rot, A = ASTRIDE;
+  const kT = mix(1, clamp((girthM / rig.cellM + A.legCells - (rig.hipZ || 0)) / (a * Math.sin(A.yaw)), 1, A.maxK), seated);
+  out.root[1] += (rig.seatDrop || 0) * seated;
+  // la planta, en el estribo (`stirrupM` sobre la raíz)
+  const kS = mix(1, clamp((rig.hip + out.root[1] - rig.ankle - stirrupM / rig.cellM) / b, ...A.shinK), seated);
+  out.legs = { thigh: kT, shin: kS };
+  for (const i of [10, 13]) {
+    const sign = i === 10 ? 1 : -1, pass = sign === side ? swing : 0, put = (k, v) => { rot[k] = mix(rot[k], v, seated * (1 - pass)); };
+    put(i * 3, 0); put(i * 3 + 1, -sign * A.yaw); put(i * 3 + 2, A.kneeDeg * RAD);
+    put((i + 1) * 3, 0); put((i + 1) * 3 + 2, -A.kneeDeg * RAD);
+    put((i + 2) * 3, 0); put((i + 2) * 3 + 1, sign * A.yaw); put((i + 2) * 3 + 2, 0);
+  }
+}
 
 /**
  * LAS PIERNAS DE QUIEN VA SENTADO, CON UN SOLO QUIEBRE: el muslo sale horizontal del asiento y la canilla baja en

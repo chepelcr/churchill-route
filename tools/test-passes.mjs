@@ -82,3 +82,18 @@ test("sin conexión no se pierde nada", async () => {
   await assert.rejects(link(S)); assert.equal(economy.ridePasses, 3); assert.ok(economy.payRide("tuca", 25));
   S.db.down = false; await link(S); S.db.down = true; await assert.rejects(economy.redeem("iriria")); assert.ok(economy.hasRidePass("iriria"));
 });
+
+test("el carrusel de la villa: una vuelta gratis, una vez, también con cuenta, y después monedas", async () => {
+  const S = server(); await link(S);
+  assert.deepEqual(await economy.claimLaunch("feliz-navidad", { carouselPass: true }, RIDES), { carouselPass: true });
+  assert.equal(await economy.claimLaunch("feliz-navidad", { carouselPass: true }, RIDES), null, "se reclama una vez");
+  assert.ok(economy.payCarousel(25)); assert.equal(economy.coins, 100);
+  assert.ok(economy.payCarousel(25)); assert.equal(economy.coins, 75);
+  state.progress.coins = 10; assert.ok(!economy.payCarousel(25));
+});
+
+test("el código se reconoce con guion, con espacio o pegado", async () => {
+  const { findLink } = await vite.ssrLoadModule("/src/app/launch.js");
+  for (const code of ["feliz-navidad", "Feliz Navidad", "FELIZNAVIDAD", "https://churchill.jcampos.dev/?qr=feliz-navidad"]) assert.equal(findLink(code)?.id, "feliz-navidad", code);
+  assert.equal(findLink("urtech").to, "feria"); assert.equal(findLink("nada"), null); assert.equal(findLink("  "), null);
+});

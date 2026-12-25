@@ -1,19 +1,17 @@
 // src/avatar/index.js — LA ÚNICA PUERTA A LOS AVATARES.
 //
-// El juego importa de aquí y nunca de `./tsuru/`: el port de Tsuru se puede volver a
-// sacar entero (ver ORIGEN.md) sin tocar a ninguno de sus lectores.
+// La persona, su dibujo, su cuerpo en vóxeles y su paso son del paquete compartido con Tsuru Account (ver ORIGEN.md).
+// El juego los importa de aquí y nunca del paquete directo: así la ropa del juego (`art.js`) ya está registrada y el
+// tallado corre en su worker, antes de que alguien dibuje.
+import "./art.js";
+import { useCarverWorker, wearIds } from "@chepelcr/tsuru-design-system/avatar3d";
 
-export {
-  ALL_LAYERS, FRAMES, HEAD_ROWS, INK, PAD, SPRITE_SIZE, composeAvatar, cropSprite,
-} from "./tsuru/compose.js";
-export {
-  DEFAULT_AVATAR, avatarKey, catalog, item, normalizeAvatar, pieceColor, poseFor, validateAvatar,
-} from "./tsuru/schema.js";
+useCarverWorker(() => new Worker(new URL("./worker.js", import.meta.url), { type: "module" }));
+
+export * from "@chepelcr/tsuru-design-system/avatar3d";
+/** Las piezas de la tienda que se ponen encima, en el orden en que se pintan. */
+export const WEAR = wearIds();
 export { randomAvatar, seedOf } from "./random.js";
-export { Raster } from "./tsuru/raster.js";
 export { avatarInks, identityOf, lookFor } from "./people.js";
-export { crownRows, statureOf } from "./voxel.js";
 export { portraitHead } from "./busts.js";
-export { kitColor, kitOf, wearKit } from "./kits.js";
-export { performerLook } from "./performers.js";
-export { WEAR, toggleWear, toggleAccessory } from "./wear.js";
+export { nativityProfile } from "./nativityCast.js";

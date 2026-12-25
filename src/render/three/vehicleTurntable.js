@@ -5,7 +5,7 @@ import {
 import { createAvatarLayer } from "./avatars.js";
 import { dressForVilla } from "../../avatar/holiday.js";
 import { riderPose, scaledDriver } from "../c2d/people3d.js";
-import { FREE_K } from "../../game/gait.js";
+import { FREE_K } from "../../avatar/index.js";
 import { state } from "../../game/state.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { meshRig } from "./rigMesh.js";

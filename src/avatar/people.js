@@ -9,8 +9,7 @@
 // Puro: sin DOM. La identidad puede ser cualquier cosa estable (un número, un texto, un id).
 import AVATARS from "../assets/avatars.json" with { type: "json" };
 import { randomAvatar, seedOf } from "./random.js";
-import { avatarKey, pieceColor } from "./tsuru/schema.js";
-import { crownRows } from "./voxel.js";
+import { avatarKey, pieceColor, crownRows } from "@chepelcr/tsuru-design-system/avatar3d";
 
 const looks = new Map();
 

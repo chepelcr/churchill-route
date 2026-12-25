@@ -1,35 +1,19 @@
-// pnpm smoke:avatar — EL PORT DE TSURU DIBUJA EXACTAMENTE LO QUE DIBUJA TSURU.
+// pnpm smoke:avatar — LA GENTE DEL JUEGO, SOBRE EL PAQUETE COMPARTIDO CON TSURU ACCOUNT.
 //
-// `src/avatar/tsuru/` es el núcleo de avatares de Tsuru Account transpilado a JS, más
-// dos cosas que el juego necesita (el canal de partes y `outline: false`). Esta prueba
-// arma las FUENTES TypeScript de Tsuru al vuelo —con el esbuild que ya trae Vite— y
-// compara celda por celda cada combinación que importa:
-//
-//   perfiles  : el de omisión, los ejemplos del catálogo, uno por cada pieza del
-//               catálogo, los extremos de altura y peso, y 120 al azar con semilla
-//   vistas    : frente, derecha, espalda, izquierda
-//   poses     : de pie y sentado
-//   cuadros   : quieto 0-1, caminando 0-5
-//
-// Y después prueba lo que el juego le agregó: que el canal de partes no cambie un
-// píxel, que toda celda pintada tenga dueño, que cada capa propia coincida con lo que
-// su parte dejó encima, que el espejo cambie de lado los miembros y que sin contorno
-// el marco quede igual. Sin las fuentes de Tsuru al lado (otro aparato, la CI) la
-// paridad se SALTA y lo dice; lo demás se prueba igual.
-//
-// Uso:  node tools/smoke-avatar.mjs        (TSURU_DS=<ruta a fe/design-system> para otra ubicación)
+// El dibujo y el cuerpo en 3D son de `@chepelcr/tsuru-design-system`, que tiene sus propias pruebas. Aquí se prueba el
+// paquete que de verdad viaja con el juego y lo que el juego le suma: el azar, el perfil del jugador, los bustos, el
+// horneado 2D, las manos, el pesebre y el paso. Los perfiles: el de omisión, los ejemplos, uno por pieza del catálogo,
+// los extremos de altura y peso, y 120 al azar con semilla; en las cuatro vistas, de pie y sentado, en todos los cuadros.
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const DS = resolve(process.env.TSURU_DS || join(ROOT, "..", "Tsuru-CR", "fe", "design-system"));
-const PORT = await import(pathToFileURL(join(ROOT, "src/avatar/tsuru/compose.js")).href);
-const SCHEMA = await import(pathToFileURL(join(ROOT, "src/avatar/tsuru/schema.js")).href);
+const PORT = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
+const SCHEMA = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
+const { TUNING } = SCHEMA;
 const RANDOM = await import(pathToFileURL(join(ROOT, "src/avatar/random.js")).href);
 const AVATARS = JSON.parse(readFileSync(join(ROOT, "src/assets/avatars.json"), "utf8"));
 
@@ -61,44 +45,14 @@ for (const direction of ["front", "right", "back", "left"])
     for (let frame = 0; frame < 6; frame++) CASES.push({ direction, pose, motion: "walk", frame });
   }
 
-// ——— 1. paridad con las fuentes de Tsuru ———
-const tsuruCatalog = join(DS, "src/avatar/catalog.json");
-if (!existsSync(join(DS, "src/avatar/compose.ts"))) {
-  console.log(`· paridad SALTADA: no están las fuentes de Tsuru en ${DS} (TSURU_DS=… para otra ruta)`);
-} else {
-  const ours = readFileSync(join(ROOT, "src/avatar/tsuru/catalog.json"));
-  if (sha(ours) !== sha(readFileSync(tsuruCatalog))) fail("el catálogo copiado ya no es byte a byte el de Tsuru");
-  if (sha(ours) !== AVATARS.source.catalogSha256) fail("avatars.json → source.catalogSha256 no es el del catálogo copiado");
-  // esbuild viene con Vite: se resuelve DESDE vite, porque pnpm no lo pone a la vista.
-  const esbuild = createRequire(createRequire(import.meta.url).resolve("vite"))("esbuild");
-  const dir = mkdtempSync(join(tmpdir(), "churchill-smoke-avatar-"));
-  const out = join(dir, "tsuru.mjs");
-  try {
-    await esbuild.build({
-      stdin: {
-        contents: `export * from ${JSON.stringify(join(DS, "src/avatar/compose.ts"))};`,
-        resolveDir: DS, loader: "ts",
-      },
-      bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "silent",
-    });
-    const TSURU = await import(pathToFileURL(out).href);
-    let compared = 0;
-    for (const [label, profile] of profiles)
-      for (const opts of CASES) {
-        const a = TSURU.composeAvatar(profile, opts);
-        const b = PORT.composeAvatar(profile, opts);
-        compared++;
-        if (a.width !== b.width || a.height !== b.height || a.anchorX !== b.anchorX || a.anchorY !== b.anchorY
-            || JSON.stringify(a.cells) !== JSON.stringify(b.cells))
-          fail(`${label} · ${opts.direction}/${opts.pose}/${opts.motion}#${opts.frame}: el port no dibuja lo mismo que Tsuru`);
-      }
-    console.log(`· paridad: ${compared} cuadros de ${profiles.length} perfiles, idénticos a Tsuru`);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+// ——— 1. el paquete que viaja con el juego es el que dice avatars.json ———
+{
+  const dist = join(ROOT, "node_modules/@chepelcr/tsuru-design-system/dist");
+  if (sha(readFileSync(join(dist, "avatar-catalog.json"))) !== AVATARS.source.catalogSha256) fail("el catálogo del paquete no es el que fija avatars.json → source");
+  console.log(`· paquete ${AVATARS.source.version} con el catálogo fijado`);
 }
 
-// ——— 2. lo que el juego le agregó ———
+// ——— 2. el canal de partes, que es lo que se talla ———
 const PART = /^(head|face|neck|torso|hips|skirt|hair|bag|chair|ink|acc\.[a-z]+|(arm[LR])\.(upper|lower|hand)|(leg[LR])\.(thigh|shin|shoe))$/;
 let checked = 0;
 for (const [label, profile] of profiles)
@@ -231,8 +185,8 @@ P.resetPlayerSession();
 console.log("· jugador: nombre, bienvenida, perfil viejo, corrupto y sin almacenamiento");
 
 // ——— 5. el tallado en vóxeles ———
-const VOX = await import(pathToFileURL(join(ROOT, "src/avatar/voxel.js")).href);
-const GAIT = await import(pathToFileURL(join(ROOT, "src/game/gait.js")).href);
+const VOX = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
+const GAIT = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
 const B = Object.fromEntries(VOX.BONES.map((b, i) => [b, i]));
 let carved = 0, maxTris = 0, carveMs = 0;
 for (const [label, profile] of profiles.slice(0, 60)) {
@@ -279,7 +233,7 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
     const npc = VOX.carveAvatar(profile);
     // en el cuerpo la cabeza va corrida hacia atrás sobre el cuello (`voxel.headBackCells`); el busto la asienta en su
     // propio bronce, así que es la MISMA malla corrida esas celdas
-    const back = AVATARS.voxel.headBackCells || 0;
+    const back = TUNING.voxel.headBackCells || 0;
     for (const attr of ["positions", "normals"]) {
       const head = npc[attr].filter((_, i) => npc.skin[Math.floor(i / 3)] === B.head)
         .map((v, i) => (attr === "positions" && i % 3 === 0 ? v + back : v));
@@ -314,7 +268,7 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
 // ——— 5b. la persona en 2D: su modelo horneado desde arriba en ángulo ———
 {
   const BAKE = await import(pathToFileURL(join(ROOT, "src/avatar/bake2d.js")).href);
-  const GAIT2 = await import(pathToFileURL(join(ROOT, "src/game/gait.js")).href);
+  const GAIT2 = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
   const elev = (AVATARS.sprite2d.elevDeg * Math.PI) / 180;
   let worst = 0, n = 0;
   for (const [label, profile] of profiles.slice(0, 12)) {
@@ -337,8 +291,8 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
 
 // ——— 5c. las manos al manubrio: el IK lleva la muñeca al punto, doblando el codo o estirando el brazo ———
 {
-  const SKEL = await import(pathToFileURL(join(ROOT, "src/avatar/skeleton.js")).href);
-  const GAIT3 = await import(pathToFileURL(join(ROOT, "src/game/gait.js")).href);
+  const SKEL = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
+  const GAIT3 = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
   let worst = 0, cases = 0;
   for (const [label, profile] of profiles.slice(0, 8)) {
     const carved = VOX.carveAvatar(profile), rig = { ...VOX.rigOf(carved), cellM: 0.06 };
@@ -362,9 +316,9 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
 
 // ——— 5d. el pesebre: cada figura con su traje, mallas sanas y las manos en su lugar ———
 {
-  const COST = await import(pathToFileURL(join(ROOT, "src/avatar/costumes.js")).href);
-  const SKEL = await import(pathToFileURL(join(ROOT, "src/avatar/skeleton.js")).href);
-  const GAIT4 = await import(pathToFileURL(join(ROOT, "src/game/gait.js")).href);
+  const COST = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
+  const SKEL = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
+  const GAIT4 = await import(pathToFileURL(join(ROOT, "src/avatar/index.js")).href);
   const MATS = JSON.parse(readFileSync(join(ROOT, "src/assets/materials.json"), "utf8")).seasons.nativity;
   let pieces = 0, tris = 0;
   for (const role of Object.keys(AVATARS.nativity.cast).filter((k) => !k.startsWith("_"))) {

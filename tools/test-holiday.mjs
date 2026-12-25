@@ -2,8 +2,7 @@ import { mounts } from "../src/domain/carousel.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { band, dressForVilla, handItems, selectGear, selectLight } from "../src/avatar/holiday.js";
-import { DEFAULT_AVATAR } from "../src/avatar/index.js";
-import { carveAvatar } from "../src/avatar/voxel.js";
+import { DEFAULT_AVATAR, carveAvatar } from "../src/avatar/index.js";
 
 const light = { id: 3, ready: true, shape: "round" };
 const holiday = () => ({ gear: {}, lanterns: [light] });

@@ -142,8 +142,8 @@ const REGISTRIES = [
   //: que nada ejercita es un verbo roto que nadie ve.
   { id: "sprites", path: "src/assets/sprites.json", reads: "canvas (el verbo `sprite`), editor",
     count: (d) => Object.keys(d.sprites || {}).filter((k) => !k.startsWith("_")).length },
-  //: LOS AVATARES: el dibujo es el de Tsuru Account (src/avatar/tsuru/, con su
-  //: catálogo fijado por SHA-256); este registro es lo que el juego le suma encima.
+  //: LOS AVATARES: el dibujo, el cuerpo en 3D y el paso son del paquete compartido con
+  //: Tsuru Account (src/avatar/ORIGEN.md); este registro es lo que el juego le suma encima.
   { id: "avatars", path: "src/assets/avatars.json",
     reads: "src/avatar/random.js (el azar con semilla), src/game/profile.js (el nombre), editor",
     count: (d) => Object.keys(d.random || {}).filter((k) => !k.startsWith("_")).length },

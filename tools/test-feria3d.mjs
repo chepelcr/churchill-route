@@ -5,8 +5,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { djBeams, hitDj, floorTiles, ledCells } from "../src/render/djShow.js";
 import { paintLogo } from "../src/render/c2d/logo.js";
-import { performerLook } from "../src/avatar/performers.js";
-import { composeAvatar } from "../src/avatar/tsuru/compose.js";
+import { performerLook, composeAvatar } from "../src/avatar/index.js";
 import { attractionContact } from "../src/game/attractionContact.js";
 import { arrowCells } from "../src/game/pullArrowCells.js";
 

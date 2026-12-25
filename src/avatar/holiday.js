@@ -1,6 +1,8 @@
-import { wearKit } from "./kits.js";
-import { WEAR, wearPieces } from "./wear.js";
+import "./art.js";
+import { wearIds, wearKit, wearPieces } from "@chepelcr/tsuru-design-system/avatar3d";
 import { lanternDesign } from "../domain/villaLights.js";
+
+const WEAR = wearIds();
 
 // La ropa de Churchill se superpone al perfil de Tsuru. Al quitarla reaparece el atuendo original.
 export const band = { suit: true, hat: "bandHat", drum: true };

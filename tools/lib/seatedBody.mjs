@@ -1,11 +1,9 @@
 // CUÁNTO OCUPA UNA PERSONA SENTADA EN UN JUEGO, en metros y en el marco de su asiento (adelante, a la derecha, arriba de los
 // pies): el mismo modelo tallado y la misma pose con que se pinta (`three/avatars.js`), vértice por vértice, por partes.
-import { normalizeAvatar } from "../../src/avatar/index.js";
-import { BONES, carveAvatar, rigOf, statureOf } from "../../src/avatar/voxel.js";
-import { boneMatrices } from "../../src/avatar/skeleton.js";
-import { gaitPose, newGait } from "../../src/game/gait.js";
+import { TUNING,
+  normalizeAvatar, BONES, carveAvatar, rigOf, statureOf, boneMatrices, gaitPose, newGait,
+} from "../../src/avatar/index.js";
 import { lookFor } from "../../src/avatar/people.js";
-import AVATARS from "../../src/assets/avatars.json" with { type: "json" };
 
 export const riderLook = (i, over = {}) => normalizeAvatar({ ...lookFor("feria", `m${i}`), wheelchair: { enabled: false }, ...over });
 /** La más grande que puede sentarse: alta, gruesa y con afro. */
@@ -13,7 +11,7 @@ export const biggest = () => riderLook("grande", { height: 2, weight: 2, hair: {
 
 /** { head, body, legs, arms }: cada una [adelante mín, máx, lado mín, máx, abajo, arriba]. */
 export function seatedBody(profile, opts = {}) {
-  const carved = carveAvatar(profile), cellM = AVATARS.gait.scale.walkTopM * statureOf(profile) / carved.crown, rig = { ...rigOf(carved), cellM };
+  const carved = carveAvatar(profile), cellM = TUNING.gait.scale.walkTopM * statureOf(profile) / carved.crown, rig = { ...rigOf(carved), cellM };
   const pose = gaitPose(newGait(), rig, undefined, { rider: { seated: 1, swing: 0, bench: true }, ...opts }), { M, T } = boneMatrices(carved.joints, pose), P = carved.positions, out = {};
   for (let i = 0; i < carved.skin.length; i++) {
     const b = carved.skin[i], J = carved.joints[b], m = M[b], v = [P[i * 3] - J[0], P[i * 3 + 1] - J[1], P[i * 3 + 2] - J[2]];

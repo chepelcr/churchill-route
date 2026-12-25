@@ -5,7 +5,7 @@
 import { WORLD2D as W } from "../world2d/index.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 import { villa } from "../content/seasons.js";
-import { modelReady, prefetchModel } from "../avatar/models.js";
+import { modelReady, prefetchModel } from "../avatar/index.js";
 import { perspectiveReady, prefetchParkPerspective, worldRenderMode } from "../render/Renderer.js";
 import { dropStills, keepStills, stillsLeft } from "../render/three/stills.js";
 import { isleWarm, warmIsle } from "./isleWalk.js";

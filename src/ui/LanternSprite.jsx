@@ -10,7 +10,7 @@ const shade = (hex, k) => {
   const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 };
-const HALF_W = 3;            // medio ancho del regalo de frente (`avatars.json → costumes.gift.sizeCells`[2] / 2)
+const HALF_W = 3;            // medio ancho del regalo de frente (`TUNING.costumes.gift.sizeCells` del paquete[2] / 2)
 const TOP = 2.85, BOTTOM = -2.2, RING = 1.7;
 
 /** Una estrella de `points` puntas (4 = rombo) de radio `r` en (x, y), en el lienzo `g`. */

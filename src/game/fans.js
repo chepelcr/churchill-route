@@ -7,8 +7,7 @@
 // (`three/crowdBodies.js`) y el sprite del lienzo (`c2d/avatar2d.js`). Cuánto dura y qué tan seguido sale cada gesto,
 // `content/football.json → stands.clips`.
 import FOOTBALL from "../content/football.json" with { type: "json" };
-import { boneMatrices, legScale, reachArms } from "../avatar/skeleton.js";
-import { benchPose, gaitPose, newGait } from "./gait.js";
+import { boneMatrices, legScale, reachArms, benchPose, gaitPose, newGait } from "../avatar/index.js";
 
 const ST = FOOTBALL.stands, TAU = Math.PI * 2;
 const clamp = (v) => Math.max(0, Math.min(1, v)), smooth = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k;

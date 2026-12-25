@@ -19,10 +19,7 @@ import { reliefAt } from "../render/centroRelief.js";
 import { t } from "../i18n/index.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import EFFECTS from "../assets/effects.json" with { type: "json" };
-import AVATARS from "../assets/avatars.json" with { type: "json" };
-import { FREE_K, advanceGait, newGait } from "./gait.js";
-import { modelFor } from "../avatar/models.js";
-import { hipRows, statureOf } from "../avatar/voxel.js";
+import { TUNING, FREE_K, advanceGait, newGait, modelFor, hipRows, statureOf } from "../avatar/index.js";
 
 //: el parque que se recorre a pie: `W.CENTRO.places`, por su id
 export const PARK_DESTINATION = "mora";
@@ -51,16 +48,16 @@ const WALK_CAM = EFFECTS.view3d.cameras.walk, ENTRANCE = EFFECTS.view3d.cameras.
 const approachRate = (dt, rate) => 1 - Math.exp(-dt * rate);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const mix = (a, b, n) => a + (b - a) * n;
-//: la cadera del caminante, en metros: su personaje a la estatura de la cámara a pie (`avatars.json → gait.scale`)
-const HIP_M = AVATARS.gait.scale.walkTopM * AVATARS.gait.scale.hipK;
+//: la cadera del caminante, en metros: su personaje a la estatura de la cámara a pie (`TUNING.gait.scale` del paquete)
+const HIP_M = TUNING.gait.scale.walkTopM * TUNING.gait.scale.hipK;
 /** La cadera de TU personaje (alto, zancada larga; bajo, corta), en cuanto su modelo está tallado. */
 function walkerHipM() {
   const carved = state.player?.avatar && modelFor(state.player.avatar);
-  return carved ? hipRows(carved) / carved.crown * AVATARS.gait.scale.walkTopM * statureOf(state.player.avatar) : HIP_M;
+  return carved ? hipRows(carved) / carved.crown * TUNING.gait.scale.walkTopM * statureOf(state.player.avatar) : HIP_M;
 }
 /** De los pies a lo más alto del pelo o del sombrero, en metros: lo que la cámara a pie tiene que encuadrar. */
 export function walkerTopM() {
-  const A = state.player?.avatar, carved = A && modelFor(A), topM = AVATARS.gait.scale.walkTopM;
+  const A = state.player?.avatar, carved = A && modelFor(A), topM = TUNING.gait.scale.walkTopM;
   return (carved ? carved.tall / carved.crown * topM * statureOf(A) : topM) * (A?.wheelchair?.enabled ? 0.78 : 1);
 }
 const smooth = (n) => n * n * (3 - 2 * n);

@@ -10,7 +10,7 @@ export const sleighFloor = platform + 0.14, benchM = 0.62, bench = sleighFloor +
 // (`benchM`, sobre su piso) llega a la canilla de la persona más alta: el muslo queda a nivel y a nadie le suben las rodillas
 export const sleighK = 1.2, sleighHK = 1.36, sleighSeatU = -0.44 * sleighK;
 // EL VENADO: `deerSlimK` le angosta el tronco (es un venado, no un buey) y `girthM` es la mitad de su ancho con la manta puesta:
-// por fuera de ahí caen las piernas de quien lo monta (`game/gait.js → astride`)
+// por fuera de ahí caen las piernas de quien lo monta (`avatar/index.js → astride`)
 // `stirrup` es el alto del estribo (sobre el suelo, como `saddle`): ahí apoyan
 export const deerSlimK = 0.64, girthM = 0.36, stirrup = platform + 1.27;
 export const roofLift = 1.2;

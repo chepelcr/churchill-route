@@ -24,11 +24,11 @@ export const nativityRoof = {
   curtain: j => [j * 0.34, shelter.postV[0] + 0.35, 5.1 + 0.49 * Math.cos(j * 1.77)],
 };
 const crib = { role: "nino", u: 0, v: -8, h: 1.65, radius: 1.02, angle: 0 };
-// EL ÁNGEL CUELGA PEGADO A LA PARED DE ATRÁS. Sus alas (`avatars.json → costumes.wings`) nacen en los omóplatos y
+// EL ÁNGEL CUELGA PEGADO A LA PARED DE ATRÁS. Sus alas (`TUNING.costumes.wings` del paquete) nacen en los omóplatos y
 // llegan 0,73 m detrás de la espalda y 1,72 m a cada lado; a esta profundidad la punta queda a 5 cm de las tablas
 // (cara de adelante en `shelter.postV[0] + 0,065`).
 const angel = { role: "angel", u: 0, v: -9.75, h: 2.45, radius: 0, angle: 0, base: upper.height + shelter.eaves - 1.68 };
-// SU SILUETA DE FRENTE, medida sobre el modelo tallado del ángel con su traje (`avatar/costumes.js`, 0,0514 m por
+// SU SILUETA DE FRENTE, medida sobre el modelo tallado del ángel con su traje (`avatar/index.js`, 0,0514 m por
 // celda): la túnica hasta el ruedo (media anchura `hemM`) y, más afuera, el borde de abajo de las plumas, que nace a
 // `wingLowM` sobre los pies a `wingRootM` del eje y sube `wingRiseM` hasta la punta, a `spanM`.
 const angelSilhouette = { hemM: 0.51, wingRootM: 0.1, wingLowM: 0.86, wingRiseM: 0, spanM: 1.75 };

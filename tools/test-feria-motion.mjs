@@ -99,10 +99,10 @@ test("de la puerta al asiento se sube por gradas: nunca un escalón que haya que
 });
 
 test("por cada puerta pasa la persona más alta con afro, sin tocar el letrero", async () => {
-  const { carveAvatar, normalizeAvatar, statureOf } = await import("../src/avatar/index.js").then(async (m) => ({ ...m, ...(await import("../src/avatar/voxel.js")) }));
-  const { lookFor } = await import("../src/avatar/people.js"), AVATARS = (await import("../src/assets/avatars.json", { with: { type: "json" } })).default;
+  const { TUNING, carveAvatar, normalizeAvatar, statureOf } = await import("../src/avatar/index.js").then(async (m) => ({ ...m, ...(await import("../src/avatar/index.js")) }));
+  const { lookFor } = await import("../src/avatar/people.js");
   const who = normalizeAvatar({ ...lookFor("feria", "puerta"), height: 2, weight: 2, hair: { style: "afro", color: "#222222" } });
-  const carved = carveAvatar(who), k = AVATARS.gait.scale.walkTopM * statureOf(who) / carved.crown;
+  const carved = carveAvatar(who), k = TUNING.gait.scale.walkTopM * statureOf(who) / carved.crown;
   let top = 0, side = 0;
   for (let i = 0; i < carved.positions.length; i += 3) { side = Math.max(side, Math.abs(carved.positions[i])); top = Math.max(top, carved.positions[i + 1]); }
   assert.ok(top * k > 3.2, "la persona de la prueba es alta");

@@ -325,7 +325,7 @@
     },
     "_hands": "Las manos (adelante, arriba, a la derecha de los pies): apuntando en el tiro y conversando.",
     "hands": {"aim": {"R": [0.62, 1.4, 0.06], "L": [0.7, 1.4, -0.06]}, "talk": [0.42, 1.2, 0.3]},
-    "_hand": "Lo que se lleva de cada puesto (`avatar/costumes.js → foodPiece`): `ball` en un palito, `stick` una barra, `cup` un vaso con copete, `cone` un barquillo, `plate` un plato servido. `base`: el palito, el vaso o el plato.",
+    "_hand": "Lo que se lleva de cada puesto (`costumes.js → foodPiece` del paquete): `ball` en un palito, `stick` una barra, `cup` un vaso con copete, `cone` un barquillo, `plate` un plato servido. `base`: el palito, el vaso o el plato.",
     "hand": {
       "canton": {"form": "plate", "base": "#eef1f4", "inks": ["#e8c07a", "#c98a63"]},
       "manzana": {"form": "ball", "base": "#e8c07a", "inks": ["#e0483f", "#c81d3a"]},

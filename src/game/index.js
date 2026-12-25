@@ -24,7 +24,7 @@ import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, c
 import { SHOW, premiere, resetNativityShow, setShowLoader, showCamera } from "./nativityShow.js";
 import { tuning } from "./tuning.js";
 import { setDayCycle, forceStorm } from "./daynight.js";
-import { modelStats, prefetchModel } from "../avatar/models.js";
+import { modelStats, prefetchModel } from "../avatar/index.js";
 import { stillsBusy } from "../render/three/stills.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
@@ -242,7 +242,7 @@ export const Game = {
   enterShootout,
   toggleParkWalk, orbitParkWalk, zoomParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
   // con la oferta a la vista, Three.js se va cargando (salvo con 2D en todo el mapa): el toque no espera la descarga
-  // …y tu personaje se va tallando (`avatar/models.js`), para que al bajarte ya esté
+  // …y tu personaje se va tallando (`avatar/index.js`), para que al bajarte ya esté
   sfx,   // para las pruebas y la consola: qué está sonando (`sfx.mix`)
   setDjStream: (url) => sfx.setDjStream(url),
   preloadPlaces, preloadProgress, preloadHeld, preloadParts,

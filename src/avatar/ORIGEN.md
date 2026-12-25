@@ -1,57 +1,32 @@
 # De dónde salen los avatares
 
-La gente del puerto y tu personaje son los avatares de **Tsuru Account**: el mismo pixel art,
-las mismas piezas y las mismas reglas. Así un perfil armado aquí se ve igual allá el día
-que existan las cuentas (LRC-R26-02), y viceversa.
+La gente del puerto y tu personaje son los avatares de **Tsuru Account**: el mismo dibujo, el mismo cuerpo en 3D y el
+mismo paso. Desde el 2026-12-25 no hay dos copias: todo eso vive en el paquete `@chepelcr/tsuru-design-system`, y el juego
+y Tsuru Account lo consumen igual.
 
-## La fuente
+## Qué es de quién
 
-| | |
+| del paquete | del juego (`src/avatar/`) |
 |---|---|
-| repositorio | `chepelcr/tsuru-design-system` (privado, mismo dueño que este juego) |
-| commit | `8a63da5` (2026-10-30, «Altura and peso sliders; one editor category at a time») |
-| archivos | `src/avatar/compose.ts`, `src/avatar/schema.ts`, `src/avatar/catalog.json`, `src/pixel/raster.ts` |
-| licencia | `UNLICENSED` en su `package.json`: no es software libre, es código propio que el dueño reutiliza en otro producto suyo |
-| catálogo | SHA-256 `6cd6da707e59da4e8fe21a07b29d52e0762650c7ae4aaba49aef22656923abad`, fijado en `src/assets/avatars.json → source` |
+| el catálogo y el perfil (`catalog`, `normalizeAvatar`) | quién sale al azar y con qué ropa (`random.js`, `people.js`) |
+| el dibujo en pixel art (`composeAvatar`) | la ropa que se compra o se gana: su dibujo es data (`avatars.json → wear`, `performers`; `football.json → kits`) y `art.js` la registra |
+| el tallado en vóxeles, los huesos, el paso, la silla de ruedas, lo que se lleva en la mano y los trajes | los precios y qué se equipa (`holiday.js`) |
+| la capa de Three.js y «ver en 3D» | el horneado del lienzo 2D (`bake2d.js`), los bustos (`busts.js`), el reparto del pesebre (`nativityCast.js`) |
+| sus medidas (`TUNING`, antes en `avatars.json`) | el worker que talla (`worker.js`), que registra la misma ropa |
 
-## Cómo se portó
+El juego importa **siempre** de `src/avatar/index.js`, nunca del paquete directo: así la ropa ya está registrada cuando
+alguien dibuja.
 
-1. Se transpiló con el `tsc` del propio Tsuru, conservando los comentarios:
-   `tsc --target ES2022 --module ESNext --moduleResolution bundler --resolveJsonModule
-   --removeComments false --skipLibCheck` sobre los tres `.ts`.
-2. Se ajustaron las importaciones: `./catalog.json` con `with { type: "json" }` (lo exige
-   Node, que carga estos módulos en las herramientas) y `../pixel/raster` → `./raster.js`.
-3. `catalog.json` se copió **byte por byte**.
-4. A `compose.js` se le agregaron dos cosas, marcadas `CHURCHILL:` en el código:
-   - **el canal de partes** (`composeAvatar(perfil, { parts: true })` → `sprite.parts`):
-     qué parte del cuerpo pintó cada celda (`tags`) y la capa propia de cada parte
-     (`layers`), escritos al dibujar. Es lo que necesita el tallado en vóxeles: de lado,
-     Tsuru pinta el torso encima del brazo cercano, así que el dibujo terminado no puede
-     decir dónde está ese brazo;
-   - **`outline: false`**: sin la tinta del contorno y con el mismo marco, para que una
-     celda quede en la misma fila y columna con contorno o sin él.
+## El paquete viaja en el repositorio
 
-   Además, de último, lo propio de un artista del puerto (`performers.js`: DJ Urtech). Sin `profile.performer` no pinta nada.
+`vendor/tsuru-design-system-0.3.0.tgz` es lo que sale de `pnpm pack` en `chepelcr/tsuru-design-system`. GitHub Packages pide un
+token hasta para un paquete público, y así el juego se arma en cualquier lado sin él. El catálogo tiene el SHA-256
+`6cd6da707e59da4e8fe21a07b29d52e0762650c7ae4aaba49aef22656923abad`, fijado con la versión en `avatars.json → source`.
 
-   Para eso, `put` es el único que escribe en la cuadrícula (dos bucles que escribían
-   directo ahora pasan por él) y la geometría le pone `id` a cada brazo y pierna. Los
-   rasgos de la cara (ojos, boca, rubor) son una parte propia, `face`: en vóxeles pintan
-   sólo la cara de frente, y la de lado no los repite.
-   Nada de eso cambia un píxel.
+## Para traer uno nuevo
 
-## La compuerta
-
-`pnpm smoke:avatar` arma las fuentes TypeScript de Tsuru con el esbuild que ya trae Vite
-y compara, celda por celda, el port contra el original: los perfiles de ejemplo, uno por
-cada pieza del catálogo, los extremos de altura y peso y 120 al azar, en las cuatro
-vistas, de pie y sentado, en todos los cuadros (11 072 cuadros). Después prueba lo que el
-juego agregó. Si las fuentes de Tsuru no están al lado (`../Tsuru-CR/fe/design-system`,
-o `TSURU_DS=…`), la paridad se salta y lo dice.
-
-## Para volver a portar
-
-Cuando Tsuru cambie el avatar, se repite el procedimiento entero sobre el commit nuevo,
-se vuelven a aplicar las marcas `CHURCHILL:` (son pocas y están todas en `compose.js`),
-se actualizan el commit y el SHA-256 aquí y en `src/assets/avatars.json → source`, y
-`pnpm smoke:avatar` tiene que salir verde. El juego nunca importa de `tsuru/` directo:
-todo pasa por `src/avatar/index.js`, así que nadie más se entera.
+1. En el paquete: el cambio, `pnpm test && pnpm build`, subir la versión y `pnpm pack`.
+2. Aquí: copiar el `.tgz` a `vendor/` con su versión, `pnpm add ./vendor/tsuru-design-system-<versión>.tgz`, y actualizar
+   `avatars.json → source` y este archivo.
+3. `pnpm shot:avatars` (también con `-- --people` y `-- --gait`) antes y después, comparadas con `tools/png-diff.mjs`: si el
+   cambio no era del dibujo, salen idénticas. Después, `pnpm smoke:avatar`.

@@ -1,3 +1,4 @@
+import { GIFT_LEVELS, SEAL_Y, SEAL_R, sealPoints } from "@chepelcr/tsuru-design-system/avatar3d";
 import MATERIALS from "../assets/materials.json" with { type: "json" };
 
 // LOS FAROLES SON LOS REGALOS DE LOS REYES: la forma es la del regalo (el cofre de Melchor, el vaso de Gaspar, el
@@ -8,7 +9,6 @@ export const LANTERN_KINGS = ["melchor", "gaspar", "baltasar"];
 export const LANTERN_FORMS = LANTERN_KINGS.map((k) => PEOPLE[k].giftStyle.form);       // chest, vessel, reliquary
 export const LANTERN_SEALS = ["seal4", "seal6", "seal8"];
 export const SEAL_OF_FORM = { chest: "seal4", vessel: "seal6", reliquary: "seal8" };
-export const sealPoints = (motif) => Number(String(motif).replace("seal", "")) || 8;
 /** Las tintas del regalo de un rey: cuerpo, herraje, sombra, esmalte del sello y luz. */
 export function kingPalette(king) {
   const p = PEOPLE[king] || PEOPLE.melchor, g = p.giftStyle;
@@ -25,26 +25,8 @@ export function lanternDesign(kit = {}) {
   const power = Number.isFinite(kit.power) ? Math.min(1.6, Math.max(0.4, kit.power)) : 1;
   return { shape, motif, king, ...kingPalette(king), power, pulse: !!kit.pulse, name: String(kit.name || "").slice(0, 32) };
 }
-/**
- * LOS PISOS DE CADA REGALO, de abajo arriba: [altura sobre su centro, ancho en fracción del mayor, tinta] — la tinta
- * es `body` (el cuerpo), `metal` (el herraje) o `dark` (la sombra). Los tallan el pesebre y los faroles en 3D
- * (`costumes.js → giftBody`), el farol del paseo (`c2d/villa.js`) y su dibujito (`ui/LanternSprite.jsx`). En celdas
- * del regalo: alto de -2.2 a 2.85.
- */
-export const GIFT_LEVELS = {
-  chest: [[-2.17, 1, "dark"], [-1.8, 1, "body"], [1.0, 1, "metal"], [1.38, 0.96, "dark"], [2.14, 0.8, "body"], [2.3, 0.8, "body"]],
-  vessel: [[-2.18, 0.69, "metal"], [-1.7, 0.72, "body"], [-0.76, 1, "body"], [0.45, 1, "metal"], [0.75, 1, "body"],
-    [1.65, 0.63, "dark"], [1.97, 0.55, "metal"], [2.45, 0.35, "dark"], [2.85, 0.24, "metal"]],
-  reliquary: [[-2.20, 0.76, "metal"], [-1.87, 0.97, "dark"], [-1.46, 0.98, "body"], [-0.68, 1, "body"], [0.54, 1, "metal"],
-    [0.86, 0.98, "body"], [1.94, 0.72, "body"], [2.22, 0.37, "metal"], [2.64, 0.23, "metal"]],
-};
-/**
- * EL SELLO VA AL CENTRO DE SU CARA Y CABE EN ELLA: el cofre tiene la tapa arriba y la cara es la caja de abajo
- * (-1.8…1.0); el vaso, la franja del medio (-0.76…0.45), que es angosta; el relicario, los dos pisos de abajo
- * del herraje (-1.46…0.54). `SEAL_Y` es el centro y `SEAL_R` el radio del herraje del sello, en celdas del regalo.
- */
-export const SEAL_Y = { chest: -0.58, vessel: -0.155, reliquary: -0.46 };
-export const SEAL_R = { chest: 1.09, vessel: 0.5, reliquary: 0.88 };
+// los pisos de cada regalo y dónde va su sello son del paquete: los talla quien lleva el farol en la mano
+export { GIFT_LEVELS, SEAL_Y, SEAL_R, sealPoints };
 
 /** El símbolo de un sello en texto (la tarjeta del correo, el botón del taller). */
 export const MOTIF_GLYPH = { seal4: "◆", seal6: "✶", seal8: "✷", heart: "♥", wave: "≈", snow: "❄", star: "★" };

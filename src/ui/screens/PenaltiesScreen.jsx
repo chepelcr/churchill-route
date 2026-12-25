@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import FOOTBALL from "../../content/football.json";
-import { kitColor } from "../../avatar/kits.js";
+import { kitColor } from "../../avatar/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { sfx } from "../../game/audio.js";
 import { economy } from "../../game/economy.js";

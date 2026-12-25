@@ -1,11 +1,9 @@
 // Como en el pesebre, el reparto viste al avatar de Tsuru. Sólo cambia el
 // acabado de las tintas y el destino de la malla, que aquí es el bronce fijo.
 import AVATARS from "../assets/avatars.json" with { type: "json" };
-import { DEFAULT_AVATAR, normalizeAvatar } from "./tsuru/schema.js";
-import { mixHex, tone } from "./tsuru/raster.js";
-import { rgb } from "./mesh.js";
-import { headProfile } from "./heads.js";
-import { carveAvatarHead, headBackOf } from "./voxel.js";
+import {
+  DEFAULT_AVATAR, normalizeAvatar, mixHex, tone, rgb, headProfile, carveAvatarHead, headBackOf,
+} from "@chepelcr/tsuru-design-system/avatar3d";
 
 const portraits = new Map();
 

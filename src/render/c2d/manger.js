@@ -1,5 +1,5 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
-import AVATARS from "../../assets/avatars.json" with { type: "json" };
+import { TUNING } from "../../avatar/index.js";
 
 const ink = MATERIALS.seasons.nativity;
 const { bark, grain, sheaves, curls, cheek, lip, iris, fold, sash } = ink.manger;
@@ -73,7 +73,7 @@ function strawBed(R, bed) {
 // La misma curva de talla que usa Tsuru. Cada franja se estrecha hacia
 // los extremos y deja una superficie frontal plana para pintar los ojos.
 function carveFace(head, skin) {
-  const { exp } = AVATARS.voxel.round.shape.head;
+  const { exp } = TUNING.voxel.round.shape.head;
   for (let i = -6; i < 6; i++) {
     const t = (i + 0.5) / 6, y = t * 0.276;
     const scale = (1 - Math.abs(t) ** exp) ** (1 / exp);

@@ -7,9 +7,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { NATIVITY, nativityRoof, figureSpace, curtainTop, nativityEntryFront, nativityEntryHeight, nativityHeight } from "../../domain/nativity.js";
 import { reliefAt } from "../centroRelief.js";
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
-import { normalizeAvatar, statureOf } from "../../avatar/index.js";
-import { nativityProfile } from "../../avatar/costumes.js";
-import { modelFor } from "../../avatar/models.js";
+import { normalizeAvatar, statureOf, nativityProfile, modelFor } from "../../avatar/index.js";
 import { paintAvatarSprite } from "./avatar2d.js";
 import { manger, mangerChild } from "./manger.js";
 import { cribInfant } from "../../game/nativityShow.js";
@@ -262,7 +260,7 @@ function wings(R, at, item) {
 
 const staffGrip = [0.181, 0.157, 0.59];
 
-// LAS FIGURAS DEL PESEBRE SON PERSONAS DE TSURU con su traje (`avatar/costumes.js`): la túnica ajustada,
+// LAS FIGURAS DEL PESEBRE SON PERSONAS DE TSURU con su traje (`avatar/index.js`): la túnica ajustada,
 // el velo, la corona, la aureola y las alas, el bastón y la ofrenda en las manos. La misma
 // figura en 2D (horneada desde arriba en ángulo) y en 3D (su avatar, puesto cada cuadro junto al armado fijo).
 const profiles = new Map();

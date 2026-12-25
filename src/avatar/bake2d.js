@@ -12,15 +12,14 @@
 //
 // Puro: sin DOM. Devuelve RGBA y quien llama lo pone en un lienzo (`render/c2d/avatar2d.js`).
 import AVATARS from "../assets/avatars.json" with { type: "json" };
-import { BONES } from "./voxel.js";
-import { boneMatrices } from "./skeleton.js";
+import { BONES, boneMatrices } from "@chepelcr/tsuru-design-system/avatar3d";
 
 const S2 = AVATARS.sprite2d;
 const SS = 2; // sobremuestreo: se rasteriza al doble y se reduce
 
 /**
  * UN CASQUETE (media esfera hacia arriba) de radio `r` celdas, centrado `lift` celdas sobre la base de su hueso:
- * el casco del chofer, el mismo de `three/avatars.js → helmetOf` (`avatars.json → helmet3d`).
+ * el casco del chofer, el mismo de `three/avatars.js → helmetOf` (`TUNING.helmet3d` del paquete).
  */
 export function helmetMesh(r, lift, rgb, seg = 12, rings = 5) {
   const pos = [], nor = [], col = [], idx = [];

@@ -137,7 +137,7 @@ class AccessoryTests(unittest.TestCase):
     def setUp(self):
         self.acc = json.loads(read(CATALOG))["accessories"]
         self.wear = json.loads(read(os.path.join(ROOT, "src", "assets", "avatars.json")))["wear"]
-        tsuru = json.loads(read(os.path.join(ROOT, "src", "avatar", "tsuru", "catalog.json")))
+        tsuru = json.loads(read(os.path.join(ROOT, "node_modules", "@chepelcr", "tsuru-design-system", "dist", "avatar-catalog.json")))
         self.ids = {e["id"] for e in tsuru["slots"]["accessory"]}
 
     def test_every_accessory_exists(self):

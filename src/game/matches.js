@@ -13,7 +13,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { FIELD_SPORT_ROLE, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { goalMouth, pitchOf } from "../domain/pitch.js";
 import { randomAvatar } from "../avatar/random.js";
-import { kitColor, wearKit } from "../avatar/kits.js";
+import { kitColor, wearKit } from "../avatar/index.js";
 import { t } from "../i18n/index.js";
 import { attackDir, fastForward, minuteOf, newMatch, step } from "./football.js";
 import { pushFloat, state } from "./state.js";

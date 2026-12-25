@@ -1,11 +1,12 @@
 // src/render/three/lanternTurntable.js — EL FAROL DEL TALLER EN 3D: el mismo que se lleva en la mano
-// (`avatar/lantern3d.js`), girando despacio en su lienzo. Arrastrar lo gira; cambiar el diseño reemplaza la
+// (`avatar/index.js`), girando despacio en su lienzo. Arrastrar lo gira; cambiar el diseño reemplaza la
 // geometría sin volver a abrir WebGL. Se carga sólo al abrir el taller.
 import {
   BufferAttribute, BufferGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh,
   MeshBasicMaterial, MeshLambertMaterial, OrthographicCamera, PointLight, Scene, SRGBColorSpace, Color, WebGLRenderer,
 } from "three";
-import { lanternMeshes } from "../../avatar/lantern3d.js";
+import { lanternMeshes } from "../../avatar/index.js";
+import { lanternDesign } from "../../domain/villaLights.js";
 
 const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 function geometryOf(M) {
@@ -69,7 +70,7 @@ export function mountLantern(canvas) {
   return {
     update(kit) {
       for (const m of meshes) { turn.remove(m); m.geometry.dispose(); }
-      const built = lanternMeshes(kit);
+      const built = lanternMeshes(lanternDesign(kit));
       design = built.design;
       meshes = [new Mesh(geometryOf(built.lit), lit), new Mesh(geometryOf(built.glow), glowMat)];
       // centrado en su caja: la argolla arriba, el cuerpo abajo

@@ -22,9 +22,8 @@ import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
 import { sunShadow } from "./shadows.js";
 import { sink3d, sinkAt } from "../sink3d.js";
 import { avatarInks } from "../../avatar/people.js";
-import AVATARS from "../../assets/avatars.json" with { type: "json" };
+import { TUNING, crownRows } from "../../avatar/index.js";
 import { paintAvatarSprite, seatRowsOf } from "./avatar2d.js";
-import { crownRows } from "../../avatar/index.js";
 
 const PLAYER_RIDER = {}; // el dueño de tu chofer en la capa 3D: uno solo, vaya en el vehículo que vaya
 
@@ -261,7 +260,7 @@ export function paintPerson3d(pe, look = {}) {
  */
 export function paintPersonTop(pe, avatar, o = {}) {
   if (!avatar) return false;
-  const SK = sink3d(), facing = o.facing ?? facingOf(pe), SW = AVATARS.swim;
+  const SK = sink3d(), facing = o.facing ?? facingOf(pe), SW = TUNING.swim;
   // quien nada va boca abajo con el agua a media altura del cuerpo; quien toma el sol, boca arriba
   const lying = o.swim ? "down" : o.lying ? "up" : false;
   if (SK) {
@@ -275,7 +274,7 @@ export function paintPersonTop(pe, avatar, o = {}) {
   return paintAvatarSprite(ctx, avatar, {
     x: pe.x, y: pe.y, facing, lean: (z) => [raw.dx * q * z, raw.dy * q * z], heightM: top, ppm, ph: pe.ph || 0,
     moving: false, view: "top", lying, seated: !!o.seated, arms: o.swim ? "swim" : null,
-    cutM: o.swim ? AVATARS.gait.scale.hipK * top : undefined, midZ: o.swim ? 0 : o.lying ? 0.3 : undefined,
+    cutM: o.swim ? TUNING.gait.scale.hipK * top : undefined, midZ: o.swim ? 0 : o.lying ? 0.3 : undefined,
   });
 }
 

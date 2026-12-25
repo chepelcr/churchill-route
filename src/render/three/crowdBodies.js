@@ -9,11 +9,8 @@ import {
   DynamicDrawUsage, Uint8BufferAttribute,
 } from "three";
 import FOOTBALL from "../../content/football.json";
-import { BONES, crownRows, rigOf, statureOf } from "../../avatar/voxel.js";
-import { boneMatrices } from "../../avatar/skeleton.js";
-import { modelFor } from "../../avatar/models.js";
+import { BONES, crownRows, rigOf, statureOf, boneMatrices, modelFor, TUNING } from "../../avatar/index.js";
 import { FAN_CLIPS, fanPose } from "../../game/fans.js";
-import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import { buildGeometry } from "./avatars.js";
 
 const FRAMES = FOOTBALL.stands.frames, NB = BONES.length, ROWS = FAN_CLIPS.length * FRAMES, TEX_W = NB * 3;
@@ -74,7 +71,7 @@ export function createCrowdBodies(group, applyLamps) {
     const k = statureOf(p.profile) / crownRows(), geo = buildGeometry(carved);
     geo.deleteAttribute("skinIndex"); geo.deleteAttribute("skinWeight");
     geo.setAttribute("aBone", new Uint8BufferAttribute(Uint8Array.from(carved.skin), 1));
-    const L = { geo, k, mat: materialFor(posesOf(carved, AVATARS.gait.scale.walkTopM * k)), mesh: null, n: 0, room: 0 };
+    const L = { geo, k, mat: materialFor(posesOf(carved, TUNING.gait.scale.walkTopM * k)), mesh: null, n: 0, room: 0 };
     looks.set(p.look, L);
     return L;
   }

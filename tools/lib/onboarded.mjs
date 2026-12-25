@@ -17,7 +17,7 @@ import { readFileSync } from "node:fs";
 
 const ROOT = new URL("../../", import.meta.url);
 const { onboarding } = JSON.parse(readFileSync(new URL("src/content/progression.json", ROOT), "utf8"));
-const { DEFAULT_AVATAR } = await import(new URL("src/avatar/tsuru/schema.js", ROOT).href);
+const { DEFAULT_AVATAR } = await import(new URL("src/avatar/index.js", ROOT).href);
 
 export const PLAYER_KEY = "churchill_player_v1";
 export const TOOL_PLAYER = { v: 1, name: "Prueba", avatar: DEFAULT_AVATAR, onboarding: onboarding.version };

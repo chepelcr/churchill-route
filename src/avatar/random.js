@@ -18,7 +18,7 @@
 // Puro: sin DOM ni `window`, para que lo importen Node y las herramientas.
 
 import AVATARS from "../assets/avatars.json" with { type: "json" };
-import { catalog, item, normalizeAvatar } from "./tsuru/schema.js";
+import { catalog, item, normalizeAvatar } from "@chepelcr/tsuru-design-system/avatar3d";
 
 const BASE = AVATARS.random;
 

@@ -14,8 +14,8 @@ try {
   const { shots, cabins } = await page.evaluate(async ({ traffic, drivers }) => {
     const [{ mountVehicle }, { createAvatarLayer }, { modelNow }, { riderPose, scaledDriver }, { FREE_K }, { Group, Box3 }] = await Promise.all([
       import("/src/render/three/vehicleTurntable.js"), import("/src/render/three/avatars.js"),
-      import("/src/avatar/models.js"), import("/src/render/c2d/people3d.js"),
-      import("/src/game/gait.js"), import("/node_modules/three/build/three.module.js"),
+      import("/src/avatar/index.js"), import("/src/render/c2d/people3d.js"),
+      import("/src/avatar/index.js"), import("/node_modules/three/build/three.module.js"),
     ]);
     const canvas = document.createElement("canvas");
     canvas.style.cssText = "position:static;width:320px;height:180px";

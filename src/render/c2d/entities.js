@@ -16,7 +16,7 @@ import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { npcArt, npcType } from "../../game/npcs.js";
 import { identityOf, lookFor } from "../../avatar/people.js";
 import { paintPersonTop } from "./people3d.js";
-import { FREE_K } from "../../game/gait.js";
+import { FREE_K } from "../../avatar/index.js";
 import { paintParts } from "./shapes.js";
 import {
   applyVehicleHeel, paintHeadlights as paintSystemHeadlights, paintHeadlightLenses,

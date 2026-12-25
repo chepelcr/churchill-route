@@ -1,7 +1,7 @@
 // src/render/c2d/avatar2d.js — LA GENTE DE TSURU EN EL LIENZO 2D.
 //
-// Cada persona del mundo 2D es la MISMA de la capa 3D: su modelo en vóxeles (`avatar/voxel.js`), posado con el
-// mismo paso (`game/gait.js`) y rasterizado en la CPU (`avatar/bake2d.js`) por una cámara que la mira desde
+// Cada persona del mundo 2D es la MISMA de la capa 3D: su modelo en vóxeles (`avatar/index.js`), posado con el
+// mismo paso (`avatar/index.js`) y rasterizado en la CPU (`avatar/bake2d.js`) por una cámara que la mira desde
 // arriba en ángulo: se le ve la coronilla y el cuerpo, con volumen. De pie en la pantalla, corrida de lado y
 // alargada o acortada con el pinhole del juego. Todo lo afina `avatars.json → sprite2d`.
 //
@@ -9,21 +9,19 @@
 // milisegundo, así que hay un presupuesto de tiempo por cuadro de juego (`bakeMs`). Mientras su modelo se talla
 // (en el Worker) o su cuadro espera turno, la persona es su sprite plano de Tsuru, que también se compone una vez
 // y con presupuesto (`perFrame`). Quien va en silla de ruedas se hornea sentada
-// en su silla (`avatar/wheelchair.js`, la misma de 3D), con las manos en el aro y las ruedas girando al rodar.
+// en su silla (`avatar/index.js`, la misma de 3D), con las manos en el aro y las ruedas girando al rodar.
 //
 // Cada sprite se pone con su matriz compuesta con la de la cámara (`setTransform`) y la base se repone al
 // final: nunca `save/translate/restore` por sprite (CLAUDE.md, «NINGÚN SPRITE SE PONE CON save/translate/restore»).
 import { fanPose } from "../../game/fans.js";
 import FOOTBALL from "../../content/football.json" with { type: "json" };
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
-import { FRAMES, avatarKey, composeAvatar, crownRows, poseFor, statureOf } from "../../avatar/index.js";
-import { modelFor } from "../../avatar/models.js";
-import { rigOf } from "../../avatar/voxel.js";
+import {
+  TUNING, FRAMES, avatarKey, composeAvatar, crownRows, poseFor, statureOf, modelFor, rigOf, advanceGait,
+  gaitPose, newGait, isDance, reachArms, legScale, costumePieces, costumeReach, robedBody, chairFit, chairPieces,
+  pushCycle, seatInChair,
+} from "../../avatar/index.js";
 import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
-import { advanceGait, gaitPose, newGait, isDance } from "../../game/gait.js";
-import { reachArms, legScale } from "../../avatar/skeleton.js";
-import { costumePieces, costumeReach, robedBody } from "../../avatar/costumes.js";
-import { chairFit, chairPieces, pushCycle, seatInChair } from "../../avatar/wheelchair.js";
 
 const S2 = AVATARS.sprite2d;
 const SWIM_FRAMES = 4, FAN_FRAMES = FOOTBALL.stands.spriteFrames;
@@ -101,7 +99,7 @@ function poseOf(carved, act, k, seated, arms, lying = false, reach = null) {
   const key = `${act}|${k}|${seated || 0}|${arms || ""}|${lying || 0}|${reach ? JSON.stringify(reach) : ""}`;
   let pose = mine.get(key);
   if (pose) return pose;
-  const rig = { ...rigOf(carved), cellM: AVATARS.gait.scale.walkTopM / crownRows() };
+  const rig = { ...rigOf(carved), cellM: TUNING.gait.scale.walkTopM / crownRows() };
   const gait = newGait();
   if (act === "walk") {
     // el paso ya andando a la velocidad de caminar, y su fase en el medio del cuadro `k`
@@ -133,14 +131,14 @@ function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = fal
   const carved = modelFor(profile);
   if (!carved || (spent >= S2.bakeMs && !force)) return null;
   const t0 = performance.now();
-  // EL TRAJE (el pesebre): sus piezas cuelgan de los huesos y las manos van adonde él dice (`avatar/costumes.js`)
+  // EL TRAJE (el pesebre): sus piezas cuelgan de los huesos y las manos van adonde él dice (`avatar/index.js`)
   const extras = dress ? costumePieces(carved, dress.look, dress.inks)
-    : helmet ? [{ bone: "head", mesh: helmetMesh(AVATARS.helmet3d.radiusCells, AVATARS.helmet3d.liftCells, rgbOf(helmet)) }] : null;
+    : helmet ? [{ bone: "head", mesh: helmetMesh(TUNING.helmet3d.radiusCells, TUNING.helmet3d.liftCells, rgbOf(helmet)) }] : null;
   let pose = poseOf(carved, chair ? "idle" : act, chair ? 0 : k, seated || !!chair, arms, lying, dress ? costumeReach(carved, dress.look) : reach);
   const model = dress ? robedBody(carved, dress.look) : carved;
   let parts = extras;
   if (chair) {
-    // EN SU SILLA DE RUEDAS (`avatar/wheelchair.js`, la misma de 3D): sentada en ella, con las manos en el aro de
+    // EN SU SILLA DE RUEDAS (`avatar/index.js`, la misma de 3D): sentada en ella, con las manos en el aro de
     // empuje; rodando, el cuadro `k` es la fase del empujón y las ruedas giran lo que avanzó
     pose = { rot: Float32Array.from(pose.rot), root: [...pose.root], scale: pose.scale ? Float32Array.from(pose.scale) : undefined };
     const fit = chairFit(carved, chair), travel = act === "roll" ? (pushCycle(fit) * (k + 0.5)) / S2.walkFrames : 0;
@@ -216,7 +214,7 @@ const TSURU_DIRS = ["front", "right", "back", "left"];
  *   seated   sentada (en la oficina, de chofer); `arms` lo que hace con los brazos (`gait.js → armsPose`)
  *   helmet   la tinta de un casco (`helmetRim`, la de su borde en el sprite plano)
  *   force    hornear o componer aunque se haya acabado el presupuesto del cuadro (tu chofer: no parpadea)
- *   dress    un traje { key, look, inks } (`avatar/costumes.js`): sus piezas y adónde van las manos
+ *   dress    un traje { key, look, inks } (`avatar/index.js`): sus piezas y adónde van las manos
  *   view     "top": vista desde arriba a plomo, girada con su `facing` (quien va en un vehículo, en un bote)
  *   lying    acostada boca arriba (en su toalla), desde arriba; `reach` sus manos en un punto, en metros de su
  *            marco (adelante, arriba, a su derecha); `cutM` lo que está bajo esa altura no se ve (quien nada);

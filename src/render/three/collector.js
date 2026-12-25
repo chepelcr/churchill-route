@@ -37,7 +37,7 @@ import { createSteam } from "./steam.js";
 import { createParts } from "./parts.js";
 import { createPullArrow } from "./pullArrow.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
-import AVATARS from "../../assets/avatars.json" with { type: "json" };
+import { TUNING } from "../../avatar/index.js";
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { streetLampForm } from "../streetLamp.js";
 import { towerForm } from "../lightTower.js";
@@ -71,7 +71,7 @@ function lampRecipe(l, baseZ) {
 /** Cuánto se achica la gente con la cámara libre: de su estatura exagerada (`person3d.topM`) a la de a pie. */
 function statureK(free) {
   const f = Math.max(0, Math.min(1, free || 0));
-  return 1 + (AVATARS.gait.scale.walkTopM / ACTORS.person3d.topM - 1) * f;
+  return 1 + (TUNING.gait.scale.walkTopM / ACTORS.person3d.topM - 1) * f;
 }
 
 export function createCollector(materials, { renderer, dropAt = null } = {}) {
@@ -452,7 +452,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       if (it.depth) it.depth.visible = true;
     },
     person(pe, look, facing) {
-      // con la cámara a pie la gente baja a su estatura (`avatars.json → gait.scale`), como el vehículo
+      // con la cámara a pie la gente baja a su estatura (`TUNING.gait.scale` del paquete), como el vehículo
       const k = statureK(sink.vehicleReal);
       personMesh(tag === "player" ? playerFaces : dyn, k === 1 ? pe : { ...pe, scale: (pe.scale || 1) * k }, look || {},
         facing, ground(pe.x, pe.y), ppm);

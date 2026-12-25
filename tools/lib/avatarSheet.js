@@ -2,16 +2,17 @@
 // las importaciones, así que usa los mismos módulos que el juego, con la misma instancia de cada uno).
 //
 // Una fila por perfil: el sprite de Tsuru de frente, y el mismo avatar en vóxeles de frente, a tres cuartos,
-// de lado, de espaldas, caminando, corriendo y sentado. La pose sale de `game/gait.js`, con la misma fase
+// de lado, de espaldas, caminando, corriendo y sentado. La pose sale de `avatar/index.js`, con la misma fase
 // para todas las filas, así que dos hojas del mismo código salen idénticas.
 import {
   AmbientLight, Color, DirectionalLight, Group, OrthographicCamera, Scene, WebGLRenderer,
 } from "three";
-import { composeAvatar, normalizeAvatar, randomAvatar, catalog, DEFAULT_AVATAR, Raster, lookFor } from "../../src/avatar/index.js";
+import {
+  composeAvatar, normalizeAvatar, randomAvatar, catalog, DEFAULT_AVATAR, Raster, lookFor, modelNow, advanceGait,
+  newGait,
+} from "../../src/avatar/index.js";
 import AVATARS from "../../src/assets/avatars.json" with { type: "json" };
-import { modelNow } from "../../src/avatar/models.js";
 import { createAvatarLayer } from "../../src/render/three/avatars.js";
-import { advanceGait, newGait } from "../../src/game/gait.js";
 
 const CELL = 150;      // lado de cada recuadro, en píxeles
 const COLUMNS = [
@@ -79,7 +80,7 @@ export function buildSheet(rows = sampleProfiles()) {
       if (col.speed) for (let i = 0; i < 240; i++) advanceGait(gait, col.speed / 60, 1 / 60, 0.48);
       if (col.speed) gait.phase = 0.2;
       layer.begin();
-      // sentada, quien usa silla de ruedas va en la suya (`avatar/wheelchair.js`)
+      // sentada, quien usa silla de ruedas va en la suya (`avatar/index.js`)
       const chair = col.seated && profile.wheelchair.enabled ? profile.wheelchair : null;
       layer.draw(label + col.label, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait, seated: !!col.seated, chair });
       layer.end();

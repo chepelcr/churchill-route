@@ -1,5 +1,5 @@
 // EL TALLER DE FAROLES, con el armazón de la tienda y el garaje (`Workshop`): el farol en 3D a la izquierda —el
-// mismo que se lleva en la mano (`avatar/lantern3d.js`)— con flechas para pasar entre los tuyos, y a la derecha las
+// mismo que se lleva en la mano (`avatar/index.js`)— con flechas para pasar entre los tuyos, y a la derecha las
 // pestañas de lo que se personaliza (forma, sello, colores, luz, nombre) con sus opciones debajo. Cada farol es el
 // regalo de un rey del pesebre: su forma, su sello y sus tintas salen de `domain/villaLights.js`.
 import React, { useEffect, useRef, useState } from "react";

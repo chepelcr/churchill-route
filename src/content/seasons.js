@@ -226,10 +226,16 @@ export function seasonTreeHidden({ x, y }) {
 }
 
 // EL ENSAYO (`?nacimiento`, o `?nacimiento=30` para que nazca a los 30 s): la hora del estreno adelantada, para ver el
-// evento antes de tiempo en local y en `development`. En el sitio público (`main`) no hace nada.
+// evento antes de tiempo en local y en `development`. En el sitio público (`main`) no hace nada. En `development` ensaya
+// solo, sin pedirlo, hasta unas horas después del estreno: ahí se prueba la función y el código QR antes de publicarlos.
 const CHANNEL = typeof __RELEASE_CHANNEL__ !== "undefined" ? __RELEASE_CHANNEL__ : null;
+const REHEARSAL_H = 6;
 const rehearse = CHANNEL !== "main" && typeof location !== "undefined"
-  ? new URLSearchParams(location.search).get("nacimiento") : null;
+  ? new URLSearchParams(location.search).get("nacimiento") ?? (CHANNEL === "development" && beforePremiere() ? "" : null) : null;
+function beforePremiere() {
+  const born = import.meta.env.VILLA_PUBLIC?.pack.placements.find((p) => p.infantRevealsAt)?.infantRevealsAt;
+  return Date.now() < Date.parse(born) + REHEARSAL_H * 3600000;
+}
 function rehearsal(revealAt) {
   return rehearse === null ? null : revealAt + performance.now() - (rehearse ? Number(rehearse) * 1000 : -3600000);
 }

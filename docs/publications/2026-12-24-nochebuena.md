@@ -3,13 +3,13 @@
 ## Texto (Facebook, Instagram y WhatsApp)
 
 ```text
-💛 De parte de La Ruta del Churchill, les deseamos una muy feliz Navidad. Gracias por recorrer el Puerto con nosotros este año.
+💛 De parte de La Ruta del Churchill, te deseamos una muy feliz Navidad a vos y a toda tu familia. ¡Gracias por recorrer el Puerto con nosotros este año!
 
-🔔 Hoy a las 8 de la noche suenan las campanas de la Catedral y nace el Niño en la Villa Navideña, con música, pólvora y una foto junto a Jesús, María y José en el Faro.
+🔔 Hoy a las 8 de la noche suenan las campanas de la Catedral y nace el Niño en la Villa Navideña, con música y pólvora. Y al final te podés tomar una foto con Jesús, María y José en el Faro. ¡Va a estar pura vida!
 
-🎁 Escaneen el código de la imagen y llévense una vuelta gratis en el carrusel.
+🎁 Escaneá el código de la imagen y llevate una vuelta gratis en el carrusel.
 
-📱 Jueguen gratis en churchill.jcampos.dev
+📱 Jugá gratis en churchill.jcampos.dev
 
 ¡Feliz Navidad, Puntarenas! 🎄
 

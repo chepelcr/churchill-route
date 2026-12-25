@@ -17,7 +17,7 @@ import { deckRise } from "../../domain/feriaDeck.js";
 import LIGHTS from "../../assets/lights.json" with { type: "json" };
 import {
   BufferGeometry, CanvasTexture, DoubleSide, FrontSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial,
-  SRGBColorSpace, PointLight, Sprite, SpriteMaterial, AdditiveBlending,
+  SRGBColorSpace, PointLight, Vector3, Sprite, SpriteMaterial, AdditiveBlending,
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state as gameState } from "../../game/state.js";
@@ -36,6 +36,7 @@ import { createFlow } from "./flow.js";
 import { createSteam } from "./steam.js";
 import { createParts } from "./parts.js";
 import { createPullArrow } from "./pullArrow.js";
+import { tuning } from "../../game/tuning.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { TUNING } from "../../avatar/index.js";
 import ACTORS from "../../assets/actors.json" with { type: "json" };
@@ -162,7 +163,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const append = (into, f) => into.append(f);
   const dispose = (mesh) => {
     group.remove(mesh);
-    if (mesh.isGroup) { for (const part of mesh.children) part.geometry.dispose(); return; }
+    if (mesh.isGroup) { mesh.traverse((part) => part.geometry?.dispose()); return; }
     mesh.geometry.dispose();
     for (const roofText of mesh.children) {
       roofText.geometry.dispose();
@@ -212,6 +213,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     if (stable || (cand && cand.sig === faces.sig && cand.frame === frame - 1)) {
       if (it) dispose(it.mesh);
       const mesh = freeze(faces.mesh3d(material));
+      mesh.name = key;
       group.add(mesh);
       statics.set(key, { mesh, sig: faces.sig, seen: frame });
       candidates.delete(key);
@@ -380,10 +382,10 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       const cached = statics.get(key);
       const lights = statics.get(lightKey);
       if (cached?.item === item && cached.z === z) {
-        if (ahead) return !cached.feed;
+        if (ahead) return !cached.lod || cached.lod.ready;
         for (const it of [cached, lights]) if (it) { it.seen = frame; it.mesh.visible = true; }
         for (const put of cached.decals) put();      // los letreros se entregan cada cuadro
-        return !cached.feed;
+        return !cached.lod || cached.lod.ready;
       }
       const mats = pixel ? [materials.pixels(pixel).solid, materials.pixels(pixel).glow] : [materials.structures, materials.lenses];
       const made = still ? askStill(key, { ...still, x, y, angle, ppm: rigPpm, z, round: !!pixel }) : false;
@@ -393,9 +395,10 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         statics.delete(lightKey);
         const put = ([kind, o]) => (kind === "text" ? () => rigText(o) : () => rigPanel(o));
         for (const [, o] of made.signs) if (o.log) { const { log } = o; o.paint = (g) => { for (const [k, a, v] of log) if (a) g[k](...a); else g[k] = v; }; }
-        // vacía y a la espera: los trozos entran de a pocos (`feedStills`), que subirlos todos en un cuadro también se siente
-        [[key, made.faces, true], [lightKey, made.bulbs, false]].forEach(([k, feed, shadow], i) => { if (!feed.length) return; const mesh = new Group(); mesh.matrixAutoUpdate = false; group.add(mesh); statics.set(k, { mesh, sig: 0, seen: frame, item, z, decals: [], feed, shadow, material: mats[i], held: true }); });
-        statics.get(key).decals = made.signs.map(put); stats.built++;
+        // vacía y a la espera: los sectores entran de a pocos (`feedStills`), que subirlos todos en un cuadro también se siente
+        const mesh = new Group(); mesh.name = key; mesh.matrixAutoUpdate = false; group.add(mesh);
+        statics.set(key, { mesh, sig: 0, seen: frame, item, z, held: true, later: !!still.later, decals: made.signs.map(put), lod: { sectors: made.sectors, mats, ready: false } });
+        stats.built++;
         return false;
       }
       if (ahead) return;
@@ -589,13 +592,38 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     crowd.begin();
   }
   const upload = uploadDynamic;
+  // CADA SECTOR DE LA ISLA, CON EL NIVEL QUE LE TOCA POR SU DISTANCIA AL OJO (`view3d.stills.lod`). El que falta se arma cuando hay
+  // campo en el cuadro, y mientras tanto sigue el que estaba: primero lo más liviano de todos, y después de cerca a lejos.
+  const LOD = STILLS.lod, FAR = LOD.cells.length, eye = new Vector3();
+  const outside = ([x0, y0, z0, x1, y1, z1]) => Math.hypot(Math.max(x0 - eye.x, 0, eye.x - x1), Math.max(y0 - eye.y, 0, eye.y - y1), Math.max(z0 - eye.z, 0, eye.z - z1));
+  function levelFor(m, now) {
+    const k = tuning.quality().lodK ?? 1; let l = 0;
+    // para bajar de detalle hay que irse un poco más lejos (`holdK`)
+    while (l < FAR && m > LOD.farM[l] * k * (now <= l ? LOD.holdK : 1)) l++;
+    return l;
+  }
+  function raise(it, S, level) {
+    const g = new Group(); g.matrixAutoUpdate = false;
+    S.levels[level].forEach((chunks, m) => { for (const c of chunks) { const mesh = chunkMesh(c, it.lod.mats[m]); mesh.castShadow = m === 0; mesh.receiveShadow = true; g.add(mesh); } });
+    it.mesh.add(g); return g;
+  }
   function feedStills() {
-    let left = 0, room = hurried() || stillsKept() ? STILLS.hurryChunks : STILLS.chunksPerFrame;
+    let left = 0, room = hurried() || stillsKept() ? STILLS.hurryChunks : STILLS.chunksPerFrame; const wait = [];
     for (const it of statics.values()) {
-      if (!it.feed) continue;
-      for (; room > 0 && it.feed.length; room--) { const m = chunkMesh(it.feed.pop(), it.material); m.castShadow = it.shadow; m.receiveShadow = true; it.mesh.add(m); }
-      left += it.feed.length; if (!it.feed.length) it.feed = null;
+      if (!it.lod) continue;
+      for (const S of it.lod.sectors) {
+        S.up ??= []; const m = outside(S.box), want = levelFor(m, S.now);
+        if (S.now === undefined) wait.push([m - 1e6, it, S, FAR]);
+        if (want !== (S.now ?? FAR)) wait.push([m, it, S, want]);
+      }
     }
+    wait.sort((a, b) => a[0] - b[0]);
+    for (const [, it, S, level] of wait) {
+      if (!S.up[level]) { if (room <= 0) { if (!it.later) left++; continue; } S.up[level] = raise(it, S, level); room -= Math.max(1, S.levels[level].flat().length); }
+      if (S.now !== undefined) S.up[S.now].visible = false;
+      S.up[S.now = level].visible = true;
+    }
+    for (const it of statics.values()) if (it.lod) it.lod.ready = it.lod.sectors.every((S) => S.now !== undefined);
     setPutting(left);
   }
   // lo del hilo aparte no se suelta al perderse de vista, sólo al irse lejos (y en los menús, ni así: `stills.js → keepStills`)
@@ -685,6 +713,6 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     }
   }
   /** Desde dónde se va a mirar esta pasada: a quien queda lejos del cuadro no hace falta moverle los huesos. Con un espejo a la vista, sí. */
-  const lookFrom = (camera) => avatars.lookFrom(stats.mirrorViews ? null : camera);
+  const lookFrom = (camera) => { eye.copy(camera.position); avatars.lookFrom(stats.mirrorViews ? null : camera); };
   return { lookFrom, faceCrowd: (camera) => crowd.face(camera), group, sink, begin, end, stats, setPlayerVisible, setPlayerScale, reflectRides };
 }

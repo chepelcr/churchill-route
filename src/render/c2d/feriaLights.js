@@ -15,7 +15,7 @@ import { contactR, FACING_OFFSET } from "../../game/attractionContact.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { GATE, forkGates, gatesOf } from "../../game/feriaGates.js";
 import { fromIsle, toIsle } from "../../game/isleWalk.js";
-import { crowns, isleOf, moons } from "../../domain/isle.js";
+import { podsOf, crowns, isleOf, moons } from "../../domain/isle.js";
 import { hexRgb } from "../lightModel.js";
 import { registerLampSource } from "./nightlights.js";
 import { lampGrid } from "./feriaRides.js";
@@ -60,6 +60,8 @@ function build() {
     for (const p of moons(ASSETS.iriria.view3d)) isle(p, p[2], p[2] - I.walk.fence.highM - I.moon.upM, I.moon);
     for (const p of crowns(ASSETS.iriria.view3d)) isle(p, p[2], isleOf(ASSETS.iriria.view3d).height(p[0], p[1]), { ...I.canopy, radiusM: p[3] });
     for (const p of I.trailLamps) { const z = isleOf(ASSETS.iriria.view3d).height(...p); isle(p, z + 1.75, z, I.jicara); }
+    // las jícaras de la subida del tren, cada una de su color
+    for (const { p, z, foot, i } of podsOf(ASSETS.iriria.view3d)) isle(p, z + 0.5, Math.max(foot, z - I.pods.light.radiusM * 0.6), { ...I.pods.light, ink: I.pods.light.inks[i % I.pods.light.inks.length] });
   }
   for (const A of W.ATTRACTIONS || []) {
     const dim = (p) => ({ ...p, intensity: p.intensity * L3.ridesK }), spec = ASSETS[A.kind], P = spec?.view3d?.lamps && [spec.view3d.lamps].flat().map(dim), V = spec?.view3d, rot = (A.ang || 0) + FACING_OFFSET[spec?.facing || "+x"];

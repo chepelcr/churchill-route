@@ -7,12 +7,13 @@ import {
 } from "three";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { createBulbField } from "./bulbField.js";
+import { createCaveLight } from "./caveLight.js";
 
 const L = MATERIALS.light3d;
 
 export function createLampField(renderer) {
   const scene = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, 0, 2);
-  const clearColor = new Color(), bulbs = createBulbField();
+  const clearColor = new Color(), bulbs = createBulbField(), caves = createCaveLight();
   const target = new WebGLRenderTarget(L.mapSize, L.mapSize, { depthBuffer: false });
   const area = { value: new Vector3() }, map = { value: target.texture };
   const ink = new ShaderMaterial({
@@ -128,7 +129,7 @@ export function createLampField(renderer) {
     material.customProgramCacheKey = () => key + "|lampField";
     material.onBeforeCompile = function (shader, renderer) {
       original.call(this, shader, renderer);
-      Object.assign(shader.uniforms, bulbs.uniforms);
+      Object.assign(shader.uniforms, bulbs.uniforms, caves.uniforms);
       shader.uniforms.lampArea = area;
       shader.uniforms.lampMap = map;
       shader.vertexShader = "varying vec3 vLampWorld;\n" + shader.vertexShader.replace(
@@ -144,7 +145,7 @@ export function createLampField(renderer) {
         uniform highp sampler3D bulbMap;
         uniform vec3 bulbOrigin, bulbScale;
         uniform float bulbStrength;
-        ` + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+        ${caves.head}` + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
         vec3 response = diffuseColor.rgb;
         #ifdef PHONG
           // El barniz devuelve una fracción de la luz ambiente y de los focos
@@ -168,9 +169,9 @@ export function createLampField(renderer) {
           if (all(greaterThanEqual(uvw, vec3(0.0))) && all(lessThanEqual(uvw, vec3(1.0)))) {
             reflectedLight.indirectDiffuse += response * texture(bulbMap, uvw).rgb * bulbStrength;
           }
-        }`);
+        }${caves.body}`);
     };
     return material;
   }
-  return { apply, update };
+  return { apply, update, caves: caves.update };
 }

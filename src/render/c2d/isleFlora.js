@@ -2,10 +2,11 @@
 // iriria.view3d.isle.trees`, y cuáles salen en cada ambiente, `biomes`. También sus piedras y sus animales de bloques.
 import { rnd } from "../../domain/isle.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import { hypot } from "../../domain/hypot.js";
 
 const SOFT = MATERIALS.voxelSkin.fauna.softM;
 
-const TAU = Math.PI * 2, { cos, sin, hypot, floor, min } = Math;
+const TAU = Math.PI * 2, { cos, sin, floor, min } = Math;
 export const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
 export const isMesh = (R) => R.C[2] > 1e5;
 export const mix = (a, b, k) => a + (b - a) * k;

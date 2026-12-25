@@ -126,6 +126,7 @@ export function createLampLights(scene, renderer) {
     update({ view, strength, eye, groundAt, ppm, mixed = false, focus = null }) {
       const Q = tuning.quality(), active = Math.min(SPOTS, Q.lampLights ?? SPOTS);
       setShadows(Math.min(active, Q.lampShadows ?? 0));
+      field.caves(eye, strength, ppm);
       const on = strength > 0.001;
       if (!on) {
         for (const l of near) l.intensity = 0;

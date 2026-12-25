@@ -104,6 +104,17 @@ export function cloudAt(x, y, z) {
 }
 /** Hasta dónde se ve adentro de la nube: en el bosque de la montaña, que es chico, menos. */
 export function cloudFar(x, y, z) { const p = toIsle(x, y); return (p && isleOf(V).hallAt(...p, z - isleLevel())?.cloudFarM) || I.cloud.farM; }
+/** LAS CUEVAS, para alumbrar a quien entra (`three/caveLight.js`): sus salones y su luz. */
+export const CAVES = { halls: [I.hollow, I.woods], light: I.caveLight };
+/** Dónde está la isla en el mundo: su origen (px), su giro y el alto de su tablado. */
+export function isleFrame() { const f = frameOf(); return f && { x: f.A.x, y: f.A.y, c: f.c, s: f.s, level: isleLevel() }; }
+/** EL TECHO DE LAS CUEVAS: el alto del terreno cada metro, tomando el más bajo de alrededor para que una pared de afuera no cuente como techo. */
+export function isleRoofs() {
+  const G = isleOf(V), [u0, v0, u1, v1] = G.box.map(Math.round), w = u1 - u0 + 1, h = v1 - v0 + 1, z = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) z[j * w + i] = G.height(u0 + i, v0 + j);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let m = 1e9; for (let b = max(0, j - 1); b <= min(h - 1, j + 1); b++) for (let a = max(0, i - 1); a <= min(w - 1, i + 1); a++) m = min(m, z[b * w + a]); out[j * w + i] = m; }
+  return { z: out, w, h, u: u0, v: v0 };
+}
 export const CLOUD = I.cloud, CLOUD_INK = I.inks.mist;
 
 /** Lo que se descubre caminando: cada ambiente dice su nombre la primera vez, y adentro del cerro está lo que se perdió. */

@@ -4,8 +4,9 @@
 // de la escena. Las piezas y las perillas, `feriaAssets.json → iriria.view3d.isle.gold`; son diseños del juego, no copia de una pieza.
 import { isleOf, rnd } from "../../domain/isle.js";
 import { pick } from "./isleFlora.js";
+import { hypot } from "../../domain/hypot.js";
 
-const TAU = Math.PI * 2, { cos, sin, hypot, min, max, round, floor } = Math;
+const TAU = Math.PI * 2, { cos, sin, min, max, round, floor } = Math;
 const sub = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = hypot(...a) || 1; return a.map((x) => x / l); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const tones = new Map(), tone = (h) => { if (!tones.has(h)) tones.set(h, [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)); return tones.get(h); };
@@ -13,24 +14,47 @@ const hex = (c) => "#" + c.map((x) => min(255, round(max(0, x) * 255 / 5) * 5).t
 const side3 = (r) => cross(r.f, r.up).map((x) => -x);
 
 const kept = new WeakMap();
+/** LA PEÑA DE UN SALÓN: su retícula de puntas desparejas. `n` alrededor, `wn` de alto en la pared y `m` contando la bóveda. */
+export function shellOf(V, H) {
+  const green = H === V.isle.woods, n = green ? 28 : 34, wn = green ? 6 : 13, m = wn + 7;
+  const knot = (j, i) => { const a = i / n * TAU, b = max(0, j - wn) / (m - wn) * Math.PI / 2, h = j <= wn ? j / wn * H.wallM : H.wallM + (H.highM - H.wallM) * sin(b), r = cos(b), w = 1 + (rnd(((i % n) + n) % n, j) - 0.5) * 0.07 * (j > 0 && j < m ? 1 : 0); return [H.at[0] + cos(a) * H.rM[0] * r * w, H.at[1] + sin(a) * H.rM[1] * r * w, H.floorM - 0.1 + h]; };
+  /** La peña de verdad al ángulo `a` y al alto `h`: { p, n }, con `n` hacia adentro. */
+  const at = (a, h) => {
+    const y = min(m - 0.01, h <= H.wallM ? max(0, h) / H.wallM * wn : wn + Math.asin(min(1, (h - H.wallM) / (H.highM - H.wallM))) / (Math.PI / 2) * (m - wn)), x = a / TAU * n, i = floor(x), j = floor(y), P = [knot(j, i), knot(j, i + 1), knot(j + 1, i + 1), knot(j + 1, i)], u = x - i, v = y - j, mix = (A, B, k) => A.map((q, z) => q + (B[z] - q) * k);
+    const p = mix(mix(P[0], P[1], u), mix(P[3], P[2], u), v), dir = unit(cross(sub(mix(P[3], P[2], u), mix(P[0], P[1], u)), sub(mix(P[1], P[2], v), mix(P[0], P[3], v))));
+    return { p, n: dot(dir, sub([H.at[0], H.at[1], min(p[2], H.floorM + H.wallM)], p)) < 0 ? dir.map((q) => -q) : dir };
+  };
+  return { n, wn, m, knot, at };
+}
+/** ASENTAR algo de `r` metros de radio en la peña: mira hacia donde mira la peña que va a tapar, y sale lo justo para que ninguna orilla
+ *  se le meta. `spots`: puntos de esa peña { p, n }, el primero el del centro. */
+export function seat(spots, gapM) {
+  const n = unit([0, 1, 2].map((k) => spots.reduce((q, s) => q + s.n[k], 0))), c = spots[0].p, out = max(...spots.map((s) => dot(sub(s.p, c), n))) + gapM;
+  return { p: c.map((x, k) => x + n[k] * out), n };
+}
 /** Lo de oro: { p: el pie, n: hacia dónde mira o crece, k: tamaño, c: de qué tinta, what: qué pieza (`gold.pieces`), «disco» o «pepita» }. */
 export function goldOf(V) {
   if (kept.has(V)) return kept.get(V);
-  const I = V.isle, S = I.gold, H = I.hollow, G = isleOf(V), out = [], open = (p) => !G.hollow(...p, 1) && G.height(p[0], p[1]) > p[2] + 1.5;
+  const I = V.isle, S = I.gold, H = I.hollow, G = isleOf(V), out = [], shell = shellOf(V, H), open = (p) => !G.hollow(...p, 1) && G.height(p[0], p[1]) > p[2] + 1.5;
   H.pieces.forEach(([u, v, k, what], c) => out.push({ p: [u, v, H.floorM], n: [0, 0, 1], k, c, what }));
   // en la pared y la bóveda, regadas en espiral, lejos de los balcones y de las bocas
   const top = H.wallM + (H.highM - H.wallM) * 0.8, busy = (p, r) => G.near(p[0], p[1], r).some((q) => G.inside[q.i] && p[2] > G.T.rows[q.i].p[2] - 2 && p[2] < G.T.rows[q.i].p[2] + 5.4) || G.along(p[0], p[1], r).some(({ q }) => p[2] > q.p[2] - 0.6 && p[2] < q.p[2] + 4.6) || (() => { const c = G.cableNear(p[0], p[1], r + 3); return c && p[2] > c.q.p[2] - 3 && p[2] < c.q.p[2] + 7.5; })();
   for (let i = 0; i < S.wallN; i++) {
     const a = i * 2.39996 + 0.4, z = 2.5 + (top - 2.5) * (i + 0.5) / S.wallN, r = z < H.wallM ? 1 : Math.sqrt(max(0, 1 - ((z - H.wallM) / (H.highM - H.wallM)) ** 2)), p = [H.at[0] + cos(a) * H.rM[0] * r * 0.99, H.at[1] + sin(a) * H.rM[1] * r * 0.99, H.floorM + z];
-    if (!busy(p, 2.6)) out.push({ p, n: unit([H.at[0] - p[0], H.at[1] - p[1], z < H.wallM ? 1.5 : -8]), k: S.wallK[0] + (S.wallK[1] - S.wallK[0]) * rnd(i, 21), c: i, what: z < H.wallM ? pick(S.wall, i) : "disco" });
+    const k = S.wallK[0] + (S.wallK[1] - S.wallK[0]) * rnd(i, 21); if (busy(p, 1.4 * k + 1.2)) continue;
+    const what = z < H.wallM ? pick(S.wall, i) : "disco", R0 = (H.rM[0] + H.rM[1]) / 2 * max(0.3, r), rise = z < H.wallM ? 1 : max(0.35, r) * (H.highM - H.wallM) / H.rM[0];
+    out.push({ ...seat([shell.at(a, z), ...[0.55, 1].flatMap((d) => Array.from({ length: 12 }, (_, q) => shell.at(a + cos(q / 12 * TAU) * k * d / R0, z + sin(q / 12 * TAU) * k * d * rise)))], S.gapM * k), k, c: i, what });
   }
   out.push({ p: [H.at[0], H.at[1], H.sun.zM], n: [0, 0, -1], k: H.sun.k, c: H.sun.ink, what: "disco" });
   const near = (p) => { const W = I.woods; return hypot((p[0] - W.at[0]) / W.rM[0], (p[1] - W.at[1]) / W.rM[1]) < 1.9; };
   // a lo largo del túnel del tren y de los de a pie, un lado y otro
-  const N = I.tunnel, along = (rows, w, h, up) => { let e = 1, far = S.everyM; rows.forEach((r, i) => { const b = rows[i - 1]; if (b) far += hypot(...sub(r.p, b.p)); const s = r.s ? [...r.s.slice(0, 2), 0] : side3(r); if (far < S.everyM) return; const lift = S.riseM[floor(rnd(i, 3) * S.riseM.length)], y = w * Math.sqrt(max(0, 1 - (lift / h) ** 2)) * 0.98, p = r.p.map((x, k) => x + s[k] * e * y + (up ? r.up[k] * lift : k === 2 ? lift : 0)); if (!open(p) || near(p)) return; out.push({ p, n: unit(s.map((x, k) => -x * e + (k === 2 ? 0.25 : 0))), k: S.tunnelK * (0.75 + rnd(i, 4) * 0.5), c: out.length, what: lift > 2 ? "disco" : "pepita" }); e = -e; far = 0; }); };
+  const N = I.tunnel, along = (rows, w, h, up, drop = 0) => { let e = 1, far = S.everyM; rows.forEach((r, i) => { const b = rows[i - 1]; if (b) far += hypot(...sub(r.p, b.p)); const s = r.s ? [...r.s.slice(0, 2), 0] : side3(r); if (far < S.everyM) return; const lift = S.riseM[floor(rnd(i, 3) * S.riseM.length)], k = S.tunnelK * (0.75 + rnd(i, 4) * 0.5), axis = up ? r.up : [0, 0, 1], H0 = h + drop;
+    // la pared es media elipse: el punto a cada ángulo y hacia dónde mira
+    const mid = Math.asin(min(0.95, (lift + drop) / H0)), wallAt = (q, m) => { const y = cos(q) * w, z = sin(q) * H0, d = unit([-cos(q) / w, -sin(q) / H0, 0]), row = rows[max(0, min(rows.length - 1, m))]; return { p: row.p.map((x, c) => x + s[c] * e * y + axis[c] * (z - drop)), n: s.map((x, c) => x * e * d[0] + axis[c] * d[1]) }; };
+    const turn = k / hypot(sin(mid) * w, cos(mid) * H0), Q = seat([0, -1, -0.5, 0.5, 1].map((d) => wallAt(mid + turn * d, i)), S.gapM * k); if (!open(Q.p) || near(Q.p)) return; out.push({ ...Q, k, c: out.length, what: lift > 2 ? "disco" : "pepita" }); e = -e; far = 0; }); };
   for (const [a, b] of G.caves) along(Array.from({ length: b - a }, (_, i) => G.T.rows[(a + i + G.T.N) % G.T.N]), N.halfM, N.heightM, true);
   for (const t of G.trails) along(t.rows.filter((r) => r.kind === "tunnel"), I.walk.tunnel.halfM, I.walk.tunnel.heightM, false);
-  along(G.cable.lanes.trunk.filter((r) => r.kind === "tunnel"), I.cable.halfM, I.cable.heightM, false);
+  along(G.cable.lanes.trunk.filter((r) => r.kind === "tunnel"), I.cable.halfM, I.cable.heightM, false, 1);
   kept.set(V, out);
   return out;
 }
@@ -44,7 +68,8 @@ export function rockLight(V) {
   for (const [u, v, k] of W.shrooms) L.push({ p: [u, v, W.floorM + 0.6 * k], ink: tone(K.shroom[0]), r: 2.2 * k, w: 0.8 });
   return (p, n, ink, both = false) => {
     const wood = max(0, min(1, (2 - hypot((p[0] - W.at[0]) / W.rM[0], (p[1] - W.at[1]) / W.rM[1])) * 1.5)), c = air[0].map((x, k) => x + (air[1][k] - x) * wood);
-    for (const g of L) { const d = sub(g.p, p), l = hypot(...d); if (l > g.r * 4) continue; const k = g.w / (1 + (l / g.r) ** 2) ** 1.5 * (0.4 + 0.6 * (both ? Math.abs(dot(d, n)) : max(0, dot(d, n))) / (l || 1)); for (let q = 0; q < 3; q++) c[q] += g.ink[q] * k; }
+    // (sin vectores de por medio: son cien mil puntos por cincuenta luces)
+    for (const g of L) { const x = g.p[0] - p[0], y = g.p[1] - p[1], z = g.p[2] - p[2], l = hypot(x, y, z); if (l > g.r * 4) continue; const f = x * n[0] + y * n[1] + z * n[2], k = g.w / (1 + (l / g.r) ** 2) ** 1.5 * (0.4 + 0.6 * (both ? Math.abs(f) : max(0, f)) / (l || 1)); for (let q = 0; q < 3; q++) c[q] += g.ink[q] * k; }
     return hex(tone(ink).map((x, q) => x * min(1.35, c[q])));
   };
 }
@@ -73,6 +98,8 @@ const shine = (S, ink, n) => { const k = S.shade[0] + S.shade[1] * max(0, n[2]) 
 /** El marco de una pieza: `x` a lo ancho, `y` hacia donde mira, `z` hacia arriba; contra una pared, lo de arriba queda contra ella. */
 function stand(V, g) {
   const H = V.isle.hollow, flat = Math.abs(g.n[2]) > 0.8, f = unit(flat ? [H.at[0] - g.p[0], H.at[1] - g.p[1], 0] : [g.n[0], g.n[1], g.n[2]]), up = flat ? [0, 0, 1] : unit([-f[0] * f[2], -f[1] * f[2], 1 - f[2] * f[2]]), x = cross(f, up);
+  // la rana y el lagarto se le pegan de panza a la peña y suben por ella; lo demás se le recuesta de espaldas
+  if (!flat && V.isle.gold.cling.includes(g.what)) return { to: (a, b, c) => [0, 1, 2].map((k) => g.p[k] + (x[k] * a + up[k] * b + f[k] * c) * g.k), dir: (a, b, c) => [0, 1, 2].map((k) => x[k] * a + up[k] * b + f[k] * c), x, y: up, z: f };
   return { x, y: f, z: up, to: (a, b, c) => [0, 1, 2].map((k) => g.p[k] + (x[k] * a + f[k] * b + up[k] * c) * g.k), dir: (a, b, c) => [0, 1, 2].map((k) => x[k] * a + f[k] * b + up[k] * c) };
 }
 /** Una caja de oro en el marco `F`: `[x, y, z0, z1, ancho, fondo]`, y a cuánto se angosta arriba. */
@@ -103,7 +130,7 @@ function nugget(R, V, g, i) {
 }
 /** Las vetas: hilos de oro que serpentean por la peña y se parten en ramitas, sin cruzar una boca. */
 function veins(R, V, cut) {
-  const H = V.isle.hollow, S = V.isle.gold, K = V.isle.inks.vein, on = (a, z) => { const k = z < H.wallM ? 0.965 : 0.965 * Math.sqrt(max(0, 1 - ((z - H.wallM) / (H.highM - H.wallM)) ** 2)); return [H.at[0] + cos(a) * H.rM[0] * k, H.at[1] + sin(a) * H.rM[1] * k, H.floorM + z]; };
+  const H = V.isle.hollow, S = V.isle.gold, K = V.isle.inks.vein, shell = shellOf(V, H), on = (a, z) => { const q = shell.at(a, z); return q.p.map((x, k) => x + q.n[k] * 0.05); };
   const thread = (a, z, n, dir, w, seed) => { let p = on(a, z); for (let i = 0; i < n && z < H.wallM + 3; i++) { a += dir * (0.02 + rnd(seed, i) * 0.06); z += 0.15 + rnd(seed, i, 1) * 0.7; if (rnd(seed, i, 2) < 0.4) dir = -dir; const from = p, q = on(a, z), m = p.map((x, k) => (x + q[k]) / 2); if (!cut(m) && !cut(q) && !cut(p)) R.at(q[2], () => R.glowLine([from, q], w * (1 - i / n * 0.6), pick(K, seed + i))); if (w > 0.1 && i % 5 === 3) thread(a, z, 5, -dir, w * 0.55, seed * 7 + i); p = q; } };
   for (let i = 0; i < S.veins; i++) thread(i * 2.39996, 0.5 + rnd(i, 41) * (H.wallM - 6), 16, i % 2 ? 1 : -1, S.veinM * (0.7 + rnd(i, 42) * 0.7), i + 60);
 }

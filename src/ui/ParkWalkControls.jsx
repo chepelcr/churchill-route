@@ -115,7 +115,7 @@ export default function ParkWalkControls() {
         onPointerDown={downLook} onPointerMove={moveLook}
         onPointerUp={endLook} onPointerCancel={endLook} onLostPointerCapture={endLook}
         onWheel={(e) => Game.zoomParkWalk(Math.exp(-e.deltaY * 0.0015))} />
-      {trip?.ride && !trip.pending && <div className="villa-camera">
+      {trip?.ride && !trip.feria && !trip.pending && <div className="villa-camera">
         <button className="btn secondary" onClick={() => { trip.fixed = !trip.fixed; }}>{t(trip.fixed ? "villa.follow" : "villa.fixed")}</button>
         {/* la foto de la vuelta: lo que está en pantalla, a la Biblioteca (`three/index.js → capturePhoto`) */}
         <button type="button" className="btn secondary" disabled={trip.snap?.status === "saving"}
@@ -130,8 +130,9 @@ export default function ParkWalkControls() {
           {t(trip.view === "seat" ? "feria.outside" : "feria.inside")}</button>}
         <button type="button" className="btn secondary" disabled={trip.snap?.status === "saving"}
           onClick={() => { trip.snap = { pending: true, status: "saving", subject: trip.view !== "seat" }; }}>{t("holiday.take")}</button>
-        <button type="button" className="btn gold" disabled={trip.line || trip.stage !== "ride" || trip.leave} onClick={() => leaveFeriaRide(walk)}>
-          {t(trip.line ? "feria.cableNext" : trip.leave ? "villa.braking" : "villa.leave")}</button>
+        {/* el teleférico lleva hasta la otra estación y ahí se baja todo el mundo: no hay nada que tocar */}
+        {!trip.line && <button type="button" className="btn gold" disabled={trip.stage !== "ride" || trip.leave} onClick={() => leaveFeriaRide(walk)}>
+          {t(trip.leave ? "villa.braking" : "villa.leave")}</button>}
         {trip.snap?.failedBlob && <DownloadPhoto blob={trip.snap.failedBlob} label={t("holiday.download")} />}
         {trip.snap?.status && <span role="status">{t("holiday." + trip.snap.status)}</span>}
       </div>}

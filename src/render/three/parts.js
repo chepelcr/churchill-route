@@ -26,6 +26,7 @@ export function createParts(group, materials) {
   function grow(K, room) {
     for (const L of K.layers) {
       const old = L.mesh, mesh = L.mesh = new InstancedMesh(L.geometry, L.material, room);
+      mesh.name = `pieza:${K.name}`;
       if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); group.remove(old); old.dispose(); }
       mesh.boundingSphere = K.ball;   // las copias están regadas por el juego: la esfera es la de todas (`end`)
       mesh.castShadow = L.shadow; mesh.receiveShadow = L.shadow;
@@ -49,7 +50,7 @@ export function createParts(group, materials) {
     /** Una copia de `name` en el marco `F` del aparejo que está en (X, Y, Z) girado `rot`. */
     add(name, X, Y, Z, rot, { p, f, up, s }, paint, opts) {
       let K = kinds.get(name);
-      if (!K) { kinds.set(name, K = { layers: build(paint, opts), n: 0, room: 0, at: [], ball: new Sphere() }); grow(K, 2); }
+      if (!K) { kinds.set(name, K = { name, layers: build(paint, opts), n: 0, room: 0, at: [], ball: new Sphere() }); grow(K, 2); }
       if (K.n >= K.room) grow(K, K.room * 2);
       K.seen = frame;
       const c = Math.cos(rot), q = Math.sin(rot), x = (v) => v[0] * c - v[1] * q, z = (v) => v[0] * q + v[1] * c;

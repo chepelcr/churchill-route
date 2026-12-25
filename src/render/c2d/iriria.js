@@ -17,24 +17,26 @@ import { piece } from "./rigPiece.js";
 import { rail, stairs } from "./feriaGates.js";
 import { GATE, bridgeOf, forkGates } from "../../game/feriaGates.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
-import { forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
+import { inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
 import { SPECIES, band, cone, creature, isMesh, lump, mix, pick, planted, rock } from "./isleFlora.js";
-import { cutter, holes, inkAt, mist, roomsAndTrails, mouth } from "./isleTrails.js";
+import { cutter, holes, inkAt, mist, insides, trailsOf, mouth } from "./isleTrails.js";
 import { face, rockLight } from "./isleCave.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { doorK, frame, gateK, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
+import { hypot } from "../../domain/hypot.js";
 
-const TAU = Math.PI * 2, { cos, sin, hypot, min, max, round, floor } = Math;
+const TAU = Math.PI * 2, { cos, sin, min, max, round, floor } = Math;
 const sideOf = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
 const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: sideOf(r) });
 
 // ── LA ISLA ──
-function island(R, V) {
+/** `which`: "land", sólo el terreno; "rest", lo que tiene encima (en hilos aparte cada mitad es un pedido); sin decir, todo. */
+function island(R, V, which = null) {
   const I = V.isle, K = I.inks, G = isleOf(V), mesh = isMesh(R), n = mesh ? 1 : I.lowCells, B = I.cellM * n, T = G.T, bottom = mesh ? I.seaM + 0.4 : I.landM - 2;
   const [bu, bv] = [I.cliff.u[0], I.cliff.v], [i0, i1] = [0, 2].map((e) => Math.ceil((G.box[e] - bu) / B)), [j0, j1] = [1, 3].map((e) => Math.ceil((G.box[e] - bv) / B));
   // LA BOCA DE UN TÚNEL, del tren o de un sendero: el cuadro que topa con él se parte, y los pedacitos que caen adentro no se ponen
-  const cut = cutter(V), near = (P) => holes(V).some(([a, b, c, d, e, f]) => max(P[0][0], P[2][0]) > a && min(P[0][0], P[2][0]) < d && max(P[0][1], P[2][1]) > b && min(P[0][1], P[2][1]) < e && max(...P.map((p) => p[2])) > c && min(...P.map((p) => p[2])) < f);
+  const cut = cutter(V, "land"), near = (P) => holes(V).some(([a, b, c, d, e, f]) => max(P[0][0], P[2][0]) > a && min(P[0][0], P[2][0]) < d && max(P[0][1], P[2][1]) > b && min(P[0][1], P[2][1]) < e && max(...P.map((p) => p[2])) > c && min(...P.map((p) => p[2])) < f);
   // EL COLOR DEL SUELO: arrecife, arena y lo que crece en cada ambiente; donde la ladera se para, asoma la tierra, y en lo parado, piedra en capas
   const Y = I.islet, trodden = (u, v) => Y.paths.some((p) => p.some((b, i) => i && toLine(u, v, p[i - 1], b) < Y.pathM));
   const ink = (u, v, z, s) => {
@@ -52,7 +54,7 @@ function island(R, V) {
   const knot = (i, j) => { const z = G.knot(i * n, j * n), du = (G.knot((i + 1) * n, j * n) - G.knot((i - 1) * n, j * n)) / B / 2, dv = (G.knot(i * n, (j + 1) * n) - G.knot(i * n, (j - 1) * n)) / B / 2; return { p: [bu + i * B, bv + j * B, z], n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), s: hypot(du, dv) }; };
   const at4 = (Q, x, y) => { const m = (k) => (x > y ? k(Q[0]) + x * (k(Q[1]) - k(Q[0])) + y * (k(Q[2]) - k(Q[1])) : k(Q[0]) + y * (k(Q[3]) - k(Q[0])) + x * (k(Q[2]) - k(Q[3]))); return { p: [0, 1, 2].map((e) => m((q) => q.p[e])), n: [0, 1, 2].map((e) => m((q) => q.n[e])), s: m((q) => q.s) }; };
   const patch = (Q) => { const C = Q.map((q) => ink(...q.p, q.s)); for (const t of [[0, 1, 2], [0, 2, 3]]) R.skin(t.map((k) => Q[k].p), t.map((k) => C[k]), t.map((k) => Q[k].n)); };
-  for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
+  if (which !== "rest") for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
     const Q = [knot(i, j), knot(i + 1, j), knot(i + 1, j + 1), knot(i, j + 1)], P = Q.map((q) => q.p), z = max(...P.map((p) => p[2])), low = min(...P.map((p) => p[2])); if (z < bottom) continue;
     if (!mesh) { R.at(z, () => R.poly(P, ink(P[0][0] + B / 2, P[0][1] + B / 2, z, Q[0].s))); continue; }
     // lo parado se parte también, para que las capas de piedra se vean
@@ -60,6 +62,7 @@ function island(R, V) {
     const g = Array.from({ length: m + 1 }, (_, y) => Array.from({ length: m + 1 }, (_, x) => at4(Q, x / m, y / m)));
     for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) if (!open || !cut(at4(Q, (x + 0.5) / m, (y + 0.5) / m).p)) patch([g[y][x], g[y][x + 1], g[y + 1][x + 1], g[y + 1][x]]);
   }
+  if (which === "land") return;
   // cada mata, plantada: el tronco baja hasta el suelo más hondo que toca, y las raíces, cada una hasta el suyo
   const ground = (u, v) => G.height(u, v);
   for (const t of forest(V)) { const Q = I.trees[t.kind]; R.at(t.o[2] + t.h * 0.5, () => { planted(R, t.o, Q, ground); SPECIES[Q.form](R, t.o, t.h, t.r, { ...Q, ground }, t.a); }); }
@@ -68,13 +71,9 @@ function island(R, V) {
   summit(R, V, G);
   // las perchas: un palo seco con su rama, para los que viven arriba
   for (const c of I.placed) if (c.perch) { const z = G.height(...c.at), h = c.upM - 0.06, d = c.deg * Math.PI / 180, s = [-sin(d), cos(d)], [u, v] = c.at, p = (a, b) => [u + s[0] * a, v + s[1] * a, z + b]; R.at(z + 1, () => { R.line([p(0.9, -0.5), p(0.8, h * 0.6), p(0.62, h + 0.7)], 0.24, K.wood[0]); R.line([p(0.74, h - 0.25), p(0, h), p(-0.8, h + 0.05)], 0.15, K.wood[1]); R.line([p(0.7, h * 0.7), p(1.3, h * 0.95)], 0.1, K.wood[0]); R.poly([p(-0.8, h + 0.05), p(-1.05, h + 0.3), p(-0.7, h + 0.25)], K.moss[0]); R.poly([p(1.3, h * 0.95), p(1.55, h * 1.1), p(1.2, h * 1.12)], K.moss[1]); }); }
-  islet(R, V); house(R, V); projectors(R, V); roomsAndTrails(R, V); if (mesh) for (const c of G.caves) tunnel(R, V, c);
+  islet(R, V); house(R, V); projectors(R, V); trailsOf(R, V);
   // las mazorcas de cacao que alumbran la subida
-  const Q = I.pods, every = round(Q.everyM / (T.L / T.N));
-  for (let i = round(Q.fromM / (T.L / T.N)); i * T.L / T.N < T.top; i += every) {
-    const r = T.rows[i], s = sideOf(r), e = i / every % 2 ? 1 : -1, p = [r.p[0] + s[0] * Q.sideM * e, r.p[1] + s[1] * Q.sideM * e], z = r.p[2] + Q.upM;
-    R.at(z, () => { R.line([[...p, max(I.seaM, G.height(...p) - 0.3)], [...p, z]], 0.16, K.wood[0]); lump(R, [...p, z + 0.5], 0.36, 0.68, [pick(K.pods, i / every), pick(K.pods, i / every)]); if (!R.shadow) for (let k = 0; k < 6; k++) R.glow([p[0] + cos(k / 6 * TAU) * 0.33, p[1] + sin(k / 6 * TAU) * 0.33, z + 0.5 + (k % 2 - 0.5) * 0.4], 0.07, pick(V.inks.bulbs, k)); });
-  }
+  for (const { p, z, foot, i } of podsOf(V)) R.at(z, () => { R.line([[...p, foot], [...p, z]], 0.16, K.wood[0]); lump(R, [...p, z + 0.5], 0.36, 0.68, [pick(K.pods, i), pick(K.pods, i)]); if (!R.shadow) for (let k = 0; k < 6; k++) R.glow([p[0] + cos(k / 6 * TAU) * 0.33, p[1] + sin(k / 6 * TAU) * 0.33, z + 0.5 + (k % 2 - 0.5) * 0.4], 0.07, pick(V.inks.bulbs, k)); });
 }
 /** LO DE ARRIBA: las piedras de la pocita de donde sale la cascada, y la fogata con sus troncos para sentarse. */
 function summit(R, V, G) {
@@ -129,9 +128,11 @@ function house(R, V) {
 function tunnel(R, V, [a, b]) {
   // LA CUEVA SE LADEA CON LA VÍA: el tren entra peraltado, y las cabezas van hacia adentro de la curva, no para arriba. Derecha,
   // la más alta de pelo afro sacaba media cabeza por la pared (`tools/test-feria-motion.mjs`)
-  const I = V.isle, K = I.inks, N = I.tunnel, T = coasterTrack(V), G = isleOf(V), n = 10, stepN = 3, ring = (i, k = 1) => {
+  const I = V.isle, K = I.inks, N = I.tunnel, T = coasterTrack(V), G = isleOf(V), high = I.walk.tunnel.heightM + 0.1,
+    // donde un sendero le pasa por debajo, el piso de la cueva no baja del techo de él
+    over = (p) => { for (const { q } of G.along(p[0], p[1], I.walk.tunnel.halfM + 1.6)) if (q.kind === "tunnel" && p[2] > q.p[2] + 1.5 && p[2] < q.p[2] + high) p[2] = q.p[2] + high; return p; }, n = 10, stepN = 3, ring = (i, k = 1) => {
     const r = T.rows[((i % T.N) + T.N) % T.N], F = frameOf(r);
-    return Array.from({ length: n + 1 }, (_, j) => { const q = Math.PI * (1.12 - 1.24 * j / n), y = cos(q) * N.halfM * k, z = sin(q); return put(F, [0, y, z > 0 ? z * N.heightM * k : z * 3.2]); });
+    return Array.from({ length: n + 1 }, (_, j) => { const q = Math.PI * (1.12 - 1.24 * j / n), y = cos(q) * N.halfM * k, z = sin(q); return over(put(F, [0, y, z > 0 ? z * N.heightM * k : z * 3.2])); });
   };
   const light = isMesh(R) && rockLight(V), rockFace = (P, ink, eye) => (light ? face(R, light, P, hypot((P[0][0] - I.woods.at[0]) / I.woods.rM[0], (P[0][1] - I.woods.at[1]) / I.woods.rM[1]) < 1.9 ? K.woodsRock : K.room, eye) : R.poly(P, pick(K.cave, ink)));
   const openings = cutter(V, "walk"), from = a - 1, to = b + 2, rings = []; for (let i = from; i < to; i += stepN) rings.push(ring(i)); rings.push(ring(to)); const was = [];
@@ -151,7 +152,6 @@ function tunnel(R, V, [a, b]) {
       if (room) return;
       if (!edge) rockFace([A[0], A[n], B[n], B[0]], 0, F0);
       for (let k = 0; k < N.stars; k++) { const j = 1 + floor(rnd(i, k, 3) * (n - 2)), P = A[j].map((x, q) => mix(x, B[j][q], rnd(i, k, 5))), r = T.rows[(from + i * stepN + T.N) % T.N].p, C = [r[0], r[1], r[2] + 1.5]; R.glow(P.map((x, q) => mix(x, C[q], 0.1)), N.starM * (0.55 + rnd(i, k, 6)), pick(K.stars, k + i)); }
-      if (i % 3 === 1) { const Q = ring(from + i * stepN, 0.95); R.line(Q, 0.13, K.wood[1]); for (const j of [2, 5, 8]) { const p = Q[j], up = T.rows[(from + i * stepN + T.N) % T.N].up, d = 0.45 + rnd(i, j) * 0.4, q = p.map((x, k) => x - up[k] * d); R.line([p, q], 0.05, K.wood[1]); R.glow(q, N.starM * 1.5, pick(K.stars, j)); } }
       if (i % 4 === 2) { const p = A[n / 2 + (i % 8 === 2 ? 1 : -1)]; piece(R, null, turned(rnd(i, 1) * TAU, [p[0], p[1], p[2] - 0.05]), (R) => creature(R, I.creatures.murcielago, K, 1.5), { pixel: "fauna" }); }
     });
   });
@@ -241,10 +241,14 @@ function weave(R, a, b, z0, z1, n, m, inks) {
 export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, ph), part = null }) {
   const I = V.inks, C = V.coaster, T = coasterTrack(V), [cl, cw, ch] = V.carM;
   if (part !== "live") {
-    if (!R.shadow) island(R, V);
+    if (!R.shadow && part !== "inside") island(R, V, part);
+    if (part === "land") return;
+    // adentro de los cerros: en el hilo aparte es otro pedido, que se hace al acercarse
+    if (!R.shadow && (!part || part === "inside")) { insides(R, V); if (isMesh(R)) for (const c of isleOf(V).caves) tunnel(R, V, c); }
+    if (part === "inside") return;
     trackWork(R, V, T); station(R, V);
   }
-  if (part === "still") return;
+  if (part && part !== "live") return;
   // las hojas de los dos portones de arriba: la de la isla, de caña; la de la feria se abre con la salida
   if (!R.shadow) for (const g of forkGates(V)) gateLeaves(R, g, { z: V.landing.bridge.hM, k: M ? gateK(M, g.key === "isle" ? "isle" : "out") : 0, key: `iriria:${g.key}`, ink: GATE[g.key === "isle" ? "in" : "out"].board, wM: V.landing.bridge.wM });
   if (!R.shadow) { waters(R, V, t); mist(R, V, t); campfire(R, V, t); animals(R, V, t, night); flyers(R, V, t, night); }
@@ -272,13 +276,15 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
 }
 
 function trackWork(R, V, T) {
-  const I = V.inks, C = V.coaster;
+  const I = V.inks, C = V.coaster, G = isleOf(V), low = V.isle.walk.hanging.clearM;
+  // un travesaño no cruza por donde alguien pasa, caminando o en el tren
+  const overhead = (a, b) => [0, 0.2, 0.4, 0.6, 0.8, 1].some((k) => { const p = a.map((x, i) => mix(x, b[i], k)); return inTrain(V, p) || G.along(p[0], p[1], 1.6).some((o) => p[2] > o.z && p[2] < o.z + low); });
   // LOS PILOTES (`domain/isle.js → trackPosts`), con sus travesaños, y las dos torres de donde cuelga el loop
   for (const { top, feet, loop, hi, mate } of trackPosts(V)) {
     const m = C.postM * (loop ? 1.5 : 1), on = (f, k) => f.map((a, j) => mix(a, top[j], k));
     R.at(mix(feet[0]?.[2] ?? top[2], top[2], 0.6), () => {
       for (const f of feet) { R.line([f, top], m, I.stem); R.box(f[0], f[1], f[2], f[2] + 0.85, m * 2.6, m * 2.6, I.stem); }
-      if (feet[1] && top[2] - feet[0][2] > 3) for (const k of loop ? [0.35, 0.65] : [0.35, 0.65, 0.88]) R.line([on(feet[0], k), on(feet[1], k)], m * 0.6, I.stem);
+      if (feet[1] && top[2] - feet[0][2] > 3) for (const k of loop ? [0.35, 0.65] : [0.35, 0.65, 0.88]) if (!overhead(on(feet[0], k), on(feet[1], k))) R.line([on(feet[0], k), on(feet[1], k)], m * 0.6, I.stem);
     });
     if (loop && mate !== top) R.at(top[2], () => { R.line([top, mate], C.postM * 1.8, I.rail); R.line([[hi[0], hi[1], top[2]], [hi[0], hi[1], hi[2] + 0.3]], C.postM * 1.4, I.stem); if (!R.shadow) for (let i = 0; i <= 8; i++) R.glow([mix(top[0], mate[0], i / 8), mix(top[1], mate[1], i / 8), top[2] + 0.28], C.bulbM * 1.4, pick(I.bulbs, i)); });
   }

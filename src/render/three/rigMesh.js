@@ -13,9 +13,10 @@
 // mundo y girada `rot`); el de three es [X, Y, Z] = [x/ppm + u·c − v·s, cota + h, y/ppm + u·s + v·c] —
 // el mismo que `three/points.js → surfacePoint`.
 import { ShapeUtils, Vector2 } from "three";
+import { hypot } from "../../domain/hypot.js";
 
 const TAU = Math.PI * 2;
-const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const norm = (a) => { const l = hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /** Un aparejo vacío: lo que el lienzo pide en "sun"/"sil" (la sombra la tira la luz de la escena). */
@@ -57,7 +58,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
   const tri = (a, b, d, ink, target = faces) => target.triangle(W(a), W(b), W(d), ink);
   // UNA PIEL SUAVE: un triángulo con una tinta y una normal por punta (`N`, en el marco de la pieza). El marco se espeja al pasar al
   // mundo, así que se voltea si la cara quedó mirando al revés que sus normales
-  const turnN = (n) => { const l = Math.hypot(n[0], n[1], n[2]) || 1; return [(n[0] * c - n[1] * s) / l, n[2] / l, (n[0] * s + n[1] * c) / l]; };
+  const turnN = (n) => { const l = hypot(n[0], n[1], n[2]) || 1; return [(n[0] * c - n[1] * s) / l, n[2] / l, (n[0] * s + n[1] * c) / l]; };
   function skin([p, q, d], ink, N, target = faces) {
     const A = W(p), B = W(q), D = W(d); if (!N) { target.triangle(A, B, D, ink); return; }
     const n = N.map(turnN), g = cross([B[0] - A[0], B[1] - A[1], B[2] - A[2]], [D[0] - A[0], D[1] - A[1], D[2] - A[2]]), many = Array.isArray(ink);
@@ -110,7 +111,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
   const sub3 = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
   const dot3 = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
   function transport(a, b, t0, t1) {
-    const k = cross(t0, t1), sn = Math.hypot(k[0], k[1], k[2]);
+    const k = cross(t0, t1), sn = hypot(k[0], k[1], k[2]);
     if (sn < 1e-9) return [a, b];
     const ax = [k[0] / sn, k[1] / sn, k[2] / sn], cs = dot3(t0, t1);
     const rot = (v) => {
@@ -134,7 +135,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     };
     let t = closed ? D[n - 1] : D[0];
     let a = cross(t, [0, 0, 1]);
-    if (Math.hypot(a[0], a[1], a[2]) < 1e-3) a = cross(t, [1, 0, 0]);
+    if (hypot(a[0], a[1], a[2]) < 1e-3) a = cross(t, [1, 0, 0]);
     a = norm(a);
     let b = cross(t, a);
     const rings = [];
@@ -173,10 +174,10 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     const P = [];
     for (const p of pts) {
       const q = P[P.length - 1];
-      if (!q || Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 1e-4) P.push(p);
+      if (!q || hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 1e-4) P.push(p);
     }
     if (P.length < 2) return;
-    let closed = P.length > 3 && Math.hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1], P[0][2] - P.at(-1)[2]) < 1e-4;
+    let closed = P.length > 3 && hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1], P[0][2] - P.at(-1)[2]) < 1e-4;
     if (closed) P.pop();
     // una esquina cerrada parte el tubo: cada tramo entre esquinas es un tubo propio
     const sharp = (i) => {

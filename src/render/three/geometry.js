@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, Mesh, ShapeUtils, Vector2,
+  BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, ShapeUtils, Vector2,
 } from "three";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
@@ -66,6 +66,12 @@ export class Faces {
     this.n += f.n;
   }
 
+  /** Lo agregado desde `n`, para sumarlo a otras (`append`). */
+  from(n) { return { n: this.n - n, _p: this._p.subarray(n), _c: this._c.subarray(n), _n: this._n.subarray(n) }; }
+
+  /** Suma { positions, normals, colors }. */
+  put({ positions, normals, colors }) { this.append({ n: positions.length, _p: positions, _n: normals, _c: colors }); }
+
   triangle(a, b, c, ink, normals = null) {
     // `ink` puede traer una tinta por punta
     const many = Array.isArray(ink), color = colorOf(many ? ink[0] : ink);
@@ -74,7 +80,7 @@ export class Faces {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const length = Math.hypot(nx, ny, nz);
+    const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
     if (length < 1e-8) return;
     this._room(9);
     const P = this._p, C = this._c, N = this._n, o = this.n;
@@ -117,14 +123,7 @@ export class Faces {
   }
 
   /** Los triángulos repartidos en trozos `{ positions, normals, colors }`, cada uno con su propia memoria. */
-  chunks() {
-    const count = this.n / 9; if (!count) return [];
-    const groups = count <= CHUNK_TRIS * 1.5 ? [Uint32Array.from({ length: count }, (_, i) => i)] : clusters(this._p, count);
-    return groups.map((ids) => {
-      const take = (from) => { const to = new Float32Array(ids.length * 9); for (let k = 0; k < ids.length; k++) { const o = ids[k] * 9, d = k * 9; for (let i = 0; i < 9; i++) to[d + i] = from[o + i]; } return to; };
-      return { positions: take(this._p), normals: take(this._n), colors: take(this._c) };
-    });
-  }
+  chunks() { return chunksOf(this); }
 
   /** Lo mismo que `mesh`, en trozos si es grande: cada trozo sólo se dibuja si la cámara (o la luz que tira la sombra) lo alcanza. */
   mesh3d(material) {
@@ -134,9 +133,15 @@ export class Faces {
     return root;
   }
 }
+/** Un trozo del hilo aparte viene APRETADO (`packed`): la normal en bytes y el color en 16 bits, un tercio menos que copiar a la tarjeta. */
+export const packed = ({ positions, normals, colors }) => {
+  const n = positions.length / 3, N = new Int8Array(n * 4), C = new Uint16Array(n * 4);
+  for (let v = 0; v < n; v++) for (let k = 0; k < 3; k++) { N[v * 4 + k] = Math.round(normals[v * 3 + k] * 127); C[v * 4 + k] = Math.round(Math.min(1, Math.max(0, colors[v * 3 + k])) * 65535); }
+  return { positions, normals: N, colors: C };
+};
 export function chunkMesh(c, material) {
-  const geo = new BufferGeometry();
-  geo.setAttribute("position", new BufferAttribute(c.positions, 3)); geo.setAttribute("normal", new BufferAttribute(c.normals, 3)); geo.setAttribute("color", new BufferAttribute(c.colors, 3));
+  const geo = new BufferGeometry(), tight = c.colors instanceof Uint16Array, put = (a) => (tight ? new InterleavedBufferAttribute(new InterleavedBuffer(a, 4), 3, 0, true) : new BufferAttribute(a, 3));
+  geo.setAttribute("position", new BufferAttribute(c.positions, 3)); geo.setAttribute("normal", put(c.normals)); geo.setAttribute("color", put(c.colors));
   const mesh = new Mesh(geo, material); mesh.matrixAutoUpdate = false; return mesh;
 }
 
@@ -144,9 +149,19 @@ export function chunkMesh(c, material) {
 // entera, y otra vez para cada mapa de sombras. Se parte por la media de su lado más largo hasta que cada trozo sea chico;
 // son los mismos triángulos, así que la imagen no cambia.
 const CHUNK_TRIS = 5000;
-function clusters(P, count) {
-  const mid = [0, 1, 2].map((k) => { const m = new Float32Array(count); for (let t = 0; t < count; t++) m[t] = P[t * 9 + k] + P[t * 9 + 3 + k] + P[t * 9 + 6 + k]; return m; });
-  const out = [], todo = [Uint32Array.from({ length: count }, (_, i) => i)];
+const allOf = (count) => Uint32Array.from({ length: count }, (_, i) => i);
+/** `f`: { positions, normals, colors }; `only`: de cuáles triángulos (todos, si no se dice). */
+export function chunksOf(f, only = null) {
+  const P = f.positions, count = only ? only.length : P.length / 9; if (!count) return [];
+  const groups = count <= CHUNK_TRIS * 1.5 ? [only || allOf(count)] : clusters(P, only || allOf(count));
+  return groups.map((ids) => {
+    const take = (from) => { const to = new Float32Array(ids.length * 9); for (let k = 0; k < ids.length; k++) { const o = ids[k] * 9, d = k * 9; for (let i = 0; i < 9; i++) to[d + i] = from[o + i]; } return to; };
+    return { positions: take(P), normals: take(f.normals), colors: take(f.colors) };
+  });
+}
+function clusters(P, all) {
+  const count = P.length / 9, mid = [0, 1, 2].map((k) => { const m = new Float32Array(count); for (const t of all) m[t] = P[t * 9 + k] + P[t * 9 + 3 + k] + P[t * 9 + 6 + k]; return m; });
+  const out = [], todo = [all];
   while (todo.length) {
     const ids = todo.pop();
     if (ids.length <= CHUNK_TRIS) { out.push(ids); continue; }
@@ -187,4 +202,76 @@ export function uploadDynamic(mesh, f) {
     attr.needsUpdate = true;
   }
   g.setDrawRange(0, f.n / 3);
+}
+
+// ── DE LEJOS, MENOS CARAS ──
+// La isla son 1,2 millones de triángulos, y desde la feria la mayoría mide menos de un punto de la pantalla. `lighter` junta en
+// uno los vértices que caen en el mismo cubo de `cellM` metros (su promedio, con su color y su normal) y bota las caras que
+// quedan sin área. Lo largo y delgado —un riel, un poste, un mecate— se deja como estaba: junto se borraría.
+export function lighter(P, N, C, cellM) {
+  const count = P.length / 9, V = count * 3, at = new Int32Array(V), box = [Infinity, Infinity, Infinity];
+  for (let i = 0; i < P.length; i++) if (P[i] < box[i % 3]) box[i % 3] = P[i];
+  let size = 1024; while (size < V) size *= 2;
+  const table = new Int32Array(size).fill(-1), kx = new Int32Array(V), ky = new Int32Array(V), kz = new Int32Array(V), sum = new Float64Array(V * 9), hits = new Int32Array(V);
+  let cells = 0;
+  for (let v = 0; v < V; v++) {
+    const o = v * 3, x = Math.floor((P[o] - box[0]) / cellM), y = Math.floor((P[o + 1] - box[1]) / cellM), z = Math.floor((P[o + 2] - box[2]) / cellM);
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (size - 1), id;
+    while ((id = table[h]) >= 0 && (kx[id] !== x || ky[id] !== y || kz[id] !== z)) h = (h + 1) & (size - 1);
+    if (id < 0) { id = table[h] = cells++; kx[id] = x; ky[id] = y; kz[id] = z; }
+    at[v] = id; hits[id]++;
+    const s = id * 9; for (let k = 0; k < 3; k++) { sum[s + k] += P[o + k] - box[k]; sum[s + 3 + k] += N[o + k]; sum[s + 6 + k] += C[o + k]; }
+  }
+  const long2 = (cellM * 3) ** 2, seen = new Set(), p = new Float32Array(P.length), n = new Float32Array(P.length), c = new Float32Array(P.length); let to = 0;
+  const side = (a, b) => (P[a] - P[b]) ** 2 + (P[a + 1] - P[b + 1]) ** 2 + (P[a + 2] - P[b + 2]) ** 2;
+  for (let t = 0; t < count; t++) {
+    const o = t * 9, a = at[t * 3], b = at[t * 3 + 1], d = at[t * 3 + 2];
+    if (a === b || b === d || a === d) {
+      if (Math.max(side(o, o + 3), side(o + 3, o + 6), side(o + 6, o)) < long2) continue;
+      for (let i = 0; i < 9; i++) { p[to + i] = P[o + i]; n[to + i] = N[o + i]; c[to + i] = C[o + i]; }
+      to += 9; continue;
+    }
+    // la misma cara dos veces (las hojas dobles, dos vueltas de una pared) se pone una
+    const lo = Math.min(a, b, d), hi = Math.max(a, b, d), key = (lo * 2097152 + (a + b + d - lo - hi)) + hi / 4194304;
+    if (seen.has(key)) continue; seen.add(key);
+    for (const id of [a, b, d]) {
+      const s = id * 9, h = hits[id], l = Math.sqrt(sum[s + 3] ** 2 + sum[s + 4] ** 2 + sum[s + 5] ** 2);
+      for (let k = 0; k < 3; k++) {
+        p[to + k] = box[k] + sum[s + k] / h; c[to + k] = sum[s + 6 + k] / h;
+        // dos caras opuestas se anulan: ahí vale la normal de la cara
+        n[to + k] = l > 0.2 * h ? sum[s + 3 + k] / l : N[o + k];
+      }
+      to += 3;
+    }
+  }
+  return { positions: p.slice(0, to), normals: n.slice(0, to), colors: c.slice(0, to) };
+}
+
+/**
+ * LO GRANDE, POR SECTORES Y NIVELES (`stills.js`): un cuadriculado de `sectorM` metros, y en cada cuadro la malla entera y sus
+ * versiones livianas (`cells`, los metros del cubo de cada una). `layers`: [{ near, lots, few }], una por material: `near` es todo,
+ * `lots` lo que se aligera, y `few` lo que de lejos va aparte (los bombillos, más pocos y más grandes: juntando vértices se borrarían).
+ * Devuelve [{ box, levels: [[trozos por material]] }].
+ */
+export function sectors(layers, { sectorM, cells }) {
+  const at = new Map(), corner = [Infinity, Infinity];
+  for (const { near } of layers) for (let i = 0; i < near.n; i += 3) { if (near._p[i] < corner[0]) corner[0] = near._p[i]; if (near._p[i + 2] < corner[1]) corner[1] = near._p[i + 2]; }
+  layers.forEach(({ near, lots, few }, m) => {
+    const whole = { positions: near.positions, normals: near.normals, colors: near.colors }, shapes = [whole];
+    let l = lots;   // cada nivel sale del anterior
+    for (const c of cells) { const f = new Faces(); if (l.positions.length) f.put(l = lighter(l.positions, l.normals, l.colors, c)); if (few) f.append(few); shapes.push(f); }
+    shapes.forEach((f, level) => {
+      const P = f.positions, by = new Map();
+      for (let t = 0; t * 9 < P.length; t++) {
+        const o = t * 9, key = Math.floor(((P[o] + P[o + 3] + P[o + 6]) / 3 - corner[0]) / sectorM) + 1000 * Math.floor(((P[o + 2] + P[o + 5] + P[o + 8]) / 3 - corner[1]) / sectorM);
+        let l = by.get(key); if (!l) by.set(key, l = []); l.push(t);
+      }
+      for (const [key, ids] of by) {
+        let S = at.get(key); if (!S) at.set(key, S = { box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], levels: Array.from({ length: cells.length + 1 }, () => layers.map(() => [])) });
+        for (const t of ids) for (let i = 0; i < 9; i++) { const v = P[t * 9 + i], k = i % 3; if (v < S.box[k]) S.box[k] = v; if (v > S.box[k + 3]) S.box[k + 3] = v; }
+        S.levels[level][m] = chunksOf(f, Uint32Array.from(ids)).map(packed);
+      }
+    });
+  });
+  return [...at.values()];
 }

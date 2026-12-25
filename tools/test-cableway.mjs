@@ -66,14 +66,14 @@ test("el paso queda limpio: ni roca, ni arcos, ni oro, ni palos por donde va la 
   await import("./lib/viteish.mjs"); const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js"), { cableway } = await import("../src/render/c2d/teleferico.js");
   const line = Array.from({ length: Math.ceil(L.L / 0.4) }, (_, i) => { const q = L.at(i * 0.4); return { p: toIsleM(V, q.p), f: q.f }; }), cell = new Map(), key = (u, v) => Math.floor(u / 4) * 1000 + Math.floor(v / 4);
   for (const q of line) for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) { const k = key(q.p[0] + a, q.p[1] + b); (cell.get(k) || cell.set(k, new Set()).get(k)).add(q); }
-  const isle = cloud((R) => coaster(R, { rM: 6, t: 0, ph: 0, V: ISLE, part: "still" }), 0.3, (p, m) => m < 4 && !cell.has(key(p[0], p[1])));
+  const isle = cloud((R) => { for (const part of ["still", "inside"]) coaster(R, { rM: 6, t: 0, ph: 0, V: ISLE, part }); }, 0.3, (p, m) => m < 4 && !cell.has(key(p[0], p[1])));
   const own = cloud((R) => cableway(R, { rM: 3, t: 0, ph: 0, V, part: "still" }), 0.3).map(([u, v, z, tag]) => [...toIsleM(V, [u, v, z]), `teleférico, ${tag}`]);
   const hits = new Map(); assert.ok(isle.length > 1e4 && own.length > 1e3);
   for (const [u, v, z, tag] of [...isle, ...own]) for (const q of cell.get(key(u, v)) || []) {
     const du = u - q.p[0], dv = v - q.p[1], x = du * q.f[0] + dv * q.f[1], y = Math.abs(dv * q.f[0] - du * q.f[1]), h = z - q.p[2];
     if (Math.abs(x) > 0.25 || h < -C.bellyM || h > C.apexM + 0.05) continue;
     // la panza, la pared con las bancas y la gente, y el alero
-    const half = h < 0 ? C.halfM[1] * 0.6 : h > C.eaveM - 0.15 ? C.halfM[1] + 0.22 : C.halfM[1] + 0.05;
+    const half = h < 0 ? C.halfM[1] * 0.6 : h > C.eaveM - 0.15 ? C.halfM[1] + C.roofM[1] + 0.02 : C.halfM[1] + 0.05;
     if (y < half) { const k = `${tag} en ${[u, v].map((a) => Math.round(a / 4) * 4)}`; hits.set(k, [u, v, z].map((a) => +a.toFixed(1)).concat(`a ${h.toFixed(1)} m del piso`)); }
   }
   assert.equal(hits.size, 0, [...hits].slice(0, 25).map(([k, p]) => `${k}: ${p}`).join("\n"));
@@ -82,7 +82,7 @@ test("el paso queda limpio: ni roca, ni arcos, ni oro, ni palos por donde va la 
 // el cable entra sesgado al salón: el centro del túnel ya iba por adentro y un costado todavía por la peña, sin pared, y se veía afuera
 test("mientras un costado va por la peña, ese costado tiene pared", async () => {
   await import("./lib/viteish.mjs"); const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js"), tris = [];
-  cloud((R) => coaster({ ...R, skin: (P) => { if (P.some((p) => G.cableNear(p[0], p[1], 9))) tris.push(P); } }, { rM: 6, t: 0, ph: 0, V: ISLE, part: "still" }), 1, () => true);
+  cloud((R) => { for (const part of ["still", "inside"]) coaster({ ...R, skin: (P) => { if (P.some((p) => G.cableNear(p[0], p[1], 9))) tris.push(P); } }, { rM: 6, t: 0, ph: 0, V: ISLE, part }); }, 1, () => true);
   const cell = new Map(), key = (u, v) => Math.floor(u / 3) * 1000 + Math.floor(v / 3);
   for (const T of tris) for (const k of new Set(T.flatMap((p) => [-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => key(p[0] + a * 3, p[1] + b * 3)))))) (cell.get(k) || cell.set(k, []).get(k)).push(T);
   const sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

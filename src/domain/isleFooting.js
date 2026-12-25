@@ -3,7 +3,24 @@
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { flumePosts, forest, garden, inTree, isleOf, postHits, signsOf, speakers } from "./isle.js";
 
-const V = FERIA.iriria.view3d, I = V.isle, { hypot, floor } = Math;
+const V = FERIA.iriria.view3d, I = V.isle, { hypot, floor, sqrt, max, cos, sin, PI } = Math;
+const B = I.walk.body, TUBE = I.walk.tunnel, wallAt = (h) => TUBE.halfM * sqrt(max(0, 1 - (h / TUBE.heightM) ** 2));
+// a cuánto del centro de un túnel llega quien camina: ni los hombros ni el pelo del más alto tocan la peña
+export const TUNNEL_M = Math.min(wallAt(B.headFromM), wallAt(B.topM)) - B.headM;
+const RING = Array.from({ length: 8 }, (_, i) => [cos(i * PI / 4), sin(i * PI / 4)]);
+/** ¿Se le mete la peña al cuerpo de quien está en (u, v), con los pies a `f`? */
+export function inRock(u, v, f) {
+  const G = isleOf(V), rows = G.along(u, v, TUBE.halfM + 0.6).filter((q) => Math.abs(q.z - f) < 1.2), side = ({ q }) => { const a = u - q.p[0], b = v - q.p[1]; return { along: Math.abs(a * q.f[0] + b * q.f[1]), off: Math.abs(a * q.s[0] + b * q.s[1]) }; };
+  const H = G.hallAt(u, v, f + 0.5), deep = H && 1 - hypot((u - H.at[0]) / H.rM[0], (v - H.at[1]) / H.rM[1]);
+  // en el salón, la pared; por un sendero que sale de él manda el túnel
+  if (H && deep * Math.min(...H.rM) > H.edgeM) return false;
+  const here = rows.filter((r) => side(r).along < 0.45), tunnel = here.filter((r) => r.q.kind === "tunnel" || r.q.kind === "ledge");
+  if (tunnel.length) return tunnel.every((r) => side(r).off > TUNNEL_M) && !here.some((r) => !tunnel.includes(r) && r.d < r.q.w);
+  if (H) return true;
+  // al aire: una pared de tierra más alta que la rodilla, al lado del cuerpo. Frente a la boca de un túnel el cerro empieza arriba de él
+  if (rows.some((r) => r.q.kind === "tunnel")) return false;
+  return RING.some(([a, b]) => G.height(u + a * B.legsM, v + b * B.legsM) > f + B.wallM);
+}
 
 // por la puerta de salida de la Tuca Loca se sale, no se entra: a pie, su portón está cerrado
 const exitBar = () => { const { out, outZ } = FERIA.tuca.view3d.gates, [u, v] = I.flume.at; return [-1, 0, 1].map((e) => [u - out[1] + e * 0.8, v + out[0] - 0.3, 0.45, outZ]); };
@@ -29,7 +46,7 @@ export function standsAt(u, v, z, body, gap) {
   // una ladera muy parada no se sube: hay que buscar el sendero
   if (!path && Math.abs(f - G.height(u, v)) < 0.05 && hypot(...G.slope(u, v)) > I.climbK) return false;
   if (path && G.near(u, v, 1.3).some((q) => q.z - f < 2 && q.z - f > -0.6)) return false;
-  if (G.railAt(u, v, f, gap)) return false;
+  if (G.railAt(u, v, f, gap) || inRock(u, v, f)) return false;
   if (postHits(V, u, v, f)) return false;
   // por donde pasan las góndolas a ras del suelo, no
   const O = G.cableNear(u, v, 2.7 + body); if (O && O.q.kind === "air" && O.q.p[2] - f < 2.4 && f - O.q.p[2] < 3.4) return false;

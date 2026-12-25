@@ -6,8 +6,9 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { hash01 } from "../render/c2d/primitives.js";
 import { coasterTrack } from "../game/coasterTrack.js";
 import { trailLine } from "./isleTrails.js";
+import { hypot } from "./hypot.js";
 
-const { atan2, hypot, max, min, round, floor } = Math, TAU = Math.PI * 2;
+const { atan2, max, min, round, floor } = Math, TAU = Math.PI * 2;
 const mix = (a, b, k) => a + (b - a) * k;
 export const rnd = (a, b, k = 0) => hash01(a * 12.9898 + b * 78.233 + k * 37.719 + 4.1);
 const ease = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
@@ -130,7 +131,7 @@ export function isleOf(V) {
       const [u, v, z] = q.p, up = raw(u, v), rail = near(u, v, W.halfM + 2.2).some((n) => !inside[n.i] && n.z < z - 1);
       // adentro del atrio y en alto es un balcón
       const H = hallAt(u, v, z + 0.5); if (H && z > H.floorM + 2) return { ...q, kind: "ledge" };
-      return { ...q, kind: up > z + W.roofM ? "tunnel" : rail || up < z - W.bridgeM ? "bridge" : "ground" };
+      return { ...q, kind: up > z + W.roofM && !t.open ? "tunnel" : rail || up < z - W.bridgeM ? "bridge" : "ground" };
     });
     // un tramo muy corto es del que lo rodea
     for (let i = 1, a = 0; i <= rows.length; i++) if (i === rows.length || rows[i].kind !== rows[a].kind) { if (a && i < rows.length && i - a < 6 && rows[a].kind === "ground") for (let k = a; k < i; k++) rows[k].kind = rows[a - 1].kind; a = i; }
@@ -145,9 +146,12 @@ export function isleOf(V) {
   // LAS UNIONES: donde un sendero nace o muere en otro (o varios en un mismo punto) hay un DESCANSO plano. Cada brazo empieza donde ya no
   // se monta en los demás (`stop`) y las orillas se cierran en diagonal de brazo a brazo; las filas de adentro (`pad`) no se dibujan
   const joints = [];
-  for (const t of trails) if (t.look !== "hidden") for (const i of [0, t.rows.length - 1]) {
-    const p = t.rows[i].p, meet = [];
-    for (const o of trails) if (o !== t && o.look !== "hidden") { let best = null; for (let k = 0; k < o.rows.length; k++) { const a = o.rows[k].p, d = hypot(a[0] - p[0], a[1] - p[1]); if (d < 1.3 && Math.abs(a[2] - p[2]) < 1.2 && (!best || d < best.d)) best = { o, k, d }; } if (best) meet.push(best); }
+  // (la entrada escondida no se anuncia con un descanso; donde ese sendero sale al otro lado, sí)
+  const secret = (t, i) => t.look === "hidden" && i < 12;
+  for (const t of trails) for (const i of [0, t.rows.length - 1]) if (!secret(t, i)) {
+    const p = t.rows[i].p, meet = [], H = hallAt(...p); if (H && p[2] < H.floorM + 2) continue;   // en el piso del atrio todo es piso
+
+    for (const o of trails) if (o !== t) { let best = null; for (let k = o.look === "hidden" ? 12 : 0; k < o.rows.length; k++) { const a = o.rows[k].p, d = hypot(a[0] - p[0], a[1] - p[1]); if (d < 1.3 && Math.abs(a[2] - p[2]) < 1.2 && (!best || d < best.d)) best = { o, k, d }; } if (best) meet.push(best); }
     if (!meet.length) continue;
     const through = ({ o, k }) => k > 2 && k < o.rows.length - 3, best = meet.find(through) || meet[0];
     const at = best.o.rows[best.k], J = joints.find((q) => hypot(q.p[0] - at.p[0], q.p[1] - at.p[1]) < 2 && Math.abs(q.p[2] - at.p[2]) < 1.5) || joints[joints.push({ p: [...at.p], arms: [] }) - 1];
@@ -167,9 +171,12 @@ export function isleOf(V) {
       const rows = a.t.rows, off = J.p[2] - rows[a.stop].p[2]; for (let k = 0; k <= a.k + 20; k++) { const q = rows[a.i + a.dir * k]; if (!q) break; if (k <= a.k) q.p[2] = J.p[2]; else q.p[2] += off * (1 - ease((k - a.k) / 20)); if (k < a.k && q.kind !== "tunnel") q.pad = J; }
       const q = rows[a.stop], w = W.halfM; a.ends = [-a.dir, a.dir].map((e) => [...edge(q, e), J.p[2]]); a.q = q; a.ang = atan2(q.p[1] - J.p[1], q.p[0] - J.p[0]); a.w = w;
     }
-    J.arms.sort((a, b) => a.ang - b.ang); J.ring = J.arms.flatMap((a) => a.ends); J.r = max(...J.ring.map((p) => hypot(p[0] - J.p[0], p[1] - J.p[1])));
+    J.arms.sort((a, b) => a.ang - b.ang);
+    // donde un sendero dobla en la unión, la esquina de afuera se cierra por fuera y no en diagonal por el medio del paso
+    const corner = J.arms.map((a, i) => { const gap = J.arms.length > 1 ? (J.arms[(i + 1) % J.arms.length].ang - a.ang + TAU) % TAU : 0; return gap > 3.4 ? [J.p[0] + Math.cos(a.ang + gap / 2) * (W.halfM + 0.35), J.p[1] + Math.sin(a.ang + gap / 2) * (W.halfM + 0.35), J.p[2]] : null; });
+    J.ring = J.arms.flatMap((a, i) => (corner[i] ? [...a.ends, corner[i]] : a.ends)); J.r = max(...J.ring.map((p) => hypot(p[0] - J.p[0], p[1] - J.p[1])));
     // las orillas entre brazo y brazo, que llevan baranda
-    J.sides = J.arms.map((a, i) => [a.ends[1], J.arms[(i + 1) % J.arms.length].ends[0]]).filter(([a, b]) => hypot(a[0] - b[0], a[1] - b[1]) > 0.25);
+    J.sides = J.arms.flatMap((a, i) => { const b = J.arms[(i + 1) % J.arms.length].ends[0]; return corner[i] ? [[a.ends[1], corner[i]], [corner[i], b]] : [[a.ends[1], b]]; }).filter(([a, b]) => hypot(a[0] - b[0], a[1] - b[1]) > 0.25);
     J.open = raw(J.p[0], J.p[1]) < J.p[2] + W.roofM;   // al aire: al que está adentro del cerro no se le quita la peña de encima
     J.kind = J.arms.some((a) => a.q.kind === "ledge") ? "ledge" : J.arms.every((a) => a.q.kind === "ground" && a.t.look !== "deck") ? "ground" : "bridge";
   }
@@ -214,6 +221,9 @@ export function isleOf(V) {
     const by = along(u, v, W.reachM).filter(({ q }) => q.kind === "ground"), beside = by.filter(({ q }) => Math.abs((u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]) < 0.35);
     for (const { q, d, z } of beside.length || !by.length ? beside : [by.reduce((a, b) => (b.d < a.d ? b : a))]) { const o = max(0, d - q.w - 0.4); low = max(low, z - 0.06 - o * W.fillK); high = min(high, z - 0.06 + o * W.cutK); }
     if (high < 1e9) h = min(max(h, low), max(high, low));
+    // ni el relleno de un sendero de más arriba le tapa el paso al que va por debajo
+    const flush = along(u, v, W.halfM + 2.5).filter(({ q }) => (q.kind === "ground" || q.kind === "bridge") && Math.abs((u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]) < 0.35);
+    for (const { q, d, z } of flush) if (d < q.w + 1.6 && !by.some((o) => o.z > z + 1 && o.d < o.q.w + 0.3)) h = min(h, z - (q.kind === "bridge" ? 0.25 : 0.06) + max(0, d - q.w - 0.4) * W.steepK);
     // donde el teleférico sale del cerro, la peña le abre campo
     const O = h > 7 && cableNear(u, v, I.cable.halfM + 3); if (O && opens(O.q)) h = min(h, O.q.p[2] - 1 + max(0, O.d - O.q.half) * 3);
     // y en las uniones de los senderos no se asoma por encima del descanso
@@ -378,12 +388,14 @@ export function forest(V) {
   });
   // al lado de un sendero cabe el tronco; la copa, sólo si queda arriba de la cabeza
   const walkable = (u, v, z, S, h, r) => !G.along(u, v, r + 3).some(({ q, d, z: at }) => q.kind !== "tunnel" && q.kind !== "ledge" && d < q.w + (S.lowK != null && z + h * S.lowK > at + 3.8 ? S.trunkM + 0.5 : r + 0.4) && at < z + h + 0.5);
+  // ni un tronco parado en la boca de una cueva, donde el cerro todavía es delgado
+  const mouth = (u, v, z) => G.along(u, v, I.walk.tunnel.halfM + 1.6).some(({ q, z: at }) => q.kind === "tunnel" && z - at < I.walk.tunnel.heightM + 4.5 && z - at > -2);
   const add = (kind, u, v, k, steep = false) => {
     const S = I.trees[kind], h = mix(...S.hM, k), r = mix(...S.rM, k), z = G.height(u, v), K = I.cliff, wades = S.wades && z > I.seaM + 1.5;
     if (signsOf(V).some((q) => Math.hypot(q.p[0] - u, q.p[1] - v) < r + 1.6)) return false;
     if (F.deck.some(([a, b, edge]) => u > a - r && u < b + r && v - r * 1.3 < edge + 0.4)) return false;
     if (G.yards().fenced(u, v, (S.trunkM || 0.3) + 0.6)) return false;
-    if (G.isletOut(u, v) < I.islet.clearM + r * 0.6 || !wades && z < I.landM - 0.5 || !free(u, v, z, h, r) || !walkable(u, v, z, S, h, r)) return false;
+    if (G.isletOut(u, v) < I.islet.clearM + r * 0.6 || !wades && z < I.landM - 0.5 || !free(u, v, z, h, r) || !walkable(u, v, z, S, h, r) || mouth(u, v, z)) return false;
     if (G.cable.rows.some((q) => Math.abs(q.p[0] - u) < 12 && z + h > q.p[2] - 0.8 && hypot(q.p[0] - u, q.p[1] - v) < q.half + r && z < q.p[2] + q.high + 0.8)) return false;   // la góndola pasa por encima
     if (!steep && max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => Math.abs(G.height(u + a, v + b) - z))) > F.slopeM) return false;
     if (hypot(u - I.house.at[0], v - I.house.at[1]) < I.house.rM + F.houseM + r || F.glades.some(([a, b, m]) => hypot(u - a, v - b) < m + r * 0.6) || u > K.u[0] - 1 && u < K.u[1] + 1 && v < K.v && v > I.pool.at[1] - I.pool.rM[1] - 7 && h > 3) return false;
@@ -438,7 +450,37 @@ export function garden(V, H = null) {
   gardens.set(H, out);
   return out;
 }
-const W0 = (I) => I.walk.halfM + 0.2;
+const W0 = (I) => I.walk.halfM + 0.7;
+
+/** ¿Está el punto en el paso del tren, contando a la gente y el peralte de la vía? `own`: una fila de la que no cuenta lo cercano. */
+export function inTrain(V, [u, v, z], own = null, pad = 0) {
+  const G = isleOf(V), T = G.T, st = T.L / T.N, C = V.coaster.clearM;
+  return G.near(u, v, 3.6).some(({ i, z: at }) => {
+    if (Math.abs(z - at) > 3.6 || own != null && min(Math.abs(i - own), T.N - Math.abs(i - own)) * st < 7) return false;
+    const { p, f, up } = T.rows[i], a = u - p[0], b = v - p[1], c = z - p[2]; if (Math.abs(a * f[0] + b * f[1] + c * f[2]) > 0.4) return false;
+    const h = a * up[0] + b * up[1] + c * up[2]; if (h < 0.3 - pad || h > C.highM + pad) return false;
+    return Math.abs(a * (up[1] * f[2] - up[2] * f[1]) + b * (up[2] * f[0] - up[0] * f[2]) + c * (up[0] * f[1] - up[1] * f[0])) < C.halfM + pad;
+  });
+}
+const podded = new WeakMap();
+/** LAS JÍCARAS DE LUZ que acompañan la subida del tren: { p: [u, v], z, foot, i }. Cada una se para al lado de la vía, a escuadra con su
+ *  rumbo, y de un lado o del otro según dónde no le estorbe a nadie: ni a otro tramo de la vía, ni a un sendero, ni a las góndolas. */
+export function podsOf(V) {
+  if (podded.has(V)) return podded.get(V);
+  const I = V.isle, G = isleOf(V), T = G.T, Q = I.pods, out = [], every = round(Q.everyM / (T.L / T.N)), M = Q.clearM;
+  for (let i = round(Q.fromM / (T.L / T.N)), n = 0; i * T.L / T.N < T.top; i += every, n++) {
+    // si ahí no cabe de ningún lado, un poquito antes o después
+    for (const [m, e] of [0, 1.5, -1.5, 3, -3].flatMap((m) => (n % 2 ? [1, -1] : [-1, 1]).map((e) => [m, e]))) {
+      const r = T.rows[round(i + m / T.L * T.N)], l = hypot(r.f[0], r.f[1]) || 1, s = [-r.f[1] / l, r.f[0] / l], z = r.p[2] + Q.upM;
+      const p = [r.p[0] + s[0] * Q.sideM * e, r.p[1] + s[1] * Q.sideM * e], foot = max(I.seaM, G.height(...p) - 0.3), O = G.cableNear(...p, 3.6);
+      if (z - foot < 0.8 || G.near(...p, M.other).some((q) => (q.d < M.rail || min(Math.abs(q.i - i), T.N - Math.abs(q.i - i)) * T.L / T.N > 9) && q.z - 0.8 < z + 1 && q.z + M.headM > foot)) continue;
+      if (G.along(...p, I.walk.halfM + M.path).some((q) => q.q.kind !== "tunnel" && q.z < z + 1 && q.z + M.headM > foot) || O && O.q.p[2] - 1.2 < z + 1 && O.q.p[2] + 4 > foot) continue;
+      if ([foot, mix(foot, z, 0.25), mix(foot, z, 0.5), mix(foot, z, 0.75), z, z + 0.5, z + 1].some((h) => inTrain(V, [...p, h], null, 0.45))) continue;
+      out.push({ p, z, foot, i: n }); break;
+    }
+  }
+  podded.set(V, out); return out;
+}
 
 const works = new WeakMap();
 /** LOS PILOTES DE LA VÍA: { top, feet } — del espinazo del riel al suelo, dos patas donde es alto. Siempre en TIERRA: si a una pata le
@@ -452,9 +494,9 @@ export function trackPosts(V) {
     for (let k = 0; k <= 0.92; k += 0.04) {
       const [u, v, z] = foot.map((a, j) => mix(a, top[j], k)), far = (n) => { const d = Math.abs(n - i); return min(d, T.N - d) * T.L / T.N > 7; };
       if (G.near(u, v, 1.75).some((q) => far(q.i) && z > q.z - 0.7 && z < q.z + 3.3)) return false;
-      if (G.along(u, v, I.walk.halfM + 0.5).some(({ q }) => q.kind !== "tunnel" && z > q.p[2] - 0.3 && z < q.p[2] + 3)) return false;
+      if (G.along(u, v, I.walk.tunnel.halfM + 0.3).some(({ q, d }) => (q.kind === "tunnel" || d < I.walk.halfM + 0.5) && z > q.p[2] - 0.3 && z < q.p[2] + (q.kind === "tunnel" ? I.walk.tunnel.heightM + 0.3 : 3))) return false;
       const O = G.cableNear(u, v, 3.4); if (O && z > O.q.p[2] - 1 && z < O.q.p[2] + 5) return false;
-      if (k > 0.12 && !deck(v) && G.height(u, v) > z + 0.6) return false;
+      if (k > 0.12 && !deck(v) && G.height(u, v) > z + 0.6 || inTrain(V, [u, v, z], i, 0.13)) return false;
     }
     return true;
   };

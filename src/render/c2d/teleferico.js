@@ -36,6 +36,10 @@ function shell(R, V, ink, door) {
     R.poly([at(0.5, H * 0.78), at(0, H * 0.56), at(0, H * 0.78)], ink);
   }
 }
+// el alero: la falda de abajo del techo, un óvalo de `roofM` que va de `eaveM - 0.08` en la orilla a `+0.36` por la mitad
+const eaves = (C) => [C.halfM[0] + C.roofM[0], C.halfM[1] + C.roofM[1]];
+/** El alto de la palma, por debajo, sobre (x, y). */
+export const under = (C, x, y) => { const [a, b] = eaves(C), k = hypot(x / a, y / b); return C.eaveM + mix(0.36, -0.08, Math.min(1, max(0, (k - 0.52) / 0.48))); };
 function cabin(R, V, ink) {
   const C = V.cabin, I = V.inks, [hx, hy] = C.halfM, H = C.wallM, top = C.eaveM;
   R.at(H, () => {
@@ -47,10 +51,14 @@ function cabin(R, V, ink) {
     const lip = []; for (let i = 0; i <= N; i++) { const j = i + N / 4 + Math.ceil(N * 0.0) , a = j / N * TAU, p = rim(C, a, 0.99); if (p[1] > 0 && abs(p[0]) < C.doorM / 2 - 0.02) { if (lip.length > 1) R.line(lip.splice(0), 0.1, I.rope); lip.length = 0; continue; } lip.push([...p, H]); } if (lip.length > 1) R.line(lip, 0.1, I.rope);
   });
   R.at(top, () => {
-    const px = hx * 0.86, py = hy * 0.8;
-    for (const a of [-1, 1]) for (const b of [-1, 1]) R.line([[a * px, b * py, 0], [a * px, b * py, top + 0.1]], 0.1, I.wood[0]);
+    // los cuatro parales nacen del borde de la jícara y se meten bajo el alero: ni se salen de la base ni asoman por el techo. Arriba
+    // los amarra un aro, que es donde se apoya la palma
+    const P = C.post, feet = [], heads = [];
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { const w = Math.atan2(b * sin(P.deg * TAU / 360), a * cos(P.deg * TAU / 360)), f = rim(C, w, P.footK), h = [f[0] * P.headK, f[1] * P.headK]; feet.push([f, H - 0.04]); heads.push([h, under(C, ...h) - P.wM * 0.7]); }
+    feet.forEach(([f, z], i) => { const [h, q] = heads[i]; R.line([[...f, z], [...h, q]], P.wM, I.wood[0]); });
+    { const [[a, z], [b], [c], [d]] = heads; for (const [p, q] of [[a, b], [b, d], [d, c], [c, a]]) R.line([[...p, z - 0.02], [...q, z - 0.02]], P.wM * 0.8, I.wood[1]); }
     // el techo de palma, en dos faldas de flecos
-    const n = isMesh(R) ? 20 : 10, ring = (k, z, i) => { const a = i / n * TAU; return [cos(a) * (hx + 0.32) * k, sin(a) * (hy + 0.2) * k, z + (k > 0.9 ? (rnd(i % n, 3) - 0.5) * 0.1 : 0)]; };
+    const n = isMesh(R) ? 20 : 10, ring = (k, z, i) => { const a = i / n * TAU; return [cos(a) * eaves(C)[0] * k, sin(a) * eaves(C)[1] * k, z + (k > 0.9 ? (rnd(i % n, 3) - 0.5) * 0.1 : 0)]; };
     for (let i = 0; i < n; i++) { R.poly([ring(1, top - 0.08, i), ring(1, top - 0.08, i + 1), ring(0.52, top + 0.36, i + 1), ring(0.52, top + 0.36, i)], pick(I.thatch, i)); R.poly([ring(0.62, top + 0.3, i), ring(0.62, top + 0.3, i + 1), [0, 0, C.apexM]], pick(I.thatch, i + 1)); }
     R.line([[0, 0, C.apexM - 0.1], [0, 0, V.line.cableM]], 0.13, I.wood[1]); R.box(0, 0, V.line.cableM - 0.12, V.line.cableM + 0.12, 0.7, 0.2, I.wood[0]);
     if (!R.shadow) { for (const e of [-1, 1]) { R.line([[e * 0.5, 0, top + 0.2], [e * 0.5, 0, top - 0.18]], 0.03, I.rope); } lump(R, [0, 0, top - 0.12], 0.16, 0.2, I.jicara); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; R.glow([cos(a) * 0.14, sin(a) * 0.14, top - 0.12], 0.05, I.lamp); } }

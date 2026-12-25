@@ -2034,13 +2034,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .nativity-glow { background: radial-gradient(circle at 50% 55%, var(--lrc-cream) 0%, var(--lrc-gold) 34%, transparent 78%); mix-blend-mode: screen; }
 .nativity-line, .nativity-title { left: 5vw; right: 5vw; font-family: var(--font-display); text-shadow: 0 2px 14px rgba(var(--shadow-rgb), 0.9), 0 0 3px rgba(var(--shadow-rgb), 0.8); animation: nativity-in 900ms ease both; }
 .nativity-line { bottom: max(9vh, calc(env(safe-area-inset-bottom) + 18px)); font-size: clamp(20px, 5.4vmin, 40px); }
-.nativity-title { bottom: max(4vh, calc(env(safe-area-inset-bottom) + 10px)); font-size: clamp(32px, 10.5vmin, 88px); line-height: 1.05; color: var(--lrc-gold); }
+/* arriba: abajo tapaba a la familia y a los botones */
+.nativity-title { top: max(3vh, calc(env(safe-area-inset-top) + 8px)); font-size: clamp(24px, min(9.5vmin, 5.4vw), 84px); line-height: 1.05; color: var(--lrc-gold); }
 .nativity-skip { pointer-events: auto; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); min-height: 44px; }
 .nativity-stay { pointer-events: auto; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; padding: 0 14px; }
 .nativity-stay > span { flex-basis: 100%; order: -1; text-shadow: 0 1px 6px rgba(var(--shadow-rgb), 0.95); }
-.nativity-title:has(~ .nativity-stay) { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px); }
-/* con el teléfono de pie el título va arriba: abajo tapaba a la familia y a los botones */
-@media (orientation: portrait) { .nativity-title, .nativity-title:has(~ .nativity-stay) { bottom: auto; top: calc(max(4vh, env(safe-area-inset-top)) + 10px); } }
+@media (orientation: portrait) { .nativity-title { top: calc(max(4vh, env(safe-area-inset-top)) + 10px); font-size: clamp(32px, 10.5vmin, 88px); } }
 .nativity-call span { text-align: left; }
 @keyframes nativity-in { from { opacity: 0; transform: translateY(14px); } }
 @media (prefers-reduced-motion: reduce) { .nativity-line, .nativity-title { animation: none; } }

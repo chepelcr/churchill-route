@@ -85,7 +85,7 @@ export function startNativity(bells = false) {
   if (!bells) ringPeal(0.8);
   entry = null;
   sfx.prepareShowSong(SHOW.song);
-  state.nativityShow = { phase: bells ? "bells" : "out", t: 0, curtain: 0, probe: null };
+  state.nativityShow = { phase: bells ? "bells" : "out", t: 0, curtain: 0, probe: null, cover: true };
   return true;
 }
 
@@ -127,13 +127,21 @@ export function answerCall() {
   return true;
 }
 
-/** Saltarla la da por vista: queda el botón del pesebre. */
+/** «Saltar» lleva al final, al Faro: calla la canción y suenan nada más las últimas campanas. Si todavía carga, llega ahí
+ *  apenas esté. Antes de empezar («Ahora no») la suelta y queda el botón del pesebre. */
 export function skipNativity() {
   const S = state.nativityShow;
-  if (!S || S.phase === "back" || S.phase === "stay") return;
+  if (!S || S.phase === "back" || S.phase === "stay" || S.phase === "leave" || S.phase === "open") return;
   markSeen();
   if (S.phase === "bells") { state.nativityShow = null; return; }
-  S.phase = "leave"; S.t = 0;
+  S.skip = true;
+  if (S.phase === "show") toTheEnd(S);
+}
+function toTheEnd(S) {
+  silencePeal();
+  sfx.showSong(SHOW.song, 0);
+  S.dip = S.phase === "show" ? 1 : 0;
+  S.time = Math.max(S.time, SHOW.skipTo); S.phase = "stay"; S.t = 0; S.glow = 0;
 }
 
 /** «Volver a la villa»: la campana mayor se va apagando sobre el parque, con la música de la villa todavía callada. */
@@ -209,16 +217,18 @@ function seatDrummer(S) {
   parade.baseM = nativityHeight(u, v, 0) + W.groundZAt(at.x, at.y) + reliefAt(at.x, at.y) - W.groundZAt(parade.x, parade.y) - reliefAt(parade.x, parade.y);
 }
 
+const COVER_OUT_S = 0.5;   // lo que tarda en irse la pantalla de carga (`styles.css → boot-out`)
 function advance(S, dt) {
   const before = S.time;
   // con la canción sonando manda ella; sin audio (o en silencio), el reloj del juego
-  const song = sfx.showSong(SHOW.song, SHOW.musicLevel);
+  const song = S.skip ? null : sfx.showSong(SHOW.song, SHOW.musicLevel);
   S.time = song === null ? before + dt : Math.max(before, song);
   for (const [at, bell, force] of SHOW.strikes) if (before < at && S.time >= at) sfx.playAt(bell, force);
   for (const [sound, force] of fireworkSounds(before, S.time)) sfx.playAt(sound, force);
-  // el telón: se abre al empezar, baja y sube en el corte al Faro
+  if (S.cover && (S.opened = (S.opened || 0) + dt) > COVER_OUT_S) S.cover = false;
+  // el telón: baja y sube en el corte al Faro (y al saltar)
   const cut = SHOW.acts.faro.from;
-  S.curtain = Math.max(S.premiere ? 0 : 1 - S.time / SHOW.fadeS, 1 - Math.abs(S.time - cut) / SHOW.dipS, 0);
+  S.curtain = Math.max(S.dip = Math.max(0, (S.dip || 0) - dt / SHOW.dipS), 1 - Math.abs(S.time - cut) / SHOW.dipS, 0);
   // el resplandor del nacimiento
   S.glow = S.time < SHOW.birthS - 0.5 ? 0 : S.time < SHOW.birthS ? (S.time - SHOW.birthS + 0.5) / 0.5
     : clamp01(1 - (S.time - SHOW.birthS) / SHOW.glowS);
@@ -250,8 +260,8 @@ export function updateNativityShow(dt) {
       if (S.t >= SHOW.bellsS) { S.phase = "out"; S.t = 0; }
       break;
     case "out":
-      S.curtain = clamp01(S.t / SHOW.fadeS);
-      if (S.curtain < 1) break;
+      // la pantalla de carga ya está puesta (`cover`): se le da un momento a pintarse antes de armar la escena
+      if (S.t < 0.25) break;
       S.back = { x: state.cam.x, y: state.cam.y };
       S.phase = "load"; S.t = 0; S.time = 0; S.probe = 0;
       holdSky(SHOW.sky.at, SHOW.sky.moon);
@@ -259,17 +269,19 @@ export function updateNativityShow(dt) {
       break;
     case "load":
       if (state.arriving) break;   // todavía detrás de la pantalla de carga de la villa
-      S.curtain = S.premiere ? 0 : 1;
-      if (S.failed) { S.phase = "leave"; S.t = SHOW.fadeS; break; }
+      if (S.failed) {
+        S.cover = false; S.curtain = 1;
+        S.phase = "leave"; S.t = SHOW.fadeS; break;
+      }
       // la canción se toca fuera de línea mientras tanto; si no llega, la función va sin ella
-      if (S.ready && (sfx.prepareShowSong(SHOW.song) || S.premiere || S.t > SHOW.loadMaxS || !sfx.ready)) { S.probe = null; S.phase = "show"; S.t = 0; }
+      if (S.ready && (sfx.prepareShowSong(SHOW.song) || S.premiere || S.t > SHOW.loadMaxS || !sfx.ready)) { S.probe = null; if (S.skip) toTheEnd(S); else { S.phase = "show"; S.t = 0; } }
       break;
     case "show": case "stay":
       advance(S, dt);
       break;
     case "leave":
       S.curtain = Math.max(S.curtain, clamp01(S.t / SHOW.fadeS));
-      sfx.showSong(SHOW.song, 0.001 + SHOW.musicLevel * (1 - S.curtain));
+      if (!S.skip) sfx.showSong(SHOW.song, 0.001 + SHOW.musicLevel * (1 - S.curtain));
       if (S.curtain < 1) break;
       sfx.showSong(SHOW.song, 0);
       releaseSky();

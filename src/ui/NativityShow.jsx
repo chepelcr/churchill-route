@@ -28,8 +28,8 @@ export function NativityStage() {
   return <div className="nativity-show" data-stage={showOwnsFrame() || undefined}>
     <div ref={glow} className="nativity-glow" />
     <div ref={curtain} className="nativity-curtain" />
-    {S.phase === "load" && !S.premiere && <ArrivalScreen id="nacimiento" />}
-    {["bells", "out"].includes(S.phase) && <p className="nativity-line" role="status">{t("nativity.bells")}</p>}
+    {S.cover && S.phase !== "bells" && <ArrivalScreen id="nacimiento" out={["show", "stay"].includes(S.phase)} />}
+    {S.phase === "bells" && <p className="nativity-line" role="status">{t("nativity.bells")}</p>}
     {line && <p className="nativity-line" role="status">{t(line[0])}</p>}
     {ending && !photo && <h2 className="nativity-title" role="status">{t("nativity.title")}</h2>}
     {stay && <div className="nativity-stay">
@@ -40,8 +40,8 @@ export function NativityStage() {
       {photo?.failedBlob && <DownloadPhoto blob={photo.failedBlob} label={t("holiday.download")} />}
       {photo?.status && <span role="status">{t("holiday." + photo.status)}</span>}
     </div>}
-    {["bells", "load", "show"].includes(S.phase) && time < SHOW.title &&
-      <button type="button" className="btn secondary nativity-skip" onClick={skipNativity}>{t("nativity.skip")}</button>}
+    {["bells", "load", "show"].includes(S.phase) && !S.skip && time < SHOW.title &&
+      <button type="button" className="btn secondary nativity-skip" onClick={skipNativity}>{t(S.phase === "bells" ? "nativity.later" : "nativity.skip")}</button>}
   </div>;
 }
 

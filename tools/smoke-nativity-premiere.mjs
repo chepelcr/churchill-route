@@ -39,11 +39,13 @@ try {
   await until("la invitación", (s) => s.invite, 200);
   await page.locator(".nativity-notice .btn.gold").click();
   await until("la función, de una vez", (s) => s.phase === "show" && s.time > 1, 200);
+  const crib = await page.evaluate(() => ({ x: Game.state.cam.x, y: Game.state.cam.y }));
   const open = seen.filter((s) => s.screen === "playing" && !s.cover && !s.arriving);
   assert.ok(open.every((s) => s.phase === "show" || s.phase === "load"), "después de la pantalla de carga no hay otra cosa que la función");
   assert.ok(open.every((s) => !(s.curtain > 0.05)), "sin pantalla negra al empezar");
   assert.ok((await page.evaluate(() => window.awake)).length, "la pantalla se pide encendida mientras carga");
-  await until("se queda en el Faro", (s) => s.phase === "stay" && s.time > 45, 250);
+  if (process.env.CORTO) await page.locator(".nativity-skip").click();
+  await until("se queda en el Faro", (s) => s.phase === "stay" && s.time > 34, 250);
   assert.equal(await page.locator(".nativity-skip").count(), 0, "sin «Saltar» al final");
   if (process.env.FOTO) await page.screenshot({ path: process.env.FOTO + "-final.png" });
   await page.locator(".nativity-stay .btn.gold").click();
@@ -56,6 +58,21 @@ try {
   if (process.env.FOTO) await page.screenshot({ path: process.env.FOTO + "-foto.png" });
   await page.locator(".nativity-stay .btn.secondary").click();
   await until("abajo, en la villa", (s) => !s.phase && s.walking && !s.intro, 250);
+  // «Ver nacimiento»: la pantalla de carga de una vez, sin negro ni esperas, y «Saltar» lleva al final
+  await page.evaluate((at) => { const a = Game.state.parkWalk.actor; a.x = at.x; a.y = at.y; }, crib);
+  await until("", () => true, 120);
+  const from = seen.length;
+  await page.locator("button", { hasText: /Ver nacimiento|Watch the nativity/i }).first().click();
+  await until("otra vez la función", (s) => s.phase === "show" && !s.cover && s.time > 0.8, 120);
+  const again = seen.slice(from).filter((s) => s.phase);
+  assert.ok(again.every((s) => !(s.curtain > 0.05)), "sin pantalla negra al volver a verla");
+  assert.ok(again.filter((s) => s.phase === "load").every((s) => s.cover), "la carga siempre va tapada");
+  await page.locator(".nativity-skip").click();
+  const end = await until("«Saltar» lleva al Faro", (s) => s.phase === "stay", 60);
+  assert.ok(end.time < 31, "llega antes de las últimas campanas");
+  assert.equal(await page.locator(".nativity-stay .btn").count(), 2, "con la foto y la vuelta");
+  await page.locator(".nativity-stay .btn.secondary").click();
+  await until("de vuelta en la villa", (s) => !s.phase && s.walking, 250);
   assert.deepEqual(errors, []);
   console.log("El estreno: una sola carga, la función y a pasear.");
 } catch (e) { console.error(e.message, errors.slice(0, 3), await page.evaluate(() => window.awake)); process.exitCode = 1; } finally { await browser.close(); }

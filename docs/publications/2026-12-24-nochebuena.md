@@ -1,23 +1,19 @@
 # Nochebuena: el nacimiento en el Puerto
 
-## Texto (Facebook e Instagram)
+## Texto (Facebook, Instagram y WhatsApp)
 
 ```text
-💛 De parte de La Ruta del Churchill, les deseamos una muy feliz Navidad.
+💛 De parte de La Ruta del Churchill, les deseamos una muy feliz Navidad. Gracias por recorrer el Puerto con nosotros este año.
 
-Gracias por recorrer el Puerto con nosotros este año: por cada entrega, cada vuelta por el Paseo y cada mensaje. Hacer un Puntarenas para jugar ha sido un regalo, y ustedes son parte de él.
+🔔 Hoy a las 8 de la noche suenan las campanas de la Catedral y nace el Niño en la Villa Navideña, con música, pólvora y una foto junto a Jesús, María y José en el Faro.
 
-Por eso les preparamos algo con mucho cariño. 🔔 Hoy a las 8 de la noche suenan las campanas de la Catedral en todo el Puerto y nace el Niño en el pesebre del Parque Mora y Cañas, entre luces de colores y música.
+🎁 Escaneen el código de la imagen y llévense una vuelta gratis en el carrusel.
 
-🌕 Al final los esperan Jesús, María y José en el Faro, con la luna llena y el cielo lleno de pólvora 🎆. Pueden tomarse una foto junto a ellos, y ahí se quedan toda la temporada.
+📱 Jueguen gratis en churchill.jcampos.dev
 
-🎁 Escaneen el código de la imagen, o escriban FELIZ NAVIDAD en su perfil del juego, y llévense una vuelta gratis en el carrusel de la villa.
+¡Feliz Navidad, Puntarenas! 🎄
 
-📱 Se juega en el navegador, en el teléfono o en la compu: churchill.jcampos.dev (enlace en el perfil).
-
-Que esta noche no falten la familia, los abrazos y la paz. ¡Feliz Navidad, Puntarenas! 🎄
-
-#LaRutaDelChurchill #Puntarenas #FelizNavidad #Nochebuena #CostaRica
+#LaRutaDelChurchill #Puntarenas #FelizNavidad
 ```
 
 ## La pieza

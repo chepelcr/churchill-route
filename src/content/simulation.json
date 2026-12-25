@@ -377,6 +377,8 @@
     "fadeS": 0.6,
     "dipS": 0.4,
     "endS": 31.4,
+    "_skipTo": "«Saltar» lleva a este segundo: el Faro, con la campana mayor por sonar y ya sin la canción.",
+    "skipTo": 30.25,
     "birthS": 13.7,
     "glowS": 1.6,
     "_peal": "El repique: [segundo, receta de `audio.json`, fuerza]. `strikes` son los toques dentro de la cinemática; los que pasan de `endS` son la campana mayor, cada vez más lejos: suenan sobre el final y, si uno se va antes, sobre el parque.",

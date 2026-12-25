@@ -47,6 +47,8 @@ try {
   await until("la función", (s) => s.phase === "show");
   await until("el final en el Faro", (s) => s.time > 27);
   assert.equal(await page.locator(".nativity-title").textContent(), "Feliz Navidad, Puntarenas");
+  await until("se queda en el Faro", (s) => s.phase === "stay");
+  await page.locator(".nativity-stay .btn.secondary").click();
   s = await until("de vuelta", (s) => !s.phase);
   assert.ok(Math.hypot(s.at[0] - before.at[0], s.at[1] - before.at[1]) < 60, "vuelve a donde estaba");
   assert.equal(s.weather, before.weather, "el cielo vuelve al suyo");

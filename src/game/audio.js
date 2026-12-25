@@ -10,6 +10,7 @@ import SIM from "../content/simulation.json" with { type: "json" };
 import {
   encodeWav, noise as noiseStep, playRecipe, recipeDuration, renderRecipe,
   seededNoise, tone as toneStep,
+  castBells,
 } from "../audio/recipe.js";
 import { createRadio } from "../audio/radio.js";
 import { createDjSet } from "../audio/djSet.js";
@@ -526,9 +527,10 @@ function villaTrack(id, decode = true) {
   const song = VILLA.songs[id];
   const tr = villaTracks[id] ??= { offset: 0, retryAt: 0 };
   if (tr.buffer || tr.decoding || tr.retryAt > Date.now()) return tr;
-  if (song.file && !tr.download) {
-    tr.download = villaFile(song.file).catch(error => {
-      villaFailed(id, tr, error);
+  const file = song.file || song.recording;
+  if (file && !tr.download) {
+    tr.download = villaFile(file).catch(error => {
+      if (song.file) villaFailed(id, tr, error);
       return null;
     });
   }
@@ -540,6 +542,9 @@ function villaTrack(id, decode = true) {
         // decodeAudioData consume su argumento. Conservamos el original para la próxima vuelta.
         if (data) tr.buffer = await new Offline(2, 1, 32000).decodeAudioData(data.slice(0));
       } else {
+        // una partitura con su grabación: la grabación, y si no se pudo bajar o abrir, el sintetizador
+        const data = await tr.download;
+        if (data) try { tr.buffer = await new Offline(2, 1, 32000).decodeAudioData(data.slice(0)); return; } catch { /* sin ese códec */ }
         tr.buffer = await renderSong(Offline, song, c => seededNoise(c));
       }
     })().catch(error => villaFailed(id, tr, error)).finally(() => { tr.decoding = null; });
@@ -637,7 +642,7 @@ export const sfx = {
     g.gain.value = Math.min(1, k);
     g.connect(buses[spec.bus] || buses.sfx);
     playRecipe(ctx, g, noiseBuf, spec);
-    setTimeout(() => g.disconnect(), 4000);
+    setTimeout(() => g.disconnect(), Math.max(4, recipeDuration(spec)) * 1000);
   },
 
   // continuous voices — call every physics frame
@@ -868,6 +873,7 @@ export const sfx = {
   preloadVilla() {
     if (!BROWSER) return;
     for (const id of VILLA.playlist) villaTrack(id, id === this.villaSong);
+    villaTrack(SHOW_SONG, false);
   },
   // Devuelve el tiempo de la pista para sincronizar el tambor del desfile.
   villaRadio(level) {
@@ -926,6 +932,7 @@ export const sfx = {
     return tr.source ? ctx.currentTime - tr.startedAt : null;
   },
   /** Se va armando (se toca fuera de línea). `true` cuando ya está lista. */
+  castBells(names) { if (ctx) for (const name of names) castBells(ctx, AUDIO.recipes[name]); },
   prepareShowSong(id) { villaTrack(id).offset = 0; return !!villaTracks[id].buffer; },
   /** La canción que suena (o sonaría) en la villa: su id del registro. */
   get villaSong() { return VILLA.playlist[villaIndex] || null; },

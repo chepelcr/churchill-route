@@ -7,7 +7,7 @@ import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth
 import { GAME_MODE, GEOMETRY_KIND, SURFACE_ROLE, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat, animals } from "./state.js";
 import { advanceParade, advanceVisitors, musicLevel, paradeBodies } from "./villa.js";
-import { showCamera, showOwnsFrame, updateNativityShow } from "./nativityShow.js";
+import { pealHush, showCamera, showOwnsFrame, updateNativityShow } from "./nativityShow.js";
 import { attractionContact } from "./attractionContact.js";
 import { djLevel } from "./djSound.js";
 import { feriaSounds, isleSounds } from "./feriaSound.js";
@@ -171,7 +171,8 @@ export function update(dt) {
   updateNativityShow(dt);
   if (showOwnsFrame()) {
     // LA FUNCIÓN DEL NACIMIENTO tiene la cámara: la partida espera donde quedó y el puerto sigue vivo alrededor
-    sfx.villaRadio(0); sfx.radioStop(); sfx.dj(0); sfx.waves(0);
+    // con el telón bajando, la música de la villa se va con él
+    sfx.villaRadio(state.nativityShow.phase === "out" ? musicLevel(state.parkWalk?.actor || state.p, !state.parkWalk) * (1 - pealHush()) : 0); sfx.radioStop(); sfx.dj(0); sfx.waves(state.nativityShow.phase === "stay" ? 0.5 : 0);
     sfx.engine(0, false, state.vehicleKey); sfx.drift(0); sfx.iceCream(false);
     const at = showCamera();
     state.cam.x = at.x; state.cam.y = at.y;
@@ -181,7 +182,7 @@ export function update(dt) {
     return;
   }
   // mientras el lugar carga detrás de la pantalla, callado (`state.arriving`); la música entra al empezar a bajar
-  const level = state.arriving ? 0 : musicLevel(state.parkWalk?.actor || state.p, !state.parkWalk);
+  const level = state.arriving ? 0 : musicLevel(state.parkWalk?.actor || state.p, !state.parkWalk) * (1 - pealHush());
   // la villa dice en qué TIEMPO va su canción (`sfx.villaRadio`); callada, el desfile marcha a su propio reloj
   const beat = sfx.villaRadio(level);
   advanceParade(dt, beat);
@@ -943,7 +944,7 @@ export function update(dt) {
   feriaSounds(p, dt); isleSounds({ onIsle: false }, dt);
   // LA RADIO, the station picked in Ajustes. It ducks under Urtech's set by his
   // own level, so the closer you get to the booth the more it is his music.
-  sfx.radio(Math.max(dj, jingle * jingle, level));   // el nivel va al cuadrado: `radio` lo lee con raíz; la villa también la baja
+  sfx.radio(Math.max(dj, jingle * jingle, level, pealHush()));   // el nivel va al cuadrado: `radio` lo lee con raíz; la villa también la baja
 
   if (state.weather === "storm") state.rainT += dt;
 

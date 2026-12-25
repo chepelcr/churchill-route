@@ -19,6 +19,7 @@ import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { skyBlend, stormLevel, nightLevel, lightning, lunarEclipse } from "../../game/daynight.js";
 import { cloudCover, moonPosition, starTurn, starlight, sunPosition } from "../../game/sky.js";
 import { CLOUD_GRID, cloudVoxels, eachCloud, voxelAt } from "../cloudShapes.js";
+import { flash as burst } from "./fireworks.js";
 import { tuning } from "../../game/tuning.js";
 
 const SKY = EFFECTS.sky, RAD = Math.PI / 180;
@@ -300,6 +301,10 @@ export function createSky(renderer) {
     u.below.value.copy(belowDay).lerp(belowNight, night).lerp(dm.horizon, 0.45);
     u.flash.value = lightning() * 0.45;
     horizon.copy(dm.horizon);
+    // la pólvora del nacimiento enciende el cielo y las nubes
+    if (burst.k > 0.003) {
+      for (const [c, k] of [[u.zenith.value, 0.035], [u.horizon.value, 0.11], [horizon, 0.07]]) { c.r += burst.color.r * k; c.g += burst.color.g * k; c.b += burst.color.b * k; }
+    }
 
     // las estrellas
     const stl = starlight();
@@ -347,6 +352,7 @@ export function createSky(renderer) {
     // las nubes: su luz, su bruma y dónde está cada una
     const cl = cloudNow(), flash = lightning();
     hemi.color.copy(cl.top); hemi.groundColor.copy(cl.under); hemi.intensity = cl.ambient + 2.2 * flash;
+    if (burst.k > 0.003) { hemi.color.lerp(burst.color, 0.6 * burst.k); hemi.groundColor.lerp(burst.color, 0.8 * burst.k); hemi.intensity += 1.6 * burst.k; }
     sunLight.color.copy(cl.sun).lerp(redHalo, lunarEclipse.amount * moonUp);
     sunLight.intensity = cl.sunI * (1 - 0.6 * storm);
     const key = night > 0.5 && moonAt.z > 0 ? moonV : sunV;

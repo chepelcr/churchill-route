@@ -68,11 +68,66 @@ export function noise(ctx, dest, buffer, { dur = 0.05, gain = 0.1, at = 0, band 
   s.start(t0); s.stop(t0 + dur + 0.02);
 }
 
+// UNA CAMPANA DE TORRE. Lo que la distingue de un tono es que no está afinada como un instrumento: cada parcial es DOBLE
+// (el bronce nunca queda parejo, y las dos mitades se baten: el «uoong» que ondula), los agudos se apagan en décimas y el
+// zumbido se queda diez segundos, el badajo pega con un golpe metálico y la plaza lo devuelve.
+// [razón con la nota, nivel, cuánto dura (parte de `dur`), cuánto se separa el par en Hz]
+const BRONZE = [[0.5, 0.42, 1, 0.23], [1, 0.62, 0.62, 0.41], [1.19, 0.6, 0.52, 0.62], [1.5, 0.2, 0.3, 0.5], [2, 1, 0.36, 0.9],
+  [2.51, 0.28, 0.17, 1.3], [2.66, 0.24, 0.15, 1.1], [3.01, 0.5, 0.16, 1.6], [4.17, 0.42, 0.095, 2.1], [5.43, 0.32, 0.06, 2.7],
+  [6.79, 0.22, 0.038, 3.4], [8.21, 0.15, 0.025, 4.1], [9.7, 0.1, 0.016, 5], [11.3, 0.07, 0.011, 6]];
+const ECHO = [[0.137, 0.2, 0], [0.211, 0.17, 1], [0.334, 0.12, 0], [0.463, 0.09, 1], [0.71, 0.05, 0]];
+const cast = new WeakMap();   // cada campana se funde una vez por contexto
+function bronze(ctx, { hz, dur = 9 }) {
+  let made = cast.get(ctx);
+  if (!made) cast.set(ctx, made = {});
+  if (made[hz]) return made[hz];
+  const rate = ctx.sampleRate, n = Math.ceil(rate * dur), dry = [new Float32Array(n), new Float32Array(n)];
+  for (const [ratio, level, k, split] of BRONZE) {
+    if (hz * ratio > rate * 0.45) continue;
+    const T = dur * k, len = Math.min(n, Math.ceil(rate * T)), decay = Math.exp(-6.9 / (T * rate));
+    for (const half of [0, 1]) {
+      const w = 2 * Math.PI * (hz * ratio + (half ? split : -split) / 2) / rate, turn = 2 * Math.cos(w);
+      // el seno por recurrencia; cada mitad se carga hacia un lado, así la campana llena el aire
+      let a = Math.sin(-w), b = 0, e = level * (half ? 0.42 : 0.58);
+      const l = half ? 0.75 : 1, r = half ? 1 : 0.75;
+      for (let i = 0; i < len; i++) { const v = b * e; dry[0][i] += v * l; dry[1][i] += v * r; const c = turn * b - a; a = b; b = c; e *= decay; }
+    }
+  }
+  // el badajo
+  let seed = 0x51ed27;
+  for (let i = 0, s = 0; i < rate * 0.03; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const x = seed / 0x80000000 - 1; s += (x - s) * 0.45;
+    const v = (x - s) * 0.9 * Math.exp(-i / (rate * 0.0045)); dry[0][i] += v; dry[1][i] += v;
+  }
+  const buf = made[hz] = ctx.createBuffer(2, n, rate);
+  let peak = 0;
+  for (const c of [0, 1]) {
+    const out = buf.getChannelData(c); out.set(dry[c]);
+    for (const [at, level, from] of ECHO) {
+      const d = Math.round(at * rate); let soft = 0;
+      for (let i = d; i < n; i++) { soft += (dry[c ^ from][i - d] - soft) * 0.3; out[i] += soft * level; }
+    }
+    for (let i = 0; i < n; i++) { out[i] *= Math.min(1, (n - i) / (rate * 0.5)); peak = Math.max(peak, Math.abs(out[i])); }
+  }
+  for (const c of [0, 1]) { const out = buf.getChannelData(c); for (let i = 0; i < n; i++) out[i] /= peak; }
+  return buf;
+}
+/** Un toque de campana de torre: `hz` es su nota, `dur` lo que tarda en callar. */
+export function bell(ctx, dest, spec) {
+  const s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = bronze(ctx, spec); g.gain.value = spec.gain ?? 0.4;
+  s.connect(g); g.connect(dest); s.start(ctx.currentTime + (spec.at || 0));
+}
+/** Fundirlas antes de que hagan falta: la primera vez cuesta un cuadro largo. */
+export function castBells(ctx, spec) { for (const step of spec?.steps || []) if (step.bell) bronze(ctx, step.bell); }
+
 /** Play a recipe's `steps` into `dest`. Unknown step kinds are skipped. */
 export function playRecipe(ctx, dest, buffer, spec) {
   for (const step of (spec?.steps || [])) {
     if (step.tone) tone(ctx, dest, step.tone);
     else if (step.noise) noise(ctx, dest, buffer, step.noise);
+    else if (step.bell) bell(ctx, dest, step.bell);
   }
 }
 
@@ -80,7 +135,7 @@ export function playRecipe(ctx, dest, buffer, spec) {
 export function recipeDuration(spec, tail = 0.4) {
   let end = 0;
   for (const step of (spec?.steps || [])) {
-    const s = step.tone || step.noise || {};
+    const s = step.tone || step.noise || step.bell || {};
     end = Math.max(end, (s.at || 0) + (s.dur || 0));
   }
   return end + tail;

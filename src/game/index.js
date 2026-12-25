@@ -21,7 +21,7 @@ import { channels, esteroThings, laneAt } from "./crossing.js";
 import { setTide } from "./tides.js";
 import { loadProgress, saveProgress, rebuildBarriers } from "./progress.js";
 import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
-import { SHOW, resetNativityShow, setShowLoader, showCamera } from "./nativityShow.js";
+import { SHOW, premiere, resetNativityShow, setShowLoader, showCamera } from "./nativityShow.js";
 import { tuning } from "./tuning.js";
 import { setDayCycle, forceStorm } from "./daynight.js";
 import { modelStats, prefetchModel } from "../avatar/models.js";
@@ -194,6 +194,7 @@ async function enterOnFoot(stillHere, entrance, opts) {
     state.arriving = true;
     startExplore({ ...spot, weather: "night", onFoot: true, ...opts });
     await settleArrival(stillHere);
+    if (opts.intro === "villa" && stillHere()) await premiere(stillHere);
     return stillHere();
   } finally {
     state.parkWalkLoading = false;

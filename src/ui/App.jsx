@@ -261,7 +261,7 @@ export default function App() {
   }, [screen]);
 
   // La pantalla del teléfono no se apaga a media vuelta de un juego, en la fila ni con las campanas
-  useEffect(() => keepAwake(() => [UI_SCREEN.PLAYING, UI_SCREEN.LAUNCH, UI_SCREEN.RAILWAY].includes(screenRef.current)), []);
+  useEffect(() => keepAwake(() => [UI_SCREEN.BOOT, UI_SCREEN.PLAYING, UI_SCREEN.LAUNCH, UI_SCREEN.RAILWAY].includes(screenRef.current)), []);
 
   // Auto-pause when the tab/app goes to the background mid-run.
   useEffect(() => {

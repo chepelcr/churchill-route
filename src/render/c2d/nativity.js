@@ -295,7 +295,7 @@ function human(R, f, z0, item) {
 // mismas figuras a la misma medida. `floor`: el alto en que se para cada una, en metros del conjunto.
 const crib = NATIVITY.figures.find((f) => f.role === "nino");
 const PLINTH = SIM.nativityShow.family.plinthM;
-const family = NATIVITY.figures.filter((f) => ["maria", "jose", "nino"].includes(f.role)).map((f) => ({ ...f, v: f.v - crib.v - 0.35, base: PLINTH[2] }));
+const family = NATIVITY.figures.filter((f) => ["maria", "jose", "nino"].includes(f.role)).map((f) => ({ ...f, v: f.v - crib.v - 0.35, base: PLINTH[2], crib: SIM.nativityShow.family.crib }));
 const castOf = (item) => item.kind === "holy-family" ? family : NATIVITY.figures;
 const floorOf = (f) => f.base ?? nativityHeight(f.u, f.v, 0);
 const cribOf = (item) => castOf(item).find((f) => f.role === "nino");

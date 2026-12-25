@@ -490,36 +490,12 @@
       {"tone": {"type": "sawtooth", "from": 494, "to": 487, "dur": 0.42, "gain": 0.045, "at": 0.34, "filterHz": 2600, "hold": 0.7}},
       {"tone": {"type": "sawtooth", "from": 622, "to": 613, "dur": 0.42, "gain": 0.045, "at": 0.34, "filterHz": 2600, "hold": 0.7}}
     ]},
-    "catedral_mayor": {"bus": "sfx", "note": "la campana mayor de la Catedral (mi bemol): los parciales de una campana de bronce —zumbido una octava abajo, prima, tercia menor, quinta y nominal—, cada uno con su propia caída. El orden de los toques es `simulation.json → nativityShow.peal`", "steps": [
-      {"noise": {"dur": 0.05, "gain": 0.059, "band": 2400}},
-      {"tone": {"type": "sine", "from": 155.6, "dur": 3.8, "gain": 0.105}},
-      {"tone": {"type": "sine", "from": 311.1, "dur": 3.0, "gain": 0.136}},
-      {"tone": {"type": "sine", "from": 373.3, "dur": 2.3, "gain": 0.085}},
-      {"tone": {"type": "sine", "from": 466.7, "dur": 1.7, "gain": 0.044}},
-      {"tone": {"type": "sine", "from": 622.2, "dur": 1.9, "gain": 0.119}},
-      {"tone": {"type": "sine", "from": 830.6, "dur": 1.0, "gain": 0.034}},
-      {"tone": {"type": "sine", "from": 936.4, "dur": 0.7, "gain": 0.024}}
-    ]},
-    "catedral_media": {"bus": "sfx", "note": "la campana del medio (sol)", "steps": [
-      {"noise": {"dur": 0.05, "gain": 0.049, "band": 2400}},
-      {"tone": {"type": "sine", "from": 196.0, "dur": 3.8, "gain": 0.087}},
-      {"tone": {"type": "sine", "from": 392.0, "dur": 3.0, "gain": 0.112}},
-      {"tone": {"type": "sine", "from": 470.4, "dur": 2.3, "gain": 0.07}},
-      {"tone": {"type": "sine", "from": 588.0, "dur": 1.7, "gain": 0.036}},
-      {"tone": {"type": "sine", "from": 784.0, "dur": 1.9, "gain": 0.098}},
-      {"tone": {"type": "sine", "from": 1046.6, "dur": 1.0, "gain": 0.028}},
-      {"tone": {"type": "sine", "from": 1179.9, "dur": 0.7, "gain": 0.02}}
-    ]},
-    "catedral_menor": {"bus": "sfx", "note": "la esquila (si bemol)", "steps": [
-      {"noise": {"dur": 0.05, "gain": 0.042, "band": 2400}},
-      {"tone": {"type": "sine", "from": 233.1, "dur": 3.8, "gain": 0.074}},
-      {"tone": {"type": "sine", "from": 466.2, "dur": 3.0, "gain": 0.096}},
-      {"tone": {"type": "sine", "from": 559.4, "dur": 2.3, "gain": 0.06}},
-      {"tone": {"type": "sine", "from": 699.3, "dur": 1.7, "gain": 0.031}},
-      {"tone": {"type": "sine", "from": 932.4, "dur": 1.9, "gain": 0.084}},
-      {"tone": {"type": "sine", "from": 1244.8, "dur": 1.0, "gain": 0.024}},
-      {"tone": {"type": "sine", "from": 1403.3, "dur": 0.7, "gain": 0.017}}
-    ]},
+    "polvora_silbido": {"bus": "sfx", "note": "la bomba subiendo", "steps": [{"tone": {"type": "sine", "from": 620, "to": 2300, "dur": 0.95, "gain": 0.045, "hold": 0.6}}, {"noise": {"dur": 0.9, "gain": 0.035, "band": 2600}}]},
+    "polvora_pum": {"bus": "sfx", "note": "la bomba al reventar: el golpe en el pecho, el trueno y su eco contra el estero", "steps": [{"tone": {"type": "sine", "from": 125, "to": 32, "dur": 0.95, "gain": 0.6}}, {"noise": {"dur": 0.09, "gain": 0.5, "band": 1500}}, {"noise": {"dur": 0.55, "gain": 0.9, "band": 220}}, {"noise": {"dur": 0.8, "gain": 0.35, "band": 160, "at": 0.34}}, {"noise": {"dur": 0.9, "gain": 0.16, "band": 130, "at": 0.8}}]},
+    "polvora_chispas": {"bus": "sfx", "note": "el chisporroteo", "steps": [{"noise": {"dur": 0.02, "gain": 0.16, "band": 2600, "at": 0.0}}, {"noise": {"dur": 0.028, "gain": 0.155, "band": 3333, "at": 0.068}}, {"noise": {"dur": 0.036000000000000004, "gain": 0.151, "band": 4066, "at": 0.136}}, {"noise": {"dur": 0.02, "gain": 0.146, "band": 4799, "at": 0.16}}, {"noise": {"dur": 0.028, "gain": 0.141, "band": 2932, "at": 0.228}}, {"noise": {"dur": 0.036000000000000004, "gain": 0.136, "band": 3665, "at": 0.296}}, {"noise": {"dur": 0.02, "gain": 0.132, "band": 4398, "at": 0.32}}, {"noise": {"dur": 0.028, "gain": 0.127, "band": 5131, "at": 0.388}}, {"noise": {"dur": 0.036000000000000004, "gain": 0.122, "band": 3264, "at": 0.456}}, {"noise": {"dur": 0.02, "gain": 0.118, "band": 3997, "at": 0.48}}, {"noise": {"dur": 0.028, "gain": 0.113, "band": 4730, "at": 0.548}}, {"noise": {"dur": 0.036000000000000004, "gain": 0.108, "band": 2863, "at": 0.572}}, {"noise": {"dur": 0.02, "gain": 0.104, "band": 3596, "at": 0.64}}, {"noise": {"dur": 0.028, "gain": 0.099, "band": 4329, "at": 0.708}}, {"noise": {"dur": 0.036000000000000004, "gain": 0.094, "band": 5062, "at": 0.732}}, {"noise": {"dur": 0.02, "gain": 0.089, "band": 3195, "at": 0.8}}, {"noise": {"dur": 0.028, "gain": 0.085, "band": 3928, "at": 0.868}}, {"noise": {"dur": 0.036000000000000004, "gain": 0.08, "band": 4661, "at": 0.892}}, {"noise": {"dur": 0.02, "gain": 0.075, "band": 2794, "at": 0.96}}, {"noise": {"dur": 0.028, "gain": 0.071, "band": 3527, "at": 1.028}}, {"noise": {"dur": 0.036000000000000004, "gain": 0.066, "band": 4260, "at": 1.052}}, {"noise": {"dur": 0.02, "gain": 0.061, "band": 4993, "at": 1.12}}, {"noise": {"dur": 0.028, "gain": 0.056, "band": 3126, "at": 1.144}}, {"noise": {"dur": 0.036000000000000004, "gain": 0.052, "band": 3859, "at": 1.212}}, {"noise": {"dur": 0.02, "gain": 0.047, "band": 4592, "at": 1.28}}, {"noise": {"dur": 0.028, "gain": 0.042, "band": 2725, "at": 1.304}}]},
+    "catedral_mayor": {"bus": "sfx", "note": "la campana mayor de la Catedral (mi bemol): bronce de torre (`recipe.js → bell`), `hz` su nota y `dur` lo que tarda en callar", "steps": [{"bell": {"hz": 311.1, "dur": 10, "gain": 0.62}}]},
+    "catedral_media": {"bus": "sfx", "note": "la campana del medio (sol): bronce de torre (`recipe.js → bell`), `hz` su nota y `dur` lo que tarda en callar", "steps": [{"bell": {"hz": 392.0, "dur": 10, "gain": 0.5}}]},
+    "catedral_menor": {"bus": "sfx", "note": "la esquila (si bemol): bronce de torre (`recipe.js → bell`), `hz` su nota y `dur` lo que tarda en callar", "steps": [{"bell": {"hz": 466.2, "dur": 10, "gain": 0.44}}]},
     "_coded": "`horn` and `combo` keep their code and are not here. The horn is two blasts of a three-note chord, each note doubled by a twin detuned 0.6 % so the pair BEATS — that beating is what makes a horn sound like air and not like a bass note — and expressing a nested loop over an interval table as JSON would be arithmetic in JSON. `combo` scales its pitch with the streak, so it is a function of an argument, not a fixed list."
   },
   "voices": {
@@ -1411,14 +1387,16 @@
     "_note": "Música de los parlantes de la villa. `reach`: a cuántos metros de un parlante suena entera y a cuántos ya no se oye, a pie (`walk`) y al volante (`drive`: el carro va por la calle y oye desde más lejos, y la radio se baja). El desfile sigue el pulso de cada pista (beatS o 60/bpm) a partir de offsetS.",
     "level": 0.75,
     "reach": { "walk": [5, 30], "drive": [16, 75] },
-    "playlist": [
+    "playlist": ["belen", 
       "campana",
       "peces",
       "tamborilero"
     ],
     "songs": {
+      "belen": {"title": "Hacia Belén va una burra", "file": "audio/Hacia_Belen_va_una_burra.ogg", "beatS": 0.508474, "offsetS": 0.02,
+        "_source": "La canción entera, de la misma partitura que `burra`: tres vueltas de copla y estribillo. La graba `tools/nacimiento/belen.py`."},
       "burra": {
-        "title": "Hacia Belén va una burra",
+        "title": "Hacia Belén va una burra", "recording": "audio/Hacia_Belen_nacimiento.ogg", "_recording": "La partitura grabada con instrumentos (`tools/nacimiento/belen.py`, como El tamborilero). Si no se puede bajar o abrir, la función la toca con el sintetizador.",
         "_source": "Popular andaluza. Arreglo propio de 31 segundos para el Nacimiento, leído de una partitura coral en mi bemol: los 3/8 del papel van en 3/4 con los valores al doble. No está en `playlist`: no la toca la villa, la pide la cinemática (`simulation.json → nativityShow`), cuyos cortes caen en estos compases — el estribillo entra en el 15 (13,7 s, el Niño aparece) y se repite desde el 23 (21,5 s, el Faro).",
         "_parts": "La melodía va una vez en `bars`. Una parte con sus propios `bars` toca otra cosa (la segunda voz, las campanitas) y `from`/`to` son los compases en que entra y sale, contados desde 0.",
         "bpm": 184,
@@ -1483,7 +1461,7 @@
         "bass": {"voice": "bass", "gain": 1.05, "from": 2, "to": 30},
         "drum": {"voice": "drum", "pattern": "X...o.o...o.", "gain": 0.55, "from": 6, "to": 30},
         "tambourine": {"voice": "tambourine", "pattern": "x.x.X.x.x.X.", "gain": 0.5, "from": 14, "to": 30},
-        "sleigh": {"voice": "sleigh", "pattern": "X.xxx.X.xxx.", "gain": 0.5, "to": 31}
+        "sleigh": {"voice": "sleigh", "pattern": "X.x.X.x.X.x.", "gain": 0.78, "to": 31}
       },
       "tamborilero": {
         "title": "El tamborilero",

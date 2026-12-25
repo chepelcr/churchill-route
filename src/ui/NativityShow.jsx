@@ -1,8 +1,10 @@
 import React, { useEffect, useRef } from "react";
 import { UI_SCREEN } from "../domain/vocabulary.generated.js";
-import { SHOW, answerCall, dismissCall, nativityCall, nativityOpen, showOwnsFrame, skipNativity } from "../game/nativityShow.js";
+import { SHOW, answerCall, dismissCall, leaveNativity, nativityCall, nativityOpen, poseNativity, showOwnsFrame, skipNativity } from "../game/nativityShow.js";
 import { state } from "../game/state.js";
 import { villa } from "../content/seasons.js";
+import { DownloadPhoto } from "./ParkWalkControls.jsx";
+import ArrivalScreen from "./ArrivalScreen.jsx";
 import { useT } from "../i18n/index.js";
 
 // EL NACIMIENTO, lo que va sobre la escena (`game/nativityShow.js`): el telón, el resplandor, los textos y «Saltar».
@@ -20,16 +22,25 @@ export function NativityStage() {
   }, []);
   const S = state.nativityShow;
   if (!S) return null;
-  const time = S.phase === "show" ? S.time : S.phase === "leave" ? S.time ?? 0 : -1;
+  const time = ["show", "stay"].includes(S.phase) ? S.time : S.phase === "leave" ? S.time ?? 0 : -1;
   const line = SHOW.captions.find(([, from, to]) => Math.min(to, Math.max(from, time)) === time);
-  const ending = time >= SHOW.title;
+  const ending = time >= SHOW.title, stay = S.phase === "stay", photo = S.photo;
   return <div className="nativity-show" data-stage={showOwnsFrame() || undefined}>
     <div ref={glow} className="nativity-glow" />
     <div ref={curtain} className="nativity-curtain" />
-    {["bells", "out", "load"].includes(S.phase) && <p className="nativity-line" role="status">{t("nativity.bells")}</p>}
+    {S.phase === "load" && !S.premiere && <ArrivalScreen id="nacimiento" />}
+    {["bells", "out"].includes(S.phase) && <p className="nativity-line" role="status">{t("nativity.bells")}</p>}
     {line && <p className="nativity-line" role="status">{t(line[0])}</p>}
-    {ending && <h2 className="nativity-title" role="status">{t("nativity.title")}</h2>}
-    {["bells", "load", "show"].includes(S.phase) &&
+    {ending && !photo && <h2 className="nativity-title" role="status">{t("nativity.title")}</h2>}
+    {stay && <div className="nativity-stay">
+      {photo
+        ? <button type="button" className="btn gold" disabled={photo.status === "saving"} onClick={() => { photo.pending = true; photo.status = "saving"; }}>{t("holiday.take")}</button>
+        : <button type="button" className="btn gold" onClick={poseNativity}>{t("nativity.photo")}</button>}
+      <button type="button" className="btn secondary" onClick={leaveNativity}>{t(state.parkWalk ? "nativity.back" : "settings.back")}</button>
+      {photo?.failedBlob && <DownloadPhoto blob={photo.failedBlob} label={t("holiday.download")} />}
+      {photo?.status && <span role="status">{t("holiday." + photo.status)}</span>}
+    </div>}
+    {["bells", "load", "show"].includes(S.phase) && time < SHOW.title &&
       <button type="button" className="btn secondary nativity-skip" onClick={skipNativity}>{t("nativity.skip")}</button>}
   </div>;
 }

@@ -31,6 +31,7 @@
     "smoke:cull": "node tools/smoke-cull.mjs",
     "smoke:walkperf": "node tools/smoke-walk-perf.mjs",
     "test:villa-calendar": "node tools/test-villa-calendar.mjs",
+    "test:fireworks": "node --test tools/test-fireworks.mjs",
     "test:sky": "node --test tools/test-sky.mjs",
     "smoke:mixed": "node tools/smoke-render-zones.mjs",
     "test:passes": "node --test tools/test-passes.mjs",

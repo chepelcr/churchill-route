@@ -33,6 +33,8 @@ try {
     Object.defineProperty(S, "probe", { get: () => at, set() {} });
     window.stillAt = (t) => { at = t; };
   });
+  // en la primera visita la función se carga detrás de la pantalla de la villa: se espera a que se quite
+  await page.waitForFunction(() => document.body.dataset.gameScreen === "playing" && !document.querySelector(".arrival:not(.nativity-show *)"), null, { timeout: 400000 });
   if (!process.env.TITULO) await page.addStyleTag({ content: ".nativity-show{display:none}" });
   else await page.addStyleTag({ content: ".nativity-curtain,.nativity-line,.nativity-skip{display:none}" });
   for (const t of list.split(",").map(Number)) {

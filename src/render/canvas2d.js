@@ -48,7 +48,7 @@ import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
 import { beginAvatarSprites } from "./c2d/avatar2d.js";
 import {
   drawAnimal, drawArcadeCoin, drawBeachBall, drawMatch, drawBoat, drawCar, drawPed, drawSchool,
-  drawPlayer, drawParkWalk, drawShootoutPlayer, drawPlayerCarrying, drawTargetCustomer, drawTrain, drawVendor,
+  drawPlayer, drawParkWalk, drawShowGuest, drawShootoutPlayer, drawPlayerCarrying, drawTargetCustomer, drawTrain, drawVendor,
   paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./c2d/entities.js";
 import {
@@ -329,6 +329,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // El vehículo estacionado y el peatón conservan sus posiciones independientes. NADA de esto va en el SUELO DE
   // CERCA (`three/ground.js`, sumidero con `ground`): su textura se pinta una vez por trozo y lo que pasa por ahí
   // —el aro de la clienta, la carga, los faros— quedaba horneado donde estaba ese cuadro
+  if (showOnStage()) drawShowGuest();
   if (!state.attract && !showOnStage() && !sinkAt(state.p.x, state.p.y, "player")?.ground) {
     if (state.shootout) drawShootoutPlayer(state.shootout, state.p, state.veh);
     else if (state.parkWalk) drawParkWalk(state.parkWalk, state.p, state.veh);

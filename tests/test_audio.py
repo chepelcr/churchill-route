@@ -404,6 +404,8 @@ class VillaMusicTests(unittest.TestCase):
         for sid, song in self.villa["songs"].items():
             if "bars" not in song:
                 continue
+            if "recording" in song:
+                self.assertTrue(os.path.exists(os.path.join(ROOT, "public", song["recording"])), song["recording"])
             n, d = song["meter"]
             # la melodía y cada parte que trae sus propios compases
             for line in [song["bars"]] + [part["bars"] for part in song["parts"] if "bars" in part]:
@@ -420,7 +422,7 @@ class VillaMusicTests(unittest.TestCase):
                     self.assertIn(part["voice"], self.voices, f"{sid}: {part}")
 
     def test_villa_recordings_keep_the_drummers_beat(self):
-        self.assertEqual(self.villa["playlist"], ["campana", "peces", "tamborilero"])
+        self.assertEqual(self.villa["playlist"], ["belen", "campana", "peces", "tamborilero"])
         songs = self.villa["songs"]
         for sid in self.villa["playlist"]:
             song = songs[sid]

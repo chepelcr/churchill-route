@@ -7,11 +7,15 @@ const sides = [-1, 1];
 
 // Ejes locales en metros: de izquierda a derecha, de la cabeza a los pies y
 // hacia fuera del colchón. El respaldo y la cabeza tienen inclinaciones distintas.
-function frame(R, origin, pitch) {
-  const c = Math.cos(pitch), s = Math.sin(pitch);
-  const axis = (x, y, z) => [x, c * y + s * z, -s * y + c * z];
+// `k` agranda todo el conjunto desde su origen y `yaw` lo gira hacia un lado.
+function frame(R, origin, pitch, k = 1, yaw = 0) {
+  const c = Math.cos(pitch) * k, s = Math.sin(pitch) * k;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const turn = (u, v) => [u * cy + v * sy, v * cy - u * sy];
+  const axis = (x, y, z) => [...turn(x * k, c * y + s * z), -s * y + c * z];
   function point(x, y, z) {
-    return [origin[0] + x, origin[1] + c * y + s * z, origin[2] - s * y + c * z];
+    const [u, v] = turn(x * k, c * y + s * z);
+    return [origin[0] + u, origin[1] + v, origin[2] - s * y + c * z];
   }
   function block(x, y, z, w, d, h, color) {
     R.obox(point(x, y, z), axis(w / 2, 0, 0), axis(0, d / 2, 0), axis(0, 0, h / 2), color);
@@ -25,7 +29,7 @@ function frame(R, origin, pitch) {
       axis(-v * width / 2, u * width / 2, 0),
       axis(-u * z * height / (2 * len), -v * z * height / (2 * len), r * height / (2 * len)), color);
   }
-  return { point, block, bar };
+  return { point, block, bar, pitch, k, yaw, turn };
 }
 
 function strawBed(R, bed) {
@@ -84,7 +88,8 @@ function carveFace(head, skin) {
 function child(R, bed, infant) {
   const { block, bar, point } = bed;
   const { skin, swaddle, halo } = infant;
-  const face = frame(R, point(0, -0.542, 0.302), 0.79);
+  // la cara, siempre un poco más parada que el lecho: mira a quien lo visita
+  const face = frame(R, point(0, -0.542, 0.302), Math.min(1.35, bed.pitch + 0.47), bed.k, bed.yaw);
   const rim = (i, r) => face.point(r * Math.cos(i * Math.PI / 16), -0.112 + r * Math.sin(i * Math.PI / 16), -0.095);
   if (R.glowPoly) {
     for (let i = 0; i < 32; i++) {
@@ -158,7 +163,10 @@ function child(R, bed, infant) {
   head(0, 0.151, 0.262, 0.078, 0.029, 0.02, lip);
 }
 
-const bedOf = (R, f, z) => frame(R, [f.u, f.v, z + 1.015], 0.32);
+// Cuánto se inclina el lecho hacia quien mira: acostado, el Niño quedaba tapado por la paja. En el Faro, más (`f.crib`,
+// `simulation.json → nativityShow.family.crib`): ahí se le ve de lejos.
+const TILT = 0.5;
+const bedOf = (R, f, z) => frame(R, [f.u, f.v, z + 1.015], f.crib ? f.crib.tiltDeg * Math.PI / 180 : TILT, f.crib?.scaleK, (f.crib?.yawDeg || 0) * Math.PI / 180);
 
 /** El Niño solo, sobre su cuna: en 3D es una malla aparte, para que aparezca sin volver a armar el pesebre. */
 export function mangerChild(R, f, z, infant) {
@@ -169,9 +177,9 @@ export function manger(R, f, z, infant) {
   const bed = bedOf(R, f, z);
   R.at(z + 1, () => {
     for (const s of sides) {
-      const x = f.u + s * 0.41;
-      R.line([[x, f.v - 0.46, z + 0.06], bed.point(s * 0.41, 0.57, -0.17)], 0.149, ink.wood);
-      R.line([[x, f.v + 0.46, z + 0.06], bed.point(s * 0.41, -0.57, -0.17)], 0.149, bark);
+      const foot = (v) => { const [u, w] = bed.turn(s * 0.41 * bed.k, v); return [f.u + u, f.v + w, z + 0.06]; };
+      R.line([foot(-0.46), bed.point(s * 0.41, 0.57, -0.17)], 0.149, ink.wood);
+      R.line([foot(0.46), bed.point(s * 0.41, -0.57, -0.17)], 0.149, bark);
     }
     strawBed(R, bed);
     if (infant) child(R, bed, infant);

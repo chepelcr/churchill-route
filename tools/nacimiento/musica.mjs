@@ -8,19 +8,22 @@ const [out, url = "http://localhost:8736/"] = process.argv.slice(2), rate = 4800
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM }), page = await browser.newPage();
 await page.goto(url, { waitUntil: "domcontentloaded" });
 const { peak, data } = await page.evaluate(async (rate) => {
-  const [carol, recipe, AUDIO, SIM] = await Promise.all([import("/src/audio/carol.js"), import("/src/audio/recipe.js"),
+  const [fireworks, carol, recipe, AUDIO, SIM] = await Promise.all([import("/src/game/fireworks.js"), import("/src/audio/carol.js"), import("/src/audio/recipe.js"),
     fetch("/src/assets/audio.json").then((r) => r.json()), fetch("/src/content/simulation.json").then((r) => r.json())]);
-  const show = SIM.nativityShow, seconds = show.endS + 4;
-  const song = await carol.renderSong(OfflineAudioContext, AUDIO.villa.songs[show.song], (c) => recipe.seededNoise(c), { rate });
+  const show = SIM.nativityShow, seconds = show.endS + 8;
+  const rec = AUDIO.villa.songs[show.song].recording;
+  const song = rec ? await new OfflineAudioContext(2, 1, rate).decodeAudioData(await (await fetch("/" + rec)).arrayBuffer()) : await carol.renderSong(OfflineAudioContext, AUDIO.villa.songs[show.song], (c) => recipe.seededNoise(c), { rate });
   const ctx = new OfflineAudioContext(2, seconds * rate, rate);
   // la compresión del bus maestro del juego: una campana encima de la banda no satura
   const master = ctx.createDynamicsCompressor(); master.threshold.value = -8; master.ratio.value = 5; master.attack.value = 0.004; master.release.value = 0.18;
   master.connect(ctx.destination);
   const src = ctx.createBufferSource(), g = ctx.createGain();
   src.buffer = song; g.gain.value = show.musicLevel; src.connect(g); g.connect(master); src.start(0);
-  for (const [at, bell, k] of show.strikes) {
+  const shots = [];
+  for (let t = 0; t < seconds; t += 0.02) for (const [id, k] of fireworks.fireworkSounds(t - 0.02, t)) shots.push([t, id, k]);
+  for (const [at, bell, k] of [...show.strikes, ...shots]) {
     // cada toque, tocado aparte y puesto en su segundo
-    const one = new OfflineAudioContext(1, 5 * rate, rate);
+    const one = new OfflineAudioContext(2, 10 * rate, rate);
     recipe.playRecipe(one, one.destination, recipe.seededNoise(one), AUDIO.recipes[bell]);
     const b = ctx.createBufferSource(), v = ctx.createGain();
     b.buffer = await one.startRendering(); v.gain.value = k; b.connect(v); v.connect(master); b.start(at);

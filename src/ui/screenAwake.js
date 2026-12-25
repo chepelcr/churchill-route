@@ -14,13 +14,15 @@ const { idleS, checkS } = PROGRESSION.screenAwake;
 const native = isNative() ? registerPlugin("ScreenAwake") : null;
 let lock = null, asking = false, held = false, touched = 0;
 
+/** ¿Se está cargando un lugar? Entonces la pantalla no se apaga aunque todavía no se esté jugando. */
+export const loading = () => !!(state.parkWalkLoading || state.arriving);
 /** ¿Está pasando algo que se mira sin tocar la pantalla? */
 export function watching() {
   const w = state.parkWalk;
-  return !!(state.parkWalkLoading || state.arriving || state.shootout || w && (w.visit || w.intro || w.dance || w.bellPull || w.phase !== "walking" || lighting()));
+  return !!(loading() || (state.nativityShow && state.nativityShow.phase !== "stay") || state.shootout || w && (w.visit || w.intro || w.dance || w.bellPull || w.phase !== "walking" || lighting()));
 }
 /** ¿Tiene que quedarse encendida ahora? `playing`: la pantalla de juego está puesta (y no la pausa). */
-export const awakeNow = (playing, now, last = touched) => playing && !document.hidden && (watching() || now - last < idleS * 1000);
+export const awakeNow = (playing, now, last = touched) => !document.hidden && (loading() || playing && (watching() || now - last < idleS * 1000));
 
 async function hold(on) {
   if (native) { if (on !== held) { held = on; native.keepOn({ on }).catch(() => {}); } return; }

@@ -12,7 +12,8 @@ import { tuning } from "../../game/tuning.js";
 import { autoRenderZoneAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
-import { showOnStage } from "../../game/nativityShow.js";
+import { showFireworks, showOnStage } from "../../game/nativityShow.js";
+import { flash as burstLight, setupFireworks } from "./fireworks.js";
 import { CLOUD, CLOUD_INK, cloudAt, cloudFar } from "../../game/isleWalk.js";
 import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse } from "../../game/daynight.js";
 import { tornado as liveTornado } from "../../game/tornado.js";
@@ -67,7 +68,8 @@ const skyLightK = new Color();
 const moonWhite = new Color(0xf2f6ff), moonSky = new Color(0xbac9e4), moonBounce = new Color(0x8694b1);
 const eclipse = EFFECTS.sky.moon.eclipse;
 const redLight = new Color(eclipse.light), redSky = new Color(eclipse.sky), redBounce = new Color(eclipse.bounce);
-const moonTint = new Color();
+const moonTint = new Color(), flashInk = new Color();
+let fireworks = null;
 const day = new Color(PALETTE.day);
 // LA LUZ DE CADA HORA (`materials.json → captureLighting.phases`), mezclada con el continuo del cielo y la tormenta
 const PHASE_LIGHT = Object.fromEntries(Object.entries(PALETTE.phases).map(([k, v]) => [k, {
@@ -424,6 +426,18 @@ export function setupPerspective(canvas) {
     layer.style.visibility = "visible";
     collector.faceCrowd(camera);
     collector.reflectRides(scene, camera, !!state.parkWalk?.photo?.pending);
+    // LA PÓLVORA DEL NACIMIENTO alumbra a la gente, el suelo y el cielo con el color de cada bomba
+    const burst = showFireworks();
+    if (burst) fireworks ??= setupFireworks(scene);
+    if (fireworks) {
+      fireworks.update(burst, camera, renderer.domElement.height);
+      const k = burstLight.k;
+      if (k > 0.003) {
+        const was = sky.intensity; sky.intensity += 1.1 * k;
+        sky.color.multiplyScalar(was).lerp(flashInk.copy(burstLight.color).multiplyScalar(4.4), 0.6 * k).multiplyScalar(1 / sky.intensity);
+        sky.groundColor.multiplyScalar(was).lerp(flashInk.copy(burstLight.color).multiplyScalar(2.6), 0.5 * k).multiplyScalar(1 / sky.intensity);
+      }
+    }
     if (haze > 0) {
       // EL CIELO PRIMERO, el mundo encima: la niebla del mundo se funde con el horizonte de la bóveda
       cloudInk.set(CLOUD_INK).multiplyScalar(mix(1, 0.13, darkness)).lerp(sky3d.horizon, 0.3);
@@ -440,7 +454,8 @@ export function setupPerspective(canvas) {
       renderer.autoClear = true;
     } else renderer.render(scene, camera);
     // la foto a pie o la de la vuelta en el carrusel: las dos son lo que está en pantalla
-    capturePhoto(state.parkWalk?.photo || state.parkWalk?.visit?.snap, renderer.domElement, state.parkWalk?.place === "feria" ? "feria" : "mora");
+    if (state.nativityShow?.photo) capturePhoto(state.nativityShow.photo, renderer.domElement, "faro");
+    else capturePhoto(state.parkWalk?.photo || state.parkWalk?.visit?.snap, renderer.domElement, state.parkWalk?.place === "feria" ? "feria" : "mora");
     return true;
   }
 

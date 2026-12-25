@@ -174,15 +174,41 @@ function bellNote(ctx, dest, t0, hz, gain, partials) {
   }
 }
 
-// La pandereta: sólo las sonajas, ruido por arriba de los 6 kHz. Los cascabeles del trineo son lo mismo, más largo y
-// en una banda angosta.
-function jingle(ctx, dest, noise, t0, gain, loud, sleigh) {
+// LOS CASCABELES: un puñado de bolitas de metal en su mango. Cada sacudida son veinte cascabelitos, ninguno a la vez ni
+// de la misma nota, cada uno con sus tres parciales agudos que se apagan enseguida. Tres sacudidas distintas, sin azar.
+const shakes = new WeakMap();
+function shake(ctx, k) {
+  let made = shakes.get(ctx);
+  if (!made) shakes.set(ctx, made = []);
+  if (made[k]) return made[k];
+  const rate = ctx.sampleRate, n = Math.ceil(rate * 0.42), buf = made[k] = ctx.createBuffer(2, n, rate);
+  const L = buf.getChannelData(0), R = buf.getChannelData(1);
+  let seed = 0x2f6e2b1 + k * 7919;
+  const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let j = 0; j < 22; j++) {
+    const at = Math.floor(rate * 0.075 * rnd() ** 1.6), hz = 3100 + 2700 * rnd(), side = rnd(), loud = 0.5 + 0.5 * rnd();
+    for (const [ratio, level, dur] of [[1, 1, 0.3], [1.53, 0.7, 0.2], [2.31, 0.4, 0.11]]) {
+      const f = hz * ratio;
+      if (f > rate * 0.45) continue;
+      const w = 2 * Math.PI * f / rate, decay = Math.exp(-6.9 / (dur * rate)), end = Math.min(n, at + Math.ceil(dur * rate));
+      for (let i = at, e = level * loud * 0.13; i < end; i++, e *= decay) { const v = Math.sin(w * (i - at)) * e; L[i] += v * (1 - side * 0.7); R[i] += v * (0.3 + side * 0.7); }
+    }
+  }
+  return buf;
+}
+function sleighShake(ctx, dest, t0, gain, loud, k) {
+  const s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = shake(ctx, k % 3); g.gain.value = gain * (loud ? 2.6 : 1.9);
+  s.connect(g); g.connect(dest); s.start(t0);
+}
+
+// La pandereta: sólo las sonajas, ruido por arriba de los 6 kHz.
+function jingle(ctx, dest, noise, t0, gain, loud) {
   const s = ctx.createBufferSource();
   s.buffer = noise;
   const f = ctx.createBiquadFilter();
-  f.type = sleigh ? "bandpass" : "highpass"; f.frequency.value = sleigh ? 7800 : 6200;
-  if (sleigh) f.Q.value = 2.4;
-  const g = ctx.createGain(), dur = (loud ? 0.17 : 0.07) * (sleigh ? 1.5 : 1);
+  f.type = "highpass"; f.frequency.value = 6200;
+  const g = ctx.createGain(), dur = loud ? 0.17 : 0.07;
   g.gain.setValueAtTime(gain, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   s.connect(f); f.connect(g); g.connect(dest);
@@ -254,7 +280,8 @@ export function scheduleSong(ctx, dest, noise, song) {
         if (ch === ".") continue;
         const at = t0 + k * perBar * beat + i * step, g = gain * (ch === "X" ? 1.3 : 0.8);
         if (who === song.drum) drumHit(ctx, dest, noise, at, g);
-        else jingle(ctx, dest, noise, at, g, ch === "X", who === song.sleigh);
+        else if (who === song.sleigh) sleighShake(ctx, dest, at, g, ch === "X", k * steps.length + i);
+        else jingle(ctx, dest, noise, at, g, ch === "X");
       }
     }
   }

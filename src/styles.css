@@ -2027,6 +2027,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 /* EL NACIMIENTO (`NativityShow.jsx`): el telón, el resplandor y los textos de la cinemática */
 .nativity-show { position: fixed; inset: 0; z-index: 40; pointer-events: none; color: var(--lrc-cream); text-align: center; }
 .nativity-show > * { position: absolute; margin: 0; }
+.nativity-show > .boot-screen { position: fixed; z-index: 0; }
+.nativity-show > .nativity-skip { z-index: 1; }
 .nativity-curtain, .nativity-glow { inset: 0; opacity: 0; }
 .nativity-curtain { background: rgba(var(--shadow-rgb), 1); }
 .nativity-glow { background: radial-gradient(circle at 50% 55%, var(--lrc-cream) 0%, var(--lrc-gold) 34%, transparent 78%); mix-blend-mode: screen; }
@@ -2034,6 +2036,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .nativity-line { bottom: max(9vh, calc(env(safe-area-inset-bottom) + 18px)); font-size: clamp(20px, 5.4vmin, 40px); }
 .nativity-title { bottom: max(4vh, calc(env(safe-area-inset-bottom) + 10px)); font-size: clamp(32px, 10.5vmin, 88px); line-height: 1.05; color: var(--lrc-gold); }
 .nativity-skip { pointer-events: auto; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); min-height: 44px; }
+.nativity-stay { pointer-events: auto; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; padding: 0 14px; }
+.nativity-stay > span { flex-basis: 100%; order: -1; text-shadow: 0 1px 6px rgba(var(--shadow-rgb), 0.95); }
+.nativity-title:has(~ .nativity-stay) { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 62px); }
+/* con el teléfono de pie el título va arriba: abajo tapaba a la familia y a los botones */
+@media (orientation: portrait) { .nativity-title, .nativity-title:has(~ .nativity-stay) { bottom: auto; top: calc(max(4vh, env(safe-area-inset-top)) + 10px); } }
 .nativity-call span { text-align: left; }
 @keyframes nativity-in { from { opacity: 0; transform: translateY(14px); } }
 @media (prefers-reduced-motion: reduce) { .nativity-line, .nativity-title { animation: none; } }

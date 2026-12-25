@@ -10,7 +10,7 @@ import { usePhotoUrl } from "../LibraryCard.jsx";
 import Slots from "../Slots.jsx";
 
 const TABS = ["photos", "objects"];
-const caption = (t, photo) => `${t(photo.place === "feria" ? "library.feria" : "holiday.place")} · ${new Date(photo.date).toLocaleString()}`;
+const caption = (t, photo) => `${t({ feria: "library.feria", faro: "library.faro" }[photo.place] || "holiday.place")} · ${new Date(photo.date).toLocaleString()}`;
 
 function Tile({ photo, onOpen }) {
   const t = useT(), url = usePhotoUrl(photo);

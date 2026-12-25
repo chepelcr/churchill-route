@@ -370,17 +370,18 @@
     "musicLevel": 0.9,
     "startS": 2.2,
     "liveMin": 5,
-    "bellsS": 5.5,
+    "bellsS": 3,
+    "hushS": 10,
     "loadMaxS": 14,
     "probes": [31, 25, 16.8, 7.5, 0],
     "fadeS": 0.6,
     "dipS": 0.4,
-    "endS": 32,
+    "endS": 31.4,
     "birthS": 13.7,
     "glowS": 1.6,
-    "_peal": "El repique: [segundo, receta de `audio.json`, fuerza]. `strikes` son los toques dentro de la cinemática.",
+    "_peal": "El repique: [segundo, receta de `audio.json`, fuerza]. `strikes` son los toques dentro de la cinemática; los que pasan de `endS` son la campana mayor, cada vez más lejos: suenan sobre el final y, si uno se va antes, sobre el parque.",
     "peal": [[0, "catedral_mayor", 1], [0.7, "catedral_menor", 0.7], [1.05, "catedral_media", 0.75], [1.4, "catedral_menor", 0.7], [1.75, "catedral_media", 0.75], [2.1, "catedral_mayor", 1], [2.8, "catedral_menor", 0.7], [3.15, "catedral_media", 0.75], [3.5, "catedral_menor", 0.7], [3.85, "catedral_media", 0.75], [4.2, "catedral_mayor", 1], [5.6, "catedral_mayor", 0.9], [7, "catedral_mayor", 0.75], [8.4, "catedral_mayor", 0.55]],
-    "strikes": [[0.0, "catedral_mayor", 0.6], [0.98, "catedral_menor", 0.45], [1.96, "catedral_mayor", 0.5], [2.93, "catedral_media", 0.35], [4.89, "catedral_menor", 0.4], [6.85, "catedral_menor", 0.35], [8.8, "catedral_menor", 0.4], [10.76, "catedral_menor", 0.4], [11.74, "catedral_mayor", 0.5], [12.72, "catedral_media", 0.35], [13.7, "catedral_mayor", 0.9], [14.18, "catedral_menor", 0.4], [14.67, "catedral_mayor", 0.5], [15.16, "catedral_media", 0.4], [15.65, "catedral_menor", 0.45], [16.63, "catedral_mayor", 0.5], [17.12, "catedral_media", 0.35], [17.61, "catedral_menor", 0.45], [18.59, "catedral_mayor", 0.5], [19.57, "catedral_menor", 0.45], [20.54, "catedral_mayor", 0.6], [21.52, "catedral_menor", 0.55], [21.85, "catedral_media", 0.35], [22.5, "catedral_mayor", 0.55], [22.83, "catedral_media", 0.35], [23.15, "catedral_menor", 0.35], [23.48, "catedral_menor", 0.55], [23.8, "catedral_media", 0.35], [24.46, "catedral_mayor", 0.55], [24.78, "catedral_media", 0.35], [25.11, "catedral_menor", 0.35], [25.43, "catedral_menor", 0.55], [25.76, "catedral_media", 0.35], [26.41, "catedral_mayor", 0.55], [26.74, "catedral_media", 0.35], [27.07, "catedral_menor", 0.35], [27.39, "catedral_menor", 0.55], [27.72, "catedral_media", 0.35], [28.37, "catedral_mayor", 0.8], [28.7, "catedral_menor", 0.6], [29.02, "catedral_media", 0.6], [29.35, "catedral_mayor", 0.8], [29.67, "catedral_menor", 0.6], [30.0, "catedral_media", 0.6], [30.33, "catedral_mayor", 0.8], [31.3, "catedral_mayor", 0.6]],
+    "strikes": [[0.0, "catedral_mayor", 0.6], [0.98, "catedral_menor", 0.45], [1.96, "catedral_mayor", 0.5], [2.93, "catedral_media", 0.35], [4.89, "catedral_menor", 0.4], [6.85, "catedral_menor", 0.35], [8.8, "catedral_menor", 0.4], [10.76, "catedral_menor", 0.4], [11.74, "catedral_mayor", 0.5], [12.72, "catedral_media", 0.35], [13.7, "catedral_mayor", 0.9], [14.18, "catedral_menor", 0.4], [14.67, "catedral_mayor", 0.5], [15.16, "catedral_media", 0.4], [15.65, "catedral_menor", 0.45], [16.63, "catedral_mayor", 0.5], [17.12, "catedral_media", 0.35], [17.61, "catedral_menor", 0.45], [18.59, "catedral_mayor", 0.5], [19.57, "catedral_menor", 0.45], [20.54, "catedral_mayor", 0.6], [21.52, "catedral_menor", 0.55], [21.85, "catedral_media", 0.35], [22.5, "catedral_mayor", 0.55], [22.83, "catedral_media", 0.35], [23.15, "catedral_menor", 0.35], [23.48, "catedral_menor", 0.55], [23.8, "catedral_media", 0.35], [24.46, "catedral_mayor", 0.55], [24.78, "catedral_media", 0.35], [25.11, "catedral_menor", 0.35], [25.43, "catedral_menor", 0.55], [25.76, "catedral_media", 0.35], [26.41, "catedral_mayor", 0.55], [26.74, "catedral_media", 0.35], [27.07, "catedral_menor", 0.35], [27.39, "catedral_menor", 0.55], [27.72, "catedral_media", 0.35], [28.37, "catedral_mayor", 0.8], [28.7, "catedral_menor", 0.6], [29.02, "catedral_media", 0.6], [29.35, "catedral_mayor", 0.8], [29.67, "catedral_menor", 0.6], [30.0, "catedral_media", 0.6], [30.33, "catedral_mayor", 0.95], [31.63, "catedral_mayor", 0.74], [32.93, "catedral_mayor", 0.56], [34.23, "catedral_mayor", 0.41], [35.53, "catedral_mayor", 0.29], [36.83, "catedral_mayor", 0.19], [38.13, "catedral_mayor", 0.12], [39.43, "catedral_mayor", 0.07]],
     "_sky": "La hora y la luna de la cinemática, sea la hora que sea en la partida: recién entrada la noche la luna llena está a 31° sobre el este-noreste, detrás del Faro visto desde la playa.",
     "sky": { "at": 0.602, "moon": 0.5 },
     "_acts": "Cada acto: desde qué segundo, y sus claves [segundo, ojo u, v, alto, mira u, v, alto, apertura] en METROS del marco del pesebre o de la familia del Faro (+v es hacia donde miran las figuras). `clearM`: a cuántos metros a la redonda no se pinta a la gente que pasea, para que nadie se atraviese. `stills`: los cuadros fijos para quien pidió menos movimiento.",
@@ -406,18 +407,45 @@
         "keys": [
           [21.5, 3.5, -11.5, 6.4, -0.6, 7, 1.6, 62],
           [24.2, 12, 0.5, 3.8, -0.6, 0.5, 3.2, 58],
-          [26.6, 7, 11, 1.7, -0.8, -6, 6.6, 60],
-          [32.5, 4.6, 14.2, 1.4, -1, -9, 8.6, 62]
+          [26.6, 6.6, 11.5, 4.2, -0.8, -6, 5.4, 60],
+          [35.5, 4.6, 13.8, 4.8, -1, -9, 6.4, 63]
         ],
         "stills": [32]
       }
     },
+    "_fireworks": "LA PÓLVORA detrás del Faro (`src/game/fireworks.js`): `shells` son las escritas, [segundo en que revienta, tipo, tinta, u, v, alto, radio] en METROS del marco de la familia (-v es detrás de la torre, tierra adentro desde la cámara), y `encore` las que siguen saliendo, siempre iguales, mientras uno se queda: una cada `everyS`. Los tipos son los de `KINDS`.",
+    "fireworks": {
+      "riseS": 1.1,
+      "inks": { "rojo": "#ff3b4e", "oro": "#ffc24a", "verde": "#4dff88", "azul": "#4c8dff", "violeta": "#c55cff", "blanco": "#fff1d6" },
+      "shells": [
+        [27.0, "peonia", "rojo", -8, -92, 56, 21],
+        [27.9, "crisantemo", "oro", -64, -98, 62, 23],
+        [28.8, "aro", "azul", 16, -100, 60, 20],
+        [29.5, "palmera", "verde", -72, -92, 48, 23],
+        [30.33, "estrella", "oro", -2, -95, 66, 22],
+        [31.0, "peonia", "violeta", -58, -98, 68, 22],
+        [31.63, "crisantemo", "rojo", 20, -96, 52, 24],
+        [32.3, "chispas", "blanco", -12, -92, 62, 22],
+        [32.93, "aro", "verde", 22, -98, 66, 20],
+        [32.95, "aro", "violeta", -66, -98, 56, 20],
+        [33.6, "palmera", "oro", -4, -94, 58, 26],
+        [34.23, "peonia", "azul", 26, -92, 50, 21],
+        [34.5, "peonia", "rojo", -62, -92, 52, 21],
+        [35.1, "sauce", "oro", -6, -98, 76, 30],
+        [35.2, "sauce", "oro", 36, -100, 66, 26],
+        [35.3, "sauce", "oro", -76, -100, 66, 26]
+      ],
+      "encore": { "from": 37.6, "everyS": 1.25, "u": [-80, 36], "v": [-104, -90], "h": [46, 72], "r": [18, 27] }
+    },
+    "_photo": "AL FINAL LA ESCENA SE QUEDA en el Faro hasta que uno decide volver. «Tomarme una foto» para a tu personaje en la tarima: `spot` [u, v] en metros del marco de la familia, y `view` la cámara de la foto, como una clave sin su segundo.",
+    "photo": { "spot": [3.45, 1.2], "view": [3.6, 11.4, 3.7, 0.3, -5, 5.2, 62], "moveS": 1.2 },
     "_drummer": "Dónde se para el tamborilero durante la función: [u, v] en metros del pesebre y hacia dónde mira, en grados.",
     "drummer": [2.7, -5.4, -136],
     "_captions": "Los textos (`src/i18n`), con el segundo en que entran y salen. `title` es el del final.",
-    "captions": [["nativity.born", 14.8, 20.8]],
+    "captions": [["nativity.bells", 0.5, 5], ["nativity.born", 14.8, 20.8]],
     "title": 26.4,
     "_family": "JESÚS, MARÍA Y JOSÉ EN EL FARO, desde que nace el Niño hasta que termina la temporada: a cuántos metros de la torre [este, sur], hacia dónde miran (90° es el oeste, la playa), y las mismas figuras del pesebre (`domain/nativity.js`) sobre una tarima de `plinthM` [ancho, fondo, alto]. `solidM`: el círculo que no se atraviesa.",
-    "family": { "offM": [-25, 9], "angleDeg": 90, "plinthM": [8.4, 5.2, 0.45], "solidM": 4 }
+    "family": { "offM": [-25, 9], "angleDeg": 90, "plinthM": [8.4, 5.2, 0.45],
+      "crib": { "tiltDeg": 40, "yawDeg": 24, "scaleK": 1.2 }, "solidM": 4 }
   }
 }

@@ -33,16 +33,17 @@ const look = () => page.evaluate(() => {
   return { screen: document.body.dataset.gameScreen, phase: S?.phase, time: S?.time };
 });
 await page.goto(url + "?qr=feliz-navidad&nacimiento", { waitUntil: "commit" });
-let s, was;
+let s = {}, was;
 for (;;) {
-  await step(100); s = await look();
+  // cargando detrás del telón sólo importa el tiempo: pasos largos, menos cuadros que pintar
+  await step(s.phase === "load" || s.screen !== "playing" ? 700 : 150); s = await look();
   const now = s.screen + " " + s.phase;
   if (now !== was) console.log(was = now, secs());
   if (s.phase === "show") break;
   await new Promise((r) => setTimeout(r, 40));
-  if (Date.now() - began > 400e3) { console.error("no llegó a la función", s); process.exit(1); }
+  if (Date.now() - began > 1200e3) { console.error("no llegó a la función", s); process.exit(1); }
 }
-await page.addStyleTag({ content: ".nativity-skip{display:none}" });
+await page.addStyleTag({ content: ".nativity-skip,.nativity-stay{display:none}" });
 const first = Math.round(+from * FPS), last = Math.round(+to * FPS);
 for (let n = first - 2; n < last; n++) {
   // el tramo entra en su segundo, y las luces de la villa van con la función: los tramos empatan

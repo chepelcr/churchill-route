@@ -239,7 +239,7 @@ export default function ParkWalkControls() {
 }
 
 // Si el dispositivo no deja guardar en la Biblioteca, la foto se puede bajar igual.
-function DownloadPhoto({ blob, label }) {
+export function DownloadPhoto({ blob, label }) {
   return <button type="button" className="btn secondary" onClick={() => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

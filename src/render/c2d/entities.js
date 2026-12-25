@@ -1,3 +1,4 @@
+import { showGuest } from "../../game/nativityShow.js";
 import { rigBoxes, detailBody, displayBody, churchill } from "../vehicleModels.js";
 import { dressForVilla } from "../../avatar/holiday.js";
 import { walkEquipment, vehicleLantern } from "./villa.js";
@@ -912,6 +913,16 @@ function drawPlayer(p, veh) {
     paintCargo3d(R, state.vehicleKey, veh, veh.w / 2 / PX_PER_M, veh.h / 2 / PX_PER_M, 1, ACTORS.person3d.topM / AVATARS3D.gait.scale.humanM);
     R.flush();
   }
+}
+
+/** TU PERSONAJE EN LA FOTO DEL NACIMIENTO (`nativityShow.js → showGuest`), parado junto al Niño. */
+export function drawShowGuest() {
+  const at = showGuest(), SK = sink3d(), avatar = at && dressForVilla(state.player?.avatar, null, true);
+  if (!at || SK?.ground) return;
+  const chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
+  if (SK?.avatar && avatar && SK.avatar(at.owner, avatar, { ...at, seated: !!chair, chair })) return;
+  const driver = VEHICLE_REG.driver3d;
+  paintPerson3d({ x: at.x, y: at.y, ang: at.facing }, { body: driver.shirt, skin: driver.skin, hair: driver.hair, baseM: at.baseM });
 }
 
 export function drawParkWalk(walk, p, veh) {

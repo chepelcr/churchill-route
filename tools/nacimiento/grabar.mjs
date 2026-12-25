@@ -49,8 +49,9 @@ for (let n = first - 2; n < last; n++) {
   // el tramo entra en su segundo, y las luces de la villa van con la función: los tramos empatan
   await page.evaluate((t) => { const st = window.Game.state; if (st.nativityShow) st.nativityShow.time = t; st.villaClock = 100 + t; }, Math.max(0, (n - 1) / FPS));
   await step(DT);
-  if (n < first) continue;
-  const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 94 });
+  // en un tramo que empieza a media función, el texto que ya estaba no vuelve a aparecer
+  if (n < first) { if (first) await page.evaluate(() => document.getAnimations().forEach((a) => { if (a.animationName === "nativity-in") a.currentTime = 900; })); continue; }
+  const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 94, clip: { x: 0, y: 0, width: 540, height: 960, scale: +width / 540 } });
   fs.writeFileSync(path.join(dest, `${String(n).padStart(4, "0")}.jpg`), Buffer.from(data, "base64"));
   if (n % 60 === 0) console.log("cuadro", n, secs());
 }

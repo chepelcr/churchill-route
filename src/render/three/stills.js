@@ -23,6 +23,15 @@ export function askStill(key, spec) {
   if (J.out) { jobs.delete(id); return J.out; }
   return J.failed || broken ? false : null;
 }
+// LA PRECARGA (`game/preload.js`): en los menús las piezas se arman y se guardan aunque el jugador esté lejos.
+let kept = false, left = 1;
+export const keepStills = (on) => { kept = on; if (on) left = 1; };
+export const stillsKept = () => kept;
+/** Qué parte de las piezas grandes falta, de 0 a 1 (lo dice `attractions.js → warmStills`). No apura a nadie, a diferencia de `stillsBusy`. */
+export const stillsLeft = () => left;
+export const setStillsLeft = (k) => { left = k; };
+/** Olvidar lo pedido y no entregado: la partida empezó lejos y nadie lo va a recoger. */
+export function dropStills() { worker?.terminate(); worker = null; jobs.clear(); }
 /** Cuántos trozos ya armados faltan por poner en la escena (lo dice el recolector en cada pasada). */
 export const setPutting = (n) => { putting = n; };
 let asked = -Infinity;

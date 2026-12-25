@@ -42,14 +42,18 @@ export function isleFloor(x, y, z) {
   const level = isleLevel(); return level + isleOf(V).floorAt(...p, (z ?? level + I.landM) - level);
 }
 
-let warming = false;
+let warming = false, warmed = 0;
+/** Cuánto del suelo de la isla está calculado, de 0 a 1. */
+export const isleWarm = () => warmed;
 /** Ir calculando la isla —su suelo y su monte— en los ratos libres, por pedacitos, mientras uno todavía escoge en el menú. */
 export function warmIsle() {
   if (warming) return; warming = true;
   const idle = globalThis.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 30));
-  function* work() { const G = isleOf(V); yield; const [u0, v0, u1, v1] = G.box; for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u += 8) { for (let k = 0; k < 8; k++) G.height(u + k, v); yield; } forest(V); }
-  const it = work(), step = (d) => { while (d.timeRemaining() > 3) if (it.next().done) return; idle(step); };
-  idle(step);
+  function* work() { const G = isleOf(V); yield; const [u0, v0, u1, v1] = G.box; for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u += 8) { for (let k = 0; k < 8; k++) G.height(u + k, v); warmed = (v - v0) / (v1 - v0 + 1); yield; } forest(V); warmed = 1; }
+  // en un aparato lento nunca hay rato libre: pasado `WAIT_MS` se avanza igual, `SLICE_MS` a la vez
+  const WAIT_MS = 100, SLICE_MS = 12, it = work(), next = () => idle(step, { timeout: WAIT_MS });
+  const step = (d) => { const until = performance.now() + (d.didTimeout ? SLICE_MS : 0); while (d.timeRemaining() > 3 || performance.now() < until) if (it.next().done) return; next(); };
+  next();
 }
 
 /** ¿Se puede pisar (x, y) con los pies cerca de `z`? undefined si no es la isla. */

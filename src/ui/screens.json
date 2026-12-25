@@ -10,7 +10,7 @@
       "name": "Arranque",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "EL AGUA NO ESTÁ AQUÍ, y es la misma línea que la fila de herramientas de `title`: es el fondo de la secuencia entera, está en las dos fases y no hay ninguna decisión por pantalla en ella. Lo que el registro ordena son las dos pantallas que se muestran encima.",
+      "_why": "NI EL AGUA NI EL MAR QUE SUBE ESTÁN AQUÍ, y es la misma línea que la fila de herramientas de `title`: son el marco de la secuencia y no hay ninguna decisión por pantalla en ellos. Lo que el registro ordena son las dos pantallas que se muestran encima.",
       "slots": [
         {
           "id": "logo",
@@ -21,12 +21,6 @@
           "id": "art",
           "region": "main",
           "when": "showingLoad"
-        },
-        {
-          "id": "bar",
-          "region": "main",
-          "when": "showingLoad",
-          "note": "el ferry del muelle va montado en el borde del relleno — es la misma arte que `drawBoat`"
         },
         {
           "id": "loading",

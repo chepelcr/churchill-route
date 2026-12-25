@@ -427,3 +427,15 @@ class GroundAndSkyLayerTests(unittest.TestCase):
         self.assertEqual(self.doc["skyCover"]["phaseLight"]["night"], 0,
                          "de noche no hay sol que proyecte una sombra de nube")
         self.assertGreater(self.doc["skyCover"]["phaseLight"]["sunny"], 0)
+
+
+class BootTests(unittest.TestCase):
+    """EL ARRANQUE (`effects.json → view3d.preload`): la espera extra es corta."""
+
+    def setUp(self):
+        self.view = json.loads(read(EFFECTS))["view3d"]
+
+    def test_the_boot_never_waits_long(self):
+        self.assertGreater(self.view["preload"]["viewPx"], 0)
+        self.assertLessEqual(self.view["preload"]["extraMaxS"], 4,
+                             "quien va a Historia no paga una espera larga por la feria")

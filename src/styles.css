@@ -801,41 +801,43 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 @keyframes boot-art-in { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
 /* live water shimmer behind the whole boot (Pixi; the navy is the CSS bg) */
 .boot-water { position: absolute; inset: 0; width: 100%; height: 100%; }
-.boot-bar-wrap {
-  position: relative; width: min(60vw, 420px);
-  animation: boot-art-in 500ms ease-out 250ms both;
+/* EL MAR QUE SUBE (`ui/BootSea.jsx`): el contenedor mide la pantalla y va corrido hacia abajo; lo hondo sigue mucho más
+   abajo de su borde, para que al cubrirla no quede un hueco. `--sea-min` es lo mínimo que se ve: las cuatro crestas y, por
+   debajo de ellas, el lugar del texto, que se queda fijo abajo. */
+.boot-screen { --sea-min: 206px; --crest: 48px; --swell: 1; }
+@media (max-height: 520px) { .boot-screen { --sea-min: 136px; --crest: 32px; --swell: 0.55; } }
+.boot-screen.load.tide { padding-bottom: var(--sea-min, 206px); }   /* el nombre, centrado en lo que el mar deja libre */
+.boot-screen > .boot-sea { position: absolute; inset: 0; pointer-events: none; }
+.boot-wave { position: absolute; left: 0; width: 100%; height: 200%; }
+.boot-wave svg {
+  position: absolute; left: 0; top: 0; width: 200%; height: var(--crest, 48px); display: block;
+  animation: boot-drift 7s linear infinite;
 }
-.boot-bar {
-  width: 100%; height: 10px; border-radius: 999px;
-  background: rgba(var(--fg-rgb),0.12); border: 1px solid rgba(var(--fg-rgb),0.25);
-  overflow: hidden;
-}
-.boot-screen.load .boot-bar { background: var(--lrc-lagoon-wash); border-color: var(--lrc-lagoon-strong); }
-.boot-bar span {
-  display: block; height: 100%; width: 0; border-radius: 999px;
-  background: linear-gradient(90deg, var(--gold), var(--ember));
-  animation: boot-fill linear both;
-}
-@keyframes boot-fill { to { width: 100%; } }
-/* the muelle ferry rides the charge bar's fill edge, bobbing on the swell */
-.boot-boat {
-  position: absolute; left: 0; top: -24px;
-  margin-left: -34px;
-  animation-name: boot-boat; animation-timing-function: linear; animation-fill-mode: both;
-  pointer-events: none;
-}
-@keyframes boot-boat { from { left: 0; } to { left: 100%; } }
-.boot-boat svg { display: block; animation: boot-bob 1.3s ease-in-out infinite alternate; }
-@keyframes boot-bob {
-  from { transform: translateY(0) rotate(-1.6deg); }
-  to { transform: translateY(2.5px) rotate(1.6deg); }
-}
+.boot-wave::after { content: ""; position: absolute; inset: calc(var(--crest, 48px) - 1px) 0 0; background: currentColor; }
+.boot-wave__water { fill: currentColor; }
+.boot-wave__foam { fill: none; stroke: var(--lrc-cream); stroke-width: 2; opacity: 0.5; }
+.boot-wave--front .boot-wave__foam { opacity: 0.35; }
+.boot-wave--far { color: var(--lrc-lagoon-border); top: 0; }
+.boot-wave--far svg { animation-duration: 13s; }
+.boot-wave--mid { color: var(--lrc-sky); top: calc(20px * var(--swell, 1)); }
+.boot-wave--mid svg { animation-duration: 10s; animation-direction: reverse; }
+.boot-wave--near { color: var(--lrc-lagoon-strong); top: calc(46px * var(--swell, 1)); }
+.boot-wave--near svg { animation-duration: 8s; }
+.boot-wave--front { color: var(--lrc-ocean); top: calc(78px * var(--swell, 1)); }
+.boot-wave--front svg { animation-duration: 6s; animation-direction: reverse; }
+@keyframes boot-drift { to { transform: translateX(-50%); } }
+/* bajando: detrás ya está el menú, y ya se puede tocar */
+.boot-screen.ebb { background: none; pointer-events: none; }
+.boot-screen.ebb::before, .boot-screen.ebb > .boot-water { display: none; }
 .boot-loading {
-  font: 12px var(--font-ui); letter-spacing: 0.22em; color: var(--lrc-lagoon-ink);
-  animation: boot-art-in 500ms ease-out 350ms both;
+  font: 12px var(--font-ui); letter-spacing: 0.22em; color: var(--lrc-cream);
+  position: absolute; z-index: 1; left: 0; right: 0; text-align: center;
+  bottom: max(calc(26px * var(--swell, 1)), env(safe-area-inset-bottom)); transition: opacity 0.4s;
+  animation: boot-art-in 500ms ease-out 900ms backwards;   /* espera a que haya mar detrás */
 }
+.boot-loading.gone { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .boot-logo, .boot-lockup, .boot-bar-wrap, .boot-loading, .boot-boat svg { animation: none; }
+  .boot-logo, .boot-lockup, .boot-loading, .boot-wave svg { animation: none; }
   .boot-screen::before { transition: none; }
 }
 
@@ -1711,7 +1713,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
  border-bottom:2px solid var(--honey);
 }
 .villa-season .title-page .mode .sw { box-shadow:5px -3px 0 -1px var(--lrc-papaya-ink),-3px -5px 0 -2px var(--lrc-lagoon-strong); }
-.villa-season .boot-bar span { background:repeating-linear-gradient(-48deg,var(--lrc-papaya-ink) 0 10px,var(--lrc-cream) 10px 18px); }
 .villa-season .panel { border-top:3px solid var(--honey); }
 @media(max-height:470px) {
   .holiday-trim:not(.holiday-boot) { transform:scaleY(.37); }

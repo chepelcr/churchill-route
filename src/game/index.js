@@ -10,7 +10,7 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
 import { villaEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
-import { warmIsle } from "./isleWalk.js";
+import { preloadHeld, preloadParts, preloadPlaces, preloadProgress, preloadTick } from "./preload.js";
 import { rideIds } from "./feriaVisit.js";
 import { economy } from "./economy.js";
 import { t } from "../i18n/index.js";
@@ -74,6 +74,7 @@ function loop(t) {
   // muchos en segundos (`t * 0.7`, o el `spin` de la feria en vueltas/segundo).
   // Estos últimos corrían MIL VECES rápido — la rueda de Chicago daba 1200 rpm
   // y el resto hacía alias, que se lee como ruido y no como un error.
+  preloadTick(t);
   render(t / 1000);
   requestAnimationFrame(loop);
 }
@@ -235,14 +236,16 @@ export const Game = {
   // LOS PORTONES QUE SE ABREN SOLOS (`gates.js`): su estado vive en el módulo, así que un check de tools/
   // (`smoke-gate.mjs`) no tiene otra manera de afirmar que abrió, que cerró y que choca
   gates: { list: worldGates, open: gateOpen, leaves: gateLeaves, collide: collideGates },
-  attachCanvas, attachTouch, setAttract,
+  attachCanvas, attachTouch,
+  // con el menú vuelve la precarga de la feria y la villa (`preload.js`)
+  setAttract: (on) => { setAttract(on); if (on) preloadPlaces(); },
   enterShootout,
   toggleParkWalk, orbitParkWalk, zoomParkWalk, parkWalkAvailable, parkWalkNearVehicle, setParkWalkStick,
   // con la oferta a la vista, Three.js se va cargando (salvo con 2D en todo el mapa): el toque no espera la descarga
   // …y tu personaje se va tallando (`avatar/models.js`), para que al bajarte ya esté
   sfx,   // para las pruebas y la consola: qué está sonando (`sfx.mix`)
   setDjStream: (url) => sfx.setDjStream(url),
-  warmIsle,
+  preloadPlaces, preloadProgress, preloadHeld, preloadParts,
   prefetchParkWalk: () => { prefetchParkPerspective(); prefetchModel(state.player?.avatar); },
   // EL JUGADOR (`profile.js`): la UI lo pone al arrancar y al editar, el sim lo lee de `state.player`
   setPlayer: (player) => {

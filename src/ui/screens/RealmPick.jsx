@@ -19,8 +19,7 @@ const REALMS = [
 const DIRECT = { penalties: "penalties.nogl", feria: "realm.feria.error", villa: "realm.villa.error" };
 
 export default function RealmPick({ onPick, onBack, onDirect }) {
-  // lo de la feria se va adelantando mientras se escoge
-  useEffect(() => { Game.prefetchParkWalk(); Game.warmIsle(); }, []);
+  useEffect(() => Game.preloadPlaces(true), []);   // la feria y la villa se van adelantando mientras se escoge
   const t = useT();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);

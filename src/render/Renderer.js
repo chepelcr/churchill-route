@@ -83,7 +83,7 @@ export function worldRenderMode() {
 
 let canvas = null, perspective = null, pendingPerspective = null;
 let captureView = null, visibleView = null, fade = 0, lastTime = null;
-let blendCanvas = null;
+let blendCanvas = null, perspectiveFailed = false;
 let walkHudBlend = 0;
 const WORLD_BLEND_SECONDS = 0.36;
 const SHOT_DESCENT_S = FOOTBALL.penalties.world.descentS;
@@ -97,7 +97,7 @@ function ensurePerspective() {
   if (canvas && !perspective && !pendingPerspective) {
     pendingPerspective = import("./three/index.js").then((three) => {
       perspective = three.setupPerspective(canvas);
-    }).catch(error => console.error("No se pudo iniciar la cámara de grabación", error));
+    }).catch(error => { perspectiveFailed = true; console.error("No se pudo iniciar la cámara de grabación", error); });
   }
 }
 
@@ -106,6 +106,9 @@ export async function prepareParkPerspective() {
   await pendingPerspective;
   return !!perspective;
 }
+
+/** ¿Está la escena 3D? `null` si no se pudo. */
+export const perspectiveReady = () => (perspectiveFailed ? null : !!perspective);
 
 /** Con la oferta de bajarse a la vista se va cargando Three.js — salvo que se haya escogido 2D en todo el mapa:
  *  quien lo escogió no quiere cargar el 3D por pasar junto al parque; se carga recién al tocar «Bajarte». */

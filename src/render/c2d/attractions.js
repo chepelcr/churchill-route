@@ -47,6 +47,7 @@ import ACTORS_REG from "../../assets/actors.json" with { type: "json" };
 import { avatarInks, lookFor, performerLook } from "../../avatar/index.js";
 import { paintAvatarSprite } from "./avatar2d.js";
 import { eye3d, sink3d, sinkAt } from "../sink3d.js";
+import { setStillsLeft, stillsKept } from "../three/stills.js";
 import { LIVE } from "./world3dLive.js";
 import { deckLevel } from "../../domain/feriaDeck.js";
 import { toIsle } from "../../game/isleWalk.js";
@@ -196,13 +197,16 @@ LIVE.emitLight = emitLight; LIVE.hexRgb = hexRgb; LIVE.deckZ = () => deckLevel(W
 function standOf(A, V, r, rot) { const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r), c = Math.cos(rot), s = Math.sin(rot); return [A.x + ou * c - ov * s, A.y + ou * s + ov * c]; }
 /** LA ISLA SE VA ARMANDO ANTES DE VERLA (`three/stills.js`): al acercarse a la feria ya está lista, y el juego no se detiene. */
 function warmStills() {
+  const kept = stillsKept(); let all = 0, done = 0;
   for (const A of W.ATTRACTIONS) {
-    const spec = ASSETS[A.kind], V = spec?.view3d; if (!V || !FAR.has(V.form) || Math.hypot(A.x - state.p.x, A.y - state.p.y) > EFFECTS.view3d.stills.warmM * PX_PER_M || !W.tileResident(A.x, A.y)) continue;
+    const spec = ASSETS[A.kind], V = spec?.view3d; if (!V || !FAR.has(V.form)) continue;
+    all++; if ((!kept && Math.hypot(A.x - state.p.x, A.y - state.p.y) > EFFECTS.view3d.stills.warmM * PX_PER_M) || !W.tileResident(A.x, A.y)) continue;
     const SK = sinkAt(A.x, A.y); if (!SK?.fixedRig) continue;
     const rot = A.ang != null ? A.ang + FACING_OFFSET[spec.facing || "+x"] : 0, [x, y] = standOf(A, V, attractionR(A), rot), it = A._still;
     if (it?.x !== x || it.y !== y || it.angle !== rot) A._still = { x, y, angle: rot };
-    SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, null, { pixel: V.pixel, still: stillOf(A, V), ahead: true });
+    if (SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, null, { pixel: V.pixel, still: stillOf(A, V), ahead: true })) done++;
   }
+  if (all) setStillsLeft(1 - done / all);
 }
 /** Una forma en 3D, en dos aparejos: lo quieto, que el sumidero guarda armado, y lo que se mueve, que se rearma cada cuadro. */
 function runForm(form, A, x, y, rot, V, data) {

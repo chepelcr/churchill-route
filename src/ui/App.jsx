@@ -64,6 +64,7 @@ export default function App() {
   // screens: boot (every launch) | intro (first run only) | title | stagepick |
   //          brief | playing | paused | over | settings | supporters | shop | vehpick
   const [screen, setScreen] = useState(UI_SCREEN.BOOT);
+  const [booting, setBooting] = useState(true);   // el arranque sigue encima mientras su mar baja (`BootScreen.jsx`)
   const [portrait, setPortrait] = useState(needsRotation);
   const [allowPortrait, setAllowPortrait] = useState(false);
   const showRotatePrompt = portrait && !allowPortrait;
@@ -125,7 +126,7 @@ export default function App() {
   };
 
   function leaveBoot() {
-    if (PLACES.includes(launch?.to)) { Game.prefetchParkWalk(); Game.warmIsle(); }   // el lugar se va cargando mientras se crea el perfil
+    if (PLACES.includes(launch?.to)) Game.preloadPlaces(true);   // el lugar se va cargando mientras se crea el perfil
     if (!needsOnboarding()) setScreen(launch ? UI_SCREEN.LAUNCH : UI_SCREEN.TITLE);
     else if (launch) openProfileWelcome();
     else if (tutorialPlayed() || introSeen()) openProfileWelcome();
@@ -444,7 +445,7 @@ export default function App() {
     <>
       <canvas ref={canvasRef} id="game-canvas"></canvas>
       {screen === UI_SCREEN.RAILWAY && <RailwayMode onBack={() => setScreen(UI_SCREEN.TITLE)} />}
-      {screen === UI_SCREEN.BOOT && <BootScreen hold={showRotatePrompt} onDone={leaveBoot} />}
+      {booting && <BootScreen hold={showRotatePrompt} onCovered={leaveBoot} onDone={() => setBooting(false)} />}
       {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK || screen === UI_SCREEN.LAUNCH || screen === UI_SCREEN.PROFILE || screen === UI_SCREEN.AVATAR || screen === UI_SCREEN.LIBRARY || screen === UI_SCREEN.PAUSED) && (
         <div className="screen-anim" key={screen}>
           {screen === UI_SCREEN.INTRO && <IntroScreen onDone={openProfileWelcome} />}
@@ -512,7 +513,7 @@ export default function App() {
         </div>
       )}
       {screen === UI_SCREEN.PLAYING && <NativityStage />}
-      <NativityNotice screen={arrival ? null : screen} onVilla={visitVilla} />
+      <NativityNotice screen={arrival || booting ? null : screen} onVilla={visitVilla} />
       {screen === UI_SCREEN.PLAYING && !showOwnsFrame() && <><ParkWalkControls /><HUD onPause={() => setScreen(UI_SCREEN.PAUSED)} onPenalties={() => setScreen(UI_SCREEN.PENALTIES)} />{!Game.state.parkWalk && <TouchControls />}{Game.state.tutorial && <TutorialOverlay />}</>}
       {/* El pasaje va SOBRE el mundo, no en el grupo de menús: la cortina de
           agua tiene que tapar el canvas vivo, y la pregunta se hace de pie en

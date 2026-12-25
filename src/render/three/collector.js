@@ -23,7 +23,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { state as gameState } from "../../game/state.js";
 import { tunnelBounds } from "../../game/municipalTunnel.js";
 import { Faces, chunkMesh, uploadDynamic } from "./geometry.js";
-import { askStill, hurried, setPutting } from "./stills.js";
+import { askStill, hurried, setPutting, stillsKept } from "./stills.js";
 import { createHolidayRide } from "./holidayRide.js";
 import { meshRig, nullRig } from "./rigMesh.js";
 import { roofDecalMeshes, roofTextMesh } from "./roofText.js";
@@ -380,7 +380,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       const cached = statics.get(key);
       const lights = statics.get(lightKey);
       if (cached?.item === item && cached.z === z) {
-        if (ahead) return;
+        if (ahead) return !cached.feed;
         for (const it of [cached, lights]) if (it) { it.seen = frame; it.mesh.visible = true; }
         for (const put of cached.decals) put();      // los letreros se entregan cada cuadro
         return !cached.feed;
@@ -590,7 +590,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   }
   const upload = uploadDynamic;
   function feedStills() {
-    let left = 0, room = hurried() ? STILLS.hurryChunks : STILLS.chunksPerFrame;
+    let left = 0, room = hurried() || stillsKept() ? STILLS.hurryChunks : STILLS.chunksPerFrame;
     for (const it of statics.values()) {
       if (!it.feed) continue;
       for (; room > 0 && it.feed.length; room--) { const m = chunkMesh(it.feed.pop(), it.material); m.castShadow = it.shadow; m.receiveShadow = true; it.mesh.add(m); }
@@ -598,8 +598,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     }
     setPutting(left);
   }
-  // lo del hilo aparte no se suelta al perderse de vista, sólo al irse lejos
-  const gone = (it) => (it.held ? Math.hypot(gameState.p.x - it.item.x, gameState.p.y - it.item.y) / ppm > STILLS.keepM : frame - it.seen > KEEP_FRAMES);
+  // lo del hilo aparte no se suelta al perderse de vista, sólo al irse lejos (y en los menús, ni así: `stills.js → keepStills`)
+  const gone = (it) => (it.held ? !stillsKept() && Math.hypot(gameState.p.x - it.item.x, gameState.p.y - it.item.y) / ppm > STILLS.keepM : frame - it.seen > KEEP_FRAMES);
   function end() {
     // un aparejo que el pintor no vació con `flush()` se entrega igual
     for (const flush of pending) flush();

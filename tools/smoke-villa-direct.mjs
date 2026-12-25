@@ -11,6 +11,7 @@ try {
   await onboard(page);
   await page.addInitScript(() => {
     localStorage.setItem("churchill_lang_v1","es");
+    localStorage.setItem("churchill_nativity_v1", "navidad-mora-2026");   // la función ya vista: aquí se prueba la bajada
     // La prueba es visual y de interacción.
     window.AudioContext = window.webkitAudioContext = undefined;
   });
@@ -18,6 +19,7 @@ try {
   await page.route("**/v1/seasons/active*", route => process.argv[3]
     ? route.fulfill({path:process.argv[3],contentType:"application/json",headers:{"access-control-allow-origin":"*"}})
     : route.fulfill({status:503}));
+  await page.addLocatorHandler(page.locator(".nativity-notice"), () => page.locator(".nativity-notice .reward-actions button").last().click());
   await page.goto(process.argv[2]);
   await page.locator(".modes .mode").nth(1).tap();
   const button = page.locator('[data-realm="villa"]');

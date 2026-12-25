@@ -384,9 +384,19 @@ export const WORLD2D = (function () {
     const EVICT = KEEP_RADIUS + 2;
     for (const [key, t] of tiles) {
       if (t instanceof Promise) continue;
-      if (Math.abs(t.tc - cc) > EVICT || Math.abs(t.tr - cr) > EVICT) tiles.delete(key);
+      if ((Math.abs(t.tc - cc) > EVICT || Math.abs(t.tr - cr) > EVICT) && !isHeld(t)) tiles.delete(key);
     }
   }
+
+  // LO GUARDADO: ventanas que no se sueltan aunque la cámara ande lejos (`game/preload.js`), hasta `release(id)`.
+  const held = new Map(); // id → [columna0, fila0, columna1, fila1]
+  const isHeld = (t) => { for (const [c0, r0, c1, r1] of held.values()) if (t.tc >= c0 && t.tc <= c1 && t.tr >= r0 && t.tr <= r1) return true; return false; };
+  function hold(id, x, y, viewW, viewH) {
+    const at = (v) => (v / TILE_PX) | 0;
+    held.set(id, [at(x - viewW / 2) - 1, at(y - viewH / 2) - 1, at(x + viewW / 2) + 1, at(y + viewH / 2) + 1]);
+    return ready(x, y, viewW, viewH);
+  }
+  const release = (id) => held.delete(id);
 
   function ready(x, y, viewW = TILE_PX, viewH = TILE_PX) {
     return ensureView(x - viewW / 2, y - viewH / 2, x + viewW / 2, y + viewH / 2, 1);
@@ -735,7 +745,7 @@ export const WORLD2D = (function () {
     DISTRICTS, LANDMARKS, CUSTOMERS, STAGES, EDITOR_UI, EDITOR_CONTENT,
     WATERS, BEACHES, LAND_POLYS, HILLS, BRIDGE, ESTUARY, PIERS, STADIUMS, BALNEARIO, PUNTA, CENTRO, KIOSK_PATHS, PLAZAS, GREENS, MALECON, ATTRACTIONS, FERIA, CUADRAS, SURFACE_STYLES, EDITOR_FEATURES, POIS, PARCELS, FERRIES, FIELDS, SIGNS, LIGHTS, ROOFS, NPCS, COIN_SPAWNS, WEATHER_ZONES,
     // streaming lifecycle
-    ready, update, ensureView, visibleTiles, residentElevationTiles,
+    ready, update, hold, release, ensureView, visibleTiles, residentElevationTiles,
     loadTile, tileResident, lampsIn,
     // queries
     surfaceAt, onRoad, onPaseo, inWater, onBeach, onElevated, driveUnderAt,

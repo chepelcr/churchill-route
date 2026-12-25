@@ -67,6 +67,9 @@ export function prefetchModel(profile) {
   if (profile) modelFor(profile);
 }
 
+/** ¿Ya está tallado? (o no se pudo: tampoco hay que esperarlo) */
+export const modelReady = (profile) => !profile || cache.get(avatarKey(profile))?.pending === false;
+
 /**
  * Una vez por cuadro: sin worker, talla UNO de la fila. Devuelve cuántos faltan. `now` avanza el reloj del
  * caché (lo que no se pide en mucho tiempo es lo primero que se suelta).

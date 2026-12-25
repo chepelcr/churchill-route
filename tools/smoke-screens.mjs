@@ -74,8 +74,7 @@ await arrives(".boot-loading");
 if (!await page.evaluate(() => window.__sawLogo)) fail("boot.logo: `.boot-logo` no salió nunca");
 await seen(".boot-lockup .boot-emblem", 1, "boot.art (emblema junto al nombre)");
 await seen(".boot-title .brand-title__line", 2, "boot.art (título oficial)");
-await seen(".boot-bar", 1, "boot.bar");
-await seen(".boot-boat svg", 1, "boot.bar (ferry)");
+await seen(".boot-wave", 4, "boot (el mar es el marco, no un slot)");
 await seen(".boot-loading", 1, "boot.loading");
 report.push("boot");
 

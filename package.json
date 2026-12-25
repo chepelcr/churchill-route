@@ -27,6 +27,8 @@
     "smoke:crossing": "node tools/smoke_crossing.mjs",
     "smoke:passage": "node tools/smoke_passage.mjs",
     "smoke:gate": "node tools/smoke-gate.mjs",
+    "smoke:preload": "node tools/smoke-preload.mjs",
+    "bench:arrival": "node tools/bench-arrival.mjs",
     "smoke:screens": "node tools/smoke-screens.mjs",
     "smoke:cull": "node tools/smoke-cull.mjs",
     "smoke:walkperf": "node tools/smoke-walk-perf.mjs",

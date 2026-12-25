@@ -32,13 +32,14 @@ import { countryCloth, flagSpec, queueFlag } from "./flag3d.js";
 import { drawWaterAll } from "./ground.js";
 import { CANO_PX } from "./streets.js";
 import { paintBeacon, paintDiffuseGlow, paintMaleconPattern } from "./systemShapes.js";
-import { paintEsplanade, BALDOSA_PX } from "./malecon.js";
+import { drawFaroBeds } from "./faroBeds.js";
+import { paintBandFloor, paintEsplanade, BALDOSA_PX } from "./malecon.js";
 import { drawFaroPlay } from "./faroPlay.js";
 import { drawFaroGarden } from "./faroGarden.js";
 import WATER from "../../assets/water.json" with { type: "json" };
 import { fanOutline, waveOutline } from "../../domain/faroLights.js";
 import { piece } from "./rigPiece.js";
-import { DOOR_ANG, FARO as FAROL, PLAZA_R, faroBeds, inBed, plazaPath } from "../../domain/faro.js";
+import { DOOR_ANG, FARO as FAROL, PLAZA_R, plazaPath } from "../../domain/faro.js";
 import { insideFaro } from "../../game/faroWalk.js";
 import { parkWalkFeet } from "../../game/parkWalk.js";
 import { bodyAt, bodyTopOffset, domeOutline, queueBody, queueBodyLike } from "./bodies.js";
@@ -140,13 +141,15 @@ function riprapGeom(line) {
 function classify(line, k) {
   const V = riprapGeom(line);
   if (V.side[k]) return;
+  if (line.mode === "wall") { V.side[k] = 1; V.mode[k] = "wall"; return; }   // un murito suelto (el remate de la punta norte)
+  if (line.land) { V.side[k] = line.land; V.mode[k] = line.mode; return; }   // la línea dice de qué lado está la acera (`emit_malecon_end.py`)
   const x = line.pts[k * 2], y = line.pts[k * 2 + 1], d = line.w * 0.9;
   const a = bandAt(x + V.nx[k] * d, y + V.ny[k] * d), b = bandAt(x - V.nx[k] * d, y - V.ny[k] * d);
   const head = (W.PUNTA.heads || []).find((h) => Math.hypot(x - h.x, y - h.y) < h.r + 3);   // el círculo de la punta no está en el ráster
   const side = head ? ((head.x - x) * V.nx[k] + (head.y - y) * V.ny[k] > 0 ? 1 : -1) : a ? 1 : b ? -1 : 1, land = a || b || (head && "esp");
   // LA PIEDRA ES PARED SÓLO MIENTRAS HAYA ZONA VERDE del otro lado; donde el verde se acaba empieza la explanada del Faro con sus
   // malecones, y ahí la piedra BAJA en talud a la arena o al agua: la explanada queda elevada
-  V.side[k] = side; V.mode[k] = land !== "esp" && x > greenFrom() ? "wall" : "slope";
+  V.side[k] = side; const g = -side * 2.6 * W.PX_PER_M; V.mode[k] = line.mode || (x > greenFrom() && (land !== "esp" || onGreen(x + V.nx[k] * g, y + V.ny[k] * g)) ? "wall" : "slope");
 }
 let _green = null;
 const greenFrom = () => (_green ??= Math.min(...(W.PUNTA.greens || []).flatMap((q) => q.pts.filter((_, i) => i % 2 === 0))));
@@ -311,7 +314,7 @@ export function edgeRails(line) {
     // en la punta de un malecón la baranda sigue SU círculo, con el tubo doblado: un tramo corto en cada punto y el paral donde toca
     const h = (W.PUNTA.heads || []).find((h) => Math.hypot(line.pts[k * 2] - h.x, line.pts[k * 2 + 1] - h.y) < h.r + 0.05);
     if (h) { const dx = line.pts[k * 2] - h.x, dy = line.pts[k * 2 + 1] - h.y, q = (h.r - R.insideM * ppm) / (Math.hypot(dx, dy) || 1); x = h.x + dx * q; y = h.y + dy * q; }
-    if (e.mode === "wall" || barred(line.pts[k * 2] + e.nx * 2.5 * ppm, line.pts[k * 2 + 1] + e.ny * 2.5 * ppm)) { run = null; continue; }
+    if (e.mode === "wall" || k > (line.railN ?? Infinity) || barred(line.pts[k * 2] + e.nx * 2.5 * ppm, line.pts[k * 2 + 1] + e.ny * 2.5 * ppm)) { run = null; continue; }
     if (!run) { runs.push((run = [[x, y]])); last = 0; continue; }
     if (h) { const [a, b] = run[run.length - 1]; last += Math.hypot(x - a, y - b); const post = last >= R.postEveryM * ppm; run.push([x, y, !post]); if (post) last = 0; continue; }
     const [px, py] = run[run.length - 1], d = Math.hypot(x - px, y - py), turn = k + 1 < n && Math.abs(e.nx * riprapAt(line, k + 1).ny - e.ny * riprapAt(line, k + 1).nx) > 0.45;
@@ -381,23 +384,6 @@ function paintManta(path, K, x, y, ang) {
     ctx.strokeStyle = K.joint; ctx.lineWidth = 0.035 * ppm; ctx.stroke(path._joints);
   }
   ctx.strokeStyle = K.border; ctx.lineWidth = K.borderM * 2 * ppm; ctx.stroke(path); ctx.restore();
-}
-// LAS ISLAS DE ARENA de los lados del abanico: la arena con su grano; los arbustos y el zacate se levantan en `faroGarden.js`
-let faroSand = null;
-function drawFaroBeds(view) {
-  const f = W.landmarkById("faro"), G = FAROL.grounds, ppm = W.PX_PER_M; if (!f || !seenDisc(view, f.x, f.y, 50 * ppm)) return;
-  if (faroSand?.x !== f.x) {
-    const c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG), at = (u, v) => [f.x + (u * c - v * s) * ppm, f.y + (u * s + v * c) * ppm], path = new Path2D(), grain = G.sand.grain.map(() => new Path2D());
-    for (const B of faroBeds) {
-      B.ring.forEach((p, i) => path[i ? "lineTo" : "moveTo"](...at(...p))); path.closePath();
-      const us = B.ring.map((p) => p[0]), vs = B.ring.map((p) => p[1]), u0 = Math.min(...us), v0 = Math.min(...vs), w = Math.max(...us) - u0, h = Math.max(...vs) - v0;
-      for (let i = 0; i < w * h * G.sand.grainPerM2; i++) { const u = u0 + hash01(i * 1.37 + v0) * w, v = v0 + hash01(i * 2.11 + 5) * h; if (!inBed(u, v)) continue; const [x, y] = at(u, v), r = 0.12 + hash01(i * 3.3) * 0.3, P = grain[i % grain.length]; P.moveTo(x + r, y); P.arc(x, y, r, 0, Math.PI * 2); }
-    }
-    faroSand = { x: f.x, path, grain };
-  }
-  const P = plazaOf(); ctx.save(); if (P.floor) ctx.clip(P.floor, "evenodd");
-  ctx.fillStyle = G.sand.ink; ctx.fill(faroSand.path); G.sand.grain.forEach((ink, i) => { ctx.fillStyle = ink; ctx.fill(faroSand.grain[i]); });
-  ctx.strokeStyle = G.sand.edge; ctx.lineWidth = 0.22 * ppm; ctx.stroke(faroSand.path); ctx.restore();
 }
 // los tres reflectores del pie: lo que riegan en el piso (la pared la baña `three/faroWash.js`)
 registerLampSource((view) => {
@@ -841,7 +827,7 @@ function drawPunta(view, t = 0) {
     if (!q.bed || q.bed.length < 6 || !seenPts(view, q, q.ring || q.bed)) continue;
     // el parqueo: la acera de la calle que rodea la bahía y el segmento que cuelga de ella, del mismo
     // concreto; encima la lente roja. La bahía y su caño van después de las calles (drawPuntaStreetside)
-    if (q.ring) { if (!q._ringP) q._ringP = flatPath(q.ring, true); if (!paintEsplanade(q._ringP)) { ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); } }
+    if (q.ring) { if (!q._ringP) q._ringP = flatPath(q.ring, true); if (!paintBandFloor("punta_parque", q._ringP, view)) { ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); } }
     // el rojo lleva el MISMO mosaico que el malecón que lo rodea: la misma retícula de baldosas, en el
     // marco de esa banda, para que las juntas sigan de un piso al otro
     if (!q._bed) q._bed = flatPath(q.bed, true);
@@ -849,7 +835,7 @@ function drawPunta(view, t = 0) {
     if (band) paintMaleconPattern(ctx, band, view, M.figures.mosaic, q._bed, BALDOSA_PX);
   }
   // la acera que rodea las bahías sueltas (la del Faro), antes de la calle como la del parqueo
-  for (const q of P.bays || []) { if (!q.ring || !seenPts(view, q, q.ring)) continue; if (!q._ringP) q._ringP = flatPath(q.ring, true); ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); }
+  for (const q of P.bays || []) { if (!q.ring || !seenPts(view, q, q.ring)) continue; if (!q._ringP) q._ringP = flatPath(q.ring, true); if (!paintEsplanade(q._ringP)) { ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); } }
   if (!flatUnseen()) for (const line of P.riprap || []) if (seenPts(view, line, line.pts, RR.slopeWM * W.PX_PER_M + PIECE_MARGIN_PX)) { paintRiprap(line, view); paintRails(line, view); }
   for (const h of P.heads || []) if (seenDisc(view, h.x, h.y, h.r)) drawRoundBench(h.x, h.y, M.head, BENCH3D);
 
@@ -864,7 +850,7 @@ function drawPunta(view, t = 0) {
     ctx.strokeStyle = M.kerb; ctx.lineWidth = 1.5; ctx.stroke(g._path);
   }
   // los dos pisos: recortados a SU malecón, para que nada se salga a la calle
-  drawFaroBeds(view); drawFaroPlaza(view); drawFaroGarden(view); drawFaroPlay(view, lastT / 1000); drawFaroStrips(view);
+  drawFaroBeds(view, plazaOf().floor); drawFaroPlaza(view); drawFaroGarden(view); drawFaroPlay(view, lastT / 1000); drawFaroStrips(view);
   for (const f of P.fans || []) {
     if (!seenDisc(view, f.x, f.y, 14 * ppm)) continue;
     paintManta(mantaOf(f), M.fan, f.x, f.y, f.ang);
@@ -1045,6 +1031,7 @@ function drawPuntaStreetside(view) {
     // el caño de la calle sigue el canto de la bahía, como en cualquier cordón: una banda más oscura
     // trazada antes del asfalto, con topes rectos
     ctx.save(); ctx.clip(q._canoClip); ctx.lineCap = "butt"; ctx.lineJoin = "miter"; ctx.strokeStyle = MATERIALS.street.cano; ctx.lineWidth = 2 * CANO_PX; ctx.stroke(q._canoP); ctx.restore();
+    if (q.cover) { q._coverP ??= flatPath(q.cover, true); ctx.fillStyle = M.yard.asphalt; ctx.fill(q._coverP); }   // el patio de la terminal, hasta su recta con la calle
     ctx.fillStyle = MATERIALS.street.asphalt; ctx.fill(q._bayP);
     ctx.strokeStyle = C.stall; ctx.lineWidth = 1.2; ctx.beginPath();
     for (const [x0, y0, x1, y1] of q.stallLines || []) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); }

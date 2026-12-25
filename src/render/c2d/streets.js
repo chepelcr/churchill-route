@@ -22,6 +22,7 @@ import { drawBarricade3d, drawBench3d, drawConcreteBench, drawGantrySignal3d, dr
 import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
 import { sunShadow } from "./shadows.js";
+import { drawFaroBeds } from "./faroBeds.js";
 import { paintMaleconWalk } from "./malecon.js";
 import { centroBaysInView, paintCentroBayCano, paintCentroSidewalks } from "./centro.js";
 import { sink3d } from "../sink3d.js";
@@ -709,7 +710,7 @@ function paintRoads(roads, view, flat = false) {
     pathFor: roadPath,
     dashPathFor: dashPath,
     beforeAcera: () => paintParcels(view),
-    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, depth); paintMaleconWalk(view, roads, depth); },
+    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, depth); paintMaleconWalk(view, roads, depth); drawFaroBeds(view); },
     paintBayCano: bays.length ? (color) => {
       for (const bay of bays) paintCentroBayCano(ctx, bay, color);
     } : null,

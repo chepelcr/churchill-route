@@ -18,11 +18,10 @@
 // square to the screen, and paving that ignores that reads as a rug thrown over
 // the coast.
 import { WORLD2D as W } from "../../world2d/index.js";
-import { ACERA_PX, aabbInView, blendPalette, ctx, flatMultiPath, hash01 } from "./gfx.js";
+import { ACERA_PX, aabbInView, blendPalette, ctx, flatAABB, flatMultiPath, flatPath, hash01 } from "./gfx.js";
 import { SURFACE } from "../../domain/vocabulary.generated.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { PX_PER_M } from "../../domain/units.js";
-import { paintMaleconPattern } from "./systemShapes.js";
 
 // One baldosa. Big enough to read at play zoom (the camera frames ~20
 // cuadrículas), small enough that a 60 px band is four courses deep.
@@ -72,9 +71,117 @@ function brickPattern(ang, x, y) {
   return bricks;
 }
 function paintBricks(path, ang, x, y) { ctx.fillStyle = brickPattern(ang, x, y); ctx.fill(path, "evenodd"); }
-function paintBaldosas(B, view, C) {
-  if (B.style === "esplanade") { const e = W.MALECON.find((q) => q.style === "esplanade"); paintBricks(bandPath(B), e.ang || 0, e.x0, e.y0); return; }
-  paintMaleconPattern(ctx, B, view, C, bandPath(B), BALDOSA);
+// LA BALDOSA, pieza por pieza, en un mosaico que se repite: tono, bisel, grano y de vez en cuando la estrella de color
+const BD = M.baldosa, TPX = 48;
+let tiles = null;
+function baldosaPattern(ang, x, y) {
+  if (!tiles) {
+    const n = BD.n, cv = document.createElement("canvas"); cv.width = cv.height = n * TPX; const g = cv.getContext("2d"), j = Math.max(1, BD.jointM / M.tileM * TPX);
+    for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) {
+      const X = u * TPX, Y = v * TPX, k = u * 5.3 + v * 17.9;
+      g.fillStyle = BD.tones[Math.floor(hash01(k) * BD.tones.length)]; g.fillRect(X, Y, TPX, TPX);
+      for (let i = 0; i < BD.grain; i++) { g.fillStyle = i % 2 ? BD.lit : BD.dim; g.globalAlpha = 0.5; g.fillRect(X + hash01(k + i * 1.7) * TPX, Y + hash01(k + i * 2.9) * TPX, 1.4, 1.4); } g.globalAlpha = 1;
+      if (u % BD.starEvery === BD.starEvery / 2 && v % BD.starEvery === BD.starEvery / 2) {
+        g.save(); g.translate(X + TPX / 2 + j / 2, Y + TPX / 2 + j / 2); g.fillStyle = BD.star; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = TPX * (i % 2 ? 0.2 : 0.42); g[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } g.fill();
+        g.fillStyle = BD.starIn; g.beginPath(); g.arc(0, 0, TPX * 0.1, 0, Math.PI * 2); g.fill(); g.restore();
+      }
+      g.fillStyle = BD.lit; g.fillRect(X + j, Y + j, TPX - j, j * 0.7); g.fillRect(X + j, Y + j, j * 0.7, TPX - j);
+      g.fillStyle = BD.dim; g.fillRect(X + j, Y + TPX - j * 0.7, TPX - j, j * 0.7); g.fillRect(X + TPX - j * 0.7, Y + j, j * 0.7, TPX - j);
+      g.fillStyle = BD.joint; g.fillRect(X, Y, TPX, j); g.fillRect(X, Y, j, TPX);
+    }
+    tiles = ctx.createPattern(cv, "repeat");
+  }
+  tiles.setTransform(new DOMMatrix().translate(x, y).rotate(ang * 180 / Math.PI).scale(BALDOSA / TPX)); return tiles;
+}
+// LAS FRANJAS DEL PASEO RETRO (`materials.json → malecon.retro`). Se arman a lo largo del borde de la calle, que la banda trae punto por punto
+// junto con el de la playa: así cada losa queda a escuadra con la calle aunque ella doble. Siguen hacia adentro para cubrir la acera.
+const RT = M.retro;
+let wear = null;
+function wearPattern(x, y) {
+  if (!wear) {
+    const K = RT.wear, N = 512, cv = document.createElement("canvas"); cv.width = cv.height = N; const g = cv.getContext("2d");
+    const wrap = (px, py, r, f) => { for (const a of [-N, 0, N]) for (const b of [-N, 0, N]) if (px + a > -r && px + a < N + r && py + b > -r && py + b < N + r) f(px + a, py + b); };
+    for (let i = 0; i < K.stains; i++) wrap(hash01(i * 3.1) * N, hash01(i * 7.7) * N, 70, (X, Y) => { const r = 22 + hash01(i * 1.9) * 46, q = g.createRadialGradient(X, Y, 0, X, Y, r), ink = i % 3 ? K.dark : K.light; q.addColorStop(0, `${ink}0.13)`); q.addColorStop(1, `${ink}0)`); g.fillStyle = q; g.fillRect(X - r, Y - r, r * 2, r * 2); });
+    for (let i = 0; i < K.spots; i++) { g.fillStyle = `${i % 3 ? K.dark : K.light}${(0.1 + hash01(i * 0.7) * 0.16).toFixed(2)})`; const r = 0.6 + hash01(i * 2.3) * 1.5; g.fillRect(hash01(i * 1.31) * N, hash01(i * 4.17) * N, r, r); }
+    g.strokeStyle = `${K.dark}0.3)`; g.lineWidth = 0.9;
+    for (let i = 0; i < K.cracks; i++) { let X = 40 + hash01(i * 9.1) * (N - 80), Y = 40 + hash01(i * 5.3) * (N - 80), a = hash01(i * 2.2) * 6.28; g.beginPath(); g.moveTo(X, Y); for (let k = 0; k < 9; k++) { a += (hash01(i * 11 + k) - 0.5) * 1.3; X = Math.max(2, Math.min(N - 2, X + Math.cos(a) * 9)); Y = Math.max(2, Math.min(N - 2, Y + Math.sin(a) * 9)); g.lineTo(X, Y); } g.stroke(); }
+    wear = ctx.createPattern(cv, "repeat");
+  }
+  wear.setTransform(new DOMMatrix().translate(x, y).scale(RT.wear.tileM * PX_PER_M / 512)); return wear;
+}
+/** Losas a lo largo de la línea `P`, de `near` a `far` px a su derecha y `step` de largo, en grupos con su caja: `{ box, inks, joints }`. */
+function slabsAlong(P, near, far, step, stop = Infinity, head = null) {
+  const cuts = []; let next = 0, gone = 0;
+  for (let i = 0; i + 1 < P.length && !(P[i][0] > stop); i++) { const a = P[i], b = P[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); while (L && next <= gone + L) { const k = (next - gone) / L; cuts.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); next += step; } gone += L; }
+  // la última termina justo en `stop`, sin dejar una tirita
+  if (stop < Infinity && cuts.length > 1) { const i = P.findIndex((q) => q[0] >= stop); if (i > 0) { const a = P[i - 1], b = P[i], k = (stop - a[0]) / (b[0] - a[0] || 1); while (cuts.length > 1 && cuts.at(-1)[0] > stop - step * 0.4) cuts.pop(); cuts.push([stop, a[1] + (b[1] - a[1]) * k]); } }
+  // a escuadra: hacia dónde cruza cada corte, promediado con sus vecinos para que dos losas no se monten
+  const lines = cuts.map((a, i) => { const u = cuts[Math.max(0, i - 2)], w = cuts[Math.min(cuts.length - 1, i + 2)], L = Math.hypot(w[0] - u[0], w[1] - u[1]) || 1; return { a, d: [-(w[1] - u[1]) / L, (w[0] - u[0]) / L] }; });
+  if (head) lines[0].d = head;
+  const at = (l, r) => [l.a[0] + l.d[0] * r, l.a[1] + l.d[1] * r], groups = [];
+  for (let i = 0; i + 1 < lines.length; i++) {
+    if (i % 12 === 0) groups.push({ xs: [], ys: [], inks: RT.inks.map(() => new Path2D()), joints: new Path2D() });
+    const g = groups.at(-1), l = lines[i], r = lines[i + 1], q = [at(l, near), at(r, near), at(r, far), at(l, far)], ink = g.inks[i % RT.inks.length];
+    for (const v of q) { g.xs.push(v[0]); g.ys.push(v[1]); }
+    q.forEach((v, k) => ink[k ? "lineTo" : "moveTo"](...v)); ink.closePath(); g.joints.moveTo(...q[0]); g.joints.lineTo(...q[3]);
+  }
+  for (const g of groups) g.box = { x0: Math.min(...g.xs), x1: Math.max(...g.xs), y0: Math.min(...g.ys), y1: Math.max(...g.ys) };
+  return { groups, x: lines.at(-1)?.a[0] ?? -Infinity, ends: [lines[0], lines.at(-1)].map((l) => [at(l, near), at(l, far)]) };
+}
+function paintSlabs(groups, view, joint, width, x, y) {
+  const base = blendPalette(M.esplanade, "clear").fill;
+  for (const g of groups) {
+    if (!aabbInView(g.box, view, 0)) continue;
+    g.inks.forEach((k, i) => { ctx.fillStyle = base; ctx.fill(k); if (RT.inks[i]) { ctx.fillStyle = RT.inks[i]; ctx.fill(k); } ctx.fillStyle = wearPattern(x, y); ctx.fill(k); });
+    ctx.strokeStyle = joint; ctx.lineWidth = width; ctx.stroke(g.joints);
+  }
+}
+const pointsOf = (p, n = p.length >> 1) => Array.from({ length: n }, (_, i) => [p[i * 2], p[i * 2 + 1]]);
+function stripesOf(B) {
+  if (B._stripes) return B._stripes;
+  // de la explanada a la vuelta del parqueo de la Concha (`punta.thin.stripes`); en adelante es baldosa. El primer corte va por el de la banda
+  const p = B.polys?.[0] || B.poly, P = pointsOf(p, p.length >> 2), a = P[0], b = p.slice(-2), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return (B._stripes = slabsAlong(P, -RT.reachM * PX_PER_M, RT.farM * PX_PER_M, RT.stripeM * PX_PER_M, W.PUNTA?.thin?.stripes?.[1] ?? Infinity, [(b[0] - a[0]) / L, (b[1] - a[1]) / L]));
+}
+// LAS ACERAS DE LAS CUADRAS QUE DAN AL PASEO (`W.PUNTA.townBlocks`, sus esquinas): losas con su diagonal de ladrillo por los cuatro costados. Salen
+// del contorno de la cuadra y no de cada calle: así en la esquina las dos aceras se juntan en una diagonal, de la punta de afuera a la de adentro
+function blockSlabs(b) {
+  const P = pointsOf(b), n = P.length, area = P.reduce((m, p, i) => { const q = P[(i + 1) % n]; return m + p[0] * q[1] - q[0] * p[1]; }, 0), sg = Math.sign(area) || 1, step = RT.town.slabM * PX_PER_M;
+  // el contorno corrido `d` px hacia adentro: cada esquina, donde se cruzan sus dos lados corridos
+  const E = P.map((p, i) => { const q = P[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return { u: [(q[0] - p[0]) / L, (q[1] - p[1]) / L] }; });
+  const inset = (d) => P.map((p, i) => { const a = E[(i + n - 1) % n].u, c = E[i].u, k = 1 + a[0] * c[0] + a[1] * c[1], nx = -(a[1] + c[1]) * sg, ny = (a[0] + c[0]) * sg; return k < 0.04 ? p : [p[0] + nx * d / k, p[1] + ny * d / k]; });
+  const O = inset(-UNDER), I = inset(ACERA_PX + 3), g = { inks: RT.inks.map(() => new Path2D()), joints: new Path2D(), box: b._box }; let c = 0;
+  for (let i = 0; i < n; i++) {
+    const o0 = O[i], o1 = O[(i + 1) % n], i0 = I[i], i1 = I[(i + 1) % n], u = E[i].u, on = (p) => (p[0] - o0[0]) * u[0] + (p[1] - o0[1]) * u[1], L = on(o1), a = on(i0), z = on(i1), count = Math.max(1, Math.round(L / step)); if (z <= a) continue;
+    const out = (s) => [o0[0] + u[0] * s, o0[1] + u[1] * s], inn = (s) => { const k = (Math.max(a, Math.min(z, s)) - a) / (z - a); return [i0[0] + (i1[0] - i0[0]) * k, i0[1] + (i1[1] - i0[1]) * k]; };
+    for (let k = 0; k < count; k++, c++) {
+      const s0 = L * k / count, s1 = L * (k + 1) / count, q = [out(s0), out(s1), inn(k + 1 === count ? z : s1), inn(k ? s0 : a)], mx = (q[0][0] + q[1][0] + q[2][0] + q[3][0]) / 4, my = (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4;
+      if (![[mx, my], [mx - u[1] * sg * 4, my + u[0] * sg * 4]].some((p) => W.surfaceAt(p[0], p[1]) === SURFACE.ACERA)) continue;
+      const ink = g.inks[c % RT.inks.length]; q.forEach((v, w) => ink[w ? "lineTo" : "moveTo"](...v)); ink.closePath();
+      g.joints.moveTo(...q[0]); g.joints.lineTo(...q[3]); if (k && k + 1 < count) { g.joints.moveTo(...q[k % 2]); g.joints.lineTo(...q[k % 2 ? 3 : 2]); }
+    }
+  }
+  return [g];
+}
+function paintTownWalks(view) {
+  for (const b of W.PUNTA?.townBlocks || []) {
+    b._box ??= { x0: Math.min(...b.filter((_, i) => i % 2 === 0)) - UNDER, x1: Math.max(...b.filter((_, i) => i % 2 === 0)) + UNDER, y0: Math.min(...b.filter((_, i) => i % 2)) - UNDER, y1: Math.max(...b.filter((_, i) => i % 2)) + UNDER };
+    if (!aabbInView(b._box, view, 0)) continue;
+    if (!b._slabs) { if ([b._box.x0, b._box.x1].some((x) => [b._box.y0, b._box.y1].some((y) => !W.tileResident(x, y)))) continue; b._slabs = blockSlabs(b); }
+    paintSlabs(b._slabs, view, RT.brick, RT.brickM * PX_PER_M, 0, 0);
+  }
+}
+/** El piso de la banda `B` adentro de `path`: ladrillito en la explanada, franjas en el Paseo, baldosa en lo demás. */
+function paintFloor(B, path, view, rule = "evenodd") {
+  if (B.style === "esplanade") { const e = W.MALECON.find((q) => q.style === "esplanade"); ctx.fillStyle = maleconColors(B).fill; ctx.fill(path, rule); ctx.fillStyle = brickPattern(e.ang || 0, e.x0, e.y0); ctx.fill(path, rule); return; }
+  const S = B.id === RT.band ? stripesOf(B) : null, rest = !S || view.x1 > S.x - 200;
+  if (rest) { ctx.fillStyle = maleconColors(B).fill; ctx.fill(path, rule); ctx.fillStyle = baldosaPattern(B.ang || 0, B.x0, B.y0); ctx.fill(path, rule); }
+  if (!S || view.x0 > S.x + 200) return;
+  ctx.save(); ctx.clip(path, rule);
+  paintSlabs(S.groups, view, RT.joint, 0.12 * PX_PER_M, B.x0, B.y0);
+  // donde empiezan y donde terminan, un cordoncito de piedra de lado a lado: ahí se juntan los dos pisos
+  ctx.beginPath(); for (const [a, b] of S.ends) { ctx.moveTo(...a); ctx.lineTo(...b); } ctx.strokeStyle = maleconColors(B).kerb; ctx.lineWidth = RT.endM * PX_PER_M; ctx.lineCap = "butt"; ctx.stroke();
+  ctx.restore();
 }
 
 // One pass over the sea front in view. Called straight after the land base and
@@ -88,9 +195,7 @@ function drawMalecon(view) {
     if (!aabbInView(bandAABB(B), view, 8)) continue;
     const C = maleconColors(B);          // sand along the playa, stone at La Punta
     const path = bandPath(B);
-    ctx.fillStyle = C.fill;
-    ctx.fill(path, "evenodd");
-    paintBaldosas(B, view, C);
+    paintFloor(B, path, view);
     // the sea wall: a kerb all the way round, so the promenade reads as a
     // defined space rather than as a differently-coloured stretch of sand
     // `kerb: false` es un brazo que se SUMA a otra banda: su contorno pasaría
@@ -111,17 +216,19 @@ function drawMalecon(view) {
 // LA ACERA DEL FRENTE DE MAR ES EL MISMO PISO, como la del Parque Mora y Cañas: donde una calle da a la explanada del Faro o al malecón del
 // Paseo, la franja gris de ese lado se pinta con SU piso hasta el caño. Sale de la calle, que es la que pinta la acera: de cada punto se sale
 // de la calzada (y de su bahía), se cruza la acera, y si lo que sigue es malecón, esa tira es suya. El asfalto va después y la corta en su orilla.
-const CALZADA = new Set([SURFACE.ROAD, SURFACE.PASEO]), DEEP = 80, STEP = 10, RUN = 20, UNDER = 8;
+const CALZADA = new Set([SURFACE.ROAD, SURFACE.PASEO]), DEEP = 80, STEP = 10, RUN = 20, UNDER = 8, SEAM = 12, LAP = 3;
 const clamp = (a, b) => ({ x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) });
 const holds = (B, x, y) => x > B.x0 && x < B.x1 && y > B.y0 && y < B.y1 && (B.polys && B.polys.length ? B.polys : [B.poly]).reduce((c, p) => { for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; }, false);
 /** De la calle hacia afuera por (nx, ny): `[desde, hasta, banda]` de la acera que toca el malecón, o null. */
 function walkAcross(x, y, nx, ny, half, cap) {
-  const at = (d) => W.surfaceAt(x + nx * d, y + ny * d), far = half + DEEP; let d = half * 0.5;
+  const at = (d) => W.surfaceAt(x + nx * d, y + ny * d), far = half + DEEP, slack = half + (cap ? ACERA_PX : 10); let d = half * 0.5;
   while (d < far && CALZADA.has(at(d))) d += 2; const kerb = d;
-  if (cap && kerb > half + 10) return null;                       // en la punta, un rayo que sigue por otra calle no dice nada
+  if (cap && kerb > slack) return null;                       // en la punta, un rayo que sigue por otra calle no dice nada
   // el pavimento de la explanada ya pasa por ahí (frente al Faro es todo acera en el ráster): basta la franja de la calle
-  const near = at(kerb + 6) === SURFACE.ACERA && W.MALECON.find((b) => holds(b, x + nx * (half + ACERA_PX + 5), y + ny * (half + ACERA_PX + 5)));
-  if (near && kerb <= half + 10) return [half - UNDER, half + ACERA_PX + 5, near];
+  // (también donde la banda se angosta hasta caber debajo de la acera: pasado el parqueo del Parque Marino)
+  const pave = (d) => W.MALECON.find((b) => holds(b, x + nx * d, y + ny * d)), near = at(kerb + 6) === SURFACE.ACERA && (pave(half + ACERA_PX + 5) || pave(half + ACERA_PX * 0.7));
+  // …hasta la orilla de la banda, si se acaba antes que la franja: si no, el piso le pasa por encima a la piedra
+  if (near && kerb <= slack) { let end = half + ACERA_PX + 5; while (end > half + ACERA_PX * 0.7 && !holds(near, x + nx * end, y + ny * end)) end -= 1; return [half - UNDER, end, near]; }
   while (d < far && at(d) === SURFACE.ACERA) d += 2;
   const edge = d; while (d < edge + 20 && at(d) !== SURFACE.MALECON && !CALZADA.has(at(d)) && at(d) !== SURFACE.WATER) d += 2;   // un sobrante entre la acera y el malecón
   if (d >= far || at(d + 1) !== SURFACE.MALECON) return null;
@@ -147,46 +254,69 @@ function walkChunks(road) {
   rows.push(Array.from({ length: 13 }, (_, k) => [...P[0], dir[0] + Q + k * Math.PI / 12, true]), Array.from({ length: 13 }, (_, k) => [...P[n - 1], dir[n - 1] - Q + k * Math.PI / 12, true]));
   const pad = road.w / 2 + DEEP, out = [];
   for (const row of rows) for (let k = 0; k + 1 < row.length; k += RUN) {
-    const rays = row.slice(k, k + RUN + 1), xs = rays.map((r) => r[0]), ys = rays.map((r) => r[1]);
-    out.push({ rays, runs: null, box: { x0: Math.min(...xs) - pad, y0: Math.min(...ys) - pad, x1: Math.max(...xs) + pad, y1: Math.max(...ys) + pad } });
+    const rays = row.slice(k, k + RUN + 1), skip = Math.min(k, SEAM), wide = row.slice(k - skip, k + RUN + 1 + SEAM), xs = rays.map((r) => r[0]), ys = rays.map((r) => r[1]);
+    out.push({ rays, wide, skip, runs: null, box: { x0: Math.min(...xs) - pad, y0: Math.min(...ys) - pad, x1: Math.max(...xs) + pad, y1: Math.max(...ys) + pad } });
   }
   return (road._walk = out);
 }
 function walkRuns(chunk, half) {
   if (chunk.runs) return chunk.runs;
-  const { box, rays } = chunk, runs = [];
+  const { box, wide, skip, rays } = chunk, runs = [];
   if (!(W.MALECON || []).some((B) => aabbInView(bandAABB(B), box, 0))) return (chunk.runs = runs);
   for (const x of [Math.max(0, box.x0), box.x1]) for (const y of [Math.max(0, box.y0), box.y1]) if (!W.tileResident(x, y)) return runs;   // todavía no llega
-  let run = null;
-  for (const [x, y, a, cap] of rays) {
-    const nx = Math.cos(a), ny = Math.sin(a), q = walkAcross(x, y, nx, ny, half, cap);
-    if (!q || (run && run.B !== q[2])) run = null;
-    if (!q) continue;
-    if (!run) runs.push((run = { B: q[2], a: [], b: [] }));
-    run.a.push([x + nx * q[0], y + ny * q[0]]); run.b.push([x + nx * q[1], y + ny * q[1]]);
+  // se miran también los rayos vecinos (`SEAM`), para que el corte entre dos tramos no se note
+  const hits = wide.map(([x, y, a, cap]) => walkAcross(x, y, Math.cos(a), Math.sin(a), half, cap)), std = (B) => [half - UNDER, half + ACERA_PX + 5, B];
+  // un hueco corto entre dos tiras (la entrada de una cancha, una celda suelta) es la misma acera; y dos o tres rayos de otra banda, la de al lado
+  for (let i = 0; i < hits.length;) {
+    let e = i; while (e < hits.length && (hits[e]?.[2] || null) === (hits[i]?.[2] || null)) e++;
+    const p = hits[i - 1], n = hits[e], near = p || n, long = e - i;
+    if (!hits[i] ? p && n ? long <= SEAM : near && long <= 3 && !wide[i][3] : long <= 3 && near && near[2] !== hits[i][2] && (!p || !n || p[2] === n[2])) for (let q = i; q < e; q++) hits[q] = hits[q] ? [hits[q][0], hits[q][1], near[2]] : std(near[2]);
+    i = e;
   }
+  let run = null, lap = false;
+  rays.forEach(([x, y, a], i) => {
+    const q = hits[i + skip], nx = Math.cos(a), ny = Math.sin(a); if (!q) {
+      // la explanada remata en un muro: su piso llega hasta él, y no hasta el último rayo que la tocó
+      if (run?.B.style === "esplanade" && hits[i + skip - 1]) { const h = hits[i + skip - 1]; run.a.push([x + nx * h[0], y + ny * h[0]]); run.b.push([x + nx * h[1], y + ny * h[1]]); }
+      run = null; return;
+    }
+    const from = [x + nx * q[0], y + ny * q[0]], to = [x + nx * q[1], y + ny * q[1]];
+    // donde cambia el piso, cada tira pasa un poco sobre la otra: las franjas van de últimas y las corta su propio principio
+    if (run && run.B !== q[2]) { for (const r of rays.slice(i, i + LAP)) { const c = Math.cos(r[2]), s = Math.sin(r[2]); run.a.push([r[0] + c * q[0], r[1] + s * q[0]]); run.b.push([r[0] + c * q[1], r[1] + s * q[1]]); } run = null; lap = true; }
+    if (!run) { runs.push((run = { B: q[2], a: [], b: [] })); if (lap) for (const r of rays.slice(Math.max(0, i - LAP), i)) { const c = Math.cos(r[2]), s = Math.sin(r[2]); run.a.push([r[0] + c * q[0], r[1] + s * q[0]]); run.b.push([r[0] + c * q[1], r[1] + s * q[1]]); } lap = false; }
+    run.a.push(from); run.b.push(to);
+  });
   return (chunk.runs = runs.filter((r) => r.a.length > 1).map(({ B, a, b }) => { const path = new Path2D(); [...b, ...a.reverse()].forEach((q, i) => path[i ? "lineTo" : "moveTo"](q[0], q[1])); path.closePath(); return { B, path }; }));
 }
 /** Un pedazo de suelo de La Punta en el piso de la explanada (la acera que rodea la bahía del Faro). */
 function paintEsplanade(path) { const e = W.MALECON?.find((q) => q.style === "esplanade"); if (!e) return false; ctx.fillStyle = maleconColors(e).fill; ctx.fill(path); paintBricks(path, e.ang || 0, e.x0, e.y0); return true; }
+/** LA GUÍA PARA QUIEN VE POCO: la franja amarilla de canaletas por el centro de la acera (`materials.json → malecon.tactile`). */
+function paintTactile(q, view) {
+  const T = MATERIALS.malecon.tactile, ppm = W.PX_PER_M, n = T.grooves, P = q.pts; q._box ??= flatAABB(P); if (!aabbInView(q._box, view, 8)) return;
+  const wide = T.widthM * ppm; q._path ??= flatPath(P, false);
+  ctx.lineCap = "butt"; ctx.lineJoin = "round"; ctx.strokeStyle = T.ink; ctx.lineWidth = wide; ctx.stroke(q._path);
+  q._grooves ??= Array.from({ length: n }, (_, k) => { const d = ((k + 0.5) / n - 0.5) * wide, path = new Path2D(); for (let i = 0; i < P.length; i += 2) { const a = Math.max(0, i - 2), b = Math.min(P.length - 2, i + 2), dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], L = Math.hypot(dx, dy) || 1; path[i ? "lineTo" : "moveTo"](P[i] - dy / L * d, P[i + 1] + dx / L * d); } return path; });
+  ctx.strokeStyle = T.groove; ctx.lineWidth = T.grooveM * ppm; for (const g of q._grooves) ctx.stroke(g);
+  ctx.strokeStyle = T.joint; ctx.lineWidth = wide; ctx.setLineDash([T.jointM * ppm, (T.tileM - T.jointM) * ppm]); ctx.stroke(q._path); ctx.setLineDash([]);
+}
 /** Se llama con la acera ya pintada y antes del asfalto. `depth`: cuánto sube la acera alrededor de la cámara (`paintRoadNetwork`). */
 function paintMaleconWalk(view, roads, depth) {
-  if (!W.MALECON?.some((B) => aabbInView(bandAABB(B), view, DEEP))) return;
-  const esp = W.MALECON.find((q) => q.style === "esplanade");
+  if (!W.MALECON?.some((B) => aabbInView(bandAABB(B), view, DEEP)) && !W.PUNTA?.tactile?.some((q) => aabbInView((q._box ??= flatAABB(q.pts)), view, 8))) return;
   ctx.save();
   if (depth?.aceraK) { const [ax, ay] = depth.about; ctx.translate(ax, ay); ctx.scale(1 + depth.aceraK, 1 + depth.aceraK); ctx.translate(-ax, -ay); }
-  for (const road of roads) {
+  paintTownWalks(view);
+  for (const last of [false, true]) for (const road of roads) {
     if (road.bridge || road.cls === "bridge" || !road.pts || road.pts.length < 4) continue;
     for (const c of walkChunks(road)) {
       if (!aabbInView(c.box, view, 0)) continue;
-      for (const { B, path } of walkRuns(c, road.w / 2)) {
-        const C = maleconColors(B);
-        ctx.fillStyle = C.fill; ctx.fill(path);
-        if (B.style === "esplanade") paintBricks(path, esp.ang || 0, esp.x0, esp.y0); else paintMaleconPattern(ctx, B, clamp(c.box, view), C, path, BALDOSA, "nonzero");
-      }
+      for (const { B, path } of walkRuns(c, road.w / 2)) if ((B.id === RT.band) === last) paintFloor(B, path, clamp(c.box, view), "nonzero");
     }
   }
+  for (const q of W.PUNTA?.tactile || []) paintTactile(q, view);
   ctx.restore();
 }
 
-export { BALDOSA as BALDOSA_PX, drawMalecon, paintEsplanade, paintMaleconWalk };
+/** Un pedazo de suelo suelto en el piso de una banda, por su id (la acera de una bahía de parqueo). */
+function paintBandFloor(id, path, view) { const B = W.MALECON?.find((q) => q.id === id); if (B) paintFloor(B, path, view); return !!B; }
+
+export { paintBandFloor, BALDOSA as BALDOSA_PX, drawMalecon, paintEsplanade, paintMaleconWalk };

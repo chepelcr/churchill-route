@@ -1,4 +1,5 @@
 import { showGuest } from "../../game/nativityShow.js";
+import { jumpBody } from "../../game/faroPlay.js";
 import { rigBoxes, detailBody, displayBody, churchill } from "../vehicleModels.js";
 import { dressForVilla } from "../../avatar/holiday.js";
 import { walkEquipment, vehicleLantern } from "./villa.js";
@@ -947,10 +948,12 @@ export function drawParkWalk(walk, p, veh) {
     const spot = trip ? trip.chairAt ??= { ...walk.actor } : walk.phase === "leaving" ? walk.step : walk.start;
     SK.avatar(walk.chairSpot ??= {}, avatar, { x: spot.x, y: spot.y, facing: walk.facing ?? walk.actor.ang, seated: true, chair, chairOnly: true });
   }
+  // en el trampolín, volteado alrededor de la cadera (`game/faroPlay.js → jumpBody`)
+  const hop = walk.play?.kind === "jump" && !walk.play.out && walk.play.body, H = hop && Math.abs(hop.lean) > 0.02 ? jumpBody(walk.actor.x, walk.actor.y, walk.actor.ang, hop) : null;
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
-    x: walk.actor.x, y: walk.actor.y, facing: walk.actor.ang, baseM: walk.footHeightM, gait: walk.gaitState, basis: trip?.basis,
+    x: H ? H.x : walk.actor.x, y: H ? H.y : walk.actor.y, facing: walk.actor.ang, baseM: H ? walk.footHeightM - hop.z + H.z : walk.footHeightM, gait: walk.gaitState, basis: H ? H.basis : trip?.basis,
     seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
-    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph, ...(walk.play?.kind === "kart" ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM } : {}),
+    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph, ...(hop && walk.play.tuck && !chair ? { seated: true } : {}), ...(walk.play?.kind === "kart" ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM } : {}),
     reach: walk.visit?.reach ? { ...playing, ...walk.visit.reach } : walk.transfer?.reach || playing,
   })) return;
   const driver = VEHICLE_REG.driver3d;

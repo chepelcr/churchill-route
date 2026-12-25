@@ -81,7 +81,9 @@ export const faroBeds = FARO.grounds.beds.map((B) => {
   const [e, p] = fanSide.slice(-2), k = (B.underM - e[0]) / (e[0] - p[0]), one = [...fanSide, [B.underM, e[1] + (e[1] - p[1]) * k]].map(([u, v]) => [u, v * B.side]);
   const [a, b] = one[0], q = 2 * B.axisDeg * RAD * B.side, c = Math.cos(q), s = Math.sin(q), flip = ([u, v]) => [a + (u - a) * c + (v - b) * s, b + (u - a) * s - (v - b) * c];
   const ring = [...one, ...one.slice(1).reverse().map(flip)];
-  return { ...B, ring, mid: ring.reduce((m, p) => [m[0] + p[0] / ring.length, m[1] + p[1] / ring.length], [0, 0]) };
+  // …y lo que se pinta sigue derecho hasta la calle, por encima de la acera (`streetM`): el asfalto, que va después, lo corta en su caño
+  const far = one.at(-1), long = [...one, [B.streetM, far[1] + (far[1] - one.at(-2)[1]) * (B.streetM - far[0]) / (far[0] - one.at(-2)[0])]], floor = [...long, ...long.slice(1).reverse().map(flip)];
+  return { ...B, ring, floor, mid: ring.reduce((m, p) => [m[0] + p[0] / ring.length, m[1] + p[1] / ring.length], [0, 0]) };
 });
 /** ¿(u, v), en metros del marco de la puerta, está en una isla de arena? */
 export const inBed = (u, v) => faroBeds.some(({ ring }) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [x, y] = ring[i], [X, Y] = ring[j]; if ((y > v) !== (Y > v) && u < (X - x) * (v - y) / (Y - y) + x) c = !c; } return c; });

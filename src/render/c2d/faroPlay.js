@@ -3,7 +3,8 @@ import PROPS from "../../assets/world-props.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
 import { FARO } from "../../domain/faro.js";
-import { faroKarts, trampolineAt, trampolineDip } from "../../game/faroPlay.js";
+import { sink3d } from "../sink3d.js";
+import { faroKarts, jumpBody, trampolineAt, trampolineFolk } from "../../game/faroPlay.js";
 import { lookFor } from "../../avatar/people.js";
 import { ctx } from "./gfx.js";
 import { queueBodyLike } from "./bodies.js";
@@ -43,7 +44,7 @@ function mat(R, dips) {
   // las dos líneas de costura, que dejan ver cómo cede
   for (const k of [K[2], K[4]]) for (let i = 0; i < n; i++) { const a = p(k, i), b = p(k, i + 1); R.line([[a[0], a[1], a[2] + 0.02], [b[0], b[1], b[2] + 0.02]], 0.05, J.inks.spring); }
 }
-const folk = J.folk.map(([k, a, scale, up], i) => ({ u: Math.cos(a) * J.rM * k, v: Math.sin(a) * J.rM * k, scale, up, ph: i * 1.7, rate: Math.PI / (2 * Math.sqrt(2 * up / J.gravity)), who: lookFor("puerto", `trampolin${i}`) }));
+const looks = J.folk.map((_, i) => lookFor("puerto", `trampolin${i}`));
 
 const DARK = "#24282e", RUBBER = "#17191d", STEEL = "#b9c0c6", SEAT = "#2d3138";
 /** El mismo aparejo con todo `k` veces más grande: el kart se dibuja en sus medidas reales y crece entero. */
@@ -69,12 +70,16 @@ export function drawFaroPlay(view, t) {
   const T = trampolineAt(), walk = state.parkWalk, mine = walk?.play?.kind === "jump" && !walk.play.out;
   if (seen(view, T.x, T.y, 14 * ppm)) {
     // cinco brincan siempre; quien juega cae en el centro
-    const dips = folk.map((q) => [q.u, q.v, Math.max(0, 1 - Math.abs(Math.sin(t * q.rate + q.ph)) * 5) * J.dipM * q.scale]); if (mine) dips.push([0, 0, trampolineDip()]);
+    const folk = trampolineFolk(t), dips = folk.map((q) => [q.u, q.v, Math.max(0, -q.B.z) * q.scale]); if (mine && walk.play.body) dips.push([0, 0, Math.max(0, -walk.play.body.z)]);
     shadowOf(() => { const s = sunShadow(J.hM); ctx.fillStyle = `rgba(20,28,40,${0.32 * s.alpha})`; ctx.beginPath(); ctx.arc(T.x + s.dx, T.y + s.dy, J.rM * ppm, 0, TAU); ctx.fill(); });
     queueBodyLike({ x: T.x, y: T.y, paint: () => {
       const R = makeRig(ctx, T.x, T.y, 0, ppm, state.cam, "cam", SHADE, J.hM + J.netM);
       R.at(J.hM, () => mat(R, dips));
-      folk.forEach((q, i) => paintDancer(R, q.u, q.v, J.hM - dips[i][2], { t, rate: q.rate, ph: q.ph, jumpM: q.up, scale: q.scale, hue: i * 70, ang: Math.sin(t * 0.3 + i) * 2 + i, owner: q, avatar: q.who }));
+      folk.forEach((q, i) => {
+        const B = q.B, up = B.phase === "air", P = jumpBody(T.x + q.u * ppm, T.y + q.v * ppm, q.ang, B, q.scale), SK = sink3d();
+        if (SK?.avatar?.(q, looks[i], { x: P.x, y: P.y, facing: q.ang, baseM: J.hM + (up ? P.z : P.z * q.scale), scale: q.scale, arms: up && Math.abs(B.spin) > 2.5 ? "carry" : B.z > 0.4 ? "raised" : undefined, seated: up && Math.abs(B.spin) > 2.5, ...(Math.abs(B.lean) > 0.02 ? { basis: P.basis } : {}) })) return;
+        paintDancer(R, q.u, q.v, J.hM, { t: 0, rate: 0, ph: Math.PI / 2, jumpM: B.z, scale: q.scale, hue: i * 70, ang: q.ang, owner: q, avatar: looks[i] });
+      });
       piece(R, "faro:trampolin", HOME, (R) => R.at(J.hM + 0.1, () => frame(R)));
       R.flush();
     } });

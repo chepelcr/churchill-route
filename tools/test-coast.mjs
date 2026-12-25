@@ -13,5 +13,6 @@ test("la arena entre los malecones queda baja y la marea alta la tapa; la baja l
   for (let y = 32; y < 50; y++) { assert.ok(col(P, y) < MEAN_M + tideLift(1), "se inunda"); assert.ok(col(P, y) > MEAN_M + tideLift(0), "se destapa"); }
 });
 test("en el Paseo la arena queda un metro bajo la acera", () => { const P = coastProfile(grid((x, y) => (y < 30 ? 10 : y < 60 ? 2 : 0)), n, cell, () => 4); assert.ok(Math.abs(col(P, 32) - 3) < 0.35); });
+test("donde no hay muro la arena llega al ras de la acera", () => { const P = coastProfile(grid((x, y) => (y < 30 ? 10 : y < 60 ? 2 : 0)), n, cell, () => 4, () => 0, () => 1); assert.ok(Math.abs(col(P, 31) - 4) < 0.3); });
 test("un río de los cerros va bajo su orilla, no a la cota del mar", () => { assert.ok(Math.abs(waterLevel(60) - 59.4) < 1e-6); assert.equal(waterLevel(3), MEAN_M); });
 test("un mosaico entero se mide rápido", () => { const m = 572, c = Uint8Array.from({ length: m * m }, (_, i) => (i / m < 200 ? 1 : i / m < 230 ? 2 : 0)); coastProfile(c, m, cell, () => 3); const t = performance.now(); coastProfile(c, m, cell, () => 3); console.log("ms", (performance.now() - t).toFixed(1)); });

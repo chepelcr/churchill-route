@@ -34,9 +34,10 @@ function distances(cls, n, is, far) {
 /**
  * La cota de una ventana de `n`×`n` celdas (`cls`: su clase de superficie; `ground(x, y)`: la cota del terreno en esa celda).
  * `pocket(x, y)`: 1 donde la arena entre dos malecones tiene que quedar bajo la pleamar.
+ * `flush(x, y)`: 1 donde la arena llega al ras de la acera, sin escalón: ahí no hay muro.
  * `low`: el suelo de abajo —arena y fondo—, también bajo los muelles y los malecones; `solid`: 1 donde encima hay tierra firme.
  */
-export function coastProfile(cls, n, cellM, ground, pocket = () => 0) {
+export function coastProfile(cls, n, cellM, ground, pocket = () => 0, flush = () => 0) {
   const far = C.reachM / cellM, PAVED = new Set([SURFACE.MALECON, SURFACE.BOULEVARD, SURFACE.ACERA]), paved = (c) => PAVED.has(c), land = (c) => c !== SURFACE.WATER && c !== SURFACE.BEACH && c !== SURFACE.BRIDGE && !paved(c);
   // un hilo de agua de una o dos celdas en medio de la tierra es un resto del mapa, no agua: se seca
   const deepIn = distances(cls, n, (c) => c !== SURFACE.WATER, 6), core = distances(Uint8Array.from(deepIn, (d) => (d > 1.9 ? 1 : 0)), n, (c) => c === 1, 6);
@@ -49,7 +50,7 @@ export function coastProfile(cls, n, cellM, ground, pocket = () => 0) {
     const c = cls[i], gz = ground(x, y);
     if (land(c) || paved(c)) solid[i] = 1;
     if (dw[i] >= far && ds[i] >= far) { low[i] = gz; continue; }
-    const S0 = waterLevel(gz), firm = min(dl[i], dm[i]), wet = ease(pocket(x, y)), wM = max(wet, ease(dl[i] / (dl[i] + dm[i] || 1) * 1.6 - 0.3)), foot = gz - C.stepM, top = mix(gz, mix(min(foot, S0 - MEAN_M + C.pocketM), foot, 1 - wet), wM);
+    const S0 = waterLevel(gz), firm = min(dl[i], dm[i]), wet = ease(pocket(x, y)), wM = max(wet, ease(dl[i] / (dl[i] + dm[i] || 1) * 1.6 - 0.3) * (1 - flush(x, y))), foot = gz - C.stepM, top = mix(gz, mix(min(foot, S0 - MEAN_M + C.pocketM), foot, 1 - wet), wM);
     if (c === SURFACE.BEACH || (c !== SURFACE.WATER && ds[i] < dw[i])) { low[i] = mix(top, S0, max(0, firm - 0.5) / (max(0, firm - 0.5) + dw[i] || 1)); continue; }
     const out = min(ds[i], firm), sandy = firm / (firm + ds[i] || 1);
     low[i] = max(S0 - MEAN_M + C.floorM, S0 - (1 - sandy) * C.wallM - out * cellM * C.slope);

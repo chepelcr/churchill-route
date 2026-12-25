@@ -55,7 +55,9 @@ export function coastTile(tc, tr) {
     const ground = (x, y) => { const a = x / G, b = y / G, i = a | 0, j = b | 0, u = a - i, v = b - j, k = j * m + i; return (g[k] * (1 - u) + g[k + 1] * u) * (1 - v) + (g[k + m] * (1 - u) + g[k + m + 1] * u) * v; };
     // entre los malecones del Faro la arena queda baja, para que la marea la cubra hasta las esquinas; en el Paseo, un metro bajo la acera
     const G0 = Math.min(...(W.PUNTA?.greens || []).flatMap((q) => q.pts.filter((_, i) => i % 2 === 0))), low = (x, y) => (Y0(y) ? Math.min(1, Math.max(0, (G0 + 40 - (x0 + x * CELL)) / 120)) : 0), Y0 = (y) => { const Y = y0 + y * CELL; return Y > 18500 && Y < 20600; };
-    F = { ...coastProfile(cls, SIDE, cellM, ground, low), x0, y0, ground, tc, tr };
+    // el muro termina con las franjas: de la vuelta del parqueo al Muelle de Cruceros (`punta.flush`) la arena sube hasta la acera
+    const [fa, fb] = W.PUNTA?.flush || [Infinity, Infinity], flush = (x, y) => { const X = x0 + x * CELL; return Y0(y) ? Math.min(1, Math.max(0, Math.min(X - fa - 20, fb - X) / 60)) : 0; };
+    F = { ...coastProfile(cls, SIDE, cellM, ground, low, flush), x0, y0, ground, tc, tr };
   }
   fields.set(key, { seen, F });
   for (const k of fields.keys()) { const [a, b] = k.split(":"); if (!W.tileResident((+a + 0.5) * T, (+b + 0.5) * T)) fields.delete(k); }

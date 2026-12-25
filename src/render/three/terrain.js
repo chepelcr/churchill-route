@@ -87,6 +87,7 @@ function paintDetailedGround(tile, ctx) {
   });
 }
 
+const boxOf = (g) => (g._far ??= (() => { const b = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; for (let i = 0; i < g.pts.length; i += 2) { b.x0 = Math.min(b.x0, g.pts[i]); b.x1 = Math.max(b.x1, g.pts[i]); b.y0 = Math.min(b.y0, g.pts[i + 1]); b.y1 = Math.max(b.y1, g.pts[i + 1]); } return b; })());
 function paintOverview(tile, ctx) {
   for (const place of centrePlaces) {
     if (!overlaps(tile, place)) continue;
@@ -119,6 +120,9 @@ function paintOverview(tile, ctx) {
     for (const p of B.polys?.length ? B.polys : [B.poly]) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); }
     ctx.fillStyle = MATERIALS.malecon[B.style === "esplanade" ? "esplanade" : "band"].clear.fill; ctx.fill("evenodd");
   }
+  // el patio de los ferris y el verde del frente, con su color: por la clase del ráster salían calle negra y tierra
+  for (const g of W.PUNTA?.greens || []) if (overlaps(tile, boxOf(g))) fill(ctx, g.pts, MATERIALS.green[g.type]);
+  if (W.PUNTA?.yard && overlaps(tile, boxOf(W.PUNTA.yard))) fill(ctx, W.PUNTA.yard.pts, MATERIALS.punta.yard.asphalt);
   for (const f of W.PUNTA?.fans || []) if (overlaps(tile, { x0: f.x - 45, y0: f.y - 45, x1: f.x + 45, y1: f.y + 45 })) { ctx.fillStyle = MATERIALS.punta.fan.ink; ctx.fill(mantaOf(f)); }
   for (const p of W.PARCELS) {
     if (!overlaps(tile, p)) continue;

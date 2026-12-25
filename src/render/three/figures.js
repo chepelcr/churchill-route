@@ -173,20 +173,37 @@ export function treeMesh(faces, t, baseZ) {
   const ICO_Y = ICO_V[0][1];
   if (kind === "palm" || kind === "fan") {
     tube(faces, at(-ROOT_M), at(trunkTop), tw, trunkInk, tw * taper);
-    // las frondas: hojas largas que salen de la corona y caen
-    const n = Math.round(pick(seed, 1, P.fronds || P.leaves || [8, 10]));
-    const top = at(trunkTop);
+    const top = at(trunkTop), up = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
     blob(faces, top, R * (P.heartR ?? 0.15), R * 0.12, R * (P.heartR ?? 0.15), () => canopy[0]);
+    const ink = (k) => canopy[Math.max(0, Math.min(canopy.length - 1, k))];
+    // LA HOJA ES UN PEINE: un nervio que sube y cae en arco, y a cada lado sus hojuelas, echadas hacia la punta y colgando un poco. De un
+    // solo rombo por hoja la palmera se veía desde arriba como una estrella de papel
+    const frond = (a, len, w, rise, drop, teeth, tone) => {
+      const ca = Math.cos(a), sa = Math.sin(a), rib = (t) => [top[0] + ca * len * t, top[1] + R * (rise * Math.sin(Math.PI * Math.min(1, t * 1.15) * 0.62) - drop * t * t), top[2] + sa * len * t];
+      for (let k = 0; k < teeth; k++) {
+        const t0 = 0.1 + 0.9 * k / teeth, t1 = 0.1 + 0.9 * (k + 0.94) / teeth, p = rib(t0), q = rib(t1), m = rib(Math.min(1.06, t1 + 0.09));
+        const wide = w * Math.sin(Math.PI * (0.22 + 0.68 * (k + 0.5) / teeth));
+        for (const sd of [-1, 1]) faces.triangle(p, q, [m[0] - sa * wide * sd, m[1] - wide * 0.42, m[2] + ca * wide * sd], ink(tone + (sd > 0 ? 1 : 0)));
+      }
+      const t = rib(0.86), e = rib(1.1), n = w * 0.14; faces.triangle([t[0] - sa * n, t[1], t[2] + ca * n], e, [t[0] + sa * n, t[1], t[2] - ca * n], ink(tone + 1));
+    };
+    // LA DE ABANICO: el peciolo pelado y en la punta la mano abierta, plisada
+    const hand = (a, len, w, drop, tone) => {
+      const ca = Math.cos(a), sa = Math.sin(a), c = [top[0] + ca * len * 0.5, top[1] + R * 0.1, top[2] + sa * len * 0.5], n = 7, r = len * 0.52;
+      faces.triangle([top[0] - sa * 0.05, top[1], top[2] + ca * 0.05], c, [top[0] + sa * 0.05, top[1], top[2] - ca * 0.05], trunkInk);
+      const tip = (k) => { const b = a + (k / n - 0.5) * 3.9, d = r * (0.72 + 0.28 * Math.cos(b - a)); return [c[0] + Math.cos(b) * d, c[1] - drop * R * (d / r) + (k % 1 ? 0.05 : -0.06) * R, c[2] + Math.sin(b) * d]; };
+      for (let k = 0; k < n; k++) { const m = tip(k + 0.5), l = up(c, tip(k), 0.62), q = up(c, tip(k + 1), 0.62); faces.triangle(c, l, m, ink(tone)); faces.triangle(c, m, q, ink(tone + 1)); }
+    };
+    const n = Math.round(pick(seed, 1, P.fronds || P.leaves || [8, 10])), w = R * (P.widthR?.[0] ?? 0.18) * 1.9;
     for (let i = 0; i < n; i++) {
-      const a = i / n * TAU + rand(seed, 10 + i) * 0.5;
-      const len = R * pick(seed, 30 + i, P.len || [0.82, 1.0]), w = R * (P.widthR?.[0] ?? 0.18);
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const mid = [top[0] + ca * len * 0.55, top[1] + R * 0.12, top[2] + sa * len * 0.55];
-      const tip = [top[0] + ca * len, top[1] - R * 0.35, top[2] + sa * len];
-      const side = [-sa * w, 0, ca * w];
-      const ink = canopy[1 + (i % Math.max(1, canopy.length - 1))] || canopy[0];
-      faces.triangle(top, [mid[0] + side[0], mid[1], mid[2] + side[2]], [mid[0] - side[0], mid[1], mid[2] - side[2]], ink);
-      faces.triangle([mid[0] + side[0], mid[1], mid[2] + side[2]], tip, [mid[0] - side[0], mid[1], mid[2] - side[2]], ink);
+      const a = i / n * TAU + rand(seed, 10 + i) * 0.4, len = R * pick(seed, 30 + i, P.len || [0.82, 1.0]);
+      if (kind === "fan") hand(a, len, w, 0.3, i % 2); else frond(a, len, w, 0.2, 0.52 + rand(seed, 50 + i) * 0.16, 6, 1 + (i % 2));
+    }
+    // las nuevas, más cortas y paradas, tapan el corazón
+    const young = Math.round(n * 0.55);
+    for (let i = 0; i < young; i++) {
+      const a = (i + 0.5) / young * TAU + rand(seed, 70 + i) * 0.5, len = R * (0.5 + rand(seed, 80 + i) * 0.14);
+      if (kind === "fan") hand(a, len, w, 0.02, 2); else frond(a, len, w * 0.72, 0.42, 0.3, 4, 2);
     }
     return;
   }

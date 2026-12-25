@@ -18,6 +18,21 @@ import SIM from "../content/simulation.json";
 // el recorrido de la perilla hasta el borde, en fracciones del ancho del aro (`simulation.json → onFoot`)
 const INNER_K = SIM.onFoot.stickInnerK;
 
+// EL BOTÓN DEL TRAMPOLÍN: se mantiene para cargar (o la barra espaciadora), y su anillo dice cuánto va
+function JumpPad({ play, t }) {
+  const set = (on) => (e) => { e.preventDefault(); if (on) e.currentTarget.setPointerCapture(e.pointerId); play.press = on; };
+  useEffect(() => () => { play.press = false; }, [play]);
+  const body = play.body, note = play.note;
+  return <>
+    {note && <strong className="jump-note" key={note.key + (note.n || "")} role="status">{t(note.key, { n: note.n })}</strong>}
+    <button type="button" className="btn jump-pad" style={{ "--charge": body?.charge || 0 }} onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={set(true)} onPointerUp={set(false)} onPointerCancel={set(false)} onLostPointerCapture={set(false)}>
+      <span>{t("faro.jump.hold")}</span>{body?.H > 0.3 && <small>{t("faro.jump.height", { m: body.H.toFixed(1) })}</small>}
+    </button>
+    {!(play.best > 2) && <span className="park-walk-help">{t("faro.jump.help")}</span>}
+  </>;
+}
+
 export default function ParkWalkControls() {
   const t = useT(), s = Game.state;
   const walk = s.parkWalk, photo = walk?.photo, trip = walk?.visit, show = lighting();
@@ -185,6 +200,7 @@ export default function ParkWalkControls() {
       {walking && !trip && !station && canWatch() && nearNativity(walk) && <button type="button" className="btn primary park-action"
         onClick={() => { Game.setParkWalkStick(0, 0); startNativity(); }}>{t("nativity.watch")}</button>}
       {play && <button type="button" className="btn primary park-action" onClick={() => { Game.setParkWalkStick(0, 0); play.run(); }}>{t(play.key)}{!near && <kbd>E</kbd>}</button>}
+      {walk?.play?.kind === "jump" && !walk.play.out && <JumpPad play={walk.play} t={t} />}
       {lost && <span className="park-walk-help">{t("feria.entrance", { name: lost.name })}</span>}
       {exitChoice(trip) && <>
         <span>{t("feria.exitAsk")}</span>

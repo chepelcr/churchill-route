@@ -1384,6 +1384,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .park-look:active { cursor: grabbing; }
 .park-walk-prompt { position: absolute; bottom: max(17px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 5px; text-align: center; }
 .park-walk-prompt > span { color: var(--paper); text-shadow: 0 1px 4px var(--ink); font-size: 12px; white-space: nowrap; }
+.jump-pad { pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; min-height: 64px; min-width: 168px; display: grid; justify-items: center; align-content: center; gap: 1px; color: var(--ink);
+  background: linear-gradient(90deg, var(--gold, #f6c945) calc(var(--charge, 0) * 100%), var(--paper) 0); transition: transform 0.12s; }
+.jump-pad:active { transform: scale(0.95) translateY(2px); }
+.jump-pad small { font-size: 0.78em; opacity: 0.85; }
+.jump-note { padding: 4px 14px; border-radius: 999px; background: var(--paper); color: var(--ink); font-size: clamp(15px, 2.4vw, 22px); animation: jump-note 1.6s ease-out both; }
+@keyframes jump-note { 0% { transform: scale(0.5); opacity: 0; } 12% { transform: scale(1.12); opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(-12px); opacity: 0; } }
 .park-action { pointer-events: auto; min-height: 46px; white-space: nowrap; }
 .park-walk-prompt:has(.villa-seats) { right: max(17px, env(safe-area-inset-right)); left: auto; transform: none; padding: 9px; background: rgba(var(--panel-rgb), 0.88); border-radius: 14px; }
 .park-walk-prompt:has(.villa-seats) > span { color: var(--paper); text-shadow: none; font-weight: bold; }

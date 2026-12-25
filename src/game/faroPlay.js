@@ -6,6 +6,9 @@ import { DAY_SECONDS, holdSky, moonPhase, releaseSky, timeOfDay } from "./daynig
 import { sunPosition } from "./sky.js";
 import { faroFooting, toFaro } from "./faroWalk.js";
 import { stepDrive } from "./drive3d.js";
+import { mindOf, newJumper, nudge, stepJumper } from "./bounce.js";
+import { keys } from "./input.js";
+import { sfx } from "./audio.js";
 import { seasonSolids } from "../content/seasons.js";
 import { pedestrians, state } from "./state.js";
 
@@ -18,8 +21,23 @@ const at = ([e, s]) => { const f = W.landmarkById("faro"); return [f.x + e * ppm
 let karts = null;
 export const faroKarts = () => (karts ??= W.landmarkById("faro") ? K.inks.map((ink, i) => { const a = K.angDeg * Math.PI / 180, d = (i - (K.inks.length - 1) / 2) * K.gapM, [x, y] = at([K.at[0] - Math.sin(a) * d, K.at[1] + Math.cos(a) * d]); return { x, y, a, v: 0, ink, wheel: 0 }; }) : []);
 export const trampolineAt = () => { const w = W.PUNTA?.waves?.[J.wave]; return w ? { x: w.x, y: w.y } : { x: -1e6, y: -1e6 }; };
-/** Cuánto está hundida la lona, en metros. */
-export const trampolineDip = () => state.parkWalk?.play?.dip || 0;
+// QUIENES BRINCAN AL LADO: la misma física que uno (`bounce.js`), cada quien con su cabeza. Corren mientras el trampolín se vea
+let crowd = null, crowdT = 0;
+const spots = J.folk.map(([k, a, scale]) => ({ u: Math.cos(a) * J.rM * k, v: Math.sin(a) * J.rM * k, scale }));
+/** `{ u, v, scale, ang, B }` de cada uno, llevados hasta el segundo `t`. */
+export function trampolineFolk(t) {
+  crowd ??= spots.map((q, i) => ({ ...q, ang: i * 1.3, B: newJumper(), M: {} }));
+  const dt = Math.min(0.1, Math.max(0, t - crowdT)); crowdT = t; if (state.paused) return crowd;
+  const me = state.parkWalk?.play?.kind === "jump" && state.parkWalk.play.body;
+  crowd.forEach((o, i) => { for (const e of stepJumper(o.B, mindOf(o.M, o.B, i, J.bounce, dt), J.bounce, dt)) if (me && e.kind === "land") nudge(me, e.H * o.scale, J.bounce); o.ang += o.B.twist; });
+  return crowd;
+}
+/** Cómo va el cuerpo de quien brinca: los pies `[x, y, z]` (px, px, m sobre la lona en reposo) y su marco, volteado alrededor de la cadera. */
+export function jumpBody(x, y, ang, B, scale = 1) {
+  const c = Math.cos(B.lean), s = Math.sin(B.lean), f = [Math.cos(ang), Math.sin(ang)], h = J.bounce.bodyM * scale;
+  return { x: x - f[0] * s * h * ppm, y: y - f[1] * s * h * ppm, z: B.z + h * (1 - c), basis: { f: [f[0] * c, f[1] * c, -s], up: [f[0] * s, f[1] * s, c] } };
+}
+const boing = (H) => sfx.play("tramp_up", { gain: Math.min(1, 0.35 + H * 0.1) }), hush = (e) => sfx.play(e.kind === "fall" ? "tramp_fall" : "tramp_down");
 
 /** ¿Estorba algo ahí? Los troncos de los arriates, el trampolín y los karts (menos `mine`). */
 export function faroSolid(x, y, bodyM, mine = null) {
@@ -69,16 +87,19 @@ export function updateFaroPlay(walk, dt, steer, ground, gas = false) {
   if (G.kind === "jump") {
     const T = trampolineAt(), up = J.mountS;
     if (G.out) {
-      const k = Math.min(1, G.out / up); A.x = mix(T.x, G.from.x, ease(k)); A.y = mix(T.y, G.from.y, ease(k)); walk.footHeightM = J.hM * (1 - ease(k)) + Math.sin(k * Math.PI) * 0.5; G.dip = 0;
+      G.body = null; const k = Math.min(1, G.out / up); A.x = mix(T.x, G.from.x, ease(k)); A.y = mix(T.y, G.from.y, ease(k)); walk.footHeightM = J.hM * (1 - ease(k)) + Math.sin(k * Math.PI) * 0.5;
       if (k >= 1) { walk.footHeightM = 0; walk.play = null; } return true;
     }
     if (G.t < up) { const k = G.t / up; A.x = mix(G.from.x, T.x, ease(k)); A.y = mix(G.from.y, T.y, ease(k)); walk.footHeightM = J.hM * ease(k) + Math.sin(k * Math.PI) * 0.6; A.ang += turn(A.ang, Math.atan2(T.y - G.from.y, T.x - G.from.x)) * Math.min(1, dt * 8); return true; }
-    // cada brinco sube un poco más que el anterior, y la caída tarda lo que pide su altura
-    G.b ??= { n: 0, t: 0 }; const H = Math.min(J.jumpM, J.jumpM * (0.35 + G.b.n * 0.16)), air = 2 * Math.sqrt(2 * H / J.gravity), sink = 0.26;
-    G.b.t += dt; if (G.b.t > air + sink) { G.b.t -= air + sink; G.b.n++; }
-    const inAir = G.b.t < air, k = G.b.t / air; G.dip = inAir ? 0 : Math.sin((G.b.t - air) / sink * Math.PI) * J.dipM;
-    walk.footHeightM = J.hM + (inAir ? 4 * H * k * (1 - k) : -G.dip); G.air = inAir ? 4 * k * (1 - k) : 0;
-    A.ang += dt * (steer[0] || 0) * -3; walk.arms = G.air > 0.25 ? "raised" : null;
+    const B = (G.body ??= newJumper()), press = !!(G.press || keys[" "]);
+    for (const e of stepJumper(B, { press, flip: steer[1], twist: steer[0] }, J.bounce, dt)) {
+      if (e.kind === "launch") { boing(e.H); continue; }
+      G.best = Math.max(G.best || 0, e.H || 0); hush(e);
+      if (e.kind === "fall") G.note = { key: "faro.jump.fall", t: 0 }; else if (e.flips) { G.flips = (G.flips || 0) + e.flips; G.note = { key: e.flips > 2 ? "faro.jump.flips" : e.flips > 1 ? "faro.jump.flip2" : "faro.jump.flip1", n: e.flips, t: 0 }; }
+      for (const o of crowd || []) nudge(o.B, e.H || 0, J.bounce);
+    }
+    if (G.note && (G.note.t += dt) > 1.6) G.note = null;
+    walk.footHeightM = J.hM + B.z; A.ang += B.twist; G.tuck = B.phase === "air" && Math.abs(B.spin) > 2.5; walk.arms = G.tuck ? "carry" : B.z > 0.5 || B.fall > 0 ? "raised" : null;
     return true;
   }
   // EL GO-KART: la marcha es de `drive3d.js`; aquí, con qué choca

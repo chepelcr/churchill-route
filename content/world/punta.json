@@ -283,6 +283,15 @@
   }
  },
  "paseo": {
+  "thin": {
+   "_note": "LA ACERA DELGADA DEL PASEO Y EL PARQUEO DE LA CONCHA (`tools/emit_paseo_thin.py`, pedido 2026-12-25), en metros. El malecón pasa por detrás de la Concha, bordea el parqueo rectangular que queda frente al Burger King (`lot`: a `fromShellM` de la Concha, `longM` de largo, `deepM` de fondo desde el asfalto, `walkM` la acera que lo rodea; del lado de la Concha, redondo, a `aroundM` de ella) y vuelve a la calle; de ahí va angosto (`walkM`, desde el asfalto) hasta la explanada, a la que se abre con una sola curva entre `fromM` y `fromM + easeM`; los dos pisos se cortan a escuadra en `cutM`. Frente a la feria (`feria.lon`) conserva el ancho: es su atrio. `joinM`: a cuánto al este de la Concha la orilla vuelve a la de siempre",
+   "street": "Paseo de Los Turistas", "shell": "concha_acustica", "fromM": -4, "easeM": 115, "cutM": 56, "joinM": 50, "walkM": 7.2, "benchM": 2.2, "palmM": 4.2,
+   "lot": {"id": "parqueo_concha", "fromShellM": 21, "longM": 75, "deepM": 20.5, "walkM": 8.4, "aroundM": 5.2, "cornerM": 7, "stallM": 4.8, "stallLongM": 8.6},
+   "court": {"id": "osm_park_964080190", "lon": -84.83533, "deepM": 18.6, "mouthM": 10.5, "_": "LA CANCHA MULTIUSO, frente a la Policía de Migración, junto a la Clínica San Rafael, del lado de la playa: afuera del muro de piedra, al medio del verde y adentro de él, de `deepM` de fondo. Se entra por una callecita de `mouthM` que cruza la acera, y ahí el muro se abre"},
+   "pads": [[29640, 29750, 19895, 19980], [30320, 30720, 19790, 19870]],
+   "_pads": "pedazos de asfalto viejo que quedaban en la orilla del mar: vuelven a ser playa, y quien esperaba ahí se arrima",
+   "feria": {"lon": [-84.84501, -84.84269]}
+  },
   "_note": "EL FRENTE DEL PASEO, desde donde termina la explanada del Faro hasta el Muelle de Cruceros, en TRES franjas regulares paralelas a la calle: el malecón de siempre contra la acera (su baldosa color arena, `malecon.band`), después el verde, y la playa al frente. Reemplaza la franja de contorno irregular que dejó el ráster.",
   "greenM": 17.0,
   "beachM": 24.0,
@@ -349,6 +358,8 @@
   ],
   "_dropPiers": "las dos bajadas a la arena salían de la plazoleta vieja del muelle; con el muelle pegado a la calle y la playa pasando por debajo quedan sueltas sobre la arena.",
   "park": {
+   "slope": {"id": "talud_muellero", "band": "punta_parque", "fromM": 9, "stonesM": 6.5, "greenM": 5.5, "taperM": 14, "narrow": {"street": "Paseo León Cortés Castro", "pastM": 8, "straightM": 7, "walkM": 4.8, "guideInM": 0.5, "turnRad": 0.95, "_": "pasado el parqueo la orilla sigue recta `straightM` y dobla en ángulo hasta la acera de `walkM`: ahí terminan el piso amarillo y la baranda, y sigue la acera gris con su guía amarilla por el centro (`punta.tactile`), que dobla con ella al final"}, "_": "del Muelle de Cruceros al final del Parque Marino no hay muro: baja un talud de piedras de `stonesM`, sigue una franja verde de `greenM` y después la playa (`tools/emit_malecon_end.py`)"},
+   "until": {"band": "punta_parque", "street": "Paseo León Cortés Castro", "cls": "primary", "_note": "el malecón termina con el asfalto de esta calle, al final del Parque Marino; más allá, frente a la calle de barro, la acera es la gris de siempre (`tools/emit_malecon_end.py`)"},
    "_note": "AL ESTE DEL MUELLE el malecón de baldosa SIGUE: la franja que hoy es el Parque del Muellero —a lo largo del Paseo León Cortés— pasa a ser malecón, con su misma baldosa color arena, y el parque verde sale. Al frente va sólo playa, una franja regular del mismo fondo, con la línea de piedra entre malecón y playa. Reemplaza también la plazoleta de contorno irregular que había ahí.",
    "parcel": "osm_park_270515697",
    "along": "Paseo León Cortés Castro",
@@ -2665,6 +2676,7 @@
   "widthM": 175.0
  },
  "norte": {
+  "end": {"line": "escollera_norte", "id": "remate_norte", "jumpM": 10, "kerbM": 6.4, "street": "Avenida 3 Filiberto Sinfontes", "front": "frente_ferry", "yard": {"id": "escollera_patio", "fromFaro": [24500, 18861], "mouths": [[[24527, 18816], [24557, 18748]], [[24561, 18687], [24618, 18640]]], "east": [24652, 18681], "clearM": 2.4, "lipM": 2.6, "seaward": 1, "_": "el contorno del patio: de la piedra del Faro a la primera rampa, de una rampa a la otra, y de la segunda al costado norte; la piedra se corta en cada rampa"}, "_": "dónde acaba la explanada por el norte, contra el patio de los ferris: su murito de piedra, de la escollera al cordón de la calle (`tools/emit_malecon_end.py`)"},
   "_note": "DE LA EXPLANADA A LA TERMINAL DE FERRIS, por la Avenida 3. Como en la imagen satelital: la explanada se cierra en curva con su escollera contra una acera angosta, y de ahí sigue la playa —Playa Cocos, Playa Pura Vida, Playa Tiki— ancha al principio y angostándose hasta la terminal. La terminal es un patio de asfalto redondeado con su escollera, las dos rampas de los ferris y dos toldos.",
   "along": "Avenida 3 Filiberto Sinfontes",
   "joinM": 28.0,

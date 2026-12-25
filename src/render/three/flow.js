@@ -1,46 +1,22 @@
 // EL AGUA QUE CORRE — la cascada, el río y las pozas de la isla (`c2d/isleWater.js`) y la cortina de LUZ que atraviesa el tren.
-// Cada superficie sabe hacia dónde corre y dónde están su orilla y su espuma; el dibujo se hace aquí, cuadrito por cuadrito
-// (`pxM`), como el resto del juego: tres tonos de agua y espuma, que se arman y se deshacen mientras bajan. La luz del sol, de las
-// lámparas y las sombras le caen como a todo lo demás. La cortina de luz sólo SUMA color, como los láseres (`beams.js`).
-import { AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Matrix4, Mesh, MeshLambertMaterial, OneFactor, ShaderMaterial, Vector2, ZeroFactor } from "three";
+// Cada superficie sabe hacia dónde corre y dónde están su orilla y su espuma; cómo se ve es el agua de todo el juego
+// (`water.js`), y aquí se arman sus láminas. La cortina de luz sólo SUMA color, como los láseres (`beams.js`).
+import { AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Matrix4, Mesh, OneFactor, ShaderMaterial, Vector2, ZeroFactor } from "three";
+import { waterMaterial } from "./water.js";
 
 const NOISE = `
   float h21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
   float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`;
 const VERT = `attribute vec4 lane; attribute vec2 run; varying vec4 vLane; varying vec2 vRun;`;
 
-export function createFlow(group) {
+export function createFlow(group, applyLamps) {
   const time = { value: 0 }, sheets = new Map(), looks = new Map();
   const uniforms = (L) => ({ uT: time, uPx: { value: L.pxM }, uDeep: { value: new Color(L.deep) }, uMid: { value: new Color(L.mid) }, uLight: { value: new Color(L.light) }, uFoam: { value: new Color(L.foam) } });
   // EL CASCO que va flotando (`hull`: su marco y medio largo, medio ancho): adentro de él no hay agua
   const hullOf = { m: { value: new Matrix4() }, half: { value: new Vector2() } };
   const DECL = `uniform float uT, uPx; uniform vec3 uDeep, uMid, uLight, uFoam; varying vec4 vLane; varying vec2 vRun; ${NOISE}`;
-  function waterLook(L) {
-    const m = new MeshLambertMaterial({ side: DoubleSide });
-    m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, uniforms(L), { uHull: hullOf.m, uHalf: hullOf.half });
-      s.vertexShader = s.vertexShader.replace("void main() {", `${VERT} uniform mat4 uHull; varying vec3 vHull;\nvoid main() { vLane = lane; vRun = run; vHull = (uHull * vec4(position, 1.0)).xyz;`);
-      s.fragmentShader = s.fragmentShader.replace("void main() {", `${DECL} uniform vec2 uHalf; varying vec3 vHull;\nvoid main() { if (abs(vHull.x) < uHalf.x && abs(vHull.y) < uHalf.y && vHull.z > -0.6 && vHull.z < 1.4) discard;`).replace("#include <color_fragment>", `#include <color_fragment>
-        { float t = floor(uT * 14.0) / 14.0, fall = vRun.y, go = vRun.x * t;
-          vec2 q = (floor(vLane.xy / uPx) + 0.5) * uPx;
-          float n, foam;
-          if (fall > 0.5) {
-            // cae en racimos: dos capas a distinto paso, más largas que anchas, que se cruzan y se rompen
-            float a = vn(vec2(q.x * 1.15, (q.y - go) * 0.42)), b = vn(vec2(q.x * 2.3 + 7.0, (q.y - go * 1.35) * 0.8)), c = vn(vec2(q.x * 0.5, (q.y - go * 0.8) * 0.16 + 3.0));
-            n = a * 0.5 + b * 0.28 + c * 0.32; foam = smoothstep(0.62, 0.95, n) + vLane.w * (0.45 + b * 0.8);
-            foam += (1.0 - smoothstep(0.0, 0.55, vLane.z)) * step(0.45, b);
-            n += 0.08;
-          } else {
-            // en lo plano, las vetas de luz de un agua que se mueve despacio
-            float a = vn(vec2(q.x * 0.75 + sin(t * 0.5) * 0.4, (q.y - go) * 0.6)), b = vn(vec2(q.x * 1.2 - t * 0.22, (q.y - go * 0.7) * 0.95 + 11.0));
-            float ridge = 1.0 - abs(a + b - 1.0) * 2.0; n = 0.34 + smoothstep(0.8, 0.97, ridge) * 0.34 + (a - 0.5) * 0.3;
-            foam = vLane.w * (0.6 + 0.9 * b) + (1.0 - smoothstep(0.0, 0.9, vLane.z + (b - 0.5) * 1.1)) * 0.75;
-          }
-          vec3 ink = n < 0.4 ? uDeep : n < 0.62 ? uMid : uLight;
-          diffuseColor.rgb = foam > 0.72 ? uFoam : foam > 0.5 ? mix(ink, uFoam, 0.45) : ink; }`);
-    };
-    return m;
-  }
+  // el agua de la isla y de la Tuca Loca es la única del juego (`water.js`); aquí sólo cambia por dónde corre
+  const waterLook = () => waterMaterial("flow", applyLamps, { uHull: hullOf.m, uHalf: hullOf.half });
   const lightLook = (L) => new ShaderMaterial({
     transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false, uniforms: uniforms(L),
     blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
@@ -77,7 +53,7 @@ export function createFlow(group) {
       time.value = t % 3600;
       let s = sheets.get(key);
       if (!s) {
-        if (!looks.has(look)) looks.set(look, glow ? lightLook(look) : waterLook(look));
+        if (!looks.has(look)) looks.set(look, glow ? lightLook(look) : waterLook());
         s = new Mesh(build(list, W), looks.get(look)); s.name = key; s.receiveShadow = !glow; if (glow) s.renderOrder = 3;
         sheets.set(key, s); group.add(s);
       }

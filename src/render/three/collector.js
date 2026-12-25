@@ -76,7 +76,7 @@ function statureK(free) {
 }
 
 export function createCollector(materials, { renderer, dropAt = null } = {}) {
-  const ground = dropAt ? (x, y) => terrainZ(x, y) + dropAt(x, y) : terrainZ;
+  const ground = dropAt ? (x, y) => terrainZ(x, y) + dropAt(x, y, tag === "player") : terrainZ;
   const group = new Group();
   const parts = createParts(group, materials);
   group.name = "recolector";
@@ -154,7 +154,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const avatars = createAvatarLayer(group, materials.applyLamps);
   const crowd = createCrowd(group, materials.applyLamps);
   const arrow = createPullArrow(group);
-  const beams = createBeams(group), steam = createSteam(group), flow = createFlow(group);
+  const beams = createBeams(group), steam = createSteam(group), flow = createFlow(group, materials.applyLamps);
   const playerMesh = solidBatch("jugador", materials.vehicles);
   const playerPeople = new Set(); // los avatares entregados con la marca del jugador: su chofer
   const stats = { statics: 0, dynamicTris: 0, built: 0, bodies: 0 };

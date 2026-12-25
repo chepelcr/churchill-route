@@ -101,7 +101,8 @@ uniform vec3 zenith; uniform vec3 horizon; uniform vec3 below; uniform vec3 glow
 uniform vec3 sunDir; uniform float glowK; uniform float ridgeH; uniform float ridgeSeed; uniform float flash;
 varying vec3 vDir;
 float hash1(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
-float noise1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash1(i), hash1(i + 1.0), f); }
+// el ruido da la vuelta entera en n pasos: si no cierra, los cerros salen cortados donde el ángulo salta, que es mirando al oeste
+float noise1(float turn, float n, float seed) { float x = turn * n, i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash1(mod(i, n) + seed), hash1(mod(i + 1.0, n) + seed), f); }
 void main() {
   vec3 d = normalize(vDir);
   float h = d.y;
@@ -112,9 +113,9 @@ void main() {
   float low = 1.0 - clamp(h * 2.2, 0.0, 1.0);
   c += glow * glowK * (pow(s, 6.0) * 0.28 * (0.35 + low) + pow(s, 40.0) * 0.4);
   // los cerros del otro lado del golfo: una silueta que no se mueve
-  float az = atan(d.z, d.x);
-  float hill = ridgeH * (0.35 + 0.9 * noise1(az * 5.0 + ridgeSeed) + 0.35 * noise1(az * 17.0 + ridgeSeed * 3.1));
-  float far = ridgeH * (0.9 + 1.3 * noise1(az * 2.3 + ridgeSeed * 7.7));
+  float az = atan(d.z, d.x) / 6.2831853 + 0.5;
+  float hill = ridgeH * (0.35 + 0.9 * noise1(az, 31.0, floor(ridgeSeed * 10.0)) + 0.35 * noise1(az, 107.0, floor(ridgeSeed * 31.0)));
+  float far = ridgeH * (0.9 + 1.3 * noise1(az, 14.0, floor(ridgeSeed * 77.0)));
   c = mix(c, mix(ridge, c, 0.55), smoothstep(far + 0.004, far, h));
   c = mix(c, ridge, smoothstep(hill + 0.003, hill, h));
   // bajo el horizonte, el mar y la bruma

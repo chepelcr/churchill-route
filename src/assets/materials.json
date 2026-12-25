@@ -466,7 +466,7 @@
         "deckM": 1.0, "boottopM": 0.55, "freeboardM": 2.0, "bulwarkM": 0.45, "laneK": 0.55, "laneM": 0.35,
         "superK": [0.4, 0.62], "superTopM": 4.4, "windowsM": [2.3, 3.4],
         "bridgeM": [6.0, 3.4, 2.4], "bridgeAtK": 0.45, "mastM": 3.2,
-        "rampM": 3.0, "rampK": 0.78, "gantryM": 5.4, "splitM": 1.05, "shadowAlpha": 0.75,
+        "rampM": 3.0, "linkM": 11, "link": { "_note": "LA PLATAFORMA DE ENTRADA (`structures.js → drawLinks`): de la bisagra del muelle a la rampa del ferry, `linkM` de largo; se inclina con la marea", "slabM": 0.35, "ribs": 9, "curbM": 0.28, "railM": 1.0, "deck": "#8f9499", "side": "#5d6166", "rib": "#a7acb0", "curb": "#f2c230", "rail": "#f7f7f4" }, "rampK": 0.78, "gantryM": 5.4, "splitM": 1.05, "shadowAlpha": 0.75,
         "upper": {
           "_note": "LA CUBIERTA DE PASAJEROS, el segundo nivel: una losa a la altura del techo de la superestructura (`superTopM`) que cubre la cubierta de carros entre los dos pórticos (`lenK` de la eslora), sobre postes cada `postEveryM` a lo largo de la borda, con su baranda (`railM`) y la gente BAILANDO encima. Cuando el carro entra bajo la losa, la cubierta de pasajeros usa la transición del velo municipal y llega a `fadeK` de opacidad.",
           "lenK": 0.74, "slabM": 0.3, "postEveryM": 7.0, "postM": 0.35, "railM": 1.0, "railWM": 0.12, "fadeK": 0.32,
@@ -1270,6 +1270,7 @@
     "bridge": "#cfc3a3"
   },
   "malecon": {
+    "tileM": 1.9,
     "_note": "EL PISO DEL FRENTE DE MAR. El mundo dice cuál suelo es paseo (`Surface.MALECON`, clase 10) y emite sus anillos de contorno; esto dice cómo se ve. Dos cosas que a propósito NO es: no es el bulevar del centro —ése es piedra gris en aparejo corrido, una calle a la que le sacaron los carros— y no es sólo cemento. Un malecón es cálido: baldosa color arena, del color de la playa que bordea y no del pueblo que tiene detrás.",
     "_key": "el clima, los mismos cuatro estados que tiene la paleta del suelo. Escrito aparte y no mezclado desde `terrain.beach` para que el valor de NOCHE pueda ser lo suyo: un paseo está ILUMINADO, y de noche su piso queda más claro que la arena al lado.",
     "_baldosaM": "El lado de una baldosa va en `world-units.json`; acá sólo el color. Una baldosa es un PATRÓN, no una textura — se dibuja como líneas y cuadros, no como ruido.",
@@ -1300,6 +1301,7 @@
       }
     },
     "esplanade": {
+      "bricks": { "_": "el piso de la explanada del Faro: ladrillito del mismo tamaño que el de las mantarrayas (`punta.fan.brickM`), en gris; `tones`, cuánto aclara u oscurece alguna pieza suelta", "joint": "rgba(70,67,60,0.5)", "jointM": 0.05, "tones": ["rgba(255,255,255,0.16)", "rgba(60,58,52,0.09)", "rgba(255,255,255,0.08)"], "toned": 0.4 },
       "_note": "LA PLAZOLETA DEL FARO ES EL MISMO PISO EN OTRA PIEDRA. Es el mismo tipo de lugar —frente de mar pavimentado por el que uno camina—, así que lleva el mismo mosaico puesto igual; lo que cambia es el material. Gris, porque La Punta es concreto y escollera sobre las rocas y no baldosa cálida junto a una playa, y porque todo el punto de esa banda es leerse como UNA superficie con la acera del anillo de calle que ahora toca.",
       "clear": {
         "fill": "#c9c6bf",
@@ -1419,15 +1421,14 @@
       "fasciaPx": 5,
       "sides": {"_note": "EL CANTO DEL TABLADO EN 3D (`attractions.js → drawFeriaSides`): baja `depthM` hasta el agua —más que los `heightM` de la sombra, EXAGERADO A PROPÓSITO: a 3,2 m desde una cámara a 60 el canto medía dos píxeles— por el pinhole de la casa. Se ve desde AFUERA —desde el Paseo la cara del norte, desde la playa la de su lado—: parado encima, ninguna cara mira a la cámara, como en cualquier muelle. La cara que mira al sol se aclara hacia `lit` y la otra se oscurece hacia `dark`; arriba va la viga del borde, de `beamM` de alto, en la tinta `edge` de la paleta del cielo. Reemplaza a `facePx`, el canto plano que se corría siempre hacia el sur de la pantalla.", "depthM": 5.5, "lit": "#ffe2b0", "litK": 0.12, "dark": "#1a120a", "darkK": 0.32, "beamM": 0.7},
       "structure": {
-        "_": "LO QUE SOSTIENE EL TABLADO EN 3D (`feriaDeck.js → structureForm`): el piso va `riseM` sobre el malecón y la rampa lo sube desde la calle. La viga del canto mide `beamM`, los pilotes van cada `pileM`, de `pileWM` de grueso y `pileInM` adentro del canto, con un travesaño a media altura (`braceM`); el fondo oscuro va `recessM` adentro. LAS TABLAS DE CERCA (`boards`) son un mosaico que se repite, de `n` tablas (cuatro por `plankM`) por lo que mide una, pintado a `texPx` por lado: unos 200 texeles por metro en todo el tablado, donde una sola imagen del lote daba 15. Cada tabla lleva `streaks` vetas de `streakM` a lo largo y a veces un nudo (`knotK`); `seamM` es la rendija y `nailM` el clavo",
+        "_": "LO QUE SOSTIENE EL TABLADO EN 3D (`feriaDeck.js → structureForm`): el piso va `riseM` sobre el malecón y la rampa lo sube desde la calle. La viga del canto mide `beamM`, los pilotes van cada `pileM`, de `pileWM` de grueso y `pileInM` adentro del canto, con un travesaño a media altura (`braceM`); y por dentro en hileras cada `rowM`; todos llegan al fondo del mar y debajo queda hueco. LAS TABLAS DE CERCA (`boards`) son un mosaico que se repite, de `n` tablas (cuatro por `plankM`) por lo que mide una, pintado a `texPx` por lado: unos 200 texeles por metro en todo el tablado, donde una sola imagen del lote daba 15. Cada tabla lleva `streaks` vetas de `streakM` a lo largo y a veces un nudo (`knotK`); `seamM` es la rendija y `nailM` el clavo",
         "beamM": 0.34,
         "beamWM": 0.16,
         "pileM": 2.6,
         "pileWM": 0.36,
         "pileInM": 0.35,
         "braceM": 0.14,
-        "recessM": 2.4,
-        "back": "#2b1d12",
+        "rowM": 7.8,
         "boards": { "n": 16, "texPx": 2048, "seamM": 0.022, "nailM": 0.03, "streaks": 13, "streakM": 0.011, "dark": "rgba(92,56,26,0.20)", "light": "rgba(255,226,178,0.16)", "knot": "rgba(84,48,22,0.42)", "knotM": 0.07, "knotK": 0.35 },
         "nail": "rgba(60,36,18,0.55)",
         "jitterK": 0.1
@@ -1790,7 +1791,7 @@
     "standM": 2,
     "floor": "#cfc8b9"
   },
-  "captureTerrain": {"water": "#469cbb", "land": "#d8cba5", "beach": "#f1d497", "promenade": "#f9dc93", "deck": "#909097", "dirt": "#91704f", "gravel": "#bdb5a5", "sand": "#e9d4b0", "bridge": "#9c7957", "stripe": "#d6c77d", "mask": "#000000"},
+  "captureTerrain": {"seabed": "#b9b48f", "water": "#469cbb", "land": "#d8cba5", "beach": "#f1d497", "promenade": "#f9dc93", "deck": "#909097", "dirt": "#91704f", "gravel": "#bdb5a5", "sand": "#e9d4b0", "bridge": "#9c7957", "stripe": "#d6c77d", "mask": "#000000"},
   "captureObjects": {"poolWall": "#70bdc9", "poolFloor": "#92dce1", "poolWater": "#43b7d3", "palm": "#4f8747", "tree": "#4e8147", "bark": "#806649", "frond": "#6a9c4a", "leaves": "#649652", "treeShade": "#3d7041"},
   "light3d": {"mapSize": 512, "falloffK": 12, "_note": "Mapa de luz compartido por el suelo, la gente y las fachadas. Cada poste aprovecha el radio de su lámpara. La intensidad se divide por 1 + falloffK × (distancia / radio)² y cae suavemente a cero en el borde."}, "storm3d": {"_note": "LA TORMENTA EN 3D (`three/storm3d.js`). `rain`: cuántas gotas, la caja que viaja con el ojo (m), su caída (m/s), su largo (m), cuánto las inclina el viento (m/s) y su tinta de día y de noche. `tornado`: el embudo, un perfil [radio en fracción del radio del tornado, alto en m] que se gira (`LatheGeometry`), su falda de polvo, el escombro y el giro (rad/s). `radiusK` pasa el radio de succión del juego (`simulation.json → day.tornadoRadius`) al ancho que se ve.", "rain": {"drops": 2200, "boxM": [60, 34, 60], "speedMS": 24, "lengthM": 1.1, "windMS": 7, "opacity": 0.62, "color": "#d3dde8", "nightColor": "#8fa0b8"}, "tornado": {"radiusK": 1, "ceilingK": 0.55, "spin": 2.6, "opacity": 0.82, "skirtOpacity": 0.55, "color": "#8f8674", "inner": "#5e564a", "dust": "#a8957a", "debrisColor": "#4f463a", "debris": 140, "debrisHeightM": 38, "profile": [[0.2, 0], [0.11, 3], [0.08, 10], [0.09, 28], [0.13, 55], [0.22, 85], [0.4, 110], [0.75, 125]], "skirt": [[0.42, 0], [0.46, 2], [0.36, 7], [0.2, 12], [0.1, 16]]}}, "captureLighting": {"flash": "#eef3ff", "day": "#a9dced", "night": "#343c58", "overcast": "#a0a9ae", "skyBounce": "#eaf8ff", "landBounce": "#d8bda2", "sun": "#fff1d7", "white": "#ffffff", "_phases": "LA LUZ DE LA VISTA 3D POR HORA (`three/index.js → lightNow`): el color del cielo y de la niebla (`sky`), la luz del cielo y la que sube del suelo (`hemiSky`, `hemiGround`, `hemi`) y el sol (`sun`, `sunI`; de noche es la luna). Se mezclan con el mismo continuo del cielo que el lienzo (`daynight.js → skyBlend`) y la tormenta encima. Caminando o con el dron la vista 3D no tiene el tinte nocturno del lienzo encima: esto es lo que hace que la noche sea noche.", "phases": {"sunny": {"sky": "#a9dced", "hemiSky": "#eaf8ff", "hemiGround": "#d8bda2", "hemi": 2.3, "sun": "#fff1d7", "sunI": 1.6}, "sunset": {"sky": "#f0a56f", "hemiSky": "#ffd3ae", "hemiGround": "#b48867", "hemi": 1.5, "sun": "#ffa55a", "sunI": 1.2}, "dawn": {"sky": "#b8c4e8", "hemiSky": "#dfe2ff", "hemiGround": "#c6a49c", "hemi": 1.55, "sun": "#ffd3c0", "sunI": 0.95}, "night": {"sky": "#0a1124", "hemiSky": "#5b6fab", "hemiGround": "#1b2134", "hemi": 0.5, "sun": "#a3b6ff", "sunI": 0.3}, "storm": {"sky": "#6d787f", "hemiSky": "#c2cbd1", "hemiGround": "#7b7266", "hemi": 1.2, "sun": "#d5dce1", "sunI": 0.22}}},
   "captureVehicles": {"trafficBody": "#a35d45", "trafficGlass": "#4d6369", "trafficRoof": "#c98766"},
@@ -1833,22 +1834,9 @@
       }
     },
     "pool": {
-      "_note": "LA PISCINA USA LA PALETA DE LAS DEL PARQUE MARINO (`world-props.json` → `scenes.pool.palette`); acá no hay colores. `zones` dice qué tono de esa paleta lleva cada zona, y `shimmer` cómo se mueve el brillo sobre una lámina que no es una elipse.",
-      "zones": {
-        "pool-shallow": "shallow",
-        "pool-deep": "deep"
-      },
+      "_note": "El brocal de la piscina (su color, `world-props.json → scenes.pool.palette`). El agua, el fondo y su hondura son del agua única: `water.json → ink.pool`.",
       "rimWidthM": 0.9,
-      "wallWidthM": 0.7,
-      "shimmer": {
-        "gapM": 4.2,
-        "ampM": 0.5,
-        "widthM": 0.45,
-        "dashM": 5.0,
-        "freq": 0.09,
-        "speed": 0.9,
-        "wobble": 1.3
-      }
+      "wallWidthM": 0.7
     },
     "figures": {
       "_note": "LA TINTA DE ABANICOS, OLAS Y AROS: el rojo de las comas del Faro (`#c34a3c`) pasado por gris. El rojo vivo, repetido en cuarenta figuras grandes, gritaba; éste se lee como baldosa de color.",
@@ -1859,23 +1847,9 @@
       },
       "_mosaic": "las juntas y la baldosa clara de vez en cuando sobre el rojo de las medialunas: el mismo patrón del malecón (`malecon.band`), con la junta oscurecida hacia el rojo."
     },
-    "fan": {
-      "_note": "EL ABANICO del malecón norte: un sector con el vértice hacia el Faro. `halfAngleDeg` es la mitad de su apertura; el radio y el rumbo de cada uno vienen del mundo.",
-      "edge": "rgba(104,70,66,0.5)",
-      "halfAngleDeg": 60,
-      "bench": "#f4f0e6",
-      "benchShadow": "rgba(60,48,36,0.35)",
-      "benchM": [
-        2.2,
-        0.8
-      ],
-      "benchAlong": 0.5,
-      "benchHM": 0.45,
-      "benchSide": "#bdb6a6",
-      "benchOffsetM": 0.9,
-      "benchNote": "dos bancas por abanico, una a cada lado: `benchM` es largo x fondo, `benchAlong` a qué fracción del canto recto va, `benchOffsetM` cuánto se separa de él hacia afuera"
-    },
+    "fan": {"_note": "LA MANTARRAYA del malecón norte (foto 2026-12-25): la cola hacia el Faro, los dos lados hundidos con una banca en cada uno, las puntas de las alas y el lomo redondo. `pathM` es la mitad de +v en metros desde el punto del mundo, a lo largo de su rumbo; la otra es su espejo. Piso de ladrillito (`brickM`) y orla más oscura (`borderM`)", "pathM": [["M", -4.6, 0], ["Q", 3.4, 1.1, 2.7, 8.9], ["C", 8.6, 9.6, 13.2, 5.2, 13.2, 0]], "benchAt": [-0.1, 3.95], "benchDeg": 52, "ink": "#b5776f", "border": "#8c4a47", "borderM": 0.62, "joint": "rgba(96,48,44,0.5)", "brickM": [0.8, 0.4], "halfAngleDeg": 60},
     "wave": {
+      "benchAlong": 0.16, "benchAcross": 0.24,
       "_note": "LA OLA del malecón sur: una hoja en S. `outline` es su contorno UNITARIO — `u` a lo largo del eje (0 = punta norte, 1 = punta sur), `v` de través en fracciones del largo, positivo hacia la calle. El largo y el rumbo de cada una vienen del mundo.",
       "edge": "rgba(104,70,66,0.5)",
       "outline": [
@@ -1934,17 +1908,18 @@
       ],
       "rotondaWidthM": 1.6
     },
+    "pile": {"_": "LOS PILOTES DE UN MUELLE en 3D (`three/coastRocks.js`): tres por marco, un marco cada `everyM`; `fasciaM`, el canto de su losa", "everyM": 8, "widthM": 0.55, "fasciaM": 0.7, "ink": "#8d887d", "wall": "#b3aa98"},
+    "faro": {"_": "EL FARO COMO EN LAS FOTOS (2026-12-25), en METROS. `doorDeg`: hacia dónde da la puerta (la calle). `plaza.pathM`: el abanico de adoquín, SIMÉTRICO sobre el eje de la puerta (la foto lo deforma), y cerrado contra la acera, órdenes en (u hacia la calle, v al sur): M punto, Q control punto, C control control punto. Geometría `domain/faro.js`; piso `c2d/punta.js`; torre `c2d/faroTower.js`; lo que se camina `game/faroWalk.js`", "doorDeg": -12.5, "plaza": {"pathM": [["M", 16, 6.6], ["C", 9.5, 6.2, 4.8, 7.2, 0.8, 12], ["C", -6.6, 11.6, -12, 7, -12, 0], ["C", -12, -7, -6.6, -11.6, 0.8, -12], ["C", 4.8, -7.2, 9.5, -6.2, 16, -6.6]], "brick": "#b6aaa0", "joint": "rgba(92,78,70,0.30)", "brickM": [0.8, 0.4], "border": "#c3ad5c", "borderM": 0.75, "ringRM": [4.7, 5.7], "stripe": "#c4685c", "stripeWM": 0.55, "stripeLenM": 3.4, "stripes": {"n": 7, "everyM": 2.3, "insetM": 1.7, "arcM": [12, 12]}, "_stripes": "`n` franjas a cada `everyM`, paralelas al eje y del mismo largo, a `insetM` del arco (sus semiejes, `arcM`)"}, "tower": {"baseRM": 3.76, "topRM": 3.0, "wallM": 0.28, "neckM": 17.2, "floorM": 18, "slabM": 0.3, "galleryRM": 3.75, "bandsK": [0, 0.235, 0.47, 0.75], "doorHalfM": 0.95, "doorHM": 2.5, "windowsDeg": [-62, 118], "windowsZ": [5.2, 13.6], "windowM": [0.8, 1.5], "rail": {"hM": 1.15, "tubes": 4, "tubeM": 0.045, "postM": 0.07}}, "base": {"rM": 4.6, "hM": 0.5, "gapDeg": 15, "stoneM": 0.42, "spotsDeg": [62, 180, 298], "wash": {"_": "la luz de los tres reflectores del piso: su color, su fuerza, a qué alto ya va por la mitad y hasta dónde llega; `floorM`, lo que se riega en el suelo", "rgb": [255, 176, 74], "k": 2.6, "fadeM": 6, "topM": 18.2, "floorM": 4.5, "floorK": 0.5}}, "stairs": {"turns": 4, "stepsPerTurn": 24, "coreRM": 0.32, "startDeg": 45, "wellDeg": 168, "light": {"_": "las lucecitas del eje: una cada `everySteps` escalones, a `upM` sobre el suyo", "everySteps": 8, "upM": 1.75}}, "lantern": {"rM": 2.5, "topM": 21, "riseM": 1.25, "eaveM": 0.28, "exitDeg": 135, "exitHalfM": 0.85, "pedestalRM": 0.42, "lensM": 19.9}, "walk": {"reachM": 240, "plazaM": 32, "edgeM": 0.95, "benchRM": 1.75, "doorNearM": 1.6, "doorFarM": 4.2, "_": "`edgeM`: a cuánto del canto se queda quien camina (la baranda va `punta.rail.insideM` adentro)"}, "light": {"rM": 7, "upM": 2.6, "rgb": [255, 214, 150], "k": 0.9}, "inks": {"red": "#c4173c", "redDark": "#8f1230", "redDoor": "#d3222f", "white": "#f4f5f3", "whiteShade": "#d5dade", "inside": "#e9e4d8", "frame": "#b9bfc4", "glassDark": "#3b4650", "daylight": "#dcecf2", "moonlight": "#5b6f8f", "glow": "#fff0c4", "glowWide": "#f3dfb4", "mortar": "#8d8980", "stones": ["#a7a196", "#8f8b84", "#b9b2a4", "#77766f", "#9c8f7e", "#c4beb1", "#86888a"], "concrete": "#c9c4b8", "floorTop": "#c5d0d2", "rail": "#eef1f2", "black": "#23272b", "blackLite": "#343b45", "roof": ["#8e8680", "#7f7872", "#9a938b", "#88807b"], "roofUnder": "#5e5a57", "lens": "#ffe9a6", "lensDay": "#dfeef0", "tile": "#b9aca0", "tileAlt": "#a99c91", "core": "#d8d2c5", "step": "#a9a49b", "stepAlt": "#9f9a91", "riser": "#8c8780", "soffit": "#cfc9bc"}, "play": {"_": "LO QUE SE HACE EN LA EXPLANADA (`game/faroPlay.js`, dibujo `c2d/faroPlay.js`), puesto en metros [este, sur] desde la torre", "trampoline": {"_": "EL TRAMPOLÍN, exagerado a propósito: caben cinco brincando y vos. `folk`: quiénes brincan [dónde, en fracción del radio, ángulo, tamaño, brinco en m]. Va centrado en el adorno rojo `wave` (los del malecón sur, del Faro hacia afuera)", "wave": 0, "rM": 6.6, "hM": 1.35, "padM": 0.62, "netM": 2.9, "poles": 10, "reachM": 2.2, "mountS": 0.9, "jumpM": 3.6, "gravity": 12, "dipM": 0.62, "folk": [[0.6, 0.3, 0.78, 1.5], [0.58, 1.55, 1, 1.9], [0.62, 2.8, 0.72, 1.3], [0.6, 4.05, 0.92, 2.1], [0.57, 5.3, 0.8, 1.7]], "inks": {"mat": "#20242a", "ring": "#e9edf0", "pad": "#1f7fd1", "padAlt": "#f2b632", "leg": "#9aa3ab", "spring": "#d3d9de", "foam": "#2f9e6b", "net": "#3b4650"}}, "karts": {"_": "LOS GO-KARTS, del tamaño de tu personaje (`scaleK` sobre un kart de verdad). Se manejan con la palanca y el acelerador (`game/drive3d.js`): `drive`", "at": [-13, -24], "angDeg": -100, "gapM": 3.5, "reachM": 3.4, "scaleK": 1.8, "bodyM": 1.0, "noseM": 1.9, "bounce": 0.3, "seatBackM": 0.4, "seatM": 0.62, "drive": {"cruiseMS": 6.5, "topMS": 14, "reverseMS": 3.4, "pickMS2": 6, "gasMS2": 9, "brakeMS2": 15, "dragMS2": 3.6, "turnRad": 2.5, "gripMS": 16}, "inks": ["#e0322f", "#1f7fd1", "#f2b632", "#2f9e6b"]}, "sunset": {"spurM": 34, "fromDeg": 11, "toDeg": -3, "forS": 26, "pitch": 0.02}}, "park": {"_": "EL VEHÍCULO SE PARQUEA SOLO (`game/faroPark.js`): a qué velocidad, en cuánto tiempo a lo sumo, y desde dónde entra al cajón", "speedMS": 11, "maxS": 6, "brakeMS2": 5, "aisleM": 4.2}, "grounds": {"_": "LO QUE HAY A LOS LADOS DEL ABANICO, en metros en el marco de la puerta (+u hacia la calle, +v al sur). `beds`: LAS DOS ISLAS DE ARENA, una espejo de la otra: siguen la curva de la orla del abanico hasta la acera y cierran con una línea hasta `out`. `domes`: los árboles de copa redonda de las fotos —el gigante y su compañero—: radio y alto de la copa, desde dónde nace (`fromM`), hojas y la luz que lo baña de noche. `shrubs`: arbustos [u, v, radio, alto]; `tufts`: matas de zacate; `bins`: basureros de cemento. `replaceM` [este, sur, radio]: los árboles del mundo que éstos reemplazan. `grove`: los árboles frondosos del lado de la piscina, a `insetM` del borde de su cuadra, cada `everyM`: las copas se cruzan", "replaceM": [[26.5, 25.6, 4]], "grove": {"insetM": 4.2, "everyM": 6.2, "reachM": 130, "species": ["almendro", "higueron", "almendro", "guanacaste"], "s": [1.25, 1.0, 1.45, 0.85], "poolClearM": 2.2}, "beds": [{"side": 1, "shrubs": [[13.6, 10.2, 0.7, 0.75], [13.4, 16.6, 0.8, 0.85], [5.4, 12.6, 0.5, 0.55]], "underM": 26, "axisDeg": 7}, {"side": -1, "shrubs": [[13.6, -10.2, 0.7, 0.75], [13.4, -16.6, 0.8, 0.85], [5.4, -12.6, 0.5, 0.55]], "underM": 26, "axisDeg": 7}], "sand": {"ink": "#dfd2b2", "grain": ["#cbbb95", "#eee4c9", "#b9aa88"], "edge": "#a9a294", "grainPerM2": 1.6}, "shrub": {"inks": ["#2f7a35", "#3f9440", "#56ab4a", "#76c257"], "leafM": 0.34}, "tufts": {"n": 46, "hM": [0.22, 0.5], "inks": ["#5f9a3f", "#7db24b", "#4c8537"]}, "domes": [{"at": [9.6, 13.2], "rM": 6.6, "hM": 9.6, "fromM": 2.6, "trunkM": 0.75, "leafM": 1.05, "leaves": 520, "night": {"rgb": [96, 255, 110], "k": 0.9}}, {"at": [9.4, -13.2], "rM": 2.4, "hM": 3.7, "fromM": 0.5, "trunkM": 0.3, "leafM": 0.55, "leaves": 320}], "bins": [{"at": [9, 24.4]}, {"at": [8.6, -22]}], "bin": {"ink": "#c9c7c0", "rim": "#dedcd5", "dark": "#3a3a38", "rM": 0.42, "hM": 0.95}}, "bench": {"_": "LA BANCA DE CEMENTO DE DOBLE LADO (`furniture3d.js → drawConcreteBench`): un asiento a cada lado, los dos respaldos que se juntan arriba y dos patas en Y", "lenM": 2.6, "seatHM": 0.46, "seatDM": 0.52, "midM": 0.1, "backHM": 0.96, "leanM": 0.13, "slabM": 0.09, "legM": 0.22, "ink": "#d6d7d3", "back": "#c3c5c1", "side": "#a9aba6", "offM": 0.55}, "lights": {"_": "LA EXPLANADA ALUMBRADA DE NOCHE (`domain/faroLights.js`): faroles (`model`, de `lights.json → street`) alineados con cada adorno —`fanM`, `waveM`, `jumpM` (la ola del trampolín, `jumpWave`) y `plazaM` (el abanico) son [u, v] en metros de su marco— y una tira de luz (`strip`) que dibuja el contorno de cada uno en el piso; `glow`, lo que esa tira riega", "model": "farol", "type": "warm", "fanM": [[6.4, 10.4], [6.4, -10.4]], "waveM": [[-4.4, -6.6], [4.4, 6.6]], "jumpWave": 0, "jumpM": [[-3, -8.7], [3, 8.7]], "plazaM": [[-9.6, 11.6], [-9.6, -11.6]], "doorDeg": -12.5, "strip": {"ink": "#ffe2a6", "widthM": 0.13, "liftM": 0.05}, "glow": {"rgb": [255, 214, 150], "k": 0.62, "rM": 12.5, "heightM": 2.2}}},
+    "head": { "_": "LA PUNTA DE CADA MALECÓN DEL FARO (`domain/spurs.js`): un círculo `flareM` más ancho que el malecón, con una banca redonda de concreto (`benchRM`, `benchHM`) y un farol (`lamp`, un modelo de `lights.json → street`) en el centro. `sideM`/`tipM`: cómo se reconoce una punta en la línea de piedra", "sideM": 20, "tipM": 16, "flareM": 1.6, "benchRM": 1.7, "benchHM": 0.7, "bench": "#d9d6cd", "benchSide": "#a9a59b", "lamp": "farol" },
+    "rail": { "_": "LA BARANDA METÁLICA del borde de la explanada del Faro y de sus malecones (`punta.js → edgeRails`), hasta donde empieza el muro de piedra: parales cada `postEveryM` y dos tubos, `insideM` adentro del canto", "heightM": 1.35, "midK": 0.52, "postEveryM": 2.2, "postM": 0.1, "tubeM": 0.075, "insideM": 0.5, "ink": "#aeb6ba", "post": "#8d969b" },
     "riprap": {
-      "_note": "la escollera: piedras sembradas por hash a lo ancho de la línea. Los grises son los de `coast.rocks`; acá sólo la densidad y el tamaño.",
+      "slopeWM": 6.5, "perM2": 1.15, "_note": "la escollera: piedras sembradas por hash a lo ancho de la línea. Los grises son los de `coast.rocks`; acá sólo la densidad y el tamaño.",
       "stepM": 1.5,
-      "rockM": [
-        0.9,
-        1.9
-      ],
+      "rockM": [0.75, 1.65],
       "bed": "#6f6b63",
-      "_3d": "EN 3D (`punta.js → paintRiprap`): junto a la explanada del faro la escollera es un TALUD que baja `slopeM` del canto de la explanada a la arena (la sostiene); junto al malecón amarillo es una PARED que sube `wallM` del malecón, más alta al centro. El lecho va en `acrossN` tiras a lo ancho —`bedSide` la cara que mira al mar—, y cada piedra sube `rockRiseK` de su radio sobre su asiento, con su costado en `rockSide`; la sombra de la línea cae al sol a `shadowAlpha`.",
-      "slopeM": 1.6,
-      "wallM": 1.7,
+      "_3d": "EN 3D (`punta.js → paintRiprap`): junto a la explanada del faro la escollera es un TALUD que baja `slopeM` del canto de la explanada a la arena (la sostiene); del lado del Paseo no es piedra suelta sino un MURO rectangular (`wall`). El lecho va en `acrossN` tiras a lo ancho —`bedSide` la cara que mira al mar—, y cada piedra sube `rockRiseK` de su radio sobre su asiento, con su costado en `rockSide`; el talud sale `slopeWM` metros del canto, con `perM2` piedras por metro cuadrado; la sombra de la línea cae al sol a `shadowAlpha`.",
+      "slopeM": 2.0,
+      "wallM": 0.9, "wall": { "_": "EL MURO ENTRE EL MALECÓN Y LA ZONA VERDE: bloques rectangulares en hiladas trabadas (`courses`, de `blockM` de largo, con `jointM` de junta) y un remate; `widthM` de grueso. ES BAJITO, a lo sumo del alto de la moto: `wallM` con césped al lado, y sólo `sandM` sobre el malecón donde del otro lado hay arena, que ahí queda un metro más abajo; pasa de uno a otro en `blendM`", "sandM": 0.4, "blendM": 14, "widthM": 0.6, "blockM": 1.1, "courses": 3, "jointM": 0.05, "inks": ["#9a958a", "#8c877c", "#a7a296", "#938d80"], "side": "#7b766b", "joint": "#5a564e", "cap": "#b5b0a3", "capM": 0.16 },
       "acrossN": 4,
       "rockRiseK": 1.5,
       "shadow": "#1a1612",
@@ -1975,8 +1950,10 @@
       "_note": "De noche, dos haces opuestos del Faro giran sobre el mapa de luz en 2D y 3D. El destello en el aire sigue la misma rotación y se desvanece hacia la punta.",
       "rgb": [255, 226, 130],
       "alpha": 0.38,
-      "lengthM": 110,
-      "halfAngleDeg": 10,
+      "lengthM": 150,
+      "landsM": 34,
+      "_landsM": "el haz va hacia AFUERA: toca el suelo a partir de ahí y sigue hasta `lengthM`; al pie de la torre no alumbra",
+      "halfAngleDeg": 9,
       "turnsPerSec": 0.06,
       "glowM": 4.0,
       "glowAlpha": 0.25,
@@ -2422,9 +2399,11 @@
       "capWhite": "#f6f3eb",
       "capTeal": "#43b0a0",
       "capGreen": "#5fa87e",
-      "faroOrange": "#dc5630",
-      "faroOrangeDark": "#a93f22",
-      "faroDark": "#3a3540",
+      "faroOrange": "#c4173c",
+      "faroOrangeDark": "#8f1230",
+      "faroDark": "#23272b",
+      "faroRoof": "#8e8680",
+      "faroRoofLite": "#a19991",
       "faroLantern": "#ffe9a6",
       "capTrim": "#eef3ea",
       "capTealLite": "#6fd3c2",

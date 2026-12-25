@@ -93,6 +93,30 @@ export function drawPoleSign3d(rec, x, y, vars, ang = null) {
 // ya no se oscurece donde se cruzan dos caras — que es todo lo que el lienzo aparte compraba. Y el
 // lienzo cuesta: el Paseo pinta ~80 de estas bancas, y cada una limpiaba un lienzo, dibujaba y lo
 // componía con `drawImage` — 6 ms de cuadro en el Paseo, más de un tercio del render.
+/** LA BANCA DE CEMENTO DE DOBLE LADO del Faro, a lo largo de `ang`: se sienta gente de los dos lados. */
+export function drawConcreteBench(x, y, ang, B, V) {
+  rigged(x, y, ang, B.backHM, V, 0, (R) => {
+    const L = B.lenM / 2, h = B.seatHM, d = B.seatDM, t = B.slabM, m = B.midM, ink = { top: B.ink, side: B.side };
+    R.at(B.backHM, () => {
+      for (const e of [-1, 1]) { const u = e * (L - 0.45); R.box(u, 0, 0, 0.07, B.legM + 0.12, 0.62, B.side); R.box(u, 0, 0.07, h - t, B.legM, 0.26, B.side); R.box(u, 0, h - t - 0.09, h - t, B.legM, 2 * (m + d) * 0.86, B.side); }
+      for (const k of [-1, 1]) R.box(0, k * (m + d / 2), h - t, h, B.lenM, d, ink);
+      // los dos respaldos: nacen separados sobre el asiento y se juntan arriba
+      for (const k of [-1, 1]) R.obox([0, k * (m * 0.5 + B.leanM * 0.35), (h + B.backHM) / 2], [L, 0, 0], [0, k * t * 0.42, t * 0.12], [0, -k * B.leanM / 2, (B.backHM - h) / 2], { top: B.ink, side: B.back });
+    });
+  });
+}
+
+/** UNA BANCA REDONDA de concreto (`materials.json → punta.head`): la de la punta de los malecones, alrededor de su farol. */
+export function drawRoundBench(x, y, H, V) {
+  rigged(x, y, 0, H.benchHM, V, 0, (R) => {
+    const N = 20, r = H.benchRM, ring = (q, z) => Array.from({ length: N }, (_, i) => [Math.cos(i / N * 2 * Math.PI) * q, Math.sin(i / N * 2 * Math.PI) * q, z]), foot = ring(r * 0.82, 0), under = ring(r * 0.82, H.benchHM * 0.6), lip = ring(r, H.benchHM * 0.72), top = ring(r, H.benchHM);
+    R.at(H.benchHM, () => {
+      for (const [a, b] of [[foot, under], [under, lip], [lip, top]]) for (let i = 0; i < N; i++) { const j = (i + 1) % N; R.poly([a[i], a[j], b[j], b[i]], H.benchSide); }
+      R.poly(top, H.bench);
+    });
+  });
+}
+
 export function drawBlock3d(x, y, ang, lenM, depM, hM, inks, V) {
   const ppm = PX_PER_M, sun = sunShadow(1);
   if (sun.alpha > 0) boxShadowHull(x, y, ang, lenM * ppm / 2, depM * ppm / 2, sun.dx * hM, sun.dy * hM,

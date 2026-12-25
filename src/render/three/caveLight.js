@@ -3,20 +3,22 @@
 // queda debajo del terreno está adentro del cerro —en un salón, o en el túnel de un sendero, de la vía o del cable— y recibe la luz de
 // su cueva. El alto del terreno va en una textura, que se arma una sola vez. Las tintas y la fuerza, `feriaAssets.json →
 // iriria.view3d.isle.caveLight`; va en el mismo parche de material que las lámparas (`lampField.js`).
-import { Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, RedFormat, Vector2, Vector3, Vector4 } from "three";
+// SIN LISTAS EN EL SHADER NI TEXTURAS DE UN CANAL: con las tintas en un `uniform vec3[]` recorrido por índice y el alto en una textura
+// `RedFormat`, en un teléfono la gente y las góndolas salían ROJAS adentro de las dos cuevas (aquí, por software, salían bien). Las tintas
+// van escritas en el propio shader y el alto en los cuatro canales.
+import { Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector2, Vector4 } from "three";
 import { CAVES, isleFrame, isleRoofs, isleWarm } from "../../game/isleWalk.js";
 
-const C = CAVES.light, N = CAVES.halls.length;
+const C = CAVES.light, spot = (H) => `vec2(${H.at.map((v) => v.toFixed(2)).join(", ")})`;
 // (`Color` ya pasa la tinta a lineal, que es como suma el material)
-const ink = (hex) => { const c = new Color(hex); return new Vector3(c.r, c.g, c.b).multiplyScalar(C.k); };
-const half = (H) => { const t = new DataTexture(Uint16Array.from(H.z, (z) => DataUtils.toHalfFloat(z)), H.w, H.h, RedFormat, HalfFloatType); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t; };
+const ink = (hex) => { const c = new Color(hex); return `vec3(${[c.r, c.g, c.b].map((v) => (v * C.k).toFixed(4)).join(", ")})`; };
+const half = (H) => { const d = new Uint16Array(H.z.length * 4); H.z.forEach((z, i) => d.fill(DataUtils.toHalfFloat(z), i * 4, i * 4 + 4)); const t = new DataTexture(d, H.w, H.h, RGBAFormat, HalfFloatType); t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true; return t; };
 
 export function createCaveLight() {
   const uniforms = {
     // dónde está la isla (metros de Three) y su giro
     caveFrame: { value: new Vector4() }, caveLevel: { value: 0 }, cavePower: { value: 0 },
     caveRoof: { value: half({ z: [0], w: 1, h: 1 }) }, caveBox: { value: new Vector2() }, caveSize: { value: new Vector2(1, 1) },
-    caveAt: { value: CAVES.halls.map((H) => new Vector2(...H.at)) }, caveInk: { value: C.inks.map(ink) },
   };
   let made = false;
   return {
@@ -31,16 +33,15 @@ export function createCaveLight() {
     },
     head: `
         uniform vec4 caveFrame;
-        uniform vec2 caveBox, caveSize, caveAt[${N}];
-        uniform vec3 caveInk[${N}];
+        uniform vec2 caveBox, caveSize;
         uniform float caveLevel, cavePower;
         uniform sampler2D caveRoof;
         vec3 caveLight(vec3 p) {
           vec2 d = p.xz - caveFrame.xy, q = vec2(d.x * caveFrame.z + d.y * caveFrame.w, d.y * caveFrame.z - d.x * caveFrame.w), k = (q - caveBox + 0.5) / caveSize;
           if (any(lessThan(k, vec2(0.0))) || any(greaterThan(k, vec2(1.0)))) return vec3(0.0);
           float under = smoothstep(${C.underM[0].toFixed(2)}, ${C.underM[1].toFixed(2)}, texture2D(caveRoof, k).r - (p.y - caveLevel));
-          vec3 light = caveInk[0]; float best = distance(q, caveAt[0]);
-          for (int i = 1; i < ${N}; i++) { float m = distance(q, caveAt[i]); if (m < best) { best = m; light = caveInk[i]; } }
+          vec3 light = ${ink(C.inks[0])}; float best = distance(q, ${spot(CAVES.halls[0])}), other;
+          ${CAVES.halls.slice(1).map((H, i) => `other = distance(q, ${spot(H)}); if (other < best) { best = other; light = ${ink(C.inks[i + 1])}; }`).join("\n          ")}
           return light * under * cavePower;
         }
 `,

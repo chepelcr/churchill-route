@@ -7,6 +7,7 @@ import {
 } from "three";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { createBulbField } from "./bulbField.js";
+import { faroWash } from "./faroWash.js";
 import { createCaveLight } from "./caveLight.js";
 
 const L = MATERIALS.light3d;
@@ -48,7 +49,7 @@ export function createLampField(renderer) {
           float d = sqrt(d2);
           float axis = abs(dot(vUv, vProfile.zw)) / max(d, 0.0001);
           float beam = smoothstep(vProfile.x, 1.0, axis);
-          float fade = max(0.0, min(d / 0.085, (1.0 - d) / 0.915));
+          float fade = max(0.0, min(smoothstep(-vProfile.y * 0.55, -vProfile.y * 1.5, d), (1.0 - d) / 0.915));
           gl_FragColor = vLight * beam * fade;
           return;
         }
@@ -72,7 +73,7 @@ export function createLampField(renderer) {
   const matrix = new Matrix4(), color = new Color();
 
   function update(view, ppm, lights, decor = [], strength = 0) {
-    bulbs.update(decor, ppm, strength);
+    bulbs.update(decor, ppm, strength); faroWash.update();
     if (!lights.length) { area.value.z = 0; return; }
     if (!batch || lights.length > batch.instanceMatrix.count) {
       if (batch) { scene.remove(batch); batch.geometry.dispose(); batch.dispose(); }
@@ -99,7 +100,7 @@ export function createLampField(renderer) {
       // El cono de los postes se atenúa por ángulo y distancia. Las luces
       // puntuales y las torres inclinadas conservan su reparto propio.
       const ratio = lens && radius > 2 * lens ? radius / lens : 0;
-      if (beacon) profile.setXYZW(count, Math.cos(beacon.half), -1, Math.cos(beacon.angle), Math.sin(beacon.angle));
+      if (beacon) profile.setXYZW(count, Math.cos(beacon.half), -(beacon.fromK || 0.06), Math.cos(beacon.angle), Math.sin(beacon.angle));
       else if (wash) profile.setXYZW(count, -wash, 0, 0, 1);
       else profile.setXYZW(count, direct, ratio * ratio, ratio ? Math.cos(cone) : 0, ratio ? Math.cos(cone * (1 - penumbra)) : 1);
       color.setRGB(...Lt.rgb).convertSRGBToLinear().multiplyScalar(gain * Lt.intensity);
@@ -129,7 +130,7 @@ export function createLampField(renderer) {
     material.customProgramCacheKey = () => key + "|lampField";
     material.onBeforeCompile = function (shader, renderer) {
       original.call(this, shader, renderer);
-      Object.assign(shader.uniforms, bulbs.uniforms, caves.uniforms);
+      Object.assign(shader.uniforms, bulbs.uniforms, caves.uniforms, faroWash.uniforms);
       shader.uniforms.lampArea = area;
       shader.uniforms.lampMap = map;
       shader.vertexShader = "varying vec3 vLampWorld;\n" + shader.vertexShader.replace(
@@ -145,7 +146,8 @@ export function createLampField(renderer) {
         uniform highp sampler3D bulbMap;
         uniform vec3 bulbOrigin, bulbScale;
         uniform float bulbStrength;
-        ${caves.head}` + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+        ${caves.head}
+        ${faroWash.head}` + shader.fragmentShader.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
         vec3 response = diffuseColor.rgb;
         #ifdef PHONG
           // El barniz devuelve una fracción de la luz ambiente y de los focos
@@ -169,7 +171,7 @@ export function createLampField(renderer) {
           if (all(greaterThanEqual(uvw, vec3(0.0))) && all(lessThanEqual(uvw, vec3(1.0)))) {
             reflectedLight.indirectDiffuse += response * texture(bulbMap, uvw).rgb * bulbStrength;
           }
-        }${caves.body}`);
+        }${caves.body}${faroWash.body}`);
     };
     return material;
   }

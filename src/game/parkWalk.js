@@ -4,6 +4,8 @@ import { attractionContact, contactR } from "./attractionContact.js";
 import { onDanceFloor } from "./rave.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle } from "./isleWalk.js";
+import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
+import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting } from "./faroWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { passM } from "./isleLife.js";
@@ -32,9 +34,10 @@ const ppm = W.PX_PER_M;
 /** El lugar que se está recorriendo, o el que se ofrece: `mora` o `feria`. */
 const here = () => state.parkWalk?.place ?? state.parkPlace;
 /** ¿Se puede pisar (x, y) en el lugar que toca? */
-const footing = (x, y, clear = false) => here() === FERIA_DESTINATION ? feriaFooting(x, y, clear) : parkFooting(x, y, clear);
+const footing = (x, y, clear = false) => { const at = here(); return at === FERIA_DESTINATION ? feriaFooting(x, y, clear) : at === FARO_DESTINATION ? faroGround(x, y, clear) : parkFooting(x, y, clear); };
+const faroGround = (x, y, clear) => faroFooting(x, y, feetZ() ?? groundAt(x, y), ON_FOOT.bodyRadiusM) && !W.buildingsNear(x, y).some((b) => inPolygon(x, y, b.pts)) && !(groundAt(x, y) + 2 > (feetZ() ?? 0) && faroSolid(x, y, ON_FOOT.bodyRadiusM * 0.6)) && !seasonSolids(x, y, bodyPx).length && (!clear || clearOfOthers(x, y));
 /** La copia de cada lugar: `park.walk`, y `park.walk.feria` en la feria. */
-export const placeCopy = (key) => here() === FERIA_DESTINATION ? `${key}.feria` : key;
+export const placeCopy = (key) => [FERIA_DESTINATION, FARO_DESTINATION].includes(here()) ? `${key}.${here()}` : key;
 const margin = 16 * ppm;
 const approach = 2.6 * ppm;
 //: el ritmo con que se normaliza la cadencia del paso (la animación; las velocidades son de `onFoot`)
@@ -72,11 +75,13 @@ function nativityLocal(x, y, scene) {
 }
 
 //: a qué alto absoluto tiene los pies quien camina: en la isla, un mismo punto puede tener varios pisos
-const feetZ = () => { const w = state.parkWalk; return w?.isleZ ?? (w ? groundAt(w.actor.x, w.actor.y) + (w.footHeightM || 0) : undefined); };
+const feetZ = () => { const w = state.parkWalk; return w?.isleZ ?? w?.faroZ ?? (w ? groundAt(w.actor.x, w.actor.y) + (w.footHeightM || 0) : undefined); };
 
 export function parkWalkFloor(x, y, z = feetZ()) {
   const isle = isleFloor(x, y, z);
   if (isle !== null) return isle;
+  const tower = faroFloor(x, y, z);
+  if (tower !== null) return tower;
   const deck = boardwalkFloor(x, y);
   if (deck !== null) return deck;
   const ground = groundAt(x, y), scene = activeNativity();
@@ -204,6 +209,8 @@ function nearFeriaRail(x, y) {
     return false;
   });
 }
+/** El alto de los pies de quien camina. */
+export const parkWalkFeet = () => feetZ();
 const nearFeria = (x, y) => !!feria && x >= feria.x0 - margin && x <= feria.x1 + margin && y >= feria.y0 - margin - feria.entrance.len && y <= feria.y1 + margin;
 
 export function feriaFooting(x, y, keepClearOfVehicle = false) {
@@ -230,6 +237,8 @@ const tallStructures = park?.structures.flatMap(({ tiers }) => tiers.filter((tie
 export function parkCameraClear(x, y, eyeZ = Infinity) {
   const isle = here() === FERIA_DESTINATION ? isleCameraClear(x, y, eyeZ, feetZ()) : null;
   if (isle !== null) return isle;
+  const tower = state.parkWalk && here() === FARO_DESTINATION ? faroCameraClear(x, y, eyeZ, feetZ(), state.parkWalk.actor) : null;
+  if (tower !== null) return tower;
   if (!W.tileResident(x, y)) return true;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
   if (nearFeria(x, y) && (W.ATTRACTIONS || []).some((A) => attractionContact(A, { x, y }, 0.4 * ppm, ppm))) return false;
@@ -244,6 +253,7 @@ export function parkCameraClear(x, y, eyeZ = Infinity) {
 
 /** Metros desde (x, y) hasta el suelo del parque (`mora.own`) o del campo ferial; 0 adentro. */
 export function parkDistanceM(x, y, place = PARK_DESTINATION) {
+  if (place === FARO_DESTINATION) return faroDistanceM(x, y);
   const pts = place === FERIA_DESTINATION ? feria?.polys[0] : park?.own;
   if (!pts) return Infinity;
   if (inPolygon(x, y, pts)) return 0;
@@ -269,12 +279,13 @@ export function maintainParkOffer(p) {
   const eligible = state.running && state.mode === GAME_MODE.EXPLORE
     && state.exploreRealm !== EXPLORE_REALM.ESTERO && !!exits[state.vehicleKey];
   if (!eligible) { state.parkZone = false; state.parkOffer = false; return; }
-  const far = { [PARK_DESTINATION]: parkDistanceM(p.x, p.y), [FERIA_DESTINATION]: parkDistanceM(p.x, p.y, FERIA_DESTINATION) };
-  const place = far[FERIA_DESTINATION] < far[PARK_DESTINATION] ? FERIA_DESTINATION : PARK_DESTINATION;
+  const far = { [PARK_DESTINATION]: parkDistanceM(p.x, p.y), [FERIA_DESTINATION]: parkDistanceM(p.x, p.y, FERIA_DESTINATION), [FARO_DESTINATION]: faroDistanceM(p.x, p.y) };
+  const place = Object.keys(far).reduce((a, b) => (far[b] < far[a] ? b : a));
   if (place !== state.parkPlace) { state.parkPlace = place; state.parkZone = false; state.parkOfferHinted = false; }
   const d = far[place], was = state.parkZone;
   state.parkZone = d <= (was ? ON_FOOT.offerLeaveM : ON_FOOT.offerEnterM);
-  const stopped = Math.hypot(p.vx || 0, p.vy || 0) <= stopPx;
+  // en el Faro no hace falta frenar: el vehículo se va solo a parquear (`faroPark.js`)
+  const stopped = place === FARO_DESTINATION || Math.hypot(p.vx || 0, p.vy || 0) <= stopPx;
   if (state.parkZone && !was && !state.parkOfferHinted && (state.carrying || !stopped)) {
     state.storyTip = t(placeCopy(state.carrying ? "park.offerBusy" : "park.offer"));
     state.parkOfferHinted = true;
@@ -376,7 +387,7 @@ export function beginParkWalk() {
 
 function boardingSide() {
   const walk = state.parkWalk;
-  if (walk?.phase !== "walking" || walk.direct || walk.visit || walk.photo || walk.library) return null;
+  if (walk?.phase !== "walking" || walk.direct || walk.play || walk.visit || walk.photo || walk.library) return null;
   const { actor } = walk, car = state.p;
   const lateral = (actor.y - car.y) * Math.cos(car.a) - (actor.x - car.x) * Math.sin(car.a);
   const candidate = parkingSpots().steps.find(p => p.side * lateral > 0);
@@ -487,7 +498,7 @@ export function orbitParkWalk(dx, dy) {
 
 export function resetParkWalk() {
   if (state.parkWalk?.photo) closePhoto(state.parkWalk);
-  dropFeriaVisit(state.parkWalk);
+  dropFeriaVisit(state.parkWalk); dropFaroPlay(state.parkWalk); state.autoPark = null;
   state.parkWalk = null;
   state.parkWalkLoading = false;
   state.parkZone = false; state.parkOffer = false; state.parkOfferHinted = false;
@@ -599,6 +610,13 @@ export function updateParkWalk(dt) {
   const before = [actor.x, actor.y];
   if (walk.visit?.feria && (pad.lookX || pad.lookY)) lookFromRide(walk.visit, pad.lookX * dt * 420, pad.lookY * dt * 300);
   const steer = Math.hypot(...stick) > ON_FOOT.stickDeadzone ? [stick[0], -stick[1]] : [input.right - input.left, input.up - input.down];
+  if (updateFaroPlay(walk, dt, steer, groundAt, !!(keys.shift || pad.run))) {
+    const k = approachRate(dt, 18); walk.cameraFacing += turn(walk.cameraFacing, walk.lookYaw) * k; walk.cameraPitch = mix(walk.cameraPitch, walk.lookPitch, k);
+    if (pad.lookX || pad.lookY) orbitParkWalk(pad.lookX * dt * 420, pad.lookY * dt * 300);
+    if (walk.play?.kind !== "jump") walk.arms = null;
+    if (walk.gaitState) advanceGait(walk.gaitState, walk.play?.kind === "jump" && walk.footHeightM < 0.2 ? Math.hypot(actor.x - before[0], actor.y - before[1]) / ppm : 0, dt, walkerHipM());
+    return actor;
+  }
   if (updateBell(walk) || updateFeriaVisit(walk, dt, steer) || updateVisit(walk, dt)) {
     const distance = walk.visit?.rider?.seated > 0.3 ? 0 : Math.hypot(actor.x - before[0], actor.y - before[1]) / ppm;
     if (walk.gaitState) advanceGait(walk.gaitState, distance, dt, walkerHipM());
@@ -690,6 +708,8 @@ export function updateParkWalk(dt) {
       walk.isleZ = onIsle(actor.x, actor.y) ? floor : null;
       discover(walk);
     }
+    // la escalera del Faro: varios pisos sobre el mismo punto, así que se recuerda en cuál se va
+    walk.faroZ = faroFloor(actor.x, actor.y, floor);
     walk.footHeightM = mix(walk.footHeightM, raised, approachRate(dt, onIsle(actor.x, actor.y) ? 12 : 19));
   }
   if (walk.phase === "leaving") walk.cameraFacing += turn(walk.cameraFacing, actor.ang) * approachRate(dt, 9);

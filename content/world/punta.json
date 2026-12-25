@@ -129,6 +129,7 @@
   ],
   "_along": "la GUÍA, de norte a sur: el cordón de mar de la Calle 39 trazado sobre la imagen y, de ahí en adelante, un punto por cada área de descanso de OSM a lo largo del Paseo. Cada punto se ajusta a la línea de centro de la calle del juego, y el piso nace AHÍ, debajo del asfalto, para que entre calle y malecón no quede ni una franja de arena.",
   "widthM": {
+      "slim": {"_note": "EL ANCHO PAREJO sobre esos anchos (`tools/emit_explanada.py`, pedido 2026-12-25): una sola curva de punta a punta, sin panza frente al Faro. `evenM`: el ancho desde la línea de centro de la calle; al norte arranca del ancho con que empalma y lo toma en `riseM`; `towerM`: a cuánto de esa línea queda la torre. `fromM`: desde la acera; `endM`/`untilM`: donde empalma con el Paseo no se corre nada; `seaM`: hasta dónde se llevan la arena y los malecones; `northEaseM`: en cuántos metros la punta norte se cierra contra la acera, en curva y no en un escalón", "evenM": 42.5, "riseM": 70.0, "towerM": 28.0, "fromM": 22.0, "endM": 40.0, "untilM": 552.0, "seaM": 75.0, "northEaseM": 70.0},
    "north": 37.0,
    "tip": 57.0,
    "south": 45.0,

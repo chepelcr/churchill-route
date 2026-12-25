@@ -3,7 +3,7 @@
 // baranda los entrega el recolector. En el MUNDO MIXTO las tablas las pinta el lienzo de abajo, así que aquí la malla sólo
 // escribe profundidad: sin ella, la viga y los pilotes de debajo se verían a través del piso.
 import {
-  CanvasTexture, Color, Float32BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, Vector2,
+  CanvasTexture, Color, DoubleSide, Float32BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, Vector2,
 } from "three";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
@@ -61,7 +61,7 @@ export function createFeriaDeck(applyLamps, anisotropy) {
     paintBoardTile(canvas.getContext("2d"), canvas.width, canvas.height, D.clear);
     const map = new CanvasTexture(canvas);
     map.wrapS = map.wrapT = RepeatWrapping; map.colorSpace = SRGBColorSpace; map.anisotropy = anisotropy;
-    const m = new MeshLambertMaterial({ map, vertexColors: true });
+    const m = new MeshLambertMaterial({ map, vertexColors: true, side: DoubleSide });
     applyLamps(m);
     return m;
   }

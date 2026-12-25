@@ -1,3 +1,4 @@
+import { faroRoof } from "../../game/faroWalk.js";
 import { isleRoof } from "../../game/isleWalk.js";
 import { deckRise } from "../../domain/feriaDeck.js";
 import { villaTour } from "./villaTour.js";
@@ -262,7 +263,8 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const back = (wantM + 2 * transitionRoom) * Math.cos(walk.cameraPitch) * ppm;
   let limit = back;
   // adentro de una cueva el brazo se encoge, y el ojo sube o baja con lo que de verdad mide: si no, se pegaba al techo
-  const covered = isleRoof(actor.x, actor.y, height) !== null, armM = covered && walk.cam ? Math.min(wantM, Math.max(1.2, walk.cam.dist / ppm)) : wantM;
+  const roofOver = (x, y) => isleRoof(x, y, height) ?? faroRoof(x, y, height);
+  const covered = roofOver(actor.x, actor.y) !== null, armM = covered && walk.cam ? Math.min(wantM, Math.max(1.2, walk.cam.dist / ppm)) : wantM;
   const tilt = Math.sin(walk.cameraPitch), wantZ = height + C.eyeUpM + tilt * armM
     // donde no cabe el brazo, el ojo sube por encima del hombro en vez de meterse en la persona
     + (covered ? Math.max(0, 1 - armM / C.shoulderM) * C.shoulderUpM : 0);
@@ -285,7 +287,7 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const ox = cam.x - actor.x, oy = cam.y - actor.y, od = Math.hypot(ox, oy);
   if (od > cam.dist + 0.01 && od > 0) { cam.x = actor.x + ox / od * cam.dist; cam.y = actor.y + oy / od * cam.dist; }
   // adentro de un túnel o del cerro, el ojo no pasa del techo
-  const roof = isleRoof(cam.x, cam.y, height);
+  const roof = roofOver(cam.x, cam.y);
   // …y el suelo del cerro, que ahí queda por encima, no lo empuja contra la bóveda
   const floor = parkWalkFloor(cam.x, cam.y) + 0.62;
   const eyeZ = Math.min(roof === null ? Infinity : roof - 0.45, Math.max(roof === null ? floor : Math.min(floor, height + C.coverUpM), wantZ));

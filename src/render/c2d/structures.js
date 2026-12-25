@@ -6,9 +6,11 @@ import LIGHTS_REG from "../../assets/lights.json" with { type: "json" };
 const LIGHT_TYPES = LIGHTS_REG.types;
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
-import { ctx, flatPath, label, mixColor, textureScale } from "./gfx.js";
+import { asTexture, ctx, flatPath, label, mixColor, textureScale } from "./gfx.js";
 import { overlayTexture } from "./materials.js";
 import { ferries } from "../../game/ferries.js";
+import { docks } from "../../game/ferryDock.js";
+import { coastDrop } from "../coast.js";
 import { buildingHeightM, sunShadow } from "./shadows.js";
 import { roundedPath } from "./curves.js";
 import { facingEdges, liftPoint, paintSweep, parallaxOffset } from "./depth.js";
@@ -22,7 +24,7 @@ import { registerLampSource } from "./nightlights.js";
 import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
 import { ferryForm } from "./vesselRigs.js";
 import { ferryVeilAlpha } from "../ferryVeil.js";
-import { sink3d } from "../sink3d.js";
+import { sink3d, sinkAt } from "../sink3d.js";
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { drawBridgeTower3d, drawRaisedStroke3d } from "./furniture3d.js";
 import { SURFACE } from "../../domain/vocabulary.generated.js";
@@ -461,12 +463,24 @@ function pierRail(P, style) {
   }
 }
 
+function pierRail3d(P, style) {
+  const D = PIER3D, ppm = W.PX_PER_M, p = P.pts, hw = P.w / 2 - 1, every = (style.posts || 14) / ppm;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const len = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) / ppm, R = makeRig(ctx, p[i], p[i + 1], Math.atan2(p[i + 3] - p[i + 1], p[i + 2] - p[i]), ppm, state.cam, "cam", S.ferry.model.shade, 0);
+    R.at(D.railM, () => {
+      for (const v of [-hw / ppm, hw / ppm]) { for (const h of [D.railM, D.railM * 0.55]) R.line([[0, v, h], [len, v, h]], D.railWM * (h === D.railM ? 0.7 : 0.45), style.rail); for (let u = every / 2; u < len; u += every) R.line([[u, v, 0], [u, v, D.railM]], D.railWM * 0.6, style.pile || D.pile); }
+    });
+    R.flush();
+  }
+}
 function drawPier(P, view) {
   if (!pierInView(P, view)) return;
   const style = PIER_STYLES[P.style] || PIER_STYLES.concrete;
   const hw = P.w / 2, pts = P.pts;
   const deep = PIER3D && !style.ground && !style.round;
-  if (deep) pierBelow(P, style);
+  // en 3D el canto y los pilotes son del suelo (`three/coastRocks.js`), y la baranda se entrega parada
+  const flat = asTexture(), SK = flat ? null : sinkAt(pts[0], pts[1]);
+  if (deep && !flat && !sink3d()) pierBelow(P, style);
   let run = 0;                       // arclength so far, so seams and lamps
   for (let i = 0; i < pts.length - 2; i += 2) {   // never restart at a bend
     const ax = pts[i], ay = pts[i + 1], bx = pts[i + 2], by = pts[i + 3];
@@ -491,7 +505,7 @@ function drawPier(P, view) {
     ctx.restore();
     run += len;
   }
-  if (deep && style.rail) pierRail(P, style);
+  if (deep && style.rail && !flat) { if (SK) pierRail3d(P, style); else pierRail(P, style); }
   for (const L of pierLamps(P)) paintLight(L.type, L.x, L.y, { night: false, ang: L.ang, lamp: L });
   if (style.hut) drawPierHut(P, hw);
 }
@@ -881,8 +895,28 @@ function drawBerth(f, view) {
   ctx.restore();
   if (top) top();
 }
+/** LA PLATAFORMA DE ENTRADA en 3D (`game/ferryDock.js`): del muelle a la rampa del ferry, inclinada lo que pida la marea. */
+function drawLinks(view) {
+  const M = S.ferry.model, V = M.link, ppm = W.PX_PER_M;
+  for (const D of docks()) {
+    if (!sink3d() && !D.f.moor) continue;   // en el mapa, la de un ferry del golfo es su losa (`drawBerth`)
+    const [hx, hy] = D.hinge; if (D.x + D.r < view.x0 || D.x - D.r > view.x1 || D.y + D.r < view.y0 || D.y - D.r > view.y1) continue;
+    const R = makeRig(ctx, hx, hy, Math.atan2(-D.uy, -D.ux), ppm, state.cam, "cam", M.shade, 0), w = D.half / ppm, L = D.len / ppm, z1 = !sink3d() ? 0 : coastDrop(D.tip[0] - D.ux, D.tip[1] - D.uy) + W.groundZAt(...D.tip) - W.groundZAt(hx, hy);
+    const at = (t, v, h = 0) => [t * L, v, z1 * t + h], slab = (t0, t1, v0, v1, h0, h1, top, side) => {
+      R.poly([at(t0, v0, h1), at(t1, v0, h1), at(t1, v1, h1), at(t0, v1, h1)], top); R.poly([at(t0, v0, h0), at(t0, v1, h0), at(t1, v1, h0), at(t1, v0, h0)], side);
+      for (const v of [v0, v1]) R.poly([at(t0, v, h0), at(t1, v, h0), at(t1, v, h1), at(t0, v, h1)], side); for (const t of [t0, t1]) R.poly([at(t, v0, h0), at(t, v1, h0), at(t, v1, h1), at(t, v0, h1)], side);
+    };
+    R.at(1, () => {
+      slab(-0.06, 1, -w, w, -V.slabM, 0.03, V.deck, V.side);
+      for (let k = 1; k < V.ribs; k++) slab(k / V.ribs - 0.006, k / V.ribs + 0.006, -w + 0.4, w - 0.4, 0.03, 0.07, V.rib, V.rib);
+      for (const e of [-1, 1]) { slab(0, 1, e * w - 0.12, e * w + 0.12, -V.slabM, V.curbM, V.curb, V.curb); R.line([at(0, e * w, V.railM), at(1, e * w, V.railM)], 0.1, V.rail); for (let k = 0; k <= 4; k++) R.line([at(k / 4, e * w, 0), at(k / 4, e * w, V.railM)], 0.1, V.rail); }
+    });
+    R.flush();
+  }
+}
 function drawFerries(view) {
-  for (const f of ferries()) { drawBerth(f, view); drawFerry(f, view); }
+  if (!asTexture()) drawLinks(view);
+  for (const f of ferries()) { if (!asTexture() && !f.moor) drawBerth(f, view); drawFerry(f, view); }
 }
 
 export { drawBridge, drawFerries, drawPiers, paintBuilding, paintBuildingsInView };

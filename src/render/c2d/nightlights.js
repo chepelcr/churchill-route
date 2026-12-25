@@ -191,12 +191,12 @@ export function drawNightLights(vw, vh, view, tint, toScreen, strength = 1) {
       const L = lampLight(lamp, strength);
       if (!(L.intensity > 0)) continue;
       if (lamp.beacon) {
-        const { angle, half } = lamp.beacon;
+        const { angle, half, fromK } = lamp.beacon;
         const [x,y] = toScreen(lamp.x, lamp.y);
         const [u,v] = toScreen(lamp.x + Math.cos(angle)*L.rPx, lamp.y + Math.sin(angle)*L.rPx);
         lctx.globalAlpha = 1;
         paintBeacon(lctx, x*s, y*s, Math.hypot(u-x, v-y)*s, Math.atan2(v-y, u-x),
-          half, L.rgb.map(c => Math.round(255*c)), L.intensity);
+          half, L.rgb.map(c => Math.round(255*c)), L.intensity, fromK);
         continue;
       }
       // El lienzo recibe el corte de la esfera a la altura del piso.

@@ -12,6 +12,7 @@ import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
 import { openPhoto, closePhoto, resetPhoto, framePhoto, placeCopy, feriaFooting, danceOffer, dance, stopDancing, STICK_MAX } from "../game/parkWalk.js";
+import { faroOffer } from "../game/faroPlay.js";
 import SIM from "../content/simulation.json";
 
 // el recorrido de la perilla hasta el borde, en fracciones del ancho del aro (`simulation.json → onFoot`)
@@ -29,6 +30,7 @@ export default function ParkWalkControls() {
   // de la rampa o al montarse.
   const station = nearby(walk), fair = station ? null : rideOffer(walk), lost = station || fair ? null : entranceHint(walk);
   const floor = !station && !fair && danceOffer(walk);
+  const play = faroOffer(walk);
   const [seats, setSeats] = useState(false);
   const afford = economy.carouselPass || economy.canAfford(price);
   useEffect(() => { setSeats(false); }, [station?.id, !!trip]);
@@ -108,7 +110,7 @@ export default function ParkWalkControls() {
       aria-pressed={d.color === design.color} style={{ background: d.color }}
       onClick={() => { walk.palette = i; delete walk.postcard; }}>{["♥", "≈", "★"][i]}</button>)}
   </div>;
-  const activeAction = !trip && !station && !fair && (!s.parkWalk || walking && near);
+  const activeAction = !trip && !station && !fair && (!s.parkWalk || walking && near && !walk.play);
   return <div className="park-walk-controls">
     {walking && <>
       <div className="park-look" aria-hidden="true"
@@ -182,6 +184,7 @@ export default function ParkWalkControls() {
       </>}
       {walking && !trip && !station && canWatch() && nearNativity(walk) && <button type="button" className="btn primary park-action"
         onClick={() => { Game.setParkWalkStick(0, 0); startNativity(); }}>{t("nativity.watch")}</button>}
+      {play && <button type="button" className="btn primary park-action" onClick={() => { Game.setParkWalkStick(0, 0); play.run(); }}>{t(play.key)}{!near && <kbd>E</kbd>}</button>}
       {lost && <span className="park-walk-help">{t("feria.entrance", { name: lost.name })}</span>}
       {exitChoice(trip) && <>
         <span>{t("feria.exitAsk")}</span>
@@ -193,6 +196,7 @@ export default function ParkWalkControls() {
         {sideChoice(trip).map((side) => <button type="button" className="btn primary park-action" key={side} onClick={() => chooseSide(walk, side)}>{t("feria.side." + side)}</button>)}
       </>}
       {trip?.feria && trip.stage === "walk" && <span role="status">{t("feria.stopping")}</span>}
+      {walk?.play?.kind === "kart" && <span className="park-walk-help">{t("drive.help")}</span>}
       {driving && <span className="park-walk-help">{t("feria.drive")}</span>}
       {station?.kind === "lantern-workshop" && <button className="btn primary park-action" type="button"
         onClick={() => { Game.setParkWalkStick(0, 0); walk.library = true; }}>{t("holiday.workshop")}</button>}
@@ -235,7 +239,7 @@ export default function ParkWalkControls() {
         <strong>{t(trip.elapsed >= 2.55 ? "villa.sent" : trip.choice)}</strong>
         <small>{t("villa.postmark")}</small>
       </div>}
-      {walking && !station && !fair && !trip && !floor && <>
+      {walking && !station && !fair && !trip && !floor && !play && <>
         {!walk.direct && !near && <span>{t("park.return")}</span>}
         <span className="park-walk-help" aria-hidden="true">{t("park.keys")}</span>
       </>}

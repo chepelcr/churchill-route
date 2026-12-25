@@ -11,6 +11,10 @@
 // Cuántos, en qué lugares y a qué paso: `simulation.json → strollers`.
 import { parkObstacle } from "./parkObstacles.js";
 import { WORLD2D as W } from "../world2d/index.js";
+import { SURFACE } from "../domain/vocabulary.generated.js";
+import { inBed } from "../domain/faro.js";
+import { faroFooting, toFaro } from "./faroWalk.js";
+import { faroSolid } from "./faroPlay.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import { activeNativity, seasonSolids } from "../content/seasons.js";
 import { nativityBlocked, nativityHeight } from "../domain/nativity.js";
@@ -19,6 +23,7 @@ import { cellAt, centre, makeGrid, route as findRoute } from "./walkGrid.js";
 const hash01 = (n) => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
 
 const S = SIM.strollers;
+const WALKS = new Set([SURFACE.MALECON, SURFACE.BOULEVARD, SURFACE.ACERA, SURFACE.BRIDGE]);
 const ppm = () => W.PX_PER_M;
 const grids = new Map(); // id del lugar → { x0, y0, cols, rows, cell, clear (Uint8Array) }
 
@@ -39,14 +44,17 @@ function nearPolyline(x, y, pts, r) {
   return false;
 }
 
+let faro = null;
 /** Los lugares con paseantes, del mundo emitido y del registro. */
 export function strollPlaces() {
-  return (W.CENTRO?.places || []).filter((p) => S.places[p.id]);
+  const f = S.places.faro && W.landmarkById("faro"), r = S.places.faro?.reachM * ppm();
+  if (f && faro?.x0 !== f.x - r) faro = { id: "faro", x0: f.x - r, y0: f.y - r, x1: f.x + r, y1: f.y + r };
+  return [...(W.CENTRO?.places || []).filter((p) => S.places[p.id]), ...(f ? [faro] : [])];
 }
 
 /** ¿(x, y) está dentro de un lugar con paseantes? (la multitud al azar no entra ahí). */
 export function inStrollPlace(x, y) {
-  return strollPlaces().some((p) => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1 && inPoly(x, y, p.own));
+  return strollPlaces().some((p) => p.own && x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1 && inPoly(x, y, p.own));
 }
 
 // Lo que la temporada pone en el lugar (el pesebre, el árbol): llega DESPUÉS, del catálogo de temporadas, así
@@ -66,7 +74,10 @@ function gridOf(place) {
   const blocks = (place.structures || []).flatMap((s) => (s.tiers || []).filter((t) => t.pts && !t.facet).map((t) => t.pts));
   const scene = activeNativity();
   // la distancia al borde de lo caminable sale de `walkGrid.js`: para ir por el medio del sendero
+  const level = place.own ? 0 : W.groundZAt((place.x0 + place.x1) / 2, (place.y0 + place.y1) / 2);
   const grid = makeGrid({ x0, y0, cols, rows, cell }, (x, y) => {
+    // LA EXPLANADA DEL FARO: su adoquín y sus malecones, sin la torre, la arena, el trampolín, los karts ni la calle
+    if (!place.own) return WALKS.has(W.surfaceAt(x, y)) && faroFooting(x, y, level, 0.5) && Math.hypot(...toFaro(x, y)) > 5 && !inBed(...toFaro(x, y)) && !faroSolid(x, y, 0.6) && !seasonSolids(x, y, cell).length;
     if (!inPoly(x, y, place.own) || !onPromenade(place, x, y)) return false;
     if (blocks.some((pts) => inPoly(x, y, pts)) || seasonSolids(x, y, cell).length) return false;
     // Medio metro para el cuerpo más la semidiagonal de la celda. Un
@@ -116,6 +127,7 @@ export function maintainStrollers(pedestrians, cam, near) {
         else pe.stroll.path = null;
       }
     }
+    if (!place.own && ![[place.x0, place.y0], [place.x1, place.y0], [place.x0, place.y1], [place.x1, place.y1]].every(([x, y]) => W.tileResident(x, y))) continue;
     const G = gridOf(place);
     if (G.open.length < 20) continue;
     let have = mine.length, seed = (place.x0 + have * 13.7 + (Date.now() % 997)) * 0.001;

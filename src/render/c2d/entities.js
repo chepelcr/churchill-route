@@ -25,6 +25,7 @@ import {
 import { actorAnimationValues, paintActor, paintActorForm, resolveActorRecord } from "./actorShapes.js";
 import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
 import { ctx, lastT, mixColor } from "./gfx.js";
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import AVATARS3D from "../../assets/avatars.json" with { type: "json" };
 import { hslHex, paintPerson3d, paintRider, scaledDriver, seatPerson } from "./people3d.js";
@@ -925,6 +926,7 @@ export function drawShowGuest() {
   paintPerson3d({ x: at.x, y: at.y, ang: at.facing }, { body: driver.shirt, skin: driver.skin, hair: driver.hair, baseM: at.baseM });
 }
 
+const FARO_PLAY = MATERIALS.punta.faro.play;
 export function drawParkWalk(walk, p, veh) {
   const seated = walk.progress < 0.12;
   if (!walk.direct) paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
@@ -948,7 +950,7 @@ export function drawParkWalk(walk, p, veh) {
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
     x: walk.actor.x, y: walk.actor.y, facing: walk.actor.ang, baseM: walk.footHeightM, gait: walk.gaitState, basis: trip?.basis,
     seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
-    arms: walk.dance?.arms, ph: walk.dance?.ph,
+    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph, ...(walk.play?.kind === "kart" ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM } : {}),
     reach: walk.visit?.reach ? { ...playing, ...walk.visit.reach } : walk.transfer?.reach || playing,
   })) return;
   const driver = VEHICLE_REG.driver3d;

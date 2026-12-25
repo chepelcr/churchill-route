@@ -188,7 +188,7 @@ function drawRipples(view, body) {
   const P = seaPalette();
   ctx.lineJoin = "round";
   for (const rp of RIPPLES) {
-    if (rp.body !== body) continue;
+    if (body !== null && rp.body !== body) continue;
     if (rp.x + rp.r < view.x0 || rp.x - rp.r > view.x1) continue;
     if (rp.y + rp.r < view.y0 || rp.y - rp.r > view.y1) continue;
     const k = rp.age / rp.ttl, fade = (1 - k) * (1 - k);
@@ -408,7 +408,7 @@ function balnRipples(box, t) {
 //: ONE batched path — a caustic net is a hundred tiny strokes and a hundred
 //: strokes is a hundred state changes, so they all go down together.
 const CAUSTIC_GAP = 26;
-function balnCaustics(box, t) {
+function poolCaustics(box, t) {
   const P = seaPalette();
   const gx0 = Math.floor(box.x0 / CAUSTIC_GAP), gx1 = Math.ceil(box.x1 / CAUSTIC_GAP);
   const gy0 = Math.floor(box.y0 / CAUSTIC_GAP), gy1 = Math.ceil(box.y1 / CAUSTIC_GAP);
@@ -471,7 +471,7 @@ function paintBalneario(body, view, t, bodyIndex) {
   ctx.save();
   ctx.clip(body.path);
   balnRipples(box, t);
-  balnCaustics(box, t);
+  poolCaustics(box, t);
   drawRipples(view, bodyIndex);
   balnSwimmers(view, t);
   // el borde: a bright band of shallow water against the concrete, inside only
@@ -484,5 +484,5 @@ function paintBalneario(body, view, t, bodyIndex) {
 
 export {
   bodyOf, drawCurrents, drawRipples, drawShoreBreak, drawSwell,
-  isBalneario, paintBalneario, updateWater,
+  isBalneario, paintBalneario, poolCaustics, updateWater,
 };

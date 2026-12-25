@@ -1,5 +1,7 @@
 // Landmark drawers: the faro scene, green spaces, the estadios, fountains,
 // pools, the Parque Marino and the sponsored lotes, behind drawLandmark().
+import { pools as allPools } from "../../domain/pools.js";
+import { paintPool } from "./pools.js";
 import { floraSolar, paintPalm, paintTree } from "./flora.js";
 import {
   paintAt, paintParts, resolveAssetFormulaMap, scatterPlacements,
@@ -10,7 +12,14 @@ import PROPS from "../../assets/world-props.json" with { type: "json" };
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import FLORA from "../../assets/flora.json" with { type: "json" };
 import { paintSceneParts } from "./sceneShapes.js";
-import { sinkAt } from "../sink3d.js";
+import { sink3d, sinkAt } from "../sink3d.js";
+import { state } from "../../game/state.js";
+import { DOOR_ANG } from "../../domain/faro.js";
+import { faroDoor } from "../../game/faroWalk.js";
+import { parkWalkFeet } from "../../game/parkWalk.js";
+import { nightLevel } from "../../game/daynight.js";
+import { faroTower } from "./faroTower.js";
+import { makeRig } from "./rig3d.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { content } from "../../content/remote.js";
@@ -42,7 +51,7 @@ function faroGroundRegistry() {
     const scene = PROPS.scenes.faro;
     faroGround = {
       ...PROPS,
-      scenes: { ...PROPS.scenes, faro: { ...scene, parts: scene.parts.filter((p) => !FARO_RAISED.has(p.verb)) } },
+      scenes: { ...PROPS.scenes, faro: { ...scene, parts: scene.parts.filter((p) => !FARO_RAISED.has(p.verb) && p.shape !== "label") } },
     };
   }
   return faroGround;
@@ -81,7 +90,13 @@ function drawFaroScene(lm) {
   // sombra al sol, que se levanta con el mismo pinhole que los edificios
   paintSceneParts(ctx, faroGroundRegistry(), "faro", frame);
   ctx.restore();
-  queueBody(bodyAt(PROPS.bodies.faro, x, y, 0, "faro"));
+  // en 3D la torre se arma con su puerta y sus gradas (`faroTower.js`); el cuerpo queda para el 2D y para la sombra
+  const tower = bodyAt(PROPS.bodies.faro, x, y, 0, "faro"); tower.own3d = true;
+  queueBody(tower);
+  if (sink3d() || sinkAt(x, y)) {
+    const walk = state.parkWalk, at = walk?.actor, z = at ? parkWalkFeet() : 0;
+    queueBodyLike({ x, y, paint: () => { const R = makeRig(ctx, x, y, DOOR_ANG, W.PX_PER_M, state.cam, "cam", PROPS.signs.banca.view3d.shade, 22); faroTower(R, { open: faroDoor(at, z), night: nightLevel() > 0.02 }); R.flush(); } });
+  }
   // LAS PALMERAS DEL FARO SON PALMERAS COMO LAS DEMÁS: las pinta `paintPalm`, en 2.5D y con la
   // sombra del sol. El verbo `flora-placements` de la escena las dibujaba en alzado, con su elipse.
   for (const part of PROPS.scenes.faro.parts) {
@@ -318,12 +333,14 @@ function drawPool(x, y, rot, s = 1, palms = true) {
 // campus, every mapped building lot and the eastern station parcel take their
 // space. The build hands us pool points whose complete ownership disks stay in
 // that residual and clear of streets and the rail corridor.
+const TANK_VIEW = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
 function drawMarinePark(lm) {
   const C = PROPS.scenes.marinePark.palette;
   const pools = lm.pools || [];
   const poolScale = lm.poolScale || 0.32;
   for (let i = 0; i < pools.length; i++)
     drawPool(pools[i][0], pools[i][1], i % 2 ? 0.18 : -0.14, poolScale, false);
+  for (const p of allPools()) if (p.tank) paintPool(p, TANK_VIEW, lastT / 1000);
   const mw = lm.w || 240, mh = lm.h || 120;
   areaLabel(lm.x - mw / 2, lm.y - mh / 2, lm.x + mw / 2, lm.y + mh / 2,
             "PARQUE MARINO", C.pillFg, C.pillBg);

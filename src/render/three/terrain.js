@@ -2,13 +2,16 @@ import { CanvasTexture, Mesh, PlaneGeometry, SRGBColorSpace } from "three";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import PROPS from "../../assets/world-props.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
+import { coastTile, GRID } from "../coast.js";
 import { tunnelBounds, tunnelSections, tunnelHalfWidth, tunnelTerrainOpen } from "../../game/municipalTunnel.js";
 
 import { ensureTileCuts, ROAD_ORDER } from "../c2d/cache.js";
 import { drawCentro, drawCentroStreetside } from "../c2d/centro.js";
+import { tuning } from "../../game/tuning.js";
 import { withCanvasContext } from "../c2d/gfx.js";
 import { drawLandBase, drawSurfaceStyleAceras } from "../c2d/ground.js";
 import { drawMalecon } from "../c2d/malecon.js";
+import { mantaOf } from "../c2d/punta.js";
 import { paintRoads, paintTileMedians } from "../c2d/streets.js";
 
 const PALETTE = MATERIALS.captureTerrain;
@@ -36,16 +39,16 @@ function fill(ctx, pts, color) {
 
 function paintGround(tile, ctx, pools, detailed) {
   const raster = ctx.createImageData(tile.cols, tile.rows);
-  const { data } = raster;
+  const { data } = raster, bed = Number.parseInt(MATERIALS.captureTerrain.seabed.slice(1), 16);
   for (let i = 0; i < tile.grid.length; i++) {
-    const color = colors[tile.grid[i]] || colors[1];
+    const color = tile.grid[i] === 0 ? bed : colors[tile.grid[i]] || colors[1];
     const variation = ((i * 23) ^ (i >> 2)) % 7 - 3;
     data[4 * i] = (color >> 16) + variation;
     data[4 * i + 1] = ((color >> 8) & 255) + variation;
     data[4 * i + 2] = (color & 255) + variation;
     data[4 * i + 3] = 255;
   }
-  if (detailed) {
+  if (ctx.canvas.width !== tile.cols) {
     const base = document.createElement("canvas");
     base.width = tile.cols;
     base.height = tile.rows;
@@ -103,6 +106,20 @@ function paintOverview(tile, ctx) {
     for (const paved of place.paved) fill(ctx, paved.pts, M.floors[paved.floor].fill);
     for (const bridge of place.bridges || []) fill(ctx, bridge.pts, M.bridge.deck || PALETTE.bridge);
   }
+  // las calles, con su borde de verdad y no el de las celdas
+  ctx.lineCap = ctx.lineJoin = "round";
+  for (const road of ctx.canvas.width > tile.cols ? tile.roads : []) {
+    if (road.w < 20 || road.barro || road.hidden || road.surface || road.cls === "path" || road.cls === "footway") continue;
+    trace(ctx, road.pts); ctx.lineWidth = road.w; ctx.strokeStyle = MATERIALS.street.asphalt; ctx.stroke();
+  }
+  // el malecón y la explanada del Faro, con su piso: de lejos la clase del ráster los daba por arena
+  for (const B of W.MALECON || []) {
+    if (!overlaps(tile, B)) continue;
+    ctx.beginPath();
+    for (const p of B.polys?.length ? B.polys : [B.poly]) { ctx.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); }
+    ctx.fillStyle = MATERIALS.malecon[B.style === "esplanade" ? "esplanade" : "band"].clear.fill; ctx.fill("evenodd");
+  }
+  for (const f of W.PUNTA?.fans || []) if (overlaps(tile, { x0: f.x - 45, y0: f.y - 45, x1: f.x + 45, y1: f.y + 45 })) { ctx.fillStyle = MATERIALS.punta.fan.ink; ctx.fill(mantaOf(f)); }
   for (const p of W.PARCELS) {
     if (!overlaps(tile, p)) continue;
     const spec = PROPS.bodies[PROPS.parcels.byId[p.id]?.body], g = spec?.ground;
@@ -138,22 +155,26 @@ export function overlaps(tile, box) {
 export function buildTerrain(tile, material, pools) {
   const canvas = document.createElement("canvas");
   const detailed = overlaps(tile, tunnelBounds);
-  canvas.width = detailed ? 2048 : tile.cols;
-  canvas.height = detailed ? 2048 : tile.rows;
+  // `farTexK`: cuántos texeles por celda. Con uno solo, desde el aire los bordes salían a cuadritos
+  const k = tuning.quality().farTexK || 1;
+  canvas.width = detailed ? 2048 : Math.round(tile.cols * k);
+  canvas.height = detailed ? 2048 : Math.round(tile.rows * k);
   paintGround(tile, canvas.getContext("2d"), pools, detailed);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
   const mat = material.clone();
   mat.map = texture;
-  const segments = tile.zCols || 24;
+  // EN LA COSTA el terreno de lejos también baja al agua: una malla más fina, que nunca pasa por encima del suelo de cerca
+  const F = coastTile(tile.tc, tile.tr), shore = F && !F.dry, segments = shore ? 125 : tile.zCols || 24, { SIDE } = GRID;
+  const bedAt = (x, y) => { let z = Infinity; const a = Math.round((x - F.x0) / W.CELL), b = Math.round((y - F.y0) / W.CELL); for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const k = (b + j) * SIDE + a + i; z = Math.min(z, F.solid[k] ? F.ground(a + i, b + j) : F.low[k]); } return z; };
   const geometry = new PlaneGeometry(size, size, segments, segments);
   geometry.rotateX(-Math.PI / 2);
   const pos = geometry.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = tile.x + (pos.getX(i) + size / 2) * W.PX_PER_M;
     const y = tile.y + (pos.getZ(i) + size / 2) * W.PX_PER_M;
-    pos.setY(i, W.groundZAt(x, y) - SINK_M);
+    pos.setY(i, (shore ? bedAt(x, y) : W.groundZAt(x, y)) - SINK_M);
   }
   geometry.computeVertexNormals();
   const mesh = new Mesh(geometry, mat);

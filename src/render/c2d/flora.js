@@ -239,7 +239,7 @@ function paintFlora(sp, frame) {
   const FITR = buildingFit(x, y, sp.r * frame.s * (TOP.radiusMul[kind] ?? 1) * (TOP.buildingClearR ?? 1));
   const fit = typeof FITR === "number" ? FITR : FITR.fit;
   if (fit <= 0) return;
-  const s = frame.s * fit, ppm = W.PX_PER_M, hTop = (sp.heightM || F25.heightM) * s;
+  const s = frame.s * fit, ppm = W.PX_PER_M, hTop = (sp.heightM || F25.heightM) * s * (F25.tallK ?? 1);
   const hBase = hTop * (P.trunkFrac ?? 0.4);
   // el pinhole: medido sin tope a la cima, y si pasa del tope se encoge la altura entera
   const leanK = TOP.leanK ?? 1;
@@ -576,7 +576,7 @@ function onMedian(tr, medians) {
 // tile (`medians`) se queda.
 function keepsTree(tr, medians) {
   const acera = onAcera(tr);
-  return !tr._water && (FLORA.roadside.enabled || !acera || onMedian(tr, medians));
+  return !tr._water && (FLORA.roadside.enabled || tr.own || !acera || onMedian(tr, medians));
 }
 
 function tileTrees(tile, pairs) {

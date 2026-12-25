@@ -22,11 +22,11 @@
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import {
   CanvasTexture, Color, ConstantAlphaFactor, CustomBlending, DataTexture, Float32BufferAttribute, Group, LinearFilter,
-  Mesh, MeshBasicMaterial, MeshLambertMaterial, OneMinusConstantAlphaFactor, PlaneGeometry, RGBAFormat, SRGBColorSpace, Vector3,
+  DoubleSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, OneMinusConstantAlphaFactor, PlaneGeometry, RGBAFormat, SRGBColorSpace, Vector3,
 } from "three";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { render as paintCanvas } from "../canvas2d.js";
-import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext, withTextureScale } from "../c2d/gfx.js";
+import { aabbInView, dpr, setLabelsOff, weatherColors, withCanvasContext, withSandCut, withTextureScale } from "../c2d/gfx.js";
 import { roadPath } from "../c2d/cache.js";
 import { CANO_PX } from "../c2d/streets.js";
 import { centroBaysInView, paintCentroBayAsphalt, paintCentroBayCano } from "../c2d/centro.js";
@@ -34,6 +34,11 @@ import { withMixed3d, withSink3d } from "../sink3d.js";
 import { nullRig } from "./rigMesh.js";
 import { Faces } from "./geometry.js";
 import { surfacePoint } from "./points.js";
+import { coastDrop, coastIn, lowAt, openAt } from "../coast.js";
+import { POOL, poolAt } from "../../domain/pools.js";
+import { SURFACE } from "../../domain/vocabulary.generated.js";
+import { seabed } from "../c2d/ground.js";
+import { coastRocks } from "./coastRocks.js";
 import { reliefAt, reliefPending, reliefSun, reliefTouches } from "../centroRelief.js";
 import { tuning } from "../../game/tuning.js";
 import { deckRise } from "../../domain/feriaDeck.js";
@@ -161,6 +166,9 @@ function chunkRoads(i, j) {
   return roads;
 }
 
+// las bahías de parqueo de La Punta —la del Faro y la pancita del muellero— también son calzada: sin ellas su asfalto quedaba arriba, con un cordón de por medio
+const puntaBays = (x0, y0) => [...(W.PUNTA?.bays || []), ...(W.PUNTA?.muellero?.pancitas || [])].filter((q) => { if (!q.bay || !q.cano) return false; const p = q.bay; let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); } return c > x0 - 8 && a < x0 + CHUNK_PX + 8 && d > y0 - 8 && b < y0 + CHUNK_PX + 8; });
+
 // la calzada con su caño, en el marco de un lienzo de `n` px que cubre el trozo: el trazo del lienzo con remates
 // redondos (que es lo que dan los discos de `endpointDiscs` sobre un remate recto)
 function strokeCarriageway(g, roads, bays, i, j, n) {
@@ -183,7 +191,7 @@ function strokeCarriageway(g, roads, bays, i, j, n) {
 
 // LA PARED DEL CORDÓN: marching squares sobre la máscara de la calzada (alfa en `mask`, `KERB_N` por lado, cada
 // muestra en el centro de su celda); cada tramo del borde es un cuadro vertical del piso de abajo al de arriba
-function kerbWalls(mask, i, j, hilly) {
+function kerbWalls(mask, i, j, hilly, coast) {
   const n = KERB_N, step = CHUNK_PX / n, x0 = i * CHUNK_PX, y0 = j * CHUNK_PX, T = 128;
   const faces = new Faces();
   const v = (a, b) => mask[b * n + a];
@@ -194,7 +202,15 @@ function kerbWalls(mask, i, j, hilly) {
   };
   const top = (x, y) => W.groundZAt(x, y) + LIFT_M + (hilly ? reliefAt(x, y) : 0);
   const low = (x, y) => W.groundZAt(x, y) + LIFT_M - KERB_M;
-  const wall = (p, q) => faces.quad(
+  const PILE = MATERIALS.punta.pile, deck = (x, y) => [[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => W.surfaceAt(x + a * 1.5, y + b * 1.5) === SURFACE.BRIDGE);
+  // EL CANTO DE LA COSTA: del piso firme a la arena o al fondo; un muelle sólo lleva el canto de su losa, y debajo pasa el agua
+  const shoreWall = (p, q) => {
+    if ([[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => poolAt(p[0] + a, p[1] + b))) return;   // el vaso de una piscina trae sus paredes
+    const hung = deck(p[0], p[1]), foot = ([x, y]) => { const t = top(x, y); return Math.min(t, hung ? t - PILE.fasciaM : lowAt(x, y) - 0.3); };
+    const zp = foot(p), zq = foot(q); if (top(p[0], p[1]) - zp < 0.35 && top(q[0], q[1]) - zq < 0.35) return;
+    faces.quad(surfacePoint(p[0], p[1], zp), surfacePoint(q[0], q[1], zq), surfacePoint(q[0], q[1], top(q[0], q[1])), surfacePoint(p[0], p[1], top(p[0], p[1])), PILE.wall);
+  };
+  const wall = coast ? shoreWall : (p, q) => faces.quad(
     surfacePoint(p[0], p[1], low(p[0], p[1])), surfacePoint(q[0], q[1], low(q[0], q[1])),
     surfacePoint(q[0], q[1], top(q[0], q[1])), surfacePoint(p[0], p[1], top(p[0], p[1])), KERB.face);
   for (let b = 0; b < n - 1; b++) {
@@ -446,17 +462,55 @@ export function createGroundDetail(wallMaterial, applyLamps) {
   }
   const free = (key, c) => {
     for (const m of c.meshes) { group.remove(m); m.geometry.dispose(); if (m !== c.walls) m.material.dispose(); }
+    for (const m of c.shared || []) { group.remove(m); if (m.isInstancedMesh) m.dispose(); else m.geometry.dispose(); }
     for (const t of c.texs) t.dispose();
     chunks.delete(key);
   };
   const stats = { chunks: 0, painted: 0, ms: 0, kerbWalls: 0 };
 
+  // LA ARENA Y EL FONDO de un trozo de costa, en pendiente: la textura de siempre con el fondo pintado donde va el agua
+  function shoreFloor(w, tSeconds) {
+    const canvas = paintChunk(w.i, w.j, Math.min(w.size, NEAR_TEX), tSeconds), g = canvas.getContext("2d");
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "destination-over"; g.fillStyle = seabed(); g.fillRect(0, 0, canvas.width, canvas.height);
+    const tex = texture(canvas), n = Math.round(CHUNK_PX / W.CELL), geo = new PlaneGeometry(CHUNK_M, CHUNK_M, n, n), pos = geo.attributes.position, cx = (w.i + 0.5) * CHUNK_PX, cy = (w.j + 0.5) * CHUNK_PX;
+    geo.rotateX(-Math.PI / 2);
+    for (let v = 0; v < pos.count; v++) { const x = cx + pos.getX(v) * ppm, y = cy + pos.getZ(v) * ppm; const basin = [[0, 0], [W.CELL, 0], [-W.CELL, 0], [0, W.CELL], [0, -W.CELL]].some(([a, b]) => poolAt(x + a, y + b)); pos.setY(v, basin ? W.groundZAt(x, y) - POOL.depthM[1] - 1 : Math.min(W.groundZAt(x, y) - 0.06, lowAt(x, y))); }
+    geo.computeVertexNormals();
+    const mesh = new Mesh(geo, applyLamps(new MeshLambertMaterial({ map: tex }))); mesh.receiveShadow = true; mesh.position.set(cx / ppm, 0, cy / ppm); mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+    return { mesh, tex };
+  }
+  // …con su canto y su piedra. `canvas`: el piso de arriba, ya sin la arena
+  function shore(w, canvas, tSeconds) {
+    const { mesh, tex } = shoreFloor(w, tSeconds), mc = document.createElement("canvas"); mc.width = mc.height = KERB_N;
+    const mg = mc.getContext("2d", { willReadFrequently: true }); mg.drawImage(canvas, 0, 0, KERB_N, KERB_N);
+    const rgba = mg.getImageData(0, 0, KERB_N, KERB_N).data, mask = new Uint8Array(KERB_N * KERB_N); for (let p = 0; p < mask.length; p++) mask[p] = rgba[p * 4 + 3];
+    const faces = kerbWalls(mask, w.i, w.j, w.hilly, true), x0 = w.i * CHUNK_PX, y0 = w.j * CHUNK_PX, meshes = [mesh], shared = [];
+    const rocks = coastRocks(x0, y0, x0 + CHUNK_PX, y0 + CHUNK_PX, faces, applyLamps);
+    if (faces.positions.length) { const m = faces.mesh(wallMaterial); m.castShadow = m.receiveShadow = true; shared.push(m); }
+    if (rocks) shared.push(rocks);
+    return { meshes, texs: [tex], shared };
+  }
+  // entre el contorno de la arena y el del mar quedaba una tirita de tierra: donde todo alrededor es arena o agua, el piso de arriba no va
+  function cutShore(w, canvas) {
+    const n = Math.round(CHUNK_PX / W.CELL), g = canvas.getContext("2d"), k = canvas.width / n, wet = new Uint8Array((n + 2) * (n + 2)), m = n + 2;
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { wet[j * m + i] = openAt(w.i * CHUNK_PX + (i - 0.5) * W.CELL, w.j * CHUNK_PX + (j - 0.5) * W.CELL) ? 1 : 0; }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (let j = 1; j <= n; j++) for (let i = 1; i <= n; i++) { let all = 1; for (let b = -1; b <= 1 && all; b++) for (let a = -1; a <= 1; a++) if (!wet[(j + b) * m + i + a]) { all = 0; break; } if (all) g.clearRect(Math.floor((i - 1) * k), Math.floor((j - 1) * k), Math.ceil(k) + 1, Math.ceil(k) + 1); }
+  }
   function build(w, tSeconds) {
+    const coast = w.coast;
+    if (!coast) return buildFirm(w, tSeconds);
+    const canvas = withSandCut(() => paintChunk(w.i, w.j, w.size, tSeconds)), S = (cutShore(w, canvas), shore(w, canvas, tSeconds)), made = buildFirm(w, tSeconds, canvas);
+    for (const m of made.meshes) if (m !== made.walls) m.material.side = DoubleSide;   // la losa de un muelle se ve también desde abajo
+    for (const m of [...S.meshes, ...S.shared]) group.add(m);
+    return { ...made, meshes: [...made.meshes, ...S.meshes], texs: [...made.texs, ...S.texs], shared: S.shared };
+  }
+  function buildFirm(w, tSeconds, ready = null) {
     const hilly = w.hilly;
-    const canvas = paintChunk(w.i, w.j, w.size, tSeconds);
+    const canvas = ready || paintChunk(w.i, w.j, w.size, tSeconds);
     const roads = KERB_M > 0 ? chunkRoads(w.i, w.j) : [];
     const x0 = w.i * CHUNK_PX, y0 = w.j * CHUNK_PX;
-    const bays = KERB_M > 0 ? centroBaysInView({ x0, y0, x1: x0 + CHUNK_PX, y1: y0 + CHUNK_PX }) : [];
+    const bays = KERB_M > 0 ? [...centroBaysInView({ x0, y0, x1: x0 + CHUNK_PX, y1: y0 + CHUNK_PX }), ...puntaBays(x0, y0)] : [];
     if (!roads.length && !bays.length) {
       const tex = texture(canvas), mesh = chunkMesh(w.i, w.j, tex, hilly, lighting);
       applyLamps(mesh.material);   // un trozo sin calle —la playa, el tablado de la feria— también se alumbra
@@ -556,7 +610,7 @@ export function createGroundDetail(wallMaterial, applyLamps) {
       const hilly = reliefTouches(...bounds);
       if (hilly && reliefPending(...bounds)) continue;
       const size = fine && d <= FINE_M ? FINE_TEX : d <= Math.max(NEAR_M, farM * 0.75) ? NEAR_TEX : FAR_TEX;
-      want.push({ hilly, key: `${i},${j}`, i, j, d, size });
+      want.push({ hilly, coast: coastIn(...bounds), key: `${i},${j}`, i, j, d, size });
     }
     const hasRelief = want.some(w => w.hilly);
     if (hasRelief) {
@@ -619,7 +673,8 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     return true;
   }
   /** Cuánto baja lo que se para en (x, y) px: el cordón si cae en una calzada de un trozo ya pintado, si no 0. */
-  function dropAt(x, y) {
+  function dropAt(x, y, aboard = false) {
+    if (group.visible) { const d = coastDrop(x, y, aboard); if (d) return d; if (poolAt(x, y)) return -POOL.downM - 0.1; }
     if (!(KERB_M > 0)) return 0;
     const i = Math.floor(x / CHUNK_PX), j = Math.floor(y / CHUNK_PX), c = chunks.get(`${i},${j}`);
     if (!c || !c.mask) return 0;

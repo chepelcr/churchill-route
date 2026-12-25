@@ -8,7 +8,8 @@
 //     cerca no se pinta nada: horneados ahí, los pilotes y la baranda salían dibujados en el piso y corridos hacia el mar.
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { PX_PER_M } from "../../domain/units.js";
-import { DECK_RISE_M, deckLevel } from "../../domain/feriaDeck.js";
+import { lowAt } from "../coast.js";
+import { DECK_RISE_M, deckLevel, insideRing } from "../../domain/feriaDeck.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
 import { isMixedFrame, sink3d, sinkAt } from "../sink3d.js";
@@ -123,27 +124,36 @@ function railForm(R, L, C, lift, lit) {
     });
   }
 }
-// la viga del canto, los pilotes con su travesaño, el fondo oscuro y los costados de la rampa. Alturas desde el tablado
+// la viga del canto, los pilotes con su travesaño y los costados de la rampa. Es un piso DELGADO sobre pilotes que llegan al fondo del
+// mar: debajo queda hueco y pasa el agua. Alturas desde el tablado
 function structureForm(R, L, C) {
   const V = DECK.structure, H = DECK_RISE_M, ppm = PX_PER_M, gate = L.entrance, level = deckLevel(L);
-  // hasta dónde baja el fondo de un tramo: el terreno más hondo de sus dos puntas
-  const deep = (pts, i, j) => 0.2 + level - Math.min(W.groundZAt(pts[i * 2], pts[i * 2 + 1]), W.groundZAt(pts[j * 2], pts[j * 2 + 1]));
+  const foot = (u, v) => lowAt(L.cx + u * ppm, L.cy + v * ppm) - level - 0.6;
   const loc = (x, y) => [(x - L.cx) / ppm, (y - L.cy) / ppm], ringOf = (pts) => Array.from({ length: pts.length / 2 }, (_, i) => loc(pts[i * 2], pts[i * 2 + 1]));
   for (const poly of L.polys) {
-    const edge = ringOf(poly), back = ringOf(insetRing(poly, V.recessM * ppm)), piles = ringOf(insetRing(poly, V.pileInM * ppm)), n = edge.length;
+    const edge = ringOf(poly), piles = ringOf(insetRing(poly, V.pileInM * ppm)), n = edge.length;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, a = edge[i], b = edge[j], wall = (p, q, z0, z1, ink) => R.poly([[...p, z0], [...q, z0], [...q, z1], [...p, z1]], ink);
       wall(a, b, -V.beamM, -0.005, C.fascia);
       // el labio de la viga hacia adentro, que se ve de cerca
       R.poly([[...a, -V.beamM], [...b, -V.beamM], [...piles[j], -V.beamM], [...piles[i], -V.beamM]], C.edge);
-      wall(back[i], back[j], -deep(poly, i, j), -0.02, V.back);
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(len / V.pileM)), p = piles[i], q = piles[j];
       R.line([[...p, -H * 0.62], [...q, -H * 0.62]], V.braceM, C.edge);
       for (let m = 0; m < k; m++) {
         const u = p[0] + (q[0] - p[0]) * m / k, v = p[1] + (q[1] - p[1]) * m / k;
-        R.box(u, v, W.groundZAt(L.cx + u * ppm, L.cy + v * ppm) - level - 0.2, -V.beamM * 0.5, V.pileWM, V.pileWM, DECK.pile, Math.atan2(q[1] - p[1], q[0] - p[0]));
+        R.box(u, v, foot(u, v), -V.beamM * 0.5, V.pileWM, V.pileWM, DECK.pile, Math.atan2(q[1] - p[1], q[0] - p[0]));
       }
     }
+  }
+  // por dentro, en hileras cada `rowM`, con la viga que las une bajo las tablas
+  const g = V.rowM * ppm;
+  for (const poly of L.polys) for (let x = L.x0 + g; x < L.x1; x += g) {
+    let from = null, last = null;
+    for (let y = L.y0 + g * 0.6; y < L.y1; y += g) {
+      const [u, v] = loc(x, y); if (!insideRing(x, y, poly)) continue;
+      R.box(u, v, foot(u, v), -V.beamM * 0.5, V.pileWM, V.pileWM, DECK.pile); from ??= v; last = v;
+    }
+    if (last > from) R.box((x - L.cx) / ppm, (from + last) / 2, -V.beamM, -0.03, V.beamWM * 1.6, last - from + V.rowM, C.edge);
   }
   if (!gate) return;
   for (const pts of L.ramp || []) for (const run of rampSides(L, pts)) {
@@ -156,7 +166,7 @@ function structureForm(R, L, C) {
 const place = (L) => (L._place ??= { x: L.cx, y: L.cy, angle: 0 });
 function giveDeck3d(L, SK) {
   // la tinta no cambia con la hora: en 3D la hora la pone la luz
-  if (!deckLevel(L)) return;
+  if (!deckLevel(L) || ![[L.x0, L.y0], [L.x1, L.y0], [L.x1, L.y1], [L.x0, L.y1]].every(([x, y]) => W.tileResident(x, y))) return;
   const C = DECK.clear;
   SK.fixedRig(`feria:baranda:${L.cx}`, place(L), PX_PER_M, (R) => railForm(R, L, C, 1, true));
   SK.fixedRig(`feria:canto:${L.cx}`, (L._base ??= { ...place(L) }), PX_PER_M, (R) => structureForm(R, L, C));

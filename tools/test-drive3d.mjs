@@ -1,0 +1,10 @@
+import test from "node:test"; import assert from "node:assert/strict"; import { readFileSync } from "node:fs";
+import { stepDrive } from "../src/game/drive3d.js";
+const K = JSON.parse(readFileSync(new URL("../src/assets/materials.json", import.meta.url))).punta.faro.play.karts.drive;
+const run = (D, In, s, seen = () => {}) => { for (let t = 0; t < s; t += 1 / 60) seen(D, stepDrive(D, In, K, 1 / 60)); return D; };
+const fresh = () => ({ v: 0, a: 0, wheel: 0 });
+test("la palanca adelante anda a paso; con el acelerador, a todo", () => { assert.ok(Math.abs(run(fresh(), { ahead: 1 }, 6).v - K.cruiseMS) < 0.4); assert.ok(Math.abs(run(fresh(), { ahead: 1, gas: true }, 9).v - K.topMS) < 0.5); assert.ok(run(fresh(), { gas: true }, 9).v > K.cruiseMS); });
+test("atrás: primero frena, se detiene y después va en reversa", () => { const D = run(fresh(), { ahead: 1, gas: true }, 6), v = []; let braked = false; run(D, { ahead: -1 }, 5, (d, r) => { v.push(d.v); if (d.v > 0.3) { assert.ok(r.brake); braked = true; } }); assert.ok(braked && v.some((q) => Math.abs(q) < 1e-6) && Math.abs(D.v + K.reverseMS) < 0.3); for (let i = 1; i < v.length; i++) assert.ok(v[i] <= v[i - 1] + 1e-9); });
+test("adelante desde la reversa: frena la reversa y arranca", () => { const D = run(fresh(), { ahead: -1 }, 4); assert.ok(D.v < -1); const v = []; run(D, { ahead: 1 }, 5, (d) => v.push(d.v)); assert.ok(v.some((q) => q === 0) && D.v > 3); });
+test("frenar es más rápido que dejarlo ir", () => { const t = (In) => { const D = run(fresh(), { ahead: 1, gas: true }, 9); let s = 0; while (D.v > 0 && s < 30) { stepDrive(D, In, K, 1 / 60); s += 1 / 60; } return s; }; assert.ok(t({ ahead: -1 }) < t({}) * 0.6); });
+test("en reversa la dirección gira al revés, y parado no gira", () => { assert.ok(run(fresh(), { ahead: 1, right: 1 }, 2).a > 0.3); assert.ok(run(fresh(), { ahead: -1, right: 1 }, 2).a < -0.1); assert.equal(run(fresh(), { right: 1 }, 2).a, 0); });

@@ -298,10 +298,11 @@ export function paintHeadlightLenses(g, lensX, halfHeight, config) {
 
 // EL CONO DE UN FARO EN EL MAPA DE LUZ: en px de ese mapa, de la lente `o` hacia `tip`, abriendo a `half` de cada
 // lado; un degradado de su color de luz (`rgb`, 0–255) a nada. Se suma (`lighter`) a la luz del cielo
-export function paintBeacon(g, x, y, r, angle, half, rgb, alpha) {
+export function paintBeacon(g, x, y, r, angle, half, rgb, alpha, from = 0.02) {
   const grad = g.createRadialGradient(x, y, 0, x, y, r);
   grad.addColorStop(0, rgba(rgb, 0));
-  grad.addColorStop(0.085, rgba(rgb, alpha));
+  grad.addColorStop(from * 0.55, rgba(rgb, 0));
+  grad.addColorStop(Math.min(0.9, from * 1.5), rgba(rgb, alpha));
   grad.addColorStop(1, rgba(rgb, 0));
   g.fillStyle = grad;
   for (const a of [angle, angle + Math.PI]) {
@@ -769,7 +770,7 @@ export function paintMaleconPattern(g, band, view, colors, path, tileSize = 14, 
   g.translate(cx, cy);
   g.rotate(angle);
   g.strokeStyle = colors.joint;
-  const inset = colors.walkTileM && tileSize < 3 ? tileSize * 0.095 : 1;
+  const inset = Math.min(1, tileSize * 0.095);
   g.lineWidth = inset;
   g.beginPath();
   for (let u = u0; u <= u1 + tileSize; u += tileSize) {

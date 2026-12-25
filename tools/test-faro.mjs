@@ -1,0 +1,47 @@
+// EL FARO SE SUBE A PIE: de la puerta al balcón y de vuelta, por la misma cuenta que usa el juego.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { test } from "node:test";
+import { angleOf, FARO, FLOOR_M, faroFloorM, faroRoofM, faroStandsM, innerR, towerR } from "../src/domain/faro.js";
+
+const BODY = 0.4, STEP = 0.1, RISE = 0.29;
+/** Camina por los puntos en línea recta, a pasos de juego; falla si algo lo frena. */
+function walk(points, z = 0) {
+  let [u, v] = points[0];
+  for (const [U, V] of points.slice(1)) {
+    const n = Math.max(1, Math.ceil(Math.hypot(U - u, V - v) / STEP)), a = u, b = v;
+    for (let i = 1; i <= n; i++) {
+      const x = a + (U - a) * i / n, y = b + (V - b) * i / n;
+      assert.ok(faroStandsM(x, y, z, BODY), `no cabe en (${x.toFixed(2)}, ${y.toFixed(2)}) a ${z.toFixed(2)} m`);
+      const f = faroFloorM(x, y, z); assert.ok(Math.abs(f - z) <= RISE, `escalón de ${(f - z).toFixed(2)} m a ${z.toFixed(2)}`);
+      z = f;
+    }
+    u = U; v = V;
+  }
+  return z;
+}
+const at = (a, r) => [Math.cos(angleOf(a)) * r, Math.sin(angleOf(a)) * r];
+const climb = []; for (let a = 0; a <= FARO.stairs.turns * 2 * Math.PI + 0.4; a += 0.12) climb.push(at(a, 1.5));
+const exit = FARO.lantern.exitDeg * Math.PI / 180, out = (r) => [Math.cos(exit) * r, Math.sin(exit) * r];
+
+test("de la calle a la linterna por la escalera, y al balcón", () => {
+  let z = walk([[towerR(0) - 0.1, 0], [2.2, 0], at(-0.25, 1.9), at(0.02, 1.5)]); assert.equal(Math.round(z * 10), 0);
+  z = walk(climb, z); assert.ok(Math.abs(z - FLOOR_M) < 0.01, `quedó a ${z}`);
+  z = walk([climb.at(-1), at(1.2, 1.5), out(1.5), out(3.1)], z); assert.equal(z, FLOOR_M);
+  const ring = Array.from({ length: 60 }, (_, i) => { const k = exit + i / 59 * Math.PI * 2; return [Math.cos(k) * 3.1, Math.sin(k) * 3.1]; }); walk(ring, z);
+});
+test("y se baja por donde se subió", () => { const z = walk([...climb].reverse(), FLOOR_M); assert.ok(z < 0.05); });
+test("no se atraviesan la pared, la baranda del balcón ni la óptica", () => {
+  assert.equal(faroStandsM(0, innerR(0), 0, BODY), false); assert.equal(faroStandsM(-3.7, 0, 0, BODY), false);
+  assert.equal(faroStandsM(3.6, 0, FLOOR_M, BODY), false); assert.equal(faroStandsM(0.3, 0.3, FLOOR_M, BODY), false);
+});
+test("siempre hay techo por encima de la cabeza al subir", () => {
+  for (let a = 0; a < 25; a += 0.1) { const z = Math.min(FLOOR_M, a / (2 * Math.PI) * FLOOR_M / FARO.stairs.turns); if (a / (2 * Math.PI) >= FARO.stairs.turns) break; const [u, v] = at(a, 1.5); assert.ok(faroRoofM(u, v, z) - z > 2.2, `${a}: ${faroRoofM(u, v, z) - z}`); }
+});
+
+// el parqueo del Faro: las rayas de la bahía son [x0, y0, x1, y1] planas, y de ellas salen cajones de verdad
+test("los cajones de la bahía del Faro tienen puestos con medida", () => {
+  const m = JSON.parse(fs.readFileSync(new URL("../src/world2d/manifest.json", import.meta.url))), lines = m.punta.bays.find((b) => b.id === "bahia_faro").stallLines;
+  assert.ok(lines.length > 6);
+  for (const l of lines) { assert.equal(l.length, 4); assert.ok(l.every(Number.isFinite)); }
+});

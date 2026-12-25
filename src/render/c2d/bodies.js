@@ -801,7 +801,7 @@ export function queueBody(S, vars = null, pill = null, over = false, veil = null
   // con el sumidero 3D, el cuerpo se ENTREGA (los árboles igual lo recuerdan para no meterle la copa)
   const SK = sinkAt(...bodyPoint(S));
   if (SK) {
-    remember(S); SK.body(S, vars, veil); if (veil?.inside) veil.inside();
+    remember(S); if (!S.own3d) SK.body(S, vars, veil); if (veil?.inside) veil.inside();
     // en el mundo mixto su sombra la pinta el lienzo, con las demás (`flatShadows`)
     if (SK.flatShadows && !veil) queue.push({ S, shadowOnly: true });
     return;

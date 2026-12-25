@@ -12,6 +12,11 @@
 // y)` each frame to keep the tiles around the camera resident.
 import manifest from "./manifest.json";
 import BUILDING_STYLES from "../assets/building-styles.json";
+import WATER from "../assets/water.json";
+import MATERIALS from "../assets/materials.json";
+import { faroPosts } from "../domain/faroLights.js";
+import { faroTrees } from "../domain/faroTrees.js";
+import { spurHeads } from "../domain/spurs.js";
 // The grid's vocabulary, generated from churchill/world/enums/surface.py — the
 // same enum whose values are the bytes this file decodes out of the RLE.
 import { waterOpen } from "../content/water.js";
@@ -19,6 +24,7 @@ import { STAGE_KIND, SURFACE } from "../domain/vocabulary.generated.js";
 
 // () => Promise<{default: tileJson}> per tile, keyed by module path. Vite turns
 // each tile into an on-demand chunk; nothing is fetched until first referenced.
+const LAND_MIN_M = WATER.level.landM;
 const TILE_LOADERS = import.meta.glob("./tiles/*.json");
 
 export const WORLD2D = (function () {
@@ -125,6 +131,7 @@ export const WORLD2D = (function () {
   const BALNEARIO = manifest.balneario || null; // sea-water inlet bbox {x0,y0,x1,y1,cx,cy}
   // La Punta: el Faro y el Balneario trazados {x0,y0,x1,y1,grounds,pools,walls,fans,waves,…}
   const PUNTA = manifest.punta || null;
+  if (PUNTA) PUNTA.heads = spurHeads(PUNTA.riprap || [], PX_PER_M, MATERIALS.punta.head);
   // El centro cívico: Parque Mora y Cañas y la manzana de la Catedral, trazados {x0,y0,x1,y1,places}
   const CENTRO = manifest.centro || null;
   const KIOSK_PATHS = manifest.kioskPaths || []; // sand access paths to beach kiosks
@@ -320,15 +327,30 @@ export const WORLD2D = (function () {
       // mangroves are {x,y,r} clumps along the estero waterline — the builder
       // has emitted them into the tiles all along; nothing decoded them, so
       // nothing could draw them.
-      trees: raw.trees || [], palms: raw.palms || [], mangroves: raw.mangroves || [],
+      trees: withFaroTrees(raw), palms: raw.palms || [], mangroves: raw.mangroves || [],
       // EL ALUMBRADO. Por tile como los árboles y no global como los rótulos:
       // son miles, y una lista global las cargaría todas para dibujar las doce
       // que se ven — que es justo lo que el streaming existe para no hacer.
-      lamps: raw.lamps || [],
+      // …y el farol de la punta de cada malecón del Faro
+      // …y los de la explanada, alineados con sus adornos (`domain/faroLights.js`)
+      lamps: [...(raw.lamps || []), ...withFaroPosts(raw), ...(PUNTA?.heads || []).filter((h) => h.x >= raw.x && h.x < raw.x + TILE_PX && h.y >= raw.y && h.y < raw.y + TILE_PX).map((h) => ({ x: h.x, y: h.y, ang: 0, type: "warm", model: MATERIALS.punta.head.lamp, baseM: MATERIALS.punta.head.benchHM }))],
       medians: raw.medians || [], plazas: raw.plazas || [],
       islands: raw.islands || [],
       _elevationMesh: null,
     };
+  }
+
+  // los árboles que se le suman a la explanada del Faro (`domain/faroTrees.js`), en el tile que les toca
+  let grove = null, posts = null;
+  function withFaroPosts(raw) {
+    const G = MATERIALS.punta.faro.lights;
+    posts ??= faroPosts((manifest.landmarks || []).find((l) => l.id === "faro"), PUNTA, G, PX_PER_M);
+    return posts.filter((h) => h.x >= raw.x && h.x < raw.x + TILE_PX && h.y >= raw.y && h.y < raw.y + TILE_PX).map((h) => ({ ...h, type: G.type, model: G.model }));
+  }
+  function withFaroTrees(raw) {
+    grove ??= faroTrees((manifest.landmarks || []).find((l) => l.id === "faro"), PUNTA, MATERIALS.punta.faro.grounds, PX_PER_M);
+    const mine = grove.trees.filter((t) => t.x >= raw.x && t.x < raw.x + TILE_PX && t.y >= raw.y && t.y < raw.y + TILE_PX), old = raw.trees || [];
+    return mine.length ? [...old.filter((t) => !grove.gone(t)), ...mine] : old;
   }
 
   function loadTile(tc, tr) {
@@ -469,7 +491,9 @@ export const WORLD2D = (function () {
     const c2 = zSampleAt(x0, y0 + 1), d = zSampleAt(x0 + 1, y0 + 1);
     if (a === null || b === null || c2 === null || d === null) return 0;
     const top = a + (b - a) * ax, bot = c2 + (d - c2) * ax;
-    return (top + (bot - top) * ay) / 10;        // decímetros -> metros
+    // decímetros -> metros. LA TIERRA NUNCA QUEDA BAJO LA PLEAMAR (`water.json → level.landM`): la cota del IGN en los patios de
+    // los muelles baja a medio metro, y con el agua a su nivel de verdad se inundaban la explanada de los ferris y Pitahaya
+    return Math.max(LAND_MIN_M, (top + (bot - top) * ay) / 10);
   }
 
   /** La PENDIENTE del suelo en (x, y) — ADIMENSIONAL: metros de subida por metro

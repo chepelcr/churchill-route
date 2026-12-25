@@ -12,6 +12,7 @@ import { attractionContact } from "./attractionContact.js";
 import { djLevel } from "./djSound.js";
 import { feriaSounds, isleSounds } from "./feriaSound.js";
 import { isleLevel } from "./isleWalk.js";
+import { advanceAutoPark } from "./faroPark.js";
 import { PARK_DESTINATION, maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting, feriaFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
@@ -32,6 +33,7 @@ import ACTORS from "../assets/actors.json" with { type: "json" };
 import { advanceFeriaLife, fairFree, fairRole } from "./feriaLife.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import { tuning } from "./tuning.js";
+import { dockAt } from "./ferryDock.js";
 import { advanceFerries, carry, deckAt, ferries, muelleAt, routePoint } from "./ferries.js";
 import { advanceCrossing, advanceEstero, boostReady, catchFish, crossingState, spendBoost } from "./crossing.js";
 import { updateDayCycle , wetGrip } from "./daynight.js";
@@ -211,9 +213,18 @@ export function update(dt) {
     setSpawnCamera(actor.x, actor.y);
     maintainStreaming(); maintainBusStops(actor.x, actor.y, dt);
     advanceEntities(dt, false);
-    sfx.engine(0, false, state.vehicleKey);
+    const kart = walk.play?.kind === "kart" && walk.play.kart;
+    sfx.engine(kart ? 0.12 + Math.abs(kart.v) / 12 : 0, false, kart ? "scooter" : state.vehicleKey);
     sfx.drift(0);
     sfx.iceCream(false);
+    return;
+  }
+  if (state.autoPark) {
+    // el vehículo va solo a su cajón: la cámara lo sigue y el puerto sigue vivo
+    advanceAutoPark(dt); updateDayCycle(dt); updateTide(dt); updateTornado(dt); advanceFerries(dt, null);
+    const k = 1 - Math.exp(-dt * 5); state.cam.x += (state.p.x - state.cam.x) * k; state.cam.y += (state.p.y - state.cam.y) * k;
+    W.update(state.p.x, state.p.y); setSpawnCamera(state.p.x, state.p.y); maintainStreaming(); advanceEntities(dt, false);
+    sfx.engine(Math.min(1, (state.p.speed || 0) / 260), false, state.vehicleKey); sfx.drift(0);
     return;
   }
   applyTouch(state.cam, state.p, state.veh);
@@ -292,7 +303,7 @@ export function update(dt) {
       if (t && t.distance <= tunnelHalfWidth) return false;
       if (t?.grade > 0.85) return true;
     }
-    if (deckAt(x, y)) return false;
+    if (deckAt(x, y) || dockAt(x, y)?.t !== undefined) return false;
     if (W.driveUnderAt(x, y)) return false;
     // LA ARENA ES PARED PARA UN CARRO (2026-11-14). Fue manejable un tiempo —el
     // build la cuenta en `DRIVABLE` y SURFACE_MUL[BEACH] le da una velocidad—,
@@ -423,7 +434,7 @@ export function update(dt) {
   // anywhere in the estero, so the shimmy below never fired and she locked
   // against the mangrove exactly like the dead end this guard exists to avoid.
   const clearSpot = (x, y) => {
-    if (deckAt(x, y)) return !blockedAt(x, y);
+    if (deckAt(x, y) || dockAt(x, y)?.t !== undefined) return !blockedAt(x, y);
     const c = W.surfaceAt(x, y);
     if (afloat) return c === SURFACE.WATER && !blockedAt(x, y);
     // …Y PARA UN CARRO, TODO LO QUE NO ES PARED. Pedía asfalto o puente, y el piso gris de los parques

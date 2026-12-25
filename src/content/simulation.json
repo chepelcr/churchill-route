@@ -349,6 +349,11 @@
       "catedral": {
         "count": 10,
         "pairs": 0.4
+      },
+      "faro": {
+        "count": 14,
+        "pairs": 0.45,
+        "reachM": 105
       }
     },
     "speedMS": [
@@ -447,7 +452,7 @@
     "captions": [["nativity.bells", 0.5, 5], ["nativity.born", 14.8, 20.8]],
     "title": 26.4,
     "_family": "JESÚS, MARÍA Y JOSÉ EN EL FARO, desde que nace el Niño hasta que termina la temporada: a cuántos metros de la torre [este, sur], hacia dónde miran (90° es el oeste, la playa), y las mismas figuras del pesebre (`domain/nativity.js`) sobre una tarima de `plinthM` [ancho, fondo, alto]. `solidM`: el círculo que no se atraviesa.",
-    "family": { "offM": [-25, 9], "angleDeg": 90, "plinthM": [8.4, 5.2, 0.45],
+    "family": { "offM": [-8.7, 1.93], "angleDeg": 77.5, "plinthM": [8.4, 4.6, 0.45],
       "crib": { "tiltDeg": 40, "yawDeg": 24, "scaleK": 1.2 }, "solidM": 4 }
   }
 }

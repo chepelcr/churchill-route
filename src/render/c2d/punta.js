@@ -20,7 +20,9 @@
 // Se pinta después del malecón y ANTES de las calles, así que la banda de
 // acera y el asfalto siguen tapando lo que llegue al cordón.
 import { WORLD2D as W } from "../../world2d/index.js";
-import { aabbInView, blendPalette, ctx, flatAABB, flatPath, flatUnseen, hash01, lastT, textureScale, upright, weatherColors } from "./gfx.js";
+import { poolAt, pools } from "../../domain/pools.js";
+import { paintPool } from "./pools.js";
+import { aabbInView, asTexture, paintSand, blendPalette, ctx, flatAABB, flatMultiPath, flatPath, flatUnseen, hash01, lastT, textureScale, upright, weatherColors } from "./gfx.js";
 import { registerLampSource } from "./nightlights.js";
 import { isMixedFrame, sink3d } from "../sink3d.js";
 import { lightLevel, nightLevel } from "../../game/daynight.js";
@@ -30,12 +32,20 @@ import { countryCloth, flagSpec, queueFlag } from "./flag3d.js";
 import { drawWaterAll } from "./ground.js";
 import { CANO_PX } from "./streets.js";
 import { paintBeacon, paintDiffuseGlow, paintMaleconPattern } from "./systemShapes.js";
-import { BALDOSA_PX } from "./malecon.js";
+import { paintEsplanade, BALDOSA_PX } from "./malecon.js";
+import { drawFaroPlay } from "./faroPlay.js";
+import { drawFaroGarden } from "./faroGarden.js";
+import WATER from "../../assets/water.json" with { type: "json" };
+import { fanOutline, waveOutline } from "../../domain/faroLights.js";
+import { piece } from "./rigPiece.js";
+import { DOOR_ANG, FARO as FAROL, PLAZA_R, faroBeds, inBed, plazaPath } from "../../domain/faro.js";
+import { insideFaro } from "../../game/faroWalk.js";
+import { parkWalkFeet } from "../../game/parkWalk.js";
 import { bodyAt, bodyTopOffset, domeOutline, queueBody, queueBodyLike } from "./bodies.js";
 import { liftPoint, parallaxOffset } from "./depth.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { drawGate3d } from "./gate3d.js";
-import { drawBlock3d, drawLounger3d, drawRaisedStroke3d, drawTent3d } from "./furniture3d.js";
+import { drawBlock3d, drawLounger3d, drawRaisedStroke3d, drawTent3d, drawConcreteBench, drawRoundBench } from "./furniture3d.js";
 import { state } from "../../game/state.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import PROPS from "../../assets/world-props.json" with { type: "json" };
@@ -55,15 +65,6 @@ const LANTERN = FARO.tiers.find((tier) => tier.windows);
 function shape(s) {
   if (!s._path) { s._path = flatPath(s.pts, true); s._aabb = flatAABB(s.pts); }
   return s._path;
-}
-
-function fanPath(f, half) {
-  if (f._path) return f._path;
-  const p = new Path2D();
-  p.moveTo(f.x, f.y);
-  p.arc(f.x, f.y, f.r, f.ang - half, f.ang + half);
-  p.closePath();
-  return (f._path = p);
 }
 
 // la ola: su contorno unitario llevado al eje de cada una
@@ -141,53 +142,98 @@ function classify(line, k) {
   if (V.side[k]) return;
   const x = line.pts[k * 2], y = line.pts[k * 2 + 1], d = line.w * 0.9;
   const a = bandAt(x + V.nx[k] * d, y + V.ny[k] * d), b = bandAt(x - V.nx[k] * d, y - V.ny[k] * d);
-  const side = a ? 1 : b ? -1 : 1, land = a || b;
-  V.side[k] = side; V.mode[k] = land === "esp" ? "slope" : "wall";
+  const head = (W.PUNTA.heads || []).find((h) => Math.hypot(x - h.x, y - h.y) < h.r + 3);   // el círculo de la punta no está en el ráster
+  const side = head ? ((head.x - x) * V.nx[k] + (head.y - y) * V.ny[k] > 0 ? 1 : -1) : a ? 1 : b ? -1 : 1, land = a || b || (head && "esp");
+  // LA PIEDRA ES PARED SÓLO MIENTRAS HAYA ZONA VERDE del otro lado; donde el verde se acaba empieza la explanada del Faro con sus
+  // malecones, y ahí la piedra BAJA en talud a la arena o al agua: la explanada queda elevada
+  V.side[k] = side; V.mode[k] = land !== "esp" && x > greenFrom() ? "wall" : "slope";
 }
-function paintRiprap(line, view) {
-  if (!line._rocks) {
-    const rocks = [], segStart = [], step = RR.stepM * W.PX_PER_M, [r0, r1] = RR.rockM;
-    for (let i = 0; i + 3 < line.pts.length; i += 2) {
-      segStart.push(rocks.length);
-      const ax = line.pts[i], ay = line.pts[i + 1], bx = line.pts[i + 2], by = line.pts[i + 3];
-      const len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len;
-      for (let s = 0; s < len; s += step) {
-        for (let k = 0; k < 3; k++) {
-          const h = hash01(ax * 7.13 + ay * 3.71 + s * 1.37 + k * 91.7), h2 = hash01(h * 977 + k);
-          const off = (h - 0.5) * line.w;
-          // [x, y, radio px, tinta, vértice, a través (+1 hacia la normal), radio m]
-          const rM = (r0 + (r1 - r0) * h2) / 2;
-          rocks.push([ax + (bx - ax) * s / len + nx * off, ay + (by - ay) * s / len + ny * off,
-            rM * W.PX_PER_M, ROCKS[(h2 * ROCKS.length) | 0], i / 2, (h - 0.5) * 2, rM]);
-        }
-      }
-    }
-    segStart.push(rocks.length);
-    line._rocks = rocks; line._segStart = segStart; line._path = flatPath(line.pts, false); line._aabb = flatAABB(line.pts);
+let _green = null;
+const greenFrom = () => (_green ??= Math.min(...(W.PUNTA.greens || []).flatMap((q) => q.pts.filter((_, i) => i % 2 === 0))));
+/** LOS BLOQUES DEL MURO de una línea, trabados: `{ row, a, b, k, ink }`, de un punto a otro `[x, y, nx, ny]` (px) por su eje. */
+export function wallBlocks(line) {
+  if (line._blocks) return line._blocks;
+  const V = riprapGeom(line), p = line.pts, n = p.length / 2, B = RR.wall, S = [0], out = [];
+  for (let k = 1; k < n; k++) S.push(S[k - 1] + Math.hypot(p[k * 2] - p[k * 2 - 2], p[k * 2 + 1] - p[k * 2 - 1]) / W.PX_PER_M);
+  const at = (s) => { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; } const t = Math.min(1, Math.max(0, (s - S[lo]) / (S[hi] - S[lo] || 1))); return [p[lo * 2] + (p[hi * 2] - p[lo * 2]) * t, p[lo * 2 + 1] + (p[hi * 2 + 1] - p[lo * 2 + 1]) * t, V.nx[lo], V.ny[lo], lo]; };
+  // el alto (m) a lo largo: `wallM` junto al césped, `sandM` junto a la arena, sin escalones entre uno y otro
+  const step = 3, count = Math.ceil(S[n - 1] / step) + 1, raw = Array.from({ length: count }, (_, i) => { const q = at(Math.min(S[n - 1], i * step)), g = 2.2 * W.PX_PER_M; return onGreen(q[0] + q[2] * g, q[1] + q[3] * g) || onGreen(q[0] - q[2] * g, q[1] - q[3] * g) ? RR.wallM : B.sandM; }), r = Math.ceil(B.blendM / step / 2);
+  const flat = raw.map((_, i) => { let t = 0, c = 0; for (let j = Math.max(0, i - r); j <= Math.min(count - 1, i + r); j++) { t += raw[j]; c++; } return t / c; });
+  const tall = (s) => { const f = Math.min(count - 1, s / step), i = Math.min(count - 2, f | 0); return flat[i] + (flat[i + 1] - flat[i]) * (f - i); };
+  for (let row = 0; row < B.courses; row++) for (let s = row % 2 ? -B.blockM / 2 : 0, i = 0; s < S[n - 1]; s += B.blockM, i++) {
+    const q0 = Math.max(0, s + B.jointM / 2), q1 = Math.min(S[n - 1], s + B.blockM - B.jointM / 2), a = at(q0), b = at(Math.min(S[n - 1], s + B.blockM - B.jointM / 2)); classify(line, a[4]); classify(line, b[4]);
+    if (V.mode[a[4]] !== "wall" || V.mode[b[4]] !== "wall") continue;
+    a.push(tall(q0)); b.push(tall(q1));
+    out.push({ row, a, b, k: a[4], ink: B.inks[(hash01(i * 3.7 + row * 11.3) * B.inks.length) | 0] });
   }
-  const V = riprapGeom(line), p = line.pts, n = p.length / 2, hw = line.w / 2;
+  return (line._blocks = out);
+}
+const onGreen = (x, y) => (W.PUNTA.greens || []).some((q) => insidePoly(q.pts, x, y));
+function paintWall(line, x0, y0, x1, y1) {
+  const B = RR.wall, hw = B.widthM / 2 * W.PX_PER_M, seen = wallBlocks(line).filter(({ a }) => a[0] > x0 && a[0] < x1 && a[1] > y0 && a[1] < y1), side = new Path2D(), caps = new Map();
+  const edge = (q, e, z) => lifted(q[0] + q[2] * hw * e, q[1] + q[3] * hw * e, z), quad = (P2, a, b, c, d) => { P2.moveTo(a[0], a[1]); P2.lineTo(b[0], b[1]); P2.lineTo(c[0], c[1]); P2.lineTo(d[0], d[1]); };
+  const joint = new Path2D();
+  for (const { row, a, b, ink } of seen) {
+    const k0 = row / B.courses, k1 = (row + 1) / B.courses, Ha = a[5], Hb = b[5];
+    for (const e of [-1, 1]) quad(row === 1 ? joint : side, edge(a, e, Ha * k0), edge(b, e, Hb * k0), edge(b, e, Hb * k1), edge(a, e, Ha * k1));
+    if (row === B.courses - 1) { let P2 = caps.get(ink); if (!P2) caps.set(ink, (P2 = new Path2D())); quad(P2, edge(a, -1, Ha), edge(b, -1, Hb), edge(b, 1, Hb), edge(a, 1, Ha)); }
+  }
+  ctx.fillStyle = B.side; ctx.fill(side); ctx.fillStyle = B.joint; ctx.fill(joint);
+  for (const [ink, P2] of caps) { ctx.fillStyle = ink; ctx.fill(P2); }
+}
+/** Las piedras del talud, sembradas una vez: [x, y, radio px, tinta, vértice, del canto (0) al pie (1), radio m]. */
+export function riprapStones(line) {
+  if (line._rocks) return line._rocks;
+  const rocks = [], segStart = [], wide = RR.slopeWM * W.PX_PER_M, [r0, r1] = RR.rockM; let owed = 0;
+  for (let i = 0; i + 3 < line.pts.length; i += 2) {
+    segStart.push(rocks.length);
+    const ax = line.pts[i], ay = line.pts[i + 1], bx = line.pts[i + 2], by = line.pts[i + 3];
+    const len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len;
+    // sólo el talud lleva piedra suelta: varias filas, del canto hacia afuera, parejas pero nunca en regla
+    const V = riprapGeom(line); classify(line, i / 2); if (V.mode[i / 2] === "wall" || !len) continue;
+    const out = -V.side[i / 2], due = len * wide / W.PX_PER_M ** 2 * RR.perM2 + owed, count = Math.floor(due); owed = due - count;
+    for (let k = 0; k < count; k++) {
+      const seq = rocks.length, h = hash01(ax * 7.13 + ay * 3.71 + k * 91.7), h2 = hash01(h * 977 + k), d = (seq * 0.618034 + h * 0.05) % 1, s = hash01(h2 * 313 + k) * len, rM = (r0 + (r1 - r0) * h2) / 2, off = out * d * wide;
+      rocks.push([ax + (bx - ax) * s / len + nx * off, ay + (by - ay) * s / len + ny * off, rM * W.PX_PER_M, ROCKS[(h2 * ROCKS.length) | 0], i / 2, d, rM]);
+    }
+  }
+  segStart.push(rocks.length);
+  line._segStart = segStart; line._path = flatPath(line.pts, false); line._aabb = flatAABB(line.pts);
+  return (line._rocks = rocks);
+}
+/** Qué hace la piedra en el vértice `k`: `mode` (`wall` | `slope`), y hacia dónde queda la tierra. */
+export function riprapAt(line, k) { classify(line, k); const V = line._v; return { mode: V.mode[k], nx: V.nx[k] * V.side[k], ny: V.ny[k] * V.side[k] }; }
+function paintRiprap(line, view) {
+  riprapStones(line);
+  // en la textura del suelo 3D sólo va el lecho: las piedras son de la escena (`three/coastRocks.js`)
+  if (asTexture()) {
+    ctx.strokeStyle = RR.wall.joint; ctx.lineWidth = RR.wall.widthM * W.PX_PER_M; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath();
+    for (let k = 0; k + 1 < line.pts.length / 2; k++) if (riprapAt(line, k).mode === "wall") { ctx.moveTo(line.pts[k * 2], line.pts[k * 2 + 1]); ctx.lineTo(line.pts[k * 2 + 2], line.pts[k * 2 + 3]); }
+    ctx.stroke(); return;
+  }
+  const V = riprapGeom(line), p = line.pts, n = p.length / 2, wide = RR.slopeWM * W.PX_PER_M;
   const x0 = view.x0 - 30, x1 = view.x1 + 30, y0 = view.y0 - 30, y1 = view.y1 + 30;
   const seen = (k) => { const x = p[k * 2], y = p[k * 2 + 1]; return x > x0 && x < x1 && y > y0 && y < y1; };
   // su sombra al sol, sobre la arena: la línea entera corrida por el sol a la altura de la pared
-  const sh = sunShadow(RR.wallM);
+  const runs = { wall: new Path2D(), slope: new Path2D() }; let was = null;
+  for (let k = 0; k < n; k++) { if (!seen(k)) { was = null; continue; } classify(line, k); const m = V.mode[k], x = p[k * 2], y = p[k * 2 + 1]; if (was === m) runs[m].lineTo(x, y); else runs[m].moveTo(x, y); was = m; }
+  const sh = sunShadow(RR.wallM), wallW = RR.wall.widthM * W.PX_PER_M;
   if (sh.alpha > 0) {
     ctx.save(); ctx.globalAlpha = sh.alpha * RR.shadowAlpha; ctx.translate(sh.dx, sh.dy);
-    ctx.strokeStyle = RR.shadow; ctx.lineWidth = line.w; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.stroke(line._path);
+    ctx.strokeStyle = RR.shadow; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = wallW; ctx.stroke(runs.wall);
     ctx.restore();
   }
-  // el lecho, a ras: lo que el talud deja ver debajo
-  ctx.strokeStyle = RR.bed; ctx.lineWidth = line.w; ctx.lineCap = "round"; ctx.lineJoin = "round";
-  ctx.stroke(line._path);
+  paintWall(line, x0, y0, x1, y1);
   // el lecho con su altura, en tiras a lo ancho (de lo bajo a lo alto)
   const N = RR.acrossN, us = Array.from({ length: N + 1 }, (_, j) => -1 + 2 * j / N);
   const at = (k, u) => {
-    const m = V.mode[k], s = V.side[k], x = p[k * 2] - V.nx[k] * s * u * hw, y = p[k * 2 + 1] - V.ny[k] * s * u * hw;
+    const m = V.mode[k], s = V.side[k], d = (u + 1) / 2 * wide, x = p[k * 2] - V.nx[k] * s * d, y = p[k * 2 + 1] - V.ny[k] * s * d;
     return lifted(x, y, riprapZ(m, u));
   };
   const strips = [];
   for (let k = 0; k + 1 < n; k++) {
     if (!seen(k) && !seen(k + 1)) continue;
-    classify(line, k); classify(line, k + 1);
+    classify(line, k); classify(line, k + 1); if (V.mode[k] === "wall") continue;
     for (let j = 0; j < N; j++) {
       const zm = (riprapZ(V.mode[k], us[j]) + riprapZ(V.mode[k], us[j + 1])) / 2;
       strips.push([zm, k, j]);
@@ -213,15 +259,15 @@ function paintRiprap(line, view) {
   // las piedras: cada una de su asiento a su copa, de lo bajo a lo alto
   // …y sólo las de los TRAMOS a la vista: recorrer las miles de la escollera entera por cuadro para
   // quedarse con seiscientas era la mitad de lo que costaba (`_segStart`: dónde empieza cada tramo)
-  const vis = [], ss = line._segStart, m = line.w;
+  const vis = [], ss = line._segStart, m = wide + 8;
   for (let k = 0; k + 1 < n; k++) {
     const ax = p[k * 2], ay = p[k * 2 + 1], bx = p[k * 2 + 2], by = p[k * 2 + 3];
     if (Math.max(ax, bx) + m < x0 || Math.min(ax, bx) - m > x1 || Math.max(ay, by) + m < y0 || Math.min(ay, by) - m > y1) continue;
     for (let q = ss[k]; q < ss[k + 1]; q++) {
       const r = line._rocks[q], [x, y, , , kk, t] = r;
       if (x < x0 || x > x1 || y < y0 || y > y1) continue;
-      classify(line, kk);
-      const u = -V.side[kk] * t, zb = riprapZ(V.mode[kk], u);
+      classify(line, kk); if (V.mode[kk] === "wall") continue;
+      const u = t * 2 - 1, zb = riprapZ(V.mode[kk], u);
       vis.push([zb + r[6] * RR.rockRiseK, zb, r]);
     }
   }
@@ -254,6 +300,141 @@ function paintRiprap(line, view) {
     i = j;
   }
 }
+/** LA BARANDA de una línea, en tramos `[[x, y], …]` con un paral en cada punto: por el canto del talud, sin cruzar los muelles ni el patio
+ *  de los ferris. En su otra punta termina contra el muro de piedra. */
+export function edgeRails(line) {
+  if (line._rails) return line._rails;
+  const R = M.rail, ppm = W.PX_PER_M, n = line.pts.length / 2, runs = []; let run = null, last = 0;
+  const barred = (x, y) => (W.PUNTA.yard && insidePoly(W.PUNTA.yard.pts, x, y)) || (W.PIERS || []).some((q) => { for (let i = 0; i + 3 < q.pts.length; i += 2) { const ax = q.pts[i], ay = q.pts[i + 1], dx = q.pts[i + 2] - ax, dy = q.pts[i + 3] - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < q.w / 2 + 3) return true; } return false; });
+  for (let k = 0; k < n; k++) {
+    const e = riprapAt(line, k), tail = k === n - 1; let x = line.pts[k * 2] + e.nx * R.insideM * ppm, y = line.pts[k * 2 + 1] + e.ny * R.insideM * ppm;
+    // en la punta de un malecón la baranda sigue SU círculo, con el tubo doblado: un tramo corto en cada punto y el paral donde toca
+    const h = (W.PUNTA.heads || []).find((h) => Math.hypot(line.pts[k * 2] - h.x, line.pts[k * 2 + 1] - h.y) < h.r + 0.05);
+    if (h) { const dx = line.pts[k * 2] - h.x, dy = line.pts[k * 2 + 1] - h.y, q = (h.r - R.insideM * ppm) / (Math.hypot(dx, dy) || 1); x = h.x + dx * q; y = h.y + dy * q; }
+    if (e.mode === "wall" || barred(line.pts[k * 2] + e.nx * 2.5 * ppm, line.pts[k * 2 + 1] + e.ny * 2.5 * ppm)) { run = null; continue; }
+    if (!run) { runs.push((run = [[x, y]])); last = 0; continue; }
+    if (h) { const [a, b] = run[run.length - 1]; last += Math.hypot(x - a, y - b); const post = last >= R.postEveryM * ppm; run.push([x, y, !post]); if (post) last = 0; continue; }
+    const [px, py] = run[run.length - 1], d = Math.hypot(x - px, y - py), turn = k + 1 < n && Math.abs(e.nx * riprapAt(line, k + 1).ny - e.ny * riprapAt(line, k + 1).nx) > 0.45;
+    if (d >= R.postEveryM * ppm || turn || tail) run.push([x, y]);
+  }
+  return (line._rails = runs.filter((r) => r.length > 1));
+}
+function paintRails(line, view) {
+  const R = M.rail, ppm = W.PX_PER_M, sh = sunShadow(R.heightM), out = (x, y) => x < view.x0 - 30 || x > view.x1 + 30 || y < view.y0 - 30 || y > view.y1 + 30;
+  if (asTexture()) return;
+  const tubes = new Path2D(), posts = new Path2D(), shade = new Path2D();
+  for (const run of edgeRails(line)) for (let i = 0; i < run.length; i++) {
+    const [x, y] = run[i]; if (out(x, y)) continue;
+    if (!run[i][2]) { const t = lifted(x, y, R.heightM); posts.moveTo(x, y); posts.lineTo(t[0], t[1]); }
+    if (!i) continue; const [px, py] = run[i - 1];
+    for (const h of [R.heightM, R.heightM * R.midK]) { const a = lifted(px, py, h), b = lifted(x, y, h); tubes.moveTo(a[0], a[1]); tubes.lineTo(b[0], b[1]); }
+    shade.moveTo(px + sh.dx, py + sh.dy); shade.lineTo(x + sh.dx, y + sh.dy);
+  }
+  ctx.save(); ctx.lineCap = "round"; if (sh.alpha > 0) { ctx.globalAlpha = sh.alpha * 0.5; ctx.strokeStyle = RR.shadow; ctx.lineWidth = 0.8; ctx.stroke(shade); ctx.globalAlpha = 1; }
+  ctx.strokeStyle = R.post; ctx.lineWidth = Math.max(0.9, R.postM * ppm * 1.8); ctx.stroke(posts); ctx.strokeStyle = R.ink; ctx.lineWidth = Math.max(0.8, R.tubeM * ppm * 1.8); ctx.stroke(tubes); ctx.restore();
+}
+// LA PLAZOLETA DEL FARO (`domain/faro.js`): la concha de adoquín con su orla ocre, el aro ocre alrededor de la torre y las franjas rojas
+// paralelas del lado del mar. Se recorta al piso de la explanada, así nunca se monta en la acera ni en las piedras
+let faroPlaza = null;
+function plazaOf() {
+  const f = W.landmarkById("faro"); if (!f) return null;
+  if (faroPlaza?.x === f.x && faroPlaza.y === f.y) return faroPlaza;
+  const Q = FAROL.plaza, ppm = W.PX_PER_M, c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG), at = (u, v) => [f.x + (u * c - v * s) * ppm, f.y + (u * s + v * c) * ppm];
+  const path = new Path2D();
+  for (const [k, ...n] of plazaPath) { const p = []; for (let i = 0; i < n.length; i += 2) p.push(...at(n[i], n[i + 1])); path[{ M: "moveTo", L: "lineTo", Q: "quadraticCurveTo", C: "bezierCurveTo" }[k]](...p); }
+  path.closePath();
+  const stripes = new Path2D();
+  const { n, everyM, insetM, arcM } = Q.stripes;
+  for (let i = 0; i < n; i++) { const v = (i - (n - 1) / 2) * everyM, u = insetM - arcM[0] * Math.sqrt(1 - (v / arcM[1]) ** 2), d = Q.stripeLenM, w = Q.stripeWM / 2, a = [[u, v - w], [u, v + w], [u + d, v + w], [u + d, v - w]].map((p) => at(...p)); a.forEach((p, i) => stripes[i ? "lineTo" : "moveTo"](...p)); stripes.closePath(); }
+  // el adoquín, a mata junta
+  const joints = new Path2D(), [L, H] = Q.brickM, R = PLAZA_R;
+  for (let v = -R; v <= R; v += H) { joints.moveTo(...at(-R, v)); joints.lineTo(...at(R, v)); }
+  for (let v = -R, odd = 0; v < R; v += H, odd ^= 1) for (let u = -R + odd * L / 2; u <= R; u += L) { joints.moveTo(...at(u, v)); joints.lineTo(...at(u, v + H)); }
+  const band = (W.MALECON || []).find((B) => B.style === "esplanade");
+  return (faroPlaza = { x: f.x, y: f.y, path, stripes, joints, floor: band && flatMultiPath(band.polys?.length ? band.polys : [band.poly]) });
+}
+function drawFaroPlaza(view) {
+  const f = W.landmarkById("faro"), ppm = W.PX_PER_M; if (!f || !seenDisc(view, f.x, f.y, PLAZA_R * ppm)) return;
+  const P = plazaOf(), Q = FAROL.plaza, [r0, r1] = Q.ringRM;
+  ctx.save(); if (P.floor) ctx.clip(P.floor, "evenodd"); ctx.clip(P.path);
+  ctx.fillStyle = Q.brick; ctx.fill(P.path); ctx.fillStyle = Q.stripe; ctx.fill(P.stripes);
+  ctx.strokeStyle = Q.border; ctx.lineWidth = Q.borderM * 2 * ppm; ctx.stroke(P.path); if (P.floor) ctx.stroke(P.floor);   // …y contra la acera, donde el abanico se corta
+  ctx.lineWidth = (r1 - r0) * ppm; ctx.beginPath(); ctx.arc(f.x, f.y, (r0 + r1) / 2 * ppm, 0, Math.PI * 2); ctx.stroke();
+  // las juntas, sólo donde se alcanzan a ver
+  if (asTexture() || ctx.getTransform().a > 2.4) { ctx.strokeStyle = Q.joint; ctx.lineWidth = 0.09 * ppm / 2; ctx.stroke(P.joints); }
+  ctx.restore();
+}
+// LAS MANTARRAYAS del malecón (`materials.json → punta.fan`): el contorno en curvas, el ladrillito y la orla oscura
+export function mantaOf(f) {
+  if (f._manta) return f._manta;
+  const ppm = W.PX_PER_M, c = Math.cos(f.ang), s = Math.sin(f.ang), at = (u, v) => [f.x + (u * c - v * s) * ppm, f.y + (u * s + v * c) * ppm], Q = M.fan.pathM, path = new Path2D();
+  const [, u0, v0] = Q[0]; path.moveTo(...at(u0, v0));
+  for (const [k, ...n] of Q.slice(1)) { const p = []; for (let i = 0; i < n.length; i += 2) p.push(...at(n[i], n[i + 1])); path[k === "Q" ? "quadraticCurveTo" : "bezierCurveTo"](...p); }
+  // de vuelta por el otro lado: el mismo camino al revés, en espejo
+  for (let i = Q.length - 1; i > 0; i--) { const n = Q[i].slice(1), p = []; for (let j = n.length - 4; j >= 0; j -= 2) p.push(...at(n[j], -n[j + 1])); p.push(...at(Q[i - 1].at(-2), -Q[i - 1].at(-1))); path[Q[i][0] === "Q" ? "quadraticCurveTo" : "bezierCurveTo"](...p); }
+  path.closePath(); return (f._manta = path);
+}
+function paintManta(path, K, x, y, ang) {
+  const ppm = W.PX_PER_M, [L, H] = K.brickM; ctx.save(); ctx.clip(path); ctx.fillStyle = K.ink; ctx.fill(path);
+  if (asTexture() || ctx.getTransform().a > 2.4) {
+    path._joints ??= (() => { const P = new Path2D(), c = Math.cos(ang), s = Math.sin(ang), at = (u, v) => [x + (u * c - v * s) * ppm, y + (u * s + v * c) * ppm], R = 14; for (let u = -R; u <= R; u += H) { P.moveTo(...at(u, -R)); P.lineTo(...at(u, R)); } for (let u = -R, odd = 0; u < R; u += H, odd ^= 1) for (let v = -R + odd * L / 2; v <= R; v += L) { P.moveTo(...at(u, v)); P.lineTo(...at(u + H, v)); } return P; })();
+    ctx.strokeStyle = K.joint; ctx.lineWidth = 0.035 * ppm; ctx.stroke(path._joints);
+  }
+  ctx.strokeStyle = K.border; ctx.lineWidth = K.borderM * 2 * ppm; ctx.stroke(path); ctx.restore();
+}
+// LAS ISLAS DE ARENA de los lados del abanico: la arena con su grano; los arbustos y el zacate se levantan en `faroGarden.js`
+let faroSand = null;
+function drawFaroBeds(view) {
+  const f = W.landmarkById("faro"), G = FAROL.grounds, ppm = W.PX_PER_M; if (!f || !seenDisc(view, f.x, f.y, 50 * ppm)) return;
+  if (faroSand?.x !== f.x) {
+    const c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG), at = (u, v) => [f.x + (u * c - v * s) * ppm, f.y + (u * s + v * c) * ppm], path = new Path2D(), grain = G.sand.grain.map(() => new Path2D());
+    for (const B of faroBeds) {
+      B.ring.forEach((p, i) => path[i ? "lineTo" : "moveTo"](...at(...p))); path.closePath();
+      const us = B.ring.map((p) => p[0]), vs = B.ring.map((p) => p[1]), u0 = Math.min(...us), v0 = Math.min(...vs), w = Math.max(...us) - u0, h = Math.max(...vs) - v0;
+      for (let i = 0; i < w * h * G.sand.grainPerM2; i++) { const u = u0 + hash01(i * 1.37 + v0) * w, v = v0 + hash01(i * 2.11 + 5) * h; if (!inBed(u, v)) continue; const [x, y] = at(u, v), r = 0.12 + hash01(i * 3.3) * 0.3, P = grain[i % grain.length]; P.moveTo(x + r, y); P.arc(x, y, r, 0, Math.PI * 2); }
+    }
+    faroSand = { x: f.x, path, grain };
+  }
+  const P = plazaOf(); ctx.save(); if (P.floor) ctx.clip(P.floor, "evenodd");
+  ctx.fillStyle = G.sand.ink; ctx.fill(faroSand.path); G.sand.grain.forEach((ink, i) => { ctx.fillStyle = ink; ctx.fill(faroSand.grain[i]); });
+  ctx.strokeStyle = G.sand.edge; ctx.lineWidth = 0.22 * ppm; ctx.stroke(faroSand.path); ctx.restore();
+}
+// los tres reflectores del pie: lo que riegan en el piso (la pared la baña `three/faroWash.js`)
+registerLampSource((view) => {
+  const f = W.landmarkById("faro"), B = FAROL.base, U = B.wash, ppm = W.PX_PER_M, night = nightLevel(); if (!f || night <= 0.001 || !seenDisc(view, f.x, f.y, 12 * ppm)) return [];
+  return B.spotsDeg.map((d) => { const a = DOOR_ANG + d * RAD, r = (B.rM + 0.45) * ppm; return { x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r, r: U.floorM * ppm, heightM: 0.8, rgb: U.rgb, intensity: U.floorK * night / lightLevel(), soft: true }; });
+});
+// LOS ADORNOS DE LA EXPLANADA, dibujados con luz: una tira a lo largo de cada contorno y lo que riega alrededor (`domain/faroLights.js`)
+const LIT = FAROL.lights, adorned = () => [...(W.PUNTA?.fans || []).map((f) => ({ o: f, key: "faro:tira:manta", ring: () => fanOutline(M.fan), mid: 5 })), ...(W.PUNTA?.waves || []).map((w) => ({ o: w, key: `faro:tira:ola:${w.len}`, ring: () => waveOutline(M.wave, w.len / W.PX_PER_M), mid: 0 }))];
+registerLampSource((view) => {
+  const night = nightLevel(), G = LIT.glow, ppm = W.PX_PER_M; if (night <= 0.001 || !W.PUNTA?.fans?.length) return [];
+  return adorned().map(({ o, mid }) => ({ x: o.x + Math.cos(o.ang) * mid * ppm, y: o.y + Math.sin(o.ang) * mid * ppm, r: G.rM * ppm, heightM: G.heightM, rgb: G.rgb, intensity: G.k * night / lightLevel(), soft: true })).filter((l) => seenDisc(view, l.x, l.y, l.r));
+});
+function drawFaroStrips(view) {
+  if (nightLevel() <= 0.05 || asTexture()) return;
+  const S = LIT.strip, ppm = W.PX_PER_M, HOME = { p: [0, 0, 0], f: [1, 0, 0], s: [0, 1, 0], up: [0, 0, 1] };
+  for (const { o, key, ring } of adorned()) if (seenDisc(view, o.x, o.y, 15 * ppm)) queueBodyLike({ x: o.x, y: o.y, paint: () => {
+    const R = makeRig(ctx, o.x, o.y, o.ang, ppm, state.cam, "cam", BENCH3D.shade, 0.3);
+    piece(R, key, HOME, (R) => R.at(0.1, () => { const P = ring(); P.push(P[0]); for (let i = 1; i < P.length; i++) R.glowLine([[...P[i - 1], S.liftM], [...P[i], S.liftM]], S.widthM, S.ink); }));
+    R.flush();
+  } });
+}
+// DE NOCHE EL ÁRBOL GIGANTE se baña de verde y LA PISCINA se enciende celeste desde adentro, como en la foto
+registerLampSource((view) => {
+  const f = W.landmarkById("faro"), night = nightLevel(), ppm = W.PX_PER_M; if (!f || night <= 0.001) return [];
+  const out = [], k = night / lightLevel(), c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG);
+  for (const T of FAROL.grounds.domes) if (T.night) { const [u, v] = T.at, x = f.x + (u * c - v * s) * ppm, y = f.y + (u * s + v * c) * ppm; if (seenDisc(view, x, y, 14 * ppm)) out.push({ x, y, r: T.rM * 1.35 * ppm, heightM: T.hM + 1, rgb: T.night.rgb, intensity: T.night.k * k, soft: true }); }
+  const G = WATER.ink.pool.night, step = G.everyM * ppm;
+  for (const p of pools()) { if (p.tank || p.x1 < view.x0 || p.x0 > view.x1 || p.y1 < view.y0 || p.y0 > view.y1) continue;
+    p.glow ??= (() => { const L = []; for (let y = p.y0 + step / 2; y < p.y1 + step / 2; y += step) for (let x = p.x0 + step / 2; x < p.x1 + step / 2; x += step) if (poolAt(x, y) === p) L.push([x, y]); return L; })();
+    for (const [x, y] of p.glow) out.push({ x, y, r: G.reachM * ppm, heightM: G.heightM, rgb: G.rgb, intensity: G.k * k, soft: true }); }
+  return out;
+});
+// DE NOCHE, adentro del fuste alumbra un bombillo que acompaña a quien sube
+registerLampSource(() => {
+  const w = state.parkWalk, z = w && parkWalkFeet(), G = FAROL.light; if (!w || nightLevel() <= 0.001 || !insideFaro(w.actor, z)) return [];
+  const f = W.landmarkById("faro"); return [{ x: f.x, y: f.y, r: G.rM * W.PX_PER_M, heightM: z - W.groundZAt(f.x, f.y) + G.upM, rgb: G.rgb, intensity: G.k * nightLevel() / lightLevel(), soft: true }];
+});
 const ROCK_BAND_M = 0.12;   // el grueso de una capa: menos que la piedra más chica, para que no se note
 // el costado de una piedra —el trazo redondo de su pie a su copa— como RELLENO: el disco del pie y el
 // rectángulo hasta la copa (la copa misma tapa el otro extremo). Todo con el MISMO giro que `arc`, o en
@@ -660,7 +841,7 @@ function drawPunta(view, t = 0) {
     if (!q.bed || q.bed.length < 6 || !seenPts(view, q, q.ring || q.bed)) continue;
     // el parqueo: la acera de la calle que rodea la bahía y el segmento que cuelga de ella, del mismo
     // concreto; encima la lente roja. La bahía y su caño van después de las calles (drawPuntaStreetside)
-    if (q.ring) { if (!q._ringP) q._ringP = flatPath(q.ring, true); ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); }
+    if (q.ring) { if (!q._ringP) q._ringP = flatPath(q.ring, true); if (!paintEsplanade(q._ringP)) { ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); } }
     // el rojo lleva el MISMO mosaico que el malecón que lo rodea: la misma retícula de baldosas, en el
     // marco de esa banda, para que las juntas sigan de un piso al otro
     if (!q._bed) q._bed = flatPath(q.bed, true);
@@ -669,7 +850,8 @@ function drawPunta(view, t = 0) {
   }
   // la acera que rodea las bahías sueltas (la del Faro), antes de la calle como la del parqueo
   for (const q of P.bays || []) { if (!q.ring || !seenPts(view, q, q.ring)) continue; if (!q._ringP) q._ringP = flatPath(q.ring, true); ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); }
-  if (!flatUnseen()) for (const line of P.riprap || []) if (seenPts(view, line, line.pts, line.w + PIECE_MARGIN_PX)) paintRiprap(line, view);
+  if (!flatUnseen()) for (const line of P.riprap || []) if (seenPts(view, line, line.pts, RR.slopeWM * W.PX_PER_M + PIECE_MARGIN_PX)) { paintRiprap(line, view); paintRails(line, view); }
+  for (const h of P.heads || []) if (seenDisc(view, h.x, h.y, h.r)) drawRoundBench(h.x, h.y, M.head, BENCH3D);
 
 
   // el suelo, en el orden en que el mundo lo trae: terreno, deck, malecones…
@@ -682,33 +864,19 @@ function drawPunta(view, t = 0) {
     ctx.strokeStyle = M.kerb; ctx.lineWidth = 1.5; ctx.stroke(g._path);
   }
   // los dos pisos: recortados a SU malecón, para que nada se salga a la calle
-  const half = M.fan.halfAngleDeg * RAD;
-  // el círculo del Faro: relleno, del color de las figuras
-  for (const dsc of P.discs || []) {
-    if (!seenDisc(view, dsc.x, dsc.y, dsc.r)) continue;
-    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(dsc.x, dsc.y, dsc.r, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = M.fan.edge; ctx.lineWidth = 1.5; ctx.stroke();
-  }
+  drawFaroBeds(view); drawFaroPlaza(view); drawFaroGarden(view); drawFaroPlay(view, lastT / 1000); drawFaroStrips(view);
   for (const f of P.fans || []) {
-    if (!seenDisc(view, f.x, f.y, f.r)) continue;
-    ctx.fillStyle = INK; ctx.fill(fanPath(f, half));
-    ctx.strokeStyle = M.fan.edge; ctx.lineWidth = 1.2; ctx.stroke(f._path);
-    // DOS bancas por abanico, una a cada lado: afuera de cada canto recto,
-    // a media vara, y alineada con él
-    const [bl, bw] = M.fan.benchM, off = M.fan.benchOffsetM * ppm;
-    for (const side of [-1, 1]) {
-      const e = f.ang + side * half, ex = Math.cos(e), ey = Math.sin(e);
-      const bx = f.x + ex * f.r * M.fan.benchAlong - ey * side * off;
-      const by = f.y + ey * f.r * M.fan.benchAlong + ex * side * off;
-      // un bloque de concreto blanco con su altura (`fan.benchHM`), a lo largo del canto
-      if (!inViewPt(view, bx, by, BLOCK_MARGIN_PX)) continue;
-      drawBlock3d(bx, by, e, bl, bw, M.fan.benchHM, { top: M.fan.bench, side: M.fan.benchSide }, BENCH3D);
-    }
+    if (!seenDisc(view, f.x, f.y, 14 * ppm)) continue;
+    paintManta(mantaOf(f), M.fan, f.x, f.y, f.ang);
+    const c = Math.cos(f.ang), s = Math.sin(f.ang), [u, v] = M.fan.benchAt.map((q) => q * ppm);
+    for (const e of [-1, 1]) { const bx = f.x + c * u - s * e * v, by = f.y + s * u + c * e * v; if (inViewPt(view, bx, by, BLOCK_MARGIN_PX)) drawConcreteBench(bx, by, f.ang + e * M.fan.benchDeg * RAD, FAROL.bench, BENCH3D); }
   }
   for (const w of P.waves || []) {
     if (!seenDisc(view, w.x, w.y, w.len || 0)) continue;
-    ctx.fillStyle = INK; ctx.fill(wavePath(w, M.wave.outline));
-    ctx.strokeStyle = M.wave.edge; ctx.lineWidth = 1.2; ctx.stroke(w._path);
+    paintManta(wavePath(w, M.wave.outline), M.fan, w.x, w.y, w.ang);
+    // sus dos banquitas, una a cada lado, mirando hacia la medialuna
+    const c = Math.cos(w.ang), s = Math.sin(w.ang), d = w.len * M.wave.benchAcross, u = w.len * M.wave.benchAlong;
+    if (w !== P.waves[FAROL.play.trampoline.wave]) for (const e of [-1, 1]) { const bx = w.x + c * e * u - s * e * d, by = w.y + s * e * u + c * e * d; if (inViewPt(view, bx, by, BLOCK_MARGIN_PX)) drawConcreteBench(bx, by, w.ang, FAROL.bench, BENCH3D); }
   }
   for (const r of P.rotondas || []) {
     if (!seenDisc(view, r.x, r.y, r.r)) continue;
@@ -717,30 +885,10 @@ function drawPunta(view, t = 0) {
   }
   // el agua, con el estilo de las piscinas del Parque Marino sobre su forma
   // de verdad: brocal, lámina, la zona honda y la baja, y el brillo que se mueve
-  const whole = (P.pools || []).filter((pool) => !pool.zone && seenPts(view, pool, pool.pts));
-  for (const pool of whole) {
+  for (const pool of pools()) if (!pool.tank && seenPts(view, pool, pool.pts)) {
     ctx.strokeStyle = POOL.coping; ctx.lineWidth = M.pool.rimWidthM * ppm * 2; ctx.stroke(shape(pool));
-    ctx.fillStyle = POOL.water; ctx.fill(pool._path);
+    paintPool(pool, view, t);
   }
-  for (const pool of P.pools || []) if (pool.zone && seenPts(view, pool, pool.pts)) { ctx.fillStyle = POOL[M.pool.zones[pool.use]]; ctx.fill(shape(pool)); }
-  const S = M.pool.shimmer, gap = S.gapM * ppm, amp = S.ampM * ppm;
-  ctx.strokeStyle = POOL.shimmer; ctx.lineWidth = S.widthM * ppm;
-  for (const pool of whole) {
-    const a = pool._aabb;
-    ctx.save(); ctx.clip(pool._path);
-    for (let y = a.y0 + gap / 2, n = 0; y < a.y1; y += gap, n++) {
-      const drift = (t * S.speed * ppm + n * 37) % (S.dashM * ppm * 2);
-      ctx.setLineDash([S.dashM * ppm, S.dashM * ppm]); ctx.lineDashOffset = -drift;
-      ctx.beginPath();
-      for (let x = a.x0; x <= a.x1; x += 6) {
-        const yy = y + Math.sin((x + n * 50) * S.freq + t * S.wobble) * amp;
-        if (x === a.x0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
-      }
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-  ctx.setLineDash([]);
   ctx.strokeStyle = POOL.coping; ctx.lineWidth = M.pool.wallWidthM * ppm;
   for (const wall of P.walls || []) {
     if (!seenPts(view, wall, wall.pts)) continue;
@@ -773,7 +921,8 @@ function drawPunta(view, t = 0) {
     for (const g of P.grounds || []) if (g.use !== "deck" && g.use !== "parking") P._all.addPath(shape(g));
   }
   ctx.fillStyle = blendPalette(M.sky, "clear").veil;
-  ctx.fill(P._all);
+  ctx.save(); if (asTexture()) ctx.globalCompositeOperation = "source-atop";   // en la textura del suelo no tapa el hueco de las piscinas
+  ctx.fill(P._all); ctx.restore();
 }
 
 // LOS ARCOS DE ENTRADA, por encima de calles y muelles: el carro pasa por DEBAJO del rótulo. Es la
@@ -811,7 +960,7 @@ registerLampSource(view => {
   if (night <= 0.001) return [];
   return [{ x: faro.x, y: faro.y, r, heightM: beaconHeight, rgb: B.rgb,
     intensity: B.alpha * night / lightLevel(),
-    beacon: { angle: beaconAngle(lastT / 1000), half: B.halfAngleDeg * RAD } }];
+    beacon: { angle: beaconAngle(lastT / 1000), half: B.halfAngleDeg * RAD, fromK: B.landsM / B.lengthM } }];
 });
 
 // EL HAZ EN EL AIRE DE LA CÁMARA LIBRE: el mismo giro, como un cono que se suma a la noche (`three/beams.js`). En la
@@ -851,7 +1000,7 @@ function drawPuntaNight(camera, t, toScreen, night) {
   outsideRoof.rect(0, 0, camera.viewportWidth, camera.viewportHeight);
   // The beams stay above the darkness layer. The opaque dome occludes them
   // using its own projected outline, including the lip below the eaves.
-  outsideRoof.addPath(domeOutline(rx, ry, roof.roof.smoothRadius * zoom + 1, tx - rx, ty - ry));
+  outsideRoof.addPath(domeOutline(rx, ry, FAROL.lantern.rM * W.PX_PER_M * zoom + 1, tx - rx, ty - ry));
   ctx.save();
   ctx.clip(outsideRoof, "evenodd");
   ctx.globalCompositeOperation = "lighter";
@@ -879,9 +1028,8 @@ function drawPuntaSea(view, t) {
   // así las lenguas de piedra la tapan donde se montan y no queda rendija de agua entre las dos
   const sands = (P.sands || []).filter((sd) => seenPts(view, sd, sd.pts));
   ctx.fillStyle = weatherColors().sand;
-  for (const sd of sands) ctx.fill(shape(sd));
   // el MISMO grano que la playa del mundo, para que no haya dos arenas
-  { const tex = textureScale(); for (const sd of sands) overlayTexture(ctx, "sand", tex, () => ctx.fill(sd._path)); }
+  const tex = textureScale(); for (const sd of sands) paintSand(ctx, () => ctx.fill(shape(sd)), () => overlayTexture(ctx, "sand", tex, () => ctx.fill(sd._path)));
 }
 
 // LO QUE VA SOBRE LA ACERA DE LA CALLE, pintado DESPUÉS de las calles: la bahía de parqueo en batería

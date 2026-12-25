@@ -19,6 +19,7 @@
 // playable segment of each line; it does not pretend the rest of the 90-minute
 // crossing fits inside this world (churchill/world/service/ferry.py).
 import { WORLD2D as W } from "../world2d/index.js";
+import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { FERRY_DECK_L, FERRY_DECK_W, FERRY_DOCK_S } from "../domain/units.js";
 
 const BOARD_WAIT = 7;           // s parked aboard at the berth before it leaves
@@ -43,6 +44,24 @@ const SPEED = 82;               // px/s — 1800 px out and back is ~44 s
 
 let _ferries = null;
 
+// EL ATRAQUE AL PIE DE UN MUELLE: la ruta de la lancha arranca en la PUNTA de su muelle, así que amarrada en ella el casco quedaba
+// montado sobre la cubierta. Se amarra más afuera, en línea con el muelle, dejando el largo de la plataforma de entrada; al zarpar
+// pasa de ahí a su ruta en `MOOR_PX`.
+const MOOR_PX = 160, SHIP = MATERIALS.structure.ferry.model;
+function moorOf(f, half) {
+  const [x, y] = f.route;
+  for (const P of W.PIERS || []) {
+    const p = P.pts, n = p.length; if (P.surface !== "bridge" || Math.hypot(p[n - 2] - x, p[n - 1] - y) > 30) continue;
+    const a = Math.atan2(p[n - 1] - p[n - 3], p[n - 2] - p[n - 4]), out = half + (SHIP.rampM + SHIP.linkM - 1.4) * W.PX_PER_M;
+    return { x: p[n - 2] + Math.cos(a) * out, y: p[n - 1] + Math.sin(a) * out, a };
+  }
+  return null;
+}
+function moored(f, q, a) {
+  const k = f.moor && !f.far ? Math.min(1, Math.max(0, (f.s - f.dock) / MOOR_PX)) : 1; if (k >= 1) return { x: q.x, y: q.y, a };
+  const t = k * k * (3 - 2 * k), M = f.moor; return { x: M.x + (q.x - M.x) * t, y: M.y + (q.y - M.y) * t, a: M.a + Math.atan2(Math.sin(a - M.a), Math.cos(a - M.a)) * t };
+}
+
 function build() {
   return (W.FERRIES || []).map((f) => {
     const pts = [];
@@ -64,7 +83,7 @@ function build() {
       oneWay: !!f.oneWay, v: f.speed || SPEED,
       s: dock, phase: "docked", wait: 0, used: false, far: false,
       dx: 0, dy: 0, da: 0,
-      berthPose: f.berthPose || null,
+      berthPose: f.berthPose || null, moor: moorOf(f, (f.deck?.[0] || FERRY_DECK_L) / 2),
     };
   });
 }
@@ -78,7 +97,7 @@ export function resetFerries() {
     f.s = f.dock; f.phase = "docked"; f.wait = 0; f.used = false; f.far = false;
     f.dx = f.dy = f.da = 0;
     const q = routePoint(f, f.dock);
-    f.x = q.x; f.y = q.y; f.a = routeHeading(f, f.dock);
+    Object.assign(f, moored(f, q, routeHeading(f, f.dock)));
   }
 }
 
@@ -194,13 +213,12 @@ export function advanceFerries(dt, aboard) {
       }
     }
     const q = routePoint(f, f.s);
-    f.x = q.x; f.y = q.y;
     // A conventional single-ended boat turns to run the line backwards. The
     // gulf ferries are double-ended: both ends carry the same ramp and either
     // end can lead, so the hull stays parallel to the route and simply reverses
     // through it. That avoids a fake 180° pirouette at the far endpoint.
     const returning = f.phase === "back" || (f.far && f.phase === "docked");
-    f.a = ferryHeading(routeHeading(f, f.s), returning, f.doubleEnded);
+    Object.assign(f, moored(f, q, ferryHeading(routeHeading(f, f.s), returning, f.doubleEnded)));
     f.dx = f.x - px; f.dy = f.y - py;
     let da = f.a - pa;
     while (da > Math.PI) da -= Math.PI * 2;

@@ -7,18 +7,39 @@
 
   "_derived_on_purpose": "The crest, sheen, cap, trough, wet and ripple colours are NOT authored. Each is the weather's own water colour lifted toward white or dropped toward black by the ratio below, which is why sunset stays warm and night stays cold for free — an authored six-colour table per weather would be four tables to keep in step, and they would drift the first time somebody retuned the sunset. Only the RATIOS are data; the mixing is code.",
 
+  "level": { "landM": 3.0,
+    "_": "EL NIVEL DEL MAR en metros de cota, el mismo para el golfo, el estero y las piscinas naturales: `lowM` en bajamar y `highM` en pleamar (`game/tides.js` dice dónde va). El puerto está entre 2 y 4 m, así que la playa baja de verdad hasta el agua. Un río de los cerros no está a esta cota: donde el terreno pasa de `hillM` el agua va `riverM` bajo su orilla.",
+    "lowM": -0.3,
+    "highM": 1.55,
+    "hillM": [4.6, 8],
+    "riverM": 0.6
+  },
+
+  "coast": {
+    "_": "EL PERFIL DE LA COSTA (`src/domain/coast.js`): la arena baja en diagonal de su orilla de tierra al agua; al pie de un malecón la arena queda `stepM` más abajo que la acera, y entre las lenguas del Faro nunca por encima de `pocketM`, para que la marea alta la cubra hasta las esquinas; el fondo baja `slope` metros por metro hasta `floorM`, y al pie de un muro empieza `wallM` más hondo. `reachM`: hasta dónde se miden las distancias.",
+    "reachM": 56,
+    "stepM": 1.0,
+  "pocketM": 1.4,
+    "slope": 0.075,
+    "wallM": 1.3,
+    "floorM": -3.6,
+    "smooth": 2
+  },
+
+  "ink": {
+    "_": "LA ÚNICA AGUA DEL JUEGO (`src/render/three/water.js`): el mar, el estero, los ríos, las piscinas, las lagunas y las cascadas de la isla salen de este mismo sombreador, con los colores del clima (`materials.json → weather`). `clearM`: la hondura a la que deja de verse el fondo. `foamM`: el ancho, en hondura, de la espuma de la orilla. `caustics`: la red de luz sobre el fondo. `fresnel` y `glint`: cuánto refleja el cielo de costado y cuánto brilla el sol. `rippleM`: el tamaño de las olitas. `pool`: lo que cambia en una piscina, que es agua quieta y clara.",
+    "clearM": 2.6,
+    "foamM": 0.34,
+    "caustics": 0.34,
+    "fresnel": 0.62,
+    "glint": 0.85,
+    "rippleM": [9.5, 4.1, 1.7],
+    "pool": { "night": { "_": "de noche la piscina se enciende desde adentro: focos cada `everyM` metros, hasta dónde llegan, y cuánto brilla el agua (`glow`)", "rgb": [60, 190, 255], "k": 0.55, "everyM": 9, "reachM": 10, "heightM": 2.2, "glow": 0.75 },"clearM": 5.5, "foamM": 0.05, "caustics": 0.55, "waveK": 0.35, "depthM": [0.7, 1.9], "downM": 0.22, "tile": "#a9dfe4", "wall": "#8fd0d8"}
+  },
+
   "inland": {
-    "_note": "The estero/river surface painted inside a mapped water polygon. Geometry and clipping come from the world; every visible cadence and ink is editable here.",
-    "shimmer": {
-      "color": "rgba(255,255,255,0.14)",
-      "lineWidth": 1,
-      "timeScale": 0.0006,
-      "rowGap": 22,
-      "sampleStep": 18,
-      "xFrequency": 0.05,
-      "yFrequency": 0.04,
-      "amplitude": 1.8
-    },
+    "_note": "El agua de tierra adentro en el lienzo (el estero, un río): la misma del mar con `shelter` de abrigo, 0 mar abierto y 1 encerrada.",
+    "shelter": 0.62,
     "bank": {"color": "rgba(226,240,238,0.35)", "lineWidth": 2.5}
   },
 

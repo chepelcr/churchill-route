@@ -14,7 +14,8 @@ import { depthKey } from "./depth.js";
 import { state } from "../../game/state.js";
 import {
   drawFaroCommas, drawKioskPaths, drawLandBase, drawSurfaceStyleAceras,
-} from "./ground.js";
+drawSeaSheet } from "./ground.js";
+import { hasSeaSheet } from "./seaSheet.js";
 import { drawMalecon } from "./malecon.js";
 import { drawPunta, drawPuntaSea, drawPuntaStreetside } from "./punta.js";
 import { drawCentro, drawCentroStreetside } from "./centro.js";
@@ -41,6 +42,7 @@ function drawWorld2D(view, t, deferredCrowns) {
   // el malecón, over the sand and under the streets: the acera band and the
   // asphalt still paint over anything of its paving that reached the kerb.
   if (flat) drawPuntaSea(view, t);   // el mar que tapa la costa vieja: el mismo del golfo, antes del malecón
+  if (flat && hasSeaSheet()) drawSeaSheet(view, t);
   if (flat) drawMalecon(view);
   drawPunta(view, t);       // El Faro y el Balneario: suelo, piscinas y los dos pisos
   drawCentro(view);         // el centro cívico: césped y piso del Parque Mora y Cañas y de la manzana de la Catedral

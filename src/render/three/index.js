@@ -18,6 +18,8 @@ import { CLOUD, CLOUD_INK, cloudAt, cloudFar } from "../../game/isleWalk.js";
 import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse } from "../../game/daynight.js";
 import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
+import { createSea } from "./sea.js";
+import { setSeaSheet } from "../c2d/seaSheet.js";
 import { createGloss } from "./gloss.js";
 import { pixelSkin } from "./pixelSkin.js";
 import { createSky } from "./sky3d.js";
@@ -162,7 +164,6 @@ export function setupPerspective(canvas) {
     structures: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }),
     vehicles: new MeshPhongMaterial({ vertexColors: true, side: DoubleSide, specular, shininess }),
     lenses: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
-    water: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.72 }),
     // la Municipalidad, que se vela con el carro debajo (`tunnelVeil.js`): la misma opacidad que en el lienzo
     veiled: new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 1, depthWrite: false }),
     veiledDepth: new MeshBasicMaterial({ colorWrite: false, side: DoubleSide }),
@@ -181,6 +182,8 @@ export function setupPerspective(canvas) {
   };
   const groundDetail = createGroundDetail(materials.structures, lamps3d.apply);
   scene.add(groundDetail.group);
+  // EL AGUA, una sola para todo (`water.js`): el mar y las piscinas
+  const sea = createSea(scene, renderer, lamps3d.apply);
   const feriaDeck = createFeriaDeck(lamps3d.apply, Math.min(renderer.capabilities.getMaxAnisotropy(), software ? 4 : EFFECTS.view3d.groundAnisotropy));
   scene.add(feriaDeck.group);
   // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira; lo que anda
@@ -392,6 +395,7 @@ export function setupPerspective(canvas) {
       : onGround() ? WALK_COLLECT_R : COLLECT_R;
     groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView);
     groundDetail.setDrivingSurface(floorWeight, frame, tSeconds);
+    sea.update(focusX, focusY, worldView ? reachM : range, tSeconds, haze > 0 ? sky3d.horizon : null);
     feriaDeck.update(focusX, focusY, false);
     // la niebla se abre con `haze`: ninguna en la vista del juego, entera en la cámara libre; la del chofer (sin ojo
     // propio) la lleva siempre
@@ -422,7 +426,7 @@ export function setupPerspective(canvas) {
     collector.setPlayerVisible(!state.attract && (!!shot?.eye || amount < 0.91));
     // …y a la escala que pida el dron (`view3d.cameras.drone.vehicleScale`)
     collector.setPlayerScale(mix(1, EFFECTS.view3d.cameras.drone.vehicleScale, free),
-      surfacePoint(state.p.x, state.p.y, (state.zM ?? 0) + groundDetail.dropAt(state.p.x, state.p.y)));
+      surfacePoint(state.p.x, state.p.y, (state.zM ?? 0) + groundDetail.dropAt(state.p.x, state.p.y, true)));
     layer.style.visibility = "visible";
     collector.faceCrowd(camera);
     collector.reflectRides(scene, camera, !!state.parkWalk?.photo?.pending);
@@ -471,7 +475,7 @@ export function setupPerspective(canvas) {
     mixedShown = !on;
     if (!on && groundDetail.group.visible) groundDetail.setDrivingSurface(0);
     for (const g of resident.values()) g.visible = on;
-    groundDetail.group.visible = on;
+    groundDetail.group.visible = on; sea.show(on);
     // EN EL MUNDO MIXTO LA ESCENA NO CALCULA SOMBRAS: las de lo 3D las pinta el lienzo de abajo (`flatShadows`),
     // como siempre. Un mapa de sombras más un piso que las reciba a pantalla completa costaban ~27 ms por cuadro
     // rasterizando por software, y en un teléfono ese piso es relleno de pantalla entera
@@ -530,9 +534,11 @@ export function setupPerspective(canvas) {
     collector.sink.flatShadows = true;
     const prof = typeof window !== "undefined" ? window.__prof : null;
     collector.lookFrom(camera);
+    // el agua del mapa: la misma, a plomo, que el lienzo pone sobre su suelo (`c2d/seaSheet.js`)
+    setSeaSheet(sea.paintOnMap(frame, tSeconds, tuning.quality().seaK ?? 1));
     collector.begin();
     try { withMixed3d(collector.sink, tuning.quality().claim3d === "all" ? everywhere : inZone, paint); }
-    finally { collector.end(); collector.sink.flatShadows = false; }
+    finally { setSeaSheet(null); collector.end(); collector.sink.flatShadows = false; }
     const t1 = prof ? performance.now() : 0;
     // El pase del mapa registra los faros en la posición actual. Si se lee antes,
     // al acelerar el vehículo se adelanta a su propia luz y tapa el haz con su sombra.

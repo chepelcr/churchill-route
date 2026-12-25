@@ -13,7 +13,8 @@ import {
   floraSeed, paintFloraSpecies, resolveFloraMixSpecies,
 } from "./floraShapes.js";
 import { beginFloraBatchIfIdle, endFloraBatch, paintFlora } from "./flora.js";
-import { aabbInView, asTexture, ctx, flatMultiPath, hash01, mixColor, textureScale, weatherColors } from "./gfx.js";
+import { blitSea, hasSeaSheet } from "./seaSheet.js";
+import { aabbInView, asTexture, ctx, paintSand, flatMultiPath, hash01, mixColor, textureScale, weatherColors } from "./gfx.js";
 import { overlayTexture, paintScatter } from "./materials.js";
 import {
   drawCurrents, drawRipples, drawShoreBreak, drawSwell, isBalneario,
@@ -23,10 +24,12 @@ import {
 function drawWaterAll(view, t) {
   // Full background = water
   const C = weatherColors();
+  // lo que el agua tiene debajo: el mar de verdad va encima (`three/sea.js`), en la escena o como hoja sobre el lienzo
+  if (asTexture()) { ctx.clearRect(view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0); return; }
+  if (hasSeaSheet()) { ctx.fillStyle = seabed(C); ctx.fillRect(view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0); return; }
   const g = ctx.createLinearGradient(0, view.y0, 0, view.y1);
   g.addColorStop(0, C.waterTop); g.addColorStop(1, C.waterBot);
-  // como textura del suelo 3D, de un solo tono: el degradé empezaba de nuevo en cada pedazo y el mar salía cortado en franjas
-  ctx.fillStyle = asTexture() ? mixColor(C.waterTop, C.waterBot, 0.45) : g;
+  ctx.fillStyle = g;
   ctx.fillRect(view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0);
   // EL OLEAJE, replacing the flat shimmer rows that used to live here. They
   // ran dead horizontal at a fixed spacing, so the gulf read as a striped
@@ -40,29 +43,20 @@ function drawWaterAll(view, t) {
 }
 
 
-// One inland water body (estuary / river): gradient fill, animated shimmer
-// clipped to its shape, and a soft foam bank where it meets the land.
+//: la arena mojada del fondo, la que se ve por el agua baja
+export const seabed = (C = weatherColors()) => mixColor(C.sand, C.waterBot, 0.3);
+
+// Un cuerpo de agua de tierra adentro (el estero, un río): la MISMA agua del mar, más abrigada —olas más cortas y sin espuma—
+// recortada a su forma, y una orilla clara donde topa con la tierra.
 function paintWaterBody(w, view, t) {
-  const I = WATER.inland, S = I.shimmer;
-  const C = weatherColors(), a = w.aabb;
+  const I = WATER.inland, C = weatherColors(), a = w.aabb;
+  if (asTexture()) { ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.fill(w.path); ctx.restore(); return; }
+  if (hasSeaSheet()) { ctx.fillStyle = seabed(C); ctx.fill(w.path); return; }
   const g = ctx.createLinearGradient(0, a.y0, 0, a.y1);
   g.addColorStop(0, C.waterTop); g.addColorStop(1, C.waterBot);
   ctx.fillStyle = g; ctx.fill(w.path);
-  // shimmer, clipped to the water
-  ctx.save(); ctx.clip(w.path);
-  ctx.strokeStyle = S.color; ctx.lineWidth = S.lineWidth;
-  const tt = t * S.timeScale;
-  const y0 = Math.max(view.y0, a.y0), y1 = Math.min(view.y1, a.y1);
-  const x0 = Math.max(view.x0, a.x0), x1 = Math.min(view.x1, a.x1);
-  for (let yy = y0; yy < y1; yy += S.rowGap) {
-    ctx.beginPath();
-    for (let xx = x0; xx < x1; xx += S.sampleStep) {
-      const yo = Math.sin(tt + xx * S.xFrequency + yy * S.yFrequency) * S.amplitude;
-      xx === x0 ? ctx.moveTo(xx, yy + yo) : ctx.lineTo(xx, yy + yo);
-    }
-    ctx.stroke();
-  }
-  ctx.restore();
+  const box = { x0: Math.max(view.x0, a.x0), y0: Math.max(view.y0, a.y0), x1: Math.min(view.x1, a.x1), y1: Math.min(view.y1, a.y1) };
+  ctx.save(); ctx.clip(w.path); drawSwell(box, t, I.shelter); drawCurrents(box, t); ctx.restore();
   // foam bank: soft pale rim along the shoreline
   ctx.strokeStyle = I.bank.color; ctx.lineWidth = I.bank.lineWidth; ctx.stroke(w.path);
 }
@@ -97,25 +91,30 @@ function drawLandBase(view, t) {
     // people standing in it, and the generic inland treatment — one gradient
     // and a shimmer sized for a 7 km channel — is what made it read as a flat
     // blue rectangle.
-    if (isBalneario(i)) { paintBalneario(w, view, t, i); continue; }
+    if (!asTexture() && !hasSeaSheet() && isBalneario(i)) { paintBalneario(w, view, t, i); continue; }
     paintWaterBody(w, view, t);
-    ctx.save(); ctx.clip(w.path); drawRipples(view, i); ctx.restore();
+    if (!asTexture() && !hasSeaSheet()) { ctx.save(); ctx.clip(w.path); drawRipples(view, i); ctx.restore(); }
   }
   // beach: sandy fill + a faint wet line along its seaward edge
   // One even-odd fill of every ring, so the sand's HOLES stay holes — see the
   // note on `RC.sand` in cache.js. The per-ring AABBs are still the cull: if no
   // ring is in view there is no beach on screen and the fill is skipped.
-  ctx.fillStyle = C.sand;
   if (rc.beach.some((b) => aabbInView(b.aabb, view, 4))) {
-    ctx.fill(rc.sand, "evenodd");
-    overlayTexture(ctx, "sand", tex, () => ctx.fill(rc.sand, "evenodd"));
+    ctx.fillStyle = C.sand;
+    paintSand(ctx, () => ctx.fill(rc.sand, "evenodd"), () => overlayTexture(ctx, "sand", tex, () => ctx.fill(rc.sand, "evenodd")));
   }
   // LA ROMPIENTE, over the sand and under the streets: the swash runs up the
-  // beach and back, and where it reaches is a function of the tide.
-  drawShoreBreak(view, t);
+  // beach and back, and where it reaches is a function of the tide. Con la hoja del mar, la espuma y la marea son suyas.
+  if (!asTexture() && !hasSeaSheet()) drawShoreBreak(view, t);
   if (window.__prof) window.__prof.land += performance.now() - _pt0;
 }
 
+
+/** La hoja del mar sobre el suelo del lienzo, con los anillos de lo que flota. Va después de toda la arena y antes del malecón. */
+function drawSeaSheet(view, t) {
+  if (!blitSea()) return;
+  updateWater(t, view); drawRipples(view, null);
+}
 
 // Green ground: one FLAT fill whose colour is chosen BY TYPE (pz[4]) — a
 // civic plaza, a park lawn, or the marine park — instead of layering a
@@ -367,5 +366,5 @@ function drawKioskPaths(view) {
 export {
   GREEN_COLORS, GREEN_DILATE, drawFaroCommas, drawGreenPoly, drawKioskPaths,
   drawLandBase, drawMangroves, drawPlazaGreen, drawSurfaceStyleAceras,
-  drawSurfaceStyleGround, drawWaterAll, paintWaterBody,
+  drawSeaSheet, drawSurfaceStyleGround, drawWaterAll, paintWaterBody,
 };

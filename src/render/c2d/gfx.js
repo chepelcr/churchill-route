@@ -167,6 +167,15 @@ let TEXTURE_K = 0;
 export function withTextureScale(k, paint) { const was = TEXTURE_K; TEXTURE_K = k; try { return paint(); } finally { TEXTURE_K = was; } }
 /** ¿Se está pintando un pedazo de suelo como textura? Ahí cada pedazo tiene su propia vista: lo que dependa de ella se corta en la orilla. */
 export const asTexture = () => TEXTURE_K > 0;
+//: EL PISO DE ARRIBA de un trozo de costa (`three/ground.js`): se pinta igual pero con la arena recortada, que va en el de abajo, en pendiente
+let SAND_CUT = false;
+export function withSandCut(paint) { const was = SAND_CUT; SAND_CUT = true; try { return paint(); } finally { SAND_CUT = was; } }
+export const sandCut = () => SAND_CUT;
+/** Rellena la arena (`fill`), o la recorta si es el piso de arriba. */
+export function paintSand(g, fill, grain) {
+  if (!SAND_CUT) { fill(); grain?.(); return; }
+  const was = g.globalCompositeOperation; g.globalCompositeOperation = "destination-out"; fill(); g.globalCompositeOperation = was;
+}
 function textureScale() { return TEXTURE_K || ZOOM * dpr; }
 
 function flatAABB(pts) {

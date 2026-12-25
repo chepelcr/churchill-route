@@ -17,10 +17,12 @@ import { roundedMultiPath, roundedPath } from "./curves.js";
 import { drawParada, propParts } from "./props.js";
 import { paintAt, paintParts } from "./shapes.js";
 import { paintRoadNetwork } from "./systemShapes.js";
-import { drawBarricade3d, drawBench3d, drawGantrySignal3d, drawPoleSign3d } from "./furniture3d.js";
+import { FARO } from "../../domain/faro.js";
+import { drawBarricade3d, drawBench3d, drawConcreteBench, drawGantrySignal3d, drawPoleSign3d } from "./furniture3d.js";
 import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
 import { sunShadow } from "./shadows.js";
+import { paintMaleconWalk } from "./malecon.js";
 import { centroBaysInView, paintCentroBayCano, paintCentroSidewalks } from "./centro.js";
 import { sink3d } from "../sink3d.js";
 import { makeRig } from "./rig3d.js";
@@ -43,6 +45,7 @@ const SIGNS = PROPS.signs;
 // their vertices are 4 px staircase steps, and fitting a square-ish one lands
 // on the CONTRARY diagonal to the block (Plaza El Carmen fitted to -67°, its
 // cuadra actually sits at -4.5°). See `parcelFrame`.
+const nearFaro = (x, y) => { const f = W.landmarkById("faro"); return !!f && Math.hypot(x - f.x, y - f.y) < FARO.walk.reachM * W.PX_PER_M; };
 function fieldFrame(S) {
   if (S._frame) return S._frame;
   let { cx, cy, ang, hw, hh } = parcelFrame(S);
@@ -706,7 +709,7 @@ function paintRoads(roads, view, flat = false) {
     pathFor: roadPath,
     dashPathFor: dashPath,
     beforeAcera: () => paintParcels(view),
-    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, depth); },
+    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, depth); paintMaleconWalk(view, roads, depth); },
     paintBayCano: bays.length ? (color) => {
       for (const bay of bays) paintCentroBayCano(ctx, bay, color);
     } : null,
@@ -1089,6 +1092,8 @@ function drawSign(s) {
   if (!rec.turn) { paintAt(rec.parts, s.x, s.y, { g: ctx, pxPerM: PX_PER_M, prop: propParts, vars }); return; }
   const ang = (s.ang || 0) + (rec.flip === "side" && (s.side || 1) < 0 ? Math.PI : 0);
   if (rec.view3d === "parada" && rec.extent) return drawParada(s.x, s.y, ang, rec.extent[0], rec.extent[1]);
+  // en la explanada del Faro las bancas son las de concreto de la foto
+  if (rec.view3d && rec.view3d.form === "bench" && nearFaro(s.x, s.y)) return drawConcreteBench(s.x, s.y, ang + Math.PI / 2, FARO.bench, rec.view3d);
   if (rec.view3d && rec.view3d.form === "bench") return drawBench3d(s.x, s.y, ang, rec.view3d);
   ctx.save();
   ctx.translate(s.x, s.y); ctx.rotate(ang);

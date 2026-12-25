@@ -33,6 +33,9 @@ const look = () => page.evaluate(() => {
   return { screen: document.body.dataset.gameScreen, phase: S?.phase, time: S?.time };
 });
 await page.goto(url + "?qr=feliz-navidad&nacimiento", { waitUntil: "commit" });
+// EL RELOJ DE LA PÁGINA SE DETIENE, como en `feria-reel/entrada-qr.mjs`: sin esto sigue corriendo solo mientras se toma cada
+// cuadro, la función se adelanta y se devuelve, y la cámara tiembla
+await page.clock.pauseAt(new Date("2026-12-24T20:05:05-06:00"));
 let s = {}, was;
 for (;;) {
   // cargando detrás del telón sólo importa el tiempo: pasos largos, menos cuadros que pintar
@@ -47,7 +50,7 @@ await page.addStyleTag({ content: ".nativity-skip,.nativity-stay{display:none}" 
 const first = Math.round(+from * FPS), last = Math.round(+to * FPS);
 for (let n = first - 2; n < last; n++) {
   // el tramo entra en su segundo, y las luces de la villa van con la función: los tramos empatan
-  await page.evaluate((t) => { const st = window.Game.state; if (st.nativityShow) st.nativityShow.time = t; st.villaClock = 100 + t; }, Math.max(0, (n - 1) / FPS));
+  await page.evaluate((t) => { const st = window.Game.state; if (st.nativityShow) { st.nativityShow.time = t; st.nativityShow.probe = t + 1 / 30; } st.villaClock = 100 + t; }, Math.max(0, (n - 1) / FPS));
   await step(DT);
   // en un tramo que empieza a media función, el texto que ya estaba no vuelve a aparecer
   if (n < first) { if (first) await page.evaluate(() => document.getAnimations().forEach((a) => { if (a.animationName === "nativity-in") a.currentTime = 900; })); continue; }

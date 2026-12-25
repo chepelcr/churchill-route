@@ -71,7 +71,7 @@ export function cableway(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t,
   const I = V.inks, L = cableLoop(V), K = V.line;
   if (part !== "live") { ropes(R, V, L); if (!R.shadow) towers(R, V); L.ends.forEach((q, k) => station(R, V, q, k)); }
   if (part === "still") return;
-  if (!R.shadow) for (const key of ["in", "out"]) gateLeaves(R, gatesOf(V.top)[key], { z: V.top.standZ, key, ink: GATE[key].board, k: M?.gates?.[key]?.top ? gateK(M, key) : 0 });
+  if (!R.shadow) for (const key of ["in", "out"]) gateLeaves(R, gatesOf(V.top)[key], { z: V.top.standZ, key, ink: GATE[key].board, k: M ? gateK(M, `top${key}`) : 0 });
   // las ruedas, que giran con la línea
   const spin = (M.line || 0) / (K.gaugeM / 2);
   for (const q of L.ends) piece(R, "teleferico:rueda", turned(-spin, [q.p[0], q.p[1], q.p[2] + K.cableM]), (R) => R.at(0, () => {

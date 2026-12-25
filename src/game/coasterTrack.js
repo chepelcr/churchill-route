@@ -95,7 +95,7 @@ export function coasterStep(V, M, dt) {
   // en la estación descansa un rato entre vuelta y vuelta, salvo que ya lleve a alguien
   if (M.want && !M.held && (left < 0.05 || left > T.L - 0.05) && (M.rest = (M.rest || 0) + dt) < C.restS) { M.v = 0; return; }
   if (left > 1 && left < T.L - 1) M.rest = 0;
-  const lift = here < T.top - 1, waiting = !M.want && !M.held;
+  const lift = here < T.top - 1, waiting = !M.want && M.rush;
   let go = lift ? C.liftMS * (waiting ? 3 : 1) : T.at(mid).v * (waiting ? 2.2 : 1);
   const stop = !M.want || !M.held;
   if (left < T.L / 2) go = min(go, sqrt((stop ? 0.02 : C.liftMS ** 2) + 2 * C.brakeMS2 * left));

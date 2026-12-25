@@ -11,9 +11,10 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { lookFor } from "../avatar/people.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { FACING_OFFSET, attractionContact, contactR } from "./attractionContact.js";
-import { advanceLines, closeLines, inYourWay, joinLine, openTo, stepTo, tailOf } from "./feriaGuests.js";
-import { beyond, gatesOf, guestDoor } from "./feriaGates.js";
+import { advanceLines, closeLines, inYourWay, joinLine, openTo, shortK, stepTo, tailOf } from "./feriaGuests.js";
+import { beyond, gatesOf } from "./feriaGates.js";
 import { RIDES, toWorld } from "./feriaTrip.js";
+import { advanceIsle, arrive, closeIsle, isleFull, seedIsle, terminalOk } from "./isleLife.js";
 import { advanceRaver, raveSpots } from "./rave.js";
 import { pedestrians, state } from "./state.js";
 import { tuning } from "./tuning.js";
@@ -33,13 +34,15 @@ function handy(g, list, at = (o) => o) {
   return best;
 }
 /** `n` personas nuevas, repartidas en grupitos: solas, en pareja o de tres. */
-function hire(n, at) {
+const afoot = new WeakMap(), onFoot = (A) => { if (!A.wheelchair?.enabled) return A; if (!afoot.has(A)) afoot.set(A, { ...A, wheelchair: { ...A.wheelchair, enabled: false } }); return afoot.get(A); };
+// quien hace fila en un juego o anda por las gradas de la isla va a pie (`walks`); en silla de ruedas se anda por la plaza
+function hire(n, at, walks = true) {
   const out = [];
   while (out.length < n) {
     const r = rand(), size = min(n - out.length, r < L.pairs ? 2 : r < L.pairs + L.trios ? 3 : 1), g = { people: [], at: "ride", t: 0, last: null };
     for (let i = 0; i < size; i++) {
       const id = life.people.length, pe = {
-        kind: "paseante", feriaGuest: true, persistent: true, group: g, _avatar: lookFor(of(L.wardrobes), `feria:${id}`), x: at.x, y: at.y, foot: 0, ang: rand() * TAU,
+        kind: "paseante", feriaGuest: true, persistent: true, group: g, _avatar: (walks ? onFoot : (A) => A)(lookFor(of(L.wardrobes), `feria:${id % L.looks}`)), x: at.x, y: at.y, foot: 0, ang: rand() * TAU,
         v: span(L.speedMS, rand()), ph: rand() * TAU, hue: Math.floor(rand() * 360), k: rand(), side: i % 2 ? 1 : -1, back: i > 1,
       };
       g.people.push(pe); life.people.push(pe); pedestrians.push(pe); out.push(pe);
@@ -72,7 +75,7 @@ function open(footing) {
 }
 function close() {
   for (const pe of life.people) pe.dead = true;
-  closeLines(); life = null;
+  closeLines(); closeIsle(); life = null;
 }
 
 // ── QUÉ HACE AHORA ──  un plan: { does, at: [x, y] (adónde camina el grupo), spots: uno por persona, s: cuánto se queda }
@@ -86,7 +89,7 @@ const PLANS = {
     const list = openTo(g.people.length).filter((f) => f.ride.A.id !== g.last);
     if (!list.length) return null;
     const f = handy(g, list, (f) => f.ride.A); f.coming += g.people.length;
-    return { line: f, id: f.ride.A.id, at: tailOf(f), drop: () => { f.coming = max(0, f.coming - g.people.length); } };
+    return rideFor(g, f);
   },
   stall(g, does) {
     const n = g.people.length, list = life.stalls.filter((s) => s.does === does && s.A.id !== g.last && free(s.slots).length >= n);
@@ -123,19 +126,32 @@ const PLANS = {
   },
   stroll: (g) => ({ at: somewhere(g) }),
 };
+const begin = (g, plan, does) => { plan.does = does; plan.s = L.stayS[does] ? span(L.stayS[does], rand()) : 0; plan.slots?.forEach((s, i) => { s.pe = g.people[i]; }); Object.assign(g, { plan, does, last: plan.id ?? g.last, path: null, at: "path", t: 0 }); };
+/** A UNA FILA CORTA SE LE LLAMA GENTE: el grupito más cercano que sólo anda paseando, viendo o conversando se va para allá. Así
+ *  cada tanda sale llena. */
+function callLines(dt) {
+  if ((life.call = (life.call || 0) - dt) > 0) return; life.call = L.callS;
+  const need = (f) => (f.queue.length + f.coming) / f.marks.length, f = openTo(1).sort((a, b) => need(a) - need(b))[0]; if (!f) return;
+  const room = f.marks.length - f.queue.length - f.coming, idle = (g) => g.at === "idle" || (L.callFrom.includes(g.does) && ["path", "go", "settle", "do"].includes(g.at));
+  let best = null;
+  for (const g of life.groups) {
+    if (g.people.length > room || g.last === f.ride.A.id || !idle(g) || g.people.some((pe) => !pe.loose || pe.food || pe._avatar.wheelchair?.enabled)) continue;
+    const d = hypot(g.people[0].x - f.ride.A.x, g.people[0].y - f.ride.A.y); if (!best || d < best.d) best = { g, d };
+  }
+  if (!best) return;
+  const { g } = best; if (g.plan) finish(g); f.coming += g.people.length; begin(g, rideFor(g, f), "ride");
+}
+const rideFor = (g, f) => ({ line: f, id: f.ride.A.id, at: tailOf(f), drop: () => { f.coming = max(0, f.coming - g.people.length); } });
 function next(g) {
   // el baile llama más cuando la pista se está vaciando, y los juegos cuando su fila está corta
-  const empty = life.spots.length ? free(life.spots).length / life.spots.length : 0, want = { ...L.weights, dance: L.weights.dance * (0.2 + empty ** 1.5 * L.danceCall) };
+  const empty = life.spots.length ? free(life.spots).length / life.spots.length : 0, want = { ...L.weights, ride: L.weights.ride * (0.4 + shortK() * L.rideCall), dance: L.weights.dance * (0.2 + empty ** 1.5 * L.danceCall) };
   if (g.does) want[g.does] *= L.againK;
   for (let k = 0; k < 8; k++) {
     let r = rand() * Object.values(want).reduce((a, b) => a + b, 0), does = "stroll";
     for (const [key, w] of Object.entries(want)) if ((r -= w) < 0) { does = key; break; }
     const plan = PLANS[does](g);
     if (!plan) { want[does] = 0; continue; }
-    plan.does = does; plan.s = L.stayS[does] ? span(L.stayS[does], rand()) : 0;
-    plan.slots?.forEach((s, i) => { s.pe = g.people[i]; });
-    g.plan = plan; g.does = does; g.last = plan.id ?? g.last; g.path = null; g.at = "path"; g.t = 0;
-    return;
+    begin(g, plan, does); return;
   }
   g.t = 2;
 }
@@ -145,9 +161,17 @@ function finish(g) {
   for (const pe of g.people) { pe.dance = pe.pose = pe.rave = null; pe.still = false; }
   g.plan = null; g.at = "idle"; g.t = 0;
 }
-// quien terminó su vuelta sale a la plaza a esperar a los suyos
-function backFromRide(pe, ride) {
-  const g = pe.group, i = g.people.indexOf(pe), door = gatesOf(ride.V)[guestDoor(ride.V)], out = beyond(door, RIDES.queue.offM + L.meetM), n = door.n;
+/** Los de `some` se apartan de su grupito. */
+function split(some) {
+  const g = some[0].group; if (some.length === g.people.length) return g;
+  const n = { ...g, people: some, plan: null, t: 0, isle: undefined }; g.people = g.people.filter((pe) => !some.includes(pe)); for (const pe of some) pe.group = n; life.groups.push(n); return n;
+}
+// quien terminó su vuelta sale a la plaza a esperar a los suyos (a los que todavía hacen fila, no)
+function backFromRide(pe, ride, to) {
+  // a la isla va cada quien por su lado; de la Tuca Loca, derecho a la feria por el islote
+  if (to === "isla") { split([pe]).at = "isle"; arrive(pe, rand, ride.form === "flume" ? "feria" : null); return; }
+  const late = pe.group.people.filter((o) => o.queued); if (late.length) split(late);
+  const g = pe.group, i = g.people.indexOf(pe), door = gatesOf(ride.V).out, out = beyond(door, RIDES.queue.offM + L.meetM), n = door.n;
   const [x, y] = toWorld(ride, [out[0] - n[1] * (i - 1) * L.gapM, out[1] + n[0] * (i - 1) * L.gapM]);
   pe.loose = true; pe.meet = clearAt(x, y) ? [x, y] : null;
 }
@@ -178,6 +202,7 @@ function follow(g, lead, dt) {
 function advanceGroup(g, dt) {
   g.t += dt;
   const [lead] = g.people;
+  if (g.at === "isle") { if (g.people[0].queued || g.people[0].hidden) g.at = "ride"; return; }
   if (g.at === "ride") {
     // cada quien se baja a su turno; los que ya bajaron esperan a los demás
     let all = true;
@@ -251,7 +276,7 @@ function act(pe, g, dt, beat) {
 function settleIn(cam) {
   const at = { x: cam.x, y: cam.y }, dancers = Math.round(life.spots.length * L.danceStart);
   const from = life.groups.length;
-  hire(dancers + (tuning.quality().feriaWalkers ?? L.walkers), at);
+  hire(dancers + (tuning.quality().feriaWalkers ?? L.walkers), at, false);
   let left = dancers;
   for (const g of life.groups.slice(from)) {
     for (const pe of g.people) pe.loose = true;
@@ -275,15 +300,16 @@ export function advanceFeriaLife(dt, footing, cam) {
     if (![F.x0, F.cx, F.x1].every((x) => W.tileResident(x, F.y0) && W.tileResident(x, F.y1))) return;
     open(footing);
   }
-  life.clock += dt; life.routed = false;
-  advanceLines(dt, footing, hire, backFromRide);
-  if (fresh) settleIn(F.entrance);
+  life.clock += dt; life.routed = false; if (!fresh) callLines(dt);
+  advanceLines(dt, footing, { hire, leave: backFromRide, isle: (pe) => (pe.group.isle ??= rand() < RIDES.queue.isleK) && isleFull() < 1, isleOk: terminalOk, isleFull });
+  if (fresh) { settleIn(F.entrance); const from = life.groups.length; seedIsle(hire, rand, F.entrance); for (const g of life.groups.slice(from)) { for (const pe of [...g.people]) split([pe]).at = "isle"; g.at = "isle"; } }
+  advanceIsle(dt, rand, (pe) => { pe.group.at = "ride"; pe.group.t = 0; pe.loose = true; pe.meet = null; });
   const beat = (state.showS ?? performance.now() / 1000) * FERIA.dj.view3d.pump.speed * Math.PI;   // el reloj del dibujo del DJ
   for (const g of life.groups) { advanceGroup(g, dt); for (const pe of g.people) if (pe.loose) act(pe, g, dt, beat); }
 }
 /** ¿Se corre para dejar pasar? (`crowd.js`) Quien baila o está en lo suyo, no; quien va de camino, sí. */
 export function fairRole(pe) {
-  if (pe.hidden || pe.rider || pe.foot || pe.rave || pe.group?.plan?.does === "dance") return null;
+  if (pe.hidden || pe.trek || pe.rider || pe.foot || pe.rave || pe.group?.plan?.does === "dance") return null;
   return pe.loose && !pe.still ? "move" : "fixed";
 }
 export const fairFree = (pe, x, y) => !!life && clearAt(x, y);

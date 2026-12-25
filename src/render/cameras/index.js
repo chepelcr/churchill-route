@@ -154,7 +154,9 @@ function underSign(trip, arm) {
 function feriaPose(walk, trip, dt) {
   const { ride, stage } = trip, R = ride.V.ride, actor = walk.actor, leaving = stage === "leave";
   let want;
-  if (stage === "enter" || stage === "walk") want = personArm(walk, actor.ang + MOUNT.sideDeg * RAD * (stage === "walk" ? 1 : 0.4));
+  // esperando el turno, la cámara es de quien juega: gira alrededor de uno con el dedo
+  if (stage === "walk" && trip.there) { want = personArm(walk, actor.ang + MOUNT.sideDeg * RAD + trip.wait.yaw); want.pitch = Math.max(-1.2, Math.min(0.2, want.pitch - trip.wait.pitch)); }
+  else if (stage === "enter" || stage === "walk") want = personArm(walk, actor.ang + MOUNT.sideDeg * RAD * (stage === "walk" ? 1 : 0.4));
   else if (stage === "away") {
     // viene caminando hacia la cámara; si le toca subir gradas, de costado: de frente, el ojo quedaría metido debajo de ellas
     const climbs = trip.path.slice(trip.leg.step, trip.leg.step + 3).some((p) => p[2] > (trip.leg.h || 0) + 0.15);

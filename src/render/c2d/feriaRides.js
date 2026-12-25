@@ -158,6 +158,7 @@ function smoothPath(P, n) {
 export function swings(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null }) {
   const I = V.inks, r = V.crownK * rM, n = V.panels, F = swingsCrown(V, rM, M), Hc = F.p[2], step = Math.floor(t * 3) % I.bulbs.length;
   if (part !== "live") R.at(V.baseM, () => {
+    const [out, h] = V.landing.stepM; drum(R, 0, 0, 0, h, V.baseK * rM + out, V.baseK * rM + out, I.trim, I.baseTop, 28);   // la grada que le da la vuelta
     drum(R, 0, 0, 0, V.baseM, V.baseK * rM, V.baseK * rM * 0.95, I.base, I.baseTop, 28);
     if (!R.shadow) loop(20, (q, i) => R.glow([Math.cos(q) * V.baseK * rM, Math.sin(q) * V.baseK * rM, V.baseM * 0.5], V.bulbM, pick(I.bulbs, i)));
     drum(R, 0, 0, V.baseM, V.chainM * 0.9, V.towerM * 1.25, V.towerM * 1.1, I.tower, I.trim, 12);

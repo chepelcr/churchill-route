@@ -3,7 +3,7 @@ import { stage } from "./djStage.js";
 import { piece } from "./rigPiece.js";
 import { bulbText } from "./bulbFont.js";
 import { mixColor } from "./gfx.js";
-import { SHIP_DOOR, doorK, frame, hinge, inside, hammerCabin, hammerHalf, hammerHub, occupied, seatFrame, shipBench, shipDeck, shipHull, steady, wheelCabin } from "../../game/feriaMotion.js";
+import { SHIP_DOOR, doorK, frame, hinge, inside, hammerCabin, hammerDoors, hammerHalf, hammerHub, occupied, seatFrame, shipBench, shipDeck, shipHull, steady, wheelCabin } from "../../game/feriaMotion.js";
 import { coaster } from "./iriria.js";
 import { flume } from "./tuca.js";
 import { cableway } from "./teleferico.js";
@@ -164,9 +164,9 @@ function hammer(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null }) {
     const C = hammerCabin(V, rM, M, k), ink = pick(I.gondola, k), light = pick(I.gondolaTop, k);
     piece(R, `martillo:brazo:${rM}:${k}:${step}`, { ...C, p: [0, side * out, H] }, (R) => hammerArm(R, V, V.armK * rM, side, step));
     piece(R, `martillo:cuna:${k}`, C, (R) => hammerWedge(R, V, ink, light));
-    for (const e of [1, -1]) piece(R, `martillo:cabina:${k}:${e}`, hammerHalf(V, C, e), (R) => hammerCab(R, V, ink, light, e > 0 ? side : 0));
-    // la puerta de adelante, del lado de afuera
-    piece(R, `martillo:puerta:${k}`, hinge(hammerHalf(V, C, 1), [V.doorM[1], side * V.cabM[1] / 2, 0.3 - V.cabM[2] / 2], -1, side, doorK(M, k)), (R) => hammerDoor(R, V, ink));
+    for (const e of [1, -1]) piece(R, `martillo:cabina:${k}:${e}`, hammerHalf(V, C, e), (R) => hammerCab(R, V, ink, light, e > 0 ? side : -side));
+    // una puerta por fila, del lado de su plataforma: son dos filas para adelante y dos para atrás
+    hammerDoors(V).forEach((D, row) => { for (const e of [1, -1]) piece(R, `martillo:puerta:${k}:${row}`, hinge(hammerHalf(V, C, e), [D[1], (e > 0 ? side : -side) * V.cabM[1] / 2, 0.3 - V.cabM[2] / 2], -1, e > 0 ? side : -side, doorK(M, k * per / 2 + row * 2 + (e > 0 ? 0 : 1))), (R) => hammerDoor(R, V, ink, D)); });
     for (let i = k * per; i < (k + 1) * per; i++) if (occupied("hammer", V, i, M) && i !== M.mine) R.at(C.p[2], () => crew?.sit(R, `m${i}`, V.person, seatFrame("hammer", V, rM, M, i), { guest: M.seats?.[i], arms: Math.sin(t * 0.8 + i) > 0.2 ? "raised" : null }));
   });
 }
@@ -239,8 +239,8 @@ function hammerWedge(R, V, ink, light) {
 // a `k` del tamaño, en [al lado, alto]
 const cabRing = (V, k = 1) => { const w = V.cabM[1] / 2, h = V.cabM[2] / 2, b = 0.42; return [[w - b * 0.6, -h], [w, -h + b * 0.6], [w, h - b], [w - b, h], [b - w, h], [-w, h - b], [-w, -h + b * 0.6], [b * 0.6 - w, -h]].map((p) => p.map((v) => v * k)); };
 /** La hoja de la puerta, desde su bisagra: la lata de abajo y la ventana con sus barrotes. */
-function hammerDoor(R, V, ink) {
-  const I = V.inks, L = V.doorM[1] - V.doorM[0] - 0.05, H = V.cabM[2] - 0.75, p = V.panelM - 0.3;
+function hammerDoor(R, V, ink, D) {
+  const I = V.inks, L = D[1] - D[0] - 0.05, H = V.cabM[2] - 0.75, p = V.panelM - 0.3;
   R.at(0.1, () => {
     R.box(L / 2, 0, 0, p, L, 0.08, ink);
     R.line([[0, 0, 0], [0, 0, H], [L, 0, H], [L, 0, 0]], 0.08, I.trim); R.line([[0, 0, p], [L, 0, p]], 0.08, I.trim);
@@ -249,7 +249,7 @@ function hammerDoor(R, V, ink) {
 }
 /** Media cabina, del doblez a su punta. `side`: de qué lado lleva la puerta, 0 si no lleva. */
 function hammerCab(R, V, ink, light, side) {
-  const I = V.inks, [l, w, h] = V.cabM.map((v) => v / 2), [d0, d1] = V.doorM, sill = -h + V.panelM, eave = h - 0.42, floor = V.seatHM - 0.41, body = l - 0.45, nose = 0.9;
+  const I = V.inks, [l, w, h] = V.cabM.map((v) => v / 2), [[d0, d1], [d2, d3]] = hammerDoors(V), sill = -h + V.panelM, eave = h - 0.42, floor = V.seatHM - 0.41, body = l - 0.45, nose = 0.9;
   R.at(-0.2, () => {
     R.box(body / 2, 0, -h, floor, body, w * 2 - 0.5, { top: I.floor, side: I.hub });
     // las filas: respaldo, banca y la barra que cierra sobre las piernas
@@ -263,7 +263,7 @@ function hammerCab(R, V, ink, light, side) {
     });
   });
   R.at(0, () => {
-    const lo = cabRing(V), runs = (s) => (s === side ? [[0, d0], [d1, body]] : [[0, body]]);
+    const lo = cabRing(V), runs = (s) => (s === side ? [[0, d0], [d1, d2], [d3, body]].filter(([a, b]) => b - a > 0.02) : [[0, body]]);
     for (const s of [-1, 1]) for (const [a, b] of runs(s)) {
       // la lata del costado con su chaflán de abajo, la franja y el marco de las ventanas
       R.poly([[a, s * lo[0][0], -h], [b, s * lo[0][0], -h], [b, s * w, lo[1][1]], [a, s * w, lo[1][1]]], ink);

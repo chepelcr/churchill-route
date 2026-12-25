@@ -14,8 +14,6 @@ const at = (g, k) => {
 };
 /** { in, out }: cada una su punto en el suelo, su normal hacia afuera y su rumbo. null si el juego no tiene. */
 export const gatesOf = (V) => V.gates ? { in: at(V.gates, "in"), out: at(V.gates, "out") } : null;
-/** Por cuál puerta se baja la gente de la feria: donde la salida queda a otro alto (`outZ`, en la isla), se devuelve por la entrada. */
-export const guestDoor = (V) => (V.gates.outZ != null ? "in" : "out");
 /** El punto a `d` metros de la puerta: positivo afuera, negativo adentro. */
 export const beyond = (g, d) => [g.p[0] + g.n[0] * d, g.p[1] + g.n[1] * d];
 
@@ -53,8 +51,8 @@ export function wayAround(V, rM, from, goal, clearM, ok = () => true) {
 }
 
 // ── LA PLATAFORMA Y SU ESCALERA ──  (`view3d.landing`: `hM` su alto, `edgeM` dónde empieza y `depthM` su fondo, desde el
-// centro del juego hacia la puerta; `wM` el largo; `own` si el juego ya trae su piso y sólo hace falta la escalera; `mirror`
-// si lleva otra igual del otro lado; `side` si la salida es por la punta; `bridge` si se sale por un puente; `doorX` dónde queda la puerta del carro; en `gates`, `outZ` es el alto de la salida si no es el del tablado y `isle`, que sus portones son los de madera de la isla, `c2d/isleGate.js`). La escalera baja derecho hacia cada puerta.
+// centro del juego hacia la puerta; `wM` el largo; `own` si el juego ya trae su piso y sólo hace falta la escalera; 
+// si son dos, una a cada lado del juego (`twin`: se sube por una punta y se baja por la otra); `ring` si le da toda la vuelta; `stepM` la grada redonda; `bridge` si se sale por un puente; `doorX` dónde queda la puerta del carro; en `gates`, `outZ` es el alto de la salida si no es el del tablado y `isle`, que sus portones son los de madera de la isla, `c2d/isleGate.js`). La escalera baja derecho hacia cada puerta.
 const S = GATE.stairs;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 /** La de la puerta `key`: su marco y sus medidas. `at(x, r, z)`: un punto a `x` de lado y `r` hacia la puerta. */
@@ -63,10 +61,12 @@ export function landingOf(V, key) {
   if (!L) return { key, g, s, x, at, h: 0, top: dot(g.p, g.n), foot: dot(g.p, g.n), n: 0 };
   // `bridge`: de la salida se baja por la escalera del puente, que da a su puerta por un costado
   if (L.bridge && key === "out") { const B = L.bridge, n = Math.ceil(B.hM / S.riseM), top = B.wM / 2 - B.u; return { ...L, g, s, x, at, h: B.hM, top, n, foot: top + (n - 1) * S.runM + 0.12 }; }
-  // `side`: la salida baja por la punta de la misma plataforma, hacia el costado
-  const top = L.side && key === "out" ? L.wM / 2 : L.edgeM + L.depthM, n = Math.max(1, Math.ceil(L.hM / S.riseM));
-  return { ...L, key, g, s, x, at, h: L.hM, top, n, foot: top + (n - 1) * S.runM + 0.12 };
+  // `twin`: la escalera sale de la punta de la plataforma, de frente a la puerta
+  const top = L.twin ? L.wM / 2 : L.edgeM + L.depthM, n = Math.max(1, Math.ceil(L.hM / S.riseM));
+  return { ...L, key, g, s, x: L.twin ? s[1] * twinV(V) : x, at, h: L.hM, top, n, foot: top + (n - 1) * S.runM + 0.12 };
 }
+/** A cuánto del medio va cada una de las dos plataformas. */
+export const twinV = (V) => V.landing.edgeM + V.landing.depthM / 2;
 /** EL PUENTE DE LA SALIDA: la escalera que sube de la plataforma de atrás, y por dónde se camina, de la puerta para adentro. */
 export function bridgeOf(V) {
   const L = V.landing, B = L.bridge, n = Math.ceil((B.hM - L.hM) / S.riseM), top = B.u + B.wM / 2, foot = top + (n - 1) * S.runM + 0.12;
@@ -83,24 +83,27 @@ export function forkGates(V) {
 }
 export const forkOf = (V) => { const B = V.landing?.bridge; return B?.isle ? { at: [B.u, B.v, B.hM], to: [[B.u, B.isle.toV + 1.1, B.hM - 0.06]] } : null; };
 /** De la puerta, por fuera, al borde de la plataforma: [u, v, alto]. */
-export function climb(V, key, outM) {
+export function climb(V, key, outM, side = 1) {
   const L = landingOf(V, key), r = dot(L.g.p, L.g.n);
+  // dos plataformas: de la puerta, en diagonal, a la escalera de la suya (`side`: 1 hacia +v)
+  if (L.twin) { const x = side * L.s[1] * twinV(V), q = Math.sign(x) * 0.42; return [L.at(q, r + outM), L.at(q, r - 0.6), L.at(x, L.foot + 0.9), L.at(x, L.foot + 0.05), L.at(x, L.top - 0.1, L.h)]; }
   return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - 0.1, L.h)] : []), ...(L.bridge && key === "out" ? bridgeOf(V).walk : [])];
 }
-/** Dónde espera la fila de la puerta de entrada, de la primera persona hacia atrás, a lo largo de la cerca. */
-export function queueMarks(V, n, ok = () => true) {
-  const { in: g, out } = gatesOf(V), Q = FERIA.$rides.queue, R = V.gates.ringM, s = [-g.n[1], g.n[0]];
+/** DÓNDE ESPERA LA FILA de la puerta de entrada, de la primera persona hacia atrás: a lo largo de la cerca, y doblándose hacia
+ *  afuera cada `rowN` personas. Nunca le tapa el paso a la salida. */
+export function queueMarks(V, n, ok = () => true, K = {}) {
+  const { in: g, out } = gatesOf(V), Q = { ...FERIA.$rides.queue, ...K }, R = V.gates.ringM, s = [-g.n[1], g.n[0]];
+  const spot = (dir, c, r) => {
+    const d = GATE.wM / 2 + Q.firstM + c * Q.gapM, off = Q.offM + r * Q.rowM;
+    if (!R) return [g.p[0] + g.n[0] * off + s[0] * dir * d, g.p[1] + g.n[1] * off + s[1] * dir * d];
+    const a = g.a + dir * d / (R + Q.offM); return [Math.cos(a) * (R + off), Math.sin(a) * (R + off)];
+  };
   const line = (dir) => {
-    const marks = [];
-    for (let i = 0; i < n; i++) {
-      const d = GATE.wM / 2 + Q.firstM + i * Q.gapM;
-      let p, look;
-      if (R) { const r = R + Q.offM, a = g.a + dir * d / r; p = [Math.cos(a) * r, Math.sin(a) * r]; look = a - dir * Math.PI / 2; }
-      else { p = [g.p[0] + g.n[0] * Q.offM + s[0] * dir * d, g.p[1] + g.n[1] * Q.offM + s[1] * dir * d]; look = Math.atan2(-s[1] * dir, -s[0] * dir); }
-      if (!ok(p)) break;
-      marks.push([...p, look]);
-    }
-    return marks;
+    const marks = [], free = (p) => ok(p) && Math.hypot(p[0] - out.p[0] - out.n[0], p[1] - out.p[1] - out.n[1]) > Q.clearM;
+    let cols = 0; while (cols < Q.rowN && free(spot(dir, cols, 0))) cols++;
+    for (let r = 0; cols && r < 8 && marks.length < n; r++) for (let i = 0; i < cols && marks.length < n; i++) { const p = spot(dir, r % 2 ? cols - 1 - i : i, r); if (free(p)) marks.push(p); }
+    // cada quien mira al de adelante; el primero, a la puerta
+    return marks.map((p, i) => { const q = marks[i - 1] || beyond(g, Q.offM); return [...p, Math.atan2(q[1] - p[1], q[0] - p[0])]; });
   };
   // del lado contrario al de la salida, si cabe
   const far = dot([out.p[0] - g.p[0], out.p[1] - g.p[1]], s) > 0 ? -1 : 1, a = line(far), b = line(-far);

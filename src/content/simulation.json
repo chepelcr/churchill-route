@@ -288,7 +288,7 @@
     "passRight": 0.35
   },
   "feriaLife": {
-    "_note": "LA GENTE DE LA FERIA (`src/game/feriaLife.js`): cada grupito va de una cosa a otra. `weights`: qué tan seguido hace cada cosa (`ride` montarse, `eat` comprar en un puesto, `dance` bailar frente a la tarima, `play` el tiro y la tómbola, `watch` ver un juego, `chat` conversar o llamar, `stroll` pasear); `danceCall` cuánto llama la pista cuando se está vaciando; `choices` entre cuántos lugares al azar escoge el más cercano; `againK` lo que le queda de ganas de repetir lo último. `stayS`: cuántos segundos se queda en cada una; `eatS` lo que le dura la comida en la mano y `biteS` cada cuánto le da un mordisco. `pairs`/`trios`: cuántos grupos son de dos y de tres. `walkers`: los que andan sueltos además de las filas y el baile (según la calidad: `effects.json → quality.<nivel>.feriaWalkers`); `danceStart` cuánta de la pista está llena al abrir. Medidas en METROS y METROS POR SEGUNDO.",
+    "_note": "LA GENTE DE LA FERIA (`src/game/feriaLife.js`): cada grupito va de una cosa a otra. `weights`: qué tan seguido hace cada cosa (`ride` montarse, `eat` comprar en un puesto, `dance` bailar frente a la tarima, `play` el tiro y la tómbola, `watch` ver un juego, `chat` conversar o llamar, `stroll` pasear); `danceCall` cuánto llama la pista cuando se está vaciando; `rideCall` cuánto llaman las filas de los juegos cuando les falta gente para una tanda; `callS` cada cuánto se llama a un grupito a la fila más corta y `callFrom` a quiénes (según lo que andan haciendo); `looks` cuántas personas distintas hay; `choices` entre cuántos lugares al azar escoge el más cercano; `againK` lo que le queda de ganas de repetir lo último. `stayS`: cuántos segundos se queda en cada una; `eatS` lo que le dura la comida en la mano y `biteS` cada cuánto le da un mordisco. `pairs`/`trios`: cuántos grupos son de dos y de tres. `walkers`: los que andan sueltos además de las filas y el baile (según la calidad: `effects.json → quality.<nivel>.feriaWalkers`); `danceStart` cuánta de la pista está llena al abrir. Medidas en METROS y METROS POR SEGUNDO.",
     "walkers": 34,
     "danceStart": 0.8,
     "pairs": 0.42,
@@ -297,7 +297,7 @@
     "speedMS": [1.3, 1.9],
     "weights": {"ride": 5, "eat": 3, "dance": 3, "play": 1.5, "watch": 2, "chat": 1.5, "stroll": 1.5},
     "againK": 0.3,
-    "danceCall": 14,
+    "danceCall": 14, "rideCall": 9, "callS": 0.35, "callFrom": ["stroll", "watch", "chat"], "looks": 110, "_isle": "LA GENTE QUE CAMINA LA ISLA (`src/game/isleLife.js`): `walkers` cuánta anda por los senderos (según la calidad: `effects.json → quality.<nivel>.isleWalkers`) y `maxK` hasta cuántas veces eso, contando a los que llegan; `legs` cuántos tramos de sendero se da antes de irse a la terminal; `laneM` a cuánto del medio va, por su derecha; `paceK` su paso; `giveM` desde dónde se orilla para dejarte pasar y `passM` a cuánto se cruza uno con ellos; `restEveryS` y `restS`, cada cuánto se para a ver y cuánto dura. `skip`: senderos por donde no va nadie (el escondido); `oneWay`: los que son sólo de llegada o de salida.", "isle": {"walkers": 16, "maxK": 1.8, "legs": [3, 7], "laneM": 0.55, "paceK": 0.9, "passM": 0.75, "giveM": 4, "restEveryS": 14, "restS": [4, 9], "skip": ["tesoro", "alto"], "oneWay": ["salida", "muelle", "paso", "islote", "estacion"]},
     "choices": 4,
     "stayS": {"eat": [5, 9], "dance": [60, 150], "play": [9, 16], "watch": [8, 18], "chat": [10, 22]},
     "eatS": [28, 50],

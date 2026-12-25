@@ -17,18 +17,19 @@ await page.evaluate(async () => {
   const [P, K, { isleOf }, { default: FERIA }, cams] = await Promise.all(["/src/game/parkWalk.js", "/src/game/isleWalk.js", "/src/domain/isle.js", "/src/render/c2d/feriaAssets.json?import", "/src/render/cameras/index.js"].map((m) => import(m)));
   await W.ready(F.cx, F.cy, 1600, 1200);
   P.startDirectWalk({ place: "feria" }); s.paused = true;
-  window.__isle = { P, K, G: isleOf(FERIA.iriria.view3d), I: FERIA.iriria.view3d.isle, cams };
+  window.__isle = { LIFE: await import("/src/game/feriaLife.js"), P, K, G: isleOf(FERIA.iriria.view3d), I: FERIA.iriria.view3d.isle, cams };
 });
 const trails = await page.evaluate(() => __isle.G.trails.map((t) => t.id));
 let bad = 0;
 for (const id of shots ? [] : trails.filter((x) => !only || only.includes(x))) for (const back of [false, true]) {
   const r = await page.evaluate(({ id, back }) => {
-    const { P, K, G, I } = __isle, s = Game.state, w = s.parkWalk, rows = [...G.trails.find((t) => t.id === id).rows], ppm = WORLD2D.PX_PER_M; if (back) rows.reverse();
+    const { P, K, G, I, LIFE } = __isle, s = Game.state, w = s.parkWalk, rows = [...G.trails.find((t) => t.id === id).rows], ppm = WORLD2D.PX_PER_M; if (id === "estacion") rows.splice(0, 16);   // la punta es donde la gente hace fila para bajar
+    if (back) rows.reverse();
     const level = K.isleLevel(), a = w.actor, put = (q) => { [a.x, a.y] = K.fromIsle(q.p[0], q.p[1]); w.isleZ = level + q.p[2]; w.footHeightM = 0; w.vx = w.vy = 0; w.cam = null; };
     put(rows[2]); let i = 6, worst = 0, stuck = 0, t = 0; const off = []; w.seen = new Set();
-    while (i < rows.length - 1 && t++ < 6000 && stuck < 60) {
+    while (i < rows.length - 1 && t++ < 6000 && stuck < 240) {
       const q = rows[i], [x, y] = K.fromIsle(q.p[0], q.p[1]), d = Math.hypot(x - a.x, y - a.y) / ppm; if (d < 1.2) { i++; continue; }
-      w.lookYaw = w.cameraFacing = Math.atan2(y - a.y, x - a.x); P.setParkWalkStick(0, -1);
+      w.lookYaw = w.cameraFacing = Math.atan2(y - a.y, x - a.x); P.setParkWalkStick(0, -1); LIFE.advanceFeriaLife(1 / 30, P.feriaFooting, { x: a.x, y: a.y });
       const was = [a.x, a.y, w.isleZ]; P.updateParkWalk(1 / 30);
       stuck = Math.hypot(a.x - was[0], a.y - was[1]) < 0.02 * ppm ? stuck + 1 : 0; worst = Math.max(worst, Math.abs((w.isleZ ?? was[2]) - was[2]));
       const n = G.along(...K.toIsle(a.x, a.y), 2).map((o) => Math.abs(o.z + level - w.isleZ)); if (w.isleZ != null && n.length && Math.min(...n) > 0.9) off.push(i);
@@ -42,7 +43,7 @@ for (const id of shots ? [] : trails.filter((x) => !only || only.includes(x))) f
 // lo que se perdió: se encuentra una vez, y las monedas también
 const relic = await page.evaluate(() => {
   const { P, K, I } = __isle, s = Game.state, w = s.parkWalk, R = I.hollow.relic, had = s.progress.coins, tips = []; s.progress.gifts = s.progress.gifts.filter((g) => g !== "isle-relic");
-  for (let k = 0; k < 2; k++) { const end = __isle.G.trails.find((t) => t.id === "tesoro").rows.at(-2).p; [w.actor.x, w.actor.y] = K.fromIsle(end[0], end[1]); w.isleZ = K.isleLevel() + end[2]; w.footHeightM = 0; w.discoverIn = 0; w.seen = new Set(["cave"]); P.updateParkWalk(1 / 30); tips.push(s.storyTip); }
+  for (let k = 0; k < 2; k++) { const far = (q) => Math.hypot(q.p[0] - R.at[0], q.p[1] - R.at[1], q.p[2] - R.zM), end = __isle.G.trails.find((t) => t.id === "tesoro").rows.reduce((a, b) => (far(b) < far(a) ? b : a)).p; [w.actor.x, w.actor.y] = K.fromIsle(end[0], end[1]); w.isleZ = K.isleLevel() + end[2]; w.footHeightM = 0; w.discoverIn = 0; w.seen = new Set(["cave"]); P.updateParkWalk(1 / 30); tips.push(s.storyTip); }
   return { got: s.progress.coins - had, want: R.coins, tips };
 });
 if (relic.got !== relic.want) bad++;

@@ -1,8 +1,8 @@
 // LAS PUERTAS DE LOS JUEGOS, dibujadas: un arco verde con ENTRADA y uno rojo con SALIDA, su portón de dos hojas que se abre
 // sólo para quien pasa, la cerca entre una y otra, y —donde el asiento queda alto— la plataforma metálica con su escalera.
 // Medidas, tintas y letreros: `feriaAssets.json → $rides.gate`; dónde: `game/feriaGates.js`.
-import { GATE, gatesOf, landingOf } from "../../game/feriaGates.js";
-import { frame, gateK, hinge } from "../../game/feriaMotion.js";
+import { GATE, gatesOf, landingOf, twinV } from "../../game/feriaGates.js";
+import { frame, gateK, hammerDoors, hinge } from "../../game/feriaMotion.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
 import { piece } from "./rigPiece.js";
 
@@ -44,7 +44,7 @@ function leaves(R, key, g, k, S) {
   }));
 }
 // ── LA PLATAFORMA METÁLICA Y SU ESCALERA ──
-const M = GATE.metal, ST = GATE.stairs, dotUV = (a, b) => a[0] * b[0] + a[1] * b[1];
+const M = GATE.metal, ST = GATE.stairs;
 // una baranda a `hM` de lo que pisa cada punto: pasamanos, barra del medio y un balaustre cada tanto
 function handrail(R, pts) {
   R.at(pts[0][2] + M.handM, () => {
@@ -69,8 +69,9 @@ export function stairs(R, L) {
   });
   if (h > 0.3) for (const e of [-1, 1]) handrail(R, [at(x + e * w, top, h), at(x + e * w, foot, 0)]);
 }
-// el piso de rejilla con sus patas arriostradas; baranda en todo lo que no sea la escalera o el paso al carro
-function deck(R, L, gaps, exit = null) {
+// el piso de rejilla con sus patas arriostradas; baranda en todo lo que no sea la escalera o el paso al carro (`doors`: [de, a] de cada
+// uno; `ends`: las puntas quedan abiertas, que por ahí van las escaleras)
+function deck(R, L, gaps, { doors = null, ends = false } = {}) {
   const { h, edgeM: r0, top: r1, wM, at, g } = L, cx = L.doorX != null ? 0 : L.x, a = cx - wM / 2, b = cx + wM / 2, c = at(cx, (r0 + r1) / 2), ang = Math.atan2(g.n[0], -g.n[1]);
   R.at(h, () => {
     R.box(c[0], c[1], h - M.slabM, h, wM, r1 - r0, { top: M.deck, side: M.side }, ang);
@@ -91,9 +92,9 @@ function deck(R, L, gaps, exit = null) {
   // el borde de afuera, abierto en cada escalera
   let from = a; for (const x of gaps.sort((p, q) => p - q)) { if (x - w - from > 0.15) handrail(R, [rung(from, r1), rung(x - w, r1)]); from = x + w; }
   if (b - from > 0.15) handrail(R, [rung(from, r1), rung(b, r1)]);
-  for (const x of [a, b]) if (!exit || dotUV(at(x, 0), exit.n) < 0) handrail(R, [rung(x, r0 + 0.05), rung(x, r1)]);
+  if (!ends) for (const x of [a, b]) handrail(R, [rung(x, r0 + 0.05), rung(x, r1)]);
   // y el de adentro, abierto donde queda la puerta del carro
-  if (wM > 4) for (const [p, q] of [[a, door - side], [door + side, b]]) if (q - p > 0.3) handrail(R, [rung(p, r0 + 0.05), rung(q, r0 + 0.05)]);
+  if (wM > 4) { let p = a; for (const [from, to] of [...(doors || [[door - side, door + side]]), [b, b]]) { if (from - p > 0.3) handrail(R, [rung(p, r0 + 0.05), rung(from, r0 + 0.05)]); p = to; } }
 }
 /** La de un juego REDONDO: un gajo que sigue su contorno. El borde de adentro va pegado al juego (`edgeM`), las barandas de los
  *  lados llegan hasta él, y el de afuera deja abierta sólo la escalera. */
@@ -117,25 +118,50 @@ function roundDeck(R, L) {
   // de una sola pieza a cada lado: de la escalera, por el borde de afuera, y hasta pegar con el juego
   for (const e of [-1, 1]) handrail(R, [...arc(e * open, e * (half - 0.005), r1, h, 3), at(e * (half - 0.005), r0)]);
 }
+/** La que LE DA TODA LA VUELTA al juego (`ring`): cada quien sube a su carro por su lado. Se abre en las dos escaleras. Con `arc`, sólo va
+ *  de una a la otra. */
+function ringDeck(R, [A, B]) {
+  const { h, edgeM: r0, top } = A, w = ST.wM / 2, r1 = Math.hypot(top, w), open = Math.asin(w / r1), TAU = Math.PI * 2, from0 = A.arc ? A.g.a - open - 0.12 : 0, run0 = A.arc ? B.g.a + open + 0.12 - from0 : TAU, n = A.arc ? 16 : 48, at = (q, r, z = h) => [Math.cos(q) * r, Math.sin(q) * r, z];
+  const ring = (r, z = h) => Array.from({ length: n + 1 }, (_, i) => at(from0 + run0 * i / n, r, z)), low = (p) => [p[0], p[1], h - M.slabM], band = (P, Q, ink) => { for (let i = 0; i < n; i++) { const j = i + 1; R.poly([P[i], Q[i], Q[j], P[j]], ink); } };
+  R.at(h, () => {
+    const I = ring(r0), O = ring(r1); band(I, O, M.deck); band(O, O.map(low), M.side); band(I.map(low), I, M.side);
+    if (A.arc) for (const i of [0, n]) R.poly([I[i], O[i], low(O[i]), low(I[i])], M.side);
+    if (!R.shadow) {
+      for (const [a, b] of [[r0, r0 + 0.11], [r1 - 0.11, r1]]) band(ring(a, h + 0.012), ring(b, h + 0.012), M.deckEdge);
+      for (let i = 0; i < n; i++) R.line([at(from0 + run0 * i / n, r0 + 0.14, h + 0.012), at(from0 + run0 * i / n, r1 - 0.14, h + 0.012)], 0.03, M.side);
+    }
+    const legs = Math.round(run0 * r1 / 2.4);
+    for (let i = 0; i < legs; i++) for (const r of [r0 + 0.14, r1 - 0.14]) { const q = from0 + run0 * i / legs, p = from0 + run0 * (i + 1) / legs; R.line([at(q, r, 0), at(q, r, h - M.slabM)], M.legM, M.leg); if (h > 0.7) R.line([at(q, r, i % 2 ? 0.1 : h - M.slabM), at(p, r, i % 2 ? h - M.slabM : 0.1)], M.legM * 0.5, M.leg); }
+  });
+  // la baranda de afuera, de una escalera a la otra; y en un gajo, sus dos puntas
+  if (A.arc) for (const q of [from0, from0 + run0]) handrail(R, [at(q, r1 - 0.04), at(q, r0 + 0.1)]);
+  for (const [a, b] of [[A.g.a, B.g.a], [B.g.a, A.g.a]].slice(0, A.arc ? 1 : 2)) { const from = a + open, run = ((b - open - from) % TAU + TAU) % TAU, k = Math.max(2, Math.round(run / 0.26)); handrail(R, Array.from({ length: k + 1 }, (_, i) => at(from + run * i / k, r1 - 0.04))); }
+}
+// LAS DOS DEL MARTILLO: una por cabina, con escalera en cada punta y un paso frente a cada puerta
+function twinDecks(R, V, L) {
+  const T = V.landing, a = V.bendDeg * Math.PI / 180, doors = hammerDoors(V).map(([p, q]) => [p, q].map((x) => x * Math.cos(a) + Math.sin(a) * V.cabM[2] * 0.45)), side = [doors[0][0] - 0.1, doors.at(-1)[1] + 0.1];
+  for (const e of [-1, 1]) {
+    for (const l of L) stairs(R, { ...l, x: e * l.s[1] * twinV(V) });
+    const g = { p: [0, e * (T.edgeM + T.depthM)], n: [0, e], a: e * Math.PI / 2 };
+    deck(R, { ...T, h: T.hM, top: T.edgeM + T.depthM, g, x: 0, at: (x, r, z = 0) => [x, e * r, z] }, [], { ends: true, doors: [[-side[1], -side[0]], side] });
+  }
+}
 function landings(R, V) {
   if (!V.landing) return;
   const L = [landingOf(V, "in"), landingOf(V, "out")], same = Math.abs(L[0].g.a - L[1].g.a) < 0.01;
-  for (const l of L) stairs(R, l);
+  if (V.landing.twin) { twinDecks(R, V, L); return; }
+  if (!V.landing.stepM) for (const l of L) stairs(R, l);
   if (V.landing.own) return;
+  if (V.landing.ring) { ringDeck(R, L); return; }
   if (V.gates.ringM) { for (const l of L) roundDeck(R, l); return; }
-  if (V.landing.side) deck(R, L[0], [L[0].x], L[1].g); else if (same) deck(R, L[0], L.map((l) => l.x)); else for (const l of L) deck(R, l, [l.x]);
-  // la gemela del otro lado, para quien opera el juego
-  if (V.landing.mirror) {
-    const g = { ...L[0].g, n: L[0].g.n.map((c) => -c) }, s = [-g.n[1], g.n[0]], m = { ...L[0], g, x: 0, at: (x, r, z = 0) => [s[0] * x + g.n[0] * r, s[1] * x + g.n[1] * r, z] };
-    stairs(R, m); deck(R, m, [0]);
-  }
+  if (same) deck(R, L[0], L.map((l) => l.x)); else for (const l of L) deck(R, l, [l.x]);
 }
 /** Los portones, que se mueven: en 3D van aparte de lo quieto. */
 export function rideLeaves(R, V, M) {
   const G = gatesOf(V); if (!G) return;
   // la casa del terror no espera turno: las suyas quedan abiertas
-  if (V.gates.isle) { for (const key of ["in", "out"]) gateLeaves(R, G[key], { z: key === "out" ? V.gates.outZ : 0, key, ink: GATE[key].board, k: M && !M.gates?.[key]?.top ? gateK(M, key) : 0 }); return; }
-  for (const key of ["in", "out"]) leaves(R, key, G[key], M ? M.gates?.[key]?.top ? 0 : gateK(M, key) : 0.85, GATE[key]);
+  if (V.gates.isle) { for (const key of ["in", "out"]) gateLeaves(R, G[key], { z: key === "out" ? V.gates.outZ : 0, key, ink: GATE[key].board, k: M ? gateK(M, key) : 0 }); return; }
+  for (const key of ["in", "out"]) leaves(R, key, G[key], M ? gateK(M, key) : 0.85, GATE[key]);
 }
 /** Las dos puertas del juego, su cerca y su plataforma. Van en lo quieto. */
 export function rideGates(R, V) {

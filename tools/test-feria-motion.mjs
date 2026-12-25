@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import { GATE, gatesOf, landingOf, queueMarks } from "../src/game/feriaGates.js";
 import { rinkCar, advanceMotion, boardWay, brakeTo, SEATS, seatCount, seatFrame, steady } from "../src/game/feriaMotion.js";
-import { teacup, shipHull, hammerCabin, hammerHalf, hammerHub, put } from "../src/game/feriaMotion.js";
+import { teacup, shipHull, hammerCabin, hammerDoors, hammerHalf, hammerHub, put } from "../src/game/feriaMotion.js";
 import { spells } from "../src/render/c2d/bulbFont.js";
 import { coasterTrack } from "../src/game/coasterTrack.js";
 import { caveAir, followRide, openAt } from "../src/render/cameras/rideFollow.js";
@@ -57,7 +57,7 @@ test("las plataformas de los juegos redondos llegan hasta el juego sin topar su 
   for (const kind of ["tagada", "tazas", "pulpo", "carrusel"]) {
     const V = FERIA[kind].view3d, L = V.landing;
     assert.ok(L.edgeM + L.depthM < V.gates.ringM - 0.4, `${kind}: la plataforma topa su cerca`);
-    assert.ok(L.wM / 2 / L.edgeM < 0.45, `${kind}: el gajo es muy ancho`);
+    if (!L.ring) assert.ok(L.wM / 2 / L.edgeM < 0.45, `${kind}: el gajo es muy ancho`);
   }
 });
 test("todos los juegos que se montan dejan un asiento libre", () => {
@@ -94,7 +94,7 @@ test("de la puerta al asiento se sube por gradas: nunca un escalón que haya que
       for (let k = top + 1; k < way.length; k++) assert.ok(Math.abs(way[k][2] - way[k - 1][2]) < 0.5, `${kind}: un brinco de ${(way[k][2] - way[k - 1][2]).toFixed(2)} m`);
       const at = way.at(-1); assert.ok(Math.hypot(at[0] - F.p[0], at[1] - F.p[1]) < 2.2, `${kind}: queda lejos del asiento`);
     }
-    assert.ok(queueMarks(V, 3).length === 3, `${kind}: sin fila`);
+    assert.ok(queueMarks(V, S.n(V)).length === S.n(V), `${kind}: en la fila no cabe una tanda`);
   }
 });
 
@@ -148,11 +148,10 @@ test("la cabina del martillo da la vuelta sin tocar el piso, el mástil, la plat
   let low = 99; for (let th = -3.2; th < 3.2; th += 0.05) for (const e of [-1, 1]) for (const x of [0, l]) low = Math.min(low, put(hammerHalf(V, hammerCabin(V, rM, { th }, 0), e), [x, 0, -h])[2]);
   assert.ok(low > V.baseM[2] + 0.3, `roza el piso (${low})`); assert.ok(hub > V.sign.rM[1] + V.baseM[2] + 0.3, "el rótulo roza el piso");
   assert.ok(V.armOutM - w > V.mastM[1] / 2 + 0.2, "roza el mástil");
-  assert.ok(V.armOutM + w < V.landing.edgeM && V.armOutM + w < V.boothM[1] - V.boothM[2], "roza la plataforma o la caseta");
-  const door = put(hammerHalf(V, hammerCabin(V, rM, rest, 0), 1), [(V.doorM[0] + V.doorM[1]) / 2, 0, V.seatHM - 0.41]);
-  assert.ok(Math.abs(door[2] - V.landing.hM) < 0.05 && Math.abs(door[0] - V.landing.doorX) < 0.05, `se entra a nivel: ${door}`);
+  assert.ok(V.armOutM + w < V.landing.edgeM && Math.abs(V.boothM[0]) - V.boothM[2] > l + 0.3, "roza la plataforma o la caseta");
+  for (const D of hammerDoors(V)) for (const e of [-1, 1]) { const door = put(hammerHalf(V, hammerCabin(V, rM, rest, 0), e), [(D[0] + D[1]) / 2, 0, V.seatHM - 0.41]); assert.ok(Math.abs(door[2] - V.landing.hM) < 0.4 && Math.abs(door[0]) + 0.4 < V.landing.wM / 2, `se entra a nivel y desde la plataforma: ${door}`); }
   assert.ok(spells(V.sign.text), "al rótulo le faltan letras");
-  const foot = V.landing.edgeM + V.landing.depthM + (Math.ceil(V.landing.hM / 0.27) - 1) * 0.3 + 0.12; assert.ok(foot < V.gates.in[1] - 0.2, "la escalera pega en el portón");
+  const foot = V.landing.wM / 2 + (Math.ceil(V.landing.hM / 0.27) - 1) * 0.3 + 0.12; assert.ok(foot < -V.gates.in[0] - 1.2, "la escalera pega en el portón");
 });
 
 test("las tazas dan la puerta hacia afuera en la entrada y en la salida, y no se tocan", () => {

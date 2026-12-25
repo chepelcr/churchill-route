@@ -14,6 +14,14 @@ export function rideAt(A) {
   const r = contactR(A), rot = A.ang != null ? A.ang + FACING_OFFSET[spec.facing || "+x"] : 0;
   return { A, V, form: V.form, S: SEATS[V.form], rM: r / PX_PER_M, rot, ride: V.ride };
 }
+const tops = new Map();
+/** LA OTRA ESTACIÓN de un juego que lleva a otra parte (`view3d.top`): el mismo juego y el mismo movimiento, con sus propias puertas y su
+ *  alto (`it.ride`). null si no tiene. */
+export function topOf(A) {
+  if (!FERIA[A.kind]?.view3d?.top) return null;
+  if (tops.get(A.id)?.of !== A) { const it = { ...A, of: A, station: 1 }, ride = rideAt(A); it.ride = { ...ride, A: it, V: { ...ride.V, ...ride.V.top } }; tops.set(A.id, it); }
+  return tops.get(A.id);
+}
 /** El estado vivo de un juego, y su avance con el reloj del render: quien va montado lo avanza en su paso (`M.sim`). */
 export function motionOf(A, V, t, ph) {
   let M = live.get(A.id);

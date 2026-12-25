@@ -36,7 +36,9 @@ for (const place of where ? [where] : ["feria", "isla"]) {
       const { render } = await import("/src/render/Renderer.js"), T = H.t / 1000;
       const step = async () => { await new Promise((f) => setTimeout(f, 5)); H.tris = 0; render(T); const n = H.tris, c = document.querySelector("#game-perspective"), o = document.createElement("canvas"); o.width = c.width; o.height = c.height; const g = o.getContext("2d"); g.drawImage(c, 0, 0); return { n, px: g.getImageData(0, 0, o.width, o.height).data, o }; };
       const diff = (P, Q) => { let n = 0, max = 0; for (let i = 0; i < P.length; i += 4) { const d = Math.max(Math.abs(P[i] - Q[i]), Math.abs(P[i + 1] - Q[i + 1]), Math.abs(P[i + 2] - Q[i + 2])); if (d > 2) n++; if (d > max) max = d; } return [n, max]; };
-for (let i = 0; i < 4; i++) await step();
+// la gente de lejos va con menos caras a propósito (`lod` del paquete): aquí se mide lo que falta, no el detalle
+      const { TUNING } = await import("/src/avatar/index.js"); TUNING.lod.farM.fill(1e9);
+      for (let i = 0; i < 4; i++) await step();
       const st = __three.collector, kept = []; Object.defineProperty(st, "mirrorViews", { configurable: true, get: () => 1, set() {} });   // con un espejo a la vista no se recorta a nadie
       let B; for (let i = 0; i < 4; i++) { __three.scene.traverse((o) => { if (o.frustumCulled) { kept.push(o); o.frustumCulled = false; } }); B = await step(); }
       // el de los recortes va después y pegado al otro: el suelo lejano se sigue pintando de a pocos entre un cuadro y otro

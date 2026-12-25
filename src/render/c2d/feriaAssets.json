@@ -527,12 +527,7 @@
       ],
       "barM": 0.045,
       "backM": 1.05,
-      "boothM": [
-        -7.6,
-        5.7,
-        1.1,
-        2.3
-      ],
+      "boothM": [6.2, 0, 1.1, 2.3],
       "gateM": 2,
       "fenceM": 1,
       "bulbs": 12,
@@ -621,38 +616,9 @@
           ]
         }
       ],
-      "gates": {
-        "rectM": [
-          -10.8,
-          -8.9,
-          10.8,
-          8.9
-        ],
-        "fence": true,
-        "in": [
-          -2.1,
-          8.9,
-          90
-        ],
-        "out": [
-          10.8,
-          5.38,
-          0
-        ]
-      },
-      "doorM": [
-        1.05,
-        2.05
-      ],
-      "landing": {
-        "hM": 2.07,
-        "edgeM": 4.4,
-        "depthM": 1.95,
-        "wM": 6.4,
-        "doorX": 2.13,
-        "mirror": true,
-        "side": true
-      },
+      "gates": {"rectM": [-10.8, -8.9, 10.8, 8.9], "fence": true, "in": [-10.8, 0, 180], "out": [10.8, 0, 0]},
+      "doorM": [1.05, 2.05], "door2M": [2.3, 3.25],
+      "landing": {"_": "UNA PLATAFORMA PARA CADA CABINA, una a la izquierda y otra a la derecha de quien entra (`twin`): se sube por la punta de la entrada y se baja por la de la salida.", "twin": true, "hM": 2.07, "edgeM": 4.4, "depthM": 1.95, "wM": 8},
       "rowsM": [
         0.85,
         2.6
@@ -1307,12 +1273,7 @@
         "inDeg": 135,
         "outDeg": 45
       },
-      "landing": {
-        "hM": 0.95,
-        "edgeM": 6.92,
-        "depthM": 1.18,
-        "wM": 3.4
-      },
+      "landing": {"_": "la plataforma le da toda la vuelta (`ring`)", "ring": true, "hM": 0.95, "edgeM": 6.92, "depthM": 1.18, "wM": 3.4},
       "steam": {
         "_": "EL HUMITO del chorreador: de dónde sale cada hilo (`from`), cuántas motas lleva, cuánto viven (s), cuánto suben y de qué tamaño nacen y mueren (m). `windM`: cuánto se las lleva la brisa.",
         "alpha": 0.5,
@@ -1419,7 +1380,7 @@
       "hubM": 2.5,
       "headM": 1.05,
       "armM": [0.55, 0.36],
-      "lift": {
+      "lift": {"parkK": 0.7, 
         "deg": 16,
         "swingDeg": 15,
         "speed": 0.16
@@ -1481,15 +1442,10 @@
       },
       "gates": {
         "ringM": 10.1,
-        "inDeg": -135,
-        "outDeg": -45
+        "inDeg": -122,
+        "outDeg": -58
       },
-      "landing": {
-        "hM": 0.95,
-        "edgeM": 7.6,
-        "depthM": 1.05,
-        "wM": 3.4
-      },
+      "landing": {"_": "un gajo de la escalera de la entrada a la de la salida (`arc`): los carritos paran en el medio, de uno en uno", "ring": true, "arc": true, "hM": 0.95, "edgeM": 7.6, "depthM": 1.05, "wM": 3.4},
       "_arms": "LOS BRAZOS, COMO LOS DEL PULPO DEL PARQUE DIVERSIONES (por las fotos): `armPath` es el cuello de cisne en su propio marco —[fracción del largo, metros de alto]—, sube en arco, baja y se vuelve a parar en la punta, y el carro va ENCIMA (`postM`). `armM`/`armDeepM` son el ancho y el alto de la viga en la columna y en la punta; `railK`, entre qué fracciones corre la canaleta de los focos; `strut`, los tirantes al mástil (`mastM` sobre el eje). `shell`: la altura del casco del carro atrás, en la puerta y en la nariz, en altos de `carM`.",
       "mastM": 3.1,
       "armDeepM": [0.72, 0.36],
@@ -1674,12 +1630,7 @@
         "inDeg": -135,
         "outDeg": -45
       },
-      "landing": {
-        "own": true,
-        "hM": 0.5,
-        "edgeM": 0,
-        "depthM": 5.2
-      },
+      "landing": {"_": "`stepM`: la grada que le da la vuelta a la tarima, por donde cada quien baja de su silla (cuánto sale y su alto)", "own": true, "hM": 0.5, "edgeM": 0, "depthM": 5.2, "stepM": [0.42, 0.25]},
       "_chairM": "el asiento, de `chairM[0]` (el respaldo) a `chairM[1]` (el borde de adelante, detrás de las canillas de quien va sentado: los pies le cuelgan libres), y su ancho",
       "chairM": [-0.46, 0.02, 1.6],
       "lapM": 1.1,
@@ -1730,7 +1681,7 @@
         "outDeg": 45
       },
       "landing": {
-        "hM": 0.81,
+        "_": "la plataforma le da toda la vuelta (`ring`)", "ring": true, "hM": 0.81,
         "edgeM": 5.7,
         "depthM": 1.07,
         "wM": 3.2
@@ -2502,7 +2453,7 @@
           {"id": "hamaca", "look": "rope", "points": [[-41, 50.4, 0.66], [-37.6, 46.6, 1.6], [-33.4, 42.6, 3.4], [-31.6, 46.4, 5], [-31, 51.4, 6.6], [-26.8, 51.4, 8], [-24.4, 46.6, 9.2], [-22, 42.8, 9.4], [-16, 42, 9.1], [-9.9, 42.3, 9.5]]},
           {"id": "casa", "look": "logs", "points": [[-9.9,42.3,9.5],[-11.2,47,11.3],[-10.7,51.2,13],[-9.1,55,14.7],[-6.4,58.1,16.4],[-3.4,60.4,17.9],[-0.1,61.8,19.4],[3,63.6,21],[6.6,62,21.66]]},
           {"id": "laguna", "look": "stone", "points": [[-9.9,42.3,9.5],[-7,40.4,7.9],[-5.4,37.6,6],[-4.6,34.2,4],[-4.4,30.6,2.2],[-6,25.6,1],[-3.4,20.6,0.66],[4,19.4,0.66],[13,19.4,0.66]]},
-          {"id": "estacion", "look": "deck", "points": [[60.4, 51.7, 7], [60.4, 56, 7], [60.4, 59.6, 7], [59, 63, 5.7], [54.8, 64.6, 4], [52, 67, 2.5], [52.4, 69.8, 1.2], [53.6, 71.4, 0.66]]},
+          {"id": "estacion", "look": "deck", "points": [[60.4, 47.4, 7], [60.4, 51.7, 7], [60.4, 56, 7], [60.4, 59.6, 7], [59, 63, 5.7], [54.8, 64.6, 4], [52, 67, 2.5], [52.4, 69.8, 1.2], [53.6, 71.4, 0.66]]},
           {"id": "playa", "look": "logs", "points": [[21.6, 43.6, 21.66], [26.1, 44.5, 20.8], [29.6, 46.5, 19], [32, 49.7, 17.2], [32.8, 53.6, 15.3], [32.6, 57.8, 13.5], [31.2, 61.7, 11.5], [28.7, 65.2, 9.6], [25.6, 68.2, 7.6], [22.1, 70.9, 5.6], [17.9, 73.2, 3.4], [15.6, 76.6, 1.4], [20, 79.6, 0.66], [32, 79, 0.66], [45, 76, 0.66], [57, 69, 0.66], [65, 61, 0.66], [74, 54.4, 0.66], [80, 45, 0.66], [77.6, 40.6, 0.66], [74.6, 35, 0.66], [72, 30.4, 0.66], [66.6, 26.4, 0.66], [58, 24.8, 0.66], [50, 24.4, 0.66], [42, 23, 0.66], [34, 21.5, 0.66], [27, 20.2, 0.66], [20, 19.6, 0.66], [13, 19.4, 0.66]]}
         ],
         "forest": {
@@ -4325,22 +4276,11 @@
     "climbK": 0.62,
     "innerK": 0.75,
     "queue": {
-      "_": "LA GENTE QUE HACE FILA (`game/feriaGuests.js`), en metros y segundos: `n` cuántas personas esperan en cada juego al abrir (según la calidad gráfica: `effects.json → quality.<nivel>.feriaQueue`) y `max` cuántas caben, `offM` a cuánto de la cerca, `firstM` la primera desde el poste de la puerta, `gapM` entre una y otra, `passM` por cuánto se arrima por fuera quien llega; `runS` lo que dura la tanda sin vos, `swapN` cuántos se cambian en cada parada y en cuántas veces (`stops`, cada vez con otro carro frente a la puerta), `stepS` cada cuánto pasa uno por el portón, `retryS` cuánto espera si no hay a quién cambiar, `firstS`/`spreadS` el arranque escalonado, `nearM` hasta dónde de la cámara hay gente.",
-      "n": 3,
-      "max": 5,
-      "walkMS": 1.5,
-      "offM": 1.25,
-      "firstM": 0.55,
-      "gapM": 1.05,
-      "passM": 1.5,
-      "runS": 24,
-      "swapN": 3,
-      "stops": 2,
-      "stepS": 1.3,
-      "retryS": 6,
-      "firstS": 3,
-      "spreadS": 14,
-      "nearM": 420
+      "_": "LA GENTE QUE HACE FILA Y SE MONTA POR TANDAS (`game/feriaGuests.js`), en metros y segundos. Caben los de una tanda entera: la fila se dobla cada `rowN` personas, con `rowM` entre vuelta y vuelta; `offM` a cuánto de la cerca, `firstM` la primera desde el poste de la puerta, `gapM` entre una y otra, `passM` por cuánto se arrima por fuera quien llega, `clearM` lo que se deja libre frente a la salida. `runS` lo que dura la tanda sin vos y `fillS` cuánto más espera a que la fila se llene; `youS`, lo mínimo que anda cuando vos esperás, y `leadS` cuánto después de vos entran los demás. `stepS` cada cuánto pasa uno por el portón, `walkMS` su paso, `boardS` lo que tarda en sentarse, `waitS` cuánto se espera al que falta. `turnS`: la rueda y el pulpo, de carro a carro, y `youK` cuánto se apuran los demás con vos ya arriba. `cableEvery`: el teleférico para cada tantas góndolas, y ahí suben y bajan en las dos estaciones a la vez. `isleK`: de la montaña rusa, cuántos grupos salen a la isla. `sideS`: cuánto se espera a que escojás el carro. `firstS`/`spreadS` el arranque escalonado, `nearM` hasta dónde de la cámara hay gente.",
+      "rowN": 6, "rowM": 1.2, "offM": 1.25, "firstM": 0.55, "gapM": 1.05, "passM": 1.5, "clearM": 2.6,
+      "runS": 26, "fillS": 40, "youS": 7, "leadS": 1.6, "stepS": 0.75, "walkMS": 2.1, "boardS": 1.3, "waitS": 5, "turnS": 2.2, "youK": 1.6,
+      "cableEvery": 4, "isleK": 0.45, "sideS": 9, "firstS": 3, "spreadS": 14, "nearM": 420,
+      "_top": "la fila de la terminal de la isla, sobre su muelle", "top": {"rowN": 4, "rowM": 1, "offM": 0.95}
     },
     "_body": "LA MEDIDA DE LA GENTE: sentada, la persona más grande con afro ocupa 1,66 m de ancho, 3 m de alto desde los pies y 1,6 m de fondo. Todo asiento, techo, baranda y cadena respeta eso (`tools/test-feria-motion.mjs`, medido sobre el modelo tallado)."
   }

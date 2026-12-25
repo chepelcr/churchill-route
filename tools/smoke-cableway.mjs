@@ -12,13 +12,14 @@ await page.waitForFunction(() => window.Game?.state && window.WORLD2D, null, { t
 const out = await page.evaluate(async () => {
   const W = WORLD2D, F = W.FERIA[0], s = Game.state, ppm = W.PX_PER_M, bad = [], log = [];
   Game.setAttract(false); Game.startExplore({ x: F.entrance.x, y: F.entrance.y - 60 });
-  const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { floorAt }] = await Promise.all(["parkWalk", "feriaVisit", "gait", "economy", "feriaRides", "feriaTrip"].map((m) => import(`/src/game/${m}.js`)));
+  const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { floorAt }] = await Promise.all(["parkWalk", "feriaVisit", "gait", "economy", "feriaRides", "feriaTrip"].map((m) => import(m === "gait" ? "/src/avatar/index.js" : `/src/game/${m}.js`)));
   await W.ready((F.x0 + F.x1) / 2, (F.y0 + F.y1) / 2, 1600, 1200);
   s.paused = true; s.p.x = F.x0 - 400;
   const A = W.ATTRACTIONS.find((a) => a.kind === "teleferico"), ride = R.rideAt(A), at = V.toWorld(ride, [-2.6, -7.6, 0]);
   let clock = 1000; R.motionOf(A, ride.V, clock, 0);
   const walk = { place: "feria", phase: "walking", progress: 1, actor: { x: at[0], y: at[1], ang: 0, ph: 0 }, footHeightM: 0, stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(), cameraFacing: 0, cameraPitch: 0.2, lookYaw: 0, lookPitch: 0.2 };
-  const level = floorAt(A.x, A.y), z = () => floorAt(walk.actor.x, walk.actor.y) + walk.footHeightM - level, tick = () => { clock += 1 / 30; R.motionOf(A, ride.V, clock, 0); updateParkWalk(1 / 30); };
+  const level = floorAt(A.x, A.y), z = () => floorAt(walk.actor.x, walk.actor.y) + walk.footHeightM - level, tick = () => { clock += 1 / 30; R.motionOf(A, ride.V, clock, 0); LIFE.advanceFeriaLife(1 / 30, feriaFooting, walk.actor); updateParkWalk(1 / 30); };
+  const LIFE = await import("/src/game/feriaLife.js");
   let feet = null; const run = (until, name) => { let i = 0; for (; i < 7000 && !until(); i++) { tick(); const n = [walk.actor.x / ppm, walk.actor.y / ppm, z()]; if (feet && Math.hypot(...n.map((x, k) => x - feet[k])) > 0.45) bad.push(`brincó: ${name} (${walk.visit?.stage}) ${n.map((x, k) => (x - feet[k]).toFixed(2))}`); feet = n; } if (!until()) bad.push(`no terminó: ${name}`); log.push([name, +(i / 30).toFixed(1), +z().toFixed(1)]); };
   s.parkWalk = walk; s.paused = false; economy.addCoins(100);
   const c0 = economy.coins; if (!V.mountRide(walk, feriaFooting)) bad.push("no se montó");

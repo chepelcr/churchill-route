@@ -5,7 +5,7 @@ import CoinIcon from "./CoinIcon.jsx";
 import Icon from "./Icon.jsx";
 import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
-import { RIDES, chooseExit, entranceHint, exitChoice, leaveFeriaRide, mountRide, rideOffer } from "../game/feriaVisit.js";
+import { RIDES, chooseExit, chooseSide, entranceHint, exitChoice, leaveFeriaRide, mountRide, rideOffer, sideChoice } from "../game/feriaVisit.js";
 import { canWatch, nearNativity, startNativity } from "../game/nativityShow.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect, useState } from "react";
@@ -187,6 +187,10 @@ export default function ParkWalkControls() {
         <span>{t("feria.exitAsk")}</span>
         <button type="button" className="btn primary park-action" onClick={() => chooseExit(walk, "feria")}>{t("feria.exitRamp")}</button>
         <button type="button" className="btn primary park-action" onClick={() => chooseExit(walk, "isla")}>{t("feria.exitIsle")}</button>
+      </>}
+      {sideChoice(trip) && <>
+        <span>{t(trip.ride.form === "carousel" ? "feria.cartAsk" : "feria.sideAsk")}</span>
+        {sideChoice(trip).map((side) => <button type="button" className="btn primary park-action" key={side} onClick={() => chooseSide(walk, side)}>{t("feria.side." + side)}</button>)}
       </>}
       {trip?.feria && trip.stage === "walk" && <span role="status">{t("feria.stopping")}</span>}
       {driving && <span className="park-walk-help">{t("feria.drive")}</span>}

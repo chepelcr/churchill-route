@@ -1,4 +1,5 @@
 import { Group } from "three";
+import { applyLook } from "./look.js";
 import { tunnelPoints } from "../../game/municipalTunnel.js";
 import { inTile } from "./bodies.js";
 import { Faces } from "./geometry.js";
@@ -11,7 +12,7 @@ import { addTunnel } from "./tunnel.js";
 export function buildTile(tile, materials) {
   const group = new Group();
   const terrain = buildTerrain(tile, materials.ground, pools());
-  materials.applyLamps(terrain.material);
+  applyLook(materials.applyLamps(terrain.material), "ground");
   group.add(terrain);
   const figures = new Faces();
   if (tunnelPoints.length && inTile(tile, ...tunnelPoints[0])) addTunnel(figures);

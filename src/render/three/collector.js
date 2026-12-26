@@ -13,6 +13,7 @@
 //   * lo que dejó de entregarse se esconde, y si no vuelve en un rato se libera.
 //
 // Los cuerpos (`queueBody`) se reconocen por su identidad: `bodyAt`/`buildingBody` ya los cachean.
+import { lampsAnd } from "./look.js";
 import { deckRise } from "../../domain/feriaDeck.js";
 import LIGHTS from "../../assets/lights.json" with { type: "json" };
 import {
@@ -151,8 +152,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const lensMesh = new Mesh(new BufferGeometry(), materials.lenses);
   lensMesh.frustumCulled = false;
   group.add(lensMesh);
-  const avatars = createAvatarLayer(group, materials.applyLamps);
-  const crowd = createCrowd(group, materials.applyLamps);
+  const avatars = createAvatarLayer(group, lampsAnd(materials.applyLamps, "skin"));
+  const crowd = createCrowd(group, lampsAnd(materials.applyLamps, "skin"));
   const arrow = createPullArrow(group);
   const beams = createBeams(group), steam = createSteam(group), flow = createFlow(group, materials.applyLamps);
   const playerMesh = solidBatch("jugador", materials.vehicles);

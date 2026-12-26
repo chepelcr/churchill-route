@@ -7,13 +7,14 @@
 //   · la RED DE LUZ del sol en el fondo, y la ESPUMA que sube y baja por la orilla.
 // Tres maneras de saber su hondura: `sea`, contra la cota del fondo de su mosaico; `pool`, la de cada vértice; `flow`, lo que
 // corre por un cauce (`lane`: a lo ancho, a lo largo, a la orilla, espuma; `run`: velocidad y si cae).
-import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Vector2, Vector3, Vector4 } from "three";
+import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Matrix4, Vector2, Vector3, Vector4 } from "three";
 import WATER from "../../assets/water.json" with { type: "json" };
 
 const K = WATER.ink;
 export const waterUniforms = {
   uT: { value: 0 }, uTide: { value: 0 }, uFlat: { value: 0 }, uTop: { value: new Color() }, uBot: { value: new Color() }, uFoam: { value: new Color() },
   uSky: { value: new Color() }, uSun: { value: new Vector3(0, 1, 0) }, uSunInk: { value: new Color() }, uSunK: { value: 0 }, uStorm: { value: 0 }, uNight: { value: 0 }, uWaves: { value: null },
+  uMirror: { value: null }, uMirrorM: { value: new Matrix4() }, uMirrorK: { value: 0 },
 };
 
 // EL TEJIDO DEL AGUA: olitas (normal en rg), la red de luz (b) y las motas de la espuma (a). Se repite sin costura y se arma
@@ -44,7 +45,7 @@ const HEAD = `
   uniform float uT, uTide, uFlat, uSunK, uStorm, uNight; uniform vec3 uTop, uBot, uFoam, uSky, uSun, uSunInk; uniform sampler2D uWaves; uniform vec4 uLook;
   varying vec3 vSea; vec3 waterGlow; float waterSee;
   #ifdef W_SEA
-    uniform sampler2D uBed; uniform vec4 uBedAt; uniform vec2 uBedZ;
+    uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrorK; uniform sampler2D uBed; uniform vec4 uBedAt; uniform vec2 uBedZ;
   #endif
   #ifdef W_POOL
     varying float vDeep;
@@ -116,7 +117,14 @@ const LIGHT = `
       fres *= 0.5;
     #endif
     vec3 lit = mix(outgoingLight, diffuseColor.rgb, uFlat) + waterGlow * mix(0.8, 0.55, uFlat);
-    lit = mix(lit, uSky, fres * (1.0 - uFlat)) + uSunInk * spark * (1.0 - 0.6 * uFlat);
+    vec3 above = uSky;
+    #ifdef W_SEA
+      if (uMirrorK > 0.0 && uFlat < 0.5) { // lo que hay encima del agua, corrido por las olitas y más mientras más lejos
+        vec4 m = uMirrorM * vec4(vSea + vec3(waterTilt.x, 0.0, waterTilt.y) * (0.5 + 3.0 * far), 1.0); vec4 seen = texture2D(uMirror, clamp(m.xy / m.w, 0.002, 0.998));
+        seen.a = clamp(seen.a, 0.0, 1.0) * uMirrorK; above = mix(uSky, seen.rgb, seen.a); fres = max(fres, seen.a * 0.42 * pow(1.0 - clamp(V.y, 0.0, 1.0), 1.5) * (1.0 - waterFoam));
+      }
+    #endif
+    lit = mix(lit, above, fres * (1.0 - uFlat)) + uSunInk * spark * (1.0 - 0.6 * uFlat);
     // desde arriba, el lomo de cada olita recoge un poco de luz: es lo que la hace ver mojada en el mapa
     lit += uFlat * uTop * (tiltLight(waterTilt)) * 0.3;
     outgoingLight = lit; diffuseColor.a = clamp(max(diffuseColor.a, max(fres * 0.9, spark)) * step(0.004, diffuseColor.a), 0.0, 1.0);

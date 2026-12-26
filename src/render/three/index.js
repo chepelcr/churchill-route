@@ -1,4 +1,7 @@
 import { deckRise } from "../../domain/feriaDeck.js";
+import { applyLook, lookUniforms } from "./look.js";
+import { createPost } from "./post.js";
+import { createMirror } from "./mirror.js";
 import { createFeriaDeck } from "./feriaDeck.js";
 import { capturePhoto } from "../../game/photos.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -15,7 +18,7 @@ import { state } from "../../game/state.js";
 import { showFireworks, showOnStage } from "../../game/nativityShow.js";
 import { flash as burstLight, setupFireworks } from "./fireworks.js";
 import { CLOUD, CLOUD_INK, cloudAt, cloudFar } from "../../game/isleWalk.js";
-import { nightLevel, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse } from "../../game/daynight.js";
+import { nightLevel, wetGrip, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse } from "../../game/daynight.js";
 import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
 import { createSea } from "./sea.js";
@@ -148,7 +151,7 @@ export function setupPerspective(canvas) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
   sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.05;
+  sun.shadow.normalBias = 0.05; sun.shadow.radius = EFFECTS.view3d.look.shadowSoft;
   Object.assign(sun.shadow.camera, { left: -SHADOW_M, right: SHADOW_M, top: SHADOW_M, bottom: -SHADOW_M, near: 1, far: 900 });
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sky, sun, sun.target);
@@ -171,19 +174,20 @@ export function setupPerspective(canvas) {
     fx: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.45, depthWrite: false }),
   };
   // el suelo de cerca, pintado por el compositor del lienzo en trozos de 80 m, con la calzada un cordón más abajo
-  lamps3d.apply(materials.structures);
-  lamps3d.apply(materials.vehicles);
+  applyLook(lamps3d.apply(materials.structures), "wall");
+  applyLook(lamps3d.apply(materials.vehicles), "body");
   lamps3d.apply(materials.veiled);
   Object.assign(materials, createGloss(lamps3d.apply, Math.min(renderer.capabilities.getMaxAnisotropy(), software ? 4 : EFFECTS.view3d.groundAnisotropy)));
   const pixelSets = new Map();
   materials.pixels = (name) => {
-    if (!pixelSets.has(name)) { const S = MATERIALS.voxelSkin[name]; const solid = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }); lamps3d.apply(solid); pixelSets.set(name, { solid: pixelSkin(solid, S), glow: pixelSkin(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), S) }); }
+    if (!pixelSets.has(name)) { const S = MATERIALS.voxelSkin[name]; const solid = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }); lamps3d.apply(solid); pixelSets.set(name, { solid: applyLook(pixelSkin(solid, S), name === "flora" ? "leaf" : name === "isla" ? "stone" : "wall"), glow: pixelSkin(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }), S) }); }
     return pixelSets.get(name);
   };
   const groundDetail = createGroundDetail(materials.structures, lamps3d.apply);
   scene.add(groundDetail.group);
   // EL AGUA, una sola para todo (`water.js`): el mar y las piscinas
   const sea = createSea(scene, renderer, lamps3d.apply);
+  const post = createPost(renderer), mirror = createMirror(renderer);
   const feriaDeck = createFeriaDeck(lamps3d.apply, Math.min(renderer.capabilities.getMaxAnisotropy(), software ? 4 : EFFECTS.view3d.groundAnisotropy));
   scene.add(feriaDeck.group);
   // lo que se levanta, recolectado de los pintores del lienzo cada cuadro alrededor de lo que se mira; lo que anda
@@ -199,7 +203,7 @@ export function setupPerspective(canvas) {
   let lost = false, lastStreamTile;
   layer.addEventListener("webglcontextlost", (event) => { event.preventDefault(); lost = true; });
   layer.addEventListener("webglcontextrestored", () => { lost = false; });
-  const skyColor = new Color();
+  const skyColor = new Color(), mistInk = new Color();
 
   function stream(x, y) {
     const radius = range * W.PX_PER_M;
@@ -446,6 +450,10 @@ export function setupPerspective(canvas) {
       // EL CIELO PRIMERO, el mundo encima: la niebla del mundo se funde con el horizonte de la bóveda
       cloudInk.set(CLOUD_INK).multiplyScalar(mix(1, 0.13, darkness)).lerp(sky3d.horizon, 0.3);
       fog.color.copy(sky3d.horizon).lerp(cloudInk, cloudK);
+      const Q = tuning.quality(), dusk = Math.max(0, 1 - Math.abs(ray.z ?? 1) * 2.2) * sunlight();
+      lookUniforms.uLookK.value = Q.post ? haze : 0; lookUniforms.uLookWet.value = clamp((1 - wetGrip()) * 2.6, 0, 1);
+      lookUniforms.uLookSun.value.copy(sun.position).sub(sun.target.position).normalize(); lookUniforms.uLookInk.value.copy(sun.color).multiplyScalar(sun.intensity * 0.32); lookUniforms.uLookSky.value.copy(sky3d.horizon);
+      const paint = () => {
       renderer.autoClear = false;
       renderer.setClearColor(sky3d.horizon, 1);
       renderer.clear();
@@ -456,7 +464,17 @@ export function setupPerspective(canvas) {
       renderer.render(scene, camera);
       scene.background = flatSky;
       renderer.autoClear = true;
-    } else renderer.render(scene, camera);
+      };
+      if (post && Q.post) {
+        const M = EFFECTS.view3d.post.mist;
+        post.frame(camera, { k: haze, night: darkness, ao: !!Q.ao, samples: Q.msaa ?? 4, groundY: W.groundZAt(focusX, focusY), sunDir: lookUniforms.uLookSun.value, sunInk: lookUniforms.uLookInk.value,
+          mist: mix(mix(M.clear, M.dusk, dusk), M.night, darkness) + M.storm * lookUniforms.uLookWet.value, mistInk: mistInk.copy(sky3d.horizon).multiplyScalar(0.9) }, paint);
+      } else paint();
+      // el espejo va al final: lee las sombras de este cuadro y sirve para el que sigue
+      const EX = camera.position.x * W.PX_PER_M, EY = camera.position.z * W.PX_PER_M;
+      if (post && Q.reflect && sea.near(EX, EY, EFFECTS.view3d.mirror.nearM)) mirror.update(scene, camera, sea.levelAt(EX, EY), (on) => sea.show(!on));
+      else mirror.off();
+    } else { lookUniforms.uLookK.value = 0; renderer.render(scene, camera); }
     // la foto a pie o la de la vuelta en el carrusel: las dos son lo que está en pantalla
     if (state.nativityShow?.photo) capturePhoto(state.nativityShow.photo, renderer.domElement, "faro");
     else capturePhoto(state.parkWalk?.photo || state.parkWalk?.visit?.snap, renderer.domElement, state.parkWalk?.place === "feria" ? "feria" : "mora");
@@ -514,6 +532,7 @@ export function setupPerspective(canvas) {
     const above = camera.position.y - gz;
     const near = clamp((above - TALLEST_M) * 0.5, 0.09, 40);
     if (Math.abs(camera.near - near) > 0.05) { camera.near = near; camera.updateProjectionMatrix(); }
+    lookUniforms.uLookK.value = 0;
     // LA LUZ ES LA DEL LIENZO (`render/lightModel.js`): la de día, multiplicada por la misma luz del cielo que
     // multiplica el suelo —así un carro de noche se ve como el asfalto que pisa— y los focos de las lámparas
     // cercanas encima, que sí alumbran lo que se levanta y tiran su sombra

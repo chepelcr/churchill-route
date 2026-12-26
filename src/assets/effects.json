@@ -812,6 +812,29 @@
     "stills": {"_": "LO QUIETO DE LA ISLA DE LA FERIA —la montaña rusa con su isla, la Tuca Loca, el teleférico— se arma en hilos aparte (`three/stills.js`, a lo sumo `threads`): se empieza cuando el jugador está a `warmM` metros, entra a la escena de a `chunksPerFrame` trozos por cuadro (`hurryChunks` detrás de la pantalla de carga y en los menús, donde no se ven), y se suelta al alejarse más de `keepM`. Lo de adentro de los cerros —salones, túneles y balcones— es otro pedido: se hace al llegar el ojo a `insideM` metros de un salón, la llegada no lo espera, y de más lejos no se dibuja.", "warmM": 1100, "insideM": 105, "keepM": 1500, "chunksPerFrame": 3, "hurryChunks": 24, "threads": 2,
       "_lod": "DE LEJOS, MENOS CARAS (`three/geometry.js → sectors`): la isla va en cuadros de `sectorM` metros, y cada uno se dibuja con el nivel que le toca por su distancia al ojo: entera hasta `farM[0]`, y después con los vértices juntados en cubos de `cells[i]` metros (`quality.<nivel>.lodK` acerca o aleja esas distancias). `holdK`, cuánto más lejos hay que irse para bajar de nivel que para subirlo, y así no parpadea en el borde. De lejos queda un bombillo de cada `bulbEvery`, `bulbK` veces más grande.",
       "lod": {"sectorM": 36, "cells": [0.3, 0.7, 1.5], "farM": [45, 100, 190], "holdK": 1.12, "bulbEvery": 3, "bulbK": 1.6}},
+    "post": {
+      "_": "EL REVELADO de la escena con la cámara abajo o libre (`three/post.js`); quién lo lleva lo dice `quality.<nivel>.post`. `film`: tono de película (ACES), cuánto se mezcla (`k`), la exposición de día y de noche (`night`: la curva hunde lo oscuro, así que de noche sólo toca lo que está alumbrado) y el color. `bloom`: el resplandor de lo que pasa de `cut`, de día y de noche. `ao`: la sombra de contacto, hasta `radiusM` de un rincón. `mist`: la neblina baja, que se hace rala en `tallM`: cuánta hay despejado, al atardecer, de noche y con lluvia, por metro.",
+      "film": { "k": 0.62, "exposure": 0.78, "night": 1.15, "colour": 1.1 },
+      "bloom": { "levels": 5, "cut": 0.92, "day": 0.1, "night": 0.55 },
+      "ao": { "k": 0.85, "radiusM": 0.9, "taps": 10, "farM": 70, "ink": [0.2, 0.2, 0.3] },
+      "mist": { "tallM": 5, "sunK": 0.7, "most": 0.5, "clear": 0.0006, "dusk": 0.0028, "night": 0.0018, "storm": 0.007 }
+    },
+    "mirror": { "_": "EL REFLEJO DEL MAR (`three/mirror.js`), con `quality.<nivel>.reflect`: el mundo pintado al revés a `widthPx` de ancho cada `every` cuadros, con el ojo a menos de `eyeM` sobre el agua y mar a menos de `nearM`; `k`, cuánto se ve.", "widthPx": 640, "every": 2, "eyeM": 40, "nearM": 90, "k": 0.85 },
+    "look": {
+      "_": "CÓMO RESPONDE CADA MATERIAL A LA LUZ (`three/look.js`), hasta `farM` del ojo. Por clase: `bump` el relieve del grano (mapa de normales), que se repite cada `scaleM` metros; `tone` cuánto aclara u oscurece; `gloss` el brillo del sol según su rugosidad; `wet`: se moja con la lluvia; `rim` el canto de luz; `through` la luz que atraviesa, teñida de `tint`.",
+      "farM": 55,
+      "shadowSoft": 2.2, "_shadowSoft": "qué tan difuso es el borde de la sombra del sol, en texeles de su mapa.",
+      "kinds": {
+        "ground": { "bump": 0.5, "scaleM": 2.6, "tone": 0.1, "gloss": 0.22, "wet": true },
+        "sand": { "bump": 0.75, "scaleM": 3.4, "tone": 0.12, "gloss": 0.12, "wet": true },
+        "wall": { "bump": 0.28, "scaleM": 1.9, "tone": 0.07, "gloss": 0.1 },
+        "stone": { "bump": 0.8, "scaleM": 0.9, "tone": 0.16, "gloss": 0.16, "wet": true },
+        "wood": { "bump": 0.4, "scaleM": 1.4, "tone": 0.1, "gloss": 0.3, "wet": true },
+        "leaf": { "bump": 0.4, "scaleM": 1.1, "tone": 0.1, "through": 0.75, "tint": [1.25, 1.35, 0.55] },
+        "skin": { "rim": 0.5, "through": 0.4, "tint": [1.3, 0.85, 0.7] },
+        "body": { "rim": 0.45 }
+      }
+    },
     "groundAnisotropy": 8, "_groundAnisotropy": "EL FILTRO ANISOTRÓPICO DE LAS TEXTURAS DEL SUELO 3D (nunca más del que permite la tarjeta): lo que afila el suelo visto de costado, a pie y en el dron. Con un dibujante por software se queda en 4, que allá cada muestra cuesta (`three/index.js`).",
     "pixelRatio": {"touch": 2, "desktop": 2}, "_pixelRatio": "CUÁNTOS PÍXELES POR PÍXEL CSS PINTA LA ESCENA 3D, como mucho (y nunca más que el lienzo 2D, que sigue el ajuste de resolución). En un teléfono iba a 1,5 «porque la diferencia no se ve»: sí se veía, el suelo y la gente borrosos y a escalones en una pantalla de densidad 3.",
     "cameras": {
@@ -837,8 +860,8 @@
   },
   "_quality": "`pitchPxM`: texeles por metro de la cancha de un estadio vista de cerca (`three/ground.js`). `stands`: qué parte de la gente de las graderías se pinta. LA CALIDAD GRÁFICA, el ajuste que el jugador escoge en Ajustes → Gráficos: es el MISMO nivel que `resolution` (alta/media/baja, guardado en `tuning.resolution`), y aquí dice qué enciende cada uno para que el juego se vea bien en un teléfono de gama alta, media o baja. `world`: `3d` es el mundo mixto —lo refinado en 3D sobre el lienzo— y `2d` apaga todo lo 3D y no carga Three. `pixelRatio3d`: los píxeles por píxel CSS de la escena 3D, como mucho (`view3d.pixelRatio` sigue siendo el techo). `clouds`: las nubes de vóxeles que cruzan sobre el mapa (`c2d/clouds.js`); `cloudShadows`: su sombra en el suelo (`c2d/skycover.js`); `stars`: la fracción de estrellas del cielo 3D. `claim3d`: qué del mundo va a la escena 3D — `all` es TODO lo que ya se levanta por los cinco caminos del sumidero (edificios, árboles, faroles, mobiliario, además del tráfico, la gente y tu vehículo), `zones` sólo lo de `render-zones.json`. `?render=2d`/`?render=3d` pasan por encima del nivel para esa visita.",
   "quality": {
-    "alta":  {"farTexK": 2, "seaK": 1, "lodK": 1, "stands": 1, "walkShadowPx": 2048, "feriaWalkers": 34, "isleWalkers": 16, "standBodies": 240, "pitchPxM": 42, "lampLights": 8, "lampShadows": 1, "claim3d": "all", "world": "3d", "pixelRatio3d": 2, "clouds": true, "cloudShadows": true, "stars": 1},
-    "media": {"farTexK": 1.6, "seaK": 0.6, "lodK": 0.75, "stands": 0.7, "walkShadowPx": 1024, "feriaWalkers": 22, "isleWalkers": 11, "standBodies": 90, "pitchPxM": 30, "lampLights": 6, "lampShadows": 1, "claim3d": "all", "world": "3d", "pixelRatio3d": 1.5, "clouds": true, "cloudShadows": true, "stars": 0.6},
+    "alta":  {"post": true, "ao": true, "reflect": true, "msaa": 4, "farTexK": 2, "seaK": 1, "lodK": 1, "stands": 1, "walkShadowPx": 2048, "feriaWalkers": 34, "isleWalkers": 16, "standBodies": 240, "pitchPxM": 42, "lampLights": 8, "lampShadows": 1, "claim3d": "all", "world": "3d", "pixelRatio3d": 2, "clouds": true, "cloudShadows": true, "stars": 1},
+    "media": {"post": true, "ao": false, "reflect": false, "msaa": 2, "farTexK": 1.6, "seaK": 0.6, "lodK": 0.75, "stands": 0.7, "walkShadowPx": 1024, "feriaWalkers": 22, "isleWalkers": 11, "standBodies": 90, "pitchPxM": 30, "lampLights": 6, "lampShadows": 1, "claim3d": "all", "world": "3d", "pixelRatio3d": 1.5, "clouds": true, "cloudShadows": true, "stars": 0.6},
     "baja":  {"seaK": 0.5, "lodK": 0.55, "stands": 0.45, "walkShadowPx": 1024, "feriaWalkers": 12, "isleWalkers": 6, "standBodies": 0, "pitchPxM": 0, "lampLights": 0, "lampShadows": 0, "claim3d": "zones", "world": "2d", "pixelRatio3d": 1, "clouds": false, "cloudShadows": false, "stars": 0.4}
   },
   "_resolution": "LA RESOLUCIÓN DEL LIENZO, que el jugador escoge en Ajustes (`tuning.resolution` → `c2d/gfx.js → setupCanvas`). Es CUÁNTOS píxeles de lienzo hay por píxel CSS, con el `devicePixelRatio` del aparato como techo: un teléfono en horizontal mide ~900x400 CSS y a 2× el juego rasteriza 1,4 millones de píxeles por cuadro — todo relleno, sombra y trazo cuesta en proporción a eso, y en un WebView de gama media es lo que más pesa. A 1,5× es el 56 % de los píxeles y a 1× el 25 %. NO toca el encuadre ni la geometría, sólo la nitidez: el mundo es el mismo y se ve un poco más suave. El APK arranca en `defaultNative` y la web en `defaultWeb`; desde el 2026-12-19 los dos arrancan en `alta` (todo encendido) y quien tenga un teléfono que no aguante la baja en Ajustes.",

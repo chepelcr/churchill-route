@@ -2,6 +2,7 @@
 // que baja hasta la calle, con un mosaico de tablas (`c2d/feriaDeck.js → paintBoardTile`) que se repite: nítido en todo el lote. Lo que lo sostiene y la
 // baranda los entrega el recolector. En el MUNDO MIXTO las tablas las pinta el lienzo de abajo, así que aquí la malla sólo
 // escribe profundidad: sin ella, la viga y los pilotes de debajo se verían a través del piso.
+import { applyLook } from "./look.js";
 import {
   CanvasTexture, Color, DoubleSide, Float32BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, Vector2,
 } from "three";
@@ -62,7 +63,7 @@ export function createFeriaDeck(applyLamps, anisotropy) {
     const map = new CanvasTexture(canvas);
     map.wrapS = map.wrapT = RepeatWrapping; map.colorSpace = SRGBColorSpace; map.anisotropy = anisotropy;
     const m = new MeshLambertMaterial({ map, vertexColors: true, side: DoubleSide });
-    applyLamps(m);
+    applyLook(applyLamps(m), "wood");
     return m;
   }
   function build(lot) {

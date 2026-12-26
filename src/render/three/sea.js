@@ -93,6 +93,10 @@ export function createSea(scene, renderer, applyLamps) {
   }
   const all = () => [...[...sheets.values()].map((s) => s.mesh), ...[...baths.values()].map((b) => b.water)];
   return {
+    /** ¿Hay mar a menos de `m` metros de este punto? */
+    near(x, y, m) { const r = m * ppm, v = { x0: x - r, y0: y - r, x1: x + r, y1: y + r }; for (const s of sheets.values()) if (s.wetIn(v)) return true; return false; },
+    /** La cota del agua frente a este punto, en metros. */
+    levelAt: (x, y) => waterLevel(W.groundZAt(x, y)) + tideNow(),
     /** Con la cámara abajo: las láminas de lo que alcanza a verse. */
     update(x, y, rangeM, t, horizon) { tint(t, horizon); U.uFlat.value = 0; resident(x - rangeM * ppm, y - rangeM * ppm, x + rangeM * ppm, y + rangeM * ppm); },
     show(on) { for (const o of all()) o.visible = on; for (const b of baths.values()) b.group.visible = on; },

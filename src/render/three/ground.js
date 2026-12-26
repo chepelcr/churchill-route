@@ -19,6 +19,7 @@
 // —el tráfico, el jugador, quien cruza— baja con ella (`dropAt`, que el recolector suma a la cota del suelo);
 // lo que se para en la acera, en una parcela o en el parque se queda donde estaba. Las calles de tierra, de
 // lastre y los puentes quedan a ras, como en el lienzo.
+import { applyLook, lampsAnd } from "./look.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import {
   CanvasTexture, Color, ConstantAlphaFactor, CustomBlending, DataTexture, Float32BufferAttribute, Group, LinearFilter,
@@ -478,7 +479,7 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     geo.rotateX(-Math.PI / 2);
     for (let v = 0; v < pos.count; v++) { const x = cx + pos.getX(v) * ppm, y = cy + pos.getZ(v) * ppm; const basin = [[0, 0], [W.CELL, 0], [-W.CELL, 0], [0, W.CELL], [0, -W.CELL]].some(([a, b]) => poolAt(x + a, y + b)); pos.setY(v, basin ? W.groundZAt(x, y) - POOL.depthM[1] - 1 : Math.min(W.groundZAt(x, y) - 0.06, lowAt(x, y))); }
     geo.computeVertexNormals();
-    const mesh = new Mesh(geo, applyLamps(new MeshLambertMaterial({ map: tex }))); mesh.receiveShadow = true; mesh.position.set(cx / ppm, 0, cy / ppm); mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+    const mesh = new Mesh(geo, applyLook(applyLamps(new MeshLambertMaterial({ map: tex })), "sand")); mesh.receiveShadow = true; mesh.position.set(cx / ppm, 0, cy / ppm); mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     return { mesh, tex };
   }
   // …con su canto y su piedra. `canvas`: el piso de arriba, ya sin la arena
@@ -487,7 +488,7 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     const mg = mc.getContext("2d", { willReadFrequently: true }); mg.drawImage(canvas, 0, 0, KERB_N, KERB_N);
     const rgba = mg.getImageData(0, 0, KERB_N, KERB_N).data, mask = new Uint8Array(KERB_N * KERB_N); for (let p = 0; p < mask.length; p++) mask[p] = rgba[p * 4 + 3];
     const faces = kerbWalls(mask, w.i, w.j, w.hilly, true), x0 = w.i * CHUNK_PX, y0 = w.j * CHUNK_PX, meshes = [mesh], shared = [];
-    const rocks = coastRocks(x0, y0, x0 + CHUNK_PX, y0 + CHUNK_PX, faces, applyLamps);
+    const rocks = coastRocks(x0, y0, x0 + CHUNK_PX, y0 + CHUNK_PX, faces, lampsAnd(applyLamps, "stone"));
     if (faces.positions.length) { const m = faces.mesh(wallMaterial); m.castShadow = m.receiveShadow = true; shared.push(m); }
     shared.push(...rocks);
     return { meshes, texs: [tex], shared };
@@ -515,7 +516,7 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     const bays = KERB_M > 0 ? [...centroBaysInView({ x0, y0, x1: x0 + CHUNK_PX, y1: y0 + CHUNK_PX }), ...puntaBays(x0, y0)] : [];
     if (!roads.length && !bays.length) {
       const tex = texture(canvas), mesh = chunkMesh(w.i, w.j, tex, hilly, lighting);
-      applyLamps(mesh.material);   // un trozo sin calle —la playa, el tablado de la feria— también se alumbra
+      applyLook(applyLamps(mesh.material), "ground");   // un trozo sin calle —la playa, el tablado de la feria— también se alumbra
       group.add(mesh);
       return { meshes: [mesh], texs: [tex], mask: null };
     }
@@ -535,8 +536,8 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     for (let p = 0; p < mask.length; p++) mask[p] = rgba[p * 4 + 3];
     const texUp = texture(upper), texDown = texture(canvas);
     const up = chunkMesh(w.i, w.j, texUp, hilly, lighting), down = chunkMesh(w.i, w.j, texDown, hilly, lighting, KERB_M);
-    applyLamps(up.material);
-    applyLamps(down.material);
+    applyLook(applyLamps(up.material), "ground");
+    applyLook(applyLamps(down.material), "ground");
     const faces = kerbWalls(mask, w.i, w.j, hilly);
     const meshes = [up, down];
     let walls = null;
@@ -588,7 +589,7 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     for (let v = 0; v < pos.count; v++) pos.setY(v, W.groundZAt(cx + pos.getX(v) * ppm, cy + pos.getZ(v) * ppm) + LIFT_M + 0.004);
     geo.computeVertexNormals();
     const mat = new MeshLambertMaterial({ map: texture(canvas), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
-    applyLamps(mat);
+    applyLook(applyLamps(mat), "ground");
     const mesh = new Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.position.set(cx / ppm, 0, cy / ppm);

@@ -439,3 +439,44 @@ class BootTests(unittest.TestCase):
         self.assertGreater(self.view["preload"]["viewPx"], 0)
         self.assertLessEqual(self.view["preload"]["extraMaxS"], 4,
                              "quien va a Historia no paga una espera larga por la feria")
+
+
+class Looks(unittest.TestCase):
+    """El revelado, el espejo del mar y cómo responde cada material a la luz: una perilla que falta entra al sombreador como 0."""
+
+    def setUp(self):
+        with open(os.path.join(ROOT, "src/assets/effects.json"), encoding="utf-8") as fh:
+            self.fx = json.load(fh)
+        self.v = self.fx["view3d"]
+        self.code = {}
+        three = os.path.join(ROOT, "src/render/three")
+        for name in os.listdir(three):
+            if name.endswith(".js"):
+                with open(os.path.join(three, name), encoding="utf-8") as fh:
+                    self.code[name[:-3]] = fh.read()
+
+    @staticmethod
+    def knobs(d):
+        return {k for k in d if not k.startswith("_")}
+
+    def test_the_post_knobs_are_defined_and_alive(self):
+        for part, knobs in self.v["post"].items():
+            if part.startswith("_"):
+                continue
+            used = set(re.findall(rf"\bP\.{part}\.(\w+)", self.code["post"]))
+            if part == "mist":
+                used |= set(re.findall(r"\bM\.(\w+)", self.code["index"])) & {"clear", "dusk", "night", "storm"}
+            self.assertEqual(used, self.knobs(knobs), part)
+
+    def test_the_mirror_knobs_are_defined_and_alive(self):
+        used = set(re.findall(r"\bM\.(\w+)", self.code["mirror"])) | set(re.findall(r"view3d\.mirror\.(\w+)", self.code["index"]))
+        self.assertEqual(used, self.knobs(self.v["mirror"]))
+
+    def test_every_material_response_is_worn(self):
+        text, reads = "\n".join(self.code.values()), set(re.findall(r"\bK\.(\w+)", self.code["look"]))
+        for k in self.knobs(self.v["look"]["kinds"]):
+            self.assertIn(f'"{k}"', text)
+            self.assertEqual(self.knobs(self.v["look"]["kinds"][k]) - reads, set(), k)
+
+    def test_the_low_quality_pays_for_none_of_it(self):
+        self.assertFalse(any(self.fx["quality"]["baja"].get(k) for k in ("post", "ao", "reflect")))

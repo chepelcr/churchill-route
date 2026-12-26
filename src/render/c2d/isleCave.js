@@ -60,7 +60,8 @@ export function goldOf(V) {
 }
 
 /** Con qué color queda la peña `ink` en el punto `p`, viendo hacia `n`. */
-export function rockLight(V) {
+// `wooden` (`isle.gold.wood`): la madera toma la claridad del oro pero poco de su tinte (`tintK`) y con su tope (`maxK`): entera, salía anaranjada.
+export function rockLight(V, wooden) {
   const S = V.isle.gold, K = V.isle.inks, W = V.isle.woods, air = [tone(K.caveAir), tone(K.woodsAir)], E = V.isle.hollow.relic, L = goldOf(V).map((g) => ({ p: g.p.map((x, k) => x + g.n[k] * g.k), ink: tone(S.lightInk), r: S.reachM * Math.sqrt(g.k), w: S.power }));
   L.push({ p: [E.at[0], E.at[1], E.zM + 3], ink: tone(K.fire), r: S.reachM * 1.4, w: S.power });
   // el bosque de adentro: la claridad que baja de la bóveda, y sus hongos que alumbran
@@ -70,6 +71,7 @@ export function rockLight(V) {
     const wood = max(0, min(1, (2 - hypot((p[0] - W.at[0]) / W.rM[0], (p[1] - W.at[1]) / W.rM[1])) * 1.5)), c = air[0].map((x, k) => x + (air[1][k] - x) * wood);
     // (sin vectores de por medio: son cien mil puntos por cincuenta luces)
     for (const g of L) { const x = g.p[0] - p[0], y = g.p[1] - p[1], z = g.p[2] - p[2], l = hypot(x, y, z); if (l > g.r * 4) continue; const f = x * n[0] + y * n[1] + z * n[2], k = g.w / (1 + (l / g.r) ** 2) ** 1.5 * (0.4 + 0.6 * (both ? Math.abs(f) : max(0, f)) / (l || 1)); for (let q = 0; q < 3; q++) c[q] += g.ink[q] * k; }
+    if (wooden) { const m = (c[0] + c[1] + c[2]) / 3; return hex(tone(ink).map((x, q) => x * min(wooden.maxK, m + (c[q] - m) * wooden.tintK))); }
     return hex(tone(ink).map((x, q) => x * min(1.35, c[q])));
   };
 }

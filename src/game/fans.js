@@ -7,7 +7,7 @@
 // (`three/crowdBodies.js`) y el sprite del lienzo (`c2d/avatar2d.js`). Cuánto dura y qué tan seguido sale cada gesto,
 // `content/football.json → stands.clips`.
 import FOOTBALL from "../content/football.json" with { type: "json" };
-import { boneMatrices, legScale, reachArms, benchPose, gaitPose, newGait, restPose } from "../avatar/index.js";
+import { boneMatrices, reachArms, benchPose, gaitPose, newGait, restPose } from "../avatar/index.js";
 
 const ST = FOOTBALL.stands, TAU = Math.PI * 2;
 const clamp = (v) => Math.max(0, Math.min(1, v)), smooth = (k) => k * k * (3 - 2 * k), mix = (a, b, k) => a + (b - a) * k;
@@ -53,10 +53,10 @@ export const FAN_CLIPS = [...Object.keys(SITS), ...Object.keys(UPS)];
 /** La pose de `clip` en el punto `k` (0…1) de su vuelta, sobre el modelo `rig`/`joints`; el asiento (o los pies, de pie) en 0. */
 export function fanPose(rig, joints, clip, k, out = restPose()) {
   const w = k * TAU;
-  if (UPS[clip]) { gaitPose(newGait(), rig, out, { arms: UPS[clip], ph: w }); out.scale = null; out.offset = null; return out; }
+  if (UPS[clip]) { gaitPose(newGait(), rig, out, { arms: UPS[clip], ph: w }); out.scale = null; return out; }
   benchPose(rig, out, ST.sit);
-  out.scale = legScale(out);
-  const hands = SITS[clip](out.rot, w), { T, R } = boneMatrices(joints, out);
+  out.scale = null;
+  const hands = SITS[clip](out.rot, w), { at: T, R } = boneMatrices(joints, out);
   const wide = Math.abs(T[4][2] - T[7][2]) / 2, mid = (T[4][2] + T[7][2]) / 2, deep = rig.chestFront || 5;
   const targets = hands({
     // sobre el muslo, a `u` del camino a la rodilla

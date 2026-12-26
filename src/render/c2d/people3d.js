@@ -1,3 +1,4 @@
+import { barGrips, toReach, wheelGrips } from "../../domain/steering.js";
 import { dressForVilla } from "../../avatar/holiday.js";
 // LA GENTE EN 3D — el mismo lenguaje que el DJ de la feria: piernas, torso con la camisa de SU
 // color, cabeza y pelo, levantados con la perspectiva de la casa y con su sombra al sol.
@@ -34,14 +35,18 @@ const PLAYER_RIDER = {}; // el dueño de tu chofer en la capa 3D: uno solo, vaya
  * derecha es el +v del vehículo.
  */
 function gripsOf(d, u, v, feet, hwM, hhM, steer) {
-  const [hu, hv, hz] = d.hands, out = {}, v0 = d.handsOnSeat ? v : 0; // el timón frente a su asiento (el tráfico)
+  const [hu, hv, hz] = d.hands, v0 = d.handsOnSeat ? v : 0, from = [u, v, feet]; // el timón frente a su asiento (el tráfico)
+  if (d.wheel) return toReach(wheelGrips([d.wheel.at[0] * hwM, v0, d.wheel.at[1]], d.wheel, steer?.wheel || 0), from);
+  const turned = ([x, y, z]) => {
+    if (!steer) return [x, y, z];
+    const pu = steer.at * hwM, du = x - pu, c = Math.cos(steer.ang), sn = Math.sin(steer.ang);
+    return [pu + du * c - y * sn, du * sn + y * c, z];
+  };
+  if (d.bar) return toReach(barGrips(d.bar.map(([x, y, z]) => [x * hwM, y * hhM, z]), d.barRM, turned), from);
+  const out = {};
   for (const [side, s] of [["R", 1], ["L", -1]]) {
-    let hand = [hu * hwM, v0 + s * hv * hhM];
-    if (steer) {
-      const pu = steer.at * hwM, du = hand[0] - pu, c = Math.cos(steer.ang), sn = Math.sin(steer.ang);
-      hand = [pu + du * c - hand[1] * sn, du * sn + hand[1] * c];
-    }
-    out[side] = [hand[0] - u, hz - feet, hand[1] - v];
+    const [x, y] = turned([hu * hwM, v0 + s * hv * hhM, hz]);
+    out[side] = [x - u, hz - feet, y - v];
   }
   return out;
 }
@@ -349,7 +354,7 @@ export function seatPerson(R, owner, look, d, D, ink, hwM, hhM, steer = null, op
   if (!open) return true;
   // EN EL LIENZO, DESDE ARRIBA COMO LO VE LA CÁMARA: el vehículo se ve desde arriba y quien lo maneja también,
   // con las manos en el manubrio. El giro del manubrio va de a 0,1 rad: cada giro distinto es un horneado
-  const turn = steer ? { ...steer, ang: Math.round(steer.ang * 10) / 10 } : null;
+  const turn = steer ? { ...steer, ang: Math.round(steer.ang * 10) / 10, wheel: Math.round((steer.wheel || 0) * 5) / 5 } : null;
   const reach = d.hands ? gripsOf(d, u, v, feet, hwM, hhM, turn) : null;
   R.at(zl + th + 2 * hr + z0, () => {
     const base = R.P(u, v, 0);

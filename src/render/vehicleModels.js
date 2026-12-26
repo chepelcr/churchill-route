@@ -1,5 +1,7 @@
 import { VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import ACTORS from "../assets/actors.json" with { type: "json" };
+import REGISTRY from "../assets/vehicles.json" with { type: "json" };
+import { wheelAt, wheelLines } from "../domain/steering.js";
 const V3D = ACTORS.vehicle3d;
 
 /** Una receta de cajas (`body3d`) sobre el aparejo: `at`/`size` en fracciones del vehículo, `z` en
@@ -9,6 +11,17 @@ const V3D = ACTORS.vehicle3d;
 export function rigBoxes(R, recipe, hwM, hhM, color, zk = 1, steer = null) {
   const sc = steer ? Math.cos(steer.ang) : 1, ss = steer ? Math.sin(steer.ang) : 0, pu = steer ? steer.at * hwM : 0;
   for (const b of recipe) {
+    if (b.steering) {
+      // EL VOLANTE, redondo y en metros (`domain/steering.js`): la misma cuenta que lleva las manos de quien maneja
+      const D = V3D.details, W = b.steering, c = [W.at[0] * hwM, b.v * hhM, W.at[1] * zk], w = { ...W, rM: W.rM * zk, tubeM: W.tubeM * zk, columnM: (W.columnM ?? 0.3) * zk };
+      R.at(c[2] + w.rM, () => {
+        const L = wheelLines(c, w, steer?.wheel || 0);
+        if (W.race) return raceWheel(R, c, w, steer?.wheel || 0, color, L.column);
+        R.line(L.column, w.tubeM * 1.3, color(D.ink)); for (const p of L.spokes) R.line(p, w.tubeM * 0.8, color(D.steel)); R.line(L.rim, w.tubeM, color(W.ink || D.ink));
+        R.ball(c, w.tubeM * 1.5, color(D.ink), 8);
+      });
+      continue;
+    }
     if (b.tube) {
       // UN TUBO (`tube`: [[u, v, z], [u, v, z]], el cuadro de la bici): en el lienzo un trazo, en 3D un prisma. Con `steer`
       // gira sobre la pipa como las cajas
@@ -462,7 +475,6 @@ function jeep(base, H) {
     box(-0.38, 0, 0.025, 0.84, 1.8, 1.86, ink),
     // los asientos y el timón, del lado de quien maneja
     ...sides(s => [box(0.08, s * 0.38, 0.12, 0.3, 0.72, 0.85, seat), box(-0.06, s * 0.38, 0.03, 0.3, 0.85, 1.32, seat)]),
-    tube([0.4, -0.38, 1.02], [0.31, -0.38, 1.1], 0.04, ink), box(0.3, -0.38, 0.015, 0.2, 1.04, 1.15, ink),
   ];
 }
 
@@ -492,7 +504,8 @@ function tuktuk(base, H) {
     box(0.38, 0, 0.12, 0.62, 0.45, 0.52, paint),
     box(0.36, 0, 0.1, 0.46, 0.52, 0.95, seat),
     box(0.22, 0, 0.03, 0.62, 0.95, 1.5, seat),
-    tube([0.7, 0, 1.0], [0.63, 0, 1.27], 0.04, ink), box(0.62, 0, 0.03, 0.5, 1.25, 1.32, ink),
+    tube([0.7, 0, 1.0], [0.63, 0, 1.27], 0.04, ink), tube([0.62, -0.3, 1.29], [0.62, 0.3, 1.29], 0.035, steel),
+    ...sides(s => [tube([0.62, s * 0.28, 1.29], [0.6, s * 0.5, 1.27], 0.055, ink)]),
     // la caja de pasajeros: costados con su franja, el respaldo, la banca a cuadros y las calaveras
     ...sides(s => [
       box(-0.38, s * 0.9, 0.6, 0.05, 0.45, 1.0, paint),
@@ -573,7 +586,6 @@ function iceCreamVan(base, H) {
     box(1.04, 0, 0.004, 0.15, 0.33, 0.4, cream),
     // el tablero, el timón, el asiento y su respaldo
     box(0.86, 0, 0.05, 0.84, 0.48, 1.05, ink),
-    tube([0.86, 0, 0.88], [0.75, 0, 1.0], 0.04, ink), box(0.73, 0, 0.015, 0.24, 0.96, 1.08, ink),
     box(0.5, 0, 0.1, 0.5, 0.48, 0.62, seat),
     box(0.38, 0, 0.03, 0.5, 0.62, 1.25, seat),
     // EL RÓTULO, con CHURCHILL adelante y atrás
@@ -584,19 +596,15 @@ function iceCreamVan(base, H) {
   ];
 }
 
-// EL TURBO (la referencia del kart de fórmula): chasis de carbono con pontones, nariz en escalones con sus franjas,
+// EL TURBO (la referencia del kart de fórmula): chasis de carbono, nariz en escalones con sus franjas,
 // alerón de adelante y de atrás con placas, asiento de cubo, el timón a la mano y, DONDE IBAN LOS COHETES, DOS
 // CHURCHILLS. `$roof` son las franjas. Cotas: asiento a 0,35 m en u -0,2; el timón en u 0,03 a 0,84.
 function turbo(base, H) {
   const wheels = base.filter(p => p.wheel).map(p => ({ ...p, hub: steel, hubK: 0.5 }));
   return [
     ...wheels,
-    // el chasis y los pontones
+    // el chasis, del mismo ancho de punta a punta
     box(-0.1, 0, 0.72, 0.36, 0.12, 0.22, carbon),
-    ...sides(s => [
-      box(-0.1, s * 0.52, 0.36, 0.16, 0.16, 0.22, carbon),
-      box(0.24, s * 0.55, 0.06, 0.12, 0.16, 0.21, carbon),
-    ]),
     // la nariz en escalones, sus dos franjas y las rejillas
     box(0.45, 0, 0.35, 0.3, 0.22, 0.5, paint),
     box(0.47, 0, 0.31, 0.24, 0.5, 0.58, paint),
@@ -615,12 +623,9 @@ function turbo(base, H) {
       box(1.0, s * 0.975, 0.071, 0.026, 0.2, 0.26, trim),
     ]),
     // el asiento de cubo, el timón con sus puños
-    box(-0.22, 0, 0.12, 0.24, 0.22, 0.35, seat),
+    box(-0.255, 0, 0.085, 0.24, 0.22, 0.35, seat),
     box(-0.33, 0, 0.035, 0.24, 0.35, 0.85, seat),
     box(-0.34, 0, 0.04, 0.14, 0.85, 0.95, seat),
-    tube([0.18, 0, 0.55], [0.05, 0, 0.8], 0.035, ink),
-    box(0.03, 0, 0.015, 0.18, 0.78, 0.9, ink),
-    ...sides(s => [box(0.03, s * 0.17, 0.02, 0.03, 0.76, 0.92, trim)]),
     // el motor, el eje, el alerón de atrás en sus patas
     box(-0.56, 0, 0.14, 0.26, 0.22, 0.55, carbon),
     box(-0.65, 0, 0.04, 0.8, 0.22, 0.32, ink),
@@ -635,11 +640,34 @@ function turbo(base, H) {
   ];
 }
 
+/** EL VOLANTE DE CARRERAS (`wheel.race`, en fracciones de `rM`, sólo el lado derecho: el otro es su espejo): el marco achatado, los
+ *  puños de color, el tablero con su pantalla, la fila de luces, los botones y las dos paletas de los cambios por detrás. */
+function raceWheel(R, c, w, turn, color, column) {
+  const Q = w.race, D = V3D.details, at = (x, y, out = 0) => wheelAt(c, w.tiltDeg, turn, [x * w.rM, y * w.rM, out * w.rM]), both = f => { f(1); f(-1); };
+  const plate = ([x, y, hw, hh, out], ink) => R.poly([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => at(x + a * hw, y + b * hh, out)), color(ink));
+  R.line(column, w.tubeM * 1.8, color(D.steel));
+  both(s => {
+    for (const path of [Q.top, Q.bottom, Q.arm]) R.line(path.map(([x, y]) => at(s * x, y)), w.tubeM * 0.8, color(D.ink));
+    R.line(Q.grip.map(([x, y]) => at(s * x, y)), w.tubeM, color(Q.gripInk));
+    for (const [x, y] of Q.grip) R.ball(at(s * x, y), w.tubeM * 0.62, color(D.ink), 8);
+    R.line(Q.paddle.map(([x, y, o]) => at(s * x, y, o)), w.tubeM * 0.6, color(Q.paddleInk));
+  });
+  // el tablero: una caja de canto grueso, con la cara hacia quien maneja
+  const [hw, hh, d] = Q.panel, ring = o => [[-hw, -hh * 0.6], [-hw * 0.6, -hh], [hw * 0.6, -hh], [hw, -hh * 0.6], [hw, hh * 0.7], [hw * 0.8, hh], [-hw * 0.8, hh], [-hw, hh * 0.7]].map(([x, y]) => at(x, y, o)), A = ring(-d), B = ring(d);
+  R.poly(B, color(D.carbon)); R.poly([...A].reverse(), color(D.ink)); A.forEach((p, i) => { const n = (i + 1) % A.length; R.poly([p, A[n], B[n], B[i]], color(D.ink)); });
+  plate([...Q.screen, d + 0.02], Q.screenInk); for (const [x, y, a, b, ink] of Q.marks) plate([x, y, a, b, d + 0.04], ink);
+  for (const [x, y, ink] of Q.buttons) R.ball(at(x, y, d + 0.02), w.rM * 0.075, color(ink), 8);
+}
+/** Su volante, si lo tiene (`driver.wheel`: del registro del jugador o del tráfico), frente al asiento de quien maneja. */
+function steeringOf(key) {
+  const d = REGISTRY.vehicles[key]?.driver ?? ACTORS.actors.traffic.kinds[key]?.driver;
+  return d?.wheel ? [{ steering: d.wheel, v: d.handsOnSeat ? d.at[1] : 0 }] : [];
+}
 /** La receta 3D detallada de un vehículo. `realM` (largo y ancho de verdad) deja medir en metros lo que tiene que
  *  ser redondo o del tamaño de una persona —un vaso, un faro— sin que el largo del vehículo lo estire. */
 export function detailBody(key, base, realM = null) {
   if (!base) return [];
-  if (!cache.has(base)) cache.set(base, body(key, base, realM ? [realM[0] / 2, realM[1] / 2] : [2.2, 0.9]));
+  if (!cache.has(base)) cache.set(base, [...body(key, base, realM ? [realM[0] / 2, realM[1] / 2] : [2.2, 0.9]), ...steeringOf(key)]);
   return cache.get(base);
 }
 

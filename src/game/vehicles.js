@@ -57,6 +57,8 @@ export function scaledDriver(d, k) {
   const { legs, feet } = d, C = feet?.crank;
   return { ...d, seatM: d.seatM * k, ...(d.roofM != null ? { roofM: d.roofM * k } : {}),
     ...(d.hands ? { hands: up(d.hands) } : {}),
+    ...(d.bar ? { bar: d.bar.map(up), barRM: d.barRM * k } : {}),
+    ...(d.wheel ? { wheel: { ...d.wheel, at: [d.wheel.at[0], d.wheel.at[1] * k], rM: d.wheel.rM * k, tubeM: d.wheel.tubeM * k } } : {}),
     ...(legs ? { legs: { knee: up(legs.knee), foot: up(legs.foot),
       ...(legs.pedal ? { pedal: [legs.pedal[0], legs.pedal[1] * k] } : {}) } } : {}),
     ...(feet ? { feet: C

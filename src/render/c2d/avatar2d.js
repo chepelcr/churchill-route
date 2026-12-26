@@ -18,7 +18,7 @@ import FOOTBALL from "../../content/football.json" with { type: "json" };
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import {
   TUNING, FRAMES, avatarKey, composeAvatar, crownRows, poseFor, statureOf, modelFor, rigOf, advanceGait,
-  gaitPose, newGait, isDance, reachArms, legScale, costumePieces, costumeReach, robedBody, chairFit, chairPieces,
+  gaitPose, newGait, isDance, reachArms, holdCells, costumePieces, costumeReach, robedBody, chairFit, chairPieces,
   pushCycle, restPose, seatInChair,
 } from "../../avatar/index.js";
 import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
@@ -140,7 +140,7 @@ function bakedFrame(profile, dir, act, k, seated, arms, helmet, force, top = fal
   if (chair) {
     // EN SU SILLA DE RUEDAS (`avatar/index.js`, la misma de 3D): sentada en ella, con las manos en el aro de
     // empuje; rodando, el cuadro `k` es la fase del empujón y las ruedas giran lo que avanzó
-    pose = { rot: Float32Array.from(pose.rot), root: [...pose.root], scale: pose.scale ? Float32Array.from(pose.scale) : undefined };
+    pose = { rot: Float32Array.from(pose.rot), root: [...pose.root], scale: pose.scale ? Float32Array.from(pose.scale) : undefined, offset: { ...pose.offset }, fit: { ...pose.fit } };
     const fit = chairFit(carved, chair), travel = act === "roll" ? (pushCycle(fit) * (k + 0.5)) / S2.walkFrames : 0;
     seatInChair(carved, chair, pose, travel, !arms);
     parts = [...(extras || []), ...chairPieces(carved, chair, pose, -travel / fit.r)];
@@ -290,7 +290,7 @@ function paintTop(g, profile, o, seated, act, turns) {
   const base = g.getTransform();
   const cellM = (o.cellM ?? o.heightM / crownRows()) * statureOf(profile), cellPx = cellM * o.ppm;
   const cells = (v) => Math.round((v / cellM) * 2) / 2;
-  const reach = o.reach ? { R: o.reach.R?.map(cells), L: o.reach.L?.map(cells) } : null;
+  const reach = o.reach ? { R: o.reach.R?.map(cells), L: o.reach.L?.map(cells), hold: o.reach.hold && holdCells(o.reach.hold, cellM) } : null;
   const swim = o.arms === "swim";
   const k = swim ? ((Math.floor(turns * SWIM_FRAMES) % SWIM_FRAMES) + SWIM_FRAMES) % SWIM_FRAMES : 0;
   const cut = o.cutM === undefined ? -Infinity : Math.round(o.cutM / cellM);

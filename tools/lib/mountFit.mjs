@@ -1,7 +1,7 @@
 // CUÁNTO SE METE QUIEN MONTA EN SU ANIMAL: los vértices de las piernas de la persona tallada, con su pose de jinete, contra los
 // bloques de la montura. Devuelve, por parte, cuántos quedan adentro y a qué hondura (metros).
 import { TUNING,
-  BONES, carveAvatar, rigOf, statureOf, boneMatrices, legScale, gaitPose, newGait,
+  BONES, carveAvatar, rigOf, statureOf, boneMatrices, gaitPose, newGait,
 } from "../../src/avatar/index.js";
 import { holidaySeat } from "../../src/render/c2d/holidaySeats.js";
 import { girthM, saddle, stirrup } from "../../src/domain/carousel.js";
@@ -14,7 +14,7 @@ export function mountBoxes(type) {
 }
 export function legsInside(profile, type) {
   const carved = carveAvatar(profile), cellM = TUNING.gait.scale.walkTopM * statureOf(profile) / carved.crown, rig = { ...rigOf(carved), cellM };
-  const pose = gaitPose(newGait(), rig, undefined, { rider: { seated: 1, swing: 0, bench: false, girthM, stirrupM: stirrup - (saddle - 0.35) } }), _ = (pose.scale = pose.legs ? legScale(pose) : null), { M, T } = boneMatrices(carved.joints, pose), P = carved.positions;
+  const pose = gaitPose(newGait(), rig, undefined, { rider: { seated: 1, swing: 0, bench: false, girthM, stirrupM: stirrup - (saddle - 0.35) } }), { M, T } = boneMatrices(carved.joints, pose), P = carved.positions;
   const boxes = mountBoxes(type), out = {}, span = { lateral: [9, -9], z: [9, -9], rig };
   for (let i = 0; i < carved.skin.length; i++) {
     const b = carved.skin[i], n = BONES[b]; if (!/thigh|shin|foot|toe/i.test(n)) continue;

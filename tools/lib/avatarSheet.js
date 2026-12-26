@@ -288,3 +288,19 @@ export function buildGaitSheet(profile = DEFAULT_AVATAR, speeds = [[1.4, "camina
   renderer.dispose();
   return out.toDataURL("image/png");
 }
+
+/** SENTADA Y PEDALEANDO, LAS PIERNAS DE CERCA: por fila, de costado, por detrás y desde abajo; por columna, una vuelta del pedal y en el asiento. */
+export function buildSeatSheet(profiles = [-2, 0, 2].map((weight) => ({ ...DEFAULT_AVATAR, weight, hair: { ...DEFAULT_AVATAR.hair, style: "short" } }))) {
+  const C = 220, turns = 6, eyes = [[0, 0.9, 6], [-4.5, 1.6, 4], [-3, -1.5, 5]], out = document.createElement("canvas"), g = out.getContext("2d");
+  out.width = C * (turns + 1); out.height = C * eyes.length * profiles.length; g.fillStyle = "#e9e4d8"; g.fillRect(0, 0, out.width, out.height);
+  const renderer = new WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: true }); renderer.setPixelRatio(1); renderer.setSize(C, C);
+  const scene = new Scene(), sun = new DirectionalLight(new Color("#ffffff"), 2.2), stage = new Group(); sun.position.set(-3, 6, 4); scene.add(new AmbientLight(new Color("#ffffff"), 1.2), sun, stage);
+  const layer = createAvatarLayer(stage), camera = new OrthographicCamera(-0.75, 0.75, 0.75, -0.75, 0.1, 50);
+  profiles.forEach((profile, r) => { modelNow(profile); for (let k = 0; k <= turns; k++) {
+    const a = k / turns * Math.PI * 2, at = (q) => [0.42 + 0.17 * Math.cos(q), 0.2 + 0.17 * Math.sin(q)];
+    layer.begin(); layer.draw("bici" + r, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait: newGait(), seated: true, seatY: 0.85, feet: k < turns ? { R: at(a), L: at(a + Math.PI), hub: [0.42, 0.2] } : { R: [null, 0.1], L: [null, 0.1] } }); layer.end();
+    eyes.forEach((e, i) => { camera.position.set(0.25 + e[0], 0.75 + e[1] * 0.5, e[2]); camera.lookAt(0.25, 0.7, 0); renderer.render(scene, camera); g.drawImage(renderer.domElement, k * C, (r * eyes.length + i) * C); });
+  } });
+  renderer.dispose();
+  return out.toDataURL("image/png");
+}

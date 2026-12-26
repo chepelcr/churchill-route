@@ -1,5 +1,6 @@
 import { showGuest } from "../../game/nativityShow.js";
 import { jumpBody } from "../../game/faroPlay.js";
+import { kartGrips } from "./faroPlay.js";
 import { rigBoxes, detailBody, displayBody, churchill } from "../vehicleModels.js";
 import { carriesDrum, dressForVilla } from "../../avatar/holiday.js";
 import { walkEquipment, vehicleLantern } from "./villa.js";
@@ -21,7 +22,7 @@ import { FREE_K } from "../../avatar/index.js";
 import { paintParts } from "./shapes.js";
 import {
   applyVehicleHeel, paintHeadlights as paintSystemHeadlights, paintHeadlightLenses,
-  paintTurnWind, paintWake, turnWindArcs, vehicleBank,
+  paintTurnWind, paintWake, turnWindArcs, vehicleBank, wheelTurn,
 } from "./systemShapes.js";
 import { actorAnimationValues, paintActor, paintActorForm, resolveActorRecord } from "./actorShapes.js";
 import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
@@ -429,7 +430,7 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
   const ink = (spec) => partColor(spec, veh);
   // EN LA CURVA (`bank`, de `systemShapes.js → vehicleBank`): todo el aparejo se acuesta —piezas, chofer y
   // sombra— y lo que tiene `steer` gira con el manubrio, las manos del chofer incluidas
-  const roll = bank ? bank.roll : 0, steer = bank && bank.steer ? { ang: bank.steer, at: bank.steerAt } : null;
+  const roll = bank ? bank.roll : 0, steer = bank && (bank.steer || bank.wheel) ? { ang: bank.steer || 0, at: bank.steerAt || 0, wheel: bank.wheel || 0 } : null;
   const build = (R) => {
     if (body && veh.body3d) rigBoxes(R, displayBody(state.vehicleKey, veh), hwM, hhM, ink, zk * (veh.bodyK || 1), steer);
     // LA CARGA CON VOLUMEN, en su lugar del vehículo (`cargo3d`): sólo en 3D; en el lienzo sigue su arte de siempre
@@ -878,7 +879,7 @@ function drawPlayer(p, veh) {
   if (veh.body3d) {
     ctx.restore();
     const bank = effects.find((e) => e.id === "bank");
-    paintPlayer3d(p.x + ux, p.y + uy, p.a, veh, { bank: bank ? vehicleBank(p, bank.cfg) : null });
+    paintPlayer3d(p.x + ux, p.y + uy, p.a, veh, { bank: bank ? vehicleBank(p, bank.cfg) : veh.driver?.wheel ? { roll: 0, wheel: wheelTurn(p, EFFECTS.vehicle.bank.params, VEHICLE_REG.driver3d.wheelDeg) } : null });
     if (state.carrying) {
       const SK = sink3d();
       // con `cargo3d` la carga ya va armada en el aparejo del vehículo (`paintCargo3d`); sin él, su calcomanía
@@ -952,7 +953,7 @@ export function drawParkWalk(walk, p, veh) {
     x: H ? H.x : walk.actor.x, y: H ? H.y : walk.actor.y, facing: walk.actor.ang, baseM: H ? walk.footHeightM - hop.z + H.z : walk.footHeightM, gait: walk.gaitState, basis: H ? H.basis : trip?.basis,
     seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
     arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph ?? walk.armsPh, ...(walk.play?.kind === "kart" ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM } : {}),
-    reach: walk.visit?.reach ? { ...playing, ...walk.visit.reach, hold: walk.visit.reach.L ? null : playing?.hold } : walk.transfer?.reach || playing,
+    reach: walk.play?.kind === "kart" ? kartGrips(walk.play.kart) : walk.visit?.reach ? { ...playing, ...walk.visit.reach, hold: walk.visit.reach.L ? null : playing?.hold } : walk.transfer?.reach || playing,
   })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d(walk.actor, {

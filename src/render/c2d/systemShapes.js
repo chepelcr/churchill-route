@@ -381,6 +381,9 @@ export function vehicleBank(player, config) {
   };
 }
 
+/** Cuánto va girado el volante de un carro: el mismo giro, hasta `deg` (`vehicles.json → driver3d.wheelDeg`). */
+export const wheelTurn = (player, { maxRate }, deg) => Math.max(-1, Math.min(1, (player.av || 0) / maxRate)) * deg * Math.PI / 180;
+
 export function paintSpeedLines(g, width, height, config, speed = Infinity, random = Math.random) {
   if (speed <= config.minSpeed) return;
   g.strokeStyle = `rgba(${config.color},${config.alpha})`;

@@ -21,6 +21,16 @@ test("todo sendero lleva baranda, y ninguna atraviesa otro sendero", () => {
     for (const e of [-1, 1]) { const own = list.filter((r) => r.e === e); assert.equal(own.filter((r) => r.endA).length, own.filter((r) => r.endB).length, t.id); own.forEach((r, i) => assert.ok(r.endB || own[i + 1]?.a === r.b, t.id)); }
   }
 });
+test("la baranda de una planicie se junta con la del sendero en un pilote, sin colitas, y adentro de una planicie no hay ninguna", () => {
+  const Y = G.yards(), F = I.walk.fence, tips = Y.runs.filter((r) => r[0] !== r.at(-1)).flatMap((r) => [r[0], r.at(-1)]); let shared = 0;
+  for (const t of G.trails) for (const r of G.rails(t).list) for (const [i, P, end, d] of [[r.a, r.A, r.endA, 1], [r.b, r.B, r.endB, -1]]) {
+    if (P) { shared++; continue; } if (!end) continue;
+    for (let k = 0; k < 4 && r.a + k < r.b; k++) { const q = t.rows[i + d * k], x = r.e * (q.w + F.outM), u = q.p[0] + q.s[0] * x, v = q.p[1] + q.s[1] * x, w = tips.find((p) => Math.abs(p[2] - q.p[2]) < 1 && Math.hypot(p[0] - u, p[1] - v) < 0.3); assert.ok(!w, `${t.id} fila ${i}: le sobran ${k / 2} m de baranda`); }
+  }
+  assert.ok(shared > 25, `${shared}`);
+  // el corralito que hubo: un montículo entre senderos, junto al puente colgante
+  for (const [u, v] of [[-43, 84], [-41, 84], [-41, 86]]) assert.ok(Y.inYard(u, v), `(${u}, ${v}) quedó encerrado`);
+});
 test("la isla está bordeada: quien sale de los senderos anda por las planicies y no llega a la orilla ni a las laderas", () => {
   const Y = G.yards(), [u0, v0, u1, v1] = G.box, step = 0.5, w = Math.ceil((u1 - u0) / step), h = Math.ceil((v1 - v0) / step), seen = new Uint8Array(w * h), list = [], side = I.walk.halfM + I.walk.fence.outM;
   const push = (i, j) => { const k = j * w + i; if (i < 0 || j < 0 || i >= w || j >= h || seen[k]) return; seen[k] = 1; list.push(k); };

@@ -12,6 +12,7 @@ import { makeRig } from "./rig3d.js";
 import { paintDancer } from "./people3d.js";
 import { castShadow, localShadow, sunShadow, sweptDisc, sweptShadow } from "./shadows.js";
 import { piece } from "./rigPiece.js";
+import { toReach, wheelGrips } from "../../domain/steering.js";
 
 const P = FARO.play, J = P.trampoline, K = P.karts, TAU = Math.PI * 2, SHADE = PROPS.signs.banca.view3d.shade;
 const HOME = { p: [0, 0, 0], f: [1, 0, 0], s: [0, 1, 0], up: [0, 0, 1] }, N = 24;
@@ -62,8 +63,24 @@ function kartBody(R, ink) {
   R.box(-0.68, 0.2, 0.17, 0.5, 0.32, 0.3, STEEL); R.box(-0.68, -0.22, 0.17, 0.34, 0.26, 0.24, ENGINE);
   R.line([[0.55, 0, 0.3], [0.24, 0, 0.62]], 0.04, STEEL);
 }
+// EL VOLANTE DEL KART: con esta cuenta se dibuja y se agarra (`domain/steering.js`)
+const WHEEL = { at: [0.22 * Z, 0, 0.64 * Z], rM: 0.17 * Z, tubeM: 0.035 * Z, tiltDeg: 43.8 }, WHEEL_K = 1.3;
+/** Las manos de quien maneja el kart, en el volante y girando con él. */
+export const kartGrips = (k) => toReach(wheelGrips(WHEEL.at, WHEEL, k.wheel * WHEEL_K), [-K.seatBackM, 0, 0]);
 function steer(R) { for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU; R.line([on(0.17, a, 0), on(0.17, b, 0)], 0.035, RUBBER); } R.line([on(0.17, 0, 0), on(0.17, Math.PI, 0)], 0.03, RUBBER); }
 function wheel(R, w) { const r = 0.2, n = 14; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, p = (q, k, y) => [Math.cos(q) * k, y, Math.sin(q) * k]; R.poly([p(a, r, -w), p(b, r, -w), p(b, r, w), p(a, r, w)], i % 2 ? RUBBER : TREAD); for (const y of [-w, w]) { R.poly([p(a, r, y), p(b, r, y), p(b, 0.1, y), p(a, 0.1, y)], RUBBER); R.poly([p(a, 0.1, y), p(b, 0.1, y), [0, y, 0]], i % 7 ? STEEL : DARK); } } }
+/** Un kart en su marco: la carrocería, las cuatro llantas, el volante y la luz de freno. */
+export function paintKart(R, k) {
+  piece(R, `faro:kart:${k.ink}`, HOME, (R) => R.at(0.5 * Z, () => kartBody(big(R, Z), k.ink)));
+  for (const [u, v, turns] of [[0.62, 0.52, 1], [0.62, -0.52, 1], [-0.62, 0.55, 0], [-0.62, -0.55, 0]]) {
+    const a = turns ? k.wheel * 0.42 : 0, c = Math.cos(a), s = Math.sin(a), q = -k.roll, cq = Math.cos(q), sq = Math.sin(q);
+    piece(R, `faro:rueda:${turns ? "del" : "tras"}`, { p: [u * Z, v * Z, 0.2 * Z], f: [c * cq, s * cq, sq], s: [-s, c, 0], up: [-c * sq, -s * sq, cq] }, (R) => R.at(0.4 * Z, () => wheel(big(R, Z), turns ? 0.09 : 0.13)));
+  }
+  const q = k.wheel * WHEEL_K, n = [-0.72, 0, 0.69], w = [0.69, 0, 0.72], c = Math.cos(q), s = Math.sin(q);
+  piece(R, "faro:timon", { p: [0.22 * Z, 0, 0.64 * Z], f: [w[0] * c, s, w[2] * c], s: [-w[0] * s, c, -w[2] * s], up: n }, (R) => R.at(0.6 * Z, () => steer(big(R, Z))));
+  // la luz de freno
+  if (k.brake) for (const e of [-1, 1]) R.at(0.5 * Z, () => R.box(-1.01 * Z, e * 0.42 * Z, 0.2 * Z, 0.27 * Z, 0.04 * Z, 0.16 * Z, BRAKE));
+}
 const seen = (v, x, y, m) => x > v.x0 - m && x < v.x1 + m && y > v.y0 - m && y < v.y1 + m;
 
 /** Se encolan con lo que se levanta. `t`, segundos. */
@@ -93,15 +110,7 @@ export function drawFaroPlay(view, t) {
       ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.a); castShadow(ctx, () => ctx.fill(sweptShadow(new Path2D(), [[-a, -b], [a, -b], [a, b], [-a, b]], s.dx, s.dy, true))); ctx.restore(); }
     queueBodyLike({ x: k.x, y: k.y, paint: () => {
       const R = makeRig(ctx, k.x, k.y, k.a, ppm, state.cam, "cam", SHADE, 0.7 * Z);
-      piece(R, `faro:kart:${k.ink}`, HOME, (R) => R.at(0.5 * Z, () => kartBody(big(R, Z), k.ink)));
-      for (const [u, v, turns] of [[0.62, 0.52, 1], [0.62, -0.52, 1], [-0.62, 0.55, 0], [-0.62, -0.55, 0]]) {
-        const a = turns ? k.wheel * 0.42 : 0, c = Math.cos(a), s = Math.sin(a), q = -k.roll, cq = Math.cos(q), sq = Math.sin(q);
-        piece(R, `faro:rueda:${turns ? "del" : "tras"}`, { p: [u * Z, v * Z, 0.2 * Z], f: [c * cq, s * cq, sq], s: [-s, c, 0], up: [-c * sq, -s * sq, cq] }, (R) => R.at(0.4 * Z, () => wheel(big(R, Z), turns ? 0.09 : 0.13)));
-      }
-      const q = k.wheel * 1.3, n = [-0.72, 0, 0.69], w = [0.69, 0, 0.72], c = Math.cos(q), s = Math.sin(q);
-      piece(R, "faro:timon", { p: [0.22 * Z, 0, 0.64 * Z], f: [w[0] * c, s, w[2] * c], s: [-w[0] * s, c, -w[2] * s], up: n }, (R) => R.at(0.6 * Z, () => steer(big(R, Z))));
-      // la luz de freno
-      if (k.brake) for (const e of [-1, 1]) R.at(0.5 * Z, () => R.box(-1.01 * Z, e * 0.42 * Z, 0.2 * Z, 0.27 * Z, 0.04 * Z, 0.16 * Z, BRAKE));
+      paintKart(R, k);
       R.flush();
     } });
   }

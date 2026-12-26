@@ -18,6 +18,7 @@ function outline(key, veh, ppm) {
     at: (_, draw) => draw(), faces: () => true, box, wheel: box,
     line(pts, width) { for (const [x, y] of pts) box(x, y, 0, 0, width, width); },
     ball([x, y], r) { box(x, y, 0, 0, 2 * r, 2 * r); },
+    poly(pts) { for (const [x, y] of pts) points.push([x, y]); },
   };
   if (veh.body3d) rigBoxes(rig, displayBody(key, veh), veh.w / 2, veh.h / 2, ink => ink, ppm * (veh.bodyK || 1));
   if (!points.length) box(0, 0, 0, 0, veh.w, veh.h);

@@ -23,13 +23,17 @@ try {
   const people = process.argv.includes("--people"), gait = process.argv.includes("--gait");
   // `--bones`: la radiografía, con los huesos y las articulaciones a la vista
   const bones = process.argv.includes("--bones"), body = process.argv.includes("--body"), close = process.argv.includes("--close"), heads = process.argv.includes("--heads");
+  // `--seat`: las piernas de quien va sentado y pedaleando, de cerca
   // `--gear=N`: lo que se lleva puesto, de a ocho desde la fila N
   const gear = process.argv.find((a) => a.startsWith("--gear")), first = gear ? +(gear.split("=")[1] || 0) : -1;
-  const data = await page.evaluate(async ([people, gait, bones, body, close, heads, first, dress]) => {
+  // `--drive[=bici,cart,…]`: las manos en el manubrio o el volante, de cerca
+  const drive = process.argv.find((a) => a.startsWith("--drive"))?.split("=").concat("1")[1];
+  const data = await page.evaluate(async ([people, gait, bones, body, close, heads, first, dress, seat, drive]) => {
     if (bones) return (await import("/tools/lib/xraySheet.js")).buildXray();
+    if (drive) return (await import("/tools/lib/drivingSheet.js")).buildDriveSheet(drive === "1" ? null : drive);
     const sheet = await import("/tools/lib/avatarSheet.js");
-    return dress ? sheet.buildDressSheet() : first >= 0 ? sheet.buildGearSheet(first) : heads ? sheet.buildHeadSheet() : close ? sheet.buildCloseSheet() : body ? sheet.buildBodySheet() : gait ? sheet.buildGaitSheet() : people ? sheet.buildPeopleSheet() : sheet.buildSheet();
-  }, [people, gait, bones, body, close, heads, first, process.argv.includes("--dress")]);
+    return seat ? sheet.buildSeatSheet() : dress ? sheet.buildDressSheet() : first >= 0 ? sheet.buildGearSheet(first) : heads ? sheet.buildHeadSheet() : close ? sheet.buildCloseSheet() : body ? sheet.buildBodySheet() : gait ? sheet.buildGaitSheet() : people ? sheet.buildPeopleSheet() : sheet.buildSheet();
+  }, [people, gait, bones, body, close, heads, first, process.argv.includes("--dress"), process.argv.includes("--seat"), drive]);
   if (!data?.startsWith("data:image/png;base64,")) throw new Error("la hoja no salió");
   const png = Buffer.from(data.split(",")[1], "base64");
   if (png.length < 8_000) throw new Error(`la hoja salió casi vacía (${png.length} bytes)`);

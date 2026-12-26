@@ -1,5 +1,6 @@
 // El carrito chocón, aparte para que lo usen la pista (`feriaRides.js`) y quien quiera uno suelto.
 import { piece } from "./rigPiece.js";
+import { toReach, wheelGrips, wheelLines } from "../../domain/steering.js";
 import { frame, hinge, inside } from "../../game/feriaMotion.js";
 
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
@@ -24,8 +25,8 @@ export function bumperCar(R, F, color, tint, V, i, t, crew = null, guest = null,
       R.box(cl / 2 - V.noseM[0], 0, z0, h + 0.12, 0.18, cw - 0.1, color);
       R.box(-cl * 0.24, 0, z0 + 0.1, V.driverAtM[1], V.seatM[0], V.seatM[1], I.seat); R.box(-cl * 0.24 - V.seatM[0] / 2, 0, z0, V.seatHM, 0.2, V.seatM[1], I.seat);
       if (R.shadow) return;
-      const w = cl / 2 - V.noseM[0] - 0.42, c = R.circle([w, 0, h + 0.2], [0.35, 0, 0.94], [0, 1, 0], 0.3, 14);
-      R.line([...c, c[0]], 0.07, I.bumper); R.line([[w + 0.35, 0, h - 0.15], [w, 0, h + 0.2]], 0.07, I.pole);
+      const L = wheelLines(V.wheel.at, V.wheel);
+      R.line(L.rim, V.wheel.tubeM, I.bumper); for (const p of [...L.spokes, L.column]) R.line(p, V.wheel.tubeM * 0.9, I.pole);
       for (const e of [-1, 1]) R.glow([cl / 2 + 0.02, e * V.noseM[1] * 0.32, V.noseHM - 0.12], 0.13, I.spark);
     });
     R.at(V.poleM, () => {
@@ -39,5 +40,5 @@ export function bumperCar(R, F, color, tint, V, i, t, crew = null, guest = null,
   }));
   // quien maneja, con las manos al timón; a ratos suelta y levanta los brazos
   R.at(F.p[2] + V.headHM, () => crew?.sit(R, `car${i}`, V.person, inside(F, frame([V.driverAtM[0], 0, V.driverAtM[1] - 0.41])),
-    Math.sin(t * 0.7 + i * 2.1) > 0.55 ? { guest, arms: "raised" } : { guest, reach: V.hands }));
+    Math.sin(t * 0.7 + i * 2.1) > 0.55 ? { guest, arms: "raised" } : { guest, reach: V.hands ??= toReach(wheelGrips(V.wheel.at, V.wheel), [V.driverAtM[0], 0, V.driverAtM[1] - 0.41]) }));
 }

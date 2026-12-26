@@ -118,6 +118,7 @@ The procedure is three steps and it is not optional:
 | **cómo pedalea quien va en bici** | el eje, `vehicles.json → driver.feet.crank`; las piernas son las de la gradería medidas sobre ese eje: `avatar3d/gait.js → seatPose` del paquete (`hub`) |
 | **una calle de barro o lastre tapada por lo que se estampó después del build** | `python3 tools/emit_streets.py` la mide; `pnpm world:streets` la repara (y `world_snapshot.py save`); `tests/test_streets_clear.py` |
 | **cómo se ve un puesto según lo que vende** | `src/assets/world-props.json` → `landmarks["kiosk:<product>"]` |
+| **la tinta y la fuerza de TODA sombra de sol** (una sola: ningún registro trae la suya) — cómo se pinta una nueva | `effects.json → sunShadow` (`color`, `alphaAtNoon`, `alphaAtDusk`) → `c2d/shadows.js`: `castShadow` (la tinta y la fuerza; en la vista a pie no pinta, la tira la escena), `poleShadow`, `sweptShadow`, `sweptDisc` (pegadas al pie de lo que las tira), `keptShadow` (lo quieto la guarda) y `rig3d.js → fillRigShadow` para lo armado con el aparejo. `tests/test_effects.py` falla si alguien pinta una por su cuenta |
 | **how a shadow answers the sun; how tall a building is** — y **cuánto sol hay para tirarla** (de noche, ninguna) | `src/assets/effects.json` → `sunShadow` (`phaseLight`) / `buildingHeight` |
 | **el relieve del terreno y la sombra de las nubes** | `src/assets/effects.json` → `terrainShadow` / `skyCover` (verbos: `c2d/relief.js`, `c2d/skycover.js`) |
 | what a vehicle DOES: wake, shadow, turn wind, **headlights**, **la inclinación de una moto en la curva** (`bank`: se acuesta y gira el manubrio — las cajas con `steer` de `body3d`) | `src/assets/effects.json` → `vehicle` (el cálculo, `systemShapes.js → vehicleBank`; el aparejo lo aplica con `makeRig → roll`) |
@@ -411,9 +412,8 @@ renderer (the "view") lives behind a seam so backends can be swapped.
   every piece joins ONE path with the SAME winding (a box as the hull of its 8
   sunward corners, a stroke as capsules) and a `nonzero` fill of that is their
   union, dark once, no offscreen canvas. That took the throttled render of the
-  Paseo from ~54 to 35 ms. Only art that is not rig pieces (the feria's
-  «por piezas» rides, the boat's traced hull) still uses `withShadowLayer`, and
-  in a loop it goes inside `beginShadowBatch`/`flushShadowBatch`. **Measure a
+  Paseo from ~54 to 35 ms. Nothing paints a shadow on
+  an offscreen canvas any more (`withLayer` is only for the ferry's see-through canopy). **Measure a
   render change with CPU throttled** (`Emulation.setCPUThrottlingRate`, 4×) and
   interleaved A/B in ONE page (`__perfFlags`): headless rasterises in software,
   so a full-screen composite that is free on a phone GPU costs here — a half-res

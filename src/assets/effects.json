@@ -78,18 +78,7 @@
       "name": "Sombra",
       "layer": "under",
       "space": "world",
-      "note": "The body's OWN silhouette dropped behind it — never a generic ellipse, which is why `traceVehicleSilhouette` exists. The defaults are the land ones; a hull SITS IN the water, so the boats override to a much tighter, softer offset. The same offset that reads as a car above tarmac reads as a boat flying above the sea.",
-      "params": {
-        "offX": 4,
-        "offY": 6,
-        "color": "0,0,0",
-        "alpha": 0.35,
-        "liftX": 0.6,
-        "liftY": 1.0,
-        "liftFade": 0.02,
-        "colorNote": "`r,g,b` with NO wrapper and NO alpha, like every other effect here — the painter composes `rgba(color, alpha)` so the alpha can be a function of something. The shadow's fades as she climbs the ramp.",
-        "liftNote": "the barro avenue rides ~1 m up (`state.elev`); the shadow slides further out and fades as she climbs"
-      }
+      "note": "La sombra de sol del vehículo: la silueta de SUS piezas (o de su casco) y su chofer. La tinta, la fuerza y hacia dónde cae son las de todo el mundo (`sunShadow`, `c2d/shadows.js`): por eso no trae perillas."
     },
     "headlights": {
       "name": "Faros",
@@ -280,8 +269,7 @@
       "variants": 4,
       "maxQ": 4,
       "cacheMax": 48,
-      "shadowInk": "#10160c",
-      "shadowAlpha": 0.34,
+      "trunkInk": "#10160c",
       "shadowStretchMax": 1.8,
       "trunkShadowTuckR": 0.8,
       "trunkHiddenR": 0.8,
@@ -619,9 +607,9 @@
     "_note": "La sombra se proyecta desde la altura de cada objeto según el sol de la bóveda. sky.light.minElevationDeg limita el largo sin cambiar el rumbo.",
     "horizonFade": 0.05,
     "_horizonFade": "Componente vertical del sol bajo la que la sombra pierde intensidad hasta desaparecer en el horizonte.",
-    "alphaAtDusk": 0.45,
-    "alphaAtNoon": 1.0,
-    "_alpha": "una sombra de mediodía es DURA y una de atardecer es larga y lavada. Se multiplica por el alpha propio de cada cosa, no lo reemplaza.",
+    "alphaAtDusk": 0.2,
+    "alphaAtNoon": 0.4,
+    "_alpha": "cuánto oscurece LA sombra de sol, la misma para todo lo que se levanta: dura a mediodía, larga y lavada al atardecer. Con `color` es la única tinta de sombra del juego (`c2d/shadows.js → castShadow`); ningún registro trae otra.",
     "phaseLight": {
       "sunny": 1.0,
       "dawn": 0.85,
@@ -630,7 +618,7 @@
       "night": 0.0
     },
     "_phaseLight": "La fase del cielo y la tormenta atenúan las sombras solares de todos los objetos.",
-    "color": "0,0,0",
+    "color": "18,22,28",
     "figureHeightM": 1.7,
     "_figureHeightM": "Altura en metros de una persona de pie. Cada dibujante fija el ancla de los pies."
   },

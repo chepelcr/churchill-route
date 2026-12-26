@@ -10,7 +10,7 @@ import { ctx } from "./gfx.js";
 import { queueBodyLike } from "./bodies.js";
 import { makeRig } from "./rig3d.js";
 import { paintDancer } from "./people3d.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, localShadow, sunShadow, sweptDisc, sweptShadow } from "./shadows.js";
 import { piece } from "./rigPiece.js";
 
 const P = FARO.play, J = P.trampoline, K = P.karts, TAU = Math.PI * 2, SHADE = PROPS.signs.banca.view3d.shade;
@@ -65,7 +65,6 @@ function kartBody(R, ink) {
 function steer(R) { for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU; R.line([on(0.17, a, 0), on(0.17, b, 0)], 0.035, RUBBER); } R.line([on(0.17, 0, 0), on(0.17, Math.PI, 0)], 0.03, RUBBER); }
 function wheel(R, w) { const r = 0.2, n = 14; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, p = (q, k, y) => [Math.cos(q) * k, y, Math.sin(q) * k]; R.poly([p(a, r, -w), p(b, r, -w), p(b, r, w), p(a, r, w)], i % 2 ? RUBBER : TREAD); for (const y of [-w, w]) { R.poly([p(a, r, y), p(b, r, y), p(b, 0.1, y), p(a, 0.1, y)], RUBBER); R.poly([p(a, 0.1, y), p(b, 0.1, y), [0, y, 0]], i % 7 ? STEEL : DARK); } } }
 const seen = (v, x, y, m) => x > v.x0 - m && x < v.x1 + m && y > v.y0 - m && y < v.y1 + m;
-const shadowOf = (paint) => { if (sunShadow(1).alpha > 0) paint(); };
 
 /** Se encolan con lo que se levanta. `t`, segundos. */
 export function drawFaroPlay(view, t) {
@@ -74,7 +73,7 @@ export function drawFaroPlay(view, t) {
   if (seen(view, T.x, T.y, 14 * ppm)) {
     // cinco brincan siempre, cada quien por su pedazo de lona
     const folk = trampolineFolk(t), dips = folk.map((q) => [q.u, q.v, Math.max(0, -q.B.z) * q.scale]); if (mine && walk.play.body) dips.push([walk.play.body.u, walk.play.body.v2, Math.max(0, -walk.play.body.z)]);
-    shadowOf(() => { const s = sunShadow(J.hM); ctx.fillStyle = `rgba(20,28,40,${0.32 * s.alpha})`; ctx.beginPath(); ctx.arc(T.x + s.dx, T.y + s.dy, J.rM * ppm, 0, TAU); ctx.fill(); });
+    { const s = sunShadow(J.hM); castShadow(ctx, () => ctx.fill(sweptDisc(new Path2D(), T.x, T.y, J.rM * ppm, s.dx, s.dy))); }
     queueBodyLike({ x: T.x, y: T.y, paint: () => {
       const R = makeRig(ctx, T.x, T.y, 0, ppm, state.cam, "cam", SHADE, J.hM + J.netM);
       R.at(J.hM, () => mat(R, dips));
@@ -90,7 +89,8 @@ export function drawFaroPlay(view, t) {
   for (const k of faroKarts()) {
     if (!seen(view, k.x, k.y, 4 * ppm)) continue;
     k.roll = (k.roll || 0) + k.v * Math.min(0.05, Math.max(0, t - (k.t ?? t))) / (0.2 * Z); k.t = t;
-    shadowOf(() => { const s = sunShadow(0.35); ctx.save(); ctx.translate(k.x + s.dx, k.y + s.dy); ctx.rotate(k.a); ctx.fillStyle = `rgba(20,28,40,${0.36 * s.alpha})`; ctx.fillRect(-ppm * Z, -0.62 * ppm * Z, 2 * ppm * Z, 1.24 * ppm * Z); ctx.restore(); });
+    { const s = localShadow(sunShadow(0.35), k.a), a = ppm * Z, b = 0.62 * ppm * Z;
+      ctx.save(); ctx.translate(k.x, k.y); ctx.rotate(k.a); castShadow(ctx, () => ctx.fill(sweptShadow(new Path2D(), [[-a, -b], [a, -b], [a, b], [-a, b]], s.dx, s.dy, true))); ctx.restore(); }
     queueBodyLike({ x: k.x, y: k.y, paint: () => {
       const R = makeRig(ctx, k.x, k.y, k.a, ppm, state.cam, "cam", SHADE, 0.7 * Z);
       piece(R, `faro:kart:${k.ink}`, HOME, (R) => R.at(0.5 * Z, () => kartBody(big(R, Z), k.ink)));

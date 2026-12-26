@@ -22,7 +22,7 @@ import { paintDiffuseGlow, paintLuminaire } from "./systemShapes.js";
 import { publicLampOff, replacesParkLamp } from "../../content/seasons.js";
 import { registerLampSource } from "./nightlights.js";
 import { parallaxOffset } from "./depth.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, sunShadow } from "./shadows.js";
 import { sink3d, sinkAt } from "../sink3d.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { pitchBearing, towerAim, towerForm, towerPlace, towerPool, towerSpec } from "../lightTower.js";
@@ -143,13 +143,11 @@ function paintStanding(type, spec, x, y, opts) {
   };
   // la sombra: poste, brazo y cabeza, corridos por el sol sobre el suelo
   const sh = sunShadow(H);
-  if (sh.alpha > 0 && (sh.dx || sh.dy)) {
-    ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = G.shadow; ctx.fillStyle = G.shadow;
-    ctx.lineWidth = S.postPx; ctx.lineCap = "round";
+  if (sh.dx || sh.dy) castShadow(ctx, () => {
+    ctx.lineWidth = S.postPx;
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sh.dx, y + sh.dy); ctx.lineTo(hx0 + sh.dx, hy0 + sh.dy); ctx.stroke();
     head(hx0 + sh.dx, hy0 + sh.dy);
-    ctx.restore();
-  }
+  });
   // el pie, el poste y el brazo
   ctx.lineCap = "round"; ctx.strokeStyle = S.post; ctx.fillStyle = S.post;
   ctx.beginPath(); ctx.arc(x, y, S.postPx * 0.9, 0, Math.PI * 2); ctx.fill();
@@ -180,8 +178,7 @@ function paintStreetLamp(street, x, y, opts) {
     const R = makeRig(ctx, x, y, ang, ppm, state.cam, mode, G, M.mast.heightM + 2);
     streetLampForm(R, M, { ...form, lite: true }); R.flush(); return R;
   };
-  const sun = sunShadow(1);
-  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * G.shadowK, G.shadow, build);
+  fillRigShadow(ctx, build, { at: [x, y], still: { key: `farol:${x}:${y}:${ang}:${form.baseM}`, topM: M.mast.heightM } });
   build("cam");
 }
 
@@ -211,8 +208,7 @@ function paintTower(type, spec, x, y, opts) {
     const R = makeRig(ctx, x, y, ang, ppm, state.cam, mode, T.shade, topM);
     towerForm(R, T, place, { baseM, lit, lite: true }); R.flush(); return R;
   };
-  const sun = sunShadow(1);
-  if (sun.alpha > 0 && (!SK || SK.flatShadows)) fillRigShadow(ctx, sun.alpha * T.shade.shadowK, T.shade.shadow, build);
+  fillRigShadow(ctx, build, { at: [x, y], still: { key: `torre:${type}:${x}:${y}:${ang}:${baseM}`, topM } });
   if (SK) SK.lamp({ x, y, ang, tower: T, place, baseM, lit });
   else build("cam");
 }

@@ -888,8 +888,7 @@
   "ball": {
     "_": "La bola: la misma receta en el lienzo y en 3D.",
     "white": "#f7f5ee",
-    "patch": "#23262d",
-    "shadow": "#000000"
+    "patch": "#23262d"
   },
   "_ring": "El aro del color del equipo a los pies de cada jugador: desde arriba lo que más se ve es el pelo.",
   "ring": {

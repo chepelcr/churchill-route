@@ -13,7 +13,6 @@
 import { state } from "../../game/state.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { makeRig, fillRigShadow } from "./rig3d.js";
-import { sunShadow } from "./shadows.js";
 import { queueOverLike } from "./bodies.js";
 import { ctx } from "./gfx.js";
 
@@ -45,9 +44,8 @@ export function drawGate3d(x, y, ang, wPx, text, S, inks, lit = false) {
       if (S.capM) R.text([0, 0, H + CAP_M + 0.02], [1, 0, 0], text, S.capFontM, 2 * half - 0.6, inks.ink, { weight: "400", family: `'${S.font}', sans-serif` });
     });
   };
-  const sun = sunShadow(1), reach = (half + H) * ppm * 1.5;
-  // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`)
-  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * (S.shadowAlpha ?? 0.5), S.shade.shadow, (m) => {
+    // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`)
+  fillRigShadow(ctx, (m) => {
     const R = makeRig(ctx, x, y, ang, ppm, state.cam, m, S.shade, H); form(R, ctx); R.flush(); return R;
   });
   // EL CARRO PASA POR DEBAJO: postes y tablero se pintan después del jugador (`flushOverBodies`);

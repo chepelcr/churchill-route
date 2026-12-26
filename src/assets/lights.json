@@ -12,7 +12,6 @@
 
   "stand": {
     "_note": "LA LUMINARIA EN 2.5D (`stand25` en cada tipo): el poste sale de su pie en el suelo y sube `heightM` con el mismo pinhole que los edificios (`parallaxOffset`), el brazo lleva la cabeza `armM` hacia la calzada —el lado lo decide el SUELO, igual que al sembrarla—, y la cabeza se ve desde arriba: la carcasa (`housing`) encima y la lente del color `core` DEBAJO, `lensDropM` más abajo — mira al suelo, así desde arriba sólo asoma su borde. La sombra la pone el sol (`sunShadow`). Un tipo sin `stand25` se sigue dibujando en alzado con sus `parts` (la estaca de la feria).",
-    "shadow": "rgba(22,26,30,0.42)",
     "armProbeM": 3.0
   },
   "street": {
@@ -27,7 +26,7 @@
       "coreAlpha": 0.95
     },
     "inks": { "post": "#24454f", "housing": "#1b3640", "trim": "#3d6470" },
-    "shade": { "side": "#0e1c21", "litK": 0.1, "darkK": 0.42, "bottomK": 0.55, "shadow": "#161a1e", "shadowK": 0.42 },
+    "shade": { "side": "#0e1c21", "litK": 0.1, "darkK": 0.42, "bottomK": 0.55 },
     "sectors": [
       {
         "_": "el frente del mar: candelabros en el Paseo de los Turistas, campanas dobles hasta el Muelle de Cruceros",
@@ -481,7 +480,7 @@
           "poleDM": 0.3, "fromM": 1.75, "groupM": 1.5, "groups": 3, "overM": 0.75, "standOffM": 0.62,
           "rows": 2, "rowM": 0.64, "perSide": 4, "gapM": 0.5, "pitchM": 0.64, "lampRM": 0.3, "lampTM": 0.26 },
         "inks": { "mast": "#c6d0d4", "flange": "#a3afb5", "rail": "#d3dcdf", "housing": "#4b565c", "glass": "#e3eaec", "core": "#fff6e2" },
-        "shade": { "side": "#2b3337", "litK": 0.08, "darkK": 0.4, "bottomK": 0.55, "shadow": "#101820", "shadowK": 0.5 },
+        "shade": { "side": "#2b3337", "litK": 0.08, "darkK": 0.4, "bottomK": 0.55 },
         "places": {
           "playitas_flood_nw": { "tiltDeg": 38 }, "playitas_flood_ne": { "tiltDeg": 38 },
           "playitas_flood_sw": { "tiltDeg": 38 }, "playitas_flood_se": { "tiltDeg": 38 }

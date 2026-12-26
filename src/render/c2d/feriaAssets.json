@@ -71,9 +71,7 @@
     "$note": "Lo que NO es de un juego en particular: las guirnaldas entre las hileras de comida y la sombra que cada atracción tira. El tablado y sus luces se describen en materials.json.",
     "banderines": "rgba(240,244,248,0.7)",
     "bannerSeam": "rgba(255,255,255,0.18)",
-    "awningShadow": "rgba(0,0,0,0.12)",
-    "rideShadow": "rgba(0,0,0,0.16)",
-    "stageShadow": "rgba(0,0,0,0.3)",
+    "awningScallop": "rgba(0,0,0,0.12)",
     "$speedNote": "LAS VELOCIDADES SON VUELTAS POR SEGUNDO (`t*spin*TAU`), no un número de gusto. Estaban 2–4 veces de más: la tómbola a 0.6 son 36 rpm y el carrusel a 0.18 son 11, cuando un carrusel de verdad hace 4–5 y una rueda 1–1,5. Un turno que gira demasiado rápido no se lee como una feria, se lee como un error. Referencias: rueda 1–1,5 rpm · carrusel 4–5 · sillas voladoras 8–10 · pulpo 6–8 · tagada 8–12.",
     "_groundNote": "EL SUELO ES UN TABLADO ELEVADO. Su receta vive en `materials.json -> feria.deck`; este catálogo sólo dibuja lo que se para encima."
   },
@@ -4027,7 +4025,6 @@
         "fixture": "#26242c",
         "lensOff": "#4a4856"
       },
-      "boundsK": 1.7,
       "topM": 11,
       "originK": [
         0,
@@ -4170,12 +4167,6 @@
     "sideK": 0.42,
     "extrudePerM": 4,
     "maxSteps": 14,
-    "shadowInk": "#1b1f26",
-    "shadowAlpha": 0.5,
-    "boundsK": 3.2,
-    "noShadow": [
-      "bulbs"
-    ],
     "$forms": "UNA FORMA (`view3d.form`) ES GEOMETRÍA QUE SE MUEVE y vive en `c2d/feriaRigs.js` (rueda → wheel, martillo → hammer, barco → swingboat, tómbola → wheelstall, casa del terror → funhouse, escenario → stage). Acá quedan sus medidas —en metros, o en fracciones del radio del juego con sufijo K— y TODAS sus tintas. Un juego sin forma se sigue levantando por piezas con `liftM`/`baseM`.",
     "shade": {
       "side": "#15131a",

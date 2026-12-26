@@ -8,7 +8,6 @@ import { state } from "../../game/state.js";
 import { frame, inside } from "../../game/feriaMotion.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { ctx } from "./gfx.js";
-import { sunShadow } from "./shadows.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { piece } from "./rigPiece.js";
 import { claimed3d, sink3d } from "../sink3d.js";
@@ -64,8 +63,8 @@ export function drawGull(b) {
   K = V.scaleK[state.parkWalk || state.shootout ? 1 : 0];
   claimed3d("birds", () => {
     if (sink3d()?.ground) return;   // el suelo de cerca se pinta una vez: horneada ahí, quedaría pegada al piso
-    const topM = b.z + 1, sh = sunShadow(1).alpha * V3D.shadowAlpha * Math.max(0.25, 1 - b.z / V.shadowGoneM);
-    fillRigShadow(ctx, sh, V3D.shade.shadow, (mode) => { const R = makeRig(ctx, b.x, b.y, b.ang, PX_PER_M, state.cam, mode, V3D.shade, topM); build(R, b); R.flush(); return R; });
+    const topM = b.z + 1, k = Math.max(0.25, 1 - b.z / V.shadowGoneM);
+    fillRigShadow(ctx, (mode) => { const R = makeRig(ctx, b.x, b.y, b.ang, PX_PER_M, state.cam, mode, V3D.shade, topM); build(R, b); R.flush(); return R; }, { k });
     const R = makeRig(ctx, b.x, b.y, b.ang, PX_PER_M, state.cam, "cam", V3D.shade, topM); build(R, b); R.flush();
   });
 }

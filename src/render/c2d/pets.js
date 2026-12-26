@@ -9,7 +9,6 @@ import ACTORS from "../../assets/actors.json" with { type: "json" };
 import { state } from "../../game/state.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { ctx } from "./gfx.js";
-import { sunShadow } from "./shadows.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { claimed3d } from "../sink3d.js";
 import { piece } from "./rigPiece.js";
@@ -54,7 +53,7 @@ export function drawPet(an, t) {
     const step = walking ? Math.sin((an.ph ?? 0) * Math.PI) * Math.min(1, (an.v || 0) / (0.5 * PX_PER_M)) : 0;
     const sway = Math.sin((t || 0) * 3 + (an.ph ?? 0)) * P.tailSwayM;
     const topM = P[kind].ears.z[1] * k[1];
-    fillRigShadow(ctx, sunShadow(1).alpha * V3D.shadowAlpha, V3D.shade.shadow, (mode) => {
+    fillRigShadow(ctx, (mode) => {
       const R = makeRig(ctx, an.x, an.y, an.ang || 0, PX_PER_M, state.cam, mode, V3D.shade, topM);
       build(R, kind, coat, k, step, sway); R.flush(); return R;
     });

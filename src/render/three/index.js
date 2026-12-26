@@ -392,7 +392,7 @@ export function setupPerspective(canvas) {
     snapToTexel(sun, (2 * sun.shadow.camera.right) / sun.shadow.mapSize.x);
     sun.target.updateMatrixWorld();
     // de noche el sol no tira sombra; en la feria, su luna sí
-    sun.shadow.intensity = Math.max(clamp((ray.shadowAlpha || 0) * 2.2, 0, 1) * clamp(sunlight(), 0, 1) * (1 - mapWeight), moonShade * FERIA_NIGHT.shade);
+    sun.shadow.intensity = Math.max(clamp((ray.shadowAlpha || 0) / EFFECTS.sunShadow.alphaAtNoon * 2.2, 0, 1) * clamp(sunlight(), 0, 1) * (1 - mapWeight), moonShade * FERIA_NIGHT.shade);
     materials.veiled.opacity = veilAlpha();
     // la vista del juego en 3D mira a plomo un rectángulo conocido: se trae y se recolecta sólo eso, sin niebla
     const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12

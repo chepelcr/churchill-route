@@ -19,7 +19,7 @@ export { scaledDriver } from "../../game/vehicles.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { ctx, hash01 } from "./gfx.js";
 import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
-import { sunShadow } from "./shadows.js";
+import { SHADOW_INK, sunShadow } from "./shadows.js";
 import { sink3d, sinkAt } from "../sink3d.js";
 import { avatarInks } from "../../avatar/people.js";
 import { TUNING, crownRows } from "../../avatar/index.js";
@@ -121,7 +121,7 @@ export function paintPerson3d(pe, look = {}) {
     if (SK.flatShadows && !look.noShadow) {
       const k = Number(pe.scale || 1), sh = sunShadow(P3.topM * k + (look.baseM || 0));
       if (sh.alpha > 0) {
-        ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = look.shadow || WALKER.shadow;
+        ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = SHADOW_INK;
         ctx.lineWidth = Math.max(0.6, P3.shadowWM * k * PX_PER_M); ctx.lineCap = "round";
         ctx.beginPath(); ctx.moveTo(pe.x, pe.y); ctx.lineTo(pe.x + sh.dx, pe.y + sh.dy); ctx.stroke(); ctx.restore();
       }
@@ -179,7 +179,7 @@ export function paintPerson3d(pe, look = {}) {
   const sh = look.noShadow ? null : sunShadow(top);
   if (sh && sh.alpha > 0) {
     ctx.save(); ctx.globalAlpha = sh.alpha;
-    line([x, y], [x + sh.dx, y + sh.dy], S.shadowWM * k, look.shadow || WALKER.shadow);
+    line([x, y], [x + sh.dx, y + sh.dy], S.shadowWM * k, SHADOW_INK);
     ctx.restore();
   }
   // LA PERSONA DE TSURU: su sprite, parado en sus pies con la profundidad del juego (`avatar2d.js`); mientras

@@ -8,7 +8,7 @@ import { ctx, hash01 } from "./gfx.js";
 import { queueBodyLike } from "./bodies.js";
 import { makeRig } from "./rig3d.js";
 import { sink3d, sinkAt } from "../sink3d.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, keptShadow, sunShadow, sweptDisc } from "./shadows.js";
 import { piece } from "./rigPiece.js";
 
 const G = FARO.grounds, TAU = Math.PI * 2, SHADE = PROPS.signs.banca.view3d.shade, HOME = { p: [0, 0, 0], f: [1, 0, 0], s: [0, 1, 0], up: [0, 0, 1] };
@@ -67,14 +67,24 @@ export function drawFaroGarden(view) {
   const f = W.landmarkById("faro"), ppm = W.PX_PER_M, m = 60 * ppm; if (!f || f.x + m < view.x0 || f.x - m > view.x1 || f.y + m < view.y0 || f.y - m > view.y1 || !W.tileResident(f.x + m / 2, f.y + m / 2) || !W.tileResident(f.x + m / 2, f.y - m / 2)) return;
   const P = plants(f), rig = (x, y, h, paint) => queueBodyLike({ x, y, paint: () => { const R = makeRig(ctx, x, y, 0, ppm, state.cam, "cam", SHADE, h); paint(R); R.flush(); } });
   const c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG), at = ([u, v]) => [f.x + (u * c - v * s) * ppm, f.y + (u * s + v * c) * ppm], full = !!sink3d() || !!sinkAt(f.x, f.y);
-  G.domes.forEach((T, i) => { const [x, y] = at(T.at), sun = sunShadow((T.hM + T.fromM) * 0.5), r = T.rM * ppm;
-    if (sun.alpha > 0) { ctx.fillStyle = `rgba(20,34,24,${0.36 * sun.alpha})`; ctx.beginPath(); ctx.arc(x + sun.dx, y + sun.dy, r, 0, TAU); ctx.fill(); }
+  G.domes.forEach((T, i) => { const [x, y] = at(T.at);
     rig(x, y, T.hM, (R) => piece(R, `faro:arbol:${i}`, HOME, (R) => R.at(T.hM, () => dome(R, T, i * 2.7 + 1, full)), { pixel: "flora" })); });
   for (const B of G.bins) { const [x, y] = at(B.at); rig(x, y, 1, (R) => piece(R, "faro:basurero", HOME, (R) => R.at(1, () => bin(R)))); }
   for (const T of P.tufts) rig(...T.at, 0.5, (R) => piece(R, `faro:zacate:${T.id}`, HOME, (R) => R.at(0.3, () => grass(R, T, f))));
   for (const B of P.shrubs) {
-    const sun = sunShadow(B.h * 0.6), [x, y] = B.at;
-    if (sun.alpha > 0) { ctx.fillStyle = `rgba(20,34,24,${0.36 * sun.alpha})`; ctx.beginPath(); ctx.ellipse(x + sun.dx * 0.5, y + sun.dy * 0.5, B.r * ppm + Math.hypot(sun.dx, sun.dy) * 0.5, B.r * ppm, Math.atan2(sun.dy, sun.dx), 0, TAU); ctx.fill(); }
+    const [x, y] = B.at;
     rig(x, y, B.h, (R) => piece(R, `faro:arbusto:${B.id}`, HOME, (R) => R.at(B.h, () => shrub(R, B.r, B.h, +B.id * 7.3 + 1)), { pixel: "flora" }));
   }
+}
+/** Las sombras de sus árboles y arbustos, en UNA mancha: aparte, porque caen sobre la arena y el adoquín, que se pintan dos veces
+ *  (la segunda, con la acera). `sinkAt` no hace falta: en la vista a pie la tira la escena (`castShadow`). */
+export function drawFaroShade(view) {
+  const f = W.landmarkById("faro"), ppm = W.PX_PER_M, m = 60 * ppm; if (!f || f.x + m < view.x0 || f.x - m > view.x1 || f.y + m < view.y0 || f.y - m > view.y1 || !W.tileResident(f.x + m / 2, f.y + m / 2) || !W.tileResident(f.x + m / 2, f.y - m / 2)) return;
+  const c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG);
+  castShadow(ctx, () => ctx.fill(keptShadow("faro:jardin", 9.6, () => {
+    const path = new Path2D(), add = (x, y, r, h, from) => { const sun = sunShadow(h); sweptDisc(path, x, y, r, sun.dx * 0.8, sun.dy * 0.8, from); };
+    for (const T of G.domes) add(f.x + (T.at[0] * c - T.at[1] * s) * ppm, f.y + (T.at[0] * s + T.at[1] * c) * ppm, T.rM * ppm, T.hM, T.fromM / T.hM);
+    for (const B of plants(f).shrubs) add(...B.at, B.r * ppm, B.h, 0);
+    return path;
+  })));
 }

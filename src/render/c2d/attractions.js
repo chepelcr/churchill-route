@@ -29,7 +29,7 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import PROPS from "../../assets/world-props.json" with { type: "json" };
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { parallaxOffset } from "./depth.js";
-import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
+import { fillRigShadow, makeRig } from "./rig3d.js";
 import { FERIA_FORMS } from "./feriaRigs.js";
 import { motionOf, rideAt } from "../../game/feriaRides.js";
 import { djScreenCorners, screenLogo } from "./djStage.js";
@@ -37,7 +37,7 @@ import { paintLogo } from "./logo.js";
 import { djBeams, ledCells } from "../djShow.js";
 import { hexRgb } from "../lightModel.js";
 import { state } from "../../game/state.js";
-import { localShadow, sunShadow } from "./shadows.js";
+import { castShadow, localShadow, sunShadow, sweptShadow } from "./shadows.js";
 import { deckColors, signGate, railGlow } from "./feriaDeck.js";
 import { emitLight } from "./nightlights.js";
 import { FERIA_SHAPES } from "./feriaShapes.js";
@@ -149,13 +149,10 @@ export function paintRide(g, kind, r, t = 0, ph = 0, A = { food: 0 }) {
     const rotation = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"];
     const { dx, dy } = localShadow(sh, rotation);
     g.save();
-    g.globalAlpha = sh.alpha;
-    g.fillStyle = CH.stageShadow;
-    g.fillRect(S.x * r + dx, S.y * r + dy, S.w * r, S.h * r);
+    castShadow(g, () => g.fill(sweptShadow(new Path2D(), [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [(S.x + S.w * u) * r, (S.y + S.h * v) * r]), dx, dy, true)));
     g.restore();
   } else {
-    g.fillStyle = CH.rideShadow;
-    g.beginPath(); g.ellipse(1, r * 0.28, r * 0.95, r * 0.4, 0, 0, TAU); g.fill();
+    castShadow(g, () => { g.beginPath(); g.ellipse(1, r * 0.28, r * 0.95, r * 0.4, 0, 0, TAU); g.fill(); });
   }
   for (const part of spec.parts) {
     const draw = SHAPES[part.shape];
@@ -225,7 +222,7 @@ function runForm(form, A, x, y, rot, V, data) {
   if (V.isle && SK.fixedRig && nearInside(it, V)) SK.fixedRig(`feria:${A.id}:adentro`, A._still, PX_PER_M, (R) => form(R, { ...data, part: "inside" }), { pixel: V.pixel, still: { ...stillOf(A, V), parts: ["inside"], later: true } });
   // lo que se mueve, sólo si está a la vista: con el margen caben su sombra y lo que alumbra (los que andan por media isla, siempre)
   if (!FAR.has(V.form) && SK.away?.(A.x, A.y, attractionR(A) / PX_PER_M + (V.topM ?? V3.topM) + AWAY_M)) return;
-  const R = makeRig(ctx, x, y, rot, PX_PER_M, state.cam, "cam", SHADE(), V.topM ?? V3.topM);
+  const R = makeRig(ctx, x, y, rot, PX_PER_M, state.cam, "cam", V3.shade, V.topM ?? V3.topM);
   form(R, { ...data, part: "live" }); rideLeaves(R, V, data.M); R.flush();
 }
 function foodOf(A) {
@@ -273,7 +270,6 @@ function inked(part, key, fn) {
   return out;
 }
 const sideOf = (part) => inked(part, "side", (c) => mixColor(c, V3.sideInk, V3.sideK));
-const shadowOf = (part) => inked(part, "shadow", () => V3.shadowInk);
 
 function drawPart(g, part, r, t, ph, A, spec) {
   const draw = SHAPES[part.shape];
@@ -286,12 +282,6 @@ function drawPart(g, part, r, t, ph, A, spec) {
   g.restore();
 }
 
-// la sombra de un juego: opaca en su propio lienzo y compuesta con alfa una sola vez (`rig3d.js`)
-function withShadow(A, r, alpha, draw) {
-  withShadowLayer(ctx, A.x, A.y, r * (ASSETS[A.kind].view3d?.boundsK ?? V3.boundsK), alpha, draw);
-}
-
-const SHADE = () => ({ ...V3.shade, shadow: V3.shadowInk });
 
 // las formas que saben armar lo quieto aparte de lo que se mueve (`part`)
 const SPLIT = new Set(["stage", "rink", "shooting", "foodstall", "wheel", "hammer", "swingboat", "carousel", "tagada", "octopus", "swings", "teacups", "coaster", "flume", "cableway"]);
@@ -353,9 +343,9 @@ function drawRide3d(A, spec, r, t, ph) {
   if (form) {
     const [ox, oy] = standOf(A, V, r, rot);
     const night = nightLevel(), data = { rM, t, ph, V, A, crew: crewOf(A), night, ...(rideAt(A) && { M: motionOf(A, V, t, ph) }) };
-    const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, SHADE(), V.topM ?? V3.topM); form(R, data); rideGates(R, V); rideLeaves(R, V, data.M); R.flush(); return R; };
+    const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, V3.shade, V.topM ?? V3.topM); form(R, data); rideGates(R, V); rideLeaves(R, V, data.M); R.flush(); return R; };
     // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`)
-    if (lit) fillRigShadow(ctx, sun.alpha * V3.shadowAlpha, V3.shadowInk, (m) => run(ctx, m));
+    if (lit) fillRigShadow(ctx, (m) => run(ctx, m));
     if (V.show) lightShow(A, V, rM, t, night, ox, oy, rot);
     queueBodyLike({ x: A.x, y: A.y, paint: () => {
       if (sinkAt(A.x, A.y) && SPLIT.has(V.form)) runForm(form, A, ox, oy, rot, V, data); else run(ctx, "cam");
@@ -367,21 +357,6 @@ function drawRide3d(A, spec, r, t, ph) {
 
   // ── POR PIEZAS: cada una es un piso a `liftM`, con costados desde `baseM` ──
   const parts = spec.parts.filter((p) => p.shape !== "sign");
-  const casters = parts.filter((p) => !V3.noShadow.includes(p.shape));
-  if (lit) withShadow(A, r, sun.alpha * V3.shadowAlpha, (g) => {
-    g.save(); enter(g);
-    for (const p of casters) {
-      const top = p.liftM || 0;
-      if (top <= 0) continue;
-      const b = p.baseM ?? top, n = b < top ? 3 : 1;
-      for (let k = 0; k < n; k++) {
-        const hM = n > 1 ? b + (top - b) * k / (n - 1) : top, o = local({ dx: sun.dx * hM, dy: sun.dy * hM });
-        g.save(); g.translate(o[0], o[1]); drawPart(g, shadowOf(p), r, t, ph, A, spec); g.restore();
-      }
-    }
-    g.restore();
-  });
-
   // ── lo que se levanta va con los cuerpos: encima de la gente que pasa por debajo ──
   const paint = () => {
     ctx.save(); enter(ctx);
@@ -514,7 +489,7 @@ function strandAt(st, q, dropM = 0) {
 function drawStrand(st) {
   if (sinkAt(st.a.x, st.a.y)) shownIn3d = performance.now();
   const ppm = PX_PER_M, len = Math.hypot(st.b.x - st.a.x, st.b.y - st.a.y) / ppm, on = lightLevel() > 0.02;
-  const R = makeRig(ctx, st.a.x, st.a.y, Math.atan2(st.b.y - st.a.y, st.b.x - st.a.x), ppm, state.cam, "cam", SHADE(), st.hangM);
+  const R = makeRig(ctx, st.a.x, st.a.y, Math.atan2(st.b.y - st.a.y, st.b.x - st.a.x), ppm, state.cam, "cam", V3.shade, st.hangM);
   // en 3D no se vuelve a armar cada cuadro: es una pieza, prendida o apagada
   if (R.part) R.part((st.parts ||= [0, 1].map((k) => `guirnalda:${st.a.x},${st.a.y},${st.b.x},${st.b.y}:${k}`))[on ? 1 : 0], STILL, (Q) => hang(Q, st, len, on)); else hang(R, st, len, on);
   R.flush();
@@ -587,7 +562,7 @@ function paintShow(A, t, toScreen, night, view, zoom) {
   if (A.x + reach < view.x0 || A.x - reach > view.x1 || A.y + reach < view.y0 || A.y - reach > view.y1) return;
   const rot = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"], cr = Math.cos(rot), sr = Math.sin(rot);
   const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r);
-  const R = makeRig(null, A.x + ou * cr - ov * sr, A.y + ou * sr + ov * cr, rot, ppm, state.cam, "cam", SHADE(), V.topM ?? V3.topM);
+  const R = makeRig(null, A.x + ou * cr - ov * sr, A.y + ou * sr + ov * cr, rot, ppm, state.cam, "cam", V3.shade, V.topM ?? V3.topM);
   const at = (p) => toScreen(...R.P(...p));
   ctx.save();
   // la cara de la pantalla: si la cámara está detrás, no se ve

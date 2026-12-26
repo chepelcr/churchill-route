@@ -21,8 +21,9 @@ import { FARO } from "../../domain/faro.js";
 import { drawBarricade3d, drawBench3d, drawConcreteBench, drawGantrySignal3d, drawPoleSign3d } from "./furniture3d.js";
 import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
-import { sunShadow } from "./shadows.js";
-import { drawFaroBeds } from "./faroBeds.js";
+import { SHADOW_INK, sunShadow } from "./shadows.js";
+import { drawFaroBeds, drawFaroPlaza } from "./faroBeds.js";
+import { drawFaroShade } from "./faroGarden.js";
 import { paintMaleconWalk } from "./malecon.js";
 import { drawIslet, isletOf } from "./islets.js";
 import { centroBaysInView, paintCentroBayCano, paintCentroSidewalks } from "./centro.js";
@@ -171,7 +172,7 @@ function queueGoal3d(a, b, ba, bb) {
     const up = (p) => { const o = parallaxOffset(state.cam, p[0], p[1], G3.heightM, ppm); return [p[0] + o.dx, p[1] + o.dy]; };
     const at = up(a), bt = up(b), sh = sunShadow(G3.heightM);
     // la sombra de los postes y del travesaño, en el suelo
-    ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = G3.postShade; ctx.lineWidth = G3.postPx; ctx.lineCap = "round";
+    ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = SHADOW_INK; ctx.lineWidth = G3.postPx; ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(a[0] + sh.dx, a[1] + sh.dy); ctx.lineTo(b[0] + sh.dx, b[1] + sh.dy); ctx.lineTo(...b); ctx.stroke();
     ctx.restore();
     // la red: el techo (del travesaño al fondo) y los dos costados
@@ -192,7 +193,7 @@ function goalRig(a, b, ba, bb, ppm) {
   const c = Math.cos(rot), s = Math.sin(rot), deep = (-(ba[0] - a[0]) * s + (ba[1] - a[1]) * c) / ppm, hw = w / 2 / ppm, H = G3.heightM, T = G3.rig;
   const sh = sunShadow(H);
   if (sink3d().flatShadows && sh.alpha > 0) {
-    ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = G3.postShade; ctx.lineWidth = G3.postPx; ctx.lineCap = "round";
+    ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = SHADOW_INK; ctx.lineWidth = G3.postPx; ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(a[0] + sh.dx, a[1] + sh.dy); ctx.lineTo(b[0] + sh.dx, b[1] + sh.dy); ctx.lineTo(...b); ctx.stroke(); ctx.restore();
   }
   const R = makeRig(ctx, x, y, rot, ppm, state.cam, "cam", null, H), roof = deep * T.roofK;
@@ -223,7 +224,7 @@ function queueHoop3d(W2, sd, hw) {
       out.push(f(uRim + Math.cos(a) * H3.rimRM * m, Math.sin(a) * H3.rimRM * m, z)); } return out; };
     const zTop = z0 + (z1 - z0) * 0.5;
     // la sombra: el poste, el brazo y el tablero
-    ctx.save(); ctx.globalAlpha = sunShadow(z1).alpha; ctx.strokeStyle = H3.shade; ctx.fillStyle = H3.shade;
+    ctx.save(); ctx.globalAlpha = sunShadow(z1).alpha; ctx.strokeStyle = ctx.fillStyle = SHADOW_INK;
     ctx.lineWidth = H3.polePx; ctx.lineCap = "round";
     line([W2(uPole, 0), S(uPole, 0, zTop), S(uBoard, 0, zTop)]); ctx.stroke();
     line([S(uBoard, -bw, z0), S(uBoard, bw, z0), S(uBoard, bw, z1), S(uBoard, -bw, z1)]); ctx.closePath(); ctx.fill();
@@ -711,7 +712,7 @@ function paintRoads(roads, view, flat = false) {
     pathFor: roadPath,
     dashPathFor: dashPath,
     beforeAcera: () => paintParcels(view),
-    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, depth); paintMaleconWalk(view, roads, depth); drawFaroBeds(view); },
+    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, depth); paintMaleconWalk(view, roads, depth); drawFaroBeds(view); drawFaroPlaza(view); drawFaroShade(view); },
     paintBayCano: bays.length ? (color) => {
       for (const bay of bays) paintCentroBayCano(ctx, bay, color);
     } : null,
@@ -761,8 +762,8 @@ function paintTileRails(rails, view) {
     });
     // la sombra de los rieles, al sol
     if (R.railHM > 0 && sun.alpha > 0) {
-      ctx.save(); ctx.globalAlpha = sun.alpha * 0.6;
-      for (const ln of lines) stroke(ln.map(([x, y]) => [x + sun.dx, y + sun.dy]), R.railWM * ppm, R.shadow);
+      ctx.save(); ctx.globalAlpha = sun.alpha;
+      for (const ln of lines) stroke(ln.map(([x, y]) => [x + sun.dx, y + sun.dy]), R.railWM * ppm, SHADOW_INK);
       ctx.restore();
     }
     // ties: el costado a ras y la tapa levantada

@@ -52,6 +52,7 @@ const out = await page.evaluate(async () => {
   const prev = WORLD2D.PARCELS;
   Object.defineProperty(WORLD2D, "PARCELS", { value: [P], configurable: true });
 
+  const GROUND = [207, 178, 122], INK = (await fetch("/src/assets/effects.json").then((r) => r.json())).sunShadow.color.split(",").map(Number);
   const rows = [];
   // tres horas de SOL y una de noche (la noche es 0,60–0,88 en `simulation.json`; el último tercio del
   // atardecer ya se va apagando hacia ella, por eso no se muestrea): de noche no hay
@@ -65,8 +66,10 @@ const out = await page.evaluate(async () => {
     let sx = 0, sy = 0, n = 0;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], gg = d[i + 1], bb = d[i + 2];
-      // the shadow ink is a neutral dark over the tan ground; stone is lighter
-      if (r < 120 && Math.abs(r - gg) < 14 && Math.abs(gg - bb) < 14) {
+      // la sombra es la tinta de todas (`sunShadow.color`) sobre el suelo de prueba, con la fuerza de la hora: el píxel tiene que caer en la
+      // mezcla exacta de los dos
+      const a = (GROUND[0] - r) / (GROUND[0] - INK[0]);
+      if (a > 0.08 && a < 0.6 && [gg, bb].every((v, k) => Math.abs(v - (GROUND[k + 1] + (INK[k + 1] - GROUND[k + 1]) * a)) < 3)) {
         const px = (i / 4) % cv.width, py = Math.floor((i / 4) / cv.width);
         sx += px; sy += py; n++;
       }

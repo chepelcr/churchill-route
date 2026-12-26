@@ -319,7 +319,7 @@ export function paintActorPreview(g, registry, actorId, options = {}) {
     hue: 200,
     shadowDx: 0.7,
     shadowDy: 0.8,
-    shadowAlpha: 0.72,
+    shadowAlpha: 0.32,
     ...options,
   });
 }

@@ -17,7 +17,7 @@ import { mapEye } from "../camera.js";
 import { aabbInView, blendPalette, ctx, flatMultiPath, hash01, mixColor } from "./gfx.js";
 import { liftPoint, parallaxOffset } from "./depth.js";
 import { makeRig } from "./rig3d.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, sunShadow, sweptDisc } from "./shadows.js";
 
 const DECK = MATERIALS.feria.deck, LIGHTING = MATERIALS.feria.lighting, TAU = Math.PI * 2;
 export function deckColors() { return blendPalette(DECK, "clear"); }
@@ -252,8 +252,7 @@ function drawSides(L, C, sh) {
       const ax = ring[i * 2], ay = ring[i * 2 + 1], bx = ring[((i + 1) % n) * 2], by = ring[((i + 1) % n) * 2 + 1], k = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / step));
       for (let j = 0; j < k; j++) {
         const x = ax + (bx - ax) * j / k, y = ay + (by - ay) * j / k, foot = down(x, y);
-        ctx.save(); ctx.globalAlpha *= sh.alpha; ctx.fillStyle = C.shadow;
-        ctx.beginPath(); ctx.ellipse(foot[0] + sh.dx * 0.25, foot[1] + sh.dy * 0.25, rad * 1.15, rad * 0.75, 0, 0, TAU); ctx.fill(); ctx.restore();
+        castShadow(ctx, () => ctx.fill(sweptDisc(new Path2D(), foot[0], foot[1], rad * 0.8, sh.dx * 0.25, sh.dy * 0.25)));
         ctx.strokeStyle = DECK.pile; ctx.lineWidth = rad * 1.4; ctx.lineCap = "butt";
         ctx.beginPath(); ctx.moveTo(foot[0], foot[1]); ctx.lineTo(x, y); ctx.stroke();
       }
@@ -285,7 +284,7 @@ export function drawFeriaDeck(view) {
     const sh = sunShadow(DECK.heightM);
     if (!L._path) L._path = flatMultiPath(L.polys);
     // ESTÁ EN EL AIRE: la sombra cae al paseo, con el sol y con su altura
-    ctx.save(); ctx.globalAlpha *= sh.alpha; ctx.translate(sh.dx, sh.dy); ctx.fillStyle = C.shadow; ctx.fill(L._path, "evenodd"); ctx.restore();
+    castShadow(ctx, () => { ctx.translate(sh.dx, sh.dy); ctx.fill(L._path, "evenodd"); });
     ctx.save();
     if (mixed) {
       // en el mundo mixto lo que se para encima sale de una escena donde el piso SÍ está a `riseM`: las tablas del lienzo se

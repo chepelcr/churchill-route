@@ -14,6 +14,7 @@
 // METROS y no un desplazamiento en píxeles.
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { PX_PER_M } from "../../domain/units.js";
+import { sink3d } from "../sink3d.js";
 import { sunShadow2 } from "../sun.js";
 
 const SUN = EFFECTS.sunShadow;
@@ -28,6 +29,47 @@ const BH = EFFECTS.buildingHeight;
  */
 export function sunShadow(heightM) {
   return sunShadow2(heightM, PX_PER_M);
+}
+
+/** LA TINTA DE TODA SOMBRA DE SOL (`effects.json → sunShadow.color`), opaca: la fuerza la trae `sunShadow().alpha`, una sola para
+ *  todo lo que se levanta. Ningún registro ni dibujante trae otra (`tests/test_effects.py`). */
+export const SHADOW_INK = `rgb(${SUN.color})`;
+
+/** PINTA UNA SOMBRA con la tinta y la fuerza de todas: `paint(g)` sólo pone la forma (relleno o trazo). `k` la aclara cuando de verdad
+ *  llega menos sombra al suelo —un tubo más delgado que un píxel, una gaviota alta—, nunca por gusto. */
+export function castShadow(g, paint, k = 1) {
+  const SK = sink3d();
+  if (SK && !SK.flatShadows) return;   // la vista a pie: la tira la luz de la escena, y pintada además quedaba horneada en el piso
+  const a = sunShadow(1).alpha * k;
+  if (!(a > 0.002)) return;
+  g.save(); g.globalAlpha *= a; g.fillStyle = g.strokeStyle = SHADOW_INK; g.lineCap = "round"; paint(g); g.restore();
+}
+
+/** La sombra de un POSTE: del pie a su punta, `heightM` metros arriba. */
+export function poleShadow(g, x, y, heightM, widthPx) {
+  const s = sunShadow(heightM);
+  castShadow(g, () => { g.lineWidth = widthPx; g.beginPath(); g.moveTo(x, y); g.lineTo(x + s.dx, y + s.dy); g.stroke(); });
+}
+
+/** Lo que barre un DISCO de radio `r` del pie (`from`, 0 a 1 de su altura) a su canto: una cápsula, pegada a lo que la tira. */
+export function sweptDisc(path, x, y, r, dx, dy, from = 0) {
+  const a = Math.atan2(dy, dx), x0 = x + dx * from, y0 = y + dy * from;
+  path.moveTo(x0 + Math.cos(a + Math.PI / 2) * r, y0 + Math.sin(a + Math.PI / 2) * r);
+  path.arc(x0, y0, r, a + Math.PI / 2, a + Math.PI * 1.5); path.arc(x + dx, y + dy, r, a - Math.PI / 2, a + Math.PI / 2);
+  return path;
+}
+
+/** LO QUE NO SE MUEVE NO REHACE SU SOMBRA: el camino se guarda por `key` hasta que el sol la corra `REDO_PX` en la punta (`topM`). */
+const kept = new Map(), REDO_PX = 0.4;
+/** `__perfFlags.noKeptShadows` rehace cada sombra cada cuadro, para medir lo que ahorra guardarlas en la MISMA escena. */
+export const keepOff = () => typeof window !== "undefined" && !!window.__perfFlags?.noKeptShadows;
+export function keptShadow(key, topM, build) {
+  const s = sunShadow(1), hit = !keepOff() && kept.get(key);
+  if (hit && Math.hypot(hit.dx - s.dx, hit.dy - s.dy) * topM < REDO_PX) return hit.path;
+  const path = build();
+  if (kept.size > 900) kept.clear();
+  kept.set(key, { dx: s.dx, dy: s.dy, path });
+  return path;
 }
 
 /** LA SOMBRA DE ALGO QUE SE LEVANTA DESDE EL PISO: lo que barre la línea `pts` ([x, y] de mundo) desde su pie hasta su canto, como un camino
@@ -72,11 +114,6 @@ export function buildingHeightM(b) {
   return b.wnd ? h : h * BH.windowlessScale;
 }
 
-/** El color de la sombra, con su alpha ya resuelto. */
-export function shadowInk(alpha, scale = 1) {
-  return `rgba(${SUN.color},${(alpha * scale).toFixed(3)})`;
-}
-
 /**
  * LA SOMBRA DE UNA FIGURA DE PIE — un peatón, un vendedor, un perro.
  *
@@ -89,11 +126,11 @@ export function shadowInk(alpha, scale = 1) {
  * Así que la sombra es el ancla de los pies MÁS el corrimiento del sol, y sólo el
  * segundo se mueve con la hora y la fecha.
  */
-export function figureShadow(g, x, y, rx, ry, ink, heightM = SUN.figureHeightM) {
+export function figureShadow(g, x, y, rx, ry, heightM = SUN.figureHeightM) {
   const sh = sunShadow(heightM);
   const prev = g.globalAlpha;
   g.globalAlpha = prev * sh.alpha;
-  g.fillStyle = ink;
+  g.fillStyle = SHADOW_INK;
   g.beginPath();
   g.ellipse(x + sh.dx, y + sh.dy, rx, ry, 0, 0, Math.PI * 2);
   g.fill();

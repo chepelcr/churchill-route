@@ -9,9 +9,9 @@ import { state } from "../../game/state.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { nightLevel } from "../../game/daynight.js";
 import { PX_PER_M } from "../../domain/units.js";
-import { evalOn, traceVehicleSilhouette } from "../vehicleShapes.js";
+import { evalOn, silhouetteOutline, traceVehicleSilhouette } from "../vehicleShapes.js";
 import { partColor, tintHex, vehicleCargo, vehicleEffects, vehicleParts } from "../../game/vehicles.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, sunShadow } from "./shadows.js";
 import { parallaxOffset } from "./depth.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { npcArt, npcType } from "../../game/npcs.js";
@@ -21,7 +21,7 @@ import { FREE_K } from "../../avatar/index.js";
 import { paintParts } from "./shapes.js";
 import {
   applyVehicleHeel, paintHeadlights as paintSystemHeadlights, paintHeadlightLenses,
-  paintTurnWind, paintVehicleShadow, paintWake, turnWindArcs, vehicleBank,
+  paintTurnWind, paintWake, turnWindArcs, vehicleBank,
 } from "./systemShapes.js";
 import { actorAnimationValues, paintActor, paintActorForm, resolveActorRecord } from "./actorShapes.js";
 import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
@@ -33,7 +33,7 @@ import { hslHex, paintPerson3d, paintRider, scaledDriver, seatPerson } from "./p
 import { drawCart3d } from "./furniture3d.js";
 import { drawPet } from "./pets.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
-import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
+import { fillRigShadow, makeRig } from "./rig3d.js";
 import { hull3d, hullOutline, paintHullSides } from "./vesselRigs.js";
 import { registerLampSource } from "./nightlights.js";
 import { LIGHT } from "../lightModel.js";
@@ -127,7 +127,7 @@ function avatarOf(pe, wardrobe) {
 }
 function lookOf(id) {
   const r = resolveActorRecord(ACTORS, id);
-  return { shirt: r.shirt, skin: r.skin, shadow: r.shadow, raised: Boolean(r.values?.raised),
+  return { shirt: r.shirt, skin: r.skin, raised: Boolean(r.values?.raised),
     jump: r.values?.raised ? ACTORS.person3d.raiseM * 0.4 : 0 };
 }
 // CADA TIPO CON SU PINTOR: quien toma el sol se acuesta, quien nada nada, el muellero lleva su caña. `drawPed`
@@ -220,8 +220,8 @@ export function drawShootoutPlayer(shoot, p, veh) {
 }
 const BALL = FOOTBALL.ball, BALL_R = FOOTBALL.match.ballM;
 function drawMatchBall(b, BALL_R) {
-  const top = b.zM + BALL_R * 2, sun = sunShadow(1);
-  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha, BALL.shadow, (m) => {
+  const top = b.zM + BALL_R * 2;
+  fillRigShadow(ctx, (m) => {
     const R = makeRig(ctx, b.x, b.y, 0, PX_PER_M, state.cam, m, V3D.shade, top); R.ball([0, 0, b.zM + BALL_R], BALL_R, BALL.white); R.flush(); return R;
   });
   claimed3d("people", () => {
@@ -253,7 +253,7 @@ function drawPlayero(pe) {
     return;
   }
   const r = resolveActorRecord(ACTORS, "playero");
-  paintPerson3d(pe, { shirt: r.swimsuit, skin: r.skin, shadow: r.shadow, avatar: avatarOf(pe, "playa") });
+  paintPerson3d(pe, { shirt: r.swimsuit, skin: r.skin, avatar: avatarOf(pe, "playa") });
 }
 
 // EL JUGADOR. Leaning into the run, arms out for balance, facing the ball —
@@ -344,7 +344,6 @@ function paintTowel(pe, ang, r) {
     for (const [u, v] of [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]) ctx.lineTo(pe.x + u * c - v * s, pe.y + u * s + v * c);
     ctx.fill();
   };
-  rect(-7, -3.5, 15, 8, r.towelShadow);
   rect(-7, -4, 14, 7, ink(r.towel));
 }
 // EL TRÁFICO EN 3D. La sombra es el contorno corrido por el sol (como siempre) y el cuerpo es su
@@ -412,7 +411,7 @@ function drawCarNow(c, pass = null) {
 /** La sombra de un cuerpo armado con el aparejo: su silueta en UN relleno, con su alfa, sin lienzo
  *  aparte (`rig3d.js → fillRigShadow`). `build(mode)` arma el aparejo en ese modo, lo vacía y lo devuelve. */
 function rigShadow(build) {
-  fillRigShadow(ctx, sunShadow(1).alpha * V3D.shadowAlpha, V3D.shade.shadow, build);
+  fillRigShadow(ctx, build);
 }
 
 /** El vehículo del jugador EN 3D: su receta de cajas y su chofer, donde está el carro (x, y). */
@@ -458,19 +457,16 @@ function paintPlayer3d(x, y, a, veh, { body = true, rider = true, shadow = true,
  *  de su chofer — en el mismo lienzo, de una vez. */
 function paintBoatShadow(p, veh) {
   const h = veh.heightM ?? V3D.defaultHeightM, sh = sunShadow(h), ppm = PX_PER_M;
-  const c = Math.cos(-p.a), s = Math.sin(-p.a), lx = sh.dx * c - sh.dy * s, ly = sh.dx * s + sh.dy * c;
-  // el casco es una SILUETA trazada, no cajas: ésta sí va en su lienzo aparte
-  const a = sunShadow(1).alpha * V3D.shadowAlpha;
-  if (a > 0.001) withShadowLayer(ctx, p.x, p.y, Math.max(veh.w, veh.h) / 2 + Math.hypot(sh.dx, sh.dy) + 8, a, (g) => {
-    g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.translate(lx, ly);
-    g.fillStyle = V3D.shade.shadow; traceVehicleSilhouette(g, state.vehicleKey, veh); g.fill();
-    g.restore();
-    if (veh.driver) {
-      const R = makeRig(g, p.x, p.y, p.a, ppm, state.cam, "sun", V3D.shade, h + 1.5);
-      paintRider(R, veh.driver, VEHICLE_REG.driver3d, (spec) => partColor(spec, veh), veh.w / 2 / ppm, veh.h / 2 / ppm);
-      R.flush();
-    }
-  });
+  // EL CASCO ES UNA SILUETA trazada, no cajas, y entra al mismo camino que su chofer: una sola sombra
+  const hull = new Path2D(), O = silhouetteOutline(state.vehicleKey, veh);
+  hull.addPath(O.path, new DOMMatrix().translateSelf(p.x + sh.dx, p.y + sh.dy).rotateSelf(p.a * 180 / Math.PI).scaleSelf(1, O.flip));
+  if (veh.driver) {
+    const R = makeRig(ctx, p.x, p.y, p.a, ppm, state.cam, "sil", V3D.shade, h + 1.5);
+    paintRider(R, veh.driver, VEHICLE_REG.driver3d, (spec) => partColor(spec, veh), veh.w / 2 / ppm, veh.h / 2 / ppm);
+    R.flush();
+    if (R.silhouette) hull.addPath(R.silhouette);
+  }
+  castShadow(ctx, () => ctx.fill(hull));
 }
 
 // The Ferrocarril heritage train: red loco + two cream wagons, each posed
@@ -632,7 +628,7 @@ function drawTargetCustomer(t) {
   // cuadro — la clienta temblaba en su plataforma.
   const p = state.p, ang = p ? Math.atan2(p.y - c.y, p.x - c.x) : 0;
   // …Y ES ALGUIEN: su avatar del puerto por quién es (su id), el mismo cada vez que pide
-  paintPerson3d({ ...c, ang, ph: t * 4 }, { shadow: r.shadow, wave: true, owner: c, avatar: avatarOf(c, "puerto") });
+  paintPerson3d({ ...c, ang, ph: t * 4 }, { wave: true, owner: c, avatar: avatarOf(c, "puerto") });
 }
 
 // THE VEHICLE SPRITE IS AN INTERPRETER NOW.
@@ -851,10 +847,7 @@ const EFFECT_PAINTERS = {
     paint: (p, veh, c) => {
       // EN 3D la sombra es la de sus piezas (`paintPlayer3d`); una lancha tira su silueta según el sol
       if (veh.body3d) return;
-      if (veh.driver || veh.heightM) { paintBoatShadow(p, veh); return; }
-      const lift = (state.elev || 0) * 7;
-      paintVehicleShadow(ctx, p, veh, c, lift,
-        (g, vehicle) => traceVehicleSilhouette(g, state.vehicleKey, vehicle));
+      paintBoatShadow(p, veh);
     },
   },
 

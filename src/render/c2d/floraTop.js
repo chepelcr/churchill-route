@@ -30,6 +30,7 @@
 //   los de la especie (`flora.json → species.*`): ni una tinta escrita en este archivo.
 // * ESTE ARCHIVO NO IMPORTA EL JUEGO. Quien llama le da el pinhole y el sol ya resueltos, en
 //   píxeles por metro (`lift`, `sun`): un backend que no sea Canvas, o el editor, le pasan los suyos.
+import { SHADOW_INK } from "./shadows.js";
 import { hash01 } from "./primitives.js";
 
 const TAU = Math.PI * 2;
@@ -355,7 +356,7 @@ function sprite(T, sp, kind, P, R, variant, q) {
   const out = PAINTERS[kind](R, sp, P, rng(variant * 31.7 + R));
   const layers = out.layers.map((L) => { const cv = mk(); L.paint(cv.g); return { ...crop(cv.c, q), f: L.f, shift: L.shift || 0 }; });
   const shadow = mk();
-  shadow.g.fillStyle = T.shadowInk;
+  shadow.g.fillStyle = SHADOW_INK;
   out.sil(shadow.g);
   hit = { layers, shadow: crop(shadow.c, q), R };
   if (bySp.size > T.cacheMax) bySp.delete(bySp.keys().next().value);
@@ -494,7 +495,7 @@ export function paintTopdown(g, T, sp, kind, P, o) {
       const stretch = Math.min(T.shadowStretchMax || 1.8, 1 + along / (2 * R));
       // el lote pone el alfa de la sombra UNA vez para todas (`o.shadowAlphaSet`); suelto, cada árbol
       const prev = g.globalAlpha;
-      if (!o.shadowAlphaSet) g.globalAlpha = prev * sun.alpha * T.shadowAlpha;
+      if (!o.shadowAlphaSet) g.globalAlpha = prev * sun.alpha;
       if (stretch > 1.05 && sLen > 1e-6) {
         const ux = sun.dx / sLen, uy = sun.dy / sLen, e = stretch - 1;
         // el estirón a lo largo del sol (I + e·u·uᵀ), compuesto con el giro de la planta
@@ -515,7 +516,7 @@ export function paintTopdown(g, T, sp, kind, P, o) {
         path.moveTo(x - uy * wb, y + ux * wb); path.lineTo(ex - uy * wE, ey + ux * wE);
         path.lineTo(ex + uy * wE, ey - ux * wE); path.lineTo(x + uy * wb, y - ux * wb);
         if (!sp2) {
-          g.globalAlpha = prev * sun.alpha * T.shadowAlpha; g.fillStyle = T.shadowInk; g.fill(); g.globalAlpha = prev;
+          g.globalAlpha = prev * sun.alpha; g.fillStyle = SHADOW_INK; g.fill(); g.globalAlpha = prev;
         }
       }
     }

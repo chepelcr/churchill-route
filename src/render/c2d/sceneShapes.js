@@ -84,7 +84,7 @@ const FAMILY = Object.freeze({
         g.globalAlpha = prev;
       }
     } else {
-      g.beginPath(); g.ellipse(Number(p.shadowDx), Number(p.shadowDy), Number(p.shadowRx), Number(p.shadowRy), 0, 0, TAU); g.fill();
+      const prev = g.globalAlpha; g.globalAlpha = prev * 0.3; g.beginPath(); g.ellipse(Number(p.shadowDx), Number(p.shadowDy), Number(p.shadowRx), Number(p.shadowRy), 0, 0, TAU); g.fill(); g.globalAlpha = prev;
     }
     const steps = Number(p.steps), bands = p.bandsAt || [];
     for (let k = 0; k <= steps; k++) {

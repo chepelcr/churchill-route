@@ -25,7 +25,7 @@ import { PX_PER_M } from "../../domain/units.js";
 import { content } from "../../content/remote.js";
 import { areaLabel, ctx, hash01, label, lastT, parcelFrame, polyBBox, roundRect, upright } from "./gfx.js";
 import { drawParada, paintProp, propParts } from "./props.js";
-import { localShadow, shadowInk, sunShadow } from "./shadows.js";
+import { castShadow, localShadow, SHADOW_INK, sunShadow } from "./shadows.js";
 import { centroOwnsLandmark } from "./centro.js";
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { lotBodyPose } from "./bodyGeometry.js";
@@ -232,8 +232,7 @@ function drawStandQuad(points, spec, P) {
   // THE SHADOW IS THE STAND'S OWN SILHOUETTE. Its old fixed three-pixel band
   // always fell onto the pitch and knew neither height nor time of day.
   const sh = sunShadow(spec.heightM);
-  ctx.save(); ctx.translate(sh.dx, sh.dy);
-  ctx.fillStyle = shadowInk(sh.alpha); band(0, 1); ctx.fill(); ctx.restore();
+  castShadow(ctx, () => { ctx.translate(sh.dx, sh.dy); band(0, 1); ctx.fill(); });
 
   // THE SEATING BLOCK. Two tones, split by DEPTH rather than striped: the front
   // rows are in the open and the back ones are under the roof, which is what
@@ -564,7 +563,7 @@ function paintParcelScene(P, name) {
     heightM: scene.heightM,
     castsShadow: scene.castsShadow,
     shadow: scene.heightM || scene.castsShadow ? sunShadow : null,
-    shadowInk: shadowInk(1),
+    shadowInk: SHADOW_INK,
   };
   // EN EL MUNDO 3D, LO QUE TIENE ALTURA SE LEVANTA CON SU MISMO DIBUJO (`shapes.js → frame.volume`): las partes con
   // `heightM` se apilan en láminas —su dibujo, oscurecido hacia abajo— de la losa al techo, y el techo de arriba es

@@ -11,7 +11,7 @@ import { queueBodyLike } from "./bodies.js";
 import { makeRig } from "./rig3d.js";
 import { piece } from "./rigPiece.js";
 import { sink3d, sinkAt } from "../sink3d.js";
-import { sunShadow, sweptShadow } from "./shadows.js";
+import { castShadow, sunShadow, sweptShadow } from "./shadows.js";
 
 const SHADE = PROPS.signs.banca.view3d.shade, HOME = { p: [0, 0, 0], f: [1, 0, 0], s: [0, 1, 0], up: [0, 0, 1] };
 const STEP_M = 2.5, CHUNK = 16, CAP = 6, BELOW_M = 0.45;   // el murito sigue por debajo del piso: la calzada va un cordón más abajo
@@ -64,7 +64,7 @@ export function drawIslet(I, K, view, flat = false, ppm = PX_PER_M) {
   if (flat || asTexture()) { fill(I.outer, K.rim); fill(I.inner, K.grass[0]); return; }
   if (!sink3d()) {
     const sun = sunShadow(K.hM);
-    if (sun.alpha > 0) { ctx.fillStyle = `rgba(20,26,30,${0.4 * sun.alpha})`; ctx.fill(sweptShadow(new Path2D(), I.outer, sun.dx, sun.dy, true)); }
+    castShadow(ctx, () => ctx.fill(sweptShadow(new Path2D(), I.outer, sun.dx, sun.dy, true)));
   }
   const mid = I.rows[I.rows.length >> 1];
   if (!sinkAt(mid.x, mid.y)) {

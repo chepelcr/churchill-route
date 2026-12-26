@@ -22,7 +22,7 @@
 // los cuerpos); una llave `$x` la pone quien encola (el color de cada quiosco).
 import { WORLD2D as W } from "../../world2d/index.js";
 import { ctx, flatPath, hash01, label, lastT, mixColor, withCanvasContext } from "./gfx.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, keepOff, sunShadow } from "./shadows.js";
 import { facingEdges, parallaxOffset } from "./depth.js";
 import { alongWall, buildBody, grilleStrips, openingOutline } from "./bodyGeometry.js";
 import { paintAt } from "./shapes.js";
@@ -662,16 +662,22 @@ function paintTruss(T, at) {
 
 // la sombra de una estructura: el barrido de cada cuerpo, en UN solo relleno
 function paintShadow(S) {
-  let alpha = 0;
-  ctx.beginPath();
+  if (!(sunShadow(1).alpha > 0.002)) return;
+  // una estructura no se mueve: su barrido se guarda en ella hasta que el sol lo corra (la cortina que baja también cuenta)
+  const s1 = sunShadow(1), roll = S.tiers.some((T) => T.roll) ? rolledDown() : 0, was = S._shade;
+  if (!was || keepOff() || Math.hypot(was.dx - s1.dx, was.dy - s1.dy) * S.zMax > 0.4 || was.roll !== roll) S._shade = { dx: s1.dx, dy: s1.dy, roll, path: shadowOf(S) };
+  castShadow(ctx, () => ctx.fill(S._shade.path));
+}
+function shadowOf(S) {
+  const out = new Path2D();
   // SIN `closePath`: este camino es sólo para RELLENAR, y `fill()` cierra cada subcamino por su cuenta
   // —mismos píxeles—. En Chromium cada `closePath` cuesta proporcional al largo del camino entero, así
   // que con cientos de costados en un solo camino el cierre explícito se vuelve CUADRÁTICO: medido,
   // 1 600 cuadriláteros son 16,6 ms con cierre y 0,29 sin él, y estas sombras eran 4 ms de cuadro
   // en el centro (ver `tools/bench-closepath.mjs`).
   const poly = (pts, dx, dy) => {
-    ctx.moveTo(pts[0] + dx, pts[1] + dy);
-    for (let i = 2; i < pts.length; i += 2) ctx.lineTo(pts[i] + dx, pts[i + 1] + dy);
+    out.moveTo(pts[0] + dx, pts[1] + dy);
+    for (let i = 2; i < pts.length; i += 2) out.lineTo(pts[i] + dx, pts[i + 1] + dy);
   };
   for (const T of S.tiers) {
     // `noShadow`: lo tapa la sombra de otro (los escalones de una grada, que tira su sombra de una vez
@@ -682,7 +688,6 @@ function paintShadow(S) {
     if (top < M.shadowMinM) continue;
     const sh = sunShadow(top);
     if (!sh.dx && !sh.dy) continue;
-    alpha = Math.max(alpha, sh.alpha);
     const pts = T.pts, n = pts.length;
     poly(pts, 0, 0); poly(pts, sh.dx, sh.dy);
     for (let i = 0; i < n; i += 2) {
@@ -690,14 +695,13 @@ function paintShadow(S) {
       // cada costado con el MISMO giro que las huellas: en un relleno `nonzero`
       // dos giros contrarios que se montan abren un hueco
       if ((qx - px) * sh.dy - (qy - py) * sh.dx >= 0) {
-        ctx.moveTo(px, py); ctx.lineTo(qx, qy); ctx.lineTo(qx + sh.dx, qy + sh.dy); ctx.lineTo(px + sh.dx, py + sh.dy);
+        out.moveTo(px, py); out.lineTo(qx, qy); out.lineTo(qx + sh.dx, qy + sh.dy); out.lineTo(px + sh.dx, py + sh.dy);
       } else {
-        ctx.moveTo(px, py); ctx.lineTo(px + sh.dx, py + sh.dy); ctx.lineTo(qx + sh.dx, qy + sh.dy); ctx.lineTo(qx, qy);
+        out.moveTo(px, py); out.lineTo(px + sh.dx, py + sh.dy); out.lineTo(qx + sh.dx, qy + sh.dy); out.lineTo(qx, qy);
       }
     }
   }
-  if (!alpha) return;
-  ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = M.shadow; ctx.fill(); ctx.restore();
+  return out;
 }
 
 // las paredes que la cámara ve, arista por arista: la que tiene la cámara del lado de afuera

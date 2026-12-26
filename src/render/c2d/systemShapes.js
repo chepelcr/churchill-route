@@ -353,20 +353,6 @@ export function paintHeadlights(g, halfWidth, halfHeight, config) {
   }
 }
 
-export function paintVehicleShadow(g, player, vehicle, config, elevationPx, trace) {
-  g.save();
-  g.translate(
-    player.x + config.offX + elevationPx * config.liftX,
-    player.y + config.offY + elevationPx * config.liftY,
-  );
-  g.rotate(player.a);
-  const alpha = Math.max(0, config.alpha - elevationPx * config.liftFade);
-  g.fillStyle = `rgba(${config.color},${alpha.toFixed(3)})`;
-  trace(g, vehicle);
-  g.fill();
-  g.restore();
-}
-
 export function applyVehicleHeel(g, player, vehicle, timeMs, config) {
   const heel = Math.max(-1, Math.min(1, (player.av || 0) / config.maxRate));
   const swell = Math.sin(timeMs * config.swellRate

@@ -1847,15 +1847,7 @@
       ],
       "effects": {
         "headlights": {},
-        "shadow": {
-          "offX": 1.5,
-          "offY": 2,
-          "color": "12,40,58",
-          "alpha": 0.28,
-          "liftX": 0,
-          "liftY": 0,
-          "liftFade": 0
-        },
+        "shadow": {},
         "wake": {},
         "heel": {},
         "speedLines": {}
@@ -1895,15 +1887,7 @@
       ],
       "effects": {
         "headlights": {},
-        "shadow": {
-          "offX": 1.5,
-          "offY": 2,
-          "color": "12,40,58",
-          "alpha": 0.28,
-          "liftX": 0,
-          "liftY": 0,
-          "liftFade": 0
-        },
+        "shadow": {},
         "wake": {},
         "heel": {},
         "speedLines": {}
@@ -1987,15 +1971,7 @@
       ],
       "effects": {
         "headlights": {},
-        "shadow": {
-          "offX": 1.5,
-          "offY": 2,
-          "color": "12,40,58",
-          "alpha": 0.28,
-          "liftX": 0,
-          "liftY": 0,
-          "liftFade": 0
-        },
+        "shadow": {},
         "wake": {},
         "heel": {},
         "speedLines": {}

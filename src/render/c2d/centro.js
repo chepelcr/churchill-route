@@ -28,7 +28,7 @@
 import { labelHiddenAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { aabbInView, ctx, flatPath, hash01, label, mixColor } from "./gfx.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, poleShadow, sunShadow } from "./shadows.js";
 import { parallaxOffset } from "./depth.js";
 import { flushBodies, queueBody, queueBodyLike } from "./bodies.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
@@ -134,9 +134,9 @@ function drawCentro(view) {
     // en el lienzo y en la escena 3D
     for (const s of place.shrubs || []) {
       const ppm = W.PX_PER_M, topM = shrubTopM(s, ppm);
-      fillRigShadow(ctx, sunShadow(1).alpha * M.shrub.shadowAlpha, INK.shrubDark, (mode) => {
+      fillRigShadow(ctx, (mode) => {
         const R = makeRig(ctx, s.x, s.y, 0, ppm, state.cam, mode, M.shrub.shade, topM); shrubBody(R, s, ppm); R.flush(); return R;
-      });
+      }, { at: [s.x, s.y], still: { key: `arbusto:${s.x}:${s.y}`, topM } });
       queueBodyLike({ x: s.x, y: s.y, paint: () => {
         const R = makeRig(ctx, s.x, s.y, 0, ppm, state.cam, "cam", M.shrub.shade, topM); shrubBody(R, s, ppm); R.flush();
       } });
@@ -279,7 +279,7 @@ function paintCentroSidewalks(view, roads, sidewalkPx, pathFor, depth) {
 function paintBridge(bg) {
   const p = bg.pts, B = M.bridge, n = B.planks;
   const at = (a, b) => [p[0] + (p[2] - p[0]) * a + (p[6] - p[0]) * b, p[1] + (p[3] - p[1]) * a + (p[7] - p[1]) * b];
-  ctx.fillStyle = B.shadow; ctx.beginPath(); ctx.moveTo(p[0] + 1.5, p[1] + 2); for (let i = 2; i < 8; i += 2) ctx.lineTo(p[i] + 1.5, p[i + 1] + 2); ctx.closePath(); ctx.fill();
+  const sh = sunShadow(B.heightM); castShadow(ctx, () => { ctx.beginPath(); for (let i = 0; i < 8; i += 2) ctx.lineTo(p[i] + sh.dx, p[i + 1] + sh.dy); ctx.fill(); });
   ctx.fillStyle = B.deck; ctx.fill(pathOf(bg));
   ctx.strokeStyle = B.joint; ctx.lineWidth = 0.6; ctx.lineCap = "butt"; ctx.beginPath();
   for (let k = 1; k < n; k++) { const a = at(k / n, 0), b = at(k / n, 1); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
@@ -362,12 +362,9 @@ function paintPole(p, ppm) {
     R.flush();
     return;
   }
-  const ro = parallaxOffset(state.cam, p.x, p.y, p.h, ppm), sh = sunShadow(p.h), b = p.base / 2;
+  const ro = parallaxOffset(state.cam, p.x, p.y, p.h, ppm), b = p.base / 2;
   ctx.lineCap = "round";
-  if (sh.dx || sh.dy) {
-    ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = M.shadow; ctx.lineWidth = M.pole.widthPx;
-    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + sh.dx, p.y + sh.dy); ctx.stroke(); ctx.restore();
-  }
+  poleShadow(ctx, p.x, p.y, p.h, M.pole.widthPx);
   ctx.fillStyle = INK.cementDark; ctx.fillRect(p.x - b + 0.6, p.y - b + 0.8, p.base, p.base);
   ctx.fillStyle = INK.white; ctx.fillRect(p.x - b, p.y - b, p.base, p.base);
   ctx.strokeStyle = M.pole.ink; ctx.lineWidth = M.pole.widthPx;
@@ -378,8 +375,8 @@ function paintPole(p, ppm) {
 // UNA PIEZA ARMADA CON EL APAREJO (`rig3d.js`): a la cola de cuerpos, con su sombra en UN relleno —como el
 // mobiliario de la calle—. Con el sumidero 3D entrega su receta y la sombra la tira la luz de la escena
 function rigItem(x, y, ang, topM, form, box = null) {
-  const ppm = W.PX_PER_M, sun = sunShadow(1), V = M.fence;
-  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * V.shadowAlpha, V.shade.shadow, (m) => {
+  const ppm = W.PX_PER_M, V = M.fence;
+  fillRigShadow(ctx, (m) => {
     const R = makeRig(ctx, x, y, ang, ppm, state.cam, m, V.shade, topM); form(R); R.flush(); return R;
   });
   queueBodyLike({ x, y, paintOrder: 0, ...(box ? { ...box, near: true } : {}), paint: () => {

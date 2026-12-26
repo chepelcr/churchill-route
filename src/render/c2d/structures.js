@@ -11,7 +11,7 @@ import { overlayTexture } from "./materials.js";
 import { ferries } from "../../game/ferries.js";
 import { docks } from "../../game/ferryDock.js";
 import { coastDrop } from "../coast.js";
-import { buildingHeightM, sunShadow } from "./shadows.js";
+import { buildingHeightM, SHADOW_INK, sunShadow } from "./shadows.js";
 import { roundedPath } from "./curves.js";
 import { facingEdges, liftPoint, paintSweep, parallaxOffset } from "./depth.js";
 import { resolveAssetFormulaMap } from "./shapes.js";
@@ -21,7 +21,7 @@ import { buildingStyle } from "./buildingStyle.js";
 import { districtBuildingStyle } from "./districts.js";
 import { lightLevel } from "../../game/daynight.js";
 import { registerLampSource } from "./nightlights.js";
-import { fillRigShadow, makeRig, withShadowLayer } from "./rig3d.js";
+import { fillRigShadow, makeRig, withLayer } from "./rig3d.js";
 import { ferryForm } from "./vesselRigs.js";
 import { ferryVeilAlpha } from "../ferryVeil.js";
 import { sink3d, sinkAt } from "../sink3d.js";
@@ -271,7 +271,7 @@ function paintBuilding(b) {
   // el vector del sol en vez del radial.
   ctx.save();
   ctx.globalAlpha = sh.alpha;
-  ctx.fillStyle = S.building.shadow;
+  ctx.fillStyle = SHADOW_INK;
   paintSweep(ctx, b.pts, sh.dx, sh.dy, facingEdges(b.pts, -sh.dx, -sh.dy));
   ctx.fill(path);
   ctx.translate(sh.dx, sh.dy);
@@ -748,8 +748,8 @@ function drawBridge(view) {
     poly.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
     ctx.clip("evenodd");
-    ctx.globalAlpha = sun.alpha * V.deckShadowK;
-    ctx.fillStyle = I.shadow;
+    ctx.globalAlpha = sun.alpha;
+    ctx.fillStyle = SHADOW_INK;
     ctx.beginPath();
     poly.forEach(([x, y], k) => (k ? ctx.lineTo(x + d.dx, y + d.dy) : ctx.moveTo(x + d.dx, y + d.dy)));
     ctx.closePath(); ctx.fill();
@@ -757,7 +757,7 @@ function drawBridge(view) {
     ctx.globalAlpha = sun.alpha * 0.45;
     for (const sg of [-1, 1]) {
       line(cableS.map((s) => { const q = at(s), [x, y] = side(q, sg, legOut / 1); const z = cableZ(s), o = sunShadow(z); return [x + o.dx, y + o.dy]; }),
-        V.cableWM * ppm, I.shadow);
+        V.cableWM * ppm, SHADOW_INK);
     }
     ctx.restore();
   }
@@ -766,7 +766,7 @@ function drawBridge(view) {
   for (const sg of [-1, 1]) {
     const edge = [];
     for (let s = 0; s <= smp[smp.length - 1].s; s += 6) { const [x, y] = side(at(s), sg); edge.push(x, y); }
-    drawRaisedStroke3d(edge, V.railWM * ppm, V.railHM, { side: I.railSide, top: I.rail, shadow: I.shadow },
+    drawRaisedStroke3d(edge, V.railWM * ppm, V.railHM, { side: I.railSide, top: I.rail },
       { everyM: V.railPostEveryM, wM: V.railWM });
   }
 
@@ -818,7 +818,7 @@ function drawFerry(f, view) {
   };
   const sun = sunShadow(1);
   // la sombra en UN relleno, ya, antes del casco bajo que se pinta en la línea de abajo (`rig3d.js → fillRigShadow`)
-  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * M.shadowAlpha, M.shade.shadow, (m) => run(m));
+  fillRigShadow(ctx, (m) => run(m));
   run("cam", (h) => h <= M.splitM);
   queueBodyLike({ x: f.x, y: f.y, paint: () => {
     const alpha = ferryVeilAlpha(f.id);
@@ -833,7 +833,7 @@ function drawFerry(f, view) {
         canopy.flush();
       };
       if (sink3d()) paintCanopy(ctx, { veil: { id: f.id, alpha } });
-      else withShadowLayer(ctx, f.x, f.y, (L + M.rampM * ppm) * 1.7, alpha, paintCanopy, true);
+      else withLayer(ctx, f.x, f.y, (L + M.rampM * ppm) * 1.7, alpha, paintCanopy);
     }
     label(f.x, f.y - f.dw / 2 - 14, (f.vesselName || f.name).toUpperCase(), S.ferry.nameFg, S.ferry.nameBg);
   } });

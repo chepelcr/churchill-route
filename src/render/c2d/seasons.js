@@ -407,7 +407,7 @@ export function drawSeasonShadows(view) {
   const pad = 18 * PX_PER_M + 36 * Math.hypot(sun.dx, sun.dy);
   const active = !!villa();
   for (const item of seasonFixtures(view, pad)) {
-    fillRigShadow(ctx, sun.alpha * M.shade.shadowAlpha, M.shade.shadow, mode => {
+    fillRigShadow(ctx, mode => {
       const fixed = !moving.has(item.kind);
       const prev = fixed && silhouettes.get(item);
       if (prev && prev.infant === cribInfant(item) && prev.active === active &&

@@ -14,18 +14,20 @@ import { PX_PER_M } from "../../domain/units.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { parallaxOffset } from "./depth.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, poleShadow, sunShadow, sweptShadow } from "./shadows.js";
 import { queueBodyLike } from "./bodies.js";
 import { ctx, mixColor } from "./gfx.js";
 import { paintParts } from "./shapes.js";
 
 
-function rigged(x, y, ang, topM, V, reach, form) {
-  const ppm = PX_PER_M, sun = sunShadow(1);
-  // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`); `reach` ya no hace falta
-  if (sun.alpha > 0) fillRigShadow(ctx, sun.alpha * (V.shadowAlpha ?? 0.5), V.shade.shadow, (m) => {
+// el mobiliario está quieto: su silueta al sol se guarda (`shadows.js → keptShadow`) por receta y por sitio. `still: false`, lo que se mece
+const recipeIds = new WeakMap(); let recipes = 0;
+const recipeId = (V) => { let k = recipeIds.get(V); if (!k) recipeIds.set(V, (k = ++recipes)); return k; };
+function rigged(x, y, ang, topM, V, size, form, still = true) {
+  const ppm = PX_PER_M;
+  fillRigShadow(ctx, (m) => {
     const R = makeRig(ctx, x, y, ang, ppm, state.cam, m, V.shade, topM); form(R); R.flush(); return R;
-  });
+  }, { at: [x, y], still: still ? { key: `${recipeId(V)}:${x}:${y}:${ang}:${topM}:${size}`, topM } : null });
   queueBodyLike({ x, y, paint: () => { const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", V.shade, topM); form(R); R.flush(); } });
 }
 
@@ -69,11 +71,8 @@ export function drawBench3d(x, y, ang, V) {
 export function drawPoleSign3d(rec, x, y, vars, ang = null) {
   const S = rec.stand3d;
   if (S.plate && ang != null) return drawPlateSign3d(S, x, y, ang, vars);
-  const ppm = PX_PER_M, top = parallaxOffset(state.cam, x, y, S.poleM, ppm), sh = sunShadow(S.poleM);
-  if (sh.alpha > 0) {
-    ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = S.shadow; ctx.lineWidth = S.poleWM * ppm; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + sh.dx, y + sh.dy); ctx.stroke(); ctx.restore();
-  }
+  const ppm = PX_PER_M, top = parallaxOffset(state.cam, x, y, S.poleM, ppm);
+  poleShadow(ctx, x, y, S.poleM, S.poleWM * ppm);
   queueBodyLike({ x, y, paint: () => {
     ctx.strokeStyle = S.pole; ctx.lineWidth = S.poleWM * ppm; ctx.lineCap = "round";
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + top.dx, y + top.dy); ctx.stroke();
@@ -88,7 +87,7 @@ export function drawPoleSign3d(rec, x, y, vars, ang = null) {
  * `lenM` x `depM` y `hM` de alto, con su tapa en `top` y sus caras en `side`. `V` da la sombra.
  */
 //
-// SU SOMBRA NO PASA POR `withShadowLayer`. Una caja sola al sol tira un prisma, y la sombra de un
+// SU SOMBRA NO PIDE UN LIENZO APARTE. Una caja sola al sol tira un prisma, y la sombra de un
 // prisma es la ENVOLVENTE CONVEXA de sus ocho esquinas proyectadas: un polígono, rellenado una vez,
 // ya no se oscurece donde se cruzan dos caras — que es todo lo que el lienzo aparte compraba. Y el
 // lienzo cuesta: el Paseo pinta ~80 de estas bancas, y cada una limpiaba un lienzo, dibujaba y lo
@@ -119,8 +118,7 @@ export function drawRoundBench(x, y, H, V) {
 
 export function drawBlock3d(x, y, ang, lenM, depM, hM, inks, V) {
   const ppm = PX_PER_M, sun = sunShadow(1);
-  if (sun.alpha > 0) boxShadowHull(x, y, ang, lenM * ppm / 2, depM * ppm / 2, sun.dx * hM, sun.dy * hM,
-    V.shade.shadow, sun.alpha * (V.shadowAlpha ?? 0.5));
+  castShadow(ctx, () => boxShadowHull(x, y, ang, lenM * ppm / 2, depM * ppm / 2, sun.dx * hM, sun.dy * hM));
   queueBodyLike({ x, y, paint: () => {
     const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", V.shade, hM);
     R.at(hM, () => R.box(0, 0, 0, hM, lenM, depM, { top: inks.top, side: inks.side }));
@@ -129,7 +127,7 @@ export function drawBlock3d(x, y, ang, lenM, depM, hM, inks, V) {
 }
 
 // la sombra de una caja (semiejes `hu`×`hv` px, girada `ang`) cuya tapa el sol corre (`sx`, `sy`) px
-function boxShadowHull(x, y, ang, hu, hv, sx, sy, ink, alpha) {
+function boxShadowHull(x, y, ang, hu, hv, sx, sy) {
   const c = Math.cos(ang), s = Math.sin(ang), P = [];
   for (const [u, v] of [[hu, hv], [-hu, hv], [-hu, -hv], [hu, -hv]]) {
     const px = x + u * c - v * s, py = y + u * s + v * c;
@@ -147,9 +145,9 @@ function boxShadowHull(x, y, ang, hu, hv, sx, sy, ink, alpha) {
     }
     H.pop();
   }
-  ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = ink; ctx.beginPath();
+  ctx.beginPath();
   H.forEach(([hx, hy], k) => (k ? ctx.lineTo(hx, hy) : ctx.moveTo(hx, hy)));
-  ctx.fill(); ctx.restore();
+  ctx.fill();
 }
 
 /**
@@ -166,9 +164,12 @@ export function drawRaisedStroke3d(pts, wPx, hM, inks, posts = null) {
     ctx.beginPath(); P.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
   };
   const base = []; for (let i = 0; i + 1 < pts.length; i += 2) base.push([pts[i], pts[i + 1]]);
-  if (sh.alpha > 0 && inks.shadow) {
-    ctx.save(); ctx.globalAlpha = sh.alpha * 0.6; line(base.map(([x, y]) => [x + sh.dx, y + sh.dy]), wPx, inks.shadow); ctx.restore();
-  }
+  // la banca llega al piso: barre desde su pie. La pérgola deja pasar la luz por debajo: sólo la viga, y sus postes
+  castShadow(ctx, () => {
+    if (!posts) ctx.fill(sweptShadow(new Path2D(), base, sh.dx, sh.dy));
+    ctx.lineWidth = wPx; ctx.lineJoin = "round"; ctx.beginPath();
+    base.forEach(([x, y], k) => (k ? ctx.lineTo(x + sh.dx, y + sh.dy) : ctx.moveTo(x + sh.dx, y + sh.dy))); ctx.stroke();
+  });
   queueBodyLike({ x: base[0][0], y: base[0][1], paint: () => {
     if (posts) {
       // los postes, del piso a la viga
@@ -380,7 +381,7 @@ export function drawCart3d(x, y, ang, V, look, sway = 0) {
       }
       if (!R.shadow) R.dot(apex, V.finialRM, I.finial);
     });
-  });
+  }, false);
 }
 
 /**
@@ -435,7 +436,7 @@ function drawPlateSign3d(S, x, y, ang0, vars = null) {
   rigged(x, y, ang, top, S, 0, (R) => {
     R.at(S.poleM * ct, () => R.line([tilt3(Pl.thickM * 1.5, 0, 0), poleTop], S.poleWM, S.pole));
     R.at(top, () => {
-      if (R.shadow) { R.poly(ring(), S.shade.shadow); return; }
+      if (R.shadow) { R.poly(ring(), S.pole); return; }
       // DE QUÉ LADO SE LA MIRA: con la normal de la placa ECHADA, que es la de verdad. A 12° eso dejaba
       // ver la cara desde atrás por el pinhole y la palabra salía del lado equivocado, y por eso se
       // preguntaba a ras de calle; echada lo que hace falta para leerla desde arriba, la geometría ya

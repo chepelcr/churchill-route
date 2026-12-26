@@ -57,7 +57,7 @@ function solarShadow(g, x, y, radius, recipe, frame) {
   const { sun, model } = solar;
   if (!sun.alpha) return;
   const previousAlpha = g.globalAlpha;
-  g.fillStyle = `rgba(${model.color},${recipe.alpha})`;
+  g.fillStyle = `rgb(${model.color})`;
   g.globalAlpha = previousAlpha * sun.alpha;
   g.beginPath();
   g.ellipse(

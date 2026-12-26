@@ -53,7 +53,8 @@ PAINTERS = {
     # El remolino se calcula una vez (`turnWindArcs`) y lo pintan el lienzo y la vista 3D.
     "turnWind": (SYSTEM_SHAPES, "export function turnWindArcs(", "\n}"),
     "wake": (SYSTEM_SHAPES, "export function paintWake(", "\n}"),
-    "shadow": (SYSTEM_SHAPES, "export function paintVehicleShadow(", "\n}"),
+    # La sombra no trae perillas: es la de todos (`c2d/shadows.js`), con la silueta del vehículo.
+    "shadow": (ENTITIES, "function paintBoatShadow(", "\n}"),
     "heel": (SYSTEM_SHAPES, "export function applyVehicleHeel(", "\n}"),
     # La inclinación de una moto o una bici no pinta: da dos ángulos que el
     # aparejo aplica (`rig3d.makeRig → roll`, las cajas con `steer`).
@@ -319,6 +320,39 @@ class SunShadowRegistry(unittest.TestCase):
         three = read(os.path.join(ROOT, "src", "render", "three", "index.js"))
         self.assertIn("positionSun(camera.position.x + toX * pull, fz, camera.position.z + toZ * pull, ray)", three)
         self.assertIn("positionSun(FX, gz, FZ, ray)", three)
+
+    def test_every_shadow_shares_one_ink_and_one_strength(self):
+        """UN SOLO SISTEMA DE SOMBRAS. El sol era uno, pero cada cosa traía su tinta y su fuerza (de 0,2 a 0,55), y una docena
+        ni seguía al sol. Nadie más que `shadows.js` decide de qué color es una sombra, y un registro no puede volver a traerla."""
+        c2d = os.path.join(ROOT, "src", "render", "c2d")
+        for name in sorted(os.listdir(c2d)):
+            if not name.endswith(".js") or name == "shadows.js":
+                continue
+            src = code(os.path.join(c2d, name))
+            for bad in (r"\bwithShadowLayer\b", r"\bshadowInk\s*\(", r"alpha\s*\*\s*\w+(\.\w+)*\.shadow(Alpha|K)\b",
+                        r"(fill|stroke)Style\s*=\s*\w+(\.\w+)*\.\w*[sS]hadow\b", r"(fill|stroke)Style\s*=\s*`rgba\([\d, ]+,\s*\$\{[^}]*\b(sun|sh|s)\.alpha"):
+                self.assertNotRegex(src, bad, f"{name} pinta una sombra por su cuenta: usá `castShadow`")
+        ink = f"rgb({self.sun['color']})"
+        allowed = {"structure.ferry.shadow", "structure.pierHut.shadow", "scenes.greenSpace.palette.shadow", "scenes.faro.parts.shadow"}
+        assets = os.path.join(ROOT, "src", "assets")
+        files = [os.path.join(assets, f"{n}.json") for n in ("materials", "world-props", "lights", "actors")]
+        files += [os.path.join(ROOT, "src", "content", "football.json"), os.path.join(c2d, "feriaAssets.json")]
+
+        def walk(node, path):
+            if isinstance(node, list):
+                for item in node:
+                    yield from walk(item, path)
+            elif isinstance(node, dict):
+                for key, value in node.items():
+                    here = f"{path}.{key}" if path else key
+                    if key in ("shadow", "shadowInk", "shadowAlpha", "shadowK") and isinstance(value, (str, int, float)):
+                        yield here, value
+                    yield from walk(value, here)
+        for file in files:
+            for here, value in walk(json.loads(read(file)), ""):
+                if here in allowed or here.endswith("preview.shadowAlpha") or value == ink or here in ("hull.shadow", "coins.shadow"):
+                    continue
+                self.fail(f"{os.path.basename(file)}: {here} = {value!r} — la tinta y la fuerza de la sombra son de `effects.json → sunShadow`")
 
     def test_the_colour_is_a_triple_because_the_painter_builds_the_alpha(self):
         self.assertRegex(str(self.sun["color"]), r"^\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*$")

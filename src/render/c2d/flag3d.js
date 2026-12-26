@@ -9,7 +9,7 @@
 // `tiltM` (opcional) corre el canto de abajo del paño de lado, como cuando el viento lo levanta: es lo que
 // le da cara vista desde arriba a un paño que tiene que leerse.
 import { ctx } from "./gfx.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, sunShadow } from "./shadows.js";
 import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
 import { CRUISE_FLAGS, traceFlagShape } from "./cruiseFlags.js";
@@ -73,12 +73,11 @@ export function queueFlag(fl, FL, t, paintCloth, windDeg = FL.windDeg) {
   const sun = (px, py, h) => sunShadow(h), cam = (px, py, h) => parallaxOffset(state.cam, px, py, h, fp);
   const polePx = FL.polePx || 1.6;
   const fsh = sunShadow(FL.poleM);
-  if (fsh.alpha > 0) {
-    ctx.save(); ctx.globalAlpha = fsh.alpha; ctx.strokeStyle = FL.shadow; ctx.fillStyle = FL.shadow; ctx.lineCap = "round"; ctx.lineWidth = polePx;
+  castShadow(ctx, () => {
+    ctx.lineWidth = polePx;
     ctx.beginPath(); ctx.moveTo(fl.x, fl.y); ctx.lineTo(fl.x + fsh.dx, fl.y + fsh.dy); ctx.stroke();
     traceFlagShape(ctx, (u, v) => at(u, v, sun), N); ctx.fill();
-    ctx.restore();
-  }
+  });
   queueBodyLike({ x: fl.x, y: fl.y, paint: () => {
     const top = cam(fl.x, fl.y, FL.poleM + (FL.finialM ?? 0.3));
     ctx.lineCap = "round"; ctx.lineWidth = polePx; ctx.strokeStyle = FL.pole;

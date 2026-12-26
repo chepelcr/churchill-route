@@ -140,7 +140,7 @@ class StandContractTests(unittest.TestCase):
         self.assertIn("own.quads", body)
         self.assertIn("for (const quad", body)
         self.assertIn("sunShadow(spec.heightM)", body)
-        self.assertIn("shadowInk(sh.alpha)", body)
+        self.assertIn("castShadow(ctx", body)
         self.assertIn("ctx.translate(sh.dx, sh.dy)", body,
                       "the stand must follow the sun on either side of the stadium")
         self.assertNotIn("quad(-3", self.js)

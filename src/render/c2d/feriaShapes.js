@@ -392,7 +392,7 @@ export const FERIA_SHAPES = {
       g.closePath(); g.fill();
     }
     // the scalloped edge
-    g.fillStyle = CH.awningShadow;
+    g.fillStyle = CH.awningScallop;
     for (let i = 0; i < n; i++) {
       g.beginPath();
       g.arc(-w / 2 + (i + 0.5) * seg, 0, seg * 0.5, 0, Math.PI);

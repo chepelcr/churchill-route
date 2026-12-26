@@ -87,3 +87,10 @@ export const faroBeds = FARO.grounds.beds.map((B) => {
 });
 /** ¿(u, v), en metros del marco de la puerta, está en una isla de arena? */
 export const inBed = (u, v) => faroBeds.some(({ ring }) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [x, y] = ring[i], [X, Y] = ring[j]; if ((y > v) !== (Y > v) && u < (X - x) * (v - y) / (Y - y) + x) c = !c; } return c; });
+/** LO QUE SE PINTA DE LA CONCHA sigue derecho hasta la calle, entre las dos islas de arena y pegado a ellas: sus esquinas del lado de la
+ *  calle (`faroBeds[].floor`, de `underM` a `streetM`), de la isla del norte a la del sur, para seguir donde termina `plazaPath`. El asfalto, que va después, la corta en su caño. */
+export const plazaStreet = (() => {
+  const side = (B) => { const n = (B.floor.length + 1) / 2; return [B.floor[n - 2], B.floor[n - 1]]; };
+  const S = faroBeds.find((B) => B.side > 0), N = faroBeds.find((B) => B.side < 0);
+  return [...side(N), ...side(S).reverse()];
+})();

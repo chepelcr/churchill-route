@@ -3266,12 +3266,11 @@
   "vehicle3d": {
     "details": { "ink": "#203047", "cream": "#fff0ce", "glass": "#31536e", "shine": "#84c7d6", "red": "#ec4346", "amber": "#ffad37", "rim": "#efc75e", "lilac": "#b49ad8", "steel": "#a3adb6", "board": "#4b4a9b", "carbon": "#3b3f47", "seat": "#2b2a33", "cone": "#d99a4e" },
     "_note": "EL TRÁFICO EN 3D: cada tipo trae `body3d`, una lista de cajas —`at` y `size` en fracciones del largo y el ancho del vehículo, `z` en metros, una tinta o `top`/`side`, y `key` para pintar después lo que va PEGADO a una cara (vidrios, focos), con `face` diciendo cuál: sólo se pinta si esa cara mira a la cámara, o su tapa asoma sobre el techo—, armadas con el aparejo de `c2d/rig3d.js`. Las caras se sombrean hacia `shade.side` según el sol; la pared que se aclaraba hacia blanco (`vehicleParallax.wallLit`) es lo que se veía como un borde claro debajo del bus.",
-    "shade": { "side": "#16141c", "litK": 0.06, "darkK": 0.29, "bottomK": 0.49, "shadow": "#000000", "specular": "#34383d", "shininess": 16 },
+    "shade": { "side": "#16141c", "litK": 0.06, "darkK": 0.29, "bottomK": 0.49, "specular": "#34383d", "shininess": 16 },
     "_wheel": "LAS RUEDAS (`wheel: true` en su caja): en el lienzo, vistas desde arriba, son la caja de siempre; en 3D son REDONDAS (`three/rigMesh.js → wheel`): un cilindro del alto de la caja, a lo ancho de ella, con su masa (`hub`) en cada cara.",
     "hub": "#8f949b", "hubK": 0.42,
     "_extrude": "EL VEHÍCULO DEL JUGADOR Y LOS BARCOS no tienen receta de cajas: su arte se levanta a su `heightM` y su silueta (o su casco) se repite del suelo a la tapa como costado, una vez cada `stepPx` del corrimiento y nunca más de `maxSteps` veces.",
     "defaultHeightM": 1.3,
-    "shadowAlpha": 0.5,
     "_shadow": "LA SOMBRA DE UN VEHÍCULO ES LA DE SUS PIEZAS: la misma receta (y el chofer) pintada con el mapeo del sol en un lienzo propio y compuesta UNA vez con `shadowAlpha` × la del sol, así no se oscurece donde dos piezas se cruzan. Las lanchas tiran su silueta, corrida por el sol a su altura.",
     "hullSide": { "ink": "#16141c", "k": 0.3, "bandK": 0.35, "_": "el costado de un casco (`vesselRigs.paintHullSides`): la franja de flotación hasta `bandK` de la borda y la obra muerta arriba, oscurecidas `k` hacia `ink`" },
     "yachtHull": [52, 0, 22, -15, -34, -14, -42, 0, -34, 14, 22, 15],
@@ -3306,7 +3305,7 @@
       "form": "walker",
       "heightM": 1.7,
       "note": "El peatón de la ciudad, y el que hereda cualquier tipo que no diga otra cosa. `fan` y `paseante` son el MISMO dibujo con otro movimiento — la multitud del malecón es la multitud del pueblo, un domingo.",
-      "shadow": "rgba(0,0,0,0.3)",
+      "shadow": "rgb(18,22,28)",
       "shirt": [
         70,
         60
@@ -3364,12 +3363,11 @@
       },
       "note": "Una persona en la arena es una persona en vestido de baño, y desde arriba eso son dos cosas: piel en vez de camisa, y una toalla debajo de quien no camina. El que toma el sol se dibuja ACOSTADO — una figura de pie que no se mueve se lee como alguien esperando el bus en la playa.",
       "skin": "#f1c8a4",
-      "towelShadow": "rgba(0,0,0,0.16)",
       "towel": [
         72,
         62
       ],
-      "shadow": "rgba(0,0,0,0.28)",
+      "shadow": "rgb(18,22,28)",
       "swimsuit": [
         78,
         58
@@ -3380,7 +3378,7 @@
       "form": "jugador",
       "heightM": 1.7,
       "note": "Inclinado en la corrida, brazos abiertos para el balance y de cara a la bola — `ang` se lo pone el avanzador cada cuadro, que es lo que hace que una mejenga se lea como un partido: ocho personas mirando todas al mismo punto.",
-      "shadow": "rgba(0,0,0,0.28)",
+      "shadow": "rgb(18,22,28)",
       "shirt": [
         76,
         58
@@ -3392,7 +3390,7 @@
       "form": "ball",
       "heightM": 0.6,
       "note": "Una por mejenga, dibujada en la pasada de peatones para que quede ENTRE los jugadores y no debajo del mundo entero.",
-      "shadow": "rgba(0,0,0,0.22)",
+      "shadow": "rgb(18,22,28)",
       "body": "#f6f2e6",
       "panels": "#2f3540"
     },
@@ -3425,7 +3423,7 @@
         }
       ],
       "note": "El único tipo TEMPORAL: cuando uno que se baja del bus llega a la acera, `joinTheSidewalk` le quita la bandera Y el kind, así que una persona que se bajó de un bus simplemente ES una persona caminando.",
-      "shadow": "rgba(0,0,0,0.3)",
+      "shadow": "rgb(18,22,28)",
       "shirt": [
         70,
         60
@@ -3438,7 +3436,7 @@
       "form": "fisher",
       "heightM": 1.35,
       "note": "La misma persona que todos en el puerto —el mismo cuerpo angosto en su propio hue, la misma cabeza de 2.2 px— pero SENTADO. Lo que lo hace pescador es sólo lo que carga.",
-      "shadow": "rgba(0,0,0,0.28)",
+      "shadow": "rgb(18,22,28)",
       "ripple": "rgba(255,255,255,0.30)",
       "line": "rgba(255,255,255,0.45)",
       "shirt": [
@@ -3455,7 +3453,7 @@
       "form": "muellero",
       "heightM": 1.7,
       "note": "La gente pescaba desde el Muelle de Cruceros y ya no, y esto es eso, conservado. El mismo del puerto, de PIE en vez de sentado — ésa es toda la diferencia con el pescador, que va en panga.",
-      "shadow": "rgba(0,0,0,0.30)",
+      "shadow": "rgb(18,22,28)",
       "ripple": "rgba(255,255,255,0.28)",
       "line": "rgba(255,255,255,0.42)",
       "cooler": "#4f8ea8",
@@ -3510,7 +3508,7 @@
       ],
       "instanceScale": true,
       "note": "Los cuatro estilos que un NPC autorado puede escoger. Su COLOR viene de la instancia (lo pone quien lo coloca), así que acá sólo va lo que no.",
-      "shadow": "rgba(0,0,0,0.28)",
+      "shadow": "rgb(18,22,28)",
       "eyes": "#fff",
       "tray": "#f4d77a",
       "trayNote": "la bandeja del vendedor",
@@ -3641,7 +3639,7 @@
         "smoke": "trainSmoke"
       },
       "note": "El Ferrocarril al Pacífico. La locomotora y los vagones se dibujan del último al primero para que se solapen en el orden correcto.",
-      "shadow": "rgba(0,0,0,0.3)",
+      "shadow": "rgb(18,22,28)",
       "loco": "#a83232",
       "cab": "#7d2424",
       "smokebox": "#26222c",
@@ -3834,7 +3832,7 @@
       "form": "streetVendor",
       "heightM": 2.2,
       "note": "La carreta del vendedor: caja con sombrilla rayada, y la sombrilla se mece.",
-      "shadow": "rgba(0,0,0,0.25)",
+      "shadow": "rgb(18,22,28)",
       "box": "#fff",
       "band": [
         70,
@@ -3869,8 +3867,7 @@
         "swayRad": 0.06,
         "swayRate": 1.1,
         "person": { "backM": 0.35 },
-        "shadowAlpha": 0.5,
-        "shade": { "side": "#16141c", "litK": 0.06, "darkK": 0.3, "bottomK": 0.5, "shadow": "#1a1612" },
+        "shade": { "side": "#16141c", "litK": 0.06, "darkK": 0.3, "bottomK": 0.5 },
         "inks": { "box": "#ffffff", "boxSide": "#e4ded2", "lid": "#f4f1e8", "wheels": "#26222c", "pole": "#8a7355", "stripe": "#f4f1e8", "finial": "#f4f1e8" }
       }
     },
@@ -3886,7 +3883,7 @@
         }
       },
       "note": "El perro y el gato de la calle. El gato lleva orejas y es más oscuro; es toda la diferencia y alcanza.",
-      "shadow": "rgba(0,0,0,0.22)",
+      "shadow": "rgb(18,22,28)",
       "cat": "#4a4046",
       "dog": "#a5763f",
       "view3d": {
@@ -4119,7 +4116,7 @@
       "note": "El destino activo de la entrega: alguien esperando sobre una loza, saludando, con un anillo que pulsa. Es el único actor que se dibuja para ser ENCONTRADO y no para poblar.",
       "pad": "#cec7b2",
       "ring": "rgba(255,61,128,0.8)",
-      "shadow": "rgba(0,0,0,0.25)",
+      "shadow": "rgb(18,22,28)",
       "body": "#3a6f8a",
       "skin": "#e8b98a"
     }

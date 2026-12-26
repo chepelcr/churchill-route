@@ -44,7 +44,6 @@ import { drawMunicipalTunnel, drawTunnelUnderside } from "./c2d/municipalTunnel.
 import { sink3d, sinkAt, claimed3d, isMixedFrame } from "./sink3d.js";
 import { beginFloraBatch, endFloraBatch, paintTreeCrowns } from "./c2d/flora.js";
 import { flushOverBodies } from "./c2d/bodies.js";
-import { beginShadowBatch, flushShadowBatch } from "./c2d/rig3d.js";
 import { beginAvatarSprites } from "./c2d/avatar2d.js";
 import {
   drawAnimal, drawArcadeCoin, drawBeachBall, drawMatch, drawBoat, drawCar, drawPed, drawSchool,
@@ -187,11 +186,6 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // El manglar: ground, so it goes with the world pass — over the land
   // silhouette (it grows out of the bank, not behind it) and under the channel,
   // the boats and everything the crossing floats on top of them.
-  // LAS SOMBRAS QUE TODAVÍA VAN EN LIENZO APARTE, EN LOTE (`rig3d.js → withShadowLayer`): hoy sólo los
-  // juegos de la feria que se levantan «por piezas» (lo armado con cajas tira su silueta en un relleno,
-  // `fillRigShadow`). Se componen juntas al final de los hitos en vez de una capa por juego — medido en
-  // la feria, 63 → 46 ms de render con CPU frenada. Cierra ANTES de las copas: van bajo los árboles.
-  beginShadowBatch();
   drawMangroves(view, t);
   drawChannel(view, t); // la corriente + las boyas: the estero's navigable lane
   drawPiers(view);      // the muelles, each a polyline deck over the water
@@ -237,7 +231,6 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     if (lo.x < view.x0 - 60 || lo.x > view.x1 + 60 || lo.y < view.y0 - 60 || lo.y > view.y1 + 60) continue;
     drawLote(lo);
   }
-  flushShadowBatch(ctx);
   endFloraBatch();
   phase("landmarks");
   // Pedestrians, traffic (Pixi's in hybrid mode)

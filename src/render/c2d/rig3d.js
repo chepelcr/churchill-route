@@ -19,7 +19,7 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { convexHull } from "../../domain/geometry.js";
 import { sunDirection3 } from "../sun.js";
 import { parallaxOffset } from "./depth.js";
-import { sunShadow } from "./shadows.js";
+import { castShadow, keptShadow, SHADOW_INK, sunShadow } from "./shadows.js";
 import { mixColor } from "./gfx.js";
 import { sink3d, sinkAt } from "../sink3d.js";
 
@@ -30,7 +30,7 @@ const TAU = Math.PI * 2;
 
 /**
  * Un aparejo para un juego parado en (x, y) de mundo y girado `rot`.
- * `mode`: "cam" pinta lo que se ve; "sun" pinta su sombra (todo en `shade.shadow`).
+ * `mode`: "cam" pinta lo que se ve; "sun" pinta su sombra (toda en `SHADOW_INK`).
  * `shade`: { side, litK, darkK, bottomK, shadow } — las mezclas de las caras, del registro.
  * `topM`: lo más alto del juego; el tope de perspectiva se reparte sobre esa altura.
  */
@@ -73,7 +73,7 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
   const items = [];
   // LA SILUETA, para pintar la sombra SIN LIENZO APARTE. Cada pieza entra al MISMO camino con el MISMO
   // giro —el de `arc`, horario en pantalla—, y un relleno `nonzero` de piezas que giran igual es su UNIÓN:
-  // donde dos se montan no se oscurece dos veces, que es todo lo que `withShadowLayer` compraba con su
+  // donde dos se montan no se oscurece dos veces, que es todo lo que compraba un
   // lienzo y su `drawImage` por cuerpo. Una caja entra como la envolvente de sus 8 esquinas al sol (eso
   // ES la sombra de un prisma), un polígono con su giro corregido, un punto como disco y un trazo como
   // cápsulas.
@@ -86,7 +86,7 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
   };
   const addDisc = (x, y, r) => { sil.moveTo(x + r, y); sil.arc(x, y, r, 0, TAU); };
   const face = (base, n) => {
-    if (sh) return shade.shadow;
+    if (sh) return SHADOW_INK;
     if (n[2] < -0.7) return mixColor(base, shade.side, shade.bottomK);
     // La incidencia cambia de forma continua al girar, también sobre el capó.
     const incidence = Math.max(0, n[0] * lx + n[1] * ly + n[2] * ray.z) * ray.direct;
@@ -117,7 +117,7 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
     // DÓNDE CAE EN EL MUNDO un punto de su marco, y cómo está girado y acostado: con eso se para encima una
     // persona de Tsuru (`avatar2d.js`), que no es una pieza del aparejo sino un sprite en el lienzo `g`
     g, ground, rot, roll,
-    ink: (k) => (sh ? shade.shadow : k),
+    ink: (k) => (sh ? SHADOW_INK : k),
     /** encola un dibujo a la altura `h` (se pinta de lo bajo a lo alto) */
     at(h, fn) { items.push([h, items.length, fn]); },
     /** pinta lo encolado de lo bajo a lo alto; `keep(h)` elige qué alturas pinta esta vez */
@@ -268,114 +268,34 @@ export function makeRig(g, x, y, rot, ppm, cam, mode, shade, topM = 0, { leanK =
   return R;
 }
 
-// LA SOMBRA DE UN CUERPO EN MOVIMIENTO se pinta OPACA en su propio lienzo (del tamaño del cuerpo en
-// pantalla) y se compone con alfa UNA vez: así no se oscurece donde dos piezas se cruzan.
-// `g` es el lienzo destino (con su transformación de mundo); `draw(sg)` pinta la silueta en `sg`,
-// que ya trae esa misma transformación.
-//
-// …Y CON UN LOTE ABIERTO, SE COMPONE UNA VEZ POR LOTE, NO POR CUERPO. Componer un lienzo sobre otro
-// con `drawImage` obliga al navegador a terminar de pintar el primero antes de leerlo: medido, cada
-// capa costaba de 0,3 a 1 ms FIJOS, del tamaño que fuera, y el Paseo llegó a pedir noventa por cuadro
-// (en un teléfono, con la GPU, esa sincronización es todavía más cara). Entre `beginShadowBatch` y
-// `flushShadowBatch` cada silueta se pinta opaca en un lienzo compartido del tamaño de la vista —uno
-// por cada alfa, que son tres o cuatro: el sol por la constante de cada clase de cosa— y se compone
-// al cerrar. Lo único que cambia es que dos sombras VECINAS que se montan ya no se oscurecen dos
-// veces, que es la misma regla que dentro de un cuerpo y la de `bodies.js → paintShadow`.
-//
-// Sólo vale para quien ENCOLA su cuerpo (lo pinta `flushBodies`, después): quien pinta el cuerpo
-// enseguida de su sombra —el ferri, su casco bajo— pide `immediate`, o la sombra le caería encima.
-let shadowCanvas = null;
-const batch = { open: false, layers: new Map() };   // alfa → { canvas, g, alpha, rects }
-
-/** Abre un lote: las sombras que siguen se juntan hasta `flushShadowBatch`. `__perfFlags.noShadowBatch`
- *  lo deja cerrado, para medir el lote contra la capa por cuerpo en la MISMA escena. */
-export function beginShadowBatch() { batch.open = !(typeof window !== "undefined" && window.__perfFlags?.noShadowBatch); }
-
-/** Compone lo juntado sobre `g` (una vez por alfa y por caja) y cierra el lote. */
-export function flushShadowBatch(g) {
-  batch.open = false;
-  for (const L of batch.layers.values()) {
-    if (!L.rects.length) continue;
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = L.alpha;
-    L.g.setTransform(1, 0, 0, 1, 0, 0);
-    for (const [x0, y0, x1, y1] of L.rects) {
-      g.drawImage(L.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-      L.g.clearRect(x0, y0, x1 - x0, y1 - y0);
-    }
-    g.restore();
-    L.rects.length = 0;
-  }
-}
-
-// UNA CAJA POR SOMBRA, Y SÓLO SE FUNDEN LAS QUE SE TOCAN. Con una sola caja que abarcara todo el lote,
-// dos carros en esquinas opuestas componían —y limpiaban— la pantalla entera. Separadas, cada región se
-// compone UNA vez (si dos se montaran, su cruce se oscurecería dos veces: por eso se funden).
-function addRect(rects, r) {
-  for (let i = 0; i < rects.length; i++) {
-    const q = rects[i];
-    if (r[0] < q[2] && q[0] < r[2] && r[1] < q[3] && q[1] < r[3]) {
-      rects.splice(i, 1);
-      return addRect(rects, [Math.min(r[0], q[0]), Math.min(r[1], q[1]), Math.max(r[2], q[2]), Math.max(r[3], q[3])]);
-    }
-  }
-  rects.push(r);
-}
-
-function batchLayer(g, alpha) {
-  const key = Math.round(alpha * 1000);
-  let L = batch.layers.get(key);
-  if (!L) {
-    const canvas = document.createElement("canvas");
-    L = { canvas, g: canvas.getContext("2d"), alpha, rects: [] };
-    batch.layers.set(key, L);
-  }
-  L.alpha = alpha;
-  const W = g.canvas.width, H = g.canvas.height;
-  if (L.canvas.width !== W || L.canvas.height !== H) {
-    L.canvas.width = W; L.canvas.height = H;   // redimensionar ya lo deja en blanco
-    L.rects.length = 0;
-  }
-  return L;
-}
-
-export function withShadowLayer(g, x, y, radiusPx, alpha, draw, immediate = false) {
+// COMPONER ALGO DE UNA VEZ con un alfa —la losa traslúcida del ferry—: se pinta opaco en un lienzo aparte y se pone encima. Obliga al
+// navegador a terminar el primero antes de leerlo (0,3 a 1 ms fijos): para una SOMBRA nunca, que eso lo hace `fillRigShadow`.
+let layerCanvas = null;
+export function withLayer(g, x, y, radiusPx, alpha, draw) {
   if (typeof document === "undefined") return;
   const m = g.getTransform(), sc = Math.hypot(m.a, m.b), c = m.transformPoint({ x, y });
   const R = radiusPx * sc, bx = Math.floor(c.x - R), by = Math.floor(c.y - R), w = Math.ceil(2 * R), h = w;
   if (w <= 0) return;
-  if (batch.open && !immediate && g.canvas) {
-    const L = batchLayer(g, alpha), cw = L.canvas.width, ch = L.canvas.height;
-    const x0 = Math.max(0, bx), y0 = Math.max(0, by), x1 = Math.min(cw, bx + w), y1 = Math.min(ch, by + h);
-    if (x1 <= x0 || y1 <= y0) return;   // fuera de la vista: nada que juntar
-    addRect(L.rects, [x0, y0, x1, y1]);
-    // el mismo recorte que el lienzo propio: lo que la silueta pinte fuera de su caja no existía antes
-    L.g.save(); L.g.setTransform(1, 0, 0, 1, 0, 0);
-    L.g.beginPath(); L.g.rect(x0, y0, x1 - x0, y1 - y0); L.g.clip();
-    L.g.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-    draw(L.g);
-    L.g.restore();
-    return;
-  }
-  if (!shadowCanvas) shadowCanvas = document.createElement("canvas");
-  if (shadowCanvas.width < w) shadowCanvas.width = w;
-  if (shadowCanvas.height < h) shadowCanvas.height = h;
-  const sg = shadowCanvas.getContext("2d");
+  if (!layerCanvas) layerCanvas = document.createElement("canvas");
+  if (layerCanvas.width < w) layerCanvas.width = w;
+  if (layerCanvas.height < h) layerCanvas.height = h;
+  const sg = layerCanvas.getContext("2d");
   sg.setTransform(1, 0, 0, 1, 0, 0); sg.clearRect(0, 0, w, h);
   sg.setTransform(m.a, m.b, m.c, m.d, m.e - bx, m.f - by);
   draw(sg);
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha;
-  g.drawImage(shadowCanvas, 0, 0, w, h, bx, by, w, h); g.restore();
+  g.drawImage(layerCanvas, 0, 0, w, h, bx, by, w, h); g.restore();
 }
 
 /**
- * PINTA LA SOMBRA DE UN APAREJO EN UN SOLO RELLENO, sin lienzo aparte. `build(mode)` arma el aparejo en
- * el modo que se le pide y lo vacía (`flush`); aquí se le pide `"sil"` y se rellena su silueta con el
- * alfa sobre `g`. Mismo dibujo que `withShadowLayer` (la unión de las piezas al sol, oscura una sola
- * vez) sin su `drawImage`, que en el Paseo eran decenas por cuadro.
+ * LA SOMBRA DE UN APAREJO, EN UN SOLO RELLENO y sin lienzo aparte. `build(mode)` arma el aparejo en el modo que se le pide y lo vacía
+ * (`flush`); aquí se le pide `"sil"` y se rellena su silueta con la tinta y la fuerza de todas (`shadows.js`). `still` ({ key, topM })
+ * es para lo que no se mueve: guarda la silueta mientras el sol esté donde estaba. Con el sumidero 3D no hay silueta: la tira la escena.
  */
-export function fillRigShadow(g, alpha, ink, build) {
-  if (!(alpha > 0.001)) return;
-  const R = build("sil");
-  if (!R || !R.silhouette) return;
-  g.save(); g.globalAlpha = alpha; g.fillStyle = ink; g.fill(R.silhouette); g.restore();
+export function fillRigShadow(g, build, { k = 1, still = null, at = null } = {}) {
+  if (!(sunShadow(1).alpha * k > 0.002)) return;
+  const SK = at && sinkAt(at[0], at[1]);
+  if (SK && !SK.flatShadows) return;
+  const make = () => build("sil")?.silhouette || null, path = still && at ? keptShadow(still.key, still.topM, make) : make();
+  if (path) castShadow(g, () => g.fill(path), k);
 }

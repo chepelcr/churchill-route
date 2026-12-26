@@ -112,3 +112,22 @@ export function traceVehicleSilhouette(g, key, veh) {
     if (part.silhouette) tracePart(g, part, veh);
   }
 }
+
+const outlines = new WeakMap();
+/** Ese mismo contorno como `Path2D`, girando como `arc` (el sentido de las piezas del aparejo): así se une con ellas en UN relleno
+ *  `nonzero`. Si está trazado al revés se espeja, que un vehículo es simétrico a lo largo. `path` es relativo al centro. */
+export function silhouetteOutline(key, veh) {
+  let hit = outlines.get(veh);
+  if (hit) return hit;
+  const path = new Path2D(); let area = 0, last = null;
+  const go = (x, y) => { if (last) area += last[0] * y - x * last[1]; last = [x, y]; };
+  traceVehicleSilhouette({
+    beginPath() {}, closePath: () => path.closePath(),
+    moveTo: (x, y) => { last = [x, y]; path.moveTo(x, y); }, lineTo: (x, y) => { go(x, y); path.lineTo(x, y); },
+    quadraticCurveTo: (a, b, x, y) => { go(a, b); go(x, y); path.quadraticCurveTo(a, b, x, y); },
+    arcTo: (a, b, x, y, r) => { go(a, b); path.arcTo(a, b, x, y, r); },
+    rect: (x, y, w, h) => { area += 2 * w * h; path.rect(x, y, w, h); },
+  }, key, veh);
+  outlines.set(veh, (hit = { path, flip: area < 0 ? -1 : 1 }));
+  return hit;
+}

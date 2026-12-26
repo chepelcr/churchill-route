@@ -8,6 +8,7 @@
 // The water itself stays open: no painted ribbon, limits or current streaks
 // turn the estuary back into a corridor. Las boyas — red to port, green to
 // starboard, bobbing and blinking at night — are the regatta course you steer.
+import { castShadow, localShadow, sunShadow } from "./shadows.js";
 import { ctx, hash01, mixColor, weatherColors } from "./gfx.js";
 import { nightLevel } from "../../game/daynight.js";
 import {
@@ -81,8 +82,6 @@ function drawBuoy(b, view, t) {
   const V3 = E.buoy.view3d;
   if (V3) { drawBuoy3d(b, x, y, swell, t, MARK, V3); return; }
   ctx.save();
-  ctx.fillStyle = E.buoy.shadow;                          // her shadow on the water
-  ctx.beginPath(); ctx.ellipse(b.x + 2, b.y + 5, R + 0.5, (R + 0.5) * 0.42, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = E.buoy.foam;                          // foam at the waterline
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -159,7 +158,7 @@ function drawBuoy3d(b, x, y, swell, t, MARK, V) {
       R.at(z, () => R.dot([0, 0, z], (m / 2) * (1 - k / 3), k === 2 ? MARK.pale : MARK.body));
     }
     R.at(V.lampHM, () => R.dot([0, 0, V.lampHM], V.lampRM, lamp));
-  });
+  }, false);
 }
 
 // A panga working the channel, with her fisher aboard. She is drawn from
@@ -309,8 +308,8 @@ function drawBanco(e, level, t) {
   ctx.translate(e.x, e.y);
   ctx.rotate(e.a);
   // her shadow, on the water side
-  ctx.fillStyle = E.banco.shadow;
-  ctx.save(); ctx.translate(3, 5); bankPath(e, Ro, 0.1); ctx.fill(); ctx.restore();
+  const sh = localShadow(sunShadow(E.banco.heightM), e.a);
+  castShadow(ctx, () => { ctx.translate(sh.dx, sh.dy); bankPath(e, Ro, 0.1); ctx.fill(); });
   // wet sand: the beach colour, darkened. The alpha carries the last of the
   // fade, so a bank going under does not vanish on a frame boundary.
   ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, expose * 3);

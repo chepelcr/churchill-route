@@ -208,14 +208,16 @@ export function uploadDynamic(mesh, f) {
 // La isla son 1,2 millones de triángulos, y desde la feria la mayoría mide menos de un punto de la pantalla. `lighter` junta en
 // uno los vértices que caen en el mismo cubo de `cellM` metros (su promedio, con su color y su normal) y bota las caras que
 // quedan sin área. Lo largo y delgado —un riel, un poste, un mecate— se deja como estaba: junto se borraría.
-export function lighter(P, N, C, cellM) {
+export function lighter(P, N, C, cellM, fixed = null) {
   const count = P.length / 9, V = count * 3, at = new Int32Array(V), box = [Infinity, Infinity, Infinity];
   for (let i = 0; i < P.length; i++) if (P[i] < box[i % 3]) box[i % 3] = P[i];
   let size = 1024; while (size < V) size *= 2;
   const table = new Int32Array(size).fill(-1), kx = new Int32Array(V), ky = new Int32Array(V), kz = new Int32Array(V), sum = new Float64Array(V * 9), hits = new Int32Array(V);
   let cells = 0;
   for (let v = 0; v < V; v++) {
-    const o = v * 3, x = Math.floor((P[o] - box[0]) / cellM), y = Math.floor((P[o + 1] - box[1]) / cellM), z = Math.floor((P[o + 2] - box[2]) / cellM);
+    const o = v * 3; let x = Math.floor((P[o] - box[0]) / cellM), y = Math.floor((P[o + 1] - box[1]) / cellM), z = Math.floor((P[o + 2] - box[2]) / cellM);
+    // (un vértice de la orilla se queda donde está: su casilla es su propio punto)
+    if (fixed?.has(spotKey(P, o))) { x = 1e7 + Math.round(P[o] * 500); y = Math.round(P[o + 1] * 500); z = Math.round(P[o + 2] * 500); }
     let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (size - 1), id;
     while ((id = table[h]) >= 0 && (kx[id] !== x || ky[id] !== y || kz[id] !== z)) h = (h + 1) & (size - 1);
     if (id < 0) { id = table[h] = cells++; kx[id] = x; ky[id] = y; kz[id] = z; }
@@ -248,6 +250,17 @@ export function lighter(P, N, C, cellM) {
   return { positions: p.slice(0, to), normals: n.slice(0, to), colors: c.slice(0, to) };
 }
 
+const spotKey = (P, o) => Math.round(P[o] * 500) * 4398046511 + Math.round(P[o + 2] * 500) * 65537 + Math.round(P[o + 1] * 500);
+/** Los triángulos por cuadro: { cuadro → [triángulo] }, por su centro o por lo que diga `home`. */
+function split(P, corner, sectorM, home = null) {
+  const by = new Map();
+  for (let t = 0; t * 9 < P.length; t++) {
+    const o = t * 9, key = home?.[t] ?? Math.floor(((P[o] + P[o + 3] + P[o + 6]) / 3 - corner[0]) / sectorM) + 1000 * Math.floor(((P[o + 2] + P[o + 5] + P[o + 8]) / 3 - corner[1]) / sectorM);
+    let l = by.get(key); if (!l) by.set(key, l = []); l.push(t);
+  }
+  return by;
+}
+
 /**
  * LO GRANDE, POR SECTORES Y NIVELES (`stills.js`): un cuadriculado de `sectorM` metros, y en cada cuadro la malla entera y sus
  * versiones livianas (`cells`, los metros del cubo de cada una). `layers`: [{ near, lots, few }], una por material: `near` es todo,
@@ -259,14 +272,16 @@ export function sectors(layers, { sectorM, cells }) {
   for (const { near } of layers) for (let i = 0; i < near.n; i += 3) { if (near._p[i] < corner[0]) corner[0] = near._p[i]; if (near._p[i + 2] < corner[1]) corner[1] = near._p[i + 2]; }
   layers.forEach(({ near, lots, few }, m) => {
     const whole = { positions: near.positions, normals: near.normals, colors: near.colors }, shapes = [whole];
-    let l = lots;   // cada nivel sale del anterior
-    for (const c of cells) { const f = new Faces(); if (l.positions.length) f.put(l = lighter(l.positions, l.normals, l.colors, c)); if (few) f.append(few); shapes.push(f); }
+    // cada cuadro se aligera por aparte y sin mover lo que comparte con el de al lado: uno puede ir entero y el otro liviano, y no queda
+    // una rendija por donde se vea el mar
+    const all = lots.positions, parts = split(all, corner, sectorM), fixed = new Set(), side = (v, k) => Math.floor((v - corner[k]) / sectorM);
+    // lo compartido es siempre de una cara que cruza la raya
+    for (let o = 0; o < all.length; o += 9) if (side(Math.min(all[o], all[o + 3], all[o + 6]), 0) !== side(Math.max(all[o], all[o + 3], all[o + 6]), 0) || side(Math.min(all[o + 2], all[o + 5], all[o + 8]), 1) !== side(Math.max(all[o + 2], all[o + 5], all[o + 8]), 1)) for (let k = 0; k < 9; k += 3) fixed.add(spotKey(all, o + k));
+    const from = { positions: all, normals: lots.normals, colors: lots.colors }, some = (ids) => { const out = { positions: new Float32Array(ids.length * 9), normals: new Float32Array(ids.length * 9), colors: new Float32Array(ids.length * 9) }; ids.forEach((t, i) => { for (const q in out) for (let k = 0; k < 9; k++) out[q][i * 9 + k] = from[q][t * 9 + k]; }); return out; };
+    const now = new Map([...parts].map(([key, ids]) => [key, some(ids)])), homes = [null];
+    for (const c of cells) { const f = new Faces(), home = []; for (const [key, l] of now) { const q = lighter(l.positions, l.normals, l.colors, c, fixed); now.set(key, q); f.put(q); for (let t = q.positions.length / 9; t > 0; t--) home.push(key); } if (few) f.append(few); shapes.push(f); homes.push(home); }
     shapes.forEach((f, level) => {
-      const P = f.positions, by = new Map();
-      for (let t = 0; t * 9 < P.length; t++) {
-        const o = t * 9, key = Math.floor(((P[o] + P[o + 3] + P[o + 6]) / 3 - corner[0]) / sectorM) + 1000 * Math.floor(((P[o + 2] + P[o + 5] + P[o + 8]) / 3 - corner[1]) / sectorM);
-        let l = by.get(key); if (!l) by.set(key, l = []); l.push(t);
-      }
+      const P = f.positions, by = split(P, corner, sectorM, homes[level]);
       for (const [key, ids] of by) {
         let S = at.get(key); if (!S) at.set(key, S = { box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], levels: Array.from({ length: cells.length + 1 }, () => layers.map(() => [])) });
         for (const t of ids) for (let i = 0; i < 9; i++) { const v = P[t * 9 + i], k = i % 3; if (v < S.box[k]) S.box[k] = v; if (v > S.box[k + 3]) S.box[k + 3] = v; }

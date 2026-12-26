@@ -296,3 +296,12 @@ test("la versión liviana de lejos no pierde caras: sin huecos en el terreno", a
   const N = new Float32Array(P.length).fill(1), out = lighter(new Float32Array(P), N, N, 0.5);
   assert.equal(out.positions.length, P.length);
 });
+
+test("un cuadro de terreno entero y el de al lado liviano calzan: la orilla no se mueve", async () => {
+  const { Faces, sectors } = await import("../src/render/three/geometry.js"), f = new Faces(), at = (i, j) => [i * 0.9, Math.sin(i * 0.7) + Math.cos(j * 0.5), j * 0.9], up = [0, 1, 0];
+  for (let j = 0; j < 60; j++) for (let i = 0; i < 60; i++) { f.triangle(at(i, j), at(i + 1, j + 1), at(i + 1, j), "#808080", [up, up, up]); f.triangle(at(i, j), at(i, j + 1), at(i + 1, j + 1), "#808080", [up, up, up]); }
+  const spots = (P) => { const out = new Set(); for (let k = 0; k < P.length; k += 3) out.add([P[k], P[k + 1], P[k + 2]].map((x) => x.toFixed(2)).join()); return out; }, S = sectors([{ near: f, lots: f }], { sectorM: 27, cells: [2, 4] });
+  const points = (s, level) => { const out = []; for (const c of s.levels[level].flat()) { const p = c.positions ?? c.p, ix = c.index ?? c.i; if (ix) for (const k of ix) out.push(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); else out.push(...p); } return spots(out); };
+  const whole = S.map((s) => points(s, 0));
+  S.forEach((s, a) => S.forEach((_, b) => { if (a === b) return; const light = points(s, 2); for (const p of whole[a]) if (whole[b].has(p)) assert.ok(light.has(p), `se movió ${p}`); }));
+});

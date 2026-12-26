@@ -304,8 +304,11 @@ export function isleOf(V) {
       const flat = rows.map((q) => { const p = spot(q, q.w + F.outM + 0.9); return out.yards().field(...p) && Math.abs(height(...spot(q)) - q.p[2]) < 0.6 && height(...p) > q.p[2] - 1.4; });
       for (let a = 0, i = 1; i <= rows.length; i++) if (i === rows.length || flat[i] !== flat[a]) { if (i - a < F.stubRows && a && i < rows.length) flat.fill(!flat[a], a, i); a = i; }
       const good = rows.map((q, i) => own(q) && !flat[i] && shut(q) && free(q));
+      // la boca de la gruta tiene su marco de peña: los postes terminan antes de él, y de ahí la que ataja es la peña
+      const q0 = t.well && rows[rows.findIndex((q) => q.kind === "tunnel")], stop = q0 ? q0.i + Math.floor((min(...[0.4, 1.2, 2].map((z) => faceAt([...spot(q0, W.tunnel.halfM + 0.4), q0.p[2] + z], [...q0.f, 0]) ?? -5)) - 0.3) * 2) : 1e9;
       for (let a = 0; a < rows.length; a++) {
         if (!good[a]) continue; let b = a; while (good[b + 1]) b++;
+        if (q0 && a < q0.i && b > stop) { for (let i = a; i <= b; i++) shutRows[e > 0 ? 1 : 0].add(i); const past = b; b = stop; if (b <= a) { a = past; continue; } }
         if (b > a) { const n = max(1, round((b - a) / step)), A = meet(rows, spot, a, 1), B = meet(rows, spot, b, -1); for (let k = 0; k < n; k++) list.push({ e, a: a + round((b - a) * k / n), b: a + round((b - a) * (k + 1) / n), endA: !k, endB: k === n - 1, A: k ? null : A, B: k === n - 1 ? B : null }); for (let i = a; i <= b; i++) shutRows[e > 0 ? 1 : 0].add(i); if (A) ends.push([A, a, e]); if (B) ends.push([B, b, e]); }
         a = b;
       }

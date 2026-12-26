@@ -20,7 +20,7 @@ import { gateLeaves, isleGate } from "./isleGate.js";
 import { inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
 import { SPECIES, band, cone, creature, hollow, isMesh, lump, mix, pick, planted, rock } from "./isleFlora.js";
-import { cutter, holes, inkAt, mist, insides, trailsOf, mouth } from "./isleTrails.js";
+import { MOUTH_ROWS, cutter, holes, inkAt, mist, insides, trailsOf, mouth } from "./isleTrails.js";
 import { face, rockLight, shellOf } from "./isleCave.js";
 import { WELL, doorOpen, wellGap } from "../../domain/isleHouse.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
@@ -243,16 +243,27 @@ function collar(R, V, G) {
   let m = H.fromM; while (m < H.toM && G.height(...T.at(m).p) < T.at(m).p[2]) m += 0.25; const F = T.at(m);
   stoneRim(R, V, G, [F.f[0], F.f[1], 0], (a, k) => put(F, [0, cos(a) * (H.halfM + k), mid + sin(a) * (tall + k)]), [0, TAU], 14, 0);
   // y el de la boca que va a la gruta de la cascada, abierta de par en par
-  const t = G.trails.find((q) => q.well).rows, q = t[t.findIndex((r) => r.kind === "tunnel")];
-  stoneRim(R, V, G, [...q.f, 0], (a, k) => [q.p[0] + q.s[0] * cos(a) * (W.halfM + k), q.p[1] + q.s[1] * cos(a) * (W.halfM + k), q.p[2] - 0.1 + sin(a) * (W.heightM + k)], [-0.06, Math.PI + 0.06], 9, 1.2);
+  const t = G.trails.find((q) => q.well).rows, first = t.findIndex((r) => r.kind === "tunnel"), ring = (q) => (a, k) => { const x = (a < 0 ? 1 : a > Math.PI ? -1 : cos(a)) * (W.halfM + k); return [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2] - 0.1 + (a < 0 ? a : a > Math.PI ? Math.PI - a : sin(a)) * (W.heightM + k)]; }, q = t[first];
+  // hacia adentro, el primer punto que ya es salón: ahí termina la peña y empieza el turquesa, en todo el arco
+  const MOUTH = -0.6, far = (x) => (x[0] - q.p[0]) * q.f[0] + (x[1] - q.p[1]) * q.f[1], K = I.inks, shell = shellOf(V, I.grotto), light = rockLight(V), eye = [q.p[0], q.p[1], q.p[2] + 1.8], within = (p) => { let d = -4; while (d < 4 && !shell.inside([p[0] + q.f[0] * d, p[1] + q.f[1] * d, max(p[2], I.grotto.floorM + 0.1)], 0.985)) d += 0.05; if (d >= 4) return null; return [p[0] + q.f[0] * d, p[1] + q.f[1] * d, p[2]]; };
+  stoneRim(R, V, G, [...q.f, 0], ring(q), [-0.28, Math.PI + 0.28], 11, (a, k) => within(ring(q)(a, k)), { toM: MOUTH, far, paint: (P) => face(R, light, P, K.jade, eye) });
+  // y su piso, por debajo de las tablas: de la cara de la peña a donde empieza el salón
+  const n = 10, deep = 6, STEP_M = MOUTH_ROWS * 0.5 + 0.06, edge = [0.02, Math.PI - 0.02].map((a) => min(0, G.faceAt(ring(q)(a, 0), [...q.f, 0]) ?? -3.6) - 0.2), w = W.halfM + 0.05;
+  const g = Array.from({ length: n + 1 }, (_, i) => { const x = mix(w, -w, i / n), o = [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2] + 0.5], d0 = mix(edge[0], edge[1], i / n), d1 = STEP_M; return Array.from({ length: deep + 1 }, (_, j) => { const d = j < 2 ? mix(d0, MOUTH, j / 2) : mix(MOUTH, max(MOUTH, d1), (j - 2) / (deep - 2)), r = t[max(0, min(first + MOUTH_ROWS, first + round(d / 0.5)))]; return [o[0] + q.f[0] * d, o[1] + q.f[1] * d, r.p[2] - (j === deep ? 0.005 : 0.14)]; }); });
+  // (de la línea del marco para adentro, del mismo color que las paredes)
+  R.at(1, () => { for (let i = 0; i < n; i++) for (let j = 0; j < deep; j++) { const P = [g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]]; if (far(P[1]) > MOUTH + 0.01) face(R, light, P, K.jade, eye); else R.poly(P, K.rock[(i >> 1) + (j >> 1) & 1]); } });
 }
-/** Un marco de bloques de peña alrededor de una boca: `at(ángulo, cuánto afuera de ella)`; `f`, hacia adentro del cerro; `deep`, cuánto se mete. */
-function stoneRim(R, V, G, f, at, [from, to], n, deep) {
-  const K = V.isle.inks, wide = [-0.04, 0.75, 1.7], N = n * 3, side = [-f[0], -f[1], 0.1], turn = (i) => from + (to - from) * i / N;
-  const rows = wide.map((k, w) => Array.from({ length: N + 1 }, (_, i) => { const p = at(turn(i), k), d = G.faceAt(p, f); return d === null ? null : p.map((x, q) => x + f[q] * (d - (w === 2 ? 0 : 0.14))); }));
+/** Un marco de bloques de peña alrededor de una boca: `at(ángulo, cuánto afuera de ella)`; `f`, hacia adentro del cerro; `deep(ángulo, cuánto)`, el arco de adentro donde termina el grueso de la peña. */
+function stoneRim(R, V, G, f, at, [from, to], n, deep, inside) {
+  const mix3 = (a, b, k) => a.map((x, q) => x + (b[q] - x) * k), K = V.isle.inks, wide = [-0.04, 0.75, 1.7], N = n * 3, side = [-f[0], -f[1], 0.1], turn = (i) => from + (to - from) * i / N;
+  // (donde el cerro ya no da la cara, al pie de un costado, el marco sigue a la hondura de lo que tiene al lado)
+  const rows = wide.map((k, w) => Array.from({ length: N + 1 }, (_, i) => { const p = at(turn(i), k); let d = null; for (let j = 0; deep ? d === null && j < 9 : !j; j++) d = G.faceAt(at(turn(i < N / 2 ? i + j : i - j), k), f); return d === null ? null : p.map((x, q) => x + f[q] * (d - (w === 2 ? 0 : 0.14))); }));
   // por dentro, el grueso de la peña
-  if (deep) rows.unshift(rows[0].map((p) => p && p.map((x, q) => x + f[q] * deep)));
-  R.at(1, () => { for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < N; i++) { const P = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]; if (P.some((p) => !p)) continue; const ink = pick(K.rock, floor(rnd(floor(i / 3), j, 54) * 97)), inner = deep && !j, a = turn(i + 0.5), c = inner && at(a, 0), o = inner && at(a, -1), nn = inner ? [o[0] - c[0], o[1] - c[1], o[2] - c[2]] : side; for (const t of [[0, 1, 2], [0, 2, 3]]) R.skin(t.map((q) => P[q]), [ink, ink, ink], [nn, nn, nn]); } });
+  if (deep) rows.unshift(rows[0].map((p, i) => p && deep(turn(i), -0.03)));
+  R.at(1, () => { for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < N; i++) { const P = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]; if (P.some((p) => !p)) continue; const ink = pick(K.rock, floor(rnd(floor(i / 3), j, 54) * 97)), nn = side; if (deep && !j) { const cell = (k) => [mix3(P[0], P[3], k), mix3(P[1], P[2], k)]; // el color llega a una misma línea en todo el arco (`inside.toM`); lo que la peña de un costado sale de más es peña, como la de afuera
+      const span = (a, b) => { const x = inside.far(a), y = inside.far(b); return x - y < 1e-3 ? 1 : max(0, min(1, (x - inside.toM) / (x - y))); }, k0 = span(P[0], P[3]), k1 = span(P[1], P[2]), M = [mix3(P[0], P[3], k0), mix3(P[1], P[2], k1)];
+      for (let k = 0; k < 4; k++) inside.paint([mix3(P[0], M[0], k / 4), mix3(P[1], M[1], k / 4), mix3(P[1], M[1], (k + 1) / 4), mix3(P[0], M[0], (k + 1) / 4)]);
+      if (k0 < 1 || k1 < 1) for (const t of [[M[0], M[1], P[2]], [M[0], P[2], P[3]]]) R.skin(t, [ink, ink, ink], [nn, nn, nn]); continue; } for (const t of [[0, 1, 2], [0, 2, 3]]) R.skin(t.map((q) => P[q]), [ink, ink, ink], [nn, nn, nn]); } });
 }
 function hoops(R, V) {
   const H = V.isle.holo, T = coasterTrack(V), G = isleOf(V), mid = (H.upM - H.lowM) / 2, tall = (H.upM + H.lowM) / 2, n = 18;

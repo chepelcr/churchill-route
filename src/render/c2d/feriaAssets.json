@@ -2940,7 +2940,7 @@
           "rope": "#c9ab72",
           "sign": "#ffe9b8",
           "jicara": ["#c98a3e", "#8a5526"],
-          "room": ["#7d7068", "#6d615a", "#8b7d74", "#756961"], "speaker": {"bark": ["#7a4e2c", "#6a4226", "#87592f"], "rim": "#d9b47a", "cone": ["#3a2a20", "#46342a"], "dot": "#c8472f"}, "caveAir": "#4b4350", "grottoRock": ["#7d8a8c", "#6c797c", "#8a9698", "#748288"], "grottoSky": "#a9ecff", "woodsRock": ["#7c9271", "#6b8462", "#8a9a78", "#5f7d5c", "#80866c"], "woodsAir": "#5c7268", "woodsSky": "#e6f4dc", "shroom": ["#7dffc4", "#dffbe9", "#b4ffdc"], "starlight": "#ffffff",
+          "room": ["#7d7068", "#6d615a", "#8b7d74", "#756961"], "speaker": {"bark": ["#7a4e2c", "#6a4226", "#87592f"], "rim": "#d9b47a", "cone": ["#3a2a20", "#46342a"], "dot": "#c8472f"}, "caveAir": "#4b4350", "jade": ["#57bd92", "#4cae86", "#63c99f"], "grottoRock": ["#7d8a8c", "#6c797c", "#8a9698", "#748288"], "grottoSky": "#a9ecff", "woodsRock": ["#7c9271", "#6b8462", "#8a9a78", "#5f7d5c", "#80866c"], "woodsAir": "#5c7268", "woodsSky": "#e6f4dc", "shroom": ["#7dffc4", "#dffbe9", "#b4ffdc"], "starlight": "#ffffff",
           "bridge": {"cable": "#2f352f", "rail": "#5a3b2c", "mesh": "#4c544a", "frame": "#6f6b52", "moss": "#8d8a33", "grate": ["#8b866e", "#7d7962", "#958f77"]},
           "_gold": "el oro de la caverna: amarillo, rojizo (tumbaga), claro y viejo; `vein`, sus vetas en la peña", "gold": ["#ffb71a", "#f2952a", "#ffc93c", "#eea41a"], "vein": ["#ffb928", "#e8982a", "#ffd256"],
           "mist": "#eef4f6",

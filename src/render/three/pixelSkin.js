@@ -45,7 +45,7 @@ export function pixelSkin(material, { cellM, farM = cellM, minPx = 3, ditherM, t
         vec3 id = cell + pixBase; float t = pixHash(id);
         vec3 to = (cell + 0.5) * ${c} - at + (vec3(pixHash(id + 11.0), pixHash(id + 29.0), pixHash(id + 47.0)) - 0.5) * ${f(ditherM * 2)};
         float a = dot(pixX, pixX), b = dot(pixX, pixY), d = dot(pixY, pixY), det = a * d - b * b;
-        if (det > 1e-16) { float p = dot(pixX, to), q = dot(pixY, to); vec3 g = (pixGoX * (p * d - q * b) + pixGoY * (q * a - p * b)) / det; pixInk = clamp(pixInk + g * min(1.0, 0.16 / max(max(abs(g.r), max(abs(g.g), abs(g.b))), 0.0001)), 0.0, 1.0); }
+        if (det > 1e-16) { float p = dot(pixX, to), q = dot(pixY, to); vec3 g = (pixGoX * (p * d - q * b) + pixGoY * (q * a - p * b)) / det; pixInk = clamp(pixInk + g * min(1.0, 0.16 / max(max(abs(g.r), max(abs(g.g), abs(g.b))), 0.0001)), vColor.rgb * 0.6, min(vColor.rgb * 1.7 + 0.02, 1.0)); }
         float tone = t < 0.18 ? ${f(tones[0])} : t < 0.5 ? ${f(tones[1])} : t < 0.82 ? ${f(tones[2])} : ${f(tones[3])};
         pixFace = normalize(mix(pixN, face, pixNear * ${f(stairK)}));
         pixShade = mix(1.0, tone * (face.y > 0.5 ? 1.0 : face.y < -0.5 ? ${f(sides[2])} : abs(face.x) > 0.5 ? ${f(sides[0])} : ${f(sides[1])}), pixNear * mix(0.4, 1.0, hit));

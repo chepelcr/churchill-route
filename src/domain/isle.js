@@ -494,9 +494,30 @@ export function forest(V) {
   // así que el tronco mide lo de siempre. Lo que ni así se libra sube a lo sumo `F.liftM`; si no alcanza, ahí no va
   const crowns = new Map(), rowsOf = (S, h, r) => { const k = `${S.form}:${S.bare}:${h}:${r}`; let L = crowns.get(k); if (!L) { L = []; const q = { o: [0, 0, 0], h, r }; for (const e of [1, 0.6, 0.3]) for (let i = 0; i <= 24; i++) if (crownAt(S, q, h * i / 24) >= r * e * 0.98) { L.push([r * e, h * i / 24]); break; } crowns.set(k, L); } return L; };
   const rise = (L, u, v, z) => { let up = 0; for (const [d, low] of L) for (let a = 0; a < 16; a++) up = max(up, G.height(u + Math.cos(a * TAU / 16) * d, v + Math.sin(a * TAU / 16) * d) - z - low); return up; };
+  // NI EN LOS PILOTES de la montaña rusa: cada pata y su dado; el árbol se aparta igual que del cerro
+  const legs = trackPosts(V).flatMap(({ top, feet }) => feet.filter(Boolean).map((foot) => ({ top, foot })));
+  const postsBy = (u, v, reach) => legs.map((q) => { const e = [q.top[0] - q.foot[0], q.top[1] - q.foot[1]], l = e[0] ** 2 + e[1] ** 2, k = l ? min(1, max(0, ((u - q.foot[0]) * e[0] + (v - q.foot[1]) * e[1]) / l)) : 0; return { ...q, at: [q.foot[0] + e[0] * k, q.foot[1] + e[1] * k] }; }).filter(({ at }) => hypot(at[0] - u, at[1] - v) < reach);
+  /** Cuánto se mete un árbol en los pilotes, en metros: su copa con `F.postM` de aire, y su tronco. */
+  const hitsPost = (near, q, S) => { let most = 0; if (S.form === "tuft" || S.form === "heliconia") return 0; for (const { top, foot } of near) for (let i = 0; i <= 24; i++) {
+    const p = foot.map((a, j) => mix(a, top[j], i / 24)); if (p[2] < q.o[2] - q.up || p[2] > q.o[2] + q.h) continue;
+    const c = CROWNS[S.form] || S.form === "pine" ? crownAt(S, q, p[2]) : p[2] > q.o[2] + q.h * 0.6 ? q.r * 0.85 : 0, t = trunkAt(q, p[2]); if (c) most = max(most, c + F.postM - hypot(p[0] - q.o[0], p[1] - q.o[1])); most = max(most, S.trunkM / 2 + 0.35 - hypot(p[0] - t[0], p[1] - t[1])); } return most; };
   const add = (kind, u0, v0, k, steep = false) => {
+    // junto a un pilote, o donde el cerro se para, el pino de tronco largo es el de ladera
+    if (F.slim[kind] && (hypot(...G.slope(u0, v0, 1)) > F.slimAt || postsBy(u0, v0, F.slimM).length)) kind = F.slim[kind];
     const S = I.trees[kind], h0 = mix(...S.hM, k), r = mix(...S.rM, k), z = G.height(u0, v0), K = I.cliff, wades = S.wades && z > I.seaM - 0.8; if (!wades && z < I.landM - 0.5) return false;
-    let u = u0, v = v0, up = 0; if (!S.wades) { const L = rowsOf(S, h0, r); up = rise(L, u, v, z - 0.15); if (up > 0.05) { const g = G.slope(u, v, 1), l = hypot(...g) || 1; for (let d = 0.4; d <= F.leanM && up > 0.05; d += 0.4) { const [x, y] = [u0 - g[0] / l * d, v0 - g[1] / l * d], n = rise(L, x, y, z - 0.15); if (n < up) { up = n; u = x; v = y; } } } else up = 0; if (up > F.liftM) return false; if (up > 0) up += 0.1; }
+    let u = u0, v = v0, up = 0; if (!S.wades) {
+      const L = rowsOf(S, h0, r), near = postsBy(u0, v0, F.leanM + r + 2); if (near.some(({ foot }) => hypot(foot[0] - u0, foot[1] - v0) < S.trunkM / 2 + V.coaster.postM * 1.4 + 0.15)) return false;
+      const away = (x, y, lift) => hitsPost(near, { o: [x, y, z - 0.15 + lift], h: h0 + lift, r, up: lift, lean: x === u0 && y === v0 ? null : [x - u0, y - v0] }, S);
+      up = max(0, rise(L, u, v, z - 0.15)); let bad = away(u, v, up);
+      const steepK = hypot(...G.slope(u, v, 1)), bend = S.trunkM > 0.12 && h0 > 3 && (steepK > F.bendAt || near.some(({ at }) => hypot(at[0] - u0, at[1] - v0) < F.slimM)) ? min(F.bendM[1], F.bendM[0] + steepK * 0.25) : 0;
+      if (up > 0.05 || bad > 0 || bend) {
+        // hacia dónde sale: ladera abajo y lejos de los pilotes, lo menos que haga falta
+        const g = G.slope(u, v, 1), out = near.reduce(([a, b], { at }) => { const d = hypot(u0 - at[0], v0 - at[1]) || 1; return [a + (u0 - at[0]) / d ** 3, b + (v0 - at[1]) / d ** 3]; }, [0, 0]), l = hypot(...g) || 1, m = hypot(...out) || 1;
+        const down = min(1, steepK), turn = Math.atan2(-g[1] / l * down + (near.length ? out[1] / m : 0), -g[0] / l * down + (near.length ? out[0] / m : 0)); let best = up * 2 + bad * 4 + (bend ? 0.5 : 0);
+        for (const e of bad > 0 || bend ? [0, 1, -1, 2, -2, 3, -3] : [0]) for (let d = bend || 0.4; d <= F.leanM; d += 0.4) { const [x, y] = [u0 + Math.cos(turn + e * 0.45) * d, v0 + Math.sin(turn + e * 0.45) * d], n = max(0, rise(L, x, y, z - 0.15)), w = away(x, y, n), cost = n * 2 + w * 4 + d * 0.02; if (cost < best - 0.01) { best = cost; up = n; bad = w; u = x; v = y; } if (n <= 0.05 && w <= 0) break; }
+      }
+      if (up <= 0.05) up = 0; if (up > F.liftM || bad > 0.05) return false; if (up > 0) up += 0.1;
+    }
     const h = h0 + up, lean = u === u0 && v === v0 ? null : [u - u0, v - v0]; if (lean && (!walkable(u0, v0, z, S, h, 0.5) || mouth(u0, v0, z))) return false;
     if (signsOf(V).some((q) => Math.hypot(q.p[0] - u, q.p[1] - v) < r + 1.6)) return false;
     if ([0.1, 0.3, 0.5, 0.7, 0.9].some((e) => blocksMouth(V, [u, v, z + h * e], r + 0.2))) return false;   // ni delante de la boca de un túnel

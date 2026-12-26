@@ -2345,6 +2345,7 @@
           "sombrilla": {"form": "heliconia", "hM": [1, 1.7], "rM": [0.9, 1.3], "trunkM": 0.1, "trunk": "#4a8f42", "crown": ["#4f9a5e", "#3b7f50"], "fruit": ["#c8456a", "#e07a96"]},
           "pino": {"form": "pine", "hM": [5.3, 8.8], "rM": [1.2, 1.8], "bare": 0.14, "tiers": 5, "trunkM": 0.26, "trunk": "#6b4a32", "crown": ["#4f9a55", "#235c3c", "#3d8449"]},
           "pinoAlto": {"form": "pine", "hM": [9.4, 14.2], "rM": [1.3, 1.9], "bare": 0.42, "tiers": 5, "lowK": 0.42, "trunkM": 0.32, "trunk": "#7a5236", "crown": ["#5ba65a", "#2a6a40", "#46904c"]},
+          "pinoLadera": { "form": "pine", "hM": [6.5, 10], "rM": [1.2, 1.8], "bare": 0.25, "tiers": 5, "trunkM": 0.28, "trunk": "#6b4a32", "crown": ["#5ba65a", "#2a6a40", "#46904c"] },
           "pinito": {"form": "pine", "hM": [2, 3.6], "rM": [0.75, 1.15], "bare": 0.08, "tiers": 4, "trunkM": 0.18, "trunk": "#6b4a32", "crown": ["#86b552", "#3f7a40", "#6ba24c"]},
           "pinoDorado": {"form": "pine", "hM": [4.7, 8.3], "rM": [1.1, 1.6], "bare": 0.2, "tiers": 5, "trunkM": 0.24, "trunk": "#7a5a3a", "crown": ["#c9b84e", "#7d8a3a", "#a9a845"]},
           "arrayan": {"form": "broadleaf", "hM": [1.4, 2.4], "rM": [0.8, 1.2], "trunkM": 0.16, "trunk": "#6a5642", "crown": ["#8a6f3e", "#66623a"]},
@@ -2471,7 +2472,7 @@
           "glades": [[-7.5, 37, 5], [1.8, 55.4, 4.6], [-2, 64.5, 4], [7, 57, 3], [2.4, 39.2, 5.4], [19.6, 42.8, 5.5], [-90, 80, 6.5]],
           "stepM": 3.4,
           "trackM": 1.9, "headM": 1.3,
-          "liftM": 0.8, "leanM": 3.2, "slopeM": 2.3,
+          "liftM": 0.8, "postM": 0.4, "slim": { "pinoAlto": "pinoLadera" }, "slimM": 4, "slimAt": 1.6, "bendAt": 1, "bendM": [0.7, 1.5], "leanM": 3.2, "slopeM": 2.3,
           "houseM": 2.5,
           "placed": [["gigante", -57, 90], ["gigante", -57, 72], ["gigante", -49, 72], ["gigante", -50, 88.5], ["gigante", -42, 71], ["gigante", -33.6, 87], ["gigante", -28, 86], ["gigante", -28.6, 69.4], ["gigante", -22, 68.6], ["gigante", -20, 84.6], ["gigante", -13, 83], ["ceiba", -7, 13], ["ceiba", -26, 29], ["ceiba", 31, 63], ["guanacaste", -47, 50], ["guanacaste", -62, 88], ["guanacaste", -30, 80]]
         },

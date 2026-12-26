@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import AUDIO from "../src/assets/audio.json" with { type: "json" };
-import { isleOf, postHits, speakers } from "../src/domain/isle.js";
+import { crownAt, forest, isleOf, postHits, speakers, trackPosts, trunkAt } from "../src/domain/isle.js";
 import { standsAt } from "../src/domain/isleFooting.js";
 import { animalAt, fauna } from "../src/domain/isleFauna.js";
 import { isleVoices } from "../src/game/isleSound.js";
@@ -322,4 +322,18 @@ test("las lianas se apartan cuando alguien pasa, vuelven a su lugar y no se esti
     for (const r of c.ropes) for (let k = 1; k < r.P.length; k++) { const l = Math.hypot(...r.P[k].map((x, e) => x - r.P[k - 1][e])); assert.ok(l < r.seg * 1.25, `una liana se estira: ${l} de ${r.seg}`); }
     go(10, 24, []); assert.ok(far(still, at()) < 0.35, `no vuelven a su lugar: ${far(still, at())}`);
   }
+});
+
+test("ningún árbol se mete en los pilotes de la montaña rusa, y los altos de al lado nacen en ángulo", () => {
+  const legs = trackPosts(V).flatMap(({ top, feet }) => feet.filter(Boolean).map((foot) => [top, foot])); let beside = 0;
+  for (const q of forest(V)) {
+    const S = V.isle.trees[q.kind]; if (q.o[2] === V.isle.islet.topM - 0.15) continue;
+    for (const [top, foot] of legs) for (let i = 0; i <= 40; i++) {
+      const p = foot.map((a, j) => a + (top[j] - a) * i / 40), t = trunkAt(q, p[2]); if (p[2] < q.o[2] - (q.up || 0) || p[2] > q.o[2] + q.h) continue;
+      const c = crownAt(S, q, p[2]); assert.ok(!c || Math.hypot(p[0] - q.o[0], p[1] - q.o[1]) > c, `${q.kind} en ${q.o.map((x) => x.toFixed(1))} mete la copa en un pilote`);
+      assert.ok(S.trunkM <= 0.12 || Math.hypot(p[0] - t[0], p[1] - t[1]) > S.trunkM / 2 + 0.1, `${q.kind} en ${q.o.map((x) => x.toFixed(1))} se para en un pilote`);
+    }
+    if (q.lean && q.h > 4) beside++;
+  }
+  assert.ok(beside > 100, `árboles en ángulo: ${beside}`);
 });

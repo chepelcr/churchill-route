@@ -7,7 +7,7 @@
 //   · la RED DE LUZ del sol en el fondo, y la ESPUMA que sube y baja por la orilla.
 // Tres maneras de saber su hondura: `sea`, contra la cota del fondo de su mosaico; `pool`, la de cada vértice; `flow`, lo que
 // corre por un cauce (`lane`: a lo ancho, a lo largo, a la orilla, espuma; `run`: velocidad y si cae).
-import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Matrix4, Vector2, Vector3, Vector4 } from "three";
+import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Matrix4, Vector3, Vector4 } from "three";
 import WATER from "../../assets/water.json" with { type: "json" };
 
 const K = WATER.ink;
@@ -164,4 +164,3 @@ export function waterMaterial(kind, applyLamps, own = {}) {
   if (applyLamps) applyLamps(m);
   return m;
 }
-export const HULL = { uHull: null, uHalf: { value: new Vector2() } };

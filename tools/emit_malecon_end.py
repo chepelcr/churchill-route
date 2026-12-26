@@ -271,9 +271,8 @@ def park_slope(M, K, T):
         P["muellero"]["shore"] = flat1(np.concatenate([sea[:i0], curve, rest, turn]))
         P["muellero"]["railEnd"] = flat1(curve[-1])
     Q = np.array(P["muellero"]["shore"], float).reshape(-1, 2)      # la orilla del mar, de oeste a este
-    Q = Q[(Q[:, 0] > Q[0][0] + K["fromM"] * m)]
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
-    u = np.arange(0, s[-1], 4)
+    u = np.arange(K["fromM"] * m, s[-1], 4)                         # la primera piedra arranca metida bajo el tablero del muelle
     E = np.stack([np.interp(u, s, Q[:, 0]), np.interp(u, s, Q[:, 1])], 1)
     # la orilla viene en píxeles enteros: suavizada, la piedra va pareja
     w = 9

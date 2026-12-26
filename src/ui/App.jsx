@@ -168,6 +168,7 @@ export default function App() {
       const y = Number(query.get("y"));
       if (Number.isFinite(x) && Number.isFinite(y)) {
         Game.startExplore({ x, y });
+        setBooting(false);   // sin arranque: al terminar mandaba a la portada a quien ya estaba jugando
         setScreen(UI_SCREEN.PLAYING);
       }
     }

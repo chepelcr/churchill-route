@@ -44,14 +44,16 @@ if (shots) await page.screenshot({ path: `${shots}/feria-pie-1.png` });
 // contra la baranda del mar: no se sale del tablado
 const edge = await page.evaluate(async () => {
   const { state } = Game, L = WORLD2D.FERIA[0], a = state.parkWalk.actor, ppm = WORLD2D.PX_PER_M;
+  // la baranda del mar: el canto del tablado, que `y1` ya cuenta también el islote
+  const sea = Math.max(...L.polys[0].filter((_, i) => i % 2));
   // desde varios puntos: en alguno puede haber alguien bailando justo en el camino
   const runs = []; let went = 0;
   for (const x of [26320, 26180, 26040, 26460, 26600]) {
-    a.x = x; a.y = L.y1 - 60; state.parkWalk.cam = null; state.parkWalk.lookYaw = state.parkWalk.cameraFacing = Math.PI / 2; const y0 = a.y;
-    Game.setParkWalkStick(0, -1.5); await new Promise((ok) => setTimeout(ok, 3000)); Game.setParkWalkStick(0, 0);
-    runs.push(Math.round(a.y - y0)); went = Math.max(went, a.y - y0); if (a.y >= L.y1) return { y: a.y, max: L.y1, runs };
+    a.x = x; a.y = sea - 45; state.parkWalk.cam = null; state.parkWalk.lookYaw = state.parkWalk.cameraFacing = Math.PI / 2; const y0 = a.y;
+    Game.setParkWalkStick(0, -1.5); for (let i = 0; i < 45; i++) await new Promise((ok) => requestAnimationFrame(ok)); Game.setParkWalkStick(0, 0);   // por cuadros: en una máquina lenta 3 s son dos pasos
+    runs.push(Math.round(a.y - y0)); went = Math.max(went, a.y - y0); if (a.y >= sea) return { y: a.y, max: sea, runs };
   }
-  return { y: a.y, max: L.y1, went, runs };
+  return { y: a.y, max: sea, went, runs };
 });
 assert.ok(edge.y < edge.max && edge.went > 3, `la baranda frena (${JSON.stringify(edge)})`);
 // el botón de Recorrer: directo adentro, a pie, de noche y sin vehículo

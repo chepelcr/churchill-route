@@ -37,6 +37,25 @@ export function insetRing(ring, d) {
   return out;
 }
 
+/** EL CANTO DE UN LOTE, abierto donde arranca la rampa: `[ax, ay, bx, by, esquina]` por tramo. De largo, el canto cruzaba la entrada como una raya café. */
+export function rimOf(L) {
+  if (L._rim) return L._rim;
+  const out = [];
+  for (const poly of L.polys) for (let i = 0; i < poly.length; i += 2) {
+    const j = (i + 2) % poly.length, ax = poly[i], ay = poly[i + 1], dx = poly[j] - ax, dy = poly[j + 1] - ay, len = Math.hypot(dx, dy) || 1;
+    let free = [[0, 1]];
+    for (const r of L.ramp || []) {
+      const on = [];
+      for (let q = 0; q < r.length; q += 2) { const px = r[q] - ax, py = r[q + 1] - ay, t = (px * dx + py * dy) / len / len; if (Math.abs(px * dy - py * dx) / len < 2.5 && t > -0.01 && t < 1.01) on.push(t); }
+      if (on.length < 2) continue;
+      const lo = Math.min(...on), hi = Math.max(...on);
+      free = free.flatMap(([a, b]) => [[a, Math.min(b, lo)], [Math.max(a, hi), b]]).filter(([a, b]) => b - a > 1e-3);
+    }
+    for (const [a, b] of free) out.push([ax + dx * a, ay + dy * a, ax + dx * b, ay + dy * b, i]);
+  }
+  return (L._rim = out);
+}
+
 /** LOS TRAMOS DE LA BARANDA: un poste cada `postM`, `rail3d.insetM` adentro del canto, abiertos en la boca, y los dos
  *  pasamanos de la rampa. Cada tramo es una lista de `[x, y, cota (m) sobre el terreno]`. Se arma una vez por lote. */
 export function railRuns(L) {
@@ -134,7 +153,7 @@ function structureForm(R, L, C) {
     const edge = ringOf(poly), piles = ringOf(insetRing(poly, V.pileInM * ppm)), n = edge.length;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, a = edge[i], b = edge[j], wall = (p, q, z0, z1, ink) => R.poly([[...p, z0], [...q, z0], [...q, z1], [...p, z1]], ink);
-      wall(a, b, -V.beamM, -0.005, C.fascia);
+      if (!i && poly === L.polys[0]) for (const [ax, ay, bx, by] of rimOf(L)) wall(loc(ax, ay), loc(bx, by), -V.beamM, -0.005, C.fascia);
       // el labio de la viga hacia adentro, que se ve de cerca
       R.poly([[...a, -V.beamM], [...b, -V.beamM], [...piles[j], -V.beamM], [...piles[i], -V.beamM]], C.edge);
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(len / V.pileM)), p = piles[i], q = piles[j];
@@ -235,13 +254,12 @@ function drawSides(L, C, sh) {
   const cam = state.cam, S3 = DECK.sides, H = S3.depthM, down = (x, y, z = H) => liftPoint(cam, x, y, -z), sun = sunShadow(1);
   for (const ring of L.polys) {
     const n = ring.length / 2, lit = new Set(facingEdgesOf(ring, sun.dx, sun.dy));
-    for (let i = 0; i < n; i++) {
-      const ax = ring[i * 2], ay = ring[i * 2 + 1], bx = ring[((i + 1) % n) * 2], by = ring[((i + 1) % n) * 2 + 1];
+    if (ring === L.polys[0]) for (const [ax, ay, bx, by, corner] of rimOf(L)) {
       const quad = (z, ink) => {
         const a = down(ax, ay, z), b = down(bx, by, z);
         ctx.fillStyle = ink; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(b[0], b[1]); ctx.lineTo(a[0], a[1]); ctx.closePath(); ctx.fill();
       };
-      const on = lit.has(i * 2);
+      const on = lit.has(corner);
       quad(H, mixColor(C.fascia, on ? S3.lit : S3.dark, on ? S3.litK : S3.darkK));
       quad(S3.beamM, C.edge);
     }
@@ -292,7 +310,9 @@ export function drawFeriaDeck(view) {
     } else drawSides(L, C, sh);
     paintPlanks(ctx, L, C);
     coverShadow(ctx, () => { ctx.fill(L._path, "evenodd"); if (L._ramp) ctx.fill(L._ramp); });   // lo de abajo del tablado no se ve por encima
-    ctx.strokeStyle = C.fascia; ctx.lineWidth = DECK.fasciaPx; ctx.lineJoin = "round"; ctx.stroke(L._path);
+    ctx.strokeStyle = C.fascia; ctx.lineWidth = DECK.fasciaPx; ctx.lineJoin = "round"; ctx.beginPath();
+    for (const [ax, ay, bx, by] of rimOf(L)) { ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
+    ctx.stroke();
     ctx.restore();
     if (SK) continue;
     // en 2D la misma baranda, parada en el plano de la pantalla

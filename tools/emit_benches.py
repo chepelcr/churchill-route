@@ -37,6 +37,18 @@ def out_of(q, d, ring, far):
     return None if best is None else (q[0] + d[0] * best, q[1] + d[1] * best)
 
 
+def on_pier(q, piers):
+    """¿La banca cae sobre el tablero de un muelle? Ahí estorba el paso: ninguna."""
+    for p in piers:
+        P = list(zip(p["pts"][::2], p["pts"][1::2]))
+        for (ax, ay), (bx, by) in zip(P, P[1:]):
+            dx, dy = bx - ax, by - ay
+            t = min(1, max(0, ((q[0] - ax) * dx + (q[1] - ay) * dy) / ((dx * dx + dy * dy) or 1)))
+            if math.hypot(q[0] - ax - dx * t, q[1] - ay - dy * t) < p["w"] / 2 + 2:
+                return True
+    return False
+
+
 def main():
     path, folder = os.path.join(WORLD2D_DIR, "manifest.json"), os.path.join(WORLD2D_DIR, "tiles")
     with open(path, encoding="utf-8") as fh:
@@ -62,7 +74,7 @@ def main():
             signs.append(o)
             continue
         q = (o["x"], o["y"])
-        if any(point_in_poly(q, r) for b in K["none"] for r in rings[b]) or min(p[0] for r in rings[K["along"][0]] for p in r) > q[0]:
+        if on_pier(q, M["piers"]) or any(point_in_poly(q, r) for b in K["none"] for r in rings[b]) or min(p[0] for r in rings[K["along"][0]] for p in r) > q[0]:
             gone += 1
             continue
         home = next((r for b in K["along"] for r in rings[b] if point_in_poly(q, r)), None)

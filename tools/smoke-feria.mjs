@@ -80,7 +80,8 @@ await page.evaluate(async () => {
   };
   requestAnimationFrame(tick);
 });
-await page.waitForTimeout(2200);
+// por cuadros y no por reloj: en una máquina lenta 2,2 s eran UN cuadro, y la embestida no había llegado
+await page.waitForFunction(() => { const r = window.__feria; return r && (!r.vx || r.vx.length >= 45 || r.vx.some((v) => v < 0)); }, null, { timeout: 150000 });
 const out = await page.evaluate(() => {
   const r = window.__feria;
   if (!r) return { rides: 0 };

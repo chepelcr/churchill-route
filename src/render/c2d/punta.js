@@ -313,14 +313,26 @@ function paintRiprap(line, view) {
 export function edgeRails(line) {
   if (line._rails) return line._rails;
   const R = M.rail, ppm = W.PX_PER_M, n = line.pts.length / 2, runs = []; let run = null, last = 0;
-  const barred = (x, y) => (W.PUNTA.yard && insidePoly(W.PUNTA.yard.pts, x, y)) || (W.PIERS || []).some((q) => { for (let i = 0; i + 3 < q.pts.length; i += 2) { const ax = q.pts[i], ay = q.pts[i + 1], dx = q.pts[i + 2] - ax, dy = q.pts[i + 3] - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < q.w / 2 + 3) return true; } return false; });
+  const offPier = (x, y) => (W.PIERS || []).reduce((best, q) => { for (let i = 0; i + 3 < q.pts.length; i += 2) { const ax = q.pts[i], ay = q.pts[i + 1], dx = q.pts[i + 2] - ax, dy = q.pts[i + 3] - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy))); best = Math.min(best, Math.hypot(x - ax - dx * t, y - ay - dy * t) - q.w / 2); } return best; }, Infinity);
+  const barred = (x, y) => (W.PUNTA.yard && insidePoly(W.PUNTA.yard.pts, x, y)) || offPier(x, y) < 3;
+  // JUNTO A UN MUELLE LA BARANDA LLEGA A SU ORILLA, sin dejar hueco: los puntos de `k` hacia el muelle (`step`), y el último justo en el canto
+  const toPier = (k, step) => {
+    const out = [], spot = (j) => { const e = riprapAt(line, j); return [line.pts[j * 2] + e.nx * R.insideM * ppm, line.pts[j * 2 + 1] + e.ny * R.insideM * ppm]; };
+    let a = spot(k), da = offPier(...a);
+    for (let j = k + step, far = 0; j >= 0 && j < n && far < 5 * ppm; j += step) {
+      const b = spot(j), db = offPier(...b); far += Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (db <= 0) { const t = da / ((da - db) || 1); return [...out, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]]; }
+      out.push([...b, true]); a = b; da = db;
+    }
+    return [];
+  };
   for (let k = 0; k < n; k++) {
     const e = riprapAt(line, k), tail = k === n - 1; let x = line.pts[k * 2] + e.nx * R.insideM * ppm, y = line.pts[k * 2 + 1] + e.ny * R.insideM * ppm;
     // en la punta de un malecón la baranda sigue SU círculo, con el tubo doblado: un tramo corto en cada punto y el paral donde toca
     const h = (W.PUNTA.heads || []).find((h) => Math.hypot(line.pts[k * 2] - h.x, line.pts[k * 2 + 1] - h.y) < h.r + 0.05);
     if (h) { const dx = line.pts[k * 2] - h.x, dy = line.pts[k * 2 + 1] - h.y, q = (h.r - R.insideM * ppm) / (Math.hypot(dx, dy) || 1); x = h.x + dx * q; y = h.y + dy * q; }
-    if (e.mode === "wall" || barred(line.pts[k * 2] + e.nx * 2.5 * ppm, line.pts[k * 2 + 1] + e.ny * 2.5 * ppm)) { run = null; continue; }
-    if (!run) { runs.push((run = [[x, y]])); last = 0; continue; }
+    if (e.mode === "wall" || barred(line.pts[k * 2] + e.nx * 2.5 * ppm, line.pts[k * 2 + 1] + e.ny * 2.5 * ppm)) { if (run && e.mode !== "wall") run.push(...toPier(k - 1, 1)); run = null; continue; }
+    if (!run) { runs.push((run = [...(k ? toPier(k, -1).reverse() : []), [x, y]])); last = 0; continue; }
     if (h) { const [a, b] = run[run.length - 1]; last += Math.hypot(x - a, y - b); const post = last >= R.postEveryM * ppm; run.push([x, y, !post]); if (post) last = 0; continue; }
     // el tubo dobla con el canto: un punto donde la recta se le separaría, y el paral cada tanto o en la esquina
     const [px, py] = run[run.length - 1], d = Math.hypot(x - px, y - py); if (d < 0.6 && !tail) continue;

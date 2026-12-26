@@ -8,7 +8,7 @@ import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
 import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting } from "./faroWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
-import { passM } from "./isleLife.js";
+import { roomFor } from "./isleLife.js";
 import { dropFeriaVisit, lookFromRide, updateFeriaVisit } from "./feriaVisit.js";
 import { updateBell, updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
@@ -307,7 +307,7 @@ function crowded(x, y, from) {
     const d = (person.x - x) ** 2 + (person.y - y) ** 2;
     return d < radius ** 2 && (!from || d <= (person.x - from.x) ** 2 + (person.y - from.y) ** 2);
   };
-  return pedestrians.some(pe => !pe.dead && !pe.swim && overlaps(pe, pe.trek ? passM() * ppm : space()))   // por un sendero de la isla se pasa de lado
+  return pedestrians.some(pe => !pe.dead && !pe.swim && overlaps(pe, pe.trek ? roomFor(pe) * ppm : space()))   // por un sendero de la isla se pasa de lado
     || (parade.path.length > 1 && overlaps(parade, space() + 0.35 * ppm));
 }
 

@@ -18,8 +18,8 @@ import { fromIsle, isleLevel, toIsle } from "./isleWalk.js";
 import { tuning } from "./tuning.js";
 
 const V = FERIA.iriria.view3d, K = SIM.feriaLife.isle, { hypot, atan2, sin, cos, min, max, abs } = Math;
-/** A cuánto se cruza uno con alguien en un sendero, en metros. */
-export const passM = () => K.passM;
+/** A cuánto se pasa junto a esta persona (metros); si llevan rato topados, rozando. */
+export const roomFor = (pe) => (pe.trek.jam > K.jamS ? K.brushM : K.passM);
 const turn = (a, b) => atan2(sin(b - a), cos(b - a));
 
 // ── LA RED DE SENDEROS ──
@@ -98,6 +98,8 @@ export function advanceIsle(dt, rand, home) {
   const me = state.parkWalk?.actor;
   for (const pe of [...people]) {
     const T = pe.trek; T.since += dt; pe.pose = null;
+    // parado casi en medio, y viene quien juega: sigue su camino, que ya sabe orillarse
+    if (T.wait > 0 && me && hypot(me.x - pe.x, me.y - pe.y) < K.giveM * ppm) { const q = T.e.rows[max(0, min(T.e.rows.length - 1, T.i))]; if (abs((T.u - q.p[0]) * q.s[0] + (T.v - q.p[1]) * q.s[1]) < K.passM + 0.05) T.wait = 0; }
     if (T.wait > 0) {
       // parado a la orilla, mirando para afuera
       T.wait -= dt; pe.ang += turn(pe.ang, T.look) * min(1, dt * 4); pe.ph += dt; pe.pose = pe.k < 0.45 && T.wait > 1 ? { photo: true } : pe.k > 0.85 ? { arms: "wave" } : null;
@@ -123,7 +125,14 @@ export function advanceIsle(dt, rand, home) {
     const f = [(goal[0] - T.u) / (d || 1), (goal[1] - T.v) / (d || 1)]; let slow = 1;
     for (const o of people) if (o !== pe && !(o.trek.wait > 0) && abs(o.trek.z - T.z) < 1.2) { const a = o.trek.u - T.u, b = o.trek.v - T.v, on = a * f[0] + b * f[1]; if (on > 0 && on < 1.3 && abs(a * f[1] - b * f[0]) < 0.5 && (o.trek.dir === T.dir || o.trek.e !== T.e)) slow = min(slow, max(0.05, (on - 0.8) * 2)); }
     const go = min(d, pe.v * K.paceK * slow * dt), u = T.u + f[0] * go, v = T.v + f[1] * go, [x, y] = fromIsle(u, v);
-    if (me && hypot(x - me.x, y - me.y) < K.passM * ppm && hypot(x - me.x, y - me.y) < hypot(pe.x - me.x, pe.y - me.y)) continue;
+    if (me && hypot(x - me.x, y - me.y) < K.passM * ppm && hypot(x - me.x, y - me.y) < hypot(pe.x - me.x, pe.y - me.y)) {
+      // topó con quien juega: se corre a su orilla. Si ya no hay para dónde, al rato se pasan rozando (`roomFor`)
+      T.jam = (T.jam || 0) + dt;
+      const [mu, mv] = toIsle(me.x, me.y), at = (a, b) => (a - q.p[0]) * q.s[0] + (b - q.p[1]) * q.s[1], mine = at(T.u, T.v), to = mine >= at(mu, mv) ? 1 : -1, by = pe.v * K.paceK * dt;
+      if (abs(mine + to * by) < q.w - 0.3) { T.u += q.s[0] * to * by; T.v += q.s[1] * to * by; place(pe, dt); }
+      continue;
+    }
+    T.jam = 0;
     const was = [pe.x, pe.y]; T.u = u; T.v = v; T.z += (q.p[2] - T.z) * min(1, go / max(0.5, d)); place(pe, dt);
     pe.ang += turn(pe.ang, atan2(pe.y - was[1], pe.x - was[0])) * min(1, dt * 7); pe.ph += dt * 5;
     if (d < 0.9) T.i += T.dir;

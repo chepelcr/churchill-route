@@ -1,6 +1,6 @@
 // LAS MATAS DE LA ISLA — cada especie es una forma; cuáles hay, cuánto miden y de qué color son lo dice `feriaAssets.json →
 // iriria.view3d.isle.trees`, y cuáles salen en cada ambiente, `biomes`. También sus piedras y sus animales de bloques.
-import { rnd } from "../../domain/isle.js";
+import { rnd, trunkAt } from "../../domain/isle.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { hypot } from "../../domain/hypot.js";
 
@@ -47,10 +47,19 @@ export function creature(R, C, inks, k = 1) {
 /** Dónde entra a la tierra una raíz que sale en (x, y): `z`, o más abajo si ahí el suelo (`S.ground`) queda más hondo. */
 const into = (S, x, y, z) => (S.ground ? min(z, S.ground(x, y) - 0.35) : z);
 /** El pie del tronco: en una ladera, hasta el lado de abajo. Las macollas no tienen. */
-export function planted(R, o, S, ground) {
+export function planted(R, o, S, ground, t = null) {
   if (S.form === "tuft" || S.form === "heliconia") return;
-  const m = S.trunkM * 0.6, low = min(...[[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].map(([a, b]) => ground(o[0] + a, o[1] + b))) - 0.35;
-  if (low < o[2] - 0.02) R.line([[o[0], o[1], low], o], S.trunkM, S.trunk);
+  const [u, v] = t?.lean ? [o[0] - t.lean[0], o[1] - t.lean[1]] : o, m = S.trunkM * 0.6, low = min(...[[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].map(([a, b]) => ground(u + a, v + b))) - 0.35, top = o[2] - (t?.up || 0);
+  if (low < top - 0.02) R.line([[u, v, low], [u, v, top]], S.trunkM, S.trunk);
+  if (t?.up) { const at = (z) => [...trunkAt(t, z).slice(0, 2), z]; R.line([top, (top + o[2]) / 2, o[2]].map(at), S.trunkM, S.trunk); }
+}
+/** EL ÁRBOL DE LADERA (`forest → lean`): el mismo dibujo, con el tronco y las raíces corridos hacia donde nacen; la copa se queda en su sitio. */
+export function leaning(R, t) {
+  if (!t.lean) return R; const to = (p) => { const [u, v] = trunkAt(t, p[2]); return [p[0] + u - t.o[0], p[1] + v - t.o[1], p[2]]; }, end = t.o[2] + 3;
+  return Object.assign(Object.create(R), {
+    line: (pts, ...o) => { const out = []; pts.forEach((p, i) => { const n = pts[i + 1], c = n && min(p[2], n[2]) < end && Math.abs(n[2] - p[2]) > 0.6 ? 6 : 1; for (let k = 0; k < (n ? c : 1); k++) out.push(to(n ? p.map((x, e) => x + (n[e] - x) * k / c) : p)); }); R.line(out, ...o); },
+    poly: (P, ...o) => R.poly(P.map(to), ...o),
+  });
 }
 
 /** Arma una mata hueca: primero se apuntan los bultos de su copa, y después cada uno se salta lo que otro le tapa. */

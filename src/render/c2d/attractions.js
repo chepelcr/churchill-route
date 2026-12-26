@@ -51,7 +51,8 @@ import { eye3d, sink3d, sinkAt } from "../sink3d.js";
 import { setStillsLeft, stillsKept } from "../three/stills.js";
 import { LIVE } from "./world3dLive.js";
 import { deckLevel } from "../../domain/feriaDeck.js";
-import { toIsle } from "../../game/isleWalk.js";
+import { isleCrowd } from "../../game/isleLife.js";
+import { isleLevel, toIsle } from "../../game/isleWalk.js";
 import { isleOf } from "../../domain/isle.js";
 
 /**
@@ -194,6 +195,7 @@ const FAR = new Set(["coaster", "flume", "cableway"]), AWAY_M = 20;
 const stillOf = (A, V) => (FAR.has(V.form) ? { kind: A.kind, rM: attractionR(A) / PX_PER_M, parts: V.isle ? ["land", "rest"] : null } : null);
 LIVE.emitLight = emitLight; LIVE.hexRgb = hexRgb; LIVE.deckZ = () => deckLevel(W.FERIA[0]); LIVE.islePoint = () => { const E = eye3d(); return E && toIsle(E.x, E.y); };
 LIVE.walker = () => { const a = state.parkWalk?.actor; return a ? toIsle(a.x, a.y) : null; };
+LIVE.walkers = () => { const w = state.parkWalk, me = w?.actor, isle = isleCrowd().map((q) => [...toIsle(q.x, q.y), q.trek.h ?? 0]); if (me && w.isleZ != null) isle.push([...toIsle(me.x, me.y), w.isleZ - isleLevel()]); return isle; };
 // dónde se para la forma: `originK`, la forma entera corrida dentro de su marco (el rótulo se queda donde está)
 function standOf(A, V, r, rot) { const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r), c = Math.cos(rot), s = Math.sin(rot); return [A.x + ou * c - ov * s, A.y + ou * s + ov * c]; }
 /** LA ISLA SE VA ARMANDO ANTES DE VERLA (`three/stills.js`): al acercarse a la feria ya está lista, y el juego no se detiene. */

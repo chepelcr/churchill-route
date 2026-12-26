@@ -99,6 +99,12 @@ export function face(R, light, P, ink, eye) {
   const m = [0, 1, 2].map((k) => P.reduce((a, p) => a + p[k], 0) / P.length); let n = unit(cross(sub(P[1], P[0]), sub(P[2], P[0]))); if (dot(n, sub(eye, m)) < 0) n = n.map((x) => -x);
   const C = P.map((p) => light(p, n, Array.isArray(ink) ? pick(ink, floor(rnd(p[0], p[1], p[2]) * 9)) : ink)); for (let i = 1; i + 1 < P.length; i++) R.skin([P[0], P[i], P[i + 1]], [C[0], C[i], C[i + 1]], null, true);
 }
+/** Una cara de cuatro puntas recortada: `cuts`, los pedazos que quedan, en [x, y] de 0 a 1 sobre ella. Llevan los tonos de la cara entera, sin motearse. */
+export function facePart(R, light, P, ink, eye, cuts) {
+  const C = []; face({ skin: (T, c) => { if (!C.length) C.push(tone(c[0]), tone(c[1]), tone(c[2])); else C.push(tone(c[2])); } }, light, P, ink, eye);
+  const on = (A, x, y) => A[0].map((_, k) => (A[0][k] * (1 - x) + A[1][k] * x) * (1 - y) + (A[3][k] * (1 - x) + A[2][k] * x) * y);
+  for (const Q of cuts) { const p = Q.map(([x, y]) => on(P, x, y)), c = Q.map(([x, y]) => hex(on(C, x, y))); for (let i = 1; i + 1 < p.length; i++) R.skin([p[0], p[i], p[i + 1]], [c[0], c[i], c[i + 1]], null, true); }
+}
 /** El mismo aparejo, pero alumbrado por el oro: lo que se pinta con él adentro del cerro —la madera, las matas— toma su color. */
 export function litRig(R, light) {
   const both = (P) => { const m = [0, 1, 2].map((k) => P.reduce((a, p) => a + p[k], 0) / P.length), n = unit(cross(sub(P[1], P[0]), sub(P[2], P[0]))); return [m, n]; }, Q = Object.create(R);
@@ -108,11 +114,6 @@ export function litRig(R, light) {
   Q.box = (x, y, z0, z1, w, d, ink, a = 0) => Q.obox([x, y, (z0 + z1) / 2], [cos(a) * w / 2, sin(a) * w / 2, 0], [-sin(a) * d / 2, cos(a) * d / 2, 0], [0, 0, (z1 - z0) / 2], ink);
   Q.skin = (P, inks, N) => R.skin(P, P.map((p, i) => light(p, unit(N[i]), Array.isArray(inks) ? inks[i] : inks, true)), N, true);
   return Q;
-}
-/** Una estalagmita (`up` 1) o una estalactita (-1), de caras. */
-export function spike(R, light, [u, v, z], r, h, up, ink, seed) {
-  const n = 5, ring = (k, y) => Array.from({ length: n }, (_, i) => { const a = i / n * TAU + seed, w = r * k * (0.85 + rnd(i, seed) * 0.3); return [u + cos(a) * w, v + sin(a) * w, z + up * y]; }), A = ring(1, -0.2), B = ring(0.55, h * 0.45), tip = [u, v, z + up * h];
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n, a = (i + 0.5) / n * TAU + seed, out = [u + cos(a) * 9, v + sin(a) * 9, z]; face(R, light, [A[i], A[j], B[j], B[i]], ink, out); face(R, light, [B[i], B[j], tip], ink, out); }
 }
 /** El brillo del oro: cada cara según hacia dónde mira, de la sombra tostada al reflejo casi blanco. */
 const shine = (S, ink, n) => { const k = S.shade[0] + S.shade[1] * max(0, n[2]) + S.shade[2] * (0.5 + 0.5 * (n[0] * 0.8 + n[1] * 0.6)); const c = tone(ink), l = tone(S.gleam); return hex(c.map((x, i) => (k > 1 ? x + (l[i] - x) * min(1, k - 1) : x * k))); };

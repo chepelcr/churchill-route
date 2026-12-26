@@ -1,5 +1,7 @@
 // LA ISLA DE LA MONTAÑA RUSA, sin navegador: senderos con baranda que no se tapan entre sí, animales que caminan sin saltar y que
 // salen a su hora, y sonidos distintos de día y de noche.
+import { mouths } from "../src/domain/isleMouths.js";
+import { curtains, runVines } from "../src/domain/isleVines.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
@@ -140,7 +142,7 @@ test("el islote de la feria: el contorno del mapa es el de la isla, plano por de
 
 test("ninguna mata pisa el tablado ni le echa la copa encima, y todas llegan con el tronco y las raíces hasta el suelo", async () => {
   await import("./lib/viteish.mjs");
-  const { forest } = await import("../src/domain/isle.js"), { SPECIES, planted } = await import("../src/render/c2d/isleFlora.js"), { readFileSync } = await import("node:fs"), G = isleOf(V);
+  const { crownAt, forest } = await import("../src/domain/isle.js"), { SPECIES, leaning, planted } = await import("../src/render/c2d/isleFlora.js"), { readFileSync } = await import("node:fs"), G = isleOf(V);
   const world = JSON.parse(readFileSync(new URL("../src/world2d/manifest.json", import.meta.url))), O = world.attractions.find((a) => a.kind === "iriria"), ppm = world.meta.pxPerMeter;
   const decks = world.feria[0].polys.map((r) => Array.from({ length: r.length / 2 }, (_, i) => [(r[i * 2] - O.x) / ppm, (r[i * 2 + 1] - O.y) / ppm]));
   const on = (P, u, v) => { let q = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > v) !== (P[j][1] > v) && u < (P[j][0] - P[i][0]) * (v - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) q = !q; return q; };
@@ -149,9 +151,12 @@ test("ninguna mata pisa el tablado ni le echa la copa encima, y todas llegan con
     const S = V.isle.trees[t.kind]; if (["tuft", "heliconia"].includes(S.form)) continue;
     // las puntas de abajo de cada palo: ninguna en el aire
     const ends = [], R = { C: [0, 0, 1e6], at: (_, f) => f(), line: (p) => ends.push(p[0], p.at(-1)), poly() {}, skin() {}, box() {}, ball() {}, dot() {}, glow() {} };
-    planted(R, t.o, S, G.height); SPECIES[S.form](R, t.o, t.h, t.r, { ...S, ground: G.height }, t.a);
-    assert.ok(ends.some((p) => Math.hypot(p[0] - t.o[0], p[1] - t.o[1]) < 0.01 && p[2] < G.height(p[0], p[1])), `el tronco de ${t.kind} no llega al suelo en ${t.o}`);
+    planted(R, t.o, S, G.height, t); SPECIES[S.form](leaning(R, t), t.o, t.h, t.r, { ...S, ground: G.height }, t.a);
+    assert.ok(ends.some((p) => Math.hypot(p[0] - t.o[0] + (t.lean?.[0] || 0), p[1] - t.o[1] + (t.lean?.[1] || 0)) < 0.01 && p[2] < G.height(p[0], p[1])), `el tronco de ${t.kind} no llega al suelo en ${t.o}`);
     if (S.form === "mangrove") for (const p of ends) if (p[2] < t.o[2] + 0.1 && Math.hypot(p[0] - t.o[0], p[1] - t.o[1]) > 0.1) assert.ok(p[2] < G.height(p[0], p[1]) - 0.1, `una raíz en el aire en ${p}`);
+    // en una ladera el tronco nace inclinado, no crece: la copa queda por fuera del cerro y el árbol, del alto de siempre
+    assert.ok((t.up || 0) <= V.isle.forest.liftM + 0.11, `${t.kind} muy alto en ${t.o}`); if (S.wades || t.o[2] < V.isle.islet.topM && G.isletOut(t.o[0], t.o[1]) < 1) continue;
+    for (const e of [0.6, 1]) for (let i = 0; i <= 24; i++) if (crownAt(S, t, t.o[2] + t.h * i / 24 + 1e-6) >= t.r * e * 0.98) { for (let a = 0; a < 8; a++) assert.ok(G.height(t.o[0] + Math.cos(a * Math.PI / 4) * t.r * e, t.o[1] + Math.sin(a * Math.PI / 4) * t.r * e) < t.o[2] + t.h * i / 24 + 0.5, `la copa de ${t.kind} metida en el cerro en ${t.o}`); break; }
   }
 });
 
@@ -304,4 +309,17 @@ test("un cuadro de terreno entero y el de al lado liviano calzan: la orilla no s
   const points = (s, level) => { const out = []; for (const c of s.levels[level].flat()) { const p = c.positions ?? c.p, ix = c.index ?? c.i; if (ix) for (const k of ix) out.push(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); else out.push(...p); } return spots(out); };
   const whole = S.map((s) => points(s, 0));
   S.forEach((s, a) => S.forEach((_, b) => { if (a === b) return; const light = points(s, 2); for (const p of whole[a]) if (whole[b].has(p)) assert.ok(light.has(p), `se movió ${p}`); }));
+});
+
+test("las lianas se apartan cuando alguien pasa, vuelven a su lugar y no se estiran", () => {
+  const C = curtains(V); assert.ok(C.length >= 2, `cortinas: ${C.length}`);
+  for (const c of C) {
+    const at = () => c.ropes.map((r) => r.P.map((p) => [...p])), go = (from, to, bodies) => { for (let t = from; t < to; t += 1 / 60) runVines(V, c, t, bodies); }, far = (a, b) => Math.max(...a.flatMap((r, i) => r.map((p, k) => Math.hypot(...p.map((x, e) => x - b[i][k][e])))));
+    go(0, 6, []); const still = at();
+    // pasa caminando, de afuera hacia adentro
+    const M = mouths(V).find((q) => q.o === c.at); let most = 0; for (let k = 0; k < 40; k++) { go(6 + k * 0.1, 6.1 + k * 0.1, [M.spot(0, 0, -2 + k * 0.14)]); most = Math.max(most, far(still, at())); }
+    assert.ok(most > 0.2, `nadie las mueve: ${most}`);
+    for (const r of c.ropes) for (let k = 1; k < r.P.length; k++) { const l = Math.hypot(...r.P[k].map((x, e) => x - r.P[k - 1][e])); assert.ok(l < r.seg * 1.25, `una liana se estira: ${l} de ${r.seg}`); }
+    go(10, 24, []); assert.ok(far(still, at()) < 0.35, `no vuelven a su lugar: ${far(still, at())}`);
+  }
 });

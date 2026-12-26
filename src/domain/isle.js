@@ -249,6 +249,8 @@ export function isleOf(V) {
     const key = (i + 1000) * 4000 + (j + 1000); if (knots.has(key)) return knots.get(key);
     const u = bu + i * B, v = bv + j * B; let h = smooth(u, v);
     if (near(u, v, C.halfM + B * 1.5).some((q) => !inside[q.i]) || onTrail(u, v, B * 1.2).some((q) => q.q.kind === "ground")) for (const a of [-0.5, 0, 0.5]) for (const b of [-0.5, 0, 0.5]) h = min(h, smooth(u + a * B, v + b * B));
+    // la peña que se montaba en las gradas de la boca de la gruta, recortada (`crag.trim`)
+    for (const [x, y, z] of I.crag.trim) if (x === u && y === v) h = min(h, z);
     knots.set(key, h); return h;
   };
   const height = (u, v) => {

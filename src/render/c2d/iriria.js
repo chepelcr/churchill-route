@@ -64,23 +64,25 @@ function island(R, V, which = null) {
   // CADA BLOQUE MIDE `blockM`: en lo plano, de lado a lado; en una pared, a lo largo de ella y de alto, así que ninguno sale delgadito aunque el
   // terreno vaya parado o doblado. El tono y la cara son los del bloque, no los del pedacito que se arma
   const [BM, BH] = I.blockM, blocks = new Map(), bn = max(1, round(BM / B));
+  // (el pie de esa pared es una franja de un solo tono y una sola cara, de punta a punta)
+  const footInk = K.rock[0], foot = [-0.97, -0.25, 0.1];
   const block = (i, j, z) => {
     const fine = G.isletOut(bu + i * B, bv + j * B) < 0.5 ? 1 : bn, a = floor(i / fine), b = floor(j / fine), k0 = a * 8000 + b; let L = blocks.get(k0 + fine * 1e8);
     if (!L) { const u = bu + (a + 0.5) * fine * B, v = bv + (b + 0.5) * fine * B, [du, dv] = G.slope(u, v, BM * 0.75), s = hypot(du, dv); const shore = [-1, 1].some((x) => [-1, 1].some((y) => G.height(u + x * fine * B * 0.7, v + y * fine * B * 0.7) < I.landM - 1));
       L = { u, v, s, steep: s > I.wallAt || shore, by: new Map(), n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), z: G.height(u, v), a, b }; blocks.set(k0 + fine * 1e8, L); }
     // al costado de la boca de la gruta manda el pie de la pared, y no el bloque: piedra de un lado, zacate del otro
-    const l = L.steep ? floor(z / BH) : 0, u = bu + (i + 0.5) * B, v = bv + (j + 0.5) * B, [su, sv, su1, sv1, sz, sz1] = I.crag.side, side = u > su && v > sv && u < su1 && v < sv1 && z > sz && (z < sz1 || L.s > 1.2) ? (u > I.crag.foot.filter((f) => v > f[1]).at(-1)[0] ? 1 : 2) : 0, key = l + side * 1000; let ink1 = L.by.get(key);
-    if (!ink1) { const c = side === 1 ? K.rock[0] : side === 2 ? pick(K[I.biomes[G.biome(L.u, L.v, L.z)].ground] || K.forest, 0) : ink(L.u, L.v, L.steep ? (l + 0.5) * BH : L.z, L.s); ink1 = K.rock.includes(c) ? pick(K.rock, floor(rnd(L.a, L.b, 53 + l) * 97)) : c; L.by.set(key, ink1); }
-    return { ink: ink1, L };
+    const l = L.steep ? floor(z / BH) : 0, u = bu + (i + 0.5) * B, v = bv + (j + 0.5) * B, [su, sv, su1, sv1, sz, sz1] = I.crag.side, side = u > su && v > sv && u < su1 && v < sv1 && z > sz && (z < sz1 || L.s > 1.2) ? (u > I.crag.foot.filter((f) => v > f[1]).at(-1)[0] ? 1 : 2) : 0, band = side === 1 && z < I.crag.bandM, key = band ? 3000 : l + side * 1000; let ink1 = L.by.get(key);
+    if (!ink1) { const c = band ? footInk : side === 1 ? K.rock[0] : side === 2 ? pick(K[I.biomes[G.biome(L.u, L.v, L.z)].ground] || K.forest, 0) : ink(L.u, L.v, L.steep ? (l + 0.5) * BH : L.z, L.s); ink1 = !band && K.rock.includes(c) ? pick(K.rock, floor(rnd(L.a, L.b, 53 + l) * 97)) : c; L.by.set(key, ink1); }
+    return { ink: ink1, L, n: band ? foot : L.n, cut: L.steep || side === 1 };
   };
   // EL FONDO DEL AGUA no va en cuadros: el agua es transparente, y un fondo a parches se ve como agua a parches. Desde la orilla el bloque se va
   // fundiendo en una sola tinta que cambia con la hondura: arena mojada, y lo hondo
   const { levelAt } = isleWaters(V), hex = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), melt = (a, b, k) => k <= 0 ? a : k >= 1 ? b : "#" + hex(a).map((x, e) => round(x + (hex(b)[e] - x) * k).toString(16).padStart(2, "0")).join("");
   const under = (p, own) => { const lv = max(levelAt(p[0], p[1]), I.shelf.wetM), d = lv - p[2]; return d < -0.35 ? own : melt(own, melt(K.bed[0], K.bed[1], d / 1.8), (d + 0.35) / 0.4); };
-  const slab = (P, i, j) => { const { ink, L } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length), c = P.map((p) => under(p, ink)); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [L.n, L.n, L.n]); };
+  const slab = (P, i, j) => { const { ink, n } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length), c = P.map((p) => under(p, ink)); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [n, n, n]); };
   // en una pared, el triángulo se parte a los altos donde cambia de bloque
   const slice = (P, i, j) => {
-    const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, zs[0]).L.steep) { slab(P, i, j); return; }
+    const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, zs[0]).cut) { slab(P, i, j); return; }
     const clip = (P, z, up) => { const out = []; P.forEach((a, k) => { const b = P[(k + 1) % P.length], x = (a[2] - z) * up, y = (b[2] - z) * up; if (x >= 0) out.push(a); if (x * y < 0) { const t = x / (x - y); out.push(a.map((q, e) => q + (b[e] - q) * t)); } }); return out; };
     for (let l = lo; l <= hi; l++) { const Q = clip(clip(P, l * BH, 1), (l + 1) * BH, -1); if (Q.length > 2) slab(Q, i, j); }
   };

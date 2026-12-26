@@ -265,5 +265,5 @@ function joinTheSidewalk(pe) {
   pe.s = Math.max(10, Math.min(best.road.len - 10, best.s));
   pe.side = best.side; pe.baseOff = baseOff; pe.off = best.side * baseOff;
   pe.v = (Math.random() < 0.5 ? 1 : -1) * (14 + Math.random() * 12);
-  pe.crossing = false; pe.crossPhase = 0;
+  pe.crossing = false; pe.turn = pe.next = pe.aim = null;
 }

@@ -19,7 +19,7 @@ alguien dibuja.
 
 ## El paquete viaja en el repositorio
 
-`vendor/tsuru-design-system-0.5.0.tgz` es lo que sale de `pnpm pack` en `chepelcr/tsuru-design-system`. GitHub Packages pide un
+`vendor/tsuru-design-system-0.5.1.tgz` es lo que sale de `pnpm pack` en `chepelcr/tsuru-design-system`. GitHub Packages pide un
 token hasta para un paquete público, y así el juego se arma en cualquier lado sin él. El catálogo tiene el SHA-256
 `ebfa1352a45cdcf395be84eb37edf469be6919a886d695213be6fad0903d2acf`, fijado con la versión en `avatars.json → source`.
 

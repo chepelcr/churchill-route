@@ -715,5 +715,5 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   }
   /** Desde dónde se va a mirar esta pasada: a quien queda lejos del cuadro no hace falta moverle los huesos. Con un espejo a la vista, sí. */
   const lookFrom = (camera) => { eye.copy(camera.position); avatars.lookFrom(stats.mirrorViews ? null : camera); };
-  return { lookFrom, faceCrowd: (camera) => crowd.face(camera), group, sink, begin, end, stats, setPlayerVisible, setPlayerScale, reflectRides };
+  return { people: avatars.group, lookFrom, faceCrowd: (camera) => crowd.face(camera), group, sink, begin, end, stats, setPlayerVisible, setPlayerScale, reflectRides };
 }

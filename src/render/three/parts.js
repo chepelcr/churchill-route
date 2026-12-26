@@ -9,12 +9,12 @@ const KEEP = 600;
 export function createParts(group, materials) {
   const kinds = new Map(), local = new Matrix4(), world = new Matrix4();
   let frame = 0;
-  function build(paint, { gloss = false, pixel = null } = {}) {
+  function build(paint, { gloss = false, pixel = null, vehicle = false } = {}) {
     const faces = new Faces(), lights = new Faces(), decals = new Map();
     const onDecal = (src, pts, uvs) => { if (!decals.has(src)) decals.set(src, { pos: [], uv: [] }); const D = decals.get(src); for (let i = 1; i + 1 < pts.length; i++) for (const k of [0, i, i + 1]) { D.pos.push(...pts[k]); D.uv.push(uvs[k][0], 1 - uvs[k][1]); } };
     const R = meshRig(faces, 0, 0, 0, 1, 0, null, { emissive: lights, onDecal });
     paint(R); R.flush();
-    const layers = [[faces, pixel ? materials.pixels(pixel).solid : gloss ? materials.gloss : materials.structures, true], [lights, materials.lenses, false]].filter(([f]) => f.n)
+    const layers = [[faces, pixel ? materials.pixels(pixel).solid : vehicle ? materials.vehicles : gloss ? materials.gloss : materials.structures, true], [lights, materials.lenses, false]].filter(([f]) => f.n)
       .map(([f, material, shadow]) => ({ geometry: f.mesh(material).geometry, material, shadow, mesh: null }));
     for (const [src, D] of decals) {
       const geometry = new BufferGeometry();

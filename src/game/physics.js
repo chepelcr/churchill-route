@@ -22,7 +22,7 @@ import { advanceStroller, strollFree } from "./strollers.js";
 import { keepApart } from "./crowd.js";
 import { advanceMatches, inTribune, maintainPenaltyOffer } from "./matches.js";
 import { onIsle } from "./feriaRides.js";
-import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, flockSpot, petFree } from "./spawns.js";
+import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advancePromenade, advanceSignals, streetSignals, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, flockSpot, petFree } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
 import { sfx } from "./audio.js";
@@ -1138,6 +1138,8 @@ function peopleOnTheRoad() {
   // quien estuviera en la calle sin ella
   for (const pe of pedestrians) {
     if (pe.dead || pe.swim || pe.field || pe.game) continue;
+    // quien espera en la orilla para cruzar: los carros que alcanzan a frenar le paran antes del paso
+    if (pe.curb) { const [a, b] = pe.curb; for (const k of [0.25, 0.5, 0.75]) out.push({ x: a[0] + (b[0] - a[0]) * k, y: a[1] + (b[1] - a[1]) * k, wish: true }); }
     if (pe.crossing || ON_CARRIAGEWAY.has(W.surfaceAt(pe.x, pe.y))) out.push(pe);
   }
   return out;
@@ -1152,8 +1154,12 @@ function yieldFor(c, people, dt, cars = null) {
     if (Math.abs(dx) > reach + side || Math.abs(dy) > reach + side) continue;
     const ahead = dx * cos + dy * sin, across = dy * cos - dx * sin;
     if (Math.abs(across) > side || ahead < -half || ahead > reach) continue;
+    if (p.wish && ahead - half - gap < c.v * (c.go ?? 1) * Y.lateS) continue;   // ya no alcanza a parar: pasa, y quien espera lo deja
     want = Math.min(want, Math.max(0, (ahead - half - gap) / Math.max(1, reach - half - gap)));
   }
+  // EL SEMÁFORO (`signals.js`)
+  const line = streetSignals().stopAt(c, reach + c.v * Y.reactS);
+  if (line < Infinity) want = Math.min(want, Math.max(0, (line - half) / Math.max(1, c.v * Y.reactS)));
   // LAS PRESAS (`simulation.json → trafficQueue`): el de adelante en su carril y con su rumbo, sea tráfico o tu
   // vehículo. Se frena hasta quedar a `gapM` de su COLA, no de su centro
   let byCar = 1;
@@ -1238,6 +1244,7 @@ export function advanceEntities(dt, withPlayer = true) {
 
   // Traffic — lane-follows its road polylines (spawns.js), handing off to a
   // connecting way at intersections; recycled only by the far cull.
+  advanceSignals(dt);
   const crossing = peopleOnTheRoad();
   // los vehículos que estorban en la fila: el tráfico y, manejando, tu vehículo (`trafficQueue`)
   const queueing = withPlayer && !state.parkWalk && state.veh
@@ -1271,7 +1278,6 @@ export function advanceEntities(dt, withPlayer = true) {
   advanceVisitors(dt, parkWalkFloor);
   advanceFeriaLife(dt, feriaFooting, state.cam);
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
-  // a speeding player makes them bolt across the street
   for (const pe of pedestrians) {
     if (pe.villaGuest || pe.feriaGuest) continue;
     const walker = state.parkWalk?.actor;
@@ -1284,6 +1290,7 @@ export function advanceEntities(dt, withPlayer = true) {
     else if (pe.field) advanceFieldPed(pe, dt);                                  // estadio/plaza crowd wandering the pitch
     else if (pe.swim) advanceSwimmer(pe, dt);                                    // balneario swimmers
     else if (pe.game) advanceBeachPlayer(pe, dt);                                // la mejenga on the sand
+    else if (pe.cls && pe.v) advancePromenade(pe, dt, pe.cls);                  // por el malecón, la playa o el bulevar
     else { pe.ph += dt * 6; advanceOnSurface(pe, dt, pe.cls || PED_CLS, 0.03); } // free (surface) peds
     if (walker && !pe.swim && !pe.dead) {
       const gap = W.PX_PER_M * (state.player?.avatar?.wheelchair?.enabled ? 1.52 : 1.22);
@@ -1295,7 +1302,7 @@ export function advanceEntities(dt, withPlayer = true) {
     }
     if (withPlayer && Math.abs(pe.x - p.x) < 14 && Math.abs(pe.y - p.y) < 12 && p.speed > 40) {
       for (let i = 0; i < 6; i++) state.particles.push({ x: pe.x, y: pe.y, vx: (Math.random()-0.5)*180, vy: (Math.random()-0.5)*180, life: 0.7, r: 3, c: "#fff" });
-      if (pe.road && !pe.crossing) { pe.crossing = true; pe.crossPhase = 0; } // bolt across
+      if (pe.pause > 0) pe.pause = 0;   // del susto sigue andando: nadie se lanza a la calle
     }
   }
 

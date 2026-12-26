@@ -2287,7 +2287,7 @@
         "pines": {"slope": [0.55, 7], "cover": 0.85, "everyM": 2.5, "apartM": 1.9, "kinds": {"lluvioso": ["pino", "pino", "pinoAlto", "pinito"], "nuboso": ["pinoAlto", "pino", "pinoAlto", "pinito"], "paramo": ["pinito", "pinito", "pino"], "sabana": ["pinoDorado", "pinito", "pinoAlto"], "seco": ["pinoDorado", "pinoDorado", "pinito"], "manglar": ["pino"]}},
         "stepM": 0.3,
         "climbK": 1.5,
-        "house": {"at": [13, 52], "floorM": 21.9, "rM": 6.4, "hM": 12.5, "layers": 9, "doorDeg": 138, "doorM": [2.4, 3.4], "vines": 8, "starM": 0.17},
+        "house": {"at": [13, 52], "floorM": 22.12, "rM": 6.4, "hM": 12.5, "layers": 9, "doorDeg": 138, "doorM": [2.8, 3.55], "vines": 8, "starM": 0.17, "_": "hueca y con puerta de verdad (`domain/isleHouse.js`): la hoja se abre al llegarle quien camina (`openM`: abierta del todo a esos metros, y a cuántos empieza), hacia adentro. `hearthM`, el fogón del medio, `lamp` su luz; `posts` los pilares", "openM": [2.2, 4.4], "hearthM": 0.75, "posts": 8, "lamp": { "radiusM": 9, "intensity": 0.8, "ink": "#ffb45e", "upM": 1.5 } },
         "tunnel": {"halfM": 2.5, "heightM": 4.7, "stars": 5, "starM": 0.1},
         "fall": {"_": "LA CASCADA DE AGUA, al costado de la casa: sale de la pocita y cae derecho a la laguna, lejos de la vía. `outM` lo que se aparta de la peña, `boilM` hasta dónde hierve la laguna", "wM": 4.2, "outM": 2, "fallMS": 7, "boilM": 4.2, "drops": 26, "mist": {"n": 18, "lifeS": 3, "riseM": 3, "sizeM": [0.8, 2.8], "alpha": 0.32}},
         "waterLook": {"_": "el agua (`three/flow.js`): cuadritos de `pxM` y sus tonos, del hondo a la espuma", "pxM": 0.26, "deep": "#1d86a6", "mid": "#35a7c2", "light": "#7fd6e4", "foam": "#f4fcff"},

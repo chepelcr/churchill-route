@@ -5,6 +5,7 @@ import PROPS from "../../assets/world-props.json" with { type: "json" };
 import { FIELD_SPORT_ROLE } from "../../domain/vocabulary.generated.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
+import { streetSignals } from "../../game/spawns.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { t } from "../../i18n/index.js";
 import { evalOn } from "../vehicleShapes.js";
@@ -21,7 +22,7 @@ import { drawBarricade3d, drawBench3d, drawGantrySignal3d, drawPoleSign3d } from
 import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
 import { castShadow, SHADOW_INK, sunShadow } from "./shadows.js";
-import { drawFaroBeds, drawFaroPlaza } from "./faroBeds.js";
+import { drawFaroApron } from "./faroBeds.js";
 import { drawFaroShade } from "./faroGarden.js";
 import { paintMaleconWalk } from "./malecon.js";
 import { drawIslet, isletOf } from "./islets.js";
@@ -706,7 +707,7 @@ function paintRoads(roads, view, flat = false) {
     pathFor: roadPath,
     dashPathFor: dashPath,
     beforeAcera: () => paintParcels(view),
-    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, depth); paintMaleconWalk(view, roads, depth); drawFaroBeds(view); drawFaroPlaza(view); drawFaroShade(view); },
+    afterAcera: () => { paintStadiumCuadras(view); paintOwnOverAcera(view); paintCentroSidewalks(view, roads, ACERA_PX, roadPath, depth); paintMaleconWalk(view, roads, depth); drawFaroApron(view, roads); drawFaroShade(view); },
     paintBayCano: bays.length ? (color) => {
       for (const bay of bays) paintCentroBayCano(ctx, bay, color);
     } : null,
@@ -1057,7 +1058,7 @@ function drawSign(s) {
   // LO QUE TIENE ALTURA, EN 3D (`furniture3d.js`): la señal de poste, la caseta y la banca. La pintura
   // del asfalto (velocidad, cebra, tope) se queda en el piso, que es donde está.
   // el semáforo CUELGA sobre la calle: poste en la acera, brazo y cabezas (`gantry3d`)
-  if (rec.gantry3d) return drawGantrySignal3d(rec.gantry3d, s);
+  if (rec.gantry3d) return drawGantrySignal3d(rec.gantry3d, s, streetSignals().lensOf(s));
   if (rec.zebra && s.hw) return drawZebra(s, rec.zebra);
   if (!rec.turn && rec.stand3d) return drawPoleSign3d(rec, s.x, s.y, vars, Number.isFinite(s.ang) ? s.ang : null);
   if (!rec.turn) { paintAt(rec.parts, s.x, s.y, { g: ctx, pxPerM: PX_PER_M, prop: propParts, vars }); return; }

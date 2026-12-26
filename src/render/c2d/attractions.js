@@ -193,6 +193,7 @@ function queueChinamo(A) {
 const FAR = new Set(["coaster", "flume", "cableway"]), AWAY_M = 20;
 const stillOf = (A, V) => (FAR.has(V.form) ? { kind: A.kind, rM: attractionR(A) / PX_PER_M, parts: V.isle ? ["land", "rest"] : null } : null);
 LIVE.emitLight = emitLight; LIVE.hexRgb = hexRgb; LIVE.deckZ = () => deckLevel(W.FERIA[0]); LIVE.islePoint = () => { const E = eye3d(); return E && toIsle(E.x, E.y); };
+LIVE.walker = () => { const a = state.parkWalk?.actor; return a ? toIsle(a.x, a.y) : null; };
 // dónde se para la forma: `originK`, la forma entera corrida dentro de su marco (el rótulo se queda donde está)
 function standOf(A, V, r, rot) { const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r), c = Math.cos(rot), s = Math.sin(rot); return [A.x + ou * c - ov * s, A.y + ou * s + ov * c]; }
 /** LA ISLA SE VA ARMANDO ANTES DE VERLA (`three/stills.js`): al acercarse a la feria ya está lista, y el juego no se detiene. */
@@ -527,7 +528,7 @@ function drawFeriaStringLights(view) {
 function drawFeriaNightEffects(view, t, toScreen, zoom) {
   const lamps = lightLevel(), night = nightLevel();
   if (lamps <= 0.001) return;
-  const in3d = performance.now() - shownIn3d < 150;
+  const in3d = performance.now() - shownIn3d < 1000;   // (con 150 ms, un cuadro lento las prendía encima por un instante)
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.globalAlpha = lamps;

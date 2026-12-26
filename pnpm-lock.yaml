@@ -21,8 +21,8 @@ importers:
         specifier: ^8.4.1
         version: 8.4.1
       '@chepelcr/tsuru-design-system':
-        specifier: file:vendor/tsuru-design-system-0.5.0.tgz
-        version: file:vendor/tsuru-design-system-0.5.0.tgz(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.186.1)
+        specifier: file:vendor/tsuru-design-system-0.5.1.tgz
+        version: file:vendor/tsuru-design-system-0.5.1.tgz(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.186.1)
       '@fontsource/bungee':
         specifier: ^5.2.7
         version: 5.2.7
@@ -347,9 +347,9 @@ packages:
   '@capacitor/core@8.4.1':
     resolution: {integrity: sha512-xqhOGLbTAYeOWK+IDUNSjQJAPapQjRHrIcgk9PYp52or9zFTaaMko31uNi16N6W+CRJ8VrRram6fOYILkBG2Hg==}
 
-  '@chepelcr/tsuru-design-system@file:vendor/tsuru-design-system-0.5.0.tgz':
-    resolution: {integrity: sha512-pUDWO7da9F4NeVU3fQah4vLxZJN4YX6opW+mDt3IX0FvgjvEDj2Npb6Ve3MAjAr936q2Ek4cEq0JHU1QkhlMtQ==, tarball: file:vendor/tsuru-design-system-0.5.0.tgz}
-    version: 0.5.0
+  '@chepelcr/tsuru-design-system@file:vendor/tsuru-design-system-0.5.1.tgz':
+    resolution: {integrity: sha512-gnR9FT1au6LmjxwEr9zBXJH6HTsnhE2dX44/jjddl1+Mi3Ozcdjj8OXtw3Sy91awhslKTYAuSu/I2/k+F1UDQA==, tarball: file:vendor/tsuru-design-system-0.5.1.tgz}
+    version: 0.5.1
     peerDependencies:
       react: ^18.3.1
       react-dom: ^18.3.1
@@ -3146,7 +3146,7 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@chepelcr/tsuru-design-system@file:vendor/tsuru-design-system-0.5.0.tgz(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.186.1)':
+  '@chepelcr/tsuru-design-system@file:vendor/tsuru-design-system-0.5.1.tgz(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.186.1)':
     dependencies:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)

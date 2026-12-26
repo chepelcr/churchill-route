@@ -361,6 +361,7 @@ const V3D = ACTORS.vehicle3d;
 // ya no le cae encima al de al lado. La sombra es UN relleno de su silueta (`rigShadow`), sin el lienzo
 // aparte que costaba una sincronización por carro. Sin pasada, las dos, como antes.
 // EN EL MUNDO MIXTO el tráfico va en 3D (`sink3d.js → claimed3d`): el mismo pintor, entregando
+const STILL_FRAME = { p: [0, 0, 0], f: [1, 0, 0], up: [0, 0, 1], s: [0, 1, 0] }, VEHICLE_PIECE = { vehicle: true };
 function drawCar(c, pass = null) { claimed3d("traffic", () => drawCarNow(c, pass)); }
 function drawCarNow(c, pass = null) {
   const kind = A.traffic.kinds[c.kind] || A.traffic.kinds.car;
@@ -402,7 +403,9 @@ function drawCarNow(c, pass = null) {
   }
   const R = makeRig(ctx, c.x, c.y, angle, ppm, state.cam, "cam", V3D.shade, heightM);
   // LA MISMA RECETA EN EL LIENZO Y EN 3D (`vehicleModels.js → detailBody`): desde arriba se ven los mismos adornos
-  rigBoxes(R, body, hwM, hhM, color, zk);
+  // En la escena cada modelo se arma UNA vez por color y después sólo se mueve (con la cámara bajando su tamaño va cambiando: ahí no)
+  if (R.part && (realK === 0 || realK === 1)) R.part(`tráfico:${c.kind}:${c.color}:${hwM.toFixed(2)}:${hhM.toFixed(2)}:${realK}`, STILL_FRAME, (P) => rigBoxes(P, body, hwM, hhM, color, zk), VEHICLE_PIECE);
+  else rigBoxes(R, body, hwM, hhM, color, zk);
   // QUIEN LO MANEJA: una persona del puerto, la misma de vóxeles que camina por la acera, sentada como tu chofer
   // (`actors.json → traffic.kinds.<tipo>.driver`). Dentro de un carro, sólo en 3D; en la moto, también desde arriba
   if (kind.driver) {

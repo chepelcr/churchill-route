@@ -19,9 +19,10 @@ import { GATE, bridgeOf, forkGates } from "../../game/feriaGates.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
 import { inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
-import { SPECIES, band, cone, creature, isMesh, lump, mix, pick, planted, rock } from "./isleFlora.js";
+import { SPECIES, band, cone, creature, hollow, isMesh, lump, mix, pick, planted, rock } from "./isleFlora.js";
 import { cutter, holes, inkAt, mist, insides, trailsOf, mouth } from "./isleTrails.js";
 import { face, rockLight } from "./isleCave.js";
+import { doorOpen } from "../../domain/isleHouse.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { doorK, frame, gateK, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
 import { hypot } from "../../domain/hypot.js";
@@ -58,14 +59,16 @@ function island(R, V, which = null) {
     const Q = [knot(i, j), knot(i + 1, j), knot(i + 1, j + 1), knot(i, j + 1)], P = Q.map((q) => q.p), z = max(...P.map((p) => p[2])), low = min(...P.map((p) => p[2])); if (z < bottom) continue;
     if (!mesh) { R.at(z, () => R.poly(P, ink(P[0][0] + B / 2, P[0][1] + B / 2, z, Q[0].s))); continue; }
     // lo parado se parte también, para que las capas de piedra se vean
-    const open = near(P), m = open ? max(6, min(24, Math.ceil((z - low) / 0.3))) : min(8, Math.ceil((z - low) / I.strataM)); if (m < 2) { patch(Q); continue; }
-    const g = Array.from({ length: m + 1 }, (_, y) => Array.from({ length: m + 1 }, (_, x) => at4(Q, x / m, y / m)));
-    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) if (!open || !cut(at4(Q, (x + 0.5) / m, (y + 0.5) / m).p)) patch([g[y][x], g[y][x + 1], g[y + 1][x + 1], g[y + 1][x]]);
+    // …y se parte sólo hacia donde sube: a lo ancho de una pared pareja no hace falta
+    const open = near(P), steps = (...d) => min(8, Math.ceil(max(...d.map(([a, b]) => Math.abs(P[a][2] - P[b][2]))) / I.strataM)) || 1;
+    const mx = open ? max(6, min(24, Math.ceil((z - low) / 0.3))) : steps([0, 1], [3, 2]), my = open ? mx : steps([0, 3], [1, 2]); if (mx < 2 && my < 2) { patch(Q); continue; }
+    const g = Array.from({ length: my + 1 }, (_, y) => Array.from({ length: mx + 1 }, (_, x) => at4(Q, x / mx, y / my)));
+    for (let y = 0; y < my; y++) for (let x = 0; x < mx; x++) if (!open || !cut(at4(Q, (x + 0.5) / mx, (y + 0.5) / my).p)) patch([g[y][x], g[y][x + 1], g[y + 1][x + 1], g[y + 1][x]]);
   }
   if (which === "land") return;
   // cada mata, plantada: el tronco baja hasta el suelo más hondo que toca, y las raíces, cada una hasta el suyo
   const ground = (u, v) => G.height(u, v);
-  for (const t of forest(V)) { const Q = I.trees[t.kind]; R.at(t.o[2] + t.h * 0.5, () => { planted(R, t.o, Q, ground); SPECIES[Q.form](R, t.o, t.h, t.r, { ...Q, ground }, t.a); }); }
+  for (const t of forest(V)) { const Q = I.trees[t.kind]; R.at(t.o[2] + t.h * 0.5, () => { planted(R, t.o, Q, ground); hollow(R, (R) => SPECIES[Q.form](R, t.o, t.h, t.r, { ...Q, ground }, t.a)); }); }
   // las piedras del agua y de la orilla
   for (const [u, v, r] of I.stones) R.at(0.4, () => rock(R, [u, v, max(I.waterM, G.height(u, v)) + r * 0.15], r, K.rock));
   summit(R, V, G);
@@ -94,35 +97,64 @@ function summit(R, V, G) {
   });
 }
 /** El fuego, de bloques de luz que suben y se achican, con sus chispas y su humito. */
-function campfire(R, V, t) {
-  const I = V.isle, K = I.inks, f = I.campfire, z = isleOf(V).height(...f.at) + 0.15;
+const campfire = (R, V, t) => fire(R, V.isle.inks, V.isle.campfire, isleOf(V).height(...V.isle.campfire.at) + 0.15, t);
+function fire(R, K, f, z, t, smoke = 7) {
   for (let i = 0; i < f.flames; i++) {
     const q = (t * f.flameHz * (0.8 + 0.4 * rnd(i, 1)) + rnd(i, 2)) % 1, a = rnd(i, 3) * TAU, r = f.rM * 0.55 * (1 - q) * rnd(i, 4), k = f.flameM * (1 - q) ** 0.7 * (0.6 + 0.4 * rnd(i, 5)), ink = K.flame[min(K.flame.length - 1, floor(q * 1.25 * K.flame.length))], w = 0.5 * k;
     piece(R, `iriria:llama:${ink}`, { p: [f.at[0] + cos(a) * r + sin(t * 5 + i) * 0.06, f.at[1] + sin(a) * r, z + 0.15 + q * f.highM], f: [w, 0, 0], up: [0, 0, w * 1.3], s: [0, w, 0] }, (R) => R.at(0, () => { const P = (x, y, q) => [x, y, q]; for (const [x, y] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) R.glowPoly([P(x - y, y + x, -1), P(x + y, y - x, -1), P(x + y, y - x, 1), P(x - y, y + x, 1)], ink); R.glowPoly([P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1)], ink); }));
   }
   R.at(z + 3, () => {
     for (let i = 0; i < f.sparks; i++) { const q = (t * 0.45 + rnd(i, 7)) % 1, a = rnd(i, 8) * TAU + q * 3; R.glow([f.at[0] + cos(a) * (0.2 + q * 0.9), f.at[1] + sin(a) * (0.2 + q * 0.9), z + 1 + q * 4.5], 0.05 * (1 - q) + 0.02, K.flame[1]); }
-    for (let i = 0; i < 7; i++) { const q = (t / 5 + i / 7) % 1; R.puff([f.at[0] + q * q * 1.6, f.at[1] + sin(i) * 0.2 * q, z + 1.8 + q * 6], 0.5 + q * 1.5, K.smoke, 0.22 * min(1, q * 4) * (1 - q)); }
+    for (let i = 0; i < smoke; i++) { const q = (t / 5 + i / smoke) % 1; R.puff([f.at[0] + q * q * 1.6, f.at[1] + sin(i) * 0.2 * q, z + 1.8 + q * 6], 0.5 + q * 1.5, K.smoke, 0.22 * min(1, q * 4) * (1 - q)); }
   });
 }
-/** LA Ú SULË: la casa cónica, con el techo hasta el suelo y una sola puerta. De noche, las puntas de sus bejucos son estrellas. */
+/** LA Ú SULË: la casa cónica, con el techo hasta el suelo y una sola puerta. Hueca (`domain/isleHouse.js`): el cono es una sola lámina, abierto
+ *  en la entrada, con sus pilares y el fogón adentro. De noche, las puntas de sus bejucos son estrellas, por fuera y por dentro. */
 function house(R, V) {
-  const I = V.isle, h = I.house, K = I.inks, n = isMesh(R) ? 24 : 12, o = h.at, z0 = h.floorM, door = h.doorDeg * Math.PI / 180, at = (k, a, out = 0) => { const r = mix(h.rM, 0.12, k) + out; return [o[0] + cos(a) * r, o[1] + sin(a) * r, z0 + h.hM * k]; };
+  const I = V.isle, h = I.house, K = I.inks, n = isMesh(R) ? 24 : 12, o = h.at, z0 = h.floorM, door = h.doorDeg * Math.PI / 180, [dw, H] = [h.doorM[0] / 2, h.doorM[1]];
+  const at = (k, a, out = 0) => { const r = mix(h.rM, 0.12, k) + out; return [o[0] + cos(a) * r, o[1] + sin(a) * r, z0 + h.hM * k]; };
   R.at(z0 + 0.1, () => R.poly(cone(n, h.rM + 0.9, z0 + 0.06, o), K.sand[0]));
   for (let l = 0; l < h.layers; l++) R.at(z0 + h.hM * l / h.layers + 0.4, () => {
-    const a = l / h.layers, b = (l + 1) / h.layers, low = Array.from({ length: n }, (_, i) => at(a, i / n * TAU, 0.32)), top = Array.from({ length: n }, (_, i) => at(b, i / n * TAU)), under = Array.from({ length: n }, (_, i) => at(a, i / n * TAU));
-    band(R, low, top, [K.thatch[l % 2], K.thatch[2 - l % 2]]); if (!R.shadow && isMesh(R)) band(R, under, low, K.thatch[3]);
+    // las capas de la entrada, abiertas del ancho de la puerta
+    const a = l / h.layers, b = (l + 1) / h.layers, cut = h.hM * a < H, gap = (k, out = 0) => (cut ? Math.asin((dw + 0.02) / (mix(h.rM, 0.12, k) + out)) : 0), row = (k, out) => { const g = gap(k, out); return Array.from({ length: n + (cut ? 1 : 0) }, (_, i) => at(k, door + g + i / n * (TAU - 2 * g), out)); };
+    const strip = (A, B, inks) => { for (let i = 0; i < n; i++) { const j = (i + 1) % A.length; R.poly([A[i], A[j], B[j], B[i]], Array.isArray(inks) ? pick(inks, i) : inks); } };
+    const low = row(a, 0.32), top = row(b), under = row(a);
+    strip(low, top, [K.thatch[l % 2], K.thatch[2 - l % 2]]); if (!R.shadow && isMesh(R)) strip(under, low, K.thatch[3]);
   });
   R.at(z0 + h.hM + 0.3, () => R.line([at(1, 0), [o[0], o[1], z0 + h.hM + 0.9]], 0.3, K.wood[0]));
-  // la entrada, con su cobertizo
+  // la entrada: su cobertizo, y el marco que une la puerta con el cono
   R.at(z0 + 3, () => piece(R, null, turned(door, [o[0], o[1], z0]), (R) => {
-    const x = h.rM + 0.5, w = h.doorM[0] / 2, H = h.doorM[1];
-    for (const e of [-1, 1]) { R.line([[x + 0.9, e * (w + 0.2), 0], [x + 0.9, e * (w + 0.2), H]], 0.2, K.wood[0]); R.poly([[x + 1.3, e * (w + 0.7), H - 0.35], [x + 1.3, 0, H + 0.9], [x - 2.2, 0, H + 0.9], [x - 1, e * (w + 0.7), H - 0.35]], K.thatch[1]); }
-    R.poly([[x + 0.42, -w, 0.02], [x + 0.42, w, 0.02], [x - 0.75, w, H - 0.2], [x - 0.75, -w, H - 0.2]], K.night);
-    if (!R.shadow) R.glowPoly([[x + 0.5, -w * 0.6, 0.05], [x + 0.5, w * 0.6, 0.05], [x - 0.3, w * 0.45, H * 0.6], [x - 0.3, -w * 0.45, H * 0.6]], K.fire);
+    const x = h.rM + 0.5, w = dw, c = h.rM + (0.12 - h.rM) * H / h.hM, cut = h.hM * Math.ceil(H / h.hM * h.layers) / h.layers, back = h.rM + (0.12 - h.rM) * cut / h.hM;
+    for (const e of [-1, 1]) {
+      R.line([[x + 0.9, e * (w + 0.2), 0], [x + 0.9, e * (w + 0.2), H]], 0.2, K.wood[0]); R.poly([[x + 1.3, e * (w + 0.7), H - 0.35], [x + 1.3, 0, H + 0.9], [x - 2.75, 0, H + 0.9], [x - 2.1, e * (w + 0.7), H - 0.35]], K.thatch[1]);
+      if (R.shadow) continue;
+      R.poly([[x, e * w, 0], [x, e * w, H], [c - 0.1, e * w, H], [h.rM - 0.25, e * w, 0]], K.wood[1]); R.line([[x, e * w, 0], [x, e * w, H]], 0.16, K.wood[0]);
+    }
+    if (R.shadow) return;
+    R.line([[x, -w, H], [x, w, H]], 0.16, K.wood[0]);
+    R.poly([[x, -w, H], [x, w, H], [c - 0.1, w, H], [c - 0.1, -w, H]], K.wood[1]); R.poly([[c - 0.1, -w, H], [c - 0.1, w, H], [back, w, cut + 0.02], [back, -w, cut + 0.02]], K.thatch[3]);
+    R.poly([[x, -w - 0.55, H - 0.25], [x, w + 0.55, H - 0.25], [x, 0, H + 0.85]], K.thatch[2]);
   }));
   if (R.shadow) return;
-  R.at(z0 + h.hM * 0.6, () => { for (let i = 0; i < h.vines; i++) { const a = door + Math.PI / h.vines + i / h.vines * TAU, end = 0.2 + 0.12 * (i % 3); R.line([at(0.97, a, 0.3), at((0.97 + end) / 2, a + 0.12, 0.36), at(end, a, 0.38)], 0.07, K.wood[1]); for (const k of [end, mix(end, 1, 0.33), mix(end, 1, 0.66)]) R.glow(at(k, a + (k === end ? 0 : 0.1), 0.45), h.starM, pick(K.stars, i)); } });
+  if (isMesh(R)) {
+    // adentro: los pilares inclinados que cargan el cono, un aro que los amarra y el fogón de piedras
+    const r1 = h.posts * 2, rim = (k, out) => Array.from({ length: r1 + 1 }, (_, i) => at(k, i / r1 * TAU, out));
+    R.at(z0 + 2, () => { for (let i = 0; i < h.posts; i++) { const a = door + (i + 0.5) / h.posts * TAU; R.line([at(0, a, -0.3), at(0.92, a, -0.12)], 0.17, K.wood[i % 2]); } for (const k of [0.36, 0.64]) R.line(rim(k, -0.2), 0.1, K.wood[1]); });
+    R.at(z0 + 0.3, () => { for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; rock(R, [o[0] + cos(a) * h.hearthM * 0.7, o[1] + sin(a) * h.hearthM * 0.7, z0 + 0.14], 0.2, K.rock, i); } });
+    // las estrellas del techo, que es el cielo
+    for (let i = 0; i < h.vines * 5; i++) { const k = 0.3 + 0.6 * rnd(i, 3), a = rnd(i, 8) * TAU; R.at(z0 + 6, () => R.glow(at(k, a, -0.22), h.starM * 0.45, pick(K.stars, i))); }
+  }
+  // las puntas de sus bejucos, por fuera: sólo las luces, apoyadas en el canto de cada capa (dibujados enteros quedaban en el aire, porque el techo va escalonado)
+  R.at(z0 + h.hM * 0.6, () => { for (let i = 0; i < h.vines; i++) { const a = door + Math.PI / h.vines + i / h.vines * TAU; for (const l of [2 + i % 2, 4 + i % 2, 6 + i % 2]) R.glow(at(l / h.layers, a, 0.36), h.starM * 0.8, pick(K.stars, i + l)); } });
+}
+/** Lo que se mueve de la casa: su hoja, que se abre hacia adentro al llegarle quien camina, y el fuego. */
+function houseLive(R, V, t) {
+  const I = V.isle, h = I.house, K = I.inks, me = LIVE.walker(), door = h.doorDeg * Math.PI / 180, [w, H] = [h.doorM[0] - 0.12, h.doorM[1] - 0.12];
+  piece(R, "iriria:casa:hoja", hinge(turned(door + Math.PI / 2, [...h.at, h.floorM]), [w / 2, -h.rM - 0.44, 0.08], -1, 1, me ? doorOpen(...me) : 0), (R) => R.at(1.5, () => {
+    for (let i = 0; i < 6; i++) R.box(w * (i + 0.5) / 6, 0, 0, H, w / 6 - 0.03, 0.09, K.wood[i % 2]);
+    for (const z of [0.5, H * 0.5, H - 0.5]) R.line([[0.05, 0.07, z], [w - 0.05, 0.07, z]], 0.12, K.rope); for (const y of [-0.12, 0.12]) R.ball ? R.ball([w - 0.28, y, 1.15], 0.09, K.rope) : 0;
+  }));
+  if (me && hypot(me[0] - h.at[0], me[1] - h.at[1]) < 30) fire(R, K, { ...I.campfire, at: h.at, rM: h.hearthM, flames: Math.ceil(I.campfire.flames * 0.5), flameM: I.campfire.flameM * 0.55, highM: I.campfire.highM * 0.45, sparks: 0 }, h.floorM + 0.1, t, 0);
 }
 /** LA CUEVA: por dentro el cerro es la gran casa del mundo — los arcos son sus varas y las estrellas, las puntas de los bejucos. */
 function tunnel(R, V, [a, b]) {
@@ -251,7 +283,7 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
   if (part && part !== "live") return;
   // las hojas de los dos portones de arriba: la de la isla, de caña; la de la feria se abre con la salida
   if (!R.shadow) for (const g of forkGates(V)) gateLeaves(R, g, { z: V.landing.bridge.hM, k: M ? gateK(M, g.key === "isle" ? "isle" : "out") : 0, key: `iriria:${g.key}`, ink: GATE[g.key === "isle" ? "in" : "out"].board, wM: V.landing.bridge.wM });
-  if (!R.shadow) { waters(R, V, t); mist(R, V, t); campfire(R, V, t); animals(R, V, t, night); flyers(R, V, t, night); }
+  if (!R.shadow) { waters(R, V, t); mist(R, V, t); campfire(R, V, t); houseLive(R, V, t); animals(R, V, t, night); flyers(R, V, t, night); }
   const front = trainCar(V, M, 0), Lt = V.trainLamp;
   if (!R.shadow && night > 0 && A) for (let i = 0; i <= V.cars; i += Lt.every) { const p = trainCar(V, M, i).p, [x, y] = R.ground(p[0], p[1]); LIVE.emitLight(`${A.id}:tren${i}`, { x, y, r: Lt.radiusM * R.ppm, rgb: LIVE.hexRgb(Lt.ink), heightM: p[2] + 2.4, intensity: Lt.intensity * night, soft: true, baseM: LIVE.deckZ() }); }
   // LA DANTA que lleva el tren: la que Duwàlök curó

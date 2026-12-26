@@ -5,6 +5,8 @@
 //
 // `part`: la vista 3D pide lo quieto (`"still"`, que se guarda armado) aparte de lo que se mueve (`"live"`: los conos, los
 // platos, las cabezas, la pantalla); el lienzo pide las dos juntas. Lo de menos de un píxel desde arriba sólo se arma en 3D.
+import { piece } from "./rigPiece.js";
+import { frame } from "../../game/feriaMotion.js";
 import { mixColor } from "./gfx.js";
 import { deckOf, djBeams, floorTiles, ledCells, logoScene } from "../djShow.js";
 import { paintLogo } from "./logo.js";
@@ -81,9 +83,13 @@ function cabinet(R, u, v, z, [w, d, h], mouths, I, pump, { still, live }) {
     if (still) { R.poly(R.circle(o, U, Z, r, 20), I.rim); R.poly(R.circle(add(o, N, 0.02), U, Z, r * 0.88, 20), I.surround); }
     if (live) {
       // el cono sale y entra: un tronco de cono hasta su tapa
-      const lip = R.circle(add(o, N, 0.03), U, Z, r * 0.8, 16), cap = R.circle(add(o, N, 0.04 + pump * r * 0.3), U, Z, r * 0.34, 16);
-      for (let i = 0; i < 16; i++) { const j = (i + 1) % 16; R.poly([lip[i], lip[j], cap[j], cap[i]], I.cone); }
-      R.poly(cap, I.dustCap);
+      // (una pieza de un metro de fondo, estirada a lo que va saliendo: así no se arma de nuevo en cada cuadro)
+      const F = frame(add(o, N, 0.03), U, N); F.up = F.up.map((x) => x * (0.01 + pump * r * 0.3));
+      piece(R, `dj:cono:${r}`, F, (R) => R.at(0, () => {
+        const lip = R.circle([0, 0, 0], U, N, r * 0.8, 16), cap = R.circle([0, 0, 1], U, N, r * 0.34, 16);
+        for (let i = 0; i < 16; i++) { const j = (i + 1) % 16; R.poly([lip[i], lip[j], cap[j], cap[i]], I.cone); }
+        R.poly(cap, I.dustCap);
+      }));
     }
   }
 }
@@ -273,9 +279,11 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
     const { at, d: f } = b, l = Math.hypot(f[0], f[1]) || 1, s = [-f[1] / l, f[0] / l, 0], u = [s[1] * f[2], -s[0] * f[2], s[0] * f[1] - s[1] * f[0]];
     const [bl, bw, bh] = V.show[b.kind === "laser" ? "lasers" : b.kind].bodyM, r = Math.min(bw, bh) * 0.86;
     // la lira que lo cuelga, y el aparato girado hacia su haz
-    R.line([[at[0], at[1], T + 0.1], at], 0.1, I.steel);
-    for (const e of [-1, 1]) R.line([[at[0], at[1], at[2] + bh + 0.1], add([at[0], at[1], at[2] + bh + 0.1], s, e * (bw + 0.05)), add(at, s, e * (bw + 0.05))], 0.05, I.steel);
-    R.obox(at, f.map((v) => v * bl), s.map((v) => v * bw), u.map((v) => v * bh), I.fixture);
+    piece(R, `dj:lira:${b.kind}:${(T + 0.1 - at[2]).toFixed(2)}`, frame(at, [s[1], -s[0], 0], Z), (R) => R.at(0, () => {
+      R.line([[0, 0, T + 0.1 - at[2]], [0, 0, 0]], 0.1, I.steel);
+      for (const e of [-1, 1]) R.line([[0, 0, bh + 0.1], [0, e * (bw + 0.05), bh + 0.1], [0, e * (bw + 0.05), 0]], 0.05, I.steel);
+    }));
+    piece(R, `dj:foco:${b.kind}`, frame(at, f, u), (R) => R.at(0, () => R.obox([0, 0, 0], [bl, 0, 0], [0, bw, 0], [0, 0, bh], I.fixture)));
     if (!R.shadow && R.faces(b.o, f)) { R.poly(R.circle(b.o, s, u, r, 16), I.steel); R.glowPoly(R.circle(add(b.o, f, 0.01), s, u, r * 0.78, 16), mixColor(I.lensOff, b.ink, night)); }
   });
   // ── EL DJ ES UNA PERSONA DE TSURU (`view3d.person`): detrás de la mesa, mirando al público, al compás

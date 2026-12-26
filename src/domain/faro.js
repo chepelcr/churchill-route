@@ -83,10 +83,14 @@ export const faroBeds = FARO.grounds.beds.map((B) => {
   const ring = [...one, ...one.slice(1).reverse().map(flip)];
   // …y lo que se pinta sigue derecho hasta la calle, por encima de la acera (`streetM`): el asfalto, que va después, lo corta en su caño
   const far = one.at(-1), long = [...one, [B.streetM, far[1] + (far[1] - one.at(-2)[1]) * (B.streetM - far[0]) / (far[0] - one.at(-2)[0])]], floor = [...long, ...long.slice(1).reverse().map(flip)];
-  return { ...B, ring, floor, mid: ring.reduce((m, p) => [m[0] + p[0] / ring.length, m[1] + p[1] / ring.length], [0, 0]) };
+  // sus dos orillas, de la punta a la calle, punto con punto: con ellas se arma la isla levantada (`c2d/faroBeds.js`)
+  return { ...B, ring, floor, banks: [long, long.map(flip)], mid: ring.reduce((m, p) => [m[0] + p[0] / ring.length, m[1] + p[1] / ring.length], [0, 0]) };
 });
+const inRing = (ring, u, v) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [x, y] = ring[i], [X, Y] = ring[j]; if ((y > v) !== (Y > v) && u < (X - x) * (v - y) / (Y - y) + x) c = !c; } return c; };
 /** ¿(u, v), en metros del marco de la puerta, está en una isla de arena? */
-export const inBed = (u, v) => faroBeds.some(({ ring }) => { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [x, y] = ring[i], [X, Y] = ring[j]; if ((y > v) !== (Y > v) && u < (X - x) * (v - y) / (Y - y) + x) c = !c; } return c; });
+export const inBed = (u, v) => faroBeds.some((B) => inRing(B.ring, u, v));
+/** …¿y se topa con ella un cuerpo de `bodyM`? Hasta la calle: van levantadas, con su bordillo, y no se pasa por encima. */
+export const bedHit = (u, v, bodyM) => faroBeds.some((B) => { for (let i = -1; i < 8; i++) if (inRing(B.floor, u + (i < 0 ? 0 : Math.cos(i * TAU / 8) * bodyM), v + (i < 0 ? 0 : Math.sin(i * TAU / 8) * bodyM))) return true; return false; });
 /** LO QUE SE PINTA DE LA CONCHA sigue derecho hasta la calle, entre las dos islas de arena y pegado a ellas: sus esquinas del lado de la
  *  calle (`faroBeds[].floor`, de `underM` a `streetM`), de la isla del norte a la del sur, para seguir donde termina `plazaPath`. El asfalto, que va después, la corta en su caño. */
 export const plazaStreet = (() => {

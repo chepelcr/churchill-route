@@ -34,10 +34,10 @@ function arch(R, g, S) {
     for (let i = 0; i < GATE.bulbs; i++) { const p = on((i / (GATE.bulbs - 1) - 0.5) * half * 1.9, 0, H + 0.05); R.glow(p, GATE.bulbM, S.bulb); }
   });
 }
-// el portón: dos hojas en el vano del arco, que abren hacia afuera
+// el portón: dos hojas en el vano del arco, que abren hacia adentro: hacia afuera le daban a quien hace fila
 function leaves(R, key, g, k, S) {
   const F = frame([g.p[0], g.p[1], 0], [-g.n[1], g.n[0], 0]), w = GATE.wM / 2 - 0.05, L = w - 0.06;
-  for (const e of [-1, 1]) piece(R, `porton:${key}`, hinge(F, [e * w, 0, 0], -e, -1, k), (R) => R.at(GATE.leafM, () => {
+  for (const e of [-1, 1]) piece(R, `porton:${key}`, hinge(F, [e * w, 0, 0], -e, 1, k), (R) => R.at(GATE.leafM, () => {
     R.line([[0, 0, 0.15], [0, 0, GATE.leafM], [L, 0, GATE.leafM], [L, 0, 0.15], [0, 0, 0.15]], GATE.railM * 1.3, S.board);
     for (const q of [0.25, 0.5, 0.75]) R.line([[L * q, 0, 0.15], [L * q, 0, GATE.leafM]], GATE.railM * 0.8, S.board);
     R.line([[0, 0, 0.15], [L, 0, GATE.leafM]], GATE.railM * 0.8, S.trim);

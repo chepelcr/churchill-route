@@ -258,6 +258,7 @@
       "strideM": 0.32
     }
   },
+  "signals": {"_note": "LOS SEMÁFOROS (`src/game/signals.js`): segundos en verde, en amarillo y con las dos calles en rojo. La calle que mira el semáforo y la que la cruza se turnan; los carros paran en la línea y la gente cruza con esa calle en rojo.", "greenS": 14, "amberS": 3, "clearS": 1.5},
   "trafficQueue": {
     "_note": "LAS PRESAS: un carro no se le monta encima al de adelante (`physics.js → yieldFor`). Mira lo que recorre en `reactS` más `gapM` desde su trompa; si ahí hay otro vehículo que va más o menos para el mismo lado (menos de `headingDeg` de diferencia) y en su carril (sus anchos más `sideM`), frena hasta quedar a `gapM` de su cola, y arranca cuando el otro avanza — así se forma la fila detrás de un bus en su parada o de tu vehículo parado. Para que dos que se miran en un cruce no se esperen para siempre, quien lleva `giveUpS` parado por otro carro se lo salta `graceS`. Al aparecer, un carro no nace a menos de `spawnClearM` de otro.",
     "gapM": 1.6,
@@ -274,7 +275,7 @@
     "stopGapM": 1.4,
     "sideM": 0.5,
     "brakeS": 0.18,
-    "pullAwayS": 0.9
+    "pullAwayS": 0.9, "lateS": 0.35, "_lateNote": "a quien ESPERA en la orilla para cruzar también se le para, salvo que el carro ya esté a menos de `lateS` segundos del paso"
   },
   "parade": {
     "_note": "EL TAMBORILERO NO ATRAVIESA A LA GENTE (`villa.js → advanceParade`, `physics.js`). Entra al reparto de espacio de `personalSpace` como un estorbo fijo —su cuerpo y el tambor, `drumAheadM` adelante—, así que quien se le cruza se corre. Si alguien queda a menos de `yieldM` adelante, espera hasta `waitS` segundos; después sigue, y el reparto aparta a quien no se movió.",

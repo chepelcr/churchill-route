@@ -121,7 +121,8 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     return [norm(rot(a)), norm(rot(b))];
   }
   function tubeRun(P, closed, r, ink, target) {
-    const n = P.length, sides = r < 0.06 ? 6 : 8, turn0 = Math.PI / sides;
+    const n = P.length, sides = round ? (r < 0.06 ? 6 : 8) : r < 0.036 ? 3 : r < 0.075 ? 4 : r < 0.14 ? 6 : 8,   // un alambre no necesita ser redondo: a lo que se ve, tres caras bastan
+       turn0 = Math.PI / sides;
     const D = Array.from({ length: closed ? n : n - 1 }, (_, i) => norm(sub3(P[(i + 1) % n], P[i])));
     // el anillo en `p` del tubo que va por `t` (con su marco a, b), cortado por el plano de normal `m`
     const ring = (p, t, a, b, m) => {
@@ -169,6 +170,20 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
       }
     }
   }
+  /** Quita de `P` los puntos que quedan sobre la recta de los que siguen, a menos de `far`: un cable derecho es un solo tramo. */
+  function thin(P, far) {
+    let k = 1;
+    for (let i = 0; i < P.length - 1;) {
+      let j = i + 1;
+      while (j + 1 < P.length && j - i < 24) {
+        const d = sub3(P[j + 1], P[i]), l = hypot(d[0], d[1], d[2]); let ok = l > 1e-3, was = 0;
+        for (let m = i + 1; ok && m <= j; m++) { const v = sub3(P[m], P[i]), t = dot3(v, d) / l, e = [v[0] - d[0] * t / l, v[1] - d[1] * t / l, v[2] - d[2] * t / l]; ok = t >= was && t <= l && hypot(e[0], e[1], e[2]) < far; was = t; }
+        if (!ok) break; j++;
+      }
+      P[k++] = P[j]; i = j;
+    }
+    P.length = k;
+  }
   function line(pts, wM, ink, target = faces) {
     const r = Math.max(0.025, (wM || 0.05) / 2);
     const P = [];
@@ -179,6 +194,7 @@ export function meshRig(faces, x, y, rot, ppm, baseZ, onFlush = null, { roll = 0
     if (P.length < 2) return;
     let closed = P.length > 3 && hypot(P[0][0] - P.at(-1)[0], P[0][1] - P.at(-1)[1], P[0][2] - P.at(-1)[2]) < 1e-4;
     if (closed) P.pop();
+    if (!closed && P.length > 2) thin(P, Math.min(0.02, r * 0.25));
     // una esquina cerrada parte el tubo: cada tramo entre esquinas es un tubo propio
     const sharp = (i) => {
       const n = P.length, d0 = norm(sub3(P[i], P[(i - 1 + n) % n])), d1 = norm(sub3(P[(i + 1) % n], P[i]));

@@ -10,8 +10,9 @@ import { makeRig } from "./rig3d.js";
 import { sink3d, sinkAt } from "../sink3d.js";
 import { castShadow, keptShadow, sunShadow, sweptDisc } from "./shadows.js";
 import { piece } from "./rigPiece.js";
+import { SAND_M } from "./faroBeds.js";
 
-const G = FARO.grounds, TAU = Math.PI * 2, SHADE = PROPS.signs.banca.view3d.shade, HOME = { p: [0, 0, 0], f: [1, 0, 0], s: [0, 1, 0], up: [0, 0, 1] };
+const G = FARO.grounds, TAU = Math.PI * 2, SHADE = PROPS.signs.banca.view3d.shade, HOME = { p: [0, 0, SAND_M], f: [1, 0, 0], s: [0, 1, 0], up: [0, 0, 1] }, FLOOR = { ...HOME, p: [0, 0, 0] };   // (los de la arena nacen a su alto)
 let spots = null;
 function plants(f) {
   if (spots?.x === f.x) return spots;
@@ -69,7 +70,7 @@ export function drawFaroGarden(view) {
   const c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG), at = ([u, v]) => [f.x + (u * c - v * s) * ppm, f.y + (u * s + v * c) * ppm], full = !!sink3d() || !!sinkAt(f.x, f.y);
   G.domes.forEach((T, i) => { const [x, y] = at(T.at);
     rig(x, y, T.hM, (R) => piece(R, `faro:arbol:${i}`, HOME, (R) => R.at(T.hM, () => dome(R, T, i * 2.7 + 1, full)), { pixel: "flora" })); });
-  for (const B of G.bins) { const [x, y] = at(B.at); rig(x, y, 1, (R) => piece(R, "faro:basurero", HOME, (R) => R.at(1, () => bin(R)))); }
+  for (const B of G.bins) { const [x, y] = at(B.at); rig(x, y, 1, (R) => piece(R, "faro:basurero", inBed(...B.at) ? HOME : FLOOR, (R) => R.at(1, () => bin(R)))); }
   for (const T of P.tufts) rig(...T.at, 0.5, (R) => piece(R, `faro:zacate:${T.id}`, HOME, (R) => R.at(0.3, () => grass(R, T, f))));
   for (const B of P.shrubs) {
     const [x, y] = B.at;

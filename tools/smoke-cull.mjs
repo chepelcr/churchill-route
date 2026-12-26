@@ -40,12 +40,14 @@ for (const place of where ? [where] : ["feria", "isla"]) {
       const { TUNING } = await import("/src/avatar/index.js"); TUNING.lod.farM.fill(1e9);
       for (let i = 0; i < 4; i++) await step();
       const st = __three.collector, kept = []; Object.defineProperty(st, "mirrorViews", { configurable: true, get: () => 1, set() {} });   // con un espejo a la vista no se recorta a nadie
-      let B; for (let i = 0; i < 4; i++) { __three.scene.traverse((o) => { if (o.frustumCulled) { kept.push(o); o.frustumCulled = false; } }); B = await step(); }
+      let B, all = 0, cut = 0; const N = 8;   // las sombras se turnan entre cuadros (`shadowTurns`): se cuenta el promedio de varios
+      for (let i = 0; i < N; i++) { __three.scene.traverse((o) => { if (o.frustumCulled) { kept.push(o); o.frustumCulled = false; } }); B = await step(); all += B.n / N; }
       // el de los recortes va después y pegado al otro: el suelo lejano se sigue pintando de a pocos entre un cuadro y otro
-      for (const o of kept) o.frustumCulled = true; delete st.mirrorViews; st.mirrorViews = 0; const A = await step(), A2 = await step(); H.on = false; const go = H.next; H.next = null; if (go) requestAnimationFrame(go); s.paused = false;
-      return { tris: Math.round(A.n), all: Math.round(B.n), noise: diff(A.px, A2.px), diff: diff(A.px, B.px), total: A.px.length / 4, a: A.o.toDataURL(), b: B.o.toDataURL() };
+      for (const o of kept) o.frustumCulled = true; delete st.mirrorViews; st.mirrorViews = 0; const A = await step(), A2 = await step(); for (let i = 0; i < N; i++) cut += (await step()).n / N; H.on = false; const go = H.next; H.next = null; if (go) requestAnimationFrame(go); s.paused = false;
+      return { tris: Math.round(cut), all: Math.round(all), noise: diff(A.px, A2.px), diff: diff(A.px, B.px), total: A.px.length / 4, a: A.o.toDataURL(), b: B.o.toDataURL() };
     }, yaw);
-    const ok = r.diff[0] <= r.noise[0] + r.total * 0.0005 && r.tris < r.all * 0.5; if (!ok) bad++;
+    const ok = r.diff[0] <= r.noise[0] + r.total * 0.0005 && r.tris < Math.max(r.all * 0.5, Math.min(r.all * 0.85, 1.2e6));   // la escena entera ya bajó a la mitad: con menos de 1,2 millones alcanza recortar algo
+    if (!ok) bad++;
     console.log(`${ok ? "ok  " : "MAL "}${place} ${yaw}: ${r.tris} de ${r.all} triángulos; ${r.diff[0]} px distintos (máx ${r.diff[1]}; ruido ${r.noise}) de ${r.total}`);
     if (shots) for (const k of ["a", "b"]) writeFileSync(`${shots}/${place}-${yaw}-${k}.png`, Buffer.from(r[k].split(",")[1], "base64"));
   }

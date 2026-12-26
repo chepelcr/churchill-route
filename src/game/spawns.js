@@ -12,9 +12,12 @@ import { state, traffic, pedestrians, gulls, boats, parked, vendors, animals, tr
 import { VEHICLES, VEHICLE_SIZE_K } from "./vehicles.js";
 import { SURFACE } from "./surfaces.js";
 import { ROAD_ROLE } from "../domain/vocabulary.generated.js";
+import { onFaroIsle } from "./faroPlay.js";
 import { npcCrowdSize, npcMayStand, npcSpeed, npcSurfaceClasses, npcType } from "./npcs.js";
 import { roamOf, watchMatch } from "./matches.js";
 import { newFlock, newLoner, scaleGulls } from "./gulls.js";
+import { clearToCross, makeSidewalks } from "./sidewalks.js";
+import { makeSignals } from "./signals.js";
 import { inStrollPlace, maintainStrollers } from "./strollers.js";
 import { inParkVisit, parkFooting } from "./parkWalk.js";
 import { tunnelAt, tunnelHalfWidth } from "./municipalTunnel.js";
@@ -317,11 +320,12 @@ function spawnOnePed(available) {
     const x = pt.x - Math.sin(pt.ang) * baseOff * side;
     const y = pt.y + Math.cos(pt.ang) * baseOff * side;
     if (W.surfaceAt(x, y) !== SURFACE.ACERA) continue; // that side has no sidewalk here
+    if (acerasRun(r, s, side * baseOff, 90) < 80) continue;
     if (Math.hypot(x - _cam.x, y - _cam.y) > SPAWN_R) return null;
     const pe = {
       road: r, s, side, baseOff, off: side * baseOff,
       v: (Math.random() < 0.5 ? 1 : -1) * npcSpeed("walker"),
-      crossing: false, crossPhase: 0, stuck: 0, pause: 0, nextPause: between(STROLL.pauseEveryS),
+      crossing: false, stuck: 0, pause: 0, nextPause: between(STROLL.pauseEveryS),
       x, y, hue: (Math.random() * 360) | 0, ph: Math.random() * Math.PI * 2,
     };
     // EN PAREJA, lado a lado: la segunda persona va hacia el lado de la acera que tenga suelo
@@ -329,7 +333,7 @@ function spawnOnePed(available) {
       const gap = (STROLL.pairGapM || 0.9) * W.PX_PER_M;
       const k = [1, -1].find((d) => onAcera(r, s, pe.off + d * side * gap));
       if (k) {
-        const mate = { ...pe, lead: pe, pairOff: k * side * gap, pairSide: side, hue: (pe.hue + 90 + Math.random() * 180) % 360, ph: pe.ph + 1.7 };
+        const mate = { ...pe, lead: pe, flank: k * side, pairOff: k * side * gap, pairSide: side, hue: (pe.hue + 90 + Math.random() * 180) % 360, ph: pe.ph + 1.7 };
         mate.off = pe.off + mate.pairOff;
         mate.x = pt.x - Math.sin(pt.ang) * mate.off;
         mate.y = pt.y + Math.cos(pt.ang) * mate.off;
@@ -350,73 +354,137 @@ const between = ([lo, hi] = [0, 0]) => lo + Math.random() * Math.max(0, hi - lo)
 const stepPhase = (pe, dt) => Math.abs(pe.v || 0) * dt / W.PX_PER_M * (2 * Math.PI / 1.4);
 function onAcera(r, s, off) {
   const pt = roadPointAt(r, s);
-  return WALKER_GROUND.includes(W.surfaceAt(pt.x - Math.sin(pt.ang) * off, pt.y + Math.cos(pt.ang) * off));
+  const x = pt.x - Math.sin(pt.ang) * off, y = pt.y + Math.cos(pt.ang) * off;
+  return WALKER_GROUND.includes(W.surfaceAt(x, y)) && !onFaroIsle(x, y, 0.3);
 }
-/** El costado de la pareja: hacia el mismo lado de la acera (adentro o afuera) en las dos aceras. */
-function pairOffset(L, pe) {
-  return L.off + pe.pairOff * L.side * pe.pairSide;
+// LA GENTE VA A ALGÚN LADO (`sidewalks.js`): camina por su acera, en la esquina dobla o cruza hacia donde va, respeta el semáforo y no se
+// lanza a media cuadra. `state.p` cuenta como un carro más mientras se maneja
+const OFF_OF = (r) => r.w / 2 + Math.max(4, ACERA_PX * 0.5);
+// cuánta acera seguida tiene ese punto (px, hasta `most`): donde es un pedacito no se pone a nadie, que se devolvería a cada paso
+function acerasRun(r, s, off, most) {
+  let run = 0; for (const d of [-1, 1]) for (let q = 8; q <= most && s + q * d > 4 && s + q * d < r.len - 4 && onAcera(r, s + q * d, off); q += 8) run += 8;
+  return run;
 }
-// Advance a rail-bound pedestrian along its road (main-branch walk + cross).
-// MIRA A LOS DOS LADOS ANTES DE CRUZAR: con un carro encima no se lanza (el carro frena, pero uno que ya viene
-// a la par no alcanza). `STROLL.lookM`: a qué distancia un carro cuenta como que viene
-function carComing(pe) {
-  const R = (STROLL.lookM || 0) * W.PX_PER_M;
-  for (const c of traffic) if (Math.abs(c.x - pe.x) < R && Math.abs(c.y - pe.y) < R && (c.go ?? 1) > 0.2) return true;
-  return false;
+const walkable = (x, y) => WALKER_GROUND.includes(W.surfaceAt(x, y)) && !onFaroIsle(x, y, 0.3);
+const SIDEWALKS = makeSidewalks({ offOf: OFF_OF, walk: walkable, roads: (x0, y0, x1, y1) => { const out = new Set(); for (const t of W.visibleTiles(x0, y0, x1, y1)) for (const r of t.roads) out.add(r); return out; } });
+let _signals = null;
+/** Los semáforos del mundo (`signals.js`), armados la primera vez que hay calles alrededor. */
+export function streetSignals() {
+  if (!_signals || _signals.of !== W.SIGNS) {
+    const list = (W.SIGNS || []).filter((q) => /^semaforo/.test(q.kind || ""));
+    _signals = { of: W.SIGNS, tiles: -1, list, api: makeSignals(SIM.signals, [], () => null) };
+  }
+  // la esquina de cada uno sale de las calles de su tile, que llegan de a pocos
+  const ready = _signals.list.filter((q) => W.tileResident(q.x, q.y));
+  if (ready.length > _signals.tiles) {
+    _signals.tiles = ready.length;
+    const t = _signals.t || 0, R = 40 * W.PX_PER_M;
+    _signals.api = makeSignals(SIM.signals, ready, (x, y) => {
+      let best = null, d = R;
+      for (const tile of W.visibleTiles(x - R, y - R, x + R, y + R)) for (const r of tile.roads) for (const q of SIDEWALKS.stops(r)) {
+        const e = Math.hypot(q.x - x, q.y - y); if (e >= d) continue;
+        const c = SIDEWALKS.cornerAt(q.x, q.y); if (c.arms.length > 2) { best = c; d = e; }
+      }
+      return best;
+    });
+    _signals.api.advance(t);
+  }
+  return _signals.api;
+}
+export function advanceSignals(dt) { streetSignals().advance(dt); _signals.t = (_signals.t || 0) + dt; }
+
+const newAim = (pe) => { const a = Math.random() * TAU, d = between(STROLL.tripM || [90, 260]) * W.PX_PER_M; return [pe.x + Math.cos(a) * d, pe.y + Math.sin(a) * d]; };
+const turnTo = (pe, ang, dt) => { const d = Math.atan2(Math.sin(ang - (pe.ang ?? ang)), Math.cos(ang - (pe.ang ?? ang))), k = Math.min(1, dt * 7); pe.ang = (pe.ang ?? ang) + d * k; };
+// por la derecha de su acera: los que van y los que vienen no se topan de frente
+const laneOf = (pe) => pe.side * pe.baseOff + Math.sign(pe.v || 1) * ACERA_PX * (STROLL.keepRightK || 0);
+/** Quien acompaña va a la par del que lleva el paso, del lado que tenga acera; si no cabe, un paso atrás. */
+function followLead(pe, L, dt) {
+  const gap = (STROLL.pairGapM || 0.9) * W.PX_PER_M, c = Math.cos(L.ang || 0), n = Math.sin(L.ang || 0); pe.flank ??= Math.sign(pe.pairOff) || 1;
+  const at = (k) => [L.x - n * gap * k, L.y + c * gap * k]; let to = null;
+  for (const k of [pe.flank, -pe.flank]) { const q = at(k); if (L.crossing || walkable(...q)) { to = q; pe.flank = k; break; } }
+  to ||= [L.x - c * gap, L.y - n * gap];
+  const dx = to[0] - pe.x, dy = to[1] - pe.y, d = Math.hypot(dx, dy), step = Math.min(d, Math.abs(L.v || 4) * 1.6 * dt);
+  if (d > 0.01) { pe.x += dx / d * step; pe.y += dy / d * step; }
+  pe.crossing = L.crossing; pe.side = L.side; pe.v = L.v; pe.pause = L.pause; pe.curb = null;
+  pe.ph += step > 0.02 * dt * 60 * 0.2 ? stepPhase(L, dt) : 0; turnTo(pe, L.ang || 0, dt);
+}
+/** En la orilla, esperando: `true` cuando ya puede cruzar. Los carros que lo ven le paran (`physics.js → peopleOnTheRoad` lee `curb`). */
+function mayCross(pe, turn, dt) {
+  const A = turn.pts[turn.cross - 1] || [pe.x, pe.y], B = turn.pts[turn.cross], S = STROLL.cross, ppm = W.PX_PER_M, need = Math.hypot(B[0] - A[0], B[1] - A[1]) / (Math.abs(pe.v) * S.hurryK);
+  turn.wait = (turn.wait || 0) + dt;
+  const green = streetSignals().walkS(turn.c, turn.armAng), lit = Number.isFinite(green);
+  pe.curb = lit && green < need ? null : [A, B];
+  if (lit && green < need * 0.9) return false;
+  const p = state.p, cars = state.parkWalk || !state.veh ? traffic : [...traffic, { x: p.x, y: p.y, ang: Math.atan2(p.vy, p.vx), v: Math.hypot(p.vx, p.vy), w: state.veh.w, h: state.veh.h }];
+  if (turn.wait < S.lookS) return false;
+  return clearToCross(A, B, cars, { leadS: S.leadS, bodyPx: S.bodyM * ppm, mind: turn.wait < S.patienceS });
+}
+/** Se devuelve desde donde de verdad hay acera: a unos pasos atrás, y se queda un momento como quien se acordó de algo. */
+function goBack(pe, r, dir) {
+  let back = 0; while (back < 90 && !onAcera(r, pe.s - dir * back, pe.side * pe.baseOff)) back += 3;
+  if (back >= 90 || ++pe.stuck > 3) { pe.dead = true; return; }
+  pe.s = Math.max(4, Math.min(r.len - 4, pe.s - dir * (back + 3))); pe.v = -pe.v; pe.next = null; pe.aim = newAim(pe); pe.pause = between([0.6, 1.8]);
 }
 export function advancePed(pe, dt) {
   const r = pe.road;
   if (!r) { pe.dead = true; return; }
-  // LA PAREJA SIGUE A QUIEN LLEVA EL PASO: a su lado en la acera, y al cruzar, a su lado a lo largo de la calle
   if (pe.lead) {
-    const L = pe.lead;
-    if (L.dead || L.road !== r) { delete pe.lead; pe.pairOff = 0; }
-    else {
-      pe.ph += L.pause > 0 ? 0 : stepPhase(L, dt);
-      pe.crossing = L.crossing; pe.side = L.side; pe.v = L.v; pe.pause = L.pause;
-      const along = L.crossing ? Math.sign(L.v || 1) * Math.abs(pe.pairOff) : 0;
-      const pt = roadPointAt(r, Math.max(0, Math.min(r.len, L.s + along)));
-      pe.off = L.crossing ? L.off : pairOffset(L, pe);
-      pe.s = L.s + along;
-      pe.x = pt.x - Math.sin(pt.ang) * pe.off;
-      pe.y = pt.y + Math.cos(pt.ang) * pe.off;
-      pe.ang = pe.v >= 0 ? pt.ang : pt.ang + Math.PI;
-      return;
-    }
+    if (pe.lead.dead) { pe.dead = true; return; }
+    return followLead(pe, pe.lead, dt);
   }
   // UNA PAUSA de paseo: se quedan quietos un rato y siguen
   if (pe.pause > 0) { pe.pause -= dt; return; }
   pe.nextPause = (pe.nextPause ?? between(STROLL.pauseEveryS)) - dt;
-  if (!pe.crossing && pe.nextPause <= 0 && STROLL.pauseS) {
-    pe.pause = between(STROLL.pauseS);
-    pe.nextPause = between(STROLL.pauseEveryS);
+  if (!pe.turn && pe.nextPause <= 0 && STROLL.pauseS) {
+    pe.pause = between(STROLL.pauseS); pe.nextPause = between(STROLL.pauseEveryS); return;
+  }
+  const speed = Math.abs(pe.v || 4);
+  // EN LA ESQUINA: de cuadro en cuadro, esperando antes del que pisa la calle
+  if (pe.turn) {
+    const T = pe.turn, [tx, ty] = T.pts[T.k], dx = tx - pe.x, dy = ty - pe.y, d = Math.hypot(dx, dy);
+    if (T.k === T.cross && !pe.crossing) {
+      turnTo(pe, Math.atan2(dy, dx), dt);
+      if (!mayCross(pe, T, dt)) return;
+      pe.crossing = true; pe.curb = null;
+    }
+    const step = speed * (pe.crossing ? STROLL.cross.hurryK : 1) * dt; pe.ph += stepPhase(pe, dt) * (pe.crossing ? STROLL.cross.hurryK : 1);
+    if (d > step) { pe.x += dx / d * step; pe.y += dy / d * step; turnTo(pe, Math.atan2(dy, dx), dt); return; }
+    pe.x = tx; pe.y = ty; if (T.k === T.cross) pe.crossing = false;
+    if (++T.k < T.pts.length) return;
+    const w = T.way; pe.turn = null; pe.road = w.road; pe.s = w.s; pe.side = w.side; pe.baseOff = OFF_OF(w.road); pe.v = w.dir * speed; pe.off = laneOf(pe); pe.next = null; pe.stuck = 0;
     return;
   }
-  pe.ph += stepPhase(pe, dt);
-  if (pe.crossing) {
-    // al paso de su caminar: de una acera a la otra son dos veces su desplazamiento
-    pe.crossPhase += dt * Math.abs(pe.v || 4) / Math.max(1, 2 * pe.baseOff);
-    const tt = Math.min(1, pe.crossPhase);
-    pe.off = pe.side * pe.baseOff * (1 - 2 * tt); // slide across the road
-    if (tt >= 1) { pe.crossing = false; pe.side = -pe.side; pe.off = pe.side * pe.baseOff; }
-  } else {
-    pe.s += pe.v * dt;
-    if (pe.s < 10) { pe.s = 10; pe.v = Math.abs(pe.v); }
-    else if (pe.s > r.len - 10) { pe.s = r.len - 10; pe.v = -Math.abs(pe.v); }
-    if (Math.random() < dt / (STROLL.crossEveryS || 10) && onAcera(r, pe.s, -pe.side * pe.baseOff)
-        && (!pe.mate || onAcera(r, pe.s, -pairOffset(pe, pe.mate))) && !carComing(pe)) { pe.crossing = true; pe.crossPhase = 0; }
-    // LA ACERA SE ACABA Y EL CAMINANTE SE DEVUELVE. Sólo se comprobaba al nacer: después caminaba
-    // el largo ENTERO de su calle a la misma distancia, y donde un costado deja de tener acera —una
-    // plaza, un lote, el final de una cuadra— seguía de largo por dentro de la manzana.
-    else if (!onAcera(r, pe.s, pe.off)) {
-      pe.s -= pe.v * dt; pe.v = -pe.v;
-      if (++pe.stuck > 2) pe.dead = true;   // sin acera para ningún lado: que no tiemble, que se vaya
-    } else pe.stuck = 0;
+  const dir = Math.sign(pe.v || 1); pe.ph += stepPhase(pe, dt); pe.crossing = false;
+  if (!pe.next) {
+    pe.aim ||= newAim(pe); pe.next = SIDEWALKS.ahead(r, pe.s, dir) || { none: true };
+    const N = pe.next; if (!N.none) N.end = N.s - dir * SIDEWALKS.reach(N.c, N.i, SIDEWALKS.gapOf(N.c, N.i, pe.side));
   }
+  pe.off = laneOf(pe);
+  const N = pe.next, end = N.none ? (dir > 0 ? r.len - 4 : 4) : N.end;
+  pe.s += pe.v * dt;
+  if ((end - pe.s) * dir <= 0) {
+    if (Math.hypot(pe.aim[0] - pe.x, pe.aim[1] - pe.y) < 40 * W.PX_PER_M) pe.aim = newAim(pe);
+    const way = N.none ? null : SIDEWALKS.choose(N.c, N.i, pe.side, pe.aim);
+    if (way) {
+      const g = N.c.gaps, q = roadPointAt(way.road, way.s), o = way.side * OFF_OF(way.road) + way.dir * ACERA_PX * (STROLL.keepRightK || 0), out = [q.x - Math.sin(q.ang) * o, q.y + Math.cos(q.ang) * o];
+      const pts = way.cross == null ? [out] : [[g[way.from].x, g[way.from].y], [g[way.to].x, g[way.to].y], out];
+      pe.turn = { way, c: N.c, k: 0, pts, cross: way.cross == null ? -1 : 1, armAng: way.cross == null ? 0 : N.c.arms[way.cross].ang };
+    } else goBack(pe, r, dir);
+    return;
+  }
+  // LA ACERA SE ACABA Y EL CAMINANTE SE DEVUELVE. Sólo se comprobaba al nacer: después caminaba
+  // el largo ENTERO de su calle a la misma distancia, y donde un costado deja de tener acera —una
+  // plaza, un lote, el final de una cuadra— seguía de largo por dentro de la manzana.
+  // su derecha, si ahí hay acera; si se angosta, por el medio
+  if (!onAcera(r, pe.s, pe.off)) pe.off = pe.side * pe.baseOff;
+  if (!onAcera(r, pe.s, pe.off)) {
+    goBack(pe, r, dir);
+  } else if (Math.abs(pe.s - (pe.okS ?? -1e9)) > 30) { pe.okS = pe.s; pe.stuck = 0; }
   const pt = roadPointAt(r, pe.s);
-  pe.x = pt.x - Math.sin(pt.ang) * pe.off;
-  pe.y = pt.y + Math.cos(pt.ang) * pe.off;
-  pe.ang = pe.v >= 0 ? pt.ang : pt.ang + Math.PI;
+  // sin salto al empezar un tramo: se arrima a su línea
+  const x = pt.x - Math.sin(pt.ang) * pe.off, y = pt.y + Math.cos(pt.ang) * pe.off, ex = x - pe.x, ey = y - pe.y, e = Math.hypot(ex, ey), most = speed * 1.5 * dt;
+  if (e > most && e < 30) { pe.x += ex / e * most; pe.y += ey / e * most; } else { pe.x = x; pe.y = y; }
+  turnTo(pe, dir >= 0 ? pt.ang : pt.ang + Math.PI, dt);
 }
 function spawnOneVendor() {
   const pt = sampleNear(_cam.x, _cam.y, [6, 2], 150, SPAWN_R); // acera or beach apron
@@ -1054,17 +1122,45 @@ export function maintainStreaming() {
 // Advance an entity along its heading, keeping it on one of `classes`. Turns at
 // walls (tries ±90°, then 180°); marks it dead (recycled next maintain) if
 // boxed in. Used by physics for traffic + pedestrians.
+// QUIEN PASEA POR EL MALECÓN O LA PLAYA VA A LO LARGO DEL MAR, no de aquí para allá: su rumbo es el de la calle más cercana, que corre con
+// la costa. Bordea lo que topa doblando de a poco y, si no hay paso, se devuelve
+function shoreLine(x, y) {
+  const R = 90 * W.PX_PER_M; let best = R, ang = null;
+  for (const t of W.visibleTiles(x - R, y - R, x + R, y + R)) for (const r of t.roads) {
+    if (r.len < 60 * W.PX_PER_M) continue; const p = r.pts;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], u = Math.max(0, Math.min(1, ((x - p[i]) * dx + (y - p[i + 1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p[i] + dx * u - x, p[i + 1] + dy * u - y);
+      if (d < best) { best = d; ang = Math.atan2(dy, dx); }
+    }
+  }
+  return ang;
+}
+const BEARINGS = [0, 0.35, -0.35, 0.7, -0.7, 1.2, -1.2, 1.7, -1.7];
+export function advancePromenade(pe, dt, classes) {
+  const free = (x, y) => classes.includes(W.surfaceAt(x, y)) && !onFaroIsle(x, y, 0.3), look = 2.2 * W.PX_PER_M;
+  pe.lineT = (pe.lineT ?? 0) - dt;
+  if (pe.lineT <= 0) {   // cada tanto se vuelve a mirar hacia dónde corre la costa, sin cambiar de sentido
+    pe.lineT = 6 + Math.random() * 6; const a = shoreLine(pe.x, pe.y) ?? pe.line ?? pe.ang; pe.way ??= Math.random() < 0.5 ? 1 : -1;
+    pe.line = Math.cos(a - (pe.line ?? (pe.way > 0 ? a : a + Math.PI))) >= 0 ? a : a + Math.PI;
+  }
+  const side = pe.bend || 1, ang = BEARINGS.map((b) => pe.line + b * side).find((a) => free(pe.x + Math.cos(a) * look, pe.y + Math.sin(a) * look) && free(pe.x + Math.cos(a) * look * 0.5, pe.y + Math.sin(a) * look * 0.5));
+  if (ang === undefined) { pe.line += Math.PI; pe.bend = -side; turnTo(pe, pe.line, dt); if ((pe.lost = (pe.lost || 0) + dt) > 3) pe.dead = true; return; }
+  turnTo(pe, ang, dt); pe.ph += stepPhase(pe, dt);
+  const nx = pe.x + Math.cos(pe.ang) * pe.v * dt, ny = pe.y + Math.sin(pe.ang) * pe.v * dt;
+  if (free(nx, ny)) { pe.x = nx; pe.y = ny; pe.lost = 0; } else if ((pe.lost = (pe.lost || 0) + dt) > 3) pe.dead = true;
+}
 export function advanceOnSurface(e, dt, classes, turnChance = 0.01) {
   const step = e.v * dt;
   const nx = e.x + Math.cos(e.ang) * step, ny = e.y + Math.sin(e.ang) * step;
-  if (classes.includes(W.surfaceAt(nx, ny))) {
+  const free = (x, y) => classes.includes(W.surfaceAt(x, y)) && !(e.kind && onFaroIsle(x, y, 0.3));
+  if (free(nx, ny)) {
     e.x = nx; e.y = ny;
     if (Math.random() < turnChance) e.ang += (Math.random() - 0.5) * 0.6;
     return true;
   }
   for (const d of [Math.PI / 2, -Math.PI / 2, Math.PI]) {
     const a = e.ang + d, mx = e.x + Math.cos(a) * step, my = e.y + Math.sin(a) * step;
-    if (classes.includes(W.surfaceAt(mx, my))) { e.ang = a; e.x = mx; e.y = my; return true; }
+    if (free(mx, my)) { e.ang = a; e.x = mx; e.y = my; return true; }
   }
   e.dead = true;
   return false;

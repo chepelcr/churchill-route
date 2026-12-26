@@ -18,13 +18,18 @@ const FACES = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5,
 // el mismo bulto, partido una vez más: ochenta caras
 const MID = new Map(), BALL = ICO.map((p) => p), half = (a, b) => { const k = a < b ? a * 99 + b : b * 99 + a; if (!MID.has(k)) { const m = [0, 1, 2].map((q) => ICO[a][q] + ICO[b][q]), l = hypot(...m); MID.set(k, BALL.push(m.map((x) => x / l)) - 1); } return MID.get(k); };
 const FINE = FACES.flatMap(([a, b, c]) => { const x = half(a, b), y = half(b, c), z = half(c, a); return [[a, x, z], [x, b, y], [z, y, c], [x, y, z]]; });
+// una fruta: ocho caras
+const OCTA = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], OCTA_FACES = [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]];
 /** Un bulto redondo de radio `r` y medio alto `rz`; `rough` lo abolla. La tinta va por punta: arriba la clara, abajo la oscura. */
 export function lump(R, o, r, rz, inks, rough = 0) {
+  if (R.sketch) { R.sketch.push([o, r, rz]); return; }
   if (!isMesh(R)) { R.ball(o, r, inks[0], 9); return; }
-  const fine = r > 0.3, list = fine ? BALL : ICO, k = (p, i) => 1 + (rough ? (rnd(o[0] + i, o[1], i) - 0.6) * rough : 0);
+  const fine = r > 0.3, tiny = r < 0.25 && !rough, list = fine ? BALL : tiny ? OCTA : ICO, k = (p, i) => 1 + (rough ? (rnd(o[0] + i, o[1], i) - 0.6) * rough : 0);
   const v = list.map((p, i) => { const q = k(p, i); return [o[0] + p[0] * r * q, o[1] + p[1] * r * q, o[2] + p[2] * rz * q]; });
   const n = list.map((p) => [p[0] / r, p[1] / r, p[2] / rz]), c = list.map((p, i) => (inks.length > 2 ? pick(inks, floor(rnd(i, o[0], o[1]) * 9)) : p[2] > -0.15 ? inks[0] : inks[1]));
-  for (const t of fine ? FINE : FACES) R.skin(t.map((i) => v[i]), t.map((i) => c[i]), t.map((i) => n[i]));
+  // UNA MATA ES HUECA: la cara que queda entera adentro de otro bulto de su copa no se arma, que ahí nadie la ve
+  const over = R.crowns?.filter(([p, a]) => p !== o && hypot(p[0] - o[0], p[1] - o[1]) < a + r && !(p[0] === o[0] && p[1] === o[1] && p[2] === o[2])), hid = over?.length && v.map((q) => over.map(([p, a, b]) => hypot((q[0] - p[0]) / a, (q[1] - p[1]) / a, (q[2] - p[2]) / b) < 0.86));
+  for (const t of fine ? FINE : tiny ? OCTA_FACES : FACES) if (!hid || !over.some((_, m) => t.every((i) => hid[i][m]))) R.skin(t.map((i) => v[i]), t.map((i) => c[i]), t.map((i) => n[i]));
 }
 export const cone = (n, r, z, o = [0, 0], a0 = 0) => Array.from({ length: n }, (_, i) => [o[0] + cos(a0 + i / n * TAU) * r, o[1] + sin(a0 + i / n * TAU) * r, z]);
 export function band(R, A, B, inks) { for (let i = 0; i < A.length; i++) { const j = (i + 1) % A.length; R.poly([A[i], A[j], B[j], B[i]], Array.isArray(inks) ? pick(inks, i) : inks); } }
@@ -48,6 +53,12 @@ export function planted(R, o, S, ground) {
   if (low < o[2] - 0.02) R.line([[o[0], o[1], low], o], S.trunkM, S.trunk);
 }
 
+/** Arma una mata hueca: primero se apuntan los bultos de su copa, y después cada uno se salta lo que otro le tapa. */
+export function hollow(R, paint) {
+  if (!isMesh(R)) { paint(R); return; }
+  const none = () => {}, sketch = []; paint({ C: R.C, sketch, shadow: false, at: (_, f) => f(), line: none, poly: none, skin: none, ball: none, glow: none, box: none });
+  paint(sketch.length > 1 ? Object.assign(Object.create(R), { crowns: sketch }) : R);
+}
 // ── EL BOSQUE ── cada especie es una forma; cuáles hay y cuánto miden lo dice `isle.trees`
 export const SPECIES = {
   // copa ancha en pisos, tronco alto con gambas
@@ -106,14 +117,14 @@ export const SPECIES = {
     const y = o[2] + h * 0.5; R.line([o, [o[0], o[1], y]], S.trunkM, S.trunk);
     for (let i = 0; i < 6; i++) { const q = a + i * 2.4, k = 0.6 + 0.4 * (i % 2), e = [o[0] + cos(q) * r * k, o[1] + sin(q) * r * k, o[2] + h * (0.7 + 0.05 * i)]; R.line([[o[0], o[1], o[2] + h * (0.34 + 0.03 * i)], e], S.trunkM * 0.4, S.trunk); if (i % 2 === 0) lump(R, e, r * 0.34, h * 0.07, S.crown); }
   },
-  // el pino: derecho para arriba, en pisos de ramas que se angostan, con el tronco pelado hasta `S.bare` de su alto
+  // el pino: derecho para arriba, en pisos de ramas que se angostan —cada uno una falda hueca; sólo el de abajo de los altos lleva fondo—, con el tronco pelado hasta `S.bare` de su alto
   pine(R, o, h, r, S, a) {
-    const z0 = o[2] + h * S.bare, H = h * (1 - S.bare), top = o[2] + h, n = 9, mesh = isMesh(R); R.line([[o[0], o[1], o[2] - 1], [o[0], o[1], top - H * 0.3]], S.trunkM, S.trunk);
+    const z0 = o[2] + h * S.bare, H = h * (1 - S.bare), top = o[2] + h, n = h < 4 ? 7 : 9, mesh = isMesh(R); R.line([[o[0], o[1], o[2] - 1], [o[0], o[1], top - H * 0.3]], S.trunkM, S.trunk);
     if (!mesh) { for (let i = 0; i < 3; i++) R.ball([o[0], o[1], mix(z0, top, i / 3 + 0.1)], r * (1 - i * 0.28), pick(S.crown, i), 9); return; }
     for (let i = 0; i < S.tiers; i++) {
       const k = i / S.tiers, w = r * (1 - k * 0.78), low = z0 + H * k, tip = [o[0], o[1], min(top, low + H * (1.75 / S.tiers))], rim = Array.from({ length: n * 2 }, (_, j) => { const q = a + i * 0.7 + j / n / 2 * TAU, d = w * (j % 2 ? 0.74 : 1) * (0.92 + rnd(i, j, a) * 0.16); return [o[0] + cos(q) * d, o[1] + sin(q) * d, low + (j % 2 ? 0.1 : -0.06) * w]; });
       const out = (p) => [(p[0] - o[0]) / w, (p[1] - o[1]) / w, 0.75], dark = pick(S.crown, 1), lit = pick(S.crown, i % 2 ? 2 : 0);
-      rim.forEach((p, j) => { const q = rim[(j + 1) % rim.length], m = [(p[0] + q[0]) / 2 - o[0], (p[1] + q[1]) / 2 - o[1]]; R.skin([p, q, tip], [dark, dark, lit], [out(p), out(q), [m[0] / w, m[1] / w, 1]]); R.poly([p, q, [o[0], o[1], low + w * 0.2]], dark); });
+      rim.forEach((p, j) => { const q = rim[(j + 1) % rim.length], m = [(p[0] + q[0]) / 2 - o[0], (p[1] + q[1]) / 2 - o[1]]; R.skin([p, q, tip], [dark, dark, lit], [out(p), out(q), [m[0] / w, m[1] / w, 1]]); if (!i && S.bare > 0.2) R.poly([p, q, [o[0], o[1], low + w * 0.2]], dark); });
     }
   },
   // una macolla: jaragua, batamba

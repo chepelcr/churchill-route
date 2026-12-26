@@ -7,6 +7,7 @@ import { hash01 } from "../render/c2d/primitives.js";
 import { coasterTrack } from "../game/coasterTrack.js";
 import { trailLine } from "./isleTrails.js";
 import { hypot } from "./hypot.js";
+import { HOUSE, inHouse } from "./isleHouse.js";
 
 const { atan2, max, min, round, floor } = Math, TAU = Math.PI * 2;
 const mix = (a, b, k) => a + (b - a) * k;
@@ -254,6 +255,7 @@ export function isleOf(V) {
   const biome = (u, v, z = 0) => { let best = null, top = -1e9; for (const [name, a, b, c, d] of zones) { const k = 1 - hypot((u - a) / c, (v - b) / d); if (k > top) { top = k; best = name; } } const B = I.biomes[best]; return B.above && z > B.above.zM + (hash01(round(u) * 5.3 + round(v) * 2.9) - 0.5) * 2 ? B.above.biome : best; };
   // LOS PISOS de un punto, para quien camina: el suelo, el sendero que pasa (por arriba o por adentro) y el del salón
   const floorAt = (u, v, z) => {
+    if (Math.abs(z - HOUSE.floorM) < 3 && inHouse(u, v)) return HOUSE.floorM + 0.06;   // el piso parejo de la casa
     let best = height(u, v), gap = Math.abs(best - z);
     for (const H of halls) if (hypot((u - H.at[0]) / (H.rM[0] - 0.9), (v - H.at[1]) / (H.rM[1] - 0.9)) < 1 && Math.abs(H.floorM - z) < gap) { best = H.floorM; gap = Math.abs(best - z); }
     let on = null; for (const q of onTrail(u, v)) { const g = Math.abs(q.z - z); const was = on && Math.abs(on.z - z); if (g < gap + 0.8 && (!on || g < was - 1 || (g < was + 1 && q.d < on.d))) on = q; }

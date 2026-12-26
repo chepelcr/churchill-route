@@ -346,11 +346,14 @@ function shadePark(material, lighting, cx, cy, relief) {
   const axis = [Math.cos(angle)*scale, Math.sin(angle)*scale];
   const bounds = [park.x1 - park.x0, park.y1 - park.y0];
   const center = [(cx-park.x0-bounds[0]/2)/ppm, (cy-park.y0-bounds[1]/2)/ppm];
-  lighting.field ??= { value: parkField(park) };
+  // cada material se queda con SU referencia: si uno se compila después de que nos alejamos del parque, `lighting.field` ya no está y el
+  // uniforme quedaba en nada, que detiene el dibujo entero
+  const field = lighting.field ??= { value: parkField(park) };
   const R = MATERIALS.centro.relief;
   const kerb = new Color(MATERIALS.centro.kerb), paved = new Color(floor.fill);
+  material.customProgramCacheKey = () => `parque${relief ? "|loma" : ""}`;
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.parkField = lighting.field;
+    shader.uniforms.parkField = field;
     shader.uniforms.paverCenter = { value: center };
     shader.uniforms.paverBounds = { value: bounds.map(n => ppm / n) };
     shader.uniforms.paverAxis = { value: axis };

@@ -134,12 +134,12 @@ export function octopus(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nu
   // la cabeza: el globo a gajos con sus bombillos, y los dos ojos hacia donde gira despacio
   const hr = V.headM, look = Math.PI / 2 + Math.sin(t * 0.5) * 0.7, hc = [0, 0, mast + hr * 0.8];
   R.at(mast + hr * 2.2, () => {
-    R.ball(hc, hr, I.head, 18);
+    piece(R, "pulpo:cabeza", frame(hc, U, Z), (R) => R.at(0, () => R.ball([0, 0, 0], hr, I.head, 18)));
     if (R.shadow) return;
     for (let n = 0; n < 8; n++) for (const up of [-0.45, 0.1, 0.62]) { const q = n / 8 * TAU + M.spin, r = Math.sqrt(1 - up * up) * hr * 1.03; R.glow([Math.cos(q) * r, Math.sin(q) * r, hc[2] + up * hr], V.bulbM, pick(I.bulbs, n + step)); }
     for (const e of [-1, 1]) {
       const q = look + e * 0.42, p = (k, up) => [Math.cos(q) * hr * k, Math.sin(q) * hr * k, hc[2] + hr * up];
-      R.ball(p(0.86, 0.32), hr * 0.26, I.eye, 10); R.ball(p(1.04, 0.35), hr * 0.14, I.pupil, 8);
+      piece(R, "pulpo:ojo", frame(p(0.86, 0.32), U, Z), (R) => R.at(0, () => R.ball([0, 0, 0], hr * 0.26, I.eye, 10))); piece(R, "pulpo:pupila", frame(p(1.04, 0.35), U, Z), (R) => R.at(0, () => R.ball([0, 0, 0], hr * 0.14, I.pupil, 8)));
     }
   });
 }
@@ -183,8 +183,8 @@ export function swings(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nul
   });
   for (let i = 0; i < V.chairs; i++) {
     // las cadenas bajan de un separador más ancho que la persona, así no le pasan por los brazos ni por el pelo
-    const { top, seat } = swingsChair(V, rM, M, i, F), [x0, x1, sw] = V.chairM, hw = sw / 2 + 0.06, yoke = put(seat, [0, 0, V.barM + V.yokeM]);
-    R.at(seat.p[2] + 0.7, () => { R.line([top, yoke], 0.06, I.chain); for (const e of [-1, 1]) R.line([yoke, put(seat, [0, e * hw, V.barM]), put(seat, [0, e * hw, 0.75])], 0.05, I.chain); R.line([put(seat, [0, -hw, V.barM]), put(seat, [0, hw, V.barM])], 0.08, I.trim); });
+    const { top, seat } = swingsChair(V, rM, M, i, F), [x0, x1, sw] = V.chairM, hw = sw / 2 + 0.06, yoke = [0, 0, V.barM + V.yokeM], up = Math.hypot(...top.map((x, k) => x - seat.p[k]));
+    piece(R, `sillas:cadena:${up.toFixed(2)}`, seat, (R) => R.at(0.7, () => { R.line([[0, 0, up], yoke], 0.06, I.chain); for (const e of [-1, 1]) R.line([yoke, [0, e * hw, V.barM], [0, e * hw, 0.75]], 0.05, I.chain); R.line([[0, -hw, V.barM], [0, hw, V.barM]], 0.08, I.trim); }));
     piece(R, `sillas:silla:${i % I.seats.length}`, seat, (R) => R.at(0.2, () => {
       const ink = pick(I.seats, i);
       R.box((x0 + x1) / 2, 0, -0.08, 0.08, x1 - x0, sw, ink); R.box(x0, 0, -0.08, 1.05, 0.1, sw, ink);

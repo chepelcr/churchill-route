@@ -1,7 +1,7 @@
 // Las mismas fuentes que en el lienzo. La luz difusa cubre toda la vista y
 // se combina gradualmente con los focos y las sombras de las luces cercanas.
 import {
-  CircleGeometry, MathUtils, Mesh, PointLight, ShadowMaterial, SpotLight,
+  CircleGeometry, MathUtils, Mesh, PointLight, ShadowMaterial, SpotLight, Vector3,
 } from "three";
 import { lampsInView } from "../c2d/nightlights.js";
 import { LIGHT, lampLight } from "../lightModel.js";
@@ -117,8 +117,18 @@ export function createLampLights(scene, renderer) {
     near.forEach((l, i) => { l.castShadow = i < k; });
   };
 
+  const was = near.map(() => ({ at: new Vector3(NaN), lit: false }));
   return {
     apply: field.apply,
+    /** Los mapas de sombra de las lámparas, por turnos (`index.js → takeTurns`): el que cambió de lámpara, en el acto. Todos
+     *  existen desde el principio, aunque estén apagados: sin su mapa la tarjeta no dibuja nada de lo que lo lee. */
+    takeTurns(turn, T) {
+      near.forEach((l, i) => {
+        l.shadow.autoUpdate = false; const w = was[i], lit = l.castShadow && l.intensity > 0;
+        if (l.castShadow && !l.shadow.map || lit && (!w.lit || !(w.at.distanceTo(l.position) < T.lampM) || turn % T.lamps[Math.min(i, T.lamps.length - 1)] === 1)) { l.shadow.needsUpdate = true; w.at.copy(l.position); }
+        w.lit = lit;
+      });
+    },
     /**
      * Un cuadro. `view`: el rectángulo (px de mundo) que se ilumina; `strength`: `lightLevel()`; `eye`: el ojo
      * (metros de three); `groundAt(x, y)`: la altura del suelo en metros para un punto en px; `ppm`.

@@ -19,8 +19,9 @@ export function createPost(renderer) {
   let scene = null, ao = null, ao2 = null, blooms = [], W = 0, H = 0, S = -1;
   const soft = (w, h, type = HalfFloatType, format = RGBAFormat) => new WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type, format, magFilter: LinearFilter, minFilter: LinearFilter, depthBuffer: false });
   function free() { for (const t of [scene, ao, ao2, ...blooms]) { t?.depthTexture?.dispose(); t?.dispose(); } scene = ao = ao2 = null; blooms = []; }
-  function fit(samples) {
-    renderer.getDrawingBufferSize(size); if (size.x === W && size.y === H && samples === S && scene) return;
+  /** `k`: cuántos puntos por lado, de los de la pantalla (`pace.js`). */
+  function fit(samples, k = 1) {
+    renderer.getDrawingBufferSize(size); if (k < 1) size.multiplyScalar(k).floor(); if (size.x === W && size.y === H && samples === S && scene) return;
     free(); W = size.x; H = size.y; S = samples;
     scene = new WebGLRenderTarget(W, H, { type: HalfFloatType, format: RGBAFormat, magFilter: LinearFilter, minFilter: LinearFilter, samples });
     scene.depthTexture = new DepthTexture(W, H, UnsignedIntType); scene.depthTexture.minFilter = scene.depthTexture.magFilter = NearestFilter;
@@ -75,9 +76,9 @@ export function createPost(renderer) {
     }`, { map: u(null), depth: u(null), shade: u(null), glow: u(null), invView: u(inv), invProj, eyeAt: u(new Vector3()), mistInk: u(new Color()), sunDir: u(new Vector3()), sunInk: u(new Color()), k: u(1), glowK: u(0), aoK: u(0), mistK: u(0), groundY: u(0), exposure: u(1), dark: u(0) });
   const run = (material, target) => { quad.material = material; renderer.setRenderTarget(target); renderer.render(quad, eye); };
 
-  /** Pinta `paint()` y la revela. `o`: `{ k, night, mist, ao, samples, groundY, mistInk, sunDir, sunInk }`. */
+  /** Pinta `paint()` y la revela. `o`: `{ k, scale, night, mist, ao, samples, groundY, mistInk, sunDir, sunInk }`. */
   function frame(camera, o, paint) {
-    fit(o.samples); const was = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate;
+    fit(o.samples, o.scale); const was = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate;
     renderer.setRenderTarget(scene); paint();
     renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
     proj.value.copy(camera.projectionMatrix); invProj.value.copy(camera.projectionMatrixInverse); inv.copy(camera.matrixWorld);

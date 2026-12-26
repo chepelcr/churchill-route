@@ -2,13 +2,14 @@ import { deckRise } from "../../domain/feriaDeck.js";
 import { applyLook, lookUniforms } from "./look.js";
 import { createPost } from "./post.js";
 import { createMirror } from "./mirror.js";
+import { createPace } from "./pace.js";
 import { createFeriaDeck } from "./feriaDeck.js";
 import { capturePhoto } from "../../game/photos.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import {
   Color, DirectionalLight, DoubleSide, Fog, HemisphereLight, MathUtils, MeshBasicMaterial,
-  Mesh, MeshLambertMaterial, MeshPhongMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, WebGLRenderer,
+  Mesh, MeshLambertMaterial, MeshPhongMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3, WebGLRenderer,
 } from "three";
 import { setEye3d, withMixed3d } from "../sink3d.js";
 import { tuning } from "../../game/tuning.js";
@@ -308,6 +309,21 @@ export function setupPerspective(canvas) {
     sun.position.set(x + ray.x * 400, y + ray.z * 400, z + ray.y * 400);
   }
 
+  // LAS SOMBRAS, POR TURNOS (`effects.json → view3d.shadowTurns`): cada mapa vuelve a dibujar el mundo entero, y rehacer el del cielo, los
+  // de las lámparas y el espejo en un mismo cuadro era lo que trababa la feria de noche. El del cielo va en los cuadros pares y el
+  // de la lámpara más cercana en los impares; el que se quedó lejos de donde está la luz se rehace en el acto.
+  const TURNS = EFFECTS.view3d.shadowTurns, sunWas = { at: new Vector3(NaN), span: 0, map: null };
+  let turn = 0, drawnAt = 0;
+  const pace = createPace(EFFECTS.view3d.pace);
+  sun.shadow.autoUpdate = false;
+  function takeTurns() {
+    turn++;
+    const S = sun.shadow, span = S.camera.right, jump = !(sunWas.at.distanceTo(sun.target.position) < span * TURNS.moveK) || sunWas.span !== span || !S.map;
+    // sin sol ni luna no hay sombra que hacer; pero el mapa tiene que existir, o la tarjeta no dibuja nada de lo que lo lee
+    if (!S.map || S.intensity > 0.002 && (jump || turn % TURNS.sky === 0)) { S.needsUpdate = true; sunWas.at.copy(sun.target.position); sunWas.span = span; }
+    lamps3d.takeTurns(turn, TURNS);
+  }
+
   function draw(frame, amount, dt, shot, tSeconds = 0, screenAtmosphere = 0, fromMixed = false) {
     const { p } = state;
     const [focusX, focusY] = focusOf(shot, p);
@@ -317,6 +333,7 @@ export function setupPerspective(canvas) {
       return false;
     }
     fit(frame);
+    const began = performance.now(), gap = began - drawnAt; drawnAt = began;
     if (heading == null) heading = p.a;
     heading += Math.atan2(Math.sin(p.a - heading), Math.cos(p.a - heading)) * clamp(dt * 19, 0, 1);
     const eased = amount * amount * (3 - 2 * amount);
@@ -423,6 +440,7 @@ export function setupPerspective(canvas) {
         strength: lightLevel() * mix(clamp(1.15 - L.hemi / 2.3, 0, 1), 1, mapWeight), eye: camera.position,
         groundAt: (x, y) => W.groundZAt(x, y) + deckRise(x, y), ppm: W.PX_PER_M });
     }
+    takeTurns();
     // en primera persona (la vista del chofer sin ojo propio) el vehículo del jugador rodea la cámara: no se ve
     collector.setPlayerVisible(!state.attract && (!!shot?.eye || amount < 0.91));
     // …y a la escala que pida el dron (`view3d.cameras.drone.vehicleScale`)
@@ -464,14 +482,15 @@ export function setupPerspective(canvas) {
       };
       if (post && Q.post) {
         const M = EFFECTS.view3d.post.mist;
-        post.frame(camera, { k: haze, night: darkness, ao: !!Q.ao, samples: Q.msaa ?? 4, groundY: W.groundZAt(focusX, focusY), sunDir: lookUniforms.uLookSun.value, sunInk: lookUniforms.uLookInk.value,
+        post.frame(camera, { k: haze, scale: pace.k, night: darkness, ao: !!Q.ao, samples: Q.msaa ?? 4, groundY: W.groundZAt(focusX, focusY), sunDir: lookUniforms.uLookSun.value, sunInk: lookUniforms.uLookInk.value,
           mist: mix(mix(M.clear, M.dusk, dusk), M.night, darkness) + M.storm * lookUniforms.uLookWet.value, mistInk: mistInk.copy(sky3d.horizon).multiplyScalar(0.9) }, paint);
       } else paint();
       // el espejo va al final: lee las sombras de este cuadro y sirve para el que sigue
       const EX = camera.position.x * W.PX_PER_M, EY = camera.position.z * W.PX_PER_M;
-      if (post && Q.reflect && sea.near(EX, EY, EFFECTS.view3d.mirror.nearM)) mirror.update(scene, camera, sea.levelAt(EX, EY), (on) => sea.show(!on));
+      if (post && Q.reflect && sea.near(EX, EY, EFFECTS.view3d.mirror.nearM)) mirror.update(turn, scene, camera, sea.levelAt(EX, EY), (on) => { sea.show(!on); collector.people.visible = !on; });   // (la gente no se reflejaba a lo que se ve, y era lo más caro del espejo)
       else mirror.off();
     } else { lookUniforms.uLookK.value = 0; renderer.render(scene, camera); }
+    pace.tick(gap, performance.now() - began, 1000 / tuning.frameRateCap());
     // la foto a pie o la de la vuelta en el carrusel: las dos son lo que está en pantalla
     if (state.nativityShow?.photo) capturePhoto(state.nativityShow.photo, renderer.domElement, "faro");
     else capturePhoto(state.parkWalk?.photo || state.parkWalk?.visit?.snap, renderer.domElement, state.parkWalk?.place === "feria" ? "feria" : "mora");
@@ -560,6 +579,7 @@ export function setupPerspective(canvas) {
     // al acelerar el vehículo se adelanta a su propia luz y tapa el haz con su sombra.
     lamps3d.update({ view: frame.view, strength: lightLevel(), eye: camera.position, mixed: true, focus: { x: fx, y: fy },
       groundAt: (x, y) => W.groundZAt(x, y) + deckRise(x, y), ppm: W.PX_PER_M });
+    takeTurns();
     collector.setPlayerVisible(!state.attract);
     collector.setPlayerScale(1, surfacePoint(state.p.x, state.p.y, state.zM ?? 0));
     layer.style.visibility = "visible";
@@ -575,6 +595,6 @@ export function setupPerspective(canvas) {
   }
 
   // para medir y para las herramientas: qué hay en la escena y cuánto se rearma
-  if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats, scene, camera };
+  if (typeof window !== "undefined") window.__three = { collector: collector.stats, ground: groundDetail.stats, scene, camera, renderer };
   return { draw, hide, drawMixed, layer };
 }

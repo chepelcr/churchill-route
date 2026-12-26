@@ -1,7 +1,8 @@
 // LO QUE SE HACE EN LA EXPLANADA DEL FARO, a pie: brincar en el trampolín, manejar un go-kart y ver el atardecer desde un malecón.
 // Medidas y ritmos, `materials.json → punta.faro.play`.
 import { WORLD2D as W } from "../world2d/index.js";
-import { FARO, faroBeds, inBed } from "../domain/faro.js";
+import { bedHit, FARO } from "../domain/faro.js";
+import { SURFACE } from "../domain/vocabulary.generated.js";
 import { DAY_SECONDS, holdSky, moonPhase, releaseSky, timeOfDay } from "./daynight.js";
 import { sunPosition } from "./sky.js";
 import { faroFooting, toFaro } from "./faroWalk.js";
@@ -55,14 +56,17 @@ export function onPalmIsle(x, y, bodyM) {
   const half = (Q.lenM - Q.wideM) / 2 * ppm, r = (Q.wideM / 2 + bodyM) * ppm;
   return Q.isles.some((o) => { const dx = x - o.x, dy = y - o.y; if (Math.abs(dx) > half + r || Math.abs(dy) > half + r) return false; const c = Math.cos(o.ang), s = Math.sin(o.ang), u = dx * c + dy * s; return Math.hypot(u - Math.max(-half, Math.min(half, u)), dy * c - dx * s) < r; });
 }
+/** ¿Pisa una isla del Faro, de arena o de palmas? Van levantadas con su bordillo: ahí no camina nadie, ni la gente de la calle. */
+export function onFaroIsle(x, y, bodyM) {
+  const [u, v] = toFaro(x, y);
+  return (Math.hypot(u, v) < 46 && bedHit(u, v, bodyM) && W.surfaceAt(x, y) !== SURFACE.ROAD) || onPalmIsle(x, y, bodyM);
+}
 /** ¿Estorba algo ahí? Los troncos de los arriates, el trampolín y los karts (menos `mine`). */
 export function faroSolid(x, y, bodyM, mine = null) {
   const near = (X, Y, r) => Math.hypot(x - X, y - Y) < (r + bodyM) * ppm;
-  // en la arena no entran los karts; a pie sí, rodeando los arbustos
-  const [u, v] = toFaro(x, y); if (mine && inBed(u, v)) return true;
+  if (onFaroIsle(x, y, bodyM)) return true;
+  const [u, v] = toFaro(x, y);
   if ([...FARO.grounds.domes, ...FARO.grounds.bins].some((T) => Math.hypot(u - T.at[0], v - T.at[1]) < (T.trunkM || 0.42) + bodyM)) return true;
-  if (faroBeds.some((B) => B.shrubs.some(([a, b, r]) => Math.hypot(u - a, v - b) < r * 0.8 + bodyM))) return true;
-  if (onPalmIsle(x, y, bodyM)) return true;
   const T = trampolineAt(); if (near(T.x, T.y, J.rM + 0.1)) return true;
   return faroKarts().some((k) => k !== mine && near(k.x, k.y, 1.7));
 }

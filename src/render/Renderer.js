@@ -85,7 +85,7 @@ let canvas = null, perspective = null, pendingPerspective = null;
 let captureView = null, visibleView = null, fade = 0, lastTime = null;
 let blendCanvas = null, perspectiveFailed = false;
 let walkHudBlend = 0;
-const WORLD_BLEND_SECONDS = 0.36;
+const WORLD_BLEND_SECONDS = 0.36, GLOW_GONE = 0.08;   // (`GLOW_GONE`: a qué parte del descenso ya no queda ningún brillo del mapa)
 const SHOT_DESCENT_S = FOOTBALL.penalties.world.descentS;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const { origin, hostname, search } = window.location;
@@ -234,7 +234,7 @@ export function render(tSeconds) {
 
   const mixed = mode === "3d" && perspective && !walk && !directed && !captureView && fade === 0
     && mixedFrame(tSeconds, camera, dt);
-  let opacity = 1, screenOnly = false, hudBlend = 0, blending = false;
+  let opacity = 1, screenOnly = false, hudBlend = 0, blending = false, glide = 0;
   if (!mixed) {
     leaveMixed();
     const view = walk && perspective ? (shoot ? shootoutPose(camera, shoot, reducedMotion.matches) : parkWalkPose(camera, walk, reducedMotion.matches, dt)) : directed;
@@ -243,7 +243,7 @@ export function render(tSeconds) {
       // Desde el vehículo en modo mixto también hay una sola escena durante todo el viaje.
       screenOnly = perspective.draw(camera, 1, dt, view.pose, tSeconds, 1 - view.blend, mode === "3d");
       if (screenOnly) {
-        opacity = 1 - view.blend;
+        opacity = 1 - view.blend; glide = walk?.progress ?? view.blend;
         if (walk) hudBlend = view.blend;
         if (walk && !walk.direct && mode === "2d" && !reducedMotion.matches) {
           const amount = walk.progress * (walk.animation?.time ?? SHOT_DESCENT_S) / WORLD_BLEND_SECONDS;
@@ -258,7 +258,7 @@ export function render(tSeconds) {
         opacity = 1 - (directed ? fade : fade * fade * (3 - 2 * fade));
       }
     } else perspective?.hide();
-    if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true } : null);
+    if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true, glow: Math.max(0, 1 - glide / GLOW_GONE) } : null);
     if (renderPixi && opacity === 1) renderPixi(tSeconds, camera);
   }
   if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);

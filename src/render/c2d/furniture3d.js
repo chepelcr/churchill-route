@@ -9,6 +9,8 @@
 //     mismo dibujo del registro— arriba, en la punta.
 // Las medidas y las tintas son del registro (`world-props.json → props.parada.view3d`,
 // `signs.<tipo>.view3d` / `stand3d`); acá sólo la forma.
+import PROPS from "../../assets/world-props.json" with { type: "json" };
+import { sink3d } from "../sink3d.js";
 import { state } from "../../game/state.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { WORLD2D as W } from "../../world2d/index.js";
@@ -212,7 +214,7 @@ export function drawLounger3d(x, y, ang, lenM, wM, inks, V) {
  * −side · normal, y una cabeza en `k` cuelga a `k` medias calzadas del bordillo. Sin `hw` (uno del
  * editor) `ang` ya es el rumbo del brazo y (x, y) su medio, como en el dibujo plano.
  */
-export function drawGantrySignal3d(V, s) {
+export function drawGantrySignal3d(V, s, lit = -1) {   // `lit`: el lente encendido (`game/signals.js → lensOf`); -1, los tres
   const ppm = PX_PER_M;
   let x = s.x, y = s.y, dir, at;
   if (s.hw) {
@@ -236,7 +238,7 @@ export function drawGantrySignal3d(V, s) {
         // las tres luces, en las dos caras que miran a lo largo de la calle (±v)
         for (const sg of [-1, 1]) {
           if (!R.faces([u, sg * hd / 2, (top + bot) / 2], [0, sg, 0])) continue;
-          V.lensZK.forEach((k, i) => R.dot([u, sg * (hd / 2 + 0.02), bot + k * hh], V.lensRM, I.lenses[i]));
+          V.lensZK.forEach((k, i) => R.dot([u, sg * (hd / 2 + 0.02), bot + k * hh], V.lensRM, lit < 0 || lit === i ? I.lenses[i] : mixColor(I.lenses[i], I.head, V.offK ?? 0.78)));
         }
       });
     }
@@ -401,7 +403,11 @@ export function drawCart3d(x, y, ang, V, look, sway = 0) {
  * vista desde atrás su palabra se des-espeja y la flecha sigue apuntando hacia donde se anda.
  */
 function drawPlateSign3d(S, x, y, ang0, vars = null) {
-  const Pl = S.plate, t = (Pl.tiltDeg ?? 12) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t);
+  // CON LA CÁMARA ABAJO la señal está derecha, a su alto y con su placa de tamaño real (`world-props.json → signFoot`); desde arriba, manejando,
+  // va echada y grande para que se lea. Entre una y otra se para de a poquitos mientras la cámara baja
+  const F = PROPS.signFoot, f = Math.round((sink3d()?.vehicleReal ?? 0) * F.steps) / F.steps, mix = (a, b) => a + (b - a) * f, g = mix(1, F.k);
+  const Q = S.plate, Pl = { ...Q, rM: Q.rM && Q.rM * g, rectM: Q.rectM?.map((v) => v * g), thickM: Q.thickM * mix(1, F.thickK) }, poleM = mix(S.poleM, F.bottomM), poleWM = mix(S.poleWM, F.poleWM);
+  const t = mix(Pl.tiltDeg ?? 12, 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t);
   // `faceTurnDeg`: una placa que se para A LO LARGO de la calle (la UNA VÍA, que lee quien cruza)
   const ang = ang0 + (Pl.faceTurnDeg || 0) * Math.PI / 180;
   const ppm = PX_PER_M, rot = (Pl.rotDeg ?? 0) * Math.PI / 180;
@@ -417,7 +423,7 @@ function drawPlateSign3d(S, x, y, ang0, vars = null) {
   // centro del cuadro de acera de la esquina, y echada desde ahí la placa colgaba sobre la calle que se
   // cruza. Todo se corre hacia atrás lo que la placa se echa (`lean`), así que la placa queda sobre la
   // esquina y el palo sale de la acera propia, por detrás, hacia ella.
-  const hc0 = S.poleM + half;                       // `poleM` es la altura del borde de abajo de la placa
+  const hc0 = poleM + half;                       // `poleM` es la altura del borde de abajo de la placa
   const lean = hc0 * st;
   const tilt3 = (u0, v, h0) => [u0 * ct + h0 * st - lean, v, h0 * ct - u0 * st];
   // (cx, cy) en la placa, cy arriba; `off` detrás de la cara
@@ -428,13 +434,13 @@ function drawPlateSign3d(S, x, y, ang0, vars = null) {
   const ring = (off = 0) => outline.map(([cx, cy]) => onPlate(cx, cy, off));
   const normal = [-ct, 0, st];                      // la cara: hacia el conductor
   const shapes = Pl.face.filter((p) => p.shape !== "text"), words = Pl.face.filter((p) => p.shape === "text");
-  const k = Pl.faceR ? (r * ppm) / Pl.faceR : 1;    // el dibujo del registro, al tamaño de la placa
+  const k = Pl.faceR ? (r * ppm) / Pl.faceR : g;    // el dibujo del registro, al tamaño de la placa
   const frame = { pxPerM: ppm, X: (v) => v || 0, Y: (v) => v || 0, vars: vars || {} };
   const top = (hc0 + half) * ct + Pl.thickM * st;   // lo más alto de la señal echada
   // el palo sube por DETRÁS de la placa hasta poco más arriba de su centro, como va atornillado
   const poleTop = tilt3(Pl.thickM * 1.5, 0, hc0 + half * 0.6);
   rigged(x, y, ang, top, S, 0, (R) => {
-    R.at(S.poleM * ct, () => R.line([tilt3(Pl.thickM * 1.5, 0, 0), poleTop], S.poleWM, S.pole));
+    R.at(poleM * ct, () => R.line([tilt3(Pl.thickM * 1.5, 0, 0), poleTop], poleWM, S.pole));
     R.at(top, () => {
       if (R.shadow) { R.poly(ring(), S.pole); return; }
       // DE QUÉ LADO SE LA MIRA: con la normal de la placa ECHADA, que es la de verdad. A 12° eso dejaba

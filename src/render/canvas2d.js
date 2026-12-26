@@ -405,10 +405,15 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   if (!SCREEN_ONLY && !OVER_ONLY) paintFrameLight(camera, view, vw, vh, C.tint, lit);
   if (lit > 0.001) {
     const toScreen = (wx, wy) => worldToScreen(camera, wx, wy);
-    drawFloodlightGlows(toScreen, camera);
-    drawStreetHalos(view, toScreen, camera.zoom, lit, isMixedFrame() ? mapEye().h : 0);
-    drawFeriaNightEffects(view, t, toScreen, camera.zoom);
-    drawPuntaNight(camera, t, toScreen, nightLevel());   // el haz del Faro
+    // CON LA CÁMARA BAJANDO, estos brillos siguen en el plano del mapa mientras la escena ya se mira de otro lado: se veían luces
+    // sueltas prendiéndose y apagándose. Se van apenas arranca (`glow`), y de ahí las pone la escena.
+    const glow = SCREEN_ONLY ? opts.glow ?? 0 : 1;
+    if (glow > 0) {
+      ctx.save(); ctx.globalAlpha = glow; drawFloodlightGlows(toScreen, camera); ctx.restore();
+      drawStreetHalos(view, toScreen, camera.zoom, lit * glow, isMixedFrame() || SCREEN_ONLY ? mapEye().h : 0);
+      if (!SCREEN_ONLY) drawFeriaNightEffects(view, t, toScreen, camera.zoom);
+      drawPuntaNight(camera, t, toScreen, nightLevel() * glow);   // el haz del Faro
+    }
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // LAS NUBES, entre la cámara y el puerto (`c2d/clouds.js`): después de la noche —tienen su propia paleta— y antes

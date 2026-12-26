@@ -45,3 +45,10 @@ test("los cajones de la bahía del Faro tienen puestos con medida", () => {
   assert.ok(lines.length > 6);
   for (const l of lines) { assert.equal(l.length, 4); assert.ok(l.every(Number.isFinite)); }
 });
+
+test("las islas de arena y de palmas no se pisan, y el abanico entre ellas queda libre", async () => {
+  const { bedHit, faroBeds, FARO } = await import("../src/domain/faro.js");
+  for (const B of faroBeds) { assert.ok(bedHit(...B.mid, 0.3)); assert.equal(B.banks[0].length, B.banks[1].length); for (const [u, v] of B.shrubs) assert.ok(bedHit(u, v, 0.1), "un arbusto fuera de su isla"); }
+  for (let u = 6; u < 40; u++) assert.ok(!bedHit(u, 0, 0.6), `el abanico a ${u} m`);
+  assert.ok(FARO.grounds.isle.hM > 0.2 && FARO.grounds.isle.hM < 0.6);
+});

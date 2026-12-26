@@ -38,7 +38,7 @@ export function isleGate(R, g, { text, z: z0 = 0, wM = GATE.wM }) {
 /** Las hojas, abiertas `k`; `key` nombra la pieza (la tinta de su tabla va en ella). */
 export function gateLeaves(R, g, { z = 0, k = 0, key, ink, wM = GATE.wM }) {
   const F = frame([g.p[0], g.p[1], z], [-g.n[1], g.n[0], 0]), w = wM / 2 - 0.05, L = w - 0.06;
-  for (const e of [-1, 1]) piece(R, `isla:hoja:${key}`, hinge(F, [e * w, 0, 0], -e, -1, k), (R) => R.at(GATE.leafM, () => {
+  for (const e of [-1, 1]) piece(R, `isla:hoja:${key}`, hinge(F, [e * w, 0, 0], -e, 1, k), (R) => R.at(GATE.leafM, () => {
     for (let i = 0; i <= 8; i++) R.line([[L * i / 8, 0, 0.12], [L * i / 8, 0, GATE.leafM + (i % 2 ? 0.1 : -0.02)]], 0.1, i % 2 ? I.wood[1] : I.fence);
     for (const h of [0.35, 0.95]) R.line([[0, 0.02, h], [L, 0.02, h]], 0.09, I.rope); R.box(L / 2, 0, 0.55, 0.75, L * 0.7, 0.13, ink);
   }));

@@ -259,3 +259,18 @@ test("la isla está cerrada con senderos: de cualquiera se llega caminando a tod
   for (const t of G.trails) for (const i of [0, t.rows.length - 1]) { const p = t.rows[i].p; assert.ok(i === 0 && gates.includes(t.id) || G.hallAt(...p) || Y.inYard(p[0], p[1]) || G.joints.some((J) => J.arms.some((a) => a.t === t && a.i === i)), `${t.id} termina en nada (${p.map((x) => x.toFixed(1))})`); }
   assert.ok(list.length * st * st > 4800, `se camina poco: ${(list.length * st * st).toFixed(0)} m²`);
 });
+
+test("a la casa de la cumbre se entra de pie, y adentro nadie mete la cabeza en el techo", async () => {
+  const { HOUSE: H, coneR, doorOpen, houseBlocks, houseRoof } = await import("../src/domain/isleHouse.js"), B = I.walk.body, a = H.doorDeg * Math.PI / 180;
+  const at = (out, off = 0) => [H.at[0] + Math.cos(a) * out - Math.sin(a) * off, H.at[1] + Math.sin(a) * out + Math.cos(a) * off];
+  assert.ok(H.doorM[1] > B.topM + 0.3, `la puerta mide ${H.doorM[1]} m y la persona más alta ${B.topM}`);
+  assert.ok(H.doorM[0] / 2 > B.headM + 0.3, "no cabe la cabeza a lo ancho");
+  let z = G.height(...at(11));
+  for (let r = 11; r > 1.8; r -= 0.2) { z = G.floorAt(...at(r), z); assert.ok(standsAt(...at(r), z, 0.4, 0.45), `no se pasa a ${r.toFixed(1)} m del centro`); }
+  assert.ok(Math.abs(z - H.floorM) < 0.1);
+  // por la pared no se entra, y donde se para alguien el techo le queda encima
+  assert.ok(!standsAt(...at(-H.rM + 0.2), H.floorM, 0.4, 0.45));
+  for (let r = 0; r < H.rM; r += 0.2) for (let k = 1; k < 12; k++) { const p = [H.at[0] + r * Math.cos(a + k / 12 * 6.283), H.at[1] + r * Math.sin(a + k / 12 * 6.283)]; if (standsAt(...p, H.floorM, 0.4, 0.45)) assert.ok(houseRoof(...p) > B.topM, `el techo a ${r}`); }
+  assert.ok(coneR(0) > coneR(3)); assert.equal(doorOpen(...at(12)), 0); assert.equal(doorOpen(...at(H.rM)), 1);
+  assert.ok(houseBlocks(...at(-H.rM + 0.5), 1.5) && !houseBlocks(...at(H.rM - 0.6), 1.5));
+});

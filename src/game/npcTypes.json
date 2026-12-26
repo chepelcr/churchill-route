@@ -38,10 +38,11 @@
           15,
           40
         ],
-        "crossEveryS": 40,
-        "lookM": 14,
-        "_lookMNote": "mira a los dos lados: con un carro a menos de esto (en marcha) no empieza a cruzar (`spawns.js → carComing`)",
-        "_": "LA ACERA A PASO DE PASEO, como la gente de la villa (`simulation.json → strollers`): `speedMS` en metros por segundo manda sobre `speed` (px/s, que a 3,125 px/m eran 4,5–8,3 m/s: trotaban). `pairs` qué parte va en pareja, lado a lado a `pairGapM`; cada tanto (`pauseEveryS`) se detienen `pauseS` segundos; cruzan la calle a su mismo paso, una vez cada `crossEveryS` segundos en promedio."
+        "tripM": [90, 260],
+        "keepRightK": 0.17,
+        "cross": {"hurryK": 1.3, "lookS": 0.7, "leadS": 1.5, "bodyM": 0.6, "patienceS": 9},
+        "_crossNote": "VA A ALGÚN LADO (`sidewalks.js`): escoge un punto a `tripM` metros y en cada esquina dobla o cruza hacia él, por la derecha de su acera (`keepRightK`, de su fondo). Cruza sólo en la esquina: mira `lookS`, espera si un carro llega antes de `leadS` segundos —después de `patienceS` sólo si lo tiene encima— y cruza un poco más ligero (`hurryK`). Con semáforo, sólo cuando le alcanza el tiempo.",
+        "_": "LA ACERA A PASO DE PASEO, como la gente de la villa (`simulation.json → strollers`): `speedMS` en metros por segundo manda sobre `speed` (px/s, que a 3,125 px/m eran 4,5–8,3 m/s: trotaban). `pairs` qué parte va en pareja, lado a lado a `pairGapM`; cada tanto (`pauseEveryS`) se detienen `pauseS` segundos."
       },
       "art": "walker",
       "wardrobe": "puerto",

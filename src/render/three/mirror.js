@@ -10,13 +10,13 @@ const M = EFFECTS.view3d.mirror;
 export function createMirror(renderer) {
   const eye = new PerspectiveCamera(), size = new Vector2(), at = new Vector3(), dir = new Vector3(), up = new Vector3(), plane = new Plane(), cut = new Vector4(), q = new Vector4(), was = new Color();
   const bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
-  let target = null, n = 0;
+  let target = null;
   const off = () => { U.uMirrorK.value = 0; if (target) { target.dispose(); target = null; U.uMirror.value = null; } };
-  /** `level`: la cota del agua, en metros. `hide(on)`: esconde y repone lo que no se refleja (el agua misma). */
-  function update(scene, camera, level, hide) {
+  /** `turn`: el cuadro (el espejo va en los que no rehacen la sombra del cielo). `level`: la cota del agua, en metros. `hide(on)`: esconde y repone lo que no se refleja (el agua misma). */
+  function update(turn, scene, camera, level, hide) {
     const over = camera.position.y - level, k = Math.min(1, Math.max(0, (M.eyeM - over) / (M.eyeM * 0.3)));
     if (over < 0.15 || k <= 0) { U.uMirrorK.value = 0; return; }
-    U.uMirrorK.value = k * M.k; if (target && n++ % M.every) return;
+    U.uMirrorK.value = k * M.k; if (target && turn % M.every !== 1 % M.every) return;
     renderer.getDrawingBufferSize(size); const s = Math.min(1, M.widthPx / size.x), w = Math.max(1, Math.round(size.x * s)), h = Math.max(1, Math.round(size.y * s));
     if (!target || target.width !== w || target.height !== h) { target?.dispose(); target = new WebGLRenderTarget(w, h, { type: HalfFloatType, magFilter: LinearFilter, minFilter: LinearFilter }); }
     // el ojo, su rumbo y su arriba, volteados sobre el agua

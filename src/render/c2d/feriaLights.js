@@ -60,6 +60,7 @@ function build() {
     for (const p of moons(ASSETS.iriria.view3d)) isle(p, p[2], p[2] - I.walk.fence.highM - I.moon.upM, I.moon);
     for (const p of crowns(ASSETS.iriria.view3d)) isle(p, p[2], isleOf(ASSETS.iriria.view3d).height(p[0], p[1]), { ...I.canopy, radiusM: p[3] });
     for (const p of I.trailLamps) { const z = isleOf(ASSETS.iriria.view3d).height(...p); isle(p, z + 1.75, z, I.jicara); }
+    isle(I.house.at, I.house.floorM + I.house.lamp.upM, I.house.floorM, I.house.lamp);   // el fogón de la casa
     // las jícaras de la subida del tren, cada una de su color
     for (const { p, z, foot, i } of podsOf(ASSETS.iriria.view3d)) isle(p, z + 0.5, Math.max(foot, z - I.pods.light.radiusM * 0.6), { ...I.pods.light, ink: I.pods.light.inks[i % I.pods.light.inks.length] });
   }

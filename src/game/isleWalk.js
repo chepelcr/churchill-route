@@ -6,6 +6,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { forest, inTree, isleOf } from "../domain/isle.js";
+import { HOUSE, houseBlocks, houseRoof } from "../domain/isleHouse.js";
 import { solidsNear, standsAt } from "../domain/isleFooting.js";
 import { FACING_OFFSET } from "./attractionContact.js";
 import { economy } from "./economy.js";
@@ -75,6 +76,7 @@ export const isleRise = (x, y) => (onIsle(x, y) ? I.stepM : 0);
 export function isleRoof(x, y, z) {
   const p = onIsle(x, y); if (!p) return null;
   const G = isleOf(V), level = isleLevel(), h = z - level, H = G.hallAt(...p, h + 1, 0.94);
+  if (Math.abs(h - HOUSE.floorM) < 2) { const top = houseRoof(...p); if (top !== null) return level + HOUSE.floorM + top; }
   if (H) { const q = hypot((p[0] - H.at[0]) / H.rM[0], (p[1] - H.at[1]) / H.rM[1]); return level + H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(max(0, 1 - q * q)); }
   // la bóveda la da la fila que se tiene encima, no la primera que aparezca: con una de más allá salía bajita y la cámara se pegaba
   let top = null;
@@ -88,6 +90,7 @@ export function isleRoof(x, y, z) {
 /** ¿Cabe el ojo de la cámara en (x, y) a `eyeZ`, con la persona pisando a `z`? null si no es la isla. */
 export function isleCameraClear(x, y, eyeZ, z) {
   const p = onIsle(x, y); if (!p) return null;
+  if (Math.abs(z - isleLevel() - HOUSE.floorM) < 4 && houseBlocks(...p, eyeZ - isleLevel() - HOUSE.floorM, state.parkWalk?.actor && toIsle(state.parkWalk.actor.x, state.parkWalk.actor.y))) return false;
   const roof = isleRoof(x, y, z); if (roof != null) return roof > z + 1.6;
   const G = isleOf(V), level = isleLevel();
   // quien está a cubierto no puede tener el ojo adentro de la peña

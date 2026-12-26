@@ -1,4 +1,5 @@
 import { faroRoof } from "../../game/faroWalk.js";
+import { trampolineAt } from "../../game/faroPlay.js";
 import { isleRoof } from "../../game/isleWalk.js";
 import { deckRise } from "../../domain/feriaDeck.js";
 import { villaTour } from "./villaTour.js";
@@ -255,6 +256,12 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
       aim: [actor.x - Math.cos(trip.outward) * 0.5 * ppm, actor.y - Math.sin(trip.outward) * 0.5 * ppm, height + 1.36],
       up: [0, 0, 1], fovDeg: 47, free: 1,
     } };
+  }
+  // EN EL TRAMPOLÍN el ojo va por fuera de la red, sin buscar paredes (los que brincan al lado lo pegaban a la espalda), y mira entre la lona y quien brinca
+  if (walking && walk.play?.kind === "jump" && !walk.play.out && !walk.photo && walk.play.body) {
+    const J = CAM.jump, T = trampolineAt(), ground = W.groundZAt(T.x, T.y), B = walk.play.body, high = Math.max(0, B.z), r = (J.backM / (gameState.walkZoom || 1) + high * J.backPerM) * ppm, k = 1 - Math.exp(-Math.min(0.05, dt) * J.rate);
+    const v = (walk.play.eye ??= { z: 0, x: 0, y: 0 }); v.z += (high - v.z) * k; v.x += ((actor.x - T.x) * J.followK - v.x) * k; v.y += ((actor.y - T.y) * J.followK - v.y) * k;
+    return { blend: 1, pose: { eye: [T.x + v.x - c * r, T.y + v.y - s * r, ground + J.eyeM + v.z * J.eyeK + Math.sin(walk.cameraPitch) * J.tiltM], aim: [T.x + v.x, T.y + v.y, ground + J.aimM + v.z * J.aimK], up: [0, 0, 1], fovDeg: J.fovDeg, free: 1 } };
   }
   // de los pies al pelo ocupa a lo sumo `fillK` del alto de la pantalla; sólo el pellizco acerca más que eso
   const topM = walkerTopM(), fitM = topM / 2 / Math.tan(C.fovDeg * C.fillK * RAD / 2);

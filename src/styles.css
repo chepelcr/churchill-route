@@ -1385,7 +1385,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .park-walk-prompt { position: absolute; bottom: max(17px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 5px; text-align: center; }
 .park-walk-prompt > span { color: var(--paper); text-shadow: 0 1px 4px var(--ink); font-size: 12px; white-space: nowrap; }
 .jump-pad { pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; min-height: 64px; min-width: 168px; display: grid; justify-items: center; align-content: center; gap: 1px; color: var(--ink);
-  background: linear-gradient(90deg, var(--gold, #f6c945) calc(var(--charge, 0) * 100%), var(--paper) 0); transition: transform 0.12s; }
+  background: linear-gradient(90deg, var(--gold) calc(var(--charge, 0) * 100%), var(--paper) 0); transition: transform 0.12s; }
+.jump-row { display: flex; gap: 10px; justify-content: center; pointer-events: none; }
+.jump-flip { min-width: 112px; }
 .jump-pad:active { transform: scale(0.95) translateY(2px); }
 .jump-pad small { font-size: 0.78em; opacity: 0.85; }
 .jump-note { padding: 4px 14px; border-radius: 999px; background: var(--paper); color: var(--ink); font-size: clamp(15px, 2.4vw, 22px); animation: jump-note 1.6s ease-out both; }

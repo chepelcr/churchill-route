@@ -31,9 +31,9 @@ import { sunShadow } from "./shadows.js";
 import { countryCloth, flagSpec, queueFlag } from "./flag3d.js";
 import { drawWaterAll } from "./ground.js";
 import { CANO_PX } from "./streets.js";
-import { paintBeacon, paintDiffuseGlow, paintMaleconPattern } from "./systemShapes.js";
+import { paintBeacon, paintDiffuseGlow } from "./systemShapes.js";
 import { drawFaroBeds } from "./faroBeds.js";
-import { paintBandFloor, paintEsplanade, BALDOSA_PX } from "./malecon.js";
+import { paintBandFloor, paintEsplanade } from "./malecon.js";
 import { drawFaroPlay } from "./faroPlay.js";
 import { drawFaroGarden } from "./faroGarden.js";
 import WATER from "../../assets/water.json" with { type: "json" };
@@ -97,8 +97,7 @@ function wavePath(w, outline) {
 //     canto de la explanada hacia la arena (`slopeM`);
 //   * junto al MALECÓN amarillo es una PARED de piedra que sube del malecón (`wallM`), más alta al
 //     centro, entre el paseo y la playa.
-// El lecho se pinta en tiras a lo ancho (`acrossN`), cada una levantada —o hundida— a su altura con el
-// pinhole de los edificios; encima van las piedras, cada una un cuerpo corto de su costado a su copa,
+// No hay lecho pintado: debajo está el terreno, que baja con ellas (`talusCells`). Van las piedras, tupidas, cada una un cuerpo corto de su costado a su copa,
 // de lo bajo a lo alto. La clasificación de cada vértice se hace la primera vez que entra en cuadro.
 const RR = M.riprap;
 let _bands = null;
@@ -135,8 +134,10 @@ function riprapGeom(line) {
     const dx = p[b * 2] - p[a * 2], dy = p[b * 2 + 1] - p[a * 2 + 1], L = Math.hypot(dx, dy) || 1;
     nx[k] = -dy / L; ny[k] = dx / L;
   }
+  // lo ancho del talud en cada vértice (px): donde la línea lo pide (`taperM`) se angosta hasta morir en su punta
+  const wide = new Float32Array(n).fill(RR.slopeWM * W.PX_PER_M); if (line.taperM) for (let k = n - 1, s = 0; k >= 0 && s < line.taperM; k--) { wide[k] *= Math.sqrt(s / line.taperM); if (k) s += Math.hypot(p[k * 2] - p[k * 2 - 2], p[k * 2 + 1] - p[k * 2 - 1]) / W.PX_PER_M; }
   // por vértice: de qué lado está la tierra (±1 sobre la normal) y qué hace la piedra ahí; 0 = sin clasificar
-  return (line._v = { nx, ny, side: new Int8Array(n), mode: new Array(n) });
+  return (line._v = { nx, ny, wide, side: new Int8Array(n), mode: new Array(n) });
 }
 function classify(line, k) {
   const V = riprapGeom(line);
@@ -153,7 +154,8 @@ function classify(line, k) {
 }
 let _green = null;
 const greenFrom = () => (_green ??= Math.min(...(W.PUNTA.greens || []).flatMap((q) => q.pts.filter((_, i) => i % 2 === 0))));
-/** LOS BLOQUES DEL MURO de una línea, trabados: `{ row, a, b, k, ink }`, de un punto a otro `[x, y, nx, ny]` (px) por su eje. */
+/** EL MURITO de una línea, de piedritas pegadas con mortero como la base del Faro: los tramos de mortero `{ a, b }` y las piedritas
+ *  `{ kind: cap | side | back, row, rows, a, b, pts, ink }`, de un punto a otro `[x, y, nx, ny, k, alto]` (px, m) por su eje. */
 export function wallBlocks(line) {
   if (line._blocks) return line._blocks;
   const V = riprapGeom(line), p = line.pts, n = p.length / 2, B = RR.wall, S = [0], out = [];
@@ -163,49 +165,82 @@ export function wallBlocks(line) {
   const step = 3, count = Math.ceil(S[n - 1] / step) + 1, raw = Array.from({ length: count }, (_, i) => { const q = at(Math.min(S[n - 1], i * step)), g = 2.2 * W.PX_PER_M; return onGreen(q[0] + q[2] * g, q[1] + q[3] * g) || onGreen(q[0] - q[2] * g, q[1] - q[3] * g) ? RR.wallM : B.sandM; }), r = Math.ceil(B.blendM / step / 2);
   const flat = raw.map((_, i) => { let t = 0, c = 0; for (let j = Math.max(0, i - r); j <= Math.min(count - 1, i + r); j++) { t += raw[j]; c++; } return t / c; });
   const tall = (s) => { const f = Math.min(count - 1, s / step), i = Math.min(count - 2, f | 0); return flat[i] + (flat[i + 1] - flat[i]) * (f - i); };
-  for (let row = 0; row < B.courses; row++) for (let s = row % 2 ? -B.blockM / 2 : 0, i = 0; s < S[n - 1]; s += B.blockM, i++) {
-    const q0 = Math.max(0, s + B.jointM / 2), q1 = Math.min(S[n - 1], s + B.blockM - B.jointM / 2), a = at(q0), b = at(Math.min(S[n - 1], s + B.blockM - B.jointM / 2)); classify(line, a[4]); classify(line, b[4]);
-    if (V.mode[a[4]] !== "wall" || V.mode[b[4]] !== "wall") continue;
-    a.push(tall(q0)); b.push(tall(q1));
-    out.push({ row, a, b, k: a[4], ink: B.inks[(hash01(i * 3.7 + row * 11.3) * B.inks.length) | 0] });
-  }
+  const point = (s) => { const q = Math.min(S[n - 1], Math.max(0, s)), c = at(q); classify(line, c[4]); c.push(tall(q)); return c; }, wall = (c) => V.mode[c[4]] === "wall";
+  for (let s = 0; s < S[n - 1]; s += B.blockM) { const a = point(s), b = point(s + B.blockM); if (wall(a) && wall(b)) out.push({ a, b }); }
+  // las piedritas: en cada hilada, de largo distinto; `w` es la fracción de su hilada que ocupa, y las puntas van de −1 a 1 en su casilla
+  const lay = (kind, rows, seed) => {
+    for (let row = 0; row < rows; row++) for (let s = 0, i = 0; s < S[n - 1]; i++) {
+      const q = seed + i * 1.9 + row * 137.3, L = B.stoneM * (0.75 + hash01(q) * 0.6), a = point(s), b = point(s + L), m = 6 + Math.floor(hash01(q * 3.1) * 3), turn = hash01(q * 7.7) * Math.PI * 2;
+      const pts = Array.from({ length: m }, (_, k) => { const c = turn + k / m * Math.PI * 2, j = 0.86 + hash01(q * 1.3 + k * 5.1) * 0.2; return [Math.cos(c) * 0.93 * j, Math.sin(c) * 0.92 * j]; });
+      s += L; if (wall(a) && wall(b)) out.push({ kind, row, rows, a, b, pts, ink: B.inks[Math.floor(hash01(q * 5.3) * B.inks.length)] });
+    }
+  };
+  lay("cap", B.capRows, 3); lay("side", B.rows, 50); lay("back", B.rows, 90);
   return (line._blocks = out);
 }
+/** Las puntas de una piedrita del muro: `[a lo largo 0..1, a través o en alto 0..1]` de su tramo. */
+export const stonePts = (q) => (q._pts ??= q.pts.map(([u, v]) => [(u + 1) / 2, (q.row + (v + 1) / 2) / q.rows]));
 const onGreen = (x, y) => (W.PUNTA.greens || []).some((q) => insidePoly(q.pts, x, y));
 function paintWall(line, x0, y0, x1, y1) {
-  const B = RR.wall, hw = B.widthM / 2 * W.PX_PER_M, seen = wallBlocks(line).filter(({ a }) => a[0] > x0 && a[0] < x1 && a[1] > y0 && a[1] < y1), side = new Path2D(), caps = new Map();
-  const edge = (q, e, z) => lifted(q[0] + q[2] * hw * e, q[1] + q[3] * hw * e, z), quad = (P2, a, b, c, d) => { P2.moveTo(a[0], a[1]); P2.lineTo(b[0], b[1]); P2.lineTo(c[0], c[1]); P2.lineTo(d[0], d[1]); };
-  const joint = new Path2D();
-  for (const { row, a, b, ink } of seen) {
-    const k0 = row / B.courses, k1 = (row + 1) / B.courses, Ha = a[5], Hb = b[5];
-    for (const e of [-1, 1]) quad(row === 1 ? joint : side, edge(a, e, Ha * k0), edge(b, e, Hb * k0), edge(b, e, Hb * k1), edge(a, e, Ha * k1));
-    if (row === B.courses - 1) { let P2 = caps.get(ink); if (!P2) caps.set(ink, (P2 = new Path2D())); quad(P2, edge(a, -1, Ha), edge(b, -1, Hb), edge(b, 1, Hb), edge(a, 1, Ha)); }
+  const B = RR.wall, hw = B.widthM / 2 * W.PX_PER_M, seen = wallBlocks(line).filter(({ a }) => a[0] > x0 && a[0] < x1 && a[1] > y0 && a[1] < y1), side = new Path2D(), top = new Path2D(), caps = new Map();
+  const edge = (q, e, z) => lifted(q[0] + q[2] * hw * e, q[1] + q[3] * hw * e, z), quad = (P2, ...c) => { c.forEach((v, i) => P2[i ? "lineTo" : "moveTo"](v[0], v[1])); };
+  for (const q of seen) {
+    const { a, b } = q;
+    if (!q.kind) { for (const e of [-1, 1]) quad(side, edge(a, e, 0), edge(b, e, 0), edge(b, e, b[5]), edge(a, e, a[5])); quad(top, edge(a, -1, a[5]), edge(b, -1, b[5]), edge(b, 1, b[5]), edge(a, 1, a[5])); continue; }
+    if (q.kind !== "cap") continue;
+    let P2 = caps.get(q.ink); if (!P2) caps.set(q.ink, (P2 = new Path2D()));
+    quad(P2, ...stonePts(q).map(([u, v]) => { const A = edge(a, v * 2 - 1, a[5]), C = edge(b, v * 2 - 1, b[5]); return [A[0] + (C[0] - A[0]) * u, A[1] + (C[1] - A[1]) * u]; }));
   }
-  ctx.fillStyle = B.side; ctx.fill(side); ctx.fillStyle = B.joint; ctx.fill(joint);
+  ctx.fillStyle = B.side; ctx.fill(side); ctx.fillStyle = B.joint; ctx.fill(top);
   for (const [ink, P2] of caps) { ctx.fillStyle = ink; ctx.fill(P2); }
 }
-/** Las piedras del talud, sembradas una vez: [x, y, radio px, tinta, vértice, del canto (0) al pie (1), radio m]. */
-export function riprapStones(line) {
-  if (line._rocks) return line._rocks;
-  const rocks = [], segStart = [], wide = RR.slopeWM * W.PX_PER_M, [r0, r1] = RR.rockM; let owed = 0;
-  for (let i = 0; i + 3 < line.pts.length; i += 2) {
-    segStart.push(rocks.length);
-    const ax = line.pts[i], ay = line.pts[i + 1], bx = line.pts[i + 2], by = line.pts[i + 3];
-    const len = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / len, ny = (bx - ax) / len;
-    // sólo el talud lleva piedra suelta: varias filas, del canto hacia afuera, parejas pero nunca en regla
-    const V = riprapGeom(line); classify(line, i / 2); if (V.mode[i / 2] === "wall" || !len) continue;
-    const out = -V.side[i / 2], due = len * wide / W.PX_PER_M ** 2 * RR.perM2 + owed, count = Math.floor(due); owed = due - count;
-    for (let k = 0; k < count; k++) {
-      const seq = rocks.length, h = hash01(ax * 7.13 + ay * 3.71 + k * 91.7), h2 = hash01(h * 977 + k), d = (seq * 0.618034 + h * 0.05) % 1, s = hash01(h2 * 313 + k) * len, rM = (r0 + (r1 - r0) * h2) / 2, off = out * d * wide;
-      rocks.push([ax + (bx - ax) * s / len + nx * off, ay + (by - ay) * s / len + ny * off, rM * W.PX_PER_M, ROCKS[(h2 * ROCKS.length) | 0], i / 2, d, rM]);
+/** Cada celda del talud en una ventana de `n`×`n`: `put(i, d, wide, x, y)`, con `d` del canto (0; negativo, bajo el piso) al pie (1), y el punto del pie. */
+export function talusCells(x0, y0, n, cell, put) {
+  const best = new Map(), size = n * cell;
+  for (const line of W.PUNTA?.riprap || []) {
+    const p = line.pts, V = riprapGeom(line), last = p.length / 2 - 2, R = RR.slopeWM * W.PX_PER_M + cell; line._aabb ??= flatAABB(p); const B = line._aabb; if (B.x1 < x0 - R || B.x0 > x0 + size + R || B.y1 < y0 - R || B.y0 > y0 + size + R) continue;
+    for (let k = 0; k <= last; k++) {
+      const ax = p[k * 2], ay = p[k * 2 + 1], bx = p[k * 2 + 2], by = p[k * 2 + 3], L2 = (bx - ax) ** 2 + (by - ay) ** 2;
+      if (!L2 || Math.max(ax, bx) < x0 - R || Math.min(ax, bx) > x0 + size + R || Math.max(ay, by) < y0 - R || Math.min(ay, by) > y0 + size + R) continue;
+      classify(line, k); if (V.mode[k] !== "slope") continue;
+      const lo = (v, o) => Math.max(0, Math.floor((v - R - o) / cell)), hi = (v, o) => Math.min(n - 1, Math.ceil((v + R - o) / cell)), L = Math.sqrt(L2), ox = (by - ay) / L * V.side[k], oy = -(bx - ax) / L * V.side[k];
+      for (let j = lo(Math.min(ay, by), y0), j1 = hi(Math.max(ay, by), y0); j <= j1; j++) for (let i = lo(Math.min(ax, bx), x0), i1 = hi(Math.max(ax, bx), x0); i <= i1; i++) {
+        const X = x0 + (i + 0.5) * cell - ax, Y = y0 + (j + 0.5) * cell - ay, t = (X * (bx - ax) + Y * (by - ay)) / L2; if ((k === 0 && t < 0) || (k === last && t > 1)) continue;
+        const q = Math.min(1, Math.max(0, t)), D = Math.hypot(X - (bx - ax) * q, Y - (by - ay) * q), at = j * n + i, was = best.get(at); if (was && was[0] <= D) continue;
+        const wide = V.wide[k] + (V.wide[k + 1] - V.wide[k]) * q; best.set(at, [D, X * ox + Y * oy >= 0 ? D : -D, wide, ax + (bx - ax) * q, ay + (by - ay) * q, ox, oy]);
+      }
     }
   }
+  for (const [i, [, d, wide, x, y, ox, oy]] of best) if (wide > 1 && d > -10 && d <= wide) put(i, d / wide, wide, x + ox * wide, y + oy * wide);
+}
+/** Las piedras del talud, sembradas una vez: [x, y, radio px, tinta, vértice, del canto (0) al pie (1), radio m, base]. Una capa de BASE, fila por fila y
+ *  trabada, que no deja ver el suelo, y encima las sueltas (`perM2`). Ninguna pisa el piso: cada una se corre afuera lo que mide. */
+export function riprapStones(line) {
+  if (line._rocks) return line._rocks;
+  const rocks = [], segStart = [], ppm = W.PX_PER_M, [r0, r1] = RR.rockM, G = RR.base, rows = Math.ceil(RR.slopeWM / G.stepM), debt = Array.from({ length: rows }, (_, j) => (j % 2) / 2); let owed = 0;
+  for (let i = 0; i + 3 < line.pts.length; i += 2) {
+    segStart.push(rocks.length);
+    const ax = line.pts[i], ay = line.pts[i + 1], bx = line.pts[i + 2], by = line.pts[i + 3], len = Math.hypot(bx - ax, by - ay);
+    const V = riprapGeom(line), j = i / 2; classify(line, j); if (V.mode[j] === "wall" || !len) continue;
+    // abren con la curva: hacia afuera van por la normal de cada vértice, y son las que pide el área del abanico
+    const out = -V.side[j], wa = V.wide[j], wb = V.wide[j + 1], far = (d) => Math.hypot(bx + V.nx[j + 1] * out * wb * d - ax - V.nx[j] * out * wa * d, by + V.ny[j + 1] * out * wb * d - ay - V.ny[j] * out * wa * d);
+    const put = (q, d, rM, h, base) => {
+      const wide = wa + (wb - wa) * q, mx = V.nx[j] + (V.nx[j + 1] - V.nx[j]) * q, my = V.ny[j] + (V.ny[j + 1] - V.ny[j]) * q, clear = rM * RR.clearK * ppm; if (wide < clear * 1.2) return;
+      const off = out * (clear + d * Math.max(0, wide - clear)); rocks.push([ax + (bx - ax) * q + mx * off, ay + (by - ay) * q + my * off, rM * ppm, ROCKS[(h * ROCKS.length) | 0], j, Math.abs(off) / wide, rM, base]);
+    };
+    for (let r = 0; r < rows; r++) {
+      const d = r / (rows - 1); if (wa * rows / (RR.slopeWM * ppm) < r - 1) break;
+      for (debt[r] += far(d) / ppm / G.stepM; debt[r] >= 1; debt[r]--) { const h = hash01(ax * 3.1 + ay * 7.7 + r * 41.3 + debt[r] * 5.9), h2 = hash01(h * 733 + r); put(h * 0.9 + 0.05, d, G.rM * (0.86 + h2 * 0.28), h2, true); }
+    }
+    const due = (len + far(1)) / 2 * (wa + wb) / 2 / ppm ** 2 * RR.perM2 + owed, count = Math.floor(due); owed = due - count;
+    for (let k = 0; k < count; k++) { const h = hash01(ax * 7.13 + ay * 3.71 + k * 91.7), h2 = hash01(h * 977 + k); put(hash01(h2 * 313 + k), (rocks.length * 0.618034 + h * 0.05) % 1, (r0 + (r1 - r0) * h2) / 2, h2, false); }
+  }
   segStart.push(rocks.length);
-  line._segStart = segStart; line._path = flatPath(line.pts, false); line._aabb = flatAABB(line.pts);
+  line._segStart = segStart; line._path = flatPath(line.pts, false); line._aabb ??= flatAABB(line.pts);
   return (line._rocks = rocks);
 }
 /** Qué hace la piedra en el vértice `k`: `mode` (`wall` | `slope`), y hacia dónde queda la tierra. */
-export function riprapAt(line, k) { classify(line, k); const V = line._v; return { mode: V.mode[k], nx: V.nx[k] * V.side[k], ny: V.ny[k] * V.side[k] }; }
+export function riprapAt(line, k) { classify(line, k); const V = line._v; return { mode: V.mode[k], nx: V.nx[k] * V.side[k], ny: V.ny[k] * V.side[k], wide: V.wide[k] }; }
 function paintRiprap(line, view) {
   riprapStones(line);
   // en la textura del suelo 3D sólo va el lecho: las piedras son de la escena (`three/coastRocks.js`)
@@ -227,38 +262,6 @@ function paintRiprap(line, view) {
     ctx.restore();
   }
   paintWall(line, x0, y0, x1, y1);
-  // el lecho con su altura, en tiras a lo ancho (de lo bajo a lo alto)
-  const N = RR.acrossN, us = Array.from({ length: N + 1 }, (_, j) => -1 + 2 * j / N);
-  const at = (k, u) => {
-    const m = V.mode[k], s = V.side[k], d = (u + 1) / 2 * wide, x = p[k * 2] - V.nx[k] * s * d, y = p[k * 2 + 1] - V.ny[k] * s * d;
-    return lifted(x, y, riprapZ(m, u));
-  };
-  const strips = [];
-  for (let k = 0; k + 1 < n; k++) {
-    if (!seen(k) && !seen(k + 1)) continue;
-    classify(line, k); classify(line, k + 1); if (V.mode[k] === "wall") continue;
-    for (let j = 0; j < N; j++) {
-      const zm = (riprapZ(V.mode[k], us[j]) + riprapZ(V.mode[k], us[j + 1])) / 2;
-      strips.push([zm, k, j]);
-    }
-  }
-  // UN RELLENO POR ALTURA Y TINTA, no uno por tira: la altura de una tira sólo depende de su modo y de
-  // su lugar a lo ancho, así que hay a lo sumo 2·N alturas distintas y el orden de lo bajo a lo alto
-  // se conserva entero. Antes era un `fill` por tira, cientos por cuadro.
-  strips.sort((A, B) => A[0] - B[0]);
-  let g = 0;
-  while (g < strips.length) {
-    const zm = strips[g][0], fills = new Map();
-    for (; g < strips.length && strips[g][0] === zm; g++) {
-      const [, k, j] = strips[g];
-      const u0 = us[j], u1 = us[j + 1], a = at(k, u0), b = at(k + 1, u0), c = at(k + 1, u1), d = at(k, u1);
-      // la cara que mira al mar (u creciente, bajando) en la tinta del costado; la de tierra, en la del lecho
-      const ink = riprapZ(V.mode[k], u1) < riprapZ(V.mode[k], u0) ? RR.bedSide : RR.bed;
-      let P2 = fills.get(ink); if (!P2) fills.set(ink, (P2 = new Path2D()));
-      P2.moveTo(a[0], a[1]); P2.lineTo(b[0], b[1]); P2.lineTo(c[0], c[1]); P2.lineTo(d[0], d[1]);   // sin cierre: sólo se rellena
-    }
-    for (const [ink, P2] of fills) { ctx.fillStyle = ink; ctx.fill(P2); }
-  }
   // las piedras: cada una de su asiento a su copa, de lo bajo a lo alto
   // …y sólo las de los TRAMOS a la vista: recorrer las miles de la escollera entera por cuadro para
   // quedarse con seiscientas era la mitad de lo que costaba (`_segStart`: dónde empieza cada tramo)
@@ -314,11 +317,14 @@ export function edgeRails(line) {
     // en la punta de un malecón la baranda sigue SU círculo, con el tubo doblado: un tramo corto en cada punto y el paral donde toca
     const h = (W.PUNTA.heads || []).find((h) => Math.hypot(line.pts[k * 2] - h.x, line.pts[k * 2 + 1] - h.y) < h.r + 0.05);
     if (h) { const dx = line.pts[k * 2] - h.x, dy = line.pts[k * 2 + 1] - h.y, q = (h.r - R.insideM * ppm) / (Math.hypot(dx, dy) || 1); x = h.x + dx * q; y = h.y + dy * q; }
-    if (e.mode === "wall" || k > (line.railN ?? Infinity) || barred(line.pts[k * 2] + e.nx * 2.5 * ppm, line.pts[k * 2 + 1] + e.ny * 2.5 * ppm)) { run = null; continue; }
+    if (e.mode === "wall" || barred(line.pts[k * 2] + e.nx * 2.5 * ppm, line.pts[k * 2 + 1] + e.ny * 2.5 * ppm)) { run = null; continue; }
     if (!run) { runs.push((run = [[x, y]])); last = 0; continue; }
     if (h) { const [a, b] = run[run.length - 1]; last += Math.hypot(x - a, y - b); const post = last >= R.postEveryM * ppm; run.push([x, y, !post]); if (post) last = 0; continue; }
-    const [px, py] = run[run.length - 1], d = Math.hypot(x - px, y - py), turn = k + 1 < n && Math.abs(e.nx * riprapAt(line, k + 1).ny - e.ny * riprapAt(line, k + 1).nx) > 0.45;
-    if (d >= R.postEveryM * ppm || turn || tail) run.push([x, y]);
+    // el tubo dobla con el canto: un punto donde la recta se le separaría, y el paral cada tanto o en la esquina
+    const [px, py] = run[run.length - 1], d = Math.hypot(x - px, y - py); if (d < 0.6 && !tail) continue;
+    const nx = k + 1 < n ? riprapAt(line, k + 1) : e, corner = Math.abs(e.nx * nx.ny - e.ny * nx.nx) > 0.45, X = k + 1 < n ? line.pts[k * 2 + 2] + nx.nx * R.insideM * ppm : x, Y = k + 1 < n ? line.pts[k * 2 + 3] + nx.ny * R.insideM * ppm : y;
+    const bend = Math.abs((x - px) * (Y - py) - (y - py) * (X - px)) / (Math.hypot(X - px, Y - py) || 1) > 0.12, post = last + d >= R.postEveryM * ppm || corner || tail;
+    if (post || bend) { run.push([x, y, !post]); last = post ? 0 : last + d; }
   }
   return (line._rails = runs.filter((r) => r.length > 1));
 }
@@ -787,7 +793,7 @@ function paintMonument(mo, ppm, view = null) {
   }
   if (mo.kind === "letters") {
     // la plazoleta, en el suelo; las letras se levantan y van con los cuerpos
-    if (mo.oval) { ctx.beginPath(); ctx.ellipse(0, 0, mo.oval[0], mo.oval[1], 0, 0, Math.PI * 2); ctx.fillStyle = C.plaza; ctx.fill(); ctx.strokeStyle = C.plazaEdge; ctx.lineWidth = 2; ctx.stroke(); }
+    if (mo.oval) { mo._ovalP ??= (() => { const P = new Path2D(); P.ellipse(0, 0, mo.oval[0], mo.oval[1], 0, 0, Math.PI * 2); return P; })(); paintManta(mo._ovalP, M.fan, 0, 0, Math.PI / 2); }
     else if (mo.r) { ctx.beginPath(); ctx.arc(0, 0, mo.r, 0, Math.PI * 2); ctx.fillStyle = C.plaza; ctx.fill(); ctx.strokeStyle = C.plazaEdge; ctx.lineWidth = 2; ctx.stroke(); }
     // su sombra en la plazoleta: la misma silueta, corrida por el sol
     const sh = sunShadow(C.liftM), ca = Math.cos(-(mo.ang || 0)), sa = Math.sin(-(mo.ang || 0));
@@ -828,11 +834,11 @@ function drawPunta(view, t = 0) {
     // el parqueo: la acera de la calle que rodea la bahía y el segmento que cuelga de ella, del mismo
     // concreto; encima la lente roja. La bahía y su caño van después de las calles (drawPuntaStreetside)
     if (q.ring) { if (!q._ringP) q._ringP = flatPath(q.ring, true); if (!paintBandFloor("punta_parque", q._ringP, view)) { ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); } }
-    // el rojo lleva el MISMO mosaico que el malecón que lo rodea: la misma retícula de baldosas, en el
-    // marco de esa banda, para que las juntas sigan de un piso al otro
+    // el rojo es el de los adornos de la explanada del Faro: el mismo ladrillito y su orla
     if (!q._bed) q._bed = flatPath(q.bed, true);
-    ctx.fillStyle = M.figures.ink; ctx.fill(q._bed);
-    if (band) paintMaleconPattern(ctx, band, view, M.figures.mosaic, q._bed, BALDOSA_PX);
+    q._mid ??= (() => { const b = flatAABB(q.bed); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; })();
+    ctx.save(); if (band) ctx.clip(band._floor ??= flatMultiPath(band.polys?.length ? band.polys : [band.poly]), "evenodd");   // nunca fuera del piso
+    paintManta(q._bed, M.fan, ...q._mid, (band?.ang || 0) + Math.PI / 2); ctx.restore();
   }
   // la acera que rodea las bahías sueltas (la del Faro), antes de la calle como la del parqueo
   for (const q of P.bays || []) { if (!q.ring || !seenPts(view, q, q.ring)) continue; if (!q._ringP) q._ringP = flatPath(q.ring, true); if (!paintEsplanade(q._ringP)) { ctx.fillStyle = MATERIALS.street.acera; ctx.fill(q._ringP); } }

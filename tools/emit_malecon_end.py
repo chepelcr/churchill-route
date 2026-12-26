@@ -155,9 +155,50 @@ def surface(T, x, y):
     return int(t["_g"][int((y - t["y"]) // CELL), int((x - t["x"]) // CELL)])
 
 
+def islets(lenses, sea):
+    """LAS ISLITAS ROJAS: cada una con su dibujo —a unas, el lado de la playa les queda en baldosa— y la orilla del piso ES el arco de la
+    figura entera, sin los escalones del trazo, así lo rojo no se sale; entre una y otra, recta. Devuelve la orilla."""
+    lenses = [q for q in lenses if q.get("bed")]
+    whole = np.array(max((q for q in lenses if q["kind"] == "lens"), key=lambda q: np.ptp(np.array(q["bed"]).reshape(-1, 2), axis=0)[1])["bed"], float).reshape(-1, 2)
+    for q in lenses:
+        b = np.array(q["bed"], float).reshape(-1, 2)
+        bed = whole + b.min(0) - whole.min(0) if q["kind"] == "lens" else b     # la del parqueo es más grande, y ya viene entera
+        x0, x1 = bed[:, 0].min(), bed[:, 0].max()
+        i, j = int(np.nonzero(sea[:, 0] < x0 + 1)[0][-1]), int(np.nonzero(sea[:, 0] > x1 + 1)[0][0])
+        # el hombro de cada lado: donde la recta de la acera topa con la islita
+        a, c = sea[i], sea[j]
+        v = (c - a) / np.linalg.norm(c - a)
+        off = (bed - a) @ np.array([-v[1], v[0]])
+        out = off > 0.3
+        run = []
+        for start in (k for k in range(len(bed)) if out[k] and not out[k - 1]):          # el tramo más largo del lado del mar
+            one = [bed[(start + k) % len(bed)] for k in range(next(k for k in range(1, len(bed) + 1) if not out[(start + k) % len(bed)]))]
+            run = one if len(one) > len(run) else run
+        arc = np.array(run if run[0][0] < run[-1][0] else run[::-1])
+        if q["kind"] != "lens":                                        # la del parqueo: hasta su punta, y de ahí directo a la acera
+            arc = arc[:int(np.argmax(arc[:, 0])) + 1]
+        sea = np.concatenate([sea[:i + 1][sea[:i + 1][:, 0] < arc[0][0] - 1], arc, sea[j:]])
+    # lo que queda entre islitas, sin los escalones de un píxel
+    keep, k = [0], 0
+    while k < len(sea) - 1:
+        far = k + 1
+        while far + 1 < len(sea):
+            p, w = sea[k], sea[far + 1] - sea[k]
+            mid = sea[k + 1:far + 1] - p
+            if np.abs(mid[:, 0] * w[1] - mid[:, 1] * w[0]).max() / np.linalg.norm(w) > (0.15 if any(np.array(q["bed"][0::2]).min() < p[0] < np.array(q["bed"][0::2]).max() for q in lenses) else 0.9):
+                break
+            far += 1
+        keep.append(far)
+        k = far
+    return sea[keep]
+
+
+GUTTER = 4      # px del caño, que pinta la calle (`streets.js → CANO_PX`)
+
+
 def park_slope(M, K, T):
-    """EL FRENTE DEL PARQUE DEL MUELLERO: de la acera baja un talud de piedras, como el del Faro; al pie, una franja verde, y después la playa.
-    Devuelve los nombres de los mosaicos cuyas palmas se corrieron a la franja."""
+    """EL FRENTE DEL PARQUE DEL MUELLERO: de la acera baja un talud de piedras, como el del Faro, y al pie, la playa.
+    Devuelve los nombres de los mosaicos cuyas palmas se corrieron al pie de las piedras."""
     P, m = M["punta"], M["meta"]["pxPerMeter"]
     P["riprap"] = [r for r in P["riprap"] if r["id"] != K["id"]]
     P["greens"] = [g for g in P["greens"] if g.get("id") != K["id"]]
@@ -173,7 +214,7 @@ def park_slope(M, K, T):
         along = (b - a) / np.linalg.norm(b - a)
         off = np.array([-along[1], along[0]])
         h = len(Q) // 2
-        near, sea = Q[:h], Q[h:][::-1]
+        near, sea = Q[:h], islets(P["muellero"]["pancitas"], Q[h:][::-1])
         lot = next(p for p in P["muellero"]["pancitas"] if p["kind"] == "parking")["bay"][2]
         i0 = int(np.nonzero(sea[:, 0] >= lot + N["pastM"] * m)[0][0])
         first, thin = sea[i0], wide / 2 + N["walkM"] * m
@@ -187,15 +228,31 @@ def park_slope(M, K, T):
         new = np.concatenate([near[(near - a) @ along < S1], curve[::-1], sea[:i0][::-1]])
         band["polys"][0] = flat1(new)
         band.update(x1=int(new[:, 0].max()) + 1, y0=int(new[:, 1].min()))
-        M["beaches"].append([int(v) for v in np.concatenate([curve, rest, turn, sea[i0:][::-1]]).reshape(-1)])
-        tip = sea[-1]
-        M["beaches"].append([int(v) for v in np.concatenate([[b], turn[:1], [tip + (0, 4), tip + (62, -14), tip + (62, -52)]]).reshape(-1)])
-        for o in M["signs"]:                                         # la banca que quedó en la piedra, a la orilla de la acera
+        # (las del mundo se rellenan todas juntas en «evenodd»: dos encimadas se borran)
+        P["sands"].append({"pts": flat1(np.concatenate([curve, rest, turn, sea[i0:][::-1]]))})
+        # de la esquina en adelante la playa llega hasta la acera de la calle de tierra, que sigue la orilla hasta su final
+        lane = [np.array(r["pts"], float).reshape(-1, 2) for t in T.values() for r in t["roads"] if r.get("name") == N["street"] and r["cls"] == N["lane"]]
+        lane = max(lane, key=lambda q: q[:, 0].max())
+        lane = lane if lane[0][0] < lane[-1][0] else lane[::-1]
+        half = next(r["w"] for t in T.values() for r in t["roads"] if r.get("name") == N["street"] and r["cls"] == N["lane"]) / 2 + N["laneWalkM"] * m
+        v = (lane[-1] - lane[0]) / np.linalg.norm(lane[-1] - lane[0])
+        o = np.array([-v[1], v[0]])
+        edge = np.array([lane[0] + s * v + half * o for s in np.arange(0, np.linalg.norm(lane[-1] - lane[0]), 8) if np.linalg.norm(lane[0] + s * v + half * o - b) > thin])
+        P["muellero"]["corner"] = {"b": [float(v) for v in b], "edge": [[round(float(c), 1) for c in q] for q in edge]}
+        P["sands"].append({"pts": flat1(np.concatenate([lane, (edge + o * 46)[::-1], turn[:1]]))})
+        P["x1"] = max(P["x1"], int(edge[-1][0]) + 40)
+        # LA ACERA GRIS VA LIMPIA: ni bancas ni matas ni nada parado, sólo la acera con su guía
+        def clean(o):
             q = np.array([o["x"], o["y"]], float) - a
-            if o["kind"] == "banca" and S1 - 8 < q @ along < last and thin - 6 < q @ off < deep + 40:
-                o["x"], o["y"] = (int(round(v)) for v in a + (q @ along) * along + (thin - 2.5) * off)
+            return S1 < q @ along < last + thin and wide / 2 < q @ off < (deep + 40 if o.get("kind") == "banca" else thin + 3)
+        M["signs"] = [o for o in M["signs"] if not clean(o)]
         for name, t in T.items():
-            if t["x"] > old[:, 0].max() or t["x"] + t["cols"] * CELL < first[0] or t["y"] > old[:, 1].max() or t["y"] + t["rows"] * CELL < old[:, 1].min():
+            for k in ("trees", "lamps"):
+                if any(map(clean, t.get(k, []))):
+                    t[k] = [o for o in t[k] if not clean(o)]
+                    dug.add(name)
+        for name, t in T.items():
+            if t["x"] > old[:, 0].max() + 200 or t["x"] + t["cols"] * CELL < first[0] or t["y"] > old[:, 1].max() or t["y"] + t["rows"] * CELL < old[:, 1].min():
                 continue
             surface(T, t["x"], t["y"])
             g = t["_g"] = t["_g"].copy()
@@ -205,10 +262,13 @@ def park_slope(M, K, T):
                     g[j, i] = Surface.ACERA if (q - a) @ off < thin else Surface.BEACH
                     dug.add(name)
             t["rle"] = encode(g.tobytes())
-        mid = wide / 2 + N["walkM"] * m / 2 + N["guideInM"] * m
-        guide = [a + s * along + mid * off for s in np.arange(S1 + 4, last, 8)] + [b + mid * (np.cos(t) * off + np.sin(t) * along) for t in np.linspace(0, N["turnRad"], 12)]
+        mid = wide / 2 + (GUTTER + N["walkM"] * m) / 2        # al medio de lo que se ve de acera: del caño a la arena
+        guide = [a + s * along + mid * off for s in np.arange(S1, last, 8)] + [b + mid * (np.cos(t) * off + np.sin(t) * along) for t in np.linspace(0, N["turnRad"], 12)]
         P["tactile"] = [{"pts": flat1(guide)}]
-        P["muellero"]["shore"] = flat1(np.concatenate([sea[:i0], curve, rest, turn[:4]]))
+        # EL ESCALONCITO ENTRE LA ACERA Y LA PLAYA, con su bordillo claro a la orilla
+        lip = thin - N["curbM"] * m / 2
+        P["curb"] = [{"pts": flat1([a + s * along + lip * off for s in np.arange(S1, last, 8)] + [b + lip * (np.cos(t) * off + np.sin(t) * along) for t in np.linspace(0, N["turnRad"], 12)]), "w": round(N["curbM"] * m, 2)}]
+        P["muellero"]["shore"] = flat1(np.concatenate([sea[:i0], curve, rest, turn]))
         P["muellero"]["railEnd"] = flat1(curve[-1])
     Q = np.array(P["muellero"]["shore"], float).reshape(-1, 2)      # la orilla del mar, de oeste a este
     Q = Q[(Q[:, 0] > Q[0][0] + K["fromM"] * m)]
@@ -221,10 +281,70 @@ def park_slope(M, K, T):
     d = np.gradient(soft, axis=0)
     out = np.stack([-d[:, 1], d[:, 0]], 1) / np.linalg.norm(d, axis=1)[:, None]
     flat = lambda q: [round(float(v), 1) for v in np.asarray(q).reshape(-1)]  # noqa: E731
-    P["riprap"].append({"id": K["id"], "w": P["riprap"][0]["w"], "mode": "slope", "land": -1, "railN": int(np.argmin(np.linalg.norm(E - np.array(P["muellero"]["railEnd"]), axis=1))), "pts": flat(E)})
-    near, far = K["stonesM"] * m, (K["stonesM"] + K["greenM"]) * m
-    k = np.clip(np.minimum(u, u[-1] - u) / (K["taperM"] * m), 0, 1)[:, None]
-    P["greens"].append({"id": K["id"], "type": "park", "pts": flat(np.concatenate([soft + out * near * 0.8, (soft + out * (near + (far - near) * k))[::-1]]))})
+    # LAS PIEDRAS TERMINAN CON LA BARANDA; de ahí en adelante la playa sube hasta la acera
+    end = int(np.argmin(np.linalg.norm(E - np.array(P["muellero"]["railEnd"]), axis=1)))
+    P["riprap"].append({"id": K["id"], "w": P["riprap"][0]["w"], "mode": "slope", "land": -1, "taperM": K["taperM"], "pts": flat(E[:end + 1])})
+    near, far = K["stonesM"] * m, (K["stonesM"] + 5) * m
+    # EL RÁSTER SIGUE LA LÍNEA: afuera del canto es playa —ahí baja el terreno, con las piedras— y adentro, piso; sin eso quedaban repisas y picos
+    b, D = np.array(P["muellero"]["corner"]["b"]), np.array(P["muellero"]["corner"]["edge"])
+    n0 = len(E)
+    line = np.concatenate([E, D])
+    best = {}
+    for k in range(len(line) - 1):
+        p, q = line[k], line[k + 1]
+        v = q - p
+        L = float(v @ v)
+        if L < 1e-6:
+            continue
+        lo, hi = np.floor((np.minimum(p, q) - 44) / CELL).astype(int), np.ceil((np.maximum(p, q) + 44) / CELL).astype(int)
+        gx, gy = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1))
+        c = np.stack([gx.ravel(), gy.ravel()], 1)
+        w0 = (c + 0.5) * CELL - p
+        t = np.clip(w0 @ v / L, 0, 1)
+        r = w0 - t[:, None] * v
+        dist, out_ = np.linalg.norm(r, axis=1), w0 @ np.array([-v[1], v[0]]) / L ** 0.5
+        for cell, dd, oo in zip(map(tuple, c[dist < 44]), dist[dist < 44], out_[dist < 44]):
+            if dd < best.get(cell, (99,))[0] - 1e-6:
+                best[cell] = (dd, oo, k)
+    for name, t in T.items():
+        surface(T, t["x"], t["y"])
+        g = t["_g"] = t["_g"].copy()
+        cx, cy, touched = t["x"] // CELL, t["y"] // CELL, False
+        for (x, y), (dd, oo, k) in best.items():
+            if not (0 <= x - cx < t["cols"] and 0 <= y - cy < t["rows"]):
+                continue
+            c = g[y - cy, x - cx]
+            new = c
+            if oo > 0 and (c in (Surface.MALECON, Surface.ACERA, Surface.LAND) or (c == Surface.ROAD and k >= n0)):
+                new = Surface.BEACH
+            elif oo <= 0 and dd < 12 and c == Surface.BEACH:
+                new = Surface.ACERA if k >= end else Surface.MALECON
+            if new != c:
+                g[y - cy, x - cx] = new
+                touched = True
+        if touched:
+            t["rle"] = encode(g.tobytes())
+            dug.add(name)
+    P["flush"] = [P["flush"][0], [int(P["muellero"]["railEnd"][0]) - 60, int(D[-1][0]) + 60]]
+    # …y en el Paseo, de la vuelta del parqueo al muelle, lo que el ráster del piso se pasaba de su dibujo también es playa
+    x0, x1, X, Yb = P["flush"][0][0] + 40, E[0][0] - 6, [], []
+    paved = [np.array(p, float).reshape(-1, 2) for k in M["malecon"] for p in (k.get("polys") or [k["poly"]]) if k["x1"] > x0 and k["x0"] < x1]
+    for x in np.arange(x0, x1, CELL):
+        ys = [a[1] + (c[1] - a[1]) * (x - a[0]) / (c[0] - a[0]) for q in paved for a, c in zip(q, np.roll(q, -1, axis=0)) if min(a[0], c[0]) <= x < max(a[0], c[0])]
+        if ys:
+            X.append(x)
+            Yb.append(max(ys))
+    for name, t in T.items():
+        if t["x"] > x1 or t["x"] + t["cols"] * CELL < x0:
+            continue
+        surface(T, t["x"], t["y"])
+        g = t["_g"] = t["_g"].copy()
+        for j, i in np.argwhere(np.isin(g, (Surface.MALECON, Surface.LAND, Surface.ACERA))):
+            x, y = t["x"] + (i + 0.5) * CELL, t["y"] + (j + 0.5) * CELL
+            if x0 < x < x1 and 0 < y - np.interp(x, X, Yb) < 60:
+                g[j, i] = Surface.BEACH
+                dug.add(name)
+        t["rle"] = encode(g.tobytes())
     hit = []
     for name, t in T.items():
         for o in t.get("palms", []):
@@ -252,7 +372,7 @@ def main():
         with open(os.path.join(folder, name), encoding="utf-8") as fh:
             head = fh.read(200)
         a = json.loads("{" + head[1:head.index('"rle"')].rstrip(", ") + "}")
-        if a["x"] < band["x1"] and a["x"] + a["cols"] * 5 > band["x0"] and a["y"] < band["y1"] and a["y"] + a["rows"] * 5 > band["y0"]:
+        if a["x"] < band["x1"] + 900 and a["x"] + a["cols"] * 5 > band["x0"] and a["y"] < band["y1"] and a["y"] + a["rows"] * 5 > band["y0"]:
             with open(os.path.join(folder, name), encoding="utf-8") as fh:
                 T[name] = json.load(fh)
     # la punta de más al este de la calle asfaltada, y su rumbo ahí
@@ -328,5 +448,66 @@ def main():
     print(f"[malecón] {n} celdas vuelven a ser playa")
 
 
+def straight_sea(K):
+    """LA ORILLA DEL PACÍFICO, SIN QUIEBRES. Donde la arena se cortaba en escuadra —el final de una ampliación de la playa— el mar entraba de golpe;
+    ahí la playa se alarga y llega en diagonal, a lo sumo `easeK` más empinada que el rumbo de la costa. Sólo suma arena."""
+    path, folder = os.path.join(WORLD2D_DIR, "manifest.json"), os.path.join(WORLD2D_DIR, "tiles")
+    with open(path, encoding="utf-8") as fh:
+        M = json.load(fh)
+    T, (x0, x1), ys = {}, K["x"], K["y"]
+    for name in sorted(os.listdir(folder)):
+        with open(os.path.join(folder, name), encoding="utf-8") as fh:
+            head = fh.read(200)
+        a = json.loads("{" + head[1:head.index('"rle"')].rstrip(", ") + "}")
+        if a["x"] < x1 and a["x"] + a["cols"] * CELL > x0 and a["y"] < ys[1] and a["y"] + a["rows"] * CELL > ys[0]:
+            with open(os.path.join(folder, name), encoding="utf-8") as fh:
+                T[name] = t = json.load(fh)
+            t["_g"] = np.frombuffer(bytes(decode(t["rle"])), np.uint8).reshape(t["rows"], t["cols"]).copy()
+    X = np.arange(x0, x1, CELL)
+    rows = (ys[1] - ys[0]) // CELL
+    big = np.zeros((rows, len(X)), np.uint8)
+    spots = {}
+    for name, t in T.items():
+        i, j = (t["x"] - x0) // CELL, (t["y"] - ys[0]) // CELL
+        a0, b0, a1, b1 = max(0, i), max(0, j), min(len(X), i + t["cols"]), min(rows, j + t["rows"])
+        big[b0:b1, a0:a1] = t["_g"][b0 - j:b1 - j, a0 - i:a1 - i]
+        spots[name] = (i, j, a0, b0, a1, b1)
+    # la orilla: lo último de arena viniendo de tierra; un pedazo suelto en el agua no cuenta
+    wet = big == Surface.WATER
+    edge = np.array([next((r for r in range(rows - 1, 0, -1) if big[r, c] == Surface.BEACH), 0) for c in range(len(X))], float)
+    trend = np.convolve(np.pad(edge, 300, mode="reflect", reflect_type="odd"), np.ones(601) / 601, "valid")
+    r = edge - trend
+    for order in (range(1, len(r)), range(len(r) - 2, -1, -1)):
+        for c in order:
+            r[c] = max(r[c], r[c - 1 if order.step > 0 else c + 1] - K["easeK"])
+    want = np.maximum(edge, np.convolve(np.pad(trend + r, 20, mode="edge"), np.ones(41) / 41, "valid"))
+    fill = wet & (np.arange(rows)[:, None] <= want[None, :]) & (np.arange(rows)[:, None] > edge[None, :] - 2)
+    big[fill] = Surface.BEACH
+    for q in K["strays"]:                                             # un cliente que había quedado en el agua, con su pedazo de piso: a la playa
+        who = next(c for c in M["customers"] if c["id"] == q["id"])
+        i, j, h = (who["x"] - x0) // CELL, (who["y"] - ys[0]) // CELL, 12
+        spot = big[j - h:j + h, i - h:i + h]
+        spot[spot == Surface.ROAD] = Surface.WATER
+        who["y"] = int(ys[0] + (edge[i] - q["insideM"] * M["meta"]["pxPerMeter"] / CELL) * CELL)
+    for name, t in T.items():
+        i, j, a0, b0, a1, b1 = spots[name]
+        t["_g"][b0 - j:b1 - j, a0 - i:a1 - i] = big[b0:b1, a0:a1]
+        t["rle"] = encode(t["_g"].tobytes())
+        with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+            json.dump(bare(t), fh, ensure_ascii=False, separators=(",", ":"))
+    P, runs = M["punta"], np.flatnonzero(np.diff(np.concatenate([[0], (want - edge > 0.5).astype(int), [0]])))
+    for a, b in zip(runs[::2], runs[1::2]):
+        if b - a > 3:
+            pts = [(X[c], ys[0] + (edge[c] - 1) * CELL) for c in range(a, b)] + [(X[c], ys[0] + (want[c] + 1) * CELL) for c in range(b - 1, a - 1, -1)]
+            P["sands"].append({"pts": [round(float(v), 1) for q in pts for v in q]})
+            P["x1"] = max(P["x1"], int(X[b - 1]) + 10)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(M, fh, ensure_ascii=False, separators=(",", ":"))
+    print(f"[orilla] {int(fill.sum())} celdas de playa; quiebre más grande {np.abs(np.diff(edge)).max():.0f} -> {np.abs(np.diff(want)).max():.0f} celdas")
+
+
 if __name__ == "__main__":
     main()
+    if "--emit" in sys.argv:
+        with open(DOC, encoding="utf-8") as fh:
+            straight_sea(json.load(fh)["shoreline"])

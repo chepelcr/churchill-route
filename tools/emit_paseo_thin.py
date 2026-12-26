@@ -400,7 +400,7 @@ def main():
             c["x"], c["y"] = (int(round(v)) for v in at(c["x"], wide + 34))
     pt["townBlocks"] = town_blocks(T, off, foot[0], C[-1][0], kerb)
     print(f"[paseo] {len(pt['townBlocks'])} cuadras con su acera de color")
-    pt["flush"] = [int(round(side - r)), band["x1"] - 40]    # de la vuelta del parqueo al Muelle de Cruceros la arena llega al ras de la acera
+    pt["flush"] = [[int(round(side - r)), band["x1"] - 40]]    # de la vuelta del parqueo al Muelle de Cruceros la arena llega al ras de la acera
     pt["thin"] = {**{k: v for k, v in K.items() if not k.startswith("_")}, "stripes": [int(round(foot[0])), int(round(side - r))]}
     for name, t in T.items():
         with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:

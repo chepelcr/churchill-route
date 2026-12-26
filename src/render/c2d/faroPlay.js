@@ -4,7 +4,7 @@ import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
 import { FARO } from "../../domain/faro.js";
 import { sink3d } from "../sink3d.js";
-import { faroKarts, jumpBody, trampolineAt, trampolineFolk } from "../../game/faroPlay.js";
+import { faroKarts, jumpBody, jumpPose, trampolineAt, trampolineFolk } from "../../game/faroPlay.js";
 import { lookFor } from "../../avatar/people.js";
 import { ctx } from "./gfx.js";
 import { queueBodyLike } from "./bodies.js";
@@ -28,10 +28,13 @@ function frame(R) {
   for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, b = (i + 1) / 40 * TAU, ink = i % 8 < 4 ? I.pad : I.padAlt, q = r - J.padM; R.poly([on(q, a, h + 0.05), on(r + 0.12, a, h + 0.05), on(r + 0.12, b, h + 0.05), on(q, b, h + 0.05)], ink); R.poly([on(r + 0.12, a, h - 0.13), on(r + 0.12, a, h + 0.05), on(r + 0.12, b, h + 0.05), on(r + 0.12, b, h - 0.13)], ink); R.poly([on(q, a, h - 0.08), on(q, a, h + 0.05), on(q, b, h + 0.05), on(q, b, h - 0.08)], ink); }
   // la red: parales, el aro de arriba y la malla, con la entrada abierta del lado de la calle
   for (let i = 0; i < J.poles; i++) { const a = (i + 0.5) / J.poles * TAU; R.line([on(r + 0.2, a, h - 0.4), on(r + 0.2, a, top)], 0.17, i % 2 ? I.padAlt : I.pad); R.line([on(r + 0.2, a, top), on(r + 0.2, a, top + 0.1)], 0.24, I.ring); }
-  tube(top, 0.07, I.ring, r + 0.12);
-  const open = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.16;
-  for (let k = 1; k < 5; k++) for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, b = (i + 1) / 40 * TAU; if (!open((a + b) / 2)) R.line([on(r + 0.12, a, h + J.netM * k / 5), on(r + 0.12, b, h + J.netM * k / 5)], 0.022, I.net); }
-  for (let i = 0; i < 80; i++) { const a = i / 80 * TAU; if (!open(a)) R.line([on(r + 0.12, a, h + 0.05), on(r + 0.12, a, top)], 0.018, I.net); }
+  // de poste a poste, recta: el aro y la malla cuelgan de los parales y terminan justo en ellos; la entrada es un vano entero, el de la escalera
+  const at = (i, z) => on(r + 0.2, (i + 0.5) / J.poles * TAU, z), span = (i, k, z) => { const p = at(i, z), q = at(i + 1, z); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, z]; }, door = J.poles - 1, many = 9;
+  for (let i = 0; i < J.poles; i++) {
+    R.line([at(i, top), at(i + 1, top)], 0.07, I.ring); if (i === door) continue;
+    for (let k = 0; k < 5; k++) R.line([at(i, h + 0.05 + (J.netM - 0.05) * k / 5), at(i + 1, h + 0.05 + (J.netM - 0.05) * k / 5)], k ? 0.022 : 0.04, I.net);
+    for (let k = 1; k < many; k++) R.line([span(i, k / many, h + 0.05), span(i, k / many, top)], 0.018, I.net);
+  }
   // la escalerita de la entrada
   for (const e of [-1, 1]) R.line([[r + 0.85, e * 0.36, 0.02], [r + 0.16, e * 0.36, h]], 0.08, I.ring);
   for (let k = 1; k < 5; k++) { const q = k / 5; R.line([[r + 0.85 - 0.69 * q, -0.36, h * q], [r + 0.85 - 0.69 * q, 0.36, h * q]], 0.09, I.ring); }
@@ -46,21 +49,21 @@ function mat(R, dips) {
 }
 const looks = J.folk.map((_, i) => lookFor("puerto", `trampolin${i}`));
 
-const DARK = "#24282e", RUBBER = "#17191d", STEEL = "#b9c0c6", SEAT = "#2d3138";
+const { dark: DARK, rubber: RUBBER, steel: STEEL, seat: SEAT, plate: PLATE, engine: ENGINE, tread: TREAD, brake: BRAKE } = K.parts;
 /** El mismo aparejo con todo `k` veces más grande: el kart se dibuja en sus medidas reales y crece entero. */
 const big = (R, k) => { const m = (p) => p.map((q) => q * k); return { box: (u, v, a, b, l, w, ink) => R.box(u * k, v * k, a * k, b * k, l * k, w * k, ink), obox: (c, a, b, d, ink) => R.obox(m(c), m(a), m(b), m(d), ink), line: (p, w, ink) => R.line(p.map(m), w * k, ink), poly: (p, ink) => R.poly(p.map(m), ink) }; }, Z = K.scaleK;
 function kartBody(R, ink) {
   R.box(0, 0, 0.1, 0.17, 1.55, 0.62, DARK);                                               // la bandeja
-  R.box(0.88, 0, 0.12, 0.3, 0.24, 1.05, ink); R.box(0.66, 0, 0.17, 0.42, 0.34, 0.42, ink); R.box(0.6, 0, 0.42, 0.47, 0.24, 0.3, "#f4f1e6");   // la trompa con su número
-  for (const e of [-1, 1]) { R.box(0, e * 0.52, 0.12, 0.32, 0.86, 0.2, ink); R.box(0, e * 0.52, 0.32, 0.35, 0.8, 0.14, "#f4f1e6"); }
+  R.box(0.88, 0, 0.12, 0.3, 0.24, 1.05, ink); R.box(0.66, 0, 0.17, 0.42, 0.34, 0.42, ink); R.box(0.6, 0, 0.42, 0.47, 0.24, 0.3, PLATE);   // la trompa con su número
+  for (const e of [-1, 1]) { R.box(0, e * 0.52, 0.12, 0.32, 0.86, 0.2, ink); R.box(0, e * 0.52, 0.32, 0.35, 0.8, 0.14, PLATE); }
   R.box(-0.96, 0, 0.18, 0.3, 0.09, 1.15, DARK);
   R.box(-0.2, 0, 0.17, 0.24, 0.46, 0.46, SEAT); R.obox([-0.46, 0, 0.47], [0.04, 0, 0], [0, 0.22, 0], [-0.09, 0, 0.28], SEAT);
   for (const e of [-1, 1]) R.box(-0.24, e * 0.24, 0.2, 0.42, 0.42, 0.05, SEAT);
-  R.box(-0.68, 0.2, 0.17, 0.5, 0.32, 0.3, STEEL); R.box(-0.68, -0.22, 0.17, 0.34, 0.26, 0.24, "#c4392f");
+  R.box(-0.68, 0.2, 0.17, 0.5, 0.32, 0.3, STEEL); R.box(-0.68, -0.22, 0.17, 0.34, 0.26, 0.24, ENGINE);
   R.line([[0.55, 0, 0.3], [0.24, 0, 0.62]], 0.04, STEEL);
 }
 function steer(R) { for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU; R.line([on(0.17, a, 0), on(0.17, b, 0)], 0.035, RUBBER); } R.line([on(0.17, 0, 0), on(0.17, Math.PI, 0)], 0.03, RUBBER); }
-function wheel(R, w) { const r = 0.2, n = 14; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, p = (q, k, y) => [Math.cos(q) * k, y, Math.sin(q) * k]; R.poly([p(a, r, -w), p(b, r, -w), p(b, r, w), p(a, r, w)], i % 2 ? RUBBER : "#22252a"); for (const y of [-w, w]) { R.poly([p(a, r, y), p(b, r, y), p(b, 0.1, y), p(a, 0.1, y)], RUBBER); R.poly([p(a, 0.1, y), p(b, 0.1, y), [0, y, 0]], i % 7 ? STEEL : DARK); } } }
+function wheel(R, w) { const r = 0.2, n = 14; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, p = (q, k, y) => [Math.cos(q) * k, y, Math.sin(q) * k]; R.poly([p(a, r, -w), p(b, r, -w), p(b, r, w), p(a, r, w)], i % 2 ? RUBBER : TREAD); for (const y of [-w, w]) { R.poly([p(a, r, y), p(b, r, y), p(b, 0.1, y), p(a, 0.1, y)], RUBBER); R.poly([p(a, 0.1, y), p(b, 0.1, y), [0, y, 0]], i % 7 ? STEEL : DARK); } } }
 const seen = (v, x, y, m) => x > v.x0 - m && x < v.x1 + m && y > v.y0 - m && y < v.y1 + m;
 const shadowOf = (paint) => { if (sunShadow(1).alpha > 0) paint(); };
 
@@ -69,15 +72,15 @@ export function drawFaroPlay(view, t) {
   const f = W.landmarkById("faro"), ppm = W.PX_PER_M; if (!f || !seen(view, f.x, f.y, 90 * ppm)) return;
   const T = trampolineAt(), walk = state.parkWalk, mine = walk?.play?.kind === "jump" && !walk.play.out;
   if (seen(view, T.x, T.y, 14 * ppm)) {
-    // cinco brincan siempre; quien juega cae en el centro
-    const folk = trampolineFolk(t), dips = folk.map((q) => [q.u, q.v, Math.max(0, -q.B.z) * q.scale]); if (mine && walk.play.body) dips.push([0, 0, Math.max(0, -walk.play.body.z)]);
+    // cinco brincan siempre, cada quien por su pedazo de lona
+    const folk = trampolineFolk(t), dips = folk.map((q) => [q.u, q.v, Math.max(0, -q.B.z) * q.scale]); if (mine && walk.play.body) dips.push([walk.play.body.u, walk.play.body.v2, Math.max(0, -walk.play.body.z)]);
     shadowOf(() => { const s = sunShadow(J.hM); ctx.fillStyle = `rgba(20,28,40,${0.32 * s.alpha})`; ctx.beginPath(); ctx.arc(T.x + s.dx, T.y + s.dy, J.rM * ppm, 0, TAU); ctx.fill(); });
     queueBodyLike({ x: T.x, y: T.y, paint: () => {
       const R = makeRig(ctx, T.x, T.y, 0, ppm, state.cam, "cam", SHADE, J.hM + J.netM);
       R.at(J.hM, () => mat(R, dips));
       folk.forEach((q, i) => {
         const B = q.B, up = B.phase === "air", P = jumpBody(T.x + q.u * ppm, T.y + q.v * ppm, q.ang, B, q.scale), SK = sink3d();
-        if (SK?.avatar?.(q, looks[i], { x: P.x, y: P.y, facing: q.ang, baseM: J.hM + (up ? P.z : P.z * q.scale), scale: q.scale, arms: up && Math.abs(B.spin) > 2.5 ? "carry" : B.z > 0.4 ? "raised" : undefined, seated: up && Math.abs(B.spin) > 2.5, ...(Math.abs(B.lean) > 0.02 ? { basis: P.basis } : {}) })) return;
+        if (SK?.avatar?.(q, looks[i], { x: P.x, y: P.y, facing: q.ang, baseM: J.hM + (up ? P.z : P.z * q.scale), scale: q.scale, arms: "brinco", ph: jumpPose(B), ...(Math.abs(B.lean) > 0.02 ? { basis: P.basis } : {}) })) return;
         paintDancer(R, q.u, q.v, J.hM, { t: 0, rate: 0, ph: Math.PI / 2, jumpM: B.z, scale: q.scale, hue: i * 70, ang: q.ang, owner: q, avatar: looks[i] });
       });
       piece(R, "faro:trampolin", HOME, (R) => R.at(J.hM + 0.1, () => frame(R)));
@@ -98,7 +101,7 @@ export function drawFaroPlay(view, t) {
       const q = k.wheel * 1.3, n = [-0.72, 0, 0.69], w = [0.69, 0, 0.72], c = Math.cos(q), s = Math.sin(q);
       piece(R, "faro:timon", { p: [0.22 * Z, 0, 0.64 * Z], f: [w[0] * c, s, w[2] * c], s: [-w[0] * s, c, -w[2] * s], up: n }, (R) => R.at(0.6 * Z, () => steer(big(R, Z))));
       // la luz de freno
-      if (k.brake) for (const e of [-1, 1]) R.at(0.5 * Z, () => R.box(-1.01 * Z, e * 0.42 * Z, 0.2 * Z, 0.27 * Z, 0.04 * Z, 0.16 * Z, "#ff3b30"));
+      if (k.brake) for (const e of [-1, 1]) R.at(0.5 * Z, () => R.box(-1.01 * Z, e * 0.42 * Z, 0.2 * Z, 0.27 * Z, 0.04 * Z, 0.16 * Z, BRAKE));
       R.flush();
     } });
   }

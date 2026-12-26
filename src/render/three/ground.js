@@ -189,6 +189,8 @@ function strokeCarriageway(g, roads, bays, i, j, n) {
   g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+//: un desnivel de menos que esto (m) entre el piso y la arena no lleva canto
+const SEAM_M = 0.16;
 // LA PARED DEL CORDÓN: marching squares sobre la máscara de la calzada (alfa en `mask`, `KERB_N` por lado, cada
 // muestra en el centro de su celda); cada tramo del borde es un cuadro vertical del piso de abajo al de arriba
 function kerbWalls(mask, i, j, hilly, coast) {
@@ -207,7 +209,7 @@ function kerbWalls(mask, i, j, hilly, coast) {
   const shoreWall = (p, q) => {
     if ([[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => poolAt(p[0] + a, p[1] + b))) return;   // el vaso de una piscina trae sus paredes
     const hung = deck(p[0], p[1]), foot = ([x, y]) => { const t = top(x, y); return Math.min(t, hung ? t - PILE.fasciaM : lowAt(x, y) - 0.3); };
-    const zp = foot(p), zq = foot(q); if (top(p[0], p[1]) - zp < 0.35 && top(q[0], q[1]) - zq < 0.35) return;
+    const zp = foot(p), zq = foot(q); if (top(p[0], p[1]) - zp < 0.3 + SEAM_M && top(q[0], q[1]) - zq < 0.3 + SEAM_M) return;   // al ras: la arena pega con la acera
     faces.quad(surfacePoint(p[0], p[1], zp), surfacePoint(q[0], q[1], zq), surfacePoint(q[0], q[1], top(q[0], q[1])), surfacePoint(p[0], p[1], top(p[0], p[1])), PILE.wall);
   };
   const wall = coast ? shoreWall : (p, q) => faces.quad(
@@ -487,7 +489,7 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     const faces = kerbWalls(mask, w.i, w.j, w.hilly, true), x0 = w.i * CHUNK_PX, y0 = w.j * CHUNK_PX, meshes = [mesh], shared = [];
     const rocks = coastRocks(x0, y0, x0 + CHUNK_PX, y0 + CHUNK_PX, faces, applyLamps);
     if (faces.positions.length) { const m = faces.mesh(wallMaterial); m.castShadow = m.receiveShadow = true; shared.push(m); }
-    if (rocks) shared.push(rocks);
+    shared.push(...rocks);
     return { meshes, texs: [tex], shared };
   }
   // entre el contorno de la arena y el del mar quedaba una tirita de tierra: donde todo alrededor es arena o agua, el piso de arriba no va

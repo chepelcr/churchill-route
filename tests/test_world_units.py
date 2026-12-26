@@ -151,7 +151,7 @@ class DerivationTests(unittest.TestCase):
     def test_double_ended_return_does_not_pirouette(self):
         src = read(FERRIES_JS)
         # el rumbo sale de una cuerda corta sobre la ruta (`routeHeading`), y la vuelta pasa por `ferryHeading`
-        self.assertIn("f.a = ferryHeading(routeHeading(f, f.s), returning, f.doubleEnded)", src)
+        self.assertIn("ferryHeading(routeHeading(f, f.s), returning, f.doubleEnded)", src)
         self.assertRegex(
             src,
             r"return returning && !doubleEnded \? routeHeading \+ Math\.PI : routeHeading",

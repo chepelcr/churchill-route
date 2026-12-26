@@ -50,14 +50,15 @@ class PuntaRegistryTests(unittest.TestCase):
 
     def test_every_use_has_a_material(self):
         punta = self.mat["punta"]
-        pool = json.load(open(os.path.join(ROOT, "src", "assets", "world-props.json"),
-                              encoding="utf-8"))["scenes"]["pool"]["palette"]
         for g in self.doc["balneario"]["grounds"] + self.doc["balneario"]["islands"]:
             if g["use"] != "deck":            # el deck es el del Parque Marino
                 self.assertIn(g["use"], punta["ground"], f"{g['id']}: sin color de suelo")
+        # el tono de una piscina sale de su hondura: el agua es una sola (`water.json → ink.pool`)
+        water = json.load(open(os.path.join(ROOT, "src", "assets", "water.json"), encoding="utf-8"))["ink"]["pool"]
+        shallow, deep = water["depthM"]
+        self.assertLess(shallow, deep)
         for p in self.doc["balneario"]["pools"]:
-            if p.get("zone"):
-                self.assertIn(punta["pool"]["zones"][p["use"]], pool, f"{p['id']}: sin tono de agua")
+            self.assertIn(p["use"], ("pool", "pool-shallow", "pool-deep"), p["id"])
 
     def test_figures_carry_degrees_and_metres(self):
         ml = self.doc["malecon"]

@@ -1,6 +1,7 @@
 // LA COSTA DEL MUNDO: el perfil de `domain/coast.js` por mosaico, guardado mientras el mosaico esté residente. De aquí leen la
 // cota de la arena y del fondo el suelo de cerca, el terreno de lejos, el agua y lo que se para en la playa.
 import WATER from "../assets/water.json" with { type: "json" };
+import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { state } from "../game/state.js";
 import { coastProfile, MEAN_M, tideLift, waterLevel } from "../domain/coast.js";
@@ -8,7 +9,9 @@ import { deckLots, deckRise, insideRing } from "../domain/feriaDeck.js";
 import { deckAt } from "../game/ferries.js";
 import { dockAt, FM } from "../game/ferryDock.js";
 import { onIsle } from "../game/isleWalk.js";
+import { talusCells } from "./c2d/punta.js";
 import { SURFACE } from "../domain/vocabulary.generated.js";
+const CURB = MATERIALS.malecon.curb;
 
 const CELL = W.CELL, T = W.TILE_PX, N = T / CELL, cellM = CELL / W.PX_PER_M, PAD = Math.ceil(WATER.coast.reachM / cellM) + 2, SIDE = N + 2 * PAD;
 /** Lo que se dibuja y pasa por ENCIMA del agua —el tablado de la feria, un ferry amarrado, su plataforma— no es tierra: debajo sigue
@@ -56,12 +59,24 @@ export function coastTile(tc, tr) {
     // entre los malecones del Faro la arena queda baja, para que la marea la cubra hasta las esquinas; en el Paseo, un metro bajo la acera
     const G0 = Math.min(...(W.PUNTA?.greens || []).flatMap((q) => q.pts.filter((_, i) => i % 2 === 0))), low = (x, y) => (Y0(y) ? Math.min(1, Math.max(0, (G0 + 40 - (x0 + x * CELL)) / 120)) : 0), Y0 = (y) => { const Y = y0 + y * CELL; return Y > 18500 && Y < 20600; };
     // el muro termina con las franjas: de la vuelta del parqueo al Muelle de Cruceros (`punta.flush`) la arena sube hasta la acera
-    const [fa, fb] = W.PUNTA?.flush || [Infinity, Infinity], flush = (x, y) => { const X = x0 + x * CELL; return Y0(y) ? Math.min(1, Math.max(0, Math.min(X - fa - 20, fb - X) / 60)) : 0; };
-    F = { ...coastProfile(cls, SIDE, cellM, ground, low, flush), x0, y0, ground, tc, tr };
+    const FL = W.PUNTA?.flush || [], flush = (x, y) => { const X = x0 + x * CELL; let k = 0; if (Y0(y)) for (const [a, b] of FL) k = Math.max(k, Math.min(1, (X - a - 20) / 60, (b - X) / 60)); return k; };
+    // el escaloncito de la acera gris a la playa, con su bordillo (`punta.curb`): se apaga al llegar a la calle de tierra
+    const CB = W.PUNTA?.curb?.[0]?.pts, cx0 = CB?.[0], cx1 = CB?.[CB.length - 2], step = (x) => (CB ? CURB.dropM * Math.min(1, Math.max(0, (x0 + x * CELL - cx0 + 60) / 40)) * Math.min(1, Math.max(0, (cx1 + 30 - x0 - x * CELL) / 50)) : 0);
+    F = { ...coastProfile(cls, SIDE, cellM, ground, low, flush, step), x0, y0, ground, tc, tr };
   }
+  if (any) talus(F);
   fields.set(key, { seen, F });
   for (const k of fields.keys()) { const [a, b] = k.split(":"); if (!W.tileResident((+a + 0.5) * T, (+b + 0.5) * T)) fields.delete(k); }
   return F;
+}
+/** EL TALUD DE PIEDRAS ES TERRENO: del canto del piso la arena baja en diagonal hasta donde pisa la última fila (`punta.js → talusCells`). */
+export const talusFoot = (gz, wideM, foot) => Math.max(gz - wideM * 0.75, Math.min(gz - 0.8, foot));
+function talus(F) {
+  const was = F.low.slice(); talusCells(F.x0, F.y0, SIDE, CELL, (i, d, wide, fx, fy) => {
+    if (F.solid[i] && d > 0.12) return;
+    const a = Math.min(SIDE - 1, Math.max(0, Math.floor((fx - F.x0) / CELL))), b = Math.min(SIDE - 1, Math.max(0, Math.floor((fy - F.y0) / CELL))), gz = F.ground(i % SIDE, (i / SIDE) | 0);
+    F.low[i] = gz - 0.1 + (talusFoot(gz, wide / W.PX_PER_M, was[b * SIDE + a]) - gz + 0.1) * Math.max(0, d);
+  });
 }
 const tileAt = (x, y) => coastTile(Math.floor(x / T), Math.floor(y / T));
 function sample(F, A, x, y) {

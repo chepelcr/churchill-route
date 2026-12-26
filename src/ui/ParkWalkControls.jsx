@@ -18,18 +18,21 @@ import SIM from "../content/simulation.json";
 // el recorrido de la perilla hasta el borde, en fracciones del ancho del aro (`simulation.json → onFoot`)
 const INNER_K = SIM.onFoot.stickInnerK;
 
-// EL BOTÓN DEL TRAMPOLÍN: se mantiene para cargar (o la barra espaciadora), y su anillo dice cuánto va
+// LOS BOTONES DEL TRAMPOLÍN: uno dobla las rodillas mientras se mantiene (o la barra espaciadora) y su anillo dice cuánto va cargado; el otro, en el
+// aire, da la voltereta mientras se mantiene (o la F). La palanca corre a la persona por la lona
 function JumpPad({ play, t }) {
-  const set = (on) => (e) => { e.preventDefault(); if (on) e.currentTarget.setPointerCapture(e.pointerId); play.press = on; };
-  useEffect(() => () => { play.press = false; }, [play]);
+  const hold = (name) => { const set = (on) => (e) => { e.preventDefault(); if (on) e.currentTarget.setPointerCapture(e.pointerId); play[name] = on; }; return { onContextMenu: (e) => e.preventDefault(), onPointerDown: set(true), onPointerUp: set(false), onPointerCancel: set(false), onLostPointerCapture: set(false) }; };
+  useEffect(() => () => { play.press = play.flip = false; }, [play]);
   const body = play.body, note = play.note;
   return <>
     {note && <strong className="jump-note" key={note.key + (note.n || "")} role="status">{t(note.key, { n: note.n })}</strong>}
-    <button type="button" className="btn jump-pad" style={{ "--charge": body?.charge || 0 }} onContextMenu={(e) => e.preventDefault()}
-      onPointerDown={set(true)} onPointerUp={set(false)} onPointerCancel={set(false)} onLostPointerCapture={set(false)}>
-      <span>{t("faro.jump.hold")}</span>{body?.H > 0.3 && <small>{t("faro.jump.height", { m: body.H.toFixed(1) })}</small>}
-    </button>
-    {!(play.best > 2) && <span className="park-walk-help">{t("faro.jump.help")}</span>}
+    <div className="jump-row">
+      <button type="button" className="btn jump-pad" disabled={body?.pad} style={{ "--charge": body?.charge || 0 }} {...hold("press")}>
+        <span>{t("faro.jump.hold")}</span>{body?.H > 0.3 && <small>{t("faro.jump.height", { m: body.H.toFixed(1) })}</small>}
+      </button>
+      <button type="button" className="btn jump-pad jump-flip" {...hold("flip")}><span>{t("faro.jump.flip")}</span></button>
+    </div>
+    {!(play.best > 3) && <span className="park-walk-help">{t("faro.jump.help")}</span>}
   </>;
 }
 

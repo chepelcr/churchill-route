@@ -12,7 +12,7 @@ export function paintPool(p, view, t) {
   if (!aabbInView(p, view, 4)) return;
   if (!p._path) { p._path = flatPath(p.pts, true); }
   ctx.save(); ctx.clip(p._path);
-  if (asTexture()) { ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "#000"; ctx.fill(p._path); ctx.restore(); return; }
+  if (asTexture()) { ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = POOL.wall; ctx.fill(p._path); ctx.restore(); return; }
   ctx.fillStyle = POOL.wall; ctx.fill(p._path);
   // el fondo, visto desde arriba: el contorno corrido por su hondura
   const mid = (POOL.depthM[0] + POOL.depthM[1]) / 2; ctx.fillStyle = POOL.tile; ctx.beginPath();

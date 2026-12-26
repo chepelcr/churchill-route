@@ -953,7 +953,7 @@ export function drawParkWalk(walk, p, veh) {
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
     x: H ? H.x : walk.actor.x, y: H ? H.y : walk.actor.y, facing: walk.actor.ang, baseM: H ? walk.footHeightM - hop.z + H.z : walk.footHeightM, gait: walk.gaitState, basis: H ? H.basis : trip?.basis,
     seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
-    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph, ...(hop && walk.play.tuck && !chair ? { seated: true } : {}), ...(walk.play?.kind === "kart" ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM } : {}),
+    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph ?? walk.armsPh, ...(walk.play?.kind === "kart" ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM } : {}),
     reach: walk.visit?.reach ? { ...playing, ...walk.visit.reach } : walk.transfer?.reach || playing,
   })) return;
   const driver = VEHICLE_REG.driver3d;

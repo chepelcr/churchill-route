@@ -8,7 +8,7 @@ import { tunnelBounds, tunnelSections, tunnelHalfWidth, tunnelTerrainOpen } from
 import { ensureTileCuts, ROAD_ORDER } from "../c2d/cache.js";
 import { drawCentro, drawCentroStreetside } from "../c2d/centro.js";
 import { tuning } from "../../game/tuning.js";
-import { withCanvasContext } from "../c2d/gfx.js";
+import { weatherColors, withCanvasContext } from "../c2d/gfx.js";
 import { drawLandBase, drawSurfaceStyleAceras } from "../c2d/ground.js";
 import { drawMalecon } from "../c2d/malecon.js";
 import { mantaOf } from "../c2d/punta.js";
@@ -78,7 +78,10 @@ function paintDetailedGround(tile, ctx) {
   const roads = [...tile.roads].sort((a, b) => (ROAD_ORDER[a.cls] || 0) - (ROAD_ORDER[b.cls] || 0));
   withCanvasContext(ctx, () => {
     drawLandBase(view, 0);
+    // la playa de La Punta y del Paseo no está en las arenas del mundo: sin ella, de lejos salía color de tierra
+    for (const q of W.PUNTA?.sands || []) if (overlaps(tile, boxOf(q))) fill(ctx, q.pts, weatherColors().sand);
     drawMalecon(view);
+    for (const q of W.PUNTA?.greens || []) if (overlaps(tile, boxOf(q))) fill(ctx, q.pts, MATERIALS.green[q.type]);
     drawCentro(view);
     paintRoads(roads, view, true);
     drawCentroStreetside(view);

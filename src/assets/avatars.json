@@ -4,7 +4,7 @@
   "source": {
     "_note": "De dónde sale la persona: el paquete compartido con Tsuru Account, que viaja en `vendor/`. `tests/test_avatars.py` compara su versión y el SHA-256 de su catálogo con éstos, así que traer otro paquete es una decisión y no un accidente (ver src/avatar/ORIGEN.md). Las medidas del cuerpo, el paso, la silla y los trajes son suyas (`TUNING`); aquí queda lo que es del juego.",
     "repo": "chepelcr/tsuru-design-system",
-    "version": "0.3.1",
+    "version": "0.3.2",
     "catalogSha256": "6cd6da707e59da4e8fe21a07b29d52e0762650c7ae4aaba49aef22656923abad"
   },
   "random": {

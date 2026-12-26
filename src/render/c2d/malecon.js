@@ -18,7 +18,7 @@
 // square to the screen, and paving that ignores that reads as a rug thrown over
 // the coast.
 import { WORLD2D as W } from "../../world2d/index.js";
-import { ACERA_PX, aabbInView, blendPalette, ctx, flatAABB, flatMultiPath, flatPath, hash01 } from "./gfx.js";
+import { ACERA_PX, aabbInView, blendPalette, ctx, flatAABB, flatMultiPath, flatPath, hash01, sandCut, weatherColors } from "./gfx.js";
 import { SURFACE } from "../../domain/vocabulary.generated.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { PX_PER_M } from "../../domain/units.js";
@@ -51,13 +51,12 @@ function bandAABB(B) {
 // is drawn as lines and squares rather than as noise. Clipped to the band and
 // laid in its frame; the loop is bounded to the VIEW, not to the band, because
 // the band is three kilometres long.
-// EL PISO DE LA EXPLANADA DEL FARO es de ladrillito, del mismo tamaño que el de las mantarrayas y en gris. Va como tinta sobre
+// EL PISO ES DE LADRILLITO, del mismo tamaño que el de las mantarrayas: gris en la explanada del Faro (`esplanade`) y color arena en el malecón (`band`). Va como tinta sobre
 // el relleno (el color sigue siendo el del clima), en un mosaico que se repite: son miles de piezas y a trazo no alcanza
-const BR = M.esplanade.bricks, BRICK = MATERIALS.punta.fan.brickM, BN = 8, BPX = 40;
-let bricks = null;
-function brickPattern(ang, x, y) {
-  if (!bricks) {
-    const [L, H] = BRICK.map((q) => Math.round(q * BPX)), cv = document.createElement("canvas"); cv.width = L * BN; cv.height = H * BN;
+const BRICK = MATERIALS.punta.fan.brickM, BN = 8, BPX = 40, bricks = {};
+function brickPattern(style, ang, x, y) {
+  if (!bricks[style]) {
+    const BR = M[style].bricks, [L, H] = BRICK.map((q) => Math.round(q * BPX)), cv = document.createElement("canvas"); cv.width = L * BN; cv.height = H * BN;
     const g = cv.getContext("2d"), w = Math.max(1, BR.jointM * BPX);
     for (let j = 0; j < BN; j++) for (let i = -1; i < BN; i++) {
       const u = i * L + (j % 2) * L / 2, q = hash01(((i + BN) % BN) * 3.7 + j * 11.3);
@@ -65,34 +64,12 @@ function brickPattern(ang, x, y) {
       g.fillStyle = BR.joint; g.fillRect(u, j * H, w, H);
     }
     g.fillStyle = BR.joint; for (let j = 0; j < BN; j++) g.fillRect(0, j * H, cv.width, w);
-    bricks = ctx.createPattern(cv, "repeat");
+    bricks[style] = ctx.createPattern(cv, "repeat");
   }
-  bricks.setTransform(new DOMMatrix().translate(x, y).rotate(ang * 180 / Math.PI).scale(PX_PER_M / BPX));
-  return bricks;
+  bricks[style].setTransform(new DOMMatrix().translate(x, y).rotate(ang * 180 / Math.PI).scale(PX_PER_M / BPX));
+  return bricks[style];
 }
-function paintBricks(path, ang, x, y) { ctx.fillStyle = brickPattern(ang, x, y); ctx.fill(path, "evenodd"); }
-// LA BALDOSA, pieza por pieza, en un mosaico que se repite: tono, bisel, grano y de vez en cuando la estrella de color
-const BD = M.baldosa, TPX = 48;
-let tiles = null;
-function baldosaPattern(ang, x, y) {
-  if (!tiles) {
-    const n = BD.n, cv = document.createElement("canvas"); cv.width = cv.height = n * TPX; const g = cv.getContext("2d"), j = Math.max(1, BD.jointM / M.tileM * TPX);
-    for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) {
-      const X = u * TPX, Y = v * TPX, k = u * 5.3 + v * 17.9;
-      g.fillStyle = BD.tones[Math.floor(hash01(k) * BD.tones.length)]; g.fillRect(X, Y, TPX, TPX);
-      for (let i = 0; i < BD.grain; i++) { g.fillStyle = i % 2 ? BD.lit : BD.dim; g.globalAlpha = 0.5; g.fillRect(X + hash01(k + i * 1.7) * TPX, Y + hash01(k + i * 2.9) * TPX, 1.4, 1.4); } g.globalAlpha = 1;
-      if (u % BD.starEvery === BD.starEvery / 2 && v % BD.starEvery === BD.starEvery / 2) {
-        g.save(); g.translate(X + TPX / 2 + j / 2, Y + TPX / 2 + j / 2); g.fillStyle = BD.star; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = TPX * (i % 2 ? 0.2 : 0.42); g[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } g.fill();
-        g.fillStyle = BD.starIn; g.beginPath(); g.arc(0, 0, TPX * 0.1, 0, Math.PI * 2); g.fill(); g.restore();
-      }
-      g.fillStyle = BD.lit; g.fillRect(X + j, Y + j, TPX - j, j * 0.7); g.fillRect(X + j, Y + j, j * 0.7, TPX - j);
-      g.fillStyle = BD.dim; g.fillRect(X + j, Y + TPX - j * 0.7, TPX - j, j * 0.7); g.fillRect(X + TPX - j * 0.7, Y + j, j * 0.7, TPX - j);
-      g.fillStyle = BD.joint; g.fillRect(X, Y, TPX, j); g.fillRect(X, Y, j, TPX);
-    }
-    tiles = ctx.createPattern(cv, "repeat");
-  }
-  tiles.setTransform(new DOMMatrix().translate(x, y).rotate(ang * 180 / Math.PI).scale(BALDOSA / TPX)); return tiles;
-}
+function paintBricks(path, ang, x, y) { ctx.fillStyle = brickPattern("esplanade", ang, x, y); ctx.fill(path, "evenodd"); }
 // LAS FRANJAS DEL PASEO RETRO (`materials.json → malecon.retro`). Se arman a lo largo del borde de la calle, que la banda trae punto por punto
 // junto con el de la playa: así cada losa queda a escuadra con la calle aunque ella doble. Siguen hacia adentro para cubrir la acera.
 const RT = M.retro;
@@ -173,9 +150,9 @@ function paintTownWalks(view) {
 }
 /** El piso de la banda `B` adentro de `path`: ladrillito en la explanada, franjas en el Paseo, baldosa en lo demás. */
 function paintFloor(B, path, view, rule = "evenodd") {
-  if (B.style === "esplanade") { const e = W.MALECON.find((q) => q.style === "esplanade"); ctx.fillStyle = maleconColors(B).fill; ctx.fill(path, rule); ctx.fillStyle = brickPattern(e.ang || 0, e.x0, e.y0); ctx.fill(path, rule); return; }
+  if (B.style === "esplanade") { const e = W.MALECON.find((q) => q.style === "esplanade"); ctx.fillStyle = maleconColors(B).fill; ctx.fill(path, rule); ctx.fillStyle = brickPattern("esplanade", e.ang || 0, e.x0, e.y0); ctx.fill(path, rule); return; }
   const S = B.id === RT.band ? stripesOf(B) : null, rest = !S || view.x1 > S.x - 200;
-  if (rest) { ctx.fillStyle = maleconColors(B).fill; ctx.fill(path, rule); ctx.fillStyle = baldosaPattern(B.ang || 0, B.x0, B.y0); ctx.fill(path, rule); }
+  if (rest) { ctx.fillStyle = maleconColors(B).fill; ctx.fill(path, rule); ctx.fillStyle = brickPattern("band", B.ang || 0, B.x0, B.y0); ctx.fill(path, rule); }
   if (!S || view.x0 > S.x + 200) return;
   ctx.save(); ctx.clip(path, rule);
   paintSlabs(S.groups, view, RT.joint, 0.12 * PX_PER_M, B.x0, B.y0);
@@ -278,6 +255,11 @@ function walkRuns(chunk, half) {
     const q = hits[i + skip], nx = Math.cos(a), ny = Math.sin(a); if (!q) {
       // la explanada remata en un muro: su piso llega hasta él, y no hasta el último rayo que la tocó
       if (run?.B.style === "esplanade" && hits[i + skip - 1]) { const h = hits[i + skip - 1]; run.a.push([x + nx * h[0], y + ny * h[0]]); run.b.push([x + nx * h[1], y + ny * h[1]]); }
+      else if (run && i && !rays[i][3]) {
+        const B = run.B, [X, Y] = rays[i - 1]; let lo = 0, hi = 1, q0 = null;
+        for (let n = 0; n < 6; n++) { const m = (lo + hi) / 2, q = walkAcross(X + (x - X) * m, Y + (y - Y) * m, nx, ny, half, false); if (q?.[2] === B) { lo = m; q0 = q; } else hi = m; }
+        if (q0) { const px = X + (x - X) * lo, py = Y + (y - Y) * lo; run.a.push([px + nx * q0[0], py + ny * q0[0]]); run.b.push([px + nx * q0[1], py + ny * q0[1]]); }
+      }
       run = null; return;
     }
     const from = [x + nx * q[0], y + ny * q[0]], to = [x + nx * q[1], y + ny * q[1]];
@@ -299,6 +281,15 @@ function paintTactile(q, view) {
   ctx.strokeStyle = T.groove; ctx.lineWidth = T.grooveM * ppm; for (const g of q._grooves) ctx.stroke(g);
   ctx.strokeStyle = T.joint; ctx.lineWidth = wide; ctx.setLineDash([T.jointM * ppm, (T.tileM - T.jointM) * ppm]); ctx.stroke(q._path); ctx.setLineDash([]);
 }
+/** EL BORDILLO CLARO de la acera a la playa (`punta.curb`, `materials.json → malecon.curb`), con la rayita de sombra del escalón. */
+function paintCurb(q, view) {
+  q._box ??= flatAABB(q.pts); if (!aabbInView(q._box, view, 8)) return; q._path ??= flatPath(q.pts, false);
+  // la acera que pinta la calle es más ancha: del bordillo hacia afuera, arena (en 3D ese piso se quita y se ve la playa, más abajo)
+  const wide = 6, out = (q.w + wide) / 2;
+  q._out ??= (() => { const P = q.pts, r = []; for (let i = 0; i < P.length; i += 2) { const a = Math.max(0, i - 2), b = Math.min(P.length - 2, i + 2), dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], L = Math.hypot(dx, dy) || 1; r.push(P[i] - dy / L * out, P[i + 1] + dx / L * out); } return flatPath(r, false); })();
+  ctx.save(); ctx.lineCap = "butt"; ctx.lineJoin = "round"; if (sandCut()) ctx.globalCompositeOperation = "destination-out"; ctx.strokeStyle = weatherColors().sand; ctx.lineWidth = wide; ctx.stroke(q._out); ctx.restore();
+  ctx.lineCap = "butt"; ctx.lineJoin = "round"; ctx.strokeStyle = M.curb.side; ctx.lineWidth = q.w * 1.5; ctx.stroke(q._path); ctx.strokeStyle = M.curb.ink; ctx.lineWidth = q.w; ctx.stroke(q._path);
+}
 /** Se llama con la acera ya pintada y antes del asfalto. `depth`: cuánto sube la acera alrededor de la cámara (`paintRoadNetwork`). */
 function paintMaleconWalk(view, roads, depth) {
   if (!W.MALECON?.some((B) => aabbInView(bandAABB(B), view, DEEP)) && !W.PUNTA?.tactile?.some((q) => aabbInView((q._box ??= flatAABB(q.pts)), view, 8))) return;
@@ -312,6 +303,7 @@ function paintMaleconWalk(view, roads, depth) {
       for (const { B, path } of walkRuns(c, road.w / 2)) if ((B.id === RT.band) === last) paintFloor(B, path, clamp(c.box, view), "nonzero");
     }
   }
+  for (const q of W.PUNTA?.curb || []) paintCurb(q, view);
   for (const q of W.PUNTA?.tactile || []) paintTactile(q, view);
   ctx.restore();
 }

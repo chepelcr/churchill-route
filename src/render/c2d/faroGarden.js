@@ -45,8 +45,8 @@ function grass(R, T, f) {
 }
 // EL ÁRBOL DE COPA REDONDA: tronco con sus ramas, un domo tupido y las hojas grandes de afuera, claras arriba y oscuras abajo
 function dome(R, T, seed, full) {
-  const I = G.shrub.inks, r = T.rM, z0 = T.fromM, H = T.hM - z0, w = T.trunkM, bark = "#6b5138";
-  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, b = (i + 1) / 9 * TAU, k = w * 0.62; R.poly([[Math.cos(a) * w, Math.sin(a) * w, 0], [Math.cos(b) * w, Math.sin(b) * w, 0], [Math.cos(b) * k, Math.sin(b) * k, z0 + H * 0.3], [Math.cos(a) * k, Math.sin(a) * k, z0 + H * 0.3]], i % 2 ? bark : "#5b4430"); }
+  const I = G.shrub.inks, r = T.rM, z0 = T.fromM, H = T.hM - z0, w = T.trunkM, bark = G.bark[0];
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, b = (i + 1) / 9 * TAU, k = w * 0.62; R.poly([[Math.cos(a) * w, Math.sin(a) * w, 0], [Math.cos(b) * w, Math.sin(b) * w, 0], [Math.cos(b) * k, Math.sin(b) * k, z0 + H * 0.3], [Math.cos(a) * k, Math.sin(a) * k, z0 + H * 0.3]], i % 2 ? bark : G.bark[1]); }
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + seed; R.line([[0, 0, z0 * 0.7], [Math.cos(a) * r * 0.3, Math.sin(a) * r * 0.3, z0 + H * 0.12], [Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, z0 + H * 0.3]], w * 0.45, bark); }
   // el bulto: la mitad de abajo recogida y el lomo ancho, en racimos
   const rows = [[0.16, 0.62, 11, 0.3], [0.36, 0.72, 13, 0.32], [0.58, 0.6, 11, 0.32], [0.76, 0.36, 7, 0.32], [0.86, 0, 1, 0.3]];

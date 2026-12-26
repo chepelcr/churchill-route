@@ -26,16 +26,26 @@ let crowd = null, crowdT = 0;
 const spots = J.folk.map(([k, a, scale]) => ({ u: Math.cos(a) * J.rM * k, v: Math.sin(a) * J.rM * k, scale }));
 /** `{ u, v, scale, ang, B }` de cada uno, llevados hasta el segundo `t`. */
 export function trampolineFolk(t) {
-  crowd ??= spots.map((q, i) => ({ ...q, ang: i * 1.3, B: newJumper(), M: {} }));
+  crowd ??= spots.map((q, i) => ({ ...q, ang: i * 1.3, B: newJumper(q.u, q.v), M: { home: [q.u, q.v] } }));
   const dt = Math.min(0.1, Math.max(0, t - crowdT)); crowdT = t; if (state.paused) return crowd;
   const me = state.parkWalk?.play?.kind === "jump" && state.parkWalk.play.body;
-  crowd.forEach((o, i) => { for (const e of stepJumper(o.B, mindOf(o.M, o.B, i, J.bounce, dt), J.bounce, dt)) if (me && e.kind === "land") nudge(me, e.H * o.scale, J.bounce); o.ang += o.B.twist; });
+  crowd.forEach((o, i) => { for (const e of stepJumper(o.B, mindOf(o.M, o.B, i, JK, dt), JK, dt)) if (me && e.kind === "land") nudge(me, e.H * o.scale, JK); o.ang += o.B.twist; o.u = o.B.u; o.v = o.B.v2; });
+  // nadie se le encima a nadie: se corren, cada quien la mitad
+  const all = me ? [...crowd.map((o) => o.B), me] : crowd.map((o) => o.B);
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j], dx = b.u - a.u, dy = b.v2 - a.v2, d = Math.hypot(dx, dy) || 0.01, gap = 1.25 - d; if (gap > 0) { const k = gap / d * Math.min(1, dt * 6) / 2; a.u -= dx * k; a.v2 -= dy * k; b.u += dx * k; b.v2 += dy * k; } }
+
   return crowd;
 }
 /** Cómo va el cuerpo de quien brinca: los pies `[x, y, z]` (px, px, m sobre la lona en reposo) y su marco, volteado alrededor de la cadera. */
 export function jumpBody(x, y, ang, B, scale = 1) {
   const c = Math.cos(B.lean), s = Math.sin(B.lean), f = [Math.cos(ang), Math.sin(ang)], h = J.bounce.bodyM * scale;
   return { x: x - f[0] * s * h * ppm, y: y - f[1] * s * h * ppm, z: B.z + h * (1 - c), basis: { f: [f[0] * c, f[1] * c, -s], up: [f[0] * s, f[1] * s, c] } };
+}
+const JK = { ...J.bounce, matR: J.rM - J.padM, netR: J.rM - J.bounce.bodyRM };
+/** La pose del brinco (`arms: "brinco"` del paquete) como una fase: agachado, parado, estirado con los brazos arriba, o hecho un puño. */
+export function jumpPose(B) {
+  const p = B.fall > 0 ? 0.6 : B.phase === "air" ? (Math.abs(B.spin) > 2.5 ? 1 + Math.min(1, (Math.abs(B.spin) - 2.5) / 3) : Math.min(1, Math.max(0, B.z * 1.2)) * (1 - B.bend) - B.bend) : -Math.min(1, B.bend + Math.max(0, -B.z - 0.15) * 0.8);
+  B.pose = B.pose === undefined ? p : B.pose + (p - B.pose) * 0.3; return (Math.max(-1, Math.min(2, B.pose)) + 1) / 3 * Math.PI * 2;
 }
 const boing = (H) => sfx.play("tramp_up", { gain: Math.min(1, 0.35 + H * 0.1) }), hush = (e) => sfx.play(e.kind === "fall" ? "tramp_fall" : "tramp_down");
 
@@ -87,19 +97,22 @@ export function updateFaroPlay(walk, dt, steer, ground, gas = false) {
   if (G.kind === "jump") {
     const T = trampolineAt(), up = J.mountS;
     if (G.out) {
-      G.body = null; const k = Math.min(1, G.out / up); A.x = mix(T.x, G.from.x, ease(k)); A.y = mix(T.y, G.from.y, ease(k)); walk.footHeightM = J.hM * (1 - ease(k)) + Math.sin(k * Math.PI) * 0.5;
+      if (G.body) { G.leave = { x: A.x, y: A.y, z: walk.footHeightM }; G.body = null; walk.arms = null; } const L = G.leave || { x: T.x, y: T.y, z: J.hM }, k = Math.min(1, G.out / up); A.x = mix(L.x, G.from.x, ease(k)); A.y = mix(L.y, G.from.y, ease(k)); walk.footHeightM = L.z * (1 - ease(k)) + Math.sin(k * Math.PI) * 0.5;
       if (k >= 1) { walk.footHeightM = 0; walk.play = null; } return true;
     }
     if (G.t < up) { const k = G.t / up; A.x = mix(G.from.x, T.x, ease(k)); A.y = mix(G.from.y, T.y, ease(k)); walk.footHeightM = J.hM * ease(k) + Math.sin(k * Math.PI) * 0.6; A.ang += turn(A.ang, Math.atan2(T.y - G.from.y, T.x - G.from.x)) * Math.min(1, dt * 8); return true; }
-    const B = (G.body ??= newJumper()), press = !!(G.press || keys[" "]);
-    for (const e of stepJumper(B, { press, flip: steer[1], twist: steer[0] }, J.bounce, dt)) {
-      if (e.kind === "launch") { boing(e.H); continue; }
+    // la palanca corre a la persona por la lona, según la cámara; la voltereta tiene su botón, y con la palanca hacia atrás es de espaldas
+    const B = (G.body ??= newJumper()), press = !!(G.press || keys[" "]), c = Math.cos(walk.cameraFacing), s = Math.sin(walk.cameraFacing), move = [c * steer[1] - s * steer[0], s * steer[1] + c * steer[0]];
+    const push = Math.hypot(...move), ahead = move[0] * Math.cos(A.ang) + move[1] * Math.sin(A.ang), flip = G.flip || keys.f ? (G.way ??= ahead < -0.35 ? -1 : 1) : (G.way = undefined, 0);
+    for (const e of stepJumper(B, { press, flip, move }, JK, dt)) {
+      if (e.kind === "launch") { boing(e.H); if (e.pump > 0.55 && e.H > 2) G.note = { key: "faro.jump.pump", t: 0 }; continue; }
       G.best = Math.max(G.best || 0, e.H || 0); hush(e);
-      if (e.kind === "fall") G.note = { key: "faro.jump.fall", t: 0 }; else if (e.flips) { G.flips = (G.flips || 0) + e.flips; G.note = { key: e.flips > 2 ? "faro.jump.flips" : e.flips > 1 ? "faro.jump.flip2" : "faro.jump.flip1", n: e.flips, t: 0 }; }
-      for (const o of crowd || []) nudge(o.B, e.H || 0, J.bounce);
+      if (e.kind === "fall") G.note = { key: "faro.jump.fall", t: 0 }; else if (e.pad) G.note = { key: "faro.jump.pad", t: 0 }; else if (e.flips) { G.flips = (G.flips || 0) + e.flips; G.note = { key: e.flips > 2 ? "faro.jump.flips" : e.flips > 1 ? "faro.jump.flip2" : "faro.jump.flip1", n: e.flips, t: 0 }; }
+      if (!e.pad) for (const o of crowd || []) nudge(o.B, e.H || 0, JK);
     }
     if (G.note && (G.note.t += dt) > 1.6) G.note = null;
-    walk.footHeightM = J.hM + B.z; A.ang += B.twist; G.tuck = B.phase === "air" && Math.abs(B.spin) > 2.5; walk.arms = G.tuck ? "carry" : B.z > 0.5 || B.fall > 0 ? "raised" : null;
+    A.x = T.x + B.u * ppm; A.y = T.y + B.v2 * ppm; walk.footHeightM = J.hM + B.z; if (push > 0.3 && B.phase !== "air" && !press) A.ang += turn(A.ang, Math.atan2(move[1], move[0])) * Math.min(1, dt * 8);
+    walk.arms = "brinco"; walk.armsPh = jumpPose(B);
     return true;
   }
   // EL GO-KART: la marcha es de `drive3d.js`; aquí, con qué choca

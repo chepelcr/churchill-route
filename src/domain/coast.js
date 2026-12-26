@@ -35,9 +35,10 @@ function distances(cls, n, is, far) {
  * La cota de una ventana de `n`×`n` celdas (`cls`: su clase de superficie; `ground(x, y)`: la cota del terreno en esa celda).
  * `pocket(x, y)`: 1 donde la arena entre dos malecones tiene que quedar bajo la pleamar.
  * `flush(x, y)`: 1 donde la arena llega al ras de la acera, sin escalón: ahí no hay muro.
+ * `step(x, y)`: cuánto (m) baja ahí la arena respecto a la acera: el escaloncito con bordillo.
  * `low`: el suelo de abajo —arena y fondo—, también bajo los muelles y los malecones; `solid`: 1 donde encima hay tierra firme.
  */
-export function coastProfile(cls, n, cellM, ground, pocket = () => 0, flush = () => 0) {
+export function coastProfile(cls, n, cellM, ground, pocket = () => 0, flush = () => 0, step = () => 0) {
   const far = C.reachM / cellM, PAVED = new Set([SURFACE.MALECON, SURFACE.BOULEVARD, SURFACE.ACERA]), paved = (c) => PAVED.has(c), land = (c) => c !== SURFACE.WATER && c !== SURFACE.BEACH && c !== SURFACE.BRIDGE && !paved(c);
   // un hilo de agua de una o dos celdas en medio de la tierra es un resto del mapa, no agua: se seca
   const deepIn = distances(cls, n, (c) => c !== SURFACE.WATER, 6), core = distances(Uint8Array.from(deepIn, (d) => (d > 1.9 ? 1 : 0)), n, (c) => c === 1, 6);
@@ -64,5 +65,7 @@ export function coastProfile(cls, n, cellM, ground, pocket = () => 0, flush = ()
       low[i] = (tmp[i] * 4 + (tmp[i - 1] + tmp[i + 1] + tmp[i - n] + tmp[i + n]) * 2 + tmp[i - n - 1] + tmp[i - n + 1] + tmp[i + n - 1] + tmp[i + n + 1]) / 16;
     }
   }
+  // al ras de la acera, sin repisa: junto al piso la arena está a su misma cota, aunque el ráster vaya a escalones
+  for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { const f = flush(x, y), firm = min(dl[i], dm[i]); if (f > 0 && firm < 7) low[i] = mix(low[i], ground(x, y) - step(x, y), f * (1 - ease((firm - 2) / 5))); }
   return { low, solid, wet: dw };
 }

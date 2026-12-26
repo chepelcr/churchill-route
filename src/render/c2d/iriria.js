@@ -86,8 +86,8 @@ function island(R, V, which = null) {
     for (let k = 0; k < n; k++) { const p = at(k / n), q = at((k + 1) / n); if (under(p) || under(q)) R.at(1, () => grow(M, M.spot(...p, M.face), M.spot(...q, M.face), i)); } });
   if (which !== "rest") for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
     const Q = [knot(i, j), knot(i + 1, j), knot(i + 1, j + 1), knot(i, j + 1)], P = Q.map((q) => q.p), z = max(...P.map((p) => p[2])), low = min(...P.map((p) => p[2])); if (z < bottom) continue;
-    if (!mesh) { R.at(z, () => R.poly(P, ink(P[0][0] + B / 2, P[0][1] + B / 2, z, Q[0].s))); continue; }
-        const lay = (T) => slice(T, i, j);
+    if (!mesh) { R.at(z, () => R.poly(P, block(i, j, (z + low) / 2).ink)); continue; }
+    const lay = (T) => slice(T, i, j);
     // LAS BOCAS se cortan con su misma curva, y de la orilla sale el grueso hasta el túnel: ni borde ni marco
     const own = gates.filter((M) => M.holds3(P)); if (own.length) { const hill = [];
       let left = [[P[0], P[1], P[2]], [P[0], P[2], P[3]]]; for (const M of own) {

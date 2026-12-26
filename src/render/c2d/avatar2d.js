@@ -190,7 +190,7 @@ export function seatRowsOf(profile) {
 
 /** EL CASCO sobre el sprite plano, en sus celdas: un casquete sobre el pelo, fila por fila, con su borde. */
 function paintHelmet(g, sp, ink, rim) {
-  const top = sp.ay - crownRows() - 2, cx = sp.ax, R = 9, rows = 9;
+  const top = sp.ay - Math.floor(crownRows()) - 2 + Math.floor(TUNING.voxel.neckCells), cx = sp.ax, R = 9, rows = 9;
   for (let r = 0; r < rows; r++) {
     const dy = (rows - 0.5 - r) / R, w = Math.round(R * Math.sqrt(Math.max(0, 1 - dy * dy)));
     g.fillStyle = r === rows - 1 ? rim : ink;

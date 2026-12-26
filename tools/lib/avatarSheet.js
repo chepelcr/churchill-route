@@ -9,9 +9,10 @@ import {
 } from "three";
 import {
   composeAvatar, normalizeAvatar, randomAvatar, catalog, DEFAULT_AVATAR, Raster, lookFor, modelNow, advanceGait,
-  newGait,
+  newGait, nativityProfile,
 } from "../../src/avatar/index.js";
 import AVATARS from "../../src/assets/avatars.json" with { type: "json" };
+import MATERIALS from "../../src/assets/materials.json" with { type: "json" };
 import { createAvatarLayer } from "../../src/render/three/avatars.js";
 
 const COLUMNS = [
@@ -132,6 +133,41 @@ export function buildHeadSheet() {
       const cam = new OrthographicCamera(-0.72, 0.72, 0.72, -0.72, 0.1, 50); cam.position.set(Math.cos(yaw) * 6, 2.6, Math.sin(yaw) * 6); cam.lookAt(0, 1.55, 0); renderer.render(scene, cam);
       const x = (i % 2 * views.length + k) * C, y = (i >> 1) * C; g.drawImage(renderer.domElement, x, y); g.fillStyle = "#3a3128"; if (!k) g.fillText(`${style} ${id}`, x + 6, y + 14);
     });
+  });
+  renderer.dispose(); return out.toDataURL("image/png");
+}
+
+/** LO QUE SE LLEVA PUESTO (`--gear`): cada accesorio y cada bolso en un cuerpo delgado, uno medio y uno robusto, de frente, a tres cuartos, de lado y de espalda. */
+export function buildGearSheet(from = 0, count = 8) {
+  const C = 200, views = [0, Math.PI / 4, Math.PI / 2, Math.PI], acc = catalog.slots.accessory.map((a) => [a.id, { accessories: [{ id: a.id }] }]);
+  const all = [...acc, ...catalog.slots.bag.map((b) => [b.id, { bag: { id: b.id } }]), ...["headphones", "chain", "bracelet"].map((id) => [id, { wear: [id], top: { id: "tee", color: "#16171d" } }]), ...["bandHat", "drum", "santa"].map((id) => [id, { accessories: [{ id }] }])], items = all.slice(from, from + count);
+  const out = document.createElement("canvas"); out.width = C * views.length * 3; out.height = C * items.length;
+  const g = out.getContext("2d"); g.fillStyle = "#e9e4d8"; g.fillRect(0, 0, out.width, out.height); g.font = "12px monospace";
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); renderer.setPixelRatio(1); renderer.setSize(C, C);
+  const scene = new Scene(), sun = new DirectionalLight(new Color("#ffffff"), 2.2), stage = new Group(); sun.position.set(3, 6, 4); scene.add(new AmbientLight(new Color("#ffffff"), 1.2), sun, stage);
+  const layer = createAvatarLayer(stage), low = new Set(["drum", "tote", "handbag", "bracelet", "crossbody"]);
+  items.forEach(([id, over], i) => [-2, 0, 2].forEach((weight, w) => {
+    const style = ["short", "long", "afro"][w], p = { ...normalizeAvatar({ ...DEFAULT_AVATAR, weight, hair: { style, color: ["#47302a", "#8a5a33", "#d9a441"][w] }, bag: null, accessories: [], wheelchair: { enabled: false } }), ...over };
+    modelNow(p); layer.begin(); layer.draw(`${id}${w}`, p, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait: newGait() }); layer.end();
+    views.forEach((yaw, k) => {
+      const mid = low.has(id) ? 0.9 : 1.35, cam = new OrthographicCamera(-0.8, 0.8, 0.8, -0.8, 0.1, 50); cam.position.set(Math.cos(yaw) * 6, mid + 1, Math.sin(yaw) * 6); cam.lookAt(0, mid, 0); renderer.render(scene, cam);
+      g.drawImage(renderer.domElement, (w * views.length + k) * C, i * C); g.fillStyle = "#3a3128"; if (!k) g.fillText(`${id} ${weight}`, w * views.length * C + 6, i * C + 14);
+    });
+  }));
+  renderer.dispose(); return out.toDataURL("image/png");
+}
+
+/** LOS TRAJES DEL PESEBRE (`--dress`): cada figura por sus cuatro lados y caminando. */
+export function buildDressSheet() {
+  const N = MATERIALS.seasons.nativity, roles = Object.keys(N.people).filter((r) => AVATARS.nativity.cast[r]), C = 320, views = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4, Math.PI];
+  const out = document.createElement("canvas"); out.width = C * views.length; out.height = C * roles.length;
+  const g = out.getContext("2d"); g.fillStyle = "#8a93a0"; g.fillRect(0, 0, out.width, out.height); g.font = "12px monospace";
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); renderer.setPixelRatio(1); renderer.setSize(C, C);
+  const scene = new Scene(), sun = new DirectionalLight(new Color("#ffffff"), 2.2), stage = new Group(); sun.position.set(3, 6, 4); scene.add(new AmbientLight(new Color("#ffffff"), 1.2), sun, stage);
+  const layer = createAvatarLayer(stage);
+  roles.forEach((role, i) => {
+    const p = normalizeAvatar(nativityProfile(role, N.people)); modelNow(p); layer.begin(); layer.draw(role, p, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait: newGait(), dress: { key: role, look: N.people[role], inks: N } }); layer.end();
+    views.forEach((yaw, k) => { const cam = new OrthographicCamera(-1.35, 1.35, 1.35, -1.35, 0.1, 50); cam.position.set(Math.cos(yaw) * 6, 2.6, Math.sin(yaw) * 6); cam.lookAt(0, 1.15, 0); renderer.render(scene, cam); g.drawImage(renderer.domElement, k * C, i * C); g.fillStyle = "#1d2024"; if (!k) g.fillText(role, 6, i * C + 14); });
   });
   renderer.dispose(); return out.toDataURL("image/png");
 }

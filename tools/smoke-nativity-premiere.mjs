@@ -12,7 +12,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const page = await browser.newPage({ viewport: { width: +(process.env.ANCHO || 320), height: +(process.env.ALTO || 180) } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.stack || e.message));
-await onboard(page);
+await onboard(page, { nativity: true });
 await page.addInitScript(() => {
   window.AudioContext = window.webkitAudioContext = undefined;
   window.awake = [];

@@ -44,6 +44,7 @@ const fail = (m) => { console.log("[screens] FAIL — " + m); bad++; };
 await page.addInitScript(() => {
   new MutationObserver(() => { if (document.querySelector(".boot-screen .boot-logo")) window.__sawLogo = true; }).observe(document, { childList: true, subtree: true });
 });
+await (await import("./lib/onboarded.mjs")).skipNativity(page);
 await page.goto(url, { waitUntil: "commit" });
 
 const count = (sel) => page.locator(sel).count();

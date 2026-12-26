@@ -17,7 +17,7 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.stack || e.message));
 page.on("console", (m) => { if (m.type() === "error" && !/Failed to load|ERR_/.test(m.text())) errors.push(m.text()); });
 try {
-  await onboard(page);
+  await onboard(page, { nativity: true });
   await page.goto(url + "?nacimiento");
   const invite = page.locator(".nativity-notice .btn.gold");
   await invite.waitFor({ timeout: 60000 });

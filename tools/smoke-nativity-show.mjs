@@ -12,7 +12,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 const page = await browser.newPage({ viewport: { width: 480, height: 270 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.stack || e.message));
-await onboard(page);
+await onboard(page, { nativity: true });
 await page.addInitScript(() => { localStorage.setItem("churchill_lang_v1", "es"); window.AudioContext = window.webkitAudioContext = undefined; });
 await page.clock.install({ time: new Date("2026-12-24T19:50:00-06:00") });
 const began = Date.now();

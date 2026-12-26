@@ -126,7 +126,7 @@ export function buildHeadSheet() {
   const scene = new Scene(), sun = new DirectionalLight(new Color("#ffffff"), 2.2), stage = new Group(); sun.position.set(3, 6, 4); scene.add(new AmbientLight(new Color("#ffffff"), 1.2), sun, stage);
   const layer = createAvatarLayer(stage);
   styles.forEach((style, i) => {
-    const [id, color] = eye[i % eye.length], p = normalizeAvatar({ ...DEFAULT_AVATAR, weight: style === "braids" ? 2 : 0, hair: { style, color: i % 2 ? "#8a5a33" : "#47302a" }, bag: null, wheelchair: { enabled: false }, accessories: [{ id, ...(color ? { color } : {}) }] });
+    const [id, color] = eye[i % eye.length], p = normalizeAvatar({ ...DEFAULT_AVATAR, weight: (style === "braids") * +(globalThis.HEADW ?? 0), hair: { style, color: i % 2 ? "#8a5a33" : "#47302a" }, bag: null, wheelchair: { enabled: false }, accessories: [{ id, ...(color ? { color } : {}) }] });
     modelNow(p); layer.begin(); layer.draw(style, p, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait: newGait() }); layer.end();
     views.forEach((yaw, k) => {
       const cam = new OrthographicCamera(-0.72, 0.72, 0.72, -0.72, 0.1, 50); cam.position.set(Math.cos(yaw) * 6, 2.6, Math.sin(yaw) * 6); cam.lookAt(0, 1.55, 0); renderer.render(scene, cam);

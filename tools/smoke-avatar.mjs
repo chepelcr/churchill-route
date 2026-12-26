@@ -276,7 +276,8 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
     const pose = GAIT2.gaitPose(GAIT2.newGait(), rig);
     for (const alpha of [0, Math.PI / 2, Math.PI]) {
       const t0 = performance.now(), b = BAKE.bakeSprite(carved, pose, alpha, elev, 1);
-      if (n++) worst = Math.max(worst, performance.now() - t0); // el primero sólo calienta: mide al compilador, no al horneado
+      const first = performance.now() - t0, t1 = performance.now(); BAKE.bakeSprite(carved, pose, alpha + 1e-6, elev, 1);
+      if (n++) worst = Math.max(worst, Math.min(first, performance.now() - t1)); // el menor de dos: el otro mide al compilador o al recolector, no al horneado
       const opaque = (y) => { for (let x = 0; x < b.width; x++) if (b.data[(y * b.width + x) * 4 + 3]) return true; return false; };
       if (b.width < 12 || b.height < 20) { fail(`2D ${label}: el horneado salió de ${b.width}x${b.height}`); break; }
       if (!(b.ax > 0 && b.ax < b.width && b.ay > b.height * 0.6 && b.ay <= b.height)) fail(`2D ${label}: los pies (${b.ax}, ${b.ay}) no caen abajo del sprite`);
@@ -326,10 +327,14 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
     const carved = VOX.carveAvatar(profile), look = MATS.people[role];
     const dressed = COST.robedBody(carved, look);
     const accessories = COST.costumePieces(carved, look, MATS);
-    // el cuerpo entero sigue ahí, y detrás el manto, cosido a los mismos huesos (quien lleva velo no lleva manto, y su pelo se recoge debajo)
+    // (lo único que no se arma es la falda y las piernas, que la toga tapa hasta el suelo, y el pelo recogido bajo un velo)
+    const kept = new Set(), key = (I, i) => `${I[i]},${I[i + 1]},${I[i + 2]}`; for (let i = 0; i < dressed.indices.length; i += 3) kept.add(key(dressed.indices, i));
+    const covered = look.veil ? /^(hips|thigh|shin|head|hair)/ : /^(hips|thigh|shin)/; let lost = 0;
+    for (let i = 0; i < carved.indices.length; i += 3) if (!kept.has(key(carved.indices, i)) && [0, 1, 2].some((k) => !covered.test(VOX.BONES[carved.skin[carved.indices[i + k]]]))) lost++;
+    // el cuerpo sigue ahí, y detrás la toga y el manto, cosidos a los mismos huesos (quien lleva velo no lleva manto)
     const nv = carved.positions.length, cape = dressed.positions.length - nv;
-    if (dressed.positions.subarray(0, nv).some((v, i) => v !== carved.positions[i] && !(look.veil && /^(head|hair)/.test(VOX.BONES[carved.skin[Math.floor(i / 3)]]))) || dressed.indices.subarray(0, carved.indices.length).some((v, i) => v !== carved.indices[i])) fail(`pesebre ${role}: la túnica perdió la malla del cuerpo`);
-    if (look.veil ? cape !== 0 : cape <= 0 || dressed.skin.length * 3 !== dressed.positions.length) fail(`pesebre ${role}: el manto no está o no tiene huesos`);
+    if (dressed.positions.subarray(0, nv).some((v, i) => v !== carved.positions[i] && !(look.veil && /^(head|hair)/.test(VOX.BONES[carved.skin[Math.floor(i / 3)]]))) || lost) fail(`pesebre ${role}: la túnica perdió la malla del cuerpo`);
+    if (cape <= 0 || dressed.skin.length * 3 !== dressed.positions.length) fail(`pesebre ${role}: la toga y el manto no están o no tienen huesos`);
     // el manto no se mete en los brazos: a la altura del brazo, lo que pasa del hombro va por detrás de él
     const arm = carved.joints[B.upperArmR], fold = [];
     for (let i = nv; i < dressed.positions.length; i += 3) { const [x, y, z] = dressed.positions.subarray(i, i + 3); if (Math.abs(z) > Math.abs(arm[2]) - 0.9 && y > carved.joints[B.handR][1] && x > arm[0] - 1.2) fold.push([x, y, z]); }

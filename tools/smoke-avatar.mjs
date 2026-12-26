@@ -232,12 +232,12 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
     if (SCHEMA.validateAvatar(profile).length) fail(id + ": piezas de Tsuru inválidas");
     const npc = VOX.carveAvatar(profile);
     // en el cuerpo la cabeza va corrida hacia atrás sobre el cuello (`voxel.headBackCells`); el busto la asienta en su
-    // propio bronce, así que es la MISMA malla corrida esas celdas
+    // propio bronce, así que es la MISMA malla corrida esas celdas y sin lo que sube el cuello (`voxel.neckCells`)
     const back = TUNING.voxel.headBackCells || 0;
     for (const attr of ["positions", "normals"]) {
       const head = npc[attr].filter((_, i) => npc.skin[Math.floor(i / 3)] === B.head)
-        .map((v, i) => (attr === "positions" && i % 3 === 0 ? v + back : v));
-      if (sha(head) !== sha(mesh[attr])) fail(id + ": " + attr + " no coincide con la cabeza del NPC");
+        .map((v, i) => (attr === "positions" && i % 3 === 0 ? v + back : attr === "positions" && i % 3 === 1 ? v - TUNING.voxel.neckCells : v));
+      if (head.length !== mesh[attr].length || head.some((v, i) => Math.abs(v - mesh[attr][i]) > 1e-4)) fail(id + ": " + attr + " no coincide con la cabeza del NPC");
     }
     heads.add(sha(positions));
   }

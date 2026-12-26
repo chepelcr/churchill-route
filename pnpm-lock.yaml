@@ -348,7 +348,7 @@ packages:
     resolution: {integrity: sha512-xqhOGLbTAYeOWK+IDUNSjQJAPapQjRHrIcgk9PYp52or9zFTaaMko31uNi16N6W+CRJ8VrRram6fOYILkBG2Hg==}
 
   '@chepelcr/tsuru-design-system@file:vendor/tsuru-design-system-0.5.0.tgz':
-    resolution: {integrity: sha512-veeHdbvD4szfzCnv4x8Htl2B5r35dbLxpPVu+E0T2dZ0roqw+DV+sNfpFMzsAGK5GZi/cGmnTGzayd8zYYpP7A==, tarball: file:vendor/tsuru-design-system-0.5.0.tgz}
+    resolution: {integrity: sha512-9jD1461goQVufrkNbP5HQluRFqiRZyuMF9syynuZbxaNOehoC9tV5zrAD7kgtcnLVP7K2tq0hoYoHBf6RWYouA==, tarball: file:vendor/tsuru-design-system-0.5.0.tgz}
     version: 0.5.0
     peerDependencies:
       react: ^18.3.1

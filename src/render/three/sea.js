@@ -12,6 +12,7 @@ import { deriveWaterPalette } from "../c2d/systemShapes.js";
 import { weatherColors } from "../c2d/gfx.js";
 import { sunDirection3, sunlight } from "../sun.js";
 import { tideLift } from "../../domain/coast.js";
+import { isleBed, isleWarm, toIsle } from "../../game/isleWalk.js";
 import { bedCell, coastTile, GRID, tideNow, waterLevel } from "../coast.js";
 import { waterMaterial, waterUniforms as U } from "./water.js";
 
@@ -20,10 +21,12 @@ const sunWarm = MATERIALS.captureLighting.sun;
 
 function bedTexture(F) {
   const { SIDE, PAD, N } = GRID, n = N + 2, data = new Uint16Array(n * n);
-  for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) data[i] = DataUtils.toHalfFloat(bedCell(F, (y + PAD - 1) * SIDE + x + PAD - 1));
+  for (let y = 0, i = 0; y < n; y++) for (let x = 0; x < n; x++, i++) { const z = bedCell(F, (y + PAD - 1) * SIDE + x + PAD - 1), I = isleBed(F.tc * T + (x - 0.5) * W.CELL, F.tr * T + (y - 0.5) * W.CELL); data[i] = DataUtils.toHalfFloat(I === null ? z : Math.max(z, I)); }
   const t = new DataTexture(data, n, n, RedFormat, HalfFloatType); t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true;
   return t;
 }
+// el mosaico que toca la isla se rehace una vez, cuando ya se sabe su terreno
+const nearIsle = (F) => { const p = toIsle((F.tc + 0.5) * T, (F.tr + 0.5) * T); return !!p && Math.hypot(...p) < TM + 200; };
 function seaTile(F, applyLamps) {
   const geo = new PlaneGeometry(TM, TM, SEGS, SEGS); geo.rotateX(-Math.PI / 2);
   const x0 = F.tc * T, y0 = F.tr * T, pos = geo.attributes.position, m = GRID.N + 2, cell = GRID.cellM;
@@ -34,7 +37,7 @@ function seaTile(F, applyLamps) {
   const wet = new Uint8Array(400), { SIDE, PAD } = GRID;
   for (let y = 0; y < GRID.N; y++) for (let x = 0; x < GRID.N; x++) { const k = (y + PAD) * SIDE + x + PAD; if (!F.solid[k] && !wet[(y / 25 | 0) * 20 + (x / 25 | 0)] && F.low[k] < waterLevel(F.ground(x + PAD, y + PAD)) + tideLift(1)) wet[(y / 25 | 0) * 20 + (x / 25 | 0)] = 1; }
   const wetIn = (v) => { const q = (a) => Math.max(0, Math.min(19, Math.floor(a / (25 * W.CELL)))); if (v.x1 < x0 || v.x0 > x0 + T || v.y1 < y0 || v.y0 > y0 + T) return false; for (let j = q(v.y0 - y0); j <= q(v.y1 - y0); j++) for (let i = q(v.x0 - x0); i <= q(v.x1 - x0); i++) if (wet[j * 20 + i]) return true; return false; };
-  return { F, mesh, wetIn, free() { geo.dispose(); bed.dispose(); mesh.material.dispose(); } };
+  return { F, warm: isleWarm() === 1 || !nearIsle(F), mesh, wetIn, free() { geo.dispose(); bed.dispose(); mesh.material.dispose(); } };
 }
 
 let tiles = null;
@@ -84,7 +87,7 @@ export function createSea(scene, renderer, applyLamps) {
     const want = new Set();
     for (let tr = Math.max(0, Math.floor(y0 / T)); tr <= Math.min(W.TROWS - 1, Math.floor(y1 / T)); tr++) for (let tc = Math.max(0, Math.floor(x0 / T)); tc <= Math.min(W.TCOLS - 1, Math.floor(x1 / T)); tc++) {
       const key = tc + ":" + tr; want.add(key); const s = sheets.get(key); if (budget <= 0 && s) continue;
-      const F = coastTile(tc, tr); if (!F || F.dry || s?.F === F || budget <= 0) continue;
+      const F = coastTile(tc, tr); if (!F || F.dry || (s?.F === F && (s.warm || isleWarm() < 1)) || budget <= 0) continue;
       budget--; if (s) { s.mesh.removeFromParent(); s.free(); } const made = seaTile(F, applyLamps); sheets.set(key, made); scene.add(made.mesh);
     }
     for (const [key, s] of sheets) if (!want.has(key)) { const [a, b] = key.split(":"); if (!W.tileResident((+a + 0.5) * T, (+b + 0.5) * T)) { s.mesh.removeFromParent(); s.free(); sheets.delete(key); } }

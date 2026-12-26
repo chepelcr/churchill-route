@@ -5,6 +5,8 @@
 //   · CANTO de luz (Fresnel) en la gente y los vehículos, y LUZ QUE ATRAVIESA la piel y las hojas.
 // `uLookK` en 0 —la vista del mapa— deja el material exactamente como era.
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, RepeatWrapping, Vector3 } from "three";
+import { SHORE, waterUniforms } from "./water.js";
+import { MEAN_M } from "../../domain/coast.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 
 export const LOOK = EFFECTS.view3d.look;
@@ -40,9 +42,29 @@ export function applyLook(material, kind) {
     before.call(this, shader, renderer);
     if (!shader.fragmentShader.includes("vLampWorld")) return;
     Object.assign(shader.uniforms, lookUniforms);
-    shader.fragmentShader = `uniform float uLookK, uLookWet; uniform vec3 uLookSun, uLookInk, uLookSky; uniform sampler2D uLookGrain;\n` + shader.fragmentShader
+    // lo que el mar moja: la arena y las piedras de la orilla (`water.js → SHORE`)
+    if (K.shore) for (const u of ["uT", "uTide", "uWaves", "uTop", "uFoam"]) shader.uniforms[u] = waterUniforms[u];
+    shader.fragmentShader = `uniform float uLookK, uLookWet; uniform vec3 uLookSun, uLookInk, uLookSky; uniform sampler2D uLookGrain;\n${K.blocks ? "float lookHash(vec2 p) { vec3 a = fract(mod(p.xyx, 509.0) * vec3(0.1031, 0.1030, 0.0973)); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }\nfloat lookSoil(vec3 c) { " + (K.blocks === "soil" ? "float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)); return smoothstep(0.3, 0.45, (hi - lo) / max(hi, 0.001)) * step(c.b, min(c.r, c.g)) * step(c.r, c.g * 1.9);" : "return 1.0;") + " }\n" : ""}${K.shore ? `uniform float uT, uTide; uniform sampler2D uWaves; uniform vec3 uTop, uFoam; ${SHORE}` : ""}` + shader.fragmentShader
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        float lookRough = 0.5, lookNear = 0.0, lookPuddle = 0.0; vec3 lookUp = viewMatrix[1].xyz;
+        float lookRough = 0.5, lookNear = 0.0, lookPuddle = 0.0, blockTone = 1.0; vec3 lookUp = viewMatrix[1].xyz;
+        ${K.blocks ? `float blockK = 0.0;
+        #ifdef USE_MAP
+        if (uLookK > 0.0) {
+          // el dibujo del suelo también se toma por cuadritos: así una mancha, o donde se juntan el zacate y la arena, no sale borrosa
+          vec2 wx = dFdx(vLampWorld.xz), wy = dFdy(vLampWorld.xz), ux = dFdx(vMapUv), uy = dFdy(vMapUv); float det = wx.x * wy.y - wx.y * wy.x, px = max(length(wx), length(wy));
+          blockK = uLookK * lookSoil(diffuseColor.rgb);
+          float near = 1.0 - smoothstep(0.3, 0.7, px / ${f(LOOK.blocks.smallM)});
+          if (blockK * near > 0.0 && abs(det) > 1e-9) {
+            vec2 to = (floor(vLampWorld.xz / ${f(LOOK.blocks.smallM)}) + 0.5) * ${f(LOOK.blocks.smallM)} - vLampWorld.xz, k = vec2(to.x * wy.y - to.y * wy.x, to.y * wx.x - to.x * wx.y) / det;
+            vec3 snap = textureGrad(map, vMapUv + ux * k.x + uy * k.y, ux, uy).rgb;
+            #ifdef USE_COLOR
+              snap *= vColor.rgb;
+            #endif
+            diffuseColor.rgb = mix(diffuseColor.rgb, snap, near * uLookK * min(blockK / uLookK, lookSoil(snap)));
+          }
+        }
+        #endif` : ""}
+        ${K.shore ? `{ float shoreH = vLampWorld.y - ${f(MEAN_M)} - uTide; if (shoreH < 0.6) { vec4 s = shoreInk(vLampWorld.xz, shoreH, uT, diffuseColor.rgb); diffuseColor.rgb = ${K.shore < 1 ? `mix(diffuseColor.rgb, diffuseColor.rgb * 0.62, s.a)` : "s.rgb"}; } }` : ""}
         if (uLookK > 0.0) {
           lookNear = uLookK * (1.0 - smoothstep(${f(LOOK.farM * 0.35)}, ${f(LOOK.farM)}, distance(cameraPosition, vLampWorld)));
           ${K.bump || K.gloss ? `vec3 face = abs(inverseTransformDirection(normal, viewMatrix)); bool lies = face.y > max(face.x, face.z);
@@ -52,8 +74,16 @@ export function applyLook(material, kind) {
           ${K.wet ? `lookPuddle = uLookWet * smoothstep(0.45, 0.7, face.y) * smoothstep(0.35, 0.72, texture2D(uLookGrain, q / 23.0).a + uLookWet * 0.22); slope *= 1.0 - 0.85 * lookPuddle;
           diffuseColor.rgb *= 1.0 - 0.34 * uLookWet * uLookK * smoothstep(0.3, 0.7, face.y);` : ""}
           vec3 tilt = lies ? vec3(slope.x, 0.0, slope.y) : (face.x > face.z ? vec3(0.0, slope.y, slope.x) : vec3(slope.x, slope.y, 0.0));
+          ${K.blocks ? `// EN CUADROS, como el suelo de la isla: bloques de un solo tono y, de cerca, cuadritos adentro. En "soil", sólo la tierra, la arena y el zacate
+          if (blockK > 0.0) {
+            float px = max(length(dFdx(q)), length(dFdy(q)));
+            vec2 big = floor(q / ${f(LOOK.blocks.bigM)}), small = floor(q / ${f(LOOK.blocks.smallM)});
+            float far1 = 1.0 - smoothstep(0.25, 0.7, px / ${f(LOOK.blocks.bigM)}), far2 = 1.0 - smoothstep(0.25, 0.6, px / ${f(LOOK.blocks.smallM)});
+            tilt *= 1.0 - 0.85 * blockK;
+            blockTone = 1.0 + blockK * ((floor(lookHash(big) * 4.0) / 3.0 - 0.5) * ${f(LOOK.blocks.big)} * far1 + (floor(lookHash(small + 71.0) * 4.0) / 3.0 - 0.5) * ${f(LOOK.blocks.small)} * far2);
+          }` : ""}
           normal = normalize(normal + (viewMatrix * vec4(tilt, 0.0)).xyz);
-          diffuseColor.rgb *= 1.0 + (g.a + fine.a - 1.0) * ${f(K.tone)} * lookNear;` : ""}
+          diffuseColor.rgb *= ${K.blocks ? `blockTone * mix(1.0, 1.0 + (g.a + fine.a - 1.0) * ${f(K.tone)} * lookNear, 1.0 - 0.8 * blockK)` : `1.0 + (g.a + fine.a - 1.0) * ${f(K.tone)} * lookNear`};` : ""}
         }`)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
         if (uLookK > 0.0) {

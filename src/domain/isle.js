@@ -7,7 +7,7 @@ import { hash01 } from "../render/c2d/primitives.js";
 import { coasterTrack } from "../game/coasterTrack.js";
 import { trailLine } from "./isleTrails.js";
 import { hypot } from "./hypot.js";
-import { HOUSE, inHouse } from "./isleHouse.js";
+import { HOUSE, inHouse, inWell, wellGap, wellPoints } from "./isleHouse.js";
 
 const { atan2, max, min, round, floor } = Math, TAU = Math.PI * 2;
 const mix = (a, b, k) => a + (b - a) * k;
@@ -100,10 +100,12 @@ export function isleOf(V) {
   const bump = (u, v) => { const R = I.rough; return (wave(u / R.everyM, v / R.everyM, 21) * 2 + wave(u / R.everyM * 2.7, v / R.everyM * 2.7, 22)) * R.hM; };
   // UNA CUEVA es donde el cerro queda más de `roofM` por encima del riel; los tramos muy cortos no cuentan
   const inside = T.rows.map((r) => raw(r.p[0], r.p[1]) > r.p[2] + C.roofM), caves = [];
+  // el túnel de luz (`isle.holo`): qué filas de la vía van adentro de él
+  const lit = T.rows.map((r, i) => i / T.N * T.L > I.holo.fromM && i / T.N * T.L < I.holo.toM);
   for (let i = 0; i < T.N; i++) if (inside[i] && !inside[(i - 1 + T.N) % T.N]) { let n = 1; while (inside[(i + n) % T.N]) n++; if (n * T.L / T.N > C.minCaveM) caves.push([i, i + n - 1]); else for (let k = 0; k < n; k++) inside[(i + k) % T.N] = false; }
   // LAS MONTAÑAS SON HUECAS: la grande, la caverna de oro (`hollow`); la de la casa, un bosque nuboso (`woods`). ¿En cuál de
   // los dos salones cae? `k` los achica
-  const halls = [I.hollow, I.woods], hallAt = (u, v, z, k = 1) => halls.find((H) => { const q = hypot((u - H.at[0]) / H.rM[0], (v - H.at[1]) / H.rM[1]) / k; return q < 1 && z > H.floorM - 1 && z < H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(max(0, 1 - q * q)); }) || null, hollow = (...p) => !!hallAt(...p);
+  const halls = [I.hollow, I.woods, I.grotto], hallAt = (u, v, z, k = 1) => halls.find((H) => { const q = hypot((u - H.at[0]) / H.rM[0], (v - H.at[1]) / H.rM[1]) / k; return q < 1 && z > H.floorM - 1 && z < H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(max(0, 1 - q * q)); }) || null, hollow = (...p) => !!hallAt(...p);
   // EL TELEFÉRICO: sus filas, con el alto suavizado, y si va al aire o por adentro del cerro
   // el tronco (`points`), por donde van juntos el cable de ida y el de vuelta, y de ahí cada uno por su lado: `out` por adentro de la
   // montaña de la casa hasta la terminal, `back` por fuera de ella
@@ -128,8 +130,10 @@ export function isleOf(V) {
   const opens = (q) => [-4, 0, 4].some((k) => cable.rows[q.i + k]?.kind === "air");
   // LOS SENDEROS: cada fila sabe si va sobre el suelo, por un puente (el suelo le queda abajo, o le pasa el tren) o por un túnel
   const paths = new Map(), W = I.walk, trails = I.trails.map((t) => {
-    const rows = trailLine(t.points).map((q) => {
+    const rows = trailLine(t.well ? [...t.points, ...wellPoints(t.well, t.points.at(-1)[2])] : t.points).map((q) => {
       const [u, v, z] = q.p, up = raw(u, v), rail = near(u, v, W.halfM + 2.2).some((n) => !inside[n.i] && n.z < z - 1);
+      // la escalera de caracol, hasta el piso de la casa
+      if (t.well && inWell(t.well, u, v) && z > t.points.at(-1)[2] + 0.01) return { ...q, kind: "ledge", well: true };
       // adentro del atrio y en alto es un balcón
       const H = hallAt(u, v, z + 0.5); if (H && z > H.floorM + 2) return { ...q, kind: "ledge" };
       return { ...q, kind: up > z + W.roofM && !t.open ? "tunnel" : rail || up < z - W.bridgeM ? "bridge" : "ground" };
@@ -169,7 +173,9 @@ export function isleOf(V) {
     }
     for (const a of J.arms) {
       // plano hasta la orilla, y de ahí la cuesta se recoge en unos metros
-      const rows = a.t.rows, off = J.p[2] - rows[a.stop].p[2]; for (let k = 0; k <= a.k + 20; k++) { const q = rows[a.i + a.dir * k]; if (!q) break; if (k <= a.k) q.p[2] = J.p[2]; else q.p[2] += off * (1 - ease((k - a.k) / 20)); if (k < a.k && q.kind !== "tunnel") q.pad = J; }
+      const rows = a.t.rows, off = J.p[2] - rows[a.stop].p[2];
+      // (sin correr de su alto el descanso de la unión que sigue)
+      const next = min(...joints.flatMap((K) => (K === J ? [] : K.arms.filter((b) => b.t === a.t).map((b) => (b.i - a.i) * a.dir - b.k))).filter((d) => d > a.k)), run = max(4, min(20, next - a.k)); for (let k = 0; k < a.k + run; k++) { const q = rows[a.i + a.dir * k]; if (!q) break; if (k <= a.k) q.p[2] = J.p[2]; else q.p[2] += off * (1 - ease((k - a.k) / run)); if (k < a.k && q.kind !== "tunnel") q.pad = J; }
       const q = rows[a.stop], w = W.halfM; a.ends = [-a.dir, a.dir].map((e) => [...edge(q, e), J.p[2]]); a.q = q; a.ang = atan2(q.p[1] - J.p[1], q.p[0] - J.p[0]); a.w = w;
     }
     J.arms.sort((a, b) => a.ang - b.ang);
@@ -254,16 +260,18 @@ export function isleOf(V) {
   const zones = Object.entries(I.biomes).filter(([, B]) => B.trees && B.at).flatMap(([name, B]) => B.at.map((at) => [name, ...at]));
   const biome = (u, v, z = 0) => { let best = null, top = -1e9; for (const [name, a, b, c, d] of zones) { const k = 1 - hypot((u - a) / c, (v - b) / d); if (k > top) { top = k; best = name; } } const B = I.biomes[best]; return B.above && z > B.above.zM + (hash01(round(u) * 5.3 + round(v) * 2.9) - 0.5) * 2 ? B.above.biome : best; };
   // LOS PISOS de un punto, para quien camina: el suelo, el sendero que pasa (por arriba o por adentro) y el del salón
+  // sobre el sendero el alto va parejo entre fila y fila
+  const between = (q, u, v) => { const t = q.trail.rows, d = (u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1], n = t[q.i + (d > 0 ? 1 : -1)]; return n ? q.p[2] + (n.p[2] - q.p[2]) * min(1, Math.abs(d) / hypot(n.p[0] - q.p[0], n.p[1] - q.p[1])) : q.p[2]; };
   const floorAt = (u, v, z) => {
-    if (Math.abs(z - HOUSE.floorM) < 3 && inHouse(u, v)) return HOUSE.floorM + 0.06;   // el piso parejo de la casa
+    if (Math.abs(z - HOUSE.floorM) < 3 && inHouse(u, v)) {   // el piso parejo de la casa, y las gradas en lo que tiene abierto
+      const step = wellGap(u, v) && onTrail(u, v).filter(({ q, z: at }) => q.well && Math.abs(at - z) < 1.2).sort((a, b) => a.d - b.d)[0]; return step ? min(between(step.q, u, v), HOUSE.floorM + 0.06) : HOUSE.floorM + 0.06;
+    }
     let best = height(u, v), gap = Math.abs(best - z);
     for (const H of halls) if (hypot((u - H.at[0]) / (H.rM[0] - 0.9), (v - H.at[1]) / (H.rM[1] - 0.9)) < 1 && Math.abs(H.floorM - z) < gap) { best = H.floorM; gap = Math.abs(best - z); }
     let on = null; for (const q of onTrail(u, v)) { const g = Math.abs(q.z - z); const was = on && Math.abs(on.z - z); if (g < gap + 0.8 && (!on || g < was - 1 || (g < was + 1 && q.d < on.d))) on = q; }
     const J = jointAt(u, v, z); if (J && (!on || Math.abs(J.p[2] - z) <= Math.abs(on.z - z) + 0.3)) return J.p[2];
     if (!on) return best;
-    // sobre el sendero el alto va parejo entre fila y fila
-    const { q } = on, i = q.i, t = q.trail.rows, d = (u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1], n = t[i + (d > 0 ? 1 : -1)];
-    return n ? q.p[2] + (n.p[2] - q.p[2]) * min(1, Math.abs(d) / hypot(n.p[0] - q.p[0], n.p[1] - q.p[1])) : q.p[2];
+    return between(on.q, u, v);
   };
   // LAS BARANDAS: todo sendero las lleva de los dos lados —adentro de un túnel ya está la peña—, con poste cada `everyM`. Se abren
   // donde llega otro sendero, frente a un lugar y al lado de una planicie, para salirse a caminar
@@ -322,11 +330,32 @@ export function isleOf(V) {
     // de cada sendero, la fila que se tiene al lado
     const by = new Map(); for (const { q } of onTrail(u, v)) if (Math.abs(q.p[2] - z) < 0.6) { const y = (u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]; if (!(by.get(q.trail)?.d <= Math.abs(y))) by.set(q.trail, { q, y, d: Math.abs(y), x: Math.abs((u - q.p[0]) * q.s[0] + (v - q.p[1]) * q.s[1]) }); }
     // y el balcón que no sigue remata con la suya atravesada
-    return by.size > 0 && [...by.values()].every(({ q, x, y }) => !q.pad && (q.kind === "ledge" || q.hung) && (x > q.w + F.outM - body || q.kind === "ledge" && q.i === q.trail.rows.length - 1 && y > -body));
+    return by.size > 0 && [...by.values()].every(({ q, x, y }) => !q.pad && (q.kind === "ledge" || q.hung) && (x > q.w + F.outM - body || q.kind === "ledge" && !q.well && q.i === q.trail.rows.length - 1 && y > -body));
   };
   /** ¿Es suelo seco de la cala? Ahí se camina aunque esté más bajo que el resto de la isla. */
   const onCove = (u, v) => coveOut(u, v) < 4 && pondWet(Q.lagoon, u, v) > 0.5 && height(u, v) > Q.groundM - 0.35;
-  const out = { isletOut, coveOut, joints, padAt, jointAt, flume: FL, ridgeAt, onCove, soil, bare, rails, railAt, cable, cableNear, opens, halls, hallAt, hollow, floorAt, T, raw, height, near, along, onTrail, trails, caves, inside, shore, box, biome, knot, slope, wave };
+  // LA PEÑA de la cascada (`crag`): dónde es piedra pelada, y las piedras sueltas de su pie, con campo para el tren, el agua y quien camina
+  const KR = I.crag, BR = KR.boulders, boulders = [], craggy = (u, v) => u > KR.face[0] && u < KR.face[2] && v > KR.face[1] && v < KR.face[3], jet = [I.spring.at[0], I.cliff.v];
+  for (let n = 0; n < BR.n; n++) {
+    const u = mix(BR.box[0], BR.box[2], rnd(n, 41)), v = mix(BR.box[1], BR.box[3], 1 - rnd(n, 44) ** 1.8), r = mix(BR.rM[0], BR.rM[1], rnd(n, 43) ** 1.7), z = height(u, v);
+    if (z > 5 || Math.abs(u - jet[0]) < I.fall.wM / 2 + r + 0.3 || onTrail(u, v, r + BR.clearM).some((q) => q.z < z + r + 3) || near(u, v, C.halfM + r + BR.clearM).length || boulders.some((b) => hypot(b[0] - u, b[1] - v) < (b[2] + r) * 0.75)) continue;
+    boulders.push([u, v, r, z + r * 0.1, n]);
+  }
+  /** Lo que hay que correrse por `f` desde `p` para dar con la cara del cerro; null si no está cerca. */
+  const faceAt = (p, f, reach = 5) => { let was = -reach; for (let d = -reach; d <= reach; d += 0.1) { if (height(p[0] + f[0] * d, p[1] + f[1] * d) > p[2] + (f[2] || 0) * d) return d === -reach ? null : (was + d) / 2; was = d; } return null; };
+  // LAS PIEDRAS DE LA CASCADA (`fall.rocks`): por los dos costados del chorro, pegadas al acantilado, y en media luna al pie, abiertas por donde sigue el agua
+  const FR = I.fall.rocks, S0 = I.spring, foot = I.cliff.v - 0.1 - I.fall.outM;
+  // `row`: 0, montadas en la orilla misma del agua, que se va apartando de la peña; 1, entre ella y la pared; 2, regadas por la pared hacia afuera
+  for (const e of [-1, 1]) for (const row of [0, 1, 2]) for (let z = I.waterM - 0.2, n = 0; z < S0.zM - 0.3; n++) {
+    const h = (k) => rnd(n, e + 5 + row * 7, k), q = max(0, (z - I.waterM) / (S0.zM - I.waterM)), r = mix(FR.rM[1], FR.rM[0], min(1, q * 1.1)) * (0.8 + h(46) * 0.45) * (row > 1 ? 0.7 : 1), edge = I.fall.wM / 2 * mix(1.18, 1, q), sheet = I.fall.outM * Math.sqrt(max(0, 1 - q));
+    const u = S0.at[0] + e * (edge + r * (row > 1 ? 0.9 + h(47) * 0.9 : 0.1 + h(47) * 0.3)), d = faceAt([u, I.cliff.v - 3, z], [0, 1]), wall = d === null ? I.cliff.v - 0.3 : I.cliff.v - 3 + d;
+    if (row < 2 || h(52) < 0.75 - q * 0.4) boulders.push([u, row > 1 ? wall + r * (h(55) - 0.55) * 0.5 : mix(I.cliff.v - 0.1 - sheet, wall, row * 0.55) - r * 0.12, r, z, 200 + n * 6 + e + row * 2]); z += r * (row > 1 ? 1 + h(48) * 0.8 : 0.85 + h(48) * 0.35);
+  }
+  for (let n = 0; n < FR.footN; n++) {
+    const a = (n + 0.5) / FR.footN * Math.PI * 2, r = mix(FR.rM[0], FR.rM[1], rnd(n, 49)), k = 1 + rnd(n, 50) * 0.35, u = S0.at[0] + Math.cos(a) * (I.fall.wM * 0.62 + r * 0.5) * k, v = foot + Math.sin(a) * 1.9 * k; if (Math.abs(a - Math.PI * 1.5) < FR.openK || onTrail(u, v, r).length || near(u, v, C.halfM + r).length) continue;
+    boulders.push([u, v, r, I.waterM + r * 0.05, 300 + n]);
+  }
+  const out = { faceAt, lit, isletOut, coveOut, joints, padAt, jointAt, flume: FL, ridgeAt, craggy, boulders, onCove, soil, bare, rails, railAt, cable, cableNear, opens, halls, hallAt, hollow, floorAt, T, raw, height, near, along, onTrail, trails, caves, inside, shore, box, biome, knot, slope, wave };
   let yards = null;
   /** Las planicies que se caminan y la baranda que las bordea, con la de la costa (`isleYards.js`). */
   out.yards = () => {
@@ -482,6 +511,7 @@ const gardens = new WeakMap();
 /** EL JARDÍN del fondo de cada salón (`garden`): sin estorbarle al tren ni a los senderos. { kind, o, h, r, a } */
 export function garden(V, H = null) {
   if (!H) return isleOf(V).halls.flatMap((H) => garden(V, H));
+  if (!H.garden) return [];
   if (gardens.has(H)) return gardens.get(H);
   const I = V.isle, G = isleOf(V), S = H.garden, out = [], names = Object.keys(S.trees), all = names.reduce((s, n) => s + S.trees[n], 0);
   for (let i = 0; i < S.n; i++) {

@@ -6,15 +6,17 @@ dibujo `src/render/c2d/iriria.js`; sonido `src/game/rideSounds.js`.
 
 ## El recorrido
 
-La isla es tan larga como la feria. El tren (1,6 km) la recorre entera: sube con cadena, cae junto a la **cascada de luz**, da
+La isla es tan larga como la feria. El tren (1,6 km) la recorre entera: sube con cadena, cruza un **túnel de luz** al entrar al cerro, da
 una **vuelta completa**, cruza por dentro del cerro de oro y vuelve entre la sabana, el bosque seco y el manglar, pasando
 varias veces por encima y por debajo de su propia vía. A pie se llega a todo lo demás por dieciséis senderos que nunca pisan la
 vía: van por túneles, puentes de tronco y un **puente colgante** de cerro a cerro.
 
 - **El cerro de oro** es hueco: discos, ranas, aves, lagartos y vasijas de oro, y vetas en la peña; jardín al fondo, balcones a tres alturas. El **Churchill Perdido** está en un balcón al que
   se entra por fuera, detrás de unas lianas; se ve de lejos desde el tren.
-- **El otro cerro** guarda un bosque nuboso por dentro. Arriba, la casa cónica, su pocita y una fogata.
-- La cascada por la que pasa el tren es de luz; el río y la otra cascada son de agua.
+- **El otro cerro** guarda un bosque nuboso por dentro. Arriba, la casa cónica, su pocita y, afuera, una fogata.
+- **La gruta** queda detrás de la cascada: se entra por una boca a su costado, se ve caer el agua desde adentro, y el sendero sigue por el bosque de
+  adentro hasta una escalera de caracol que sale en el medio de la casa.
+- El tren entra al cerro por un túnel de luz; el río y la cascada son de agua.
 
 ## Los ecosistemas
 

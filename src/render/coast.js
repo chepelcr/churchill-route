@@ -72,9 +72,11 @@ export function coastTile(tc, tr) {
 /** EL TALUD DE PIEDRAS ES TERRENO: del canto del piso la arena baja en diagonal hasta donde pisa la última fila (`punta.js → talusCells`). */
 export const talusFoot = (gz, wideM, foot) => Math.max(gz - wideM * 0.75, Math.min(gz - 0.8, foot));
 function talus(F) {
+  F.rock = new Float32Array(SIDE * SIDE);
   const was = F.low.slice(); talusCells(F.x0, F.y0, SIDE, CELL, (i, d, wide, fx, fy) => {
     if (F.solid[i] && d > 0.12) return;
     const a = Math.min(SIDE - 1, Math.max(0, Math.floor((fx - F.x0) / CELL))), b = Math.min(SIDE - 1, Math.max(0, Math.floor((fy - F.y0) / CELL))), gz = F.ground(i % SIDE, (i / SIDE) | 0);
+    F.rock[i] = Math.min(1, Math.max(0, (0.95 - d) * 3));
     F.low[i] = gz - 0.1 + (talusFoot(gz, wide / W.PX_PER_M, was[b * SIDE + a]) - gz + 0.1) * Math.max(0, d);
   });
 }
@@ -85,6 +87,8 @@ function sample(F, A, x, y) {
 }
 /** La cota de la arena o del fondo en (x, y) px; donde no hay costa, la del terreno. */
 export function lowAt(x, y) { const F = tileAt(x, y); return !F || F.dry ? W.groundZAt(x, y) : sample(F, F.low, x, y); }
+/** Cuánto es piedra, y no arena, el suelo en (x, y): el talud de la escollera. */
+export function rockAt(x, y) { const F = tileAt(x, y); return F?.rock ? sample(F, F.rock, x, y) : 0; }
 /** …y con la tierra firme en su cota: lo que se ve de lejos y lo que el agua tiene debajo. */
 export function bedCell(F, i) { return F.solid[i] ? F.ground(i % SIDE, (i / SIDE) | 0) : F.low[i]; }
 /** ¿Hay arena o agua en el rectángulo (px)? */

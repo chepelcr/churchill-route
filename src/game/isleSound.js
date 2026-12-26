@@ -19,10 +19,10 @@ export function isleVoices(ear, night, dt, mem, clock = 0, gain = 1) {
   mem.dj = min(1, max(0, (mem.dj ?? 1) + (ear ? -dt : dt) / CFG.djFadeS)); mem.t = (mem.t || 0) + dt; mem.next ??= new Map(); mem.levels ??= new Map();
   const list = [], want = new Map(), ease = 1 - Math.exp(-dt / CFG.easeS);
   // la peña tapa: de un salón afuera, o al revés, casi no pasa el sonido
-  const G = isleOf(V), hall = ear && G.hallAt(ear[0], ear[1], ear[2] + 1);
+  const G = isleOf(V), shut = (...p) => { const H = G.hallAt(...p); return H === V.isle.grotto ? null : H; }, hall = ear && shut(ear[0], ear[1], ear[2] + 1);   // la gruta está abierta a la cascada
   // suena el AMBIENTE, no cada parlante: de uno a otro del mismo no hay corte, y al pasar volando en el tren nada entra de golpe
   if (ear) for (const s of speakers(V)) {
-    const d = hypot(s.p[0] - ear[0], s.p[1] - ear[1], (s.p[2] - ear[2]) * 1.4), level = max(0, min(1, (CFG.reachM - d) / (CFG.reachM - CFG.nearM))) ** 2 * (1 - mem.dj) * gain * (G.hallAt(s.p[0], s.p[1], s.p[2] + 1) === hall ? 1 : 0.12);
+    const d = hypot(s.p[0] - ear[0], s.p[1] - ear[1], (s.p[2] - ear[2]) * 1.4), level = max(0, min(1, (CFG.reachM - d) / (CFG.reachM - CFG.nearM))) ** 2 * (1 - mem.dj) * gain * (shut(s.p[0], s.p[1], s.p[2] + 1) === hall ? 1 : 0.12);
     want.set(s.kind, max(want.get(s.kind) || 0, level));
   }
   for (const kind of Object.keys(CFG.kinds)) {

@@ -57,6 +57,8 @@ export function coasterTrack(V) {
     const a = wrap(i - 3).f, b = wrap(i + 3).f, turn = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) / (6 * L / N);
     // lo que la bajada devuelve, menos lo que el camino se va comiendo (`lossK`: al final de la vuelta, qué parte)
     r.v = sqrt(C.topMS ** 2 + 2 * G * C.fallK * max(0, H - r.p[2]) * (1 - (C.lossK || 0) * max(0, i / N * L - peak) / L));
+    // el tramo despacio (`calm`): frena llegando y vuelve a agarrar vuelo al salir
+    if (C.calm) { const K = C.calm, m = i / N * L; r.v = min(r.v, sqrt(K.ms ** 2 + 2 * K.easeMS2 * max(0, K.fromM - m, m - K.toM))); }
     r.lean = r.loop ? 0 : max(-C.maxBank, min(C.maxBank, turn * r.v * r.v / G));
   });
   // EL AGUA (`water`, la Tuca Loca): en lo plano manda la corriente (`floatMS`), en la caída la gravedad, y en la poza el agua la frena

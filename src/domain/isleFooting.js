@@ -49,7 +49,7 @@ export function standsAt(u, v, z, body, gap) {
   if (path && G.near(u, v, 1.3).some((q) => q.z - f < 2 && q.z - f > -0.6)) return false;
   if (G.railAt(u, v, f, gap) || inRock(u, v, f)) return false;
   if (postHits(V, u, v, f)) return false;
-  if (Math.abs(f - I.house.floorM) < 3 && houseHits(u, v, body)) return false;
+  if (Math.abs(f - I.house.floorM) < 3 && houseHits(u, v, body, f)) return false;
   // por donde pasan las góndolas a ras del suelo, no
   const O = G.cableNear(u, v, 2.7 + body); if (O && O.q.kind === "air" && O.q.p[2] - f < 2.4 && f - O.q.p[2] < 3.4) return false;
   return !solidsNear(u, v).some((s) => s[4] ? !path && inTree(V, s[4], u, v, f) : Math.abs(s[3] - f) < 2.2 && hypot(u - s[0], v - s[1]) < s[2] + body * (path ? 0.4 : 1));

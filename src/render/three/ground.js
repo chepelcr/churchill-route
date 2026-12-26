@@ -21,6 +21,7 @@
 // lastre y los puentes quedan a ras, como en el lienzo.
 import { applyLook, lampsAnd } from "./look.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import WATER from "../../assets/water.json" with { type: "json" };
 import {
   CanvasTexture, Color, ConstantAlphaFactor, CustomBlending, DataTexture, Float32BufferAttribute, Group, LinearFilter,
   DoubleSide, Mesh, MeshBasicMaterial, MeshLambertMaterial, OneMinusConstantAlphaFactor, PlaneGeometry, RGBAFormat, SRGBColorSpace, Vector3,
@@ -35,7 +36,7 @@ import { withMixed3d, withSink3d } from "../sink3d.js";
 import { nullRig } from "./rigMesh.js";
 import { Faces } from "./geometry.js";
 import { surfacePoint } from "./points.js";
-import { coastDrop, coastIn, lowAt, openAt } from "../coast.js";
+import { coastDrop, coastIn, lowAt, MEAN_M, openAt, rockAt } from "../coast.js";
 import { POOL, poolAt } from "../../domain/pools.js";
 import { SURFACE } from "../../domain/vocabulary.generated.js";
 import { seabed } from "../c2d/ground.js";
@@ -474,15 +475,25 @@ export function createGroundDetail(wallMaterial, applyLamps) {
   };
   const stats = { chunks: 0, painted: 0, ms: 0, kerbWalls: 0 };
 
-  // LA ARENA Y EL FONDO de un trozo de costa, en pendiente: la textura de siempre con el fondo pintado donde va el agua
+  // LA ARENA Y EL FONDO de un trozo de costa, en pendiente. La arena pintada SIGUE bajo el agua y se vuelve fondo con la hondura, y entre las piedras
+  // del talud toma su color: cortada donde termina el dibujo dejaba una raya recta bajo el mar y un filo amarillo en el canto
+  const toRatio = (ink, over) => ink.map((v, i) => v / Math.max(0.02, over[i])), linear = (css) => new Color(css).toArray(), LEVEL = WATER.level, DEEP = LEVEL.lowM - WATER.coast.fadeM[0], FADE = WATER.coast.fadeM[1];
+  function bedInk(geo, cx, cy) {
+    const sand = linear(weatherColors().sand), bed = toRatio(linear(seabed()), sand), rock = toRatio(linear(MATERIALS.punta.riprap.under), sand), pos = geo.attributes.position, out = [];
+    for (let v = 0; v < pos.count; v++) {
+      const x = cx + pos.getX(v) * ppm, y = cy + pos.getZ(v) * ppm, d = Math.min(1, Math.max(0, (MEAN_M + DEEP - pos.getY(v)) / FADE)), k = d * d * (3 - 2 * d), r = rockAt(x, y);
+      for (let i = 0; i < 3; i++) out[v * 3 + i] = (1 + (bed[i] - 1) * k) * (1 - r) + rock[i] * r;
+    }
+    geo.setAttribute("color", new Float32BufferAttribute(out, 3));
+  }
   function shoreFloor(w, tSeconds) {
     const canvas = paintChunk(w.i, w.j, Math.min(w.size, NEAR_TEX), tSeconds), g = canvas.getContext("2d");
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "destination-over"; g.fillStyle = seabed(); g.fillRect(0, 0, canvas.width, canvas.height);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "destination-over"; g.fillStyle = weatherColors().sand; g.fillRect(0, 0, canvas.width, canvas.height);
     const tex = texture(canvas), n = Math.round(CHUNK_PX / W.CELL), geo = new PlaneGeometry(CHUNK_M, CHUNK_M, n, n), pos = geo.attributes.position, cx = (w.i + 0.5) * CHUNK_PX, cy = (w.j + 0.5) * CHUNK_PX;
     geo.rotateX(-Math.PI / 2);
     for (let v = 0; v < pos.count; v++) { const x = cx + pos.getX(v) * ppm, y = cy + pos.getZ(v) * ppm; const basin = [[0, 0], [W.CELL, 0], [-W.CELL, 0], [0, W.CELL], [0, -W.CELL]].some(([a, b]) => poolAt(x + a, y + b)); pos.setY(v, basin ? W.groundZAt(x, y) - POOL.depthM[1] - 1 : Math.min(W.groundZAt(x, y) - 0.06, lowAt(x, y))); }
-    geo.computeVertexNormals();
-    const mesh = new Mesh(geo, applyLook(applyLamps(new MeshLambertMaterial({ map: tex })), "sand")); mesh.receiveShadow = true; mesh.position.set(cx / ppm, 0, cy / ppm); mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+    geo.computeVertexNormals(); bedInk(geo, cx, cy);
+    const mesh = new Mesh(geo, applyLook(applyLamps(new MeshLambertMaterial({ map: tex, vertexColors: true })), "sand")); mesh.receiveShadow = true; mesh.position.set(cx / ppm, 0, cy / ppm); mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     return { mesh, tex };
   }
   // …con su canto y su piedra. `canvas`: el piso de arriba, ya sin la arena

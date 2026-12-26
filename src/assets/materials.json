@@ -1,7 +1,7 @@
 {
-  "_voxelSkin": "LOS CUADRITOS del juego (`three/pixelSkin.js`), los mismos de los avatares: la tierra y lo construido de la isla, la flora y la fauna. `cellM` lo que mide el cubito de cerca; de lejos se dobla, para que ocupe `minPx` puntos de la pantalla, hasta `farM`. `ditherM`: de qué tan lejos toma su tinta, así dos que se juntan quedan salpicadas; `tones` los cuatro tonos que le tocan, `patchK` cuánto varían las manchas grandes y `sides` cuánto se oscurecen sus costados (los dos lados y abajo). `softM`: el canto que se le mata a las cajas de un animal",
+  "_voxelSkin": "LOS CUADRITOS del juego (`three/pixelSkin.js`), los mismos de los avatares: la tierra y lo construido de la isla, la flora y la fauna. `cellM` lo que mide el cubito de cerca; de lejos se dobla, para que ocupe `minPx` puntos de la pantalla, hasta `farM`. `ditherM`: de qué tan lejos toma su tinta, así dos que se juntan quedan salpicadas; `tones` los cuatro tonos que le tocan, `patchK` cuánto varían las manchas grandes y `stairK` cuánto le pega la luz a cada grada por aparte (en el suelo de la isla poco: las lomas salían a rayitas), y `sides` cuánto se oscurecen sus costados (los dos lados y abajo). `softM`: el canto que se le mata a las cajas de un animal",
   "voxelSkin": {
-    "isla": { "cellM": 0.2, "farM": 0.4, "minPx": 2.6, "ditherM": 0.35, "tones": [0.9, 0.97, 1.02, 1.08], "patchK": 0.08, "sides": [0.85, 0.76, 0.6] },
+    "isla": { "cellM": 0.34, "farM": 0.68, "minPx": 4, "ditherM": 0.4, "tones": [0.9, 0.97, 1.02, 1.08], "patchK": 0.08, "sides": [0.95, 0.92, 0.84], "stairK": 0.3 },
     "flora": { "cellM": 0.16, "farM": 0.64, "minPx": 2.6, "ditherM": 0.3, "tones": [0.86, 0.96, 1.03, 1.12], "patchK": 0.08, "sides": [0.85, 0.76, 0.6] },
     "fauna": { "cellM": 0.055, "farM": 0.11, "minPx": 2.6, "ditherM": 0.03, "tones": [0.82, 0.95, 1.05, 1.2], "patchK": 0.03, "sides": [0.88, 0.8, 0.66], "softM": 0.12 }
   },
@@ -1898,6 +1898,7 @@
     "head": { "_": "LA PUNTA DE CADA MALECÓN DEL FARO (`domain/spurs.js`): un círculo `flareM` más ancho que el malecón, con una banca redonda de concreto (`benchRM`, `benchHM`) y un farol (`lamp`, un modelo de `lights.json → street`) en el centro. `sideM`/`tipM`: cómo se reconoce una punta en la línea de piedra", "sideM": 20, "tipM": 16, "flareM": 1.6, "benchRM": 1.7, "benchHM": 0.7, "bench": "#d9d6cd", "benchSide": "#a9a59b", "lamp": "farol" },
     "rail": { "_": "LA BARANDA METÁLICA del borde de la explanada del Faro y de sus malecones (`punta.js → edgeRails`), hasta donde empieza el muro de piedra: parales cada `postEveryM` y dos tubos, `insideM` adentro del canto", "heightM": 1.35, "midK": 0.52, "postEveryM": 2.2, "postM": 0.1, "tubeM": 0.075, "insideM": 0.35, "ink": "#aeb6ba", "post": "#8d969b" },
     "riprap": {
+      "under": "#5b544a", "_under": "el suelo entre piedra y piedra, en 3D",
       "slopeWM": 6.5, "perM2": 0.8, "clearK": 0.8, "base": { "_": "la capa de abajo: fila por fila, trabada, para que no se vea el suelo entre piedra y piedra", "stepM": 0.6, "rM": 0.8, "shadeK": 0.86 }, "_note": "la escollera: piedras sembradas por hash a lo ancho de la línea. Los grises son los de `coast.rocks`; acá sólo la densidad y el tamaño.",
       "stepM": 1.5,
       "rockM": [0.75, 1.65],

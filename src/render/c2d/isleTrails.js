@@ -8,9 +8,10 @@ import { face, glints, gold, litRig, rockLight, shellOf, shrooms, spike } from "
 import { piece } from "./rigPiece.js";
 import { turned } from "../../game/feriaMotion.js";
 import { GATE } from "../../game/feriaGates.js";
+import { WELL, inWell } from "../../domain/isleHouse.js";
 import { hypot } from "../../domain/hypot.js";
 
-const TAU = Math.PI * 2, { cos, sin, min, max, round, floor } = Math;
+const TAU = Math.PI * 2, { cos, sin, min, max, round, floor, atan2 } = Math, WELL_FROM = 11;
 const side3 = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
 
 /** ¿El punto cae adentro de un túnel? `which`: "rail" (el del tren), "walk" (los de a pie) o los dos. */
@@ -19,7 +20,9 @@ export function cutter(V, which = null) {
   const rail = (p) => G.near(p[0], p[1], N.heightM).some((q) => {
     if (!G.inside[q.i]) return false;
     const r = G.T.rows[q.i], d = p.map((x, k) => x - r.p[k]), on = (a) => a[0] * d[0] + a[1] * d[1] + a[2] * d[2], z = on(r.up);
-    return Math.abs(on(r.f)) < 0.6 && z > -1.7 && hypot(on(side3(r)) / N.halfM, max(0, z) / N.heightM) < 0.99;
+    // donde entra el túnel de luz, el hueco es apenas más grande que el tubo; la orilla la tapa su marco de peña (`iriria.js → collar`)
+    if (which === "land" && G.lit[q.i]) { const O = I.holo, tall = (O.upM + O.lowM) / 2, up = (O.upM - O.lowM) / 2; return Math.abs(on(r.f)) < 0.6 && hypot(on(side3(r)) / (O.halfM + 0.35), (z - up) / (tall + 0.35)) < 1; }
+    return Math.abs(on(r.f)) < 0.6 && z > -1.2 && hypot(on(side3(r)) / N.halfM, max(0, z) / N.heightM) < 0.99;
   });
   // el túnel termina un poco antes de la pared del salón: la boca se abre también en las primeras tablas del balcón
   const mouthRow = (q) => q.kind === "ledge" && [1, 2, 3, 4, 5, 6].some((k) => q.trail.rows[q.i - k]?.kind === "tunnel" || q.trail.rows[q.i + k]?.kind === "tunnel");
@@ -31,8 +34,13 @@ export function cutter(V, which = null) {
     return Math.abs(u * q.f[0] + v * q.f[1]) < 0.7 && z > (land ? 0.14 : -0.1) && hypot((u * q.s[0] + v * q.s[1]) / W.halfM, z / W.heightM) < 0.99;
   });
   const O = I.cable, sky = (p) => { const c = p[2] > 7 && G.cableNear(p[0], p[1], O.halfM + 0.6); if (!c || c.q.kind === "air") return false; const u = p[0] - c.q.p[0], v = p[1] - c.q.p[1], z = p[2] - c.q.p[2] + 1; return Math.abs(u * c.q.f[0] + v * c.q.f[1]) < 0.9 && z > 0 && hypot((u * c.q.s[0] + v * c.q.s[1]) / c.q.half, z / (c.q.high + 1)) < 1.04; };
-  return (p) => (which !== "walk" && sky(p)) || (which !== "walk" && rail(p)) || (which !== "rail" && walk(p));
+  // el pozo de la escalera que sube a la casa, por la bóveda y por el terreno
+  const well = (p) => p[2] > WELL_FROM && p[2] < WELL.topM + 0.5 && inWell(WELL, p[0], p[1]);
+  // y la ventana de la gruta, detrás de la cascada
+  const O2 = I.grotto.window, pane = (p) => p[1] > O2.v[0] - 1.5 && p[1] < O2.v[1] + 1 && p[2] > I.grotto.floorM - 0.05 && windowIn(I.grotto, p[0], p[2]);
+  return (p) => (which !== "rail" && (well(p) || pane(p))) || (which !== "walk" && sky(p)) || (which !== "walk" && rail(p)) || (which !== "rail" && walk(p));
 }
+const windowIn = (H, u, z) => hypot((u - H.window.u) / H.window.halfM, max(0, z - H.floorM) / H.window.heightM) < 1;
 const boxes = new WeakMap();
 /** Las cajas donde puede haber una boca: sólo ahí se parte el bloque. */
 export function holes(V) {
@@ -42,6 +50,8 @@ export function holes(V) {
   for (const [a, b] of G.caves) for (const e of [a, b]) for (let k = -8; k <= 8; k += 4) add(G.T.rows[(e + k + G.T.N) % G.T.N].p, 3.6, I.tunnel.heightM);
   for (const t of G.trails) t.rows.forEach((q, i) => { if (q.kind === "tunnel" && (t.rows[i - 1]?.kind !== "tunnel" || t.rows[i + 1]?.kind !== "tunnel")) for (let k = -6; k <= 6; k += 3) { const w = t.rows[i + k]; if (w) add(w.p, 3, I.walk.tunnel.heightM); } });
   { const t = G.cable.rows; t.forEach((q, i) => { if (q.kind === "tunnel" && (t[i - 1]?.kind !== "tunnel" || t[i + 1]?.kind !== "tunnel")) for (let k = -12; k <= 12; k += 3) { const w = t[i + k]; if (w) add([w.p[0], w.p[1], w.p[2] - 1], w.half + 1, w.high + 1); } }); }
+  for (let k = -3; k <= 3; k += 3) add([WELL.at[0] + k, WELL.at[1], WELL.topM - 2], 3.2, 2);
+  for (const k of [0, 2.5]) add([I.grotto.window.u, I.grotto.window.v[0] + k, I.grotto.floorM], 3.4, I.grotto.window.heightM);
   boxes.set(V, out);
   return out;
 }
@@ -120,7 +130,7 @@ export function mouth(R, light, ring, eye, foot, K, seed, k = 1.3, from = 0, fre
   for (let j = 0; j + 1 < ring.length; j++) face(R, light, [ring[j], out(ring[j], j), out(ring[j + 1], j + 1), ring[j + 1]], K.room, eye);
 }
 /** Un túnel de peña: `half` y `high` su boca, `drop` lo que baja del piso. Liso de punta a punta: nada sale de la pared. */
-export const inkAt = (V, p) => { const W = V.isle.woods; return hypot((p[0] - W.at[0]) / W.rM[0], (p[1] - W.at[1]) / W.rM[1]) < 1.9 ? V.isle.inks.woodsRock : V.isle.inks.room; };
+export const inkAt = (V, p) => { const W = V.isle.woods, Q = V.isle.grotto; if (hypot((p[0] - Q.at[0]) / Q.rM[0], (p[1] - Q.at[1]) / Q.rM[1]) < 1.4) return V.isle.inks.grottoRock; return hypot((p[0] - W.at[0]) / W.rM[0], (p[1] - W.at[1]) / W.rM[1]) < 1.9 ? V.isle.inks.woodsRock : V.isle.inks.room; };
 function bore(R, V, rows, { half, high, drop, sides, sky = false }) {
   const I = V.isle, K = { ...I.inks, room: inkAt(V, rows[rows.length >> 1].p) }, G = isleOf(V), n = sides, cut = cutter(V, "rail"), light = rockLight(V);
   const ring = (q, k = 1) => Array.from({ length: n + 1 }, (_, j) => { const a = Math.PI * j / n; return at(q, cos(a) * half * k, j % n ? sin(a) * (high + drop) * k - drop : -drop - 0.4); });
@@ -257,10 +267,40 @@ function curtain(R, V, q) {
   if (!isMesh(R)) return; const K = V.isle.inks, W = V.isle.walk.tunnel;
   for (let i = 0; i < 26; i++) { const x = (i / 25 * 2 - 1) * W.halfM * 1.05, top = W.heightM * Math.sqrt(max(0, 1 - (x / (W.halfM * 1.1)) ** 2)) + 0.3, low = Math.abs(x) < 0.6 ? 1.9 + rnd(i, 1) * 0.6 : 0.2 + rnd(i, 1) * 1.4, d = (rnd(i, 2) - 0.5) * 0.5, p = (z, o = 0) => { const a = at(q, x + o, z); return [a[0] + q.f[0] * d, a[1] + q.f[1] * d, a[2]]; }; R.line([p(top), p((top + low) / 2, 0.08), p(low)], 0.06, pick(K.moss, i)); for (let z = low; z < top; z += 0.42) R.poly([p(z), p(z + 0.1, 0.2), p(z - 0.16, 0.12)], pick(K.moss, i + round(z * 3))); }
 }
+/** LA ESCALERA DE CARACOL de la caverna a la casa: un tronco vivo desde el jardín hasta el piso de arriba, las gradas metidas en él, su baranda
+ *  de mecate, jícaras de luz que suben con ella y hongos que alumbran; y por la peña, el pozo que atraviesa. */
+function wellRun(R0, V, rows) {
+  const I = V.isle, K = I.inks, F = I.walk.fence, R = litRig(R0, rockLight(V, I.gold.wood)), [u, v] = WELL.at, H = I.woods, n = 12, on = (a, r, z) => [u + cos(a) * r, v + sin(a) * r, z];
+  // el tronco, que se abre en raíces abajo
+  const trunk = (z, k) => { const g = max(0, 1 - (z - H.floorM) / 2.6); return Array.from({ length: n + 1 }, (_, i) => on(i / n * TAU, WELL.trunkM * (1 + 0.16 * sin(i * 2.1 + z)) + g * g * (0.9 + 0.5 * (i % 3 === 0)) * k, z)); };
+  for (let z = H.floorM - 0.2, i = 0; z < WELL.topM - 0.02; i++) { const top = min(z + 1.1, WELL.topM), A = trunk(z, 1), B = trunk(top, 1); for (let j = 0; j < n; j++) R.poly([A[j], A[j + 1], B[j + 1], B[j]], pick([...K.wood, K.moss[1]], floor(rnd(i, j) * 9))); z = top; }
+  // las gradas: dos por fila, en cuña, del tronco a la orilla
+  const ang = (p) => atan2(p[1] - v, p[0] - u), round3 = rows.filter((q) => Math.abs(hypot(q.p[0] - u, q.p[1] - v) - WELL.rM) < 0.12), edge = WELL.rM + I.walk.halfM + 0.12;
+  round3.forEach((q, i) => { const m = round3[i + 1]; if (!m) return; const a = ang(q.p); let b = ang(m.p); if (b < a - 1) b += TAU; for (const [k, l] of [[0, 0.5], [0.5, 1]]) {
+    const x = mix(a, b, k) - 0.02, y = mix(a, b, l) + 0.02, z = mix(q.p[2], m.p[2], (k + l) / 2), P = (z) => [on(x, WELL.trunkM * 0.7, z), on(x, edge, z), on(y, edge, z), on(y, WELL.trunkM * 0.7, z)], A = P(z), B = P(z - 0.14), ink = pick(K.plank, floor(rnd(i, k, 3) * 9));
+    R.poly(A, ink); R.poly(B, K.wood[0]); for (let j = 0; j < 4; j++) R.poly([A[j], A[(j + 1) % 4], B[(j + 1) % 4], B[j]], K.wood[j % 2]);
+  } });
+  // la baranda de afuera
+  const posts = round3.filter((_, i) => i % 3 === 0), out = (q, h) => { const a = ang(q.p); return on(a, edge - 0.06, q.p[2] + h); };
+  if (posts.at(-1) !== round3.at(-1)) posts.push(round3.at(-1));
+  posts.forEach((q, i) => { R.line([out(q, -0.16), out(q, F.highM)], 0.1, K.wood[i % 2]); });
+  for (const h of [F.highM, F.highM * 0.55]) for (let i = 0; i + 1 < round3.length; i += 2) R.line(round3.slice(i, i + 3).map((q) => out(q, h)), F.ropeM, h === F.highM ? K.wood[1] : K.rope);
+  // del último escalón al piso, unas tablas; la baranda del hueco, arriba
+  const last = round3.at(-1), a1 = ang(last.p), z = I.house.floorM + 0.06, hole = Array.from({ length: 15 }, (_, i) => on(a1 - mix(0.5, WELL.holeDeg * Math.PI / 180, i / 14), WELL.holeM + 0.05, z)), fence = [...hole, on(a1 - WELL.holeDeg * Math.PI / 180, WELL.trunkM, z)];
+  fence.forEach((p, i) => { if (i % 2 === 0 || i === fence.length - 1) R.line([p, [p[0], p[1], p[2] + F.highM]], 0.11, K.wood[i % 2]); }); for (const h of [F.highM, F.highM * 0.55]) R.line(fence.map((p) => [p[0], p[1], p[2] + h]), F.ropeM, h === F.highM ? K.wood[1] : K.rope);
+  // el pozo, de la bóveda al piso de la casa
+  const light = rockLight(V), m = 28; for (let i = 0; i < m; i++) for (let j = 0; j < 4; j++) { const a = i / m * TAU, b = (i + 1) / m * TAU, r = WELL.holeM - 0.02, y = (k) => mix(WELL_FROM + 0.6, WELL.topM + 0.05, k / 4); face(R0, light, [on(a, r, y(j)), on(b, r, y(j)), on(b, r, y(j + 1)), on(a, r, y(j + 1))], K.woodsRock, [u, v, y(j)]); }
+  // las luces: jícaras colgadas de la baranda, y hongos en el tronco
+  for (const p of wellLamps(V)) lamp(R0, V, p);
+  for (let z = H.floorM + 1.2, i = 0; z < WELL.topM - 1; z += 0.8, i++) { const a = i * 2.4, r = WELL.trunkM + 0.06, k = 0.1 + rnd(i, 5) * 0.09; for (let q = 0; q < 5; q++) R0.glow(on(a + (q - 2) * 0.12, r + 0.05, z + (q % 2) * 0.05), k * 0.5, K.shroom[q % K.shroom.length]); }
+}
+/** Dónde cuelgan las jícaras de la escalera. */
+export const wellLamps = (V) => { const W = WELL, t = isleOf(V).trails.find((q) => q.well), out = []; let next = t.points.at(-1)[2] + 1; for (const q of t.rows) if (q.well && q.p[2] > next && q.p[2] < W.topM - 1.5) { const a = atan2(q.p[1] - W.at[1], q.p[0] - W.at[0]); out.push([W.at[0] + cos(a) * (W.rM + V.isle.walk.halfM + 0.4), W.at[1] + sin(a) * (W.rM + V.isle.walk.halfM + 0.4), q.p[2] + 0.75]); next += W.lampEveryM; } return out; };
 /** LOS BALCONES de adentro: tablas sobre ménsulas metidas en la peña, con baranda del lado del vacío. El que cruza va colgado. */
 function ledgeRun(R0, V, t, rows) {
-  if (!isMesh(R0)) return; if (t.look === "hanging" && rows.length > 24) { hangingRun(litRig(R0, rockLight(V, V.isle.gold.wood)), V, rows, false); return; }
-  const I = V.isle, K = I.inks, F = I.walk.fence, G = isleOf(V), H = I.hollow, R = litRig(R0, rockLight(V, V.isle.gold.wood)), cut = cutter(V), far = (q) => hypot((q.p[0] - H.at[0]) / H.rM[0], (q.p[1] - H.at[1]) / H.rM[1]), high = 1.1;
+  if (!isMesh(R0)) return; const steps = rows.findIndex((q) => q.well); if (steps >= 0) { wellRun(R0, V, rows.slice(steps)); if (steps < 2) return; rows = rows.slice(0, steps + 1); }
+  if (t.look === "hanging" && rows.length > 24) { hangingRun(litRig(R0, rockLight(V, V.isle.gold.wood)), V, rows, false); return; }
+  const I = V.isle, K = I.inks, F = I.walk.fence, G = isleOf(V), H = G.hallAt(...rows[rows.length >> 1].p) || I.hollow, R = litRig(R0, rockLight(V, V.isle.gold.wood)), cut = cutter(V), far = (q) => hypot((q.p[0] - H.at[0]) / H.rM[0], (q.p[1] - H.at[1]) / H.rM[1]), high = 1.1;
   for (let i = 0; i < rows.length; i++) { const q = rows[i], w = deckHalf(V, q) * (1 + rnd(i, 2) * 0.05); R.obox([q.p[0], q.p[1], q.p[2] - 0.07], [q.f[0] * 0.23, q.f[1] * 0.23, 0], [q.s[0] * w, q.s[1] * w, 0], [0, 0, 0.06], pick(K.plank, floor(rnd(i, 3) * 9))); }
   // LA BARANDA, de los dos lados: también contra la peña, que entre la tabla y la pared queda un hueco. Sólo se quita donde la piedra ya la tapa
   const on = (q, e, z) => at(q, e * (q.w + F.outM), z), shown = (q, e) => { const p = on(q, e, 0.5), u = G.hallAt(...p) || I.hollow; return hypot((p[0] - u.at[0]) / u.rM[0], (p[1] - u.at[1]) / u.rM[1]) < 0.995; };
@@ -286,7 +326,7 @@ function lamp(R, V, p) {
 /** UN SALÓN de adentro de una montaña: la peña en cuadros y su jardín. En la caverna, el oro y lo que se perdió; en el bosque
  *  nuboso, musgo en las paredes, lianas que cuelgan y hongos que alumbran. */
 function room(R, V, H) {
-  const I = V.isle, green = H === I.woods, K = green ? { ...I.inks, room: I.inks.woodsRock, grass: I.inks.moss } : I.inks, G = isleOf(V), { n, wn, m, knot: p } = shellOf(V, H), cut = cutter(V), eye = [...H.at, H.floorM + 3]; if (!isMesh(R)) return;
+  const I = V.isle, green = H === I.woods, wet = H === I.grotto, K = green ? { ...I.inks, room: I.inks.woodsRock, grass: I.inks.moss } : wet ? { ...I.inks, room: I.inks.grottoRock } : I.inks, G = isleOf(V), { n, wn, m, knot: p, inside } = shellOf(V, H), cut = cutter(V), eye = [...H.at, H.floorM + 3]; if (!isMesh(R)) return;
   const light = rockLight(V), wall = (P, ink) => face(R, light, P, ink, [eye[0], eye[1], min(H.floorM + H.wallM, max(P[0][2], eye[2]))]);
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
     const P = [p(j, i), p(j, i + 1), p(j + 1, i + 1), p(j + 1, i)], q = 10, g = (x, y) => [0, 1, 2].map((k) => mix(mix(P[0][k], P[1][k], x), mix(P[3][k], P[2][k], x), y)), ink = pick(K.room, floor(rnd(i, j, 3) * 9)), at4 = [0, 0.25, 0.5, 0.75, 1], hit = at4.some((x) => at4.some((y) => cut(g(x, y))));
@@ -294,15 +334,16 @@ function room(R, V, H) {
     for (let a = 0; a < q; a++) for (let b = 0; b < q; b++) if (!cut(g((a + 0.5) / q, (b + 0.5) / q))) wall([g(a / q, b / q), g((a + 1) / q, b / q), g((a + 1) / q, (b + 1) / q), g(a / q, (b + 1) / q)], ink);
   }
   // el piso, de losas: las de la orilla se meten bajo la pared
-  const F = 1.5, fx = Math.ceil(H.rM[0] / F), fy = Math.ceil(H.rM[1] / F);
+  const F = 1.5, fx = Math.ceil(H.rM[0] / F) + 5, fy = Math.ceil(H.rM[1] / F) + 5;
   // por donde llega un túnel más abajo, las losas se hunden bajo su piso
   const low = ([u, v], z) => G.along(u, v, I.walk.tunnel.halfM + F).reduce((q, o) => (o.q.kind === "tunnel" ? min(q, o.z - 0.12) : q), z);
-  for (let i = -fx; i < fx; i++) for (let j = -fy; j < fy; j++) { const u = H.at[0] + i * F, v = H.at[1] + j * F, z = H.floorM - 0.1; if (hypot((i + 0.5) * F / H.rM[0], (j + 0.5) * F / H.rM[1]) < 1.06) { const g = hypot((i + 0.5) * F / H.rM[0], (j + 0.5) * F / H.rM[1]) + rnd(i, j, 8) * 0.12 < H.garden.k + 0.1; wall([[u, v], [u + F, v], [u + F, v + F], [u, v + F]].map((q) => [...q, low(q, z)]), g ? K.grass : K.room); } }
+  for (let i = -fx; i < fx; i++) for (let j = -fy; j < fy; j++) { const u = H.at[0] + i * F, v = H.at[1] + j * F, z = H.floorM - 0.1; if (hypot((i + 0.5) * F / H.rM[0], (j + 0.5) * F / H.rM[1]) < 1.06 || inside([u + F / 2, v + F / 2, z + 0.5], 1.06)) { const g = H.garden && hypot((i + 0.5) * F / H.rM[0], (j + 0.5) * F / H.rM[1]) + rnd(i, j, 8) * 0.12 < H.garden.k + 0.1; wall([[u, v], [u + F, v], [u + F, v + F], [u, v + F]].map((q) => [...q, low(q, z)]), g ? K.grass : K.room); } }
   const L = litRig(R, light); for (const t of garden(V, H)) SPECIES[I.trees[t.kind].form](L, t.o, t.h, t.r, I.trees[t.kind], t.a);
   // las estalactitas, sólo en la bóveda: el piso y las bocas quedan libres
   for (let i = 0; i < H.stones; i++) {
-    const c = rnd(i, 8) * TAU, r = 0.3 + rnd(i, 9) * 0.65, w = [H.at[0] + cos(c) * H.rM[0] * r, H.at[1] + sin(c) * H.rM[1] * r]; const O = G.cableNear(...w, I.cable.halfM + 1); if (!O) spike(R, light, [...w, H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(1 - r * r) + 0.2], 0.3 + rnd(i, 5) * 0.45, 1 + rnd(i, 6) * 2.4, -1, pick(K.room, i + 1), i + 0.5);
+    const c = rnd(i, 8) * TAU, r = 0.3 + rnd(i, 9) * 0.65, w = [H.at[0] + cos(c) * H.rM[0] * r, H.at[1] + sin(c) * H.rM[1] * r]; const O = G.cableNear(...w, I.cable.halfM + 1); if (!O && !inWell(WELL, ...w) && !(wet && G.along(...w, 1.3).length)) spike(R, light, [...w, H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(1 - r * r) + 0.2], 0.3 + rnd(i, 5) * 0.45, wet ? 0.5 + rnd(i, 6) * 0.8 : 1 + rnd(i, 6) * 2.4, -1, pick(K.room, i + 1), i + 0.5);
   }
+  if (wet) { grotto(R, V, light); return; }
   if (green) {
     shrooms(R, V);
     // las lianas de la bóveda, sin meterse en el puente
@@ -311,6 +352,17 @@ function room(R, V, H) {
   }
   gold(R, V, cut);
   relic(R, V);
+}
+/** LA GRUTA DE LA CASCADA: el marco de su ventana, de peña mojada, el piso hasta la orilla y su baranda, para ver caer el agua por detrás. */
+function grotto(R, V, light) {
+  const I = V.isle, H = I.grotto, O = H.window, K = I.inks, F = I.walk.fence, n = 16, [a, b] = O.v, eye = [O.u, (a + b) / 2, H.floorM + 1.6];
+  const rim = (i, v) => { const q = i / n * Math.PI, k = 1 + (rnd(i, 71) - 0.5) * 0.06; return [O.u + cos(q) * O.halfM * k, v, H.floorM + sin(q) * O.heightM * k]; }, m = 4;
+  // por fuera sigue al acantilado, que arriba va un poco más atrás
+  const from = (i) => a + sin(i / n * Math.PI) * O.heightM * O.leanK;
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const y = (i, j) => mix(from(i), b, j / m); face(R, light, [rim(i, y(i, j)), rim(i + 1, y(i + 1, j)), rim(i + 1, y(i + 1, j + 1)), rim(i, y(i, j + 1))], K.grottoRock, eye); }
+  for (let i = -2; i < 2; i++) { const w = O.halfM / 2 * 1.04, z = H.floorM - 0.02; face(R, light, [[O.u + i * w, a - 0.1, z], [O.u + (i + 1) * w, a - 0.1, z], [O.u + (i + 1) * w, b + 0.6, z], [O.u + i * w, b + 0.6, z]], K.grottoRock, eye); }
+  const L = litRig(R, rockLight(V, I.gold.wood)), at = (k, h) => [O.u + k * O.halfM * 0.94, O.railV, H.floorM + h];
+  for (const k of [-1, -0.34, 0.34, 1]) L.line([at(k, -0.1), at(k, F.highM)], 0.14, K.wood[0]); for (const h of [F.highM, F.highM * 0.55]) L.line([-1, -0.34, 0.34, 1].map((k) => at(k, h)), 0.08, h === F.highM ? K.wood[1] : K.rope);
 }
 /** LO QUE SE PERDIÓ: un churchill gigante de bloques, en su nicho. Desde el tren apenas se ve; hay que venir caminando. */
 function relic(R, V) {

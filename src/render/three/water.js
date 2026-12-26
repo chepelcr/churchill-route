@@ -41,12 +41,31 @@ function wavesTexture() {
 }
 
 const f = (x) => Number(x).toFixed(4), S = WATER.direction, swellA = S.swellTurns * Math.PI * 2;
+const Z = K.shore;
+/** LA OLA EN LA ARENA: `swash` dice hasta qué alto sobre el nivel del mar llega ahora la lengua de agua en `p`, y `shoreInk` tiñe la arena que está a
+ *  `h` metros sobre él: mojada, con la lámina de agua que sube y se devuelve, y su encaje de espuma. Lo usan el agua y la playa (`look.js`), así que la
+ *  orilla es una sola aunque la mitad se dibuje en cada una. Pide `uWaves`, `uTop` y `uFoam`. */
+export const SHORE = `
+  vec2 swash(vec2 p, float t) {
+    float a = texture2D(uWaves, p / 53.0).r, b = texture2D(uWaves, p.yx / 19.0 + 0.3).a, w = fract(t / ${f(Z.everyS)} + a * 1.7), up = w < 0.3 ? sin(w / 0.3 * 1.5708) : pow(1.0 - (w - 0.3) / 0.7, 1.5);
+    return vec2(${f(Z.runM)} * (0.12 + 0.88 * up) * (0.35 + 1.2 * b), up);
+  }
+  // [color, cuánto tapa]
+  vec4 shoreInk(vec2 p, float h, float t, vec3 sand) {
+    vec2 s = swash(p, t); vec4 g = texture2D(uWaves, p / 3.1), l = texture2D(uWaves, p / 5.7 + vec2(0.0, t * 0.01));
+    float soaked = 1.0 - smoothstep(${f(Z.wetM * 0.35)}, ${f(Z.wetM)}, h + (l.a - 0.5) * 0.12), film = 1.0 - smoothstep(s.x - 0.02, s.x, h), low = clamp(h / max(s.x, 0.01), 0.0, 1.0);
+    float lace = max((1.0 - smoothstep(0.0, 0.028, abs(h - s.x + 0.012))) * smoothstep(0.3, 0.5, g.a), film * smoothstep(0.32, 0.62, l.b + g.b * 0.35) * (0.25 + 0.55 * s.y) * smoothstep(0.0, 0.25, low));
+    vec3 ink = mix(sand, mix(sand * ${f(Z.dark)}, uTop, film * 0.42), soaked);
+    return vec4(mix(ink, uFoam, lace * 0.92), max(soaked, lace));
+  }
+`;
 const HEAD = `
   uniform float uT, uTide, uFlat, uSunK, uStorm, uNight; uniform vec3 uTop, uBot, uFoam, uSky, uSun, uSunInk; uniform sampler2D uWaves; uniform vec4 uLook;
   varying vec3 vSea; vec3 waterGlow; float waterSee;
   #ifdef W_SEA
     uniform sampler2D uMirror; uniform mat4 uMirrorM; uniform float uMirrorK; uniform sampler2D uBed; uniform vec4 uBedAt; uniform vec2 uBedZ;
   #endif
+  ${SHORE}
   #ifdef W_POOL
     varying float vDeep;
   #endif
@@ -65,7 +84,7 @@ const BODY = `
     #endif
     #ifdef W_FLOW
       if (abs(vHull.x) < uHalf.x && abs(vHull.y) < uHalf.y && vHull.z > -0.6 && vHull.z < 1.4) discard;
-      fall = vRun.y; p = vec2(vLane.x, vLane.y - vRun.x * t); float deep = clamp(vLane.z * 0.7, 0.0, 1.6) + 0.35; edge = vLane.w;
+      bool onBed = vRun.y < -0.5; fall = max(vRun.y, 0.0); p = vec2(vLane.x, vLane.y - vRun.x * t); float deep = onBed ? vLane.z : clamp(vLane.z * 0.7, 0.0, 1.6) + 0.35; edge = vLane.w;
     #endif
     // el oleaje: crestas anchas que marchan hacia la costa, partidas por un ruido grande para que no salgan a regla
     vec2 go = vec2(${f(Math.sin(swellA))}, ${f(-Math.cos(swellA))});
@@ -81,7 +100,8 @@ const BODY = `
     waterGlow = uSunInk * net * uLook.z * day * smoothstep(0.02, 0.45, deep) * exp(-max(deep, 0.0) * 0.55);
     waterSee = mix(0.96, 0.26, seen);
     #ifdef W_FLOW
-      waterSee = 1.0;
+      // sobre su fondo de verdad se ve a través, como el mar; la que cae y la del canal, no
+      waterSee = onBed ? waterSee * smoothstep(-0.02, 0.2, deep) : 1.0;
       if (fall > 0.5) {
         // cae en racimos, más largos que anchos, a dos pasos distintos
         float a = texture2D(uWaves, vec2(vLane.x * 0.16, (vLane.y - vRun.x * t) * 0.045)).a, c = texture2D(uWaves, vec2(vLane.x * 0.33 + 0.4, (vLane.y - vRun.x * 1.35 * t) * 0.09)).a, n = a * 0.6 + c * 0.5;
@@ -95,13 +115,18 @@ const BODY = `
       float march = fract(t * 0.16 + big.r * 1.4), at = mix(1.25, 0.12, march), line = 1.0 - smoothstep(0.03, 0.17, abs(deep - at + (grain - 0.5) * 0.22));
       foam = max(foam, line * smoothstep(0.0, 0.25, march) * smoothstep(0.38, 0.6, grain) * 0.75);
       foam = max(foam, crest * uStorm * smoothstep(0.5, 0.62, grain));
-      waterSee *= smoothstep(-0.03, 0.05, deep); foam *= step(0.0, deep);
+      // en la orilla el agua se adelgaza hasta ser la lámina que moja la arena, y la espuma viene con la ola
+      vec2 lap = swash(p, t); foam *= mix(0.3, 1.0, lap.y) * smoothstep(-0.01, 0.03, deep); waterSee *= smoothstep(-0.02, 0.24, deep) * 0.86 + 0.14 * step(0.0, deep);
     #endif
     foam = clamp(foam + edge * smoothstep(0.35, 0.75, grain + edge * 0.4), 0.0, 1.0) * 0.9;
     #ifdef W_POOL
       waterGlow += vec3(0.02, 0.36, 0.72) * uNight * (0.45 + net * 0.75) * smoothstep(0.0, 0.8, deep);   // los focos de adentro
     #endif
     diffuseColor.rgb = mix(ink, uFoam, foam); waterGlow *= 1.0 - foam; waterSee = max(waterSee, foam * 0.92 * step(0.01, waterSee));
+    #ifdef W_SEA
+      // en el mapa la arena la pinta el lienzo, y lo mojado se le pone encima desde aquí
+      if (uFlat > 0.5 && deep < 0.0) { vec4 s = shoreInk(p, -deep, t, vec3(0.62, 0.45, 0.27)); diffuseColor.rgb = s.rgb; waterSee = s.a * (0.5 + 0.5 * step(0.5, foam)); waterGlow *= 0.0; foam = 0.0; tilt *= 0.0; }
+    #endif
     diffuseColor.a = waterSee; waterTilt = tilt * (1.0 - fall) * (1.0 - 0.6 * foam); waterFoam = foam;
   }
 `;
@@ -114,7 +139,7 @@ const LIGHT = `
     float fres = pow(1.0 - clamp(dot(normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.55)), V), 0.0, 1.0), 4.0) * ${f(K.fresnel)} * (1.0 - waterFoam);
     float spark = pow(clamp(dot(N, H), 0.0, 1.0), mix(260.0, 70.0, far)) * ${f(K.glint)} * uSunK * (1.0 - waterFoam);
     #ifdef W_FLOW
-      fres *= 0.5;
+      if (vRun.y > -0.5) fres *= 0.5;
     #endif
     vec3 lit = mix(outgoingLight, diffuseColor.rgb, uFlat) + waterGlow * mix(0.8, 0.55, uFlat);
     vec3 above = uSky;
@@ -135,7 +160,7 @@ const LIGHT = `
 export function waterMaterial(kind, applyLamps, own = {}) {
   waterUniforms.uWaves.value ??= wavesTexture();
   const L = kind === "sea" ? K : { ...K, ...K.pool }, look = new Vector4(L.clearM, L.foamM, L.caustics, kind === "sea" ? 1 : L.waveK);
-  const m = new MeshLambertMaterial({ side: DoubleSide, transparent: kind !== "flow", depthWrite: kind === "flow" });
+  const m = new MeshLambertMaterial({ side: DoubleSide, transparent: true, depthWrite: kind === "flow" });
   m.defines = { ["W_" + kind.toUpperCase()]: 1 }; m.customProgramCacheKey = () => "agua:" + kind;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, waterUniforms, { uLook: { value: look }, ...own });

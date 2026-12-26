@@ -9,12 +9,28 @@ export const coneR = (z) => H.rM + (TOP - H.rM) * z / H.hM;
 /** (u, v) en el marco de la puerta: cuánto hacia afuera, cuánto de lado, y a cuánto del centro. */
 export function fromDoor(u, v) { const a = u - H.at[0], b = v - H.at[1]; return { out: a * N[0] + b * N[1], off: b * N[0] - a * N[1], r: Math.hypot(a, b) }; }
 export const inHouse = (u, v) => fromDoor(u, v).r < H.rM;
-/** ¿Se le mete la pared (o el fogón) a un cuerpo de medio ancho `body`? Manda la cabeza de la persona más alta (`walk.body`: 3,1 m con afro): por la
+// LA ESCALERA DE CARACOL que sube de la caverna al centro de la casa (`trails` → `cascada.well`)
+export const WELL = FERIA.iriria.view3d.isle.trails.find((t) => t.well).well;
+const RAD = Math.PI / 180, END = WELL.fromDeg + WELL.turnDeg;
+/** Los puntos de sus gradas, desde el alto `z0`, para `isleTrails.js → trailLine`. */
+export function wellPoints(w, z0) {
+  const n = Math.round(w.turnDeg / 20); return [...Array.from({ length: n + 1 }, (_, i) => { const a = (w.fromDeg + w.turnDeg * i / n) * RAD; return [w.at[0] + Math.cos(a) * w.rM, w.at[1] + Math.sin(a) * w.rM, z0 + (w.topM - z0) * i / n]; }), ...w.out];
+}
+export const inWell = (w, u, v) => Math.hypot(u - w.at[0], v - w.at[1]) < w.holeM;
+/** Lo abierto del piso de la casa: { r, a } alrededor del tronco, con `a` los grados que faltan para la última grada; null donde hay piso. */
+export function wellGap(u, v, out = 0) {
+  const x = u - WELL.at[0], y = v - WELL.at[1], r = Math.hypot(x, y); if (r > WELL.holeM + out) return null;
+  let a = ((END - Math.atan2(y, x) / RAD) % 360 + 360) % 360; const more = out / Math.max(r, 0.5) / RAD; if (a > 360 - 4) a = 0;
+  return a <= WELL.holeDeg + more ? { r, a } : null;
+}
+/** ¿Se le mete la pared a un cuerpo de medio ancho `body`? Manda la cabeza de la persona más alta (`walk.body`: 3,1 m con afro): por la
  *  puerta pasa de pie, sin agacharse, y adentro no la mete en el techo inclinado. */
-export function houseHits(u, v, body) {
+export function houseHits(u, v, body, f = H.floorM) {
   const { out, off, r } = fromDoor(u, v); if (r > H.rM + 0.35 + body) return false;
   if (out > 0 && Math.abs(off) < DW / 2 - BODY.headM && r > coneR(BODY.topM) - BODY.headM - 0.2) return false;   // la puerta
-  return r > coneR(BODY.topM) - BODY.headM || r < H.hearthM + body;
+  return r > coneR(BODY.topM) - BODY.headM
+    // la baranda del hueco: desde el piso sólo se baja por la última grada
+    || f > H.floorM - 0.3 && !!wellGap(u, v, body) && wellGap(u, v, body).a > 28;
 }
 /** El techo encima de (u, v), sobre el piso de la casa; null si no se está adentro. */
 export function houseRoof(u, v) {

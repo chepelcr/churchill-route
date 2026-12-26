@@ -274,3 +274,18 @@ test("a la casa de la cumbre se entra de pie, y adentro nadie mete la cabeza en 
   assert.ok(coneR(0) > coneR(3)); assert.equal(doorOpen(...at(12)), 0); assert.equal(doorOpen(...at(H.rM)), 1);
   assert.ok(houseBlocks(...at(-H.rM + 0.5), 1.5) && !houseBlocks(...at(H.rM - 0.6), 1.5));
 });
+
+test("de la laguna se sube a la casa por la gruta de la cascada: cada paso se puede dar, y se sale por la puerta", async () => {
+  const { HOUSE: H, WELL, wellGap } = await import("../src/domain/isleHouse.js"), t = G.trails.find((q) => q.id === "cascada"), n = t.rows.length; let z = t.rows[0].p[2], grotto = 0, forest = 0;
+  for (let i = 0; i < n; i++) for (let k = 0; k < 1; k += 0.25) {
+    const a = t.rows[i].p, b = (t.rows[i + 1] || t.rows[i]).p, u = a[0] + (b[0] - a[0]) * k, v = a[1] + (b[1] - a[1]) * k, f = G.floorAt(u, v, z);
+    assert.ok(Math.abs(f - z) < I.stepM && standsAt(u, v, z, 0.4, 0.5), `no se pasa en la fila ${i} (${[u, v, f].map((x) => x.toFixed(1))})`); z = f;
+    const hall = G.hallAt(u, v, z + 0.5); if (hall === I.grotto) grotto++; if (hall === I.woods) forest++;
+  }
+  assert.ok(grotto > 30 && forest > 100, `${grotto} ${forest}`); assert.ok(Math.abs(z - H.floorM) < 0.1);
+  // desde el piso no se cae nadie al hueco, y de la última grada se llega a la puerta
+  for (let i = 0; i < 720; i++) { const a = i / 720 * 6.283, p = [WELL.at[0] + Math.cos(a) * 2, WELL.at[1] + Math.sin(a) * 2], gap = wellGap(...p); if (gap?.a > 60) assert.ok(!standsAt(...p, H.floorM + 0.06, 0.4, 0.5) || H.floorM - G.floorAt(...p, H.floorM + 0.06) > I.stepM, `se cae a ${(a * 57.3).toFixed(0)}°`); }
+  const seen = new Set(), key = (i, j) => `${i},${j}`, st = 0.2, list = [t.rows.at(-1).p.slice(0, 2).map((x) => Math.round(x / st))], d = H.doorDeg * Math.PI / 180, out = [H.at[0] + Math.cos(d) * (H.rM + 1), H.at[1] + Math.sin(d) * (H.rM + 1)]; let left = false;
+  for (let q = 0; q < list.length && !left; q++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = list[q][0] + a, j = list[q][1] + b, u = i * st, v = j * st; if (seen.has(key(i, j)) || Math.hypot(u - H.at[0], v - H.at[1]) > 10 || !standsAt(u, v, H.floorM + 0.06, 0.4, 0.5)) continue; seen.add(key(i, j)); list.push([i, j]); left ||= Math.hypot(u - out[0], v - out[1]) < 0.5; }
+  assert.ok(left, "de la escalera no se llega a la puerta");
+});

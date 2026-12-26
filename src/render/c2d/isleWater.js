@@ -1,7 +1,9 @@
 // EL AGUA DE LA ISLA — la pocita de arriba, la cascada, la laguna, el río y la lagunita donde termina, como superficies que
 // corren: `sheets` son retículas de puntos [u, v, alto] con, en cada uno, [a lo ancho, a lo largo, a la orilla, espuma] en
-// metros. Con eso `three/flow.js` pinta agua de verdad (y la cortina de luz que atraviesa el tren). Sólo geometría: las medidas
+// metros. Con eso `three/flow.js` pinta agua de verdad (y el túnel de luz que cruza el tren). Sólo geometría: las medidas
 // salen de `feriaAssets.json → iriria.view3d.isle`.
+import { isleOf } from "../../domain/isle.js";
+import { coasterTrack } from "../../game/coasterTrack.js";
 const TAU = Math.PI * 2, { cos, sin, hypot, max, min, round } = Math;
 const mix = (a, b, k) => a + (b - a) * k;
 const near = (p, at, r) => at ? max(0, 1 - hypot(p[0] - at[0], p[1] - at[1]) / r) : 0;
@@ -35,8 +37,34 @@ export function ribbon(path, speed, fall, cols = 6) {
 const drop = ([u, v], [du, dv], out, z0, z1, w0, w1, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const k = i / n, x = out * Math.sqrt(k); return [u + du * x, v + dv * x, mix(z0, z1, k), mix(w0, w1, k), i === 0 ? 0.35 : max(0, (k - 0.72) / 0.28) ** 2 * 0.6]; });
 const curve = (pts, per = 5) => pts.flatMap((p, i) => i === pts.length - 1 ? [p] : Array.from({ length: per }, (_, k) => { const t = k / per, [a, b, c, d] = [pts[max(0, i - 1)], p, pts[i + 1], pts[min(pts.length - 1, i + 2)]]; return [0, 1].map((q) => 0.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3)); }));
 
+/** EL TÚNEL DE LUZ alrededor de la vía (`isle.holo`): anillos ovalados en el marco del riel; en cada punto, [a lo largo de su vuelta, a lo largo de la vía,
+ *  cuánto le falta para la salida, su vuelta de 0 a 1]. */
+export function lightTunnel(V) {
+  const H = V.isle.holo, T = coasterTrack(V), cols = 26, n = Math.ceil((H.toM - H.fromM) / 0.7), P = [], Q = [], mid = (H.upM - H.lowM) / 2, tall = (H.upM + H.lowM) / 2, round = TAU * Math.sqrt((H.halfM ** 2 + tall ** 2) / 2);
+  for (let j = 0; j <= n; j++) {
+    const m = mix(H.fromM, H.toM, j / n), F = T.at(m), row = [], q = [];
+    for (let i = 0; i <= cols; i++) { const a = i / cols * TAU - TAU / 4, y = cos(a) * H.halfM, z = mid + sin(a) * tall; row.push(F.p.map((x, k) => x + F.s[k] * y + F.up[k] * z)); q.push([i / cols * round, m - H.fromM, H.toM - m, i / cols]); }
+    P.push(row); Q.push(q);
+  }
+  return { P, Q, speed: H.flowMS, fall: 1, roundM: round };
+}
+/** LA PUERTA del túnel: adentro del aro de la entrada, `portal.layers` láminas de luz holográfica, una detrás de otra; el tren las atraviesa. En cada
+ *  punto, [metros a un lado, metros arriba del centro, del centro (0) al aro (1), cuál lámina (0 la primera, hasta 1)]. */
+export function lightPortal(V) {
+  const H = V.isle.holo, G = H.portal, T = coasterTrack(V), cols = 26, rows = 5, mid = (H.upM - H.lowM) / 2, tall = (H.upM + H.lowM) / 2;
+  return Array.from({ length: G.layers }, (_, l) => {
+    const F = T.at(H.fromM + 0.06 + l * G.gapM), P = [], Q = [];
+    for (let j = 0; j <= rows; j++) {
+      const row = [], q = [], r = j / rows;
+      for (let i = 0; i <= cols; i++) { const a = i / cols * TAU - TAU / 4, y = cos(a) * (H.halfM + 0.1) * r, z = sin(a) * (tall + 0.1) * r; row.push(F.p.map((x, k) => x + F.s[k] * y + F.up[k] * (mid + z))); q.push([y, z, r, l / G.layers]); }
+      P.push(row); Q.push(q);
+    }
+    return { P, Q, speed: G.turnS, fall: 2 };
+  });
+}
+
 const cache = new WeakMap();
-/** { water: las láminas de agua, light: la cortina de luz, feet: dónde rompe cada cascada [u, v, alto, ancho] }. */
+/** { water: las láminas de agua, light: el túnel de luz y su puerta, feet: dónde rompe cada cascada [u, v, alto, ancho] }. */
 export function isleWaters(V) {
   if (cache.has(V)) return cache.get(V);
   const I = V.isle, S = I.spring, F = I.fall, E = I.river.end, z = I.waterM, lip = I.cliff.v - 0.1, foot = [S.at[0], lip - F.outM];
@@ -51,9 +79,9 @@ export function isleWaters(V) {
   // el río que sigue por la costa hasta la laguna de la Tuca Loca, que la pinta su propio juego
   const way2 = curve(I.creek.points.map((p) => p.slice(0, 2))), end = way2.length - 1, zAt = (i) => { const q = i / 5, k = min(I.creek.points.length - 2, Math.floor(q)); return mix(I.creek.points[k][2], I.creek.points[k + 1][2], q - k); };
   water.push(ribbon(way2.map((p, i) => [p[0], p[1], zAt(i), I.creek.wM + 1.2, i < 3 || i > end - 5 ? 0.3 : 0]), I.creek.flowMS, 0));
-  // LA CORTINA DE LUZ: dos láminas, una detrás de otra
-  const H = I.holo, light = [0, 0.7].map((back) => ribbon([[H.at[0], H.at[1] + back, H.topM, H.wM], [H.at[0], H.at[1] + back - 0.001, z + 0.05, H.wM]], H.fallMS * (back ? 0.6 : 1), 2, 1));
-  const res = { water, light, feet: [[...foot, z, F.wM], [...foot2, E.waterM, E.stepM]] };
+  // lo que no cae sabe cuánta agua tiene debajo: el terreno está excavado ahí, y con eso se ve el fondo y dónde termina, igual que en el mar
+  const G = isleOf(V); for (const s of water) if (!s.fall) { s.bed = true; s.P.forEach((row, j) => row.forEach((p, i) => { s.Q[j][i][2] = p[2] - G.height(p[0], p[1]); })); }
+  const res = { water, light: [lightTunnel(V), ...lightPortal(V)], feet: [[...foot, z, F.wM], [...foot2, E.waterM, E.stepM]] };
   cache.set(V, res);
   return res;
 }

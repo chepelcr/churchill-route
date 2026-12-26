@@ -4,7 +4,7 @@
 // la cascada— es de la isla (`domain/isle.js`). Cómo se mueve: `game/coasterTrack.js` (`coaster.water`) y `feriaMotion.js → tucaLog`.
 import { doorK, hinge, occupied, put, seatCount, seatFrame, steady, tucaLog } from "../../game/feriaMotion.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
-import { flumePosts, rnd } from "../../domain/isle.js";
+import { flumePosts, isleOf, rnd } from "../../domain/isle.js";
 import FERIA from "./feriaAssets.json" with { type: "json" };
 import { rail } from "./feriaGates.js";
 import { SPECIES, band, cone, isMesh, lump, mix, pick, rock } from "./isleFlora.js";
@@ -38,6 +38,8 @@ function course(V) {
     ribbon(run(mouth - 2, N + lift + 5, (k) => max(0, 0.5 - k * 6), low), C.floatMS, 0), ribbon(run(top - 1, brink), C.floatMS, 0), ribbon(run(brink, foot + 1, (k) => 0.12 + max(0, k - 0.6)), 9, 1), ribbon(beside(brink + 2, foot + 1, 1), 8, 1), ribbon(beside(brink + 2, foot + 1, -1), 8, 1),
     pond({ at: P.at, rM: P.rM }, low + h - 0.01, T.rows[(foot + 3) % N].p, 6, 0.5),
   ];
+  // la laguna sabe cuánta agua tiene debajo, igual que las de la isla: el terreno de la cala está excavado ahí
+  const G = isleOf(ISLE), pool = res.sheets.at(-1); pool.bed = true; pool.P.forEach((row, j) => row.forEach((p, i) => { pool.Q[j][i][2] = p[2] - G.height(HU - p[1], HV + p[0]); }));
   cache.set(V, res);
   return res;
 }

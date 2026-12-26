@@ -6,7 +6,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { forest, inTree, isleOf } from "../domain/isle.js";
-import { HOUSE, houseBlocks, houseRoof } from "../domain/isleHouse.js";
+import { WELL, HOUSE, houseBlocks, houseRoof } from "../domain/isleHouse.js";
 import { solidsNear, standsAt } from "../domain/isleFooting.js";
 import { FACING_OFFSET } from "./attractionContact.js";
 import { economy } from "./economy.js";
@@ -57,6 +57,12 @@ export function warmIsle() {
   next();
 }
 
+/** Lo que el mar tiene debajo de sí en la isla (m, absoluto): su terreno, para que ahí también rompa y se aclare. null fuera, o si no está calculado. */
+export function isleBed(x, y) {
+  if (warmed < 1) return null; const p = toIsle(x, y); if (!p) return null; const G = isleOf(V), [u0, v0, u1, v1] = G.box;
+  return p[0] < u0 || p[0] > u1 || p[1] < v0 || p[1] > v1 ? null : isleLevel() + G.height(...p);
+}
+
 /** ¿Se puede pisar (x, y) con los pies cerca de `z`? undefined si no es la isla. */
 export function isleFooting(x, y, z, body) { const p = onIsle(x, y); return p ? standsAt(...p, z - isleLevel(), body, RAIL_M) : undefined; }
 /** EL ISLOTE pegado a la feria se pisa con el tablado: ¿estorban ahí su baranda (`islet.ring`, abierta en cada paso), una mata o una piedra? */
@@ -77,6 +83,8 @@ export function isleRoof(x, y, z) {
   const p = onIsle(x, y); if (!p) return null;
   const G = isleOf(V), level = isleLevel(), h = z - level, H = G.hallAt(...p, h + 1, 0.94);
   if (Math.abs(h - HOUSE.floorM) < 2) { const top = houseRoof(...p); if (top !== null) return level + HOUSE.floorM + top; }
+  // subiendo por el pozo de la escalera, el techo es el de la casa
+  if (h > HOUSE.floorM - 11 && h < HOUSE.floorM && Math.hypot(p[0] - WELL.at[0], p[1] - WELL.at[1]) < WELL.holeM - 0.15) return level + HOUSE.floorM + 3;
   if (H) { const q = hypot((p[0] - H.at[0]) / H.rM[0], (p[1] - H.at[1]) / H.rM[1]); return level + H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(max(0, 1 - q * q)); }
   // la bóveda la da la fila que se tiene encima, no la primera que aparezca: con una de más allá salía bajita y la cámara se pegaba
   let top = null;
@@ -108,7 +116,7 @@ export function cloudAt(x, y, z) {
 /** Hasta dónde se ve adentro de la nube: en el bosque de la montaña, que es chico, menos. */
 export function cloudFar(x, y, z) { const p = toIsle(x, y); return (p && isleOf(V).hallAt(...p, z - isleLevel())?.cloudFarM) || I.cloud.farM; }
 /** LAS CUEVAS, para alumbrar a quien entra (`three/caveLight.js`): sus salones y su luz. */
-export const CAVES = { halls: [I.hollow, I.woods], light: I.caveLight };
+export const CAVES = { halls: [I.hollow, I.woods, I.grotto], light: I.caveLight };
 /** Dónde está la isla en el mundo: su origen (px), su giro y el alto de su tablado. */
 export function isleFrame() { const f = frameOf(); return f && { x: f.A.x, y: f.A.y, c: f.c, s: f.s, level: isleLevel() }; }
 /** EL TECHO DE LAS CUEVAS: el alto del terreno cada metro, tomando el más bajo de alrededor para que una pared de afuera no cuente como techo. */
@@ -127,6 +135,7 @@ export function discover(walk) {
   const G = isleOf(V), H = I.hollow, z = walk.isleZ - isleLevel(), seen = (walk.seen ??= new Set());
   const hall = G.hallAt(...p, z + 1);
   if (hall === I.woods) { if (!seen.has("woods")) { seen.add("woods"); state.storyTip = t("isle.woods"); } return; }
+  if (hall === I.grotto) { if (!seen.has("grotto")) { seen.add("grotto"); state.storyTip = t("isle.grotto"); } return; }
   if (hall) {
     if (!seen.has("relic") && Math.abs(z - H.relic.zM) < 2 && hypot(p[0] - H.relic.at[0], p[1] - H.relic.at[1]) < H.relic.findM) {
       seen.add("relic");

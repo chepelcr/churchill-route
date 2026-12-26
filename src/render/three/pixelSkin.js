@@ -8,9 +8,9 @@ const f = (x) => Number(x).toFixed(4);
 const swap = (src, at, more) => { if (!src.includes(at)) throw new Error(`pixelSkin: falta ${at}`); return src.replace(at, more); };
 const STEPS = 7;
 
-export function pixelSkin(material, { cellM, farM = cellM, minPx = 3, ditherM, tones, patchK, sides }) {
+export function pixelSkin(material, { cellM, farM = cellM, minPx = 3, ditherM, tones, patchK, sides, stairK = 1 }) {
   const before = material.onBeforeCompile, key = material.customProgramCacheKey(), lit = !material.isMeshBasicMaterial, c = "pixC";
-  material.customProgramCacheKey = () => `${key}|pixel${[cellM, farM, minPx, ditherM, tones, patchK, sides]}`;
+  material.customProgramCacheKey = () => `${key}|pixel${[cellM, farM, minPx, ditherM, tones, patchK, sides, stairK]}`;
   material.onBeforeCompile = function (shader, renderer) {
     before.call(this, shader, renderer);
     // todo se mide desde el ojo y en el marco de la pieza: en metros de mundo a los flotantes no les alcanza la precisión
@@ -47,7 +47,7 @@ export function pixelSkin(material, { cellM, farM = cellM, minPx = 3, ditherM, t
         float a = dot(pixX, pixX), b = dot(pixX, pixY), d = dot(pixY, pixY), det = a * d - b * b;
         if (det > 1e-16) { float p = dot(pixX, to), q = dot(pixY, to); vec3 g = (pixGoX * (p * d - q * b) + pixGoY * (q * a - p * b)) / det; pixInk = clamp(pixInk + g * min(1.0, 0.16 / max(max(abs(g.r), max(abs(g.g), abs(g.b))), 0.0001)), 0.0, 1.0); }
         float tone = t < 0.18 ? ${f(tones[0])} : t < 0.5 ? ${f(tones[1])} : t < 0.82 ? ${f(tones[2])} : ${f(tones[3])};
-        pixFace = normalize(mix(pixN, face, pixNear));
+        pixFace = normalize(mix(pixN, face, pixNear * ${f(stairK)}));
         pixShade = mix(1.0, tone * (face.y > 0.5 ? 1.0 : face.y < -0.5 ? ${f(sides[2])} : abs(face.x) > 0.5 ? ${f(sides[0])} : ${f(sides[1])}), pixNear * mix(0.4, 1.0, hit));
         pixInk = mix(vColor.rgb, pixInk, pixNear); pixShade *= 1.0 + (pixHash(floor(id / 6.0)) - 0.5) * ${f(patchK)};
       }

@@ -9,22 +9,38 @@ import { hypot } from "../../domain/hypot.js";
 const TAU = Math.PI * 2, { cos, sin, min, max, round, floor } = Math;
 const sub = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = hypot(...a) || 1; return a.map((x) => x / l); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const tones = new Map(), tone = (h) => { if (!tones.has(h)) tones.set(h, [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)); return tones.get(h); };
+const tones = new Map();
+const tone = (h) => { if (!tones.has(h)) tones.set(h, [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)); return tones.get(h); };
 const hex = (c) => "#" + c.map((x) => min(255, round(max(0, x) * 255 / 5) * 5).toString(16).padStart(2, "0")).join("");
 const side3 = (r) => cross(r.f, r.up).map((x) => -x);
 
 const kept = new WeakMap();
 /** LA PEÑA DE UN SALÓN: su retícula de puntas desparejas. `n` alrededor, `wn` de alto en la pared y `m` contando la bóveda. */
+// LA PEÑA SE APARTA DEL TREN: por donde la vía va pegada a la pared, la pared se corre hacia afuera lo que haga falta (`railGapM`). Antes el tren iba medio
+// metido en ella por pedazos de túnel, que se veían como anillos sueltos en medio de la caverna
+const shells = new WeakMap();
 export function shellOf(V, H) {
-  const green = H === V.isle.woods, n = green ? 28 : 34, wn = green ? 6 : 13, m = wn + 7;
-  const knot = (j, i) => { const a = i / n * TAU, b = max(0, j - wn) / (m - wn) * Math.PI / 2, h = j <= wn ? j / wn * H.wallM : H.wallM + (H.highM - H.wallM) * sin(b), r = cos(b), w = 1 + (rnd(((i % n) + n) % n, j) - 0.5) * 0.07 * (j > 0 && j < m ? 1 : 0); return [H.at[0] + cos(a) * H.rM[0] * r * w, H.at[1] + sin(a) * H.rM[1] * r * w, H.floorM - 0.1 + h]; };
+  if (shells.has(H)) return shells.get(H);
+  const G = isleOf(V), N = V.isle.tunnel, rail = G.T.rows.filter((r, i) => i % 2 === 0 && G.inside[i] && hallIs(r.p));
+  function hallIs(p) { return hypot((p[0] - H.at[0]) / H.rM[0], (p[1] - H.at[1]) / H.rM[1]) < 1.02 && p[2] > H.floorM - 1 && p[2] < H.floorM + H.wallM; }
+  const wide = (p) => {
+    const d = [p[0] - H.at[0], p[1] - H.at[1]], l = hypot(...d) || 1, gap = V.isle.railGapM; let out = 0;
+    const hits = (q) => rail.some((r) => { const z = q[2] - r.p[2]; if (z < -4 - gap || z > N.heightM + gap) return false; const w = hypot(q[0] - r.p[0], q[1] - r.p[1]) / (N.halfM + gap); return w < 1 && hypot(w, max(0, z) / (N.heightM + gap)) < 1; });
+    for (let m = 0; m < 9; m += 0.3) if (hits([p[0] + d[0] / l * m, p[1] + d[1] / l * m, p[2]])) out = m + 0.3;
+    return [p[0] + d[0] / l * out, p[1] + d[1] / l * out, p[2]];
+  }, kept = new Map();
+  const green = H !== V.isle.hollow, n = green ? 28 : 34, wn = green ? 6 : 13, m = wn + 7;
+  const raw = (j, i) => { const a = i / n * TAU, b = max(0, j - wn) / (m - wn) * Math.PI / 2, h = j <= wn ? j / wn * H.wallM : H.wallM + (H.highM - H.wallM) * sin(b), r = cos(b), w = 1 + (rnd(((i % n) + n) % n, j) - 0.5) * 0.07 * (j > 0 && j < m ? 1 : 0); return [H.at[0] + cos(a) * H.rM[0] * r * w, H.at[1] + sin(a) * H.rM[1] * r * w, H.floorM - 0.1 + h]; };
+  const knot = (j, i) => { const k = j * n + ((i % n) + n) % n; if (!kept.has(k)) kept.set(k, wide(raw(j, i))); return kept.get(k); };
   /** La peña de verdad al ángulo `a` y al alto `h`: { p, n }, con `n` hacia adentro. */
   const at = (a, h) => {
     const y = min(m - 0.01, h <= H.wallM ? max(0, h) / H.wallM * wn : wn + Math.asin(min(1, (h - H.wallM) / (H.highM - H.wallM))) / (Math.PI / 2) * (m - wn)), x = a / TAU * n, i = floor(x), j = floor(y), P = [knot(j, i), knot(j, i + 1), knot(j + 1, i + 1), knot(j + 1, i)], u = x - i, v = y - j, mix = (A, B, k) => A.map((q, z) => q + (B[z] - q) * k);
     const p = mix(mix(P[0], P[1], u), mix(P[3], P[2], u), v), dir = unit(cross(sub(mix(P[3], P[2], u), mix(P[0], P[1], u)), sub(mix(P[1], P[2], v), mix(P[0], P[3], v))));
     return { p, n: dot(dir, sub([H.at[0], H.at[1], min(p[2], H.floorM + H.wallM)], p)) < 0 ? dir.map((q) => -q) : dir };
   };
-  return { n, wn, m, knot, at };
+  /** ¿Está `p` adentro del salón de verdad, con lo que se apartó la peña? `k` lo achica. */
+  const inside = (p, k = 1) => { const h = p[2] - H.floorM + 0.1, d = [p[0] - H.at[0], p[1] - H.at[1]]; if (h < -1 || h > H.highM) return false; const q = at(Math.atan2(d[1] / H.rM[1], d[0] / H.rM[0]) + (d[1] < 0 ? TAU : 0), h).p; return hypot(...d) < hypot(q[0] - H.at[0], q[1] - H.at[1]) * k; };
+  const res = { n, wn, m, knot, at, inside }; shells.set(H, res); return res;
 }
 /** ASENTAR algo de `r` metros de radio en la peña: mira hacia donde mira la peña que va a tapar, y sale lo justo para que ninguna orilla
  *  se le meta. `spots`: puntos de esa peña { p, n }, el primero el del centro. */
@@ -66,6 +82,9 @@ export function rockLight(V, wooden) {
   L.push({ p: [E.at[0], E.at[1], E.zM + 3], ink: tone(K.fire), r: S.reachM * 1.4, w: S.power });
   // el bosque de adentro: la claridad que baja de la bóveda, y sus hongos que alumbran
   L.push({ p: [W.at[0], W.at[1], W.floorM + W.highM - 1.5], ink: tone(K.woodsSky), r: W.skyM, w: W.skyK });
+  // y la gruta de la cascada: la claridad que entra a través del agua
+  { const q = V.isle.grotto.glow; L.push({ p: q.at, ink: tone(K.grottoSky), r: q.rM, w: q.k }); }
+  for (const [u, v, k] of V.isle.grotto.shrooms) L.push({ p: [u, v, V.isle.grotto.floorM + 0.6 * k], ink: tone(K.shroom[0]), r: 2.2 * k, w: 0.8 });
   for (const [u, v, k] of W.shrooms) L.push({ p: [u, v, W.floorM + 0.6 * k], ink: tone(K.shroom[0]), r: 2.2 * k, w: 0.8 });
   return (p, n, ink, both = false) => {
     const wood = max(0, min(1, (2 - hypot((p[0] - W.at[0]) / W.rM[0], (p[1] - W.at[1]) / W.rM[1])) * 1.5)), c = air[0].map((x, k) => x + (air[1][k] - x) * wood);
@@ -154,6 +173,6 @@ export function glints(R, V, t) {
 }
 /** Los hongos que alumbran, al pie de los árboles del bosque de adentro. */
 export function shrooms(R, V) {
-  const W = V.isle.woods, K = V.isle.inks;
-  W.shrooms.forEach(([u, v, k], c) => { for (let i = 0; i < 5; i++) { const a = i * 2.4 + c, d = i ? 0.3 * k * (0.7 + rnd(i, c)) : 0, x = u + cos(a) * d, y = v + sin(a) * d, h = k * (i ? 0.25 + rnd(i, c, 2) * 0.3 : 0.75), r = k * (i ? 0.13 : 0.26), z = W.floorM - 0.1; R.glowLine([[x, y, z], [x, y, z + h]], r * 0.45, K.shroom[1]); const ring = (q, t) => Array.from({ length: 7 }, (_, j) => [x + cos(j / 7 * TAU) * q, y + sin(j / 7 * TAU) * q, z + t]), A = ring(r, h * 0.9), B = ring(r * 0.6, h * 1.2); for (let j = 0; j < 7; j++) { const m = (j + 1) % 7; R.glowPoly([A[j], A[m], B[m], B[j]], K.shroom[j % 2 ? 0 : 2]); } R.glowPoly(B, K.shroom[2]); R.glowPoly(A, K.shroom[1]); } });
+  const K = V.isle.inks;
+  for (const W of [V.isle.woods, V.isle.grotto]) W.shrooms.forEach(([u, v, k], c) => { for (let i = 0; i < 5; i++) { const a = i * 2.4 + c, d = i ? 0.3 * k * (0.7 + rnd(i, c)) : 0, x = u + cos(a) * d, y = v + sin(a) * d, h = k * (i ? 0.25 + rnd(i, c, 2) * 0.3 : 0.75), r = k * (i ? 0.13 : 0.26), z = W.floorM - 0.1; R.glowLine([[x, y, z], [x, y, z + h]], r * 0.45, K.shroom[1]); const ring = (q, t) => Array.from({ length: 7 }, (_, j) => [x + cos(j / 7 * TAU) * q, y + sin(j / 7 * TAU) * q, z + t]), A = ring(r, h * 0.9), B = ring(r * 0.6, h * 1.2); for (let j = 0; j < 7; j++) { const m = (j + 1) % 7; R.glowPoly([A[j], A[m], B[m], B[j]], K.shroom[j % 2 ? 0 : 2]); } R.glowPoly(B, K.shroom[2]); R.glowPoly(A, K.shroom[1]); } });
 }

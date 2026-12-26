@@ -37,7 +37,7 @@ export function caveAir(V, p) {
   if (H) return z > H.floorM + 0.5 && !G.onTrail(u, v).some((q) => Math.abs(q.z - z) < 0.4);
   // la pared del túnel es una cáscara: ni en ella ni pegado
   let shell = false;
-  if (G.near(u, v, I.tunnel.heightM).some(({ i }) => { const { p: o, f, up } = G.T.rows[i]; if (!G.inside[i]) return false; const d = [u - o[0], v - o[1], z - o[2]], a = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], h = d[0] * up[0] + d[1] * up[1] + d[2] * up[2], w = Math.sqrt(max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - a * a - h * h)); const m = hypot(w / I.tunnel.halfM, h / I.tunnel.heightM); if (Math.abs(a) >= 0.6 || h < -0.6) return false; if (m >= 0.88 && m < 1.18) shell = true; return h > 0.35 && m < 0.88; })) return true;
+  if (G.near(u, v, I.tunnel.heightM).some(({ i }) => { const { p: o, f, up } = G.T.rows[i]; const lit = G.lit[i], halfM = lit ? I.holo.halfM : I.tunnel.halfM, highM = lit ? I.holo.upM : I.tunnel.heightM; if (!G.inside[i] && !lit) return false; const d = [u - o[0], v - o[1], z - o[2]], a = d[0] * f[0] + d[1] * f[1] + d[2] * f[2], h = d[0] * up[0] + d[1] * up[1] + d[2] * up[2], w = Math.sqrt(max(0, d[0] ** 2 + d[1] ** 2 + d[2] ** 2 - a * a - h * h)); const m = hypot(w / halfM, h / highM); if (Math.abs(a) >= 0.6 || h < -0.6) return false; if (m >= 0.88 && m < 1.18) shell = true; return h > 0.35 && m < 0.88; })) return true;
   if (shell) return false;
   const c = G.cableNear(u, v, I.cable.halfM)?.q; if (c && c.kind !== "air") { const w = (u - c.p[0]) * c.s[0] + (v - c.p[1]) * c.s[1], h = z - c.p[2] + 1; if (h > 0.3 && hypot(w / c.half, h / (c.high + 1)) < 0.88) return true; }
   return G.height(u, v) + 0.45 < z && openAt(V, p);
@@ -63,10 +63,10 @@ export function trackEye(V, s, K, phi, lift, zoom, k, side = cos(phi) < 0 ? -1 :
   const T = coasterTrack(V), D = K.m * zoom, along = mix(side, cos(phi), k), back = (1 - along) / 2, G = T.at(s + D * along), h = mix(K.upM, K.backUpM, back);
   return put(G, [0, D * sin(phi) * k, h + max(0, sin(lift)) * D * k]);
 }
-/** ¿Va por la cueva a `s` metros, o a menos de `m` de una boca? */
+/** ¿Va por la cueva —o por el túnel de luz— a `s` metros, o a menos de `m` de una boca? */
 export function inCave(V, s, m = 4) {
   if (!V.isle) return false;
-  const G = isleOf(V), T = G.T, at = (x) => G.inside[((Math.round(x / T.L * T.N) % T.N) + T.N) % T.N];
+  const G = isleOf(V), T = G.T, at = (x) => { const i = ((Math.round(x / T.L * T.N) % T.N) + T.N) % T.N; return G.inside[i] || G.lit[i]; };
   for (let d = -m; d <= m; d += 1) if (at(s + d)) return true;
   return false;
 }
@@ -93,8 +93,9 @@ export function followRide({ V, M, seat, F, orbit, zoom = 1, dt, mem, clear = ()
     mem.k = mem.k == null ? k : mix(mem.k, k, ease(k < mem.k ? K.tuckRate : K.openRate));
     eye = trackEye(V, s, K, phi, orbit.pitch, zoom, mem.k, side);
     if (V.isle) {
-    const G = isleOf(V), spot = (x) => { const q = coasterTrack(V).at(x); return [put(q, [0, 0, K.aimM]), atan2(q.f[1], q.f[0]) + phi, q.p]; }, [eyes, yaw, here] = spot(s), el = max(-0.25, K.caveUpDeg * RAD + orbit.pitch);
-    eye = caveArm(mem, inCave(V, s, 5) || inCave(V, s + v * 0.6, v * 0.35 + 2) || !!G.hallAt(...here, 0.96), eye, eyes, yaw, el, D, dt, [0.12, 0.25, 0.4, 0.6].map((k) => spot(s + v * k)));
+    // (yendo despacio mira igual de lejos: si no, el brazo se recoge ya encima de la boca)
+    const look = max(v, 14), G = isleOf(V), spot = (x) => { const q = coasterTrack(V).at(x); return [put(q, [0, 0, K.aimM]), atan2(q.f[1], q.f[0]) + phi, q.p]; }, [eyes, yaw, here] = spot(s), el = max(-0.25, K.caveUpDeg * RAD + orbit.pitch);
+    eye = caveArm(mem, inCave(V, s, 5) || inCave(V, s + look * 0.6, look * 0.35 + 2) || !!G.hallAt(...here, 0.96), eye, eyes, yaw, el, D, dt, [0.12, 0.25, 0.4, 0.6].map((k) => spot(s + look * k)));
     }
     // en el loop la cámara se pone de cabeza con el tren
     const T = coasterTrack(V), w = T.loopK(s); if (w > 0) { const u = T.at(s).up; up = up.map((x, i) => mix(x, u[i], w)); }

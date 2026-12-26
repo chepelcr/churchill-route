@@ -23,13 +23,15 @@
     "slope": 0.075,
     "wallM": 1.3,
     "floorM": -3.6,
-    "smooth": 2
+    "smooth": 2,
+    "fadeM": [0.2, 1.6], "_fadeM": "la arena se vuelve fondo bajo el agua: desde cuánto más abajo de la bajamar, y en cuántos metros de hondura (`three/ground.js → bedInk`)"
   },
 
   "ink": {
     "_": "LA ÚNICA AGUA DEL JUEGO (`src/render/three/water.js`): el mar, el estero, los ríos, las piscinas, las lagunas y las cascadas de la isla salen de este mismo sombreador, con los colores del clima (`materials.json → weather`). `clearM`: la hondura a la que deja de verse el fondo. `foamM`: el ancho, en hondura, de la espuma de la orilla. `caustics`: la red de luz sobre el fondo. `fresnel` y `glint`: cuánto refleja el cielo de costado y cuánto brilla el sol. `rippleM`: el tamaño de las olitas. `pool`: lo que cambia en una piscina, que es agua quieta y clara.",
     "clearM": 2.6,
     "foamM": 0.34,
+    "shore": {"_": "LA OLA EN LA ARENA, la misma cuenta en el agua y en la playa (`water.js → SHORE`): cada `everyS` segundos sube hasta `runM` (en alto, sobre el nivel del mar) y se devuelve; deja mojado hasta `wetM`, y esa arena queda `dark` de clara", "everyS": 7.5, "runM": 0.17, "wetM": 0.4, "dark": 0.58},
     "caustics": 0.34,
     "fresnel": 0.62,
     "glint": 0.85,

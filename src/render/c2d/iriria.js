@@ -20,7 +20,9 @@ import { gateLeaves, isleGate } from "./isleGate.js";
 import { inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
 import { SPECIES, band, cone, creature, hollow, isMesh, lump, mix, pick, planted, rock } from "./isleFlora.js";
-import { MOUTH_ROWS, side3, cutter, holes, inkAt, mist, insides, trailsOf, mouth } from "./isleTrails.js";
+import { mouths } from "../../domain/isleMouths.js";
+import { groundOf, toLine } from "./isleGround.js";
+import { MOUTH_ROWS, cutter, holes, inkAt, mist, insides, trailsOf, mouth } from "./isleTrails.js";
 import { face, rockLight, shellOf } from "./isleCave.js";
 import { WELL, doorOpen, wellGap } from "../../domain/isleHouse.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
@@ -32,57 +34,13 @@ const sideOf = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r
 const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: sideOf(r) });
 
 // ── LA ISLA ──
-/** LAS BOCAS con rayas (`isle.rays`): el marco de cada una (su medio, su costado y su alto) y sus rayos, uno por uno. */
-const rayMouths = new WeakMap();
-export function mouths(V) {
-  if (rayMouths.has(V)) return rayMouths.get(V);
-  const I = V.isle, G = isleOf(V), W = I.walk.tunnel, N = I.tunnel, H = I.holo, L = I.rays, K = I.inks, T = coasterTrack(V), out = [];
-  const flat = [0, 0, 1];
-  const add = (o, f, s, up, halfM, highM, full, seed, own, sky) => {
-    // un punto del marco: a `k` metros de la boca y `d` hacia adentro. Por los costados baja a plomo; el del túnel de luz da la vuelta entera
-    const at = (a, k, d = 0) => { const low = !full && (a < 0 || a > Math.PI), x = (low ? (a < 0 ? 1 : -1) : cos(a)) * (halfM + k), y = (low ? (a < 0 ? a : Math.PI - a) : sin(a)) * (highM + k); return o.map((c, e) => c + s[e] * x + up[e] * y + f[e] * d); };
-    const xy = (p) => { const d = p.map((x, e) => x - o[e]), on = (q) => d[0] * q[0] + d[1] * q[1] + d[2] * q[2]; return [on(s), on(up)]; };
-    const [from, to, n] = full ? [0, TAU, 14] : own ? [-0.28, Math.PI + 0.28, 11] : sky ? [0, Math.PI, 13] : [-0.24, Math.PI + 0.24, 10];
-    // cada raya es una piedra del marco que sigue: sus dos orillas son las mismas juntas, y su tono, el mismo
-    const joint = (a) => { const [x, y] = xy(at(a, 0)), [x1, y1] = xy(at(a, 1)), l = hypot(x1 - x, y1 - y); return { a, x, y, dx: (x1 - x) / l, dy: (y1 - y) / l }; }, turn = (p, l) => { const [x, y] = xy(p); return l.dx * (y - l.y) - l.dy * (x - l.x); };
-    const joints = Array.from({ length: n + 1 }, (_, i) => from + (to - from) * i / n).map((a) => (a >= 1.5 * Math.PI ? a - TAU : a)).filter((a, i) => !full || i < n).sort((a, b) => a - b);
-    const fan = [[-Math.PI / 2, Math.PI / 2], [Math.PI / 2, Math.PI * 1.5]].map(([a0, a1]) => { const cuts = joints.filter((a) => a > a0 && a < a1), ends = [a0, ...cuts, a1]; return ends.slice(1).map((a, i) => { const m = (ends[i] + a) / 2, q = full && m < 0 ? m + TAU : m, stone = q < from || q > to ? -1 : floor((q - from) / (to - from) * n), c = joint(from + (to - from) * (stone + 0.5) / n); return { end: i < cuts.length ? joint(a) : null, stone, out: (p) => { const [x, y] = xy(p); return (x - c.x) * c.dx + (y - c.y) * c.dy - L.longM; } }; }); });
-    out.push({ o, f, s, up, halfM, highM, own, sky, rail: up !== flat, full, at, range: [from, to], count: n, fan, turn, side: (p) => xy(p)[0], n: [-f[0], -f[1], 0.25],
-      holds: (p) => { const [x, y] = xy(p); return y > 0 && hypot(x / halfM, y / highM) < 0.97 && Math.abs(p.reduce((t, c, e) => t + (c - o[e]) * f[e], 0)) < 3; },
-      reaches: (P) => hypot(P[0][0] - o[0], P[0][1] - o[1]) < max(halfM, highM) + L.longM + 9 && P.some((p) => { const [x, y] = xy(p), d = p.reduce((t, x, e) => t + (x - o[e]) * f[e], 0); return d > -7 && d < 4 && hypot(x, y) < max(halfM, highM) + L.longM + 1.5; }) });
-  };
-  for (const t of G.trails) t.rows.forEach((q, i) => { if (q.kind !== "tunnel") return; for (const d of [-1, 1]) { const n = t.rows[i + d]; if (!n || n.kind === "tunnel" || G.hallAt(n.p[0], n.p[1], n.p[2] + 1)) continue; add([q.p[0], q.p[1], q.p[2] - 0.1], [q.f[0] * -d, q.f[1] * -d, 0], [q.s[0], q.s[1], 0], flat, W.halfM, W.heightM, false, i, t.well || t.look === "hidden"); } });
-  G.T.rows.forEach((r, i) => { const a = G.inside[i], b = G.inside[(i + 1) % G.T.rows.length]; if (a === b) return; const lit = G.lit[i], up = lit ? (H.upM - H.lowM) / 2 : 0, d = b ? 1 : -1; add(r.p.map((x, e) => x + r.up[e] * up), r.f.map((x) => x * d), side3(r), r.up, lit ? H.halfM : N.halfM, lit ? (H.upM + H.lowM) / 2 : N.heightM, !!lit, i, lit); });
-  // las del teleférico: donde su cable entra o sale de la peña (los dos carriles comparten el tronco: cada boca, una vez)
-  const under = (q) => q && q.kind !== "air" && G.height(q.p[0], q.p[1]) > q.p[2] - 1;
-  for (const rows of Object.values(G.cable.lanes)) rows.forEach((q, i) => { if (!under(q)) return; for (const d of [-1, 1]) { const n = rows[i + d], o = [q.p[0], q.p[1], q.p[2] - 1]; if (!n || under(n) || out.some((M) => hypot(M.o[0] - o[0], M.o[1] - o[1]) < 2)) continue; add(o, [q.f[0] * -d, q.f[1] * -d, 0], [q.s[0], q.s[1], 0], flat, q.half, q.high + 1, false, i, false, true); } });
-  rayMouths.set(V, out); return out;
-}
 /** `which`: "land", sólo el terreno; "rest", lo que tiene encima (en hilos aparte cada mitad es un pedido); sin decir, todo. */
 function island(R, V, which = null) {
   const I = V.isle, K = I.inks, G = isleOf(V), mesh = isMesh(R), n = mesh ? 1 : I.lowCells, B = I.cellM * n, T = G.T, bottom = mesh ? I.seaM - (I.shelf.fromM - I.seaM) * I.shelf.k + 0.4 : I.landM - 2;
   const [bu, bv] = [I.cliff.u[0], I.cliff.v], [i0, i1] = [0, 2].map((e) => Math.ceil((G.box[e] - bu) / B)), [j0, j1] = [1, 3].map((e) => Math.ceil((G.box[e] - bv) / B));
   // LA BOCA DE UN TÚNEL, del tren o de un sendero: el cuadro que topa con él se parte, y los pedacitos que caen adentro no se ponen
   const cut = cutter(V, "land"), near = (P) => holes(V).some(([a, b, c, d, e, f]) => max(P[0][0], P[2][0]) > a && min(P[0][0], P[2][0]) < d && max(P[0][1], P[2][1]) > b && min(P[0][1], P[2][1]) < e && max(...P.map((p) => p[2])) > c && min(...P.map((p) => p[2])) < f);
-  // EL COLOR DEL SUELO: arrecife, arena y lo que crece en cada ambiente; donde la ladera se para, asoma la tierra, y en lo parado, piedra en capas
-  const Y = I.islet, trodden = (u, v) => Y.paths.some((p) => p.some((b, i) => i && toLine(u, v, p[i - 1], b) < Y.pathM));
-  const ink = (u, v, z, s) => {
-    if (z > Y.topM - 0.3 && G.isletOut(u, v) < 0.5) return pick(K[trodden(u, v) ? Y.path : Y.ground], floor(rnd(round(u * 3), round(v * 3)) * 97));
-    const q = rnd(round(u * 3), round(v * 3), round(z * 2)), k = floor(q * 97); if (z < I.landM - 1.2) return pick(K.reef, k);
-    const E = I.biomes[G.biome(u, v, z)], beach = z < I.landM - 0.35;
-    // la piedra asoma por parches, no en todo lo parado; lo demás de la ladera es monte, con manchas amarillentas según la zona
-    const stony = E.ground === "coast" || z > -2.6 && G.ridgeAt(u, v) > z - 0.6 || (v < I.cliff.v + 1.2 && u > I.cliff.u[0] - 1 && u < I.cliff.u[1] + 1) || G.wave(u / 4 + v / 7, z / 3.2 + v / 9, 23) > I.rockAt - min(0.12, s * 0.02);
-    // al costado de la boca: la peña llega hasta una orilla derecha, y de ahí para afuera es sólo zacate. Sin esto, cada bloque escogía por su cuenta
-    const L = I.crag.lawn;
-    if (u > L[0] && v > L[1] && u < L[2] && v < L[3] && z > I.landM - 0.2) return pick(K[E.ground] || K.forest, floor(q * 2));
-    // la peña de la cascada es piedra por donde se le mire, con su musguito
-    if ((s > 1.5 || z > I.waterM + 0.4 && s > 0.5) && G.craggy(u, v)) return q < 0.1 && s < 1 ? pick(K.moss, k) : pick(K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0));
-    if (s > I.bareK[1] + q * 0.5 && stony) return pick(z < I.landM - 0.4 ? K.sand : K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0));
-    if (beach) return pick(E.ground === "mud" ? K.mud : K.sand, k);
-    if (s > I.bareK[0] + q * 0.4 && stony) return pick(E.ground === "coast" ? K.sand : K.earth, k);
-    const warm = G.wave(u / 11, v / 11 + z / 8, 24) + (q - 0.5) * 0.16; if (E.warm && warm > I.warmAt) return pick(K[E.warm], k);
-    return pick(s > I.bareK[0] * 0.55 + q * 0.3 ? K[`${E.ground}Fringe`] || (E.ground === "coast" ? K.coast : K.fringe) : K[z > I.house.floorM - 2 ? E.high : E.ground], k);
-  };
+  const { ink, tint } = groundOf(V);
   const knot = (i, j) => { const z = G.knot(i * n, j * n), du = (G.knot((i + 1) * n, j * n) - G.knot((i - 1) * n, j * n)) / B / 2, dv = (G.knot(i * n, (j + 1) * n) - G.knot(i * n, (j - 1) * n)) / B / 2; return { p: [bu + i * B, bv + j * B, z], n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), s: hypot(du, dv) }; };
   const at4 = (Q, x, y) => { const m = (k) => (x > y ? k(Q[0]) + x * (k(Q[1]) - k(Q[0])) + y * (k(Q[2]) - k(Q[1])) : k(Q[0]) + y * (k(Q[3]) - k(Q[0])) + x * (k(Q[2]) - k(Q[3]))); return { p: [0, 1, 2].map((e) => m((q) => q.p[e])), n: [0, 1, 2].map((e) => m((q) => q.n[e])), s: m((q) => q.s) }; };
   // TODO EL SUELO VA EN CUADROS, como la peña de adentro del cerro: cada uno de un solo tono y con su propia cara
@@ -111,11 +69,6 @@ function island(R, V, which = null) {
     const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, zs[0]).cut) { put(P, i, j); return; }
     const clip = (P, z, up) => { const out = []; P.forEach((a, k) => { const b = P[(k + 1) % P.length], x = (a[2] - z) * up, y = (b[2] - z) * up; if (x >= 0) out.push(a); if (x * y < 0) { const t = x / (x - y); out.push(a.map((q, e) => q + (b[e] - q) * t)); } }); return out; };
     for (let l = lo; l <= hi; l++) { const Q = clip(clip(P, l * BH, 1), (l + 1) * BH, -1); if (Q.length > 2) put(Q, i, j); }
-  };
-  // DE QUÉ ES EL MARCO de una boca: de lo que tiene alrededor. Entre peña, de piedra, y de él salen las rayas; en una ladera de zacate, de ese zacate
-  const tint = (M) => {
-    const votes = new Map(); for (let q = 0; q <= 12; q++) for (const k of [2.2, 3.4]) { const a = Math.PI * q / 12, p = M.at(a, k), d = G.faceAt(p, M.f); if (d === null) continue; const [u, v, z] = M.at(a, k, d), c = block(floor((u - bu) / B), floor((v - bv) / B), z).ink, own = Object.values(K).find((l) => Array.isArray(l) && l.includes(c)); if (own) votes.set(own, (votes.get(own) || 0) + 1); }
-    return M.own ? K.rock : [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] || K.rock;
   };
   // LAS RAYAS de las bocas: cada pedazo de peña se reparte entre los rayos que le tocan, y lo que queda más allá de su punta sigue como estaba
   const rayed = mesh ? mouths(V).filter((M) => tint(M) === K.rock) : [], half = (P, f, up) => { const out = []; P.forEach((a, k) => { const b = P[(k + 1) % P.length], x = f(a) * up, y = f(b) * up; if (x >= 0) out.push(a); if (x * y < 0) out.push(a.map((q, e) => q + (b[e] - q) * x / (x - y))); }); return out; };
@@ -468,7 +421,6 @@ function trackWork(R, V, T) {
   }
 }
 const RAIL = MATERIALS.feria.deck.rail3d;
-const toLine = (u, v, a, b) => { const du = b[0] - a[0], dv = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return hypot(u - a[0] - du * k, v - a[1] - dv * k); };
 // EL ISLOTE del Teleférico y de la Tuca Loca: sus piedras, la baranda de bejuco de la orilla, y los pasos de troncos que lo unen a la
 // feria
 function islet(R, V) {

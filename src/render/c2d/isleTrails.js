@@ -9,10 +9,11 @@ import { piece } from "./rigPiece.js";
 import { turned } from "../../game/feriaMotion.js";
 import { GATE } from "../../game/feriaGates.js";
 import { WELL, inWell } from "../../domain/isleHouse.js";
+import { blocksMouth } from "../../domain/isleMouths.js";
 import { hypot } from "../../domain/hypot.js";
 
 const TAU = Math.PI * 2, { cos, sin, min, max, round, floor, atan2 } = Math, WELL_FROM = 11;
-export const side3 = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
+const side3 = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
 
 /** ¿El punto cae adentro de un túnel? `which`: "rail" (el del tren), "walk" (los de a pie) o los dos. */
 export function cutter(V, which = null) {
@@ -217,7 +218,9 @@ function fence(R, V, t) {
   for (const { e, a, b, endA, endB, A, B } of G.rails(t).list) {
     const q = t.rows[a], n = t.rows[b], ground = (r) => {
       // la pata baja hasta el suelo, o hasta donde le pasa el tren por debajo
-      const p = on(r, e, 0), rail = G.near(p[0], p[1], 1.7).filter((x) => x.z < p[2] - 3 && x.z > G.height(p[0], p[1])).map((x) => x.z + 3.8); return max(G.height(p[0], p[1]), ...rail) - r.p[2]; }, down = (r) => (r.kind === "bridge" ? min(-0.3, max(-14, max(I.seaM - r.p[2], ground(r)) - 0.4)) : min(-0.3, max(-3, ground(r) - 0.3)));
+      const p = on(r, e, 0), rail = G.near(p[0], p[1], 1.7).filter((x) => x.z < p[2] - 3 && x.z > G.height(p[0], p[1])).map((x) => x.z + 3.8); return max(G.height(p[0], p[1]), ...rail) - r.p[2]; }, hides = (r, z) => { const p = on(r, e, 0); for (let h = 0.4; h < z; h += 0.5) if (blocksMouth(V, [p[0], p[1], p[2] - h], 0.15)) return true; return false; }, foot = (r) => (r.kind === "bridge" ? min(-0.3, max(-14, max(I.seaM - r.p[2], ground(r)) - 0.4)) : min(-0.3, max(-3, ground(r) - 0.3))),
+      // delante de la boca de un túnel la pata no baja: la baranda cuelga del tablado
+      down = (r) => (hides(r, -foot(r)) ? -0.3 : foot(r));
     // la que se junta con la de una planicie comparte el pilote de ella: ahí no va otro poste al lado
     if (!A && endA) newel(R, V, on(q, e), F.highM + 0.22, down(q)); else if (!A) R.at(q.p[2] + 0.6, () => R.line([on(q, e, down(q)), on(q, e, F.highM + 0.06)], F.postM, K.wood[(a >> 2) % 2]));
     if (endB && !B) newel(R, V, on(n, e), F.highM + 0.22, down(n));

@@ -6,6 +6,7 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { hash01 } from "../render/c2d/primitives.js";
 import { coasterTrack } from "../game/coasterTrack.js";
 import { trailLine } from "./isleTrails.js";
+import { blocksMouth } from "./isleMouths.js";
 import { hypot } from "./hypot.js";
 import { HOUSE, inHouse, inWell, wellGap, wellPoints } from "./isleHouse.js";
 
@@ -475,6 +476,7 @@ export function forest(V) {
   const add = (kind, u, v, k, steep = false) => {
     const S = I.trees[kind], h = mix(...S.hM, k), r = mix(...S.rM, k), z = G.height(u, v), K = I.cliff, wades = S.wades && z > I.seaM - 0.8;
     if (signsOf(V).some((q) => Math.hypot(q.p[0] - u, q.p[1] - v) < r + 1.6)) return false;
+    if ([0.1, 0.3, 0.5, 0.7, 0.9].some((e) => blocksMouth(V, [u, v, z + h * e], r * 0.6))) return false;   // ni delante de la boca de un túnel
     if (F.deck.some(([a, b, edge]) => u > a - r && u < b + r && v - r * 1.3 < edge + 0.4)) return false;
     if (G.yards().fenced(u, v, (S.trunkM || 0.3) + 0.6)) return false;
     if (G.isletOut(u, v) < I.islet.clearM + r * 0.6 || !wades && z < I.landM - 0.5 || !free(u, v, z, h, r) || !walkable(u, v, z, S, h, r) || mouth(u, v, z)) return false;
@@ -579,6 +581,7 @@ export function trackPosts(V) {
       if (G.near(u, v, 1.75).some((q) => far(q.i) && z > q.z - 0.7 && z < q.z + 3.3)) return false;
       if (G.along(u, v, I.walk.tunnel.halfM + 0.3).some(({ q, d }) => (q.kind === "tunnel" || d < I.walk.halfM + 0.5) && z > q.p[2] - 0.3 && z < q.p[2] + (q.kind === "tunnel" ? I.walk.tunnel.heightM + 0.3 : 3))) return false;
       const O = G.cableNear(u, v, 3.4); if (O && z > O.q.p[2] - 1 && z < O.q.p[2] + 5) return false;
+      if (blocksMouth(V, [u, v, z], 0.3)) return false;   // ni delante de la boca de un túnel
       if (k > 0.12 && !deck(v) && G.height(u, v) > z + 0.6 || inTrain(V, [u, v, z], i, 0.13)) return false;
     }
     return true;

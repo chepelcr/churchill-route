@@ -57,6 +57,31 @@ const deckHalf = (V, q, rope = false) => { const F = V.isle.walk.fence; return q
 const at = (q, x, z = 0) => [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2] + z];
 
 function groundRun(R, V, t, rows, tunnel, light) {
+  // dentro de una planicie el sendero es de tierra pisada; en lo demás, el de siempre
+  if (!tunnel) { let a = 0; const soil = rows.map((q) => trodden(V, q)); if (soil.some(Boolean)) { for (let i = 1; i <= rows.length; i++) if (i === rows.length || soil[i] !== soil[a]) { const part = rows.slice(a, min(rows.length, i + 1)); if (soil[a]) for (const run of trod(V, part)) dirtRun(R, V, run); else if (t.look === "deck") bridgeRun(R, V, t, part); else trailRun(R, V, t, part); a = i; } return; } }
+  trailRun(R, V, t, rows, tunnel, light);
+}
+/** ¿Va esta fila por dentro de una planicie (`domain/isleYards.js`)? */
+const trodden = (V, q) => q.kind === "ground" && isleOf(V).soil(q.trail)[q.i];
+/** Lo que de un tramo de tierra se ve: en medio de un campo, sin baranda a ningún lado, no hay sendero. */
+const trod = (V, rows) => { const bare = isleOf(V).bare(rows[0].trail), out = []; let run = null; for (const q of rows) if (bare[q.i]) run = null; else { if (!run) out.push(run = []); run.push(q); } return out.filter((r) => r.length > 1); };
+/** EL PASITO de tierra: parches de tierra pisada, más clara por el medio, con la orilla comida por el zacate y piedritas sueltas. */
+function dirtRun(R, V, rows) {
+  const I = V.isle, D = I.walk.dirt, K = I.inks, X = isMesh(R) ? [-1, -0.62, -0.22, 0.22, 0.62, 1] : [-1, 1], n = rows.length - 1;
+  // la orilla ondula con el lugar, no con la fila: dos tramos seguidos calzan
+  // donde el sendero se pierde en el campo, se va angostando
+  const bare = isleOf(V).bare(rows[0].trail), ends = [bare[rows[0].i - 1], bare[rows[n].i + 1]], thin = (q) => Math.min(1, ends[0] ? 0.3 + (q.i - rows[0].i) * 0.14 : 1, ends[1] ? 0.3 + (rows[n].i - q.i) * 0.14 : 1);
+  const at2 = (q, x) => at(q, x * thin(q) * q.w * (Math.abs(x) === 1 ? 1 - D.eatK * rnd(q.i, x, 11) : 1 + (rnd(q.i, x * 9, 12) - 0.5) * 0.16), Math.abs(x) === 1 ? 0 : 0.03);
+  for (let i = 0; i < n; i++) {
+    const a = rows[i], b = rows[i + 1];
+    R.at(a.p[2] + 0.1, () => {
+      for (let k = 0; k + 1 < X.length; k++) R.poly([at2(a, X[k]), at2(b, X[k]), at2(b, X[k + 1]), at2(a, X[k + 1])], pick(k === 0 || k === X.length - 2 ? K.dirtEdge : k === 2 ? K.dirtWorn : K.dirt, floor(rnd(a.i, k, 13) * 9)));
+      if (isMesh(R)) for (const e of [-1, 1]) R.poly([at2(a, e), at2(b, e), at(b, e * thin(b) * (b.w + 0.1), -0.7), at(a, e * thin(a) * (a.w + 0.1), -0.7)], pick(K.dirtEdge, a.i));
+    });
+    if (isMesh(R) && rnd(a.i, 14) < D.pebbleK) { const x = (rnd(a.i, 15) < 0.5 ? -1 : 1) * a.w * (0.72 + rnd(a.i, 16) * 0.3), p = at(a, x); rock(R, [p[0], p[1], p[2]], 0.07 + rnd(a.i, 17) * 0.09, K.rock, a.i); }
+  }
+}
+function trailRun(R, V, t, rows, tunnel, light) {
   const I = V.isle, K = I.inks, wide = (q) => (tunnel ? I.walk.tunnel.halfM + 0.1 : q.w), every = 2;
   for (let i = 0; i + 1 < rows.length; i += every) {
     const a = rows[i], b = rows[min(rows.length - 1, i + every)], n = floor(rnd(i, a.m) * 9), w = wide(a), loose = (k) => (tunnel ? 1 : 0.9 + rnd(k, 5) * 0.2), wa = w * loose(i), wb = wide(b) * loose(i + every);
@@ -134,21 +159,27 @@ function newel(R, V, p, high, down) {
   const K = V.isle.inks, F = V.isle.walk.fence, r = F.newelM / 2;
   R.at(p[2] + 0.7, () => { R.line([[p[0], p[1], p[2] + down], [p[0], p[1], p[2] + high]], r * 2, K.wood[0]); R.obox([p[0], p[1], p[2] + high + 0.06], [r * 1.25, 0, 0], [0, r * 1.25, 0], [0, 0, 0.07], K.wood[1]); R.obox([p[0], p[1], p[2] + high + 0.19], [r * 0.75, 0, 0], [0, r * 0.75, 0], [0, 0, 0.07], K.wood[0]); if (isMesh(R)) for (const z of [F.highM, F.highM - 0.1]) R.obox([p[0], p[1], p[2] + z], [r * 1.12, 0, 0], [0, r * 1.12, 0], [0, 0, 0.03], K.rope); });
 }
+/** Un triángulo en `m`² parches. */
+const patches = ([a, b, c], m, f) => { const at = (i, j) => [0, 1].map((k) => a[k] + (b[k] - a[k]) * i / m + (c[k] - a[k]) * j / m); let n = 0; for (let i = 0; i < m; i++) for (let j = 0; i + j < m; j++) { f([at(i, j), at(i + 1, j), at(i, j + 1)], n++); if (i + j < m - 1) f([at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], n++); } };
 /** EL DESCANSO de una unión (`domain/isle.js → joints`): plano, con las orillas en diagonal de brazo a brazo y su baranda. */
 function joint(R0, V, J) {
   const I = V.isle, K = I.inks, F = I.walk.fence, G = isleOf(V), hung = J.kind === "ledge"; if (hung && !isMesh(R0)) return; const R = hung ? litRig(R0, rockLight(V, V.isle.gold.wood)) : R0;
-  const z = J.p[2], P = J.ring.map(([u, v]) => [u, v]), n = P.length, wood = J.kind !== "ground" || J.arms.some((a) => ["rope", "hanging", "logs", "deck"].includes(a.t.look)), dir = J.arms.find((a) => a.t.look !== "stone") || J.arms[0], f = dir.q.f, w = 0.44, low = hung ? 0.24 : J.kind === "ground" ? 0.8 : 0.26;
+  // en medio de un campo, sin nada alrededor, tampoco hay descanso
+  if (J.kind === "ground" && !(G.yards(), J.sides.length + J.pins.length) && J.arms.every((a) => G.bare(a.t)[a.q.i])) return;
+  const z = J.p[2], P = J.ring.map(([u, v]) => [u, v]), n = P.length, soil = J.arms.every((a) => a.q.kind === "ground") && J.arms.some((a) => trodden(V, a.q)), wood = !soil && (J.kind !== "ground" || J.arms.some((a) => ["rope", "hanging", "logs", "deck"].includes(a.t.look))), dir = J.arms.find((a) => a.t.look !== "stone") || J.arms[0], f = dir.q.f, w = 0.44, low = hung ? 0.24 : J.kind === "ground" ? 0.8 : 0.26;
   // tablas a escuadra con el brazo de madera: cada gajo se corta en tiras
   const s = ([u, v]) => (u - J.p[0]) * f[0] + (v - J.p[1]) * f[1], clip = (Q, m, e) => { const out = []; Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length], x = (s(a) - m) * e, y = (s(b) - m) * e; if (x >= 0) out.push(a); if (x * y < 0) out.push(a.map((c, k) => c + (b[k] - c) * x / (x - y))); }); return out; };
   R.at(z + 0.1, () => {
     for (let i = 0; i < n; i++) {
-      const T = [[J.p[0], J.p[1]], P[i], P[(i + 1) % n]]; if (!wood) { R.poly(T.map((p) => [...p, z + 0.02]), pick(dir.t.look === "stone" ? K.rock : K.trail, i)); continue; }
+      const T = [[J.p[0], J.p[1]], P[i], P[(i + 1) % n]]; if (soil && isMesh(R)) { patches(T, 3, (Q, k) => R.poly(Q.map((p) => [...p, z + 0.03]), pick(k % 3 ? K.dirt : K.dirtWorn, floor(rnd(k, i, J.p[0]) * 9)))); continue; } if (!wood) { R.poly(T.map((p) => [...p, z + 0.02]), pick(dir.t.look === "stone" ? K.rock : K.trail, i)); continue; }
       const S = T.map(s); for (let k = floor(min(...S) / w); k * w < max(...S); k++) { const Q = clip(clip(T, k * w + 0.02, 1), (k + 1) * w - 0.02, -1); if (Q.length > 2) R.poly(Q.map((p) => [...p, z + 0.02]), pick(K.plank, floor(rnd(k, J.p[0]) * 9))); }
       R.poly(T.map((p) => [...p, z - 0.03]), K.wood[0]);
     }
-    if (isMesh(R)) for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; R.poly([[...a, z + 0.02], [...b, z + 0.02], [...b, z - low], [...a, z - low]], wood ? K.wood[1] : pick(K.earth, i)); }
+    if (isMesh(R)) for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; R.poly([[...a, z + 0.02], [...b, z + 0.02], [...b, z - low], [...a, z - low]], wood ? K.wood[1] : pick(soil ? K.dirtEdge : K.earth, i)); }
   });
-  G.yards(); for (const [a, b] of J.sides) {
+  // el pilote que comparten las barandas de dos brazos
+  G.yards(); for (const { p } of J.pins) newel(R, V, p, F.highM + 0.22, max(-14, min(-0.3, max(I.seaM, G.height(p[0], p[1])) - z - 0.4)));
+  for (const [a, b] of J.sides) {
     // en el aire, las tablas siguen por debajo de la baranda
     if (J.kind !== "ground") { const o = [(a[0] + b[0]) / 2 - J.p[0], (a[1] + b[1]) / 2 - J.p[1]], l = (F.outM + F.postM / 2 + F.overM) / (hypot(...o) || 1), A = [a[0] + o[0] * l, a[1] + o[1] * l], B = [b[0] + o[0] * l, b[1] + o[1] * l], Z = (p, h) => [p[0], p[1], z + h]; R.at(z + 0.1, () => { R.poly([Z(a, 0.02), Z(b, 0.02), Z(B, 0.02), Z(A, 0.02)], K.plank[0]); R.poly([Z(A, 0.02), Z(B, 0.02), Z(B, -low), Z(A, -low)], K.wood[1]); R.poly([Z(a, -low), Z(b, -low), Z(B, -low), Z(A, -low)], K.wood[0]); }); }
     const d = hypot(b[0] - a[0], b[1] - a[1]), out = [(a[0] + b[0]) / 2 - J.p[0], (a[1] + b[1]) / 2 - J.p[1]], l = hypot(...out) || 1, at = (k, h) => [mix(a[0], b[0], k) + out[0] / l * F.outM, mix(a[1], b[1], k) + out[1] / l * F.outM, z + h], m = max(1, round(d / F.everyM));
@@ -174,7 +205,7 @@ function fence(R, V, t) {
 /** LA BARANDA de las planicies (`domain/isleYards.js`): la misma de los senderos, siguiendo el suelo. */
 function yardFence(R, V, run) {
   const K = V.isle.inks, F = V.isle.walk.fence, mesh = isMesh(R), n = run.length - 1, round = run[0] === run[n];
-  run.forEach((p, i) => { if (!round && (i === 0 || i === n)) newel(R, V, p, F.highM + 0.22, -0.5); else if (i) R.at(p[2] + 0.6, () => R.line([[p[0], p[1], p[2] - 0.5], [p[0], p[1], p[2] + F.highM + 0.06]], F.postM, K.wood[i % 2])); });
+  run.forEach((p, i) => { if (!round && (i === 0 || i === n)) { if (!run.tied?.has(i ? 1 : 0)) newel(R, V, p, F.highM + 0.22, -0.5); } else if (i) R.at(p[2] + 0.6, () => R.line([[p[0], p[1], p[2] - 0.5], [p[0], p[1], p[2] + F.highM + 0.06]], F.postM, K.wood[i % 2])); });
   for (let i = 0; i < n; i++) { const a = run[i], b = run[i + 1]; R.at((a[2] + b[2]) / 2 + 0.7, () => { for (const h of mesh ? [F.highM, F.highM * 0.55] : [F.highM]) R.line([[a[0], a[1], a[2] + h], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + h - F.sagM], [b[0], b[1], b[2] + h]], F.ropeM, h === F.highM ? K.wood[1] : K.rope); }); }
 }
 /** EL PUENTE COLGANTE entre los dos cerros, como los del bosque nuboso de Monteverde: dos cables que bajan en V desde lo alto de
@@ -337,7 +368,7 @@ export function trailsOf(R, V) {
   for (const t of G.trails) fence(R, V, t);
   for (const run of isleOf(V).yards().runs) yardFence(R, V, run);
   for (const J of G.joints) if (J.kind !== "ledge") joint(R, V, J);
-  for (const t of isleOf(V).trails) for (const r of runsOf(t)) if (!INNER[r.kind]) (r.kind === "bridge" || t.look === "deck" ? bridgeRun : groundRun)(R, V, t, r.rows);
+  for (const t of isleOf(V).trails) for (const r of runsOf(t)) if (!INNER[r.kind]) (r.kind === "bridge" || t.look === "deck" && !r.rows.some((q) => trodden(V, q)) ? bridgeRun : groundRun)(R, V, t, r.rows);
   for (const [u, v] of I.trailLamps) { const z = isleOf(V).height(u, v); R.at(z + 1, () => R.line([[u, v, z - 0.5], [u, v, z + 2], [u + 0.35, v, z + 2.15]], 0.13, I.inks.wood[0])); lamp(R, V, [u + 0.38, v, z + 1.75]); }
   for (const [u, v, z] of moons(V)) if (!G.hollow(u, v, z)) moon(R, I, I.moon, u, v, z);
   for (const s of signsOf(V)) signpost(R, V, s);

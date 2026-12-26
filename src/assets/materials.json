@@ -1493,8 +1493,6 @@
       "_lantern": "LAS LAMPARITAS de los pasillos, separadas (`everyM` entre una y otra): son las únicas que alumbran el tablado, poco y en su círculo, y por eso la gente tira sombra bajo ellas (`three/lights3d.js`, focos de verdad). Los bombillos del cable sólo se ven prendidos. Lo demás queda en la penumbra de `night`",
       "ridesK": 0.5,
       "_ridesK": "cuánto de su luz ponen los juegos, los puestos y los portones sobre el tablado",
-      "night": {"direct": 0.85, "shade": 0.95, "sky": 0.08, "elevationDeg": 50, "bearingDeg": 215, "ink": "#a9bcf5"},
-      "_night": "LA PENUMBRA DE LUNA de la feria con la cámara abajo, la misma en cualquier fase: una luz fría y alta (`direct`, desde `bearingDeg` a `elevationDeg`) que da volumen y la sombra de todos en el piso; `sky`, lo que aclara lo que queda en sombra",
       "_floor": "LA PISTA DEL DJ, a oscuras: ninguna guirnalda alumbra a menos de `rM` de `at` (metros desde el centro del campo); ahí sólo están las luces del escenario",
       "floor": { "at": [-15.7, 6], "rM": 17 },
       "food": { "radiusM": 13, "intensity": 0.12, "ink": "#ffd08a" },

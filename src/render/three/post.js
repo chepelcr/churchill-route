@@ -30,15 +30,18 @@ export function createPost(renderer) {
 
   const inv = new Matrix4(), proj = u(new Matrix4()), invProj = u(new Matrix4());
   const AO = pass(`varying vec2 vUv; uniform sampler2D depth; uniform mat4 proj, invProj; uniform vec2 px; uniform float radius;
-    vec3 at(vec2 uv) { vec4 p = invProj * vec4(vec3(uv, texture2D(depth, uv).r) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+    // cada punto es el CENTRO de un píxel de la profundidad, por su número: esta pasada va a media resolución y sus centros caen justo en el
+    // borde entre dos; leídos con textura, unas filas redondean a un lado y otras al otro, y salían rayas por toda la pantalla
+    vec3 cell(ivec2 i) { ivec2 q = clamp(i, ivec2(0), textureSize(depth, 0) - 1); vec4 p = invProj * vec4(vec3((vec2(q) + 0.5) * px, texelFetch(depth, q, 0).r) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+    vec3 at(vec2 uv) { return cell(ivec2(floor(uv / px))); }
     void main() {
-      vec3 p = at(vUv); if (-p.z > ${f(P.ao.farM)}) { gl_FragColor = vec4(1.0); return; }
-      vec3 r = at(vUv + vec2(px.x, 0.0)) - p, l = p - at(vUv - vec2(px.x, 0.0)), t = at(vUv + vec2(0.0, px.y)) - p, b = p - at(vUv - vec2(0.0, px.y));
+      ivec2 me = ivec2(gl_FragCoord.xy) * 2; vec2 here = (vec2(me) + 0.5) * px; vec3 p = cell(me); if (-p.z > ${f(P.ao.farM)}) { gl_FragColor = vec4(1.0); return; }
+      vec3 r = cell(me + ivec2(1, 0)) - p, l = p - cell(me - ivec2(1, 0)), t = cell(me + ivec2(0, 1)) - p, b = p - cell(me - ivec2(0, 1));
       vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b));
       float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, sum = 0.0, span = min(0.12, radius * proj[1][1] * 0.5 / max(0.4, -p.z));
       for (int i = 0; i < ${P.ao.taps}; i++) {
         float k = (float(i) + 0.5) / ${f(P.ao.taps)}, a = turn + float(i) * 2.399963; vec2 o = vec2(cos(a) * px.x / px.y, sin(a)) * span * k;
-        vec3 v = at(vUv + o) - p; float d = length(v); sum += max(0.0, dot(n, v) / (d + 1e-4) - 0.12) * smoothstep(radius * 1.6, radius * 0.3, d);
+        vec3 v = at(here + o) - p; float d = length(v); sum += max(0.0, dot(n, v) / (d + 1e-4) - 0.12) * smoothstep(radius * 1.6, radius * 0.3, d);
       }
       gl_FragColor = vec4(1.0 - clamp(sum / ${f(P.ao.taps)} * 2.2, 0.0, 1.0) * (1.0 - smoothstep(${f(P.ao.farM * 0.6)}, ${f(P.ao.farM)}, -p.z)));
     }`, { depth: u(null), proj, invProj, px: u(new Vector2()), radius: u(P.ao.radiusM) });

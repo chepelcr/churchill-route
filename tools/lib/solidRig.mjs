@@ -4,7 +4,7 @@ import { turned } from "../../src/game/feriaMotion.js";
 import { piece } from "../../src/render/c2d/rigPiece.js";
 
 export function cloud(paint, step, far = () => false) {
-  const out = [], sub = (a, b) => a.map((x, i) => x - b[i]), len = (v) => Math.hypot(...v), add = (p, tag) => out.push([...p, tag]);
+  const out = [], sub = (a, b) => a.map((x, i) => x - b[i]), len = (v) => Math.hypot(...v), add = (p, tag) => { if (!far(p, 0)) out.push([...p, tag]); };
   const tri = (a, b, c, tag) => {
     const u = sub(b, a), v = sub(c, a), m = Math.max(len(u), len(v)); if (far(a, m)) return;
     const n = Math.max(1, Math.ceil(m / step)); for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) add(a.map((x, k) => x + u[k] * i / n + v[k] * j / n), tag);

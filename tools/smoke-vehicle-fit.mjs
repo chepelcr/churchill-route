@@ -12,7 +12,7 @@ try {
   await page.goto(process.argv[2] || "http://localhost:8734/");
   await page.waitForFunction(() => window.Game?.state?.player?.avatar);
   const { shots, cabins } = await page.evaluate(async ({ traffic, drivers }) => {
-    const [{ mountVehicle }, { createAvatarLayer }, { modelNow }, { riderPose, scaledDriver }, { FREE_K }, { Group, Box3 }] = await Promise.all([
+    const [{ mountVehicle, riderBox }, { createAvatarLayer }, { modelNow }, { riderPose, scaledDriver }, { FREE_K }, { Group }] = await Promise.all([
       import("/src/render/three/vehicleTurntable.js"), import("/src/render/three/avatars.js"),
       import("/src/avatar/index.js"), import("/src/render/c2d/people3d.js"),
       import("/src/avatar/index.js"), import("/node_modules/three/build/three.module.js"),
@@ -37,7 +37,7 @@ try {
         if (!ready) throw Error("El avatar de prueba aún no está listo. Reiniciá Vite.");
         people.end();
         parent.updateMatrixWorld(true);
-        const top = new Box3().setFromObject(parent, true).max.y;
+        const top = riderBox({ profile: look, o: { ...pose, X: 0, Y: pose.baseM, Z: 0 } }).max.y;
         if (!(top > d.seatM && top < v.driver.roofM * k)) throw Error(key + " cabeza a " + top);
         cabins++;
       }

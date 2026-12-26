@@ -207,6 +207,8 @@ export function createLampLights(scene, renderer) {
         light.distance = Math.hypot(reachM, lensM);
         light.angle = r.cone;
         light.intensity = Math.PI * lensM ** 2 * r.gain * Lt.intensity * r.direct;
+        // la que uno tiene cerca caminando alumbra por lo menos esto en el suelo, o la sombra que tira no se nota
+        if (light.castShadow && !mixed && eye.y - r.G < V3.footLit.eyeM) light.intensity = Math.max(light.intensity, V3.footLit.ground * lensM ** 2 * Math.min(1, strength) * (1 - MathUtils.smoothstep(r.d, V3.footLit.fullM, V3.footLit.reachM)));
         if (light.castShadow) light.shadow.camera.far = light.distance;
         disc.visible = mixed && light.castShadow;
         if (disc.visible) {

@@ -396,6 +396,7 @@
         "gain": 1.7,
         "falloffK": 2.5
       },
+      "footLit": { "_": "UNA LÁMPARA CERCA DE QUIEN CAMINA (la cámara a menos de `eyeM` del suelo) y que tira sombra: lo menos que alumbra el suelo bajo ella, entero hasta `fullM` y apagándose hasta `reachM`", "ground": 1.15, "eyeM": 14, "fullM": 7, "reachM": 20 },
       "beamCandela": 90,
       "beamHeightM": 0.8,
       "beamReachK": 1.4,

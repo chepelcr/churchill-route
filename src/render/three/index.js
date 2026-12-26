@@ -18,7 +18,7 @@ import { state } from "../../game/state.js";
 import { showFireworks, showOnStage } from "../../game/nativityShow.js";
 import { flash as burstLight, setupFireworks } from "./fireworks.js";
 import { CLOUD, CLOUD_INK, cloudAt, cloudFar } from "../../game/isleWalk.js";
-import { nightLevel, wetGrip, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse } from "../../game/daynight.js";
+import { nightLevel, wetGrip, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse, moonlight } from "../../game/daynight.js";
 import { tornado as liveTornado } from "../../game/tornado.js";
 import { createStorm } from "./storm3d.js";
 import { createSea } from "./sea.js";
@@ -26,7 +26,7 @@ import { setSeaSheet } from "../c2d/seaSheet.js";
 import { createGloss } from "./gloss.js";
 import { pixelSkin } from "./pixelSkin.js";
 import { createSky } from "./sky3d.js";
-import { moonGlow } from "../../game/sky.js";
+import { moonGlow, moonPosition } from "../../game/sky.js";
 import { ambientLight } from "../lightModel.js";
 import { createLampLights } from "./lights3d.js";
 import { surfacePoint } from "./points.js";
@@ -58,8 +58,7 @@ const COLLECT_R = 220;   // m alrededor de lo que se mira: más allá la niebla 
 const WALK_COLLECT_R = 160, WALK_FOCUS_M = 30;
 // …y la sombra a pie cubre lo que se ve de cerca con un mapa propio: ±50 m, con los texeles
 // que diga la calidad (`effects.json → quality.<nivel>.walkShadowPx`)
-const FERIA_NIGHT = MATERIALS.feria.lighting.night, FERIA_REACH_M = 300, feriaInk = new Color(FERIA_NIGHT.ink);
-const feriaRay = (({ elevationDeg: e, bearingDeg: b }) => { const r = Math.PI / 180, c = Math.cos(e * r); return { x: Math.sin(b * r) * c, y: -Math.cos(b * r) * c, z: Math.sin(e * r) }; })(FERIA_NIGHT);
+const MOON = EFFECTS.view3d.moonlight, moonInk = new Color(MOON.ink);
 const WALK_SHADOW_M = 50, SHADOW_MAP = 2048;
 const TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 const SHADOW_M = 120;    // m del mapa de sombras a cada lado del punto que se mira (de cerca)
@@ -289,22 +288,19 @@ export function setupPerspective(canvas) {
     return L;
   }
 
-  // LA PENUMBRA DE LA FERIA (`materials.json → feria.lighting.night`): con la cámara abajo siempre hay una luz de luna alta
-  // que da volumen y la sombra de cada quien, esté como esté la luna de esa noche. Devuelve su rayo, o el del cielo
+  // LA LUZ DE LUNA con la cámara abajo (`effects.json → view3d.moonlight`): sale de donde está la luna, y su fase dice cuánta sombra tira:
+  // la de la luna llena, media la creciente o la menguante, ninguna la nueva ni la que está bajo el horizonte
   let moonShade = 0;
-  function feriaMoon(x, y, mapWeight, ray, L) {
+  function moonNight(mapWeight, L) {
     moonShade = 0;
-    const F = W.FERIA?.[0]; if (!F) return ray;
-    // cubre la feria y su isla, y se apaga de a poco hacia la ciudad
-    const near = clamp((FERIA_REACH_M - Math.hypot(x - F.cx, y - F.cy) / W.PX_PER_M) / 60, 0, 1);
-    const k = nightLevel() * (1 - mapWeight) * (1 - 0.8 * stormLevel()) * (1 - lunarEclipse.amount) * near;
-    if (k <= 0) return ray;
-    // la luna llena aclaraba tanto el cielo que lavaba la sombra: aquí la penumbra es la misma en cualquier fase
-    moonShade = k;
-    sky.intensity = mix(sky.intensity, L.hemi + FERIA_NIGHT.sky, k);
+    const k = nightLevel() * (1 - mapWeight) * (1 - 0.8 * stormLevel()) * (1 - lunarEclipse.amount);
+    if (k <= 0) return;
+    const lit = moonlight() ** MOON.curve * clamp(moonPosition().z / MOON.riseZ, 0, 1);
+    moonShade = k * lit;
+    // el cielo alumbra parejo en cualquier fase: si aclarara con la luna llena, lavaría la sombra
+    sky.intensity = mix(sky.intensity, L.hemi + mix(MOON.newSky, MOON.sky, lit), k);
     sky.color.lerp(L.hemiSky, k); sky.groundColor.lerp(L.hemiGround, k);
-    sun.intensity = mix(sun.intensity, FERIA_NIGHT.direct, k); sun.color.lerp(feriaInk, k);
-    return feriaRay;
+    sun.intensity = mix(sun.intensity, MOON.direct * lit, k); sun.color.lerp(moonInk, k);
   }
   function positionSun(x, y, z, ray) {
     // Del mundo (este, sur, arriba) a Three (este, arriba, sur), como en sky3d.
@@ -383,7 +379,8 @@ export function setupPerspective(canvas) {
     // LA LLUVIA Y EL TORNADO EN 3D (`storm3d.js`): la lluvia, si la pasada de pantalla no la pinta ya; el tornado, siempre
     storm3d.update({ eye: camera.position, t: tSeconds, force: stormForce(), show: 1, tor: liveTornado(), ceilingM: above,
       groundAt: (x, y) => W.groundZAt(x, y), ppm: W.PX_PER_M, dark: darkness });
-    const ray = feriaMoon(focusX, focusY, mapWeight, sunDirection3(), L), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
+    moonNight(mapWeight, L);
+    const ray = sunDirection3(), fz = W.groundZAt(focusX, focusY), FX = focusX / W.PX_PER_M, FZ = focusY / W.PX_PER_M;
     const toX = FX - camera.position.x, toZ = FZ - camera.position.z, pull = low ? Math.min(1, SHADOW_LOW_M * 0.75 / (Math.hypot(toX, toZ) || 1)) : 1;
     positionSun(camera.position.x + toX * pull, fz, camera.position.z + toZ * pull, ray);
     // LA SOMBRA ENCAJADA AL TEXEL: con el punto que mira la cámara moviéndose de a centímetros, el mapa de sombras se
@@ -391,8 +388,8 @@ export function setupPerspective(canvas) {
     // a la retícula de texeles del propio mapa, en el plano que ve la luz
     snapToTexel(sun, (2 * sun.shadow.camera.right) / sun.shadow.mapSize.x);
     sun.target.updateMatrixWorld();
-    // de noche el sol no tira sombra; en la feria, su luna sí
-    sun.shadow.intensity = Math.max(clamp((ray.shadowAlpha || 0) / EFFECTS.sunShadow.alphaAtNoon * 2.2, 0, 1) * clamp(sunlight(), 0, 1) * (1 - mapWeight), moonShade * FERIA_NIGHT.shade);
+    // de noche el sol no tira sombra; con la cámara abajo, la luna sí
+    sun.shadow.intensity = Math.max(clamp((ray.shadowAlpha || 0) / EFFECTS.sunShadow.alphaAtNoon * 2.2, 0, 1) * clamp(sunlight(), 0, 1) * (1 - mapWeight), moonShade * MOON.shade);
     materials.veiled.opacity = veilAlpha();
     // la vista del juego en 3D mira a plomo un rectángulo conocido: se trae y se recolecta sólo eso, sin niebla
     const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12

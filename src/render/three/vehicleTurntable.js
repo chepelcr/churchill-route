@@ -5,7 +5,7 @@ import {
 import { createAvatarLayer } from "./avatars.js";
 import { dressForVilla } from "../../avatar/holiday.js";
 import { riderPose, scaledDriver } from "../c2d/people3d.js";
-import { FREE_K } from "../../avatar/index.js";
+import { FREE_K, modelNow, rigOf, statureOf } from "../../avatar/index.js";
 import { state } from "../../game/state.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { meshRig } from "./rigMesh.js";
@@ -13,6 +13,16 @@ import { Faces } from "./geometry.js";
 import { rigBoxes, displayBody } from "../vehicleModels.js";
 import { partColor } from "../../game/vehicles.js";
 import { hangLantern, vehicleLanternDesign } from "../c2d/villa.js";
+
+// LO QUE OCUPA QUIEN MANEJA, de su modelo tallado: la gente se pinta en una sola malla para todos, así que no se le puede medir la caja
+// a su grupo (salía enorme, y los vehículos chiquitos). Alcanza la cabeza con su pelo o sombrero y el tronco; los brazos y las
+// piernas van sobre el vehículo.
+export function riderBox({ profile, o }) {
+  const carved = modelNow(profile), rig = rigOf(carved), P = carved.positions, top = o.seated ? rig.tall - rig.hip + rig.seatDrop : rig.tall; let r = 0;
+  for (let i = 0; i < P.length; i += 3) if (P[i + 1] > rig.hip) r = Math.max(r, Math.abs(P[i]), Math.abs(P[i + 2]));
+  let cell = o.heightM / rig.crown * statureOf(profile); if (o.seated && o.headroomM != null) cell = Math.min(cell, o.headroomM * 0.97 / top);
+  const y = o.seated ? o.seatM : o.Y; return new Box3(new Vector3(o.X - r * cell, y, o.Z - r * cell), new Vector3(o.X + r * cell, y + top * cell, o.Z + r * cell));
+}
 
 // Un solo contexto y una malla por visor. Cambiar de vehículo o pintura
 // reemplaza el búfer de geometría sin volver a iniciar WebGL. Y EN EL VEHÍCULO VA TU PERSONAJE, sentado como
@@ -50,12 +60,7 @@ export function mountVehicle(canvas) {
   // bici o una moto hasta llenar la tarjeta como si fuera un carro.
   const frameModel = (withRider) => {
     const box = model.geometry.boundingBox.clone();
-    if (withRider) {
-      turn.rotation.y = 0;
-      holder.position.set(0, 0, 0);
-      turn.updateMatrixWorld(true);
-      box.union(new Box3().setFromObject(people.group, true));
-    }
+    if (withRider) box.union(riderBox(seat));
     holder.position.copy(box.getCenter(new Vector3())).negate();
     const size = box.getSize(new Vector3());
     width = Math.hypot(size.x, size.z);

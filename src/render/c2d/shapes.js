@@ -417,12 +417,13 @@ export function paintParts(g, parts, frame) {
   let skip = skip0;
   if (frame.shadow && frame.shadowInk && !frame._shadowPass) {
     const passes = shadowPasses(parts, frame.heightM, frame.castsShadow);
-    for (const [h, allow] of passes) {
+    // `frame.cast(g, pintar)`: quien funde las sombras del cuadro en una sola las recibe todas juntas y les pone la fuerza
+    const run = (to, own) => { for (const [h, allow] of passes) {
       const sh = frame.shadow(h);
       if (!sh) continue;
-      const prevAlpha = g.globalAlpha;
-      g.globalAlpha = prevAlpha * (sh.alpha ?? 1);
-      paintParts(g, parts, {
+      const prevAlpha = to.globalAlpha;
+      if (own) to.globalAlpha = prevAlpha * (sh.alpha ?? 1);
+      paintParts(to, parts, {
         ...frame,
         _shadowPass: true,
         X: (v) => rawX(v) + sh.dx,
@@ -430,8 +431,9 @@ export function paintParts(g, parts, frame) {
         color: () => frame.shadowInk,
         skip: (part) => !allow.has(part) || skip(part),
       });
-      g.globalAlpha = prevAlpha;
-    }
+      to.globalAlpha = prevAlpha;
+    } };
+    if (frame.cast) frame.cast(g, (to) => run(to, false)); else run(g, true);
   }
   // LO QUE SE LEVANTA, A QUIEN LO LEVANTE (`frame.volume(h, paintRaised)`): el mundo 3D pide las partes con altura
   // aparte —las mismas que tiran sombra, a su altura— y las arma él (`landmarks.js → paintParcelScene`). Si las

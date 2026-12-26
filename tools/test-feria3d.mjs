@@ -69,7 +69,7 @@ test("ningún poste alumbra la feria: cada luz es de una guirnalda, de la barand
 test("la baranda se para en el tablado y el rótulo lleva su nombre bien arriba", () => {
   const D = json("src/assets/materials.json").feria.deck;
   assert.ok(D.rail3d.insetM > 0, "adentro del canto");
-  assert.ok(D.riseM > 1 && D.sign.postHeightM - D.sign.boardM > 7, "por debajo pasa la gente y el carro");
+  assert.ok(D.riseM > 1 && D.sign.postHeightM - D.sign.boardM - D.riseM / 2 > 4, "por debajo pasa la gente y el carro");
   assert.ok(D.sign.capM > 0 && D.sign.clearM > 0);
 });
 

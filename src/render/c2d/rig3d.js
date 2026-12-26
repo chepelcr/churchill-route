@@ -297,5 +297,5 @@ export function fillRigShadow(g, build, { k = 1, still = null, at = null } = {})
   const SK = at && sinkAt(at[0], at[1]);
   if (SK && !SK.flatShadows) return;
   const make = () => build("sil")?.silhouette || null, path = still && at ? keptShadow(still.key, still.topM, make) : make();
-  if (path) castShadow(g, () => g.fill(path), k);
+  if (path) castShadow(g, (to) => to.fill(path), k);
 }

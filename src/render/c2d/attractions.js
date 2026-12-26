@@ -39,6 +39,7 @@ import { hexRgb } from "../lightModel.js";
 import { state } from "../../game/state.js";
 import { castShadow, localShadow, sunShadow, sweptShadow } from "./shadows.js";
 import { deckColors, signGate, railGlow } from "./feriaDeck.js";
+import { personShadow } from "./people3d.js";
 import { emitLight } from "./nightlights.js";
 import { FERIA_SHAPES } from "./feriaShapes.js";
 import ASSETS from "./feriaAssets.json" with { type: "json" };
@@ -83,6 +84,7 @@ function crewOf(A) {
         const [x, y] = R.ground(u, v);
         // `beat`: un brinco por tiempo (|sen| del compás), en la fase con que brinca la gente (`person3d.jumpRate`)
         const ph = m.beat === undefined || person.dance ? m.beat ?? m.ph : m.beat / ACTORS_REG.person3d.jumpRate;
+        if (!m.seated) personShadow(x, y, Math.max(0, z));
         return !!SK.avatar(owner, look, { x, y, facing: R.rot + face, baseM: z, seated: m.seated, arms: person.dance || m.arms, jump: person.dance ? 0 : m.jump, ph, reach: m.reach });
       }
       if (!R.g) return false;
@@ -149,10 +151,10 @@ export function paintRide(g, kind, r, t = 0, ph = 0, A = { food: 0 }) {
     const rotation = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"];
     const { dx, dy } = localShadow(sh, rotation);
     g.save();
-    castShadow(g, () => g.fill(sweptShadow(new Path2D(), [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [(S.x + S.w * u) * r, (S.y + S.h * v) * r]), dx, dy, true)));
+    castShadow(g, (to) => to.fill(sweptShadow(new Path2D(), [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [(S.x + S.w * u) * r, (S.y + S.h * v) * r]), dx, dy, true)));
     g.restore();
   } else {
-    castShadow(g, () => { g.beginPath(); g.ellipse(1, r * 0.28, r * 0.95, r * 0.4, 0, 0, TAU); g.fill(); });
+    castShadow(g, (to) => { to.beginPath(); to.ellipse(1, r * 0.28, r * 0.95, r * 0.4, 0, 0, TAU); to.fill(); });
   }
   for (const part of spec.parts) {
     const draw = SHAPES[part.shape];

@@ -28,7 +28,7 @@
 import { labelHiddenAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { aabbInView, ctx, flatPath, hash01, label, mixColor } from "./gfx.js";
-import { castShadow, poleShadow, sunShadow } from "./shadows.js";
+import { castShadow, coverShadow, poleShadow, sunShadow } from "./shadows.js";
 import { parallaxOffset } from "./depth.js";
 import { flushBodies, queueBody, queueBodyLike } from "./bodies.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
@@ -279,7 +279,7 @@ function paintCentroSidewalks(view, roads, sidewalkPx, pathFor, depth) {
 function paintBridge(bg) {
   const p = bg.pts, B = M.bridge, n = B.planks;
   const at = (a, b) => [p[0] + (p[2] - p[0]) * a + (p[6] - p[0]) * b, p[1] + (p[3] - p[1]) * a + (p[7] - p[1]) * b];
-  const sh = sunShadow(B.heightM); castShadow(ctx, () => { ctx.beginPath(); for (let i = 0; i < 8; i += 2) ctx.lineTo(p[i] + sh.dx, p[i + 1] + sh.dy); ctx.fill(); });
+  const sh = sunShadow(B.heightM); castShadow(ctx, () => { ctx.beginPath(); for (let i = 0; i < 8; i += 2) ctx.lineTo(p[i] + sh.dx, p[i + 1] + sh.dy); ctx.fill(); }); coverShadow(ctx, () => ctx.fill(pathOf(bg)));
   ctx.fillStyle = B.deck; ctx.fill(pathOf(bg));
   ctx.strokeStyle = B.joint; ctx.lineWidth = 0.6; ctx.lineCap = "butt"; ctx.beginPath();
   for (let k = 1; k < n; k++) { const a = at(k / n, 0), b = at(k / n, 1); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }

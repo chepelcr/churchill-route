@@ -17,7 +17,7 @@ import { mapEye } from "../camera.js";
 import { aabbInView, blendPalette, ctx, flatMultiPath, hash01, mixColor } from "./gfx.js";
 import { liftPoint, parallaxOffset } from "./depth.js";
 import { makeRig } from "./rig3d.js";
-import { castShadow, sunShadow, sweptDisc } from "./shadows.js";
+import { castShadow, coverShadow, sunShadow, sweptDisc } from "./shadows.js";
 
 const DECK = MATERIALS.feria.deck, LIGHTING = MATERIALS.feria.lighting, TAU = Math.PI * 2;
 export function deckColors() { return blendPalette(DECK, "clear"); }
@@ -147,13 +147,11 @@ function structureForm(R, L, C) {
   }
   // por dentro, en hileras cada `rowM`, con la viga que las une bajo las tablas
   const g = V.rowM * ppm;
-  for (const poly of L.polys) for (let x = L.x0 + g; x < L.x1; x += g) {
-    let from = null, last = null;
-    for (let y = L.y0 + g * 0.6; y < L.y1; y += g) {
-      const [u, v] = loc(x, y); if (!insideRing(x, y, poly)) continue;
-      R.box(u, v, foot(u, v), -V.beamM * 0.5, V.pileWM, V.pileWM, DECK.pile); from ??= v; last = v;
-    }
-    if (last > from) R.box((x - L.cx) / ppm, (from + last) / 2, -V.beamM, -0.03, V.beamWM * 1.6, last - from + V.rowM, C.edge);
+  for (const poly of L.polys.map((pts) => insetRing(pts, V.pileInM * ppm))) for (let x = L.x0 + g; x < L.x1; x += g) {
+    for (let y = L.y0 + g * 0.6; y < L.y1; y += g) if (insideRing(x, y, poly)) { const [u, v] = loc(x, y); R.box(u, v, foot(u, v), -V.beamM * 0.5, V.pileWM, V.pileWM, DECK.pile); }
+    // la viga llega de canto a canto, y ni un poco más: el lote no es un rectángulo
+    const cross = []; for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) if ((poly[i] > x) !== (poly[j] > x)) cross.push(poly[i + 1] + (poly[j + 1] - poly[i + 1]) * (x - poly[i]) / (poly[j] - poly[i]));
+    if (cross.length > 1) { const a = loc(x, Math.min(...cross))[1], b = loc(x, Math.max(...cross))[1]; R.box((x - L.cx) / ppm, (a + b) / 2, -V.beamM, -0.03, V.beamWM * 1.6, b - a, C.edge); }
   }
   if (!gate) return;
   for (const pts of L.ramp || []) for (const run of rampSides(L, pts)) {
@@ -293,6 +291,7 @@ export function drawFeriaDeck(view) {
       ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y);
     } else drawSides(L, C, sh);
     paintPlanks(ctx, L, C);
+    coverShadow(ctx, () => { ctx.fill(L._path, "evenodd"); if (L._ramp) ctx.fill(L._ramp); });   // lo de abajo del tablado no se ve por encima
     ctx.strokeStyle = C.fascia; ctx.lineWidth = DECK.fasciaPx; ctx.lineJoin = "round"; ctx.stroke(L._path);
     ctx.restore();
     if (SK) continue;

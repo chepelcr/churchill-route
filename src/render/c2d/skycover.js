@@ -79,46 +79,53 @@ function silhouette(variant, kind) {
 }
 
 /**
- * La sombra de las nubes sobre el rectángulo visible.
- *
- * Cada nube de la retícula (la misma de `c2d/clouds.js`, con la cobertura del cielo de `game/sky.js`) tira la
- * silueta de sus vóxeles, corrida hacia donde cae la sombra del sol a `shadowHeightM` de altura. La pinta el pase de
- * ENCIMA (`canvas2d.js`), con la transformación del mundo, así oscurece por igual el suelo, los techos, los árboles,
- * el tráfico y lo que va en 3D: la nube pasa sobre el puerto entero, también sobre tu vehículo.
- *
- * Sin `effects.json -> skyCover` no dibuja nada.
+ * LA SOMBRA DE LAS NUBES DEL CUADRO, en una hoja a media resolución: cada nube de la retícula (la misma de `c2d/clouds.js`, con la
+ * cobertura de `game/sky.js`) pone la silueta de sus vóxeles, opaca, corrida hacia donde cae la sombra del sol a `shadowHeightM`. Donde dos
+ * nubes se montan es UNA sombra. `{ canvas, alpha }`, o null si no hay. La usan dos: `paintSkyCover`, y `shadows.js → closeShadows`, que le
+ * quita a las demás sombras lo que ya está a la sombra de una nube.
  */
-export function paintSkyCover(g, view, t, worldToDevice) {
-  if (!SKY.tile || tuning.quality().cloudShadows === false) return;
+let mask = null;
+export function skyMask(g, view, t) {
+  if (!SKY.tile || tuning.quality().cloudShadows === false) return null;
   const storm = stormLevel();
   // La tormenta ARMÁNDOSE es cuando más sombra de nube hay; cerrada del todo es penumbra pareja y de eso se encarga
   // la paleta. `4·s·(1-s)` es un arco que vale 0 en los dos extremos y 1 en la mitad
   const gathering = 4 * storm * (1 - storm);
-  const alpha = ((SKY.baseAlpha || 0) + (SKY.stormAlpha || 0) * gathering) * daylight() * sunVisibility();
-  if (alpha <= 0.001) return;
+  const alpha = ((SKY.baseAlpha || 0) + (SKY.stormAlpha || 0) * gathering) * daylight() * sunVisibility(), ink = SKY.inks?.[0];
+  if (alpha <= 0.001 || !ink) return null;
+  const sun = sunShadow(SKY.shadowHeightM || 0), at = g.getTransform(), w = Math.ceil(g.canvas.width / 2), h = Math.ceil(g.canvas.height / 2), key = [t, w, h, at.a, at.b, at.e, at.f, alpha, sun.dx, sun.dy].join();
+  if (mask?.key === key) return mask;   // el pase del mundo y el de encima piden la misma
+  const canvas = mask?.canvas || document.createElement("canvas");
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const to = canvas.getContext("2d");
+  to.setTransform(1, 0, 0, 1, 0, 0); to.clearRect(0, 0, w, h);
+  const m = new DOMMatrix().scaleSelf(0.5).multiplySelf(at);
   // `t` VIENE EN SEGUNDOS: el `lastT` compartido guarda milisegundos a propósito
   const seconds = t || 0, drift = SKY.driftPxPerS || [0, 0];
   const { cover } = cloudCover(seconds);
-  const sun = sunShadow(SKY.shadowHeightM || 0), grow = CLOUDS.top.sizeK * (1 + 0.5 * Math.min(1, storm));
-  const prev = g.globalAlpha, ink = SKY.inks?.[0];
-  if (!ink) return;
+  const grow = CLOUDS.top.sizeK * (1 + 0.5 * Math.min(1, storm));
   eachCloud(view.x0 - sun.dx, view.y0 - sun.dy, view.x1 - sun.dx, view.y1 - sun.dy, { tile: SKY.tile, seed: SKY.seed || 0,
     dx: seconds * drift[0], dy: seconds * drift[1], cover, variants: CLOUDS.variants, pad: SKY.r[1] * grow * 1.4 }, (c) => {
     const kind = c.high < storm * 0.9 ? "deck" : "cumulus";
     const img = silhouette(c.variant, kind);
     const r = (SKY.r[0] + (SKY.r[1] - SKY.r[0]) * c.size) * grow * (0.35 + 0.65 * c.grow);
-    const cell = 2 * r / CLOUD_GRID.nx, w = img.width / CELL * cell, h = img.height / CELL * cell;
-    g.globalAlpha = prev * alpha * Math.min(1, c.grow * 1.5);
-    const m = g.getTransform();
-    g.translate(c.x + sun.dx, c.y + sun.dy);
-    g.rotate(c.turn * Math.PI / 2);
-    g.drawImage(tinted(img, ink.rgb), -w / 2, -h / 2, w, h);
-    g.setTransform(m);
+    const cell = 2 * r / CLOUD_GRID.nx, iw = img.width / CELL * cell, ih = img.height / CELL * cell;
+    to.globalAlpha = Math.min(1, c.grow * 1.5);
+    to.setTransform(m); to.translate(c.x + sun.dx, c.y + sun.dy); to.rotate(c.turn * Math.PI / 2);
+    to.drawImage(tinted(img, ink.rgb), -iw / 2, -ih / 2, iw, ih);
   });
-  g.globalAlpha = prev;
+  to.globalAlpha = 1;
+  return (mask = { key, canvas, alpha });
 }
 
-// la silueta en la tinta del registro (una vez por silueta y tinta)
+/** La pinta el pase de ENCIMA (`canvas2d.js`), así oscurece por igual el suelo, los techos, los árboles, el tráfico y lo que va en 3D: la
+ *  nube pasa sobre el puerto entero, también sobre tu vehículo. Sin `effects.json -> skyCover` no dibuja nada. */
+export function paintSkyCover(g, view, t) {
+  const M = skyMask(g, view, t);
+  if (!M) return;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha *= M.alpha; g.drawImage(M.canvas, 0, 0, g.canvas.width, g.canvas.height); g.restore();
+}
+
 const tints = new Map();
 function tinted(img, rgb) {
   let byRgb = tints.get(img);

@@ -17,11 +17,10 @@ import { roundedMultiPath, roundedPath } from "./curves.js";
 import { drawParada, propParts } from "./props.js";
 import { paintAt, paintParts } from "./shapes.js";
 import { paintRoadNetwork } from "./systemShapes.js";
-import { FARO } from "../../domain/faro.js";
-import { drawBarricade3d, drawBench3d, drawConcreteBench, drawGantrySignal3d, drawPoleSign3d } from "./furniture3d.js";
+import { drawBarricade3d, drawBench3d, drawGantrySignal3d, drawPoleSign3d } from "./furniture3d.js";
 import { parallaxOffset } from "./depth.js";
 import { queueBodyLike } from "./bodies.js";
-import { SHADOW_INK, sunShadow } from "./shadows.js";
+import { castShadow, SHADOW_INK, sunShadow } from "./shadows.js";
 import { drawFaroBeds, drawFaroPlaza } from "./faroBeds.js";
 import { drawFaroShade } from "./faroGarden.js";
 import { paintMaleconWalk } from "./malecon.js";
@@ -48,7 +47,6 @@ const SIGNS = PROPS.signs;
 // their vertices are 4 px staircase steps, and fitting a square-ish one lands
 // on the CONTRARY diagonal to the block (Plaza El Carmen fitted to -67°, its
 // cuadra actually sits at -4.5°). See `parcelFrame`.
-const nearFaro = (x, y) => { const f = W.landmarkById("faro"); return !!f && Math.hypot(x - f.x, y - f.y) < FARO.walk.reachM * W.PX_PER_M; };
 function fieldFrame(S) {
   if (S._frame) return S._frame;
   let { cx, cy, ang, hw, hh } = parcelFrame(S);
@@ -172,9 +170,7 @@ function queueGoal3d(a, b, ba, bb) {
     const up = (p) => { const o = parallaxOffset(state.cam, p[0], p[1], G3.heightM, ppm); return [p[0] + o.dx, p[1] + o.dy]; };
     const at = up(a), bt = up(b), sh = sunShadow(G3.heightM);
     // la sombra de los postes y del travesaño, en el suelo
-    ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = SHADOW_INK; ctx.lineWidth = G3.postPx; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(a[0] + sh.dx, a[1] + sh.dy); ctx.lineTo(b[0] + sh.dx, b[1] + sh.dy); ctx.lineTo(...b); ctx.stroke();
-    ctx.restore();
+    goalShadow(a, b, sh);
     // la red: el techo (del travesaño al fondo) y los dos costados
     ctx.fillStyle = G3.net; ctx.strokeStyle = G3.netLine; ctx.lineWidth = 0.6;
     for (const poly of [[at, bt, bb, ba], [a, at, ba], [b, bt, bb]]) {
@@ -193,8 +189,7 @@ function goalRig(a, b, ba, bb, ppm) {
   const c = Math.cos(rot), s = Math.sin(rot), deep = (-(ba[0] - a[0]) * s + (ba[1] - a[1]) * c) / ppm, hw = w / 2 / ppm, H = G3.heightM, T = G3.rig;
   const sh = sunShadow(H);
   if (sink3d().flatShadows && sh.alpha > 0) {
-    ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = SHADOW_INK; ctx.lineWidth = G3.postPx; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(a[0] + sh.dx, a[1] + sh.dy); ctx.lineTo(b[0] + sh.dx, b[1] + sh.dy); ctx.lineTo(...b); ctx.stroke(); ctx.restore();
+    goalShadow(a, b, sh);
   }
   const R = makeRig(ctx, x, y, rot, ppm, state.cam, "cam", null, H), roof = deep * T.roofK;
   R.at(0, () => {
@@ -224,11 +219,10 @@ function queueHoop3d(W2, sd, hw) {
       out.push(f(uRim + Math.cos(a) * H3.rimRM * m, Math.sin(a) * H3.rimRM * m, z)); } return out; };
     const zTop = z0 + (z1 - z0) * 0.5;
     // la sombra: el poste, el brazo y el tablero
-    ctx.save(); ctx.globalAlpha = sunShadow(z1).alpha; ctx.strokeStyle = ctx.fillStyle = SHADOW_INK;
-    ctx.lineWidth = H3.polePx; ctx.lineCap = "round";
+    castShadow(ctx, () => {
+    ctx.lineWidth = H3.polePx;
     line([W2(uPole, 0), S(uPole, 0, zTop), S(uBoard, 0, zTop)]); ctx.stroke();
-    line([S(uBoard, -bw, z0), S(uBoard, bw, z0), S(uBoard, bw, z1), S(uBoard, -bw, z1)]); ctx.closePath(); ctx.fill();
-    ctx.restore();
+    line([S(uBoard, -bw, z0), S(uBoard, bw, z0), S(uBoard, bw, z1), S(uBoard, -bw, z1)]); ctx.closePath(); ctx.fill(); });
     // el poste y el brazo
     ctx.strokeStyle = H3.pole; ctx.lineWidth = H3.polePx; ctx.lineCap = "round"; ctx.lineJoin = "round";
     line([W2(uPole, 0), P(uPole, 0, zTop), P(uBoard, 0, zTop)]); ctx.stroke();
@@ -762,9 +756,7 @@ function paintTileRails(rails, view) {
     });
     // la sombra de los rieles, al sol
     if (R.railHM > 0 && sun.alpha > 0) {
-      ctx.save(); ctx.globalAlpha = sun.alpha;
-      for (const ln of lines) stroke(ln.map(([x, y]) => [x + sun.dx, y + sun.dy]), R.railWM * ppm, SHADOW_INK);
-      ctx.restore();
+      castShadow(ctx, () => { for (const ln of lines) stroke(ln.map(([x, y]) => [x + sun.dx, y + sun.dy]), R.railWM * ppm, SHADOW_INK); });
     }
     // ties: el costado a ras y la tapa levantada
     for (let i = 0; i + 3 < p.length; i += 2) {
@@ -1072,7 +1064,6 @@ function drawSign(s) {
   const ang = (s.ang || 0) + (rec.flip === "side" && (s.side || 1) < 0 ? Math.PI : 0);
   if (rec.view3d === "parada" && rec.extent) return drawParada(s.x, s.y, ang, rec.extent[0], rec.extent[1]);
   // en la explanada del Faro las bancas son las de concreto de la foto
-  if (rec.view3d && rec.view3d.form === "bench" && nearFaro(s.x, s.y)) return drawConcreteBench(s.x, s.y, ang + Math.PI / 2, FARO.bench, rec.view3d);
   if (rec.view3d && rec.view3d.form === "bench") return drawBench3d(s.x, s.y, ang, rec.view3d);
   ctx.save();
   ctx.translate(s.x, s.y); ctx.rotate(ang);
@@ -1112,4 +1103,12 @@ function drawSigns(view) {
     if (s.kind === "banca" && onFeriaDeck(s.x, s.y, 0)) continue;
     drawSign(s);
   }
+}
+
+/** La sombra de un marco: sus dos postes y el travesaño. */
+function goalShadow(a, b, sh) {
+  castShadow(ctx, () => {
+    ctx.lineWidth = G3.postPx;
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(a[0] + sh.dx, a[1] + sh.dy); ctx.lineTo(b[0] + sh.dx, b[1] + sh.dy); ctx.lineTo(...b); ctx.stroke();
+  });
 }

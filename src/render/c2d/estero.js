@@ -8,7 +8,7 @@
 // The water itself stays open: no painted ribbon, limits or current streaks
 // turn the estuary back into a corridor. Las boyas — red to port, green to
 // starboard, bobbing and blinking at night — are the regatta course you steer.
-import { castShadow, localShadow, sunShadow } from "./shadows.js";
+import { castShadow, coverShadow, localShadow, sunShadow } from "./shadows.js";
 import { ctx, hash01, mixColor, weatherColors } from "./gfx.js";
 import { nightLevel } from "../../game/daynight.js";
 import {
@@ -309,7 +309,7 @@ function drawBanco(e, level, t) {
   ctx.rotate(e.a);
   // her shadow, on the water side
   const sh = localShadow(sunShadow(E.banco.heightM), e.a);
-  castShadow(ctx, () => { ctx.translate(sh.dx, sh.dy); bankPath(e, Ro, 0.1); ctx.fill(); });
+  castShadow(ctx, () => { ctx.translate(sh.dx, sh.dy); bankPath(e, Ro, 0.1); ctx.fill(); }); coverShadow(ctx, () => { bankPath(e, Ro, 0.1); ctx.fill(); });
   // wet sand: the beach colour, darkened. The alpha carries the last of the
   // fade, so a bank going under does not vanish on a frame boundary.
   ctx.globalAlpha = 0.55 + 0.45 * Math.min(1, expose * 3);

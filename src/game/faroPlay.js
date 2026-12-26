@@ -19,7 +19,7 @@ const at = ([e, s]) => { const f = W.landmarkById("faro"); return [f.x + e * ppm
 
 /** Los go-karts: `{ x, y, a, v, ink }` en px; se quedan donde uno los deja hasta que se va de la explanada. */
 let karts = null;
-export const faroKarts = () => (karts ??= W.landmarkById("faro") ? K.inks.map((ink, i) => { const a = K.angDeg * Math.PI / 180, d = (i - (K.inks.length - 1) / 2) * K.gapM, [x, y] = at([K.at[0] - Math.sin(a) * d, K.at[1] + Math.cos(a) * d]); return { x, y, a, v: 0, ink, wheel: 0 }; }) : []);
+export const faroKarts = () => (karts ??= W.landmarkById("faro") ? K.inks.map((ink, i) => { const a = K.angDeg * Math.PI / 180, d = (i - (K.inks.length - 1) / 2) * K.gapM, r = K.rowDeg * Math.PI / 180, [x, y] = at([K.at[0] + Math.cos(r) * d, K.at[1] + Math.sin(r) * d]); return { x, y, a, v: 0, ink, wheel: 0 }; }) : []);
 export const trampolineAt = () => { const w = W.PUNTA?.waves?.[J.wave]; return w ? { x: w.x, y: w.y } : { x: -1e6, y: -1e6 }; };
 // QUIENES BRINCAN AL LADO: la misma física que uno (`bounce.js`), cada quien con su cabeza. Corren mientras el trampolín se vea
 let crowd = null, crowdT = 0;

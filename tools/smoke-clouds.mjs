@@ -18,7 +18,7 @@ await page.goto(url, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => window.Game?.state, null, { timeout: 30000 });
 
 const out = await page.evaluate(async () => {
-  const worldJsUrl = new URL("/src/render/c2d/world.js", location.href);
+  const worldJsUrl = new URL("/src/render/canvas2d.js", location.href);
   const worldJsSrc = await fetch(worldJsUrl).then((r) => r.text());
   const skySpec = worldJsSrc.match(/from\s+["']([^"']*\/c2d\/skycover\.js[^"']*)["']/)?.[1];
   if (!skySpec) throw new Error("no se pudo resolver el módulo vivo de las nubes");

@@ -22,7 +22,7 @@
 // los cuerpos); una llave `$x` la pone quien encola (el color de cada quiosco).
 import { WORLD2D as W } from "../../world2d/index.js";
 import { ctx, flatPath, hash01, label, lastT, mixColor, withCanvasContext } from "./gfx.js";
-import { castShadow, keepOff, sunShadow } from "./shadows.js";
+import { castShadow, keepOff, shadowGroup, sunShadow } from "./shadows.js";
 import { facingEdges, parallaxOffset } from "./depth.js";
 import { alongWall, buildBody, grilleStrips, openingOutline } from "./bodyGeometry.js";
 import { paintAt } from "./shapes.js";
@@ -905,7 +905,7 @@ export function flushBodies() {
     : Math.hypot(S.x - cam.x, S.y - cam.y));
   queue.sort((a, b) => order(a) - order(b) || dist(b.S) - dist(a.S));
   ctx.lineJoin = "round";
-  for (const q of queue) if (!q.other) paintShadow(q.S);
+  shadowGroup(() => { for (const q of queue) if (!q.other) paintShadow(q.S); });
   for (const q of queue) {
     if (q.shadowOnly) continue;
     if (q.other) { if (q.claim) claimHere(() => q.S.paint(ppm)); else q.S.paint(ppm); continue; }

@@ -25,7 +25,7 @@ import { PX_PER_M } from "../../domain/units.js";
 import { content } from "../../content/remote.js";
 import { areaLabel, ctx, hash01, label, lastT, parcelFrame, polyBBox, roundRect, upright } from "./gfx.js";
 import { drawParada, paintProp, propParts } from "./props.js";
-import { castShadow, localShadow, SHADOW_INK, sunShadow } from "./shadows.js";
+import { castShadow, localShadow, SHADOW_INK, shadowGroup, sunShadow } from "./shadows.js";
 import { centroOwnsLandmark } from "./centro.js";
 import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { lotBodyPose } from "./bodyGeometry.js";
@@ -564,6 +564,7 @@ function paintParcelScene(P, name) {
     castsShadow: scene.castsShadow,
     shadow: scene.heightM || scene.castsShadow ? sunShadow : null,
     shadowInk: SHADOW_INK,
+    cast: sink3d() && !sink3d().flatShadows ? null : (g, paint) => shadowGroup(() => castShadow(g, paint)),
   };
   // EN EL MUNDO 3D, LO QUE TIENE ALTURA SE LEVANTA CON SU MISMO DIBUJO (`shapes.js → frame.volume`): las partes con
   // `heightM` se apilan en láminas —su dibujo, oscurecido hacia abajo— de la losa al techo, y el techo de arriba es

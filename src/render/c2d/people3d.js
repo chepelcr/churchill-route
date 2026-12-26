@@ -18,8 +18,9 @@ import { state } from "../../game/state.js";
 export { scaledDriver } from "../../game/vehicles.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { ctx, hash01 } from "./gfx.js";
-import { facingEdges, paintSweep, parallaxOffset } from "./depth.js";
-import { SHADOW_INK, sunShadow } from "./shadows.js";
+import { facingEdges, liftPoint, paintSweep, parallaxOffset } from "./depth.js";
+import { castShadow, SHADOW_INK, sunShadow } from "./shadows.js";
+import { deckRise } from "../../domain/feriaDeck.js";
 import { sink3d, sinkAt } from "../sink3d.js";
 import { avatarInks } from "../../avatar/people.js";
 import { TUNING, crownRows } from "../../avatar/index.js";
@@ -102,6 +103,13 @@ function motionOf(pe, look, facing) {
   };
 }
 
+/** LA SOMBRA DE UNA PERSONA EN EL MUNDO MIXTO, donde la escena no las tira: de los pies a la cabeza, al sol, sobre el piso en que está (el
+ *  tablado de la feria está más alto y se ve corrido). La pide todo el que entrega un avatar por su cuenta (`SK.avatar`). */
+export function personShadow(x, y, baseM = 0, scale = 1) {
+  if (!sink3d()?.flatShadows) return;
+  const a = sunShadow(baseM), b = sunShadow(baseM + P3.topM * scale), [px, py] = liftPoint(state.cam, x, y, deckRise(x, y));
+  castShadow(ctx, () => { ctx.lineWidth = Math.max(0.6, P3.shadowWM * scale * PX_PER_M); ctx.beginPath(); ctx.moveTo(px + a.dx, py + a.dy); ctx.lineTo(px + b.dx, py + b.dy); ctx.stroke(); });
+}
 /**
  * Una persona de pie en (pe.x, pe.y). `look`: lo que la hace SUYA —
  *   shirt [s, l] o body (color fijo), skin, raised (brazos arriba), wave (un brazo saluda),
@@ -117,15 +125,7 @@ export function paintPerson3d(pe, look = {}) {
   const SK = sinkAt(pe.x, pe.y, "people");
   if (look.avatar) look = dressed(look);
   if (SK) {
-    // en el mundo mixto la sombra la sigue pintando el lienzo (`flatShadows`): la misma línea de los pies al sol
-    if (SK.flatShadows && !look.noShadow) {
-      const k = Number(pe.scale || 1), sh = sunShadow(P3.topM * k + (look.baseM || 0));
-      if (sh.alpha > 0) {
-        ctx.save(); ctx.globalAlpha = sh.alpha; ctx.strokeStyle = SHADOW_INK;
-        ctx.lineWidth = Math.max(0.6, P3.shadowWM * k * PX_PER_M); ctx.lineCap = "round";
-        ctx.beginPath(); ctx.moveTo(pe.x, pe.y); ctx.lineTo(pe.x + sh.dx, pe.y + sh.dy); ctx.stroke(); ctx.restore();
-      }
-    }
+    if (!look.noShadow) personShadow(pe.x, pe.y, look.baseM || 0, Number(pe.scale || 1));
     // EN 3D, LA PERSONA DE TSURU (`three/avatars.js`); mientras su modelo se talla, la figura de siempre
     const facing = facingOf(pe);
     if (look.avatar && SK.avatar && SK.avatar(look.owner || pe, look.avatar, motionOf(pe, look, facing))) return;
@@ -178,9 +178,7 @@ export function paintPerson3d(pe, look = {}) {
   // la sombra: de los pies hacia donde la tira el sol, del largo de su estatura
   const sh = look.noShadow ? null : sunShadow(top);
   if (sh && sh.alpha > 0) {
-    ctx.save(); ctx.globalAlpha = sh.alpha;
-    line([x, y], [x + sh.dx, y + sh.dy], S.shadowWM * k, SHADOW_INK);
-    ctx.restore();
+    castShadow(ctx, () => line([x, y], [x + sh.dx, y + sh.dy], S.shadowWM * k, SHADOW_INK));
   }
   // LA PERSONA DE TSURU: su sprite, parado en sus pies con la profundidad del juego (`avatar2d.js`); mientras
   // su cuadro se compone, la figura de cajas de abajo. La caña del muellero es del juego y va encima

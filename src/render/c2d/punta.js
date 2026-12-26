@@ -27,7 +27,7 @@ import { registerLampSource } from "./nightlights.js";
 import { isMixedFrame, sink3d } from "../sink3d.js";
 import { lightLevel, nightLevel } from "../../game/daynight.js";
 import { overlayTexture } from "./materials.js";
-import { castShadow, localShadow, SHADOW_INK, sunShadow, sweptShadow } from "./shadows.js";
+import { castShadow, coverShadow, localShadow, SHADOW_INK, sunShadow, sweptShadow } from "./shadows.js";
 import { countryCloth, flagSpec, queueFlag } from "./flag3d.js";
 import { drawWaterAll } from "./ground.js";
 import { CANO_PX } from "./streets.js";
@@ -192,6 +192,7 @@ function paintWall(line, x0, y0, x1, y1) {
     let P2 = caps.get(q.ink); if (!P2) caps.set(q.ink, (P2 = new Path2D()));
     quad(P2, ...stonePts(q).map(([u, v]) => { const A = edge(a, v * 2 - 1, a[5]), C = edge(b, v * 2 - 1, b[5]); return [A[0] + (C[0] - A[0]) * u, A[1] + (C[1] - A[1]) * u]; }));
   }
+  coverShadow(ctx, () => { ctx.fill(side); ctx.fill(top); });   // sobre el muro no cae su propia sombra
   ctx.fillStyle = B.side; ctx.fill(side); ctx.fillStyle = B.joint; ctx.fill(top);
   for (const [ink, P2] of caps) { ctx.fillStyle = ink; ctx.fill(P2); }
 }
@@ -414,7 +415,7 @@ function rockSide(b, t, r) {
 // borde al centro; la pérgola, viguetas a lo ancho sobre el piso que deja ver.
 function paintRoof(rf, ppm) {
   const R = M.roofs, path = shape(rf), a = rf._aabb, cx = (a.x0 + a.x1) / 2, cy = (a.y0 + a.y1) / 2;
-  const sh = sunShadow(R.heightM); castShadow(ctx, () => { ctx.translate(sh.dx, sh.dy); ctx.fill(path); });
+  const sh = sunShadow(R.heightM); castShadow(ctx, () => { ctx.translate(sh.dx, sh.dy); ctx.fill(path); }); coverShadow(ctx, () => ctx.fill(path));
   if (rf.kind === "pergola") {
     ctx.save(); ctx.clip(path);
     ctx.fillStyle = R.pergola; ctx.fill(path);
@@ -440,7 +441,7 @@ function paintFun(f, ppm, t) {
     if (!f._path) f._path = flatPath(f.pts, false);
     const w = F.slideM * ppm, tw = F.slideTowerM * ppm;
     ctx.lineCap = "round"; ctx.lineJoin = "round";
-    const sh = sunShadow(F.slideHM); castShadow(ctx, () => { ctx.translate(sh.dx, sh.dy); ctx.lineWidth = w; ctx.stroke(f._path); });
+    const sh = sunShadow(F.slideHM); castShadow(ctx, () => { ctx.translate(sh.dx, sh.dy); ctx.lineWidth = w; ctx.stroke(f._path); }); coverShadow(ctx, () => { ctx.lineWidth = w; ctx.stroke(f._path); });
     ctx.strokeStyle = f.color; ctx.lineWidth = w; ctx.stroke(f._path);
     ctx.strokeStyle = F.slideRail; ctx.lineWidth = w * 0.3; ctx.stroke(f._path);
     ctx.fillStyle = F.slideTower; ctx.fillRect(f.pts[0] - tw / 2, f.pts[1] - tw / 2, tw, tw);
@@ -453,7 +454,7 @@ function paintFun(f, ppm, t) {
     const r = F.umbrellaM * ppm / 2, H = F._3d.umbrellaM, sh = sunShadow(H), top = parallaxOffset(state.cam, f.x, f.y, H, ppm);
     castShadow(ctx, () => { ctx.beginPath(); ctx.arc(sh.dx, sh.dy, r, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = 0.12 * ppm; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sh.dx, sh.dy); ctx.stroke(); });
     ctx.strokeStyle = F._3d.pole; ctx.lineWidth = 0.12 * ppm; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(top.dx, top.dy); ctx.stroke();
-    ctx.translate(top.dx, top.dy);
+    ctx.translate(top.dx, top.dy); coverShadow(ctx, () => { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = f.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = F.umbrellaRib; ctx.lineWidth = 1; ctx.beginPath();
     for (let k = 0; k < F.umbrellaRibs; k++) { const a = k * Math.PI * 2 / F.umbrellaRibs; ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -474,7 +475,7 @@ function paintFun(f, ppm, t) {
     const S = F.ship, L = S.lengthM * ppm, B = S.beamM * ppm;
     const sh = localShadow(sunShadow(S.heightM), -0.5);
     ctx.rotate(-0.5);
-    castShadow(ctx, () => { ctx.beginPath(); ctx.ellipse(sh.dx, sh.dy, L / 2, B / 2, 0, 0, Math.PI * 2); ctx.fill(); });
+    castShadow(ctx, () => { ctx.beginPath(); ctx.ellipse(sh.dx, sh.dy, L / 2, B / 2, 0, 0, Math.PI * 2); ctx.fill(); }); coverShadow(ctx, () => { ctx.beginPath(); ctx.ellipse(0, 0, L / 2, B / 2.4, 0, 0, Math.PI * 2); ctx.fill(); });
     ctx.fillStyle = S.hull; ctx.beginPath(); ctx.moveTo(L / 2, 0); ctx.quadraticCurveTo(L * 0.2, -B * 0.62, -L / 2, -B * 0.38); ctx.lineTo(-L / 2, B * 0.38); ctx.quadraticCurveTo(L * 0.2, B * 0.62, L / 2, 0); ctx.fill();
     ctx.fillStyle = S.deck; ctx.beginPath(); ctx.ellipse(-L * 0.04, 0, L * 0.36, B * 0.3, 0, 0, Math.PI * 2); ctx.fill();
     for (const mx of [-L * 0.18, L * 0.12]) {
@@ -767,8 +768,7 @@ function paintMonument(mo, ppm, view = null) {
     // su sombra en la plazoleta: la misma silueta, corrida por el sol
     const sh = sunShadow(C.liftM), ca = Math.cos(-(mo.ang || 0)), sa = Math.sin(-(mo.ang || 0));
     if (sh.alpha > 0) {
-      ctx.save(); ctx.translate(sh.dx * ca - sh.dy * sa, sh.dx * sa + sh.dy * ca); ctx.globalAlpha = sh.alpha;
-      paintLetterRow(mo, C, ppm, SHADOW_INK, SHADOW_INK); ctx.restore();
+      castShadow(ctx, () => { ctx.translate(sh.dx * ca - sh.dy * sa, sh.dx * sa + sh.dy * ca); paintLetterRow(mo, C, ppm, SHADOW_INK, SHADOW_INK); });
     }
     ctx.restore();
     queueBodyLike({ x: mo.x, y: mo.y, paint: (pp) => paintLettersRaised(mo, C, pp) });
@@ -829,9 +829,6 @@ function drawPunta(view, t = 0) {
   for (const w of P.waves || []) {
     if (!seenDisc(view, w.x, w.y, w.len || 0)) continue;
     paintManta(wavePath(w, M.wave.outline), M.fan, w.x, w.y, w.ang);
-    // sus dos banquitas, una a cada lado, mirando hacia la medialuna
-    const c = Math.cos(w.ang), s = Math.sin(w.ang), d = w.len * M.wave.benchAcross, u = w.len * M.wave.benchAlong;
-    if (w !== P.waves[FAROL.play.trampoline.wave]) for (const e of [-1, 1]) { const bx = w.x + c * e * u - s * e * d, by = w.y + s * e * u + c * e * d; if (inViewPt(view, bx, by, BLOCK_MARGIN_PX)) drawConcreteBench(bx, by, w.ang, FAROL.bench, BENCH3D); }
   }
   for (const r of P.rotondas || []) {
     if (!seenDisc(view, r.x, r.y, r.r)) continue;
@@ -859,7 +856,7 @@ function drawPunta(view, t = 0) {
   for (const pr of P.props || []) {
     if (!inViewPt(view, pr.x, pr.y, PIECE_MARGIN_PX)) continue;
     const s = M.props.cabanaM * ppm;
-    const sh = sunShadow(M.props.cabanaHM), q = s / 2; castShadow(ctx, () => ctx.fill(sweptShadow(new Path2D(), [[pr.x - q, pr.y - q], [pr.x + q, pr.y - q], [pr.x + q, pr.y + q], [pr.x - q, pr.y + q]], sh.dx, sh.dy, true)));
+    const sh = sunShadow(M.props.cabanaHM), q = s / 2; castShadow(ctx, () => ctx.fill(sweptShadow(new Path2D(), [[pr.x - q, pr.y - q], [pr.x + q, pr.y - q], [pr.x + q, pr.y + q], [pr.x - q, pr.y + q]], sh.dx, sh.dy, true))); coverShadow(ctx, () => ctx.fillRect(pr.x - q, pr.y - q, s, s));
     ctx.fillStyle = M.props.cabana; ctx.fillRect(pr.x - s / 2, pr.y - s / 2, s, s);
   }
   // los techos sin paredes y los monumentos van con el suelo, bajo los árboles

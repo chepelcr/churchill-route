@@ -496,9 +496,14 @@ def straight_sea(K):
         with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
             json.dump(bare(t), fh, ensure_ascii=False, separators=(",", ":"))
     P, runs = M["punta"], np.flatnonzero(np.diff(np.concatenate([[0], (want - edge > 0.5).astype(int), [0]])))
-    for a, b in zip(runs[::2], runs[1::2]):
+    spans = []
+    for a, b in zip(runs[::2], runs[1::2]):                            # dos pedazos con menos de ocho celdas en medio son uno
+        if spans and a - spans[-1][1] < 8: spans[-1][1] = b
+        else: spans.append([a, b])
+    for a, b in spans:
         if b - a > 3:
-            pts = [(X[c], ys[0] + (edge[c] - 1) * CELL) for c in range(a, b)] + [(X[c], ys[0] + (want[c] + 1) * CELL) for c in range(b - 1, a - 1, -1)]
+            # seis celdas metida en la arena de antes: con una sola quedaban rendijas de mar entre las dos
+            pts = [(X[c], ys[0] + (edge[c] - 6) * CELL) for c in range(a, b)] + [(X[c], ys[0] + (want[c] + 1) * CELL) for c in range(b - 1, a - 1, -1)]
             P["sands"].append({"pts": [round(float(v), 1) for q in pts for v in q]})
             P["x1"] = max(P["x1"], int(X[b - 1]) + 10)
     with open(path, "w", encoding="utf-8") as fh:

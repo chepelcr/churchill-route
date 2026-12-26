@@ -23,7 +23,7 @@ import { paintTopdown, topdownKind, topdownRecipe } from "./floraTop.js";
 import FLORA from "../../assets/flora.json" with { type: "json" };
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { sunShadow2 } from "../sun.js";
-import { buildingHeightM, localShadow, SHADOW_INK, sunShadow } from "./shadows.js";
+import { buildingHeightM, castShadow, localShadow, shadowGroup, sunShadow } from "./shadows.js";
 import { depthKey, parallaxOffset } from "./depth.js";
 import { standingFootprints, standingVersion } from "./bodies.js";
 import { sink3d, sinkAt } from "../sink3d.js";
@@ -297,11 +297,9 @@ export function endFloraBatch(deferredCrowns = null) {
   if (!list || !list.length) return;
   const sun = list[0][3].sun, base = ctx.getTransform();
   if (sun.alpha > 0.002) {
-    const trunks = new Path2D(), prev = ctx.globalAlpha;
-    ctx.globalAlpha = prev * sun.alpha;
+    shadowGroup(() => castShadow(ctx, () => { const trunks = new Path2D(), base = ctx.getTransform();
     for (const [sp, kind, P, args] of list) paintTopdown(ctx, TOP, sp, kind, P, { ...args, only: "shadow", trunkShadows: trunks, base, shadowAlphaSet: true });
-    ctx.fillStyle = SHADOW_INK; ctx.fill(trunks);
-    ctx.globalAlpha = prev;
+    ctx.fill(trunks); }));
   }
   // los que van en 3D (mundo mixto) dejaron sólo su sombra
   for (let i = list.length - 1; i >= 0; i--) if (list[i][3].shadowOnly) list.splice(i, 1);

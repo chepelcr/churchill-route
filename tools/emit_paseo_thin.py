@@ -201,7 +201,8 @@ def main():
         E.append(at(x, d0 * (1 - k) + thin * k))
     x = x1
     while x < side - r:
-        E.append(at(x, thin))
+        if not fx[0] < x < fx[1]:   # el último paso antes de salir de la feria todavía va por la orilla vieja
+            E.append(at(x, thin))
         for edge, sign in ((fx[0], 1), (fx[1], -1)):
             if x < edge <= x + 4:
                 E += [at(edge, thin), at(edge, off((edge, old(edge))))] if sign > 0 else [at(edge, off((edge, old(edge)))), at(edge, thin)]

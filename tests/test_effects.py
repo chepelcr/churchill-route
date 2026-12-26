@@ -332,6 +332,8 @@ class SunShadowRegistry(unittest.TestCase):
             for bad in (r"\bwithShadowLayer\b", r"\bshadowInk\s*\(", r"alpha\s*\*\s*\w+(\.\w+)*\.shadow(Alpha|K)\b",
                         r"(fill|stroke)Style\s*=\s*\w+(\.\w+)*\.\w*[sS]hadow\b", r"(fill|stroke)Style\s*=\s*`rgba\([\d, ]+,\s*\$\{[^}]*\b(sun|sh|s)\.alpha"):
                 self.assertNotRegex(src, bad, f"{name} pinta una sombra por su cuenta: usá `castShadow`")
+            if name not in ("floraTop.js", "floraShapes.js", "sceneShapes.js", "shapes.js"):   # un árbol suelto, y los intérpretes que no conocen el juego
+                self.assertNotRegex(src, r"globalAlpha\s*=[^;]*\b(sun|sh|sun\w*)\.alpha", f"{name}: una sombra con su propia transparencia se suma a la de al lado")
         ink = f"rgb({self.sun['color']})"
         allowed = {"structure.ferry.shadow", "structure.pierHut.shadow", "scenes.greenSpace.palette.shadow", "scenes.faro.parts.shadow"}
         assets = os.path.join(ROOT, "src", "assets")
@@ -353,6 +355,17 @@ class SunShadowRegistry(unittest.TestCase):
                 if here in allowed or here.endswith("preview.shadowAlpha") or value == ink or here in ("hull.shadow", "coins.shadow"):
                     continue
                 self.fail(f"{os.path.basename(file)}: {here} = {value!r} — la tinta y la fuerza de la sombra son de `effects.json → sunShadow`")
+
+    def test_two_shadows_that_meet_are_one(self):
+        """Donde dos sombras se juntan no se oscurece dos veces: el cuadro las junta en una hoja opaca y la compone una vez."""
+        c2d, main = os.path.join(ROOT, "src", "render", "c2d"), read(os.path.join(ROOT, "src", "render", "canvas2d.js"))
+        self.assertLess(main.index("openShadows(ctx"), main.index("drawWorld2D(view"))
+        self.assertLess(main.index("drawPlayer(state.p"), main.index("closeShadows(COLLECT"))
+        self.assertIn("skyMask(ctx, view, t)", main)
+        for name in os.listdir(c2d):
+            if name.endswith(".js"):
+                # la forma va en el lienzo que `castShadow` entrega, no en el de quien la pide
+                self.assertNotRegex(code(os.path.join(c2d, name)), r"castShadow\(g, \(\) =>", name)
 
     def test_the_colour_is_a_triple_because_the_painter_builds_the_alpha(self):
         self.assertRegex(str(self.sun["color"]), r"^\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*$")

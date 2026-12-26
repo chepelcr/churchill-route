@@ -11,7 +11,7 @@ import { overlayTexture } from "./materials.js";
 import { ferries } from "../../game/ferries.js";
 import { docks } from "../../game/ferryDock.js";
 import { coastDrop } from "../coast.js";
-import { buildingHeightM, SHADOW_INK, sunShadow } from "./shadows.js";
+import { buildingHeightM, castShadow, coverShadow, SHADOW_INK, sunShadow } from "./shadows.js";
 import { roundedPath } from "./curves.js";
 import { facingEdges, liftPoint, paintSweep, parallaxOffset } from "./depth.js";
 import { resolveAssetFormulaMap } from "./shapes.js";
@@ -269,14 +269,12 @@ function paintBuilding(b) {
   // una bodega. Se pinta la base, la copia corrida y los costados que unen las
   // dos, que es la misma clasificación de aristas que decide las paredes, con
   // el vector del sol en vez del radial.
-  ctx.save();
-  ctx.globalAlpha = sh.alpha;
-  ctx.fillStyle = SHADOW_INK;
-  paintSweep(ctx, b.pts, sh.dx, sh.dy, facingEdges(b.pts, -sh.dx, -sh.dy));
-  ctx.fill(path);
-  ctx.translate(sh.dx, sh.dy);
-  ctx.fill(path);
-  ctx.restore();
+  castShadow(ctx, () => {
+    paintSweep(ctx, b.pts, sh.dx, sh.dy, facingEdges(b.pts, -sh.dx, -sh.dy));
+    ctx.fill(path);
+    ctx.translate(sh.dx, sh.dy);
+    ctx.fill(path);
+  });
   // …Y EL COLOR SALE DE LO QUE EL EDIFICIO ES, si se sabe. El respaldo es el
   // color que el build emitió, así que una huella sin categoría se ve igual que
   // siempre: es lo que hace la migración demostrable edificio por edificio.
@@ -488,6 +486,7 @@ function drawPier(P, view) {
     const last = i === pts.length - 4;
     ctx.save();
     ctx.translate(ax, ay); ctx.rotate(Math.atan2(by - ay, bx - ax));
+    if (!flat) coverShadow(ctx, () => ctx.fillRect(0, -hw, len, P.w));   // lo de abajo del muelle no se ve por encima
     const vars = {
       len, hw, negHw: -hw, width: P.w, run, last,
       round: Boolean(style.round), shadowVisible: !style.round && !deep,
@@ -742,24 +741,22 @@ function drawBridge(view) {
     for (let s = span.s0; s <= span.s1; s += 4) { const q = at(s); deck.push(side(q, -1)); back.push(side(q, 1)); }
     const poly = deck.concat(back.reverse());
     const d = sunShadow(V.deckShadowM);
-    ctx.save();
+    castShadow(ctx, () => {
     ctx.beginPath();
     ctx.rect(view.x0 - pad, view.y0 - pad, view.x1 - view.x0 + 2 * pad, view.y1 - view.y0 + 2 * pad);
     poly.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.closePath();
     ctx.clip("evenodd");
-    ctx.globalAlpha = sun.alpha;
-    ctx.fillStyle = SHADOW_INK;
     ctx.beginPath();
     poly.forEach(([x, y], k) => (k ? ctx.lineTo(x + d.dx, y + d.dy) : ctx.moveTo(x + d.dx, y + d.dy)));
     ctx.closePath(); ctx.fill();
     // …y la de los cables, en el agua también
-    ctx.globalAlpha = sun.alpha * 0.45;
+    ctx.globalAlpha *= 0.45;
     for (const sg of [-1, 1]) {
       line(cableS.map((s) => { const q = at(s), [x, y] = side(q, sg, legOut / 1); const z = cableZ(s), o = sunShadow(z); return [x + o.dx, y + o.dy]; }),
         V.cableWM * ppm, SHADOW_INK);
     }
-    ctx.restore();
+    });
   }
 
   // LAS BARANDAS, a lo largo del tablero entero

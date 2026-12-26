@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from emit_streets import encode  # noqa: E402
 from preview_feria import WORLD, EmittedRaster, _Ctx  # noqa: E402
 
-from churchill.world.config import CLS_BRIDGE, CLS_MALECON, CLS_WATER  # noqa: E402
+from churchill.world.config import CLS_BEACH, CLS_BRIDGE, CLS_LAND, CLS_MALECON, CLS_WATER  # noqa: E402
 from churchill.world.content import FERIA_DEF  # noqa: E402
 from churchill.world.service import attraction  # noqa: E402
 from churchill.world.service.street import StreetIndex  # noqa: E402
@@ -54,11 +54,15 @@ def main():
     if ctx.failures:
         sys.exit("[feria] " + "; ".join(ctx.failures))
     over, changed = raster._over, {}
-    # lo que era tablado o islote mar adentro y ya no lo es, vuelve a ser mar
+    front = raster.manifest["punta"]
+    shore = [(CLS_MALECON, [flat(q) for b in raster.manifest["malecon"] for q in b["polys"]]),
+             (CLS_LAND, [flat(g["pts"]) for g in front["greens"]]), (CLS_BEACH, [flat(g["pts"]) for g in front["sands"]])]
+    # lo que era tablado o islote mar adentro y ya no lo es, vuelve a ser lo que era
     for (c, r), cls in over.items():
         at = ((c + 0.5) * raster.cell, (r + 0.5) * raster.cell)
         if cls == CLS_MALECON and not any(point_in_poly(at, pts) for pts in rings):
-            over[(c, r)] = CLS_WATER
+            # (del lado de la calle, lo que deja lo toma lo que tiene al lado: las franjas, el verde o la arena)
+            over[(c, r)] = next((k for k, polys in shore if any(point_in_poly(at, q) for q in polys)), CLS_WATER)
     raster._over = {}
     for (c, r), cls in over.items():
         if raster.at(c, r) != cls:

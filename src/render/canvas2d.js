@@ -26,7 +26,7 @@ import { drawFloodlightGlows } from "./c2d/lights.js";
 import { drawFloodedStreets, drawRoadSplashes } from "./c2d/downpour.js";
 import { drawTornado } from "./c2d/tornado.js";
 import { paintClouds } from "./c2d/clouds.js";
-import { paintSkyCover } from "./c2d/skycover.js";
+import { paintSkyCover, skyMask } from "./c2d/skycover.js";
 import { lightLevel, lightning, nightLevel, stormForce, stormLevel, wetLevel } from "../game/daynight.js";
 import { moonGlow } from "../game/sky.js";
 import { drawBarriers, drawSigns } from "./c2d/streets.js";
@@ -42,6 +42,7 @@ import { seasonFixtures } from "../content/seasons.js";
 import { drawCentroStructures } from "./c2d/centro.js";
 import { drawMunicipalTunnel, drawTunnelUnderside } from "./c2d/municipalTunnel.js";
 import { sink3d, sinkAt, claimed3d, isMixedFrame } from "./sink3d.js";
+import { closeShadows, openShadows, shadowGroup } from "./c2d/shadows.js";
 import { beginFloraBatch, endFloraBatch, paintTreeCrowns } from "./c2d/flora.js";
 import { flushOverBodies } from "./c2d/bodies.js";
 import { beginAvatarSprites } from "./c2d/avatar2d.js";
@@ -139,6 +140,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   ctx.setTransform(...cameraAffine(camera, dpr));
   world: {
   if (SCREEN_ONLY || OVER_ONLY) break world;
+  if (!COLLECT) openShadows(ctx, isMixedFrame());   // todas las sombras del cuadro se funden en una (`shadows.js`)
   const fixtures = seasonFixtures(view);
   const arches = fixtures.filter(isSeasonArch);
   const deferredCrowns = {
@@ -263,7 +265,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     for (const g of activeGrounds()) drawMatch(g, view);
     // los carros, en dos pasadas: primero todas las sombras y después las carrocerías (`drawCar`)
     const parkedIn = parked.filter((pk) => !(pk.x < view.x0 - 20 || pk.x > view.x1 + 20 || pk.y < view.y0 - 20 || pk.y > view.y1 + 20));
-    for (const pk of parkedIn) drawCar(pk, "shadow");
+    shadowGroup(() => { for (const pk of parkedIn) drawCar(pk, "shadow"); });
     for (const pk of parkedIn) drawCar(pk, "body");
     for (const vn of vendors) {
       if (vn.x < view.x0 - 20 || vn.x > view.x1 + 20 || vn.y < view.y0 - 20 || vn.y > view.y1 + 20) continue;
@@ -285,7 +287,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
       if (car.y < view.y0 - 20 || car.y > view.y1 + 20) continue;
       carsIn.push(car);
     }
-    for (const car of carsIn) drawCar(car, "shadow");
+    shadowGroup(() => { for (const car of carsIn) drawCar(car, "shadow"); });
     for (const car of carsIn) drawCar(car, "body");
     split("eTraffic");
     for (const tr of trains) {
@@ -338,6 +340,8 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
       });
     }
   }
+  // …sin nube encima cuando la cámara va a pie, que ahí las nubes del mapa no salen
+  closeShadows(COLLECT || state.parkWalk ? null : skyMask(ctx, view, t));
   split("ePlayer");
   // los toldos de los quioscos: el carro entra DEBAJO a recoger (`bodies.js → flushOverBodies`)
   flushOverBodies();
@@ -386,7 +390,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // Durante el cambio de cámara, las nubes y su sombra se desvanecen junto
   // al minimapa. Cortarlas al bajarse hacía parpadear la cuadra entera.
   const mapSky = !state.parkWalk || SCREEN_ONLY;
-  if (mapSky) paintSkyCover(ctx, view, t, camera.zoom * dpr);
+  if (mapSky) paintSkyCover(ctx, view, t);
   // Overlays
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const C = weatherColors();

@@ -12,7 +12,7 @@ import { weatherColors, withCanvasContext } from "../c2d/gfx.js";
 import { drawLandBase, drawSurfaceStyleAceras } from "../c2d/ground.js";
 import { drawMalecon } from "../c2d/malecon.js";
 import { mantaOf } from "../c2d/punta.js";
-import { paintRoads, paintTileMedians } from "../c2d/streets.js";
+import { paintMedians, paintRoads } from "../c2d/streets.js";
 
 const PALETTE = MATERIALS.captureTerrain;
 
@@ -86,7 +86,7 @@ function paintDetailedGround(tile, ctx) {
     paintRoads(roads, view, true);
     drawCentroStreetside(view);
     drawSurfaceStyleAceras(view);
-    paintTileMedians(tile, view);
+    paintMedians([tile], view, true);
   });
 }
 

@@ -24,7 +24,7 @@ import "./feriaLights.js";
 import { paintRelief } from "./relief.js";
 import { drawSeasonShadows } from "./seasons.js";
 import { sink3d } from "../sink3d.js";
-import { drawStreetLabels2D, medianPairs, paintRoads, paintTileMedians, paintTileRails } from "./streets.js";
+import { drawStreetLabels2D, medianPairs, paintMedians, paintRoads, paintTileRails, roadDepth } from "./streets.js";
 import { drawPiers, paintBuilding, paintBuildingsInView } from "./structures.js";
 
 // Orchestrate the painterly world from resident, in-view tiles.
@@ -43,7 +43,7 @@ function drawWorld2D(view, t, deferredCrowns) {
   // asphalt still paint over anything of its paving that reached the kerb.
   if (flat) drawPuntaSea(view, t);   // el mar que tapa la costa vieja: el mismo del golfo, antes del malecón
   if (flat && hasSeaSheet()) drawSeaSheet(view, t);
-  if (flat) drawMalecon(view);
+  if (flat) drawMalecon(view, roadDepth());
   drawPunta(view, t);       // El Faro y el Balneario: suelo, piscinas y los dos pisos
   drawCentro(view);         // el centro cívico: césped y piso del Parque Mora y Cañas y de la manzana de la Catedral
   phase("worldGround");
@@ -64,7 +64,7 @@ function drawWorld2D(view, t, deferredCrowns) {
   // rails (old Ferrocarril line) + paseo separator ground strips, on top of
   // the asphalt but under buildings/flora
   for (const tile of vts) if (tile.rails.length) paintTileRails(tile.rails, view);
-  for (const tile of vts) if (tile.medians.length) paintTileMedians(tile, view);
+  paintMedians(vts, view);
   drawFaroCommas(view);   // faro plaza red "islands" — under the trees
   // asphalt access lanes from the kiosks to the nearest street (drivable), and
   // the ferry ramps, which are piers drawn at ground level for the same reason

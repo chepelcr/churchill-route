@@ -30,6 +30,17 @@ export function sunShadow(heightM) {
   return sunShadow2(heightM, PX_PER_M);
 }
 
+/** LA SOMBRA DE ALGO QUE SE LEVANTA DESDE EL PISO: lo que barre la línea `pts` ([x, y] de mundo) desde su pie hasta su canto, como un camino
+ *  de cuadros que giran igual (con `nonzero` es su unión, oscura una sola vez). Corrida entera, la sombra quedaba despegada del muro. */
+export function sweptShadow(path, pts, dx, dy, closed = false) {
+  for (let i = 0; i + (closed ? 0 : 1) < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length], q = [[ax, ay], [bx, by], [bx + dx, by + dy], [ax + dx, ay + dy]];
+    if ((bx - ax) * dy - (by - ay) * dx < 0) q.reverse();
+    q.forEach((p, k) => path[k ? "lineTo" : "moveTo"](p[0], p[1])); path.closePath();
+  }
+  return path;
+}
+
 /** Pasar del mundo a un lienzo local girado sin girar también la sombra. */
 export function localShadow(shadow, angle) {
   if (!angle) return shadow;

@@ -522,7 +522,7 @@ function paintRoadsideTrees(roads, view) {
 // A DOUBLE-ANCHOR MEDIAN CARRIES ONE ROW OF TREES, NOT TWO. Paseo León Cortés
 // is a dual carriageway, so the world emits its separator as two parallel
 // strips and plants a row of almendros along EACH — two rows 11 px apart, which
-// is not what a divider looks like. `paintTileMedians` draws that pair as ONE
+// is not what a divider looks like. `paintMedians` draws that pair as ONE
 // divider between two rails; this puts its trees down the middle of it, and
 // thins the two interleaved rows back to a single row at the spacing one of
 // them had.

@@ -103,13 +103,22 @@ function slabsAlong(P, near, far, step, stop = Infinity, head = null) {
     q.forEach((v, k) => ink[k ? "lineTo" : "moveTo"](...v)); ink.closePath(); g.joints.moveTo(...q[0]); g.joints.lineTo(...q[3]);
   }
   for (const g of groups) g.box = { x0: Math.min(...g.xs), x1: Math.max(...g.xs), y0: Math.min(...g.ys), y1: Math.max(...g.ys) };
-  return { groups, x: lines.at(-1)?.a[0] ?? -Infinity, ends: [lines[0], lines.at(-1)].map((l) => [at(l, near), at(l, far)]) };
+  // el cordón del principio va entero de este lado de la línea: a caballo sobre ella, la banda le cortaba la mitad y la acera no, y se veía quebrado
+  const half = RT.endM * PX_PER_M / 2, first = lines[0] && { a: [lines[0].a[0] + lines[0].d[1] * half, lines[0].a[1] - lines[0].d[0] * half], d: lines[0].d };
+  return { groups, x: lines.at(-1)?.a[0] ?? -Infinity, ends: [first, lines.at(-1)].map((l) => [at(l, near), at(l, far)]) };
+}
+// la tinta de la franja ya puesta sobre su concreto, en un solo relleno: en dos, la orilla suavizada de cada tira dejaba una rayita clara donde se juntan
+const slabInks = new Map();
+function slabInk(i, base) {
+  const key = i + base; if (slabInks.has(key)) return slabInks.get(key);
+  const nums = (c) => (c[0] === "#" ? [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)) : c.match(/[\d.]+/g).map(Number)), b = nums(base), q = RT.inks[i] ? nums(RT.inks[i]) : [0, 0, 0, 0], k = q[3] ?? 1;
+  const ink = `rgb(${[0, 1, 2].map((n) => Math.round(b[n] + (q[n] - b[n]) * k)).join()})`; slabInks.set(key, ink); return ink;
 }
 function paintSlabs(groups, view, joint, width, x, y) {
   const base = blendPalette(M.esplanade, "clear").fill;
   for (const g of groups) {
     if (!aabbInView(g.box, view, 0)) continue;
-    g.inks.forEach((k, i) => { ctx.fillStyle = base; ctx.fill(k); if (RT.inks[i]) { ctx.fillStyle = RT.inks[i]; ctx.fill(k); } ctx.fillStyle = wearPattern(x, y); ctx.fill(k); });
+    g.inks.forEach((k, i) => { ctx.fillStyle = slabInk(i, base); ctx.fill(k); ctx.fillStyle = wearPattern(x, y); ctx.fill(k); });
     ctx.strokeStyle = joint; ctx.lineWidth = width; ctx.stroke(g.joints);
   }
 }
@@ -157,15 +166,21 @@ function paintFloor(B, path, view, rule = "evenodd") {
   ctx.save(); ctx.clip(path, rule);
   paintSlabs(S.groups, view, RT.joint, 0.12 * PX_PER_M, B.x0, B.y0);
   // donde empiezan y donde terminan, un cordoncito de piedra de lado a lado: ahí se juntan los dos pisos
-  ctx.beginPath(); for (const [a, b] of S.ends) { ctx.moveTo(...a); ctx.lineTo(...b); } ctx.strokeStyle = maleconColors(B).kerb; ctx.lineWidth = RT.endM * PX_PER_M; ctx.lineCap = "butt"; ctx.stroke();
+  paintEnds(S);
   ctx.restore();
 }
+function paintEnds(S) { ctx.beginPath(); for (const [a, b] of S.ends) { ctx.moveTo(...a); ctx.lineTo(...b); } ctx.strokeStyle = RT.endInk; ctx.lineWidth = RT.endM * PX_PER_M; ctx.lineCap = "butt"; ctx.stroke(); }
 
 // One pass over the sea front in view. Called straight after the land base and
 // BEFORE the roads, so the acera band and the asphalt still paint over anything
 // of ours that reached the kerb — the promenade tucks under the street exactly
 // like a park's green skirt does.
-function drawMalecon(view) {
+// el malecón va a la altura de la acera, un cordón sobre la calle (`depth`, de `streets.js`): a ras, sus franjas quedaban corridas de las de la acera
+const atWalk = (depth) => { if (!depth?.aceraK) return; const [x, y] = depth.about, k = 1 + depth.aceraK; ctx.translate(x, y); ctx.scale(k, k); ctx.translate(-x, -y); };
+function drawMalecon(view, depth = null) {
+  ctx.save(); atWalk(depth); paintBands(view); ctx.restore();
+}
+function paintBands(view) {
   const arr = W.MALECON;
   if (!arr || !arr.length) return;
   for (const B of arr) {
@@ -180,6 +195,8 @@ function drawMalecon(view) {
     if (B.kerb === false) continue;
     ctx.strokeStyle = C.kerb; ctx.lineWidth = 2; ctx.lineJoin = "round";
     ctx.stroke(path);
+    // …y el cordón de las franjas por encima de ese contorno, para que salga parejo hasta la acera
+    if (B.id === RT.band) { ctx.save(); ctx.clip(path, "evenodd"); paintEnds(stripesOf(B)); ctx.restore(); }
   }
   // los círculos en que terminan los malecones del Faro: el mismo piso, sin costura con su malecón
   const esp = arr.find((b) => b.style === "esplanade");
@@ -250,7 +267,7 @@ function walkRuns(chunk, half) {
     if (!hits[i] ? p && n ? long <= SEAM : near && long <= 3 && !wide[i][3] : long <= 3 && near && near[2] !== hits[i][2] && (!p || !n || p[2] === n[2])) for (let q = i; q < e; q++) hits[q] = hits[q] ? [hits[q][0], hits[q][1], near[2]] : std(near[2]);
     i = e;
   }
-  let run = null, lap = false;
+  let run = null, over = false;
   rays.forEach(([x, y, a], i) => {
     const q = hits[i + skip], nx = Math.cos(a), ny = Math.sin(a); if (!q) {
       // la explanada remata en un muro: su piso llega hasta él, y no hasta el último rayo que la tocó
@@ -262,11 +279,14 @@ function walkRuns(chunk, half) {
       }
       run = null; return;
     }
-    const from = [x + nx * q[0], y + ny * q[0]], to = [x + nx * q[1], y + ny * q[1]];
+    // las franjas pasan dos px sobre su propia banda: a ras, quedaba una rayita de acera entre las dos
+    const lap = q[2].id === RT.band && q[1] > half + ACERA_PX + 4 ? 2 : 0, from = [x + nx * q[0], y + ny * q[0]], to = [x + nx * (q[1] + lap), y + ny * (q[1] + lap)];
     // donde cambia el piso, cada tira pasa un poco sobre la otra: las franjas van de últimas y las corta su propio principio
-    if (run && run.B !== q[2]) { for (const r of rays.slice(i, i + LAP)) { const c = Math.cos(r[2]), s = Math.sin(r[2]); run.a.push([r[0] + c * q[0], r[1] + s * q[0]]); run.b.push([r[0] + c * q[1], r[1] + s * q[1]]); } run = null; lap = true; }
-    if (!run) { runs.push((run = { B: q[2], a: [], b: [] })); if (lap) for (const r of rays.slice(Math.max(0, i - LAP), i)) { const c = Math.cos(r[2]), s = Math.sin(r[2]); run.a.push([r[0] + c * q[0], r[1] + s * q[0]]); run.b.push([r[0] + c * q[1], r[1] + s * q[1]]); } lap = false; }
+    if (run && run.B !== q[2]) { for (const r of rays.slice(i, i + LAP)) { const c = Math.cos(r[2]), s = Math.sin(r[2]); run.a.push([r[0] + c * q[0], r[1] + s * q[0]]); run.b.push([r[0] + c * q[1], r[1] + s * q[1]]); } run = null; over = true; }
+    if (!run) { runs.push((run = { B: q[2], a: [], b: [] })); if (over) for (const r of rays.slice(Math.max(0, i - LAP), i)) { const c = Math.cos(r[2]), s = Math.sin(r[2]); run.a.push([r[0] + c * q[0], r[1] + s * q[0]]); run.b.push([r[0] + c * q[1], r[1] + s * q[1]]); } over = false; }
     run.a.push(from); run.b.push(to);
+    const w = i === rays.length - 1 && wide[i + skip + 1];   // y un poquito sobre el tramo que sigue
+    if (w && lap && hits[i + skip + 1]?.[2] === q[2]) { const k = 0.2, X = (w[0] - x) * k, Y = (w[1] - y) * k; run.a.push([from[0] + X, from[1] + Y]); run.b.push([to[0] + X, to[1] + Y]); }
   });
   return (chunk.runs = runs.filter((r) => r.a.length > 1).map(({ B, a, b }) => { const path = new Path2D(); [...b, ...a.reverse()].forEach((q, i) => path[i ? "lineTo" : "moveTo"](q[0], q[1])); path.closePath(); return { B, path }; }));
 }
@@ -294,7 +314,7 @@ function paintCurb(q, view) {
 function paintMaleconWalk(view, roads, depth) {
   if (!W.MALECON?.some((B) => aabbInView(bandAABB(B), view, DEEP)) && !W.PUNTA?.tactile?.some((q) => aabbInView((q._box ??= flatAABB(q.pts)), view, 8))) return;
   ctx.save();
-  if (depth?.aceraK) { const [ax, ay] = depth.about; ctx.translate(ax, ay); ctx.scale(1 + depth.aceraK, 1 + depth.aceraK); ctx.translate(-ax, -ay); }
+  atWalk(depth);
   paintTownWalks(view);
   for (const last of [false, true]) for (const road of roads) {
     if (road.bridge || road.cls === "bridge" || !road.pts || road.pts.length < 4) continue;

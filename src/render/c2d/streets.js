@@ -24,6 +24,7 @@ import { queueBodyLike } from "./bodies.js";
 import { sunShadow } from "./shadows.js";
 import { drawFaroBeds } from "./faroBeds.js";
 import { paintMaleconWalk } from "./malecon.js";
+import { drawIslet, isletOf } from "./islets.js";
 import { centroBaysInView, paintCentroBayCano, paintCentroSidewalks } from "./centro.js";
 import { sink3d } from "../sink3d.js";
 import { makeRig } from "./rig3d.js";
@@ -793,8 +794,8 @@ function paintTileRails(rails, view) {
 // parallel strips 11 px apart, each drawn with its own kerb and planted with
 // its own row of trees. That reads as two thin medians with a seam down the
 // middle, which is not what is there — it is one divider anchored on two rails.
-// `medianPairs` finds such a pair and `paintMergedMedian` draws it as a single
-// planted band with its two rails marked on it.
+// `medianPairs` finds such a pair and `paintMedians` raises it as a single
+// planted islet.
 //
 // This is NOT the Paseo de los Turistas' palm median. That one is a SINGLE
 // dashed strip down a single carriageway; it never has a partner within
@@ -808,9 +809,6 @@ function paintTileRails(rails, view) {
 // Do not widen it past the stamp: the car would reach drawn-but-unstamped rim
 // and the both-ends-blocked snap-back traps it there.
 const PAIR_MAX = 26;          // px between the two rails of one divider
-const MEDIAN_SOIL = MATERIALS.median.soil;
-const MEDIAN_GRASS = MATERIALS.median.grass;
-const MEDIAN_RAIL = MATERIALS.median.rail;
 
 // Pair up a tile's median strips. Cached on the tile's median list, since it is
 // pure geometry off emitted data. Returns { pairs, singles }; `pairs` carry the
@@ -860,37 +858,16 @@ function midPoly(a, b) {
   return out;
 }
 
-// One divider: a single planted band between the two rails, with the rails
-// themselves marked on it as a double anchor line.
-function paintMergedMedian(P, view) {
-  if (!P._aabb) P._aabb = flatAABB(P.centre);
-  const band = P.sep + P.w;
-  if (!aabbInView(P._aabb, view, band + 6)) return;
-  const path = P._path || (P._path = flatPath(P.centre, false));
-  ctx.strokeStyle = MEDIAN_SOIL; ctx.lineWidth = band + 3; ctx.stroke(path);
-  ctx.strokeStyle = MEDIAN_GRASS; ctx.lineWidth = band; ctx.stroke(path);
-  // the two anchors, on the carriageway centrelines the world actually emitted
-  ctx.strokeStyle = MEDIAN_RAIL; ctx.lineWidth = 2;
-  for (const m of [P.a, P.b]) ctx.stroke(m._path || (m._path = flatPath(m.pts, false)));
-}
-
-function paintTileMedians(tile, view) {
-  const { pairs, singles } = medianPairs(tile);
-  ctx.lineJoin = "round"; ctx.lineCap = "round";
-  ctx.strokeStyle = MEDIAN_SOIL; // soil / curb edge
-  for (const m of singles) {
-    if (!m.aabb) m.aabb = flatAABB(m.pts);
-    if (!aabbInView(m.aabb, view, m.w + 6)) continue;
-    ctx.lineWidth = m.w + 3;
-    ctx.stroke(m._path || (m._path = flatPath(m.pts, false)));
+// El separador, levantado: murito gris y zacate adentro (`islets.js`, `materials.json → median.raised`). El ancho es el de siempre.
+const RAISED = MATERIALS.median.raised;
+function paintMedians(tiles, view, flat = false) {
+  const seen = new Set();   // el que cruza de un mosaico a otro viene en los dos
+  for (const tile of tiles) {
+    if (!tile.medians.length) continue;
+    const { pairs, singles } = medianPairs(tile);
+    tile._islets ??= [...singles.map((m) => [m.pts, m.w]), ...pairs.map((P) => [P.centre, P.sep + P.w])].map(([pts, w]) => isletOf(pts, (w + 3) / 2 / PX_PER_M, RAISED.wallM));
+    for (const I of tile._islets) if (!seen.has(I.id)) { seen.add(I.id); drawIslet(I, RAISED, view, flat); }
   }
-  ctx.strokeStyle = MEDIAN_GRASS; // planted grass
-  for (const m of singles) {
-    if (!aabbInView(m.aabb, view, m.w + 6)) continue;
-    ctx.lineWidth = m.w; ctx.stroke(m._path);
-  }
-  for (const P of pairs) paintMergedMedian(P, view);
-  ctx.lineCap = "butt";
 }
 
 // Interpolated point + tangent at arclength s along a prepped world-2d road.
@@ -1066,7 +1043,7 @@ function drawBarriers(view) {
   }
 }
 
-export { CANO_PX, drawBarriers, drawSigns, medianPairs, paintParcels, drawStreetLabels2D, paintRoads, paintTileMedians, paintTileRails, road2dPointAt };
+export { CANO_PX, drawBarriers, drawSigns, medianPairs, paintParcels, drawStreetLabels2D, paintRoads, paintMedians, paintTileRails, roadDepth, road2dPointAt };
 
 // ---------------------------------------------------------------- signs ----
 // Street furniture, drawn on top of the asphalt. THE ART IS DATA: what used to

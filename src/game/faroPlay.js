@@ -49,6 +49,12 @@ export function jumpPose(B) {
 }
 const boing = (H) => sfx.play("tramp_up", { gain: Math.min(1, 0.35 + H * 0.1) }), hush = (e) => sfx.play(e.kind === "fall" ? "tramp_fall" : "tramp_down");
 
+/** ¿Pisa una islita de las palmas? */
+export function onPalmIsle(x, y, bodyM) {
+  const Q = W.PUNTA?.palmIsles; if (!Q) return false;
+  const half = (Q.lenM - Q.wideM) / 2 * ppm, r = (Q.wideM / 2 + bodyM) * ppm;
+  return Q.isles.some((o) => { const dx = x - o.x, dy = y - o.y; if (Math.abs(dx) > half + r || Math.abs(dy) > half + r) return false; const c = Math.cos(o.ang), s = Math.sin(o.ang), u = dx * c + dy * s; return Math.hypot(u - Math.max(-half, Math.min(half, u)), dy * c - dx * s) < r; });
+}
 /** ¿Estorba algo ahí? Los troncos de los arriates, el trampolín y los karts (menos `mine`). */
 export function faroSolid(x, y, bodyM, mine = null) {
   const near = (X, Y, r) => Math.hypot(x - X, y - Y) < (r + bodyM) * ppm;
@@ -56,6 +62,7 @@ export function faroSolid(x, y, bodyM, mine = null) {
   const [u, v] = toFaro(x, y); if (mine && inBed(u, v)) return true;
   if ([...FARO.grounds.domes, ...FARO.grounds.bins].some((T) => Math.hypot(u - T.at[0], v - T.at[1]) < (T.trunkM || 0.42) + bodyM)) return true;
   if (faroBeds.some((B) => B.shrubs.some(([a, b, r]) => Math.hypot(u - a, v - b) < r * 0.8 + bodyM))) return true;
+  if (onPalmIsle(x, y, bodyM)) return true;
   const T = trampolineAt(); if (near(T.x, T.y, J.rM + 0.1)) return true;
   return faroKarts().some((k) => k !== mine && near(k.x, k.y, 1.7));
 }

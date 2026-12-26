@@ -27,7 +27,7 @@ import { registerLampSource } from "./nightlights.js";
 import { isMixedFrame, sink3d } from "../sink3d.js";
 import { lightLevel, nightLevel } from "../../game/daynight.js";
 import { overlayTexture } from "./materials.js";
-import { sunShadow } from "./shadows.js";
+import { sunShadow, sweptShadow } from "./shadows.js";
 import { countryCloth, flagSpec, queueFlag } from "./flag3d.js";
 import { drawWaterAll } from "./ground.js";
 import { CANO_PX } from "./streets.js";
@@ -36,6 +36,7 @@ import { drawFaroBeds } from "./faroBeds.js";
 import { paintBandFloor, paintEsplanade } from "./malecon.js";
 import { drawFaroPlay } from "./faroPlay.js";
 import { drawFaroGarden } from "./faroGarden.js";
+import { drawPalmIsles } from "./islets.js";
 import WATER from "../../assets/water.json" with { type: "json" };
 import { fanOutline, waveOutline } from "../../domain/faroLights.js";
 import { piece } from "./rigPiece.js";
@@ -252,14 +253,14 @@ function paintRiprap(line, view) {
   const V = riprapGeom(line), p = line.pts, n = p.length / 2, wide = RR.slopeWM * W.PX_PER_M;
   const x0 = view.x0 - 30, x1 = view.x1 + 30, y0 = view.y0 - 30, y1 = view.y1 + 30;
   const seen = (k) => { const x = p[k * 2], y = p[k * 2 + 1]; return x > x0 && x < x1 && y > y0 && y < y1; };
-  // su sombra al sol, sobre la arena: la línea entera corrida por el sol a la altura de la pared
-  const runs = { wall: new Path2D(), slope: new Path2D() }; let was = null;
-  for (let k = 0; k < n; k++) { if (!seen(k)) { was = null; continue; } classify(line, k); const m = V.mode[k], x = p[k * 2], y = p[k * 2 + 1]; if (was === m) runs[m].lineTo(x, y); else runs[m].moveTo(x, y); was = m; }
+  // su sombra al sol, sobre la arena o la acera
+  const walls = []; let run = null;
+  for (let k = 0; k < n; k++) { if (!seen(k)) { run = null; continue; } classify(line, k); if (V.mode[k] !== "wall") { run = null; continue; } if (!run) walls.push((run = [])); run.push([p[k * 2], p[k * 2 + 1]]); }
   const sh = sunShadow(RR.wallM), wallW = RR.wall.widthM * W.PX_PER_M;
   if (sh.alpha > 0) {
-    ctx.save(); ctx.globalAlpha = sh.alpha * RR.shadowAlpha; ctx.translate(sh.dx, sh.dy);
-    ctx.strokeStyle = RR.shadow; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.lineWidth = wallW; ctx.stroke(runs.wall);
-    ctx.restore();
+    // pegada al pie: del centro del muro hasta donde llega su canto, más el medio grueso
+    const k = 1 + wallW / 2 / (Math.hypot(sh.dx, sh.dy) || 1), shade = new Path2D(); for (const r of walls) sweptShadow(shade, r, sh.dx * k, sh.dy * k);
+    ctx.save(); ctx.globalAlpha = sh.alpha * RR.shadowAlpha; ctx.fillStyle = RR.shadow; ctx.fill(shade); ctx.restore();
   }
   paintWall(line, x0, y0, x1, y1);
   // las piedras: cada una de su asiento a su copa, de lo bajo a lo alto
@@ -334,7 +335,7 @@ function paintRails(line, view) {
   const tubes = new Path2D(), posts = new Path2D(), shade = new Path2D();
   for (const run of edgeRails(line)) for (let i = 0; i < run.length; i++) {
     const [x, y] = run[i]; if (out(x, y)) continue;
-    if (!run[i][2]) { const t = lifted(x, y, R.heightM); posts.moveTo(x, y); posts.lineTo(t[0], t[1]); }
+    if (!run[i][2]) { shade.moveTo(x, y); shade.lineTo(x + sh.dx, y + sh.dy); const t = lifted(x, y, R.heightM); posts.moveTo(x, y); posts.lineTo(t[0], t[1]); }
     if (!i) continue; const [px, py] = run[i - 1];
     for (const h of [R.heightM, R.heightM * R.midK]) { const a = lifted(px, py, h), b = lifted(x, y, h); tubes.moveTo(a[0], a[1]); tubes.lineTo(b[0], b[1]); }
     shade.moveTo(px + sh.dx, py + sh.dy); shade.lineTo(x + sh.dx, y + sh.dy);
@@ -856,7 +857,7 @@ function drawPunta(view, t = 0) {
     ctx.strokeStyle = M.kerb; ctx.lineWidth = 1.5; ctx.stroke(g._path);
   }
   // los dos pisos: recortados a SU malecón, para que nada se salga a la calle
-  drawFaroBeds(view, plazaOf().floor); drawFaroPlaza(view); drawFaroGarden(view); drawFaroPlay(view, lastT / 1000); drawFaroStrips(view);
+  drawFaroBeds(view, plazaOf().floor); drawFaroPlaza(view); drawFaroGarden(view); drawPalmIsles(view); drawFaroPlay(view, lastT / 1000); drawFaroStrips(view);
   for (const f of P.fans || []) {
     if (!seenDisc(view, f.x, f.y, 14 * ppm)) continue;
     paintManta(mantaOf(f), M.fan, f.x, f.y, f.ang);

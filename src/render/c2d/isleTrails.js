@@ -12,7 +12,7 @@ import { WELL, inWell } from "../../domain/isleHouse.js";
 import { hypot } from "../../domain/hypot.js";
 
 const TAU = Math.PI * 2, { cos, sin, min, max, round, floor, atan2 } = Math, WELL_FROM = 11;
-const side3 = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
+export const side3 = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
 
 /** ¿El punto cae adentro de un túnel? `which`: "rail" (el del tren), "walk" (los de a pie) o los dos. */
 export function cutter(V, which = null) {
@@ -31,8 +31,8 @@ export function cutter(V, which = null) {
   // (al terreno de la boca de la gruta se le abre un poco más: ahí la cara la pone su marco, y lo que sobraba le salía en puntas)
   const grot = land && G.trails.find((t) => t.well), g0 = grot && grot.rows.findIndex((q) => q.kind === "tunnel");
   const walk = (p) => G.along(p[0], p[1], W.halfM + (grot ? 1.6 : 0.4)).some(({ q }) => {
-    if (grot && q.trail === grot && q.i > g0 - 8 && q.i < g0 + 3) { const u = p[0] - q.p[0], v = p[1] - q.p[1], z = p[2] - q.p[2]; if (Math.abs(u * q.f[0] + v * q.f[1]) < 0.7 && z > (q.i > g0 - 5 ? 0.25 : 1) && hypot((u * q.s[0] + v * q.s[1]) / (W.halfM + 1.2), z / (W.heightM + 1.2)) < 1) return true; }
-    if (q.kind !== "tunnel" && !mouthRow(q) && !(land && door(q))) return false;
+    if (grot && q.trail === grot && q.i > g0 - 8 && q.i < g0 + 3) { const u = p[0] - q.p[0], v = p[1] - q.p[1], z = p[2] - q.p[2]; if (Math.abs(u * q.f[0] + v * q.f[1]) < 0.7 && z > (q.i > g0 - 2 ? 0.25 : 1.9) && hypot((u * q.s[0] + v * q.s[1]) / (W.halfM + 1.2), z / (W.heightM + 1.2)) < 1) return true; }
+    if (q.kind !== "tunnel" && !mouthRow(q) && !(land && door(q) && (q.trail !== grot || q.i > g0 - 2))) return false;
     const u = p[0] - q.p[0], v = p[1] - q.p[1], z = p[2] - q.p[2];
     return Math.abs(u * q.f[0] + v * q.f[1]) < 0.7 && z > (land ? q.kind === "bridge" ? -0.4 : 0.14 : -0.1) && hypot((u * q.s[0] + v * q.s[1]) / W.halfM, z / W.heightM) < 0.99;
   });
@@ -436,7 +436,7 @@ export function insides(R, V) {
   // el túnel del teleférico sigue mientras un lado suyo todavía vaya por la peña: el cable entra sesgado al salón
   if (isMesh(R)) {
     const rocky = (q) => q.kind !== "air" && [-1, -0.7, 0, 0.7, 1].some((x) => !G.hollow(...at(q, x * q.half, 1), 0.98) || !G.hollow(...at(q, x * q.half * 0.7, q.high * (1 - Math.abs(x) * 0.5)), 0.98));
-    for (const rows of Object.values(G.cable.lanes)) { let run = []; const done = () => { if (run.length > 1) bore(R, V, run, { half: run[0].half, high: run[0].high, drop: 1, sides: 14, sky: true }); run = []; }; rows.forEach((q, i) => { if ([-1, 0, 1].some((k) => rows[i + k]?.kind === "tunnel" || rows[i + k] && rocky(rows[i + k]))) run.push(q); else done(); }); done(); }
+    for (const rows of Object.values(G.cable.lanes)) { let run = []; const done = () => { if (run.length > 1) bore(R, V, run, { half: run[0].half, high: run[0].high, drop: 1, sides: 14, sky: true }); run = []; }; rows.forEach((q, i) => { if (G.height(q.p[0], q.p[1]) > q.p[2] - 1 && [-1, 0, 1].some((k) => rows[i + k]?.kind === "tunnel" || rows[i + k] && rocky(rows[i + k]))) run.push(q); else done(); }); done(); }
   }
 }
 const INNER = { ledge: ledgeRun, tunnel: tunnelRun };

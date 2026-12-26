@@ -20,7 +20,7 @@ import { gateLeaves, isleGate } from "./isleGate.js";
 import { inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
 import { SPECIES, band, cone, creature, hollow, isMesh, lump, mix, pick, planted, rock } from "./isleFlora.js";
-import { MOUTH_ROWS, cutter, holes, inkAt, mist, insides, trailsOf, mouth } from "./isleTrails.js";
+import { MOUTH_ROWS, side3, cutter, holes, inkAt, mist, insides, trailsOf, mouth } from "./isleTrails.js";
 import { face, rockLight, shellOf } from "./isleCave.js";
 import { WELL, doorOpen, wellGap } from "../../domain/isleHouse.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
@@ -32,6 +32,32 @@ const sideOf = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r
 const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: sideOf(r) });
 
 // ── LA ISLA ──
+/** LAS BOCAS con rayas (`isle.rays`): el marco de cada una (su medio, su costado y su alto) y sus rayos, uno por uno. */
+const rayMouths = new WeakMap();
+export function mouths(V) {
+  if (rayMouths.has(V)) return rayMouths.get(V);
+  const I = V.isle, G = isleOf(V), W = I.walk.tunnel, N = I.tunnel, H = I.holo, L = I.rays, K = I.inks, T = coasterTrack(V), out = [];
+  const flat = [0, 0, 1];
+  const add = (o, f, s, up, halfM, highM, full, seed, own, sky) => {
+    // un punto del marco: a `k` metros de la boca y `d` hacia adentro. Por los costados baja a plomo; el del túnel de luz da la vuelta entera
+    const at = (a, k, d = 0) => { const low = !full && (a < 0 || a > Math.PI), x = (low ? (a < 0 ? 1 : -1) : cos(a)) * (halfM + k), y = (low ? (a < 0 ? a : Math.PI - a) : sin(a)) * (highM + k); return o.map((c, e) => c + s[e] * x + up[e] * y + f[e] * d); };
+    const xy = (p) => { const d = p.map((x, e) => x - o[e]), on = (q) => d[0] * q[0] + d[1] * q[1] + d[2] * q[2]; return [on(s), on(up)]; };
+    const [from, to, n] = full ? [0, TAU, 14] : own ? [-0.28, Math.PI + 0.28, 11] : sky ? [0, Math.PI, 13] : [-0.24, Math.PI + 0.24, 10];
+    // cada raya es una piedra del marco que sigue: sus dos orillas son las mismas juntas, y su tono, el mismo
+    const joint = (a) => { const [x, y] = xy(at(a, 0)), [x1, y1] = xy(at(a, 1)), l = hypot(x1 - x, y1 - y); return { a, x, y, dx: (x1 - x) / l, dy: (y1 - y) / l }; }, turn = (p, l) => { const [x, y] = xy(p); return l.dx * (y - l.y) - l.dy * (x - l.x); };
+    const joints = Array.from({ length: n + 1 }, (_, i) => from + (to - from) * i / n).map((a) => (a >= 1.5 * Math.PI ? a - TAU : a)).filter((a, i) => !full || i < n).sort((a, b) => a - b);
+    const fan = [[-Math.PI / 2, Math.PI / 2], [Math.PI / 2, Math.PI * 1.5]].map(([a0, a1]) => { const cuts = joints.filter((a) => a > a0 && a < a1), ends = [a0, ...cuts, a1]; return ends.slice(1).map((a, i) => { const m = (ends[i] + a) / 2, q = full && m < 0 ? m + TAU : m, stone = q < from || q > to ? -1 : floor((q - from) / (to - from) * n), c = joint(from + (to - from) * (stone + 0.5) / n); return { end: i < cuts.length ? joint(a) : null, stone, out: (p) => { const [x, y] = xy(p); return (x - c.x) * c.dx + (y - c.y) * c.dy - L.longM; } }; }); });
+    out.push({ o, f, s, up, halfM, highM, own, sky, rail: up !== flat, full, at, range: [from, to], count: n, fan, turn, side: (p) => xy(p)[0], n: [-f[0], -f[1], 0.25],
+      holds: (p) => { const [x, y] = xy(p); return y > 0 && hypot(x / halfM, y / highM) < 0.97 && Math.abs(p.reduce((t, c, e) => t + (c - o[e]) * f[e], 0)) < 3; },
+      reaches: (P) => hypot(P[0][0] - o[0], P[0][1] - o[1]) < max(halfM, highM) + L.longM + 9 && P.some((p) => { const [x, y] = xy(p), d = p.reduce((t, x, e) => t + (x - o[e]) * f[e], 0); return d > -7 && d < 4 && hypot(x, y) < max(halfM, highM) + L.longM + 1.5; }) });
+  };
+  for (const t of G.trails) t.rows.forEach((q, i) => { if (q.kind !== "tunnel") return; for (const d of [-1, 1]) { const n = t.rows[i + d]; if (!n || n.kind === "tunnel" || G.hallAt(n.p[0], n.p[1], n.p[2] + 1)) continue; add([q.p[0], q.p[1], q.p[2] - 0.1], [q.f[0] * -d, q.f[1] * -d, 0], [q.s[0], q.s[1], 0], flat, W.halfM, W.heightM, false, i, t.well || t.look === "hidden"); } });
+  G.T.rows.forEach((r, i) => { const a = G.inside[i], b = G.inside[(i + 1) % G.T.rows.length]; if (a === b) return; const lit = G.lit[i], up = lit ? (H.upM - H.lowM) / 2 : 0, d = b ? 1 : -1; add(r.p.map((x, e) => x + r.up[e] * up), r.f.map((x) => x * d), side3(r), r.up, lit ? H.halfM : N.halfM, lit ? (H.upM + H.lowM) / 2 : N.heightM, !!lit, i, lit); });
+  // las del teleférico: donde su cable entra o sale de la peña (los dos carriles comparten el tronco: cada boca, una vez)
+  const under = (q) => q && q.kind !== "air" && G.height(q.p[0], q.p[1]) > q.p[2] - 1;
+  for (const rows of Object.values(G.cable.lanes)) rows.forEach((q, i) => { if (!under(q)) return; for (const d of [-1, 1]) { const n = rows[i + d], o = [q.p[0], q.p[1], q.p[2] - 1]; if (!n || under(n) || out.some((M) => hypot(M.o[0] - o[0], M.o[1] - o[1]) < 2)) continue; add(o, [q.f[0] * -d, q.f[1] * -d, 0], [q.s[0], q.s[1], 0], flat, q.half, q.high + 1, false, i, false, true); } });
+  rayMouths.set(V, out); return out;
+}
 /** `which`: "land", sólo el terreno; "rest", lo que tiene encima (en hilos aparte cada mitad es un pedido); sin decir, todo. */
 function island(R, V, which = null) {
   const I = V.isle, K = I.inks, G = isleOf(V), mesh = isMesh(R), n = mesh ? 1 : I.lowCells, B = I.cellM * n, T = G.T, bottom = mesh ? I.seaM - (I.shelf.fromM - I.seaM) * I.shelf.k + 0.4 : I.landM - 2;
@@ -81,21 +107,52 @@ function island(R, V, which = null) {
   const under = (p, own) => { const lv = max(levelAt(p[0], p[1]), I.shelf.wetM), d = lv - p[2]; return d < -0.35 ? own : melt(own, melt(K.bed[0], K.bed[1], d / 1.8), (d + 0.35) / 0.4); };
   const slab = (P, i, j) => { const { ink, n } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length), c = P.map((p) => under(p, ink)); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [n, n, n]); };
   // en una pared, el triángulo se parte a los altos donde cambia de bloque
-  const slice = (P, i, j) => {
-    const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, zs[0]).cut) { slab(P, i, j); return; }
+  const slice = (P, i, j, put = slab) => {
+    const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, zs[0]).cut) { put(P, i, j); return; }
     const clip = (P, z, up) => { const out = []; P.forEach((a, k) => { const b = P[(k + 1) % P.length], x = (a[2] - z) * up, y = (b[2] - z) * up; if (x >= 0) out.push(a); if (x * y < 0) { const t = x / (x - y); out.push(a.map((q, e) => q + (b[e] - q) * t)); } }); return out; };
-    for (let l = lo; l <= hi; l++) { const Q = clip(clip(P, l * BH, 1), (l + 1) * BH, -1); if (Q.length > 2) slab(Q, i, j); }
+    for (let l = lo; l <= hi; l++) { const Q = clip(clip(P, l * BH, 1), (l + 1) * BH, -1); if (Q.length > 2) put(Q, i, j); }
+  };
+  // DE QUÉ ES EL MARCO de una boca: de lo que tiene alrededor. Entre peña, de piedra, y de él salen las rayas; en una ladera de zacate, de ese zacate
+  const tint = (M) => {
+    const votes = new Map(); for (let q = 0; q <= 12; q++) for (const k of [2.2, 3.4]) { const a = Math.PI * q / 12, p = M.at(a, k), d = G.faceAt(p, M.f); if (d === null) continue; const [u, v, z] = M.at(a, k, d), c = block(floor((u - bu) / B), floor((v - bv) / B), z).ink, own = Object.values(K).find((l) => Array.isArray(l) && l.includes(c)); if (own) votes.set(own, (votes.get(own) || 0) + 1); }
+    return M.own ? K.rock : [...votes].sort((a, b) => b[1] - a[1])[0]?.[0] || K.rock;
+  };
+  // LAS RAYAS de las bocas: cada pedazo de peña se reparte entre los rayos que le tocan, y lo que queda más allá de su punta sigue como estaba
+  const rayed = mesh ? mouths(V).filter((M) => tint(M) === K.rock) : [], half = (P, f, up) => { const out = []; P.forEach((a, k) => { const b = P[(k + 1) % P.length], x = f(a) * up, y = f(b) * up; if (x >= 0) out.push(a); if (x * y < 0) out.push(a.map((q, e) => q + (b[e] - q) * x / (x - y))); }); return out; };
+  const burst = ([M, ...more], P, i, j) => {
+    const rest = (Q) => { if (Q.length > 2) (more.length ? burst(more, Q, i, j) : slab(Q, i, j)); }; if (!P.some((p) => M.reaches([p]))) { rest(P); return; }
+    const tile = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length); if (!K.rock.includes(tile.ink)) { rest(P); return; }
+    M.fan.forEach((sectors, e) => {
+      let left = half(P, M.side, e ? -1 : 1);
+      for (const r of sectors) {
+        if (left.length < 3) break; const Q = r.end ? half(left, (p) => M.turn(p, r.end), -1) : left; if (r.end) left = half(left, (p) => M.turn(p, r.end), 1);
+        if (Q.length < 3) continue; if (r.stone < 0) { rest(Q); continue; }
+        const own = half(Q, r.out, -1), c = stoneInk(K.rock, r.stone, 0, true);
+        for (let k = 1; k + 1 < own.length; k++) R.skin([own[0], own[k], own[k + 1]], [c, c, c], [M.n, M.n, M.n]);
+        rest(half(Q, r.out, 1));
+      }
+    });
   };
   if (which !== "rest") for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
     const Q = [knot(i, j), knot(i + 1, j), knot(i + 1, j + 1), knot(i, j + 1)], P = Q.map((q) => q.p), z = max(...P.map((p) => p[2])), low = min(...P.map((p) => p[2])); if (z < bottom) continue;
     if (!mesh) { R.at(z, () => R.poly(P, ink(P[0][0] + B / 2, P[0][1] + B / 2, z, Q[0].s))); continue; }
-    if (!near(P)) { slice([P[0], P[1], P[2]], i, j); slice([P[0], P[2], P[3]], i, j); continue; }
+    const near4 = rayed.filter((M) => M.reaches(P));
+    const lay = (T) => slice(T, i, j, near4.length ? (Q) => burst(near4, Q, i, j) : slab);
+    if (!near(P)) { lay([P[0], P[1], P[2]]); lay([P[0], P[2], P[3]]); continue; }
     // alrededor de una boca el cuadro va partido en pedacitos, y los que caen adentro no se ponen
-    const m = max(6, min(24, Math.ceil((z - low) / 0.3))), g = Array.from({ length: m + 1 }, (_, y) => Array.from({ length: m + 1 }, (_, x) => at4(Q, x / m, y / m).p));
+    const m = z - low > 2.4 ? 16 : 8, g = Array.from({ length: m + 1 }, (_, y) => Array.from({ length: m + 1 }, (_, x) => at4(Q, x / m, y / m).p));
 // el que queda a caballo se corta por la raya misma, y no por pedacitos enteros: la orilla sale lisa
     const c = g.map((l) => l.map((p) => cut(p))), edge = (a, b) => { let lo = 0, hi = 1; for (let k = 0; k < 6; k++) { const t = (lo + hi) / 2; if (cut(a.map((x, e) => mix(x, b[e], t)))) hi = t; else lo = t; } return a.map((x, e) => mix(x, b[e], lo)); };
-    const tri = (T) => { const out = []; T.forEach(([y, x], k) => { const [y1, x1] = T[(k + 1) % 3], a = g[y][x], b = g[y1][x1]; if (!c[y][x]) out.push(a); if (c[y][x] !== c[y1][x1]) out.push(c[y][x] ? edge(b, a) : edge(a, b)); }); if (out.length > 2) slice(out, i, j); };
-    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { tri([[y, x], [y, x + 1], [y + 1, x + 1]]); tri([[y, x], [y + 1, x + 1], [y + 1, x]]); }
+    // (si la boca no lo toca, va entero)
+    if (!c.some((l) => l.some(Boolean))) { lay([P[0], P[1], P[2]]); lay([P[0], P[2], P[3]]); continue; }
+    // y por cuartos: el cuarto que queda libre va en dos triángulos
+    const tri = (T) => { const out = []; T.forEach(([y, x], k) => { const [y1, x1] = T[(k + 1) % 3], a = g[y][x], b = g[y1][x1]; if (!c[y][x]) out.push(a); if (c[y][x] !== c[y1][x1]) out.push(c[y][x] ? edge(b, a) : edge(a, b)); }); if (out.length > 2) lay(out); };
+    const part = (x0, y0, w) => {
+      let hit = false, all = true; for (let y = y0; y <= y0 + w; y++) for (let x = x0; x <= x0 + w; x++) if (c[y][x]) hit = true; else all = false; if (all) return;
+      if (!hit && (x0 === y0 || x0 >= y0 + w || y0 >= x0 + w)) { tri([[y0, x0], [y0, x0 + w], [y0 + w, x0 + w]]); tri([[y0, x0], [y0 + w, x0 + w], [y0 + w, x0]]); return; }
+      if (w === 1) { tri([[y0, x0], [y0, x0 + 1], [y0 + 1, x0 + 1]]); tri([[y0, x0], [y0 + 1, x0 + 1], [y0 + 1, x0]]); return; } const h = w / 2; for (const x of [x0, x0 + h]) for (const y of [y0, y0 + h]) part(x, y, h);
+    };
+    part(0, 0, m);
   }
   if (which === "land") return;
   // cada mata, plantada: el tronco baja hasta el suelo más hondo que toca, y las raíces, cada una hasta el suyo
@@ -104,7 +161,7 @@ function island(R, V, which = null) {
   // las piedras del agua y de la orilla
   for (const [u, v, r] of I.stones) R.at(0.4, () => rock(R, [u, v, max(I.waterM, G.height(u, v)) + r * 0.15], r, K.rock));
   for (const [u, v, r, z, i] of G.boulders) R.at(z, () => rock(R, [u, v, z], r, MATERIALS.coast.rocks, i));
-  collar(R, V, G); summit(R, V, G);
+  collar(R, V, G, tint); summit(R, V, G);
   // las perchas: un palo seco con su rama, para los que viven arriba
   for (const c of I.placed) if (c.perch) { const z = G.height(...c.at), h = c.upM - 0.06, d = c.deg * Math.PI / 180, s = [-sin(d), cos(d)], [u, v] = c.at, p = (a, b) => [u + s[0] * a, v + s[1] * a, z + b]; R.at(z + 1, () => { R.line([p(0.9, -0.5), p(0.8, h * 0.6), p(0.62, h + 0.7)], 0.24, K.wood[0]); R.line([p(0.74, h - 0.25), p(0, h), p(-0.8, h + 0.05)], 0.15, K.wood[1]); R.line([p(0.7, h * 0.7), p(1.3, h * 0.95)], 0.1, K.wood[0]); R.poly([p(-0.8, h + 0.05), p(-1.05, h + 0.3), p(-0.7, h + 0.25)], K.moss[0]); R.poly([p(1.3, h * 0.95), p(1.55, h * 1.1), p(1.2, h * 1.12)], K.moss[1]); }); }
   islet(R, V); house(R, V); hoops(R, V); trailsOf(R, V);
@@ -243,10 +300,16 @@ function waters(R, V, t) {
 /** LOS AROS del túnel de luz: los que lo proyectan, uno cada tantos metros mientras va por fuera del cerro. El primero es la puerta. */
 /** EL MARCO DE PEÑA por donde el túnel de luz entra al cerro: cuadros de la misma roca, pegados al tubo por dentro y a la cara del acantilado por fuera,
  *  así no queda ni una rendija alrededor. */
-function collar(R, V, G) {
+function collar(R, V, G, tint) {
   if (!isMesh(R)) return; const I = V.isle, H = I.holo, T = coasterTrack(V), W = I.walk.tunnel, mid = (H.upM - H.lowM) / 2, tall = (H.upM + H.lowM) / 2;
-  let m = H.fromM; while (m < H.toM && G.height(...T.at(m).p) < T.at(m).p[2]) m += 0.25; const F = T.at(m);
-  stoneRim(R, V, G, [F.f[0], F.f[1], 0], (a, k) => put(F, [0, cos(a) * (H.halfM + k), mid + sin(a) * (tall + k)]), [0, TAU], 14, 0);
+  const lit = mouths(V).find((M) => M.full); if (lit) stoneRim(R, V, G, lit.f, lit.at, lit.range, lit.count, 0);
+  // los demás túneles, del tren y de los senderos, llevan el mismo marco redondeado (la entrada escondida no: la tapan sus lianas)
+  for (const M of mouths(V)) if (!M.own) {
+    const on = M.at, eye = on(Math.PI / 2, -M.highM * 0.6), room = inkAt(V, on(Math.PI / 2, -1, 1)), L = rockLight(V);
+    stoneRim(R, V, G, M.f, on, M.range, M.count, (a) => on(a, M.sky ? 0 : -0.12, 2), { toM: -99, far: (p) => p.reduce((t, x, e) => t + (x - M.o[e]) * M.f[e], 0), paint: (P) => face(R, L, P, room, eye) }, tint(M), M.sky ? 0.6 : 1);
+    // y al tren, el umbral: por debajo de la vía no queda rendija
+    if (M.rail) { const p = (x, d) => M.o.map((c, e) => c + M.s[e] * x * (M.halfM + 0.3) - M.up[e] * 1.26 + M.f[e] * d); R.at(1, () => face(R, L, [p(-1, -0.9), p(1, -0.9), p(1, 2), p(-1, 2)], room, eye)); }
+  }
   // y el de la boca que va a la gruta de la cascada, abierta de par en par
   const t = G.trails.find((q) => q.well).rows, first = t.findIndex((r) => r.kind === "tunnel"), ring = (q) => (a, k) => { const x = (a < 0 ? 1 : a > Math.PI ? -1 : cos(a)) * (W.halfM + k); return [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2] - 0.1 + (a < 0 ? a : a > Math.PI ? Math.PI - a : sin(a)) * (W.heightM + k)]; }, q = t[first];
   // hacia adentro, el primer punto que ya es salón: ahí termina la peña y empieza el turquesa, en todo el arco
@@ -258,14 +321,20 @@ function collar(R, V, G) {
   // (de la línea del marco para adentro, del mismo color que las paredes)
   R.at(1, () => { for (let i = 0; i < n; i++) for (let j = 0; j < deep; j++) { const P = [g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]]; if (far(P[1]) > MOUTH + 0.01) face(R, light, P, K.jade, eye); else R.poly(P, K.rock[(i >> 1) + (j >> 1) & 1]); } });
 }
+/** El tono de una piedra del marco, por su puesto y su hilera. La de adentro va al azar; la de afuera sigue en su raya, y dos vecinas nunca llevan el mismo. */
+const stoneInk = (inks, stone, row, last = false) => pick(inks, last ? [1, 3, 0][stone % 3] : floor(rnd(stone, row, 54) * 97));
 /** Un marco de bloques de peña alrededor de una boca: `at(ángulo, cuánto afuera de ella)`; `f`, hacia adentro del cerro; `deep(ángulo, cuánto)`, el arco de adentro donde termina el grueso de la peña. */
-function stoneRim(R, V, G, f, at, [from, to], n, deep, inside) {
-  const mix3 = (a, b, k) => a.map((x, q) => x + (b[q] - x) * k), K = V.isle.inks, wide = [-0.04, 0.75, 1.7], N = n * 3, side = [-f[0], -f[1], 0.1], turn = (i) => from + (to - from) * i / N;
+function stoneRim(R, V, G, f, at, [from, to], n, deep, inside, tint = V.isle.inks.rock, slim = 1) {
+  const mix3 = (a, b, k) => a.map((x, q) => x + (b[q] - x) * k), K = V.isle.inks, wide = [-0.04, 0.75 * slim, 1.7 * slim], N = n * 3, side = [-f[0], -f[1], 0.1], turn = (i) => from + (to - from) * i / N;
   // (donde el cerro ya no da la cara, al pie de un costado, el marco sigue a la hondura de lo que tiene al lado)
-  const rows = wide.map((k, w) => Array.from({ length: N + 1 }, (_, i) => { const p = at(turn(i), k); let d = null; for (let j = 0; deep ? d === null && j < 9 : !j; j++) d = G.faceAt(at(turn(i < N / 2 ? i + j : i - j), k), f); return d === null ? null : p.map((x, q) => x + f[q] * (d - (w === 2 ? 0 : 0.14))); }));
+  const rows = wide.map((k, w) => Array.from({ length: N + 1 }, (_, i) => { const p = at(turn(i), k); let d = null; for (let j = 0; deep ? d === null && j < 9 : !j; j++) d = G.faceAt(at(turn(i < N / 2 ? i + j : i - j), k), f); return d === null || slim < 1 && Math.abs(d) > 2.2 ? null : p.map((x, q) => x + f[q] * (d - (w === 2 ? 0 : 0.14))); }));
+  // ninguna piedra va donde pasa alguien: otro túnel, un sendero vecino o la góndola
+  const mid = mix3(at(0, 0), at(Math.PI, 0), 0.5), others = mouths(V).filter((M) => hypot(M.o[0] - mid[0], M.o[1] - mid[1]) > 1), O = V.isle.cable, tall = V.isle.walk.tunnel.heightM;
+  const busy = (p) => others.some((M) => M.holds(p)) || G.along(p[0], p[1], 1).some(({ q }) => p[2] > q.p[2] + 0.2 && p[2] < q.p[2] + min(tall - 0.2, 3.1)) || p[2] > 7 && [G.cableNear(p[0], p[1], O.halfM)].some((c) => c && p[2] > c.q.p[2] - 1 && p[2] < c.q.p[2] + 4.6 && c.d < c.q.half * 0.85);
+  const blocked = (P) => [0.2, 0.4, 0.6, 0.8, 1].some((k) => [0, 0.5, 1].some((x) => busy(mix3(mix3(P[0], P[3], k), mix3(P[1], P[2], k), x))));
   // por dentro, el grueso de la peña
   if (deep) rows.unshift(rows[0].map((p, i) => p && deep(turn(i), -0.03)));
-  R.at(1, () => { for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < N; i++) { const P = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]; if (P.some((p) => !p)) continue; const ink = pick(K.rock, floor(rnd(floor(i / 3), j, 54) * 97)), nn = side; if (deep && !j) { const cell = (k) => [mix3(P[0], P[3], k), mix3(P[1], P[2], k)]; // el color llega a una misma línea en todo el arco (`inside.toM`); lo que la peña de un costado sale de más es peña, como la de afuera
+  R.at(1, () => { for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < N; i++) { const P = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]; if (P.some((p) => !p) || (!deep || j) && blocked(P)) continue; const ink = stoneInk(tint, floor(i / 3), j, j + 2 === rows.length), nn = side; if (deep && !j) { const cell = (k) => [mix3(P[0], P[3], k), mix3(P[1], P[2], k)]; // el color llega a una misma línea en todo el arco (`inside.toM`); lo que la peña de un costado sale de más es peña, como la de afuera
       const span = (a, b) => { const x = inside.far(a), y = inside.far(b); return x - y < 1e-3 ? 1 : max(0, min(1, (x - inside.toM) / (x - y))); }, k0 = span(P[0], P[3]), k1 = span(P[1], P[2]), M = [mix3(P[0], P[3], k0), mix3(P[1], P[2], k1)];
       for (let k = 0; k < 4; k++) inside.paint([mix3(P[0], M[0], k / 4), mix3(P[1], M[1], k / 4), mix3(P[1], M[1], (k + 1) / 4), mix3(P[0], M[0], (k + 1) / 4)]);
       if (k0 < 1 || k1 < 1) for (const t of [[M[0], M[1], P[2]], [M[0], P[2], P[3]]]) R.skin(t, [ink, ink, ink], [nn, nn, nn]); continue; } for (const t of [[0, 1, 2], [0, 2, 3]]) R.skin(t.map((q) => P[q]), [ink, ink, ink], [nn, nn, nn]); } });

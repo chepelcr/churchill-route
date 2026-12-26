@@ -47,8 +47,7 @@ function island(R, V, which = null) {
     // la piedra asoma por parches, no en todo lo parado; lo demás de la ladera es monte, con manchas amarillentas según la zona
     const stony = E.ground === "coast" || z > -2.6 && G.ridgeAt(u, v) > z - 0.6 || (v < I.cliff.v + 1.2 && u > I.cliff.u[0] - 1 && u < I.cliff.u[1] + 1) || G.wave(u / 4 + v / 7, z / 3.2 + v / 9, 23) > I.rockAt - min(0.12, s * 0.02);
     // al costado de la boca: la peña llega hasta una orilla derecha, y de ahí para afuera es sólo zacate. Sin esto, cada bloque escogía por su cuenta
-    const [su, sv, su1, sv1, sz, sz1] = I.crag.side, L = I.crag.lawn;
-    if (u > su && v > sv && u < su1 && v < sv1 && z > sz && (z < sz1 || s > 1.2)) return pick(K.rock, k);
+    const L = I.crag.lawn;
     if (u > L[0] && v > L[1] && u < L[2] && v < L[3] && z > I.landM - 0.2) return pick(K[E.ground] || K.forest, floor(q * 2));
     // la peña de la cascada es piedra por donde se le mire, con su musguito
     if ((s > 1.5 || z > I.waterM + 0.4 && s > 0.5) && G.craggy(u, v)) return q < 0.1 && s < 1 ? pick(K.moss, k) : pick(K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0));
@@ -69,8 +68,9 @@ function island(R, V, which = null) {
     const fine = G.isletOut(bu + i * B, bv + j * B) < 0.5 ? 1 : bn, a = floor(i / fine), b = floor(j / fine), k0 = a * 8000 + b; let L = blocks.get(k0 + fine * 1e8);
     if (!L) { const u = bu + (a + 0.5) * fine * B, v = bv + (b + 0.5) * fine * B, [du, dv] = G.slope(u, v, BM * 0.75), s = hypot(du, dv); const shore = [-1, 1].some((x) => [-1, 1].some((y) => G.height(u + x * fine * B * 0.7, v + y * fine * B * 0.7) < I.landM - 1));
       L = { u, v, s, steep: s > I.wallAt || shore, by: new Map(), n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), z: G.height(u, v), a, b }; blocks.set(k0 + fine * 1e8, L); }
-    const l = L.steep ? floor(z / BH) : 0; let ink1 = L.by.get(l);
-    if (!ink1) { const c = ink(L.u, L.v, L.steep ? (l + 0.5) * BH : L.z, L.s); ink1 = K.rock.includes(c) ? pick(K.rock, floor(rnd(L.a, L.b, 53 + l) * 97)) : c; L.by.set(l, ink1); }
+    // al costado de la boca de la gruta manda el pie de la pared, y no el bloque: piedra de un lado, zacate del otro
+    const l = L.steep ? floor(z / BH) : 0, u = bu + (i + 0.5) * B, v = bv + (j + 0.5) * B, [su, sv, su1, sv1, sz, sz1] = I.crag.side, side = u > su && v > sv && u < su1 && v < sv1 && z > sz && (z < sz1 || L.s > 1.2) ? (u > I.crag.foot.filter((f) => v > f[1]).at(-1)[0] ? 1 : 2) : 0, key = l + side * 1000; let ink1 = L.by.get(key);
+    if (!ink1) { const c = side === 1 ? K.rock[0] : side === 2 ? pick(K[I.biomes[G.biome(L.u, L.v, L.z)].ground] || K.forest, 0) : ink(L.u, L.v, L.steep ? (l + 0.5) * BH : L.z, L.s); ink1 = K.rock.includes(c) ? pick(K.rock, floor(rnd(L.a, L.b, 53 + l) * 97)) : c; L.by.set(key, ink1); }
     return { ink: ink1, L };
   };
   // EL FONDO DEL AGUA no va en cuadros: el agua es transparente, y un fondo a parches se ve como agua a parches. Desde la orilla el bloque se va
@@ -90,7 +90,10 @@ function island(R, V, which = null) {
     if (!near(P)) { slice([P[0], P[1], P[2]], i, j); slice([P[0], P[2], P[3]], i, j); continue; }
     // alrededor de una boca el cuadro va partido en pedacitos, y los que caen adentro no se ponen
     const m = max(6, min(24, Math.ceil((z - low) / 0.3))), g = Array.from({ length: m + 1 }, (_, y) => Array.from({ length: m + 1 }, (_, x) => at4(Q, x / m, y / m).p));
-    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) if (!cut(at4(Q, (x + 0.5) / m, (y + 0.5) / m).p)) { slice([g[y][x], g[y][x + 1], g[y + 1][x + 1]], i, j); slice([g[y][x], g[y + 1][x + 1], g[y + 1][x]], i, j); }
+// el que queda a caballo se corta por la raya misma, y no por pedacitos enteros: la orilla sale lisa
+    const c = g.map((l) => l.map((p) => cut(p))), edge = (a, b) => { let lo = 0, hi = 1; for (let k = 0; k < 6; k++) { const t = (lo + hi) / 2; if (cut(a.map((x, e) => mix(x, b[e], t)))) hi = t; else lo = t; } return a.map((x, e) => mix(x, b[e], lo)); };
+    const tri = (T) => { const out = []; T.forEach(([y, x], k) => { const [y1, x1] = T[(k + 1) % 3], a = g[y][x], b = g[y1][x1]; if (!c[y][x]) out.push(a); if (c[y][x] !== c[y1][x1]) out.push(c[y][x] ? edge(b, a) : edge(a, b)); }); if (out.length > 2) slice(out, i, j); };
+    for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { tri([[y, x], [y, x + 1], [y + 1, x + 1]]); tri([[y, x], [y + 1, x + 1], [y + 1, x]]); }
   }
   if (which === "land") return;
   // cada mata, plantada: el tronco baja hasta el suelo más hondo que toca, y las raíces, cada una hasta el suyo

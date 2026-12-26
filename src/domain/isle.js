@@ -285,6 +285,8 @@ export function isleOf(V) {
     for (const p of ends) { const gap = hypot(p[0] - tip[0], p[1] - tip[1]); if (Math.abs(p[2] - rows[a].p[2]) < 0.6 && gap < F.joinM && !(best?.gap <= gap)) best = { p, gap }; }
     return best?.p;
   };
+  /** A cuánto del medio va la baranda en la fila `q`; en la boca de la gruta, encima del tablón y por dentro del marco. */
+  const railX = (q) => (q.trail.well && q.kind === "bridge" && !q.pad ? min(q.w + F.outM, W.tunnel.halfM - 0.55) : q.w + F.outM);
   const rails = (t) => {
     out.yards(); if (fences.has(t)) return fences.get(t);
     const rows = t.rows, list = [], step = round(F.everyM * 2), hidden = (o) => o.trail.look === "hidden";
@@ -292,7 +294,7 @@ export function isleOf(V) {
     const mine = joints.filter((J) => J.arms.some((a) => a.t === t)), apart = (o, q) => mine.some((J) => J.arms.some((a) => a.t === o.trail) && hypot(q.p[0] - J.p[0], q.p[1] - J.p[1]) < J.r + 2.5);
     const shutRows = [new Set(), new Set()], ends = [];
     for (const e of [-1, 1]) {
-      const spot = (q, x = q.w + F.outM) => [q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x];
+      const spot = (q, x = railX(q)) => [q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x];
       // en la boca de un túnel la peña todavía no llega a los lados: la baranda sigue hasta que la tapa
       const bare = (q) => { const p = spot(q, q.w + F.outM + 0.4); return !hallAt(...p, q.p[2] + 0.5) && height(...p) < q.p[2] + F.highM; };
       const own = (q) => !q.pad && (q.kind === "ground" || (q.kind === "bridge" && !q.hung) || (q.kind === "tunnel" && bare(q)));
@@ -304,11 +306,11 @@ export function isleOf(V) {
       const flat = rows.map((q) => { const p = spot(q, q.w + F.outM + 0.9); return out.yards().field(...p) && Math.abs(height(...spot(q)) - q.p[2]) < 0.6 && height(...p) > q.p[2] - 1.4; });
       for (let a = 0, i = 1; i <= rows.length; i++) if (i === rows.length || flat[i] !== flat[a]) { if (i - a < F.stubRows && a && i < rows.length) flat.fill(!flat[a], a, i); a = i; }
       const good = rows.map((q, i) => own(q) && !flat[i] && shut(q) && free(q));
-      // la boca de la gruta tiene su marco de peña: los postes terminan antes de él, y de ahí la que ataja es la peña
-      const q0 = t.well && rows[rows.findIndex((q) => q.kind === "tunnel")], stop = q0 ? q0.i + Math.floor((min(...[0.4, 1.2, 2].map((z) => faceAt([...spot(q0, W.tunnel.halfM + 0.4), q0.p[2] + z], [...q0.f, 0]) ?? -5)) - 0.3) * 2) : 1e9;
+      // a la boca de la gruta la baranda llega hasta el último tablón, de los dos lados (`railX` la deja por dentro del marco)
+      const gate = t.well ? rows.findIndex((q) => q.kind === "tunnel") : -1;
+      if (gate > 0) { let a = 0; while (rows[a].pad) a++; for (let i = a; i < rows.length && i < gate + 3; i++) good[i] = i < gate; }
       for (let a = 0; a < rows.length; a++) {
         if (!good[a]) continue; let b = a; while (good[b + 1]) b++;
-        if (q0 && a < q0.i && b > stop) { for (let i = a; i <= b; i++) shutRows[e > 0 ? 1 : 0].add(i); const past = b; b = stop; if (b <= a) { a = past; continue; } }
         if (b > a) { const n = max(1, round((b - a) / step)), A = meet(rows, spot, a, 1), B = meet(rows, spot, b, -1); for (let k = 0; k < n; k++) list.push({ e, a: a + round((b - a) * k / n), b: a + round((b - a) * (k + 1) / n), endA: !k, endB: k === n - 1, A: k ? null : A, B: k === n - 1 ? B : null }); for (let i = a; i <= b; i++) shutRows[e > 0 ? 1 : 0].add(i); if (A) ends.push([A, a, e]); if (B) ends.push([B, b, e]); }
         a = b;
       }
@@ -321,7 +323,7 @@ export function isleOf(V) {
     || !onTrail(u, v).some(({ q }) => Math.abs(q.p[2] - z) < 0.6) && onTrail(u, v, F.outM).some(({ q }) => q.kind === "bridge" && q.p[2] - z > 0.7 && q.p[2] - z < 2)
     || joints.some((J) => Math.abs(J.p[2] - z) < 1.3 && hypot(u - J.p[0], v - J.p[1]) < J.r + 1 && J.sides.some(([a, b]) => toLine(u, v, a, b) < body * 0.75))
     // la del sendero, de fila a fila: así en la parte de afuera de una curva no queda ni una rendija
-    || along(u, v, wideM + F.outM + 0.8).some(({ q }) => { const n = q.trail.rows[q.i + 1], R = Math.abs(q.p[2] - z) < 1.3 && rails(q.trail); if (R && R.ends.some(([p, i, e]) => i === q.i && toLine(u, v, p, [q.p[0] + q.s[0] * e * (q.w + F.outM), q.p[1] + q.s[1] * e * (q.w + F.outM)]) < body)) return true; return R && n && [-1, 1].some((e) => { if (!R.at(q.i, e) || !R.at(q.i + 1, e)) return false; const [a, b] = [q, n].map((r) => [r.p[0] + r.s[0] * e * (r.w + F.outM), r.p[1] + r.s[1] * e * (r.w + F.outM)]); return toLine(u, v, a, b) < body; }); })
+    || along(u, v, wideM + F.outM + 0.8).some(({ q }) => { const n = q.trail.rows[q.i + 1], R = Math.abs(q.p[2] - z) < 1.3 && rails(q.trail); if (R && R.ends.some(([p, i, e]) => i === q.i && toLine(u, v, p, [q.p[0] + q.s[0] * e * railX(q), q.p[1] + q.s[1] * e * railX(q)]) < body)) return true; return R && n && [-1, 1].some((e) => { if (!R.at(q.i, e) || !R.at(q.i + 1, e)) return false; const [a, b] = [q, n].map((r) => [r.p[0] + r.s[0] * e * railX(r), r.p[1] + r.s[1] * e * railX(r)]); return toLine(u, v, a, b) < body; }); })
     || edgeAt(u, v, z, body);
   /** Las filas de `t` que van por dentro de una planicie: con campo a un lado al menos. Un cambio de menos de seis filas no cuenta. */
   const soils = new Map(), soil = (t) => { let S = soils.get(t); if (!S) { const Y = out.yards(); S = t.rows.map((q) => q.kind === "ground" && [-1, 1].some((e) => Y.field(q.p[0] + q.s[0] * e * (q.w + F.outM + 0.9), q.p[1] + q.s[1] * e * (q.w + F.outM + 0.9)))); for (let a = 0, i = 1; i <= S.length; i++) if (i === S.length || S[i] !== S[a]) { if (i - a < 6 && a && i < S.length && t.rows.slice(a, i).every((q) => q.kind === "ground")) S.fill(!S[a], a, i); a = i; } soils.set(t, S); } return S; };
@@ -359,7 +361,7 @@ export function isleOf(V) {
     const a = (n + 0.5) / FR.footN * Math.PI * 2, r = mix(FR.rM[0], FR.rM[1], rnd(n, 49)), k = 1 + rnd(n, 50) * 0.35, u = S0.at[0] + Math.cos(a) * (I.fall.wM * 0.62 + r * 0.5) * k, v = foot + Math.sin(a) * 1.9 * k; if (Math.abs(a - Math.PI * 1.5) < FR.openK || onTrail(u, v, r).length || near(u, v, C.halfM + r).length) continue;
     boulders.push([u, v, r, I.waterM + r * 0.05, 300 + n]);
   }
-  const out = { faceAt, lit, isletOut, coveOut, joints, padAt, jointAt, flume: FL, ridgeAt, craggy, boulders, onCove, soil, bare, rails, railAt, cable, cableNear, opens, halls, hallAt, hollow, floorAt, T, raw, height, near, along, onTrail, trails, caves, inside, shore, box, biome, knot, slope, wave };
+  const out = { faceAt, lit, isletOut, coveOut, joints, padAt, jointAt, flume: FL, ridgeAt, craggy, boulders, onCove, soil, bare, rails, railX, railAt, cable, cableNear, opens, halls, hallAt, hollow, floorAt, T, raw, height, near, along, onTrail, trails, caves, inside, shore, box, biome, knot, slope, wave };
   let yards = null;
   /** Las planicies que se caminan y la baranda que las bordea, con la de la costa (`isleYards.js`). */
   out.yards = () => {

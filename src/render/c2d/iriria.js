@@ -34,7 +34,7 @@ const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: sideOf(r) });
 // ── LA ISLA ──
 /** `which`: "land", sólo el terreno; "rest", lo que tiene encima (en hilos aparte cada mitad es un pedido); sin decir, todo. */
 function island(R, V, which = null) {
-  const I = V.isle, K = I.inks, G = isleOf(V), mesh = isMesh(R), n = mesh ? 1 : I.lowCells, B = I.cellM * n, T = G.T, bottom = mesh ? I.seaM + 0.4 : I.landM - 2;
+  const I = V.isle, K = I.inks, G = isleOf(V), mesh = isMesh(R), n = mesh ? 1 : I.lowCells, B = I.cellM * n, T = G.T, bottom = mesh ? I.seaM - (I.shelf.fromM - I.seaM) * I.shelf.k + 0.4 : I.landM - 2;
   const [bu, bv] = [I.cliff.u[0], I.cliff.v], [i0, i1] = [0, 2].map((e) => Math.ceil((G.box[e] - bu) / B)), [j0, j1] = [1, 3].map((e) => Math.ceil((G.box[e] - bv) / B));
   // LA BOCA DE UN TÚNEL, del tren o de un sendero: el cuadro que topa con él se parte, y los pedacitos que caen adentro no se ponen
   const cut = cutter(V, "land"), near = (P) => holes(V).some(([a, b, c, d, e, f]) => max(P[0][0], P[2][0]) > a && min(P[0][0], P[2][0]) < d && max(P[0][1], P[2][1]) > b && min(P[0][1], P[2][1]) < e && max(...P.map((p) => p[2])) > c && min(...P.map((p) => p[2])) < f);
@@ -46,6 +46,10 @@ function island(R, V, which = null) {
     const E = I.biomes[G.biome(u, v, z)], beach = z < I.landM - 0.35;
     // la piedra asoma por parches, no en todo lo parado; lo demás de la ladera es monte, con manchas amarillentas según la zona
     const stony = E.ground === "coast" || z > -2.6 && G.ridgeAt(u, v) > z - 0.6 || (v < I.cliff.v + 1.2 && u > I.cliff.u[0] - 1 && u < I.cliff.u[1] + 1) || G.wave(u / 4 + v / 7, z / 3.2 + v / 9, 23) > I.rockAt - min(0.12, s * 0.02);
+    // al costado de la boca: la peña llega hasta una orilla derecha, y de ahí para afuera es sólo zacate. Sin esto, cada bloque escogía por su cuenta
+    const [su, sv, su1, sv1, sz, sz1] = I.crag.side, L = I.crag.lawn;
+    if (u > su && v > sv && u < su1 && v < sv1 && z > sz && (z < sz1 || s > 1.2)) return pick(K.rock, k);
+    if (u > L[0] && v > L[1] && u < L[2] && v < L[3] && z > I.landM - 0.2) return pick(K[E.ground] || K.forest, floor(q * 2));
     // la peña de la cascada es piedra por donde se le mire, con su musguito
     if ((s > 1.5 || z > I.waterM + 0.4 && s > 0.5) && G.craggy(u, v)) return q < 0.1 && s < 1 ? pick(K.moss, k) : pick(K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0));
     if (s > I.bareK[1] + q * 0.5 && stony) return pick(z < I.landM - 0.4 ? K.sand : K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0));
@@ -57,17 +61,23 @@ function island(R, V, which = null) {
   const knot = (i, j) => { const z = G.knot(i * n, j * n), du = (G.knot((i + 1) * n, j * n) - G.knot((i - 1) * n, j * n)) / B / 2, dv = (G.knot(i * n, (j + 1) * n) - G.knot(i * n, (j - 1) * n)) / B / 2; return { p: [bu + i * B, bv + j * B, z], n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), s: hypot(du, dv) }; };
   const at4 = (Q, x, y) => { const m = (k) => (x > y ? k(Q[0]) + x * (k(Q[1]) - k(Q[0])) + y * (k(Q[2]) - k(Q[1])) : k(Q[0]) + y * (k(Q[3]) - k(Q[0])) + x * (k(Q[2]) - k(Q[3]))); return { p: [0, 1, 2].map((e) => m((q) => q.p[e])), n: [0, 1, 2].map((e) => m((q) => q.n[e])), s: m((q) => q.s) }; };
   // TODO EL SUELO VA EN CUADROS, como la peña de adentro del cerro: cada uno de un solo tono y con su propia cara
+  // (la orilla del mar también se parte por alto: arena arriba, arrecife abajo, y la raya entre los dos sale pareja)
   // CADA BLOQUE MIDE `blockM`: en lo plano, de lado a lado; en una pared, a lo largo de ella y de alto, así que ninguno sale delgadito aunque el
   // terreno vaya parado o doblado. El tono y la cara son los del bloque, no los del pedacito que se arma
   const [BM, BH] = I.blockM, blocks = new Map(), bn = max(1, round(BM / B));
   const block = (i, j, z) => {
     const fine = G.isletOut(bu + i * B, bv + j * B) < 0.5 ? 1 : bn, a = floor(i / fine), b = floor(j / fine), k0 = a * 8000 + b; let L = blocks.get(k0 + fine * 1e8);
-    if (!L) { const u = bu + (a + 0.5) * fine * B, v = bv + (b + 0.5) * fine * B, [du, dv] = G.slope(u, v, BM * 0.75), s = hypot(du, dv); L = { u, v, s, steep: s > I.wallAt, by: new Map(), n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), z: G.height(u, v), a, b }; blocks.set(k0 + fine * 1e8, L); }
+    if (!L) { const u = bu + (a + 0.5) * fine * B, v = bv + (b + 0.5) * fine * B, [du, dv] = G.slope(u, v, BM * 0.75), s = hypot(du, dv); const shore = [-1, 1].some((x) => [-1, 1].some((y) => G.height(u + x * fine * B * 0.7, v + y * fine * B * 0.7) < I.landM - 1));
+      L = { u, v, s, steep: s > I.wallAt || shore, by: new Map(), n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), z: G.height(u, v), a, b }; blocks.set(k0 + fine * 1e8, L); }
     const l = L.steep ? floor(z / BH) : 0; let ink1 = L.by.get(l);
     if (!ink1) { const c = ink(L.u, L.v, L.steep ? (l + 0.5) * BH : L.z, L.s); ink1 = K.rock.includes(c) ? pick(K.rock, floor(rnd(L.a, L.b, 53 + l) * 97)) : c; L.by.set(l, ink1); }
     return { ink: ink1, L };
   };
-  const slab = (P, i, j) => { const { ink, L } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [ink, ink, ink], [L.n, L.n, L.n]); };
+  // EL FONDO DEL AGUA no va en cuadros: el agua es transparente, y un fondo a parches se ve como agua a parches. Desde la orilla el bloque se va
+  // fundiendo en una sola tinta que cambia con la hondura: arena mojada, y lo hondo
+  const { levelAt } = isleWaters(V), hex = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), melt = (a, b, k) => k <= 0 ? a : k >= 1 ? b : "#" + hex(a).map((x, e) => round(x + (hex(b)[e] - x) * k).toString(16).padStart(2, "0")).join("");
+  const under = (p, own) => { const lv = max(levelAt(p[0], p[1]), I.shelf.wetM), d = lv - p[2]; return d < -0.35 ? own : melt(own, melt(K.bed[0], K.bed[1], d / 1.8), (d + 0.35) / 0.4); };
+  const slab = (P, i, j) => { const { ink, L } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length), c = P.map((p) => under(p, ink)); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [L.n, L.n, L.n]); };
   // en una pared, el triángulo se parte a los altos donde cambia de bloque
   const slice = (P, i, j) => {
     const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, zs[0]).L.steep) { slab(P, i, j); return; }

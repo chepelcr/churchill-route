@@ -289,3 +289,10 @@ test("de la laguna se sube a la casa por la gruta de la cascada: cada paso se pu
   for (let q = 0; q < list.length && !left; q++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = list[q][0] + a, j = list[q][1] + b, u = i * st, v = j * st; if (seen.has(key(i, j)) || Math.hypot(u - H.at[0], v - H.at[1]) > 10 || !standsAt(u, v, H.floorM + 0.06, 0.4, 0.5)) continue; seen.add(key(i, j)); list.push([i, j]); left ||= Math.hypot(u - out[0], v - out[1]) < 0.5; }
   assert.ok(left, "de la escalera no se llega a la puerta");
 });
+
+test("la versión liviana de lejos no pierde caras: sin huecos en el terreno", async () => {
+  const { lighter } = await import("../src/render/three/geometry.js"), n = 160, P = [], at = (i, j) => [i, Math.sin(i * 0.3) + Math.cos(j * 0.2), j];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) P.push(...at(i, j), ...at(i + 1, j), ...at(i + 1, j + 1), ...at(i, j), ...at(i + 1, j + 1), ...at(i, j + 1));
+  const N = new Float32Array(P.length).fill(1), out = lighter(new Float32Array(P), N, N, 0.5);
+  assert.equal(out.positions.length, P.length);
+});

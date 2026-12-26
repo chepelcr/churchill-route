@@ -222,7 +222,7 @@ export function lighter(P, N, C, cellM) {
     at[v] = id; hits[id]++;
     const s = id * 9; for (let k = 0; k < 3; k++) { sum[s + k] += P[o + k] - box[k]; sum[s + 3 + k] += N[o + k]; sum[s + 6 + k] += C[o + k]; }
   }
-  const long2 = (cellM * 3) ** 2, seen = new Set(), p = new Float32Array(P.length), n = new Float32Array(P.length), c = new Float32Array(P.length); let to = 0;
+  const long2 = (cellM * 3) ** 2, seen = new Map(), p = new Float32Array(P.length), n = new Float32Array(P.length), c = new Float32Array(P.length); let to = 0;
   const side = (a, b) => (P[a] - P[b]) ** 2 + (P[a + 1] - P[b + 1]) ** 2 + (P[a + 2] - P[b + 2]) ** 2;
   for (let t = 0; t < count; t++) {
     const o = t * 9, a = at[t * 3], b = at[t * 3 + 1], d = at[t * 3 + 2];
@@ -232,8 +232,9 @@ export function lighter(P, N, C, cellM) {
       to += 9; continue;
     }
     // la misma cara dos veces (las hojas dobles, dos vueltas de una pared) se pone una
-    const lo = Math.min(a, b, d), hi = Math.max(a, b, d), key = (lo * 2097152 + (a + b + d - lo - hi)) + hi / 4194304;
-    if (seen.has(key)) continue; seen.add(key);
+    const lo = Math.min(a, b, d), hi = Math.max(a, b, d), key = lo * 2097152 + (a + b + d - lo - hi), had = seen.get(key);
+    // (los tres vértices en un solo número no caben: dos caras vecinas salían iguales, y donde iba una quedaba un hueco)
+    if (had) { if (had.includes(hi)) continue; had.push(hi); } else seen.set(key, [hi]);
     for (const id of [a, b, d]) {
       const s = id * 9, h = hits[id], l = Math.sqrt(sum[s + 3] ** 2 + sum[s + 4] ** 2 + sum[s + 5] ** 2);
       for (let k = 0; k < 3; k++) {

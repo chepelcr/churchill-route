@@ -239,7 +239,8 @@ export function isleOf(V) {
     for (const { r, d, z } of FL.near(u, v, 9)) if (r.low) h = min(h, z - 0.7 + max(0, d - 1.7) * 0.9); else if (!r.fall) h = min(h, z - FL.F.underM + max(0, d - FL.F.halfM) * FL.F.bankK);
     // y la vía manda sobre todo lo demás
     for (const q of N) if (!inside[q.i] && !(cave < q.d && h > q.z + 1)) h = min(h, q.z - C.underM + max(0, q.d - C.halfM) * C.bankK);
-    return h;
+    // LA ORILLA sigue bajando por debajo del mar (`shelf`): si termina a su mismo alto, el agua la corta a parches
+    return h < I.shelf.fromM ? h - (I.shelf.fromM - h) * I.shelf.k : h;
   };
   // EL TERRENO ES UNA MALLA SUAVE de `cellM`: el alto de cada nudo, y entre nudo y nudo los mismos dos triángulos que se pintan. Al
   // lado de la vía y de los senderos el nudo toma lo más bajo de lo que lo rodea, para que ninguna loma les estorbe
@@ -465,7 +466,7 @@ export function forest(V) {
   // ni un tronco parado en la boca de una cueva, donde el cerro todavía es delgado
   const mouth = (u, v, z) => G.along(u, v, I.walk.tunnel.halfM + 1.6).some(({ q, z: at }) => q.kind === "tunnel" && z - at < I.walk.tunnel.heightM + 4.5 && z - at > -2);
   const add = (kind, u, v, k, steep = false) => {
-    const S = I.trees[kind], h = mix(...S.hM, k), r = mix(...S.rM, k), z = G.height(u, v), K = I.cliff, wades = S.wades && z > I.seaM + 1.5;
+    const S = I.trees[kind], h = mix(...S.hM, k), r = mix(...S.rM, k), z = G.height(u, v), K = I.cliff, wades = S.wades && z > I.seaM - 0.8;
     if (signsOf(V).some((q) => Math.hypot(q.p[0] - u, q.p[1] - v) < r + 1.6)) return false;
     if (F.deck.some(([a, b, edge]) => u > a - r && u < b + r && v - r * 1.3 < edge + 0.4)) return false;
     if (G.yards().fenced(u, v, (S.trunkM || 0.3) + 0.6)) return false;

@@ -10,7 +10,7 @@ const near = (p, at, r) => at ? max(0, 1 - hypot(p[0] - at[0], p[1] - at[1]) / r
 
 /** Una poza: anillos alrededor de su centro. `foot`: dónde le cae el agua, que ahí hierve. */
 export function pond({ at, rM }, z, foot, footM, speed = 0.3) {
-  const P = [], Q = [], n = 28, m = 7;
+  const P = [], Q = [], n = 56, m = 14;
   for (let j = 0; j <= m; j++) {
     const row = [], q = [];
     for (let i = 0; i <= n; i++) { const a = i / n * TAU, k = j / m, p = [at[0] + cos(a) * (rM[0] + 0.7) * k, at[1] + sin(a) * (rM[1] + 0.7) * k, z]; row.push(p); q.push([p[0], p[1], (1 - k) * rM[1], near(p, foot, footM)]); }
@@ -73,15 +73,21 @@ export function isleWaters(V) {
   const water = [pond(S, S.zM, null, 1, 0.25), ribbon(mouth, 1.6, 0), ribbon(drop([S.at[0], lip], [0, -1], F.outM, S.zM, z, F.wM, F.wM * 1.18), F.fallMS, 1, 10), pond(I.pool, z, foot, F.boilM)];
   // el río, hasta el borde de la lagunita, y el saltico con que cae en ella
   const inEnd = (p) => hypot((p[0] - E.at[0]) / E.rM[0], (p[1] - E.at[1]) / E.rM[1]) < 0.98, way = curve(I.river.points), stop = way.findIndex(inEnd), run = way.slice(0, stop), w = I.river.wM + 1.4;
-  water.push(ribbon(run.map((p, i) => [...p, z - 0.03, mix(w, E.stepM, max(0, 1 - (run.length - 1 - i) / 5)), i > run.length - 3 ? 0.4 : 0]), I.river.flowMS, 0));
+  water.push(ribbon(run.map((p, i) => [...p, z - 0.03, mix(w, E.stepM, max(0, 1 - (run.length - 1 - i) / 5)), i > run.length - 3 ? 0.4 : 0]), I.river.flowMS, 0, 14));
   const a = run.at(-1), b = run.at(-2), l = hypot(a[0] - b[0], a[1] - b[1]), d = [(a[0] - b[0]) / l, (a[1] - b[1]) / l], out = 1.1, foot2 = [a[0] + d[0] * out, a[1] + d[1] * out];
   water.push(ribbon(drop(a, d, out, z - 0.03, E.waterM, E.stepM, E.stepM * 1.1, 6), 3.4, 1), pond(E, E.waterM, foot2, 2.6));
   // el río que sigue por la costa hasta la laguna de la Tuca Loca, que la pinta su propio juego
   const way2 = curve(I.creek.points.map((p) => p.slice(0, 2))), end = way2.length - 1, zAt = (i) => { const q = i / 5, k = min(I.creek.points.length - 2, Math.floor(q)); return mix(I.creek.points[k][2], I.creek.points[k + 1][2], q - k); };
-  water.push(ribbon(way2.map((p, i) => [p[0], p[1], zAt(i), I.creek.wM + 1.2, i < 3 || i > end - 5 ? 0.3 : 0]), I.creek.flowMS, 0));
+  water.push(ribbon(way2.map((p, i) => [p[0], p[1], zAt(i), I.creek.wM + 1.2, i < 3 || i > end - 5 ? 0.3 : 0]), I.creek.flowMS, 0, 14));
   // lo que no cae sabe cuánta agua tiene debajo: el terreno está excavado ahí, y con eso se ve el fondo y dónde termina, igual que en el mar
-  const G = isleOf(V); for (const s of water) if (!s.fall) { s.bed = true; s.P.forEach((row, j) => row.forEach((p, i) => { s.Q[j][i][2] = p[2] - G.height(p[0], p[1]); })); }
-  const res = { water, light: [lightTunnel(V), ...lightPortal(V)], feet: [[...foot, z, F.wM], [...foot2, E.waterM, E.stepM]] };
+  // (la hondura se promedia alrededor: el suelo va en cuadros, y el agua tiene que pasar de clara a honda sin escalones)
+  const G = isleOf(V), over = new Map(), soft = (u, v) => { let h = G.height(u, v) * 2; for (let k = 0; k < 6; k++) h += G.height(u + cos(k / 6 * TAU) * 0.9, v + sin(k / 6 * TAU) * 0.9); return h / 8; };
+  for (const s of water) if (!s.fall) {
+    s.bed = true;
+    s.P.forEach((row, j) => row.forEach((p, i) => { s.Q[j][i][2] = p[2] - soft(p[0], p[1]); if (p[2] < I.waterM + 1) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const k = (round(p[0]) + a) * 4000 + round(p[1]) + b; over.set(k, max(over.get(k) ?? -99, p[2])); } }));
+  }
+  // `levelAt`: a qué alto está el agua dulce que cubre un punto, o la que tiene al lado
+  const res = { levelAt: (u, v) => over.get(round(u) * 4000 + round(v)) ?? -99, water, light: [lightTunnel(V), ...lightPortal(V)], feet: [[...foot, z, F.wM], [...foot2, E.waterM, E.stepM]] };
   cache.set(V, res);
   return res;
 }

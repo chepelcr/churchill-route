@@ -53,6 +53,8 @@ export function applyLook(material, kind) {
           // el dibujo del suelo también se toma por cuadritos: así una mancha, o donde se juntan el zacate y la arena, no sale borrosa
           vec2 wx = dFdx(vLampWorld.xz), wy = dFdy(vLampWorld.xz), ux = dFdx(vMapUv), uy = dFdy(vMapUv); float det = wx.x * wy.y - wx.y * wy.x, px = max(length(wx), length(wy));
           blockK = uLookK * lookSoil(diffuseColor.rgb);
+          ${K.shore ? `// debajo del agua el fondo es parejo: es transparente, y a parches se vería el agua a parches
+          blockK *= smoothstep(-0.2, 0.1, vLampWorld.y - ${f(MEAN_M)} - uTide);` : ""}
           float near = 1.0 - smoothstep(0.3, 0.7, px / ${f(LOOK.blocks.smallM)});
           if (blockK * near > 0.0 && abs(det) > 1e-9) {
             vec2 to = (floor(vLampWorld.xz / ${f(LOOK.blocks.smallM)}) + 0.5) * ${f(LOOK.blocks.smallM)} - vLampWorld.xz, k = vec2(to.x * wy.y - to.y * wy.x, to.y * wx.x - to.x * wx.y) / det;

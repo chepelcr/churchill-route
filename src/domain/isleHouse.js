@@ -12,6 +12,8 @@ export const inHouse = (u, v) => fromDoor(u, v).r < H.rM;
 // LA ESCALERA DE CARACOL que sube de la caverna al centro de la casa (`trails` → `cascada.well`)
 export const WELL = FERIA.iriria.view3d.isle.trails.find((t) => t.well).well;
 const RAD = Math.PI / 180, END = WELL.fromDeg + WELL.turnDeg;
+/** El rumbo de la última grada, en grados. */
+export const WELL_END = END;
 /** Los puntos de sus gradas, desde el alto `z0`, para `isleTrails.js → trailLine`. */
 export function wellPoints(w, z0) {
   const n = Math.round(w.turnDeg / 20); return [...Array.from({ length: n + 1 }, (_, i) => { const a = (w.fromDeg + w.turnDeg * i / n) * RAD; return [w.at[0] + Math.cos(a) * w.rM, w.at[1] + Math.sin(a) * w.rM, z0 + (w.topM - z0) * i / n]; }), ...w.out];
@@ -30,7 +32,7 @@ export function houseHits(u, v, body, f = H.floorM) {
   if (out > 0 && Math.abs(off) < DW / 2 - BODY.headM && r > coneR(BODY.topM) - BODY.headM - 0.2) return false;   // la puerta
   return r > coneR(BODY.topM) - BODY.headM
     // la baranda del hueco: desde el piso sólo se baja por la última grada
-    || f > H.floorM - 0.3 && !!wellGap(u, v, body) && wellGap(u, v, body).a > 28;
+    || f > H.floorM - 0.3 && !!wellGap(u, v, body) && (wellGap(u, v, body).a > 28 || wellGap(u, v, body).a > 4 && wellGap(u, v, body).r > WELL.holeM - body);
 }
 /** El techo encima de (u, v), sobre el piso de la casa; null si no se está adentro. */
 export function houseRoof(u, v) {
@@ -49,4 +51,10 @@ export function houseBlocks(u, v, z, who = null) {
 export function doorOpen(u, v) {
   const { out, off } = fromDoor(u, v), k = Math.max(0, Math.min(1, (H.openM[1] - Math.hypot(out - H.rM, off)) / (H.openM[1] - H.openM[0])));
   return k * k * (3 - 2 * k);
+}
+
+/** Por la escalera de caracol: ¿se le mete el tronco a la cabeza, o la pared del pozo? Con los pies a `f`. */
+export function wellHits(u, v, f) {
+  const r = Math.hypot(u - WELL.at[0], v - WELL.at[1]);
+  return r < WELL.trunkM * 1.16 + BODY.headM || f + BODY.topM > WELL.shaftM && f < H.floorM - 0.3 && r > WELL.holeM - BODY.headM;
 }

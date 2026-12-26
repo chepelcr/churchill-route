@@ -2,7 +2,7 @@
 // el mundo; `tools/test-isle.mjs` la recorre entera por los pisos de verdad.
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { flumePosts, forest, garden, inTree, isleOf, postHits, signsOf, speakers } from "./isle.js";
-import { houseHits } from "./isleHouse.js";
+import { houseHits, wellHits } from "./isleHouse.js";
 
 const V = FERIA.iriria.view3d, I = V.isle, { hypot, floor, sqrt, max, cos, sin, PI } = Math;
 const B = I.walk.body, TUBE = I.walk.tunnel, wallAt = (h) => TUBE.halfM * sqrt(max(0, 1 - (h / TUBE.heightM) ** 2));
@@ -49,6 +49,7 @@ export function standsAt(u, v, z, body, gap) {
   if (path && G.near(u, v, 1.3).some((q) => q.z - f < 2 && q.z - f > -0.6)) return false;
   if (G.railAt(u, v, f, gap) || inRock(u, v, f)) return false;
   if (postHits(V, u, v, f)) return false;
+  if (path && G.onTrail(u, v, -body * 0.4).some(({ q, z }) => q.well && Math.abs(z - f) < 0.6) && wellHits(u, v, f)) return false;
   if (Math.abs(f - I.house.floorM) < 3 && houseHits(u, v, body, f)) return false;
   // por donde pasan las góndolas a ras del suelo, no
   const O = G.cableNear(u, v, 2.7 + body); if (O && O.q.kind === "air" && O.q.p[2] - f < 2.4 && f - O.q.p[2] < 3.4) return false;

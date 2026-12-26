@@ -34,6 +34,14 @@ export function mixArm(a, b, k, keep = null) {
   const near = b.dist < a.dist ? 1 - (1 - k) ** 1.7 : k ** 1.7, up = mix3(a.up, b.up, k), l = hypot(...up) || 1;
   return { p: mix3(a.p, b.p, near), yaw: a.yaw + d * k, pitch: mix(a.pitch, b.pitch, k), dist: mix(a.dist, b.dist, near), fov: mix(a.fov, b.fov, k), up: up.map((v) => v / l) };
 }
+/** DE UNA VISTA A OTRA YENDO MONTADO (los ojos y «verte montado»): se mezclan en el marco del asiento `F` { p (px, px, m), f, s, up }, así que el
+ *  juego puede ir dando vueltas o de cabeza y la cámara sólo da la media vuelta que le toca, siempre por el mismo lado. */
+export function swapPose(a, b, k, F, ppm, keep) {
+  const axes = [F.f, F.s, F.up], o = F.p, dot = (d, e) => d[0] * e[0] + d[1] * e[1] + d[2] * e[2];
+  const local = (q) => { const m = (p) => { const d = [(p[0] - o[0]) / ppm, (p[1] - o[1]) / ppm, p[2] - o[2]]; return axes.map((e) => dot(d, e)); }; return { eye: m(q.eye), aim: m(q.aim), up: axes.map((e) => dot(q.up || [0, 0, 1], e)), fovDeg: q.fovDeg }; };
+  const q = poseOf(mixArm(armOf(local(a), 1, 0), armOf(local(b), 1), k, keep), 1), dir = (d) => [0, 1, 2].map((i) => axes[0][i] * d[0] + axes[1][i] * d[1] + axes[2][i] * d[2]), at = (p) => { const d = dir(p); return [o[0] + d[0] * ppm, o[1] + d[1] * ppm, o[2] + d[2]]; };
+  return { eye: at(q.eye), aim: at(q.aim), up: dir(q.up), fovDeg: q.fovDeg, free: 1 };
+}
 /** El brazo que sigue a alguien: se acerca a `want` sin saltar. El punto va con la persona; su alto y el giro, suaves. */
 export function followArm(cam, want, dt, K) {
   const k = (rate) => 1 - exp(-rate * min(0.1, max(0, dt)));

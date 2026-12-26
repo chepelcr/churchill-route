@@ -843,7 +843,7 @@
         "villa": {"heightM": 72, "holdS": 0, "durationS": 2.4, "fovDeg": 66},
         "feria": {"heightM": 118, "offM": [22, 40], "holdS": 1.1, "durationS": 5.4, "fovDeg": 66}},
       "mount": {"_": "SUBIRSE Y BAJARSE DE UN JUEGO (`cameras/rideCamera.js`), los de la feria y el carrusel de la villa: el ojo va `backM` detrás de la persona (`closeM` mientras se sienta o se para: del portón para adentro), mirando a `pivotM` de sus pies y `downDeg` hacia abajo; `sideDeg`, cuánto se corre al lado, por encima del hombro, para ver a dónde va; `frontDeg` es cuánto se corre hacia su cara cuando se sienta de lado. `turnRate`/`turnDegS`, con qué ganas y a qué velocidad tope gira; `liftRate`, cómo sube las gradas; `insideS`, lo que tarda en meterse a sus ojos (y en salir); `outS`, en irse a la vista de afuera; `handoffS`, en devolverle la cámara a quien camina. `signM`: a cuántos metros de un portón el ojo empieza a agacharse para pasar por debajo de su letrero, y a cuántos ya va agachado (`signGapM` por debajo). `outUpK`: qué tan alta va la vista de afuera, sobre la de cada juego.",
-        "backM": 4.4, "closeM": 3.3, "pivotM": 1.45, "downDeg": 6, "sideDeg": 15, "frontDeg": 40, "fovDeg": 58, "turnRate": 3.2, "turnDegS": 110, "liftRate": 7, "zoomRate": 3.5, "insideS": 1.7, "outS": 1.4, "handoffS": 1, "signM": [6, 2.6],
+        "backM": 4.4, "closeM": 3.3, "pivotM": 1.45, "downDeg": 6, "sideDeg": 15, "frontDeg": 40, "fovDeg": 58, "turnRate": 3.2, "turnDegS": 110, "liftRate": 7, "zoomRate": 3.5, "insideS": 1.7, "outS": 1.4, "swapS": 0.9, "handoffS": 1, "signM": [6, 2.6],
         "signGapM": 0.45,
         "outUpK": 0.62},
       "drone": {"maxSpeed": 14, "maxClimb": 8, "maxAccel": 6, "responseS": 0.55, "maxYawRateDeg": 70, "yawResponseS": 0.35,

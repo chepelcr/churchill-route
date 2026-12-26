@@ -205,6 +205,8 @@
   },
   "onFoot": {
     "_note": "BAJARSE A RECORRER EL PARQUE O LA FERIA. En Recorrer ciudad, con el vehículo parado cerca del Parque Mora y Cañas o en el campo ferial del Paseo, se ofrece bajarse; el sim sólo levanta la oferta y la UI la contesta. Medidas en METROS y METROS POR SEGUNDO.",
+    "_stairLook": "EN LA ESCALERA DE CARACOL de la isla la cámara va sola detrás de quien camina: `rate`, qué tan rápido se acomoda; `waitS`, cuánto espera después de moverla con el dedo; `pitch`, cuánto mira hacia abajo.",
+    "stairLook": { "rate": 3.2, "waitS": 0.7, "pitch": 0.24 },
     "offerEnterM": 6,
     "offerLeaveM": 12,
     "_offerZone": "distancia al suelo del parque (`W.CENTRO → mora.own`). Se entra a 6 m y se sale a 12: con un solo radio la oferta parpadea en el borde, el mismo problema que el muelle resolvió con un flanco.",

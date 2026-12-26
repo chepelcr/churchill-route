@@ -22,12 +22,11 @@ export function groundOf(V) {
     // la piedra asoma por parches, no en todo lo parado; lo demás de la ladera es monte, con manchas amarillentas según la zona
     const stony = E.ground === "coast" || z > -2.6 && G.ridgeAt(u, v) > z - 0.6 || (v < I.cliff.v + 1.2 && u > I.cliff.u[0] - 1 && u < I.cliff.u[1] + 1) || G.wave(u / 4 + v / 7, z / 3.2 + v / 9, 23) > I.rockAt - min(0.12, s * 0.02);
     // al costado de la boca: la peña llega hasta una orilla derecha, y de ahí para afuera es sólo zacate. Sin esto, cada bloque escogía por su cuenta
-    const L = I.crag.lawn;
-    if (u > L[0] && v > L[1] && u < L[2] && v < L[3] && z > I.landM - 0.2) return [K[E.ground] || K.forest, floor(q * 2), true];
+    if (z > I.landM - 0.2 && I.crag.lawns.some((L) => u > L[0] && v > L[1] && u < L[2] && v < L[3])) return [K[E.ground] || K.forest, floor(q * 2), true];
     // la peña de la cascada es piedra por donde se le mire, con su musguito
     if ((s > 1.5 || z > I.waterM + 0.4 && s > 0.5) && G.craggy(u, v)) return q < 0.1 && s < 1 ? [K.moss, k, true] : [K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0), true];
     if (s > I.bareK[1] + q * 0.5 && stony) return [z < I.landM - 0.4 ? K.sand : K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0)];
-    if (beach) return [E.ground === "mud" ? K.mud : K.sand, k, true];
+    if (beach) return [K[E.shore] || K.sand, k, true];
     if (s > I.bareK[0] + q * 0.4 && stony) return [E.ground === "coast" ? K.sand : K.earth, k];
     const warm = G.wave(u / 11, v / 11 + z / 8, 24) + (q - 0.5) * 0.16; if (E.warm && warm > I.warmAt) return [K[E.warm], k];
     return [s > I.bareK[0] * 0.55 + q * 0.3 ? K[`${E.ground}Fringe`] || (E.ground === "coast" ? K.coast : K.fringe) : K[z > I.house.floorM - 2 ? E.high : E.ground], k];

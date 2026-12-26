@@ -13,7 +13,7 @@ import { PX_PER_M as ppm } from "../domain/units.js";
 import { FACING_OFFSET, attractionContact, contactR } from "./attractionContact.js";
 import { advanceLines, closeLines, inYourWay, joinLine, openTo, shortK, stepTo, tailOf } from "./feriaGuests.js";
 import { beyond, gatesOf } from "./feriaGates.js";
-import { RIDES, toWorld } from "./feriaTrip.js";
+import { RIDES, floorAt, toWorld } from "./feriaTrip.js";
 import { advanceIsle, arrive, closeIsle, isleFull, seedIsle, terminalOk } from "./isleLife.js";
 import { advanceRaver, raveSpots } from "./rave.js";
 import { pedestrians, state } from "./state.js";
@@ -177,13 +177,15 @@ function backFromRide(pe, ride, to) {
 }
 
 // ── CADA PASO ──
-const blocked = (pe) => (x, y) => inYourWay(pe)?.(x, y);
+// la orilla del tablado: por ahí no se corta camino, que abajo está la playa (sólo se mide fuera de lo despejado)
+const edge = (pe, x, y) => !clearAt(x, y) && Math.abs(floorAt(x, y) - floorAt(pe.x, pe.y)) > 0.5;
+const blocked = (pe) => (x, y) => inYourWay(pe)?.(x, y) || edge(pe, x, y);
 /** De camino por entre los que bailan: se les hace a un lado. */
 function weave(pe, dt) {
   for (const s of life.spots) {
     const o = s.pe; if (!o || o === pe || !o.rave) continue;
     const dx = pe.x - o.x, dy = pe.y - o.y, d = hypot(dx, dy), gap = L.weaveM * ppm;
-    if (d < gap && d > 1e-3) { const k = min(gap - d, dt * L.weaveMS * ppm) / d; pe.x += dx * k; pe.y += dy * k; }
+    if (d < gap && d > 1e-3) { const k = min(gap - d, dt * L.weaveMS * ppm) / d, x = pe.x + dx * k, y = pe.y + dy * k; if (!edge(pe, x, y)) { pe.x = x; pe.y = y; } }
   }
 }
 function follow(g, lead, dt) {

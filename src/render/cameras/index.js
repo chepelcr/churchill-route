@@ -8,7 +8,7 @@ import FERIA from "../c2d/feriaAssets.json" with { type: "json" };
 import { attractionContact } from "../../game/attractionContact.js";
 import { gameEye } from "../camera.js";
 import { followRide } from "./rideFollow.js";
-import { armOf, followArm, mixArm, poseOf, turn } from "./rideCamera.js";
+import { armOf, followArm, mixArm, poseOf, swapPose, turn } from "./rideCamera.js";
 import { duration as lightDuration } from "../../domain/villaLights.js";
 // LAS CÁMARAS — un contrato, varios modos y un director que los mezcla (`effects.json → view3d`).
 //
@@ -184,6 +184,13 @@ function feriaPose(walk, trip, dt) {
     const q = followRide({ V: ride.V, M: trip.M, seat: trip.seat, F: trip.seatFrame, orbit: trip.orbit, zoom: 1 / Math.max(0.7, Math.min(1.5, gameState.walkZoom || 1)), dt, mem: (trip.follow ??= {}),
       clear: (p) => { const [x, y] = toWorld(ride, p); return !(W.ATTRACTIONS || []).some((B) => B !== ride.A && (FERIA[B.kind]?.view3d?.topM || 0) > p[2] - 1 && attractionContact(B, { x, y }, ppm * 0.6, ppm)); } });
     const seen = { eye: toWorld(ride, q.eye), aim: toWorld(ride, q.aim), up: dirToWorld(ride, q.up), fovDeg: q.fovDeg };
+    // de los ojos a verse montado, o al revés: derecho de una a la otra, sin pasar por la plataforma
+    if (trip.inside > 0) {
+      const F = trip.seatFrame, feet = toWorld(ride, F.p), mid = swapPose(seatPose(walk, trip, dt), seen, smooth(trip.out / (trip.out + trip.inside)), { p: feet, f: dirToWorld(ride, F.f), s: dirToWorld(ride, F.s), up: dirToWorld(ride, F.up) }, ppm, (trip.turns.swap ??= {})), all = Math.min(1, trip.out + trip.inside);
+      if (all >= 0.999) return mid;
+      return { ...blendPose(poseOf(arm, ppm), mid, smooth(all)), free: 1 };
+    }
+    if (trip.turns.swap) trip.turns.swap.d = null;
     if (trip.out >= 1) return { ...seen, free: 1 };
     if (seen.up[2] < 0.35) return { ...blendPose(poseOf(arm, ppm), seen, smooth(trip.out)), free: 1 };
     const out = armOf(seen, ppm);

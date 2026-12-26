@@ -75,6 +75,12 @@ export function isletFooting(x, y, body) {
   return !solidsNear(...p).some((s) => (s[4] ? inTree(V, s[4], ...p, Y.topM) : hypot(p[0] - s[0], p[1] - s[1]) < s[2] + body));
 }
 const toLine = ([u, v], a, b) => { const du = b[0] - a[0], dv = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return hypot(u - a[0] - du * k, v - a[1] - dv * k); };
+/** Hacia dónde sube la ESCALERA DE CARACOL donde está parado quien pisa a `z` (rumbo del mundo), o null si no va por ella. */
+export function stairHeading(x, y, z) {
+  const p = onIsle(x, y); if (!p || hypot(p[0] - WELL.at[0], p[1] - WELL.at[1]) > WELL.holeM) return null;
+  const h = z - isleLevel(), q = isleOf(V).along(...p, 1.4).filter(({ q }) => q.well && Math.abs(q.p[2] - h) < 1.2).sort((a, b) => a.d - b.d)[0]?.q; if (!q) return null;
+  const f = frameOf(); return Math.atan2(q.f[0] * f.s + q.f[1] * f.c, q.f[0] * f.c - q.f[1] * f.s);
+}
 /** El escalón que se sube: por el monte, el de una piedra. */
 export const isleRise = (x, y) => (onIsle(x, y) ? I.stepM : 0);
 

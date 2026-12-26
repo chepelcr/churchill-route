@@ -190,8 +190,10 @@ export function updateFeriaVisit(walk, dt, want) {
   // de que se pare; `out` se va a la vista de afuera. Con movimiento reducido, de afuera todo el rato
   const C = EFFECTS.view3d.cameras.mount, aboard = trip.stage === "ride" || trip.stage === "brake" || (trip.stage === "board" && trip.k >= 1);
   const ease = (v, on, s) => clamp(v + (on ? dt : -dt) / s, 0, 1);
-  trip.out = ease(trip.out, trip.fixed ? trip.stage !== "away" : aboard && trip.view !== "seat", C.outS);
-  trip.inside = ease(trip.inside, trip.view === "seat" && !trip.fixed && aboard, C.insideS);
+  // (de una vista a la otra, las dos a la misma velocidad: juntas suman siempre una)
+  const swap = aboard && !trip.fixed && (trip.view === "seat" ? trip.out : trip.inside) > 0;
+  trip.out = ease(trip.out, trip.fixed ? trip.stage !== "away" : aboard && trip.view !== "seat", swap ? C.swapS : C.outS);
+  trip.inside = ease(trip.inside, trip.view === "seat" && !trip.fixed && aboard, swap ? C.swapS : C.insideS);
   return true;
 }
 /** Si se corta el paseo (salir al menú), el juego sigue con la gente de su fila. */

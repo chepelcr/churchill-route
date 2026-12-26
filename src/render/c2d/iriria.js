@@ -24,7 +24,7 @@ import { inPorch, mouths } from "../../domain/isleMouths.js";
 import { groundOf, toLine } from "./isleGround.js";
 import { TILE, tiled, tilesOf, lipTile, runOf, hallInk, MOUTH_ROWS, cutter, lined, holes, inkAt, mist, insides, trailsOf, lining, trim, cuff, vines, doorAt } from "./isleTrails.js";
 import { face, rockLight, shellOf } from "./isleCave.js";
-import { WELL, doorOpen, wellGap } from "../../domain/isleHouse.js";
+import { WELL, WELL_END, doorOpen, wellGap } from "../../domain/isleHouse.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { doorK, frame, gateK, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
 import { hypot } from "../../domain/hypot.js";
@@ -174,7 +174,8 @@ function house(R, V) {
   else R.at(z0 + 0.1, () => {
     // el piso, en tajadas alrededor de la escalera: donde ella sale queda abierto (`isleHouse.js → wellGap`), con su canto de tierra
     const [u, v] = WELL.at, rim = h.rM + 0.9, N = 72, x = u - o[0], y = v - o[1], edge = (a) => { const b = x * cos(a) + y * sin(a); return -b + Math.sqrt(b * b + rim * rim - x * x - y * y); }, on = (a, r, z) => [u + cos(a) * r, v + sin(a) * r, z0 + z];
-    for (let i = 0; i < N; i++) { const a = i / N * TAU, b = (i + 1) / N * TAU, m = (a + b) / 2, gap = wellGap(u + cos(m), v + sin(m)), r = gap ? WELL.holeM : 0.2; R.poly([on(a, r, 0.06), on(a, edge(a), 0.06), on(b, edge(b), 0.06), on(b, r, 0.06)], K.sand[0]); if (!gap) R.poly([on(a, 0.2, -0.3), on(a, WELL.holeM + 0.3, -0.3), on(b, WELL.holeM + 0.3, -0.3), on(b, 0.2, -0.3)], K.earth[i % 3]); }
+    const a0 = WELL_END * Math.PI / 180, open = WELL.holeDeg / 360, cut = round(N * open), turn = (i) => a0 - (i <= cut ? i / cut * open : open + (i - cut) / (N - cut) * (1 - open)) * TAU;
+    for (let i = 0; i < N; i++) { const a = turn(i + 1), b = turn(i), m = (a + b) / 2, gap = wellGap(u + cos(m), v + sin(m)), r = gap ? WELL.holeM : 0.2; R.poly([on(a, r, 0.06), on(a, edge(a), 0.06), on(b, edge(b), 0.06), on(b, r, 0.06)], K.sand[0]); if (!gap) R.poly([on(a, 0.2, -0.3), on(a, WELL.holeM + 0.3, -0.3), on(b, WELL.holeM + 0.3, -0.3), on(b, 0.2, -0.3)], K.earth[i % 3]); }
   });
   for (let l = 0; l < h.layers; l++) R.at(z0 + h.hM * l / h.layers + 0.4, () => {
     // las capas de la entrada, abiertas del ancho de la puerta
@@ -313,15 +314,15 @@ function asHill(R, V, P, n, rock = null) {
 /** EL UMBRAL de una boca: el canto derecho donde empieza su piso, el piso hasta el túnel y, si el sendero llega a nivel, la losa por debajo de sus últimas tablas. */
 function sill(R, V, M, light) {
   const G = isleOf(V), n0 = M.f.map((x) => -x), walk = !M.sky && !M.rail, y = walk ? M.rise + 0.01 : M.floor, legs = y - 1.6, q = (x, y, d) => M.spot(x * M.halfM, y, d);
-  // (el de un sendero, con su losa y sus orillas, es de la peña del túnel: en verde se colaba el zacate entre las tablas y la boca)
-  const ink = M.rail ? railInk(V, M.o) : inkAt(V, M.tube(0, 1)), eye = M.spot(0, 4, M.face - 6), own = (P, n) => (walk ? tiled(R, light, P.map((p) => { const [x, h, d] = M.local(p); return [...p, (d - M.face) / TILE + (Math.abs(n[2]) > 0.5 ? 0 : h / TILE), 50 + (x + M.halfM) / TILE]; }), ink, M.seed, eye) : asHill(R, V, P, n));
+  // lo de afuera —el canto y la losa por debajo del tablado— es del cerro: el piso de la cueva no se asoma
+  const own = (P, n) => asHill(R, V, P, n);
   R.at(1, () => {
     own([q(-1, y, M.face), q(1, y, M.face), q(1, legs, M.face), q(-1, legs, M.face)], n0);
     const low = walk ? -0.05 : 0, a = [-1, 1].map((x) => { const p = q(x, y, M.face); return [p[0], p[1], p[2] + low]; }), b = [1, -1].map((x) => { const p = M.tube(x * M.halfM, M.floor); return [p[0], p[1], p[2] + low]; }); { const w = round(2 * M.halfM / TILE), s = (p) => (M.local(p)[2] - M.face) / TILE; tiled(R, light, [...a, ...b].map((p, i) => [...p, s(p), 50 + (i === 0 || i === 3 ? w : 0)]), M.rail ? railInk(V, M.o) : inkAt(V, M.tube(0, 1)), M.seed, M.spot(0, 2, M.back)); }
     if (!M.porch) return;
-    const W1 = 0.88, d0 = M.face - M.porch, h = y - 0.07, A = [[-W1, M.face], [-W1, d0], [W1, d0], [W1, M.face]]; own([q(-W1, h, d0), q(W1, h, d0), q(W1, h, M.face), q(-W1, h, M.face)], M.up);
+    const W1 = 0.88, d0 = M.face - M.porch, h = y - 0.07, step = G.trails.flatMap((t) => t.rows).map((r) => M.local(r.p)).filter(([x, k, d]) => Math.abs(x) < 1 && Math.abs(k - y) < 1.6 && Math.abs(d - d0) < 0.4)[0], hd = (d) => (d === d0 && step ? min(h, step[1] - 0.14) : h), A = [[-W1, M.face], [-W1, d0], [W1, d0], [W1, M.face]]; own([q(-W1, hd(d0), d0), q(W1, hd(d0), d0), q(W1, h, M.face), q(-W1, h, M.face)], M.up);
     // sus tres orillas, hasta donde está el zacate: ni hueco ni escalón a medias
-    for (let e = 0; e < 3; e++) for (let k = 0; k < 6; k++) { const [a, b] = [k / 6, (k + 1) / 6].map((t) => A[e].map((x, i) => mix(x, A[e + 1][i], t))), top = ([x, d]) => { const p = q(x, h, d); return [p[0], p[1], max(p[2], G.height(p[0], p[1]))]; }; asHill(R, V, [q(a[0], legs, a[1]), q(b[0], legs, b[1]), top(b), top(a)], e === 1 ? n0 : M.up); }
+    for (let e = 0; e < 3; e++) for (let k = 0; k < 6; k++) { const [a, b] = [k / 6, (k + 1) / 6].map((t) => A[e].map((x, i) => mix(x, A[e + 1][i], t))), top = ([x, d]) => { const p = q(x, mix(hd(d0), h, (d - d0) / M.porch), d); return [p[0], p[1], max(p[2], G.height(p[0], p[1]))]; }; asHill(R, V, [q(a[0], legs, a[1]), q(b[0], legs, b[1]), top(b), top(a)], e === 1 ? n0 : M.up); }
   });
 }
 /** Un marco de bloques de peña alrededor de una boca: `at(ángulo, cuánto afuera de ella)`; `f`, hacia adentro del cerro; `deep(ángulo, cuánto)`, el arco de adentro donde termina el grueso de la peña. */

@@ -3,7 +3,7 @@ import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { attractionContact, contactR } from "./attractionContact.js";
 import { onDanceFloor } from "./rave.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
-import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle } from "./isleWalk.js";
+import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading } from "./isleWalk.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
 import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting } from "./faroWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
@@ -491,7 +491,7 @@ export function orbitParkWalk(dx, dy) {
   const walk = state.parkWalk;
   if (walk?.visit?.feria && !state.paused) return lookFromRide(walk.visit, dx, dy);
   if (walk?.visit || state.paused || walk?.phase !== "walking") return;
-  walk.lookYaw -= dx * 0.008;
+  walk.lookYaw -= dx * 0.008; walk.lookedS = 0;
   const pitch = walk.lookPitch + dy * 0.007;
   walk.lookPitch = clamp(pitch, -1.02, 1.19);
 }
@@ -601,6 +601,16 @@ export function doorTowards(x, y) {
   return { ...near, step: { x: car.x + u * c - v * s, y: car.y + u * s + v * c }, seat, animation };
 }
 
+/** EN LA ESCALERA DE CARACOL la cámara va sola detrás de quien camina, para seguir subiendo o bajando de frente. Se mueve con el dedo igual que
+ *  siempre: vuelve a su lugar cuando uno sigue caminando (`simulation.json → onFoot.stairLook`). */
+function trailLook(walk, dt, steer) {
+  walk.lookedS = (walk.lookedS ?? 9) + dt;
+  if (walk.isleZ == null || Math.hypot(...steer) < 0.1 || walk.lookedS < ON_FOOT.stairLook.waitS || steer[1] < -0.3) return;
+  const up = stairHeading(walk.actor.x, walk.actor.y, walk.isleZ); if (up === null) return;
+  const to = Math.abs(turn(walk.actor.ang, up)) < Math.PI / 2 ? up : up + Math.PI, k = approachRate(dt, ON_FOOT.stairLook.rate);
+  walk.lookYaw += turn(walk.lookYaw, to) * k; walk.lookPitch = mix(walk.lookPitch, ON_FOOT.stairLook.pitch, k);
+}
+
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
   if (walk.intro && !walk.intro.hold) {
@@ -631,6 +641,7 @@ export function updateParkWalk(dt) {
     if (pad.lookX || pad.lookY) orbitParkWalk(pad.lookX * dt * 420, pad.lookY * dt * 300);
     if (pad.zoomIn || pad.zoomOut) zoomParkWalk(Math.exp((pad.zoomIn - pad.zoomOut) * dt * 1.2));
     const cameraResponse = approachRate(dt, 18);
+    trailLook(walk, dt, steer);
     walk.cameraFacing += turn(walk.cameraFacing, walk.lookYaw) * cameraResponse;
     walk.cameraPitch = mix(walk.cameraPitch, walk.lookPitch, cameraResponse);
 

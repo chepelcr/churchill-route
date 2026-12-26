@@ -83,12 +83,13 @@ export function behindMouths(V, P) {
   }
   return P;
 }
-/** Lo contrario, para lo que llega de afuera —las tablas de un sendero—: el pedazo que queda delante de la cara, cortado derecho con ella. */
-export function beforeMouths(V, P) {
+/** Lo contrario, para lo que llega de afuera —las tablas de un sendero—: el pedazo que queda delante de la cara, cortado derecho con ella.
+ *  `into`: cuánto entra; ahí va un pelito por encima del piso del túnel. */
+export function beforeMouths(V, P, into = 0) {
   for (const M of mouths(V)) {
     if (!M.built || M.sky || M.rail || hypot(P[0][0] - M.o[0], P[0][1] - M.o[1]) > 7) continue; const L = P.map(M.local);
-    if (!L.every(([x, y, d]) => Math.abs(x) < M.halfM + 1 && y > M.dig - 1.6 && y < 1.6 && d < 5) || !L.some((q) => q[2] > M.face)) continue;
-    const out = []; P.forEach((a, i) => { const j = (i + 1) % P.length, x = M.face - L[i][2], y = M.face - L[j][2]; if (x >= 0) out.push(a); if (x * y < 0) out.push(a.map((c, e) => c + (P[j][e] - c) * x / (x - y))); }); P = out; if (P.length < 3) return [];
+    if (!L.every(([x, y, d]) => Math.abs(x) < M.halfM + 1 && y > M.dig - 1.6 && y < 1.6 && d < 5) || !L.some((q) => q[2] > M.face)) continue; const end = M.face + into;
+    const out = []; P.forEach((a, i) => { const j = (i + 1) % P.length, x = end - L[i][2], y = end - L[j][2]; if (x >= 0) out.push(a); if (x * y < 0) out.push(a.map((c, e) => c + (P[j][e] - c) * x / (x - y))); }); P = into ? out.map((p) => (M.local(p)[2] > M.face ? [p[0], p[1], p[2] + 0.035] : p)) : out; if (P.length < 3) return [];
   }
   return P;
 }

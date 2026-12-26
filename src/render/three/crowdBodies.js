@@ -9,7 +9,7 @@ import {
   DynamicDrawUsage, Uint8BufferAttribute,
 } from "three";
 import FOOTBALL from "../../content/football.json";
-import { BONES, crownRows, rigOf, statureOf, boneMatrices, modelFor, TUNING } from "../../avatar/index.js";
+import { BONES, bonesOf, crownRows, rigOf, statureOf, boneMatrices, modelFor, TUNING } from "../../avatar/index.js";
 import { FAN_CLIPS, fanPose } from "../../game/fans.js";
 import { buildGeometry } from "./avatars.js";
 
@@ -17,17 +17,18 @@ const FRAMES = FOOTBALL.stands.frames, NB = BONES.length, ROWS = FAN_CLIPS.lengt
 const CLIP = Object.fromEntries(FAN_CLIPS.map((c, i) => [c, i * FRAMES]));
 
 const HEAD = `
-attribute float aBone; attribute vec4 aFrom; attribute vec3 aTo; uniform sampler2D uPoses;
+attribute vec4 aBone; attribute vec4 aFrom; attribute vec3 aTo; uniform sampler2D uPoses;
 mat4 poseRow(int row, int b) {
   vec4 x = texelFetch(uPoses, ivec2(b, row), 0), y = texelFetch(uPoses, ivec2(b + 1, row), 0), z = texelFetch(uPoses, ivec2(b + 2, row), 0);
   return mat4(x.x, y.x, z.x, 0.0, x.y, y.y, z.y, 0.0, x.z, y.z, z.z, 0.0, x.w, y.w, z.w, 1.0);
 }
 mat4 poseAt(vec3 f, int b) { return poseRow(int(f.x + 0.5), b) * (1.0 - f.z) + poseRow(int(f.y + 0.5), b) * f.z; }
-mat4 fanBone() {
-  int b = int(aBone + 0.5) * 3;
+mat4 boneAt(float bone) {
+  int b = int(bone + 0.5) * 3;
   if (aFrom.w > 0.999) return poseAt(aTo, b);
   return poseAt(aFrom.xyz, b) * (1.0 - aFrom.w) + poseAt(aTo, b) * aFrom.w;
-}`;
+}
+mat4 fanBone() { mat4 m = boneAt(aBone.x); return aBone.z < 0.5 ? m : m * (1.0 - aBone.z / 255.0) + boneAt(aBone.y) * (aBone.z / 255.0); }`;
 
 export function createCrowdBodies(group, applyLamps) {
   const looks = new Map();   // aspecto → { mesh, n, room, from, to, k }
@@ -70,7 +71,7 @@ export function createCrowdBodies(group, applyLamps) {
     fresh++;
     const k = statureOf(p.profile) / crownRows(), geo = buildGeometry(carved);
     geo.deleteAttribute("skinIndex"); geo.deleteAttribute("skinWeight");
-    geo.setAttribute("aBone", new Uint8BufferAttribute(Uint8Array.from(carved.skin), 1));
+    geo.setAttribute("aBone", new Uint8BufferAttribute(bonesOf(carved), 4));
     const L = { geo, k, mat: materialFor(posesOf(carved, TUNING.gait.scale.walkTopM * k)), mesh: null, n: 0, room: 0 };
     looks.set(p.look, L);
     return L;

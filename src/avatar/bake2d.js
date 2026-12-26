@@ -12,7 +12,7 @@
 //
 // Puro: sin DOM. Devuelve RGBA y quien llama lo pone en un lienzo (`render/c2d/avatar2d.js`).
 import AVATARS from "../assets/avatars.json" with { type: "json" };
-import { BONES, boneMatrices } from "@chepelcr/tsuru-design-system/avatar3d";
+import { BONES, apply3, boneMatrices } from "@chepelcr/tsuru-design-system/avatar3d";
 
 const S2 = AVATARS.sprite2d;
 const SS = 2; // sobremuestreo: se rasteriza al doble y se reduce
@@ -82,7 +82,12 @@ export function bakeSprite(carved, pose, alpha, elev, scale = S2.cellPx, extras 
   for (let i = 0; i < n; i++) {
     const b = carved.skin[i], M = R[b], Tb = T[b], Jb = J[b];
     const vx = P[i * 3] - Jb[0], vy = P[i * 3 + 1] - Jb[1], vz = P[i * 3 + 2] - Jb[2];
-    const x = M[0] * vx + M[1] * vy + M[2] * vz + Tb[0], y = M[3] * vx + M[4] * vy + M[5] * vz + Tb[1], z = M[6] * vx + M[7] * vy + M[8] * vz + Tb[2];
+    let x = M[0] * vx + M[1] * vy + M[2] * vz + Tb[0], y = M[3] * vx + M[4] * vy + M[5] * vz + Tb[1], z = M[6] * vx + M[7] * vy + M[8] * vz + Tb[2];
+    const w = (carved.blend?.[i] || 0) / 255;
+    if (w) { // la piel que se dobla va entre dos huesos (`body.js` del paquete)
+      const c = carved.skin2[i], q = apply3(R[c], P[i * 3] - J[c][0], P[i * 3 + 1] - J[c][1], P[i * 3 + 2] - J[c][2]);
+      x += (q[0] + T[c][0] - x) * w; y += (q[1] + T[c][1] - y) * w; z += (q[2] + T[c][2] - z) * w;
+    }
     wx[i] = x; wy[i] = y; wz[i] = z;
     // LA LUZ, con la normal del vértice girada con su hueso: la cabeza redonda trae normales suaves y así
     // se ve redonda, como en 3D; las caras planas de un vóxel, planas

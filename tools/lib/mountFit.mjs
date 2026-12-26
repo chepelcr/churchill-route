@@ -17,7 +17,7 @@ export function legsInside(profile, type) {
   const pose = gaitPose(newGait(), rig, undefined, { rider: { seated: 1, swing: 0, bench: false, girthM, stirrupM: stirrup - (saddle - 0.35) } }), _ = (pose.scale = pose.legs ? legScale(pose) : null), { M, T } = boneMatrices(carved.joints, pose), P = carved.positions;
   const boxes = mountBoxes(type), out = {}, span = { lateral: [9, -9], z: [9, -9], rig };
   for (let i = 0; i < carved.skin.length; i++) {
-    const b = carved.skin[i], n = BONES[b]; if (!/thigh|shin|foot/i.test(n)) continue;
+    const b = carved.skin[i], n = BONES[b]; if (!/thigh|shin|foot|toe/i.test(n)) continue;
     const J = carved.joints[b], m = M[b], v = [P[i * 3] - J[0], P[i * 3 + 1] - J[1], P[i * 3 + 2] - J[2]];
     const q = [0, 1, 2].map((r) => (m[r * 3] * v[0] + m[r * 3 + 1] * v[1] + m[r * 3 + 2] * v[2] + T[b][r]) * cellM), at = [q[0] - 0.08, q[2], q[1] + saddle - 0.35];
     const part = n.replace(/[RL]$|^[rl]_?/g, ""), o = (out[part] ??= { all: 0, in: 0, deep: 0, side: [9, 0], z: [9, -9], x: [9, -9] });

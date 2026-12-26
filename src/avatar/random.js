@@ -81,7 +81,7 @@ function piece(R, rnd, slot, id) {
   if (!id || id === "none") return null;
   const entry = item(slot, id);
   if (!entry) return null;
-  return entry.tint === false ? { id } : { id, color: pick(rnd, R.clothes) };
+  return entry.tint === false ? { id } : { id, color: pick(rnd, (slot === "accessory" && R.eyewear[id]) || R.clothes) };
 }
 
 /**

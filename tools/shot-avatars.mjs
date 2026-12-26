@@ -21,10 +21,13 @@ try {
   await page.goto(new URL("?render=2d", url).href, { waitUntil: "load" });
   // `--people`: la galería de la gente del puerto, un guardarropa por fila
   const people = process.argv.includes("--people"), gait = process.argv.includes("--gait");
-  const data = await page.evaluate(async ([people, gait]) => {
+  // `--bones`: la radiografía, con los huesos y las articulaciones a la vista
+  const bones = process.argv.includes("--bones"), body = process.argv.includes("--body"), close = process.argv.includes("--close"), heads = process.argv.includes("--heads");
+  const data = await page.evaluate(async ([people, gait, bones, body, close, heads]) => {
+    if (bones) return (await import("/tools/lib/xraySheet.js")).buildXray();
     const sheet = await import("/tools/lib/avatarSheet.js");
-    return gait ? sheet.buildGaitSheet() : people ? sheet.buildPeopleSheet() : sheet.buildSheet();
-  }, [people, gait]);
+    return heads ? sheet.buildHeadSheet() : close ? sheet.buildCloseSheet() : body ? sheet.buildBodySheet() : gait ? sheet.buildGaitSheet() : people ? sheet.buildPeopleSheet() : sheet.buildSheet();
+  }, [people, gait, bones, body, close, heads]);
   if (!data?.startsWith("data:image/png;base64,")) throw new Error("la hoja no salió");
   const png = Buffer.from(data.split(",")[1], "base64");
   if (png.length < 8_000) throw new Error(`la hoja salió casi vacía (${png.length} bytes)`);

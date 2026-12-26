@@ -19,7 +19,7 @@ import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import {
   TUNING, FRAMES, avatarKey, composeAvatar, crownRows, poseFor, statureOf, modelFor, rigOf, advanceGait,
   gaitPose, newGait, isDance, reachArms, legScale, costumePieces, costumeReach, robedBody, chairFit, chairPieces,
-  pushCycle, seatInChair,
+  pushCycle, restPose, seatInChair,
 } from "../../avatar/index.js";
 import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
 
@@ -108,7 +108,7 @@ function poseOf(carved, act, k, seated, arms, lying = false, reach = null) {
   }
   // el crol en `SWIM_FRAMES` cuadros: el reloj de la brazada en el medio del cuadro `k` (`gait.js → armsPose`)
   if (arms === "swim") gait.t = ((k + 0.5) / SWIM_FRAMES) * TAU / 3.2;
-  pose = gaitPose(gait, rig, { rot: new Float32Array(48), root: [0, 0, 0] }, { seated, arms, ph: isDance(arms) ? ((k + 0.5) / S2.danceFrames) * TAU : 0 });
+  pose = gaitPose(gait, rig, restPose(), { seated, arms, ph: isDance(arms) ? ((k + 0.5) / S2.danceFrames) * TAU : 0 });
   // EN LA GRADA (`game/fans.js`): el gesto que tenga, en su escalón o de pie
   if (isFan(arms)) pose = fanPose(rig, carved.joints, arms.slice(4), (k + 0.5) / FAN_FRAMES);
   if (reach) reachArms(pose, carved.joints, reach);

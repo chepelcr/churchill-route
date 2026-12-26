@@ -164,7 +164,7 @@
       "cabinM": [
         3.5,
         2,
-        3.5
+        3.68
       ],
       "hangM": 0.3,
       "innerK": 0.72,
@@ -1634,7 +1634,7 @@
       "_chairM": "el asiento, de `chairM[0]` (el respaldo) a `chairM[1]` (el borde de adelante, detrás de las canillas de quien va sentado: los pies le cuelgan libres), y su ancho",
       "chairM": [-0.46, 0.02, 1.6],
       "lapM": 1.1,
-      "barM": 2.7,
+      "barM": 2.86,
       "yokeM": 0.75
     }
   },
@@ -3060,7 +3060,7 @@
       "_line": "LA LÍNEA (`game/cableway.js`): cuántas góndolas, a qué paso, cómo acelera y frena, cuánto hay entre el cable que sube y el que baja (`gaugeM`), a qué alto del piso de la góndola va el cable (`cableM`), cuánto tarda en dejar de mecerse (`dampS`), y cada cuánto va una torre o, adentro del cerro, de dónde cuelga; con un cable solo, la torre va a `besideM` de él.",
       "line": {"cabins": 16, "speedMS": 4, "accelMS2": 0.8, "brakeMS2": 0.7, "gaugeM": 3.3, "cableM": 4.4, "dampS": 0.9, "postFromM": -14, "postEveryM": 24, "hangEveryM": 10, "beamM": 3.2, "besideM": 2.1},
       "_cabin": "LA GÓNDOLA, una jícara con techo de palma: medio largo y medio ancho, alto de la pared y de la panza, el alero y la punta del techo, a cuánto del centro va cada banca y su alto, el ancho de la puerta y el escalón para subir.",
-      "cabin": {"halfM": [1.95, 1.08], "wallM": 0.98, "bellyM": 0.62, "eaveM": 3.12, "apexM": 3.86, "roofM": [0.32, 0.26], "post": {"deg": 38, "footK": 0.93, "headK": 0.95, "wM": 0.09}, "seatM": 1.04, "benchM": 0.5, "doorM": 1.3, "stepM": 0.2},
+      "cabin": {"halfM": [1.95, 1.08], "wallM": 0.98, "bellyM": 0.62, "eaveM": 3.23, "apexM": 3.92, "roofM": [0.32, 0.26], "post": {"deg": 38, "footK": 0.93, "headK": 0.95, "wM": 0.09}, "seatM": 1.0, "benchM": 0.43, "doorM": 1.3, "stepM": 0.2},
       "station": {"halfM": [3.7, 3.5], "roofM": 5.2, "riseM": 2.1, "thatchRows": 6},
       "person": {"wardrobe": "feria"}, "riderSeats": [2, 5, 6, 10, 11, 14, 19, 20], "lampM": 6,
       "gates": {"rectM": [-5.4, -6.2, 12.6, 5.6], "in": [-2.6, -6.2, -90], "out": [-5.4, 1.6, 180], "isle": true},

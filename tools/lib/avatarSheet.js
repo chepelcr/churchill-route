@@ -14,7 +14,6 @@ import {
 import AVATARS from "../../src/assets/avatars.json" with { type: "json" };
 import { createAvatarLayer } from "../../src/render/three/avatars.js";
 
-const CELL = 150;      // lado de cada recuadro, en píxeles
 const COLUMNS = [
   { label: "Tsuru", sprite: true },
   { label: "frente", yaw: 0 },
@@ -23,6 +22,7 @@ const COLUMNS = [
   { label: "espalda", yaw: Math.PI },
   { label: "camina", yaw: -Math.PI / 2, speed: 1.4 },
   { label: "corre", yaw: -Math.PI / 3, speed: 4.6 },
+  { label: "saluda", yaw: -0.4, arms: "wave" },
   { label: "sentado", yaw: -Math.PI / 2, seated: true },
 ];
 
@@ -34,7 +34,7 @@ export function sampleProfiles() {
 }
 
 /** Arma la hoja y la devuelve como dataURL PNG. */
-export function buildSheet(rows = sampleProfiles()) {
+export function buildSheet(rows = sampleProfiles(), CELL = 150) {
   const W = CELL * COLUMNS.length, H = CELL * rows.length + 24;
   const out = document.createElement("canvas");
   out.width = W; out.height = H;
@@ -78,11 +78,11 @@ export function buildSheet(rows = sampleProfiles()) {
       // una fase fija por columna: la misma hoja para el mismo código
       const gait = newGait();
       if (col.speed) for (let i = 0; i < 240; i++) advanceGait(gait, col.speed / 60, 1 / 60, 0.48);
-      if (col.speed) gait.phase = 0.2;
+      if (col.speed) gait.phase = col.phase ?? 0.2;
       layer.begin();
       // sentada, quien usa silla de ruedas va en la suya (`avatar/index.js`)
       const chair = col.seated && profile.wheelchair.enabled ? profile.wheelchair : null;
-      layer.draw(label + col.label, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait, seated: !!col.seated, chair });
+      layer.draw(label + col.label, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait, seated: !!col.seated, chair, arms: col.arms, ph: 1 });
       layer.end();
       // la cámara mira al avatar desde `yaw` (0 = de frente), un poco desde arriba
       const d = 6, pitch = 0.18;
@@ -94,6 +94,54 @@ export function buildSheet(rows = sampleProfiles()) {
   });
   renderer.dispose();
   return out.toDataURL("image/png");
+}
+
+/** LOS PIES Y LAS MANOS DE CERCA, Y EL PASO COMPLETO (`--close`): cuatro personas de cerca, y ocho momentos de un paso. */
+export function buildCloseSheet() {
+  const own = (over) => normalizeAvatar({ ...DEFAULT_AVATAR, wheelchair: { enabled: false }, ...over });
+  const rows = [["tenis", own({ weight: 0 })], ["robusto", own({ weight: 2, shoes: { id: "boots", color: "#5a3a24" } })], ["playa", own({ ...lookFor("playa", 65), shoes: { id: "flats", color: "#2b2f36" }, wheelchair: { enabled: false } })], ["sandalias", own({ ...lookFor("playa", 96), shoes: { id: "sandals", color: "#8a5a33" }, weight: 0, wheelchair: { enabled: false } })]];
+  rows.push(["de dedo", own({ ...lookFor("playa", 65), shoes: { id: "flipflops", color: "#2f5f8f" }, wheelchair: { enabled: false } })]);
+  const C = 330, views = [["pies", 0.62, 0.12, 0, 0.6], ["pies", 0.62, 0.12, -0.8, 0.6], ["pies", 0.62, 0.12, -1.57, 0.1], ["pies por detrás", 0.62, 0.12, 2.6, 0.4], ["mano", 0.42, 0.72, -1.57, 0.1], ["cintura", 0.8, 0.8, 0, 0.1], ["entero", 2.3, 1.05, -0.7, 0.15], ["señala", 2.3, 1.05, -0.7, 0.15, "point"]];
+  const out = document.createElement("canvas"); out.width = C * views.length; out.height = C * (rows.length + 2);
+  const g = out.getContext("2d"); g.fillStyle = "#e9e4d8"; g.fillRect(0, 0, out.width, out.height); g.font = "12px monospace";
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); renderer.setPixelRatio(1); renderer.setSize(C, C);
+  const scene = new Scene(), sun = new DirectionalLight(new Color("#ffffff"), 2.2), stage = new Group(); sun.position.set(3, 6, 4); scene.add(new AmbientLight(new Color("#ffffff"), 1.2), sun, stage);
+  const layer = createAvatarLayer(stage);
+  const shot = (key, profile, x, y, [label, span, h, yaw, pitch, arms], gait) => {
+    modelNow(profile); layer.begin(); layer.draw(key, profile, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait, arms, ph: 1 }); layer.end();
+    const s = span / 2, cam = new OrthographicCamera(-s, s, s, -s, 0.1, 50), d = 6; cam.position.set(Math.cos(yaw) * d * Math.cos(pitch), h + d * Math.sin(pitch), Math.sin(yaw) * d * Math.cos(pitch));
+    cam.lookAt(0, h, 0); renderer.render(scene, cam); g.drawImage(renderer.domElement, x, y); g.fillStyle = "#3a3128"; g.fillText(label, x + 6, y + 14);
+  };
+  rows.forEach(([name, p], r) => views.forEach((v, c) => shot(name, p, c * C, r * C, v, newGait())));
+  [[1.3, 0], [4.6, 1]].forEach(([speed, k]) => { for (let c = 0; c < views.length; c++) { const gait = newGait(); for (let i = 0; i < 240; i++) advanceGait(gait, speed / 60, 1 / 60, 0.48); gait.phase = c / views.length; const long = own({ ...rows[2][1], accessories: [], top: { id: "tee", color: "#b2384f" }, bag: null, hair: { style: c % 4 === 3 ? "braids" : c % 4 === 2 ? "wavy" : "long", color: "#7a4a2a" } }); shot("paso", long, c * C, (rows.length + k) * C, [`${k ? "corre" : "camina"} ${c}/8`, 2.3, 1.05, c < 4 ? -1.35 : 2.4, 0.1], gait); } });
+  renderer.dispose(); return out.toDataURL("image/png");
+}
+
+/** LAS CABEZAS DE CERCA, CON ANTEOJOS (`--heads`): cada peinado, con los claros y los oscuros de colores. */
+export function buildHeadSheet() {
+  const eye = [["sunglasses", "#b2384f"], ["sunglasses", "#e2b33c"], ["sunglasses", "#2f5f8f"], ["glasses", "#f2ece0"], ["glasses", "#2b2f36"], ["sunglasses", null], ["glasses", "#2f6f45"], ["sunglasses", "#7a4ca0"]], C = 260, views = [0, -0.8, -1.57, 2.6];
+  const styles = catalog.slots.hair.map((h) => h.id), out = document.createElement("canvas"); out.width = C * views.length * 2; out.height = C * Math.ceil(styles.length / 2);
+  const g = out.getContext("2d"); g.fillStyle = "#e9e4d8"; g.fillRect(0, 0, out.width, out.height); g.font = "12px monospace";
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); renderer.setPixelRatio(1); renderer.setSize(C, C);
+  const scene = new Scene(), sun = new DirectionalLight(new Color("#ffffff"), 2.2), stage = new Group(); sun.position.set(3, 6, 4); scene.add(new AmbientLight(new Color("#ffffff"), 1.2), sun, stage);
+  const layer = createAvatarLayer(stage);
+  styles.forEach((style, i) => {
+    const [id, color] = eye[i % eye.length], p = normalizeAvatar({ ...DEFAULT_AVATAR, weight: style === "braids" ? 2 : 0, hair: { style, color: i % 2 ? "#8a5a33" : "#47302a" }, bag: null, wheelchair: { enabled: false }, accessories: [{ id, ...(color ? { color } : {}) }] });
+    modelNow(p); layer.begin(); layer.draw(style, p, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait: newGait() }); layer.end();
+    views.forEach((yaw, k) => {
+      const cam = new OrthographicCamera(-0.72, 0.72, 0.72, -0.72, 0.1, 50); cam.position.set(Math.cos(yaw) * 6, 2.6, Math.sin(yaw) * 6); cam.lookAt(0, 1.55, 0); renderer.render(scene, cam);
+      const x = (i % 2 * views.length + k) * C, y = (i >> 1) * C; g.drawImage(renderer.domElement, x, y); g.fillStyle = "#3a3128"; if (!k) g.fillText(`${style} ${id}`, x + 6, y + 14);
+    });
+  });
+  renderer.dispose(); return out.toDataURL("image/png");
+}
+
+/** LOS CUERPOS DE CERCA (`--body`): la misma persona con las cinco contexturas, y ropa que deja ver brazos y piernas. */
+export function buildBodySheet() {
+  const own = (over) => normalizeAvatar({ ...DEFAULT_AVATAR, wheelchair: { enabled: false }, ...over }), rows = [-2, 0, 1, 2].map((weight) => [`complexión ${weight}`, own({ weight })]);
+  for (let i = 0; i < 4; i++) rows.push([`playa ${i}`, own({ ...lookFor("playa", i * 31 + 3), wheelchair: { enabled: false } })]);
+  rows.push(["vestido", normalizeAvatar({ ...catalog.examples[1].profile, wheelchair: { enabled: false } })]);
+  return buildSheet(rows, 300);
 }
 
 /**

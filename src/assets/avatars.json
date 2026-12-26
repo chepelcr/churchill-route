@@ -4,8 +4,8 @@
   "source": {
     "_note": "De dónde sale la persona: el paquete compartido con Tsuru Account, que viaja en `vendor/`. `tests/test_avatars.py` compara su versión y el SHA-256 de su catálogo con éstos, así que traer otro paquete es una decisión y no un accidente (ver src/avatar/ORIGEN.md). Las medidas del cuerpo, el paso, la silla y los trajes son suyas (`TUNING`); aquí queda lo que es del juego.",
     "repo": "chepelcr/tsuru-design-system",
-    "version": "0.3.2",
-    "catalogSha256": "6cd6da707e59da4e8fe21a07b29d52e0762650c7ae4aaba49aef22656923abad"
+    "version": "0.4.0",
+    "catalogSha256": "ebfa1352a45cdcf395be84eb37edf469be6919a886d695213be6fad0903d2acf"
   },
   "random": {
     "_note": "PESOS, no probabilidades: cada tabla se normaliza sola, así que subir uno no obliga a bajar los demás. Toda llave tiene que existir en el catálogo de Tsuru (un id de pieza o un color de su paleta) y `tests/test_avatars.py` lo exige — un peso para algo que no existe es una pieza que nunca sale, sin error. El azar es con SEMILLA (`src/avatar/random.js`), nunca `Math.random`: la misma persona se ve igual cada vez que aparece, y cada ranura tira de su propia corriente, así que cambiar los pesos de una no reparte de nuevo las demás.",
@@ -84,7 +84,8 @@
     "shoes": {
       "sneakers": 4,
       "boots": 0.5,
-      "sandals": 3,
+      "sandals": 1.5,
+      "flipflops": 1.5,
       "flats": 1.5
     },
     "bag": {
@@ -130,6 +131,11 @@
       "#2b2f36": 1,
       "#f2ece0": 1.5,
       "#9aa3a6": 1
+    },
+    "eyewear": {
+      "_note": "DE QUÉ COLOR SON LOS ANTEOJOS de la gente: los oscuros, negros o de lente de color; los claros, de aro oscuro, blanco, dorado o de color.",
+      "sunglasses": { "#1d2024": 4, "#b2384f": 2, "#e2b33c": 2, "#2f5f8f": 2, "#2f6f45": 1, "#7a4ca0": 1, "#c0622e": 1 },
+      "glasses": { "#2b2f36": 4, "#f2ece0": 3, "#8a5a33": 2, "#e2b33c": 1, "#b2384f": 1, "#2f5f8f": 1 }
     },
     "_clothesNote": "El color de toda pieza que se puede teñir (las que el catálogo marca `tint: false` llevan el suyo).",
     "wheelchair": {
@@ -324,7 +330,8 @@
         "jeans": 0.5
       },
       "shoes": {
-        "sandals": 6,
+        "sandals": 3,
+        "flipflops": 3,
         "flats": 1,
         "sneakers": 1
       },
@@ -391,7 +398,7 @@
       },
       "shoes": {
         "sneakers": 6,
-        "sandals": 1
+        "flipflops": 1
       },
       "bag": {
         "none": 8,
@@ -427,7 +434,8 @@
       },
       "shoes": {
         "flats": 3,
-        "sandals": 3,
+        "sandals": 2,
+        "flipflops": 1,
         "sneakers": 1
       },
       "bag": {
@@ -460,7 +468,7 @@
       },
       "shoes": {
         "boots": 3,
-        "sandals": 2,
+        "flipflops": 2,
         "sneakers": 1
       },
       "bag": {

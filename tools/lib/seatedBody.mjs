@@ -14,9 +14,10 @@ export function seatedBody(profile, opts = {}) {
   const carved = carveAvatar(profile), cellM = TUNING.gait.scale.walkTopM * statureOf(profile) / carved.crown, rig = { ...rigOf(carved), cellM };
   const pose = gaitPose(newGait(), rig, undefined, { rider: { seated: 1, swing: 0, bench: true }, ...opts }), { M, T } = boneMatrices(carved.joints, pose), P = carved.positions, out = {};
   for (let i = 0; i < carved.skin.length; i++) {
-    const b = carved.skin[i], J = carved.joints[b], m = M[b], v = [P[i * 3] - J[0], P[i * 3 + 1] - J[1], P[i * 3 + 2] - J[2]];
-    const q = [0, 1, 2].map((r) => (m[r * 3] * v[0] + m[r * 3 + 1] * v[1] + m[r * 3 + 2] * v[2] + T[b][r]) * cellM);
-    const n = BONES[b], part = n === "head" || n === "neck" ? "head" : /arm|hand/i.test(n) ? "arms" : /thigh|shin|foot/.test(n) ? "legs" : "body";
+    const b = carved.skin[i], w = (carved.blend?.[i] || 0) / 255;
+    const at = (h) => { const J = carved.joints[h], m = M[h], v = [P[i * 3] - J[0], P[i * 3 + 1] - J[1], P[i * 3 + 2] - J[2]]; return [0, 1, 2].map((r) => m[r * 3] * v[0] + m[r * 3 + 1] * v[1] + m[r * 3 + 2] * v[2] + T[h][r]); };
+    const one = at(b), two = w ? at(carved.skin2[i]) : one, q = one.map((v, r) => (v * (1 - w) + two[r] * w) * cellM);
+    const n = BONES[b], part = n === "head" || n === "neck" ? "head" : /arm|hand|clavicle|thumb|index|finger/i.test(n) ? "arms" : /thigh|shin|foot|toe/.test(n) ? "legs" : "body";
     const B = (out[part] ??= [9, -9, 9, -9, 9, -9]);
     for (const [k, c] of [[0, q[0]], [1, q[2]], [2, q[1]]]) { B[k * 2] = Math.min(B[k * 2], c); B[k * 2 + 1] = Math.max(B[k * 2 + 1], c); }
   }

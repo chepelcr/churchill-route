@@ -196,7 +196,7 @@ for (const [label, profile] of profiles.slice(0, 60)) {
   carved++;
   const tris = m.indices.length / 3;
   maxTris = Math.max(maxTris, tris);
-  if (tris < 300 || tris > 4000) fail(`vóxeles ${label}: ${tris} triángulos (el presupuesto es de 300 a 4 000)`);
+  if (tris < 300 || tris > 10500) fail(`vóxeles ${label}: ${tris} triángulos (el presupuesto es de 300 a 10 500, y sólo a pocos pasos: \`lod.js\`)`);
   if (!m.positions.every(Number.isFinite) || !m.joints.flat().every(Number.isFinite)) { fail(`vóxeles ${label}: hay un NaN`); continue; }
   for (const b of m.skin) if (b >= VOX.BONES.length) { fail(`vóxeles ${label}: un vértice en el hueso ${b}`); break; }
   const Y = (b) => m.joints[B[b]][1];
@@ -302,7 +302,7 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
       const arm = Math.hypot(...[0, 1, 2].map((i) => carved.joints[B.lowerArmR][i] - sh[i])) + Math.hypot(...[0, 1, 2].map((i) => carved.joints[B.handR][i] - carved.joints[B.lowerArmR][i]));
       const R = [sh[0] + arm * far * 0.8, sh[1] - arm * 0.3, sh[2] + arm * far * 0.4];
       const L = [R[0], R[1], -R[2]];
-      const pose = SKEL.reachArms(GAIT3.gaitPose(GAIT3.newGait(), rig, { rot: new Float32Array(48), root: [0, 0, 0] }, { seated: true }), carved.joints, { R, L });
+      const pose = SKEL.reachArms(GAIT3.gaitPose(GAIT3.newGait(), rig, VOX.restPose(), { seated: true }), carved.joints, { R, L });
       const { T } = SKEL.boneMatrices(carved.joints, pose);
       for (const [want, bone] of [[R, B.handR], [L, B.handL]]) {
         const miss = Math.hypot(...[0, 1, 2].map((i) => T[bone][i] - want[i]));

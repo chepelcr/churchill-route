@@ -157,6 +157,25 @@ export function buildGearSheet(from = 0, count = 8) {
   renderer.dispose(); return out.toDataURL("image/png");
 }
 
+/** LA ROPA DE ABAJO, DE CERCA (`--lower`): pantalón, pantaloneta y las faldas, sentada en un banco y en cuatro momentos del paso; ninguna deja ver la pierna a través. */
+export function buildLowerSheet() {
+  const own = (over) => normalizeAvatar({ ...DEFAULT_AVATAR, wheelchair: { enabled: false }, bag: null, hair: { style: "short", color: "#47302a" }, ...over }), top = { id: "tee", color: "#2f6f45" }, C = 300;
+  const rows = [["pantalon", own({ dress: null, top, bottom: { id: "jeans", color: "#3f6fb0" } })], ["pantaloneta", own({ dress: null, top, bottom: { id: "shorts", color: "#d03050" } })], ["falda", own({ dress: null, top, bottom: { id: "skirt", color: "#d03050" } })], ...["midi", "long"].map((id, i) => [id, own({ top: null, bottom: null, dress: { id, color: ["#1f7f80", "#b2304a"][i] } })])];
+  const S = (yaw, more) => ({ yaw, seated: 1, ...more }), W = (phase, speed = 1.3, yaw = -Math.PI / 2) => ({ yaw, phase, speed });
+  const cols = [S(-Math.PI / 2), S(-0.7), S(0), S(-2.4), W(0), W(0.25), W(0.5), W(0.75), W(0.25, 1.3, -2.4), W(0.3, 4.4)];
+  const out = document.createElement("canvas"); out.width = C * cols.length; out.height = C * rows.length;
+  const g = out.getContext("2d"); g.fillStyle = "#e9e4d8"; g.fillRect(0, 0, out.width, out.height);
+  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); renderer.setPixelRatio(1); renderer.setSize(C, C);
+  const scene = new Scene(), sun = new DirectionalLight(new Color("#ffffff"), 2.2), stage = new Group(); sun.position.set(3, 6, 4); scene.add(new AmbientLight(new Color("#ffffff"), 1.2), sun, stage);
+  const layer = createAvatarLayer(stage);
+  rows.forEach(([name, p], r) => cols.forEach((c, k) => {
+    const gait = newGait(); if (c.speed) { for (let i = 0; i < 240; i++) advanceGait(gait, c.speed / 60, 1 / 60, 0.48); gait.phase = c.phase; }
+    modelNow(p); layer.begin(); layer.draw(name, p, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait, ...(c.seated ? { rider: { seated: 1, swing: 0, bench: true } } : {}) }); layer.end();
+    const s = 0.72, h = 0.62, cam = new OrthographicCamera(-s, s, s, -s, 0.1, 50); cam.position.set(Math.cos(c.yaw) * 6, h + 0.9, Math.sin(c.yaw) * 6); cam.lookAt(0, h, 0); renderer.render(scene, cam); g.drawImage(renderer.domElement, k * C, r * C);
+  }));
+  renderer.dispose(); return out.toDataURL("image/png");
+}
+
 /** LOS TRAJES DEL PESEBRE (`--dress`): cada figura por sus cuatro lados y caminando. */
 export function buildDressSheet() {
   const N = MATERIALS.seasons.nativity, roles = Object.keys(N.people).filter((r) => AVATARS.nativity.cast[r]), C = 320, views = [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4, Math.PI];

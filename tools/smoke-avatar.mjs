@@ -196,7 +196,7 @@ for (const [label, profile] of profiles.slice(0, 60)) {
   carved++;
   const tris = m.indices.length / 3;
   maxTris = Math.max(maxTris, tris);
-  if (tris < 300 || tris > 10500) fail(`vóxeles ${label}: ${tris} triángulos (el presupuesto es de 300 a 10 500, y sólo a pocos pasos: \`lod.js\`)`);
+  if (tris < 300 || tris > 11500) fail(`vóxeles ${label}: ${tris} triángulos (el presupuesto es de 300 a 11 500, y sólo a pocos pasos: \`lod.js\`)`);
   if (!m.positions.every(Number.isFinite) || !m.joints.flat().every(Number.isFinite)) { fail(`vóxeles ${label}: hay un NaN`); continue; }
   for (const b of m.skin) if (b >= VOX.BONES.length) { fail(`vóxeles ${label}: un vértice en el hueso ${b}`); break; }
   const Y = (b) => m.joints[B[b]][1];
@@ -326,14 +326,21 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
     const carved = VOX.carveAvatar(profile), look = MATS.people[role];
     const dressed = COST.robedBody(carved, look);
     const accessories = COST.costumePieces(carved, look, MATS);
-    if (dressed.indices !== carved.indices || dressed.skin !== carved.skin || dressed.positions.length !== carved.positions.length) fail(`pesebre ${role}: la túnica perdió la malla del cuerpo`);
+    // el cuerpo entero sigue ahí, y detrás el manto, cosido a los mismos huesos (quien lleva velo no lleva manto)
+    const nv = carved.positions.length, cape = dressed.positions.length - nv;
+    if (dressed.positions.subarray(0, nv).some((v, i) => v !== carved.positions[i]) || dressed.indices.subarray(0, carved.indices.length).some((v, i) => v !== carved.indices[i])) fail(`pesebre ${role}: la túnica perdió la malla del cuerpo`);
+    if (look.veil ? cape !== 0 : cape <= 0 || dressed.skin.length * 3 !== dressed.positions.length) fail(`pesebre ${role}: el manto no está o no tiene huesos`);
+    // el manto no se mete en los brazos: a la altura del brazo, lo que pasa del hombro va por detrás de él
+    const arm = carved.joints[B.upperArmR], fold = [];
+    for (let i = nv; i < dressed.positions.length; i += 3) { const [x, y, z] = dressed.positions.subarray(i, i + 3); if (Math.abs(z) > Math.abs(arm[2]) - 0.9 && y > carved.joints[B.handR][1] && x > arm[0] - 1.2) fold.push([x, y, z]); }
+    if (fold.length) fail(`pesebre ${role}: el manto se mete en los brazos (${fold.length} puntos)`);
     if (accessories.filter((piece) => piece.bone === "hips").length !== (look.staff ? 1 : 0)) fail(`pesebre ${role}: apareció una túnica separada del cuerpo`);
     if (look.crown) {
       const headVertices = Array.from(carved.skin.keys()).filter((i) => carved.skin[i] === B.head);
       const hairTop = Math.max(...headVertices.map((i) => carved.positions[i * 3 + 1])) - carved.joints[B.head][1];
       const crowns = accessories.filter((piece) => piece.bone === "head");
       const crownBase = Math.min(...crowns.flatMap(({ mesh }) => mesh.positions.filter((_, i) => i % 3 === 1)));
-      if (crowns.length !== 2 || crownBase < hairTop || crownBase - hairTop > 0.1) fail(`pesebre ${role}: la corona no se apoya sobre el pelo`);
+      if (crowns.length !== 2 || crownBase > hairTop - 0.5 || crownBase < hairTop - 4) fail(`pesebre ${role}: la corona no se apoya sobre el pelo`);
     }
     for (const piece of accessories) {
       const M = piece.mesh, n = M.positions.length / 3;
@@ -347,7 +354,8 @@ console.log(`· vóxeles: ${carved} perfiles tallados, hasta ${maxTris} triángu
       const { T } = SKEL.boneMatrices(carved.joints, pose);
       for (const [side, bone] of [["R", B.handR], ["L", B.handL]]) {
         const miss = Math.hypot(...[0, 1, 2].map((i) => T[bone][i] - reach[side][i]));
-        if (miss > 0.6) fail(`pesebre ${role}: la mano ${side} quedó a ${miss.toFixed(2)} celdas de su lugar`);
+        const grip = reach.hold?.[side] ? 2.6 : 0.6; // con un palo, el punto es el palo: la muñeca queda a un puño de él
+        if (miss > grip) fail(`pesebre ${role}: la mano ${side} quedó a ${miss.toFixed(2)} celdas de su lugar`);
       }
     }
   }

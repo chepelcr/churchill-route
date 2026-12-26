@@ -9,7 +9,11 @@ export const band = { suit: true, hat: "bandHat", drum: true };
 export const products = { uniform: 200, bandHat: 50, drum: 75, santa: 75, lantern: 150, cane: 50, staff: 60 };
 // Los dos bastones se llevan en la misma mano: el de caramelo (`cane`) o el de madera de José (`staff`).
 export const STICKS = ["cane", "staff"];
-export function dressForVilla(profile, gear, live = false) {
+/** ¿Lleva puesto el tambor en este momento? En una visita o en un juego, no. */
+export const carriesDrum = (holiday, walk) => !!handItems(holiday, walk).drum;
+
+// `bare`: vestido sin el tambor (quien maneja, quien anda en un juego)
+export function dressForVilla(profile, gear, bare = false) {
   if (!profile || !gear || !(gear.hat || gear.suit || gear.drum || gear.jersey || gear.shorts || WEAR.some((id) => gear[id]))) return profile;
   // la camiseta y la pantaloneta de fútbol (`football.json`) van debajo: el uniforme de banda manda sobre ellas
   const sport = !gear.suit && (gear.jersey || gear.shorts);
@@ -22,7 +26,7 @@ export function dressForVilla(profile, gear, live = false) {
   });
   result.accessories = profile.accessories.filter(a => !(gear.hat && ["cap", "hat", "headband"].includes(a.id)));
   if (gear.hat) result.accessories.push({ id: gear.hat, color: "#cc283a" });
-  if (gear.drum && !live) result.accessories.push({ id: "drum", color: "#b52039" });
+  if (gear.drum && !bare) result.accessories.push({ id: "drum", color: "#b52039" });
   // las piezas de Urtech van encima; el uniforme de banda tapa la camiseta y el gorro, los audífonos
   return wearPieces(result, WEAR.filter((id) => gear[id] && !(id === "sleeveless" && (gear.suit || gear.jersey)) && !(id === "headphones" && gear.hat)));
 }

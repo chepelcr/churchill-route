@@ -4,7 +4,7 @@ import { hexRgb } from "../lightModel.js";
 import { mailSlot, postcardAt, postcardShown, handoffAt } from "../../domain/villaDelivery.js";
 import { band, dressForVilla, handItems } from "../../avatar/holiday.js";
 import { lookFor } from "../../avatar/people.js";
-import { DEFAULT_AVATAR } from "../../avatar/index.js";
+import { DEFAULT_AVATAR, crownRows, modelFor, statureOf } from "../../avatar/index.js";
 import { state } from "../../game/state.js";
 import { passengerGate, guestAt } from "../../game/villaGuests.js";
 import { dockEdge } from "../../domain/carousel.js";
@@ -241,12 +241,14 @@ function drawPostcard(R, card, seal) {
   }
 }
 
-const profile = dressForVilla(DEFAULT_AVATAR, band, true);
-// EL TAMBOR Y SU CORREA se miden para una persona de `DRUM_BODY_M` de coronilla, con el torso del uniforme de la
-// banda (`avatar/holiday.js`): el pecho a 0,24 m adelante del eje, la espalda a 0,18 atrás y los hombros a 1,435 m.
-// Quien lo toca más alto o más bajo lo lleva a su escala (`scaled`), así la correa sigue su cuerpo y no lo atraviesa.
+const profile = dressForVilla(DEFAULT_AVATAR, band);
+// EL TAMBOR Y SU CORREA los lleva puestos su modelo (del paquete: `gear.js`); aquí van los palillos y a dónde bajan las manos. El parche está
+// donde el modelo diga (`carved.drum`, en celdas): quien es robusto lo lleva más adelante. `DRUM_BODY_M`: la coronilla de quien lo toca.
 const DRUM_BODY_M = 2.45;
-const torso = { front: 0.239, back: -0.179, shoulder: 1.435 };
+function drumOf(profile, heightM) {
+  const drum = modelFor(profile)?.drum, cellM = heightM / crownRows() * statureOf(profile);
+  return drum ? { at: drum.at.map((v) => v * cellM), r: drum.r * cellM, slope: drum.ax[0] / drum.ax[1] } : { at: [0.56, 1.05, 0], r: 0.27, slope: 0.25 };
+}
 function scaled(R, k, lift = 0) {
   const up = ([x, y, h]) => [x * k, y * k, h * k + lift];
   return { ...R,
@@ -256,62 +258,25 @@ function scaled(R, k, lift = 0) {
     obox: (p, a, b, d, ink) => R.obox(up(p), ...[a,b,d].map(axis => axis.map(v => v*k)), ink),
     box: (u, v, z0, z1, w, d, ink, a) => R.box(u * k, v * k, z0 * k + lift, z1 * k + lift, w * k, d * k, ink, a) };
 }
-// Inclinar la correa, el tambor y los puntos de agarre con la columna.
-function bowDrum(R, angle) {
-  const c = Math.cos(angle), s = Math.sin(angle);
-  const tilt = ([x,y,h]) => [x*c + h*s, y, h*c - x*s];
-  const point = ([x,y,h]) => {
-    const [u,v,z] = tilt([x,y,h-.9]);
-    return [u,v,z+.9];
-  };
-  return { ...R, point,
-    poly: (p, ink) => R.poly(p.map(point), ink),
-    line: (p, w, ink) => R.line(p.map(point), w, ink),
-    dot: (p, r, ink) => R.dot(point(p), r, ink),
-    box: (x,y,z0,z1,w,d,ink) => R.obox(point([x,y,(z0+z1)/2]),
-      tilt([w/2,0,0]), [0,d/2,0], tilt([0,0,(z1-z0)/2]), ink) };
+// Inclinar los palillos y las manos con la columna de quien saluda.
+function bowed([x, y, h], angle) {
+  const c = Math.cos(angle), s = Math.sin(angle), z = h - .9;
+  return [x * c + z * s, y, z * c - x * s + .9];
 }
-function playDrum(R, beat, k = 1, hideRightStick = false) {
-  const reach = {}, sticks = [];
-  for (const side of [-1, 1]) {
-    if (side > 0 && hideRightStick) continue;
-    const phase = (beat + (side > 0 ? 0 : 1)) * Math.PI;
-    const raise = Math.pow(Math.abs(Math.sin(phase / 2)), 0.82);
-    const hand = [0.32, side * 0.32, 1.37 + 0.18 * raise];
-    const [forward, right, height] = R.point ? R.point(hand) : hand;
-    reach[side > 0 ? "R" : "L"] = [forward * k, height * k, right * k];
-    sticks.push([hand, [0.65 - 0.15 * raise, side * 0.105, 1.29 + 0.55 * raise]]);
-  }
+function playDrum(R, drum, beat, { hideRightStick = false, bow = 0, lift = 0 } = {}) {
+  const reach = { hold: {} }, { at: [cx, top], r, slope } = drum, k = r / 0.27;
+  const put = (p) => (bow ? bowed(p, bow) : p), up = ([x, y, h]) => [x, y, h + lift];
   R.at(1.35, () => {
-    // LA CORREA es una tira plana que sigue el cuerpo en escuadra: sube por la espalda, pasa por encima del hombro
-    // (bajo el ala de la cabeza), baja por el pecho y entra al aro de atrás del tambor. Antes iba recta del cuello
-    // al aro y atravesaba los hombros.
-    const t = 0.03, w = 0.07, attach = 1.24, rim = 0.59 - Math.sqrt(0.32 ** 2 - 0.21 ** 2);
     for (const side of [-1, 1]) {
-      const y = side * 0.21, { front, back, shoulder } = torso;
-      R.box(back - t / 2, y, 1.1, shoulder + t, t, w, gold);
-      R.box((front + back) / 2, y, shoulder, shoulder + t, front - back + 2 * t, w, gold);
-      R.box(front + t / 2, y, attach - t / 2, shoulder + t, t, w, gold);
-      R.box((front + rim) / 2, y, attach - t / 2, attach + t / 2, rim - front, w, gold);
-    }
-    // El casco redondo: 48 caras, de a tres por paño (dieciséis paños rojos y blancos), y la cuerda en zigzag
-    // tensada por fuera, de borde a borde de cada paño.
-    const sides = 48, panels = 16, per = sides / panels;
-    const ring = (h, r = 0.32) => R.circle([0.59, 0, h], [1, 0, 0], [0, 1, 0], r, sides);
-    const low = ring(0.9), high = ring(1.27), cordLow = ring(0.93, 0.335), cordHigh = ring(1.24, 0.335);
-    for (let i = 0; i < sides; i++) {
-      const j = (i + 1) % sides;
-      R.poly([low[i], low[j], high[j], high[i]], Math.floor(i / per) % 2 ? red : V.drum);
-    }
-    for (let i = 0; i < panels; i++) {
-      const a = i * per, b = ((i + 1) * per) % sides;
-      R.line([i % 2 ? cordLow[a] : cordHigh[a], i % 2 ? cordHigh[b] : cordLow[b]], 0.019, cream);
-    }
-    R.poly(high, cream);
-    for (const r of [low, high]) R.line([...r, r[0]], 0.046, gold);
-    for (const stick of sticks) {
-      R.line(stick, 0.036, V.stick);
-      R.dot(stick[1], 0.039, cream);
+      if (side > 0 && hideRightStick) continue;
+      const raise = Math.pow(Math.abs(Math.sin((beat + (side > 0 ? 0 : 1)) * Math.PI / 2)), 0.82);
+      // la mano, sobre el borde de atrás; la punta baja hasta el parche, que va inclinado
+      const u = 0.05 * k, hand = put([cx - r * 0.25, side * r * 1.3, top + (0.17 + 0.13 * raise) * k]), tip = put([cx + u - 0.1 * raise * k, side * r * 0.36, top - u * slope + (0.025 + 0.4 * raise) * k]);
+      const d = tip.map((v, i) => v - hand[i]), butt = hand.map((v, i) => v - d[i] * 0.22);
+      R.line([up(butt), up(tip)], 0.034, V.stick);
+      R.dot(up(tip), 0.039, cream);
+      reach[side > 0 ? "R" : "L"] = [hand[0], hand[2], hand[1]];
+      reach.hold[side > 0 ? "R" : "L"] = { along: [d[0], d[2], d[1]], r: 0.017 };
     }
   });
   return reach;
@@ -328,12 +293,9 @@ export function walkEquipment(walk) {
   let reach;
   if (gear.drum) {
     // el tambor a la escala de quien camina: su coronilla cambia con la cámara (`sink.personTopM`)
-    const k = (sink3d()?.personTopM?.() ?? DRUM_BODY_M) / DRUM_BODY_M;
-    const bow = walk.gaitState?.bow;
     const beat = walk.drumBeat ?? (parade.path.length ? parade.beat : (state.villaClock || performance.now() / 1000) * 2);
-    const body = scaled(R, k, z);
-    const drum = bow ? bowDrum(body, bow) : body;
-    reach = playDrum(drum, gear.hideRightStick ? 1 : beat, k, gear.hideRightStick);
+    const me = dressForVilla(state.player?.avatar, state.progress?.holiday?.gear);
+    reach = playDrum(R, drumOf(me, sink3d()?.personTopM?.() ?? DRUM_BODY_M), gear.hideRightStick ? 1 : beat, { hideRightStick: gear.hideRightStick, bow: walk.gaitState?.bow, lift: z });
   }
   else if (gear.cane) {
     const { phase, speed } = walk.gaitState;
@@ -346,7 +308,7 @@ export function walkEquipment(walk) {
     const TOP = 1.72, wood = gear.cane === "wood";
     const point = u => [end * (1 - u) + 0.24 * u, 0.46, base + u * 1.12];
     const ink = i => wood ? (i === 5 || i === 11 ? V.joint : V.wood) : i % 2 ? cream : red;
-    reach = { R: [0.24, base + 1.11, 0.46] };
+    reach = { R: [0.24, base + 1.11, 0.46], hold: { R: { along: [0.24 - end, 1.12, 0], r: 0.036 } } };
     const steps = 22, hookR = 0.13;
     const tip = point(TOP);
     const hook = i => [tip[0] + hookR - hookR * Math.cos(i * Math.PI / 8), 0.46, tip[2] + hookR * Math.sin(i * Math.PI / 8)];
@@ -363,10 +325,11 @@ export function walkEquipment(walk) {
     }
   }
   if (light && !gear.drum && !(walk.visit?.gift && walk.visit.elapsed < 3.1)) {
-    const x = walk.bellPull ? 0.56 : 0.33 + 0.09 * Math.sin(walk.gaitState.phase * Math.PI * 2);
+    const x = walk.bellPull ? 0.46 : 0.33 + 0.09 * Math.sin(walk.gaitState.phase * Math.PI * 2);
     reach ??= {};
     reach.L = [x, 1.15, -0.55];
-    R.at(1.1, () => lantern(R, light, x, -0.55, z + 1.15));
+    reach.hold = { ...reach.hold, L: { along: [0, 0, 1], r: 0.014 } };
+    R.at(1.1, () => lantern(R, light, x, -0.55, z + 1.15, 1, true));
   }
   R.flush();
   return reach;
@@ -377,8 +340,7 @@ export function drawDrummer(view) {
   if (!parade.path.length || x < view.x0 - 35 || x > view.x1 + 35 || y < view.y0 - 35 || y > view.y1 + 35) return;
   queueOverLike({ x, y, paint() {
     const R = makeRig(ctx, x, y, angle, PX_PER_M, state.cam, "cam", MATERIALS.seasons.shade, 2.6);
-    const heightM = 2.35, k = heightM / DRUM_BODY_M;
-    const reach = playDrum(scaled(R, k, baseM), beat, k);
+    const heightM = 2.35, reach = playDrum(R, drumOf(profile, heightM), beat, { lift: baseM });
     const person = { x, y, facing: angle, baseM, heightM, reach };
     const sink = sink3d();
     if (sink) sink.avatar?.(parade, profile, person);
@@ -391,7 +353,7 @@ export function drawDrummer(view) {
 // EL FAROL ES EL REGALO DE UN REY (`villaLights.js → lanternDesign`): el cofre, el vaso o el relicario del pesebre,
 // por pisos con las tintas de su rey y el sello de 4, 6 u 8 puntas en dos caras, con su luz. Cuelga de (x, y, z).
 // Los pisos son los del regalo (`villaLights.js → GIFT_LEVELS`), los mismos que talla `costumes.js → giftBody` en 3D.
-function lantern(R, light, x, y, z, size = 1) {
+function lantern(R, light, x, y, z, size = 1, inHand = false) {
   const d = lanternDesign(light);
   const ink = { body: d.color, metal: d.trim, dark: d.accent };
   const levels = GIFT_LEVELS[d.shape], n = d.shape === "chest" ? 4 : 8;
@@ -403,9 +365,13 @@ function lantern(R, light, x, y, z, size = 1) {
     const a = (i + 0.5) * Math.PI * 2 / n;
     return p(Rr * k * Math.cos(a), Rr * k * Math.sin(a), H(lift));
   });
-  // la argolla y su poste
-  R.line([p(-0.07, 0, -0.07), p(0, 0, 0), p(0.07, 0, -0.07), p(0, 0, -0.14)], 0.024 * size, d.trim);
-  R.line([p(0, 0, -0.1), p(0, 0, H(levels.at(-1)[0]))], 0.03 * size, d.trim);
+  // en la mano, un asa ancha: el puño agarra la barra y sus lados bajan por fuera de los dedos. Colgado, la argolla y su poste
+  const lid = H(levels.at(-1)[0]);
+  if (inHand) R.line([p(0, -0.055, lid), p(0, -0.1, lid * 0.5), p(0, -0.1, -0.02), p(0, -0.085, 0), p(0, 0.085, 0), p(0, 0.1, -0.02), p(0, 0.1, lid * 0.5), p(0, 0.055, lid)], 0.028 * size, d.trim);
+  else {
+    R.line(Array.from({ length: 9 }, (_, i) => p(0, 0.07 * Math.sin(i * Math.PI / 4), -0.07 + 0.07 * Math.cos(i * Math.PI / 4))), 0.024 * size, d.trim);
+    R.line([p(0, 0, -0.1), p(0, 0, lid)], 0.03 * size, d.trim);
+  }
   let prev = null;
   for (let l = 0; l < levels.length; l++) {
     const [lift, k] = levels[l], pts = ring(lift, k);

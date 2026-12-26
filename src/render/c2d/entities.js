@@ -1,7 +1,7 @@
 import { showGuest } from "../../game/nativityShow.js";
 import { jumpBody } from "../../game/faroPlay.js";
 import { rigBoxes, detailBody, displayBody, churchill } from "../vehicleModels.js";
-import { dressForVilla } from "../../avatar/holiday.js";
+import { carriesDrum, dressForVilla } from "../../avatar/holiday.js";
 import { walkEquipment, vehicleLantern } from "./villa.js";
 // Moving things + the player: peds, swimmers, traffic, trains, gulls, boats,
 // vendors, animals, the delivery target, arcade coins and the vehicle sprite.
@@ -940,7 +940,7 @@ export function drawParkWalk(walk, p, veh) {
   // El farol y el tambor siguen en escena mientras la derecha toma la cuerda.
   const equipment = walkEquipment(walk);
   const playing = walk.bellPull?.reach ? { ...equipment, ...walk.bellPull.reach } : equipment;
-  const SK = sink3d(), avatar = dressForVilla(state.player?.avatar, gear, true), chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
+  const SK = sink3d(), avatar = dressForVilla(state.player?.avatar, gear, !carriesDrum(state.progress?.holiday, walk)), chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
   // EN SILLA DE RUEDAS NO SE PONE DE PIE: mientras se baja (o se sube), la silla la espera vacía junto al vehículo y
   // la persona pasa sentada del asiento a ella; al llegar, la silla va con ella
   const transfer = chair && (walk.phase !== "walking" || !!trip?.rider);
@@ -954,7 +954,7 @@ export function drawParkWalk(walk, p, veh) {
     x: H ? H.x : walk.actor.x, y: H ? H.y : walk.actor.y, facing: walk.actor.ang, baseM: H ? walk.footHeightM - hop.z + H.z : walk.footHeightM, gait: walk.gaitState, basis: H ? H.basis : trip?.basis,
     seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
     arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph ?? walk.armsPh, ...(walk.play?.kind === "kart" ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM } : {}),
-    reach: walk.visit?.reach ? { ...playing, ...walk.visit.reach } : walk.transfer?.reach || playing,
+    reach: walk.visit?.reach ? { ...playing, ...walk.visit.reach, hold: walk.visit.reach.L ? null : playing?.hold } : walk.transfer?.reach || playing,
   })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d(walk.actor, {

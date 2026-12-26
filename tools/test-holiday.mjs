@@ -42,14 +42,14 @@ test("Al montar se guardan los objetos y al salir vuelve la selección", () => {
     }
   }
 });
-test("El uniforme conserva la identidad y el tambor del editor se sustituye por uno animado en el mapa", () => {
+test("El uniforme conserva la identidad y el tambor se quita en una visita o al volante", () => {
   const base = structuredClone(DEFAULT_AVATAR);
   const preview = dressForVilla(base, band);
-  const live = dressForVilla(base, band, true);
+  const bare = dressForVilla(base, band, true);
   assert.deepEqual(base, DEFAULT_AVATAR);
   assert.deepEqual(preview.accessories.map(a => a.id), ["bandHat", "drum"]);
-  assert.deepEqual(live.accessories.map(a => a.id), ["bandHat"]);
-  for (const profile of [preview, live, dressForVilla(base, { hat: "santa" })]) {
+  assert.deepEqual(bare.accessories.map(a => a.id), ["bandHat"]);
+  for (const profile of [preview, bare, dressForVilla(base, { hat: "santa" })]) {
     const mesh = carveAvatar(profile);
     assert.ok(mesh.positions.length && mesh.positions.every(Number.isFinite));
   }

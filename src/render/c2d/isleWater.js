@@ -19,12 +19,12 @@ export function pond({ at, rM }, z, foot, footM, speed = 0.3) {
   }
   return { P, Q, speed, fall: 0 };
 }
-/** LA LAGUNITA DE ARRIBA, con su orilla (`domain/islePond.js`): filas de lado a lado, del fondo al salto; corre más cuanto más cerca de él. */
+/** LA LAGUNITA DE ARRIBA, con su orilla (`domain/islePond.js`): filas de lado a lado, del fondo al salto; hacia él se hace bajita y se aclara, para que pegue con la cascada. */
 function source(S, lip, wM) {
   const { vs, mid, half } = pondOf(S), P = [], Q = [], cols = 14; let s = 0, was = null;
   for (const v of [...vs].reverse().concat(lip)) {
     const c = mid(v), w = v === lip ? wM / 2 : half(v) + 0.12, row = [], q = []; if (was !== null) s += was - v; was = v;
-    for (let i = 0; i <= cols; i++) { const x = (2 * i / cols - 1) * w; row.push([c + x, v, S.zM]); q.push([x, s, max(0, min(w - Math.abs(x), vs.at(-1) - v)), v === lip ? 0.35 : max(0, 1 - (v - lip) / 1.2) * 0.3]); }
+    for (let i = 0; i <= cols; i++) { const x = (2 * i / cols - 1) * w; row.push([c + x, v, S.zM]); q.push([x, s, max(0, min(w - Math.abs(x), vs.at(-1) - v, (v - lip) * 0.35)), max(0, 1 - (v - lip) / 2.4) ** 2 * 0.6]); }
     P.push(row); Q.push(q);
   }
   return { P, Q, speed: 0.7, fall: 0 };

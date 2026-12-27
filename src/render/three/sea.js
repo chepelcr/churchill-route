@@ -1,4 +1,3 @@
-import { surfAt } from "../../domain/surf.js";
 // EL MAR EN LA ESCENA — una lámina de agua por mosaico a la cota del mar (`domain/coast.js`), que sube y baja con la marea, y las
 // piscinas con su fondo de losa. Todas con el mismo material (`water.js`). Sirve a las dos vistas: con la cámara abajo es parte de
 // la escena; en el mapa se dibuja sola, a plomo, y el lienzo la pone sobre su suelo (`paintOnMap`).
@@ -79,18 +78,16 @@ export function createSea(scene, renderer, applyLamps) {
   /** Los colores del agua de este momento: los del clima, el sol y el cielo. */
   function tint(t, horizon) {
     const C = weatherColors(), key = C.waterTop + C.waterBot, ray = sunDirection3(), low = Math.min(1, Math.max(0, stormLevel()));
-    const surf = surfAt(t);
-    U.uWash.value = surf.wash; U.uMarch.value = surf.march;
     U.uT.value = t % 7200; U.uTide.value = tideNow(); U.uStorm.value = low; U.uNight.value = nightLevel() * POOL.night.glow;
-    if (key !== sig) { sig = key; U.uSand.value.set(C.sand); U.uTop.value.set(C.waterTop); U.uBot.value.set(C.waterBot); const cap = deriveWaterPalette(WATER, C).cap; U.uFoam.value.setRGB(cap[0] / 255, cap[1] / 255, cap[2] / 255, SRGBColorSpace); }
+    if (key !== sig) { sig = key; U.uTop.value.set(C.waterTop); U.uBot.value.set(C.waterBot); const cap = deriveWaterPalette(WATER, C).cap; U.uFoam.value.setRGB(cap[0] / 255, cap[1] / 255, cap[2] / 255, SRGBColorSpace); }
     U.uSun.value.set(ray.x, ray.z, ray.y).normalize(); U.uSunInk.value.set(sunWarm); U.uSunK.value = Math.max(0, Math.min(1, sunlight())) * (1 - 0.8 * low) + 0.22 * nightLevel() * (1 - low);
     if (horizon) U.uSky.value.copy(horizon); else U.uSky.value.set(C.waterTop);
   }
   function resident(x0, y0, x1, y1, budget = PER_FRAME) {
     const want = new Set();
     for (let tr = Math.max(0, Math.floor(y0 / T)); tr <= Math.min(W.TROWS - 1, Math.floor(y1 / T)); tr++) for (let tc = Math.max(0, Math.floor(x0 / T)); tc <= Math.min(W.TCOLS - 1, Math.floor(x1 / T)); tc++) {
-      const key = tc + ":" + tr; want.add(key); const s = sheets.get(key); if (budget <= 0) continue;
-      const F = coastTile(tc, tr); if (!F || F.dry || (s?.F === F && (s.warm || isleWarm() < 1))) continue;
+      const key = tc + ":" + tr; want.add(key); const s = sheets.get(key); if (budget <= 0 && s) continue;
+      const F = coastTile(tc, tr); if (!F || F.dry || (s?.F === F && (s.warm || isleWarm() < 1)) || budget <= 0) continue;
       budget--; if (s) { s.mesh.removeFromParent(); s.free(); } const made = seaTile(F, applyLamps); sheets.set(key, made); scene.add(made.mesh);
     }
     for (const [key, s] of sheets) if (!want.has(key)) { const [a, b] = key.split(":"); if (!W.tileResident((+a + 0.5) * T, (+b + 0.5) * T)) { s.mesh.removeFromParent(); s.free(); sheets.delete(key); } }

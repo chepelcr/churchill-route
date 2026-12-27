@@ -27,41 +27,7 @@ export function openAt(V, q, pad = 0.45) {
   if (V.gates.rectM[3] < q[1] && isleOf(V).height(q[0], q[1]) + pad > q[2]) return false;
   return openTrees(V, q, pad);
 }
-// Índice por copa. En una curva se prueba el brazo de la cámara decenas de veces por cuadro.
-// Una copa pertenece a todas las celdas que toca, incluso al otro lado de la línea de la cuadrícula.
-const groves = new WeakMap(), CELL_M = 8;
-function openTrees(V, [x, y, z], pad) {
-  let cells = groves.get(V);
-  if (!cells) {
-    cells = new Map();
-    for (const tree of forest(V)) {
-      const [u, v] = tree.o;
-      for (let i = Math.floor((u - tree.r) / CELL_M); i <= Math.floor((u + tree.r) / CELL_M); i++) {
-        if (!cells.has(i)) cells.set(i, new Map());
-        const column = cells.get(i);
-        for (let j = Math.floor((v - tree.r) / CELL_M); j <= Math.floor((v + tree.r) / CELL_M); j++) {
-          if (!column.has(j)) column.set(j, []);
-          column.get(j).push(tree);
-        }
-      }
-    }
-    groves.set(V, cells);
-  }
-  for (let i = Math.floor((x - pad) / CELL_M); i <= Math.floor((x + pad) / CELL_M); i++) {
-    const column = cells.get(i);
-    if (!column) continue;
-    for (let j = Math.floor((y - pad) / CELL_M); j <= Math.floor((y + pad) / CELL_M); j++) {
-      const trees = column.get(j);
-      if (!trees) continue;
-      for (const { o, h, r } of trees) {
-        if (z >= o[2] + h + pad) continue;
-        const d2 = (o[0] - x) ** 2 + (o[1] - y) ** 2;
-        if (d2 < (r + pad) ** 2 && (d2 < (0.5 + pad) ** 2 || z > o[2] + h * 0.3 - pad)) return false;
-      }
-    }
-  }
-  return true;
-}
+const openTrees = (V, q, pad) => !forest(V).some((t) => { const d = hypot(t.o[0] - q[0], t.o[1] - q[1]); return d < t.r + pad && q[2] < t.o[2] + t.h + pad && (d < 0.5 + pad || q[2] > t.o[2] + t.h * 0.3 - pad); });
 const ISLE = FERIA.iriria.view3d;
 // ── ADENTRO DE UNA CUEVA la cámara gira alrededor de quien va montado igual que afuera: el brazo sólo se encoge hasta donde hay
 // aire. Antes se recogía sobre la línea y, al girarla, saltaba de adelante para atrás.

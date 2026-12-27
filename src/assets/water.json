@@ -28,7 +28,6 @@
   },
 
   "ink": {
-    "cellM": 0.44,
     "_": "LA ÚNICA AGUA DEL JUEGO (`src/render/three/water.js`): el mar, el estero, los ríos, las piscinas, las lagunas y las cascadas de la isla salen de este mismo sombreador, con los colores del clima (`materials.json → weather`). `clearM`: la hondura a la que deja de verse el fondo. `foamM`: el ancho, en hondura, de la espuma de la orilla. `caustics`: la red de luz sobre el fondo. `fresnel` y `glint`: cuánto refleja el cielo de costado y cuánto brilla el sol. `rippleM`: el tamaño de las olitas. `pool`: lo que cambia en una piscina, que es agua quieta y clara.",
     "clearM": 2.6,
     "foamM": 0.34,

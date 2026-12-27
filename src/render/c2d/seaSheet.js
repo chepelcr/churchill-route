@@ -9,7 +9,7 @@ export const hasSeaSheet = () => !!sheet;
 export function blitSea(path = null) {
   if (!sheet) return false;
   ctx.save(); if (path) ctx.clip(path);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true;
   ctx.drawImage(sheet.canvas, sheet.sx, sheet.sy, sheet.sw, sheet.sh, 0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.restore(); return true;
 }

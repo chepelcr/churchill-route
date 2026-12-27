@@ -120,9 +120,7 @@ export function gamePose(frame) {
  */
 export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const trip = walk.visit, mounted = trip && (trip.feria || (trip.ride && trip.center && !reducedMotion));
-  // Mientras manda la atracción no hace falta sondear la ladera paso a paso
-  // con una segunda cámara a pie. Se vuelve a calcular al bajar.
-  const view = !mounted || !trip.cam ? walkerPose(frame, walk, reducedMotion, dt) : null;
+  const view = walkerPose(frame, walk, reducedMotion, dt);
   if (!mounted) {
     // al bajarse, la cámara vuelve a ser de quien camina sin saltar
     const H = walk.handoff;

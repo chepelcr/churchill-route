@@ -17,7 +17,7 @@ import { blitSea, hasSeaSheet } from "./seaSheet.js";
 import { aabbInView, asTexture, ctx, paintSand, flatMultiPath, hash01, mixColor, textureScale, weatherColors } from "./gfx.js";
 import { overlayTexture, paintScatter } from "./materials.js";
 import {
-  drawWaterPixels, drawCurrents, drawRipples, drawShoreBreak, drawSwell, isBalneario,
+  drawCurrents, drawRipples, drawShoreBreak, drawSwell, isBalneario,
   paintBalneario, updateWater,
 } from "./water.js";
 
@@ -35,7 +35,8 @@ function drawWaterAll(view, t) {
   // ran dead horizontal at a fixed spacing, so the gulf read as a striped
   // surface rather than as water going somewhere.
   updateWater(t, view);
-  drawWaterPixels(view, () => { drawSwell(view, t); drawCurrents(view, t); });
+  drawSwell(view, t);
+  drawCurrents(view, t);
   // …and the rings on the open sea, which belong UNDER the land pass: body -1
   // is the gulf, and anything inland is clipped inside its own body instead.
   drawRipples(view, -1);
@@ -55,9 +56,7 @@ function paintWaterBody(w, view, t) {
   g.addColorStop(0, C.waterTop); g.addColorStop(1, C.waterBot);
   ctx.fillStyle = g; ctx.fill(w.path);
   const box = { x0: Math.max(view.x0, a.x0), y0: Math.max(view.y0, a.y0), x1: Math.min(view.x1, a.x1), y1: Math.min(view.y1, a.y1) };
-  ctx.save(); ctx.clip(w.path);
-  drawWaterPixels(box, () => { drawSwell(box, t, I.shelter); drawCurrents(box, t); });
-  ctx.restore();
+  ctx.save(); ctx.clip(w.path); drawSwell(box, t, I.shelter); drawCurrents(box, t); ctx.restore();
   // foam bank: soft pale rim along the shoreline
   ctx.strokeStyle = I.bank.color; ctx.lineWidth = I.bank.lineWidth; ctx.stroke(w.path);
 }
@@ -106,7 +105,7 @@ function drawLandBase(view, t) {
   }
   // LA ROMPIENTE, over the sand and under the streets: the swash runs up the
   // beach and back, and where it reaches is a function of the tide. Con la hoja del mar, la espuma y la marea son suyas.
-  if (!asTexture() && !hasSeaSheet()) drawWaterPixels(view, () => drawShoreBreak(view, t));
+  if (!asTexture() && !hasSeaSheet()) drawShoreBreak(view, t);
   if (window.__prof) window.__prof.land += performance.now() - _pt0;
 }
 

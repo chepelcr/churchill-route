@@ -82,5 +82,5 @@ export function stairPose(walk, top, zoom) {
   const eyeZ = Math.min(roof == null ? Infinity : roof - 0.24, h + top * 0.87 - sign * 0.32);
   const d = Math.hypot(actor.x - x, actor.y - y) / ppm;
   const aim = Math.atan2(h + top - eyeZ, d) * 0.55 + Math.atan2(h - eyeZ, d) * 0.45;
-  return { eye: [x, y, eyeZ], aim: [actor.x, actor.y, eyeZ + d * Math.tan(aim)], up: [0, 0, 1], fovDeg: 80, free: 1, inShaft: step.z > 2.2 && step.z < FLOOR_M - 4 };
+  return { eye: [x, y, eyeZ], aim: [actor.x, actor.y, eyeZ + d * Math.tan(aim)], up: [0, 0, 1], fovDeg: 80, free: 1 };
 }

@@ -171,9 +171,24 @@ function backFromRide(pe, ride, to) {
   // a la isla va cada quien por su lado; de la Tuca Loca, derecho a la feria por el islote
   if (to === "isla") { split([pe]).at = "isle"; arrive(pe, rand, ride.form === "flume" ? "feria" : null); return; }
   const late = pe.group.people.filter((o) => o.queued); if (late.length) split(late);
-  const g = pe.group, i = g.people.indexOf(pe), door = gatesOf(ride.V).out, out = beyond(door, RIDES.queue.offM + L.meetM), n = door.n;
-  const [x, y] = toWorld(ride, [out[0] - n[1] * (i - 1) * L.gapM, out[1] + n[0] * (i - 1) * L.gapM]);
-  pe.loose = true; pe.meet = clearAt(x, y) ? [x, y] : null;
+  const g = pe.group, i = g.people.indexOf(pe), n = gatesOf(ride.V).out.n;
+  if (!g.people.some((o) => o !== pe && (o.meet || o.loose))) g.meetAt = null;
+  const at = (g.meetAt ??= meetSpot(g, ride)); pe.loose = true; pe.meet = null; if (!at) return;
+  const [x, y] = toWorld(ride, [at[0] - n[1] * (i - 1) * L.gapM, at[1] + n[0] * (i - 1) * L.gapM]);
+  if (clearAt(x, y)) pe.meet = [x, y];
+}
+/** Dónde se espera cada grupito al salir de un juego: en abanico frente a la puerta, el puesto más lejos de los demás. Todos en el
+ *  mismo punto eran un molote encima de la salida. */
+function meetSpot(g, ride) {
+  const { out: door } = gatesOf(ride.V), n = door.n, [near, far] = L.meetOutM; let best = null, top = -1;
+  const busy = life.groups.filter((o) => o !== g).flatMap((o) => (o.meetAt && o.people.some((q) => q.meet) ? [o.meetAt] : [])), folk = life.groups.flatMap((o) => (o === g ? [] : o.people.filter((q) => q.loose)));
+  for (let r = near; r <= far; r += 1.8) for (let w = -L.meetWideM; w <= L.meetWideM; w += 2) {
+    if (Math.abs(w) < 1.4) continue;   // el paso de quien sale queda libre
+    const out = beyond(door, RIDES.queue.offM + r), p = [out[0] - n[1] * w, out[1] + n[0] * w], [x, y] = toWorld(ride, p); if (!clearAt(x, y)) continue;
+    let d = 6; for (const q of busy) d = min(d, hypot(q[0] - p[0], q[1] - p[1])); for (const q of folk) d = min(d, hypot(q.x - x, q.y - y) / ppm);
+    if (d - r * 0.05 > top) { top = d - r * 0.05; best = p; }
+  }
+  return best;
 }
 
 // ── CADA PASO ──

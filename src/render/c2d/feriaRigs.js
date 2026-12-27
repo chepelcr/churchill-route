@@ -256,8 +256,8 @@ function hammerCab(R, V, ink, light, side) {
     R.box(0.08, 0, floor, V.seatHM + V.backM, 0.14, w * 2 - 0.3, I.seat);
     V.rowsM.forEach((x, r) => {
       for (const e of [1]) for (const s of [-1, 1]) {
-        R.box(e * (x - 0.02), s * V.sideM, V.seatHM - 0.16, V.seatHM, 0.86, V.sideM * 1.8, I.seat);
-        if (r) R.box(e * (x - 0.5), s * V.sideM, floor, V.seatHM + V.backM, 0.12, V.sideM * 1.8, I.seat);
+        { const from = r ? x - V.rowBackM : x - 0.45, to = x + 0.41; R.box(e * (from + to) / 2, s * V.sideM, V.seatHM - 0.16, V.seatHM, to - from, V.sideM * 1.8, I.seat); }
+        if (r) R.box(e * (x - V.rowBackM), s * V.sideM, floor, V.seatHM + V.backM, 0.12, V.sideM * 1.8, I.seat);
         if (!R.shadow) R.line([[e * (x - 0.44), s * (V.sideM * 1.9), V.seatHM + 0.75], [e * (x + 0.5), s * (V.sideM * 1.9), V.seatHM + 0.42], [e * (x + 0.5), s * 0.08, V.seatHM + 0.42]], 0.08, I.trim);
       }
     });

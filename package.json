@@ -51,7 +51,7 @@
     "test:faro": "node --test tools/test-faro.mjs tools/test-coast.mjs tools/test-drive3d.mjs tools/test-bounce.mjs",
     "test:isle": "node --max-old-space-size=4096 --test tools/test-isle.mjs tools/test-cableway.mjs tools/test-tuca.mjs",
     "smoke:launch": "node tools/smoke-launch.mjs",
-    "test:feria3d": "node --test tools/test-feria3d.mjs tools/test-feria-motion.mjs tools/test-carousel.mjs tools/test-ride-sounds.mjs",
+    "test:feria3d": "node --test tools/test-feria3d.mjs tools/test-feria-motion.mjs tools/test-ride-doors.mjs tools/test-carousel.mjs tools/test-ride-sounds.mjs",
     "smoke:football": "node --test tools/test-football.mjs",
     "smoke:penalties": "node tools/smoke-penalties.mjs",
     "smoke:penaltystage": "node tools/smoke-penalty-stage.mjs",

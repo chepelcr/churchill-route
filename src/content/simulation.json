@@ -310,7 +310,7 @@
     "gapM": 1.05,
     "chatM": 0.75,
     "watchM": [2, 5],
-    "meetM": 2.4,
+    "meetOutM": [1.2, 10.2], "meetWideM": 8,
     "cellM": 1,
     "clearCells": 2,
     "edgeCost": 1.6,

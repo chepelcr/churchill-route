@@ -178,16 +178,18 @@ const every = (n) => Array.from({ length: n }, (_, i) => i);
 // se sube o se baja — el que da a la puerta, si no queda contra el borde ni contra otro carro
 const rinkBeside = (V, F, e) => (x, y, z = V.floorM) => [0, 1].map((i) => F.p[i] + F.f[i] * (x - V.car.driverAtM[0]) + F.s[i] * e * y).concat(z);
 const rinkOthers = (V, rM, F, M) => (M ? [...Array(V.drive.n).keys()].map((i) => rinkCar(V, rM, M, i).p) : []).filter((o) => hypot(o[0] - F.p[0], o[1] - F.p[1]) > 0.9);
+// a cuánto del carrito se camina: por fuera de su puerta abierta
+const RINK_LANE = 2.35;
 function rinkSide(V, rM, F, L, M) {
   const g = L.at(L.x, L.top - 1), hw = V.halfK[0] * V.innerK * rM - 0.45, hh = V.halfK[1] * V.innerK * rM - 0.45;
-  const cost = (e) => { const p = rinkBeside(V, F, e)(0, 1.95); return hypot(p[0] - g[0], p[1] - g[1]) + (Math.abs(p[0]) > hw || Math.abs(p[1]) > hh ? 200 : 0) + (rinkOthers(V, rM, F, M).some((o) => hypot(o[0] - p[0], o[1] - p[1]) < 2.2) ? 100 : 0); };
+  const cost = (e) => { const p = rinkBeside(V, F, e)(0, RINK_LANE); return hypot(p[0] - g[0], p[1] - g[1]) + (Math.abs(p[0]) > hw || Math.abs(p[1]) > hh ? 200 : 0) + (rinkOthers(V, rM, F, M).some((o) => hypot(o[0] - p[0], o[1] - p[1]) < 2.2) ? 100 : 0); };
   return cost(-1) < cost(1) ? -1 : 1;
 }
 export const SEATS = {
   wheel: {
     dock: -Math.PI / 2, steps: true, n: (V) => V.cabins, angle: (V, i) => i / V.cabins * TAU,
     seat: (V, rM, M, i, other) => facing(wheelCabin(V, rM, M, i), (other ? 1 : -1) * V.cabinM[0] * 0.26, 0, V.benchM - V.hangM - V.cabinM[2], other),
-    unit: (i) => i, way: (V, rM, F, L) => [[0, L.g.n[1] * (V.cabinM[1] / 2 + 0.75), L.h]],
+    unit: (i) => i, way: (V, rM, F, L) => [0.75, -0.55].map((d) => [0, L.g.n[1] * (V.cabinM[1] / 2 + d), L.h]),
   },
   hammer: {
     // filas de dos, espalda con espalda desde el medio: 0 y 1 miran adelante, 2 y 3 atrás, y las de afuera después. Cada fila
@@ -195,7 +197,7 @@ export const SEATS = {
     n: (V) => V.arms.length * V.rowsM.length * 4, sides: { izquierda: 1, derecha: 0 }, pick: (V, rM, M, side) => (SEATS.hammer.sides[side] ?? 0) * V.rowsM.length * 4, deckOf: (V, i) => (Math.floor(i / (V.rowsM.length * 4)) ? -1 : 1), unit: (i) => i >> 1, side: (V, rM, F) => SEATS.hammer.deckOf(V, F.i), standM: 0.6,
     seat: (V, rM, M, i) => { const n = V.rowsM.length * 4, j = i % n; return facing(hammerHalf(V, hammerCabin(V, rM, M, Math.floor(i / n)), i & 2 ? -1 : 1), V.rowsM[j >> 2], (i & 1 ? -1 : 1) * V.sideM, V.seatHM); },
     way: (V, rM, F, L) => {
-      const n = V.rowsM.length * 4, j = F.i % n, e = SEATS.hammer.deckOf(V, F.i), h = j & 2 ? -1 : 1, D = hammerDoors(V)[j >> 2], p = put(hammerHalf(V, frame([0, 0, 0], [1, 0, 0]), h), [(D[0] + D[1]) / 2, 0, V.seatHM - BENCH]);
+      const n = V.rowsM.length * 4, j = F.i % n, e = SEATS.hammer.deckOf(V, F.i), h = j & 2 ? -1 : 1, D = hammerDoors(V)[j >> 2], half = hammerHalf(V, frame([0, 0, 0], [1, 0, 0]), h), mid = (z) => put(half, [(D[0] + D[1]) / 2, 0, z]), p = [mid(V.seatHM + 0.7)[0], 0, mid(V.seatHM - BENCH)[2]];   // (el vano va ladeado: se pasa por su medio, a la altura del pecho)
       return [[p[0], e * (twinV(V) + 0.25), L.h], [p[0], e * (L.edgeM + 0.35), L.h], [p[0], e * (V.armOutM + V.cabM[1] * 0.3), hammerHub(V, rM) - V.armK * rM + p[2]]];
     },
   },
@@ -230,19 +232,20 @@ export const SEATS = {
     // dos por taza, una frente a la otra con el volante en medio
     dock: "rim", n: (V) => V.cups * 2, angle: (V, i) => (i >> 1) / V.cups * TAU, unit: (i) => i >> 1, standM: 0.62,
     seat: (V, rM, M, i) => facing(teacup(V, rM, M, i >> 1), (i & 1 ? 1 : -1) * V.cup.seatR, 0, V.cup.benchM, !!(i & 1)),
-    way: (V, rM, F, L) => { const o = V.orbitK * rM, z = F.p[2]; const a = bearing({ p: put(F, [-V.cup.seatR, 0, 0]) }); return [...around(L.g.a, a, L.edgeM + L.depthM * 0.52, L.h), polar(a, L.edgeM + 0.2, L.h), polar(a, o + V.cup.lipR * 0.62, z)]; },
+    way: (V, rM, F, L) => { const o = V.orbitK * rM, z = F.p[2]; const a = bearing({ p: put(F, [V.cup.seatR, 0, 0]) }); return [...around(L.g.a, a, L.edgeM + L.depthM * 0.52, L.h), polar(a, L.edgeM + 0.2, L.h), polar(a, o + V.cup.lipR * 0.62, z)]; },
   },
   coaster: {
-    n: (V) => V.cars, pick: (V, rM, M) => [...Array(V.cars).keys()].find((i) => !occupied("coaster", V, i, M)), unit: (i) => i + 1, standM: 0.38,
+    n: (V) => V.cars, pick: (V, rM, M) => [...Array(V.cars).keys()].find((i) => !occupied("coaster", V, i, M)), unit: (i) => i + 1, standM: 0.26,
     seat: (V, rM, M, i) => facing(trainCar(V, M, i + 1), -0.1, 0, V.floorM + BENCH),
     // la plataforma queda al ras del piso del carro: se entra caminando derecho por el vano de su puerta
-    way: (V, rM, F, L) => [[F.p[0] + F.f[0] * 0.38, (L.g.n[1] < -0.5 ? -1 : 1) * (L.edgeM + 0.55), V.landing.hM]],
+    // se anda por la orilla de la plataforma (`laneM`), que por el borde abren las puertas
+    way: (V, rM, F, L) => [V.landing.laneM, 0.55].map((d) => [F.p[0] + F.f[0] * 0.26, (L.g.n[1] < -0.5 ? -1 : 1) * (L.edgeM + d), V.landing.hM]),
   },
   flume: {
     // en fila dentro del tronco, cada quien con su portillo; de la feria se bajan las gradas (`dock`) hasta el muelle, que queda al ras del borde de la tuca
-    n: (V) => V.log.seatsM.length, pick: (V, rM, M) => [...Array(V.log.seatsM.length).keys()].find((i) => !occupied("flume", V, i, M)), unit: (i) => i, standM: 0.4,
+    n: (V) => V.log.seatsM.length, pick: (V, rM, M) => [...Array(V.log.seatsM.length).keys()].find((i) => !occupied("flume", V, i, M)), unit: (i) => i, standM: 0.32,
     seat: (V, rM, M, i) => facing(tucaLog(V, M), V.log.seatsM[i], 0, V.log.floorM + BENCH),
-    way: (V, rM, F, L) => { const D = V.dock, n = Math.round(-D.hM / D.stepM), by = [F.p[0] + F.f[0] * 0.4, D.edgeV + 0.5, D.hM]; if (L.key === "out") return [by]; return [L.at(L.x, D.topV, 0), ...Array.from({ length: n - 1 }, (_, i) => L.at(L.x, D.topV + (D.footV - D.topV) * (i + 0.5) / n, D.hM * (i + 1) / n)), L.at(L.x, D.footV, D.hM), by]; },
+    way: (V, rM, F, L) => { const D = V.dock, n = Math.round(-D.hM / D.stepM), by = [F.p[0] + F.f[0] * 0.32, D.edgeV + 1.05, D.hM]; if (L.key === "out") return [by]; return [L.at(L.x, D.topV, 0), ...Array.from({ length: n - 1 }, (_, i) => L.at(L.x, D.topV + (D.footV - D.topV) * (i + 0.5) / n, D.hM * (i + 1) / n)), L.at(L.x, D.footV, D.hM), by]; },
   },
   carousel: {
     dock: "rim", n: () => mounts.length, hop: true, unit: (i) => i,
@@ -262,7 +265,7 @@ export const SEATS = {
     // dos por góndola, una frente a la otra; se sube y se baja por la puerta de afuera, con la góndola a media vuelta de la rueda
     dock: 0, line: true, n: (V) => V.line.cabins * 2, angle: (V, i) => i >> 1, unit: (i) => i >> 1, standM: 0.66,
     seat: (V, rM, M, i) => { const C = cabinAt(V, M, i >> 1); return { ...facing(C, (i & 1 ? 1 : -1) * V.cabin.seatM, 0, V.cabin.benchM, !!(i & 1)), cab: C }; },
-    way: (V, rM, F) => { const w = V.cabin.halfM[1], out = put(F.cab, [0, w + 0.55, 0]); return [[out[0], out[1], V.standZ ?? V.cabin.stepM], put(F.cab, [0, w * 0.35, 0])]; },
+    way: (V, rM, F, L) => { const w = V.cabin.halfM[1], z = V.standZ ?? V.cabin.stepM, out = put(F.cab, [0, w + 0.95, 0]); return [...(L.key === "out" && V.standZ == null ? V.cabin.aroundM : []).map(([u, v]) => [u, v, z]), [out[0], out[1], z], put(F.cab, [0, w * 0.35, 0])]; },
     brake: ({ V }, M, dock, only) => cableBrake(V, M, dock, only, (i) => occupied("cableway", V, i, M)),
   },
   rink: {
@@ -271,9 +274,11 @@ export const SEATS = {
     seat: (V, rM, M, i) => facing(rinkCar(V, rM, M, i), V.car.driverAtM[0], 0, V.car.driverAtM[1]),
     // el carrito queda donde queda: se camina por la pista hasta su puerta, rodeando los demás; estribo, hule y adentro
     way: (V, rM, F, L, M) => {
-      const C = V.car, e = rinkSide(V, rM, F, L, M), at = rinkBeside(V, F, e), x = (C.doorM[0] + C.doorM[1]) / 2, g = L.at(L.x, L.top - 1, L.h), end = at(x, 1.95), c = at(0, 0);
+      const C = V.car, e = rinkSide(V, rM, F, L, M), at = rinkBeside(V, F, e), x = (C.doorM[0] + C.doorM[1]) / 2, g = L.at(L.x, L.top - 1, L.h), c = at(0, 0);
       const rel = [0, 1].map((i) => g[i] - c[i]), along = rel[0] * F.f[0] + rel[1] * F.f[1], w = along < 0 ? -1 : 1, lat = (rel[0] * F.s[0] + rel[1] * F.s[1]) * e;
-      const walk = [g, ...(lat < -1.5 ? [at(w * 2.6, -1.95)] : []), ...(lat < 1.5 || Math.abs(along) > 2.6 ? [at(w * 2.6, 1.95)] : []), end], out = [g];
+      // (con otro carrito encima, un poco más pegado al suyo)
+      const lane = [RINK_LANE, 2.1, 1.95].find((y) => rinkOthers(V, rM, F, M).every((o) => [at(x, y), at(w * 2.6, y)].every((p) => hypot(o[0] - p[0], o[1] - p[1]) > 2.2))) || 1.95, end = at(x, lane);
+      const walk = [g, ...(lat < -1.5 ? [at(w * 2.6, -1.95)] : []), ...(lat < 1.5 || Math.abs(along) > 2.6 ? [at(w * 2.6, lane)] : []), end], out = [g];
       for (let k = 1; k < walk.length; k++) {
         const a = walk[k - 1], b = walk[k], d = hypot(b[0] - a[0], b[1] - a[1]) || 1;
         for (const q of rinkOthers(V, rM, F, M).map((o) => ({ o, q: ((o[0] - a[0]) * (b[0] - a[0]) + (o[1] - a[1]) * (b[1] - a[1])) / d })).sort((m, n) => m.q - n.q)) {

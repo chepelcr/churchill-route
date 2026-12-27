@@ -6,7 +6,7 @@
 import { piece } from "./rigPiece.js";
 import { hash01 } from "./primitives.js";
 import { mixColor } from "./gfx.js";
-import { doorK, hinge, occupied, seatCount, seatFrame, steady, teacup } from "../../game/feriaMotion.js";
+import { doorK, frame, inside, occupied, seatCount, seatFrame, steady, teacup } from "../../game/feriaMotion.js";
 
 const TAU = Math.PI * 2, { cos, sin, abs } = Math;
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
@@ -136,10 +136,12 @@ export function teacups(R, { rM, t, ph, V, crew, M = steady(V, t, ph), night = 0
     if (!R.shadow) for (const k of [inner + 0.12, mid, r - 0.12]) R.line([...ring(n, k, 0.02), [k, 0, 0.02]], 0.09, I.trim);
   }));
   const hx = [V.cup.lipR * sin(0.42), -V.cup.lipR * cos(0.42), 0];
+  // la puerta corre por fuera de la taza, pegada a ella: abierta hacia el pasillo, le cerraba el paso a quien camina
+  const slid = (F, k) => { const a = -k * 0.9, c = cos(a), s = sin(a), o = 1 + 0.04 * Math.min(1, k * 6); return inside(F, frame([(hx[0] * c - hx[1] * s) * o, (hx[0] * s + hx[1] * c) * o, 0], [-c, -s, 0])); };
   for (let i = 0; i < V.cups; i++) {
     const F = teacup(V, rM, M, i), k = i % I.cups.length;
     piece(R, `tazas:taza:${k}`, F, (R) => cup(R, V, k), { gloss: true });
-    piece(R, "tazas:puerta", hinge(F, hx, -1, -1, doorK(M, i)), (R) => door(R, V, hx), { gloss: true });
+    piece(R, "tazas:puerta", slid(F, doorK(M, i)), (R) => door(R, V, hx), { gloss: true });
   }
   if (!R.shadow && crew) for (let i = 0; i < seatCount("teacups", V); i++) {
     if (i === M.mine || !occupied("teacups", V, i, M)) continue;

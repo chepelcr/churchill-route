@@ -114,7 +114,7 @@ test("por cada puerta pasa la persona más alta con afro, sin tocar el letrero",
 
 const RADII = { rueda: 8.96, martillo: 6.72, tagada: 7.68, pulpo: 7.68, sillas: 6.72, barco: 7.68, iriria: 6.08, carrusel: 6.72, tazas: 7.04, chocones: 32, teleferico: 3.2, tuca: 6 };
 test("la persona más grande con afro cabe sentada: ni por los lados, ni en el techo, ni en el respaldo de al lado", async () => {
-  const { biggest, seatedBody } = await import("./lib/seatedBody.mjs");
+  const { biggest, riderLook, seatedBody } = await import("./lib/seatedBody.mjs");
   const B = Object.values(seatedBody(biggest())), lo = (k) => Math.min(...B.map((b) => b[k])), hi = (k) => Math.max(...B.map((b) => b[k]));
   const body = { back: -lo(0), front: hi(1), half: hi(3), top: hi(5) }, trunk = seatedBody(biggest()), wide = Math.max(trunk.body[3], trunk.legs[3]);
   assert.ok(body.top > 2.8 && body.half > 0.75, "la persona de la prueba es grande");
@@ -124,6 +124,9 @@ test("la persona más grande con afro cabe sentada: ni por los lados, ni en el t
   assert.ok(w.depthM / 2 > w.cabinM[1] / 2, "la góndola pasa entre los dos aros");
   const j = V("teleferico").cabin; fits("teleferico", { back: j.halfM[0] - j.seatM - 0.14, front: j.seatM, half: j.halfM[1] * 0.94, top: j.eaveM - (j.benchM - BENCH) });
   const h = V("martillo"), feet = h.seatHM - BENCH;
+  // detrás de cada quien caben el pelo largo y el bolso, sin meterse en el respaldo; y sus rodillas no topan con el de adelante
+  const packed = Math.max(...Array.from({ length: 40 }, (_, i) => Object.values(seatedBody(riderLook(i)))).flat().map((b) => -b[0]));
+  h.rowsM.forEach((x, r) => { const plate = r ? x - h.rowBackM + 0.06 : 0.15; assert.ok(x - plate >= Math.min(packed, body.back) - 0.07, `martillo: el respaldo de la fila ${r} se mete ${(packed - x + plate).toFixed(2)} m en la espalda`); if (r) assert.ok(plate - 0.12 > h.rowsM[r - 1] + body.front - 0.02, "martillo: las rodillas topan con el respaldo de adelante"); });
   fits("martillo", { top: h.cabM[2] / 2 - feet, half: h.cabM[1] / 2 - h.sideM + (h.sideM - body.half) });
   assert.ok(h.cabM[1] / 2 - h.sideM >= wide, "no se sale por la ventana"); assert.ok(h.sideM * 2 >= wide * 2, "caben dos por fila");
   assert.ok(h.rowsM.every((x, i) => (h.rowsM[i + 1] ?? h.cabM[0] / 2) - x > body.front), "caben las piernas");
@@ -247,4 +250,20 @@ test("las sillas voladoras vuelan alto por lo que giran, las baja la gravedad, y
   // el borde del asiento queda detrás de las canillas
   for (let i = 0; i < 12; i++) assert.ok(seatedBody(riderLook(i)).legs[0] > -0.6);
   assert.ok(V.chairM[1] <= 0.04 && V.chairM[0] < -0.4);
+});
+test("de tus ojos a verte montado la cámara va por el camino corto, aunque el juego vaya girando o de cabeza", async () => {
+  const { smooth, swapPose } = await import("../src/render/cameras/rideCamera.js"), dot = (a, b) => a.reduce((n, x, i) => n + x * b[i], 0), unit = (v) => v.map((x) => x / Math.hypot(...v));
+  // el asiento da vueltas y se vuelca; la vista de afuera lo mira de frente, de atrás o de costado
+  for (const side of [0.4, 1.6, 2.9, -2.4]) for (const back of [false, true]) {
+    let was = null, spun = 0; const keep = {}, n = 54, seat = (i) => { const a = i * 0.05, r = i * 0.04, f = [Math.cos(a), Math.sin(a), 0], l = [-Math.sin(a), Math.cos(a), 0], up = [0, 1, 2].map((k) => (k === 2 ? 1 : 0) * Math.cos(r) + l[k] * Math.sin(r)), s = [up[1] * f[2] - up[2] * f[1], up[2] * f[0] - up[0] * f[2], up[0] * f[1] - up[1] * f[0]]; return { p: [Math.cos(a) * 5, Math.sin(a) * 5, 3], f, s, up }; };
+    for (let i = 0; i <= n; i++) {
+      const F = seat(i), on = (x, y, z) => F.p.map((p, k) => p + F.f[k] * x + F.s[k] * y + F.up[k] * z);
+      const eyes = { eye: on(0.1, 0, 1.3), aim: on(4, 0, 1.2), up: F.up, fovDeg: 70 }, out = { eye: on(Math.cos(side) * 6, Math.sin(side) * 6, 3), aim: on(0, 0, 1), up: F.up, fovDeg: 55 }, k = smooth(back ? 1 - i / n : i / n);
+      const q = swapPose(eyes, out, k, F, 1, keep), look = unit(q.aim.map((x, e) => x - q.eye[e])), mine = [F.f, F.s, F.up].map((e) => dot(look, e)), eye = q.eye.map((x, e) => x - F.p[e]);
+      if (k === 0 || k === 1) { const end = k ? out : eyes; assert.ok(Math.hypot(...q.eye.map((x, e) => x - end.eye[e])) < 0.02, "no empieza o no termina en su vista"); }
+      if (was) { const step = Math.acos(Math.min(1, dot(mine, was.look))); assert.ok(step < 0.16, `un salto de ${(step * 57).toFixed(0)}° en un cuadro`); assert.ok(Math.hypot(...eye) < 9, "se va lejos"); spun += step; }
+      was = { look: mine };
+    }
+    assert.ok(spun < Math.PI * 1.15, `da ${(spun * 57).toFixed(0)}° de vuelta`);
+  }
 });

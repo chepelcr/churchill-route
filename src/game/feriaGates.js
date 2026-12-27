@@ -73,7 +73,7 @@ export function bridgeOf(V) {
   const at = (x, r, z = 0) => [r, x, z], down = Array.from({ length: n + 1 }, (_, i) => at(B.v, top + (foot - top) * i / n, B.hM + (L.hM - B.hM) * i / n));
   return {
     up: { h: B.hM - L.hM, z0: L.hM, n, top, foot, x: B.v, at, g: { n: [1, 0] } },
-    walk: [[B.u, gatesOf(V).out.p[1], B.hM], [B.u, B.v, B.hM], ...down, at(B.v, B.fromU, L.hM), at(L.edgeM + 0.55, B.fromU, L.hM)],
+    walk: [[B.u, gatesOf(V).out.p[1], B.hM], [B.u, B.v, B.hM], ...down, at(B.v, B.fromU, L.hM), at(L.edgeM + L.laneM, B.fromU, L.hM)],
   };
 }
 /** ARRIBA DEL PUENTE SE ESCOGE por dónde salir (`bridge.isle`): los portones de cada lado, y el camino hasta el puente colgante de la isla. */
@@ -82,11 +82,13 @@ export function forkGates(V) {
   return [{ key: "isle", p: [B.u, Q.atV], n: [0, 1], a: up, text: Q.text }, { key: "back", p: [B.u, Q.backV], n: [0, -1], a: -up, text: Q.back }];
 }
 export const forkOf = (V) => { const B = V.landing?.bridge; return B?.isle ? { at: [B.u, B.v, B.hM], to: [[B.u, B.isle.toV + 1.1, B.hM - 0.06]] } : null; };
+// hasta aquí se entra derecho, para no cruzar por la hoja abierta (que abre hacia adentro)
+const GATE_CLEAR = GATE.wM / 2 + 0.55;
 /** De la puerta, por fuera, al borde de la plataforma: [u, v, alto]. */
 export function climb(V, key, outM, side = 1) {
   const L = landingOf(V, key), r = dot(L.g.p, L.g.n);
   // dos plataformas: de la puerta, en diagonal, a la escalera de la suya (`side`: 1 hacia +v)
-  if (L.twin) { const x = side * L.s[1] * twinV(V), q = Math.sign(x) * 0.42; return [L.at(q, r + outM), L.at(q, r - 0.6), L.at(x, L.foot + 0.9), L.at(x, L.foot + 0.05), L.at(x, L.top - 0.1, L.h)]; }
+  if (L.twin) { const x = side * L.s[1] * twinV(V), q = Math.sign(x) * 0.42; return [L.at(q, r + outM), L.at(q, r - GATE_CLEAR), L.at(x, L.foot + 0.9), L.at(x, L.foot + 0.05), L.at(x, L.top - 0.1, L.h)]; }
   return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - 0.1, L.h)] : []), ...(L.bridge && key === "out" ? bridgeOf(V).walk : [])];
 }
 /** DÓNDE ESPERA LA FILA de la puerta de entrada, de la primera persona hacia atrás: a lo largo de la cerca, y doblándose hacia

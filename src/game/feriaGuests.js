@@ -97,6 +97,9 @@ function move(f, M, dt, leave, hold = () => false) {
 // ya se levantó y va por la segunda mitad de su camino: el campo que deja se puede ocupar
 const half = (m) => m.k === 0 && m.leg.step > m.path.length / 2;
 
+// …y ya va por el portón
+const gone = (m) => m.k === 0 && m.leg.step >= m.path.length - 2;
+
 /** LOS PORTONES Y LAS PUERTAS: abiertos mientras alguien los ocupe. `also(key)`: el portón que se pide además. */
 function doors(f, M, also = {}) {
   for (const D of [M.gates, M.doors]) for (const d of Object.values(D || {})) d.on = false;
@@ -147,11 +150,11 @@ function batch(f, M, dt, { leave, isle }) {
     }
     case "stop":
       if (!M.docked) return;
-      f.movers = leaveSeats(ride, M, f.seats, isle); f.lead = ends(you) ? Q.leadS : 0; go("outs"); return;
+      f.movers = leaveSeats(ride, M, f.seats, isle); go("outs"); return;
     case "outs": {
-      if (ends(you) && wide(M, ride, "out")) you.may = "out";
-      if (you?.stage !== "brake") f.lead -= dt;
-      move(f, M, dt, leave, () => !wide(M, ride, "out") || f.lead > 0);
+      // vos salís de último, ya con el camino libre: nadie te pasa por encima
+      if (ends(you) && wide(M, ride, "out") && f.movers.every(gone)) you.may = "out";
+      move(f, M, dt, leave, () => !wide(M, ride, "out"));
       if (ends(you) || crossing(you)) return;
       if (S.apart ? f.movers.length || you?.stage === "away" : !f.movers.every(half)) return;
       if (S.apart) go("shutOut"); else fill();
@@ -194,7 +197,7 @@ function wheel(f, M, dt, { leave, isle }) {
       f.path = wayIn(ride, seatOf(ride, M, f.now), "in", Q.offM, M); f.movers.push(...leaveSeats(ride, M, [f.now], isle)); f.idle = 0; go("swap"); return;
     case "swap": {
       const own = (m) => m.dir === "out" && (m.k > 0 || m.leg.step < 3);
-      if (ends(you) && you.seat === f.now && wide(M, ride, "out")) you.may = "out";
+      if (ends(you) && you.seat === f.now && wide(M, ride, "out") && !f.movers.some(own)) you.may = "out";
       if (waits(you) && you.seat == null && !f.movers.some((m) => m.dir === "in")) seatYou(M, you, f.now);
       const free = !f.movers.some(own) && !ends(you) && !crossing(you);
       if (waits(you) && you.seat != null && free && wide(M, ride, "in")) you.may = "in";
@@ -244,7 +247,7 @@ function cable(f, M, dt, { leave, isle, isleFull }) {
       for (const s of S) {
         const here = f.movers.filter((m) => m.ride === s.ride), out = here.some((m) => m.dir === "out" && (m.k > 0 || m.leg.step < 3)), me = waits(you) && at === s.s;
         if (you?.stage === "ride" && mine(s.c)) { you.arrive = s.ride; busy = true; }
-        if (ends(you) && you.seat >> 1 === s.c) { busy = true; if (wide(M, s.ride, "out")) you.may = "out"; }
+        if (ends(you) && you.seat >> 1 === s.c) { busy = true; if (wide(M, s.ride, "out") && !out) you.may = "out"; }
         if (me && you.seat == null) { seatYou(M, you, 2 * s.c + 1); s.n++; }
         const open = !out && wide(M, s.ride, "in") && !(ends(you) || you?.stage === "leave");
         if (me && you.seat != null) { busy = true; if (open) you.may = "in"; }

@@ -616,11 +616,8 @@
       ],
       "gates": {"rectM": [-10.8, -8.9, 10.8, 8.9], "fence": true, "in": [-10.8, 0, 180], "out": [10.8, 0, 0]},
       "doorM": [1.05, 2.05], "door2M": [2.3, 3.25],
-      "landing": {"_": "UNA PLATAFORMA PARA CADA CABINA, una a la izquierda y otra a la derecha de quien entra (`twin`): se sube por la punta de la entrada y se baja por la de la salida.", "twin": true, "hM": 2.07, "edgeM": 4.4, "depthM": 1.95, "wM": 8},
-      "rowsM": [
-        0.85,
-        2.6
-      ],
+      "landing": {"_": "UNA PLATAFORMA PARA CADA CABINA, una a la izquierda y otra a la derecha de quien entra (`twin`): se sube por la punta de la entrada y se baja por la de la salida.", "twin": true, "hM": 2.07, "edgeM": 4.4, "depthM": 2.35, "wM": 8},
+      "rowsM": [0.85, 2.72], "_rowBack": "a cuánto por detrás de quien va sentado queda el respaldo de su fila: cabe el pelo largo y el bolso", "rowBackM": 0.82,
       "sideM": 0.8,
       "seatHM": -1.24,
       "panelM": 1.3,
@@ -2999,7 +2996,7 @@
       "trainLamp": {"_": "los faroles del tren: una luz suave que baña la vía y a quien va montado (`soft`: sin foco propio, que a metro y medio quemaba el primer carro)", "radiusM": 6, "intensity": 0.9, "ink": "#fff0c4", "every": 3},
       "gates": {"rectM": [-19.5, -4.6, 17.5, 5.6], "in": [2.4, -4.6, -90], "out": [-19.5, -2.95, 180]},
       "doorM": [-0.3, 0.62], "floorM": 0.14,
-      "landing": {"_": "Se sube por la plataforma del frente y se baja por la de ATRÁS, del otro lado de la vía. `bridge` es el puente que cruza por encima del tren hasta la SALIDA, a la derecha: su alto, dónde cruza (`u`), por dónde se sube a él (`v`), en qué `u` se deja la plataforma (`fromU`) y su ancho.", "own": true, "hM": 1.5, "edgeM": 1.1, "depthM": 1.65, "bridge": {"hM": 5.2, "u": -11.4, "v": 4.2, "fromU": -5.5, "wM": 1.9, "_isle": "arriba se escoge: seguir a la rampa de la feria, o tomar el puente colgante a la isla (sendero `salida`), que empieza en `toV`; `atV`, su portón, y `backV`, el que da a la feria", "isle": {"atV": 6.2, "toV": 9.3, "backV": 1.6, "text": "A LA ISLA", "back": "A LA FERIA"}}}
+      "landing": {"_": "Se sube por la plataforma del frente y se baja por la de ATRÁS, del otro lado de la vía. `bridge` es el puente que cruza por encima del tren hasta la SALIDA, a la derecha: su alto, dónde cruza (`u`), por dónde se sube a él (`v`), en qué `u` se deja la plataforma (`fromU`) y su ancho.", "own": true, "hM": 1.5, "edgeM": 1.1, "depthM": 1.65, "laneM": 1.25, "bridge": {"hM": 5.2, "u": -11.4, "v": 4.2, "fromU": -5.5, "wM": 1.9, "_isle": "arriba se escoge: seguir a la rampa de la feria, o tomar el puente colgante a la isla (sendero `salida`), que empieza en `toV`; `atV`, su portón, y `backV`, el que da a la feria", "isle": {"atV": 6.2, "toV": 9.3, "backV": 1.6, "text": "A LA ISLA", "back": "A LA FERIA"}}}
     }
   },
   "tuca": {
@@ -3071,7 +3068,7 @@
       "_line": "LA LÍNEA (`game/cableway.js`): cuántas góndolas, a qué paso, cómo acelera y frena, cuánto hay entre el cable que sube y el que baja (`gaugeM`), a qué alto del piso de la góndola va el cable (`cableM`), cuánto tarda en dejar de mecerse (`dampS`), y cada cuánto va una torre o, adentro del cerro, de dónde cuelga; con un cable solo, la torre va a `besideM` de él.",
       "line": {"cabins": 16, "speedMS": 4, "accelMS2": 0.8, "brakeMS2": 0.7, "gaugeM": 3.3, "cableM": 4.4, "dampS": 0.9, "postFromM": -14, "postEveryM": 24, "hangEveryM": 10, "beamM": 3.2, "besideM": 2.1},
       "_cabin": "LA GÓNDOLA, una jícara con techo de palma: medio largo y medio ancho, alto de la pared y de la panza, el alero y la punta del techo, a cuánto del centro va cada banca y su alto, el ancho de la puerta y el escalón para subir.",
-      "cabin": {"halfM": [1.95, 1.08], "wallM": 0.98, "bellyM": 0.62, "eaveM": 3.23, "apexM": 3.92, "roofM": [0.32, 0.26], "post": {"deg": 38, "footK": 0.93, "headK": 0.95, "wM": 0.09}, "seatM": 1.0, "benchM": 0.43, "doorM": 1.3, "stepM": 0.2},
+      "cabin": {"halfM": [1.95, 1.08], "wallM": 0.98, "bellyM": 0.62, "eaveM": 3.23, "apexM": 3.92, "roofM": [0.32, 0.26], "post": {"deg": 38, "footK": 0.93, "headK": 0.95, "wM": 0.09}, "seatM": 1.0, "benchM": 0.43, "doorM": 1.3, "stepM": 0.2, "aroundM": [[-3.6, 1.2], [-3.6, -0.1], [-4.3, -1.3], [-4.2, -2.3]]},
       "station": {"halfM": [3.7, 3.5], "roofM": 5.2, "riseM": 2.1, "thatchRows": 6},
       "person": {"wardrobe": "feria"}, "riderSeats": [2, 5, 6, 10, 11, 14, 19, 20], "lampM": 6,
       "gates": {"rectM": [-5.4, -6.2, 12.6, 5.6], "in": [-2.6, -6.2, -90], "out": [-5.4, 1.6, 180], "isle": true},

@@ -6,7 +6,7 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { hash01 } from "../render/c2d/primitives.js";
 import { coasterTrack } from "../game/coasterTrack.js";
 import { trailLine } from "./isleTrails.js";
-import { blocksMouth, inPortal, pocketOf } from "./isleMouths.js";
+import { blocksMouth, inPortal, mouths, pocketOf } from "./isleMouths.js";
 import { hypot } from "./hypot.js";
 import { HOUSE, inHouse, inWell, wellGap, wellPoints } from "./isleHouse.js";
 
@@ -180,8 +180,18 @@ export function isleOf(V) {
       const q = rows[a.stop], w = W.halfM; a.ends = [-a.dir, a.dir].map((e) => [...edge(q, e), J.p[2]]); a.q = q; a.ang = atan2(q.p[1] - J.p[1], q.p[0] - J.p[0]); a.w = w;
     }
     J.arms.sort((a, b) => a.ang - b.ang);
-    // donde un sendero dobla en la unión, la esquina de afuera se cierra por fuera y no en diagonal por el medio del paso
-    const corner = J.arms.map((a, i) => { const gap = J.arms.length > 1 ? (J.arms[(i + 1) % J.arms.length].ang - a.ang + TAU) % TAU : 0; return gap > 3.4 ? [J.p[0] + Math.cos(a.ang + gap / 2) * (W.halfM + 0.35), J.p[1] + Math.sin(a.ang + gap / 2) * (W.halfM + 0.35), J.p[2]] : null; });
+    // LAS ESQUINAS, de un solo ángulo: la orilla de cada brazo sigue derecho hasta encontrar la del que está a su lado. Si van casi en
+    // línea no hay esquina, y en una punta muy filosa se recorta
+    const corner = J.arms.map((a, i) => {
+      if (J.arms.length < 2) return null; const b = J.arms[(i + 1) % J.arms.length], p = a.ends[1], r = b.ends[0], d = [-a.q.f[0] * a.dir, -a.q.f[1] * a.dir], g = [-b.q.f[0] * b.dir, -b.q.f[1] * b.dir], x = d[0] * g[1] - d[1] * g[0]; if (Math.abs(x) < 0.12 || hypot(p[0] - r[0], p[1] - r[1]) < 1) return null;   // (juntas ya: un solo pilote)
+      const w = [r[0] - p[0], r[1] - p[1]], k = (w[0] * g[1] - w[1] * g[0]) / x, m = (w[0] * d[1] - w[1] * d[0]) / x; if (k < -0.05 || m < -0.05) return null;
+      const c = [p[0] + d[0] * max(0, k), p[1] + d[1] * max(0, k)], far = hypot(c[0] - J.p[0], c[1] - J.p[1]), top = W.halfM * 1.9; if (far > top && (b.ang - a.ang + TAU) % TAU > Math.PI) return [J.p[0] + (c[0] - J.p[0]) * top / far, J.p[1] + (c[1] - J.p[1]) * top / far, J.p[2]];
+      // (donde un brazo llega en curva, el ángulo se corre hacia afuera lo justo para no quedar en el paso)
+      const h = [(p[0] + r[0]) / 2, (p[1] + r[1]) / 2], free = (o) => J.arms.every((A) => A.t.rows.slice(max(0, min(A.i, A.stop) - 3), max(A.i, A.stop) + 4).every((q) => hypot(q.p[0] - o[0], q.p[1] - o[1]) > W.halfM - 0.04 || Math.abs((q.p[0] - o[0]) * q.s[0] + (q.p[1] - o[1]) * q.s[1]) > W.halfM - 0.08));
+      const ways = [[h[0] - c[0], h[1] - c[1]], [c[0] - J.p[0], c[1] - J.p[1]]].map(([x, y]) => { const l = hypot(x, y) || 1; return [x / l, y / l]; });
+      for (let n = 0; n < 2; n += 0.1) for (const [x, y] of ways) { const o = [c[0] + x * n, c[1] + y * n]; if (free(o)) return [...o, J.p[2]]; }
+      return null;
+    });
     J.ring = J.arms.flatMap((a, i) => (corner[i] ? [...a.ends, corner[i]] : a.ends)); J.r = max(...J.ring.map((p) => hypot(p[0] - J.p[0], p[1] - J.p[1])));
     // las orillas entre brazo y brazo, que llevan baranda
     J.sides = J.arms.flatMap((a, i) => { const b = J.arms[(i + 1) % J.arms.length].ends[0]; return corner[i] ? [[a.ends[1], corner[i]], [corner[i], b]] : [[a.ends[1], b]]; }).filter(([a, b]) => hypot(a[0] - b[0], a[1] - b[1]) > 0.25);
@@ -299,6 +309,18 @@ export function isleOf(V) {
   };
   /** A cuánto del medio va la baranda en la fila `q`; en la boca de la gruta, encima del tablón y por dentro del marco. */
   const railX = (q) => (q.trail.well && q.kind === "bridge" && !q.pad ? min(q.w + F.outM, W.tunnel.halfM - 0.55) : q.w + F.outM);
+  // EL PILOTE DE UNA BOCA: pegado a la peña, a la orilla del arco
+  const gatePost = (M, x) => M.spot(x * (M.halfM + 0.12), 0.1, M.face - 0.1);
+  /** Donde una unión queda justo frente a una boca, sus esquinas se quedan cortas: de cada una sale un tramito hasta el pilote de la boca. */
+  let short = null; const stubs = () => {
+    if (short) return short; short = []; const tips = joints.flatMap((J) => J.pins.map((q) => q.p));
+    for (const t of trails) for (const r of rails(t).list) for (const [i, P, on] of [[r.a, r.A, r.endA], [r.b, r.B, r.endB]]) if (on) { const q = t.rows[i], x = r.e * railX(q); tips.push(P || [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2]]); }
+    for (const M of mouths(out.V)) if (M.built && !M.sky && !M.rail) for (const e of [-1, 1]) {
+      const B = gatePost(M, e), near = tips.map((p) => [p, hypot(p[0] - B[0], p[1] - B[1])]).filter(([p, d]) => { const L = M.local(p); return d < 2.4 && Math.abs(L[1]) < 1 && L[0] * e > 1 && L[2] < M.face + 0.2; }).sort((a, b) => a[1] - b[1])[0];
+      if (near && near[1] > 0.3) short.push([[...near[0].slice(0, 2), near[0][2] ?? B[2]], B, near[1] < 1.1]);
+    }
+    return short;
+  };
   const rails = (t) => {
     out.yards(); if (fences.has(t)) return fences.get(t);
     const rows = t.rows, list = [], step = round(F.everyM * 2), hidden = (o) => o.trail.look === "hidden";
@@ -323,7 +345,7 @@ export function isleOf(V) {
       if (gate > 0) { let a = 0; while (rows[a].pad) a++; for (let i = a; i < rows.length && i < gate + 3; i++) good[i] = i < gate; }
       for (let a = 0; a < rows.length; a++) {
         if (!good[a]) continue; let b = a; while (good[b + 1]) b++;
-        if (b > a || pocket[a - 1] || pocket[b + 1]) { const gateOf = (M, q) => { const x = M.local([...spot(q), q.p[2]])[0] < 0 ? -1 : 1; return M.spot(x * (M.halfM + 0.12), 0.1, M.face - 0.16); },
+        if (b > a || pocket[a - 1] || pocket[b + 1]) { const gateOf = (M, q) => { const x = M.local([...spot(q), q.p[2]])[0] < 0 ? -1 : 1; return gatePost(M, x); },
             // en la boca de un túnel la baranda remata en un pilote pegado a la orilla del arco
             open = (M, q) => { if (!M) return null; const g = gateOf(M, q); return joints.some((J) => hypot(J.p[0] - g[0], J.p[1] - g[1]) < J.r + 0.6) || onTrail(g[0], g[1], 0.35).some(({ q: o }) => Math.abs(o.p[2] - g[2]) < 2.2 && (o.trail !== t || Math.abs(o.i - q.i) > 14)) ? null : M; }, gA = open(pocket[a - 1], rows[a]), gB = open(pocket[b + 1], rows[b]), A = gA ? gateOf(gA, rows[a]) : meet(rows, spot, a, 1), B = gB ? gateOf(gB, rows[b]) : meet(rows, spot, b, -1), last = b;
           // el mecate va derecho al pilote de la boca: las filas que ya quedaron a la par de él no lo hacen entrar y devolverse
@@ -341,6 +363,7 @@ export function isleOf(V) {
     || joints.some((J) => Math.abs(J.p[2] - z) < 1.3 && hypot(u - J.p[0], v - J.p[1]) < J.r + 1 && J.sides.some(([a, b]) => toLine(u, v, a, b) < body * 0.75))
     // la del sendero, de fila a fila: así en la parte de afuera de una curva no queda ni una rendija
     || along(u, v, wideM + F.outM + 0.8).some(({ q }) => { const n = q.trail.rows[q.i + 1], R = Math.abs(q.p[2] - z) < 1.3 && rails(q.trail); if (R && R.ends.some(([p, i, e]) => i === q.i && toLine(u, v, p, [q.p[0] + q.s[0] * e * railX(q), q.p[1] + q.s[1] * e * railX(q)]) < body)) return true; return R && n && [-1, 1].some((e) => { if (!R.at(q.i, e) || !R.at(q.i + 1, e)) return false; const [a, b] = [q, n].map((r) => [r.p[0] + r.s[0] * e * railX(r), r.p[1] + r.s[1] * e * railX(r)]); return toLine(u, v, a, b) < body; }); })
+    || stubs().some(([a, b]) => Math.abs(b[2] - z) < 1.3 && toLine(u, v, a, b) < body)
     || inPortal(out.V, u, v, z, body) || edgeAt(u, v, z, body);
   /** Las filas de `t` que van por dentro de una planicie: con campo a un lado al menos. Un cambio de menos de seis filas no cuenta. */
   const soils = new Map(), soil = (t) => { let S = soils.get(t); if (!S) { const Y = out.yards(); S = t.rows.map((q) => q.kind === "ground" && [-1, 1].some((e) => Y.field(q.p[0] + q.s[0] * e * (q.w + F.outM + 0.9), q.p[1] + q.s[1] * e * (q.w + F.outM + 0.9)))); for (let a = 0, i = 1; i <= S.length; i++) if (i === S.length || S[i] !== S[a]) { if (i - a < 6 && a && i < S.length && t.rows.slice(a, i).every((q) => q.kind === "ground")) S.fill(!S[a], a, i); a = i; } soils.set(t, S); } return S; };
@@ -378,7 +401,7 @@ export function isleOf(V) {
     const a = (n + 0.5) / FR.footN * Math.PI * 2, r = mix(FR.rM[0], FR.rM[1], rnd(n, 49)), k = 1 + rnd(n, 50) * 0.35, u = S0.at[0] + Math.cos(a) * (I.fall.wM * 0.62 + r * 0.5) * k, v = foot + Math.sin(a) * 1.9 * k; if (Math.abs(a - Math.PI * 1.5) < FR.openK || onTrail(u, v, r).length || near(u, v, C.halfM + r).length) continue;
     boulders.push([u, v, r, I.waterM + r * 0.05, 300 + n]);
   }
-  const out = { V, faceAt, lit, isletOut, coveOut, joints, padAt, jointAt, flume: FL, ridgeAt, craggy, boulders, onCove, soil, bare, rails, railX, railAt, cable, cableNear, opens, halls, hallAt, hollow, floorAt, T, raw, height, near, along, onTrail, trails, caves, inside, shore, box, biome, knot, slope, wave };
+  const out = { V, faceAt, lit, isletOut, coveOut, joints, padAt, jointAt, flume: FL, ridgeAt, craggy, boulders, onCove, soil, bare, rails, stubs, railX, railAt, cable, cableNear, opens, halls, hallAt, hollow, floorAt, T, raw, height, near, along, onTrail, trails, caves, inside, shore, box, biome, knot, slope, wave };
   let yards = null;
   /** Las planicies que se caminan y la baranda que las bordea, con la de la costa (`isleYards.js`). */
   out.yards = () => {

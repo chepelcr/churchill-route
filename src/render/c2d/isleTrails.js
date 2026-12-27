@@ -96,7 +96,7 @@ function dirtRun(R, V, rows) {
   // la orilla ondula con el lugar, no con la fila: dos tramos seguidos calzan
   // donde el sendero se pierde en el campo, se va angostando
   const bare = isleOf(V).bare(rows[0].trail), ends = [bare[rows[0].i - 1], bare[rows[n].i + 1]], thin = (q) => Math.min(1, ends[0] ? 0.3 + (q.i - rows[0].i) * 0.14 : 1, ends[1] ? 0.3 + (rows[n].i - q.i) * 0.14 : 1);
-  const at2 = (q, x) => at(q, x * thin(q) * q.w * (Math.abs(x) === 1 ? 1 - D.eatK * rnd(q.i, x, 11) : 1 + (rnd(q.i, x * 9, 12) - 0.5) * 0.16), Math.abs(x) === 1 ? 0 : 0.03);
+  const at2 = (q, x) => at(q, x * thin(q) * q.w * (Math.abs(x) === 1 ? 1 - D.eatK * rnd(q.i, x, 11) : 1 + (rnd(q.i, x * 9, 12) - 0.5) * 0.16), Math.abs(x) === 1 ? -0.13 : 0.03);
   for (let i = 0; i < n; i++) {
     const a = rows[i], b = rows[i + 1];
     R.at(a.p[2] + 0.1, () => {

@@ -227,6 +227,8 @@ export function isleOf(V) {
     const O = cableNear(u, v, 9); if (O && O.q.kind === "air") k = min(k, O.q.p[2] - 3 + max(0, O.d - O.q.half) * 1.2);
     return max(h, k);
   };
+  // el suelo pasa por debajo de las tablas (`BELOW`) hasta más allá de su canto (`SHOULDER`): ni el zacate de la orilla se les monta
+  const BELOW = 0.14, SHOULDER = 0.6;
   const smooth = (u, v) => {
     // donde da la vuelta la góndola, el suelo está gastado: la panza le pasa a ras
     if (isletOut(u, v) < 0) return Y.topM - (hypot(u - Y.dip.at[0], v - Y.dip.at[1]) < Y.dip.rM ? Y.dip.deepM : 0);
@@ -237,15 +239,15 @@ export function isleOf(V) {
     let low = -1e9, high = 1e9;
     // de cada sendero cuentan las filas que uno tiene al lado; en la parte de afuera de una curva, la más cercana
     const by = along(u, v, W.reachM).filter(({ q }) => q.kind === "ground"), beside = by.filter(({ q }) => Math.abs((u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]) < 0.35);
-    for (const { q, d, z } of beside.length || !by.length ? beside : [by.reduce((a, b) => (b.d < a.d ? b : a))]) { const o = max(0, d - q.w - 0.4); low = max(low, z - 0.06 - o * W.fillK); high = min(high, z - 0.06 + o * W.cutK); }
+    for (const { q, d, z } of beside.length || !by.length ? beside : [by.reduce((a, b) => (b.d < a.d ? b : a))]) { const o = max(0, d - q.w - SHOULDER); low = max(low, z - BELOW - o * W.fillK); high = min(high, z - BELOW + o * W.cutK); }
     if (high < 1e9) h = min(max(h, low), max(high, low));
     // ni el relleno de un sendero de más arriba le tapa el paso al que va por debajo
     const flush = along(u, v, W.halfM + 2.5).filter(({ q }) => (q.kind === "ground" || q.kind === "bridge") && Math.abs((u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]) < 0.35);
-    for (const { q, d, z } of flush) if (d < q.w + 1.6 && !by.some((o) => o.z > z + 1 && o.d < o.q.w + 0.3)) h = min(h, z - (q.kind === "bridge" ? 0.25 : 0.06) + max(0, d - q.w - 0.4) * W.steepK);
+    for (const { q, d, z } of flush) if (d < q.w + 2 && !by.some((o) => o.z > z + 1 && o.d < o.q.w + 0.3)) h = min(h, z - (q.kind === "bridge" ? 0.25 : BELOW) + max(0, d - q.w - SHOULDER) * W.steepK);
     // donde el teleférico sale del cerro, la peña le abre campo
     const O = h > 7 && cableNear(u, v, I.cable.halfM + 3); if (O && opens(O.q)) h = min(h, O.q.p[2] - 1 + max(0, O.d - O.q.half) * 3);
     // y en las uniones de los senderos no se asoma por encima del descanso
-    for (const J of joints) if (J.open) { const d = hypot(u - J.p[0], v - J.p[1]); if (d < J.r + 3 && (d < J.r * 0.5 || padAt(J, u, v, 0.5))) h = min(h, J.p[2] - 0.12); }
+    for (const J of joints) if (J.open) { const d = hypot(u - J.p[0], v - J.p[1]); if (d < J.r + 3 && (d < J.r * 0.5 || padAt(J, u, v, 0.5))) h = min(h, J.p[2] - 0.17); }
     // el canal de la Tuca Loca se abre campo en la ladera; por la cascada le queda el lomo de piedra
     for (const { r, d, z } of FL.near(u, v, 9)) if (r.low) h = min(h, z - 0.7 + max(0, d - 1.7) * 0.9); else if (!r.fall) h = min(h, z - FL.F.underM + max(0, d - FL.F.halfM) * FL.F.bankK);
     // y la vía manda sobre todo lo demás
@@ -259,7 +261,7 @@ export function isleOf(V) {
   const knot = (i, j) => {
     const key = (i + 1000) * 4000 + (j + 1000); if (knots.has(key)) return knots.get(key);
     const u = bu + i * B, v = bv + j * B; let h = smooth(u, v);
-    if (near(u, v, C.halfM + B * 1.5).some((q) => !inside[q.i]) || onTrail(u, v, B * 1.2).some((q) => q.q.kind === "ground")) for (const a of [-0.5, 0, 0.5]) for (const b of [-0.5, 0, 0.5]) h = min(h, smooth(u + a * B, v + b * B));
+    if (near(u, v, C.halfM + B * 1.5).some((q) => !inside[q.i]) || onTrail(u, v, B * 1.7).some((q) => q.q.kind === "ground" || q.q.kind === "bridge")) for (const a of [-0.5, 0, 0.5]) for (const b of [-0.5, 0, 0.5]) h = min(h, smooth(u + a * B, v + b * B));
     // la peña que se montaba en las gradas de la boca de la gruta, recortada (`crag.trim`)
     for (const [x, y, z] of I.crag.trim) if (x === u && y === v) h = min(h, z);
     // la ladera de una boca, planchada (`brows`): un plano de lado a lado de su arco, que se va perdiendo en el cerro

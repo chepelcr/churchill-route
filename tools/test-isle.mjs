@@ -337,3 +337,14 @@ test("ningún árbol se mete en los pilotes de la montaña rusa, y los altos de 
   }
   assert.ok(beside > 100, `árboles en ángulo: ${beside}`);
 });
+
+test("el suelo no se le monta a ninguna tabla: ni en los senderos ni en las uniones", () => {
+  const F = V.isle.walk.fence, bad = []; G.yards();
+  for (const t of G.trails) { if (t.look === "stone") continue; for (const q of t.rows) {
+    if (q.kind === "tunnel" || q.kind === "ledge" || (q.kind === "ground" && G.soil(t)[q.i])) continue; const h = q.w + F.outM + F.postM / 2 + F.overM;
+    // (arriba del arco de una boca el cerro sigue, y ése no cuenta: ahí el hueco se recorta)
+    if ([-6, -4, -2, 0, 2, 4, 6].some((d) => t.rows[q.i + d]?.kind === "tunnel")) continue;
+    for (let x = -1; x <= 1; x += 0.25) { const g = G.height(q.p[0] + q.s[0] * h * x, q.p[1] + q.s[1] * h * x) - q.p[2]; if (g > 0) { bad.push(`${t.id} ${q.i}: ${g.toFixed(2)}`); break; } }
+  } }
+  assert.deepEqual(bad, []);
+});

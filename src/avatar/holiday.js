@@ -1,9 +1,7 @@
 import "./art.js";
-import { wearIds, wearKit, wearPieces } from "@chepelcr/tsuru-design-system/avatar3d";
+import { dressInGear } from "@chepelcr/tsuru-design-system/avatar3d";
 import { lanternDesign } from "../domain/villaLights.js";
 import ECONOMY from "../content/economy.json" with { type: "json" };
-
-const WEAR = wearIds();
 
 // La ropa de Churchill se superpone al perfil de Tsuru. Al quitarla reaparece el atuendo original.
 export const band = { suit: true, hat: "bandHat", drum: true };
@@ -13,24 +11,8 @@ export const STICKS = ["cane", "staff"];
 /** ¿Lleva puesto el tambor en este momento? En una visita o en un juego, no. */
 export const carriesDrum = (holiday, walk) => !!handItems(holiday, walk).drum;
 
-// `bare`: vestido sin el tambor (quien maneja, quien anda en un juego)
-export function dressForVilla(profile, gear, bare = false) {
-  if (!profile || !gear || !(gear.hat || gear.suit || gear.drum || gear.jersey || gear.shorts || WEAR.some((id) => gear[id]))) return profile;
-  // la camiseta y la pantaloneta de fútbol (`football.json`) van debajo: el uniforme de banda manda sobre ellas
-  const sport = !gear.suit && (gear.jersey || gear.shorts);
-  const result = sport ? wearKit(profile, { shirt: gear.jersey, shorts: gear.shorts }) : { ...profile };
-  if (gear.suit) Object.assign(result, {
-    uniform: true, dress: null, bag: null,
-    top: { id: "jacket", color: "#c52b3c" },
-    bottom: { id: "trousers", color: "#193354" },
-    shoes: { id: "boots", color: "#38222b" },
-  });
-  result.accessories = profile.accessories.filter(a => !(gear.hat && ["cap", "hat", "headband"].includes(a.id)));
-  if (gear.hat) result.accessories.push({ id: gear.hat, color: "#cc283a" });
-  if (gear.drum && !bare) result.accessories.push({ id: "drum", color: "#b52039" });
-  // las piezas de Urtech van encima; el uniforme de banda tapa la camiseta y el gorro, los audífonos
-  return wearPieces(result, WEAR.filter((id) => gear[id] && !(id === "sleeveless" && (gear.suit || gear.jersey)) && !(id === "headphones" && gear.hat)));
-}
+/** `bare`: vestido sin el tambor (quien maneja, quien anda en un juego). Qué tapa qué es del paquete: Tsuru Account viste igual. */
+export const dressForVilla = dressInGear;
 
 // Equipar cambia la selección. Subir a una atracción sólo libera las manos durante la visita.
 export function selectGear(holiday, gear) {

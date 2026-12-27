@@ -198,6 +198,7 @@ await click(".library-tile");
 await seen(".library-viewer img", 1, "library: la foto abierta");
 page.once("dialog", (d) => d.accept());
 await click(".library-viewer .btn", 2);
+await page.waitForFunction(() => document.querySelectorAll(".library-tile").length === 1, null, { timeout: 5000 }).catch(() => {});
 if (await count(".library-tile") !== 1) fail("library: eliminar no quitó una foto");
 await click(".library-page .title-tools .btn", 1);
 await seen(".library-objects", 1, "library.objects");

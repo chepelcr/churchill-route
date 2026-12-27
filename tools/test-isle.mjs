@@ -261,7 +261,7 @@ test("la isla está cerrada con senderos: de cualquiera se llega caminando a tod
   for (let k = 0; k < list.length; k++) {
     const [i, j, z] = list[k]; near.add(`${Math.round(i * st)},${Math.round(j * st)},${Math.round(z)}`);
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const u = (i + a) * st, v = (j + b) * st; if (!standsAt(u, v, z, 0.45, 0.6)) continue;
+      const u = (i + a) * st, v = (j + b) * st; if (!standsAt(u, v, z, 0.45, 0.6, true)) continue;   // (con los portones de salida abiertos)
       const h = G.floorAt(u, v, z), c = key(i + a, j + b, h); if (Math.abs(h - z) > 0.6 || seen.has(c)) continue; seen.add(c); list.push([i + a, j + b, h]);
     }
   }
@@ -366,4 +366,15 @@ test("ningún sendero de la isla queda sin ambiente, ni detrás de la montaña",
     assert.ok(r.list.some(q => q.level > 0.12), trail.id + " " + p);
   }
   assert.ok(far > 0);
+});
+
+test("por los portones de salida de la montaña rusa y de la Tuca Loca se sale, y no se entra", async () => {
+  const { standsAt } = await import("../src/domain/isleFooting.js"), { exitGates, exitOpen } = await import("../src/domain/isleExits.js");
+  assert.deepEqual(exitGates().map((g) => g.id).sort(), ["muelle", "salida"]);
+  for (const g of exitGates()) {
+    for (let e = -1.1; e <= 1.1; e += 0.1) assert.ok(!standsAt(g.p[0] - g.n[1] * e, g.p[1] + g.n[0] * e, g.p[2], 0.4, 0.45), `${g.id}: se cuela a ${e.toFixed(1)} m del centro`);
+    for (let d = -3; d <= 2; d += 0.2) assert.ok(standsAt(g.p[0] + g.n[0] * d, g.p[1] + g.n[1] * d, g.p[2], 0.4, 0.45, true), `${g.id}: no se sale (${d.toFixed(1)})`);
+    const at = (d) => [[g.p[0] + g.n[0] * d, g.p[1] + g.n[1] * d, g.p[2]]];
+    assert.equal(exitOpen(g, at(-1.5)), 1); assert.equal(exitOpen(g, at(0.8)), 1); assert.equal(exitOpen(g, at(2.2)), 0); assert.equal(exitOpen(g, []), 0);
+  }
 });

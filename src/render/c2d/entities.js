@@ -934,7 +934,7 @@ export function drawParkWalk(walk, p, veh) {
   if (!walk.direct) paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
   const trip = walk.visit?.feria ? walk.visit : null;
   // desde tu asiento no te ves a vos: la cámara está en tus ojos
-  if (seated || (walk.photo && !walk.photo.subject) || (trip?.inside > 0.8 && !trip.drive)) return;
+  if (seated || (walk.photo && !walk.photo.subject) || (trip?.inside > 0.8 && !trip.drive) || walk.eyeInside) return;
   // EL CAMINANTE ES TU PERSONAJE (`three/avatars.js`), con el paso que la simulación avanzó por distancia. Si su
   // modelo todavía se está tallando, ese cuadro sale la figura de siempre
   const gear = state.progress?.holiday?.gear;

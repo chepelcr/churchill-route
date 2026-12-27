@@ -11,6 +11,8 @@ const r = await page.evaluate(async () => {
   const T = (id) => G.trails.find((t) => t.id === id).rows.map((q) => q.p), D = level + V.isle.islet.topM;
   const paths = { teleferico: [[-166, 6, 0], [-166, 16, 0]], tuca: [[-150, 6, 0], [-150, 16, 0]], "teleferico<": [[-166, 16.5, 0], [-166, 7, 0]], "tuca<": [[-150, 16.5, 0], [-150, 7, 0]] };
   for (const id of ["paso", "islote", "muelle", "salida", "manglar"]) { const t = T(id); paths[id] = t; paths[id + "<"] = [...t].reverse(); }
+  // por los portones de salida de los juegos no se entra; de allá para acá se sale solo, y eso lo mide `smoke:feriarides`
+  delete paths.muelle; delete paths.salida; const shut = ["muelle<", "salida<"];
   for (const [id, path] of Object.entries(paths)) {
     let fell = [], through = 0, n = 0, stop = "";
     for (const off of [-1.4, -0.9, -0.4, 0, 0.4, 0.9, 1.4]) for (const skew of [-0.5, 0, 0.5]) {
@@ -26,6 +28,7 @@ const r = await page.evaluate(async () => {
         if (z - level < -5) { fell.push(["MAR", ...u]); break; } z0 = z; far = Math.max(far, (u[0] - st[0]) * d[0] + (u[1] - st[1]) * d[1]);
       } if (far > (id.startsWith("paso") ? 3 : 6)) through++; else if (!off && !skew) stop = K.toIsle(a.x, a.y).map((x) => +x.toFixed(1));
     }
+    if (shut.includes(id)) stop = through ? "SE ENTRA POR LA SALIDA" : "";
     out.push(`${id}: ${through}/${n} pasan, caídas ${fell.length} ${JSON.stringify(fell.slice(0, 4))} ${stop}`);
   } P.setParkWalkStick(0, 0); return out; });
 console.log(r.join("\n")); await b.close();

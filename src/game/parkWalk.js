@@ -65,6 +65,14 @@ export function walkerTopM() {
   const A = state.player?.avatar, carved = A && modelFor(A), topM = TUNING.gait.scale.walkTopM;
   return (carved ? carved.tall / carved.crown * topM * statureOf(A) : topM) * (A?.wheelchair?.enabled ? 0.78 : 1);
 }
+const REACH = new WeakMap();
+/** A cuántos metros de su centro llega tu personaje, con el pelo, la contextura y lo que lleva puesto: de ahí para adentro la cámara no lo ve. */
+export function walkerReachM() {
+  const A = state.player?.avatar, carved = A && modelFor(A), cellM = carved ? TUNING.gait.scale.walkTopM * statureOf(A) / carved.crown : 0;
+  if (!carved?.positions) return 0.7;
+  if (!REACH.has(carved)) { let r = 0; for (let i = 0; i < carved.positions.length; i += 3) r = Math.max(r, Math.hypot(carved.positions[i], carved.positions[i + 2])); REACH.set(carved, r); }
+  return REACH.get(carved) * cellM;
+}
 const smooth = (n) => n * n * (3 - 2 * n);
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const groundAt = (x, y) => W.groundZAt(x, y) + reliefAt(x, y) + deckRise(x, y);
@@ -686,8 +694,8 @@ export function updateParkWalk(dt) {
         if (keys.shift || pad.run) speedMS = F.runMS;
       }
     }
-    // recién bajado de un juego que da a un sendero: sigue solo hasta el final, o hasta que uno mueva la perilla
-    if (walk.trail) { const led = followTrail(walk, dt, speedMS > 0); if (led) { direction = led.direction; speedMS = led.speedMS; } }
+    // recién bajado de un juego que da a un sendero: sigue solo hasta el final del pasillo, donde está el portón de salida
+    if (walk.trail) { const led = followTrail(walk, dt); if (led) { direction = led.direction; speedMS = led.speedMS; } }
     if (walk.dance) {
       if (speedMS || !danceOffer(walk)) stopDancing(walk);
       else { const beat = (state.showS ?? performance.now() / 1000) * LISTENING; walk.dance.ph = beat; actor.ang = walk.dance.ang + Math.sin(beat * 0.07) * AU.turnRad; }

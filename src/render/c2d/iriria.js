@@ -18,6 +18,7 @@ import { piece } from "./rigPiece.js";
 import { rail, stairs } from "./feriaGates.js";
 import { GATE, bridgeOf, forkGates, landingOf } from "../../game/feriaGates.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
+import { exitGates, exitOpen } from "../../domain/isleExits.js";
 import { inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
 import { SPECIES, band, cone, creature, hollow, isMesh, leaning, lump, mix, pick, planted, rock } from "./isleFlora.js";
@@ -139,6 +140,7 @@ function island(R, V, which = null) {
   collar(R, V, G); summit(R, V, G);
   // las perchas: un palo seco con su rama, para los que viven arriba
   for (const c of I.placed) if (c.perch) { const z = G.height(...c.at), h = c.upM - 0.06, d = c.deg * Math.PI / 180, s = [-sin(d), cos(d)], [u, v] = c.at, p = (a, b) => [u + s[0] * a, v + s[1] * a, z + b]; R.at(z + 1, () => { R.line([p(0.9, -0.5), p(0.8, h * 0.6), p(0.62, h + 0.7)], 0.24, K.wood[0]); R.line([p(0.74, h - 0.25), p(0, h), p(-0.8, h + 0.05)], 0.15, K.wood[1]); R.line([p(0.7, h * 0.7), p(1.3, h * 0.95)], 0.1, K.wood[0]); R.poly([p(-0.8, h + 0.05), p(-1.05, h + 0.3), p(-0.7, h + 0.25)], K.moss[0]); R.poly([p(1.3, h * 0.95), p(1.55, h * 1.1), p(1.2, h * 1.12)], K.moss[1]); }); }
+  for (const g of exitGates()) isleGate(R, g, { text: GATE.out.text, z: g.p[2] });
   islet(R, V); house(R, V); hoops(R, V); trailsOf(R, V);
   // las mazorcas de cacao que alumbran la subida
   for (const { p, z, foot, i } of podsOf(V)) R.at(z, () => { R.line([[...p, foot], [...p, z]], 0.16, K.wood[0]); lump(R, [...p, z + 0.5], 0.36, 0.68, [pick(K.pods, i), pick(K.pods, i)]); if (!R.shadow) for (let k = 0; k < 6; k++) R.glow([p[0] + cos(k / 6 * TAU) * 0.33, p[1] + sin(k / 6 * TAU) * 0.33, z + 0.5 + (k % 2 - 0.5) * 0.4], 0.07, pick(V.inks.bulbs, k)); });
@@ -455,8 +457,9 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
     trackWork(R, V, T); station(R, V);
   }
   if (part && part !== "live") return;
-  // las hojas de los dos portones de arriba: la de la isla, de caña; la de la feria se abre con la salida
-  if (!R.shadow) for (const g of forkGates(V)) gateLeaves(R, g, { z: V.landing.bridge.hM, k: M ? gateK(M, g.key === "isle" ? "isle" : "out") : 0, key: `iriria:${g.key}`, ink: GATE[g.key === "isle" ? "in" : "out"].board, wM: V.landing.bridge.wM });
+  // las hojas del portón de arriba, el que da a la feria, y las de los dos del final de los pasillos (`domain/isleExits.js`)
+  if (!R.shadow) for (const g of forkGates(V)) gateLeaves(R, g, { z: V.landing.bridge.hM, k: M ? gateK(M, "out") : 0, key: `iriria:${g.key}`, ink: GATE.out.board, wM: V.landing.bridge.wM });
+  if (!R.shadow) { const near = LIVE.walkers(); for (const g of exitGates()) gateLeaves(R, g, { z: g.p[2], k: exitOpen(g, near), key: "salida", ink: GATE.out.board }); }
   if (!R.shadow) { waters(R, V, t); mist(R, V, t); campfire(R, V, t); houseLive(R, V, t); vines(R, V, t); animals(R, V, t, night); flyers(R, V, t, night); }
   const front = trainCar(V, M, 0), Lt = V.trainLamp;
   if (!R.shadow && night > 0 && A) for (let i = 0; i <= V.cars; i += Lt.every) { const p = trainCar(V, M, i).p, [x, y] = R.ground(p[0], p[1]); LIVE.emitLight(`${A.id}:tren${i}`, { x, y, r: Lt.radiusM * R.ppm, rgb: LIVE.hexRgb(Lt.ink), heightM: p[2] + 2.4, intensity: Lt.intensity * night, soft: true, baseM: LIVE.deckZ() }); }

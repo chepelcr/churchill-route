@@ -70,8 +70,8 @@ function build() {
     const dim = (p) => ({ ...p, intensity: p.intensity * L3.ridesK }), spec = ASSETS[A.kind], P = spec?.view3d?.lamps && [spec.view3d.lamps].flat().map(dim), V = spec?.view3d, rot = (A.ang || 0) + FACING_OFFSET[spec?.facing || "+x"];
     // los letreros de ENTRADA y SALIDA alumbran su puerta (`$rides.gate.lamp`)
     const G = GATE.lamp, sign = (g, side, floorM = 0) => { const c = Math.cos(rot), s = Math.sin(rot), [u, v] = g.p; add(A.x + (c * u - s * v) * PX_PER_M, A.y + (s * u + c * v) * PX_PER_M, GATE.heightM - GATE.boardM - G.dropM, { ...G, intensity: G.intensity * L3.ridesK, ink: G[side] }, floorM); };
-    const doors = V && gatesOf(V); if (doors) { sign(doors.in, "in"); sign(doors.out, "out", V.gates.outZ || 0); }
-    if (V?.landing?.bridge?.isle) for (const g of forkGates(V)) sign(g, "in", V.landing.bridge.hM);
+    const doors = V && gatesOf(V); if (doors) { sign(doors.in, "in"); if (!V.gates.trail) sign(doors.out, "out", V.gates.outZ || 0); }
+    if (V?.landing?.bridge?.isle) for (const g of forkGates(V)) sign(g, "out", V.landing.bridge.hM);
     if (!P) continue;
     const r = contactR(A);
     for (const p of P) if (p.grid) {

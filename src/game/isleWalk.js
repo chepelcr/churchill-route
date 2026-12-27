@@ -75,7 +75,7 @@ export function isleBed(x, y) {
 }
 
 /** ¿Se puede pisar (x, y) con los pies cerca de `z`? undefined si no es la isla. */
-export function isleFooting(x, y, z, body) { const p = onIsle(x, y); return p ? standsAt(...p, z - isleLevel(), body, RAIL_M) : undefined; }
+export function isleFooting(x, y, z, body) { const p = onIsle(x, y); return p ? standsAt(...p, z - isleLevel(), body, RAIL_M, !!state.parkWalk?.trail) : undefined; }
 /** EL ISLOTE pegado a la feria se pisa con el tablado: ¿estorban ahí su baranda (`islet.ring`, abierta en cada paso), una mata o una piedra? */
 export function isletFooting(x, y, body) {
   const p = toIsle(x, y), Y = I.islet; if (!p || !inIslet(W.FERIA?.[0], x, y)) return true;

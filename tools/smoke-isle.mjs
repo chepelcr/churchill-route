@@ -21,7 +21,8 @@ await page.evaluate(async () => {
 });
 const trails = await page.evaluate(() => __isle.G.trails.map((t) => t.id));
 let bad = 0;
-for (const id of shots ? [] : trails.filter((x) => !only || only.includes(x))) for (const back of [false, true]) {
+// (las dos salidas de los juegos no se caminan sueltas: tienen su portón, y las mide `smoke:feriarides`)
+for (const id of shots ? [] : trails.filter((x) => (!only || only.includes(x)) && x !== "salida" && x !== "muelle")) for (const back of [false, true]) {
   const r = await page.evaluate(({ id, back }) => {
     const { P, K, G, I, LIFE } = __isle, s = Game.state, w = s.parkWalk, rows = [...G.trails.find((t) => t.id === id).rows], ppm = WORLD2D.PX_PER_M; if (id === "estacion") rows.splice(0, 16);   // la punta es donde la gente hace fila para bajar
     if (back) rows.reverse();

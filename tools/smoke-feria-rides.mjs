@@ -99,7 +99,7 @@ const rows = await page.evaluate(async (only) => {
         // por la puerta que toca, y abierta
         for (const [st, key] of [["enter", "in"], ["away", "out"]]) if (trip.stage === st) {
           const g = gatesOf(trip.ride.V)[key], g0 = V.toWorld(trip.ride, [...g.p, 0]), d = Math.hypot(walk.actor.x - g0[0], walk.actor.y - g0[1]) / ppm;
-          if (d < 0.5) { row[key] = true; if (gateK(trip.M, key) < 0.8) row.bad.push(`portón cerrado (${key})`); }
+          if (d < 0.5) { row[key] = true; if (gateK(trip.M, (trip.ride.A.station ? "top" : "") + key) < 0.8) row.bad.push(`portón cerrado (${key})`); }
         }
         seen[trip.stage] = (seen[trip.stage] || 0) + dt;
         const p = V.toWorld(trip.ride, [0, 0, 0]);

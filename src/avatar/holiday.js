@@ -1,12 +1,13 @@
 import "./art.js";
 import { wearIds, wearKit, wearPieces } from "@chepelcr/tsuru-design-system/avatar3d";
 import { lanternDesign } from "../domain/villaLights.js";
+import ECONOMY from "../content/economy.json" with { type: "json" };
 
 const WEAR = wearIds();
 
 // La ropa de Churchill se superpone al perfil de Tsuru. Al quitarla reaparece el atuendo original.
 export const band = { suit: true, hat: "bandHat", drum: true };
-export const products = { uniform: 200, bandHat: 50, drum: 75, santa: 75, lantern: 150, cane: 50, staff: 60 };
+export const products = ECONOMY.villa.prices;
 // Los dos bastones se llevan en la misma mano: el de caramelo (`cane`) o el de madera de José (`staff`).
 export const STICKS = ["cane", "staff"];
 /** ¿Lleva puesto el tambor en este momento? En una visita o en un juego, no. */

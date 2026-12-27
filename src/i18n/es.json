@@ -245,6 +245,7 @@
   "shop.needCoins": "Te faltan {n}",
   "shop.owned": "✓ Tuyo",
   "shop.packs": "Paquetes de monedas",
+  "shop.packsAccount": "Con tu cuenta, los paquetes todavía no están disponibles.",
   "shop.packsPlay": "Se activan cuando la app esté instalada desde Google Play.",
   "shop.packsWeb": "Los paquetes se compran en la app de Google Play.",
   "shop.stock": "Original",

@@ -245,6 +245,7 @@
   "shop.needCoins": "You need {n} more",
   "shop.owned": "✓ Yours",
   "shop.packs": "Coin packs",
+  "shop.packsAccount": "Coin packs are not available with your account yet.",
   "shop.packsPlay": "Activates once the app is installed from Google Play.",
   "shop.packsWeb": "Packs are purchased in the Google Play app.",
   "shop.stock": "Stock",

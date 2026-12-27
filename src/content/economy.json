@@ -12,6 +12,11 @@
     "perDelivery": 50,
     "perfectBonus": 25,
     "perfectNote": "paid on a drop that arrived barely melted; `delivery.js` owns the threshold, because how melted counts as fresh is a rule and not a price",
+    "limits": {
+      "_note": "LO MÁS QUE UNA CUENTA PUEDE SUMAR JUGANDO (lo aplica Tsuru, no el aparato). `perMinute`: monedas por minuto, que se van juntando hasta `atMost` mientras no hay conexión. `each`: lo más de una sola vez, según de dónde venga (entrega, moneda recogida, cardumen, penales, duplicar la partida). `imports` e `importMost`: cuántas partidas guardadas se pueden llevar a una cuenta y cuántas monedas entre todas.",
+      "perMinute": 600, "atMost": 20000, "imports": 5, "importMost": 100000,
+      "each": {"delivery": 75, "pickup": 300, "fish": 40, "penalties": 1500, "double": 5000}
+    },
     "perPickup": 10,
     "perPickupNote": "the coins scattered on the streets in Arcade"
   },
@@ -238,6 +243,11 @@
     "classic": { "sunglasses": 150, "necklace": 110, "scarf": 90, "hat": 130, "headband": 70 }
   },
 
+  "villa": {
+    "_note": "LA TEMPORADA: lo que se vende en la villa navideña (tienda → Temporada). `uniform` trae el gorro y el tambor, y se descuenta lo que ya tengás de ellos (`parts`). `lantern` es un farol para armar: se pueden tener varios.",
+    "prices": {"uniform": 200, "bandHat": 50, "drum": 75, "santa": 75, "lantern": 150, "cane": 50, "staff": 60},
+    "parts": {"uniform": ["bandHat", "drum"]}
+  },
   "coinPacks": {
     "_note": "REAL MONEY. `productId` is a Play Billing CONSUMABLE product id and it must match what is configured in the Play Console exactly — a typo here is a purchase that takes the money and credits nothing. `usd` is display copy only; the store is the authority on what a player is actually charged in their own currency.",
     "list": [

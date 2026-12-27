@@ -65,7 +65,7 @@ export const iap = {
             for (const prod of tx.products || []) {
               if (prod.id === PRODUCT_ID) { owned = true; saveOwned(); }
               const pack = COIN_PACKS.find((pk) => pk.productId === prod.id);
-              if (pack) economy.addCoins(pack.coins); // consumable: credit coins
+              if (pack) economy.addCoins(pack.coins, "pack"); // consumable: credit coins
             }
           }
           emit();

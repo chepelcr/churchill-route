@@ -291,7 +291,7 @@ export default function ShopScreen({ onBack, deepLink, player, saveProfile }) {
     wear: () => <WearShelf picked={wear} onPick={(id) => { setWear(id); sfx.play("menu_move"); }} />,
     packs: () => (
       <div className="shop-rows packs-rows">
-        {iap.isNative ? (
+        {economy.linked ? <span className="set-desc">{t("shop.packsAccount")}</span> : iap.isNative ? (
           iap.available ? (
             COIN_PACKS.map((pk) => (
               <div key={pk.productId} className="shop-row">

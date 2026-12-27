@@ -985,7 +985,7 @@ function maintainArcadeCoins(dt) {
     }
     if (Math.hypot(p.x - c.x, p.y - c.y) < ACOIN_PICK_R) {
       const val = c.v || COINS_PER_PICKUP;
-      economy.addCoins(val);
+      economy.addCoins(val, "pickup");
       state.runCoins = (state.runCoins || 0) + val;
       pushFloat(c.x, c.y, 12, `+₡${val}`, c.silver ? "#dfe6ef" : "#f3c969");
       sfx.play("coin");
@@ -1314,7 +1314,7 @@ export function advanceEntities(dt, withPlayer = true) {
     if (crossingState().active) catchFish(6);
     else {
       const coins = 40;
-      economy.addCoins(coins);
+      economy.addCoins(coins, "fish");
       state.runCoins = (state.runCoins || 0) + coins;
       pushFloat(p.x, p.y, 40, `+${coins} 🐟`, "#9fd7ef");
     }

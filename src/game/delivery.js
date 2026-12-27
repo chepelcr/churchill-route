@@ -288,7 +288,7 @@ export function deliverOrder() {
   // Churchill coins: the run's spending money (tutorial runs don't pay)
   if (state.mode !== "tutorial") {
     const earned = COINS_PER_DELIVERY + (meltPct < 0.25 ? COINS_PERFECT_BONUS : 0);
-    economy.addCoins(earned);
+    economy.addCoins(earned, "delivery");
     state.runCoins = (state.runCoins || 0) + earned;
     // ₡ (colón) instead of the old ⛁ glyph — U+26C1 has no glyph on many
     // Android/WebView fonts, while the colón sign ships everywhere we run

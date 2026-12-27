@@ -7,6 +7,8 @@ import { analytics } from "../monetize/analytics.js";
 import PROGRESSION from "../content/progression.json" with { type: "json" };
 
 const STORAGE_KEY = "churchill_progress_v1";
+// quien entró con su cuenta tiene su propia copia en el aparato; la de jugar sin cuenta queda aparte, tal como estaba
+let ownerKey = "";
 
 // ---- MVP gate (first Play Store release) ----------------------------------
 // The wall used to stand at the playitas|cocal boundary, closing everything
@@ -104,7 +106,7 @@ export function mvpWallX() {
 
 export function loadProgress() {
   try {
-    const s = localStorage.getItem(STORAGE_KEY);
+    const s = localStorage.getItem(STORAGE_KEY + ownerKey);
     if (!s) return ensureEconomy(freshProgress());
     const o = JSON.parse(s);
     if (!o.unlocked || !o.unlocked.length) o.unlocked = [...STARTS_UNLOCKED];
@@ -112,8 +114,14 @@ export function loadProgress() {
   } catch (e) { return ensureEconomy(freshProgress()); }
 }
 
+/** Cambia de partida: la de esta cuenta (`owner`), o la del aparato sin nadie. */
+export function useProgressOf(owner = null) {
+  if (state.progress) saveProgress();
+  ownerKey = owner ? ":" + owner : "";
+  state.progress = loadProgress();
+}
 export function saveProgress() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.progress)); } catch (e) {}
+  try { localStorage.setItem(STORAGE_KEY + ownerKey, JSON.stringify(state.progress)); } catch (e) {}
 }
 
 export function unlockDistrict(id) {

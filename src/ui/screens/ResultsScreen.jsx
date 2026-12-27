@@ -44,7 +44,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
     setAdBusy(true);
     const rewarded = await ads.showRewarded();
     setAdBusy(false);
-    if (rewarded) { economy.addCoins(s.runCoins); setDoubled(true); }
+    if (rewarded) { economy.addCoins(s.runCoins, "double"); setDoubled(true); }
   };
   // The Travesía reports itself: fish, gates and the clock, not deliveries.
   const isCrossing = isStage && s.stage.kind === STAGE_KIND.CROSSING;

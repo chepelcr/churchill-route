@@ -182,7 +182,7 @@ export default function PenaltiesScreen({ onDone }) {
   return (
     <div className="penalties" data-stage={stage}>
       {down && round > 0 && <>
-        <Stage key={round} shoot={shoot.current} onScore={setKicks} onOver={(r, g) => { if (r.coins) economy.addCoins(r.coins); settlePenaltyStage(g, rival, r.coins); setOver(r); }} />
+        <Stage key={round} shoot={shoot.current} onScore={setKicks} onOver={(r, g) => { if (r.coins) economy.addCoins(r.coins, "penalties"); settlePenaltyStage(g, rival, r.coins); setOver(r); }} />
         <Scoreboard board={{ home: team(mine, 0), away: team(rival, 1), phase: over ? "over" : "shootout", winner: over?.winner, cheer: null, only: true }} slots={P.kicks} />
       </>}
       {stage === "failed" && <p className="penalty-help" role="alert">{t("penalties.nogl")}</p>}

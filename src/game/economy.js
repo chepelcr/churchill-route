@@ -8,6 +8,7 @@ import { state } from "./state.js";
 import { saveProgress } from "./progress.js";
 import { setWearOwner } from "./profile.js";
 import { FREE_VEHICLES, VEHICLES, VEHICLE_PRICES, tintHex } from "./vehicles.js";
+import { SKU } from "../domain/shopCatalog.js";
 import CATALOG from "../content/economy.json" with { type: "json" };
 import FOOTBALL from "../content/football.json" with { type: "json" };
 
@@ -53,8 +54,9 @@ export const partMax = (vehicle) => PARTS.maxLevels[vehicleTier(vehicle)] || 0;
 export const partLevel = (progress, vehicle, line) => progress?.vehicleParts?.[vehicle]?.[line] || 0;
 /** Lo que multiplica su estadística: 1 + nivel · `perLevel`. */
 export const partEffect = (progress, vehicle, line) => 1 + partLevel(progress, vehicle, line) * (PARTS.lines[line]?.perLevel || 0);
+const partPrices = {};   // los que haya mandado Tsuru, más nuevos que los de esta versión
 /** El precio del nivel `n` (1…) de cualquier pieza en este vehículo. */
-export const partPrice = (vehicle, n) =>
+export const partPrice = (vehicle, n) => partPrices[vehicle]?.[n - 1] ??
   Math.round(PARTS.priceByTier[vehicleTier(vehicle)] * PARTS.growth ** (n - 1) / 10) * 10;
 /** Consumable boosts, armed per run. */
 export const BOOSTS = strip(CATALOG.boosts);
@@ -136,19 +138,58 @@ export function vehicleLevel(progress, vehicle, line) {
 
 // la cuenta de quien entró (`passAccount.js`), y el pase que el servidor acaba de gastar y todavía no se sube a nada
 let account = null, ticket = null;
+// LA BILLETERA DE LA CUENTA (`accountWallet.js`): con ella, cada cosa que cambia aquí se anota también en su cola. Sin ella, todo queda en el aparato.
+let wallet = null;
 const listeners = new Set();
 function emit() { saveProgress(); for (const fn of listeners) fn(); }
 
+/** PRECIOS MÁS NUEVOS QUE LOS DE ESTA VERSIÓN: los manda Tsuru, para que un APK viejo muestre lo que de verdad se cobra. */
+export function applyCatalog(items) {
+  for (const { sku, price, prices } of items) {
+    const [kind, a, b] = sku.split(":");
+    if (kind === "vehicle" && a in VEHICLE_PRICES) VEHICLE_PRICES[a] = price;
+    else if (kind === "upgrade" && UPGRADES[a]) UPGRADES[a].prices = prices;
+    else if (kind === "part") partPrices[b] = prices;
+    else if (kind === "boost" && BOOSTS[a]) BOOSTS[a].price = price;
+    else if (kind === "paint") { const c = COLORS.find((x) => x.id === b) || [...(premium[a] || []), ...(retired[a] || [])].find((x) => x.id === b); if (c) c.price = price; }
+    else if (kind === "item") {
+      const [group, id, kit] = a.split("-");
+      if (group === "acc") for (const shelf of [ACCESSORIES.urtech, ACCESSORIES.classic]) { if (id in shelf) shelf[id] = price; }
+      if (group === "villa" && id in products) products[id] = price;
+      if (group === "kit" && FOOTBALL.shop[id]) FOOTBALL.shop[id][kit ? "design" : "price"] = price;
+    }
+  }
+}
+
 export const economy = {
+  /** Entró con su cuenta: desde aquí manda su billetera. `null` al salir. */
+  linkWallet(next) { wallet?.close(); wallet = next; if (wallet) { wallet.show(); } else emit(); },
+  get linked() { return !!wallet; },
+  /** Lo que falta por mandar, y lo que se debe por haber gastado las mismas monedas en dos lados. */
+  get pending() { return wallet?.pending || 0; },
+  get owed() { return wallet?.owed || 0; },
+  /** Avisa a quien escucha que algo cambió desde afuera. */
+  refresh() { emit(); },
   onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
   get coins() { return state.progress?.coins || 0; },
-  addCoins(n) {
-    state.progress.coins = Math.max(0, (state.progress.coins || 0) + Math.round(n));
+  /** `reason`: de dónde salieron (`economy.json → earn.limits.each`); la cuenta sólo suma las que conoce. */
+  addCoins(n, reason) {
+    const coins = Math.round(n);
+    // con cuenta, primero se paga lo que se debía
+    if (wallet && coins > 0) { wallet.earn(coins, reason); if (wallet.owed || !state.progress.coins) { wallet.show(); return; } }
+    state.progress.coins = Math.max(0, (state.progress.coins || 0) + coins);
     emit();
   },
   canAfford(n) { return this.coins >= n; },
-  spend(n) {
+  /** Monedas que no compran un artículo (una vuelta en un juego). */
+  spend(n, reason = "ride") {
+    if (!this.pay(n)) return false;
+    wallet?.spend(n, reason);
+    emit();
+    return true;
+  },
+  pay(n) {
     if (!this.canAfford(n)) return false;
     state.progress.coins -= n;
     emit();
@@ -183,6 +224,7 @@ export const economy = {
   payCarousel(price) {
     if (!this.carouselPass) return this.spend(price);
     state.progress.carouselPass = false;
+    wallet?.use(SKU.pass("villa-carousel"));
     emit();
     return true;
   },
@@ -192,12 +234,17 @@ export const economy = {
     if (!this.hasRidePass(id)) return this.spend(price);
     if (account) { if (ticket !== id) return false; ticket = null; emit(); return true; }
     state.progress.ridePasses = state.progress.ridePasses.filter((x) => x !== id);
+    wallet?.use(SKU.pass(id));
     emit();
     return true;
   },
   /** El regalo de un enlace o de un código escrito. Devuelve LO QUE SE RECIBIÓ, por clase, o null si ya se había canjeado. Con
    *  cuenta, los pases los da el servidor, una vez por cuenta; sin ella, una vez por aparato. */
   async claimLaunch(id, gift = {}, rides = []) {
+    if (wallet) {
+      const got = await wallet.redeem(id).catch(() => { throw new Error("feria.passes.unavailable"); });
+      return got && { ...gift, ...(gift.ridePasses && { ridePasses: rides.length }) };
+    }
     if (account && gift.ridePasses) {
       const granted = await account.claim(id);
       this.claimGift(id, granted ? { ...gift, ridePasses: false } : {});
@@ -209,7 +256,8 @@ export const economy = {
   claimGift(id, { ridePasses, carouselPass, coins, accessories = [] } = {}, rides = []) {
     if (state.progress.gifts.includes(id)) return false;
     state.progress.gifts.push(id);
-    if (coins) this.addCoins(coins);
+    wallet?.gift(id, coins);
+    if (coins) state.progress.coins += coins;
     state.progress.ownedItems = [...new Set([...(state.progress.ownedItems || []), ...accessories.map((a) => "acc-" + a)])];
     if (carouselPass) state.progress.carouselPass = true;
     if (ridePasses) state.progress.ridePasses = [...new Set([...state.progress.ridePasses, ...rides])];
@@ -222,8 +270,10 @@ export const economy = {
   vehiclePrice(key) { return VEHICLE_PRICES[key] ?? 0; },
   buyVehicle(key) {
     if (this.ownsVehicle(key) || !VEHICLES[key]) return false;
-    if (!this.spend(this.vehiclePrice(key))) return false;
+    const price = this.vehiclePrice(key);
+    if (!this.pay(price)) return false;
     state.progress.owned.push(key);
+    wallet?.buy(SKU.vehicle(key), price, { catalog: wallet.catalog });
     emit();
     return true;
   },
@@ -245,6 +295,7 @@ export const economy = {
         || !Number.isFinite(price) || price < 0 || price !== quote || !this.canAfford(price)) return false;
     const levels = state.progress.vehicleUpgrades[vehicle] ??= {};
     levels[line] = this.upgradeLevel(line, vehicle) + 1;
+    wallet?.buy(SKU.upgrade(line, vehicle), price, { level: levels[line], catalog: wallet.catalog });
     state.progress.coins -= price;
     emit();
     return true;
@@ -263,6 +314,7 @@ export const economy = {
     if (!this.ownsVehicle(vehicle) || price == null || price !== quote || !this.canAfford(price)) return false;
     const levels = state.progress.vehicleParts[vehicle] ??= {};
     levels[line] = this.partLevel(line, vehicle) + 1;
+    wallet?.buy(SKU.part(line, vehicle), price, { level: levels[line], catalog: wallet.catalog });
     state.progress.coins -= price;
     emit();
     return true;
@@ -272,14 +324,16 @@ export const economy = {
   boostCount(id) { return state.progress.boosts[id] || 0; },
   buyBoost(id) {
     const b = BOOSTS[id];
-    if (!b || !this.spend(b.price)) return false;
+    if (!b || !this.pay(b.price)) return false;
     state.progress.boosts[id] = this.boostCount(id) + 1;
+    wallet?.buy(SKU.boost(id), b.price, { many: true, catalog: wallet.catalog });
     emit();
     return true;
   },
   useBoost(id) {
     if (this.boostCount(id) <= 0) return false;
     state.progress.boosts[id] -= 1;
+    wallet?.use(SKU.boost(id));
     emit();
     return true;
   },
@@ -298,6 +352,7 @@ export const economy = {
         || this.ownsColor(vehicle, id) || !this.canAfford(price)) return false;
     if (!premiumPaints(vehicle).some(c => c.id === id) && !paintPalette(vehicle).some(c => c.id === id)) return false;
     state.progress.coins -= price;
+    wallet?.buy(SKU.paint(vehicle, id), price, { catalog: wallet.catalog, takes: state.progress.paintCredits.includes(id) ? [SKU.paintCredit(id)] : [] });
     state.progress.paintCredits = state.progress.paintCredits.filter(c => c !== id);
     (state.progress.paintByVehicle[vehicle] ??= []).push(id);
     emit();
@@ -311,6 +366,7 @@ export const economy = {
     if (!VEHICLES[vehKey] || (colorId && (!paintFor(vehKey, colorId) || !this.ownsColor(vehKey, colorId)))) return false;
     if (colorId && colorId !== stockPaint(vehKey)?.id) state.progress.colors[vehKey] = colorId;
     else delete state.progress.colors[vehKey]; // back to stock paint
+    wallet?.dressed();
     emit();
     return true;
   },
@@ -327,6 +383,7 @@ export const economy = {
     const price = this.holidayPrice(id);
     if (!this.canAfford(price)) return false;
     state.progress.coins -= price;
+    wallet?.buy(SKU.item("villa-" + id), price, { catalog: wallet.catalog, many: id === "lantern", gives: id === "uniform" ? ["bandHat", "drum"].map((part) => SKU.item("villa-" + part)) : [] });
     if (id === "lantern") {
       this.holiday.lanterns.push({
         id: this.holiday.lanterns.length + 1, ready: false, created: Date.now(), season: "navidad-mora-2026",
@@ -386,7 +443,9 @@ export const economy = {
     const price = this.sportPrice(piece, kit);
     if (!this.canAfford(price)) return false;
     state.progress.coins -= price;
-    state.progress.ownedItems.push(kit === FOOTBALL.shop.default ? `kit-${piece}` : `kit-${piece}-${kit}`);
+    const id = kit === FOOTBALL.shop.default ? `kit-${piece}` : `kit-${piece}-${kit}`;
+    state.progress.ownedItems.push(id);
+    wallet?.buy(SKU.item(id), price, { catalog: wallet.catalog });
     emit();
     return true;
   },
@@ -398,11 +457,13 @@ export const economy = {
     if (this.ownsAccessory(id) || !this.canAfford(price)) return false;
     state.progress.coins -= price;
     state.progress.ownedItems.push("acc-" + id);
+    wallet?.buy(SKU.item("acc-" + id), price, { catalog: wallet.catalog });
     emit();
     return true;
   },
   /** Lo que un personaje ya llevaba puesto antes de que se vendiera sigue siendo suyo. */
   keepWorn(avatar) {
+    if (wallet) return;   // con cuenta, lo que se llevaba puesto pasa una sola vez, al importar la partida
     const had = (avatar?.accessories || []).filter((a) => !this.ownsAccessory(a.id)).map((a) => "acc-" + a.id);
     if (had.length) { state.progress.ownedItems.push(...had); emit(); }
   },
@@ -413,6 +474,7 @@ export const economy = {
       || gear.drum && !this.hasHoliday("drum") || gear.cane && !this.hasHoliday("cane")
       || gear.staff && !this.hasHoliday("staff")) return false;
     selectGear(this.holiday, gear);
+    wallet?.dressed();
     emit();
     return true;
   },
@@ -420,7 +482,7 @@ export const economy = {
   // --- editor-authored generic parts/cosmetics ---
   ownsItem(id) { return state.progress.ownedItems.includes(id); },
   buyItem(item) {
-    if (!item?.id || this.ownsItem(item.id) || !this.spend(Number(item.price) || 0)) return false;
+    if (!item?.id || this.ownsItem(item.id) || !this.spend(Number(item.price) || 0, "item")) return false;
     state.progress.ownedItems.push(item.id);
     emit();
     return true;

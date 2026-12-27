@@ -38,3 +38,11 @@ for (const [kind, rM] of Object.entries(RADII)) test(`${kind}: nadie se mete en 
     loose = bars.filter((o) => !o.post && o[2] - (V.gates.isle && o[0] > 8 ? V.gates.outZ ?? 0 : 0) < 1.9 && !attractionContact(A, { x: o[0] + o0[0], y: o[1] + o0[1] }, 0.3, 1));
   assert.deepEqual(loose.slice(0, 4).map((o) => o.map((x) => +x.toFixed(2))), [], `${loose.length} puntos de baranda fuera del choque`);
 });
+
+test("el borde de la feria detrás de Iriria lleva baranda hasta ambas esquinas", () => {
+  const V = FERIA.iriria.view3d, [left, , right, rear] = V.gates.rectM;
+  const rails = railsOf(V).filter(([a, b]) => [a, b].every((p) => Math.abs(p[1] - rear) < 0.1 && p[2] > 0.4 && p[2] <= 1.1));
+  for (let u = left; u <= right; u += 0.25) {
+    assert.ok(rails.some(([a, b]) => u >= Math.min(a[0], b[0]) - 0.1 && u <= Math.max(a[0], b[0]) + 0.1), `sin baranda en ${u}`);
+  }
+});

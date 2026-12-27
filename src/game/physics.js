@@ -132,7 +132,7 @@ function bounceOff(p, hit, AT) {
   }
 }
 
-export function update(dt) {
+export function update(dt, frameTime) {
   if (state.paused || state.over) return;
   tickEditorBoosts(dt, state);
   state.villaClock = (state.villaClock || 0) + dt;
@@ -164,7 +164,7 @@ export function update(dt) {
       // en la isla el set se apaga y suenan sus parlantes: el mar, el bosque, la caverna
       const set = djLevel(actor) * isleSounds({ x: actor.x, y: actor.y, isleZ: walk.isleZ }, dt, aboard);
       sfx.dj(set);
-      feriaSounds({ x: actor.x, y: actor.y, up: walk.isleZ != null ? walk.isleZ - isleLevel() : walk.footHeightM || 0 }, dt, aboard);
+      feriaSounds({ x: actor.x, y: actor.y, up: walk.isleZ != null ? walk.isleZ - isleLevel() : walk.footHeightM || 0 }, dt, aboard, frameTime);
       if (level || set) sfx.radioStop();
     }
     // a pie también pasa el tornado: se ve desde abajo en 3D (`three/storm3d.js`)
@@ -913,7 +913,7 @@ export function update(dt) {
   // kick and only up close the whole set.
   const dj = djLevel(p);
   sfx.dj(dj);
-  feriaSounds(p, dt); isleSounds({ onIsle: false }, dt);
+  feriaSounds(p, dt, null, frameTime); isleSounds({ onIsle: false }, dt);
   // LA RADIO, the station picked in Ajustes. It ducks under Urtech's set by his
   // own level, so the closer you get to the booth the more it is his music.
   sfx.radio(Math.max(dj, jingle * jingle, level, pealHush()));   // el nivel va al cuadrado: `radio` lo lee con raíz; la villa también la baja

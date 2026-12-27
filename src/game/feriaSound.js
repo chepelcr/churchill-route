@@ -5,7 +5,7 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import AUDIO from "../assets/audio.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { liveMotion, rideAt } from "./feriaRides.js";
+import { liveMotion, motionOf, rideAt } from "./feriaRides.js";
 import { trainCar, tucaLog } from "./feriaMotion.js";
 import { rideSound } from "./rideSounds.js";
 import { isleVoices } from "./isleSound.js";
@@ -33,7 +33,7 @@ export function isleSounds(p, dt, aboard = null) {
     const q = onIsle(p.x, p.y);
     if (q) ear = [...q, p.isleZ == null ? 0 : p.isleZ - isleLevel()];
   }
-  const { dj, list, calls, background } = isleVoices(ear, nightLevel(), dt, ears, isleClock(), A ? AUDIO.voices.isle.aboardK : 1); sfx.isle(list, background); for (const [cue, k] of calls) sfx.playAt(cue, k); return dj;
+  const { dj, list, calls } = isleVoices(ear, nightLevel(), dt, ears, isleClock(), A ? AUDIO.voices.isle.aboardK : 1); sfx.isle(list); for (const [cue, k] of calls) sfx.playAt(cue, k); return dj;
 }
 
 const CFG = AUDIO.voices.rides, memory = new Map();
@@ -45,7 +45,7 @@ function trainAway(A, ride, M, p) {
   return best;
 }
 /** Un cuadro: `p` quien oye (px, y `up` metros sobre el tablado), `aboard` el id del juego en que va montado. */
-export function feriaSounds(p, dt, aboard = null) {
+export function feriaSounds(p, dt, aboard = null, frameTime) {
   const near = [];
   const mounted = aboard && W.ATTRACTIONS.find((a) => a.id === aboard);
   const open = mounted && !CFG.forms[rideAt(mounted)?.form]?.quiet;
@@ -53,8 +53,14 @@ export function feriaSounds(p, dt, aboard = null) {
   for (const A of W.ATTRACTIONS || []) {
     const V = FERIA[A.kind]?.view3d;
     // El tren puede pasar junto al oyente a más de 160 m de la estación.
-    if (!V?.ride || (A !== mounted && Math.hypot(A.x - p.x, A.y - p.y) > (CFG.reachM + 80 + (V.spreadM || 0)) * ppm)) continue;
-    const ride = rideAt(A), M = liveMotion(A), K = CFG.forms[ride.form]; if (!M || !K) continue;
+    if (!V?.ride) continue;
+    const radius = CFG.forms[V.form]?.reachM ?? CFG.reachM;
+    if (A !== mounted && Math.hypot(A.x - p.x, A.y - p.y) > (radius + 80 + (V.spreadM || 0)) * ppm) continue;
+    const ride = rideAt(A), K = CFG.forms[ride?.form]; if (!K) continue;
+    // Fuera de cámara el tren sigue su marcha. Con el mismo tiempo del render,
+    // motionOf lo avanza una sola vez aunque haya varios pasos de física.
+    const M = V.coaster && frameTime != null ? motionOf(A, V, frameTime) : liveMotion(A);
+    if (!M) continue;
     let d = Math.hypot(A.x - p.x, A.y - p.y) / ppm - ride.rM;
     if (ride.V.coaster) d = A === mounted ? 0 : trainAway(A, ride, M, p);
     // la cascada, con la voz de la fuente: quien va en el tren la oye venir, le pasa al lado y la deja atrás
@@ -63,7 +69,7 @@ export function feriaSounds(p, dt, aboard = null) {
       const away = q ? Math.hypot(q[0] - F[0], q[1] - F[1], q[2] - 2) : Math.hypot(A.x + (F[0] * c - F[1] * s) * ppm - p.x, A.y + (F[0] * s + F[1] * c) * ppm - p.y) / ppm;
       fall = Math.max(0, 1 - away / CFG.fallM) ** 2 * CFG.fallTop[aboard ? 1 : 0];
     }
-    const reach = K.reachM ?? CFG.reachM, near1 = K.nearM ?? CFG.nearM;
+    const reach = radius, near1 = K.nearM ?? CFG.nearM;
     const level = A.id === aboard ? 1 : Math.max(0, Math.min(1, (reach - d) / (reach - near1))) ** 2 * (open ? CFG.othersK : K.nearK ?? CFG.nearK);
     if (!memory.has(A.id)) memory.set(A.id, {});
     // EL TONO DE LO QUE PASA: más agudo mientras se acerca, más grave al alejarse (`passK` por cada m/s)

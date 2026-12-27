@@ -1,24 +1,33 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { modelNow } from "../../avatar/index.js";
 
-// «VER EN 3D» — el visor del editor. Three.js se carga aquí, al pedirlo (`import()`): quien nunca toca el
-// botón no lo descarga. Mientras llega, el lienzo queda vacío sobre el mismo piso del escenario.
-// `onFail`: sin WebGL, para que quien lo monta vuelva al dibujo plano.
-// `held`, `still`, `fill`, `yaw`: la tienda de temporada (lo que lleva en la mano, quieto y llenando su recuadro).
+// El visor comparte los modelos de la partida. El perfil puede cambiar mientras
+// se descarga Three, por ejemplo al editar la ropa con una conexión lenta.
 export default function Avatar3D({ profile, walking, direction, label, held = null, still = false, fill = false, yaw, onFail }) {
   const canvas = useRef(null);
   const view = useRef(null);
+  const latest = useRef(null);
   const [failed, setFailed] = useState(false);
+  useLayoutEffect(() => {
+    latest.current = { profile, walking, direction, held, still, fill, yaw };
+    try {
+      if (profile) modelNow(profile);
+      view.current?.update(latest.current);
+    } catch {
+      setFailed(true);
+      onFail?.();
+    }
+  }, [profile, walking, direction, held, still, fill, yaw]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (failed) return;
     let gone = false;
     import("../../render/three/turntable.js")
       .then(({ mountTurntable }) => {
-        if (gone || !canvas.current) return;
-        view.current = mountTurntable(canvas.current, { profile, walking, direction, held, still, fill, yaw });
+        if (!gone && canvas.current) view.current = mountTurntable(canvas.current, latest.current);
       })
-      .catch(() => { setFailed(true); onFail?.(); });
+      .catch(() => { if (!gone) { setFailed(true); onFail?.(); } });
     return () => { gone = true; view.current?.dispose(); view.current = null; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { view.current?.update({ profile, walking, direction, held }); }, [profile, walking, direction, held]);
+  }, [failed]); // eslint-disable-line react-hooks/exhaustive-deps
   if (failed) return null;
   return <canvas ref={canvas} className="avatar-3d" role="img" aria-label={label} />;
 }

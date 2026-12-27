@@ -2,7 +2,7 @@
 // puente de hamaca, los túneles con sus horcones, el salón de adentro del cerro con lo que esconde, los rótulos de madera y la
 // neblina. Todo de madera, bejuco y piedra. Las medidas y las tintas, `feriaAssets.json → iriria.view3d.isle`; por dónde va cada
 // sendero y qué es cada tramo, `domain/isle.js`.
-import { garden, isleOf, moons, rnd, signsOf, speakers } from "../../domain/isle.js";
+import { liftExit, garden, isleOf, moons, rnd, signsOf, speakers } from "../../domain/isle.js";
 import { SPECIES, creature, isMesh, lump, mix, pick, rock } from "./isleFlora.js";
 import { evenLight, face, facePart, middle, glints, gold, litRig, rockLight, shellOf, shrooms } from "./isleCave.js";
 import { piece } from "./rigPiece.js";
@@ -44,7 +44,10 @@ export function cutter(V, which = null) {
   });
   const O = I.cable, sky = (p) => { const c = p[2] > 7 && G.cableNear(p[0], p[1], O.halfM + 0.6); if (!c || c.q.kind === "air") return false; const u = p[0] - c.q.p[0], v = p[1] - c.q.p[1], z = p[2] - c.q.p[2] + 1; return Math.abs(u * c.q.f[0] + v * c.q.f[1]) < 0.9 && z > 0 && hypot((u * c.q.s[0] + v * c.q.s[1]) / c.q.half, z / (c.q.high + 1)) < (land || which === "tube" ? 1.02 : 0.99); };
   // el pozo de la escalera que sube a la casa, por la bóveda y por el terreno
-  const well = (p) => p[2] > WELL_FROM && p[2] < WELL.topM + 0.5 && inWell(WELL, p[0], p[1]);
+  const well = (p) => p[2] > WELL_FROM && (
+    p[2] < WELL.topM + 0.5 && inWell(WELL, p[0], p[1]) ||
+    I.lifts.some((L) => hypot(p[0] - L.at[0], p[1] - L.at[1]) < L.rM)
+  );
   // y la ventana de la gruta, detrás de la cascada
   const pane = (p) => paneAt(I.grotto, p);
   const gates = land ? mouths(V).filter((M) => M.built) : [];
@@ -65,6 +68,7 @@ export function holes(V) {
   for (const [a, b] of G.caves) for (const e of [a, b]) for (let k = -8; k <= 8; k += 4) add(G.T.rows[(e + k + G.T.N) % G.T.N].p, 3.6, I.tunnel.heightM);
   for (const t of G.trails) t.rows.forEach((q, i) => { if (q.kind === "tunnel" && (t.rows[i - 1]?.kind !== "tunnel" || t.rows[i + 1]?.kind !== "tunnel")) for (let k = -6; k <= 6; k += 3) { const w = t.rows[i + k]; if (w) add(w.p, 3, I.walk.tunnel.heightM); } });
   { const t = G.cable.rows; t.forEach((q, i) => { if (q.kind === "tunnel" && (t[i - 1]?.kind !== "tunnel" || t[i + 1]?.kind !== "tunnel")) for (let k = -12; k <= 12; k += 3) { const w = t[i + k]; if (w) add([w.p[0], w.p[1], w.p[2] - 1], w.half + 1, w.high + 1); } }); }
+  for (const L of I.lifts) add([...L.at, L.topM], L.rM + 0.2, 1);
   for (let k = -3; k <= 3; k += 3) add([WELL.at[0] + k, WELL.at[1], WELL.topM - 2], 3.2, 2);
   for (const k of [0, 2.5]) add([I.grotto.window.u, I.grotto.window.v[0] + k, I.grotto.floorM], 3.4, I.grotto.window.heightM);
   boxes.set(V, out);
@@ -134,9 +138,16 @@ function slab(R, p, q, wp, wq, K) {
 function legs(R, V, rows) {
   const I = V.isle, G = isleOf(V), F = I.walk.fence; if (!isMesh(R)) return;
   for (let i = min(2, rows.length - 1); i < rows.length; i += 5) for (const e of [-1, 1]) {
-    // la pata baja hasta el suelo, o hasta donde le pasa por debajo el tren u otro sendero; delante de la boca de un túnel, no baja
-    const q = rows[i], p = at(q, e * q.w * 0.72), rail = G.near(p[0], p[1], 2.1).filter((x) => x.z < p[2] - 1.5 && x.z > G.height(p[0], p[1])).map((x) => x.z + 3.8), under = G.along(p[0], p[1], 1.9).filter((o) => o.z < p[2] - 1.5 && o.z > G.height(p[0], p[1]) - 0.5).map((o) => o.z + 4), foot = max(-14, max(I.seaM, G.height(p[0], p[1]), ...rail, ...under) - q.p[2]); if (foot > DECK - 0.12) continue;
-    let shut = false; for (let h = 0.4; h < -foot; h += 0.5) if (blocksMouth(V, [p[0], p[1], p[2] - h], 0.15)) shut = true; if (shut) continue;
+    // El apoyo va entero hasta el terreno. Si invade otro recorrido se salva el vano sin poste.
+    const q = rows[i], p = at(q, e * q.w * 0.72), [u, v, z] = p, base = G.height(u, v), foot = base - z;
+    if (foot > DECK - 0.12 || foot < -14) continue;
+    if (G.near(u, v, 2.1).some((r) => r.z < z && r.z > base - 0.5 && !G.inside[r.i])) continue;
+    if (G.along(u, v, 2.1).some((r) => r.z < z - 1 && r.z > base - 0.5)) continue;
+    const cable = G.cableNear(u, v, 3.8);
+    if (cable && cable.q.p[2] < z + 1 && cable.q.p[2] > base - 5) continue;
+    let shut = false;
+    for (let h = 0.4; h < -foot; h += 0.5) if (blocksMouth(V, [u, v, z - h], 0.15)) { shut = true; break; }
+    if (shut) continue;
     R.at(q.p[2] - 0.3, () => R.line([at(q, e * q.w * 0.72, foot - 0.4), at(q, e * q.w * 0.72, DECK + 0.02)], F.postM * 1.25, timber(V, q.p).wood[0]));
   }
 }
@@ -156,7 +167,7 @@ function trailRun(R, V, t, rows, tunnel, light) {
   }
 }
 function bridgeRun(R, V, t, rows) {
-  const I = V.isle, K = timber(V, rows[0].p), rope = t.look === "rope" && rows[0].hung, P = I.walk.hanging;
+  const I = V.isle, G = isleOf(V), K = timber(V, rows[0].p), rope = t.look === "rope" && rows[0].hung, P = I.walk.hanging;
   if (t.look === "hanging" && rows[0].hung) { hangingRun(R, V, rows); return; }
   // las tablas, una por fila, de cuña en las curvas: afuera no se abren
   if (!isMesh(R)) { for (let i = 0; i < rows.length; i++) { const q = rows[i]; if (t.well && q.kind === "tunnel") continue; const w = deckHalf(V, q, rope); R.at(q.p[2], () => board(R, rows, i, -0.07, 0.21, w * (1 + rnd(i, 2) * 0.05), pick(K.plank, floor(rnd(i, 3) * 9)))); } }
@@ -170,7 +181,7 @@ function bridgeRun(R, V, t, rows) {
       R.at(q.p[2] + 0.6, () => { R.line([at(q, e * q.w, DECK), at(q, e * q.w, high)], rope ? 0.09 : 0.16, K.wood[0]); const n = posts[i + 1]; if (!n) return; for (const h of rope ? [high, 0.6] : [high, 0.5]) { const a = at(q, e * q.w, h), b = at(n, e * n.w, h); R.line(vine(R, a, b, 0.16), rope ? 0.075 : 0.1, rope ? K.rope : K.wood[1]); } });
     }
     // el de hamaca cuelga de cuatro horcones, con sus cables por debajo
-    if (rope) { for (const q of [rows[0], rows.at(-1)]) R.at(q.p[2] + 1, () => R.line([at(q, e * (q.w + 0.12), -3), at(q, e * (q.w + 0.12), P.ropeHighM + 0.1)], 0.36, K.wood[0])); R.at(rows[0].p[2] + 2, () => { const a = at(rows[0], e * (rows[0].w + 0.12), P.ropeHighM - 0.1), b = at(rows.at(-1), e * (rows.at(-1).w + 0.12), P.ropeHighM - 0.1), m = rows[rows.length >> 1]; R.line(Array.from({ length: 13 }, (_, i) => { const k = i / 12, q = rows[round(k * (rows.length - 1))], c = 4 * k * (1 - k); return at(q, e * (q.w + 0.12), mix(P.ropeHighM - 0.1, 1.2, c)); }), 0.12, K.rope); }); }
+    if (rope) { for (const q of [rows[0], rows.at(-1)]) R.at(q.p[2] + 1, () => R.line([at(q, e * (q.w + 0.12), min(DECK, G.height(...at(q, e * (q.w + 0.12))) - q.p[2] - 0.3)), at(q, e * (q.w + 0.12), P.ropeHighM + 0.1)], 0.36, K.wood[0])); R.at(rows[0].p[2] + 2, () => { const a = at(rows[0], e * (rows[0].w + 0.12), P.ropeHighM - 0.1), b = at(rows.at(-1), e * (rows.at(-1).w + 0.12), P.ropeHighM - 0.1), m = rows[rows.length >> 1]; R.line(Array.from({ length: 13 }, (_, i) => { const k = i / 12, q = rows[round(k * (rows.length - 1))], c = 4 * k * (1 - k); return at(q, e * (q.w + 0.12), mix(P.ropeHighM - 0.1, 1.2, c)); }), 0.12, K.rope); }); }
   }
   if (rope) for (const q of [rows[0], rows.at(-1)]) R.at(q.p[2] + 3, () => R.line([at(q, -q.w - 0.5, P.ropeHighM), at(q, q.w + 0.5, P.ropeHighM)], 0.26, K.wood[1]));
 }
@@ -359,7 +370,7 @@ function hangingRun(R, V, rows, posts = true) {
   }
   const cable = (i) => { const k = max(0, min(1, (i - first) / (last - first))); return mix(B.lowM, tower, Math.abs(2 * k - 1) ** 1.7); }, out = (z, q) => q.w + 0.05 + z * 0.09;
   for (const e of [-1, 1]) {
-    if (posts) for (const i of [first, last]) { const q = rows[i], foot = G.height(...at(q, e * (q.w + 0.6)).slice(0, 2)) - q.p[2] - 0.5, a = rows[i === first ? 0 : n]; R.at(q.p[2] + 2, () => { R.line([at(q, e * (q.w + 0.6), min(-0.6, max(-B.legM, foot))), at(q, e * out(tower, q), tower + 0.5)], 0.5, K.wood[0]); R.line([at(q, e * out(tower, q), tower), at(a, e * (a.w + 1.2), 0.1)], 0.12, C.cable); }); }
+    if (posts) for (const i of [first, last]) { const q = rows[i], foot = G.height(...at(q, e * (q.w + 0.6)).slice(0, 2)) - q.p[2] - 0.5, a = rows[i === first ? 0 : n]; R.at(q.p[2] + 2, () => { R.line([at(q, e * (q.w + 0.6), min(-0.6, foot)), at(q, e * out(tower, q), tower + 0.5)], 0.5, K.wood[0]); R.line([at(q, e * out(tower, q), tower), at(a, e * (a.w + 1.2), 0.1)], 0.12, C.cable); }); }
     for (let i = 0; i < n; i += 4) {
       const b = min(n, i + 4), q = rows[i], c = rows[b];
       R.at(q.p[2] + 1, () => {
@@ -452,7 +463,7 @@ function ledgeRun(R0, V, t, rows) {
   const I = V.isle, K = timber(V, rows[0].p, true), F = I.walk.fence, G = isleOf(V), H = G.hallAt(...rows[rows.length >> 1].p) || I.hollow, R = litRig(R0, rockLight(V, V.isle.gold.wood)), cut = cutter(V), far = (q) => hypot((q.p[0] - H.at[0]) / H.rM[0], (q.p[1] - H.at[1]) / H.rM[1]), high = 1.1;
   for (let i = 0; i + 1 < rows.length; i++) slab(R, rows[i], rows[i + 1], deckHalf(V, rows[i]), deckHalf(V, rows[i + 1]), K);
   // LA BARANDA, de los dos lados: también contra la peña, que entre la tabla y la pared queda un hueco. Sólo se quita donde la piedra ya la tapa
-  const on = (q, e, z) => at(q, e * (q.w + F.outM), z), shown = (q, e) => { const p = on(q, e, 0.5), u = G.hallAt(...p) || I.hollow; return hypot((p[0] - u.at[0]) / u.rM[0], (p[1] - u.at[1]) / u.rM[1]) < 0.995; };
+  const on = (q, e, z) => at(q, e * (q.w + F.outM), z), shown = (q, e) => { if (liftExit(q, I)) return false; const p = on(q, e, 0.5), u = G.hallAt(...p) || I.hollow; return hypot((p[0] - u.at[0]) / u.rM[0], (p[1] - u.at[1]) / u.rM[1]) < 0.995; };
   const step = 4, last = rows.length - 1, posts = []; for (let i = 0; i < last; i += step) posts.push(i); if (last - posts.at(-1) < 2 && posts.length > 1) posts.pop(); posts.push(last);
   posts.forEach((i, k) => {
     const q = rows[i], n = posts[k + 1], hang = far(q) < 0.68, inner = ((H.at[0] - q.p[0]) * q.s[0] + (H.at[1] - q.p[1]) * q.s[1]) > 0 ? 1 : -1;
@@ -461,7 +472,7 @@ function ledgeRun(R0, V, t, rows) {
       if (n) { const run = rows.slice(i, n + 1); if (run.some((r) => shown(r, e))) for (const h of [high, 0.58]) R.line(run.map((r, j) => on(r, e, h - 0.1 * sin(Math.PI * j / (run.length - 1)))), 0.08, h === high && !hang ? K.wood[1] : K.rope); }
     }
     // la ménsula, hasta la pared. La que caería delante de una boca, o a la altura de la cabeza de otro sendero que pasa por debajo, se corre
-    const footOf = (r) => { const m = 1.02 / far(r); return [H.at[0] + (r.p[0] - H.at[0]) * m, H.at[1] + (r.p[1] - H.at[1]) * m]; }, holds = (r) => { const f = footOf(r); return [0.2, 1.2, 2.2].every((d) => !cut([...f, r.p[2] - d])) && [0, 0.25, 0.5, 0.75, 1].every((k) => { const z = r.p[2] - 0.2 - 2 * k, o = at(r, inner * r.w * 0.8); return !G.along(o[0] + (f[0] - o[0]) * k, o[1] + (f[1] - o[1]) * k, 1.4).some((o) => o.z < z && z - o.z < 3.4); }); };
+    const footOf = (r) => { const m = 1.02 / far(r); return [H.at[0] + (r.p[0] - H.at[0]) * m, H.at[1] + (r.p[1] - H.at[1]) * m]; }, holds = (r) => { const f = footOf(r); return [0.2, 1.2, 2.2].every((d) => !cut([...f, r.p[2] - d])) && [0, 0.25, 0.5, 0.75, 1].every((k) => { const z = r.p[2] - 0.2 - 2 * k, o = at(r, inner * r.w * 0.8); return !G.along(o[0] + (f[0] - o[0]) * k, o[1] + (f[1] - o[1]) * k, 1.4).some((o) => o.z < z && z - o.z < I.walk.body.hatM + 0.15); }); };
     const j = [0, 1, -1, 2, -2, 3, -3].map((d) => i + d).find((d) => rows[d] && far(rows[d]) >= 0.68 && holds(rows[d]));
     if (!hang && j !== undefined) { const q = rows[j], foot = footOf(q); R.line([at(q, inner * q.w * 0.8, -0.2), [...foot, q.p[2] - 2.2]], 0.22, K.wood[0]); R.line([at(q, inner * q.w, -0.2), [...foot, q.p[2] - 0.2]], 0.2, K.wood[1]); }
     if (i === last && t.rows.at(-1) === q) for (const h of [high, 0.58]) R.line([on(q, -1, h), on(q, 1, h)], 0.08, K.wood[1]);
@@ -511,7 +522,7 @@ function room(R, V, H) {
   if (green) {
     shrooms(R, V);
     // las lianas de la bóveda, sin meterse en el puente
-    for (let i = 0; i < H.vines; i++) { const a = rnd(i, 31) * TAU, q = Math.sqrt(rnd(i, 32)) * 0.9, u = H.at[0] + cos(a) * H.rM[0] * q, v = H.at[1] + sin(a) * H.rM[1] * q, z = H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(1 - q * q) + 0.1, l = 1.5 + rnd(i, 33) * (G.along(u, v, 2.6).length ? 1 : 6); if (G.cableNear(u, v, 2.6) || G.along(u, v, 1.8).some((o) => z - l < o.z + 4)) continue; L.line([[u, v, z], [u + 0.1, v, z - l / 2], [u, v, z - l]], 0.07, K.moss[i % 4]); for (let k = 0.5; k < l; k += 0.55) L.poly([[u, v, z - k], [u + cos(k * 9) * 0.28, v + sin(k * 9) * 0.28, z - k - 0.12], [u + cos(k * 9 + 0.7) * 0.2, v + sin(k * 9 + 0.7) * 0.2, z - k - 0.3]], K.moss[(i + 1) % 4]); }
+    for (let i = 0; i < H.vines; i++) { const a = rnd(i, 31) * TAU, q = Math.sqrt(rnd(i, 32)) * 0.9, u = H.at[0] + cos(a) * H.rM[0] * q, v = H.at[1] + sin(a) * H.rM[1] * q, z = H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(1 - q * q) + 0.1, l = 1.5 + rnd(i, 33) * (G.along(u, v, 2.6).length ? 1 : 6); if (I.lifts.some((L) => hypot(u - L.at[0], v - L.at[1]) < L.rM + 0.5) || G.cableNear(u, v, 2.6) || G.along(u, v, 1.8).some((o) => z - l < o.z + 4)) continue; L.line([[u, v, z], [u + 0.1, v, z - l / 2], [u, v, z - l]], 0.07, K.moss[i % 4]); for (let k = 0.5; k < l; k += 0.55) L.poly([[u, v, z - k], [u + cos(k * 9) * 0.28, v + sin(k * 9) * 0.28, z - k - 0.12], [u + cos(k * 9 + 0.7) * 0.2, v + sin(k * 9 + 0.7) * 0.2, z - k - 0.3]], K.moss[(i + 1) % 4]); }
     return;
   }
   gold(R, V, cut);

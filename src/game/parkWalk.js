@@ -3,7 +3,7 @@ import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { attractionContact, contactR } from "./attractionContact.js";
 import { onDanceFloor } from "./rave.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
-import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading } from "./isleWalk.js";
+import { advanceLift, discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading } from "./isleWalk.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
 import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting, stairFrame } from "./faroWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
@@ -23,6 +23,7 @@ import { reliefAt } from "../render/centroRelief.js";
 import { t } from "../i18n/index.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import EFFECTS from "../assets/effects.json" with { type: "json" };
+import { dressForVilla } from "../avatar/holiday.js";
 import { TUNING, FREE_K, advanceGait, newGait, modelFor, hipRows, statureOf } from "../avatar/index.js";
 
 //: el parque que se recorre a pie: `W.CENTRO.places`, por su id
@@ -62,13 +63,13 @@ function walkerHipM() {
 }
 /** De los pies a lo más alto del pelo o del sombrero, en metros: lo que la cámara a pie tiene que encuadrar. */
 export function walkerTopM() {
-  const A = state.player?.avatar, carved = A && modelFor(A), topM = TUNING.gait.scale.walkTopM;
+  const A = dressForVilla(state.player?.avatar, state.progress?.holiday?.gear), carved = A && modelFor(A), topM = TUNING.gait.scale.walkTopM;
   return (carved ? carved.tall / carved.crown * topM * statureOf(A) : topM) * (A?.wheelchair?.enabled ? 0.78 : 1);
 }
 const REACH = new WeakMap();
 /** A cuántos metros de su centro llega tu personaje, con el pelo, la contextura y lo que lleva puesto: de ahí para adentro la cámara no lo ve. */
 export function walkerReachM() {
-  const A = state.player?.avatar, carved = A && modelFor(A), cellM = carved ? TUNING.gait.scale.walkTopM * statureOf(A) / carved.crown : 0;
+  const A = dressForVilla(state.player?.avatar, state.progress?.holiday?.gear), carved = A && modelFor(A), cellM = carved ? TUNING.gait.scale.walkTopM * statureOf(A) / carved.crown : 0;
   if (!carved?.positions) return 0.7;
   if (!REACH.has(carved)) { let r = 0; for (let i = 0; i < carved.positions.length; i += 3) r = Math.max(r, Math.hypot(carved.positions[i], carved.positions[i + 2])); REACH.set(carved, r); }
   return REACH.get(carved) * cellM;
@@ -622,6 +623,11 @@ function trailLook(walk, dt, steer) {
 
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
+  if (walk.lift) {
+    advanceLift(walk, dt, groundAt);
+    advanceGait(walk.gaitState, 0, dt, walkerHipM());
+    return actor;
+  }
   if (walk.intro && !walk.intro.hold) {
     walk.intro.elapsed = Math.min(walk.intro.duration, walk.intro.elapsed + Math.max(0, dt));
     if (walk.intro.elapsed >= walk.intro.duration) { delete walk.intro; if (walk.welcome) state.storyTip = walk.welcome; }

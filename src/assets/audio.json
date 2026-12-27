@@ -1,7 +1,7 @@
 {
   "_note": "EL SONIDO — the mixer, the one-shot recipes and the numbers every continuous voice is tuned to. `src/game/audio.js` keeps the WebAudio graph: which node connects to which, the LFO routing, the scheduler. This is everything a person tuning the game by ear wants to change.",
   "version": 1,
-  "_procedural": "Las muestras mono de src/audio/sfx se empacan con el juego. Cada una sustituye su efecto sintetizado al decodificarse en audio/worldSounds.js.",
+  "_procedural": "El motor, la isla, las olas y los juegos se sintetizan en Web Audio según el movimiento y el entorno.",
   "_split": "Los efectos usan los canales del mezclador. El oleaje comparte el reloj de la espuma en domain/surf.js.",
   "mixer": {
     "_note": "THE BUSES. Until 2026-08-14 there was exactly ONE gain node in this game — the master — so mixing was not something you could do badly, it was something you could not do at all: ambience could not be set quieter than the SFX. Every bus ships at 1.0, so today's balance is the balance this file was written from.",
@@ -571,7 +571,7 @@
     },
     "waves": {
       "bus": "ambience",
-      "note": "Oleaje costero. Las dos bandas filtradas cubren la carga de olas.mp3.",
+      "note": "Oleaje costero. El golpe grave y la espuma filtrada tienen tiempos de subida y retirada distintos.",
       "beds": {
         "swell": {
           "type": "lowpass",
@@ -623,7 +623,7 @@
         "carousel": {"motor": {"type": "triangle", "hz": [44, 58], "cutHz": [220, 340], "gain": 0.045}, "roll": {"hz": [90, 150], "gain": 0.16}, "beat": "ride_wood", "beatLevel": 0.7},
         "rink": {"motor": {"type": "sawtooth", "hz": [118, 236], "cutHz": [420, 1300], "gain": 0.035}, "roll": {"hz": [160, 320], "gain": 0.14}},
         "coaster": {"motor": {"type": "sawtooth", "hz": [48, 60], "cutHz": [300, 380], "gain": 0.1}, "air": {"hz": [320, 1900], "q": 0.55, "gain": 0.62}, "roll": {"hz": [90, 420], "gain": 0.5}, "beat": "ride_clack", "beatLevel": 1, "beatM": 1.1, "climbHz": 9,
-          "nearM": 3, "reachM": 46, "nearK": 1, "passK": 0.009, "rub": {"hz": [1150, 2700], "q": [7, 16], "ringK": 1.62, "gain": [0.3, 0.22]}}
+          "nearM": 5, "reachM": 72, "nearK": 1, "passK": 0.009, "rub": {"hz": [1150, 2700], "q": [7, 16], "ringK": 1.62, "gain": [0.3, 0.22]}}
       }
     },
     "dj": {

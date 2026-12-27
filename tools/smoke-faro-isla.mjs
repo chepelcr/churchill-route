@@ -78,11 +78,11 @@ try {
     const wait = (ms) => new Promise((done) => setTimeout(done, ms));
     const until = async (step, ready) => {
       for (let i = 0; i < 80; i++) { step(); if (ready(sfx.mix)) return; await wait(50); }
-      throw Error("No entró la muestra " + JSON.stringify(sfx.mix.samples));
+      throw Error("No se oyó el efecto " + JSON.stringify(sfx.mix));
     };
     s.paused = false;
     Game.setAttract(false);
-    await until(() => U.updateSurf(1.7), (m) => m.waves > 0 && m.samples.includes("olas"));
+    await until(() => U.updateSurf(1.7), (m) => m.waves > 0 && m.swell > 0);
     s.paused = true;
     s.parkWalk = null;
     const A = W.ATTRACTIONS.find((a) => a.kind === "iriria"), { V } = R.rideAt(A);
@@ -96,25 +96,24 @@ try {
       if (d > distance) { distance = d; far = m; }
     }
     M.s = V.coaster.dockM + 4;
-    await until(() => F.feriaSounds(A, 1 / 30, A.id), (m) => m.samples.includes("cadena"));
+    await until(() => F.feriaSounds(A, 1 / 30, A.id), (m) => m.rides.some((r) => r.id === A.id && r.motor > 0));
     M.s = far;
     const q = B.trainCar(V, M, 1).p, [x, y] = I.fromIsle(...q);
     const p = { x, y, up: q[2], isleZ: I.isleLevel() + q[2] };
     for (const id of [A.id, null]) {
       sfx.quiet();
       await until(() => { F.feriaSounds(p, 1 / 30, id); F.isleSounds(p, 1 / 30, id); },
-        (m) => m.samples.includes("rieles") && m.samples.includes("isla") && m.rides.some((r) => r.id === A.id));
+        (m) => m.isleBed > 0 && m.rides.some((r) => r.id === A.id && r.roll > 0));
     }
-    for (const [vehicle, sample] of [["scooter", "moto"], ["pickup", "carro"]]) {
-      await until(() => sfx.engine(0.65, false, vehicle), (m) => m.samples.includes(sample));
+    for (const vehicle of ["scooter", "pickup"]) {
+      await until(() => sfx.engine(0.65, false, vehicle), (m) => m.engine > 0.004);
     }
-    sfx.engine(0.65, false, "bici");
-    if (sfx.mix.samples.some((key) => key === "moto" || key === "carro")) throw Error("Bicicleta con motor");
+    await until(() => sfx.engine(0.65, false, "bici"), (m) => m.engine < 0.001);
     sfx.quiet();
-    return { rails, distance, playing: sfx.mix.samples };
+    await until(() => {}, (m) => m.rides.every((r) => r.motor + r.air + r.roll < 0.001));
+    return { rails, distance };
   });
   assert.ok(report.rails && report.distance > 118);
-  assert.deepEqual(report.playing, []);
   assert.deepEqual(errors, []);
   console.log("Faro e Iriria OK", report);
 } finally {

@@ -27,7 +27,8 @@ import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, c
 import { SHOW, premiere, resetNativityShow, setShowLoader, showCamera } from "./nativityShow.js";
 import { tuning } from "./tuning.js";
 import { setDayCycle, forceStorm } from "./daynight.js";
-import { modelStats, prefetchModel } from "../avatar/index.js";
+import { modelStats } from "../avatar/index.js";
+import { preloadPlayer, preparePlayer } from "../avatar/playerModels.js";
 import { stillsBusy } from "../render/three/stills.js";
 import { groundWork } from "../render/groundWork.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };
@@ -68,7 +69,7 @@ function loop(t) {
   if (state.shootout) advanceShootout(Math.min(0.05, dt), stillMotion.matches);
   if (state.running) {
     const steps = Math.max(1, Math.ceil(dt / SUBSTEP));
-    for (let k = 0; k < steps; k++) update(dt / steps);
+    for (let k = 0; k < steps; k++) update(dt / steps, t / 1000);
     updateSurf(t / 1000);
   } else if (state.attract) attractTick(Math.min(0.05, dt));
   if (prof) prof.update = (prof.update || 0) + performance.now() - updateStarted;
@@ -128,6 +129,7 @@ async function toggleParkWalk() {
   const car = state.p;
   state.parkWalkLoading = true;
   const ready = await prepareParkPerspective();
+  if (ready) preparePlayer(state.player, state.progress?.holiday?.gear);
   // al Faro se camina desde su parqueo: el vehículo se va solo a un cajón y ahí se baja su chofer
   if (ready && state.p === car && state.parkPlace === FARO_DESTINATION && startAutoPark()) {
     while (state.autoPark && state.p === car && state.running) await new Promise(requestAnimationFrame);
@@ -202,6 +204,7 @@ async function enterOnFoot(stillHere, entrance, opts) {
     await W.ready(spot.x, spot.y, state.cam.vw || 1600, state.cam.vh || 1000);
     if (!stillHere()) return false;
     state.armedBoosts = null;
+    preparePlayer(state.player, state.progress?.holiday?.gear);
     state.arriving = true;
     startExplore({ ...spot, weather: "night", onFoot: true, ...opts });
     await settleArrival(stillHere);
@@ -256,12 +259,12 @@ export const Game = {
   sfx,   // para las pruebas y la consola: qué está sonando (`sfx.mix`)
   setDjStream: (url) => sfx.setDjStream(url),
   preloadPlaces, preloadProgress, preloadHeld, preloadParts,
-  prefetchParkWalk: () => { prefetchParkPerspective(); prefetchModel(state.player?.avatar); },
+  prefetchParkWalk: () => { prefetchParkPerspective(); preloadPlayer(state.player, state.progress?.holiday?.gear); },
   // EL JUGADOR (`profile.js`): la UI lo pone al arrancar y al editar, el sim lo lee de `state.player`
   setPlayer: (player) => {
     state.player = player ? { name: player.name || "", avatar: player.avatar } : null;
     // tu personaje se talla de una vez: es tu chofer en las dos capas desde la primera vuelta
-    if (state.player?.avatar) prefetchModel(state.player.avatar);
+    preloadPlayer(state.player, state.progress?.holiday?.gear);
   },
   pause: () => { state.paused = !state.paused; },
   quit: () => { resetParkWalk(); resetNativityShow(); state.shootout = null; state.running = false; state.over = false; state.won = false; },

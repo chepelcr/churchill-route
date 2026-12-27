@@ -22,7 +22,7 @@
 import { drawGate3d, drawGateLight } from "./gate3d.js";
 import { rideGates, rideLeaves } from "./feriaGates.js";
 import { WORLD2D as W } from "../../world2d/index.js";
-import { ctx, lastT, hash01, mixColor } from "./gfx.js";
+import { ctx, lastT, mixColor } from "./gfx.js";
 import { lightLevel, nightLevel } from "../../game/daynight.js";
 import { PX_PER_M } from "../../domain/units.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -31,7 +31,7 @@ import { bodyAt, queueBody, queueBodyLike } from "./bodies.js";
 import { parallaxOffset } from "./depth.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { FERIA_FORMS } from "./feriaRigs.js";
-import { motionOf, rideAt } from "../../game/feriaRides.js";
+import { motionOf, phaseOf, rideAt } from "../../game/feriaRides.js";
 import { djScreenCorners, screenLogo } from "./djStage.js";
 import { paintLogo } from "./logo.js";
 import { djBeams, ledCells } from "../djShow.js";
@@ -109,10 +109,6 @@ const attractionR = (A) => (A.r || 24) * (ACTORS_REG.attraction.scaleByKind?.[A.
 const D = ASSETS.$defaults, CH = ASSETS.$chrome;
 
 const TAU = Math.PI * 2;
-
-// Deterministic per-ride phase, so two chocones do not pulse in lockstep and
-// nothing shimmers between frames.
-function phaseOf(A) { return hash01(A.x * 0.013 + A.y * 0.017) * TAU; }
 
 // ---- the shapes ------------------------------------------------------------
 // LOS 28 VERBOS SE MUDARON a `feriaShapes.js`, parametrizados en su superficie.
@@ -195,6 +191,11 @@ const FAR = new Set(["coaster", "flume", "cableway"]), AWAY_M = 20;
 const stillOf = (A, V) => (FAR.has(V.form) ? { kind: A.kind, rM: attractionR(A) / PX_PER_M, parts: V.isle ? ["land", "rest"] : null } : null);
 LIVE.emitLight = emitLight; LIVE.hexRgb = hexRgb; LIVE.deckZ = () => deckLevel(W.FERIA[0]); LIVE.islePoint = () => { const E = eye3d(); return E && toIsle(E.x, E.y); };
 LIVE.walker = () => { const a = state.parkWalk?.actor; return a ? toIsle(a.x, a.y) : null; };
+LIVE.lifts = () => {
+  const w = state.parkWalk, trip = w?.visit;
+  const p = w?.isleZ != null ? [...toIsle(w.actor.x, w.actor.y), w.isleZ - isleLevel()] : null;
+  return { p, ride: w?.lift, found: w?.seen?.has("star"), car: trip?.kind === "iriria" && !trip.fixed ? trip.seatFrame?.p : null };
+};
 LIVE.walkers = () => { const w = state.parkWalk, me = w?.actor, isle = isleCrowd().map((q) => [...toIsle(q.x, q.y), q.trek.h ?? 0]); if (me && w.isleZ != null) isle.push([...toIsle(me.x, me.y), w.isleZ - isleLevel()]); return isle; };
 // dónde se para la forma: `originK`, la forma entera corrida dentro de su marco (el rótulo se queda donde está)
 function standOf(A, V, r, rot) { const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r), c = Math.cos(rot), s = Math.sin(rot); return [A.x + ou * c - ov * s, A.y + ou * s + ov * c]; }

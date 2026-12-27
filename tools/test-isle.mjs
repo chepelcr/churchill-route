@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import AUDIO from "../src/assets/audio.json" with { type: "json" };
-import { crownAt, forest, isleOf, postHits, speakers, trackPosts, trunkAt } from "../src/domain/isle.js";
+import { crownAt, forest, isleOf, liftExit, postHits, speakers, trackPosts, trunkAt } from "../src/domain/isle.js";
 import { standsAt } from "../src/domain/isleFooting.js";
 import { animalAt, fauna } from "../src/domain/isleFauna.js";
 import { isleVoices } from "../src/game/isleSound.js";
@@ -176,7 +176,7 @@ test("ninguna piedra suelta queda atravesada en un sendero", () => {
 test("nadie se mete en una baranda: por todo sendero, medio cuerpo antes ya no se pisa", () => {
   const G = isleOf(V), W = V.isle.walk, gap = 0.6; let seen = 0;
   for (const t of G.trails) for (const [i, q] of t.rows.entries()) {
-    const hung = !q.pad && (q.kind === "ledge" || q.hung);
+    const hung = !q.pad && !liftExit(q, I) && (q.kind === "ledge" || q.hung);
     for (const e of [-1, 1]) {
       const at = (x) => [q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x, q.p[2]]; if (hung ? G.jointAt(...at(1)) || G.along(...at(1), W.halfM).some((o) => o.q.trail !== t) : !G.rails(t).at(i, e) || !(G.rails(t).at(i + 1, e) || G.rails(t).at(i - 1, e))) continue;
       seen++; for (let x = q.w + W.fence.outM - gap + 0.12; x < q.w; x += 0.1) assert.ok(G.railAt(...at(x), gap), `${t.id} fila ${i}: a ${x.toFixed(2)} m del centro se mete en la baranda`);
@@ -212,7 +212,7 @@ async function solidIsle() {
   for (const q of [...G.trails.flatMap((t) => t.rows), ...G.T.rows]) for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) cell.add(key(q.p[0] + a, q.p[1] + b));
   return (solid = cloud((R) => { for (const part of ["still", "inside"]) coaster(R, { rM: 6, t: 0, ph: 0, V, part }); }, 0.25, (p, m) => m < 4 && !cell.has(key(p[0], p[1]))));
 }
-test("por todo sendero y todo túnel cabe el más alto con afro: ni travesaños, ni peña, ni oro, ni montaña encima de las gradas", async () => {
+test("por todo sendero y todo túnel cabe el más alto con afro y gorro: ni travesaños, ni peña, ni oro, ni montaña encima de las gradas", async () => {
   const G = isleOf(V), pts = await solidIsle(), cell = new Map(), key = (u, v) => Math.floor(u / 2) * 1000 + Math.floor(v / 2), hits = new Map();
   for (const t of G.trails) t.rows.forEach((q, i) => {
     // la cortina de lianas de la entrada escondida se atraviesa, y en una punta que no sigue hay una baranda
@@ -220,12 +220,53 @@ test("por todo sendero y todo túnel cabe el más alto con afro: ni travesaños,
     for (const a of [-2, 0, 2]) for (const b of [-2, 0, 2]) { const k = key(q.p[0] + a, q.p[1] + b); (cell.get(k) || cell.set(k, new Set()).get(k)).add(q); }
   });
   for (const [u, v, z, tag] of pts) for (const q of cell.get(key(u, v)) || []) {
-    const a = u - q.p[0], b = v - q.p[1], h = z - q.p[2]; if (h < 0.85 || h > I.walk.body.topM || Math.abs(a * q.f[0] + b * q.f[1]) > 0.3 || Math.abs(a * q.s[0] + b * q.s[1]) > 0.8) continue;
+    const a = u - q.p[0], b = v - q.p[1], h = z - q.p[2]; if (h < 0.85 || h > I.walk.body.hatM || Math.abs(a * q.f[0] + b * q.f[1]) > 0.3 || Math.abs(a * q.s[0] + b * q.s[1]) > 0.8) continue;
     hits.set(`${q.trail.id} ${q.i} (${q.kind}) ${tag}`, h.toFixed(1));
   }
-  // la copa de una mata y los pilotes de una unión, que chocan con quien camina, se miden en las otras pruebas
-  const bad = [...hits].filter(([k]) => !/^costa (218|219|220|221|222) /.test(k)); assert.equal(bad.length, 0, bad.slice(0, 20).map((x) => x.join(": ")).join("\n"));
+  assert.equal(hits.size, 0, [...hits].slice(0, 20).map((x) => x.join(": ")).join("\n"));
 });
+test("los pilotes llegan al suelo y ninguno atraviesa el rótulo de la gruta", async () => {
+  await import("./lib/viteish.mjs");
+  const { cloud } = await import("./lib/solidRig.mjs"), { trailsOf } = await import("../src/render/c2d/isleTrails.js");
+  const { signsOf } = await import("../src/domain/isle.js");
+  const sign = signsOf(V).find((s) => s.lines.join(" ") === "GRUTA DE LA CASCADA");
+  let feet = 0;
+  cloud((R) => {
+    R.line = (points, w) => {
+      const [u, v, z] = points[0], [x, y, top] = points.at(-1);
+      if (points.length !== 2 || Math.hypot(x - u, y - v) > 0.01 || top <= z) return;
+      if (w === I.walk.fence.postM * 1.25) {
+        feet++;
+        assert.ok(z <= G.height(u, v), `pilote flotante en ${u}, ${v}`);
+      }
+      const a = u - sign.p[0], b = v - sign.p[1];
+      if (top < sign.p[2] + 1.2 || z > sign.p[2] + 1.95 || Math.abs(a * sign.f[0] + b * sign.f[1]) > 1.45) return;
+      assert.ok(Math.abs(a * sign.s[0] + b * sign.s[1]) > 0.65, `poste frente a la gruta en ${u}, ${v}`);
+    };
+    trailsOf(R, V);
+  }, 1, () => true);
+  assert.ok(feet > 0);
+});
+
+test("en los cruces exteriores caben el gorro y el espesor del tablado o de las traviesas", () => {
+  const { body } = I.walk;
+  let crossings = 0;
+  for (const t of G.trails) for (const q of t.rows) {
+    if (q.well || q.kind === "ledge" || q.kind === "tunnel") continue;
+    const [u, v, z] = q.p;
+    for (const r of G.along(u, v, 2.4)) {
+      if (r.q.kind === "tunnel" || r.q.well || r.z - z <= 1 || r.q.trail === t && Math.abs(r.q.i - q.i) < 18) continue;
+      crossings++;
+      assert.ok(r.z - z - 0.13 >= body.hatM, `${t.id} debajo de ${r.q.trail.id} en ${q.p}`);
+    }
+    for (const r of G.near(u, v, 2.05)) {
+      const h = G.T.rows[r.i].p[2] - z;
+      if (h > 0 && !G.inside[r.i]) assert.ok(h - 0.5 >= body.hatM, `vía sobre ${t.id} en ${q.p}`);
+    }
+  }
+  assert.ok(crossings > 0);
+});
+
 test("al tren no se le mete nada en el paso: ni las jícaras de luz, ni pilotes, ni travesaños", async () => {
   const { inTrain, podsOf } = await import("../src/domain/isle.js"), G = isleOf(V), bad = []; let n = 0;
   for (const [u, v, z, tag] of await solidIsle()) if (/tubo|cara/.test(tag) && G.near(u, v, 2).length && inTrain(V, [u, v, z], null, -0.15)) { n++; const near = G.near(u, v, 3).sort((a, b) => a.d - b.d)[0]; if (v > V.coaster.deckV) bad.push(`${tag} en ${[u, v, z].map((x) => x.toFixed(1))} (fila ${near.i})`); }
@@ -273,17 +314,49 @@ test("la isla está cerrada con senderos: de cualquiera se llega caminando a tod
   assert.ok(list.length * st * st > 4800, `se camina poco: ${(list.length * st * st).toFixed(0)} m²`);
 });
 
+test("desde la falda se llega a la fogata y la arena de la lagunita sin entrar a la casa", async () => {
+  const { inHouse } = await import("../src/domain/isleHouse.js"), { pondOut } = await import("../src/domain/islePond.js");
+  const [u0, v0, z0] = G.trails.find((t) => t.id === "falda").rows[0].p;
+  const seen = new Set(), list = [[0, 0, z0]], step = 0.25;
+  let fire = Infinity, pond = Infinity;
+  for (const [i, j, z] of list) {
+    const u = u0 + step * i, v = v0 + step * j;
+    fire = Math.min(fire, Math.hypot(u - I.campfire.at[0], v - I.campfire.at[1]));
+    if (z >= I.spring.zM) pond = Math.min(pond, pondOut(I.spring, u, v));
+    if (fire < I.campfire.logsM && pond < I.spring.bankM + 0.4) break;
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      const x = u0 + a * step, y = v0 + b * step, k = a * 1000 + b;
+      if (seen.has(k) || Math.hypot(a, b) * step > 26 || inHouse(x, y)) continue;
+      const h = G.floorAt(x, y, z);
+      if (Math.abs(h - z) > I.stepM || !standsAt(x, y, z, 0.45, 0.6)) continue;
+      seen.add(k); list.push([a, b, h]);
+    }
+  }
+  assert.ok(fire < I.campfire.logsM, `a ${fire} m del fuego`);
+  assert.ok(pond >= 0 && pond < I.spring.bankM + 0.4, `a ${pond} m del agua`);
+});
+
+test("el gálibo incluye el afro, el gorro de Navidad y el marco de la puerta", async () => {
+  const { normalizeAvatar, DEFAULT_AVATAR, carveAvatar, TUNING, statureOf } = await import("../src/avatar/index.js");
+  const { dressForVilla } = await import("../src/avatar/holiday.js");
+  const base = normalizeAvatar({ ...DEFAULT_AVATAR, height: 2, weight: 2, hair: { style: "afro", color: "#222222" } });
+  const look = dressForVilla(base, { hat: "santa" }), model = carveAvatar(look);
+  const height = TUNING.gait.scale.walkTopM * statureOf(look) * model.tall / model.crown;
+  assert.ok(height > I.walk.body.topM && height + 0.1 < I.walk.body.hatM, `con gorro mide ${height} m`);
+  assert.ok(I.house.doorM[1] - 0.25 - 0.06 >= I.walk.body.hatM);
+});
+
 test("a la casa de la cumbre se entra de pie, y adentro nadie mete la cabeza en el techo", async () => {
   const { HOUSE: H, coneR, doorOpen, houseBlocks, houseRoof } = await import("../src/domain/isleHouse.js"), B = I.walk.body, a = H.doorDeg * Math.PI / 180;
   const at = (out, off = 0) => [H.at[0] + Math.cos(a) * out - Math.sin(a) * off, H.at[1] + Math.sin(a) * out + Math.cos(a) * off];
-  assert.ok(H.doorM[1] > B.topM + 0.3, `la puerta mide ${H.doorM[1]} m y la persona más alta ${B.topM}`);
+  assert.ok(H.doorM[1] > B.hatM + 0.3, `la puerta mide ${H.doorM[1]} m y la persona más alta ${B.hatM}`);
   assert.ok(H.doorM[0] / 2 > B.headM + 0.3, "no cabe la cabeza a lo ancho");
   let z = G.height(...at(8.4));   // (del patio de la fogata para adentro)
   for (let r = 8.4; r > 1.8; r -= 0.2) { z = G.floorAt(...at(r), z); assert.ok(standsAt(...at(r), z, 0.4, 0.45), `no se pasa a ${r.toFixed(1)} m del centro`); }
   assert.ok(Math.abs(z - H.floorM) < 0.1);
   // por la pared no se entra, y donde se para alguien el techo le queda encima
   assert.ok(!standsAt(...at(-H.rM + 0.2), H.floorM, 0.4, 0.45));
-  for (let r = 0; r < H.rM; r += 0.2) for (let k = 1; k < 12; k++) { const p = [H.at[0] + r * Math.cos(a + k / 12 * 6.283), H.at[1] + r * Math.sin(a + k / 12 * 6.283)]; if (standsAt(...p, H.floorM, 0.4, 0.45)) assert.ok(houseRoof(...p) > B.topM, `el techo a ${r}`); }
+  for (let r = 0; r < H.rM; r += 0.2) for (let k = 1; k < 12; k++) { const p = [H.at[0] + r * Math.cos(a + k / 12 * 6.283), H.at[1] + r * Math.sin(a + k / 12 * 6.283)]; if (standsAt(...p, H.floorM, 0.4, 0.45)) assert.ok(houseRoof(...p) > B.hatM, `el techo a ${r}`); }
   assert.ok(coneR(0) > coneR(3)); assert.equal(doorOpen(...at(12)), 0); assert.equal(doorOpen(...at(H.rM)), 1);
   assert.ok(houseBlocks(...at(-H.rM + 0.5), 1.5) && !houseBlocks(...at(H.rM - 0.6), 1.5));
 });
@@ -377,4 +450,47 @@ test("por los portones de salida de la montaña rusa y de la Tuca Loca se sale, 
     const at = (d) => [[g.p[0] + g.n[0] * d, g.p[1] + g.n[1] * d, g.p[2]]];
     assert.equal(exitOpen(g, at(-1.5)), 1); assert.equal(exitOpen(g, at(0.8)), 1); assert.equal(exitOpen(g, at(2.2)), 0); assert.equal(exitOpen(g, []), 0);
   }
+});
+
+test("las plataformas quedan a ras de ambos pisos y no cortan la vía, los balcones ni el teleférico", async () => {
+  await import("./lib/viteish.mjs");
+  const { cutter } = await import("../src/render/c2d/isleTrails.js");
+  const sky = cutter(V, "land"), roof = cutter(V, "room");
+  for (const L of I.lifts) {
+    const H = I[L.hall], [u, v] = L.at;
+    for (const z of [H.floorM, L.topM]) for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8, x = u + Math.cos(a) * L.rM * 0.78, y = v + Math.sin(a) * L.rM * 0.78;
+      assert.ok(Math.abs(G.floorAt(x, y, z) - z) < 0.09 && standsAt(x, y, z, 0.45, 0.6), `${L.hall} bloqueado en ${x},${y},${z}`);
+      assert.ok(sky([x, y, L.topM]) && roof([x, y, H.floorM + H.highM]));
+    }
+    assert.equal(G.near(u, v, L.rM + 2.5).length, 0);
+    for (const q of G.cable.rows) assert.ok(Math.hypot(u - q.p[0], v - q.p[1]) > L.rM + q.half);
+    for (const { q, d } of G.along(u, v, L.rM + 2)) if (q.p[2] > H.floorM + 0.5) {
+      assert.ok(d > L.rM + q.w, `${L.hall} corta ${q.trail.id}`);
+    }
+  }
+  const L = I.lifts.find((l) => l.hall === "woods"), entry = I.trails.find((t) => t.well).points.at(-1);
+  let z = entry[2];
+  for (let i = 0; i <= 60; i++) {
+    const [u, v] = L.at.map((x, j) => entry[j] + (x - entry[j]) * i / 60), f = G.floorAt(u, v, z);
+    assert.ok(standsAt(u, v, z, 0.45, 0.6) && Math.abs(f - z) < I.stepM, `paso de la escalera al ascensor en ${u},${v}`);
+    z = f;
+  }
+});
+
+test("el reflejo del oro dura menos que la panorámica y ambos desaparecen al salir de la caverna", async () => {
+  const { vaultView, starFlash } = await import("../src/domain/isleVault.js");
+  const H = I.hollow;
+  let turn = 0, shine = 0, before = 0, peaks = 0;
+  for (const { p } of G.T.rows) {
+    const k = vaultView(H, p), glint = starFlash(H, p);
+    if (k > 0) turn++;
+    if (glint > 0) { shine++; assert.ok(k >= 0.99); }
+    if (k === 1 && before < 1) peaks++;
+    assert.ok(Math.abs(k - before) < 0.1);
+    before = k;
+  }
+  assert.ok(shine > 3 && shine < turn * 0.3);
+  assert.equal(peaks, 1);
+  assert.equal(before, 0);
 });

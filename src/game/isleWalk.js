@@ -60,11 +60,29 @@ export const isleWarm = () => warmed;
 /** Ir calculando la isla —su suelo y su monte— en los ratos libres, por pedacitos, mientras uno todavía escoge en el menú. */
 export function warmIsle() {
   if (warming) return; warming = true;
+  // No depender de cuadros ociosos: con el menú animado en un teléfono lento
+  // pueden pasar minutos sin que el navegador deje calcular todo el terreno.
+  if (typeof Worker !== "undefined") {
+    try {
+      const worker = new Worker(new URL("./isleWarm.worker.js", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }) => {
+        worker.terminate();
+        isleOf(V).loadTerrain(data);
+        warmed = 1;
+      };
+      worker.onerror = () => { worker.terminate(); warmInSlices(); };
+      return;
+    } catch { /* WebView sin hilos de módulos */ }
+  }
+  warmInSlices();
+}
+
+function warmInSlices() {
   const idle = globalThis.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 30));
   function* work() { const G = isleOf(V); yield; const [u0, v0, u1, v1] = G.box; for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u += 8) { for (let k = 0; k < 8; k++) G.height(u + k, v); warmed = (v - v0) / (v1 - v0 + 1); yield; } forest(V); warmed = 1; }
   // en un aparato lento nunca hay rato libre: pasado `WAIT_MS` se avanza igual, `SLICE_MS` a la vez
   const WAIT_MS = 100, SLICE_MS = 12, it = work(), next = () => idle(step, { timeout: WAIT_MS });
-  const step = (d) => { const until = performance.now() + (d.didTimeout ? SLICE_MS : 0); while (d.timeRemaining() > 3 || performance.now() < until) if (it.next().done) return; next(); };
+  const step = (d) => { const until = performance.now() + (d.didTimeout ? SLICE_MS : 0); do { if (it.next().done) return; } while (d.timeRemaining() > 3 || performance.now() < until); next(); };
   next();
 }
 
@@ -160,4 +178,52 @@ export function discover(walk) {
   }
   const name = G.biome(...p, z);
   if (!seen.has(name)) { seen.add(name); state.storyTip = t(`isle.${name}`); }
+}
+
+// El ascensor se pide sobre su losa, nunca al pasar por arriba en otro puente.
+// El disco escondido sólo ofrece el viaje al pisar el centro.
+export function liftOffer(walk) {
+  if (walk?.phase !== "walking" || walk.isleZ == null || walk.lift || walk.visit || walk.trail || walk.photo || walk.library) return null;
+  const [u, v] = toIsle(walk.actor.x, walk.actor.y), z = walk.isleZ - isleLevel();
+  for (const L of I.lifts) {
+    if (hypot(u - L.at[0], v - L.at[1]) > L.rM * (L.secret ? 0.58 : 0.94)) continue;
+    const low = I[L.hall].floorM, up = Math.abs(z - low) < 0.22;
+    if (!up && Math.abs(z - L.topM) >= 0.22) continue;
+    return {
+      key: L.secret ? up ? "isle.secretUp" : "isle.secretDown" : up ? "isle.liftUp" : "isle.liftDown",
+      run() {
+        if (walk.lift) return;
+        walk.lift = { L, u, v, z, to: up ? L.topM : low, elapsed: 0, focus: 0 };
+        walk.vx = walk.vy = walk.stride = 0;
+        walk.running = false;
+        state.storyTip = null;
+      },
+    };
+  }
+}
+
+const easeLift = (x) => { const k = min(1, max(0, x)); return k * k * (3 - 2 * k); };
+export function advanceLift(walk, dt, ground) {
+  const ride = walk.lift, { L, u, v, z, to } = ride, a = walk.actor;
+  const elapsed = ride.elapsed += dt, end = L.durationS, settle = 0.65;
+  const centered = easeLift(elapsed / settle);
+  [a.x, a.y] = fromIsle(u + (L.at[0] - u) * centered, v + (L.at[1] - v) * centered);
+  ride.focus = easeLift(min(elapsed, end - elapsed) / settle);
+  const k = easeLift((elapsed - settle) / (end - 2 * settle));
+  walk.isleZ = isleLevel() + z + (to - z) * k;
+  walk.footHeightM = walk.isleZ - ground(a.x, a.y);
+  if (k > 0 && k < 1 && L.secret && to > z) {
+    // Al asomar, mirar hacia la estrella en vez de darle la espalda.
+    const [x, y] = fromIsle(L.at[0] + 2.6, L.at[1] - 3.5);
+    walk.lookYaw = walk.cameraFacing = a.ang = Math.atan2(y - a.y, x - a.x);
+  }
+  if (elapsed >= end) {
+    delete walk.lift;
+    walk.discoverIn = 0;
+    if (L.secret && to > z) {
+      (walk.seen ??= new Set()).add("star");
+      walk.seen.add(isleOf(V).biome(...L.at, to));
+      state.storyTip = t("isle.star");
+    }
+  }
 }

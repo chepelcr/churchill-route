@@ -1,5 +1,6 @@
 // LOS JUEGOS VIVOS DE LA FERIA: el movimiento de cada uno (`feriaMotion.js`), que comparten quien lo dibuja y quien se
 // monta (`feriaVisit.js`).
+import { hash01 } from "../render/c2d/primitives.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { FACING_OFFSET, contactR } from "./attractionContact.js";
 import { PX_PER_M } from "../domain/units.js";
@@ -22,8 +23,10 @@ export function topOf(A) {
   if (tops.get(A.id)?.of !== A) { const it = { ...A, of: A, station: 1 }, ride = rideAt(A); it.ride = { ...ride, A: it, V: { ...ride.V, ...ride.V.top } }; tops.set(A.id, it); }
   return tops.get(A.id);
 }
+// La misma fase desde la primera vez que se ve o se oye el juego.
+export const phaseOf = (A) => hash01(A.x * 0.013 + A.y * 0.017) * (2 * Math.PI);
 /** El estado vivo de un juego, y su avance con el reloj del render: quien va montado lo avanza en su paso (`M.sim`). */
-export function motionOf(A, V, t, ph) {
+export function motionOf(A, V, t, ph = phaseOf(A)) {
   let M = live.get(A.id);
   if (!M) { live.set(A.id, M = { ...steady(V, t, ph), th: 0.3 * sin(ph), w: 0.4, t }); }
   const dt = max(0, min(0.1, t - M.t)); M.t = t;

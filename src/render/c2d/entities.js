@@ -18,7 +18,7 @@ import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { npcArt, npcType } from "../../game/npcs.js";
 import { identityOf, lookFor } from "../../avatar/people.js";
 import { paintPersonTop } from "./people3d.js";
-import { FREE_K } from "../../avatar/index.js";
+import { FREE_K, modelNow } from "../../avatar/index.js";
 import { paintParts } from "./shapes.js";
 import {
   applyVehicleHeel, paintHeadlights as paintSystemHeadlights, paintHeadlightLenses,
@@ -935,13 +935,13 @@ export function drawParkWalk(walk, p, veh) {
   const trip = walk.visit?.feria ? walk.visit : null;
   // desde tu asiento no te ves a vos: la cámara está en tus ojos
   if (seated || (walk.photo && !walk.photo.subject) || (trip?.inside > 0.8 && !trip.drive) || walk.eyeInside) return;
-  // EL CAMINANTE ES TU PERSONAJE (`three/avatars.js`), con el paso que la simulación avanzó por distancia. Si su
-  // modelo todavía se está tallando, ese cuadro sale la figura de siempre
+  // El aspecto del caminante puede cambiar al equiparse o al soltar el tambor.
   const gear = state.progress?.holiday?.gear;
   // El farol y el tambor siguen en escena mientras la derecha toma la cuerda.
   const equipment = walkEquipment(walk);
   const playing = walk.bellPull?.reach ? { ...equipment, ...walk.bellPull.reach } : equipment;
   const SK = sink3d(), avatar = dressForVilla(state.player?.avatar, gear, !carriesDrum(state.progress?.holiday, walk)), chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
+  if (SK?.avatar && avatar) modelNow(avatar);
   // EN SILLA DE RUEDAS NO SE PONE DE PIE: mientras se baja (o se sube), la silla la espera vacía junto al vehículo y
   // la persona pasa sentada del asiento a ella; al llegar, la silla va con ella
   const transfer = chair && (walk.phase !== "walking" || !!trip?.rider);

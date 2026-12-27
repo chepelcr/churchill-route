@@ -7,6 +7,7 @@ import { RIDES, dirToWorld, toRide, toWorld } from "../../game/feriaVisit.js";
 import FERIA from "../c2d/feriaAssets.json" with { type: "json" };
 import { attractionContact } from "../../game/attractionContact.js";
 import { gameEye } from "../camera.js";
+import { vaultView } from "../../domain/isleVault.js";
 import { followRide } from "./rideFollow.js";
 import { armOf, followArm, mixArm, poseOf, swapPose, turn } from "./rideCamera.js";
 import { duration as lightDuration } from "../../domain/villaLights.js";
@@ -120,6 +121,14 @@ export function gamePose(frame) {
  */
 export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const view = walkPose(frame, walk, reducedMotion, dt);
+  if (walk.lift) {
+    // Mirar por el hueco vertical. El ojo cabe dentro del radio de la plataforma,
+    // incluso donde se atraviesan el techo de la cueva y la capa de terreno.
+    const { x, y } = walk.actor, d = walk.lift.L.rM * 0.7 * ppm, a = walk.cameraFacing;
+    const cabin = { eye: [x - Math.cos(a) * d, y - Math.sin(a) * d, walk.isleZ + 5.7],
+      aim: [x, y, walk.isleZ + 1.1], up: [0, 0, 1], fovDeg: 54 };
+    view.pose = reducedMotion || walk.lift.focus === 1 ? cabin : blendPose(view.pose, cabin, walk.lift.focus);
+  }
   walk.eyeInside = eyeInside(walk, view.pose.eye);
   return view;
 }
@@ -148,7 +157,18 @@ function walkPose(frame, walk, reducedMotion, dt) {
   trip.fixed = reducedMotion;
   trip.turns ??= { seat: {}, out: {} };
   trip.cam ??= { ...armOf(view.pose, ppm, MOUNT.backM), v: 0 };
-  return { blend: 1, pose: trip.feria ? feriaPose(walk, trip, dt) : carouselPose(walk, trip, dt) };
+  const pose = trip.feria ? feriaPose(walk, trip, dt) : carouselPose(walk, trip, dt);
+  // Conservar el ojo seguro del vagón y girar sólo la mira. Se respeta la
+  // vista elegida (a bordo o desde afuera) y su orientación al salir.
+  if (!reducedMotion && trip.kind === "iriria" && trip.seatFrame) {
+    const H = trip.ride.V.isle.hollow, k = vaultView(H, trip.seatFrame.p);
+    if (k > 0) {
+      const aim = toWorld(trip.ride, [...H.at, H.floorM + H.highM * 0.58]);
+      const vault = { eye: pose.eye, aim, up: [0, 0, 1], fovDeg: 92 };
+      return { blend: 1, pose: { ...blendPose(pose, vault, k), free: 1 } };
+    }
+  }
+  return { blend: 1, pose };
 }
 /** El brazo detrás de la persona, mirando hacia `yaw`. */
 function personArm(walk, yaw, back = MOUNT.backM / Math.max(0.7, Math.min(1.5, gameState.walkZoom || 1))) {

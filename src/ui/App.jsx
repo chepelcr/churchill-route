@@ -1,4 +1,5 @@
 import VehicleGarage from "./VehicleGarage.jsx";
+import { liftOffer } from "../game/isleWalk.js";
 import { faroOffer } from "../game/faroPlay.js";
 import { closePhoto, dance, danceOffer } from "../game/parkWalk.js";
 import React, { useState, useEffect, useRef } from "react";
@@ -218,7 +219,8 @@ export default function App() {
       if (screen === UI_SCREEN.PLAYING && !e.repeat && e.key.toLowerCase() === "e") {
         if (showOwnsFrame()) return;
         if (Game.state.penaltyOffer && !walk) { setScreen(UI_SCREEN.PENALTIES); return; }
-        const play = !Game.parkWalkNearVehicle() && faroOffer(walk);
+        if (walk?.lift) return;
+        const play = liftOffer(walk) || (!Game.parkWalkNearVehicle() && faroOffer(walk));
         if (play) play.run(); else if (danceOffer(walk) && !Game.parkWalkNearVehicle()) dance(walk); else void Game.toggleParkWalk();
         return;
       }

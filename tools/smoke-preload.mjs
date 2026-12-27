@@ -23,10 +23,15 @@ const sea = (page) => page.evaluate(() => ({ top: document.querySelector(".boot-
 const shot = (page, name) => out && page.screenshot({ path: `${out}/mar-${name}.png` });
 try {
   const page = await open();
-  await page.waitForTimeout(1500);
+  // El primer cuadro del mar puede tardar más que el reloj de Playwright.
+  // Muestrear cuando la cresta entra y cuando despeja el texto.
   const low = await sea(page);
   await shot(page, "sube");
-  await page.waitForTimeout(1300);
+  await page.waitForFunction(() => {
+    const text = document.querySelector(".boot-loading:not(.gone)");
+    const wave = document.querySelector(".boot-wave--front svg");
+    return text && wave && text.getBoundingClientRect().top - wave.getBoundingClientRect().bottom >= 8;
+  });
   const high = await sea(page);
   assert.ok(high.top < low.top, "El mar sube con la carga");
   assert.equal(high.text, low.text, "El texto se queda fijo abajo");

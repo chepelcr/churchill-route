@@ -1,6 +1,6 @@
 // LO QUE CUESTA UN CUADRO en la feria, en la isla y montado en un juego, sin contar cuánto tarda la tarjeta (aquí se dibuja por software):
 // triángulos y órdenes de dibujo por pasada (el lienzo donde cae cada una) y los milisegundos de JavaScript, con las órdenes de dibujo apagadas.
-// Un lugar es `feria`, un sendero de la isla o un juego (`iriria`, `rueda`…: montado). `--quien`: de quién son los triángulos de cada pasada.
+// Un lugar es `feria`, un sendero de la isla, un juego (`iriria`, `rueda`…: montado) o `@dj`, `@teleferico`…: de pie, a 11 m de él. `--quien`: de quién son los triángulos de cada pasada.
 // Contra un servidor FRESCO (importa módulos fuente): node tools/bench-frame.mjs http://localhost:8736/ [lugar,lugar] [hora] [funciones a listar]
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
@@ -43,6 +43,10 @@ for (const place of places) {
     const { K, G, D, hour } = __m, s = Game.state, w = s.parkWalk, a = w.actor, F = WORLD2D.FERIA[0]; D.setDayCycle(true, hour, 0.5);
     const t = G.trails.find((t) => t.id === place);
     if (t) { const i = Math.min(t.rows.length >> 1, 60), q = t.rows[i], n = t.rows[i + 4]; [a.x, a.y] = K.fromIsle(...q.p); w.isleZ = K.isleLevel() + q.p[2]; w.footHeightM = 0; w.cam = null; w.lookYaw = w.cameraFacing = Math.atan2(n.p[1] - q.p[1], n.p[0] - q.p[0]); }
+    else if (place[0] === "@") {   // de pie en el tablado, a 11 m de esa atracción y mirándola
+      const A = WORLD2D.ATTRACTIONS.find((q) => q.kind === place.slice(1)), k = 11 * WORLD2D.PX_PER_M / Math.hypot(F.cx - A.x, F.cy - A.y);
+      a.x = A.x + (F.cx - A.x) * k; a.y = A.y + (F.cy - A.y) * k; w.isleZ = null; w.cam = null; w.lookYaw = w.cameraFacing = Math.atan2(A.y - a.y, A.x - a.x);
+    }
     else if (place !== "feria") { const st = await __m.mount(place); if (st !== "ride") throw Error(place + ": " + st);
     } else { a.x = F.entrance.x; a.y = F.entrance.y + 30; w.isleZ = null; w.cam = null; w.lookYaw = w.cameraFacing = Math.atan2(F.cy - a.y, F.cx - a.x); }
   }, place);

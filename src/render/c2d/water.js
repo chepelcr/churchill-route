@@ -1,3 +1,4 @@
+import { surfAt } from "../../domain/surf.js";
 // EL MAR — el oleaje, las corrientes, la rompiente y las ondulaciones.
 //
 // Everything in this file exists because the water used to be a vertical
@@ -40,13 +41,36 @@ import { VEHICLE_MEDIUM } from "../../domain/vocabulary.generated.js";
 import { boats, pedestrians, state } from "../../game/state.js";
 import { stormLevel } from "../../game/daynight.js";
 import { ensureRenderCache } from "./cache.js";
-import { aabbInView, blendPalette, ctx, hash01, weatherColors } from "./gfx.js";
+import { aabbInView, blendPalette, ctx, hash01, weatherColors, withCanvasContext } from "./gfx.js";
 import {
   deriveWaterPalette, paintWaterCurrents, paintWaterSwell, rgba,
 } from "./systemShapes.js";
 import WATER from "../../assets/water.json" with { type: "json" };
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
 const TAU = Math.PI * 2;
+
+// Sin WebGL se rasterizan las crestas en una hoja pequeña. El origen sigue
+// la cuadrícula del mundo, para que no se deslicen los cuadros al manejar.
+let pixels;
+export function drawWaterPixels(box, draw) {
+  const dx = box.x1 - box.x0, dy = box.y1 - box.y0;
+  if (!(dx > 0 && dy > 0)) return;
+  const cell = Math.max(MATERIALS.voxelSkin.isla.cellM * W.PX_PER_M, Math.ceil(Math.max(dx, dy) / 1024));
+  const x = Math.floor(box.x0 / cell) * cell, y = Math.floor(box.y0 / cell) * cell;
+  const w = Math.ceil((box.x1 - x) / cell), h = Math.ceil((box.y1 - y) / cell);
+  pixels ??= document.createElement("canvas").getContext("2d");
+  if (w > pixels.canvas.width) pixels.canvas.width = Math.ceil(w / 64) * 64;
+  if (h > pixels.canvas.height) pixels.canvas.height = Math.ceil(h / 64) * 64;
+  pixels.setTransform(1, 0, 0, 1, 0, 0);
+  pixels.clearRect(0, 0, w, h);
+  pixels.setTransform(1 / cell, 0, 0, 1 / cell, -x / cell, -y / cell);
+  withCanvasContext(pixels, draw);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(pixels.canvas, 0, 0, w, h, x, y, w * cell, h * cell);
+  ctx.restore();
+}
 
 // ---- palette ---------------------------------------------------------------
 // Derived from `weatherColors()` rather than invented: a crest is the water's
@@ -297,7 +321,7 @@ function swash(u) {
 function drawShoreBreak(view, t) {
   const rc = ensureRenderCache();
   const polys = W.BEACHES || [];
-  const P = seaPalette(), cfg = seaCfg(), wi = intensity();
+  const P = seaPalette(), wave = surfAt(t), wi = intensity();
   const tide = tideLevel();
   const storm = stormLevel() * wi;
   // Where the mean waterline sits on this beach: up the sand at pleamar, out
@@ -315,16 +339,10 @@ function drawShoreBreak(view, t) {
     if (!cache || !aabbInView(cache.aabb, view, 40)) continue;
     const sh = shores[i] || buildShore(i, poly, rc);
     if (!sh.runs.length) continue;
-    // SECONDS, not milliseconds. `t` is the rAF timestamp in ms and `cfg.run`
-    // is a wave PERIOD in seconds (~3-5 s, which is what a swash actually
-    // takes), so dividing the raw value ran the swash at ~200 cycles a second:
-    // the foam strobed every frame and averaged into a static smear, which is
-    // why the beach looked like it had no waves at all.
-    const T = t;                          // ya viene en segundos
-    const s = swash(T / cfg.run + sh.phase);
+    const s = wave.wash;
     const reach = tideOff - runUp * s;                       // negative = up the sand
     const band = 4 + 5 * s + storm * 5;
-    const s2 = swash(T / cfg.run + sh.phase + 0.52);          // the wave outside it
+    const s2 = swash(wave.phase + 0.52);          // the wave outside it
     for (const run of sh.runs) {
       if (!aabbInView(run.aabb, view, 60)) continue;
       // la arena mojada — clipped to the sand, so it can never wash into the sea
@@ -470,8 +488,7 @@ function paintBalneario(body, view, t, bodyIndex) {
   ctx.fillStyle = g; ctx.fill(body.path);
   ctx.save();
   ctx.clip(body.path);
-  balnRipples(box, t);
-  poolCaustics(box, t);
+  drawWaterPixels(box, () => { balnRipples(box, t); poolCaustics(box, t); });
   drawRipples(view, bodyIndex);
   balnSwimmers(view, t);
   // el borde: a bright band of shallow water against the concrete, inside only

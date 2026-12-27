@@ -1,3 +1,4 @@
+import { surfAt } from "../../domain/surf.js";
 // EL MAR EN LA ESCENA — una lámina de agua por mosaico a la cota del mar (`domain/coast.js`), que sube y baja con la marea, y las
 // piscinas con su fondo de losa. Todas con el mismo material (`water.js`). Sirve a las dos vistas: con la cámara abajo es parte de
 // la escena; en el mapa se dibuja sola, a plomo, y el lienzo la pone sobre su suelo (`paintOnMap`).
@@ -78,8 +79,10 @@ export function createSea(scene, renderer, applyLamps) {
   /** Los colores del agua de este momento: los del clima, el sol y el cielo. */
   function tint(t, horizon) {
     const C = weatherColors(), key = C.waterTop + C.waterBot, ray = sunDirection3(), low = Math.min(1, Math.max(0, stormLevel()));
+    const surf = surfAt(t);
+    U.uWash.value = surf.wash; U.uMarch.value = surf.march;
     U.uT.value = t % 7200; U.uTide.value = tideNow(); U.uStorm.value = low; U.uNight.value = nightLevel() * POOL.night.glow;
-    if (key !== sig) { sig = key; U.uTop.value.set(C.waterTop); U.uBot.value.set(C.waterBot); const cap = deriveWaterPalette(WATER, C).cap; U.uFoam.value.setRGB(cap[0] / 255, cap[1] / 255, cap[2] / 255, SRGBColorSpace); }
+    if (key !== sig) { sig = key; U.uSand.value.set(C.sand); U.uTop.value.set(C.waterTop); U.uBot.value.set(C.waterBot); const cap = deriveWaterPalette(WATER, C).cap; U.uFoam.value.setRGB(cap[0] / 255, cap[1] / 255, cap[2] / 255, SRGBColorSpace); }
     U.uSun.value.set(ray.x, ray.z, ray.y).normalize(); U.uSunInk.value.set(sunWarm); U.uSunK.value = Math.max(0, Math.min(1, sunlight())) * (1 - 0.8 * low) + 0.22 * nightLevel() * (1 - low);
     if (horizon) U.uSky.value.copy(horizon); else U.uSky.value.set(C.waterTop);
   }

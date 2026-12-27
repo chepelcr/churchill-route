@@ -15,6 +15,7 @@ export function groundOf(V) {
   const I = V.isle, K = I.inks, G = isleOf(V), B = I.cellM, side = max(1, round(I.blockM[0] / B)) * B, [bu, bv] = [I.cliff.u[0], I.cliff.v], P = I.patch;
   // EL COLOR DEL SUELO: arrecife, arena y lo que crece en cada ambiente; donde la ladera se para, asoma la tierra, y en lo parado, piedra en capas
   const Y = I.islet, trodden = (u, v) => Y.paths.some((p) => p.some((b, i) => i && toLine(u, v, p[i - 1], b) < Y.pathM));
+  const warmed = (u, v, z, q) => G.wave(u / 11, v / 11 + z / 8, 24) + (q - 0.5) * 0.16 > I.warmAt;
   const tone = (u, v, z, s) => {
     if (z > Y.topM - 0.3 && G.isletOut(u, v) < 0.5) return [K[trodden(u, v) ? Y.path : Y.ground], floor(rnd(round(u * 3), round(v * 3)) * 97), true];
     const q = rnd(round(u * 3), round(v * 3), round(z * 2)), k = floor(q * 97); if (z < I.landM - 1.2) return [K.reef, k, true];
@@ -23,8 +24,8 @@ export function groundOf(V) {
     const stony = E.ground === "coast" || z > -2.6 && G.ridgeAt(u, v) > z - 0.6 || (v < I.cliff.v + 1.2 && u > I.cliff.u[0] - 1 && u < I.cliff.u[1] + 1) || G.wave(u / 4 + v / 7, z / 3.2 + v / 9, 23) > I.rockAt - min(0.12, s * 0.02);
     // al costado de la boca: la peña llega hasta una orilla derecha, y de ahí para afuera es sólo zacate. Sin esto, cada bloque escogía por su cuenta
     if (z > I.landM - 0.2 && I.crag.lawns.some((L) => u > L[0] && v > L[1] && u < L[2] && v < L[3])) return [K[E.ground] || K.forest, floor(q * 2), true];
-    // la peña de la cascada es piedra por donde se le mire, con su musguito
-    if ((s > 1.5 || z > I.waterM + 0.4 && s > 0.5) && G.craggy(u, v)) return q < 0.1 && s < 1 ? [K.moss, k, true] : [K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0), true];
+    // el cerro de la cascada es de zacate por donde se le mire; de piedra, sólo las rocas del chorro y de la pocita
+    if (z > I.waterM + 0.4 && G.craggy(u, v)) return [z > I.crag.topM && warmed(u, v, z, q) ? K.sunny : z > I.crag.topM ? K.high : K.grass, k, true];
     if (s > I.bareK[1] + q * 0.5 && stony) return [z < I.landM - 0.4 ? K.sand : K.rock, floor(z / I.strataM + rnd(round(u / 5), round(v / 5)) * 2) + (q < 0.25 ? 1 : 0)];
     if (beach) return [K[E.shore] || K.sand, k, true];
     if (s > I.bareK[0] + q * 0.4 && stony) return [E.ground === "coast" ? K.sand : K.earth, k];

@@ -123,6 +123,10 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   const seenBodies = new Set();
   const keyCount = new Map();
   const pending = [];
+  // la memoria de los aparejos se devuelve al cerrar la pasada: pedirla de nuevo en cada pieza era lo más caro de armar la feria
+  const spare = [], used = [], REST = 30, resting = new Map(); let calm = null, stir = false, signs = null;
+  const kept = (fn) => (o) => { signs?.push(() => fn(o)); fn(o); };
+  const stirred = (fn) => (...a) => { stir = true; return fn(...a); };
   let frame = 0;
   const dyn = new Faces(), trafficFaces = new Faces();
   // Un lote por material. El tráfico comparte la pintura del vehículo propio.
@@ -209,7 +213,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     if (!faces.positions.length) return;
     if (tag === "player") { append(playerFaces, faces); return; }
     const it = statics.get(key);
-    if (it && it.sig === faces.sig) { it.seen = frame; it.mesh.visible = true; return; }
+    if (it && it.sig === faces.sig) { it.seen = frame; it.mesh.visible = true; return true; }
     const cand = candidates.get(key);
     if (stable || (cand && cand.sig === faces.sig && cand.frame === frame - 1)) {
       if (it) dispose(it.mesh);
@@ -413,21 +417,36 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       Object.assign(statics.get(key), { item, z, decals });
       if (bulbs.positions.length) shade(statics.get(lightKey).mesh, false);
     },
+    /** LO QUIETO DESCANSA: una banca, un rótulo o un arco que salió igual al cuadro pasado no se vuelve a armar por un rato (`REST`); basta con decir que
+     *  sigue ahí, y entregar otra vez sus letras y sus bombillos. Lo que trae piezas, humo o agua se pinta siempre. */
+    rest(id, draw) {
+      const was = resting.get(id), it = was && frame < was.until && tag !== "player" && statics.get(was.key);
+      if (it) {
+        it.seen = was.seen = frame; it.mesh.visible = true; keyCount.set(was.base, (keyCount.get(was.base) || 0) + 1);
+        for (const put of was.signs) put();
+        if (was.bulbs) { append(lenses, was.bulbs); lenses.sig = (Math.imul(lenses.sig, 31) + was.bulbs.sig) | 0; }
+        return;
+      }
+      calm = null; stir = false; signs = []; const n = lenses.n, sig = lenses.sig; draw();
+      if (calm && !stir) { let bulbs = null; if (lenses.n > n) { (bulbs = new Faces()).append(lenses.from(n)); bulbs.sig = lenses.sig ^ sig; } resting.set(id, { ...calm, signs, bulbs, seen: frame, until: frame + REST + id.length % 8 }); } else resting.delete(id);
+      signs = null;
+    },
     rig(x, y, rot, rigPpm, mode, shade, topM, { roll = 0, veil = null } = {}) {
       if (mode !== "cam") return nullRig(x, y, rot, rigPpm);
-      const faces = new Faces();
-      const key = keyOf(`r${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(rot * 500)}`);
+      const faces = spare.pop() || new Faces(), base = `r${Math.round(x * 4)},${Math.round(y * 4)},${Math.round(rot * 500)}`;
+      const key = keyOf(base);
+      used.push(faces);
       let done = false;
       const flush = () => {
         if (done) return;
         done = true;
         if (veil) collectVeil(veil, faces);
         else if (shade?.specular && tag !== "player") append(trafficFaces, faces);
-        else commit(key, faces);
+        else calm = commit(key, faces) ? { base, key } : null;
       };
       pending.push(flush);
-      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: rigText, onPanel: rigPanel, onPuff: steam.add, onWater: flow.add,
-        onPart: (name, F, paint, opts) => parts.add(name, x / ppm, ground(x, y), y / ppm, rot, F, paint, opts) });
+      return meshRig(faces, x, y, rot, rigPpm, ground(x, y), flush, { roll, emissive: lenses, onText: kept(rigText), onPanel: kept(rigPanel), onPuff: stirred(steam.add), onWater: stirred(flow.add),
+        onPart: (name, F, paint, opts) => { stir = true; parts.add(name, x / ppm, ground(x, y), y / ppm, rot, F, paint, opts); } });
     },
     body(S, vars, veil) {
       if (!S || !S.tiers) return;
@@ -633,6 +652,9 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
     // un aparejo que el pintor no vació con `flush()` se entrega igual
     for (const flush of pending) flush();
     pending.length = 0;
+    for (const f of used) if (spare.length < 160) spare.push(f.reset());
+    used.length = 0;
+    for (const [id, q] of resting) if (frame - q.seen > KEEP_FRAMES) resting.delete(id);
     parts.end(); feedStills();
     for (const [key, ride] of rides) {
       if (ride.seen === frame) continue;

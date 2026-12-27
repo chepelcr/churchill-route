@@ -14,6 +14,7 @@ import { state } from "../../game/state.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { makeRig, fillRigShadow } from "./rig3d.js";
 import { queueOverLike } from "./bodies.js";
+import { sinkAt } from "../sink3d.js";
 import { ctx } from "./gfx.js";
 
 /**
@@ -50,7 +51,8 @@ export function drawGate3d(x, y, ang, wPx, text, S, inks, lit = false) {
   });
   // EL CARRO PASA POR DEBAJO: postes y tablero se pintan después del jugador (`flushOverBodies`);
   // la sombra, que es del suelo, se queda arriba con las demás
-  queueOverLike({ x, y, paint: () => { const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", S.shade, H); form(R, ctx); R.flush(); } });
+  const draw = () => { const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", S.shade, H); form(R, ctx); R.flush(); };
+  queueOverLike({ x, y, paint: () => { const SK = sinkAt(x, y); if (SK?.rest) SK.rest(`arco:${x}:${y}:${lit}:${text}`, draw); else draw(); } });
 }
 
 /** Lo prendido del arco, otra vez y SOLO eso, para el pase que va después de la noche (el modo 2D): el mapa de luz multiplica

@@ -815,7 +815,7 @@ function drawLandmark(lm) {
     } else if (lm.type !== "kiosk") ang = 0;
     ang += (spec.turnDeg || 0) * Math.PI / 180;
     const pill = lm.type !== "kiosk" && (prop.parts || []).find((q) => q.shape === "label");
-    const vars = prop.decal ? { ...(prop.inks || {}), _decal: prop.decal } : (prop.inks || null);
+    const vars = prop.decal ? (prop._vars ||= { ...(prop.inks || {}), _decal: prop.decal }) : (prop.inks || null);   // uno solo: con uno nuevo cada cuadro el cuerpo se rearma
     queueBody(bodyAt(spec, x, y, ang, prop.body), vars, pill ? { text: pill.text, fg: pill.fg, bg: pill.bg } : null, !!spec.over);
     if (lm.type === "kiosk") {
       const roof = spec.tiers.find(tier => tier.roof);

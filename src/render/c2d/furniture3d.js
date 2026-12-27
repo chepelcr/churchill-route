@@ -10,7 +10,7 @@
 // Las medidas y las tintas son del registro (`world-props.json → props.parada.view3d`,
 // `signs.<tipo>.view3d` / `stand3d`); acá sólo la forma.
 import PROPS from "../../assets/world-props.json" with { type: "json" };
-import { sink3d } from "../sink3d.js";
+import { sink3d, sinkAt } from "../sink3d.js";
 import { state } from "../../game/state.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { WORLD2D as W } from "../../world2d/index.js";
@@ -27,10 +27,12 @@ const recipeIds = new WeakMap(); let recipes = 0;
 const recipeId = (V) => { let k = recipeIds.get(V); if (!k) recipeIds.set(V, (k = ++recipes)); return k; };
 function rigged(x, y, ang, topM, V, size, form, still = true) {
   const ppm = PX_PER_M;
+  const key = still && `${recipeId(V)}:${x}:${y}:${ang}:${topM}:${size}`;
   fillRigShadow(ctx, (m) => {
     const R = makeRig(ctx, x, y, ang, ppm, state.cam, m, V.shade, topM); form(R); R.flush(); return R;
-  }, { at: [x, y], still: still ? { key: `${recipeId(V)}:${x}:${y}:${ang}:${topM}:${size}`, topM } : null });
-  queueBodyLike({ x, y, paint: () => { const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", V.shade, topM); form(R); R.flush(); } });
+  }, { at: [x, y], still: still ? { key, topM } : null });
+  const draw = () => { const R = makeRig(ctx, x, y, ang, ppm, state.cam, "cam", V.shade, topM); form(R); R.flush(); };
+  queueBodyLike({ x, y, paint: () => { const SK = key && sinkAt(x, y); if (SK?.rest) SK.rest(key, draw); else draw(); } });
 }
 
 /**

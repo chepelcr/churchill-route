@@ -185,7 +185,7 @@ function queueChinamo(A) {
   // del lado contrario: se le suma media vuelta para que el mostrador dé al pasillo de la feria
   const ang = (A.ang || 0) + FACING_OFFSET[ASSETS.chinamo.facing || "+x"] + Math.PI;
   queueBody(bodyAt(spec, A.x, A.y, ang, `chinamo:${A.food}`),
-    { body: KIOSK.chinamoBody, awning: food.accent, awning2: food.ink });
+    (food._vars ||= { body: KIOSK.chinamoBody, awning: food.accent, awning2: food.ink }));   // el mismo objeto siempre: con uno nuevo el toldo se rearmaba cada cuadro
   // debajo del toldo: el puesto de verdad (sólo en 3D; desde arriba lo tapa) y su bombillo (`feriaLights.js`)
   const V = ASSETS.chinamo.view3d;
   if (!V || !sinkAt(A.x, A.y)) return;

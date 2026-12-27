@@ -20,3 +20,11 @@ export function trailLine(points, stepM = 0.5) {
   rows.forEach((r, i) => { const a = rows[Math.max(0, i - 1)].p, b = rows[Math.min(N, i + 1)].p, l = hypot(b[0] - a[0], b[1] - a[1]) || 1; r.f = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; r.s = [-r.f[1], r.f[0]]; });
   return rows;
 }
+/** LA RAMPA: ninguna fila de `a` a `b` sube ni baja más de `K` metros por metro, para que una silla de ruedas la suba. Las puntas no se mueven; lo demás se queda lo más cerca posible de lo trazado. */
+export function ramp(rows, K, a = 0, b = rows.length - 1) {
+  if (b - a < 2) return rows; const R = rows.slice(a, b + 1), n = R.length - 1, m0 = R[0].m, L = R[n].m - m0, [z0, z1] = [R[0].p[2], R[n].p[2]], k = Math.max(K, Math.abs(z1 - z0) / L), { max, min } = Math;
+  const z = R.map(({ p, m }) => min(max(p[2], z0 - k * (m - m0), z1 - k * (L - m + m0)), z0 + k * (m - m0), z1 + k * (L - m + m0))), top = [...z], low = [...z];
+  for (let i = 1; i <= n; i++) { const d = k * (R[i].m - R[i - 1].m); top[i] = min(top[i], top[i - 1] + d); low[i] = max(low[i], low[i - 1] - d); }
+  for (let i = n - 1; i >= 0; i--) { const d = k * (R[i + 1].m - R[i].m); top[i] = min(top[i], top[i + 1] + d); low[i] = max(low[i], low[i + 1] - d); }
+  R.forEach((r, i) => { r.p[2] = (top[i] + low[i]) / 2; }); return rows;
+}

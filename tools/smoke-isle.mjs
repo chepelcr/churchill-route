@@ -27,7 +27,7 @@ for (const id of shots ? [] : trails.filter((x) => !only || only.includes(x))) f
     if (back) rows.reverse();
     const level = K.isleLevel(), a = w.actor, put = (q) => { [a.x, a.y] = K.fromIsle(q.p[0], q.p[1]); w.isleZ = level + q.p[2]; w.footHeightM = 0; w.vx = w.vy = 0; w.cam = null; };
     put(rows[2]); let i = 6, worst = 0, stuck = 0, t = 0; const off = []; w.seen = new Set();
-    while (i < rows.length - 1 && t++ < 6000 && stuck < 240) {
+    while (i < rows.length - 1 && t++ < 9000 && stuck < 240) {
       const q = rows[i], [x, y] = K.fromIsle(q.p[0], q.p[1]), d = Math.hypot(x - a.x, y - a.y) / ppm; if (d < 1.2) { i++; continue; }
       w.lookYaw = w.cameraFacing = Math.atan2(y - a.y, x - a.x); P.setParkWalkStick(0, -1); LIFE.advanceFeriaLife(1 / 30, P.feriaFooting, { x: a.x, y: a.y });
       const was = [a.x, a.y, w.isleZ]; P.updateParkWalk(1 / 30);

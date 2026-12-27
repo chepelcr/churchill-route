@@ -43,7 +43,7 @@ def read(path):
 def shapes_used(node, out=None):
     out = set() if out is None else out
     if isinstance(node, dict):
-        if "shape" in node:
+        if isinstance(node.get("shape"), str):   # (el contorno de una laguna también se llama `shape`)
             out.add(node["shape"])
         for v in node.values():
             shapes_used(v, out)

@@ -5,7 +5,7 @@ const b = await chromium.launch(), page = await b.newPage({ viewport: { width: 6
 await onboard(page); await page.goto(process.argv[2], { waitUntil: "load" }); await page.waitForFunction(() => window.Game?.state && window.WORLD2D);
 const r = await page.evaluate(async () => {
   const W = WORLD2D, F = W.FERIA[0], s = Game.state; Game.setAttract(false); Game.startExplore({ weather: "day", x: F.entrance.x, y: F.entrance.y - 60 });
-  const [P, K, { isleOf }, { default: A }] = await Promise.all(["/src/game/parkWalk.js", "/src/game/isleWalk.js", "/src/domain/isle.js", "/src/render/c2d/feriaAssets.json?import"].map((m) => import(m)));
+  const [P, K, { isleOf }, { default: A }, { standsAt }] = await Promise.all(["/src/game/parkWalk.js", "/src/game/isleWalk.js", "/src/domain/isle.js", "/src/render/c2d/feriaAssets.json?import", "/src/domain/isleFooting.js"].map((m) => import(m)));
   await W.ready(F.cx, F.cy, 1600, 1200); P.startDirectWalk({ place: "feria" }); s.paused = true;
   const V = A.iriria.view3d, G = isleOf(V), w = s.parkWalk, a = w.actor, ppm = W.PX_PER_M, level = K.isleLevel(), out = [];
   const T = (id) => G.trails.find((t) => t.id === id).rows.map((q) => q.p), D = level + V.isle.islet.topM;
@@ -18,7 +18,8 @@ const r = await page.evaluate(async () => {
       const deck = path.length < 3, i0 = id === "muelle" ? 5 : 2, p = path[deck ? 0 : i0], q = path[Math.min(i0 + 6, path.length - 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
       const st = deck ? path[0] : p;   // sobre el sendero: un metro atrás en línea recta, en una curva, ya era la baranda
       [a.x, a.y] = K.fromIsle(st[0] - d[1] * off, st[1] + d[0] * off); w.isleZ = !deck ? level + p[2] : null; w.footHeightM = 0; w.vx = w.vy = 0; w.cam = null;
-      if (!P.parkWalkFloor) break; n++; let z0 = null, far = 0;
+      if (!P.parkWalkFloor) break; if (!deck && !standsAt(...K.toIsle(a.x, a.y), p[2], 0.35, 0.45)) continue; n++;   // del otro lado de la baranda no arranca nadie
+      let z0 = null, far = 0;
       for (let t = 0; t < 200; t++) {
         const at = Math.atan2(d[1], d[0]) + (t < 60 ? skew : 0); w.lookYaw = w.cameraFacing = at; P.setParkWalkStick(0, -1); P.updateParkWalk(1 / 30);
         const u = K.toIsle(a.x, a.y), z = P.parkWalkFloor(a.x, a.y); if (z0 != null && z - z0 < -0.75) { fell.push([off, skew, ...u.map((x) => +x.toFixed(1)), +(z0 - level).toFixed(1), +(z - level).toFixed(1)]); break; }

@@ -20,6 +20,8 @@ import { tuning } from "./tuning.js";
 const V = FERIA.iriria.view3d, K = SIM.feriaLife.isle, { hypot, atan2, sin, cos, min, max, abs } = Math;
 /** A cuánto se pasa junto a esta persona (metros); si llevan rato topados, rozando. */
 export const roomFor = (pe) => (pe.trek.jam > K.jamS ? K.brushM : K.passM);
+/** En silla de ruedas: sólo por rampa, y bien por su orilla para que quepa quien viene de frente. */
+const chair = (pe) => !!pe._avatar?.wheelchair?.enabled;
 const turn = (a, b) => atan2(sin(b - a), cos(b - a));
 
 // ── LA RED DE SENDEROS ──
@@ -69,30 +71,43 @@ function take(pe, o, i = o.dir > 0 ? 0 : o.e.rows.length - 1) { Object.assign(pe
 /** Alguien que acaba de llegar a la isla, parado donde está: agarra el sendero que tiene ahí. `goal`: "feria" si ya va de salida. */
 export function arrive(pe, rand, goal = null) {
   const N = net(), [u, v] = toIsle(pe.x, pe.y), z = pe.foot + floorAt(pe.x, pe.y) - isleLevel(); let best = null;
-  for (const e of N.edges) e.rows.forEach((q, i) => { const d = hypot(q.p[0] - u, q.p[1] - v) + abs(q.p[2] - z) * 2; if (!best || d < best.d) best = { e, i, d }; });
+  for (const e of N.edges) if (!(chair(pe) && K.stairs.includes(e.id))) e.rows.forEach((q, i) => { const d = hypot(q.p[0] - u, q.p[1] - v) + abs(q.p[2] - z) * 2; if (!best || d < best.d) best = { e, i, d }; });
   const { e, i } = best, ends = [{ e, dir: 1, to: e.b }, { e, dir: -1, to: e.a }];
-  pe.trek = { u, v, z, lane: K.laneM + (pe.k - 0.5) * 0.3, left: K.legs[0] + Math.floor(rand() * (K.legs[1] - K.legs[0] + 1)), goal, wait: 0, since: 0 };
+  pe.trek = { u, v, z, lane: K.laneM + (chair(pe) ? 0.12 : (pe.k - 0.5) * 0.3), left: K.legs[0] + Math.floor(rand() * (K.legs[1] - K.legs[0] + 1)), goal, wait: 0, since: 0 };
   // para donde haya más por andar: nunca a la punta por donde llegó
   const open = (o) => N.nodes[o.to].out.length > 1, o = goal ? ends.sort((a, b) => N.goals[goal].d[a.to] - N.goals[goal].d[b.to])[0] : ends.filter(open)[Math.floor(rand() * 2) % max(1, ends.filter(open).length)] || ends[0];
   take(pe, o, i); pe.loose = false; pe.still = false; people.push(pe); place(pe);
 }
 /** Gente que ya andaba por la isla al abrir la feria. */
-export function seedIsle(hire, rand, at) {
-  const N = net(), paths = N.edges.filter((e) => !K.oneWay.includes(e.id));
-  for (const pe of hire(quota(), at)) {
+export function seedIsle(hire, rand, at, wheels = () => {}) {
+  const N = net(), open = N.edges.filter((e) => !K.oneWay.includes(e.id)), ramps = open.filter((e) => !K.stairs.includes(e.id));
+  for (const [n, pe] of hire(quota(), at).entries()) {
+    if (n < K.chairs) wheels(pe, n); const paths = chair(pe) ? ramps : open;
     const e = paths[Math.floor(rand() * paths.length)], i = Math.floor(rand() * e.rows.length), q = e.rows[i], [x, y] = fromIsle(q.p[0], q.p[1]);
     Object.assign(pe, { x, y, foot: isleLevel() + q.p[2] - floorAt(x, y) }); arrive(pe, rand); pe.trek.left = Math.floor(rand() * K.legs[1]);
   }
 }
 function choose(pe, rand) {
   const T = pe.trek, N = net(), node = N.nodes[T.to];
-  if (!T.goal && --T.left <= 0) { const L = topLine(); if (L && L.queue.length + L.coming < L.marks.length) { T.goal = "cable"; L.coming++; } }
+  if (!T.goal && --T.left <= 0 && !chair(pe)) { const L = topLine(); if (L && L.queue.length + L.coming < L.marks.length) { T.goal = "cable"; L.coming++; } }
   const hop = T.goal && N.goals[T.goal].hop[T.to]; if (hop) return take(pe, hop);
-  const all = node.out.filter((o) => !K.oneWay.includes(o.e.id)), on = all.filter((o) => o.e !== T.e), list = on.length ? on : all.length ? all : node.out;
+  const all = node.out.filter((o) => !K.oneWay.includes(o.e.id) && !(chair(pe) && K.stairs.includes(o.e.id))), on = all.filter((o) => o.e !== T.e), list = on.length ? on : all.length ? all : node.out;
   take(pe, list[Math.floor(rand() * list.length)]);
 }
 // a vos se te hace campo: se orilla del lado contrario al que llevás
 function sideOf(q, T, me) { if (T.give == null || T.since - T.gave > 3) { const [u, v] = toIsle(me.x, me.y); T.give = (u - q.p[0]) * q.s[0] + (v - q.p[1]) * q.s[1] > 0 ? -1 : 1; T.gave = T.since; } return T.give; }
+// a quien está parado a la orilla se le pasa por el medio; si en ese campo viene alguien de frente, uno se espera atrás y lo deja pasar
+function beside(pe, q) {
+  const T = pe.trek, was = T.aside, F = [q.f[0] * T.dir, q.f[1] * T.dir]; T.aside = T.hold = false; let stop = null, from = 9, met = 9;
+  for (const o of people) {
+    const Q = o.trek, a = Q.u - T.u, b = Q.v - T.v; if (o === pe || abs(a) > 7 || abs(b) > 7 || abs(Q.z - T.z) > 1.2) continue;
+    const on = a * F[0] + b * F[1], off = ((Q.u - q.p[0]) * q.s[0] + (Q.v - q.p[1]) * q.s[1]) * T.dir; if (abs(off) > q.w) continue;
+    if (Q.wait > 0) { if (off > 0 && on > -0.7 && on < 2.2 && on < from) { from = on; stop = o; } } else if (Q.e === T.e && Q.dir !== T.dir && on > 0) { met = min(met, on); if (Q.aside && on < 4.2 && !was) T.hold = true; }
+  }
+  if (!stop || T.hold) return null;
+  if (!was && met < 6.5) { T.hold = from < 1.3; return null; }
+  T.aside = true; return -0.05;
+}
 /** Un paso de quienes andan por la isla. `home(persona)`: la que ya salió por el islote. */
 export function advanceIsle(dt, rand, home) {
   const me = state.parkWalk?.actor;
@@ -102,6 +117,7 @@ export function advanceIsle(dt, rand, home) {
     if (T.wait > 0 && me && hypot(me.x - pe.x, me.y - pe.y) < K.giveM * ppm) { const q = T.e.rows[max(0, min(T.e.rows.length - 1, T.i))]; if (abs((T.u - q.p[0]) * q.s[0] + (T.v - q.p[1]) * q.s[1]) < K.passM + 0.05) T.wait = 0; }
     if (T.wait > 0) {
       // parado a la orilla, mirando para afuera
+      const q = T.e.rows[max(0, min(T.e.rows.length - 1, T.i))], s = (T.u - q.p[0]) * q.s[0] + (T.v - q.p[1]) * q.s[1], by = max(-dt * 0.5, min(dt * 0.5, (q.w - 0.36) * T.dir - s)); T.u += q.s[0] * by; T.v += q.s[1] * by; place(pe, dt);
       T.wait -= dt; pe.ang += turn(pe.ang, T.look) * min(1, dt * 4); pe.ph += dt; pe.pose = pe.k < 0.45 && T.wait > 1 ? { photo: true } : pe.k > 0.85 ? { arms: "wave" } : null;
       if (T.wait <= 0) T.since = 0;
       continue;
@@ -120,9 +136,9 @@ export function advanceIsle(dt, rand, home) {
       }
       choose(pe, rand); continue;
     }
-    const q = R[ahead], near = me && hypot(me.x - pe.x, me.y - pe.y) < K.giveM * ppm, side = (near ? q.w - 0.38 : min(q.w - 0.4, T.lane)) * (near ? sideOf(q, T, me) : T.dir), goal = [q.p[0] + q.s[0] * side, q.p[1] + q.s[1] * side], d = hypot(goal[0] - T.u, goal[1] - T.v);
+    const q = R[ahead], near = me && hypot(me.x - pe.x, me.y - pe.y) < K.giveM * ppm, side = (near ? q.w - 0.38 : beside(pe, q) ?? min(q.w - 0.4, T.lane)) * (near ? sideOf(q, T, me) : T.dir), goal = [q.p[0] + q.s[0] * side, q.p[1] + q.s[1] * side], d = hypot(goal[0] - T.u, goal[1] - T.v);
     // no se le mete a quien lleva adelante
-    const f = [(goal[0] - T.u) / (d || 1), (goal[1] - T.v) / (d || 1)]; let slow = 1;
+    const f = [(goal[0] - T.u) / (d || 1), (goal[1] - T.v) / (d || 1)]; let slow = !near && T.hold ? 0 : 1;
     for (const o of people) if (o !== pe && !(o.trek.wait > 0) && abs(o.trek.z - T.z) < 1.2) { const a = o.trek.u - T.u, b = o.trek.v - T.v, on = a * f[0] + b * f[1]; if (on > 0 && on < 1.3 && abs(a * f[1] - b * f[0]) < 0.5 && (o.trek.dir === T.dir || o.trek.e !== T.e)) slow = min(slow, max(0.05, (on - 0.8) * 2)); }
     const go = min(d, pe.v * K.paceK * slow * dt), u = T.u + f[0] * go, v = T.v + f[1] * go, [x, y] = fromIsle(u, v);
     if (me && hypot(x - me.x, y - me.y) < K.passM * ppm && hypot(x - me.x, y - me.y) < hypot(pe.x - me.x, pe.y - me.y)) {

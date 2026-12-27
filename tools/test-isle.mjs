@@ -14,7 +14,7 @@ import { isleVoices } from "../src/game/isleSound.js";
 const V = FERIA.iriria.view3d, I = V.isle, G = isleOf(V), voice = AUDIO.voices.isle;
 test("todo sendero lleva baranda, y ninguna atraviesa otro sendero", () => {
   for (const t of G.trails) {
-    const { list } = G.rails(t), open = t.rows.filter((q) => q.kind === "ground").length;
+    const { list } = G.rails(t), open = t.rows.filter((q) => q.kind === "ground" && !q.pad).length;   // (el descanso de una unión trae la suya)
     // de cada lado, o hay baranda o se sale a una planicie
     const yard = (q, e) => G.yards().inYard(q.p[0] + q.s[0] * e * (q.w + I.walk.fence.outM), q.p[1] + q.s[1] * e * (q.w + I.walk.fence.outM));
     for (const e of [-1, 1]) { const m = list.filter((r) => r.e === e).reduce((s, r) => s + r.b - r.a + (r.endB ? 1 : 0), 0) + t.rows.filter((q) => q.kind === "ground" && yard(q, e)).length; if (open > 60) assert.ok(m > open * 0.8, `${t.id}: ${m} de ${open}`); }
@@ -23,6 +23,14 @@ test("todo sendero lleva baranda, y ninguna atraviesa otro sendero", () => {
     for (const e of [-1, 1]) { const own = list.filter((r) => r.e === e); assert.equal(own.filter((r) => r.endA).length, own.filter((r) => r.endB).length, t.id); own.forEach((r, i) => assert.ok(r.endB || own[i + 1]?.a === r.b, t.id)); }
   }
 });
+test("toda la isla se anda en silla de ruedas: ningún sendero pasa de la cuesta de una rampa, y sólo la escalera de caracol tiene gradas", () => {
+  const G = isleOf(V), bad = [];
+  for (const t of G.trails) { if (t.well) continue; for (let i = 0; i + 4 < t.rows.length; i++) { const a = t.rows[i].p, b = t.rows[i + 4].p, k = Math.abs(b[2] - a[2]) / Math.hypot(b[0] - a[0], b[1] - a[1]); if (k > I.walk.rampK + 0.02) bad.push(`${t.id} ${i}: ${(k * 100).toFixed(0)} %`); } }
+  assert.equal(bad.length, 0, bad.slice(0, 8).join("\n"));
+  // y a cada unión se llega por algún sendero que no sea la escalera
+  for (const J of G.joints) assert.ok(J.arms.some((x) => !x.t.well), `a (${J.p.map((x) => x.toFixed(0))}) sólo se llega por gradas`);
+});
+
 test("la baranda de una planicie se junta con la del sendero en un pilote, sin colitas, y adentro de una planicie no hay ninguna", () => {
   const Y = G.yards(), F = I.walk.fence, tips = Y.runs.filter((r) => r[0] !== r.at(-1)).flatMap((r) => [r[0], r.at(-1)]);
   for (const t of G.trails) for (const r of G.rails(t).list) for (const [i, P, end, d] of [[r.a, r.A, r.endA, 1], [r.b, r.B, r.endB, -1]]) {
@@ -270,8 +278,8 @@ test("a la casa de la cumbre se entra de pie, y adentro nadie mete la cabeza en 
   const at = (out, off = 0) => [H.at[0] + Math.cos(a) * out - Math.sin(a) * off, H.at[1] + Math.sin(a) * out + Math.cos(a) * off];
   assert.ok(H.doorM[1] > B.topM + 0.3, `la puerta mide ${H.doorM[1]} m y la persona más alta ${B.topM}`);
   assert.ok(H.doorM[0] / 2 > B.headM + 0.3, "no cabe la cabeza a lo ancho");
-  let z = G.height(...at(11));
-  for (let r = 11; r > 1.8; r -= 0.2) { z = G.floorAt(...at(r), z); assert.ok(standsAt(...at(r), z, 0.4, 0.45), `no se pasa a ${r.toFixed(1)} m del centro`); }
+  let z = G.height(...at(8.4));   // (del patio de la fogata para adentro)
+  for (let r = 8.4; r > 1.8; r -= 0.2) { z = G.floorAt(...at(r), z); assert.ok(standsAt(...at(r), z, 0.4, 0.45), `no se pasa a ${r.toFixed(1)} m del centro`); }
   assert.ok(Math.abs(z - H.floorM) < 0.1);
   // por la pared no se entra, y donde se para alguien el techo le queda encima
   assert.ok(!standsAt(...at(-H.rM + 0.2), H.floorM, 0.4, 0.45));

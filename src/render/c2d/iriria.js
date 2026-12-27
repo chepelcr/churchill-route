@@ -89,9 +89,9 @@ function island(R, V, which = null) {
   const toward = (P, eye) => { const [a, b, c] = P, x = [0, 1, 2].map((e) => b[e] - a[e]), y = [0, 1, 2].map((e) => c[e] - a[e]); return (x[1] * y[2] - x[2] * y[1]) * (eye[0] - a[0]) + (x[2] * y[0] - x[0] * y[2]) * (eye[1] - a[1]) + (x[0] * y[1] - x[1] * y[0]) * (eye[2] - a[2]) < 0 ? [...P].reverse() : P; };
   // el grueso de una boca, de su orilla (a → b) al túnel
   const grow = (M, a, b, i) => { const to = (p) => M.tube(...M.local(p).slice(0, 2)); tiled(R, lipLight, [a, b, to(b), to(a)].map((p) => lipTile(M, p)), M.rail ? railInk(V, M.o) : inkAt(V, M.tube(0, 1)), M.seed, M.spot(0, M.highM * 0.4, M.back)); };
-  // donde al costado del umbral el cerro ya viene alto, el grueso arranca en el umbral mismo
-  if (which !== "rest") for (const M of gates) M.ring.slice(0, 26).forEach((A, i) => { const B = M.ring[i + 1], at = (t) => [mix(A[0], B[0], t), mix(A[1], B[1], t)], n = max(1, Math.ceil(hypot(B[0] - A[0], B[1] - A[1]) / 0.2)), under = ([x, y]) => { const q = M.spot(x * 1.02, y, M.face); return G.height(q[0], q[1]) > q[2]; };
-    for (let k = 0; k < n; k++) { const p = at(k / n), q = at((k + 1) / n); if (under(p) || under(q)) R.at(1, () => grow(M, M.spot(...p, M.face), M.spot(...q, M.face), i)); } });
+  // el grueso arranca en el umbral donde el cerro ya viene alto, y si no, donde su loma alcanza el arco: así no queda ni un hueco en la orilla
+  if (which !== "rest") for (const M of gates) M.ring.slice(0, 26).forEach((A, i) => { const B = M.ring[i + 1], at = (t) => [mix(A[0], B[0], t), mix(A[1], B[1], t)], n = max(1, Math.ceil(hypot(B[0] - A[0], B[1] - A[1]) / 0.2)), under = ([x, y]) => { for (let d = M.face; d < M.back; d += 0.1) { const q = M.spot(x * 1.02, y, d); if (G.height(q[0], q[1]) > q[2]) return d; } return null; };
+    for (let k = 0; k < n; k++) { const p = at(k / n), q = at((k + 1) / n); const a = under(p), b = under(q); if (a !== null || b !== null) R.at(1, () => grow(M, M.spot(...p, a ?? b), M.spot(...q, b ?? a), i)); } });
   if (which !== "rest") for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
     const Q = [knot(i, j), knot(i + 1, j), knot(i + 1, j + 1), knot(i, j + 1)], P = Q.map((q) => q.p), z = max(...P.map((p) => p[2])), low = min(...P.map((p) => p[2])); if (z < bottom) continue;
     if (!mesh) { R.at(z, () => R.poly(P, block(i, j, (z + low) / 2).ink)); continue; }

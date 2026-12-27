@@ -35,7 +35,9 @@ function handy(g, list, at = (o) => o) {
 }
 /** `n` personas nuevas, repartidas en grupitos: solas, en pareja o de tres. */
 const afoot = new WeakMap(), onFoot = (A) => { if (!A.wheelchair?.enabled) return A; if (!afoot.has(A)) afoot.set(A, { ...A, wheelchair: { ...A.wheelchair, enabled: false } }); return afoot.get(A); };
-// quien hace fila en un juego o anda por las gradas de la isla va a pie (`walks`); en silla de ruedas se anda por la plaza
+// la misma persona, pero en silla: así van algunos por las rampas de la isla (`isleLife.js`)
+const wheeled = new WeakMap(), onWheels = (pe, n) => { const A = pe._avatar; if (!wheeled.has(A)) wheeled.set(A, { ...A, wheelchair: { ...A.wheelchair, enabled: true, model: n % 2 ? "sport" : "classic", color: A.wheelchair?.color || "#2b2f36" } }); pe._avatar = wheeled.get(A); };
+// quien hace fila en un juego va a pie (`walks`); en silla de ruedas se anda por la plaza y por la isla
 function hire(n, at, walks = true) {
   const out = [];
   while (out.length < n) {
@@ -319,7 +321,7 @@ export function advanceFeriaLife(dt, footing, cam) {
   }
   life.clock += dt; life.routed = false; if (!fresh) callLines(dt);
   advanceLines(dt, footing, { hire, leave: backFromRide, isle: (pe) => (pe.group.isle ??= rand() < RIDES.queue.isleK) && isleFull() < 1, isleOk: terminalOk, isleFull });
-  if (fresh) { settleIn(F.entrance); const from = life.groups.length; seedIsle(hire, rand, F.entrance); for (const g of life.groups.slice(from)) { for (const pe of [...g.people]) split([pe]).at = "isle"; g.at = "isle"; } }
+  if (fresh) { settleIn(F.entrance); const from = life.groups.length; seedIsle(hire, rand, F.entrance, onWheels); for (const g of life.groups.slice(from)) { for (const pe of [...g.people]) split([pe]).at = "isle"; g.at = "isle"; } }
   advanceIsle(dt, rand, (pe) => { pe.group.at = "ride"; pe.group.t = 0; pe.loose = true; pe.meet = null; });
   const beat = (state.showS ?? performance.now() / 1000) * FERIA.dj.view3d.pump.speed * Math.PI;   // el reloj del dibujo del DJ
   for (const g of life.groups) { advanceGroup(g, dt); for (const pe of g.people) if (pe.loose) act(pe, g, dt, beat); }

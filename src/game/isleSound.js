@@ -39,12 +39,14 @@ export function isleVoices(ear, night, dt, mem, clock = 0, gain = 1) {
     const kind = hall ? "caverna" : local === "mar" && closest > CFG.reachM ? "bosque" : local;
     want.set(kind, max(want.get(kind) || 0, 0.24 * gain * (1 - mem.dj)));
   }
+  // suenan a la vez los `voices` más fuertes; el que deja su lugar se apaga de a poco, y el que entra sube igual
+  [...want].sort((a, b) => b[1] - a[1]).slice(CFG.voices).forEach(([kind]) => want.set(kind, 0));
   for (const kind of Object.keys(CFG.kinds)) {
     const was = mem.levels.get(kind) || 0, level = was + ((want.get(kind) || 0) - was) * ease; mem.levels.set(kind, level);
     if (level > 0.004) list.push({ id: kind, kind, level, cues: [] });
   }
   mem.active = list.length > 0;
-  list.sort((a, b) => b.level - a.level); list.length = min(list.length, CFG.voices);
+  list.sort((a, b) => b.level - a.level); list.length = min(list.length, CFG.voices + 1);
   // los animales, cada uno desde donde anda
   const calls = [], hour = night > 0.5 ? "night" : "day";
   if (ear) for (const a of fauna(V)) {

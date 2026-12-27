@@ -289,7 +289,7 @@ function unlock() {
   });
 
   // LA ISLA: por parlante, un fondo de ruido filtrado que respira (la marea sumada a su ganancia)
-  isleV = Array.from({ length: AUDIO.voices.isle.voices }, () => {
+  isleV = Array.from({ length: AUDIO.voices.isle.voices + 1 }, () => {
     const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), deep = ctx.createGain();
     n.buffer = noiseBuf; n.loop = true; g.gain.value = 0; deep.gain.value = 0;
     n.connect(f); f.connect(g); g.connect(busOf("isle")); lfo.connect(deep); deep.connect(g.gain); n.start(0, Math.random() * 0.8); lfo.start();

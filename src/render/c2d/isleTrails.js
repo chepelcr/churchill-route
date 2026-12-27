@@ -134,8 +134,8 @@ function slab(R, p, q, wp, wq, K) {
 function legs(R, V, rows) {
   const I = V.isle, G = isleOf(V), F = I.walk.fence; if (!isMesh(R)) return;
   for (let i = min(2, rows.length - 1); i < rows.length; i += 5) for (const e of [-1, 1]) {
-    // la pata baja hasta el suelo, o hasta donde le pasa el tren por debajo; delante de la boca de un túnel, no baja
-    const q = rows[i], p = at(q, e * q.w * 0.72), rail = G.near(p[0], p[1], 1.7).filter((x) => x.z < p[2] - 3 && x.z > G.height(p[0], p[1])).map((x) => x.z + 3.8), foot = max(-14, max(I.seaM, G.height(p[0], p[1]), ...rail) - q.p[2]); if (foot > DECK - 0.12) continue;
+    // la pata baja hasta el suelo, o hasta donde le pasa por debajo el tren u otro sendero; delante de la boca de un túnel, no baja
+    const q = rows[i], p = at(q, e * q.w * 0.72), rail = G.near(p[0], p[1], 2.1).filter((x) => x.z < p[2] - 1.5 && x.z > G.height(p[0], p[1])).map((x) => x.z + 3.8), under = G.along(p[0], p[1], 1.9).filter((o) => o.z < p[2] - 1.5 && o.z > G.height(p[0], p[1]) - 0.5).map((o) => o.z + 4), foot = max(-14, max(I.seaM, G.height(p[0], p[1]), ...rail, ...under) - q.p[2]); if (foot > DECK - 0.12) continue;
     let shut = false; for (let h = 0.4; h < -foot; h += 0.5) if (blocksMouth(V, [p[0], p[1], p[2] - h], 0.15)) shut = true; if (shut) continue;
     R.at(q.p[2] - 0.3, () => R.line([at(q, e * q.w * 0.72, foot - 0.4), at(q, e * q.w * 0.72, DECK + 0.02)], F.postM * 1.25, timber(V, q.p).wood[0]));
   }
@@ -237,6 +237,15 @@ function bore(R0, V, rows, { half, high, drop, sides, sky = false, from = 0 }) {
   if (exact) for (const e of [0, 1]) { const M = doorAt(V, rows[e ? last : first].p, false, sky); if (!M) continue; const go = e ? -1 : 1; let i = e ? last : first; while (i > 0 - go && i < rows.length - go && M.local(rows[i].p)[2] < M.back + 0.5) i += go; if (e) last = i; else first = i;
     const A = ring(rows[i]), on = (j) => { const k = max(0, min(n - 1, floor(j))); return A[k].map((x, q) => mix(x, A[k + 1][q], j - k)); }, flip = (rows[i].s[0] * M.s[0] + rows[i].s[1] * M.s[1]) < 0;
     cuff(R0, light, V, M, (k) => { const j = k < 0 ? 0 : k > 24 ? n : k < 2 ? (k + 1) / 3 * (n / 12) : k > 22 ? n - (25 - k) / 3 * (n / 12) : k / 24 * n; return on(flip ? n - j : j); }, K.room, sky); }
+  // donde da a un salón, unos anillos de peña por detrás de la pared: entre el hueco de la pared y el forro se asomaba el zacate del cerro
+  if (!sky) for (let i = from; i + 1 < rows.length; i++) if (hall(rows[i]) !== hall(rows[i + 1])) {
+    const d = hall(rows[i]) ? 1 : -1, o = d > 0 ? i : i + 1, near = rows[max(0, min(rows.length - 1, o - d * 5))], deep = rows[max(0, min(rows.length - 1, o + d * 3))];
+    // y una losa por debajo de las primeras tablas
+    if (exact && near !== deep) { const w = half + 0.3, P = [at(near, -w, -0.34), at(deep, -w, -0.34), at(deep, w, -0.34), at(near, w, -0.34)]; if (!P.some((p) => G.height(p[0], p[1]) < p[2])) face(R, light, P, K.room, at(near, 0, 3)); }
+    for (const k of [0, 1, 2, 4, 6]) {
+      const q = rows[o + d * k]; if (!q) break; const A = ring(q, 1.01), B = ring(q, 1.35); for (let j = 0; j < n; j++) { const P = [[A[j], j], [B[j], j], [B[j + 1], j + 1], [A[j + 1], j + 1]]; if (P.every(([p]) => G.height(p[0], p[1]) > p[2] + 0.5)) tiled(R, light, P.map(([p, t], e) => [...p, e === 1 || e === 2 ? 0.8 : 0.1, t]), K.room, seed, at(q, 0, 1.5).map((x, c) => x - (c < 2 ? q.f[c] * d * 8 : 0)), (p) => rooms(p) || cutter(V)(p)); }
+    }
+  }
   const run = runOf(rows.slice(first, last + 1).map((q) => q.p)), many = tilesOf(half, high + drop), wide = round(2 * half / TILE);
   for (let i = first; i < last; i += 2) {
     const a = rows[i], b = rows[min(last, i + 2)], s0 = run[i - first], s1 = run[min(last, i + 2) - first], tag = (q, s) => ring(q).map((p, j) => [...p, s, j / n * many]), A = tag(a, s0), B = tag(b, s1);
@@ -451,9 +460,9 @@ function ledgeRun(R0, V, t, rows) {
       if (shown(q, e)) R.line([on(q, e, -0.15), on(q, e, high)], 0.13, K.wood[0]);
       if (n) { const run = rows.slice(i, n + 1); if (run.some((r) => shown(r, e))) for (const h of [high, 0.58]) R.line(run.map((r, j) => on(r, e, h - 0.1 * sin(Math.PI * j / (run.length - 1)))), 0.08, h === high && !hang ? K.wood[1] : K.rope); }
     }
-    // la ménsula, hasta la pared. La que caería delante de una boca se corre hasta donde haya peña que la sostenga
-    const footOf = (r) => { const m = 1.02 / far(r); return [H.at[0] + (r.p[0] - H.at[0]) * m, H.at[1] + (r.p[1] - H.at[1]) * m]; }, holds = (r) => { const f = footOf(r); return [0.2, 1.2, 2.2].every((d) => !cut([...f, r.p[2] - d])); };
-    const j = [0, 1, -1, 2, -2].map((d) => i + d).find((d) => rows[d] && far(rows[d]) >= 0.68 && holds(rows[d]));
+    // la ménsula, hasta la pared. La que caería delante de una boca, o a la altura de la cabeza de otro sendero que pasa por debajo, se corre
+    const footOf = (r) => { const m = 1.02 / far(r); return [H.at[0] + (r.p[0] - H.at[0]) * m, H.at[1] + (r.p[1] - H.at[1]) * m]; }, holds = (r) => { const f = footOf(r); return [0.2, 1.2, 2.2].every((d) => !cut([...f, r.p[2] - d])) && [0, 0.25, 0.5, 0.75, 1].every((k) => { const z = r.p[2] - 0.2 - 2 * k, o = at(r, inner * r.w * 0.8); return !G.along(o[0] + (f[0] - o[0]) * k, o[1] + (f[1] - o[1]) * k, 1.4).some((o) => o.z < z && z - o.z < 3.4); }); };
+    const j = [0, 1, -1, 2, -2, 3, -3].map((d) => i + d).find((d) => rows[d] && far(rows[d]) >= 0.68 && holds(rows[d]));
     if (!hang && j !== undefined) { const q = rows[j], foot = footOf(q); R.line([at(q, inner * q.w * 0.8, -0.2), [...foot, q.p[2] - 2.2]], 0.22, K.wood[0]); R.line([at(q, inner * q.w, -0.2), [...foot, q.p[2] - 0.2]], 0.2, K.wood[1]); }
     if (i === last && t.rows.at(-1) === q) for (const h of [high, 0.58]) R.line([on(q, -1, h), on(q, 1, h)], 0.08, K.wood[1]);
   });

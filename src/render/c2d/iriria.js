@@ -139,13 +139,20 @@ function island(R, V, which = null) {
 /** LO DE ARRIBA: las piedras de la pocita de donde sale la cascada, y la fogata con sus troncos para sentarse. */
 function summit(R, V, G) {
   const I = V.isle, K = I.inks, S = I.spring, f = I.campfire;
+  // ninguna se sale del borde de la montaña: la que quedaría en el aire se corre hacia el agua, y si aun así no cabe, va más chica
+  const seat = ([u, v], r) => {
+    const held = (x, k) => { for (let e = 0; e < 12; e++) { const a = e / 12 * TAU, b = v + sin(a) * (k + 0.3); if (b < I.cliff.v + 0.1 || G.height(x + cos(a) * (k + 0.3), b) < S.zM - 1.2) return false; } return true; };
+    for (let k = r; k > 0.3; k *= 0.88) for (let d = 0; d <= 0.9; d += 0.15) { const x = u + Math.sign(S.at[0] - u) * d; if (held(x, k)) return [[x, v], k]; }
+    return null;
+  };
+  const stone = (p, r, z, i) => { const q = seat(p, r); if (q) R.at(S.zM + 1, () => rock(R, [...q[0], z(q[1])], q[1], K.rock, i)); };
   for (let i = 0; i < S.stones; i++) {
     const a = i / S.stones * TAU + rnd(i, 2) * 0.2, r = mix(...S.stoneM, rnd(i, 1)), p = [S.at[0] + cos(a) * (S.rM[0] + r * 0.55), S.at[1] + sin(a) * (S.rM[1] + r * 0.55)];
     if (sin(a) < 0 && Math.abs(p[0] - S.at[0]) < S.mouthM / 2 + r * 0.5) continue;
-    R.at(S.zM + 1, () => rock(R, [...p, S.zM + r * 0.25], r, K.rock, i));
+    stone(p, r, (r) => S.zM + r * 0.25, i);
   }
   // las dos que le hacen de garganta al chorro
-  for (const e of [-1, 1]) for (const v of [I.cliff.v + 0.7, I.cliff.v + 2]) R.at(S.zM + 1, () => rock(R, [S.at[0] + e * (S.mouthM / 2 + 0.7), v, S.zM + 0.4], 0.95, K.rock, v));
+  for (const e of [-1, 1]) for (const v of [I.cliff.v + 1.2, I.cliff.v + 2.4]) stone([S.at[0] + e * (S.mouthM / 2 + 0.7), v], 0.95, () => S.zM + 0.4, v);
   const z = G.height(...f.at);
   R.at(z + 0.4, () => {
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; rock(R, [f.at[0] + cos(a) * f.rM, f.at[1] + sin(a) * f.rM, z + 0.12], 0.3, K.rock, i); }

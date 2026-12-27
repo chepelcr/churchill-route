@@ -9,7 +9,7 @@ const url = process.argv[2] || "http://localhost:8799/", out = process.env.EVIDE
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
 const errors = [];
 async function open(opts = {}) {
-  const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, ...opts });
+  const page = await browser.newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: out ? 2 : 1, ...opts });   // al doble sólo para las capturas: sin tarjeta gráfica la precarga no llega
   page.setDefaultTimeout(60000);
   page.on("pageerror", (e) => errors.push(e.message));
   await onboard(page);

@@ -109,8 +109,15 @@ function dirtRun(R, V, rows) {
 /** LA MADERA DEL LUGAR (`isle.timber`): cada ambiente con la suya, tablas, postes y vetas. Adentro de los cerros, la de la caverna. */
 const timbers = new WeakMap();
 export function timber(V, [u, v, z], inner = false) {
-  let M = timbers.get(V); if (!M) timbers.set(V, M = new Map()); const T = V.isle.timber, name = inner ? "caverna" : isleOf(V).biome(u, v, z), key = T[name] ? name : "base";
+  let M = timbers.get(V); if (!M) timbers.set(V, M = new Map()); const T = V.isle.timber, G = isleOf(V), q = !inner && G.along(u, v, 3).filter((o) => Math.abs(o.z - z) < 1.5).sort((x, y) => x.d - y.d)[0]?.q, name = inner ? "caverna" : q ? grown(V, q.trail)[q.i] : G.biome(u, v, z), key = T[name] ? name : "base";
   if (!M.has(key)) M.set(key, { ...V.isle.inks, ...(T[key] || {}) }); return M.get(key);
+}
+/** De qué ambiente es cada fila de un sendero: un tramo corto toma la madera de lo que sigue, que no salga un parche de otra. */
+const LEAST = 28, woodsOf = new WeakMap();
+function grown(V, t) {
+  if (woodsOf.has(t)) return woodsOf.get(t); const G = isleOf(V), out = t.rows.map((q) => G.biome(...q.p)), runs = () => { const r = []; out.forEach((n, i) => { if (!i || n !== out[i - 1]) r.push([i, i, n]); r.at(-1)[1] = i; }); return r; };
+  for (let r = runs(); r.length > 1;) { const k = r.reduce((m, x, i) => (x[1] - x[0] < r[m][1] - r[m][0] ? i : m), 0), [a, b] = r[k]; if (b - a >= LEAST) break; const n = (r[k - 1] && (!r[k + 1] || r[k - 1][1] - r[k - 1][0] > r[k + 1][1] - r[k + 1][0]) ? r[k - 1] : r[k + 1])[2]; for (let i = a; i <= b; i++) out[i] = n; r = runs(); }
+  woodsOf.set(t, out); return out;
 }
 /** ¿Lleva tablas esta fila? Lo que va en el aire, siempre; sobre la tierra, si no es de piedra ni de tierra pisada. */
 const decked = (V, q) => q.kind !== "ground" || (q.trail.look !== "stone" && !trodden(V, q));

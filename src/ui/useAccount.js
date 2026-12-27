@@ -126,7 +126,8 @@ export default function useAccount({ onLink }) {
     async signOut() { leave(); forgetGoogle(); await auth.signOut(); },
   }, []);
 
-  return { enabled: accountsEnabled, me, news, ...actions, ahead: () => ahead(),
+  // sin cuentas en este despliegue no hay acciones, pero terminar una partida las llama igual
+  return { enabled: accountsEnabled, me, news, settle() {}, ...actions, ahead: () => ahead(),
     get pending() { return live.current?.pending || 0; }, get owed() { return economy.owed; },
     get cleared() { return state.progress.clearedStages || []; },
     get expired() { return live.current?.problem?.code === "signedOut"; }, get offline() { return !!live.current?.problem && live.current.problem.code !== "signedOut"; } };

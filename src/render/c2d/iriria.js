@@ -10,7 +10,7 @@
 // iriria.view3d`). El terreno lo calcula `domain/isle.js` y la vía `game/coasterTrack.js`, los mismos que mide la prueba.
 import { bulbText } from "./bulbFont.js";
 import { thatchRoof } from "./thatch.js";
-import { pondShore } from "../../domain/islePond.js";
+import { pondOut, pondShore } from "../../domain/islePond.js";
 import { isleWaters, paintSheets } from "./isleWater.js";
 import { LIVE } from "./world3dLive.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -24,7 +24,7 @@ import { SPECIES, band, cone, creature, hollow, isMesh, leaning, lump, mix, pick
 import { inPorch, mouths } from "../../domain/isleMouths.js";
 import { groundOf, toLine } from "./isleGround.js";
 import { TILE, tiled, tilesOf, lipTile, runOf, hallInk, MOUTH_ROWS, cutter, lined, holes, inkAt, mist, insides, trailsOf, lining, trim, cuff, vines, doorAt } from "./isleTrails.js";
-import { face, rockLight, shellOf } from "./isleCave.js";
+import { evenLight, face, rockLight, shellOf } from "./isleCave.js";
 import { WELL, WELL_END, doorOpen, wellGap } from "../../domain/isleHouse.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { doorK, frame, gateK, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
@@ -36,6 +36,29 @@ const sideOf = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r
 const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: sideOf(r) });
 
 // ── LA ISLA ──
+/** EL CUADRO del suelo donde cae el pedazo (i, j) de lado `B` a `z` metros: su tinta, su cara y si es de la ladera de zacate. Lo piden el terreno y la orilla de la lagunita, así pegan sin raya. */
+function blockAt(V, B) {
+  const I = V.isle, G = isleOf(V), [bu, bv] = [I.cliff.u[0], I.cliff.v], Q8 = blocksOf(V), BM = Q8.W, BH = Q8.H, blocks = new Map(), bn = max(1, round(BM / B)), { zone } = groundOf(V), hillside = hillsideOf(V);
+  return (i, j, z, wall = false) => {
+    const u0 = bu + (i + 0.5) * B, v0 = bv + (j + 0.5) * B, fine = G.isletOut(u0, v0) < 0.5, a = fine ? i : floor(i / bn), b = fine ? j : floor(j / bn), k0 = a * 8000 + b + fine * 1e8; let L = blocks.get(k0);
+    if (!L) { const u = fine ? u0 : Q8.midU(a), v = fine ? v0 : Q8.midV(b), r = Q8.own(a, b), shore = [-1, 1].some((x) => [-1, 1].some((y) => G.height(u + x * (fine ? B : BM) * 0.7, v + y * (fine ? B : BM) * 0.7) < I.landM - 1)), [du, dv] = fine ? G.slope(u, v, B) : [r.du, r.dv], s = hypot(du, dv);
+      const pool = !fine && v > I.cliff.v + 0.5 && pondOut(I.spring, u, v) < I.spring.flatM;   // (alrededor de la lagunita, la retícula de lo plano: cortados por alto salían aros verdes)
+      L = { u, v, s, du, dv, pool, c: fine ? 0 : Q8.lean(a, b), shore, by: new Map(), n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), z: G.height(u, v) }; L.steep = L.c > 0 || shore; blocks.set(k0, L);
+      if (pool) L.top = { ...L, c: 0, steep: false, by: new Map() }; }
+    if (L.top && !wall) L = L.top; else if (L.pool) L = { ...L, pool: false };   // lo que mira para arriba; lo parado es pared
+    // LA LADERA DE LA CASCADA, toda de zacate: del costado de la gruta a donde sale el teleférico y todo el frente, con los mismos cuadros del cerro contados sobre la pared
+    const inside = (B) => u0 > B[0] && v0 > B[1] && u0 < B[2] && v0 < B[3], [X, W, F] = [I.crag.side, I.crag.turf, I.crag.face], by = !L.pool && inside(X) && z > X[4] && z < X[5], there = inside(W), turf = by || there && z > W[4] && (z < W[5] || L.s > 0.8) || inside(F) && L.s > 0.8 && z > I.waterM + 0.3, l = L.steep || by ? floor(z / BH) : 0, key = l + (by ? 1000 : 0); let T = L.by.get(key);
+    if (!T) {
+      // un cuadro de pared se mide donde la ladera pasa por su medio, así todos los pedacitos que lo forman dan lo mismo
+      let u = L.u, v = L.v; const h = L.steep || by ? (l + 0.5) * BH : L.z; if (L.c) for (let q = 0; q < 8; q++) { const [du, dv] = G.slope(u, v, 1), k = (h - G.height(u, v)) / (L.c === WALL_U ? du : dv || 1e-6), step = max(-1.5, min(1.5, Number.isFinite(k) ? k : 0)); if (L.c === WALL_U) u += step; else v += step; }
+      if (hypot(u - L.u, v - L.v) > BM * 2.5) { u = L.u; v = L.v; }
+      const [du, dv] = L.c ? G.slope(u, v, BM) : [L.du, L.dv], t = Q8.shade(L.c, [fine ? i * BM : u, fine ? j * BM : v, h]);
+      const Z = zone(u, v, h, hypot(du, dv));
+      T = { ink: (fine ? pick(Z.list[0][0], Z.k) : Q8.melt(Z.list.map(([p, w]) => [pick(p, t), w]))), n: L.c ? [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)) : L.n }; L.by.set(key, T);
+    }
+    return { ink: T.ink, L, n: T.n, cut: !L.pool && (L.steep || by || there || turf), crag: turf ? hillside : null, level: L.pool || null };
+  };
+}
 /** `which`: "land", sólo el terreno; "rest", lo que tiene encima (en hilos aparte cada mitad es un pedido); sin decir, todo. */
 function island(R, V, which = null) {
   const I = V.isle, K = I.inks, G = isleOf(V), mesh = isMesh(R), n = mesh ? 1 : I.lowCells, B = I.cellM * n, T = G.T, bottom = mesh ? I.seaM - (I.shelf.fromM - I.seaM) * I.shelf.k + 0.4 : I.landM - 2;
@@ -48,33 +71,16 @@ function island(R, V, which = null) {
   // (la orilla del mar también se parte por alto: arena arriba, arrecife abajo, y la raya entre los dos sale pareja)
   // CADA BLOQUE MIDE `blockM`: en lo plano, de lado a lado; en una pared, a lo largo de ella y de alto, así que ninguno sale delgadito aunque el
   // terreno vaya parado o doblado. El tono y la cara son los del bloque, no los del pedacito que se arma
-  const Q8 = blocksOf(V), BM = Q8.W, BH = Q8.H, blocks = new Map(), bn = max(1, round(BM / B)), { zone } = groundOf(V);
-  // (el pie de esa pared es una franja de una sola cara, de punta a punta)
-  const hillside = hillsideOf(V);
-  const block = (i, j, z) => {
-    const u0 = bu + (i + 0.5) * B, v0 = bv + (j + 0.5) * B, fine = G.isletOut(u0, v0) < 0.5, a = fine ? i : floor(i / bn), b = fine ? j : floor(j / bn), k0 = a * 8000 + b + fine * 1e8; let L = blocks.get(k0);
-    if (!L) { const u = fine ? u0 : Q8.midU(a), v = fine ? v0 : Q8.midV(b), r = Q8.own(a, b), shore = [-1, 1].some((x) => [-1, 1].some((y) => G.height(u + x * (fine ? B : BM) * 0.7, v + y * (fine ? B : BM) * 0.7) < I.landM - 1)), [du, dv] = fine ? G.slope(u, v, B) : [r.du, r.dv], s = hypot(du, dv);
-      L = { u, v, s, du, dv, c: fine ? 0 : Q8.lean(a, b), shore, by: new Map(), n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), z: G.height(u, v) }; L.steep = L.c > 0 || shore; blocks.set(k0, L); }
-    // LA LADERA DE LA CASCADA, toda de zacate: del costado de la gruta a donde sale el teleférico y todo el frente, con los mismos cuadros del cerro contados sobre la pared
-    const inside = (B) => u0 > B[0] && v0 > B[1] && u0 < B[2] && v0 < B[3], [X, W, F] = [I.crag.side, I.crag.turf, I.crag.face], by = inside(X) && z > X[4] && z < X[5], there = inside(W), turf = by || there && z > W[4] && (z < W[5] || L.s > 0.8) || inside(F) && L.s > 0.8 && z > I.waterM + 0.3, l = L.steep || by ? floor(z / BH) : 0, key = l + (by ? 1000 : 0); let T = L.by.get(key);
-    if (!T) {
-      // un cuadro de pared se mide donde la ladera pasa por su medio, así todos los pedacitos que lo forman dan lo mismo
-      let u = L.u, v = L.v; const h = L.steep || by ? (l + 0.5) * BH : L.z; if (L.c) for (let q = 0; q < 8; q++) { const [du, dv] = G.slope(u, v, 1), k = (h - G.height(u, v)) / (L.c === WALL_U ? du : dv || 1e-6), step = max(-1.5, min(1.5, Number.isFinite(k) ? k : 0)); if (L.c === WALL_U) u += step; else v += step; }
-      if (hypot(u - L.u, v - L.v) > BM * 2.5) { u = L.u; v = L.v; }
-      const [du, dv] = L.c ? G.slope(u, v, BM) : [L.du, L.dv], t = Q8.shade(L.c, [fine ? i * BM : u, fine ? j * BM : v, h]);
-      const Z = zone(u, v, h, hypot(du, dv));
-      T = { ink: (fine ? pick(Z.list[0][0], Z.k) : Q8.melt(Z.list.map(([p, w]) => [pick(p, t), w]))), n: L.c ? [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)) : L.n }; L.by.set(key, T);
-    }
-    return { ink: T.ink, L, n: T.n, cut: L.steep || by || there || turf, crag: turf ? hillside : null };
-  };
+  const Q8 = blocksOf(V), BH = Q8.H, block = blockAt(V, B);
   // EL FONDO DEL AGUA no va en cuadros: el agua es transparente, y un fondo a parches se ve como agua a parches. Desde la orilla el bloque se va
   // fundiendo en una sola tinta que cambia con la hondura: arena mojada, y lo hondo
   const { levelAt } = isleWaters(V), hex = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), melt = (a, b, k) => k <= 0 ? a : k >= 1 ? b : "#" + hex(a).map((x, e) => round(x + (hex(b)[e] - x) * k).toString(16).padStart(2, "0")).join("");
   const under = (p, own) => { const lv = max(levelAt(p[0], p[1]), I.shelf.wetM), d = lv - p[2]; return d < -0.35 ? own : melt(own, melt(K.bed[0], K.bed[1], d / 1.8), (d + 0.35) / 0.4); };
-  const slab = (P, i, j) => { const { ink, n, crag } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length); if (crag) { asCrag(R, V, P, crag); return; } const c = P.map((p) => under(p, ink)); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [n, n, n]); };
+  const upright = ([a, b, c]) => { const x = b.map((q, e) => q - a[e]), y = c.map((q, e) => q - a[e]), n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; return Math.abs(n[2]) < 0.62 * hypot(...n); };
+  const slab = (P, i, j) => { const { ink, n, crag, level } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length, upright(P)); if (crag) { asCrag(R, V, P, crag, level); return; } const c = P.map((p) => (level && pondOut(I.spring, p[0], p[1]) > 0.3 ? ink : under(p, ink))); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [n, n, n]); };
   // en una pared, el triángulo se parte a los altos donde cambia de bloque
   const slice = (P, i, j, put = slab) => {
-    const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, zs[0]).cut) { put(P, i, j); return; }
+    const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, min(...zs), upright(P)).cut) { put(P, i, j); return; }
     const clip = (P, z, up) => { const out = []; P.forEach((a, k) => { const b = P[(k + 1) % P.length], x = (a[2] - z) * up, y = (b[2] - z) * up; if (x >= 0) out.push(a); if (x * y < 0) { const t = x / (x - y); out.push(a.map((q, e) => q + (b[e] - q) * t)); } }); return out; };
     for (let l = lo; l <= hi; l++) { const Q = clip(clip(P, l * BH, 1), (l + 1) * BH, -1); if (Q.length > 2) put(Q, i, j); }
   };
@@ -141,19 +147,27 @@ function island(R, V, which = null) {
 function shoreBank(R, V, G, stone) {
   const I = V.isle, K = I.inks, S = I.spring, N = S.stones, W = S.reeds, E = pondShore(S, 0.55), z = S.zM, on = ({ p, o }, d, h) => [p[0] + o[0] * d, p[1] + o[1] * d, h];
   const heapAt = (m) => rnd(floor(m / 1.9), 83) * (0.8 + 0.2 * cos((m / 1.9 % 1 - 0.5) * 4));   // dónde hay un montoncito
-  // de adentro hacia afuera: [cuánto de la orilla, alto, tintas]; la última fila va a dar al cerro
-  const rows = E.map((e) => { const far = on(e, 1.15, 0); return [on(e, -0.75, z - 0.5), on(e, -0.05, z - 0.03), on(e, 0.4, z + 0.12), [far[0], far[1], Math.max(z - 0.2, G.height(far[0], far[1])) - 0.05]]; });
+  // de adentro hacia afuera: [cuánto de la orilla, alto, tintas]; la última fila va a dar al cerro, y donde el cerro se acaba, a su canto
+  const rows = E.map((e) => { let d = 1.15; for (let k = 0.5, top = -9; k <= 1.16; k += 0.05) { const h = G.height(...on(e, k, 0).slice(0, 2)); if (h > top + 0.02) { top = h; d = k; } } const far = on(e, d, 0); return [on(e, -0.75, z - 0.5), on(e, -0.05, z - 0.03), on(e, 0.4, z + 0.12), [far[0], far[1], G.height(far[0], far[1]) - 0.03]]; });
+  // el zacate que toca la arena: partido por las mismas rayas del cerro, cada pedacito con el tono y la cara de su cuadro
+  const B = I.cellM, [bu, bv] = [I.cliff.u[0], I.cliff.v], Q8 = blocksOf(V), block = blockAt(V, B), ku = (p) => (p[0] - bu) / B, kv = (p) => (p[1] - bv) / B;
+  const lawn = (P) => Q8.rule(P, ku, ku, (P1) => Q8.rule(P1, kv, kv, (T) => {
+    const m = [0, 1].map((e) => T.reduce((s, p) => s + p[e], 0) / T.length), { ink, n, crag, level } = block(floor(ku(m)), floor(kv(m)), G.height(...m));
+    if (crag) asCrag(R, V, T, crag, level); else for (let k = 1; k + 1 < T.length; k++) R.skin([T[0], T[k], T[k + 1]], [ink, ink, ink], [n, n, n]);
+  }));
   const dry = (e, q) => q[1] > I.cliff.v + 0.05 && G.height(q[0], q[1]) > z - 1.2;
   if (isMesh(R)) R.at(z, () => {
-    for (let i = 0; i + 1 < E.length; i++) for (let k = 0; k < 3; k++) { const P = [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]]; if (k > 1 && !P.every((p) => dry(E[i], p))) continue; R.poly(P, pick(k < 2 ? K.sand : K.high, floor(rnd(i >> 1, k, 71) * 9))); }
+    for (let i = 0; i + 1 < E.length; i++) for (let k = 0; k < 3; k++) { const P = [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]]; if (k > 1) { if (P.every((p) => dry(E[i], p))) lawn(P); } else R.poly(P, pick(K.sand, floor(rnd(i >> 1, k, 71) * 9))); }
     // el borde de piedra por donde se derrama
     for (let i = 0; i < 6; i++) { const w = I.fall.wM / 6, u = S.at[0] + (i - 2.5) * w; R.box(u, I.cliff.v + 0.28, z - 0.9, z - 0.09 - rnd(i, 72) * 0.05, 0.62, w * 1.02, pick(MATERIALS.coast.rocks, i)); }
   });
   for (const [i, e] of pondShore(S, N.everyM).entries()) {
-    const near = Math.min(e.m, e.L - e.m), throat = near < N.throatM, heap = heapAt(e.m); if (near < 0.5 || (!throat && heap < 0.6)) continue;
+    const near = Math.min(e.m, e.L - e.m), throat = near < N.throatM, heap = heapAt(e.m); if (near < 0.3 || (!throat && heap < 0.6)) continue;
     const r = throat ? mix(N.rM[1], N.rM[1] * 0.7, near / N.throatM) * (0.85 + rnd(i, 73) * 0.3) : mix(...N.rM, min(1, (heap - 0.6) * 5) * (0.5 + rnd(i, 74) * 0.5)); stone(on(e, r * 0.45, 0).slice(0, 2), r, i);
     if (!throat && rnd(i, 75) < 0.6) stone(on(e, r * 1.3 + 0.1, 0).slice(0, 2), r * 0.45, i + 90);
   }
+  // donde el agua se derrama, las piedras de la orilla se juntan con las de la cascada: no queda ni un canto suelto entre unas y otras
+  for (const e of [-1, 1]) for (const [k, [du, dv, r]] of N.lip.entries()) R.at(z + 1, () => rock(R, [max(S.at[0] + e * (I.fall.wM / 2 + du), I.brink.u + 0.1 + r), I.cliff.v + dv, z + r * 0.1], r, MATERIALS.coast.rocks, k + (e > 0 ? 40 : 50)));
   if (!isMesh(R)) return;
   const back = pondShore(S, 0.4).filter((e) => Math.min(e.m, e.L - e.m) > N.throatM + 0.6 && heapAt(e.m) < 0.6);
   for (let c = 0; c < W.n && back.length; c++) { const e = back[floor((c + 0.5) / W.n * back.length)], o = on(e, -0.12 + rnd(c, 76) * 0.3, z - 0.15); for (let b = 0; b < 5; b++) { const a = rnd(c, b, 77) * TAU, h = mix(...W.hM, rnd(c, b, 78)), p = [o[0] + cos(a) * 0.14, o[1] + sin(a) * 0.14, o[2]], q = [p[0] + cos(a) * h * 0.16, p[1] + sin(a) * h * 0.16, p[2] + h]; R.at(z + 0.3, () => { R.line([p, q], 0.05, pick(W.inks, b + c)); if (b === 0) R.line([q, [q[0], q[1], q[2] + 0.2]], 0.1, W.tip); }); } }
@@ -164,7 +178,7 @@ function summit(R, V, G) {
   const I = V.isle, K = I.inks, S = I.spring, f = I.campfire;
   // ninguna se sale del borde de la montaña: la que quedaría en el aire se corre hacia el agua, y si aun así no cabe, va más chica
   const seat = ([u, v], r) => {
-    const held = (x, k) => { for (let e = 0; e < 12; e++) { const a = e / 12 * TAU, b = v + sin(a) * (k + 0.3); if (b < I.cliff.v + 0.1 || G.height(x + cos(a) * (k + 0.3), b) < S.zM - 1.2) return false; } return true; };
+    const held = (x, k) => { for (let e = 0; e < 12; e++) { const a = e / 12 * TAU, b = v + sin(a) * (k + 0.3); if (b < I.cliff.v + 0.1 || x - k < I.brink.u + 0.1 || G.height(x + cos(a) * (k + 0.3), b) < S.zM - 1.2) return false; } return true; };
     for (let k = r; k > 0.16; k *= 0.88) for (let d = 0; d <= 0.9; d += 0.15) { const x = u + Math.sign(S.at[0] - u) * d; if (held(x, k)) return [[x, v], k]; }
     return null;
   };
@@ -317,21 +331,21 @@ function collar(R, V, G) {
   // y el de la boca que va a la gruta de la cascada, abierta de par en par
   const t = G.trails.find((q) => q.well).rows, first = t.findIndex((r) => r.kind === "tunnel"), ring = (q) => (a, k) => { const x = (a < 0 ? 1 : a > Math.PI ? -1 : cos(a)) * (W.halfM + k); return [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2] - 0.1 + (a < 0 ? a : a > Math.PI ? Math.PI - a : sin(a)) * (W.heightM + k)]; }, q = t[first];
   // hacia adentro, el primer punto que ya es salón: ahí termina la peña y empieza el turquesa, en todo el arco
-  const MOUTH = -0.6, far = (x) => (x[0] - q.p[0]) * q.f[0] + (x[1] - q.p[1]) * q.f[1], K = I.inks, shell = shellOf(V, I.grotto), light = rockLight(V), eye = [q.p[0], q.p[1], q.p[2] + 1.8], within = (p) => { let d = -4; while (d < 4 && !shell.inside([p[0] + q.f[0] * d, p[1] + q.f[1] * d, max(p[2], I.grotto.floorM + 0.1)], 0.985)) d += 0.05; if (d >= 4) return null; return [p[0] + q.f[0] * d, p[1] + q.f[1] * d, p[2]]; };
-  stoneRim(R, V, G, [...q.f, 0], ring(q), [-0.28, Math.PI + 0.28], 11, (a, k) => within(ring(q)(a, k)), { toM: MOUTH, far, paint: (P) => face(R, light, P, K.jade, eye) });
+  const MOUTH = -0.6, far = (x) => (x[0] - q.p[0]) * q.f[0] + (x[1] - q.p[1]) * q.f[1], K = I.inks, shell = shellOf(V, I.grotto), light = evenLight(rockLight(V)), eye = [q.p[0], q.p[1], q.p[2] + 1.8], within = (p) => { let d = -4; while (d < 4 && !shell.inside([p[0] + q.f[0] * d, p[1] + q.f[1] * d, max(p[2], I.grotto.floorM + 0.1)], 0.985)) d += 0.05; if (d >= 4) return null; return [p[0] + q.f[0] * d, p[1] + q.f[1] * d, p[2]]; };
+  stoneRim(R, V, G, [...q.f, 0], ring(q), [-0.28, Math.PI + 0.28], 11, (a, k) => within(ring(q)(a, k)), { toM: MOUTH, far, paint: (P, a, b) => tiled(R, light, P.map((p, i) => [...p, (far(p) - MOUTH) / TILE, max(0, min(Math.PI, i === 0 || i === 3 ? a : b)) / Math.PI * tilesOf(W.halfM, W.heightM)]), K.jade, 7, eye) });
   // y su piso, por debajo de las tablas: de la cara de la peña a donde empieza el salón
   const n = 10, deep = 6, STEP_M = MOUTH_ROWS * 0.5 + 0.06, edge = [0.02, Math.PI - 0.02].map((a) => min(0, G.faceAt(ring(q)(a, 0), [...q.f, 0]) ?? -3.6) - 0.2), w = W.halfM + 0.05;
   const g = Array.from({ length: n + 1 }, (_, i) => { const x = mix(w, -w, i / n), o = [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2] + 0.5], d0 = mix(edge[0], edge[1], i / n), d1 = STEP_M; return Array.from({ length: deep + 1 }, (_, j) => { const d = j < 2 ? mix(d0, MOUTH, j / 2) : mix(MOUTH, max(MOUTH, d1), (j - 2) / (deep - 2)), r = t[max(0, min(first + MOUTH_ROWS, first + round(d / 0.5)))]; return [o[0] + q.f[0] * d, o[1] + q.f[1] * d, r.p[2] - (j === deep ? 0.005 : 0.14)]; }); });
   // (de la línea del marco para adentro, del mismo color que las paredes)
-  R.at(1, () => { for (let i = 0; i < n; i++) for (let j = 0; j < deep; j++) { const P = [g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]]; if (far(P[1]) > MOUTH + 0.01) face(R, light, P, K.jade, eye); else R.poly(P, K.rock[(i >> 1) + (j >> 1) & 1]); } });
+  R.at(1, () => { for (let i = 0; i < n; i++) for (let j = 0; j < deep; j++) { const P = [g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]]; if (far(P[1]) > MOUTH + 0.01) face(R, light, P, pick(K.jade, floor(rnd(i >> 1, j >> 1, 17) * 9)), eye); else R.poly(P, K.rock[(i >> 1) + (j >> 1) & 1]); } });
 }
 /** Pinta un pedazo con los mismos cuadros y colores del cerro, para que no se le vea ninguna orilla. `rock`, si es de peña. */
 /** LA PARED DE LA GRUTA y su marco, que son una sola: los mismos cuadros, contados sobre la pared y no sobre el suelo, y con una sola cara. */
 const CRAG_N = [-0.97, -0.25, 0.1];
 /** Los tonos del zacate de la isla: el de abajo, el de arriba y el de las orillas. */
 const hillsideOf = (V) => { const K = V.isle.inks; return K._hillside ??= [...K.grass, ...K.high, ...K.fringe]; };
-function asCrag(R, V, P, inks = hillsideOf(V)) {
-  const Q8 = blocksOf(V), [a, b, c] = P, x = [0, 1, 2].map((e) => b[e] - a[e]), y = [0, 1, 2].map((e) => c[e] - a[e]), n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], flat = Math.abs(n[2]) > 0.8 * hypot(...n), wall = WALL_D;
+function asCrag(R, V, P, inks = hillsideOf(V), level = null) {
+  const Q8 = blocksOf(V), [a, b, c] = P, x = [0, 1, 2].map((e) => b[e] - a[e]), y = [0, 1, 2].map((e) => c[e] - a[e]), n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], flat = level ?? Math.abs(n[2]) > 0.8 * hypot(...n), wall = WALL_D;
   Q8.cut(P, flat ? TOP : wall, (Q, m) => { const ink = pick(inks, Q8.shade(flat ? TOP : wall, m)); for (let k = 1; k + 1 < Q.length; k++) R.skin([Q[0], Q[k], Q[k + 1]], [ink, ink, ink], [CRAG_N, CRAG_N, CRAG_N]); });
 }
 function asHill(R, V, P, n, rock = null) {
@@ -363,7 +377,7 @@ function stoneRim(R, V, G, f, at, [from, to], n, deep, inside) {
   if (deep) rows.unshift(rows[0].map((p, i) => p && deep(turn(i), -0.03)));
   R.at(1, () => { for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < N; i++) { const P = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]; if (P.some((p) => !p)) continue; const nn = side; if (deep && !j) { const cell = (k) => [mix3(P[0], P[3], k), mix3(P[1], P[2], k)]; // el color llega a una misma línea en todo el arco (`inside.toM`); lo que la peña de un costado sale de más es peña, como la de afuera
       const span = (a, b) => { const x = inside.far(a), y = inside.far(b); return x - y < 1e-3 ? 1 : max(0, min(1, (x - inside.toM) / (x - y))); }, k0 = span(P[0], P[3]), k1 = span(P[1], P[2]), M = [mix3(P[0], P[3], k0), mix3(P[1], P[2], k1)];
-      for (let k = 0; k < 4; k++) inside.paint([mix3(P[0], M[0], k / 4), mix3(P[1], M[1], k / 4), mix3(P[1], M[1], (k + 1) / 4), mix3(P[0], M[0], (k + 1) / 4)]);
+      for (let k = 0; k < 4; k++) inside.paint([mix3(P[0], M[0], k / 4), mix3(P[1], M[1], k / 4), mix3(P[1], M[1], (k + 1) / 4), mix3(P[0], M[0], (k + 1) / 4)], turn(i), turn(i + 1));
       if (k0 < 1 || k1 < 1) own([M[0], M[1], P[2], P[3]], nn); continue; } own(P, nn); } });
 }
 function hoops(R, V) {

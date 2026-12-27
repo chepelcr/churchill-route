@@ -275,6 +275,8 @@ export function isleOf(V) {
       if (plane > h) h += (max(h, min(plane, ...by.map(({ q, d }) => q.p[2] - 0.3 + max(0, d - 1.9) * 1.6))) - h) * w;
       else h += (plane - h) * w * max(0, min(1, (min(9, ...by.map((q) => q.d)) - 1.6) / 2));
     }
+    // el canto que tapa la lagunita, derecho de punta a punta
+    const E = I.brink, edge = u === E.u ? E.lip : u === E.u - 1 ? E.foot : null; if (edge) for (const [y, z] of edge) if (y === v) h = z;
     knots.set(key, h); return h;
   };
   const height = (u, v) => {

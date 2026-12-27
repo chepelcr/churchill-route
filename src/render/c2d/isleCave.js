@@ -95,7 +95,11 @@ export function rockLight(V, wooden) {
   };
 }
 /** Una cara de peña, con su luz por punta. `ink` puede ser la lista: cada punta toma la suya, y se salpican. `eye`: un punto del lado de adentro. */
+/** La misma luz, medida en un solo punto: el cuadro entero sale de un tono, sin degradado. `at`, ese punto; sin decirlo, el medio de lo que se pinte. */
+export const evenLight = (light, at = null) => Object.assign((p, n, ink, both) => light(at || p, n, ink, both), { even: true });
+export const middle = (P) => [0, 1, 2].map((k) => P.reduce((s, p) => s + p[k], 0) / P.length);
 export function face(R, light, P, ink, eye) {
+  if (light.even) { const m = middle(P); light = evenLight(light, m); if (Array.isArray(ink)) ink = pick(ink, floor(rnd(...m) * 97)); }
   const m = [0, 1, 2].map((k) => P.reduce((a, p) => a + p[k], 0) / P.length); let n = unit(cross(sub(P[1], P[0]), sub(P[2], P[0]))); if (dot(n, sub(eye, m)) < 0) n = n.map((x) => -x);
   const C = P.map((p) => light(p, n, Array.isArray(ink) ? pick(ink, floor(rnd(p[0], p[1], p[2]) * 9)) : ink)); for (let i = 1; i + 1 < P.length; i++) R.skin([P[0], P[i], P[i + 1]], [C[0], C[i], C[i + 1]], null, true);
 }

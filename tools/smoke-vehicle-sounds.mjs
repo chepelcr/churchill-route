@@ -4,15 +4,27 @@
 //   · el Turbo cambia de marcha; el carrito toca su cajita vacío y cargado, y calla al cambiar de vehículo.
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
-const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--autoplay-policy=no-user-gesture-required"] });
 const page = await browser.newPage({ viewport: { width: 400, height: 240 } });
 await onboard(page);
+// La prueba da el acelerador directamente. El bucle de la portada no debe
+// escribir en las mismas voces entre dos mediciones.
+await page.addInitScript(() => {
+  performance.setResourceTimingBufferSize(3000);
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (fn) => fn.name === "loop" ? 1 : raf(fn);
+});
 await page.goto((process.argv[2] || "http://localhost:8734/") + "?render=2d", { waitUntil: "load" });
 await page.waitForFunction(() => window.Game?.state, null, { timeout: 60000 });
 await page.mouse.click(5, 5);
 await page.keyboard.press("Shift");
+await page.waitForFunction(() => Game.sfx.ready);
 const { bad, info } = await page.evaluate(async () => {
-  const [{ sfx, renderOffline }, { ENGINE_VOICES, VEHICLES }] = await Promise.all([import("/src/game/audio.js"), import("/src/game/vehicles.js")]);
+  // Vite puede haber añadido una versión a la URL. Medir la misma instancia
+  // que desbloqueó el gesto del jugador, incluso tras una recarga en caliente.
+  const sfx = Game.sfx;
+  const load = (path) => import(performance.getEntriesByType("resource").find((r) => new URL(r.name).pathname === path)?.name ?? path);
+  const [{ renderOffline }, { ENGINE_VOICES, VEHICLES }] = await Promise.all([load("/src/game/audio.js"), load("/src/game/vehicles.js")]);
   const AUDIO = await (await fetch("/src/assets/audio.json")).json(), bad = [], info = [];
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   Game.state.paused = true;
@@ -34,8 +46,9 @@ const { bad, info } = await page.evaluate(async () => {
     if (still.length) bad.push(`${key} suena parado: ${still}`);
     if (v.call && !on.includes(v.call.sound)) bad.push(`${key} no toca lo suyo`);
     if (v.roll && !on.includes(v.roll.sound)) bad.push(`${key} no suena al rodar`);
-    const motor = sfx.mix.engine;
-    if ((v.motor === false) !== (motor < 0.004)) bad.push(`${key}: motor a ${motor}`);
+    const { engine, samples } = sfx.mix;
+    const motors = samples.filter((k) => k === "moto" || k === "carro").length + Number(engine >= 0.004);
+    if (motors !== (v.motor === false ? 0 : 1)) bad.push(`${key}: ${motors} motores activos`);
   }
   if (!(await drive("turbo", (k) => k)).includes("veh_shift")) bad.push("el turbo no cambia de marcha");
   const jingle = async (c) => { sfx.iceCream(c); await wait(500); return sfx.mix.iceCream; };

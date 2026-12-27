@@ -1,7 +1,7 @@
 {
   "_note": "EL SONIDO — the mixer, the one-shot recipes and the numbers every continuous voice is tuned to. `src/game/audio.js` keeps the WebAudio graph: which node connects to which, the LFO routing, the scheduler. This is everything a person tuning the game by ear wants to change.",
   "version": 1,
-  "_procedural": "Las recetas sintetizadas se combinan con las muestras mono de public/audio/sfx. Se cargan al necesitarlas en audio/worldSounds.js.",
+  "_procedural": "Las muestras mono de src/audio/sfx se empacan con el juego. Cada una sustituye su efecto sintetizado al decodificarse en audio/worldSounds.js.",
   "_split": "Los efectos usan los canales del mezclador. El oleaje comparte el reloj de la espuma en domain/surf.js.",
   "mixer": {
     "_note": "THE BUSES. Until 2026-08-14 there was exactly ONE gain node in this game — the master — so mixing was not something you could do badly, it was something you could not do at all: ambience could not be set quieter than the SFX. Every bus ships at 1.0, so today's balance is the balance this file was written from.",

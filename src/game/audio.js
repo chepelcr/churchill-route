@@ -654,14 +654,17 @@ export const sfx = {
       if (callV.gear !== undefined && g > callV.gear) this.playAt(sound, 1);
       callV.gear = g;
     }
-    const sampled = samples.engine(VEHICLES[vehicleKey]?.kind, r, k, boosting);
+    if (samples.engine(VEHICLES[vehicleKey]?.kind, r, k, boosting)) {
+      engineV.gain.gain.setTargetAtTime(0, t, 0.02);
+      return;
+    }
     const f = (v.base + k * v.span) * (boosting ? 1.3 : 1);
     if (engineV.oscA.type !== v.type) { engineV.oscA.type = v.type; engineV.oscB.type = v.type; }
     engineV.oscB.detune.setTargetAtTime(v.detune, t, 0.1);
     engineV.oscA.frequency.setTargetAtTime(f, t, v.gears ? 0.035 : 0.08);
     engineV.oscB.frequency.setTargetAtTime(f, t, v.gears ? 0.035 : 0.08);
     engineV.filter.frequency.setTargetAtTime(boosting ? v.filter * 2 : v.filter * 0.7 + r * v.filter * 0.6, t, 0.1);
-    engineV.gain.gain.setTargetAtTime(r > 0.02 ? v.gain * (0.6 + 0.5 * r) * (sampled ? 0.48 : 1) : 0, t, 0.09);
+    engineV.gain.gain.setTargetAtTime(r > 0.02 ? v.gain * (0.6 + 0.5 * r) : 0, t, 0.09);
   },
   /** LO PROPIO DE CADA VEHÍCULO (`vehicles.json → voice`): lo que suena al rodar (`roll`: el piñón de la bici) y su
    *  sonido de vez en cuando (`call`: el chirrido, la campanita, la trompeta del Jeep). Sólo andando: parado, calla, y
@@ -804,11 +807,19 @@ export const sfx = {
   /** Los parlantes de la isla que se oyen en este cuadro: [{ id, kind, level, cues }] (`game/isleSound.js`). */
   isle(list, background = 0) {
     if (!isleV.length || !ctx || ctx.state !== "running") return;
-    samples.island(background);
+    // La muestra reemplaza sólo el fondo. Los animales y las llamadas
+    // puntuales siguen dependiendo de la zona y de la hora.
+    const sampled = samples.island(background);
+    const beds = sampled || !background ? [] : list;
     const now = ctx.currentTime, C = AUDIO.voices.isle;
-    for (const v of isleV) if (v.id != null && !list.some((q) => q.id === v.id)) { v.id = null; v.freeAt = now + 0.8; v.g.gain.setTargetAtTime(0, now, 0.25); v.deep.gain.setTargetAtTime(0, now, 0.25); }
-    for (const { id, kind, level, cues } of list) {
-      for (const cue of cues) this.playAt(cue, level);
+    for (const v of isleV) if (v.id != null && !beds.some((q) => q.id === v.id)) {
+      v.id = null;
+      v.freeAt = now + (sampled ? 0 : 0.8);
+      v.g.gain.setTargetAtTime(0, now, sampled ? 0.05 : 0.25);
+      v.deep.gain.setTargetAtTime(0, now, sampled ? 0.05 : 0.25);
+    }
+    for (const { level, cues } of list) for (const cue of cues) this.playAt(cue, level);
+    for (const { id, kind, level } of beds) {
       const v = isleV.find((x) => x.id === id) || isleV.find((x) => x.id == null && now >= (x.freeAt || 0)), B = C.kinds[kind].bed; if (!v) continue;
       if (v.id !== id) { v.id = id; v.f.type = B.type; v.f.frequency.value = B.hz; v.f.Q.value = B.q; v.lfo.frequency.value = B.swellHz; }
       v.g.gain.setTargetAtTime(level * B.gain * (1 - B.swellK / 2), now, 0.3); v.deep.gain.setTargetAtTime(level * B.gain * B.swellK / 2, now, 0.3);
@@ -819,26 +830,35 @@ export const sfx = {
    *  (`game/feriaSound.js`). Cada uno conserva su voz mientras suene; una voz que cambia de juego primero calla. */
   rides(list) {
     if (!ridesV.length || !ctx || ctx.state !== "running") return;
-    samples.coaster(list.find((r) => r.form === "coaster"));
+    const train = list.find((r) => r.form === "coaster");
+    const sampled = samples.coaster(train);
     const now = ctx.currentTime, C = AUDIO.voices.rides, hush = (V) => { for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, now, 0.12); };
     for (const V of ridesV) if (V.id && !list.some((r) => r.id === V.id)) { V.id = null; V.freeAt = now + 0.4; hush(V); }
-    for (const { id, form, level, S } of list) {
+    for (const ride of list) {
+      const { id, form, level, S } = ride;
+      const active = ride === train ? sampled : null;
       const K = C.forms[form];
-      for (const [cue, k] of S.cues) if (level * k > 0.02) this.playAt(cue, level * k);
+      for (const [cue, k] of S.cues) {
+        if (active?.chain && cue === K.beat) continue;
+        // El freno de aire también usa ride_hiss. Sólo se sustituye el
+        // silbido que corresponde a la descarga real de la cadena.
+        if (active?.release && (cue === "ride_release" || cue === "ride_hiss")) continue;
+        if (level * k > 0.02) this.playAt(cue, level * k);
+      }
       const V = ridesV.find((v) => v.id === id) || ridesV.find((v) => !v.id && now >= (v.freeAt || 0)); if (!V) continue;
       const set = (param, to, s = 0.08) => param.setTargetAtTime(to, now, s), mix = ([a, b], k) => a + (b - a) * k;
       if (V.id !== id) { V.id = id; V.a.type = K.motor?.type || "sawtooth"; V.air.f.Q.value = K.air?.q ?? 0.8; }
-      if (K.motor) { const hz = mix(K.motor.hz, S.pitch); set(V.a.frequency, hz, 0.15); set(V.b.frequency, hz, 0.15); set(V.cut.frequency, mix(K.motor.cutHz, S.pitch), 0.15); }
-      set(V.motor.gain, K.motor ? S.drive * level * K.motor.gain : 0);
+      if (K.motor && !active?.chain) { const hz = mix(K.motor.hz, S.pitch); set(V.a.frequency, hz, 0.15); set(V.b.frequency, hz, 0.15); set(V.cut.frequency, mix(K.motor.cutHz, S.pitch), 0.15); }
+      set(V.motor.gain, K.motor && !active?.chain ? S.drive * level * K.motor.gain : 0, active?.chain ? 0.015 : 0.08);
       if (K.air) set(V.air.f.frequency, mix(K.air.hz, S.air) * (S.bend ?? 1));
       set(V.air.g.gain, K.air ? S.air * level * K.air.gain : 0);
-      if (K.roll) set(V.roll.f.frequency, mix(K.roll.hz, S.pitch) * (S.bend ?? 1));
+      if (K.roll && !active?.roll) set(V.roll.f.frequency, mix(K.roll.hz, S.pitch) * (S.bend ?? 1));
       // el roce de las ruedas en el riel: dos bandas angostas que chillan juntas, con su tono según pase
       for (const [i, B] of [V.rub, V.ring].entries()) {
         if (K.rub) { B.f.Q.value = K.rub.q[i]; set(B.f.frequency, mix(K.rub.hz, S.pitch) * (i ? K.rub.ringK : 1) * (S.bend ?? 1)); }
         set(B.g.gain, K.rub ? S.rub * level * K.rub.gain[i] : 0);
       }
-      set(V.roll.g.gain, K.roll ? S.roll * level * K.roll.gain : 0);
+      set(V.roll.g.gain, K.roll && !active?.roll ? S.roll * level * K.roll.gain : 0, active?.roll ? 0.02 : 0.08);
     }
   },
 
@@ -934,6 +954,7 @@ export const sfx = {
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,
       samples: samples?.playing() || [],
+      isleBed: isleV.reduce((sum, v) => sum + v.g.gain.value + v.deep.gain.value, 0),
       waves: wavesV ? wavesV.level : null,
       rides: ridesV.filter((v) => v.id).map((v) => ({ id: v.id, motor: v.motor.gain.value, air: v.air.g.gain.value, roll: v.roll.g.gain.value })),
       djSong: djV ? djV.set.song : null,

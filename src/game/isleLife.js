@@ -108,6 +108,12 @@ function beside(pe, q) {
   if (!was && met < 6.5) { T.hold = from < 1.3; return null; }
   T.aside = true; return -0.05;
 }
+// por la salida de un juego se va en fila: detrás de vos, y detrás de quien ya está esperando. Si venís de frente, se orillan como siempre
+function waitsBehind(pe, q, me) {
+  const T = pe.trek, F = [q.f[0] * T.dir, q.f[1] * T.dir], front = (u, v, gap) => { const a = u - T.u, b = v - T.v; return a * F[0] + b * F[1] > 0.1 && hypot(a, b) < gap; };
+  if (me) { const [u, v] = toIsle(me.x, me.y), w = state.parkWalk, z = (w.isleZ ?? isleLevel()) - isleLevel(), [x1, y1] = fromIsle(T.u + F[0], T.v + F[1]), [x0, y0] = fromIsle(T.u, T.v); if (abs(z - T.z) < 1.5 && front(u, v, K.exitGapM) && ((w.vx || 0) * (x1 - x0) + (w.vy || 0) * (y1 - y0)) / ppm / ppm > -0.3) return true; }
+  return people.some((o) => o !== pe && o.trek.halt && o.trek.e === T.e && o.trek.dir === T.dir && front(o.trek.u, o.trek.v, 1));
+}
 /** Un paso de quienes andan por la isla. `home(persona)`: la que ya salió por el islote. */
 export function advanceIsle(dt, rand, home) {
   const me = state.parkWalk?.actor;
@@ -136,6 +142,8 @@ export function advanceIsle(dt, rand, home) {
       }
       choose(pe, rand); continue;
     }
+    if (K.exits.includes(T.e.id) && (T.halt = waitsBehind(pe, R[ahead], me))) continue;
+    T.halt = false;
     const q = R[ahead], near = me && hypot(me.x - pe.x, me.y - pe.y) < K.giveM * ppm, side = (near ? q.w - 0.38 : beside(pe, q) ?? min(q.w - 0.4, T.lane)) * (near ? sideOf(q, T, me) : T.dir), goal = [q.p[0] + q.s[0] * side, q.p[1] + q.s[1] * side], d = hypot(goal[0] - T.u, goal[1] - T.v);
     // no se le mete a quien lleva adelante
     const f = [(goal[0] - T.u) / (d || 1), (goal[1] - T.v) / (d || 1)]; let slow = !near && T.hold ? 0 : 1;

@@ -10,6 +10,7 @@ import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { roomFor } from "./isleLife.js";
 import { dropFeriaVisit, lookFromRide, updateFeriaVisit } from "./feriaVisit.js";
+import { followTrail } from "./trailWalk.js";
 import { updateBell, updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { EXPLORE_REALM, GAME_MODE, VEHICLE_KIND } from "../domain/vocabulary.generated.js";
@@ -646,6 +647,7 @@ export function updateParkWalk(dt) {
     walk.cameraPitch = mix(walk.cameraPitch, walk.lookPitch, cameraResponse);
 
     if (walk.photo || walk.library || lighting()?.view) {
+      walk.trail = null;
       if (walk.photo?.subject) actor.ang = walk.cameraFacing + Math.PI;
       walk.vx = walk.vy = walk.stride = 0;
       walk.running = false;
@@ -669,7 +671,7 @@ export function updateParkWalk(dt) {
     } else if (walk.stairForward) {
       walk.stairForward = walk.stairDir = null;
     }
-    const direction = stair ? stair.a + Math.atan2(walk.stairForward * ahead,
+    let direction = stair ? stair.a + Math.atan2(walk.stairForward * ahead,
       -walk.stairForward * right + (right ? 0 : (1.51 - stair.r) * Math.abs(ahead) * 1.6))
       : walk.cameraFacing + Math.atan2(right, ahead);
     let speedMS = 0;
@@ -684,6 +686,8 @@ export function updateParkWalk(dt) {
         if (keys.shift || pad.run) speedMS = F.runMS;
       }
     }
+    // recién bajado de un juego que da a un sendero: sigue solo hasta el final, o hasta que uno mueva la perilla
+    if (walk.trail) { const led = followTrail(walk, dt, speedMS > 0); if (led) { direction = led.direction; speedMS = led.speedMS; } }
     if (walk.dance) {
       if (speedMS || !danceOffer(walk)) stopDancing(walk);
       else { const beat = (state.showS ?? performance.now() / 1000) * LISTENING; walk.dance.ph = beat; actor.ang = walk.dance.ang + Math.sin(beat * 0.07) * AU.turnRad; }

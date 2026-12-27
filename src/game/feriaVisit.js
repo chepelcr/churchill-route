@@ -12,8 +12,9 @@ import { attractionContact } from "./attractionContact.js";
 import { advanceMotion, gateK, rinkCar, seatFrame } from "./feriaMotion.js";
 import { motionOf, rideAt, topOf } from "./feriaRides.js";
 import { beyond, forkOf, gatesOf, wayAround } from "./feriaGates.js";
-import { dropTurn, takeTurn } from "./feriaGuests.js";
+import { dropTurn, exitPace, takeTurn } from "./feriaGuests.js";
 import { RIDES, dirToWorld, floorAt, follow, headingOf, sitDown, toRide, toWorld, wayIn } from "./feriaTrip.js";
+import { startTrail } from "./trailWalk.js";
 import { economy } from "./economy.js";
 import { state } from "./state.js";
 
@@ -170,19 +171,21 @@ export function updateFeriaVisit(walk, dt, want) {
     if (M.docked && trip.may === "out") {
       trip.stage = "leave"; trip.k = 1;
       trip.path = wayIn(ride, F(), "out", GATE_OUT, M).reverse();
-      trip.stand = trip.path[0]; trip.facing = headingOf(ride, trip.stand, trip.path[1]);
+      trip.stand = trip.path[0]; trip.facing = headingOf(ride, trip.stand, trip.path[1]); trip.leg = { step: 1, h: trip.stand[2] };
     }
   } else if (trip.stage === "leave") {
     trip.k = max(0, trip.k - dt / RIDES.boardS);
     sit(walk, trip, F(), trip.k);
     if (!trip.k) { trip.stage = "away"; trip.leg = { step: 1, h: trip.stand[2] }; trip.rider = trip.basis = null; M.mine = null; }
-  } else if (atFork(trip) && (!trip.forked || trip.to !== "isla" || trip.leg.step < trip.path.length - 1 || gateK(M, "isle") > 0.6) && follow(walk, ride, trip.leg, trip.path, dt, RIDES.innerK)) {
+  } else if (atFork(trip) && (!trip.forked || trip.to !== "isla" || trip.leg.step < trip.path.length - 1 || gateK(M, "isle") > 0.6) && follow(walk, ride, trip.leg, trip.path, dt, RIDES.innerK * exitPace(trip))) {
     dropFeriaVisit(walk);
     walk.footHeightM = 0; walk.cam = null; walk.checkPath = true;
     // en la otra estación, en el muelle de la Tuca Loca y en el puente colgante, los pies quedan en la isla
     const high = V.standZ || trip.isle || V.gates.outZ; if (high) { walk.isleZ = toWorld(ride, [0, 0, high])[2]; walk.footHeightM = walk.isleZ - floorAt(walk.actor.x, walk.actor.y); }
     walk.lookYaw = walk.cameraFacing = trip.cam?.yaw ?? walk.actor.ang;
     if (trip.cam && !trip.fixed) walk.handoff = { arm: trip.cam, k: 0 };
+    // y si la puerta da a un sendero, uno sigue caminando hasta donde ese sendero termina
+    const on = trip.isle ? V.landing.bridge.isle.trail : V.gates.trail; if (on) startTrail(walk, on);
     delete walk.visit;
     return true;
   }

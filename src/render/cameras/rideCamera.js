@@ -50,7 +50,9 @@ export function followArm(cam, want, dt, K) {
   cam.v = mix(cam.v || 0, v, k(6));
   cam.yaw += cam.v * dt;
   cam.p = [mix(cam.p[0], want.p[0], k(14)), mix(cam.p[1], want.p[1], k(14)), mix(cam.p[2], want.p[2], k(K.liftRate))];
-  for (const key of ["pitch", "dist", "fov"]) cam[key] = mix(cam[key], want[key], k(K.zoomRate));
+  // lo demás también arranca suave: al levantarse, el brazo se alarga un metro, y de golpe se sentía como un tirón
+  const R = (cam.r ??= { pitch: 0, dist: 0, fov: 0 });
+  for (const key of ["pitch", "dist", "fov"]) { R[key] = mix(R[key], (want[key] - cam[key]) * K.zoomRate, k(K.easeRate)); cam[key] += R[key] * dt; }
   cam.up = [0, 0, 1];
   return cam;
 }

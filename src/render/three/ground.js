@@ -45,6 +45,7 @@ import { reliefAt, reliefPending, reliefSun, reliefTouches } from "../centroReli
 import { tuning } from "../../game/tuning.js";
 import { deckRise } from "../../domain/feriaDeck.js";
 import { gameEye } from "../camera.js";
+import { groundWork } from "../groundWork.js";
 
 const ppm = W.PX_PER_M;
 const CHUNK_PX = W.TILE_PX / 10;   // 80 m: diez por mosaico, así un trozo nunca cruza el borde de uno
@@ -60,6 +61,9 @@ const FINE_TEX = 1536, FINE_M = 40;
 let ANISO = 4;
 export function setGroundAnisotropy(n) { ANISO = Math.max(1, n | 0); }
 const PER_FRAME = 1;
+// AFINAR O REPINTAR UN TROZO QUE YA ESTÁ sube hasta 18 MB de textura en un cuadro: uno cada `REFINE_MS`, y ninguno mientras la cámara
+// baja o acompaña sola a quien se baja de un juego (`calm`), que es cuando se nota
+const REFINE_MS = 350;
 //: cuánto puede tardar el repintado de trozos en un cuadro (ms): pasado esto, el resto espera al siguiente
 const BUDGET_MS = 6;
 //: cuánto se puede alejar la paleta del día de la paleta con que se pintó un trozo antes de repintarlo (fracción
@@ -613,7 +617,8 @@ export function createGroundDetail(wallMaterial, applyLamps) {
 
   // `farM`: hasta dónde se pinta (la vista del juego sabe cuánto suelo encuadra); de cerca, siempre `NEAR_M`.
   // `fine`: la cámara está baja (a pie, el dron) y el suelo junto al ojo va a `FINE_TEX`
-  function update(fx, fy, tSeconds, farM = FAR_M, fine = false) {
+  let refinedAt = 0;
+  function update(fx, fy, tSeconds, farM = FAR_M, fine = false, { calm = false, rush = false } = {}) {
     const t0 = performance.now();
     const want = [];
     const r = Math.ceil(farM / CHUNK_M), ci = Math.floor(fx / CHUNK_PX), cj = Math.floor(fy / CHUNK_PX);
@@ -636,7 +641,7 @@ export function createGroundDetail(wallMaterial, applyLamps) {
       lighting.strength.value = light < 0.05 ? 0 : light * MATERIALS.centro.relief.gain;
     }
     want.sort((a, b) => a.d - b.d);
-    let built = 0;
+    let built = 0, left = 0;
     const pk = tone(), ratio = [1, 1, 1];
     // la cancha de cerca, apenas está cubierto lo que rodea al ojo
     updatePitch(fx, fy, tSeconds, fine, want.slice(0, 4).every((w) => chunks.has(w.key)));
@@ -646,19 +651,22 @@ export function createGroundDetail(wallMaterial, applyLamps) {
     const missing = want.some((w) => !chunks.has(w.key));
     for (const w of want) {
       const c = chunks.get(w.key);
-      if (missing && c) continue;
+      if (missing && c) { if (c.size < w.size) left++; continue; }
       const size = !c && w.size === FINE_TEX ? NEAR_TEX : w.size;
       // un trozo fino que ya no está junto al ojo vuelve a su tamaño: si no, caminar por el parque los acumula
       if (c && c.size >= size && !(c.size === FINE_TEX && size < FINE_TEX)) {
         retint(c.pk, pk, ratio);
         if (Math.max(Math.abs(ratio[0] - 1), Math.abs(ratio[1] - 1), Math.abs(ratio[2] - 1)) <= RETINT_MAX) continue;
       }
-      if (built >= PER_FRAME || performance.now() - t0 > BUDGET_MS) break;
+      left++;
+      if (built >= PER_FRAME || performance.now() - t0 > BUDGET_MS) continue;
+      if (c) { if (calm || (!rush && t0 - refinedAt < REFINE_MS)) continue; refinedAt = t0; }
       const made = build({ ...w, size }, tSeconds);
       if (c) free(w.key, c);
       chunks.set(w.key, { ...made, size, hilly: w.hilly, i: w.i, j: w.j, pk, tint: null });
-      built++;
+      built++; left--;
     }
+    groundWork.left = left;
     // el tinte de la hora, a cada trozo cuya paleta quedó atrás (una vez por cambio, no por cuadro)
     for (const c of chunks.values()) {
       if (c.tint === pk) continue;

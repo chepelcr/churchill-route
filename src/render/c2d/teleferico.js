@@ -172,6 +172,7 @@ function station(R, V, q, k) {
     R.at(0.3, () => { const x = V.line.gaugeM / 2 + V.cabin.halfM[1] + 0.6; R.box(x, 0, -z, V.cabin.stepM - z, 0.85, 2.2, { top: I.plank[0], side: I.wood[0] }); });
   });
   if (k) { const G = gatesOf(V.top); for (const key of ["in", "out"]) isleGate(R, G[key], { text: GATE[key].text, z: V.top.standZ }); return; }
-  const [u0, v0, u1, v1] = V.gates.rectM, g = 1.64, [iu] = V.gates.in, ov = V.gates.out[1];
-  R.at(1, () => { for (const run of [[[iu - g, v0], [u0, v0], [u0, ov - g]], [[u0, ov + g], [u0, v1]], [[iu + g, v0], [u1, v0], [u1, v1]], [[u0, v1], [V.station.halfM[0], v1]]]) rail(R, run, 1, 0, I.fence); });
+  // la cerca, entera de un portón al otro (`gates.yardM`): por donde salen las góndolas se abre hasta donde ya pasan por encima de la gente
+  const Y = V.gates.yardM, g = 1.64, [iu, iv] = V.gates.in, [ou, ov] = V.gates.out;
+  R.at(1, () => { for (const run of [[[iu + g, iv], ...Y.slice(1), [ou, ov + g]], [[ou, ov - g], Y[0], [iu - g, iv]]]) rail(R, run, 1, 0, I.fence); });
 }

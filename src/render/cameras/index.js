@@ -151,6 +151,12 @@ function underSign(trip, arm) {
   const over = arm.p[2] - Math.sin(arm.pitch) * arm.dist - top;
   return k > 0 && over > 0 ? { ...arm, pitch: Math.asin(Math.max(-0.7, Math.min(0.7, (arm.p[2] - top - over * (1 - k)) / arm.dist))) } : arm;
 }
+// hacia dónde queda el punto del camino que uno va a pisar en `aheadM` metros; null si ya casi llega
+function headingAhead({ ride, path, leg }, actor) {
+  let left = MOUNT.aheadM, p = toRide(ride, actor); const from = p;
+  for (let i = leg.step; i < path.length && left > 0; i++) { const d = Math.hypot(path[i][0] - p[0], path[i][1] - p[1]), k = d > left ? left / d : 1; p = [p[0] + (path[i][0] - p[0]) * k, p[1] + (path[i][1] - p[1]) * k]; left -= d; }
+  return Math.hypot(p[0] - from[0], p[1] - from[1]) < 0.9 ? null : Math.atan2(p[1] - from[1], p[0] - from[0]) + ride.rot;
+}
 // UN JUEGO DE LA FERIA (`game/feriaVisit.js`): detrás de uno hasta la plataforma, de frente al sentarse, y a los ojos de
 // quien va sentado, que se ladean y se voltean con el juego. Con movimiento reducido, sólo de afuera.
 function feriaPose(walk, trip, dt) {
@@ -159,12 +165,11 @@ function feriaPose(walk, trip, dt) {
   // esperando el turno, la cámara es de quien juega: gira alrededor de uno con el dedo
   if (stage === "walk" && trip.there) { want = personArm(walk, actor.ang + MOUNT.sideDeg * RAD + trip.wait.yaw); want.pitch = Math.max(-1.2, Math.min(0.2, want.pitch - trip.wait.pitch)); }
   else if (stage === "enter" || stage === "walk") want = personArm(walk, actor.ang + MOUNT.sideDeg * RAD * (stage === "walk" ? 1 : 0.4));
-  else if (stage === "away") {
+  else if (stage === "away" || (leaving && trip.k < MOUNT.offK)) {   // (ya casi de pie, se va acomodando: si no, se quedaba quieta y arrancaba de golpe)
     // viene caminando hacia la cámara; si le toca subir gradas, de costado: de frente, el ojo quedaría metido debajo de ellas
     const climbs = trip.path.slice(trip.leg.step, trip.leg.step + 3).some((p) => p[2] > (trip.leg.h || 0) + 0.15);
-    let ahead = actor.ang;
-    // en la pista de los chocones, de cara a la salida: girando con cada paso, el ojo se metía entre los postes de la orilla
-    if (trip.drive) { const at = trip.path.at(-3), [x, y] = toWorld(trip.ride, at); if (Math.hypot(x - actor.x, y - actor.y) > 3 * ppm) ahead = Math.atan2(y - actor.y, x - actor.x); }
+    // de cara al tramo que sigue y no a cada paso: en las esquinas del camino la cámara iba y venía
+    const ahead = (trip.heading = headingAhead(trip, actor) ?? trip.heading ?? actor.ang);
     want = personArm(walk, ahead + (climbs ? Math.PI / 2 : Math.PI));
   }
   else {

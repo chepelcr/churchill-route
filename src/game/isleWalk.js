@@ -79,8 +79,6 @@ export function isleFooting(x, y, z, body) { const p = onIsle(x, y); return p ? 
 /** EL ISLOTE pegado a la feria se pisa con el tablado: ¿estorban ahí su baranda (`islet.ring`, abierta en cada paso), una mata o una piedra? */
 export function isletFooting(x, y, body) {
   const p = toIsle(x, y), Y = I.islet; if (!p || !inIslet(W.FERIA?.[0], x, y)) return true;
-  // la góndola sale del islote bajita: debajo de ella no se para nadie
-  const O = isleOf(V).cableNear(...p, 2.7 + body); if (O && O.q.p[2] - FERIA.teleferico.view3d.cabin.bellyM < 2.2) return false;
   if (Y.gaps.some(([u, v, m]) => hypot(p[0] - u, p[1] - v) < m)) return true;
   for (const r of [Y.ring, ...Y.necks.flatMap(([u, m, from]) => [-1, 1].map((e) => [from, Y.neckV[1]].map((v) => [u + e * m, v])))]) for (let i = 0; i < r.length - (r === Y.ring ? 0 : 1); i++) if (toLine(p, r[i], r[(i + 1) % r.length]) < RAIL_M) return false;
   return !solidsNear(...p).some((s) => (s[4] ? inTree(V, s[4], ...p, Y.topM) : hypot(p[0] - s[0], p[1] - s[1]) < s[2] + body));

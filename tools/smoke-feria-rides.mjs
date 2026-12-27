@@ -21,6 +21,7 @@ const rows = await page.evaluate(async (only) => {
   Game.setAttract(false); Game.startExplore({ x: F.entrance.x, y: F.entrance.y - 60 });
   const [{ updateParkWalk, feriaFooting }, V, { newGait }, { economy }, R, { attractionContact }, G, { gatesOf }, { gateK }, { pedestrians }, life, { floorAt }] = await Promise.all(
     ["parkWalk", "feriaVisit", "gait", "economy", "feriaRides", "attractionContact", "feriaGuests", "feriaGates", "feriaMotion", "state", "feriaLife", "feriaTrip"].map((m) => import(m === "gait" ? "/src/avatar/index.js" : `/src/game/${m}.js`)));
+  const { toIsle } = await import("/src/game/isleWalk.js"), { isleCrowd } = await import("/src/game/isleLife.js");
   await W.ready((F.x0 + F.x1) / 2, (F.y0 + F.y1) / 2, 1600, 1200);
   s.paused = true; s.p.x = F.x0 - 400;
   const ppm = W.PX_PER_M, out = [];
@@ -86,8 +87,10 @@ const rows = await page.evaluate(async (only) => {
       if (!ok) { row.bad.push("no se montó"); out.push(row); s.parkWalk = null; s.paused = true; continue; }
       row.paid = coins - economy.coins; row.seat = trip.seat;
       let last = null, travel = 0, top = 0, flip = 1, feet = null;
+      // vos salís de primero: nadie te atraviesa, ni caminando ni cuando ya quedaste parado
+      const touch = (when) => { const me = walk.actor, z = floorAt(me.x, me.y) + walk.footHeightM; for (const pe of life.feriaLife()?.people || []) { if (pe.hidden) continue; const d = Math.hypot(pe.x - me.x, pe.y - me.y) / ppm; if (d < (row.near ?? 9) && Math.abs(floorAt(pe.x, pe.y) + (pe.foot || 0) - z) < 1.5) { row.near = +d.toFixed(2); row.nearIn = `${when} ${trip.ride.form} ${pe.trek ? "sendero" : pe.queued ? "fila" : pe.loose ? "suelto" : "saliendo"}`; } } };
       for (let i = 0; i < 15000 && walk.visit; i++) {
-        world(dt); updateParkWalk(dt);
+        world(dt); updateParkWalk(dt); if (trip.stage === "away") touch("saliendo");
         // el martillo y el carrusel preguntan por cuál carro o carreta: se prueban todos
         const sides = V.sideChoice(trip); if (sides) V.chooseSide(walk, row.side = sides[q % sides.length]);
         // esperando, de cara a la entrada y con la cámara suelta
@@ -114,6 +117,10 @@ const rows = await page.evaluate(async (only) => {
         if (Math.hypot(walk.actor.x - p[0], walk.actor.y - p[1]) / ppm > far) { row.bad.push("se fue volando"); break; }
       }
       Game.setParkWalkStick(0, 0);
+      { const f = G.lineOf(A.id); let i = 0; for (; i < 900 && walk.trail; i++) { world(dt); updateParkWalk(dt); touch("sendero"); } row.trailS = +(i * dt).toFixed(1); if (i) row.end = toIsle(walk.actor.x, walk.actor.y).map((n) => +n.toFixed(1));
+        for (i = 0; i < 360; i++) { world(dt); updateParkWalk(dt); touch("parado"); } row.wait = f.movers.filter((m) => m.dir === "out").length + isleCrowd().filter((p) => p.trek.halt).length;
+        if (row.near < 0.6) row.bad.push(`alguien te pasó por encima (${row.near} m, ${row.nearIn})`);
+        const goal = row.to === "isla" ? [-44.5, 25.2] : A.kind === "tuca" ? [-162, 45.4] : null; if (goal && !(Math.hypot(row.end?.[0] - goal[0], row.end?.[1] - goal[1]) < 1)) row.bad.push("la salida no llega al final del sendero"); }
       row.s = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +v.toFixed(1)]));
       row.travelM = Math.round(travel); row.topM = +top.toFixed(1); row.flip = +flip.toFixed(2); row.bumps = trip.bumped;
       if (!row.in || !row.out && row.to !== "isla") row.bad.push("no usó las dos puertas");

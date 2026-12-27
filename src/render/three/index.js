@@ -411,7 +411,8 @@ export function setupPerspective(canvas) {
     // la vista del juego en 3D mira a plomo un rectángulo conocido: se trae y se recolecta sólo eso, sin niebla
     const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12
       : onGround() ? WALK_COLLECT_R : COLLECT_R;
-    groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView);
+    const walk = state.parkWalk, led = walk && (walk.intro && !walk.intro.hold || walk.handoff || walk.phase !== "walking" || ["leave", "away"].includes(walk.visit?.stage));
+    groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView, { calm: !!led, rush: !!walk?.intro?.hold });
     groundDetail.setDrivingSurface(floorWeight, frame, tSeconds);
     sea.update(focusX, focusY, worldView ? reachM : range, tSeconds, haze > 0 ? sky3d.horizon : null);
     feriaDeck.update(focusX, focusY, false);

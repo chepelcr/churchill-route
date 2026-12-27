@@ -102,3 +102,13 @@ test("la puerta de la góndola gira en su canto y se abre hacia la plataforma, n
   assert.ok(Math.hypot(tip(0)[0] + at[0], tip(0)[1] - at[1]) < 0.01, "cerrada tapa el hueco");
   for (const k of [0.2, 0.5, 1]) assert.ok(tip(k)[1] > at[1] + 0.2, "se abre hacia afuera"); assert.ok(tip(1)[0] > at[0] - 0.05, "y deja libre todo el paso");
 });
+
+test("la cerca de la estación encierra a las góndolas mientras van bajitas, y se choca justo donde está dibujada", async () => {
+  const { attractionContact } = await import("../src/game/attractionContact.js"), L = cableLoop(V), C = V.cabin, Y = V.gates.yardM, ppm = 3.125, A = { kind: "teleferico", x: 0, y: 0, ang: 0, r: 10 };
+  const hit = (u, v, pad = 0) => !!attractionContact(A, { x: u * ppm, y: v * ppm }, pad * ppm, ppm);
+  for (let s = -40; s < 40; s += 0.25) {
+    const { p, f } = L.at((s + L.L) % L.L); if (p[2] - C.bellyM > 2.1) continue;   // por encima de la cabeza
+    for (const x of [-1, 0, 1]) for (const y of [-1, 1]) assert.ok(hit(p[0] + f[0] * x * C.halfM[0] - f[1] * y * C.halfM[1], p[1] + f[1] * x * C.halfM[0] + f[0] * y * C.halfM[1]), `la góndola se sale de la cerca a ${s} m`);
+  }
+  Y.forEach((a, i) => { const b = Y[(i + 1) % Y.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; assert.ok(!hit(m[0] + n[0] * 0.6, m[1] + n[1] * 0.6, 0.5) && hit(m[0] + n[0] * 0.4, m[1] + n[1] * 0.4, 0.5) && hit(m[0] - n[0] * 0.4, m[1] - n[1] * 0.4), `el tramo ${i} no choca donde está`); });
+});

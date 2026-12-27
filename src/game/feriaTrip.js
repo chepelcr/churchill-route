@@ -31,7 +31,7 @@ export function follow(who, ride, leg, points, dt, paceK = 1) {
   const goal = points[leg.step];
   if (!goal) return true;
   const { actor } = who, at = toRide(ride, actor), h = leg.h ?? 0, du = goal[0] - at[0], dv = goal[1] - at[1], d = hypot(du, dv);
-  const slow = Math.abs((goal[2] || 0) - h) > 0.02 ? RIDES.climbK : 1, go = RIDES.walkMS * paceK * slow * dt, k = d <= go ? 1 : go / d;
+  const rise = Math.abs((goal[2] || 0) - h), slow = rise > 0.02 && rise > d * 0.15 ? RIDES.climbK : 1, go = RIDES.walkMS * paceK * slow * dt, k = d <= go ? 1 : go / d;
   const [x, y] = toWorld(ride, [at[0] + du * k, at[1] + dv * k]);
   leg.h = mix(h, goal[2] || 0, k);
   if (d > 0.02) actor.ang += turn(actor.ang, atan2(dv, du) + ride.rot) * min(1, dt * 10);

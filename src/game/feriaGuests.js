@@ -14,7 +14,7 @@ import { SEATS, brakeTo, gateK, gateKey, release, seatCount, seatFrame, setDoor,
 import { cabinS, cableLoop, stopRoom } from "./cableway.js";
 import { forkOf, gatesOf, queueMarks } from "./feriaGates.js";
 import { liveMotion, rideAt, topOf } from "./feriaRides.js";
-import { RIDES, floorAt, follow, headingOf, sitDown, toWorld, wayIn } from "./feriaTrip.js";
+import { RIDES, floorAt, follow, headingOf, sitDown, toRide, toWorld, wayIn } from "./feriaTrip.js";
 import { state } from "./state.js";
 
 const Q = RIDES.queue, { min, max, abs, hypot, atan2 } = Math, WALK = Q.walkMS / RIDES.walkMS;
@@ -57,12 +57,43 @@ function create(ride, M, footing, hire, isleOk) {
 // ── SUBIR Y BAJAR ──
 const lengthOf = (path) => path.reduce((n, p, i) => i ? n + hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0, 0);
 const laneOf = ({ V, S }, i) => S.deckOf?.(V, i) ?? 0;
+// ── TODOS EN FILA, Y VOS DE PRIMERO ──  `q`: cuánto le falta a cada quien para la salida (donde hay dos, hasta donde se separan)
+const tailOfWay = (ride, path) => { const K = forkOf(ride.V), i = K ? path.findIndex((p) => hypot(p[0] - K.at[0], p[1] - K.at[1]) < 0.01) : -1; return i < 0 ? 0 : lengthOf(path.slice(i)); };
+const restOf = (ride, actor, leg, path) => lengthOf([toRide(ride, actor), ...path.slice(leg.step)]) - tailOfWay(ride, path);
+const unitOf = ({ S, V }, i) => S.unit?.(i, V) ?? i;
+const walks = (o) => o.dir === "out" && o.k === 0;
+/** ¿Se queda sentado todavía? Sale después de vos, y sin parársele adelante a quien ya viene caminando. */
+function staysPut(f, m) {
+  const you = f.you, { ride } = m, S = ride.S;
+  if (you?.seat != null && (you.arrive || you.ride).A === ride.A) {
+    if (["ride", "brake", "leave"].includes(you.stage) && (you.stage === "leave" || !(S.steps || S.line) || unitOf(ride, you.seat) === unitOf(ride, m.seat))) return true;
+    if (you.stage === "away" && restOf(ride, state.parkWalk.actor, you.leg, you.path) + Q.behindM > m.q) return true;
+  }
+  return f.movers.some((o) => o !== m && walks(o) && o.ride === ride && laneOf(ride, o.seat) === laneOf(ride, m.seat) && o.q > m.q - 0.9 && o.q < m.q + Q.riseM);
+}
+const feetOf = (a, h) => floorAt(a.x, a.y) + (h || 0);
+/** ¿Tiene a alguien adelante, a menos de un paso? Se espera detrás: también detrás de vos, aunque ya hayás terminado de salir. */
+function behindSomeone(f, m) {
+  const { pe, ride } = m, near = (a, gap) => hypot(a.x - pe.x, a.y - pe.y) < gap * ppm;
+  if (f.movers.some((o) => o !== m && walks(o) && o.ride === ride && (o.q < m.q - 1e-3 || (Math.abs(o.q - m.q) <= 1e-3 && o.seat < m.seat)) && near(o.pe, Q.stepGapM))) return true;
+  const walk = state.parkWalk, me = walk?.actor; if (!me || !near(me, Q.behindM) || Math.abs(feetOf(me, walk.footHeightM) - feetOf(pe, pe.foot)) > 1.5) return false;
+  const you = f.you; if (you?.stage === "away" && you.ride.A === ride.A) return restOf(ride, me, you.leg, you.path) < m.q;
+  const goal = toWorld(ride, m.path[m.leg.step] || m.path.at(-1)), d = hypot(me.x - pe.x, me.y - pe.y) || 1, l = hypot(goal[0] - pe.x, goal[1] - pe.y) || 1;
+  return ((me.x - pe.x) * (goal[0] - pe.x) + (me.y - pe.y) * (goal[1] - pe.y)) / (d * l) > 0.2;
+}
+/** A qué paso podés ir por la salida (0…1): si alguien que ya venía bajando va adelante, detrás de él y sin pasarlo. */
+export function exitPace(trip) {
+  const f = lines.get(trip.id); if (!f || trip.stage !== "away") return 1;
+  const me = state.parkWalk.actor, q = restOf(trip.ride, me, trip.leg, trip.path); let k = 1;
+  for (const o of f.movers) if (walks(o) && o.ride.A === trip.ride.A && o.q < q) { const d = hypot(o.pe.x - me.x, o.pe.y - me.y) / ppm; k = min(k, max(0, (d - Q.stepGapM) / 1.2)); }
+  return k;
+}
 /** Quienes van en `seats` se levantan, en fila: por el portón pasa uno cada `stepS`. */
 function leaveSeats(ride, M, seats, isle) {
   const list = seats.filter((i) => M.seats[i]).map((seat) => {
     const pe = M.seats[seat], K = forkOf(ride.V); let path = wayIn(ride, seatOf(ride, M, seat), "out", Q.offM, M).reverse(), to = "feria";
     if (K && isle(pe, ride)) { path = [...path.slice(0, path.findIndex((p) => hypot(p[0] - K.at[0], p[1] - K.at[1]) < 0.01) + 1), ...K.to]; to = "isla"; } else if (ride.V.gates.outZ || ride.V.standZ) to = "isla";
-    return { dir: "out", ride, seat, pe, path, to, len: lengthOf(path), k: 1 };
+    const len = lengthOf(path), after = tailOfWay(ride, path); return { dir: "out", ride, seat, pe, path, to, len, after, q: len - after, k: 1 };
   }).sort((a, b) => a.len - b.len), eta = {};
   for (const m of list) { const q = `${laneOf(ride, m.seat)}${m.to}`; m.wait = max(0, (eta[q] ?? -1e9) + Q.stepS - m.len / Q.walkMS); eta[q] = m.wait + m.len / Q.walkMS; }
   return list;
@@ -77,8 +108,11 @@ const ready = (L) => L.queue[0]?.inLine;
 function move(f, M, dt, leave, hold = () => false) {
   for (const m of [...f.movers]) {
     const { ride, pe } = m, who = walker(pe), done = () => f.movers.splice(f.movers.indexOf(m), 1);
-    if (hold(m) || (m.wait -= dt) > 0) continue;
+    if (hold(m)) continue;
+    if (m.dir === "out" && m.k === 1 && staysPut(f, m)) { m.wait -= dt; continue; }
+    if ((m.wait -= dt) > 0) continue;
     if (m.dir === "out") {
+      if (m.k === 0) { m.q = restOf(ride, pe, m.leg, m.path); if (behindSomeone(f, m)) continue; }
       if (pe.hidden) { pe.hidden = false; M.seats[m.seat] = null; }
       if (m.k > 0) {
         m.k = max(0, m.k - dt / Q.boardS);
@@ -96,9 +130,8 @@ function move(f, M, dt, leave, hold = () => false) {
 }
 // ya se levantó y va por la segunda mitad de su camino: el campo que deja se puede ocupar
 const half = (m) => m.k === 0 && m.leg.step > m.path.length / 2;
-
-// …y ya va por el portón
-const gone = (m) => m.k === 0 && m.leg.step >= m.path.length - 2;
+// ya se paró y todavía va saliendo del carro
+const rising = (m) => m.dir === "out" && m.k < 1 && (m.k > 0 || m.leg.step < 3);
 
 /** LOS PORTONES Y LAS PUERTAS: abiertos mientras alguien los ocupe. `also(key)`: el portón que se pide además. */
 function doors(f, M, also = {}) {
@@ -152,8 +185,8 @@ function batch(f, M, dt, { leave, isle }) {
       if (!M.docked) return;
       f.movers = leaveSeats(ride, M, f.seats, isle); go("outs"); return;
     case "outs": {
-      // vos salís de último, ya con el camino libre: nadie te pasa por encima
-      if (ends(you) && wide(M, ride, "out") && f.movers.every(gone)) you.may = "out";
+      // vos salís de primero, y los demás detrás de vos (`staysPut`)
+      if (ends(you) && wide(M, ride, "out")) you.may = "out";
       move(f, M, dt, leave, () => !wide(M, ride, "out"));
       if (ends(you) || crossing(you)) return;
       if (S.apart ? f.movers.length || you?.stage === "away" : !f.movers.every(half)) return;
@@ -197,7 +230,7 @@ function wheel(f, M, dt, { leave, isle }) {
       f.path = wayIn(ride, seatOf(ride, M, f.now), "in", Q.offM, M); f.movers.push(...leaveSeats(ride, M, [f.now], isle)); f.idle = 0; go("swap"); return;
     case "swap": {
       const own = (m) => m.dir === "out" && (m.k > 0 || m.leg.step < 3);
-      if (ends(you) && you.seat === f.now && wide(M, ride, "out") && !f.movers.some(own)) you.may = "out";
+      if (ends(you) && you.seat === f.now && wide(M, ride, "out") && !f.movers.some(rising)) you.may = "out";
       if (waits(you) && you.seat == null && !f.movers.some((m) => m.dir === "in")) seatYou(M, you, f.now);
       const free = !f.movers.some(own) && !ends(you) && !crossing(you);
       if (waits(you) && you.seat != null && free && wide(M, ride, "in")) you.may = "in";
@@ -247,7 +280,7 @@ function cable(f, M, dt, { leave, isle, isleFull }) {
       for (const s of S) {
         const here = f.movers.filter((m) => m.ride === s.ride), out = here.some((m) => m.dir === "out" && (m.k > 0 || m.leg.step < 3)), me = waits(you) && at === s.s;
         if (you?.stage === "ride" && mine(s.c)) { you.arrive = s.ride; busy = true; }
-        if (ends(you) && you.seat >> 1 === s.c) { busy = true; if (wide(M, s.ride, "out") && !out) you.may = "out"; }
+        if (ends(you) && you.seat >> 1 === s.c) { busy = true; if (wide(M, s.ride, "out") && !here.some(rising)) you.may = "out"; }
         if (me && you.seat == null) { seatYou(M, you, 2 * s.c + 1); s.n++; }
         const open = !out && wide(M, s.ride, "in") && !(ends(you) || you?.stage === "leave");
         if (me && you.seat != null) { busy = true; if (open) you.may = "in"; }

@@ -16,6 +16,7 @@ export const contactR = (A) => (A.r || 24) * (AT.scaleByKind?.[A.kind] ?? 1);
  * ¿El punto `p` (px), con `padPx` de cuerpo, está adentro del juego `A`? El borde por donde sale y su normal, o null. */
 export function attractionContact(A, p, padPx, ppm) {
   const r = contactR(A), dx = p.x - A.x, dy = p.y - A.y, art = FERIA[A.kind], V = art?.view3d;
+  if (V?.gates?.yardM) return yardContact(A, art, V.gates.yardM, dx, dy, padPx, ppm);
   // su planta en px: la cerca con sus puertas (`gates.rectM`, metros) o la del arte (`deckK`, radios)
   const deck = V?.gates?.rectM?.map((m) => m * ppm) ?? V?.deckK?.map((k) => k * r);
   if (deck) {
@@ -37,4 +38,19 @@ export function attractionContact(A, p, padPx, ppm) {
   // en el centro exacto no hay normal por dónde salir: se escoge una, o el carro se va a NaN
   const nx = d2 > 1e-6 ? dx / d : 0, ny = d2 > 1e-6 ? dy / d : -1;
   return { x: A.x + nx * reach, y: A.y + ny * reach, nx, ny };
+}
+// una cerca de cualquier forma (`gates.yardM`, sus esquinas en metros): se choca donde está dibujada
+function yardContact(A, art, yard, dx, dy, padPx, ppm) {
+  const rot = (A.ang || 0) + FACING_OFFSET[art.facing || "+x"], c = Math.cos(rot), s = Math.sin(rot), u = (dx * c + dy * s) / ppm, v = (-dx * s + dy * c) / ppm;
+  let best = null, inside = false;
+  for (let i = 0, j = yard.length - 1; i < yard.length; j = i++) {
+    const [au, av] = yard[j], [bu, bv] = yard[i], eu = bu - au, ev = bv - av, k = Math.max(0, Math.min(1, ((u - au) * eu + (v - av) * ev) / (eu * eu + ev * ev))), q = [au + eu * k, av + ev * k], d = Math.hypot(u - q[0], v - q[1]);
+    if (!best || d < best.d) best = { q, d, e: [eu, ev] };
+    if ((av > v) !== (bv > v) && u < au + (v - av) / ev * eu) inside = !inside;
+  }
+  if (!inside && best.d >= padPx / ppm) return null;
+  // hacia afuera: del borde al punto, o al revés si ya está adentro; justo encima del borde, su normal
+  const k = (inside ? -1 : 1) / (best.d || 1), l = Math.hypot(...best.e), n = best.d > 1e-6 ? [(u - best.q[0]) * k, (v - best.q[1]) * k] : [best.e[1] / l, -best.e[0] / l];
+  const lu = best.q[0] * ppm + n[0] * padPx, lv = best.q[1] * ppm + n[1] * padPx;
+  return { x: A.x + lu * c - lv * s, y: A.y + lu * s + lv * c, nx: n[0] * c - n[1] * s, ny: n[0] * s + n[1] * c };
 }

@@ -19,6 +19,15 @@
       "hint": ""
     },
     {
+      "id": "warnInk",
+      "css": "--warn-ink",
+      "label": "Warning text",
+      "group": "Palette",
+      "type": "color",
+      "default": "#a32a17",
+      "hint": "El aviso de un error en la pantalla de la cuenta"
+    },
+    {
       "id": "coralLit",
       "css": "--coral-lit",
       "label": "Coral lit",

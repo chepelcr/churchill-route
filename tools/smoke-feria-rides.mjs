@@ -87,8 +87,8 @@ const rows = await page.evaluate(async (only) => {
       if (!ok) { row.bad.push("no se montó"); out.push(row); s.parkWalk = null; s.paused = true; continue; }
       row.paid = coins - economy.coins; row.seat = trip.seat;
       let last = null, travel = 0, top = 0, flip = 1, feet = null;
-      // vos salís de primero: nadie te atraviesa, ni caminando ni cuando ya quedaste parado
-      const touch = (when) => { const me = walk.actor, z = floorAt(me.x, me.y) + walk.footHeightM; for (const pe of life.feriaLife()?.people || []) { if (pe.hidden) continue; const d = Math.hypot(pe.x - me.x, pe.y - me.y) / ppm; if (d < (row.near ?? 9) && Math.abs(floorAt(pe.x, pe.y) + (pe.foot || 0) - z) < 1.5) { row.near = +d.toFixed(2); row.nearIn = `${when} ${trip.ride.form} ${pe.trek ? "sendero" : pe.queued ? "fila" : pe.loose ? "suelto" : "saliendo"}`; } } };
+      // vos salís de primero: nadie te atraviesa, ni caminando ni cuando ya quedaste parado (quien sigue en su asiento, al lado de tu paso, no cuenta)
+      const touch = (when) => { const me = walk.actor, z = floorAt(me.x, me.y) + walk.footHeightM; for (const pe of life.feriaLife()?.people || []) { if (pe.hidden || pe.rider || pe.basis) continue; const d = Math.hypot(pe.x - me.x, pe.y - me.y) / ppm; if (d < (row.near ?? 9) && Math.abs(floorAt(pe.x, pe.y) + (pe.foot || 0) - z) < 1.5) { row.near = +d.toFixed(2); row.nearIn = `${when} ${trip.ride.form} ${pe.trek ? "sendero" : pe.queued ? "fila" : pe.loose ? "suelto" : "saliendo"}`; } } };
       for (let i = 0; i < 15000 && walk.visit; i++) {
         world(dt); updateParkWalk(dt); if (trip.stage === "away") touch("saliendo");
         // el martillo y el carrusel preguntan por cuál carro o carreta: se prueban todos

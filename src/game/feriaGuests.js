@@ -200,7 +200,7 @@ function batch(f, M, dt, { leave, isle }) {
         if (you.seat == null) { const i = yours(S.mine != null ? [S.mine] : f.todo); if (i != null) { seatYou(M, you, i); f.todo = f.todo.filter((q) => q !== i); f.gap = Q.leadS; } }
         if (you.seat != null && wide(M, ride, "in")) you.may = "in";
       } else f.gap -= dt;
-      const next = f.todo.length - 1, first = waits(you) && (you.seat != null || (S.sides && f.todo.length));
+      const next = f.todo.length - 1, first = waits(you) && (you.seat != null || (S.sides && !you.side && f.todo.length));   // (escogido el carro, si ya no tiene campo se sigue sin vos hasta la próxima vuelta)
       f.idle = next >= 0 && !ready(f) ? f.idle + dt : 0;
       if (!first && next >= 0 && ready(f) && f.gap <= 0 && wide(M, ride, "in")) { f.movers.push(enterSeat(f, M, f.todo.shift())); f.gap = Q.stepS / (S.deckOf ? 2 : 1); }
       move(f, M, dt, leave, (m) => !wide(M, ride, m.dir));

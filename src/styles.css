@@ -36,6 +36,7 @@
      for either is dropped rather than crashing, exactly as it was already
      being ignored. */
   --coral: #F36451;
+  --warn-ink: #a32a17;
   --coral-lit: oklch(0.68 0.20 30);
   --hot: oklch(0.66 0.25 0);
   --gold: #FACB3A;
@@ -1540,7 +1541,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   border: 2px solid var(--lrc-gold); border-radius: var(--lrc-panel-radius);
 }
 .account-page .center-stack :is(.profile-note, .account-or) { color: inherit; opacity: 0.8; }
-.account-page .center-stack .profile-note.warn { color: #a32a17; opacity: 1; font-weight: 600; }
+.account-page .center-stack .profile-note.warn { color: var(--warn-ink); opacity: 1; font-weight: 600; }
 .account-page a.btn { text-decoration: none; }
 .account-page .profile-ask { font: 500 16px/1.4 var(--font-ui); }
 :is(.account-page, .profile-page) .title-tools .tool-pill { font: 600 14px var(--font-ui); padding-inline: 14px; }

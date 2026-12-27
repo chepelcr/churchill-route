@@ -12,6 +12,7 @@ import { attractionContact } from "./attractionContact.js";
 import { djLevel } from "./djSound.js";
 import { feriaSounds, isleSounds } from "./feriaSound.js";
 import { isleLevel } from "./isleWalk.js";
+import { hitsCoastRail } from "./coastRails.js";
 import { advanceAutoPark } from "./faroPark.js";
 import { PARK_DESTINATION, maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting, feriaFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
@@ -106,14 +107,6 @@ function collideBuilding(p, b) {
   return true;
 }
 
-// OLAS on the muelles. You are out over the gulf on a deck with water on both
-// sides, so the surf should be the loudest thing there — it is the one calm
-// spot on the map, and it is worth making it feel like one.
-//
-// Deck class alone is not enough: class 5 is also the Mata de Limón bridge and
-// the causeway, which are over an estuary, not the sea. So the level comes from
-// how far ALONG a muelle you are: 0 at the landward end, full out at the sea
-// end, which also gives the ramp something to do as you drive out.
 const CAR_PAD_PX = 9;   // medio carro: lo que el centro del jugador se queda afuera del borde
 
 // SALIR REBOTADO de algo que no se estampa —un juego de la feria, el árbol de la temporada—: al borde del
@@ -139,33 +132,6 @@ function bounceOff(p, hit, AT) {
   }
 }
 
-function surfLevel(p, surf) {
-  if (surf !== SURFACE.BRIDGE) return 0;
-  let best = 0;
-  // ARCLENGTH ALONG THE MUELLE, whichever one you are on and however it bends:
-  // 0 at the shore end, 1 at the sea end. Both piers are polylines now, so this
-  // is the same projection per segment rather than one case per singleton.
-  for (const P of W.PIERS) {
-    const pts = P.pts;
-    let run = 0, total = 0;
-    for (let i = 0; i < pts.length - 2; i += 2) {
-      total += Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]);
-    }
-    for (let i = 0; i < pts.length - 2; i += 2) {
-      const ax = pts[i], ay = pts[i + 1], bx = pts[i + 2], by = pts[i + 3];
-      const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
-      const t = ((p.x - ax) * dx + (p.y - ay) * dy) / l2;
-      const qx = ax + dx * t, qy = ay + dy * t;
-      if (t >= -0.1 && t <= 1.1 && Math.hypot(p.x - qx, p.y - qy) < P.w) {
-        const along = (run + Math.max(0, Math.min(1, t)) * Math.sqrt(l2)) / Math.max(1, total);
-        best = Math.max(best, Math.min(1, Math.max(0, along)));
-      }
-      run += Math.sqrt(l2);
-    }
-  }
-  return best;
-}
-
 export function update(dt) {
   if (state.paused || state.over) return;
   tickEditorBoosts(dt, state);
@@ -174,7 +140,7 @@ export function update(dt) {
   if (showOwnsFrame()) {
     // LA FUNCIÓN DEL NACIMIENTO tiene la cámara: la partida espera donde quedó y el puerto sigue vivo alrededor
     // con el telón bajando, la música de la villa se va con él
-    sfx.villaRadio(state.nativityShow.phase === "out" ? musicLevel(state.parkWalk?.actor || state.p, !state.parkWalk) * (1 - pealHush()) : 0); sfx.radioStop(); sfx.dj(0); sfx.waves(state.nativityShow.phase === "stay" ? 0.5 : 0);
+    sfx.villaRadio(state.nativityShow.phase === "out" ? musicLevel(state.parkWalk?.actor || state.p, !state.parkWalk) * (1 - pealHush()) : 0); sfx.radioStop(); sfx.dj(0);
     sfx.engine(0, false, state.vehicleKey); sfx.drift(0); sfx.iceCream(false);
     const at = showCamera();
     state.cam.x = at.x; state.cam.y = at.y;
@@ -194,8 +160,6 @@ export function update(dt) {
     const actor = updateParkWalk(dt);
     // el set del DJ, desde donde está parado quien camina; la radio es del vehículo
     const aboard = walk.visit?.feria && walk.visit.stage !== "walk" ? walk.visit.id : null;
-    // el mar de los menús (y el del muelle) se calla: a pie suena sólo el ambiente del lugar
-    sfx.waves(0);
     if (!state.arriving) {
       // en la isla el set se apaga y suenan sus parlantes: el mar, el bosque, la caverna
       const set = djLevel(actor) * isleSounds({ x: actor.x, y: actor.y, isleZ: walk.isleZ }, dt, aboard);
@@ -943,9 +907,6 @@ export function update(dt) {
   }
   sfx.fountain(fdist < 220 ? Math.max(0, Math.min(1, (220 - fdist) / 160)) : 0);
   sfx.pool(pdist < 340 ? Math.max(0, Math.min(1, (340 - pdist) / 240)) : 0);
-  // OLAS: out on a muelle, and the whole time you are at sea on a ferry — the
-  // crossing IS the calm moment, so it gets the loudest surf on the map.
-  sfx.waves(crossing ? 1 : surfLevel(p, surf));
   // DJ URTECH, frente a La Takería. Audible much further out than the pool
   // is — because that is what a sound system on the Paseo does — and the level
   // opens his lowpass as well as his gain, so from down the street you get the
@@ -1202,7 +1163,7 @@ function crowdFree(pe, x, y) {
   if (pe.stroll) return strollFree(pe, x, y);
   if (pe.villaGuest) return parkFooting(x, y);
   if (pe.feriaGuest) return fairFree(pe, x, y);
-  return (pe.cls || PED_CLS).includes(W.surfaceAt(x, y));
+  return (pe.cls || PED_CLS).includes(W.surfaceAt(x, y)) && !hitsCoastRail(x, y, 0.58);
 }
 const crowdWalking = (pe) => pe.pet ? !(pe.pause > 0) : pe.stroll ? !(pe.stroll.wait > 0) : !(pe.wait > 0) && !pe.stationary;
 

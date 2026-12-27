@@ -237,6 +237,7 @@ export function setupPerspective(canvas) {
   // (nunca más de ~140 m adelante). Ahí se traen los mosaicos y ahí se recolecta lo que se levanta
   function focusOf(shot, p) {
     if (!shot?.eye) return [p.x, p.y];
+    if (shot.inShaft) return [shot.aim[0], shot.aim[1]];
     const [ex, ey, ez] = shot.eye, [ax, ay, az] = shot.aim, dz = az - ez;
     const flatM = Math.hypot(ax - ex, ay - ey) / W.PX_PER_M, ahead = onGround() ? WALK_FOCUS_M : 140;
     let k = dz < -1e-3 ? (W.groundZAt(ax, ay) - ez) / dz : ahead / Math.max(1, flatM);
@@ -327,8 +328,12 @@ export function setupPerspective(canvas) {
   function draw(frame, amount, dt, shot, tSeconds = 0, screenAtmosphere = 0, fromMixed = false) {
     const { p } = state;
     const [focusX, focusY] = focusOf(shot, p);
+    // La torre está cerrada entre la puerta y la linterna. Se conservan
+    // los mosaicos ya cargados para la salida, sin generarlos a espaldas del muro.
+    const enclosed = !!shot?.inShaft;
     if (mixedShown) showWorldGround(true);
-    if (lost || !stream(focusX, focusY)) {
+    if (groundDetail.group.visible === enclosed) showTerrain(!enclosed);
+    if (lost || (!enclosed && !stream(focusX, focusY))) {
       hide();
       return false;
     }
@@ -409,11 +414,17 @@ export function setupPerspective(canvas) {
     sun.shadow.intensity = Math.max(clamp((ray.shadowAlpha || 0) / EFFECTS.sunShadow.alphaAtNoon * 2.2, 0, 1) * clamp(sunlight(), 0, 1) * (1 - mapWeight), moonShade * MOON.shade);
     materials.veiled.opacity = veilAlpha();
     // la vista del juego en 3D mira a plomo un rectángulo conocido: se trae y se recolecta sólo eso, sin niebla
-    const reachM = worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12
+    const reachM = enclosed ? 12 : worldView ? Math.hypot(frame.worldWidth, frame.worldHeight) / 2 / W.PX_PER_M + 12
       : onGround() ? WALK_COLLECT_R : COLLECT_R;
-    groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView);
-    groundDetail.setDrivingSurface(floorWeight, frame, tSeconds);
-    sea.update(focusX, focusY, worldView ? reachM : range, tSeconds, haze > 0 ? sky3d.horizon : null);
+    const trip = state.parkWalk?.visit;
+    // Iriria tiene su propio suelo 3D. En marcha no se vuelve a hornear a
+    // 1536 px el terreno del mapa que queda debajo del tren y de la isla.
+    const riding = trip?.ride?.form === "coaster" && trip.stage === "ride";
+    if (!enclosed) {
+      if (!riding) groundDetail.update(focusX, focusY, tSeconds, worldView ? reachM : undefined, !worldView);
+      groundDetail.setDrivingSurface(floorWeight, frame, tSeconds);
+      sea.update(focusX, focusY, worldView ? reachM : range, tSeconds, haze > 0 ? sky3d.horizon : null);
+    }
     feriaDeck.update(focusX, focusY, false);
     // la niebla se abre con `haze`: ninguna en la vista del juego, entera en la cámara libre; la del chofer (sin ojo
     // propio) la lleva siempre
@@ -487,7 +498,7 @@ export function setupPerspective(canvas) {
       } else paint();
       // el espejo va al final: lee las sombras de este cuadro y sirve para el que sigue
       const EX = camera.position.x * W.PX_PER_M, EY = camera.position.z * W.PX_PER_M;
-      if (post && Q.reflect && sea.near(EX, EY, EFFECTS.view3d.mirror.nearM)) mirror.update(turn, scene, camera, sea.levelAt(EX, EY), (on) => { sea.show(!on); collector.people.visible = !on; });   // (la gente no se reflejaba a lo que se ve, y era lo más caro del espejo)
+      if (!enclosed && post && Q.reflect && sea.near(EX, EY, EFFECTS.view3d.mirror.nearM)) mirror.update(turn, scene, camera, sea.levelAt(EX, EY), (on) => { sea.show(!on); collector.people.visible = !on; });   // (la gente no se reflejaba a lo que se ve, y era lo más caro del espejo)
       else mirror.off();
     } else { lookUniforms.uLookK.value = 0; renderer.render(scene, camera); }
     pace.tick(gap, performance.now() - began, 1000 / tuning.frameRateCap());
@@ -505,11 +516,14 @@ export function setupPerspective(canvas) {
 
   // ———————————————————————— EL MUNDO MIXTO ————————————————————————
   let mixedShown = false;
-  function showWorldGround(on) {
-    mixedShown = !on;
+  function showTerrain(on) {
     if (!on && groundDetail.group.visible) groundDetail.setDrivingSurface(0);
     for (const g of resident.values()) g.visible = on;
     groundDetail.group.visible = on; sea.show(on);
+  }
+  function showWorldGround(on) {
+    mixedShown = !on;
+    showTerrain(on);
     // EN EL MUNDO MIXTO LA ESCENA NO CALCULA SOMBRAS: las de lo 3D las pinta el lienzo de abajo (`flatShadows`),
     // como siempre. Un mapa de sombras más un piso que las reciba a pantalla completa costaban ~27 ms por cuadro
     // rasterizando por software, y en un teléfono ese piso es relleno de pantalla entera
@@ -540,6 +554,10 @@ export function setupPerspective(canvas) {
     if (lost) { hide(); return false; }
     fit(frame);
     showWorldGround(false);
+    // Un solo trozo: aprovechar la maniobra de parqueo para tener listo el
+    // suelo del cajón antes de iniciar el descenso de la cámara.
+    const spot = state.autoPark?.spot;
+    if (spot) groundDetail.update(spot.x, spot.y, tSeconds, 0);
     camera.position.set(...surfacePoint(...pose.eye));
     camera.up.set(pose.up[0], pose.up[2], pose.up[1]);
     if (Math.abs(camera.fov - pose.fovDeg) > 1e-3) { camera.fov = pose.fovDeg; camera.updateProjectionMatrix(); }

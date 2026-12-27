@@ -1,6 +1,7 @@
 // Game facade + main loop. Wires the simulation (physics) to the render
 // backend and exposes the public API the React UI drives. Also mirrors the
 // facade onto window.Game for the dev tweaks/deck host and debugging.
+import { updateSurf } from "./surf.js";
 import { sfx } from "./audio.js";
 import { collideGates, gateLeaves, gateOpen, worldGates } from "./gates.js";
 import { state, traffic, pedestrians, gulls, boats, schools, animals } from "./state.js";
@@ -67,6 +68,7 @@ function loop(t) {
   if (state.running) {
     const steps = Math.max(1, Math.ceil(dt / SUBSTEP));
     for (let k = 0; k < steps; k++) update(dt / steps);
+    updateSurf(t / 1000);
   } else if (state.attract) attractTick(Math.min(0.05, dt));
   if (prof) prof.update = (prof.update || 0) + performance.now() - updateStarted;
   // EL RENDERER CUENTA EN SEGUNDOS, igual que el sim. `t` viene de rAF en

@@ -1,4 +1,4 @@
-import { faroRoof } from "../../game/faroWalk.js";
+import { faroRoof, stairPose } from "../../game/faroWalk.js";
 import { trampolineAt } from "../../game/faroPlay.js";
 import { isleRoof } from "../../game/isleWalk.js";
 import { deckRise } from "../../domain/feriaDeck.js";
@@ -120,7 +120,9 @@ export function gamePose(frame) {
  */
 export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const trip = walk.visit, mounted = trip && (trip.feria || (trip.ride && trip.center && !reducedMotion));
-  const view = walkerPose(frame, walk, reducedMotion, dt);
+  // Mientras manda la atracción no hace falta sondear la ladera paso a paso
+  // con una segunda cámara a pie. Se vuelve a calcular al bajar.
+  const view = !mounted || !trip.cam ? walkerPose(frame, walk, reducedMotion, dt) : null;
   if (!mounted) {
     // al bajarse, la cámara vuelve a ser de quien camina sin saltar
     const H = walk.handoff;
@@ -273,6 +275,13 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   // de los pies al pelo ocupa a lo sumo `fillK` del alto de la pantalla; sólo el pellizco acerca más que eso
   const topM = walkerTopM(), fitM = topM / 2 / Math.tan(C.fovDeg * C.fillK * RAD / 2);
   const wantM = Math.min(C.maxDistM, Math.max(C.minDistM, Math.max(fitM, C.backM / (tuning.zoom || 1)) / (gameState.walkZoom || 1)));
+  const stairs = walking && stairPose(walk, topM, gameState.walkZoom || 1);
+  if (stairs) {
+    // En ambos descansillos el resorte parte del último ojo del caracol.
+    const [x, y, z] = stairs.eye;
+    walk.cam = { x, y, z, vx: 0, vy: 0, dist: Math.hypot(x - actor.x, y - actor.y), fov: stairs.fovDeg };
+    return { blend: 1, pose: stairs };
+  }
   const transitionRoom = walking ? 0 : Math.sin(Math.PI * walk.progress);
   const back = (wantM + 2 * transitionRoom) * Math.cos(walk.cameraPitch) * ppm;
   let limit = back;

@@ -18,6 +18,7 @@ import { roamOf, watchMatch } from "./matches.js";
 import { newFlock, newLoner, scaleGulls } from "./gulls.js";
 import { clearToCross, makeSidewalks } from "./sidewalks.js";
 import { makeSignals } from "./signals.js";
+import { hitsCoastRail } from "./coastRails.js";
 import { inStrollPlace, maintainStrollers } from "./strollers.js";
 import { inParkVisit, parkFooting } from "./parkWalk.js";
 import { tunnelAt, tunnelHalfWidth } from "./municipalTunnel.js";
@@ -355,7 +356,7 @@ const stepPhase = (pe, dt) => Math.abs(pe.v || 0) * dt / W.PX_PER_M * (2 * Math.
 function onAcera(r, s, off) {
   const pt = roadPointAt(r, s);
   const x = pt.x - Math.sin(pt.ang) * off, y = pt.y + Math.cos(pt.ang) * off;
-  return WALKER_GROUND.includes(W.surfaceAt(x, y)) && !onFaroIsle(x, y, 0.3);
+  return walkable(x, y);
 }
 // LA GENTE VA A ALGÚN LADO (`sidewalks.js`): camina por su acera, en la esquina dobla o cruza hacia donde va, respeta el semáforo y no se
 // lanza a media cuadra. `state.p` cuenta como un carro más mientras se maneja
@@ -365,7 +366,7 @@ function acerasRun(r, s, off, most) {
   let run = 0; for (const d of [-1, 1]) for (let q = 8; q <= most && s + q * d > 4 && s + q * d < r.len - 4 && onAcera(r, s + q * d, off); q += 8) run += 8;
   return run;
 }
-const walkable = (x, y) => WALKER_GROUND.includes(W.surfaceAt(x, y)) && !onFaroIsle(x, y, 0.3);
+const walkable = (x, y) => WALKER_GROUND.includes(W.surfaceAt(x, y)) && !onFaroIsle(x, y, 0.3) && !hitsCoastRail(x, y, 0.58);
 const SIDEWALKS = makeSidewalks({ offOf: OFF_OF, walk: walkable, roads: (x0, y0, x1, y1) => { const out = new Set(); for (const t of W.visibleTiles(x0, y0, x1, y1)) for (const r of t.roads) out.add(r); return out; } });
 let _signals = null;
 /** Los semáforos del mundo (`signals.js`), armados la primera vez que hay calles alrededor. */
@@ -1001,7 +1002,7 @@ function maintainSurfaceCrowds() {
     while (n < target && guard++ < target * 3) {
       const p = sampleNear(_cam.x, _cam.y, classes, SPAWN_MIN, SPAWN_R);
       if (!p) break;          // no such ground near the camera: nowhere to be
-      if (inStrollPlace(p.x, p.y)) continue;
+      if (inStrollPlace(p.x, p.y) || hitsCoastRail(p.x, p.y, 0.58)) continue;
       // A THIRD OF THEM ARE NOT GOING ANYWHERE. A beach where everybody is
       // walking reads as a corridor; the towels and the people sitting on the
       // bancas are what make it read as a place people are AT.
@@ -1137,7 +1138,7 @@ function shoreLine(x, y) {
 }
 const BEARINGS = [0, 0.35, -0.35, 0.7, -0.7, 1.2, -1.2, 1.7, -1.7];
 export function advancePromenade(pe, dt, classes) {
-  const free = (x, y) => classes.includes(W.surfaceAt(x, y)) && !onFaroIsle(x, y, 0.3), look = 2.2 * W.PX_PER_M;
+  const free = (x, y) => classes.includes(W.surfaceAt(x, y)) && !onFaroIsle(x, y, 0.3) && !hitsCoastRail(x, y, 0.58), look = 2.2 * W.PX_PER_M;
   pe.lineT = (pe.lineT ?? 0) - dt;
   if (pe.lineT <= 0) {   // cada tanto se vuelve a mirar hacia dónde corre la costa, sin cambiar de sentido
     pe.lineT = 6 + Math.random() * 6; const a = shoreLine(pe.x, pe.y) ?? pe.line ?? pe.ang; pe.way ??= Math.random() < 0.5 ? 1 : -1;
@@ -1152,7 +1153,7 @@ export function advancePromenade(pe, dt, classes) {
 export function advanceOnSurface(e, dt, classes, turnChance = 0.01) {
   const step = e.v * dt;
   const nx = e.x + Math.cos(e.ang) * step, ny = e.y + Math.sin(e.ang) * step;
-  const free = (x, y) => classes.includes(W.surfaceAt(x, y)) && !(e.kind && onFaroIsle(x, y, 0.3));
+  const free = (x, y) => classes.includes(W.surfaceAt(x, y)) && !(e.kind && onFaroIsle(x, y, 0.3)) && !hitsCoastRail(x, y, 0.58);
   if (free(nx, ny)) {
     e.x = nx; e.y = ny;
     if (Math.random() < turnChance) e.ang += (Math.random() - 0.5) * 0.6;

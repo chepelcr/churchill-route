@@ -52,3 +52,26 @@ test("las islas de arena y de palmas no se pisan, y el abanico entre ellas queda
   for (let u = 6; u < 40; u++) assert.ok(!bedHit(u, 0, 0.6), `el abanico a ${u} m`);
   assert.ok(FARO.grounds.isle.hM > 0.2 && FARO.grounds.isle.hM < 0.6);
 });
+
+test("el cuerpo entero cabe bajo el dintel y bajo la losa, incluso en el último escalón", () => {
+  const T = FARO.tower, L = FARO.lantern, S = FARO.stairs;
+  assert.ok(T.doorHM > 3.2 && T.doorHalfM > 1);
+  assert.ok(L.topM - FLOOR_M - 0.2 > 3.2);
+  assert.ok(L.exitHalfM <= L.rM * Math.sin(Math.PI / 8) && L.exitHalfM > 0.9);
+  for (let z = 0.1; z < FLOOR_M; z += 0.04) {
+    const a = z / FLOOR_M * S.turns * 2 * Math.PI;
+    const [x, y] = at(a, 1.5);
+    assert.ok(faroStandsM(x, y, z, BODY));
+    assert.ok(!faroStandsM(...at(a, S.coreRM + BODY), z, BODY));
+    assert.ok(!faroStandsM(...at(a, innerR(z) - BODY / 2), z, BODY));
+    assert.ok(faroRoofM(x, y, z) - z >= 3.2);
+  }
+  // Extremo del pelo que aún está bajo la losa cuando la cabeza ya va saliendo.
+  const lastCovered = S.wellDeg * Math.PI / 180 + Math.asin(0.75 / 1.32);
+  assert.ok((1 - lastCovered / (2 * Math.PI)) * FLOOR_M / S.turns - 0.18 > 3.2);
+});
+
+test("el atajo por el lado de la baranda del hueco queda cerrado", () => {
+  assert.ok(!faroStandsM(...at(FARO.stairs.wellDeg * Math.PI / 180 - 0.1, 1.5), FLOOR_M, BODY));
+  assert.ok(!faroStandsM(...at(3.9, 1.5), FLOOR_M, BODY));
+});

@@ -108,3 +108,18 @@ export function coastDrop(x, y, aboard = false) {
   const z = W.groundZAt(x, y), low = sample(F, F.low, x, y); return (c === SURFACE.WATER ? Math.max(low, waterLevel(z) + tideNow()) : low) - z;
 }
 export const GRID = { SIDE, PAD, N, cellM };
+
+/** Metros al agua en la misma retícula filtrada que la playa. El audio nunca
+ *  fuerza la construcción de un mosaico: para el lienzo basta el sondeo local. */
+export function metresToWater(x, y) {
+  const F = fields.get(Math.floor(x / T) + ":" + Math.floor(y / T))?.F;
+  if (F) return F.dry ? Infinity : sample(F, F.wet, x, y) * cellM;
+  if (W.inWater(x, y)) return 0;
+  for (let m = 4; m < WATER.coast.reachM; m += 5) {
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6, X = x + Math.cos(a) * m * W.PX_PER_M, Y = y + Math.sin(a) * m * W.PX_PER_M;
+      if (W.tileResident(X, Y) && W.inWater(X, Y) && !dryLawn(X, Y)) return m;
+    }
+  }
+  return Infinity;
+}

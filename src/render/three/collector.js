@@ -597,8 +597,8 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   // campo en el cuadro, y mientras tanto sigue el que estaba: primero lo más liviano de todos, y después de cerca a lejos.
   const LOD = STILLS.lod, FAR = LOD.cells.length, eye = new Vector3();
   const outside = ([x0, y0, z0, x1, y1, z1]) => Math.hypot(Math.max(x0 - eye.x, 0, eye.x - x1), Math.max(y0 - eye.y, 0, eye.y - y1), Math.max(z0 - eye.z, 0, eye.z - z1));
-  function levelFor(m, now) {
-    const k = tuning.quality().lodK ?? 1; let l = 0;
+  function levelFor(m, now, k) {
+    let l = 0;
     // para bajar de detalle hay que irse un poco más lejos (`holdK`)
     while (l < FAR && m > LOD.farM[l] * k * (now <= l ? LOD.holdK : 1)) l++;
     return l;
@@ -610,13 +610,22 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
   }
   function feedStills() {
     let left = 0, room = hurried() || stillsKept() ? STILLS.hurryChunks : STILLS.chunksPerFrame; const wait = [];
+    const scale = tuning.quality().lodK ?? 1;
     for (const it of statics.values()) {
       if (!it.lod) continue;
-      for (const S of it.lod.sectors) {
-        S.up ??= []; const m = outside(S.box), want = levelFor(m, S.now);
+      // Lo precargado que no se ve conserva su nivel. No reclasificar toda la
+      // isla al caminar por el Faro ni al mover el ojo unos centímetros.
+      const lod = it.lod;
+      if (lod.ready && it.seen !== frame) continue;
+      if (lod.at && lod.scale === scale && eye.distanceToSquared(lod.at) < 0.25) continue;
+      lod.at = null;
+      const before = wait.length;
+      for (const S of lod.sectors) {
+        S.up ??= []; const m = outside(S.box), want = levelFor(m, S.now, scale);
         if (S.now === undefined) wait.push([m - 1e6, it, S, FAR]);
         if (want !== (S.now ?? FAR)) wait.push([m, it, S, want]);
       }
+      if (before === wait.length) { lod.at = eye.clone(); lod.scale = scale; }
     }
     wait.sort((a, b) => a[0] - b[0]);
     for (const [, it, S, level] of wait) {
@@ -624,7 +633,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
       if (S.now !== undefined) S.up[S.now].visible = false;
       S.up[S.now = level].visible = true;
     }
-    for (const it of statics.values()) if (it.lod) it.lod.ready = it.lod.sectors.every((S) => S.now !== undefined);
+    for (const it of statics.values()) if (it.lod && !it.lod.ready) it.lod.ready = it.lod.sectors.every((S) => S.now !== undefined);
     setPutting(left);
   }
   // lo del hilo aparte no se suelta al perderse de vista, sólo al irse lejos (y en los menús, ni así: `stills.js → keepStills`)

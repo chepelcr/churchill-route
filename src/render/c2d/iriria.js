@@ -283,7 +283,9 @@ function waters(R, V, t) {
   if (isMesh(R)) { R.water("iriria:agua", W.water, I.waterLook, t); R.water("iriria:luz", W.light, H.look, t, true); }
   else R.at(I.waterM, () => { paintSheets(R, W.water, I.waterLook, t); paintSheets(R, W.light, H.look, t); });
   // donde rompe: gotas que saltan y la bruma que levanta
+  const eye = LIVE.islePoint();
   W.feet.forEach(([u, v, z, w], f) => {
+    if (eye && hypot(u - eye[0], v - eye[1]) > 75) return;
     const k = f ? 0.45 : 1, n = f ? 5 : F.drops, B = F.mist;
     for (let i = 0; i < n; i++) { const q = (t * 1.3 + rnd(i, 3, f)) % 1, a = rnd(i, 4, f) * TAU, x = (rnd(i, 6, f) - 0.5) * w, h = k * (0.5 + rnd(i, 5, f)) * 4 * q * (1 - q), c = 0.12 * (1 - q * 0.5); piece(R, "iriria:gota", { p: [u + x + cos(a) * q * k, v + sin(a) * q * 1.1 * k, z + h], f: [c, 0, 0], up: [0, 0, c], s: [0, c, 0] }, (R) => R.at(0, () => R.box(0, 0, -1, 1, 2, 2, I.waterLook.foam))); }
     if (!R.shadow) R.at(z + 2, () => { for (let i = 0; i < round(B.n * k); i++) { const q = (t / B.lifeS + i / B.n / k) % 1, a = rnd(i, 5, f) * TAU, r = w * 0.4 * rnd(i, 6, f) + q * 1.4 * k; R.puff([u + cos(a) * r * 1.2, v + sin(a) * r * 0.7, z + 0.3 + q * B.riseM * k], mix(...B.sizeM, q) * k, I.waterLook.foam, B.alpha * min(1, q * 5) * (1 - q)); } });

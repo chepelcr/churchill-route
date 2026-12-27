@@ -55,6 +55,13 @@ function springAt(P, K, u, v, h) {
   const d = min(pondWet(P, u, v), v < P.at[1] ? Math.abs(u - P.at[0]) - P.mouthM / 2 : 99), brim = P.zM + P.brimM;
   return d < 0 ? P.zM - 0.8 : min(max(h, brim - max(0, d - P.rimM) * 2.2), brim + d * 1.2);
 }
+/** Límites en planta sin construir el relieve, los túneles ni la vía. */
+export function isleBounds(V) {
+  const I = V.isle, Y = I.islet;
+  const spots = [...I.shores, { at: Y.at, rM: Y.halfM.map((m) => m + Y.reachM) }];
+  return [0, 1].map((k) => min(...spots.map((M) => M.at[k] - M.rM[k]))).concat([0, 1].map((k) => max(...spots.map((M) => M.at[k] + M.rM[k]))));
+}
+
 /** { raw, height, near, caves }: el terreno sin la vía, con ella, los tramos de vía cerca de un punto y las cuevas. */
 export function isleOf(V) {
   if (cache.has(V)) return cache.get(V);
@@ -73,8 +80,8 @@ export function isleOf(V) {
   const isletAt = (u, v) => { const o = isletOut(u, v); return o > 14 ? -1e9 : Y.topM - max(0, o) * Y.bankK * (0.75 + rnd(round(u / 2), round(v / 2), 31) * 0.5); };
   // LA ORILLA es la unión de unas cuantas manchas (`shores`): 1 al centro, 0 en el agua
   const main = (u, v) => max(...I.shores.map((M) => { const n = M.square; return 1 - (Math.abs((u - M.at[0]) / M.rM[0]) ** n + Math.abs((v - M.at[1]) / M.rM[1]) ** n) ** (1 / n); }));
-  const shore = (u, v) => (isletOut(u, v) < Y.reachM ? max(0.01, main(u, v)) : main(u, v)), spots = [...I.shores, { at: Y.at, rM: Y.halfM.map((m) => m + Y.reachM) }];
-  const box = [0, 1].map((k) => min(...spots.map((M) => M.at[k] - M.rM[k]))).concat([0, 1].map((k) => max(...spots.map((M) => M.at[k] + M.rM[k]))));
+  const shore = (u, v) => (isletOut(u, v) < Y.reachM ? max(0.01, main(u, v)) : main(u, v));
+  const box = isleBounds(V);
   // LA CALA de la Tuca Loca: cuánto falta para lo bajo de ella (0 adentro); el río que le llega; y el lomo de piedra de su cascada
   const Q = I.cove, FL = flumeOf(V), S1 = Q.islet;
   const coveOut = (u, v) => min(max(0, pondWet(Q.lagoon, u, v) - Q.beachM), ...Q.rects.map(([a, b, c, d]) => hypot(max(0, a - u, u - c), max(0, b - v, v - d))));

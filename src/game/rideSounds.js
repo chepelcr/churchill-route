@@ -49,9 +49,12 @@ const FORMS = {
     const { lift, left, top } = coasterState(V, M), v = unit((M.v || 0) / top), moving = (M.v || 0) > 0.2, T = coasterTrack(V), mid = M.s - V.cars * V.coaster.gapM / 2;
     const slope = (T.at(mid + 5).p[2] - T.at(mid - 5).p[2]) / 10, up = !lift && moving && T.loopK(mid) < 0.2 && slope > (was.up ? 0.08 : 0.16), down = unit(-slope * 1.6), braking = !lift && left < 26 && moving;
     mem.teeth = (mem.teeth || 0) + max(0, M.s - (mem.s ?? M.s)) / (lift ? K.beatM : max(K.beatM, (M.v || 0) / K.climbHz)); mem.s = M.s;
+    const chain = moving && (lift || up);
+    const release = !!was.chain && !chain;
     return {
+      chain, release, chainRate: max(0.66, min(1.65, (M.v || 0) / V.coaster.liftMS)),
       lift, up, drive: lift && moving ? 1 : up ? 0.75 : 0, air: lift ? 0 : up ? v ** 1.5 * 0.5 : v ** 1.3 * (0.6 + 0.5 * down), roll: moving ? 0.35 + 0.65 * unit(v + down * 0.25) : 0, pitch: v, beat: lift || up ? mem.teeth : null,
-      rub: moving ? v * (0.45 + 0.55 * unit(bendOf(T, mid) * 7)) : 0, braking, cue: [was.lift && !lift && moving && "ride_release", braking && !was.braking && "ride_hiss"],
+      rub: moving ? v * (0.45 + 0.55 * unit(bendOf(T, mid) * 7)) : 0, braking, cue: [release && (was.lift ? "ride_release" : ["ride_hiss", 0.67]), braking && !release && !was.braking && "ride_hiss"],
     };
   },
 };
@@ -69,7 +72,7 @@ export function rideSound({ form, V }, M, mem, K) {
   const gate = !!(M.gates?.in?.on || M.gates?.out?.on), docked = !!M.docked;
   if (mem.was && gate !== was.gate) cues.push(["ride_gate", 0.8]);
   if (mem.was && docked && !was.docked && form !== "coaster") cues.push(["ride_hiss", 0.7]);
-  mem.was = { beat, gate, docked, over: !!M.over, dir: abs(M.w || 0) > 0.02 ? sign(M.w) : was.dir, hit: M.car?.hit, lift: S.lift, up: S.up, braking: S.braking };
-  return { drive: unit(S.drive || 0), air: unit(S.air || 0), roll: unit(S.roll || 0), rub: unit(S.rub || 0), pitch: unit(S.pitch || 0), cues };
+  mem.was = { beat, gate, docked, over: !!M.over, dir: abs(M.w || 0) > 0.02 ? sign(M.w) : was.dir, hit: M.car?.hit, lift: S.lift, up: S.up, chain: S.chain, braking: S.braking };
+  return { chainRate: S.chainRate ?? 1, release: !!S.release, drive: unit(S.drive || 0), air: unit(S.air || 0), roll: unit(S.roll || 0), rub: unit(S.rub || 0), pitch: unit(S.pitch || 0), cues };
 }
 export const RIDE_SOUND_FORMS = Object.freeze(Object.keys(FORMS));

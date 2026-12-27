@@ -5,7 +5,7 @@ import { onDanceFloor } from "./rave.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading } from "./isleWalk.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
-import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting } from "./faroWalk.js";
+import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting, stairFrame } from "./faroWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { roomFor } from "./isleLife.js";
@@ -659,7 +659,19 @@ export function updateParkWalk(dt) {
     const F = inChair() ? { ...ON_FOOT, ...ON_FOOT.chair } : ON_FOOT, travel = Math.hypot(...stick), analog = travel > F.stickDeadzone;
     const right = analog ? stick[0] : input.right - input.left;
     const ahead = analog ? -stick[1] : input.up - input.down;
-    const direction = walk.cameraFacing + Math.atan2(right, ahead);
+    const stair = stairFrame(walk);
+    if (stair) {
+      const tangent = stair.a + Math.PI / 2;
+      walk.stairForward ??= Math.cos(walk.cameraFacing - tangent) >= 0 ? 1 : -1;
+      if (Math.abs(ahead) > 0.05) walk.stairDir = Math.sign(ahead) * walk.stairForward;
+      walk.stairDir ??= walk.stairForward;
+      walk.lookYaw = walk.cameraFacing = stair.a + walk.stairDir * Math.PI / 2;
+    } else if (walk.stairForward) {
+      walk.stairForward = walk.stairDir = null;
+    }
+    const direction = stair ? stair.a + Math.atan2(walk.stairForward * ahead,
+      -walk.stairForward * right + (right ? 0 : (1.51 - stair.r) * Math.abs(ahead) * 1.6))
+      : walk.cameraFacing + Math.atan2(right, ahead);
     let speedMS = 0;
     if (analog) {
       speedMS = travel <= 1
@@ -678,7 +690,7 @@ export function updateParkWalk(dt) {
     }
     const speed = speedMS * ppm;
     walk.running = speedMS > F.jogMS + 0.1;
-    const response = 1 - Math.exp(-dt / (speed ? F.accelS : F.brakeS));
+    const response = stair ? 1 : 1 - Math.exp(-dt / (speed ? F.accelS : F.brakeS));
     walk.vx = mix(walk.vx, Math.cos(direction) * speed, response);
     walk.vy = mix(walk.vy, Math.sin(direction) * speed, response);
     if (!speed && Math.hypot(walk.vx, walk.vy) < 0.05 * ppm) walk.vx = walk.vy = 0;
@@ -707,21 +719,23 @@ export function updateParkWalk(dt) {
       walk.vx = sx / l * v; walk.vy = sy / l * v;
     }
     const moved = Math.hypot(actor.x - beforeX, actor.y - beforeY);
-    if (moved) actor.ang += turn(actor.ang, Math.atan2(actor.y - beforeY, actor.x - beforeX)) * approachRate(dt, 11);
+    if (stair) actor.ang = walk.cameraFacing;
+    else if (moved) actor.ang += turn(actor.ang, Math.atan2(actor.y - beforeY, actor.x - beforeX)) * approachRate(dt, 11);
     const activity = dt > 0 ? clamp(moved / (dt * gaitPace), 0, 1.38) : 0;
     actor.ph += moved / ppm * mix(8.2, 6.4, activity / 1.38);
     walk.stride = mix(walk.stride, activity, approachRate(dt, 13));
     walk.gait = Math.sin(actor.ph);
     const floor = parkWalkFloor(actor.x, actor.y), raised = floor - groundAt(actor.x, actor.y);
-    if (onIsle(actor.x, actor.y) || walk.isleZ != null) {
+    const island = walk.place === FERIA_DESTINATION && onIsle(actor.x, actor.y);
+    if (island || walk.isleZ != null) {
       // la isla no está sobre el terreno del mundo: el pie sigue su propio alto, y no el salto de abajo
       walk.footHeightM += groundAt(beforeX, beforeY) - groundAt(actor.x, actor.y);
-      walk.isleZ = onIsle(actor.x, actor.y) ? floor : null;
+      walk.isleZ = island ? floor : null;
       discover(walk);
     }
     // la escalera del Faro: varios pisos sobre el mismo punto, así que se recuerda en cuál se va
     walk.faroZ = faroFloor(actor.x, actor.y, floor);
-    walk.footHeightM = mix(walk.footHeightM, raised, approachRate(dt, onIsle(actor.x, actor.y) ? 12 : 19));
+    walk.footHeightM = mix(walk.footHeightM, raised, approachRate(dt, island ? 12 : 19));
   }
   if (walk.phase === "leaving") walk.cameraFacing += turn(walk.cameraFacing, actor.ang) * approachRate(dt, 9);
   // EL PASO AVANZA CON LA DISTANCIA (`gait.js`): contra una pared no se camina en el lugar, y al bajarse del

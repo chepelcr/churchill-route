@@ -1,8 +1,8 @@
 {
   "_note": "EL SONIDO — the mixer, the one-shot recipes and the numbers every continuous voice is tuned to. `src/game/audio.js` keeps the WebAudio graph: which node connects to which, the LFO routing, the scheduler. This is everything a person tuning the game by ear wants to change.",
   "version": 1,
-  "_procedural": "THERE IS NOT ONE AUDIO FILE IN THIS GAME. Every sound is synthesised at runtime from oscillators and a noise buffer, which is why the whole soundtrack costs zero bytes of download and why a recipe is a list of tones rather than a filename. Sample playback is a real feature and a real cost, and it is NOT here — see the ROADMAP row, which names the decisions it needs.",
-  "_split": "The step LIST of a one-shot is data; a recipe that loops or takes an argument keeps its code (`combo` scales with the streak, `horn` beats a detuned twin against itself). A voice's NUMBERS are data; its GRAPH is not — the surf's LFO is summed onto two gains rather than replacing them, and that wiring is the difference between waves and static.",
+  "_procedural": "Las recetas sintetizadas se combinan con las muestras mono de public/audio/sfx. Se cargan al necesitarlas en audio/worldSounds.js.",
+  "_split": "Los efectos usan los canales del mezclador. El oleaje comparte el reloj de la espuma en domain/surf.js.",
   "mixer": {
     "_note": "THE BUSES. Until 2026-08-14 there was exactly ONE gain node in this game — the master — so mixing was not something you could do badly, it was something you could not do at all: ambience could not be set quieter than the SFX. Every bus ships at 1.0, so today's balance is the balance this file was written from.",
     "_chain": "voice -> bus -> master -> destination. `master` is what mute and the volume slider drive; the buses are the mix.",
@@ -164,7 +164,7 @@
     "tramp_down": {"bus": "sfx", "note": "caer de pie en la lona", "steps": [{"tone": {"type": "sine", "from": 170, "to": 70, "dur": 0.16, "gain": 0.12}}, {"noise": {"dur": 0.08, "gain": 0.03, "filterHz": 700}}]},
     "tramp_fall": {"bus": "sfx", "note": "caer torcido en la lona", "steps": [{"tone": {"type": "sine", "from": 130, "to": 45, "dur": 0.24, "gain": 0.16}}, {"noise": {"dur": 0.16, "gain": 0.06, "filterHz": 900}}]},
     "ride_clack": {"bus": "sfx", "note": "el diente de la cadena que sube el tren de la montaña rusa: CLAC. Un golpe seco de metal y su madera debajo", "steps": [{"noise": {"dur": 0.022, "gain": 0.3, "band": 3400}}, {"tone": {"type": "square", "from": 410, "to": 170, "dur": 0.05, "gain": 0.13, "filterHz": 2600}}, {"tone": {"type": "sine", "from": 150, "to": 70, "dur": 0.07, "gain": 0.16, "at": 0.004}}, {"noise": {"dur": 0.03, "gain": 0.12, "band": 1500, "at": 0.028}}]},
-    "ride_release": {"bus": "sfx", "note": "la cima: el tren se suelta de la cadena. El gancho cae, y sale el aire", "steps": [{"tone": {"type": "square", "from": 320, "to": 90, "dur": 0.12, "gain": 0.14, "filterHz": 1800}}, {"noise": {"dur": 0.05, "gain": 0.3, "band": 2200}}, {"tone": {"type": "sine", "from": 110, "to": 48, "dur": 0.22, "gain": 0.22}}, {"noise": {"dur": 0.7, "gain": 0.12, "band": 900, "at": 0.1}}, {"noise": {"dur": 1.1, "gain": 0.1, "band": 2400, "at": 0.25}}]},
+    "ride_release": {"bus": "sfx", "note": "la cima: el tren se suelta de la cadena. El gancho cae, y sale el aire", "steps": [{"tone": {"type": "square", "from": 320, "to": 90, "dur": 0.12, "gain": 0.14, "filterHz": 1800}}, {"noise": {"dur": 0.05, "gain": 0.3, "band": 2200}}, {"tone": {"type": "sine", "from": 110, "to": 48, "dur": 0.22, "gain": 0.22}}, {"noise": {"dur": 0.7, "gain": 0.12, "band": 900, "at": 0.1}}, {"noise": {"dur": 1.1, "gain": 0.1, "band": 2400, "at": 0.25}}, {"tone": {"type": "sine", "from": 1620, "to": 670, "dur": 0.56, "gain": 0.026, "at": 0.09}}]},
     "ride_splash": {"bus": "sfx", "note": "la tuca contra la poza: el planazo, el agua que se abre y la que vuelve a caer", "steps": [{"tone": {"type": "sine", "from": 130, "to": 38, "dur": 0.32, "gain": 0.3}}, {"noise": {"dur": 0.5, "gain": 0.34, "band": 900}}, {"noise": {"dur": 1.1, "gain": 0.2, "band": 2600, "at": 0.08}}, {"noise": {"dur": 1.5, "gain": 0.1, "band": 4800, "at": 0.35}}]},
     "ride_hiss": {"bus": "sfx", "note": "el freno de aire: el escape largo del compresor", "steps": [{"noise": {"dur": 0.5, "gain": 0.13, "band": 5200}}, {"noise": {"dur": 0.28, "gain": 0.1, "band": 2600, "at": 0.02}}, {"tone": {"type": "sine", "from": 90, "to": 55, "dur": 0.1, "gain": 0.1}}]},
     "ride_gate": {"bus": "sfx", "note": "el portón o la puerta de un carro: el pasador y el golpe de la hoja", "steps": [{"noise": {"dur": 0.03, "gain": 0.16, "band": 2800}}, {"tone": {"type": "square", "from": 240, "to": 150, "dur": 0.05, "gain": 0.07, "filterHz": 1500}}, {"tone": {"type": "sine", "from": 140, "to": 80, "dur": 0.09, "gain": 0.12, "at": 0.09}}, {"noise": {"dur": 0.04, "gain": 0.12, "band": 1700, "at": 0.09}}]},
@@ -502,7 +502,7 @@
     "_coded": "`horn` and `combo` keep their code and are not here. The horn is two blasts of a three-note chord, each note doubled by a twin detuned 0.6 % so the pair BEATS — that beating is what makes a horn sound like air and not like a bass note — and expressing a nested loop over an interval table as JSON would be arithmetic in JSON. `combo` scales its pitch with the streak, so it is a function of an argument, not a fixed list."
   },
   "voices": {
-    "_note": "The CONTINUOUS voices: created once at unlock, silent at gain 0, and steered with `setTargetAtTime`. The numbers are here; the graph stays in audio.js, because the wiring is the sound — the surf's LFO is SUMMED onto both gains rather than replacing them, and that is the difference between waves and static.",
+    "_note": "The CONTINUOUS voices: created once at unlock, silent at gain 0, and steered with `setTargetAtTime`. El oleaje sigue la misma envolvente que la espuma.",
     "engine": {
       "bus": "engine",
       "note": "two detuned sawtooths through a lowpass. The per-vehicle character (base pitch, span, filter, gain, detune) lives in `vehicles.json` -> `voice`, because it belongs to the vehicle.",
@@ -571,7 +571,7 @@
     },
     "waves": {
       "bus": "ambience",
-      "note": "the surf under a muelle. Same two-bed idea as the fountain, opposite shape: a fountain is constant and busy, surf BREATHES.",
+      "note": "Oleaje costero. Las dos bandas filtradas cubren la carga de olas.mp3.",
       "beds": {
         "swell": {
           "type": "lowpass",
@@ -585,8 +585,8 @@
         }
       },
       "lfo": {
-        "hz": 0.11,
-        "note": "a nine-second swell. This is the number that turns a noise bed into waves."
+        "hz": 0.13333333333333333,
+        "note": "Ritmo medio de referencia. La espuma sigue water.ink.shore.everyS."
       }
     },
     "icecream": {
@@ -601,7 +601,7 @@
       ]
     },
     "isle": {"bus": "ambience", "note": "LA ISLA SUENA A LO QUE ES (`game/isleSound.js`): unos parlantes escondidos en troncos (`feriaAssets.json → iriria.view3d.isle.speakers`), cada uno con el sonido de su ambiente. Ahí el set del DJ se apaga (`djFadeS`). `kinds`: `bed`, el fondo de ruido filtrado que respira a `swellHz`; `day` y `night`, cada cuántos segundos, más o menos, canta cada receta. `nearM`/`reachM`: hasta dónde suena entero y desde dónde ya no; `voices`, cuántos a la vez.", "nearM": 6, "reachM": 40, "voices": 4, "_fauna": "los animales suenan desde donde están (`…isle.creatures.<animal>.life.voice`), hasta `faunaM` metros", "faunaM": 30, "djFadeS": 1.6, "_ease": "cada ambiente entra y sale en `easeS` segundos, y dos parlantes del mismo ambiente son uno solo; montado en un juego la isla queda de fondo, a `aboardK`", "easeS": 1.4, "aboardK": 0.45, "kinds": {
-        "mar": {"bed": {"type": "lowpass", "hz": 620, "q": 0.4, "gain": 0.07, "swellHz": 0.11, "swellK": 0.7}, "day": {"isle_ola": 7, "gull_cry": 19}, "night": {"isle_ola": 7}},
+        "mar": {"bed": {"type": "lowpass", "hz": 620, "q": 0.4, "gain": 0.012, "swellHz": 0.16, "swellK": 0}, "day": {"gull_cry": 19}, "night": {"isle_grillo": 8}},
         "manglar": {"bed": {"type": "bandpass", "hz": 760, "q": 0.6, "gain": 0.022, "swellHz": 0.35, "swellK": 0.5}, "day": {"isle_ranita": 6, "isle_yiguirro": 9, "isle_congo": 38}, "night": {"isle_rana": 3.4, "isle_ranita": 4.6, "isle_grillo": 3}},
         "bosque": {"bed": {"type": "bandpass", "hz": 1500, "q": 0.4, "gain": 0.02, "swellHz": 0.07, "swellK": 0.6}, "day": {"isle_yiguirro": 6, "isle_lapa": 21, "isle_campana": 17, "isle_congo": 33}, "night": {"isle_grillo": 1.9, "isle_ranita": 5}},
         "nuboso": {"bed": {"type": "bandpass", "hz": 900, "q": 0.4, "gain": 0.026, "swellHz": 0.06, "swellK": 0.7}, "day": {"isle_jilguero": 7, "isle_quetzal": 11, "isle_campana": 15}, "night": {"isle_ranita": 3.2, "isle_grillo": 2.6}},

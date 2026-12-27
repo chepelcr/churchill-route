@@ -1,3 +1,4 @@
+import { hitsCoastRail } from "./coastRails.js";
 // RECORRER EL FARO A PIE: la explanada con sus malecones, y la torre por dentro hasta el balcón de la linterna.
 import { WORLD2D as W } from "../world2d/index.js";
 import { SURFACE } from "../domain/vocabulary.generated.js";
@@ -23,7 +24,11 @@ export function faroCameraClear(x, y, eyeZ, z, at) {
   if (!near(x, y)) return null;
   const h = z - level(), r = Math.hypot(...toFaro(x, y)), mine = Math.hypot(...toFaro(at.x, at.y));
   if (h > FLOOR_M - 0.4) return true;
-  if (mine < innerR(h)) return r < innerR(h) - 0.22;
+  if (mine < innerR(h)) {
+    const [u, v] = toFaro(x, y);
+    if (h < 0.3 && u > 0 && Math.abs(v) < FARO.tower.doorHalfM - 0.3 && eyeZ - level() < FARO.tower.doorHM - 0.2) return true;
+    return r < innerR(eyeZ - level()) - 0.22 && r > FARO.stairs.coreRM + 0.35;
+  }
   return r > towerR(eyeZ - level()) + 0.3 && (r > B.rM + 0.2 || eyeZ - level() > B.hM + 0.3);
 }
 const headAt = (x, y, m) => (W.PUNTA?.heads || []).some((h) => Math.hypot(x - h.x, y - h.y) < m(h));
@@ -36,10 +41,10 @@ export function faroFooting(x, y, z, body) {
     if (inFaro(...p, h)) return faroStandsM(...p, h, body);
     if (h > 3) return false;                                                      // del balcón no se baja saltando
     // la base de piedritas, abierta frente a la puerta
-    if (Math.hypot(...p) < B.rM + body) return p[0] > 0 && Math.abs(p[1]) < FARO.tower.doorHalfM - body * 0.7;
+    if (Math.hypot(...p) < B.rM + body) return p[0] > 0 && Math.abs(p[1]) < FARO.tower.doorHalfM - body;
   }
   if (!paved(x, y) || !paved(x + EDGE, y) || !paved(x - EDGE, y) || !paved(x, y + EDGE) || !paved(x, y - EDGE)) return false;   // la baranda
-  return !headAt(x, y, () => (K.benchRM + body) * ppm);
+  return !hitsCoastRail(x, y, body + 0.14) && !headAt(x, y, () => (K.benchRM + body) * ppm);
 }
 export const faroDistanceM = (x, y) => { const f = spot(); return f ? Math.max(0, Math.hypot(x - f.x, y - f.y) / ppm - K.plazaM) : Infinity; };
 /** Cuánto está abierta la puerta para quien camina en `at`: se abre al acercarse. */
@@ -50,3 +55,32 @@ export function faroDoor(at, z) {
 }
 /** ¿Adentro del fuste? Para alumbrarlo de noche. */
 export function insideFaro(at, z) { const p = at && toFaro(at.x, at.y); return !!p && Math.hypot(...p) < innerR(z - level()) && z - level() < FLOOR_M; }
+
+// El eje de avance gira con la espiral. Se conserva el sentido escogido al
+// entrar para que mantener un botón no invierta la marcha en cada curva.
+export function stairFrame(walk) {
+  if (walk.place !== FARO_DESTINATION || walk.faroZ == null) return null;
+  const z = walk.faroZ - level();
+  if (z <= 0.001 || z >= FLOOR_M) return null;
+  const [u, v] = toFaro(walk.actor.x, walk.actor.y);
+  return { z, r: Math.hypot(u, v), a: Math.atan2(v, u) + DOOR_ANG };
+}
+
+/** Desde atrás sobre la misma vuelta del caracol. La cuerda entre ojo y
+ *  espalda no corta el eje y la cámara pasa por el hueco del último tramo. */
+export function stairPose(walk, top, zoom) {
+  const step = stairFrame(walk);
+  if (!step || walk.photo) return null;
+  const { a, r } = step, { actor } = walk, f = spot(), sign = walk.stairDir || 1;
+  const arm = Math.min(1.42, 2.15 / (r * zoom)), yaw = a - sign * arm;
+  const eyeR = Math.min(1.96, r + 0.32), x = f.x + eyeR * Math.cos(yaw) * ppm, y = f.y + eyeR * Math.sin(yaw) * ppm;
+  const h = level() + walk.footHeightM;
+  // Al bajar, el ojo puede seguir sobre el descansillo cuando los pies ya
+  // van varios escalones por debajo. La losa entonces es piso, no techo.
+  const roof = sign < 0 && step.z + arm * FLOOR_M / (FARO.stairs.turns * 2 * Math.PI) >= FLOOR_M
+    ? level() + FARO.lantern.topM : faroRoof(x, y, walk.faroZ);
+  const eyeZ = Math.min(roof == null ? Infinity : roof - 0.24, h + top * 0.87 - sign * 0.32);
+  const d = Math.hypot(actor.x - x, actor.y - y) / ppm;
+  const aim = Math.atan2(h + top - eyeZ, d) * 0.55 + Math.atan2(h - eyeZ, d) * 0.45;
+  return { eye: [x, y, eyeZ], aim: [actor.x, actor.y, eyeZ + d * Math.tan(aim)], up: [0, 0, 1], fovDeg: 80, free: 1, inShaft: step.z > 2.2 && step.z < FLOOR_M - 4 };
+}

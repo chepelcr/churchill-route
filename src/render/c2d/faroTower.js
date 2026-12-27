@@ -2,7 +2,7 @@
 // el balcón con su baranda, la linterna de ocho lados con su techo, y adentro la escalera de caracol. La forma es de
 // `domain/faro.js`; lo que se pisa sale de la misma cuenta (`game/faroWalk.js`). Desde arriba en 2D sigue siendo el cuerpo
 // `world-props.json → bodies.faro`.
-import { angleOf, FARO, FLOOR_M, innerR, PITCH_M, towerR, wellTurn } from "../../domain/faro.js";
+import { angleOf, doorAngle, FARO, FLOOR_M, innerR, towerR, wellTurn } from "../../domain/faro.js";
 import { piece } from "./rigPiece.js";
 import { hash01 } from "./primitives.js";
 
@@ -13,7 +13,8 @@ const pick = (list, h) => list[Math.min(list.length - 1, Math.floor(h * list.len
 const patch = (R, r0, r1, a, b, z0, z1, ink) => R.poly([on(r0, a, z0), on(r0, b, z0), on(r1, b, z1), on(r1, a, z1)], ink);
 const flat = (R, r0, r1, a, b, z, ink) => R.poly([on(r0, a, z), on(r1, a, z), on(r1, b, z), on(r0, b, z)], ink);
 const step = TAU / N, seg = (i) => (i + 0.5) * step;   // los paños se cuentan desde el centro de la puerta
-const doorway = (i) => { const k = ((i + N) % N); return k < 2 || k >= N - 2; };   // cuatro paños: dos a cada lado
+const jamb = Math.round(doorAngle / step);
+const doorway = (i) => i < jamb || i >= N - jamb;
 const segA = (i) => i * step, segB = (i) => (i + 1) * step;
 
 function shaft(R) {
@@ -25,8 +26,8 @@ function shaft(R) {
     patch(R, innerR(z0), innerR(z1), segA(i), segB(i), z0, z1, I.inside);
   }
   // el marco de la puerta: el grueso de la pared y su dintel
-  for (const e of [-2, 2]) R.poly([on(innerR(0), e * step, 0), on(towerR(0), e * step, 0), on(towerR(T.doorHM), e * step, T.doorHM), on(innerR(T.doorHM), e * step, T.doorHM)], I.redDark);
-  for (let i = -2; i < 2; i++) flat(R, innerR(T.doorHM), towerR(T.doorHM), segA(i), segB(i), T.doorHM, I.redDark);
+  for (const e of [-jamb, jamb]) R.poly([on(innerR(0), e * step, 0), on(towerR(0), e * step, 0), on(towerR(T.doorHM), e * step, T.doorHM), on(innerR(T.doorHM), e * step, T.doorHM)], I.redDark);
+  for (let i = -jamb; i < jamb; i++) flat(R, innerR(T.doorHM), towerR(T.doorHM), segA(i), segB(i), T.doorHM, I.redDark);
   // la cornisa blanca, que abre hasta el balcón
   for (let i = 0; i < N; i++) {
     const a = segA(i), b = segB(i), g = T.galleryRM;
@@ -134,7 +135,7 @@ export function faroTower(R, { open = 0, night = false }) {
   if (night) piece(R, "faro:reflectores", HOME, (R) => R.at(1, () => { for (const deg of B.spotsDeg) { const a = deg * RAD, q = B.rM + 0.33, w = 0.14, t = [-Math.sin(a) * w, Math.cos(a) * w]; const p = (d, z, e) => { const m = on(q + d, a, z); return [m[0] + t[0] * e, m[1] + t[1] * e, z]; }; R.glowPoly([p(-0.1, 0.36, -1), p(-0.1, 0.36, 1), p(0.1, 0.42, 1), p(0.1, 0.42, -1)], I.lens); } }));
   piece(R, `faro:linterna:${night ? "noche" : "día"}`, HOME, (R) => R.at(1, () => lantern(R, night)));
   for (const e of [-1, 1]) {
-    const x = towerR(0) * Math.cos(2 * step) - 0.16, y = e * T.doorHalfM, a = -e * Math.PI / 2 + e * open * 1.75, c = Math.cos(a), s = Math.sin(a);
+    const x = towerR(0) * Math.cos(doorAngle) - 0.16, y = e * T.doorHalfM, a = -e * Math.PI / 2 + e * open * 1.75, c = Math.cos(a), s = Math.sin(a);
     piece(R, "faro:hoja", { p: [x, y, 0], f: [c, s, 0], s: [-s, c, 0], up: [0, 0, 1] }, (R) => R.at(1, () => leaf(R)));
   }
 }

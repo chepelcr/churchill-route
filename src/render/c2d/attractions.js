@@ -213,7 +213,7 @@ function warmStills() {
 }
 /** ¿Está el ojo cerca de lo de adentro de la isla? Para dejar de verlo hay que irse un poco más lejos. */
 function nearInside(it, V) {
-  const e = LIVE.islePoint(), S = EFFECTS.view3d.stills; if (!e) return true;
+  const e = LIVE.islePoint(), S = EFFECTS.view3d.stills; if (!e) return false;  // el mapa sólo ve el exterior
   const m = Math.min(...isleOf(V).halls.map((H) => Math.hypot(e[0] - H.at[0], e[1] - H.at[1]) - H.rM[0]));
   return (it.inside = m < S.insideM * (it.inside ? S.lod.holdK : 1));
 }

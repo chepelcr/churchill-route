@@ -1,10 +1,11 @@
-// Procedural WebAudio SFX — no asset files. Every call on `sfx` is a safe
+// WebAudio SFX con muestras y síntesis. Every call on `sfx` is a safe
 // no-op until the AudioContext unlocks on the first user gesture (autoplay
 // policy) and when imported outside a browser (inventory script safety).
 //
 // One-shots build tiny throwaway node graphs; the continuous engine and
 // drift voices are created once and steered with setTargetAtTime.
-import { ENGINE_VOICES } from "./vehicles.js";
+import { worldSounds } from "../audio/worldSounds.js";
+import { ENGINE_VOICES, VEHICLES } from "./vehicles.js";
 import AUDIO from "../assets/audio.json" with { type: "json" };
 import SIM from "../content/simulation.json" with { type: "json" };
 import {
@@ -40,7 +41,7 @@ let engineV = null;     // { oscA, oscB, filter, gain }
 let driftV = null;      // { src, filter, gain }
 let fountainV = null;   // { jet, spray, body, level } — a PARK fountain
 let poolV = null;       // { lap, edge, level }        — the Balneario
-let wavesV = null;      // { swell, foam, lfo*, level } — surf out on the muelles
+let wavesV = null, samples = null;
 let ridesV = [];        // [{ id, motor, sub, cut, … }] — los juegos de la feria que se oyen a la vez
 let isleV = [];          // los parlantes de la isla: { f, g, lfo, deep }
 let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
@@ -130,6 +131,7 @@ function unlock() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
+  samples = worldSounds(ctx, busOf);
   master = ctx.createGain();
   master.gain.value = sfx.muted ? 0 : sfx.volume;
   master.connect(ctx.destination);
@@ -232,12 +234,7 @@ function unlock() {
   lapLfo.start();
   poolV = { lap: pLapG, lapLfo: lapLfoG, edge: pEdgeG, level: 0 };
 
-  // OLAS — the surf under a muelle. Same idea as the fountain (two noise beds,
-  // silent until sfx.waves(level)), but the shape of the sound is the opposite:
-  // a fountain is constant and busy, surf BREATHES. So a very slow LFO (0.11 Hz
-  // ~ a nine-second swell) is summed into both gains, which is what turns a
-  // noise bed into waves instead of static. It is meant to be a calm moment out
-  // over the water, so it stays quiet.
+  // Si la muestra no ha llegado, mar de fondo y espuma filtrados al mismo ritmo.
   const sSwell = ctx.createBufferSource();
   sSwell.buffer = noiseBuf; sSwell.loop = true;
   const sSwellF = ctx.createBiquadFilter();
@@ -252,15 +249,7 @@ function unlock() {
   const sFoamG = ctx.createGain(); sFoamG.gain.value = 0;
   sFoam.connect(sFoamF); sFoamF.connect(sFoamG); sFoamG.connect(busOf("waves"));
   sFoam.start();
-  const lfo = ctx.createOscillator();
-  lfo.type = "sine"; lfo.frequency.value = 0.11;
-  const lfoSwell = ctx.createGain(); lfoSwell.gain.value = 0;
-  const lfoFoam = ctx.createGain(); lfoFoam.gain.value = 0;
-  lfo.connect(lfoSwell); lfo.connect(lfoFoam);
-  lfoSwell.connect(sSwellG.gain);      // summed onto the base gain, not replacing it
-  lfoFoam.connect(sFoamG.gain);
-  lfo.start();
-  wavesV = { swell: sSwellG, foam: sFoamG, lfoSwell, lfoFoam, level: 0 };
+  wavesV = { swell: sSwellG, foam: sFoamG, level: 0 };
 
   // DJ URTECH — the set outside La Takería, on the Paseo.
   //
@@ -653,7 +642,7 @@ export const sfx = {
     const t = ctx.currentTime;
     this.vehicleSounds(v, r, vehicleKey, t);
     // LAS BICIS NO TIENEN MOTOR (`motor: false`): sólo su piñón y su sonido propio
-    if (v.motor === false) { engineV.gain.gain.setTargetAtTime(0, t, 0.05); return; }
+    if (v.motor === false) { samples.engine(null, 0, 0); engineV.gain.gain.setTargetAtTime(0, t, 0.05); return; }
     // CON MARCHAS (`gears`): dentro de cada una el tono sube, y al cambiar cae `drop` de lo que subió
     let k = r;
     if (v.gears) {
@@ -665,13 +654,14 @@ export const sfx = {
       if (callV.gear !== undefined && g > callV.gear) this.playAt(sound, 1);
       callV.gear = g;
     }
+    const sampled = samples.engine(VEHICLES[vehicleKey]?.kind, r, k, boosting);
     const f = (v.base + k * v.span) * (boosting ? 1.3 : 1);
     if (engineV.oscA.type !== v.type) { engineV.oscA.type = v.type; engineV.oscB.type = v.type; }
     engineV.oscB.detune.setTargetAtTime(v.detune, t, 0.1);
     engineV.oscA.frequency.setTargetAtTime(f, t, v.gears ? 0.035 : 0.08);
     engineV.oscB.frequency.setTargetAtTime(f, t, v.gears ? 0.035 : 0.08);
     engineV.filter.frequency.setTargetAtTime(boosting ? v.filter * 2 : v.filter * 0.7 + r * v.filter * 0.6, t, 0.1);
-    engineV.gain.gain.setTargetAtTime(r > 0.02 ? v.gain * (0.6 + 0.5 * r) : 0, t, 0.09);
+    engineV.gain.gain.setTargetAtTime(r > 0.02 ? v.gain * (0.6 + 0.5 * r) * (sampled ? 0.48 : 1) : 0, t, 0.09);
   },
   /** LO PROPIO DE CADA VEHÍCULO (`vehicles.json → voice`): lo que suena al rodar (`roll`: el piñón de la bici) y su
    *  sonido de vez en cuando (`call`: el chirrido, la campanita, la trompeta del Jeep). Sólo andando: parado, calla, y
@@ -779,20 +769,16 @@ export const sfx = {
     }
   },
 
-  // OLAS: 0..1, the surf you hear once you are out over the water on a muelle.
-  // A long ramp (1.4 s) on purpose — the point is a calm moment, and a surf bed
-  // that snapped on at the kerb would read as a sound effect instead of as the
-  // sea having been there all along. The LFO depth rides the level too, so the
-  // swell gets deeper the further out you are rather than just louder.
+  // La envolvente es la misma que mueve la línea de espuma del mar.
   waves(amount) {
     if (!wavesV || !ctx || ctx.state !== "running") return;
     const a = Math.max(0, Math.min(1, amount));
+    const fallback = samples.sea(a) ? 0 : a;
     wavesV.level = a;
-    const now = ctx.currentTime;
-    wavesV.swell.gain.setTargetAtTime(a * 0.05, now, 1.4);
-    wavesV.foam.gain.setTargetAtTime(a * 0.022, now, 1.4);
-    wavesV.lfoSwell.gain.setTargetAtTime(a * 0.034, now, 1.4);
-    wavesV.lfoFoam.gain.setTargetAtTime(a * 0.018, now, 1.4);
+    if (wavesV.fallback === fallback) return;
+    wavesV.fallback = fallback;
+    wavesV.swell.gain.setTargetAtTime(fallback * 0.05, ctx.currentTime, 0.14);
+    wavesV.foam.gain.setTargetAtTime(fallback * 0.022, ctx.currentTime, 0.14);
   },
 
   // DJ URTECH: 0..1 by distance, called every physics frame.
@@ -816,8 +802,9 @@ export const sfx = {
   },
 
   /** Los parlantes de la isla que se oyen en este cuadro: [{ id, kind, level, cues }] (`game/isleSound.js`). */
-  isle(list) {
+  isle(list, background = 0) {
     if (!isleV.length || !ctx || ctx.state !== "running") return;
+    samples.island(background);
     const now = ctx.currentTime, C = AUDIO.voices.isle;
     for (const v of isleV) if (v.id != null && !list.some((q) => q.id === v.id)) { v.id = null; v.freeAt = now + 0.8; v.g.gain.setTargetAtTime(0, now, 0.25); v.deep.gain.setTargetAtTime(0, now, 0.25); }
     for (const { id, kind, level, cues } of list) {
@@ -832,6 +819,7 @@ export const sfx = {
    *  (`game/feriaSound.js`). Cada uno conserva su voz mientras suene; una voz que cambia de juego primero calla. */
   rides(list) {
     if (!ridesV.length || !ctx || ctx.state !== "running") return;
+    samples.coaster(list.find((r) => r.form === "coaster"));
     const now = ctx.currentTime, C = AUDIO.voices.rides, hush = (V) => { for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, now, 0.12); };
     for (const V of ridesV) if (V.id && !list.some((r) => r.id === V.id)) { V.id = null; V.freeAt = now + 0.4; hush(V); }
     for (const { id, form, level, S } of list) {
@@ -945,6 +933,7 @@ export const sfx = {
       radio: radioV ? radioV.level : null,
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,
+      samples: samples?.playing() || [],
       waves: wavesV ? wavesV.level : null,
       rides: ridesV.filter((v) => v.id).map((v) => ({ id: v.id, motor: v.motor.gain.value, air: v.air.g.gain.value, roll: v.roll.g.gain.value })),
       djSong: djV ? djV.set.song : null,
@@ -958,6 +947,13 @@ export const sfx = {
     this.villaRadio(0);
     this.showSong(SHOW_SONG, 0);
     if (!ctx) return;
+    samples?.quiet();
+    this.waves(0);
+    for (const v of isleV) {
+      v.id = null;
+      v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      v.deep.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    }
     if (engineV) engineV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     if (driftV) driftV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     if (iceCreamV) {

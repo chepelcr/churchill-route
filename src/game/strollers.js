@@ -13,6 +13,7 @@ import { parkObstacle } from "./parkObstacles.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { SURFACE } from "../domain/vocabulary.generated.js";
 import { inBed } from "../domain/faro.js";
+import { hitsCoastRail } from "./coastRails.js";
 import { faroFooting, toFaro } from "./faroWalk.js";
 import { faroSolid } from "./faroPlay.js";
 import SIM from "../content/simulation.json" with { type: "json" };
@@ -77,7 +78,7 @@ function gridOf(place) {
   const level = place.own ? 0 : W.groundZAt((place.x0 + place.x1) / 2, (place.y0 + place.y1) / 2);
   const grid = makeGrid({ x0, y0, cols, rows, cell }, (x, y) => {
     // LA EXPLANADA DEL FARO: su adoquín y sus malecones, sin la torre, la arena, el trampolín, los karts ni la calle
-    if (!place.own) return WALKS.has(W.surfaceAt(x, y)) && faroFooting(x, y, level, 0.5) && Math.hypot(...toFaro(x, y)) > 5 && !inBed(...toFaro(x, y)) && !faroSolid(x, y, 0.6) && !seasonSolids(x, y, cell).length;
+    if (!place.own) return WALKS.has(W.surfaceAt(x, y)) && faroFooting(x, y, level, 0.5) && !hitsCoastRail(x, y, 0.5 + Math.SQRT1_2) && Math.hypot(...toFaro(x, y)) > 5 && !inBed(...toFaro(x, y)) && !faroSolid(x, y, 0.6) && !seasonSolids(x, y, cell).length;
     if (!inPoly(x, y, place.own) || !onPromenade(place, x, y)) return false;
     if (blocks.some((pts) => inPoly(x, y, pts)) || seasonSolids(x, y, cell).length) return false;
     // Medio metro para el cuerpo más la semidiagonal de la celda. Un

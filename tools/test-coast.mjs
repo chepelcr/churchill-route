@@ -16,3 +16,18 @@ test("en el Paseo la arena queda un metro bajo la acera", () => { const P = coas
 test("donde no hay muro la arena llega al ras de la acera", () => { const P = coastProfile(grid((x, y) => (y < 30 ? 10 : y < 60 ? 2 : 0)), n, cell, () => 4, () => 0, () => 1); assert.ok(Math.abs(col(P, 31) - 4) < 0.3); });
 test("un río de los cerros va bajo su orilla, no a la cota del mar", () => { assert.ok(Math.abs(waterLevel(60) - 59.4) < 1e-6); assert.equal(waterLevel(3), MEAN_M); });
 test("un mosaico entero se mide rápido", () => { const m = 572, c = Uint8Array.from({ length: m * m }, (_, i) => (i / m < 200 ? 1 : i / m < 230 ? 2 : 0)); coastProfile(c, m, cell, () => 3); const t = performance.now(); coastProfile(c, m, cell, () => 3); console.log("ms", (performance.now() - t).toFixed(1)); });
+
+import { surfAt, surfGain } from "../src/domain/surf.js";
+
+test("la rompiente y el volumen crecen juntos, cambian de fuerza y se apagan tierra adentro", () => {
+  const peaks = [];
+  for (let i = 0; i < 3600; i++) {
+    const t = i / 60, { wash, march } = surfAt(t);
+    assert.ok(wash >= 0 && wash <= 1 && march >= 0 && march < 1);
+    assert.ok(Math.abs(surfGain(0, t) - (0.27 + 0.67 * wash)) < 1e-6);
+    assert.ok(surfGain(5, t) > surfGain(25, t));
+    assert.equal(surfGain(60, t, 1), 0);
+    if (march > 0.996) peaks.push(wash);
+  }
+  assert.ok(peaks.length > 5 && Math.max(...peaks) - Math.min(...peaks) > 0.2);
+});

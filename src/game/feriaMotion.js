@@ -118,9 +118,20 @@ function flySwings({ V, rM }, M, was, dt) {
   if (M.docked && M.fly.some((q) => max(Math.abs(q[0]), Math.abs(q[1])) > F.dockDeg * Math.PI / 180 || max(Math.abs(q[2]), Math.abs(q[3])) > 0.06)) M.docked = false;
 }
 /** El carro `i` del tren de la montaña rusa (0 es la danta): el piso, un poco sobre el riel, con su peralte. */
+// El dibujo, los pasajeros, las luces y el sonido comparten el mismo marco de cada vagón.
+const trains = new WeakMap();
 export function trainCar(V, M, i) {
+  let cars = trains.get(M);
+  if (!cars || cars.V !== V) {
+    cars = { s: M.s, V, frames: [] };
+    trains.set(M, cars);
+  } else if (cars.s !== M.s) {
+    cars.s = M.s;
+    cars.frames.length = 0;
+  }
+  if (cars.frames[i]) return cars.frames[i];
   const F = coasterTrack(V).at(M.s - i * V.coaster.gapM);
-  return { ...F, p: put(F, [0, 0, 0.18]) };
+  return cars.frames[i] = { ...F, p: put(F, [0, 0, 0.18]) };
 }
 /** LA TUCA: un tronco rígido apoyado en dos puntos del canal, a `gripM` del medio: en el filo de la caída y en la poza se inclina
  *  entera, y todos los que van en ella con ella. `p`, en el agua, sobre la vía. */

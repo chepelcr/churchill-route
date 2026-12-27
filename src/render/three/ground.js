@@ -627,7 +627,7 @@ export function createGroundDetail(wallMaterial, applyLamps) {
       const hilly = reliefTouches(...bounds);
       if (hilly && reliefPending(...bounds)) continue;
       const size = fine && d <= FINE_M ? FINE_TEX : d <= Math.max(NEAR_M, farM * 0.75) ? NEAR_TEX : FAR_TEX;
-      want.push({ hilly, coast: coastIn(...bounds), key: `${i},${j}`, i, j, d, size });
+      want.push({ hilly, bounds, key: `${i},${j}`, i, j, d, size });
     }
     const hasRelief = want.some(w => w.hilly);
     if (hasRelief) {
@@ -654,7 +654,8 @@ export function createGroundDetail(wallMaterial, applyLamps) {
         if (Math.max(Math.abs(ratio[0] - 1), Math.abs(ratio[1] - 1), Math.abs(ratio[2] - 1)) <= RETINT_MAX) continue;
       }
       if (built >= PER_FRAME || performance.now() - t0 > BUDGET_MS) break;
-      const made = build({ ...w, size }, tSeconds);
+      // No medir ni generar costa de decenas de trozos para construir sólo uno.
+      const made = build({ ...w, coast: coastIn(...w.bounds), size }, tSeconds);
       if (c) free(w.key, c);
       chunks.set(w.key, { ...made, size, hilly: w.hilly, i: w.i, j: w.j, pk, tint: null });
       built++;

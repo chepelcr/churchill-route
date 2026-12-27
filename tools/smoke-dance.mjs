@@ -32,15 +32,15 @@ assert.ok(a && b && b.ph > a.ph && a.x === b.x && a.y === b.y, "baila en su pues
 await page.getByRole("button", { name: /^Otro paso/ }).click();
 assert.notEqual((await pose()).arms, b.arms, "cambia de paso");
 await page.waitForFunction(() => window.__awake === 1, null, { timeout: 8000 });
-// la pausa pone el mar de los menús; al volver a caminar se calla, y el baile sigue
+// La pausa silencia la costa. Al volver, el mar depende de la posición.
 const sea = () => page.evaluate(() => Game.sfx.mix.waves);
 await page.keyboard.press("p"); await page.waitForFunction(() => Game.state.paused); await page.waitForTimeout(500);
-assert.ok(await sea() > 0, "en la pausa suenan las olas");
+assert.equal(await sea(), 0, "la pausa silencia el oleaje");
 await page.waitForFunction(() => window.__awake === 0, null, { timeout: 8000 });
 await page.keyboard.press("p"); await page.waitForFunction(() => !Game.state.paused); await page.waitForTimeout(800);
-assert.equal(await sea(), 0, "al seguir caminando las olas se callan");
+assert.ok(await sea() > 0, "desde el tablado junto al mar se oye el oleaje");
 await page.evaluate(() => Game.setParkWalkStick(0, 1)); await page.waitForTimeout(700); await page.evaluate(() => Game.setParkWalkStick(0, 0));
 assert.equal(await pose(), null, "caminar corta el baile");
 assert.deepEqual(errors, []);
 await browser.close();
-console.log("✓ se baila en la pista, las olas se callan al volver y la pantalla queda encendida");
+console.log("✓ se baila en la pista, las olas se callan en pausa y la pantalla queda encendida");

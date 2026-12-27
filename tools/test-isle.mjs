@@ -348,3 +348,14 @@ test("el suelo no se le monta a ninguna tabla: ni en los senderos ni en las unio
   } }
   assert.deepEqual(bad, []);
 });
+
+test("ningún sendero de la isla queda sin ambiente, ni detrás de la montaña", () => {
+  let far = 0;
+  const mem = { dj: 0 };
+  for (const trail of isleOf(V).trails) for (const { p } of trail.rows) {
+    if (Math.hypot(p[0], p[1]) > 118) far++;
+    const r = isleVoices(p, 0, 10, mem);
+    assert.ok(r.list.some(q => q.level > 0.12), trail.id + " " + p);
+  }
+  assert.ok(far > 0);
+});

@@ -5,7 +5,7 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { deckRise, inIslet } from "../domain/feriaDeck.js";
-import { forest, inTree, isleOf } from "../domain/isle.js";
+import { forest, inTree, isleBounds, isleOf } from "../domain/isle.js";
 import { WELL, HOUSE, houseBlocks, houseRoof } from "../domain/isleHouse.js";
 import { solidsNear, standsAt } from "../domain/isleFooting.js";
 import { FACING_OFFSET } from "./attractionContact.js";
@@ -17,6 +17,8 @@ import { t } from "../i18n/index.js";
 const V = FERIA.iriria.view3d, I = V.isle, { hypot, min, max, cos, sin, floor } = Math;
 // a cuánto de una baranda queda el centro de quien camina: medio cuerpo y el tubo, como en el tablado
 const RAIL_M = SIM.onFoot.railGapM;
+const [u0, v0, u1, v1] = isleBounds(V);
+const nearIsland = (p, m = 24) => p && p[0] >= u0 - m && p[0] <= u1 + m && p[1] >= v0 - m && p[1] <= v1 + m;
 const place = () => (W.ATTRACTIONS || []).find((A) => A.kind === "iriria");
 let frame = null;
 function frameOf() {
@@ -32,10 +34,21 @@ export function fromIsle(u, v) { const f = frameOf(); return [f.A.x + (u * f.c -
 
 /** ¿(x, y) es de la isla o de uno de sus puentes, y no del tablado? Devuelve [u, v] o null. */
 export function onIsle(x, y) {
-  const p = toIsle(x, y); if (!p) return null;
-  const G = isleOf(V), [u0, v0, u1, v1] = G.box, m = 24;
-  if (p[0] < u0 - m || p[0] > u1 + m || p[1] < v0 - m || p[1] > v1 + m || deckRise(x, y) > 0.05) return null;
+  const p = toIsle(x, y);
+  if (!nearIsland(p) || deckRise(x, y) > 0.05) return null;
+  const G = isleOf(V);
   return G.shore(...p) > 0 || G.onTrail(...p).length ? p : null;
+}
+/** El ráster bajo la isla es mar abierto. Medir hasta la orilla del terreno 3D. */
+export function isleCoastM(x, y) {
+  const p = onIsle(x, y);
+  if (!p) return null;
+  const G = isleOf(V);
+  for (let m = 2; m <= 55; m += 3) for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6;
+    if (G.shore(p[0] + cos(a) * m, p[1] + sin(a) * m) <= 0) return m;
+  }
+  return Infinity;
 }
 /** El piso (m, absoluto) en (x, y) para quien tiene los pies a `z`; null fuera de la isla. */
 export function isleFloor(x, y, z) {
@@ -113,14 +126,14 @@ export function isleCameraClear(x, y, eyeZ, z) {
 
 /** LA NUBE del bosque nuboso (`isle.cloud`): qué tan adentro de ella está el ojo (x, y en px; z en metros), 0..1. */
 export function cloudAt(x, y, z) {
-  const p = toIsle(x, y), N = I.cloud; if (!p) return 0; const h = z - isleLevel(); let k = 0;
+  const p = toIsle(x, y), N = I.cloud; if (!nearIsland(p, 60)) return 0; const h = z - isleLevel(); let k = 0;
   const hall = isleOf(V).hallAt(...p, h); if (hall) return hall.cloudK || 0;
   for (const B of N.blobs) k = max(k, min(1, (1 - hypot((p[0] - B.at[0]) / B.rM[0], (p[1] - B.at[1]) / B.rM[1], (h - B.at[2]) / B.rM[2])) / N.edgeK));
   if (k <= 0) return 0; const G = isleOf(V);
   return G.height(...p) > h + 0.5 ? 0 : k * k * (3 - 2 * k);   // adentro del cerro no entra
 }
 /** Hasta dónde se ve adentro de la nube: en el bosque de la montaña, que es chico, menos. */
-export function cloudFar(x, y, z) { const p = toIsle(x, y); return (p && isleOf(V).hallAt(...p, z - isleLevel())?.cloudFarM) || I.cloud.farM; }
+export function cloudFar(x, y, z) { const p = toIsle(x, y); return (nearIsland(p) && isleOf(V).hallAt(...p, z - isleLevel())?.cloudFarM) || I.cloud.farM; }
 /** LAS CUEVAS, para alumbrar a quien entra (`three/caveLight.js`): sus salones y su luz. */
 export const CAVES = { halls: [I.hollow, I.woods, I.grotto], light: I.caveLight };
 /** Dónde está la isla en el mundo: su origen (px), su giro y el alto de su tablado. */

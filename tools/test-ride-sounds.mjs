@@ -41,3 +41,18 @@ test("el martillo silba más mientras más rápido va, y calla parado", () => {
   const rows = listen("martillo", 60); assert.ok(rows[60].air < 0.1 && Math.max(...rows.map((r) => r.air)) > 0.9); assert.ok(said(rows, "ride_turn").length >= 5);
   const still = listen("martillo", 3, { want: 0, docked: true }); assert.ok(still.at(-1).air < 0.01 && still.at(-1).drive < 0.01);
 });
+
+test("cada esfuerzo de la cadena termina en una única descarga de aire", () => {
+  const rows = listen("iriria", 84);
+  let runs = 0, releases = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const step = rows[i], underLoad = rows[i - 1].drive > 0;
+    if (step.drive && !underLoad) runs++;
+    assert.equal(step.release, underLoad && !step.drive);
+    if (step.release) {
+      releases++;
+      assert.equal(step.cues.filter(([id]) => id === "ride_release" || id === "ride_hiss").length, 1);
+    }
+  }
+  assert.ok(releases > 1 && Math.abs(runs - releases) <= 1);
+});

@@ -3,20 +3,31 @@
 // metros. Con eso `three/flow.js` pinta agua de verdad (y el túnel de luz que cruza el tren). Sólo geometría: las medidas
 // salen de `feriaAssets.json → iriria.view3d.isle`.
 import { isleOf } from "../../domain/isle.js";
+import { pondOf } from "../../domain/islePond.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 const TAU = Math.PI * 2, { cos, sin, hypot, max, min, round } = Math;
 const mix = (a, b, k) => a + (b - a) * k;
 const near = (p, at, r) => at ? max(0, 1 - hypot(p[0] - at[0], p[1] - at[1]) / r) : 0;
 
 /** Una poza: anillos alrededor de su centro. `foot`: dónde le cae el agua, que ahí hierve. */
-export function pond({ at, rM }, z, foot, footM, speed = 0.3, over = 0.7) {
+export function pond({ at, rM }, z, foot, footM, speed = 0.3) {
   const P = [], Q = [], n = 56, m = 14;
   for (let j = 0; j <= m; j++) {
     const row = [], q = [];
-    for (let i = 0; i <= n; i++) { const a = i / n * TAU, k = j / m, p = [at[0] + cos(a) * (rM[0] + over) * k, at[1] + sin(a) * (rM[1] + over) * k, z]; row.push(p); q.push([p[0], p[1], (1 - k) * rM[1], near(p, foot, footM)]); }
+    for (let i = 0; i <= n; i++) { const a = i / n * TAU, k = j / m, p = [at[0] + cos(a) * (rM[0] + 0.7) * k, at[1] + sin(a) * (rM[1] + 0.7) * k, z]; row.push(p); q.push([p[0], p[1], (1 - k) * rM[1], near(p, foot, footM)]); }
     P.push(row); Q.push(q);
   }
   return { P, Q, speed, fall: 0 };
+}
+/** LA LAGUNITA DE ARRIBA, con su orilla (`domain/islePond.js`): filas de lado a lado, del fondo al salto; corre más cuanto más cerca de él. */
+function source(S, lip, wM) {
+  const { vs, mid, half } = pondOf(S), P = [], Q = [], cols = 14; let s = 0, was = null;
+  for (const v of [...vs].reverse().concat(lip)) {
+    const c = mid(v), w = v === lip ? wM / 2 : half(v) + 0.12, row = [], q = []; if (was !== null) s += was - v; was = v;
+    for (let i = 0; i <= cols; i++) { const x = (2 * i / cols - 1) * w; row.push([c + x, v, S.zM]); q.push([x, s, max(0, min(w - Math.abs(x), vs.at(-1) - v)), v === lip ? 0.35 : max(0, 1 - (v - lip) / 1.2) * 0.3]); }
+    P.push(row); Q.push(q);
+  }
+  return { P, Q, speed: 0.7, fall: 0 };
 }
 /** Una cinta de agua a lo largo de `path` ([u, v, alto, ancho, espuma]). */
 export function ribbon(path, speed, fall, cols = 6) {
@@ -26,7 +37,7 @@ export function ribbon(path, speed, fall, cols = 6) {
     if (i) s += hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1], p[2] - path[i - 1][2]);
     const row = [], q = [];
     for (let k = 0; k <= cols; k++) {
-      const x = (k / cols - 0.5) * p[3], e = p[3] / 2 - Math.abs(x), swell = fall ? 0.35 * (1 - (2 * k / cols - 1) ** 2) : 0;   // la que cae va panzona al medio
+      const x = (k / cols - 0.5) * p[3], e = p[3] / 2 - Math.abs(x), swell = fall ? min(1, i / 3) * 0.35 * (1 - (2 * k / cols - 1) ** 2) : 0;   // la que cae va panzona al medio
       row.push([p[0] + n[0] * x + (b[0] - a[0]) / l * swell, p[1] + n[1] * x + (b[1] - a[1]) / l * swell, p[2]]); q.push([x, s, e, p[4] || 0]);
     }
     P.push(row); Q.push(q);
@@ -69,8 +80,7 @@ export function isleWaters(V) {
   if (cache.has(V)) return cache.get(V);
   const I = V.isle, S = I.spring, F = I.fall, E = I.river.end, z = I.waterM, lip = I.cliff.v - 0.1, foot = [S.at[0], lip - F.outM];
   // arriba: la pocita, su canal y el chorro
-  const mouth = [[S.at[0], S.at[1], S.zM + 0.02, F.wM * 0.7], [S.at[0], (S.at[1] + lip) / 2, S.zM + 0.02, F.wM * 0.9], [S.at[0], lip, S.zM, F.wM, 0.3]];
-  const water = [pond(S, S.zM, null, 1, 0.25, 0.25), ribbon(mouth, 1.6, 0), ribbon(drop([S.at[0], lip], [0, -1], F.outM, S.zM, z, F.wM, F.wM * 1.18), F.fallMS, 1, 10), pond(I.pool, z, foot, F.boilM)];
+  const water = [source(S, lip, F.wM), ribbon(drop([S.at[0], lip], [0, -1], F.outM, S.zM, z, F.wM, F.wM * 1.18), F.fallMS, 1, 10), pond(I.pool, z, foot, F.boilM)];
   // el río, hasta el borde de la lagunita, y el saltico con que cae en ella
   const inEnd = (p) => hypot((p[0] - E.at[0]) / E.rM[0], (p[1] - E.at[1]) / E.rM[1]) < 0.98, way = curve(I.river.points), stop = way.findIndex(inEnd), run = way.slice(0, stop), w = I.river.wM + 1.4;
   water.push(ribbon(run.map((p, i) => [...p, z - 0.03, mix(w, E.stepM, max(0, 1 - (run.length - 1 - i) / 5)), i > run.length - 3 ? 0.4 : 0]), I.river.flowMS, 0, 14));

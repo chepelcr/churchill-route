@@ -10,6 +10,7 @@
 // iriria.view3d`). El terreno lo calcula `domain/isle.js` y la vía `game/coasterTrack.js`, los mismos que mide la prueba.
 import { bulbText } from "./bulbFont.js";
 import { thatchRoof } from "./thatch.js";
+import { pondShore } from "../../domain/islePond.js";
 import { isleWaters, paintSheets } from "./isleWater.js";
 import { LIVE } from "./world3dLive.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
@@ -136,23 +137,39 @@ function island(R, V, which = null) {
   // las mazorcas de cacao que alumbran la subida
   for (const { p, z, foot, i } of podsOf(V)) R.at(z, () => { R.line([[...p, foot], [...p, z]], 0.16, K.wood[0]); lump(R, [...p, z + 0.5], 0.36, 0.68, [pick(K.pods, i), pick(K.pods, i)]); if (!R.shadow) for (let k = 0; k < 6; k++) R.glow([p[0] + cos(k / 6 * TAU) * 0.33, p[1] + sin(k / 6 * TAU) * 0.33, z + 0.5 + (k % 2 - 0.5) * 0.4], 0.07, pick(V.inks.bulbs, k)); });
 }
+/** LA ORILLA de la lagunita: la arena que entra al agua, su franja de zacate, el borde del salto, las piedras en montoncitos, los juncos y los lirios. */
+function shoreBank(R, V, G, stone) {
+  const I = V.isle, K = I.inks, S = I.spring, N = S.stones, W = S.reeds, E = pondShore(S, 0.55), z = S.zM, on = ({ p, o }, d, h) => [p[0] + o[0] * d, p[1] + o[1] * d, h];
+  const heapAt = (m) => rnd(floor(m / 1.9), 83) * (0.8 + 0.2 * cos((m / 1.9 % 1 - 0.5) * 4));   // dónde hay un montoncito
+  // de adentro hacia afuera: [cuánto de la orilla, alto, tintas]; la última fila va a dar al cerro
+  const rows = E.map((e) => { const far = on(e, 1.15, 0); return [on(e, -0.75, z - 0.5), on(e, -0.05, z - 0.03), on(e, 0.4, z + 0.12), [far[0], far[1], Math.max(z - 0.2, G.height(far[0], far[1])) - 0.05]]; });
+  const dry = (e, q) => q[1] > I.cliff.v + 0.05 && G.height(q[0], q[1]) > z - 1.2;
+  if (isMesh(R)) R.at(z, () => {
+    for (let i = 0; i + 1 < E.length; i++) for (let k = 0; k < 3; k++) { const P = [rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]]; if (k > 1 && !P.every((p) => dry(E[i], p))) continue; R.poly(P, pick(k < 2 ? K.sand : K.high, floor(rnd(i >> 1, k, 71) * 9))); }
+    // el borde de piedra por donde se derrama
+    for (let i = 0; i < 6; i++) { const w = I.fall.wM / 6, u = S.at[0] + (i - 2.5) * w; R.box(u, I.cliff.v + 0.28, z - 0.9, z - 0.09 - rnd(i, 72) * 0.05, 0.62, w * 1.02, pick(MATERIALS.coast.rocks, i)); }
+  });
+  for (const [i, e] of pondShore(S, N.everyM).entries()) {
+    const near = Math.min(e.m, e.L - e.m), throat = near < N.throatM, heap = heapAt(e.m); if (near < 0.5 || (!throat && heap < 0.6)) continue;
+    const r = throat ? mix(N.rM[1], N.rM[1] * 0.7, near / N.throatM) * (0.85 + rnd(i, 73) * 0.3) : mix(...N.rM, min(1, (heap - 0.6) * 5) * (0.5 + rnd(i, 74) * 0.5)); stone(on(e, r * 0.45, 0).slice(0, 2), r, i);
+    if (!throat && rnd(i, 75) < 0.6) stone(on(e, r * 1.3 + 0.1, 0).slice(0, 2), r * 0.45, i + 90);
+  }
+  if (!isMesh(R)) return;
+  const back = pondShore(S, 0.4).filter((e) => Math.min(e.m, e.L - e.m) > N.throatM + 0.6 && heapAt(e.m) < 0.6);
+  for (let c = 0; c < W.n && back.length; c++) { const e = back[floor((c + 0.5) / W.n * back.length)], o = on(e, -0.12 + rnd(c, 76) * 0.3, z - 0.15); for (let b = 0; b < 5; b++) { const a = rnd(c, b, 77) * TAU, h = mix(...W.hM, rnd(c, b, 78)), p = [o[0] + cos(a) * 0.14, o[1] + sin(a) * 0.14, o[2]], q = [p[0] + cos(a) * h * 0.16, p[1] + sin(a) * h * 0.16, p[2] + h]; R.at(z + 0.3, () => { R.line([p, q], 0.05, pick(W.inks, b + c)); if (b === 0) R.line([q, [q[0], q[1], q[2] + 0.2]], 0.1, W.tip); }); } }
+  for (const [n, [u, v, r]] of S.lilies.at.entries()) R.at(z + 0.05, () => { const a0 = rnd(n, 79) * TAU, P = Array.from({ length: 8 }, (_, i) => { const a = a0 + 0.3 + i / 7 * (TAU - 0.6); return [u + cos(a) * r, v + sin(a) * r, z + 0.05]; }); R.poly([[u, v, z + 0.05], ...P], pick(S.lilies.leaf, n)); if (n % 2 === 0) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, k = r * 0.42; R.poly([[u, v, z + 0.08], [u + cos(a - 0.4) * k * 0.7, v + sin(a - 0.4) * k * 0.7, z + 0.2], [u + cos(a) * k, v + sin(a) * k, z + 0.28], [u + cos(a + 0.4) * k * 0.7, v + sin(a + 0.4) * k * 0.7, z + 0.2]], S.lilies.flower[i % 2]); } });
+}
 /** LO DE ARRIBA: las piedras de la pocita de donde sale la cascada, y la fogata con sus troncos para sentarse. */
 function summit(R, V, G) {
   const I = V.isle, K = I.inks, S = I.spring, f = I.campfire;
   // ninguna se sale del borde de la montaña: la que quedaría en el aire se corre hacia el agua, y si aun así no cabe, va más chica
   const seat = ([u, v], r) => {
     const held = (x, k) => { for (let e = 0; e < 12; e++) { const a = e / 12 * TAU, b = v + sin(a) * (k + 0.3); if (b < I.cliff.v + 0.1 || G.height(x + cos(a) * (k + 0.3), b) < S.zM - 1.2) return false; } return true; };
-    for (let k = r; k > 0.3; k *= 0.88) for (let d = 0; d <= 0.9; d += 0.15) { const x = u + Math.sign(S.at[0] - u) * d; if (held(x, k)) return [[x, v], k]; }
+    for (let k = r; k > 0.16; k *= 0.88) for (let d = 0; d <= 0.9; d += 0.15) { const x = u + Math.sign(S.at[0] - u) * d; if (held(x, k)) return [[x, v], k]; }
     return null;
   };
-  const stone = (p, r, z, i) => { const q = seat(p, r); if (q) R.at(S.zM + 1, () => rock(R, [...q[0], z(q[1])], q[1], K.rock, i)); };
-  for (let i = 0; i < S.stones; i++) {
-    const a = i / S.stones * TAU + rnd(i, 2) * 0.2, r = mix(...S.stoneM, rnd(i, 1)), p = [S.at[0] + cos(a) * (S.rM[0] + r * 0.55), S.at[1] + sin(a) * (S.rM[1] + r * 0.55)];
-    if (sin(a) < 0 && Math.abs(p[0] - S.at[0]) < S.mouthM / 2 + r * 0.5) continue;
-    stone(p, r, (r) => S.zM + r * 0.25, i);
-  }
-  // las dos que le hacen de garganta al chorro
-  for (const e of [-1, 1]) for (const v of [I.cliff.v + 1.2, I.cliff.v + 2.4]) stone([S.at[0] + e * (S.mouthM / 2 + 0.7), v], 0.95, () => S.zM + 0.4, v);
+  const stone = (p, r, i) => { const q = seat(p, r); if (q) R.at(S.zM + 1, () => rock(R, [...q[0], S.zM + q[1] * 0.12], q[1], MATERIALS.coast.rocks, i)); };
+  shoreBank(R, V, G, stone);
   const z = G.height(...f.at);
   R.at(z + 0.4, () => {
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; rock(R, [f.at[0] + cos(a) * f.rM, f.at[1] + sin(a) * f.rM, z + 0.12], 0.3, K.rock, i); }

@@ -5,6 +5,7 @@ import { yardsOf } from "./isleYards.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { hash01 } from "../render/c2d/primitives.js";
 import { coasterTrack } from "../game/coasterTrack.js";
+import { pondOut } from "./islePond.js";
 import { trailLine } from "./isleTrails.js";
 import { blocksMouth, inPortal, mouths, pocketOf } from "./isleMouths.js";
 import { hypot } from "./hypot.js";
@@ -52,8 +53,9 @@ const pondWet = ({ at, rM }, u, v) => (hypot((u - at[0]) / rM[0], (v - at[1]) / 
 /** LA POCITA DE ARRIBA, de donde sale la cascada: el cerro se aplana a su alrededor y le abre un canal hasta el borde. */
 function springAt(P, K, u, v, h) {
   if (v < K.v) return h;
-  const d = min(pondWet(P, u, v), v < P.at[1] ? Math.abs(u - P.at[0]) - P.mouthM / 2 : 99), brim = P.zM + P.brimM;
-  return d < 0 ? P.zM - 0.8 : min(max(h, brim - max(0, d - P.rimM) * 2.2), brim + d * 1.2);
+  const d = pondOut(P, u, v); if (d > 9) return h;
+  // (el borde de arena lo pinta `iriria.js → shoreBank` encima: ahí el terreno queda un poco más abajo)
+  return d < 0.25 ? P.zM - min(P.deepM, 0.4 - d * 0.6) : min(max(h, P.zM + 0.1 - max(0, d - P.bankM) * 2.2), P.zM - 0.1 + max(0, d - P.bankM * 0.6) * P.riseK);
 }
 /** Límites en planta sin construir el relieve, los túneles ni la vía. */
 export function isleBounds(V) {

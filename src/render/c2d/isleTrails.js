@@ -106,43 +106,60 @@ function dirtRun(R, V, rows) {
     if (isMesh(R) && rnd(a.i, 14) < D.pebbleK) { const x = (rnd(a.i, 15) < 0.5 ? -1 : 1) * a.w * (0.72 + rnd(a.i, 16) * 0.3), p = at(a, x); rock(R, [p[0], p[1], p[2]], 0.07 + rnd(a.i, 17) * 0.09, K.rock, a.i); }
   }
 }
-/** Una tabla en el aire, de la fila `p` a la `q`: por encima con su ranura, y por debajo y de canto cerrada. */
+/** LA MADERA DEL LUGAR (`isle.timber`): cada ambiente con la suya, tablas, postes y vetas. Adentro de los cerros, la de la caverna. */
+const timbers = new WeakMap();
+export function timber(V, [u, v, z], inner = false) {
+  let M = timbers.get(V); if (!M) timbers.set(V, M = new Map()); const T = V.isle.timber, name = inner ? "caverna" : isleOf(V).biome(u, v, z), key = T[name] ? name : "base";
+  if (!M.has(key)) M.set(key, { ...V.isle.inks, ...(T[key] || {}) }); return M.get(key);
+}
+/** ¿Lleva tablas esta fila? Lo que va en el aire, siempre; sobre la tierra, si no es de piedra ni de tierra pisada. */
+const decked = (V, q) => q.kind !== "ground" || (q.trail.look !== "stone" && !trodden(V, q));
+/** Hasta dónde baja un poste que se para en las tablas: el canto de abajo del piso. */
+const DECK = -0.13;
+/** Una tabla, de la fila `p` a la `q`: por encima con su ranura y su veta, y por debajo y de canto cerrada. */
 function slab(R, p, q, wp, wq, K) {
-  const x = 1 + rnd(p.i, 2) * 0.05, on = (k, e, z) => at(p, e * wp * x, z).map((c, n) => mix(c, at(q, e * wq * x, z)[n], k)), ink = pick(K.plank, floor(rnd(p.i, 3) * 9)), top = -0.01, low = -0.13;
+  const x = 1 + rnd(p.i, 2) * 0.03, on = (k, e, z) => at(p, e * wp * x, z).map((c, n) => mix(c, at(q, e * wq * x, z)[n], k)), ink = pick(K.plank, floor(rnd(p.i, 3) * 9)), top = -0.01, low = DECK, G = K.grain;
   R.poly([on(0.05, -1, top), on(0.95, -1, top), on(0.95, 1, top), on(0.05, 1, top)], ink); R.poly([on(0, -0.99, top - 0.03), on(1, -0.99, top - 0.03), on(1, 0.99, top - 0.03), on(0, 0.99, top - 0.03)], K.wood[0]);
   R.poly([on(0, -1, low), on(1, -1, low), on(1, 1, low), on(0, 1, low)], K.wood[0]); for (const e of [-1, 1]) R.poly([on(0.05, e, top), on(0.95, e, top), on(0.95, e, low), on(0.05, e, low)], ink);
+  if (G) for (let n = 0; n < G.n; n++) if (rnd(p.i, n, 21) < G.k) { const l = mix(...G.long, rnd(p.i, n, 22)), a = rnd(p.i, n, 23) * (2 - l) - 1, w = G.wide, b = 0.08 + rnd(p.i, n, 24) * (0.84 - w); R.poly([on(b, a, 0), on(b + w, a + 0.02, 0), on(b + w, a + l, 0), on(b, a + l - 0.02, 0)], pick(G.inks, floor(rnd(p.i, n, 25) * 9))); }
 }
-/** Las tablas del sendero que va sobre la tierra: las mismas de los puentes y los descansos, una por fila, sobre su larguero oscuro. */
-function planks(R, rows, a, b, P, w, K) {
-  R.poly(P.map((p) => [p[0], p[1], p[2] - 0.02]), K.wood[0]);
-  for (let i = a; i < b; i++) { const p = rows[i], q = rows[i + 1], on = (k, x) => at(p, x).map((c, e) => mix(c, at(q, x)[e], k)), x = w * (1.02 + rnd(p.i, 2) * 0.05); R.poly([on(0.05, -x), on(0.95, -x), on(0.95, x), on(0.05, x)], pick(K.plank, floor(rnd(p.i, 3) * 9))); }
+/** LAS PATAS de un tablado: por debajo de las tablas y metidas hacia adentro, así la baranda no pasa del piso. */
+function legs(R, V, rows) {
+  const I = V.isle, G = isleOf(V), F = I.walk.fence; if (!isMesh(R)) return;
+  for (let i = min(2, rows.length - 1); i < rows.length; i += 5) for (const e of [-1, 1]) {
+    // la pata baja hasta el suelo, o hasta donde le pasa el tren por debajo; delante de la boca de un túnel, no baja
+    const q = rows[i], p = at(q, e * q.w * 0.72), rail = G.near(p[0], p[1], 1.7).filter((x) => x.z < p[2] - 3 && x.z > G.height(p[0], p[1])).map((x) => x.z + 3.8), foot = max(-14, max(I.seaM, G.height(p[0], p[1]), ...rail) - q.p[2]); if (foot > DECK - 0.12) continue;
+    let shut = false; for (let h = 0.4; h < -foot; h += 0.5) if (blocksMouth(V, [p[0], p[1], p[2] - h], 0.15)) shut = true; if (shut) continue;
+    R.at(q.p[2] - 0.3, () => R.line([at(q, e * q.w * 0.72, foot - 0.4), at(q, e * q.w * 0.72, DECK + 0.02)], F.postM * 1.25, timber(V, q.p).wood[0]));
+  }
 }
 function trailRun(R, V, t, rows, tunnel, light) {
+  if (isMesh(R) && !tunnel && t.look !== "stone") { for (let i = 0; i + 1 < rows.length; i++) R.at(rows[i].p[2] + 0.1, () => slab(R, rows[i], rows[i + 1], deckHalf(V, rows[i]), deckHalf(V, rows[i + 1]), timber(V, rows[i].p))); legs(R, V, rows); return; }
   const I = V.isle, K = I.inks, rock1 = light && inkAt(V, rows[rows.length >> 1].p), brims = light ? [rows[0], rows.at(-1)].map((q) => doorAt(V, q.p)).filter(Boolean) : [],
     // en la cara de un portal el piso mide lo mismo que su arco: más ancho, se le asomaba por los lados
     wide = (q) => (tunnel ? I.walk.tunnel.halfM + (brims.some((M) => { const d = M.local(q.p)[2]; return d < M.face + 1.6; }) ? -0.02 : q.kind === "ground" ? 0.6 : 0.1) : q.w), every = 2;
   for (let i = 0; i + 1 < rows.length; i += every) {
     const a = rows[i], b = rows[min(rows.length - 1, i + every)], n = floor(rnd(tunnel ? a.i >> 2 : i, tunnel ? 7 : a.m) * 9), w = wide(a), loose = (k) => (tunnel ? 1 : 0.9 + rnd(k, 5) * 0.2), wa = w * loose(i), wb = wide(b) * loose(i + every);
     R.at(a.p[2] + 0.1, () => {
-      const P = [at(a, -wa), at(b, -wb), at(b, wb), at(a, wa)]; if (light) face(R, light, P, pick(rock1, n), at(a, 0, 2)); else if (tunnel || t.look === "stone" || !isMesh(R)) R.poly(P, pick(tunnel ? K.cave : t.look === "stone" ? K.rock : K.plank, n)); else planks(R, rows, i, min(rows.length - 1, i + every), P, w, K);
-      if (isMesh(R) && !tunnel) for (const e of [-1, 1]) R.poly([at(a, e * wa), at(b, e * wb), at(b, e * (wb + 0.25), -0.8), at(a, e * (wa + 0.25), -0.8)], pick(K.earth, n));
+      const P = [at(a, -wa), at(b, -wb), at(b, wb), at(a, wa)]; if (light) face(R, light, P, pick(rock1, n), at(a, 0, 2)); else R.poly(P, pick(tunnel ? K.cave : t.look === "stone" ? K.rock : timber(V, a.p).plank, n));
+      if (isMesh(R) && !tunnel) for (const e of [-1, 1]) R.poly([at(a, e * wa), at(b, e * wb), at(b, e * (wb + 0.25), -0.8), at(a, e * (wa + 0.25), -0.8)], pick(K.rock, n));
     });
-    // una rampa corrida: ni gradas ni troncos atravesados, que por aquí suben sillas de ruedas
     if (isMesh(R) && !tunnel && i % 6 === 0) for (const e of [-1, 1]) { const p = at(a, e * (w + 0.15)); rock(R, [p[0], p[1], p[2]], 0.18 + rnd(i, 7) * 0.14, K.rock, i); }
   }
 }
 function bridgeRun(R, V, t, rows) {
-  const I = V.isle, K = I.inks, G = isleOf(V), rope = t.look === "rope" && rows[0].hung, P = I.walk.hanging;
+  const I = V.isle, K = timber(V, rows[0].p), rope = t.look === "rope" && rows[0].hung, P = I.walk.hanging;
   if (t.look === "hanging" && rows[0].hung) { hangingRun(R, V, rows); return; }
   // las tablas, una por fila, de cuña en las curvas: afuera no se abren
   if (!isMesh(R)) { for (let i = 0; i < rows.length; i++) { const q = rows[i]; if (t.well && q.kind === "tunnel") continue; const w = deckHalf(V, q, rope); R.at(q.p[2], () => board(R, rows, i, -0.07, 0.21, w * (1 + rnd(i, 2) * 0.05), pick(K.plank, floor(rnd(i, 3) * 9)))); } }
-  else for (let i = 0; i + 1 < rows.length; i++) if (!(t.well && rows[i].kind === "tunnel")) R.at(rows[i].p[2], () => slab(R, rows[i], rows[i + 1], deckHalf(V, rows[i], rope), deckHalf(V, rows[i + 1], rope), K));
+  else for (let i = 0; i + 1 < rows.length; i++) if (!(t.well && rows[i].kind === "tunnel")) R.at(rows[i].p[2], () => slab(R, rows[i], rows[i + 1], deckHalf(V, rows[i], rope), deckHalf(V, rows[i + 1], rope), timber(V, rows[i].p)));
+  if (!rope) legs(R, V, rows.filter((q) => !(t.well && q.kind === "tunnel")));
   if (rope) for (const e of [-1, 1]) {
     // el pasamanos: bejuco que cuelga de poste a poste
     const step = rope ? 5 : 5, posts = []; for (let i = 0; i < rows.length; i += step) posts.push(rows[i]); if (posts.at(-1) !== rows.at(-1)) posts.push(rows.at(-1));
     for (let i = 0; i < posts.length; i++) {
-      const q = posts[i], foot = G.height(...at(q, e * q.w).slice(0, 2)), high = rope ? 1.15 : 1.05, down = rope && i && i < posts.length - 1 ? -0.1 : max(I.seaM, foot) - q.p[2] - 0.4;
-      R.at(q.p[2] + 0.6, () => { R.line([at(q, e * q.w, max(-14, down)), at(q, e * q.w, high)], rope ? 0.09 : 0.16, K.wood[0]); const n = posts[i + 1]; if (!n) return; for (const h of rope ? [high, 0.6] : [high, 0.5]) { const a = at(q, e * q.w, h), b = at(n, e * n.w, h); R.line(vine(R, a, b, 0.16), rope ? 0.075 : 0.1, rope ? K.rope : K.wood[1]); } });
+      const q = posts[i], high = rope ? 1.15 : 1.05;
+      R.at(q.p[2] + 0.6, () => { R.line([at(q, e * q.w, DECK), at(q, e * q.w, high)], rope ? 0.09 : 0.16, K.wood[0]); const n = posts[i + 1]; if (!n) return; for (const h of rope ? [high, 0.6] : [high, 0.5]) { const a = at(q, e * q.w, h), b = at(n, e * n.w, h); R.line(vine(R, a, b, 0.16), rope ? 0.075 : 0.1, rope ? K.rope : K.wood[1]); } });
     }
     // el de hamaca cuelga de cuatro horcones, con sus cables por debajo
     if (rope) { for (const q of [rows[0], rows.at(-1)]) R.at(q.p[2] + 1, () => R.line([at(q, e * (q.w + 0.12), -3), at(q, e * (q.w + 0.12), P.ropeHighM + 0.1)], 0.36, K.wood[0])); R.at(rows[0].p[2] + 2, () => { const a = at(rows[0], e * (rows[0].w + 0.12), P.ropeHighM - 0.1), b = at(rows.at(-1), e * (rows.at(-1).w + 0.12), P.ropeHighM - 0.1), m = rows[rows.length >> 1]; R.line(Array.from({ length: 13 }, (_, i) => { const k = i / 12, q = rows[round(k * (rows.length - 1))], c = 4 * k * (1 - k); return at(q, e * (q.w + 0.12), mix(P.ropeHighM - 0.1, 1.2, c)); }), 0.12, K.rope); }); }
@@ -240,17 +257,17 @@ function collar(R, light, V, q, d, { half, high, n, drop = 0 }, K) {
 let stood = null;   // los pilotes ya puestos en esta pasada: donde rematan dos barandas va uno solo
 function newel(R, V, p, high, down) {
   if (stood) { if (stood.some((q) => hypot(q[0] - p[0], q[1] - p[1]) < 0.5 && Math.abs(q[2] - p[2]) < 0.8)) return; stood.push(p); }
-  const K = V.isle.inks, F = V.isle.walk.fence, r = F.newelM / 2;
+  const K = timber(V, p), F = V.isle.walk.fence, r = F.newelM / 2;
   R.at(p[2] + 0.7, () => { R.line([[p[0], p[1], p[2] + down], [p[0], p[1], p[2] + high]], r * 2, K.wood[0]); R.obox([p[0], p[1], p[2] + high + 0.06], [r * 1.25, 0, 0], [0, r * 1.25, 0], [0, 0, 0.07], K.wood[1]); R.obox([p[0], p[1], p[2] + high + 0.19], [r * 0.75, 0, 0], [0, r * 0.75, 0], [0, 0, 0.07], K.wood[0]); if (isMesh(R)) for (const z of [F.highM, F.highM - 0.1]) R.obox([p[0], p[1], p[2] + z], [r * 1.12, 0, 0], [0, r * 1.12, 0], [0, 0, 0.03], K.rope); });
 }
 /** Un triángulo en `m`² parches. */
 const patches = ([a, b, c], m, f) => { const at = (i, j) => [0, 1].map((k) => a[k] + (b[k] - a[k]) * i / m + (c[k] - a[k]) * j / m); let n = 0; for (let i = 0; i < m; i++) for (let j = 0; i + j < m; j++) { f([at(i, j), at(i + 1, j), at(i, j + 1)], n++); if (i + j < m - 1) f([at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)], n++); } };
 /** EL DESCANSO de una unión (`domain/isle.js → joints`): plano, con las orillas en diagonal de brazo a brazo y su baranda. */
 function joint(R0, V, J) {
-  const I = V.isle, K = I.inks, F = I.walk.fence, G = isleOf(V), hung = J.kind === "ledge"; if (hung && !isMesh(R0)) return; const R = hung ? litRig(R0, rockLight(V, V.isle.gold.wood)) : R0;
+  const I = V.isle, K = timber(V, J.p, J.kind === "ledge"), F = I.walk.fence, G = isleOf(V), hung = J.kind === "ledge"; if (hung && !isMesh(R0)) return; const R = hung ? litRig(R0, rockLight(V, V.isle.gold.wood)) : R0;
   // en medio de un campo, sin nada alrededor, tampoco hay descanso
   if (J.kind === "ground" && !(G.yards(), J.sides.length + J.pins.length) && J.arms.every((a) => G.bare(a.t)[a.q.i])) return;
-  const z = J.p[2], P = J.ring.map(([u, v]) => [u, v]), n = P.length, soil = J.arms.every((a) => a.q.kind === "ground") && J.arms.some((a) => trodden(V, a.q)), wood = !soil && !J.arms.every((a) => a.t.look === "stone"), dir = J.arms.find((a) => a.t.look !== "stone") || J.arms[0], f = dir.q.f, w = 0.44, low = hung ? 0.24 : J.kind === "ground" ? 0.8 : 0.26;
+  const z = J.p[2], P = J.ring.map(([u, v]) => [u, v]), n = P.length, soil = J.arms.every((a) => a.q.kind === "ground") && J.arms.some((a) => trodden(V, a.q)), wood = !soil && !J.arms.every((a) => a.t.look === "stone"), dir = J.arms.find((a) => a.t.look !== "stone") || J.arms[0], f = dir.q.f, w = 0.44, low = wood ? -DECK : 0.8;
   // tablas a escuadra con el brazo de madera: cada gajo se corta en tiras
   const s = ([u, v]) => (u - J.p[0]) * f[0] + (v - J.p[1]) * f[1], clip = (Q, m, e) => { const out = []; Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length], x = (s(a) - m) * e, y = (s(b) - m) * e; if (x >= 0) out.push(a); if (x * y < 0) out.push(a.map((c, k) => c + (b[k] - c) * x / (x - y))); }); return out; };
   R.at(z + 0.1, () => {
@@ -259,15 +276,15 @@ function joint(R0, V, J) {
       const S = T.map(s); for (let k = floor(min(...S) / w); k * w < max(...S); k++) { const Q = clip(clip(T, k * w + 0.02, 1), (k + 1) * w - 0.02, -1); if (Q.length > 2) R.poly(Q.map((p) => [...p, z + 0.02]), pick(K.plank, floor(rnd(k, J.p[0]) * 9))); }
       R.poly(T.map((p) => [...p, z - 0.03]), K.wood[0]);
     }
-    if (isMesh(R)) for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; R.poly([[...a, z + 0.02], [...b, z + 0.02], [...b, z - low], [...a, z - low]], wood ? K.wood[1] : pick(soil ? K.dirtEdge : K.earth, i)); }
+    if (isMesh(R)) for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; R.poly([[...a, z + 0.02], [...b, z + 0.02], [...b, z - low], [...a, z - low]], wood ? K.plank[1] : pick(soil ? K.dirtEdge : K.rock, i)); }
   });
   // el pilote que comparten las barandas de dos brazos
-  G.yards(); for (const { p } of J.pins) newel(R, V, p, F.highM + 0.22, max(-14, min(-0.3, max(I.seaM, G.height(p[0], p[1])) - z - 0.4)));
+  G.yards(); for (const { p } of J.pins) newel(R, V, p, F.highM + 0.22, wood ? DECK : -0.5);
   for (const [a, b] of J.sides) {
     // en el aire, las tablas siguen por debajo de la baranda
-    if (J.kind !== "ground") { const o = [(a[0] + b[0]) / 2 - J.p[0], (a[1] + b[1]) / 2 - J.p[1]], l = (F.outM + F.postM / 2 + F.overM) / (hypot(...o) || 1), A = [a[0] + o[0] * l, a[1] + o[1] * l], B = [b[0] + o[0] * l, b[1] + o[1] * l], Z = (p, h) => [p[0], p[1], z + h]; R.at(z + 0.1, () => { R.poly([Z(a, 0.02), Z(b, 0.02), Z(B, 0.02), Z(A, 0.02)], K.plank[0]); R.poly([Z(A, 0.02), Z(B, 0.02), Z(B, -low), Z(A, -low)], K.wood[1]); R.poly([Z(a, -low), Z(b, -low), Z(B, -low), Z(A, -low)], K.wood[0]); }); }
+    if (wood) { const o = [(a[0] + b[0]) / 2 - J.p[0], (a[1] + b[1]) / 2 - J.p[1]], l = (F.outM + F.postM / 2 + F.overM) / (hypot(...o) || 1), A = [a[0] + o[0] * l, a[1] + o[1] * l], B = [b[0] + o[0] * l, b[1] + o[1] * l], Z = (p, h) => [p[0], p[1], z + h]; R.at(z + 0.1, () => { R.poly([Z(a, 0.02), Z(b, 0.02), Z(B, 0.02), Z(A, 0.02)], K.plank[0]); R.poly([Z(A, 0.02), Z(B, 0.02), Z(B, -low), Z(A, -low)], K.plank[1]); R.poly([Z(a, -low), Z(b, -low), Z(B, -low), Z(A, -low)], K.wood[0]); }); }
     const d = hypot(b[0] - a[0], b[1] - a[1]), out = [(a[0] + b[0]) / 2 - J.p[0], (a[1] + b[1]) / 2 - J.p[1]], l = hypot(...out) || 1, at = (k, h) => [mix(a[0], b[0], k) + out[0] / l * F.outM, mix(a[1], b[1], k) + out[1] / l * F.outM, z + h], m = max(1, round(d / F.everyM));
-    const down = (p) => (hung ? -0.3 : max(-14, min(-0.3, max(I.seaM, G.height(p[0], p[1])) - z - 0.4)));
+    const down = () => (wood ? DECK : -0.5);
     for (let i = 0; i <= m; i++) { const p = at(i / m, 0); if (i % m === 0 && d > 0.9 && !hung) newel(R, V, p, F.highM + 0.22, down(p)); else R.at(z + 0.6, () => R.line([[p[0], p[1], z + down(p)], [p[0], p[1], z + F.highM + 0.06]], F.postM, K.wood[0])); }
     R.at(z + 0.7, () => { for (const h of [F.highM, F.highM * 0.55]) for (let i = 0; i < m; i++) R.line(clear(G, vine(R, at(i / m, h), at((i + 1) / m, h), F.sagM * 0.5)), F.ropeM, h === F.highM ? K.wood[1] : K.rope); });
   }
@@ -285,14 +302,12 @@ function vine(R, a, b, sag, mid = null) {
 }
 /** LAS BARANDAS de un sendero (`domain/isle.js → rails`): postes de tronco y dos bejucos; donde se abren o terminan, un pilote. */
 function fence(R, V, t) {
-  const I = V.isle, K = I.inks, F = I.walk.fence, G = isleOf(V), mesh = isMesh(R), on = (q, e, z) => at(q, e * G.railX(q), z);
+  const I = V.isle, F = I.walk.fence, G = isleOf(V), mesh = isMesh(R), on = (q, e, z) => at(q, e * G.railX(q), z);
   for (const { e, a, b, endA, endB, A, B, gateA, gateB } of G.rails(t).list) {
-    for (const [on, p] of [[gateA, A], [gateB, B]]) if (on) newel(R, V, p, F.highM + 0.22, max(-3, min(-0.4, G.height(p[0], p[1]) - p[2] - 0.4)));
-    const q = t.rows[a], n = t.rows[b], ground = (r) => {
-      // la pata baja hasta el suelo, o hasta donde le pasa el tren por debajo
-      const p = on(r, e, 0), rail = G.near(p[0], p[1], 1.7).filter((x) => x.z < p[2] - 3 && x.z > G.height(p[0], p[1])).map((x) => x.z + 3.8); return max(G.height(p[0], p[1]), ...rail) - r.p[2]; }, hides = (r, z) => { const p = on(r, e, 0); for (let h = 0.4; h < z; h += 0.5) if (blocksMouth(V, [p[0], p[1], p[2] - h], 0.15)) return true; return false; }, foot = (r) => (r.kind === "bridge" ? min(-0.3, max(-14, max(I.seaM - r.p[2], ground(r)) - 0.4)) : min(-0.3, max(-3, ground(r) - 0.3))),
-      // delante de la boca de un túnel la pata no baja: la baranda cuelga del tablado
-      down = (r) => (hides(r, -foot(r)) ? -0.3 : foot(r));
+    const K = timber(V, t.rows[a].p);
+    for (const [on, p] of [[gateA, A], [gateB, B]]) if (on) newel(R, V, p, F.highM + 0.22, DECK);
+    // el poste se para en las tablas y llega hasta el canto del piso; donde el sendero es de tierra o de piedra, se clava
+    const q = t.rows[a], n = t.rows[b], down = (r) => (decked(V, r) ? DECK : -0.5);
     // la que se junta con la de una planicie comparte el pilote de ella: ahí no va otro poste al lado
     if (!A && endA) newel(R, V, on(q, e), F.highM + 0.22, down(q)); else if (!A) R.at(q.p[2] + 0.6, () => R.line([on(q, e, down(q)), on(q, e, F.highM + 0.06)], F.postM, K.wood[(a >> 2) % 2]));
     if (endB && !B) newel(R, V, on(n, e), F.highM + 0.22, down(n));
@@ -305,7 +320,7 @@ function fence(R, V, t) {
 }
 /** LA BARANDA de las planicies (`domain/isleYards.js`): la misma de los senderos, siguiendo el suelo. */
 function yardFence(R, V, run) {
-  const K = V.isle.inks, F = V.isle.walk.fence, mesh = isMesh(R), n = run.length - 1, round = run[0] === run[n];
+  const K = timber(V, run[0]), F = V.isle.walk.fence, mesh = isMesh(R), n = run.length - 1, round = run[0] === run[n];
   run.forEach((p, i) => { if (!round && (i === 0 || i === n)) { if (!run.tied?.has(i ? 1 : 0)) newel(R, V, p, F.highM + 0.22, -0.5); } else if (i) R.at(p[2] + 0.6, () => R.line([[p[0], p[1], p[2] - 0.5], [p[0], p[1], p[2] + F.highM + 0.06]], F.postM, K.wood[i % 2])); });
   for (let i = 0; i < n; i++) { const a = run[i], b = run[i + 1]; R.at((a[2] + b[2]) / 2 + 0.7, () => { for (const h of mesh ? [F.highM, F.highM * 0.55] : [F.highM]) R.line(vine(R, [a[0], a[1], a[2] + h], [b[0], b[1], b[2] + h], F.sagM), F.ropeM, h === F.highM ? K.wood[1] : K.rope); }); }
 }
@@ -340,7 +355,7 @@ function hangingRun(R, V, rows, posts = true) {
     }
   }
   // las barandas salen de un pilote firme en cada punta, donde el puente ya está sobre la peña
-  if (posts) for (const i of [0, n]) for (const e of [-1, 1]) newel(R, V, at(rows[i], e * rows[i].w), 1.5, max(-3, min(-0.4, G.height(...at(rows[i], e * rows[i].w).slice(0, 2)) - rows[i].p[2] - 0.4)));
+  if (posts) for (const i of [0, n]) for (const e of [-1, 1]) newel(R, V, at(rows[i], e * rows[i].w), 1.5, DECK);
   // los travesaños, siempre por encima de la cabeza del más alto (`clearM`)
   if (posts) for (const i of [first, last]) for (const h of [tower + 0.1, tower - 1.6]) if (h > B.clearM) R.at(rows[i].p[2] + 4, () => R.line([at(rows[i], -out(h, rows[i]) - 0.4, h), at(rows[i], out(h, rows[i]) + 0.4, h)], 0.34, K.wood[1]));
 }
@@ -417,7 +432,7 @@ export const wellLamps = (V) => { const W = WELL, t = isleOf(V).trails.find((q) 
 function ledgeRun(R0, V, t, rows) {
   if (!isMesh(R0)) return; const steps = rows.findIndex((q) => q.well); if (steps >= 0) { wellRun(R0, V, rows.slice(steps)); if (steps < 2) return; rows = rows.slice(0, steps + 1); }
   if (t.look === "hanging" && rows.length > 24) { hangingRun(litRig(R0, rockLight(V, V.isle.gold.wood)), V, rows, false); return; }
-  const I = V.isle, K = I.inks, F = I.walk.fence, G = isleOf(V), H = G.hallAt(...rows[rows.length >> 1].p) || I.hollow, R = litRig(R0, rockLight(V, V.isle.gold.wood)), cut = cutter(V), far = (q) => hypot((q.p[0] - H.at[0]) / H.rM[0], (q.p[1] - H.at[1]) / H.rM[1]), high = 1.1;
+  const I = V.isle, K = timber(V, rows[0].p, true), F = I.walk.fence, G = isleOf(V), H = G.hallAt(...rows[rows.length >> 1].p) || I.hollow, R = litRig(R0, rockLight(V, V.isle.gold.wood)), cut = cutter(V), far = (q) => hypot((q.p[0] - H.at[0]) / H.rM[0], (q.p[1] - H.at[1]) / H.rM[1]), high = 1.1;
   for (let i = 0; i + 1 < rows.length; i++) slab(R, rows[i], rows[i + 1], deckHalf(V, rows[i]), deckHalf(V, rows[i + 1]), K);
   // LA BARANDA, de los dos lados: también contra la peña, que entre la tabla y la pared queda un hueco. Sólo se quita donde la piedra ya la tapa
   const on = (q, e, z) => at(q, e * (q.w + F.outM), z), shown = (q, e) => { const p = on(q, e, 0.5), u = G.hallAt(...p) || I.hollow; return hypot((p[0] - u.at[0]) / u.rM[0], (p[1] - u.at[1]) / u.rM[1]) < 0.995; };
@@ -568,7 +583,7 @@ export function trailsOf(R, V) {
   const I = V.isle, G = isleOf(V);
   stood = [];
   // (la esquina que queda pegada a la boca no lleva poste propio: el de la boca hace de los dos)
-  for (const [a, b, near] of G.stubs()) { const K = I.inks, F = I.walk.fence; newel(R, V, b, F.highM + 0.22, -0.5); if (near) stood.push([a[0], a[1], a[2]]); else R.at(b[2] + 0.7, () => { for (const h of isMesh(R) ? [F.highM, F.highM * 0.55] : [F.highM]) R.line([[a[0], a[1], a[2] + h], [b[0], b[1], b[2] + h]], F.ropeM, h === F.highM ? K.wood[1] : K.rope); }); }
+  for (const [a, b, near] of G.stubs()) { const K = timber(V, b), F = I.walk.fence; newel(R, V, b, F.highM + 0.22, DECK); if (near) stood.push([a[0], a[1], a[2]]); else R.at(b[2] + 0.7, () => { for (const h of isMesh(R) ? [F.highM, F.highM * 0.55] : [F.highM]) R.line([[a[0], a[1], a[2] + h], [b[0], b[1], b[2] + h]], F.ropeM, h === F.highM ? K.wood[1] : K.rope); }); }
   for (const t of G.trails) fence(R, V, t);
   for (const run of isleOf(V).yards().runs) yardFence(R, V, run);
   for (const J of G.joints) if (J.kind !== "ledge") joint(R, V, J);

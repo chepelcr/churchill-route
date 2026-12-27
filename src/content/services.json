@@ -82,8 +82,19 @@
     }
   },
   "accounts": {
-    "_note": "LAS CUENTAS (LRC-R26-02): el invitado guarda su perfil en el aparato. El acceso a la cuenta se habilita cuando el build recibe la URL y la clave publicable del backend de Amplify.",
-    "urlEnv": "VITE_PROFILE_BACKEND_URL",
-    "keyEnv": "VITE_PROFILE_PUBLISHABLE_KEY"
+    "_note": "LAS CUENTAS: son las de Tsuru. Las direcciones las pone el despliegue de cada entorno (`src/account/config.js` las lee); sin ellas el juego es el de siempre, sin cuentas. Todo lo de aquí es público: el cliente no lleva secreto.",
+    "env": {
+      "api": "VITE_ACCOUNT_API_URL",
+      "clientId": "VITE_ACCOUNT_CLIENT_ID",
+      "region": "VITE_ACCOUNT_REGION",
+      "events": "VITE_ACCOUNT_EVENTS_URL",
+      "google": "VITE_GOOGLE_CLIENT_ID",
+      "game": "VITE_PROFILE_BACKEND_URL",
+      "gameKey": "VITE_PROFILE_PUBLISHABLE_KEY"
+    },
+    "pages": {
+      "main": "https://account.tsuru.lat",
+      "development": "https://account.tsuru.jcampos.dev"
+    }
   }
 }

@@ -24,8 +24,8 @@ export function accountWallet({ owner, send, progress, onChange = () => {}, onCa
     try { storage.setItem(KEY + owner, JSON.stringify({ ...queue.save(), catalog, items, look, lookPending: !lookSent })); } catch { /* sin espacio: queda en memoria */ }
   };
   // lo que se ve: lo confirmado más la cola. A media partida no se cambia nada bajo los pies de quien juega
-  const show = (news = []) => {
-    if (busy()) { held = true; return; }
+  const show = (news = [], now = false) => {
+    if (busy() && !now) { held = true; return; }
     held = false;
     applyShown(progress(), queue.shown(), (id) => ({ id, ready: false, created: Date.now() }));
     if (lookSent && queue.wallet.equipped?.colors) applyEquipped(progress(), queue.wallet.equipped);
@@ -65,7 +65,7 @@ export function accountWallet({ owner, send, progress, onChange = () => {}, onCa
   }
   const note = (fn) => (...args) => { queue[fn](...args); save(); plan(fails ? RETRY_S[Math.min(fails, RETRY_S.length) - 1] : 2); };
   return {
-    owner, sync, get catalog() { return catalog; }, get pending() { return queue.pending + (lookSent ? 0 : 1); }, get owed() { return queue.shown().owed; },
+    owner, sync, get catalog() { return catalog; }, get version() { return queue.wallet.version; }, get pending() { return queue.pending + (lookSent ? 0 : 1); }, get owed() { return queue.shown().owed; },
     earn: note("earn"), spend: note("spend"), buy: note("buy"), use: note("use"), gift: note("gift"),
     /** Cambió lo que lleva puesto: se manda una vez, lo último. */
     dressed() { const next = equippedOf(progress()); if (JSON.stringify(next) === JSON.stringify(look ?? equippedOf({ colors: queue.wallet.equipped?.colors, holiday: { gear: queue.wallet.equipped?.gear } }))) return; look = next; lookSent = false; save(); plan(2); },

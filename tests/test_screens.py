@@ -54,6 +54,7 @@ IMPLEMENTED = {
     "railway": "screens/RailwayMode.jsx",
     "profile": "screens/ProfileScreen.jsx",
     "avatar": "screens/AvatarScreen.jsx",
+    "account": "screens/AccountScreen.jsx",
     "library": "screens/LibraryScreen.jsx",
 }
 
@@ -182,5 +183,5 @@ class VocabularyTests(unittest.TestCase):
 
     def test_both_vocabularies_reached_the_client(self):
         vocab = json.loads(read(VOCAB))["enums"]
-        self.assertEqual(len(vocab["UI_SCREEN"]), 22)
+        self.assertEqual(len(vocab["UI_SCREEN"]), 23)
         self.assertEqual(set(vocab["GAME_MODE"]), {"story", "arcade", "explore", "tutorial"})

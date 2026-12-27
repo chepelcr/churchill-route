@@ -1518,11 +1518,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .profile-note.warn { color: var(--ember); }
 .profile-age { display: flex; gap: 10px; align-items: center; font-size: 13px; }
 .profile-age-input { width: 78px; padding: 4px 8px; font-size: 16px; }
-.profile-account {
-  width: min(92vw, 420px); max-height: 92dvh; overflow: auto;
-  padding: clamp(10px, 4vh, 24px); border: 1px solid var(--gold); border-radius: 20px;
-  background: rgba(var(--panel-rgb), 1); color: var(--paper);
-}
 .reward {
   width: min(92vw, 440px); max-height: 94dvh; overflow: auto; padding: clamp(14px, 4.5vh, 26px); text-align: center;
   background: var(--lrc-cream); color: var(--lrc-lagoon-ink); border: 2px solid var(--lrc-gold); border-radius: var(--lrc-panel-radius);
@@ -1536,18 +1531,41 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .reward li small { display: block; margin-top: 2px; font-size: 13px; }
 .reward-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .reward-actions .btn { flex: 1 1 170px; }
-:is(.profile-account, .reward)::backdrop { background: rgba(var(--shadow-rgb), 0.7); }
-.profile-account h2 { margin: 0 0 10px; }
-.profile-account p { margin: 8px 0; }
-.profile-account-email { overflow-wrap: anywhere; }
-.profile-account-form { display: grid; gap: 10px; margin-bottom: 10px; }
-.profile-account-form label { display: grid; gap: 3px; }
-.profile-account-form input {
-  width: 100%; padding: 8px 10px; min-width: 0; border-radius: 8px;
-  border: 1px solid rgba(var(--amber-rgb), 0.6); background: rgba(var(--fg-rgb), 0.08);
-  color: inherit; font: inherit;
+.reward::backdrop { background: rgba(var(--shadow-rgb), 0.7); }
+/* TU CUENTA: una columna que cabe acostada en un teléfono, con el teclado arriba también (la página se desplaza) */
+.account-page .page-body.scrolly > .center-stack > * { max-width: 420px; margin: 0; }
+.account-page .page-body.scrolly { padding-block: 14px; }
+.account-page .page-body.scrolly > .center-stack {
+  max-width: 460px; padding: clamp(12px, 4vh, 20px); background: var(--lrc-cream); color: var(--lrc-lagoon-ink);
+  border: 2px solid var(--lrc-gold); border-radius: var(--lrc-panel-radius);
 }
-.profile-account .btn-row { margin: 10px 0; }
+.account-page .center-stack :is(.profile-note, .account-or) { color: inherit; opacity: 0.8; }
+.account-page .center-stack .profile-note.warn { color: #a32a17; opacity: 1; font-weight: 600; }
+.account-page a.btn { text-decoration: none; }
+.account-page .profile-ask { font: 500 16px/1.4 var(--font-ui); }
+:is(.account-page, .profile-page) .title-tools .tool-pill { font: 600 14px var(--font-ui); padding-inline: 14px; }
+.account-choices { display: grid; gap: 10px; }
+.account-choices .btn { width: 100%; justify-content: center; }
+.account-form { display: grid; gap: 10px; text-align: left; }
+.account-form label { display: grid; gap: 3px; font-size: 13px; min-width: 0; }
+.account-form input {
+  width: 100%; min-width: 0; padding: 9px 12px; border-radius: 12px; outline: none; font: 16px var(--font-ui); color: inherit;
+  background: var(--paper-pure); border: 2px solid var(--lrc-lagoon-ink);
+}
+.account-form input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(var(--amber-rgb), 0.25); }
+.account-form .btn { justify-content: center; }
+.account-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.account-secret { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.account-rules { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; }
+.account-rules .ok { font-weight: 700; }
+.account-google { display: grid; justify-items: center; gap: 8px; }
+.account-google[hidden] { display: none; }
+.account-google.off { pointer-events: none; opacity: 0.5; }
+.account-or { font-size: 12px; color: var(--text-faint); }
+.account-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.account-card { display: grid; gap: 4px; justify-items: center; padding: 12px; border-radius: 14px; background: var(--lrc-lagoon-wash); }
+.shop-sync { margin: 0 0 6px; font-size: 12px; opacity: 0.8; }
+.account-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--gold); }
 .avatar-foot .profile-note { align-self: center; }
 
 /* TU PERSONAJE: dos columnas, y la página no se desplaza nunca */

@@ -138,14 +138,15 @@ class ServiceRegistryTests(unittest.TestCase):
         self.assertNotRegex(code(os.path.join(ROOT, "src", "content", "remote.js")),
                             r'"https://\w', "remote.js holds its own endpoint again")
 
-    def test_the_account_build_configuration_reaches_the_profile(self):
-        """El botón de cuenta se habilita con ambos valores publicables del entorno."""
+    def test_the_account_build_configuration_is_read_and_deployed(self):
+        """Cada dirección de la cuenta la lee el juego y la pone el despliegue; sin ellas no hay cuentas."""
         accounts = json.loads(read(SERVICES))["accounts"]
-        session = read(os.path.join(ROOT, "src", "ui", "useProfileAccount.js"))
-        for field in ("urlEnv", "keyEnv"):
-            self.assertIn(f"import.meta.env.{accounts[field]}", session)
-        app = read(os.path.join(ROOT, "src", "ui", "App.jsx"))
-        self.assertIn("session={profileAccountsEnabled ? profileSession : null}", app)
+        config = read(os.path.join(ROOT, "src", "account", "config.js"))
+        deploy = read(os.path.join(ROOT, ".github", "workflows", "deploy.yml"))
+        for name in accounts["env"].values():
+            self.assertIn(f"E.{name}", config)
+            self.assertIn(f"{name}: ", deploy)
+        self.assertEqual(set(accounts["pages"]), {"main", "development"})
 
     def test_no_secret_ends_up_in_here(self):
         """THE ONE WITH TEETH.

@@ -104,9 +104,9 @@ export function mvpWallX() {
   return Infinity;
 }
 
-export function loadProgress() {
+export function loadProgress(owner = ownerKey) {
   try {
-    const s = localStorage.getItem(STORAGE_KEY + ownerKey);
+    const s = localStorage.getItem(STORAGE_KEY + owner);
     if (!s) return ensureEconomy(freshProgress());
     const o = JSON.parse(s);
     if (!o.unlocked || !o.unlocked.length) o.unlocked = [...STARTS_UNLOCKED];
@@ -119,6 +119,15 @@ export function useProgressOf(owner = null) {
   if (state.progress) saveProgress();
   ownerKey = owner ? ":" + owner : "";
   state.progress = loadProgress();
+}
+/** La partida de jugar sin cuenta en este aparato, con el número que la distingue de otras al llevarla a una cuenta. */
+export function guestProgress() {
+  const p = ownerKey ? loadProgress("") : state.progress;
+  if (!p.saveId) {
+    p.saveId = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join("");
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); } catch { /* sin espacio: el número dura la sesión */ }
+  }
+  return p;
 }
 export function saveProgress() {
   try { localStorage.setItem(STORAGE_KEY + ownerKey, JSON.stringify(state.progress)); } catch (e) {}

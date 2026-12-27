@@ -146,6 +146,8 @@ class UIScreen(StrEnum):
     # abre PROFILE desde el círculo de la derecha; Ajustes se abre desde ahí.
     PROFILE = "profile"
     AVATAR = "avatar"
+    # Tu cuenta: entrar, crearla o jugar anónimamente, y lo que se hace con ella adentro.
+    ACCOUNT = "account"
     # Tus fotos y objetos; se abre desde el perfil y desde la pausa.
     LIBRARY = "library"
 

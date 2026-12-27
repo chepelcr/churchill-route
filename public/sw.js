@@ -54,7 +54,7 @@ self.addEventListener("fetch", (e) => {
   // Never intercept ad/analytics traffic: cache-first would answer beacons
   // and ad requests from cache, so impressions/events would silently stop
   // reaching Google. Let those hit the network directly.
-  if (/(^|\.)(google-analytics\.com|analytics\.google\.com|googletagmanager\.com|googlesyndication\.com|doubleclick\.net|googleadservices\.com)$/.test(url.hostname)) return;
+  if (/(^|\.)(accounts\.google\.com|google-analytics\.com|analytics\.google\.com|googletagmanager\.com|googlesyndication\.com|doubleclick\.net|googleadservices\.com)$/.test(url.hostname)) return;
 
   if (url.origin === self.location.origin) {
     // Una respuesta de error no debe reemplazar una copia válida. El HTML de

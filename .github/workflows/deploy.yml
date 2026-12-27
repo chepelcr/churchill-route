@@ -33,6 +33,11 @@ jobs:
           VITE_SEASONS_API_URL: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_SEASONS_API_URL' || 'PROD_SEASONS_API_URL'] }}
           VITE_PROFILE_BACKEND_URL: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_PROFILE_BACKEND_URL' || 'PROD_PROFILE_BACKEND_URL'] }}
           VITE_PROFILE_PUBLISHABLE_KEY: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_PROFILE_PUBLISHABLE_KEY' || 'PROD_PROFILE_PUBLISHABLE_KEY'] }}
+          VITE_ACCOUNT_API_URL: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_ACCOUNT_API_URL' || 'PROD_ACCOUNT_API_URL'] }}
+          VITE_ACCOUNT_CLIENT_ID: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_ACCOUNT_CLIENT_ID' || 'PROD_ACCOUNT_CLIENT_ID'] }}
+          VITE_ACCOUNT_REGION: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_ACCOUNT_REGION' || 'PROD_ACCOUNT_REGION'] }}
+          VITE_ACCOUNT_EVENTS_URL: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_ACCOUNT_EVENTS_URL' || 'PROD_ACCOUNT_EVENTS_URL'] }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars[github.ref == 'refs/heads/development' && 'DEV_GOOGLE_CLIENT_ID' || 'PROD_GOOGLE_CLIENT_ID'] }}
         run: pnpm build
       # ---- Android APK (published with the site at /churchill.apk) --------
       # Skipped with a warning until the ANDROID_KEYSTORE_B64 /

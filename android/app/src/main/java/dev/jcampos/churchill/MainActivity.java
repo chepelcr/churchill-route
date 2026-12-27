@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ScreenAwakePlugin.class);   // antes de armar el puente
+        registerPlugin(AccountPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

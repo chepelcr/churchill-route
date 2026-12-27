@@ -23,6 +23,7 @@ import PenaltiesScreen from "./screens/PenaltiesScreen.jsx";
 import TutorialBrief from "./screens/TutorialBrief.jsx";
 import BootScreen from "./screens/BootScreen.jsx";
 import IntroScreen, { introSeen } from "./screens/IntroScreen.jsx";
+import AccountScreen from "./screens/AccountScreen.jsx";
 import ProfileScreen from "./screens/ProfileScreen.jsx";
 import AvatarScreen from "./screens/AvatarScreen.jsx";
 import LibraryScreen from "./screens/LibraryScreen.jsx";
@@ -47,14 +48,13 @@ import { keepAwake } from "./screenAwake.js";
 import { sfx } from "../game/audio.js";
 import { isStageLocked } from "../game/progress.js";
 import { economy } from "../game/economy.js";
-import { accountPasses } from "../game/passAccount.js";
 import { rideIds } from "../game/feriaVisit.js";
 import { currentPlayer, needsOnboarding, savePlayer } from "../game/profile.js";
 import { tutorialPlayed } from "../game/tutorial.js";
 import { ads } from "../monetize/ads.js";
 import { iap } from "../monetize/iap.js";
 import { analytics } from "../monetize/analytics.js";
-import useProfileAccount, { profileAccountsEnabled } from "./useProfileAccount.js";
+import useAccount, { accountsEnabled, entryPending, entrySeen } from "./useAccount.js";
 
 const ARRIVAL_OUT_MS = 500;   // lo que dura `boot-out` (styles.css)
 export default function App() {
@@ -75,27 +75,17 @@ export default function App() {
   // desde la intro, y como pantallas normales desde el círculo de la portada.
   const [profileFirst, setProfileFirst] = useState(false);
   const [guest, setGuest] = useState(currentPlayer);
-  const profileSession = useProfileAccount();
-  const accountProfile = profileSession.account?.profile;
-  const player = accountProfile ?? guest;
+  // LA CUENTA (`useAccount.js`): mientras hay alguien adentro, el jugador, su progreso y su billetera son los de la cuenta. El
+  // enlace del correo puede llegar con el juego abierto: se atiende al salir de lo que se esté jugando.
+  const [mailLink, setMailLink] = useState(null);
+  const account = useAccount({ onLink: setMailLink });
+  const [accountStep, setAccountStep] = useState("start");
+  const player = account.me ?? guest;
 
   // los accesorios que ya llevabas antes de que se vendieran siguen siendo tuyos
   useEffect(() => economy.keepWorn(player.avatar), [player.avatar]);
-  // LOS PASES DE LA FERIA VIVEN EN LA CUENTA mientras uno está adentro (`game/passAccount.js`). Si el servidor no contesta,
-  // quedan los del aparato, como a quien juega sin cuenta
-  const accountClient = profileSession.account?.client;
-  useEffect(() => {
-    if (!accountClient) return undefined;
-    let here = true;
-    economy.linkPasses(accountPasses(accountClient), LAUNCH_LINKS, rideIds(), () => here).catch((e) => console.warn("pases:", e.message));
-    return () => { here = false; economy.unlinkPasses(); };
-  }, [accountClient]);
-
   async function saveProfile(patch) {
-    if (accountProfile) {
-      await profileSession.update(patch);
-      return true;
-    }
+    if (account.me) return account.edit(patch);
     const next = { ...guest, ...patch };
     setGuest(next);
     return savePlayer(next);
@@ -122,9 +112,21 @@ export default function App() {
     return ready;
   };
 
+  /** Lo que sigue de la entrada: la bienvenida de quien no tiene perfil, o la portada. */
+  function pastEntry() {
+    if (!account.me && needsOnboarding()) { if (tutorialPlayed() || introSeen()) openProfileWelcome(); else setScreen(UI_SCREEN.INTRO); return; }
+    setProfileFirst(false);
+    setScreen(launch ? UI_SCREEN.LAUNCH : UI_SCREEN.TITLE);
+  }
+  function openAccount(step = "start") { setAccountStep(step); setScreen(UI_SCREEN.ACCOUNT); }
+  useEffect(() => { if (mailLink && !booting && ![UI_SCREEN.PLAYING, UI_SCREEN.PAUSED, UI_SCREEN.ACCOUNT].includes(screen)) openAccount(); }, [mailLink, booting, screen]);
+
   function leaveBoot() {
+    if (mailLink) { openAccount(); return; }
+    // quien llega por un código QR entra de una vez a su lugar; la entrada le sale la próxima vez que abra el juego
+    if (!launch && entryPending()) { openAccount(); return; }
     if (PLACES.includes(launch?.to)) Game.preloadPlaces(true);   // el lugar se va cargando mientras se crea el perfil
-    if (!needsOnboarding()) setScreen(launch ? UI_SCREEN.LAUNCH : UI_SCREEN.TITLE);
+    if (account.me || !needsOnboarding()) setScreen(launch ? UI_SCREEN.LAUNCH : UI_SCREEN.TITLE);
     else if (launch) openProfileWelcome();
     else if (tutorialPlayed() || introSeen()) openProfileWelcome();
     else setScreen(UI_SCREEN.INTRO);
@@ -195,6 +197,7 @@ export default function App() {
   useEffect(() => {
     if (screen !== UI_SCREEN.OVER) return;
     ads.maybeShowInterstitial(Game.state.mode);
+    account.settle();
     const s = Game.state;
     analytics.track("run_end", {
       mode: s.mode, stage_id: s.stage?.id || "", won: s.won ? 1 : 0,
@@ -244,7 +247,7 @@ export default function App() {
 
   // Menu screens show the live world drifting behind them (attract mode).
   useEffect(() => { Game.setAttract(!inPause && [UI_SCREEN.BOOT, UI_SCREEN.INTRO, UI_SCREEN.TITLE, UI_SCREEN.STAGEPICK,
-    UI_SCREEN.SUPPORTERS, UI_SCREEN.SHOP, UI_SCREEN.VEHPICK, UI_SCREEN.MODEBRIEF, UI_SCREEN.TUTBRIEF, UI_SCREEN.LAUNCH, UI_SCREEN.PROFILE,
+    UI_SCREEN.SUPPORTERS, UI_SCREEN.SHOP, UI_SCREEN.VEHPICK, UI_SCREEN.MODEBRIEF, UI_SCREEN.TUTBRIEF, UI_SCREEN.LAUNCH, UI_SCREEN.PROFILE, UI_SCREEN.ACCOUNT,
     UI_SCREEN.AVATAR, UI_SCREEN.LIBRARY, UI_SCREEN.SETTINGS].includes(screen)); }, [screen]);
 
   // Engine/drift hum only while actually driving; menu blips stay available.
@@ -389,6 +392,7 @@ export default function App() {
       analytics.track("run_quit", { mode: Game.state.mode, score: Game.state.score, deliveries: Game.state.deliveries });
     }
     Game.quit();
+    account.settle();
     setScreen(UI_SCREEN.TITLE);
   }
   function startTutorialRun() {
@@ -439,11 +443,11 @@ export default function App() {
       <canvas ref={canvasRef} id="game-canvas"></canvas>
       {screen === UI_SCREEN.RAILWAY && <RailwayMode onBack={() => setScreen(UI_SCREEN.TITLE)} />}
       {booting && <BootScreen hold={showRotatePrompt} onCovered={leaveBoot} onDone={() => setBooting(false)} />}
-      {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK || screen === UI_SCREEN.LAUNCH || screen === UI_SCREEN.PROFILE || screen === UI_SCREEN.AVATAR || screen === UI_SCREEN.LIBRARY || screen === UI_SCREEN.PAUSED) && (
+      {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK || screen === UI_SCREEN.LAUNCH || screen === UI_SCREEN.PROFILE || screen === UI_SCREEN.ACCOUNT || screen === UI_SCREEN.AVATAR || screen === UI_SCREEN.LIBRARY || screen === UI_SCREEN.PAUSED) && (
         <div className="screen-anim" key={screen}>
           {screen === UI_SCREEN.INTRO && <IntroScreen onDone={openProfileWelcome} />}
           {screen === UI_SCREEN.PROFILE && <ProfileScreen firstTime={profileFirst} player={player}
-            session={profileAccountsEnabled ? profileSession : null} guest={guest}
+            onAccount={accountsEnabled ? () => openAccount() : null} account={account}
             onBack={() => setScreen(UI_SCREEN.TITLE)}
             onSettings={() => openPage(UI_SCREEN.SETTINGS, UI_SCREEN.PROFILE)}
             onEditAvatar={() => openPage(UI_SCREEN.AVATAR, UI_SCREEN.PROFILE)}
@@ -457,8 +461,14 @@ export default function App() {
             onDone={() => {
               if (!profileFirst) { setScreen(pageFrom.current); return; }
               setProfileFirst(false);
+              if (accountStep === "create" && !account.me) { setScreen(UI_SCREEN.ACCOUNT); return; }
               setScreen(launch ? UI_SCREEN.LAUNCH : tutorialPlayed() ? UI_SCREEN.TITLE : UI_SCREEN.TUTBRIEF);
             }} />}
+          {screen === UI_SCREEN.ACCOUNT && <AccountScreen account={account} start={accountStep} link={mailLink} characterFirst={needsOnboarding()}
+            onAnonymous={() => { setMailLink(null); entrySeen(); pastEntry(); }}
+            onCharacter={(next) => { setMailLink(null); setAccountStep(next || "start"); openProfileWelcome(); }}
+            onEntered={() => { setMailLink(null); setAccountStep("start"); pastEntry(); }}
+            onBack={account.me || !entryPending() ? () => { setMailLink(null); setScreen(UI_SCREEN.PROFILE); } : null} />}
           {screen === UI_SCREEN.LIBRARY && <LibraryScreen onBack={() => setScreen(pageFrom.current)} />}
           {screen === UI_SCREEN.PAUSED && <PauseScreen player={player}
             onResume={() => setScreen(UI_SCREEN.PLAYING)} onRestart={canRestart ? again : null}

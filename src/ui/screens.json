@@ -204,6 +204,24 @@
         }
       ]
     },
+    "account": {
+      "name": "Tu cuenta",
+      "accent": "gold",
+      "background": "editorScreenBg",
+      "_why": "La entrada del juego y todos sus pasos. Sale una sola vez, al abrir, mientras nadie haya entrado ni escogido jugar anónimamente; después se abre desde el perfil. Sin las direcciones de la cuenta en el build no sale nunca.",
+      "slots": [
+        { "id": "welcome", "region": "main", "when": "starting" },
+        { "id": "choices", "region": "main", "when": "starting", "note": "en este orden: iniciar sesión, crear cuenta, jugar anónimamente" },
+        { "id": "note", "region": "main", "when": "noted" },
+        { "id": "problem", "region": "main", "when": "failed" },
+        { "id": "google", "region": "main", "when": "withGoogle" },
+        { "id": "form", "region": "main", "when": "writing", "note": "los campos de cada paso: correo, contraseña, código, crear, recuperar" },
+        { "id": "sent", "region": "main", "when": "linkSent" },
+        { "id": "bring", "region": "main", "when": "choosing", "note": "llevar la partida de este aparato, o seguir sólo con la de la cuenta" },
+        { "id": "mine", "region": "main", "when": "inside" },
+        { "id": "working", "region": "main", "when": "working" }
+      ]
+    },
     "launch": {
       "name": "Invitación",
       "accent": "gold",
@@ -462,6 +480,7 @@
           "id": "tabs",
           "region": "head"
         },
+        { "id": "sync", "region": "main", "when": "unsynced", "note": "con cuenta: lo que falta por mandar, y lo que se debe por gastar las mismas monedas en dos lados" },
         {
           "id": "vehicles",
           "region": "main",

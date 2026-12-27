@@ -9,8 +9,6 @@ import RedeemCode from "../RedeemCode.jsx";
 import Slots from "../Slots.jsx";
 import PlayerStage from "../avatar/PlayerStage.jsx";
 
-import ProfileAccount from "./ProfileAccount.jsx";
-
 // TU PERFIL — tu personaje grande y tu nombre, y la barra con lo que se hace con
 // ellos. Se abre desde el círculo de la portada, y en la bienvenida es donde se
 // pide el nombre por primera vez.
@@ -18,12 +16,11 @@ import ProfileAccount from "./ProfileAccount.jsx";
 // LA FORMA ES LA DE LA PAUSA (`PauseScreen`): a la izquierda tu personaje con «Editar» (`PlayerStage`), a la derecha tu
 // nombre, Ajustes y el menú principal, y debajo la biblioteca y el canje de un código. Arriba sólo queda la sesión.
 
-export default function ProfileScreen({ firstTime = false, player, guest, session, onBack, onSettings, onLibrary, onRedeemed, onEditAvatar, onNext, onSave }) {
+export default function ProfileScreen({ firstTime = false, player, account, onAccount, onBack, onSettings, onLibrary, onRedeemed, onEditAvatar, onNext, onSave }) {
   const t = useT();
   const [editing, setEditing] = useState(firstTime);
   const [draft, setDraft] = useState(player.name || "");
   const [draftAge, setDraftAge] = useState(String(player.age ?? ""));
-  const [showAccount, setShowAccount] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [storageFail, setStorageFail] = useState(false);
@@ -48,7 +45,7 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
       if (firstTime) onNext();
       else setEditing(false);
     } catch (error) {
-      setSaveError(error.message === "profile.account.conflict" ? error.message : "profile.account.unavailable");
+      console.warn("perfil:", error); setSaveError("account.error.unavailable");
     } finally {
       setSaving(false);
     }
@@ -88,8 +85,9 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
 
   const SLOTS = {
     session: () => (
-      <button className="tool-pill" disabled={editing} onClick={() => setShowAccount(true)}
-        aria-label={t("profile.account.title")} title={t("profile.account.title")}><Icon name="login" /></button>
+      <button className="tool-pill" disabled={editing} onClick={() => { sfx.play("menu_move"); onAccount(); }}>
+        <Icon name="login" size={16} /> {t(account.me ? "account.mine.title" : "account.signIn")}{account.pending > 0 && <span className="account-dot" title={t("account.mine.pending", { n: account.pending })} />}
+      </button>
     ),
     avatar: () => <PlayerStage player={player} tools={!firstTime} onEdit={firstTime || editing ? null : onEditAvatar} />,
     ask: () => <p className="profile-ask">{t("profile.askName")}</p>,
@@ -121,7 +119,7 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
     firstTime,
     editingName: editing && !firstTime,
     browsing: !firstTime && !editing,
-    accountsEnabled: !!session,
+    accountsEnabled: !!onAccount,
     storageFailed: storageFail,
   };
   const slot = (region) => <Slots screen={UI_SCREEN.PROFILE} region={region} ctx={ctx} slots={SLOTS} />;
@@ -130,7 +128,7 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
     <div className="page-card profile-page">
       <div className="page-head">
         <h1 className="title-main page-title">{t(firstTime ? "profile.welcome" : "profile.title")}</h1>
-        {!firstTime && session && <div className="title-tools profile-nav">{slot("nav")}</div>}
+        {!firstTime && onAccount && <div className="title-tools profile-nav">{slot("nav")}</div>}
       </div>
       <div className="page-body">
         <div className="profile-hero">
@@ -138,14 +136,13 @@ export default function ProfileScreen({ firstTime = false, player, guest, sessio
           <div className="profile-main">
             {slot("main")}
             {saveError && <p className="profile-note warn" role="alert">{t(saveError)}</p>}
-            {saving && <p className="profile-note" role="status">{t("profile.account.wait")}</p>}
+            {saving && <p className="profile-note" role="status">{t("account.working")}</p>}
             {(firstTime || editing) && <div className="btn-row">{slot("actions")}</div>}
             {!firstTime && !editing && <div className="btn-row profile-menu">{slot("menu")}</div>}
             {slot("library")}
           </div>
         </div>
       </div>
-      {showAccount && <ProfileAccount session={session} guest={guest} onClose={() => setShowAccount(false)} />}
     </div>
   );
 }

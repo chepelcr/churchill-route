@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.jcampos.churchill",
+      "sha256_cert_fingerprints": [
+        "D2:EC:60:81:B7:53:0A:5C:C2:45:90:3A:BC:3B:4F:A9:C7:07:68:FE:E9:FC:90:A2:E0:D3:B4:C0:87:F5:0C:93"
+      ]
+    }
+  }
+]

@@ -289,6 +289,7 @@ export default function ShopScreen({ onBack, deepLink, player, saveProfile }) {
     colors: () => <Paints vehicle={shopVehicle} askBuy={askBuy} />,
     sport: () => <SportShelf picked={sport} onPick={(piece, kit) => { setSport({ piece, kit }); sfx.play("menu_move"); }} />,
     wear: () => <WearShelf picked={wear} onPick={(id) => { setWear(id); sfx.play("menu_move"); }} />,
+    sync: () => <p className="shop-sync">{economy.owed ? t("account.owed", { n: economy.owed }) : t("account.mine.pending", { n: economy.pending })}</p>,
     packs: () => (
       <div className="shop-rows packs-rows">
         {economy.linked ? <span className="set-desc">{t("shop.packsAccount")}</span> : iap.isNative ? (
@@ -324,6 +325,7 @@ export default function ShopScreen({ onBack, deepLink, player, saveProfile }) {
     confirm: () => <PurchaseDialog pending={pending} close={() => setPending(null)} />,
   };
   const ctx = {
+    unsynced: economy.linked && (economy.pending > 0 || economy.owed > 0),
     onVehicleTab: !!vehTab,
     onUpgrades: tab === "upgrades",
     onBoosts: tab === "boosts",

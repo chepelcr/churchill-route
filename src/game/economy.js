@@ -136,8 +136,6 @@ export function vehicleLevel(progress, vehicle, line) {
   return Math.max(progress?.upgrades?.[line] || 0, progress?.vehicleUpgrades?.[vehicle]?.[line] || 0);
 }
 
-// la cuenta de quien entró (`passAccount.js`), y el pase que el servidor acaba de gastar y todavía no se sube a nada
-let account = null, ticket = null;
 // LA BILLETERA DE LA CUENTA (`accountWallet.js`): con ella, cada cosa que cambia aquí se anota también en su cola. Sin ella, todo queda en el aparato.
 let wallet = null;
 const listeners = new Set();
@@ -177,7 +175,7 @@ export const economy = {
   addCoins(n, reason) {
     const coins = Math.round(n);
     // con cuenta, primero se paga lo que se debía
-    if (wallet && coins > 0) { wallet.earn(coins, reason); if (wallet.owed || !state.progress.coins) { wallet.show(); return; } }
+    if (wallet && coins > 0) { wallet.earn(coins, reason); if (wallet.owed || !state.progress.coins) { wallet.show([], true); return; } }
     state.progress.coins = Math.max(0, (state.progress.coins || 0) + coins);
     emit();
   },
@@ -197,29 +195,9 @@ export const economy = {
   },
 
   // --- los pases gratis de la feria ---
-  hasRidePass(id) { return ticket === id || (account || state.progress).ridePasses.includes(id); },
-  get ridePasses() { return (account || state.progress).ridePasses.length; },
-  /** Entró con su cuenta: lo que este aparato había reclamado pasa a ella (una sola vez; lo ya gastado no vuelve) y desde ahí manda ella. */
-  async linkPasses(remote, links, rides, here = () => true) {
-    await remote.load();
-    const mine = state.progress.ridePasses;
-    for (const id of state.progress.gifts) if (links[id]?.gift?.ridePasses && !remote.gifts.includes(id)) await remote.claim(id, rides.filter((r) => !mine.includes(r)));
-    state.progress.ridePasses = [];
-    if (!here()) { emit(); return; }
-    account = { get ridePasses() { return remote.passes; }, use: remote.use, claim: remote.claim }; ticket = null;
-    emit();
-  },
-  /** Salió de la cuenta: sus pases se quedan en ella. */
-  unlinkPasses() { if (account) { account = ticket = null; emit(); } },
-  /** Antes de montarse: con cuenta, el servidor gasta el pase. false si ya no lo tenía; sin cuenta o sin pase, no hay nada que pedir. */
-  async redeem(id) {
-    if (!account || ticket === id || !account.ridePasses.includes(id)) return true;
-    const ok = await account.use(id);
-    if (ok) ticket = id;
-    emit();
-    return ok;
-  },
-  // --- la vuelta gratis del carrusel de la villa: siempre en el progreso del aparato (la cuenta sólo guarda los de la feria) ---
+  hasRidePass(id) { return state.progress.ridePasses.includes(id); },
+  get ridePasses() { return state.progress.ridePasses.length; },
+  // --- la vuelta gratis del carrusel de la villa ---
   get carouselPass() { return !!state.progress.carouselPass; },
   payCarousel(price) {
     if (!this.carouselPass) return this.spend(price);
@@ -232,24 +210,19 @@ export const economy = {
   canRide(id, price) { return this.hasRidePass(id) || this.canAfford(price); },
   payRide(id, price) {
     if (!this.hasRidePass(id)) return this.spend(price);
-    if (account) { if (ticket !== id) return false; ticket = null; emit(); return true; }
     state.progress.ridePasses = state.progress.ridePasses.filter((x) => x !== id);
     wallet?.use(SKU.pass(id));
     emit();
     return true;
   },
   /** El regalo de un enlace o de un código escrito. Devuelve LO QUE SE RECIBIÓ, por clase, o null si ya se había canjeado. Con
-   *  cuenta, los pases los da el servidor, una vez por cuenta; sin ella, una vez por aparato. */
+   *  cuenta lo entrega el servidor, una vez por cuenta; sin ella, una vez por aparato. */
   async claimLaunch(id, gift = {}, rides = []) {
     if (wallet) {
-      const got = await wallet.redeem(id).catch(() => { throw new Error("feria.passes.unavailable"); });
+      const got = await wallet.redeem(id).catch(() => { throw new Error("account.error.offline"); });
       return got && { ...gift, ...(gift.ridePasses && { ridePasses: rides.length }) };
     }
-    if (account && gift.ridePasses) {
-      const granted = await account.claim(id);
-      this.claimGift(id, granted ? { ...gift, ridePasses: false } : {});
-      if (!granted) return null;
-    } else if (!this.claimGift(id, gift, rides)) return null;
+    if (!this.claimGift(id, gift, rides)) return null;
     return { ...gift, ...(gift.ridePasses && { ridePasses: rides.length }) };
   },
   /** Un regalo, una vez por aparato: el de un enlace (`app/launch.js`: un pase por cada juego de `rides`) o un hallazgo (`coins`). */

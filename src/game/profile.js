@@ -75,6 +75,10 @@ function sanitize(raw) {
   };
 }
 
+// quien entró con su cuenta: mientras tanto, «el jugador» es ese y no el del aparato
+let signedIn = null;
+export const setAccountPlayer = (player) => { signedIn = player; };
+
 /** El jugador guardado, o null si nunca pasó por la bienvenida en este aparato. */
 export function loadPlayer() {
   try {
@@ -110,7 +114,7 @@ export function needsOnboarding(player = loadPlayer()) {
  * que dura la sesión (la bienvenida lo muestra y lo deja cambiar antes de guardarlo).
  */
 export function currentPlayer() {
-  return loadPlayer() || (memory = { v: 1, name: "", age: null, avatar: freshAvatar(), onboarding: 0 });
+  return signedIn || loadPlayer() || (memory = { v: 1, name: "", age: null, avatar: freshAvatar(), onboarding: 0 });
 }
 
 /** Para las pruebas: olvida lo que la sesión recuerda. */

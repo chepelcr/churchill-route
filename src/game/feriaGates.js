@@ -89,7 +89,7 @@ export function climb(V, key, outM, side = 1) {
   const L = landingOf(V, key), r = dot(L.g.p, L.g.n);
   // dos plataformas: de la puerta, en diagonal, a la escalera de la suya (`side`: 1 hacia +v)
   if (L.twin) { const x = side * L.s[1] * twinV(V), q = Math.sign(x) * 0.42; return [L.at(q, r + outM), L.at(q, r - GATE_CLEAR), L.at(x, L.foot + 0.9), L.at(x, L.foot + 0.05), L.at(x, L.top - 0.1, L.h)]; }
-  return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - 0.1, L.h)] : []), ...(L.bridge && key === "out" ? bridgeOf(V).walk : [])];
+  return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - (L.own ? 0.5 : 0.1), L.h)] : []), ...(L.bridge && key === "out" ? bridgeOf(V).walk : [])];
 }
 /** DÓNDE ESPERA LA FILA de la puerta de entrada, de la primera persona hacia atrás: a lo largo de la cerca, y doblándose hacia
  *  afuera cada `rowN` personas. Nunca le tapa el paso a la salida. */

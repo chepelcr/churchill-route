@@ -16,7 +16,7 @@ import { LIVE } from "./world3dLive.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { piece } from "./rigPiece.js";
 import { rail, stairs } from "./feriaGates.js";
-import { GATE, bridgeOf, forkGates } from "../../game/feriaGates.js";
+import { GATE, bridgeOf, forkGates, landingOf } from "../../game/feriaGates.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
 import { inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
@@ -555,12 +555,17 @@ function exitWay(R, V) {
   for (const g of forkGates(V)) isleGate(R, g, { text: g.text, z: h, wM: B.wM });
   rail(R, [[B.u - w, front + w], [B.u - w, Q.toV]], 0.95, h, I.trim); rail(R, [[B.u + w, v1], [B.u + w, Q.toV]], 0.95, h, I.trim); rail(R, [[B.u - w, front - w], [B.u + w, front - w], [B.u + w, B.v - w]], 0.95, h, I.trim);
 }
+/** El andén con sus barandas, sin la vía (lo mide `tools/test-ride-rails.mjs`). */
+export const stationRails = (R, V) => station(R, V);
 function station(R, V) {
   const I = V.inks, S = V.coaster.station, K = V.isle.inks, [u0, u1] = S.u, mid = (u0 + u1) / 2, len = u1 - u0, [v0, v1] = S.v, back = S.backM;
   const [a0, , a1, a3] = V.gates.rectM, G = V.gates, g = 1.4 + 0.24;
   R.at(1, () => { const y = V.gates.rectM[1]; rail(R, [[G.in[0] - g, y], [a0, y]], 1, 0, I.trim); rail(R, [[a0, G.out[1] + g], [a0, a3]], 1, 0, I.trim); rail(R, [[G.in[0] + g, y], [a1, y], [a1, a3]], 1, 0, I.trim); });
   R.at(S.hM, () => { R.box(mid, (v0 + v1) / 2, 0, S.hM, len, v1 - v0, { top: I.platform, side: I.platformSide }); weave(R, [u0, v1], [u1, v1], 0.15, S.hM - 0.35, [0, 1], round(len / 0.7), I.weave); weave(R, [u0, v0], [u1, v0], 0.15, S.hM - 0.35, [0, -1], round(len / 0.7), I.weave); });
   exitWay(R, V);
+  // la baranda del andén de la feria: todo su borde y sus dos puntas, abierta en la escalera
+  const at = landingOf(V, "in").x, w = GATE.stairs.wM / 2;
+  for (const [e, q] of [[u0, at - w], [u1, at + w]]) rail(R, [[e, v1 - 0.3], [e, v0], [q, v0]], 0.95, S.hM, I.trim);
   R.at(S.roofM + 1, () => {
     for (let i = 0; i <= 3; i++) for (const v of [v0 + 0.25, back - 0.25]) { const u = mix(u0 + 0.3, u1 - 0.3, i / 3); R.line([[u, v, 0], [u, v, S.roofM + 0.1]], 0.24, K.wood[0]); }
     thatchRoof(R, { u: [u0, u1], v: [v0, back], z: S.roofM, riseM: S.riseM, rows: S.thatchRows, inks: K.thatch });

@@ -182,7 +182,7 @@ export function mouth(R, light, ring, eye, foot, K, seed, k = 1.3, from = 0, fre
 }
 /** Un túnel de peña: `half` y `high` su boca, `drop` lo que baja del piso. Liso de punta a punta: nada sale de la pared. */
 /** La del salón que quede más cerca, para que un túnel sea de un solo color de la boca hasta adentro. */
-export const hallInk = (V, p) => { const [w, h] = [V.isle.woods, V.isle.hollow].map((H) => hypot((p[0] - H.at[0]) / H.rM[0], (p[1] - H.at[1]) / H.rM[1])); return w < h ? V.isle.inks.woodsRock : V.isle.inks.room; };
+export const hallInk = (V, p) => { const X = V.isle.crag.turf; if (p[0] > X[0] && p[1] > X[1] && p[0] < X[2] && p[1] < X[3] && p[2] > X[4]) return V.isle.inks.room; const [w, h] = [V.isle.woods, V.isle.hollow].map((H) => hypot((p[0] - H.at[0]) / H.rM[0], (p[1] - H.at[1]) / H.rM[1])); return w < h ? V.isle.inks.woodsRock : V.isle.inks.room; };
 export const inkAt = (V, p) => { const Q = V.isle.grotto; if (hypot((p[0] - Q.at[0]) / Q.rM[0], (p[1] - Q.at[1]) / Q.rM[1]) < 1.4) return V.isle.inks.grottoRock; return hallInk(V, p); };
 /** El mismo aparejo, pero lo que se pinte se corta parejo en la cara de los portales. */
 export const lined = (R, V) => Object.assign(Object.create(R), {
@@ -226,7 +226,7 @@ export const runOf = (P) => { const L = [0]; P.forEach((p, i) => { if (i) L.push
 export const doorAt = (V, p, rail = false, sky = false) => mouths(V).find((M) => { if (!M.built || M.rail !== rail || !!M.sky !== sky) return false; const [x, y, d] = M.local(p); return Math.abs(x) < 1.6 && Math.abs(y - (sky ? 1 : 0.1)) < 1.6 && Math.abs(d) < 3; });
 function bore(R0, V, rows, { half, high, drop, sides, sky = false, from = 0 }) {
   const R = lined(R0, V);
-  const I = V.isle, K = { ...I.inks, room: inkAt(V, rows[rows.length >> 1].p) }, G = isleOf(V), n = sides, cut = cutter(V, "rail"), light = rockLight(V);
+  const I = V.isle, K = { ...I.inks, room: sky ? I.inks.room : inkAt(V, rows[rows.length >> 1].p) }, G = isleOf(V), n = sides, cut = cutter(V, "rail"), light = rockLight(V);
   const ring = (q, k = 1) => Array.from({ length: n + 1 }, (_, j) => { const a = Math.PI * j / n; return at(q, cos(a) * half * k, j % n ? sin(a) * (high + drop) * k - drop : -drop - 0.4); });
   const hall = (q) => G.hollow(...at(q, 0, 1), 0.98), exact = !from, rooms = inRooms(V), green = (p) => shellOf(V, I.woods).inside(p, 1.006), seed = rows[0].i || 0;   // `exact`: todos menos la entrada de la gruta, que lleva su marco
   // el piso del teleférico, en tiras: cada una llega hasta donde empieza el salón

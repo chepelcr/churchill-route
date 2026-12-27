@@ -55,6 +55,8 @@ function island(R, V, which = null) {
       L = { u, v, s, du, dv, c: fine ? 0 : Q8.lean(a, b), shore, by: new Map(), n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), z: G.height(u, v) }; L.steep = L.c > 0 || shore; blocks.set(k0, L); }
     // al costado de la boca de la gruta manda el pie de la pared, y no el bloque: piedra de un lado, zacate del otro
     const [su, sv, su1, sv1, sz, sz1] = I.crag.side, side = u0 > su && v0 > sv && u0 < su1 && v0 < sv1 && z > sz && (z < sz1 || L.s > 1.2) ? (u0 > I.crag.foot.filter((f) => v0 > f[1]).at(-1)[0] ? 1 : 2) : 0, band = side === 1 && z < I.crag.bandM, l = L.steep || side === 1 ? floor(z / BH) : 0, key = l + (band ? 3000 : side * 1000); let T = L.by.get(key);
+    // y la ladera de zacate de al lado, con sus mismos cuadros: parejos sobre la pared, y no estirados desde el suelo
+    const W = I.crag.turf, turf = side === 2 || (side !== 1 && L.s > 0.8 && u0 > W[0] && v0 > W[1] && u0 < W[2] && v0 < W[3] && z > W[4]);
     if (!T) {
       // un cuadro de pared se mide donde la ladera pasa por su medio, así todos los pedacitos que lo forman dan lo mismo
       let u = L.u, v = L.v; const h = L.steep || side === 1 ? (l + 0.5) * BH : L.z; if (L.c) for (let q = 0; q < 8; q++) { const [du, dv] = G.slope(u, v, 1), k = (h - G.height(u, v)) / (L.c === WALL_U ? du : dv || 1e-6), step = max(-1.5, min(1.5, Number.isFinite(k) ? k : 0)); if (L.c === WALL_U) u += step; else v += step; }
@@ -63,13 +65,13 @@ function island(R, V, which = null) {
       const own = side === 1 ? pick(K.rock, Q8.shade(WALL_V, [L.u, L.v, h])) : side === 2 ? pick(K[I.biomes[G.biome(L.u, L.v, L.z)].ground] || K.forest, 0) : null, Z = own ? null : zone(u, v, h, hypot(du, dv));
       T = { ink: own || (fine ? pick(Z.list[0][0], Z.k) : Q8.melt(Z.list.map(([p, w]) => [pick(p, t), w]))), n: band ? CRAG_N : L.c ? [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)) : L.n }; L.by.set(key, T);
     }
-    return { ink: T.ink, L, n: T.n, cut: L.steep || side === 1, crag: side === 1 };
+    return { ink: T.ink, L, n: T.n, cut: L.steep || side === 1, crag: side === 1 ? K.rock : turf ? K.turf : null };
   };
   // EL FONDO DEL AGUA no va en cuadros: el agua es transparente, y un fondo a parches se ve como agua a parches. Desde la orilla el bloque se va
   // fundiendo en una sola tinta que cambia con la hondura: arena mojada, y lo hondo
   const { levelAt } = isleWaters(V), hex = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), melt = (a, b, k) => k <= 0 ? a : k >= 1 ? b : "#" + hex(a).map((x, e) => round(x + (hex(b)[e] - x) * k).toString(16).padStart(2, "0")).join("");
   const under = (p, own) => { const lv = max(levelAt(p[0], p[1]), I.shelf.wetM), d = lv - p[2]; return d < -0.35 ? own : melt(own, melt(K.bed[0], K.bed[1], d / 1.8), (d + 0.35) / 0.4); };
-  const slab = (P, i, j) => { const { ink, n, crag } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length); if (crag) { asCrag(R, V, P); return; } const c = P.map((p) => under(p, ink)); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [n, n, n]); };
+  const slab = (P, i, j) => { const { ink, n, crag } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length); if (crag) { asCrag(R, V, P, crag, crag === K.turf ? 2 : 1); return; } const c = P.map((p) => under(p, ink)); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [n, n, n]); };
   // en una pared, el triángulo se parte a los altos donde cambia de bloque
   const slice = (P, i, j, put = slab) => {
     const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, zs[0]).cut) { put(P, i, j); return; }
@@ -303,9 +305,10 @@ function collar(R, V, G) {
 /** Pinta un pedazo con los mismos cuadros y colores del cerro, para que no se le vea ninguna orilla. `rock`, si es de peña. */
 /** LA PARED DE PIEDRA DE LA GRUTA y su marco, que son una sola: los mismos cuadros, contados sobre la pared y no sobre el suelo, y con una sola cara. */
 const CRAG_N = [-0.97, -0.25, 0.1];
-function asCrag(R, V, P) {
-  const Q8 = blocksOf(V), K = V.isle.inks, [a, b, c] = P, x = [0, 1, 2].map((e) => b[e] - a[e]), y = [0, 1, 2].map((e) => c[e] - a[e]), n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], flat = Math.abs(n[2]) > 0.8 * hypot(...n);
-  Q8.cut(P, flat ? TOP : WALL_U, (Q, m) => { const ink = pick(K.rock, Q8.shade(flat ? TOP : WALL_U, m)); for (let k = 1; k + 1 < Q.length; k++) R.skin([Q[0], Q[k], Q[k + 1]], [ink, ink, ink], [CRAG_N, CRAG_N, CRAG_N]); });
+function asCrag(R, V, P, inks = V.isle.inks.rock, fine = 1) {
+  const Q8 = blocksOf(V), [a, b, c] = P, x = [0, 1, 2].map((e) => b[e] - a[e]), y = [0, 1, 2].map((e) => c[e] - a[e]), n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], flat = Math.abs(n[2]) > 0.8 * hypot(...n), wall = fine > 1 && Math.abs(n[1]) > Math.abs(n[0]) ? WALL_V : WALL_U;
+  // (`fine`: cuadros así de veces más chicos)
+  Q8.cut(fine > 1 ? P.map((p) => p.map((x) => x * fine)) : P, flat ? TOP : wall, (T, m) => { const Q = fine > 1 ? T.map((p) => p.map((x) => x / fine)) : T, ink = pick(inks, Q8.shade(flat ? TOP : wall, m)); for (let k = 1; k + 1 < Q.length; k++) R.skin([Q[0], Q[k], Q[k + 1]], [ink, ink, ink], [CRAG_N, CRAG_N, CRAG_N]); });
 }
 function asHill(R, V, P, n, rock = null) {
   const Q8 = blocksOf(V), { zone } = groundOf(V), c = Q8.facing(n);

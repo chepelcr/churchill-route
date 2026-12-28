@@ -26,7 +26,22 @@ try {
   const report = await page.evaluate(async () => {
     const W = WORLD2D, f = W.landmarkById("faro"), s = Game.state, ppm = W.PX_PER_M;
     Game.setAttract(false);
+    // El arranque real queda del lado de la calle incluso después de
+    // procesar la recogida automática. El punto explícito sigue teniendo prioridad.
+    const { SURFACE } = await import("/src/game/surfaces.js");
+    const { update } = await import("/src/game/physics.js");
+    const bridge = W.PIERS.find((p) => p.id === "muelle_faro");
+    const [x0, y0, x1, y1] = bridge.pts;
+    const heading = Math.atan2(y1 - y0, x1 - x0);
+    Game.startExplore({ weather: "day" });
+    await W.ready(x0, y0, 1600, 1000);
+    for (let i = 0; i < 30; i++) update(1 / 30, performance.now());
+    const start = s.p, dx = x0 - start.x, dy = y0 - start.y;
+    if (s.carrying || W.surfaceAt(start.x, start.y) !== SURFACE.ROAD ||
+        Math.abs(heading - start.a) > 0.01 || dx * Math.cos(heading) + dy * Math.sin(heading) < 4 * ppm ||
+        Math.hypot(dx, dy) > 10 * ppm) throw Error("Recorrer debe empezar en tierra frente al puente del faro, sin Churchill");
     Game.startExplore({ weather: "day", x: f.x + 90, y: f.y });
+    if (s.p.x !== f.x + 90 || s.p.y !== f.y) throw Error("Se ignoró el punto explícito");
     s.paused = true;
     // Reutilizar la instancia que importó el juego, incluidos los sufijos de Vite.
     const load = (name) => {

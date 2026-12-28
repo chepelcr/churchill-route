@@ -220,12 +220,12 @@ function arcadeStand() {
   const ids = PROGRESSION.modes.arcade.startNear.filter((id) => id !== lastStand && W.landmarkById(id));
   return W.landmarkById(lastStand = ids[Math.floor(Math.random() * ids.length)]);
 }
-// RECORRER EMPIEZA en la punta de un muelle, mirando a tierra
+// RECORRER EMPIEZA en tierra, mirando hacia el puente del faro
 function pierStart() {
-  const { startPier, startInM } = PROGRESSION.modes.explore, P = W.PIERS.find((q) => q.id === startPier); if (!P) return null;
-  const n = P.pts.length, end = P.seaEnd === "first" ? [P.pts[0], P.pts[1], P.pts[2], P.pts[3]] : [P.pts[n - 2], P.pts[n - 1], P.pts[n - 4], P.pts[n - 3]];
-  const a = Math.atan2(end[3] - end[1], end[2] - end[0]), d = startInM * W.PX_PER_M;
-  return { x: end[0] + Math.cos(a) * d, y: end[1] + Math.sin(a) * d, a };
+  const { startPier, startLandM } = PROGRESSION.modes.explore, P = W.PIERS.find((q) => q.id === startPier); if (!P) return null;
+  const n = P.pts.length, end = P.seaEnd === "last" ? [P.pts[0], P.pts[1], P.pts[2], P.pts[3]] : [P.pts[n - 2], P.pts[n - 1], P.pts[n - 4], P.pts[n - 3]];
+  const a = Math.atan2(end[3] - end[1], end[2] - end[0]), d = startLandM * W.PX_PER_M;
+  return { x: end[0] - Math.cos(a) * d, y: end[1] - Math.sin(a) * d, a };
 }
 function authoredSpawn(mode, fallback, explicit = null) {
   if (explicit && Number.isFinite(explicit.x) && Number.isFinite(explicit.y)) return explicit;
@@ -466,7 +466,7 @@ export function startExplore(opts = {}) {
   state.inMunicipalTunnel = false;
   state.over = false; state.won = false; state.running = true; state.paused = false;
   state.usedAdContinue = false;
-  // En el fondo del muelle de cruceros (`progression.json → modes.explore`). The world editor may provide an exact
+  // En tierra, frente al puente del faro (`progression.json → modes.explore`). The world editor may provide an exact
   // generated-world point for a one-click playtest.
   const editorSpawn = Number.isFinite(opts.x) && Number.isFinite(opts.y)
     ? { x: opts.x, y: opts.y }
@@ -477,7 +477,7 @@ export function startExplore(opts = {}) {
   // ciudad aquí sería un casco en medio del Paseo.
   const esteroFerry = afloat ? oneWayFerry() : null;
   const esteroStart = esteroFerry ? startAtBerth(esteroFerry) : null;
-  const f0 = W.landmarkById("faro"), fallback = pierStart() || spawnAtKiosk(W.landmarkById("kios_faro"));
+  const f0 = W.landmarkById("faro"), fallback = pierStart();
   const sp = esteroStart || authoredSpawn("explore", fallback, editorSpawn);
   state.p = sp ? { x: sp.x ?? sp[0], y: sp.y ?? sp[1], a: sp.a ?? opts.angle ?? 0, vx: 0, vy: 0, speed: 0, drift: 0 }
                : { x: f0.x + 60, y: f0.y, a: 0, vx: 0, vy: 0, speed: 0, drift: 0 };

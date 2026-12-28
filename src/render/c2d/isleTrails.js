@@ -31,16 +31,11 @@ export function cutter(V, which = null) {
   });
   // el túnel termina un poco antes de la pared del salón: la boca se abre también en las primeras tablas del balcón
   const mouthRow = (q) => q.kind === "ledge" && [1, 2, 3, 4, 5, 6].some((k) => q.trail.rows[q.i - k]?.kind === "tunnel" || q.trail.rows[q.i + k]?.kind === "tunnel");
-  const land = which === "land", door = (q) => [1, 2, 3, 4].some((k) => q.trail.rows[q.i - k]?.kind === "tunnel" || q.trail.rows[q.i + k]?.kind === "tunnel");
-  // (al terreno de la boca de la gruta se le abre un poco más: ahí la cara la pone su marco, y lo que sobraba le salía en puntas)
-  const grot = land && G.trails.find((t) => t.well), g0 = grot && grot.rows.findIndex((q) => q.kind === "tunnel");
-  const walk = (p, only = false) => G.along(p[0], p[1], W.halfM + (grot ? 1.6 : 0.4)).some(({ q }) => {
-    if (only && q.trail !== grot) return false;
-    if (grot && q.trail === grot && q.i > g0 - 8 && q.i < g0 + 3) { const u = p[0] - q.p[0], v = p[1] - q.p[1], z = p[2] - q.p[2]; if (Math.abs(u * q.f[0] + v * q.f[1]) < 0.7 && z > (q.i > g0 - 2 ? 0.25 : 1.9) && hypot((u * q.s[0] + v * q.s[1]) / (W.halfM + 1.2), z / (W.heightM + 1.2)) < 1) return true; }
-    if (land && q.trail !== grot && q.kind !== "tunnel") return false;
-    if (q.kind !== "tunnel" && !mouthRow(q) && !(land && door(q) && q.trail === grot && q.i > g0 - 2)) return false;
+  const land = which === "land";
+  const walk = (p) => G.along(p[0], p[1], W.halfM + 0.4).some(({ q }) => {
+    if (q.kind !== "tunnel" && (land || !mouthRow(q))) return false;
     const u = p[0] - q.p[0], v = p[1] - q.p[1], z = p[2] - q.p[2];
-    return Math.abs(u * q.f[0] + v * q.f[1]) < 0.7 && z > (land ? q.kind === "bridge" ? -0.4 : grot && q.trail === grot ? -0.16 : 0.02 : -0.1) && hypot((u * q.s[0] + v * q.s[1]) / W.halfM, z / W.heightM) < (which === "room" ? (inkAt(V, p) === I.inks.grottoRock ? 1 : 0.98) : land || which === "tube" ? 1.03 : 0.99);
+    return Math.abs(u * q.f[0] + v * q.f[1]) < 0.7 && z > (land ? 0.02 : -0.1) && hypot((u * q.s[0] + v * q.s[1]) / W.halfM, z / W.heightM) < (which === "room" ? (inkAt(V, p) === I.inks.grottoRock ? 1 : 0.98) : land || which === "tube" ? 1.03 : 0.99);
   });
   const O = I.cable, sky = (p) => { const c = p[2] > 7 && G.cableNear(p[0], p[1], O.halfM + 0.6); if (!c || c.q.kind === "air") return false; const u = p[0] - c.q.p[0], v = p[1] - c.q.p[1], z = p[2] - c.q.p[2] + 1; return Math.abs(u * c.q.f[0] + v * c.q.f[1]) < 0.9 && z > 0 && hypot((u * c.q.s[0] + v * c.q.s[1]) / c.q.half, z / (c.q.high + 1)) < (land || which === "tube" ? 1.02 : 0.99); };
   // el pozo de la escalera que sube a la casa, por la bóveda y por el terreno
@@ -50,11 +45,12 @@ export function cutter(V, which = null) {
   );
   // y la ventana de la gruta, detrás de la cascada
   const pane = (p) => paneAt(I.grotto, p);
-  const gates = land ? mouths(V).filter((M) => M.built) : [];
+  const gates = land ? mouths(V) : [];
   if (which === "tube") return (p) => sky(p) || rail(p) || walk(p);
-  // (delante de la cara de un portal no se abre nada más que lo suyo)
-  const ahead = (p) => gates.some((M) => { const [x, y, d] = M.local(p); return d < M.face && d > -7 && Math.abs(x) < M.halfM + 4 && y > -4 && y < M.highM + 4; });
-  if (land) return (p) => well(p) || pane(p) || walk(p, true) || (!ahead(p) && (sky(p) || rail(p) || walk(p)));
+  // Hasta el fondo del umbral el corte exacto de la boca ya lo hace la malla.
+  // Un segundo corte siguiendo la curva de la vía deja rendijas fuera del arco.
+  const ahead = (p) => gates.some((M) => { const [x, y, d] = M.local(p); return d > -7 && (d < M.face && Math.abs(x) < M.halfM + 4 && y > -4 && y < M.highM + 4 || d < M.back && Math.abs(x) < M.halfM + 1.5 && y > M.sill - 1 && y < M.highM + 1.5); });
+  if (land) return (p) => well(p) || pane(p) || (!ahead(p) && (sky(p) || rail(p) || walk(p)));
   return (p) => (which !== "rail" && (well(p) || pane(p))) || (which !== "walk" && sky(p)) || (which !== "walk" && rail(p)) || (which !== "rail" && walk(p));
 }
 /** ¿Está `p` en el hueco de la ventana de la gruta, por donde se ve caer la cascada? */
@@ -235,7 +231,7 @@ export function cuff(R, light, V, M, edge, inks, floored) {
 /** Por dónde van las rayas a lo largo de un forro: metros recorridos, en cuadros y con un número entero de ellos de punta a punta. */
 export const runOf = (P) => { const L = [0]; P.forEach((p, i) => { if (i) L.push(L[i - 1] + hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1], p[2] - P[i - 1][2])); }); const all = L[L.length - 1] || 1, n = max(1, round(all / TILE)); return L.map((x) => x / all * n); };
 /** La boca con portal donde sale este túnel, si por este punto sale alguna. */
-export const doorAt = (V, p, rail = false, sky = false) => mouths(V).find((M) => { if (!M.built || M.rail !== rail || !!M.sky !== sky) return false; const [x, y, d] = M.local(p); return Math.abs(x) < 1.6 && Math.abs(y - (sky ? 1 : 0.1)) < 1.6 && Math.abs(d) < 3; });
+export const doorAt = (V, p, rail = false, sky = false) => mouths(V).find((M) => { if (!M.built || M.rail !== rail || !!M.sky !== sky) return false; const [x, y, d] = M.local(p); return Math.abs(x) < 1.6 && Math.abs(y - (sky ? 1 : M.full ? -(V.isle.holo.upM - V.isle.holo.lowM) / 2 : 0.1)) < 1.6 && Math.abs(d) < 3; });
 function bore(R0, V, rows, { half, high, drop, sides, sky = false, from = 0 }) {
   const R = lined(R0, V);
   const I = V.isle, K = { ...I.inks, room: sky ? I.inks.room : inkAt(V, rows[rows.length >> 1].p) }, G = isleOf(V), n = sides, cut = cutter(V, "rail"), light = rockLight(V);

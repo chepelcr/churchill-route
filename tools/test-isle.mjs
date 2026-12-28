@@ -528,6 +528,83 @@ test("el cerro no deja picos aislados entre los caminos ni al verlo de lejos", (
     assert.ok(G.height(u, v) <= G.height(u + 1, v) + 0.5, `saliente entre la gruta y el teleférico en ${u}, ${v}`);
 });
 
+test("las pendientes cambian gradualmente en la isla y entre la gruta y el teleférico", () => {
+  const [a, b, c, d] = G.box, step = I.cellM;
+  // La diferencia con el promedio de los vecinos es cero en un plano,
+  // incluso inclinado. Medir también los hombros alrededor de cada pico.
+  let total = 0, count = 0, near = 0, samples = 0;
+  for (let u = a; u <= c; u += step) for (let v = b; v <= d; v += step) {
+    const h = G.height(u, v);
+    if (h <= 1) continue;
+    const delta = Math.abs(h - (G.height(u - step, v) + G.height(u + step, v) + G.height(u, v - step) + G.height(u, v + step)) / 4);
+    total += delta; count++;
+    if (u >= -11 && u <= -6 && v >= 41 && v <= 48) {
+      near += delta; samples++;
+      assert.ok(delta < 0.65, `cambio de pendiente de ${delta} m en ${u}, ${v}`);
+    }
+  }
+  assert.ok(total / count < 0.35);
+  assert.ok(near / samples < 0.145);
+});
+
+test("las 20 bocas tienen umbral horizontal, arco cerrado y cuadros enteros compartidos con la ladera", async () => {
+  await import("./lib/viteish.mjs");
+  const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js");
+  const { Ray, Vector3 } = await import("three");
+  const gates = mouths(V), [W, H] = I.blockM, hit = new Vector3();
+  assert.equal(gates.length, 20);
+  assert.equal(W, H);
+  // Medir las caras emitidas en los dos pedidos de geometría. La roca y
+  // la entrada deben dar un solo color aunque las corte un hilo diferente.
+  const surfaces = new Map(gates.map((M) => [M.n, { M, faces: [], tiles: new Map(), parts: new Set() }]));
+  cloud((R) => {
+    for (const part of ["land", "rest"]) {
+      R.skin = (P, colors, normals) => {
+        const wall = surfaces.get(normals?.[0]);
+        if (!wall) return;
+        const { M, tiles, parts, faces } = wall;
+        parts.add(part);
+        const alongU = Math.abs(M.f[1]) > Math.abs(M.f[0]);
+        const cols = P.map((p) => (alongU ? p[0] - I.cliff.u[0] : p[1] - I.cliff.v) / W);
+        const rows = P.map((p) => p[2] / H);
+        const cell = (values) => {
+          const i = Math.floor(values.reduce((a, b) => a + b) / values.length + 1e-6);
+          assert.ok(values.every((v) => v >= i - 1e-5 && v <= i + 1 + 1e-5), `cuadro torcido en ${M.o}`);
+          return i;
+        };
+        faces.push(P.map((p) => new Vector3(...p)));
+        // En la arista exacta de dos cuadros, una cara vista de canto
+        // puede pertenecer a cualquiera de los dos.
+        if ([cols, rows].some((v) => Math.max(...v) - Math.min(...v) < 1e-6)) return;
+        const key = [cell(cols), cell(rows)].join();
+        if (!tiles.has(key)) tiles.set(key, colors[0]);
+        assert.ok(colors.every((c) => c === tiles.get(key)), `dos tonos en ${key} de ${M.o}`);
+      };
+      coaster(R, { rM: 6, t: 0, ph: 0, V, part });
+    }
+  }, 1, () => true);
+  for (const { M, faces, parts } of surfaces.values()) {
+    assert.equal(parts.size, 2);
+    const p = (x, y) => new Vector3(...M.spot(x, y, M.face));
+    const feet = [-1, 1].map((e) => p(e * M.halfM, M.threshold));
+    assert.equal(feet[0].z, feet[1].z);
+    for (const end of feet) assert.ok(faces.some((F) => F.some((q) => q.distanceTo(end) < 1e-5)));
+    // Rayos desde el frente y los dos lados, sin poner adornos que tapen rendijas.
+    for (const side of [-0.45, 0, 0.45]) {
+      const dir = new Vector3(...M.f).addScaledVector(new Vector3(...M.s), side).normalize();
+      const closed = (x, y) => {
+        const t = p(x, y), ray = new Ray(t.clone().addScaledVector(dir, -2), dir);
+        assert.ok(faces.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit) && hit.distanceTo(t) < 0.25), `rendija junto a ${M.o} en ${x}, ${y}`);
+      };
+      for (let i = 0; i <= 72; i++) {
+        const a = i * Math.PI / 72;
+        closed(Math.cos(a) * (M.halfM + 0.12), Math.max(M.threshold, Math.sin(a) * (M.highM + 0.12)));
+        closed((i / 36 - 1) * M.halfM, M.threshold - 0.12);
+      }
+    }
+  }
+});
+
 test("al mirar a la derecha desde el tren en la bóveda verde no se ve el cielo entre el túnel y la pared", async () => {
   await import("./lib/viteish.mjs");
   const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js");

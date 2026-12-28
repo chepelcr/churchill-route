@@ -295,7 +295,18 @@ export function isleOf(V) {
   // vértice. Mirar las seis aristas de la malla, incluida su diagonal (+,+).
   // Un acantilado tiene apoyo hacia la montaña, una aguja cae a ambos lados.
   // Sólo se rebaja terreno para conservar el espacio libre de cada paso.
-  const soften = (read, cache, step = 1) => (i, j) => {
+  // En las laderas se reparte el cambio de pendiente a ambos lados de
+  // cada nudo. La media de los ocho vecinos deja intacto un plano inclinado.
+  // Mantener las cotas del agua, la pared de la cascada y los desembarcos.
+  const fixed = (u, v) => {
+    if (v === I.cliff.v && u >= I.cliff.u[0] && u <= I.cliff.u[1]) return true;
+    if (u === I.brink.u || u === I.brink.u - 1) {
+      const edge = u === I.brink.u ? I.brink.lip : I.brink.foot;
+      if (edge.some(([y]) => y === v)) return true;
+    }
+    return I.lifts.some((L) => hypot(u - L.at[0], v - L.at[1]) <= L.rM + 1.1);
+  };
+  const soften = (read, cache, step = 1, roundSlope = false) => (i, j) => {
     const key = knotKey(i, j); if (cache.has(key)) return cache.get(key);
     let h = read(i, j);
     if (h > I.seaM) {
@@ -303,13 +314,22 @@ export function isleOf(V) {
       const d = read(i + step, j), e = read(i, j + step), f = read(i + step, j + step);
       const span = B * step, support = min(max(a, d), max(b, e), max(c, f));
       const [first, second] = [a, b, c, d, e, f].sort((x, y) => y - x);
-      h = min(h, first + 0.25 * span, second + 1.25 * span, support + 2.2 * span);
+      const cap = min(first + 0.25 * span, second + 1.25 * span, support + 2.2 * span);
+      if (roundSlope && h > I.landM + 0.5 && !fixed(bu + i * B, bv + j * B)) {
+        const g = read(i - step, j + step), l = read(i + step, j - step);
+        const mean = (2 * (a + b + d + e) + c + f + g + l) / 12;
+        // Redondear el hombro de un corte sin mover
+        // el pie del talud hacia la vía ni rellenar un paso ya despejado.
+        h -= min(0.48 * span, max(0, h - mean) * 0.78);
+      }
+      h = min(h, cap);
     }
     cache.set(key, h); return h;
   };
   // La segunda pasada recoge puntas de dos nudos. Cada pasada lee sólo
   // la anterior, también si se precarga el terreno en otro hilo.
-  const knot = soften(soften(rawKnot, new Map()), knots);
+  const rounded = soften(rawKnot, new Map(), 1, true);
+  const knot = soften(soften(rounded, new Map()), knots);
   const lowKnot = soften(knot, new Map(), I.lowCells);
   const height = (u, v) => {
     const x = (u - bu) / B, y = (v - bv) / B, i = floor(x), j = floor(y), a = x - i, b = y - j, h0 = knot(i, j), h1 = knot(i + 1, j + 1), hm = a > b ? knot(i + 1, j) : knot(i, j + 1);

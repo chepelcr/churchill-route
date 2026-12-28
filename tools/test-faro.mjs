@@ -27,13 +27,13 @@ const exit = FARO.lantern.exitDeg * Math.PI / 180, out = (r) => [Math.cos(exit) 
 test("de la calle a la linterna por la escalera, y al balcón", () => {
   let z = walk([[towerR(0) - 0.1, 0], [2.2, 0], at(-0.25, 1.9), at(0.02, 1.5)]); assert.equal(Math.round(z * 10), 0);
   z = walk(climb, z); assert.ok(Math.abs(z - FLOOR_M) < 0.01, `quedó a ${z}`);
-  z = walk([climb.at(-1), at(1.2, 1.5), out(1.5), out(3.1)], z); assert.equal(z, FLOOR_M);
-  const ring = Array.from({ length: 60 }, (_, i) => { const k = exit + i / 59 * Math.PI * 2; return [Math.cos(k) * 3.1, Math.sin(k) * 3.1]; }); walk(ring, z);
+  z = walk([climb.at(-1), at(1.2, 1.5), out(1.5), out(FARO.lantern.rM + 0.5)], z); assert.equal(z, FLOOR_M);
+  const ring = Array.from({ length: 60 }, (_, i) => { const k = exit + i / 59 * Math.PI * 2; return [Math.cos(k) * (FARO.lantern.rM + 0.5), Math.sin(k) * (FARO.lantern.rM + 0.5)]; }); walk(ring, z);
 });
 test("y se baja por donde se subió", () => { const z = walk([...climb].reverse(), FLOOR_M); assert.ok(z < 0.05); });
 test("no se atraviesan la pared, la baranda del balcón ni la óptica", () => {
   assert.equal(faroStandsM(0, innerR(0), 0, BODY), false); assert.equal(faroStandsM(-3.7, 0, 0, BODY), false);
-  assert.equal(faroStandsM(3.6, 0, FLOOR_M, BODY), false); assert.equal(faroStandsM(0.3, 0.3, FLOOR_M, BODY), false);
+  assert.equal(faroStandsM(FARO.tower.galleryRM - BODY, 0, FLOOR_M, BODY), false); assert.equal(faroStandsM(0.3, 0.3, FLOOR_M, BODY), false);
 });
 test("siempre hay techo por encima de la cabeza al subir", () => {
   for (let a = 0; a < 25; a += 0.1) { const z = Math.min(FLOOR_M, a / (2 * Math.PI) * FLOOR_M / FARO.stairs.turns); if (a / (2 * Math.PI) >= FARO.stairs.turns) break; const [u, v] = at(a, 1.5); assert.ok(faroRoofM(u, v, z) - z > 2.2, `${a}: ${faroRoofM(u, v, z) - z}`); }
@@ -74,4 +74,48 @@ test("el cuerpo entero cabe bajo el dintel y bajo la losa, incluso en el último
 test("el atajo por el lado de la baranda del hueco queda cerrado", () => {
   assert.ok(!faroStandsM(...at(FARO.stairs.wellDeg * Math.PI / 180 - 0.1, 1.5), FLOOR_M, BODY));
   assert.ok(!faroStandsM(...at(3.9, 1.5), FLOOR_M, BODY));
+});
+
+test("el salvaescaleras sigue los peldaños y deja sitio para el afro y el gorro hasta el balcón", async () => {
+  const { LIGHTHOUSE: L } = await import("../src/domain/stairLifts.js");
+  const S = FARO.stairs, { radius, halfLength, halfWidth, guide } = L.deck;
+  const height = 3.7, head = 0.8, pitch = FLOOR_M / S.turns;
+  assert.ok(FARO.tower.doorHM > height && FARO.lantern.topM - FLOOR_M > height + 0.2);
+  assert.ok(Math.hypot(radius + halfWidth, halfLength) < FARO.lantern.rM * 0.9);
+  assert.ok(radius - head > guide + 0.05 && radius + head < FARO.lantern.rM * 0.9);
+  for (const p of [L.bottom, L.top]) assert.ok(faroStandsM(...p, BODY) && faroFloorM(...p) === p[2]);
+  for (let i = 0; i <= 1200; i++) {
+    const k = i / 1200, [x, y, z] = L.point(k), a = L.from + k * L.turn - angleOf(0);
+    const front = a + Math.atan2(halfLength, radius - halfWidth);
+    const step = (Math.floor(front / (2 * Math.PI) * S.stepsPerTurn) + 0.5) * pitch / S.stepsPerTurn + 0.04;
+    if (front >= 0 && z < FLOOR_M) assert.ok(z > step + 0.1, "la bandeja roza la grada");
+    if (z + height < FLOOR_M - FARO.tower.slabM) continue;
+    if (z < FLOOR_M - FARO.tower.slabM) {
+      const back = a - Math.asin(head / radius);
+      assert.ok(back > (S.turns - 1 + S.wellDeg / 360) * Math.PI * 2, "la cabeza roza la losa");
+    }
+    assert.ok(Math.abs(Math.hypot(x, y) - radius) < 0.001);
+  }
+});
+
+test("las plataformas admiten las ruedas y los apoyapiés de ambas sillas en la talla más grande", async () => {
+  await import("./lib/viteish.mjs");
+  const A = await import("../src/avatar/index.js");
+  const { LIFTS, LIGHTHOUSE } = await import("../src/domain/stairLifts.js");
+  for (const model of ["classic", "sport"]) {
+    const avatar = A.normalizeAvatar({ ...A.DEFAULT_AVATAR, height: 2, weight: 2, wheelchair: { enabled: true, model } });
+    const body = A.modelNow(avatar), scale = A.TUNING.gait.scale.walkTopM * A.statureOf(avatar) / body.crown;
+    const { wheels, frame } = A.chairMeshes(body, avatar.wheelchair);
+    let width = 0, length = 0;
+    for (const { mesh, hub, camber } of [...wheels, { mesh: frame, hub: [0, 0, 0], camber: 0 }]) {
+      const pts = mesh.positions;
+      for (let i = 0; i < pts.length; i += 3) {
+        length = Math.max(length, Math.abs(hub[0] + pts[i]) * scale);
+        width = Math.max(width, (Math.abs(hub[2]) + Math.abs(pts[i + 2] * Math.cos(camber)) + Math.abs(pts[i + 1] * Math.sin(camber))) * scale);
+      }
+    }
+    for (const { deck, hall } of [...LIFTS, LIGHTHOUSE]) {
+      assert.ok(width + 0.065 < deck.halfWidth && length < deck.halfLength, `${hall}: ${model} necesita ${width} × ${length} m por lado`);
+    }
+  }
 });

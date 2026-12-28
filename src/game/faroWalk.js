@@ -11,6 +11,11 @@ const spot = () => W.landmarkById("faro");
 /** (x, y) del mundo en el marco de la torre, en metros. */
 export function toFaro(x, y) { const f = spot(); if (!f) return null; const dx = (x - f.x) / ppm, dy = (y - f.y) / ppm; return [dx * c + dy * s, dy * c - dx * s]; }
 const level = () => { const f = spot(); return W.groundZAt(f.x, f.y); };
+export const faroLevel = level;
+export function fromFaro(u, v) {
+  const f = spot();
+  return [f.x + (u * c - v * s) * ppm, f.y + (u * s + v * c) * ppm];
+}
 const near = (x, y) => { const f = spot(); return !!f && Math.abs(x - f.x) < 6 * ppm && Math.abs(y - f.y) < 6 * ppm; };
 
 /** El piso, en alto absoluto, de quien está adentro de la torre o en su balcón; null afuera. */
@@ -34,11 +39,14 @@ export function faroCameraClear(x, y, eyeZ, z, at) {
 const headAt = (x, y, m) => (W.PUNTA?.heads || []).some((h) => Math.hypot(x - h.x, y - h.y) < m(h));
 const paved = (x, y) => PAVED.has(W.surfaceAt(x, y)) || headAt(x, y, (h) => h.r);
 const EDGE = K.edgeM * ppm;
-export function faroFooting(x, y, z, body) {
+export function faroFooting(x, y, z, body, chair = false) {
   const f = spot(); if (!f || !W.tileResident(x, y) || Math.hypot(x - f.x, y - f.y) > K.reachM * ppm) return false;
   const p = toFaro(x, y), h = z - level();
   if (near(x, y)) {
-    if (inFaro(...p, h)) return faroStandsM(...p, h, body);
+    if (inFaro(...p, h)) {
+      if (chair && (h <= 0.001 || h >= FLOOR_M - 0.001) && Math.abs(faroFloorM(...p, h) - h) > 0.001) return false;
+      return faroStandsM(...p, h, body);
+    }
     if (h > 3) return false;                                                      // del balcón no se baja saltando
     // la base de piedritas, abierta frente a la puerta
     if (Math.hypot(...p) < B.rM + body) return p[0] > 0 && Math.abs(p[1]) < FARO.tower.doorHalfM - body;

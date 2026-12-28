@@ -3,6 +3,8 @@
 // `domain/faro.js`; lo que se pisa sale de la misma cuenta (`game/faroWalk.js`). Desde arriba en 2D sigue siendo el cuerpo
 // `world-props.json → bodies.faro`.
 import { angleOf, doorAngle, FARO, FLOOR_M, innerR, towerR, wellTurn } from "../../domain/faro.js";
+import { LIGHTHOUSE } from "../../domain/stairLifts.js";
+import { rail, liftDeck } from "./stairLifts.js";
 import { piece } from "./rigPiece.js";
 import { hash01 } from "./primitives.js";
 
@@ -129,8 +131,9 @@ function leaf(R) {
   R.box(w - 0.1, 0, 1.0, 1.16, 0.06, 0.22, I.black);
 }
 /** La torre en el marco de la puerta; `open`: la puerta, 0..1. */
-export function faroTower(R, { open = 0, night = false }) {
-  piece(R, "faro:torre", HOME, (R) => R.at(1, () => { shaft(R); windows(R); stoneBase(R); balcony(R); inside(R); }));
+export function faroTower(R, { open = 0, night = false, lift = null }) {
+  piece(R, "faro:torre", HOME, (R) => R.at(1, () => { shaft(R); windows(R); stoneBase(R); balcony(R); inside(R); rail(R, LIGHTHOUSE); }));
+  if (lift?.L === LIGHTHOUSE) liftDeck(R, LIGHTHOUSE, lift.k, lift.focus);
   piece(R, `faro:luces:${night ? "noche" : "día"}`, HOME, (R) => R.at(1, () => insideLights(R, night)));
   if (night) piece(R, "faro:reflectores", HOME, (R) => R.at(1, () => { for (const deg of B.spotsDeg) { const a = deg * RAD, q = B.rM + 0.33, w = 0.14, t = [-Math.sin(a) * w, Math.cos(a) * w]; const p = (d, z, e) => { const m = on(q + d, a, z); return [m[0] + t[0] * e, m[1] + t[1] * e, z]; }; R.glowPoly([p(-0.1, 0.36, -1), p(-0.1, 0.36, 1), p(0.1, 0.42, 1), p(0.1, 0.42, -1)], I.lens); } }));
   piece(R, `faro:linterna:${night ? "noche" : "día"}`, HOME, (R) => R.at(1, () => lantern(R, night)));

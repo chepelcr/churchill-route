@@ -29,7 +29,7 @@ await page.evaluate(async (chair) => {
   s.progress.holiday.gear = { hat: "santa" };
   preparePlayer(s.player, s.progress.holiday.gear);
   P.startDirectWalk({ place: "feria" }); s.paused = true;
-  window.__isle = { LIFE: await import("/src/game/feriaLife.js"), P, K, G: isleOf(FERIA.iriria.view3d), I: FERIA.iriria.view3d.isle, cams };
+  window.__isle = { LIFTS: (await import("/src/domain/stairLifts.js")).LIFTS, liftOffer: (await import("/src/game/stairLifts.js")).liftOffer, LIFE: await import("/src/game/feriaLife.js"), P, K, G: isleOf(FERIA.iriria.view3d), I: FERIA.iriria.view3d.isle, cams };
 }, process.env.CHAIR === "1");
 const trails = await page.evaluate(() => __isle.G.trails.map((t) => t.id));
 let bad = 0;
@@ -69,29 +69,30 @@ if (!shots && (!only || only.includes("ascensor"))) {
       P.setParkWalkStick(0, 0);
       if (Math.hypot(x - a.x, y - a.y) > 0.5 * WORLD2D.PX_PER_M) throw Error("Paso obstruido hacia " + p + " desde " + K.toIsle(a.x, a.y));
     };
-    for (const L of I.lifts) {
-      const bottom = L.secret ? [-96, 81.5] : [16, 48.8], top = L.secret ? [-93, 80.5] : [21.8, 53.5];
+    for (const L of __isle.LIFTS) {
+      const bottom = L.secret ? [-96, 81.5] : [16, 48.8], top = L.secret ? [-93, 80.5] : [11.1, 54.5];
       [a.x, a.y] = K.fromIsle(...bottom);
       w.isleZ = base + I[L.hall].floorM;
       w.vx = w.vy = w.footHeightM = 0;
       w.cam = null;
       for (const up of [true, false]) {
-        if (K.liftOffer(w)) throw Error("Se ofrece lejos de la losa");
-        move(L.at);
-        const offer = K.liftOffer(w);
-        if (!offer) throw Error("Falta el ascensor en " + L.hall);
+        if (__isle.liftOffer(w)) throw Error("Se ofrece lejos de la losa");
+        move(up ? L.bottom : L.top);
+        const offer = __isle.liftOffer(w);
+        if (!offer) throw Error("Falta el salvaescaleras en " + L.hall);
         offer.run();
         let n = 0;
-        while (w.lift && ++n < 300) {
-          const z = w.isleZ;
+        while (w.lift && ++n < (L.durationS + 1) * 30) {
+          const z = w.isleZ, x = a.x, y = a.y;
           P.updateParkWalk(1 / 30);
-          if ((w.isleZ - z) * (up ? 1 : -1) < -1e-6 || Math.abs(w.isleZ - z) > 0.5 || (w.lift && K.liftOffer(w))) throw Error("Salto de piso o doble activación " + [L.hall, up, n, z, w.isleZ]);
+          if (Math.hypot(a.x - x, a.y - y) > WORLD2D.PX_PER_M * 0.14 || n > 27 && (w.isleZ - z) * (up ? 1 : -1) < -1e-6 || Math.abs(w.isleZ - z) > 0.14 || (w.lift && __isle.liftOffer(w))) throw Error("Salto de piso o doble activación " + [L.hall, up, n, z, w.isleZ]);
           if (n % 6 === 0) {
             const { pose } = cams.parkWalkPose({ x: w.actor.x, y: w.actor.y, zoom: 1, viewportWidth: 640, viewportHeight: 360 }, w, false, 1 / 30);
-            if (![...pose.eye, ...pose.aim].every(Number.isFinite)) throw Error("Cámara de ascensor inválida");
+            if (![...pose.eye, ...pose.aim].every(Number.isFinite)) throw Error("Cámara del salvaescaleras inválida");
           }
         }
-        if (w.lift || Math.abs(w.isleZ - base - (up ? L.topM : I[L.hall].floorM)) > 0.01) throw Error("No llegó al piso");
+        const end = up ? L.top : L.bottom, [u, v] = K.toIsle(a.x, a.y);
+        if (w.lift || Math.hypot(u - end[0], v - end[1], w.isleZ - base - end[2]) > 0.01 || !__isle.liftOffer(w)) throw Error("No llegó al descanso");
         move(up ? top : bottom);
         out.push(offer.key);
       }
@@ -99,7 +100,7 @@ if (!shots && (!only || only.includes("ascensor"))) {
     if (!w.seen.has("star")) throw Error("Falta la estrella");
     return out;
   });
-  console.log("ascensores", checks);
+  console.log("salvaescaleras", checks);
 }
 // La cámara y el reflejo usan la posición del propio vagón en las dos vistas.
 if (!shots && (!only || only.includes("boveda"))) {

@@ -453,28 +453,50 @@ test("por los portones de salida de la montaña rusa y de la Tuca Loca se sale, 
   }
 });
 
-test("las plataformas quedan a ras de ambos pisos y no cortan la vía, los balcones ni el teleférico", async () => {
+test("los salvaescaleras llegan a piso firme y libran las gradas, la losa, el tren y el teleférico", async () => {
   await import("./lib/viteish.mjs");
   const { cutter } = await import("../src/render/c2d/isleTrails.js");
+  const { LIFTS, STAIRS, liftProgress } = await import("../src/domain/stairLifts.js");
+  const { WELL, WELL_END, wellGap } = await import("../src/domain/isleHouse.js");
   const sky = cutter(V, "land"), roof = cutter(V, "room");
-  for (const L of I.lifts) {
-    const H = I[L.hall], [u, v] = L.at;
-    for (const z of [H.floorM, L.topM]) for (let i = 0; i < 16; i++) {
-      const a = i * Math.PI / 8, x = u + Math.cos(a) * L.rM * 0.78, y = v + Math.sin(a) * L.rM * 0.78;
-      assert.ok(Math.abs(G.floorAt(x, y, z) - z) < 0.09 && standsAt(x, y, z, 0.45, 0.6), `${L.hall} bloqueado en ${x},${y},${z}`);
-      assert.ok(sky([x, y, L.topM]) && roof([x, y, H.floorM + H.highM]));
+  for (const L of LIFTS) {
+    for (const [x, y, z] of [L.bottom, L.top]) {
+      assert.ok(Math.abs(G.floorAt(x, y, z) - z) < 0.01 && standsAt(x, y, z, 0.45, 0.6), L.hall);
     }
-    assert.equal(G.near(u, v, L.rM + 2.5).length, 0);
-    for (const q of G.cable.rows) assert.ok(Math.hypot(u - q.p[0], v - q.p[1]) > L.rM + q.half);
-    for (const { q, d } of G.along(u, v, L.rM + 2)) if (q.p[2] > H.floorM + 0.5) {
-      assert.ok(d > L.rM + q.w, `${L.hall} corta ${q.trail.id}`);
+    const { radius, halfWidth, halfLength } = L.deck, B = I.walk.body;
+    const opening = L.secret ? I.passage.rM : WELL.holeM;
+    assert.ok(Math.hypot(radius + halfWidth, halfLength) < opening - 0.15);
+    assert.ok(radius + B.headM < opening && radius - B.headM > L.deck.guide + 0.12);
+    let last = 0;
+    for (let i = 0; i <= 60 * L.durationS; i++) {
+      const k = liftProgress(L, i / 60), [x, y, z] = L.point(k);
+      assert.ok(k >= last && (k - last) * L.turn < 0.03);
+      last = k;
+      if (z > 12 && z < L.top[2] - 0.4) assert.ok(sky([x, y, z]) && roof([x, y, z]));
+      if (L.secret) continue;
+      const a = L.from + k * L.turn;
+      const front = Math.atan2(halfLength, radius - halfWidth);
+      const rise = (WELL.topM - I.woods.floorM) / WELL.turnDeg;
+      const step = WELL.topM - (WELL_END - (a + front) * 180 / Math.PI) * rise;
+      if (step > I.woods.floorM && z < L.top[2] - 0.001) assert.ok(z > step + 0.22);
+      if (z + B.hatM > I.house.floorM - 0.3 && z < I.house.floorM - 0.3) {
+        for (const side of [-1, 1]) {
+          const theta = a + side * Math.asin(B.headM / radius);
+          assert.ok(wellGap(WELL.at[0] + radius * Math.cos(theta), WELL.at[1] + radius * Math.sin(theta)), "sombrero bajo la losa");
+        }
+      }
     }
+    assert.equal(last, 1);
   }
-  const L = I.lifts.find((l) => l.hall === "woods"), entry = I.trails.find((t) => t.well).points.at(-1);
+  const { at: [u, v], rM } = I.passage;
+  assert.equal(G.near(u, v, rM + 2.5).length, 0);
+  for (const q of G.cable.rows) assert.ok(Math.hypot(u - q.p[0], v - q.p[1]) > rM + q.half);
+  for (const { q, d } of G.along(u, v, rM + 2)) if (q.p[2] > I.hollow.floorM + 0.5) assert.ok(d > rM + q.w);
+  const entry = I.trails.find((t) => t.well).points.at(-1);
   let z = entry[2];
   for (let i = 0; i <= 60; i++) {
-    const [u, v] = L.at.map((x, j) => entry[j] + (x - entry[j]) * i / 60), f = G.floorAt(u, v, z);
-    assert.ok(standsAt(u, v, z, 0.45, 0.6) && Math.abs(f - z) < I.stepM, `paso de la escalera al ascensor en ${u},${v}`);
+    const [x, y] = STAIRS.bottom.map((q, j) => entry[j] + (q - entry[j]) * i / 60), f = G.floorAt(x, y, z);
+    assert.ok(standsAt(x, y, z, 0.45, 0.6) && Math.abs(f - z) < I.stepM, `paso al descanso en ${x},${y}`);
     z = f;
   }
 });

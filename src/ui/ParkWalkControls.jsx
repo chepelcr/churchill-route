@@ -12,7 +12,7 @@ import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
 import { openPhoto, closePhoto, resetPhoto, framePhoto, placeCopy, feriaFooting, danceOffer, dance, stopDancing, STICK_MAX } from "../game/parkWalk.js";
-import { liftOffer } from "../game/isleWalk.js";
+import { liftOffer } from "../game/stairLifts.js";
 import { faroOffer } from "../game/faroPlay.js";
 import SIM from "../content/simulation.json";
 

@@ -12,7 +12,7 @@ import { bulbText } from "./bulbFont.js";
 import { thatchRoof } from "./thatch.js";
 import { pondOut, pondShore } from "../../domain/islePond.js";
 import { isleWaters, paintSheets } from "./isleWater.js";
-import { liftShafts, liveLifts } from "./isleLifts.js";
+import { liftRails, liveLifts } from "./isleLifts.js";
 import { LIVE } from "./world3dLive.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { piece } from "./rigPiece.js";
@@ -511,7 +511,7 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
     if (part === "land") return;
     // adentro de los cerros: en el hilo aparte es otro pedido, que se hace al acercarse
     if (!R.shadow && (!part || part === "inside")) { insides(R, V); if (isMesh(R)) for (const c of isleOf(V).caves) tunnel(R, V, c); }
-    if (!R.shadow && isMesh(R) && (!part || part === "inside")) liftShafts(R, V);
+    if (!R.shadow && isMesh(R) && (!part || part === "inside")) liftRails(R, V);
     if (part === "inside") return;
     trackWork(R, V, T); station(R, V);
   }

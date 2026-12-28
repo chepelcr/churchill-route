@@ -1,5 +1,5 @@
 import VehicleGarage from "./VehicleGarage.jsx";
-import { liftOffer } from "../game/isleWalk.js";
+import { liftOffer } from "../game/stairLifts.js";
 import { faroOffer } from "../game/faroPlay.js";
 import { closePhoto, dance, danceOffer } from "../game/parkWalk.js";
 import React, { useState, useEffect, useRef } from "react";

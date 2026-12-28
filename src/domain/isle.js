@@ -15,7 +15,7 @@ const { atan2, max, min, round, floor } = Math, TAU = Math.PI * 2;
 const mix = (a, b, k) => a + (b - a) * k;
 export const rnd = (a, b, k = 0) => hash01(a * 12.9898 + b * 78.233 + k * 37.719 + 4.1);
 const ease = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
-// Al tocar el piso del bosque, la pasarela de la gruta se abre al ascensor.
+// Al tocar el piso del bosque, la pasarela se abre al descanso del caracol.
 export const liftExit = (q, I) => q.trail.well && !q.well && q.p[2] < I.woods.floorM + 0.28;
 const cache = new WeakMap();
 /** De un punto a una polilínea, en planta. */
@@ -301,8 +301,8 @@ export function isleOf(V) {
     // el canto que tapa la lagunita, derecho de punta a punta
     const E = I.brink, edge = u === E.u ? E.lip : u === E.u - 1 ? E.foot : null; if (edge) for (const [y, z] of edge) if (y === v) h = z;
     // Une la plataforma al terreno por un anillo suave, sin escalón al salir.
-    for (const L of I.lifts) {
-      const d = hypot(u - L.at[0], v - L.at[1]) - L.rM;
+    {
+      const L = I.passage, d = hypot(u - L.at[0], v - L.at[1]) - L.rM;
       if (d < 2.2) h = mix(L.topM, h, max(0, (d - 1.1) / 1.1));
     }
     base.set(key, h); return h;
@@ -320,7 +320,8 @@ export function isleOf(V) {
       const edge = u === I.brink.u ? I.brink.lip : I.brink.foot;
       if (edge.some(([y]) => y === v)) return true;
     }
-    return I.lifts.some((L) => hypot(u - L.at[0], v - L.at[1]) <= L.rM + 1.1);
+    const L = I.passage;
+    return hypot(u - L.at[0], v - L.at[1]) <= L.rM + 1.1;
   };
   // La pared de la cascada, las bocas y el pie del cerro tienen cotas
   // propias. Alejar la transición del borde de los caminos y de las puertas.
@@ -652,7 +653,7 @@ export function forest(V) {
     if (G.isletOut(u, v) < I.islet.clearM + r * 0.6 || !wades && z < I.landM - 0.5 || !free(u, v, z, h, r) || !walkable(u, v, z, S, h, r) || mouth(u, v, z)) return false;
     if (G.cable.rows.some((q) => Math.abs(q.p[0] - u) < 12 && z + h > q.p[2] - 0.8 && hypot(q.p[0] - u, q.p[1] - v) < q.half + r && z < q.p[2] + q.high + 0.8)) return false;   // la góndola pasa por encima
     if (!steep && max(...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => Math.abs(G.height(u + a, v + b) - z))) > F.slopeM) return false;
-    if (I.lifts.some((L) => hypot(u - L.at[0], v - L.at[1]) < L.rM + r)) return false;
+    if (hypot(u - I.passage.at[0], v - I.passage.at[1]) < I.passage.rM + r) return false;
     if (hypot(u - I.house.at[0], v - I.house.at[1]) < I.house.rM + F.houseM + r || F.glades.some(([a, b, m]) => hypot(u - a, v - b) < m + r * 0.6) || u > K.u[0] - 1 && u < K.u[1] + 1 && v < K.v && v > I.pool.at[1] - I.pool.rM[1] - 7 && h > 3) return false;
     // ni la laguna, ni el embarcadero, ni el canal de la Tuca Loca
     const [a, b, c, d] = I.cove.rects[0]; if (pondWet(I.cove.lagoon, u, v) < 1 + r * 0.5 || u > a && u < c && v > b && v < d) return false;
@@ -699,7 +700,7 @@ export function garden(V, H = null) {
     const a = i * 2.39996, k = Math.sqrt((i + 0.5) / S.n) * S.k, u = H.at[0] + Math.cos(a) * H.rM[0] * k, v = H.at[1] + Math.sin(a) * H.rM[1] * k;
     let w = rnd(i, 11) * all, kind = names[0]; for (const n of names) if ((w -= S.trees[n]) <= 0) { kind = n; break; }
     const Q = I.trees[kind], q = mix(...S.scale, rnd(i, 12)), low = Q.hM[1] < 2.5 ? 1 : q, h = mix(...Q.hM, 0.5) * low, r = mix(...Q.rM, 0.5) * low;
-    if (I.lifts.some((L) => H === I[L.hall] && hypot(u - L.at[0], v - L.at[1]) < L.rM + r)) continue;
+    if (H === I.hollow && hypot(u - I.passage.at[0], v - I.passage.at[1]) < I.passage.rM + r) continue;
     if (G.near(u, v, r + 3).some((n) => G.inside[n.i]) || G.along(u, v, r + W0(I)).some(({ q, d }) => q.p[2] < H.floorM + 1 || q.kind === "ledge" && h > q.p[2] - H.floorM - 1 && d < r * 0.85 + W0(I)) || H.pieces.some(([a, b, c]) => hypot(a - u, b - v) < r + c)) continue;
     if (G.cable.rows.some((n) => H.floorM + h > n.p[2] - 1 && hypot(n.p[0] - u, n.p[1] - v) < n.half * 0.6 + r)) continue;   // por ahí pasa la góndola
     out.push({ kind, o: [u, v, H.floorM - 0.1], h, r, a: rnd(i, 13) * TAU });

@@ -41,7 +41,7 @@ export function cutter(V, which = null) {
   // el pozo de la escalera que sube a la casa, por la bóveda y por el terreno
   const well = (p) => p[2] > WELL_FROM && (
     p[2] < WELL.topM + 0.5 && inWell(WELL, p[0], p[1]) ||
-    I.lifts.some((L) => hypot(p[0] - L.at[0], p[1] - L.at[1]) < L.rM)
+    hypot(p[0] - I.passage.at[0], p[1] - I.passage.at[1]) < I.passage.rM
   );
   // y la ventana de la gruta, detrás de la cascada
   const pane = (p) => paneAt(I.grotto, p);
@@ -72,7 +72,7 @@ export function holes(V) {
   for (const [a, b] of G.caves) for (const e of [a, b]) for (let k = -8; k <= 8; k += 4) add(G.T.rows[(e + k + G.T.N) % G.T.N].p, 3.6, I.tunnel.heightM);
   for (const t of G.trails) t.rows.forEach((q, i) => { if (q.kind === "tunnel" && (t.rows[i - 1]?.kind !== "tunnel" || t.rows[i + 1]?.kind !== "tunnel")) for (let k = -6; k <= 6; k += 3) { const w = t.rows[i + k]; if (w) add(w.p, 3, I.walk.tunnel.heightM); } });
   { const t = G.cable.rows; t.forEach((q, i) => { if (q.kind === "tunnel" && (t[i - 1]?.kind !== "tunnel" || t[i + 1]?.kind !== "tunnel")) for (let k = -12; k <= 12; k += 3) { const w = t[i + k]; if (w) add([w.p[0], w.p[1], w.p[2] - 1], w.half + 1, w.high + 1); } }); }
-  for (const L of I.lifts) add([...L.at, L.topM], L.rM + 0.2, 1);
+  add([...I.passage.at, I.passage.topM], I.passage.rM + 0.2, 1);
   for (let k = -3; k <= 3; k += 3) add([WELL.at[0] + k, WELL.at[1], WELL.topM - 2], 3.2, 2);
   for (const k of [0, 2.5]) add([I.grotto.window.u, I.grotto.window.v[0] + k, I.grotto.floorM], 3.4, I.grotto.window.heightM);
   boxes.set(V, out);
@@ -539,7 +539,7 @@ function room(R, V, H) {
   if (green) {
     shrooms(R, V);
     // las lianas de la bóveda, sin meterse en el puente
-    for (let i = 0; i < H.vines; i++) { const a = rnd(i, 31) * TAU, q = Math.sqrt(rnd(i, 32)) * 0.9, u = H.at[0] + cos(a) * H.rM[0] * q, v = H.at[1] + sin(a) * H.rM[1] * q, z = H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(1 - q * q) + 0.1, l = 1.5 + rnd(i, 33) * (G.along(u, v, 2.6).length ? 1 : 6); if (I.lifts.some((L) => hypot(u - L.at[0], v - L.at[1]) < L.rM + 0.5) || G.cableNear(u, v, 2.6) || G.along(u, v, 1.8).some((o) => z - l < o.z + 4)) continue; L.line([[u, v, z], [u + 0.1, v, z - l / 2], [u, v, z - l]], 0.07, K.moss[i % 4]); for (let k = 0.5; k < l; k += 0.55) L.poly([[u, v, z - k], [u + cos(k * 9) * 0.28, v + sin(k * 9) * 0.28, z - k - 0.12], [u + cos(k * 9 + 0.7) * 0.2, v + sin(k * 9 + 0.7) * 0.2, z - k - 0.3]], K.moss[(i + 1) % 4]); }
+    for (let i = 0; i < H.vines; i++) { const a = rnd(i, 31) * TAU, q = Math.sqrt(rnd(i, 32)) * 0.9, u = H.at[0] + cos(a) * H.rM[0] * q, v = H.at[1] + sin(a) * H.rM[1] * q, z = H.floorM + H.wallM + (H.highM - H.wallM) * Math.sqrt(1 - q * q) + 0.1, l = 1.5 + rnd(i, 33) * (G.along(u, v, 2.6).length ? 1 : 6); if (hypot(u - I.passage.at[0], v - I.passage.at[1]) < I.passage.rM + 0.5 || hypot(u - WELL.at[0], v - WELL.at[1]) < WELL.holeM + 0.5 || G.cableNear(u, v, 2.6) || G.along(u, v, 1.8).some((o) => z - l < o.z + 4)) continue; L.line([[u, v, z], [u + 0.1, v, z - l / 2], [u, v, z - l]], 0.07, K.moss[i % 4]); for (let k = 0.5; k < l; k += 0.55) L.poly([[u, v, z - k], [u + cos(k * 9) * 0.28, v + sin(k * 9) * 0.28, z - k - 0.12], [u + cos(k * 9 + 0.7) * 0.2, v + sin(k * 9 + 0.7) * 0.2, z - k - 0.3]], K.moss[(i + 1) % 4]); }
     return;
   }
   gold(R, V, cut);

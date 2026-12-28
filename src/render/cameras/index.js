@@ -123,12 +123,23 @@ export function gamePose(frame) {
 export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const view = walkPose(frame, walk, reducedMotion, dt);
   if (walk.lift) {
-    // Mirar por el hueco vertical. El ojo cabe dentro del radio de la plataforma,
-    // incluso donde se atraviesan el techo de la cueva y la capa de terreno.
-    const { x, y } = walk.actor, d = walk.lift.L.rM * 0.7 * ppm, a = walk.cameraFacing;
-    const cabin = { eye: [x - Math.cos(a) * d, y - Math.sin(a) * d, walk.isleZ + 5.7],
-      aim: [x, y, walk.isleZ + 1.1], up: [0, 0, 1], fovDeg: 54 };
-    view.pose = reducedMotion || walk.lift.focus === 1 ? cabin : blendPose(view.pose, cabin, walk.lift.focus);
+    // Seguir la misma vuelta del caracol. La cuerda entre la cámara y
+    // la silla no cruza el tronco, ni atraviesa el piso de la casa.
+    const { x, y } = walk.actor, { L, radial, up, focus } = walk.lift;
+    if (focus > 0) {
+      const z = walk.faroZ ?? walk.isleZ;
+      const { radius } = L.deck, tower = L.hall === "faro";
+      const eyeR = tower ? 2.14 : 2.42, arc = tower ? 0.98 : 1.13;
+      const back = radial + (up ? -arc : arc);
+      const dx = eyeR * Math.cos(back) - radius * Math.cos(radial);
+      const dy = eyeR * Math.sin(back) - radius * Math.sin(radial);
+      // Con movimiento reducido el norte queda fijo en la vista cenital.
+      const follow = reducedMotion
+        ? { eye: [x, y, z + (tower ? 3.8 : 4.8)], aim: [x, y, z], up: [0, -1, 0], fovDeg: 62 }
+        : { eye: [x + dx * ppm, y + dy * ppm, z + (tower ? 3.14 : 3.35)],
+          aim: [x, y, z + (tower ? 1.98 : 1.72)], up: [0, 0, 1], fovDeg: 90 };
+      view.pose = focus === 1 ? follow : blendPose(view.pose, follow, focus);
+    }
   }
   walk.eyeInside = eyeInside(walk, view.pose.eye);
   return view;

@@ -3,7 +3,8 @@ import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { attractionContact, contactR } from "./attractionContact.js";
 import { onDanceFloor } from "./rave.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
-import { advanceLift, discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading } from "./isleWalk.js";
+import { advanceLift } from "./stairLifts.js";
+import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading } from "./isleWalk.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
 import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting, stairFrame } from "./faroWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
@@ -37,7 +38,7 @@ const ppm = W.PX_PER_M;
 const here = () => state.parkWalk?.place ?? state.parkPlace;
 /** ¿Se puede pisar (x, y) en el lugar que toca? */
 const footing = (x, y, clear = false) => { const at = here(); return at === FERIA_DESTINATION ? feriaFooting(x, y, clear) : at === FARO_DESTINATION ? faroGround(x, y, clear) : parkFooting(x, y, clear); };
-const faroGround = (x, y, clear) => faroFooting(x, y, feetZ() ?? groundAt(x, y), ON_FOOT.bodyRadiusM) && !W.buildingsNear(x, y).some((b) => inPolygon(x, y, b.pts)) && !(groundAt(x, y) + 2 > (feetZ() ?? 0) && faroSolid(x, y, ON_FOOT.bodyRadiusM * 0.6)) && !seasonSolids(x, y, bodyPx).length && (!clear || clearOfOthers(x, y));
+const faroGround = (x, y, clear) => faroFooting(x, y, feetZ() ?? groundAt(x, y), ON_FOOT.bodyRadiusM, inChair()) && !W.buildingsNear(x, y).some((b) => inPolygon(x, y, b.pts)) && !(groundAt(x, y) + 2 > (feetZ() ?? 0) && faroSolid(x, y, ON_FOOT.bodyRadiusM * 0.6)) && !seasonSolids(x, y, bodyPx).length && (!clear || clearOfOthers(x, y));
 /** La copia de cada lugar: `park.walk`, y `park.walk.feria` en la feria. */
 export const placeCopy = (key) => [FERIA_DESTINATION, FARO_DESTINATION].includes(here()) ? `${key}.${here()}` : key;
 const margin = 16 * ppm;

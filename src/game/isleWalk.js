@@ -6,6 +6,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { forest, inTree, isleOf } from "../domain/isle.js";
+import { STAIRS } from "../domain/stairLifts.js";
 import { WELL, HOUSE, houseBlocks, houseRoof } from "../domain/isleHouse.js";
 import { solidsNear, standsAt } from "../domain/isleFooting.js";
 import { FACING_OFFSET } from "./attractionContact.js";
@@ -26,6 +27,7 @@ function frameOf() {
 }
 /** El nivel del tablado, desde el que mide la isla sus altos. */
 export const isleLevel = () => { const f = frameOf(); return f ? W.groundZAt(f.A.x, f.A.y) + deckRise(f.A.x, f.A.y) : 0; };
+export const isleAngle = () => frameOf().rot;
 /** (x, y) px del mundo → [u, v] de la isla, y al revés. */
 export function toIsle(x, y) { const f = frameOf(); if (!f) return null; const dx = (x - f.A.x) / ppm, dy = (y - f.A.y) / ppm; return [dx * f.c + dy * f.s, dy * f.c - dx * f.s]; }
 export function fromIsle(u, v) { const f = frameOf(); return [f.A.x + (u * f.c - v * f.s) * ppm, f.A.y + (u * f.s + v * f.c) * ppm]; }
@@ -93,7 +95,19 @@ export function isleBed(x, y) {
 }
 
 /** ¿Se puede pisar (x, y) con los pies cerca de `z`? undefined si no es la isla. */
-export function isleFooting(x, y, z, body) { const p = onIsle(x, y); return p ? standsAt(...p, z - isleLevel(), body, RAIL_M, !!state.parkWalk?.trail) : undefined; }
+export function isleFooting(x, y, z, body) {
+  const p = onIsle(x, y);
+  if (!p) return;
+  const h = z - isleLevel();
+  // En silla se rueda hasta el descanso. El primer peldaño no se sube
+  // a fuerza de pasos diminutos ni se cae al caracol desde la casa.
+  if (state.player?.avatar?.wheelchair?.enabled && hypot(p[0] - WELL.at[0], p[1] - WELL.at[1]) < WELL.holeM) {
+    const f = isleOf(V).floorAt(...p, h);
+    if (h <= STAIRS.bottom[2] + 0.1 && f > STAIRS.bottom[2] + 0.1 ||
+        h >= STAIRS.top[2] - 0.1 && f < STAIRS.top[2] - 0.1) return false;
+  }
+  return standsAt(...p, h, body, RAIL_M, !!state.parkWalk?.trail);
+}
 /** EL ISLOTE pegado a la feria se pisa con el tablado: ¿estorban ahí su baranda (`islet.ring`, abierta en cada paso), una mata o una piedra? */
 export function isletFooting(x, y, body) {
   const p = toIsle(x, y), Y = I.islet; if (!p || !inIslet(W.FERIA?.[0], x, y)) return true;
@@ -178,52 +192,4 @@ export function discover(walk) {
   }
   const name = G.biome(...p, z);
   if (!seen.has(name)) { seen.add(name); state.storyTip = t(`isle.${name}`); }
-}
-
-// El ascensor se pide sobre su losa, nunca al pasar por arriba en otro puente.
-// El disco escondido sólo ofrece el viaje al pisar el centro.
-export function liftOffer(walk) {
-  if (walk?.phase !== "walking" || walk.isleZ == null || walk.lift || walk.visit || walk.trail || walk.photo || walk.library) return null;
-  const [u, v] = toIsle(walk.actor.x, walk.actor.y), z = walk.isleZ - isleLevel();
-  for (const L of I.lifts) {
-    if (hypot(u - L.at[0], v - L.at[1]) > L.rM * (L.secret ? 0.58 : 0.94)) continue;
-    const low = I[L.hall].floorM, up = Math.abs(z - low) < 0.22;
-    if (!up && Math.abs(z - L.topM) >= 0.22) continue;
-    return {
-      key: L.secret ? up ? "isle.secretUp" : "isle.secretDown" : up ? "isle.liftUp" : "isle.liftDown",
-      run() {
-        if (walk.lift) return;
-        walk.lift = { L, u, v, z, to: up ? L.topM : low, elapsed: 0, focus: 0 };
-        walk.vx = walk.vy = walk.stride = 0;
-        walk.running = false;
-        state.storyTip = null;
-      },
-    };
-  }
-}
-
-const easeLift = (x) => { const k = min(1, max(0, x)); return k * k * (3 - 2 * k); };
-export function advanceLift(walk, dt, ground) {
-  const ride = walk.lift, { L, u, v, z, to } = ride, a = walk.actor;
-  const elapsed = ride.elapsed += dt, end = L.durationS, settle = 0.65;
-  const centered = easeLift(elapsed / settle);
-  [a.x, a.y] = fromIsle(u + (L.at[0] - u) * centered, v + (L.at[1] - v) * centered);
-  ride.focus = easeLift(min(elapsed, end - elapsed) / settle);
-  const k = easeLift((elapsed - settle) / (end - 2 * settle));
-  walk.isleZ = isleLevel() + z + (to - z) * k;
-  walk.footHeightM = walk.isleZ - ground(a.x, a.y);
-  if (k > 0 && k < 1 && L.secret && to > z) {
-    // Al asomar, mirar hacia la estrella en vez de darle la espalda.
-    const [x, y] = fromIsle(L.at[0] + 2.6, L.at[1] - 3.5);
-    walk.lookYaw = walk.cameraFacing = a.ang = Math.atan2(y - a.y, x - a.x);
-  }
-  if (elapsed >= end) {
-    delete walk.lift;
-    walk.discoverIn = 0;
-    if (L.secret && to > z) {
-      (walk.seen ??= new Set()).add("star");
-      walk.seen.add(isleOf(V).biome(...L.at, to));
-      state.storyTip = t("isle.star");
-    }
-  }
 }

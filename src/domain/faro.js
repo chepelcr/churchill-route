@@ -61,7 +61,9 @@ export function faroStandsM(u, v, z, body) {
     if (r >= L.rM + body + 0.05) return true;
     if (r < L.pedestalRM * 1.1 + shoulder(body)) return false;
     const [ahead, aside] = gateway(u, v);
-    if (ahead > 0 && aside < L.exitHalfM - body - 0.1) return true;
+    // El vano permite cruzar el marco exterior. Cerca del eje todavía
+    // manda la baranda radial que protege el hueco del caracol.
+    if (r >= L.rM * Math.cos(Math.PI / 8) - shoulder(body) && ahead > 0 && aside < L.exitHalfM - body - 0.1) return true;
     const a = turnAt(u, v);
     // La baranda del hueco es un segmento radial, no una pared circular.
     return r <= L.rM * Math.cos(Math.PI / 8) - shoulder(body)

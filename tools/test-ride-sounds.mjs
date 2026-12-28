@@ -56,3 +56,20 @@ test("cada esfuerzo de la cadena termina en una única descarga de aire", () => 
   }
   assert.ok(releases > 1 && Math.abs(runs - releases) <= 1);
 });
+
+test("cada junta se oye en dos ejes, al ritmo del vagón y sin duplicar la cadena", () => {
+  const rows = listen("iriria", 90), { axleM } = VOICE.forms.coaster;
+  const hits = said(rows, "ride_joint");
+  assert.ok(hits.length > 50);
+  assert.ok(hits.every((r) => r.v > 0.2 && !r.drive && !r.cues.some(([c]) => c === "ride_clack")));
+  const pairs = hits.slice(1).filter((r, i) => Math.abs(r.s - hits[i].s - axleM) < r.v * DT + 0.02);
+  assert.ok(pairs.length >= 0.4 * hits.length);
+  assert.ok(Math.max(...pairs.map((r) => r.v)) > Math.min(...pairs.map((r) => r.v)) * 1.4);
+});
+
+test("la pulsación de las sillas sigue el giro y se detiene con el juego", () => {
+  const V = FERIA.sillas.view3d, ride = { form: V.form, V }, K = VOICE.forms[V.form];
+  const sound = (spin, power = 1) => rideSound(ride, { spin, clock: 0, power }, {}, K);
+  assert.ok(sound(0).air > sound(2 * Math.PI / V.chairs).air * 1.4);
+  assert.equal(sound(0, 0).air, 0);
+});

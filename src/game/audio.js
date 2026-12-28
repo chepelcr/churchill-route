@@ -277,13 +277,17 @@ function unlock() {
   // Music slider is all it answers to besides the general volume and mute.
   // LOS JUEGOS DE LA FERIA: unas pocas voces iguales —motor (dos osciladores por un filtro), viento y rodar (ruido por el suyo)—
   // que se reparten los juegos más cercanos (`sfx.rides`). Los números de cada juego son del registro.
-  ridesV = Array.from({ length: AUDIO.voices.rides.voices }, () => {
+  // Una voz de relevo deja entrar al próximo juego mientras el anterior se apaga.
+  ridesV = Array.from({ length: AUDIO.voices.rides.voices + 1 }, () => {
+    const range = ctx.createBiquadFilter(), pan = ctx.createStereoPanner?.() ?? ctx.createGain();
+    range.type = "lowpass"; range.frequency.value = AUDIO.voices.rides.nearHz; range.Q.value = -3;
+    range.connect(pan); pan.connect(busOf("rides"));
     const osc = (type) => { const o = ctx.createOscillator(); o.type = type; o.start(); return o; };
-    const bed = (type) => { const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; n.loopStart = Math.random() * 0.3; f.type = type; g.gain.value = 0; n.connect(f); f.connect(g); g.connect(busOf("rides")); n.start(); return { f, g }; };
+    const bed = (type) => { const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; n.loopStart = Math.random() * 0.3; f.type = type; g.gain.value = 0; n.connect(f); f.connect(g); g.connect(range); n.start(0, Math.random() * 0.7); return { f, g }; };
     const a = osc("sawtooth"), b = osc("square"), cut = ctx.createBiquadFilter(), motor = ctx.createGain();
     cut.type = "lowpass"; motor.gain.value = 0; b.detune.value = -1207;
-    a.connect(cut); b.connect(cut); cut.connect(motor); motor.connect(busOf("rides"));
-    return { id: null, a, b, cut, motor, air: bed("bandpass"), roll: bed("lowpass"), rub: bed("bandpass"), ring: bed("bandpass") };
+    a.connect(cut); b.connect(cut); cut.connect(motor); motor.connect(range);
+    return { id: null, a, b, cut, motor, range, pan, air: bed("bandpass"), roll: bed("lowpass"), rub: bed("bandpass"), ring: bed("bandpass") };
   });
 
   // LA ISLA: por parlante, un fondo de ruido filtrado que respira (la marea sumada a su ganancia)
@@ -622,14 +626,16 @@ export const sfx = {
     if (r) r(arg);
   },
   /** El mismo sonido, de lejos: `k` de 0 a 1 según la distancia (el pito y la barra de una cancha). */
-  playAt(name, k) {
+  playAt(name, k, pan = 0) {
     const spec = AUTHORED[name] || AUDIO.recipes[name];
     if (!spec || !(k > 0.02) || !ctx || this.muted || ctx.state !== "running") return;
     const g = ctx.createGain();
     g.gain.value = Math.min(1, k);
-    g.connect(buses[spec.bus] || buses.sfx);
+    const out = pan && ctx.createStereoPanner ? ctx.createStereoPanner() : g;
+    if (out !== g) { out.pan.value = pan; g.connect(out); }
+    out.connect(buses[spec.bus] || buses.sfx);
     playRecipe(ctx, g, noiseBuf, spec);
-    setTimeout(() => g.disconnect(), Math.max(4, recipeDuration(spec)) * 1000);
+    setTimeout(() => out.disconnect(), Math.max(4, recipeDuration(spec)) * 1000);
   },
 
   // continuous voices — call every physics frame
@@ -787,12 +793,15 @@ export const sfx = {
   // wall of the night, and only at the booth do the hats and the bassline
   // arrive. One bar is scheduled at a time so driving away silences the set on
   // the next beat instead of playing out whatever was queued.
-  dj(amount) {
+  dj(amount, room = 1) {
     if (!djV || !ctx || ctx.state !== "running") return;
     const a = Math.max(0, Math.min(1, amount));
     djV.level = a;
     const now = ctx.currentTime;
-    djV.gain.gain.setTargetAtTime(a * DJ.level, now, 0.25);
+    // Bajar el DJ ante un juego fuerte, conservando el nivel mínimo del refuerzo.
+    // Sólo cambia la ganancia. El filtro y el reloj de la canción siguen igual.
+    const mix = Math.max(a * room, Math.min(a, DJ.relay.minLevel));
+    djV.gain.gain.setTargetAtTime(mix * DJ.level, now, 0.25);
     djV.filter.frequency.setTargetAtTime(DJ.filter.farHz + a * a * (DJ.filter.nearHz - DJ.filter.farHz), now, 0.3);
     // la transmisión en vivo, si hay una y está sonando; mientras conecta o si se cae, el set de siempre
     if (djLive(a > 0.01) || a <= 0.01) { djV.set.tick(false); return; }
@@ -816,15 +825,30 @@ export const sfx = {
    *  (`game/feriaSound.js`). Cada uno conserva su voz mientras suene; una voz que cambia de juego primero calla. */
   rides(list) {
     if (!ridesV.length || !ctx || ctx.state !== "running") return;
-    const now = ctx.currentTime, C = AUDIO.voices.rides, hush = (V) => { for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, now, 0.12); };
-    for (const V of ridesV) if (V.id && !list.some((r) => r.id === V.id)) { V.id = null; V.freeAt = now + 0.4; hush(V); }
-    for (const { id, form, level, S } of list) {
+    const now = ctx.currentTime, C = AUDIO.voices.rides;
+    const hush = (V) => {
+      for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, now, 0.07);
+      V.echo?.gain.setTargetAtTime(0, now, 0.06);
+    };
+    for (const V of ridesV) if (V.id && !list.some((r) => r.id === V.id)) { V.id = null; V.freeAt = now + 0.21; hush(V); }
+    for (const { id, form, level, S, pan = 0, distance = 0, vault = 0 } of list) {
       const K = C.forms[form];
-      for (const [cue, k] of S.cues) if (level * k > 0.02) this.playAt(cue, level * k);
+      for (const [cue, k] of S.cues) if (level * k > 0.02) this.playAt(cue, level * k, pan);
       const V = ridesV.find((v) => v.id === id) || ridesV.find((v) => !v.id && now >= (v.freeAt || 0)); if (!V) continue;
       const set = (param, to, s = 0.08) => param.setTargetAtTime(to, now, s), mix = ([a, b], k) => a + (b - a) * k;
       if (V.id !== id) { V.id = id; V.a.type = K.motor?.type || "sawtooth"; V.air.f.Q.value = K.air?.q ?? 0.8; }
-      if (K.motor) { const hz = mix(K.motor.hz, S.pitch); set(V.a.frequency, hz, 0.15); set(V.b.frequency, hz, 0.15); set(V.cut.frequency, mix(K.motor.cutHz, S.pitch), 0.15); }
+      if (V.pan.pan) set(V.pan.pan, pan, 0.055);
+      set(V.range.frequency, C.farHz + (C.nearHz - C.farHz) * (1 - distance) ** 2);
+      // La bóveda devuelve una reflexión corta, sin realimentación. Sólo se
+      // arma para las voces que pasan por ella y se silencia al reasignarlas.
+      if (vault > 0 && K.echoS && !V.echo) {
+        const delay = ctx.createDelay(0.2), wall = ctx.createBiquadFilter();
+        V.echo = ctx.createGain(); V.echo.gain.value = 0;
+        delay.delayTime.value = K.echoS; wall.frequency.value = 2100;
+        V.range.connect(delay); delay.connect(wall); wall.connect(V.echo); V.echo.connect(busOf("rides"));
+      }
+      if (V.echo) set(V.echo.gain, vault * (K.echoK || 0), 0.1);
+      if (K.motor) { const hz = mix(K.motor.hz, S.pitch) * (S.bend ?? 1); set(V.a.frequency, hz, 0.15); set(V.b.frequency, hz, 0.15); set(V.cut.frequency, mix(K.motor.cutHz, S.pitch), 0.15); }
       set(V.motor.gain, K.motor ? S.drive * level * K.motor.gain : 0);
       if (K.air) set(V.air.f.frequency, mix(K.air.hz, S.air) * (S.bend ?? 1));
       set(V.air.g.gain, K.air ? S.air * level * K.air.gain : 0);
@@ -969,7 +993,10 @@ export const sfx = {
       djV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       djV.set.stop();
     }
-    for (const V of ridesV) for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    for (const V of ridesV) {
+      for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      V.echo?.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    }
     if (radioV) radioV.stop();
   },
   // Has the AudioContext actually unlocked? A one-shot fired before the first

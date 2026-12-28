@@ -108,10 +108,10 @@ export function octopus(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nu
     R.at(mast, () => { R.line([from, to], K.wM, I.rail); if (!R.shadow) for (let n = 1; n <= K.bulbs; n++) { const q = n / (K.bulbs + 1); R.glow(from.map((x, k) => x + (to[k] - x) * q + (k === 2 ? 0.12 : 0)), V.bulbM, pick(I.bulbs, i + n + step)); } });
   }
   for (let i = 0; i < V.arms; i++) {
-    const { car } = octopusArm(V, rM, M, i), w = cw * 0.5, hx = [w / 2, -cd / 2 * 1.01, ch * 0.2];
+    const { car } = octopusArm(V, rM, M, i), hx = [-cw * 0.38, -cd / 2 * 0.9, ch * 0.2];
     const n = 28, ring = (k, z) => loop(n, (q) => { const x = Math.cos(q), y = Math.sin(q); return [Math.sign(x) * Math.abs(x) ** 0.75 * cw / 2 * k, Math.sign(y) * Math.abs(y) ** 0.6 * cd / 2 * k, typeof z === "function" ? z(x) : z]; });
     const lip = (x) => ch * (x < -0.45 ? V.shell.back : x < 0.05 ? V.shell.back + (V.shell.side - V.shell.back) * (x + 0.45) / 0.5 : V.shell.side + (V.shell.nose - V.shell.side) * Math.min(1, (x - 0.05) / 0.5));
-    const gap = (i) => Math.abs((i + 0.5) / n * TAU - TAU * 0.75) < 0.42;
+    const gap = (i) => Math.abs((i + 0.5) / n * TAU - TAU * 0.75) < 0.65;
     const A = ring(0.72, 0), B = ring(0.92, ch * 0.2), C = ring(1, ch * 0.44), E = ring(1.03, lip);
     // un tramo del costado, del piso al borde: el mismo casco dibuja la puerta, corrido a su bisagra
     const side = (R, i, at) => { const [b, d, e, f, g, h] = [B[i], B[(i + 1) % n], C[(i + 1) % n], C[i], E[(i + 1) % n], E[i]].map(at); R.poly([b, d, e, f], I.carLow); R.poly([f, e, g, h], I.car); R.line([f, e], 0.05, I.trim); R.line([h, g], 0.1, I.lip); };
@@ -128,7 +128,9 @@ export function octopus(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nu
       for (let i = 1; i < nose.length; i++) for (let q = 0; q < 3; q++) R.poly([dome(nose[i - 1], q / 3), dome(nose[i], q / 3), dome(nose[i], (q + 1) / 3), dome(nose[i - 1], (q + 1) / 3)], q ? I.car : I.carTop);
       R.line([[cw * 0.12, -cd * 0.42, ch * 0.72], [cw * 0.12, cd * 0.42, ch * 0.72]], 0.09, I.trim);
     }));
-    piece(R, "pulpo:puerta", hinge(car, hx, -1, -1, doorK(M, i)), (R) => R.at(0.3, () => { for (let i = 0; i < n; i++) if (gap(i)) side(R, i, (p) => [hx[0] - p[0], hx[1] - p[1], p[2] - hx[2]]); }));
+    // La hoja se pliega hacia la entrada, contra el costado del carrito.
+    // Así se puede girar hacia la salida sin cruzar su recorrido.
+    piece(R, "pulpo:puerta", hinge(car, hx, 1, -1, doorK(M, i), Math.PI), (R) => R.at(0.3, () => { for (let i = 0; i < n; i++) if (gap(i)) side(R, i, (p) => [p[0] - hx[0], p[1] - hx[1], p[2] - hx[2]]); }));
   }
   riders(R, "octopus", V, rM, M, crew, t);
   // la cabeza: el globo a gajos con sus bombillos, y los dos ojos hacia donde gira despacio

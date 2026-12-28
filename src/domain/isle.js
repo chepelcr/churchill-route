@@ -6,7 +6,7 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { hash01 } from "../render/c2d/primitives.js";
 import { coasterTrack } from "../game/coasterTrack.js";
 import { pondOut } from "./islePond.js";
-import { ramp, trailLine } from "./isleTrails.js";
+import { trailLine } from "./isleTrails.js";
 import { blocksMouth, inPortal, mouths, pocketOf } from "./isleMouths.js";
 import { hypot } from "./hypot.js";
 import { HOUSE, inHouse, inWell, wellGap, wellPoints } from "./isleHouse.js";
@@ -15,8 +15,6 @@ const { atan2, max, min, round, floor } = Math, TAU = Math.PI * 2;
 const mix = (a, b, k) => a + (b - a) * k;
 export const rnd = (a, b, k = 0) => hash01(a * 12.9898 + b * 78.233 + k * 37.719 + 4.1);
 const ease = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
-// Al tocar el piso del bosque, la pasarela se abre al descanso del caracol.
-export const liftExit = (q, I) => q.trail.well && !q.well && q.p[2] < I.woods.floorM + 0.28;
 const cache = new WeakMap();
 /** De un punto a una polilínea, en planta. */
 function away(u, v, pts) {
@@ -135,7 +133,7 @@ export function isleOf(V) {
   const opens = (q) => [-4, 0, 4].some((k) => cable.rows[q.i + k]?.kind === "air");
   // LOS SENDEROS: cada fila sabe si va sobre el suelo, por un puente (el suelo le queda abajo, o le pasa el tren) o por un túnel
   const paths = new Map(), W = I.walk, trails = I.trails.map((t) => {
-    const rows = (t.well ? trailLine([...t.points, ...wellPoints(t.well, t.points.at(-1)[2])]) : ramp(trailLine(t.points), t.hillside ? W.rampK : W.gentleK)).map((q) => {
+    const rows = trailLine(t.well ? [...t.points, ...wellPoints(t.well, t.points.at(-1)[2])] : t.points).map((q) => {
       const [u, v, z] = q.p, up = raw(u, v), rail = near(u, v, W.halfM + 2.2).some((n) => !inside[n.i] && n.z < z - 1);
       // la escalera de caracol, hasta el piso de la casa
       if (t.well && inWell(t.well, u, v) && z > t.points.at(-1)[2] + 0.01) return { ...q, kind: "ledge", well: true };
@@ -182,7 +180,7 @@ export function isleOf(V) {
       // plano hasta la orilla, y de ahí la cuesta se recoge en unos metros
       const rows = a.t.rows, off = J.p[2] - rows[a.stop].p[2];
       // (sin correr de su alto el descanso de la unión que sigue)
-      const next = min(...joints.flatMap((K) => (K === J ? [] : K.arms.filter((b) => b.t === a.t).map((b) => (b.i - a.i) * a.dir - b.k))).filter((d) => d > a.k)), run = max(4, min(20, next - a.k)); for (let k = 0; k < a.k + run; k++) { const q = rows[a.i + a.dir * k]; if (!q) break; if (k <= a.k) q.p[2] = J.p[2]; else if (a.t.well) q.p[2] += off * (1 - ease((k - a.k) / run)); if (k < a.k && q.kind !== "tunnel") q.pad = J; }
+      const next = min(...joints.flatMap((K) => (K === J ? [] : K.arms.filter((b) => b.t === a.t).map((b) => (b.i - a.i) * a.dir - b.k))).filter((d) => d > a.k)), run = max(4, min(20, next - a.k)); for (let k = 0; k < a.k + run; k++) { const q = rows[a.i + a.dir * k]; if (!q) break; if (k <= a.k) q.p[2] = J.p[2]; else q.p[2] += off * (1 - ease((k - a.k) / run)); if (k < a.k && q.kind !== "tunnel") q.pad = J; }
       const q = rows[a.stop], w = W.halfM; a.ends = [-a.dir, a.dir].map((e) => [...edge(q, e), J.p[2]]); a.q = q; a.ang = atan2(q.p[1] - J.p[1], q.p[0] - J.p[0]); a.w = w;
     }
     J.arms.sort((a, b) => a.ang - b.ang);
@@ -204,8 +202,6 @@ export function isleOf(V) {
     J.pins = []; J.open = raw(J.p[0], J.p[1]) < J.p[2] + W.roofM;   // al aire: al que está adentro del cerro no se le quita la peña de encima
     J.kind = J.arms.some((a) => a.q.kind === "ledge") ? "ledge" : J.arms.every((a) => a.q.kind === "ground") ? "ground" : "bridge";
   }
-  // ya con los descansos planos, cada tramo entre uno y otro se reparte parejo: es una rampa de punta a punta
-  for (const t of trails) if (!t.well) { const flat = joints.flatMap((J) => J.arms.filter((a) => a.t === t).map((a) => [min(a.i, a.stop), max(a.i, a.stop)])).sort((x, y) => x[0] - y[0]); let from = 0; for (const [a, b] of [...flat, [t.rows.length - 1, 0]]) { ramp(t.rows, t.hillside ? W.rampK : W.gentleK, from, a); from = max(from, b); } }
   /** ¿Cae (u, v) en el descanso `J`, o a menos de `out` de él? */
   const padAt = (J, u, v, out = 0) => {
     const P = J.ring, k = out ? 1 + out / J.r : 1, x = J.p[0] + (u - J.p[0]) / k, y = J.p[1] + (v - J.p[1]) / k; let on = false;
@@ -355,9 +351,9 @@ export function isleOf(V) {
       }
       // La vista lejana salta nudos. Comprobar también el filo de la
       // diagonal opuesta, aunque esa arista no se dibuje en la malla.
-      if (step > 1 && !fixed(bu + i * B, bv + j * B)) {
+      if (!fixed(bu + i * B, bv + j * B)) {
         const across = max(read(i - step, j + step), read(i + step, j - step));
-        h = min(h, min(support, across) + 1.1 * span);
+        h = min(h, min(support, across) + (step > 1 ? 1.1 : 1.5) * span);
       }
       h = min(h, cap);
     }
@@ -459,7 +455,7 @@ export function isleOf(V) {
     || !onTrail(u, v).some(({ q }) => Math.abs(q.p[2] - z) < 0.6) && onTrail(u, v, F.outM).some(({ q }) => q.kind === "bridge" && q.p[2] - z > 0.7 && q.p[2] - z < 2)
     || joints.some((J) => Math.abs(J.p[2] - z) < 1.3 && hypot(u - J.p[0], v - J.p[1]) < J.r + 1 && J.sides.some(([a, b]) => toLine(u, v, a, b) < body * 0.75))
     // la del sendero, de fila a fila: así en la parte de afuera de una curva no queda ni una rendija
-    || along(u, v, wideM + F.outM + 0.8).some(({ q }) => { const n = q.trail.rows[q.i + 1], R = Math.abs(q.p[2] - z) < 1.3 && rails(q.trail); if (R && R.ends.some(([p, i, e]) => i === q.i && toLine(u, v, p, [q.p[0] + q.s[0] * e * railX(q), q.p[1] + q.s[1] * e * railX(q)]) < body)) return true; return R && n && [-1, 1].some((e) => { if (!R.at(q.i, e) || !R.at(q.i + 1, e)) return false; const [a, b] = [q, n].map((r) => [r.p[0] + r.s[0] * e * railX(r), r.p[1] + r.s[1] * e * railX(r)]); return toLine(u, v, a, b) < body; }); })
+    || along(u, v, wideM + F.outM + 0.8).some(({ q }) => { const n = q.trail.rows[q.i + 1], R = z < q.p[2] + 1.3 && z > q.p[2] - (q.kind === "ground" ? 2.5 : 1.3) && rails(q.trail); if (R && R.ends.some(([p, i, e]) => i === q.i && toLine(u, v, p, [q.p[0] + q.s[0] * e * railX(q), q.p[1] + q.s[1] * e * railX(q)]) < body)) return true; return R && n && [-1, 1].some((e) => { if (!R.at(q.i, e) || !R.at(q.i + 1, e)) return false; const [a, b] = [q, n].map((r) => [r.p[0] + r.s[0] * e * railX(r), r.p[1] + r.s[1] * e * railX(r)]); return toLine(u, v, a, b) < body; }); })
     || stubs().some(([a, b]) => Math.abs(b[2] - z) < 1.3 && toLine(u, v, a, b) < body)
     || inPortal(out.V, u, v, z, body) || edgeAt(u, v, z, body);
   /** Las filas de `t` que van por dentro de una planicie: con campo a un lado al menos. Un cambio de menos de seis filas no cuenta. */
@@ -473,7 +469,7 @@ export function isleOf(V) {
     // de cada sendero, la fila que se tiene al lado
     const by = new Map(); for (const { q } of onTrail(u, v)) if (Math.abs(q.p[2] - z) < 0.6) { const y = (u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]; if (!(by.get(q.trail)?.d <= Math.abs(y))) by.set(q.trail, { q, y, d: Math.abs(y), x: Math.abs((u - q.p[0]) * q.s[0] + (v - q.p[1]) * q.s[1]) }); }
     // y el balcón que no sigue remata con la suya atravesada
-    return by.size > 0 && [...by.values()].every(({ q, x, y }) => !q.pad && !liftExit(q, I) && (q.kind === "ledge" || q.hung) && (x > q.w + F.outM - body || q.kind === "ledge" && !q.well && q.i === q.trail.rows.length - 1 && y > -body));
+    return by.size > 0 && [...by.values()].every(({ q, x, y }) => !q.pad && (q.kind === "ledge" || q.hung) && (x > q.w + F.outM - body || q.kind === "ledge" && !q.well && q.i === q.trail.rows.length - 1 && y > -body));
   };
   /** ¿Es suelo seco de la cala? Ahí se camina aunque esté más bajo que el resto de la isla. */
   const onCove = (u, v) => coveOut(u, v) < 4 && pondWet(Q.lagoon, u, v) > 0.5 && height(u, v) > Q.groundM - 0.35;

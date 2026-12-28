@@ -120,7 +120,9 @@ const rows = await page.evaluate(async (only) => {
       { const f = G.lineOf(A.id); let i = 0; for (; i < 900 && walk.trail; i++) { world(dt); updateParkWalk(dt); touch("sendero"); } row.trailS = +(i * dt).toFixed(1); if (i) row.end = toIsle(walk.actor.x, walk.actor.y).map((n) => +n.toFixed(1));
         for (i = 0; i < 360; i++) { world(dt); updateParkWalk(dt); touch("parado"); } row.wait = f.movers.filter((m) => m.dir === "out").length + isleCrowd().filter((p) => p.trek.halt).length;
         if (row.near < 0.6) row.bad.push(`alguien te pasó por encima (${row.near} m, ${row.nearIn})`);
-        const goal = row.to === "isla" ? [-44.5, 25.2] : A.kind === "tuca" ? [-162, 45.4] : null; if (goal && !(Math.hypot(row.end?.[0] - goal[0], row.end?.[1] - goal[1]) < 1)) row.bad.push("la salida no llega al final del sendero"); }
+        const trail = row.to === "isla" ? ride0.V.landing.bridge.isle.trail : A.kind === "tuca" ? ride0.V.gates.trail : null;
+        const goal = trail && R.rideAt(W.ATTRACTIONS.find((a) => a.kind === "iriria")).V.isle.trails.find((t) => t.id === trail).points.at(-1);
+        if (goal && !(Math.hypot(row.end?.[0] - goal[0], row.end?.[1] - goal[1]) < 1)) row.bad.push("la salida no llega al final del sendero"); }
       row.s = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, +v.toFixed(1)]));
       row.travelM = Math.round(travel); row.topM = +top.toFixed(1); row.flip = +flip.toFixed(2); row.bumps = trip.bumped;
       if (!row.in || !row.out && row.to !== "isla") row.bad.push("no usó las dos puertas");

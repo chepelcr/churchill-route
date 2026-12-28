@@ -194,7 +194,7 @@ LIVE.walker = () => { const a = state.parkWalk?.actor; return a ? toIsle(a.x, a.
 LIVE.lifts = () => {
   const w = state.parkWalk, trip = w?.visit;
   const p = w?.isleZ != null ? [...toIsle(w.actor.x, w.actor.y), w.isleZ - isleLevel()] : null;
-  return { p, ride: w?.lift, found: w?.seen?.has("star"), car: trip?.kind === "iriria" && !trip.fixed ? trip.seatFrame?.p : null };
+  return { p, chair: !!state.player?.avatar?.wheelchair?.enabled, ride: w?.lift, found: w?.seen?.has("star"), car: trip?.kind === "iriria" && !trip.fixed ? trip.seatFrame?.p : null };
 };
 LIVE.walkers = () => { const w = state.parkWalk, me = w?.actor, isle = isleCrowd().map((q) => [...toIsle(q.x, q.y), q.trek.h ?? 0]); if (me && w.isleZ != null) isle.push([...toIsle(me.x, me.y), w.isleZ - isleLevel()]); return isle; };
 // dónde se para la forma: `originK`, la forma entera corrida dentro de su marco (el rótulo se queda donde está)

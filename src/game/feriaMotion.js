@@ -171,8 +171,6 @@ const polar = (a, r, z) => [cos(a) * r, sin(a) * r, z];
 /** De un rumbo a otro por el contorno, por el lado más corto. */
 const around = (a, b, r, z) => { const d = Math.atan2(sin(b - a), cos(b - a)), n = Math.ceil(Math.abs(d) / 0.3); return Array.from({ length: n + 1 }, (_, i) => polar(a + d * i / max(1, n), r, z)); };
 const bearing = (F) => Math.atan2(F.p[1], F.p[0]);
-/** Por la plataforma que le da la vuelta al juego, hasta frente a la plaza. */
-const ringWay = (L, F) => around(L.g.a, bearing(F), L.edgeM + L.depthM * 0.52, L.h);
 const every = (n) => Array.from({ length: n }, (_, i) => i);
 // AL LADO DE UN CARRITO CHOCÓN: `at(x, y, z)` en su marco, con `y` hacia el costado `e`; los otros carros; y por cuál costado
 // se sube o se baja — el que da a la puerta, si no queda contra el borde ni contra otro carro
@@ -218,9 +216,15 @@ export const SEATS = {
   },
   octopus: {
     // de carrito en carrito, a media plataforma: se llega por la escalera de la entrada y se sigue a la de la salida
-    dock: -Math.PI / 2, steps: true, back: 3, n: (V) => V.arms, angle: (V, i) => i / V.arms * TAU, unit: (i) => i, standM: 0.42,
+    dock: -Math.PI / 2, steps: true, back: 3, n: (V) => V.arms, angle: (V, i) => i / V.arms * TAU, unit: (i) => i,
     seat: (V, rM, M, i) => facing(octopusArm(V, rM, M, i).car, -V.carM[0] * 0.12, 0, V.carM[2] * 0.2 + BENCH + 0.02),
-    way: (V, rM, F, L) => [...ringWay(L, F), polar(bearing(F), L.edgeM + 0.2, L.h)],
+    // El asiento está desplazado hacia atrás. El paso queda en el centro
+    // de la puerta, y el giro se hace en la mitad de la plataforma.
+    stand: (V, rM, F) => put(F, [V.carM[0] * 0.12, 0, 0]),
+    way: (V, rM, F, L) => {
+      const a = Math.atan2(-F.f[0], F.f[1]);
+      return [...around(L.g.a, a, L.edgeM + L.depthM * 0.58, L.h), polar(a, L.edgeM + 0.2, L.h)];
+    },
   },
   swings: {
     dock: "rim", n: (V) => V.chairs, angle: (V, i) => i / V.chairs * TAU, unit: (i) => i, standM: 0.95,
@@ -322,7 +326,7 @@ function advanceDoors(M, dt) {
   for (const L of [M.gates, M.doors]) for (const id in L) { const D = L[id]; D.k = max(0, min(1, D.k + (D.on ? dt : -dt) / GATE.openS)); }
 }
 /** Una hoja con su bisagra en `at` del marco `F`: su largo va hacia `dir` (±1) y se abre hacia `side`. */
-export const hinge = (F, at, dir, side, k) => { const a = k * 1.75; return inside(F, frame(at, [dir * cos(a), side * sin(a), 0])); };
+export const hinge = (F, at, dir, side, k, angle = 1.75) => { const a = k * angle; return inside(F, frame(at, [dir * cos(a), side * sin(a), 0])); };
 
 /** ¿Va gente en la plaza `i`? En un juego vivo, quien se subió (`M.seats`, `feriaGuests.js`); si no, los del registro. */
 export function occupied(form, V, i, M = null) {

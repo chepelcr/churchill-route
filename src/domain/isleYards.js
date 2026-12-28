@@ -51,6 +51,8 @@ export function yardsOf(V, G, posts) {
     const d = pondOut(P, u, v);
     if (d >= P.bankM / 2 && d <= P.flatM + 1) field[k] = 1;
   });
+  // En la cumbre se puede rodear la tapa y salir al sendero.
+  stamp(field, ...I.passage.at, I.passage.rM + 2.4, (k) => { field[k] = 1; });
   // el sendero que cruza un campo es parte de él
   const own = Uint8Array.from(field); for (let k = 0; k < N; k++) if (field[k]) for (const d of disc(2 * side + 1)) if (band[k + d]) own[k + d] = 1; flat = own;
   // de máscara a campo suave, y del campo su línea de 0.5

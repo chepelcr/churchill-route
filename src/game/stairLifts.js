@@ -14,6 +14,10 @@ const TOWER = [LIGHTHOUSE], approach = I.trails.find((t) => t.well).points.at(-1
 const balconyR = FARO.lantern.rM + 0.5;
 const balcony = FARO.lantern.exitDeg * Math.PI / 180;
 
+// El pasaje de oro es una atracción. Los caracoles sólo ofrecen la
+// plataforma cuando el avatar utiliza silla, también al ejecutar la acción.
+const available = (L) => L.secret || state.player?.avatar?.wheelchair?.enabled;
+
 // Los pulsadores están en los descansos, en sitios distintos en cada piso.
 export function liftOffer(walk) {
   if (walk?.phase !== "walking" || walk.play || walk.lift || walk.visit || walk.trail || walk.photo || walk.library) return null;
@@ -22,12 +26,13 @@ export function liftOffer(walk) {
   const [u, v] = (tower ? toFaro : toIsle)(walk.actor.x, walk.actor.y);
   const z = tower ? walk.faroZ - faroLevel() : walk.isleZ - isleLevel();
   for (const L of tower ? TOWER : LIFTS) {
+    if (!available(L)) continue;
     const up = Math.abs(z - L.bottom[2]) < 0.22, stop = up ? L.bottom : L.top;
     if (Math.abs(z - stop[2]) >= 0.22 || hypot(u - stop[0], v - stop[1]) > (L.secret ? 1 : 1.65)) continue;
     return {
       key: L.secret ? up ? "isle.secretUp" : "isle.secretDown" : up ? "isle.liftUp" : "isle.liftDown",
       run() {
-        if (walk.lift) return;
+        if (walk.lift || !available(L)) return;
         const rot = tower ? DOOR_ANG : isleAngle();
         walk.lift = { L, rot, up, u, v, z, facing: walk.actor.ang, yaw: walk.cameraFacing, elapsed: 0, focus: 0, k: up ? 0 : 1 };
         walk.vx = walk.vy = walk.stride = 0;

@@ -2,7 +2,7 @@
 // puente de hamaca, los túneles con sus horcones, el salón de adentro del cerro con lo que esconde, los rótulos de madera y la
 // neblina. Todo de madera, bejuco y piedra. Las medidas y las tintas, `feriaAssets.json → iriria.view3d.isle`; por dónde va cada
 // sendero y qué es cada tramo, `domain/isle.js`.
-import { liftExit, garden, isleOf, moons, rnd, signsOf, speakers } from "../../domain/isle.js";
+import { garden, isleOf, moons, rnd, signsOf, speakers } from "../../domain/isle.js";
 import { SPECIES, creature, isMesh, lump, mix, pick, rock } from "./isleFlora.js";
 import { evenLight, face, facePart, middle, glints, gold, litRig, rockLight, shellOf, shrooms } from "./isleCave.js";
 import { piece } from "./rigPiece.js";
@@ -480,7 +480,7 @@ function ledgeRun(R0, V, t, rows) {
   const I = V.isle, K = timber(V, rows[0].p, true), F = I.walk.fence, G = isleOf(V), H = G.hallAt(...rows[rows.length >> 1].p) || I.hollow, R = litRig(R0, rockLight(V, V.isle.gold.wood)), cut = cutter(V), far = (q) => hypot((q.p[0] - H.at[0]) / H.rM[0], (q.p[1] - H.at[1]) / H.rM[1]), high = 1.1;
   for (let i = 0; i + 1 < rows.length; i++) slab(R, rows[i], rows[i + 1], deckHalf(V, rows[i]), deckHalf(V, rows[i + 1]), K);
   // LA BARANDA, de los dos lados: también contra la peña, que entre la tabla y la pared queda un hueco. Sólo se quita donde la piedra ya la tapa
-  const on = (q, e, z) => at(q, e * (q.w + F.outM), z), shown = (q, e) => { if (liftExit(q, I)) return false; const p = on(q, e, 0.5), u = G.hallAt(...p) || I.hollow; return hypot((p[0] - u.at[0]) / u.rM[0], (p[1] - u.at[1]) / u.rM[1]) < 0.995; };
+  const on = (q, e, z) => at(q, e * (q.w + F.outM), z), shown = (q, e) => { const p = on(q, e, 0.5), u = G.hallAt(...p) || I.hollow; return hypot((p[0] - u.at[0]) / u.rM[0], (p[1] - u.at[1]) / u.rM[1]) < 0.995; };
   const step = 4, last = rows.length - 1, posts = []; for (let i = 0; i < last; i += step) posts.push(i); if (last - posts.at(-1) < 2 && posts.length > 1) posts.pop(); posts.push(last);
   posts.forEach((i, k) => {
     const q = rows[i], n = posts[k + 1], hang = far(q) < 0.68, inner = ((H.at[0] - q.p[0]) * q.s[0] + (H.at[1] - q.p[1]) * q.s[1]) > 0 ? 1 : -1;

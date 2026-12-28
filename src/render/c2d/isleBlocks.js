@@ -1,7 +1,6 @@
-// LOS CUADROS DEL CERRO: una sola retícula para toda la isla, en metros de su marco. Las rayas son siempre las mismas —cada `blockM[0]` a lo
-// largo de u y de v, cada `blockM[1]` de alto—, y lo que cambia es cuáles dos se usan según para dónde mira el suelo: lo plano, u y v; una
-// pared que mira hacia u, v y el alto; una que mira hacia v, u y el alto. Así ningún cuadro sale torcido ni en astillas, y donde lo plano se
-// vuelve pared las rayas siguen derecho. El tono es el del cuadro (`shade`), y entre dos zonas los colores se funden (`melt`).
+// LOS CUADROS DEL CERRO. En el suelo la retícula sigue los ejes de la isla.
+// En las paredes de los túneles sigue el ancho y el alto de la entrada,
+// con la misma medida y los mismos tonos que usa el resto de la montaña.
 import { gridOf } from "../isleGrid.js";
 import { isleOf, rnd } from "../../domain/isle.js";
 import { hypot } from "../../domain/hypot.js";
@@ -33,13 +32,46 @@ export function blocksOf(V) {
   };
   /** El tono, 0 a 96, del cuadro donde cae `p` en una cara de clase `c`: el mismo para el terreno y para el marco de un túnel. */
   const shade = (c, p) => floor(97 * (c === TOP ? rnd(ia(p[0]), ib(p[1]), 53) : c === WALL_U ? rnd(ib(p[1]), il(p[2]), 59) : rnd(ia(p[0]), il(p[2]), 61)));
-  /** Parte un pedazo por las rayas de su clase: put(pedazo, su centro). */
+
   const clip = (P, f, up) => { const out = []; P.forEach((a, k) => { const b = P[(k + 1) % P.length], x = f(a) * up, y = f(b) * up; if (x >= 0) out.push(a); if (x * y < 0) out.push(a.map((q, e) => q + (b[e] - q) * x / (x - y))); }); return out; };
-  const rule = (P, at, line, put) => { const k = P.map(at), lo = floor(min(...k) + 1e-6), hi = floor(max(...k) - 1e-6); if (hi <= lo) { put(P); return; } for (let n = lo; n <= hi; n++) { const Q = clip(clip(P, (p) => line(p) - n, 1), (p) => line(p) - n - 1, -1); if (Q.length > 2) put(Q); } };
-  const ku = (p) => (p[0] - bu) / W, kv = (p) => (p[1] - bv) / W, kz = (p) => p[2] / H;
-  const cut = (P, c, put) => { const [x, y] = c === TOP ? [ku, kv] : c === WALL_U ? [kv, kz] : [ku, kz]; rule(P, x, x, (Q) => rule(Q, y, y, (T) => put(T, [0, 1, 2].map((e) => T.reduce((s, p) => s + p[e], 0) / T.length)))); };
-  const facing = (n) => (abs(n[2]) > 0.72 ? TOP : abs(n[0]) > abs(n[1]) ? WALL_U : WALL_V);
+  // Cortar antes de dividir por la profundidad. Así las líneas de cada
+  // cuadro son planos y dos triángulos vecinos comparten la intersección.
+  const rule = (P, at, put, scale = () => 1) => {
+    const values = P.map((p) => at(p) / scale(p)), lo = floor(min(...values) + 1e-6), hi = floor(max(...values) - 1e-6);
+    if (hi <= lo) return put(P, lo);
+    for (let i = lo; i <= hi; i++) {
+      const Q = clip(clip(P, (p) => at(p) - i * scale(p), 1), (p) => at(p) - (i + 1) * scale(p), -1);
+      if (Q.length > 2) put(Q, i);
+    }
+  };
+  // Continuar las filas del cerro encima del hueco. La cara de referencia
+  // es perpendicular al camino, incluso al entrar en diagonal. Proyectar
+  // hacia la pendiente desde un punto fijo del acceso evita que las columnas
+  // se plieguen con la profundidad. El dibujo no cambia al mover la cámara.
+  const wall = (gate) => {
+    const o = gate.spot(0, (gate.highM + gate.threshold) / 2, gate.face);
+    const [fx, fy] = gate.f;
+    const axis = abs(fx) > abs(fy) ? 1 : 0, sign = Math.sign(axis ? fx : -fy);
+    const base = o[axis] - (axis ? bv : bu);
+    const distance = 1.8 * (gate.highM - gate.threshold);
+    const project = (p) => {
+      const u = p[0] - o[0], v = p[1] - o[1];
+      const k = max(0.5, 1 + (u * fx + v * fy) / distance);
+      return [(base * k + sign * (v * fx - u * fy)) / W, (o[2] * k + p[2] - o[2]) / H, k];
+    };
+    const band = (P, d, put) => rule(P, (p) => p[d], put, (p) => p[5]);
+    const paint = (P, put) => {
+      const points = P.map((p) => [...p, ...project(p)]);
+      band(points, 3, (Q, i) => band(Q, 4, (T, j) => {
+        const center = o.slice();
+        center[axis] = axis ? midV(i) : midU(i);
+        center[2] = (j + 0.5) * H;
+        put(T.map((p) => p.slice(0, 3)), center);
+      }));
+    };
+    return { axis, origin: o, project, paint };
+  };
   /** Varias tintas en una: [[tinta, peso], …]. */
   const mixed = new Map(), melt = (list) => { if (list.length === 1) return list[0][0]; const k = list.map((x) => x.join()).join("|"); let c = mixed.get(k); if (!c) { const all = list.reduce((s, x) => s + x[1], 0), sum = [0, 0, 0]; for (const [ink, w] of list) hex(ink).forEach((x, e) => { sum[e] += x * w / all; }); c = "#" + sum.map((x) => round(x).toString(16).padStart(2, "0")).join(""); mixed.set(k, c); } return c; };
-  const res = { W, H, ia, ib, il, midU, midV, own, lean, shade, cut, facing, melt, rule, kz }; made.set(V, res); return res;
+  const res = { W, H, ia, ib, il, midU, midV, own, lean, shade, wall, melt, rule }; made.set(V, res); return res;
 }

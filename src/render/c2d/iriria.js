@@ -96,16 +96,14 @@ function island(R, V, which = null) {
     if (!mesh) { R.at(z, () => R.poly(P, block(i, j, (z + low) / 2).ink)); continue; }
     // La piel de la ladera y la del borde emplean la misma proyección
     // incluso cuando se generan por separado, en distintos hilos.
-    const u = Q8.midU(Q8.ia(P[0][0])), v = Q8.midV(Q8.ib(P[0][1]));
-    const around = gates.find((M) => {
-      if (Math.abs(u - M.o[0]) > 10 || Math.abs(v - M.o[1]) > 10 || low > M.o[2] + M.highM + BH * 2 || z < M.o[2] + M.floor - BH * 2) return false;
-      const [x, , d] = M.local([u, v, z]);
-      if (Math.abs(x) > M.halfM + Q8.W * 2 || d < M.face - Q8.W * 2.5 || d > M.back + Q8.W * 2) return false;
-      // Al doblar la peña, respetar el eje de la pared de al lado. Una
-      // proyección de frente allí estiraría un cuadro a lo largo del costado.
-      const axis = Q8.lean(Q8.ia(u), Q8.ib(v));
-      return !axis || axis === Q8.facing(M.n) || (d > M.face - Q8.W * 0.8 && d < M.back + Q8.W * 0.5);
-    });
+    let around, best = Infinity;
+    for (const M of gates) {
+      if (Math.abs(P[0][0] - M.o[0]) > 13 || Math.abs(P[0][1] - M.o[1]) > 13) continue;
+      const [x, y, d] = M.local([P[0][0] + B / 2, P[0][1] + B / 2, (low + z) / 2]);
+      if (d < M.face - 3 || d > M.back + 6 || low > M.o[2] + M.highM + BH * 3 || z < M.o[2] + M.threshold - BH * 1.5) continue;
+      const dist = hypot(x, y - (M.highM + M.threshold) / 2, d - M.face);
+      if (dist < best) { around = M; best = dist; }
+    }
     const ground = (T) => slice(T, i, j);
     const lay = around ? (T) => paint(around, T, ground) : ground;
     // El corte de la ladera sigue el mismo arco que su revestimiento.
@@ -157,7 +155,7 @@ function shoreBank(R, V, G, stone) {
   const rows = E.map((e) => { let d = 1.15; for (let k = 0.5, top = -9; k <= 1.16; k += 0.05) { const h = G.height(...on(e, k, 0).slice(0, 2)); if (h > top + 0.02) { top = h; d = k; } } const far = on(e, d, 0); return [on(e, -0.75, z - 0.5), on(e, -0.05, z - 0.03), on(e, 0.4, z + 0.12), [far[0], far[1], G.height(far[0], far[1]) - 0.03]]; });
   // el zacate que toca la arena: partido por las mismas rayas del cerro, cada pedacito con el tono y la cara de su cuadro
   const B = I.cellM, [bu, bv] = [I.cliff.u[0], I.cliff.v], Q8 = blocksOf(V), block = blockAt(V, B), ku = (p) => (p[0] - bu) / B, kv = (p) => (p[1] - bv) / B;
-  const lawn = (P) => Q8.rule(P, ku, ku, (P1) => Q8.rule(P1, kv, kv, (T) => {
+  const lawn = (P) => Q8.rule(P, ku, (P1) => Q8.rule(P1, kv, (T) => {
     const m = [0, 1].map((e) => T.reduce((s, p) => s + p[e], 0) / T.length), { ink, n } = block(floor(ku(m)), floor(kv(m)), G.height(...m));
     for (let k = 1; k + 1 < T.length; k++) R.skin([T[0], T[k], T[k + 1]], [ink, ink, ink], [n, n, n]);
   }));
@@ -397,24 +395,18 @@ function collar(R, V, G) {
 }
 /** Los tonos del zacate de la isla: el de abajo, el de arriba y el de las orillas. */
 const hillsideOf = (V) => { const K = V.isle.inks; return K._hillside ??= [...K.grass, ...K.high, ...K.fringe]; };
-/** Una sola pintura para la montaña y sus cortes. Las columnas se cuentan
- * desde el origen de la isla, también cuando el camino llega en diagonal.
- * El bloque se consulta sobre la ladera y se prolonga hasta la orilla del
- * hueco, sin color, origen ni semilla propios del arco. */
+/** El color de cada cuadro se lee del propio cerro. El corte y su entorno
+ * comparten las coordenadas, aunque se generen en hilos distintos. */
 function cliffPaint(R, V, block) {
-  const I = V.isle, grid = blocksOf(V);
+  const I = V.isle, grid = blocksOf(V), gates = mouths(V);
+  const walls = new Map(gates.map((m) => [m, grid.wall(m)]));
   return (M, P, ground, normal = M.n) => {
-    const c = grid.facing(normal), face = M.spot(0, 0, M.face);
-    grid.cut(P, c, (Q, center) => {
-      // La elección se hace en el centro del cuadro completo. Decidir por
-      // el centro de cada recorte dejaría cuñas de otro tono en un bloque.
-      const x = grid.midU(grid.ia(center[0])), y = grid.midV(grid.ib(center[1]));
-      const z = (grid.il(center[2]) + 0.5) * grid.H;
-      const side = c === WALL_U ? y - face[1] : x - face[0];
-      if (ground && (Math.abs(side) > M.halfM + grid.W * 1.4 || z > M.o[2] + M.highM + grid.H || z < M.o[2] + M.floor - grid.H)) return ground(Q);
-      const u = c === WALL_U ? face[0] : x, v = c === WALL_V ? face[1] : y;
-      const i = floor((u - I.cliff.u[0]) / I.cellM), j = floor((v - I.cliff.v) / I.cellM);
-      const { ink } = block(i, j, z, c);
+    const { axis, origin, paint } = walls.get(M);
+    paint(P, (Q, center) => {
+      const side = center[axis] - origin[axis], z = center[2];
+      if (ground && (Math.abs(side) > M.halfM + grid.W * 2.5 || z > M.o[2] + M.highM + grid.H * 2 || z < M.o[2] + M.threshold - grid.H * 1.5)) return ground(Q);
+      const i = floor((center[0] - I.cliff.u[0]) / I.cellM), j = floor((center[1] - I.cliff.v) / I.cellM);
+      const { ink } = block(i, j, max(I.landM, z), axis ? WALL_U : WALL_V);
       for (let k = 1; k + 1 < Q.length; k++) R.skin([Q[0], Q[k], Q[k + 1]], [ink, ink, ink], [normal, normal, normal]);
     });
   };

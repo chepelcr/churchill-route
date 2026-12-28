@@ -551,22 +551,30 @@ test("las 20 bocas tienen umbral horizontal, arco cerrado y cuadros enteros comp
   await import("./lib/viteish.mjs");
   const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js");
   const { Ray, Vector3 } = await import("three");
-  const gates = mouths(V), [W, H] = I.blockM, hit = new Vector3();
+  const { blocksOf } = await import("../src/render/c2d/isleBlocks.js");
+  const gates = mouths(V), grid = blocksOf(V), [W, H] = I.blockM, hit = new Vector3();
   assert.equal(gates.length, 20);
   assert.equal(W, H);
   // Medir las caras emitidas en los dos pedidos de geometría. La roca y
   // la entrada deben dar un solo color aunque las corte un hilo diferente.
-  const surfaces = new Map(gates.map((M) => [M.n, { M, faces: [], tiles: new Map(), parts: new Set() }]));
+  const surfaces = new Map(gates.map((M) => [M.n, { M, grid: grid.wall(M), faces: [], edges: new Map(), tiles: new Map(), parts: new Set() }]));
   cloud((R) => {
     for (const part of ["land", "rest"]) {
       R.skin = (P, colors, normals) => {
         const wall = surfaces.get(normals?.[0]);
         if (!wall) return;
-        const { M, tiles, parts, faces } = wall;
+        const { M, tiles, parts, faces, edges } = wall;
         parts.add(part);
-        const alongU = Math.abs(M.f[1]) > Math.abs(M.f[0]);
-        const cols = P.map((p) => (alongU ? p[0] - I.cliff.u[0] : p[1] - I.cliff.v) / W);
-        const rows = P.map((p) => p[2] / H);
+        // Sólo cuentan los bordes compartidos donde realmente cambia el color.
+        const keys = P.map((p) => p.map((x) => Math.round(x * 1e4)).join());
+        P.forEach((a, i) => {
+          const j = (i + 1) % P.length, id = [keys[i], keys[j]].sort().join("|");
+          const edge = edges.get(id);
+          if (!edge) edges.set(id, { a, b: P[j], color: colors[0] });
+          else if (edge.color !== colors[0]) edge.visible = true;
+        });
+        const uv = P.map(wall.grid.project);
+        const cols = uv.map(([x, , scale]) => x / scale), rows = uv.map(([, y, scale]) => y / scale);
         const cell = (values) => {
           const i = Math.floor(values.reduce((a, b) => a + b) / values.length + 1e-6);
           assert.ok(values.every((v) => v >= i - 1e-5 && v <= i + 1 + 1e-5), `cuadro torcido en ${M.o}`);
@@ -583,8 +591,28 @@ test("las 20 bocas tienen umbral horizontal, arco cerrado y cuadros enteros comp
       coaster(R, { rM: 6, t: 0, ph: 0, V, part });
     }
   }, 1, () => true);
-  for (const { M, faces, parts } of surfaces.values()) {
+  for (const { M, faces, parts, edges } of surfaces.values()) {
     assert.equal(parts.size, 2);
+    // Verificar la imagen independientemente de las coordenadas de pintura.
+    // En el área de la entrada, medir cuánto se apartan los bordes de la
+    // horizontal o la vertical desde cinco puntos del camino.
+    const lines = [...edges.values()].filter((e) => e.visible).map(({ a, b }) => [M.local(a), M.local(b)]);
+    const height = M.highM - M.threshold, mid = (M.threshold + M.highM) / 2;
+    for (const distance of [1.25, 1.5, 1.8, 2.2, 2.5]) {
+      const view = ([x, y, d]) => {
+        const depth = distance * height + d - M.face;
+        return [x / depth, (y - mid) / depth];
+      };
+      let drift = 0, length = 0;
+      for (const [a, b] of lines) {
+        const [x, y] = view(a), [u, v] = view(b);
+        if (Math.max(Math.abs(x), Math.abs(y), Math.abs(u), Math.abs(v)) * distance > 0.9) continue;
+        const dx = Math.abs(x - u), dy = Math.abs(y - v);
+        drift += Math.min(dx, dy);
+        length += Math.max(dx, dy);
+      }
+      assert.ok(length > 0 && drift / length < 0.09, `líneas inclinadas en ${M.o} a ${distance} alturas`);
+    }
     const p = (x, y) => new Vector3(...M.spot(x, y, M.face));
     const feet = [-1, 1].map((e) => p(e * M.halfM, M.threshold));
     assert.equal(feet[0].z, feet[1].z);

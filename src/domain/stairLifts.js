@@ -18,7 +18,7 @@ function route({ hall, at, lowM, topM, fromDeg, turnDeg, durationS, lead, landin
   return { hall, secret, at, durationS, from, turn, deck, point, bottom: point(0), top: point(1) };
 }
 
-export const STAIRS = route({ ...WELL, hall: "woods", lowM: I.woods.floorM, topM: I.house.floorM + 0.06,
+export const STAIRS = route({ ...WELL, hall: "woods", lowM: I.trails.find((t) => t.well).points.at(-1)[2], topM: I.house.floorM + 0.06,
   lead: 61, landing: 36, deck: islandDeck });
 export const PASSAGE = route({ ...I.passage, hall: "hollow", lowM: I.hollow.floorM,
   lead: 0, landing: 0, deck: islandDeck, secret: true });

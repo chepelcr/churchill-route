@@ -10,7 +10,7 @@
 // seguir, y abre y cierra todo. Tu viaje (`feriaVisit.js`) sólo pide turno (`takeTurn`) y espera a que le digan `may` "in" o "out".
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
-import { SEATS, brakeTo, gateK, gateKey, release, seatCount, seatFrame, setDoor, setGate } from "./feriaMotion.js";
+import { SEATS, brakeTo, doorK, gateK, gateKey, release, seatCount, seatFrame, setDoor, setGate } from "./feriaMotion.js";
 import { cabinS, cableLoop, stopRoom } from "./cableway.js";
 import { forkOf, gatesOf, queueMarks } from "./feriaGates.js";
 import { liveMotion, rideAt, topOf } from "./feriaRides.js";
@@ -230,13 +230,16 @@ function wheel(f, M, dt, { leave, isle }) {
       f.path = wayIn(ride, seatOf(ride, M, f.now), "in", Q.offM, M); f.movers.push(...leaveSeats(ride, M, [f.now], isle)); f.idle = 0; go("swap"); return;
     case "swap": {
       const own = (m) => m.dir === "out" && (m.k > 0 || m.leg.step < 3);
-      if (ends(you) && you.seat === f.now && wide(M, ride, "out") && !f.movers.some(rising)) you.may = "out";
+      // El portón queda abierto entre turnos pero la puerta de cada
+      // cabina empieza cerrada. Esperar a que termine de plegarse.
+      const clear = wide(M, ride, "out") && doorK(M, S.unit(f.now, ride.V)) >= 0.99;
+      if (ends(you) && you.seat === f.now && clear && !f.movers.some(rising)) you.may = "out";
       if (waits(you) && you.seat == null && !f.movers.some((m) => m.dir === "in")) seatYou(M, you, f.now);
       const free = !f.movers.some(own) && !ends(you) && !crossing(you);
       if (waits(you) && you.seat != null && free && wide(M, ride, "in")) you.may = "in";
       call();
       for (const m of f.movers) if (m.dir === "in" && free && wide(M, ride, "in")) m.stopAt = 99;
-      move(f, M, dt, leave, (m) => own(m) && !wide(M, ride, "out"));
+      move(f, M, dt, leave, (m) => own(m) && !clear);
       f.idle = f.movers.some((m) => m.dir === "in") || waits(you) ? 0 : f.idle + dt;
       if (!free || f.idle < (M.seats[f.now] || M.mine === f.now || !f.queue.length ? 0.01 : Q.waitS / 2)) return;
       go("shutOne"); return;

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import AUDIO from "../src/assets/audio.json" with { type: "json" };
-import { crownAt, forest, isleOf, liftExit, postHits, speakers, trackPosts, trunkAt } from "../src/domain/isle.js";
+import { crownAt, forest, isleOf, postHits, speakers, trackPosts, trunkAt } from "../src/domain/isle.js";
 import { standsAt } from "../src/domain/isleFooting.js";
 import { animalAt, fauna } from "../src/domain/isleFauna.js";
 import { isleVoices } from "../src/game/isleSound.js";
@@ -24,10 +24,16 @@ test("todo sendero lleva baranda, y ninguna atraviesa otro sendero", () => {
     for (const e of [-1, 1]) { const own = list.filter((r) => r.e === e); assert.equal(own.filter((r) => r.endA).length, own.filter((r) => r.endB).length, t.id); own.forEach((r, i) => assert.ok(r.endB || own[i + 1]?.a === r.b, t.id)); }
   }
 });
-test("toda la isla se anda en silla de ruedas: ningún sendero pasa de la cuesta de una rampa, y sólo la escalera de caracol tiene gradas", () => {
-  const G = isleOf(V), bad = [];
-  for (const t of G.trails) { if (t.well) continue; for (let i = 0; i + 4 < t.rows.length; i++) { const a = t.rows[i].p, b = t.rows[i + 4].p, k = Math.abs(b[2] - a[2]) / Math.hypot(b[0] - a[0], b[1] - a[1]); if (k > I.walk.rampK + 0.02) bad.push(`${t.id} ${i}: ${(k * 100).toFixed(0)} %`); } }
-  assert.equal(bad.length, 0, bad.slice(0, 8).join("\n"));
+test("el Churchill y el mirador alto terminan en balcones independientes, accesibles sin subir gradas", () => {
+  const end = (id) => G.trails.find((t) => t.id === id).rows.at(-1);
+  for (const id of ["tesoro", "alto"]) {
+    const q = end(id);
+    assert.equal(q.kind, "ledge");
+    assert.ok(!q.pad && !q.well);
+    assert.ok(G.along(q.p[0], q.p[1], 2).every(({ q: other, z }) => other.trail === q.trail || Math.abs(z - q.p[2]) > 3));
+  }
+  const [u, v, z] = end("tesoro").p, R = I.hollow.relic;
+  assert.ok(Math.hypot(u - R.at[0], v - R.at[1]) < R.findM && Math.abs(z - R.zM) < 0.1);
   // y a cada unión se llega por algún sendero que no sea la escalera
   for (const J of G.joints) assert.ok(J.arms.some((x) => !x.t.well), `a (${J.p.map((x) => x.toFixed(0))}) sólo se llega por gradas`);
 });
@@ -177,7 +183,7 @@ test("ninguna piedra suelta queda atravesada en un sendero", () => {
 test("nadie se mete en una baranda: por todo sendero, medio cuerpo antes ya no se pisa", () => {
   const G = isleOf(V), W = V.isle.walk, gap = 0.6; let seen = 0;
   for (const t of G.trails) for (const [i, q] of t.rows.entries()) {
-    const hung = !q.pad && !liftExit(q, I) && (q.kind === "ledge" || q.hung);
+    const hung = !q.pad && (q.kind === "ledge" || q.hung);
     for (const e of [-1, 1]) {
       const at = (x) => [q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x, q.p[2]]; if (hung ? G.jointAt(...at(1)) || G.along(...at(1), W.halfM).some((o) => o.q.trail !== t) : !G.rails(t).at(i, e) || !(G.rails(t).at(i + 1, e) || G.rails(t).at(i - 1, e))) continue;
       seen++; for (let x = q.w + W.fence.outM - gap + 0.12; x < q.w; x += 0.1) assert.ok(G.railAt(...at(x), gap), `${t.id} fila ${i}: a ${x.toFixed(2)} m del centro se mete en la baranda`);
@@ -315,9 +321,9 @@ test("la isla está cerrada con senderos: de cualquiera se llega caminando a tod
   assert.ok(list.length * st * st > 4800, `se camina poco: ${(list.length * st * st).toFixed(0)} m²`);
 });
 
-test("desde la falda se llega a la fogata y la arena de la lagunita sin entrar a la casa", async () => {
+test("desde el sendero de la casa se llega a la fogata y la arena de la lagunita sin entrar a la casa", async () => {
   const { inHouse } = await import("../src/domain/isleHouse.js"), { pondOut } = await import("../src/domain/islePond.js");
-  const [u0, v0, z0] = G.trails.find((t) => t.id === "falda").rows[0].p;
+  const [u0, v0, z0] = G.trails.find((t) => t.id === "casa").rows.at(-1).p;
   const seen = new Set(), list = [[0, 0, z0]], step = 0.25;
   let fire = Infinity, pond = Infinity;
   for (const [i, j, z] of list) {
@@ -476,9 +482,9 @@ test("los salvaescaleras llegan a piso firme y libran las gradas, la losa, el tr
       if (L.secret) continue;
       const a = L.from + k * L.turn;
       const front = Math.atan2(halfLength, radius - halfWidth);
-      const rise = (WELL.topM - I.woods.floorM) / WELL.turnDeg;
+      const rise = (WELL.topM - STAIRS.bottom[2]) / WELL.turnDeg;
       const step = WELL.topM - (WELL_END - (a + front) * 180 / Math.PI) * rise;
-      if (step > I.woods.floorM && z < L.top[2] - 0.001) assert.ok(z > step + 0.22);
+      if (step > STAIRS.bottom[2] && z < L.top[2] - 0.001) assert.ok(z > step + 0.22);
       if (z + B.hatM > I.house.floorM - 0.3 && z < I.house.floorM - 0.3) {
         for (const side of [-1, 1]) {
           const theta = a + side * Math.asin(B.headM / radius);

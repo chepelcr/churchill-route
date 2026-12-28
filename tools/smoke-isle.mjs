@@ -70,9 +70,17 @@ if (!shots && (!only || only.includes("ascensor"))) {
       if (Math.hypot(x - a.x, y - a.y) > 0.5 * WORLD2D.PX_PER_M) throw Error("Paso obstruido hacia " + p + " desde " + K.toIsle(a.x, a.y));
     };
     for (const L of __isle.LIFTS) {
-      const bottom = L.secret ? [-96, 81.5] : [16, 48.8], top = L.secret ? [-93, 80.5] : [11.1, 54.5];
+      if (!L.secret && !Game.state.player.avatar.wheelchair?.enabled) {
+        for (const [x, y, z] of [L.bottom, L.top]) {
+          [a.x, a.y] = K.fromIsle(x, y);
+          w.isleZ = base + z;
+          if (__isle.liftOffer(w)) throw Error("Salvaescaleras activado a pie");
+        }
+        continue;
+      }
+      const bottom = L.secret ? [L.at[0], L.at[1] - 5] : I.trails.find((t) => t.well).points.at(-1), top = L.secret ? [-93, 80.5] : [11.1, 54.5];
       [a.x, a.y] = K.fromIsle(...bottom);
-      w.isleZ = base + I[L.hall].floorM;
+      w.isleZ = base + L.bottom[2];
       w.vx = w.vy = w.footHeightM = 0;
       w.cam = null;
       for (const up of [true, false]) {

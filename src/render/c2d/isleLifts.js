@@ -44,7 +44,7 @@ function star(R, radius) {
 }
 
 export function liveLifts(R, V, t) {
-  const I = V.isle, H = I.hollow, { p, ride, car, found } = LIVE.lifts();
+  const I = V.isle, H = I.hollow, { p, chair, ride, car, found } = LIVE.lifts();
   // La boca de oro queda tapada al caminar. Sólo se abre al pasar
   // la plataforma y se vuelve a cerrar antes de devolver el control.
   const passage = I.passage;
@@ -57,7 +57,7 @@ export function liveLifts(R, V, t) {
   for (const L of LIFTS) {
     const here = ride?.L === L;
     const near = (q) => p && Math.abs(p[2] - q[2]) < 0.35 && Math.hypot(p[0] - q[0], p[1] - q[1]) < (L.secret ? 2.5 : 4);
-    if (here || !L.secret && (near(L.bottom) || near(L.top))) {
+    if (here || chair && !L.secret && (near(L.bottom) || near(L.top))) {
       const k = here ? ride.k : near(L.bottom) ? 0 : 1;
       liftDeck(R, L, k, here ? ride.focus : 0);
     }

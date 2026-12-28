@@ -133,6 +133,11 @@ try {
     const { preparePlayer } = await load("avatar/playerModels");
     const { LIGHTHOUSE: lift } = await load("domain/stairLifts");
     const { liftOffer } = await load("game/stairLifts");
+    for (const [u, v, z] of [lift.bottom, lift.top]) {
+      [a.x, a.y] = K.fromFaro(u, v);
+      w.faroZ = base + z;
+      if (liftOffer(w)) throw Error("Salvaescaleras del faro activado a pie");
+    }
     const { parkWalkPose } = await load("render/cameras/index");
     Game.setPlayer({ name: "Prueba", avatar: normalizeAvatar({ ...DEFAULT_AVATAR, height: 2, weight: 2,
       wheelchair: { ...DEFAULT_AVATAR.wheelchair, enabled: true, model: "sport" }, hair: { style: "afro", color: "#222222" } }) });

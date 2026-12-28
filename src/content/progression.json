@@ -49,7 +49,7 @@
     "_note": "Which districts a new save starts with, and which are closed for the MVP.",
     "startsUnlocked": ["faro", "carmen"],
     "exploreOpen": ["paseo", "centro"],
-    "_exploreOpenNote": "RECORRER ABRE ESTOS BARRIOS DESDE LA PRIMERA PARTIDA, sin tocar el progreso: Historia conserva su orden y `progress.unlocked` no cambia. El Paseo está aquí porque el Parque Mora y Cañas es suyo, y bajarse a recorrerlo nace del mundo (acercarse en Recorrer ciudad), no de una tarjeta del menú que se saltaba la valla. El Centro, porque Recorrer empieza en el fondo del Muelle de Cruceros y de ahí se sale a la ciudad para los dos lados.",
+    "_exploreOpenNote": "RECORRER ABRE ESTOS BARRIOS DESDE LA PRIMERA PARTIDA, sin tocar el progreso: Historia conserva su orden y `progress.unlocked` no cambia. El Paseo está aquí porque el Parque Mora y Cañas es suyo, y bajarse a recorrerlo nace del mundo (acercarse en Recorrer ciudad), no de una tarjeta del menú que se saltaba la valla. El Centro queda abierto para recorrer la ciudad desde el faro.",
 
     "mvpLocked": [],
     "_mvpOpened": "2026-08-15: la valla del MVP se bajó y el mundo entero quedó abierto. La lista se conserva VACÍA y no borrada porque volver a cerrar un barrio tiene que seguir siendo una fila de JSON: los barrios eran cocal, mata, caldera, chacarita, elroble, barranca y esparza.",
@@ -83,9 +83,9 @@
       "note": "ARCADE PICKS ITS SKY. Three minutes is shorter than any phase of the day, so a cycle would either never turn or strobe. `cycle` is offered for anyone who wants the turn."
     },
     "explore": {
-      "startPier": "muelle_nacional",
-      "startInM": 14,
-      "_start": "DÓNDE EMPIEZA: en el fondo del Muelle de Cruceros, a `startInM` metros de su punta y mirando a la ciudad, para ir saliendo a encontrársela.",
+      "startPier": "muelle_faro",
+      "startLandM": 7,
+      "_start": "DÓNDE EMPIEZA: en tierra frente al puente del faro, a `startLandM` metros del acceso.",
       "weatherCycle": true,
       "note": "RECORRER GETS A DAY. Ten real minutes for a full turn — sunny, atardecer, night, amanecer — with a storm rolling in now and then and handing the sky back where it left off. An explicit `weather` still wins: asking for one and getting a cycle would be a bug."
     },

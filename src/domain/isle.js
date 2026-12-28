@@ -16,7 +16,7 @@ const mix = (a, b, k) => a + (b - a) * k;
 export const rnd = (a, b, k = 0) => hash01(a * 12.9898 + b * 78.233 + k * 37.719 + 4.1);
 const ease = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k); };
 // Al tocar el piso del bosque, la pasarela de la gruta se abre al ascensor.
-export const liftExit = (q, I) => q.trail.well && !q.well && q.p[2] < I.woods.floorM + 0.55;
+export const liftExit = (q, I) => q.trail.well && !q.well && q.p[2] < I.woods.floorM + 0.28;
 const cache = new WeakMap();
 /** De un punto a una polilínea, en planta. */
 function away(u, v, pts) {

@@ -85,9 +85,9 @@ if (!shots && (!only || only.includes("ascensor"))) {
         while (w.lift && ++n < 300) {
           const z = w.isleZ;
           P.updateParkWalk(1 / 30);
-          if ((w.isleZ - z) * (up ? 1 : -1) < -1e-6 || Math.abs(w.isleZ - z) > 0.5 || K.liftOffer(w)) throw Error("Salto de piso o doble activación");
+          if ((w.isleZ - z) * (up ? 1 : -1) < -1e-6 || Math.abs(w.isleZ - z) > 0.5 || (w.lift && K.liftOffer(w))) throw Error("Salto de piso o doble activación " + [L.hall, up, n, z, w.isleZ]);
           if (n % 6 === 0) {
-            const { pose } = cams.parkWalkPose({}, w, false, 1 / 30);
+            const { pose } = cams.parkWalkPose({ x: w.actor.x, y: w.actor.y, zoom: 1, viewportWidth: 640, viewportHeight: 360 }, w, false, 1 / 30);
             if (![...pose.eye, ...pose.aim].every(Number.isFinite)) throw Error("Cámara de ascensor inválida");
           }
         }
@@ -100,6 +100,53 @@ if (!shots && (!only || only.includes("ascensor"))) {
     return out;
   });
   console.log("ascensores", checks);
+}
+// La cámara y el reflejo usan la posición del propio vagón en las dos vistas.
+if (!shots && (!only || only.includes("boveda"))) {
+  const vault = await page.evaluate(async () => {
+    const { G, I, cams } = __isle, w = Game.state.parkWalk, H = I.hollow;
+    const { rideAt } = await import("/src/game/feriaRides.js");
+    const { toWorld } = await import("/src/game/feriaVisit.js");
+    const { seatFrame } = await import("/src/game/feriaMotion.js");
+    const { vaultView, starFlash } = await import("/src/domain/isleVault.js");
+    const ride = rideAt(WORLD2D.ATTRACTIONS.find((a) => a.kind === "iriria")), { V } = ride;
+    const { T } = G, results = [];
+    const gold = toWorld(ride, [...H.at, H.floorM + H.highM * 0.58]);
+    const distance = (a, b) => Math.hypot(...a.map((x, i) => (x - b[i]) / (i < 2 ? WORLD2D.PX_PER_M : 1)));
+    const center = T.rows.findIndex((q) => starFlash(H, q.p) > 0.85);
+    if (center < 0) throw Error("El tren no ve el disco");
+    for (const seat of [0, V.cars - 2]) for (const out of [0, 1]) {
+      const trip = w.visit = { feria: true, kind: "iriria", ride, stage: "ride", seat, out, inside: 1 - out,
+        look: { yaw: 0, pitch: 0 }, orbit: { yaw: 0, pitch: 0 }, facing: 0, M: {} };
+      let full = 0, back = 0, flash = 0, last = null;
+      for (let i = center - 55; i <= center + 60; i++) {
+        const s = i * T.L / T.N;
+        trip.M.s = s + (seat + 1) * V.coaster.gapM;
+        trip.M.v = T.at(s).v;
+        const F = trip.seatFrame = seatFrame("coaster", V, ride.rM, trip.M, seat);
+        [w.actor.x, w.actor.y] = toWorld(ride, F.p);
+        const { pose } = cams.parkWalkPose({ x: w.actor.x, y: w.actor.y, zoom: 1, viewportWidth: 640, viewportHeight: 360 }, w, false, 1 / 45);
+        if (![...pose.eye, ...pose.aim, pose.fovDeg].every(Number.isFinite)) throw Error("Cámara del vagón inválida");
+        const k = vaultView(H, F.p);
+        if (k === 1) {
+          if (distance(pose.aim, gold) > 0.05 || pose.fovDeg < 90) throw Error("La bóveda no quedó centrada");
+          full++;
+        }
+        if (starFlash(H, F.p)) flash++;
+        if (last && distance(last, pose.eye) > 2) throw Error("Salto del ojo del vagón");
+        last = pose.eye;
+        if (full && !k) {
+          if (pose.fovDeg === 92) throw Error("No regresó la cámara");
+          back++;
+        }
+      }
+      if (!full || !back || !flash) throw Error("Falta un tramo de la vista del tren");
+      results.push({ seat, out, full, flash, back });
+    }
+    w.visit = null;
+    return results;
+  });
+  console.log("bóveda", vault);
 }
 // lo que se perdió: se encuentra una vez, y las monedas también
 const relic = await page.evaluate(() => {

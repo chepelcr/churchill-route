@@ -455,7 +455,20 @@ function wellRun(R0, V, rows) {
   for (let z = H.floorM + 1.2, i = 0; z < WELL.topM - 1; z += 0.8, i++) { const a = i * 2.4, r = WELL.trunkM + 0.06, k = 0.1 + rnd(i, 5) * 0.09; for (let q = 0; q < 5; q++) R0.glow(on(a + (q - 2) * 0.12, r + 0.05, z + (q % 2) * 0.05), k * 0.5, K.shroom[q % K.shroom.length]); }
 }
 /** Dónde cuelgan las jícaras de la escalera. */
-export const wellLamps = (V) => { const W = WELL, t = isleOf(V).trails.find((q) => q.well), out = []; let next = t.points.at(-1)[2] + 1; for (const q of t.rows) if (q.well && q.p[2] > next && q.p[2] < W.topM - 1.5) { const a = atan2(q.p[1] - W.at[1], q.p[0] - W.at[0]); out.push([W.at[0] + cos(a) * (W.rM + V.isle.walk.halfM + 0.4), W.at[1] + sin(a) * (W.rM + V.isle.walk.halfM + 0.4), q.p[2] + 0.75]); next += W.lampEveryM; } return out; };
+export function wellLamps(V) {
+  const G = isleOf(V), W = WELL, t = G.trails.find((q) => q.well), out = [], B = V.isle.walk.body;
+  let next = t.points.at(-1)[2] + 1;
+  for (const q of t.rows) if (q.well && q.p[2] > next && q.p[2] < W.topM - 1.5) {
+    const a = atan2(q.p[1] - W.at[1], q.p[0] - W.at[0]), r = W.rM + V.isle.walk.halfM + 0.4;
+    const p = [W.at[0] + cos(a) * r, W.at[1] + sin(a) * r, q.p[2] + 0.75];
+    // La jícara cuelga por fuera de la espiral. Dejar libre el puente vecino.
+    const blocks = G.along(p[0], p[1], B.headM + 0.65).some((o) =>
+      o.q.trail !== t && p[2] > o.z - 0.3 && p[2] < o.z + B.hatM + 0.4);
+    if (!blocks) out.push(p);
+    next += W.lampEveryM;
+  }
+  return out;
+}
 /** LOS BALCONES de adentro: tablas sobre ménsulas metidas en la peña, con baranda del lado del vacío. El que cruza va colgado. */
 function ledgeRun(R0, V, t, rows) {
   if (!isMesh(R0)) return; const steps = rows.findIndex((q) => q.well); if (steps >= 0) { wellRun(R0, V, rows.slice(steps)); if (steps < 2) return; rows = rows.slice(0, steps + 1); }

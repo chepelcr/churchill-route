@@ -265,12 +265,13 @@ export function isleOf(V) {
   };
   // EL TERRENO ES UNA MALLA SUAVE de `cellM`: el alto de cada nudo, y entre nudo y nudo los mismos dos triángulos que se pintan. Al
   // lado de la vía y de los senderos el nudo toma lo más bajo de lo que lo rodea, para que ninguna loma les estorbe
-  const knots = new Map(), B = I.cellM, [bu, bv] = [I.cliff.u[0], I.cliff.v];
-  const knot = (i, j) => {
-    const key = (i + 1000) * 4000 + (j + 1000); if (knots.has(key)) return knots.get(key);
+  const base = new Map(), knots = new Map(), B = I.cellM, [bu, bv] = [I.cliff.u[0], I.cliff.v];
+  const knotKey = (i, j) => (i + 1000) * 4000 + (j + 1000);
+  const rawKnot = (i, j) => {
+    const key = knotKey(i, j); if (base.has(key)) return base.get(key);
     const u = bu + i * B, v = bv + j * B; let h = smooth(u, v);
     if (near(u, v, C.halfM + B * 1.5).some((q) => !inside[q.i]) || onTrail(u, v, B * 1.7).some((q) => q.q.kind === "ground" || q.q.kind === "bridge")) for (const a of [-0.5, 0, 0.5]) for (const b of [-0.5, 0, 0.5]) h = min(h, smooth(u + a * B, v + b * B));
-    // la peña que se montaba en las gradas de la boca de la gruta, recortada (`crag.trim`)
+    // la ladera entre la gruta y la entrada del teleférico (`crag.trim`)
     for (const [x, y, z] of I.crag.trim) if (x === u && y === v) h = min(h, z);
     // la ladera de una boca, planchada (`brows`): un plano de lado a lado de su arco, que se va perdiendo en el cerro
     for (const { at: [x, y, z], f, halfM, highM, d0, k: up } of I.brows) {
@@ -288,8 +289,28 @@ export function isleOf(V) {
       const d = hypot(u - L.at[0], v - L.at[1]) - L.rM;
       if (d < 2.2) h = mix(L.topM, h, max(0, (d - 1.1) / 1.1));
     }
-    knots.set(key, h); return h;
+    base.set(key, h); return h;
   };
+  // Al cortar la peña para dos caminos puede quedar una aguja de un solo
+  // vértice. Mirar las seis aristas de la malla, incluida su diagonal (+,+).
+  // Un acantilado tiene apoyo hacia la montaña, una aguja cae a ambos lados.
+  // Sólo se rebaja terreno para conservar el espacio libre de cada paso.
+  const soften = (read, cache, step = 1) => (i, j) => {
+    const key = knotKey(i, j); if (cache.has(key)) return cache.get(key);
+    let h = read(i, j);
+    if (h > I.seaM) {
+      const a = read(i - step, j), b = read(i, j - step), c = read(i - step, j - step);
+      const d = read(i + step, j), e = read(i, j + step), f = read(i + step, j + step);
+      const span = B * step, support = min(max(a, d), max(b, e), max(c, f));
+      const [first, second] = [a, b, c, d, e, f].sort((x, y) => y - x);
+      h = min(h, first + 0.25 * span, second + 1.25 * span, support + 2.2 * span);
+    }
+    cache.set(key, h); return h;
+  };
+  // La segunda pasada recoge puntas de dos nudos. Cada pasada lee sólo
+  // la anterior, también si se precarga el terreno en otro hilo.
+  const knot = soften(soften(rawKnot, new Map()), knots);
+  const lowKnot = soften(knot, new Map(), I.lowCells);
   const height = (u, v) => {
     const x = (u - bu) / B, y = (v - bv) / B, i = floor(x), j = floor(y), a = x - i, b = y - j, h0 = knot(i, j), h1 = knot(i + 1, j + 1), hm = a > b ? knot(i + 1, j) : knot(i, j + 1);
     return a > b ? h0 + a * (hm - h0) + b * (h1 - hm) : h0 + b * (hm - h0) + a * (h1 - hm);
@@ -425,7 +446,7 @@ export function isleOf(V) {
     for (const [key, h] of data.knots) knots.set(key, h);
     if (!forests.has(V)) forests.set(V, data.trees);
   };
-  const out = { V, terrain, loadTerrain, faceAt, lit, isletOut, coveOut, joints, padAt, jointAt, flume: FL, ridgeAt, craggy, boulders, onCove, soil, bare, rails, stubs, railX, railAt, cable, cableNear, opens, halls, hallAt, hollow, floorAt, T, raw, height, near, along, onTrail, trails, caves, inside, shore, box, biome, knot, slope, wave };
+  const out = { V, terrain, loadTerrain, faceAt, lit, isletOut, coveOut, joints, padAt, jointAt, flume: FL, ridgeAt, craggy, boulders, onCove, soil, bare, rails, stubs, railX, railAt, cable, cableNear, opens, halls, hallAt, hollow, floorAt, T, raw, height, near, along, onTrail, trails, caves, inside, shore, box, biome, knot, lowKnot, slope, wave };
   let yards = null;
   /** Las planicies que se caminan y la baranda que las bordea, con la de la costa (`isleYards.js`). */
   out.yards = () => {

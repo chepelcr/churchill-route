@@ -478,21 +478,82 @@ test("las plataformas quedan a ras de ambos pisos y no cortan la vía, los balco
   }
 });
 
-test("el reflejo del oro dura menos que la panorámica y ambos desaparecen al salir de la caverna", async () => {
+test("la cámara gira antes de entrar al salón de oro y sólo regresa dentro del túnel de salida", async () => {
+  await import("./lib/viteish.mjs");
+  const { shellOf } = await import("../src/render/c2d/isleCave.js");
   const { vaultView, starFlash } = await import("../src/domain/isleVault.js");
-  const H = I.hollow;
-  let turn = 0, shine = 0, before = 0, peaks = 0;
-  for (const { p } of G.T.rows) {
-    const k = vaultView(H, p), glint = starFlash(H, p);
-    if (k > 0) turn++;
-    if (glint > 0) { shine++; assert.ok(k >= 0.99); }
-    if (k === 1 && before < 1) peaks++;
-    assert.ok(Math.abs(k - before) < 0.1);
+  const H = I.hollow, { T } = G, shell = shellOf(V, H);
+  let before = 0, seen = false, approach = 0, full = 0, shine = 0, back = 0;
+  T.rows.forEach(({ p, up, v }, i) => {
+    const s = i * T.L / T.N, dt = T.L / T.N / v, k = vaultView(H, T, s);
+    const inside = shell.inside(p.map((x, j) => x + 1.6 * up[j]));
+    assert.ok(Math.abs(k - vaultView(H, T, s + T.L)) < 1e-10);
+    if (inside) {
+      assert.ok(k > 0.45 && k >= before, `se devolvió dentro de la bóveda en ${i}`);
+      seen = true;
+    } else if (k > 0 && !seen) approach += dt;
+    else if (seen && k > 0) {
+      assert.ok(k <= before);
+      if (k < 1) back += dt;
+    }
+    if (k === 1 && inside) full += dt;
+    if (starFlash(H, p)) { shine += dt; assert.equal(k, 1); }
+    assert.ok(Math.abs(k - before) < 0.05);
     before = k;
-  }
-  assert.ok(shine > 3 && shine < turn * 0.3);
-  assert.equal(peaks, 1);
+  });
+  assert.ok(approach > 0.45 && approach < 1 && full > 1.9 && back > 1.4);
+  assert.ok(shine > 0 && shine < 0.45);
   assert.equal(before, 0);
+});
+
+test("el cerro no deja picos aislados entre los caminos ni al verlo de lejos", () => {
+  const [a, b, c, d] = G.box;
+  for (const [sample, step] of [[G.knot, 1], [G.lowKnot, I.lowCells]]) {
+    const span = step * I.cellM;
+    for (let u = I.cliff.u[0] + Math.ceil((a - I.cliff.u[0]) / span) * span; u <= c; u += span) {
+      for (let v = I.cliff.v + Math.ceil((b - I.cliff.v) / span) * span; v <= d; v += span) {
+        const at = (x, y) => sample((u - I.cliff.u[0]) / I.cellM + x * step, (v - I.cliff.v) / I.cellM + y * step);
+        const h = at(0, 0);
+        if (h <= I.seaM) continue;
+        // Una arista diagonal también puede quedar en alto entre dos cortes bajos.
+        const ridge = Math.min(h, at(1, 1)) - Math.max(at(1, 0), at(0, 1));
+        assert.ok(ridge <= 1.5 * span, `diagonal en ${u}, ${v} a ${span} m`);
+        const sides = [[1, 0], [0, 1], [1, 1]].map(([x, y]) => Math.max(at(x, y), at(-x, -y)));
+        assert.ok(h - Math.max(...sides) <= 0.3 * span, `punta en ${u}, ${v} a ${span} m`);
+        assert.ok(h - Math.min(...sides) <= 2.5 * span, `filo en ${u}, ${v} a ${span} m`);
+      }
+    }
+  }
+  for (let v = 41; v <= 48; v++) for (let u = -11; u < -5; u++)
+    assert.ok(G.height(u, v) <= G.height(u + 1, v) + 0.5, `saliente entre la gruta y el teleférico en ${u}, ${v}`);
+});
+
+test("al mirar a la derecha desde el tren en la bóveda verde no se ve el cielo entre el túnel y la pared", async () => {
+  await import("./lib/viteish.mjs");
+  const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js");
+  const { Ray, Vector3 } = await import("three"), faces = [], W = I.woods;
+  // Conservar las caras del lado de la vía, sin árboles, rieles ni adornos que oculten una rendija.
+  cloud((R) => {
+    R.skin = (P) => {
+      const [u, v, z] = P[0];
+      if (u > W.at[0] || u < W.at[0] - W.rM[0] - 12 || Math.abs(v - W.at[1]) > W.rM[1] + 8 || z > W.wallM) return;
+      for (let i = 2; i < P.length; i++) faces.push([P[0], P[i - 1], P[i]].map((p) => new Vector3(...p)));
+    };
+    coaster(R, { rM: 6, t: 0, ph: 0, V, part: "inside" });
+  }, 1, () => true);
+  const hit = new Vector3();
+  let count = 0;
+  G.T.rows.forEach(({ p, up, f }, i) => {
+    if (!G.inside[i] || p[0] > W.at[0] || Math.hypot((p[0] - W.at[0]) / W.rM[0], (p[1] - W.at[1]) / W.rM[1]) > 1.45) return;
+    const eye = new Vector3(...p).addScaledVector(new Vector3(...up), 1.6);
+    for (let deg = 50; deg <= 120; deg += 5) {
+      const a = Math.atan2(f[1], f[0]) + deg * Math.PI / 180;
+      const ray = new Ray(eye, new Vector3(Math.cos(a), Math.sin(a), 0));
+      assert.ok(faces.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit)), `rendija en fila ${i}, giro ${deg}°`);
+      count++;
+    }
+  });
+  assert.ok(count > 600);
 });
 
 test("el agua y el cerro comparten las líneas de los bloques, incluso al girar la isla", async () => {

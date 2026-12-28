@@ -7,6 +7,7 @@ import { RIDES, dirToWorld, toRide, toWorld } from "../../game/feriaVisit.js";
 import FERIA from "../c2d/feriaAssets.json" with { type: "json" };
 import { attractionContact } from "../../game/attractionContact.js";
 import { gameEye } from "../camera.js";
+import { coasterTrack } from "../../game/coasterTrack.js";
 import { vaultView } from "../../domain/isleVault.js";
 import { followRide } from "./rideFollow.js";
 import { armOf, followArm, mixArm, poseOf, swapPose, turn } from "./rideCamera.js";
@@ -161,11 +162,17 @@ function walkPose(frame, walk, reducedMotion, dt) {
   // Conservar el ojo seguro del vagón y girar sólo la mira. Se respeta la
   // vista elegida (a bordo o desde afuera) y su orientación al salir.
   if (!reducedMotion && trip.kind === "iriria" && trip.seatFrame) {
-    const H = trip.ride.V.isle.hollow, k = vaultView(H, trip.seatFrame.p);
+    const { V } = trip.ride, H = V.isle.hollow;
+    const k = vaultView(H, coasterTrack(V), trip.M.s - (trip.seat + 1) * V.coaster.gapM);
+    if (k === 0 || k === 1) trip.turns.vault = null;
     if (k > 0) {
       const aim = toWorld(trip.ride, [...H.at, H.floorM + H.highM * 0.58]);
       const vault = { eye: pose.eye, aim, up: [0, 0, 1], fovDeg: 92 };
-      return { blend: 1, pose: { ...blendPose(pose, vault, k), free: 1 } };
+      // Con los dos brazos a cero se gira en el ojo del pasajero. Recordar
+      // el lado del giro si la curva o el dedo nos hacen cruzar los 180°.
+      if (k === 1) return { blend: 1, pose: { ...vault, free: 1 } };
+      const arm = mixArm(armOf(pose, ppm, 0), armOf(vault, ppm, 0), k, trip.turns.vault ??= {});
+      return { blend: 1, pose: poseOf(arm, ppm) };
     }
   }
   return { blend: 1, pose };

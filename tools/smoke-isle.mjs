@@ -115,11 +115,12 @@ if (!shots && (!only || only.includes("boveda"))) {
     const distance = (a, b) => Math.hypot(...a.map((x, i) => (x - b[i]) / (i < 2 ? WORLD2D.PX_PER_M : 1)));
     const center = T.rows.findIndex((q) => starFlash(H, q.p) > 0.85);
     if (center < 0) throw Error("El tren no ve el disco");
-    for (const seat of [0, V.cars - 2]) for (const out of [0, 1]) {
+    // Incluir una mirada lateral que cruza los 180° al doblar el túnel.
+    for (const seat of [0, V.cars - 2]) for (const out of [0, 1]) for (const yaw of [0, out ? -0.8 : 0.45]) {
       const trip = w.visit = { feria: true, kind: "iriria", ride, stage: "ride", seat, out, inside: 1 - out,
-        look: { yaw: 0, pitch: 0 }, orbit: { yaw: 0, pitch: 0 }, facing: 0, M: {} };
-      let full = 0, back = 0, flash = 0, last = null;
-      for (let i = center - 55; i <= center + 60; i++) {
+        look: { yaw, pitch: 0 }, orbit: { yaw, pitch: 0 }, facing: 0, M: {} };
+      let full = 0, back = 0, flash = 0, last = null, prevDir = null, maxDeg = 0;
+      for (let i = center - 90; i <= center + 130; i++) {
         const s = i * T.L / T.N;
         trip.M.s = s + (seat + 1) * V.coaster.gapM;
         trip.M.v = T.at(s).v;
@@ -127,7 +128,13 @@ if (!shots && (!only || only.includes("boveda"))) {
         [w.actor.x, w.actor.y] = toWorld(ride, F.p);
         const { pose } = cams.parkWalkPose({ x: w.actor.x, y: w.actor.y, zoom: 1, viewportWidth: 640, viewportHeight: 360 }, w, false, 1 / 45);
         if (![...pose.eye, ...pose.aim, pose.fovDeg].every(Number.isFinite)) throw Error("Cámara del vagón inválida");
-        const k = vaultView(H, F.p);
+        const k = vaultView(H, T, s), depth = distance(pose.aim, pose.eye);
+        const dir = pose.aim.map((x, j) => (x - pose.eye[j]) / (j < 2 ? WORLD2D.PX_PER_M : 1) / depth);
+        if (prevDir && (k > 0 || full && !back)) {
+          const angle = Math.acos(Math.min(1, dir.reduce((a, x, j) => a + x * prevDir[j], 0))) * 180 / Math.PI;
+          maxDeg = Math.max(maxDeg, angle);
+        }
+        prevDir = dir;
         if (k === 1) {
           if (distance(pose.aim, gold) > 0.05 || pose.fovDeg < 90) throw Error("La bóveda no quedó centrada");
           full++;
@@ -140,8 +147,9 @@ if (!shots && (!only || only.includes("boveda"))) {
           back++;
         }
       }
+      if (!(maxDeg < (yaw ? 8 : 6))) throw Error(`Giro brusco de ${maxDeg}° en un paso del vagón`);
       if (!full || !back || !flash) throw Error("Falta un tramo de la vista del tren");
-      results.push({ seat, out, full, flash, back });
+      results.push({ seat, out, yaw, full, flash, back, maxDeg: +maxDeg.toFixed(2) });
     }
     w.visit = null;
     return results;

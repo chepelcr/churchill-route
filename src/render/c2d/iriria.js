@@ -12,12 +12,14 @@ import { bulbText } from "./bulbFont.js";
 import { thatchRoof } from "./thatch.js";
 import { pondOut, pondShore } from "../../domain/islePond.js";
 import { isleWaters, paintSheets } from "./isleWater.js";
+import { liftRails, liveLifts } from "./isleLifts.js";
 import { LIVE } from "./world3dLive.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { piece } from "./rigPiece.js";
 import { rail, stairs } from "./feriaGates.js";
 import { GATE, bridgeOf, forkGates, landingOf } from "../../game/feriaGates.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
+import { exitGates, exitOpen } from "../../domain/isleExits.js";
 import { inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
 import { SPECIES, band, cone, creature, hollow, isMesh, leaning, lump, mix, pick, planted, rock } from "./isleFlora.js";
@@ -29,7 +31,7 @@ import { WELL, WELL_END, doorOpen, wellGap } from "../../domain/isleHouse.js";
 import { coasterTrack } from "../../game/coasterTrack.js";
 import { doorK, frame, gateK, hinge, occupied, put, seatCount, seatFrame, steady, turned, trainCar } from "../../game/feriaMotion.js";
 import { hypot } from "../../domain/hypot.js";
-import { TOP, WALL_U, WALL_V, WALL_D, blocksOf } from "./isleBlocks.js";
+import { WALL_U, WALL_V, blocksOf } from "./isleBlocks.js";
 
 const TAU = Math.PI * 2, { cos, sin, min, max, round, floor } = Math;
 const sideOf = (r) => [r.up[1] * r.f[2] - r.up[2] * r.f[1], r.up[2] * r.f[0] - r.up[0] * r.f[2], r.up[0] * r.f[1] - r.up[1] * r.f[0]];
@@ -39,15 +41,18 @@ const frameOf = (r) => ({ p: r.p, f: r.f, up: r.up, s: sideOf(r) });
 /** EL CUADRO del suelo donde cae el pedazo (i, j) de lado `B` a `z` metros: su tinta, su cara y si es de la ladera de zacate. Lo piden el terreno y la orilla de la lagunita, así pegan sin raya. */
 function blockAt(V, B) {
   const I = V.isle, G = isleOf(V), [bu, bv] = [I.cliff.u[0], I.cliff.v], Q8 = blocksOf(V), BM = Q8.W, BH = Q8.H, blocks = new Map(), bn = max(1, round(BM / B)), { zone } = groundOf(V), hillside = hillsideOf(V);
-  return (i, j, z, wall = false) => {
-    const u0 = bu + (i + 0.5) * B, v0 = bv + (j + 0.5) * B, fine = G.isletOut(u0, v0) < 0.5, a = fine ? i : floor(i / bn), b = fine ? j : floor(j / bn), k0 = a * 8000 + b + fine * 1e8; let L = blocks.get(k0);
+  return (i, j, z, wall = 0) => {
+    const u0 = bu + (i + 0.5) * B, v0 = bv + (j + 0.5) * B, fine = G.isletOut(u0, v0) < 0.5, a = fine ? i : floor(i / bn), b = fine ? j : floor(j / bn), k0 = a * 8000 + b + fine * 1e8 + wall * 1e7; let L = blocks.get(k0);
     if (!L) { const u = fine ? u0 : Q8.midU(a), v = fine ? v0 : Q8.midV(b), r = Q8.own(a, b), shore = [-1, 1].some((x) => [-1, 1].some((y) => G.height(u + x * (fine ? B : BM) * 0.7, v + y * (fine ? B : BM) * 0.7) < I.landM - 1)), [du, dv] = fine ? G.slope(u, v, B) : [r.du, r.dv], s = hypot(du, dv);
-      const pool = !fine && v > I.cliff.v + 0.5 && pondOut(I.spring, u, v) < I.spring.flatM;   // (alrededor de la lagunita, la retícula de lo plano: cortados por alto salían aros verdes)
-      L = { u, v, s, du, dv, pool, c: fine ? 0 : Q8.lean(a, b), shore, by: new Map(), n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), z: G.height(u, v) }; L.steep = L.c > 0 || shore; blocks.set(k0, L);
-      if (pool) L.top = { ...L, c: 0, steep: false, by: new Map() }; }
-    if (L.top && !wall) L = L.top; else if (L.pool) L = { ...L, pool: false };   // lo que mira para arriba; lo parado es pared
+      const pool = !fine && Math.hypot(s, 1) * 0.62 <= 1 && v > I.cliff.v + 0.5 && pondOut(I.spring, u, v) < I.spring.flatM;   // (alrededor de la lagunita, la retícula de lo plano: cortados por alto salían aros verdes)
+      L = { u, v, s, du, dv, pool, c: wall || (fine ? 0 : Q8.lean(a, b)), shore, by: new Map(), n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), z: G.height(u, v) }; L.steep = L.c > 0 || shore; blocks.set(k0, L);
+      if (pool) { L.c = 0; L.steep = false; }
+    }
+    // Las dos mitades de un cuadro comparten orientación y material. En una pared
+    // cambia el color al cortar la franja, nunca por la diagonal del triángulo.
+    z = L.steep ? (floor(z / BH) + 0.5) * BH : L.z;
     // LA LADERA DE LA CASCADA, toda de zacate: del costado de la gruta a donde sale el teleférico y todo el frente, con los mismos cuadros del cerro contados sobre la pared
-    const inside = (B) => u0 > B[0] && v0 > B[1] && u0 < B[2] && v0 < B[3], [X, W, F] = [I.crag.side, I.crag.turf, I.crag.face], by = !L.pool && inside(X) && z > X[4] && z < X[5], there = inside(W), turf = by || there && z > W[4] && (z < W[5] || L.s > 0.8) || inside(F) && L.s > 0.8 && z > I.waterM + 0.3, l = L.steep || by ? floor(z / BH) : 0, key = l + (by ? 1000 : 0); let T = L.by.get(key);
+    const inside = (B) => L.u > B[0] && L.v > B[1] && L.u < B[2] && L.v < B[3], [X, W, F] = [I.crag.side, I.crag.turf, I.crag.face], by = !L.pool && inside(X) && z > X[4] && z < X[5], there = inside(W), turf = by || there && z > W[4] && (z < W[5] || L.s > 0.8) || inside(F) && L.s > 0.8 && z > I.waterM + 0.3, l = L.steep || by ? floor(z / BH) : 0, key = l + (by ? 1000 : 0); let T = L.by.get(key);
     if (!T) {
       // un cuadro de pared se mide donde la ladera pasa por su medio, así todos los pedacitos que lo forman dan lo mismo
       let u = L.u, v = L.v; const h = L.steep || by ? (l + 0.5) * BH : L.z; if (L.c) for (let q = 0; q < 8; q++) { const [du, dv] = G.slope(u, v, 1), k = (h - G.height(u, v)) / (L.c === WALL_U ? du : dv || 1e-6), step = max(-1.5, min(1.5, Number.isFinite(k) ? k : 0)); if (L.c === WALL_U) u += step; else v += step; }
@@ -56,7 +61,8 @@ function blockAt(V, B) {
       const Z = zone(u, v, h, hypot(du, dv));
       T = { ink: (fine ? pick(Z.list[0][0], Z.k) : Q8.melt(Z.list.map(([p, w]) => [pick(p, t), w]))), n: L.c ? [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)) : L.n }; L.by.set(key, T);
     }
-    return { ink: T.ink, L, n: T.n, cut: !L.pool && (L.steep || by || there || turf), crag: turf ? hillside : null, level: L.pool || null };
+    const ink = turf ? pick(hillside, Q8.shade(L.c, [L.u, L.v, z])) : T.ink;
+    return { ink, n: T.n, cut: !L.pool && (L.steep || by || there || turf), level: L.pool };
   };
 }
 /** `which`: "land", sólo el terreno; "rest", lo que tiene encima (en hilos aparte cada mitad es un pedido); sin decir, todo. */
@@ -65,7 +71,8 @@ function island(R, V, which = null) {
   const [bu, bv] = [I.cliff.u[0], I.cliff.v], [i0, i1] = [0, 2].map((e) => Math.ceil((G.box[e] - bu) / B)), [j0, j1] = [1, 3].map((e) => Math.ceil((G.box[e] - bv) / B));
   // LA BOCA DE UN TÚNEL, del tren o de un sendero: el cuadro que topa con él se parte, y los pedacitos que caen adentro no se ponen
   const cut = cutter(V, "land"), near = (P) => holes(V).some(([a, b, c, d, e, f]) => max(P[0][0], P[2][0]) > a && min(P[0][0], P[2][0]) < d && max(P[0][1], P[2][1]) > b && min(P[0][1], P[2][1]) < e && max(...P.map((p) => p[2])) > c && min(...P.map((p) => p[2])) < f);
-  const knot = (i, j) => { const z = G.knot(i * n, j * n), du = (G.knot((i + 1) * n, j * n) - G.knot((i - 1) * n, j * n)) / B / 2, dv = (G.knot(i * n, (j + 1) * n) - G.knot(i * n, (j - 1) * n)) / B / 2; return { p: [bu + i * B, bv + j * B, z], n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), s: hypot(du, dv) }; };
+  const sample = mesh ? G.knot : G.lowKnot;
+  const knot = (i, j) => { const z = sample(i * n, j * n), du = (sample((i + 1) * n, j * n) - sample((i - 1) * n, j * n)) / B / 2, dv = (sample(i * n, (j + 1) * n) - sample(i * n, (j - 1) * n)) / B / 2; return { p: [bu + i * B, bv + j * B, z], n: [-du, -dv, 1].map((x) => x / hypot(du, dv, 1)), s: hypot(du, dv) }; };
   const at4 = (Q, x, y) => { const m = (k) => (x > y ? k(Q[0]) + x * (k(Q[1]) - k(Q[0])) + y * (k(Q[2]) - k(Q[1])) : k(Q[0]) + y * (k(Q[3]) - k(Q[0])) + x * (k(Q[2]) - k(Q[3]))); return { p: [0, 1, 2].map((e) => m((q) => q.p[e])), n: [0, 1, 2].map((e) => m((q) => q.n[e])), s: m((q) => q.s) }; };
   // TODO EL SUELO VA EN CUADROS, como la peña de adentro del cerro: cada uno de un solo tono y con su propia cara
   // (la orilla del mar también se parte por alto: arena arriba, arrecife abajo, y la raya entre los dos sale pareja)
@@ -76,40 +83,36 @@ function island(R, V, which = null) {
   // fundiendo en una sola tinta que cambia con la hondura: arena mojada, y lo hondo
   const { levelAt } = isleWaters(V), hex = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16)), melt = (a, b, k) => k <= 0 ? a : k >= 1 ? b : "#" + hex(a).map((x, e) => round(x + (hex(b)[e] - x) * k).toString(16).padStart(2, "0")).join("");
   const under = (p, own) => { const lv = max(levelAt(p[0], p[1]), I.shelf.wetM), d = lv - p[2]; return d < -0.35 ? own : melt(own, melt(K.bed[0], K.bed[1], d / 1.8), (d + 0.35) / 0.4); };
-  const upright = ([a, b, c]) => { const x = b.map((q, e) => q - a[e]), y = c.map((q, e) => q - a[e]), n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; return Math.abs(n[2]) < 0.62 * hypot(...n); };
-  const slab = (P, i, j) => { const { ink, n, crag, level } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length, upright(P)); if (crag) { asCrag(R, V, P, crag, level); return; } const c = P.map((p) => (level && pondOut(I.spring, p[0], p[1]) > 0.3 ? ink : under(p, ink))); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [n, n, n]); };
+  const slab = (P, i, j) => { const { ink, n, level } = block(i, j, P.reduce((a, p) => a + p[2], 0) / P.length); const c = P.map((p) => (level && pondOut(I.spring, p[0], p[1]) > 0.3 ? ink : under(p, ink))); for (let k = 1; k + 1 < P.length; k++) R.skin([P[0], P[k], P[k + 1]], [c[0], c[k], c[k + 1]], [n, n, n]); };
   // en una pared, el triángulo se parte a los altos donde cambia de bloque
   const slice = (P, i, j, put = slab) => {
-    const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, min(...zs), upright(P)).cut) { put(P, i, j); return; }
+    const zs = P.map((p) => p[2]), lo = floor(min(...zs) / BH), hi = floor(max(...zs) / BH); if (lo === hi || !block(i, j, min(...zs)).cut) { put(P, i, j); return; }
     const clip = (P, z, up) => { const out = []; P.forEach((a, k) => { const b = P[(k + 1) % P.length], x = (a[2] - z) * up, y = (b[2] - z) * up; if (x >= 0) out.push(a); if (x * y < 0) { const t = x / (x - y); out.push(a.map((q, e) => q + (b[e] - q) * t)); } }); return out; };
     for (let l = lo; l <= hi; l++) { const Q = clip(clip(P, l * BH, 1), (l + 1) * BH, -1); if (Q.length > 2) put(Q, i, j); }
   };
-  const lipLight = mesh && rockLight(V), gates = mesh ? mouths(V).filter((M) => M.built) : [];
-  // un pedazo, con la cara hacia donde se le mira
-  const toward = (P, eye) => { const [a, b, c] = P, x = [0, 1, 2].map((e) => b[e] - a[e]), y = [0, 1, 2].map((e) => c[e] - a[e]); return (x[1] * y[2] - x[2] * y[1]) * (eye[0] - a[0]) + (x[2] * y[0] - x[0] * y[2]) * (eye[1] - a[1]) + (x[0] * y[1] - x[1] * y[0]) * (eye[2] - a[2]) < 0 ? [...P].reverse() : P; };
-  // el grueso de una boca, de su orilla (a → b) al túnel
-  const grow = (M, a, b, i) => { const to = (p) => M.tube(...M.local(p).slice(0, 2)); tiled(R, lipLight, [a, b, to(b), to(a)].map((p) => lipTile(M, p)), M.rail ? railInk(V, M.o) : inkAt(V, M.tube(0, 1)), M.seed, M.spot(0, M.highM * 0.4, M.back)); };
-  // el grueso arranca en el umbral donde el cerro ya viene alto, y si no, donde su loma alcanza el arco: así no queda ni un hueco en la orilla
-  if (which !== "rest") for (const M of gates) M.ring.slice(0, 26).forEach((A, i) => { const B = M.ring[i + 1], at = (t) => [mix(A[0], B[0], t), mix(A[1], B[1], t)], n = max(1, Math.ceil(hypot(B[0] - A[0], B[1] - A[1]) / 0.2)), under = ([x, y]) => { for (let d = M.face; d < M.back; d += 0.1) { const q = M.spot(x * 1.02, y, d); if (G.height(q[0], q[1]) > q[2]) return d; } return null; };
-    for (let k = 0; k < n; k++) { const p = at(k / n), q = at((k + 1) / n); const a = under(p), b = under(q); if (a !== null || b !== null) R.at(1, () => grow(M, M.spot(...p, a ?? b), M.spot(...q, b ?? a), i)); } });
+  const gates = mesh ? mouths(V) : [], paint = mesh && cliffPaint(R, V, block);
   if (which !== "rest") for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) {
     const Q = [knot(i, j), knot(i + 1, j), knot(i + 1, j + 1), knot(i, j + 1)], P = Q.map((q) => q.p), z = max(...P.map((p) => p[2])), low = min(...P.map((p) => p[2])); if (z < bottom) continue;
     if (!mesh) { R.at(z, () => R.poly(P, block(i, j, (z + low) / 2).ink)); continue; }
-    const lay = (T) => slice(T, i, j);
-    // LAS BOCAS se cortan con su misma curva, y de la orilla sale el grueso hasta el túnel: ni borde ni marco
+    // La piel de la ladera y la del borde emplean la misma proyección
+    // incluso cuando se generan por separado, en distintos hilos.
+    let around, best = Infinity;
+    for (const M of gates) {
+      if (Math.abs(P[0][0] - M.o[0]) > 13 || Math.abs(P[0][1] - M.o[1]) > 13) continue;
+      const [x, y, d] = M.local([P[0][0] + B / 2, P[0][1] + B / 2, (low + z) / 2]);
+      if (d < M.face - 3 || d > M.back + 6 || low > M.o[2] + M.highM + BH * 3 || z < M.o[2] + M.threshold - BH * 1.5) continue;
+      const dist = hypot(x, y - (M.highM + M.threshold) / 2, d - M.face);
+      if (dist < best) { around = M; best = dist; }
+    }
+    const ground = (T) => slice(T, i, j);
+    const lay = around ? (T) => paint(around, T, ground) : ground;
+    // El corte de la ladera sigue el mismo arco que su revestimiento.
     const own = gates.filter((M) => M.holds3(P)); if (own.length) { const hill = [];
       let left = [[P[0], P[1], P[2]], [P[0], P[2], P[3]]]; for (const M of own) {
         left = left.flatMap((T) => {
           const [before, rest] = M.parted(T, M.face), [mid, deep] = rest.length > 2 ? M.parted(rest, M.back) : [[], []];
-          // delante del umbral, lo que la loma sube de más se rebaja en rampa hasta el piso —así calza con el terreno de al lado—, y sus costados son cerro todavía
-          if (before.length > 2) {
-            const C = M.carve(before), brim = (d) => M.sill + max(0, M.face - d - 0.8) * 1.5, ramp = (p) => { const [x, y, d] = M.local(p); return M.spot(x, min(y, brim(d)), d); }, over = (p) => { const [, y, d] = M.local(p); return y > brim(d); }; hill.push(...C.out);
-            if (C.left.length > 2) {
-              const under = trim(over, C.left), top = trim((p) => !over(p), C.left); if (under.length > 2) hill.push(under); if (top.length > 2) hill.push(top.map(ramp));
-              for (const [a, b, i] of C.lips) if (i !== 26) { if (over(a) || over(b)) { const leg = i < 3 || i > 22, deep = (p) => { const [x, y] = M.local(p); return M.spot(x, y, M.face); }; hill.push(toward(leg ? [a, b, ramp(b), ramp(a)] : [a, b, deep(b), deep(a)], M.spot(0, 1, M.face - 1))); } }
-            }
-          }
-          if (mid.length > 2) { const C = M.carve(mid); hill.push(...C.out); for (const [a, b, i] of C.lips) if (i !== 26) grow(M, b, a, i); }
+          if (before.length > 2) hill.push(...M.approach(before));
+          if (mid.length > 2) hill.push(...M.carve(mid).out);
           return deep.length > 2 ? [deep] : []; }); }
       hill.forEach(lay); for (const T of left) { const Q = trim(cut, T); if (Q.length > 2) lay(Q); } continue;
     }
@@ -139,6 +142,7 @@ function island(R, V, which = null) {
   collar(R, V, G); summit(R, V, G);
   // las perchas: un palo seco con su rama, para los que viven arriba
   for (const c of I.placed) if (c.perch) { const z = G.height(...c.at), h = c.upM - 0.06, d = c.deg * Math.PI / 180, s = [-sin(d), cos(d)], [u, v] = c.at, p = (a, b) => [u + s[0] * a, v + s[1] * a, z + b]; R.at(z + 1, () => { R.line([p(0.9, -0.5), p(0.8, h * 0.6), p(0.62, h + 0.7)], 0.24, K.wood[0]); R.line([p(0.74, h - 0.25), p(0, h), p(-0.8, h + 0.05)], 0.15, K.wood[1]); R.line([p(0.7, h * 0.7), p(1.3, h * 0.95)], 0.1, K.wood[0]); R.poly([p(-0.8, h + 0.05), p(-1.05, h + 0.3), p(-0.7, h + 0.25)], K.moss[0]); R.poly([p(1.3, h * 0.95), p(1.55, h * 1.1), p(1.2, h * 1.12)], K.moss[1]); }); }
+  for (const g of exitGates()) isleGate(R, g, { text: GATE.out.text, z: g.p[2] });
   islet(R, V); house(R, V); hoops(R, V); trailsOf(R, V);
   // las mazorcas de cacao que alumbran la subida
   for (const { p, z, foot, i } of podsOf(V)) R.at(z, () => { R.line([[...p, foot], [...p, z]], 0.16, K.wood[0]); lump(R, [...p, z + 0.5], 0.36, 0.68, [pick(K.pods, i), pick(K.pods, i)]); if (!R.shadow) for (let k = 0; k < 6; k++) R.glow([p[0] + cos(k / 6 * TAU) * 0.33, p[1] + sin(k / 6 * TAU) * 0.33, z + 0.5 + (k % 2 - 0.5) * 0.4], 0.07, pick(V.inks.bulbs, k)); });
@@ -151,9 +155,9 @@ function shoreBank(R, V, G, stone) {
   const rows = E.map((e) => { let d = 1.15; for (let k = 0.5, top = -9; k <= 1.16; k += 0.05) { const h = G.height(...on(e, k, 0).slice(0, 2)); if (h > top + 0.02) { top = h; d = k; } } const far = on(e, d, 0); return [on(e, -0.75, z - 0.5), on(e, -0.05, z - 0.03), on(e, 0.4, z + 0.12), [far[0], far[1], G.height(far[0], far[1]) - 0.03]]; });
   // el zacate que toca la arena: partido por las mismas rayas del cerro, cada pedacito con el tono y la cara de su cuadro
   const B = I.cellM, [bu, bv] = [I.cliff.u[0], I.cliff.v], Q8 = blocksOf(V), block = blockAt(V, B), ku = (p) => (p[0] - bu) / B, kv = (p) => (p[1] - bv) / B;
-  const lawn = (P) => Q8.rule(P, ku, ku, (P1) => Q8.rule(P1, kv, kv, (T) => {
-    const m = [0, 1].map((e) => T.reduce((s, p) => s + p[e], 0) / T.length), { ink, n, crag, level } = block(floor(ku(m)), floor(kv(m)), G.height(...m));
-    if (crag) asCrag(R, V, T, crag, level); else for (let k = 1; k + 1 < T.length; k++) R.skin([T[0], T[k], T[k + 1]], [ink, ink, ink], [n, n, n]);
+  const lawn = (P) => Q8.rule(P, ku, (P1) => Q8.rule(P1, kv, (T) => {
+    const m = [0, 1].map((e) => T.reduce((s, p) => s + p[e], 0) / T.length), { ink, n } = block(floor(ku(m)), floor(kv(m)), G.height(...m));
+    for (let k = 1; k + 1 < T.length; k++) R.skin([T[0], T[k], T[k + 1]], [ink, ink, ink], [n, n, n]);
   }));
   const dry = (e, q) => q[1] > I.cliff.v + 0.05 && G.height(q[0], q[1]) > z - 1.2;
   if (isMesh(R)) R.at(z, () => {
@@ -273,11 +277,14 @@ function tunnel(R0, V, [a, b]) {
   const light = isMesh(R) && rockLight(V), rockFace = (P, ink, eye) => (light ? face(R, light, P, hypot((P[0][0] - I.woods.at[0]) / I.woods.rM[0], (P[0][1] - I.woods.at[1]) / I.woods.rM[1]) < 1.9 ? K.woodsRock : K.room, eye) : R.poly(P, pick(K.cave, ink))), stone = (P, k) => R.skin ? R.skin(P, P.map((_, q) => pick(K.rock, k + (q >> 1)))) : R.poly(P, pick(K.rock, k));
   // en los salones la peña ya va apartada de la vía (`isleCave.js → shellOf`): ahí no se arma ningún pedazo de túnel
   const shells = [I.hollow, I.woods].map((H) => shellOf(V, H)), inHall = (p, k) => shells.some((S) => S.inside(p, k));
+  // El forro se mete unos centímetros en la pared irregular de la bóveda.
+  // Si se corta antes de alcanzarla se ve el cielo por la unión en las curvas.
+  const clearOfWall = (p) => inHall(p, 0.985);
   const openings = cutter(V, "walk"), from = a - 1, to = b + 2, rings = []; for (let i = from; i < to; i += stepN) rings.push(ring(i)); rings.push(ring(to));
   // `deep`: cuántos aros lleva el tren adentro del salón. Pasados los primeros, que entran sesgados a la pared, no queda nada del túnel
   const rowOf = (i) => T.rows[(from + i * stepN + T.N) % T.N], deep = rings.map((_, i) => +inHall(rowOf(i).p.map((x, k) => x + rowOf(i).up[k] * 1.5), 1)); for (let i = 1; i < deep.length; i++) if (deep[i]) deep[i] += deep[i - 1]; for (let i = deep.length - 2; i >= 0; i--) if (deep[i]) deep[i] = min(deep[i], deep[i + 1] + 1);
   // qué gajos ya son salón se mide de antemano y en orden: `R.at` arma por altura, y comparado ahí adentro cada aro salía con su marco de boca
-  const midOf = (i, j) => [0, 1, 2].map((q) => (rings[i][j][q] + rings[i + 1][j][q] + rings[i][j + 1][q] + rings[i + 1][j + 1][q]) / 4), opens = rings.slice(1).map((_, i) => Array.from({ length: n }, (_, j) => deep[i] > 4 || (!light && inHall(midOf(i, j), 0.985))));
+  const midOf = (i, j) => [0, 1, 2].map((q) => (rings[i][j][q] + rings[i + 1][j][q] + rings[i][j + 1][q] + rings[i + 1][j + 1][q]) / 4), opens = rings.slice(1).map((_, i) => Array.from({ length: n }, (_, j) => deep[i] > 4 || (!light && clearOfWall(midOf(i, j)))));
   // por donde entra el túnel de luz la roca es la misma de afuera
   const crag = (p) => G.craggy(p[0], p[1]);
   // las puntas que salen al cerro por un portal: el forro empieza ya adentro, y su cuello lo une con la cara
@@ -287,7 +294,8 @@ function tunnel(R0, V, [a, b]) {
     cuff(R, light, V, M, (k) => { const a = k < 0 ? -0.12 * Math.PI : k > 24 ? 1.12 * Math.PI : k / 24 * Math.PI; return on(flip ? Math.PI - a : a); }, railInk(V, M.o), true); }
   // EL REMATE del túnel de luz: del forro a la orilla del tubo, del color de la cueva, para que por el lado no se vea la peña de afuera
   if (light) for (const [i, go] of [[0, 1], [rings.length - 1, -1]]) {
-    if (!G.lit[(from + i * stepN + T.N) % T.N]) continue; let k = i; while (rings[k + go] && rings[k].some((p) => G.height(p[0], p[1]) < p[2] + 0.5)) k += go; if (go > 0) first = k; else last = k;
+    if (!G.lit[(from + i * stepN + T.N) % T.N]) continue;
+    const k = go > 0 ? first : last;
     const H = I.holo, F = frameOf(rowOf(k)), A = rings[k], O = [...A, ...[1, 2, 3, 4, 5].map((e) => A[n].map((x, q) => mix(x, A[0][q], e / 6)))], my = (H.upM - H.lowM) / 2, eye = rowOf(min(rings.length - 1, max(0, k + go * 3))).p;
     const rim = O.map((p) => { const d = p.map((x, q) => x - F.p[q]), y = d.reduce((t, x, q) => t + x * F.s[q], 0), z = d.reduce((t, x, q) => t + x * F.up[q], 0) - my, a = Math.atan2(z / (H.upM + H.lowM) * 2, y / H.halfM); return put(F, [0, cos(a) * (H.halfM + 0.06), my + sin(a) * ((H.upM + H.lowM) / 2 + 0.06)]); });
     R.at(F.p[2], () => O.forEach((p, j) => { const m = (j + 1) % O.length; face(R, light, [p, O[m], rim[m], rim[j]], pick(railInk(V, p), floor(j / 3)), eye); }));
@@ -297,12 +305,12 @@ function tunnel(R0, V, [a, b]) {
   rings.forEach((A, i) => {
     const B = rings[i + 1]; if (!B || i < first || i >= last) return;
     R.at(A[0][2], () => {
-      for (let j = 0; j < n; j++) { const P = [A[j], B[j], B[j + 1], A[j + 1]], m = midOf(i, j), open = opens[i][j], eye = T.rows[(from + i * stepN + T.N) % T.N].p; if ((G.height(m[0], m[1]) > m[2] || light && inPorch(V, m)) && !open && (light || !openings(m))) if (!light && crag(eye)) stone(P, i + j); else if (light) tiled(R, light, [[A, i, j], [B, i + 1, j], [B, i + 1, j + 1], [A, i, j + 1]].map(([r, e, k]) => [...r[k], runs[e], max(0, min(1, 1.12 - 1.24 * k / n)) * many]), railInk(V, eye), from, eye, (p) => inHall(p, 1.006) || openings(p)); else rockFace(P, floor(rnd(i, j) * 9), eye); }   // sólo donde hay cerro, y cortado al ras de la pared del salón
+      for (let j = 0; j < n; j++) { const P = [A[j], B[j], B[j + 1], A[j + 1]], m = midOf(i, j), open = opens[i][j], eye = T.rows[(from + i * stepN + T.N) % T.N].p; if ((G.height(m[0], m[1]) > m[2] || light && inPorch(V, m)) && !open && (light || !openings(m))) if (!light && crag(eye)) stone(P, i + j); else if (light) tiled(R, light, [[A, i, j], [B, i + 1, j], [B, i + 1, j + 1], [A, i, j + 1]].map(([r, e, k]) => [...r[k], runs[e], max(0, min(1, 1.12 - 1.24 * k / n)) * many]), railInk(V, eye), from, eye, (p) => clearOfWall(p) || openings(p)); else rockFace(P, floor(rnd(i, j) * 9), eye); }   // sólo donde hay cerro, y cortado al ras de la pared del salón
       const F0 = T.rows[(from + i * stepN + T.N) % T.N].p, room = deep[i] > 2;
       if (room) return;
-      if (light) tiled(R, light, [[A[0], i, 0], [A[n], i, 3], [B[n], i + 1, 3], [B[0], i + 1, 0]].map(([p, e, t]) => [...p, runs[e], 50 + t]), railInk(V, F0), from, F0, (p) => inHall(p, 1.006)); else if (crag(F0)) stone([A[0], A[n], B[n], B[0]], i); else rockFace([A[0], A[n], B[n], B[0]], 0, F0);
+      if (light) tiled(R, light, [[A[0], i, 0], [A[n], i, 3], [B[n], i + 1, 3], [B[0], i + 1, 0]].map(([p, e, t]) => [...p, runs[e], 50 + t]), railInk(V, F0), from, F0, clearOfWall); else if (crag(F0)) stone([A[0], A[n], B[n], B[0]], i); else rockFace([A[0], A[n], B[n], B[0]], 0, F0);
       // el canto del piso donde sale al salón: sin él quedaba una rendija entre el piso y la pared
-      if (light && deep[min(rings.length - 1, i + 2)] + deep[max(0, i - 2)]) for (const e of [0, 0.5]) { const [a, b] = [0, n].map((k) => A[k].map((x, q) => mix(x, B[k][q], e))), m = a.map((x, q) => (x + b[q]) / 2), go = rowOf(i).f, back = deep[min(rings.length - 1, i + 2)] ? 3 : -3; lining(R, light, [a, b, ...[b, a].map((p) => [p[0], p[1], p[2] - 0.7])], pick(railInk(V, F0), 3), [m[0] + go[0] * back, m[1] + go[1] * back, m[2]], (p) => inHall(p, 1.004)); }
+      if (light && deep[min(rings.length - 1, i + 2)] + deep[max(0, i - 2)]) for (const e of [0, 0.5]) { const [a, b] = [0, n].map((k) => A[k].map((x, q) => mix(x, B[k][q], e))), m = a.map((x, q) => (x + b[q]) / 2), go = rowOf(i).f, back = deep[min(rings.length - 1, i + 2)] ? 3 : -3; lining(R, light, [a, b, ...[b, a].map((p) => [p[0], p[1], p[2] - 0.7])], pick(railInk(V, F0), 3), [m[0] + go[0] * back, m[1] + go[1] * back, m[2]], clearOfWall); }
       for (let k = 0; k < N.stars; k++) { const j = 1 + floor(rnd(i, k, 3) * (n - 2)), P = A[j].map((x, q) => mix(x, B[j][q], rnd(i, k, 5))), r = T.rows[(from + i * stepN + T.N) % T.N].p, C = [r[0], r[1], r[2] + 1.5]; R.glow(P.map((x, q) => mix(x, C[q], 0.1)), N.starM * (0.55 + rnd(i, k, 6)), pick(K.stars, k + i)); }
       if (i % 4 === 2) { const p = A[n / 2]; if (!opens[i][n / 2] && !inHall(p, 1.03) && !openings(p) && G.height(p[0], p[1]) > p[2] + 0.4) piece(R, null, turned(rnd(i, 1) * TAU, [p[0], p[1], p[2] - 0.05]), (R) => creature(R, I.creatures.murcielago, K, 1.5), { pixel: "fauna" }); }
     });
@@ -320,66 +328,118 @@ function waters(R, V, t) {
     if (!R.shadow) R.at(z + 2, () => { for (let i = 0; i < round(B.n * k); i++) { const q = (t / B.lifeS + i / B.n / k) % 1, a = rnd(i, 5, f) * TAU, r = w * 0.4 * rnd(i, 6, f) + q * 1.4 * k; R.puff([u + cos(a) * r * 1.2, v + sin(a) * r * 0.7, z + 0.3 + q * B.riseM * k], mix(...B.sizeM, q) * k, I.waterLook.foam, B.alpha * min(1, q * 5) * (1 - q)); } });
   });
 }
-/** LOS AROS del túnel de luz: los que lo proyectan, uno cada tantos metros mientras va por fuera del cerro. El primero es la puerta. */
-/** EL MARCO DE PEÑA por donde el túnel de luz entra al cerro: cuadros de la misma roca, pegados al tubo por dentro y a la cara del acantilado por fuera,
- *  así no queda ni una rendija alrededor. */
+/** Los umbrales comparten el contorno con el corte del terreno. La gruta
+ * desemboca directamente en el salón, sin un tramo de túnel intermedio. */
 function collar(R, V, G) {
-  if (!isMesh(R)) return; const I = V.isle, H = I.holo, T = coasterTrack(V), W = I.walk.tunnel, mid = (H.upM - H.lowM) / 2, tall = (H.upM + H.lowM) / 2;
-  const lit = mouths(V).find((M) => M.full); if (lit) stoneRim(R, V, G, lit.f, lit.at, lit.range, lit.count, 0);
-  // los demás no llevan marco: sólo su umbral
-  for (const M of mouths(V)) if (M.built) sill(R, V, M, rockLight(V));
-  // y el de la boca que va a la gruta de la cascada, abierta de par en par
-  const t = G.trails.find((q) => q.well).rows, first = t.findIndex((r) => r.kind === "tunnel"), ring = (q) => (a, k) => { const x = (a < 0 ? 1 : a > Math.PI ? -1 : cos(a)) * (W.halfM + k); return [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2] - 0.1 + (a < 0 ? a : a > Math.PI ? Math.PI - a : sin(a)) * (W.heightM + k)]; }, q = t[first];
-  // hacia adentro, el primer punto que ya es salón: ahí termina la peña y empieza el turquesa, en todo el arco
-  const MOUTH = -0.6, far = (x) => (x[0] - q.p[0]) * q.f[0] + (x[1] - q.p[1]) * q.f[1], K = I.inks, shell = shellOf(V, I.grotto), light = evenLight(rockLight(V)), eye = [q.p[0], q.p[1], q.p[2] + 1.8], within = (p) => { let d = -4; while (d < 4 && !shell.inside([p[0] + q.f[0] * d, p[1] + q.f[1] * d, max(p[2], I.grotto.floorM + 0.1)], 0.985)) d += 0.05; if (d >= 4) return null; return [p[0] + q.f[0] * d, p[1] + q.f[1] * d, p[2]]; };
-  stoneRim(R, V, G, [...q.f, 0], ring(q), [-0.28, Math.PI + 0.28], 11, (a, k) => within(ring(q)(a, k)), { toM: MOUTH, far, paint: (P, a, b) => tiled(R, light, P.map((p, i) => [...p, (far(p) - MOUTH) / TILE, max(0, min(Math.PI, i === 0 || i === 3 ? a : b)) / Math.PI * tilesOf(W.halfM, W.heightM)]), K.jade, 7, eye) });
-  // y su piso, por debajo de las tablas: de la cara de la peña a donde empieza el salón
-  const n = 10, deep = 6, STEP_M = MOUTH_ROWS * 0.5 + 0.06, edge = [0.02, Math.PI - 0.02].map((a) => min(0, G.faceAt(ring(q)(a, 0), [...q.f, 0]) ?? -3.6) - 0.2), w = W.halfM + 0.05;
-  const g = Array.from({ length: n + 1 }, (_, i) => { const x = mix(w, -w, i / n), o = [q.p[0] + q.s[0] * x, q.p[1] + q.s[1] * x, q.p[2] + 0.5], d0 = mix(edge[0], edge[1], i / n), d1 = STEP_M; return Array.from({ length: deep + 1 }, (_, j) => { const d = j < 2 ? mix(d0, MOUTH, j / 2) : mix(MOUTH, max(MOUTH, d1), (j - 2) / (deep - 2)), r = t[max(0, min(first + MOUTH_ROWS, first + round(d / 0.5)))]; return [o[0] + q.f[0] * d, o[1] + q.f[1] * d, r.p[2] - (j === deep ? 0.005 : 0.14)]; }); });
-  // (de la línea del marco para adentro, del mismo color que las paredes)
-  R.at(1, () => { for (let i = 0; i < n; i++) for (let j = 0; j < deep; j++) { const P = [g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j]]; if (far(P[1]) > MOUTH + 0.01) face(R, light, P, pick(K.jade, floor(rnd(i >> 1, j >> 1, 17) * 9)), eye); else R.poly(P, K.rock[(i >> 1) + (j >> 1) & 1]); } });
+  if (!isMesh(R)) return;
+  const light = rockLight(V), jade = evenLight(light), shell = shellOf(V, V.isle.grotto), paint = cliffPaint(R, V, blockAt(V, V.isle.cellM));
+  for (const M of mouths(V)) {
+    const eye = M.spot(0, M.highM * 0.4, M.back);
+    const inks = M.grotto ? V.isle.inks.jade : M.rail ? railInk(V, M.o) : inkAt(V, M.tube(0, 1));
+    // Un solo arco para la superficie de afuera, la pared de adentro y el
+    // corte. Las primeras y últimas puntas son los extremos de la losa.
+    // En un camino ascendente, el pie del arco nace en el tablero.
+    const rim = M.threshold >= 0 ? M.ring.slice(1, -1) : M.ring;
+    // La primera fila de cuadros llega entera al cambio de pendiente.
+    // Sólo al salir del último cuadro se funde la cara con la ladera.
+    const { W, H } = blocksOf(V);
+    const width = (Math.ceil((M.halfM + 0.25) / W - 0.5) + 0.5) * W;
+    const crown = Math.ceil((M.o[2] + M.highM + 0.25) / H) * H - M.o[2];
+    // Si la peña no alcanza a cubrir las esquinas, redondear todo el
+    // encuentro. Así la silueta sigue continua al pasar de un lado al otro.
+    const cover = min(...[-width, 0, width].map((x) => {
+      const [u, v, z] = M.spot(x, crown, M.face + 2 * W);
+      return G.height(u, v) - z;
+    }));
+    const curve = min(1, max(0, (H - cover) / H));
+    const arc = rim.map(([x, h], i) => {
+      const y = max(h, M.threshold);
+      const p = M.spot(x, y, M.face);
+      let end = M.tube(x, h);
+      if (M.grotto) {
+        let d = M.face;
+        while (d < 5 && !shell.inside(M.spot(x, max(y, V.isle.grotto.floorM + 0.1 - M.o[2]), d), 0.985)) d += 0.05;
+        end = M.spot(x, y, max(d, M.back));
+      }
+      // El borde se pierde en la ladera. Se hunde un poco dentro del cerro
+      // para que tampoco se abra una costura al mirarlo de lado.
+      const k = Math.min(i, rim.length - 1 - i) - (rim.length === M.ring.length ? 1 : 0);
+      const sx = k <= 6 ? Math.sign(x) * width : x * width / (M.halfM * Math.SQRT1_2);
+      const sy = k >= 6 ? crown : max(y, h * crown / (M.highM * Math.SQRT1_2));
+      const side = mix(sx, x * (1 + 0.65 / M.halfM), curve);
+      const top = min(M.roof, mix(sy, y + max(0, h) * 0.65 / M.highM, curve));
+      const edge = M.spot(side, top, M.face + 0.08);
+      const u = side * (1 + 0.8 / width), v = min(M.roof, top + max(0, h) * 0.8 / M.highM);
+      const depth = max(M.face + 0.15, (G.faceAt(M.spot(u, v, 0), M.f, 7) ?? M.back) + 0.35);
+      const outer = M.spot(u, v, depth);
+      outer[2] = min(outer[2], max(p[2], G.height(outer[0], outer[1]) - 0.1));
+      if (h > 0) outer[2] = max(outer[2], end[2] + 0.1);
+      return { p, end, edge, outer };
+    });
+    R.at(1, () => {
+      for (let i = 1; i < arc.length; i++) {
+        const a = arc[i - 1], b = arc[i];
+        tiled(R, M.grotto ? jade : light, [a.p, a.end, b.end, b.p].map((p) => lipTile(M, p)), inks, M.seed, eye);
+        paint(M, [a.p, b.p, b.edge, a.edge]);
+        paint(M, [a.edge, b.edge, b.outer, a.outer]);
+      }
+      // La falda exterior también llega al pie de la losa en ambas esquinas.
+      const foot = ([x, y, z]) => [x, y, z - V.isle.blockM[1]];
+      for (const { p, edge, outer } of [arc[0], arc.at(-1)]) {
+        paint(M, [p, edge, foot(edge), foot(p)]);
+        paint(M, [edge, outer, foot(outer), foot(edge)]);
+      }
+    });
+    sill(R, V, M, light, inks, paint);
+  }
 }
-/** Pinta un pedazo con los mismos cuadros y colores del cerro, para que no se le vea ninguna orilla. `rock`, si es de peña. */
-/** LA PARED DE LA GRUTA y su marco, que son una sola: los mismos cuadros, contados sobre la pared y no sobre el suelo, y con una sola cara. */
-const CRAG_N = [-0.97, -0.25, 0.1];
 /** Los tonos del zacate de la isla: el de abajo, el de arriba y el de las orillas. */
 const hillsideOf = (V) => { const K = V.isle.inks; return K._hillside ??= [...K.grass, ...K.high, ...K.fringe]; };
-function asCrag(R, V, P, inks = hillsideOf(V), level = null) {
-  const Q8 = blocksOf(V), [a, b, c] = P, x = [0, 1, 2].map((e) => b[e] - a[e]), y = [0, 1, 2].map((e) => c[e] - a[e]), n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], flat = level ?? Math.abs(n[2]) > 0.8 * hypot(...n), wall = WALL_D;
-  Q8.cut(P, flat ? TOP : wall, (Q, m) => { const ink = pick(inks, Q8.shade(flat ? TOP : wall, m)); for (let k = 1; k + 1 < Q.length; k++) R.skin([Q[0], Q[k], Q[k + 1]], [ink, ink, ink], [CRAG_N, CRAG_N, CRAG_N]); });
-}
-function asHill(R, V, P, n, rock = null) {
-  const Q8 = blocksOf(V), { zone } = groundOf(V), c = Q8.facing(n);
-  Q8.cut(P, c, (Q, m) => { const t = Q8.shade(c, m), ink = rock ? pick(rock, t) : Q8.melt(zone(m[0], m[1], m[2], 0.5).list.map(([p, w]) => [pick(p, t), w])); for (let k = 1; k + 1 < Q.length; k++) R.skin([Q[0], Q[k], Q[k + 1]], [ink, ink, ink], [n, n, n]); });
+/** El color de cada cuadro se lee del propio cerro. El corte y su entorno
+ * comparten las coordenadas, aunque se generen en hilos distintos. */
+function cliffPaint(R, V, block) {
+  const I = V.isle, grid = blocksOf(V), gates = mouths(V);
+  const walls = new Map(gates.map((m) => [m, grid.wall(m)]));
+  return (M, P, ground, normal = M.n) => {
+    const { axis, origin, paint } = walls.get(M);
+    paint(P, (Q, center) => {
+      const side = center[axis] - origin[axis], z = center[2];
+      if (ground && (Math.abs(side) > M.halfM + grid.W * 2.5 || z > M.o[2] + M.highM + grid.H * 2 || z < M.o[2] + M.threshold - grid.H * 1.5)) return ground(Q);
+      const i = floor((center[0] - I.cliff.u[0]) / I.cellM), j = floor((center[1] - I.cliff.v) / I.cellM);
+      const { ink } = block(i, j, max(I.landM, z), axis ? WALL_U : WALL_V);
+      for (let k = 1; k + 1 < Q.length; k++) R.skin([Q[0], Q[k], Q[k + 1]], [ink, ink, ink], [normal, normal, normal]);
+    });
+  };
 }
 /** EL UMBRAL de una boca: el canto derecho donde empieza su piso, el piso hasta el túnel y, si el sendero llega a nivel, la losa por debajo de sus últimas tablas. */
-function sill(R, V, M, light) {
-  const G = isleOf(V), n0 = M.f.map((x) => -x), walk = !M.sky && !M.rail, y = walk ? M.rise + 0.01 : M.floor, legs = y - 1.6, q = (x, y, d) => M.spot(x * M.halfM, y, d);
+function sill(R, V, M, light, inks, paint) {
+  const G = isleOf(V), n0 = M.f.map((x) => -x), y = M.threshold, legs = y - V.isle.blockM[1], q = (x, y, d) => M.spot(x * M.halfM, y, d);
   // lo de afuera —el canto y la losa por debajo del tablado— es del cerro: el piso de la cueva no se asoma
-  const X = V.isle.crag.turf, turf = M.o[0] > X[0] && M.o[1] > X[1] && M.o[0] < X[2] && M.o[1] < X[3] && M.o[2] > X[4], own = (P, n) => (turf ? asCrag(R, V, P) : asHill(R, V, P, n));   // (en esa ladera, los mismos cuadros de la pared)
+  const own = (P, n) => paint(M, P, null, n);
   R.at(1, () => {
-    own([q(-1, y, M.face), q(1, y, M.face), q(1, legs, M.face), q(-1, legs, M.face)], n0);
-    const low = walk ? -0.05 : 0, a = [-1, 1].map((x) => { const p = q(x, y, M.face); return [p[0], p[1], p[2] + low]; }), b = [1, -1].map((x) => { const p = M.tube(x * M.halfM, M.floor); return [p[0], p[1], p[2] + low]; }); { const w = round(2 * M.halfM / TILE), s = (p) => (M.local(p)[2] - M.face) / TILE; tiled(R, light, [...a, ...b].map((p, i) => [...p, s(p), 50 + (i === 0 || i === 3 ? w : 0)]), M.rail ? railInk(V, M.o) : inkAt(V, M.tube(0, 1)), M.seed, M.spot(0, 2, M.back)); }
+    paint(M, [q(-1, y, M.face), q(1, y, M.face), q(1, legs, M.face), q(-1, legs, M.face)]);
+    const a = [-1, 1].map((x) => q(x, y, M.face));
+    // En la gruta la primera fila ya viene girada. Compartir sus dos
+    // puntos con el suelo interior para cerrar la junta en todo el ancho.
+    const row = M.grotto && G.trails.find((t) => t.well).rows[M.seed + MOUTH_ROWS];
+    const b = [1, -1].map((x) => row
+      ? row.p.map((v, k) => v + (row.s[k] || 0) * x * (M.halfM + 0.1))
+      : M.tube(x * M.halfM, M.floor));
+    const w = row ? 4 : round(2 * M.halfM / TILE), s = (p, i) => row ? +(i >= 2) : (M.local(p)[2] - M.face) / TILE;
+    tiled(R, light, [...a, ...b].map((p, i) => [...p, s(p, i), 50 + (i === 0 || i === 3 ? w : 0)]), inks, M.seed, M.spot(0, 2, M.back));
+    // Tapar los costados del umbral hasta el pie del corte, sin que
+    // una esquina del suelo pueda subir por encima del canto recto.
+    for (const e of [-1, 1]) {
+      const top = b[e === 1 ? 0 : 1];
+      own([q(e, y, M.face), top, [top[0], top[1], top[2] - V.isle.blockM[1]], q(e, legs, M.face)], M.s.map((x) => x * e));
+    }
     if (!M.porch) return;
     const W1 = 0.88, d0 = M.face - M.porch, h = y - 0.07, step = G.trails.flatMap((t) => t.rows).map((r) => M.local(r.p)).filter(([x, k, d]) => Math.abs(x) < 1 && Math.abs(k - y) < 1.6 && Math.abs(d - d0) < 0.4)[0], hd = (d) => (d === d0 && step ? min(h, step[1] - 0.14) : h), A = [[-W1, M.face], [-W1, d0], [W1, d0], [W1, M.face]]; own([q(-W1, hd(d0), d0), q(W1, hd(d0), d0), q(W1, h, M.face), q(-W1, h, M.face)], M.up);
     // sus tres orillas, hasta donde está el zacate: ni hueco ni escalón a medias
-    for (let e = 0; e < 3; e++) for (let k = 0; k < 6; k++) { const [a, b] = [k / 6, (k + 1) / 6].map((t) => A[e].map((x, i) => mix(x, A[e + 1][i], t))), top = ([x, d]) => { const p = q(x, mix(hd(d0), h, (d - d0) / M.porch), d); return [p[0], p[1], max(p[2], G.height(p[0], p[1]))]; }; own([q(a[0], legs, a[1]), q(b[0], legs, b[1]), top(b), top(a)], e === 1 ? n0 : M.up); }
+    for (let e = 0; e < 3; e++) for (let k = 0; k < 6; k++) { const [a, b] = [k / 6, (k + 1) / 6].map((t) => A[e].map((x, i) => mix(x, A[e + 1][i], t))), top = ([x, d]) => q(x, mix(hd(d0), h, (d - d0) / M.porch), d); own([q(a[0], legs, a[1]), q(b[0], legs, b[1]), top(b), top(a)], e === 1 ? n0 : M.up); }
   });
 }
-/** Un marco de bloques de peña alrededor de una boca: `at(ángulo, cuánto afuera de ella)`; `f`, hacia adentro del cerro; `deep(ángulo, cuánto)`, el arco de adentro donde termina el grueso de la peña. */
-function stoneRim(R, V, G, f, at, [from, to], n, deep, inside) {
-  const mix3 = (a, b, k) => a.map((x, q) => x + (b[q] - x) * k), K = V.isle.inks, wide = [-0.04, 0.75, 1.7], own = (P, n) => (deep ? asCrag(R, V, P) : asHill(R, V, P, n, hillsideOf(V))), N = n * 3, side = [-f[0], -f[1], 0.1], turn = (i) => from + (to - from) * i / N;
-  // (donde el cerro ya no da la cara, al pie de un costado, el marco sigue a la hondura de lo que tiene al lado)
-  const rows = wide.map((k, w) => Array.from({ length: N + 1 }, (_, i) => { const p = at(turn(i), k); let d = null; for (let j = 0; deep ? d === null && j < 9 : !j; j++) d = G.faceAt(at(turn(i < N / 2 ? i + j : i - j), k), f); return d === null ? null : p.map((x, q) => x + f[q] * (d - (w === 2 ? 0 : 0.14))); }));
-  // la orilla de adentro va pareja: lo más salido de sus vecinos y promediado, así que siempre queda delante del cerro y sin escalones
-  if (deep) for (const w of [0, 1]) { const D = rows[w].map((p, i) => p && f.reduce((t, x, q) => t + (p[q] - at(turn(i), wide[w])[q]) * x, 0)), win = (L, i, go) => go(L.slice(max(0, i - 3), i + 4).filter((x) => x !== null)), low = D.map((d, i) => d === null ? null : win(D, i, (l) => min(...l))); rows[w] = rows[w].map((p, i) => { if (!p) return p; const d = win(low, i, (l) => l.reduce((a, b) => a + b) / l.length), o = at(turn(i), wide[w]); return o.map((x, q) => x + f[q] * d); }); }
-  // por dentro, el grueso de la peña
-  if (deep) rows.unshift(rows[0].map((p, i) => p && deep(turn(i), -0.03)));
-  R.at(1, () => { for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < N; i++) { const P = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]; if (P.some((p) => !p)) continue; const nn = side; if (deep && !j) { const cell = (k) => [mix3(P[0], P[3], k), mix3(P[1], P[2], k)]; // el color llega a una misma línea en todo el arco (`inside.toM`); lo que la peña de un costado sale de más es peña, como la de afuera
-      const span = (a, b) => { const x = inside.far(a), y = inside.far(b); return x - y < 1e-3 ? 1 : max(0, min(1, (x - inside.toM) / (x - y))); }, k0 = span(P[0], P[3]), k1 = span(P[1], P[2]), M = [mix3(P[0], P[3], k0), mix3(P[1], P[2], k1)];
-      for (let k = 0; k < 4; k++) inside.paint([mix3(P[0], M[0], k / 4), mix3(P[1], M[1], k / 4), mix3(P[1], M[1], (k + 1) / 4), mix3(P[0], M[0], (k + 1) / 4)], turn(i), turn(i + 1));
-      if (k0 < 1 || k1 < 1) own([M[0], M[1], P[2], P[3]], nn); continue; } own(P, nn); } });
-}
+/** Los aros de luz conservan su sección circular dentro del arco de roca. */
 function hoops(R, V) {
   const H = V.isle.holo, T = coasterTrack(V), G = isleOf(V), mid = (H.upM - H.lowM) / 2, tall = (H.upM + H.lowM) / 2, n = 18;
   for (let m = H.fromM, i = 0; m < H.toM; m += H.hoopEveryM, i++) {
@@ -451,13 +511,16 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
     if (part === "land") return;
     // adentro de los cerros: en el hilo aparte es otro pedido, que se hace al acercarse
     if (!R.shadow && (!part || part === "inside")) { insides(R, V); if (isMesh(R)) for (const c of isleOf(V).caves) tunnel(R, V, c); }
+    if (!R.shadow && isMesh(R) && (!part || part === "inside")) liftRails(R, V);
     if (part === "inside") return;
     trackWork(R, V, T); station(R, V);
   }
   if (part && part !== "live") return;
-  // las hojas de los dos portones de arriba: la de la isla, de caña; la de la feria se abre con la salida
-  if (!R.shadow) for (const g of forkGates(V)) gateLeaves(R, g, { z: V.landing.bridge.hM, k: M ? gateK(M, g.key === "isle" ? "isle" : "out") : 0, key: `iriria:${g.key}`, ink: GATE[g.key === "isle" ? "in" : "out"].board, wM: V.landing.bridge.wM });
+  // las hojas del portón de arriba, el que da a la feria, y las de los dos del final de los pasillos (`domain/isleExits.js`)
+  if (!R.shadow) for (const g of forkGates(V)) gateLeaves(R, g, { z: V.landing.bridge.hM, k: M ? gateK(M, "out") : 0, key: `iriria:${g.key}`, ink: GATE.out.board, wM: V.landing.bridge.wM });
+  if (!R.shadow) { const near = LIVE.walkers(); for (const g of exitGates()) gateLeaves(R, g, { z: g.p[2], k: exitOpen(g, near), key: "salida", ink: GATE.out.board }); }
   if (!R.shadow) { waters(R, V, t); mist(R, V, t); campfire(R, V, t); houseLive(R, V, t); vines(R, V, t); animals(R, V, t, night); flyers(R, V, t, night); }
+  if (!R.shadow && isMesh(R)) liveLifts(R, V, t);
   const front = trainCar(V, M, 0), Lt = V.trainLamp;
   if (!R.shadow && night > 0 && A) for (let i = 0; i <= V.cars; i += Lt.every) { const p = trainCar(V, M, i).p, [x, y] = R.ground(p[0], p[1]); LIVE.emitLight(`${A.id}:tren${i}`, { x, y, r: Lt.radiusM * R.ppm, rgb: LIVE.hexRgb(Lt.ink), heightM: p[2] + 2.4, intensity: Lt.intensity * night, soft: true, baseM: LIVE.deckZ() }); }
   // LA DANTA que lleva el tren: la que Duwàlök curó
@@ -560,7 +623,13 @@ export const stationRails = (R, V) => station(R, V);
 function station(R, V) {
   const I = V.inks, S = V.coaster.station, K = V.isle.inks, [u0, u1] = S.u, mid = (u0 + u1) / 2, len = u1 - u0, [v0, v1] = S.v, back = S.backM;
   const [a0, , a1, a3] = V.gates.rectM, G = V.gates, g = 1.4 + 0.24;
-  R.at(1, () => { const y = V.gates.rectM[1]; rail(R, [[G.in[0] - g, y], [a0, y]], 1, 0, I.trim); rail(R, [[a0, G.out[1] + g], [a0, a3]], 1, 0, I.trim); rail(R, [[G.in[0] + g, y], [a1, y], [a1, a3]], 1, 0, I.trim); });
+  R.at(1, () => {
+    const y = G.rectM[1];
+    rail(R, [[G.in[0] - g, y], [a0, y], [a0, G.out[1] - g]], 1, 0, I.trim);
+    // El retorno del lado de la salida cierra el canto del tablado junto al cerro.
+    // El puente a la isla pasa por encima. Las dos curvas del tren quedan libres.
+    rail(R, [[a0, G.out[1] + g], [a0, a3], [a1, a3], [a1, y], [G.in[0] + g, y]], 1, 0, I.trim);
+  });
   R.at(S.hM, () => { R.box(mid, (v0 + v1) / 2, 0, S.hM, len, v1 - v0, { top: I.platform, side: I.platformSide }); weave(R, [u0, v1], [u1, v1], 0.15, S.hM - 0.35, [0, 1], round(len / 0.7), I.weave); weave(R, [u0, v0], [u1, v0], 0.15, S.hM - 0.35, [0, -1], round(len / 0.7), I.weave); });
   exitWay(R, V);
   // la baranda del andén de la feria: todo su borde y sus dos puntas, abierta en la escalera

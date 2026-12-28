@@ -6,6 +6,7 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { forest, inTree, isleOf } from "../domain/isle.js";
+import { STAIRS } from "../domain/stairLifts.js";
 import { WELL, HOUSE, houseBlocks, houseRoof } from "../domain/isleHouse.js";
 import { solidsNear, standsAt } from "../domain/isleFooting.js";
 import { FACING_OFFSET } from "./attractionContact.js";
@@ -26,6 +27,7 @@ function frameOf() {
 }
 /** El nivel del tablado, desde el que mide la isla sus altos. */
 export const isleLevel = () => { const f = frameOf(); return f ? W.groundZAt(f.A.x, f.A.y) + deckRise(f.A.x, f.A.y) : 0; };
+export const isleAngle = () => frameOf().rot;
 /** (x, y) px del mundo → [u, v] de la isla, y al revés. */
 export function toIsle(x, y) { const f = frameOf(); if (!f) return null; const dx = (x - f.A.x) / ppm, dy = (y - f.A.y) / ppm; return [dx * f.c + dy * f.s, dy * f.c - dx * f.s]; }
 export function fromIsle(u, v) { const f = frameOf(); return [f.A.x + (u * f.c - v * f.s) * ppm, f.A.y + (u * f.s + v * f.c) * ppm]; }
@@ -60,11 +62,29 @@ export const isleWarm = () => warmed;
 /** Ir calculando la isla —su suelo y su monte— en los ratos libres, por pedacitos, mientras uno todavía escoge en el menú. */
 export function warmIsle() {
   if (warming) return; warming = true;
+  // No depender de cuadros ociosos: con el menú animado en un teléfono lento
+  // pueden pasar minutos sin que el navegador deje calcular todo el terreno.
+  if (typeof Worker !== "undefined") {
+    try {
+      const worker = new Worker(new URL("./isleWarm.worker.js", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }) => {
+        worker.terminate();
+        isleOf(V).loadTerrain(data);
+        warmed = 1;
+      };
+      worker.onerror = () => { worker.terminate(); warmInSlices(); };
+      return;
+    } catch { /* WebView sin hilos de módulos */ }
+  }
+  warmInSlices();
+}
+
+function warmInSlices() {
   const idle = globalThis.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 30));
   function* work() { const G = isleOf(V); yield; const [u0, v0, u1, v1] = G.box; for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u += 8) { for (let k = 0; k < 8; k++) G.height(u + k, v); warmed = (v - v0) / (v1 - v0 + 1); yield; } forest(V); warmed = 1; }
   // en un aparato lento nunca hay rato libre: pasado `WAIT_MS` se avanza igual, `SLICE_MS` a la vez
   const WAIT_MS = 100, SLICE_MS = 12, it = work(), next = () => idle(step, { timeout: WAIT_MS });
-  const step = (d) => { const until = performance.now() + (d.didTimeout ? SLICE_MS : 0); while (d.timeRemaining() > 3 || performance.now() < until) if (it.next().done) return; next(); };
+  const step = (d) => { const until = performance.now() + (d.didTimeout ? SLICE_MS : 0); do { if (it.next().done) return; } while (d.timeRemaining() > 3 || performance.now() < until); next(); };
   next();
 }
 
@@ -75,7 +95,19 @@ export function isleBed(x, y) {
 }
 
 /** ¿Se puede pisar (x, y) con los pies cerca de `z`? undefined si no es la isla. */
-export function isleFooting(x, y, z, body) { const p = onIsle(x, y); return p ? standsAt(...p, z - isleLevel(), body, RAIL_M) : undefined; }
+export function isleFooting(x, y, z, body) {
+  const p = onIsle(x, y);
+  if (!p) return;
+  const h = z - isleLevel();
+  // En silla se rueda hasta el descanso. El primer peldaño no se sube
+  // a fuerza de pasos diminutos ni se cae al caracol desde la casa.
+  if (state.player?.avatar?.wheelchair?.enabled && hypot(p[0] - WELL.at[0], p[1] - WELL.at[1]) < WELL.holeM) {
+    const f = isleOf(V).floorAt(...p, h);
+    if (h <= STAIRS.bottom[2] + 0.1 && f > STAIRS.bottom[2] + 0.1 ||
+        h >= STAIRS.top[2] - 0.1 && f < STAIRS.top[2] - 0.1) return false;
+  }
+  return standsAt(...p, h, body, RAIL_M, !!state.parkWalk?.trail);
+}
 /** EL ISLOTE pegado a la feria se pisa con el tablado: ¿estorban ahí su baranda (`islet.ring`, abierta en cada paso), una mata o una piedra? */
 export function isletFooting(x, y, body) {
   const p = toIsle(x, y), Y = I.islet; if (!p || !inIslet(W.FERIA?.[0], x, y)) return true;

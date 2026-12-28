@@ -139,7 +139,7 @@ function ringDeck(R, [A, B]) {
 }
 // LAS DOS DEL MARTILLO: una por cabina, con escalera en cada punta y un paso frente a cada puerta
 function twinDecks(R, V, L) {
-  const T = V.landing, a = V.bendDeg * Math.PI / 180, doors = hammerDoors(V).map(([p, q]) => [p, q].map((x) => x * Math.cos(a) + Math.sin(a) * V.cabM[2] * 0.45)), side = [doors[0][0] - 0.1, doors.at(-1)[1] + 0.1];
+  const T = V.landing, a = V.bendDeg * Math.PI / 180, doors = hammerDoors(V).map(([p, q]) => [p, q].map((x) => x * Math.cos(a) + Math.sin(a) * V.cabM[2] * 0.45)), side = [doors[0][0] - 0.3, doors.at(-1)[1] + 0.55];
   for (const e of [-1, 1]) {
     for (const l of L) stairs(R, { ...l, x: e * l.s[1] * twinV(V) });
     const g = { p: [0, e * (T.edgeM + T.depthM)], n: [0, e], a: e * Math.PI / 2 };
@@ -160,7 +160,7 @@ function landings(R, V) {
 export function rideLeaves(R, V, M) {
   const G = gatesOf(V); if (!G) return;
   // la casa del terror no espera turno: las suyas quedan abiertas
-  if (V.gates.isle) { for (const key of ["in", "out"]) gateLeaves(R, G[key], { z: key === "out" ? V.gates.outZ : 0, key, ink: GATE[key].board, k: M ? gateK(M, key) : 0 }); return; }
+  if (V.gates.isle) { for (const key of V.gates.trail ? ["in"] : ["in", "out"]) gateLeaves(R, G[key], { z: key === "out" ? V.gates.outZ : 0, key, ink: GATE[key].board, k: M ? gateK(M, key) : 0 }); return; }
   for (const key of ["in", "out"]) leaves(R, key, G[key], M ? gateK(M, key) : 0.85, GATE[key]);
 }
 /** Las dos puertas del juego, su cerca y su plataforma. Van en lo quieto. */
@@ -186,5 +186,6 @@ export function rideGates(R, V) {
   }
   landings(R, V);
   // `isle`: los del islote son de madera, bejuco y palma
-  for (const key of ["in", "out"]) if (V.gates.isle) isleGate(R, G[key], { text: GATE[key].text, z: key === "out" ? V.gates.outZ : 0 }); else arch(R, G[key], GATE[key]);
+  // el de salida de la Tuca Loca (`gates.trail`) no va aquí: queda al final de su muelle (`domain/isleExits.js`)
+  for (const key of V.gates.trail ? ["in"] : ["in", "out"]) if (V.gates.isle) isleGate(R, G[key], { text: GATE[key].text, z: key === "out" ? V.gates.outZ : 0 }); else arch(R, G[key], GATE[key]);
 }

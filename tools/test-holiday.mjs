@@ -152,3 +152,16 @@ test("El bastón de madera se lleva en la misma mano que el de caramelo", () => 
   selectGear(kit, { ...kit.gear, drum: true });
   assert.equal(kit.gear.staff, false);
 });
+
+test("la persona a pie, en su asiento y en el perfil queda lista aunque siga pendiente la cola del parque", async () => {
+  const { modelFor } = await import("../src/avatar/index.js");
+  const { preloadPlayer, playerReady, preparePlayer } = await import("../src/avatar/playerModels.js");
+  const player = { avatar: DEFAULT_AVATAR }, gear = { hat: "santa", drum: true };
+  preloadPlayer(player, gear);
+  preparePlayer(player, gear);
+  assert.ok(playerReady(player, gear));
+  for (const look of [player.avatar, dressForVilla(player.avatar, gear), dressForVilla(player.avatar, gear, true)]) {
+    assert.ok(modelFor(look)?.positions.length);
+  }
+  assert.ok(playerReady(null));
+});

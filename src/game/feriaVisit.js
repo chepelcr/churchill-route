@@ -61,7 +61,7 @@ export function mountRide(walk, footing = () => true) {
   walk.visit = {
     feria: true, id: A.id, kind: A.kind, ride, M, seat: null, side: null, may: null, rolling: false, gates: G, drive: !!S.drive, line: !!S.line,
     path: A.station ? [[...beyond(G.in, 0.4), V.standZ]] : [from, ...wayAround(V, rM, from, beyond(G.in, GATE_OUT), GATE_OUT, ok)], leg: { step: 0, h: V.standZ || 0 },
-    stage: "walk", elapsed: 0, k: 0, view: "seat", out: 0, inside: 0, look: { yaw: 0, pitch: 0 }, wait: { yaw: 0, pitch: 0 }, orbit: { yaw: 0, pitch: 0 }, start: { ...walk.actor },
+    stage: "walk", elapsed: 0, k: 0, view: "seat", out: 0, inside: 0, look: { yaw: 0, pitch: 0 }, wait: { yaw: 0, pitch: 0 }, orbit: { yaw: 0, pitch: 0 }, exit: { yaw: 0, pitch: 0, idleS: 9 }, start: { ...walk.actor },
     away: outsideYaw(ride, atan2(G.in.p[1], G.in.p[0]) + ride.rot),
   };
   walk.vx = walk.vy = 0; walk.isleZ = null;
@@ -76,7 +76,11 @@ function outsideYaw({ A, V }, yaw) {
   return yaw + 0.35;
 }
 
+/** Bajándose o caminando a la salida. */
+export const leavingRide = (trip) => trip?.stage === "away" || trip?.stage === "leave";
 export function lookFromRide(trip, dx, dy) {
+  // al bajarse y salir, el dedo gira la cámara alrededor de uno (`cameras/index.js → feriaPose`); quieta un rato, vuelve detrás
+  if (leavingRide(trip)) { const E = trip.exit; E.yaw -= dx * 0.008; E.pitch = clamp(E.pitch + dy * 0.007, -0.95, 0.9); E.idleS = 0; return; }
   const seat = trip.view === "seat" && !trip.fixed && trip.stage !== "walk", L = trip.stage === "walk" ? trip.wait : seat ? trip.look : trip.orbit;
   L.yaw = seat ? clamp(L.yaw - dx * 0.006, -2.4, 2.4) : L.yaw - dx * 0.008;
   L.pitch = clamp(L.pitch - dy * 0.005 * (seat ? 1 : -1), seat ? -1.1 : -0.35, seat ? 1.1 : 0.9);
@@ -177,15 +181,15 @@ export function updateFeriaVisit(walk, dt, want) {
     trip.k = max(0, trip.k - dt / RIDES.boardS);
     sit(walk, trip, F(), trip.k);
     if (!trip.k) { trip.stage = "away"; trip.leg = { step: 1, h: trip.stand[2] }; trip.rider = trip.basis = null; M.mine = null; }
-  } else if (atFork(trip) && (!trip.forked || trip.to !== "isla" || trip.leg.step < trip.path.length - 1 || gateK(M, "isle") > 0.6) && follow(walk, ride, trip.leg, trip.path, dt, RIDES.innerK * exitPace(trip))) {
+  } else if (atFork(trip) && follow(walk, ride, trip.leg, trip.path, dt, RIDES.innerK * exitPace(trip))) {
     dropFeriaVisit(walk);
     walk.footHeightM = 0; walk.cam = null; walk.checkPath = true;
     // en la otra estación, en el muelle de la Tuca Loca y en el puente colgante, los pies quedan en la isla
     const high = V.standZ || trip.isle || V.gates.outZ; if (high) { walk.isleZ = toWorld(ride, [0, 0, high])[2]; walk.footHeightM = walk.isleZ - floorAt(walk.actor.x, walk.actor.y); }
-    walk.lookYaw = walk.cameraFacing = trip.cam?.yaw ?? walk.actor.ang;
-    if (trip.cam && !trip.fixed) walk.handoff = { arm: trip.cam, k: 0 };
+    const arm = trip.shown || trip.cam; walk.lookYaw = walk.cameraFacing = arm?.yaw ?? walk.actor.ang;
+    if (arm && !trip.fixed) walk.handoff = { arm: { ...trip.cam, ...arm }, k: 0 };
     // y si la puerta da a un sendero, uno sigue caminando hasta donde ese sendero termina
-    const on = trip.isle ? V.landing.bridge.isle.trail : V.gates.trail; if (on) startTrail(walk, on);
+    const on = trip.isle ? V.landing.bridge.isle.trail : V.gates.trail; if (on) startTrail(walk, on, trip.exit.idleS);
     delete walk.visit;
     return true;
   }

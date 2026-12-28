@@ -46,8 +46,7 @@ const { bad, info } = await page.evaluate(async () => {
     if (still.length) bad.push(`${key} suena parado: ${still}`);
     if (v.call && !on.includes(v.call.sound)) bad.push(`${key} no toca lo suyo`);
     if (v.roll && !on.includes(v.roll.sound)) bad.push(`${key} no suena al rodar`);
-    const { engine, samples } = sfx.mix;
-    const motors = samples.filter((k) => k === "moto" || k === "carro").length + Number(engine >= 0.004);
+    const motors = Number(sfx.mix.engine >= 0.004);
     if (motors !== (v.motor === false ? 0 : 1)) bad.push(`${key}: ${motors} motores activos`);
   }
   if (!(await drive("turbo", (k) => k)).includes("veh_shift")) bad.push("el turbo no cambia de marcha");

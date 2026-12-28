@@ -1,12 +1,13 @@
 // LA ISLA DE LA MONTAÑA RUSA, sin navegador: senderos con baranda que no se tapan entre sí, animales que caminan sin saltar y que
 // salen a su hora, y sonidos distintos de día y de noche.
+import { trailLine } from "../src/domain/isleTrails.js";
 import { mouths } from "../src/domain/isleMouths.js";
 import { curtains, runVines } from "../src/domain/isleVines.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import AUDIO from "../src/assets/audio.json" with { type: "json" };
-import { crownAt, forest, isleOf, postHits, speakers, trackPosts, trunkAt } from "../src/domain/isle.js";
+import { crownAt, forest, isleOf, liftExit, postHits, speakers, trackPosts, trunkAt } from "../src/domain/isle.js";
 import { standsAt } from "../src/domain/isleFooting.js";
 import { animalAt, fauna } from "../src/domain/isleFauna.js";
 import { isleVoices } from "../src/game/isleSound.js";
@@ -176,7 +177,7 @@ test("ninguna piedra suelta queda atravesada en un sendero", () => {
 test("nadie se mete en una baranda: por todo sendero, medio cuerpo antes ya no se pisa", () => {
   const G = isleOf(V), W = V.isle.walk, gap = 0.6; let seen = 0;
   for (const t of G.trails) for (const [i, q] of t.rows.entries()) {
-    const hung = !q.pad && (q.kind === "ledge" || q.hung);
+    const hung = !q.pad && !liftExit(q, I) && (q.kind === "ledge" || q.hung);
     for (const e of [-1, 1]) {
       const at = (x) => [q.p[0] + q.s[0] * e * x, q.p[1] + q.s[1] * e * x, q.p[2]]; if (hung ? G.jointAt(...at(1)) || G.along(...at(1), W.halfM).some((o) => o.q.trail !== t) : !G.rails(t).at(i, e) || !(G.rails(t).at(i + 1, e) || G.rails(t).at(i - 1, e))) continue;
       seen++; for (let x = q.w + W.fence.outM - gap + 0.12; x < q.w; x += 0.1) assert.ok(G.railAt(...at(x), gap), `${t.id} fila ${i}: a ${x.toFixed(2)} m del centro se mete en la baranda`);
@@ -212,7 +213,7 @@ async function solidIsle() {
   for (const q of [...G.trails.flatMap((t) => t.rows), ...G.T.rows]) for (const a of [-4, 0, 4]) for (const b of [-4, 0, 4]) cell.add(key(q.p[0] + a, q.p[1] + b));
   return (solid = cloud((R) => { for (const part of ["still", "inside"]) coaster(R, { rM: 6, t: 0, ph: 0, V, part }); }, 0.25, (p, m) => m < 4 && !cell.has(key(p[0], p[1]))));
 }
-test("por todo sendero y todo túnel cabe el más alto con afro: ni travesaños, ni peña, ni oro, ni montaña encima de las gradas", async () => {
+test("por todo sendero y todo túnel cabe el más alto con afro y gorro: ni travesaños, ni peña, ni oro, ni montaña encima de las gradas", async () => {
   const G = isleOf(V), pts = await solidIsle(), cell = new Map(), key = (u, v) => Math.floor(u / 2) * 1000 + Math.floor(v / 2), hits = new Map();
   for (const t of G.trails) t.rows.forEach((q, i) => {
     // la cortina de lianas de la entrada escondida se atraviesa, y en una punta que no sigue hay una baranda
@@ -220,12 +221,53 @@ test("por todo sendero y todo túnel cabe el más alto con afro: ni travesaños,
     for (const a of [-2, 0, 2]) for (const b of [-2, 0, 2]) { const k = key(q.p[0] + a, q.p[1] + b); (cell.get(k) || cell.set(k, new Set()).get(k)).add(q); }
   });
   for (const [u, v, z, tag] of pts) for (const q of cell.get(key(u, v)) || []) {
-    const a = u - q.p[0], b = v - q.p[1], h = z - q.p[2]; if (h < 0.85 || h > I.walk.body.topM || Math.abs(a * q.f[0] + b * q.f[1]) > 0.3 || Math.abs(a * q.s[0] + b * q.s[1]) > 0.8) continue;
+    const a = u - q.p[0], b = v - q.p[1], h = z - q.p[2]; if (h < 0.85 || h > I.walk.body.hatM || Math.abs(a * q.f[0] + b * q.f[1]) > 0.3 || Math.abs(a * q.s[0] + b * q.s[1]) > 0.8) continue;
     hits.set(`${q.trail.id} ${q.i} (${q.kind}) ${tag}`, h.toFixed(1));
   }
-  // la copa de una mata y los pilotes de una unión, que chocan con quien camina, se miden en las otras pruebas
-  const bad = [...hits].filter(([k]) => !/^costa (218|219|220|221|222) /.test(k)); assert.equal(bad.length, 0, bad.slice(0, 20).map((x) => x.join(": ")).join("\n"));
+  assert.equal(hits.size, 0, [...hits].slice(0, 20).map((x) => x.join(": ")).join("\n"));
 });
+test("los pilotes llegan al suelo y ninguno atraviesa el rótulo de la gruta", async () => {
+  await import("./lib/viteish.mjs");
+  const { cloud } = await import("./lib/solidRig.mjs"), { trailsOf } = await import("../src/render/c2d/isleTrails.js");
+  const { signsOf } = await import("../src/domain/isle.js");
+  const sign = signsOf(V).find((s) => s.lines.join(" ") === "GRUTA DE LA CASCADA");
+  let feet = 0;
+  cloud((R) => {
+    R.line = (points, w) => {
+      const [u, v, z] = points[0], [x, y, top] = points.at(-1);
+      if (points.length !== 2 || Math.hypot(x - u, y - v) > 0.01 || top <= z) return;
+      if (w === I.walk.fence.postM * 1.25) {
+        feet++;
+        assert.ok(z <= G.height(u, v), `pilote flotante en ${u}, ${v}`);
+      }
+      const a = u - sign.p[0], b = v - sign.p[1];
+      if (top < sign.p[2] + 1.2 || z > sign.p[2] + 1.95 || Math.abs(a * sign.f[0] + b * sign.f[1]) > 1.45) return;
+      assert.ok(Math.abs(a * sign.s[0] + b * sign.s[1]) > 0.65, `poste frente a la gruta en ${u}, ${v}`);
+    };
+    trailsOf(R, V);
+  }, 1, () => true);
+  assert.ok(feet > 0);
+});
+
+test("en los cruces exteriores caben el gorro y el espesor del tablado o de las traviesas", () => {
+  const { body } = I.walk;
+  let crossings = 0;
+  for (const t of G.trails) for (const q of t.rows) {
+    if (q.well || q.kind === "ledge" || q.kind === "tunnel") continue;
+    const [u, v, z] = q.p;
+    for (const r of G.along(u, v, 2.4)) {
+      if (r.q.kind === "tunnel" || r.q.well || r.z - z <= 1 || r.q.trail === t && Math.abs(r.q.i - q.i) < 18) continue;
+      crossings++;
+      assert.ok(r.z - z - 0.13 >= body.hatM, `${t.id} debajo de ${r.q.trail.id} en ${q.p}`);
+    }
+    for (const r of G.near(u, v, 2.05)) {
+      const h = G.T.rows[r.i].p[2] - z;
+      if (h > 0 && !G.inside[r.i]) assert.ok(h - 0.5 >= body.hatM, `vía sobre ${t.id} en ${q.p}`);
+    }
+  }
+  assert.ok(crossings > 0);
+});
+
 test("al tren no se le mete nada en el paso: ni las jícaras de luz, ni pilotes, ni travesaños", async () => {
   const { inTrain, podsOf } = await import("../src/domain/isle.js"), G = isleOf(V), bad = []; let n = 0;
   for (const [u, v, z, tag] of await solidIsle()) if (/tubo|cara/.test(tag) && G.near(u, v, 2).length && inTrain(V, [u, v, z], null, -0.15)) { n++; const near = G.near(u, v, 3).sort((a, b) => a.d - b.d)[0]; if (v > V.coaster.deckV) bad.push(`${tag} en ${[u, v, z].map((x) => x.toFixed(1))} (fila ${near.i})`); }
@@ -261,7 +303,7 @@ test("la isla está cerrada con senderos: de cualquiera se llega caminando a tod
   for (let k = 0; k < list.length; k++) {
     const [i, j, z] = list[k]; near.add(`${Math.round(i * st)},${Math.round(j * st)},${Math.round(z)}`);
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const u = (i + a) * st, v = (j + b) * st; if (!standsAt(u, v, z, 0.45, 0.6)) continue;
+      const u = (i + a) * st, v = (j + b) * st; if (!standsAt(u, v, z, 0.45, 0.6, true)) continue;   // (con los portones de salida abiertos)
       const h = G.floorAt(u, v, z), c = key(i + a, j + b, h); if (Math.abs(h - z) > 0.6 || seen.has(c)) continue; seen.add(c); list.push([i + a, j + b, h]);
     }
   }
@@ -273,17 +315,49 @@ test("la isla está cerrada con senderos: de cualquiera se llega caminando a tod
   assert.ok(list.length * st * st > 4800, `se camina poco: ${(list.length * st * st).toFixed(0)} m²`);
 });
 
+test("desde la falda se llega a la fogata y la arena de la lagunita sin entrar a la casa", async () => {
+  const { inHouse } = await import("../src/domain/isleHouse.js"), { pondOut } = await import("../src/domain/islePond.js");
+  const [u0, v0, z0] = G.trails.find((t) => t.id === "falda").rows[0].p;
+  const seen = new Set(), list = [[0, 0, z0]], step = 0.25;
+  let fire = Infinity, pond = Infinity;
+  for (const [i, j, z] of list) {
+    const u = u0 + step * i, v = v0 + step * j;
+    fire = Math.min(fire, Math.hypot(u - I.campfire.at[0], v - I.campfire.at[1]));
+    if (z >= I.spring.zM) pond = Math.min(pond, pondOut(I.spring, u, v));
+    if (fire < I.campfire.logsM && pond < I.spring.bankM + 0.4) break;
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      const x = u0 + a * step, y = v0 + b * step, k = a * 1000 + b;
+      if (seen.has(k) || Math.hypot(a, b) * step > 26 || inHouse(x, y)) continue;
+      const h = G.floorAt(x, y, z);
+      if (Math.abs(h - z) > I.stepM || !standsAt(x, y, z, 0.45, 0.6)) continue;
+      seen.add(k); list.push([a, b, h]);
+    }
+  }
+  assert.ok(fire < I.campfire.logsM, `a ${fire} m del fuego`);
+  assert.ok(pond >= 0 && pond < I.spring.bankM + 0.4, `a ${pond} m del agua`);
+});
+
+test("el gálibo incluye el afro, el gorro de Navidad y el marco de la puerta", async () => {
+  const { normalizeAvatar, DEFAULT_AVATAR, carveAvatar, TUNING, statureOf } = await import("../src/avatar/index.js");
+  const { dressForVilla } = await import("../src/avatar/holiday.js");
+  const base = normalizeAvatar({ ...DEFAULT_AVATAR, height: 2, weight: 2, hair: { style: "afro", color: "#222222" } });
+  const look = dressForVilla(base, { hat: "santa" }), model = carveAvatar(look);
+  const height = TUNING.gait.scale.walkTopM * statureOf(look) * model.tall / model.crown;
+  assert.ok(height > I.walk.body.topM && height + 0.1 < I.walk.body.hatM, `con gorro mide ${height} m`);
+  assert.ok(I.house.doorM[1] - 0.25 - 0.06 >= I.walk.body.hatM);
+});
+
 test("a la casa de la cumbre se entra de pie, y adentro nadie mete la cabeza en el techo", async () => {
   const { HOUSE: H, coneR, doorOpen, houseBlocks, houseRoof } = await import("../src/domain/isleHouse.js"), B = I.walk.body, a = H.doorDeg * Math.PI / 180;
   const at = (out, off = 0) => [H.at[0] + Math.cos(a) * out - Math.sin(a) * off, H.at[1] + Math.sin(a) * out + Math.cos(a) * off];
-  assert.ok(H.doorM[1] > B.topM + 0.3, `la puerta mide ${H.doorM[1]} m y la persona más alta ${B.topM}`);
+  assert.ok(H.doorM[1] > B.hatM + 0.3, `la puerta mide ${H.doorM[1]} m y la persona más alta ${B.hatM}`);
   assert.ok(H.doorM[0] / 2 > B.headM + 0.3, "no cabe la cabeza a lo ancho");
   let z = G.height(...at(8.4));   // (del patio de la fogata para adentro)
   for (let r = 8.4; r > 1.8; r -= 0.2) { z = G.floorAt(...at(r), z); assert.ok(standsAt(...at(r), z, 0.4, 0.45), `no se pasa a ${r.toFixed(1)} m del centro`); }
   assert.ok(Math.abs(z - H.floorM) < 0.1);
   // por la pared no se entra, y donde se para alguien el techo le queda encima
   assert.ok(!standsAt(...at(-H.rM + 0.2), H.floorM, 0.4, 0.45));
-  for (let r = 0; r < H.rM; r += 0.2) for (let k = 1; k < 12; k++) { const p = [H.at[0] + r * Math.cos(a + k / 12 * 6.283), H.at[1] + r * Math.sin(a + k / 12 * 6.283)]; if (standsAt(...p, H.floorM, 0.4, 0.45)) assert.ok(houseRoof(...p) > B.topM, `el techo a ${r}`); }
+  for (let r = 0; r < H.rM; r += 0.2) for (let k = 1; k < 12; k++) { const p = [H.at[0] + r * Math.cos(a + k / 12 * 6.283), H.at[1] + r * Math.sin(a + k / 12 * 6.283)]; if (standsAt(...p, H.floorM, 0.4, 0.45)) assert.ok(houseRoof(...p) > B.hatM, `el techo a ${r}`); }
   assert.ok(coneR(0) > coneR(3)); assert.equal(doorOpen(...at(12)), 0); assert.equal(doorOpen(...at(H.rM)), 1);
   assert.ok(houseBlocks(...at(-H.rM + 0.5), 1.5) && !houseBlocks(...at(H.rM - 0.6), 1.5));
 });
@@ -366,4 +440,312 @@ test("ningún sendero de la isla queda sin ambiente, ni detrás de la montaña",
     assert.ok(r.list.some(q => q.level > 0.12), trail.id + " " + p);
   }
   assert.ok(far > 0);
+});
+
+test("por los portones de salida de la montaña rusa y de la Tuca Loca se sale, y no se entra", async () => {
+  const { standsAt } = await import("../src/domain/isleFooting.js"), { exitGates, exitOpen } = await import("../src/domain/isleExits.js");
+  assert.deepEqual(exitGates().map((g) => g.id).sort(), ["muelle", "salida"]);
+  for (const g of exitGates()) {
+    for (let e = -1.1; e <= 1.1; e += 0.1) assert.ok(!standsAt(g.p[0] - g.n[1] * e, g.p[1] + g.n[0] * e, g.p[2], 0.4, 0.45), `${g.id}: se cuela a ${e.toFixed(1)} m del centro`);
+    for (let d = -3; d <= 2; d += 0.2) assert.ok(standsAt(g.p[0] + g.n[0] * d, g.p[1] + g.n[1] * d, g.p[2], 0.4, 0.45, true), `${g.id}: no se sale (${d.toFixed(1)})`);
+    const at = (d) => [[g.p[0] + g.n[0] * d, g.p[1] + g.n[1] * d, g.p[2]]];
+    assert.equal(exitOpen(g, at(-1.5)), 1); assert.equal(exitOpen(g, at(0.8)), 1); assert.equal(exitOpen(g, at(2.2)), 0); assert.equal(exitOpen(g, []), 0);
+  }
+});
+
+test("los salvaescaleras llegan a piso firme y libran las gradas, la losa, el tren y el teleférico", async () => {
+  await import("./lib/viteish.mjs");
+  const { cutter } = await import("../src/render/c2d/isleTrails.js");
+  const { LIFTS, STAIRS, liftProgress } = await import("../src/domain/stairLifts.js");
+  const { WELL, WELL_END, wellGap } = await import("../src/domain/isleHouse.js");
+  const sky = cutter(V, "land"), roof = cutter(V, "room");
+  for (const L of LIFTS) {
+    for (const [x, y, z] of [L.bottom, L.top]) {
+      assert.ok(Math.abs(G.floorAt(x, y, z) - z) < 0.01 && standsAt(x, y, z, 0.45, 0.6), L.hall);
+    }
+    const { radius, halfWidth, halfLength } = L.deck, B = I.walk.body;
+    const opening = L.secret ? I.passage.rM : WELL.holeM;
+    assert.ok(Math.hypot(radius + halfWidth, halfLength) < opening - 0.15);
+    assert.ok(radius + B.headM < opening && radius - B.headM > L.deck.guide + 0.12);
+    let last = 0;
+    for (let i = 0; i <= 60 * L.durationS; i++) {
+      const k = liftProgress(L, i / 60), [x, y, z] = L.point(k);
+      assert.ok(k >= last && (k - last) * L.turn < 0.03);
+      last = k;
+      if (z > 12 && z < L.top[2] - 0.4) assert.ok(sky([x, y, z]) && roof([x, y, z]));
+      if (L.secret) continue;
+      const a = L.from + k * L.turn;
+      const front = Math.atan2(halfLength, radius - halfWidth);
+      const rise = (WELL.topM - I.woods.floorM) / WELL.turnDeg;
+      const step = WELL.topM - (WELL_END - (a + front) * 180 / Math.PI) * rise;
+      if (step > I.woods.floorM && z < L.top[2] - 0.001) assert.ok(z > step + 0.22);
+      if (z + B.hatM > I.house.floorM - 0.3 && z < I.house.floorM - 0.3) {
+        for (const side of [-1, 1]) {
+          const theta = a + side * Math.asin(B.headM / radius);
+          assert.ok(wellGap(WELL.at[0] + radius * Math.cos(theta), WELL.at[1] + radius * Math.sin(theta)), "sombrero bajo la losa");
+        }
+      }
+    }
+    assert.equal(last, 1);
+  }
+  const { at: [u, v], rM } = I.passage;
+  assert.equal(G.near(u, v, rM + 2.5).length, 0);
+  for (const q of G.cable.rows) assert.ok(Math.hypot(u - q.p[0], v - q.p[1]) > rM + q.half);
+  for (const { q, d } of G.along(u, v, rM + 2)) if (q.p[2] > I.hollow.floorM + 0.5) assert.ok(d > rM + q.w);
+  const entry = I.trails.find((t) => t.well).points.at(-1);
+  let z = entry[2];
+  for (let i = 0; i <= 60; i++) {
+    const [x, y] = STAIRS.bottom.map((q, j) => entry[j] + (q - entry[j]) * i / 60), f = G.floorAt(x, y, z);
+    assert.ok(standsAt(x, y, z, 0.45, 0.6) && Math.abs(f - z) < I.stepM, `paso al descanso en ${x},${y}`);
+    z = f;
+  }
+});
+
+test("la cámara gira antes de entrar al salón de oro y sólo regresa dentro del túnel de salida", async () => {
+  await import("./lib/viteish.mjs");
+  const { shellOf } = await import("../src/render/c2d/isleCave.js");
+  const { vaultView, starFlash } = await import("../src/domain/isleVault.js");
+  const H = I.hollow, { T } = G, shell = shellOf(V, H);
+  let before = 0, seen = false, approach = 0, full = 0, shine = 0, back = 0;
+  T.rows.forEach(({ p, up, v }, i) => {
+    const s = i * T.L / T.N, dt = T.L / T.N / v, k = vaultView(H, T, s);
+    const inside = shell.inside(p.map((x, j) => x + 1.6 * up[j]));
+    assert.ok(Math.abs(k - vaultView(H, T, s + T.L)) < 1e-10);
+    if (inside) {
+      assert.ok(k > 0.45 && k >= before, `se devolvió dentro de la bóveda en ${i}`);
+      seen = true;
+    } else if (k > 0 && !seen) approach += dt;
+    else if (seen && k > 0) {
+      assert.ok(k <= before);
+      if (k < 1) back += dt;
+    }
+    if (k === 1 && inside) full += dt;
+    if (starFlash(H, p)) { shine += dt; assert.equal(k, 1); }
+    assert.ok(Math.abs(k - before) < 0.05);
+    before = k;
+  });
+  assert.ok(approach > 0.45 && approach < 1 && full > 1.9 && back > 1.4);
+  assert.ok(shine > 0 && shine < 0.45);
+  assert.equal(before, 0);
+});
+
+test("el cerro no deja picos aislados entre los caminos ni al verlo de lejos", () => {
+  const [a, b, c, d] = G.box;
+  for (const [sample, step] of [[G.knot, 1], [G.lowKnot, I.lowCells]]) {
+    const span = step * I.cellM;
+    for (let u = I.cliff.u[0] + Math.ceil((a - I.cliff.u[0]) / span) * span; u <= c; u += span) {
+      for (let v = I.cliff.v + Math.ceil((b - I.cliff.v) / span) * span; v <= d; v += span) {
+        const at = (x, y) => sample((u - I.cliff.u[0]) / I.cellM + x * step, (v - I.cliff.v) / I.cellM + y * step);
+        const h = at(0, 0);
+        if (h <= I.seaM) continue;
+        // Una arista diagonal también puede quedar en alto entre dos cortes bajos.
+        const ridge = Math.min(h, at(1, 1)) - Math.max(at(1, 0), at(0, 1));
+        assert.ok(ridge <= 1.5 * span, `diagonal en ${u}, ${v} a ${span} m`);
+        const sides = [[1, 0], [0, 1], [1, 1]].map(([x, y]) => Math.max(at(x, y), at(-x, -y)));
+        assert.ok(h - Math.max(...sides) <= 0.3 * span, `punta en ${u}, ${v} a ${span} m`);
+        assert.ok(h - Math.min(...sides) <= 2.5 * span, `filo en ${u}, ${v} a ${span} m`);
+      }
+    }
+  }
+  for (let v = 41; v <= 48; v++) for (let u = -11; u < -5; u++)
+    assert.ok(G.height(u, v) <= G.height(u + 1, v) + 0.5, `saliente entre la gruta y el teleférico en ${u}, ${v}`);
+});
+
+test("las pendientes cambian gradualmente en la isla y entre la gruta y el teleférico", () => {
+  const [a, b, c, d] = G.box, step = I.cellM;
+  // La diferencia con el promedio de los vecinos es cero en un plano,
+  // incluso inclinado. Medir también los hombros alrededor de cada pico.
+  let total = 0, count = 0, near = 0, samples = 0;
+  for (let u = a; u <= c; u += step) for (let v = b; v <= d; v += step) {
+    const h = G.height(u, v);
+    if (h <= 1) continue;
+    const delta = Math.abs(h - (G.height(u - step, v) + G.height(u + step, v) + G.height(u, v - step) + G.height(u, v + step)) / 4);
+    total += delta; count++;
+    if (u >= -11 && u <= -6 && v >= 41 && v <= 48) {
+      near += delta; samples++;
+      assert.ok(delta < 0.65, `cambio de pendiente de ${delta} m en ${u}, ${v}`);
+    }
+  }
+  assert.ok(total / count < 0.35);
+  assert.ok(near / samples < 0.145);
+});
+
+test("los antiguos tramos de gradas no dejan filos en la playa, la cumbre ni la subida a la casa", () => {
+  // Ejes de las subidas de bf0bf49e, antes de las rampas. Seguirlos aunque
+  // el camino de hoy se aparte de la ladera o pase por encima de ella.
+  const slopes = {
+    playa: [
+      [21.6, 43.6, 21.66], [26.1, 44.5, 20.8], [29.6, 46.5, 19], [32, 49.7, 17.2],
+      [32.8, 53.6, 15.3], [32.6, 57.8, 13.5], [31.2, 61.7, 11.5], [28.7, 65.2, 9.6],
+      [25.6, 68.2, 7.6], [22.1, 70.9, 5.6], [17.9, 73.2, 3.4], [15.6, 76.6, 1.4],
+      [20, 79.6, 0.66]
+    ],
+    cumbre: [
+      [-54, 80, 0.66], [-54.5, 84, 1.1], [-55.4, 91.6, 2.3], [-60.2, 97.9, 3.7],
+      [-66, 102.9, 5.2], [-72.7, 106.6, 6.6], [-79.9, 108.8, 8.1], [-87.2, 109.5, 9.5],
+      [-94.4, 108.7, 11], [-101, 106.4, 12.4], [-106.7, 103, 13.9], [-111.4, 98.5, 15.3],
+      [-114.8, 93.3, 16.8], [-116.8, 87.6, 18.2], [-117.4, 81.8, 19.7], [-116.5, 76.1, 21.1],
+      [-114.3, 70.9, 22.6], [-111, 66.4, 24]
+    ],
+    casa: [
+      [-9.9, 42.3, 9.5], [-11.2, 45.4, 9.5], [-11.5, 48.2, 10.3], [-10.7, 51.4, 12.1],
+      [-9.1, 55, 14.1], [-6.4, 58.1, 16], [-3.4, 60.4, 17.7], [-0.1, 61.8, 19.3],
+      [3, 63.6, 21], [6.6, 62, 21.66]
+    ],
+  };
+  const axes = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  for (const [name, points] of Object.entries(slopes)) {
+    // Incluir cinco metros a ambos lados de la curva y las dos diagonales.
+    const seen = new Set();
+    for (const { p: [x, y] } of trailLine(points)) {
+      for (let u = Math.ceil(x - 5); u <= x + 5; u++) for (let v = Math.ceil(y - 5); v <= y + 5; v++) {
+        const key = u + "," + v;
+        if (seen.has(key) || Math.hypot(x - u, y - v) > 5) continue;
+        seen.add(key);
+        const i = (u - I.cliff.u[0]) / I.cellM, j = (v - I.cliff.v) / I.cellM;
+        for (const [read, step] of [[G.knot, 1], [G.lowKnot, I.lowCells]]) {
+          if (i % step || j % step) continue;
+          const h = read(i, j);
+          if (h <= I.landM) continue;
+          const limit = step === 1 ? (name === "cumbre" ? 2.4 : 1.6) : 1.2 * step;
+          for (const [a, b] of axes) {
+            const dx = a * step, dy = b * step;
+            const support = Math.max(read(i + dx, j + dy), read(i - dx, j - dy));
+            assert.ok(h - support < limit, `filo en ${name} (${key}) a escala ${step}`);
+          }
+        }
+      }
+    }
+    assert.ok(seen.size > 300);
+  }
+});
+
+test("las 20 bocas tienen umbral horizontal, arco cerrado y cuadros enteros compartidos con la ladera", async () => {
+  await import("./lib/viteish.mjs");
+  const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js");
+  const { Ray, Vector3 } = await import("three");
+  const { blocksOf } = await import("../src/render/c2d/isleBlocks.js");
+  const gates = mouths(V), grid = blocksOf(V), [W, H] = I.blockM, hit = new Vector3();
+  assert.equal(gates.length, 20);
+  assert.equal(W, H);
+  // Medir las caras emitidas en los dos pedidos de geometría. La roca y
+  // la entrada deben dar un solo color aunque las corte un hilo diferente.
+  const surfaces = new Map(gates.map((M) => [M.n, { M, grid: grid.wall(M), faces: [], edges: new Map(), tiles: new Map(), parts: new Set() }]));
+  cloud((R) => {
+    for (const part of ["land", "rest"]) {
+      R.skin = (P, colors, normals) => {
+        const wall = surfaces.get(normals?.[0]);
+        if (!wall) return;
+        const { M, tiles, parts, faces, edges } = wall;
+        parts.add(part);
+        // Sólo cuentan los bordes compartidos donde realmente cambia el color.
+        const keys = P.map((p) => p.map((x) => Math.round(x * 1e4)).join());
+        P.forEach((a, i) => {
+          const j = (i + 1) % P.length, id = [keys[i], keys[j]].sort().join("|");
+          const edge = edges.get(id);
+          if (!edge) edges.set(id, { a, b: P[j], color: colors[0] });
+          else if (edge.color !== colors[0]) edge.visible = true;
+        });
+        const uv = P.map(wall.grid.project);
+        const cols = uv.map(([x, , scale]) => x / scale), rows = uv.map(([, y, scale]) => y / scale);
+        const cell = (values) => {
+          const i = Math.floor(values.reduce((a, b) => a + b) / values.length + 1e-6);
+          assert.ok(values.every((v) => v >= i - 1e-5 && v <= i + 1 + 1e-5), `cuadro torcido en ${M.o}`);
+          return i;
+        };
+        faces.push(P.map((p) => new Vector3(...p)));
+        // En la arista exacta de dos cuadros, una cara vista de canto
+        // puede pertenecer a cualquiera de los dos.
+        if ([cols, rows].some((v) => Math.max(...v) - Math.min(...v) < 1e-6)) return;
+        const key = [cell(cols), cell(rows)].join();
+        if (!tiles.has(key)) tiles.set(key, colors[0]);
+        assert.ok(colors.every((c) => c === tiles.get(key)), `dos tonos en ${key} de ${M.o}`);
+      };
+      coaster(R, { rM: 6, t: 0, ph: 0, V, part });
+    }
+  }, 1, () => true);
+  for (const { M, faces, parts, edges } of surfaces.values()) {
+    assert.equal(parts.size, 2);
+    // Verificar la imagen independientemente de las coordenadas de pintura.
+    // En el área de la entrada, medir cuánto se apartan los bordes de la
+    // horizontal o la vertical desde cinco puntos del camino.
+    const lines = [...edges.values()].filter((e) => e.visible).map(({ a, b }) => [M.local(a), M.local(b)]);
+    const height = M.highM - M.threshold, mid = (M.threshold + M.highM) / 2;
+    for (const distance of [1.25, 1.5, 1.8, 2.2, 2.5]) {
+      const view = ([x, y, d]) => {
+        const depth = distance * height + d - M.face;
+        return [x / depth, (y - mid) / depth];
+      };
+      let drift = 0, length = 0;
+      for (const [a, b] of lines) {
+        const [x, y] = view(a), [u, v] = view(b);
+        if (Math.max(Math.abs(x), Math.abs(y), Math.abs(u), Math.abs(v)) * distance > 0.9) continue;
+        const dx = Math.abs(x - u), dy = Math.abs(y - v);
+        drift += Math.min(dx, dy);
+        length += Math.max(dx, dy);
+      }
+      assert.ok(length > 0 && drift / length < 0.09, `líneas inclinadas en ${M.o} a ${distance} alturas`);
+    }
+    const p = (x, y) => new Vector3(...M.spot(x, y, M.face));
+    const feet = [-1, 1].map((e) => p(e * M.halfM, M.threshold));
+    assert.equal(feet[0].z, feet[1].z);
+    for (const end of feet) assert.ok(faces.some((F) => F.some((q) => q.distanceTo(end) < 1e-5)));
+    // Rayos desde el frente y los dos lados, sin poner adornos que tapen rendijas.
+    for (const side of [-0.45, 0, 0.45]) {
+      const dir = new Vector3(...M.f).addScaledVector(new Vector3(...M.s), side).normalize();
+      const closed = (x, y) => {
+        const t = p(x, y), ray = new Ray(t.clone().addScaledVector(dir, -2), dir);
+        assert.ok(faces.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit) && hit.distanceTo(t) < 0.25), `rendija junto a ${M.o} en ${x}, ${y}`);
+      };
+      for (let i = 0; i <= 72; i++) {
+        const a = i * Math.PI / 72;
+        closed(Math.cos(a) * (M.halfM + 0.12), Math.max(M.threshold, Math.sin(a) * (M.highM + 0.12)));
+        closed((i / 36 - 1) * M.halfM, M.threshold - 0.12);
+      }
+    }
+  }
+});
+
+test("al mirar a la derecha desde el tren en la bóveda verde no se ve el cielo entre el túnel y la pared", async () => {
+  await import("./lib/viteish.mjs");
+  const { cloud } = await import("./lib/solidRig.mjs"), { coaster } = await import("../src/render/c2d/iriria.js");
+  const { Ray, Vector3 } = await import("three"), faces = [], W = I.woods;
+  // Conservar las caras del lado de la vía, sin árboles, rieles ni adornos que oculten una rendija.
+  cloud((R) => {
+    R.skin = (P) => {
+      const [u, v, z] = P[0];
+      if (u > W.at[0] || u < W.at[0] - W.rM[0] - 12 || Math.abs(v - W.at[1]) > W.rM[1] + 8 || z > W.wallM) return;
+      for (let i = 2; i < P.length; i++) faces.push([P[0], P[i - 1], P[i]].map((p) => new Vector3(...p)));
+    };
+    coaster(R, { rM: 6, t: 0, ph: 0, V, part: "inside" });
+  }, 1, () => true);
+  const hit = new Vector3();
+  let count = 0;
+  G.T.rows.forEach(({ p, up, f }, i) => {
+    if (!G.inside[i] || p[0] > W.at[0] || Math.hypot((p[0] - W.at[0]) / W.rM[0], (p[1] - W.at[1]) / W.rM[1]) > 1.45) return;
+    const eye = new Vector3(...p).addScaledVector(new Vector3(...up), 1.6);
+    for (let deg = 50; deg <= 120; deg += 5) {
+      const a = Math.atan2(f[1], f[0]) + deg * Math.PI / 180;
+      const ray = new Ray(eye, new Vector3(Math.cos(a), Math.sin(a), 0));
+      assert.ok(faces.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit)), `rendija en fila ${i}, giro ${deg}°`);
+      count++;
+    }
+  });
+  assert.ok(count > 600);
+});
+
+test("el agua y el cerro comparten las líneas de los bloques, incluso al girar la isla", async () => {
+  const { WATER_CELL_M, gridOf, waterFrame } = await import("../src/render/isleGrid.js");
+  assert.equal(WATER_CELL_M, I.blockM[0]);
+  assert.equal(gridOf(I).side, WATER_CELL_M);
+  for (const a of [0, 0.37, -Math.PI / 2]) {
+    const f = { x: 588.4, y: 271.1, c: Math.cos(a), s: Math.sin(a) }, ppm = 3.125;
+    const [x, y, c, s] = waterFrame(f, ppm);
+    for (const [i, j] of [[0, 0], [-12, 24], [8, -25]]) {
+      const u = I.cliff.u[0] + i * I.blockM[0], v = I.cliff.v + j * I.blockM[0];
+      const dx = f.x / ppm + f.c * u - f.s * v - x, dy = f.y / ppm + f.s * u + f.c * v - y;
+      assert.ok(Math.abs((dx * c + dy * s) / WATER_CELL_M - i) < 1e-9);
+      assert.ok(Math.abs((dy * c - dx * s) / WATER_CELL_M - j) < 1e-9);
+    }
+  }
 });

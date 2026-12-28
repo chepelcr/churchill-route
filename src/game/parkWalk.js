@@ -3,6 +3,7 @@ import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { attractionContact, contactR } from "./attractionContact.js";
 import { onDanceFloor } from "./rave.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
+import { advanceLift } from "./stairLifts.js";
 import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading } from "./isleWalk.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
 import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting, stairFrame } from "./faroWalk.js";
@@ -23,6 +24,7 @@ import { reliefAt } from "../render/centroRelief.js";
 import { t } from "../i18n/index.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import EFFECTS from "../assets/effects.json" with { type: "json" };
+import { dressForVilla } from "../avatar/holiday.js";
 import { TUNING, FREE_K, advanceGait, newGait, modelFor, hipRows, statureOf } from "../avatar/index.js";
 
 //: el parque que se recorre a pie: `W.CENTRO.places`, por su id
@@ -36,7 +38,7 @@ const ppm = W.PX_PER_M;
 const here = () => state.parkWalk?.place ?? state.parkPlace;
 /** ¿Se puede pisar (x, y) en el lugar que toca? */
 const footing = (x, y, clear = false) => { const at = here(); return at === FERIA_DESTINATION ? feriaFooting(x, y, clear) : at === FARO_DESTINATION ? faroGround(x, y, clear) : parkFooting(x, y, clear); };
-const faroGround = (x, y, clear) => faroFooting(x, y, feetZ() ?? groundAt(x, y), ON_FOOT.bodyRadiusM) && !W.buildingsNear(x, y).some((b) => inPolygon(x, y, b.pts)) && !(groundAt(x, y) + 2 > (feetZ() ?? 0) && faroSolid(x, y, ON_FOOT.bodyRadiusM * 0.6)) && !seasonSolids(x, y, bodyPx).length && (!clear || clearOfOthers(x, y));
+const faroGround = (x, y, clear) => faroFooting(x, y, feetZ() ?? groundAt(x, y), ON_FOOT.bodyRadiusM, inChair()) && !W.buildingsNear(x, y).some((b) => inPolygon(x, y, b.pts)) && !(groundAt(x, y) + 2 > (feetZ() ?? 0) && faroSolid(x, y, ON_FOOT.bodyRadiusM * 0.6)) && !seasonSolids(x, y, bodyPx).length && (!clear || clearOfOthers(x, y));
 /** La copia de cada lugar: `park.walk`, y `park.walk.feria` en la feria. */
 export const placeCopy = (key) => [FERIA_DESTINATION, FARO_DESTINATION].includes(here()) ? `${key}.${here()}` : key;
 const margin = 16 * ppm;
@@ -62,8 +64,16 @@ function walkerHipM() {
 }
 /** De los pies a lo más alto del pelo o del sombrero, en metros: lo que la cámara a pie tiene que encuadrar. */
 export function walkerTopM() {
-  const A = state.player?.avatar, carved = A && modelFor(A), topM = TUNING.gait.scale.walkTopM;
+  const A = dressForVilla(state.player?.avatar, state.progress?.holiday?.gear), carved = A && modelFor(A), topM = TUNING.gait.scale.walkTopM;
   return (carved ? carved.tall / carved.crown * topM * statureOf(A) : topM) * (A?.wheelchair?.enabled ? 0.78 : 1);
+}
+const REACH = new WeakMap();
+/** A cuántos metros de su centro llega tu personaje, con el pelo, la contextura y lo que lleva puesto: de ahí para adentro la cámara no lo ve. */
+export function walkerReachM() {
+  const A = dressForVilla(state.player?.avatar, state.progress?.holiday?.gear), carved = A && modelFor(A), cellM = carved ? TUNING.gait.scale.walkTopM * statureOf(A) / carved.crown : 0;
+  if (!carved?.positions) return 0.7;
+  if (!REACH.has(carved)) { let r = 0; for (let i = 0; i < carved.positions.length; i += 3) r = Math.max(r, Math.hypot(carved.positions[i], carved.positions[i + 2])); REACH.set(carved, r); }
+  return REACH.get(carved) * cellM;
 }
 const smooth = (n) => n * n * (3 - 2 * n);
 const turn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -614,6 +624,11 @@ function trailLook(walk, dt, steer) {
 
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
+  if (walk.lift) {
+    advanceLift(walk, dt, groundAt);
+    advanceGait(walk.gaitState, 0, dt, walkerHipM());
+    return actor;
+  }
   if (walk.intro && !walk.intro.hold) {
     walk.intro.elapsed = Math.min(walk.intro.duration, walk.intro.elapsed + Math.max(0, dt));
     if (walk.intro.elapsed >= walk.intro.duration) { delete walk.intro; if (walk.welcome) state.storyTip = walk.welcome; }
@@ -686,8 +701,8 @@ export function updateParkWalk(dt) {
         if (keys.shift || pad.run) speedMS = F.runMS;
       }
     }
-    // recién bajado de un juego que da a un sendero: sigue solo hasta el final, o hasta que uno mueva la perilla
-    if (walk.trail) { const led = followTrail(walk, dt, speedMS > 0); if (led) { direction = led.direction; speedMS = led.speedMS; } }
+    // recién bajado de un juego que da a un sendero: sigue solo hasta el final del pasillo, donde está el portón de salida
+    if (walk.trail) { const led = followTrail(walk, dt); if (led) { direction = led.direction; speedMS = led.speedMS; } }
     if (walk.dance) {
       if (speedMS || !danceOffer(walk)) stopDancing(walk);
       else { const beat = (state.showS ?? performance.now() / 1000) * LISTENING; walk.dance.ph = beat; actor.ang = walk.dance.ang + Math.sin(beat * 0.07) * AU.turnRad; }

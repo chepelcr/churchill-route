@@ -78,8 +78,8 @@ export function bridgeOf(V) {
 }
 /** ARRIBA DEL PUENTE SE ESCOGE por dónde salir (`bridge.isle`): los portones de cada lado, y el camino hasta el puente colgante de la isla. */
 export function forkGates(V) {
-  const B = V.landing.bridge, Q = B.isle, up = Math.PI / 2;
-  return [{ key: "isle", p: [B.u, Q.atV], n: [0, 1], a: up, text: Q.text }, { key: "back", p: [B.u, Q.backV], n: [0, -1], a: -up, text: Q.back }];
+  const B = V.landing.bridge, Q = B.isle, up = Math.PI / 2;   // (el de la isla está al final de su puente: `domain/isleExits.js`)
+  return [{ key: "back", p: [B.u, Q.backV], n: [0, -1], a: -up, text: Q.back }];
 }
 export const forkOf = (V) => { const B = V.landing?.bridge; return B?.isle ? { at: [B.u, B.v, B.hM], to: [[B.u, B.isle.toV + 1.1, B.hM - 0.06]] } : null; };
 // hasta aquí se entra derecho, para no cruzar por la hoja abierta (que abre hacia adentro)
@@ -89,7 +89,7 @@ export function climb(V, key, outM, side = 1) {
   const L = landingOf(V, key), r = dot(L.g.p, L.g.n);
   // dos plataformas: de la puerta, en diagonal, a la escalera de la suya (`side`: 1 hacia +v)
   if (L.twin) { const x = side * L.s[1] * twinV(V), q = Math.sign(x) * 0.42; return [L.at(q, r + outM), L.at(q, r - GATE_CLEAR), L.at(x, L.foot + 0.9), L.at(x, L.foot + 0.05), L.at(x, L.top - 0.1, L.h)]; }
-  return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - (L.own ? 0.5 : 0.1), L.h)] : []), ...(L.bridge && key === "out" ? bridgeOf(V).walk : [])];
+  return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - (L.own ? 1.1 : 0.1), L.h)] : []), ...(L.bridge && key === "out" ? bridgeOf(V).walk : [])];
 }
 /** DÓNDE ESPERA LA FILA de la puerta de entrada, de la primera persona hacia atrás: a lo largo de la cerca, y doblándose hacia
  *  afuera cada `rowN` personas. Nunca le tapa el paso a la salida. */

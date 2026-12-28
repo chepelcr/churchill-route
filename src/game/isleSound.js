@@ -18,7 +18,7 @@ function due(mem, k, every, seed) {
 /** `ear` [u, v, alto] en metros de la isla (null: no está ahí); `mem` la memoria de quien oye. Devuelve { dj (0..1), list }. */
 export function isleVoices(ear, night, dt, mem, clock = 0, gain = 1) {
   mem.dj = min(1, max(0, (mem.dj ?? 1) + (ear ? -dt : dt) / CFG.djFadeS)); mem.t = (mem.t || 0) + dt; mem.next ??= new Map(); mem.levels ??= new Map();
-  if (!ear && mem.dj === 1 && !mem.active) return { dj: 1, list: [], calls: [], background: 0 };
+  if (!ear && mem.dj === 1 && !mem.active) return { dj: 1, list: [], calls: [] };
   const list = [], want = new Map(), ease = 1 - Math.exp(-dt / CFG.easeS);
   // la peña tapa: de un salón afuera, o al revés, casi no pasa el sonido
   const G = ear && isleOf(V), shut = (...p) => { const H = G.hallAt(...p); return H === V.isle.grotto ? null : H; }, hall = ear && shut(ear[0], ear[1], ear[2] + 1);   // la gruta está abierta a la cascada
@@ -57,6 +57,5 @@ export function isleVoices(ear, night, dt, mem, clock = 0, gain = 1) {
   for (const q of list) for (const [cue, every] of Object.entries(CFG.kinds[q.kind][night > 0.5 ? "night" : "day"])) {
     if (due(mem, `${q.id}:${cue}`, every, q.kind.length * 13.7 + cue.length)) q.cues.push(cue);
   }
-  const background = (1 - mem.dj) * gain * (hall ? 0.1 : 1) * (1 - night * 0.9);
-  return { dj: mem.dj, list, calls, background };
+  return { dj: mem.dj, list, calls };
 }

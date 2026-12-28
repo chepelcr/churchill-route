@@ -139,14 +139,14 @@ function doors(f, M, also = {}) {
   const you = f.you, gate = (ride, key) => setGate(M, gateKey(ride, key), true);
   for (const key of ["in", "out"]) if (also[key]) gate(also[key], key);
   for (const m of f.movers) {
-    gate(m.ride, m.dir); if (m.to === "isla" && forkOf(m.ride.V)) setGate(M, "isle", true);
+    gate(m.ride, m.dir);
     if (m.dir === "in" ? m.k < 0.6 : m.k > 0 || m.leg.step < 3) setDoor(m.ride, M, m.dir, m.seat);
   }
   if (!you || you.seat == null) return;
   const { ride, stage } = you, inward = (stage === "walk" || stage === "enter" || (stage === "board" && you.k < 0.6));
   if (inward) { gate(ride, "in"); setDoor(ride, M, "in", you.seat); }
   if (stage === "leave" || (stage === "away" && you.leg.step < 3) || (ends(you) && M.docked)) setDoor(ride, M, "out", you.seat);
-  if (stage === "leave" || stage === "away" || (ends(you) && M.docked)) { gate(ride, "out"); if (you.to === "isla") setGate(M, "isle", true); }
+  if (stage === "leave" || stage === "away" || (ends(you) && M.docked)) { gate(ride, "out"); }
 }
 const closed = (M) => Object.values(M.doors || {}).every((d) => d.k <= 0) && ["in", "topin"].every((k) => gateK(M, k) <= 0);
 const wide = (M, ride, key) => gateK(M, gateKey(ride, key)) > 0.85;

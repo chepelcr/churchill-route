@@ -19,9 +19,24 @@ export function djSpeakers(A) {
 /** El nivel (0…1) a `m` metros del parlante más cercano. */
 export function djLevelAt(m) { return Math.max(0, Math.min(1, (CFG.reachM - m) / (CFG.reachM - CFG.nearM))) ** 2; }
 
+// El mismo set llega por refuerzo a la esquina de la rueda y los chocones.
+// Usar el rectángulo de cada andén para cubrir la fila y ambos extremos.
+function relayAt(A, p) {
+  const art = FERIA[A.kind], [x0, y0, x1, y1] = art.view3d.gates.rectM;
+  const a = (A.ang || 0) + FACING_OFFSET[art.facing || "+x"], c = Math.cos(a), s = Math.sin(a);
+  const x = (p.x - A.x) / ppm, y = (p.y - A.y) / ppm, u = x * c + y * s, v = y * c - x * s;
+  const d = Math.hypot(Math.max(0, x0 - u, u - x1), Math.max(0, y0 - v, v - y1));
+  const R = CFG.relay, k = Math.min(1, Math.max(0, (d - R.padM) / R.fadeM));
+  return R.level * (1 - k * k * (3 - 2 * k));
+}
+
 export function djLevel(p) {
-  let best = 0;
-  for (const A of W.ATTRACTIONS || []) if (A.kind === "dj")
-    for (const q of (A._speakers ??= djSpeakers(A))) best = Math.max(best, djLevelAt(Math.hypot(q.x - p.x, q.y - p.y) / ppm));
-  return best;
+  let best = 0, relay = 0, stage = false;
+  for (const A of W.ATTRACTIONS || []) {
+    if (A.kind === "dj") {
+      stage = true;
+      for (const q of (A._speakers ??= djSpeakers(A))) best = Math.max(best, djLevelAt(Math.hypot(q.x - p.x, q.y - p.y) / ppm));
+    } else if (CFG.relay.kinds.includes(A.kind)) relay = Math.max(relay, relayAt(A, p));
+  }
+  return stage ? Math.max(best, relay) : 0;
 }

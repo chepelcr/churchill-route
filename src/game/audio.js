@@ -1,11 +1,10 @@
-// WebAudio SFX con muestras y síntesis. Every call on `sfx` is a safe
+// Procedural WebAudio SFX. Every call on `sfx` is a safe
 // no-op until the AudioContext unlocks on the first user gesture (autoplay
 // policy) and when imported outside a browser (inventory script safety).
 //
 // One-shots build tiny throwaway node graphs; the continuous engine and
 // drift voices are created once and steered with setTargetAtTime.
-import { worldSounds } from "../audio/worldSounds.js";
-import { ENGINE_VOICES, VEHICLES } from "./vehicles.js";
+import { ENGINE_VOICES } from "./vehicles.js";
 import AUDIO from "../assets/audio.json" with { type: "json" };
 import SIM from "../content/simulation.json" with { type: "json" };
 import {
@@ -41,7 +40,7 @@ let engineV = null;     // { oscA, oscB, filter, gain }
 let driftV = null;      // { src, filter, gain }
 let fountainV = null;   // { jet, spray, body, level } — a PARK fountain
 let poolV = null;       // { lap, edge, level }        — the Balneario
-let wavesV = null, samples = null;
+let wavesV = null;
 let ridesV = [];        // [{ id, motor, sub, cut, … }] — los juegos de la feria que se oyen a la vez
 let isleV = [];          // los parlantes de la isla: { f, g, lfo, deep }
 let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
@@ -131,7 +130,6 @@ function unlock() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
-  samples = worldSounds(ctx, busOf);
   master = ctx.createGain();
   master.gain.value = sfx.muted ? 0 : sfx.volume;
   master.connect(ctx.destination);
@@ -234,7 +232,7 @@ function unlock() {
   lapLfo.start();
   poolV = { lap: pLapG, lapLfo: lapLfoG, edge: pEdgeG, level: 0 };
 
-  // Si la muestra no ha llegado, mar de fondo y espuma filtrados al mismo ritmo.
+  // Dos capas de ruido filtrado. La rompiente y la espuma comparten el reloj del mar.
   const sSwell = ctx.createBufferSource();
   sSwell.buffer = noiseBuf; sSwell.loop = true;
   const sSwellF = ctx.createBiquadFilter();
@@ -249,7 +247,7 @@ function unlock() {
   const sFoamG = ctx.createGain(); sFoamG.gain.value = 0;
   sFoam.connect(sFoamF); sFoamF.connect(sFoamG); sFoamG.connect(busOf("waves"));
   sFoam.start();
-  wavesV = { swell: sSwellG, foam: sFoamG, level: 0 };
+  wavesV = { swell: sSwellG, foam: sFoamG, foamFilter: sFoamF, level: 0 };
 
   // DJ URTECH — the set outside La Takería, on the Paseo.
   //
@@ -279,13 +277,17 @@ function unlock() {
   // Music slider is all it answers to besides the general volume and mute.
   // LOS JUEGOS DE LA FERIA: unas pocas voces iguales —motor (dos osciladores por un filtro), viento y rodar (ruido por el suyo)—
   // que se reparten los juegos más cercanos (`sfx.rides`). Los números de cada juego son del registro.
-  ridesV = Array.from({ length: AUDIO.voices.rides.voices }, () => {
+  // Una voz de relevo deja entrar al próximo juego mientras el anterior se apaga.
+  ridesV = Array.from({ length: AUDIO.voices.rides.voices + 1 }, () => {
+    const range = ctx.createBiquadFilter(), pan = ctx.createStereoPanner?.() ?? ctx.createGain();
+    range.type = "lowpass"; range.frequency.value = AUDIO.voices.rides.nearHz; range.Q.value = -3;
+    range.connect(pan); pan.connect(busOf("rides"));
     const osc = (type) => { const o = ctx.createOscillator(); o.type = type; o.start(); return o; };
-    const bed = (type) => { const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; n.loopStart = Math.random() * 0.3; f.type = type; g.gain.value = 0; n.connect(f); f.connect(g); g.connect(busOf("rides")); n.start(); return { f, g }; };
+    const bed = (type) => { const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noiseBuf; n.loop = true; n.loopStart = Math.random() * 0.3; f.type = type; g.gain.value = 0; n.connect(f); f.connect(g); g.connect(range); n.start(0, Math.random() * 0.7); return { f, g }; };
     const a = osc("sawtooth"), b = osc("square"), cut = ctx.createBiquadFilter(), motor = ctx.createGain();
     cut.type = "lowpass"; motor.gain.value = 0; b.detune.value = -1207;
-    a.connect(cut); b.connect(cut); cut.connect(motor); motor.connect(busOf("rides"));
-    return { id: null, a, b, cut, motor, air: bed("bandpass"), roll: bed("lowpass"), rub: bed("bandpass"), ring: bed("bandpass") };
+    a.connect(cut); b.connect(cut); cut.connect(motor); motor.connect(range);
+    return { id: null, a, b, cut, motor, range, pan, air: bed("bandpass"), roll: bed("lowpass"), rub: bed("bandpass"), ring: bed("bandpass") };
   });
 
   // LA ISLA: por parlante, un fondo de ruido filtrado que respira (la marea sumada a su ganancia)
@@ -624,14 +626,16 @@ export const sfx = {
     if (r) r(arg);
   },
   /** El mismo sonido, de lejos: `k` de 0 a 1 según la distancia (el pito y la barra de una cancha). */
-  playAt(name, k) {
+  playAt(name, k, pan = 0) {
     const spec = AUTHORED[name] || AUDIO.recipes[name];
     if (!spec || !(k > 0.02) || !ctx || this.muted || ctx.state !== "running") return;
     const g = ctx.createGain();
     g.gain.value = Math.min(1, k);
-    g.connect(buses[spec.bus] || buses.sfx);
+    const out = pan && ctx.createStereoPanner ? ctx.createStereoPanner() : g;
+    if (out !== g) { out.pan.value = pan; g.connect(out); }
+    out.connect(buses[spec.bus] || buses.sfx);
     playRecipe(ctx, g, noiseBuf, spec);
-    setTimeout(() => g.disconnect(), Math.max(4, recipeDuration(spec)) * 1000);
+    setTimeout(() => out.disconnect(), Math.max(4, recipeDuration(spec)) * 1000);
   },
 
   // continuous voices — call every physics frame
@@ -642,7 +646,7 @@ export const sfx = {
     const t = ctx.currentTime;
     this.vehicleSounds(v, r, vehicleKey, t);
     // LAS BICIS NO TIENEN MOTOR (`motor: false`): sólo su piñón y su sonido propio
-    if (v.motor === false) { samples.engine(null, 0, 0); engineV.gain.gain.setTargetAtTime(0, t, 0.05); return; }
+    if (v.motor === false) { engineV.gain.gain.setTargetAtTime(0, t, 0.05); return; }
     // CON MARCHAS (`gears`): dentro de cada una el tono sube, y al cambiar cae `drop` de lo que subió
     let k = r;
     if (v.gears) {
@@ -653,10 +657,6 @@ export const sfx = {
       k = (1 - drop) * (g / (n - 1)) + drop * rise;
       if (callV.gear !== undefined && g > callV.gear) this.playAt(sound, 1);
       callV.gear = g;
-    }
-    if (samples.engine(VEHICLES[vehicleKey]?.kind, r, k, boosting)) {
-      engineV.gain.gain.setTargetAtTime(0, t, 0.02);
-      return;
     }
     const f = (v.base + k * v.span) * (boosting ? 1.3 : 1);
     if (engineV.oscA.type !== v.type) { engineV.oscA.type = v.type; engineV.oscB.type = v.type; }
@@ -776,12 +776,13 @@ export const sfx = {
   waves(amount) {
     if (!wavesV || !ctx || ctx.state !== "running") return;
     const a = Math.max(0, Math.min(1, amount));
-    const fallback = samples.sea(a) ? 0 : a;
+    if (wavesV.level === a) return;
+    const rising = a > wavesV.level, now = ctx.currentTime;
     wavesV.level = a;
-    if (wavesV.fallback === fallback) return;
-    wavesV.fallback = fallback;
-    wavesV.swell.gain.setTargetAtTime(fallback * 0.05, ctx.currentTime, 0.14);
-    wavesV.foam.gain.setTargetAtTime(fallback * 0.022, ctx.currentTime, 0.14);
+    // El golpe de la ola es corto. La espuma, más brillante en la cresta, se retira más despacio.
+    wavesV.swell.gain.setTargetAtTime(a * 0.084, now, rising ? 0.18 : 0.55);
+    wavesV.foam.gain.setTargetAtTime(a * a * 0.045, now, rising ? 0.32 : 0.85);
+    wavesV.foamFilter.frequency.setTargetAtTime(1050 + a * 950, now, 0.35);
   },
 
   // DJ URTECH: 0..1 by distance, called every physics frame.
@@ -792,12 +793,15 @@ export const sfx = {
   // wall of the night, and only at the booth do the hats and the bassline
   // arrive. One bar is scheduled at a time so driving away silences the set on
   // the next beat instead of playing out whatever was queued.
-  dj(amount) {
+  dj(amount, room = 1) {
     if (!djV || !ctx || ctx.state !== "running") return;
     const a = Math.max(0, Math.min(1, amount));
     djV.level = a;
     const now = ctx.currentTime;
-    djV.gain.gain.setTargetAtTime(a * DJ.level, now, 0.25);
+    // Bajar el DJ ante un juego fuerte, conservando el nivel mínimo del refuerzo.
+    // Sólo cambia la ganancia. El filtro y el reloj de la canción siguen igual.
+    const mix = Math.max(a * room, Math.min(a, DJ.relay.minLevel));
+    djV.gain.gain.setTargetAtTime(mix * DJ.level, now, 0.25);
     djV.filter.frequency.setTargetAtTime(DJ.filter.farHz + a * a * (DJ.filter.nearHz - DJ.filter.farHz), now, 0.3);
     // la transmisión en vivo, si hay una y está sonando; mientras conecta o si se cae, el set de siempre
     if (djLive(a > 0.01) || a <= 0.01) { djV.set.tick(false); return; }
@@ -805,21 +809,12 @@ export const sfx = {
   },
 
   /** Los parlantes de la isla que se oyen en este cuadro: [{ id, kind, level, cues }] (`game/isleSound.js`). */
-  isle(list, background = 0) {
+  isle(list) {
     if (!isleV.length || !ctx || ctx.state !== "running") return;
-    // La muestra reemplaza sólo el fondo. Los animales y las llamadas
-    // puntuales siguen dependiendo de la zona y de la hora.
-    const sampled = samples.island(background);
-    const beds = sampled || !background ? [] : list;
     const now = ctx.currentTime, C = AUDIO.voices.isle;
-    for (const v of isleV) if (v.id != null && !beds.some((q) => q.id === v.id)) {
-      v.id = null;
-      v.freeAt = now + (sampled ? 0 : 0.8);
-      v.g.gain.setTargetAtTime(0, now, sampled ? 0.05 : 0.25);
-      v.deep.gain.setTargetAtTime(0, now, sampled ? 0.05 : 0.25);
-    }
-    for (const { level, cues } of list) for (const cue of cues) this.playAt(cue, level);
-    for (const { id, kind, level } of beds) {
+    for (const v of isleV) if (v.id != null && !list.some((q) => q.id === v.id)) { v.id = null; v.freeAt = now + 0.8; v.g.gain.setTargetAtTime(0, now, 0.25); v.deep.gain.setTargetAtTime(0, now, 0.25); }
+    for (const { id, kind, level, cues } of list) {
+      for (const cue of cues) this.playAt(cue, level);
       const v = isleV.find((x) => x.id === id) || isleV.find((x) => x.id == null && now >= (x.freeAt || 0)), B = C.kinds[kind].bed; if (!v) continue;
       if (v.id !== id) { v.id = id; v.f.type = B.type; v.f.frequency.value = B.hz; v.f.Q.value = B.q; v.lfo.frequency.value = B.swellHz; }
       v.g.gain.setTargetAtTime(level * B.gain * (1 - B.swellK / 2), now, 0.3); v.deep.gain.setTargetAtTime(level * B.gain * B.swellK / 2, now, 0.3);
@@ -830,35 +825,40 @@ export const sfx = {
    *  (`game/feriaSound.js`). Cada uno conserva su voz mientras suene; una voz que cambia de juego primero calla. */
   rides(list) {
     if (!ridesV.length || !ctx || ctx.state !== "running") return;
-    const train = list.find((r) => r.form === "coaster");
-    const sampled = samples.coaster(train);
-    const now = ctx.currentTime, C = AUDIO.voices.rides, hush = (V) => { for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, now, 0.12); };
-    for (const V of ridesV) if (V.id && !list.some((r) => r.id === V.id)) { V.id = null; V.freeAt = now + 0.4; hush(V); }
-    for (const ride of list) {
-      const { id, form, level, S } = ride;
-      const active = ride === train ? sampled : null;
+    const now = ctx.currentTime, C = AUDIO.voices.rides;
+    const hush = (V) => {
+      for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, now, 0.07);
+      V.echo?.gain.setTargetAtTime(0, now, 0.06);
+    };
+    for (const V of ridesV) if (V.id && !list.some((r) => r.id === V.id)) { V.id = null; V.freeAt = now + 0.21; hush(V); }
+    for (const { id, form, level, S, pan = 0, distance = 0, vault = 0 } of list) {
       const K = C.forms[form];
-      for (const [cue, k] of S.cues) {
-        if (active?.chain && cue === K.beat) continue;
-        // El freno de aire también usa ride_hiss. Sólo se sustituye el
-        // silbido que corresponde a la descarga real de la cadena.
-        if (active?.release && (cue === "ride_release" || cue === "ride_hiss")) continue;
-        if (level * k > 0.02) this.playAt(cue, level * k);
-      }
+      for (const [cue, k] of S.cues) if (level * k > 0.02) this.playAt(cue, level * k, pan);
       const V = ridesV.find((v) => v.id === id) || ridesV.find((v) => !v.id && now >= (v.freeAt || 0)); if (!V) continue;
       const set = (param, to, s = 0.08) => param.setTargetAtTime(to, now, s), mix = ([a, b], k) => a + (b - a) * k;
       if (V.id !== id) { V.id = id; V.a.type = K.motor?.type || "sawtooth"; V.air.f.Q.value = K.air?.q ?? 0.8; }
-      if (K.motor && !active?.chain) { const hz = mix(K.motor.hz, S.pitch); set(V.a.frequency, hz, 0.15); set(V.b.frequency, hz, 0.15); set(V.cut.frequency, mix(K.motor.cutHz, S.pitch), 0.15); }
-      set(V.motor.gain, K.motor && !active?.chain ? S.drive * level * K.motor.gain : 0, active?.chain ? 0.015 : 0.08);
+      if (V.pan.pan) set(V.pan.pan, pan, 0.055);
+      set(V.range.frequency, C.farHz + (C.nearHz - C.farHz) * (1 - distance) ** 2);
+      // La bóveda devuelve una reflexión corta, sin realimentación. Sólo se
+      // arma para las voces que pasan por ella y se silencia al reasignarlas.
+      if (vault > 0 && K.echoS && !V.echo) {
+        const delay = ctx.createDelay(0.2), wall = ctx.createBiquadFilter();
+        V.echo = ctx.createGain(); V.echo.gain.value = 0;
+        delay.delayTime.value = K.echoS; wall.frequency.value = 2100;
+        V.range.connect(delay); delay.connect(wall); wall.connect(V.echo); V.echo.connect(busOf("rides"));
+      }
+      if (V.echo) set(V.echo.gain, vault * (K.echoK || 0), 0.1);
+      if (K.motor) { const hz = mix(K.motor.hz, S.pitch) * (S.bend ?? 1); set(V.a.frequency, hz, 0.15); set(V.b.frequency, hz, 0.15); set(V.cut.frequency, mix(K.motor.cutHz, S.pitch), 0.15); }
+      set(V.motor.gain, K.motor ? S.drive * level * K.motor.gain : 0);
       if (K.air) set(V.air.f.frequency, mix(K.air.hz, S.air) * (S.bend ?? 1));
       set(V.air.g.gain, K.air ? S.air * level * K.air.gain : 0);
-      if (K.roll && !active?.roll) set(V.roll.f.frequency, mix(K.roll.hz, S.pitch) * (S.bend ?? 1));
+      if (K.roll) set(V.roll.f.frequency, mix(K.roll.hz, S.pitch) * (S.bend ?? 1));
       // el roce de las ruedas en el riel: dos bandas angostas que chillan juntas, con su tono según pase
       for (const [i, B] of [V.rub, V.ring].entries()) {
         if (K.rub) { B.f.Q.value = K.rub.q[i]; set(B.f.frequency, mix(K.rub.hz, S.pitch) * (i ? K.rub.ringK : 1) * (S.bend ?? 1)); }
         set(B.g.gain, K.rub ? S.rub * level * K.rub.gain[i] : 0);
       }
-      set(V.roll.g.gain, K.roll && !active?.roll ? S.roll * level * K.roll.gain : 0, active?.roll ? 0.02 : 0.08);
+      set(V.roll.g.gain, K.roll ? S.roll * level * K.roll.gain : 0);
     }
   },
 
@@ -953,7 +953,8 @@ export const sfx = {
       radio: radioV ? radioV.level : null,
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,
-      samples: samples?.playing() || [],
+      swell: wavesV?.swell.gain.value ?? 0,
+      foam: wavesV?.foam.gain.value ?? 0,
       isleBed: isleV.reduce((sum, v) => sum + v.g.gain.value + v.deep.gain.value, 0),
       waves: wavesV ? wavesV.level : null,
       rides: ridesV.filter((v) => v.id).map((v) => ({ id: v.id, motor: v.motor.gain.value, air: v.air.g.gain.value, roll: v.roll.g.gain.value })),
@@ -968,8 +969,10 @@ export const sfx = {
     this.villaRadio(0);
     this.showSong(SHOW_SONG, 0);
     if (!ctx) return;
-    samples?.quiet();
-    this.waves(0);
+    if (wavesV) {
+      wavesV.level = 0;
+      for (const g of [wavesV.swell, wavesV.foam]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    }
     for (const v of isleV) {
       v.id = null;
       v.g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
@@ -990,7 +993,10 @@ export const sfx = {
       djV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       djV.set.stop();
     }
-    for (const V of ridesV) for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    for (const V of ridesV) {
+      for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      V.echo?.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+    }
     if (radioV) radioV.stop();
   },
   // Has the AudioContext actually unlocked? A one-shot fired before the first

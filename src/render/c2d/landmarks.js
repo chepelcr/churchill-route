@@ -95,7 +95,7 @@ function drawFaroScene(lm) {
   queueBody(tower);
   if (sink3d() || sinkAt(x, y)) {
     const walk = state.parkWalk, at = walk?.actor, z = at ? parkWalkFeet() : 0;
-    queueBodyLike({ x, y, paint: () => { const R = makeRig(ctx, x, y, DOOR_ANG, W.PX_PER_M, state.cam, "cam", PROPS.signs.banca.view3d.shade, 22); faroTower(R, { open: faroDoor(at, z), night: nightLevel() > 0.02 }); R.flush(); } });
+    queueBodyLike({ x, y, paint: () => { const R = makeRig(ctx, x, y, DOOR_ANG, W.PX_PER_M, state.cam, "cam", PROPS.signs.banca.view3d.shade, 22); faroTower(R, { lift: walk?.lift, open: faroDoor(at, z), night: nightLevel() > 0.02 }); R.flush(); } });
   }
   // LAS PALMERAS DEL FARO SON PALMERAS COMO LAS DEMÁS: las pinta `paintPalm`, en 2.5D y con la
   // sombra del sol. El verbo `flora-placements` de la escena las dibujaba en alzado, con su elipse.

@@ -13,7 +13,8 @@ import { deriveWaterPalette } from "../c2d/systemShapes.js";
 import { weatherColors } from "../c2d/gfx.js";
 import { sunDirection3, sunlight } from "../sun.js";
 import { tideLift } from "../../domain/coast.js";
-import { isleBed, isleWarm, toIsle } from "../../game/isleWalk.js";
+import { waterFrame } from "../isleGrid.js";
+import { isleBed, isleFrame, isleWarm, toIsle } from "../../game/isleWalk.js";
 import { bedCell, coastTile, GRID, tideNow, waterLevel } from "../coast.js";
 import { waterMaterial, waterUniforms as U } from "./water.js";
 
@@ -79,6 +80,7 @@ export function createSea(scene, renderer, applyLamps) {
   /** Los colores del agua de este momento: los del clima, el sol y el cielo. */
   function tint(t, horizon) {
     const C = weatherColors(), key = C.waterTop + C.waterBot, ray = sunDirection3(), low = Math.min(1, Math.max(0, stormLevel()));
+    U.uWaterGrid.value.fromArray(waterFrame(isleFrame(), ppm));
     const surf = surfAt(t);
     U.uWash.value = surf.wash; U.uMarch.value = surf.march;
     U.uT.value = t % 7200; U.uTide.value = tideNow(); U.uStorm.value = low; U.uNight.value = nightLevel() * POOL.night.glow;

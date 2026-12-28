@@ -27,7 +27,7 @@ test("la góndola no toca el cerro, la vía, un sendero, un árbol ni una torre"
     const inside = (a, b, r) => { const d = [a - u, b - v]; return abs(d[0] * f[0] + d[1] * f[1]) < C.halfM[0] + r && abs(d[0] * s[0] + d[1] * s[1]) < C.halfM[1] + r; };
     for (const x of [-1, 0, 1]) for (const y of [-1, 1]) { const [a, b] = box(x * C.halfM[0], y * C.halfM[1]); if (!inHill && !G.hallAt(a, b, z) && G.cableNear(a, b, 6)?.q.kind === "air") assert.ok(G.height(a, b) < z - 0.25 + (hypot(a - 22, b - 39) < 5 ? 0.3 : 0), `el cerro en ${a.toFixed(1)}, ${b.toFixed(1)}: ${G.height(a, b)} contra ${z}`); }
     for (const r of G.near(u, v, 4)) { const t = G.T.rows[r.i].p; if (inside(t[0], t[1], 1.3)) assert.ok(t[2] + 3.5 < z - C.bellyM || t[2] - 1 > z + V.line.cableM + 0.4, `la vía en ${t.map((x) => x.toFixed(1))} contra ${z.toFixed(1)}`); }
-    for (const r of G.along(u, v, 4)) if (inside(r.q.p[0], r.q.p[1], 0.6)) assert.ok(r.z + 3.2 < z - C.bellyM || r.z - 0.6 > z + V.line.cableM, `${r.q.trail.id} en ${r.q.p.map((x) => x.toFixed(1))} contra ${z.toFixed(1)}`);
+    for (const r of G.along(u, v, 4)) if (inside(r.q.p[0], r.q.p[1], ISLE.isle.walk.body.headM)) assert.ok(r.z + ISLE.isle.walk.body.hatM < z - C.bellyM || r.z - 0.6 > z + V.line.cableM, `${r.q.trail.id} en ${r.q.p.map((x) => x.toFixed(1))} contra ${z.toFixed(1)}`);
     if (!inHill) for (const t of trees) if (inside(t.o[0], t.o[1], t.r * 0.8)) assert.ok(t.o[2] + t.h < z - 0.3 || t.o[2] > z + 5, `${t.kind} en ${t.o.map((x) => x.toFixed(1))}, alto ${t.h.toFixed(1)}`);
     for (const t of posts) assert.ok(!inside(...toIsleM(V, t.pole).slice(0, 2), 0.3), `una torre en ${toIsleM(V, t.pole).map((x) => x.toFixed(1))}`);
   }
@@ -107,8 +107,21 @@ test("la cerca de la estación encierra a las góndolas mientras van bajitas, y 
   const { attractionContact } = await import("../src/game/attractionContact.js"), L = cableLoop(V), C = V.cabin, Y = V.gates.yardM, ppm = 3.125, A = { kind: "teleferico", x: 0, y: 0, ang: 0, r: 10 };
   const hit = (u, v, pad = 0) => !!attractionContact(A, { x: u * ppm, y: v * ppm }, pad * ppm, ppm);
   for (let s = -40; s < 40; s += 0.25) {
-    const { p, f } = L.at((s + L.L) % L.L); if (p[2] - C.bellyM > 2.1) continue;   // por encima de la cabeza
+    const { p, f } = L.at((s + L.L) % L.L); if (p[2] - C.bellyM > ISLE.isle.walk.body.hatM) continue;   // por encima de la cabeza
     for (const x of [-1, 0, 1]) for (const y of [-1, 1]) assert.ok(hit(p[0] + f[0] * x * C.halfM[0] - f[1] * y * C.halfM[1], p[1] + f[1] * x * C.halfM[0] + f[0] * y * C.halfM[1]), `la góndola se sale de la cerca a ${s} m`);
   }
   Y.forEach((a, i) => { const b = Y[(i + 1) % Y.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [(b[1] - a[1]) / l, (a[0] - b[0]) / l], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; assert.ok(!hit(m[0] + n[0] * 0.6, m[1] + n[1] * 0.6, 0.5) && hit(m[0] + n[0] * 0.4, m[1] + n[1] * 0.4, 0.5) && hit(m[0] - n[0] * 0.4, m[1] - n[1] * 0.4), `el tramo ${i} no choca donde está`); });
+});
+
+test("la cerca del teleférico deja pasar por el camino del islote hacia el puente", async () => {
+  const { attractionContact } = await import("../src/game/attractionContact.js");
+  const Y = ISLE.isle.islet, A = { kind: "teleferico", x: V.offM[0], y: V.offM[1], ang: 0, r: 3.2 };
+  const camino = Y.paths.find((p) => p[0][0] > Y.at[0] && p.at(-1)[1] > Y.at[1]);
+  for (let i = 1; i < camino.length; i++) {
+    const [u, v] = camino[i - 1], [x, y] = camino[i];
+    for (let k = 0; k <= 1; k += 0.025) {
+      const p = { x: u + k * (x - u), y: v + k * (y - v) };
+      assert.ok(!attractionContact(A, p, 0.8, 1), `cerca atravesada en ${p.x}, ${p.y}`);
+    }
+  }
 });

@@ -12,6 +12,7 @@ import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
 import { useT } from "../i18n/index.js";
 import { openPhoto, closePhoto, resetPhoto, framePhoto, placeCopy, feriaFooting, danceOffer, dance, stopDancing, STICK_MAX } from "../game/parkWalk.js";
+import { liftOffer } from "../game/stairLifts.js";
 import { faroOffer } from "../game/faroPlay.js";
 import SIM from "../content/simulation.json";
 
@@ -42,13 +43,13 @@ export default function ParkWalkControls() {
   const walking = walk?.phase === "walking";
   // en los chocones la misma perilla de caminar maneja el carrito
   const driving = !!trip?.feria && trip.drive && trip.stage === "ride";
-  const controls = walking && !photo && !walk.library && (!trip || driving) && !show?.view;
+  const controls = walking && !walk.lift && !photo && !walk.library && (!trip || driving) && !show?.view;
   const look = useRef(new Map()), pinch = useRef(null), joystick = useRef(null), knob = useRef(null), running = useRef(false);
   // EL CARRUSEL SE OFRECE EN DOS TIEMPOS: al llegar sólo «Montarse»; las monturas, al tocarlo. Se cierra al irse
   // de la rampa o al montarse.
   const station = nearby(walk), fair = station ? null : rideOffer(walk), lost = station || fair ? null : entranceHint(walk);
   const floor = !station && !fair && danceOffer(walk);
-  const play = faroOffer(walk);
+  const play = liftOffer(walk) || faroOffer(walk);
   const [seats, setSeats] = useState(false);
   const afford = economy.carouselPass || economy.canAfford(price);
   useEffect(() => { setSeats(false); }, [station?.id, !!trip]);
@@ -61,7 +62,7 @@ export default function ParkWalkControls() {
   // la oferta de bajarse nace del mundo (`maintainParkOffer`): apenas aparece, Three.js empieza a cargar
   useEffect(() => { if (s.parkOffer) Game.prefetchParkWalk(); }, [s.parkOffer]);
   const ride = () => { Game.setParkWalkStick(0, 0); mountRide(Game.state.parkWalk, feriaFooting); };
-  if (!s.parkWalk && !s.parkOffer || walk?.intro) return null;   // mientras la cámara baja, sólo se mira
+  if (!s.parkWalk && !s.parkOffer || walk?.intro || walk?.lift) return null;   // mientras la cámara baja, sólo se mira
 
   // LA PERILLA: adentro del aro va de paso a trote; pasado el borde, hasta el aro de correr, CORRE — como el
   // turbo de manejar con el dedo lejos. Se mide en radios del recorrido interior (`STICK_MAX` es el aro de correr).

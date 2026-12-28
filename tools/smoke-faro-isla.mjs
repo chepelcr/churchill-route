@@ -37,6 +37,43 @@ try {
       "game/parkWalk", "game/faroWalk", "domain/faro", "game/coastRails", "game/feriaSound",
       "game/coasterTrack", "game/feriaRides", "game/feriaMotion", "game/isleWalk", "game/surf", "game/audio",
     ].map(load));
+    // Comprobar el audio con el contexto recién activado. El render 3D
+    // manual en software puede retener la página varios segundos por cuadro.
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+    const until = async (step, ready) => {
+      for (let i = 0; i < 80; i++) { step(); if (ready(sfx.mix)) return; await wait(50); }
+      throw Error("No se oyó el efecto " + JSON.stringify(sfx.mix));
+    };
+    s.paused = false;
+    Game.setAttract(false);
+    await until(() => U.updateSurf(1.7), (m) => m.waves > 0 && m.swell > 0);
+    s.paused = true;
+    const A = W.ATTRACTIONS.find((a) => a.kind === "iriria"), { V } = R.rideAt(A);
+    await W.ready(A.x, A.y, 1600, 1400);
+    const M = R.motionOf(A, V, 0, 0), T = C.coasterTrack(V);
+    Object.assign(M, { v: 3, want: 1, mine: 0, held: true, sim: true });
+    let far = 0, distance = 0;
+    for (let m = 0; m < T.L; m++) {
+      M.s = m;
+      const [x, y] = B.trainCar(V, M, 1).p, d = Math.hypot(x, y);
+      if (d > distance) { distance = d; far = m; }
+    }
+    M.s = V.coaster.dockM + 4;
+    await until(() => F.feriaSounds(A, 1 / 30, A.id), (m) => m.rides.some((r) => r.id === A.id && r.motor > 0));
+    M.s = far;
+    const q = B.trainCar(V, M, 1).p, [x, y] = I.fromIsle(...q);
+    const p = { x, y, up: q[2], isleZ: I.isleLevel() + q[2] };
+    for (const id of [A.id, null]) {
+      sfx.quiet();
+      await until(() => { F.feriaSounds(p, 1 / 30, id); F.isleSounds(p, 1 / 30, id); },
+        (m) => m.isleBed > 0 && m.rides.some((r) => r.id === A.id && r.roll > 0));
+    }
+    for (const vehicle of ["scooter", "pickup"]) {
+      await until(() => sfx.engine(0.65, false, vehicle), (m) => m.engine > 0.004);
+    }
+    await until(() => sfx.engine(0.65, false, "bici"), (m) => m.engine < 0.001);
+    sfx.quiet();
+    await until(() => {}, (m) => m.rides.every((r) => r.motor + r.air + r.roll < 0.001));
     await W.ready(f.x, f.y, 1300, 1000);
     const renderer = await load("render/Renderer");
     await renderer.prepareParkPerspective();
@@ -75,46 +112,55 @@ try {
       }
     }
     P.setParkWalkStick(0, 0);
-    const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-    const until = async (step, ready) => {
-      for (let i = 0; i < 80; i++) { step(); if (ready(sfx.mix)) return; await wait(50); }
-      throw Error("No entró la muestra " + JSON.stringify(sfx.mix.samples));
+    // Llegar rodando desde la puerta, salir al balcón, regresar al
+    // pulsador de arriba y volver a la calle sin soltar la silla.
+    const { normalizeAvatar, DEFAULT_AVATAR } = await load("avatar/index");
+    const { preparePlayer } = await load("avatar/playerModels");
+    const { LIGHTHOUSE: lift } = await load("domain/stairLifts");
+    const { liftOffer } = await load("game/stairLifts");
+    const { parkWalkPose } = await load("render/cameras/index");
+    Game.setPlayer({ name: "Prueba", avatar: normalizeAvatar({ ...DEFAULT_AVATAR, height: 2, weight: 2,
+      wheelchair: { ...DEFAULT_AVATAR.wheelchair, enabled: true, model: "sport" }, hair: { style: "afro", color: "#222222" } }) });
+    s.progress.holiday.gear = { hat: "santa" };
+    preparePlayer(s.player, s.progress.holiday.gear);
+    const move = (where) => {
+      const [x, y] = K.fromFaro(...where);
+      for (let n = 0; n < 170 && Math.hypot(x - a.x, y - a.y) > 0.16 * ppm; n++) {
+        w.lookYaw = w.cameraFacing = Math.atan2(y - a.y, x - a.x);
+        P.setParkWalkStick(0, -0.8);
+        P.updateParkWalk(1 / 30);
+      }
+      P.setParkWalkStick(0, 0);
+      if (Math.hypot(x - a.x, y - a.y) > 0.22 * ppm) throw Error("Silla detenida en " + K.toFaro(a.x, a.y) + " hacia " + where);
     };
-    s.paused = false;
-    Game.setAttract(false);
-    await until(() => U.updateSurf(1.7), (m) => m.waves > 0 && m.samples.includes("olas"));
-    s.paused = true;
-    s.parkWalk = null;
-    const A = W.ATTRACTIONS.find((a) => a.kind === "iriria"), { V } = R.rideAt(A);
-    await W.ready(A.x, A.y, 1600, 1400);
-    const M = R.motionOf(A, V, 0, 0), T = C.coasterTrack(V);
-    Object.assign(M, { v: 3, want: 1, mine: 0, held: true, sim: true });
-    let far = 0, distance = 0;
-    for (let m = 0; m < T.L; m++) {
-      M.s = m;
-      const [x, y] = B.trainCar(V, M, 1).p, d = Math.hypot(x, y);
-      if (d > distance) { distance = d; far = m; }
+    const door = [3.6, 0], e = D.FARO.lantern.exitDeg * Math.PI / 180;
+    const r = D.FARO.lantern.rM + 0.5, balcony = [r * Math.cos(e), r * Math.sin(e)];
+    [a.x, a.y] = K.fromFaro(...door);
+    w.faroZ = base;
+    w.vx = w.vy = w.footHeightM = 0;
+    w.cam = null;
+    for (const up of [true, false]) {
+      if (liftOffer(w)) throw Error("Botón lejos de la plataforma del faro");
+      move(up ? lift.bottom : lift.top);
+      const offer = liftOffer(w);
+      if (!offer) throw Error("Falta el salvaescaleras en el faro");
+      offer.run();
+      for (let n = 0; w.lift && n <= lift.durationS * 30 + 1; n++) {
+        const z = w.faroZ;
+        P.updateParkWalk(1 / 30);
+        if (Math.abs(z - w.faroZ) > 0.12 || (w.faroZ - z) * (up ? 1 : -1) < -1e-6) throw Error("Salto en la plataforma del faro");
+        if (n === 180) renderer.render(performance.now() / 1000);
+        if (n % 6 === 0) {
+          const { pose } = parkWalkPose({ x: a.x, y: a.y, zoom: 1, viewportWidth: 640, viewportHeight: 360 }, w, !up, 1 / 30);
+          if (![...pose.eye, ...pose.aim].every(Number.isFinite)) throw Error("Cámara del faro inválida");
+        }
+      }
+      if (w.lift || Math.abs(w.faroZ - base - (up ? D.FLOOR_M : 0)) > 0.001 || !liftOffer(w)) throw Error("No llegó al descanso del faro");
+      move(up ? balcony : door);
     }
-    M.s = V.coaster.dockM + 4;
-    await until(() => F.feriaSounds(A, 1 / 30, A.id), (m) => m.samples.includes("cadena"));
-    M.s = far;
-    const q = B.trainCar(V, M, 1).p, [x, y] = I.fromIsle(...q);
-    const p = { x, y, up: q[2], isleZ: I.isleLevel() + q[2] };
-    for (const id of [A.id, null]) {
-      sfx.quiet();
-      await until(() => { F.feriaSounds(p, 1 / 30, id); F.isleSounds(p, 1 / 30, id); },
-        (m) => m.samples.includes("rieles") && m.samples.includes("isla") && m.rides.some((r) => r.id === A.id));
-    }
-    for (const [vehicle, sample] of [["scooter", "moto"], ["pickup", "carro"]]) {
-      await until(() => sfx.engine(0.65, false, vehicle), (m) => m.samples.includes(sample));
-    }
-    sfx.engine(0.65, false, "bici");
-    if (sfx.mix.samples.some((key) => key === "moto" || key === "carro")) throw Error("Bicicleta con motor");
-    sfx.quiet();
-    return { rails, distance, playing: sfx.mix.samples };
+    return { rails, distance };
   });
   assert.ok(report.rails && report.distance > 118);
-  assert.deepEqual(report.playing, []);
   assert.deepEqual(errors, []);
   console.log("Faro e Iriria OK", report);
 } finally {

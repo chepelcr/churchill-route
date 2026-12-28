@@ -7,6 +7,8 @@ import { RIDES, dirToWorld, toRide, toWorld } from "../../game/feriaVisit.js";
 import FERIA from "../c2d/feriaAssets.json" with { type: "json" };
 import { attractionContact } from "../../game/attractionContact.js";
 import { gameEye } from "../camera.js";
+import { coasterTrack } from "../../game/coasterTrack.js";
+import { vaultView } from "../../domain/isleVault.js";
 import { followRide } from "./rideFollow.js";
 import { armOf, followArm, mixArm, poseOf, swapPose, turn } from "./rideCamera.js";
 import { duration as lightDuration } from "../../domain/villaLights.js";
@@ -34,7 +36,7 @@ import FOOTBALL from "../../content/football.json" with { type: "json" };
 import { shotPoint } from "../../game/shootout.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
-import { parkCameraClear, parkWalkFloor, walkerTopM } from "../../game/parkWalk.js";
+import { parkCameraClear, parkWalkFloor, walkerReachM, walkerTopM } from "../../game/parkWalk.js";
 import { state as gameState } from "../../game/state.js";
 import { tuning } from "../../game/tuning.js";
 import { reliefAt } from "../centroRelief.js";
@@ -119,6 +121,39 @@ export function gamePose(frame) {
  * ajuste «Zoom de la cámara» y del pellizco de la partida (`state.walkZoom`). El estado del resorte vive en `walk.cam`.
  */
 export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
+  const view = walkPose(frame, walk, reducedMotion, dt);
+  if (walk.lift) {
+    // Seguir la misma vuelta del caracol. La cuerda entre la cámara y
+    // la silla no cruza el tronco, ni atraviesa el piso de la casa.
+    const { x, y } = walk.actor, { L, radial, up, focus } = walk.lift;
+    if (focus > 0) {
+      const z = walk.faroZ ?? walk.isleZ;
+      const { radius } = L.deck, tower = L.hall === "faro";
+      const eyeR = tower ? 2.14 : 2.42, arc = tower ? 0.98 : 1.13;
+      const back = radial + (up ? -arc : arc);
+      const dx = eyeR * Math.cos(back) - radius * Math.cos(radial);
+      const dy = eyeR * Math.sin(back) - radius * Math.sin(radial);
+      // Con movimiento reducido el norte queda fijo en la vista cenital.
+      const follow = reducedMotion
+        ? { eye: [x, y, z + (tower ? 3.8 : 4.8)], aim: [x, y, z], up: [0, -1, 0], fovDeg: 62 }
+        : { eye: [x + dx * ppm, y + dy * ppm, z + (tower ? 3.14 : 3.35)],
+          aim: [x, y, z + (tower ? 1.98 : 1.72)], up: [0, 0, 1], fovDeg: 90 };
+      view.pose = focus === 1 ? follow : blendPose(view.pose, follow, focus);
+    }
+  }
+  walk.eyeInside = eyeInside(walk, view.pose.eye);
+  return view;
+}
+// EL OJO ADENTRO DE UNO: entrando a tus ojos en un juego, o contra una pared, la cámara cruza tu cabeza. Ahí tu personaje no se
+// dibuja (`entities.js → drawParkWalk`): si no, se le ve por dentro. Se mide con SU cuerpo: gordo, alto o con afro llega más lejos.
+function eyeInside(walk, eye) {
+  const trip = walk.visit; if (trip?.drive || walk.play || walk.phase !== "walking") return false;
+  const F = trip?.feria && trip.rider && trip.seatFrame, { x, y } = walk.actor, up = F ? dirToWorld(trip.ride, F.up) : [0, 0, 1];
+  const o = F ? toWorld(trip.ride, F.p) : [x, y, W.groundZAt(x, y) + reliefAt(x, y) + deckRise(x, y) + (walk.footHeightM || 0)], d = [(eye[0] - o[0]) / ppm, (eye[1] - o[1]) / ppm, eye[2] - o[2]];
+  const r = walkerReachM(), h = Math.max(0, Math.min(walkerTopM() - r, d[0] * up[0] + d[1] * up[1] + d[2] * up[2]));
+  return Math.hypot(d[0] - up[0] * h, d[1] - up[1] * h, d[2] - up[2] * h) < r + 0.12;
+}
+function walkPose(frame, walk, reducedMotion, dt) {
   const trip = walk.visit, mounted = trip && (trip.feria || (trip.ride && trip.center && !reducedMotion));
   const view = walkerPose(frame, walk, reducedMotion, dt);
   if (!mounted) {
@@ -134,7 +169,24 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
   trip.fixed = reducedMotion;
   trip.turns ??= { seat: {}, out: {} };
   trip.cam ??= { ...armOf(view.pose, ppm, MOUNT.backM), v: 0 };
-  return { blend: 1, pose: trip.feria ? feriaPose(walk, trip, dt) : carouselPose(walk, trip, dt) };
+  const pose = trip.feria ? feriaPose(walk, trip, dt) : carouselPose(walk, trip, dt);
+  // Conservar el ojo seguro del vagón y girar sólo la mira. Se respeta la
+  // vista elegida (a bordo o desde afuera) y su orientación al salir.
+  if (!reducedMotion && trip.kind === "iriria" && trip.seatFrame) {
+    const { V } = trip.ride, H = V.isle.hollow;
+    const k = vaultView(H, coasterTrack(V), trip.M.s - (trip.seat + 1) * V.coaster.gapM);
+    if (k === 0 || k === 1) trip.turns.vault = null;
+    if (k > 0) {
+      const aim = toWorld(trip.ride, [...H.at, H.floorM + H.highM * 0.58]);
+      const vault = { eye: pose.eye, aim, up: [0, 0, 1], fovDeg: 92 };
+      // Con los dos brazos a cero se gira en el ojo del pasajero. Recordar
+      // el lado del giro si la curva o el dedo nos hacen cruzar los 180°.
+      if (k === 1) return { blend: 1, pose: { ...vault, free: 1 } };
+      const arm = mixArm(armOf(pose, ppm, 0), armOf(vault, ppm, 0), k, trip.turns.vault ??= {});
+      return { blend: 1, pose: poseOf(arm, ppm) };
+    }
+  }
+  return { blend: 1, pose };
 }
 /** El brazo detrás de la persona, mirando hacia `yaw`. */
 function personArm(walk, yaw, back = MOUNT.backM / Math.max(0.7, Math.min(1.5, gameState.walkZoom || 1))) {
@@ -166,11 +218,15 @@ function feriaPose(walk, trip, dt) {
   if (stage === "walk" && trip.there) { want = personArm(walk, actor.ang + MOUNT.sideDeg * RAD + trip.wait.yaw); want.pitch = Math.max(-1.2, Math.min(0.2, want.pitch - trip.wait.pitch)); }
   else if (stage === "enter" || stage === "walk") want = personArm(walk, actor.ang + MOUNT.sideDeg * RAD * (stage === "walk" ? 1 : 0.4));
   else if (stage === "away" || (leaving && trip.k < MOUNT.offK)) {   // (ya casi de pie, se va acomodando: si no, se quedaba quieta y arrancaba de golpe)
-    // viene caminando hacia la cámara; si le toca subir gradas, de costado: de frente, el ojo quedaría metido debajo de ellas
-    const climbs = trip.path.slice(trip.leg.step, trip.leg.step + 3).some((p) => p[2] > (trip.leg.h || 0) + 0.15);
     // de cara al tramo que sigue y no a cada paso: en las esquinas del camino la cámara iba y venía
     const ahead = (trip.heading = headingAhead(trip, actor) ?? trip.heading ?? actor.ang);
-    want = personArm(walk, ahead + (climbs ? Math.PI / 2 : Math.PI));
+    // DETRÁS DE UNO: el brazo se alarga con lo que ya se alejó del juego, para no quedar metido en él, y bajando gradas el ojo va
+    // por encima de las que dejó atrás
+    const E = trip.exit, back = MOUNT.backM / Math.max(0.7, Math.min(1.5, gameState.walkZoom || 1)), last = E.at;
+    E.goneM = (E.goneM || 0) + (last ? Math.hypot(actor.x - last[0], actor.y - last[1]) / ppm : 0); E.at = [actor.x, actor.y];
+    want = personArm(walk, ahead, Math.min(back, MOUNT.closeM + E.goneM * 0.4));
+    const T = (E.tread ??= []); T.push([E.goneM, want.p[2]]); while (T[0][0] < E.goneM - want.dist - 0.5) T.shift();
+    const over = Math.max(...T.map((q) => q[1])) - want.p[2]; if (over > 0.1) want.pitch = -Math.asin(Math.min(0.85, (over + 0.7) / want.dist));
   }
   else {
     // el ojo se queda en la plataforma, por donde uno llegó (o por donde va a salir), y se corre un poco hacia la cara de
@@ -183,7 +239,16 @@ function feriaPose(walk, trip, dt) {
     const u = toRide(ride, actor)[1], edge = ride.V.landing.edgeM;   // adentro del casco, desde arriba: de frente, el ojo se metía entre las bancas
     want.pitch = -(MOUNT.downDeg + (R.walkDownDeg - MOUNT.downDeg) * smooth(clamp01((edge + 0.9 - Math.abs(u)) / 1.2))) * RAD;
   }
-  let arm = underSign(trip, followArm(trip.cam, want, dt, MOUNT));
+  let arm = followArm(trip.cam, want, dt, MOUNT);
+  if (leaving || stage === "away") {
+    // saliendo, la cámara es de quien juega: el dedo la gira de una vez, y al rato de soltarla vuelve detrás de uno
+    const E = trip.exit; E.idleS += dt;
+    if (E.idleS > RIDES.trail.lookS) { const k = Math.exp(-dt * RIDES.trail.turnK); E.yaw = turn(0, E.yaw) * k; E.pitch *= k; }
+    arm = { ...arm, yaw: arm.yaw + E.yaw, pitch: Math.max(-1.2, Math.min(0.35, arm.pitch - E.pitch)) };
+    const low = arm.p[2] - MOUNT.pivotM + 0.35, z = arm.p[2] - Math.sin(arm.pitch) * arm.dist; if (z < low) arm.pitch = Math.asin((arm.p[2] - low) / arm.dist);   // (mirando hacia arriba, no baja del piso)
+    trip.shown = arm;
+  }
+  arm = underSign(trip, arm);
   if (trip.out > 0 && !trip.fixed && trip.seatFrame) {
     // en tercera persona, con quien se montó
     const q = followRide({ V: ride.V, M: trip.M, seat: trip.seat, F: trip.seatFrame, orbit: trip.orbit, zoom: 1 / Math.max(0.7, Math.min(1.5, gameState.walkZoom || 1)), dt, mem: (trip.follow ??= {}),
@@ -277,7 +342,7 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   }
   // de los pies al pelo ocupa a lo sumo `fillK` del alto de la pantalla; sólo el pellizco acerca más que eso
   const topM = walkerTopM(), fitM = topM / 2 / Math.tan(C.fovDeg * C.fillK * RAD / 2);
-  const wantM = Math.min(C.maxDistM, Math.max(C.minDistM, Math.max(fitM, C.backM / (tuning.zoom || 1)) / (gameState.walkZoom || 1)));
+  const wantM = Math.min(C.maxDistM, Math.max(C.minDistM, walkerReachM() + 0.9, Math.max(fitM, C.backM / (tuning.zoom || 1)) / (gameState.walkZoom || 1)));
   const stairs = walking && stairPose(walk, topM, gameState.walkZoom || 1);
   if (stairs) {
     // En ambos descansillos el resorte parte del último ojo del caracol.
@@ -293,7 +358,7 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const covered = roofOver(actor.x, actor.y) !== null, armM = covered && walk.cam ? Math.min(wantM, Math.max(1.2, walk.cam.dist / ppm)) : wantM;
   const tilt = Math.sin(walk.cameraPitch), wantZ = height + C.eyeUpM + tilt * armM
     // donde no cabe el brazo, el ojo sube por encima del hombro en vez de meterse en la persona
-    + (covered ? Math.max(0, 1 - armM / C.shoulderM) * C.shoulderUpM : 0);
+    + Math.max(0, 1 - (covered ? armM : walk.cam ? Math.min(wantM, walk.cam.dist / ppm) : wantM) / Math.min(C.shoulderM, wantM)) * (C.shoulderUpM + Math.max(0, topM - 2.8));
   for (let step = C.probeStepM * ppm; step < back; step += C.probeStepM * ppm) {
     if (!parkCameraClear(actor.x - c * step, actor.y - s * step, wantZ)) { limit = Math.max(0, step - C.clearM * ppm); break; }
   }

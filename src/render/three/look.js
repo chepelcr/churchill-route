@@ -43,7 +43,7 @@ export function applyLook(material, kind) {
     if (!shader.fragmentShader.includes("vLampWorld")) return;
     Object.assign(shader.uniforms, lookUniforms);
     // lo que el mar moja: la arena y las piedras de la orilla (`water.js → SHORE`)
-    if (K.shore) for (const u of ["uT", "uTide", "uWash", "uWaves", "uTop", "uFoam"]) shader.uniforms[u] = waterUniforms[u];
+    if (K.shore) for (const u of ["uT", "uTide", "uWash", "uWaves", "uTop", "uFoam", "uWaterGrid"]) shader.uniforms[u] = waterUniforms[u];
     shader.fragmentShader = `uniform float uLookK, uLookWet; uniform vec3 uLookSun, uLookInk, uLookSky; uniform sampler2D uLookGrain;\n${K.blocks ? "float lookHash(vec2 p) { vec3 a = fract(mod(p.xyx, 509.0) * vec3(0.1031, 0.1030, 0.0973)); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }\nfloat lookSoil(vec3 c) { " + (K.blocks === "soil" ? "float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)); return smoothstep(0.3, 0.45, (hi - lo) / max(hi, 0.001)) * step(c.b, min(c.r, c.g)) * step(c.r, c.g * 1.9);" : "return 1.0;") + " }\n" : ""}${K.shore ? `uniform float uT, uTide, uWash; uniform sampler2D uWaves; uniform vec3 uTop, uFoam; ${SHORE}` : ""}` + shader.fragmentShader
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float lookRough = 0.5, lookNear = 0.0, lookPuddle = 0.0, blockTone = 1.0; vec3 lookUp = viewMatrix[1].xyz;

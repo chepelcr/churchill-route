@@ -4,6 +4,8 @@
 // —una ladera, la orilla, el río, un nudo de pilotes— corre UNA baranda, que remata en la del sendero. Lo chiquito no se abre: ahí la baranda
 // va pegada al sendero. Todo sale del terreno que se pinta: si un cerro se mueve, su baranda también. `field`: ¿es campo?; `inYard`: ¿es campo,
 // o el sendero que lo cruza?
+import { pondOut } from "./islePond.js";
+
 const { floor, round, hypot, min, max, abs } = Math;
 
 /** `G`: la isla (`isle.js → isleOf`); `posts`: los pies de los pilotes; `track(u, v, d)`, la vía a menos de `d`. */
@@ -39,6 +41,15 @@ export function yardsOf(V, G, posts) {
   const shut = wall.map((x, k) => (x || field[k] ? 1 : 0)); parts(shut, 0, (l) => {
     if (l.length > Y.cornerM2 || !l.some((k) => near(field, k, 1))) return true; if (!l.some((k) => rail[k] || z[k] < Y.dryM)) { for (const k of l) field[k] = 1; return true; }
     let more = true; while (more) { more = false; for (const k of l) if (level[k] && !field[k] && [1, -1, w, -w].some((d) => field[k + d] && abs(z[k + d] - z[k]) < 0.6)) { field[k] = 1; more = true; } } return true;
+  });
+  // La orilla seca que baja de la fogata es angosta y más inclinada que una planicie.
+  // Se abre sólo por el lado de la casa, lejos del borde de la cascada y hasta la arena.
+  const P = I.spring;
+  stamp(field, ...P.at, P.flatM + 8, (k) => {
+    const u = u0 + k % w, v = v0 + floor(k / w);
+    if (v < P.at[1] || wall[k] || rail[k] || z[k] < P.zM || hypot(...G.slope(u, v)) > I.climbK) return;
+    const d = pondOut(P, u, v);
+    if (d >= P.bankM / 2 && d <= P.flatM + 1) field[k] = 1;
   });
   // el sendero que cruza un campo es parte de él
   const own = Uint8Array.from(field); for (let k = 0; k < N; k++) if (field[k]) for (const d of disc(2 * side + 1)) if (band[k + d]) own[k + d] = 1; flat = own;

@@ -1,8 +1,7 @@
 // EL COLOR DEL SUELO DE LA ISLA, por zonas y no cuadro por cuadro. `tone` dice qué le tocaría a un punto suelto; con eso se pinta un plano de
-// toda la isla, se le borran los cuadritos sueltos (una piedra sola entre zacate se vuelve zacate, `isle.patch`) y alrededor de cada boca
-// de túnel manda el color de su marco. `ink` lee de ese plano: así ningún pedacito sale de otro color que el de su zona.
+// toda la isla, se le borran los cuadritos sueltos (una piedra sola entre zacate se vuelve zacate, `isle.patch`) y cada hueco conserva la tinta
+// de la ladera donde se abre. `ink` lee de ese plano: así ningún pedacito sale de otro color que el de su zona.
 import { isleOf, rnd } from "../../domain/isle.js";
-import { mouths } from "../../domain/isleMouths.js";
 import { pick } from "./isleFlora.js";
 import { hypot } from "../../domain/hypot.js";
 
@@ -39,14 +38,7 @@ export function groundOf(V) {
     const u = bu + (q % w + a0 + 0.5) * side, v = bv + (floor(q / w) + b0 + 0.5) * side, z = G.height(u, v); if (z < deep) continue;
     const [p, , lock] = tone(u, v, z, hypot(...G.slope(u, v, side * 0.75))), E = I.biomes[G.biome(u, v, z)]; pal[q] = p === K.earth ? K[E.ground] : p; fixed[q] = lock ? 1 : 0;
   }
-  // DE QUÉ ES EL MARCO de una boca: de lo que más tiene alrededor. Los portales, siempre del verde o el dorado de su zona; de piedra, sólo la gruta y el túnel de luz
-  const tints = new Map(), lawn = (l) => l && l !== K.rock && l !== K.sand && l !== K.coast;
-  for (const M of mouths(V)) {
-    const votes = new Map(); for (let e = 0; e <= 12; e++) for (const k of [2.2, 3.4, 5]) { const a = Math.PI * e / 12, d = G.faceAt(M.at(a, k), M.f), q = d === null ? -1 : at(...M.at(a, k, d)), l = q < 0 ? null : pal[q]; if (l) votes.set(l, (votes.get(l) || 0) + 1); }
-    const list = [...votes].sort((a, b) => b[1] - a[1]).map((x) => x[0]); tints.set(M, !M.built ? K.rock : list.find(lawn) || K.grass);
-  }
-  // dos bocas vecinas van del mismo color
-  const all = [...tints.keys()]; all.forEach((M, e) => { const mate = all.slice(0, e).find((N) => tints.get(N) !== K.rock && hypot(M.o[0] - N.o[0], M.o[1] - N.o[1]) < P.mouthM * 1.8 && abs(M.o[2] - N.o[2]) < P.mouthM); if (tints.get(M) !== K.rock && mate) { const l = [tints.get(M), tints.get(mate)].find((x) => x === K.grass || x === K.moss) || tints.get(mate); tints.set(M, l); tints.set(mate, l); } });
+  const lawn = (l) => l && l !== K.rock && l !== K.sand && l !== K.coast;
   // LOS CUADRITOS SUELTOS: una mancha de menos de `leastRock` (o `least`) bloques toma el color de lo que la rodea; de la más chica a la más grande
   const next = (q) => [q % w ? q - 1 : -1, q % w < w - 1 ? q + 1 : -1, q - w, q + w].filter((x) => x >= 0 && x < n);
   for (let round = 0; round < 4; round++) {
@@ -66,5 +58,5 @@ export function groundOf(V) {
     const [p, k, lock] = tone(u, v, z, s), q = lock || z < deep ? -1 : at(u, v); if (!open(q)) return { k, lock, list: [[q < 0 || fixed[q] === 1 ? p : pal[q] || p, 1]] };
     const list = []; for (const [l, b] of soft) { const x = round(b[q] / all1[q] * 16); if (x) list.push([l, x]); } return { k, lock, list };
   };
-  const out = { ink, zone, tint: (M) => tints.get(M) || K.rock, at, pal, fixed, w }; made.set(V, out); return out;
+  const out = { ink, zone, at, pal, fixed, w }; made.set(V, out); return out;
 }

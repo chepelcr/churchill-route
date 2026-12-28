@@ -46,7 +46,8 @@ import {
   deriveWaterPalette, paintWaterCurrents, paintWaterSwell, rgba,
 } from "./systemShapes.js";
 import WATER from "../../assets/water.json" with { type: "json" };
-import MATERIALS from "../../assets/materials.json" with { type: "json" };
+import { WATER_CELL_M, waterFrame } from "../isleGrid.js";
+import { isleFrame } from "../../game/isleWalk.js";
 
 const TAU = Math.PI * 2;
 
@@ -56,17 +57,24 @@ let pixels;
 export function drawWaterPixels(box, draw) {
   const dx = box.x1 - box.x0, dy = box.y1 - box.y0;
   if (!(dx > 0 && dy > 0)) return;
-  const cell = Math.max(MATERIALS.voxelSkin.isla.cellM * W.PX_PER_M, Math.ceil(Math.max(dx, dy) / 1024));
-  const x = Math.floor(box.x0 / cell) * cell, y = Math.floor(box.y0 / cell) * cell;
-  const w = Math.ceil((box.x1 - x) / cell), h = Math.ceil((box.y1 - y) / cell);
+  const ppm = W.PX_PER_M, [ox, oy, c, s] = waterFrame(isleFrame(), ppm);
+  // Acotar el rectángulo visible en los ejes del cerro, incluso si está girado.
+  const cx = box.x0 + dx / 2 - ox * ppm, cy = box.y0 + dy / 2 - oy * ppm;
+  const u = cx * c + cy * s, v = cy * c - cx * s;
+  const du = Math.abs(c * dx) + Math.abs(s * dy), dv = Math.abs(s * dx) + Math.abs(c * dy);
+  const side = WATER_CELL_M * ppm, cell = side * Math.max(1, Math.ceil(Math.max(du, dv) / (1024 * side)));
+  const x = Math.floor((u - du / 2) / cell) * cell, y = Math.floor((v - dv / 2) / cell) * cell;
+  const w = Math.ceil((u + du / 2 - x) / cell), h = Math.ceil((v + dv / 2 - y) / cell);
   pixels ??= document.createElement("canvas").getContext("2d");
   if (w > pixels.canvas.width) pixels.canvas.width = Math.ceil(w / 64) * 64;
   if (h > pixels.canvas.height) pixels.canvas.height = Math.ceil(h / 64) * 64;
   pixels.setTransform(1, 0, 0, 1, 0, 0);
   pixels.clearRect(0, 0, w, h);
-  pixels.setTransform(1 / cell, 0, 0, 1 / cell, -x / cell, -y / cell);
+  pixels.setTransform(c / cell, -s / cell, s / cell, c / cell, -x / cell, -y / cell);
+  pixels.translate(-ox * ppm, -oy * ppm);
   withCanvasContext(pixels, draw);
   ctx.save();
+  ctx.transform(c, s, -s, c, ox * ppm, oy * ppm);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(pixels.canvas, 0, 0, w, h, x, y, w * cell, h * cell);
   ctx.restore();
@@ -341,7 +349,7 @@ function drawShoreBreak(view, t) {
     if (!sh.runs.length) continue;
     const s = wave.wash;
     const reach = tideOff - runUp * s;                       // negative = up the sand
-    const band = 4 + 5 * s + storm * 5;
+    const band = 6 + 6 * s + storm * 5;
     const s2 = swash(wave.phase + 0.52);          // the wave outside it
     for (const run of sh.runs) {
       if (!aabbInView(run.aabb, view, 60)) continue;
@@ -356,7 +364,7 @@ function drawShoreBreak(view, t) {
       // la rompiente de afuera: the next one, still out in the water
       offsetRun(run, tideOff + 11 + storm * 12 - s2 * 5);
       ctx.strokeStyle = rgba(P.cap, (0.10 + 0.16 * s2) * (0.6 + storm));
-      ctx.lineWidth = 2 + s2 * 2 + storm * 3;
+      ctx.lineWidth = 3 + s2 * 3 + storm * 3;
       ctx.stroke();
       // la espuma — the body of water on the sand right now
       offsetRun(run, reach + band / 2);
@@ -366,7 +374,7 @@ function drawShoreBreak(view, t) {
       // …and its lip, the bright line the swash stops at
       offsetRun(run, reach);
       ctx.strokeStyle = rgba(P.cap, 0.22 + 0.44 * s);
-      ctx.lineWidth = 1.2 + s * 1.1;
+      ctx.lineWidth = 2.4 + s * 1.6;
       ctx.stroke();
     }
   }

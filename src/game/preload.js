@@ -5,8 +5,8 @@
 import { WORLD2D as W } from "../world2d/index.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 import { villa } from "../content/seasons.js";
-import { modelReady, prefetchModel } from "../avatar/index.js";
-import { perspectiveReady, prefetchParkPerspective, worldRenderMode } from "../render/Renderer.js";
+import { playerReady, preloadPlayer, preparePlayer } from "../avatar/playerModels.js";
+import { perspectiveReady, prepareParkPerspective, worldRenderMode } from "../render/Renderer.js";
 import { dropStills, keepStills, stillsLeft } from "../render/three/stills.js";
 import { isleWarm, warmIsle } from "./isleWalk.js";
 import { state } from "./state.js";
@@ -34,8 +34,10 @@ export function preloadPlaces(near = false) {
   if (!wanted) { wanted = true; holdTiles(); warmIsle(); }
   if (full || (!near && worldRenderMode() === "2d")) return;
   full = true;
-  prefetchParkPerspective();
-  prefetchModel(state.player?.avatar);
+  prepareParkPerspective();
+  preloadPlayer(state.player, state.progress?.holiday?.gear);
+  // El perfil y el editor usan el mismo visor. Si falla WebGL, el visor se encarga del modo plano.
+  import("../render/three/turntable.js").catch(() => {});
   keepStills(true);
 }
 
@@ -51,7 +53,12 @@ export function preloadTick(now) {
     // la partida puede ser ahí mismo: entonces sigue (`attractions.js → warmStills`)
     const far = EFFECTS.view3d.stills.warmM * W.PX_PER_M;
     if ((W.ATTRACTIONS || []).every((A) => Math.hypot(A.x - state.p.x, A.y - state.p.y) > far)) dropStills();
-  } else if (now - checked > 1000) { checked = now; holdTiles(); }
+  } else if (now - checked > 1000) {
+    checked = now;
+    holdTiles();
+    const gear = state.progress?.holiday?.gear;
+    if (full && !playerReady(state.player, gear)) preparePlayer(state.player, gear);
+  }
 }
 
 /** Los lugares guardados ahora mismo (para los checks de tools/). */
@@ -62,7 +69,7 @@ export function preloadParts() {
   const parts = Object.fromEntries([...tiles].map(([id, there]) => [id, Number(there)]));
   parts.isle = isleWarm();
   const three = full ? perspectiveReady() : null;     // null: no se pudo, y no hay piezas que esperar
-  if (three !== null) Object.assign(parts, { three: Number(three), player: Number(modelReady(state.player?.avatar)), stills: three ? 1 - stillsLeft() : 0 });
+  if (three !== null) Object.assign(parts, { three: Number(three), player: Number(playerReady(state.player, state.progress?.holiday?.gear)), stills: three ? 1 - stillsLeft() : 0 });
   return parts;
 }
 /** Cuánto hay listo, de 0 a 1: lo mira la barra del arranque. */

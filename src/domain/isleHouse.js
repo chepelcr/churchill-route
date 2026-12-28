@@ -25,12 +25,12 @@ export function wellGap(u, v, out = 0) {
   let a = ((END - Math.atan2(y, x) / RAD) % 360 + 360) % 360; const more = out / Math.max(r, 0.5) / RAD; if (a > 360 - 4) a = 0;
   return a <= WELL.holeDeg + more ? { r, a } : null;
 }
-/** ¿Se le mete la pared a un cuerpo de medio ancho `body`? Manda la cabeza de la persona más alta (`walk.body`: 3,1 m con afro): por la
+/** ¿Se le mete la pared a un cuerpo de medio ancho `body`? Manda la cabeza de la persona más alta (`walk.body`: 3,7 m con afro, gorro y margen): por la
  *  puerta pasa de pie, sin agacharse, y adentro no la mete en el techo inclinado. */
 export function houseHits(u, v, body, f = H.floorM) {
   const { out, off, r } = fromDoor(u, v); if (r > H.rM + 0.35 + body) return false;
-  if (out > 0 && Math.abs(off) < DW / 2 - BODY.headM && r > coneR(BODY.topM) - BODY.headM - 0.2) return false;   // la puerta
-  return r > coneR(BODY.topM) - BODY.headM
+  if (out > 0 && Math.abs(off) < DW / 2 - BODY.headM && r > coneR(BODY.hatM) - BODY.headM - 0.2) return false;   // la puerta
+  return r > coneR(BODY.hatM) - BODY.headM
     // la baranda del hueco: desde el piso sólo se baja por la última grada
     || f > H.floorM - 0.3 && !!wellGap(u, v, body) && (wellGap(u, v, body).a > 28 || wellGap(u, v, body).a > 4 && wellGap(u, v, body).r > WELL.holeM - body);
 }
@@ -56,5 +56,5 @@ export function doorOpen(u, v) {
 /** Por la escalera de caracol: ¿se le mete el tronco a la cabeza, o la pared del pozo? Con los pies a `f`. */
 export function wellHits(u, v, f) {
   const r = Math.hypot(u - WELL.at[0], v - WELL.at[1]);
-  return r < WELL.trunkM * 1.16 + BODY.headM || f + BODY.topM > WELL.shaftM && f < H.floorM - 0.3 && r > WELL.holeM - BODY.headM;
+  return r < WELL.trunkM * 1.16 + BODY.headM || f + BODY.hatM > WELL.shaftM && f < H.floorM - 0.3 && r > WELL.holeM - BODY.headM;
 }

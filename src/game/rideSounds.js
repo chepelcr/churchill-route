@@ -51,10 +51,22 @@ const FORMS = {
     mem.teeth = (mem.teeth || 0) + max(0, M.s - (mem.s ?? M.s)) / (lift ? K.beatM : max(K.beatM, (M.v || 0) / K.climbHz)); mem.s = M.s;
     const chain = moving && (lift || up);
     const release = !!was.chain && !chain;
+    // Los dos ejes pasan la misma junta separados por la distancia entre
+    // ruedas. En la subida domina la cadena. En bajada se oyen los dos golpes.
+    const joint = floor(mid / K.jointM), rear = floor((mid - K.axleM) / K.jointM);
+    const crossing = moving && !chain && !release && mem.joint != null;
+    const frontHit = crossing && joint === mem.joint + 1;
+    const rearHit = crossing && rear === mem.rear + 1;
+    mem.joint = joint; mem.rear = rear;
+    const curve = unit(bendOf(T, mid) * 9);
+    const knock = (0.30 + 0.53 * v) * (0.8 + 0.2 * hash01(joint * 13.7));
+    const pulse = 0.9 + 0.1 * cos(TAU * mid / V.coaster.gapM);
     return {
       chain, release, chainRate: max(0.66, min(1.65, (M.v || 0) / V.coaster.liftMS)),
-      lift, up, drive: lift && moving ? 1 : up ? 0.75 : 0, air: lift ? 0 : up ? v ** 1.5 * 0.5 : v ** 1.3 * (0.6 + 0.5 * down), roll: moving ? 0.35 + 0.65 * unit(v + down * 0.25) : 0, pitch: v, beat: lift || up ? mem.teeth : null,
-      rub: moving ? v * (0.45 + 0.55 * unit(bendOf(T, mid) * 7)) : 0, braking, cue: [release && (was.lift ? "ride_release" : ["ride_hiss", 0.67]), braking && !release && !was.braking && "ride_hiss"],
+      lift, up, drive: lift && moving ? 1 : up ? 0.75 : 0, air: lift ? 0 : up ? v ** 1.5 * 0.5 : v ** 1.3 * (0.6 + 0.5 * down), roll: moving ? pulse * (0.35 + 0.65 * unit(v + down * 0.25)) : 0, pitch: v, beat: lift || up ? mem.teeth : null,
+      rub: moving ? v * (0.15 + 0.85 * curve + (braking ? 0.3 : 0)) : 0, braking,
+      cue: [release && (was.lift ? "ride_release" : ["ride_hiss", 0.67]), braking && !release && !was.braking && "ride_hiss",
+        frontHit && ["ride_joint", knock], rearHit && !frontHit && ["ride_joint", knock * 0.73]],
     };
   },
 };
@@ -66,7 +78,15 @@ const swung = (M, was) => !!was.dir && sign(M.w) !== was.dir && abs(M.th) > 0.35
 export function rideSound({ form, V }, M, mem, K) {
   const f = FORMS[form]; if (!f || !K) return null;
   const was = mem.was || {}, S = f({ V, M, was, mem, K }), cues = (S.cue || []).filter(Boolean).map((c) => (Array.isArray(c) ? c : [c, 1]));
+  // Al pasar cada brazo o montura, primero se acerca el aire y luego
+  // llega el golpe. El pulso sigue al juego incluso cuando está frenando.
   const beat = S.beat == null ? null : floor(S.beat);
+  if (beat != null && !V.coaster && !V.pendulum && M.power > 0) {
+    const pass = 0.5 + 0.5 * cos(TAU * S.beat);
+    S.air *= 0.62 + 0.38 * pass;
+    S.pitch *= 0.94 + 0.06 * pass;
+    if (S.roll) S.roll *= 0.8 + 0.2 * pass;
+  }
   if (K.beat && beat != null && was.beat != null && beat !== was.beat) cues.push([K.beat, K.beatLevel ?? 1]);
   // las puertas, y el freno de aire cuando queda en su sitio
   const gate = !!(M.gates?.in?.on || M.gates?.out?.on), docked = !!M.docked;

@@ -2,7 +2,7 @@
 
 > El puerto no solo se visita, se vive
 
-**Documento de diseño de juego y roadmap técnico | Versión 1.1 | 27 de diciembre de 2026**
+**Documento de diseño de juego y roadmap técnico | Versión 1.2 | 28 de diciembre de 2026**
 
 ## 1. Resumen ejecutivo
 
@@ -193,7 +193,7 @@ Churchill y Tsuru son proyectos hermanos de Pacific Code Labs. Tsuru aporta la b
 
 **Ferias híbridas:** feria del agricultor, emprendedores, artesanos, gastronomía y temporadas; permitir que organizaciones gestionen eventos desde Tsuru y soliciten representación mediante plantillas de stands. La isla puede albergar ferias especiales sin desplazar sus atracciones. Misiones: Sabores del puerto, Apoyá lo local, Ruta del artesano, El mejor Churchill, Fotógrafo de la feria y Pasaporte comercial. Premiar descubrimiento e interacción, no gasto real. Eventos patrocinados y cupones son opcionales y transparentes.
 
-**Modelo comercial a validar:** puestos temporales, ferias organizadas, locales permanentes, eventos patrocinados, personalización de stands, promoción turística y posibles comisiones. Mantener acceso básico gratuito como propuesta; no comprometer tarifas ni comisiones sin validar demanda, costos y requisitos legales.
+**Principios económicos vinculantes del diseño:** Tsuru es una iniciativa de economía social solidaria. Participar en ferias virtuales y disponer de puestos comerciales será gratuito; ninguna de las dos plataformas cobrará comisiones sobre ventas ni condicionará la visibilidad básica a pagos. Los negocios conservan sus ingresos sin deducciones de la plataforma; informar por separado cualquier costo externo de pago o entrega. La sostenibilidad se buscará mediante financiación independiente de las ventas y de la participación comercial, según la sección 16. El acceso básico gratuito al videojuego se mantiene como propuesta.
 
 **Piloto:** una feria, pocos comercios verificados, catálogo de solo lectura primero, luego pedidos reales bajo feature flag. Aceptación: identidad vinculada sin duplicar progreso, avatar compatible, catálogo consistente, pedido confirmado una sola vez, estado verificable en Tsuru, separación clara de monedas, soporte y cancelación definidos, y juego funcional ante caída comercial. Medir descubrimiento de stands, consultas, conversión voluntaria y errores, separando analítica comercial de juego.
 
@@ -338,3 +338,73 @@ Decisiones pendientes: stack y estado real de módulos, valores de economía, ve
 - v1.1: isla de las aventuras, easter eggs globales, integración estratégica y técnica con Tsuru, ferias híbridas, economía real separada, roadmap y backlog ampliados. Se mantiene el eslogan oficial: **El puerto no solo se visita, se vive**.
 
 Pendiente: auditoría real de ambos proyectos, inventario de secretos, contratos de identidad y comercio, y estimación de las fases ampliadas. Las propuestas no constituyen funcionalidades ya implementadas.
+
+
+- v1.2: principios de economía social solidaria, sostenibilidad sin comisiones ni cobro de participación, colaboración creativa, formación de equipo y estrategia de financiación.
+
+## 16. Sostenibilidad, impacto social y colaboración comunitaria
+
+### 16.1. Situación de partida y propósito
+
+La Ruta del Churchill es actualmente una iniciativa independiente desarrollada por José Pablo Campos Solano, sin equipo de desarrollo ni financiación externa. Pacific Code Labs enmarca la visión de proyectos hermanos Churchill y Tsuru. El propósito es dar a conocer Puntarenas, preservar y compartir su identidad cultural, ofrecer entretenimiento y ampliar oportunidades digitales para su comunidad. La sostenibilidad económica del desarrollador y de un futuro equipo es legítima y necesaria, pero no debe comprometer los ingresos de los negocios participantes.
+
+### 16.2. Compromisos de economía social solidaria
+
+- Comisión de plataforma sobre ventas reales: 0%, tanto en Tsuru como en Churchill.
+- Participación en ferias virtuales: gratuita; no cobrar inscripción, alquiler de puesto ni acceso comercial básico.
+- No introducir cargos equivalentes bajo otros nombres, ni exigir patrocinios, membresías o compras para acceder a las ferias o a la visibilidad básica.
+- Mantener las economías virtual y real separadas. No condicionar el progreso del jugador a compras reales.
+- Informar claramente costos externos de procesamiento o entrega si existen; no prometer que terceros son gratuitos.
+- Diseñar reglas transparentes de acceso, moderación y representación comercial; evitar favorecer a negocios por su capacidad de pago.
+- Revisar cualquier futura propuesta de ingresos contra estos principios antes de aprobarla.
+
+### 16.3. Fuentes de financiación compatibles
+
+| Alternativa | Alcance y condiciones |
+|---|---|
+| Patrocinios | Financiar zonas, eventos culturales o desarrollo; identificación transparente, sin exigir pago a feriantes ni alterar su acceso básico. |
+| Fondos concursables y cooperación | Investigar convocatorias de innovación, cultura, turismo y economía social solidaria; verificar elegibilidad y fechas. |
+| Alianzas institucionales | Explorar universidades, municipalidad, ICT, Ministerio de Cultura y Juventud e INFOCOOP; no presentar como alianzas existentes. |
+| Crowdfunding y aportes voluntarios | Metas públicas, uso de fondos transparente, sin prometer retornos financieros. |
+| Membresías de apoyo y cosméticos | Beneficios virtuales opcionales, sin ventajas injustas ni restricciones al comercio gratuito. |
+| Servicios tecnológicos y licenciamiento | Proyectos a medida para terceros y adaptación de tecnología a otros territorios; no convertir la participación básica de comercios en servicio de pago. |
+
+Priorizar un presupuesto realista de infraestructura, herramientas, producción audiovisual, desarrollo, remuneraciones y contingencia. No asumir ingresos hasta contar con acuerdos o fondos confirmados. Definir hitos financiables, costos recurrentes y meses de operación cubiertos; evitar contratar compromisos sin respaldo. Mantener un registro de potenciales financiadores, requisitos, estado y responsables. No comprometer porcentajes de ingresos, propiedad intelectual ni participaciones societarias sin negociación explícita y asesoría pertinente.
+
+### 16.4. Propuesta de colaboración con Daylín Núñez
+
+Daylín Núñez (@daylin_con_tilde) se presenta como creativa puntarenense. La captura de perfil compartida el 28 de diciembre de 2026 muestra contenido visual relacionado con el puerto, sus tradiciones y personas; no constituye una auditoría de audiencia ni de rendimiento. La propuesta es una colaboración creativa y cultural, no una contratación publicitaria. Actualmente no existe presupuesto para contratarla. No asumir aceptación, trabajo gratuito, exclusividad, cesión de imagen ni obligaciones de publicación.
+
+José aporta desarrollo, recreación virtual, diseño de experiencias e infraestructura. Daylín podría aportar, si le interesa, narrativa audiovisual, documentación del puerto, dirección creativa y comunicación comunitaria. Definir conjuntamente objetivos, alcance, tiempos, créditos, permisos de uso de imagen y material, propiedad intelectual, gastos y condiciones de salida. Si se consigue financiación, negociar remuneración y condiciones antes de ampliar responsabilidades. Cualquier avatar inspirado en ella requiere autorización expresa.
+
+### 16.5. Campaña piloto: Puntarenas, del mundo real al virtual
+
+Propuesta inicial, sujeta a acuerdo:
+1. El faro: historia, recuerdos y comparación entre el lugar real y su recreación.
+2. El sabor del puerto: tradición del Churchill y visión del futuro minijuego gastronómico.
+3. Historias del puerto: Parque Mora y Cañas y testimonios de habitantes, con consentimiento.
+4. La gente que mueve el puerto: emprendimientos y futura integración solidaria con Tsuru.
+
+Comenzar con una pieza piloto de alcance pequeño acordado entre ambos, sin obligaciones recurrentes. Evaluar recepción, visitas al juego, participación comunitaria y viabilidad antes de producir una serie. Explorar retos, secretos, recorridos y propuestas de nuevos lugares sin revelar easter eggs. Mantener créditos y permisos claros; distinguir contenido actual de conceptos futuros.
+
+### 16.6. Equipo aspiracional y gobernanza
+
+El fundador mantiene actualmente el desarrollo. A futuro, explorar colaboradores de programación, arte 3D, diseño de videojuegos, música, investigación cultural, comunicación y comunidad. Daylín es una posible colaboradora, no integrante confirmada del equipo. Incorporar personas por hitos y capacidad financiera, con acuerdos claros y remuneración cuando exista presupuesto. Documentar decisiones, responsabilidades y permisos; evitar depender de trabajo voluntario indefinido.
+
+### 16.7. Presentación y banco de capturas
+
+Preparar una presentación visual de colaboración, reutilizable para futuros aliados y financiadores, con el eslogan oficial exacto: **El puerto no solo se visita, se vive**. Mostrar la iniciativa independiente, el juego actual, Vida Porteña, Tsuru, impacto social, colaboración propuesta, campaña piloto y sostenibilidad. Usar capturas auténticas de la versión actual, preferiblemente 1920 × 1080 o superior, con algunas tomas cinematográficas y otras con HUD visible. Inventario: Paseo de los Turistas, faro, Lito Pérez, Parque Mora y Cañas, villa navideña, isla y montaña rusa, catedral, ACON, matadero, vehículos, avatares, garaje, tienda, modo fotográfico y ciclos de luz. Verificar disponibilidad real de cada modalidad antes de capturar. Etiquetar fecha, versión y zona; no usar imágenes generadas como evidencia del juego. Las capturas y presentación todavía están pendientes.
+
+### 16.8. Incorporación al roadmap y criterios de aceptación
+
+| ID | Entregable | Prioridad | Dependencia |
+|---|---|---|---|
+| VP-25 | Principios solidarios y revisión de modelos de ingresos | P0 | Ninguna |
+| VP-26 | Presupuesto operativo y estrategia de financiación | P0 | VP-25 |
+| VP-27 | Banco de capturas auténticas y presentación de colaboración | P0 | VP-01 (verificación de modalidades) |
+| VP-28 | Conversación y acuerdo de alcance con Daylín | P1 | VP-27 |
+| VP-29 | Campaña audiovisual piloto y evaluación | P1 | VP-28 |
+| VP-30 | Prospección de fondos, patrocinadores y aliados | P1 | VP-26–27 |
+| VP-31 | Plan de incorporación de equipo por hitos financiados | P2 | VP-26, financiación confirmada |
+
+Estas tareas avanzan en paralelo al roadmap de jugabilidad; no bloquean la fase 1. La fase 3 debe verificar explícitamente ausencia de comisiones y cobros de participación, y la fase 4 debe preservar acceso equitativo a ferias. Medir impacto mediante comercios participantes, descubrimiento de negocios, participación comunitaria, satisfacción de comerciantes y sostenibilidad operativa, sin convertir volumen de ventas en incentivo para cobrar comisiones. Las alianzas, financiación y colaboración aquí descritas son propuestas, no compromisos confirmados.

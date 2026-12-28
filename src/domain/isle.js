@@ -237,6 +237,9 @@ export function isleOf(V) {
   };
   // el suelo pasa por debajo de las tablas (`BELOW`) hasta más allá de su canto (`SHOULDER`): ni el zacate de la orilla se les monta
   const BELOW = 0.14, SHOULDER = 0.6;
+  // La transición ocupa toda la ladera a partir de ocho metros sobre la
+  // playa. En la costa, conservar el desnivel que sostiene las barandas.
+  const fade = (offset, edge, height) => ease(offset / (W.reachM - edge)) * ease((height - I.landM) / 8);
   const smooth = (u, v) => {
     // donde da la vuelta la góndola, el suelo está gastado: la panza le pasa a ras
     if (isletOut(u, v) < 0) return Y.topM - (hypot(u - Y.dip.at[0], v - Y.dip.at[1]) < Y.dip.rM ? Y.dip.deepM : 0);
@@ -244,11 +247,24 @@ export function isleOf(V) {
     const N = near(u, v, C.reachM); let cave = 1e9;
     for (const q of N) if (inside[q.i]) cave = min(cave, q.d);
     // el suelo se le arrima al sendero: se rellena o se corta a su nivel
-    let low = -1e9, high = 1e9;
-    // de cada sendero cuentan las filas que uno tiene al lado; en la parte de afuera de una curva, la más cercana
-    const by = along(u, v, W.reachM).filter(({ q }) => q.kind === "ground"), beside = by.filter(({ q }) => Math.abs((u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]) < 0.35);
-    for (const { q, d, z } of beside.length || !by.length ? beside : [by.reduce((a, b) => (b.d < a.d ? b : a))]) { const o = max(0, d - q.w - SHOULDER); low = max(low, z - BELOW - o * W.fillK); high = min(high, z - BELOW + o * W.cutK); }
-    if (high < 1e9) h = min(max(h, low), max(high, low));
+    // Donde se cruzan dos vueltas de la subida, el relleno del tramo alto
+    // no puede terminar de golpe sobre el corte del bajo. Al alejarse de las
+    // tablas, ambos se funden con la ladera hasta perderse en el mismo punto.
+    const by = along(u, v, W.reachM).filter(({ q }) => q.kind === "ground");
+    const sides = by.filter(({ q }) => Math.abs((u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]) < 0.35);
+    const rows = sides.length || !by.length ? sides : [by.reduce((a, b) => b.d < a.d ? b : a)];
+    let cut = h;
+    for (const { q, d, z } of rows) {
+      const edge = q.w + SHOULDER, o = max(0, d - edge);
+      const k = fade(o, edge, h);
+      cut = min(cut, mix(z - BELOW + o * W.cutK, h, k));
+    }
+    h = cut;
+    for (const { q, d, z } of rows) {
+      const edge = q.w + SHOULDER, o = max(0, d - edge);
+      const k = fade(o, edge, z);
+      h = max(h, mix(z - BELOW - o * W.fillK, cut, k));
+    }
     // ni el relleno de un sendero de más arriba le tapa el paso al que va por debajo
     const flush = along(u, v, W.halfM + 2.5).filter(({ q }) => (q.kind === "ground" || q.kind === "bridge") && Math.abs((u - q.p[0]) * q.f[0] + (v - q.p[1]) * q.f[1]) < 0.35);
     for (const { q, d, z } of flush) if (d < q.w + 2 && !by.some((o) => o.z > z + 1 && o.d < o.q.w + 0.3)) h = min(h, z - (q.kind === "bridge" ? 0.25 : BELOW) + max(0, d - q.w - SHOULDER) * W.steepK);
@@ -306,7 +322,18 @@ export function isleOf(V) {
     }
     return I.lifts.some((L) => hypot(u - L.at[0], v - L.at[1]) <= L.rM + 1.1);
   };
-  const soften = (read, cache, step = 1, roundSlope = false) => (i, j) => {
+  // La pared de la cascada, las bocas y el pie del cerro tienen cotas
+  // propias. Alejar la transición del borde de los caminos y de las puertas.
+  const shoulder = (u, v, h) => {
+    let room = min(h - I.landM - 1, hypot(max(0, I.cliff.u[0] - u, u - I.cliff.u[1]), v - I.cliff.v) - 2);
+    for (const { at: [x, y], halfM } of I.brows) room = min(room, hypot(u - x, v - y) - halfM - 0.5);
+    // Conservar la base de madera donde el camino se apoya en tierra.
+    if (room > 0) for (const { q, z, d } of onTrail(u, v, 2)) {
+      if (q.kind === "ground") room = min(room, max(0, h - z) + max(0, d - q.w * 0.45) * W.cutK);
+    }
+    return ease(room / 3);
+  };
+  const soften = (read, cache, step = 1, pass = 0) => (i, j) => {
     const key = knotKey(i, j); if (cache.has(key)) return cache.get(key);
     let h = read(i, j);
     if (h > I.seaM) {
@@ -315,20 +342,31 @@ export function isleOf(V) {
       const span = B * step, support = min(max(a, d), max(b, e), max(c, f));
       const [first, second] = [a, b, c, d, e, f].sort((x, y) => y - x);
       const cap = min(first + 0.25 * span, second + 1.25 * span, support + 2.2 * span);
-      if (roundSlope && h > I.landM + 0.5 && !fixed(bu + i * B, bv + j * B)) {
+      if (pass && h > I.landM + 0.5 && !fixed(bu + i * B, bv + j * B)) {
         const g = read(i - step, j + step), l = read(i + step, j - step);
         const mean = (2 * (a + b + d + e) + c + f + g + l) / 12;
         // Redondear el hombro de un corte sin mover
         // el pie del talud hacia la vía ni rellenar un paso ya despejado.
-        h -= min(0.48 * span, max(0, h - mean) * 0.78);
+        const delta = max(0, h - mean);
+        const w = delta > 0 ? shoulder(bu + i * B, bv + j * B, h) : 0;
+        const mild = pass === 1 ? min(0.48 * span, delta * 0.78) : 0;
+        h -= mix(mild, min(1.8 * span, delta * 0.86), w);
+      }
+      // La vista lejana salta nudos. Comprobar también el filo de la
+      // diagonal opuesta, aunque esa arista no se dibuje en la malla.
+      if (step > 1 && !fixed(bu + i * B, bv + j * B)) {
+        const across = max(read(i - step, j + step), read(i + step, j - step));
+        h = min(h, min(support, across) + 1.1 * span);
       }
       h = min(h, cap);
     }
     cache.set(key, h); return h;
   };
-  // La segunda pasada recoge puntas de dos nudos. Cada pasada lee sólo
-  // la anterior, también si se precarga el terreno en otro hilo.
-  const rounded = soften(rawKnot, new Map(), 1, true);
+  // Tres pasadas alcanzan los filos de hasta tres metros. Las dos últimas
+  // sólo limitan puntas. Cada una lee exclusivamente la malla anterior,
+  // también cuando el terreno se precarga en otro hilo.
+  let rounded = rawKnot;
+  for (let pass = 1; pass <= 3; pass++) rounded = soften(rounded, new Map(), 1, pass);
   const knot = soften(soften(rounded, new Map()), knots);
   const lowKnot = soften(knot, new Map(), I.lowCells);
   const height = (u, v) => {

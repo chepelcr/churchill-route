@@ -49,7 +49,15 @@ export function cutter(V, which = null) {
   if (which === "tube") return (p) => sky(p) || rail(p) || walk(p);
   // Hasta el fondo del umbral el corte exacto de la boca ya lo hace la malla.
   // Un segundo corte siguiendo la curva de la vía deja rendijas fuera del arco.
-  const ahead = (p) => gates.some((M) => { const [x, y, d] = M.local(p); return d > -7 && (d < M.face && Math.abs(x) < M.halfM + 4 && y > -4 && y < M.highM + 4 || d < M.back && Math.abs(x) < M.halfM + 1.5 && y > M.sill - 1 && y < M.highM + 1.5); });
+  const ahead = (p) => gates.some((M) => {
+    const [x, y, d] = M.local(p);
+    if (d <= -7) return false;
+    if (d < M.face && Math.abs(x) < M.halfM + 4 && y > -4 && y < M.highM + 4) return true;
+    // Bajo el tren la boca es más baja. Conservar la tierra sobre la
+    // transición al túnel normal para que el segundo corte no destape el techo.
+    const underTrack = M.roof < W.heightM && y >= M.highM;
+    return d < M.back + (underTrack ? I.cellM : 0) && Math.abs(x) < M.halfM + 1.5 && y > M.sill - 1 && y < M.highM + 1.5;
+  });
   if (land) return (p) => well(p) || pane(p) || (!ahead(p) && (sky(p) || rail(p) || walk(p)));
   return (p) => (which !== "rail" && (well(p) || pane(p))) || (which !== "walk" && sky(p)) || (which !== "walk" && rail(p)) || (which !== "rail" && walk(p));
 }

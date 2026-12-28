@@ -1,5 +1,6 @@
 // LA ISLA DE LA MONTAÑA RUSA, sin navegador: senderos con baranda que no se tapan entre sí, animales que caminan sin saltar y que
 // salen a su hora, y sonidos distintos de día y de noche.
+import { trailLine } from "../src/domain/isleTrails.js";
 import { mouths } from "../src/domain/isleMouths.js";
 import { curtains, runVines } from "../src/domain/isleVines.js";
 import { test } from "node:test";
@@ -545,6 +546,56 @@ test("las pendientes cambian gradualmente en la isla y entre la gruta y el telef
   }
   assert.ok(total / count < 0.35);
   assert.ok(near / samples < 0.145);
+});
+
+test("los antiguos tramos de gradas no dejan filos en la playa, la cumbre ni la subida a la casa", () => {
+  // Ejes de las subidas de bf0bf49e, antes de las rampas. Seguirlos aunque
+  // el camino de hoy se aparte de la ladera o pase por encima de ella.
+  const slopes = {
+    playa: [
+      [21.6, 43.6, 21.66], [26.1, 44.5, 20.8], [29.6, 46.5, 19], [32, 49.7, 17.2],
+      [32.8, 53.6, 15.3], [32.6, 57.8, 13.5], [31.2, 61.7, 11.5], [28.7, 65.2, 9.6],
+      [25.6, 68.2, 7.6], [22.1, 70.9, 5.6], [17.9, 73.2, 3.4], [15.6, 76.6, 1.4],
+      [20, 79.6, 0.66]
+    ],
+    cumbre: [
+      [-54, 80, 0.66], [-54.5, 84, 1.1], [-55.4, 91.6, 2.3], [-60.2, 97.9, 3.7],
+      [-66, 102.9, 5.2], [-72.7, 106.6, 6.6], [-79.9, 108.8, 8.1], [-87.2, 109.5, 9.5],
+      [-94.4, 108.7, 11], [-101, 106.4, 12.4], [-106.7, 103, 13.9], [-111.4, 98.5, 15.3],
+      [-114.8, 93.3, 16.8], [-116.8, 87.6, 18.2], [-117.4, 81.8, 19.7], [-116.5, 76.1, 21.1],
+      [-114.3, 70.9, 22.6], [-111, 66.4, 24]
+    ],
+    casa: [
+      [-9.9, 42.3, 9.5], [-11.2, 45.4, 9.5], [-11.5, 48.2, 10.3], [-10.7, 51.4, 12.1],
+      [-9.1, 55, 14.1], [-6.4, 58.1, 16], [-3.4, 60.4, 17.7], [-0.1, 61.8, 19.3],
+      [3, 63.6, 21], [6.6, 62, 21.66]
+    ],
+  };
+  const axes = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  for (const [name, points] of Object.entries(slopes)) {
+    // Incluir cinco metros a ambos lados de la curva y las dos diagonales.
+    const seen = new Set();
+    for (const { p: [x, y] } of trailLine(points)) {
+      for (let u = Math.ceil(x - 5); u <= x + 5; u++) for (let v = Math.ceil(y - 5); v <= y + 5; v++) {
+        const key = u + "," + v;
+        if (seen.has(key) || Math.hypot(x - u, y - v) > 5) continue;
+        seen.add(key);
+        const i = (u - I.cliff.u[0]) / I.cellM, j = (v - I.cliff.v) / I.cellM;
+        for (const [read, step] of [[G.knot, 1], [G.lowKnot, I.lowCells]]) {
+          if (i % step || j % step) continue;
+          const h = read(i, j);
+          if (h <= I.landM) continue;
+          const limit = step === 1 ? (name === "cumbre" ? 2.4 : 1.6) : 1.2 * step;
+          for (const [a, b] of axes) {
+            const dx = a * step, dy = b * step;
+            const support = Math.max(read(i + dx, j + dy), read(i - dx, j - dy));
+            assert.ok(h - support < limit, `filo en ${name} (${key}) a escala ${step}`);
+          }
+        }
+      }
+    }
+    assert.ok(seen.size > 300);
+  }
 });
 
 test("las 20 bocas tienen umbral horizontal, arco cerrado y cuadros enteros compartidos con la ladera", async () => {

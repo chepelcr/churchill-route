@@ -494,3 +494,19 @@ test("el reflejo del oro dura menos que la panorámica y ambos desaparecen al sa
   assert.equal(peaks, 1);
   assert.equal(before, 0);
 });
+
+test("el agua y el cerro comparten las líneas de los bloques, incluso al girar la isla", async () => {
+  const { WATER_CELL_M, gridOf, waterFrame } = await import("../src/render/isleGrid.js");
+  assert.equal(WATER_CELL_M, I.blockM[0]);
+  assert.equal(gridOf(I).side, WATER_CELL_M);
+  for (const a of [0, 0.37, -Math.PI / 2]) {
+    const f = { x: 588.4, y: 271.1, c: Math.cos(a), s: Math.sin(a) }, ppm = 3.125;
+    const [x, y, c, s] = waterFrame(f, ppm);
+    for (const [i, j] of [[0, 0], [-12, 24], [8, -25]]) {
+      const u = I.cliff.u[0] + i * I.blockM[0], v = I.cliff.v + j * I.blockM[0];
+      const dx = f.x / ppm + f.c * u - f.s * v - x, dy = f.y / ppm + f.s * u + f.c * v - y;
+      assert.ok(Math.abs((dx * c + dy * s) / WATER_CELL_M - i) < 1e-9);
+      assert.ok(Math.abs((dy * c - dx * s) / WATER_CELL_M - j) < 1e-9);
+    }
+  }
+});

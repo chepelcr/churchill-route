@@ -8,11 +8,13 @@
 // Tres maneras de saber su hondura: `sea`, contra la cota del fondo de su mosaico; `pool`, la de cada vértice; `flow`, lo que
 // corre por un cauce (`lane`: a lo ancho, a lo largo, a la orilla, espuma; `run`: velocidad y si cae).
 import { Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Matrix4, Vector3, Vector4 } from "three";
+import { WATER_CELL_M } from "../isleGrid.js";
 import WATER from "../../assets/water.json" with { type: "json" };
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 
 const K = WATER.ink;
 export const waterUniforms = {
+  uWaterGrid: { value: new Vector4(0, 0, 1, 0) },
   uSand: { value: new Color() }, uWash: { value: 0 }, uMarch: { value: 0 }, uT: { value: 0 }, uTide: { value: 0 }, uFlat: { value: 0 }, uTop: { value: new Color() }, uBot: { value: new Color() }, uFoam: { value: new Color() },
   uSky: { value: new Color() }, uSun: { value: new Vector3(0, 1, 0) }, uSunInk: { value: new Color() }, uSunK: { value: 0 }, uStorm: { value: 0 }, uNight: { value: 0 }, uWaves: { value: null },
   uMirror: { value: null }, uMirrorM: { value: new Matrix4() }, uMirrorK: { value: 0 },
@@ -47,25 +49,39 @@ const Z = K.shore, PIX = MATERIALS.voxelSkin.isla, SIDE = 256;
  *  `h` metros sobre él: mojada, con la lámina de agua que sube y se devuelve, y su encaje de espuma. Lo usan el agua y la playa (`look.js`), así que la
  *  orilla es una sola aunque la mitad se dibuje en cada una. Pide `uWaves`, `uTop` y `uFoam`. */
 export const SHORE = `
-  // LOS CUADRITOS SON LOS DE LA MONTAÑA (materials.json → voxelSkin.isla, pixelSkin.js): el mismo lado, el mismo doble cada vez que de lejos
-  // se harían más chicos que minPx puntos, y los mismos cuatro tonos. Se mide antes de cualquier if, donde las derivadas valen
-  float waterC = ${f(PIX.cellM)};
-  void waterSize(vec2 p) { waterC = ${f(PIX.cellM)} * exp2(clamp(ceil(log2(max(min(length(dFdx(p)), length(dFdy(p))), 1e-5) * ${f(PIX.minPx)} / ${f(PIX.cellM)})), 0.0, 6.0)); }
-  vec2 waterCell(vec2 p) { return (floor(p / waterC) + 0.5) * waterC; }
-  float waterTone(vec2 p) { vec3 a = fract(mod(floor(p / waterC).xyx, 509.0) * vec3(0.1031, 0.1030, 0.0973)); a += dot(a, a.yzx + 33.33); float t = fract((a.x + a.y) * a.z); return t < 0.18 ? ${f(PIX.tones[0])} : t < 0.5 ? ${f(PIX.tones[1])} : t < 0.82 ? ${f(PIX.tones[2])} : ${f(PIX.tones[3])}; }
+  uniform vec4 uWaterGrid;
+  const float waterC = ${f(WATER_CELL_M)};
+  float waterFoot;
+  // El cuadro no cambia al alejarse. Promediar las olas y el tono al perder resolución.
+  void waterSize(vec2 p) {
+    waterFoot = min(length(dFdx(p)), length(dFdy(p))) * ${f(PIX.minPx)};
+  }
+  mat2 waterAxes() { vec2 cs = uWaterGrid.zw; return mat2(cs, vec2(-cs.y, cs.x)); }
+  vec2 waterIndex(vec2 p) { return floor(((p - uWaterGrid.xy) * waterAxes()) / waterC); }
+  vec2 waterCell(vec2 index) { return uWaterGrid.xy + waterAxes() * ((index + 0.5) * waterC); }
+  float waterTone(vec2 index) {
+    vec3 a = fract(mod(index.xyx, 509.0) * vec3(0.1031, 0.1030, 0.0973));
+    a += dot(a, a.yzx + 33.33);
+    float t = fract((a.x + a.y) * a.z);
+    return t < 0.18 ? ${f(PIX.tones[0])} : t < 0.5 ? ${f(PIX.tones[1])} : t < 0.82 ? ${f(PIX.tones[2])} : ${f(PIX.tones[3])};
+  }
   // el tejido en uv, que da la vuelta cada m metros, promediado en el cuadrito entero: sin esto, en cada borde se marcaba una raya
-  vec4 weave(vec2 uv, float m) { return textureLod(uWaves, uv, max(0.0, log2(waterC / m * ${f(SIDE)}))); }
+  vec4 weave(vec2 uv, float m) { return textureLod(uWaves, uv, max(0.0, log2(max(waterC, waterFoot) / m * ${f(SIDE)}))); }
   vec2 swash(vec2 p) {
-    float b = weave(p.yx / 19.0 + 0.3, 19.0).a, up = uWash;
+    float b = weave(p.yx / 90.0 + 0.3, 90.0).a, up = uWash;
     return vec2(${f(Z.runM)} * (0.12 + 0.88 * up) * (0.35 + 1.2 * b), up);
   }
+  // Una misma mezcla a ambos lados de la línea de marea.
+  vec3 waterLip() { return mix(uTop, uFoam, 0.65 + 0.22 * uWash); }
   // [color, cuánto tapa]
   vec4 shoreInk(vec2 p, float h, float t, vec3 sand) {
-    p = waterCell(p); vec2 s = swash(p); vec4 g = weave(p / 3.1, 3.1), l = weave(p / 5.7 + vec2(0.0, t * 0.01), 5.7);
-    float soaked = 1.0 - smoothstep(${f(Z.wetM * 0.35)}, ${f(Z.wetM)}, h + (l.a - 0.5) * 0.12), film = 1.0 - smoothstep(s.x - 0.02, s.x, h), low = clamp(h / max(s.x, 0.01), 0.0, 1.0);
-    float lace = max((1.0 - smoothstep(0.0, 0.028, abs(h - s.x + 0.012))) * smoothstep(0.3, 0.5, g.a), film * smoothstep(0.32, 0.62, l.b + g.b * 0.35) * (0.25 + 0.55 * s.y) * smoothstep(0.0, 0.25, low));
+    p = waterCell(waterIndex(p)); vec2 s = swash(p);
+    vec4 g = weave(p / 68.0, 68.0), l = weave(p / 100.0 + vec2(0.0, t * 0.006), 100.0);
+    float soaked = 1.0 - smoothstep(${f(Z.wetM * 0.35)}, ${f(Z.wetM)}, h + (l.a - 0.5) * 0.12), film = 1.0 - smoothstep(s.x - 0.045, s.x + 0.01, h), low = clamp(h / max(s.x, 0.01), 0.0, 1.0);
+    float lace = max((1.0 - smoothstep(0.0, 0.046, abs(h - s.x + 0.016))) * smoothstep(0.3, 0.5, g.a), film * smoothstep(0.32, 0.62, l.b + g.b * 0.35) * (0.25 + 0.55 * s.y) * smoothstep(0.0, 0.25, low));
     vec3 ink = mix(sand, mix(sand * ${f(Z.dark)}, uTop, film * 0.42), soaked);
-    return vec4(mix(ink, uFoam, lace * 0.92), max(soaked, lace));
+    float inland = smoothstep(0.0, max(0.035, s.x), h);
+    return vec4(mix(waterLip(), mix(ink, uFoam, lace * 0.92), inland), max(soaked, lace));
   }
 `;
 const HEAD = `
@@ -84,7 +100,23 @@ const HEAD = `
 `;
 const BODY = `
   {
-    vec2 p = vSea.xz; float t = uT, still = uLook.w, fall = 0.0, edge = 0.0; waterSize(p);
+    vec2 p = vSea.xz; float t = uT, still = uLook.w, fall = 0.0, edge = 0.0;
+    vec2 index = waterIndex(p);
+    #ifdef W_FLOW
+      // En el cauce horizontal, llevar el centro del cuadro a las coordenadas
+      // de la corriente. La cascada usa sus propios ejes de ancho y caída.
+      bool onBed = vRun.y < -0.5;
+      mat2 ground = mat2(dFdx(p), dFdy(p)), lane = mat2(dFdx(vLane.xy), dFdy(vLane.xy));
+      vec2 flow = vLane.xy;
+      if (onBed && abs(determinant(ground)) > 1e-10) flow += lane * (inverse(ground) * (waterCell(index) - p));
+      if (!onBed) {
+        index = floor(vLane.xy / waterC);
+        flow = (index + 0.5) * waterC;
+      }
+      waterSize(onBed ? p : vLane.xy);
+    #else
+      waterSize(p);
+    #endif
     #ifdef W_SEA
       float bed = texture2D(uBed, (p - uBedAt.xy) * uBedAt.zw).r * uBedZ.y + uBedZ.x, deep = vSea.y - bed;
       if (deep < 0.0 && (uFlat < 0.5 || deep < -${f(Z.wetM)})) discard;
@@ -93,27 +125,33 @@ const BODY = `
       float deep = vDeep;
     #endif
     #ifdef W_FLOW
-      waterSize(vLane.xy);
       if (abs(vHull.x) < uHalf.x && abs(vHull.y) < uHalf.y && vHull.z > -0.6 && vHull.z < 1.4) discard;
-      bool onBed = vRun.y < -0.5;
       if (onBed && vLane.z <= 0.0) discard;
-      fall = max(vRun.y, 0.0); p = vLane.xy; float deep = onBed ? vLane.z : clamp(vLane.z * 0.7, 0.0, 1.6) + 0.35; edge = vLane.w;
+      fall = max(vRun.y, 0.0); float deep = onBed ? vLane.z : clamp(vLane.z * 0.7, 0.0, 1.6) + 0.35; edge = vLane.w;
     #endif
     // Cuadritos anclados al mundo (al cauce en las cascadas). El agua corre
     // dentro del patrón. El borde húmedo conserva la cota real de la marea.
-    float tone = mix(waterTone(p), 1.0, smoothstep(40.0, 260.0, distance(cameraPosition, vSea)) * (1.0 - uFlat));
-    p = waterCell(p);
+    float fade = smoothstep(40.0, 260.0, distance(cameraPosition, vSea)) * (1.0 - uFlat);
+    float tone = mix(waterTone(index), 1.0, max(fade, smoothstep(waterC, waterC * 2.0, waterFoot)));
     #ifdef W_FLOW
-      p.y -= vRun.x * t;
+      p = flow - vec2(0.0, vRun.x * t);
+    #else
+      p = waterCell(index);
     #endif
     // el oleaje: crestas anchas que marchan hacia la costa, partidas por un ruido grande para que no salgan a regla
     vec2 go = vec2(${f(Math.sin(swellA))}, ${f(-Math.cos(swellA))});
-    vec4 big = weave(p / 61.0 + go * t * 0.012, 61.0), b1 = weave(p / ${f(K.rippleM[0])} + go * t * 0.05, ${f(K.rippleM[0])}), b2 = weave(vec2(p.y, -p.x) / ${f(K.rippleM[1])} - go.yx * t * 0.07, ${f(K.rippleM[1])}), b3 = weave(p / ${f(K.rippleM[2])} + vec2(t * 0.11, -t * 0.06), ${f(K.rippleM[2])});
-    float rough = still * (1.0 + 1.1 * uStorm), roll = sin(dot(p, go) * 0.31 - t * 0.85 + (big.r - 0.5) * 7.0);
+    vec2 crossGo = vec2(${f(Math.sin(swellA + S.crossOffsetRad))}, ${f(-Math.cos(swellA + S.crossOffsetRad))});
+    vec4 big = weave(p / 80.0 - go * t * 0.012, 80.0);
+    vec4 b1 = weave(p / ${f(K.rippleM[0])} - go * t * 0.026, ${f(K.rippleM[0])});
+    vec4 b2 = weave(vec2(p.y, -p.x) / ${f(K.rippleM[1])} - crossGo.yx * t * 0.036, ${f(K.rippleM[1])});
+    vec4 b3 = weave(p / ${f(K.rippleM[2])} + vec2(t * 0.045, -t * 0.026), ${f(K.rippleM[2])});
+    float rough = still * (1.0 + 1.1 * uStorm);
+    float crossWave = sin(dot(p, crossGo) * 0.18 - t * 0.57);
+    float roll = sin(dot(p, go) * 0.26 - t * ${f(2 * Math.PI / Z.everyS)} + (big.r - 0.5) * 3.0 + crossWave * 0.55);
     vec2 tilt = ((b1.rg - 0.5) * 0.85 + (b2.rg - 0.5) * 0.5 + (b3.rg - 0.5) * 0.4 * (1.0 - 0.6 * uFlat) + go * roll * 0.16) * rough;
     float seen = exp(-max(deep, 0.0) * 1.9 / uLook.x), day = uSunK;
     vec3 ink = mix(uTop, uBot, clamp(0.62 - seen * 0.62 + (big.g - 0.5) * 0.5 + tilt.x * 0.35, 0.0, 1.0));
-    float comb = b1.a, crest = smoothstep(0.62, 1.0, roll) * smoothstep(0.5, 0.66, comb) * still;
+    float crest = smoothstep(0.54, 0.98, roll) * smoothstep(0.41, 0.59, big.a) * still;
     ink = mix(ink, mix(uTop, uFoam, 0.6), crest * (0.16 + 0.5 * uStorm));
     // la red de luz: dos tejidos que se cruzan, sólo donde hay sol y el fondo está cerca
     float net = min(b1.b, b2.b);
@@ -123,16 +161,16 @@ const BODY = `
 
       if (fall > 0.5) {
         // cae en racimos, más largos que anchos, a dos pasos distintos
-        float a = weave(p * vec2(0.16, 0.045), 8.0).a, c = weave(p * vec2(0.33, 0.09) + vec2(0.4, -vRun.x * t * 0.0315), 4.0).a, n = a * 0.6 + c * 0.5;
+        float a = weave(p * vec2(0.025, 0.008), 64.0).a, c = weave(p * vec2(0.04, 0.015) + vec2(0.4, -vRun.x * t * 0.005), 44.0).a, n = a * 0.6 + c * 0.5;
         ink = mix(mix(uTop, uBot, 0.25), uFoam, smoothstep(0.4, 0.72, n) * 0.85 + edge * 0.5); waterGlow *= 0.0; edge = 0.0;
       }
     #endif
     // la espuma: donde el agua se acaba, con su vaivén, y la ola que viene atrás llegando a la orilla
-    float grain = b2.a * 0.55 + b3.a * 0.45, wash = uWash * (0.8 + 0.4 * big.r), rim = uLook.y * (0.55 + 0.9 * wash);
+    float grain = big.a * 0.65 + weave(p.yx / 90.0 + t * 0.008, 90.0).a * 0.35, wash = uWash * (0.8 + 0.4 * big.r), rim = uLook.y * (0.55 + 0.9 * wash);
     float foam = (1.0 - smoothstep(rim * 0.25, rim, deep + (grain - 0.5) * rim * 1.6));
     #ifdef W_SEA
-      float march = uMarch, at = mix(1.25, 0.12, march), line = 1.0 - smoothstep(0.03, 0.17, abs(deep - at + (grain - 0.5) * 0.22));
-      foam = max(foam, line * smoothstep(0.0, 0.25, march) * smoothstep(0.38, 0.6, grain) * 0.75);
+      float march = uMarch, at = mix(1.25, 0.12, march), line = 1.0 - smoothstep(0.045, 0.235, abs(deep - at + (grain - 0.5) * 0.22));
+      foam = max(foam, line * smoothstep(0.0, 0.25, march) * (1.0 - smoothstep(0.88, 1.0, march)) * smoothstep(0.38, 0.6, grain) * 0.75);
       foam = max(foam, crest * uStorm * smoothstep(0.5, 0.62, grain));
       foam *= 0.75 + 0.25 * uWash;
     #endif
@@ -142,9 +180,10 @@ const BODY = `
     #endif
     diffuseColor.rgb = mix(ink, uFoam, foam) * tone; waterGlow *= 1.0 - foam;
     #ifdef W_SEA
+      diffuseColor.rgb = mix(waterLip(), diffuseColor.rgb, smoothstep(0.0, 0.13, deep));
       // En el mapa la franja mojada se pinta sobre la arena del lienzo.
       if (deep < 0.0) {
-        vec4 s = shoreInk(p, -deep, t, uSand);
+        vec4 s = shoreInk(vSea.xz, -deep, t, uSand);
         if (s.a < 0.05) discard;
         diffuseColor.rgb = mix(uSand, s.rgb, s.a);
         waterGlow = vec3(0.0); foam = 0.0; tilt = vec2(0.0);

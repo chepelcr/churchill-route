@@ -2,6 +2,7 @@
 // largo de u y de v, cada `blockM[1]` de alto—, y lo que cambia es cuáles dos se usan según para dónde mira el suelo: lo plano, u y v; una
 // pared que mira hacia u, v y el alto; una que mira hacia v, u y el alto. Así ningún cuadro sale torcido ni en astillas, y donde lo plano se
 // vuelve pared las rayas siguen derecho. El tono es el del cuadro (`shade`), y entre dos zonas los colores se funden (`melt`).
+import { gridOf } from "../isleGrid.js";
 import { isleOf, rnd } from "../../domain/isle.js";
 import { hypot } from "../../domain/hypot.js";
 
@@ -10,7 +11,7 @@ export const TOP = 0, WALL_U = 1, WALL_V = 2, WALL_D = 3;   // `WALL_D`: una par
 const hex = (c) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
 export function blocksOf(V) {
   if (made.has(V)) return made.get(V);
-  const I = V.isle, G = isleOf(V), B = I.cellM, W = max(1, round(I.blockM[0] / B)) * B, H = I.blockM[1], [bu, bv] = [I.cliff.u[0], I.cliff.v], raw = new Map(), smooth = new Map();
+  const I = V.isle, G = isleOf(V), B = I.cellM, { side: W, u: bu, v: bv } = gridOf(I), H = I.blockM[1], raw = new Map(), smooth = new Map();
   const ia = (u) => floor((u - bu) / W + 1e-6), ib = (v) => floor((v - bv) / W + 1e-6), il = (z) => floor(z / H + 1e-6), midU = (a) => bu + (a + 0.5) * W, midV = (b) => bv + (b + 0.5) * W;
   const own = (a, b) => { const k = a * 8000 + b; let r = raw.get(k); if (!r) { const [du, dv] = G.slope(midU(a), midV(b), W);
     // (qué tan parado va se mide adentro del cuadro y no de orilla a orilla: en una hondonada las dos laderas se anulaban, y un paredón salía pintado como

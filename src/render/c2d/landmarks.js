@@ -23,7 +23,7 @@ import { makeRig } from "./rig3d.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { content } from "../../content/remote.js";
-import { areaLabel, ctx, hash01, label, lastT, parcelFrame, polyBBox, roundRect, upright } from "./gfx.js";
+import { areaLabel, ctx, flatUnseen, hash01, label, lastT, parcelFrame, polyBBox, roundRect, upright } from "./gfx.js";
 import { drawParada, paintProp, propParts } from "./props.js";
 import { castShadow, localShadow, SHADOW_INK, shadowGroup, sunShadow } from "./shadows.js";
 import { centroOwnsLandmark } from "./centro.js";
@@ -315,9 +315,8 @@ function drawFountain(x, y) {
   ctx.restore();
 }
 
-// A landscaped pool: tiled concrete deck, animated shimmering water with
-// moving highlights, a shallow end + slide. Reused for the Balneario and for
-// the Parque Marino's aquarium tanks. `s` scales it; `palms` frames it.
+// Receta decorativa de los tanques del Parque Marino. Los vasos de La Punta
+// se pintan desde punta.js con el contorno emitido por el mundo.
 function drawPool(x, y, rot, s = 1, palms = true) {
   ctx.save();
   ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
@@ -334,6 +333,7 @@ function drawPool(x, y, rot, s = 1, palms = true) {
 // that residual and clear of streets and the rail corridor.
 const TANK_VIEW = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
 function drawMarinePark(lm) {
+  if (flatUnseen()) return; // El recolector de modelos descarta este suelo y su rótulo.
   const C = PROPS.scenes.marinePark.palette;
   const pools = lm.pools || [];
   const poolScale = lm.poolScale || 0.32;

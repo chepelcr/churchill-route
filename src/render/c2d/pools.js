@@ -4,12 +4,12 @@
 import { POOL } from "../../domain/pools.js";
 import { state } from "../../game/state.js";
 import { liftPoint } from "./depth.js";
-import { aabbInView, asTexture, ctx, flatPath, mixColor, weatherColors } from "./gfx.js";
+import { aabbInView, asTexture, ctx, flatPath, flatUnseen, mixColor, weatherColors } from "./gfx.js";
 import { blitSea, hasSeaSheet } from "./seaSheet.js";
 import { drawWaterPixels, drawSwell, poolCaustics } from "./water.js";
 
 export function paintPool(p, view, t) {
-  if (!aabbInView(p, view, 4)) return;
+  if (flatUnseen() || !aabbInView(p, view, 4)) return;
   if (!p._path) { p._path = flatPath(p.pts, true); }
   ctx.save(); ctx.clip(p._path);
   if (asTexture()) { ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = POOL.wall; ctx.fill(p._path); ctx.restore(); return; }

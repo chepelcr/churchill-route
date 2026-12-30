@@ -3,6 +3,7 @@ import { mounts, isSleigh, rideDuration, boarding, docking } from "../domain/car
 import LanternWorkshop from "./LanternWorkshop.jsx";
 import CoinIcon from "./CoinIcon.jsx";
 import Icon from "./Icon.jsx";
+import SpeedStick from "./SpeedStick.jsx";
 import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
 import { RIDES, chooseExit, chooseSide, entranceHint, exitChoice, leaveFeriaRide, mountRide, rideOffer, sideChoice } from "../game/feriaVisit.js";
@@ -44,6 +45,7 @@ export default function ParkWalkControls() {
   // en los chocones la misma perilla de caminar maneja el carrito
   const driving = !!trip?.feria && trip.drive && trip.stage === "ride";
   const controls = walking && !walk.lift && !photo && !walk.library && (!trip || driving) && !show?.view;
+  const rideStick = driving || !!walk?.play;
   const look = useRef(new Map()), pinch = useRef(null), joystick = useRef(null), knob = useRef(null), running = useRef(false);
   // EL CARRUSEL SE OFRECE EN DOS TIEMPOS: al llegar sólo «Montarse»; las monturas, al tocarlo. Se cierra al irse
   // de la rampa o al montarse.
@@ -55,17 +57,17 @@ export default function ParkWalkControls() {
   useEffect(() => { setSeats(false); }, [station?.id, !!trip]);
   useEffect(() => () => { Game.setParkWalkStick(0, 0); }, []);
   useEffect(() => {
-    if (controls) return;
+    if (controls && rideStick) return;
     look.current.clear(); pinch.current = null; joystick.current = null;
+    running.current = false;
     Game.setParkWalkStick(0, 0);
-  }, [controls]);
+  }, [controls, rideStick]);
   // la oferta de bajarse nace del mundo (`maintainParkOffer`): apenas aparece, Three.js empieza a cargar
   useEffect(() => { if (s.parkOffer) Game.prefetchParkWalk(); }, [s.parkOffer]);
   const ride = () => { Game.setParkWalkStick(0, 0); mountRide(Game.state.parkWalk, feriaFooting); };
   if (!s.parkWalk && !s.parkOffer || walk?.intro || walk?.lift) return null;   // mientras la cámara baja, sólo se mira
 
-  // LA PERILLA: adentro del aro va de paso a trote; pasado el borde, hasta el aro de correr, CORRE — como el
-  // turbo de manejar con el dedo lejos. Se mide en radios del recorrido interior (`STICK_MAX` es el aro de correr).
+  // Las atracciones conservan el recorrido original, incluidos los karts y los chocones.
   const moveStick = (e) => {
     if (joystick.current !== e.pointerId) return;
     const area = e.currentTarget.getBoundingClientRect(), inner = area.width * INNER_K;
@@ -164,7 +166,8 @@ export default function ParkWalkControls() {
         }}>{t("holiday.camera")}</button>}
       </div>}
       {walk.library && <LanternWorkshop onEquip={() => { walk.library = false; visit(walk, "lantern"); }} onClose={() => { walk.library = false; }} />}
-      {controls && <div className="park-stick" role="group" aria-label={t("park.joystick")}
+      {controls && !rideStick && <SpeedStick walking />}
+      {controls && rideStick && <div className="park-stick ride-stick" role="group" aria-label={t("park.joystick")}
         onPointerDown={(e) => {
           if (joystick.current != null) return;
           e.currentTarget.setPointerCapture(e.pointerId);

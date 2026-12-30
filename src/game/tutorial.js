@@ -3,7 +3,7 @@
 // tutorialTick(dt) each frame and the HUD renders the current instruction
 // (platform-aware: joystick wording on touch, keys on desktop).
 import { state } from "./state.js";
-import { input } from "./input.js";
+import { driveControl, input } from "./input.js";
 import { sfx } from "./audio.js";
 import { tuning } from "./tuning.js";
 import PROGRESSION from "../content/progression.json" with { type: "json" };
@@ -78,11 +78,7 @@ export function tutorialStepKey() {
   if (!T) return null;
   const step = STEPS[Math.min(T.step, STEPS.length - 1)];
   if (!step) return null;
-  // A step marked `platform` has two wordings: "hold the rim" and "hold X" are
-  // the same lesson, and a phone must not be told about a keyboard.
-  if (!step.platform) return step.key;
-  const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-  return `${step.key}.${coarse ? "touch" : "keys"}`;
+  return step.platform ? `${step.key}.${driveControl(state.veh)}` : step.key;
 }
 
 function advance(T) {

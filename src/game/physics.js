@@ -192,7 +192,7 @@ export function update(dt, frameTime) {
     sfx.engine(Math.min(1, (state.p.speed || 0) / 260), false, state.vehicleKey); sfx.drift(0);
     return;
   }
-  applyTouch(state.cam, state.p, state.veh);
+  const stick = applyTouch(state.cam, state.p, state.veh);
 
   const p = state.p; const veh = state.veh;
   // FERRIES first, before anything reads the ground. The deck is the only
@@ -381,6 +381,9 @@ export function update(dt, frameTime) {
     // a tap turns the car ON ITS OWN AXIS immediately, then it drives off facing
     // the finger (instead of arcing forward to turn). Fades out by ~60px/s.
     turnRate += veh.turn * 1.5 * Math.max(0, 1 - Math.abs(p.speed) / 60);
+    // Al apuntar en sentido contrario gira sobre el sitio, incluso si el
+    // pulgar cruzó el centro sin levantarse. Conserva la maniobra junto al bordillo.
+    if (stick) turnRate = Math.max(turnRate, veh.turn * (1.5 + 1.5 * (1 - stick.forward)));
   }
   const prevA = p.a;
   // The brake's turn bonus is the car's handbrake. A hull gets hers inside
@@ -535,7 +538,12 @@ export function update(dt, frameTime) {
     * (boosting ? economy.upgradeEffect("turbotank") : 1) * wetMul
     * (afloat ? hullTopMul(spdFac) : 1);
   const sp3 = Math.hypot(p.vx, p.vy);
-  if (sp3 > top) { p.vx *= top / sp3; p.vy *= top / sp3; }
+  // A media palanca se puede sostener un paso lento. Al recoger el pulgar o
+  // dar media vuelta se pierde velocidad progresivamente, sin invertir la marcha.
+  const limit = stick && !afloat
+    ? Math.min(top, Math.max(top * stick.power * stick.forward, p.speed - veh.accel * 3 * dt))
+    : top;
+  if (sp3 > limit) { p.vx *= limit / sp3; p.vy *= limit / sp3; }
   if (over) {
     const into = p.vx * over.nx + p.vy * over.ny;
     if (into < 0) { p.vx -= into * over.nx; p.vy -= into * over.ny; }

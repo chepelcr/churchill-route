@@ -2,6 +2,7 @@
 //   speed — scales the vehicle's accel + top speed (70%–120%, default 100%).
 //           The melt budget and the tutorial's speed step compensate with it,
 //           so changing speed changes FEEL, not difficulty.
+//   touchDrive — top-down driving with the thumb stick or by pointing on the map.
 //   zoom  — how much city the camera frames, as a multiplier on the renderer's
 //           ~20-cuadrícula default. BELOW 1 pulls the camera back (more street
 //           ahead), above 1 pushes it in.
@@ -27,6 +28,7 @@ const FPS = EFFECTS.frameRate;
 
 export const tuning = {
   speed: 1,
+  touchDrive: "stick",
   zoom: 1,
   poiNames: true,
   resolution: null,
@@ -46,6 +48,7 @@ export const tuning = {
       if (typeof localStorage === "undefined") return;
       const d = JSON.parse(localStorage.getItem(KEY) || "{}");
       if (typeof d.speed === "number" && d.speed >= 0.7 && d.speed <= 1.2) this.speed = d.speed;
+      if (d.touchDrive === "point" || d.touchDrive === "stick") this.touchDrive = d.touchDrive;
       if (typeof d.zoom === "number" && d.zoom >= 0.6 && d.zoom <= 1.4) this.zoom = d.zoom;
       if (typeof d.poiNames === "boolean") this.poiNames = d.poiNames;
       if (typeof d.resolution === "string" && d.resolution in RES.levels) this.resolution = d.resolution;
@@ -55,11 +58,17 @@ export const tuning = {
   save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        speed: this.speed, zoom: this.zoom, poiNames: this.poiNames, resolution: this.resolution, frameRate: this.frameRate,
+        speed: this.speed, touchDrive: this.touchDrive, zoom: this.zoom, poiNames: this.poiNames,
+        resolution: this.resolution, frameRate: this.frameRate,
       }));
     } catch { /* private mode */ }
   },
   setPoiNames(v) { this.poiNames = !!v; this.save(); },
+  setTouchDrive(mode) {
+    if (mode !== "stick" && mode !== "point") return;
+    this.touchDrive = mode;
+    this.save();
+  },
   setFrameRate(fps) {
     if (!FPS.levels.includes(fps)) return;
     this.frameRate = fps;

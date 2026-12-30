@@ -7,7 +7,7 @@
 
   "tutorial": {
     "_note": "A guided, TIMERLESS run that teaches every control and then the whole delivery loop. Six steps teach, the seventh congratulates and ends the run as a win.",
-    "_keys": "`key` is the i18n key of the instruction. Four of them end in `.touch`/`.keys` — the HUD picks the wording from the pointer type, because 'hold the rim' and 'hold X' are the same lesson and a phone must not be told about a keyboard.",
+    "_keys": "Las instrucciones con platform usan el control de la partida. .stick para la palanca, .touch para seguir el dedo y .keys para el teclado.",
     "_gates": "`gate` names the CONDITION the engine implements; the numbers beside it are this file's. A gate with no implementation is a step nobody can pass, which is why `tests/test_progression.py` checks every one against the module.",
 
     "steps": [
@@ -85,7 +85,8 @@
     "explore": {
       "startPier": "muelle_faro",
       "startLandM": 7,
-      "_start": "DÓNDE EMPIEZA: en tierra frente al puente del faro, a `startLandM` metros del acceso.",
+      "stickStartLandM": 13,
+      "_start": "Frente al puente del faro, en metros desde el acceso. Con joystick, arrancar sobre la calle deja espacio para girar a ambos lados.",
       "weatherCycle": true,
       "note": "RECORRER GETS A DAY. Ten real minutes for a full turn — sunny, atardecer, night, amanecer — with a storm rolling in now and then and handing the sky back where it left off. An explicit `weather` still wins: asking for one and getting a cycle would be a bug."
     },

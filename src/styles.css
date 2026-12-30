@@ -1040,9 +1040,63 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 }
 @media (prefers-reduced-motion: reduce) { .mode.pulse { animation: none; } }
 
-/* ----- Touch controls (one-finger point-to-drive: hold a finger on the play
-   area — the car steers toward it, distance = speed, far = turbo; ✋ = brake) */
+/* ----- Joystick táctil de dos aros. El tercero se despliega sin agrandar el área táctil. ----- */
 .touch-controls { position: absolute; inset: 0; pointer-events: none; }
+#root { --stick-size: clamp(102px, 30vmin, 138px); }
+/* Dejar libre la moto y el recorrido del pulgar, también al entregar un pedido. */
+#root:has(.drive-stick) :is(.story-tip, .melt-bar) {
+  max-width: calc(100vw - 2 * (max(36px, env(safe-area-inset-left)) + var(--stick-size, 112px) * 1.35 + 4px));
+}
+#root:has(.drive-stick):not(:has(.melt-bar, .park-action, .penalty-offer)) .story-tip {
+  bottom: max(24px, env(safe-area-inset-bottom));
+}
+@media (max-width: 540px) {
+  #root:has(.drive-stick) :is(.story-tip, .melt-bar) {
+    max-width: 86vw;
+    margin-bottom: calc(var(--stick-size, 112px) + 32px);
+  }
+}
+.speed-stick {
+  position: absolute; left: max(36px, env(safe-area-inset-left)); bottom: max(36px, env(safe-area-inset-bottom));
+  width: var(--stick-size, 112px); aspect-ratio: 1; border-radius: 50%;
+  pointer-events: auto; touch-action: none; user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+.stick-face {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  background: color-mix(in srgb, var(--lrc-lagoon-ink) 48%, transparent);
+  border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(var(--fg-rgb), 0.75);
+}
+.stick-face::before, .stick-outer {
+  position: absolute; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(var(--fg-rgb), 0.75);
+}
+.stick-face::before {
+  content: ""; width: var(--slow, 54%); background: color-mix(in srgb, var(--lrc-lagoon-ink) 40%, transparent);
+}
+.speed-stick[data-level="1"] .stick-face::before, .speed-stick[data-level="2"] .stick-face {
+  box-shadow: inset 0 0 0 2px var(--lrc-lagoon-wash), 0 0 0 2px var(--lrc-lagoon-strong);
+  background: color-mix(in srgb, var(--lrc-lagoon-strong) 68%, transparent);
+}
+.stick-knob {
+  position: relative; width: 36%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--lrc-lagoon-strong);
+  background: var(--lrc-lagoon-wash); box-shadow: 0 3px 6px rgba(var(--shadow-rgb), 0.3);
+}
+.stick-outer { display: none; width: var(--outer, 136%); border-style: dashed; }
+.speed-stick[data-extended] .stick-outer { display: block; }
+.speed-stick[data-level="3"] .stick-outer {
+  background: rgba(var(--amber-rgb), 0.35); border: 2px solid var(--lrc-gold); box-shadow: 0 0 14px rgba(var(--amber-rgb), 0.65);
+}
+.speed-stick[data-level="3"] .stick-knob { background: var(--lrc-gold); border-color: var(--lrc-lagoon-ink); }
+/* El pulgar deja a la vista el indicador central. */
+.drive-turbo, .stick-run {
+  position: absolute; display: grid; place-items: center;
+  width: 36%; aspect-ratio: 1; border-radius: 50%; background: var(--lrc-lagoon-ink);
+}
+.stick-run { color: var(--lrc-gold); font: bold 29px/1 var(--font-body-plain); }
+.speed-stick:not([data-extended]) .stick-run { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .stick-face { transition: transform 90ms ease-out; }
+}
 .pedal {
   position: absolute;
   bottom: max(24px, env(safe-area-inset-bottom));
@@ -1358,6 +1412,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .hud-btn.on, .hud-btn:active { background: var(--lrc-lagoon); border-color: var(--lrc-lagoon-strong); }
 .melt-bar .bar { background: var(--lrc-lagoon); }
 .pedal, .pedal.brake { background: var(--lrc-lagoon-wash); color: var(--lrc-lagoon-ink); border-color: var(--lrc-lagoon-strong); }
+.pedal.brake:active { background: var(--lrc-lagoon); }
 @media (max-width: 600px) {
   .story-shell .shell-nav { grid-template-columns: 1fr 1fr; }
   .story-shell .shell-title { grid-column: 1 / -1; grid-row: 2; }
@@ -1403,12 +1458,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .villa-seats .park-action:disabled { background: var(--ink); color: var(--paper); opacity: 0.85; }
 .park-walk-prompt .villa-back { pointer-events: auto; justify-self: stretch; min-height: 34px; }
 .park-action kbd { margin-left: 0.7em; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; }
-.park-stick { display: none; position: absolute; left: max(56px, env(safe-area-inset-left)); bottom: max(52px, env(safe-area-inset-bottom)); width: clamp(82px, 17vmin, 116px); aspect-ratio: 1; place-items: center; border: 2px solid rgba(var(--fg-rgb), 0.7); border-radius: 50%; background: rgba(var(--panel-rgb), 0.65); pointer-events: auto; touch-action: none; }
-.park-stick span { width: 41%; aspect-ratio: 1; border-radius: 50%; background: var(--lrc-lagoon-wash); pointer-events: none; }
-/* el aro de CORRER: la perilla sale del aro hasta aquí (`onFoot.stickInnerK + stickRunK` del ancho) y se enciende */
-.park-stick::after { content: ""; position: absolute; inset: -60%; border-radius: 50%; border: 2px dashed rgba(var(--fg-rgb), 0.28); pointer-events: none; transition: border-color 0.15s, box-shadow 0.15s; }
-.park-stick[data-run="1"]::after { border-style: solid; border-color: var(--gold); box-shadow: 0 0 14px rgba(var(--amber-rgb), 0.45); }
-.park-stick[data-run="1"] span { background: var(--gold); }
+.park-stick { display: none; }
+.ride-stick { position: absolute; left: max(56px, env(safe-area-inset-left)); bottom: max(52px, env(safe-area-inset-bottom)); width: clamp(82px, 17vmin, 116px); aspect-ratio: 1; place-items: center; border: 2px solid rgba(var(--fg-rgb), 0.7); border-radius: 50%; background: rgba(var(--panel-rgb), 0.65); pointer-events: auto; touch-action: none; }
+.ride-stick span { width: 41%; aspect-ratio: 1; border-radius: 50%; background: var(--lrc-lagoon-wash); pointer-events: none; }
+/* Los controles de las atracciones mantienen su aro y su sensibilidad. */
+.ride-stick::after { content: ""; position: absolute; inset: -60%; border-radius: 50%; border: 2px dashed rgba(var(--fg-rgb), 0.28); pointer-events: none; transition: border-color 0.15s, box-shadow 0.15s; }
+.ride-stick[data-run="1"]::after { border-style: solid; border-color: var(--gold); box-shadow: 0 0 14px rgba(var(--amber-rgb), 0.45); }
+.ride-stick[data-run="1"] span { background: var(--gold); }
 @media (pointer: coarse) {
   .park-stick { display: grid; }
   .park-action kbd, .park-walk-prompt > .park-walk-help { display: none; }

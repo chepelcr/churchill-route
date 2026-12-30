@@ -64,16 +64,14 @@ class TutorialTests(unittest.TestCase):
                              f"step '{step['id']}' does not define {sorted(missing)}, "
                              f"which its gate reads")
 
-    def test_the_platform_steps_have_both_wordings(self):
-        """`platform: true` means the HUD appends `.touch` or `.keys` — a phone
-        must not be told to press X. A step marked platform whose catalog has
-        only one of the two shows a raw key to half the players."""
+    def test_the_platform_steps_have_all_wordings(self):
+        """Each control scheme needs its own instructions for the same gates."""
         cat = json.loads(read(os.path.join(I18N, "es.json")))
         for step in self.doc["steps"]:
             if not step.get("platform"):
                 self.assertIn(step["key"], cat, f"{step['id']}: no copy for {step['key']}")
                 continue
-            for io in ("touch", "keys"):
+            for io in ("touch", "stick", "keys"):
                 self.assertIn(f"{step['key']}.{io}", cat,
                               f"{step['id']} is platform-aware but has no `{io}` wording")
 

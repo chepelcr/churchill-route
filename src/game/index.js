@@ -17,7 +17,7 @@ import { preloadHeld, preloadParts, preloadPlaces, preloadProgress, preloadTick 
 import { rideIds } from "./feriaVisit.js";
 import { economy } from "./economy.js";
 import { t } from "../i18n/index.js";
-import { attachTouch, attachThrottle } from "./input.js";
+import { attachTouch, attachThrottle, driveControl, setDriveStick, input } from "./input.js";
 import { update } from "./physics.js";
 import { setAttract, attractTick } from "./attract.js";
 import { channels, esteroThings, laneAt } from "./crossing.js";
@@ -114,7 +114,7 @@ function attachCanvas(c) {
   if (attached) return;
   attached = true;
   setupCanvas(c);
-  attachThrottle(c); // one-finger point-to-drive: steer + distance throttle
+  attachThrottle(c);
   requestAnimationFrame((t) => { lastT = t; loop(t); });
 }
 
@@ -249,7 +249,8 @@ export const Game = {
   // LOS PORTONES QUE SE ABREN SOLOS (`gates.js`): su estado vive en el módulo, así que un check de tools/
   // (`smoke-gate.mjs`) no tiene otra manera de afirmar que abrió, que cerró y que choca
   gates: { list: worldGates, open: gateOpen, leaves: gateLeaves, collide: collideGates },
-  attachCanvas, attachTouch,
+  attachCanvas, attachTouch, driveControl, setDriveStick,
+  get driveStickLevel() { return input.stickLevel; },
   // con el menú vuelve la precarga de la feria y la villa (`preload.js`)
   setAttract: (on) => { setAttract(on); if (on) preloadPlaces(); },
   enterShootout,

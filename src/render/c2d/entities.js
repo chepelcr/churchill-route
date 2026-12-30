@@ -930,6 +930,10 @@ export function drawShowGuest() {
 
 const FARO_PLAY = MATERIALS.punta.faro.play;
 export function drawParkWalk(walk, p, veh) {
+  if (walk.host) {
+    const host = walk.host;
+    paintPerson3d(host, { ...lookOf("walker"), avatar: avatarOf(host, "puerto"), wave: walk.greeting === "hello" });
+  }
   const seated = walk.progress < 0.12;
   if (!walk.direct) paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
   const trip = walk.visit?.feria ? walk.visit : null;

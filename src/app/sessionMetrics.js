@@ -60,7 +60,7 @@ export function createSession(meta, now = () => performance.now()) {
       screen = next;
       paused = isPaused;
       frameStart = null;
-      if (next === "tutbrief") record("activity_viewed", { activity: "tutorial" });
+      if (next === "tutbrief") record("activity_viewed", { activity: "driving_setup" });
       if (next === "brief" || next === "modebrief") record("activity_viewed", { activity: "run" });
       if (next === "over") stopRun("run_end");
     },
@@ -91,6 +91,14 @@ export function createSession(meta, now = () => performance.now()) {
       frameStart = at;
       frames = 0;
     },
+    port(event) {
+      if (event === "view") record("activity_viewed", { activity: "welcome" });
+      if (event === "skip") record("welcome_skipped", { reason: "drive" });
+      if (event === "start" && !attempts.has("passport")) begin("passport");
+      if (event === "stop") finish("passport", "cancel");
+      if (event === "finish") finish("passport");
+      if (event === "achievement") record("achievement_unlocked");
+    },
     tutorial() { tutorial = true; record("tutorial_started"); },
     step(index, total) {
       record("tutorial_step_completed", { step: index + 1 });
@@ -116,7 +124,7 @@ export function createSession(meta, now = () => performance.now()) {
       const fields = { coins, source: linked ? "account_local" : "guest" };
       if (kind === "reward") {
         // También se pueden recoger monedas de calle en medio de una entrega.
-        fields.reason = ["pickup", "delivery", "fish", "double", "penalties", "gift"].includes(reason) ? reason : "other";
+        fields.reason = ["pickup", "delivery", "fish", "double", "penalties", "gift", "passport"].includes(reason) ? reason : "other";
         if (reason === "delivery" && attempts.has("delivery")) fields.attempt = attempts.get("delivery");
         record("reward_granted", fields);
       } else if (kind === "ride") record("ride_paid", fields);

@@ -46,6 +46,8 @@
     "smoke:account": "node tools/smoke-account.mjs",
     "test:wallet": "node tools/export-shop.mjs --check && node --test tools/test-shop.mjs tools/test-wallet.mjs tools/test-live-events.mjs",
     "export:shop": "node tools/export-shop.mjs",
+    "test:port": "node --test tools/test-port.mjs",
+    "smoke:port": "node tools/smoke-port.mjs",
     "test:phase0": "node --test tools/test-phase-zero.mjs",
     "test:progress": "node --test tools/test-progress.mjs tools/test-menu-rows.mjs",
     "test:gulls": "node --test tools/test-gulls.mjs",

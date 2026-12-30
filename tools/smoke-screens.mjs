@@ -81,7 +81,7 @@ report.push("boot");
 
 // ---- intro → la bienvenida (el perfil de playwright siempre es nuevo) ------
 // LA BIENVENIDA ES PARA TODOS: sin perfil guardado, los mensajes del puerto, y
-// después el nombre y el personaje. Una partida nueva termina en el tutorial.
+// después el nombre y el personaje. Una partida nueva termina en la explanada.
 const screen = () => page.evaluate(() => document.body.dataset.gameScreen);
 await arrives(".intro-page");
 await seen(".intro-page", 1, "intro (un perfil nuevo ve los mensajes del puerto)");
@@ -133,7 +133,8 @@ for (let i = 0; i < 9; i++) {
 await page.setViewportSize({ width: 1280, height: 800 });
 await page.waitForTimeout(300);
 await click(".avatar-foot .btn.gold");                      // ¡Listo!
-if (await screen() !== "tutbrief") fail(`avatar: una partida nueva sigue al tutorial, y fue a «${await screen()}»`);
+await page.locator('.port-talk[data-step="hello"]').waitFor({ timeout: 95000 });
+if (await screen() !== "playing" || await count(".drive-tuning")) fail("avatar: la bienvenida es a pie, sin ajustes de manejo");
 const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("churchill_player_v1") || "null"));
 if (!saved || saved.name !== "Ñandú" || !(saved.onboarding >= 2)) {
   fail(`avatar: la bienvenida no quedó guardada (${JSON.stringify(saved && { name: saved.name, onboarding: saved.onboarding })})`);

@@ -92,3 +92,25 @@ export function stairPose(walk, top, zoom) {
   const aim = Math.atan2(h + top - eyeZ, d) * 0.55 + Math.atan2(h - eyeZ, d) * 0.45;
   return { eye: [x, y, eyeZ], aim: [actor.x, actor.y, eyeZ + d * Math.tan(aim)], up: [0, 0, 1], fovDeg: 80, free: 1 };
 }
+
+// La explanada en el eje de la puerta. Comprobar también el camino a la
+// entrada para no colocar a nadie detrás de una banca ni sobre la baranda.
+export async function welcomeEntrance() {
+  const f = spot();
+  if (!f) return null;
+  await W.ready(f.x, f.y, 1600, 1200);
+  const clear = (u, v) => faroFooting(...fromFaro(u, v), level(), 0.58, true);
+  for (const start of [16, 14, 12, 10]) {
+    for (const side of [1, -1]) {
+      const v = side * 1.1;
+      if (!clear(start - 1, -v)) continue;
+      let pass = true;
+      for (let u = start; u >= 6; u -= 0.5) if (!clear(u, v)) { pass = false; break; }
+      if (!pass) continue;
+      const [x, y] = fromFaro(start, v), [hx, hy] = fromFaro(start - 1, -v);
+      return { x, y, angle: DOOR_ANG + Math.PI,
+        host: { id: "pili", x: hx, y: hy, ph: 0, ang: Math.atan2(y - hy, x - hx) } };
+    }
+  }
+  return null;
+}

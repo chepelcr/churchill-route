@@ -251,6 +251,7 @@ function authoredWeather(fallback = "sunny") {
 // (picked in the vehicle picker; each is one use).
 function armRun() {
   study?.restart();
+  state.portPrize = null;
   resetParkWalk();
   resetNativityShow(state.mode === GAME_MODE.EXPLORE && state.exploreRealm === EXPLORE_REALM.CIUDAD);
   state.runCoins = 0;

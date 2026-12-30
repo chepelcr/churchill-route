@@ -14,6 +14,7 @@
 // `building-styles.json`, y lo que hace que cambiar un presupuesto cueste una
 // recarga y no 33 minutos. El validador sigue siendo `tests/test_content.py`,
 // que es donde el catálogo ya se comprobaba.
+import { achievement } from "./port.js";
 import { study } from "../app/phaseZero.js";
 import PRODUCTS_JSON from "../../content/world/products.json" with { type: "json" };
 import CUSTOMERS_JSON from "../../content/world/customers.json" with { type: "json" };
@@ -291,6 +292,7 @@ export function deliverOrder() {
   if (state.mode !== "tutorial") {
     const earned = COINS_PER_DELIVERY + (meltPct < 0.25 ? COINS_PERFECT_BONUS : 0);
     economy.addCoins(earned, "delivery");
+    achievement("delivery");
     state.runCoins = (state.runCoins || 0) + earned;
     // ₡ (colón) instead of the old ⛁ glyph — U+26C1 has no glyph on many
     // Android/WebView fonts, while the colón sign ships everywhere we run

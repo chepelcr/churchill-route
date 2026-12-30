@@ -1,6 +1,7 @@
 // CAMINAR LA ISLA de la montaña rusa — por dónde se puede, a qué alto queda el pie y dónde cabe la cámara. Los pisos los sabe
 // `domain/isle.js` (el suelo, los senderos con sus puentes y túneles, el salón de adentro del cerro): en un mismo punto puede
 // haber varios, y manda el que esté más cerca de los pies de quien pregunta. Medidas, `feriaAssets.json → iriria.view3d.isle`.
+import { achievement } from "./port.js";
 import { study } from "../app/phaseZero.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
@@ -183,14 +184,15 @@ export function discover(walk) {
   const G = isleOf(V), H = I.hollow, z = walk.isleZ - isleLevel(), seen = (walk.seen ??= new Set());
   study?.visit();
   const hall = G.hallAt(...p, z + 1);
-  if (hall === I.woods) { if (!seen.has("woods")) { seen.add("woods"); state.storyTip = t("isle.woods"); } return; }
-  if (hall === I.grotto) { if (!seen.has("grotto")) { seen.add("grotto"); state.storyTip = t("isle.grotto"); } return; }
+  if (hall === I.woods) { if (!seen.has("woods")) { seen.add("woods"); achievement("s1"); state.storyTip = t("isle.woods"); } return; }
+  if (hall === I.grotto) { if (!seen.has("grotto")) { seen.add("grotto"); achievement("s2"); state.storyTip = t("isle.grotto"); } return; }
   if (hall) {
     if (!seen.has("relic") && Math.abs(z - H.relic.zM) < 2 && hypot(p[0] - H.relic.at[0], p[1] - H.relic.at[1]) < H.relic.findM) {
       seen.add("relic");
       study?.discovery();
+      achievement("s4");
       state.storyTip = economy.claimGift("isle-relic", { coins: H.relic.coins }) ? t("isle.relic", { n: H.relic.coins }) : t("isle.relicAgain");
-    } else if (!seen.has("cave")) { seen.add("cave"); state.storyTip = t("isle.cave"); }
+    } else if (!seen.has("cave")) { seen.add("cave"); achievement("s3"); state.storyTip = t("isle.cave"); }
     return;
   }
   const name = G.biome(...p, z);

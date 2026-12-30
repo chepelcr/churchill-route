@@ -1,6 +1,8 @@
 // Game facade + main loop. Wires the simulation (physics) to the render
 // backend and exposes the public API the React UI drives. Also mirrors the
 // facade onto window.Game for the dev tweaks/deck host and debugging.
+import { checkVisit } from "./port.js";
+import { study } from "../app/phaseZero.js";
 import { updateSurf } from "./surf.js";
 import { sfx } from "./audio.js";
 import { collideGates, gateLeaves, gateOpen, worldGates } from "./gates.js";
@@ -10,7 +12,7 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
   crossTheEstero, declinePassage } from "./modes.js";
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
-import { FARO_DESTINATION } from "./faroWalk.js";
+import { FARO_DESTINATION, welcomeEntrance } from "./faroWalk.js";
 import { startAutoPark } from "./faroPark.js";
 import { villaEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { preloadHeld, preloadParts, preloadPlaces, preloadProgress, preloadTick } from "./preload.js";
@@ -70,6 +72,7 @@ function loop(t) {
   if (state.running) {
     const steps = Math.max(1, Math.ceil(dt / SUBSTEP));
     for (let k = 0; k < steps; k++) update(dt / steps, t / 1000);
+    checkVisit();
     updateSurf(t / 1000);
   } else if (state.attract) attractTick(Math.min(0.05, dt));
   if (prof) prof.update = (prof.update || 0) + performance.now() - updateStarted;
@@ -144,6 +147,12 @@ async function toggleParkWalk() {
   return true;
 }
 
+async function enterWelcome(stillHere) {
+  const ready = await enterOnFoot(stillHere, welcomeEntrance, { place: FARO_DESTINATION, weather: "sunny" });
+  if (!ready) return false;
+  study?.port("view");
+  return true;
+}
 const enterVilla = (stillHere) => enterOnFoot(stillHere, villaEntrance, { intro: "villa" });
 const enterFeria = (stillHere) => enterOnFoot(stillHere, feriaEntrance, { place: FERIA_DESTINATION, intro: "feria" });
 /** Entrar por un enlace o un código (`app/launch.js`): el regalo queda guardado antes de abrir el lugar. */
@@ -207,7 +216,17 @@ async function enterOnFoot(stillHere, entrance, opts) {
     preparePlayer(state.player, state.progress?.holiday?.gear);
     state.arriving = true;
     startExplore({ ...spot, weather: "night", onFoot: true, ...opts });
-    await settleArrival(stillHere);
+    if (spot.host) {
+      setAttract(false);
+      const walk = state.parkWalk;
+      walk.host = spot.host;
+      walk.actor.ang = spot.host.ang + Math.PI;
+      walk.greeting = "hello";
+      // El saludo es fijo. Basta con preparar a las dos personas y la
+      // primera vista, sin esperar las mallas de toda la ciudad.
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    } else await settleArrival(stillHere);
     if (opts.intro === "villa" && stillHere()) await premiere(stillHere);
     return stillHere();
   } finally {
@@ -217,7 +236,7 @@ async function enterOnFoot(stillHere, entrance, opts) {
 }
 
 export const Game = {
-  enterVilla, enterFeria, enterPenalties, enterLaunch,
+  enterWelcome, enterVilla, enterFeria, enterPenalties, enterLaunch,
   state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
   ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
   // The estero's contents, for the console and for the checks in tools/. The

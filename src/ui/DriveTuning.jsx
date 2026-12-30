@@ -3,7 +3,7 @@ import { useT } from "../i18n/index.js";
 import { tuning } from "../game/tuning.js";
 import { sfx } from "../game/audio.js";
 
-// Speed, camera zoom and music are set up front, before the tutorial starts.
+// Speed, camera zoom and music are set up front, before the first drive.
 // `hint` points to Settings, where the same choices remain available.
 export default function DriveTuning({ hint = false }) {
   const t = useT();

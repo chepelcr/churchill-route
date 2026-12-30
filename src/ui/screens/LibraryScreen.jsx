@@ -35,7 +35,7 @@ function Viewer({ photo, onClose, onRemove }) {
 
 // LA BIBLIOTECA — tus fotos en una cuadrícula y lo que tenés de la temporada. Se abre desde tu perfil y desde la
 // pausa, y vuelve a donde se abrió.
-export default function LibraryScreen({ onBack }) {
+export default function LibraryScreen({ onBack, onPassport }) {
   const t = useT();
   const [tab, setTab] = useState("photos");
   const [photos, setPhotos] = useState(null);   // null: todavía se están leyendo
@@ -85,7 +85,9 @@ export default function LibraryScreen({ onBack }) {
         <h1 className="title-main page-title">{t("holiday.library")}</h1>
         <div className="title-tools" role="group">{TABS.map((key) =>
           <button key={key} className={"btn " + (key === tab ? "gold" : "secondary")} aria-pressed={key === tab}
-            onClick={() => { sfx.play("menu_move"); setOpen(null); setTab(key); }}>{t("holiday." + key)}</button>)}</div>
+            onClick={() => { sfx.play("menu_move"); setOpen(null); setTab(key); }}>{t("holiday." + key)}</button>)}
+          {onPassport && <button className="btn secondary library-passport" onClick={onPassport}>{t("port.book")}</button>}
+        </div>
       </div>
       <div className="page-body scrolly"><div className="center-stack">
         <Slots screen={UI_SCREEN.LIBRARY} region="main" ctx={ctx} slots={SLOTS} />

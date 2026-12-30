@@ -311,6 +311,15 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y) + deckRise(actor.x, actor.y)
     + (walking ? walk.footHeightM : 0);
   const trip = walk.visit;
+  if (walk.greeting === "hello") {
+    // Los dos a cuadro frente al faro. La franja inferior queda para la conversación.
+    const x = (actor.x + walk.host.x) / 2, y = (actor.y + walk.host.y) / 2;
+    const back = Math.max(6.9, (walkerTopM() + 0.4) * 2) * ppm;
+    return { blend: 1, pose: {
+      eye: [x - c * back, y - s * back, height + 2.3],
+      aim: [x, y, height + 0.72], up: [0, 0, 1], fovDeg: 51, free: 1,
+    } };
+  }
   // Con movimiento reducido, dos encuadres fijos. Al soltar la cuerda se ve el parque entero.
   if (walk.lights?.view && !walk.photo && !trip) {
     const show = walk.lights, t = (gameState.villaClock || 0) - show.start;

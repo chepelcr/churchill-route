@@ -7,6 +7,7 @@ import { Game } from "../../game/index.js";
 import { economy } from "../../game/economy.js";
 import { needsIosFullscreenHint, dismissIosFullscreenHint } from "../immersive.js";
 import { useT } from "../../i18n/index.js";
+import { PassportIcon } from "../Port.jsx";
 import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
@@ -32,7 +33,7 @@ const MODE_IDS = [
   ...(railwayOpen ? [{ id: "pacific-railway", swatch: "var(--mint)" }] : []),
 ];
 
-export default function TitleScreen({ editorConfig, player, onPickMode, onRailway, onProfile, onSupporters, onShop }) {
+export default function TitleScreen({ editorConfig, player, onPickMode, onPassport, onRailway, onProfile, onSupporters, onShop }) {
   const t = useT();
   const [muted, setMuted] = useState(sfx.muted);
   const [info, setInfo] = useState(false);
@@ -150,6 +151,7 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
                 onClick={() => pick("tutorial")} aria-label={t("mode.tutorial")}><Icon name="cap" /></button>
               <button className="tool-pill coin-tool" onClick={() => { sfx.play("menu_move"); onShop(); }}
                 aria-label={t("shop.title")}><Icon name="cart" /> <CoinIcon size={14} /> {economy.coins.toLocaleString()}</button>
+              {onPassport && <button className="tool-pill port-tool" onClick={onPassport} aria-label={t("port.book")} title={t("port.book")}><PassportIcon/></button>}
               <div className={"more-wrap" + (more ? " open" : "")} ref={moreRef}>
                 <button className="tool-pill more-toggle" onClick={() => { sfx.play("menu_move"); setMore((v) => !v); }}
                   aria-label={t("title.more")} aria-expanded={more} aria-controls="title-more-items">{more ? "✕" : "☰"}</button>

@@ -17,7 +17,7 @@
 //           everything the renderer fills costs per pixel. `null` = the
 //           platform default (lower in the APK), so a player who never touched
 //           it follows that default if it is ever retuned.
-// speed + zoom are offered up front during the tutorial; all four live in
+// speed + zoom are offered before the first drive; all four live in
 // Settings' GAMEPLAY section.
 import { isNative } from "../app/native.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };

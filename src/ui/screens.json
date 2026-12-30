@@ -451,10 +451,6 @@
           "region": "game"
         },
         {
-          "id": "tutorial",
-          "region": "game"
-        },
-        {
           "id": "removeAds",
           "region": "account"
         },
@@ -634,10 +630,10 @@
       ]
     },
     "tutbrief": {
-      "name": "Antes del tutorial",
+      "name": "Primera conducción",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "El ajuste de manejo va ANTES de aprender los controles, no a mitad de camino. Que sea un bloque es lo que permite quitarlo del registro si algún día se decide que el tutorial no debe abrir con dos deslizadores encima.",
+      "_why": "Se muestra una vez antes de la primera conducción en el mapa.",
       "slots": [
         {
           "id": "kicker",

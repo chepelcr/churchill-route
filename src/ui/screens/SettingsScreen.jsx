@@ -15,8 +15,8 @@ const TABS = ["sound", "graphics", "game", "account"];
 
 // App config — a FULL-SCREEN page (edge to edge): language, volume/mute,
 // music + effects volumes and the radio station,
-// remove-ads purchase, tutorial replay, supporters, progress reset.
-export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
+// remove-ads purchase, supporters, progress reset.
+export default function SettingsScreen({ onBack, onSupporters }) {
   const t = useT();
   const [muted, setMuted] = useState(sfx.muted);
   const [vol, setVol] = useState(Math.round(sfx.volume * 100));
@@ -217,12 +217,6 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
             <span className="set-desc">{t("settings.removeAds.web")}</span>
           )}
         </div>
-      </div>
-    ),
-    tutorial: () => (
-      <div className="set-row">
-        <span className="set-lbl">{t("mode.tutorial")}</span>
-        <button className="btn secondary" onClick={onTutorial}>{t("settings.tutorial")}</button>
       </div>
     ),
     supporters: () => (

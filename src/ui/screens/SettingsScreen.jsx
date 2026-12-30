@@ -24,6 +24,7 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
   const [sfxVol, setSfxVol] = useState(Math.round(sfx.sfxVolume * 100));
   const [station, setStation] = useState(sfx.station);
   const [spd, setSpd] = useState(Math.round(tuning.speed * 100));
+  const [touchDrive, setTouchDrive] = useState(tuning.touchDrive);
   const [zoom, setZoom] = useState(Math.round(tuning.zoom * 100));
   const [poi, setPoi] = useState(tuning.poiNames);
   const [res, setRes] = useState(tuning.resolutionLevel());
@@ -122,6 +123,20 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
             onChange={(e) => { const v = +e.target.value; setSpd(v); tuning.setSpeed(v / 100); }}
             aria-label={t("settings.speed")} />
           <span className="vol-pct">{spd}%</span>
+        </div>
+      </div>
+    ),
+    touchDrive: () => Game.driveControl() !== "keys" && (
+      <div className="set-row">
+        <span className="set-lbl" id="touch-drive-label">{t("settings.touchDrive")}</span>
+        <div className="lang-toggle" role="group" aria-labelledby="touch-drive-label">
+          {["stick", "point"].map((mode) => (
+            <button type="button" key={mode} aria-pressed={touchDrive === mode}
+              className={"btn " + (touchDrive === mode ? "gold" : "secondary")}
+              onClick={() => { tuning.setTouchDrive(mode); setTouchDrive(mode); sfx.play("menu_select"); }}>
+              {t(`settings.touchDrive.${mode}`)}
+            </button>
+          ))}
         </div>
       </div>
     ),

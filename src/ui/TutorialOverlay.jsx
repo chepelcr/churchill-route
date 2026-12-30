@@ -7,7 +7,6 @@ import Icon from "./Icon.jsx";
 // needs (brake, compass, melt bar) plus a bouncing arrow — or, on desktop,
 // big keycaps, since PC plays with the keyboard. No veil: the game stays
 // bright and fully playable underneath (pointer-events: none).
-const COARSE = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 // drawCompass pins itself at (vw/2, 92) with r=24 (+ the distance label)
 const compassRect = (vw) => ({ left: vw / 2 - 36, top: 56, width: 72, height: 84 });
@@ -21,8 +20,9 @@ function elRect(sel, pad = 12) {
 }
 
 // What each step points at, per platform.
-function stepSpec(step, vw, t) {
-  if (COARSE) {
+function stepSpec(step, vw, t, control) {
+  if (control === "stick" && step <= 2) return { rect: elRect(".drive-stick", 6), round: true };
+  if (control !== "keys") {
     switch (step) {
       case 0: return { finger: "steer" }; // hand orbits the car: it follows you
       case 1: return { finger: "speed" };
@@ -50,7 +50,7 @@ export default function TutorialOverlay() {
   const T = s.tutorial;
   if (!T || s.over || s.paused) return null;
   const vw = window.innerWidth, vh = window.innerHeight;
-  const spec = stepSpec(T.step, vw, t);
+  const spec = stepSpec(T.step, vw, t, Game.driveControl(s.veh));
   const key = Game.tutorialStepKey();
   const done = T.step >= T.total - 1;
   // arrow above or below the spotlight, whichever half it sits in

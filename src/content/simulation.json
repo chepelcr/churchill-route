@@ -203,6 +203,16 @@
     "smoothing": 6.0,
     "_smoothing": "con qué rapidez `state.grade` persigue la pendiente real. El campo se muestrea cada 32 m; sin esto un borde de celda se siente como un escalón."
   },
+  "speedStick": {
+    "_note": "En radios del segundo aro, que mide 1. Al pasarlo se despliega el tercero. El margen al volver evita parpadeos cerca del borde.",
+    "dead": 0.16,
+    "slow": 0.54,
+    "slowPower": 0.35,
+    "full": 0.9,
+    "extend": 1.04,
+    "retract": 0.96,
+    "outer": 1.36
+  },
   "onFoot": {
     "_note": "BAJARSE A RECORRER EL PARQUE O LA FERIA. En Recorrer ciudad, con el vehículo parado cerca del Parque Mora y Cañas o en el campo ferial del Paseo, se ofrece bajarse; el sim sólo levanta la oferta y la UI la contesta. Medidas en METROS y METROS POR SEGUNDO.",
     "_stairLook": "EN LA ESCALERA DE CARACOL de la isla la cámara va sola detrás de quien camina: `rate`, qué tan rápido se acomoda; `waitS`, cuánto espera después de moverla con el dedo; `pitch`, cuánto mira hacia abajo.",
@@ -217,7 +227,7 @@
     "stickInnerK": 0.38,
     "stickRunK": 0.6,
     "stickDeadzone": 0.1,
-    "_stick": "EL JOYSTICK A PIE. `stickInnerK` es cuánto recorre la perilla hasta el borde, en fracciones del ancho del aro (antes 0,32: con un aro de 82 px el trote llegaba a los 26 px de pulgar y cualquier empuje se veía igual). Pasado el borde, hasta `stickRunK` del ancho, se CORRE: como el turbo de manejar con el dedo lejos. `stickDeadzone` en fracciones del recorrido interior.",
+    "_stick": "El trote llega a 1 y la carrera a 1 + stickRunK / stickInnerK. A pie, speedStick adapta los dos recorridos a los aros visibles. Las atracciones usan las fracciones originales del ancho del control. stickDeadzone se mide en radios interiores.",
     "walkMinMS": 0.5,
     "jogMS": 3.2,
     "runMS": 5.0,

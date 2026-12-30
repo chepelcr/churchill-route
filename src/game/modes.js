@@ -6,6 +6,7 @@ import UNITS from "../assets/world-units.json" with { type: "json" };
 import { resetNativityShow } from "./nativityShow.js";
 import { EXPLORE_REALM, GAME_MODE, STAGE_KIND, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state } from "./state.js";
+import { driveControl } from "./input.js";
 import { VEHICLES, vehicleMedium, paintedVehicle } from "./vehicles.js";
 import { spawnTraffic, spawnPedestrians, spawnGulls, spawnBoats } from "./spawns.js";
 import { esteroMuelles, ferries, muelleAt, resetFerries, routePoint } from "./ferries.js";
@@ -222,9 +223,11 @@ function arcadeStand() {
 }
 // RECORRER EMPIEZA en tierra, mirando hacia el puente del faro
 function pierStart() {
-  const { startPier, startLandM } = PROGRESSION.modes.explore, P = W.PIERS.find((q) => q.id === startPier); if (!P) return null;
+  const { startPier, startLandM, stickStartLandM } = PROGRESSION.modes.explore;
+  const P = W.PIERS.find((q) => q.id === startPier); if (!P) return null;
   const n = P.pts.length, end = P.seaEnd === "last" ? [P.pts[0], P.pts[1], P.pts[2], P.pts[3]] : [P.pts[n - 2], P.pts[n - 1], P.pts[n - 4], P.pts[n - 3]];
-  const a = Math.atan2(end[3] - end[1], end[2] - end[0]), d = startLandM * W.PX_PER_M;
+  const a = Math.atan2(end[3] - end[1], end[2] - end[0]);
+  const d = (driveControl(state.veh) === "stick" ? stickStartLandM : startLandM) * W.PX_PER_M;
   return { x: end[0] - Math.cos(a) * d, y: end[1] - Math.sin(a) * d, a };
 }
 function authoredSpawn(mode, fallback, explicit = null) {

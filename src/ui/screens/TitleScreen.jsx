@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useMenuNav } from "../useMenuNav.js";
 import { sfx } from "../../game/audio.js";
 import { tutorialDone } from "../../game/tutorial.js";
+import { Game } from "../../game/index.js";
 import { economy } from "../../game/economy.js";
 import { needsIosFullscreenHint, dismissIosFullscreenHint } from "../immersive.js";
 import { useT } from "../../i18n/index.js";
@@ -71,7 +72,7 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
     };
   }, [more]);
 
-  const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+  const control = Game.driveControl();
 
   // The blocks this screen can show — `src/ui/screens.json` decides which of
   // them appear and in what order. The tools row stays in the shell below
@@ -106,8 +107,8 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
     ),
     controlsHint: () => (
       <div className="controls-hint">
-        {coarse ? (
-          <span>{t("title.hint.touch")}</span>
+        {control !== "keys" ? (
+          <span>{t(`title.hint.${control}`)}</span>
         ) : (
           <>
             <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> {t("title.hint.drive")}</span>

@@ -4,6 +4,7 @@
 // El juego y su movimiento son los de siempre (`feriaRides.js`, `feriaMotion.js`): mientras vas montado los avanza ESTE
 // paso y no el reloj del render, así que la pausa también lo detiene. Los chocones se manejan. Perillas:
 // `feriaAssets.json → $rides` y `<juego>.view3d.ride`.
+import { study } from "../app/phaseZero.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
@@ -64,6 +65,7 @@ export function mountRide(walk, footing = () => true) {
     stage: "walk", elapsed: 0, k: 0, view: "seat", out: 0, inside: 0, look: { yaw: 0, pitch: 0 }, wait: { yaw: 0, pitch: 0 }, orbit: { yaw: 0, pitch: 0 }, exit: { yaw: 0, pitch: 0, idleS: 9 }, start: { ...walk.actor },
     away: outsideYaw(ride, atan2(G.in.p[1], G.in.p[0]) + ride.rot),
   };
+  study?.ride();
   walk.vx = walk.vy = 0; walk.isleZ = null;
   return true;
 }
@@ -167,8 +169,14 @@ export function updateFeriaVisit(walk, dt, want) {
     if (trip.drive) driveCar(trip, dt, want);
     sit(walk, trip, F(), 1);
     // EL TELEFÉRICO lleva hasta la otra estación, y ahí se baja todo el mundo
-    if (trip.arrive && trip.arrive.A !== ride.A) { trip.stage = "brake"; trip.leave = trip.off = true; trip.ride = trip.arrive; trip.gates = gatesOf(trip.ride.V); }
-    else if (!trip.line && (trip.leave || M.over || trip.elapsed >= V.ride.cycleS)) { trip.stage = "brake"; trip.leave = true; }
+    if (trip.arrive && trip.arrive.A !== ride.A) {
+      study?.arrival(false);
+      trip.stage = "brake"; trip.leave = trip.off = true; trip.ride = trip.arrive; trip.gates = gatesOf(trip.ride.V);
+    } else if (!trip.line && (trip.leave || M.over || trip.elapsed >= V.ride.cycleS)) {
+      // Al frenar siempre queda leave=true. Guardar primero la causa de la salida.
+      study?.arrival(!!trip.leave);
+      trip.stage = "brake"; trip.leave = true;
+    }
   } else if (trip.stage === "brake") {
     if (trip.drive) { const k = Math.exp(-dt * 3); M.car.vu *= k; M.car.vv *= k; driveCar(trip, dt, [0, 0]); }
     sit(walk, trip, F(), 1);

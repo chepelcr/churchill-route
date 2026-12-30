@@ -1,3 +1,4 @@
+import { study } from "../app/phaseZero.js";
 import VehicleGarage from "./VehicleGarage.jsx";
 import { liftOffer } from "../game/stairLifts.js";
 import { faroOffer } from "../game/faroPlay.js";
@@ -245,6 +246,7 @@ export default function App() {
   useEffect(() => {
     applyScreen(screen, { manifestUi: WORLD.EDITOR_UI, contentUi: content.ui });
     document.body.dataset.gameScreen = screen;
+    study?.screen(screen, Game.state.paused);
   }, [screen]);
 
   // Menu screens show the live world drifting behind them (attract mode).
@@ -391,6 +393,7 @@ export default function App() {
   function quit() {
     // abandoned runs never reach the results screen — count them here
     if (Game.state.running && !Game.state.over) {
+      study?.quit(Game.state.mode === GAME_MODE.TUTORIAL);
       analytics.track("run_quit", { mode: Game.state.mode, score: Game.state.score, deliveries: Game.state.deliveries });
     }
     Game.quit();

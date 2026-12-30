@@ -14,6 +14,7 @@
 // `building-styles.json`, y lo que hace que cambiar un presupuesto cueste una
 // recarga y no 33 minutos. El validador sigue siendo `tests/test_content.py`,
 // que es donde el catálogo ya se comprobaba.
+import { study } from "../app/phaseZero.js";
 import PRODUCTS_JSON from "../../content/world/products.json" with { type: "json" };
 import CUSTOMERS_JSON from "../../content/world/customers.json" with { type: "json" };
 import { solarHeat, stormLevel } from "./daynight.js";
@@ -266,6 +267,7 @@ export function pickUpOrder(kioskLm) {
   pushFloat(kioskLm.x, kioskLm.y, 24,
             t("float.pickup", { product: productOf(product).short }), "#fff");
   sfx.play("pickup");
+  if (state.mode !== "tutorial") study?.pickup();
   analytics.track("pickup", { kiosk_id: kioskLm.id, product, mode: state.mode });
 }
 
@@ -302,6 +304,7 @@ export function deliverOrder() {
   if (state.player?.name) pushFloat(c.customer.x, c.customer.y, 44, t("float.thanks", { name: state.player.name }), "#ffe06b");
   // Per-business exposure: which named customer/district got this delivery
   // (the stat sponsored spots are sold on).
+  if (state.mode !== "tutorial") study?.delivery(false);
   analytics.track("delivery", {
     customer_id: c.customer.id || "",
     customer_name: c.customer.name,
@@ -331,6 +334,7 @@ export function deliverOrder() {
 }
 
 export function dropOrder() {
+  if (state.mode !== "tutorial") study?.delivery(true);
   // LO QUE SE PERDIÓ NO SIEMPRE SE DERRITIÓ. `¡SE DERRITIÓ!` sobre una
   // mariscada es la misma mentira que la barra de hielo: la copia va por el
   // MODELO de deterioro, que es lo que el jugador acaba de vivir.

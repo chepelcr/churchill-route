@@ -1,3 +1,4 @@
+import { study } from "../app/phaseZero.js";
 import { resetParkWalk, startDirectWalk } from "./parkWalk.js";
 // Game-mode starts (story / arcade / explore) and world setters.
 import { WORLD2D as W } from "../world2d/index.js";
@@ -249,6 +250,7 @@ function authoredWeather(fallback = "sunny") {
 // Run-start economy state: reset the run wallet and consume any armed boosts
 // (picked in the vehicle picker; each is one use).
 function armRun() {
+  study?.restart();
   resetParkWalk();
   resetNativityShow(state.mode === GAME_MODE.EXPLORE && state.exploreRealm === EXPLORE_REALM.CIUDAD);
   state.runCoins = 0;

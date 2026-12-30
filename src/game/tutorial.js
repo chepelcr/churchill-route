@@ -2,6 +2,7 @@
 // delivery loop. A tiny step machine lives in `state.tutorial`; physics calls
 // tutorialTick(dt) each frame and the HUD renders the current instruction
 // (platform-aware: joystick wording on touch, keys on desktop).
+import { study } from "../app/phaseZero.js";
 import { state } from "./state.js";
 import { driveControl, input } from "./input.js";
 import { sfx } from "./audio.js";
@@ -63,6 +64,7 @@ const GATES = {
 };
 
 export function initTutorial() {
+  study?.tutorial();
   playedThisSession = true;
   try { localStorage.setItem(PLAYED_KEY, "1"); } catch { /* private mode */ }
   state.tutorial = {
@@ -101,6 +103,7 @@ export function tutorialTick(dt) {
   const gate = GATES[step.gate];
   if (!gate) return;                       // an unimplemented gate cannot pass
   if (!gate(T, state, dt, step)) return;
+  study?.step(T.step, STEPS.length);
 
   // The last step is the one that ENDS the run, and it ends it as a win so the
   // results screen says so.

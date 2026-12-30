@@ -1,5 +1,7 @@
 # Vida Porteña · Fase 0
 
+> Este documento conserva el diagnóstico inicial de main. Para probar la versión posterior de desarrollo, consultar la [guía de pruebas de fase 0](pruebas-fase-0.md).
+
 **Auditoría técnica y línea base inicial** · 30 de diciembre de 2026 · [Diseño v1.2, sección 10](vida-portena.md#10-roadmap-y-orden-de-implementación) · [Auditoría de renderizado](auditoria-renderizado.md) · [Evidencias](../evidencia/vida-portena-fase-0/)
 
 ## Decisión para la transición

@@ -9,6 +9,7 @@
 // En el mundo mixto Three dibuja los modelos sobre el suelo de Canvas. Al bajar la cámara,
 // la misma escena incorpora el terreno en perspectiva. Sólo se desvanece la interfaz.
 // El fundido entre mundos queda para quien sí conduce en 2D y se baja del vehículo.
+import { study } from "../app/phaseZero.js";
 import { isNative } from "../app/native.js";
 import { setMixedFrame } from "./sink3d.js";
 import {
@@ -227,6 +228,7 @@ export function render(tSeconds) {
     } else perspective?.hide();
     if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true, glow: Math.max(0, 1 - glide / GLOW_GONE) } : null);
   }
+  study?.frame(state.mode, mixed ? "mixed" : screenOnly || opacity < 1 ? "perspective" : "2d");
   if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   if (!blending && blendCanvas) {
     blendCanvas.remove();

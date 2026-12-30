@@ -2,6 +2,7 @@
 // node tools/audit-first-session.mjs http://127.0.0.1:8799/?render=2d
 // Los perfiles táctiles usan Chromium en Linux, aunque cambien el tamaño y el agente.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { chromium, devices } from "playwright";
 
 const base = new URL(process.argv[2] || "http://127.0.0.1:8799/?render=2d");
@@ -40,6 +41,10 @@ async function run(name, profile) {
       if (profile.hasTouch) await el.tap();
       else await el.click();
     };
+    const study = base.searchParams.get("fase0") === "1";
+    if (study) {
+      await page.getByRole("button", { name: "Iniciar prueba" }).click();
+    }
     for (let i = 0; i < 3; i++) {
       await page.locator(".intro-dots .dot").nth(i).and(page.locator(".on")).waitFor();
       await press(".intro-page .btn.gold");
@@ -84,6 +89,26 @@ async function run(name, profile) {
     console.log(JSON.stringify({ name, browser: browser.version(), query: base.search, ...metrics,
       tutorialFrameMs: start.ms, movedPx, errors }));
     assert.ok(sample.frames && movedPx > 0 && sample.saved);
+    if (study) {
+      await page.keyboard.press("Escape");
+      await press(".study-button");
+      const file = page.waitForEvent("download");
+      await page.getByRole("button", { name: "Terminar y descargar JSON" }).click();
+      const report = JSON.parse(await readFile(await (await file).path(), "utf8"));
+      const names = report.events.map(e => e.name);
+      assert.equal(names[0], "session_started");
+      assert.equal(names.at(-1), "session_ended");
+      for (const key of ["tutorial_started", "activity_started", "world_ready"]) {
+        assert.equal(names.filter(n => n === key).length, 1, key);
+      }
+      assert.ok(names.includes("performance_sample"));
+      assert.ok(!names.includes("client_error"));
+      assert.ok(!JSON.stringify(report).includes("Prueba"));
+      await page.getByRole("button", { name: "Borrar registro y código" }).click();
+      assert.equal(await page.evaluate(() => localStorage.getItem("churchill_fase0_v1")), null);
+      assert.equal(await page.evaluate(() => !!JSON.parse(localStorage.getItem("churchill_player_v1"))?.onboarding), true);
+      console.log(JSON.stringify({ name, events: names, profile: report.profile }));
+    }
     assert.deepEqual(errors, []);
   } catch (e) {
     console.error(name, await page.evaluate(() => window.auditScreens).catch(() => null), errors, e.message);

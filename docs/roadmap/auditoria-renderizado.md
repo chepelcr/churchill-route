@@ -1,5 +1,7 @@
 # Qué sigue dibujando La Ruta del Churchill
 
+> Este documento conserva el diagnóstico inicial de main. Para probar la versión posterior de desarrollo, consultar la [guía de pruebas de fase 0](pruebas-fase-0.md).
+
 **Corte del 30 de diciembre de 2026** · [Aplicación en main](https://github.com/chepelcr/churchill-route/tree/6d97b4ae66e873da00c4c29db26a6145f284efbc) · [Auditoría de Vida Porteña](vida-portena-fase-0.md) · [Mediciones](../evidencia/vida-portena-fase-0/)
 
 **Conviene omitir la pintura de las piscinas cuando la cámara 3D solo reúne modelos en un lienzo de un píxel.** Mantener el agua que se ve en el mapa y el recorte que abre los vasos en la textura del terreno. Separar el trabajo de retirar la vieja poza del Faro del de unificar la doble pintura de los tanques del Parque Marino. Cada uno tiene dependencias distintas.

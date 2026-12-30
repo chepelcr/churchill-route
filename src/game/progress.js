@@ -130,7 +130,10 @@ export function guestProgress() {
   return p;
 }
 export function saveProgress() {
-  try { localStorage.setItem(STORAGE_KEY + ownerKey, JSON.stringify(state.progress)); } catch (e) {}
+  try {
+    localStorage.setItem(STORAGE_KEY + ownerKey, JSON.stringify(state.progress));
+    return true;
+  } catch { return false; }
 }
 
 export function unlockDistrict(id) {

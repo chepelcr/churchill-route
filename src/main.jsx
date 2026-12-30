@@ -16,7 +16,12 @@ import { applyEditorContent } from "./game/editorContent.js";
 import "./styles.css";
 
 applyEditorContent();
-ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+const root = ReactDOM.createRoot(document.getElementById("root"));
+if (__RELEASE_CHANNEL__ !== "main" && new URLSearchParams(location.search).get("fase0") === "1") {
+  import("./ui/PhaseZero.jsx").then(({ default: PhaseZero }) => {
+    root.render(<PhaseZero><App /></PhaseZero>);
+  }).catch(() => root.render(<App />));
+} else root.render(<App />);
 
 // Register the offline service worker (served from the site root). Inside the
 // Capacitor shell the app is already local — a SW would only cache stale bundles.

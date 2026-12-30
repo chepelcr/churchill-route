@@ -23,7 +23,7 @@ import { makeRig } from "./rig3d.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { PX_PER_M } from "../../domain/units.js";
 import { content } from "../../content/remote.js";
-import { areaLabel, ctx, flatUnseen, hash01, label, lastT, parcelFrame, polyBBox, roundRect, upright } from "./gfx.js";
+import { aabbInView, areaLabel, ctx, flatUnseen, hash01, label, lastT, parcelFrame, polyBBox, roundRect, upright } from "./gfx.js";
 import { drawParada, paintProp, propParts } from "./props.js";
 import { castShadow, localShadow, SHADOW_INK, shadowGroup, sunShadow } from "./shadows.js";
 import { centroOwnsLandmark } from "./centro.js";
@@ -317,12 +317,12 @@ function drawFountain(x, y) {
 
 // Receta decorativa de los tanques del Parque Marino. Los vasos de La Punta
 // se pintan desde punta.js con el contorno emitido por el mundo.
-function drawPool(x, y, rot, s = 1, palms = true) {
+function drawPool(x, y, rot, s = 1, palms = true, liveWater = false) {
   ctx.save();
   ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
   paintSceneParts(ctx, PROPS, "pool", {
     X: (value) => value || 0, Y: (value) => value || 0, S: (value) => value || 0,
-    vars: { palms, flora: FLORA, solar: floraSolar(rot), timeMs: lastT }, timeMs: lastT,
+    vars: { palms, liveWater, flora: FLORA, solar: floraSolar(rot), timeMs: lastT }, timeMs: lastT,
   });
   ctx.restore();
 }
@@ -331,15 +331,16 @@ function drawPool(x, y, rot, s = 1, palms = true) {
 // campus, every mapped building lot and the eastern station parcel take their
 // space. The build hands us pool points whose complete ownership disks stay in
 // that residual and clear of streets and the rail corridor.
-const TANK_VIEW = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity };
-function drawMarinePark(lm) {
+function drawMarinePark(lm, view) {
   if (flatUnseen()) return; // El recolector de modelos descarta este suelo y su rótulo.
   const C = PROPS.scenes.marinePark.palette;
-  const pools = lm.pools || [];
-  const poolScale = lm.poolScale || 0.32;
-  for (let i = 0; i < pools.length; i++)
-    drawPool(pools[i][0], pools[i][1], i % 2 ? 0.18 : -0.14, poolScale, false);
-  for (const p of allPools()) if (p.tank) paintPool(p, TANK_VIEW, lastT / 1000);
+  for (const p of allPools()) {
+    if (!p.tank || p.deck.parkId !== lm.id) continue;
+    const { cx, cy, rot, scale, radius } = p.deck;
+    if (view && !aabbInView(p, view, radius)) continue;
+    drawPool(cx, cy, rot, scale, false, true);
+    paintPool(p, view || p, lastT / 1000);
+  }
   const mw = lm.w || 240, mh = lm.h || 120;
   areaLabel(lm.x - mw / 2, lm.y - mh / 2, lm.x + mw / 2, lm.y + mh / 2,
             "PARQUE MARINO", C.pillFg, C.pillBg);
@@ -753,7 +754,7 @@ function queueKioskFlag(lm, ang, roofWidth, inks) {
 
 // A parcel that draws a building owns its art. A lot that only supplies the
 // ground keeps the landmark on it, including the Mercado until it has its own hall.
-function drawLandmark(lm) {
+function drawLandmark(lm, view) {
   // la Catedral y la Casa de la Cultura las dibuja el centro cívico (`c2d/centro.js`):
   // acá queda sólo la píldora con su palabra, encima del edificio
   if (centroOwnsLandmark(lm.id)) {
@@ -787,7 +788,7 @@ function drawLandmark(lm) {
   if (lm.type === "stadium") { drawStadium(lm); return; }
   if (lm.type === "park") {
     const pw = lm.w || 116, ph = lm.h || 90;
-    if (lm.marine) { drawMarinePark(lm, pw, ph); return; }
+    if (lm.marine) { drawMarinePark(lm, view); return; }
     drawGreenSpace(lm, pw, ph, { fountain: true, ground: false });
   }
 

@@ -123,6 +123,7 @@ REAUTHORED = {
     "LANDMARK_DEFS[kios_play].name": "-> Puesto de Las Playitas, el puesto de la plaza",
     "LANDMARK_DEFS[kios_play].ll[0]": "-> acera sur de Las Playitas, fuera de la calzada",
     "LANDMARK_DEFS[kios_play].ll[1]": "-> acera sur de Las Playitas, fuera de la calzada",
+    "STAGES[s4].brief": "fc62e864 sustituyó el entrenamiento de fútbol por la bandada de gaviotas",
     "STAGES[s2].brief": "cada pedido del Paseo se recoge en un puesto distinto",
     "STAGES[s2].kiosks": "cuatro puestos en orden de recogida",
     "STAGES[s2].customers": "la última entrega queda cerca del puesto de hamburguesas",
@@ -241,6 +242,12 @@ class MigrationTests(unittest.TestCase):
                 # un lugar nuevo se autora junto a sus vecinos, así que un índice
                 # señala a otro registro en cuanto alguien inserta uno.
                 name = f"{name}[{{id}}]"
+                # 7b4552c6 sustituyó el Gusano por Viaje a Iriria. Exigir el
+                # reemplazo concreto y seguir comparando las demás atracciones.
+                if name == "ATTRACTION_DEFS[{id}]" and any(r["id"] == "gusano" for r in was):
+                    self.assertNotIn("gusano", by_id)
+                    self.assertEqual(by_id["iriria"]["kind"], "iriria")
+                    was = [r for r in was if r["id"] != "gusano"]
                 missing = [r["id"] for r in was if r["id"] not in by_id]
                 if missing:
                     diffs.append(f"{name}: records vanished — {missing}")

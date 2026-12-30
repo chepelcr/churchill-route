@@ -174,20 +174,3 @@ export function buildingHeightM(b) {
   const h = storeys * BH.storeyM;
   return b.wnd ? h : h * BH.windowlessScale;
 }
-
-/**
- * LA SOMBRA DE UNA FIGURA DE PIE — un peatón, un vendedor, un perro.
- *
- * **`fx`/`fy` NO son la dirección del sol, son los PIES**, y confundirlos era la
- * trampa de esta migración. `ellipse(pe.x + 1, pe.y + 5, …)` no ponía la sombra
- * «abajo y a la derecha» por el sol: el `+5` la pone A LOS PIES, porque la figura
- * se dibuja desde su centro. Cambiar ese desplazamiento por uno solar le habría
- * sacado la sombra de los pies a todos los peatones del mundo.
- *
- * Así que la sombra es el ancla de los pies MÁS el corrimiento del sol, y sólo el
- * segundo se mueve con la hora y la fecha.
- */
-export function figureShadow(g, x, y, rx, ry, heightM = SUN.figureHeightM) {
-  const sh = sunShadow(heightM);
-  castShadow(g, (to) => { to.beginPath(); to.ellipse(x + sh.dx, y + sh.dy, rx, ry, 0, 0, Math.PI * 2); to.fill(); });
-}

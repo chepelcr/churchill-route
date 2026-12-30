@@ -133,6 +133,8 @@ const FAMILY = Object.freeze({
   },
 
   "pool-water"(g, part, frame) {
+    // La hoja de arte incluye su propia agua. En el mapa, paintPool usa el contorno del vaso.
+    if (frame.vars.liveWater) return;
     const t = Number(frame.vars.timeMs || 0) * Number(part.speed);
     const rx = Number(part.waterRx), ry = Number(part.waterRy);
     g.save(); g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, TAU); g.clip();

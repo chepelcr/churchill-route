@@ -88,11 +88,8 @@ function drawLandBase(view, t) {
   for (let i = 0; i < rc.water.length; i++) {
     const w = rc.water[i];
     if (!aabbInView(w.aabb, view, 4)) continue;
-    // THE BALNEARIO IS NOT THE ESTUARY. It is a city block of penned sea with
-    // people standing in it, and the generic inland treatment — one gradient
-    // and a shimmer sized for a 7 km channel — is what made it read as a flat
-    // blue rectangle.
-    if (!asTexture() && !hasSeaSheet() && isBalneario(i)) { paintBalneario(w, view, t, i); continue; }
+    // Los mapas anteriores a La Punta conservan una entrada de mar en el balneario.
+    if (W.BALNEARIO && !asTexture() && !hasSeaSheet() && isBalneario(i)) { paintBalneario(w, view, t, i); continue; }
     paintWaterBody(w, view, t);
     if (!asTexture() && !hasSeaSheet()) { ctx.save(); ctx.clip(w.path); drawRipples(view, i); ctx.restore(); }
   }

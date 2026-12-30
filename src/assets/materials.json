@@ -1,5 +1,10 @@
 {
   "_voxelSkin": "LOS CUADRITOS del juego (`three/pixelSkin.js`), los mismos de los avatares: la tierra y lo construido de la isla, la flora y la fauna. `cellM` lo que mide el cubito de cerca; de lejos se dobla, para que ocupe `minPx` puntos de la pantalla, hasta `farM`. `ditherM`: de qué tan lejos toma su tinta, así dos que se juntan quedan salpicadas; `tones` los cuatro tonos que le tocan, `patchK` cuánto varían las manchas grandes y `stairK` cuánto le pega la luz a cada grada por aparte (en el suelo de la isla poco: las lomas salían a rayitas), y `sides` cuánto se oscurecen sus costados (los dos lados y abajo). `softM`: el canto que se le mata a las cajas de un animal",
+  "stairLifts": {
+    "metal": "#485251", "brass": "#c99252", "amber": "#ffcb54", "jade": "#72f5cc", "ivory": "#fff1ae",
+    "trunk": "#593a31", "housing": "#303f3d", "planks": ["#946443", "#ad8054"],
+    "walls": ["#604234", "#412c32"], "floor": ["#58473b", "#665346"]
+  },
   "voxelSkin": {
     "isla": { "cellM": 0.34, "farM": 0.68, "minPx": 4, "ditherM": 0.4, "tones": [0.9, 0.97, 1.02, 1.08], "patchK": 0.08, "sides": [0.95, 0.92, 0.84], "stairK": 0.3 },
     "flora": { "cellM": 0.16, "farM": 0.64, "minPx": 2.6, "ditherM": 0.3, "tones": [0.86, 0.96, 1.03, 1.12], "patchK": 0.08, "sides": [0.85, 0.76, 0.6] },

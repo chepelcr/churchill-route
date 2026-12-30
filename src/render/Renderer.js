@@ -6,27 +6,13 @@
 //   paintVehicle(ctx, key, veh) — the flat sprite at (0,0) facing +x
 //   paintVehicleModel(ctx, key, veh) — the 3D model the player drives (UI preview)
 //
-// The shipped balance (user call, 2026-07-18): canvas2d paints the WHOLE
-// painterly world + entities (the look we love), and a transparent Pixi
-// layer ABOVE it carries landmark structures that canvas can't do justice —
-// the estadio's gradas + the tunnel roof the player drives under. More
-// landmarks migrate into that layer over time.
-//
-// LA CAPA PIXI ES OPT-IN DESDE EL 2026-11-21, porque hoy no dibuja NADA: ningún hito está migrado
-// (`PIXI_MIGRATED` y `scene._MIGRATED` vacíos), la multitud y las monedas del estadio nunca se crean,
-// y aun así se levantaba un segundo lienzo WebGL transparente, con antialias, a pantalla completa, que
-// el navegador componía encima del juego en cada cuadro. Medido con el mismo cuadro a 2× de densidad:
-// 61,6 ms con la capa y 45,4 sin ella en el centro — un cuarto del cuadro por una capa vacía, y en el
-// WebView del APK es peor. Se enciende con `?pixi` o localStorage churchill_renderer = "pixi" (el día
-// que se le migre algo, es encenderla por defecto otra vez); `?canvas` sigue apagándola.
-//
 // En el mundo mixto Three dibuja los modelos sobre el suelo de Canvas. Al bajar la cámara,
 // la misma escena incorpora el terreno en perspectiva. Sólo se desvanece la interfaz.
 // El fundido entre mundos queda para quien sí conduce en 2D y se baja del vehículo.
 import { isNative } from "../app/native.js";
 import { setMixedFrame } from "./sink3d.js";
 import {
-  setupCanvas as c2dSetup, render as c2dRender, setPixiLandmarks, paintVehicle, paintVehicleModel, vehicleModelBounds,
+  setupCanvas as c2dSetup, render as c2dRender, paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./canvas2d.js";
 import { withCanvasContext } from "./c2d/gfx.js";
 import { beginLightFrame } from "./c2d/lights.js";
@@ -39,20 +25,8 @@ import { nativityPose } from "../game/nativityShow.js";
 import { tuning } from "../game/tuning.js";
 import FOOTBALL from "../content/football.json" with { type: "json" };
 
-const PIXI_LM = (() => {
-  try {
-    const q = new URLSearchParams(window.location.search);
-    if (q.has("canvas")) return false;
-    if (q.has("pixi")) return true;
-    return localStorage.getItem("churchill_renderer") === "pixi";
-  } catch { /* SSR/private mode */ }
-  return false;
-})();
-
 export { paintVehicle, paintVehicleModel, vehicleModelBounds };
 
-// …y se importa sólo si se pide: estática, todo Pixi viajaba en el bundle y se parseaba al arrancar
-let renderPixi = null;
 // HAY DOS Y NADA MÁS: `3d` es el mundo mixto —lo refinado en 3D, lo que falta en Canvas— y `2d` apaga todo lo 3D
 // y deja el lienzo solo. La cámara a pie y la de grabación no son otro modo: son el mismo mundo 3D visto desde el
 // suelo (la escena con el suelo del lienzo como textura). «Automático» ya no existe: una preferencia vieja es `3d`.
@@ -61,7 +35,7 @@ const KNOWN_MODES = new Set(WORLD_RENDER_MODES);
 const renderPreferenceKey = "churchill_render";
 
 // EL MODO SALE DE LA CALIDAD GRÁFICA (`effects.json → quality.<nivel>.world`, Ajustes → Gráficos): baja es `2d`.
-// `?render=` (y `?canvas`/`?pixi`) pasan por encima para esa visita
+// Los enlaces antiguos con ?pixi siguen abriendo el mapa 2D. El visor Pixi es independiente.
 const queryMode = (() => {
   const query = new URLSearchParams(window.location.search);
   const mode = query.get("render");
@@ -139,13 +113,6 @@ export function setupCanvas(canvasEl) {
   // el mundo mixto necesita Three desde el principio: se carga al arrancar, no al llegar al parque
   if (worldRenderMode() !== "2d") ensurePerspective();
   if (captureAllowed) setCaptureView("driver");
-  if (PIXI_LM && !renderPixi) {
-    setPixiLandmarks(true);
-    import("./pixi/index.js").then((pixi) => {
-      pixi.setupPixi(canvasEl, () => setPixiLandmarks(false)); // no WebGL → canvas stands
-      renderPixi = pixi.renderPixi;
-    }).catch(() => setPixiLandmarks(false));
-  }
 }
 
 // Sólo en el paso desde la ciudad en 2D. El fundido sigue la animación del vehículo
@@ -259,7 +226,6 @@ export function render(tSeconds) {
       }
     } else perspective?.hide();
     if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true, glow: Math.max(0, 1 - glide / GLOW_GONE) } : null);
-    if (renderPixi && opacity === 1) renderPixi(tSeconds, camera);
   }
   if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);
   if (!blending && blendCanvas) {

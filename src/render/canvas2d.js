@@ -3,8 +3,7 @@
 // This file is the COMPOSITOR: it applies camera.js's shared transform and owns
 // the draw ORDER, one layer per call. Every drawer lives in ./c2d/* (ground,
 // streets, structures, landmarks, entities, hud), sharing the live `ctx`
-// binding from ./c2d/gfx.js. The Pixi backend (src/render/pixi) is the WebGL alternative
-// behind Renderer.js.
+// binding from ./c2d/gfx.js.
 // The game loop (src/game/index.js) calls setupCanvas(canvas) then render(t).
 import { drawDiveMark, drawGull } from "./c2d/gulls.js";
 import { WORLD2D as W } from "../world2d/index.js";
@@ -48,7 +47,7 @@ import { flushOverBodies } from "./c2d/bodies.js";
 import { beginAvatarSprites } from "./c2d/avatar2d.js";
 import {
   drawAnimal, drawArcadeCoin, drawBeachBall, drawMatch, drawBoat, drawCar, drawPed, drawSchool,
-  drawPlayer, drawParkWalk, drawShowGuest, drawShootoutPlayer, drawPlayerCarrying, drawTargetCustomer, drawTrain, drawVendor,
+  drawPlayer, drawParkWalk, drawShowGuest, drawShootoutPlayer, drawTargetCustomer, drawTrain, drawVendor,
   paintVehicle, paintVehicleModel, vehicleModelBounds,
 } from "./c2d/entities.js";
 import {
@@ -62,21 +61,6 @@ import { paintSpeedLines } from "./c2d/systemShapes.js";
 import { beginCameraFrame, cameraAffine, mapEye, worldToScreen } from "./camera.js";
 
 // ---- Main render ----------------------------------------------------------
-// Overlay mode (legacy full-hybrid experiment): Pixi draws the world +
-// entities below this canvas. Kept for testing; the shipped balance is
-// canvas2d world + a Pixi LANDMARKS layer above (see setPixiLandmarks).
-let OVERLAY = false;
-function setOverlayMode(v) { OVERLAY = !!v; }
-// When true, the Pixi layer above draws landmark STRUCTURES (stadium
-// gradas + tunnel roof); canvas2d then only paints their ground (césped).
-let PIXI_LANDMARKS = false;
-function setPixiLandmarks(v) { PIXI_LANDMARKS = !!v; }
-// Landmark types the Pixi layer now owns (kept in sync with scene.js
-// _MIGRATED) — canvas skips these when the Pixi layer is active. Empty for
-// now: the church→Pixi pilot wasn't visible, so canvas draws all landmarks
-// until the Pixi landmark path is verified.
-const PIXI_MIGRATED = new Set();
-
 // LAS GAVIOTAS, por encima de todo: antes, dónde se va a tirar cada una, marcado en el suelo.
 function drawGulls(view, marks) {
   const seen = (b) => b.x > view.x0 - 60 && b.x < view.x1 + 60 && b.y > view.y0 - 60 && b.y < view.y1 + 60, raid = state.gullRaid?.birds || [];
@@ -154,33 +138,31 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // manzana— salía torcido igual. `upright` en `primitives.js` lo lee de la
   // MATRIZ, que sabe de los dos, así que no hace falta pasarle nada.
 
-  if (!OVERLAY) {
-    // Sky/water everywhere (drawn in world coords across viewport)
-    const _pt0 = performance.now();
-    if (!COLLECT) drawWaterAll(view, t);
-    if (window.__prof) { window.__prof.water += performance.now() - _pt0; window.__prof.n++; }
-    // Boats (behind land) — the Balneario boat is drawn LATER, above its
-    // inner-water fill (which drawWorld2D paints), or it'd be hidden.
-    for (const b of boats) {
-      if (b.balneario || b.x < view.x0 - 80 || b.x > view.x1 + 80
-        || b.y < view.y0 - 80 || b.y > view.y1 + 80) continue;
-      drawBoat(b);
-    }
-    // LOS BANCOS DE ATÚN, with the land pass: a school works the surface out in
-    // the gulf and the pangas that found it turn around its edge. They sit here
-    // with the ambient boats because they are the same kind of thing — offshore
-    // life on open water, behind the coastline.
-    for (const sc of schools) {
-      if (sc.x < view.x0 - 240 || sc.x > view.x1 + 240
-        || sc.y < view.y0 - 240 || sc.y > view.y1 + 240) continue;
-      drawSchool(sc, t);
-    }
-    // Painterly 2-D world from resident tiles: land silhouette + road strokes +
-    // buildings + palms/trees (replaces the corridor's global-array drawers).
-    drawWorld2D(view, t, deferredCrowns);
-    drawEditorWorld(view, "districts");
-    if (!COLLECT) drawPoiTags(view, ZOOM);   // real business names, small, over the ground
+  // Sky/water everywhere (drawn in world coords across viewport)
+  const _pt0 = performance.now();
+  if (!COLLECT) drawWaterAll(view, t);
+  if (window.__prof) { window.__prof.water += performance.now() - _pt0; window.__prof.n++; }
+  // Boats (behind land) — the Balneario boat is drawn LATER, above its
+  // inner-water fill (which drawWorld2D paints), or it'd be hidden.
+  for (const b of boats) {
+    if (b.balneario || b.x < view.x0 - 80 || b.x > view.x1 + 80
+      || b.y < view.y0 - 80 || b.y > view.y1 + 80) continue;
+    drawBoat(b);
   }
+  // LOS BANCOS DE ATÚN, with the land pass: a school works the surface out in
+  // the gulf and the pangas that found it turn around its edge. They sit here
+  // with the ambient boats because they are the same kind of thing — offshore
+  // life on open water, behind the coastline.
+  for (const sc of schools) {
+    if (sc.x < view.x0 - 240 || sc.x > view.x1 + 240
+      || sc.y < view.y0 - 240 || sc.y > view.y1 + 240) continue;
+    drawSchool(sc, t);
+  }
+  // Painterly 2-D world from resident tiles: land silhouette + road strokes +
+  // buildings + palms/trees (replaces the corridor's global-array drawers).
+  drawWorld2D(view, t, deferredCrowns);
+  drawEditorWorld(view, "districts");
+  if (!COLLECT) drawPoiTags(view, ZOOM);   // real business names, small, over the ground
   phase("world");
   // Hand-drawn set pieces the painterly pass doesn't cover: the Muelle de
   // Cruceros deck (its BRIDGE surface cells are drivable but not painted by
@@ -222,8 +204,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
     if (lm.x + lhw < view.x0 - 60 || lm.x - lhw > view.x1 + 60) continue;
     if (lm.y + lhh < view.y0 - 160 || lm.y - lhh > view.y1 + 160) continue;
     if (lm.type === "bridge") continue; // the Mata bridge has its own drawer (drawBridge)
-    if (PIXI_LANDMARKS && PIXI_MIGRATED.has(lm.type)) continue; // Pixi draws these now
-    drawLandmark(lm);
+    drawLandmark(lm, view);
   }
   // Sponsored lotes from the remote content (billboards / storefronts).
   // A lote that claims a PARCEL has no coordinates of its own — drawParcels
@@ -235,65 +216,63 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   }
   endFloraBatch();
   phase("landmarks");
-  // Pedestrians, traffic (Pixi's in hybrid mode)
-  if (!OVERLAY) {
-    // Balneario boat: above the inlet water, below the swimmers.
-    for (const b of boats) {
-      if (!b.balneario || b.x < view.x0 - 80 || b.x > view.x1 + 80
-        || b.y < view.y0 - 80 || b.y > view.y1 + 80) continue;
-      drawBoat(b);
+  // Pedestrians and traffic
+  // Solo los mapas antiguos conservan la poza con lancha.
+  if (W.BALNEARIO) for (const b of boats) {
+    if (!b.balneario || b.x < view.x0 - 80 || b.x > view.x1 + 80
+      || b.y < view.y0 - 80 || b.y > view.y1 + 80) continue;
+    drawBoat(b);
+  }
+  if (prof) prof.pedCandidates = (prof.pedCandidates || 0) + pedestrians.length;
+  const stage = stageClearing();
+  for (const pe of pedestrians) {
+    if (stage && (pe.x - stage.x) ** 2 + (pe.y - stage.y) ** 2 < stage.r ** 2) continue;
+    if (pe.x < view.x0 - 20 || pe.x > view.x1 + 20) continue;
+    if (prof) {
+      prof.pedXPass = (prof.pedXPass || 0) + 1;
+      if (pe.y < view.y0 - 20 || pe.y > view.y1 + 20)
+        prof.pedYCulled = (prof.pedYCulled || 0) + 1;
     }
-    if (prof) prof.pedCandidates = (prof.pedCandidates || 0) + pedestrians.length;
-    const stage = stageClearing();
-    for (const pe of pedestrians) {
-      if (stage && (pe.x - stage.x) ** 2 + (pe.y - stage.y) ** 2 < stage.r ** 2) continue;
-      if (pe.x < view.x0 - 20 || pe.x > view.x1 + 20) continue;
-      if (prof) {
-        prof.pedXPass = (prof.pedXPass || 0) + 1;
-        if (pe.y < view.y0 - 20 || pe.y > view.y1 + 20)
-          prof.pedYCulled = (prof.pedYCulled || 0) + 1;
-      }
-      if (pe.y < view.y0 - 20 || pe.y > view.y1 + 20) continue;
-      drawPed(pe);
+    if (pe.y < view.y0 - 20 || pe.y > view.y1 + 20) continue;
+    drawPed(pe);
+  }
+  split("ePeds");
+  // …and the ball each mejenga is played with, among its players
+  for (const G of beachGames) {
+    if (G.ball.x < view.x0 - 20 || G.ball.x > view.x1 + 20) continue;
+    drawBeachBall(G);
+  }
+  for (const g of activeGrounds()) drawMatch(g, view);
+  // los carros, en dos pasadas: primero todas las sombras y después las carrocerías (`drawCar`)
+  const parkedIn = parked.filter((pk) => !(pk.x < view.x0 - 20 || pk.x > view.x1 + 20 || pk.y < view.y0 - 20 || pk.y > view.y1 + 20));
+  shadowGroup(() => { for (const pk of parkedIn) drawCar(pk, "shadow"); });
+  for (const pk of parkedIn) drawCar(pk, "body");
+  for (const vn of vendors) {
+    if (vn.x < view.x0 - 20 || vn.x > view.x1 + 20 || vn.y < view.y0 - 20 || vn.y > view.y1 + 20) continue;
+    drawVendor(vn, t);
+  }
+  for (const an of animals) {
+    if (an.x < view.x0 - 20 || an.x > view.x1 + 20 || an.y < view.y0 - 20 || an.y > view.y1 + 20) continue;
+    drawAnimal(an);
+  }
+  if (prof) prof.trafficCandidates = (prof.trafficCandidates || 0) + traffic.length;
+  const carsIn = [];
+  for (const car of traffic) {
+    if (car.x < view.x0 - 20 || car.x > view.x1 + 20) continue;
+    if (prof) {
+      prof.trafficXPass = (prof.trafficXPass || 0) + 1;
+      if (car.y < view.y0 - 20 || car.y > view.y1 + 20)
+        prof.trafficYCulled = (prof.trafficYCulled || 0) + 1;
     }
-    split("ePeds");
-    // …and the ball each mejenga is played with, among its players
-    for (const G of beachGames) {
-      if (G.ball.x < view.x0 - 20 || G.ball.x > view.x1 + 20) continue;
-      drawBeachBall(G);
-    }
-    for (const g of activeGrounds()) drawMatch(g, view);
-    // los carros, en dos pasadas: primero todas las sombras y después las carrocerías (`drawCar`)
-    const parkedIn = parked.filter((pk) => !(pk.x < view.x0 - 20 || pk.x > view.x1 + 20 || pk.y < view.y0 - 20 || pk.y > view.y1 + 20));
-    shadowGroup(() => { for (const pk of parkedIn) drawCar(pk, "shadow"); });
-    for (const pk of parkedIn) drawCar(pk, "body");
-    for (const vn of vendors) {
-      if (vn.x < view.x0 - 20 || vn.x > view.x1 + 20 || vn.y < view.y0 - 20 || vn.y > view.y1 + 20) continue;
-      drawVendor(vn, t);
-    }
-    for (const an of animals) {
-      if (an.x < view.x0 - 20 || an.x > view.x1 + 20 || an.y < view.y0 - 20 || an.y > view.y1 + 20) continue;
-      drawAnimal(an);
-    }
-    if (prof) prof.trafficCandidates = (prof.trafficCandidates || 0) + traffic.length;
-    const carsIn = [];
-    for (const car of traffic) {
-      if (car.x < view.x0 - 20 || car.x > view.x1 + 20) continue;
-      if (prof) {
-        prof.trafficXPass = (prof.trafficXPass || 0) + 1;
-        if (car.y < view.y0 - 20 || car.y > view.y1 + 20)
-          prof.trafficYCulled = (prof.trafficYCulled || 0) + 1;
-      }
-      if (car.y < view.y0 - 20 || car.y > view.y1 + 20) continue;
-      carsIn.push(car);
-    }
-    shadowGroup(() => { for (const car of carsIn) drawCar(car, "shadow"); });
-    for (const car of carsIn) drawCar(car, "body");
-    split("eTraffic");
-    for (const tr of trains) {
-      if (tr.x < view.x0 - 140 || tr.x > view.x1 + 140 || tr.y < view.y0 - 140 || tr.y > view.y1 + 140) continue;
-      drawTrain(tr, t);
-    }
+    if (car.y < view.y0 - 20 || car.y > view.y1 + 20) continue;
+    carsIn.push(car);
+  }
+  shadowGroup(() => { for (const car of carsIn) drawCar(car, "shadow"); });
+  for (const car of carsIn) drawCar(car, "body");
+  split("eTraffic");
+  for (const tr of trains) {
+    if (tr.x < view.x0 - 140 || tr.x > view.x1 + 140 || tr.y < view.y0 - 140 || tr.y > view.y1 + 140) continue;
+    drawTrain(tr, t);
   }
   // EL CENTRO CÍVICO, DESPUÉS DE LA GENTE Y DEL TRÁFICO. Sus edificios se levantan: la tapa y las
   // paredes se corren hacia afuera del centro de la pantalla y pisan el suelo que queda DETRÁS. Lo
@@ -334,8 +313,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
       claimed3d("player", () => {
         const SK = sink3d();
         if (SK) SK.mark("player");
-        if (OVERLAY) drawPlayerCarrying(state.p, state.veh);
-        else drawPlayer(state.p, state.veh);
+        drawPlayer(state.p, state.veh);
         if (SK) SK.mark(null);
       });
     }
@@ -350,7 +328,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // True over-player layer. Covered lanes and stadium roofs live here while
   // physics independently decides whether the vehicle may drive below them.
   drawEditorWorld(view, "roofs");
-  if (!OVERLAY) drawGulls(view, !COLLECT);
+  drawGulls(view, !COLLECT);
   }
   if (COLLECT) return;
   if (opts?.worldOnly) {
@@ -484,7 +462,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   }
 }
 
-export { setupCanvas, render, paintVehicle, paintVehicleModel, vehicleModelBounds, setOverlayMode, setPixiLandmarks };
+export { setupCanvas, render, paintVehicle, paintVehicleModel, vehicleModelBounds };
 
 // LA LUZ SOBRE LO PINTADO: el cielo y las lámparas en vista (`drawNightLights`), con el zoom de la cámara porque el
 // pozo de una lámpara es una distancia del mundo

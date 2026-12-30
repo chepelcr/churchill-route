@@ -18,6 +18,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await onboard(page);
   await page.addInitScript(() => {
+    if (window !== window.top) return;
     localStorage.setItem("churchill_lang_v1", "es");
     localStorage.setItem("churchill_tuning_v1", JSON.stringify({ resolution: "baja" }));
   });

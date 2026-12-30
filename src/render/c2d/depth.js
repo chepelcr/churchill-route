@@ -133,15 +133,6 @@ export function paintSweep(g, pts, ox, oy, edges) {
   g.fill();
 }
 
-/** El contorno corrido, como camino cerrado — la tapa del cuerpo. */
-export function offsetPath(pts, ox, oy) {
-  const path = new Path2D();
-  path.moveTo(pts[0] + ox, pts[1] + oy);
-  for (let i = 2; i < pts.length; i += 2) path.lineTo(pts[i] + ox, pts[i + 1] + oy);
-  path.closePath();
-  return path;
-}
-
 /**
  * La clave de orden para pintar cuerpos con pared bajo el algoritmo del pintor.
  *

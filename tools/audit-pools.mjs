@@ -16,7 +16,7 @@ try {
   await page.waitForFunction(() => window.Game && window.WORLD2D);
   const result = await page.evaluate(async () => {
     const gfx = await import("/src/render/c2d/gfx.js");
-    const { drawLandmark } = await import("/src/render/c2d/landmarks.js");
+    const { drawLandmark, drawPool } = await import("/src/render/c2d/landmarks.js");
     const { paintPool } = await import("/src/render/c2d/pools.js");
     const { withSink3d } = await import("/src/render/sink3d.js");
     const { pools } = await import("/src/domain/pools.js");
@@ -84,14 +84,14 @@ try {
       withoutWater: original.filter(part => part !== water),
       withoutShimmer: original.map(part => part === water ? { ...part, shimmerLines: 0 } : part),
     };
-    function render(parts, texture) {
+    function render(parts, texture, view) {
       recipe.parts = parts;
       const labels = gfx.setLabelsOff(texture);
       ctx.save();
       try {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.translate(canvas.width / 2 - park.x, canvas.height / 2 - park.y);
-        const draw = () => gfx.withCanvasContext(ctx, () => drawLandmark(park));
+        const draw = () => gfx.withCanvasContext(ctx, () => drawLandmark(park, view));
         if (texture) gfx.withTextureScale(1, draw);
         else draw();
         return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -131,7 +131,7 @@ try {
     try {
       for (const texture of [false, true]) for (const ms of [0, 12000, 23333]) {
         gfx.setLastT(ms);
-        const before = render(original, texture);
+        const before = render(original, texture, frame.view);
         const centers = park.pools.map(([x, y]) => {
           const i = ((y - park.y + canvas.height / 2) * canvas.width + x - park.x + canvas.width / 2) * 4;
           return before[i + 3];
@@ -142,7 +142,12 @@ try {
         rows.push({ ...row, rgba: await hash(before) });
       }
     } finally { gfx.setLastT(clock); }
-    return { visibility, discarded, inlet: !!WORLD2D.BALNEARIO, basins: faro.length,
+    // Hacer la prueba de descarte con los rótulos apagados para medir solo la plataforma.
+    const culled = render(original, true, { x0: 0, y0: 0, x1: 5, y1: 5 }).every(v => !v);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    gfx.withCanvasContext(ctx, () => drawPool(100, 100, 0, 1, false));
+    const artwork = ctx.getImageData(100, 100, 1, 1).data[3];
+    return { culled, artwork, visibility, discarded, inlet: !!WORLD2D.BALNEARIO, basins: faro.length,
       zones: WORLD2D.PUNTA.pools.filter(p => p.zone).length, tanks: tanks.length, anchors: park.pools.length, rows };
   });
   console.log(JSON.stringify(result, null, 2));
@@ -153,6 +158,9 @@ try {
   assert.equal(result.visibility.mixed[1], 0);
   if (process.argv.includes("--strict")) {
     assert.equal(result.visibility.mixed[0], 0);
+    assert.equal(result.culled, true);
+    assert.equal(result.artwork, 255);
+    for (const row of result.rows) assert.equal(row.withoutWater.pixels, 0, "El mapa usa una sola lámina de agua");
     for (const counts of Object.values(result.discarded)) assert.ok(Object.values(counts).every(n => !n));
   }
   for (const row of result.rows) {

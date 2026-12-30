@@ -62,6 +62,9 @@ export default function PhaseZero({ children }) {
     const el = dialog.current;
     if (el) {
       el.showModal();
+      // En horizontal, enfocar el primer botón podía desplazar el aviso de consentimiento.
+      el.querySelector("h1").focus({ preventScroll: true });
+      el.scrollTop = 0;
       return () => el.close();
     }
   }, [choice, open]);
@@ -78,7 +81,7 @@ export default function PhaseZero({ children }) {
     {choice?.finish && !open && <button className="study-button" onClick={() => show(true)}>{t("phaseZero.badge")}</button>}
     {(!choice || open) && <dialog ref={dialog} className="study-dialog" aria-labelledby="study-title"
         onKeyDown={e => e.stopPropagation()} onCancel={e => { e.preventDefault(); if (choice) show(false); }}>
-      <h1 id="study-title">{t("phaseZero.title")}</h1>
+      <h1 id="study-title" tabIndex={-1}>{t("phaseZero.title")}</h1>
       {!choice ? <>
         <p>{t("phaseZero.consent")}</p>
         <p>{t("phaseZero.privacy")}</p>

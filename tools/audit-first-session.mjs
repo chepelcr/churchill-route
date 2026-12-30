@@ -43,6 +43,10 @@ async function run(name, profile) {
     };
     const study = base.searchParams.get("fase0") === "1";
     if (study) {
+      const title = page.locator(".study-dialog h1");
+      await title.waitFor();
+      assert.ok(await title.evaluate(h => h.getBoundingClientRect().top >= h.closest("dialog").getBoundingClientRect().top),
+        "El título del consentimiento debe quedar visible al abrir");
       await page.getByRole("button", { name: "Iniciar prueba" }).click();
     }
     for (let i = 0; i < 3; i++) {

@@ -1,0 +1,803 @@
+{
+  "total": 183,
+  "inPageChunks": 178,
+  "other": [
+    "src/render/c2d/noise.js",
+    "src/render/c2d/plantingShapes.js",
+    "src/render/pixi/World2DRenderer.js",
+    "src/render/three/rideMirrors.js",
+    "src/render/three/still.worker.js"
+  ],
+  "workers": [
+    "assets/worker-opGCgOgm.js",
+    "assets/isleWarm.worker-9aHSnBV-.js",
+    "assets/still.worker-B48ejMNV.js"
+  ],
+  "omittedExports": 45,
+  "modules": {
+    "src/render/c2d/actorShapes.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "ACTOR_WAVES",
+        "ACTOR_FAMILY_VERBS",
+        "paintActorPreview"
+      ]
+    },
+    "src/render/c2d/attractions.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/avatar2d.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/bodies.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/bodyGeometry.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/buildingStyle.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/bulbFont.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "spells"
+      ]
+    },
+    "src/render/c2d/bumperCar.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/cache.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/carousel.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/carretas.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/centro.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/christmasCarousel.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/clouds.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/cruiseFlags.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/curves.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "subdivide",
+        "jitterAlongNormals"
+      ]
+    },
+    "src/render/c2d/depth.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "offsetPath"
+      ]
+    },
+    "src/render/c2d/districts.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/djStage.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/downpour.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/editorWorld.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/entities.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "paintHeadlights",
+        "drawPlayerCarrying",
+        "paintHull"
+      ]
+    },
+    "src/render/c2d/estero.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/faroBeds.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/faroGarden.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/faroPlay.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/faroTower.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/feriaDeck.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/feriaGates.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/feriaLights.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/feriaRides.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/feriaRigs.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "FERIA_FORM_NAMES"
+      ]
+    },
+    "src/render/c2d/feriaShapes.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "FERIA_SHAPE_NAMES"
+      ]
+    },
+    "src/render/c2d/flag3d.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/flora.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/floraShapes.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "FLORA_ROOT_ARCHITECTURES",
+        "FLORA_GENERATOR_NAMES",
+        "FLORA_GENERATOR_CONTRACTS",
+        "paintFloraPreview"
+      ]
+    },
+    "src/render/c2d/floraTop.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "TOPDOWN_KINDS"
+      ]
+    },
+    "src/render/c2d/furniture3d.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/gate3d.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/gfx.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "ctxRotation"
+      ]
+    },
+    "src/render/c2d/ground.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/gulls.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/holidaySeats.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/hud.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/interior.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "interiorStaffPainted"
+      ]
+    },
+    "src/render/c2d/iriria.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "stationRails"
+      ]
+    },
+    "src/render/c2d/isleBlocks.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/isleCave.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/isleFlora.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/isleGate.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/isleGround.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/isleLifts.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/isleTrails.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/islets.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/isleWater.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/landmarks.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/lights.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/logo.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/malecon.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "BALDOSA_PX"
+      ]
+    },
+    "src/render/c2d/manger.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/materials.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "TEXTURE_KINDS",
+        "textureNames"
+      ]
+    },
+    "src/render/c2d/municipalTunnel.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/nativity.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/nightlights.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/people3d.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/pets.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/pools.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/primitives.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/props.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/punta.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/relief.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/rig3d.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/rigPiece.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/sceneShapes.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "SCENE_FAMILY_VERBS"
+      ]
+    },
+    "src/render/c2d/seaSheet.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/seasons.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/shadows.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "figureShadow"
+      ]
+    },
+    "src/render/c2d/shapes.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "SHAPE_NAMES"
+      ]
+    },
+    "src/render/c2d/skycover.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/sprites.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "SPRITE_REGISTRY",
+        "SPRITE_NAMES",
+        "spriteFailed",
+        "resetSpriteCache"
+      ]
+    },
+    "src/render/c2d/stadium3d.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/stairLifts.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/streets.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/structures.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/structureShapes.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "STRUCTURE_FAMILY_VERBS"
+      ]
+    },
+    "src/render/c2d/systemShapes.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "paintHeadlights",
+        "paintMinimapFixture"
+      ]
+    },
+    "src/render/c2d/tazas.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/teleferico.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/thatch.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/tornado.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/tuca.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/vesselRigs.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/villa.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/villaGardens.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/voxelAnimal.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/water.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/world.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/c2d/world3dLive.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/camera.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/cameras/index.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "defineCameraMode",
+        "cameraMode",
+        "activeDrone"
+      ]
+    },
+    "src/render/cameras/rideCamera.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "smooth"
+      ]
+    },
+    "src/render/cameras/rideFollow.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/cameras/villaTour.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/canvas2d.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "setOverlayMode"
+      ]
+    },
+    "src/render/centroRelief.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/cloudShapes.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/coast.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/coverVeil.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/djShow.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/ferryVeil.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/groundWork.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/isleGrid.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/lightModel.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/lightTower.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/lowCamera.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/pixi/index.js": {
+      "chunk": "assets/index-DgL-u1Lj.js",
+      "omitted": []
+    },
+    "src/render/pixi/scene.js": {
+      "chunk": "assets/index-DgL-u1Lj.js",
+      "omitted": []
+    },
+    "src/render/pixi/tileTexture.js": {
+      "chunk": "assets/index-DgL-u1Lj.js",
+      "omitted": []
+    },
+    "src/render/railway/backdrop.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/railway/era.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/railway/paint.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/railway/view.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/railway/world.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/Renderer.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/rideSight.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/seasonLights.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/sink3d.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/streetLamp.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "LAMP_HEADS",
+        "LAMP_MODELS"
+      ]
+    },
+    "src/render/sun.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/three/avatars.js": {
+      "chunk": "assets/avatars-BFrZIYZZ.js",
+      "omitted": []
+    },
+    "src/render/three/beams.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/bodies.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/bulbField.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/caveLight.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/coastRocks.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/collect.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/collector.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/crowd.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/crowdBodies.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/faroWash.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/feriaDeck.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/figures.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/fireworks.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/flow.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/geometry.js": {
+      "chunk": "assets/avatars-BFrZIYZZ.js",
+      "omitted": [
+        "packed",
+        "lighter",
+        "sectors"
+      ]
+    },
+    "src/render/three/gloss.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/ground.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/holidayRide.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/index.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/lampField.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/lanternTurntable.js": {
+      "chunk": "assets/lanternTurntable-ePw_t63C.js",
+      "omitted": []
+    },
+    "src/render/three/lights3d.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/look.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/mirror.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/pace.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/parts.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/pixelSkin.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/points.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/post.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/pullArrow.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/rigMesh.js": {
+      "chunk": "assets/avatars-BFrZIYZZ.js",
+      "omitted": []
+    },
+    "src/render/three/roofText.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/sculpture.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": [
+        "SCULPT_KINDS"
+      ]
+    },
+    "src/render/three/sea.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/sky3d.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/steam.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/stills.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/three/storm3d.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/terrain.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/tunnel.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/turntable.js": {
+      "chunk": "assets/turntable-yDiS1Xn_.js",
+      "omitted": []
+    },
+    "src/render/three/vehicleTurntable.js": {
+      "chunk": "assets/vehicleTurntable-DYXfuC67.js",
+      "omitted": []
+    },
+    "src/render/three/water.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/three/world.js": {
+      "chunk": "assets/index-B7NE-_q1.js",
+      "omitted": []
+    },
+    "src/render/tunnelVeil.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": [
+        "veilPlace"
+      ]
+    },
+    "src/render/vehicleModels.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/vehicleShapes.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    },
+    "src/render/worldRenderZones.js": {
+      "chunk": "assets/index-BQt2G05W.js",
+      "omitted": []
+    }
+  }
+}

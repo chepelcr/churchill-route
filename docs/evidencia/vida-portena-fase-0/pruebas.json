@@ -1,0 +1,68 @@
+{
+  "base": "6d97b4ae66e873da00c4c29db26a6145f284efbc",
+  "propuesta": "4d6444bf755bbe8d4b02d8ddd0a5328b21c42274",
+  "editor": "75d4830c9de5e4f48e4c77a0887d35e05ec7f5f3",
+  "pythonMain": {
+    "total": 720,
+    "passed": 718,
+    "failed": [
+      "test_renderer_contains_no_authored_colour_literals",
+      "test_every_table_matches_the_literals_it_replaced"
+    ]
+  },
+  "pythonPropuesta": {
+    "total": 720,
+    "passed": 718,
+    "failed": [
+      "test_renderer_contains_no_authored_colour_literals",
+      "test_every_table_matches_the_literals_it_replaced"
+    ]
+  },
+  "nodeMain": {
+    "test:wallet": 3,
+    "test:feria3d": 5,
+    "test:account": 1,
+    "test:faro": 4,
+    "test:isle": 4,
+    "test:progress": 2
+  },
+  "postgres17": {
+    "main": [
+      "test_a_gift_is_claimed_once",
+      "test_an_ended_link_gives_nothing",
+      "test_guests_and_other_people",
+      "test_nobody_mints_passes",
+      "test_passes_used_without_an_account_only_subtract",
+      "test_two_devices_at_once"
+    ],
+    "integracion": [
+      "test_forgetting_leaves_nothing",
+      "test_garbage_is_dropped",
+      "test_nobody_reaches_the_tables_nor_someone_else",
+      "test_only_a_confirmed_tsuru_session_enters",
+      "test_progress_only_adds",
+      "test_the_name_has_one_owner_at_a_time",
+      "test_two_devices_at_once_lose_nothing",
+      "test_a_gift_is_claimed_once",
+      "test_an_ended_link_gives_nothing",
+      "test_guests_and_other_people",
+      "test_nobody_mints_passes",
+      "test_passes_used_without_an_account_only_subtract",
+      "test_two_devices_at_once"
+    ]
+  },
+  "mundo": "[snapshot] OK — 1001 files byte-identical",
+  "igualesRGBA": 6,
+  "smokeMain": [
+    "[smoke] ok — drove 400 px in 2 s, top speed 288, no page errors",
+    "[smoke] ok — drove 218 px in 2 s, top speed 288, no page errors"
+  ],
+  "smokePropuesta2D": "[smoke] ok — drove 568 px in 2 s, top speed 288, no page errors",
+  "smokePropuestaNormal": "[smoke] FAIL — 1 page error(s)\n   console: Framing 'https://www.google.com/' violates the following report-only Content Security Policy directive: \"frame-ancestors 'self'\". The violation has been logged, but no further action has been taken.",
+  "smokePropuestaSinRedExterna": "[smoke] ok — drove 293 px in 2 s, top speed 288, no page errors",
+  "limites": [
+    "smoke-render-zones.mjs:146 timeout 20000 ms",
+    "smoke-drive-stick.mjs requiere dev y aislamiento de marcos secundarios",
+    "Los perfiles móviles usan Chromium en Linux."
+  ]
+}

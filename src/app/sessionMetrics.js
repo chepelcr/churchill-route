@@ -25,11 +25,15 @@ export function createSession(meta, now = () => performance.now()) {
   let screen = "", paused = false, active = 0, previous = start, hidden = false, ended = false;
   let ready = false, tutorial = false, count = 0, frameStart = null, frames = 0, heartbeat = start;
   let dropped = 0, island = false, sampledRenderer;
-  const record = (name, fields = {}) => {
-    if (ended) return;
+  const updateTime = () => {
     const at = now();
     if (!hidden && !paused) active += at - previous;
     previous = at;
+    return at;
+  };
+  const record = (name, fields = {}) => {
+    if (ended) return;
+    const at = updateTime();
     const row = { name, ms: Math.round(at - start), activeMs: Math.round(active), ...fields };
     // Mantener el comienzo del embudo y reservar sitio para el cierre.
     if (events.length < 1999 || name === "session_ended") events.push(row);
@@ -55,7 +59,15 @@ export function createSession(meta, now = () => performance.now()) {
   record("session_started");
   return {
     screen(next, isPaused = next === "paused") {
-      if (next === screen) return;
+      // Una ayuda o un sello detienen la partida sin cambiar de pantalla.
+      if (next === screen) {
+        if (isPaused !== paused) {
+          updateTime();
+          paused = isPaused;
+          frameStart = null;
+        }
+        return;
+      }
       record("screen_viewed", { screen: next });
       screen = next;
       paused = isPaused;
@@ -74,7 +86,7 @@ export function createSession(meta, now = () => performance.now()) {
       if (hidden || ended) return;
       const at = now();
       if (at - heartbeat >= 30000) { heartbeat = at; record("heartbeat", { screen }); }
-      if (screen !== "playing") return;
+      if (screen !== "playing" || paused) return;
       if (!ready) { ready = true; record("world_ready", { mode, renderer }); }
       if (tutorial) { tutorial = false; begin("tutorial"); }
       if (frameStart === null || sampledRenderer !== renderer) {

@@ -2,6 +2,7 @@
 // backend and exposes the public API the React UI drives. Also mirrors the
 // facade onto window.Game for the dev tweaks/deck host and debugging.
 import { checkVisit } from "./port.js";
+import { earned } from "../domain/port.js";
 import { study } from "../app/phaseZero.js";
 import { updateSurf } from "./surf.js";
 import { sfx } from "./audio.js";
@@ -12,7 +13,7 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
   crossTheEstero, declinePassage } from "./modes.js";
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
-import { FARO_DESTINATION, welcomeEntrance } from "./faroWalk.js";
+import { FARO_DESTINATION, inviteToDrive, welcomeEntrance } from "./faroWalk.js";
 import { startAutoPark } from "./faroPark.js";
 import { villaEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { preloadHeld, preloadParts, preloadPlaces, preloadProgress, preloadTick } from "./preload.js";
@@ -147,8 +148,8 @@ async function toggleParkWalk() {
   return true;
 }
 
-async function enterWelcome(stillHere) {
-  const ready = await enterOnFoot(stillHere, welcomeEntrance, { place: FARO_DESTINATION, weather: "sunny" });
+async function enterWelcome(stillHere, entry = "welcome") {
+  const ready = await enterOnFoot(stillHere, welcomeEntrance, { place: FARO_DESTINATION, weather: "sunny", entry });
   if (!ready) return false;
   study?.port("view");
   return true;
@@ -220,8 +221,12 @@ async function enterOnFoot(stillHere, entrance, opts) {
       setAttract(false);
       const walk = state.parkWalk;
       walk.host = spot.host;
-      walk.actor.ang = spot.host.ang + Math.PI;
-      walk.greeting = "hello";
+      const book = state.progress?.port;
+      if (opts.entry === "welcome" && book?.intro === "drive") inviteToDrive(walk);
+      else if (opts.entry !== "plaza") {
+        walk.greeting = "hello";
+        walk.revisit = opts.entry === "replay" && earned(book, FARO_DESTINATION);
+      }
       // El saludo es fijo. Basta con preparar a las dos personas y la
       // primera vista, sin esperar las mallas de toda la ciudad.
       await new Promise(requestAnimationFrame);

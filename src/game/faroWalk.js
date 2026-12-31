@@ -1,6 +1,7 @@
 import { hitsCoastRail } from "./coastRails.js";
 // RECORRER EL FARO A PIE: la explanada con sus malecones, y la torre por dentro hasta el balcón de la linterna.
 import { WORLD2D as W } from "../world2d/index.js";
+import { PIRI } from "../domain/port.js";
 import { SURFACE } from "../domain/vocabulary.generated.js";
 import { DOOR_ANG, FARO, FLOOR_M, faroFloorM, faroRoofM, faroStandsM, inFaro, innerR, towerR } from "../domain/faro.js";
 
@@ -93,6 +94,21 @@ export function stairPose(walk, top, zoom) {
   return { eye: [x, y, eyeZ], aim: [actor.x, actor.y, eyeZ + d * Math.tan(aim)], up: [0, 0, 1], fovDeg: 80, free: 1 };
 }
 
+// Tanto la foto del jugador como el diálogo de Piri se sitúan fuera de la linterna.
+export function balconyPortrait() {
+  // A medio tramo entre dos postes de la baranda para que el retrato quede despejado.
+  const angle = FARO.lantern.exitDeg * Math.PI / 180 + Math.PI / 16;
+  const r = FARO.lantern.rM + .55;
+  const [x, y] = fromFaro(Math.cos(angle) * r, Math.sin(angle) * r);
+  const z = level() + FLOOR_M;
+  return { x, y, ang: angle + DOOR_ANG, z, floor: z - W.groundZAt(x, y) };
+}
+
+export function inviteToDrive(walk) {
+  walk.host = { ...PIRI, ...balconyPortrait(), ph: 0 };
+  walk.greeting = "drive";
+}
+
 // La explanada en el eje de la puerta. Comprobar también el camino a la
 // entrada para no colocar a nadie detrás de una banca ni sobre la baranda.
 export async function welcomeEntrance() {
@@ -109,7 +125,7 @@ export async function welcomeEntrance() {
       if (!pass) continue;
       const [x, y] = fromFaro(start, v), [hx, hy] = fromFaro(start - 1, -v);
       return { x, y, angle: DOOR_ANG + Math.PI,
-        host: { id: "pili", x: hx, y: hy, ph: 0, ang: Math.atan2(y - hy, x - hx) } };
+        host: { ...PIRI, x: hx, y: hy, ph: 0, ang: DOOR_ANG } };
     }
   }
   return null;

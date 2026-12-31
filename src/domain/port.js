@@ -2,6 +2,9 @@
 // ocultos se guardan con claves opacas y nunca se enumeran antes de descubrirlos.
 import { FARO, FLOOR_M } from "./faro.js";
 
+// La misma guía en los mensajes, la explanada y el mirador. La semilla conserva su aspecto original.
+export const PIRI = { id: "piri", seed: "pili" };
+
 const visit = (id, radiusM, xp, coins, heightM = null) => ({
   id, version: 1, type: "visit", location: id, radiusM, heightM,
   title: "port." + id, reward: { xp, coins }, repeat: "once",
@@ -34,18 +37,28 @@ function instance(book, def, now) {
 // anterior ya pagó su regalo, así que migramos el logro sin volver a pagarlo.
 export function passport(progress) {
   const existing = progress.port;
-  if (existing?.version === 1 && existing.entries && typeof existing.entries === "object" && !Array.isArray(existing.entries)) {
+  if (existing?.version === 2 && existing.entries && typeof existing.entries === "object" && !Array.isArray(existing.entries)) {
     if (!Number.isSafeInteger(existing.sequence) || existing.sequence < 0) existing.sequence = Object.keys(existing.entries).length;
     if (!Number.isSafeInteger(existing.xp) || existing.xp < 0) {
       existing.xp = catalog.reduce((xp, item) => earned(existing, item.id) ? xp + item.reward.xp : xp, 0);
     }
     return existing;
   }
-  const book = { version: 1, sequence: 0, entries: {}, active: null, xp: 0 };
-  if (progress.gifts?.includes("isle-relic")) {
+  // La libreta anterior no tenía fotos. Renovar las visitas y la bienvenida
+  // sin volver a pagar logros ni borrar monedas, ropa o niveles de Historia.
+  const book = { version: 2, sequence: 0, entries: {}, active: null, xp: 0 };
+  if (existing?.version === 1) {
+    for (const item of achievements) {
+      if (!earned(existing, item.id)) continue;
+      book.entries[item.id] = { ...existing.entries[item.id] };
+      book.sequence++;
+      book.xp += item.reward.xp;
+    }
+  }
+  if (progress.gifts?.includes("isle-relic") && !earned(book, "s4")) {
     const def = achievements.find(item => item.id === "s4");
     book.entries[def.id] = { ...instance(book, def, null), status: "rewarded", completedAt: null };
-    book.xp = def.reward.xp;
+    book.xp += def.reward.xp;
   }
   progress.port = book;
   return book;
@@ -69,6 +82,11 @@ export function acceptVisit(book, id, now = Date.now()) {
   return true;
 }
 
+// Tanto la primera visita como la práctica terminan en el mismo piso.
+export function atVisitHeight(place, heightM) {
+  return place.heightM === null || (Number.isFinite(heightM) && Math.abs(heightM - place.heightM) <= 0.001);
+}
+
 // El dominio valida el hecho. La capa de persistencia guarda el cambio
 // de estado, XP y saldo en una sola escritura del progreso.
 export function observe(book, event, now = Date.now()) {
@@ -83,8 +101,7 @@ export function observe(book, event, now = Date.now()) {
     if (event.meters > def.radiusM) return null;
     // En la torre se comparte la misma planta en varias alturas. La cota
     // canónica de los pies, no la cámara ni el último escalón, define la visita.
-    if (def.heightM !== null && (!Number.isFinite(event.heightM) ||
-        Math.abs(event.heightM - def.heightM) > 0.001)) return null;
+    if (!atVisitHeight(def, event.heightM)) return null;
   } else {
     row = book.entries[def.id] = instance(book, def, now);
   }

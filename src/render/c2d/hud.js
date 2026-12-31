@@ -140,6 +140,7 @@ function drivingHudAlpha(t) {
 // off-view, rotating to point at the target. The needle's angle is the
 // target's bearing ON SCREEN, taken from the camera's own projection.
 function drawCompass(vw, vh, frame) {
+  if (state.tutorial) state.tutorial.compass = null;
   const p = state.p;
   // ON THE ESTERO THE ARROW POINTS AT THE NEXT PAIR OF BUOYS. The crossing used
   // to refuse a compass on principle — the estuary was meant to be read
@@ -168,6 +169,8 @@ function drawCompass(vw, vh, frame) {
   const { x: cx, y: cy } = state.compassAt || { x: vw / 2, y: C.centreY };
   const mode = cross ? "crossing" : state.carrying ? "carrying" : "idle";
   paintCompassDial(ctx, C, cx, cy, a, mode);
+  // El tutorial destaca el ancla donde se pintó, sólo mientras esté visible.
+  if (state.tutorial) state.tutorial.compass = { x: cx, y: cy, radius: C.radius };
   const meters = Math.round(d / ((W.META && W.META.pxPerMeter) || 1.3));
   ctx.font = "bold 11px 'JetBrains Mono', monospace";
   ctx.textAlign = "center";

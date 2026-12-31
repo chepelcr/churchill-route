@@ -13,14 +13,17 @@ import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 
-export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
+export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onDrive, onPlaza }) {
   const t = useT();
   const [adBusy, setAdBusy] = useState(false);
   const [doubled, setDoubled] = useState(false);
   const s = Game.state;
   const stages = WORLD.STAGES;
   const isStage = !!s.stage;
-  const isTutorial = s.mode === "tutorial";
+  // Al preparar la plaza el motor ya cambia de modo. Mantener la felicitación
+  // hasta que la cámara esté lista y evitar que se elijan dos salidas a la vez.
+  const [returning, setReturning] = useState(false);
+  const isTutorial = returning || s.mode === "tutorial";
   const won = s.won;
   const rank = s.score > 6000 ? t("rank.s") : s.score > 3500 ? t("rank.a") : s.score > 1800 ? t("rank.b") : s.score > 800 ? t("rank.c") : t("rank.d");
   // Offer "Next" only when the following stage is actually playable — never
@@ -54,7 +57,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
   const gatesTaken = cross ? cross.gateIndex : 0;
   const gatesTotal = cross ? cross.gates : 0;
   const record = isCrossing ? crossingRecord(s.stage.id) : null;
-  const title = isTutorial ? t("results.tutorial")
+  const title = isTutorial ? t("results.tutorial", { name: s.player?.name })
     : isStage ? (won ? t("results.win", { n: s.stage.num }) : t(isPenaltyStage(s.stage) ? "results.losePenalties" : "results.lose"))
     : s.mode === "arcade" && !won ? t("results.lose") : t("results.title");
   // THE BLOCKS THIS SCREEN CAN SHOW — `src/ui/screens.json` decides which of
@@ -62,7 +65,8 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
   // out unchanged; what moved is the ORDER and the CONDITIONS, which are the
   // only part of a results screen a designer wants to change.
   const SLOTS = {
-    title: () => <h2 style={{ color: won ? "var(--gold)" : "var(--hot)" }}>{title}</h2>,
+    title: () => <h2 style={{ color: won || isTutorial ? "var(--gold)" : "var(--hot)" }}>{title}</h2>,
+    lesson: () => <p>{t("results.lesson")}</p>,
     stageName: () => (
       <div style={{ marginBottom: 10, color: "var(--paper)" }}>{stageName(s.stage)}</div>
     ),
@@ -117,6 +121,8 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
     ),
     nextStage: () => <button className="btn gold" onClick={onNext}>{t("results.next")}</button>,
     // "Again" is the gold button only when nothing louder is competing with it.
+    drive: () => <button className="btn gold continue-driving" disabled={returning} onClick={onDrive}>{t("results.drive")}</button>,
+    plaza: () => <button className="btn secondary return-plaza" disabled={returning} onClick={() => { setReturning(true); onPlaza(); }}>{t("results.plaza")}</button>,
     again: () => (
       <button className={"btn " + ((won && hasNext) || canContinue ? "secondary" : "gold")}
               onClick={onAgain}>{t("results.again")}</button>
@@ -134,8 +140,8 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
   // `Slots` deliberately cannot parse `!isCrossing`, because the moment it can,
   // screens.json is a language.
   const ctx = {
-    isStage, isCrossing, isPenalties: isPenalties && !!shootout, isDelivery: !isCrossing && !isPenalties,
-    notTutorial: !isTutorial,
+    isStage, isCrossing, isPenalties: isPenalties && !!shootout, isDelivery: !isTutorial && !isCrossing && !isPenalties,
+    isTutorial, notTutorial: !isTutorial, canReturn: isTutorial && !!onPlaza,
     earnedCoins: !isTutorial && (s.runCoins || 0) > 0,
     canContinue: !!canContinue, canDouble, hasNext: isStage && won && hasNext,
     hasKofi: !isTutorial && !!content.meta.kofi,
@@ -143,11 +149,11 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue }) {
   const slot = (region) => <Slots screen={UI_SCREEN.OVER} region={region} ctx={ctx} slots={SLOTS} />;
 
   return (
-    <div className="page-card">
+    <div className={isTutorial ? "page-card tutorial-finish" : "page-card"}>
       <div className="page-body scrolly">
         <div className="center-stack">
           {slot("head")}
-          <div className="results-stats">{slot("stats")}</div>
+          {!isTutorial && <div className="results-stats">{slot("stats")}</div>}
           {slot("coins")}
           <div className="btn-row">{slot("actions")}</div>
           {slot("footer")}

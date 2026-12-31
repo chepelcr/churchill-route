@@ -17,6 +17,7 @@ function album(mode, action) {
   });
 }
 export const listPhotos = () => album("readonly", store => store.getAll());
+export const getPhoto = date => album("readonly", store => store.get(date));
 export const removePhoto = date => album("readwrite", store => store.delete(date));
 
 // Consumir la solicitud dentro del cuadro, antes de que WebGL descarte el buffer.
@@ -24,13 +25,16 @@ export function capturePhoto(photo, canvas, place = "mora") {
   if (!photo?.pending) return;
   photo.pending = false;
   delete photo.failedBlob;
-  const fail = () => { photo.status = "failed"; };
+  let done;
+  photo.ready = new Promise(resolve => { done = resolve; });
+  const fail = () => { photo.status = "failed"; done(null); };
   const subject = photo.subject;
   try {
     canvas.toBlob(blob => {
       if (!blob) return fail();
-      album("readwrite", store => store.add({ date: Date.now(), blob, subject, place }))
-        .then(() => { photo.status = "saved"; }, () => { photo.failedBlob = blob; fail(); });
+      const row = { date: photo.date ?? Date.now(), blob, subject, place, stamp: photo.stamp };
+      album("readwrite", store => store.add(row))
+        .then(() => { photo.status = "saved"; done(row); }, () => { photo.failedBlob = blob; fail(); });
     }, "image/jpeg", 0.94);
   } catch { fail(); }
 }

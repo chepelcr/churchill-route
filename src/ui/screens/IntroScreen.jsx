@@ -2,6 +2,9 @@ import React, { useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { sfx } from "../../game/audio.js";
+import { PIRI } from "../../domain/port.js";
+import { lookFor } from "../../avatar/people.js";
+import { AvatarHead } from "../avatar/PixelAvatar.jsx";
 import Slots from "../Slots.jsx";
 
 // First-run lore intro: three short story beats over the live attract world,
@@ -59,7 +62,10 @@ export default function IntroScreen({ onDone }) {
   return (
     <div className="page-card intro-page">
       <div className="page-head" style={{ justifyContent: "center" }}>
-        <span className="title-pill"><span className="dot"></span>{t("title.pill")}</span>
+        <span className="title-pill intro-host">
+          <AvatarHead profile={lookFor("puerto", PIRI.seed)} size={54}/>
+          {t("port.host")}
+        </span>
       </div>
       <div className="page-body">
         <div className={"intro-slide" + (leaving ? " leave" : "")} key={slide}>

@@ -930,9 +930,13 @@ export function drawShowGuest() {
 
 const FARO_PLAY = MATERIALS.punta.faro.play;
 export function drawParkWalk(walk, p, veh) {
+  const snap = state.portPrize?.photo;
+  if (snap?.pending && snap.actor) walk = { ...walk, actor: snap.actor,
+    footHeightM: snap.floor ?? walk.footHeightM, eyeInside: false, gaitState: undefined };
   if (walk.host) {
     const host = walk.host;
-    paintPerson3d(host, { ...lookOf("walker"), avatar: avatarOf(host, "puerto"), wave: walk.greeting === "hello" });
+    paintPerson3d(host, { ...lookOf("walker"), avatar: avatarOf(host, "puerto"), baseM: host.floor, wave: !!walk.greeting });
+    if (walk.greeting) return;
   }
   const seated = walk.progress < 0.12;
   if (!walk.direct) paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });

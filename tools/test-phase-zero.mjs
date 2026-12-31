@@ -41,6 +41,22 @@ test("la pausa y el segundo plano no alargan la duración activa ni reducen los 
   assert.deepEqual(s.end(), report);
 });
 
+test("una ayuda en la partida deja en pausa el reloj sin duplicar pantallas ni pedidos", () => {
+  let t = 0;
+  const s = createSession({}, () => t);
+  s.screen("playing"); s.pickup();
+  t += 500; s.screen("playing", true);
+  t += 6000; s.frame("arcade", "2d");
+  t += 2000; s.screen("playing", false);
+  t += 750; s.delivery(false);
+  const { events } = s.end();
+  assert.equal(events.at(-1).activeMs, 1250);
+  for (const name of ["screen_viewed", "activity_started", "activity_completed"]) {
+    assert.equal(events.filter(e => e.name === name).length, 1);
+  }
+  assert.ok(!events.some(e => e.name === "world_ready"));
+});
+
 test("tutorial, entregas, salidas de la feria y visitas conservan intentos separados", () => {
   const s = createSession({});
   s.screen("tutbrief"); s.tutorial(); s.screen("playing"); s.frame("tutorial", "2d");

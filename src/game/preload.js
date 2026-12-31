@@ -1,10 +1,13 @@
-// LA FERIA Y LA VILLA SE VAN CARGANDO MIENTRAS SUBE EL MAR DEL ARRANQUE (`ui/screens/BootScreen.jsx`) y detrás de los menús, para
+// EL FARO, LA FERIA Y LA VILLA SE VAN CARGANDO MIENTRAS SUBE EL MAR DEL ARRANQUE (`ui/screens/BootScreen.jsx`) y detrás de los menús, para
 // que al tocarlas ya estén: Three y tu personaje, los mosaicos del mundo, el suelo de la isla y sus tres piezas grandes en
 // su hilo (`render/three/stills.js`). Nada bloquea. `wanted` lo enciende el menú (`setAttract`) y lo apaga una partida que
 // empieza en otro lado, que suelta lo guardado: un nivel no carga con la isla. Perillas: `effects.json → view3d.preload`.
 import { WORLD2D as W } from "../world2d/index.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 import { villa } from "../content/seasons.js";
+import { PIRI } from "../domain/port.js";
+import { lookFor } from "../avatar/people.js";
+import { prefetchModel } from "../avatar/index.js";
 import { playerReady, preloadPlayer, preparePlayer } from "../avatar/playerModels.js";
 import { perspectiveReady, prepareParkPerspective, worldRenderMode } from "../render/Renderer.js";
 import { dropStills, keepStills, stillsLeft } from "../render/three/stills.js";
@@ -18,7 +21,7 @@ const tiles = new Map();   // lugar → ¿ya están sus mosaicos?
 /** Los lugares a los que se entra de una vez, con su punto de llegada. La villa, sólo en temporada. */
 function places() {
   const gate = W.FERIA?.[0]?.entrance, bell = villa()?.fixtures.find((f) => f.kind === "villa-bell");
-  return [["feria", gate], ["villa", bell]].filter(([, at]) => at);
+  return [["faro", W.landmarkById("faro")], ["feria", gate], ["villa", bell]].filter(([, at]) => at);
 }
 function holdTiles() {
   for (const [id, at] of places()) {
@@ -36,6 +39,7 @@ export function preloadPlaces(near = false) {
   full = true;
   prepareParkPerspective();
   preloadPlayer(state.player, state.progress?.holiday?.gear);
+  prefetchModel(lookFor("puerto", PIRI.seed));
   // El perfil y el editor usan el mismo visor. Si falla WebGL, el visor se encarga del modo plano.
   import("../render/three/turntable.js").catch(() => {});
   keepStills(true);

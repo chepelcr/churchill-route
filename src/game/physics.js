@@ -28,7 +28,7 @@ import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
 import { sfx } from "./audio.js";
 import { t } from "../i18n/index.js";
-import { tutorialTick } from "./tutorial.js";
+import { tutorialAllowsPickup, tutorialTick } from "./tutorial.js";
 import { economy, COINS_PER_PICKUP } from "./economy.js";
 import ACTORS from "../assets/actors.json" with { type: "json" };
 import { advanceFeriaLife, fairFree, fairRole } from "./feriaLife.js";
@@ -816,7 +816,7 @@ export function update(dt, frameTime) {
   }
 
   // Pickup / delivery
-  if (!state.carrying && p.speed < 60) {
+  if (!state.carrying && p.speed < 60 && tutorialAllowsPickup()) {
     const nk = nearestKiosk(p);
     if (nk.lm && nk.d < 38) {
       if (!state.pendingOrder) pickCustomer();

@@ -102,7 +102,7 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
       else if (value !== initial) await onSave({ avatar: value });
       if (gear !== economy.holiday.gear) economy.saveGear(gear);
       sfx.play("perfect");
-      onDone();
+      await onDone();
     } catch (error) {
       setSaveError(error.message === "profile.account.conflict" ? error.message : "profile.account.unavailable");
     } finally {
@@ -343,7 +343,7 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
           {slot("right")}
           <div className="avatar-foot">
             {saveError && <p className="profile-note warn" role="alert">{t(saveError)}</p>}
-            {saving && <p className="profile-note" role="status">{t("profile.account.wait")}</p>}
+            {saving && <p className="profile-note" role="status">{t(firstTime ? "avatar.preparing" : "account.working")}</p>}
             {slot("actions")}
           </div>
         </div>

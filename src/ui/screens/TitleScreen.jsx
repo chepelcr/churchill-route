@@ -33,7 +33,7 @@ const MODE_IDS = [
   ...(railwayOpen ? [{ id: "pacific-railway", swatch: "var(--mint)" }] : []),
 ];
 
-export default function TitleScreen({ editorConfig, player, onPickMode, onPassport, onRailway, onProfile, onSupporters, onShop }) {
+export default function TitleScreen({ editorConfig, player, onPickMode, onRailway, onProfile, onSupporters, onShop }) {
   const t = useT();
   const [muted, setMuted] = useState(sfx.muted);
   const [info, setInfo] = useState(false);
@@ -148,10 +148,9 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onPasspo
                 )}
               </div>
               <button className={"tool-pill" + (firstRun ? " pulse" : "")}
-                onClick={() => pick("tutorial")} aria-label={t("mode.tutorial")}><Icon name="cap" /></button>
+                onClick={() => pick("tutorial")} aria-label={t("mode.tutorial")} title={t("mode.tutorial")}><Icon name="cap" /></button>
               <button className="tool-pill coin-tool" onClick={() => { sfx.play("menu_move"); onShop(); }}
                 aria-label={t("shop.title")}><Icon name="cart" /> <CoinIcon size={14} /> {economy.coins.toLocaleString()}</button>
-              {onPassport && <button className="tool-pill port-tool" onClick={onPassport} aria-label={t("port.book")} title={t("port.book")}><PassportIcon/></button>}
               <div className={"more-wrap" + (more ? " open" : "")} ref={moreRef}>
                 <button className="tool-pill more-toggle" onClick={() => { sfx.play("menu_move"); setMore((v) => !v); }}
                   aria-label={t("title.more")} aria-expanded={more} aria-controls="title-more-items">{more ? "✕" : "☰"}</button>
@@ -164,9 +163,9 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onPasspo
               </div>
               {/* TU CÍRCULO, a la derecha de todo: tu cara abre tu perfil, y Ajustes vive ahí. */}
               {player?.avatar && (
-                <button className="tool-pill avatar-pill" onClick={() => { sfx.play("menu_select"); onProfile(); }}
-                  aria-label={t("profile.title")} title={t("profile.title")}>
-                  <AvatarHead profile={player.avatar} size={34} />
+                <button className="tool-pill avatar-pill port-tool" onClick={() => { sfx.play("menu_select"); onProfile(); }}
+                  aria-label={t("profile.title")} title={t("port.book")}>
+                  <AvatarHead profile={player.avatar} size={34} /><PassportIcon/>
                 </button>
               )}
         </div>

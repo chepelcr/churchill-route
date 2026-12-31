@@ -1,11 +1,12 @@
 import { Greeting, Passport, PortNotice } from "./Port.jsx";
-import { localBook } from "../game/port.js";
+import { finishIntro, localBook } from "../game/port.js";
 import { study } from "../app/phaseZero.js";
 import VehicleGarage from "./VehicleGarage.jsx";
 import { liftOffer } from "../game/stairLifts.js";
+import { inviteToDrive } from "../game/faroWalk.js";
 import { faroOffer } from "../game/faroPlay.js";
 import { closePhoto, dance, danceOffer } from "../game/parkWalk.js";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { Game } from "../game/index.js";
 import { addTime } from "../game/timers.js";
 import { EXPLORE_REALM, GAME_MODE, STAGE_KIND, UI_SCREEN, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
@@ -25,6 +26,8 @@ import { LINKS as LAUNCH_LINKS, PLACES, clearLaunch, readLaunch } from "../app/l
 import PassageScreen from "./screens/PassageScreen.jsx";
 import PenaltiesScreen from "./screens/PenaltiesScreen.jsx";
 import TutorialBrief from "./screens/TutorialBrief.jsx";
+import { FingerHelp } from "./TutorialOverlay.jsx";
+import { tuning } from "../game/tuning.js";
 import BootScreen from "./screens/BootScreen.jsx";
 import IntroScreen, { introSeen } from "./screens/IntroScreen.jsx";
 import AccountScreen from "./screens/AccountScreen.jsx";
@@ -37,7 +40,6 @@ import SettingsScreen from "./screens/SettingsScreen.jsx";
 import SupportersScreen from "./screens/SupportersScreen.jsx";
 import ShopScreen from "./screens/ShopScreen.jsx";
 import VehiclePicker from "./VehiclePicker.jsx";
-import TutorialOverlay from "./TutorialOverlay.jsx";
 import HolidayTrim from "./HolidayTrim.jsx";
 import { villa, startSeasonUpdates } from "../content/seasons.js";
 import { content } from "../content/remote.js";
@@ -104,19 +106,34 @@ export default function App() {
   const [launch, setLaunch] = useState(readLaunch);
   // a dónde se está entrando de una vez (`ArrivalScreen.jsx`): { id, out }
   const [arrival, setArrival] = useState(null);
-  const [passport, setPassport] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const entering = useRef(false);
   const driving = useRef(null);
   const configured = useRef(false);
   const canVisit = !account.me && !!localBook();
-  const openBook = canVisit ? () => setPassport("open") : null;
   const walk = Game.state.parkWalk;
   const greeting = walk?.greeting && canVisit;
   const stamp = canVisit && screen === UI_SCREEN.PLAYING && Game.state.portPrize?.item.type === "visit"
     ? Game.state.portPrize.item : null;
-  const bookOpen = canVisit && (!!passport || !!stamp);
+  const bookOpen = canVisit && (unavailable || !!stamp);
+  const fingerHelp = tuning.fingerHelp === "pending" && screen === UI_SCREEN.PLAYING
+    && !bookOpen && !walk && !booting && !arrival && !showOwnsFrame()
+    && Game.state.running && !Game.state.over && !Game.state.shootout
+    && Game.state.veh?.medium === VEHICLE_MEDIUM.LAND && Game.driveControl(Game.state.veh) === "touch";
+  function closeFingerHelp() {
+    tuning.dismissFingerHelp();
+    setTick(++tickRef.current);
+  }
   function closeBook() {
-    if (stamp) Game.state.portPrize = null;
-    setPassport(null);
+    if (stamp) {
+      Game.state.portPrize = null;
+      Game.setParkWalkStick(0, 0);
+      if (stamp.id === "faro" && walk) inviteToDrive(walk);
+      // El cierre no depende de que el siguiente cuadro del mundo avance
+      // estando en pausa. El efecto de pantalla restablece la simulación.
+      setTick(++tickRef.current);
+    }
+    setUnavailable(false);
   }
   const arrive = async (id, enter, next) => {
     setArrival({ id });
@@ -130,21 +147,36 @@ export default function App() {
     return ready;
   };
 
-  async function welcome() {
-    if (arrival) return;
+  async function welcome(entry = "welcome") {
+    if (arrival || entering.current) return;
+    entering.current = true;
     closeBook();
-    if (Game.state.running) quit();
-    enterImmersive();
-    const ready = await arrive("faro", () => Game.enterWelcome(() => true), UI_SCREEN.PLAYING)
-      .catch(error => {
-        console.warn("No se pudo cargar la explanada", error);
-        return false;
-      });
-    if (!ready) {
-      Game.quit();
-      setScreen(UI_SCREEN.TITLE);
-      setPassport("unavailable");
+    if (Game.state.over) Game.quit();
+    else if (Game.state.running) quit();
+    try {
+      if (await Game.enterWelcome(() => true, entry)) {
+        setScreen(UI_SCREEN.PLAYING);
+        return;
+      }
+    } catch (error) {
+      console.warn("No se pudo cargar la explanada", error);
+    } finally {
+      entering.current = false;
     }
+    Game.quit();
+    setScreen(UI_SCREEN.TITLE);
+    setUnavailable(true);
+  }
+  function introduceDrive() {
+    enterImmersive();
+    Game.quit();
+    firstDrive(startTutorialRun, true);
+  }
+  function keepDriving() {
+    enterImmersive();
+    const { p, vehicleKey } = Game.state;
+    Game.startExplore({ vehicleKey, realm: EXPLORE_REALM.CIUDAD, x: p.x, y: p.y, angle: p.a });
+    setScreen(UI_SCREEN.PLAYING);
   }
   function driveCity() {
     closeBook();
@@ -157,7 +189,9 @@ export default function App() {
   function pastEntry() {
     if (!account.me && needsOnboarding()) { if (tutorialPlayed() || introSeen()) openProfileWelcome(); else setScreen(UI_SCREEN.INTRO); return; }
     setProfileFirst(false);
-    setScreen(launch ? UI_SCREEN.LAUNCH : UI_SCREEN.TITLE);
+    if (launch) setScreen(UI_SCREEN.LAUNCH);
+    else if (canVisit && location.hash !== "#inicio") return welcome();
+    else setScreen(UI_SCREEN.TITLE);
   }
   function openAccount(step = "start") { setAccountStep(step); setScreen(UI_SCREEN.ACCOUNT); }
   useEffect(() => { if (mailLink && !booting && ![UI_SCREEN.PLAYING, UI_SCREEN.PAUSED, UI_SCREEN.ACCOUNT].includes(screen)) openAccount(); }, [mailLink, booting, screen]);
@@ -167,7 +201,7 @@ export default function App() {
     // quien llega por un código QR entra de una vez a su lugar; la entrada le sale la próxima vez que abra el juego
     if (!launch && entryPending()) { openAccount(); return; }
     if (PLACES.includes(launch?.to)) Game.preloadPlaces(true);   // el lugar se va cargando mientras se crea el perfil
-    if (account.me || !needsOnboarding()) setScreen(launch ? UI_SCREEN.LAUNCH : UI_SCREEN.TITLE);
+    if (account.me || !needsOnboarding()) return pastEntry();
     else if (launch) openProfileWelcome();
     else if (tutorialPlayed() || introSeen()) openProfileWelcome();
     else setScreen(UI_SCREEN.INTRO);
@@ -189,6 +223,9 @@ export default function App() {
   // you'll spawn extra game loops every time the screen changes.
   useEffect(() => {
     Game.attachCanvas(canvasRef.current);
+    // Mientras sube el mar se adelantan el lugar, el visor y el personaje.
+    // Los enlaces directos y el acceso explícito a Inicio conservan su destino.
+    if (!launch && !mailLink && location.hash !== "#inicio" && canVisit) Game.preloadPlaces(true);
     ads.init();     // no-ops on web
     iap.init();
     analytics.init(); // no-ops without VITE_GA_ID
@@ -240,6 +277,7 @@ export default function App() {
     ads.maybeShowInterstitial(Game.state.mode);
     account.settle();
     const s = Game.state;
+    if (s.mode === GAME_MODE.TUTORIAL && s.won) finishIntro();
     analytics.track("run_end", {
       mode: s.mode, stage_id: s.stage?.id || "", won: s.won ? 1 : 0,
       score: s.score, deliveries: s.deliveries, perfect: s.perfect,
@@ -248,7 +286,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (bookOpen || arrival) return;
+      if (bookOpen || fingerHelp || arrival || entering.current || Game.state.parkWalk?.greeting === "drive" || e.repeat || e.target.closest?.("input, textarea, dialog")) return;
       const walk = Game.state.parkWalk;
       if (screen === UI_SCREEN.PLAYING && (walk?.photo || walk?.library)) {
         if (e.key === "Escape") {
@@ -272,21 +310,22 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [screen, bookOpen, arrival]);
+  }, [screen, bookOpen, arrival, fingerHelp]);
 
   // THE ONE PLACE THAT OWNS `paused`. It recomputes on every screen change, so
   // anything that pauses by writing the flag directly is undone the moment the
   // screen it opened lands here.
-  useEffect(() => {
-    Game.state.paused = bookOpen || inPause || screen === UI_SCREEN.RAILWAY || screen === UI_SCREEN.PASSAGE || screen === UI_SCREEN.PENALTIES;
-  }, [screen, bookOpen]);
+  const paused = bookOpen || fingerHelp || inPause || screen === UI_SCREEN.RAILWAY || screen === UI_SCREEN.PASSAGE || screen === UI_SCREEN.PENALTIES;
+  useLayoutEffect(() => {
+    Game.state.paused = paused;
+    study?.screen(screen, paused);
+  }, [screen, paused]);
 
   // World-editor screen contract: each main screen can override the shared
   // accent/backdrop, while individual screens opt into copy fields below.
   useEffect(() => {
     applyScreen(screen, { manifestUi: WORLD.EDITOR_UI, contentUi: content.ui });
     document.body.dataset.gameScreen = screen;
-    study?.screen(screen, Game.state.paused);
   }, [screen]);
 
   // Menu screens show the live world drifting behind them (attract mode).
@@ -307,11 +346,12 @@ export default function App() {
   // Auto-pause when the tab/app goes to the background mid-run.
   useEffect(() => {
     const onVis = () => {
-      if (document.hidden && screenRef.current === UI_SCREEN.PLAYING) setScreen(UI_SCREEN.PAUSED);
+      if (document.hidden && screenRef.current === UI_SCREEN.PLAYING && !fingerHelp &&
+          !Game.state.parkWalk?.greeting && Game.state.portPrize?.item.type !== "visit") setScreen(UI_SCREEN.PAUSED);
     };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, []);
+  }, [fingerHelp]);
 
   // Mobile web: the prompt and boot sequence share the usable viewport state.
   // Try fullscreen when it becomes wide, and again on a touch for browsers
@@ -356,10 +396,10 @@ export default function App() {
 
   // Guardar el arranque concreto, incluidos vehículo, nivel y mejoras. Los
   // ajustes nunca cambian la partida elegida por una lección de manejo.
-  function firstDrive(start) {
+  function firstDrive(start, force = false) {
     const key = "churchill_drive_setup_v1";
     try { configured.current ||= localStorage.getItem(key) === "1"; } catch { /* sesión privada */ }
-    if (configured.current || tutorialPlayed()) return start();
+    if (!force && (configured.current || tutorialPlayed())) return start();
     driving.current = () => {
       configured.current = true;
       try { localStorage.setItem(key, "1"); } catch { /* sesión privada */ }
@@ -375,7 +415,8 @@ export default function App() {
   function pickMode(mode) {
     enterImmersive();
     if (mode === GAME_MODE.TUTORIAL) {
-      firstDrive(startTutorialRun);
+      if (canVisit) void welcome("replay");
+      else firstDrive(startTutorialRun);
     } else {
       setSelected(null);
       setSky("sunny");
@@ -492,6 +533,7 @@ export default function App() {
   // Arcade inherited the Travesía's water. Asked per mode, a stage that does
   // not belong to this run cannot reach the answer at all.
   const holiday = !!villa();
+  const openingBook = ![UI_SCREEN.LIBRARY, UI_SCREEN.AVATAR, UI_SCREEN.SETTINGS].includes(screenRef.current);
   useEffect(() => {
     // Durante la portada, en cuanto el catálogo confirme la temporada.
     if (holiday) sfx.preloadVilla();
@@ -512,7 +554,8 @@ export default function App() {
       {(screen === UI_SCREEN.INTRO || screen === UI_SCREEN.TITLE || screen === UI_SCREEN.STAGEPICK || screen === UI_SCREEN.BRIEF || screen === UI_SCREEN.MODEBRIEF || screen === UI_SCREEN.TUTBRIEF || screen === UI_SCREEN.OVER || screen === UI_SCREEN.SETTINGS || screen === UI_SCREEN.SUPPORTERS || screen === UI_SCREEN.SHOP || screen === UI_SCREEN.VEHPICK || screen === UI_SCREEN.REALMPICK || screen === UI_SCREEN.LAUNCH || screen === UI_SCREEN.PROFILE || screen === UI_SCREEN.ACCOUNT || screen === UI_SCREEN.AVATAR || screen === UI_SCREEN.LIBRARY || screen === UI_SCREEN.PAUSED) && (
         <div className="screen-anim" key={screen}>
           {screen === UI_SCREEN.INTRO && <IntroScreen onDone={openProfileWelcome} />}
-          {screen === UI_SCREEN.PROFILE && <ProfileScreen firstTime={profileFirst} player={player}
+          {screen === UI_SCREEN.PROFILE && <ProfileScreen firstTime={profileFirst} player={player} opening={openingBook}
+            book={canVisit ? localBook() : null} onDrive={canVisit ? driveCity : null}
             onAccount={accountsEnabled ? () => openAccount() : null} account={account}
             onBack={() => setScreen(UI_SCREEN.TITLE)}
             onSettings={() => openPage(UI_SCREEN.SETTINGS, UI_SCREEN.PROFILE)}
@@ -524,27 +567,28 @@ export default function App() {
           {/* Los enlaces conservan su destino. El invitado nuevo conoce el Faro a pie. */}
           {screen === UI_SCREEN.AVATAR && <AvatarScreen firstTime={profileFirst} profile={player.avatar} onSave={saveProfile}
             onBack={() => setScreen(pageFrom.current)}
-            onDone={() => {
+            onDone={async () => {
               if (!profileFirst) { setScreen(pageFrom.current); return; }
-              setProfileFirst(false);
-              if (accountStep === "create" && !account.me) { setScreen(UI_SCREEN.ACCOUNT); return; }
-              if (launch) setScreen(UI_SCREEN.LAUNCH);
-              else if (canVisit) void welcome();
+              if (accountStep === "create" && !account.me) setScreen(UI_SCREEN.ACCOUNT);
+              else if (launch) setScreen(UI_SCREEN.LAUNCH);
+              else if (canVisit) await welcome();
               else setScreen(UI_SCREEN.TITLE);
+              setProfileFirst(false);
             }} />}
           {screen === UI_SCREEN.ACCOUNT && <AccountScreen account={account} start={accountStep} link={mailLink} characterFirst={needsOnboarding()}
             onAnonymous={() => { setMailLink(null); entrySeen(); pastEntry(); }}
             onCharacter={(next) => { setMailLink(null); setAccountStep(next || "start"); openProfileWelcome(); }}
             onEntered={() => { setMailLink(null); setAccountStep("start"); pastEntry(); }}
             onBack={account.me || !entryPending() ? () => { setMailLink(null); setScreen(UI_SCREEN.PROFILE); } : null} />}
-          {screen === UI_SCREEN.LIBRARY && <LibraryScreen onPassport={openBook} onBack={() => setScreen(pageFrom.current)} />}
-          {screen === UI_SCREEN.PAUSED && <PauseScreen player={player}
+          {screen === UI_SCREEN.LIBRARY && <LibraryScreen onBack={() => setScreen(pageFrom.current)} />}
+          {screen === UI_SCREEN.PAUSED && <PauseScreen player={player} opening={openingBook} book={canVisit ? localBook() : null} onSave={saveProfile}
+            onDrive={canVisit && walk ? driveCity : null}
             onResume={() => setScreen(UI_SCREEN.PLAYING)} onRestart={canRestart ? again : null}
             onSettings={() => openPage(UI_SCREEN.SETTINGS, UI_SCREEN.PAUSED)}
             onEditAvatar={() => openPage(UI_SCREEN.AVATAR, UI_SCREEN.PAUSED)}
             onLibrary={() => openPage(UI_SCREEN.LIBRARY, UI_SCREEN.PAUSED)}
             onQuit={quit} />}
-          {screen === UI_SCREEN.TITLE && !passport && <TitleScreen onPassport={openBook} editorConfig={WORLD.EDITOR_UI?.screens?.title} player={player} onPickMode={pickMode} onRailway={() => { enterImmersive(); setScreen(UI_SCREEN.RAILWAY); }} onProfile={() => { setProfileFirst(false); setScreen(UI_SCREEN.PROFILE); }} onSupporters={() => setScreen(UI_SCREEN.SUPPORTERS)} onShop={() => { setShopCtx(null); shopFrom.current = UI_SCREEN.TITLE; setScreen(UI_SCREEN.SHOP); }} />}
+          {screen === UI_SCREEN.TITLE && !unavailable && <TitleScreen editorConfig={WORLD.EDITOR_UI?.screens?.title} player={player} onPickMode={pickMode} onRailway={() => { enterImmersive(); setScreen(UI_SCREEN.RAILWAY); }} onProfile={() => { setProfileFirst(false); setScreen(UI_SCREEN.PROFILE); }} onSupporters={() => setScreen(UI_SCREEN.SUPPORTERS)} onShop={() => { setShopCtx(null); shopFrom.current = UI_SCREEN.TITLE; setScreen(UI_SCREEN.SHOP); }} />}
           {screen === UI_SCREEN.SUPPORTERS && <SupportersScreen onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.SHOP && <ShopScreen deepLink={shopCtx} player={player} saveProfile={saveProfile} onBack={() => { setShopCtx(null); const back = shopFrom.current; shopFrom.current = UI_SCREEN.TITLE; setScreen(back); }} />}
           {/* The medium the pending run needs — see `runMedium`. A crossing
@@ -574,7 +618,8 @@ export default function App() {
             </VehicleGarage>
           )}
           {screen === UI_SCREEN.TUTBRIEF && <TutorialBrief onGo={confirmDrive} />}
-          {screen === UI_SCREEN.OVER && <ResultsScreen onAgain={again} onNext={nextStage} onMenu={() => setScreen(UI_SCREEN.TITLE)} onContinue={continueRun} />}
+          {screen === UI_SCREEN.OVER && <ResultsScreen onAgain={again} onNext={nextStage} onMenu={() => setScreen(UI_SCREEN.TITLE)} onContinue={continueRun}
+            onDrive={keepDriving} onPlaza={canVisit ? () => welcome("plaza") : null} />}
           {screen === UI_SCREEN.SETTINGS && (
             <SettingsScreen
               onBack={() => setScreen(pageFrom.current)}
@@ -583,20 +628,19 @@ export default function App() {
         </div>
       )}
       {screen === UI_SCREEN.PLAYING && <NativityStage />}
-      <NativityNotice screen={arrival || booting || bookOpen ? null : screen} onVilla={visitVilla} />
+      <NativityNotice screen={arrival || booting || bookOpen || fingerHelp ? null : screen} onVilla={visitVilla} />
       {screen === UI_SCREEN.PLAYING && !showOwnsFrame() && !bookOpen && (greeting
-        ? <Greeting onDrive={driveCity} onClose={quit}/>
+        ? <Greeting onDrive={introduceDrive} onClose={quit}/>
+        : fingerHelp ? <FingerHelp carrying={!!Game.state.carrying} onClose={closeFingerHelp}/>
         : <>
           <ParkWalkControls />
           <HUD onPause={() => setScreen(UI_SCREEN.PAUSED)} onPenalties={() => setScreen(UI_SCREEN.PENALTIES)} />
           {!walk && <TouchControls />}
-          {Game.state.tutorial && <TutorialOverlay />}
           {canVisit && <PortNotice />}
         </>)}
       {bookOpen && <Passport player={player} stamp={stamp} onClose={closeBook}
-        onWelcome={screen === UI_SCREEN.TITLE ? welcome : null}
-        onDrive={passport === "unavailable" || (stamp && walk?.host) ? driveCity : null}
-        unavailable={passport === "unavailable"}/>}
+        onWelcome={screen === UI_SCREEN.TITLE ? () => welcome() : null}
+        onDrive={unavailable ? driveCity : null}/>}
       {/* El pasaje va SOBRE el mundo, no en el grupo de menús: la cortina de
           agua tiene que tapar el canvas vivo, y la pregunta se hace de pie en
           el muelle. Metida en el grupo, `screen-anim` la habría desmontado. */}

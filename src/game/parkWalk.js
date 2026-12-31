@@ -624,9 +624,9 @@ function trailLook(walk, dt, steer) {
 
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
+  if (walk.host) walk.host.ph += dt * 4;
+  if (walk.greeting) return actor;
   if (walk.host) {
-    walk.host.ph += dt * 4;
-    if (walk.greeting) return actor;
     walk.host.ang = Math.atan2(actor.y - walk.host.y, actor.x - walk.host.x);
   }
   if (walk.lift) {

@@ -311,13 +311,13 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y) + deckRise(actor.x, actor.y)
     + (walking ? walk.footHeightM : 0);
   const trip = walk.visit;
-  if (walk.greeting === "hello") {
-    // Los dos a cuadro frente al faro. La franja inferior queda para la conversación.
-    const x = (actor.x + walk.host.x) / 2, y = (actor.y + walk.host.y) / 2;
-    const back = Math.max(6.9, (walkerTopM() + 0.4) * 2) * ppm;
+  if (walk.greeting && walk.host) {
+    // Primer plano de la guía. La franja inferior queda para el diálogo.
+    const { x, y, ang, z = W.groundZAt(x, y) } = walk.host;
+    const back = 5.1 * ppm;
     return { blend: 1, pose: {
-      eye: [x - c * back, y - s * back, height + 2.3],
-      aim: [x, y, height + 0.72], up: [0, 0, 1], fovDeg: 51, free: 1,
+      eye: [x + Math.cos(ang) * back, y + Math.sin(ang) * back, z + 2.35],
+      aim: [x, y, z + 1.05], up: [0, 0, 1], fovDeg: 51, free: 1,
     } };
   }
   // Con movimiento reducido, dos encuadres fijos. Al soltar la cuerda se ve el parque entero.

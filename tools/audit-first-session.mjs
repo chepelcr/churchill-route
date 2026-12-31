@@ -1,6 +1,8 @@
 // Prueba local de invitado sin sesión previa. Ejemplo tras pnpm build y vite preview
 // node tools/audit-first-session.mjs http://127.0.0.1:8799/?render=2d
 // Los perfiles táctiles usan Chromium en Linux, aunque cambien el tamaño y el agente.
+import { onStair, FLOOR_M } from "./lib/faro.mjs";
+import { skipNativity } from "./lib/onboarded.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium, devices } from "playwright";
@@ -18,7 +20,8 @@ if (process.argv[3]) assert.ok(Object.hasOwn(profiles, process.argv[3]), "Perfil
 async function run(name, profile) {
   assert.ok(profile);
   const page = await browser.newPage({ ...profile, serviceWorkers: "block", locale: "es-CR" });
-  page.setDefaultTimeout(60000);
+  page.setDefaultTimeout(180000);
+  await skipNativity(page);
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("response", res => {
@@ -56,6 +59,11 @@ async function run(name, profile) {
     await page.locator(".profile-name-input:not(.profile-age-input)").fill("Prueba");
     await press(".profile-main .btn.gold");
     await press(".avatar-foot .btn.gold");
+    await press('.port-talk[data-step="hello"] .btn.gold');
+    await page.locator(".park-walk-controls").waitFor();
+    await onStair(page, FLOOR_M);
+    await press(".port-book .port-close");
+    await press('.port-talk[data-step="drive"] .btn.gold');
     await page.waitForFunction(() => document.body.dataset.gameScreen === "tutbrief");
     await press(".panel .btn-row .btn.gold");
     await page.waitForFunction(() => document.body.dataset.gameScreen === "playing" && window.Game?.state?.tutorial);
@@ -102,7 +110,8 @@ async function run(name, profile) {
       const names = report.events.map(e => e.name);
       assert.equal(names[0], "session_started");
       assert.equal(names.at(-1), "session_ended");
-      for (const key of ["tutorial_started", "activity_started", "world_ready"]) {
+      assert.deepEqual(report.events.filter(e => e.name === "activity_started").map(e => e.activity), ["passport", "tutorial"]);
+      for (const key of ["tutorial_started", "world_ready"]) {
         assert.equal(names.filter(n => n === key).length, 1, key);
       }
       assert.ok(names.includes("performance_sample"));

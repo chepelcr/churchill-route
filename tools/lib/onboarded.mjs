@@ -27,6 +27,8 @@ function seed([key, player]) {
   try {
     localStorage.setItem("churchill_intro_seen_v1", "1");
     localStorage.setItem(key, player);
+    // Estas herramientas empiezan en Inicio. La entrada normal abre el Faro.
+    if (!location.hash) history.replaceState(null, "", "#inicio");
   } catch { /* modo privado: la herramienta verá la bienvenida y lo dirá */ }
 }
 

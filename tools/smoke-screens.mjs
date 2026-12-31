@@ -13,7 +13,7 @@
 // para esa pantalla ESTÉ EN EL DOM.
 //
 // Playwright NO es dependencia del juego: si no está, esto sale 0 con una nota.
-const url = process.argv[2] || "http://localhost:8799/";
+const url = new URL("#inicio", process.argv[2] || "http://localhost:8799/").href;
 let chromium;
 try { ({ chromium } = await import("playwright")); }
 catch { console.log("[screens] playwright not installed — skipped (npm i -D playwright)"); process.exit(0); }
@@ -159,12 +159,14 @@ await click(".title-tools .avatar-pill");
 if (await screen() !== "profile") fail("title: el círculo no abre el perfil");
 // SIN BARRA ARRIBA: Ajustes y el menú principal van sobre la biblioteca; la sesión espera a las cuentas
 if (await count(".profile-page .page-head button")) fail("profile: sin cuentas, la cabecera no lleva botones");
-await seen(".profile-menu .btn", 2, "profile: ajustes y menú principal");
-await seen(".library-card .library-preview", 4, "profile.library: la tarjeta con sus fotos");
+await seen(".profile-menu .btn", 3, "profile: biblioteca, ajustes y menú principal");
+await seen(".port-see", 1, "profile: ver sellos");
+await seen(".port-portrait .profile-avatar", 1, "profile: personaje en la hoja izquierda");
 await click(".profile-name-row .tool-pill");                 // editar el nombre
 await seen(".profile-name-input:not(.profile-age-input)", 1, "profile.edit: el nombre se edita ahí mismo");
 await click(".profile-name-actions .btn.secondary");         // cancelar
 // CANJEAR A MANO: un código que no existe lo dice; el de verdad da los pases una sola vez
+await click(".port-code");
 const redeem = async (code) => { await page.locator(".redeem input").fill(code); await click(".redeem .btn"); };
 const ridePasses = () => page.evaluate(() => window.Game.state.progress.ridePasses.length);
 await redeem("nada");
@@ -181,7 +183,8 @@ if (await ridePasses() !== givenPasses) fail("redeem: canjear otra vez cambió l
 if (await count("dialog.reward li")) fail("reward: un código repetido dice que entregó algo");
 await page.keyboard.press("Escape"); await page.waitForTimeout(300);
 if (await screen() !== "profile" || await count("dialog.reward")) fail("reward: cerrar el aviso no deja en el perfil");
-// LA BIBLIOTECA con dos fotos guardadas: la tarjeta las muestra, la página las abre y las elimina
+await click(".port-return");
+// LA BIBLIOTECA con dos fotos guardadas: la hoja las abre y las elimina
 await page.evaluate(async () => {
   const c = Object.assign(document.createElement("canvas"), { width: 320, height: 180 });
   c.getContext("2d").fillRect(0, 0, 200, 180);
@@ -192,8 +195,8 @@ await page.evaluate(async () => {
     open.onupgradeneeded = () => open.result.createObjectStore("photos", { keyPath: "date" });
   });
 });
-await click(".library-card");
-if (await screen() !== "library") fail("profile: la tarjeta no abre la biblioteca");
+await click(".port-library");
+if (await screen() !== "library") fail("profile: no abre la hoja de biblioteca");
 await seen(".library-tile img", 2, "library.photos: la cuadrícula");
 await click(".library-tile");
 await seen(".library-viewer img", 1, "library: la foto abierta");
@@ -205,16 +208,21 @@ await click(".library-page .title-tools .btn", 1);
 await seen(".library-objects", 1, "library.objects");
 await page.keyboard.press("Escape"); await page.waitForTimeout(520);
 if (await screen() !== "profile") fail("library: Escape no vuelve al perfil");
-await arrives(".library-preview img");
-await seen(".library-preview img", 1, "library: la tarjeta muestra la foto que queda");
+await seen(".port-library", 1, "library: de vuelta al pasaporte");
 report.push("library");
-await click(".profile-menu .btn", 0);                        // ajustes
+await click(".profile-menu .btn", 1);                        // ajustes
 if (await screen() !== "settings") fail("profile: el engranaje no abre Ajustes");
 // LAS CUATRO PESTAÑAS SON REGIONES: cada una monta sus filas y ninguna queda vacía
 await seen(".page-card .avatar-tab", 4, "settings: las cuatro pestañas");
 for (let i = 0; i < 4; i++) {
   await click(".page-card .avatar-tab", i);
   await seen("#settings-panel .set-row", 3, `settings: la pestaña ${i} trae sus filas`);
+  const zoom = await count('#settings-panel input[type="range"][min="60"][max="140"]');
+  if (zoom !== (i === 2 ? 1 : 0)) fail("settings: el zoom sólo aparece en Juego");
+  if (!await page.locator("#settings-panel .set-row").evaluateAll(rows =>
+    rows.every(row => getComputedStyle(row).backgroundColor === "rgba(0, 0, 0, 0)"))) {
+    fail("settings: las opciones deben ir directamente sobre el papel");
+  }
 }
 await click("#settings-tab-sound");
 const stationLayout = await page.locator(".station-row").evaluate((row) => {
@@ -232,7 +240,7 @@ if (await screen() !== "avatar") fail("profile: «Editar» no abre el editor");
 await click(".avatar-page .page-head .btn.secondary");
 if (await screen() !== "profile") fail("avatar: «Volver» no lleva al perfil");
 report.push("profile");
-await click(".profile-menu .btn", 1);
+await click(".profile-menu .btn", 2);
 if (await screen() !== "title") fail("profile: «Menú principal» no lleva a la portada");
 
 // ---- supporters / shop --------------------------------------------------------
@@ -254,11 +262,9 @@ if (await count(".store-page #shop-tab-boats")) fail("shop: las lanchas están g
 report.push("shop");
 await click(".page-head .btn.secondary");
 
-// ---- tutbrief (el gorro de la fila de herramientas) ------------------------
+// El birrete vuelve a Piri. Los ajustes esperan al inicio de la conducción.
 await click(".title-tools .tool-pill", 1);
-await seen(".panel h2", 1, "tutbrief.kicker");
-await seen(".panel .drive-tuning, .panel input[type=range]", 1, "tutbrief.tuning");
-report.push("tutbrief");
+await page.locator('.port-talk[data-step="hello"]').waitFor({ timeout: 95000 });
 await page.goto(url, { waitUntil: "load" });
 await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 
@@ -304,6 +310,10 @@ for (const [a, b, edge] of [[".veh-name", ".brief-name", "mid"], [".veh-stats", 
 }
 await seen(".workshop .hero-play", 1, "brief.go");
 report.push("brief");
+await click(".workshop .hero-play");
+await seen(".panel h2", 1, "tutbrief.title");
+await seen(".drive-tuning input[type=range]", 2, "tutbrief.tuning");
+report.push("tutbrief");
 
 // ---- Recorrer: realmpick -> vehpick(agua) -> modebrief ---------------------
 await page.goto(url, { waitUntil: "load" });
@@ -315,7 +325,7 @@ if (realms !== 3 + await count('[data-realm="villa"]')) fail(`realmpick: tarjeta
 report.push("realmpick");
 if (await count('[data-realm="estero"]')) fail("realmpick: el estero está guardado y sale igual");
 // el estero está guardado (`progression.json → water`): se recorre con `?estero`, para que siga dibujando
-await page.goto(new URL("?estero", url).href, { waitUntil: "load" });
+await page.goto(new URL("?estero#inicio", url).href, { waitUntil: "load" });
 await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 await click(".modes .mode", 1);
 await page.waitForTimeout(700);
@@ -346,9 +356,9 @@ report.push("playing");
 await page.locator(".hud-right .hud-btn").last().click();
 await page.waitForTimeout(600);
 await seen(".pause-actions .btn", 1, "paused: continuar");
-await seen(".profile-menu .btn", 2, "paused: ajustes y menú principal");
+await seen(".profile-menu .btn", 3, "paused: biblioteca, ajustes y menú principal");
 if (await count(".hud-right")) fail("paused: el HUD sigue detrás de la página");
-for (const [sel, i, name] of [[".profile-edit-avatar", 0, "avatar"], [".library-card", 0, "library"], [".profile-menu .btn", 0, "settings"]]) {
+for (const [sel, i, name] of [[".profile-edit-avatar", 0, "avatar"], [".port-library", 0, "library"], [".profile-menu .btn", 1, "settings"]]) {
   await click(".pause-page " + sel, i);
   if (await screen() !== name) fail(`paused: no abre ${name}`);
   if (!await page.evaluate(() => window.Game.state.paused && window.Game.state.running)) fail(`paused → ${name}: la partida no sigue detenida`);

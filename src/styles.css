@@ -549,7 +549,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 }
 
 /* ----- Tutorial coach-marks overlay (visual only, game plays through) ----- */
-.tut-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
+.ui-layer .tut-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 8; overflow: hidden; }
 /* spotlight ring on the control the step needs — NO gray veil (it darkened
    the whole game; the pulsing ring + arrow highlight enough on their own) */
 .tut-spot {
@@ -568,9 +568,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   color: var(--amber); font-size: 26px; text-shadow: 0 2px 8px rgba(var(--shadow-rgb),0.7);
 }
 .tut-arrow.above { bottom: calc(100% + 6px); animation: tut-bounce-d 1s ease-in-out infinite; }
-.tut-arrow.below { top: calc(100% + 6px); animation: tut-bounce-u 1s ease-in-out infinite; }
 @keyframes tut-bounce-d { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 8px); } }
-@keyframes tut-bounce-u { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -8px); } }
 
 /* throttle-finger demo (mobile speed/turbo steps): the hand slides away from
    the car along a dashed track on the right half of the screen */
@@ -611,51 +609,64 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   100% { transform: translateX(90px); }
 }
 
-/* PC keycaps (desktop steps map to the keyboard, not touch controls) */
-.tut-keys {
-  position: absolute; left: 50%; top: 56%; transform: translate(-50%, 0);
-  display: flex; gap: 10px;
-}
-.tut-key {
-  font: bold 20px var(--font-ui); color: var(--paper-pure);
-  background: rgba(var(--panel-mid-rgb),0.95); border: 2px solid var(--amber);
-  border-bottom-width: 5px; border-radius: 10px; padding: 10px 16px;
-  animation: tut-key-press 1.2s ease-in-out infinite;
-}
-@keyframes tut-key-press {
-  0%, 100% { transform: translateY(0); border-bottom-width: 5px; }
-  50% { transform: translateY(3px); border-bottom-width: 2px; }
-}
-
-/* instruction panel — docked to the RIGHT SIDE as a compact squared card so it
-   never covers the vehicle (the camera leads the car, which sits near screen
-   center) nor the compass (top-center) / joystick (bottom-left). */
+/* Piri deja su lugar a la barra de hielo durante el reparto. */
 .tut-panel {
-  position: absolute; top: 50%; right: 14px; transform: translateY(-50%);
-  width: min(240px, 44vw);
-  background: rgba(var(--panel-rgb),0.94); border: 1px solid rgba(var(--fg-rgb),0.2);
-  border-left: 4px solid var(--sky);
-  border-radius: 12px; padding: 14px 16px;
-  box-shadow: 0 6px 20px rgba(var(--shadow-rgb),0.45);
-  pointer-events: none; z-index: 6;
+  position: absolute; left: 16px; right: 16px; bottom: max(22px, env(safe-area-inset-bottom));
+  max-width: 550px; margin: auto; display: grid; grid-template-columns: auto minmax(0,1fr);
+  align-items: center; gap: 7px 13px; padding: 11px 15px;
+  background: var(--lrc-cream); color: var(--lrc-lagoon-ink);
+  border: 2px solid var(--lrc-lagoon-ink); border-radius: 20px;
+  box-shadow: 0 4px 0 var(--lrc-lagoon-ink), 0 8px 18px rgba(var(--shadow-rgb),.2);
 }
-/* short landscape phones: keep the card clear of the bottom brake pedal */
-@media (max-height: 460px) { .tut-panel { top: 40%; width: min(200px, 40vw); padding: 10px 12px; } }
-.tut-panel.done { border-left-color: var(--mint); }
-.tut-step {
-  font: 10px var(--font-ui); color: var(--sky);
-  letter-spacing: 0.08em; margin-bottom: 4px;
+.tut-panel.done { border-color: var(--lrc-lagoon-strong); }
+.tut-guide {
+  display: grid; place-items: center; width: clamp(44px, 13vmin, 64px); aspect-ratio: 1;
+  background: var(--lrc-lagoon); border-radius: 50%; overflow: hidden;
 }
-.tut-text { font: 13px/1.45 var(--font-body-plain); color: var(--paper-pure); }
+.tut-guide .avatar-head { position: static; max-width: 88%; max-height: 88%; image-rendering: pixelated; object-fit: contain; }
+.tut-step { display: flex; align-items: center; gap: 10px; margin-bottom: 3px; font: 11px var(--font-ui); }
+.tut-step strong { font: 15px var(--font-display); color: var(--lrc-lagoon-text); }
+.tut-keys { display: flex; margin-left: auto; gap: 4px; }
+.tut-key {
+  font: bold 12px var(--font-ui); padding: 1px 5px; border-radius: 5px;
+  color: var(--lrc-cream); background: var(--lrc-lagoon-text);
+}
+.tut-text { font: 600 clamp(13px, 2.2vh, 16px)/1.3 var(--font-body); }
+.finger-help {
+  position: fixed; inset: 0; padding: 0; border: 0; margin: 0; background: transparent;
+  width: 100%; height: 100%; max-width: none; max-height: none; color: var(--lrc-cream);
+}
+.finger-help::backdrop { background: rgba(var(--shadow-rgb),.38); }
+.finger-help .tut-finger { left: 50%; top: 28%; transform: translateX(-50%); }
+.finger-help .tut-finger::before {
+  content: ""; position: absolute; inset: -34px -24px -26px -18px;
+  background: var(--lrc-lagoon-ink); border-radius: 32px;
+  box-shadow: 0 4px 12px rgba(var(--shadow-rgb), .25);
+}
+.finger-help .tut-finger-car { color: var(--gold); }
+.finger-help .tut-panel { max-height: 88%; overflow-y: auto; padding-bottom: 14px; }
+.finger-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.finger-actions .btn { min-height: 40px; padding: 7px 12px; font-size: clamp(12px, 3.4vmin, 15px); }
+.finger-actions .btn.secondary { background: var(--lrc-lagoon-wash); color: var(--lrc-lagoon-ink); }
+@media (max-height: 430px), (max-width: 680px) {
+  .tut-panel { padding: 7px 10px; border-radius: 15px; gap: 5px 8px; bottom: max(13px, env(safe-area-inset-bottom)); }
+  .tut-step { margin-bottom: 1px; }
+  .tut-text { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tut-spot, .tut-arrow.above { animation: none; }
+  .tut-finger { display: none; }
+  .finger-help .tut-finger { display: block; }
+  .finger-help .tut-finger.turbo .tut-finger-hand { left: 67%; animation: none; }
+  .finger-help .tut-finger-flame { animation: none; }
+}
 
 /* ----- Settings screen ----- */
 .settings-card { max-width: 640px; }
 .settings-rows { display: grid; gap: 14px; margin: 18px auto 8px; max-width: 560px; text-align: left; }
 .set-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  flex-wrap: wrap;
-  background: rgba(var(--fg-rgb),0.05); border: 1px solid rgba(var(--fg-rgb),0.12);
-  border-radius: 12px; padding: 10px 14px;
+  flex-wrap: wrap; padding: 10px 14px;
 }
 .set-lbl { font: 12px var(--font-display); color: var(--gold, var(--amber)); }
 .set-desc { font: 11px var(--font-ui); opacity: 0.75; }
@@ -743,6 +754,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .page-body.scrolly > .center-stack > * { width: 100%; max-width: 720px; }
 /* Results: stats column reads better at panel width, not page width */
 .page-card .results-stats { max-width: 520px; }
+.page-card.tutorial-finish {
+  background: linear-gradient(170deg, color-mix(in srgb, var(--lrc-lagoon-wash) 94%, transparent),
+    color-mix(in srgb, var(--lrc-cream) 95%, transparent));
+}
+.tutorial-finish .center-stack p { line-height: 1.5; margin-block: 0; }
 /* Keep the title below the nav when the content is taller than the viewport. */
 .title-page .page-head { flex: none; flex-wrap: nowrap; }
 .title-page .title-tools { flex: none; flex-wrap: nowrap; }
@@ -1042,7 +1058,15 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
 /* ----- Joystick táctil de dos aros. El tercero se despliega sin agrandar el área táctil. ----- */
 .touch-controls { position: absolute; inset: 0; pointer-events: none; }
-#root { --stick-size: clamp(102px, 30vmin, 138px); }
+#root {
+  --stick-size: clamp(102px, 30vmin, 138px);
+  --brake-size: 92px;
+  --drive-left: max(36px, env(safe-area-inset-left));
+  --drive-right: max(24px, env(safe-area-inset-right));
+  /* Reservar el radio del aro de turbo incluso cuando está plegado. */
+  --drive-axis: calc(var(--stick-size, 112px) * .68 + max(4px, env(safe-area-inset-bottom)));
+  --drive-gap: calc(var(--stick-size, 112px) * .35);
+}
 /* Dejar libre la moto y el recorrido del pulgar, también al entregar un pedido. */
 #root:has(.drive-stick) :is(.story-tip, .melt-bar) {
   max-width: calc(100vw - 2 * (max(36px, env(safe-area-inset-left)) + var(--stick-size, 112px) * 1.35 + 4px));
@@ -1100,13 +1124,44 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .pedal {
   position: absolute;
   bottom: max(24px, env(safe-area-inset-bottom));
-  width: 92px; height: 92px; border-radius: 50%;
+  width: var(--brake-size, 92px); height: var(--brake-size, 92px); border-radius: 50%;
   background: rgba(var(--panel-rgb),0.62); border: 2px solid rgba(var(--sky-rgb),0.64);
   display: grid; place-items: center; font-family: var(--font-display); color: var(--paper-pure);
   pointer-events: auto; font-size: 26px;
   touch-action: none; -webkit-user-select: none; user-select: none;
 }
-.pedal.brake { right: max(24px, env(safe-area-inset-right)); background: rgba(var(--panel-rgb),0.8); }
+.pedal.brake { right: var(--drive-right, 24px); background: rgba(var(--panel-rgb),0.8); }
+/* Comparten una sola línea de centros. El gesto y los aros de caminar
+   conservan su propio origen. El hueco útil entre mandos centra el mensaje. */
+.drive-stick { left: var(--drive-left, 36px); }
+.touch-controls :is(.drive-stick, .pedal.brake) {
+  bottom: var(--drive-axis, 80px); transform: translateY(50%);
+}
+@media (min-width: 541px) {
+  #root:has(.touch-controls) :is(.tut-panel, .melt-bar) {
+    left: calc(var(--drive-left, 36px) + var(--stick-size, 112px) + var(--drive-gap, 40px));
+    right: calc(var(--drive-right, 24px) + var(--brake-size, 92px) + var(--drive-gap, 40px));
+    bottom: var(--drive-axis, 80px); transform: translateY(50%);
+    width: auto; max-width: 550px; margin: 0 auto;
+  }
+}
+@media (max-width: 540px) {
+  #root:has(.touch-controls) :is(.tut-panel, .melt-bar) {
+    left: 7vw; right: 7vw; width: auto; bottom: calc(var(--drive-axis, 80px) * 2 + 8px);
+    margin: 0; transform: none;
+  }
+}
+@media (max-width: 760px) {
+  .ui-layer[data-tutorial=true] .hud-top { gap: 5px; }
+  .ui-layer[data-tutorial=true] .hud-card { padding-inline: 7px; }
+  .ui-layer[data-tutorial=true] .hud-card.combo { display: none; }
+}
+@media (max-width: 650px) {
+  .ui-layer[data-tutorial=true] :is(.hud-card.score, .district-tab) { display: none; }
+}
+@media (max-width: 560px) {
+  .ui-layer[data-tutorial=true] .hud-top { display: none; }
+}
 /* Hide touch controls only for fine-pointer (mouse) devices — landscape
    tablets still need the pedals. */
 @media (pointer: fine) { .touch-controls { display: none; } }
@@ -1286,18 +1341,15 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   text-transform: uppercase; opacity: 0.55;
 }
 .set-group:first-child { margin-top: 0; }
-.drive-tuning { margin: 10px 0 4px; }
-.drive-tuning-hint { margin: 6px 0 0; opacity: 0.7; }
-.drive-question { font: 20px var(--font-display); color: var(--gold); margin-bottom: 10px; }
+.drive-setup .drive-tuning { margin: 12px auto 4px; gap: 10px; }
+.drive-setup .vol-wrap input[type="range"] { width: clamp(120px, 27vw, 200px); }
+.drive-setup p { font-size: 14px; line-height: 1.4; }
 @media (max-height: 530px) {
   .panel.drive-setup { width: min(94vw, 680px); padding: 10px 16px; }
-  .drive-setup h2 { font-size: 13px; margin-bottom: 2px; }
-  .drive-question { font-size: 18px; margin: 0; }
+  .drive-setup h2 { font-size: 19px; margin-bottom: 4px; }
   .drive-setup p { margin: 3px 0; text-align: center; }
-  .drive-setup .drive-tuning { gap: 2px; margin: 6px auto 0; max-width: 620px; }
+  .drive-setup .drive-tuning { gap: 8px; margin: 6px auto 0; max-width: 620px; }
   .drive-setup .set-row { gap: 6px; padding: 4px 8px; min-height: 36px; }
-  .drive-setup .station-pick { flex: 1; }
-  .drive-setup .station-pick .btn { font-size: 12px; padding: 8px 6px; }
   .drive-setup .btn-row { margin-top: 5px; }
 }
 
@@ -1520,7 +1572,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   gap: clamp(14px, 4vw, 52px); width: 100%; max-width: 880px; height: 100%; min-height: 0;
 }
 .profile-page .page-body > .profile-hero { max-width: 880px; }
-/* el personaje y, debajo, la fila de girar / 3D / girar */
+/* El personaje gira al arrastrarlo en su visor. */
 .profile-side { flex: none; height: min(86%, 400px); min-height: 190px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .profile-side > .profile-avatar { flex: 1; min-height: 0; aspect-ratio: 38 / 54; width: auto; }
 .profile-avatar .avatar-3d { border-radius: inherit; }
@@ -1533,30 +1585,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
 }
 .page-card .profile-main .btn-row { margin: 4px 0 0; }
-/* LA PAUSA Y EL PERFIL COMPARTEN FORMA: dos filas de botones del ancho de la tarjeta de la biblioteca */
-.page-card :is(.btn-row.pause-actions, .btn-row.profile-menu) { width: 100%; }
 .profile-page .page-head { justify-content: center; }
-.profile-nav { position: absolute; right: max(clamp(12px, 3vw, 32px), env(safe-area-inset-right)); }
 .profile-edit-avatar { flex: none; padding: 8px 26px; }
-/* detrás de la pausa queda el mapa quieto: que no compita con la página */
-.pause-page { background: color-mix(in srgb, var(--lrc-lagoon-wash) 93%, transparent); }
 .profile-name-row { display: flex; align-items: center; gap: 12px; max-width: 100%; }
 .profile-name-row .profile-name { min-width: 0; }
 .profile-name-row .tool-pill { flex: none; }
-.library-card {
-  width: 100%; padding: 10px 12px 12px; display: grid; gap: 8px; cursor: pointer; text-align: left; touch-action: manipulation;
-  background: var(--lrc-cream); color: var(--lrc-lagoon-ink); border: 1px solid var(--lrc-lagoon-border); border-radius: var(--lrc-panel-radius);
-}
-.library-card:hover, .library-tile:hover { border-color: var(--lrc-lagoon-strong); }
-:is(.library-card, .library-tile):focus-visible { outline: 3px solid var(--lrc-lagoon-strong); outline-offset: 2px; }
-.library-card-head { display: flex; align-items: center; gap: 10px; }
-.library-card-head b { font: 17px var(--font-display); }
-.library-card-head small { margin-left: auto; font-size: 13px; color: var(--lrc-lagoon-muted); }
-.library-card-head b + svg { margin-left: auto; }
-.library-previews { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.library-preview { height: clamp(52px, 15vh, 104px); border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: var(--lrc-lagoon-wash); }
-.library-preview.empty { border: 1px dashed var(--lrc-lagoon-border); color: var(--lrc-lagoon-muted); }
-.library-preview img, .library-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.library-tile:hover { border-color: var(--lrc-lagoon-strong); }
+.library-tile:focus-visible { outline: 3px solid var(--lrc-lagoon-strong); outline-offset: 2px; }
+.library-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .redeem { width: 100%; display: grid; gap: 5px; }
 .redeem label { font-size: 13px; font-weight: 600; }
 .redeem-row { display: flex; gap: 8px; }

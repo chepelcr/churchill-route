@@ -9,6 +9,7 @@
 // En el mundo mixto Three dibuja los modelos sobre el suelo de Canvas. Al bajar la cámara,
 // la misma escena incorpora el terreno en perspectiva. Sólo se desvanece la interfaz.
 // El fundido entre mundos queda para quien sí conduce en 2D y se baja del vehículo.
+import { capturePhoto } from "../game/photos.js";
 import { study } from "../app/phaseZero.js";
 import { isNative } from "../app/native.js";
 import { setMixedFrame } from "./sink3d.js";
@@ -200,6 +201,7 @@ export function render(tSeconds) {
     fade = captureView?.blend ?? Math.max(0, Math.min(1, fade + (captureView ? 1 : -1) * dt / 0.58));
   }
 
+  const snap = state.portPrize?.photo;
   const mixed = mode === "3d" && perspective && !walk && !directed && !captureView && fade === 0
     && mixedFrame(tSeconds, camera, dt);
   let opacity = 1, screenOnly = false, hudBlend = 0, blending = false, glide = 0;
@@ -209,7 +211,7 @@ export function render(tSeconds) {
     if (perspective && view && (walk || mode === "3d")) {
       // Desde Recorrer la villa ya empieza en 3D, incluso con calidad baja.
       // Desde el vehículo en modo mixto también hay una sola escena durante todo el viaje.
-      screenOnly = perspective.draw(camera, 1, dt, view.pose, tSeconds, 1 - view.blend, mode === "3d");
+      screenOnly = perspective.draw(camera, 1, dt, snap?.pending && snap.pose ? snap.pose : view.pose, tSeconds, 1 - view.blend, mode === "3d");
       if (screenOnly) {
         opacity = 1 - view.blend; glide = walk?.progress ?? view.blend;
         if (walk) hudBlend = view.blend;
@@ -227,6 +229,18 @@ export function render(tSeconds) {
       }
     } else perspective?.hide();
     if (opacity > 0) c2dRender(tSeconds, camera, screenOnly ? { screenOnly: true, glow: Math.max(0, 1 - glide / GLOW_GONE) } : null);
+  }
+  if (snap?.pending) {
+    let image = screenOnly ? perspective.layer : canvas;
+    if (mixed) {
+      // En el mapa el terreno y el vehículo se dibujan en lienzos distintos.
+      image = document.createElement("canvas");
+      image.width = canvas.width; image.height = canvas.height;
+      const context = image.getContext("2d");
+      context.drawImage(canvas, 0, 0);
+      context.drawImage(perspective.layer, 0, 0, image.width, image.height);
+    }
+    capturePhoto(snap, image, snap.stamp);
   }
   study?.frame(state.mode, mixed ? "mixed" : screenOnly || opacity < 1 ? "perspective" : "2d");
   if (canvas.style.opacity !== String(opacity)) canvas.style.opacity = String(opacity);

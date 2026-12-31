@@ -71,6 +71,25 @@ test("el pasaporte mantiene los logros separados del objetivo y del saldo anteri
   assert.deepEqual(progress.gifts, ["isle-relic"]);
 });
 
+test("la nueva libreta renueva los sellos sin quitar logros, saldo ni otros avances", () => {
+  const earnedEntry = { status: "rewarded", completedAt: 123, version: 1 };
+  const progress = { port: { version: 1, active: "faro", xp: 100, entries: {
+    faro: { ...earnedEntry, id: "faro" }, delivery: { ...earnedEntry, id: "delivery" },
+  } }, coins: 220, clearedStages: ["s1"] };
+  const book = passport(progress);
+  assert.equal(book.version, 2);
+  assert.equal(book.active, null);
+  assert.equal(book.entries.faro, undefined);
+  assert.equal(book.intro, undefined);
+  assert.ok(earned(book, "delivery"));
+  assert.equal(book.xp, 50);
+  assert.equal(progress.coins, 220);
+  assert.deepEqual(progress.clearedStages, ["s1"]);
+  assert.ok(acceptVisit(book, "faro"));
+  assert.ok(redeem(book, visit(book, "faro", 1, FLOOR_M)));
+  assert.ok(earned(restore(book), "faro"));
+});
+
 test("los cuatro sellos tienen metas diferentes y suben dos niveles", () => {
   const book = passport({});
   assert.equal(levelOf(book.xp), 1);
@@ -109,8 +128,8 @@ test("el motor real guarda sello y saldo juntos y respeta la pausa, la recarga y
     const { state } = await vite.ssrLoadModule("/src/game/state.js");
     const { loadProgress } = await vite.ssrLoadModule("/src/game/progress.js");
     const { WORLD2D: world } = await vite.ssrLoadModule("/src/world2d/index.js");
-    const { checkVisit, achievement } = await vite.ssrLoadModule("/src/game/port.js");
-    const { faroLevel, fromFaro } = await vite.ssrLoadModule("/src/game/faroWalk.js");
+    const { checkVisit, achievement, finishIntro } = await vite.ssrLoadModule("/src/game/port.js");
+    const { faroLevel, fromFaro, inviteToDrive } = await vite.ssrLoadModule("/src/game/faroWalk.js");
     const { LIGHTHOUSE } = await vite.ssrLoadModule("/src/domain/stairLifts.js");
     const [x, y] = fromFaro(...LIGHTHOUSE.top);
     const walk = { place: "faro", phase: "walking", actor: { x, y }, host: {}, greeting: "hello", faroZ: faroLevel() };
@@ -149,10 +168,36 @@ test("el motor real guarda sello y saldo juntos y respeta la pausa, la recarga y
     const last = writes.at(-1);
     assert.equal(last.coins, 25);
     assert.equal(last.port.entries.faro.status, "rewarded");
+    assert.equal(last.port.intro, "drive");
+    assert.equal(state.portPrize.photo.date, last.port.entries.faro.completedAt);
+    inviteToDrive(walk);
+    assert.equal(walk.greeting, "drive");
+    assert.equal(walk.host.id, "piri");
+    assert.equal(walk.host.z, walk.faroZ);
+    assert.equal(walk.host.x, state.portPrize.photo.actor.x);
+    assert.equal(walk.host.y, state.portPrize.photo.actor.y);
+    assert.deepEqual(walk.actor, { x, y });
     state.progress = loadProgress();
+    assert.equal(state.progress.port.intro, "drive");
+    finishIntro();
+    assert.equal(loadProgress().port.intro, "done");
+    walk.greeting = null;
     state.portPrize = null;
     checkVisit();
     assert.equal(state.portPrize, null, "no hay otra animación después de recargar");
+    walk.revisit = true;
+    const count = writes.length;
+    walk.faroZ = faroLevel();
+    checkVisit();
+    assert.equal(walk.greeting, null);
+    walk.faroZ = faroLevel() + FLOOR_M;
+    checkVisit();
+    assert.equal(walk.greeting, "drive");
+    assert.equal(state.portPrize, null);
+    assert.equal(writes.length, count, "practicar no puede cambiar el progreso ni el saldo");
+    assert.equal(state.progress.coins, 25);
+    assert.equal(state.progress.port.xp, 50);
+    assert.equal(state.progress.port.entries.faro.completedAt, last.port.entries.faro.completedAt);
     state.parkWalk = null;
     state.p = world.landmarkById("balneario");
     checkVisit();

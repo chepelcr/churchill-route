@@ -1,7 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { getLang, useT } from "../i18n/index.js";
 import { state } from "../game/state.js";
-import { study } from "../app/phaseZero.js";
+import { getPhoto } from "../game/photos.js";
+import { usePhotoUrl } from "./usePhotoUrl.js";
 import { localBook } from "../game/port.js";
 import { achievements, earned, levelOf, levelSize, stamps } from "../domain/port.js";
 import { AvatarHead } from "./avatar/PixelAvatar.jsx";
@@ -33,22 +34,22 @@ export function PassportIcon() {
 
 export function Greeting({ onDrive, onClose }) {
   const t = useT(), walk = state.parkWalk;
+  const driving = walk.greeting === "drive";
+  const returned = earned(localBook(), "faro");
   const follow = () => {
     walk.greeting = null;
     walk.actor.ang = walk.cameraFacing;
   };
-  const skip = () => { study?.port("skip"); onDrive(); };
   return <section className="port-talk" role="dialog" aria-labelledby="port-hello" data-step={walk.greeting}>
     <span className="port-speaker">{t("port.host")}</span>
     <div className="port-words">
-      <h2 id="port-hello">{t("port.hello", { name: state.player?.name })}</h2>
-      <p>{t(localBook().xp ? "port.return" : "port.invite")}</p>
+      <h2 id="port-hello">{t(driving ? "port.success" : "port.hello", { name: state.player?.name })}</h2>
+      <p>{t(driving ? "port.lesson" : walk.revisit ? "port.revisit" : returned ? "port.return" : "port.invite")}</p>
     </div>
     <div className="port-decide">
-      <button className="btn gold" onClick={follow}>{t("port.start")}</button>
-      <button className="port-link" onClick={skip}>{t("port.drive")}</button>
+      <button className="btn gold" onClick={driving ? onDrive : follow}>{t(driving ? "port.drive" : returned && !walk.revisit ? "port.walk" : "port.start")}</button>
     </div>
-    <button className="port-close" aria-label={t("port.home")} title={t("port.home")} onClick={onClose}>×</button>
+    {!driving && <button className="port-close" aria-label={t("port.home")} title={t("port.home")} onClick={onClose}>×</button>}
   </section>;
 }
 
@@ -62,7 +63,7 @@ export function PortNotice() {
 }
 
 // El mismo emblema náutico en la tapa y como marca de agua del papel.
-function Emblem() {
+export function Emblem() {
   return <svg viewBox="0 0 120 120" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
     <circle cx="60" cy="60" r="55"/><circle cx="60" cy="60" r="51" strokeDasharray="1 3"/>
     <path d="M60 13v11m0 72v11M13 60h11m72 0h11M27 27l8 8m50 50 8 8M27 93l8-8m50-50 8-8"/>
@@ -112,57 +113,123 @@ function Ink({ place, index, date, fresh }) {
   </div>;
 }
 
-function Pages({ book, player, stamp, badges }) {
+function VisitPrint({ item, date, fresh }) {
+  const t = useT();
+  const [photo, setPhoto] = useState();
+  const url = usePhotoUrl(photo);
+  useEffect(() => {
+    let active = true;
+    // En el primer cuadro la escritura de la captura puede seguir en curso.
+    const snap = state.portPrize?.photo;
+    const result = snap?.date === date && snap.ready ? snap.ready : getPhoto(date);
+    result.catch(() => null).then(row => {
+      if (!active) return;
+      // Incluso si no queda espacio para guardarla, revelar la toma actual.
+      if (!row && snap?.date === date && snap.failedBlob) row = { stamp: snap.stamp, blob: snap.failedBlob };
+      setPhoto(row?.stamp === item.id ? row : null);
+    });
+    return () => { active = false; };
+  }, [item, date]);
+  // Reservar el papel desde que se abre la libreta para que el sello caiga
+  // en la esquina aunque la captura aún se esté guardando.
+  return <div className="port-memory" data-fresh={fresh}>
+    {(url || (fresh && photo !== null)) && <figure>
+      {url && <img src={url} alt={t(item.title)}/>}
+      <figcaption>{t(item.title)}</figcaption>
+    </figure>}
+    <Ink place={item} index={stamps.indexOf(item)} date={date} fresh={fresh}/>
+  </div>;
+}
+
+// Cada visita ocupa un espacio al imprimirla. Nunca se dibujan destinos
+// pendientes. Si llega un premio, abrir la hoja que va a recibirlo.
+export function Collection({ book, stamp, badges = false }) {
   const t = useT();
   const places = stamps.filter(place => earned(book, place.id))
     .sort((a, b) => book.entries[a.id].completedAt - book.entries[b.id].completedAt);
   const found = achievements.filter(item => earned(book, item.id));
-  return <div className="port-spread">
-    <div className="port-paper port-right">
-      <div className="port-watermark"><Emblem/></div>
-      <div className="port-caption">
-        <b>{t(badges ? "port.badges" : "port.stamps")}</b>
-        <small>{badges ? found.length : places.length} / {badges ? achievements.length : stamps.length}</small>
-      </div>
-      {badges ? <div className="port-badges">
-        {found.map(item => <div key={item.id}>★ {t(item.title)} <b>+{item.reward.xp} XP</b></div>)}
-      </div> : <div className="port-stamps">
-        {places.map(item => <div key={item.id} className="port-space">
-          <Ink place={item} index={stamps.indexOf(item)} date={book.entries[item.id].completedAt} fresh={stamp === item}/>
-        </div>)}
-      </div>}
-      {!(badges ? found : places).length && <p className="port-hint">{t("port.hint")}</p>}
-      <div className="port-folio">{t("port.region")} · {badges ? "03" : "02"}</div>
+  const [page, setPage] = useState(() => stamp ? Math.max(0, places.indexOf(stamp)) : 0);
+  const [fresh, setFresh] = useState(!!stamp);
+  function turn(next) { setFresh(false); setPage(next); }
+  const item = places[page];
+  const many = places.length > 1;
+  return <>
+    <div className="port-watermark"><Emblem/></div>
+    <div className="port-caption">
+      <b>{t(badges ? "port.badges" : "port.stamps")}</b>
+      <small>{badges ? found.length : places.length} / {badges ? achievements.length : stamps.length}</small>
     </div>
-    <div className="port-leaf">
-      <div className="port-cover" aria-hidden="true">
-        <strong>{t("port.country")}</strong><Emblem/><b>{t("port.book")}</b><small>{t("port.city")}</small>
+    {badges ? <div className="port-badges">
+      {found.map(item => <div key={item.id}>★ {t(item.title)} <b>+{item.reward.xp} XP</b></div>)}
+    </div> : <div className="port-stamps" key={page}>
+      {item && <VisitPrint item={item} date={book.entries[item.id].completedAt} fresh={fresh && item === stamp}/>}
+    </div>}
+    {!(badges ? found : places).length && <p className="port-hint">{t("port.hint")}</p>}
+    <div className="port-folio" aria-live="polite">
+      {!badges && many && <button disabled={!page} aria-label={t("port.prev")} onClick={() => turn(page - 1)}>‹</button>}
+      {badges ? t("port.region") : t("port.page", { n: page + 1 })}
+      {!badges && many && <button disabled={page + 1 >= places.length} aria-label={t("port.next")} onClick={() => turn(page + 1)}>›</button>}
+    </div>
+  </>;
+}
+
+export function Spread({ left, children, opening = true }) {
+  const t = useT();
+  return <div className="port-scene">
+    <div className={"port-spread" + (opening ? "" : " already-open")}>
+      <div className="port-paper port-right">{children}</div>
+      <div className="port-leaf">
+        <div className="port-cover" aria-hidden="true">
+          <strong>{t("port.country")}</strong><Emblem/><b>{t("port.book")}</b><small>{t("port.city")}</small>
+        </div>
+        <div className="port-paper port-left">{left}</div>
       </div>
-      <div className="port-paper port-left"><Identity player={player} book={book}/></div>
     </div>
   </div>;
 }
 
-export function Passport({ player, stamp, onClose, onWelcome, onDrive, unavailable }) {
+// En las hojas interiores, Esc vuelve una página sin reanudar la partida.
+// El diálogo de un premio o del taller conserva su propia tecla de cierre.
+export function useBookBack(onBack) {
+  useEffect(() => {
+    if (!onBack) return;
+    function back(e) {
+      if (e.key !== "Escape" || e.target.closest?.("dialog") || e.repeat) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onBack();
+    }
+    window.addEventListener("keydown", back, true);
+    return () => window.removeEventListener("keydown", back, true);
+  }, [onBack]);
+}
+
+export function BookSheet({ className, children }) {
+  return <div className="port-desk">
+    <div className="port-scene">
+      <div className={"page-card port-paper port-wide " + className}>{children}</div>
+    </div>
+  </div>;
+}
+
+export function Passport({ player, stamp, onClose, onWelcome, onDrive }) {
   const ref = useRef(null), t = useT(), book = localBook();
-  const [badges, setBadges] = useState(false);
   useEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
     return () => dialog.close();
   }, []);
   return <dialog ref={ref} className="port-book" aria-label={t("port.book")} data-award={!!stamp}
-    onCancel={onClose} onKeyDown={e => e.stopPropagation()}>
-    <div className="port-scene">
-      <Pages book={book} player={player} stamp={stamp} badges={badges}/>
-    </div>
+    onCancel={e => { e.preventDefault(); onClose(); }} onKeyDown={e => e.stopPropagation()}>
+    <Spread left={<Identity player={player} book={book}/>}>
+      <Collection book={book} stamp={stamp}/>
+    </Spread>
     <footer>
       {stamp ? <div className="port-win" role="status"><b>{t("port.stamped")} · {t(stamp.title)}</b><Reward item={stamp}/></div>
-        : unavailable ? <span role="status">{t("port.unavailable")}</span>
-        : <button className="port-link port-browse" onClick={() => setBadges(!badges)}>{t(badges ? "port.stamps" : "port.badges")}</button>}
-      {onWelcome && <button className="port-link" onClick={onWelcome}>{t("port.replay")}</button>}
+        : <span role="status">{t("port.unavailable")}</span>}
+      {onWelcome && <button className="port-link" onClick={onWelcome}>{t("port.retry")}</button>}
       {onDrive && <button className="btn gold port-drive" onClick={onDrive}>{t("port.drive")}</button>}
-      <button className="btn secondary port-close" onClick={onClose}>{t(stamp ? onDrive ? "port.walk" : "port.resume" : "settings.back")}</button>
+      <button className="btn secondary port-close" onClick={onClose}>{t(stamp ? "port.resume" : "settings.back")}</button>
     </footer>
   </dialog>;
 }

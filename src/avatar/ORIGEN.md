@@ -25,6 +25,11 @@ token hasta para un paquete público, y así el juego se arma en cualquier lado 
 
 ## Para traer uno nuevo
 
+El juego aplica `patches/avatar-pose.patch` con pnpm. Añade la llamada opcional a
+`adjustPose` después del paso y antes de que las manos sujeten objetos. Los gestos
+de Piri y de la feria viven en `gestures.js`. Al actualizar el paquete, comprobar
+si la capa ya ofrece ese punto de extensión y retirar el parche cuando lo haga.
+
 1. En el paquete: el cambio, `pnpm test && pnpm build`, subir la versión y `pnpm pack`.
 2. Aquí: copiar el `.tgz` a `vendor/` con su versión, `pnpm add ./vendor/tsuru-design-system-<versión>.tgz`, y actualizar
    `avatars.json → source` y este archivo.

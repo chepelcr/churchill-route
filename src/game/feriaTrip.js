@@ -59,8 +59,9 @@ export function sitDown(who, ride, stand, F, k, from) {
   const u = [up[0] * e, up[1] * e, mix(1, up[2], e)], l = hypot(...u) || 1;
   return {
     basis: k >= 1 ? { f, up } : { f: [cos(a), sin(a), 0], up: u.map((n) => n / l) },
-    rider: { seated: smooth((e - (hop ? 0.35 : 0)) / (hop ? 0.65 : 0.95)), swing: hop ? sin(e * Math.PI) * 0.6 : 0, bench: !F.astride },
-    reach: k > 0.8 ? RIDES.hands : null,
+    rider: { seated: smooth((e - (hop ? 0.35 : 0)) / (hop ? 0.65 : 0.95)), swing: hop ? sin(e * Math.PI) * 0.6 : 0,
+      bench: !F.astride, armLift: k === 1 ? F.armLift : 0 },
+    reach: k > 0.8 ? F.reach ?? null : null,
   };
 }
 export const headingOf = (ride, a, b) => atan2(b[1] - a[1], b[0] - a[0]) + ride.rot;

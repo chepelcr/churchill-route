@@ -1,0 +1,7 @@
+diff --git a/dist/avatar3d-three.js b/dist/avatar3d-three.js
+--- a/dist/avatar3d-three.js
++++ b/dist/avatar3d-three.js
+@@ -350,2 +350,3 @@
+       Ee(Q, Be, a, { rider: e.rider, seated: e.seated || !!e.chair, arms: e.arms, ph: e.ph, feet: $e, reach: e.reach }), a.scale = null;
++      e.adjustPose?.(a, e);
+       const Ie = (t.dist || 0) / l;

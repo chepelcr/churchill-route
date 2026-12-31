@@ -941,6 +941,7 @@ export function drawParkWalk(walk, p, veh) {
   const seated = walk.progress < 0.12;
   if (!walk.direct) paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
   const trip = walk.visit?.feria ? walk.visit : null;
+  const kart = walk.play?.kind === "kart" ? walk.play.kart : null;
   // desde tu asiento no te ves a vos: la cámara está en tus ojos
   if (seated || (walk.photo && !walk.photo.subject) || (trip?.inside > 0.8 && !trip.drive) || walk.eyeInside) return;
   // El aspecto del caminante puede cambiar al equiparse o al soltar el tambor.
@@ -962,9 +963,11 @@ export function drawParkWalk(walk, p, veh) {
   if (SK?.avatar && avatar) personShadow(walk.actor.x, walk.actor.y, Math.max(0, walk.footHeightM || 0));
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
     x: H ? H.x : walk.actor.x, y: H ? H.y : walk.actor.y, facing: walk.actor.ang, baseM: H ? walk.footHeightM - hop.z + H.z : walk.footHeightM, gait: walk.gaitState, basis: H ? H.basis : trip?.basis,
-    seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
-    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph ?? walk.armsPh, ...(walk.play?.kind === "kart" ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM } : {}),
-    reach: walk.play?.kind === "kart" ? kartGrips(walk.play.kart) : walk.visit?.reach ? { ...playing, ...walk.visit.reach, hold: walk.visit.reach.L ? null : playing?.hold } : walk.transfer?.reach || playing,
+    seated: !!chair && !trip?.rider, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
+    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph ?? walk.armsPh,
+    ...(kart ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM, baseAt: [kart.x, kart.y] } : {}),
+    reach: kart ? kartGrips(kart) : trip ? trip.reach
+      : walk.visit?.reach ? { ...playing, ...walk.visit.reach, hold: walk.visit.reach.L ? null : playing?.hold } : walk.transfer?.reach || playing,
   })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d(walk.actor, {

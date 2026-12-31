@@ -88,7 +88,7 @@ export function cableway(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t,
   for (let i = 0; i < seatCount("cableway", V); i++) {
     if (i === M.mine || !occupied("cableway", V, i, M)) continue;
     const F = seatFrame("cableway", V, rM, M, i);
-    R.at(F.p[2] + 1, () => crew.sit(R, `gondola${i}`, V.person, F, { guest: M.seats?.[i], arms: null }));
+    R.at(F.p[2] + 1, () => crew.sit(R, `gondola${i}`, V.person, F, { guest: M.seats?.[i] }));
   }
 }
 // la misma pieza corrida `dx` a lo largo: la puerta se arma desde su bisagra

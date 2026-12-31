@@ -29,12 +29,12 @@ function drum(R, u, v, z0, z1, r0, r1, side, top, n = 16) {
   band(R, A, B, side); if (top) R.poly(B, top);
 }
 // la gente de un juego, cada quien en su plaza (`game/feriaMotion.js`); la tuya (`M.mine`) la ocupás vos
-function riders(R, form, V, rM, M, crew, t) {
+function riders(R, form, V, rM, M, crew) {
   if (R.shadow || !crew) return;
   for (let i = 0; i < seatCount(form, V); i++) {
     if (i === M.mine || !occupied(form, V, i, M)) continue;
     const F = seatFrame(form, V, rM, M, i);
-    R.at(F.p[2] + 1, () => crew.sit(R, `${form}${i}`, V.person, F, { guest: M.seats?.[i], arms: Math.sin(t * 0.9 + i * 2.4) > 0.1 ? "raised" : null }));
+    R.at(F.p[2] + 1, () => crew.sit(R, `${form}${i}`, V.person, F, { guest: M.seats?.[i] }));
   }
 }
 
@@ -67,7 +67,7 @@ export function tagada(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nul
     const q = door + e * Math.PI / n, H = hinge(inside(F, { ...rad, p: D(q, r * 1.02, 0) }), [0, 0, 0], -e, -1, doorK(M, 0));
     piece(R, `tagada:hoja:${rM}`, H, (R) => R.at(0.6, () => { R.box(leaf / 2, 0, 0.05, V.rimM, leaf - 0.05, 0.07, pick([].concat(I.rim), 0)); R.line([[0, 0, V.rimM + 0.12], [leaf - 0.04, 0, V.rimM + 0.12]], 0.14, I.rail); }));
   }
-  riders(R, "tagada", V, rM, M, crew, t);
+  riders(R, "tagada", V, rM, M, crew);
 }
 
 /** EL PULPO: ocho brazos de cuello de cisne que salen bajos de la columna, hacen un arco y se vuelven a parar en la punta con
@@ -132,7 +132,7 @@ export function octopus(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nu
     // Así se puede girar hacia la salida sin cruzar su recorrido.
     piece(R, "pulpo:puerta", hinge(car, hx, 1, -1, doorK(M, i), Math.PI), (R) => R.at(0.3, () => { for (let i = 0; i < n; i++) if (gap(i)) side(R, i, (p) => [p[0] - hx[0], p[1] - hx[1], p[2] - hx[2]]); }));
   }
-  riders(R, "octopus", V, rM, M, crew, t);
+  riders(R, "octopus", V, rM, M, crew);
   // la cabeza: el globo a gajos con sus bombillos, y los dos ojos hacia donde gira despacio
   const hr = V.headM, look = Math.PI / 2 + Math.sin(t * 0.5) * 0.7, hc = [0, 0, mast + hr * 0.8];
   R.at(mast + hr * 2.2, () => {
@@ -199,7 +199,7 @@ export function swings(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = nul
       R.line([[V.lapM, -hw, -0.3], [V.lapM, hw, -0.3]], 0.07, I.trim);
     }));
   }
-  riders(R, "swings", V, rM, M, crew, t);
+  riders(R, "swings", V, rM, M, crew);
 }
 
 /** LOS CHOCONES: la pista de acero con su borde de hule, el marco de tubos que sostiene la red electrificada, y los carritos

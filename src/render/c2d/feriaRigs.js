@@ -167,7 +167,7 @@ function hammer(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null }) {
     for (const e of [1, -1]) piece(R, `martillo:cabina:${k}:${e}`, hammerHalf(V, C, e), (R) => hammerCab(R, V, ink, light, e > 0 ? side : -side));
     // una puerta por fila, del lado de su plataforma: son dos filas para adelante y dos para atrás
     hammerDoors(V).forEach((D, row) => { for (const e of [1, -1]) piece(R, `martillo:puerta:${k}:${row}`, hinge(hammerHalf(V, C, e), [D[1], (e > 0 ? side : -side) * V.cabM[1] / 2, 0.3 - V.cabM[2] / 2], -1, e > 0 ? side : -side, doorK(M, k * per / 2 + row * 2 + (e > 0 ? 0 : 1))), (R) => hammerDoor(R, V, ink, D)); });
-    for (let i = k * per; i < (k + 1) * per; i++) if (occupied("hammer", V, i, M) && i !== M.mine) R.at(C.p[2], () => crew?.sit(R, `m${i}`, V.person, seatFrame("hammer", V, rM, M, i), { guest: M.seats?.[i], arms: Math.sin(t * 0.8 + i) > 0.2 ? "raised" : null }));
+    for (let i = k * per; i < (k + 1) * per; i++) if (occupied("hammer", V, i, M) && i !== M.mine) R.at(C.p[2], () => crew?.sit(R, `m${i}`, V.person, seatFrame("hammer", V, rM, M, i), { guest: M.seats?.[i] }));
   });
 }
 /** Un brazo entero en el marco de su eje: abajo (-z) va la cabina, arriba el contrapeso y su rótulo. */
@@ -360,7 +360,7 @@ function swingboat(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null })
     const w = SHIP_DOOR[1] - SHIP_DOOR[0], a = shipDeck(V, rM, SHIP_DOOR[0]);
     piece(R, "barco:puerta", hinge(F, [SHIP_DOOR[0], s * (a.half + 0.03), a.z], 1, s, doorK(M, 0, s)), (R) => R.at(0.5, () => { R.box(w / 2, 0, 0.02, V.railM, w - 0.05, 0.08, I.hull); R.line([[0.03, 0, V.railM], [w - 0.03, 0, V.railM]], 0.14, I.trim); }));
   }
-  for (let i = 0; i < V.benches * 2; i++) if (occupied("swingboat", V, i, M) && i !== M.mine) R.at(F.p[2] + 0.6, () => crew?.sit(R, `b${i}`, V.person, seatFrame("swingboat", V, rM, M, i), { guest: M.seats?.[i], arms: Math.sin(t * 0.9 + i * 1.7) > 0 ? "raised" : null }));
+  for (let i = 0; i < V.benches * 2; i++) if (occupied("swingboat", V, i, M) && i !== M.mine) R.at(F.p[2] + 0.6, () => crew?.sit(R, `b${i}`, V.person, seatFrame("swingboat", V, rM, M, i), { guest: M.seats?.[i] }));
 }
 
 /** LA TÓMBOLA: el mostrador, su tablero de premios atrás, y la rueda de la fortuna sobre el tablero,

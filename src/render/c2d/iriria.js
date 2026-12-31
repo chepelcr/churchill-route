@@ -540,7 +540,7 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
   for (let i = 0; i < seatCount("coaster", V); i++) {
     if (i === M.mine || !occupied("coaster", V, i, M)) continue;
     const F = seatFrame("coaster", V, rM, M, i);
-    R.at(F.p[2] + 1, () => crew.sit(R, `coaster${i}`, V.person, F, { guest: M.seats?.[i], arms: sin(t * 0.9 + i * 2.4) > 0.1 ? "raised" : null }));
+    R.at(F.p[2] + 1, () => crew.sit(R, `coaster${i}`, V.person, F, { guest: M.seats?.[i] }));
   }
 }
 

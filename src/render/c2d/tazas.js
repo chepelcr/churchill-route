@@ -146,7 +146,7 @@ export function teacups(R, { rM, t, ph, V, crew, M = steady(V, t, ph), night = 0
   if (!R.shadow && crew) for (let i = 0; i < seatCount("teacups", V); i++) {
     if (i === M.mine || !occupied("teacups", V, i, M)) continue;
     const F = seatFrame("teacups", V, rM, M, i);
-    R.at(F.p[2] + 1, () => crew.sit(R, `teacups${i}`, V.person, F, { guest: M.seats?.[i], arms: sin(t * 0.9 + i * 2.4) > 0.5 ? "raised" : null }));
+    R.at(F.p[2] + 1, () => crew.sit(R, `teacups${i}`, V.person, F, { guest: M.seats?.[i] }));
   }
   pour(R, V, D, t, night);
 }

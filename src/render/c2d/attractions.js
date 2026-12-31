@@ -64,7 +64,8 @@ import { isleOf } from "../../domain/isle.js";
  */
 export function seatedAvatar(R, F, m = {}) {
   const [x, y] = R.ground(F.p[0], F.p[1]), c = Math.cos(R.rot), s = Math.sin(R.rot), w = ([a, b, h]) => [a * c - b * s, a * s + b * c, h];
-  return { x, y, baseAt: R.ground(0, 0), baseM: F.p[2], facing: 0, basis: { f: w(F.f), up: w(F.up) }, rider: { seated: 1, swing: 0, bench: !F.astride }, ...m };
+  return { x, y, baseAt: R.ground(0, 0), baseM: F.p[2], facing: 0, basis: { f: w(F.f), up: w(F.up) },
+    rider: { seated: 1, swing: 0, bench: !F.astride, armLift: F.armLift }, reach: F.reach, ...m };
 }
 function crewOf(A) {
   const lookOf = (role, person) => (person.performer && performerLook(person.performer)) || lookFor(person.wardrobe, `${A.id}:${role}`);
@@ -74,7 +75,8 @@ function crewOf(A) {
     sit(R, role, person, F, m = {}) {
       const SK = sink3d(), look = m.guest?._avatar;
       if (R.shadow || !person) return false;
-      if (!SK) return F.up[2] > 0.6 && this.place(R, role, person, F.p[0], F.p[1], F.p[2], Math.atan2(F.f[1], F.f[0]), { seated: true, arms: m.arms, look });
+      if (!SK) return F.up[2] > 0.6 && this.place(R, role, person, F.p[0], F.p[1], F.p[2], Math.atan2(F.f[1], F.f[0]),
+        { seated: true, arms: F.armLift == null ? null : "ride", ph2d: F.armLift, reach: F.reach, look });
       return !!SK.avatar && SK.avatar((A._crew ??= {})[role] ??= {}, look || lookOf(role, person), seatedAvatar(R, F, m));
     },
     place(R, role, person, u, v, z, face, m = {}) {
@@ -92,7 +94,7 @@ function crewOf(A) {
       const base = R.P(u, v, 0), lean = (h) => { const p = R.P(u, v, h); return [p[0] - base[0], p[1] - base[1]]; };
       return paintAvatarSprite(R.g, look, {
         x: base[0], y: base[1], facing: R.rot + face, lean, floorZ: z + (person.dance ? 0 : m.bob || 0), heightM: ACTORS_REG.person3d.topM,
-        ppm: R.ppm, moving: false, seated: !!m.seated, arms: person.dance || m.arms, ph: m.beat || m.ph2d || 0,
+        ppm: R.ppm, moving: false, seated: !!m.seated, arms: person.dance || m.arms, reach: m.reach, ph: m.beat || m.ph2d || 0,
       });
     },
   };

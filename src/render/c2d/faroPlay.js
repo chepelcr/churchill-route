@@ -58,7 +58,7 @@ function kartBody(R, ink) {
   R.box(0.88, 0, 0.12, 0.3, 0.24, 1.05, ink); R.box(0.66, 0, 0.17, 0.42, 0.34, 0.42, ink); R.box(0.6, 0, 0.42, 0.47, 0.24, 0.3, PLATE);   // la trompa con su número
   for (const e of [-1, 1]) { R.box(0, e * 0.52, 0.12, 0.32, 0.86, 0.2, ink); R.box(0, e * 0.52, 0.32, 0.35, 0.8, 0.14, PLATE); }
   R.box(-0.96, 0, 0.18, 0.3, 0.09, 1.15, DARK);
-  R.box(-0.2, 0, 0.17, 0.24, 0.46, 0.46, SEAT); R.obox([-0.46, 0, 0.47], [0.04, 0, 0], [0, 0.22, 0], [-0.09, 0, 0.28], SEAT);
+  R.box(-K.seatBackM / Z, 0, 0.17, K.seatM / Z, 0.46, 0.46, SEAT); R.obox([-0.46, 0, 0.47], [0.04, 0, 0], [0, 0.22, 0], [-0.09, 0, 0.28], SEAT);
   for (const e of [-1, 1]) R.box(-0.24, e * 0.24, 0.2, 0.42, 0.42, 0.05, SEAT);
   R.box(-0.68, 0.2, 0.17, 0.5, 0.32, 0.3, STEEL); R.box(-0.68, -0.22, 0.17, 0.34, 0.26, 0.24, ENGINE);
   R.line([[0.55, 0, 0.3], [0.24, 0, 0.62]], 0.04, STEEL);
@@ -67,7 +67,11 @@ function kartBody(R, ink) {
 const WHEEL = { at: [0.22 * Z, 0, 0.64 * Z], rM: 0.17 * Z, tubeM: 0.035 * Z, tiltDeg: 43.8 }, WHEEL_K = 1.3;
 /** Las manos de quien maneja el kart, en el volante y girando con él. */
 export const kartGrips = (k) => toReach(wheelGrips(WHEEL.at, WHEEL, k.wheel * WHEEL_K), [-K.seatBackM, 0, 0]);
-function steer(R) { for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU; R.line([on(0.17, a, 0), on(0.17, b, 0)], 0.035, RUBBER); } R.line([on(0.17, 0, 0), on(0.17, Math.PI, 0)], 0.03, RUBBER); }
+function steer(R) {
+  const point = (a) => on(WHEEL.rM, a, 0);
+  for (let i = 0; i < 12; i++) R.line([point(i / 12 * TAU), point((i + 1) / 12 * TAU)], WHEEL.tubeM, RUBBER);
+  R.line([point(0), point(Math.PI)], 0.03 * Z, RUBBER);
+}
 function wheel(R, w) { const r = 0.2, n = 14; for (let i = 0; i < n; i++) { const a = i / n * TAU, b = (i + 1) / n * TAU, p = (q, k, y) => [Math.cos(q) * k, y, Math.sin(q) * k]; R.poly([p(a, r, -w), p(b, r, -w), p(b, r, w), p(a, r, w)], i % 2 ? RUBBER : TREAD); for (const y of [-w, w]) { R.poly([p(a, r, y), p(b, r, y), p(b, 0.1, y), p(a, 0.1, y)], RUBBER); R.poly([p(a, 0.1, y), p(b, 0.1, y), [0, y, 0]], i % 7 ? STEEL : DARK); } } }
 /** Un kart en su marco: la carrocería, las cuatro llantas, el volante y la luz de freno. */
 export function paintKart(R, k) {
@@ -76,8 +80,10 @@ export function paintKart(R, k) {
     const a = turns ? k.wheel * 0.42 : 0, c = Math.cos(a), s = Math.sin(a), q = -k.roll, cq = Math.cos(q), sq = Math.sin(q);
     piece(R, `faro:rueda:${turns ? "del" : "tras"}`, { p: [u * Z, v * Z, 0.2 * Z], f: [c * cq, s * cq, sq], s: [-s, c, 0], up: [-c * sq, -s * sq, cq] }, (R) => R.at(0.4 * Z, () => wheel(big(R, Z), turns ? 0.09 : 0.13)));
   }
-  const q = k.wheel * WHEEL_K, n = [-0.72, 0, 0.69], w = [0.69, 0, 0.72], c = Math.cos(q), s = Math.sin(q);
-  piece(R, "faro:timon", { p: [0.22 * Z, 0, 0.64 * Z], f: [w[0] * c, s, w[2] * c], s: [-w[0] * s, c, -w[2] * s], up: n }, (R) => R.at(0.6 * Z, () => steer(big(R, Z))));
+  const q = k.wheel * WHEEL_K, c = Math.cos(q), s = Math.sin(q);
+  const tilt = WHEEL.tiltDeg * Math.PI / 180, x = Math.sin(tilt), z = Math.cos(tilt);
+  piece(R, "faro:timon", { p: WHEEL.at, f: [x * c, s, z * c], s: [-x * s, c, -z * s], up: [-z, 0, x] },
+    (R) => R.at(WHEEL.at[2], () => steer(R)));
   // la luz de freno
   if (k.brake) for (const e of [-1, 1]) R.at(0.5 * Z, () => R.box(-1.01 * Z, e * 0.42 * Z, 0.2 * Z, 0.27 * Z, 0.04 * Z, 0.16 * Z, BRAKE));
 }

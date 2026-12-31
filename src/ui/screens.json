@@ -734,11 +734,6 @@
           "note": "el aparato no deja guardar: el nombre dura la sesión, y se dice una vez"
         },
         {
-          "id": "saveName",
-          "region": "actions",
-          "when": "editingName"
-        },
-        {
           "id": "next",
           "region": "actions",
           "when": "firstTime"

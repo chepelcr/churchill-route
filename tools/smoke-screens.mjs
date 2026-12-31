@@ -107,7 +107,8 @@ if (await screen() !== "avatar") fail("profile (bienvenida): «Siguiente» no ab
 report.push("profile (bienvenida)");
 
 // ---- el editor del personaje ------------------------------------------------
-await seen(".avatar-tab", 9, "avatar.tabs: las nueve categorías");
+const categories = await seen(".avatar-tab", 10, "avatar.tabs: las diez categorías");
+if (await count("#avatar-tab-holder")) fail("avatar: el alta ya pidió los datos del titular");
 await seen(".avatar-editor-stage canvas", 1, "avatar.stage");
 // abre en 3D: el dado se compara en el dibujo plano, que no gira ni respira
 await click(".avatar-editor-stage ~ * .tool-pill[aria-pressed], .tool-pill[aria-pressed='true']");
@@ -119,7 +120,7 @@ if (await stagePixels() === look0) fail("avatar: «Otro al azar» no cambió el 
 // NINGUNA CATEGORÍA DESBORDA LA PÁGINA en un teléfono acostado: lo que no cabe se desplaza en su cuadrícula.
 await page.setViewportSize({ width: 844, height: 390 });
 await page.waitForTimeout(300);
-for (let i = 0; i < 9; i++) {
+for (let i = 0; i < categories; i++) {
   await page.locator(".avatar-tab").nth(i).click();
   await page.waitForTimeout(250);
   const fits = await page.evaluate(() => {
@@ -162,9 +163,12 @@ if (await count(".profile-page .page-head button")) fail("profile: sin cuentas, 
 await seen(".profile-menu .btn", 3, "profile: biblioteca, ajustes y menú principal");
 await seen(".port-see", 1, "profile: ver sellos");
 await seen(".port-portrait .profile-avatar", 1, "profile: personaje en la hoja izquierda");
-await click(".profile-name-row .tool-pill");                 // editar el nombre
-await seen(".profile-name-input:not(.profile-age-input)", 1, "profile.edit: el nombre se edita ahí mismo");
-await click(".profile-name-actions .btn.secondary");         // cancelar
+if (await count(".profile-edit-avatar") !== 1 || await count(".port-owner button")) fail("profile: debe haber un único lápiz junto a la firma");
+await seen(".port-left .port-boat", 1, "profile: marca de agua en la hoja del titular");
+await click(".port-signature .profile-edit-avatar");
+await click("#avatar-tab-holder");
+await seen(".profile-name-input:not(.profile-age-input)", 1, "profile.edit: el nombre se edita en Titular");
+await click(".avatar-page .page-head .btn.secondary");
 // CANJEAR A MANO: un código que no existe lo dice; el de verdad da los pases una sola vez
 await click(".port-code");
 const redeem = async (code) => { await page.locator(".redeem input").fill(code); await click(".redeem .btn"); };

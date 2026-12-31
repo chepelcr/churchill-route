@@ -124,15 +124,15 @@ export function AvatarStage({ profile, direction = "front", motion = "idle", pla
 }
 
 /** La cabeza recortada, como la del retrato de Tsuru: para el círculo de la portada. */
-export function headSprite(profile) {
-  const full = composeAvatar(profile, { direction: "front" });
+export function headSprite(profile, direction = "front") {
+  const full = composeAvatar(profile, { direction });
   const cells = full.cells.slice(0, HEAD_ROWS + full.height - SPRITE_SIZE.height);
   return cropSprite({ ...full, cells, height: cells.length });
 }
 
-export function AvatarHead({ profile, size = 40, label }) {
+export function AvatarHead({ profile, size = 40, label, direction = "front" }) {
   const key = avatarKey(profile);
-  const sprite = useMemo(() => headSprite(profile), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sprite = useMemo(() => headSprite(profile, direction), [key, direction]); // eslint-disable-line react-hooks/exhaustive-deps
   const scale = Math.max(1, Math.floor(size / Math.max(sprite.width, sprite.height)));
   return <PixelCells sprite={sprite} scale={scale} label={label} className="avatar-head" />;
 }

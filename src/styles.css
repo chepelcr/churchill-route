@@ -1588,10 +1588,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 }
 .page-card .profile-main .btn-row { margin: 4px 0 0; }
 .profile-page .page-head { justify-content: center; }
-.profile-edit-avatar { flex: none; padding: 8px 26px; }
-.profile-name-row { display: flex; align-items: center; gap: 12px; max-width: 100%; }
-.profile-name-row .profile-name { min-width: 0; }
-.profile-name-row .tool-pill { flex: none; }
 .library-tile:hover { border-color: var(--lrc-lagoon-strong); }
 .library-tile:focus-visible { outline: 3px solid var(--lrc-lagoon-strong); outline-offset: 2px; }
 .library-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }

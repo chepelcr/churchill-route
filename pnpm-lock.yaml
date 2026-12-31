@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@chepelcr/tsuru-design-system@0.6.0': 95ef32f82d4ef5499477996beb44d187f1a42329a4b553d9756a526565c0a55d
+  '@chepelcr/tsuru-design-system@0.6.0': 05f2dac486310cc2151ae56f0bed18f9a14bba32f0fb8f21716571b518c1895c
 
 importers:
 
@@ -25,7 +25,7 @@ importers:
         version: 8.4.1
       '@chepelcr/tsuru-design-system':
         specifier: file:vendor/tsuru-design-system-0.6.0.tgz
-        version: file:vendor/tsuru-design-system-0.6.0.tgz(patch_hash=95ef32f82d4ef5499477996beb44d187f1a42329a4b553d9756a526565c0a55d)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.186.1)
+        version: file:vendor/tsuru-design-system-0.6.0.tgz(patch_hash=05f2dac486310cc2151ae56f0bed18f9a14bba32f0fb8f21716571b518c1895c)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.186.1)
       '@fontsource/bungee':
         specifier: ^5.2.7
         version: 5.2.7
@@ -2547,7 +2547,7 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@chepelcr/tsuru-design-system@file:vendor/tsuru-design-system-0.6.0.tgz(patch_hash=95ef32f82d4ef5499477996beb44d187f1a42329a4b553d9756a526565c0a55d)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.186.1)':
+  '@chepelcr/tsuru-design-system@file:vendor/tsuru-design-system-0.6.0.tgz(patch_hash=05f2dac486310cc2151ae56f0bed18f9a14bba32f0fb8f21716571b518c1895c)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(three@0.186.1)':
     dependencies:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)

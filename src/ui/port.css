@@ -88,21 +88,35 @@
   font: bold 1.55cqw var(--font-ui); text-transform: uppercase; color: var(--lrc-lagoon-muted);
 }
 .port-id { justify-content: flex-start; gap: 2.5cqw; }
-.port-photo {
+.port-photo, .port-portrait .profile-avatar.port-photo {
   width: 14cqw; height: 16cqw; flex: none; display: grid; grid-template-columns: minmax(0,1fr); place-items: center; overflow: hidden;
   background: repeating-linear-gradient(-40deg, var(--lrc-lagoon) 0 .46cqw, var(--lrc-lagoon-border) .5cqw .55cqw);
   border: .35cqw solid var(--lrc-ferry-white); outline: 1px solid var(--lrc-lagoon-border);
 }
 .port-photo .avatar-head { max-width: 12cqw; max-height: 14cqw; object-fit: contain; image-rendering: pixelated; }
 .port-owner { flex: 1; display: grid; grid-template-columns: minmax(0,1fr); gap: .7cqw; min-width: 0; }
-.port-owner strong { font-size: 3cqw; line-height: 1.04; overflow-wrap: anywhere; }
+.port-owner .profile-name { color: inherit; font: bold 3cqw/1.06 var(--font-body); overflow-wrap: anywhere; }
 .port-owner span { font: bold 1.95cqw var(--font-body); }
 .port-owner progress { width: 100%; accent-color: var(--lrc-lagoon-strong); height: 1.4cqw; }
 .port-signature { height: 5cqw; padding-left: 1.6cqw; border-bottom: 1px dotted var(--lrc-lagoon-muted); }
-.port-signature em { font: italic 3.2cqw Georgia, serif; transform: rotate(-5deg); color: var(--lrc-harbor-light); }
-.port-signature svg { width: 10cqw; flex-shrink: 0; opacity: .52; color: var(--lrc-papaya-ink); transform: rotate(16deg); }
+.port-signature em {
+  font: italic 3.2cqw Georgia, serif; transform: rotate(-5deg); color: var(--lrc-harbor-light);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.port-signature .profile-edit-avatar {
+  display: grid; flex: none; place-items: center; position: relative; padding: 0; margin-bottom: 1.4cqw;
+  width: clamp(28px, 5cqw, 38px); aspect-ratio: 1; border: 1px solid var(--lrc-lagoon-muted);
+  border-radius: 50%; background: var(--lrc-lagoon-text); color: var(--lrc-cream); cursor: pointer;
+  box-shadow: 0 0 0 2px var(--lrc-cream), 0 .35cqw .6cqw rgba(var(--abyss-rgb),.18);
+}
+.port-signature .profile-edit-avatar::after { content: ""; position: absolute; inset: -6px; }
+.port-signature .profile-edit-avatar:is(:focus-visible, :hover) { background: var(--lrc-harbor-light); }
+.port-signature .profile-edit-avatar svg { width: 54%; height: 54%; }
 .port-mrz { font: bold 2.04cqw/1.25 var(--font-ui); letter-spacing: .13em; white-space: nowrap; }
 .port-watermark { position: absolute; inset: 20%; opacity: .055; }
+.port-left .port-boat { inset: 5%; display: grid; place-items: center; color: var(--lrc-lagoon-text);
+  opacity: .085; pointer-events: none; transform: rotate(-12deg); z-index: -1; }
+.port-boat svg { width: 100%; height: 100%; }
 .port-stamps {
   position: absolute; inset: 18% 7% 14%; display: grid; place-items: center;
 }
@@ -189,29 +203,17 @@
 .port-desk .port-left, .port-desk .port-right { padding: 2.6cqw 3.5cqw; }
 .port-desk .port-heading, .port-desk .port-caption { font-size: 2.6cqw; line-height: 1.2; }
 .port-caption small { display: inline-flex; align-items: center; gap: .65cqw; font-size: max(11px,1.85cqw); }
-.port-portrait {
-  display: grid; grid-template-rows: minmax(0,1fr) auto; grid-template-columns: 1fr;
-  position: relative; gap: 1.1cqw; align-items: center; justify-content: center;
-  min-height: 0; flex: 1; padding: 1cqw 0; isolation: isolate;
-}
-.port-portrait .port-watermark { inset: 1% 12%; opacity: .09; z-index: -1; pointer-events: none; }
-.port-portrait .profile-avatar {
-  grid-column: 1 / -1; padding: 0; border: none; min-height: 0; touch-action: none;
-  background: radial-gradient(ellipse 24% 5% at 50% 94%, rgba(var(--shadow-rgb),.18), transparent);
-}
-.port-desk .profile-edit-avatar, .port-desk .tool-pill {
+.port-portrait { flex: none; display: grid; justify-items: center; gap: 1.1cqw; }
+.port-portrait .profile-avatar { padding: 0; border-radius: .35cqw; touch-action: none; cursor: grab; }
+.port-portrait .profile-avatar:active { cursor: grabbing; }
+.port-portrait .profile-avatar:focus-visible { outline: 2px solid var(--lrc-lagoon-text); }
+.port-desk .tool-pill {
   height: clamp(32px, 5cqw, 45px); min-height: 0; padding: 0 1.25cqw;
   font-size: clamp(11px, 1.7cqw, 16px); gap: .5cqw;
 }
-.port-desk .profile-name-row { justify-content: center; border-top: 1px dotted var(--lrc-lagoon-muted); padding-top: 1cqw; gap: 1.2cqw; }
-.port-desk .profile-name { font: bold 3.15cqw/1.12 Georgia, serif; color: var(--lrc-harbor-light); }
-.port-desk .profile-name-row .profile-note { flex: none; }
-.port-desk .profile-name-row .tool-pill { height: clamp(28px,4.5cqw,40px); }
 .port-desk .port-section { height: 100%; display: flex; flex-direction: column; animation: port-page .24s ease-out; }
-.port-level { display: flex; gap: 1.5cqw; align-items: center; font: 600 max(11px,1.85cqw) var(--font-ui); padding-top: 1.4cqw; }
-.port-level progress { flex: 1; min-width: 0; width: 0; accent-color: var(--lrc-lagoon-strong); }
 .port-choices, .port-form { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 1.1cqw; padding: 1cqw .2cqw; overflow-y: auto; touch-action: pan-y; }
-.port-row, .port-form .profile-name-actions { display: flex; flex-wrap: wrap; gap: 1cqw; }
+.port-row { display: flex; flex-wrap: wrap; gap: 1cqw; }
 .port-row > .btn, .port-form .btn { flex: 1 1 42%; min-width: 0; padding: .9cqw .5cqw; min-height: clamp(34px,6cqw,56px); font-size: clamp(11px,1.7cqw,16px); line-height: 1.2; gap: .6cqw; }
 .port-row .btn > svg { width: 2.7cqw; height: 2.9cqw; }
 .port-row .btn.secondary, .port-form .btn.secondary { background: color-mix(in srgb, var(--lrc-ferry-white) 68%, transparent); }
@@ -265,7 +267,6 @@
   .port-desk .port-section, .port-desk .port-wide, .port-stamps:not(:has(.fresh)) { animation: none; }
 }
 
-.port-portrait .profile-edit-avatar { justify-self: center; padding-inline: 3cqw; }
 .port-wide .avatar-tab.on { background: var(--lrc-lagoon-text); color: var(--lrc-cream); }
 .intro-host .avatar-head { max-width: 12vw; max-height: 13vh; object-fit: contain; }
 @media (max-height: 430px) {

@@ -33,11 +33,14 @@ try {
     const parts = Game.preloadParts();
     return parts.player === 1 && parts.three === 1;
   });
-  for (const [button, stage] of [[".title-tools .avatar-pill", ".profile-avatar"], [".profile-edit-avatar", ".avatar-editor-stage"]]) {
+  for (const [button, stage] of [[".title-tools .avatar-pill", ".profile-avatar"], [".port-signature .profile-edit-avatar", ".avatar-editor-stage"]]) {
     await page.locator(button).click();
     await page.waitForFunction((stage) => {
-      const canvas = document.querySelector(stage + " canvas.avatar-3d");
+      const canvas = document.querySelector(stage + " canvas");
       if (!canvas || canvas.width < 10 || canvas.height < 10) return false;
+      if (canvas.classList.contains("avatar-head")) {
+        return canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data.some((v, i) => i % 4 === 3 && v > 128);
+      }
       const gl = canvas.getContext("webgl2"), pixels = new Uint8Array(canvas.width * 4);
       gl.readPixels(0, Math.floor(canvas.height / 2), canvas.width, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       return pixels.some((v, i) => i % 4 === 3 && v > 128);
@@ -46,7 +49,7 @@ try {
   }
   assert.ok(await page.evaluate(() => window.delayed > 0));
   assert.deepEqual(errors, []);
-  console.log("Perfil y editor 3D listos con el worker detenido");
+  console.log("Retrato y editor 3D listos con el worker detenido");
 } finally {
   await browser.close();
 }

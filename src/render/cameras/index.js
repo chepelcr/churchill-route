@@ -113,6 +113,31 @@ export function gamePose(frame) {
   };
 }
 
+// Del mapa al hombro y de vuelta. El eje vertical de la pantalla y el
+// ojo se construyen juntos alrededor del punto de interés. Al cruzar ±π
+// se conserva el sentido elegido al empezar, aunque la cámara se acomode.
+export function doorPose(above, follow, focus, blend, walk) {
+  const north = Math.atan2(above.up[1], above.up[0]);
+  const [x, y, z] = sub3(metres(follow.aim), metres(follow.eye));
+  const delta = Math.atan2(y, x) - north;
+  const last = walk.doorTurn ?? 0;
+  const turn = last + Math.atan2(Math.sin(delta - last), Math.cos(delta - last));
+  walk.doorTurn = turn;
+  const yaw = north + turn * blend;
+  // Bajar primero y extender el brazo sólo hasta la distancia de paseo.
+  // Girar con el radio de la vista aérea barría varias cuadras de lado.
+  const arm = Math.hypot(x, y) * blend;
+  const height = lerp(-z, above.eye[2] - above.aim[2], (1 - blend) ** 3);
+  const pitch = Math.atan2(height, arm);
+  const c = Math.cos(yaw), s = Math.sin(yaw), h = Math.sin(pitch);
+  const settle = smooth(Math.max(0, (blend - .55) / .45));
+  const aim = lerp3(lerp3(above.aim, focus, smooth(Math.min(1, blend / .32))), follow.aim, settle);
+  return {
+    eye: [aim[0] - c * arm * ppm, aim[1] - s * arm * ppm, aim[2] + height],
+    aim, up: [c * h, s * h, Math.cos(pitch)], fovDeg: lerp(above.fovDeg, follow.fovDeg, blend),
+  };
+}
+
 /**
  * Cámara de juego detrás del peatón, con la misma interpolación que el director (`effects.json → view3d.cameras.walk`).
  *
@@ -414,15 +439,12 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
     const overhead = { eye: [x, y, height + I.heightM], aim: [x, y, height], up: [0, 1, 0], fovDeg: I.fovDeg };
     return { blend: 1, pose: { ...blendPose(overhead, follow, progress), free: 1 } };
   }
-  const above = gamePose(frame), pose = blendPose(above, follow, blend);
-  if (!walking && !reducedMotion) {
-    const { p, veh, zM } = gameState;
-    const focus = [(p.x + actor.x) / 2, (p.y + actor.y) / 2, zM + (veh.heightM || 1.6) * 0.5];
-    // Durante el descenso el encuadre sigue al vehículo y a quien baja de él.
-    const settle = smooth(Math.max(0, (blend - 0.55) / 0.45));
-    pose.aim = lerp3(lerp3(above.aim, focus, smooth(Math.min(1, blend / 0.32))), follow.aim, settle);
-  }
-  return { pose: { ...pose, free: blend }, blend };
+  if (walking) return { pose: { ...follow, free: 1 }, blend: 1 };
+  const { p, veh, zM } = gameState;
+  const focus = [(p.x + actor.x) / 2, (p.y + actor.y) / 2, (zM ?? 0) + (veh.heightM || 1.6) * .5];
+  const pose = doorPose(gamePose(frame), follow, focus, blend, walk);
+  // El asiento ya está a escala de paseo antes de separar al conductor.
+  return { pose: { ...pose, free: blend, vehicleReal: smooth(Math.min(1, local / .2)) }, blend };
 }
 
 /**

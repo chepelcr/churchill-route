@@ -2,7 +2,7 @@
 // el balcón con su baranda, la linterna de ocho lados con su techo, y adentro la escalera de caracol. La forma es de
 // `domain/faro.js`; lo que se pisa sale de la misma cuenta (`game/faroWalk.js`). Desde arriba en 2D sigue siendo el cuerpo
 // `world-props.json → bodies.faro`.
-import { angleOf, doorAngle, FARO, FLOOR_M, innerR, towerR, wellTurn } from "../../domain/faro.js";
+import { angleOf, doorAngle, FARO, FLOOR_M, innerR, STAIR_RISE, TREAD_OFFSET, towerR, wellTurn } from "../../domain/faro.js";
 import { LIGHTHOUSE } from "../../domain/stairLifts.js";
 import { rail, liftDeck } from "./stairLifts.js";
 import { piece } from "./rigPiece.js";
@@ -107,11 +107,11 @@ function lantern(R, night) {
   for (let k = 0; k < 5; k++) { const w = p * (1.1 - Math.abs(k - 2) * 0.16), z = zl - 0.4 + k * 0.2; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU, pts = [on(w, a, z - 0.08), on(w, b, z - 0.08), on(w, b, z + 0.08), on(w, a, z + 0.08)]; if (night) R.glowPoly(pts, I.lens); else R.poly(pts, k % 2 ? I.lens : I.lensDay); } }
 }
 function inside(R) {
-  const steps = Math.round(S.turns * S.stepsPerTurn), da = TAU / S.stepsPerTurn, rise = FLOOR_M / steps, c = S.coreRM;
+  const steps = Math.round(S.turns * S.stepsPerTurn), da = TAU / S.stepsPerTurn, rise = STAIR_RISE, c = S.coreRM;
   for (let i = 0; i < N; i++) flat(R, 0, innerR(0) + 0.02, segA(i), segB(i), 0.03, i % 2 ? I.tile : I.tileAlt);
   for (let k = 0; k < 24; k++) for (let i = 0; i < 12; i++) patch(R, c, c, i / 12 * TAU, (i + 1) / 12 * TAU, k / 24 * FLOOR_M, (k + 1) / 24 * FLOOR_M, I.core);
   for (let i = 0; i < steps; i++) {
-    const a = angleOf(i * da), b = a + da, z = (i + 0.5) * rise + 0.04, r = innerR(z) + 0.02, m = (a + b) / 2, tread = [on(c, a, z), on(r, a, z), on(r, m, z), on(r, b, z), on(c, b, z)];
+    const a = angleOf(i * da), b = a + da, z = (i + 0.5) * rise + TREAD_OFFSET, r = innerR(z) + 0.02, m = (a + b) / 2, tread = [on(c, a, z), on(r, a, z), on(r, m, z), on(r, b, z), on(c, b, z)];
     R.poly(tread, i % 2 ? I.step : I.stepAlt); R.poly([on(c, a, z - rise - 0.1), on(r, a, z - rise - 0.1), on(r, a, z), on(c, a, z)], I.riser);
     R.poly([on(c, a, z - rise - 0.1), on(r, a, z - rise - 0.1), on(r, m, z - 0.13), on(r, b, z - 0.1), on(c, b, z - 0.1)], I.soffit);
     const rail = (q, k) => on(innerR(q) - 0.09, k, q + 0.95); R.line([rail(z, a), rail(z + rise, b)], 0.055, I.black);

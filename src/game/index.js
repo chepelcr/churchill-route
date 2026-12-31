@@ -14,7 +14,6 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
 import { FARO_DESTINATION, inviteToDrive, welcomeEntrance } from "./faroWalk.js";
-import { startAutoPark } from "./faroPark.js";
 import { villaEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { preloadHeld, preloadParts, preloadPlaces, preloadProgress, preloadTick } from "./preload.js";
 import { rideIds } from "./feriaVisit.js";
@@ -134,11 +133,6 @@ async function toggleParkWalk() {
   state.parkWalkLoading = true;
   const ready = await prepareParkPerspective();
   if (ready) preparePlayer(state.player, state.progress?.holiday?.gear);
-  // al Faro se camina desde su parqueo: el vehículo se va solo a un cajón y ahí se baja su chofer
-  if (ready && state.p === car && state.parkPlace === FARO_DESTINATION && startAutoPark()) {
-    while (state.autoPark && state.p === car && state.running) await new Promise(requestAnimationFrame);
-    if (state.p === car) { state.parkPlace = FARO_DESTINATION; state.parkOffer = true; }
-  }
   if (state.p !== car || !state.running) return false;
   state.parkWalkLoading = false;
   if (!ready || !beginParkWalk()) {

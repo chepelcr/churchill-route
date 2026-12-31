@@ -13,7 +13,6 @@ import { djLevel } from "./djSound.js";
 import { feriaSounds, isleSounds } from "./feriaSound.js";
 import { isleLevel } from "./isleWalk.js";
 import { hitsCoastRail } from "./coastRails.js";
-import { advanceAutoPark } from "./faroPark.js";
 import { PARK_DESTINATION, maintainParkOffer, updateParkWalk, parkWalkFloor, parkFooting, feriaFooting } from "./parkWalk.js";
 import { isTimed } from "./timers.js";
 import { SURFACE, SURFACE_MUL } from "./surfaces.js";
@@ -182,14 +181,6 @@ export function update(dt, frameTime) {
     sfx.engine(kart ? 0.12 + Math.abs(kart.v) / 12 : 0, false, kart ? "scooter" : state.vehicleKey);
     sfx.drift(0);
     sfx.iceCream(false);
-    return;
-  }
-  if (state.autoPark) {
-    // el vehículo va solo a su cajón: la cámara lo sigue y el puerto sigue vivo
-    advanceAutoPark(dt); updateDayCycle(dt); updateTide(dt); updateTornado(dt); advanceFerries(dt, null);
-    const k = 1 - Math.exp(-dt * 5); state.cam.x += (state.p.x - state.cam.x) * k; state.cam.y += (state.p.y - state.cam.y) * k;
-    W.update(state.p.x, state.p.y); setSpawnCamera(state.p.x, state.p.y); maintainStreaming(); advanceEntities(dt, false);
-    sfx.engine(Math.min(1, (state.p.speed || 0) / 260), false, state.vehicleKey); sfx.drift(0);
     return;
   }
   const stick = applyTouch(state.cam, state.p, state.veh);

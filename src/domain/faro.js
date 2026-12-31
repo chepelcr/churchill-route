@@ -13,6 +13,8 @@ export const towerR = (z) => mix(T.baseRM, T.topRM, Math.min(1, Math.max(0, z / 
 export const innerR = (z) => towerR(z) - T.wallM;
 export const FLOOR_M = T.floorM;
 export const PITCH_M = T.floorM / S.turns;
+export const STAIR_RISE = PITCH_M / S.stepsPerTurn;
+export const TREAD_OFFSET = .04;
 const START = S.startDeg * RAD, WELL = S.wellDeg * RAD;
 /** El giro de la escalera en (u, v), 0..2π desde su primer escalón. */
 export const turnAt = (u, v) => wrap(Math.atan2(v, u) - START);

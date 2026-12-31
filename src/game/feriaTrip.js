@@ -8,6 +8,7 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { deckRise } from "../domain/feriaDeck.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { SEATS, boardWay, smooth } from "./feriaMotion.js";
+import { gateSteps } from "./feriaGates.js";
 
 export const RIDES = FERIA.$rides;
 const { cos, sin, hypot, atan2, min, max } = Math;
@@ -36,6 +37,7 @@ export function follow(who, ride, leg, points, dt, paceK = 1) {
   leg.h = mix(h, goal[2] || 0, k);
   if (d > 0.02) actor.ang += turn(actor.ang, atan2(dv, du) + ride.rot) * min(1, dt * 10);
   Object.assign(actor, { x, y }); lift(who, ride, leg.h);
+  actor.steps = gateSteps(ride.V, at[0] + du * k, at[1] + dv * k, leg.h, actor.ang - ride.rot);
   if (k >= 1) leg.step++;
   return leg.step >= points.length;
 }
@@ -54,7 +56,7 @@ export function sitDown(who, ride, stand, F, k, from) {
   const face = from ?? yaw, spin = smooth(k / (hop ? 0.5 : 0.4)), e = smooth((k - (hop ? 0.2 : 0.36)) / (hop ? 0.8 : 0.64));
   const p = [0, 1, 2].map((i) => mix(stand[i], F.p[i], e)); if (hop) p[2] += sin(e * Math.PI) * 0.25;
   const [x, y, z] = toWorld(ride, p), a = face + turn(face, yaw) * spin, f = dirToWorld(ride, F.f), up = dirToWorld(ride, F.up);
-  Object.assign(who.actor, { x, y, ang: a });
+  Object.assign(who.actor, { x, y, ang: a, steps: null });
   who.footHeightM = z - floorAt(x, y);
   const u = [up[0] * e, up[1] * e, mix(1, up[2], e)], l = hypot(...u) || 1;
   return {

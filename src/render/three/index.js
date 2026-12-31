@@ -426,7 +426,7 @@ export function setupPerspective(canvas) {
       cloudK += clamp(k - cloudK, -dt / CLOUD.easeS, dt / CLOUD.easeS); if (shot?.cut || dt >= 0.1) cloudK = k;
       fog.near = mix(fog.near, CLOUD.nearM, cloudK); fog.far = mix(fog.far, cloudFar(camera.position.x * W.PX_PER_M, camera.position.z * W.PX_PER_M, camera.position.y), cloudK ** 0.5);
     }
-    collector.sink.vehicleReal = free;
+    collector.sink.vehicleReal = shot?.vehicleReal ?? free;
     // las torres y las luces que se dibujan alumbran también con la cámara abajo: si no se registran, la cancha queda a oscuras
     collector.sink.collectLightEffects = true;
     setEye3d(worldView ? null : { x: camera.position.x * W.PX_PER_M, y: camera.position.z * W.PX_PER_M });

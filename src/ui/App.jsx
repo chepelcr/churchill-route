@@ -565,7 +565,7 @@ export default function App() {
             onNext={() => openPage(UI_SCREEN.AVATAR, UI_SCREEN.PROFILE)}
             onSave={saveProfile} />}
           {/* Los enlaces conservan su destino. El invitado nuevo conoce el Faro a pie. */}
-          {screen === UI_SCREEN.AVATAR && <AvatarScreen firstTime={profileFirst} profile={player.avatar} onSave={saveProfile}
+          {screen === UI_SCREEN.AVATAR && <AvatarScreen firstTime={profileFirst} player={profileFirst ? null : player} profile={player.avatar} onSave={saveProfile}
             onBack={() => setScreen(pageFrom.current)}
             onDone={async () => {
               if (!profileFirst) { setScreen(pageFrom.current); return; }

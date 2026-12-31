@@ -3,7 +3,7 @@ import { hitsCoastRail } from "./coastRails.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { PIRI } from "../domain/port.js";
 import { SURFACE } from "../domain/vocabulary.generated.js";
-import { DOOR_ANG, FARO, FLOOR_M, faroFloorM, faroRoofM, faroStandsM, inFaro, innerR, towerR } from "../domain/faro.js";
+import { DOOR_ANG, FARO, FLOOR_M, STAIR_RISE, TREAD_OFFSET, faroFloorM, faroRoofM, faroStandsM, inFaro, innerR, towerR } from "../domain/faro.js";
 
 export const FARO_DESTINATION = "faro";
 const ppm = W.PX_PER_M, c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG), B = FARO.base, K = FARO.walk;
@@ -55,7 +55,24 @@ export function faroFooting(x, y, z, body, chair = false) {
   if (!paved(x, y) || !paved(x + EDGE, y) || !paved(x - EDGE, y) || !paved(x, y + EDGE) || !paved(x, y - EDGE)) return false;   // la baranda
   return !hitsCoastRail(x, y, body + 0.14) && !headAt(x, y, () => (K.benchRM + body) * ppm);
 }
-export const faroDistanceM = (x, y) => { const f = spot(); return f ? Math.max(0, Math.hypot(x - f.x, y - f.y) / ppm - K.plazaM) : Infinity; };
+// La oferta acompaña el malecón hasta el último cajón de la bahía.
+// Se mide contra la franja entre el faro y el parqueo, sin extender un
+// círculo grande sobre el resto de La Punta.
+export function faroDistanceM(x, y) {
+  const f = spot();
+  if (!f) return Infinity;
+  const dx = x - f.x, dy = y - f.y;
+  let d = Math.hypot(dx, dy);
+  const ring = W.PUNTA?.bays?.find(b => b.id === "bahia_faro")?.ring;
+  if (ring && d <= K.reachM * ppm) {
+    for (let i = 0; i < ring.length; i += 2) {
+      const u = ring[i] - f.x, v = ring[i + 1] - f.y;
+      const k = Math.max(0, Math.min(1, (dx * u + dy * v) / (u * u + v * v || 1)));
+      d = Math.min(d, Math.hypot(dx - u * k, dy - v * k));
+    }
+  }
+  return Math.max(0, d / ppm - K.plazaM);
+}
 /** Cuánto está abierta la puerta para quien camina en `at`: se abre al acercarse. */
 export function faroDoor(at, z) {
   if (!at) return 0;
@@ -73,6 +90,13 @@ export function stairFrame(walk) {
   if (z <= 0.001 || z >= FLOOR_M) return null;
   const [u, v] = toFaro(walk.actor.x, walk.actor.y);
   return { z, r: Math.hypot(u, v), a: Math.atan2(v, u) + DOOR_ANG };
+}
+
+export function faroSteps(walk) {
+  const step = stairFrame(walk);
+  if (!step) return null;
+  return { index: step.z / STAIR_RISE - .5, rise: STAIR_RISE, offset: TREAD_OFFSET,
+    run: step.r * 2 * Math.PI / FARO.stairs.stepsPerTurn, direction: Math.sin(walk.actor.ang - step.a) };
 }
 
 /** Desde atrás sobre la misma vuelta del caracol. La cuerda entre ojo y

@@ -72,21 +72,23 @@ export function Emblem() {
   </svg>;
 }
 
-function Identity({ player, book }) {
+export function Identity({ player, book, portrait, editAction }) {
   const t = useT();
   const name = player.name.toUpperCase().replace(/\s/g, "<");
+  const xp = book?.xp ?? 0;
   return <>
+    <div className="port-watermark port-boat" aria-hidden="true"><Emblem/></div>
     <div className="port-heading"><b>{t("port.country")}</b><span>{t("port.city")}</span></div>
     <div className="port-id">
-      <div className="port-photo"><AvatarHead profile={player.avatar} size={132}/></div>
+      {portrait || <div className="port-photo"><AvatarHead profile={player.avatar} size={132}/></div>}
       <div className="port-owner">
         <small>{t("port.holder")}</small>
-        <strong>{player.name}</strong>
-        <span>{t("port.level", { n: levelOf(book.xp) })} · {book.xp} XP</span>
-        <progress value={book.xp % levelSize} max={levelSize} aria-label="XP"/>
+        <strong className="profile-name">{player.name}</strong>
+        <span>{t("port.level", { n: levelOf(xp) })} · {xp} XP</span>
+        <progress value={xp % levelSize} max={levelSize} aria-label="XP"/>
       </div>
     </div>
-    <div className="port-signature" aria-hidden="true"><em>{player.name}</em><Emblem/></div>
+    <div className="port-signature"><em aria-hidden="true">{player.name}</em>{editAction}</div>
     <div className="port-mrz" aria-hidden="true">
       {("P<CRI" + name).padEnd(26, "<").slice(0, 26)}<br/>
       {("LRC<" + t("port.city").toUpperCase()).padEnd(26, "<")}

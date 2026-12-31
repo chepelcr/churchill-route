@@ -119,10 +119,28 @@ export function isletFooting(x, y, body) {
 }
 const toLine = ([u, v], a, b) => { const du = b[0] - a[0], dv = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return hypot(u - a[0] - du * k, v - a[1] - dv * k); };
 /** Hacia dónde sube la ESCALERA DE CARACOL donde está parado quien pisa a `z` (rumbo del mundo), o null si no va por ella. */
-export function stairHeading(x, y, z) {
+function wellRow(x, y, z) {
   const p = onIsle(x, y); if (!p || hypot(p[0] - WELL.at[0], p[1] - WELL.at[1]) > WELL.holeM) return null;
   const h = z - isleLevel(), q = isleOf(V).along(...p, 1.4).filter(({ q }) => q.well && Math.abs(q.p[2] - h) < 1.2).sort((a, b) => a.d - b.d)[0]?.q; if (!q) return null;
+  return q;
+}
+export function stairHeading(x, y, z) {
+  const q = wellRow(x, y, z);
+  if (!q) return null;
   const f = frameOf(); return Math.atan2(q.f[0] * f.s + q.f[1] * f.c, q.f[0] * f.c - q.f[1] * f.s);
+}
+// La escalera de madera de la casa dibuja dos huellas por tramo.
+export function wellSteps(actor, z) {
+  const q = wellRow(actor.x, actor.y, z);
+  if (!q) return null;
+  const h = z - isleLevel(), rows = q.trail.rows;
+  const a = h < q.p[2] ? rows[q.i - 1] : q, b = a && rows[a.i + 1];
+  if (!b || !a.well || !b.well) return null;
+  const rise = (b.p[2] - a.p[2]) / 2;
+  if (rise < .02) return null;
+  const run = hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]) / 2;
+  return { index: 2 * a.i + (h - a.p[2]) / rise - .5, rise, run, offset: 0,
+    direction: cos(actor.ang - isleAngle() - Math.atan2(q.f[1], q.f[0])) };
 }
 /** El escalón que se sube: por el monte, el de una piedra. */
 export const isleRise = (x, y) => (onIsle(x, y) ? I.stepM : 0);

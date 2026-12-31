@@ -350,7 +350,6 @@
   "tide.bajando": "Marea bajando",
   "tide.subiendo": "Marea subiendo",
   "tip.arcade": "Tres minutos y todo el puerto. Si no dejás de entregar, el combo no se cae.",
-  "tip.deliverTo": "Llevale a {name}.",
   "tip.delivered": "¡Pura vida! Volvé al kiosco.",
   "tip.nextKiosk": "Entrega {current}/{target} · Recogé en {name}.",
   "tip.estero": "El estero es suyo. Seguí las boyas o salite de ellas — nadie le está tomando el tiempo.",

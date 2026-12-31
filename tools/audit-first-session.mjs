@@ -1,6 +1,7 @@
 // Prueba local de invitado sin sesión previa. Ejemplo tras pnpm build y vite preview
 // node tools/audit-first-session.mjs http://127.0.0.1:8799/?render=2d
 // Los perfiles táctiles usan Chromium en Linux, aunque cambien el tamaño y el agente.
+// PORT_LOW=1 usa baja resolución y activa los diálogos 3D por DOM para verificar el flujo en CPU.
 import { onStair, FLOOR_M } from "./lib/faro.mjs";
 import { skipNativity } from "./lib/onboarded.mjs";
 import assert from "node:assert/strict";
@@ -8,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import { chromium, devices } from "playwright";
 
 const base = new URL(process.argv[2] || "http://127.0.0.1:8799/?render=2d");
+const low = process.env.PORT_LOW === "1";
 assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname));
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM,
   args: ["--enable-unsafe-swiftshader"] });
@@ -19,9 +21,10 @@ const profiles = {
 if (process.argv[3]) assert.ok(Object.hasOwn(profiles, process.argv[3]), "Perfil desconocido");
 async function run(name, profile) {
   assert.ok(profile);
-  const page = await browser.newPage({ ...profile, serviceWorkers: "block", locale: "es-CR" });
+  const page = await browser.newPage({ ...profile, ...(low && { deviceScaleFactor: 0.75 }), serviceWorkers: "block", locale: "es-CR" });
   page.setDefaultTimeout(180000);
   await skipNativity(page);
+  if (low) await page.addInitScript(() => localStorage.setItem("churchill_tuning_v1", '{"resolution":"baja"}'));
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   page.on("response", res => {
@@ -41,6 +44,7 @@ async function run(name, profile) {
     await page.goto(base.href);
     const press = async selector => {
       const el = page.locator(selector);
+      if (low && selector.startsWith(".port-")) return el.evaluate(button => button.click());
       if (profile.hasTouch) await el.tap();
       else await el.click();
     };
@@ -98,7 +102,7 @@ async function run(name, profile) {
     else await page.keyboard.up("w");
     const { x, y, ...metrics } = sample;
     const movedPx = Math.round(Math.hypot(x - start.x, y - start.y));
-    console.log(JSON.stringify({ name, browser: browser.version(), query: base.search, ...metrics,
+    console.log(JSON.stringify({ name, low, browser: browser.version(), query: base.search, ...metrics,
       tutorialFrameMs: start.ms, movedPx, errors }));
     assert.ok(sample.frames && movedPx > 0 && sample.saved);
     if (study) {

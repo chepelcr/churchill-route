@@ -264,7 +264,8 @@ export function pickUpOrder(kioskLm) {
     kioskId: kioskLm.id, product, customer: state.pendingOrder, melt: 0, total: base,
   };
   state.pendingOrder = null;
-  state.storyTip = t("tip.deliverTo", { name: state.carrying.customer.name });
+  // La barra ya muestra el nombre del cliente. No dejar un botón debajo de ella.
+  state.storyTip = null;
   pushFloat(kioskLm.x, kioskLm.y, 24,
             t("float.pickup", { product: productOf(product).short }), "#fff");
   sfx.play("pickup");

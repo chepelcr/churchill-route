@@ -160,6 +160,10 @@ try {
   await shot("ice");
   if (help === "delivery") {
     await selectControl(2, "touch", true);
+    assert.ok(await page.evaluate(() => {
+      const bar = document.querySelector(".melt-bar").getBoundingClientRect();
+      return document.elementFromPoint(bar.x + bar.width / 2, bar.y + bar.height / 2)?.id === "game-canvas";
+    }), "La barra de hielo debe dejar pasar los gestos al mapa");
     console.log("OK · la ayuda conserva el paso, la posición, el cliente y el hielo");
   }
   await page.evaluate(away => {

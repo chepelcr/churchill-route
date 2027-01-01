@@ -15,7 +15,7 @@ async function go(way) {
   await onboard(page, { nativity: true });
   await page.addInitScript(() => { window.AudioContext = window.webkitAudioContext = undefined; });
   await page.clock.install({ time: new Date("2026-12-31T21:00:00-06:00") });
-  const until = async (what, ok, dt = 150, limitS = 280) => {
+  const until = async (what, ok, dt = 150, limitS = +(process.env.LIMITE || 280)) => {
     for (const t0 = Date.now(); ;) {
       await page.clock.fastForward(dt);
       const s = await page.evaluate(read);

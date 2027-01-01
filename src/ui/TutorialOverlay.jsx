@@ -93,7 +93,7 @@ export default function TutorialOverlay() {
             {keys.map(k => <kbd key={k} className="tut-key">{k}</kbd>)}
           </span>}
         </div>
-        <div className="tut-text">{t(Game.tutorialStepKey(control))}</div>
+        <div className="tut-text">{t(Game.tutorialStepKey(control), { n: s.stageTarget - s.stageDeliveries })}</div>
       </div>
     </section>
   </div>;

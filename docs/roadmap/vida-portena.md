@@ -209,7 +209,7 @@ Estimaciones orientativas para un desarrollador con apoyo de agentes, no comprom
 | 1.1 | Actividades con estados y premios que no se repiten | Hecho (`src/domain/port.js`) |
 | 1.2 | XP y nivel con las churchilmonedas de siempre | Hecho |
 | 1.3 | Objetivo a la vista y navegación | Hecho en `development`: en Historia se ve la misión que sigue, el ancla lleva a su puesto y se completa ahí mismo (`src/game/missions.js`) |
-| 1.4 | Tutorial opcional y primera visita al Faro | Hecho |
+| 1.4 | Tutorial dentro de la misión 1 y primera visita al Faro | Hecho |
 | 1.5 | Pasaporte con 3 a 5 lugares | Hecho: Faro, Balneario, Iglesia del Carmen, Catedral y El Churchill Perdido (éste en `development`) |
 | 1.6 | Medición del recorrido completo | A medias: se mide en el aparato con `?fase0=1`; no se envía nada |
 | 1.7 | Registro de secretos y logros | Hecho (en `development`): once secretos, cinco de la isla y seis de la ciudad, con su página de pistas |

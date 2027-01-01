@@ -31,7 +31,7 @@ const CASES = [
   ["arcade-won", { mode: "arcade", won: true, score: 9100, deliveries: 12, runCoins: 900 }],
   ["story-won", { mode: "story", won: true, stageIdx: 0, score: 5000, runCoins: 400 }],
   ["story-lost", { mode: "story", won: false, stageIdx: 2, score: 1200, runCoins: 0 }],
-  ["tutorial", { mode: "tutorial", won: true, score: 0, runCoins: 0 }],
+  ["lesson", { mode: "story", stageIdx: 0, won: true, score: 2100, runCoins: 40, taught: true }],
   ["crossing", { mode: "story", won: true, stageIdx: 7, score: 7000, runCoins: 200 }],
 ];
 
@@ -61,12 +61,11 @@ const all = await page.evaluate(async (cases) => {
     // The screen reads the live singleton, so the CASE is the state.
     const st = game.Game.state;
     if (s.mode === "story") game.Game.startStage(s.stageIdx, "scooter");
-    else if (s.mode === "tutorial") game.Game.startTutorial({ vehicleKey: "scooter" });
     else game.Game.startArcade({ vehicleKey: "scooter" });
     Object.assign(st, {
       score: s.score, deliveries: s.deliveries || 0, runCoins: s.runCoins || 0,
       perfect: 2, combo: 3, stageDeliveries: 3, stageTarget: 4,
-      won: s.won, over: true, usedAdContinue: false,
+      won: s.won, taught: !!s.taught, over: true, usedAdContinue: false,
     });
 
     root.render(R.createElement(mod.default, {

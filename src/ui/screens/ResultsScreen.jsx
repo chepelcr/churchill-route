@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Game } from "../../game/index.js";
 import { STAGE_KIND, UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { WORLD2D as WORLD } from "../../world2d/index.js";
@@ -13,17 +13,19 @@ import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 
-export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onDrive, onPlaza, onStory }) {
+export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onPlaza, onStory }) {
   const t = useT();
   const [adBusy, setAdBusy] = useState(false);
   const [doubled, setDoubled] = useState(false);
   const s = Game.state;
   const stages = WORLD.STAGES;
   const isStage = !!s.stage;
-  // Al preparar la plaza el motor ya cambia de modo. Mantener la felicitación
-  // hasta que la cámara esté lista y evitar que se elijan dos salidas a la vez.
-  const [returning, setReturning] = useState(false);
-  const isTutorial = returning || s.mode === "tutorial";
+  // Al preparar la plaza el motor ya cambia de modo: la pantalla se queda como estaba, sin dejar tocar nada,
+  // hasta que la cámara esté lista.
+  const [returning, setReturning] = useState(false), shown = useRef(null);
+  if (returning) return <div style={{ display: "contents" }} inert="">{shown.current}</div>;
+  // la misión 1 con la lección de manejo
+  const taught = !!s.taught && s.won;
   const won = s.won;
   const rank = s.score > 6000 ? t("rank.s") : s.score > 3500 ? t("rank.a") : s.score > 1800 ? t("rank.b") : s.score > 800 ? t("rank.c") : t("rank.d");
   // Offer "Next" only when the following stage is actually playable — never
@@ -31,7 +33,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onD
   const nextStage = isStage ? stages[s.stageIdx + 1] : null;
   const hasNext = !!nextStage && !isStageLocked(s.stageIdx + 1);
   // rewarded "continue": a lost timed run, once per run, when an ad is ready
-  const canContinue = !won && !isTutorial && (s.mode === "arcade" || s.mode === "story")
+  const canContinue = !won && (s.mode === "arcade" || s.mode === "story")
     && !isPenaltyStage(s.stage) && !s.usedAdContinue && ads.canOfferRewarded() && onContinue;
   const watchAd = async () => {
     if (adBusy) return;
@@ -41,7 +43,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onD
     if (rewarded) onContinue();
   };
   // rewarded "double the run's coins" — once, when there's something to double
-  const canDouble = !doubled && !isTutorial && (s.runCoins || 0) > 0 && ads.canOfferRewarded();
+  const canDouble = !doubled && (s.runCoins || 0) > 0 && ads.canOfferRewarded();
   const doubleCoins = async () => {
     if (adBusy) return;
     setAdBusy(true);
@@ -57,16 +59,15 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onD
   const gatesTaken = cross ? cross.gateIndex : 0;
   const gatesTotal = cross ? cross.gates : 0;
   const record = isCrossing ? crossingRecord(s.stage.id) : null;
-  const title = isTutorial ? t("results.tutorial", { name: s.player?.name })
-    : isStage ? (won ? t("results.win", { n: s.stage.num }) : t(isPenaltyStage(s.stage) ? "results.losePenalties" : "results.lose"))
+  const title = isStage ? (won ? t("results.win", { n: s.stage.num }) : t(isPenaltyStage(s.stage) ? "results.losePenalties" : "results.lose"))
     : s.mode === "arcade" && !won ? t("results.lose") : t("results.title");
   // THE BLOCKS THIS SCREEN CAN SHOW — `src/ui/screens.json` decides which of
   // them appear and in what order. Each one is the JSX it always was, lifted
   // out unchanged; what moved is the ORDER and the CONDITIONS, which are the
   // only part of a results screen a designer wants to change.
   const SLOTS = {
-    title: () => <h2 style={{ color: won || isTutorial ? "var(--gold)" : "var(--hot)" }}>{title}</h2>,
-    lesson: () => <p>{t("results.lesson")}</p>,
+    title: () => <h2 style={{ color: won ? "var(--gold)" : "var(--hot)" }}>{title}</h2>,
+    lesson: () => <p>{t("results.lesson", { name: s.player?.name || "" })}</p>,
     stageName: () => (
       <div style={{ marginBottom: 10, color: "var(--paper)" }}>{stageName(s.stage)}</div>
     ),
@@ -119,11 +120,10 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onD
         <Icon name="ad" size={15} /> {t("results.continueAd")}
       </button>
     ),
-    story: () => <button className={"btn " + (won ? "gold" : "secondary")} onClick={onStory}>{t("results.story")}</button>,
+    story: () => <button className={"btn continue-driving " + (won ? "gold" : "secondary")} onClick={onStory}>{t("results.story")}</button>,
     nextStage: () => <button className="btn gold" onClick={onNext}>{t("results.next")}</button>,
     // "Again" is the gold button only when nothing louder is competing with it.
-    drive: () => <button className="btn gold continue-driving" disabled={returning} onClick={onDrive}>{t("results.drive")}</button>,
-    plaza: () => <button className="btn secondary return-plaza" disabled={returning} onClick={() => { setReturning(true); onPlaza(); }}>{t("results.plaza")}</button>,
+    plaza: () => <button className="btn secondary return-plaza" onClick={() => { setReturning(true); onPlaza(); }}>{t("results.plaza")}</button>,
     again: () => (
       <button className={"btn " + ((won && (hasNext || s.story)) || canContinue ? "secondary" : "gold")}
               onClick={onAgain}>{t("results.again")}</button>
@@ -141,20 +141,20 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onD
   // `Slots` deliberately cannot parse `!isCrossing`, because the moment it can,
   // screens.json is a language.
   const ctx = {
-    isStage, isCrossing, isPenalties: isPenalties && !!shootout, isDelivery: !isTutorial && !isCrossing && !isPenalties,
-    isTutorial, notTutorial: !isTutorial, canReturn: isTutorial && !!onPlaza,
-    earnedCoins: !isTutorial && (s.runCoins || 0) > 0,
+    isStage, isCrossing, isPenalties: isPenalties && !!shootout, isDelivery: !isCrossing && !isPenalties,
+    taught, canReturn: taught && !!onPlaza,
+    earnedCoins: (s.runCoins || 0) > 0,
     canContinue: !!canContinue, canDouble, hasNext: isStage && won && hasNext && !s.story, fromStory: isStage && s.story,
-    hasKofi: !isTutorial && !!content.meta.kofi,
+    hasKofi: !taught && !!content.meta.kofi,
   };
   const slot = (region) => <Slots screen={UI_SCREEN.OVER} region={region} ctx={ctx} slots={SLOTS} />;
 
-  return (
-    <div className={isTutorial ? "page-card tutorial-finish" : "page-card"}>
+  return shown.current = (
+    <div className={taught ? "page-card tutorial-finish" : "page-card"}>
       <div className="page-body scrolly">
         <div className="center-stack">
           {slot("head")}
-          {!isTutorial && <div className="results-stats">{slot("stats")}</div>}
+          <div className="results-stats">{slot("stats")}</div>
           {slot("coins")}
           <div className="btn-row">{slot("actions")}</div>
           {slot("footer")}

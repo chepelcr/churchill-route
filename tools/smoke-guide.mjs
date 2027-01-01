@@ -22,7 +22,7 @@ try {
   await page.route("**/*", r => new URL(r.request().url()).origin === url.origin ? r.continue() : r.abort());
   await page.goto(url.href);
   await wait(".hud-top");
-  await page.evaluate(() => Game.startTutorial());
+  await page.evaluate(() => Game.startStage(0, undefined, { story: true, lesson: true }));
   await wait(".tut-guide .avatar-head");
   assert.match(await page.locator(".tut-panel").innerText(), /Piri/i);
   await shot("steer");
@@ -109,7 +109,7 @@ try {
     console.log("OK · zoom, joystick, seguimiento del dedo, freno y oferta única", help);
   }
   await page.evaluate(() => {
-    const { x, y } = WORLD2D.landmarkById("kios_paseo1");
+    const { x, y } = WORLD2D.landmarkById("kios_faro");
     Object.assign(Game.state.p, { x, y, vx: 0, vy: 0, speed: 0 });
   });
   await page.waitForTimeout(320);
@@ -117,7 +117,7 @@ try {
   await page.evaluate(() => {
     const s = Game.state;
     s.tutorial.step = 4;
-    const [x, y] = WORLD2D.landmarkById("kios_paseo2").spawn;
+    const [x, y] = WORLD2D.landmarkById("kios_paseo1").spawn;
     Object.assign(s.p, { x: x + 110, y, vx: 0, vy: 0, speed: 0 });
   });
   const aligned = async selector => {
@@ -148,7 +148,7 @@ try {
   const away = await page.evaluate(() => ({ x: Game.state.p.x, y: Game.state.p.y }));
   const pickup = async () => {
     await page.evaluate(() => {
-      const { x, y } = WORLD2D.landmarkById("kios_paseo1");
+      const { x, y } = WORLD2D.landmarkById("kios_faro");
       Object.assign(Game.state.p, { x, y, vx: 0, vy: 0, speed: 0 });
     });
     await wait(".melt-bar .fill");
@@ -181,6 +181,16 @@ try {
   });
   await wait(".tut-panel.done");
   assert.equal(await page.locator(".melt-bar").count(), 0);
+  assert.ok(await page.evaluate(() => Game.state.timeLeft === null && Game.state.stageDeliveries === 1), "la primera entrega cuenta y el reloj espera");
+  await page.waitForFunction(() => !Game.state.tutorial && Game.state.timeLeft > 100);
+  for (let i = 1; i < 3; i++) for (const leg of ["carrying", "delivered"]) {
+    await page.evaluate(async leg => {
+      const s = Game.state, q = leg === "carrying" ? WORLD2D.landmarkById("kios_faro") : s.carrying.customer;
+      await WORLD2D.ready(q.x, q.y, 1000, 800);
+      Object.assign(s.p, { x: q.x, y: q.y, vx: 0, vy: 0, speed: 0 });
+    }, leg);
+    await page.waitForFunction(({ leg, i }) => leg === "carrying" ? Game.state.carrying : Game.state.stageDeliveries > i, { leg, i });
+  }
   await wait(".continue-driving");
   await wait(".return-plaza");
   await shot("complete");
@@ -188,7 +198,7 @@ try {
   await wait(".hud-top");
   assert.ok(await page.evaluate(() => !Game.state.tutorial && Game.state.mode === "explore"));
   assert.deepEqual(errors, []);
-  console.log("OK · Piri, ancla, recogida, deshielo, segundo intento, entrega y recorrido libre");
+  console.log("OK · Piri, ancla, recogida, deshielo, segundo intento, primera entrega, reloj, misión 1 completa y de vuelta a Historia");
 } catch (error) {
   console.error(errors, await page.evaluate(() => [document.body.innerText.slice(-260), Game.state.tutorial]));
   await shot("error");

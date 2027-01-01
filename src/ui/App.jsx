@@ -1,5 +1,5 @@
 import { Greeting, Passport, PortNotice } from "./Port.jsx";
-import { finishIntro, portBook } from "../game/port.js";
+import { portBook } from "../game/port.js";
 import { earned } from "../domain/port.js";
 import { study } from "../app/phaseZero.js";
 import VehicleGarage from "./VehicleGarage.jsx";
@@ -58,7 +58,7 @@ import { isStageLocked } from "../game/progress.js";
 import { economy } from "../game/economy.js";
 import { rideIds } from "../game/feriaVisit.js";
 import { currentPlayer, needsOnboarding, savePlayer } from "../game/profile.js";
-import { tutorialPlayed } from "../game/tutorial.js";
+import { isLessonStage, tutorialPlayed } from "../game/tutorial.js";
 import { ads } from "../monetize/ads.js";
 import { iap } from "../monetize/iap.js";
 import { analytics } from "../monetize/analytics.js";
@@ -173,7 +173,7 @@ export default function App() {
   function introduceDrive() {
     enterImmersive();
     Game.quit();
-    firstDrive(startTutorialRun, true);
+    firstDrive(startLesson, true);
   }
   function keepDriving() {
     enterImmersive();
@@ -282,9 +282,7 @@ export default function App() {
     const tick = (now) => {
       tickRef.current += 1;
       if (now - lastTick >= 66) { lastTick = now; setTick(tickRef.current); }
-      // every finished run — tutorial included — shows the results/confirmation
-      // screen (ResultsScreen renders a "¡Tutorial completado!" card) instead of
-      // snapping straight to the menu.
+      // every finished run shows the results screen instead of snapping to the menu.
       if (Game.state.over && screenRef.current === UI_SCREEN.PLAYING)
         setScreen(UI_SCREEN.OVER);
       // LA PUERTA DEL MUELLE. El sim la levanta al ENTRAR al muelle; contestarla
@@ -302,10 +300,9 @@ export default function App() {
   // (skipped for remove-ads owners, the first-runs grace, tutorial, web).
   useEffect(() => {
     if (screen !== UI_SCREEN.OVER) return;
-    ads.maybeShowInterstitial(Game.state.mode);
+    ads.maybeShowInterstitial(Game.state.taught ? GAME_MODE.TUTORIAL : Game.state.mode);
     account.settle();
     const s = Game.state;
-    if (s.mode === GAME_MODE.TUTORIAL && s.won) finishIntro();
     analytics.track("run_end", {
       mode: s.mode, stage_id: s.stage?.id || "", won: s.won ? 1 : 0,
       score: s.score, deliveries: s.deliveries, perfect: s.perfect,
@@ -446,7 +443,7 @@ export default function App() {
     enterImmersive();
     if (mode === GAME_MODE.TUTORIAL) {
       if (canVisit) void welcome("replay");
-      else firstDrive(startTutorialRun);
+      else firstDrive(startLesson, true);
     } else {
       setSelected(null);
       setSky("sunny");
@@ -498,23 +495,22 @@ export default function App() {
     } else { setScreen(UI_SCREEN.TITLE); }
   }
   // Restart THIS run. It has to dispatch on the actual mode: the old fallback
-  // sent anything that wasn't the tutorial or a story stage to startArcade, so
+  // sent anything that wasn't a story stage to startArcade, so
   // "restart" in Recorrer silently dropped you into a 3-minute timed Arcade run
   // instead of rebooting the open world.
   function again() {
     enterImmersive();
     const k = Game.state.vehicleKey;
-    if (Game.state.mode === GAME_MODE.TUTORIAL) Game.startTutorial({ vehicleKey: k });
-    // …and Recorrer restarts in the SAME Puntarenas: re-running the estuary as
+    // Recorrer restarts in the SAME Puntarenas: re-running the estuary as
     // the city would put a hull on the Paseo.
-    else if (Game.state.mode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: k, realm: Game.state.exploreRealm, story: Game.state.story });
-    else if (Game.state.stage) Game.startStage(Game.state.stageIdx, k, { story: Game.state.story });
+    if (Game.state.mode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: k, realm: Game.state.exploreRealm, story: Game.state.story });
+    else if (Game.state.stage) Game.startStage(Game.state.stageIdx, k, { story: Game.state.story, lesson: !!Game.state.tutorial });
     else Game.startArcade({ vehicleKey: k });
     setScreen(UI_SCREEN.PLAYING);
   }
   // Recorrer has no level to restart — it is the open world, with no clock and
   // no target — so it gets no restart button at all.
-  const canRestart = Game.state.mode !== GAME_MODE.TUTORIAL && Game.state.mode !== GAME_MODE.EXPLORE;
+  const canRestart = Game.state.mode !== GAME_MODE.EXPLORE;
   // rewarded-ad continue: revive the lost run with extra time (once per run)
   function continueRun() {
     addTime(Game.state, 60);
@@ -525,16 +521,18 @@ export default function App() {
   function quit() {
     // abandoned runs never reach the results screen — count them here
     if (Game.state.running && !Game.state.over) {
-      study?.quit(Game.state.mode === GAME_MODE.TUTORIAL);
+      study?.quit(!!Game.state.tutorial);
       analytics.track("run_quit", { mode: Game.state.mode, score: Game.state.score, deliveries: Game.state.deliveries });
     }
     Game.quit();
     account.settle();
     setScreen(UI_SCREEN.TITLE);
   }
-  function startTutorialRun() {
+  /** La primera misión con Piri enseñando a manejar. */
+  function startLesson() {
     enterImmersive();
-    Game.startTutorial({ vehicleKey: Game.state.vehicleKey });
+    Game.state.armedBoosts = null;
+    Game.startStage(WORLD.STAGES.findIndex(isLessonStage), Game.state.vehicleKey, { story: true, lesson: true });
     setScreen(UI_SCREEN.PLAYING);
   }
   // «Ir a…» después de canjear un código: a su lugar del mundo, a la tienda o a tu personaje (`launch.js → DESTINATIONS`)
@@ -662,7 +660,7 @@ export default function App() {
           )}
           {screen === UI_SCREEN.TUTBRIEF && <TutorialBrief onGo={confirmDrive} />}
           {screen === UI_SCREEN.OVER && <ResultsScreen onAgain={again} onNext={nextStage} onMenu={() => setScreen(UI_SCREEN.TITLE)} onContinue={continueRun}
-            onDrive={keepDriving} onStory={keepDriving} onPlaza={canVisit ? () => welcome("plaza") : null} />}
+            onStory={keepDriving} onPlaza={canVisit ? () => welcome("plaza") : null} />}
           {screen === UI_SCREEN.SETTINGS && (
             <SettingsScreen
               onBack={backToBook}

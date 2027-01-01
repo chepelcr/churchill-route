@@ -203,7 +203,7 @@ export function nearestKiosk(p) {
   return { lm: best, d: bd };
 }
 
-// Tutorial wants a short, predictable first trip: the nearest active customer
+// The driving lesson wants a short, predictable first trip: the nearest active customer
 // to (x,y) instead of a random one.
 export function pickCustomerNear(x, y) {
   const pool = activeCustomers();
@@ -270,7 +270,7 @@ export function pickUpOrder(kioskLm) {
   pushFloat(kioskLm.x, kioskLm.y, 24,
             t("float.pickup", { product: productOf(product).short }), "#fff");
   sfx.play("pickup");
-  if (state.mode !== "tutorial") study?.pickup();
+  study?.pickup();
   analytics.track("pickup", { kiosk_id: kioskLm.id, product, mode: state.mode });
 }
 
@@ -290,16 +290,14 @@ export function deliverOrder() {
   state.comboTimer = 7;
   pushFloat(state.p.x, state.p.y, 24, `+${total}`, meltPct < 0.25 ? "#ffe06b" : "#fff");
   if (meltPct < 0.25) pushFloat(state.p.x, state.p.y, 44, t("float.perfect"), "#ff3d80");
-  // Churchill coins: the run's spending money (tutorial runs don't pay)
-  if (state.mode !== "tutorial") {
-    const earned = COINS_PER_DELIVERY + (meltPct < 0.25 ? COINS_PERFECT_BONUS : 0);
-    economy.addCoins(earned, "delivery");
-    achievement("delivery");
-    state.runCoins = (state.runCoins || 0) + earned;
-    // ₡ (colón) instead of the old ⛁ glyph — U+26C1 has no glyph on many
-    // Android/WebView fonts, while the colón sign ships everywhere we run
-    pushFloat(state.p.x + 20, state.p.y, 34, `+₡${earned}`, "#f3c969");
-  }
+  // Churchill coins: the run's spending money
+  const earned = COINS_PER_DELIVERY + (meltPct < 0.25 ? COINS_PERFECT_BONUS : 0);
+  economy.addCoins(earned, "delivery");
+  achievement("delivery");
+  state.runCoins = (state.runCoins || 0) + earned;
+  // ₡ (colón) instead of the old ⛁ glyph — U+26C1 has no glyph on many
+  // Android/WebView fonts, while the colón sign ships everywhere we run
+  pushFloat(state.p.x + 20, state.p.y, 34, `+₡${earned}`, "#f3c969");
   sfx.play(meltPct < 0.25 ? "perfect" : "delivery");
   if (comboUp && state.combo > 1) sfx.play("combo", state.combo);
   pushFloat(c.customer.x, c.customer.y, 22,
@@ -308,7 +306,7 @@ export function deliverOrder() {
   if (state.player?.name) pushFloat(c.customer.x, c.customer.y, 44, t("float.thanks", { name: state.player.name }), "#ffe06b");
   // Per-business exposure: which named customer/district got this delivery
   // (the stat sponsored spots are sold on).
-  if (state.mode !== "tutorial") study?.delivery(false);
+  study?.delivery(false);
   analytics.track("delivery", {
     customer_id: c.customer.id || "",
     customer_name: c.customer.name,
@@ -338,7 +336,7 @@ export function deliverOrder() {
 }
 
 export function dropOrder() {
-  if (state.mode !== "tutorial") study?.delivery(true);
+  study?.delivery(true);
   // LO QUE SE PERDIÓ NO SIEMPRE SE DERRITIÓ. `¡SE DERRITIÓ!` sobre una
   // mariscada es la misma mentira que la barra de hielo: la copia va por el
   // MODELO de deterioro, que es lo que el jugador acaba de vivir.

@@ -126,12 +126,11 @@
         {
           "id": "lesson",
           "region": "head",
-          "when": "isTutorial"
+          "when": "taught"
         },
         {
           "id": "score",
-          "region": "stats",
-          "when": "notTutorial"
+          "region": "stats"
         },
         {
           "id": "crossingStats",
@@ -151,8 +150,7 @@
         },
         {
           "id": "rank",
-          "region": "stats",
-          "when": "notTutorial"
+          "region": "stats"
         },
         {
           "id": "coinsBand",
@@ -177,24 +175,17 @@
           "when": "hasNext"
         },
         {
-          "id": "drive",
-          "region": "actions",
-          "when": "isTutorial"
-        },
-        {
           "id": "plaza",
           "region": "actions",
           "when": "canReturn"
         },
         {
           "id": "again",
-          "region": "actions",
-          "when": "notTutorial"
+          "region": "actions"
         },
         {
           "id": "menu",
-          "region": "actions",
-          "when": "notTutorial"
+          "region": "actions"
         },
         {
           "id": "kofi",

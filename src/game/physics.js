@@ -879,7 +879,7 @@ export function update(dt, frameTime) {
   // bus logic depends on, and not the other way round as well.
   maintainBusStops(cam.x, cam.y, dt);
 
-  // Tutorial step machine (only set in tutorial mode)
+  // Tutorial step machine (only set while mission 1 teaches)
   if (state.tutorial) tutorialTick(dt);
 
   // Collectable churchill coins belong to EVERY run (Historia, Arcade,

@@ -10,7 +10,7 @@ import { sfx } from "./audio.js";
 import { collideGates, gateLeaves, gateOpen, worldGates } from "./gates.js";
 import { state, traffic, pedestrians, gulls, boats, schools, animals } from "./state.js";
 import { VEHICLES } from "./vehicles.js";
-import { startArcade, startStage, startExplore, startTutorial, setWeather, setVehicle,
+import { startArcade, startStage, startExplore, setWeather, setVehicle,
   crossTheEstero, declinePassage } from "./modes.js";
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
@@ -242,7 +242,7 @@ async function enterOnFoot(stillHere, entrance, opts) {
 
 export const Game = {
   enterWelcome, enterStory, enterVilla, enterFeria, enterFaro, enterPenalties, enterLaunch,
-  state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
+  state, VEHICLES, startArcade, startStage, startExplore,
   ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
   // The estero's contents, for the console and for the checks in tools/. The
   // obstacles are a module array rather than state, so without this the only

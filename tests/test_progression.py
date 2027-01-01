@@ -75,10 +75,12 @@ class TutorialTests(unittest.TestCase):
                 self.assertIn(f"{step['key']}.{io}", cat,
                               f"{step['id']} is platform-aware but has no `{io}` wording")
 
-    def test_the_last_step_ends_the_run(self):
-        # It is the only one that does, and it ends it as a WIN so the results
-        # screen says so rather than reading as a timeout.
-        self.assertIn("state.over = true; state.won = true;", self.js)
+    def test_the_last_step_ends_the_lesson_and_not_the_mission(self):
+        # La lección ES la primera misión: al terminar le devuelve su reloj.
+        self.assertNotIn("state.over = true", self.js)
+        self.assertIn("state.timeLeft = T.clock;", self.js)
+        stages = json.loads(read(os.path.join(ROOT, "content", "world", "stages.json")))["stages"]
+        self.assertEqual(self.doc["stage"], stages[0]["id"])
         self.assertEqual(self.doc["steps"][-1]["gate"], "linger")
 
     def test_the_advance_sound_exists(self):

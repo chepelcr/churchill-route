@@ -18,7 +18,7 @@ import { calendarMoonPhase } from "./astro.js";
 import { forceStorm, setDayCycle } from "./daynight.js";
 import { pickCustomer, pickCustomerNear } from "./delivery.js";
 import { rebuildBarriers, bumpCrossingRuns } from "./progress.js";
-import { initTutorial } from "./tutorial.js";
+import { initTutorial, isLessonStage, teaches } from "./tutorial.js";
 import { ARCADE_DURATION_S, DEFAULT_STAGE_DURATION_S, UNTIMED } from "./timers.js";
 import { economy, FREE_VEHICLES } from "./economy.js";
 import { isPenaltyStage } from "./penaltyStage.js";
@@ -269,14 +269,16 @@ function armRun() {
   state.armedBoosts = null;
 }
 
-/** `story`: la misión arranca desde Historia, y al terminar se vuelve ahí. `from`: donde está el vehículo, para no moverlo. */
-export function startStage(stageIdx, vehicleKey, { story = false, from = null } = {}) {
+/** `story`: la misión arranca desde Historia, y al terminar se vuelve ahí. `from`: donde está el vehículo, para no moverlo.
+ *  `lesson`: repetir la lección de manejo aunque ya se haya hecho; la primera vez sale sola (`tutorial.js`). */
+export function startStage(stageIdx, vehicleKey, { story = false, from = null, lesson = false } = {}) {
   resetCrossing();
   state.story = story;
   const stg = W.STAGES[stageIdx];
   state.stage = stg;
   state.stageIdx = stageIdx;
   state.mode = "story";
+  const learning = teaches(stg) || (lesson && isLessonStage(stg));
   // EL ENCUADRE DEL NIVEL. Una etapa puede pedir que su cámara vaya girada: El
   // Cocal corre a lo largo del arenal, que es horizontal, y de canto llena la
   // pantalla en vez de cruzarla. Es de la CÁMARA, no del mundo — ninguna
@@ -346,7 +348,8 @@ export function startStage(stageIdx, vehicleKey, { story = false, from = null } 
     // place player near first kiosk of stage (on its street-snapped spawn)
     // (un nivel de penales dice junto a qué hito arranca: `start`)
     const k = W.landmarkById(stg.start || (stg.kiosks || [])[0]);
-    sp = authoredSpawn("story", spawnAtKiosk(k), from);
+    // se aprende a manejar en la calle del Faro, con campo para girar; el puesto está sobre un muelle angosto
+    sp = authoredSpawn("story", learning && !from ? pierStart() : spawnAtKiosk(k), from);
   }
   // Last resort: a stage that resolved neither a boat nor a kiosk still has to
   // put the player SOMEWHERE, because everything below dereferences the pose.
@@ -357,7 +360,7 @@ export function startStage(stageIdx, vehicleKey, { story = false, from = null } 
   state.storyTip = stageBrief(stg);
   rebuildBarriers(); // MVP wall (story has no progression barriers)
   state.district = null; state.districtToast = null;
-  state.tutorial = null;
+  state.tutorial = null; state.taught = false;
   // prime the streamed world on the spawn area so surfaces are resident before
   // the first physics/render frame (tiles keep loading via update() in the loop)
   W.update(state.cam.x, state.cam.y);
@@ -386,6 +389,10 @@ export function startStage(stageIdx, vehicleKey, { story = false, from = null } 
     // and leave the run standing rather than throwing out of the mode start.
     console.warn(`[crossing] stage ${stg.id} wants ferry '${stg.ferry}', which this world does not contain`);
     state.storyTip = stageBrief(stg);
+  } else if (learning) {
+    const k = W.landmarkById(stg.kiosks[0]);
+    pickCustomerNear(k.x, k.y);   // el primer encargo, el más cerca
+    initTutorial();
   } else {
     pickCustomer();
   }
@@ -419,7 +426,7 @@ export function startArcade(opts = {}) {
   state.storyTip = t("tip.arcade");
   rebuildBarriers(); // MVP wall (arcade has no progression barriers)
   state.district = null; state.districtToast = null;
-  state.tutorial = null;
+  state.tutorial = null; state.taught = false;
   // prime the streamed world on the spawn area so surfaces are resident before
   // the first physics/render frame (tiles keep loading via update() in the loop)
   W.update(state.cam.x, state.cam.y);
@@ -496,7 +503,7 @@ export function startExplore(opts = {}) {
     : t("tip.explore", { n: state.progress.unlocked.length });
   rebuildBarriers();
   state.district = null; state.districtToast = null;
-  state.tutorial = null;
+  state.tutorial = null; state.taught = false;
   // prime the streamed world on the spawn area so surfaces are resident before
   // the first physics/render frame (tiles keep loading via update() in the loop)
   W.update(state.cam.x, state.cam.y);
@@ -519,42 +526,6 @@ export function startExplore(opts = {}) {
   else pickCustomer();
   if (state.story) state.storyTip = missionTip() || state.storyTip;
   analytics.track("run_start", { mode: "explore", realm, vehicle: opts.onFoot ? "onFoot" : state.vehicleKey });
-}
-
-// Tutorial: timerless guided run at the Paseo kiosk; the step machine in
-// tutorial.js drives the HUD instructions and ends the run when complete.
-export function startTutorial(opts = {}) {
-  resetCrossing();
-  state.stage = null;
-  state.cam.rot = 0;
-  state.stageIdx = 0;
-  state.mode = "tutorial"; state.story = false;
-  state.weather = "sunny";
-  state.timeLeft = UNTIMED;
-  const rv = resolveVehicle(authoredVehicle("tutorial", opts.vehicleKey));
-  state.vehicleKey = rv.key; state.veh = rv.veh;
-  armRun();
-  state.score = 0; state.combo = 1; state.comboTimer = 0;
-  state.deliveries = 0; state.perfect = 0;
-  state.carrying = null; state.pendingOrder = null;
-  state.floats = []; state.particles = []; state.arcadeCoins = [];
-  state.inMunicipalTunnel = false;
-  state.over = false; state.won = false; state.running = true; state.paused = false;
-  state.usedAdContinue = false;
-  const k0 = W.landmarkById("kios_paseo1");
-  { const _sp = authoredSpawn("tutorial", spawnAtKiosk(k0)); state.p = { x: _sp.x, y: _sp.y, a: _sp.a || 0, vx: 0, vy: 0, speed: 0, drift: 0 }; }
-  state.cam.x = state.p.x; state.cam.y = state.p.y; state.cam.shake = 0;
-  state.storyTip = "";
-  rebuildBarriers();
-  state.district = null; state.districtToast = null;
-  W.update(state.cam.x, state.cam.y);
-  W.ready(state.cam.x, state.cam.y, state.cam.vw || 1600, state.cam.vh || 1000);
-  spawnTraffic(); spawnPedestrians(); spawnGulls(); spawnBoats();
-  resetFerries();   // both ferries home and available again every run
-  resetEditorTriggers();
-  pickCustomerNear(k0.x, k0.y); // short, predictable first delivery
-  initTutorial();
-  analytics.track("run_start", { mode: "tutorial", vehicle: state.vehicleKey });
 }
 
 /**

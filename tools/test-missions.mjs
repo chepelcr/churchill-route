@@ -15,7 +15,8 @@ before(async () => {
   port = await vite.ssrLoadModule("/src/game/port.js");
   W = (await vite.ssrLoadModule("/src/world2d/index.js")).WORLD2D;
 });
-after(() => { delete globalThis.localStorage; return vite.close(); });
+// los cuadros del mapa que pidió cada arranque terminan de llegar antes de cerrar
+after(async () => { for (const id of ["kios_faro", "kios_paseo1"]) { const k = W.landmarkById(id); await W.ready(k.x, k.y, 14000, 14000); } delete globalThis.localStorage; return vite.close(); });
 const fresh = (over = {}) => Object.assign(state, { progress: progress.loadProgress(), mode: "explore", exploreRealm: "ciudad", story: true, running: true, carrying: null, parkWalk: null }, over);
 
 test("las misiones se completan en orden desde Historia y ninguna empieza detrás de una valla", () => {
@@ -46,6 +47,24 @@ test("se ofrece sólo en Historia, parado, cerca y sin pedido", () => {
   assert.equal(ask({}, { carrying: {} }), null);
   assert.equal(ask({}, { story: false }), null);
   assert.equal(ask({}, { mode: "story" }), null);
+});
+
+test("la primera misión enseña a manejar: el reloj espera, la primera entrega cuenta y después sigue la misión", async () => {
+  const load = (p) => vite.ssrLoadModule(p), { startStage } = await load("/src/game/modes.js"), T = await load("/src/game/tutorial.js"), { deliverOrder } = await load("/src/game/delivery.js");
+  const limit = W.STAGES[0].timeLimit, deliver = () => { state.carrying = { kioskId: "kios_faro", product: "churchill", customer: { name: "Ana", x: 0, y: 0 }, melt: 0, total: 60 }; deliverOrder(); };
+  fresh(); state.progress.clearedStages = [];
+  startStage(1, "scooter", { lesson: true }); assert.equal(state.tutorial, null, "sólo la primera");
+  startStage(0, "scooter", { story: true });
+  assert.ok(state.tutorial && state.timeLeft === null && state.stageTarget === 3);
+  state.tutorial.step = 5; deliver(); T.tutorialTick(0.1);
+  assert.equal(state.stageDeliveries, 1); assert.equal(state.timeLeft, null); assert.equal(T.tutorialStepKey(), "tut.done");
+  T.tutorialTick(5);
+  assert.equal(state.tutorial, null); assert.equal(state.timeLeft, limit); assert.ok(!state.over && T.tutorialDone());
+  deliver(); deliver();
+  assert.ok(state.over && state.won && state.taught && state.progress.clearedStages.includes("s1"));
+  startStage(0, "scooter", { story: true }); assert.equal(state.tutorial, null, "ya aprendió"); assert.equal(state.timeLeft, limit); assert.ok(!state.taught);
+  startStage(0, "scooter", { lesson: true }); assert.ok(state.tutorial, "se puede repetir");
+  state.tutorial = null;
 });
 
 test("el Churchill Perdido deja su sello una sola vez, con su foto", () => {

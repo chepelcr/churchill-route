@@ -33,6 +33,10 @@ try {
   await page.waitForFunction(() => Game.state.mode === "story" && Game.state.stageIdx === 0);
   const began = await page.evaluate(() => ({ x: Game.state.p.x, y: Game.state.p.y }));
   assert.ok(Math.hypot(began.x - at.x, began.y - at.y) < 40, "arranca donde uno está");
+  // la primera vez, Piri enseña a manejar dentro de la misión y el reloj espera; acá se adelanta la lección (la camina `smoke-guide`)
+  assert.ok(await page.evaluate(() => !!Game.state.tutorial && Game.state.timeLeft === null), "la primera misión enseña, sin reloj");
+  await page.evaluate(() => { const t = Game.state.tutorial; t.step = t.total - 1; t.doneT = 4; });
+  await page.waitForFunction(() => !Game.state.tutorial && Game.state.timeLeft > 60);
   for (let i = 0; i < 3; i++) for (const leg of ["carrying", "delivered"]) {
     await page.evaluate(async (leg) => {
       const s = Game.state, W = WORLD2D, k = W.landmarkById(s.stage.kiosks[0]), q = leg === "carrying" ? k : s.carrying.customer;

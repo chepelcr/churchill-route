@@ -95,21 +95,29 @@ try {
   await shot("tuning");
   await tap(".drive-setup .btn.gold");
   const finishLesson = async () => {
-    await page.waitForFunction(() => Game.state.tutorial?.step === 0 && Game.state.mode === "tutorial");
-    // Adelantar el recorrido. El temporizador final, el guardado y la salida son reales.
+    await page.waitForFunction(() => Game.state.tutorial?.step === 0 && Game.state.stage?.id === "s1");
+    assert.equal(await page.evaluate(() => Game.state.timeLeft), null, "mientras aprende no corre el reloj");
+    // Adelantar el recorrido. El cierre de la lección, el reloj, la entrega final, el guardado y la salida son reales.
     await page.evaluate(() => {
-      const t = Game.state.tutorial;
-      t.step = t.total - 1;
-      t.doneT = 4;
+      const s = Game.state, t = s.tutorial;
+      s.stageDeliveries = 1; t.step = t.total - 1; t.doneT = 4;
+    });
+    await page.waitForFunction(() => !Game.state.tutorial && Game.state.timeLeft > 100);
+    await page.evaluate(() => {
+      const s = Game.state, { x, y } = s.p;
+      s.stageDeliveries = 2; s.carrying = { kioskId: "kios_faro", product: "churchill", customer: { name: "Mar", x, y }, melt: 0, total: 60 };
     });
     await show(".continue-driving");
     await show(".return-plaza");
     assert.match(await page.locator(".page-card").innerText(), /Felicidades, Mar/i);
-    assert.equal(await page.locator(".page-card .btn").count(), 2);
+    assert.match(await page.locator(".page-card").innerText(), /MISIÓN 1/i);
+    assert.ok((await saved()).clearedStages.includes("s1"));
     assert.equal((await saved()).port.intro, "done");
   };
   await finishLesson();
   await shot("finish");
+  const taught = await saved();   // la misión paga su entrega y deja su secreto
+  assert.ok(taught.coins > after.coins);
   const vehicle = await page.evaluate(() => Game.state.vehicleKey);
   const stop = await page.evaluate(() => [Game.state.p.x, Game.state.p.y]);
   await tap(".continue-driving");
@@ -137,8 +145,8 @@ try {
   await show(".title-page");
   await shot("title");
   const restored = await saved();
-  assert.equal(restored.coins, after.coins);
-  assert.deepEqual(restored.port.entries, after.port.entries);
+  assert.equal(restored.coins, taught.coins);
+  assert.deepEqual(restored.port.entries, taught.port.entries);
   await tap(".title-tools .port-tool");
   await tap(".port-see");
   await show(".port-memory img");

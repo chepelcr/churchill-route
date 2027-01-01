@@ -6,7 +6,8 @@
   "_scope": "The steps and their thresholds are content — 'drive 260 px and turn 1.6 radians' is a judgement about when somebody has understood steering. Reading the input, accumulating the distance and writing localStorage are not.",
 
   "tutorial": {
-    "_note": "A guided, TIMERLESS run that teaches every control and then the whole delivery loop. Six steps teach, the seventh congratulates and ends the run as a win.",
+    "_note": "LA PRIMERA MISIÓN SE HACE APRENDIENDO (`src/game/tutorial.js`): mientras enseña no corre el reloj, la entrega de la lección cuenta para la misión, y al terminar el último paso arranca el tiempo para las que faltan. Sale sola la primera vez que se empieza esa misión.",
+    "stage": "s1",
     "_keys": "Las instrucciones con platform usan el control de la partida. .stick para la palanca, .touch para seguir el dedo y .keys para el teclado.",
     "_gates": "`gate` names the CONDITION the engine implements; the numbers beside it are this file's. A gate with no implementation is a step nobody can pass, which is why `tests/test_progression.py` checks every one against the module.",
 
@@ -24,7 +25,7 @@
       { "id": "pickup", "key": "tut.pickup", "gate": "carrying" },
       { "id": "deliver", "key": "tut.deliver", "gate": "delivered", "count": 1 },
       { "id": "done", "key": "tut.done", "gate": "linger", "seconds": 4,
-        "note": "the run ends as a WIN, so the results screen says so" }
+        "note": "termina la lección, no la misión: le devuelve su reloj" }
     ],
 
     "sound": "perfect",
@@ -111,11 +112,6 @@
     "story": {
       "weatherCycle": false,
       "note": "A stage's sky is part of its brief. Except la Travesía, whose sky and tide ARE the brief: it rotates through four conditions by ATTEMPT rather than naming one, so the estero is a different course at bajamar than at pleamar."
-    },
-    "tutorial": {
-      "weather": "sunny",
-      "weatherCycle": false,
-      "note": "Nothing to learn from a storm on your first run."
     }
   }
 }

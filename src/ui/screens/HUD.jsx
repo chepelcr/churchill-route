@@ -100,7 +100,7 @@ export default function HUD({ onPause, onPenalties, onMission }) {
     modeCard: () => (
       <div className="hud-card">
         <div className="lbl">{mission ? t("hud.mission", { n: mission.stage.num }) : t("hud.mode")}</div>
-        <div className={"val" + (mission ? " mission-name" : "")} style={mission ? null : { fontSize: 14 }}>{mission ? stageName(mission.stage) : s.parkWalk ? t("park.onFoot") : s.mode === "tutorial" ? t("hud.tutorial") : t("hud.explore")}</div>
+        <div className={"val" + (mission ? " mission-name" : "")} style={mission ? null : { fontSize: 14 }}>{mission ? stageName(mission.stage) : s.parkWalk ? t("park.onFoot") : t("hud.explore")}</div>
       </div>
     ),
     timer: () => (

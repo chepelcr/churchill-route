@@ -57,6 +57,7 @@ export function stageGate(i) {
 //: LO QUE RECORRER YA TIENE ABIERTO sin que el progreso lo diga (`unlocks.exploreOpen`). Es una
 //: pregunta del MODO y no del guardado: Historia conserva su orden y `progress.unlocked` no cambia.
 const EXPLORE_OPEN = PROGRESSION.unlocks.exploreOpen || [];
+const CLOSURES = PROGRESSION.unlocks.closures || {};
 // HASTA DÓNDE LLEGAN LOS NIVELES, en x: el quiosco o el cliente más al este de cada uno. Las vallas de Recorrer salen de
 // ahí y no de una lista de barrios: Mata de Limón y Caldera quedan pasando Chacarita, El Roble y Barranca, que ningún
 // nivel abre, y con la lista la valla de Chacarita —en La Angostura— no se quitaba nunca, ni con todo ganado.
@@ -188,9 +189,10 @@ export function rebuildBarriers() {
     const d = W.DISTRICTS[i];
     if (isMvpLocked(d.id)) continue; // already behind the MVP wall
     if (openInExplore(d.id)) continue;
-    // place a barrier at the district's western edge
+    // por el medio de la cuadra si está dicho (`unlocks.closures`); si no, en el borde oeste del barrio
+    const line = CLOSURES[d.id]?.map(([lat, lon]) => { const q = W.geoToWorld(lat, lon); return [q.x, q.y]; }) ?? [[d.x0 + 4, 0]];
     state.barriers.push({
-      x: d.x0 + 4,
+      line, x: Math.min(...line.map((q) => q[0])),
       district: d.id,
       requiredStage: opensAfter(d),
     });

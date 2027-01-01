@@ -384,6 +384,8 @@
   },
   "nativityShow": {
     "_note": "EL NACIMIENTO (`src/game/nativityShow.js`, `PLANS.nacimiento`), desde la hora en que nace el Niño (`infantRevealsAt` del catálogo: el 24 de diciembre a las 8 de la noche, con la hora del servidor) y por el resto de la temporada. Al entrar a la villa o a Recorrer la Catedral repica por todo el puerto y, la primera vez, sigue sola una cinemática corta: el parque, el Niño que aparece (`birthS`) y la familia en el Faro (`acts.faro`). A quien ya está jugando a esa hora se le avisa con las campanas y un botón (`ui/NativityShow.jsx`), sin quitarle el control. Después se repite con el botón del pesebre. El reloj es la canción: los segundos son los de `audio.json → villa.songs.burra`.",
+    "invite": false,
+    "_invite": "El anuncio de la villa al abrir el juego. Apagado: la villa sigue en Recorrer. El de Año Nuevo es aparte.",
     "song": "burra",
     "musicLevel": 0.9,
     "startS": 2.2,

@@ -1,5 +1,6 @@
 // Street layer: the multi-pass road painter (acera → casing → asphalt → lane
 // dashes), per-tile rails/medians, street name pills and the lock barriers.
+import { closureEdges } from "../../domain/closures.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import PROPS from "../../assets/world-props.json" with { type: "json" };
 import { FIELD_SPORT_ROLE } from "../../domain/vocabulary.generated.js";
@@ -370,7 +371,7 @@ function paintStadiumCuadras(view) {
     if (S.parts?.length) {
       for (const id of S.parts) sectioned.add(id);
       // la base de una plaza seccionada es el GRIS de su cuadra: lo que tiene color son sus partes
-      ctx.fillStyle = ST.field.sectionedBase || ST.field.grass;
+      ctx.fillStyle = RING;
       ctx.fill(pitch, "evenodd");
     } else {
       // la cancha chica dentro de su anillo de concreto, si el registro la achica
@@ -907,7 +908,7 @@ function drawStreetLabels2D(roads, view) {
 // the ground on the far side, you just cannot drive onto it.
 //
 // So both barrier SHAPES resolve to the same thing: a set of boundary segments
-// (a progression barrier is one LINE at `br.x`; the MVP gate is a BOX, and any
+// (a progression barrier is one LINE, `br.line`; the MVP gate is a BOX, and any
 // of its four edges may be the one you drove up to), each intersected with the
 // roads in view. One barricade per crossing, turned to the street it blocks.
 const CONE = ST.barrier.cone;
@@ -975,13 +976,13 @@ function drawBarricade(c) {
 
 // The sign — the ONLY thing that tells the player why the calle is shut, so it
 // stays. One per barrier, on the barricade nearest the middle of the view (so
-// it is readable from whichever street you drove up), standing just short of
-// the bar on the approach side.
-function drawBarrierSign(br, c, view) {
+// it is readable from whichever street you drove up), sobre la calle y del lado
+// cerrado: junto al bordillo lo tapaban los edificios y se encimaba a la valla.
+function drawBarrierSign(br, c) {
   const dstr = W.DISTRICTS.find((d) => d.id === br.district);
   const dname = dstr ? dstr.name : br.district.toUpperCase();
-  const sw = 138, sh = 40;
-  const ax = c.x, ay = c.y - c.w / 2 - 6 - sh / 2;
+  const sw = 138, sh = 40, east = Math.cos(c.ang) < 0 ? -1 : 1, off = (sw / 2 + 12) * east;
+  const ax = c.x + Math.cos(c.ang) * off, ay = c.y + Math.sin(c.ang) * off;
   // The WHOLE sign stands up, board and all — it is a thing hanging in front of
   // you, not a marking on the road, and three lines of rolled text is the
   // clearest way to make a closed street unreadable.
@@ -1004,8 +1005,7 @@ function drawBarrierSign(br, c, view) {
 // The boundary of one barrier as segments, clipped to the view.
 function barrierEdges(br, view) {
   if (br.x0 === undefined) {                       // a progression LINE
-    if (br.x < view.x0 - 30 || br.x > view.x1 + 30) return [];
-    return [[br.x, view.y0, br.x, view.y1]];
+    return closureEdges(br.line, view.y0, view.y1).filter(([a, , b]) => Math.max(a, b) > view.x0 - 30 && Math.min(a, b) < view.x1 + 30);
   }
   if (br.x1 < view.x0 - 30 || br.x0 > view.x1 + 30) return [];
   if (br.y1 < view.y0 - 30 || br.y0 > view.y1 + 30) return [];
@@ -1013,7 +1013,8 @@ function barrierEdges(br, view) {
   return [[x0, y0, x0, y1], [x1, y0, x1, y1], [x0, y0, x1, y0], [x0, y1, x1, y1]];
 }
 
-function drawBarriers(view) {
+// `signs`: los rótulos, en la pasada de encima (`canvas2d.js`), que nada los tape; sin él, las vallas
+function drawBarriers(view, signs = false) {
   if (!state.barriers || !state.barriers.length) return;
   const mid = (view.x0 + view.x1) / 2, midY = (view.y0 + view.y1) / 2;
   for (const br of state.barriers) {
@@ -1024,16 +1025,17 @@ function drawBarriers(view) {
     if (!crossings.length) continue;               // no calle reaches it here
     // LA VALLA ES UN CUERPO (`furniture3d.js → drawBarricade3d`): tablas, caballetes y conos con altura
     const V3 = ST.barrier.view3d;
-    for (const c of crossings) {
+    if (!signs) for (const c of crossings) {
       if (V3) drawBarricade3d(c, V3, { tapeA: TAPE_A, tapeB: TAPE_B, cone: CONE });
       else drawBarricade(c);
     }
+    if (!signs) continue;
     let best = crossings[0], bd = Infinity;
     for (const c of crossings) {
       const d = Math.hypot(c.x - mid, c.y - midY);
       if (d < bd) { bd = d; best = c; }
     }
-    drawBarrierSign(br, best, view);
+    drawBarrierSign(br, best);
   }
 }
 

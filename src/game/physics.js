@@ -1,6 +1,7 @@
 // Per-frame simulation: driving physics, surface handling, collisions
 // (cuadras, buildings, barriers, traffic, pedestrians), delivery proximity,
 // melt, camera follow, and entity advancement.
+import { closureReach, closureX } from "../domain/closures.js";
 import { deckRise } from "../domain/feriaDeck.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
@@ -725,14 +726,13 @@ export function update(dt, frameTime) {
         state.storyTip = t("tip.mvpWall");
         continue;
       }
-      if (Math.abs(p.x - br.x) < 14) {
-        if (p.x > br.x - 14 && p.x < br.x) {
-          p.x = br.x - 14; p.vx = -Math.abs(p.vx) * 0.4;
-          state.cam.shake = Math.max(state.cam.shake, 8);
-          state.storyTip = t("tip.lockedDistrict", { district: br.district.toUpperCase(), n: br.requiredStage });
-        } else if (p.x > br.x && p.x < br.x + 14) {
-          // can re-enter going west: allow
-        }
+      // la trompa llega hasta las tablas; de vuelta al oeste se pasa siempre
+      const wall = closureX(br.line, p.y), stop = wall - closureReach(veh.w, veh.h, p.a);
+      if (p.x > stop && p.x < wall) {
+        p.x = stop; p.vx = -Math.abs(p.vx) * 0.4;
+        state.cam.shake = Math.max(state.cam.shake, 8);
+        const d = W.DISTRICTS.find((q) => q.id === br.district);
+        state.storyTip = t("tip.lockedDistrict", { district: d?.name ?? br.district.toUpperCase(), n: br.requiredStage });
       }
     }
   }

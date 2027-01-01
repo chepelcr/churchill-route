@@ -60,7 +60,7 @@ const MENUS = [UI_SCREEN.TITLE, UI_SCREEN.STAGEPICK, UI_SCREEN.REALMPICK, UI_SCR
 export function NativityNotice({ screen, onVilla, onFaro }) {
   const t = useT(), dialog = useRef(null);
   const call = nativityCall(), menu = MENUS.includes(screen);
-  const kind = call && menu ? "call" : screen === UI_SCREEN.TITLE && !invited && (invitesNewYear() || villa()) ? "invite" : null;
+  const kind = call && menu ? "call" : screen === UI_SCREEN.TITLE && !invited && (invitesNewYear() || (PLANS.nacimiento.show.invite && villa())) ? "invite" : null;
   // en Año Nuevo la invitación es al Faro; un aviso en vivo, al lugar de su función
   const party = call ? call === PLANS.ano : invitesNewYear(), words = party ? "newyear" : "nativity", visit = party ? onFaro : onVilla;
   useEffect(() => { if (kind && !dialog.current.open) dialog.current.showModal(); }, [kind]);

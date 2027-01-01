@@ -34,8 +34,9 @@ async function until(what, ok, dt = 100, limitS = 240) {
 try {
   // nace 10 minutos (de la página) después de abrir: alcanza para entrar, y se adelanta de un salto
   await page.goto(url + "?nacimiento=600", { waitUntil: "commit" });
-  await until("la invitación en la portada", (s) => s.invite, 200);
-  await page.locator(".nativity-notice .btn.gold").click();
+  await until("la portada", (s) => s.screen === "title", 200);
+  await page.locator('[data-mode="explore"]').click({ timeout: 90000 });
+  await page.locator('[data-realm="villa"]').click({ timeout: 90000 });
   await until("en la villa, a pie", (s) => s.screen === "playing" && s.at && !s.intro && !s.arriving);
   let s = await look();
   assert.ok(!s.call && !s.phase, "antes de la hora no pasa nada");

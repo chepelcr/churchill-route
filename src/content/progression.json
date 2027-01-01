@@ -56,6 +56,13 @@
     "exploreOpen": ["paseo", "centro"],
     "_exploreOpenNote": "RECORRER ABRE ESTOS BARRIOS DESDE LA PRIMERA PARTIDA, sin tocar el progreso: Historia conserva su orden y `progress.unlocked` no cambia. El Paseo está aquí porque el Parque Mora y Cañas es suyo, y bajarse a recorrerlo nace del mundo (acercarse en Recorrer ciudad), no de una tarjeta del menú que se saltaba la valla. El Centro queda abierto para recorrer la ciudad desde el faro.",
 
+    "closures": {
+      "_": "POR DÓNDE PASA LA VALLA DE CADA BARRIO CERRADO en Recorrer, de norte a sur, en [lat, lon] (`src/domain/closures.js`): por el medio de la cuadra y a lo largo de las calles, nunca por una esquina ni sobre una calle que corre con ella. Un barrio que no está aquí se cierra en su borde oeste. `tools/test-progress.mjs` mide que cada valla quede lejos de los cruces y a escuadra con su calle.",
+      "playitas": [[9.979446, -84.82925], [9.978766, -84.829323], [9.977764, -84.829177], [9.976878, -84.829104], [9.97612, -84.829054]],
+      "cocal": [[9.978415, -84.824594], [9.977347, -84.824594]],
+      "esparza": [[10.000361, -84.68561], [9.9222, -84.68561]]
+    },
+
     "mvpLocked": [],
     "_mvpOpened": "2026-08-15: la valla del MVP se bajó y el mundo entero quedó abierto. La lista se conserva VACÍA y no borrada porque volver a cerrar un barrio tiene que seguir siendo una fila de JSON: los barrios eran cocal, mata, caldera, chacarita, elroble, barranca y esparza.",
     "_mvpNote": "A SCOPE DECISION, NOT A GEOMETRY ONE. Reopening a barrio is deleting it from this list — the wall, the stage cards and the delivery clamp all follow from it.",

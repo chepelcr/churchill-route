@@ -36,8 +36,9 @@ async function until(what, ok, dt = 120, limitS = 300) {
 }
 try {
   await page.goto(url + "?nacimiento", { waitUntil: "commit" });
-  await until("la invitación", (s) => s.invite, 200);
-  await page.locator(".nativity-notice .btn.gold").click();
+  await until("la portada", (s) => s.screen === "title", 200);
+  await page.locator('[data-mode="explore"]').click({ timeout: 90000 });
+  await page.locator('[data-realm="villa"]').click({ timeout: 90000 });
   await until("la función, de una vez", (s) => s.phase === "show" && s.time > 1, 200);
   const crib = await page.evaluate(() => ({ x: Game.state.cam.x, y: Game.state.cam.y }));
   const open = seen.filter((s) => s.screen === "playing" && !s.cover && !s.arriving);

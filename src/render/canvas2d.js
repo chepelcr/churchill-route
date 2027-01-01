@@ -399,6 +399,8 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
   // LAS NUBES, entre la cámara y el puerto (`c2d/clouds.js`): después de la noche —tienen su propia paleta— y antes
   // de la lluvia, que cae entre ellas y uno. Tu vehículo se sigue viendo a través
   if (mapSky) paintClouds(ctx, camera, (wx, wy) => worldToScreen(camera, wx, wy), t, state.attract ? null : state.p);
+  // qué barrio está cerrado y qué misión lo abre: encima de las nubes, que es lo que el juego te está diciendo
+  if (!SCREEN_ONLY && !state.parkWalk) { ctx.setTransform(...cameraAffine(camera, dpr)); drawBarriers(view, true); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // LA LLUVIA ENTRA CON LA RAMPA, no con el nombre: primero el cielo plomizo,
   // después el agua. Antes caía a plomo en el mismo cuadro en que el clima

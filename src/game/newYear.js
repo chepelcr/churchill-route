@@ -10,7 +10,7 @@ import { SURFACE } from "../domain/vocabulary.generated.js";
 import { lookFor } from "../avatar/people.js";
 import { newYearOn, newYearProps } from "../content/newYear.js";
 import { nightLevel } from "./daynight.js";
-import { advanceRaver, spreadSpots } from "./rave.js";
+import { advanceRaver, followRhythm, spreadSpots } from "./rave.js";
 import { buildOf, coupleAt, inSkirt, matched } from "./couples.js";
 import { hash01 } from "../render/c2d/primitives.js";
 import { faroFooting, faroLevel, toFaro } from "./faroWalk.js";
@@ -21,7 +21,8 @@ import { tuning } from "./tuning.js";
 import { sfx } from "./audio.js";
 
 const NY = SIM.newYearShow, P = NY.party, CFG = AUDIO.villa.faro, TAU = Math.PI * 2;
-const BEAT = AUDIO.villa.songs[NY.song].bpm / 60 * Math.PI;   // media vuelta por tiempo, como el compás de la feria
+// los pasos son los de la fiesta de la feria, cada canción con los de su ritmo
+const DANCE = { ...P, counts: NY.djParty.counts, rhythms: NY.djParty.rhythms }, SHOW_HZ = AUDIO.villa.songs[NY.song].bpm / 60;
 const faro = () => W.landmarkById("faro");
 
 // ---- los parlantes ----------------------------------------------------------------------------------------------
@@ -46,7 +47,8 @@ const onPlaza = (at) => (x, y) => {
   return !(u > 0 && Math.abs(v) < P.aisleM) && !(e < 0 && n < P.signM) && faroFooting(x, y, faroLevel(), P.bodyM) && !faroSolid(x, y, P.bodyM)
     && !newYearProps().some((q) => Math.hypot(q.x - x, q.y - y) < (q.widthM / 2 + 1.2) * ppm);
 };
-/** Los que celebran en la playa y en la explanada, si la vista los toca; cada uno con su paso de este cuadro. `songS`: el segundo de la canción. */
+/** Los que celebran en la playa y en la explanada, si la vista los toca; cada uno con su paso de este cuadro, al compás de lo que suena en los
+ *  parlantes. `songS`: el segundo de la canción de la función, cuando la música es ésa. */
 export function beachCrowd(view, songS = null) {
   const at = faro();
   if (!at || !newYearOn()) return [];
@@ -72,16 +74,19 @@ export function beachCrowd(view, songS = null) {
         // la pareja, el primero que venga de una estatura parecida
         const one = dancer(id++, { ...s, ang: a }, { pair }); let two;
         do two = dancer(id++, { ...s, ang: a }, { pair }); while (!matched(one._avatar, two._avatar, C));
-        pair.who = [one, two]; pair.size = pair.who.map((pe) => buildOf(pe._avatar));
+        pair.who = [one, two]; pair.size = pair.who.map((pe) => buildOf(pe._avatar)); pair.skirts = pair.who.map((pe) => pe.skirt);
         return pair.who;
       }
       return [dancer(id++, { ...s, ang }, { rave: { ...s, ang, k } })];
     });
   }
-  const beat = (songS ?? sfx.beachSongS ?? performance.now() / 1000) * BEAT;
+  const { beats, rhythm } = (songS == null && sfx.beachBeat) || { beats: (songS ?? performance.now() / 1000) * SHOW_HZ, rhythm: "cumbia" };
   for (const pe of crowd) {
-    if (pe.rave) advanceRaver(pe, beat, P, ppm);
-    else if (pe === pe.pair.who[0]) coupleAt(pe.pair, beat / Math.PI + Math.floor(pe.pair.k * 8) * 8, P.couples, ppm).forEach((q, i) => Object.assign(pe.pair.who[i], q));
+    if (pe.rave) advanceRaver(pe, beats * Math.PI, DANCE, ppm, rhythm);      // media vuelta por golpe, como el compás de la feria
+    else if (pe === pe.pair.who[0]) {
+      const D = pe.pair, n = beats + Math.floor(D.k * 8) * 8, B = followRhythm(D.beat ??= {}, rhythm, Math.floor(n / DANCE.counts)), R = DANCE.rhythms;
+      coupleAt(D, n, P.couples, ppm, R[B.now], B.since === B.phrase ? R[B.was] : R[B.now]).forEach((q, i) => Object.assign(D.who[i], q));
+    }
   }
   return crowd;
 }

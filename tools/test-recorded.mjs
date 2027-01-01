@@ -3,8 +3,8 @@
 //   node --test tools/test-recorded.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createDjSet, songBars } from "../src/audio/djSet.js";
-import { createShelf } from "../src/audio/recorded.js";
+import { createDjSet, songAt, songBars } from "../src/audio/djSet.js";
+import { createPlaylist, createShelf } from "../src/audio/recorded.js";
 import AUDIO from "../src/assets/audio.json" with { type: "json" };
 
 /** Un AudioContext de mentira: el reloj se mueve a mano y cada fuente anota qué tajada tocó y cuándo. */
@@ -64,4 +64,48 @@ test("no quedan abiertas más de dos canciones", async () => {
   const songs = AUDIO.stations.tropical.playlist.map(byId), s = songs[0], { shelf } = await play(songs, (songBars(s) + 4) * barS(s));
   assert.ok(shelf.held.length <= 2, shelf.held.join());
   assert.ok(!shelf.held.includes(s.id));
+});
+
+test("la que sólo existe grabada se salta si no llega: la tarima no se queda callada", async () => {
+  const songs = ["el_ano_viejo", "guacharaca"].map(byId), { ctx, set } = await play(songs, 4, async (s) => { if (s.id === "el_ano_viejo") throw Error("sin red"); return tape(s); });
+  assert.equal(ctx.log.tapes[0].id, "guacharaca");
+  assert.equal(set.playing.song.id, "guacharaca");
+});
+
+test("el golpe corre parejo de una canción a la otra, y las dos cuentas coinciden", async () => {
+  const songs = ["el_torito", "la_avispa", "el_ano_viejo"].map(byId), dj = { ...DJ, songs };
+  // con el reloj solo: cada una a su tempo, sin devolverse nunca, y cada canción en el primer tiempo de una frase de baile
+  let was = -Infinity; const firsts = {};
+  for (let t = 0; t < 700; t += 0.05) {
+    const b = songAt(dj, t);
+    assert.ok(b.beats >= was - 1e-6, `${b.song.id} se devuelve en ${t}`);
+    was = b.beats; firsts[b.song.id] ??= b.beats - b.at + (b.song.pickup || 0);
+  }
+  for (const [id, b] of Object.entries(firsts)) assert.ok(Math.abs(b / 16 - Math.round(b / 16)) < 1e-6, `${id} empieza en ${b}`);
+  assert.equal(songAt(dj, 10).rhythm, "tambito");
+  // y con la banda sonando: el golpe es el de la grabación
+  const { ctx, set } = await play(songs, 30), p = set.playing, t0 = ctx.log.tapes[0].t;
+  assert.equal(p.song.id, "el_torito");
+  assert.ok(Math.abs(p.beats - (ctx.currentTime - t0) * 126 / 60) < 0.02, p.beats);
+});
+
+test("los parlantes del Faro alternan las tres, y la pausa las deja donde iban", async () => {
+  const songs = AUDIO.villa.faro.playlist.map(byId), ctx = fake(), srcs = [];
+  const make = ctx.createBufferSource; ctx.createBufferSource = () => { const n = make(); srcs.push(n); return n; };
+  const list = createPlaylist(ctx, {}, songs, createShelf(async (s) => tape(s), () => ctx.currentTime * 1000)), turn = () => new Promise((r) => setImmediate(r));
+  const heard = [];
+  for (let i = 0; i < 4; i++) {
+    for (let k = 0; k < 5 && !list.play(); k++) await turn();
+    heard.push(list.song.id);
+    ctx.currentTime += list.seconds + tape(list.song).duration;
+    srcs.at(-1).onended();
+    assert.equal(list.song, null);
+  }
+  assert.deepEqual(heard, [...AUDIO.villa.faro.playlist, AUDIO.villa.faro.playlist[0]]);
+  for (let k = 0; k < 5 && !list.play(); k++) await turn();
+  const id = list.song.id, n = srcs.length;
+  ctx.currentTime += 20; list.pause(0.6); srcs.at(-1).onended();      // la pausada también avisa que terminó: no cuenta
+  ctx.currentTime += 60; list.play();
+  assert.equal(list.song.id, id); assert.equal(srcs.length, n + 1);
+  assert.ok(Math.abs(list.seconds - 20) < 1e-6);
 });

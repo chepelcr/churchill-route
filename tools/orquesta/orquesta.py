@@ -7,6 +7,8 @@ escritas, patrones y arreglo. Aquí se ORQUESTA: qué sección toca cada línea,
 instrumento se graba aparte con FluidSynth (muestras de instrumentos reales: FluidR3, MuseScore General y TimGM6mb, libres), se sienta en su lugar
 del escenario y suena en la misma sala. Es el método de «El Año Viejo» (`tools/fin-de-ano/musica.py`).
 
+Las de la cimarrona («El Torito» y «La Avispa») están escritas nota por nota, en `cimarrona.py`.
+
 El compás 1 cae en la muestra 0 y cada compás dura exactamente 240/bpm s: el juego las mezcla por compases (`src/audio/recorded.js`). Nada es al
 azar: los descuidos de tiempo y de fuerza salen de una semilla por canción. Hace falta fluidsynth, ffmpeg, numpy, scipy y mido.
 """
@@ -28,7 +30,7 @@ TIM = "/usr/share/sounds/sf2/TimGM6mb.sf2"
 FLU = "/usr/share/sounds/sf2/FluidR3_GM.sf2"
 MUS = "/usr/share/sounds/sf3/MuseScore_General.sf3"
 
-# instrumento → (fuente, programa GM, lugar −1…1, nivel, cuánta sala, brillo)
+# instrumento → (fuente, programa GM, lugar −1…1, nivel, cuánta sala, brillo). Un programa negativo es percusión: −1 la batería común, −(n + 1) el juego n
 BAND = {
     "tpt1": (TIM, 56, -0.28, 0.92, 0.26, .5), "tpt2": (TIM, 56, -0.5, 0.62, 0.3, .4), "tbn": (TIM, 57, 0.42, 0.72, 0.26, .4), "tbn2": (TIM, 57, 0.62, 0.5, 0.28, .3),
     "alto": (TIM, 65, 0.25, 0.62, 0.24, .2), "tenor": (TIM, 66, 0.48, 0.54, 0.24, .2), "clar": (TIM, 71, 0.15, 0.5, 0.3, 0), "flute": (FLU, 73, -0.2, 0.42, 0.34, .2),
@@ -40,25 +42,37 @@ BAND = {
     # la percusión, cada quien en su puesto
     "kit": (FLU, -1, 0.0, 0.9, 0.12, .3), "congas": (TIM, -1, -0.3, 0.55, 0.14, .3), "guiro": (TIM, -1, 0.34, 0.27, 0.12, .5), "bell": (TIM, -1, 0.18, 0.3, 0.14, 0),
     "shakers": (FLU, -1, 0.3, 0.3, 0.12, .5), "claps": (FLU, -1, 0.05, 0.36, 0.3, .2), "timbal": (TIM, -1, -0.12, 0.6, 0.2, .3), "cymbal": (FLU, -1, 0.0, 0.42, 0.3, .2), "bongo": (FLU, -1, -0.25, 0.5, 0.16, .3),
+    # la de la cimarrona, que va marchando: el redoblante, el bombo y los platillos de mano
+    "redob": (MUS, -57, -0.1, 0.74, 0.16, .2), "bombo": (MUS, -60, 0.08, 0.66, 0.12, 0), "platos": (MUS, -59, 0.24, 0.4, 0.3, .1),
 }
 # hasta dónde sube cada quien sin chillar (nota MIDI): lo que se pase va una octava abajo
 TOP = {"tpt1": 84, "tpt2": 81, "tbn": 70, "tbn2": 67, "alto": 82, "tenor": 75, "clar": 89, "accordion": 90, "flute": 96, "picc": 100, "marimba": 93, "marimba2": 90, "violins": 93, "lead_gtr": 84, "steel": 86}
 WIND = {"tpt1", "tpt2", "tbn", "tbn2", "alto", "tenor", "clar", "flute", "picc", "horn"}
 
 
-class Song:
+class Sheet:
+    """Los papeles de la banda: lo que toca cada instrumento, en negras desde el compás 1 (compases de cuatro)."""
+    def __init__(self, name, bpm, bars=0):
+        self.bpm, self.beat, self.bars = bpm, 60 / bpm, bars
+        self.rng = np.random.default_rng(zlib.crc32(name.encode()))
+        self.ev = {k: [] for k in BAND}
+
+    def note(self, who, bar, at, n, dur, vel, scoop=0, loose=0.005, fall=0, swell=None):
+        """`scoop`: entra por debajo y sube; `fall`: se cae al final; `swell`: (desde, hasta) de 0 a 127, cómo crece o se apaga una nota larga."""
+        t = bar * 4 + at + self.rng.normal(0, loose) / self.beat
+        v = int(np.clip(vel + self.rng.normal(0, 3.5), 8, 127))
+        self.ev[who].append((max(0, t), dur, int(n), v, scoop, fall, swell))
+
+
+class Song(Sheet):
     def __init__(self, doc, bpm):
-        self.d, self.bpm = doc, doc.get("bpm", bpm)
-        self.beat = 60 / self.bpm
+        super().__init__(doc["id"], doc.get("bpm", bpm), sum(s["bars"] for s in doc["arrangement"]))
+        self.d = doc
         self.steps = doc.get("steps", 16)
         self.q = 4 / self.steps                      # negras por paso
         self.scale, self.root, self.prog = doc["scale"], doc["root"], doc["progression"]
         self.tracks = {t["id"]: t for t in doc["tracks"]}
         self.index = {t["id"]: i for i, t in enumerate(doc["tracks"])}
-        self.bars = sum(s["bars"] for s in doc["arrangement"])
-        self.rng = np.random.default_rng(zlib.crc32(doc["id"].encode()))
-        self.ev = {k: [] for k in BAND}
-        self.front = []                              # [desde, hasta) en compases donde manda la melodía de metales
 
     # ---- leer la partitura -------------------------------------------------------------------------------------------
     def pitch(self, deg, octave=0):
@@ -88,11 +102,6 @@ class Song:
         return [(at, row[i % len(row)], d) for i, (at, _, d) in enumerate(self.hits(tid, bar))]
 
     # ---- escribir ------------------------------------------------------------------------------------------------------
-    def note(self, who, bar, at, n, dur, vel, scoop=0, loose=0.005, fall=0):
-        t = bar * 4 + at + self.rng.normal(0, loose) / self.beat
-        v = int(np.clip(vel + self.rng.normal(0, 3.5), 8, 127))
-        self.ev[who].append((max(0, t), dur, int(n), v, scoop, fall))
-
     def under(self, deg, bar, k=1):
         """La voz que va `k` puestos por debajo: del acorde si la nota es del acorde, y si es de paso, a la tercera."""
         n, ch = len(self.scale), {c % len(self.scale) for c in self.chord(bar)}
@@ -276,12 +285,10 @@ def calipso(s, bar, play, part, turn, k):
 
 
 def tambito(s, bar, play, part, turn, k):
-    who = "tuba" if s.d.get("banda") else "bass"
-    if "bajo" in play: s.bassline("bajo", bar, who, 98 * k)
+    if "bajo" in play: s.bassline("bajo", bar, "bass", 98 * k)
     if "guitarra" in play:
         for i, (at, _, d) in enumerate(s.hits("guitarra", bar)):
             s.voices("guitar", bar, at, 52, .28, (80 if i % 2 == 0 else 66) * k, spread=.016 if i % 2 == 0 else -.012)
-            if s.d.get("banda"): s.voices(("tbn2", "tenor", "tbn"), bar, at, 53, .2, 58 * k)
     if part == 0 and turn >= 4:
         for i in range(12): s.note("marimba", bar, i / 3, s.near(s.chord(bar), 62)[(0, 1, 2)[i % 3]], .28, (70 if i % 3 == 0 else 56) + 4 * (turn - 4))
     if "marimba" in play:                          # la marimba de verdad: cuatro manos, a dos voces y con trémolo en lo que se queda
@@ -293,20 +300,6 @@ def tambito(s, bar, play, part, turn, k):
         s.sing("tpt1", "trompeta", bar, 98, up=lift); s.sing("tpt2", "trompeta", bar, 90, voice=1, up=lift); s.sing("tbn", "trompeta", bar, 86, voice=2, up=lift - 1 if lift else 0)
     if part == 3: s.voices(("strings", "violins"), bar, 0, 57, 3.9, 64)
     if part == 4 and turn in (7, 15): s.brass_swell(bar, 55)
-
-
-def pasacalle(s, bar, play, part, turn, k):
-    """La cimarrona: tuba, redoblante, bombo con platos, y trompetas, saxos y clarinetes peleándose la melodía."""
-    if "bajo" in play: s.bassline("bajo", bar, "tuba", 102 * k)
-    for at, _, d in s.hits("guitarra", bar) if "guitarra" in play else []: s.voices(("tbn2", "tbn", "tenor"), bar, at, 53, .2, 74 * k)
-    if "melodia" in play:
-        v = turn // 8 % 2
-        if part == 1: lead = (("tpt1", 0, 0, 104), ("tpt2", 1, 0, 94))
-        elif part == 2: lead = (("alto", 0, 0, 98), ("tenor", 1, 0, 90), ("clar", 0, 1, 84)) if v else (("tpt1", 0, 0, 102), ("tpt2", 1, 0, 92), ("clar", 0, 1, 80))
-        elif part == 3: lead = (("clar", 0, 0, 92), ("marimba", 0, 0, 92), ("marimba2", 1, 0, 80))
-        else: lead = (("tpt1", 0, 0, 108), ("tpt2", 1, 0, 98), ("alto", 0, 0, 94), ("tenor", 2, 0, 88), ("clar", 0, 1, 88), ("picc", 0, 1, 82))
-        for who, voice, up, vel in lead: s.sing(who, "melodia", bar, vel, voice=voice, up=up, roll=who.startswith("marimba"))
-    if "respuesta" in play: s.sing("tbn", "respuesta", bar, 100); s.sing("tbn2", "respuesta", bar, 90, voice=1)
 
 
 def bolero(s, bar, play, part, turn, k):
@@ -324,7 +317,7 @@ def bolero(s, bar, play, part, turn, k):
         s.sing("clar", "respuesta", bar, 78); s.sing("tenor", "respuesta", bar, 70, voice=1)
 
 
-STYLES = {"cumbia": cumbia, "swing": swing, "calipso": calipso, "tambito": tambito, "pasacalle": pasacalle, "bolero": bolero}
+STYLES = {"cumbia": cumbia, "swing": swing, "calipso": calipso, "tambito": tambito, "bolero": bolero}
 
 
 def write(s):
@@ -349,11 +342,14 @@ def render(s, who, seconds, folder):
     f, tr = mido.MidiFile(type=0, ticks_per_beat=TPB), mido.MidiTrack()
     f.tracks.append(tr); ch = 9 if prog < 0 else 0
     tr.append(mido.MetaMessage("set_tempo", tempo=round(60e6 / s.bpm)))
-    if prog >= 0: tr.append(mido.Message("program_change", channel=ch, program=prog))
+    if prog != -1: tr.append(mido.Message("program_change", channel=ch, program=prog if prog >= 0 else -prog - 1))
     tr.append(mido.Message("control_change", channel=ch, control=7, value=110))
     ev = []
     bend = lambda t, v: ev.append((t, 0, mido.Message("pitchwheel", channel=ch, pitch=int(v))))
-    for t, d, n, v, scoop, fall in s.ev[who]:
+    for t, d, n, v, scoop, fall, swell in s.ev[who]:
+        if swell:
+            for k in range(25): ev.append((t - .002 + d * .96 * k / 24, 0, mido.Message("control_change", channel=ch, control=11, value=int(swell[0] + (swell[1] - swell[0]) * (k / 24) ** 1.3))))
+            ev.append((t + d + .02, 0, mido.Message("control_change", channel=ch, control=11, value=127)))
         ev += [(t, 2, mido.Message("note_on", channel=ch, note=n, velocity=v)), (t + d * .98, 1, mido.Message("note_off", channel=ch, note=n))]
         if scoop:                                  # entra un pelo por debajo y sube; lo largo termina con vibrato
             bend(t - .001, -2600)
@@ -433,7 +429,8 @@ def mix(s, out, rms=.155, stems=None):
 def songs():
     doc = json.load(open(os.path.join(GAME, "src", "assets", "audio.json"), encoding="utf-8"))
     dj = doc["voices"]["dj"]
-    return {d["id"]: (d, dj["bpm"]) for d in dj["party"]["songs"] + doc["radio"].get("songs", [])}
+    # («El Año Viejo» tiene su propio estudio, `tools/fin-de-ano/musica.py`)
+    return {d["id"]: (d, dj["bpm"]) for d in dj["party"]["songs"] + doc["radio"].get("songs", []) if "tracks" in d or "score" in d}
 
 
 if __name__ == "__main__":
@@ -441,7 +438,10 @@ if __name__ == "__main__":
     folder, every = args[0], songs()
     ids = args[1].split(",") if len(args) > 1 else list(every)
     for i in ids:
-        s = Song(*every[i]); write(s)
+        if every[i][0].get("score") == "cimarrona":      # la que está escrita nota por nota
+            import cimarrona
+            s = cimarrona.SCORES[i]()
+        else: s = Song(*every[i]); write(s)
         stems = {} if "--stems" in sys.argv else None
         mix(s, f"{folder}/{i}.{'wav' if '--wav' in sys.argv else 'ogg'}", stems=stems)
         if stems: print("   ", " ".join(f"{k}:{v * 1000:.0f}" for k, v in sorted(stems.items(), key=lambda e: -e[1])))

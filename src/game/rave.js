@@ -79,10 +79,10 @@ export function advanceRaver(pe, beat, AU, ppm, rhythm) {
   pe.x = x + Math.sin(w) * sway; pe.y = y + Math.cos(w * 0.73 + k * 9) * sway;
   pe.ang = ang + Math.sin(w * 0.6 + k * 17) * AU.turnRad;
   // el baile cambia cada tantos compases, cada quien por su lado
-  if (AU.cumbia || AU.rhythms) {
+  if (AU.rhythms) {
     // POR FRASES (`cumbia.js` y `ticos.js` del paquete): una vuelta de `ph` son `counts` tiempos; cada quien entra en su cuarto de la frase, siempre a tiempo
-    const turns = pe.ph / Math.PI / (AU.cumbia?.counts ?? AU.counts) + Math.floor(k * 4) / 4;
-    const C = AU.cumbia || AU.rhythms[followRhythm(pe.rave.beat ??= {}, rhythm in AU.rhythms ? rhythm : "cumbia", Math.floor(turns)).now], steps = C[pe.skirt ? "skirt" : "loose"];
+    const turns = pe.ph / Math.PI / AU.counts + Math.floor(k * 4) / 4;
+    const C = AU.rhythms[followRhythm(pe.rave.beat ??= {}, rhythm in AU.rhythms ? rhythm : "cumbia", Math.floor(turns)).now], steps = C[pe.skirt ? "skirt" : "loose"];
     pe.dance = steps[Math.floor(hash01(k * 91.3) * steps.length)];
     pe.ph = turns * TAU;
     return;

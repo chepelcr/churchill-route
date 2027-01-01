@@ -32,6 +32,7 @@ import { parallaxOffset } from "./depth.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { FERIA_FORMS } from "./feriaRigs.js";
 import { motionOf, phaseOf, rideAt } from "../../game/feriaRides.js";
+import { stageBeat } from "../../game/stageMusic.js";
 import { djScreenCorners, screenLogo } from "./djStage.js";
 import { paintLogo } from "./logo.js";
 import { djBeams, ledCells } from "../djShow.js";
@@ -333,7 +334,11 @@ function lightShow(A, V, rM, t, night, ox, oy, rot) {
 // cuándo se entregó por última vez el show a la escena: ese cuadro el pase nocturno del lienzo no lo repite
 let shownIn3d = -1e9;
 
+// la tarima lleva el reloj de su música: sus segundos son los golpes de la canción que suena, al pulso con que está dibujada
+const stageClock = (V) => stageBeat().beats / V.pump.speed;
+
 function drawRide3d(A, spec, r, t, ph) {
+  if (spec.view3d?.form === "stage") t = stageClock(spec.view3d);
   const ppm = PX_PER_M, rot = A.ang != null ? A.ang + FACING_OFFSET[spec.facing || "+x"] : 0;
   const ca = Math.cos(-rot), sa = Math.sin(-rot);
   const local = (o) => [o.dx * ca - o.dy * sa, o.dx * sa + o.dy * ca];
@@ -560,7 +565,7 @@ function drawFeriaNightEffects(view, t, toScreen, zoom) {
     drawGateLight(g.x, g.y, g.ang, g.w, L.sign, DECK.sign);
     ctx.restore();
   }
-  if (night > 0.001 && !in3d) for (const A of W.ATTRACTIONS || []) if (A.kind === "dj" && ASSETS.dj.view3d?.show) paintShow(A, t, toScreen, night, view, zoom);
+  if (night > 0.001 && !in3d) for (const A of W.ATTRACTIONS || []) if (A.kind === "dj" && ASSETS.dj.view3d?.show) paintShow(A, stageClock(ASSETS.dj.view3d), toScreen, night, view, zoom);
 }
 
 // EL SHOW DEL DJ EN EL LIENZO SOLO (el modo 2D): la pantalla prendida y los haces, proyectados desde su altura con la MISMA

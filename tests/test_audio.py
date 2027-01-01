@@ -323,11 +323,26 @@ class RadioTests(unittest.TestCase):
             rate = struct.unpack("<I", raw[raw.index(b"\x01vorbis") + 12:][:4])[0]
             last = raw.rindex(b"OggS")
             seconds = struct.unpack("<q", raw[last + 6:last + 14])[0] / rate
-            bars = sum(p["bars"] for p in s["arrangement"])
+            bars = s.get("bars") or sum(p["bars"] for p in s["arrangement"])
             played = bars * 240 / s.get("bpm", self.doc["voices"]["dj"]["bpm"])
             self.assertTrue(0 < seconds - played < 4, f'{s["id"]}: {seconds:.1f} s grabados, {played:.1f} escritos')
-            tracks = {t["id"] for t in s["tracks"]}
-            self.assertTrue(all(set(p["play"]) <= tracks for p in s["arrangement"]), s["id"])
+            if "tracks" in s:
+                tracks = {t["id"] for t in s["tracks"]}
+                self.assertTrue(all(set(p["play"]) <= tracks for p in s["arrangement"]), s["id"])
+
+    def test_the_cimarrona_alternates_its_three_songs(self):
+        """En su emisora y en los parlantes del Faro, y cada una con pasos para bailarla."""
+        songs = {s["id"]: s for s in self.doc["radio"]["songs"]}
+        three = {"el_torito", "la_avispa", "el_ano_viejo"}
+        self.assertEqual(set(self.doc["stations"]["cimarrona"]["playlist"]), three)
+        self.assertEqual(set(self.doc["villa"]["faro"]["playlist"]), three)
+        with open(os.path.join(ROOT, "src", "content", "simulation.json"), encoding="utf-8") as fh:
+            rhythms = json.load(fh)["newYearShow"]["djParty"]["rhythms"]
+        self.assertTrue({songs[i]["rhythm"] for i in three} <= set(rhythms))
+        # escritas nota por nota: lo que dice el registro es lo que dura su papel
+        score = read(os.path.join(ROOT, "tools", "orquesta", "cimarrona.py"))
+        for sid in ("el_torito", "la_avispa"):
+            self.assertIn(f'Band("{sid}", {songs[sid]["bpm"]}, {songs[sid]["bars"]}, ', score)
 
     def test_every_station_in_the_order_exists_and_vice_versa(self):
         order = self.doc["radio"]["order"]

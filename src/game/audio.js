@@ -13,8 +13,8 @@ import {
   castBells,
 } from "../audio/recipe.js";
 import { createRadio } from "../audio/radio.js";
-import { createDjSet, songAt } from "../audio/djSet.js";
-import { createShelf } from "../audio/recorded.js";
+import { beatOf, createDjSet, songAt } from "../audio/djSet.js";
+import { createPlaylist, createShelf } from "../audio/recorded.js";
 import { newYearOn } from "../content/newYear.js";
 import { renderSong } from "../audio/carol.js";
 
@@ -80,7 +80,9 @@ let djV = null;         // { gain, filter, level, set } — DJ Urtech on the Pas
 // que se pausa al salir del parque y sigue donde iba al volver
 const VILLA = AUDIO.villa || { playlist: [], songs: {}, level: 0.75 };
 const SHOW_SONGS = [SIM.nativityShow.song, SIM.newYearShow.song];
-let beachV = null;      // los parlantes de la playa del Faro: { ears, src, offset, startedAt }
+// LAS CANCIONES GRABADAS POR LA ORQUESTA, estén en la lista que estén (la fiesta de la feria, una emisora, los parlantes del Faro)
+const BAND = [...DJ.party.songs, ...(AUDIO.radio?.songs || [])], bandSong = (id) => BAND.find((s) => s.id === id);
+let beachV = null;      // los parlantes de la playa del Faro: { list, ears }
 let villaGain = null, showGain = null, villaIndex = 0;
 const villaTracks = {};   // id → descarga comprimida, búfer de reproducción y posición
 let radioSets = {};      // emisora con `playlist` -> { gain, set }: las canciones grabadas
@@ -308,9 +310,8 @@ function unlock() {
   radioV = createRadio(ctx, busOf("radio"), noiseBuf, AUDIO.stations || {});
   radioV.setStation(sfx.station === "off" ? null : sfx.station);
   // las emisoras que son una lista de canciones: el mismo plato del DJ, que las mezcla cuando van al mismo tempo
-  const shelf = [...DJ.party.songs, ...(RADIO.songs || [])];
   for (const [id, st] of Object.entries(AUDIO.stations || {})) if (st.playlist) {
-    const gain = ctx.createGain(), songs = st.playlist.map((s) => shelf.find((x) => x.id === s));
+    const gain = ctx.createGain(), songs = st.playlist.map(bandSong);
     gain.gain.value = 0; gain.connect(busOf("radio"));
     radioSets[id] = { gain, set: createDjSet(ctx, gain, noiseBuf, { ...DJ, songs, recordedLevel: RADIO.recordedLevel }, Math.floor(Math.random() * songs.length), createShelf(openSong)) };
   }
@@ -829,8 +830,9 @@ export const sfx = {
     djV.set.tick(true);
   },
 
-  /** Con qué se baila lo que está sonando en la tarima (`rhythm` de la canción), o null; con el sonido apagado, el de un set que corre con el reloj. */
-  djRhythm(seconds) { return djV && !live && ctx?.state === "running" && djV.level > 0.01 ? djV.set.rhythm : songAt(DJ_SET, seconds).rhythm || null; },
+  /** Qué suena en la tarima y en qué golpe va: { song, rhythm, beats, at }. Con el sonido apagado o de lejos (o con `still`, para grabar cuadro
+   *  por cuadro), lo de un set que corre con el reloj `seconds`. */
+  stageBeat(seconds, still = false) { return (!still && djV && !live && ctx?.state === "running" && djV.level > 0.01 && djV.set.playing) || songAt(DJ_SET, seconds); },
 
   /** Los parlantes de la isla que se oyen en este cuadro: [{ id, kind, level, cues }] (`game/isleSound.js`). */
   isle(list) {
@@ -948,23 +950,20 @@ export const sfx = {
     }
     return (elapsed - offsetS) / beatS;
   },
-  /** LOS PARLANTES DE LA PLAYA DEL FARO (`newYear.js → beachSound`): [{ k, pan }] de la torre izquierda y la derecha. Cada torre
-   *  toca SU canal de la canción desde su lugar, así que caminando entre las dos se oyen pasar las trompetas. Con null, la pausa. */
+  /** LOS PARLANTES DE LA PLAYA DEL FARO (`newYear.js → beachSound`): [{ k, pan }] de la torre izquierda y la derecha. Tocan la lista de
+   *  `villa.faro.playlist`, una tras otra, y cada torre SU canal desde su lugar, así que caminando entre las dos se oyen pasar las trompetas.
+   *  Con null, la pausa. */
   beachParty(mix) {
-    const C = VILLA.faro, id = C.song;
+    const C = VILLA.faro;
     if (!mix || !ctx || ctx.state !== "running") {
-      if (!beachV?.src) return;
-      const src = beachV.src;
-      beachV.offset = this.beachSongS; beachV.src = null;
+      if (!beachV?.list.song) return;
       for (const E of beachV.ears) E.g.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
-      src.stop(ctx.currentTime + 0.6);
+      beachV.list.pause(0.6);
       return;
     }
-    const tr = villaTrack(id);
-    if (!tr.buffer) return;
     if (!beachV) {
       const split = ctx.createChannelSplitter(2);
-      beachV = { split, offset: 0, src: null, startedAt: 0, ears: [0, 1].map((i) => {
+      beachV = { list: createPlaylist(ctx, split, C.playlist.map(bandSong), createShelf(openSong)), ears: [0, 1].map((i) => {
         const f = ctx.createBiquadFilter(), g = ctx.createGain(), pan = ctx.createStereoPanner?.() ?? null;
         f.type = "lowpass"; g.gain.value = 0;
         split.connect(f, i); f.connect(g);
@@ -973,23 +972,17 @@ export const sfx = {
         return { f, g, pan };
       }) };
     }
-    const now = ctx.currentTime, level = C.level * (VILLA.songs[id].level ?? 1);
+    if (!beachV.list.play()) return;
+    const now = ctx.currentTime;
     mix.forEach(({ k, pan }, i) => {
       const E = beachV.ears[i];
-      E.g.gain.setTargetAtTime(k * level, now, 0.1);
+      E.g.gain.setTargetAtTime(k * C.level, now, 0.1);
       E.f.frequency.setTargetAtTime(C.hz[0] + (C.hz[1] - C.hz[0]) * k, now, 0.15);
       E.pan?.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.08);
     });
-    if (!beachV.src) {
-      const src = beachV.src = ctx.createBufferSource();
-      src.buffer = tr.buffer; src.loop = true;
-      src.connect(beachV.split);
-      beachV.startedAt = now - beachV.offset;
-      src.start(0, beachV.offset);
-    }
   },
-  /** En qué segundo va esa canción, o null si no suena. */
-  get beachSongS() { return beachV?.src ? (ctx.currentTime - beachV.startedAt) % beachV.src.buffer.duration : null; },
+  /** Cuál suena ahí y en qué golpe va (`djSet.js → beatOf`), o null si está callada. */
+  get beachBeat() { const L = beachV?.list; return L?.song ? beatOf(L.song, L.seconds * L.song.bpm / 60) : null; },
   /** LA MÚSICA DE LA CINEMÁTICA (`nativityShow.js`): la canción `id` entera, una vez. Devuelve su segundo, para que la
    *  cámara siga a la música y no al revés; null si todavía no suena. Con `level` 0 se queda donde va (la pausa). */
   showSong(id, level) {
@@ -1026,6 +1019,7 @@ export const sfx = {
       radioSong: radioSets[sfx.station]?.set.song ?? null,
       radioRecorded: radioSets[sfx.station]?.set.recorded ?? false,
       djRecorded: djV ? djV.set.recorded : false,
+      beachSong: this.beachBeat?.song.id ?? null,
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,
       swell: wavesV?.swell.gain.value ?? 0,

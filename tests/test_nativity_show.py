@@ -95,10 +95,9 @@ class NewYearShowTests(unittest.TestCase):
         self.assertGreater(act["toS"], times[-1])
         self.assertLessEqual(act["toS"], self.show["endS"])
 
-    def test_both_songs_exist(self):
-        songs = self.audio["villa"]["songs"]
-        for sid in (self.show["song"], self.audio["villa"]["faro"]["song"]):
-            self.assertTrue(os.path.exists(os.path.join(ROOT, "public", songs[sid]["file"])), sid)
+    def test_its_song_exists(self):
+        song = self.audio["villa"]["songs"][self.show["song"]]
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "public", song["file"])))
 
     def test_every_line_is_translated(self):
         for lang in ("es", "en"):

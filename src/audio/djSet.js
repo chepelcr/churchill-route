@@ -7,12 +7,25 @@
 import { scheduleBar } from "./radio.js";
 import { recordedBar } from "./recorded.js";
 
-export const songBars = (song) => song.arrangement.reduce((n, s) => n + s.bars, 0);
+/** Cuántos compases tiene: los de su arreglo, o los que dice ella (`bars`), si sólo existe grabada. */
+export const songBars = (song) => song.bars ?? song.arrangement.reduce((n, s) => n + s.bars, 0);
+const tempo = (dj, song) => song.bpm || dj.bpm;
 
-/** Qué canción va a los `seconds` segundos de un set que no para: con el sonido apagado la pista también sabe qué se baila. */
+// EL COMPÁS DE QUIEN BAILA Y DE QUIEN TOCA: los golpes corren de una canción a la otra sin volver a cero, y cada una empieza en un
+// múltiplo de una frase de baile, así que nadie pierde el paso. `pickup`: los golpes que van antes de su primer tiempo fuerte (entre una
+// canción y la otra queda sitio para ellos, o el compás se devolvería)
+const PHRASE = 16, PICKUP = 2, phrases = (song) => Math.ceil((songBars(song) * 4 + PICKUP) / PHRASE) * PHRASE;
+export const beatOf = (song, at, base = 0) => ({ song, rhythm: song.rhythm || null, at, beats: base + at - (song.pickup || 0) });
+
+/** Qué suena a los `seconds` segundos de un set que no para, y en qué golpe va: con el sonido apagado la pista también sabe qué se baila. */
 export function songAt(dj, seconds) {
-  let bar = (seconds * dj.bpm / 240) % dj.songs.reduce((n, s) => n + songBars(s), 0);
-  return dj.songs.find((s) => (bar -= songBars(s)) < 0) || dj.songs[0];
+  const long = (s) => songBars(s) * 240 / tempo(dj, s), whole = dj.songs.reduce((n, s) => n + long(s), 0), turn = Math.floor(seconds / whole);
+  let left = seconds - turn * whole, base = turn * dj.songs.reduce((n, s) => n + phrases(s), 0);
+  for (const s of dj.songs) {
+    if (left < long(s)) return beatOf(s, left * tempo(dj, s) / 60, base);
+    left -= long(s); base += phrases(s);
+  }
+  return beatOf(dj.songs[0], 0, base);
 }
 
 /** Lo que va antes de los parlantes: el eco a tres corcheas (con su cola oscura) y un compresor que lo pega todo. */
@@ -26,7 +39,6 @@ export function djChain(ctx, dest, dj) {
   return { input: glue, echo, out: dest };
 }
 
-const tempo = (dj, song) => song.bpm || dj.bpm;
 /** ¿La salida de una se pisa con la entrada de la otra? Sólo al mismo tempo, y si la que sale no termina en su golpe final. */
 const blends = (dj, a, b) => dj.songs.length > 1 && !a.ends && !b.ends && tempo(dj, a) === tempo(dj, b);
 
@@ -54,30 +66,41 @@ export function djBar(ctx, chain, noise, dj, at, t0, dest = chain.input, { shelf
 /** El set en vivo: `tick(true)` cada cuadro mientras se oye; un compás en cola a la vez, en su propio nodo. */
 export function createDjSet(ctx, dest, noise, dj, start = 0, shelf = null) {
   const chain = djChain(ctx, dest, dj), at = { song: start % dj.songs.length, bar: 0 };
-  let nextAt = 0, live = [];
+  let nextAt = 0, live = [], queued = [], base = 0;
   return {
     get song() { return dj.songs[at.song % dj.songs.length].id; },
-    get rhythm() { return dj.songs[at.song % dj.songs.length].rhythm || null; },
     get bar() { return at.bar; },
+    /** Qué se está oyendo en este instante y en qué golpe va (`beatOf`), o null si está callado. */
+    get playing() {
+      const now = ctx.currentTime, b = [...queued].reverse().find((q) => q.t0 <= now);
+      return b && now < b.t0 + b.len + 0.25 ? beatOf(b.song, (b.bar + (now - b.t0) / b.len) * 4, b.base) : null;
+    },
     get recorded() { return !!shelf?.held.includes(this.song); },
     tick(on) {
       const now = ctx.currentTime;
       live = live.filter((b) => b.end > now || (b.g.disconnect(), b.r.disconnect(), false));
       if (!on) { nextAt = Math.max(nextAt, now); return; }
       if (now < nextAt - 0.6) return;
-      // la grabación de la que toca todavía viene: el set la espera
-      if (shelf?.get(dj.songs[at.song % dj.songs.length]) === null) { nextAt = Math.max(nextAt, now); return; }
+      // la grabación de la que toca todavía viene: el set la espera; si no se pudo y no hay partitura que la sustituya, sigue con otra
+      const tape = shelf?.get(dj.songs[at.song % dj.songs.length]);
+      if (tape === null || (!tape && !dj.songs[at.song % dj.songs.length].tracks)) {
+        nextAt = Math.max(nextAt, now);
+        if (tape !== null) Object.assign(at, { song: (at.song + 1) % dj.songs.length, bar: 0 });
+        return;
+      }
       const t0 = Math.max(now + 0.06, nextAt), g = ctx.createGain(), r = ctx.createGain();
       g.connect(chain.input); r.connect(chain.out);
-      const bars = at.bar, song = dj.songs[at.song % dj.songs.length];
+      const bars = at.bar, was = at.song, song = dj.songs[at.song % dj.songs.length];
       nextAt = t0 + djBar(ctx, chain, noise, dj, at, t0, g, { shelf, out: r });
+      queued = [...queued.slice(-3), { t0, len: nextAt - t0, bar: bars, song, base }];
+      if (at.song !== was || at.bar <= bars) base += phrases(song);
       live.push({ g, r, end: nextAt + (bars >= songBars(song) - 1 ? 4 : 1.5) });
     },
     /** Callar y olvidar lo que estaba en cola (pausa, menús). */
     stop() {
       const now = ctx.currentTime;
       for (const { g, r } of live) for (const n of [g, r]) { n.gain.setTargetAtTime(0, now, 0.03); setTimeout(() => n.disconnect(), 400); }
-      live = []; nextAt = now;
+      live = []; queued = []; nextAt = now;
     },
     /** Se fue: además suelta las grabaciones abiertas. */
     close() { this.stop(); shelf?.keep([]); },

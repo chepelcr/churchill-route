@@ -44,3 +44,35 @@ export function createShelf(load, now = () => Date.now(), retryMs = 30000) {
     get held() { return [...held].filter(([, e]) => e.buffer).map(([id]) => id); },
   };
 }
+
+/**
+ * UNA LISTA DE GRABACIONES, UNA DETRÁS DE OTRA (los parlantes del Faro). `play()` cada cuadro mientras se oye: devuelve `false` si todavía no
+ * hay qué oír; `pause()` la deja donde iba. La que sigue se pide con tiempo, y la que no se pudo bajar se salta.
+ */
+export function createPlaylist(ctx, dest, songs, shelf) {
+  let at = 0, offset = 0, src = null, startedAt = 0;
+  const step = () => { at = (at + 1) % songs.length; offset = 0; };
+  return {
+    play() {
+      const tape = shelf.get(songs[at]), now = ctx.currentTime;
+      if (!tape) { if (tape === false) step(); return false; }
+      if (!src) {
+        const s = src = ctx.createBufferSource();
+        s.buffer = tape; s.connect(dest);
+        s.onended = () => { if (src !== s) return; src = null; step(); shelf.keep([songs[at]]); };      // (la que se pausó no terminó)
+        startedAt = now - offset;
+        s.start(0, offset);
+      } else if (tape.duration - (now - startedAt) < 15) shelf.get(songs[(at + 1) % songs.length]);
+      return true;
+    },
+    pause(fadeS = 0) {
+      if (!src) return;
+      const s = src;
+      offset = ctx.currentTime - startedAt; src = null;
+      s.stop(ctx.currentTime + fadeS);
+    },
+    /** La que se oye, y en qué segundo va; null si está callada. */
+    get song() { return src ? songs[at] : null; },
+    get seconds() { return src ? ctx.currentTime - startedAt : null; },
+  };
+}

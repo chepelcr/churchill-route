@@ -18,7 +18,7 @@ import { advanceIsle, arrive, closeIsle, isleFull, seedIsle, terminalOk } from "
 import { advanceRaver, followRhythm, raveSpots } from "./rave.js";
 import { buildOf, coupleAt, inSkirt, matched } from "./couples.js";
 import { newYearOn } from "../content/newYear.js";
-import { sfx } from "./audio.js";
+import { stageBeat } from "./stageMusic.js";
 import { pedestrians, state } from "./state.js";
 import { tuning } from "./tuning.js";
 import { cellAt, centre, makeGrid, nearestCell, route } from "./walkGrid.js";
@@ -339,7 +339,7 @@ export function advanceFeriaLife(dt, footing, cam) {
   advanceLines(dt, footing, { hire, leave: backFromRide, isle: (pe) => (pe.group.isle ??= rand() < RIDES.queue.isleK) && isleFull() < 1, isleOk: terminalOk, isleFull });
   if (fresh) { settleIn(F.entrance); const from = life.groups.length; seedIsle(hire, rand, F.entrance, onWheels); for (const g of life.groups.slice(from)) { for (const pe of [...g.people]) split([pe]).at = "isle"; g.at = "isle"; } }
   advanceIsle(dt, rand, (pe) => { pe.group.at = "ride"; pe.group.t = 0; pe.loose = true; pe.meet = null; });
-  const clock = state.showS ?? performance.now() / 1000, beat = clock * FERIA.dj.view3d.pump.speed * Math.PI, rhythm = sfx.djRhythm(clock);   // el reloj del dibujo del DJ
+  const { beats, rhythm } = stageBeat(), beat = beats * Math.PI;      // el mismo compás de la tarima
   for (const g of life.groups) { advanceGroup(g, dt); for (const pe of g.people) if (pe.loose) act(pe, g, dt, beat, rhythm); }
 }
 /** ¿Se corre para dejar pasar? (`crowd.js`) Quien baila o está en lo suyo, no; quien va de camino, sí. */

@@ -23,6 +23,7 @@
 //     everything in it is moving. High water is not the easy case.
 import { state } from "./state.js";
 import { DAY_SECONDS, dayCycleOn, timeOfDay, tideRange } from "./daynight.js";
+import { newYearOn } from "../content/newYear.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 
 //: a full tidal cycle in real seconds — TWO of them per day, which is what
@@ -95,7 +96,8 @@ export function updateTide(dt) {
   tide.surge += (target - tide.surge) * Math.min(1, dt * SURGE_RATE);
   tide.level = Math.max(0, Math.min(1, astronomical(tide.t) + tide.surge));
   if (Math.abs(tide.level - prev) > 1e-5) tide.rising = tide.level > prev;
-  state.tide = tide.level;
+  // mientras dura la fiesta de Año Nuevo la pleamar sube menos: hay gente celebrando en la arena del Faro
+  state.tide = tide.level * (newYearOn() ? SIM.newYearShow.tideTop : 1);
   state.tideRising = tide.rising;
 }
 

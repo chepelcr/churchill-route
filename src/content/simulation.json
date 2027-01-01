@@ -631,7 +631,19 @@
     "sign": { "offM": [-8.9, 0], "besideM": [-9.6, -17.4], "angleDeg": 90, "heightM": 3.9, "baseM": 0.55, "digitM": 2.9, "foliage": ["#1d1830", "#2c2348", "#3b2f5e"], "trim": "#ffc24a", "lights": ["#ffe9a8", "#ffd257", "#ffffff"] },
     "_speakers": "LAS DOS TORRES DE SONIDO de la playa, como los parlantes de la villa pero de fiesta: la primera es la izquierda de quien mira al Faro desde la arena (por ella salen las trompetas) y la segunda la derecha. `toeDeg`: cuánto se cierran hacia el público.",
     "speakers": { "offM": [[-9.6, -10.4], [-9.6, 10.4]], "angleDeg": 90, "toeDeg": 14, "heightM": 4.6, "widthM": 2, "foliage": ["#20242c", "#15181d", "#3a4150"], "trim": "#ffc24a", "lights": ["#ff5fb4", "#63f5ff"] },
-    "_party": "LA GENTE QUE BAILA EN LA ARENA, mirando al Faro (las mismas perillas de `crowds.feriaAudience`): desde `offM`, en radios de `rM`. Cuántos: `perWalker` por cada uno de `effects.json → quality.<nivel>.feriaWalkers`.",
-    "party": { "offM": [-13, 0], "rM": 14, "perWalker": 1.5, "wardrobe": "feria", "depthK": [0.02, 0.95], "widthK": 1.5, "frontBias": 1.3, "gapM": 1.35, "groupChance": 0.4, "swayM": 0.3, "turnRad": 0.6, "offBeat": 0.5, "changeBars": 6, "dances": ["party", "clap", "party", "groove", "rage"] }
+    "_tideTop": "hasta dónde sube la marea mientras dura la fiesta (0 bajamar, 1 pleamar): en pleamar la arena del Faro queda entera bajo el agua",
+    "tideTop": 0.55,
+    "_party": "LA GENTE QUE CELEBRA, repartida entre la arena y la explanada, mirando al Faro (`newYear.js → beachCrowd`, `rave.js → spreadSpots`). `zones`: qué suelo, su caja [oeste, norte, este, sur] en metros desde la torre y qué parte de la gente le toca; dentro de ella cada quien cae lo más lejos que pueda de los demás. `boxM`, la caja de todos. Nunca sobre la escollera (`rockM` de aire), donde llega la marea alta (`dryM` por encima), frente a la puerta (`aisleM`) ni delante del año en luces (`signM`). Cuántos: `perWalker` por cada uno de `effects.json → quality.<nivel>.feriaWalkers`.",
+    "party": {
+      "perWalker": 1.9, "wardrobe": "feria", "boxM": [-36, -32, 14, 37],
+      "zones": [
+        { "on": "explanada", "boxM": [-14, -27, 10, 27], "k": 0.5 },
+        { "on": "arena", "boxM": [-36, -32, -14, 4], "k": 0.34 },
+        { "on": "arena", "boxM": [-28, 14, -3, 37], "k": 0.16 }
+      ],
+      "rockM": 0.9, "dryM": 0.06, "aisleM": 2.6, "signM": 3.4, "bodyM": 0.55,
+      "groupChance": 0.24, "gapM": 1.5, "swayM": 0.3, "turnRad": 0.6, "offBeat": 0.5, "changeBars": 6,
+      "dances": ["party", "clap", "party", "groove", "rage"]
+    }
   }
 }

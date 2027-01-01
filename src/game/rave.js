@@ -34,6 +34,29 @@ export function raveSpots({ x, y, ang }, r, ppm, n, AU, free = () => true) {
   return out;
 }
 
+/** `n` lugares bien repartidos en la caja `[x0, y0, x1, y1]`: cada uno cae, de varios sitios libres al azar, en el que queda más lejos de
+ *  los demás (`taken`), y ninguno a menos de `gap`. Algunos (`pairs`) traen a alguien al lado, para que no parezca sembrado. */
+export function spreadSpots([x0, y0, x1, y1], n, gap, free, { taken = [], pairs = 0, seed = 0, tries = 32 } = {}) {
+  const out = [], all = [...taken], h = (i, k) => hash01(i * 12.9 + k * 78.2 + seed * 31.7 + 5.3);
+  const away = (x, y) => all.reduce((d, q) => Math.min(d, Math.hypot(q.x - x, q.y - y)), Infinity);
+  const put = (x, y) => { const p = { x, y }; out.push(p); all.push(p); };
+  for (let i = 0, miss = 0; out.length < n && miss < 20; i++) {
+    let best = null, far = gap;
+    for (let k = 0; k < tries; k++) {
+      const x = x0 + (x1 - x0) * h(i, k * 2 + 1), y = y0 + (y1 - y0) * h(i, k * 2 + 2);
+      if (!free(x, y)) continue;
+      const d = away(x, y); if (d >= far) { far = d; best = [x, y]; }
+    }
+    if (!best) { miss++; continue; }
+    put(...best);
+    if (out.length < n && h(i, 91) < pairs) {
+      const a = h(i, 92) * TAU, x = best[0] + Math.cos(a) * gap * 1.05, y = best[1] + Math.sin(a) * gap * 1.05;
+      if (free(x, y) && away(x, y) >= gap) put(x, y);
+    }
+  }
+  return out;
+}
+
 /** ¿(px, py) está en la pista: el frente de la tarima en (x, y) que mira a `ang`, con radio `r`? */
 export function onDanceFloor({ x, y, ang }, r, AU, px, py) {
   const dx = px - x, dy = py - y, f = dx * Math.cos(ang) + dy * Math.sin(ang), s = dy * Math.cos(ang) - dx * Math.sin(ang);

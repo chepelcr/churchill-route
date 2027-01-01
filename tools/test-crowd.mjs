@@ -49,3 +49,12 @@ test("Nadie se corre a un suelo que no es suyo, y una pareja que pasea no se sep
   keepApart([lead, partner], ppm, () => "move", () => true, () => false);
   assert.deepEqual([lead.x, partner.x], [10, 10.6]);
 });
+
+test("Los que celebran el Año Nuevo quedan bien repartidos", async () => {
+  const { spreadSpots } = await import("../src/game/rave.js"), side = 30 * ppm, apart = 1.5 * ppm, hole = (x, y) => Math.hypot(x - side / 2, y - side / 2) > 5 * ppm;
+  const spots = spreadSpots([0, 0, side, side], 40, apart, hole, { pairs: 0.24, seed: 1 });
+  assert.equal(spots.length, 40); assert.ok(closest(spots) * ppm >= apart - 1e-6); assert.ok(spots.every((s) => hole(s.x, s.y)));
+  // en cada cuarto de la caja hay gente: nadie amontonado en una esquina
+  const quarter = [0, 0, 0, 0]; for (const s of spots) quarter[(s.x > side / 2) + 2 * (s.y > side / 2)]++;
+  assert.ok(Math.min(...quarter) >= 6, `por cuartos: ${quarter}`);
+});

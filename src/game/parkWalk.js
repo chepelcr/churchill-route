@@ -5,6 +5,7 @@ import { onDanceFloor } from "./rave.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { advanceLift } from "./stairLifts.js";
 import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading, wellSteps } from "./isleWalk.js";
+import { celebrating } from "./newYear.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
 import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting, faroSteps, stairFrame } from "./faroWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
@@ -317,6 +318,7 @@ function crowded(x, y, from) {
     const d = (person.x - x) ** 2 + (person.y - y) ** 2;
     return d < radius ** 2 && (!from || d <= (person.x - from.x) ** 2 + (person.y - from.y) ** 2);
   };
+  if (here() === FARO_DESTINATION && celebrating().some(pe => overlaps(pe, space()))) return true;   // los que celebran el Año Nuevo
   return pedestrians.some(pe => !pe.dead && !pe.swim && overlaps(pe, pe.trek ? roomFor(pe) * ppm : space()))   // por un sendero de la isla se pasa de lado
     || (parade.path.length > 1 && overlaps(parade, space() + 0.35 * ppm));
 }

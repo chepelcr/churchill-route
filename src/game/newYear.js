@@ -4,12 +4,16 @@
 import SIM from "../content/simulation.json" with { type: "json" };
 import AUDIO from "../assets/audio.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
+import { tideLift } from "../domain/coast.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { SURFACE } from "../domain/vocabulary.generated.js";
 import { lookFor } from "../avatar/people.js";
 import { newYearOn, newYearProps } from "../content/newYear.js";
 import { nightLevel } from "./daynight.js";
-import { advanceRaver, raveSpots } from "./rave.js";
+import { advanceRaver, spreadSpots } from "./rave.js";
+import { faroFooting, faroLevel, toFaro } from "./faroWalk.js";
+import { faroSolid } from "./faroPlay.js";
+import { lowAt, rockAt, waterLevel } from "../render/coast.js";
 import { pyro } from "./fireworks.js";
 import { tuning } from "./tuning.js";
 import { sfx } from "./audio.js";
@@ -33,22 +37,35 @@ export function beachSound(p, yaw = -Math.PI / 2) {
 // ---- la gente ---------------------------------------------------------------------------------------------------
 let crowd = null, crowdN = 0;
 const standing = (A) => (A.wheelchair?.enabled ? { ...A, wheelchair: { ...A.wheelchair, enabled: false } } : A);   // en la arena
-/** Los que bailan en la playa, si la vista los toca; cada uno con su paso de este cuadro. `songS`: el segundo de la canción. */
+// dónde cabe alguien: en la arena que la marea de la fiesta no moja, sin pisar la escollera; en la explanada, lo que se camina, sin estorbar la puerta ni tapar el año
+const onSand = (x, y) => W.surfaceAt(x, y) === SURFACE.BEACH && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => rockAt(x + a * P.rockM * ppm, y + b * P.rockM * ppm) <= 0) && lowAt(x, y) > waterLevel(W.groundZAt(x, y)) + tideLift(NY.tideTop) + P.dryM;
+const onPlaza = (at) => (x, y) => {
+  const [u, v] = toFaro(x, y), e = (x - at.x) / ppm, n = Math.abs(y - at.y) / ppm;
+  return !(u > 0 && Math.abs(v) < P.aisleM) && !(e < 0 && n < P.signM) && faroFooting(x, y, faroLevel(), P.bodyM) && !faroSolid(x, y, P.bodyM)
+    && !newYearProps().some((q) => Math.hypot(q.x - x, q.y - y) < (q.widthM / 2 + 1.2) * ppm);
+};
+/** Los que celebran en la playa y en la explanada, si la vista los toca; cada uno con su paso de este cuadro. `songS`: el segundo de la canción. */
 export function beachCrowd(view, songS = null) {
-  const at = faro(), R = P.rM * ppm;
+  const at = faro();
   if (!at || !newYearOn()) return [];
-  const x = at.x + P.offM[0] * ppm, y = at.y + P.offM[1] * ppm, far = R * 1.8;
-  if (x + far < view.x0 || x - far > view.x1 || y + far < view.y0 || y - far > view.y1 || !W.tileResident(x, y)) return [];
+  const B = P.boxM, x0 = at.x + B[0] * ppm, y0 = at.y + B[1] * ppm, x1 = at.x + B[2] * ppm, y1 = at.y + B[3] * ppm;
+  if (x1 < view.x0 || x0 > view.x1 || y1 < view.y0 || y0 > view.y1 || ![[x0, y0], [x1, y0], [x0, y1], [x1, y1]].every(([x, y]) => W.tileResident(x, y))) return [];
   const n = Math.round((tuning.quality().feriaWalkers ?? 12) * P.perWalker);
   if (crowdN !== n) {
-    crowdN = n;
-    crowd = raveSpots({ x, y, ang: Math.PI }, R, ppm, n, P, (a, b) => W.surfaceAt(a, b) === SURFACE.BEACH)
-      .map((s, i) => { const k = (i * 0.61803) % 1; return { kind: "paseante", still: true, _avatar: standing(lookFor(P.wardrobe, `faro:${i}`)), hue: Math.floor(k * 360), k, x: s.x, y: s.y, ang: s.ang, ph: k * TAU, rave: { ...s, k } }; });
+    crowdN = n; crowd = [];
+    for (const [z, Z] of P.zones.entries()) {
+      const box = Z.boxM.map((m, i) => (i % 2 ? at.y : at.x) + m * ppm);
+      crowd.push(...spreadSpots(box, Math.round(n * Z.k), P.gapM * ppm, Z.on === "arena" ? onSand : onPlaza(at), { taken: crowd, pairs: P.groupChance, seed: z + 1 }));
+    }
+    // todos hacia el Faro, cada quien un poco a su manera
+    crowd = crowd.map((s, i) => { const k = (i * 0.61803) % 1, ang = Math.atan2(at.y - s.y, at.x - s.x) + (k - 0.5) * P.turnRad; return { kind: "paseante", still: true, _avatar: standing(lookFor(P.wardrobe, `faro:${i}`)), hue: Math.floor(k * 360), k, x: s.x, y: s.y, ang, ph: k * TAU, rave: { ...s, ang, k } }; });
   }
   const beat = (songS ?? sfx.beachSongS ?? performance.now() / 1000) * BEAT;
   for (const pe of crowd) advanceRaver(pe, beat, P, ppm);
   return crowd;
 }
+/** Los que ya están puestos, para no caminarles por encima (`parkWalk.js → crowded`). */
+export const celebrating = () => (newYearOn() && crowd) || [];
 
 // ---- la pólvora de fondo ----------------------------------------------------------------------------------------
 const programs = {};

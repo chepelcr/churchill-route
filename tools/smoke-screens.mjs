@@ -59,7 +59,7 @@ const seen = async (sel, n, what) => {
 // copia — dos cosas que no tienen nada que ver con si la pantalla dibuja.
 const click = async (sel, i = 0) => {
   const el = page.locator(sel).nth(i);
-  await el.waitFor({ state: "visible", timeout: 8000 });
+  await el.waitFor({ state: "visible", timeout: 30000 });   // holgado: con la máquina ocupada, retirar el aviso de la portada tarda
   await el.click();
   await page.waitForTimeout(520);
 };

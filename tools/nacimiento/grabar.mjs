@@ -47,7 +47,8 @@ for (;;) {
   await new Promise((r) => setTimeout(r, 40));
   if (Date.now() - began > 1200e3) { console.error("no llegó a la función", s); process.exit(1); }
 }
-await page.addStyleTag({ content: ".nativity-skip,.nativity-stay{display:none}" });
+// LIMPIO=1: sin el saludo escrito, para usar el cuadro de fondo en una imagen
+await page.addStyleTag({ content: `.nativity-skip,.nativity-stay${process.env.LIMPIO ? ",.nativity-title,.nativity-line" : ""}{display:none}` });
 const first = Math.round(+from * FPS), last = Math.round(+to * FPS);
 for (let n = first - 2; n < last; n += n < first ? 1 : each) {
   // el tramo entra en su segundo, y las luces de la villa van con la función: los tramos empatan

@@ -9,7 +9,9 @@ import { piece } from "./rigPiece.js";
 import { frame } from "../../game/feriaMotion.js";
 import { mixColor } from "./gfx.js";
 import { deckOf, djBeams, floorTiles, ledCells, logoScene } from "../djShow.js";
-import { paintLogo } from "./logo.js";
+import { paintLogo, paintYear } from "./logo.js";
+import { newYearOn } from "../../content/newYear.js";
+import SIM from "../../content/simulation.json" with { type: "json" };
 
 const TAU = Math.PI * 2, U = [1, 0, 0], N = [0, 1, 0], Z = [0, 0, 1];
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
@@ -26,6 +28,7 @@ export function djScreenCorners(V, rM) {
   return [[x0 + ins, v0, h0], [x1 - ins, v0, h0], [x1 - ins, v1, h1], [x0 + ins, v1, h1]];
 }
 
+const NEW_YEAR = SIM.newYearShow.year;   // en la fiesta, la pantalla turna el logo con el año
 /** Dónde va el logo en la pantalla: `{ o, ex, ey, w, h, layout }` — su centro, los ejes del dibujo en metros por píxel
  *  (`LOGO_PX` px por metro) y su caja, en px. La usan la forma y el pase nocturno del lienzo. */
 export const LOGO_PX = 40;
@@ -272,7 +275,8 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
     R.glowPoly([at(0, 0, 0.04), at(1, 0, 0.04), at(1, 1, 0.04), at(0, 1, 0.04)], mixColor(SC.off, SC.bg, k));
     for (const [a, b, e, f, ink] of ledCells(SC, t, !mesh)) R.glowPoly([at(a, b, 0.07), at(e, b, 0.07), at(e, f, 0.07), at(a, f, 0.07)], mixColor(SC.off, ink, k));
     const G = screenLogo(V, rM, t), lit = SC.logo && Math.round((SC.logo.dayK + (1 - SC.logo.dayK) * night) * 8) / 8;
-    if (G) R.panel(G.o, G.ex, G.ey, boxOf(G.w, G.h), (g) => paintLogo(g, V.logo, G.layout, G.w, G.h, mixColor(SC.off, SC.logo.ink, lit)), `pantalla:${G.layout}:${lit}`, true);
+    if (G && G.layout === "wide" && newYearOn()) R.panel(G.o, G.ex, G.ey, boxOf(G.w, G.h), (g) => paintYear(g, NEW_YEAR, G.w, G.h, mixColor(SC.off, SC.logo.ink, lit)), `pantalla:ano:${lit}`, true);
+    else if (G) R.panel(G.o, G.ex, G.ey, boxOf(G.w, G.h), (g) => paintLogo(g, V.logo, G.layout, G.w, G.h, mixColor(SC.off, SC.logo.ink, lit)), `pantalla:${G.layout}:${lit}`, true);
   });
   // ── las cabezas móviles y los láseres, cada uno mirando a donde tira su haz
   for (const b of djBeams(V, rM, t)) R.at(T + 0.1, () => {

@@ -163,10 +163,9 @@ function child(R, bed, infant) {
   head(0, 0.151, 0.262, 0.078, 0.029, 0.02, lip);
 }
 
-// Cuánto se inclina el lecho hacia quien mira: acostado, el Niño quedaba tapado por la paja. En el Faro, más (`f.crib`,
-// `simulation.json → nativityShow.family.crib`): ahí se le ve de lejos.
+// Cuánto se inclina el lecho hacia quien mira: acostado, el Niño quedaba tapado por la paja.
 const TILT = 0.5;
-const bedOf = (R, f, z) => frame(R, [f.u, f.v, z + 1.015], f.crib ? f.crib.tiltDeg * Math.PI / 180 : TILT, f.crib?.scaleK, (f.crib?.yawDeg || 0) * Math.PI / 180);
+const bedOf = (R, f, z) => frame(R, [f.u, f.v, z + 1.015], TILT);
 
 /** El Niño solo, sobre su cuna: en 3D es una malla aparte, para que aparezca sin volver a armar el pesebre. */
 export function mangerChild(R, f, z, infant) {

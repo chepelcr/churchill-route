@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Game } from "../../game/index.js";
 import { villa } from "../../content/seasons.js";
+import { newYearOn } from "../../content/newYear.js";
 import { waterOpen } from "../../content/water.js";
 import { useMenuNav } from "../useMenuNav.js";
 import { menuRows } from "../menuRows.js";
@@ -16,14 +17,14 @@ const REALMS = [
   ...(waterOpen ? [{ id: EXPLORE_REALM.ESTERO, icon: "boat", swatch: "var(--sky)" }] : []),
 ];
 // Los penales, la feria y la villa no son una Puntarenas: se entra de una vez, sin pasar por la selección de vehículos.
-const DIRECT = { penalties: "penalties.nogl", feria: "realm.feria.error", villa: "realm.villa.error" };
+const DIRECT = { penalties: "penalties.nogl", feria: "realm.feria.error", villa: "realm.villa.error", faro: "realm.faro.error" };
 
 export default function RealmPick({ onPick, onBack, onDirect }) {
   useEffect(() => Game.preloadPlaces(true), []);   // la feria y la villa se van adelantando mientras se escoge
   const t = useT();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
-  const options = [...REALMS, { id: "penalties", icon: "target", swatch: "var(--hot)" }, { id: "feria", icon: "wheel", swatch: "var(--ember)" }, ...(villa() ? [{ id: "villa", icon: "fir", swatch: "var(--gold)" }] : [])];
+  const options = [...REALMS, { id: "penalties", icon: "target", swatch: "var(--hot)" }, { id: "feria", icon: "wheel", swatch: "var(--ember)" }, ...(newYearOn() ? [{ id: "faro", icon: "star", swatch: "var(--sky)" }] : []), ...(villa() ? [{ id: "villa", icon: "fir", swatch: "var(--gold)" }] : [])];
   async function pick(id) {
     if (!id || busy) return;
     sfx.play("menu_select");

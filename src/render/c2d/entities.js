@@ -917,7 +917,7 @@ function drawPlayer(p, veh) {
   }
 }
 
-/** TU PERSONAJE EN LA FOTO DEL NACIMIENTO (`nativityShow.js → showGuest`), parado junto al Niño. */
+/** TU PERSONAJE EN LA FOTO DE LA FUNCIÓN (`nativityShow.js → showGuest`): junto al Niño o frente al año en luces. */
 export function drawShowGuest() {
   const at = showGuest(), SK = sink3d(), avatar = at && dressForVilla(state.player?.avatar, null, true);
   if (!at || SK?.ground) return;

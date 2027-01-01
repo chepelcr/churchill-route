@@ -1,7 +1,8 @@
-// EL NACIMIENTO — las campanas de la Catedral, la cinemática del pesebre y el final en el Faro.
+// LAS FUNCIONES DE LA TEMPORADA — el nacimiento en el pesebre y el Año Nuevo en el Faro (`PLANS`), con un solo motor: las campanas,
+// la cinemática, el final en que uno se queda y la foto.
 //
-// Existe desde que el catálogo trae al Niño (`seasons.js`, con la hora del servidor). Qué pasa y cuándo es data
-// (`simulation.json → nativityShow`); aquí está el orden: repique → telón → cargar → función → telón → donde uno estaba.
+// El nacimiento existe desde que el catálogo trae al Niño (`seasons.js`, con la hora del servidor); el Año Nuevo, entre sus fechas
+// (`content/newYear.js`). Qué pasa y cuándo es data (`simulation.json → nativityShow` y `newYearShow`); aquí está el orden: repique → telón → cargar → función → telón → donde uno estaba.
 // Quien entra a la villa y no la ha visto la encuentra ya cargada (`premiere`): la misma pantalla de carga de la villa
 // se abre directo en la función. Mientras `showOwnsFrame()`, la partida no avanza y la cámara es de la función.
 //
@@ -9,7 +10,8 @@
 import SIM from "../content/simulation.json" with { type: "json" };
 import AUDIO from "../assets/audio.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
-import { activeNativity, faroFamily, seasonNow } from "../content/seasons.js";
+import { activeNativity, seasonNow } from "../content/seasons.js";
+import { newYearOn } from "../content/newYear.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { nativityHeight } from "../domain/nativity.js";
@@ -18,7 +20,8 @@ import { reliefAt } from "../render/centroRelief.js";
 import { holdSky, releaseSky } from "./daynight.js";
 import { parade } from "./villa.js";
 import { sfx } from "./audio.js";
-import { fireworkSounds } from "./fireworks.js";
+import { pyro } from "./fireworks.js";
+import { ambientFireworks } from "./newYear.js";
 import { state } from "./state.js";
 
 export const SHOW = SIM.nativityShow;
@@ -30,16 +33,33 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 /** Ya nació el Niño: hay función. */
 export const nativityOpen = () => !!activeNativity()?.infant;
 
-let seenNow = null;   // sin almacenamiento, se recuerda por sesión
-export function nativitySeen() {
-  const season = activeNativity()?.season;
-  if (seenNow === season) return true;
-  try { return !!season && localStorage.getItem(SEEN_KEY) === season; } catch { return false; }
+/** LAS DOS FUNCIONES: su data (`show`), sus textos (`words`), la pantalla de carga (`cover`), cuándo hay, cuál edición es y desde
+ *  cuándo se avisa en vivo. Van en orden: si no se ha visto ninguna, sale la primera. */
+export const PLANS = {
+  ano: { id: "ano", show: SIM.newYearShow, words: "newyear", cover: "ano", key: "churchill_newyear_v1", place: "faro",
+    open: newYearOn, edition: () => SIM.newYearShow.year, liveAt: () => Date.parse(SIM.newYearShow.callAt) },
+  nacimiento: { id: "nacimiento", show: SHOW, words: "nativity", cover: "nacimiento", key: SEEN_KEY, place: "villa",
+    open: nativityOpen, edition: () => activeNativity()?.season, liveAt: () => activeNativity()?.revealAt },
+};
+/** La función que está en curso. */
+export const planNow = () => state.nativityShow?.plan ?? PLANS.nacimiento;
+const show = () => planNow().show;
+
+const seenNow = {};   // sin almacenamiento, se recuerda por sesión
+export function showSeen(plan) {
+  const edition = plan.edition();
+  if (edition && seenNow[plan.id] === edition) return true;
+  try { return !!edition && localStorage.getItem(plan.key) === edition; } catch { return false; }
 }
+export const nativitySeen = () => showSeen(PLANS.nacimiento);
 function markSeen() {
-  seenNow = activeNativity()?.season ?? seenNow;
-  try { localStorage.setItem(SEEN_KEY, seenNow); } catch { /* modo privado */ }
+  const plan = planNow(), edition = plan.edition() ?? seenNow[plan.id];
+  if (!edition) return;
+  seenNow[plan.id] = edition;
+  try { localStorage.setItem(plan.key, edition); } catch { /* modo privado */ }
 }
+/** La que sigue sola al entrar: la primera abierta que no se ha visto. */
+const nextPlan = () => Object.values(PLANS).find((plan) => plan.open() && !showSeen(plan)) || null;
 
 // ---- las campanas: se oyen igual en todo el puerto, manejando, a pie o en un menú -------------------------------
 let strikes = [], pealAt = -Infinity;
@@ -63,38 +83,40 @@ let entry = null;    // la entrada a Recorrer o a la villa que todavía no ha sa
 /** Una partida nueva: lo que estuviera en curso se suelta, y si es Recorrer la Catedral saluda. */
 export function resetNativityShow(greets = false) {
   if (state.nativityShow) {
-    sfx.showSong(SHOW.song, 0); releaseSky();
+    sfx.showSong(show().song, 0); releaseSky();
     if (state.nativityShow.drummer) Object.assign(parade, state.nativityShow.drummer);
   }
   silencePeal();
   state.nativityShow = null;
-  entry = greets ? { wait: SHOW.startS, open: nativityOpen() } : null;
+  entry = greets ? { wait: SHOW.startS, plan: nextPlan(), rings: nativityOpen() } : null;
 }
 
 /** ¿Se puede empezar ahora, en esta partida? */
-export function canWatch() {
+export function canWatch(plan = PLANS.nacimiento) {
   const walk = state.parkWalk;
-  return nativityOpen() && state.running && !state.over && !state.nativityShow && !state.shootout && !state.arriving
+  return plan.open() && state.running && !state.over && !state.nativityShow && !state.shootout && !state.arriving
     && state.mode === GAME_MODE.EXPLORE && state.exploreRealm === EXPLORE_REALM.CIUDAD
     && !(walk && (walk.phase !== "walking" || walk.intro || walk.visit || walk.photo || walk.library));
 }
 
-/** «Vamos a ver» y «Ver nacimiento». `bells`: con el repique antes, que es como empieza sola. */
-export function startNativity(bells = false) {
-  if (!canWatch()) return false;
-  if (!bells) ringPeal(0.8);
+/** «Vamos a ver» y «Ver nacimiento» (o «Ver la pólvora»). `bells`: con el repique antes, que es como empieza sola. */
+export function startNativity(bells = false, plan = PLANS.nacimiento) {
+  if (!canWatch(plan)) return false;
+  if (!bells && plan === PLANS.nacimiento) ringPeal(0.8);
   entry = null;
-  sfx.prepareShowSong(SHOW.song);
-  state.nativityShow = { phase: bells ? "bells" : "out", t: 0, curtain: 0, probe: null, cover: true };
+  sfx.prepareShowSong(plan.show.song);
+  state.nativityShow = { plan, phase: bells ? "bells" : "out", t: 0, curtain: 0, probe: null, cover: true };
   return true;
 }
 
-/** EL ESTRENO AL ENTRAR A LA VILLA: se carga detrás de la pantalla de «Preparando el parque» (`index.js → enterOnFoot`) y,
+/** EL ESTRENO AL ENTRAR A PIE A LA VILLA O AL FARO: se carga detrás de la pantalla de «Preparando el parque» (`index.js → enterOnFoot`) y,
  *  al abrirse, lo primero que se ve es la función. Después se baja al parque como siempre. */
-export async function premiere(stillHere) {
-  if (!nativityOpen() || nativitySeen() || !load) return;
+export async function premiere(stillHere, plan = PLANS.nacimiento) {
+  const SHOW = plan.show;
+  // al Faro se va a ver la pólvora: ésa sale siempre, y se puede saltar
+  if (!plan.open() || (plan === PLANS.nacimiento && showSeen(plan)) || !load) return;
   entry = null;
-  const S = state.nativityShow = { phase: "load", t: 0, time: 0, probe: 0, curtain: 0, premiere: true, back: { x: state.cam.x, y: state.cam.y } };
+  const S = state.nativityShow = { plan, phase: "load", t: 0, time: 0, probe: 0, curtain: 0, premiere: true, back: { x: state.cam.x, y: state.cam.y } };
   const mine = () => state.nativityShow === S && stillHere();
   sfx.prepareShowSong(SHOW.song);
   sfx.castBells(BELLS);
@@ -107,23 +129,28 @@ export async function premiere(stillHere) {
 
 // ---- a quien ya estaba adentro cuando nació ---------------------------------------------------------------------
 const LIVE_MS = SHOW.liveMin * 60000;
-let wasOpen = false, call = false;
-/** ¿Hay que avisar «algo está pasando»? La UI lo pregunta seguido: el cambio de cerrado a abierto con la hora recién
+const wasOpen = {};
+let call = null;
+/** ¿Hay que avisar «algo está pasando»? Devuelve cuál función, o null. La UI lo pregunta seguido: el cambio de cerrado a abierto con la hora recién
  *  cumplida es el aviso (abrir el juego más tarde no lo es: ésa ya es la entrada de siempre). */
 export function nativityCall() {
-  const open = nativityOpen();
-  if (open && !wasOpen && !nativitySeen() && seasonNow() - activeNativity().revealAt < LIVE_MS) { call = true; ringPeal(); }
-  wasOpen = open;
-  if (state.nativityShow) call = false;
+  for (const plan of Object.values(PLANS)) {
+    const at = plan.liveAt(), now = seasonNow(), live = plan.open() && now >= at;
+    // a la medianoche se avisa aunque la función ya se haya visto: recién ahora es Año Nuevo
+    if (live && wasOpen[plan.id] === false && (plan === PLANS.ano || !showSeen(plan)) && now - at < LIVE_MS) { call = plan; ringPeal(); }
+    wasOpen[plan.id] = live;
+  }
+  if (state.nativityShow) call = null;
   return call;
 }
-export const dismissCall = () => { call = false; };
+export const dismissCall = () => { call = null; };
 /** «Vamos a ver» desde la partida: empieza apenas se pueda (al bajarse del juego, por ejemplo). false: esta partida no
  *  es Recorrer, hay que ir a la villa. */
 export function answerCall() {
-  call = false;
+  const plan = call;
+  call = null;
   if (!state.running || state.mode !== GAME_MODE.EXPLORE || state.exploreRealm !== EXPLORE_REALM.CIUDAD || state.shootout) return false;
-  entry = { wait: 0, open: true, called: true };
+  entry = { wait: 0, plan: plan || PLANS.nacimiento, called: true };
   return true;
 }
 
@@ -139,16 +166,16 @@ export function skipNativity() {
 }
 function toTheEnd(S) {
   silencePeal();
-  sfx.showSong(SHOW.song, 0);
+  sfx.showSong(show().song, 0);
   S.dip = S.phase === "show" ? 1 : 0;
-  S.time = Math.max(S.time, SHOW.skipTo); S.phase = "stay"; S.t = 0; S.glow = 0;
+  S.time = Math.max(S.time, show().skipTo); S.phase = "stay"; S.t = 0; S.glow = 0;
 }
 
 /** «Volver a la villa»: la campana mayor se va apagando sobre el parque, con la música de la villa todavía callada. */
 export function leaveNativity() {
   const S = state.nativityShow;
   if (S?.phase !== "stay") return;
-  const left = SHOW.strikes.filter(([at]) => at > S.time);
+  const left = (show().strikes || []).filter(([at]) => at > S.time);
   silencePeal();
   strikes = left.map(([at, bell, force]) => setTimeout(() => { if (!state.paused) sfx.playAt(bell, force); }, (at - S.time) * 1000));
   if (left.length) pealAt = performance.now() - (SHOW.hushS - 2 - (left.at(-1)[0] - S.time)) * 1000;
@@ -156,21 +183,24 @@ export function leaveNativity() {
 }
 /** «Tomarme una foto»: tu personaje se para junto al Niño y la cámara se acerca. La toma `three/index.js → capturePhoto`. */
 export function poseNativity() { const S = state.nativityShow; if (S?.phase === "stay") S.photo ??= { subject: true }; }
-/** La pólvora de este cuadro (`three/fireworks.js`): { time, place }, con los metros de la familia puestos en el mundo. */
+/** La pólvora de este cuadro (`three/fireworks.js`): { time, fire, place }, con los metros de la escena puestos en el mundo; fuera de
+ *  la función, la de fondo de la fiesta de Año Nuevo (`newYear.js`). */
 export function showFireworks() {
-  const at = showOnStage() && actAt(stageTime()) === "faro" && faroFamily();
-  if (!at) return null;
+  const at = showOnStage() && placeAt(stageTime());
+  if (!at) return state.parkWalk && !state.nativityShow ? ambientFireworks(state.parkWalk.place) : null;
   const c = Math.cos(at.angle), s = Math.sin(at.angle), base = W.groundZAt(at.x, at.y);
-  return { time: stageTime(), place: (u, v, h) => [at.x / ppm + u * c - v * s, base + h, at.y / ppm + u * s + v * c] };
+  return { time: stageTime(), fire: pyro(show().fireworks), place: (u, v, h) => [at.x / ppm + u * c - v * s, base + h, at.y / ppm + u * s + v * c] };
 }
 const guest = {};
 /** Tu personaje en la escena: { owner, x, y, facing, baseM }, mirando a la cámara, o null. */
 export function showGuest() {
-  const S = state.nativityShow, at = S?.photo && showOnStage() && faroFamily();
+  const S = state.nativityShow, at = S?.photo && showOnStage() && placeAt(stageTime()), SHOW = show();
   if (!at) return null;
   const c = Math.cos(at.angle), s = Math.sin(at.angle), [u, v] = SHOW.photo.spot, [eu, ev] = SHOW.photo.view;
   const du = (eu - u) * 0.6, dv = ev - v;
-  return { owner: guest, x: at.x + (u * c - v * s) * ppm, y: at.y + (u * s + v * c) * ppm, facing: Math.atan2(du * s + dv * c, du * c - dv * s), baseM: SHOW.family.plinthM[2] };
+  return { owner: guest, x: at.x + (u * c - v * s) * ppm, y: at.y + (u * s + v * c) * ppm, facing: Math.atan2(du * s + dv * c, du * c - dv * s), 
+    // en el pesebre, parado en su tablado
+    baseM: planNow() === PLANS.nacimiento ? nativityHeight(u, v, 0) ?? 0 : 0 };
 }
 
 export const showOwnsFrame = () => !!state.nativityShow && state.nativityShow.phase !== "bells" && state.nativityShow.phase !== "open";
@@ -182,17 +212,24 @@ const stageTime = () => state.nativityShow.probe ?? state.nativityShow.time ?? 0
 
 /** El Niño de una escena, o null: durante la función la cuna está vacía hasta que nace. */
 export function cribInfant(item) {
-  if (item.kind === "nativity" && showOnStage() && stageTime() < SHOW.birthS) return null;
+  if (item.kind === "nativity" && planNow() === PLANS.nacimiento && showOnStage() && stageTime() < SHOW.birthS) return null;
   return item.infant;
 }
 
-const actAt = (time) => (time >= SHOW.acts.faro.from ? "faro" : "pesebre");
+const actAt = (time) => Object.keys(show().acts).findLast((id) => show().acts[id].from <= time) ?? Object.keys(show().acts)[0];
+/** EL MARCO DE CADA ACTO: { x, y, angle } en px. El Faro, derecho con el mundo: +u al este y +v al sur, desde la torre. */
+const tower = {};
+function placeAt(time) {
+  if (actAt(time) !== "faro") return activeNativity();
+  const f = W.landmarkById("faro");
+  return f ? Object.assign(tower, { x: f.x, y: f.y, angle: 0 }) : null;
+}
 
 /** La cámara de la función: { eye, aim, up, fovDeg, free } en px y metros, o null. `aspect`: el ancho entre el alto. */
 export function nativityPose(aspect = 2) {
   if (!showOnStage()) return null;
-  const time = stageTime(), act = actAt(time), A = SHOW.acts[act];
-  const at = act === "faro" ? faroFamily() : activeNativity();
+  const SHOW = show(), time = stageTime(), A = SHOW.acts[actAt(time)];
+  const at = placeAt(time);
   if (!at) return null;
   const t = still.matches ? A.stills.findLast((s) => s <= time) ?? A.stills[0] : time;
   const near = state.nativityShow.frame || 0, ease = near * near * (3 - 2 * near);
@@ -206,7 +243,7 @@ export function nativityPose(aspect = 2) {
 // EL TAMBORILERO deja su desfile y le toca al Niño, a un lado de la cuna, al compás de la canción
 const BEATS = AUDIO.villa.songs[SHOW.song].bpm / 60;
 function seatDrummer(S) {
-  const at = activeNativity();
+  const at = planNow() === PLANS.nacimiento && activeNativity();
   if (!at || !parade.path.length) return;
   S.drummer ??= { x: parade.x, y: parade.y, angle: parade.angle, baseM: 0 };
   const [u, v, facing] = SHOW.drummer, c = Math.cos(at.angle), s = Math.sin(at.angle);
@@ -219,20 +256,21 @@ function seatDrummer(S) {
 
 const COVER_OUT_S = 0.5;   // lo que tarda en irse la pantalla de carga (`styles.css → boot-out`)
 function advance(S, dt) {
+  const SHOW = S.plan.show, boomK = SHOW.boomK ?? 1;
   const before = S.time;
   // con la canción sonando manda ella; sin audio (o en silencio), el reloj del juego
   const song = S.skip ? null : sfx.showSong(SHOW.song, SHOW.musicLevel);
   S.time = song === null ? before + dt : Math.max(before, song);
-  for (const [at, bell, force] of SHOW.strikes) if (before < at && S.time >= at) sfx.playAt(bell, force);
-  for (const [sound, force] of fireworkSounds(before, S.time)) sfx.playAt(sound, force);
+  for (const [at, bell, force] of SHOW.strikes || []) if (before < at && S.time >= at) sfx.playAt(bell, force);
+  for (const [sound, force] of pyro(SHOW.fireworks).sounds(before, S.time)) sfx.playAt(sound, force * boomK);
   if (S.cover && (S.opened = (S.opened || 0) + dt) > COVER_OUT_S) S.cover = false;
-  // el telón: baja y sube en el corte al Faro (y al saltar)
-  const cut = SHOW.acts.faro.from;
-  S.curtain = Math.max(S.dip = Math.max(0, (S.dip || 0) - dt / SHOW.dipS), 1 - Math.abs(S.time - cut) / SHOW.dipS, 0);
+  // el telón: baja y sube en el corte entre dos actos (y al saltar)
+  S.curtain = S.dip = Math.max(0, (S.dip || 0) - dt / SHOW.dipS);
+  for (const { from } of Object.values(SHOW.acts)) if (from > 0) S.curtain = Math.max(S.curtain, 1 - Math.abs(S.time - from) / SHOW.dipS);
   // el resplandor del nacimiento
-  S.glow = S.time < SHOW.birthS - 0.5 ? 0 : S.time < SHOW.birthS ? (S.time - SHOW.birthS + 0.5) / 0.5
+  S.glow = !SHOW.birthS || S.time < SHOW.birthS - 0.5 ? 0 : S.time < SHOW.birthS ? (S.time - SHOW.birthS + 0.5) / 0.5
     : clamp01(1 - (S.time - SHOW.birthS) / SHOW.glowS);
-  // al final no se quita sola: se queda en el Faro hasta que uno vuelve (`leaveNativity`) o se toma una foto
+  // al final no se quita sola: se queda ahí hasta que uno vuelve (`leaveNativity`) o se toma una foto
   if (S.phase === "show" && S.time >= SHOW.endS) { S.phase = "stay"; S.t = 0; markSeen(); }
   S.frame = clamp01((S.frame || 0) + (S.photo ? dt : -dt) / SHOW.photo.moveS);
 }
@@ -241,19 +279,20 @@ function advance(S, dt) {
 export function updateNativityShow(dt) {
   const S = state.nativityShow;
   if (!S) {
-    if (!entry || !canWatch()) return;
+    if (!entry || !canWatch(entry.plan ?? undefined)) return;
     entry.wait -= dt;
     if (entry.wait > 0) return;
     // quien ya estaba jugando cuando nació no pierde el control: le avisa `ui/NativityShow.jsx`
-    const { open, called } = entry;
+    const { plan, rings, called } = entry;
     entry = null;
-    if (called) { startNativity(); return; }
-    if (!open) return;
+    if (called) { startNativity(false, plan); return; }
+    if (!rings && !plan) return;
     ringPeal();
-    if (!nativitySeen() && state.parkWalk?.place !== "feria") startNativity(true);
+    if (plan && !showSeen(plan) && state.parkWalk?.place !== "feria") startNativity(true, plan);
     return;
   }
   S.t += dt;
+  const SHOW = S.plan.show;
   if (showOnStage()) seatDrummer(S);
   switch (S.phase) {
     case "bells":
@@ -304,14 +343,14 @@ export function updateNativityShow(dt) {
 export function showCamera() {
   const S = state.nativityShow;
   if (S.phase === "back") return S.back;
-  return (showOnStage() && (actAt(stageTime()) === "faro" ? faroFamily() : activeNativity())) || state.cam;
+  return (showOnStage() && placeAt(stageTime())) || state.cam;
 }
 
 /** NADIE SE ATRAVIESA EN LA ESCENA: { x, y, r } en px de donde no se pinta a quien pasea por ahí, o null fuera de la función. */
 export function stageClearing() {
   if (!showOnStage()) return null;
-  const act = actAt(stageTime()), at = act === "faro" ? faroFamily() : activeNativity();
-  return at && { x: at.x, y: at.y, r: SHOW.acts[act].clearM * ppm };
+  const r = show().acts[actAt(stageTime())].clearM * ppm, at = r && placeAt(stageTime());
+  return at ? { x: at.x, y: at.y, r } : null;
 }
 
 /** Cerca del pesebre, a pie: donde se ofrece volver a verla. */
@@ -321,4 +360,12 @@ export function nearNativity(walk = state.parkWalk) {
   const c = Math.cos(at.angle), s = Math.sin(at.angle), dx = (walk.actor.x - at.x) / ppm, dy = (walk.actor.y - at.y) / ppm;
   const u = dx * c + dy * s, v = dy * c - dx * s;
   return u > -13 && u < 13 && v > -14 && v < 19;
+}
+
+/** En qué segundo va la canción de la función en el Faro, para que la gente de la playa baile con ella; null fuera. */
+export const beachShowS = () => (planNow() === PLANS.ano && showOnStage() ? stageTime() : null);
+/** Cerca de la fiesta de la playa del Faro, a pie: donde se ofrece ver la pólvora. */
+export function nearBeachParty(walk = state.parkWalk) {
+  const f = walk?.actor && walk.place === "faro" && walk.faroZ == null && W.landmarkById("faro");
+  return !!f && Math.hypot(walk.actor.x - f.x, walk.actor.y - f.y) < 26 * ppm;
 }

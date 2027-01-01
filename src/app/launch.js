@@ -10,7 +10,7 @@ const L = PROGRESSION.launch;
 export const LINKS = L.links;
 /** Los lugares del mundo a los que se entra de una vez, y todo a lo que puede llevar un código; `App.jsx` implementa cada uno.
  *  Un código sin `to` sólo entrega su regalo. */
-export const PLACES = ["feria", "villa"];
+export const PLACES = ["feria", "villa", "faro"];
 export const DESTINATIONS = [...PLACES, "shop", "avatar"];
 /** Las clases de regalo: `ridePasses` (true), `carouselPass` (true: una vuelta en el de la villa), `coins` (cuántas), `accessories` (ids de la tienda). Cada una tiene su renglón en
  *  `ui/RewardNotice.jsx` y la entrega `economy.claimLaunch`. */

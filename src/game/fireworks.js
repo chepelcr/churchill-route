@@ -1,5 +1,5 @@
-// LA PÓLVORA DEL FINAL DEL NACIMIENTO, sin pintar nada: qué bomba revienta, cuándo y dónde (`simulation.json →
-// nativityShow.fireworks`). Primero las escritas, en su segundo; después, mientras uno se queda en el Faro, el `encore`,
+// LA PÓLVORA de las funciones (el nacimiento, el Año Nuevo), sin pintar nada: qué bomba revienta, cuándo y dónde (`simulation.json →
+// nativityShow.fireworks` y `newYearShow.fireworks`). Primero las escritas, en su segundo; después, mientras uno se queda, el `encore`,
 // que no se acaba y sale siempre igual (nada de `Math.random`). El dibujo es `render/three/fireworks.js`.
 import SIM from "../content/simulation.json" with { type: "json" };
 
@@ -33,10 +33,13 @@ function program(F) {
   }
   /** Las que están en el aire en el segundo `time`: subiendo o reventadas. */
   function live(time) {
-    const out = [], late = E ? Math.max(0, Math.floor((time - LIFE_S - E.from) / E.everyS) - 1) : 0;
-    for (let i = late ? N + late : 0; i < (E ? N + late + 40 : N); i++) {
+    const out = [];
+    for (let i = 0; i < N; i++) { const s = shell(i); if (time >= s.t - s.rise && time < s.t + LIFE_S) out.push(s); }
+    if (!E) return out;
+    const late = Math.max(0, Math.floor((time - LIFE_S - E.from) / E.everyS) - 1);
+    for (let i = N + late; i < N + late + 40; i++) {
       const s = shell(i);
-      if (i >= N && s.t - RISE_S > time + 1) break;
+      if (s.t - RISE_S > time + 1) break;
       if (time >= s.t - s.rise && time < s.t + LIFE_S) out.push(s);
     }
     return out;

@@ -1397,6 +1397,8 @@
     "_note": "Música de los parlantes de la villa. `reach`: a cuántos metros de un parlante suena entera y a cuántos ya no se oye, a pie (`walk`) y al volante (`drive`: el carro va por la calle y oye desde más lejos, y la radio se baja). El desfile sigue el pulso de cada pista (beatS o 60/bpm) a partir de offsetS.",
     "level": 0.75,
     "reach": { "walk": [5, 30], "drive": [16, 75] },
+    "_faro": "LOS PARLANTES DEL FARO en Año Nuevo (`src/game/newYear.js`): cada torre suena desde su lugar y por su lado del oído (`panK`), con su canal de la canción. Entera hasta `nearM`, nada pasado `reachM`; de lejos pierde los agudos (`hz`, lejos y cerca). `duckK`: cuánto baja la radio del vehículo.",
+    "faro": { "song": "anoLarga", "level": 0.85, "nearM": 9, "reachM": 120, "panK": 0.85, "hz": [420, 15000] },
     "playlist": ["belen", 
       "campana",
       "peces",
@@ -1492,6 +1494,18 @@
         "bpm": 118,
         "offsetS": 0.01,
         "_source": "Secuencia de Jorge Mateo para Ciudad Futura (1997). Mezcla de las cinco pistas, con dos negras del MIDI por paso del desfile."
+      },
+      "ano": {
+        "title": "El Año Viejo",
+        "file": "audio/El_ano_viejo_faro.ogg",
+        "bpm": 160,
+        "_source": "«El Año Viejo», de Crescencio Salcedo. Arreglo propio para la función del Faro (`tools/fin-de-ano/musica.py`), con los instrumentos de TimGM6mb."
+      },
+      "anoLarga": {
+        "title": "El Año Viejo",
+        "file": "audio/El_ano_viejo.ogg",
+        "bpm": 160,
+        "_source": "El mismo arreglo, largo, para los parlantes de la playa del Faro: las trompetas a la izquierda, trombones y saxos a la derecha."
       }
     }
   }

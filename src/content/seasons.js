@@ -2,9 +2,9 @@ import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { state } from "../game/state.js";
 import { siteTime } from "../app/updates.js";
-import SIM from "./simulation.json" with { type: "json" };
 import { addGardens } from "../domain/villaLights.js";
 import { rideHeight } from "../domain/carousel.js";
+import { newYearProps, newYearSolids, setNewYearClock } from "./newYear.js";
 
 import { makeParkLighting } from "../domain/parkLamps.js";
 const parkLights = makeParkLighting(W.CENTRO?.places.find(p=>p.id==="mora"), W.PX_PER_M);
@@ -36,6 +36,8 @@ let serverClock = null;
 export function seasonNow() {
   return serverClock ? serverClock.time + (performance.now() - serverClock.at) : Date.now();
 }
+
+setNewYearClock(seasonNow);
 
 function endpoint() {
   if (!config) return null;
@@ -138,8 +140,8 @@ export function seasonFixtures(view, pad = 64) {
   for (const p of parkLights.lamps) {
     if (p.x>view.x0-pad && p.x<view.x1+pad && p.y>view.y0-pad && p.y<view.y1+pad) out.push(p);
   }
-  const scene = activeNativity(now), family = faroFamily(scene), far = 8 * W.PX_PER_M + pad;
-  if (family && family.x > view.x0 - far && family.x < view.x1 + far && family.y > view.y0 - far && family.y < view.y1 + far) out.push(family);
+  const scene = activeNativity(now), far = 8 * W.PX_PER_M + pad;
+  for (const p of newYearProps()) if (p.x > view.x0 - far && p.x < view.x1 + far && p.y > view.y0 - far && p.y < view.y1 + far) out.push(p);
   for (const pack of packs) {
     if (now < pack.start || now >= pack.end) continue;
     for (const item of pack.fixtures) {
@@ -149,21 +151,6 @@ export function seasonFixtures(view, pad = 64) {
     }
   }
   return out;
-}
-
-// JESÚS, MARÍA Y JOSÉ EN EL FARO (`simulation.json → nativityShow.family`): aparecen con el Niño y se quedan hasta que
-// termina la temporada. Es el mismo Niño del pesebre: sin él no hay familia que poner.
-const FAMILY = SIM.nativityShow.family;
-const families = new WeakMap();
-export function faroFamily(scene = activeNativity()) {
-  if (!scene?.infant) return null;
-  if (!families.has(scene)) {
-    const faro = W.landmarkById("faro"), [u, v] = FAMILY.offM;
-    families.set(scene, faro ? { kind: "holy-family", id: "familia-del-faro", season: scene.season, infant: scene.infant,
-      x: faro.x + u * W.PX_PER_M, y: faro.y + v * W.PX_PER_M, angle: FAMILY.angleDeg * Math.PI / 180,
-      foliage: scene.foliage, lights: scene.lights, trim: scene.trim, bulbs: 0, widthM: FAMILY.solidM * 2, heightM: 6.4 } : null);
-  }
-  return families.get(scene);
 }
 
 export function activeNativity(now = seasonNow()) {
@@ -181,8 +168,7 @@ export function seasonSolids(x, y, padPx = 0, wheels = false) {
   const now = seasonNow(), out = [];
   const r = W.PX_PER_M*0.18;
   for (const p of parkLights.lamps) if ((x-p.x)**2+(y-p.y)**2 <= (r+padPx)**2) out.push({x:p.x,y:p.y,r});
-  const family = faroFamily(activeNativity(now)), clear = FAMILY.solidM * W.PX_PER_M;
-  if (family && (x - family.x) ** 2 + (y - family.y) ** 2 <= (clear + padPx) ** 2) out.push({ x: family.x, y: family.y, r: clear });
+  for (const q of newYearSolids()) if ((x - q.x) ** 2 + (y - q.y) ** 2 <= (q.r + padPx) ** 2) out.push(q);
   for (const pack of packs) {
     if (now < pack.start || now >= pack.end) continue;
     for (const item of pack.fixtures) {

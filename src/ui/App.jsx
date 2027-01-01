@@ -409,6 +409,11 @@ export default function App() {
     if (Game.state.running) quit();
     void arrive("villa", () => Game.enterVilla(() => true), UI_SCREEN.PLAYING);
   }
+  function visitFaro() {
+    enterImmersive();
+    if (Game.state.running) quit();
+    void arrive("faro", () => Game.enterFaro(() => true), UI_SCREEN.PLAYING);
+  }
   function goToLink(link) {
     enterImmersive();
     if (PLACES.includes(link.to)) { setLaunch({ ...link, redeemed: true }); setScreen(UI_SCREEN.LAUNCH); return; }
@@ -487,7 +492,7 @@ export default function App() {
           {screen === UI_SCREEN.VEHPICK && <VehiclePicker onGo={beginFromPicker} selected={selected} onSelect={setSelected} medium={runMedium} onShop={(ctx) => { setSelected(ctx.veh); setShopCtx(ctx); shopFrom.current = UI_SCREEN.VEHPICK; setScreen(UI_SCREEN.SHOP); }} onBack={() => setScreen(pendingMode === GAME_MODE.STORY ? UI_SCREEN.STAGEPICK : pendingMode === GAME_MODE.EXPLORE ? UI_SCREEN.REALMPICK : UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.REALMPICK && <RealmPick onDirect={async (id) => {
             enterImmersive();
-            const enter = { penalties: Game.enterPenalties, villa: Game.enterVilla, feria: Game.enterFeria }[id];
+            const enter = { penalties: Game.enterPenalties, villa: Game.enterVilla, feria: Game.enterFeria, faro: Game.enterFaro }[id];
             return arrive(id, () => enter(() => screenRef.current === UI_SCREEN.REALMPICK), id === "penalties" ? UI_SCREEN.PENALTIES : UI_SCREEN.PLAYING);
           }} onPick={pickRealm} onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.LAUNCH && launch && <LaunchScreen link={launch}
@@ -518,7 +523,7 @@ export default function App() {
         </div>
       )}
       {screen === UI_SCREEN.PLAYING && <NativityStage />}
-      <NativityNotice screen={arrival || booting ? null : screen} onVilla={visitVilla} />
+      <NativityNotice screen={arrival || booting ? null : screen} onVilla={visitVilla} onFaro={visitFaro} />
       {screen === UI_SCREEN.PLAYING && !showOwnsFrame() && <><ParkWalkControls /><HUD onPause={() => setScreen(UI_SCREEN.PAUSED)} onPenalties={() => setScreen(UI_SCREEN.PENALTIES)} />{!Game.state.parkWalk && <TouchControls />}{Game.state.tutorial && <TutorialOverlay />}</>}
       {/* El pasaje va SOBRE el mundo, no en el grupo de menús: la cortina de
           agua tiene que tapar el canvas vivo, y la pregunta se hace de pie en

@@ -33,7 +33,8 @@ import { drawBarriers, drawSigns } from "./c2d/streets.js";
 import { drawBridge, drawFerries, drawPiers } from "./c2d/structures.js";
 import { drawChannel, drawEstero } from "./c2d/estero.js";
 import { drawLandmark, drawLote, drawParcels } from "./c2d/landmarks.js";
-import { showOnStage, stageClearing } from "../game/nativityShow.js";
+import { showOnStage, stageClearing, beachShowS } from "../game/nativityShow.js";
+import { beachCrowd } from "../game/newYear.js";
 import { drawAttractions, drawFeriaNightEffects } from "./c2d/attractions.js";
 import { drawPuntaGates, drawPuntaNight } from "./c2d/punta.js";
 import { drawDrummer } from "./c2d/villa.js";
@@ -256,6 +257,7 @@ function render(t, sharedCamera = null, opts = null) { // t en SEGUNDOS (ver src
       if (pe.y < view.y0 - 20 || pe.y > view.y1 + 20) continue;
       drawPed(pe);
     }
+    for (const pe of beachCrowd(view, beachShowS())) drawPed(pe);   // la fiesta de Año Nuevo, en la playa del Faro
     split("ePeds");
     // …and the ball each mejenga is played with, among its players
     for (const G of beachGames) {

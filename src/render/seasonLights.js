@@ -80,10 +80,9 @@ function layout(item, baseM, terrain) {
     case "nativity":
       manger(add, ground);
       break;
-    case "holy-family":
-      // la tarima del Faro: un baño cálido de frente, que les alumbra la cara, y otro a cada lado
-      for (const side of [-1, 1]) add([side * 2.6, 4.2, 4.6], L.family, M.nativity.light);
-      add([0, -3, 3.6], L.star, M.nativity.cream);
+    case "year-sign":
+      // el año en luces: un baño dorado de frente, que les alumbra la cara a los de la foto
+      for (const side of [-1, 1]) add([side * 2.4, 2.6, 2.6], L.family, lights[0]);
       break;
     case "christmas-tree": {
       const { bulb, topperZ } = treeProfile(item);

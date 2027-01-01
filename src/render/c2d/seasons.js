@@ -18,8 +18,9 @@ import { fillRigShadow, makeRig } from "./rig3d.js";
 import { sunShadow } from "./shadows.js";
 import { queueOverLike } from "./bodies.js";
 import { registerLampSource } from "./nightlights.js";
-import { holyFamily, nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
+import { nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
 import { sink3d } from "../sink3d.js";
+import { yearStrokes, yearWidth } from "../../domain/yearDigits.js";
 import { blocksRide, box, riding } from "../rideSight.js";
 
 const TAU = Math.PI * 2;
@@ -44,6 +45,20 @@ function bulbs(R, item, locate, radius) {
     const power = show && lightBand(show.time, item.waveStart, t);
     R.glow(locate(t, i), radius * (1 + 0.65 * (power || 0)), power ? show.color : colorAt(item.lights, i));
   }
+}
+
+/** EL AÑO EN LUCES del Faro (`simulation.json → newYearShow.sign`): los números, tubos de luz con su marco, sobre una base. */
+function yearSign(R, item) {
+  const { text, baseM: b, digitM: d, trim, foliage, lights } = item, half = yearWidth(text) * d / 2 + 0.35;
+  R.box(0, 0, 0, b, half, 0.55, foliage[0]);
+  R.box(0, 0, b - 0.1, b, half + 0.08, 0.62, foliage[2]);
+  for (const line of yearStrokes(text)) {
+    const at = (v) => line.map(([x, y]) => [x * d, v, b + 0.18 + y * d]);
+    R.line(at(-0.12), 0.46, foliage[1]);
+    R.glowLine(at(0.05), 0.3, trim);
+    R.glowLine(at(0.16), 0.13, lights[2]);
+  }
+  for (let i = 0, n = 15; i < n; i++) R.glow([-half + 0.2 + (2 * half - 0.4) * i / (n - 1), 0.58, b * 0.5], 0.07, lights[i % 2]);
 }
 
 function starOutline(radius, at, points = 5) {
@@ -366,7 +381,7 @@ const recipes = {
   "light-tunnel": tunnel,
   "tank-wreath": tankWreath,
   nativity,
-  "holy-family": holyFamily,
+  "year-sign": yearSign,
   "park-speaker": parkSpeaker,
   "christmas-mail": mailbox,
   carousel: ride,
@@ -423,7 +438,7 @@ export function drawSeasonShadows(view) {
 
 // LO QUE NO CAMBIA DE UN ADORNO SE ARMA UNA VEZ (follaje, postes, alambres) y sólo sus focos van cada cuadro: la villa entera
 // rearmaba sus guirnaldas en cada uno. Sólo los que no miran a quien pasa ni al espectáculo más que con sus luces.
-const QUIET = new Set(["villa-lamp", "villa-strand", "holiday-arch", "light-tunnel", "tank-wreath", "park-speaker"]);
+const QUIET = new Set(["villa-lamp", "villa-strand", "holiday-arch", "light-tunnel", "tank-wreath", "park-speaker", "year-sign"]);
 const SOLID = ["line", "dot", "poly", "box", "obox", "ball", "wheel", "soft", "text", "panel"], GLOW = ["glow", "glowLine", "glowPoly"];
 const only = (R, off) => { const Q = { ...R }; for (const k of off) if (Q[k]) Q[k] = () => {}; return Q; };
 const quiet = new WeakMap();
@@ -437,7 +452,7 @@ export function drawSeasonFixtures(fixtures) {
       archDepthM(item) * PX_PER_M / 2), 0.9 * PX_PER_M)) continue;
     queueOverLike({ x: item.x, y: item.y, paint() {
       const sink = sink3d();
-      if ((item.kind === "nativity" || item.kind === "holy-family") && sink?.fixedRig) {
+      if (item.kind === "nativity" && sink?.fixedRig) {
         if (W.tileResident(item.x, item.y)) {
           sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, recipes[item.kind]);
           placeNativityPeople(item, sink); // las figuras, personas de Tsuru: cada cuadro, junto al armado fijo

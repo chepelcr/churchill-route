@@ -9,6 +9,7 @@ import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks,
 import { advanceParade, advanceVisitors, musicLevel, paradeBodies } from "./villa.js";
 import { pealHush, showCamera, showOwnsFrame, updateNativityShow } from "./nativityShow.js";
 import { attractionContact } from "./attractionContact.js";
+import { ambientBooms, beachSound } from "./newYear.js";
 import { djLevel } from "./djSound.js";
 import { feriaSounds, isleSounds } from "./feriaSound.js";
 import { isleLevel } from "./isleWalk.js";
@@ -140,6 +141,7 @@ export function update(dt, frameTime) {
   if (showOwnsFrame()) {
     // LA FUNCIÓN DEL NACIMIENTO tiene la cámara: la partida espera donde quedó y el puerto sigue vivo alrededor
     // con el telón bajando, la música de la villa se va con él
+    sfx.beachParty(null);
     sfx.villaRadio(state.nativityShow.phase === "out" ? musicLevel(state.parkWalk?.actor || state.p, !state.parkWalk) * (1 - pealHush()) : 0); sfx.radioStop(); sfx.dj(0);
     sfx.engine(0, false, state.vehicleKey); sfx.drift(0); sfx.iceCream(false);
     const at = showCamera();
@@ -166,7 +168,10 @@ export function update(dt, frameTime) {
       const room = feriaSounds({ x: actor.x, y: actor.y, yaw: walk.visit?.shown?.yaw ?? walk.cameraFacing,
         up: walk.isleZ != null ? walk.isleZ - isleLevel() : walk.footHeightM || 0 }, dt, aboard, frameTime);
       sfx.dj(set, room);
-      if (level || set) sfx.radioStop();
+      const beach = beachSound(actor, walk.cameraFacing);
+      sfx.beachParty(beach);
+      ambientBooms(walk.place);
+      if (level || set || beach) sfx.radioStop();
     }
     // a pie también pasa el tornado: se ve desde abajo en 3D (`three/storm3d.js`)
     updateDayCycle(dt); updateTide(dt); updateTornado(dt); advanceFerries(dt, null);
@@ -925,7 +930,9 @@ export function update(dt, frameTime) {
   isleSounds({ onIsle: false }, dt);
   // LA RADIO, the station picked in Ajustes. It ducks under Urtech's set by his
   // own level, so the closer you get to the booth the more it is his music.
-  sfx.radio(Math.max(dj, jingle * jingle, level, pealHush()));   // el nivel va al cuadrado: `radio` lo lee con raíz; la villa también la baja
+  const beach = beachSound(p, p.a);
+  sfx.beachParty(beach);
+  sfx.radio(Math.max(dj, jingle * jingle, level, pealHush(), ...(beach || []).map((q) => q.k)));   // el nivel va al cuadrado: `radio` lo lee con raíz; la villa también la baja
 
   if (state.weather === "storm") state.rainT += dt;
 

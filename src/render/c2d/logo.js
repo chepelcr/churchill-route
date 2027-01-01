@@ -1,6 +1,7 @@
 // UN LOGO COMO DATA (`feriaAssets.json → dj.view3d.logo`): polígonos y trazos en los píxeles del arte original, y dos formas de
 // acomodarlo. El motor no sabe qué dice: traza lo que el registro trae, así que se ve nítido en la pantalla de LED, en el
 // piso de la tarima y sobre el dosel, a cualquier tamaño. Puro: sólo necesita un contexto de lienzo.
+import { yearStrokes, yearWidth } from "../../domain/yearDigits.js";
 const trace = (g, pts, r, close) => {
   g.beginPath();
   g.moveTo(...pts[0]);
@@ -31,5 +32,13 @@ export function paintLogo(g, L, layout, w, h, ink) {
     g.scale(k, k); g.translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
     for (const P of [L.mark, L.name, L.tag]) part(g, P);
   }
+  g.restore();
+}
+
+/** El año (`domain/yearDigits.js`) centrado en el origen, tan grande como quepa en `w` x `h`. */
+export function paintYear(g, text, w, h, ink) {
+  const k = Math.min(w / (yearWidth(text) + 0.2), h / 1.2);
+  g.save(); g.strokeStyle = ink; g.lineWidth = k * 0.15; g.lineCap = g.lineJoin = "round";
+  for (const line of yearStrokes(text)) { g.beginPath(); line.forEach(([x, y], i) => g[i ? "lineTo" : "moveTo"](x * k, (0.5 - y) * k)); g.stroke(); }
   g.restore();
 }

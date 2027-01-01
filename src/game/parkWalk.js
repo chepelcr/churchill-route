@@ -364,7 +364,19 @@ export async function feriaEntrance() {
   return null;
 }
 
-/** Entrar directo a pie, sin vehículo: a la villa o a la feria (`place`). */
+/** La fiesta de la playa del Faro: a un lado de la torre, mirando al año en luces. */
+export async function faroEntrance() {
+  const f = W.landmarkById("faro"); if (!f) return null;
+  await W.ready(f.x, f.y, 1600, 1400);
+  state.parkPlace = FARO_DESTINATION;
+  for (const [u, v] of [[-7.5, 15], [-6, 16.5], [-4, 15], [-7.5, -15], [-4, -15], [2, 14]]) {
+    const x = f.x + u * ppm, y = f.y + v * ppm;
+    if (faroGround(x, y) && !crowded(x, y)) return { x, y, angle: Math.atan2(f.y - y, f.x - 9 * ppm - x) };
+  }
+  return null;
+}
+
+/** Entrar directo a pie, sin vehículo: a la villa, a la feria o al Faro (`place`). */
 export function startDirectWalk({ place = PARK_DESTINATION, intro = null } = {}) {
   const { x, y, a } = state.p;
   state.storyTip = null;

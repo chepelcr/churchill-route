@@ -74,7 +74,8 @@ let djV = null;         // { gain, filter, level, set } — DJ Urtech on the Pas
 // LA VILLA NAVIDEÑA (`audio.json → villa`): sus canciones en ciclo. Una sola reproducción para todos los parlantes,
 // que se pausa al salir del parque y sigue donde iba al volver
 const VILLA = AUDIO.villa || { playlist: [], songs: {}, level: 0.75 };
-const SHOW_SONG = SIM.nativityShow.song;
+const SHOW_SONGS = [SIM.nativityShow.song, SIM.newYearShow.song];
+let beachV = null;      // los parlantes de la playa del Faro: { ears, src, offset, startedAt }
 let villaGain = null, showGain = null, villaIndex = 0;
 const villaTracks = {};   // id → descarga comprimida, búfer de reproducción y posición
 let radioV = null;      // createRadio(…) — the stations, on the music bus
@@ -881,7 +882,7 @@ export const sfx = {
   preloadVilla() {
     if (!BROWSER) return;
     for (const id of VILLA.playlist) villaTrack(id, id === this.villaSong);
-    villaTrack(SHOW_SONG, false);
+    villaTrack(SIM.nativityShow.song, false);
   },
   // Devuelve el tiempo de la pista para sincronizar el tambor del desfile.
   villaRadio(level) {
@@ -922,6 +923,48 @@ export const sfx = {
     }
     return (elapsed - offsetS) / beatS;
   },
+  /** LOS PARLANTES DE LA PLAYA DEL FARO (`newYear.js → beachSound`): [{ k, pan }] de la torre izquierda y la derecha. Cada torre
+   *  toca SU canal de la canción desde su lugar, así que caminando entre las dos se oyen pasar las trompetas. Con null, la pausa. */
+  beachParty(mix) {
+    const C = VILLA.faro, id = C.song;
+    if (!mix || !ctx || ctx.state !== "running") {
+      if (!beachV?.src) return;
+      const src = beachV.src;
+      beachV.offset = this.beachSongS; beachV.src = null;
+      for (const E of beachV.ears) E.g.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+      src.stop(ctx.currentTime + 0.6);
+      return;
+    }
+    const tr = villaTrack(id);
+    if (!tr.buffer) return;
+    if (!beachV) {
+      const split = ctx.createChannelSplitter(2);
+      beachV = { split, offset: 0, src: null, startedAt: 0, ears: [0, 1].map((i) => {
+        const f = ctx.createBiquadFilter(), g = ctx.createGain(), pan = ctx.createStereoPanner?.() ?? null;
+        f.type = "lowpass"; g.gain.value = 0;
+        split.connect(f, i); f.connect(g);
+        if (pan) g.connect(pan);
+        (pan || g).connect(buses.music);
+        return { f, g, pan };
+      }) };
+    }
+    const now = ctx.currentTime, level = C.level * (VILLA.songs[id].level ?? 1);
+    mix.forEach(({ k, pan }, i) => {
+      const E = beachV.ears[i];
+      E.g.gain.setTargetAtTime(k * level, now, 0.1);
+      E.f.frequency.setTargetAtTime(C.hz[0] + (C.hz[1] - C.hz[0]) * k, now, 0.15);
+      E.pan?.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.08);
+    });
+    if (!beachV.src) {
+      const src = beachV.src = ctx.createBufferSource();
+      src.buffer = tr.buffer; src.loop = true;
+      src.connect(beachV.split);
+      beachV.startedAt = now - beachV.offset;
+      src.start(0, beachV.offset);
+    }
+  },
+  /** En qué segundo va esa canción, o null si no suena. */
+  get beachSongS() { return beachV?.src ? (ctx.currentTime - beachV.startedAt) % beachV.src.buffer.duration : null; },
   /** LA MÚSICA DE LA CINEMÁTICA (`nativityShow.js`): la canción `id` entera, una vez. Devuelve su segundo, para que la
    *  cámara siga a la música y no al revés; null si todavía no suena. Con `level` 0 se queda donde va (la pausa). */
   showSong(id, level) {
@@ -967,7 +1010,8 @@ export const sfx = {
   // context alive so menu blips still play
   quiet() {
     this.villaRadio(0);
-    this.showSong(SHOW_SONG, 0);
+    for (const id of SHOW_SONGS) this.showSong(id, 0);
+    this.beachParty(null);
     if (!ctx) return;
     if (wavesV) {
       wavesV.level = 0;

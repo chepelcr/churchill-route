@@ -12,7 +12,7 @@ import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
 import { FARO_DESTINATION } from "./faroWalk.js";
 import { startAutoPark } from "./faroPark.js";
-import { villaEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
+import { villaEntrance, faroEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { preloadHeld, preloadParts, preloadPlaces, preloadProgress, preloadTick } from "./preload.js";
 import { rideIds } from "./feriaVisit.js";
 import { economy } from "./economy.js";
@@ -24,7 +24,7 @@ import { channels, esteroThings, laneAt } from "./crossing.js";
 import { setTide } from "./tides.js";
 import { loadProgress, saveProgress, rebuildBarriers } from "./progress.js";
 import { setupCanvas, render, prepareParkPerspective, prefetchParkPerspective, captureAllowed, setCaptureView, setCameraMode } from "../render/Renderer.js";
-import { SHOW, premiere, resetNativityShow, setShowLoader, showCamera } from "./nativityShow.js";
+import { PLANS, planNow, premiere, resetNativityShow, setShowLoader, showCamera } from "./nativityShow.js";
 import { tuning } from "./tuning.js";
 import { setDayCycle, forceStorm } from "./daynight.js";
 import { modelStats } from "../avatar/index.js";
@@ -146,11 +146,13 @@ async function toggleParkWalk() {
 
 const enterVilla = (stillHere) => enterOnFoot(stillHere, villaEntrance, { intro: "villa" });
 const enterFeria = (stillHere) => enterOnFoot(stillHere, feriaEntrance, { place: FERIA_DESTINATION, intro: "feria" });
+/** «El Faro · Año Nuevo»: la función y después la fiesta de la playa, a pie. */
+const enterFaro = (stillHere) => enterOnFoot(stillHere, faroEntrance, { place: FARO_DESTINATION, intro: "faro" });
 /** Entrar por un enlace o un código (`app/launch.js`): el regalo queda guardado antes de abrir el lugar. */
 async function enterLaunch(link, stillHere) {
   // si el servidor de la cuenta no contesta, se entra igual: el regalo queda para la próxima
   const gift = link.gift && await economy.claimLaunch(link.id, link.gift, rideIds()).catch(() => false);
-  if (!await { feria: enterFeria, villa: enterVilla }[link.to](stillHere)) return false;
+  if (!await { feria: enterFeria, villa: enterVilla, faro: enterFaro }[link.to](stillHere)) return false;
   if (gift && state.parkWalk) state.parkWalk.welcome = t(`launch.${link.id}.gift`);   // se dice al terminar de bajar
   return true;
 }
@@ -178,11 +180,10 @@ async function settleArrival(stillHere) {
   }
   I.elapsed = 0; I.hold = false;
 }
-/** LA CARGA DEL NACIMIENTO, detrás del telón: se pinta por adelantado un cuadro de cada tramo —el Faro primero, que
- *  queda más lejos— hasta que salgan parejos, y la función empieza sin tirones. */
+/** LA CARGA DE UNA FUNCIÓN, detrás del telón: se pinta por adelantado un cuadro de cada tramo —lo más lejano primero— hasta que salgan parejos, y la función empieza sin tirones. */
 setShowLoader(async (show) => {
   if (!await prepareParkPerspective()) return false;
-  for (const at of SHOW.probes) {
+  for (const at of planNow().show.probes) {
     if (state.nativityShow !== show) return false;
     show.probe = at;
     await new Promise(requestAnimationFrame);
@@ -209,6 +210,7 @@ async function enterOnFoot(stillHere, entrance, opts) {
     startExplore({ ...spot, weather: "night", onFoot: true, ...opts });
     await settleArrival(stillHere);
     if (opts.intro === "villa" && stillHere()) await premiere(stillHere);
+    if (opts.intro === "faro" && stillHere()) await premiere(stillHere, PLANS.ano);
     return stillHere();
   } finally {
     state.parkWalkLoading = false;
@@ -217,7 +219,7 @@ async function enterOnFoot(stillHere, entrance, opts) {
 }
 
 export const Game = {
-  enterVilla, enterFeria, enterPenalties, enterLaunch,
+  enterVilla, enterFeria, enterFaro, enterPenalties, enterLaunch,
   state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
   ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
   // The estero's contents, for the console and for the checks in tools/. The

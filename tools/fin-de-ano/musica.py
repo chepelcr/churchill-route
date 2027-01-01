@@ -4,8 +4,9 @@ los parlantes de la explanada.
 
     python3 tools/fin-de-ano/musica.py public/audio [corta|larga]
 
-Hacen falta fluidsynth, ffmpeg, mido, numpy y scipy, y las fuentes libres FluidR3_GM y MuseScore_General (`apt install
-fluid-soundfont-gm musescore-general-soundfont-small`). Cada sección de la banda se toca aparte y se mezcla aquí: las trompetas a la
+Hacen falta fluidsynth, ffmpeg, mido, numpy y scipy, y TimGM6mb (`apt install timgm6mb-soundfont`): el mismo set de instrumentos de
+«Seguí el tambor» (`tools/villa-reel/musica.py`). POCAS TROMPETAS Y LIMPIAS: una lleva la melodía, otra la acompaña bajito y el trombón la
+dobla una octava abajo, que es lo que le da el color de bronce. Cada sección de la banda se toca aparte y se mezcla aquí: las trompetas a la
 izquierda, saxos y trombones a la derecha, que es lo que sale por cada torre de parlantes del Faro.
 
 A 160 cada compás de cuatro dura 1,5 s exactos. Las dos EMPIEZAN EN LA PRIMERA NOTA DE LAS TROMPETAS, sin introducción: la anacrusa de
@@ -23,20 +24,21 @@ from scipy.signal import butter, fftconvolve, sosfilt
 
 SR, TPB, BPM = 48000, 480, 160
 BEAT = 60 / BPM
-FLUID, MUSE = "/usr/share/sounds/sf2/FluidR3_GM.sf2", "/usr/share/sounds/sf3/MuseScore_General_Lite.sf3"
+TIM = "/usr/share/sounds/sf2/TimGM6mb.sf2"
 NOTE = {n: i for i, n in enumerate("C Db D Eb E F Gb G Ab A Bb B".split())}
 rng = np.random.default_rng(2027)
 
 # sección → (fuente, programa GM, lugar −1…1, nivel, cuánta sala)
 BAND = {
-    "tpt1": (FLUID, 56, -0.55, 1.0, 0.30), "tpt2": (MUSE, 56, -0.35, 0.95, 0.30), "tpt3": (FLUID, 56, -0.75, 0.75, 0.34), "brass": (FLUID, 61, -0.15, 0.55, 0.36),
-    "tbn": (MUSE, 57, 0.55, 0.95, 0.28), "tbn2": (FLUID, 57, 0.75, 0.7, 0.28), "alto": (FLUID, 65, 0.35, 0.62, 0.24), "tenor": (MUSE, 66, 0.6, 0.62, 0.24),
-    "clar": (FLUID, 71, 0.2, 0.55, 0.3), "picc": (FLUID, 72, 0.3, 0.34, 0.34), "tuba": (MUSE, 58, 0.0, 1.0, 0.1), "bass": (FLUID, 32, 0.0, 0.85, 0.05),
-    "piano": (MUSE, 0, 0.3, 0.5, 0.16), "glock": (FLUID, 9, -0.3, 0.3, 0.4), "drum": (FLUID, -1, 0.0, 1.0, 0.14), "latin": (MUSE, -1, 0.0, 0.9, 0.14),
+    "tpt1": (TIM, 56, -0.3, 1.35, 0.26), "tpt2": (TIM, 56, -0.6, 0.5, 0.3), "tbn": (TIM, 57, 0.4, 0.9, 0.24), "tbn2": (TIM, 57, 0.7, 0.55, 0.26),
+    "alto": (TIM, 65, 0.35, 0.6, 0.24), "tenor": (TIM, 66, 0.6, 0.5, 0.24), "clar": (TIM, 71, 0.2, 0.5, 0.3), "picc": (TIM, 72, 0.3, 0.26, 0.34),
+    "tuba": (TIM, 58, 0.0, 1.0, 0.1), "bass": (TIM, 32, 0.0, 0.95, 0.05), "piano": (TIM, 0, 0.3, 0.45, 0.16), "glock": (TIM, 9, -0.3, 0.26, 0.4),
+    "drum": (TIM, -1, 0.0, 1.0, 0.14), "latin": (TIM, -1, 0.0, 0.8, 0.14),
 }
 
 
-TRUMPET_K, REST_K = 1.1, -0.3      # cuánto suben las trompetas en la fanfarria, y cuánto baja lo demás
+# cuánto sube cada uno en la fanfarria, y cuánto baja lo demás
+LEAD_K, REST_K = {"tpt1": 1.1, "tpt2": .5, "tbn": .6, "tuba": 0, "bass": 0}, -0.25
 
 
 def midi(name):
@@ -62,7 +64,7 @@ UNDER = [
     ".5:B4:.5 2.5:D4:.45 3:G4:.45 3.5:B4:.45",
     "0:D5:.4 .5:D5:.4 1:D5:.4 1.5:D5:.4 2:D5:1.3 3.5:B4:.4",
 ]
-STABS = {"tpt1": "C5 ", "tpt3": "Eb5", "tpt2": "G4", "tbn": "C4", "tbn2": "G3", "alto": "Eb5", "tenor": "C5", "brass": "G4"}
+STABS = {"tpt1": "Eb5", "tpt2": "G4", "tbn": "C4", "tbn2": "G3", "alto": "Eb5", "tenor": "C5"}
 VERSE = ["-2:C5:.45 -1.5:C5:.45 0:Eb5:1.3 1.5:C5:.5 2:G4:.8 3:G4:.45 3.5:F4:.45", ".5:D4:.9 2:B4:.4 2.5:B4:.4 3:B4:.4 3.5:B4:.4",
          "0:D5:1.3 1.5:B4:.5 2:G4:.8 3:G4:.45 3.5:F4:.45", ".5:Eb4:1.1"]                     # yo no olvido al año viejo…
 VERSE2 = ["-2:C5:.45 -1.5:C5:.45 0:Eb5:1.3 1.5:G4:.5 2:G4:.8 3:G4:.45 3.5:F4:.45"] + VERSE[1:]
@@ -127,12 +129,9 @@ class Score:
         self.front.append((bar, bar + 8))
         for i in range(7):
             top, low = FANFARE[i], UNDER[i]
-            self.line("tpt1", bar + i, top, 118, scoop=True); self.line("tpt3", bar + i, top, 112, scoop=True); self.line("tpt2", bar + i, low, 112, scoop=True)
-            self.line("brass", bar + i, top, 104); self.line("brass", bar + i, low, 92)
-            self.line("tbn", bar + i, top, 106, -1, True); self.line("tbn2", bar + i, low, 100, -1, True)
-            self.line("alto", bar + i, low, 96); self.line("tenor", bar + i, top, 92, -1)
+            self.line("tpt1", bar + i, top, 116, scoop=True); self.line("tpt2", bar + i, low, 100, scoop=True); self.line("tbn", bar + i, top, 108, -1, True)
             if big:
-                self.line("tpt3", bar + i, top, 104, 1); self.line("clar", bar + i, top, 92, 1); self.line("picc", bar + i, top, 92, 1); self.line("glock", bar + i, top, 86, 1)
+                self.line("clar", bar + i, top, 92, 1); self.line("picc", bar + i, top, 92, 1); self.line("glock", bar + i, top, 86, 1)
         for i in range(8):
             self.groove(bar + i, CYCLE[i % 4], 1.05 if big else 1, bell=True, montuno=74, fill=i == 3 or i == 7)
             self.crash(bar + i, 104 if i % 4 == 0 else 0)
@@ -236,15 +235,15 @@ def mix(s, bars, tail, out, rms, fade):
             sf, prog, pan, level, wet = BAND[who]
             if prog >= 0:
                 x = x.mean(1); loud = np.sqrt((x[np.abs(x) > 1e-4] ** 2).mean()); x = x / loud * .1 * level
-                if who in ("tpt1", "tpt2", "tpt3", "brass", "tbn", "tbn2"):
-                    x = np.tanh(x * 3.2) / 3.2; x = x + .95 * eq(x, "high", 2200)      # el filo del metal
+                if who in ("tpt1", "tpt2", "tbn", "tbn2"):
+                    x = x + .6 * eq(x, "high", 2400)      # el filo del metal
                 a = (pan + 1) * np.pi / 4; y = np.stack([x * np.cos(a), x * np.sin(a)], 1) * 1.3
             else: y = x / np.sqrt((x ** 2).mean()) * .088 * level; y = y + 1.1 * eq(y, "high", 3600)
-            y *= (1 + (TRUMPET_K if who.startswith("tpt") or who == "brass" else REST_K) * lead)[:, None]
+            y *= (1 + LEAD_K.get(who, REST_K) * lead)[:, None]
             dry += y; send += y * wet
         y = dry + fftconvolve(send, room(), axes=0)[:N] * .9
         y = y[cut:]; N = len(y); seconds = N / SR
-        y = eq(y, "high", 34); y = y - .35 * (eq(y, "low", 520) - eq(y, "low", 190)) + .75 * eq(y, "high", 3000)      # menos caja, más brillo
+        y = eq(y, "high", 34); y = y + .45 * eq(y, "low", 160) - .3 * (eq(y, "low", 2000) - eq(y, "low", 800)) + 1.1 * eq(y, "high", 4200)      # cuerpo abajo, aire arriba y menos nariz
         env = np.sqrt(np.convolve((y ** 2).mean(1), np.ones(3600) / 3600, "same")) + 1e-6
         y *= np.minimum(1, (.16 / env) ** .55)[:, None]
         y *= np.minimum(1, np.arange(N, 0, -1) / (SR * fade))[:, None]
@@ -268,7 +267,7 @@ def short(out):
 def long(out):
     """Los parlantes: la canción dando vueltas. Termina en su golpe y vuelve a arrancar en las trompetas."""
     s = Score(); entrance(s); b = 1
-    sax, tpt, all_ = (("alto", 0), ("tenor", 0), ("clar", 1)), (("tpt1", 0), ("tpt3", 0)), (("tpt1", 0), ("tpt3", 0), ("alto", 0), ("clar", 1), ("picc", 1))
+    sax, tpt, all_ = (("alto", 0), ("tenor", 0), ("clar", 1)), (("tpt1", 0),), (("tpt1", 0), ("alto", 0), ("clar", 1), ("picc", 1))
     def close():
         nonlocal b
         b += 8; s.stabs(b); s.groove(b, None, .88)
@@ -279,7 +278,7 @@ def long(out):
     for turn in range(2):                # el baile: piano, percusión y los metales contestándose
         for i in range(4):
             s.groove(b + i, CYCLE[i], 1, bell=True, montuno=92, fill=i == 3)
-            for who in (("tbn", "tbn2") if turn == 0 else ("tpt1", "tpt3", "tbn")): s.line(who, b + i, BRIDGE[i], 106, -1 if who.startswith("tbn") else 0, True)
+            for who in (("tbn", "tbn2") if turn == 0 else ("tpt1", "tbn")): s.line(who, b + i, BRIDGE[i], 106, -1 if who.startswith("tbn") else 0, True)
             if turn: s.line("picc", b + i, REPLY[i], 88, 1); s.line("alto", b + i, REPLY[i], 92)
         b += 4
     chorus(s, b, all_, ("tbn",), True); b += 4; chorus(s, b, all_, ("tbn", "tenor"), True); b += 4

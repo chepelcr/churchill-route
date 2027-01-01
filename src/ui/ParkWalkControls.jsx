@@ -7,7 +7,7 @@ import SpeedStick from "./SpeedStick.jsx";
 import { designs, bellColors, colorOf, duration, MOTIF_GLYPH } from "../domain/villaLights.js";
 import { nearby, visit, wishes, price, leaveRide, lighting, chooseBellColor, ringBell } from "../game/villa.js";
 import { RIDES, chooseExit, chooseSide, entranceHint, exitChoice, leaveFeriaRide, mountRide, rideOffer, sideChoice } from "../game/feriaVisit.js";
-import { canWatch, nearNativity, startNativity } from "../game/nativityShow.js";
+import { PLANS, nearBeachParty, canWatch, nearNativity, startNativity } from "../game/nativityShow.js";
 import { economy } from "../game/economy.js";
 import React, { useRef, useEffect, useState } from "react";
 import { Game } from "../game/index.js";
@@ -196,6 +196,8 @@ export default function ParkWalkControls() {
       </>}
       {walking && !trip && !station && canWatch() && nearNativity(walk) && <button type="button" className="btn primary park-action"
         onClick={() => { Game.setParkWalkStick(0, 0); startNativity(); }}>{t("nativity.watch")}</button>}
+      {walking && !trip && !play && nearBeachParty(walk) && canWatch(PLANS.ano) && <button type="button" className="btn primary park-action"
+        onClick={() => { Game.setParkWalkStick(0, 0); startNativity(false, PLANS.ano); }}>{t("newyear.watch")}</button>}
       {play && <button type="button" className="btn primary park-action" onClick={() => { Game.setParkWalkStick(0, 0); play.run(); }}>{t(play.key)}{!near && <kbd>E</kbd>}</button>}
       {walk?.play?.kind === "jump" && !walk.play.out && <JumpPad play={walk.play} t={t} />}
       {lost && <span className="park-walk-help">{t("feria.entrance", { name: lost.name })}</span>}

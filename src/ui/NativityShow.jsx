@@ -1,16 +1,17 @@
 import React, { useEffect, useRef } from "react";
 import { UI_SCREEN } from "../domain/vocabulary.generated.js";
-import { PLANS, answerCall, dismissCall, leaveNativity, nativityCall, nativityOpen, planNow, poseNativity, showOwnsFrame, skipNativity } from "../game/nativityShow.js";
+import { PLANS, answerCall, dismissCall, leaveNativity, nativityCall, nativityOpen, planNow, poseNativity, showOwnsFrame, skipNativity, tapShow } from "../game/nativityShow.js";
 import { state } from "../game/state.js";
 import { villa } from "../content/seasons.js";
-import { newYearOn } from "../content/newYear.js";
+import { newYearOpening } from "../content/newYear.js";
 import { DownloadPhoto } from "./ParkWalkControls.jsx";
 import ArrivalScreen from "./ArrivalScreen.jsx";
 import { useT } from "../i18n/index.js";
 
 // LAS FUNCIONES (el nacimiento, el Año Nuevo), lo que va sobre la escena (`game/nativityShow.js`): el telón, el resplandor, los textos y «Saltar».
 // El telón se pinta con su propio cuadro de animación: el HUD se refresca a 15 por segundo y un fundido así se ve a saltos.
-export function NativityStage() {
+/** `next`: al terminar sigue la bienvenida o el perfil, y el botón lo dice. */
+export function NativityStage({ next = false }) {
   const t = useT(), curtain = useRef(null), glow = useRef(null);
   useEffect(() => {
     let raf = requestAnimationFrame(function paint() {
@@ -38,10 +39,11 @@ export function NativityStage() {
       {photo
         ? <button type="button" className="btn gold" disabled={photo.status === "saving"} onClick={() => { photo.pending = true; photo.status = "saving"; }}>{t("holiday.take")}</button>
         : <button type="button" className="btn gold" onClick={poseNativity}>{t("nativity.photo")}</button>}
-      <button type="button" className="btn secondary" onClick={leaveNativity}>{t(state.parkWalk && state.parkWalk.place !== "feria" ? words + ".back" : "settings.back")}</button>
+      <button type="button" className="btn secondary" onClick={leaveNativity}>{t(next ? "newyear.next" : state.parkWalk && state.parkWalk.place !== "feria" ? words + ".back" : "settings.back")}</button>
       {photo?.failedBlob && <DownloadPhoto blob={photo.failedBlob} label={t("holiday.download")} />}
       {photo?.status && <span role="status">{t("holiday." + photo.status)}</span>}
     </div>}
+    {S.needsTap && <button type="button" className="btn gold nativity-tap" autoFocus onClick={tapShow}>{t("newyear.tap")}</button>}
     {["bells", "load", "show"].includes(S.phase) && !S.skip && time < SHOW.title &&
       <button type="button" className="btn secondary nativity-skip" onClick={skipNativity}>{t(S.phase === "bells" ? "nativity.later" : "nativity.skip")}</button>}
   </div>;
@@ -51,14 +53,14 @@ let invited = false;   // la invitación, una vez cada vez que se abre el juego
 const MENUS = [UI_SCREEN.TITLE, UI_SCREEN.STAGEPICK, UI_SCREEN.REALMPICK, UI_SCREEN.VEHPICK, UI_SCREEN.BRIEF, UI_SCREEN.MODEBRIEF,
   UI_SCREEN.SHOP, UI_SCREEN.SETTINGS, UI_SCREEN.SUPPORTERS, UI_SCREEN.LIBRARY, UI_SCREEN.OVER, UI_SCREEN.PAUSED];
 
-/** LOS AVISOS: en la portada, la invitación a la villa; y a la hora del nacimiento, a quien ya está adentro, que algo
+/** LOS AVISOS: en la portada, la invitación a la villa (en los días de Año Nuevo, al Faro); y a la hora del nacimiento, a quien ya está adentro, que algo
  *  está pasando — en un menú como ventana, manejando como una franja que no detiene la partida. */
 export function NativityNotice({ screen, onVilla, onFaro }) {
   const t = useT(), dialog = useRef(null);
   const call = nativityCall(), menu = MENUS.includes(screen);
-  const kind = call && menu ? "call" : screen === UI_SCREEN.TITLE && !invited && (newYearOn() || villa()) ? "invite" : null;
+  const kind = call && menu ? "call" : screen === UI_SCREEN.TITLE && !invited && (newYearOpening() || villa()) ? "invite" : null;
   // en Año Nuevo la invitación es al Faro; un aviso en vivo, al lugar de su función
-  const party = call ? call === PLANS.ano : newYearOn(), words = party ? "newyear" : "nativity", visit = party ? onFaro : onVilla;
+  const party = call ? call === PLANS.ano : newYearOpening(), words = party ? "newyear" : "nativity", visit = party ? onFaro : onVilla;
   useEffect(() => { if (kind && !dialog.current.open) dialog.current.showModal(); }, [kind]);
   const close = () => { invited = true; dismissCall(); };
   const go = () => { const mine = answerCall(); close(); if (!mine) visit(); };

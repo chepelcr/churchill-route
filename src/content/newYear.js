@@ -11,6 +11,10 @@ export const setNewYearClock = (fn) => { clock = fn; };
 const rehearse = (typeof __RELEASE_CHANNEL__ === "undefined" || __RELEASE_CHANNEL__ !== "main") && typeof location !== "undefined" && new URLSearchParams(location.search).has("ano");
 export const newYearOn = (now = clock()) => rehearse || (now >= FROM && now < TO);
 
+/** Los días de la fiesta: el juego abre con la función, y la portada la anuncia (`newYearShow.opensUntil`). */
+const OPENS = Date.parse(NY.opensUntil);
+export const newYearOpening = (now = clock()) => newYearOn(now) && (rehearse || now < OPENS);
+
 // la función del Faro en escena (`nativityShow.js`): ahí el año va al centro, y fuera de ella, a un lado de la Sagrada Familia
 let staged = () => false;
 export const setNewYearStage = (fn) => { staged = fn; };

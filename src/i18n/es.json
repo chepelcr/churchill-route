@@ -1098,5 +1098,7 @@
   "mode.city.tag": "Salí a caminar desde el Faro, subite a tu vehículo y descubrí Puntarenas a tu ritmo.",
   "realm.historia": "Historia",
   "realm.historia.loading": "Caminando hacia el Faro…",
-  "reward.go.faro": "Ir al Faro"
+  "reward.go.faro": "Ir al Faro",
+  "newyear.tap": "▶ Tocá para empezar",
+  "newyear.next": "Seguir"
 }

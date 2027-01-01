@@ -472,6 +472,8 @@
     "_note": "EL AÑO NUEVO EN EL FARO (`src/game/nativityShow.js`, `PLANS.ano`; la fiesta, `src/game/newYear.js`), de `from` a `to`: hasta el Día de Reyes, junto con la Navidad. La función sale sola la primera vez que se entra a Recorrer o al Faro y después se repite con el botón de los parlantes. El reloj es la canción: a 160 cada compás dura 1,5 s, el primero cae en 0,56 y el golpe final en 32,06 (`tools/fin-de-ano/musica.py`). A quien está jugando a la medianoche (`callAt`) se le avisa con las campanas.",
     "from": "2026-12-31T00:00:00-06:00",
     "to": "2027-01-07T00:00:00-06:00",
+    "_opensUntil": "HASTA CUÁNDO ABRE EL JUEGO: quien no la ha visto entra directo a la función, antes de la bienvenida y de la portada; quien ya la vio tiene el aviso en la portada. Después no hay aviso: queda el botón en el Faro y su tarjeta en Recorrer.",
+    "opensUntil": "2027-01-02T00:00:00-06:00",
     "callAt": "2027-01-01T00:00:00-06:00",
     "year": "2027",
     "song": "ano",

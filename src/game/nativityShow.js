@@ -11,7 +11,7 @@ import SIM from "../content/simulation.json" with { type: "json" };
 import AUDIO from "../assets/audio.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { activeNativity, faroFamily, seasonNow } from "../content/seasons.js";
-import { newYearOn, setNewYearStage } from "../content/newYear.js";
+import { newYearOn, newYearOpening, setNewYearStage } from "../content/newYear.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { nativityHeight } from "../domain/nativity.js";
@@ -59,7 +59,18 @@ function markSeen() {
   try { localStorage.setItem(plan.key, edition); } catch { /* modo privado */ }
 }
 /** La que sigue sola al entrar: la primera abierta que no se ha visto. */
-const nextPlan = () => Object.values(PLANS).find((plan) => plan.open() && !showSeen(plan)) || null;
+// el Año Nuevo sale solo en sus dos días; después, cuando uno lo pide
+const nextPlan = () => Object.values(PLANS).find((plan) => (plan === PLANS.ano ? newYearOpening() : plan.open()) && !showSeen(plan)) || null;
+/** Al abrir el juego va primero la función de Año Nuevo: en sus días, a quien no la ha visto. */
+export const opensWithNewYear = () => newYearOpening() && !showSeen(PLANS.ano);
+/** El primer toque de quien abrió el juego directo en la función: el navegador no deja sonar nada antes. */
+export function tapShow() {
+  const S = state.nativityShow;
+  if (!S?.needsTap) return;
+  S.needsTap = false; S.tapped = true; S.t = 0;
+  sfx.resume();
+  sfx.prepareShowSong(S.plan.show.song);
+}
 
 // ---- las campanas: se oyen igual en todo el puerto, manejando, a pie o en un menú -------------------------------
 let strikes = [], pealAt = -Infinity;
@@ -313,6 +324,10 @@ export function updateNativityShow(dt) {
         S.cover = false; S.curtain = 1;
         S.phase = "leave"; S.t = SHOW.fadeS; break;
       }
+      // sin un toque no suena nada, y la función es su canción: se espera en la pantalla de carga
+      if (S.ready && sfx.locked && !S.tapped) { S.needsTap = true; break; }
+      if (S.tapped && !S.skip && !sfx.prepareShowSong(SHOW.song) && S.t < SHOW.loadMaxS) break;
+      S.needsTap = false;
       // la canción se toca fuera de línea mientras tanto; si no llega, la función va sin ella
       if (S.ready && (sfx.prepareShowSong(SHOW.song) || S.premiere || S.t > SHOW.loadMaxS || !sfx.ready)) { S.probe = null; if (S.skip) toTheEnd(S); else { S.phase = "show"; S.t = 0; } }
       break;

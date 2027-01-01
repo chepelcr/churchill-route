@@ -78,6 +78,8 @@ class NewYearShowTests(unittest.TestCase):
         self.assertEqual(self.show["from"], "2026-12-31T00:00:00-06:00")
         self.assertEqual(self.show["to"], "2027-01-07T00:00:00-06:00")
         self.assertEqual(self.show["callAt"], "2027-01-01T00:00:00-06:00")
+        # abre el juego el 31 y el 1; después queda en el Faro
+        self.assertEqual(self.show["opensUntil"], "2027-01-02T00:00:00-06:00")
         self.assertEqual(self.show["callAt"][:4], self.show["year"])
 
     def test_the_camera_covers_every_second(self):

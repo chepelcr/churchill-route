@@ -956,7 +956,7 @@ export function drawParkWalk(walk, p, veh) {
   if (snap?.pending && snap.actor) walk = { ...walk, actor: snap.actor,
     footHeightM: snap.floor ?? walk.footHeightM, eyeInside: false, gaitState: undefined, smile: true };
   if (walk.host) {
-    const host = walk.host, faces = ["happy", "joy"].map((m) => inMood(avatarOf(host, "puerto"), m)), look = faces[+(walk.greeting && greetMood(host.ph) === "joy")];
+    const host = walk.host, faces = ["happy", "joy"].map((m) => inMood(avatarOf(host, "puerto"), m)), look = faces[walk.greeting && greetMood(host.ph) === "joy" ? 1 : 0];
     if (walk.greeting && sink3d()?.avatar) faces.forEach(modelNow);   // las dos caras listas: al cambiar no parpadea
     paintPerson3d(host, { ...lookOf("walker"), avatar: look, baseM: host.floor, greet: !!walk.greeting });
     // DE NOCHE HABLA ALUMBRADA: a contraluz de la linterna no se le veía la sonrisa

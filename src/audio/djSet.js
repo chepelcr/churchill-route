@@ -8,6 +8,12 @@ import { scheduleBar } from "./radio.js";
 
 export const songBars = (song) => song.arrangement.reduce((n, s) => n + s.bars, 0);
 
+/** Qué canción va a los `seconds` segundos de un set que no para: con el sonido apagado la pista también sabe qué se baila. */
+export function songAt(dj, seconds) {
+  let bar = (seconds * dj.bpm / 240) % dj.songs.reduce((n, s) => n + songBars(s), 0);
+  return dj.songs.find((s) => (bar -= songBars(s)) < 0) || dj.songs[0];
+}
+
 /** Lo que va antes de los parlantes: el eco a tres corcheas (con su cola oscura) y un compresor que lo pega todo. */
 export function djChain(ctx, dest, dj) {
   const glue = ctx.createDynamicsCompressor(), E = dj.echo, G = dj.glue;
@@ -39,6 +45,7 @@ export function createDjSet(ctx, dest, noise, dj, start = 0) {
   let nextAt = 0, live = [];
   return {
     get song() { return dj.songs[at.song % dj.songs.length].id; },
+    get rhythm() { return dj.songs[at.song % dj.songs.length].rhythm || null; },
     tick(on) {
       const now = ctx.currentTime;
       live = live.filter((b) => b.end > now || (b.g.disconnect(), false));

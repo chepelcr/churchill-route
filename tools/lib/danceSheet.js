@@ -6,7 +6,7 @@ import SIM from "../../src/content/simulation.json";
 import { buildOf, coupleAt, figureOf } from "../../src/game/couples.js";
 import { createAvatarLayer } from "../../src/render/three/avatars.js";
 
-export function buildDanceSheet() {
+export function buildDanceSheet(only) {
   const C = 200, N = 8, out = document.createElement("canvas"); out.width = C * N; out.height = C * 14;
   const g = out.getContext("2d"); g.fillStyle = "#9fc6dd"; g.fillRect(0, 0, out.width, out.height); g.font = "13px monospace";
   const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); renderer.setPixelRatio(1); renderer.setSize(C, C);
@@ -15,9 +15,15 @@ export function buildDanceSheet() {
   const shot = (who, yaw, k, c, arms) => {
     modelNow(who); layer.begin(); layer.draw(arms + k, who, { X: 0, Y: 0, Z: 0, facing: 0, heightM: 2, gait: newGait(), arms, ph: c / 16 * Math.PI * 2 }); layer.end();
     cam.position.set(Math.cos(yaw) * 4.6, 1.7, Math.sin(yaw) * 4.6); cam.lookAt(0, 0.95, 0); renderer.render(scene, cam);
-    g.drawImage(renderer.domElement, k % N * C, (k / N | 0) * C); g.fillStyle = "#20313c"; g.fillText(`${arms.slice(6) || "suelta"} ${c}`, k % N * C + 6, (k / N | 0) * C + 15);
+    g.drawImage(renderer.domElement, k % N * C, (k / N | 0) * C); g.fillStyle = "#20313c"; g.fillText(`${arms.startsWith("cumbia") ? arms.slice(6) || "suelta" : arms} ${c}`, k % N * C + 6, (k / N | 0) * C + 15);
   };
   let k = 0;
+  // `--dance=swing,calipso…`: la frase de cada uno, de tres cuartos y de lado; los de falda, con ella
+  if (only) {
+    out.height = C * 4 * only.length; g.fillStyle = "#9fc6dd"; g.fillRect(0, 0, out.width, out.height);
+    for (const arms of only) for (const yaw of [0.4, Math.PI / 2]) for (let c = 0; c < 16; c++) shot(/Falda/.test(arms) ? her : him, yaw, k++, c, arms);
+    renderer.dispose(); return out.toDataURL("image/png");
+  }
   for (let c = 0; c < 16; c++) shot(him, 0.5, k++, c, "cumbia");
   for (let c = 0; c < 8; c += 0.5) shot(him, Math.PI / 2, k++, c, "cumbia");
   for (let c = 0; c < 8; c++) shot(him, 0.3, k++, c * 2, "cumbiaVela");

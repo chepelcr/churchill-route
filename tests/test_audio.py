@@ -451,7 +451,7 @@ class FeriaSoundTests(unittest.TestCase):
 
     def test_every_song_plays_tracks_it_has(self):
         dj = self.reg["voices"]["dj"]
-        songs = dj["songs"] + dj["party"]["songs"]   # las de siempre y las cumbias de fin de año
+        songs = dj["songs"] + dj["party"]["songs"]   # las de siempre y los ritmos de fin de año
         self.assertGreaterEqual(len(dj["party"]["songs"]), 3)
         self.assertEqual(len({s["id"] for s in songs}), len(songs))
         for song in songs:
@@ -459,7 +459,19 @@ class FeriaSoundTests(unittest.TestCase):
             for part in song["arrangement"]:
                 self.assertEqual(set(part["play"]) - tracks, set(), song["id"])
             for t in song["tracks"]:
-                self.assertTrue(all(len(p) % 16 == 0 for p in t.get("patterns", [])), f'{song["id"]}.{t["id"]}')
+                steps = song.get("steps", 16)   # 12 en los de 6/8
+                self.assertTrue(all(len(p) % steps == 0 for p in [*t.get("patterns", []), t.get("fill", "")]), f'{song["id"]}.{t["id"]}')
+
+    def test_the_party_plays_and_dances_the_rhythms_of_the_country(self):
+        """Cada canción de la fiesta dice su ritmo, y cada ritmo tiene sus pasos."""
+        with open(os.path.join(ROOT, "src", "content", "simulation.json"), encoding="utf-8") as fh:
+            rhythms = json.load(fh)["newYearShow"]["djParty"]["rhythms"]
+        played = {s.get("rhythm") for s in self.reg["voices"]["dj"]["party"]["songs"]}
+        self.assertEqual(played, set(rhythms))
+        self.assertGreaterEqual(len(played), 4)
+        for name, r in rhythms.items():
+            self.assertEqual(len(r["pair"]), 2, name)
+            self.assertTrue(r["loose"] and r["skirt"] and len(r["you"]) > 1, name)
 
     def test_every_ride_has_its_sound(self):
         rides = self.reg["voices"]["rides"]

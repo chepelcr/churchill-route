@@ -13,7 +13,7 @@ import {
   castBells,
 } from "../audio/recipe.js";
 import { createRadio } from "../audio/radio.js";
-import { createDjSet } from "../audio/djSet.js";
+import { createDjSet, songAt } from "../audio/djSet.js";
 import { newYearOpening } from "../content/newYear.js";
 import { renderSong } from "../audio/carol.js";
 
@@ -48,7 +48,7 @@ let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 // EL DJ EN VIVO (`audio.json → voices.dj.source: "stream"`): un `<audio>` que entra por el MISMO filtro y la misma ganancia
 // que el set procedural, así que acercarse se oye igual. Lejos se suelta, para no gastar datos y volver a entrar en vivo.
 const DJ = AUDIO.voices.dj;
-// en la fiesta de fin de año el set es de cumbias (`voices.dj.party`)
+// en la fiesta de fin de año el set es de cumbia, swing criollo, calipso y tambito (`voices.dj.party`)
 const DJ_SET = { ...DJ, get songs() { return newYearOpening() ? DJ.party.songs : DJ.songs; } };
 let djUrl = DJ.source === "stream" ? DJ.streamUrl : "", live = null, liveRetryAt = 0;
 function djLiveStop() {
@@ -811,6 +811,9 @@ export const sfx = {
     if (djLive(a > 0.01) || a <= 0.01) { djV.set.tick(false); return; }
     djV.set.tick(true);
   },
+
+  /** Con qué se baila lo que está sonando en la tarima (`rhythm` de la canción), o null; con el sonido apagado, el de un set que corre con el reloj. */
+  djRhythm(seconds) { return djV && !live && ctx?.state === "running" && djV.level > 0.01 ? djV.set.rhythm : songAt(DJ_SET, seconds).rhythm || null; },
 
   /** Los parlantes de la isla que se oyen en este cuadro: [{ id, kind, level, cues }] (`game/isleSound.js`). */
   isle(list) {

@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
 
 const base = process.argv[2] || "http://localhost:8799/", shots = process.argv[3];
-const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
 const page = await browser.newPage({ viewport: { width: 1000, height: 560 } }), errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await onboard(page);

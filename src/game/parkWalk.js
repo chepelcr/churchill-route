@@ -1,7 +1,8 @@
 import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { deckRise, inIslet } from "../domain/feriaDeck.js";
 import { attractionContact, contactR } from "./attractionContact.js";
-import { onDanceFloor } from "./rave.js";
+import { followRhythm, onDanceFloor } from "./rave.js";
+import { sfx } from "./audio.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { advanceLift } from "./stairLifts.js";
 import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading, wellSteps } from "./isleWalk.js";
@@ -27,7 +28,7 @@ import { t } from "../i18n/index.js";
 import SIM from "../content/simulation.json" with { type: "json" };
 import EFFECTS from "../assets/effects.json" with { type: "json" };
 import { dressForVilla } from "../avatar/holiday.js";
-import { TUNING, FREE_K, advanceGait, newGait, modelFor, hipRows, statureOf } from "../avatar/index.js";
+import { TUNING, FREE_K, isPhrase, advanceGait, newGait, modelFor, hipRows, statureOf } from "../avatar/index.js";
 
 //: el parque que se recorre a pie: `W.CENTRO.places`, por su id
 export const PARK_DESTINATION = "mora";
@@ -495,7 +496,10 @@ export function returnToParkVehicle() {
 
 // BAILAR EN LA PISTA DEL DJ: el botón sale al pisarla; se baila en el puesto, al compás de los parlantes, y al moverse se
 // sigue caminando. Los pasos son los del público (`simulation.json → crowds.feriaAudience.dances`)
-const AU = SIM.crowds.feriaAudience, STEPS = [...new Set(AU.dances)], CUMBIA = SIM.newYearShow.djParty.dances, LISTENING = Math.PI * FERIA.dj.view3d.pump.speed;
+const AU = SIM.crowds.feriaAudience, STEPS = [...new Set(AU.dances)], PARTY = SIM.newYearShow.djParty, LISTENING = Math.PI * FERIA.dj.view3d.pump.speed;
+const listening = () => state.showS ?? performance.now() / 1000;
+/** Los pasos que hay para bailar lo que suena: en la fiesta, los del ritmo de la canción. */
+const stepsOf = (rhythm) => (newYearOpening() ? (PARTY.rhythms[rhythm] || PARTY.rhythms.cumbia).you : STEPS);
 /** ¿Se le ofrece bailar a quien camina? */
 export function danceOffer(walk) {
   if (walk?.phase !== "walking" || walk.place !== FERIA_DESTINATION || walk.visit || walk.photo || walk.library || walk.isleZ != null) return false;
@@ -506,8 +510,8 @@ export function danceOffer(walk) {
 export function dance(walk) {
   if (!danceOffer(walk)) return;
   setParkWalkStick(0, 0);
-  const steps = newYearOpening() ? CUMBIA : STEPS, at = walk.dance ? steps.indexOf(walk.dance.arms) + 1 : 0;
-  walk.dance = { arms: steps[at % steps.length], ph: walk.dance?.ph || 0, ang: walk.dance?.ang ?? walk.actor.ang };
+  const was = walk.dance, beat = was?.beat || { now: sfx.djRhythm(listening()) }, steps = stepsOf(beat.now), at = was ? steps.indexOf(was.arms) + 1 : 0;
+  walk.dance = { arms: steps[at % steps.length], ph: was?.ph || 0, ang: was?.ang ?? walk.actor.ang, beat };
 }
 export function stopDancing(walk) { if (walk?.dance) { walk.actor.ang = walk.dance.ang; walk.dance = null; } }
 
@@ -795,7 +799,12 @@ export function updateParkWalk(dt) {
     if (walk.trail) { const led = followTrail(walk, dt); if (led) { direction = led.direction; speedMS = led.speedMS; } }
     if (walk.dance) {
       if (speedMS || !danceOffer(walk)) stopDancing(walk);
-      else { const beat = (state.showS ?? performance.now() / 1000) * LISTENING; walk.dance.ph = walk.dance.arms.startsWith("cumbia") ? beat * 2 / SIM.newYearShow.djParty.cumbia.counts : beat; actor.ang = walk.dance.ang + Math.sin(beat * 0.07) * AU.turnRad; }
+      else {
+        const D = walk.dance, beat = listening() * LISTENING, phrase = beat / Math.PI / PARTY.counts, was = D.beat.now;
+        // cambia la canción: al terminar la frase, tu personaje pasa al paso de ese ritmo que tenga el mismo lugar en la lista
+        if (newYearOpening() && followRhythm(D.beat, sfx.djRhythm(listening()), Math.floor(phrase)).now !== was) { const n = stepsOf(was).indexOf(D.arms), steps = stepsOf(D.beat.now); if (D.arms !== "party") D.arms = steps[Math.max(0, n) % (steps.length - 1)]; }
+        D.ph = isPhrase(D.arms) ? phrase * Math.PI * 2 : beat; actor.ang = walk.dance.ang + Math.sin(beat * 0.07) * AU.turnRad;
+      }
     }
     const speed = speedMS * ppm;
     walk.running = speedMS > F.jogMS + 0.1;

@@ -15,15 +15,16 @@ import { advanceLines, closeLines, inYourWay, joinLine, openTo, shortK, stepTo, 
 import { beyond, gatesOf } from "./feriaGates.js";
 import { RIDES, floorAt, toWorld } from "./feriaTrip.js";
 import { advanceIsle, arrive, closeIsle, isleFull, seedIsle, terminalOk } from "./isleLife.js";
-import { advanceRaver, raveSpots } from "./rave.js";
+import { advanceRaver, followRhythm, raveSpots } from "./rave.js";
 import { buildOf, coupleAt, inSkirt, matched } from "./couples.js";
 import { newYearOpening } from "../content/newYear.js";
+import { sfx } from "./audio.js";
 import { pedestrians, state } from "./state.js";
 import { tuning } from "./tuning.js";
 import { cellAt, centre, makeGrid, nearestCell, route } from "./walkGrid.js";
 
-// en la fiesta de fin de año Urtech pone cumbia, y la pista la baila (`newYearShow.djParty`)
-const CUMBIA = { ...SIM.crowds.feriaAudience, ...SIM.newYearShow.djParty }, PAIR = SIM.newYearShow.party.couples;
+// en la fiesta de fin de año Urtech pone cumbia, swing criollo, calipso y tambito, y la pista baila lo que suena (`newYearShow.djParty`)
+const PARTY = { ...SIM.crowds.feriaAudience, ...SIM.newYearShow.djParty }, PAIR = SIM.newYearShow.party.couples;
 const L = SIM.feriaLife, AU = SIM.crowds.feriaAudience, TAU = Math.PI * 2, { min, max, hypot, atan2, cos, sin } = Math;
 const turn = (a, b) => atan2(sin(b - a), cos(b - a)), span = ([a, b], k) => a + (b - a) * k;
 let life = null;
@@ -114,7 +115,7 @@ const PLANS = {
     if (n !== 2 || !newYearOpening() || g.people.some((pe) => pe._avatar.wheelchair?.enabled) || !matched(g.people[0]._avatar, g.people[1]._avatar, PAIR)) return { at: [a.x, a.y], slots, spots: slots };
     // EN PAREJA, de frente los dos; lo que queda a un paso de ellos no se ofrece, que las vueltas piden campo
     const [p, q] = slots, x = (p.x + q.x) / 2, y = (p.y + q.y) / 2, ang = atan2(q.y - p.y, q.x - p.x), h = PAIR.apartM * ppm / 2, room = (PAIR.spinApartM / 2 + 0.8) * ppm;
-    const couple = { x, y, ang, k: rand(), size: g.people.map((pe) => buildOf(pe._avatar)) };
+    const couple = { x, y, ang, k: rand(), size: g.people.map((pe) => buildOf(pe._avatar)), skirts: g.people.map((pe) => inSkirt(pe._avatar)) };
     return { at: [x, y], couple, slots: [p, q, ...first.filter((s) => s !== p && s !== q && hypot(s.x - x, s.y - y) < room)],
       spots: [-1, 1].map((s) => ({ x: x + cos(ang) * h * s, y: y + sin(ang) * h * s, ang: ang + (s > 0 ? Math.PI : 0) })) };
   },
@@ -271,7 +272,7 @@ function advanceGroup(g, dt) {
   }
 }
 /** Lo que hace cada quien con el cuerpo donde está parado. */
-function act(pe, g, dt, beat) {
+function act(pe, g, dt, beat, rhythm) {
   if (pe.food) {
     pe.foodS -= dt; pe.chew = (pe.chew || pe.k * 4) + dt;
     const c = pe.chew % L.biteS; pe.bite = c < 1.5 ? sin(c / 1.5 * Math.PI) ** 2 : 0;
@@ -285,8 +286,11 @@ function act(pe, g, dt, beat) {
     pe.skirt = inSkirt(pe._avatar);
     // entra al baile de a poco, desde donde se paró
     const a0 = pe.ang, k = min(1, pe.since / 1.5), D = g.plan.couple;
-    if (D && g.people.every((o) => o.still && o.since > 1)) { Object.assign(pe, coupleAt(D, beat / Math.PI + Math.floor(D.k * 8) * 8, PAIR, ppm)[g.people.indexOf(pe)]); return; }
-    advanceRaver(pe, beat, newYearOpening() ? CUMBIA : AU, ppm);
+    if (D && g.people.every((o) => o.still && o.since > 1)) {
+      const n = beat / Math.PI + Math.floor(D.k * 8) * 8, f = Math.floor(n / PARTY.counts), B = followRhythm(D.beat ??= {}, rhythm in PARTY.rhythms ? rhythm : "cumbia", f), R = PARTY.rhythms;
+      Object.assign(pe, coupleAt(D, n, PAIR, ppm, R[B.now], B.since === f ? R[B.was] : R[B.now])[g.people.indexOf(pe)]); return;
+    }
+    advanceRaver(pe, beat, newYearOpening() ? PARTY : AU, ppm, rhythm);
     pe.x = s.x + (pe.x - s.x) * k; pe.y = s.y + (pe.y - s.y) * k; pe.ang = a0 + turn(a0, pe.ang) * min(1, dt * 6);
     return;
   }
@@ -335,8 +339,8 @@ export function advanceFeriaLife(dt, footing, cam) {
   advanceLines(dt, footing, { hire, leave: backFromRide, isle: (pe) => (pe.group.isle ??= rand() < RIDES.queue.isleK) && isleFull() < 1, isleOk: terminalOk, isleFull });
   if (fresh) { settleIn(F.entrance); const from = life.groups.length; seedIsle(hire, rand, F.entrance, onWheels); for (const g of life.groups.slice(from)) { for (const pe of [...g.people]) split([pe]).at = "isle"; g.at = "isle"; } }
   advanceIsle(dt, rand, (pe) => { pe.group.at = "ride"; pe.group.t = 0; pe.loose = true; pe.meet = null; });
-  const beat = (state.showS ?? performance.now() / 1000) * FERIA.dj.view3d.pump.speed * Math.PI;   // el reloj del dibujo del DJ
-  for (const g of life.groups) { advanceGroup(g, dt); for (const pe of g.people) if (pe.loose) act(pe, g, dt, beat); }
+  const clock = state.showS ?? performance.now() / 1000, beat = clock * FERIA.dj.view3d.pump.speed * Math.PI, rhythm = sfx.djRhythm(clock);   // el reloj del dibujo del DJ
+  for (const g of life.groups) { advanceGroup(g, dt); for (const pe of g.people) if (pe.loose) act(pe, g, dt, beat, rhythm); }
 }
 /** ¿Se corre para dejar pasar? (`crowd.js`) Quien baila o está en lo suyo, no; quien va de camino, sí. */
 export function fairRole(pe) {

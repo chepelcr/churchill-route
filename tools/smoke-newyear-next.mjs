@@ -46,9 +46,19 @@ async function go(way) {
       return { n: on.length, dances: [...new Set(on.map((p) => p.dance))], couples: on.filter((p) => p.reach).length / 2, tall: [...new Set(people.filter((p) => p.feriaGuest).map((p) => p._avatar.height))].sort(), wide: [...new Set(people.filter((p) => p.feriaGuest).map((p) => p._avatar.weight))].sort() };
     });
     console.log("     pista:", JSON.stringify(floor));
-    assert.ok(floor.n > 5 && floor.dances.every((d) => d.startsWith("cumbia")), "la pista baila cumbia");
+    assert.ok(floor.n > 5 && floor.dances.every((d) => /^(cumbia|swing|calipso|tambito)/.test(d)), "la pista baila los ritmos de la fiesta");
     assert.ok(floor.couples >= 2, "hay parejas"); assert.equal(floor.tall.length, 5); assert.ok(floor.wide.length >= 4);
     if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}-feria.png` });
+    // la pista sigue a la canción: a lo largo del set salen todos los ritmos
+    const heard = new Set();
+    for (let song = 0; song < 7 && heard.size < 4; song++) {
+      await page.clock.fastForward(105_000);
+      for (let i = 0; i < 12; i++) await page.clock.fastForward(150);
+      const now = await page.evaluate(() => [...new Set(Game.pools().pedestrians.filter((p) => p.feriaGuest && p.dance).map((p) => p.dance.match(/^[a-z]+/)[0]))]);
+      const fresh = now.filter((d) => !heard.has(d)); now.forEach((d) => heard.add(d)); console.log("     ritmos:", now.join(", "));
+      if (process.env.FOTO && fresh.length) await page.screenshot({ path: `${process.env.FOTO}-${fresh[0]}.png` });
+    }
+    assert.equal(heard.size, 4, `se bailan los cuatro ritmos: ${[...heard]}`);
   }
   assert.deepEqual(errors, []);
   await page.close();

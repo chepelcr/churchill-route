@@ -1,8 +1,9 @@
-// node --test tools/test-couples.mjs — LAS PAREJAS DE LA CUMBIA (`src/game/couples.js`): las manos agarradas son el mismo punto para los dos,
+// node --test tools/test-couples.mjs — LAS PAREJAS QUE BAILAN (`src/game/couples.js`): las manos agarradas son el mismo punto para los dos,
 // nadie salta de un cuadro a otro, y cada vuelta le toca primero a uno y después al otro.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { coupleAt, figureOf } from "../src/game/couples.js";
+import { followRhythm } from "../src/game/rave.js";
 import SIM from "../src/content/simulation.json" with { type: "json" };
 
 const C = SIM.newYearShow.party.couples, D = { x: 0, y: 0, ang: 0.4, k: 0.3 };
@@ -32,4 +33,17 @@ test("Las figuras salen todas, y nunca dos seguidas", () => {
   const seen = new Set();
   for (let f = 0; f < 60; f++) { const a = figureOf(f, D.k, C).move; seen.add(a); if (a !== "base") assert.equal(figureOf(f + 1, D.k, C).move, "base"); }
   assert.deepEqual([...seen].sort(), ["base", "juntos", "vueltas"]);
+});
+
+test("Al cambiar la canción se cambia de paso al terminar la frase, sin brincar de sitio", () => {
+  const R = SIM.newYearShow.djParty.rhythms, names = Object.keys(R), B = {}; let was = null; const seen = new Set();
+  for (let n = 0; n < 16 * 24; n += 0.05) {
+    const f = Math.floor(n / 16), before = B.now; followRhythm(B, names[Math.floor((n + 7) / 48) % names.length], f);
+    if (before && B.now !== before) assert.ok(n % 16 < 0.06, `cambió en el tiempo ${n}`);
+    const now = coupleAt(D, n, C, 1, R[B.now], B.since === f ? R[B.was] : R[B.now]);
+    for (const q of now) seen.add(q.dance);
+    if (was) for (const i of [0, 1]) assert.ok(Math.hypot(now[i].x - was[i].x, now[i].y - was[i].y) < 0.07, `tiempo ${n}: brincó`);
+    assert.equal(!!now[0].reach.R, !R[B.now].apart); was = now;
+  }
+  assert.equal(seen.size, names.length * 2);
 });

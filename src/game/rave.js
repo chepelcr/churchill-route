@@ -63,18 +63,28 @@ export function onDanceFloor({ x, y, ang }, r, AU, px, py) {
   return f > 0 && f < AU.floor.depthK * r && Math.abs(s) < AU.floor.widthK * r;
 }
 
-/** Baila: `beat` es el compás de los parlantes en radianes (una vuelta, dos tiempos). `pe.rave` = { x, y, ang, k }. */
-export function advanceRaver(pe, beat, AU, ppm) {
+/** EL RITMO CAMBIA CON LA CANCIÓN, pero nadie deja el paso a medias: pasa al que suena (`rhythm`) cuando termina su frase, la número `phrase`.
+ *  `D` guarda con cuál va (`now`), con cuál venía (`was`) y en qué frase cambió (`since`). */
+export function followRhythm(D, rhythm, phrase) {
+  if (D.now == null) Object.assign(D, { now: rhythm, was: rhythm, since: phrase });
+  else if (phrase !== D.phrase && D.now !== rhythm) Object.assign(D, { was: D.now, now: rhythm, since: phrase });
+  D.phrase = phrase;
+  return D;
+}
+
+/** Baila: `beat` es el compás de los parlantes en radianes (una vuelta, dos tiempos). `pe.rave` = { x, y, ang, k }; `rhythm`, el de la canción. */
+export function advanceRaver(pe, beat, AU, ppm, rhythm) {
   const { x, y, ang, k } = pe.rave, w = beat * 0.11 + k * TAU, sway = AU.swayM * ppm;
   pe.ph = beat + (k - 0.5) * AU.offBeat;
   pe.x = x + Math.sin(w) * sway; pe.y = y + Math.cos(w * 0.73 + k * 9) * sway;
   pe.ang = ang + Math.sin(w * 0.6 + k * 17) * AU.turnRad;
   // el baile cambia cada tantos compases, cada quien por su lado
-  if (AU.cumbia) {
-    // LA CUMBIA (`cumbia.js` del paquete): una vuelta de `ph` son `counts` tiempos; cada quien entra en su cuarto de la frase, siempre a tiempo
-    const C = AU.cumbia, offset = Math.floor(k * 4) / 4;
-    pe.dance = C[pe.skirt ? "skirt" : "loose"][Math.floor(hash01(k * 91.3) * C[pe.skirt ? "skirt" : "loose"].length)];
-    pe.ph = (pe.ph / Math.PI / C.counts + offset) * TAU;
+  if (AU.cumbia || AU.rhythms) {
+    // POR FRASES (`cumbia.js` y `ticos.js` del paquete): una vuelta de `ph` son `counts` tiempos; cada quien entra en su cuarto de la frase, siempre a tiempo
+    const turns = pe.ph / Math.PI / (AU.cumbia?.counts ?? AU.counts) + Math.floor(k * 4) / 4;
+    const C = AU.cumbia || AU.rhythms[followRhythm(pe.rave.beat ??= {}, rhythm in AU.rhythms ? rhythm : "cumbia", Math.floor(turns)).now], steps = C[pe.skirt ? "skirt" : "loose"];
+    pe.dance = steps[Math.floor(hash01(k * 91.3) * steps.length)];
+    pe.ph = turns * TAU;
     return;
   }
   const turn = Math.floor(beat / TAU / AU.changeBars + k);

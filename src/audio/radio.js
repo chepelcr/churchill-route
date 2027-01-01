@@ -236,7 +236,7 @@ function patternFor(station, tr, ti, bar) {
  * render can drive it without the live wrapper.
  */
 export function scheduleBar(ctx, dest, noiseBuf, station, bar, t0, state = {}) {
-  const step = 60 / station.bpm / 4;                        // a 16th
+  const steps = station.steps || 16, step = 240 / station.bpm / steps;   // a 16th; with 12 steps, the triplets of a 6/8
   const scale = station.scale;
   const prog = station.progression;
   const degree = prog[bar % prog.length];
@@ -251,7 +251,7 @@ export function scheduleBar(ctx, dest, noiseBuf, station, bar, t0, state = {}) {
   if (station.pump && kick >= 0) {
     tonal = ctx.createGain(); tonal.connect(dest);
     const hits = patternFor(station, station.tracks[kick], kick, bar);
-    for (let i = 0; i < 16; i++) if (hits[i] !== "." && hits[i] !== "-") {
+    for (let i = 0; i < steps; i++) if (hits[i] !== "." && hits[i] !== "-") {
       tonal.gain.setTargetAtTime(1 - station.pump, t0 + i * step, 0.006);
       tonal.gain.setTargetAtTime(1, t0 + i * step + 0.05, step * 0.8);
     }
@@ -277,13 +277,13 @@ export function scheduleBar(ctx, dest, noiseBuf, station, bar, t0, state = {}) {
     // `notes`: la línea escrita, en grados de la escala, un renglón por compás; si no, cada verbo escoge la suya
     const line = tr.notes?.[bar % tr.notes.length];
     if (tr.verb === "lead" && state[ti] === undefined) state[ti] = degree + 4;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < steps; i++) {
       const ch = pat[i];
       if (ch === "." || ch === "-" || ch === undefined) continue;
       if (tr.density !== undefined && hash01(phrase, inPhrase * 16 + i, ti + 3) > tr.density) continue;
       // a held note runs until the next hit; `-` extends it
       let n = 1;
-      while (i + n < 16 && pat[i + n] === "-") n++;
+      while (i + n < steps && pat[i + n] === "-") n++;
       const len = n * step * (tr.gate ?? 0.9);
       const t = t0 + i * step + (i % 2 ? swing * step : 0);
       const m = { len, chord };
@@ -324,7 +324,7 @@ export function scheduleBar(ctx, dest, noiseBuf, station, bar, t0, state = {}) {
       if (play) play(ctx, out, noiseBuf, t, tr, ch, m);
     }
   });
-  return 16 * step;
+  return steps * step;
 }
 
 /**

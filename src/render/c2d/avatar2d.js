@@ -19,7 +19,7 @@ import FOOTBALL from "../../content/football.json" with { type: "json" };
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import {
   TUNING, FRAMES, avatarKey, composeAvatar, crownRows, poseFor, statureOf, modelFor, rigOf, advanceGait,
-  gaitPose, newGait, isDance, reachArms, holdCells, costumePieces, costumeReach, robedBody, chairFit, chairPieces,
+  gaitPose, newGait, isDance, isPhrase, reachArms, holdCells, costumePieces, costumeReach, robedBody, chairFit, chairPieces,
   pushCycle, restPose, seatInChair,
 } from "../../avatar/index.js";
 import { bakeSprite, helmetMesh, hex } from "../../avatar/bake2d.js";
@@ -226,7 +226,7 @@ const TSURU_DIRS = ["front", "right", "back", "left"];
  */
 export function paintAvatarSprite(g, profile, o) {
   if (o.arms === "greet") o = { ...o, arms: "wave" };   // horneado, el saludo es sólo su vaivén
-  if (o.arms?.startsWith("cumbia")) o = { ...o, arms: "groove", ph: o.ph * 8 };   // desde arriba no se ven los pies: el vaivén al mismo compás
+  if (isPhrase(o.arms)) o = { ...o, arms: "groove", ph: o.ph * 8 };   // desde arriba no se ven los pies: el vaivén al mismo compás
   const moving = o.moving ?? (o.owner && typeof o.owner === "object" ? movingOf(o.owner, o.x, o.y) : false);
   const pose = poseFor(profile, o.seated ? "sit" : "stand"), seated = pose === "sit" && (o.seated || true);
   // en su silla de ruedas, si quien llama no dice otra cosa (`o.chair`: null, sin silla); rodando, «roll»

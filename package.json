@@ -106,7 +106,7 @@
     "@capacitor/android": "^8.4.1",
     "@capacitor/app": "^8.1.3",
     "@capacitor/core": "^8.4.1",
-    "@chepelcr/tsuru-design-system": "file:vendor/tsuru-design-system-0.7.1.tgz",
+    "@chepelcr/tsuru-design-system": "file:vendor/tsuru-design-system-0.8.0.tgz",
     "@fontsource/bungee": "^5.2.7",
     "@fontsource/jetbrains-mono": "^5.2.8",
     "@fontsource/space-grotesk": "^5.2.10",

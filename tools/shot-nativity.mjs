@@ -1,4 +1,4 @@
-// EL NACIMIENTO, CUADRO POR CUADRO — entra a la villa como cualquiera, espera la función y fotografía los segundos pedidos.
+// LAS FUNCIONES, CUADRO POR CUADRO — el nacimiento, o con ANO=1 el Año Nuevo en el Faro: entra como cualquiera, espera la función y fotografía los segundos pedidos.
 //
 //   node tools/shot-nativity.mjs <carpeta> [url] [segundos] [ancho] [alto]
 //
@@ -9,7 +9,7 @@ import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import { onboard } from "./lib/onboarded.mjs";
 
-const [out, url = "http://localhost:8799/", list = "0,4,7.5,10.5,13.2,16.8,21.4,22.5,25,28,32", w = 1280, h = 720] = process.argv.slice(2);
+const [out, url = "http://localhost:8799/", list = process.env.ANO ? "1.2,4,8,12.5,16.5,20,24.8,28,32,33.6,36" : "0,4,7.5,10.5,13.2,16.8,21.4,25,28,32", w = 1280, h = 720] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
 const page = await browser.newPage({ viewport: { width: +w, height: +h }, deviceScaleFactor: +(process.env.DPR || 1) });
@@ -18,7 +18,7 @@ page.on("pageerror", (e) => errors.push(e.stack || e.message));
 page.on("console", (m) => { if (m.type() === "error" && !/Failed to load|ERR_/.test(m.text())) errors.push(m.text()); });
 try {
   await onboard(page, { nativity: true });
-  await page.goto(url + "?nacimiento");
+  await page.goto(url + (process.env.ANO ? "?ano" : "?nacimiento"));
   const invite = page.locator(".nativity-notice .btn.gold");
   await invite.waitFor({ timeout: 60000 });
   await page.screenshot({ path: `${out}/invitacion.png` });
@@ -44,7 +44,7 @@ try {
       document.querySelector(".nativity-title")?.remove();
       const el = Object.assign(document.createElement("h2"), { className: "nativity-title", textContent: text });
       document.querySelector(".nativity-show").append(el); el.style.animation = "none";
-    }, "Feliz Navidad, Puntarenas");
+    }, process.env.ANO ? "Feliz Año Nuevo, Puntarenas" : "Feliz Navidad, Puntarenas");
     await page.screenshot({ path: `${out}/t${String(t).padStart(4, "0")}.png` });
   }
 } finally {

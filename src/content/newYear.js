@@ -7,18 +7,25 @@ const NY = SIM.newYearShow, FROM = Date.parse(NY.from), TO = Date.parse(NY.to), 
 // `seasons.js` nos lee para pintar; la hora se la pide ella misma al servidor y la deja aquí
 let clock = Date.now;
 export const setNewYearClock = (fn) => { clock = fn; };
-export const newYearOn = (now = clock()) => now >= FROM && now < TO;
-export const newYearClock = () => clock();
+// EL ENSAYO (`?ano`), fuera de `main`: la fiesta puesta aunque no sea la fecha
+const rehearse = (typeof __RELEASE_CHANNEL__ === "undefined" || __RELEASE_CHANNEL__ !== "main") && typeof location !== "undefined" && new URLSearchParams(location.search).has("ano");
+export const newYearOn = (now = clock()) => rehearse || (now >= FROM && now < TO);
 
-let props = null;
+// la función del Faro en escena (`nativityShow.js`): ahí el año va al centro, y fuera de ella, a un lado de la Sagrada Familia
+let staged = () => false;
+export const setNewYearStage = (fn) => { staged = fn; };
+export const newYearStage = () => staged();
+
+const props = {};
 /** El año en luces y las dos torres de sonido: [] fuera de la fiesta. */
 export function newYearProps() {
   if (!newYearOn()) return [];
-  if (props) return props;
+  const on = staged();
+  if (props[on]) return props[on];
   const f = W.landmarkById("faro"); if (!f) return [];
   const put = (kind, id, [u, v], deg, S) => ({ kind, id, season: "ano-nuevo", x: f.x + u * ppm, y: f.y + v * ppm, angle: deg * RAD, bulbs: 0, widthM: 2, ...S });
   const S = NY.speakers;
-  return props = [put("year-sign", "ano-en-luces", NY.sign.offM, NY.sign.angleDeg, { ...NY.sign, text: NY.year }),
+  return props[on] = [put("year-sign", on ? "ano-en-luces" : "ano-al-lado", on ? NY.sign.offM : NY.sign.besideM, NY.sign.angleDeg, { ...NY.sign, text: NY.year }),
     // se cierran hacia el público: la de la izquierda gira a un lado y la de la derecha al otro
     ...S.offM.map((at, i) => put("park-speaker", `sonido-${i}`, at, S.angleDeg + (i ? 1 : -1) * S.toeDeg, S))];
 }

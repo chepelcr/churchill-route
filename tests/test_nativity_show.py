@@ -47,7 +47,7 @@ class NativityShowTests(unittest.TestCase):
 
     def test_every_line_is_translated(self):
         with open(os.path.join(ROOT, "src", "ui", "NativityShow.jsx"), encoding="utf-8") as fh:
-            asked = set(re.findall(r'"(nativity\.[\w.]+)"', fh.read()))
+            asked = set(re.findall(r'"((?:nativity|newyear)\.[\w.]+)"', fh.read()))
         asked |= {key for key, _, _ in self.show["captions"]}
         for lang in ("es", "en"):
             words = load("src", "i18n", f"{lang}.json")
@@ -57,6 +57,47 @@ class NativityShowTests(unittest.TestCase):
         pack = load("tests", "fixtures", "villa-mora-v4.json")["seasons"][0]["pack"]
         crib = next(p for p in pack["placements"] if "infantRevealsAt" in p)
         self.assertEqual(crib["infantRevealsAt"], "2026-12-24T20:00:00-06:00")
+
+    def test_no_plan_is_missing_its_words(self):
+        # los que la pantalla arma con el nombre del plan: `${words}.title`
+        for lang in ("es", "en"):
+            words = load("src", "i18n", f"{lang}.json")
+            for plan in ("nativity", "newyear"):
+                for key in ("bells", "title", "back", "call", "call.note", "call.go", "invite", "invite.note", "invite.go"):
+                    self.assertIn(f"{plan}.{key}", words, lang)
+
+
+class NewYearShowTests(unittest.TestCase):
+    """EL AÑO NUEVO EN EL FARO — `simulation.json → newYearShow`."""
+
+    def setUp(self):
+        self.show = load("src", "content", "simulation.json")["newYearShow"]
+        self.audio = load("src", "assets", "audio.json")
+
+    def test_it_lasts_until_epiphany(self):
+        self.assertEqual(self.show["from"], "2026-12-31T00:00:00-06:00")
+        self.assertEqual(self.show["to"], "2027-01-07T00:00:00-06:00")
+        self.assertEqual(self.show["callAt"], "2027-01-01T00:00:00-06:00")
+        self.assertEqual(self.show["callAt"][:4], self.show["year"])
+
+    def test_the_camera_covers_every_second(self):
+        keys = self.show["acts"]["faro"]["keys"]
+        times = [k[0] for k in keys]
+        self.assertEqual(times, sorted(set(times)))
+        self.assertTrue(all(len(k) == 8 for k in keys))
+        self.assertEqual(times[0], 0)
+        self.assertGreaterEqual(times[-1], self.show["endS"])
+
+    def test_both_songs_exist(self):
+        songs = self.audio["villa"]["songs"]
+        for sid in (self.show["song"], self.audio["villa"]["faro"]["song"]):
+            self.assertTrue(os.path.exists(os.path.join(ROOT, "public", songs[sid]["file"])), sid)
+
+    def test_every_line_is_translated(self):
+        for lang in ("es", "en"):
+            words = load("src", "i18n", f"{lang}.json")
+            for key in [k for k, _, _ in self.show["captions"]] + ["newyear.watch", "realm.faro", "realm.faro.tag", "realm.faro.loading", "realm.faro.error"]:
+                self.assertIn(key, words, lang)
 
 
 if __name__ == "__main__":

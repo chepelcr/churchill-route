@@ -32,13 +32,14 @@ function seed([key, player]) {
 
 const SEASON = JSON.parse(readFileSync(new URL("tests/fixtures/villa-mora-v4.json", ROOT), "utf8"));
 const seasonId = JSON.stringify(SEASON).match(/"(navidad-mora-[^"]+)"/)?.[1] || null;
-/** El nacimiento de esta temporada ya visto, y la invitación a la villa (en temporada sale en la portada, encima de los botones) cerrada con su «Ahora no». */
+const NEW_YEAR = JSON.parse(readFileSync(new URL("src/content/simulation.json", ROOT), "utf8")).newYearShow.year;
+/** El nacimiento de esta temporada y el Año Nuevo ya vistos, y la invitación a la villa (en temporada sale en la portada, encima de los botones) cerrada con su «Ahora no». */
 export const skipNativity = async (page) => {
-  await page.addInitScript((id) => { try { if (id) localStorage.setItem("churchill_nativity_v1", id); } catch { /* modo privado */ } }, seasonId);
+  await page.addInitScript(([id, year]) => { try { if (id) localStorage.setItem("churchill_nativity_v1", id); localStorage.setItem("churchill_newyear_v1", year); } catch { /* modo privado */ } }, [seasonId, NEW_YEAR]);
   await page.addLocatorHandler(page.locator("dialog.nativity-notice"), (d) => d.locator(".btn.secondary").click());
 };
 
-/** Marca la intro, la bienvenida y el nacimiento como vistos en cada documento que abra `page` (`{ nativity: true }`: el nacimiento, sin ver). */
+/** Marca la intro, la bienvenida y el nacimiento como vistos en cada documento que abra `page` (`{ nativity: true }`: las funciones, sin ver). */
 export async function onboard(page, { nativity = false } = {}) {
   if (!nativity) await skipNativity(page);
   return page.addInitScript(seed, [PLAYER_KEY, JSON.stringify(TOOL_PLAYER)]);

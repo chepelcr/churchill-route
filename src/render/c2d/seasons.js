@@ -18,7 +18,7 @@ import { fillRigShadow, makeRig } from "./rig3d.js";
 import { sunShadow } from "./shadows.js";
 import { queueOverLike } from "./bodies.js";
 import { registerLampSource } from "./nightlights.js";
-import { nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
+import { holyFamily, nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
 import { sink3d } from "../sink3d.js";
 import { yearStrokes, yearWidth } from "../../domain/yearDigits.js";
 import { blocksRide, box, riding } from "../rideSight.js";
@@ -381,6 +381,7 @@ const recipes = {
   "light-tunnel": tunnel,
   "tank-wreath": tankWreath,
   nativity,
+  "holy-family": holyFamily,
   "year-sign": yearSign,
   "park-speaker": parkSpeaker,
   "christmas-mail": mailbox,
@@ -452,7 +453,7 @@ export function drawSeasonFixtures(fixtures) {
       archDepthM(item) * PX_PER_M / 2), 0.9 * PX_PER_M)) continue;
     queueOverLike({ x: item.x, y: item.y, paint() {
       const sink = sink3d();
-      if (item.kind === "nativity" && sink?.fixedRig) {
+      if ((item.kind === "nativity" || item.kind === "holy-family") && sink?.fixedRig) {
         if (W.tileResident(item.x, item.y)) {
           sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, recipes[item.kind]);
           placeNativityPeople(item, sink); // las figuras, personas de Tsuru: cada cuadro, junto al armado fijo

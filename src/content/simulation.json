@@ -383,7 +383,7 @@
     "edgeCost": 1.5
   },
   "nativityShow": {
-    "_note": "EL NACIMIENTO (`src/game/nativityShow.js`, `PLANS.nacimiento`), desde la hora en que nace el Niño (`infantRevealsAt` del catálogo: el 24 de diciembre a las 8 de la noche, con la hora del servidor) y por el resto de la temporada. Al entrar a la villa o a Recorrer la Catedral repica por todo el puerto y, la primera vez, sigue sola una cinemática corta: el parque, el Niño que aparece (`birthS`) y la pólvora sobre el pesebre. En el Faro no hay familia: ese lugar es del Año Nuevo (`newYearShow`). A quien ya está jugando a esa hora se le avisa con las campanas y un botón (`ui/NativityShow.jsx`), sin quitarle el control. Después se repite con el botón del pesebre. El reloj es la canción: los segundos son los de `audio.json → villa.songs.burra`.",
+    "_note": "EL NACIMIENTO (`src/game/nativityShow.js`, `PLANS.nacimiento`), desde la hora en que nace el Niño (`infantRevealsAt` del catálogo: el 24 de diciembre a las 8 de la noche, con la hora del servidor) y por el resto de la temporada. Al entrar a la villa o a Recorrer la Catedral repica por todo el puerto y, la primera vez, sigue sola una cinemática corta: el parque, el Niño que aparece (`birthS`) y la familia en el Faro (`acts.faro`). A quien ya está jugando a esa hora se le avisa con las campanas y un botón (`ui/NativityShow.jsx`), sin quitarle el control. Después se repite con el botón del pesebre. El reloj es la canción: los segundos son los de `audio.json → villa.songs.burra`.",
     "song": "burra",
     "musicLevel": 0.9,
     "startS": 2.2,
@@ -395,7 +395,7 @@
     "fadeS": 0.6,
     "dipS": 0.4,
     "endS": 31.4,
-    "_skipTo": "«Saltar» lleva a este segundo: el final en el pesebre, con la campana mayor por sonar y ya sin la canción.",
+    "_skipTo": "«Saltar» lleva a este segundo: el Faro, con la campana mayor por sonar y ya sin la canción.",
     "skipTo": 30.25,
     "birthS": 13.7,
     "glowS": 1.6,
@@ -404,7 +404,7 @@
     "strikes": [[0.0, "catedral_mayor", 0.6], [0.98, "catedral_menor", 0.45], [1.96, "catedral_mayor", 0.5], [2.93, "catedral_media", 0.35], [4.89, "catedral_menor", 0.4], [6.85, "catedral_menor", 0.35], [8.8, "catedral_menor", 0.4], [10.76, "catedral_menor", 0.4], [11.74, "catedral_mayor", 0.5], [12.72, "catedral_media", 0.35], [13.7, "catedral_mayor", 0.9], [14.18, "catedral_menor", 0.4], [14.67, "catedral_mayor", 0.5], [15.16, "catedral_media", 0.4], [15.65, "catedral_menor", 0.45], [16.63, "catedral_mayor", 0.5], [17.12, "catedral_media", 0.35], [17.61, "catedral_menor", 0.45], [18.59, "catedral_mayor", 0.5], [19.57, "catedral_menor", 0.45], [20.54, "catedral_mayor", 0.6], [21.52, "catedral_menor", 0.55], [21.85, "catedral_media", 0.35], [22.5, "catedral_mayor", 0.55], [22.83, "catedral_media", 0.35], [23.15, "catedral_menor", 0.35], [23.48, "catedral_menor", 0.55], [23.8, "catedral_media", 0.35], [24.46, "catedral_mayor", 0.55], [24.78, "catedral_media", 0.35], [25.11, "catedral_menor", 0.35], [25.43, "catedral_menor", 0.55], [25.76, "catedral_media", 0.35], [26.41, "catedral_mayor", 0.55], [26.74, "catedral_media", 0.35], [27.07, "catedral_menor", 0.35], [27.39, "catedral_menor", 0.55], [27.72, "catedral_media", 0.35], [28.37, "catedral_mayor", 0.8], [28.7, "catedral_menor", 0.6], [29.02, "catedral_media", 0.6], [29.35, "catedral_mayor", 0.8], [29.67, "catedral_menor", 0.6], [30.0, "catedral_media", 0.6], [30.33, "catedral_mayor", 0.95], [31.63, "catedral_mayor", 0.74], [32.93, "catedral_mayor", 0.56], [34.23, "catedral_mayor", 0.41], [35.53, "catedral_mayor", 0.29], [36.83, "catedral_mayor", 0.19], [38.13, "catedral_mayor", 0.12], [39.43, "catedral_mayor", 0.07]],
     "_sky": "La hora y la luna de la cinemática, sea la hora que sea en la partida: recién entrada la noche la luna llena está a 31° sobre el este-noreste, detrás del Faro visto desde la playa.",
     "sky": { "at": 0.602, "moon": 0.5 },
-    "_acts": "Cada acto: desde qué segundo, y sus claves [segundo, ojo u, v, alto, mira u, v, alto, apertura] en METROS del marco del pesebre (+v es hacia donde miran las figuras). `clearM`: a cuántos metros a la redonda no se pinta a la gente que pasea, para que nadie se atraviese. `stills`: los cuadros fijos para quien pidió menos movimiento.",
+    "_acts": "Cada acto: desde qué segundo, y sus claves [segundo, ojo u, v, alto, mira u, v, alto, apertura] en METROS del marco del pesebre o de la familia del Faro (+v es hacia donde miran las figuras). `clearM`: a cuántos metros a la redonda no se pinta a la gente que pasea, para que nadie se atraviese. `stills`: los cuadros fijos para quien pidió menos movimiento.",
     "acts": {
       "pesebre": {
         "from": 0,
@@ -417,44 +417,56 @@
           [13.2, -0.5, 0.2, 6.2, 0.2, -8.06, 4.3, 51],
           [16.8, 0, -3.5, 5.9, 0, -8.06, 3.9, 51],
           [18.2, 0, -2.6, 6, 0, -8.06, 4.3, 53],
-          [21.6, 0, 11, 7.6, 0, -8, 7.2, 60],
-          [26, 1.5, 21, 7.8, 0, -14, 11.5, 62],
-          [35.5, -1, 25, 8.4, 0, -14, 13.5, 63]
+          [21.6, 0, 11, 7.6, 0, -8, 7.2, 60]
         ],
-        "stills": [4, 13.2, 16.8, 30]
+        "stills": [4, 13.2, 16.8]
+      },
+      "faro": {
+        "from": 21.55,
+        "clearM": 20,
+        "keys": [
+          [21.5, 3.5, -11.5, 6.4, -0.6, 7, 1.6, 62],
+          [24.2, 12, 0.5, 3.8, -0.6, 0.5, 3.2, 58],
+          [26.6, 6.6, 11.5, 4.2, -0.8, -6, 5.4, 60],
+          [35.5, 4.6, 13.8, 4.8, -1, -9, 6.4, 63]
+        ],
+        "stills": [32]
       }
     },
-    "_fireworks": "LA PÓLVORA detrás del pesebre (`src/game/fireworks.js`): `shells` son las escritas, [segundo en que revienta, tipo, tinta, u, v, alto, radio] en METROS del marco del pesebre, y `encore` las que siguen saliendo, siempre iguales, mientras uno se queda: una cada `everyS`. Los tipos son los de `KINDS`.",
+    "_fireworks": "LA PÓLVORA detrás del Faro (`src/game/fireworks.js`): `shells` son las escritas, [segundo en que revienta, tipo, tinta, u, v, alto, radio] en METROS del marco de la familia (-v es detrás de la torre, tierra adentro desde la cámara), y `encore` las que siguen saliendo, siempre iguales, mientras uno se queda: una cada `everyS`. Los tipos son los de `KINDS`.",
     "fireworks": {
       "riseS": 1.1,
       "inks": { "rojo": "#ff3b4e", "oro": "#ffc24a", "verde": "#4dff88", "azul": "#4c8dff", "violeta": "#c55cff", "blanco": "#fff1d6" },
       "shells": [
-        [27.0, "peonia", "rojo", 12, -92, 56, 21],
-        [27.9, "crisantemo", "oro", -44, -98, 62, 23],
-        [28.8, "aro", "azul", 36, -100, 60, 20],
-        [29.5, "palmera", "verde", -52, -92, 48, 23],
-        [30.33, "estrella", "oro", 18, -95, 66, 22],
-        [31.0, "peonia", "violeta", -38, -98, 68, 22],
-        [31.63, "crisantemo", "rojo", 40, -96, 52, 24],
-        [32.3, "chispas", "blanco", 8, -92, 62, 22],
-        [32.93, "aro", "verde", 42, -98, 66, 20],
-        [32.95, "aro", "violeta", -46, -98, 56, 20],
-        [33.6, "palmera", "oro", 16, -94, 58, 26],
-        [34.23, "peonia", "azul", 46, -92, 50, 21],
-        [34.5, "peonia", "rojo", -42, -92, 52, 21],
-        [35.1, "sauce", "oro", 14, -98, 76, 30],
-        [35.2, "sauce", "oro", 56, -100, 66, 26],
-        [35.3, "sauce", "oro", -56, -100, 66, 26]
+        [27.0, "peonia", "rojo", -8, -92, 56, 21],
+        [27.9, "crisantemo", "oro", -64, -98, 62, 23],
+        [28.8, "aro", "azul", 16, -100, 60, 20],
+        [29.5, "palmera", "verde", -72, -92, 48, 23],
+        [30.33, "estrella", "oro", -2, -95, 66, 22],
+        [31.0, "peonia", "violeta", -58, -98, 68, 22],
+        [31.63, "crisantemo", "rojo", 20, -96, 52, 24],
+        [32.3, "chispas", "blanco", -12, -92, 62, 22],
+        [32.93, "aro", "verde", 22, -98, 66, 20],
+        [32.95, "aro", "violeta", -66, -98, 56, 20],
+        [33.6, "palmera", "oro", -4, -94, 58, 26],
+        [34.23, "peonia", "azul", 26, -92, 50, 21],
+        [34.5, "peonia", "rojo", -62, -92, 52, 21],
+        [35.1, "sauce", "oro", -6, -98, 76, 30],
+        [35.2, "sauce", "oro", 36, -100, 66, 26],
+        [35.3, "sauce", "oro", -76, -100, 66, 26]
       ],
-      "encore": { "from": 37.6, "everyS": 1.25, "u": [-58, 58], "v": [-104, -90], "h": [46, 72], "r": [18, 27] }
+      "encore": { "from": 37.6, "everyS": 1.25, "u": [-80, 36], "v": [-104, -90], "h": [46, 72], "r": [18, 27] }
     },
-    "_photo": "AL FINAL LA ESCENA SE QUEDA hasta que uno decide volver. «Tomarme una foto» para a tu personaje junto al Niño: `spot` [u, v] en metros del marco de la escena, y `view` la cámara de la foto, como una clave sin su segundo.",
-    "photo": { "spot": [1.9, -4.6], "view": [0.9, 2.4, 6.3, 0.2, -8, 5.2, 58], "moveS": 1.2 },
+    "_photo": "AL FINAL LA ESCENA SE QUEDA en el Faro hasta que uno decide volver. «Tomarme una foto» para a tu personaje en la tarima: `spot` [u, v] en metros del marco de la familia, y `view` la cámara de la foto, como una clave sin su segundo.",
+    "photo": { "spot": [3.45, 1.2], "view": [3.6, 11.4, 3.7, 0.3, -5, 5.2, 62], "moveS": 1.2 },
     "_drummer": "Dónde se para el tamborilero durante la función: [u, v] en metros del pesebre y hacia dónde mira, en grados.",
     "drummer": [2.7, -5.4, -136],
     "_captions": "Los textos (`src/i18n`), con el segundo en que entran y salen. `title` es el del final.",
     "captions": [["nativity.bells", 0.5, 5], ["nativity.born", 14.8, 20.8]],
-    "title": 26.4
+    "title": 26.4,
+    "_family": "Mientras corre la función de Año Nuevo se retira, y en su lugar se enciende el año (`newYearShow.sign`). JESÚS, MARÍA Y JOSÉ EN EL FARO, desde que nace el Niño hasta que termina la temporada: a cuántos metros de la torre [este, sur], hacia dónde miran (90° es el oeste, la playa), y las mismas figuras del pesebre (`domain/nativity.js`) sobre una tarima de `plinthM` [ancho, fondo, alto]. `solidM`: el círculo que no se atraviesa.",
+    "family": { "offM": [-8.7, 1.93], "angleDeg": 77.5, "plinthM": [8.4, 4.6, 0.45],
+      "crib": { "tiltDeg": 40, "yawDeg": 24, "scaleK": 1.2 }, "solidM": 4 }
   },
   "newYearShow": {
     "_note": "EL AÑO NUEVO EN EL FARO (`src/game/nativityShow.js`, `PLANS.ano`; la fiesta, `src/game/newYear.js`), de `from` a `to`: hasta el Día de Reyes, junto con la Navidad. La función sale sola la primera vez que se entra a Recorrer o al Faro y después se repite con el botón de los parlantes. El reloj es la canción: a 160 cada compás dura 1,5 s, el primero cae en 0,56 y el golpe final en 32,06 (`tools/fin-de-ano/musica.py`). A quien está jugando a la medianoche (`callAt`) se le avisa con las campanas.",
@@ -593,8 +605,8 @@
     "photo": { "spot": [-13.2, 2.2], "view": [-19.5, 3.4, 1.9, 0, -0.6, 7.4, 64], "moveS": 1.2 },
     "captions": [["newyear.party", 2.5, 7]],
     "title": 30.2,
-    "_sign": "EL AÑO EN LUCES frente a la playa, donde se para la gente a tomarse la foto: metros desde la torre [este, sur], hacia dónde mira (90° es el mar), y el alto entero con su base.",
-    "sign": { "offM": [-8.9, 0], "angleDeg": 90, "heightM": 3.9, "baseM": 0.55, "digitM": 2.9, "foliage": ["#1d1830", "#2c2348", "#3b2f5e"], "trim": "#ffc24a", "lights": ["#ffe9a8", "#ffd257", "#ffffff"] },
+    "_sign": "EL AÑO EN LUCES de la playa: metros desde la torre [este, sur], hacia dónde mira (90° es el mar), y el alto entero con su base. `offM`: durante la función, al centro, donde el resto del tiempo está la Sagrada Familia; `besideM`: su lugar de todos los días, al lado de la torre de sonido.",
+    "sign": { "offM": [-8.9, 0], "besideM": [-9.6, -17.4], "angleDeg": 90, "heightM": 3.9, "baseM": 0.55, "digitM": 2.9, "foliage": ["#1d1830", "#2c2348", "#3b2f5e"], "trim": "#ffc24a", "lights": ["#ffe9a8", "#ffd257", "#ffffff"] },
     "_speakers": "LAS DOS TORRES DE SONIDO de la playa, como los parlantes de la villa pero de fiesta: la primera es la izquierda de quien mira al Faro desde la arena (por ella salen las trompetas) y la segunda la derecha. `toeDeg`: cuánto se cierran hacia el público.",
     "speakers": { "offM": [[-9.6, -10.4], [-9.6, 10.4]], "angleDeg": 90, "toeDeg": 14, "heightM": 4.6, "widthM": 2, "foliage": ["#20242c", "#15181d", "#3a4150"], "trim": "#ffc24a", "lights": ["#ff5fb4", "#63f5ff"] },
     "_party": "LA GENTE QUE BAILA EN LA ARENA, mirando al Faro (las mismas perillas de `crowds.feriaAudience`): desde `offM`, en radios de `rM`. Cuántos: `perWalker` por cada uno de `effects.json → quality.<nivel>.feriaWalkers`.",

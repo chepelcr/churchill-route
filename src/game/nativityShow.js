@@ -10,8 +10,8 @@
 import SIM from "../content/simulation.json" with { type: "json" };
 import AUDIO from "../assets/audio.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
-import { activeNativity, seasonNow } from "../content/seasons.js";
-import { newYearOn } from "../content/newYear.js";
+import { activeNativity, faroFamily, seasonNow } from "../content/seasons.js";
+import { newYearOn, setNewYearStage } from "../content/newYear.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { nativityHeight } from "../domain/nativity.js";
@@ -198,9 +198,7 @@ export function showGuest() {
   if (!at) return null;
   const c = Math.cos(at.angle), s = Math.sin(at.angle), [u, v] = SHOW.photo.spot, [eu, ev] = SHOW.photo.view;
   const du = (eu - u) * 0.6, dv = ev - v;
-  return { owner: guest, x: at.x + (u * c - v * s) * ppm, y: at.y + (u * s + v * c) * ppm, facing: Math.atan2(du * s + dv * c, du * c - dv * s), 
-    // en el pesebre, parado en su tablado
-    baseM: planNow() === PLANS.nacimiento ? nativityHeight(u, v, 0) ?? 0 : 0 };
+  return { owner: guest, x: at.x + (u * c - v * s) * ppm, y: at.y + (u * s + v * c) * ppm, facing: Math.atan2(du * s + dv * c, du * c - dv * s),  baseM: SHOW.family?.plinthM[2] ?? 0 };
 }
 
 export const showOwnsFrame = () => !!state.nativityShow && state.nativityShow.phase !== "bells" && state.nativityShow.phase !== "open";
@@ -217,10 +215,12 @@ export function cribInfant(item) {
 }
 
 const actAt = (time) => Object.keys(show().acts).findLast((id) => show().acts[id].from <= time) ?? Object.keys(show().acts)[0];
-/** EL MARCO DE CADA ACTO: { x, y, angle } en px. El Faro, derecho con el mundo: +u al este y +v al sur, desde la torre. */
+/** EL MARCO DE CADA ACTO: { x, y, angle } en px. En el Faro, el del nacimiento es la tarima de la familia; el de Año Nuevo, la
+ *  torre, derecho con el mundo: +u al este y +v al sur. */
 const tower = {};
 function placeAt(time) {
   if (actAt(time) !== "faro") return activeNativity();
+  if (planNow() === PLANS.nacimiento) return faroFamily();
   const f = W.landmarkById("faro");
   return f ? Object.assign(tower, { x: f.x, y: f.y, angle: 0 }) : null;
 }
@@ -362,6 +362,7 @@ export function nearNativity(walk = state.parkWalk) {
   return u > -13 && u < 13 && v > -14 && v < 19;
 }
 
+setNewYearStage(() => planNow() === PLANS.ano && showOnStage());
 /** En qué segundo va la canción de la función en el Faro, para que la gente de la playa baile con ella; null fuera. */
 export const beachShowS = () => (planNow() === PLANS.ano && showOnStage() ? stageTime() : null);
 /** Cerca de la fiesta de la playa del Faro, a pie: donde se ofrece ver la pólvora. */

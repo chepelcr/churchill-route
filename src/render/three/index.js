@@ -16,7 +16,7 @@ import { tuning } from "../../game/tuning.js";
 import { autoRenderZoneAt } from "../worldRenderZones.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
-import { showFireworks, showOnStage, planNow } from "../../game/nativityShow.js";
+import { showFireworks, showOnStage } from "../../game/nativityShow.js";
 import { flash as burstLight, setupFireworks } from "./fireworks.js";
 import { CLOUD, CLOUD_INK, cloudAt, cloudFar } from "../../game/isleWalk.js";
 import { nightLevel, wetGrip, stormLevel, skyBlend, stormForce, lightning, lightLevel, lunarEclipse, moonlight } from "../../game/daynight.js";
@@ -493,7 +493,7 @@ export function setupPerspective(canvas) {
     } else { lookUniforms.uLookK.value = 0; renderer.render(scene, camera); }
     pace.tick(gap, performance.now() - began, 1000 / tuning.frameRateCap());
     // la foto a pie o la de la vuelta en el carrusel: las dos son lo que está en pantalla
-    if (state.nativityShow?.photo) capturePhoto(state.nativityShow.photo, renderer.domElement, planNow().place === "faro" ? "faro" : "mora");
+    if (state.nativityShow?.photo) capturePhoto(state.nativityShow.photo, renderer.domElement, "faro");
     else capturePhoto(state.parkWalk?.photo || state.parkWalk?.visit?.snap, renderer.domElement, state.parkWalk?.place === "feria" ? "feria" : "mora");
     return true;
   }

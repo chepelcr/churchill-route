@@ -11,6 +11,7 @@ import { normalizeAvatar, statureOf, nativityProfile, modelFor } from "../../ava
 import { paintAvatarSprite } from "./avatar2d.js";
 import { manger, mangerChild } from "./manger.js";
 import { cribInfant } from "../../game/nativityShow.js";
+import SIM from "../../content/simulation.json" with { type: "json" };
 import { sink3d } from "../sink3d.js";
 import { PX_PER_M } from "../../domain/units.js";
 
@@ -288,8 +289,12 @@ function human(R, f, z0, item) {
   statue(R, f, z0, item);
 }
 
-// Dónde se para cada figura: el alto de su piso, en metros del conjunto.
-const castOf = () => NATIVITY.figures;
+// LOS DOS LUGARES DONDE ESTÁ LA FAMILIA: el pesebre del parque y, desde que nace el Niño, la tarima del Faro, con las
+// mismas figuras a la misma medida. `floor`: el alto en que se para cada una, en metros del conjunto.
+const crib = NATIVITY.figures.find((f) => f.role === "nino");
+const PLINTH = SIM.nativityShow.family.plinthM;
+const family = NATIVITY.figures.filter((f) => ["maria", "jose", "nino"].includes(f.role)).map((f) => ({ ...f, v: f.v - crib.v - 0.35, base: PLINTH[2], crib: SIM.nativityShow.family.crib }));
+const castOf = (item) => item.kind === "holy-family" ? family : NATIVITY.figures;
 const floorOf = (f) => f.base ?? nativityHeight(f.u, f.v, 0);
 const cribOf = (item) => castOf(item).find((f) => f.role === "nino");
 /** La malla del Niño (`fixedRig`), aparte de la del conjunto. */
@@ -409,6 +414,20 @@ export function nativity(R, item) {
   figures(R, item);
 }
 
+/** La familia en el Faro: una tarima de madera con su borde de luces, sin techo — el techo es la noche. */
+export function holyFamily(R, item) {
+  const [w, d, h] = PLINTH;
+  R.at(h, () => {
+    R.box(0, 0, -0.1, h - 0.12, w, d, item.foliage[0]);
+    for (let i = 0, n = 12; i < n; i++) {
+      const u = -w / 2 + (i + 0.5) * w / n;
+      plank(R, u - w / n / 2, u + w / n / 2, -d / 2 - 0.12, d / 2 + 0.12, h - 0.12, h, item.foliage[i % 2 + 1]);
+    }
+    for (const v of [-d / 2 - 0.14, d / 2 + 0.14]) R.glowLine([[-w / 2, v, h - 0.05], [w / 2, v, h - 0.05]], 0.05, LIGHT);
+    for (const u of [-w / 2 - 0.02, w / 2 + 0.02]) R.glowLine([[u, -d / 2, h - 0.05], [u, d / 2, h - 0.05]], 0.05, LIGHT);
+  });
+  figures(R, item);
+}
 
 export function parkSpeaker(R, item) {
   const h = item.heightM, half = item.widthM / 2;

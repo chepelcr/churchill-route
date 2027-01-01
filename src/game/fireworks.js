@@ -4,6 +4,8 @@
 import SIM from "../content/simulation.json" with { type: "json" };
 
 export const KINDS = ["peonia", "crisantemo", "sauce", "palmera", "aro", "estrella", "chispas"];
+//: las de una ocasión: sólo salen escritas, nunca en el `encore`
+export const SPECIAL = ["ano", "papelillo"];
 /** Lo que tarda en subir, y cuánto se ve después de reventar. */
 export const RISE_S = SIM.nativityShow.fireworks.riseS, LIFE_S = 4.2;
 const hash = (n) => { const x = Math.sin(n * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x); };

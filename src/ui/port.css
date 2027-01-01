@@ -217,7 +217,7 @@
   height: clamp(32px, 5cqw, 45px); min-height: 0; padding: 0 1.25cqw;
   font-size: clamp(11px, 1.7cqw, 16px); gap: .5cqw;
 }
-.port-desk .port-section { height: 100%; display: flex; flex-direction: column; animation: port-page .24s ease-out; }
+.port-desk .port-section { height: 100%; display: flex; flex-direction: column; }
 .port-choices, .port-form { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; gap: 1.1cqw; padding: 1cqw .2cqw; overflow-y: auto; touch-action: pan-y; }
 .port-row { display: flex; flex-wrap: wrap; gap: 1cqw; }
 .port-row > .btn, .port-form .btn { flex: 1 1 42%; min-width: 0; padding: .9cqw .5cqw; min-height: clamp(34px,6cqw,56px); font-size: clamp(11px,1.7cqw,16px); line-height: 1.2; gap: .6cqw; }
@@ -232,21 +232,25 @@
 .port-form .redeem-row .btn { flex: 0 0 auto; padding-inline: 1.4cqw; }
 .port-form .profile-hint, .port-form .profile-note.warn { color: var(--lrc-papaya-ink); }
 .port-desk .port-return { position: absolute; bottom: max(4px, env(safe-area-inset-bottom)); font-size: clamp(11px,2.5vh,15px); min-height: 32px; padding: 8px 18px; }
-.port-desk:has(.port-return) { padding-bottom: 38px; }
+.port-desk.profile-page { padding-bottom: max(38px, env(safe-area-inset-bottom)); }   /* siempre: si no, la libreta brinca cuando sale «Volver» */
 .port-folio { display: flex; gap: 2cqw; align-items: center; justify-content: center; min-height: 3.5cqw; }
 .port-folio button { min-width: 34px; line-height: 1; font: bold 21px var(--font-body); color: var(--lrc-lagoon-ink); background: var(--lrc-lagoon); border: none; border-radius: 8px; cursor: pointer; }
 .port-folio button:disabled { opacity: .35; cursor: default; }
 .port-right:has(.port-folio button) .port-stamps { inset-block: 16% 17%; }
-.port-stamps:not(:has(.fresh)) { animation: port-page .25s ease-out; }
 
 /* Una sola hoja sin costura, con pestañas fijas y desplazamiento en el contenido. */
 .port-desk:has(.port-wide) .port-scene { width: min(100%, 1000px, 206dvh); }
 .port-desk .port-wide {
   position: relative; inset: auto; border-radius: 2.7cqw; width: 100%; height: min(92dvh, 580px);
   box-shadow: inset 0 -.5cqw 0 var(--lrc-sand-light), inset 0 0 1.5cqw rgba(var(--abyss-rgb),.1);
-  padding: 2cqw 3cqw; animation: port-page .28s ease-out;
+  padding: 2cqw 3cqw;
 }
-.port-wide .page-head { background: transparent; border-bottom: 3px double var(--lrc-lagoon-border); padding-bottom: 1.15cqw; }
+/* La cabecera de una página entera sangra hasta el borde de la pantalla y le suma la muesca del teléfono. Aquí la
+   pantalla es la hoja: se queda adentro del papel. */
+.page-card.port-wide > .page-head {
+  margin: 0; padding: 0 0 max(6px,1.15cqw); flex-wrap: nowrap; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: transparent; border-bottom: 3px double var(--lrc-lagoon-border);
+}
 .port-wide .page-head .page-title { color: var(--lrc-lagoon-text); font: bold clamp(16px,2.8cqw,29px) Georgia,serif; letter-spacing: .08em; }
 .port-wide .page-body.scrolly { padding: 1cqw 0; touch-action: pan-y; }
 .port-wide .page-body.scrolly > .center-stack { margin-top: 0; }
@@ -259,19 +263,39 @@
 .port-wide .vol-wrap input[type="range"] { width: clamp(120px,29cqw,260px); }
 .port-wide .library-viewer > img { max-height: min(46dvh, 310px); }
 .port-wide .library-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,155px),1fr)); }
-@keyframes port-page { from { opacity: .1; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 @media (max-height: 490px), (max-width: 720px) {
-  .port-wide .page-head { gap: 5px; }
+  .page-card.port-wide > .page-head { gap: 5px; }
   .port-wide .btn, .port-wide .avatar-tab { font-size: 12px; padding: 7px 9px; min-height: 33px; }
   .port-wide .set-lbl, .port-wide .set-desc { font-size: 12px; }
   .port-wide .set-row { gap: 4px; padding-block: 2px; }
   .port-wide .station-pick { padding-block: 0; }
   .port-wide .station-pick .btn { padding-inline: 6px; }
+  .port-wide .avatar-tabs { gap: 4px; }
   .port-wide .settings-credits { max-width: 30%; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .port-desk .port-section, .port-desk .port-wide, .port-stamps:not(:has(.fresh)) { animation: none; }
+/* el teléfono parado: las cuatro pestañas y las emisoras caben enteras, sin flechas ni nada a medias */
+@media (max-width: 480px) {
+  .port-wide .avatar-tab { padding-inline: clamp(4px, 2vw, 9px); font-size: clamp(10px, 3vw, 12px); }
+  .port-wide .station-pick { flex-wrap: wrap; overflow: visible; }
+  .port-wide .station-pick .btn { flex-basis: 30%; }
 }
+
+/* LA HOJA QUE SE PASA (`pageFlip.js`): dos medias copias que giran sobre el lomo, encima de la página que ya cambió. */
+.port-flip {
+  position: fixed; inset: 0; z-index: 3; padding: 0; overflow: hidden; pointer-events: none;
+  display: block; background: none; perspective: 2400px;
+}
+.port-flip *, .port-flip *::before, .port-flip *::after { animation: none !important; transition: none !important; }
+.port-half { position: absolute; overflow: hidden; }
+.port-half > *, .port-half > * > * { position: static; display: block; padding: 0; overflow: visible; background: none; }
+.port-flip .port-half .port-scene { position: absolute; top: 0; margin: 0; max-width: none; filter: none; }
+.port-turning { position: absolute; top: 0; width: 0; height: 0; transform-origin: 0 0; transform-style: preserve-3d; will-change: transform; }
+.port-turning > .port-half { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.port-turning > .back { transform: rotateY(180deg); }
+.port-shade, .port-cast { position: absolute; inset: 0; opacity: 0; }
+.port-shade { background: linear-gradient(90deg, rgba(var(--abyss-rgb),.34), rgba(var(--abyss-rgb),.05) 42%, rgba(var(--abyss-rgb),.16)); }
+.port-cast { inset: auto; border-radius: 0 2.7cqw 2.7cqw 0; background: linear-gradient(90deg, rgba(var(--abyss-rgb),.42), transparent 85%); }
+.port-shade[data-side=right], .port-cast[data-side=left] { transform: scaleX(-1); }
 
 .port-wide .avatar-tab.on { background: var(--lrc-lagoon-text); color: var(--lrc-cream); }
 .intro-host .avatar-head { max-width: 12vw; max-height: 13vh; object-fit: contain; }

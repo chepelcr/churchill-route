@@ -9,6 +9,7 @@ import LanternWorkshop from "../LanternWorkshop.jsx";
 import { usePhotoUrl } from "../usePhotoUrl.js";
 import { BookSheet } from "../Port.jsx";
 import Slots from "../Slots.jsx";
+import { flipPage } from "../pageFlip.js";
 
 const TABS = ["photos", "objects"];
 const caption = (t, photo) => `${t(photo.stamp ? "port." + photo.stamp : { feria: "library.feria", faro: "library.faro" }[photo.place] || "holiday.place")} · ${new Date(photo.date).toLocaleString()}`;
@@ -48,10 +49,15 @@ export default function LibraryScreen({ onBack }) {
   useEffect(() => { listPhotos().then((rows) => setPhotos(rows.reverse()), () => setFailed(true)); }, []);
   useEffect(() => {
     if (crafting) return undefined;
-    const onKey = (e) => { if (e.key === "Escape") { if (open) setOpen(null); else onBack(); } };
+    const onKey = (e) => { if (e.key === "Escape") { if (open) closePhoto(); else onBack(); } };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+  const closePhoto = () => flipPage(-1, () => setOpen(null));
+  const openTab = (next) => {
+    if (next === tab && !open) return;
+    flipPage(next === "objects" ? 1 : -1, () => { setOpen(null); setTab(next); });
+  };
   const remove = (date) => removePhoto(date).then(() => {
     setPhotos((rows) => rows.filter((p) => p.date !== date));
     setOpen(null);
@@ -61,8 +67,8 @@ export default function LibraryScreen({ onBack }) {
     failed: () => <p role="alert">{t("holiday.failed")}</p>,
     empty: () => <p>{t("holiday.empty")}</p>,
     photos: () => (open
-      ? <Viewer photo={open} onClose={() => setOpen(null)} onRemove={remove} />
-      : <div className="library-grid">{photos.map((photo) => <Tile key={photo.date} photo={photo} onOpen={() => { sfx.play("menu_select"); setOpen(photo); }} />)}</div>),
+      ? <Viewer photo={open} onClose={closePhoto} onRemove={remove} />
+      : <div className="library-grid">{photos.map((photo) => <Tile key={photo.date} photo={photo} onOpen={() => flipPage(1, () => setOpen(photo))} />)}</div>),
     objects: () => <div className="library-objects">
       <div className="holiday-choices">{Object.keys(products).filter((id) => economy.hasHoliday(id)).map((id) =>
         <span key={id}>{t("holiday." + id)}</span>)}</div>
@@ -86,7 +92,7 @@ export default function LibraryScreen({ onBack }) {
         <h1 className="title-main page-title">{t("holiday.library")}</h1>
         <div className="title-tools" role="group">{TABS.map((key) =>
           <button key={key} className={"btn " + (key === tab ? "gold" : "secondary")} aria-pressed={key === tab}
-            onClick={() => { sfx.play("menu_move"); setOpen(null); setTab(key); }}>{t("holiday." + key)}</button>)}
+            onClick={() => openTab(key)}>{t("holiday." + key)}</button>)}
         </div>
       </div>
       <div className="page-body scrolly"><div className="center-stack">

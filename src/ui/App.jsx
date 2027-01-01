@@ -32,6 +32,7 @@ import { tuning } from "../game/tuning.js";
 import BootScreen from "./screens/BootScreen.jsx";
 import IntroScreen, { introSeen } from "./screens/IntroScreen.jsx";
 import AccountScreen from "./screens/AccountScreen.jsx";
+import { flipPage } from "./pageFlip.js";
 import ProfileScreen from "./screens/ProfileScreen.jsx";
 import AvatarScreen from "./screens/AvatarScreen.jsx";
 import LibraryScreen from "./screens/LibraryScreen.jsx";
@@ -546,9 +547,11 @@ export default function App() {
     if (link.to === "avatar") { openPage(UI_SCREEN.AVATAR, UI_SCREEN.PROFILE); return; }
     setShopCtx(null); shopFrom.current = UI_SCREEN.TITLE; setScreen(UI_SCREEN.SHOP);
   }
+  // Ajustes y la biblioteca son hojas del mismo pasaporte: se llega y se vuelve pasando la página
+  const backToBook = () => flipPage(-1, () => setScreen(pageFrom.current));
   function openPage(page, from) {
     pageFrom.current = from;
-    setScreen(page);
+    flipPage(1, () => setScreen(page));
   }
 
   const briefStage = pendingStage ? WORLD.STAGES[pendingStage.idx] : null;
@@ -605,7 +608,7 @@ export default function App() {
             onCharacter={(next) => { setMailLink(null); setAccountStep(next || "start"); openProfileWelcome(); }}
             onEntered={() => { setMailLink(null); setAccountStep("start"); pastEntry(); }}
             onBack={account.me || !entryPending() ? () => { setMailLink(null); setScreen(UI_SCREEN.PROFILE); } : null} />}
-          {screen === UI_SCREEN.LIBRARY && <LibraryScreen onBack={() => setScreen(pageFrom.current)} />}
+          {screen === UI_SCREEN.LIBRARY && <LibraryScreen onBack={backToBook} />}
           {screen === UI_SCREEN.PAUSED && <PauseScreen player={player} opening={openingBook} book={canVisit ? localBook() : null} onSave={saveProfile}
             onDrive={walk ? driveCity : null}
             onResume={() => setScreen(UI_SCREEN.PLAYING)} onRestart={canRestart ? again : null}
@@ -647,7 +650,7 @@ export default function App() {
             onDrive={keepDriving} onPlaza={canVisit ? () => welcome("plaza") : null} />}
           {screen === UI_SCREEN.SETTINGS && (
             <SettingsScreen
-              onBack={() => setScreen(pageFrom.current)}
+              onBack={backToBook}
               onSupporters={pageFrom.current !== UI_SCREEN.PAUSED ? () => setScreen(UI_SCREEN.SUPPORTERS) : null} />
           )}
         </div>

@@ -10,6 +10,7 @@ import Slots from "../Slots.jsx";
 import { BookSheet, useBookBack } from "../Port.jsx";
 import { SpeedControl, ZoomControl } from "../DriveTuning.jsx";
 import CategoryBar from "../CategoryBar.jsx";
+import { flipPage } from "../pageFlip.js";
 
 // LAS PESTAÑAS SON LAS REGIONES DE `screens.json`, en este orden. La barra es esqueleto de la página (la misma de la
 // tienda y el garaje); qué fila va en cuál lo dice el registro.
@@ -43,6 +44,7 @@ export default function SettingsScreen({ onBack, onSupporters }) {
     return () => { clearInterval(id); sfx.radioStop(); };
   }, []);
 
+  const openTab = (next) => { if (next !== tab) flipPage(TABS.indexOf(next) - TABS.indexOf(tab), () => setTab(next)); };
   const changeVol = (v) => {
     setVol(v);
     sfx.setVolume(v / 100);
@@ -242,7 +244,7 @@ export default function SettingsScreen({ onBack, onSupporters }) {
         <span className="settings-credits" style={{ margin: 0 }}>{t("settings.credits", { version })}</span>
       </div>
 
-      <CategoryBar prefix="settings" label={t("settings.title")} active={tab} onChange={setTab}
+      <CategoryBar prefix="settings" label={t("settings.title")} active={tab} onChange={openTab}
         tabs={TABS.map((id) => ({ id, label: t(`settings.tab.${id}`) }))} />
       <div className="page-body scrolly" key={tab}>
         <div className="center-stack">

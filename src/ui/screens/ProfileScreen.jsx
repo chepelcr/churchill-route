@@ -4,6 +4,7 @@ import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { sfx } from "../../game/audio.js";
 import { HolderFields, useHolder } from "../avatar/HolderFields.jsx";
 import Icon from "../Icon.jsx";
+import { flipPage } from "../pageFlip.js";
 import { Collection, Identity, PassportIcon, Spread, useBookBack } from "../Port.jsx";
 import { economy } from "../../game/economy.js";
 import CoinIcon from "../CoinIcon.jsx";
@@ -39,8 +40,7 @@ export default function ProfileScreen({ firstTime = false, player, account, onAc
     }
   }
   function turn(next) {
-    sfx.play("menu_move");
-    setSheet(next);
+    flipPage(next === "home" ? -1 : 1, () => setSheet(next));
   }
   const back = () => {
     if (saving) return;

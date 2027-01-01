@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { flipPage } from "./pageFlip.js";
 import { getLang, useT } from "../i18n/index.js";
 import { state } from "../game/state.js";
 import { getPhoto } from "../game/photos.js";
@@ -152,7 +153,7 @@ export function Collection({ book, stamp, badges = false }) {
   const found = achievements.filter(item => earned(book, item.id));
   const [page, setPage] = useState(() => stamp ? Math.max(0, places.indexOf(stamp)) : 0);
   const [fresh, setFresh] = useState(!!stamp);
-  function turn(next) { setFresh(false); setPage(next); }
+  function turn(next) { flipPage(next - page, () => { setFresh(false); setPage(next); }); }
   const item = places[page];
   const many = places.length > 1;
   return <>

@@ -1,5 +1,5 @@
-// MONTA EL REEL DE AÑO NUEVO: los cuadros de `tools/nacimiento/grabar.mjs` (ANO=1), la música de `musica.mjs` (ANO=1) y la
-// invitación al bailongo del juego al final.
+// MONTA EL REEL DE AÑO NUEVO: los cuadros de `tools/nacimiento/grabar.mjs` (ANO=1), la música de `musica.mjs` (ANO=1) y un
+// mensaje de Año Nuevo al final.
 //
 //   node tools/fin-de-ano/montar.mjs <carpeta de cuadros> <musica.wav> <salida.mp4> [ancho]
 //
@@ -21,7 +21,7 @@ const layer = async (name, body) => {
   await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: file(name), omitBackground: true });
 };
 await layer("apertura.png", `<div class="mid" style="top:210px">${gameLogo(170)}</div>`);
-await layer("cierre.png", `<div class="mid" style="bottom:170px"><p style="margin-bottom:30px;font-size:46px;line-height:1.3">El bailongo de fin de año<br>es en el juego: te esperamos<br>en el Faro y en la feria</p>${gameLogo(150)}<br><div class="pill" style="margin-top:26px">churchill.jcampos.dev</div></div>`);
+await layer("cierre.png", `<div class="mid" style="bottom:170px"><p style="margin-bottom:30px;font-size:46px;line-height:1.3">Que el 2027 te traiga salud,<br>alegría y a tu gente<br>siempre cerquita</p>${gameLogo(150)}</div>`);
 await browser.close();
 const at = total - 4.2;
 const still = (name, t) => ["-loop", "1", "-t", String(t), "-framerate", String(FPS), "-i", file(name)];

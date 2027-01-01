@@ -151,7 +151,7 @@ function drawPedNow(pe) {
     if (!pe.rider && !pe.basis) personShadow(pe.x, pe.y, Math.max(0, pe.foot || 0));
     if (!sink3d()?.avatar?.(pe, pe._avatar, { x: pe.x, y: pe.y, facing: pe.ang, baseM: pe.foot, rider: pe.rider, basis: pe.basis, reach: pe.reach || P?.reach, ph: pe.ph,
       arms: pe.dance || P?.arms, jump: P?.jump, chair, seated: !!chair, steps: !chair && pe.steps, held: pe.food ? (pe.food.held ??= { food: { ...pe.food } }) : P?.photo ? PHOTO : null, bite: pe.bite }))
-      paintPerson3d(pe, { ...lookOf("walker"), noShadow: !!sink3d(), baseM: pe.foot, avatar: pe._avatar, dance: pe.dance, raised: P?.arms === "raised", wave: P?.arms === "wave", phone: P?.arms === "phone", jump: P?.jump || 0 });
+      paintPerson3d(pe, { ...lookOf("walker"), noShadow: !!sink3d(), baseM: pe.foot, avatar: pe._avatar, dance: pe.dance, reach: pe.reach, raised: P?.arms === "raised", wave: P?.arms === "wave", phone: P?.arms === "phone", jump: P?.jump || 0 });
     return;
   }
   if (pe.villaGuest) {

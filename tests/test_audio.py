@@ -450,7 +450,9 @@ class FeriaSoundTests(unittest.TestCase):
             self.feria = json.load(fh)
 
     def test_every_song_plays_tracks_it_has(self):
-        songs = self.reg["voices"]["dj"]["songs"]
+        dj = self.reg["voices"]["dj"]
+        songs = dj["songs"] + dj["party"]["songs"]   # las de siempre y las cumbias de fin de año
+        self.assertGreaterEqual(len(dj["party"]["songs"]), 3)
         self.assertEqual(len({s["id"] for s in songs}), len(songs))
         for song in songs:
             tracks = {t["id"] for t in song["tracks"]}

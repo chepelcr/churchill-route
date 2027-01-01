@@ -533,6 +533,12 @@ export default function App() {
     if (Game.state.running) quit();
     void arrive("faro", () => Game.enterFaro(() => true), UI_SCREEN.PLAYING);
   }
+  /** La fiesta de Año Nuevo sigue en la feria. */
+  function visitFeria() {
+    enterImmersive();
+    if (Game.state.running) quit();
+    void arrive("feria", () => Game.enterFeria(() => true), UI_SCREEN.PLAYING);
+  }
   function goToLink(link) {
     enterImmersive();
     if (PLACES.includes(link.to)) { setLaunch({ ...link, redeemed: true }); setScreen(UI_SCREEN.LAUNCH); return; }
@@ -646,7 +652,7 @@ export default function App() {
           )}
         </div>
       )}
-      {screen === UI_SCREEN.PLAYING && <NativityStage />}
+      {screen === UI_SCREEN.PLAYING && <NativityStage onFeria={visitFeria} onDrive={Game.state.parkWalk?.partied ? introduceDrive : driveCity} />}
       <NativityNotice screen={arrival || booting || bookOpen || fingerHelp ? null : screen} onVilla={visitVilla} onFaro={visitFaro} />
       {screen === UI_SCREEN.PLAYING && !showOwnsFrame() && !bookOpen && (greeting
         ? <Greeting onDrive={introduceDrive} onClose={quit}/>

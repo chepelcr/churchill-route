@@ -1,6 +1,6 @@
 // EL SET DE DJ URTECH, COMO ARCHIVOS.
 //
-//   node tools/render-dj.mjs <carpeta> [devUrl]                       cada canción entera, en WAV estéreo, con sus medidas
+//   node tools/render-dj.mjs <carpeta> [devUrl]                       cada canción entera (y las cumbias de fin de año), en WAV estéreo, con sus medidas; ONLY=id,id escoge
 //   node tools/render-dj.mjs <archivo.wav> [devUrl] '<plan JSON>'     un tramo mezclado: [{ song, from, bars }] (la música del reel)
 //
 // Es la misma banda del juego (`src/audio/djSet.js → renderDj`) en un OfflineAudioContext, contra un servidor FRESCO.
@@ -16,16 +16,17 @@ function wav(chs) {
   for (let i = 0; i < n; i++) for (const c of [0, 1]) buf.writeInt16LE(Math.round(Math.max(-1, Math.min(1, chs[c][i])) * 32767), 44 + i * 4 + c * 2);
   return buf;
 }
-const browser = await chromium.launch(), page = await browser.newPage();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM }), page = await browser.newPage();
 await page.goto(url, { waitUntil: "domcontentloaded" });
-const songs = await page.evaluate(async () => (await (await fetch("/src/assets/audio.json")).json()).voices.dj.songs.map((s) => ({ id: s.id, bars: s.arrangement.reduce((n, p) => n + p.bars, 0) })));
-const jobs = planArg ? [{ file: out, plan: JSON.parse(planArg), gain: 0.9 }] : songs.map((s) => ({ file: path.join(out, `${s.id}.wav`), plan: [{ song: s.id, from: 0, bars: s.bars }] }));
+const songs = await page.evaluate(async () => { const dj = (await (await fetch("/src/assets/audio.json")).json()).voices.dj; return [...dj.songs, ...dj.party.songs].map((s) => ({ id: s.id, bars: s.arrangement.reduce((n, p) => n + p.bars, 0) })); });
+const ONLY = process.env.ONLY?.split(","), wanted = songs.filter((s) => !ONLY || ONLY.includes(s.id));
+const jobs = planArg ? [{ file: out, plan: JSON.parse(planArg), gain: 0.9 }] : wanted.map((s) => ({ file: path.join(out, `${s.id}.wav`), plan: [{ song: s.id, from: 0, bars: s.bars }] }));
 if (!planArg) mkdirSync(out, { recursive: true });
 let fail = false;
 // cada canción en su propio hilo de audio, todas a la vez
 await Promise.all(jobs.map(async (job) => {
   const b64 = await page.evaluate(async ({ plan, gain }) => {
-    const { renderDj } = await import("/src/audio/djSet.js"), { seededNoise } = await import("/src/audio/recipe.js"), dj = (await (await fetch("/src/assets/audio.json")).json()).voices.dj;
+    const { renderDj } = await import("/src/audio/djSet.js"), { seededNoise } = await import("/src/audio/recipe.js"), dj = (await (await fetch("/src/assets/audio.json")).json()).voices.dj; dj.songs.push(...dj.party.songs);
     const chs = await renderDj(window.OfflineAudioContext, dj, (c) => seededNoise(c), plan, { tailS: 1, gain: gain ?? dj.level });
     return Promise.all(chs.map((c) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result.split(",")[1]); f.readAsDataURL(new Blob([c])); })));
   }, job);

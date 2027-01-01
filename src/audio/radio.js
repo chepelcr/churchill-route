@@ -25,10 +25,10 @@
 /** Every instrument verb a station may name. `tests/test_audio.py` reads this. */
 export const RADIO_VERBS = [
   "kick", "snare", "clap", "hat", "shaker", "bass", "arp", "lead", "pad", "pluck",
-  "sub", "stab", "riser", "crash",
+  "sub", "stab", "riser", "crash", "guiro", "conga", "bell", "acordeon",
 ];
 
-const DRUMS = new Set(["kick", "snare", "clap", "hat", "shaker", "riser", "crash"]);
+const DRUMS = new Set(["kick", "snare", "clap", "hat", "shaker", "riser", "crash", "guiro", "conga", "bell"]);
 
 /** Deterministic 0..1 from integers. */
 function hash01(a, b = 0, c = 0) {
@@ -154,6 +154,28 @@ const PLAY = {
     f.frequency.setValueAtTime(tr.band ?? 400, t); f.frequency.exponentialRampToValueAtTime(tr.high ?? 7000, t + m.len);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(tr.gain ?? 0.12, t + m.len * 0.97); g.gain.linearRampToValueAtTime(0.0001, t + m.len);
     s.connect(f); f.connect(g); g.connect(d); s.start(t); s.stop(t + m.len + 0.02);
+  },
+  // LA CUMBIA. La guacharaca: el raspón largo (`X`) son muchos dientes seguidos, el corto (`x`) unos pocos
+  guiro(c, d, b, t, tr, ch) {
+    const long = ch === "X", n = long ? 9 : 4, span = long ? 0.115 : 0.04, g = tr.gain ?? 0.12;
+    for (let i = 0; i < n; i++) burst(c, d, b, t + span * i / n, { dur: 0.016, gain: g * (long ? 0.55 + 0.45 * i / n : 0.8), band: (tr.band ?? 4200) * (1 + 0.35 * i / n), q: 2.2 });
+  },
+  // las tumbadoras: `x` la grave, `o` la aguda abierta, `s` el quemado
+  conga(c, d, b, t, tr, ch) {
+    const g = tr.gain ?? 0.2, hz = (tr.hz ?? 185) * (ch === "x" ? 0.74 : 1);
+    if (ch === "s") { burst(c, d, b, t, { dur: 0.05, gain: g * 1.1, band: 1900, q: 1.1 }); osc(c, d, t, hz * 1.5, { type: "triangle", dur: 0.07, gain: g * 0.4, attack: 0.001, release: 0.05 }); return; }
+    osc(c, d, t, hz * 1.12, { type: "sine", toHz: hz, dur: tr.dur ?? 0.2, gain: g, attack: 0.002, release: 0.16 });
+    burst(c, d, b, t, { dur: 0.018, gain: g * 0.45, band: 1100, q: 0.9 });
+  },
+  // el cencerro: dos cuadradas que no son armónicas, secas; `X` en la boca, `x` en el cuello
+  bell(c, d, b, t, tr, ch) {
+    const k = ch === "X" ? 1 : 1.36, g = (tr.gain ?? 0.05) * (ch === "X" ? 1 : 0.6);
+    for (const hz of [562, 845]) osc(c, d, t, hz * k, { type: "square", dur: ch === "X" ? 0.16 : 0.07, gain: g, attack: 0.001, release: 0.06, sustain: 0.25, filterHz: 3800, q: 0.8 });
+  },
+  // el acordeón: dos lengüetas casi iguales que se baten y una octava arriba; con línea escrita canta, sin ella, el acorde
+  acordeon(c, d, b, t, tr, ch, m) {
+    for (const n of m.note == null ? m.chord : [m.note]) for (const [k, det, g] of [[1, -7, 1], [1, 8, 1], [2, 3, 0.45]])
+      osc(c, d, t, midiHz(n) * k, { type: tr.osc ?? "sawtooth", dur: m.len, detune: det, gain: (tr.gain ?? 0.06) * g / (m.note == null ? 1.7 : 1), attack: 0.014, release: Math.min(0.07, m.len * 0.4), sustain: 0.85, filterHz: tr.filterHz ?? 2600, q: 0.9 });
   },
   crash(c, d, b, t, tr) { burst(c, d, b, t, { dur: tr.dur ?? 0.95, gain: tr.gain ?? 0.09, high: tr.high ?? 5200, q: 0.5 }); },
   arp(c, d, b, t, tr, ch, m) {

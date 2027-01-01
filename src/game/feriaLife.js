@@ -16,10 +16,14 @@ import { beyond, gatesOf } from "./feriaGates.js";
 import { RIDES, floorAt, toWorld } from "./feriaTrip.js";
 import { advanceIsle, arrive, closeIsle, isleFull, seedIsle, terminalOk } from "./isleLife.js";
 import { advanceRaver, raveSpots } from "./rave.js";
+import { buildOf, coupleAt, inSkirt } from "./couples.js";
+import { newYearOpening } from "../content/newYear.js";
 import { pedestrians, state } from "./state.js";
 import { tuning } from "./tuning.js";
 import { cellAt, centre, makeGrid, nearestCell, route } from "./walkGrid.js";
 
+// en la fiesta de fin de año Urtech pone cumbia, y la pista la baila (`newYearShow.djParty`)
+const CUMBIA = { ...SIM.crowds.feriaAudience, ...SIM.newYearShow.djParty }, PAIR = SIM.newYearShow.party.couples;
 const L = SIM.feriaLife, AU = SIM.crowds.feriaAudience, TAU = Math.PI * 2, { min, max, hypot, atan2, cos, sin } = Math;
 const turn = (a, b) => atan2(sin(b - a), cos(b - a)), span = ([a, b], k) => a + (b - a) * k;
 let life = null;
@@ -107,7 +111,12 @@ const PLANS = {
     if (first.length < n) return null;
     // los del grupito, uno al lado del otro
     const a = of(first), slots = first.sort((p, q) => hypot(p.x - a.x, p.y - a.y) - hypot(q.x - a.x, q.y - a.y)).slice(0, n);
-    return { at: [a.x, a.y], slots, spots: slots };
+    if (n !== 2 || !newYearOpening() || g.people.some((pe) => pe._avatar.wheelchair?.enabled)) return { at: [a.x, a.y], slots, spots: slots };
+    // EN PAREJA, de frente los dos; lo que queda a un paso de ellos no se ofrece, que las vueltas piden campo
+    const [p, q] = slots, x = (p.x + q.x) / 2, y = (p.y + q.y) / 2, ang = atan2(q.y - p.y, q.x - p.x), h = PAIR.apartM * ppm / 2, room = (PAIR.spinApartM / 2 + 0.8) * ppm;
+    const couple = { x, y, ang, k: rand(), size: g.people.map((pe) => buildOf(pe._avatar)) };
+    return { at: [x, y], couple, slots: [p, q, ...first.filter((s) => s !== p && s !== q && hypot(s.x - x, s.y - y) < room)],
+      spots: [-1, 1].map((s) => ({ x: x + cos(ang) * h * s, y: y + sin(ang) * h * s, ang: ang + (s > 0 ? Math.PI : 0) })) };
   },
   watch(g) {
     const A = handy(g, W.ATTRACTIONS.filter((A) => FERIA[A.kind]?.view3d?.ride && A.id !== g.last)), G = life.grid;
@@ -128,7 +137,7 @@ const PLANS = {
   },
   stroll: (g) => ({ at: somewhere(g) }),
 };
-const begin = (g, plan, does) => { plan.does = does; plan.s = L.stayS[does] ? span(L.stayS[does], rand()) : 0; plan.slots?.forEach((s, i) => { s.pe = g.people[i]; }); Object.assign(g, { plan, does, last: plan.id ?? g.last, path: null, at: "path", t: 0 }); };
+const begin = (g, plan, does) => { plan.does = does; plan.s = L.stayS[does] ? span(L.stayS[does], rand()) : 0; plan.slots?.forEach((s, i) => { s.pe = g.people[i] || g.people[0]; }); Object.assign(g, { plan, does, last: plan.id ?? g.last, path: null, at: "path", t: 0 }); };
 /** A UNA FILA CORTA SE LE LLAMA GENTE: el grupito más cercano que sólo anda paseando, viendo o conversando se va para allá. Así
  *  cada tanda sale llena. */
 function callLines(dt) {
@@ -160,7 +169,7 @@ function next(g) {
 const leaveSpot = (g) => { for (const s of g.plan?.slots || []) s.pe = null; };
 function finish(g) {
   leaveSpot(g);
-  for (const pe of g.people) { pe.dance = pe.pose = pe.rave = null; pe.still = false; }
+  for (const pe of g.people) { pe.dance = pe.pose = pe.rave = pe.reach = null; pe.still = false; }
   g.plan = null; g.at = "idle"; g.t = 0;
 }
 /** Los de `some` se apartan de su grupito. */
@@ -273,8 +282,11 @@ function act(pe, g, dt, beat) {
   pe.since += dt;
   if (does === "dance") {
     pe.rave ??= { x: s.x, y: s.y, ang: s.ang, k: pe.k };
+    pe.skirt = inSkirt(pe._avatar);
     // entra al baile de a poco, desde donde se paró
-    const a0 = pe.ang, k = min(1, pe.since / 1.5); advanceRaver(pe, beat, AU, ppm);
+    const a0 = pe.ang, k = min(1, pe.since / 1.5), D = g.plan.couple;
+    if (D && g.people.every((o) => o.still && o.since > 1)) { Object.assign(pe, coupleAt(D, beat / Math.PI + Math.floor(D.k * 8) * 8, PAIR, ppm)[g.people.indexOf(pe)]); return; }
+    advanceRaver(pe, beat, newYearOpening() ? CUMBIA : AU, ppm);
     pe.x = s.x + (pe.x - s.x) * k; pe.y = s.y + (pe.y - s.y) * k; pe.ang = a0 + turn(a0, pe.ang) * min(1, dt * 6);
     return;
   }
@@ -302,7 +314,7 @@ function settleIn(cam) {
     const does = left > 0 ? "dance" : of(["eat", "watch", "chat", "play", "stroll", "stroll"]), plan = PLANS[does](g) || PLANS.stroll(g);
     left -= g.people.length;
     plan.does = PLANS[does] && plan.spots ? does : "stroll"; plan.s = plan.spots ? span(L.stayS[plan.does], rand()) : 0;
-    plan.slots?.forEach((s, i) => { s.pe = g.people[i]; });
+    plan.slots?.forEach((s, i) => { s.pe = g.people[i] || g.people[0]; });
     const [x, y] = plan.at;
     g.people.forEach((pe, i) => { const s = plan.spots?.[i] || { x: x + i * L.gapM * ppm, y, ang: pe.ang }; Object.assign(pe, { x: s.x, y: s.y, ang: s.ang, still: !!plan.spots, since: 9 }); });
     if (plan.spots) Object.assign(g, { plan, does: plan.does, last: plan.id ?? null, at: "do", t: rand() * plan.s }); else Object.assign(g, { at: "idle", t: -rand() * 4 });

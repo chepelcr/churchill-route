@@ -53,11 +53,11 @@
       "2": 2
     },
     "weight": {
-      "-2": 1,
+      "-2": 1.5,
       "-1": 2,
-      "0": 4,
+      "0": 3,
       "1": 2,
-      "2": 1
+      "2": 1.5
     },
     "dressChance": 0.15,
     "_dressChanceNote": "Un vestido REEMPLAZA arriba y abajo (la regla de Tsuru), así que es una moneda aparte y no una pieza más de `top`.",
@@ -307,6 +307,8 @@
       }
     }
   },
+  "_builds": "QUIEN TIENE NOMBRE CONSERVA SU CUERPO: la estatura y la contextura de la gente se reparten por guardarropa (`random.js → spread`), y éstas no se tocan. Por identidad.",
+  "builds": { "pili": { "height": 2, "weight": -1 } },
   "moods": {
     "_note": "LAS CARAS (`people.js → lookFor`): de cada guardarropa, qué fracción de su gente sonríe con los labios juntos (`happy`) y cuál se ríe con los ojos cerrados y los dientes (`joy`); el resto va seria. `todos`, los que no están aquí. El dibujo es del paquete (`compose.ts → drawMouth`).",
     "todos": { "happy": 0.55, "joy": 0.05 },

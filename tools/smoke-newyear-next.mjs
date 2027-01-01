@@ -1,0 +1,57 @@
+// DESPUÉS DE LA FUNCIÓN DE AÑO NUEVO: node tools/smoke-newyear-next.mjs [url] [feria|explanada|manejar]
+//
+// Contra un build de ensayo (`GITHUB_REF=refs/heads/development`, `?ano`). Salta la función y toca cada camino que se ofrece: la fiesta de la
+// feria (con la gente bailando cumbia, suelta y en pareja), quedarse a pie en la explanada, o escoger vehículo y manejar.
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { onboard } from "./lib/onboarded.mjs";
+
+const url = process.argv[2] || "http://localhost:8799/", ways = process.argv[3] ? [process.argv[3]] : ["feria", "explanada", "manejar"];
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
+const read = () => { const s = window.Game?.state, S = s?.nativityShow, w = s?.parkWalk; return { screen: document.body.dataset.gameScreen, phase: S?.phase, time: S?.time, place: w?.place, walking: w?.phase === "walking" && !w.intro && !!w.actor, greeting: w?.greeting, arriving: !!s?.arriving || !!document.querySelector(".arrival:not(.out)"), invite: !!document.querySelector("dialog.nativity-notice") }; };
+async function go(way) {
+  const page = await browser.newPage({ viewport: { width: +(process.env.ANCHO || 320), height: +(process.env.ALTO || 180) } }), errors = [], began = Date.now();
+  page.on("pageerror", (e) => errors.push(e.stack || e.message));
+  await onboard(page, { nativity: true });
+  await page.addInitScript(() => { window.AudioContext = window.webkitAudioContext = undefined; });
+  await page.clock.install({ time: new Date("2026-12-31T21:00:00-06:00") });
+  const until = async (what, ok, dt = 150, limitS = 280) => {
+    for (const t0 = Date.now(); ;) {
+      await page.clock.fastForward(dt);
+      const s = await page.evaluate(read);
+      if (ok(s)) { console.log("  ok ", way, "·", what, ((Date.now() - began) / 1000).toFixed(0) + " s"); return s; }
+      if (Date.now() - t0 > limitS * 1000) throw Error(`${way}: no llegó: ${what} ${JSON.stringify(s)} ${errors[0] || ""}`);
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  };
+  await page.goto(url + "?ano", { waitUntil: "commit" });
+  await until("la invitación", (s) => s.invite, 200);
+  await page.locator(".nativity-notice .btn.gold").click();
+  await until("la función", (s) => s.phase === "show", 200);
+  await page.locator(".nativity-skip").click();
+  await until("lo que sigue", (s) => s.phase === "stay", 200);
+  for (let i = 0; i < 6; i++) await until("", () => true, 150).catch(() => {});
+  assert.equal(await page.locator(".nativity-stay .btn").count(), 4, "feria, foto, explanada y manejar");
+  if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}-${way}-opciones.png` });
+  await page.locator(".nativity-stay .btn").nth({ feria: 0, explanada: 2, manejar: 3 }[way]).click();
+  if (way === "manejar") await until("a escoger el vehículo", (s) => s.screen === "vehpick" && !s.phase);
+  if (way === "explanada") await until("a pie, sin que Piri interrumpa", (s) => !s.phase && s.place === "faro" && s.walking && !s.greeting);
+  if (way === "feria") {
+    await until("a pie en la feria", (s) => !s.phase && s.place === "feria" && s.walking && !s.arriving);
+    for (let i = 0; i < 20; i++) await page.clock.fastForward(150);
+    const floor = await page.evaluate(() => {
+      const people = Game.pools().pedestrians, on = people.filter((p) => p.feriaGuest && p.dance);
+      return { n: on.length, dances: [...new Set(on.map((p) => p.dance))], couples: on.filter((p) => p.reach).length / 2, tall: [...new Set(people.filter((p) => p.feriaGuest).map((p) => p._avatar.height))].sort(), wide: [...new Set(people.filter((p) => p.feriaGuest).map((p) => p._avatar.weight))].sort() };
+    });
+    console.log("     pista:", JSON.stringify(floor));
+    assert.ok(floor.n > 5 && floor.dances.every((d) => d.startsWith("cumbia")), "la pista baila cumbia");
+    assert.ok(floor.couples >= 2, "hay parejas"); assert.equal(floor.tall.length, 5); assert.ok(floor.wide.length >= 4);
+    if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}-feria.png` });
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+}
+const done = await Promise.allSettled(ways.map(go));
+await browser.close();
+for (const d of done) if (d.status === "rejected") console.log("FAIL", d.reason.message);
+process.exit(done.some((d) => d.status === "rejected") ? 1 : 0);

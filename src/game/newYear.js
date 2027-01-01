@@ -11,7 +11,7 @@ import { lookFor } from "../avatar/people.js";
 import { newYearOn, newYearProps } from "../content/newYear.js";
 import { nightLevel } from "./daynight.js";
 import { advanceRaver, spreadSpots } from "./rave.js";
-import { coupleAt } from "./couples.js";
+import { buildOf, coupleAt, inSkirt } from "./couples.js";
 import { hash01 } from "../render/c2d/primitives.js";
 import { faroFooting, faroLevel, toFaro } from "./faroWalk.js";
 import { faroSolid } from "./faroPlay.js";
@@ -38,7 +38,6 @@ export function beachSound(p, yaw = -Math.PI / 2) {
 
 // ---- la gente ---------------------------------------------------------------------------------------------------
 let crowd = null, crowdN = 0;
-const inSkirt = (A) => !!A.dress || A.bottom?.id === "skirt";
 const standing = (A) => (A.wheelchair?.enabled ? { ...A, wheelchair: { ...A.wheelchair, enabled: false } } : A);   // en la arena
 // dónde cabe alguien: en la arena que la marea de la fiesta no moja, sin pisar la escollera; en la explanada, lo que se camina, sin estorbar la puerta ni tapar el año
 const onSand = (x, y) => W.surfaceAt(x, y) === SURFACE.BEACH && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => rockAt(x + a * P.rockM * ppm, y + b * P.rockM * ppm) <= 0) && lowAt(x, y) > waterLevel(W.groundZAt(x, y)) + tideLift(NY.tideTop) + P.dryM;
@@ -70,7 +69,8 @@ export function beachCrowd(view, songS = null) {
       const k = (i * 0.61803) % 1, ang = Math.atan2(at.y - s.y, at.x - s.x) + (k - 0.5) * P.turnRad, a = ang + Math.PI / 2 + (k - 0.5) * 1.2, h = C.apartM / 2 * ppm;
       if (hash01(i * 7.3 + 1.7) < C.k && [1, -1].every((q) => zoneFree[i](s.x + Math.cos(a) * h * q, s.y + Math.sin(a) * h * q))) {
         const pair = { x: s.x, y: s.y, ang: a, k, who: [] };
-        return pair.who = [0, 1].map(() => dancer(id++, { ...s, ang: a }, { pair }));
+        pair.who = [0, 1].map(() => dancer(id++, { ...s, ang: a }, { pair })); pair.size = pair.who.map((pe) => buildOf(pe._avatar));
+        return pair.who;
       }
       return [dancer(id++, { ...s, ang }, { rave: { ...s, ang, k } })];
     });

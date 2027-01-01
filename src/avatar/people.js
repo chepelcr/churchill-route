@@ -8,7 +8,7 @@
 //
 // Puro: sin DOM. La identidad puede ser cualquier cosa estable (un número, un texto, un id).
 import AVATARS from "../assets/avatars.json" with { type: "json" };
-import { randomAvatar, seedOf } from "./random.js";
+import { randomAvatar, seedOf, spread } from "./random.js";
 import { avatarKey, pieceColor, crownRows } from "@chepelcr/tsuru-design-system/avatar3d";
 
 const looks = new Map();
@@ -18,9 +18,10 @@ export function lookFor(wardrobe, identity) {
   const id = AVATARS.wardrobes?.[wardrobe] ? wardrobe : "puerto";
   const pool = AVATARS.wardrobes[id].pool || 24;
   const slot = seedOf(String(identity ?? 0)) % pool;
-  const key = `${id}:${slot}`;
-  let look = looks.get(key);
-  if (!look) { look = inMood(randomAvatar(key, id), moodOf(id, slot)); looks.set(key, look); }
+  // quien tiene nombre (Piri) conserva su cuerpo; los demás se reparten la estatura y la contextura
+  const key = `${id}:${slot}`, own = AVATARS.builds[identity], name = own ? `${key}:${identity}` : key;
+  let look = looks.get(name);
+  if (!look) { look = inMood({ ...randomAvatar(key, id), ...(own || spread(id, slot, pool)) }, moodOf(id, slot)); looks.set(name, look); }
   return look;
 }
 

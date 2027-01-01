@@ -50,8 +50,8 @@ function bulbs(R, item, locate, radius) {
 /** EL AÑO EN LUCES del Faro (`simulation.json → newYearShow.sign`): los números, tubos de luz con su marco, sobre una base. */
 function yearSign(R, item) {
   const { text, baseM: b, digitM: d, trim, foliage, lights } = item, half = yearWidth(text) * d / 2 + 0.35;
-  R.box(0, 0, 0, b, half, 0.55, foliage[0]);
-  R.box(0, 0, b - 0.1, b, half + 0.08, 0.62, foliage[2]);
+  R.box(0, 0, 0, b, 2 * half, 1.1, foliage[0]);   // de punta a punta de los números
+  R.box(0, 0, b - 0.1, b, 2 * half + 0.16, 1.2, foliage[2]);
   for (const line of yearStrokes(text)) {
     const at = (v) => line.map(([x, y]) => [x * d, v, b + 0.18 + y * d]);
     R.line(at(-0.12), 0.46, foliage[1]);

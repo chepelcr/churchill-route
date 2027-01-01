@@ -498,7 +498,9 @@
         "keys": [
           [0, -150, 46, 7, 0, 0, 24, 46],
           [4, -84, 26, 6.5, 0, 0, 26, 52],
-          [8, -40, 13, 8.5, 0, 0, 23, 60],
+          [6, -43, 15, 4.6, -7, 1, 8, 54],
+          [7.9, -25.5, 9, 2.9, -9, 3.6, 3.8, 54],
+          [9.3, -22.5, 3, 7, -3, 0, 14, 60],
           [10.5, -18, -2, 16, 2, 0, 22, 64],
           [12.56, -13, -9, 22.5, 3, 2, 23.5, 62],
           [14.3, 1, -15, 24, 0, 3, 24, 62],
@@ -631,9 +633,11 @@
     "sign": { "offM": [-8.9, 0], "besideM": [-9.6, -17.4], "angleDeg": 90, "heightM": 3.9, "baseM": 0.55, "digitM": 2.9, "foliage": ["#1d1830", "#2c2348", "#3b2f5e"], "trim": "#ffc24a", "lights": ["#ffe9a8", "#ffd257", "#ffffff"] },
     "_speakers": "LAS DOS TORRES DE SONIDO de la playa, como los parlantes de la villa pero de fiesta: la primera es la izquierda de quien mira al Faro desde la arena (por ella salen las trompetas) y la segunda la derecha. `toeDeg`: cuánto se cierran hacia el público.",
     "speakers": { "offM": [[-9.6, -10.4], [-9.6, 10.4]], "angleDeg": 90, "toeDeg": 14, "heightM": 4.6, "widthM": 2, "foliage": ["#20242c", "#15181d", "#3a4150"], "trim": "#ffc24a", "lights": ["#ff5fb4", "#63f5ff"] },
+    "_djParty": "CÓMO BAILA LA FERIA en los días de la fiesta (`voices.dj.party`): lo que cambia del público de siempre (`crowds.feriaAudience`). Quien llegó acompañado baila en pareja (`party.couples`).",
+    "djParty": { "swayM": 0, "turnRad": 0.36, "offBeat": 0.3, "dances": ["cumbia", "cumbiaVela", "cumbiaFalda", "party"], "cumbia": { "counts": 16, "loose": ["cumbia", "cumbia", "cumbiaVela"], "skirt": ["cumbiaFalda"] } },
     "_tideTop": "hasta dónde sube la marea mientras dura la fiesta (0 bajamar, 1 pleamar): en pleamar la arena del Faro queda entera bajo el agua",
     "tideTop": 0.55,
-    "_party": "LA GENTE QUE CELEBRA, repartida entre la arena y la explanada, mirando al Faro (`newYear.js → beachCrowd`, `rave.js → spreadSpots`). `zones`: qué suelo, su caja [oeste, norte, este, sur] en metros desde la torre y qué parte de la gente le toca; dentro de ella cada quien cae lo más lejos que pueda de los demás. `boxM`, la caja de todos. Nunca sobre la escollera (`rockM` de aire), donde llega la marea alta (`dryM` por encima), frente a la puerta (`aisleM`) ni delante del año en luces (`signM`). `cumbia`: lo que bailan, con los pies: `counts`, los tiempos de la frase; `loose` y `skirt`, con qué brazos según lo que lleven puesto. `couples`: qué parte baila en pareja (`couples.js`), a cuánto están, dónde se agarran (`handsM`: a cada lado y a qué alto), a cuánto se abren para la vuelta (`spinApartM`), las manos de quien gira (`highM`, `openM`) y de quien espera (`readyM`) en metros de su marco, en qué tiempo empieza la vuelta y cuántos dura (`spin`), cada cuánto giran juntos y cada cuánto la vuelta es doble. Cuántos: `perWalker` por cada uno de `effects.json → quality.<nivel>.feriaWalkers`.",
+    "_party": "LA GENTE QUE CELEBRA, repartida entre la arena y la explanada, mirando al Faro (`newYear.js → beachCrowd`, `rave.js → spreadSpots`). `zones`: qué suelo, su caja [oeste, norte, este, sur] en metros desde la torre y qué parte de la gente le toca; dentro de ella cada quien cae lo más lejos que pueda de los demás. `boxM`, la caja de todos. Nunca sobre la escollera (`rockM` de aire), donde llega la marea alta (`dryM` por encima), frente a la puerta (`aisleM`) ni delante del año en luces (`signM`). `cumbia`: lo que bailan, con los pies: `counts`, los tiempos de la frase; `loose` y `skirt`, con qué brazos según lo que lleven puesto. `couples`: qué parte baila en pareja (`couples.js`), a cuánto están, dónde se agarran (`handsM`: a cada lado y a qué alto), cuánto más aparta una panza (`bellyM`) y cuánto más abiertas van las manos con ella (`fatSideM`), el largo de la zancada que dan los dos (`strideM`), a cuánto se abren para la vuelta (`spinApartM`), las manos de quien gira (`highM`, `openM`) y de quien espera (`readyM`) en metros de su marco, en qué tiempo empieza la vuelta y cuántos dura (`spin`), cada cuánto giran juntos y cada cuánto la vuelta es doble. Cuántos: `perWalker` por cada uno de `effects.json → quality.<nivel>.feriaWalkers`.",
     "party": {
       "perWalker": 1.5, "wardrobe": "feria", "boxM": [-36, -32, 14, 37],
       "zones": [
@@ -643,7 +647,7 @@
       ],
       "rockM": 0.9, "dryM": 0.06, "aisleM": 2.6, "signM": 3.4, "bodyM": 0.55,
       "groupChance": 0.24, "gapM": 1.9, "swayM": 0, "turnRad": 0.36, "offBeat": 0.3,
-      "couples": { "k": 0.45, "apartM": 1.06, "handsM": [0.3, 1.02], "spinApartM": 1.42, "highM": [0.12, 1.32, 0.68], "openM": [0.18, 0.86, 0.6], "readyM": [0.3, 1.0, 0.46], "spin": [0.5, 2.75], "togetherK": 0.35, "doubleK": 0.25 },
+      "couples": { "k": 0.45, "apartM": 0.88, "handsM": [0.34, 1.09], "bellyM": 0, "fatSideM": 0.15, "strideM": 0.3, "spinApartM": 1.5, "highM": [0.14, 1.28, 0.66], "openM": [0.18, 0.86, 0.6], "readyM": [0.3, 1.0, 0.46], "spin": [0.5, 2.75], "togetherK": 0.35, "doubleK": 0.25 },
       "cumbia": { "counts": 16, "loose": ["cumbia", "cumbia", "cumbiaVela"], "skirt": ["cumbiaFalda"] }
     }
   }

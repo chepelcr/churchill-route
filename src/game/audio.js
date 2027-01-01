@@ -14,6 +14,7 @@ import {
 } from "../audio/recipe.js";
 import { createRadio } from "../audio/radio.js";
 import { createDjSet } from "../audio/djSet.js";
+import { newYearOpening } from "../content/newYear.js";
 import { renderSong } from "../audio/carol.js";
 
 const MUTE_KEY = "churchill_muted_v1";
@@ -47,6 +48,8 @@ let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 // EL DJ EN VIVO (`audio.json → voices.dj.source: "stream"`): un `<audio>` que entra por el MISMO filtro y la misma ganancia
 // que el set procedural, así que acercarse se oye igual. Lejos se suelta, para no gastar datos y volver a entrar en vivo.
 const DJ = AUDIO.voices.dj;
+// en la fiesta de fin de año el set es de cumbias (`voices.dj.party`)
+const DJ_SET = { ...DJ, get songs() { return newYearOpening() ? DJ.party.songs : DJ.songs; } };
 let djUrl = DJ.source === "stream" ? DJ.streamUrl : "", live = null, liveRetryAt = 0;
 function djLiveStop() {
   if (!live) return;
@@ -264,7 +267,7 @@ function unlock() {
   djF.type = "lowpass"; djF.frequency.value = DJ.filter.farHz; djF.Q.value = 0.9;
   djF.connect(djG); djG.connect(busOf("dj"));
   // cada visita empieza el set en otra de sus canciones (`voices.dj.songs`), y de ahí sigue en orden
-  djV = { gain: djG, filter: djF, level: 0, set: createDjSet(ctx, djF, noiseBuf, DJ, Math.floor(Math.random() * DJ.songs.length)) };
+  djV = { gain: djG, filter: djF, level: 0, set: createDjSet(ctx, djF, noiseBuf, DJ_SET, Math.floor(Math.random() * DJ_SET.songs.length)) };
 
   // ICE-CREAM CART — its music box plays while you drive it. Notes are scheduled into this dedicated gain so a
   // delivery, spill, pause or vehicle swap can silence an in-flight phrase

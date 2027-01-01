@@ -6,6 +6,7 @@ import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { advanceLift } from "./stairLifts.js";
 import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading, wellSteps } from "./isleWalk.js";
 import { celebrating } from "./newYear.js";
+import { newYearOpening } from "../content/newYear.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
 import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting, faroSteps, stairFrame } from "./faroWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
@@ -494,7 +495,7 @@ export function returnToParkVehicle() {
 
 // BAILAR EN LA PISTA DEL DJ: el botón sale al pisarla; se baila en el puesto, al compás de los parlantes, y al moverse se
 // sigue caminando. Los pasos son los del público (`simulation.json → crowds.feriaAudience.dances`)
-const AU = SIM.crowds.feriaAudience, STEPS = [...new Set(AU.dances)], LISTENING = Math.PI * FERIA.dj.view3d.pump.speed;
+const AU = SIM.crowds.feriaAudience, STEPS = [...new Set(AU.dances)], CUMBIA = SIM.newYearShow.djParty.dances, LISTENING = Math.PI * FERIA.dj.view3d.pump.speed;
 /** ¿Se le ofrece bailar a quien camina? */
 export function danceOffer(walk) {
   if (walk?.phase !== "walking" || walk.place !== FERIA_DESTINATION || walk.visit || walk.photo || walk.library || walk.isleZ != null) return false;
@@ -505,8 +506,8 @@ export function danceOffer(walk) {
 export function dance(walk) {
   if (!danceOffer(walk)) return;
   setParkWalkStick(0, 0);
-  const at = walk.dance ? STEPS.indexOf(walk.dance.arms) + 1 : 0;
-  walk.dance = { arms: STEPS[at % STEPS.length], ph: walk.dance?.ph || 0, ang: walk.dance?.ang ?? walk.actor.ang };
+  const steps = newYearOpening() ? CUMBIA : STEPS, at = walk.dance ? steps.indexOf(walk.dance.arms) + 1 : 0;
+  walk.dance = { arms: steps[at % steps.length], ph: walk.dance?.ph || 0, ang: walk.dance?.ang ?? walk.actor.ang };
 }
 export function stopDancing(walk) { if (walk?.dance) { walk.actor.ang = walk.dance.ang; walk.dance = null; } }
 
@@ -794,7 +795,7 @@ export function updateParkWalk(dt) {
     if (walk.trail) { const led = followTrail(walk, dt); if (led) { direction = led.direction; speedMS = led.speedMS; } }
     if (walk.dance) {
       if (speedMS || !danceOffer(walk)) stopDancing(walk);
-      else { const beat = (state.showS ?? performance.now() / 1000) * LISTENING; walk.dance.ph = beat; actor.ang = walk.dance.ang + Math.sin(beat * 0.07) * AU.turnRad; }
+      else { const beat = (state.showS ?? performance.now() / 1000) * LISTENING; walk.dance.ph = walk.dance.arms.startsWith("cumbia") ? beat * 2 / SIM.newYearShow.djParty.cumbia.counts : beat; actor.ang = walk.dance.ang + Math.sin(beat * 0.07) * AU.turnRad; }
     }
     const speed = speedMS * ppm;
     walk.running = speedMS > F.jogMS + 0.1;

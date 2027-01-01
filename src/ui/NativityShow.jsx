@@ -1,15 +1,16 @@
 import React, { useEffect, useRef } from "react";
 import { UI_SCREEN } from "../domain/vocabulary.generated.js";
-import { PLANS, answerCall, dismissCall, invitesNewYear, leaveNativity, nativityCall, nativityOpen, planNow, poseNativity, showOwnsFrame, skipNativity } from "../game/nativityShow.js";
+import { PLANS, answerCall, dismissCall, invitesNewYear, leaveNativity, nativityCall, nativityOpen, planNow, poseNativity, showOwnsFrame, skipNativity, stayAtFaro } from "../game/nativityShow.js";
 import { state } from "../game/state.js";
 import { villa } from "../content/seasons.js";
+import { newYearOpening } from "../content/newYear.js";
 import { DownloadPhoto } from "./ParkWalkControls.jsx";
 import ArrivalScreen from "./ArrivalScreen.jsx";
 import { useT } from "../i18n/index.js";
 
 // LAS FUNCIONES (el nacimiento, el Año Nuevo), lo que va sobre la escena (`game/nativityShow.js`): el telón, el resplandor, los textos y «Saltar».
 // El telón se pinta con su propio cuadro de animación: el HUD se refresca a 15 por segundo y un fundido así se ve a saltos.
-export function NativityStage() {
+export function NativityStage({ onFeria, onDrive }) {
   const t = useT(), curtain = useRef(null), glow = useRef(null);
   useEffect(() => {
     let raf = requestAnimationFrame(function paint() {
@@ -25,6 +26,8 @@ export function NativityStage() {
   const { show: SHOW, words, cover, id } = planNow();
   const time = ["show", "stay"].includes(S.phase) ? S.time : S.phase === "leave" ? S.time ?? 0 : -1;
   const line = SHOW.captions.find(([, from, to]) => Math.min(to, Math.max(from, time)) === time);
+  // después de la función de Año Nuevo la fiesta sigue: a la feria, a pie por la explanada o a manejar
+  const walk = state.parkWalk, next = id === "ano" && !S.photo && walk?.place !== "feria";
   const ending = time >= SHOW.title, stay = S.phase === "stay", photo = S.photo;
   return <div className="nativity-show" data-plan={id} data-stage={showOwnsFrame() || undefined}>
     <div ref={glow} className="nativity-glow" />
@@ -33,11 +36,14 @@ export function NativityStage() {
     {S.phase === "bells" && <p className="nativity-line" role="status">{t(words + ".bells")}</p>}
     {line && <p className="nativity-line" role="status">{t(line[0])}</p>}
     {ending && !photo && <h2 className="nativity-title" role="status">{t(words + ".title")}</h2>}
-    {stay && <div className="nativity-stay">
+    {stay && <div className="nativity-stay" data-next={next || undefined}>
+      {next && <><p>{t(newYearOpening() ? "newyear.next" : "newyear.next.later")}</p>
+        <button type="button" className="btn gold" onClick={onFeria}>{t("newyear.feria")}</button></>}
       {photo
         ? <button type="button" className="btn gold" disabled={photo.status === "saving"} onClick={() => { photo.pending = true; photo.status = "saving"; }}>{t("holiday.take")}</button>
-        : <button type="button" className="btn gold" onClick={poseNativity}>{t("nativity.photo")}</button>}
-      <button type="button" className="btn secondary" onClick={leaveNativity}>{t(state.parkWalk && state.parkWalk.place !== "feria" ? words + ".back" : "settings.back")}</button>
+        : <button type="button" className={"btn " + (next ? "secondary" : "gold")} onClick={poseNativity}>{t("nativity.photo")}</button>}
+      <button type="button" className="btn secondary" onClick={stayAtFaro}>{t(walk && walk.place !== "feria" ? (next ? "newyear.stay" : words + ".back") : "settings.back")}</button>
+      {next && walk && <button type="button" className="btn secondary" onClick={onDrive}>{t("newyear.drive")}</button>}
       {photo?.failedBlob && <DownloadPhoto blob={photo.failedBlob} label={t("holiday.download")} />}
       {photo?.status && <span role="status">{t("holiday." + photo.status)}</span>}
     </div>}

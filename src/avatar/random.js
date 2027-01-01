@@ -123,5 +123,22 @@ export function randomAvatar(seed, wardrobe = null) {
   return normalizeAvatar(profile);
 }
 
+/** La llave en la fracción `q` (0…1) de una tabla de pesos, de menor a mayor. */
+function quantile(table, q) {
+  const rows = Object.entries(table).filter(([k]) => !k.startsWith("_")).map(([k, w]) => [Number(k), w]).sort((a, b) => a[0] - b[0]);
+  let x = q * rows.reduce((n, [, w]) => n + w, 0);
+  for (const [k, w] of rows) if ((x -= w) < 0) return k;
+  return rows.at(-1)[0];
+}
+/**
+ * LA ESTATURA Y LA CONTEXTURA DE UN GRUPO, REPARTIDAS: con veinte personas al azar puede no salir ni una muy flaca ni una muy
+ * gruesa. Aquí cada una toma su turno en las tablas `height` y `weight`, así que en todo guardarropa hay de todas y no van juntas
+ * (los altos no son todos flacos). `slot` de `pool`.
+ */
+export function spread(wardrobe, slot, pool) {
+  const R = weightsFor(wardrobe), from = (seedOf(wardrobe) % 97) / 97;
+  return { height: quantile(R.height, (slot + 0.5) / pool), weight: quantile(R.weight, (slot * 0.61803398875 + from) % 1) };
+}
+
 /** Las ranuras que el catálogo de Tsuru reconoce (para la prueba y el editor). */
 export const CATALOG_SLOTS = Object.keys(catalog.slots);

@@ -5,9 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { bodyOf, inHead } from "./lib/clearHead.mjs";
 import SIM from "../src/content/simulation.json" with { type: "json" };
-const A = await import("../src/avatar/index.js"), { gesturePose } = await import("../src/avatar/gestures.js"), { coupleAt } = await import("../src/game/couples.js");
+const A = await import("../src/avatar/index.js"), { gesturePose } = await import("../src/avatar/gestures.js"), { buildOf, coupleAt } = await import("../src/game/couples.js");
 
-const styles = ["short", "afro", "bob", "long", "wavy", "braids"], cell = 2 / A.crownRows(), TAU = Math.PI * 2;
+const styles = ["short", "afro", "bob", "long", "wavy", "braids"], cell = A.TUNING.gait.scale.walkTopM / A.crownRows(), TAU = Math.PI * 2;
 const looks = styles.map((style) => A.normalizeAvatar({ ...A.DEFAULT_AVATAR, hair: { ...A.DEFAULT_AVATAR.hair, style } }));
 const posed = (m, o) => { const rig = { ...A.rigOf(m), cellM: cell }, pose = A.gaitPose(A.newGait(), rig, undefined, o); gesturePose(pose, o, rig); return pose; };
 const GRAZE = 8;   // un roce de un cuadrito no se ve; un brazo metido son cientos de vértices
@@ -20,15 +20,20 @@ for (const [name, o] of [["cumbia", { arms: "cumbia" }], ["la mano en alto", { a
     }
   });
 
-test("En pareja, ni en la propia ni en la del otro", () => {
-  const C = SIM.newYearShow.party.couples, D = { x: 0, y: 0, ang: 0, k: 0.3 };
-  for (const [i, look] of looks.entries()) for (let n = 0; n < 16 * 6; n += 0.5) {
-    const m = bodyOf(look), two = coupleAt(D, n, C, 1).map((q) => { const pose = posed(m, { arms: q.dance, ph: q.ph }), t = (p) => p.map((v) => v / cell); A.reachArms(pose, m.joints, { R: t(q.reach.R), L: t(q.reach.L) }); return { m, pose, q }; });
+// las parejas son de todos los tamaños: bajito con alta, flaca con grueso, iguales
+const PAIRS = [["afro", 0, 0, "wavy", 0, 0], ["long", -2, 0, "short", 2, 0], ["wavy", 2, 2, "braids", -2, -2], ["bob", -1, 2, "afro", 1, 2], ["wavy", 2, -2, "wavy", 1, 1], ["long", -2, 2, "long", -2, -2]];
+for (const [hA, tallA, fatA, hB, tallB, fatB] of PAIRS) test(`En pareja (${tallA}/${fatA} con ${tallB}/${fatB}): brazos por fuera de las dos cabezas y sin estirarse`, () => {
+  const C = SIM.newYearShow.party.couples, of = (style, height, weight) => A.normalizeAvatar({ ...A.DEFAULT_AVATAR, height, weight, hair: { ...A.DEFAULT_AVATAR.hair, style } });
+  const pair = [of(hA, tallA, fatA), of(hB, tallB, fatB)], D = { x: 0, y: 0, ang: 0, k: 0.3, size: pair.map(buildOf) }, cells = pair.map((p) => cell * A.statureOf(p)), U = ["R", "L"].map((h) => A.BONES.indexOf("upperArm" + h));
+  let worst = 0, reachMax = 0, when = "";
+  for (let n = 0; n < 16 * 6; n += 0.5) {
+    const two = coupleAt(D, n, C, 1).map((q, i) => { const m = bodyOf(pair[i]), pose = posed(m, { arms: q.dance, ph: q.ph, reach: q.reach }), t = (p) => p.map((v) => v / cells[i]); A.reachArms(pose, m.joints, { R: t(q.reach.R), L: t(q.reach.L) }); return { m, pose, q, cell: cells[i] }; });
     for (const a of [0, 1]) {
-      const me = two[a], you = two[1 - a], c = Math.cos(me.q.ang), s = Math.sin(me.q.ang), k = Math.cos(you.q.ang), j = Math.sin(you.q.ang);
-      const to = ([x, y, z]) => { const X = (me.q.x - you.q.x) / cell + x * c - z * s, Y = (me.q.y - you.q.y) / cell + x * s + z * c; return [X * k + Y * j, y, Y * k - X * j]; };
-      const own = inHead(me, me), other = inHead(me, you, to);
-      assert.ok(own <= GRAZE && other <= GRAZE, `${styles[i]}, tiempo ${n}: propia ${own}, ajena ${other}`);
+      const me = two[a], you = two[1 - a], c = Math.cos(me.q.ang), s = Math.sin(me.q.ang), k = Math.cos(you.q.ang), j = Math.sin(you.q.ang), g = me.cell / you.cell;
+      const to = ([x, y, z]) => { const X = (me.q.x - you.q.x) / you.cell + (x * c - z * s) * g, Y = (me.q.y - you.q.y) / you.cell + (x * s + z * c) * g; return [X * k + Y * j, y * g, Y * k - X * j]; };
+      const hit = Math.max(inHead(me, me), inHead(me, you, to)); if (hit > worst) { worst = hit; when = `tiempo ${n}, ${a}`; }
+      for (const b of U) reachMax = Math.max(reachMax, ...[0, 1, 2].map((i) => me.pose.scale[b * 3 + i]));
     }
   }
+  assert.ok(worst <= GRAZE, `${when}: ${worst}`); assert.ok(reachMax < 1.45, `un brazo se estira ${reachMax.toFixed(2)}`);
 });

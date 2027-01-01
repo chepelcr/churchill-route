@@ -213,6 +213,8 @@ export function leaveNativity() {
   if (left.length) pealAt = performance.now() - (SHOW.hushS - 2 - (left.at(-1)[0] - S.time)) * 1000;
   S.phase = "leave"; S.t = 0;
 }
+/** «Seguir en la explanada»: se queda a pie, sin que Piri lo lleve a manejar. */
+export function stayAtFaro() { if (state.parkWalk) state.parkWalk.greeting = null; leaveNativity(); }
 /** «Tomarme una foto»: tu personaje se para junto al Niño y la cámara se acerca. La toma `three/index.js → capturePhoto`. */
 export function poseNativity() { const S = state.nativityShow; if (S?.phase === "stay") S.photo ??= { subject: true }; }
 /** La pólvora de este cuadro (`three/fireworks.js`): { time, fire, place }, con los metros de la escena puestos en el mundo; fuera de

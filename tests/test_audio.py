@@ -20,6 +20,7 @@ code rather than quietly half-migrated.
 import json
 import os
 import re
+import struct
 import subprocess
 import unittest
 
@@ -302,11 +303,35 @@ class RadioTests(unittest.TestCase):
         self.js = read(AUDIO_JS)
         m = re.search(r"export const RADIO_VERBS = \[([^\]]*)\]", self.radio)
         self.verbs = set(re.findall(r'"(\w+)"', m.group(1)))
-        self.stations = {k: v for k, v in self.doc["stations"].items() if not k.startswith("_")}
+        self.all = {k: v for k, v in self.doc["stations"].items() if not k.startswith("_")}
+        # una emisora es una lista de canciones de la orquesta o una banda sintética con sus pistas
+        self.stations = {k: v for k, v in self.all.items() if "playlist" not in v}
+
+    def test_the_orchestra_recorded_every_song_it_is_asked_for(self):
+        """Cada canción de una lista existe, y su grabación está y dura lo que dice su partitura: si se cambia el
+        arreglo sin volver a grabar, el juego la cortaría a media frase."""
+        party = self.doc["voices"]["dj"]["party"]["songs"]
+        songs = {s["id"]: s for s in party + self.doc["radio"]["songs"]}
+        for sid, st in self.all.items():
+            for name in st.get("playlist", []):
+                self.assertIn(name, songs, sid)
+        for s in songs.values():
+            path = os.path.join(ROOT, "public", s["recording"])
+            self.assertTrue(os.path.exists(path), s["recording"])
+            with open(path, "rb") as fh:
+                raw = fh.read()
+            rate = struct.unpack("<I", raw[raw.index(b"\x01vorbis") + 12:][:4])[0]
+            last = raw.rindex(b"OggS")
+            seconds = struct.unpack("<q", raw[last + 6:last + 14])[0] / rate
+            bars = sum(p["bars"] for p in s["arrangement"])
+            played = bars * 240 / s.get("bpm", self.doc["voices"]["dj"]["bpm"])
+            self.assertTrue(0 < seconds - played < 4, f'{s["id"]}: {seconds:.1f} s grabados, {played:.1f} escritos')
+            tracks = {t["id"] for t in s["tracks"]}
+            self.assertTrue(all(set(p["play"]) <= tracks for p in s["arrangement"]), s["id"])
 
     def test_every_station_in_the_order_exists_and_vice_versa(self):
         order = self.doc["radio"]["order"]
-        self.assertEqual(set(order), set(self.stations), "radio.order and stations disagree")
+        self.assertEqual(set(order), set(self.all), "radio.order and stations disagree")
         self.assertIn(self.doc["radio"]["default"], order + ["off"])
         self.assertNotIn("off", self.stations, "'off' is the absence of a station, not one")
 
@@ -339,7 +364,7 @@ class RadioTests(unittest.TestCase):
     def test_every_station_has_a_name_in_every_language(self):
         for lang in ("es", "en"):
             cat = json.loads(read(os.path.join(ROOT, "src", "i18n", f"{lang}.json")))
-            for sid in list(self.stations) + ["off"]:
+            for sid in list(self.all) + ["off"]:
                 self.assertIn(f"radio.{sid}", cat, f"{lang}: no name for station {sid}")
 
     def test_every_bus_belongs_to_exactly_one_player_group(self):

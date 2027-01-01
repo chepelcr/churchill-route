@@ -14,6 +14,7 @@ import {
 } from "../audio/recipe.js";
 import { createRadio } from "../audio/radio.js";
 import { createDjSet, songAt } from "../audio/djSet.js";
+import { createShelf } from "../audio/recorded.js";
 import { newYearOn } from "../content/newYear.js";
 import { renderSong } from "../audio/carol.js";
 
@@ -49,6 +50,7 @@ let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 // que el set procedural, así que acercarse se oye igual. Lejos se suelta, para no gastar datos y volver a entrar en vivo.
 const DJ = AUDIO.voices.dj;
 // en la fiesta de fin de año el set es de cumbia, swing criollo, calipso y tambito (`voices.dj.party`)
+// (grabadas por la orquesta: `recording`; las de siempre, que son de sintetizador, las toca la banda del juego)
 const DJ_SET = { ...DJ, get songs() { return newYearOn() ? DJ.party.songs : DJ.songs; } };
 let djUrl = DJ.source === "stream" ? DJ.streamUrl : "", live = null, liveRetryAt = 0;
 function djLiveStop() {
@@ -81,6 +83,7 @@ const SHOW_SONGS = [SIM.nativityShow.song, SIM.newYearShow.song];
 let beachV = null;      // los parlantes de la playa del Faro: { ears, src, offset, startedAt }
 let villaGain = null, showGain = null, villaIndex = 0;
 const villaTracks = {};   // id → descarga comprimida, búfer de reproducción y posición
+let radioSets = {};      // emisora con `playlist` -> { gain, set }: las canciones grabadas
 let radioV = null;      // createRadio(…) — the stations, on the music bus
 
 function loadMuted() {
@@ -267,7 +270,7 @@ function unlock() {
   djF.type = "lowpass"; djF.frequency.value = DJ.filter.farHz; djF.Q.value = 0.9;
   djF.connect(djG); djG.connect(busOf("dj"));
   // cada visita empieza el set en otra de sus canciones (`voices.dj.songs`), y de ahí sigue en orden
-  djV = { gain: djG, filter: djF, level: 0, set: createDjSet(ctx, djF, noiseBuf, DJ_SET, Math.floor(Math.random() * DJ_SET.songs.length)) };
+  djV = { gain: djG, filter: djF, level: 0, set: createDjSet(ctx, djF, noiseBuf, DJ_SET, Math.floor(Math.random() * DJ_SET.songs.length), createShelf(openSong)) };
 
   // ICE-CREAM CART — its music box plays while you drive it. Notes are scheduled into this dedicated gain so a
   // delivery, spill, pause or vehicle swap can silence an in-flight phrase
@@ -304,6 +307,19 @@ function unlock() {
 
   radioV = createRadio(ctx, busOf("radio"), noiseBuf, AUDIO.stations || {});
   radioV.setStation(sfx.station === "off" ? null : sfx.station);
+  // las emisoras que son una lista de canciones: el mismo plato del DJ, que las mezcla cuando van al mismo tempo
+  const shelf = [...DJ.party.songs, ...(RADIO.songs || [])];
+  for (const [id, st] of Object.entries(AUDIO.stations || {})) if (st.playlist) {
+    const gain = ctx.createGain(), songs = st.playlist.map((s) => shelf.find((x) => x.id === s));
+    gain.gain.value = 0; gain.connect(busOf("radio"));
+    radioSets[id] = { gain, set: createDjSet(ctx, gain, noiseBuf, { ...DJ, songs, recordedLevel: RADIO.recordedLevel }, Math.floor(Math.random() * songs.length), createShelf(openSong)) };
+  }
+}
+
+/** Una canción de la orquesta, bajada y abierta. */
+async function openSong(song) {
+  const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
+  return new Offline(2, 1, 32000).decodeAudioData(await villaFile(song.recording));
 }
 
 if (BROWSER) {
@@ -601,6 +617,7 @@ export const sfx = {
     this.station = v;
     try { localStorage.setItem(STATION_KEY, v); } catch { /* private mode */ }
     if (radioV) radioV.setStation(v === "off" ? null : v);
+    for (const [k, r] of Object.entries(radioSets)) if (k !== v) { r.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12); r.set.close(); }
     return v;
   },
   /** Next station in the cycle (the HUD button). */
@@ -883,7 +900,9 @@ export const sfx = {
       // the radio steps aside over the last couple of blocks instead of only
       // once you are standing on his tarima
       * (1 - (RADIO.duck ?? 0.9) * Math.sqrt(Math.max(0, Math.min(1, duck))));
-    radioV.tick(this.station === "off" ? 0 : lvl);
+    const list = radioSets[this.station];
+    radioV.tick(this.station === "off" || list ? 0 : lvl);
+    if (list) { list.gain.gain.setTargetAtTime(Math.max(0, lvl), ctx.currentTime, 0.25); list.set.tick(lvl > 0.001 && !this.muted); }
   },
   preloadVilla() {
     if (!BROWSER) return;
@@ -993,13 +1012,20 @@ export const sfx = {
   prepareShowSong(id) { villaTrack(id).offset = 0; return !!villaTracks[id].buffer; },
   /** La canción que suena (o sonaría) en la villa: su id del registro. */
   get villaSong() { return VILLA.playlist[villaIndex] || null; },
-  radioStop() { if (radioV && ctx) radioV.stop(); },
+  radioStop() {
+    if (!radioV || !ctx) return;
+    radioV.stop();
+    for (const r of Object.values(radioSets)) { r.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03); r.set.stop(); }
+  },
   /** What the mix is doing right now — for a probe or the console, never logic. */
   get mix() {
     return {
       engine: engineV ? engineV.gain.gain.value : null,
       iceCream: iceCreamV ? iceCreamV.gain.gain.value : null,
-      radio: radioV ? radioV.level : null,
+      radio: radioSets[sfx.station]?.gain.gain.value ?? radioV?.level ?? null,
+      radioSong: radioSets[sfx.station]?.set.song ?? null,
+      radioRecorded: radioSets[sfx.station]?.set.recorded ?? false,
+      djRecorded: djV ? djV.set.recorded : false,
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,
       swell: wavesV?.swell.gain.value ?? 0,
@@ -1047,7 +1073,7 @@ export const sfx = {
       for (const g of [V.motor, V.air.g, V.roll.g, V.rub.g, V.ring.g]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       V.echo?.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
     }
-    if (radioV) radioV.stop();
+    this.radioStop();
   },
   // Has the AudioContext actually unlocked? A one-shot fired before the first
   // gesture is silently dropped by the autoplay policy, so the boot horn needs

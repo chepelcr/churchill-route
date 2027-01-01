@@ -61,7 +61,7 @@ function measureBpm(pcm, rate) {
   return bestLag;
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM });
 const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -75,6 +75,7 @@ const rendered = await page.evaluate(async (seconds) => {
   const res = [];
   for (const id of AUDIO.radio.order) {
     const st = AUDIO.stations[id];
+    if (st.playlist) continue;      // ésas ya son archivos: las graba `tools/orquesta/orquesta.py`
     const pcm = await radio.renderStation(window.OfflineAudioContext, st,
       (ctx) => recipe.seededNoise(ctx), { seconds, gain: (st.level ?? 1) * AUDIO.radio.level });
     res.push({ id, bpm: st.bpm, samples: Array.from(pcm) });

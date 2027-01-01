@@ -514,7 +514,7 @@
     "_fireworks": "La pólvora, como la del nacimiento (`src/game/fireworks.js`), en METROS desde la torre. La octava columna, si está: `core` la tinta del corazón, `riseS` lo que tarda en subir, `lifeS` lo que dura encendida. `ano` escribe `year` en el cielo, para leerlo desde el mar; su radio es la mitad de su ancho. `look`: cuánto alumbra y qué tan de color, para que la noche siga azul y no se tiña todo; y el halo de cada bomba.",
     "fireworks": {
       "inks": { "oro": "#ffc24a", "rojo": "#ff3b4e", "blanco": "#fff1d6", "azul": "#4c8dff", "verde": "#4dff88", "violeta": "#c55cff", "rosa": "#ff5fb4" },
-      "look": { "light": 0.95, "sky": 0.3, "tint": 0.4, "haloR": 3.4, "haloK": 0.32 },
+      "look": { "light": 0.8, "sky": 0.3, "tint": 0.4, "easeS": 0.35, "haloR": 3.4, "haloK": 0.32 },
       "shells": [
         [0.02, "crisantemo", "oro", 31, -23, 74, 34],
         [0.56, "peonia", "rojo", 50, 8, 86, 36],

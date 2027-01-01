@@ -12,9 +12,10 @@ const hash = (n) => { const x = Math.sin(n * 91.7 + 17.3) * 43758.5453; return x
 const between = ([a, b], k) => a + (b - a) * k;
 
 const made = new WeakMap();
-/** CUÁNTO ALUMBRA, si la función no dice (`look`): `light` la fuerza de su luz en la escena y `sky` en el cielo, `tint` qué tan de color es (0 blanca),
+/** CUÁNTO ALUMBRA, si la función no dice (`look`): `light` la fuerza de su luz en la escena y `sky` en el cielo, `tint` qué tan de color es (0 blanca), `easeS` en cuánto
+ *  llega a toda su luz (de golpe, parpadea la escena entera),
  *  `haloR` y `haloK` el resplandor de alrededor, en radios de la bomba. */
-const LOOK = { light: 1, sky: 1, tint: 1, haloR: 5, haloK: 0.8 };
+const LOOK = { light: 1, sky: 1, tint: 1, easeS: 0.05, haloR: 5, haloK: 0.8 };
 /** LA PÓLVORA DE UNA FUNCIÓN: `F` es su data ({ inks, shells, encore, look }), y de ella salen las bombas, los ruidos y la luz.
  *  Cada fila de `shells`: [segundo, tipo, tinta, u, v, alto, radio, { riseS, lifeS, turnDeg, core, quiet }]; lo último no es obligatorio. */
 export function pyro(F) {
@@ -22,7 +23,7 @@ export function pyro(F) {
   return made.get(F);
 }
 function program(F) {
-  const N = F.shells.length, INKS = Object.keys(F.inks), E = F.encore, kinds = E?.kinds || KINDS, rows = [];
+  const look = { ...LOOK, ...F.look }, N = F.shells.length, INKS = Object.keys(F.inks), E = F.encore, kinds = E?.kinds || KINDS, rows = [];
   /** La bomba `i`: { i, t, kind, ink, core, u, v, h, r, rise, turn } en segundos de la función y metros de su marco. */
   function shell(i) {
     if (rows[i]) return rows[i];
@@ -67,10 +68,10 @@ function program(F) {
     for (const s of live(time)) {
       const age = time - s.t;
       if (age < 0) continue;
-      const k = Math.min(1, age / 0.05) * Math.exp(-age * 2.1) * s.r / 22;
+      const up = Math.min(1, age / look.easeS), k = up * up * (3 - 2 * up) * Math.exp(-age * 2.1) * s.r / 22;
       for (let c = 0; c < 3; c++) out[c] = Math.min(1, out[c] + k * parseInt(s.ink.slice(1 + 2 * c, 3 + 2 * c), 16) / 255);
     }
     return out;
   }
-  return { shell, live, sounds, light, look: { ...LOOK, ...F.look } };
+  return { shell, live, sounds, light, look };
 }

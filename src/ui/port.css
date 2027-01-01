@@ -251,6 +251,7 @@
   margin: 0; padding: 0 0 max(6px,1.15cqw); flex-wrap: nowrap; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
   background: transparent; border-bottom: 3px double var(--lrc-lagoon-border);
 }
+.port-wide > .page-head > .btn { flex: none; white-space: nowrap; }
 .port-wide .page-head .page-title { color: var(--lrc-lagoon-text); font: bold clamp(16px,2.8cqw,29px) Georgia,serif; letter-spacing: .08em; }
 .port-wide .page-body.scrolly { padding: 1cqw 0; touch-action: pan-y; }
 .port-wide .page-body.scrolly > .center-stack { margin-top: 0; }

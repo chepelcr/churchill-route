@@ -13,7 +13,11 @@ const errors = [];
 page.on("pageerror", e => { console.error(e); errors.push(e.message); });
 page.setDefaultTimeout(180000);
 const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("churchill_progress_v1")));
-const tap = selector => page.locator(selector).first().tap();
+// la hoja que va en el aire lleva una copia de la página: se cuenta cuando ya cayó
+const tap = async selector => {
+  await page.locator(selector).first().tap();
+  await page.locator(".port-flip").waitFor({ state: "detached" });
+};
 const show = selector => page.locator(selector).first().waitFor({ state: "visible" });
 const shot = async name => {
   console.log(name);
@@ -172,8 +176,9 @@ try {
   await shot("plaza");
   await page.evaluate(() => history.replaceState(null, "", location.pathname + location.search));
   await page.reload();
-  await show('.port-talk[data-step="hello"]');
-  assert.equal(await page.locator(".arrival, .drive-tuning").count(), 0);
+  // con el sello del Faro la bienvenida ya no sale: el juego abre en la portada (`App.jsx → pastEntry`)
+  await show(".title-page");
+  assert.equal(await page.locator(".port-talk, .arrival, .drive-tuning").count(), 0);
   assert.deepEqual(errors, []);
   console.log("OK · invitado, Piri, foto, sello, conducción, ambas salidas, movimiento y regreso");
 } catch (error) {

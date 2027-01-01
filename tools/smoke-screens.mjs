@@ -22,6 +22,10 @@ const CHROME = process.env.PLAYWRIGHT_CHROMIUM
   || "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
 const browser = await chromium.launch({ executablePath: CHROME }).catch(() => chromium.launch());
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+// en una máquina sin tarjeta gráfica el mundo 3D de atrás se come el reloj: SCREENS_LOW=1 lo deja en calidad baja
+if (process.env.SCREENS_LOW) await page.addInitScript(() => {
+  if (!localStorage.getItem("churchill_tuning_v1")) localStorage.setItem("churchill_tuning_v1", '{"resolution":"baja"}');
+});
 const errors = [];
 page.on("pageerror", (e) => errors.push((e.stack || e.message).split("\n").slice(0, 3).join("\n   ")));
 page.on("console", (m) => {
@@ -62,8 +66,9 @@ const click = async (sel, i = 0) => {
   await el.waitFor({ state: "visible", timeout: 30000 });   // holgado: con la máquina ocupada, retirar el aviso de la portada tarda
   await el.click();
   await page.waitForTimeout(520);
+  await page.locator(".port-flip").waitFor({ state: "detached" });   // la hoja que va en el aire lleva una copia de la página
 };
-const report = [];
+const report = { done: [], push(name) { this.done.push(name); console.log(`[screens] ${name}`); }, join(sep) { return this.done.join(sep); }, get length() { return this.done.length; } };
 
 // ---- boot -----------------------------------------------------------------
 // SE ESPERA AL ELEMENTO, no a un reloj: en una máquina cargada el arranque tarda más y la prueba miraba antes
@@ -229,7 +234,32 @@ for (let i = 0; i < 4; i++) {
     fail("settings: las opciones deben ir directamente sobre el papel");
   }
 }
-await click("#settings-tab-sound");
+// LA HOJA SE PASA Y NO DEJA NADA: hay una copia girando mientras cambia la página, y al terminar se fue
+const flipped = await page.evaluate(async () => {
+  document.querySelector("#settings-tab-sound").click();
+  const turning = !!document.querySelector(".port-flip .port-turning .port-half");
+  await new Promise((done) => setTimeout(done, 900));
+  return { turning, left: document.querySelectorAll(".port-flip").length, clip: document.querySelector(".port-scene").style.clipPath };
+});
+if (!flipped.turning || flipped.left || flipped.clip) fail("settings: la hoja no pasa de página o deja su copia encima " + JSON.stringify(flipped));
+// CON LA MUESCA DEL TELÉFONO la cabecera y las pestañas siguen adentro del papel
+const notch = await page.context().newCDPSession(page);
+for (const [width, height, insets] of [[844, 390, { top: 0, left: 59, right: 59, bottom: 21 }], [360, 640, { top: 47, left: 0, right: 0, bottom: 34 }]]) {
+  await notch.send("Emulation.setSafeAreaInsetsOverride", { insets });
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(200);
+  const out = await page.evaluate(() => {
+    const sheet = document.querySelector(".port-wide").getBoundingClientRect();
+    return [".page-head", ".page-head .btn", ".settings-credits", ".avatar-tabs-bar", ".avatar-tab:last-child", ".station-pick .btn:last-child"].filter((sel) => {
+      const q = document.querySelector(".port-wide " + sel).getBoundingClientRect();
+      return q.left < sheet.left + 3 || q.right > sheet.right - 3 || q.top < sheet.top + 3;
+    });
+  });
+  if (out.length) fail(`settings: se sale del pasaporte a ${width}x${height}: ${out.join(", ")}`);
+}
+await notch.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.waitForTimeout(200);
 const stationLayout = await page.locator(".station-row").evaluate((row) => {
   const labelBottom = Math.max(...Array.from(row.querySelectorAll("span.set-lbl, span.set-desc"), (s) => s.getBoundingClientRect().bottom));
   const buttons = Array.from(row.querySelectorAll(".station-pick button"), (b) => b.getBoundingClientRect());
@@ -392,7 +422,7 @@ report.push("over");
 // está guardado (`progression.json → railway`): el menú sale con cuatro tarjetas, y con `?tren` se recorre
 await page.reload({ waitUntil: "load" }); await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 if (await count(".modes .mode") !== 4) fail("title: tenían que salir cuatro modos, sin el tren");
-await page.goto(new URL("?tren", url).href, { waitUntil: "load" });
+await page.goto(new URL("?tren#inicio", url).href, { waitUntil: "load" });
 await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 await click('[data-mode="pacific-railway"]', 0);
 await page.waitForTimeout(900);

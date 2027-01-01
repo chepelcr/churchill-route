@@ -1046,8 +1046,6 @@ export const sfx = {
   // Has the AudioContext actually unlocked? A one-shot fired before the first
   // gesture is silently dropped by the autoplay policy, so the boot horn needs
   // to know whether to arm itself for the next tap instead.
-  /** Hay audio, encendido, y el navegador todavía no lo deja sonar: falta el primer toque. */
-  get locked() { return !this.muted && !this.ready && !!(window.AudioContext || window.webkitAudioContext); },
   get ready() { return !!ctx && ctx.state === "running"; },
   // the OS/browser suspends the context in the background; revive it
   resume() {

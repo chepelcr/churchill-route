@@ -19,7 +19,7 @@ import { sunShadow } from "./shadows.js";
 import { queueOverLike } from "./bodies.js";
 import { registerLampSource } from "./nightlights.js";
 import { holyFamily, nativity, parkSpeaker, placeNativityPeople } from "./nativity.js";
-import { sink3d } from "../sink3d.js";
+import { eye3d, sink3d } from "../sink3d.js";
 import { yearStrokes, yearWidth } from "../../domain/yearDigits.js";
 import { blocksRide, box, riding } from "../rideSight.js";
 
@@ -445,6 +445,9 @@ const only = (R, off) => { const Q = { ...R }; for (const k of off) if (Q[k]) Q[
 const quiet = new WeakMap();
 const resident = (item) => W.tileResident(item.x, item.y) && (item.last || item.dx == null || W.tileResident(item.x + Math.cos(item.angle) * item.dx * PX_PER_M, item.y + Math.sin(item.angle) * item.dx * PX_PER_M));
 
+// EL AÑO SE LEE DE LOS DOS LADOS: se voltea cuando la cámara pasa por su canto, que es cuando no se nota
+const seenFromBehind = ({ x, y, angle }) => { const E = eye3d(); return !!E && (E.y - y) * Math.cos(angle) < (E.x - x) * Math.sin(angle); };
+
 export function drawSeasonFixtures(fixtures) {
   const active = !!villa();
   for (const item of fixtures) {
@@ -464,10 +467,11 @@ export function drawSeasonFixtures(fixtures) {
         if (!W.tileResident(item.x, item.y)) return;
         sink.fixedRig(`season:${item.season}:${item.id}`, item, PX_PER_M, pavilion);
       }
-      const R = makeRig(ctx, item.x, item.y, item.angle, PX_PER_M, state.cam, "cam", M.shade, item.heightM + 0.5);
+      const angle = item.angle + (item.kind === "year-sign" && seenFromBehind(item) ? Math.PI : 0);
+      const R = makeRig(ctx, item.x, item.y, angle, PX_PER_M, state.cam, "cam", M.shade, item.heightM + 0.5);
       if (QUIET.has(item.kind) && sink?.fixedRig && resident(item)) {
         let place = quiet.get(item);
-        if (place?.active !== active) quiet.set(item, place = { x: item.x, y: item.y, angle: item.angle, active });
+        if (place?.active !== active || place.angle !== angle) quiet.set(item, place = { x: item.x, y: item.y, angle, active });
         sink.fixedRig(`season:${item.season}:${item.id}`, place, PX_PER_M, (Q) => recipes[item.kind](only(Q, GLOW), item));
         recipes[item.kind](only(R, SOLID), item);
       } else recipes[item.kind](R, item);

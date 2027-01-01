@@ -101,7 +101,7 @@ function motionOf(pe, look, facing) {
   return {
     x: pe.x, y: pe.y, facing, baseM: look.baseM || 0, scale: Number(pe.scale || 1),
     seated: !!look.seat || !!look.chair, chair: look.avatar.wheelchair.enabled ? look.avatar.wheelchair : null,
-    arms: look.dance || (look.raised ? "raised" : look.wave ? "wave" : look.phone ? "phone" : look.carry ? "carry" : look.seat ? "type" : null),
+    arms: look.dance || (look.raised ? "raised" : look.greet ? "greet" : look.wave ? "wave" : look.phone ? "phone" : look.carry ? "carry" : look.seat ? "type" : null),
     jump: look.jump || 0, ph: pe.ph || 0,
     rod: look.rod ? { ink: look.rod, toward: Math.atan2(pe.ny || 0, pe.nx || 1) } : null,
     carry: look.carry || null,
@@ -189,7 +189,7 @@ export function paintPerson3d(pe, look = {}) {
   // su cuadro se compone, la figura de cajas de abajo. La caña del muellero es del juego y va encima
   // los brazos de su papel —en alto quien celebra, saludando la clienta, al teléfono, cargando, tecleando— y el
   // brinco de quien celebra, en el sprite igual que en 3D (`motionOf`)
-  const arms = look.dance || (look.raised ? "raised" : look.wave ? "wave" : look.phone ? "phone" : look.carry ? "carry" : look.seat ? "type" : null);
+  const arms = look.dance || (look.raised ? "raised" : look.greet ? "greet" : look.wave ? "wave" : look.phone ? "phone" : look.carry ? "carry" : look.seat ? "type" : null);
   const hop = look.jump ? Math.abs(Math.sin(ph * S.jumpRate)) * look.jump : 0;
   if (look.avatar && paintAvatarSprite(ctx, look.avatar, {
     x, y, facing: a, lean: L, floorZ: floorZ + hop, heightM: S.topM * k, ppm, ph, arms,

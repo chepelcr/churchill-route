@@ -119,9 +119,11 @@ export function stairPose(walk, top, zoom) {
 }
 
 // Tanto la foto del jugador como el diálogo de Piri se sitúan fuera de la linterna.
-export function balconyPortrait() {
+export const balconyPortrait = () => balconySpot(FARO.lantern.exitDeg + 11.25);
+/** Un punto del balcón a `deg` grados de la puerta de la torre, mirando hacia afuera. */
+export function balconySpot(deg) {
   // A medio tramo entre dos postes de la baranda para que el retrato quede despejado.
-  const angle = FARO.lantern.exitDeg * Math.PI / 180 + Math.PI / 16;
+  const angle = deg * Math.PI / 180;
   const r = FARO.lantern.rM + .55;
   const [x, y] = fromFaro(Math.cos(angle) * r, Math.sin(angle) * r);
   const z = level() + FLOOR_M;

@@ -17,7 +17,8 @@ import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { nativityHeight } from "../domain/nativity.js";
 import { glide } from "../render/cameras/villaTour.js";
 import { reliefAt } from "../render/centroRelief.js";
-import { holdSky, releaseSky } from "./daynight.js";
+import { holdSky, releaseSky, setDayCycle, windSky } from "./daynight.js";
+import { balconySpot, inviteToDrive } from "./faroWalk.js";
 import { parade } from "./villa.js";
 import { sfx } from "./audio.js";
 import { pyro } from "./fireworks.js";
@@ -59,17 +60,36 @@ function markSeen() {
   try { localStorage.setItem(plan.key, edition); } catch { /* modo privado */ }
 }
 /** La que sigue sola al entrar: la primera abierta que no se ha visto. */
-// el Año Nuevo sale solo en sus dos días; después, cuando uno lo pide
-const nextPlan = () => Object.values(PLANS).find((plan) => (plan === PLANS.ano ? newYearOpening() : plan.open()) && !showSeen(plan)) || null;
-/** Al abrir el juego va primero la función de Año Nuevo: en sus días, a quien no la ha visto. */
-export const opensWithNewYear = () => newYearOpening() && !showSeen(PLANS.ano);
-/** El primer toque de quien abrió el juego directo en la función: el navegador no deja sonar nada antes. */
-export function tapShow() {
-  const S = state.nativityShow;
-  if (!S?.needsTap) return;
-  S.needsTap = false; S.tapped = true; S.t = 0;
-  sfx.resume();
-  sfx.prepareShowSong(S.plan.show.song);
+// sola sale nada más la del nacimiento: a la de Año Nuevo invitan Piri (`nightfall`) y la portada
+const nextPlan = () => (nativityOpen() && !showSeen(PLANS.nacimiento) ? PLANS.nacimiento : null);
+/** ¿Se invita al Año Nuevo? En sus días (`newYearShow.opensUntil`), a quien no lo ha visto. */
+export const invitesNewYear = () => newYearOpening() && !showSeen(PLANS.ano);
+/** DEL SELLO DEL FARO A LA FIESTA: la cámara se abre sobre la torre, el cielo atardece hasta que es de noche y Piri avisa que se
+ *  acerca el Año Nuevo (`newYearShow.dusk`). Devuelve false si no toca: sigue lo de siempre. */
+export function nightfall(walk) {
+  if (!invitesNewYear()) return false;
+  inviteToDrive(walk);
+  walk.greeting = "dusk"; walk.dusk = 0;
+  const D = PLANS.ano.show.dusk;
+  setDayCycle(true, D.sky[0], PLANS.ano.show.sky.moon);
+  sfx.prepareShowSong(PLANS.ano.show.song);
+  return true;
+}
+function darken(walk, dt) {
+  const D = PLANS.ano.show.dusk, k = clamp01((walk.dusk += dt) / D.s);
+  windSky(D.sky[0] + (D.sky[1] - D.sky[0]) * k * k * (3 - 2 * k));
+}
+/** Dónde está la cámara mientras anochece, o null cuando ya le toca a Piri. */
+export function duskPose(walk) {
+  const D = PLANS.ano.show.dusk, f = walk.greeting === "dusk" && walk.dusk < D.s && W.landmarkById("faro");
+  if (!f) return null;
+  const t = walk.dusk / D.s, [u, v, h, au, av, ah, fovDeg] = D.from.map((a, i) => a + (D.to[i] - a) * t), base = W.groundZAt(f.x, f.y);
+  return { eye: [f.x + u * ppm, f.y + v * ppm, base + h], aim: [f.x + au * ppm, f.y + av * ppm, base + ah], up: [0, 0, 1], fovDeg, free: 1, cut: true };
+}
+/** «¡Vamos a verlo!»: la función, y al volver Piri sigue con el manejo. */
+export function acceptNightfall(walk) {
+  walk.greeting = "drive"; walk.partied = true;
+  startNativity(false, PLANS.ano);
 }
 
 // ---- las campanas: se oyen igual en todo el puerto, manejando, a pie o en un menú -------------------------------
@@ -203,13 +223,20 @@ export function showFireworks() {
   return { time: stageTime(), fire: pyro(show().fireworks), place: (u, v, h) => [at.x / ppm + u * c - v * s, base + h, at.y / ppm + u * s + v * c] };
 }
 const guest = {};
-/** Tu personaje en la escena: { owner, x, y, facing, baseM }, mirando a la cámara, o null. */
+/** Tu personaje en la escena: { owner, x, y, facing, baseM, arms, mood, ph }, o null. En el Año Nuevo está en el mirador del Faro toda la
+ *  función, saludando (`newYearShow.hero`); para la foto, junto al Niño o frente al año en luces, mirando a la cámara. */
 export function showGuest() {
-  const S = state.nativityShow, at = S?.photo && showOnStage() && placeAt(stageTime()), SHOW = show();
+  const S = state.nativityShow, at = S && showOnStage() && placeAt(stageTime()), SHOW = show();
   if (!at) return null;
+  if (!S.photo) {
+    const H = SHOW.hero;
+    if (!H) return null;
+    const time = stageTime(), { x, y, ang, floor } = balconySpot(H.deg);
+    return { owner: guest, x, y, facing: ang, baseM: floor, arms: H.arms.findLast(([from]) => from <= time)[1], mood: "joy", ph: time * 4 };
+  }
   const c = Math.cos(at.angle), s = Math.sin(at.angle), [u, v] = SHOW.photo.spot, [eu, ev] = SHOW.photo.view;
   const du = (eu - u) * 0.6, dv = ev - v;
-  return { owner: guest, x: at.x + (u * c - v * s) * ppm, y: at.y + (u * s + v * c) * ppm, facing: Math.atan2(du * s + dv * c, du * c - dv * s),  baseM: SHOW.family?.plinthM[2] ?? 0 };
+  return { owner: guest, x: at.x + (u * c - v * s) * ppm, y: at.y + (u * s + v * c) * ppm, facing: Math.atan2(du * s + dv * c, du * c - dv * s),  baseM: SHOW.family?.plinthM[2] ?? 0, mood: "happy" };
 }
 
 export const showOwnsFrame = () => !!state.nativityShow && state.nativityShow.phase !== "bells" && state.nativityShow.phase !== "open";
@@ -290,6 +317,7 @@ function advance(S, dt) {
 export function updateNativityShow(dt) {
   const S = state.nativityShow;
   if (!S) {
+    if (state.parkWalk?.greeting === "dusk") darken(state.parkWalk, dt);
     if (entry && state.parkWalk?.greeting) entry = null;   // primero la bienvenida de Piri: la función queda en su botón
     if (!entry || !canWatch(entry.plan ?? undefined)) return;
     entry.wait -= dt;
@@ -324,10 +352,6 @@ export function updateNativityShow(dt) {
         S.cover = false; S.curtain = 1;
         S.phase = "leave"; S.t = SHOW.fadeS; break;
       }
-      // sin un toque no suena nada, y la función es su canción: se espera en la pantalla de carga
-      if (S.ready && sfx.locked && !S.tapped) { S.needsTap = true; break; }
-      if (S.tapped && !S.skip && !sfx.prepareShowSong(SHOW.song) && S.t < SHOW.loadMaxS) break;
-      S.needsTap = false;
       // la canción se toca fuera de línea mientras tanto; si no llega, la función va sin ella
       if (S.ready && (sfx.prepareShowSong(SHOW.song) || S.premiere || S.t > SHOW.loadMaxS || !sfx.ready)) { S.probe = null; if (S.skip) toTheEnd(S); else { S.phase = "show"; S.t = 0; } }
       break;

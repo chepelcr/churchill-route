@@ -27,12 +27,13 @@ export function capturePhoto(photo, canvas, place = "mora") {
   delete photo.failedBlob;
   let done;
   photo.ready = new Promise(resolve => { done = resolve; });
-  const fail = () => { photo.status = "failed"; done(null); };
+  const fail = () => { photo.status = "failed"; photo.show?.(null); done(null); };
   const subject = photo.subject;
   try {
     canvas.toBlob(blob => {
       if (!blob) return fail();
       const row = { date: photo.date ?? Date.now(), blob, subject, place, stamp: photo.stamp };
+      photo.show?.(row);
       album("readwrite", store => store.add(row))
         .then(() => { photo.status = "saved"; done(row); }, () => { photo.failedBlob = blob; fail(); });
     }, "image/jpeg", 0.94);

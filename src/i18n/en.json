@@ -1099,6 +1099,9 @@
   "realm.historia": "Story",
   "realm.historia.loading": "Walking to the Lighthouse…",
   "reward.go.faro": "Go to the Lighthouse",
-  "newyear.tap": "▶ Tap to start",
-  "newyear.next": "Continue"
+  "port.dusk": "You got the lighthouse stamp, {name}!",
+  "port.dusk.note": "And look, night has fallen. New Year is almost here! In the Port we welcome it right here, with music and fireworks.",
+  "port.dusk.go": "Let's watch!",
+  "port.newyear": "Happy New Year, {name}!",
+  "port.newyear.note": "Let's start it right: I'll teach you to drive in 2D and deliver your first churchill."
 }

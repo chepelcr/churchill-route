@@ -4,7 +4,7 @@
   "source": {
     "_note": "De dónde sale la persona: el paquete compartido con Tsuru Account, que viaja en `vendor/`. `tests/test_avatars.py` compara su versión y el SHA-256 de su catálogo con éstos, así que traer otro paquete es una decisión y no un accidente (ver src/avatar/ORIGEN.md). Las medidas del cuerpo, el paso, la silla y los trajes son suyas (`TUNING`); aquí queda lo que es del juego.",
     "repo": "chepelcr/tsuru-design-system",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "catalogSha256": "ebfa1352a45cdcf395be84eb37edf469be6919a886d695213be6fad0903d2acf"
   },
   "random": {
@@ -306,6 +306,15 @@
         ]
       }
     }
+  },
+  "moods": {
+    "_note": "LAS CARAS (`people.js → lookFor`): de cada guardarropa, qué fracción de su gente sonríe con los labios juntos (`happy`) y cuál se ríe con los ojos cerrados y los dientes (`joy`); el resto va seria. `todos`, los que no están aquí. El dibujo es del paquete (`compose.ts → drawMouth`).",
+    "todos": { "happy": 0.55, "joy": 0.05 },
+    "feria": { "happy": 0.5, "joy": 0.45 },
+    "fiesta": { "happy": 0.4, "joy": 0.6 },
+    "aficion": { "happy": 0.45, "joy": 0.35 },
+    "playa": { "happy": 0.65, "joy": 0.15 },
+    "vendedora": { "happy": 1 }
   },
   "wardrobes": {
     "_note": "LOS GUARDARROPAS: con qué se viste la gente según lo que hace. Cada uno pisa los pesos de `random` que nombra (lo demás queda igual) y `pool` dice cuántas personas DISTINTAS tiene: una persona del puerto se elige de ese grupo por su identidad, así dos que se cruzan casi nunca se repiten y el caché de modelos 3D no se desborda tallando una por peatón. Cada tipo de `src/game/npcTypes.json` nombra el suyo (`wardrobe`).",

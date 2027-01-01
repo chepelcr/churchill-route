@@ -120,6 +120,9 @@ export function forceStorm({ ramp = false, severity = null, hold = false } = {})
   state.weather = "storm";
 }
 
+/** El reloj del día puesto en `at` (0..1), sin anunciarlo: el anochecer a la vista. */
+export function windSky(at) { cycle.t = at * DAY_SECONDS; apply(true); }
+
 /** El cielo prestado: `at` y `moon` por lo que dure una cinemática, despejado. `releaseSky` lo deja como estaba. */
 let lent = null;
 export function holdSky(at, moon) {

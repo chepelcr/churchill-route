@@ -3279,6 +3279,8 @@
     "maxSteps": 14
   },
   "person3d": {
+    "_hostLight": "LA LUZ DE PIRI cuando habla de noche: a `outM` metros delante de la cara y a `heightM` del piso, con alcance `rM`, tinta `ink` y fuerza `k`.",
+    "hostLight": { "outM": 1.5, "heightM": 3, "rM": 4, "ink": "#ffe2ba", "k": 0.9 },
     "_note": "LA GENTE EN 3D (`c2d/people3d.js`), igual que el DJ de la feria: piernas, torso con la camisa de su color, cabeza y pelo, levantados con la perspectiva de la casa. Medidas en METROS y exageradas a propósito como lo estaba el dibujo plano (unos hombros de 1,6 m): a la distancia de juego una persona de verdad mide cinco píxeles. `topM` es la estatura sobre la que se reparte el tope de la perspectiva.",
     "topM": 3.2,
     "legsM": [1.1, 0.75, 0.9],

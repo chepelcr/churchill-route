@@ -12,6 +12,8 @@ import path from "node:path";
 import { onboard } from "../lib/onboarded.mjs";
 
 const [dest, from = "0", to = "32", width = "1080", url = "http://localhost:8799/"] = process.argv.slice(2), FPS = 30, DT = 1000 / FPS, ANO = !!process.env.ANO;
+// CADA=60: uno de cada sesenta, para revisar la función sin grabarla entera (y cargando a las carreras)
+const each = +(process.env.CADA || 1);
 fs.mkdirSync(dest, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
 const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: +width / 540, locale: "es-CR", timezoneId: "America/Costa_Rica" });
@@ -37,7 +39,7 @@ await page.goto(url + (ANO ? "?ano" : "?qr=feliz-navidad&nacimiento"), { waitUnt
 let s = {}, was;
 for (;;) {
   // cargando detrás del telón sólo importa el tiempo: pasos largos, menos cuadros que pintar
-  await step(s.phase === "load" || s.screen !== "playing" ? 700 : 150); s = await look();
+  await step(s.phase === "load" || s.screen !== "playing" ? (each > 1 ? 3000 : 700) : 150); s = await look();
   if (ANO && s.screen === "title") await page.evaluate(() => document.querySelector(".nativity-notice .btn.gold")?.click());
   const now = s.screen + " " + s.phase;
   if (now !== was) console.log(was = now, secs());
@@ -47,8 +49,6 @@ for (;;) {
 }
 await page.addStyleTag({ content: ".nativity-skip,.nativity-stay{display:none}" });
 const first = Math.round(+from * FPS), last = Math.round(+to * FPS);
-// CADA=60: uno de cada sesenta, para revisar la función sin grabarla entera
-const each = +(process.env.CADA || 1);
 for (let n = first - 2; n < last; n += n < first ? 1 : each) {
   // el tramo entra en su segundo, y las luces de la villa van con la función: los tramos empatan
   await page.evaluate((t) => { const st = window.Game.state; if (st.nativityShow) st.nativityShow.time = t; st.villaClock = 100 + t; }, Math.max(0, (n - 1) / FPS));

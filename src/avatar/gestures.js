@@ -17,15 +17,35 @@ function turn(rot, i, x, y, z) {
   rot[i + 2] = z;
 }
 
-// El codo sale hacia el costado. La palma mira al frente y el saludo
-// oscila de lado a lado desde el codo, con un pequeño retraso de la muñeca.
-function wave(rot, phase) {
-  const a = arms[0], beat = phase * WAVE_RATE;
-  turn(rot, a.shoulder, -.18, 0, 0);
-  turn(rot, a.upper, -1.56, 0, .36);
-  turn(rot, a.lower, -1.09 + .23 * Math.sin(beat), -1.08, 0);
-  turn(rot, a.hand, 0, -.46, .13 * Math.sin(beat - .55));
-  curlHand(rot, "R", .02);
+const SPINE = 3 * BONES.indexOf("spine"), HEAD = 3 * BONES.indexOf("head");
+const ease = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+
+// EL SALUDO. El codo queda abajo, al lado del cuerpo, y la mano a la altura de la cara con la palma al frente: oscila el
+// antebrazo, la muñeca llega tarde y el cuerpo se ladea un poquito hacia la mano. `k` va del brazo suelto (0) al saludo (1).
+function wave(rot, phase, k = 1) {
+  const a = arms[0], beat = phase * WAVE_RATE, sway = Math.sin(beat), late = Math.sin(beat - .75);
+  // al subir, primero se dobla el codo y después se abre el brazo: derecho hacia el lado parecía un aspa
+  const bend = Math.min(1, k * 1.9), open = Math.max(0, k * 1.25 - .25);
+  const to = (i, x, y, z, n = k) => turn(rot, i, rot[i] + (x - rot[i]) * n, rot[i + 1] + (y - rot[i + 1]) * n, rot[i + 2] + (z - rot[i + 2]) * n);
+  to(a.shoulder, -.12, 0, 0);
+  to(a.upper, -.98 - .05 * sway, 0, .4, open);
+  to(a.lower, -1.8 + .26 * sway, -1.5, 0, bend);
+  to(a.hand, 0, -.05, .24 * late, bend);
+  rot[SPINE] += -.035 * k;
+  rot[HEAD] += k * (.09 + .025 * late);
+  curlHand(rot, "R", .3 - .26 * k);
+}
+
+/** SALUDAR COMO ALGUIEN QUE TE ESTABA ESPERANDO: levanta la mano, la mueve unas cuantas veces, la baja y al rato vuelve. */
+export const GREET = { cycleS: 6.4, riseS: .55, waveS: 3.1, restRate: 4 };
+/** La cara de quien saluda así: se ríe con la mano arriba y después se queda sonriendo. */
+export const greetMood = (ph) => ((ph / GREET.restRate) % GREET.cycleS < GREET.riseS + GREET.waveS ? "joy" : "happy");
+function greet(rot, ph) {
+  const t = (ph / GREET.restRate) % GREET.cycleS, { riseS: up, waveS: hold } = GREET;
+  const k = ease(t / up) * (1 - ease((t - up - hold) / (up * 1.25)));
+  if (k > 0) wave(rot, (t - up) * 9.2 / WAVE_RATE, k);
+  // al bajar la mano asiente una vez
+  rot[HEAD + 2] -= .1 * Math.sin(Math.PI * ease((t - up - hold) / .9)) ** 2;
 }
 
 const legs = ["R", "L"].map(side => ({
@@ -69,6 +89,7 @@ export function gesturePose(pose, { arms: action, ph = 0, rider, steps }, rig) {
   const { rot } = pose;
   if (steps && !rider) stepPose(pose, rig, steps);
   if (action === "wave") return wave(rot, ph);
+  if (action === "greet") return greet(rot, ph);
   if (rider?.armLift == null || !rider.seated) return;
   const k = rider.armLift;
   for (const a of arms) {

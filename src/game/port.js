@@ -16,6 +16,7 @@ export function localBook() {
 // desde fuera del balcón. El personaje jugable nunca se mueve del descansillo.
 function souvenir(item, date) {
   const photo = { pending: true, date, stamp: item.id, subject: !!state.parkWalk };
+  photo.shown = new Promise((show) => { photo.show = show; });   // la hoja la enseña sin esperar a que se guarde
   const walk = state.parkWalk;
   if (walk && item.id === FARO_DESTINATION) {
     const { x, y, ang, z: h, floor } = balconyPortrait();

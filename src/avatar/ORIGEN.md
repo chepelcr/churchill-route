@@ -19,16 +19,15 @@ alguien dibuja.
 
 ## El paquete viaja en el repositorio
 
-`vendor/tsuru-design-system-0.6.0.tgz` es lo que sale de `pnpm pack` en `chepelcr/tsuru-design-system`. GitHub Packages pide un
+`vendor/tsuru-design-system-0.7.0.tgz` es lo que sale de `pnpm pack` en `chepelcr/tsuru-design-system`. GitHub Packages pide un
 token hasta para un paquete público, y así el juego se arma en cualquier lado sin él. El catálogo tiene el SHA-256
 `ebfa1352a45cdcf395be84eb37edf469be6919a886d695213be6fad0903d2acf`, fijado con la versión en `avatars.json → source`.
 
 ## Para traer uno nuevo
 
-El juego aplica `patches/avatar-pose.patch` con pnpm. Añade la llamada opcional a
-`adjustPose` después del paso y antes de que las manos sujeten objetos. Los gestos
-de Piri y de la feria viven en `gestures.js`. Al actualizar el paquete, comprobar
-si la capa ya ofrece ese punto de extensión y retirar el parche cuando lo haga.
+La capa 3D llama a `adjustPose` (si se le pasa) después del paso y antes de que las manos sujeten objetos: ahí entran los
+gestos del juego (`gestures.js`: el saludo, los brazos en la feria, las gradas). Hasta la 0.6.0 era un parche de pnpm; desde la
+0.7.0 es del paquete, igual que `mood` (`happy` sonríe, `joy` se ríe con los ojos cerrados), que el juego pone al vestir a alguien.
 
 1. En el paquete: el cambio, `pnpm test && pnpm build`, subir la versión y `pnpm pack`.
 2. Aquí: copiar el `.tgz` a `vendor/` con su versión, `pnpm add ./vendor/tsuru-design-system-<versión>.tgz`, y actualizar

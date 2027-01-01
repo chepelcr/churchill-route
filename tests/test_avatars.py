@@ -153,6 +153,12 @@ class TheWardrobes(unittest.TestCase):
         self.ids = {slot: {e["id"] for e in rows} for slot, rows in self.cat["slots"].items()}
         self.wardrobes = notes_out(self.reg["wardrobes"])
 
+    def test_moods_are_fractions_of_a_known_wardrobe(self):
+        for name, mood in notes_out(self.reg["moods"]).items():
+            self.assertIn(name, {"todos", *self.wardrobes})
+            self.assertLessEqual(set(mood), {"happy", "joy"})
+            self.assertLessEqual(sum(mood.values()), 1)
+
     def test_there_is_a_port_wardrobe(self):
         self.assertIn("puerto", self.wardrobes, "el guardarropa por omisión de la gente del puerto")
 

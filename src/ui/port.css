@@ -35,11 +35,12 @@
 /* La tapa y la hoja de identidad son las dos caras de la misma pieza.
    El eje se queda en el lomo mientras el libro se centra al abrirse. */
 .port-book {
-  --port-opening: 1.1s;
-  --port-hold: .42s;
-  --port-ink-start: calc(var(--port-hold) + var(--port-opening) + .06s);
-  /* La foto y el premio aparecen al tocar la tinta el papel (65% de port-ink). */
-  --port-ink-duration: .46s;
+  --port-opening: .6s;
+  --port-hold: .05s;
+  --port-ink-start: calc(var(--port-hold) + var(--port-opening) - .1s);
+  /* La foto ya está en la hoja cuando el libro se abre y el premio sale al tocar la tinta el papel (65% de port-ink):
+     del último escalón al sello pasa menos de un segundo. */
+  --port-ink-duration: .36s;
   --port-impact: calc(var(--port-ink-start) + var(--port-ink-duration) * .65);
   width: min(96vw, 930px); max-width: none; max-height: 98dvh; margin: auto;
   background: transparent; border: none; padding: 4px 0; overflow: visible;
@@ -161,7 +162,7 @@
 .port-book[data-award=true] .port-leaf, .port-book[data-award=true] .port-spread { animation-delay: var(--port-hold); }
 .port-print.fresh { animation: port-ink var(--port-ink-duration) var(--port-ink-start) cubic-bezier(.48,.01,.82,.4) both; }
 @media (prefers-reduced-motion: no-preference) {
-  .port-memory[data-fresh=true] img { animation: port-develop 1.1s var(--port-impact) ease-in-out both; }
+  .port-memory[data-fresh=true] img { animation: port-develop .3s calc(var(--port-hold) + var(--port-opening) * .5) ease-out both; }
 }
 @keyframes port-develop { from { opacity: 0; } to { opacity: 1; } }
 .port-win { animation: port-pay .26s var(--port-impact) ease-out both; }

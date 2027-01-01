@@ -1,6 +1,6 @@
 // El perfil, la persona a pie y quien se monta pueden llevar ropa distinta.
 // Cada combinación tiene su propia entrada en la caché de Tsuru.
-import { modelFor, modelNow, prefetchModel } from "./index.js";
+import { inMood, modelFor, modelNow, prefetchModel } from "./index.js";
 import { dressForVilla } from "./holiday.js";
 
 function looks(player, gear) {
@@ -11,7 +11,10 @@ function looks(player, gear) {
 }
 
 export function preloadPlayer(player, gear) {
-  for (const look of looks(player, gear)) prefetchModel(look);
+  const all = looks(player, gear);
+  for (const look of all) prefetchModel(look);
+  // y sus caras contentas, al final: la de la foto del sello y la de la función, que si no se tallan en el cuadro en que salen
+  for (const mood of ["happy", "joy"]) for (const look of all) prefetchModel(inMood(look, mood));
 }
 
 export function playerReady(player, gear) {

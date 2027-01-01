@@ -20,8 +20,23 @@ export function lookFor(wardrobe, identity) {
   const slot = seedOf(String(identity ?? 0)) % pool;
   const key = `${id}:${slot}`;
   let look = looks.get(key);
-  if (!look) { look = randomAvatar(key, id); looks.set(key, look); }
+  if (!look) { look = inMood(randomAvatar(key, id), moodOf(id, slot)); looks.set(key, look); }
   return look;
+}
+
+/** La cara de cada quien, fija como su ropa: cuántos sonríen y cuántos se ríen lo dice su guardarropa (`moods`: fracciones). */
+function moodOf(id, slot) {
+  const { happy = 0, joy = 0 } = AVATARS.moods[id] || AVATARS.moods.todos, k = (slot * 0.61803398875 + 0.13) % 1;
+  return k < joy ? "joy" : k < joy + happy ? "happy" : null;
+}
+const moody = new WeakMap();
+/** El mismo aspecto con esa cara (`happy` sonríe, `joy` se ríe; null, seria). Siempre el mismo objeto para la misma pareja. */
+export function inMood(look, mood) {
+  if (!look || (look.mood || null) === (mood || null)) return look;
+  let faces = moody.get(look);
+  if (!faces) moody.set(look, (faces = {}));
+  if (!mood) { const { mood: _, ...plain } = look; return (faces.plain ??= plain); }
+  return (faces[mood] ??= { ...look, mood });
 }
 
 /** La identidad de una persona del juego: lo que tenga de estable, en ese orden. */

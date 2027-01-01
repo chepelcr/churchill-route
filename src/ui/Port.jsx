@@ -4,6 +4,7 @@ import { state } from "../game/state.js";
 import { getPhoto } from "../game/photos.js";
 import { usePhotoUrl } from "./usePhotoUrl.js";
 import { localBook } from "../game/port.js";
+import { acceptNightfall, duskPose } from "../game/nativityShow.js";
 import { achievements, earned, levelOf, levelSize, stamps } from "../domain/port.js";
 import { AvatarHead } from "./avatar/PixelAvatar.jsx";
 import CoinIcon from "./CoinIcon.jsx";
@@ -34,22 +35,23 @@ export function PassportIcon() {
 
 export function Greeting({ onDrive, onClose }) {
   const t = useT(), walk = state.parkWalk;
-  const driving = walk.greeting === "drive";
+  const driving = walk.greeting === "drive", dusk = walk.greeting === "dusk";
   const returned = earned(localBook(), "faro");
   const follow = () => {
     walk.greeting = null;
     walk.actor.ang = walk.cameraFacing;
   };
+  if (dusk && duskPose(walk)) return null;   // primero se ve anochecer
   return <section className="port-talk" role="dialog" aria-labelledby="port-hello" data-step={walk.greeting}>
     <span className="port-speaker">{t("port.host")}</span>
     <div className="port-words">
-      <h2 id="port-hello">{t(driving ? "port.success" : "port.hello", { name: state.player?.name })}</h2>
-      <p>{t(driving ? "port.lesson" : walk.revisit ? "port.revisit" : returned ? "port.return" : "port.invite")}</p>
+      <h2 id="port-hello">{t(dusk ? "port.dusk" : driving ? (walk.partied ? "port.newyear" : "port.success") : "port.hello", { name: state.player?.name })}</h2>
+      <p>{t(dusk ? "port.dusk.note" : driving ? (walk.partied ? "port.newyear.note" : "port.lesson") : walk.revisit ? "port.revisit" : returned ? "port.return" : "port.invite")}</p>
     </div>
     <div className="port-decide">
-      <button className="btn gold" onClick={driving ? onDrive : follow}>{t(driving ? "port.drive" : returned && !walk.revisit ? "port.walk" : "port.start")}</button>
+      <button className="btn gold" onClick={dusk ? () => acceptNightfall(walk) : driving ? onDrive : follow}>{t(dusk ? "port.dusk.go" : driving ? "port.drive" : returned && !walk.revisit ? "port.walk" : "port.start")}</button>
     </div>
-    {!driving && <button className="port-close" aria-label={t("port.home")} title={t("port.home")} onClick={onClose}>×</button>}
+    {!driving && !dusk && <button className="port-close" aria-label={t("port.home")} title={t("port.home")} onClick={onClose}>×</button>}
   </section>;
 }
 
@@ -121,13 +123,11 @@ function VisitPrint({ item, date, fresh }) {
   const url = usePhotoUrl(photo);
   useEffect(() => {
     let active = true;
-    // En el primer cuadro la escritura de la captura puede seguir en curso.
+    // La recién tomada se enseña apenas existe; guardarla sigue por su lado.
     const snap = state.portPrize?.photo;
-    const result = snap?.date === date && snap.ready ? snap.ready : getPhoto(date);
+    const result = snap?.date === date && snap.shown ? snap.shown : getPhoto(date);
     result.catch(() => null).then(row => {
       if (!active) return;
-      // Incluso si no queda espacio para guardarla, revelar la toma actual.
-      if (!row && snap?.date === date && snap.failedBlob) row = { stamp: snap.stamp, blob: snap.failedBlob };
       setPhoto(row?.stamp === item.id ? row : null);
     });
     return () => { active = false; };

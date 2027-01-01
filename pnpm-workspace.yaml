@@ -3,7 +3,3 @@
 allowBuilds:
   esbuild: true
   sharp: true   # capacitor-assets icon/splash generation
-
-# El juego aporta sus gestos entre la pose del cuerpo y el agarre de objetos.
-patchedDependencies:
-  '@chepelcr/tsuru-design-system@0.6.0': patches/avatar-pose.patch

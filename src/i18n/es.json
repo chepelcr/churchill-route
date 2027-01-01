@@ -1099,6 +1099,9 @@
   "realm.historia": "Historia",
   "realm.historia.loading": "Caminando hacia el Faro…",
   "reward.go.faro": "Ir al Faro",
-  "newyear.tap": "▶ Tocá para empezar",
-  "newyear.next": "Seguir"
+  "port.dusk": "¡Ya tenés el sello del faro, {name}!",
+  "port.dusk.note": "Y mirá cómo anocheció. ¡Ya se acerca el Año Nuevo! En el Puerto lo recibimos aquí, con música y pólvora.",
+  "port.dusk.go": "¡Vamos a verlo!",
+  "port.newyear": "¡Feliz Año Nuevo, {name}!",
+  "port.newyear.note": "Empecémoslo bien: te voy a enseñar a manejar en 2D y a entregar tu primer churchill."
 }

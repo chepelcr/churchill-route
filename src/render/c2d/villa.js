@@ -144,7 +144,7 @@ function host(R, item, role, u, v) {
   const ph = state.villaClock || 0;
   const artisan = role === "artisan";
   const facing = near ? Math.atan2(player.y - y, player.x - x) : item.angle + (artisan ? 1 : -1) * Math.PI / 2;
-  const person = { x, y, facing, ph, heightM: 2.24, arms: near ? "wave" : null };
+  const person = { x, y, facing, ph: near ? ph * 4 : ph, heightM: 2.24, arms: near ? "greet" : null };
   const trip = state.parkWalk?.visit;
   if (artisan && trip?.gift && trip.id === item.id) {
     const { artisan: hand, v: depth, h, ignite, flash } = handoffAt(trip.elapsed);

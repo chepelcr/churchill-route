@@ -37,6 +37,7 @@ import { shotPoint } from "../../game/shootout.js";
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
 import { parkCameraClear, parkWalkFloor, walkerReachM, walkerTopM } from "../../game/parkWalk.js";
+import { duskPose } from "../../game/nativityShow.js";
 import { state as gameState } from "../../game/state.js";
 import { tuning } from "../../game/tuning.js";
 import { reliefAt } from "../centroRelief.js";
@@ -336,6 +337,8 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const height = W.groundZAt(actor.x, actor.y) + reliefAt(actor.x, actor.y) + deckRise(actor.x, actor.y)
     + (walking ? walk.footHeightM : 0);
   const trip = walk.visit;
+  const dusk = duskPose(walk);
+  if (dusk) return { blend: 1, pose: dusk };
   if (walk.greeting && walk.host) {
     // Primer plano de la guía. La franja inferior queda para el diálogo.
     const { x, y, ang, z = W.groundZAt(x, y) } = walk.host;

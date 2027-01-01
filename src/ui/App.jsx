@@ -46,7 +46,7 @@ import { villa, startSeasonUpdates } from "../content/seasons.js";
 import { content } from "../content/remote.js";
 import { applyUiContent, applyScreen } from "./theme.js";
 import { NativityNotice, NativityStage } from "./NativityShow.jsx";
-import { showOwnsFrame, opensWithNewYear } from "../game/nativityShow.js";
+import { showOwnsFrame, nightfall } from "../game/nativityShow.js";
 import TouchControls from "./TouchControls.jsx";
 import ParkWalkControls from "./ParkWalkControls.jsx";
 import GameTweaks from "./GameTweaks.jsx";
@@ -129,7 +129,8 @@ export default function App() {
     if (stamp) {
       Game.state.portPrize = null;
       Game.setParkWalkStick(0, 0);
-      if (stamp.id === "faro" && walk) inviteToDrive(walk);
+      // en los días de Año Nuevo, primero anochece y Piri invita a ver la pólvora; el manejo viene después
+      if (stamp.id === "faro" && walk && !nightfall(walk)) inviteToDrive(walk);
       // El cierre no depende de que el siguiente cuadro del mundo avance
       // estando en pausa. El efecto de pantalla restablece la simulación.
       setTick(++tickRef.current);
@@ -209,30 +210,7 @@ export default function App() {
   function openAccount(step = "start") { setAccountStep(step); setScreen(UI_SCREEN.ACCOUNT); }
   useEffect(() => { if (mailLink && !booting && ![UI_SCREEN.PLAYING, UI_SCREEN.PAUSED, UI_SCREEN.ACCOUNT].includes(screen)) openAccount(); }, [mailLink, booting, screen]);
 
-  // EL AÑO NUEVO ABRE EL JUEGO en sus dos días (`newYearShow.opensUntil`), a quien no lo ha visto: antes de la entrada, de la
-  // bienvenida y de la portada. Al terminar sigue lo que a cada quien le falte; a quien no le falta nada, se queda en la fiesta.
-  const partyFirst = useRef(false);
-  const unsettled = () => entryPending() || (!account.me && (needsOnboarding() || (!!localBook() && !earned(localBook(), "faro"))));
-  async function openWithParty() {
-    setScreen(UI_SCREEN.TITLE);
-    partyFirst.current = true;
-    const ready = await arrive("faro", () => Game.enterFaro(() => true), UI_SCREEN.PLAYING).catch(() => false);
-    if (ready && Game.state.nativityShow) return;
-    partyFirst.current = false;
-    if (!ready) { Game.quit(); afterBoot(); }
-  }
-  useEffect(() => {
-    if (!partyFirst.current || screen !== UI_SCREEN.PLAYING || arrival) return;
-    const phase = Game.state.nativityShow?.phase;
-    if (phase && !["back", "open"].includes(phase)) return;
-    partyFirst.current = false;
-    if (unsettled()) { Game.quit(); afterBoot(); }
-  });
   function leaveBoot() {
-    if (!mailLink && !launch && opensWithNewYear()) { void openWithParty(); return; }
-    return afterBoot();
-  }
-  function afterBoot() {
     if (mailLink) { openAccount(); return; }
     // quien llega por un código QR entra de una vez a su lugar; la entrada le sale la próxima vez que abra el juego
     if (!launch && entryPending()) { openAccount(); return; }
@@ -322,7 +300,7 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (bookOpen || fingerHelp || arrival || entering.current || Game.state.parkWalk?.greeting === "drive" || e.repeat || e.target.closest?.("input, textarea, dialog")) return;
+      if (bookOpen || fingerHelp || arrival || entering.current || Game.state.parkWalk?.greeting && Game.state.parkWalk.greeting !== "hello" || e.repeat || e.target.closest?.("input, textarea, dialog")) return;
       const walk = Game.state.parkWalk;
       if (screen === UI_SCREEN.PLAYING && (walk?.photo || walk?.library)) {
         if (e.key === "Escape") {
@@ -668,7 +646,7 @@ export default function App() {
           )}
         </div>
       )}
-      {screen === UI_SCREEN.PLAYING && <NativityStage next={partyFirst.current && unsettled()} />}
+      {screen === UI_SCREEN.PLAYING && <NativityStage />}
       <NativityNotice screen={arrival || booting || bookOpen || fingerHelp ? null : screen} onVilla={visitVilla} onFaro={visitFaro} />
       {screen === UI_SCREEN.PLAYING && !showOwnsFrame() && !bookOpen && (greeting
         ? <Greeting onDrive={introduceDrive} onClose={quit}/>

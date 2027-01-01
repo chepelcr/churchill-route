@@ -225,6 +225,7 @@ const TSURU_DIRS = ["front", "right", "back", "left"];
  * Devuelve false si todavía no hay con qué dibujarla (quien llama dibuja otra cosa este cuadro).
  */
 export function paintAvatarSprite(g, profile, o) {
+  if (o.arms === "greet") o = { ...o, arms: "wave" };   // horneado, el saludo es sólo su vaivén
   const moving = o.moving ?? (o.owner && typeof o.owner === "object" ? movingOf(o.owner, o.x, o.y) : false);
   const pose = poseFor(profile, o.seated ? "sit" : "stand"), seated = pose === "sit" && (o.seated || true);
   // en su silla de ruedas, si quien llama no dice otra cosa (`o.chair`: null, sin silla); rodando, «roll»

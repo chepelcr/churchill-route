@@ -12,6 +12,6 @@ export * from "@chepelcr/tsuru-design-system/avatar3d";
 /** Las piezas de la tienda que se ponen encima, en el orden en que se pintan. */
 export const WEAR = wearIds();
 export { randomAvatar, seedOf } from "./random.js";
-export { avatarInks, identityOf, lookFor } from "./people.js";
+export { avatarInks, identityOf, inMood, lookFor } from "./people.js";
 export { portraitHead } from "./busts.js";
 export { nativityProfile } from "./nativityCast.js";

@@ -11,7 +11,7 @@ import { onboard } from "./lib/onboarded.mjs";
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const out = args[0] || "avatars.png";
 const url = args[1] || "http://localhost:8736/";
-const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-gl=swiftshader"] });
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader", "--use-gl=swiftshader"] });
 const page = await browser.newPage({ viewport: { width: 1300, height: 900 }, serviceWorkers: "block" });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
@@ -28,12 +28,13 @@ try {
   const gear = process.argv.find((a) => a.startsWith("--gear")), first = gear ? +(gear.split("=")[1] || 0) : -1;
   // `--drive[=bici,cart,…]`: las manos en el manubrio o el volante, de cerca
   const drive = process.argv.find((a) => a.startsWith("--drive"))?.split("=").concat("1")[1];
-  const data = await page.evaluate(async ([people, gait, bones, body, close, heads, first, dress, seat, drive, lower]) => {
+  const data = await page.evaluate(async ([people, gait, bones, body, close, heads, first, dress, seat, drive, lower, greet]) => {
+    if (greet) return (await import("/tools/lib/greetSheet.js")).buildGreetSheet();   // `--greet`: las caras contentas y el saludo
     if (bones) return (await import("/tools/lib/xraySheet.js")).buildXray();
     if (drive) return (await import("/tools/lib/drivingSheet.js")).buildDriveSheet(drive === "1" ? null : drive);
     const sheet = await import("/tools/lib/avatarSheet.js");
     return lower ? sheet.buildLowerSheet() : seat ? sheet.buildSeatSheet() : dress ? sheet.buildDressSheet() : first >= 0 ? sheet.buildGearSheet(first) : heads ? sheet.buildHeadSheet() : close ? sheet.buildCloseSheet() : body ? sheet.buildBodySheet() : gait ? sheet.buildGaitSheet() : people ? sheet.buildPeopleSheet() : sheet.buildSheet();
-  }, [people, gait, bones, body, close, heads, first, process.argv.includes("--dress"), process.argv.includes("--seat"), drive, process.argv.includes("--lower")]);   // `--lower`: la ropa de abajo, sentada y andando
+  }, [people, gait, bones, body, close, heads, first, process.argv.includes("--dress"), process.argv.includes("--seat"), drive, process.argv.includes("--lower"), process.argv.includes("--greet")]);   // `--lower`: la ropa de abajo, sentada y andando
   if (!data?.startsWith("data:image/png;base64,")) throw new Error("la hoja no salió");
   const png = Buffer.from(data.split(",")[1], "base64");
   if (png.length < 8_000) throw new Error(`la hoja salió casi vacía (${png.length} bytes)`);

@@ -1,3 +1,5 @@
+import { inMood } from "../../avatar/index.js";
+import { greetMood } from "../../avatar/gestures.js";
 import { showGuest } from "../../game/nativityShow.js";
 import { jumpBody } from "../../game/faroPlay.js";
 import { kartGrips } from "./faroPlay.js";
@@ -36,8 +38,8 @@ import { drawPet } from "./pets.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { hull3d, hullOutline, paintHullSides } from "./vesselRigs.js";
-import { registerLampSource } from "./nightlights.js";
-import { LIGHT } from "../lightModel.js";
+import { emitLight, registerLampSource } from "./nightlights.js";
+import { hexRgb, LIGHT } from "../lightModel.js";
 import { sink3d, claimed3d } from "../sink3d.js";
 import FOOTBALL from "../../content/football.json" with { type: "json" };
 import { stanceOf } from "../../game/shootout.js";
@@ -919,10 +921,10 @@ function drawPlayer(p, veh) {
 
 /** TU PERSONAJE EN LA FOTO DE LA FUNCIÓN (`nativityShow.js → showGuest`): junto al Niño o frente al año en luces. */
 export function drawShowGuest() {
-  const at = showGuest(), SK = sink3d(), avatar = at && dressForVilla(state.player?.avatar, null, true);
+  const at = showGuest(), SK = sink3d(), avatar = at && inMood(dressForVilla(state.player?.avatar, null, true), at.mood);
   if (!at || SK?.ground) return;
   const chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
-  if (SK?.avatar && avatar) personShadow(at.x, at.y);
+  if (SK?.avatar && avatar) { modelNow(avatar); personShadow(at.x, at.y); }
   if (SK?.avatar && avatar && SK.avatar(at.owner, avatar, { ...at, seated: !!chair, chair })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d({ x: at.x, y: at.y, ang: at.facing }, { body: driver.shirt, skin: driver.skin, hair: driver.hair, baseM: at.baseM });
@@ -943,10 +945,15 @@ export function cabinHeight(avatar, body, driver, seated) {
 export function drawParkWalk(walk, p, veh) {
   const snap = state.portPrize?.photo;
   if (snap?.pending && snap.actor) walk = { ...walk, actor: snap.actor,
-    footHeightM: snap.floor ?? walk.footHeightM, eyeInside: false, gaitState: undefined };
+    footHeightM: snap.floor ?? walk.footHeightM, eyeInside: false, gaitState: undefined, smile: true };
   if (walk.host) {
-    const host = walk.host;
-    paintPerson3d(host, { ...lookOf("walker"), avatar: avatarOf(host, "puerto"), baseM: host.floor, wave: !!walk.greeting });
+    const host = walk.host, faces = ["happy", "joy"].map((m) => inMood(avatarOf(host, "puerto"), m)), look = faces[+(walk.greeting && greetMood(host.ph) === "joy")];
+    if (walk.greeting && sink3d()?.avatar) faces.forEach(modelNow);   // las dos caras listas: al cambiar no parpadea
+    paintPerson3d(host, { ...lookOf("walker"), avatar: look, baseM: host.floor, greet: !!walk.greeting });
+    // DE NOCHE HABLA ALUMBRADA: una luz cálida delante de la cara, que a contraluz de la linterna no se le veía la sonrisa
+    const L = ACTORS.person3d.hostLight, night = walk.greeting ? nightLevel() : 0;
+    if (night > 0) emitLight("piri", { x: host.x + Math.cos(host.ang) * L.outM * W.PX_PER_M, y: host.y + Math.sin(host.ang) * L.outM * W.PX_PER_M, r: L.rM * W.PX_PER_M, rgb: hexRgb(L.ink),
+      heightM: L.heightM, baseM: W.groundZAt(host.x, host.y) + (host.floor || 0), intensity: L.k * night, soft: true });
     if (walk.greeting) return;
   }
   const seated = walk.progress < 0.2;
@@ -960,7 +967,8 @@ export function drawParkWalk(walk, p, veh) {
   // El farol y el tambor siguen en escena mientras la derecha toma la cuerda.
   const equipment = walkEquipment(walk);
   const playing = walk.bellPull?.reach ? { ...equipment, ...walk.bellPull.reach } : equipment;
-  const SK = sink3d(), avatar = dressForVilla(state.player?.avatar, gear, !carriesDrum(state.progress?.holiday, walk)), chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
+  const SK = sink3d(), mood = walk.dance ? "joy" : walk.smile || walk.photo?.subject || walk.visit?.snap ? "happy" : null,
+    avatar = inMood(dressForVilla(state.player?.avatar, gear, !carriesDrum(state.progress?.holiday, walk)), mood), chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
   const body = SK?.avatar && avatar && modelNow(avatar);
   // EN SILLA DE RUEDAS NO SE PONE DE PIE: mientras se baja (o se sube), la silla la espera vacía junto al vehículo y
   // la persona pasa sentada del asiento a ella; al llegar, la silla va con ella

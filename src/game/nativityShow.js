@@ -19,6 +19,7 @@ import { glide } from "../render/cameras/villaTour.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { holdSky, releaseSky, setDayCycle, windSky } from "./daynight.js";
 import { balconySpot, inviteToDrive } from "./faroWalk.js";
+import { wavingAt } from "../avatar/gestures.js";
 import { parade } from "./villa.js";
 import { sfx } from "./audio.js";
 import { pyro } from "./fireworks.js";
@@ -222,7 +223,7 @@ export function showFireworks() {
   const c = Math.cos(at.angle), s = Math.sin(at.angle), base = W.groundZAt(at.x, at.y);
   return { time: stageTime(), fire: pyro(show().fireworks), place: (u, v, h) => [at.x / ppm + u * c - v * s, base + h, at.y / ppm + u * s + v * c] };
 }
-const guest = {};
+const guest = {}, YEAR_BEATS = AUDIO.villa.songs[SIM.newYearShow.song].bpm / 60;
 /** Tu personaje en la escena: { owner, x, y, facing, baseM, arms, mood, ph }, o null. En el Año Nuevo está en el mirador del Faro toda la
  *  función, saludando (`newYearShow.hero`); para la foto, junto al Niño o frente al año en luces, mirando a la cámara. */
 export function showGuest() {
@@ -232,7 +233,7 @@ export function showGuest() {
     const H = SHOW.hero;
     if (!H) return null;
     const time = stageTime(), { x, y, ang, floor } = balconySpot(H.deg);
-    return { owner: guest, x, y, facing: ang, baseM: floor, arms: H.arms.findLast(([from]) => from <= time)[1], mood: "joy", ph: time * 4 };
+    return { owner: guest, x, y, facing: ang, baseM: floor, arms: H.dance, mood: "joy", ph: time * YEAR_BEATS / H.counts * Math.PI * 2, waving: wavingAt(H.waves, time) };
   }
   const c = Math.cos(at.angle), s = Math.sin(at.angle), [u, v] = SHOW.photo.spot, [eu, ev] = SHOW.photo.view;
   const du = (eu - u) * 0.6, dv = ev - v;

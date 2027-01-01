@@ -11,6 +11,8 @@ import { lookFor } from "../avatar/people.js";
 import { newYearOn, newYearProps } from "../content/newYear.js";
 import { nightLevel } from "./daynight.js";
 import { advanceRaver, spreadSpots } from "./rave.js";
+import { coupleAt } from "./couples.js";
+import { hash01 } from "../render/c2d/primitives.js";
 import { faroFooting, faroLevel, toFaro } from "./faroWalk.js";
 import { faroSolid } from "./faroPlay.js";
 import { lowAt, rockAt, waterLevel } from "../render/coast.js";
@@ -36,6 +38,7 @@ export function beachSound(p, yaw = -Math.PI / 2) {
 
 // ---- la gente ---------------------------------------------------------------------------------------------------
 let crowd = null, crowdN = 0;
+const inSkirt = (A) => !!A.dress || A.bottom?.id === "skirt";
 const standing = (A) => (A.wheelchair?.enabled ? { ...A, wheelchair: { ...A.wheelchair, enabled: false } } : A);   // en la arena
 // dónde cabe alguien: en la arena que la marea de la fiesta no moja, sin pisar la escollera; en la explanada, lo que se camina, sin estorbar la puerta ni tapar el año
 const onSand = (x, y) => W.surfaceAt(x, y) === SURFACE.BEACH && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => rockAt(x + a * P.rockM * ppm, y + b * P.rockM * ppm) <= 0) && lowAt(x, y) > waterLevel(W.groundZAt(x, y)) + tideLift(NY.tideTop) + P.dryM;
@@ -57,11 +60,26 @@ export function beachCrowd(view, songS = null) {
       const box = Z.boxM.map((m, i) => (i % 2 ? at.y : at.x) + m * ppm);
       crowd.push(...spreadSpots(box, Math.round(n * Z.k), P.gapM * ppm, Z.on === "arena" ? onSand : onPlaza(at), { taken: crowd, pairs: P.groupChance, seed: z + 1 }));
     }
-    // todos hacia el Faro, cada quien un poco a su manera
-    crowd = crowd.map((s, i) => { const k = (i * 0.61803) % 1, ang = Math.atan2(at.y - s.y, at.x - s.x) + (k - 0.5) * P.turnRad; return { kind: "paseante", still: true, _avatar: standing(lookFor(P.wardrobe, `faro:${i}`)), hue: Math.floor(k * 360), k, x: s.x, y: s.y, ang, ph: k * TAU, rave: { ...s, ang, k } }; });
+    // todos hacia el Faro, cada quien un poco a su manera; y unos cuantos, en pareja, si caben los dos
+    const C = P.couples, zoneFree = crowd.map((s) => (onSand(s.x, s.y) ? onSand : onPlaza(at))), dancer = (i, s, more) => {
+      const k = (i * 0.61803) % 1, look = lookFor(P.wardrobe, `faro:${i}`);
+      return { kind: "paseante", still: true, _avatar: standing(look), skirt: inSkirt(look), hue: Math.floor(k * 360), k, x: s.x, y: s.y, ang: s.ang, ph: 0, ...more };
+    };
+    let id = 0;
+    crowd = crowd.flatMap((s, i) => {
+      const k = (i * 0.61803) % 1, ang = Math.atan2(at.y - s.y, at.x - s.x) + (k - 0.5) * P.turnRad, a = ang + Math.PI / 2 + (k - 0.5) * 1.2, h = C.apartM / 2 * ppm;
+      if (hash01(i * 7.3 + 1.7) < C.k && [1, -1].every((q) => zoneFree[i](s.x + Math.cos(a) * h * q, s.y + Math.sin(a) * h * q))) {
+        const pair = { x: s.x, y: s.y, ang: a, k, who: [] };
+        return pair.who = [0, 1].map(() => dancer(id++, { ...s, ang: a }, { pair }));
+      }
+      return [dancer(id++, { ...s, ang }, { rave: { ...s, ang, k } })];
+    });
   }
   const beat = (songS ?? sfx.beachSongS ?? performance.now() / 1000) * BEAT;
-  for (const pe of crowd) advanceRaver(pe, beat, P, ppm);
+  for (const pe of crowd) {
+    if (pe.rave) advanceRaver(pe, beat, P, ppm);
+    else if (pe === pe.pair.who[0]) coupleAt(pe.pair, beat / Math.PI + Math.floor(pe.pair.k * 8) * 8, P.couples, ppm).forEach((q, i) => Object.assign(pe.pair.who[i], q));
+  }
   return crowd;
 }
 /** Los que ya están puestos, para no caminarles por encima (`parkWalk.js → crowded`). */

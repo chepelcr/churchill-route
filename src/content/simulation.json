@@ -518,8 +518,8 @@
         "stills": [4, 14.5, 24.8, 36]
       }
     },
-    "_hero": "TU PERSONAJE EN EL MIRADOR toda la función (`nativityShow.js → showGuest`): `deg`, en qué punto del balcón, en grados desde la puerta; `arms`, qué hace desde cada segundo (`greet` saluda y descansa, `wave` saluda sin parar, `raised` brazos arriba). La cámara se le acerca entre el 17 y el 21.",
-    "hero": { "deg": 168.75, "arms": [[0, "greet"], [15, "wave"], [20.06, "raised"], [22.9, "greet"], [31.9, "raised"]] },
+    "_hero": "TU PERSONAJE EN EL MIRADOR toda la función (`nativityShow.js → showGuest`): `deg`, en qué punto del balcón, en grados desde la puerta; `dance`, lo que baila al compás de la canción (una vuelta, `counts` tiempos), y `waves`, de qué segundo a qué segundo saluda sin dejar de bailar. La cámara se le acerca entre el 17 y el 21.",
+    "hero": { "deg": 168.75, "dance": "cumbia", "counts": 16, "waves": [[0.8, 4.6], [9.4, 13], [16.9, 20.4], [24.2, 27.6], [31.6, 36.4]] },
     "_dusk": "DEL SELLO A LA FIESTA (`nativityShow.js → nightfall`): `s` segundos de atardecer a noche (`sky`, 0..1 del día) con la cámara de `from` a `to` ([ojo u, v, alto, mira u, v, alto, apertura], metros desde la torre): hacia el golfo, por donde se pone el sol.",
     "dusk": { "s": 7.5, "sky": [0.4, 0.66], "from": [34, 9, 17, -60, -6, 20, 58], "to": [46, 12, 21, -60, -6, 22, 54] },
     "_fireworks": "La pólvora, como la del nacimiento (`src/game/fireworks.js`), en METROS desde la torre. La octava columna, si está: `core` la tinta del corazón, `riseS` lo que tarda en subir. `ano` escribe `year` en el cielo, para leerlo desde el mar; su radio es la mitad de su ancho.",
@@ -633,17 +633,18 @@
     "speakers": { "offM": [[-9.6, -10.4], [-9.6, 10.4]], "angleDeg": 90, "toeDeg": 14, "heightM": 4.6, "widthM": 2, "foliage": ["#20242c", "#15181d", "#3a4150"], "trim": "#ffc24a", "lights": ["#ff5fb4", "#63f5ff"] },
     "_tideTop": "hasta dónde sube la marea mientras dura la fiesta (0 bajamar, 1 pleamar): en pleamar la arena del Faro queda entera bajo el agua",
     "tideTop": 0.55,
-    "_party": "LA GENTE QUE CELEBRA, repartida entre la arena y la explanada, mirando al Faro (`newYear.js → beachCrowd`, `rave.js → spreadSpots`). `zones`: qué suelo, su caja [oeste, norte, este, sur] en metros desde la torre y qué parte de la gente le toca; dentro de ella cada quien cae lo más lejos que pueda de los demás. `boxM`, la caja de todos. Nunca sobre la escollera (`rockM` de aire), donde llega la marea alta (`dryM` por encima), frente a la puerta (`aisleM`) ni delante del año en luces (`signM`). Cuántos: `perWalker` por cada uno de `effects.json → quality.<nivel>.feriaWalkers`.",
+    "_party": "LA GENTE QUE CELEBRA, repartida entre la arena y la explanada, mirando al Faro (`newYear.js → beachCrowd`, `rave.js → spreadSpots`). `zones`: qué suelo, su caja [oeste, norte, este, sur] en metros desde la torre y qué parte de la gente le toca; dentro de ella cada quien cae lo más lejos que pueda de los demás. `boxM`, la caja de todos. Nunca sobre la escollera (`rockM` de aire), donde llega la marea alta (`dryM` por encima), frente a la puerta (`aisleM`) ni delante del año en luces (`signM`). `cumbia`: lo que bailan, con los pies: `counts`, los tiempos de la frase; `loose` y `skirt`, con qué brazos según lo que lleven puesto. `couples`: qué parte baila en pareja (`couples.js`), a cuánto están, dónde se agarran (`handsM`: a cada lado y a qué alto), a cuánto se abren para la vuelta (`spinApartM`), las manos de quien gira (`highM`, `openM`) y de quien espera (`readyM`) en metros de su marco, en qué tiempo empieza la vuelta y cuántos dura (`spin`), cada cuánto giran juntos y cada cuánto la vuelta es doble. Cuántos: `perWalker` por cada uno de `effects.json → quality.<nivel>.feriaWalkers`.",
     "party": {
-      "perWalker": 1.9, "wardrobe": "feria", "boxM": [-36, -32, 14, 37],
+      "perWalker": 1.5, "wardrobe": "feria", "boxM": [-36, -32, 14, 37],
       "zones": [
         { "on": "explanada", "boxM": [-14, -27, 10, 27], "k": 0.5 },
         { "on": "arena", "boxM": [-36, -32, -14, 4], "k": 0.34 },
         { "on": "arena", "boxM": [-28, 14, -3, 37], "k": 0.16 }
       ],
       "rockM": 0.9, "dryM": 0.06, "aisleM": 2.6, "signM": 3.4, "bodyM": 0.55,
-      "groupChance": 0.24, "gapM": 1.5, "swayM": 0.3, "turnRad": 0.6, "offBeat": 0.5, "changeBars": 6,
-      "dances": ["party", "clap", "party", "groove", "rage"]
+      "groupChance": 0.24, "gapM": 1.9, "swayM": 0, "turnRad": 0.36, "offBeat": 0.3,
+      "couples": { "k": 0.45, "apartM": 1.06, "handsM": [0.3, 1.02], "spinApartM": 1.42, "highM": [0.12, 1.32, 0.68], "openM": [0.18, 0.86, 0.6], "readyM": [0.3, 1.0, 0.46], "spin": [0.5, 2.75], "togetherK": 0.35, "doubleK": 0.25 },
+      "cumbia": { "counts": 16, "loose": ["cumbia", "cumbia", "cumbiaVela"], "skirt": ["cumbiaFalda"] }
     }
   }
 }

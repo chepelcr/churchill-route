@@ -102,7 +102,7 @@ function motionOf(pe, look, facing) {
     x: pe.x, y: pe.y, facing, baseM: look.baseM || 0, scale: Number(pe.scale || 1),
     seated: !!look.seat || !!look.chair, chair: look.avatar.wheelchair.enabled ? look.avatar.wheelchair : null,
     arms: look.dance || (look.raised ? "raised" : look.greet ? "greet" : look.wave ? "wave" : look.phone ? "phone" : look.carry ? "carry" : look.seat ? "type" : null),
-    jump: look.jump || 0, ph: pe.ph || 0,
+    jump: look.jump || 0, ph: pe.ph || 0, reach: look.reach,
     rod: look.rod ? { ink: look.rod, toward: Math.atan2(pe.ny || 0, pe.nx || 1) } : null,
     carry: look.carry || null,
   };

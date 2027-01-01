@@ -171,7 +171,7 @@ function drawPedNow(pe) {
   const art = npcArt(pe.kind || "walker");
   if (BY_ART[art]) { BY_ART[art](pe); return; }
   const id = ACTORS.artMap[art] || ACTORS.artMap.walker;
-  paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe), ...(pe.cheering ? CHEER : null), dance: pe.dance });
+  paintPerson3d(pe, { ...lookOf(id), avatar: avatarOf(pe), ...(pe.cheering ? CHEER : null), dance: pe.dance, reach: sink3d()?.avatar ? pe.reach : undefined });
 }
 const CHEER = { raised: true, jump: 0.35 };
 

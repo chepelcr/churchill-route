@@ -70,6 +70,13 @@ export function advanceRaver(pe, beat, AU, ppm) {
   pe.x = x + Math.sin(w) * sway; pe.y = y + Math.cos(w * 0.73 + k * 9) * sway;
   pe.ang = ang + Math.sin(w * 0.6 + k * 17) * AU.turnRad;
   // el baile cambia cada tantos compases, cada quien por su lado
+  if (AU.cumbia) {
+    // LA CUMBIA (`cumbia.js` del paquete): una vuelta de `ph` son `counts` tiempos; cada quien entra en su cuarto de la frase, siempre a tiempo
+    const C = AU.cumbia, offset = Math.floor(k * 4) / 4;
+    pe.dance = C[pe.skirt ? "skirt" : "loose"][Math.floor(hash01(k * 91.3) * C[pe.skirt ? "skirt" : "loose"].length)];
+    pe.ph = (pe.ph / Math.PI / C.counts + offset) * TAU;
+    return;
+  }
   const turn = Math.floor(beat / TAU / AU.changeBars + k);
   pe.dance = AU.dances[Math.floor(hash01(turn * 7.7 + k * 91.3) * AU.dances.length)];
 }

@@ -1,0 +1,37 @@
+// src/game/couples.js — LAS PAREJAS QUE BAILAN CUMBIA (`simulation.json → newYearShow.party.couples`).
+//
+// De frente y de las manos, cada quien el espejo del otro. Una frase sí y otra no hacen algo más: se sueltan para que uno dé la vuelta y
+// después el otro, o giran los dos juntos sin soltarse. Todo sale del compás: nadie está simulado. Puro: sin DOM.
+import { hash01 } from "../render/c2d/primitives.js";
+
+const TAU = Math.PI * 2, COUNTS = 16;
+const ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+/** Qué hace una pareja en la frase `f`: "base", "vueltas" o "juntos"; `turns`, cuántas vueltas da cada uno. */
+export function figureOf(f, k, C) {
+  if (((f % 2) + 2) % 2 === 0) return { move: "base", turns: 0 };
+  const h = hash01(f * 5.3 + k * 47.9);
+  return h < C.togetherK ? { move: "juntos", turns: 0 } : { move: "vueltas", turns: h > 1 - C.doubleK ? 2 : 1 };
+}
+/** Los dos en el tiempo `n` (en golpes de la canción): `[{ x, y, ang, ph, dance, reach }, …]`, en px y radianes; `reach`, sus manos en metros de su
+ *  marco (adelante, arriba, a su derecha). `D` = { x, y, ang, k }: el centro de la pareja y hacia dónde mira el primero. */
+export function coupleAt(D, n, C, ppm) {
+  const f = Math.floor(n / COUNTS), c = n - f * COUNTS, { move, turns } = figureOf(f, D.k, C);
+  // a quién le toca: el primero en la primera media frase, el segundo en la otra. `up`: cuánto va en la vuelta, del soltarse al volver a agarrarse
+  const spins = move === "vueltas", spin = [0, 4].map((at) => (spins ? ease((c - at - C.spin[0]) / C.spin[1]) : 0));
+  const up = [0, 4].map((at) => (spins ? ease((c - at) / 0.6) * ease((at + C.spin[0] + C.spin[1] + 0.6 - c) / 0.6) : 0)), loose = up[0] + up[1];
+  // para la vuelta se separan un paso: los brazos abiertos de quien gira no le pegan a la pareja
+  const axis = D.ang + (move === "juntos" ? ease((c - 0.2) / 7.6) * TAU : 0), ux = Math.cos(axis), uy = Math.sin(axis), half = (C.apartM + (C.spinApartM - C.apartM) * (spins ? ease(c / 0.6) * ease((8.2 - c) / 0.6) : 0)) / 2;
+  const who = [0, 1].map((i) => { const s = i ? 1 : -1; return { x: ux * half * s, y: uy * half * s, ang: axis + (i ? Math.PI : 0) + (i ? -1 : 1) * spin[i] * turns * TAU }; });
+  const local = (p, [x, y, z]) => { const dx = x - p.x, dy = y - p.y, co = Math.cos(p.ang), si = Math.sin(p.ang); return [dx * co + dy * si, z, dy * co - dx * si]; };
+  const side = (q, s) => [q[0], q[1], s * q[2]];
+  // LAS DOS AGARRADAS: la mano derecha de uno con la izquierda del otro. En la vuelta se sueltan: quien gira lleva una mano en alto y la otra
+  // abierta, las dos por fuera del pelo, y quien espera le tiene las manos listas
+  const reach = [{}, {}];
+  for (const i of [0, 1]) {
+    const me = who[i], you = who[1 - i], s = i ? -1 : 1, held = [-uy * C.handsM[0] * s, ux * C.handsM[0] * s, C.handsM[1]];
+    const mine = up[i] > up[1 - i], R = mine ? side(C.highM, 1) : side(C.readyM, 1), L = mine ? side(C.readyM, -1) : side(C.openM, -1);
+    reach[i].R = mix(local(me, held), R, loose); reach[1 - i].L = mix(local(you, held), L, loose);
+  }
+  return who.map((p, i) => ({ x: D.x + p.x * ppm, y: D.y + p.y * ppm, ang: p.ang, ph: (c / COUNTS) * TAU, dance: i ? "cumbiaEspejo" : "cumbia", reach: reach[i] }));
+}

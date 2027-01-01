@@ -20,7 +20,7 @@ function turn(rot, i, x, y, z) {
 const SPINE = 3 * BONES.indexOf("spine"), HEAD = 3 * BONES.indexOf("head");
 const ease = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
 
-// EL SALUDO. El codo queda abajo, al lado del cuerpo, y la mano a la altura de la cara con la palma al frente: oscila el
+// EL SALUDO. El codo queda abajo, abierto lo justo para que el antebrazo pase por FUERA del pelo (`tools/test-clear-head.mjs`), y la mano a la altura de la cara con la palma al frente: oscila el
 // antebrazo, la muñeca llega tarde y el cuerpo se ladea un poquito hacia la mano. `k` va del brazo suelto (0) al saludo (1).
 function wave(rot, phase, k = 1) {
   const a = arms[0], beat = phase * WAVE_RATE, sway = Math.sin(beat), late = Math.sin(beat - .75);
@@ -28,8 +28,8 @@ function wave(rot, phase, k = 1) {
   const bend = Math.min(1, k * 1.9), open = Math.max(0, k * 1.25 - .25);
   const to = (i, x, y, z, n = k) => turn(rot, i, rot[i] + (x - rot[i]) * n, rot[i + 1] + (y - rot[i + 1]) * n, rot[i + 2] + (z - rot[i + 2]) * n);
   to(a.shoulder, -.12, 0, 0);
-  to(a.upper, -.98 - .05 * sway, 0, .4, open);
-  to(a.lower, -1.8 + .26 * sway, -1.15, 0, bend);
+  to(a.upper, -1.24 - .03 * sway, 0, .52, open);
+  to(a.lower, -1 + .25 * sway, -1.15, 0, bend);
   to(a.hand, 0, -.05, .24 * late, bend);
   rot[SPINE] += -.035 * k;
   rot[HEAD] += k * (.09 + .025 * late);
@@ -85,9 +85,16 @@ function stepPose(pose, rig, { index, rise, run, offset, direction }) {
   }
 }
 
-export function gesturePose(pose, { arms: action, ph = 0, rider, steps }, rig) {
+/** SALUDAR SIN DEJAR DE HACER LO DEMÁS: en los tramos `[de, a]` (segundos) la mano sube, saluda y vuelve. `{ k, t }` para `gesturePose`. */
+export function wavingAt(spans, time) {
+  const S = spans.find(([from, to]) => time > from && time < to); if (!S) return null;
+  return { k: ease((time - S[0]) / .7) * ease((S[1] - time) / .8), t: time - S[0] };
+}
+
+export function gesturePose(pose, { arms: action, ph = 0, rider, steps, waving }, rig) {
   const { rot } = pose;
   if (steps && !rider) stepPose(pose, rig, steps);
+  if (waving) return wave(rot, waving.t * 9.2 / WAVE_RATE, waving.k);
   if (action === "wave") return wave(rot, ph);
   if (action === "greet") return greet(rot, ph);
   if (rider?.armLift == null || !rider.seated) return;

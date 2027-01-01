@@ -74,7 +74,7 @@ varying vec4 tint;
 void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float k = smoothstep(1.0, 0.0, d); gl_FragColor = vec4(tint.rgb * (1.2 * k * k + 1.3 * smoothstep(0.5, 0.0, d)) * tint.a, 1.0); }`;
 
 /** Lo que la pólvora alumbra en este cuadro (lineal): lo leen la luz de la escena y la bóveda (`sky3d.js`). */
-export const flash = { color: new Color(0, 0, 0), k: 0 };
+export const flash = { color: new Color(0, 0, 0), k: 0, sky: 1 };
 
 export function setupFireworks(scene) {
   const live = new Map(), spare = {}, rgb = [0, 0, 0];
@@ -94,7 +94,7 @@ export function setupFireworks(scene) {
       scene.add(points, halo);
       return { u, points, halo };
     })();
-    it.u.ink.value.setStyle(s.ink, ""); it.u.core.value.setStyle(s.core, ""); it.u.radius.value = s.r; it.u.climb.value = s.h * 0.9; it.u.rise.value = s.rise; it.u.turn.value.set(Math.cos(s.turn), Math.sin(s.turn));
+    it.u.ink.value.setStyle(s.ink, ""); it.u.core.value.setStyle(s.core, ""); it.u.radius.value = s.r; it.u.climb.value = s.h * 0.9; it.u.rise.value = s.rise; it.u.life.value = s.life ?? F.life; it.u.turn.value.set(Math.cos(s.turn), Math.sin(s.turn));
     it.halo.material.color.set(s.ink); it.halo.scale.setScalar(s.r * look.haloR);
     return it;
   }
@@ -114,7 +114,7 @@ export function setupFireworks(scene) {
       }
       if (at) at.fire.light(at.time, rgb); else rgb.fill(0);
       if (at) { const mean = (rgb[0] + rgb[1] + rgb[2]) / 3; rgb.forEach((c, i) => { rgb[i] = (mean + (c - mean) * look.tint) * look.light; }); }
-      flash.k = Math.max(...rgb);
+      flash.k = Math.max(...rgb); flash.sky = look?.sky ?? 1;
       flash.color.setRGB(...rgb).convertSRGBToLinear();
     },
   };

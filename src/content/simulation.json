@@ -489,7 +489,8 @@
     "skipTo": 36.2,
     "_boomK": "Cuánto se oye la pólvora debajo de las trompetas.",
     "boomK": 0.5,
-    "sky": { "at": 0.602, "moon": 0.5 },
+    "_sky": "La hora del cielo durante la función: la medianoche, con la luna llena arriba de todo, que así no estorba detrás de las letras.",
+    "sky": { "at": 0.74, "moon": 0.5 },
     "_acts": "LAS TOMAS (`render/cameras/shots.js`), en METROS desde la torre: +u al este, +v al sur. Cada una es un solo movimiento a paso parejo, empieza en un compás (`from`) y se corta a la siguiente: el Faro desde el mar, el bailongo de la playa, la torre de abajo arriba, la linterna en la copla, el Puerto desde el aire, tu personaje, y atrás hasta el cierre, que se queda quieto en `toS`. `path`: por dónde pasa, [ojo u, v, alto, mira u, v, alto, apertura]; `settle`, qué parte del final es para ir frenando. `stills`: con menos movimiento, los cuadros quietos. El reel usa la primera, la segunda y las dos últimas (`tools/fin-de-ano/montar.mjs`).",
     "acts": {
       "faro": {
@@ -501,7 +502,7 @@
           { "from": 12.56, "path": [[3, 16.5, 25, 0, 0, 21, 58], [-10, 13, 24, 0, 0, 21, 58], [-13, 3, 21.3, -1.5, 0.5, 20.8, 56]] },
           { "from": 20.06, "path": [[-34, -20, 30, 24, 2, 22, 58], [-39, -9, 29, 27, 1, 22, 58], [-40, 2, 28, 30, 0, 22, 58]] },
           { "from": 26.06, "path": [[-11.2, 1.2, 21, -2.5, 0.7, 20.7, 48], [-9.8, 3.6, 20.7, -2.5, 0.8, 20.7, 48]] },
-          { "from": 29.06, "settle": 0.5, "path": [[-34, 11, 17.5, 0, 0, 21, 60], [-50, 6, 13, 0, 0, 19.5, 61], [-65, 0, 9.5, 0, 0, 18, 61]] }
+          { "from": 29.06, "settle": 0.5, "path": [[-34, 11, 17.5, 0, 0, 21, 60], [-50, 6, 13, 0, 0, 18, 61], [-65, 0, 9.5, 0, 0, 15, 61]] }
         ],
         "stills": [2.5, 5, 9, 17, 23, 27.5, 36]
       }
@@ -510,10 +511,10 @@
     "hero": { "deg": 168.75, "dance": "cumbia", "counts": 16, "waves": [[0.8, 4.6], [9.4, 13], [17.4, 20], [25.6, 29.4], [31.6, 36.4]] },
     "_dusk": "DEL SELLO A LA FIESTA (`nativityShow.js → nightfall`): `s` segundos de atardecer a noche (`sky`, 0..1 del día) con la cámara de `from` a `to` ([ojo u, v, alto, mira u, v, alto, apertura], metros desde la torre): hacia el golfo, por donde se pone el sol.",
     "dusk": { "s": 7.5, "sky": [0.4, 0.66], "from": [34, 9, 17, -60, -6, 20, 58], "to": [46, 12, 21, -60, -6, 22, 54] },
-    "_fireworks": "La pólvora, como la del nacimiento (`src/game/fireworks.js`), en METROS desde la torre. La octava columna, si está: `core` la tinta del corazón, `riseS` lo que tarda en subir. `ano` escribe `year` en el cielo, para leerlo desde el mar; su radio es la mitad de su ancho. `look`: cuánto alumbra y qué tan de color, para que la noche siga azul y no se tiña todo; y el halo de cada bomba.",
+    "_fireworks": "La pólvora, como la del nacimiento (`src/game/fireworks.js`), en METROS desde la torre. La octava columna, si está: `core` la tinta del corazón, `riseS` lo que tarda en subir, `lifeS` lo que dura encendida. `ano` escribe `year` en el cielo, para leerlo desde el mar; su radio es la mitad de su ancho. `look`: cuánto alumbra y qué tan de color, para que la noche siga azul y no se tiña todo; y el halo de cada bomba.",
     "fireworks": {
       "inks": { "oro": "#ffc24a", "rojo": "#ff3b4e", "blanco": "#fff1d6", "azul": "#4c8dff", "verde": "#4dff88", "violeta": "#c55cff", "rosa": "#ff5fb4" },
-      "look": { "light": 0.5, "tint": 0.55, "haloR": 3.4, "haloK": 0.32 },
+      "look": { "light": 0.95, "sky": 0.3, "tint": 0.4, "haloR": 3.4, "haloK": 0.32 },
       "shells": [
         [0.02, "crisantemo", "oro", 31, -23, 74, 34],
         [0.56, "peonia", "rojo", 50, 8, 86, 36],
@@ -584,7 +585,7 @@
         [30.94, "palmera", "rosa", 66, 7, 64, 25],
         [31.31, "peonia", "oro", 70, -18, 54, 20],
         [31.69, "crisantemo", "rojo", 79, 28, 44, 20],
-        [32.06, "ano", "oro", 78, 0, 62, 37, {"core": "blanco", "riseS": 1.6}],
+        [32.06, "ano", "oro", 78, 0, 62, 37, {"core": "blanco", "riseS": 1.6, "lifeS": 9}],
         [32.09, "peonia", "rojo", 72, -64, 66, 25],
         [32.09, "peonia", "rojo", 72, 72, 66, 25],
         [32.44, "crisantemo", "azul", 79, -47, 66, 25],
@@ -596,16 +597,15 @@
         [33.56, "chispas", "blanco", 82, 45, 66, 25],
         [34.36, "palmera", "verde", 74, -59, 66, 25],
         [34.36, "palmera", "verde", 74, 67, 66, 25],
-        [34.5, "ano", "oro", 78, 0, 62, 37, {"core": "blanco", "riseS": 0.1, "quiet": true}],
         [35.06, "papelillo", "rosa", 88, 4, 52, 25],
-        [37.2, "ano", "oro", 78, 0, 62, 37, {"core": "blanco"}],
-        [46.2, "ano", "rojo", 78, 0, 62, 37, {"core": "blanco"}],
-        [55.2, "ano", "oro", 78, 0, 62, 37, {"core": "blanco"}],
-        [64.2, "ano", "rojo", 78, 0, 62, 37, {"core": "blanco"}],
-        [73.2, "ano", "oro", 78, 0, 62, 37, {"core": "blanco"}],
-        [82.2, "ano", "rojo", 78, 0, 62, 37, {"core": "blanco"}],
-        [91.2, "ano", "oro", 78, 0, 62, 37, {"core": "blanco"}],
-        [100.2, "ano", "rojo", 78, 0, 62, 37, {"core": "blanco"}]
+        [41.26, "ano", "oro", 78, 0, 62, 37, {"core": "blanco", "lifeS": 8}],
+        [50.46, "ano", "rojo", 78, 0, 62, 37, {"core": "blanco", "lifeS": 8}],
+        [59.66, "ano", "oro", 78, 0, 62, 37, {"core": "blanco", "lifeS": 8}],
+        [68.86, "ano", "rojo", 78, 0, 62, 37, {"core": "blanco", "lifeS": 8}],
+        [78.06, "ano", "oro", 78, 0, 62, 37, {"core": "blanco", "lifeS": 8}],
+        [87.26, "ano", "rojo", 78, 0, 62, 37, {"core": "blanco", "lifeS": 8}],
+        [96.46, "ano", "oro", 78, 0, 62, 37, {"core": "blanco", "lifeS": 8}],
+        [105.66, "ano", "rojo", 78, 0, 62, 37, {"core": "blanco", "lifeS": 8}]
       ],
       "encore": { "from": 38, "everyS": 0.85, "u": [66, 104], "v": [-62, 62], "h": [44, 78], "r": [19, 29] }
     },

@@ -304,7 +304,7 @@ export function createSky(renderer) {
     horizon.copy(dm.horizon);
     // la pólvora del nacimiento enciende el cielo y las nubes
     if (burst.k > 0.003) {
-      for (const [c, k] of [[u.zenith.value, 0.035], [u.horizon.value, 0.11], [horizon, 0.07]]) { c.r += burst.color.r * k; c.g += burst.color.g * k; c.b += burst.color.b * k; }
+      for (const [c, k] of [[u.zenith.value, 0.035], [u.horizon.value, 0.11], [horizon, 0.07]]) { c.r += burst.color.r * k * burst.sky; c.g += burst.color.g * k * burst.sky; c.b += burst.color.b * k * burst.sky; }
     }
 
     // las estrellas

@@ -55,8 +55,8 @@ await page.addStyleTag({ content: `.nativity-skip,.nativity-stay${process.env.LI
 // EL SEGUNDO LO PONE ESTA HERRAMIENTA, exacto en cada cuadro: sumándole lo que avanzaba el juego, un cuadro de más corría la cámara un pelo
 await page.evaluate(() => { window.showAt = 0; Object.defineProperty(window.Game.state.nativityShow, "time", { get: () => window.showAt, set() {}, configurable: true }); });
 const spans = (process.env.TRAMOS || `${from}-${to}`).split(",").map((s) => s.split("-").map((t) => Math.round(+t * FPS)));
-for (const [first, last] of spans) for (let n = first - 12; n < last; n += n < first ? 1 : each) {
-  // unos cuadros antes, para que las luces y la gente entren andando; y las luces de la villa van con la función: los tramos empatan
+for (const [first, last] of spans) for (let n = first - FPS; n < last; n += n < first ? 1 : each) {
+  // un segundo antes, para que se vaya la pantalla de carga y la gente entre andando; y las luces de la villa van con la función: los tramos empatan
   await page.evaluate((t) => { window.showAt = t; window.Game.state.villaClock = 100 + t; }, Math.max(0, n / FPS));
   await step(DT);
   if (n < first) continue;

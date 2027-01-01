@@ -18,7 +18,7 @@ const TEXT = [
   { id: "apertura", from: 0.25, to: 3.3, body: `<div class="mid" style="top:215px">${gameLogo(170)}</div>` },
   { id: "bailongo", from: 3.7, to: 6.45, body: `<div class="mid" style="top:225px">${grad("Bailongo de Año Nuevo", 66)}<br><div style="height:12px"></div>${grad("en el Faro", 66)}</div>` },
   { id: "saludo", from: 10.6, body: `<div class="mid" style="top:215px">${grad("Feliz Año Nuevo,", 92)}<br><div style="height:14px"></div>${grad("Puntarenas", 128)}</div>` },
-  { id: "mensaje", from: 13, body: `<div class="veil"></div><div class="mid" style="top:1275px"><p>Que el 2027 te traiga salud,<br>alegría y a tu gente cerquita</p>${gameLogo(132)}</div>` },
+  { id: "mensaje", from: 13, body: `<div class="veil"></div><div class="mid" style="top:1305px"><p>Que el 2027 te traiga salud,<br>alegría y a tu gente cerquita</p>${gameLogo(132)}</div>` },
 ];
 const [src, music, out, fps = "60"] = process.argv.slice(2), FPS = +fps, tmp = path.join(src, "orden");
 fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp);
@@ -32,7 +32,7 @@ const total = n / FPS;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM }), page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
 for (const L of TEXT) {
   await page.setContent(`<style>${FONTS}${BRAND_CSS}*{margin:0;box-sizing:border-box}body{width:1080px;height:1920px;position:relative;background:transparent;color:var(--white);text-align:center}
-.mid{position:absolute;left:0;right:0}.veil{position:absolute;inset:auto 0 0;height:900px;background:linear-gradient(#05081a00,#05081ab8 38%,#05081ad9)}p{font:700 54px/1.28 G;margin-bottom:34px;text-shadow:0 3px 16px #050a1a,0 0 5px #050a1a}</style>${L.body}`);
+.mid{position:absolute;left:0;right:0}.veil{position:absolute;inset:auto 0 0;height:900px;background:linear-gradient(#05081a00,#05081a8c 40%,#05081aa6)}p{font:700 54px/1.28 G;margin-bottom:34px;text-shadow:0 3px 16px #050a1a,0 0 5px #050a1a}</style>${L.body}`);
   await page.evaluate(() => document.fonts.ready); await page.screenshot({ path: path.join(src, L.id + ".png"), omitBackground: true });
 }
 await browser.close();

@@ -12,11 +12,11 @@ const hash = (n) => { const x = Math.sin(n * 91.7 + 17.3) * 43758.5453; return x
 const between = ([a, b], k) => a + (b - a) * k;
 
 const made = new WeakMap();
-/** CUÁNTO ALUMBRA, si la función no dice (`look`): `light` la fuerza de su luz en la escena y el cielo, `tint` qué tan de color es (0 blanca),
+/** CUÁNTO ALUMBRA, si la función no dice (`look`): `light` la fuerza de su luz en la escena y `sky` en el cielo, `tint` qué tan de color es (0 blanca),
  *  `haloR` y `haloK` el resplandor de alrededor, en radios de la bomba. */
-const LOOK = { light: 1, tint: 1, haloR: 5, haloK: 0.8 };
+const LOOK = { light: 1, sky: 1, tint: 1, haloR: 5, haloK: 0.8 };
 /** LA PÓLVORA DE UNA FUNCIÓN: `F` es su data ({ inks, shells, encore, look }), y de ella salen las bombas, los ruidos y la luz.
- *  Cada fila de `shells`: [segundo, tipo, tinta, u, v, alto, radio, { riseS, turnDeg, core, quiet }]; lo último no es obligatorio. */
+ *  Cada fila de `shells`: [segundo, tipo, tinta, u, v, alto, radio, { riseS, lifeS, turnDeg, core, quiet }]; lo último no es obligatorio. */
 export function pyro(F) {
   if (!made.has(F)) made.set(F, program(F));
   return made.get(F);
@@ -34,12 +34,12 @@ function program(F) {
     }
     const [t, kind, ink, u, v, h, r, more = {}] = row;
     return rows[i] = { i, t, kind, ink: F.inks[ink], core: F.inks[more.core] || F.inks[INKS[(INKS.indexOf(ink) + 2) % INKS.length]], u, v, h, r,
-      rise: more.riseS ?? RISE_S, turn: (more.turnDeg || 0) * Math.PI / 180, quiet: !!more.quiet };
+      rise: more.riseS ?? RISE_S, life: more.lifeS, turn: (more.turnDeg || 0) * Math.PI / 180, quiet: !!more.quiet };
   }
   /** Las que están en el aire en el segundo `time`: subiendo o reventadas. */
   function live(time) {
     const out = [];
-    for (let i = 0; i < N; i++) { const s = shell(i); if (time >= s.t - s.rise && time < s.t + LIFE_S) out.push(s); }
+    for (let i = 0; i < N; i++) { const s = shell(i); if (time >= s.t - s.rise && time < s.t + (s.life ?? LIFE_S)) out.push(s); }
     if (!E) return out;
     const late = Math.max(0, Math.floor((time - LIFE_S - E.from) / E.everyS) - 1);
     for (let i = N + late; i < N + late + 40; i++) {

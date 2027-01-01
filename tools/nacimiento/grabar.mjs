@@ -3,6 +3,7 @@
 //
 //   node tools/nacimiento/grabar.mjs <carpeta> [desde s] [hasta s] [ancho] [url de vite preview]
 //   TRAMOS=0-6.56,26.06-36.6 graba sólo esos pedazos (los del reel de Año Nuevo); FPS=60, a sesenta cuadros por segundo.
+//   VISTA=960x540, la pantalla acostada, para revisar cómo se ve jugando.
 //
 // Contra un build de ensayo (`GITHUB_REF=refs/heads/development pnpm build`, `pnpm preview --port 8799`). El reloj de la
 // página lo mueve esta herramienta, un treintavo por cuadro. Cada tramo se puede grabar aparte y a la vez: el cuadro se
@@ -14,10 +15,10 @@ import { onboard } from "../lib/onboarded.mjs";
 
 const [dest, from = "0", to = "32", width = "1080", url = "http://localhost:8799/"] = process.argv.slice(2), FPS = +(process.env.FPS || 30), DT = 1000 / FPS, ANO = !!process.env.ANO;
 // CADA=60: uno de cada sesenta, para revisar la función sin grabarla entera
-const each = +(process.env.CADA || 1);
+const each = +(process.env.CADA || 1), [wide, tall] = (process.env.VISTA || "540x960").split("x").map(Number), view = { width: wide, height: tall };
 fs.mkdirSync(dest, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
-const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: +width / 540, locale: "es-CR", timezoneId: "America/Costa_Rica" });
+const page = await browser.newPage({ viewport: view, deviceScaleFactor: +width / view.width, locale: "es-CR", timezoneId: "America/Costa_Rica" });
 let failed = false;
 page.on("pageerror", (e) => { failed = true; console.error(String(e.stack || e).slice(0, 600)); });
 await onboard(page, { nativity: true });

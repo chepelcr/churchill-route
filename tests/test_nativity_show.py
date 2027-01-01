@@ -83,12 +83,17 @@ class NewYearShowTests(unittest.TestCase):
         self.assertEqual(self.show["callAt"][:4], self.show["year"])
 
     def test_the_camera_covers_every_second(self):
-        keys = self.show["acts"]["faro"]["keys"]
-        times = [k[0] for k in keys]
+        # por tomas (`render/cameras/shots.js`); el paso de cada una lo mide `tools/test-show-camera.mjs`
+        act = self.show["acts"]["faro"]
+        times = [shot["from"] for shot in act["shots"]]
         self.assertEqual(times, sorted(set(times)))
-        self.assertTrue(all(len(k) == 8 for k in keys))
         self.assertEqual(times[0], 0)
-        self.assertGreaterEqual(times[-1], self.show["endS"])
+        for shot in act["shots"]:
+            self.assertGreaterEqual(len(shot["path"]), 2, shot["from"])
+            self.assertTrue(all(len(point) == 7 for point in shot["path"]), shot["from"])
+        # la última llega antes de que termine la función, y ahí se queda
+        self.assertGreater(act["toS"], times[-1])
+        self.assertLessEqual(act["toS"], self.show["endS"])
 
     def test_both_songs_exist(self):
         songs = self.audio["villa"]["songs"]

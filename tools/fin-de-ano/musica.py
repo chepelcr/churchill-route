@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""«El Año Viejo» (Crescencio Salcedo), en arreglo propio para la banda del Puerto: la corta de la función del Faro y la larga de
+los parlantes de la explanada.
+
+    python3 tools/fin-de-ano/musica.py public/audio [corta|larga]
+
+Hacen falta fluidsynth, ffmpeg, mido, numpy y scipy, y las fuentes libres FluidR3_GM y MuseScore_General (`apt install
+fluid-soundfont-gm musescore-general-soundfont-small`). Cada sección de la banda se toca aparte y se mezcla aquí: las trompetas a la
+izquierda, saxos y trombones a la derecha, que es lo que sale por cada torre de parlantes del Faro.
+
+A 160 cada compás de cuatro dura 1,5 s exactos. Las dos EMPIEZAN EN LA PRIMERA NOTA DE LAS TROMPETAS, sin introducción: la anacrusa de
+la fanfarria es el segundo 0 y su primer compás cae en 0,56 s (`start`: el segundo de un compás).
+"""
+import os
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+import mido
+import numpy as np
+from scipy.signal import butter, fftconvolve, sosfilt
+
+SR, TPB, BPM = 48000, 480, 160
+BEAT = 60 / BPM
+FLUID, MUSE = "/usr/share/sounds/sf2/FluidR3_GM.sf2", "/usr/share/sounds/sf3/MuseScore_General_Lite.sf3"
+NOTE = {n: i for i, n in enumerate("C Db D Eb E F Gb G Ab A Bb B".split())}
+rng = np.random.default_rng(2027)
+
+# sección → (fuente, programa GM, lugar −1…1, nivel, cuánta sala)
+BAND = {
+    "tpt1": (FLUID, 56, -0.55, 1.0, 0.30), "tpt2": (MUSE, 56, -0.35, 0.95, 0.30), "tpt3": (FLUID, 56, -0.75, 0.75, 0.34), "brass": (FLUID, 61, -0.15, 0.55, 0.36),
+    "tbn": (MUSE, 57, 0.55, 0.95, 0.28), "tbn2": (FLUID, 57, 0.75, 0.7, 0.28), "alto": (FLUID, 65, 0.35, 0.62, 0.24), "tenor": (MUSE, 66, 0.6, 0.62, 0.24),
+    "clar": (FLUID, 71, 0.2, 0.55, 0.3), "picc": (FLUID, 72, 0.3, 0.34, 0.34), "tuba": (MUSE, 58, 0.0, 1.0, 0.1), "bass": (FLUID, 32, 0.0, 0.85, 0.05),
+    "piano": (MUSE, 0, 0.3, 0.5, 0.16), "glock": (FLUID, 9, -0.3, 0.3, 0.4), "drum": (FLUID, -1, 0.0, 1.0, 0.14), "latin": (MUSE, -1, 0.0, 0.9, 0.14),
+}
+
+
+TRUMPET_K, REST_K = 1.1, -0.3      # cuánto suben las trompetas en la fanfarria, y cuánto baja lo demás
+
+
+def midi(name):
+    return 12 * (int(name[-1]) + 1) + NOTE[name[:-1]]
+
+
+# LAS MELODÍAS, en do menor: «tiempo:nota[:dura]», con el tiempo en negras desde el compás en que cae (negativo: la anacrusa)
+FANFARE = [  # las trompetas, a dos voces: la de arriba y la de abajo
+    "-1.5:G4:.45 -1:C5:.45 -.5:D5:.45 0:Eb5:.9 1:C5:.5 2:Eb5:.9 3:D5:.45 3.5:F5:.8",
+    ".5:D5:.5 2.5:G4:.45 3:B4:.45 3.5:D5:.45",
+    "0:F5:.4 .5:F5:.4 1:F5:.4 1.5:F5:.4 2:F5:.9 3:Eb5:.45 3.5:G5:.8",
+    ".5:Eb5:.5 2.5:G4:.45 3:C5:.45 3.5:D5:.45",
+    "0:Eb5:.9 1:C5:.5 2:Eb5:.9 3:D5:.45 3.5:F5:.8",
+    ".5:D5:.5 2.5:G4:.45 3:B4:.45 3.5:D5:.45",
+    "0:F5:.4 .5:F5:.4 1:F5:.4 1.5:F5:.4 2:F5:1.3 3.5:D5:.4",
+]
+UNDER = [
+    "-1.5:Eb4:.45 -1:G4:.45 -.5:B4:.45 0:C5:.9 1:G4:.5 2:C5:.9 3:B4:.45 3.5:D5:.8",
+    ".5:B4:.5 2.5:D4:.45 3:G4:.45 3.5:B4:.45",
+    "0:D5:.4 .5:D5:.4 1:D5:.4 1.5:D5:.4 2:D5:.9 3:C5:.45 3.5:Eb5:.8",
+    ".5:C5:.5 2.5:Eb4:.45 3:G4:.45 3.5:B4:.45",
+    "0:C5:.9 1:G4:.5 2:C5:.9 3:B4:.45 3.5:D5:.8",
+    ".5:B4:.5 2.5:D4:.45 3:G4:.45 3.5:B4:.45",
+    "0:D5:.4 .5:D5:.4 1:D5:.4 1.5:D5:.4 2:D5:1.3 3.5:B4:.4",
+]
+STABS = {"tpt1": "C5 ", "tpt3": "Eb5", "tpt2": "G4", "tbn": "C4", "tbn2": "G3", "alto": "Eb5", "tenor": "C5", "brass": "G4"}
+VERSE = ["-2:C5:.45 -1.5:C5:.45 0:Eb5:1.3 1.5:C5:.5 2:G4:.8 3:G4:.45 3.5:F4:.45", ".5:D4:.9 2:B4:.4 2.5:B4:.4 3:B4:.4 3.5:B4:.4",
+         "0:D5:1.3 1.5:B4:.5 2:G4:.8 3:G4:.45 3.5:F4:.45", ".5:Eb4:1.1"]                     # yo no olvido al año viejo…
+VERSE2 = ["-2:C5:.45 -1.5:C5:.45 0:Eb5:1.3 1.5:G4:.5 2:G4:.8 3:G4:.45 3.5:F4:.45"] + VERSE[1:]
+CHORUS = ["-1:C5:.45 -.5:C5:.45 0:Eb5:.9 1:C5:.45 1.5:C5:.45 2:F5:.9 3:Eb5:.45 3.5:Eb5:.45", "0:D5:.9 1:B4:.45 1.5:B4:.45 2:D5:.9 3:B4:.45 3.5:B4:.45",
+          "0:D5:.9 1:B4:.8 3.5:C5:.45", ".5:Eb5:.45 1:D5:.45 1.5:C5:.45 2:Eb5:.9"]           # me dejó una chiva, una burra negra…
+BRIDGE = ["0:Eb4:.45 .5:G4:.45 1:C5:.8 3:D5:.4 3.5:D5:.4", "0:D4:.45 .5:G4:.45 1:B4:.8 3:B4:.8", "0:D4:.45 .5:G4:.45 1:B4:.8 3:Eb5:.4 3.5:Eb5:.4", "0:Eb4:.45 .5:G4:.45 1:C5:.8"]
+REPLY = ["2:Eb4:.4 2.5:Eb4:.4 3:G4:.4 3.5:Eb4:.4", "2:D4:.4 2.5:D4:.4 3:F4:.4 3.5:D4:.4", "2:D4:.4 2.5:D4:.4 3:F4:.4 3.5:D4:.4", "2:Eb4:.4 2.5:G4:.4 3:C5:.8"]
+MONTUNO = {"C": "0:C4 1:Eb4 2:G3 2.5:C4 3.5:Eb4", "G": "0:B3 1:D4 2:G3 2.5:B3 3.5:F4"}
+CYCLE = ["C", "G", "G", "C"]     # el acorde de cada compás de una frase
+VOICING = {"C": ("C4", "Eb4", "G4"), "G": ("B3", "D4", "F4")}
+
+
+class Score:
+    def __init__(self):
+        self.ev = {k: [] for k in BAND}; self.front = []
+
+    def note(self, who, beat, n, dur, vel, scoop=0, loose=0.006):
+        t = max(0, (beat * BEAT + rng.normal(0, loose)) / BEAT)
+        self.ev[who].append((t, dur, n if isinstance(n, int) else midi(n.strip()), int(np.clip(vel + rng.normal(0, 3), 1, 127)), scoop))
+
+    def line(self, who, bar, text, vel, up=0, scoop=False):
+        for tok in text.split():
+            at, n, *d = tok.split(":")
+            at = float(at); hard = at % 1 == 0 or at % 4 == 3.5
+            self.note(who, bar * 4 + at, midi(n) + 12 * up, float(d[0]) if d else 0.45, vel + (5 if hard else 0), scoop and float(d[0] if d else 0) >= 0.8)
+
+    # ---- la base ------------------------------------------------------------------------------------------------
+    def groove(self, bar, chord=None, k=1.0, bell=False, montuno=0, pads=0, fill=False, kick=True):
+        b = bar * 4
+        for at, v in ((0, 84), (.5, 46), (1, 92), (1.5, 74), (2, 84), (2.5, 46), (3, 92), (3.5, 74)):
+            self.note("latin", b + at, 70, .2, v * k); self.note("drum", b + at, 69, .2, v * .8 * k)
+        for at, n, d, v in ((0, 74, .5, 80), (1, 73, .2, 84), (1.5, 73, .2, 74), (2, 74, .5, 80), (3, 73, .2, 84), (3.5, 73, .2, 74)):   # el güiro
+            self.note("drum", b + at, n, d, v * .8 * k)
+        for at, n, v in ((0, 62, 86), (.5, 62, 52), (1, 63, 96), (1.5, 62, 58), (2, 64, 108), (2.5, 62, 52), (3, 64, 102), (3.5, 63, 82)):
+            self.note("drum", b + at, n, .3, v * k); self.note("latin", b + at, n, .3, v * .7 * k)
+        if kick:
+            for at, n, v in ((0, 41, 78), (2, 36, 116), (2, 41, 112), (3, 41, 96)):
+                self.note("drum", b + at, n, .5, v * k)
+        if bell:
+            for at, v in ((0, 104), (1, 76), (1.5, 88), (2, 104), (3, 84), (3.5, 88)): self.note("latin", b + at, 56, .2, v * .8 * k)
+        else:
+            for at, v in ((0, 80), (2, 80)): self.note("latin", b + at, 56, .2, v * k)
+        for at in ((0, 1.5, 3) if bar % 2 == 0 else (1, 2)): self.note("latin", b + at, 75, .2, 84 * k)
+        if fill:                         # el repique de timbal que avisa lo que viene
+            for i, at in enumerate((2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75)):
+                self.note("latin", b + at, 65 if i < 5 else 66, .2, 78 + 6 * i); self.note("drum", b + at, 65 if i % 3 else 66, .2, 74 + 6 * i)
+        if not chord: return
+        root = {"C": ("C2", "G2", "G1"), "G": ("D2", "G2", "G1")}[chord]
+        for at, n, d, v in ((0, root[0], 1.5, 112), (2, root[1], .8, 100), (3, root[2], .8, 106)):
+            self.note("tuba", b + at, n, d, v * min(1, k)); self.note("bass", b + at, n, d, v * min(1, k))
+        if montuno:
+            for tok in MONTUNO[chord].split():
+                at, n = tok.split(":")
+                for o in (0, 12): self.note("piano", b + float(at), midi(n) + o, .5, montuno)
+        if pads:                         # los contratiempos de los bajos de la banda
+            for at in (1, 1.5, 3) if bar % 2 else (1, 3, 3.5):
+                for who, n in zip(("tbn", "tbn2", "tenor"), VOICING[chord]): self.note(who, b + at, n, .3, pads)
+
+    # ---- las partes ---------------------------------------------------------------------------------------------
+    def fanfare(self, bar, big=False):
+        """Las trompetas a todo dar, ocho compases; `big`: la segunda vez, con todo lo demás encima."""
+        self.front.append((bar, bar + 8))
+        for i in range(7):
+            top, low = FANFARE[i], UNDER[i]
+            self.line("tpt1", bar + i, top, 118, scoop=True); self.line("tpt3", bar + i, top, 112, scoop=True); self.line("tpt2", bar + i, low, 112, scoop=True)
+            self.line("brass", bar + i, top, 104); self.line("brass", bar + i, low, 92)
+            self.line("tbn", bar + i, top, 106, -1, True); self.line("tbn2", bar + i, low, 100, -1, True)
+            self.line("alto", bar + i, low, 96); self.line("tenor", bar + i, top, 92, -1)
+            if big:
+                self.line("tpt3", bar + i, top, 104, 1); self.line("clar", bar + i, top, 92, 1); self.line("picc", bar + i, top, 92, 1); self.line("glock", bar + i, top, 86, 1)
+        for i in range(8):
+            self.groove(bar + i, CYCLE[i % 4], 1.05 if big else 1, bell=True, montuno=74, fill=i == 3 or i == 7)
+            self.crash(bar + i, 104 if i % 4 == 0 else 0)
+            if i % 4 in (1, 3) and i < 7:            # los saxos contestan en el hueco
+                self.line("alto", bar + i, "1:Eb5:.3 1.5:C5:.3 2:G4:.3" if i % 4 == 3 else "1:D5:.3 1.5:B4:.3 2:G4:.3", 96)
+                self.line("clar", bar + i, "1:Eb5:.3 1.5:C5:.3 2:G4:.3" if i % 4 == 3 else "1:D5:.3 1.5:B4:.3 2:G4:.3", 92, 1)
+
+    def crash(self, bar, v, at=0):
+        if v: self.note("drum", bar * 4 + at, 49, 3, v); self.note("latin", bar * 4 + at, 57, 3, v * .8)
+
+    def stabs(self, bar, last=False):
+        """El «pa, pa-pam» con que cierra la fanfarria; `last`: el último golpe se queda sonando."""
+        self.front.append((bar, bar + (4 if last else .55)))
+        for at, d in ((0, .45), (1, .35), (1.5, 7 if last else .6)):
+            for who, n in STABS.items(): self.note(who, bar * 4 + at, n, d, 120, d > .5)
+            if last:
+                for who, n in (("tpt1", "C6"), ("picc", "C6"), ("clar", "G5"), ("glock", "C6")): self.note(who, bar * 4 + at, n, d, 112)
+            for n in ("C2", "C3"): self.note("tuba", bar * 4 + at, n, min(d, 3), 116); self.note("bass", bar * 4 + at, n, d, 112)
+            for n in (36, 41): self.note("drum", bar * 4 + at, n, 1, 122)
+            self.note("latin", bar * 4 + at, 66, .5, 112)
+        self.crash(bar, 116, 1.5)
+
+    def sing(self, bar, text, leads, under=None, vel=108):
+        for i, t in enumerate(text):
+            for who, up in leads: self.line(who, bar + i, t, vel, up, who.startswith("tpt"))
+            if under: self.line(under, bar + i, t, vel - 14, -1)
+
+
+def verse(s, bar, lead, second=False, out=False):
+    """Una frase de la copla: cinco compases contando la anacrusa, que cae en `bar`. `out`: el último compás anuncia la fanfarria."""
+    s.sing(bar + 1, VERSE2 if second else VERSE, lead)
+    for i in range(4):
+        last = out and i == 3
+        s.groove(bar + 1 + i, CYCLE[i], 1 if last else .88, bell=last, montuno=70, pads=84, fill=last)
+
+
+def chorus(s, bar, lead, reply, big=False):
+    s.sing(bar, CHORUS, lead)
+    for i in range(4):
+        s.groove(bar + i, CYCLE[i], 1, bell=True, montuno=78, pads=0 if reply else 84, fill=i == 3)
+        if reply:
+            for who in reply: s.line(who, bar + i, REPLY[i], 92)
+    if big: s.crash(bar, 104)
+
+
+PICKUP = 1.5                       # las tres corcheas de trompeta con que arranca todo, en negras
+def start(bar): return (bar * 4 - (4 - PICKUP)) * BEAT
+
+
+def entrance(s):
+    """El arranque: las trompetas solas a todo dar, con un redoble por debajo, y la banda entera cae en el compás 1."""
+    for i in range(12): s.note("drum", 4 - PICKUP + i / 8, 38, .1, 62 + 5 * i)
+    for n in (36, 41): s.note("drum", 4, n, 1, 122)
+
+
+# ---- el sonido ------------------------------------------------------------------------------------------------------
+def render(who, events, seconds, folder):
+    sf, prog, pan, level, wet = BAND[who]
+    f, tr = mido.MidiFile(type=0, ticks_per_beat=TPB), mido.MidiTrack()
+    f.tracks.append(tr); drum = prog < 0; ch = 9 if drum else 0
+    tr.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(BPM)))
+    if not drum: tr.append(mido.Message("program_change", channel=ch, program=prog))
+    tr.append(mido.Message("control_change", channel=ch, control=7, value=110))
+    ev = []
+    for t, d, n, v, scoop in events:
+        ev += [(t, 2, mido.Message("note_on", channel=ch, note=n, velocity=v)), (t + d * .96, 1, mido.Message("note_off", channel=ch, note=n))]
+        if scoop:                        # el ataque de la trompeta: entra un pelo por debajo y sube
+            ev += [(t - .001, 0, mido.Message("pitchwheel", channel=ch, pitch=-3600))] + [(t + .04 * k, 0, mido.Message("pitchwheel", channel=ch, pitch=int(-3600 * (1 - k / 4) ** 2))) for k in range(1, 5)]
+    last = 0
+    for t, _, m in sorted(ev, key=lambda e: (round(max(0, e[0]) * TPB), e[1])):
+        at = round(max(0, t) * TPB); tr.append(m.copy(time=at - last)); last = at
+    f.save(f"{folder}/{who}.mid")
+    subprocess.run(["fluidsynth", "-ni", "-q", "-g", "0.5", "-o", "synth.chorus.active=0", "-o", "synth.reverb.active=0", "-F", f"{folder}/{who}.raw", "-T", "raw", "-O", "float",
+                    "-r", str(SR), sf, f"{folder}/{who}.mid"], check=True)
+    x = np.fromfile(f"{folder}/{who}.raw", "<f4").reshape(-1, 2).astype(float); N = int(seconds * SR)
+    x = np.pad(x, ((0, max(0, N - len(x))), (0, 0)))[:N]
+    return x
+
+
+def eq(x, kind, hz): return sosfilt(butter(2, hz, kind, fs=SR, output="sos"), x, axis=0)
+
+
+def room(seconds=1.5):
+    n = int(SR * seconds); r = np.random.default_rng(7); t = np.arange(n) / SR
+    ir = r.normal(size=(n, 2)) * np.exp(-6.9 * t / seconds)[:, None]
+    ir = eq(eq(ir, "low", 5200), "high", 260); ir = np.vstack([np.zeros((int(.018 * SR), 2)), ir])
+    return ir / np.sqrt((ir ** 2).sum(0))
+
+
+def mix(s, bars, tail, out, rms, fade):
+    cut = int(((4 - PICKUP) * BEAT - .012) * SR); seconds = bars * 4 * BEAT + tail
+    with tempfile.TemporaryDirectory() as d:
+        names = [k for k in BAND if s.ev[k]]
+        with ThreadPoolExecutor(4) as pool: parts = dict(zip(names, pool.map(lambda k: render(k, s.ev[k], seconds, d), names)))
+        N = int(seconds * SR); dry, send = np.zeros((N, 2)), np.zeros((N, 2))
+        # LAS TROMPETAS MANDAN donde tocan la fanfarria (`front`): ellas suben y lo demás les hace campo
+        lead = np.zeros(N)
+        for a, b in s.front: lead[max(0, int((a * 4 - PICKUP) * BEAT * SR) - 900):int(b * 4 * BEAT * SR)] = 1
+        lead = np.convolve(lead, np.ones(1800) / 1800, "same")
+        for who, x in parts.items():
+            sf, prog, pan, level, wet = BAND[who]
+            if prog >= 0:
+                x = x.mean(1); loud = np.sqrt((x[np.abs(x) > 1e-4] ** 2).mean()); x = x / loud * .1 * level
+                if who in ("tpt1", "tpt2", "tpt3", "brass", "tbn", "tbn2"):
+                    x = np.tanh(x * 3.2) / 3.2; x = x + .95 * eq(x, "high", 2200)      # el filo del metal
+                a = (pan + 1) * np.pi / 4; y = np.stack([x * np.cos(a), x * np.sin(a)], 1) * 1.3
+            else: y = x / np.sqrt((x ** 2).mean()) * .088 * level; y = y + 1.1 * eq(y, "high", 3600)
+            y *= (1 + (TRUMPET_K if who.startswith("tpt") or who == "brass" else REST_K) * lead)[:, None]
+            dry += y; send += y * wet
+        y = dry + fftconvolve(send, room(), axes=0)[:N] * .9
+        y = y[cut:]; N = len(y); seconds = N / SR
+        y = eq(y, "high", 34); y = y - .35 * (eq(y, "low", 520) - eq(y, "low", 190)) + .75 * eq(y, "high", 3000)      # menos caja, más brillo
+        env = np.sqrt(np.convolve((y ** 2).mean(1), np.ones(3600) / 3600, "same")) + 1e-6
+        y *= np.minimum(1, (.16 / env) ** .55)[:, None]
+        y *= np.minimum(1, np.arange(N, 0, -1) / (SR * fade))[:, None]
+        y *= rms / np.sqrt((y[:int(N * .85)] ** 2).mean())
+        y = np.where(np.abs(y) > .6, np.sign(y) * (.6 + .32 * np.tanh((np.abs(y) - .6) / .32)), y)
+        y *= .86                         # el códec se pasa un pelo de los picos
+        y.astype("<f4").tofile(f"{d}/m.raw")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", f"{d}/m.raw", "-c:a", "libvorbis", "-q:a", "5", out], check=True)
+    print(out, f"{seconds:.2f} s", os.path.getsize(out) // 1024, "KB")
+
+
+def short(out):
+    """La función y el reel. Trompetas 0 (compás 1: 0,56); copla 12,56; trompetas con todo 20,06; golpe final 32,06."""
+    s = Score(); entrance(s)
+    s.fanfare(1); s.stabs(9)
+    s.groove(9, None, .85); verse(s, 9, (("alto", 0), ("tpt2", 0), ("clar", 1)), out=True)
+    s.fanfare(14, big=True); s.stabs(22, last=True)
+    mix(s, 23, 3, out, .2, 2.4)
+
+
+def long(out):
+    """Los parlantes: la canción dando vueltas. Termina en su golpe y vuelve a arrancar en las trompetas."""
+    s = Score(); entrance(s); b = 1
+    sax, tpt, all_ = (("alto", 0), ("tenor", 0), ("clar", 1)), (("tpt1", 0), ("tpt3", 0)), (("tpt1", 0), ("tpt3", 0), ("alto", 0), ("clar", 1), ("picc", 1))
+    def close():
+        nonlocal b
+        b += 8; s.stabs(b); s.groove(b, None, .88)
+    s.fanfare(b); close()
+    verse(s, b, sax); b += 4; verse(s, b, sax, True); b += 5
+    chorus(s, b, sax, ("tpt2",)); b += 4; chorus(s, b, tpt, ("tbn", "tenor")); b += 4
+    s.fanfare(b); close(); b += 1
+    for turn in range(2):                # el baile: piano, percusión y los metales contestándose
+        for i in range(4):
+            s.groove(b + i, CYCLE[i], 1, bell=True, montuno=92, fill=i == 3)
+            for who in (("tbn", "tbn2") if turn == 0 else ("tpt1", "tpt3", "tbn")): s.line(who, b + i, BRIDGE[i], 106, -1 if who.startswith("tbn") else 0, True)
+            if turn: s.line("picc", b + i, REPLY[i], 88, 1); s.line("alto", b + i, REPLY[i], 92)
+        b += 4
+    chorus(s, b, all_, ("tbn",), True); b += 4; chorus(s, b, all_, ("tbn", "tenor"), True); b += 4
+    s.fanfare(b, big=True); close()
+    verse(s, b, all_, out=True); b += 5
+    s.fanfare(b, big=True); b += 8; s.stabs(b, last=True)
+    mix(s, b + 1, 3, out, .165, 2.4)
+
+
+if __name__ == "__main__":
+    folder, which = sys.argv[1], sys.argv[2:] or ["corta", "larga"]
+    if "corta" in which: short(f"{folder}/El_ano_viejo_faro.ogg")
+    if "larga" in which: long(f"{folder}/El_ano_viejo.ogg")

@@ -143,7 +143,8 @@ if (!saved || saved.name !== "Ñandú" || !(saved.onboarding >= 2)) {
 report.push("avatar");
 
 // ---- llegar a la portada ----------------------------------------------------
-await page.goto(url, { waitUntil: "load" });
+// recargar y no `goto`: ir a la misma dirección con «#inicio» no vuelve a abrir la página
+await page.reload({ waitUntil: "load" });
 await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 await seen(".title-page", 1, "title");
 await seen(".modes .mode", 4, "title.modes");
@@ -269,7 +270,7 @@ await click(".page-head .btn.secondary");
 // El birrete vuelve a Piri. Los ajustes esperan al inicio de la conducción.
 await click(".title-tools .tool-pill", 1);
 await page.locator('.port-talk[data-step="hello"]').waitFor({ timeout: 95000 });
-await page.goto(url, { waitUntil: "load" });
+await page.reload({ waitUntil: "load" });
 await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 
 // ---- Misiones: stagepick -> vehpick -> brief -------------------------------
@@ -320,7 +321,7 @@ await seen(".drive-tuning input[type=range]", 2, "tutbrief.tuning");
 report.push("tutbrief");
 
 // ---- Recorrer: realmpick -> vehpick(agua) -> modebrief ---------------------
-await page.goto(url, { waitUntil: "load" });
+await page.reload({ waitUntil: "load" });
 await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 await click('[data-mode="explore"]', 0);
 await page.waitForTimeout(700);
@@ -389,7 +390,7 @@ report.push("over");
 // que uno pintando, así que además de contar bloques se le pregunta al propio
 // estado de la partida si avanzó.
 // está guardado (`progression.json → railway`): el menú sale con cuatro tarjetas, y con `?tren` se recorre
-await page.goto(url, { waitUntil: "load" }); await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
+await page.reload({ waitUntil: "load" }); await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);
 if (await count(".modes .mode") !== 4) fail("title: tenían que salir cuatro modos, sin el tren");
 await page.goto(new URL("?tren", url).href, { waitUntil: "load" });
 await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await page.waitForTimeout(600);

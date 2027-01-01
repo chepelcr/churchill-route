@@ -7,7 +7,7 @@ import { drumHead, drumReach, drumSticks } from "../../src/domain/drum.js";
 import { createAvatarLayer } from "../../src/render/three/avatars.js";
 
 export function buildDrumSheet() {
-  const C = 300, N = 6, H = 2.35, out = document.createElement("canvas"); out.width = C * N; out.height = C * 3;
+  const C = 300, N = 6, H = 2.35, out = document.createElement("canvas"); out.width = C * N; out.height = C * 5;
   const g = out.getContext("2d"); g.fillStyle = "#9fc6dd"; g.fillRect(0, 0, out.width, out.height); g.font = "13px monospace";
   const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); renderer.setPixelRatio(1); renderer.setSize(C, C);
   const scene = new Scene(), sun = new DirectionalLight(new Color("#ffffff"), 2.2), stage = new Group(), wood = new MeshLambertMaterial({ color: "#a95e29" }); sun.position.set(4, 6, 3); scene.add(new AmbientLight(new Color("#ffffff"), 1.2), sun, stage);
@@ -27,5 +27,7 @@ export function buildDrumSheet() {
   for (let i = 0; i < 6; i++) shot(dressForVilla(DEFAULT_AVATAR, band), i, `tiempo ${i / 3}`.slice(0, 11), { beat: i / 3 });
   [-2, 0, 2].forEach((w, i) => { shot(of(w), 6 + i * 2, `peso ${w}`); shot(of(w), 7 + i * 2, `peso ${w} costado`, { yaw: Math.PI / 2, beat: 1 }); });
   [-2, 0, 2].forEach((w, i) => { shot(of(w), 12 + i * 2, `peso ${w} espalda`, { yaw: 2.7, high: 1.2 }); shot(dressForVilla(normalizeAvatar({ ...DEFAULT_AVATAR, weight: w }), { drum: true }), 13 + i * 2, `peso ${w} sin uniforme`, { yaw: 0.35, high: 1.25, far: 2.2, beat: 0.6 }); });
+  // LAS MANOS DE CERCA: al frente y desde su lado derecho, de abajo a arriba
+  for (let i = 0; i < 6; i++) for (const [row, yaw] of [[3, 0.35], [4, 1.2]]) shot(of(i < 3 ? 0 : 2), row * N + i, `mano ${i % 3 / 2}`, { yaw, high: 1.4, far: 2.3, beat: 1 + (i % 3) / 2 });
   renderer.dispose(); return out.toDataURL("image/png");
 }

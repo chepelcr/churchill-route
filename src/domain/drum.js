@@ -5,6 +5,9 @@
 // LAS MANOS SE CALCULAN ANTES DE DIBUJAR NADA: dentro de `R.at(…)` se harían al vaciar el aparejo, con la persona ya dibujada, y el
 // tamborilero se quedaba con los brazos caídos.
 const R0 = 0.32;   // el radio con que se midió el golpe
+// las manos, en metros para ese radio: cuánto detrás del centro del parche, cuánto a cada lado, lo más adelante que llegan, a qué alto en el
+// golpe, y cuánto al frente apuntan los palos
+const BACK = 0.05, OUT = 0.47, FAR = 0.58, LOW = 0.09, TURN = 0.08;
 
 /** El parche de quien lo lleva, en metros; mientras su modelo se talla, el de una persona media. `cellM`: una celda de su cuerpo. */
 export const drumHead = (drum, cellM) => (drum ? { at: [drum.at[0] * cellM, drum.at[2] * cellM, drum.at[1] * cellM], r: drum.r * cellM } : { at: [0.59, 0, 1.27], r: R0 });
@@ -20,8 +23,12 @@ export function drumSticks({ at: [x, y, top], r }, beat, { hideRight = false, bo
   const k = r / R0, put = (p) => { const q = bow ? bowed(p, bow) : p; return [q[0], q[1], q[2] + lift]; };
   return (hideRight ? [-1] : [-1, 1]).map((side) => {
     const raise = Math.abs(Math.sin((beat + (side > 0 ? 0 : 1)) * Math.PI / 2)) ** 0.82;
-    const hand = put([x - 0.27 * k, y + side * 0.32 * k, top + (0.1 + 0.18 * raise) * k]);
-    const tip = put([x + (0.06 - 0.15 * raise) * k, y + side * 0.105 * k, top + (0.02 + 0.55 * raise) * k]);
+    // LAS MANOS VAN A LOS LADOS DEL TAMBOR, con los antebrazos al frente, y los bolillos hacia el centro: el palo cruza la palma por debajo de los
+    // dedos y sale entre el pulgar y el índice. Con las manos contra el pecho y el palo hacia adelante la muñeca se quebraba hacia afuera
+    // (quien es robusto tiene el tambor más lejos: la mano llega hasta donde le da el brazo, `FAR`, y el palo apunta más al frente)
+    const hx = Math.min(x - BACK * k, FAR * k), hy = side * OUT * k, tx = Math.min(x - 0.03 * k - hx, TURN * k), ty = side * 0.07 * k - hy, flat = Math.hypot(tx, ty);
+    const up = (LOW + 0.15 * raise) * k, tilt = -0.19 + 1.02 * raise, long = 0.38 * k, c = long * Math.cos(tilt) / flat;
+    const hand = put([hx, y + hy, top + up]), tip = put([hx + tx * c, y + hy + ty * c, top + up + long * Math.sin(tilt)]);
     return { side, hand, tip, butt: hand.map((v, i) => v - (tip[i] - v) * 0.22) };
   });
 }

@@ -385,7 +385,7 @@
   "nativityShow": {
     "_note": "EL NACIMIENTO (`src/game/nativityShow.js`, `PLANS.nacimiento`), desde la hora en que nace el Niño (`infantRevealsAt` del catálogo: el 24 de diciembre a las 8 de la noche, con la hora del servidor) y por el resto de la temporada. Al entrar a la villa o a Recorrer la Catedral repica por todo el puerto y, la primera vez, sigue sola una cinemática corta: el parque, el Niño que aparece (`birthS`) y la familia en el Faro (`acts.faro`). A quien ya está jugando a esa hora se le avisa con las campanas y un botón (`ui/NativityShow.jsx`), sin quitarle el control. Después se repite con el botón del pesebre. El reloj es la canción: los segundos son los de `audio.json → villa.songs.burra`.",
     "invite": false,
-    "_invite": "El anuncio de la villa al abrir el juego. Apagado: la villa sigue en Recorrer. El de Año Nuevo es aparte.",
+    "_invite": "El anuncio de la villa al abrir el juego. Apagado: la villa sigue en Recorrer.",
     "song": "burra",
     "musicLevel": 0.9,
     "startS": 2.2,
@@ -471,10 +471,12 @@
       "crib": { "tiltDeg": 40, "yawDeg": 24, "scaleK": 1.2 }, "solidM": 4 }
   },
   "newYearShow": {
-    "_note": "EL AÑO NUEVO EN EL FARO (`src/game/nativityShow.js`, `PLANS.ano`; la fiesta, `src/game/newYear.js`), de `from` a `to`: hasta el Día de Reyes, junto con la Navidad. A la función se llega por el sello del Faro (`dusk`), por el aviso de la portada o al entrar al Faro, y se repite con el botón de los parlantes. El reloj es la canción: a 160 cada compás dura 1,5 s, el primero cae en 0,56 y el golpe final en 32,06 (`tools/fin-de-ano/musica.py`). A quien está jugando a la medianoche (`callAt`) se le avisa con las campanas.",
+    "_note": "EL AÑO NUEVO EN EL FARO (`src/game/nativityShow.js`, `PLANS.ano`; la fiesta, `src/game/newYear.js`), de `from` a `to`: hasta el Día de Reyes, junto con la Navidad. A la función se llega por el sello del Faro (`dusk`) o al entrar al Faro desde Recorrer, y se repite con el botón de los parlantes. El reloj es la canción: a 160 cada compás dura 1,5 s, el primero cae en 0,56 y el golpe final en 32,06 (`tools/fin-de-ano/musica.py`). A quien está jugando a la medianoche (`callAt`) se le avisa con las campanas.",
     "from": "2026-12-31T00:00:00-06:00",
     "to": "2027-01-07T00:00:00-06:00",
-    "_opensUntil": "LOS DÍAS EN QUE SE INVITA: al ganar el sello del Faro anochece y Piri lleva a la función (`dusk`), y la portada la anuncia a quien no la ha visto. Después no hay aviso: queda el botón en el Faro y su tarjeta en Recorrer, y la fiesta sigue hasta `to`, en la playa y en la feria.",
+    "invite": false,
+    "_invite": "El aviso «Ir al Faro» al abrir el juego. Apagado: Historia ya arranca en el Faro, y su tarjeta está en Recorrer.",
+    "_opensUntil": "LOS DÍAS EN QUE PIRI INVITA: al ganar el sello del Faro anochece y lleva a la función (`dusk`), a quien no la ha visto. Después queda el botón en el Faro y su tarjeta en Recorrer, y la fiesta sigue hasta `to`, en la playa y en la feria.",
     "opensUntil": "2027-01-02T00:00:00-06:00",
     "callAt": "2027-01-01T00:00:00-06:00",
     "year": "2027",
@@ -628,7 +630,8 @@
       "cumbia": { "loose": ["cumbia", "cumbia", "cumbiaVela"], "skirt": ["cumbiaFalda"], "you": ["cumbia", "cumbiaVela", "cumbiaFalda", "party"], "pair": ["cumbia", "cumbiaEspejo"] },
       "swing": { "loose": ["swing"], "skirt": ["swingFalda", "swing"], "you": ["swing", "swingFalda", "party"], "pair": ["swing", "swingEspejo"] },
       "calipso": { "loose": ["calipso", "calipso", "calipsoAlto"], "skirt": ["calipso", "calipsoAlto"], "you": ["calipso", "calipsoAlto", "party"], "pair": ["calipso", "calipsoEspejo"] },
-      "tambito": { "loose": ["tambito"], "skirt": ["tambitoFalda"], "you": ["tambito", "tambitoFalda", "party"], "pair": ["tambito", "tambitoEspejo"], "pairSkirt": ["tambitoFalda", "tambitoFaldaEspejo"], "apart": true }
+      "tambito": { "loose": ["tambito"], "skirt": ["tambitoFalda"], "you": ["tambito", "tambitoFalda", "party"], "pair": ["tambito", "tambitoEspejo"], "pairSkirt": ["tambitoFalda", "tambitoFaldaEspejo"], "apart": true },
+      "punta": { "loose": ["punta", "punta", "puntaAlto"], "skirt": ["puntaFalda", "punta"], "you": ["punta", "puntaFalda", "puntaAlto", "party"], "pair": ["punta", "puntaEspejo"], "pairSkirt": ["puntaFalda", "puntaFaldaEspejo"], "apart": true }
     } },
     "_tideTop": "hasta dónde sube la marea mientras dura la fiesta (0 bajamar, 1 pleamar): en pleamar la arena del Faro queda entera bajo el agua",
     "tideTop": 0.55,
@@ -642,7 +645,7 @@
       ],
       "rockM": 0.9, "dryM": 0.06, "aisleM": 2.6, "signM": 3.4, "bodyM": 0.55,
       "groupChance": 0.24, "gapM": 1.9, "swayM": 0, "turnRad": 0.36, "offBeat": 0.3,
-      "couples": { "k": 0.45, "apartM": 1.0, "mostTaller": 2, "handsM": [0.34, 1.09], "bellyM": 0, "fatSideM": 0.15, "strideM": 0.3, "spinApartM": 1.5, "highM": [0.14, 1.28, 0.66], "openM": [0.18, 0.86, 0.6], "readyM": [0.3, 1.0, 0.46], "spin": [0.5, 2.75], "togetherK": 0.35, "doubleK": 0.25 }
+      "couples": { "k": 0.45, "apartM": 1.0, "mostTaller": 2, "handsM": [0.34, 1.09], "bellyM": 0, "fatSideM": 0.15, "strideM": 0.3, "spinApartM": 1.5, "highM": [0.14, 1.28, 0.72], "openM": [0.18, 0.86, 0.6], "readyM": [0.3, 1.0, 0.46], "spin": [0.5, 2.75], "togetherK": 0.35, "doubleK": 0.25 }
     }
   }
 }

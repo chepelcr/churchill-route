@@ -19,15 +19,8 @@ page.on("console", (m) => { if (m.type() === "error" && !/Failed to load|ERR_/.t
 try {
   await onboard(page, { nativity: true });
   await page.goto(url + (process.env.ANO ? "?ano" : "?nacimiento"));
-  if (process.env.ANO) {
-    const invite = page.locator(".nativity-notice .btn.gold");
-    await invite.waitFor({ timeout: 60000 });
-    await page.screenshot({ path: `${out}/invitacion.png` });
-    await invite.click();
-  } else {
-    await page.locator('[data-mode="explore"]').click({ timeout: 60000 });
-    await page.locator('[data-realm="villa"]').click({ timeout: 60000 });
-  }
+  await page.locator('[data-mode="explore"]').click({ timeout: 60000 });
+  await page.locator(`[data-realm="${process.env.ANO ? "faro" : "villa"}"]`).click({ timeout: 60000 });
   await page.waitForFunction(() => window.Game?.state.nativityShow?.phase === "load", null, { timeout: 400000 });
   await page.evaluate(() => {
     // se congela en la carga: el cuadro lo decide `probe`

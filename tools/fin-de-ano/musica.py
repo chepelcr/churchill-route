@@ -264,6 +264,14 @@ def short(out):
     mix(s, 23, 3, out, .2, 2.4)
 
 
+def papers(s, bars, out):
+    """Los papeles de la banda (`tools/orquesta/orquesta.py → papers`), para los músicos de la tarima: la grabación arranca en la anacrusa."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "orquesta"))
+    import orquesta
+    first = 4 - PICKUP - .012 / BEAT
+    orquesta.papers(out, BPM, bars * 4 - first, {who: [(t - first, d, n) for t, d, n, *_ in ev] for who, ev in s.ev.items()})
+
+
 def long(out):
     """Los parlantes: la canción dando vueltas. Termina en su golpe y vuelve a arrancar en las trompetas."""
     s = Score(); entrance(s); b = 1
@@ -285,10 +293,12 @@ def long(out):
     s.fanfare(b, big=True); close()
     verse(s, b, all_, out=True); b += 5
     s.fanfare(b, big=True); b += 8; s.stabs(b, last=True)
-    mix(s, b + 1, 3, out, .165, 2.4)
+    papers(s, b + 1, out.replace(".ogg", ".json"))
+    if "--papeles" not in sys.argv: mix(s, b + 1, 3, out, .165, 2.4)
 
 
 if __name__ == "__main__":
-    folder, which = sys.argv[1], sys.argv[2:] or ["corta", "larga"]
+    folder, *which = [a for a in sys.argv[1:] if a != "--papeles"]
+    which = which or ["corta", "larga"]
     if "corta" in which: short(f"{folder}/El_ano_viejo_faro.ogg")
     if "larga" in which: long(f"{folder}/El_ano_viejo.ogg")

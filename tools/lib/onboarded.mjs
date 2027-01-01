@@ -35,7 +35,7 @@ function seed([key, player]) {
 const SEASON = JSON.parse(readFileSync(new URL("tests/fixtures/villa-mora-v4.json", ROOT), "utf8"));
 const seasonId = JSON.stringify(SEASON).match(/"(navidad-mora-[^"]+)"/)?.[1] || null;
 const NEW_YEAR = JSON.parse(readFileSync(new URL("src/content/simulation.json", ROOT), "utf8")).newYearShow.year;
-/** El nacimiento de esta temporada y el Año Nuevo ya vistos, y la invitación a la villa (en temporada sale en la portada, encima de los botones) cerrada con su «Ahora no». */
+/** El nacimiento de esta temporada y el Año Nuevo ya vistos; y el aviso de una función, si sale encima de los botones, cerrado con su «Ahora no». */
 export const skipNativity = async (page) => {
   await page.addInitScript(([id, year]) => { try { if (id) localStorage.setItem("churchill_nativity_v1", id); localStorage.setItem("churchill_newyear_v1", year); } catch { /* modo privado */ } }, [seasonId, NEW_YEAR]);
   await page.addLocatorHandler(page.locator("dialog.nativity-notice"), (d) => d.locator(".btn.secondary").click());

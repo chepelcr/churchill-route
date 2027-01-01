@@ -1,11 +1,13 @@
-"""LA CIMARRONA — «El Torito» y «La Avispa», escritas nota por nota para la banda del pueblo con marimba.
+"""LA CIMARRONA — «El Torito» y «La Avispa», escritas nota por nota para la banda del pueblo con marimba; y «Sopa de Caracol», para la orquesta entera.
 
-Se graban con `orquesta.py` (`pnpm audio:orchestra el_torito,la_avispa`), con sus mismos instrumentos y su misma sala. Aquí están los PAPELES:
+Se graban con `orquesta.py` (`pnpm audio:orchestra el_torito,la_avispa,sopa_de_caracol`), con sus mismos instrumentos y su misma sala. Aquí están los PAPELES:
 
 * «El Torito» es la partitura popular guanacasteca para piano (sol mayor, 2/4), copiada compás por compás: `MANO` es la mano derecha y `BAJO` la
   izquierda. La partitura escribe en dos lo que la marimba toca en seis; en una grabación vieja de marimba se midió dónde cae de verdad cada
   figura (`PASO`), y así la toca la banda. La primera nota larga es de la trompeta: la anacrusa, que arranca sola, y la blanca del compás 17.
 * «La Avispa» sale de una secuencia MIDI, con su tempo y su paso de cumbia, un semitono abajo (fa mayor, que es donde soplan cómodos los metales).
+* «Sopa de Caracol» también: la punta hondureña con su tempo, su bajo, su tumbao de piano y la llamada de sus metales; lo que se canta lo llevan la
+  marimba, los saxos, los trombones y las trompetas, por turnos.
 
 Notas: `nombre+nombre:figura`; la figura es 1, 2, 4, 8 o 16, con punto si lo lleva, `t` si es de tresillo, `_` para sumar dos y `~` si va ligada
 a la corchea que sigue. `r` es silencio. Cada compás se comprueba al leerlo: si no suma lo suyo, no se graba.
@@ -359,4 +361,140 @@ def avispa():
     return s
 
 
-SCORES = {"el_torito": torito, "la_avispa": avispa}
+# ---- «Sopa de Caracol» --------------------------------------------------------------------------------------------------------
+# La secuencia, con las voces de cada sección escritas juntas. Los compases pares van en mi bemol y los nones en si bemol séptima; cada frase entra en el tercer tiempo
+# y termina en el compás que sigue. `m`: la llamada de los metales; `c`: el coro; `r`: lo que le contestan; `v`: la estrofa
+_LA, _LB = "G4+Bb4:16 G4+Bb4:8 G4+Bb4:16 Ab4+C5:8 G4+Bb4:8", "D4+Bb4:16 D4+Bb4:8 D4+Bb4:16 Eb4+C5:8 D4+Bb4:8"
+_CORO, _EA, _EB = " ".join(["Bb4+Eb5+G5:8"] * 4), "G4+Bb4:16 G4+Bb4:8 G4+Bb4:16 Ab4+C5:8 Ab4+C5:16 G4+Bb4:16", "F4+Bb4:16 F4+Bb4:8 F4+Bb4:16 Ab4+C5:8 Ab4+C5:16 F4+Bb4:16"
+SOPA = {
+    "m0": "r:2 " + _LA, "m1": "Bb4+D5:8 D5+F5:8 r:4 " + _LB, "m2": "G4+Eb5:8 Bb4+G5:8 r:4 " + _LA, "m4": "G4+Eb5:8 Bb4+G5:8 r:2.",
+    "m9": "r:2 D4+Bb4:16 D4+Bb4:8 D4+Bb4:8 Eb4+C5:16 Ab4+D5:8",
+    "c1": "r:2 " + _CORO, "c2": "Bb4+D5+F5:8 Bb4+D5+F5:8 r:4 D4+F4+Bb4:16 D4+F4+Bb4:8 D4+F4+Bb4:16 D4+F4+Bb4:8. G4+Bb4+Eb5:16",
+    "c3": "r:16 G4+Bb4+Eb5:8 Eb4+Ab4+C5:16 Eb4+G4+Bb4:4 " + _CORO, "c4": "Bb4+D5+F5:8. Bb4+D5+F5:16_8. r:16 D4+F4+Bb4:8 D4+F4+Bb4:4 D4+F4+Bb4:16 G4+Bb4+Eb5:16",
+    "c5": "G4+Bb4+Eb5:8 r:4. " + _CORO, "c9": "r:16 G4+Bb4+Eb5:8 G4+Bb4+Eb5:16 G4+Bb4+Eb5:8. r:16 r:2",
+    "r2": "r:2 D4+F4+Bb4:8 F4+Bb4+D5:8 D4+F4+Bb4:8 F4+Bb4+D5:8", "r3": "G4+Bb4+Eb5:16 G4+Bb4+Eb5:8 G4+Bb4+Eb5:8 r:8. r:2",
+    "v1": "r:2 " + _EA, "v2": "r:16 F4+Bb4:8 F4+Ab4:16_8 r:8 " + _EB, "v3": "r:16 G4+Bb4:8 Eb4+G4:16_8 r:8 " + _EA,
+    "v5": "r:16 G4+Bb4:8 Eb4+G4:16_8 r:8 G4+Bb4:16 G4+Bb4:8 G4+Bb4:8 Ab4+C5:16 G4+Bb4:8", "v6": "F4+D5:4 r:4 F4+Bb4:16 F4+Bb4:8 F4+Bb4:8 Ab4+C5:16 Ab4+D5:8",
+}
+
+
+def sopa():
+    s = Band("sopa_de_caracol", 127, 61, 4, {3, 5, 7, 8, 10, 0, 2})
+    # los golpes de la banda entera: el acorde abierto de arriba abajo, en mi bemol y en si bemol séptima
+    GOLPE = {"tpt1": (70, 70), "tpt2": (67, 65), "alto": (63, 62), "clar": (75, 74), "tenor": (58, 56), "tbn": (55, 53), "tbn2": (51, 50)}
+
+    def groove(bar, k=1.0, bass=True, piano=True, full=False, fill=False, upto=4):
+        """La base de la punta: el bombo y el cencerro en los cuatro tiempos, el tambor que empuja («..ta ta, tum») y el tumbao del piano."""
+        mi = bar % 2 == 0; n = lambda who, at, key, d, v, **o: at < upto and s.note(who, bar, at, key, d, v * k, **o)
+        if bass:
+            for at, p, d, v in zip((0, .75, 2, 2.5, 3, 3.5), (39, 39, 39, 43, 46, 43) if mi else (46, 46, 46, 50, 53, 50), (.5, .46, .44, .4, .52, .36), (108, 100, 106, 96, 102, 92)): n("ebass", at, p, d, v)
+        if piano:
+            lo, mid = (63, 67) if mi else (62, 65)
+            for h in (0, 2):
+                for at, ps, v in ((0, (lo,), 66), (.25, (mid,), 60), (.5, (60, 72), 86), (1, (lo,), 64), (1.25, (mid,), 60), (1.5, (58, 70), 88)):
+                    for p in ps: n("piano", h + at, p, .22, v, loose=.003)
+            for p in (58, 70): n("piano", 3.75, p, .2, 76)
+        ch = (67, 70, 75) if mi else (65, 68, 74)
+        for q in range(4):
+            n("kit", q, 36, .4, 98 if q % 2 == 0 else 88); n("bell", q, 56, .2, 74 if q % 2 == 0 else 64)
+            for at, key, d, v in ((0, 74, .4, 90), (.5, 73, .15, 62), (.75, 73, .15, 74)): n("guiro", q + at, key, d, v)
+            for j, p in enumerate(ch): n("guitar", q + .5 + j * .012, p, .16, 66 - 4 * j, loose=.003)      # el rasgueo seco de la guitarra, a contratiempo
+            if full:
+                for at, v in ((0, 52), (.25, 34), (.5, 64), (.75, 40)): n("shakers", q + at, 70, .15, v, loose=.003)
+        for h in (0, 2):
+            # el tambor garífuna: dos abajo y el que contesta arriba; la caja lo sigue de cerca
+            for at, key, v in ((.75, 64, 92), (1, 64, 104), (1.5, 63, 98), (1.5, 62, 70), (.25, 62, 40), (1.75, 62, 46)):
+                if not (fill and h + at >= 2): n("congas", h + at, key, .25, v)
+            for at, v in ((.75, 46), (1, 74), (1.5, 62)):
+                if not (fill and h + at >= 2): n("kit", h + at, 38 if full else 37, .2, v if full else v + 8)
+        if fill:                                     # el repique que avisa
+            for i, key in enumerate((66, 66, 65, 66, 65, 65, 66, 65)): n("timbal", 2 + i / 4, key, .2, 70 + 7 * i)
+            for i in range(10): n("cymbal", 2.4 + i / 6.3, 49 if i % 2 else 57, .3, 18 + 5 * i, loose=.002)
+
+    def crash(bar, v=100, at=0): s.note("cymbal", bar, at, 49, 3, v)
+    def cast(bar, key, who, gate=None):
+        for w, k, up, vel in who:
+            if w.startswith("marimba"): s.mallets(w, bar, SOPA[key], vel, up, n=k or 2)
+            else: s.sing(w, bar, SOPA[key], vel, k, up, gate=gate)
+    def hit(bar, at, d, v, high=False, long=False):
+        i = bar % 2
+        for who, ps in GOLPE.items(): s.note(who, bar, at, ps[i] + (12 if high and who in ("tpt1", "tpt2", "alto", "clar") else 0), d, v - (0 if who.startswith("tpt") else 8), scoop=long and who in WIND, fall=long and who.startswith("tpt"))
+        for who, ps in (("marimba", (70, 75, 79) if i == 0 else (70, 74, 77)), ("marimba2", (63, 67) if i == 0 else (62, 65))):
+            for p in ps: s.note(who, bar, at, p + (12 if high and who == "marimba" else 0), max(d, .3), v - 16)
+        if high: s.note("picc", bar, at, 94 if i == 0 else 89, d, v - 26)
+
+    def call(bar, k, big):
+        """La llamada de los metales, ocho compases, y los golpes que la cierran."""
+        brass = [("tpt1", 0, 0, 108), ("tpt2", 1, 0, 98), ("tbn", 0, -1, 100), ("tenor", 1, 0, 88), ("alto", 0, 0, 88)] + ([("clar", 0, 1, 84), ("picc", 0, 1, 80), ("marimba", 2, 0, 88), ("marimba2", 2, 1, 80)] if big else [("marimba2", 2, 0, 78)])
+        for i, key in enumerate(("m0", "m1", "m2", "m1", "m4")): cast(bar + i, key, brass, gate=.66)
+        for b, ats in ((4, (2, 3)), (5, (0, .25, .75, 2, 3)), (6, (0, .25, .75, 2, 3)), (7, (0, .25, .75, 2, 3) if not big else (0, .25, .75))):
+            for at in ats: hit(bar + b, at, .2 if at in (0, .25) else .36, (100 if b < 6 else 108) + 2 * (b - 4), high=b == 6 and at >= 2 or b == 7)
+        for b in range(1 if not big else 0, 8): groove(bar + b, k, full=big, fill=b == 7 and not big, upto=2 if b == 7 and big else 4)
+
+    def chorus(bar, lead, answer, k, full, tail=True, first="c1"):
+        """El coro: la misma frase dos veces; en medio de cada una contestan los metales."""
+        for i, key in enumerate((first, "c2", "c3", "c4", "c1", "c2", "c3", "c4")):
+            b = bar + i; groove(b, k * (1 + .012 * i), full=full, fill=i == 7)
+            cast(b, key, lead(i) if callable(lead) else lead)
+            if key in ("c2", "c4"): cast(b, "r2", answer, gate=.6); cast(b + 1, "r3", answer, gate=.62)
+        if tail: cast(bar + 8, "c9", lead(7) if callable(lead) else lead)
+
+    def verse(bar, lead, rise, k, full=False):
+        """La estrofa: cuatro frases iguales y las dos que suben al coro."""
+        for i, key in enumerate(("v1", "v2", "v3", "v2", "v5", "v6")):
+            b = bar + i; groove(b, k * (1 + .02 * i), full=full or i >= 4, fill=i == 5)
+            cast(b, key, lead if i < 4 else rise)
+            if 1 <= i < 5:                           # la marimba contesta en el hueco
+                for j, p in enumerate((79, 75, 70) if b % 2 == 0 else (77, 74, 68)): s.note("marimba", b, 1.25 + j / 4, p, .24, 84 - 3 * j, loose=.003); s.note("marimba2", b, 1.25 + j / 4, p - 12, .24, 72, loose=.003)
+
+    # LA ENTRADA: el tambor solo medio compás y encima la llamada de los metales
+    for at, key, v in ((0, 64, 96), (.25, 62, 52), (.75, 64, 92), (1, 64, 106), (1.5, 63, 102), (2.75, 64, 84), (3, 64, 98), (3.5, 63, 96)): s.note("congas", 0, at, key, .25, v)
+    for at, v in ((0, 92), (1, 84), (2, 96), (3, 90)): s.note("kit", 0, at, 36, .4, v); s.note("bell", 0, at, 56, .2, v - 22)
+    for i, key in enumerate((66, 65, 66, 65)): s.note("timbal", 0, 1 + i / 4, key, .2, 72 + 9 * i)
+    call(0, .96, False); crash(1, 92)
+    for at, d in ((0, .24), (1, .5)): hit(8, at, d, 116, high=True); s.note("timbal", 8, at, 66, .3, 104)
+    crash(8, 104, 1)
+    # el coro lo canta primero la marimba; la segunda vuelta la visten el clarinete y el alto
+    chorus(8, lambda i: [("marimba", 2, 0, 102), ("marimba2", 1, 1, 84)] + ([("clar", 0, 0, 78), ("alto", 1, 0, 74)] if i >= 4 else []), [("tbn", 0, -1, 92), ("tenor", 1, 0, 82), ("tpt2", 0, 0, 74)], .86, False)
+    # la estrofa es de los saxos; al subir entran trompetas y trombones
+    verse(16, [("alto", 0, 0, 102), ("tenor", 1, 0, 94), ("clar", 0, 1, 72)], [("tpt1", 0, 0, 104), ("tpt2", 1, 0, 94), ("alto", 0, 0, 88), ("tenor", 1, 0, 82), ("tbn", 0, -1, 92)], .88)
+    hit(22, 1, .5, 112, high=True); crash(22, 104, 1)
+    chorus(22, [("tpt1", 0, 0, 108), ("tpt2", 1, 0, 98), ("alto", 2, 0, 84), ("clar", 0, 0, 78), ("marimba", 2, 0, 86), ("marimba2", 1, 1, 80)], [("tbn", 0, -1, 102), ("tbn2", 1, -1, 92), ("tenor", 1, 0, 88)], 1.0, True, first="c5")
+    # A MOVERLA: se callan los metales y quedan el tambor, las palmas y la marimba con el tumbao; el bajo vuelve a la mitad
+    for i in range(8):
+        b, mi = 30 + i, i % 2 == 0; lo, mid = (75, 79) if mi else (74, 77)
+        groove(b, .84 + .02 * i, bass=i >= 4, piano=i >= 4, full=True, fill=i == 7)
+        for h in (0, 2):
+            for at, ps, v in ((0, (lo,), 84), (.25, (mid,), 76), (.5, (72, 84), 100), (1, (lo,), 82), (1.25, (mid,), 76), (1.5, (70, 82), 102)):
+                for p in ps: s.note("marimba", b, h + at, p, .24, v, loose=.003)
+            if i >= 2:
+                for at, p in ((.5, 60), (.75, 63 if mi else 62), (1.5, 58), (1.75, 67 if mi else 65)): s.note("marimba2", b, h + at, p + 12, .24, 80, loose=.003)
+        for p in (70, 82): s.note("marimba", b, 3.75, p, .2, 88)
+        if i < 4:                                    # el tambor primero, que conversa con quien baila
+            for j, c in enumerate(("x.ox.xo.x.ox.xox", "x.xo.xo.xxo.oxo.", "xoxo.xo.x.ox.xox", "xxoxxoxxoxxoxoxo")[i]):
+                if c != ".": s.note("congas", b, j / 4, 62 if c == "x" else 63, .2, (84 if c == "x" else 98) + (8 if j % 4 == 0 else 0))
+        for at in (1, 3): s.note("claps", b, at, 39, .2, 92); s.note("claps", b, at + .02, 39, .2, 66)
+        if i >= 4:                                   # el clarinete y la flauta repican el coro arriba; los trombones van entrando
+            cast(b, f"c{i - 3}", [("clar", 0, 0, 84), ("flute", 0, 1, 78)])
+            if not mi: cast(b, "r2", [("tbn", 0, -1, 84 + 4 * i), ("tenor", 1, 0, 76 + 3 * i)], gate=.6)
+            elif i == 6: cast(b, "r3", [("tbn", 0, -1, 100), ("tenor", 1, 0, 92)], gate=.62)
+    cast(38, "c9", [("clar", 0, 0, 86), ("flute", 0, 1, 80)]); cast(38, "r3", [("tbn", 0, -1, 104), ("tenor", 1, 0, 94)], gate=.62); crash(38, 92)
+    # la segunda estrofa baja a los trombones; suben todos
+    verse(38, [("tbn", 0, -1, 108), ("tbn2", 1, -1, 96), ("tenor", 0, -1, 92), ("flute", 0, 1, 74)], [("tpt1", 0, 0, 108), ("tpt2", 1, 0, 98), ("alto", 0, 0, 92), ("tenor", 1, 0, 86), ("tbn", 0, -1, 98), ("clar", 0, 1, 82), ("picc", 0, 1, 76)], .94, True)
+    hit(44, 1, .5, 116, high=True); crash(44, 110, 1)
+    chorus(44, [("tpt1", 0, 0, 112), ("tpt2", 1, 0, 102), ("alto", 2, 0, 90), ("clar", 0, 1, 84), ("picc", 0, 1, 80), ("marimba", 2, 1, 84), ("marimba2", 2, 0, 82)], [("tbn", 0, -1, 106), ("tbn2", 1, -1, 96), ("tenor", 1, 0, 90)], 1.04, True, tail=False, first="c5")
+    # EL FINAL: la llamada otra vez, con todos, la corridita que sube y los dos golpes
+    for who, p in (("tbn", 55), ("tenor", 58), ("clar", 75), ("marimba", 75)): s.note(who, 52, 0, p, .3, 100)
+    crash(52, 104); call(52, 1.06, True)
+    cast(59, "m9", [("tpt1", 0, 0, 112), ("tpt2", 1, 0, 102), ("alto", 0, 0, 92), ("tenor", 1, 0, 90), ("tbn", 0, -1, 104), ("clar", 0, 1, 88), ("picc", 0, 1, 84), ("marimba", 2, 1, 90), ("marimba2", 2, 0, 88)], gate=.7)
+    for at, p, v in ((2, 46, 100), (2.25, 46, 96), (2.75, 46, 102), (3.25, 48, 102), (3.5, 50, 106)):
+        s.note("ebass", 59, at, p, .3, v); s.note("kit", 59, at, 36, .3, v); s.note("timbal", 59, at, 66, .2, v); s.note("congas", 59, at, 63, .2, v - 8)
+    for at, d, v in ((0, .34, 114), (1, .9, 120)):
+        hit(60, at, d, v, high=True, long=at == 1); s.note("ebass", 60, at, 51 if at == 0 else 39, d, v - 4)
+        s.note("kit", 60, at, 36, .5, v); s.note("kit", 60, at, 38, .3, v); s.note("timbal", 60, at, 66, .3, v - 6); s.note("congas", 60, at, 64, .3, v - 8)
+        for p in (51, 58, 63, 67, 70, 75): s.note("piano", 60, at, p, d, v - 22)
+    crash(60, 120, 1); s.note("cymbal", 60, 1, 57, 3, 104)
+    return s
+
+
+SCORES = {"el_torito": torito, "la_avispa": avispa, "sopa_de_caracol": sopa}

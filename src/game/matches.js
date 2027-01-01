@@ -84,6 +84,15 @@ export function groundDistM(g, x, y) {
   return Math.hypot(Math.max(0, Math.abs(u) - g.hw), Math.max(0, Math.abs(v) - g.hh));
 }
 
+/** Lo mismo, de la cancha `id`; infinito si no es una. */
+export const fieldDistM = (id, x, y) => { const g = groundById(id); return g ? groundDistM(g, x, y) : Infinity; };
+/** La esquina por donde se entra a la cancha `id`, viendo al centro (`football.json → penalties.corner`); null si no es una. */
+export function pitchCorner(id) {
+  const g = groundById(id), K = FOOTBALL.penalties.corner; if (!g) return null;
+  const [x, y] = toWorld(g, K.at[0] * (g.hw + K.outM[0]), K.at[1] * (g.hh + K.outM[1]));
+  return { x, y, a: Math.atan2(g.F.cy - y, g.F.cx - x) };
+}
+
 // ---------------------------------------------------------------- quién juega
 // el aspecto de cada puesto sale de un grupo chico: el mismo delantero en todas las canchas, vestido de su equipo
 const looks = new Map();
@@ -203,12 +212,15 @@ export function advanceMatches(dt, eye, live) {
 export function maintainPenaltyOffer(p) {
   const P = FOOTBALL.penalties, venue = penaltyVenue();
   const fields = venue ? [venue.id] : state.mode === GAME_MODE.STORY ? [] : P.fields;
-  const within = (m) => fields.some((id) => { const g = groundById(id); return !!g && groundDistM(g, p.x, p.y) <= m; });
   state.penaltyOffer = state.running && !state.tutorial && !state.afloat
-    && Math.hypot(p.vx || 0, p.vy || 0) <= P.stopSpeed && within(P.offerM);
-  if (venue && !state.penaltyHinted && within(P.hintM)) { state.penaltyHinted = true; state.storyTip = t("penalties.park"); }
-  // con el botón a la vista el aviso ya sobra
-  if (venue && state.penaltyOffer && state.storyTip === t("penalties.park")) state.storyTip = null;
+    && Math.hypot(p.vx || 0, p.vy || 0) <= P.stopSpeed && fields.some((id) => fieldDistM(id, p.x, p.y) <= P.offerM);
+  if (venue) hintPark(venue.id, p, state.penaltyOffer);
+}
+/** Cómo se entra a la cancha, una vez, al llegar; con el botón a la vista (`offered`) el aviso ya sobra. */
+export function hintPark(id, p, offered) {
+  const text = t("penalties.park");
+  if (!state.penaltyHinted && !offered && fieldDistM(id, p.x, p.y) <= FOOTBALL.penalties.hintM) { state.penaltyHinted = true; state.storyTip = text; }
+  if (offered && state.storyTip === text) state.storyTip = null;
 }
 /** Los que se están jugando a la vista, para el pintor. */
 export const activeGrounds = () => (grounds || []).filter((g) => g.active && g.match);

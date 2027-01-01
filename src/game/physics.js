@@ -26,7 +26,7 @@ import { advanceMatches, inTribune, maintainPenaltyOffer } from "./matches.js";
 import { onIsle } from "./feriaRides.js";
 import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advancePromenade, advanceSignals, streetSignals, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, flockSpot, petFree } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
-import { keepsMission, maintainMissionOffer } from "./missions.js";
+import { ageMissionTip, keepsMission, maintainMissionOffer } from "./missions.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
 import { sfx } from "./audio.js";
 import { t } from "../i18n/index.js";
@@ -138,7 +138,7 @@ export function update(dt, frameTime) {
   if (state.paused || state.over) return;
   tickEditorBoosts(dt, state);
   state.villaClock = (state.villaClock || 0) + dt;
-  updateNativityShow(dt);
+  updateNativityShow(dt); ageMissionTip(dt);
   if (showOwnsFrame()) {
     // LA FUNCIÓN DEL NACIMIENTO tiene la cámara: la partida espera donde quedó y el puerto sigue vivo alrededor
     // con el telón bajando, la música de la villa se va con él

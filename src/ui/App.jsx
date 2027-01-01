@@ -55,6 +55,7 @@ import { enterImmersive, needsRotation } from "./immersive.js";
 import { keepAwake } from "./screenAwake.js";
 import { sfx } from "../game/audio.js";
 import { isStageLocked } from "../game/progress.js";
+import { isPenaltyStage } from "../game/penaltyStage.js";
 import { economy } from "../game/economy.js";
 import { rideIds } from "../game/feriaVisit.js";
 import { currentPlayer, needsOnboarding, savePlayer } from "../game/profile.js";
@@ -192,14 +193,14 @@ export default function App() {
     finally { entering.current = false; }
     if (!ready && screenRef.current === UI_SCREEN.TITLE) { Game.quit(); driveCity(true); }
   }
-  /** La misión que se ofrece en Historia: arranca aquí mismo, con el vehículo que se trae. */
+  /** La misión que se ofrece en Historia: arranca aquí mismo, con el vehículo que se trae. La de penales, de una vez en la tanda. */
   function startMission() {
     const { missionOffer, vehicleKey, p } = Game.state;
     if (missionOffer === null) return;
     enterImmersive();
     Game.state.armedBoosts = null;
     Game.startStage(missionOffer, vehicleKey, { story: true, from: { x: p.x, y: p.y, a: p.a } });
-    setScreen(UI_SCREEN.PLAYING);
+    setScreen(isPenaltyStage(Game.state.stage) ? UI_SCREEN.PENALTIES : UI_SCREEN.PLAYING);
   }
   // `asStory`: la misma Historia al volante, para quien no puede abrirla a pie o la deja por manejar
   const inStory = useRef(false);

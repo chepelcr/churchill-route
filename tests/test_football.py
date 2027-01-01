@@ -54,12 +54,11 @@ class FootballTests(unittest.TestCase):
     def test_the_story_level_is_in_the_world_and_has_a_penalty_field(self):
         with open(os.path.join(ROOT, "src", "world2d", "manifest.json"), encoding="utf-8") as fh:
             world = json.load(fh)
-        ids = {lm["id"]: lm for lm in world["landmarks"]}
         stages = [s for s in world["stages"] if s.get("kind") == "penalties"]
         self.assertTrue(stages)
         for s in stages:
             self.assertIn(s["venue"], self.doc["penalties"]["fields"])
-            self.assertTrue(ids[s["start"]].get("spawn"), "se arranca en una calle")
+            self.assertEqual(s["start"], s["venue"], "la misión empieza en su cancha")
             self.assertFalse(s.get("openAlways"), "los niveles van en orden")
 
     def test_the_shipped_stages_are_the_authored_ones(self):

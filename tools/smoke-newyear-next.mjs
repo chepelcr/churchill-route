@@ -2,8 +2,8 @@
 //
 // Contra un build de ensayo (`GITHUB_REF=refs/heads/development`, `?ano`). Salta la función y toca cada camino que se ofrece: la fiesta de la
 // feria (con la gente bailando cumbia, suelta y en pareja), quedarse a pie en la explanada, o escoger vehículo y manejar.
-// `reyes` y `despues` entran a la feria por su código, sin ensayo y con la fecha puesta: el 5 de enero todavía se baila la fiesta y la portada ya no
-// invita; el 8, la pista vuelve a lo de siempre. Sirven también contra el build de producción.
+// `reyes` y `despues` entran a la feria por su código, sin ensayo y con la fecha puesta: el 5 de enero todavía se baila la fiesta; el 8, la pista vuelve a
+// lo de siempre. Ningún aviso sale en la portada: a la función se entra por la tarjeta del Faro en Recorrer. Sirven también contra el build de producción.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
@@ -24,7 +24,7 @@ async function go(way) {
       // cargando sólo importa el tiempo: pasos largos, menos cuadros que pintar
       await page.clock.fastForward(loading ? 3000 : dt);
       const s = await page.evaluate(read); loading = s.phase === "load" || s.arriving;
-      if (ok(s)) { console.log("  ok ", way, "·", what, ((Date.now() - began) / 1000).toFixed(0) + " s"); return s; }
+      if (ok(s)) { if (what) console.log("  ok ", way, "·", what, ((Date.now() - began) / 1000).toFixed(0) + " s"); return s; }
       if (Date.now() - t0 > limitS * 1000) throw Error(`${way}: no llegó: ${what} ${JSON.stringify(s)} ${errors[0] || ""}`);
       await new Promise((r) => setTimeout(r, 10));
     }
@@ -37,19 +37,22 @@ async function go(way) {
     for (let i = 0; i < 20; i++) await page.clock.fastForward(150);
     const dances = await page.evaluate(() => [...new Set(Game.pools().pedestrians.filter((p) => p.feriaGuest && p.dance).map((p) => p.dance))]);
     console.log("     pista:", way, dances.join(", "));
-    assert.ok(dances.length && dances.every((d) => /^(cumbia|swing|calipso|tambito)/.test(d) === (way === "reyes")), `${way}: lo que se baila`);
+    assert.ok(dances.length && dances.every((d) => /^(cumbia|swing|calipso|tambito|punta)/.test(d) === (way === "reyes")), `${way}: lo que se baila`);
     assert.deepEqual(errors, []); await page.close(); return;
   }
   await page.goto(url + "?ano", { waitUntil: "commit" });
-  await until("la invitación", (s) => s.invite, 200);
-  await page.locator(".nativity-notice .btn.gold").click();
+  await until("la portada, sin avisos", (s) => s.screen === "title", 200);
+  for (let i = 0; i < 8; i++) assert.ok(!(await until("", () => true)).invite, "la portada no invita");
+  // (la pantalla de la prueba es diminuta, para que pinte rápido: las tarjetas quedan por fuera)
+  for (const card of ['[data-mode="explore"]', '[data-realm="faro"]']) await page.locator(card).dispatchEvent("click");
   await until("la función", (s) => s.phase === "show", 200);
-  await page.locator(".nativity-skip").click();
+  // con el reloj de mentira un botón que entra animado nunca se queda quieto, y `click()` lo espera para siempre: el toque va como evento
+  await page.locator(".nativity-skip").dispatchEvent("click");
   await until("lo que sigue", (s) => s.phase === "stay", 200);
   for (let i = 0; i < 6; i++) await until("", () => true, 150).catch(() => {});
   assert.equal(await page.locator(".nativity-stay .btn").count(), 4, "feria, foto, explanada y manejar");
   if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}-${way}-opciones.png` });
-  await page.locator(".nativity-stay .btn").nth({ feria: 0, explanada: 2, manejar: 3 }[way]).click();
+  await page.locator(".nativity-stay .btn").nth({ feria: 0, explanada: 2, manejar: 3 }[way]).dispatchEvent("click");
   if (way === "manejar") await until("a escoger el vehículo", (s) => s.screen === "vehpick" && !s.phase);
   if (way === "explanada") await until("a pie, sin que Piri interrumpa", (s) => !s.phase && s.place === "faro" && s.walking && !s.greeting);
   if (way === "feria") {
@@ -60,7 +63,7 @@ async function go(way) {
       return { n: on.length, dances: [...new Set(on.map((p) => p.dance))], couples: on.filter((p) => p.reach).length / 2, tall: [...new Set(people.filter((p) => p.feriaGuest).map((p) => p._avatar.height))].sort(), wide: [...new Set(people.filter((p) => p.feriaGuest).map((p) => p._avatar.weight))].sort() };
     });
     console.log("     pista:", JSON.stringify(floor));
-    assert.ok(floor.n > 5 && floor.dances.every((d) => /^(cumbia|swing|calipso|tambito)/.test(d)), "la pista baila los ritmos de la fiesta");
+    assert.ok(floor.n > 5 && floor.dances.every((d) => /^(cumbia|swing|calipso|tambito|punta)/.test(d)), "la pista baila los ritmos de la fiesta");
     assert.ok(floor.couples >= 2, "hay parejas"); assert.equal(floor.tall.length, 5); assert.ok(floor.wide.length >= 4);
     if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}-feria.png` });
     // la pista sigue a la canción: a lo largo del set salen todos los ritmos

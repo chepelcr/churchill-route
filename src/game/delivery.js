@@ -15,7 +15,7 @@
 // recarga y no 33 minutos. El validador sigue siendo `tests/test_content.py`,
 // que es donde el catálogo ya se comprobaba.
 import { achievement } from "./port.js";
-import { missionTip } from "./missions.js";
+import { tellMission } from "./missions.js";
 import { study } from "../app/phaseZero.js";
 import PRODUCTS_JSON from "../../content/world/products.json" with { type: "json" };
 import CUSTOMERS_JSON from "../../content/world/customers.json" with { type: "json" };
@@ -316,7 +316,7 @@ export function deliverOrder() {
     perfect: meltPct < 0.25 ? 1 : 0,
   });
   state.carrying = null;
-  state.storyTip = missionTip() || t("tip.delivered");
+  if (!tellMission()) state.storyTip = t("tip.delivered");
   // A delivery buys time back. `addTime` is a no-op on an untimed run, which
   // is why Recorrer no longer needs a line of its own here — it was paying 12 s
   // into a clock nobody was shown.

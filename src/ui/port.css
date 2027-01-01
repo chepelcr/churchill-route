@@ -280,10 +280,13 @@
   .port-wide .avatar-tabs { gap: 4px; }
   .port-wide .settings-credits { max-width: 30%; }
 }
-/* el teléfono parado: las cuatro pestañas y las emisoras caben enteras, sin flechas ni nada a medias */
+/* EN EL TELÉFONO las emisoras caben enteras, sin flechas ni nada a medias: acostado en dos filas de cuatro, parado en filas de tres */
+@media (max-height: 490px), (max-width: 720px) {
+  .port-wide .station-pick { flex-wrap: wrap; gap: 4px 6px; overflow: visible; }
+  .port-wide .station-pick .btn { flex-basis: 22%; min-height: 30px; padding-block: 5px; }
+}
 @media (max-width: 480px) {
   .port-wide .avatar-tab { padding-inline: clamp(4px, 2vw, 9px); font-size: clamp(10px, 3vw, 12px); }
-  .port-wide .station-pick { flex-wrap: wrap; overflow: visible; }
   .port-wide .station-pick .btn { flex-basis: 30%; }
 }
 

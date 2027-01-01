@@ -44,7 +44,8 @@ let s = {}, was;
 for (;;) {
   // cargando detrás del telón sólo importa el tiempo: pasos largos, menos cuadros que pintar
   await step(s.phase === "load" || s.screen !== "playing" ? 3000 : 150); s = await look();
-  if (ANO && s.screen === "title") await page.evaluate(() => document.querySelector(".nativity-notice .btn.gold")?.click());
+  // al Año Nuevo se entra por su tarjeta en Recorrer
+  if (ANO && ["title", "realmpick"].includes(s.screen)) await page.evaluate((to) => document.querySelector(to)?.click(), s.screen === "title" ? '[data-mode="explore"]' : '[data-realm="faro"]');
   const now = s.screen + " " + s.phase;
   if (now !== was) console.log(was = now, secs());
   if (s.phase === "show") break;

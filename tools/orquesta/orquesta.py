@@ -1,6 +1,6 @@
 """LA ORQUESTA — las canciones del juego, tocadas con instrumentos de verdad.
 
-    python3 tools/orquesta/orquesta.py <carpeta> [id,id…] [--wav]
+    python3 tools/orquesta/orquesta.py <carpeta> [id,id…] [--wav] [--papeles]
 
 La PARTITURA es la misma que toca el sintetizador: `src/assets/audio.json` (`voices.dj.party.songs` y `radio.songs`): tono, acordes, líneas
 escritas, patrones y arreglo. Aquí se ORQUESTA: qué sección toca cada línea, a cuántas voces, quién contesta, quién dobla y cómo crece. Cada
@@ -11,6 +11,9 @@ Las de la cimarrona («El Torito» y «La Avispa») están escritas nota por not
 
 El compás 1 cae en la muestra 0 y cada compás dura exactamente 240/bpm s: el juego las mezcla por compases (`src/audio/recorded.js`). Nada es al
 azar: los descuidos de tiempo y de fuerza salen de una semilla por canción. Hace falta fluidsynth, ffmpeg, numpy, scipy y mido.
+
+LOS PAPELES (`<id>.json`, al lado de la grabación) son esas mismas notas, instrumento por instrumento: con ellos tocan los músicos de la tarima
+(`src/domain/band.js`), así que la mano cae en el golpe que se oye. Se escriben con cada grabación; `--papeles` los saca sin volver a grabar.
 """
 import json
 import os
@@ -45,6 +48,15 @@ BAND = {
     # la de la cimarrona, que va marchando: el redoblante, el bombo y los platillos de mano
     "redob": (MUS, -57, -0.1, 0.74, 0.16, .2), "bombo": (MUS, -60, 0.08, 0.66, 0.12, 0), "platos": (MUS, -59, 0.24, 0.4, 0.3, .1),
 }
+# QUIÉN SUENA DÓNDE EN LA TARIMA: los puestos de los músicos (`feriaAssets.json → dj.view3d.band`) y lo que suena en cada uno. El bombo de la
+# batería lo toca quien lleva el bombo, y lo demás de ella el del redoblante.
+SPOTS = {
+    "acordeon": ("accordion", "piano", "strings", "violins"), "guitarra": ("guitar", "lead_gtr", "uke", "banjo"), "marimba": ("marimba", "marimba2", "steel"),
+    "trompetas": ("tpt1", "tpt2", "horn"), "trombon": ("tbn", "tbn2"), "saxos": ("alto", "tenor", "clar", "flute", "picc"), "bajo": ("tuba", "bass", "ebass", "timp"),
+    "redoblante": ("kit", "redob", "timbal", "claps"), "bombo": ("bombo", "platos", "cymbal"), "congas": ("congas", "bongo", "guiro", "bell", "shakers"),
+}
+SPOT_OF = {who: spot for spot, names in SPOTS.items() for who in names}
+DEEP = {35, 36, 41, 43, 45}                       # los golpes de bombo del juego de batería
 # hasta dónde sube cada quien sin chillar (nota MIDI): lo que se pase va una octava abajo
 TOP = {"tpt1": 84, "tpt2": 81, "tbn": 70, "tbn2": 67, "alto": 82, "tenor": 75, "clar": 89, "accordion": 90, "flute": 96, "picc": 100, "marimba": 93, "marimba2": 90, "violins": 93, "lead_gtr": 84, "steel": 86}
 WIND = {"tpt1", "tpt2", "tbn", "tbn2", "alto", "tenor", "clar", "flute", "picc", "horn"}
@@ -337,7 +349,8 @@ def write(s):
 
 
 # ---- el sonido ------------------------------------------------------------------------------------------------------------
-def render(s, who, seconds, folder):
+def render(s, who, seconds, folder, only=None):
+    """Un instrumento solo, sin sala. `only`: nada más estas notas."""
     sf, prog, *_ = BAND[who]
     f, tr = mido.MidiFile(type=0, ticks_per_beat=TPB), mido.MidiTrack()
     f.tracks.append(tr); ch = 9 if prog < 0 else 0
@@ -347,6 +360,7 @@ def render(s, who, seconds, folder):
     ev = []
     bend = lambda t, v: ev.append((t, 0, mido.Message("pitchwheel", channel=ch, pitch=int(v))))
     for t, d, n, v, scoop, fall, swell in s.ev[who]:
+        if only and n not in only: continue
         if swell:
             for k in range(25): ev.append((t - .002 + d * .96 * k / 24, 0, mido.Message("control_change", channel=ch, control=11, value=int(swell[0] + (swell[1] - swell[0]) * (k / 24) ** 1.3))))
             ev.append((t + d + .02, 0, mido.Message("control_change", channel=ch, control=11, value=127)))
@@ -364,6 +378,7 @@ def render(s, who, seconds, folder):
     last = 0
     for t, _, m in sorted(ev, key=lambda e: (round(max(0, e[0]) * TPB), e[1])):
         at = round(max(0, t) * TPB); tr.append(m.copy(time=at - last)); last = at
+    who += "-solo" if only else ""
     f.save(f"{folder}/{who}.mid")
     subprocess.run(["fluidsynth", "-ni", "-q", "-g", "0.5", "-o", "synth.chorus.active=0", "-o", "synth.reverb.active=0", "-F", f"{folder}/{who}.raw", "-T", "raw", "-O", "float",
                     "-r", str(SR), sf, f"{folder}/{who}.mid"], check=True, stderr=subprocess.DEVNULL)
@@ -380,13 +395,14 @@ CURVE = [(30, 80, -8.3), (80, 160, -8.2), (160, 320, -10.0), (320, 640, -8.8), (
 
 
 def voice_of_the_desk(y):
+    """La mano de la mesa para esta mezcla: lo que le hace a ella y a cada pista suelta."""
     m, n = y.mean(1), 8192
     P = np.mean([np.abs(np.fft.rfft(m[i:i + n] * np.hanning(n))) ** 2 for i in range(0, len(m) - n, n * 4)], 0); F = np.fft.rfftfreq(n, 1 / SR); T = P.sum()
     at = [np.sqrt(a * b) for a, b, _ in CURVE]
     db = [np.clip(.7 * (want - 10 * np.log10(P[(F >= a) & (F < b)].sum() / T)), -6, 6) for a, b, want in CURVE]
     N = len(y) + 4096; f = np.fft.rfftfreq(N, 1 / SR)
     g = 10 ** (np.interp(np.log(np.maximum(f, 1)), np.log(at), db) / 20)
-    return np.fft.irfft(np.fft.rfft(y, N, axis=0) * g[:, None], N, axis=0)[:len(y)]
+    return lambda x: np.fft.irfft(np.fft.rfft(x, N, axis=0) * (g[:, None] if x.ndim > 1 else g), N, axis=0)[:len(x)]
 
 
 def room(seconds=1.35):
@@ -396,12 +412,14 @@ def room(seconds=1.35):
     return ir / np.sqrt((ir ** 2).sum(0))
 
 
-def mix(s, out, rms=.155, stems=None):
+def mix(s, out, rms=.155, stems=None, solos=None):
+    """La canción entera en `out`. `solos`: un diccionario donde quedan las pistas de la tarima, puesto por puesto (`SPOTS`), sin sala y con la misma mesa."""
     seconds = s.bars * 4 * s.beat + TAIL
     with tempfile.TemporaryDirectory() as d:
         names = [k for k in BAND if s.ev[k]]
         with ThreadPoolExecutor(4) as pool: parts = dict(zip(names, pool.map(lambda k: render(s, k, seconds, d), names)))
         N = int(seconds * SR); dry, send = np.zeros((N, 2)), np.zeros((N, 2))
+        deep = render(s, "kit", seconds, d, DEEP) if solos is not None and "kit" in parts else None
         for who, x in parts.items():
             sf, prog, pan, level, wet, edge = BAND[who]
             loud = np.sqrt((x[np.abs(x) > 1e-3] ** 2).mean()) if (np.abs(x) > 1e-3).any() else 1
@@ -410,20 +428,68 @@ def mix(s, out, rms=.155, stems=None):
             if edge: x = x + edge * eq(x, "high", 2600)
             if who not in ("bass", "ebass", "tuba", "kit", "timp"): x = eq(x, "high", 130)
             a = (pan + 1) * np.pi / 4; y = np.stack([x * np.cos(a), x * np.sin(a)], 1) * 1.3
+            if solos is not None:
+                if who == "kit":
+                    b = deep / loud * .115 * level; b = (b + edge * eq(b, "high", 2600)) * 1.3
+                    solos["bombo"] = solos.get("bombo", 0) + b; solos["redoblante"] = solos.get("redoblante", 0) + x * 1.3 - b
+                else: solos[SPOT_OF[who]] = solos.get(SPOT_OF[who], 0) + x * 1.3
             if stems is not None: stems[who] = float(np.sqrt((y ** 2).mean()))
             dry += y; send += y * wet
         y = dry + fftconvolve(send, room(), axes=0)[:N] * .9
-        y = voice_of_the_desk(eq(y, "high", 32))
+        y = eq(y, "high", 32); hand = voice_of_the_desk(y); y = hand(y)
         env = np.sqrt(np.convolve((y ** 2).mean(1), np.ones(4800) / 4800, "same")) + 1e-6
         mid = np.sqrt((y ** 2).mean())
-        y *= np.clip((mid / env) ** .22, .7, 1.5)[:, None]      # la mesa empareja un poco, sin aplastar
-        y *= np.minimum(1, np.arange(N, 0, -1) / (SR * .8))[:, None]
-        y *= rms / np.sqrt((y[:int(N * .95)] ** 2).mean())
+        ride = np.clip((mid / env) ** .22, .7, 1.5)             # la mesa empareja un poco, sin aplastar
+        ride = ride * np.minimum(1, np.arange(N, 0, -1) / (SR * .8)); y *= ride[:, None]
+        gain = rms / np.sqrt((y[:int(N * .95)] ** 2).mean()); y *= gain
+        for spot in solos or (): solos[spot] = hand(eq(solos[spot], "high", 32)) * ride * gain * .88
         y = np.where(np.abs(y) > .6, np.sign(y) * (.6 + .32 * np.tanh((np.abs(y) - .6) / .32)), y) * .88
         y.astype("<f4").tofile(f"{d}/m.raw")
         codec = ["-c:a", "pcm_s16le"] if out.endswith(".wav") else ["-ar", "44100", "-c:a", "libvorbis", "-q:a", "2"]
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", f"{d}/m.raw", *codec, out], check=True)
     print(f"{os.path.basename(out)}  {seconds:.1f} s  {os.path.getsize(out) // 1024} KB  pico {np.abs(y).max():.2f}", flush=True)
+
+
+# LAS PISTAS DE LA TARIMA: un archivo por cada `SPOT_BARS` compases, en mono, con los puestos que suenan en ese trecho uno detrás de otro. Así se baja y
+# se abre sólo lo que viene, y el juego pone cada uno en el lugar de su músico (`src/audio/bandSpots.js`). Cada trecho lleva un pelo de más a cada lado.
+SPOT_BARS, SPOT_PAD, SPOT_RATE = 8, .05, "20k"
+
+
+def spots(s, solos, folder):
+    """Escribe `<folder>/<n>.ogg` y devuelve lo que el juego necesita para leerlos: { bars, pad, files: [[puesto, …], …] }."""
+    os.makedirs(folder, exist_ok=True)
+    bar, files, size = 4 * s.beat, [], 0
+    for k in range(0, s.bars, SPOT_BARS):
+        last = k + SPOT_BARS >= s.bars
+        a, b = k * bar - SPOT_PAD, (s.bars * bar + TAIL if last else (k + SPOT_BARS) * bar) + SPOT_PAD
+        n = round((b - a) * SR); at = np.arange(n) + round(a * SR); row, names = [], []
+        for spot in SPOTS:
+            if spot not in solos: continue
+            x = solos[spot]; x = np.where((at >= 0) & (at < len(x)), x[np.clip(at, 0, len(x) - 1)], 0)
+            if np.abs(x).max() < .004: continue
+            names.append(spot); row.append(x)
+        files.append(names); out = f"{folder}/{k // SPOT_BARS}.ogg"
+        raw = np.concatenate(row or [np.zeros(n)]).clip(-1, 1).astype("<f4").tobytes()
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "libopus", "-b:a", SPOT_RATE, "-vbr", "on", "-application", "audio", out], input=raw, check=True)
+        size += os.path.getsize(out)
+    print(f"   tarima: {len(files)} archivos, {size // 1024} KB", flush=True)
+    return {"bars": SPOT_BARS, "pad": SPOT_PAD, "files": files}
+
+
+TICS = 48                                         # en cuántas partes va la negra de un papel: a 125 por minuto, diez milésimas de segundo
+
+
+def papers(out, bpm, beats, ev):
+    """Escribe los papeles de una canción: por instrumento, [cuánto después de la anterior, cuánto dura, nota MIDI] de corrido, en tics.
+    `ev`: {instrumento: [(negra desde el primer sonido de la grabación, negras que dura, nota, …)]}."""
+    parts = {}
+    for who, notes in ev.items():
+        row, last = [], 0
+        for t, d, n in sorted((round(max(0, e[0]) * TICS), max(1, round(e[1] * TICS)), int(e[2])) for e in notes):
+            row += [t - last, d, n]; last = t
+        if row: parts[who] = row
+    with open(out, "w", encoding="utf-8") as f: json.dump({"bpm": bpm, "beats": beats, "tics": TICS, "parts": parts}, f, separators=(",", ":"))
+    print(f"{os.path.basename(out)}  {sum(len(p) for p in parts.values()) // 3} notas  {os.path.getsize(out) // 1024} KB", flush=True)
 
 
 def songs():
@@ -442,6 +508,8 @@ if __name__ == "__main__":
             import cimarrona
             s = cimarrona.SCORES[i]()
         else: s = Song(*every[i]); write(s)
+        papers(f"{folder}/{i}.json", s.bpm, s.bars * 4, s.ev)
+        if "--papeles" in sys.argv: continue
         stems = {} if "--stems" in sys.argv else None
         mix(s, f"{folder}/{i}.{'wav' if '--wav' in sys.argv else 'ogg'}", stems=stems)
         if stems: print("   ", " ".join(f"{k}:{v * 1000:.0f}" for k, v in sorted(stems.items(), key=lambda e: -e[1])))

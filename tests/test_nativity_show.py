@@ -74,6 +74,12 @@ class NewYearShowTests(unittest.TestCase):
         self.show = load("src", "content", "simulation.json")["newYearShow"]
         self.audio = load("src", "assets", "audio.json")
 
+    def test_the_title_screen_announces_no_show(self):
+        """Historia ya arranca en el Faro y la villa está en Recorrer: al abrir el juego no sale ningún aviso."""
+        sim = load("src", "content", "simulation.json")
+        self.assertIs(sim["newYearShow"]["invite"], False)
+        self.assertIs(sim["nativityShow"]["invite"], False)
+
     def test_it_lasts_until_epiphany(self):
         self.assertEqual(self.show["from"], "2026-12-31T00:00:00-06:00")
         self.assertEqual(self.show["to"], "2027-01-07T00:00:00-06:00")

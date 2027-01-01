@@ -1,4 +1,4 @@
-import { missionTip } from "./missions.js";
+import { tellMission } from "./missions.js";
 import { study } from "../app/phaseZero.js";
 import { resetParkWalk, parkNearFaro, startDirectWalk } from "./parkWalk.js";
 // Game-mode starts (story / arcade / explore) and world setters.
@@ -21,6 +21,7 @@ import { rebuildBarriers, bumpCrossingRuns } from "./progress.js";
 import { initTutorial, isLessonStage, teaches } from "./tutorial.js";
 import { ARCADE_DURATION_S, DEFAULT_STAGE_DURATION_S, UNTIMED } from "./timers.js";
 import { economy, FREE_VEHICLES } from "./economy.js";
+import { pitchCorner } from "./matches.js";
 import { isPenaltyStage } from "./penaltyStage.js";
 import { t, stageBrief } from "../i18n/index.js";
 import { analytics } from "../monetize/analytics.js";
@@ -346,10 +347,10 @@ export function startStage(stageIdx, vehicleKey, { story = false, from = null, l
     sp = authoredSpawn("story", q);
   } else {
     // place player near first kiosk of stage (on its street-snapped spawn)
-    // (un nivel de penales dice junto a qué hito arranca: `start`)
+    // (el de penales empieza en su cancha: `start`)
     const k = W.landmarkById(stg.start || (stg.kiosks || [])[0]);
     // se aprende a manejar en la calle del Faro, con campo para girar; el puesto está sobre un muelle angosto
-    sp = authoredSpawn("story", learning && !from ? pierStart() : spawnAtKiosk(k), from);
+    sp = authoredSpawn("story", learning && !from ? pierStart() : pitchCorner(stg.start) || spawnAtKiosk(k), from);
   }
   // Last resort: a stage that resolved neither a boat nor a kiosk still has to
   // put the player SOMEWHERE, because everything below dereferences the pose.
@@ -524,7 +525,7 @@ export function startExplore(opts = {}) {
   if (afloat) { if (esteroFerry) startCrossing(esteroFerry, { level: false }); }
   else if (opts.onFoot) { startDirectWalk({ place: opts.place, intro: opts.intro }); if (opts.story && parkNearFaro()) pickCustomer(); }
   else pickCustomer();
-  if (state.story) state.storyTip = missionTip() || state.storyTip;
+  tellMission();
   analytics.track("run_start", { mode: "explore", realm, vehicle: opts.onFoot ? "onFoot" : state.vehicleKey });
 }
 

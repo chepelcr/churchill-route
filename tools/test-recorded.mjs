@@ -89,12 +89,12 @@ test("el golpe corre parejo de una canción a la otra, y las dos cuentas coincid
   assert.ok(Math.abs(p.beats - (ctx.currentTime - t0) * 126 / 60) < 0.02, p.beats);
 });
 
-test("los parlantes del Faro alternan las tres, y la pausa las deja donde iban", async () => {
+test("los parlantes del Faro alternan las suyas, y la pausa las deja donde iban", async () => {
   const songs = AUDIO.villa.faro.playlist.map(byId), ctx = fake(), srcs = [];
   const make = ctx.createBufferSource; ctx.createBufferSource = () => { const n = make(); srcs.push(n); return n; };
   const list = createPlaylist(ctx, {}, songs, createShelf(async (s) => tape(s), () => ctx.currentTime * 1000)), turn = () => new Promise((r) => setImmediate(r));
   const heard = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i <= songs.length; i++) {
     for (let k = 0; k < 5 && !list.play(); k++) await turn();
     heard.push(list.song.id);
     ctx.currentTime += list.seconds + tape(list.song).duration;

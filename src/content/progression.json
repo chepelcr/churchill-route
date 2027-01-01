@@ -38,9 +38,10 @@
   },
 
   "missions": {
-    "_note": "LAS MISIONES DENTRO DE HISTORIA (`src/game/missions.js`): a cuántos metros del puesto donde empieza la que sigue se ofrece, y a qué velocidad (px/s) cuenta como parado. Cuáles son, su orden y dónde empiezan: `content/world/stages.json`.",
+    "_note": "LAS MISIONES DENTRO DE HISTORIA (`src/game/missions.js`): a cuántos metros del puesto donde empieza la que sigue se ofrece, y a qué velocidad (px/s) cuenta como parado. `tipS`: los segundos que se queda el aviso de cuál sigue; después sólo guía el ancla, y el rótulo de la misión sale mientras se hace. Cuáles son, su orden y dónde empiezan: `content/world/stages.json`.",
     "offerM": 15,
-    "stopSpeed": 40
+    "stopSpeed": 40,
+    "tipS": 9
   },
 
   "launch": {

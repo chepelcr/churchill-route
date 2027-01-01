@@ -18,7 +18,8 @@ try {
   await page.waitForTimeout(1500);
   await shot("1-a-pie");
   assert.match(await page.locator(".story-tip").innerText(), /Misión 1/);
-  assert.match(await page.locator(".hud-top").innerText(), /Misión 1/i);
+  const card = () => page.locator(".hud-top").innerText();
+  assert.doesNotMatch(await card(), /Misión/i, "el rótulo de la misión sale sólo mientras se hace");
   // al volante, parado en el puesto
   const at = await page.evaluate(async () => {
     const W = WORLD2D, s = Game.state, k = W.landmarkById(W.STAGES[0].kiosks[0]), [x, y] = k.spawn;
@@ -35,6 +36,7 @@ try {
   assert.ok(Math.hypot(began.x - at.x, began.y - at.y) < 40, "arranca donde uno está");
   // la primera vez, Piri enseña a manejar dentro de la misión y el reloj espera; acá se adelanta la lección (la camina `smoke-guide`)
   assert.ok(await page.evaluate(() => !!Game.state.tutorial && Game.state.timeLeft === null), "la primera misión enseña, sin reloj");
+  assert.match(await card(), /Misión 1/i);
   await page.evaluate(() => { const t = Game.state.tutorial; t.step = t.total - 1; t.doneT = 4; });
   await page.waitForFunction(() => !Game.state.tutorial && Game.state.timeLeft > 60);
   for (let i = 0; i < 3; i++) for (const leg of ["carrying", "delivered"]) {
@@ -56,7 +58,9 @@ try {
   assert.deepEqual(back.cleared, ["s1"]);
   await page.waitForTimeout(1500);
   await shot("4-la-que-sigue");
-  assert.match(await page.locator(".hud-top").innerText(), /Misión 2/i);
+  assert.match(await card(), /HISTORIA/); assert.doesNotMatch(await card(), /Misión/i);
+  assert.match(await page.locator(".story-tip").innerText(), /Misión 2/);
+  await page.locator(".story-tip").waitFor({ state: "detached", timeout: 40000 });      // y el aviso de cuál sigue se va solo
   assert.deepEqual(errors, []);
   console.log("misión desde Historia: bien");
 } finally { await browser.close(); }

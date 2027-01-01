@@ -18,10 +18,10 @@ export function buildDanceSheet(only) {
     g.drawImage(renderer.domElement, k % N * C, (k / N | 0) * C); g.fillStyle = "#20313c"; g.fillText(`${arms.startsWith("cumbia") ? arms.slice(6) || "suelta" : arms} ${c}`, k % N * C + 6, (k / N | 0) * C + 15);
   };
   let k = 0;
-  // `--dance=swing,calipso…`: la frase de cada uno, de tres cuartos y de lado; los de falda, con ella
+  // `--dance=swing,calipso…`: la frase de cada uno, de tres cuartos y de lado; los de falda, con ella. `punta:0.25`, de cuarto en cuarto de tiempo
   if (only) {
     out.height = C * 4 * only.length; g.fillStyle = "#9fc6dd"; g.fillRect(0, 0, out.width, out.height);
-    for (const arms of only) for (const yaw of [0.4, Math.PI / 2]) for (let c = 0; c < 16; c++) shot(/Falda/.test(arms) ? her : him, yaw, k++, c, arms);
+    for (const [arms, step = 1] of only.map((d) => d.split(":"))) for (const yaw of [0.4, Math.PI / 2]) for (let c = 0; c < 16; c++) shot(/Falda/.test(arms) ? her : him, yaw, k++, c * step, arms);
     renderer.dispose(); return out.toDataURL("image/png");
   }
   for (let c = 0; c < 16; c++) shot(him, 0.5, k++, c, "cumbia");

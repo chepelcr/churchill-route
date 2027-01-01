@@ -13,7 +13,7 @@ const posed = (m, o) => { const rig = { ...A.rigOf(m), cellM: cell }, pose = A.g
 const GRAZE = 8;   // un roce de un cuadrito no se ve; un brazo metido son cientos de vértices
 
 for (const [name, o] of [["cumbia", { arms: "cumbia" }], ["la mano en alto", { arms: "cumbiaVela" }], ["la falda", { arms: "cumbiaFalda" }], ["el saludo bailando", { arms: "cumbia", wave: 1 }],
-  ...["swing", "swingFalda", "calipso", "calipsoAlto", "tambito", "tambitoFalda"].map((arms) => [arms, { arms }])])
+  ...["swing", "swingFalda", "calipso", "calipsoAlto", "tambito", "tambitoFalda", "punta", "puntaFalda", "puntaAlto"].map((arms) => [arms, { arms }])])
   test(`${name}: los brazos por fuera del pelo`, () => {
     for (const [i, look] of looks.entries()) for (let c = 0; c < 16; c += 0.5) {
       const m = bodyOf(look), pose = posed(m, { arms: o.arms, ph: (c / 16) * TAU, ...(o.wave ? { waving: { k: 1, t: c * 0.3 } } : null) }), n = inHead({ m, pose }, { m, pose });
@@ -29,7 +29,7 @@ for (const [hA, tallA, fatA, hB, tallB, fatB] of PAIRS) test(`En pareja (${tallA
   let worst = 0, reachMax = 0, when = "";
   const R = SIM.newYearShow.djParty.rhythms, kinds = Object.keys(R);
   // seis frases de cumbia y dos (la base y una figura) de cada uno de los otros ritmos, entrando desde el anterior
-  for (let n = 0; n < 16 * 12; n += n < 96 ? 0.5 : 1) {
+  for (let n = 0; n < 96 + 32 * (kinds.length - 1); n += n < 96 ? 0.5 : 1) {
     const r = n < 96 ? 0 : 1 + Math.floor((n - 96) / 32), now = R[kinds[r]], was = n % 32 < 16 && r ? R[kinds[r - 1]] : now;
     const two = coupleAt(D, n, C, 1, now, was).map((q, i) => { const m = bodyOf(pair[i]), pose = posed(m, { arms: q.dance, ph: q.ph, reach: { ...q.reach } }), t = (p) => p.map((v) => v / cells[i]); A.reachArms(pose, m.joints, { R: q.reach.R && t(q.reach.R), L: q.reach.L && t(q.reach.L) }); return { m, pose, q, cell: cells[i] }; });
     for (const a of [0, 1]) {

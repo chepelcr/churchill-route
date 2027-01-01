@@ -173,8 +173,8 @@
       "kind": "penalties",
       "name": "Penales en el Lito Pérez",
       "district": "paseo",
-      "brief": "El Puntarenas F.C. se quedó sin quién cobre los penales. Salí del Faro, seguí el ancla hasta el Lito Pérez y ganá la tanda.",
-      "start": "kios_faro",
+      "brief": "El Puntarenas F.C. se quedó sin quién cobre los penales. Ganá la tanda en el Lito Pérez.",
+      "start": "estadio",
       "venue": "estadio",
       "kiosks": [],
       "customers": [],
@@ -182,7 +182,7 @@
       "timeLimit": null,
       "weather": "sunset",
       "unlock": null,
-      "_": "UN NIVEL SIN ENTREGAS NI RELOJ: se maneja de `start` (el hito a cuyo lado se aparece) a `venue` (la cancha, que tiene que estar en `football.json → penalties.fields`), y se gana ganando la tanda. Va tercero porque el Lito Pérez queda en el Paseo, entre el Faro y el Mercado, y corta dos niveles de reparto con otra cosa. Está en la cadena como los demás: se abre ganando el Paseo y abre el Mercado; quien ya había ganado el Mercado no lo pierde (`progress.js → isStageLocked`)."
+      "_": "UN NIVEL SIN ENTREGAS NI RELOJ: se juega en `venue` (la cancha, que tiene que estar en `football.json → penalties.fields`) y se gana ganando la tanda. `start` es el hito donde empieza, también en Historia: si es la misma cancha, en la esquina por donde se entra (`penalties.corner`). Va tercero porque el Lito Pérez queda en el Paseo, entre el Faro y el Mercado, y corta dos niveles de reparto con otra cosa. Está en la cadena como los demás: se abre ganando el Paseo y abre el Mercado; quien ya había ganado el Mercado no lo pierde (`progress.js → isStageLocked`)."
     }
   ],
   "lanchas": [

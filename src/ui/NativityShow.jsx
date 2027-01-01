@@ -55,14 +55,15 @@ let invited = false;   // la invitación, una vez cada vez que se abre el juego
 const MENUS = [UI_SCREEN.TITLE, UI_SCREEN.STAGEPICK, UI_SCREEN.REALMPICK, UI_SCREEN.VEHPICK, UI_SCREEN.BRIEF, UI_SCREEN.MODEBRIEF,
   UI_SCREEN.SHOP, UI_SCREEN.SETTINGS, UI_SCREEN.SUPPORTERS, UI_SCREEN.LIBRARY, UI_SCREEN.OVER, UI_SCREEN.PAUSED];
 
-/** LOS AVISOS: en la portada, la invitación a la villa (en los días de Año Nuevo, al Faro); y a la hora del nacimiento, a quien ya está adentro, que algo
- *  está pasando — en un menú como ventana, manejando como una franja que no detiene la partida. */
+/** LOS AVISOS: en la portada, la invitación a la villa o al Faro, si su función la tiene encendida (`invite` en `simulation.json`: hoy ninguna); y a la
+ *  hora del nacimiento, a quien ya está adentro, que algo está pasando — en un menú como ventana, manejando como una franja que no detiene la partida. */
 export function NativityNotice({ screen, onVilla, onFaro }) {
   const t = useT(), dialog = useRef(null);
   const call = nativityCall(), menu = MENUS.includes(screen);
-  const kind = call && menu ? "call" : screen === UI_SCREEN.TITLE && !invited && (invitesNewYear() || (PLANS.nacimiento.show.invite && villa())) ? "invite" : null;
+  const toFaro = PLANS.ano.show.invite && invitesNewYear(), toVilla = PLANS.nacimiento.show.invite && !!villa();
+  const kind = call && menu ? "call" : screen === UI_SCREEN.TITLE && !invited && (toFaro || toVilla) ? "invite" : null;
   // en Año Nuevo la invitación es al Faro; un aviso en vivo, al lugar de su función
-  const party = call ? call === PLANS.ano : invitesNewYear(), words = party ? "newyear" : "nativity", visit = party ? onFaro : onVilla;
+  const party = call ? call === PLANS.ano : toFaro, words = party ? "newyear" : "nativity", visit = party ? onFaro : onVilla;
   useEffect(() => { if (kind && !dialog.current.open) dialog.current.showModal(); }, [kind]);
   const close = () => { invited = true; dismissCall(); };
   const go = () => { const mine = answerCall(); close(); if (!mine) visit(); };

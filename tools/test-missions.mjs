@@ -1,5 +1,6 @@
 // LAS MISIONES DENTRO DE HISTORIA (`src/game/missions.js`), sobre el mundo publicado: una tras otra, el puesto donde empieza la que sigue está
-// de este lado de las vallas; parado ahí y sin pedido se ofrece; y el Churchill Perdido deja su sello una sola vez.
+// de este lado de las vallas; parado ahí y sin pedido se ofrece; la de penales empieza en el Lito Pérez y mientras le toca no se ofrece la tanda
+// suelta; el aviso de cuál sigue se va solo; y el Churchill Perdido deja su sello una sola vez.
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
@@ -16,7 +17,7 @@ before(async () => {
   W = (await vite.ssrLoadModule("/src/world2d/index.js")).WORLD2D;
 });
 // los cuadros del mapa que pidió cada arranque terminan de llegar antes de cerrar
-after(async () => { for (const id of ["kios_faro", "kios_paseo1"]) { const k = W.landmarkById(id); await W.ready(k.x, k.y, 14000, 14000); } delete globalThis.localStorage; return vite.close(); });
+after(async () => { for (const id of ["kios_faro", "kios_paseo1", "estadio"]) { const k = W.landmarkById(id); await W.ready(k.x, k.y, 14000, 14000); } delete globalThis.localStorage; return vite.close(); });
 const fresh = (over = {}) => Object.assign(state, { progress: progress.loadProgress(), mode: "explore", exploreRealm: "ciudad", story: true, running: true, carrying: null, parkWalk: null }, over);
 
 test("las misiones se completan en orden desde Historia y ninguna empieza detrás de una valla", () => {
@@ -47,6 +48,33 @@ test("se ofrece sólo en Historia, parado, cerca y sin pedido", () => {
   assert.equal(ask({}, { carrying: {} }), null);
   assert.equal(ask({}, { story: false }), null);
   assert.equal(ask({}, { mode: "story" }), null);
+});
+
+test("la de penales empieza en el Lito Pérez, y mientras le toca ahí sólo sale ella", async () => {
+  const M = await vite.ssrLoadModule("/src/game/matches.js"), { startStage } = await vite.ssrLoadModule("/src/game/modes.js");
+  const at = M.pitchCorner("estadio"), p = { ...at, vx: 0, vy: 0 }, offers = () => { M.maintainPenaltyOffer(p); missions.maintainMissionOffer(p); return [state.missionOffer, state.penaltyOffer]; };
+  const turn = (cleared, over) => { fresh({ tutorial: null, afloat: false, storyTip: "", penaltyHinted: false, ...over }); state.progress.clearedStages = cleared; return offers(); };
+  const idx = W.STAGES.findIndex((s) => s.id === "s9");
+  assert.ok(M.fieldDistM("estadio", at.x, at.y) < 3);
+  assert.deepEqual(turn(["s1", "s2"]), [idx, false], "le toca: sólo la misión");
+  assert.deepEqual(turn(["s1", "s2"], { carrying: {} }), [null, false], "con un pedido encima, ninguna");
+  assert.deepEqual(turn(["s1"]), [null, true], "todavía no le toca: la tanda de siempre");
+  assert.deepEqual(turn(["s1", "s2", "s9"]), [null, true], "ya ganada: la tanda de siempre");
+  assert.deepEqual(turn(["s1", "s2"], { story: false }), [null, true], "en Recorrer, la tanda de siempre");
+  // desde «Misiones» se aparece ahí mismo, con el botón a la vista
+  startStage(idx, "scooter");
+  assert.ok(Math.hypot(state.p.x - at.x, state.p.y - at.y) < 1);
+  M.maintainPenaltyOffer(state.p); missions.maintainMissionOffer(state.p);
+  assert.deepEqual([state.penaltyOffer, state.missionOffer, state.timeLeft], [true, null, null]);
+});
+
+test("el aviso de cuál sigue dura unos segundos y se va; el que lo reemplaza se queda", () => {
+  fresh({ arriving: false }); state.progress.clearedStages = ["s1"];
+  assert.ok(missions.tellMission()); const said = state.storyTip;
+  missions.ageMissionTip(4); assert.equal(state.storyTip, said);
+  missions.ageMissionTip(6); assert.equal(state.storyTip, null);
+  missions.tellMission(); state.storyTip = "otra cosa"; missions.ageMissionTip(60); assert.equal(state.storyTip, "otra cosa");
+  fresh({ story: false }); assert.equal(missions.tellMission(), false);
 });
 
 test("la primera misión enseña a manejar: el reloj espera, la primera entrega cuenta y después sigue la misión", async () => {

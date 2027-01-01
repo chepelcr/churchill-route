@@ -5,7 +5,6 @@ import { WORLD2D as WORLD } from "../../world2d/index.js";
 import { sfx } from "../../game/audio.js";
 import { isTimed } from "../../game/timers.js";
 import { carriedProduct, customerLine } from "../../game/delivery.js";
-import { storyMission } from "../../game/missions.js";
 import { stageName, useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import Icon from "../Icon.jsx";
@@ -33,7 +32,7 @@ export default function HUD({ onPause, onPenalties, onMission }) {
   const [dismissedTip, setDismissedTip] = useState("");
   const [dismissing, setDismissing] = useState(null);
   const s = Game.state;
-  const parkLeisure = !!s.parkWalk, penaltyStage = isPenaltyStage(s.stage), mission = storyMission();
+  const parkLeisure = !!s.parkWalk, penaltyStage = isPenaltyStage(s.stage);
   const visibleTip = s.storyTip && s.storyTip !== dismissedTip ? s.storyTip : "";
   const dismissToast = (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -99,8 +98,8 @@ export default function HUD({ onPause, onPenalties, onMission }) {
     // clock says so in `timeLeft` itself (timers.js).
     modeCard: () => (
       <div className="hud-card">
-        <div className="lbl">{mission ? t("hud.mission", { n: mission.stage.num }) : t("hud.mode")}</div>
-        <div className={"val" + (mission ? " mission-name" : "")} style={mission ? null : { fontSize: 14 }}>{mission ? stageName(mission.stage) : s.parkWalk ? t("park.onFoot") : t("hud.explore")}</div>
+        <div className="lbl">{t("hud.mode")}</div>
+        <div className="val" style={{ fontSize: 14 }}>{t(s.parkWalk ? "park.onFoot" : s.story ? "hud.story" : "hud.explore")}</div>
       </div>
     ),
     timer: () => (
@@ -111,7 +110,7 @@ export default function HUD({ onPause, onPenalties, onMission }) {
     ),
     stageProgress: () => (
       <div className="hud-card">
-        <div className="lbl">{t("hud.level", { n: String(s.stage.num).padStart(2, "0") })}</div>
+        <div className="lbl">{t("hud.mission", { n: s.stage.num })}</div>
         {penaltyStage ? <div className="val" style={{ fontSize: 14 }}>{t("hud.penalties")}</div>
           : <div className="val">{s.stageDeliveries}/{s.stageTarget}</div>}
       </div>
@@ -192,7 +191,7 @@ export default function HUD({ onPause, onPenalties, onMission }) {
   // interpretar una, a propósito.
   const ctx = {
     isTimed: isTimed(s), openRun: !isTimed(s) && !s.stage, hasCombo: !penaltyStage,
-    inStage: !!s.stage, freeRun: !s.stage && !mission,
+    inStage: !!s.stage, freeRun: !s.stage,
     canPause: !!onPause,
     debugOn: !!debug,
     // a pie no: el cartel del barrio es un botón en el medio de la pantalla y se comía el arrastre de la cámara

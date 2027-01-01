@@ -1048,6 +1048,17 @@
       "estadio"
     ],
     "offerM": 4,
+    "_corner": "DÓNDE EMPIEZA LA MISIÓN DE PENALES: el vehículo parado en una esquina de la cancha, por donde se entra entre dos graderías. `at`, cuál (a lo largo y a lo ancho, −1 o 1: la del suroeste, que da al Paseo); `outM`, metros por fuera de la raya",
+    "corner": {
+      "at": [
+        -1,
+        1
+      ],
+      "outM": [
+        1.8,
+        0.6
+      ]
+    },
     "hintM": 25,
     "stopSpeed": 14,
     "kicks": 5,

@@ -330,18 +330,18 @@ class RadioTests(unittest.TestCase):
                 tracks = {t["id"] for t in s["tracks"]}
                 self.assertTrue(all(set(p["play"]) <= tracks for p in s["arrangement"]), s["id"])
 
-    def test_the_cimarrona_alternates_its_three_songs(self):
+    def test_the_cimarrona_alternates_its_songs(self):
         """En su emisora y en los parlantes del Faro, y cada una con pasos para bailarla."""
         songs = {s["id"]: s for s in self.doc["radio"]["songs"]}
-        three = {"el_torito", "la_avispa", "el_ano_viejo"}
-        self.assertEqual(set(self.doc["stations"]["cimarrona"]["playlist"]), three)
-        self.assertEqual(set(self.doc["villa"]["faro"]["playlist"]), three)
+        four = {"el_torito", "la_avispa", "sopa_de_caracol", "el_ano_viejo"}
+        self.assertEqual(set(self.doc["stations"]["cimarrona"]["playlist"]), four)
+        self.assertEqual(set(self.doc["villa"]["faro"]["playlist"]), four)
         with open(os.path.join(ROOT, "src", "content", "simulation.json"), encoding="utf-8") as fh:
             rhythms = json.load(fh)["newYearShow"]["djParty"]["rhythms"]
-        self.assertTrue({songs[i]["rhythm"] for i in three} <= set(rhythms))
+        self.assertLessEqual({songs[i]["rhythm"] for i in four}, set(rhythms))
         # escritas nota por nota: lo que dice el registro es lo que dura su papel
         score = read(os.path.join(ROOT, "tools", "orquesta", "cimarrona.py"))
-        for sid in ("el_torito", "la_avispa"):
+        for sid in ("el_torito", "la_avispa", "sopa_de_caracol"):
             self.assertIn(f'Band("{sid}", {songs[sid]["bpm"]}, {songs[sid]["bars"]}, ', score)
 
     def test_every_station_in_the_order_exists_and_vice_versa(self):
@@ -503,10 +503,11 @@ class FeriaSoundTests(unittest.TestCase):
                 self.assertTrue(all(len(p) % steps == 0 for p in [*t.get("patterns", []), t.get("fill", "")]), f'{song["id"]}.{t["id"]}')
 
     def test_the_party_plays_and_dances_the_rhythms_of_the_country(self):
-        """Cada canción de la fiesta dice su ritmo, y cada ritmo tiene sus pasos."""
+        """Cada canción de la fiesta y de los parlantes del Faro dice su ritmo, y cada ritmo tiene sus pasos."""
         with open(os.path.join(ROOT, "src", "content", "simulation.json"), encoding="utf-8") as fh:
             rhythms = json.load(fh)["newYearShow"]["djParty"]["rhythms"]
-        played = {s.get("rhythm") for s in self.reg["voices"]["dj"]["party"]["songs"]}
+        faro = self.reg["villa"]["faro"]["playlist"]
+        played = {s.get("rhythm") for s in self.reg["voices"]["dj"]["party"]["songs"] + [s for s in self.reg["radio"]["songs"] if s["id"] in faro]}
         self.assertEqual(played, set(rhythms))
         self.assertGreaterEqual(len(played), 4)
         for name, r in rhythms.items():

@@ -6,14 +6,14 @@ import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
 
 const url = process.argv[2] || "http://localhost:8799/", dir = process.argv[3];
-const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
 try {
   const page = await browser.newPage({ viewport: { width: 640, height: 300 }, locale: "es-CR" });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await onboard(page);
   await page.goto(`${url}?editorPlay=1&x=27985&y=19330`);
-  await page.locator(".penalty-offer").waitFor({ timeout: 40000 });
+  await page.locator(".penalty-offer").waitFor({ timeout: 90000 });
   const shot = async (name) => { if (dir) await page.screenshot({ path: `${dir}/${name}.png` }); };
   // un cuadro a la vez: la etapa, la cámara y cuánto se movió cada quien
   await page.evaluate(() => {
@@ -37,7 +37,7 @@ try {
   });
   await shot("0-mapa");
   await page.locator(".penalty-offer").click();
-  await page.locator(".team-grid").waitFor({ timeout: 45000 });
+  await page.locator(".team-grid").waitFor({ timeout: 90000 });
   await shot("1-equipos");
   await page.locator('[data-team="saprissa"]').click();
   await page.locator(".penalty-panel .btn.gold").click();

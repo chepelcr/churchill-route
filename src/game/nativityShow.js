@@ -62,7 +62,7 @@ function markSeen() {
   try { localStorage.setItem(plan.key, edition); } catch { /* modo privado */ }
 }
 /** La que sigue sola al entrar: la primera abierta que no se ha visto. */
-// sola sale nada más la del nacimiento: a la de Año Nuevo invitan Piri (`nightfall`) y la portada
+// sola sale nada más la del nacimiento: a la de Año Nuevo invita Piri (`nightfall`)
 const nextPlan = () => (nativityOpen() && !showSeen(PLANS.nacimiento) ? PLANS.nacimiento : null);
 /** ¿Se invita al Año Nuevo? En sus días (`newYearShow.opensUntil`), a quien no lo ha visto. */
 export const invitesNewYear = () => newYearOpening() && !showSeen(PLANS.ano);

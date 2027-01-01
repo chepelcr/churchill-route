@@ -77,6 +77,65 @@ def off_stadium_blocks(lamps, outlines):
     return kept
 
 
+def near_roads(roads, cell=200.0):
+    """Los segmentos de calle por casilla, para preguntar cuáles quedan cerca de un punto."""
+    grid = {}
+    for road in roads:
+        pts = road.get("pts") or []
+        for i in range(0, len(pts) - 3, 2):
+            seg = (*pts[i:i + 4], (road.get("w") or 0) / 2)
+            n = int(max(abs(seg[2] - seg[0]), abs(seg[3] - seg[1])) // (cell / 2)) + 1
+            keys = set()
+            for k in range(n + 1):
+                c = int((seg[0] + (seg[2] - seg[0]) * k / n) // cell)
+                r = int((seg[1] + (seg[3] - seg[1]) * k / n) // cell)
+                keys.update((c + u, r + v) for u in (-1, 0, 1) for v in (-1, 0, 1))
+            for key in keys:
+                grid.setdefault(key, []).append(seg)
+    return lambda x, y: grid.get((int(x // cell), int(y // cell)), ())
+
+
+def kerb_gap(x, y, segs):
+    """(distancia al asfalto más cercano, hacia dónde se aleja uno de él)."""
+    best = (math.inf, 0.0, 0.0)
+    for ax, ay, bx, by, half in segs:
+        dx, dy = bx - ax, by - ay
+        k = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / ((dx * dx + dy * dy) or 1)))
+        ox, oy = x - ax - k * dx, y - ay - k * dy
+        d = math.hypot(ox, oy)
+        if d - half < best[0]:
+            best = (d - half, ox / (d or 1), oy / (d or 1))
+    return best
+
+
+def settled(lamp, near):
+    """El poste en el medio de la acera de todas las calles que tiene a la orilla, o None si no cabe."""
+    mid, least = ACERA_CELLS * GRID_CELL * 0.5, ACERA_CELLS * GRID_CELL * 0.3
+    x, y = float(lamp["x"]), float(lamp["y"])
+    segs = near(x, y)
+    if kerb_gap(x, y, segs)[0] >= least:
+        return lamp
+    for _ in range(12):
+        gap, nx, ny = kerb_gap(x, y, segs)
+        if gap >= mid - 0.5:
+            break
+        x, y = x + nx * (mid - gap), y + ny * (mid - gap)
+    x, y = round(x), round(y)
+    return {**lamp, "x": x, "y": y} if kerb_gap(x, y, segs)[0] >= least else None
+
+
+def settle_at_kerb(lamps, roads):
+    """EN UNA ESQUINA, UN POSTE SE SIEMBRA DESDE SU CALLE Y QUEDA SOBRE EL CAÑO DE LA
+    QUE CRUZA. Se corre hasta el medio de la acera de las dos; si la punta es tan
+    angosta que no cabe, no hay poste."""
+    near = near_roads(roads)
+    out = [settled(lamp, near) for lamp in lamps]
+    kept = [lamp for lamp in out if lamp]
+    log("luz", f"{sum(a is not b for a, b in zip(lamps, out) if b)} postes de esquina corridos del caño a la acera, "
+        f"{len(lamps) - len(kept)} sin campo")
+    return kept
+
+
 def place_streetlights(roads, raster=None, kind="warm"):
     """Un poste cada `LAMP_SPACING_M` metros de calzada, alternando de acera.
 

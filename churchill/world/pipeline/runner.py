@@ -28,7 +28,7 @@ from ..service.editor_patch import (
 )
 from ..service.placement import block_containing, nearest_cell
 from ..service.manzana_style import apply_manzana_styles
-from ..service.streetlights import lit_by_towers, off_stadium_blocks, place_streetlights
+from ..service.streetlights import lit_by_towers, off_stadium_blocks, place_streetlights, settle_at_kerb
 from ..service.street import StreetIndex
 from ..util.geometry import to_m
 from .build_stage import decorate, place_structures, seat_town_kiosks
@@ -120,7 +120,7 @@ def main():
     ctx.bridge, ctx.estuary, ctx.balneario = bridge, est, balneario
     ctx.failures = failures
     # EL ALUMBRADO PÚBLICO, sobre la red de calles ya terminada.
-    ctx.lamps = off_stadium_blocks(place_streetlights(ctx.roads, ctx.raster),
+    ctx.lamps = off_stadium_blocks(settle_at_kerb(place_streetlights(ctx.roads, ctx.raster), ctx.roads),
                                    lit_by_towers(stadiums, landmarks)) + ctx.authored_lamps
     ctx.cuadras = build_cuadra_catalog(ctx.raster, blocks)
     # EL SUELO AUTORADO DE UNA MANZANA. Va DESPUÉS del catálogo (necesita los

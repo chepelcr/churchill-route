@@ -278,6 +278,22 @@ class FieldTowerTests(unittest.TestCase):
                                msg=f"lamps span {span_left}..{span_right}, not centred on 0")
 
 
+class StreetLampPlaceTests(unittest.TestCase):
+    """Un poste de esquina va en la acera de las DOS calles (`streetlights.py → settle_at_kerb`)."""
+
+    def test_a_corner_post_leaves_the_crossing_street(self):
+        from churchill.world.service.streetlights import kerb_gap, near_roads, settle_at_kerb
+        roads = [{"pts": [0, 0, 400, 0], "w": 40}, {"pts": [200, -300, 200, 300], "w": 40}]
+        free, corner = {"x": 60, "y": 28, "ang": 0, "type": "warm"}, {"x": 222, "y": 28, "ang": 0, "type": "warm"}
+        out = settle_at_kerb([free, corner], roads)
+        self.assertEqual(out[0], free)
+        self.assertGreaterEqual(kerb_gap(out[1]["x"], out[1]["y"], near_roads(roads)(222, 28))[0], 5)
+
+    def test_a_post_with_no_room_is_dropped(self):
+        from churchill.world.service.streetlights import settle_at_kerb
+        roads = [{"pts": [0, 0, 400, 0], "w": 40}, {"pts": [0, 44, 400, 44], "w": 40}]
+        self.assertEqual(settle_at_kerb([{"x": 200, "y": 22, "ang": 0, "type": "warm"}], roads), [])
+
 if __name__ == "__main__":
     unittest.main()
 

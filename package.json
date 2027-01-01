@@ -51,6 +51,7 @@
     "test:phase0": "node --test tools/test-phase-zero.mjs",
     "test:progress": "node --test tools/test-progress.mjs tools/test-menu-rows.mjs",
     "test:gulls": "node --test tools/test-gulls.mjs",
+    "test:lamps": "node --test tools/test-lamps.mjs",
     "test:drum": "node --test tools/test-drum.mjs",
     "test:walkgrid": "node --test tools/test-walk-grid.mjs",
     "smoke:villadrive": "node tools/smoke-villa-drive.mjs",

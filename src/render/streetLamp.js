@@ -18,20 +18,26 @@ const STREET = LIGHTS.street;
 const TAU = Math.PI * 2;
 export const lampModel = (name) => STREET.models[name] || null;
 
-// la calle que alumbra un poste: la que tiene más cerca su borde
-function roadOf(x, y) {
-  let best = null, edge = Infinity;
-  for (const t of W.visibleTiles(x - 1, y - 1, x + 1, y + 1)) for (const r of t.roads) {
+// LA CALLE QUE ALUMBRA UN POSTE y el punto de su eje que le queda enfrente: { road, dx, dy }, del poste al eje. A orillas de una esquina tiene
+// dos: manda la que corre con él (`ang`, el rumbo con que se sembró). `NEAR`: hasta a cuánto del asfalto un poste es de esa calle
+const NEAR = 5 * PX_PER_M, LOOK = 24 * PX_PER_M;
+function streetOf(x, y, ang = null) {
+  let best = null, rank = Infinity;
+  for (const t of W.visibleTiles(x - LOOK, y - LOOK, x + LOOK, y + LOOK)) for (const r of t.roads) {
     const p = r.pts, half = r.w / 2;
     for (let i = 0; i + 3 < p.length; i += 2) {
       const ax = p[i], ay = p[i + 1], dx = p[i + 2] - ax, dy = p[i + 3] - ay, l2 = dx * dx + dy * dy || 1;
       const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
-      const d = Math.hypot(x - ax - dx * k, y - ay - dy * k) - half;
-      if (d < edge) { edge = d; best = r; }
+      const qx = ax + dx * k - x, qy = ay + dy * k - y, edge = Math.hypot(qx, qy) - half;
+      // corre con él y le queda de LADO: la punta de una que llega de frente no es la suya
+      const along = ang === null || (Math.abs(Math.sin(Math.atan2(dy, dx) - ang)) < 0.3 && Math.abs(qx * Math.cos(ang) + qy * Math.sin(ang)) < 0.5 * Math.hypot(qx, qy));
+      const d = edge + (edge > NEAR ? 2 * NEAR : along ? 0 : NEAR);   // a la orilla y con él; a la orilla; y la más cercana
+      if (d < rank) { rank = d; best = { road: r, dx: qx, dy: qy, edge, along }; }
     }
   }
   return best;
 }
+const roadOf = (x, y) => streetOf(x, y)?.road ?? null;
 /** El nombre del modelo que le toca a un poste en (x, y) px, según `street.sectors`. */
 export function sectorModel(x, y, road = roadOf(x, y), district = W.districtAt(x, y)?.id) {
   const rule = STREET.sectors.find((s) => (!s.road || s.road.includes(road?.name)) && (!s.cls || s.cls.includes(road?.cls))
@@ -60,10 +66,12 @@ function headsOf(M) {
 export function dressLamp(lamp) {
   if (lamp._street) return lamp._street;
   if (!STREET.types.includes(lamp.type || STREET.types[0]) || !W.tileResident(lamp.x, lamp.y)) return null;
-  const name = lamp.model || sectorModel(lamp.x, lamp.y), M = lampModel(name), ang = lamp.ang || 0;
-  const nx = -Math.sin(ang), ny = Math.cos(ang), probe = LIGHTS.stand.armProbeM * PX_PER_M;
+  const name = lamp.model || sectorModel(lamp.x, lamp.y), M = lampModel(name), street = streetOf(lamp.x, lamp.y, lamp.ang || 0), mine = street?.edge <= NEAR ? street : null;
+  // EL BRAZO MIRA A SU CALLE, medido contra la calle misma. Preguntándole al suelo a 3 m, el poste (a 2,5 m del asfalto) a veces no la
+  // alcanzaba y quedaba mirando a la casa. Uno puesto a mano, sin rumbo de calle, toma el de la suya
+  const ang = mine && !mine.along ? Math.atan2(-mine.dx, mine.dy) : lamp.ang || 0, nx = -Math.sin(ang), ny = Math.cos(ang), probe = LIGHTS.stand.armProbeM * PX_PER_M;
   const on = (k) => hasSurfaceRole("CARRIAGEWAY", W.surfaceAt(lamp.x + nx * probe * k, lamp.y + ny * probe * k));
-  const side = lamp.armSide || (on(1) ? 1 : on(-1) ? -1 : 1);
+  const side = lamp.armSide || (mine ? (nx * mine.dx + ny * mine.dy < 0 ? -1 : 1) : on(1) ? 1 : on(-1) ? -1 : 1);
   const heads = headsOf(M), n = heads.length, v = heads.reduce((s, h) => s + h[1], 0) / n * side * PX_PER_M;
   const lensM = M.mast.heightM + Math.min(...heads.map((h) => h[2])) - STREET.lensDropM;
   const at = ([, hv, hz]) => ({ x: lamp.x + nx * hv * side * PX_PER_M, y: lamp.y + ny * hv * side * PX_PER_M, hM: M.mast.heightM + hz });

@@ -1942,7 +1942,8 @@
       "glowM": 4.0,
       "glowAlpha": 0.25,
       "_air3d": "el cono que se ve en el aire con la cámara libre 3D: de la lente al final del alcance, más angosto que lo que alumbra",
-      "air3d": { "lensM": 0.7, "halfAngleDeg": 4, "k": 0.42, "fade": 0.04 }
+      "_people": "quien está en el mirador tapa el haz: apagado a menos de `hideDeg` grados de donde está parado, entero `fadeDeg` más allá (`punta.js → pastPeople`)",
+      "air3d": { "lensM": 0.7, "halfAngleDeg": 4, "k": 0.42, "fade": 0.04, "people": { "hideDeg": 18, "fadeDeg": 22 } }
     },
     "roofs": {
       "_note": "LOS TECHOS SIN PAREDES de La Punta: el toldo tensado (lona clara con sus limatesas al centro) y la pérgola (viguetas sobre el piso). Los edificios con paredes siguen siendo edificios.",

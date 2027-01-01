@@ -42,8 +42,9 @@ import { drawPalmIsles } from "./islets.js";
 import WATER from "../../assets/water.json" with { type: "json" };
 import { fanOutline, waveOutline } from "../../domain/faroLights.js";
 import { piece } from "./rigPiece.js";
-import { DOOR_ANG, FARO as FAROL } from "../../domain/faro.js";
+import { DOOR_ANG, FARO as FAROL, FLOOR_M as FARO_FLOOR } from "../../domain/faro.js";
 import { insideFaro } from "../../game/faroWalk.js";
+import { showGuest } from "../../game/nativityShow.js";
 import { parkWalkFeet } from "../../game/parkWalk.js";
 import { bodyAt, bodyTopOffset, domeOutline, queueBody, queueBodyLike } from "./bodies.js";
 import { liftPoint, parallaxOffset } from "./depth.js";
@@ -843,6 +844,20 @@ registerLampSource(view => {
     beacon: { angle: beaconAngle(lastT / 1000), half: B.halfAngleDeg * RAD, fromK: B.landsM / B.lengthM } }];
 });
 
+// QUIEN ESTÁ EN EL MIRADOR TAPA LA LUZ: el haz se apaga al pasar por donde hay alguien parado (Piri, tu personaje en la función o
+// caminando) y vuelve del otro lado. Sin esto el cono le pasaba por el medio del cuerpo
+function pastPeople(faro, a) {
+  const walk = state.parkWalk, guest = showGuest(), C = M.beam.air3d.people, up = (z) => z > FARO_FLOOR * 0.7, who = [];
+  if (walk?.host && up(walk.host.floor || 0)) who.push(walk.host);
+  if (guest && up(guest.baseM)) who.push(guest);
+  if (walk?.place === "faro" && !walk.greeting && !walk.eyeInside && up(walk.footHeightM || 0)) who.push(walk.actor);
+  return who.reduce((k, p) => {
+    const d = Math.abs(Math.atan2(Math.sin(a - Math.atan2(p.y - faro.y, p.x - faro.x)), Math.cos(a - Math.atan2(p.y - faro.y, p.x - faro.x)))) / RAD;
+    const t = Math.max(0, Math.min(1, (d - C.hideDeg) / C.fadeDeg));
+    return Math.min(k, t * t * (3 - 2 * t));
+  }, 1);
+}
+
 // EL HAZ EN EL AIRE DE LA CÁMARA LIBRE: el mismo giro, como un cono que se suma a la noche (`three/beams.js`). En la
 // vista del juego lo pinta el lienzo, abajo.
 function sendBeacon(view, t) {
@@ -854,7 +869,7 @@ function sendBeacon(view, t) {
   const [cr, cg, cb] = B.rgb, turn = beaconAngle(t);
   for (const a of [turn, turn + Math.PI]) {
     SK.beam({ at: [faro.x, faro.y], a: [faro.x, faro.y, beaconHeight], b: [faro.x + Math.cos(a) * r, faro.y + Math.sin(a) * r, beaconHeight],
-      r0: A.lensM, r1: B.lengthM * Math.tan(A.halfAngleDeg * RAD), ink: `rgb(${cr},${cg},${cb})`, k: A.k * night, fade: A.fade });
+      r0: A.lensM, r1: B.lengthM * Math.tan(A.halfAngleDeg * RAD), ink: `rgb(${cr},${cg},${cb})`, k: A.k * night * pastPeople(faro, a), fade: A.fade });
   }
 }
 

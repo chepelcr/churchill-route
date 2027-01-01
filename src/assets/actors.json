@@ -3279,8 +3279,8 @@
     "maxSteps": 14
   },
   "person3d": {
-    "_hostLight": "LA LUZ DE PIRI cuando habla de noche: a `outM` metros delante de la cara y a `heightM` del piso, con alcance `rM`, tinta `ink` y fuerza `k`.",
-    "hostLight": { "outM": 1.5, "heightM": 3, "rM": 4, "ink": "#ffe2ba", "k": 0.9 },
+    "_keyLight": "EL FOCO DE QUIEN ESTÁ EN EL MIRADOR DEL FARO DE NOCHE (`entities.js → keyLight`; Piri cuando habla y tu personaje): sale de `outM` metros hacia la cámara a `heightM` del piso, apunta a `aimM`, abre `rM`, con su tinta y su fuerza (`candela`; 215 tiene un farol de la calle, a siete metros). `walkK`, cuánto de eso cuando uno anda caminando.",
+    "keyLight": { "outM": 3.2, "heightM": 3, "aimM": 1.5, "rM": 2.2, "ink": "#ffe2ba", "candela": 60, "walkK": 0.6 },
     "_note": "LA GENTE EN 3D (`c2d/people3d.js`), igual que el DJ de la feria: piernas, torso con la camisa de su color, cabeza y pelo, levantados con la perspectiva de la casa. Medidas en METROS y exageradas a propósito como lo estaba el dibujo plano (unos hombros de 1,6 m): a la distancia de juego una persona de verdad mide cinco píxeles. `topM` es la estatura sobre la que se reparte el tope de la perspectiva.",
     "topM": 3.2,
     "legsM": [1.1, 0.75, 0.9],

@@ -40,6 +40,7 @@ import { fillRigShadow, makeRig } from "./rig3d.js";
 import { hull3d, hullOutline, paintHullSides } from "./vesselRigs.js";
 import { emitLight, registerLampSource } from "./nightlights.js";
 import { hexRgb, LIGHT } from "../lightModel.js";
+import { FLOOR_M as FARO_FLOOR } from "../../domain/faro.js";
 import { sink3d, claimed3d } from "../sink3d.js";
 import FOOTBALL from "../../content/football.json" with { type: "json" };
 import { stanceOf } from "../../game/shootout.js";
@@ -925,6 +926,7 @@ export function drawShowGuest() {
   if (!at || SK?.ground) return;
   const chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
   if (SK?.avatar && avatar) { modelNow(avatar); personShadow(at.x, at.y); }
+  if (at.baseM > FARO_FLOOR * 0.7) keyLight("funcion", at, at.facing, at.baseM, ACTORS.person3d.keyLight.walkK);
   if (SK?.avatar && avatar && SK.avatar(at.owner, avatar, { ...at, seated: !!chair, chair })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d({ x: at.x, y: at.y, ang: at.facing }, { body: driver.shirt, skin: driver.skin, hair: driver.hair, baseM: at.baseM });
@@ -942,6 +944,13 @@ export function cabinHeight(avatar, body, driver, seated) {
   return standing + (Math.min(cap, driving) - standing) * seated;
 }
 
+/** El foco de quien habla o anda por el mirador de noche, del lado hacia donde está la cámara (`actors.json → person3d.keyLight`). */
+function keyLight(key, at, ang, floor, k = 1) {
+  const L = ACTORS.person3d.keyLight, night = nightLevel() * k, ppm = W.PX_PER_M;
+  if (night > 0.001) emitLight(key, { x: at.x, y: at.y, r: L.rM * ppm, rgb: hexRgb(L.ink), baseM: W.groundZAt(at.x, at.y) + floor + L.aimM, intensity: night, first: true,
+    from: { x: at.x + Math.cos(ang) * L.outM * ppm, y: at.y + Math.sin(ang) * L.outM * ppm, heightM: floor + L.heightM, candela: L.candela } });
+}
+
 export function drawParkWalk(walk, p, veh) {
   const snap = state.portPrize?.photo;
   if (snap?.pending && snap.actor) walk = { ...walk, actor: snap.actor,
@@ -950,12 +959,12 @@ export function drawParkWalk(walk, p, veh) {
     const host = walk.host, faces = ["happy", "joy"].map((m) => inMood(avatarOf(host, "puerto"), m)), look = faces[+(walk.greeting && greetMood(host.ph) === "joy")];
     if (walk.greeting && sink3d()?.avatar) faces.forEach(modelNow);   // las dos caras listas: al cambiar no parpadea
     paintPerson3d(host, { ...lookOf("walker"), avatar: look, baseM: host.floor, greet: !!walk.greeting });
-    // DE NOCHE HABLA ALUMBRADA: una luz cálida delante de la cara, que a contraluz de la linterna no se le veía la sonrisa
-    const L = ACTORS.person3d.hostLight, night = walk.greeting ? nightLevel() : 0;
-    if (night > 0) emitLight("piri", { x: host.x + Math.cos(host.ang) * L.outM * W.PX_PER_M, y: host.y + Math.sin(host.ang) * L.outM * W.PX_PER_M, r: L.rM * W.PX_PER_M, rgb: hexRgb(L.ink),
-      heightM: L.heightM, baseM: W.groundZAt(host.x, host.y) + (host.floor || 0), intensity: L.k * night, soft: true });
+    // DE NOCHE HABLA ALUMBRADA: a contraluz de la linterna no se le veía la sonrisa
+    if (walk.greeting) keyLight("piri", host, host.ang, host.floor || 0);
     if (walk.greeting) return;
   }
+  // arriba en el Faro no llega ningún farol
+  if (walk.place === "faro" && walk.footHeightM > FARO_FLOOR * 0.7) keyLight("mirador", walk.actor, snap?.pending && snap.actor ? walk.actor.ang : walk.cameraFacing + Math.PI, walk.footHeightM, ACTORS.person3d.keyLight.walkK);
   const seated = walk.progress < 0.2;
   if (!walk.direct) paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
   const trip = walk.visit?.feria ? walk.visit : null;

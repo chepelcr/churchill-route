@@ -7,7 +7,8 @@ import { writeFileSync } from "node:fs";
 
 const [out, url = "http://localhost:8736/"] = process.argv.slice(2), rate = 48000;
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM }), page = await browser.newPage();
-await page.goto(url, { waitUntil: "domcontentloaded" });
+// en blanco, del mismo servidor: el juego se recarga al entrar y se llevaba la cuenta a medias
+await page.goto(new URL("/src/assets/audio.json", url).href);
 const { peak, data } = await page.evaluate(async ([rate, ano]) => {
   const [fireworks, carol, recipe, AUDIO, SIM] = await Promise.all([import("/src/game/fireworks.js"), import("/src/audio/carol.js"), import("/src/audio/recipe.js"),
     fetch("/src/assets/audio.json").then((r) => r.json()), fetch("/src/content/simulation.json").then((r) => r.json())]);

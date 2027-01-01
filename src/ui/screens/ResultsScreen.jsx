@@ -13,7 +13,7 @@ import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 
-export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onDrive, onPlaza }) {
+export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onDrive, onPlaza, onStory }) {
   const t = useT();
   const [adBusy, setAdBusy] = useState(false);
   const [doubled, setDoubled] = useState(false);
@@ -119,12 +119,13 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onD
         <Icon name="ad" size={15} /> {t("results.continueAd")}
       </button>
     ),
+    story: () => <button className={"btn " + (won ? "gold" : "secondary")} onClick={onStory}>{t("results.story")}</button>,
     nextStage: () => <button className="btn gold" onClick={onNext}>{t("results.next")}</button>,
     // "Again" is the gold button only when nothing louder is competing with it.
     drive: () => <button className="btn gold continue-driving" disabled={returning} onClick={onDrive}>{t("results.drive")}</button>,
     plaza: () => <button className="btn secondary return-plaza" disabled={returning} onClick={() => { setReturning(true); onPlaza(); }}>{t("results.plaza")}</button>,
     again: () => (
-      <button className={"btn " + ((won && hasNext) || canContinue ? "secondary" : "gold")}
+      <button className={"btn " + ((won && (hasNext || s.story)) || canContinue ? "secondary" : "gold")}
               onClick={onAgain}>{t("results.again")}</button>
     ),
     menu: () => <button className="btn secondary" onClick={onMenu}>{t("results.menu")}</button>,
@@ -143,7 +144,7 @@ export default function ResultsScreen({ onAgain, onNext, onMenu, onContinue, onD
     isStage, isCrossing, isPenalties: isPenalties && !!shootout, isDelivery: !isTutorial && !isCrossing && !isPenalties,
     isTutorial, notTutorial: !isTutorial, canReturn: isTutorial && !!onPlaza,
     earnedCoins: !isTutorial && (s.runCoins || 0) > 0,
-    canContinue: !!canContinue, canDouble, hasNext: isStage && won && hasNext,
+    canContinue: !!canContinue, canDouble, hasNext: isStage && won && hasNext && !s.story, fromStory: isStage && s.story,
     hasKofi: !isTutorial && !!content.meta.kofi,
   };
   const slot = (region) => <Slots screen={UI_SCREEN.OVER} region={region} ctx={ctx} slots={SLOTS} />;

@@ -26,6 +26,7 @@ import { advanceMatches, inTribune, maintainPenaltyOffer } from "./matches.js";
 import { onIsle } from "./feriaRides.js";
 import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advancePromenade, advanceSignals, streetSignals, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, flockSpot, petFree } from "./spawns.js";
 import { advanceBus, advancePassenger, maintainBusStops } from "./buses.js";
+import { keepsMission, maintainMissionOffer } from "./missions.js";
 import { nearestKiosk, pickCustomer, pickUpOrder, deliverOrder, dropOrder, spoilRate } from "./delivery.js";
 import { sfx } from "./audio.js";
 import { t } from "../i18n/index.js";
@@ -811,10 +812,11 @@ export function update(dt, frameTime) {
     });
   }
 
+  maintainMissionOffer(p);
   // Pickup / delivery
   if (!state.carrying && p.speed < 60 && tutorialAllowsPickup()) {
     const nk = nearestKiosk(p);
-    if (nk.lm && nk.d < 38) {
+    if (nk.lm && nk.d < 38 && !keepsMission(nk.lm)) {
       if (!state.pendingOrder) pickCustomer();
       pickUpOrder(nk.lm);
     }

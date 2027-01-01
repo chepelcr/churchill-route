@@ -14,7 +14,7 @@ export function localBook() {
 
 // Posar sólo para el cuadro que se guarda. La cámara mira hacia la linterna
 // desde fuera del balcón. El personaje jugable nunca se mueve del descansillo.
-function souvenir(item, date) {
+function souvenir(item, date, shot) {
   const photo = { pending: true, date, stamp: item.id, subject: !!state.parkWalk };
   photo.shown = new Promise((show) => { photo.show = show; });   // la hoja la enseña sin esperar a que se guarde
   const walk = state.parkWalk;
@@ -25,13 +25,15 @@ function souvenir(item, date) {
     photo.floor = floor;
     photo.pose = { eye: [x + d * Math.cos(ang), y + d * Math.sin(ang), h + 2.65],
       aim: [x, y, h + 1.65], up: [0, 0, 1], fovDeg: 45, free: 1 };
+  } else if (walk && shot) {
+    Object.assign(photo, shot);
   } else if (walk) {
     photo.actor = { ...walk.actor, ang: walk.cameraFacing + Math.PI };
   }
   return photo;
 }
 
-function award(book, attempt) {
+function award(book, attempt, shot) {
   const item = redeem(book, attempt);
   if (!item) return;
   if (item.id === FARO_DESTINATION) book.intro = "drive";
@@ -42,7 +44,7 @@ function award(book, attempt) {
     sfx.play("perfect");
   } else study?.port("achievement");
   state.portPrize = { item, until: performance.now() + 4300,
-    photo: item.type === "visit" ? souvenir(item, book.entries[item.id].completedAt) : null };
+    photo: item.type === "visit" ? souvenir(item, book.entries[item.id].completedAt, shot) : null };
 }
 
 export function finishIntro() {
@@ -57,6 +59,14 @@ export function achievement(id) {
   if (!book) return;
   const attempt = observe(book, { type: "achievement", id });
   if (attempt) award(book, attempt);
+}
+
+/** UN SELLO QUE SE ENCUENTRA, sin hito en el mapa. `shot`: cómo se toma su foto ({ actor, pose }). */
+export function findStamp(id, shot) {
+  const book = localBook();
+  if (!book || !acceptVisit(book, id)) return;
+  const attempt = observe(book, { type: "visit", id, meters: 0 });
+  if (attempt) award(book, attempt, shot);
 }
 
 // Las visitas nacen del recorrido libre. No se eligen destinos ni se

@@ -1,7 +1,7 @@
 // CAMINAR LA ISLA de la montaña rusa — por dónde se puede, a qué alto queda el pie y dónde cabe la cámara. Los pisos los sabe
 // `domain/isle.js` (el suelo, los senderos con sus puentes y túneles, el salón de adentro del cerro): en un mismo punto puede
 // haber varios, y manda el que esté más cerca de los pies de quien pregunta. Medidas, `feriaAssets.json → iriria.view3d.isle`.
-import { achievement } from "./port.js";
+import { achievement, findStamp } from "./port.js";
 import { study } from "../app/phaseZero.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
@@ -195,6 +195,15 @@ export function isleRoofs() {
 }
 export const CLOUD = I.cloud, CLOUD_INK = I.inks.mist;
 
+// LA FOTO DEL HALLAZGO: uno a un lado, de frente a la cámara, y el Churchill entero detrás
+function relicPortrait(walk) {
+  const R = I.hollow.relic, p = onIsle(walk.actor.x, walk.actor.y), d = hypot(p[0] - R.at[0], p[1] - R.at[1]) || 1, S = R.photo, z = isleLevel() + R.zM;
+  const f = [(p[0] - R.at[0]) / d, (p[1] - R.at[1]) / d], at = (out, side) => fromIsle(R.at[0] + f[0] * out - f[1] * side, R.at[1] + f[1] * out + f[0] * side);
+  const me = at(S.outM, S.sideM), eye = at(S.eyeM, 0), aim = at(0, 0);
+  return { actor: { x: me[0], y: me[1], ang: Math.atan2(eye[1] - me[1], eye[0] - me[0]) },
+    pose: { eye: [...eye, z + S.eyeHM], aim: [...aim, z + S.aimHM], up: [0, 0, 1], fovDeg: S.fovDeg, free: 1 } };
+}
+
 /** Lo que se descubre caminando: cada ambiente dice su nombre la primera vez, y adentro del cerro está lo que se perdió. */
 export function discover(walk) {
   const { x, y } = walk.actor, p = onIsle(x, y); if (!p) return;
@@ -210,6 +219,7 @@ export function discover(walk) {
       study?.discovery();
       achievement("s4");
       state.storyTip = economy.claimGift("isle-relic", { coins: H.relic.coins }) ? t("isle.relic", { n: H.relic.coins }) : t("isle.relicAgain");
+      findStamp("churchill", relicPortrait(walk));
     } else if (!seen.has("cave")) { seen.add("cave"); achievement("s3"); state.storyTip = t("isle.cave"); }
     return;
   }

@@ -20,6 +20,8 @@ export const state = {
   // el partido que se juega cerca (`matches.js`): lo que muestra el marcador. `penaltyOffer`: parado junto al Lito
   // Pérez, se ofrece bajarse a tirar penales (`penalties.js`)
   match: null, penaltyOffer: false,
+  // HISTORIA (`missions.js`): `story` es andar en ella, también durante una misión que empezó ahí; `missionOffer`, el nivel que se ofrece aquí
+  story: false, missionOffer: null,
   // el nivel de penales (`penaltyStage.js`): si ya se dijo cómo entrar a la cancha, y cómo quedó la última tanda
   // dónde va el ancla que guía, junto a los botones (`HUD.jsx` lo mide)
   compassAt: null,

@@ -147,6 +147,7 @@
 .ink-0 { color: var(--lrc-papaya-ink); transform: rotate(-13deg); }
 .ink-1 { color: var(--lrc-lagoon-text); transform: rotate(9deg); }
 .ink-2 { color: var(--lrc-harbor-light); transform: rotate(6deg); }
+.ink-4 { color: var(--lrc-papaya-ink); transform: rotate(7deg); }
 .ink-3 { color: var(--lrc-magenta); transform: rotate(-8deg); }
 .port-hint { position: absolute; inset: 32% 15%; display: grid; align-items: center; font: italic 2.65cqw/1.35 Georgia, serif; text-align: center; }
 .port-folio { position: absolute; bottom: 4%; left: 0; right: 0; text-align: center; letter-spacing: .15em; }

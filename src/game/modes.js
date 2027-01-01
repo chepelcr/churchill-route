@@ -1,3 +1,4 @@
+import { missionTip } from "./missions.js";
 import { study } from "../app/phaseZero.js";
 import { resetParkWalk, parkNearFaro, startDirectWalk } from "./parkWalk.js";
 // Game-mode starts (story / arcade / explore) and world setters.
@@ -250,6 +251,7 @@ function authoredWeather(fallback = "sunny") {
 // Run-start economy state: reset the run wallet and consume any armed boosts
 // (picked in the vehicle picker; each is one use).
 function armRun() {
+  state.missionOffer = null;
   study?.restart();
   state.portPrize = null;
   resetParkWalk();
@@ -267,8 +269,10 @@ function armRun() {
   state.armedBoosts = null;
 }
 
-export function startStage(stageIdx, vehicleKey) {
+/** `story`: la misión arranca desde Historia, y al terminar se vuelve ahí. `from`: donde está el vehículo, para no moverlo. */
+export function startStage(stageIdx, vehicleKey, { story = false, from = null } = {}) {
   resetCrossing();
+  state.story = story;
   const stg = W.STAGES[stageIdx];
   state.stage = stg;
   state.stageIdx = stageIdx;
@@ -342,7 +346,7 @@ export function startStage(stageIdx, vehicleKey) {
     // place player near first kiosk of stage (on its street-snapped spawn)
     // (un nivel de penales dice junto a qué hito arranca: `start`)
     const k = W.landmarkById(stg.start || (stg.kiosks || [])[0]);
-    sp = authoredSpawn("story", spawnAtKiosk(k));
+    sp = authoredSpawn("story", spawnAtKiosk(k), from);
   }
   // Last resort: a stage that resolved neither a boat nor a kiosk still has to
   // put the player SOMEWHERE, because everything below dereferences the pose.
@@ -393,7 +397,7 @@ export function startArcade(opts = {}) {
   state.stage = null;
   state.cam.rot = 0;
   state.stageIdx = 0;
-  state.mode = "arcade";
+  state.mode = "arcade"; state.story = false;
   // ARCADE PICKS ITS SKY. Three minutes is shorter than any phase of the day,
   // so a cycle here would either never turn or strobe; the run says what it
   // wants and keeps it. `cycle` is offered for anyone who wants the turn.
@@ -446,7 +450,7 @@ export function startExplore(opts = {}) {
   state.stage = null;
   state.cam.rot = 0;
   state.stageIdx = 0;
-  state.mode = "explore";
+  state.mode = "explore"; state.story = !!opts.story;
   const realm = opts.realm === EXPLORE_REALM.ESTERO
     ? EXPLORE_REALM.ESTERO : EXPLORE_REALM.CIUDAD;
   state.exploreRealm = realm;
@@ -513,6 +517,7 @@ export function startExplore(opts = {}) {
   if (afloat) { if (esteroFerry) startCrossing(esteroFerry, { level: false }); }
   else if (opts.onFoot) { startDirectWalk({ place: opts.place, intro: opts.intro }); if (opts.story && parkNearFaro()) pickCustomer(); }
   else pickCustomer();
+  if (state.story) state.storyTip = missionTip() || state.storyTip;
   analytics.track("run_start", { mode: "explore", realm, vehicle: opts.onFoot ? "onFoot" : state.vehicleKey });
 }
 
@@ -523,7 +528,7 @@ export function startTutorial(opts = {}) {
   state.stage = null;
   state.cam.rot = 0;
   state.stageIdx = 0;
-  state.mode = "tutorial";
+  state.mode = "tutorial"; state.story = false;
   state.weather = "sunny";
   state.timeLeft = UNTIMED;
   const rv = resolveVehicle(authoredVehicle("tutorial", opts.vehicleKey));

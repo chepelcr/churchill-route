@@ -90,7 +90,7 @@ test("la nueva libreta renueva los sellos sin quitar logros, saldo ni otros avan
   assert.ok(earned(restore(book), "faro"));
 });
 
-test("los cuatro sellos tienen metas diferentes y suben dos niveles", () => {
+test("los cinco sellos tienen metas diferentes y suben dos niveles", () => {
   const book = passport({});
   assert.equal(levelOf(book.xp), 1);
   for (const { id, radiusM, heightM } of stamps) {

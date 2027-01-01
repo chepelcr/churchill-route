@@ -15,6 +15,8 @@ const achievement = (id, xp) => ({
 export const stamps = [
   visit("faro", FARO.tower.galleryRM, 50, 20, FLOOR_M), visit("balneario", 39, 50, 20),
   visit("carmenig", 45, 50, 25), visit("catedral", 50, 50, 25),
+  // EL CHURCHILL PERDIDO no es un hito del mapa: lo da encontrarlo (`isleWalk.js → discover`), y sus monedas las paga el hallazgo
+  { ...visit("churchill", 0, 50, 0), location: null },
 ];
 export const achievements = [
   achievement("delivery", 50), achievement("s1", 25), achievement("s2", 25),

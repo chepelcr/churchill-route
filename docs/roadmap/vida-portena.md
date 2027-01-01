@@ -201,6 +201,23 @@ Churchill y Tsuru son proyectos hermanos de Pacific Code Labs. Tsuru aporta la b
 
 Estimaciones orientativas para un desarrollador con apoyo de agentes, no compromisos de entrega. Cada fase debe pasar sus criterios de aceptación antes de ampliar alcance.
 
+### Estado al 1 de enero de 2027
+
+| Fase | Punto | Estado |
+|---|---|---|
+| 0 | Auditoría, limpieza y medición local | Hecho. Faltan las pruebas en teléfonos reales y observar de 5 a 10 jugadores nuevos |
+| 1.1 | Actividades con estados y premios que no se repiten | Hecho (`src/domain/port.js`) |
+| 1.2 | XP y nivel con las churchilmonedas de siempre | Hecho |
+| 1.3 | Objetivo a la vista y navegación | Hecho en `development`: en Historia se ve la misión que sigue, el ancla lleva a su puesto y se completa ahí mismo (`src/game/missions.js`) |
+| 1.4 | Tutorial opcional y primera visita al Faro | Hecho |
+| 1.5 | Pasaporte con 3 a 5 lugares | Hecho: Faro, Balneario, Iglesia del Carmen, Catedral y El Churchill Perdido (éste en `development`) |
+| 1.6 | Medición del recorrido completo | A medias: se mide en el aparato con `?fase0=1`; no se envía nada |
+| 1.7 | Registro de secretos y logros | A medias: los de la isla sí; falta una página de secretos con pistas y los de fuera de la isla |
+
+**Lo que cierra la fase 1:** la página «Los secretos del puerto» con pistas que no revelen el lugar, y que el pasaporte acompañe a quien entra con su cuenta (hoy es sólo de quien juega sin ella).
+
+**La que sigue es la fase 2, jugabilidad repetible.** Empieza por el trabajo de tuk-tuk: recoger a alguien del puerto, llevarlo y cobrar, sobre el mismo motor de actividades.
+
 ### Fase 0 — Auditoría y línea base (3–5 días)
 
 1. Revisar main y development de frontend y backend, documentación y despliegues.

@@ -16,7 +16,8 @@ function Seal({ index }) {
     <circle cx="28" cy="28" r="25"/><circle cx="28" cy="28" r="21.5" strokeDasharray="1 4"/>
     {index === 0 && <path d="M20 38l3-15h10l3 15M22 29h12M21 22h14l-7-7-7 7m4 0v-5m6 5v-5m-14 2-4-2m4 6h-4m26-4 4-2m-4 6h4"/>}
     {index === 1 && <path d="M16 31a12 12 0 0 1 24 0L16 24m12-5v17M22 26l6-7 5 10M13 32q3-3 6 0t6 0m6 0q3-3 6 0t6 0"/>}
-    {index > 1 && <path d={index === 2 ? "M17 37V23l11-8 11 8v14M24 37v-7a4 4 0 0 1 8 0v7M28 13v6m-3-4h6M18 25h20" : "M14 37V21l4-7 4 7v16m12 0V21l4-7 4 7v16M14 24h8l6-4 6 4h8m-17 13v-5a3 3 0 0 1 6 0v5"}/>}
+    {index === 4 && <path d="M20 23h16l-3 15H23zM21.5 30h13M20 23q0-4 4-4 0-5 4-5t4 5q4 0 4 4M32 15l4-6"/>}
+    {(index === 2 || index === 3) && <path d={index === 2 ? "M17 37V23l11-8 11 8v14M24 37v-7a4 4 0 0 1 8 0v7M28 13v6m-3-4h6M18 25h20" : "M14 37V21l4-7 4 7v16m12 0V21l4-7 4 7v16M14 24h8l6-4 6 4h8m-17 13v-5a3 3 0 0 1 6 0v5"}/>}
     <path d="M14 38q4-3 7 0t7 0 7 0 7 0"/>
   </svg>;
 }

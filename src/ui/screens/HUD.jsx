@@ -5,7 +5,8 @@ import { WORLD2D as WORLD } from "../../world2d/index.js";
 import { sfx } from "../../game/audio.js";
 import { isTimed } from "../../game/timers.js";
 import { carriedProduct, customerLine } from "../../game/delivery.js";
-import { useT } from "../../i18n/index.js";
+import { storyMission } from "../../game/missions.js";
+import { stageName, useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
@@ -13,11 +14,11 @@ import TutorialOverlay from "../TutorialOverlay.jsx";
 import Scoreboard from "../Scoreboard.jsx";
 import { scoreboard } from "../../game/matches.js";
 import HUD_ART from "../../assets/hud.json";
-import { isPenaltyStage } from "../../game/penaltyStage.js";
+import { isPenaltyStage, PENALTY_KICKS } from "../../game/penaltyStage.js";
 
 const SURF = ["agua", "cuadra", "playa", "calle", "paseo", "puente", "acera"];
 
-export default function HUD({ onPause, onPenalties }) {
+export default function HUD({ onPause, onPenalties, onMission }) {
   const t = useT();
   const [muted, setMuted] = useState(sfx.muted);
   const [station, setStation] = useState(sfx.station);
@@ -32,7 +33,7 @@ export default function HUD({ onPause, onPenalties }) {
   const [dismissedTip, setDismissedTip] = useState("");
   const [dismissing, setDismissing] = useState(null);
   const s = Game.state;
-  const parkLeisure = !!s.parkWalk, penaltyStage = isPenaltyStage(s.stage);
+  const parkLeisure = !!s.parkWalk, penaltyStage = isPenaltyStage(s.stage), mission = storyMission();
   const visibleTip = s.storyTip && s.storyTip !== dismissedTip ? s.storyTip : "";
   const dismissToast = (e) => {
     e.preventDefault(); e.stopPropagation();
@@ -98,8 +99,8 @@ export default function HUD({ onPause, onPenalties }) {
     // clock says so in `timeLeft` itself (timers.js).
     modeCard: () => (
       <div className="hud-card">
-        <div className="lbl">{t("hud.mode")}</div>
-        <div className="val" style={{ fontSize: 14 }}>{s.parkWalk ? t("park.onFoot") : s.mode === "tutorial" ? t("hud.tutorial") : t("hud.explore")}</div>
+        <div className="lbl">{mission ? t("hud.mission", { n: mission.stage.num }) : t("hud.mode")}</div>
+        <div className={"val" + (mission ? " mission-name" : "")} style={mission ? null : { fontSize: 14 }}>{mission ? stageName(mission.stage) : s.parkWalk ? t("park.onFoot") : s.mode === "tutorial" ? t("hud.tutorial") : t("hud.explore")}</div>
       </div>
     ),
     timer: () => (
@@ -144,6 +145,14 @@ export default function HUD({ onPause, onPenalties }) {
     penaltyOffer: () => (
       <button type="button" className="btn primary penalty-offer" onClick={onPenalties}>{t(penaltyStage ? "penalties.offerStage" : "penalties.offer")}<kbd>E</kbd></button>
     ),
+    // lo que pide, antes de aceptarla
+    missionOffer: () => {
+      const m = WORLD.STAGES[s.missionOffer];
+      return <div className="mission-offer">
+        <span><b>{stageName(m)}</b><small>{isPenaltyStage(m) ? t("brief.penalties", { n: PENALTY_KICKS }) : `${m.targetDeliveries} ${t("select.deliveries")} · ${m.timeLimit}s`}</small></span>
+        <button type="button" className="btn gold" onClick={onMission}>{t("mission.start", { n: m.num })}<kbd>E</kbd></button>
+      </div>;
+    },
     districtTab: () => (
       <div className="district-tab">
         <span className="sw" style={{ background: district.tone }}></span>
@@ -183,15 +192,16 @@ export default function HUD({ onPause, onPenalties }) {
   // interpretar una, a propósito.
   const ctx = {
     isTimed: isTimed(s), openRun: !isTimed(s) && !s.stage, hasCombo: !penaltyStage,
-    inStage: !!s.stage, freeRun: !s.stage,
+    inStage: !!s.stage, freeRun: !s.stage && !mission,
     canPause: !!onPause,
     debugOn: !!debug,
     // a pie no: el cartel del barrio es un botón en el medio de la pantalla y se comía el arrastre de la cámara
     hasToast: !s.tutorial && !parkLeisure && !!toast && (toastOpacity > 0 || dismissing?.kind === "toast"),
-    hasTip: !s.tutorial && !!visibleTip,
+    hasTip: !s.tutorial && !!visibleTip && (s.missionOffer === null || parkLeisure),
     carrying: !!s.carrying,
     hasMatch: !!s.match?.match, showDistrict: !parkLeisure && !s.match?.match,
-    penaltyOffer: !!s.penaltyOffer && !!onPenalties,
+    penaltyOffer: !!s.penaltyOffer && !!onPenalties && s.missionOffer === null,
+    missionOffer: s.missionOffer !== null && !parkLeisure && !!onMission,
   };
   const slot = (region) => <Slots screen={UI_SCREEN.PLAYING} region={region} ctx={ctx} slots={SLOTS} />;
 

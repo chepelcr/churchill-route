@@ -166,6 +166,12 @@
           "when": "canContinue"
         },
         {
+          "id": "story",
+          "region": "actions",
+          "when": "fromStory",
+          "note": "la misión empezó en Historia: se sigue ahí, donde quedó el vehículo"
+        },
+        {
           "id": "nextStage",
           "region": "actions",
           "when": "hasNext"
@@ -341,6 +347,12 @@
           "region": "overlay",
           "when": "hasMatch",
           "note": "el marcador del partido que se juega cerca; sale y se va con la distancia"
+        },
+        {
+          "id": "missionOffer",
+          "region": "overlay",
+          "when": "missionOffer",
+          "note": "parado en el puesto donde empieza la misión que sigue, en Historia (`src/game/missions.js`)"
         },
         {
           "id": "penaltyOffer",

@@ -178,7 +178,7 @@ export default function App() {
   function keepDriving() {
     enterImmersive();
     const { p, vehicleKey } = Game.state;
-    Game.startExplore({ vehicleKey, realm: EXPLORE_REALM.CIUDAD, x: p.x, y: p.y, angle: p.a });
+    Game.startExplore({ vehicleKey, realm: EXPLORE_REALM.CIUDAD, x: p.x, y: p.y, angle: p.a, story: true });
     setScreen(UI_SCREEN.PLAYING);
   }
   /** HISTORIA. Si el aparato no puede con la vista a pie, la misma ciudad al volante. */
@@ -190,13 +190,26 @@ export default function App() {
     try { ready = await arrive("historia", () => Game.enterStory(() => screenRef.current === UI_SCREEN.TITLE), UI_SCREEN.PLAYING); }
     catch (error) { console.warn("No se pudo abrir la explanada", error); }
     finally { entering.current = false; }
-    if (!ready && screenRef.current === UI_SCREEN.TITLE) { Game.quit(); driveCity(); }
+    if (!ready && screenRef.current === UI_SCREEN.TITLE) { Game.quit(); driveCity(true); }
   }
-  function driveCity() {
+  /** La misión que se ofrece en Historia: arranca aquí mismo, con el vehículo que se trae. */
+  function startMission() {
+    const { missionOffer, vehicleKey, p } = Game.state;
+    if (missionOffer === null) return;
+    enterImmersive();
+    Game.state.armedBoosts = null;
+    Game.startStage(missionOffer, vehicleKey, { story: true, from: { x: p.x, y: p.y, a: p.a } });
+    setScreen(UI_SCREEN.PLAYING);
+  }
+  // `asStory`: la misma Historia al volante, para quien no puede abrirla a pie o la deja por manejar
+  const inStory = useRef(false);
+  function driveCity(asStory) {
+    const story = asStory === true || Game.state.story;
     closeBook();
     if (Game.state.running) quit();
     pickMode(GAME_MODE.EXPLORE);
     pickRealm(EXPLORE_REALM.CIUDAD);
+    inStory.current = story;
   }
 
   /** Lo que sigue de la entrada: la bienvenida de quien no tiene perfil, o la portada. */
@@ -312,6 +325,7 @@ export default function App() {
       }
       if (screen === UI_SCREEN.PLAYING && !e.repeat && e.key.toLowerCase() === "e") {
         if (showOwnsFrame() || walk?.greeting) return;
+        if (Game.state.missionOffer !== null && !walk) { startMission(); return; }
         if (Game.state.penaltyOffer && !walk) { setScreen(UI_SCREEN.PENALTIES); return; }
         if (walk?.lift) return;
         const play = liftOffer(walk) || (!Game.parkWalkNearVehicle() && faroOffer(walk));
@@ -428,6 +442,7 @@ export default function App() {
     start?.();
   }
   function pickMode(mode) {
+    inStory.current = false;
     enterImmersive();
     if (mode === GAME_MODE.TUTORIAL) {
       if (canVisit) void welcome("replay");
@@ -469,7 +484,7 @@ export default function App() {
   function startDrive(armedBoosts) {
     Game.state.armedBoosts = armedBoosts;
     if (pendingMode === GAME_MODE.STORY) Game.startStage(pendingStage.idx, selected);
-    else if (pendingMode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: selected, realm: pendingRealm });
+    else if (pendingMode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: selected, realm: pendingRealm, story: inStory.current });
     else Game.startArcade({ vehicleKey: selected, weather: sky });
     setScreen(UI_SCREEN.PLAYING);
   }
@@ -492,8 +507,8 @@ export default function App() {
     if (Game.state.mode === GAME_MODE.TUTORIAL) Game.startTutorial({ vehicleKey: k });
     // …and Recorrer restarts in the SAME Puntarenas: re-running the estuary as
     // the city would put a hull on the Paseo.
-    else if (Game.state.mode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: k, realm: Game.state.exploreRealm });
-    else if (Game.state.stage) Game.startStage(Game.state.stageIdx, k);
+    else if (Game.state.mode === GAME_MODE.EXPLORE) Game.startExplore({ vehicleKey: k, realm: Game.state.exploreRealm, story: Game.state.story });
+    else if (Game.state.stage) Game.startStage(Game.state.stageIdx, k, { story: Game.state.story });
     else Game.startArcade({ vehicleKey: k });
     setScreen(UI_SCREEN.PLAYING);
   }
@@ -647,7 +662,7 @@ export default function App() {
           )}
           {screen === UI_SCREEN.TUTBRIEF && <TutorialBrief onGo={confirmDrive} />}
           {screen === UI_SCREEN.OVER && <ResultsScreen onAgain={again} onNext={nextStage} onMenu={() => setScreen(UI_SCREEN.TITLE)} onContinue={continueRun}
-            onDrive={keepDriving} onPlaza={canVisit ? () => welcome("plaza") : null} />}
+            onDrive={keepDriving} onStory={keepDriving} onPlaza={canVisit ? () => welcome("plaza") : null} />}
           {screen === UI_SCREEN.SETTINGS && (
             <SettingsScreen
               onBack={backToBook}
@@ -662,7 +677,7 @@ export default function App() {
         : fingerHelp ? <FingerHelp carrying={!!Game.state.carrying} onClose={closeFingerHelp}/>
         : <>
           <ParkWalkControls />
-          <HUD onPause={() => setScreen(UI_SCREEN.PAUSED)} onPenalties={() => setScreen(UI_SCREEN.PENALTIES)} />
+          <HUD onPause={() => setScreen(UI_SCREEN.PAUSED)} onPenalties={() => setScreen(UI_SCREEN.PENALTIES)} onMission={startMission} />
           {!walk && <TouchControls />}
           {canVisit && <PortNotice />}
         </>)}

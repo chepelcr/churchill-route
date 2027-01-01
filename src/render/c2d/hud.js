@@ -1,5 +1,6 @@
 // Screen-space overlays: the objective compass, minimap, rain, night vignette
 // and the debug coordinate grid + real-world POI names.
+import { storyMission } from "../../game/missions.js";
 import { labelHiddenAt } from "../worldRenderZones.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../../world2d/index.js";
@@ -156,7 +157,7 @@ function drawCompass(vw, vh, frame) {
   const C = HUD.compass;
   const cross = crossingTarget();
   const venue = penaltyVenue();
-  const target = cross || venue || (state.carrying ? state.carrying.customer : nearestKiosk(p).lm);
+  const target = cross || venue || (state.carrying ? state.carrying.customer : storyMission()?.at || nearestKiosk(p).lm);
   if (!target) return;
   const dx = target.x - p.x, dy = target.y - p.y;
   const d = Math.hypot(dx, dy);
@@ -770,7 +771,7 @@ function drawMinimap(vw, vh, t) {
   // El blip del destino se dibuja en coordenadas de PANTALLA, fuera del marco
   // del dial, así que le toca girar por su cuenta: era un desplazamiento del
   // mundo escalado y nada más, correcto sólo mientras la cámara no girara.
-  const tgt = penaltyVenue() || (state.carrying ? state.carrying.customer : nearestKiosk(p).lm);
+  const tgt = penaltyVenue() || (state.carrying ? state.carrying.customer : storyMission()?.at || nearestKiosk(p).lm);
   if (tgt) {
     const rot = camRot(), cr = Math.cos(rot), sr = Math.sin(rot);
     const wx = (tgt.x - p.x) * s, wy = (tgt.y - p.y) * s;

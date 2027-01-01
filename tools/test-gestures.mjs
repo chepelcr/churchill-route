@@ -3,7 +3,7 @@ import "./lib/viteish.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { BONES, boneMatrices, carveAvatar, gaitPose, lookFor, newGait, rigOf, statureOf } from "../src/avatar/index.js";
-import { gesturePose, WAVE_RATE } from "../src/avatar/gestures.js";
+import { gesturePose, GREET, WAVE_RATE } from "../src/avatar/gestures.js";
 import { armLift, bumperSeat, frame, SEATS, seatFrame, steady } from "../src/game/feriaMotion.js";
 import FERIA from "../src/render/c2d/feriaAssets.json" with { type: "json" };
 import { FARO } from "../src/domain/faro.js";
@@ -32,11 +32,18 @@ test("Piri muestra la palma junto al rostro y saluda con el antebrazo", () => {
     const { joint, R } = posed({ arms: "wave", ph: i * Math.PI / 12 / WAVE_RATE });
     const hand = joint("handR"), head = joint("head");
     assert.ok(hand[1] > head[1] && hand[2] - head[2] > 9);
-    assert.ok(joint("lowerArmR")[1] > joint("upperArmR")[1]);
+    assert.ok(joint("lowerArmR")[1] < joint("upperArmR")[1], "el codo relajado, por debajo del hombro");
     assert.ok(R[BONES.indexOf("handR")][2] < -.85, "palma al frente");
     lateral.push(hand[2]);
   }
   assert.ok(Math.max(...lateral) - Math.min(...lateral) > 2);
+});
+
+test("el saludo de bienvenida sube la mano, la baja y vuelve, sin saltos", () => {
+  const hand = (s) => posed({ arms: "greet", ph: s * GREET.restRate }).joint("handR"), idle = hand(GREET.cycleS - .01);
+  assert.ok(hand(1.5)[1] - idle[1] > 8, "arriba mientras saluda");
+  assert.ok(distance(hand(GREET.cycleS + .01), idle) < .6, "el ciclo cierra donde empezó");
+  for (let s = 0; s < GREET.cycleS; s += 1 / 60) assert.ok(distance(hand(s), hand(s + 1 / 60)) < 1.8, `salto en ${s.toFixed(2)}`);
 });
 
 test("al descansar las dos manos quedan abajo y suben a la vez en marcha", () => {

@@ -29,7 +29,7 @@ function wave(rot, phase, k = 1) {
   const to = (i, x, y, z, n = k) => turn(rot, i, rot[i] + (x - rot[i]) * n, rot[i + 1] + (y - rot[i + 1]) * n, rot[i + 2] + (z - rot[i + 2]) * n);
   to(a.shoulder, -.12, 0, 0);
   to(a.upper, -.98 - .05 * sway, 0, .4, open);
-  to(a.lower, -1.8 + .26 * sway, -1.5, 0, bend);
+  to(a.lower, -1.8 + .26 * sway, -1.15, 0, bend);
   to(a.hand, 0, -.05, .24 * late, bend);
   rot[SPINE] += -.035 * k;
   rot[HEAD] += k * (.09 + .025 * late);
@@ -37,7 +37,7 @@ function wave(rot, phase, k = 1) {
 }
 
 /** SALUDAR COMO ALGUIEN QUE TE ESTABA ESPERANDO: levanta la mano, la mueve unas cuantas veces, la baja y al rato vuelve. */
-export const GREET = { cycleS: 6.4, riseS: .55, waveS: 3.1, restRate: 4 };
+export const GREET = { cycleS: 6.4, riseS: .75, waveS: 3.1, restRate: 4 };
 /** La cara de quien saluda así: se ríe con la mano arriba y después se queda sonriendo. */
 export const greetMood = (ph) => ((ph / GREET.restRate) % GREET.cycleS < GREET.riseS + GREET.waveS ? "joy" : "happy");
 function greet(rot, ph) {

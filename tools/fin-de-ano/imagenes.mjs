@@ -22,7 +22,7 @@ const invita = sheet(photo(hero, process.env.HERO_Y || "100%"), `.veil{backgroun
 .row{position:absolute;left:54px;right:54px;bottom:54px;display:flex;gap:44px;align-items:center}
 .qr{flex:none;width:410px;height:410px;padding:32px;border-radius:42px;background:var(--white);box-shadow:0 0 0 8px var(--gold),0 0 0 16px var(--magenta),0 0 90px #ff3d8088}
 .say{flex:1}.say h2{font:400 50px/1.04 B;text-shadow:0 6px 0 var(--page)}.say p{margin:12px 0 18px;font-size:31px}.say .pill{padding:13px 22px;font-size:29px;margin-bottom:24px}`,
-  `<div class="mid" style="top:48px">${grad("La fiesta es", 92)}<br><div style="height:10px"></div>${grad("en el juego", 104)}</div>
+  `<div class="mid" style="top:48px">${grad("El bailongo es", 92)}<br><div style="height:10px"></div>${grad("en el juego", 104)}</div>
    <div class="row"><div class="qr">${qrSvg(link)}</div><div class="say"><h2>Escaneá<br>y entrá</h2><p>Te regalamos un pase para cada juego de la feria</p><div class="pill">churchill.jcampos.dev</div>${gameLogo(98)}</div></div>`);
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM }), page = await browser.newPage({ viewport: { width: 1080, height: 1350 } });

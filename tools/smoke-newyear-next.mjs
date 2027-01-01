@@ -15,10 +15,12 @@ async function go(way) {
   await onboard(page, { nativity: true });
   await page.addInitScript(() => { window.AudioContext = window.webkitAudioContext = undefined; });
   await page.clock.install({ time: new Date("2026-12-31T21:00:00-06:00") });
+  let loading = false;
   const until = async (what, ok, dt = 150, limitS = +(process.env.LIMITE || 280)) => {
     for (const t0 = Date.now(); ;) {
-      await page.clock.fastForward(dt);
-      const s = await page.evaluate(read);
+      // cargando sólo importa el tiempo: pasos largos, menos cuadros que pintar
+      await page.clock.fastForward(loading ? 3000 : dt);
+      const s = await page.evaluate(read); loading = s.phase === "load" || s.arriving;
       if (ok(s)) { console.log("  ok ", way, "·", what, ((Date.now() - began) / 1000).toFixed(0) + " s"); return s; }
       if (Date.now() - t0 > limitS * 1000) throw Error(`${way}: no llegó: ${what} ${JSON.stringify(s)} ${errors[0] || ""}`);
       await new Promise((r) => setTimeout(r, 10));

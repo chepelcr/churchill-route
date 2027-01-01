@@ -41,7 +41,7 @@ export function NativityStage({ onFeria, onDrive }) {
         <button type="button" className="btn gold" onClick={onFeria}>{t("newyear.feria")}</button></>}
       {photo
         ? <button type="button" className="btn gold" disabled={photo.status === "saving"} onClick={() => { photo.pending = true; photo.status = "saving"; }}>{t("holiday.take")}</button>
-        : <button type="button" className={"btn " + (next ? "secondary" : "gold")} onClick={poseNativity}>{t("nativity.photo")}</button>}
+        : <button type="button" className={"btn " + (next ? "secondary" : "gold")} onClick={poseNativity}>{t(id === "ano" ? "newyear.photo" : "nativity.photo")}</button>}
       <button type="button" className="btn secondary" onClick={stayAtFaro}>{t(walk && walk.place !== "feria" ? (next ? "newyear.stay" : words + ".back") : "settings.back")}</button>
       {next && walk && <button type="button" className="btn secondary" onClick={onDrive}>{t("newyear.drive")}</button>}
       {photo?.failedBlob && <DownloadPhoto blob={photo.failedBlob} label={t("holiday.download")} />}

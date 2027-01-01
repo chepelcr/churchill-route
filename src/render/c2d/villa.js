@@ -2,6 +2,7 @@ import LIGHTS from "../../assets/lights.json" with { type: "json" };
 import { emitLight } from "./nightlights.js";
 import { hexRgb } from "../lightModel.js";
 import { mailSlot, postcardAt, postcardShown, handoffAt } from "../../domain/villaDelivery.js";
+import { drumHead, drumReach, drumSticks } from "../../domain/drum.js";
 import { band, dressForVilla, handItems } from "../../avatar/holiday.js";
 import { lookFor } from "../../avatar/people.js";
 import { DEFAULT_AVATAR, crownRows, modelFor, statureOf } from "../../avatar/index.js";
@@ -242,13 +243,10 @@ function drawPostcard(R, card, seal) {
 }
 
 const profile = dressForVilla(DEFAULT_AVATAR, band);
-// EL TAMBOR Y SU CORREA los lleva puestos su modelo (del paquete: `gear.js`); aquí van los palillos y a dónde bajan las manos. El parche está
-// donde el modelo diga (`carved.drum`, en celdas): quien es robusto lo lleva más adelante. `DRUM_BODY_M`: la coronilla de quien lo toca.
+// EL TAMBOR Y SUS CORREAS los lleva puestos su modelo (del paquete: `gear.js`); aquí se pintan los palillos, y el golpe y las manos son de
+// `domain/drum.js`. `DRUM_BODY_M`: la coronilla de quien lo toca.
 const DRUM_BODY_M = 2.45;
-function drumOf(profile, heightM) {
-  const drum = modelFor(profile)?.drum, cellM = heightM / crownRows() * statureOf(profile);
-  return drum ? { at: drum.at.map((v) => v * cellM), r: drum.r * cellM, slope: drum.ax[0] / drum.ax[1] } : { at: [0.56, 1.05, 0], r: 0.27, slope: 0.25 };
-}
+const drumOf = (profile, heightM) => drumHead(modelFor(profile)?.drum, heightM / crownRows() * statureOf(profile));
 function scaled(R, k, lift = 0) {
   const up = ([x, y, h]) => [x * k, y * k, h * k + lift];
   return { ...R,
@@ -258,28 +256,13 @@ function scaled(R, k, lift = 0) {
     obox: (p, a, b, d, ink) => R.obox(up(p), ...[a,b,d].map(axis => axis.map(v => v*k)), ink),
     box: (u, v, z0, z1, w, d, ink, a) => R.box(u * k, v * k, z0 * k + lift, z1 * k + lift, w * k, d * k, ink, a) };
 }
-// Inclinar los palillos y las manos con la columna de quien saluda.
-function bowed([x, y, h], angle) {
-  const c = Math.cos(angle), s = Math.sin(angle), z = h - .9;
-  return [x * c + z * s, y, z * c - x * s + .9];
-}
+/** Pinta los palillos y devuelve las manos, que se necesitan YA: lo de `R.at` corre hasta el `flush`, después de la persona. */
 function playDrum(R, drum, beat, { hideRightStick = false, bow = 0, lift = 0 } = {}) {
-  const reach = { hold: {} }, { at: [cx, top], r, slope } = drum, k = r / 0.27;
-  const put = (p) => (bow ? bowed(p, bow) : p), up = ([x, y, h]) => [x, y, h + lift];
+  const sticks = drumSticks(drum, beat, { hideRight: hideRightStick, bow, lift });
   R.at(1.35, () => {
-    for (const side of [-1, 1]) {
-      if (side > 0 && hideRightStick) continue;
-      const raise = Math.pow(Math.abs(Math.sin((beat + (side > 0 ? 0 : 1)) * Math.PI / 2)), 0.82);
-      // la mano, sobre el borde de atrás; la punta baja hasta el parche, que va inclinado
-      const u = 0.05 * k, hand = put([cx - r * 0.25, side * r * 1.3, top + (0.17 + 0.13 * raise) * k]), tip = put([cx + u - 0.1 * raise * k, side * r * 0.36, top - u * slope + (0.025 + 0.4 * raise) * k]);
-      const d = tip.map((v, i) => v - hand[i]), butt = hand.map((v, i) => v - d[i] * 0.22);
-      R.line([up(butt), up(tip)], 0.034, V.stick);
-      R.dot(up(tip), 0.039, cream);
-      reach[side > 0 ? "R" : "L"] = [hand[0], hand[2], hand[1]];
-      reach.hold[side > 0 ? "R" : "L"] = { along: [d[0], d[2], d[1]], r: 0.017 };
-    }
+    for (const { tip, butt } of sticks) { R.line([butt, tip], 0.036, V.stick); R.dot(tip, 0.039, cream); }
   });
-  return reach;
+  return drumReach(sticks, lift);
 }
 
 export function walkEquipment(walk) {

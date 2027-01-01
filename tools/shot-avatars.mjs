@@ -28,7 +28,9 @@ try {
   const gear = process.argv.find((a) => a.startsWith("--gear")), first = gear ? +(gear.split("=")[1] || 0) : -1;
   // `--drive[=bici,cart,…]`: las manos en el manubrio o el volante, de cerca
   const drive = process.argv.find((a) => a.startsWith("--drive"))?.split("=").concat("1")[1];
-  const data = await page.evaluate(async ([people, gait, bones, body, close, heads, first, dress, seat, drive, lower, greet, dance]) => {
+  // `--drum`: el tambor de la villa, el golpe tiempo por tiempo y sus correas
+  const drum = process.argv.includes("--drum") ? (await page.evaluate(async () => (await import("/tools/lib/drumSheet.js")).buildDrumSheet())) : null;
+  const data = drum || await page.evaluate(async ([people, gait, bones, body, close, heads, first, dress, seat, drive, lower, greet, dance]) => {
     if (dance) return (await import("/tools/lib/danceSheet.js")).buildDanceSheet(dance === "1" ? null : dance.split(","));   // `--dance`: la cumbia, tiempo por tiempo; `--dance=swing,calipso`, los que se nombren
     if (greet) return (await import("/tools/lib/greetSheet.js")).buildGreetSheet();   // `--greet`: las caras contentas y el saludo
     if (bones) return (await import("/tools/lib/xraySheet.js")).buildXray();

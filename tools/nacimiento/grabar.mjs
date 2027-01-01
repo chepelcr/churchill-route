@@ -12,7 +12,7 @@ import path from "node:path";
 import { onboard } from "../lib/onboarded.mjs";
 
 const [dest, from = "0", to = "32", width = "1080", url = "http://localhost:8799/"] = process.argv.slice(2), FPS = 30, DT = 1000 / FPS, ANO = !!process.env.ANO;
-// CADA=60: uno de cada sesenta, para revisar la función sin grabarla entera (y cargando a las carreras)
+// CADA=60: uno de cada sesenta, para revisar la función sin grabarla entera
 const each = +(process.env.CADA || 1);
 fs.mkdirSync(dest, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
@@ -39,7 +39,7 @@ await page.goto(url + (ANO ? "?ano" : "?qr=feliz-navidad&nacimiento"), { waitUnt
 let s = {}, was;
 for (;;) {
   // cargando detrás del telón sólo importa el tiempo: pasos largos, menos cuadros que pintar
-  await step(s.phase === "load" || s.screen !== "playing" ? (each > 1 ? 3000 : 700) : 150); s = await look();
+  await step(s.phase === "load" || s.screen !== "playing" ? 3000 : 150); s = await look();
   if (ANO && s.screen === "title") await page.evaluate(() => document.querySelector(".nativity-notice .btn.gold")?.click());
   const now = s.screen + " " + s.phase;
   if (now !== was) console.log(was = now, secs());

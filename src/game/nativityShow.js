@@ -15,6 +15,7 @@ import { newYearOn, newYearOpening, setNewYearStage } from "../content/newYear.j
 import { PX_PER_M as ppm } from "../domain/units.js";
 import { EXPLORE_REALM, GAME_MODE } from "../domain/vocabulary.generated.js";
 import { nativityHeight } from "../domain/nativity.js";
+import { shotAt } from "../render/cameras/shots.js";
 import { glide } from "../render/cameras/villaTour.js";
 import { reliefAt } from "../render/centroRelief.js";
 import { holdSky, releaseSky, setDayCycle, windSky } from "./daynight.js";
@@ -274,7 +275,7 @@ export function nativityPose(aspect = 2) {
   if (!at) return null;
   const t = still.matches ? A.stills.findLast((s) => s <= time) ?? A.stills[0] : time;
   const near = state.nativityShow.frame || 0, ease = near * near * (3 - 2 * near);
-  const [u, v, h, au, av, ah, fov] = glide(A.keys, t).map((k, i) => k + (SHOW.photo.view[i] - k) * ease);
+  const [u, v, h, au, av, ah, fov] = (A.shots ? shotAt(A.shots, t, A.toS) : glide(A.keys, t)).map((k, i) => k + (SHOW.photo.view[i] - k) * ease);
   const c = Math.cos(at.angle), s = Math.sin(at.angle), base = W.groundZAt(at.x, at.y) + reliefAt(at.x, at.y);
   const point = (p, q, z) => [at.x + (p * c - q * s) * ppm, at.y + (p * s + q * c) * ppm, base + z];
   // en una pantalla vertical la misma apertura deja afuera los costados: se abre un poco

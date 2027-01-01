@@ -12,7 +12,10 @@ const hash = (n) => { const x = Math.sin(n * 91.7 + 17.3) * 43758.5453; return x
 const between = ([a, b], k) => a + (b - a) * k;
 
 const made = new WeakMap();
-/** LA PÓLVORA DE UNA FUNCIÓN: `F` es su data ({ inks, shells, encore }), y de ella salen las bombas, los ruidos y la luz.
+/** CUÁNTO ALUMBRA, si la función no dice (`look`): `light` la fuerza de su luz en la escena y el cielo, `tint` qué tan de color es (0 blanca),
+ *  `haloR` y `haloK` el resplandor de alrededor, en radios de la bomba. */
+const LOOK = { light: 1, tint: 1, haloR: 5, haloK: 0.8 };
+/** LA PÓLVORA DE UNA FUNCIÓN: `F` es su data ({ inks, shells, encore, look }), y de ella salen las bombas, los ruidos y la luz.
  *  Cada fila de `shells`: [segundo, tipo, tinta, u, v, alto, radio, { riseS, turnDeg, core, quiet }]; lo último no es obligatorio. */
 export function pyro(F) {
   if (!made.has(F)) made.set(F, program(F));
@@ -69,5 +72,5 @@ function program(F) {
     }
     return out;
   }
-  return { shell, live, sounds, light };
+  return { shell, live, sounds, light, look: { ...LOOK, ...F.look } };
 }

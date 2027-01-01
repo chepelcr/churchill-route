@@ -97,7 +97,7 @@ export function ambientFireworks(place) {
   if (!A || !newYearOn() || nightLevel() < 0.6) return null;
   const F = W.FERIA?.[0], at = place === "feria" ? F && { x: (F.x0 + F.x1) / 2, y: (F.y0 + F.y1) / 2 } : faro();
   if (!at) return null;
-  programs[place] ??= pyro({ inks: NY.fireworks.inks, shells: [], encore: A.encore });
+  programs[place] ??= pyro({ inks: NY.fireworks.inks, shells: [], encore: A.encore, look: NY.fireworks.look });
   const base = W.groundZAt(at.x, at.y);
   return { time: performance.now() / 1000 % 3600, fire: programs[place], place: (u, v, h) => [at.x / ppm + u, base + h, at.y / ppm + v] };
 }

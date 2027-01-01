@@ -83,7 +83,7 @@ export function setupFireworks(scene) {
   for (const [at, a] of [[0, 1], [0.15, 0.55], [0.4, 0.2], [0.7, 0.05], [1, 0]]) glow.addColorStop(at, `rgba(255,255,255,${a})`);
   g.fillStyle = glow; g.fillRect(0, 0, 64, 64);
   const soft = new CanvasTexture(dot);
-  function take(s) {
+  function take(s, look) {
     const old = (spare[s.kind] ||= []).pop(), F = FORMS[s.kind];
     const it = old || (() => {
       const u = { origin: { value: new Vector3() }, age: { value: 0 }, life: { value: F.life }, radius: { value: 1 }, fall: { value: F.fall }, size: { value: F.size },
@@ -95,24 +95,25 @@ export function setupFireworks(scene) {
       return { u, points, halo };
     })();
     it.u.ink.value.setStyle(s.ink, ""); it.u.core.value.setStyle(s.core, ""); it.u.radius.value = s.r; it.u.climb.value = s.h * 0.9; it.u.rise.value = s.rise; it.u.turn.value.set(Math.cos(s.turn), Math.sin(s.turn));
-    it.halo.material.color.set(s.ink); it.halo.scale.setScalar(s.r * 5);
+    it.halo.material.color.set(s.ink); it.halo.scale.setScalar(s.r * look.haloR);
     return it;
   }
   function drop(id, it) { it.points.visible = it.halo.visible = false; live.delete(id); spare[it.kind].push(it); }
   return {
     /** `at`: { time, fire (`pyro`), place(u, v, h) → [x, y, z] de Three } mientras haya función, o null. `heightPx`: el alto del lienzo. */
     update(at, camera, heightPx) {
-      const shells = at ? at.fire.live(at.time) : [], now = new Set(shells);
+      const shells = at ? at.fire.live(at.time) : [], look = at?.fire.look, now = new Set(shells);
       for (const [id, it] of live) if (!now.has(id)) drop(id, it);
       const px = heightPx / (2 * Math.tan(camera.fov * Math.PI / 360)) * 1.35;
       for (const s of shells) {
         let it = live.get(s);
-        if (!it) { it = take(s); it.kind = s.kind; live.set(s, it); it.u.origin.value.set(...at.place(s.u, s.v, s.h)); it.halo.position.copy(it.u.origin.value); }
+        if (!it) { it = take(s, look); it.kind = s.kind; live.set(s, it); it.u.origin.value.set(...at.place(s.u, s.v, s.h)); it.halo.position.copy(it.u.origin.value); }
         const age = at.time - s.t;
         it.u.age.value = age; it.u.px.value = px; it.points.visible = true;
-        it.halo.visible = age > 0 && age < 1.6; it.halo.material.opacity = Math.min(1, age / 0.05) * Math.exp(-age * 2.2) * 0.8;
+        it.halo.visible = age > 0 && age < 1.6; it.halo.material.opacity = Math.min(1, age / 0.05) * Math.exp(-age * 2.2) * look.haloK;
       }
       if (at) at.fire.light(at.time, rgb); else rgb.fill(0);
+      if (at) { const mean = (rgb[0] + rgb[1] + rgb[2]) / 3; rgb.forEach((c, i) => { rgb[i] = (mean + (c - mean) * look.tint) * look.light; }); }
       flash.k = Math.max(...rgb);
       flash.color.setRGB(...rgb).convertSRGBToLinear();
     },

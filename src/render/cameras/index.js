@@ -1,4 +1,4 @@
-import { faroRoof, stairPose } from "../../game/faroWalk.js";
+import { stairPose, towerRoof } from "../../game/towerWalk.js";
 import { trampolineAt } from "../../game/faroPlay.js";
 import { isleRoof } from "../../game/isleWalk.js";
 import { deckRise } from "../../domain/feriaDeck.js";
@@ -153,8 +153,8 @@ export function parkWalkPose(frame, walk, reducedMotion, dt = 1 / 60) {
     // la silla no cruza el tronco, ni atraviesa el piso de la casa.
     const { x, y } = walk.actor, { L, radial, up, focus } = walk.lift;
     if (focus > 0) {
-      const z = walk.faroZ ?? walk.isleZ;
-      const { radius } = L.deck, tower = L.hall === "faro";
+      const z = walk.towerZ ?? walk.isleZ;
+      const { radius } = L.deck, tower = !!L.tower;
       const eyeR = tower ? 2.14 : 2.42, arc = tower ? 0.98 : 1.13;
       const back = radial + (up ? -arc : arc);
       const dx = eyeR * Math.cos(back) - radius * Math.cos(radial);
@@ -391,7 +391,7 @@ function walkerPose(frame, walk, reducedMotion, dt = 1 / 60) {
   const back = (wantM + 2 * transitionRoom) * Math.cos(walk.cameraPitch) * ppm;
   let limit = back;
   // adentro de una cueva el brazo se encoge, y el ojo sube o baja con lo que de verdad mide: si no, se pegaba al techo
-  const roofOver = (x, y) => isleRoof(x, y, height) ?? faroRoof(x, y, height);
+  const roofOver = (x, y) => isleRoof(x, y, height) ?? towerRoof(x, y, height);
   const covered = roofOver(actor.x, actor.y) !== null, armM = covered && walk.cam ? Math.min(wantM, Math.max(1.2, walk.cam.dist / ppm)) : wantM;
   const tilt = Math.sin(walk.cameraPitch), wantZ = height + C.eyeUpM + tilt * armM
     // donde no cabe el brazo, el ojo sube por encima del hombro en vez de meterse en la persona

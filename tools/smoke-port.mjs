@@ -62,7 +62,7 @@ try {
   await page.waitForFunction(() => Game.state.paused);
   assert.ok(await page.evaluate(height => {
     const W = WORLD2D, f = W.landmarkById("faro");
-    return Math.abs(Game.state.parkWalk.faroZ - W.groundZAt(f.x, f.y) - height) < .001;
+    return Math.abs(Game.state.parkWalk.towerZ - W.groundZAt(f.x, f.y) - height) < .001;
   }, FLOOR_M));
   await show(".port-memory img");
   const reveal = await page.locator(".port-memory img").evaluate(async img => {
@@ -85,7 +85,7 @@ try {
   await show('.port-talk[data-step="drive"]');
   assert.ok(await page.evaluate(() => {
     const { parkWalk: walk, paused } = Game.state;
-    return !paused && walk.host.id === "piri" && Math.abs(walk.host.z - walk.faroZ) < .001;
+    return !paused && walk.host.id === "piri" && Math.abs(walk.host.z - walk.towerZ) < .001;
   }));
   await shot("piri");
   await tap(".port-talk .btn.gold");

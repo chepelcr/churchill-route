@@ -1,12 +1,13 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import { flipPage } from "./pageFlip.js";
 import { getLang, useT } from "../i18n/index.js";
+import { saveProgress } from "../game/progress.js";
 import { state } from "../game/state.js";
 import { getPhoto } from "../game/photos.js";
 import { usePhotoUrl } from "./usePhotoUrl.js";
-import { localBook } from "../game/port.js";
+import { portBook } from "../game/port.js";
 import { acceptNightfall, duskPose } from "../game/nativityShow.js";
-import { achievements, earned, levelOf, levelSize, stamps } from "../domain/port.js";
+import { achievements, askHint, earned, levelOf, levelSize, stamps } from "../domain/port.js";
 import { AvatarHead } from "./avatar/PixelAvatar.jsx";
 import CoinIcon from "./CoinIcon.jsx";
 import "./port.css";
@@ -38,7 +39,7 @@ export function PassportIcon() {
 export function Greeting({ onDrive, onClose }) {
   const t = useT(), walk = state.parkWalk;
   const driving = walk.greeting === "drive", dusk = walk.greeting === "dusk";
-  const returned = earned(localBook(), "faro");
+  const returned = earned(portBook(), "faro");
   const follow = () => {
     walk.greeting = null;
     walk.actor.ang = walk.cameraFacing;
@@ -147,11 +148,10 @@ function VisitPrint({ item, date, fresh }) {
 
 // Cada visita ocupa un espacio al imprimirla. Nunca se dibujan destinos
 // pendientes. Si llega un premio, abrir la hoja que va a recibirlo.
-export function Collection({ book, stamp, badges = false }) {
+export function Collection({ book, stamp }) {
   const t = useT();
   const places = stamps.filter(place => earned(book, place.id))
     .sort((a, b) => book.entries[a.id].completedAt - book.entries[b.id].completedAt);
-  const found = achievements.filter(item => earned(book, item.id));
   const [page, setPage] = useState(() => stamp ? Math.max(0, places.indexOf(stamp)) : 0);
   const [fresh, setFresh] = useState(!!stamp);
   function turn(next) { flipPage(next - page, () => { setFresh(false); setPage(next); }); }
@@ -160,20 +160,50 @@ export function Collection({ book, stamp, badges = false }) {
   return <>
     <div className="port-watermark"><Emblem/></div>
     <div className="port-caption">
-      <b>{t(badges ? "port.badges" : "port.stamps")}</b>
-      <small>{badges ? found.length : places.length} / {badges ? achievements.length : stamps.length}</small>
+      <b>{t("port.stamps")}</b>
+      <small>{places.length} / {stamps.length}</small>
     </div>
-    {badges ? <div className="port-badges">
-      {found.map(item => <div key={item.id}>★ {t(item.title)} <b>+{item.reward.xp} XP</b></div>)}
-    </div> : <div className="port-stamps" key={page}>
+    <div className="port-stamps" key={page}>
       {item && <VisitPrint item={item} date={book.entries[item.id].completedAt} fresh={fresh && item === stamp}/>}
-    </div>}
-    {!(badges ? found : places).length && <p className="port-hint">{t("port.hint")}</p>}
-    <div className="port-folio" aria-live="polite">
-      {!badges && many && <button disabled={!page} aria-label={t("port.prev")} onClick={() => turn(page - 1)}>‹</button>}
-      {badges ? t("port.region") : t("port.page", { n: page + 1 })}
-      {!badges && many && <button disabled={page + 1 >= places.length} aria-label={t("port.next")} onClick={() => turn(page + 1)}>›</button>}
     </div>
+    {!places.length && <p className="port-hint">{t("port.hint")}</p>}
+    <Folio page={page} pages={many ? places.length : 1} turn={turn}/>
+  </>;
+}
+
+function Folio({ page, pages, turn }) {
+  const t = useT();
+  return <div className="port-folio" aria-live="polite">
+    {pages > 1 && <button disabled={!page} aria-label={t("port.prev")} onClick={() => turn(page - 1)}>‹</button>}
+    {t("port.page", { n: page + 1 })}
+    {pages > 1 && <button disabled={page + 1 >= pages} aria-label={t("port.next")} onClick={() => turn(page + 1)}>›</button>}
+  </div>;
+}
+
+// LOS SECRETOS DEL PUERTO. Uno sin encontrar no dice ni su nombre ni dónde está: sólo que existe, y su pista si se pide.
+const PER_PAGE = 4;
+export function Secrets({ book }) {
+  const t = useT(), [page, setPage] = useState(0), [, redraw] = useState(0);
+  const ask = (id) => { askHint(book, id); saveProgress(); redraw((n) => n + 1); };
+  const turn = (next) => flipPage(next - page, () => setPage(next));
+  return <>
+    <div className="port-watermark"><Emblem/></div>
+    <div className="port-caption">
+      <b>{t("port.secrets")}</b>
+      <small>{achievements.filter((a) => earned(book, a.id)).length} / {achievements.length}</small>
+    </div>
+    <ol className="port-secrets" key={page} start={page * PER_PAGE + 1}>
+      {achievements.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((item, i) => {
+        const found = earned(book, item.id), n = page * PER_PAGE + i + 1;
+        return <li key={item.id} data-found={found}>
+          <div><b>{found ? "★ " + t(item.title) : t("port.secret", { n })}</b>
+            {(found || book.hints?.includes(item.id)) && <em>{t("secret." + item.id)}</em>}</div>
+          {found ? <small>+{item.reward.xp} XP</small>
+            : !book.hints?.includes(item.id) && <button className="port-ask" aria-label={t("port.secret", { n }) + ": " + t("port.ask")} onClick={() => ask(item.id)}>{t("port.ask")}</button>}
+        </li>;
+      })}
+    </ol>
+    <Folio page={page} pages={Math.ceil(achievements.length / PER_PAGE)} turn={turn}/>
   </>;
 }
 
@@ -217,7 +247,7 @@ export function BookSheet({ className, children }) {
 }
 
 export function Passport({ player, stamp, onClose, onWelcome, onDrive }) {
-  const ref = useRef(null), t = useT(), book = localBook();
+  const ref = useRef(null), t = useT(), book = portBook();
   useEffect(() => {
     const dialog = ref.current;
     dialog.showModal();

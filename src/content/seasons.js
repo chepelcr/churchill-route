@@ -2,6 +2,7 @@ import MATERIALS from "../assets/materials.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { state } from "../game/state.js";
 import { siteTime } from "../app/updates.js";
+import { TANK } from "../domain/tank.js";
 import { addGardens } from "../domain/villaLights.js";
 import { rideHeight } from "../domain/carousel.js";
 import { newYearProps, newYearSolids, newYearStage, setNewYearClock } from "./newYear.js";
@@ -123,14 +124,18 @@ function prepare(body) {
     if (scenes.length > 1 || pack.placements.some((p) => assets.get(p.asset).kind === "nativity" && p.scale !== 1)) throw Error("Season scene");
     const plant = item => item.kind === "tree-lights" || item.kind === "palm-lights";
     const plantLights = fixtures.filter(item => plant(item) && !markerNear(hiddenTrees, item.x, item.y));
-    const props = fixtures.filter(item => !plant(item));
+    // Los parlantes de adentro del tanque suenan donde están, pero ya no van en el piso: cuelgan a lo largo de su
+    // escalera (`c2d/tankTower.js`).
+    const tank = fixtures.find(item => item.kind === "tank-wreath");
+    const inTank = item => item.kind === "park-speaker" && tank && Math.hypot(item.x - tank.x, item.y - tank.y) < TANK.halfM * ppm;
+    const props = fixtures.filter(item => !plant(item) && !inTank(item));
     const route = projectMarkers(pack.drummerRoute);
     if (pack.drummerRoute && (new Set(route.map(String)).size < 3)) throw Error("Drummer route");
     if (pack.nativitySpeaker) {
       if (!scenes.length || pack.nativitySpeaker !== "radio-puerto-navidad") throw Error("Roof speaker");
       scenes[0].speaker = true;
     }
-    const speakers = props.filter(p => p.kind === "park-speaker");
+    const speakers = fixtures.filter(p => p.kind === "park-speaker");
     if (scenes[0]?.speaker) speakers.push(offset(scenes[0], 3.35, -5.57));
     return { start, end, key: row.slug + "-" + row.revision, route, speakers, nativity: scenes[0], fixtures: props, plantLights, unlitLamps, hiddenTrees };
   });

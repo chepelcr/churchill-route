@@ -2105,6 +2105,16 @@
     }
   },
   "centro": {
+    "tank": {
+      "_": "EL TANQUE POR DENTRO, en METROS y en su marco (u al este, v al sur): `halfM` media torre, `innerRM` lo que queda libre, `gate` la verja corrediza del este (su eje, medio ancho, alto, desde dónde se abre), `stairs` como las del Faro, `top` el depósito vacío con su salida, `deck` el mirador. Geometría `domain/tank.js`, dibujo `c2d/tankTower.js`",
+      "halfM": 3.9, "innerRM": 3.4, "floorM": 11.85,
+      "gate": { "v": -1.716, "halfM": 1.17, "hM": 5.2, "nearM": 2.2, "farM": 5, "slideM": 2.3, "railM": 3.47 },
+      "stairs": { "turns": 2, "stepsPerTurn": 36, "coreRM": 0.5, "startDeg": 35, "wellDeg": 96, "durationS": 13, "light": { "everySteps": 6, "upM": 1.75 } },
+      "speakers": { "_": "los parlantes de la villa, colgados de la pared a lo largo de las gradas: en qué paños (grados), a qué alto sobre el peldaño, hasta dónde; [ancho, fondo, alto]", "atDeg": [0, 90, 180, 270], "upM": 2.9, "topM": 10.7, "sizeM": [0.5, 0.34, 0.86], "case": "#242a30", "cone": "#424c51", "dust": "#182126", "trim": "#c99252", "led": "#ffcb82" },
+      "top": { "rM": 4, "wallM": 0.2, "topM": 16.7, "slabM": 0.35, "exitDeg": 90, "exitHalfM": 1.1, "doorHM": 3.7, "waterM": 3.1 },
+      "deck": { "halfM": 2.15, "outM": 6.2, "rail": { "hM": 1.1, "tubes": 3, "tubeM": 0.045, "postM": 0.07, "everyM": 1.05 } },
+      "inks": { "step": "#b9b3a5", "stepAlt": "#aaa496", "riser": "#8a8577", "soffit": "#7c776b", "core": "#8d897f", "iron": "#26292b", "wall": "#aaa598", "stain": "#9a9587", "wet": "#6f7a74", "tide": "#58645f", "floor": "#8f9a92", "floorAlt": "#86918a", "slab": "#c9c4b8", "under": "#8d897f", "ceiling": "#7b776c", "rust": "#8a6a50", "lens": "#ffe6b0", "glowWide": "#958f80", "glow": "#a89c80" }
+    },
     "_note": "EL CENTRO CÍVICO — Parque Mora y Cañas y la manzana de la Catedral (`c2d/centro.js`). El mundo dice DÓNDE y de qué forma (`manifest.centro`, autorado en content/world/centro.json); esto dice de qué está hecho. Cada cuerpo de una estructura nombra una LLAVE de `inks`; una llave que no exista se pinta con `missing`, a propósito chillón, y `tests/test_centro.py` la hace fallar antes.",
     "missing": "#ff00ff",
     "lawn": {

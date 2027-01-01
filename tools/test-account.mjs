@@ -86,7 +86,7 @@ function cloud() {
   const RPC = {
     my_game: () => ({ player: S.player, progress: S.progress }),
     save_player: ({ name, age, known }) => { const ok = !S.player || S.player.revision === known; if (ok) S.player = { name, age, revision: (S.player?.revision || 0) + 1 }; return { ...RPC.my_game(), saved: ok }; },
-    save_progress: ({ run }) => { const g = S.progress || {}; S.progress = { cleared: list(g.cleared, run.cleared), unlocked: list(g.unlocked, run.unlocked), best: Math.max(g.best || 0, run.best), crossings: L.mergeCrossings(g.crossings, run.crossings) }; return RPC.my_game(); },
+    save_progress: ({ run }) => { const g = S.progress || {}; S.progress = { cleared: list(g.cleared, run.cleared), unlocked: list(g.unlocked, run.unlocked), best: Math.max(g.best || 0, run.best), crossings: L.mergeCrossings(g.crossings, run.crossings), port: { ...run.port, ...g.port } }; return RPC.my_game(); },
   };
   S.fetch = async (url, { method, headers, body }) => {
     if (S.down) throw new TypeError("red");
@@ -123,6 +123,18 @@ test("dos aparatos: los niveles se juntan y la última edición de la persona va
   B.player.edit({ name: "Dos", avatar: { b: 2 } }); await B.player.sync(); await B.player.sync();
   assert.equal(S.player.name, "Dos"); assert.deepEqual(S.avatar, { b: 2 }); assert.equal(B.player.pending, 0);
   await A.player.sync(); assert.equal(A.player.profile().name, "Dos"); assert.deepEqual(A.seen.at(-1).avatar, { b: 2 });
+});
+const book = (entries, xp) => ({ version: 2, sequence: 9, active: null, xp, entries: Object.fromEntries(Object.entries(entries).map(([id, completedAt]) => [id, { id, version: 1, status: "rewarded", completedAt }])) });
+test("el pasaporte viaja con la cuenta: dos aparatos juntan sellos y secretos, con su XP y sin pagar monedas", async () => {
+  const S = cloud(), A = device(S, store(), { coins: 7, port: book({ faro: 100, s1: 200 }, 75) }), B = device(S, store(), { coins: 3, port: book({ faro: 900, catedral: 300 }, 100) }), C2 = device(S, store(), {});
+  await A.player.sync(); await B.player.sync(); await A.player.sync(); await C2.player.sync();
+  for (const D of [A, B, C2]) { assert.deepEqual(Object.keys(D.progress.port.entries).toSorted(), ["catedral", "faro", "s1"]); assert.equal(D.progress.port.xp, 125); assert.equal(D.player.pending, 0); }
+  assert.deepEqual([A.progress.coins, B.progress.coins], [7, 3]);
+  assert.equal(B.progress.port.entries.faro.completedAt, 900, "su fecha no cambia: de ella cuelga su foto"); assert.equal(C2.progress.port.entries.faro.completedAt, 100);
+});
+test("una base que todavía no guarda el pasaporte no quita nada", async () => {
+  const S = cloud(), A = device(S, store(), { port: book({ faro: 100 }, 50) }); S.progress = { cleared: ["s1"], unlocked: [], best: 0, crossings: {} };
+  await A.player.sync(); delete S.progress.port; await A.player.sync(); assert.ok(A.progress.port.entries.faro); assert.equal(A.player.pending, 0);
 });
 test("los avisos en vivo sólo consultan cuando de verdad hay algo nuevo", async () => {
   const S = cloud(), D = device(S); await D.player.sync(); D.player.listen(); assert.equal(D.live.owner, "ana");

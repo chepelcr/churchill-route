@@ -9,7 +9,8 @@ import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooti
 import { celebrating } from "./newYear.js";
 import { newYearOn } from "../content/newYear.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
-import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting, faroSteps, stairFrame } from "./faroWalk.js";
+import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFooting } from "./faroWalk.js";
+import { stairFrame, tankCameraClear, tankFooting, towerFloor, towerSteps } from "./towerWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { roomFor } from "./isleLife.js";
@@ -89,12 +90,12 @@ function nativityLocal(x, y, scene) {
 }
 
 //: a qué alto absoluto tiene los pies quien camina: en la isla, un mismo punto puede tener varios pisos
-const feetZ = () => { const w = state.parkWalk; return w?.isleZ ?? w?.faroZ ?? (w ? groundAt(w.actor.x, w.actor.y) + (w.footHeightM || 0) : undefined); };
+const feetZ = () => { const w = state.parkWalk; return w?.isleZ ?? w?.towerZ ?? (w ? groundAt(w.actor.x, w.actor.y) + (w.footHeightM || 0) : undefined); };
 
 export function parkWalkFloor(x, y, z = feetZ()) {
   const isle = isleFloor(x, y, z);
   if (isle !== null) return isle;
-  const tower = faroFloor(x, y, z);
+  const tower = towerFloor(x, y, z);
   if (tower !== null) return tower;
   const deck = boardwalkFloor(x, y);
   if (deck !== null) return deck;
@@ -163,6 +164,7 @@ function parkedHalfExtents() {
 
 export function parkFooting(x, y, keepClearOfVehicle = false) {
   if (!inParkVisit(x, y) || !W.tileResident(x, y)) return false;
+  const tank = tankFooting(x, y, feetZ() ?? groundAt(x, y), ON_FOOT.bodyRadiusM, inChair()); if (tank !== undefined) return tank && (!keepClearOfVehicle || clearOfOthers(x, y));
   const surface = W.surfaceAt(x, y);
   if (surface === SURFACE.WATER || (surface === SURFACE.LAND && !inPolygon(x, y, park.own))) return false;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
@@ -253,6 +255,7 @@ export function parkCameraClear(x, y, eyeZ = Infinity) {
   if (isle !== null) return isle;
   const tower = state.parkWalk && here() === FARO_DESTINATION ? faroCameraClear(x, y, eyeZ, feetZ(), state.parkWalk.actor) : null;
   if (tower !== null) return tower;
+  const tank = tankCameraClear(x, y, eyeZ, state.parkWalk); if (tank !== null) return tank;
   if (!W.tileResident(x, y)) return true;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
   if (nearFeria(x, y) && (W.ATTRACTIONS || []).some((A) => attractionContact(A, { x, y }, 0.4 * ppm, ppm))) return false;
@@ -781,7 +784,7 @@ export function updateParkWalk(dt) {
       walk.stairForward = walk.stairDir = null;
     }
     let direction = stair ? stair.a + Math.atan2(walk.stairForward * ahead,
-      -walk.stairForward * right + (right ? 0 : (1.51 - stair.r) * Math.abs(ahead) * 1.6))
+      -walk.stairForward * right + (right ? 0 : (stair.T.D.pathRM - stair.r) * Math.abs(ahead) * 1.6))
       : walk.cameraFacing + Math.atan2(right, ahead);
     let speedMS = 0;
     if (analog) {
@@ -851,9 +854,9 @@ export function updateParkWalk(dt) {
       walk.isleZ = island ? floor : null;
       discover(walk);
     }
-    // la escalera del Faro: varios pisos sobre el mismo punto, así que se recuerda en cuál se va
-    walk.faroZ = faroFloor(actor.x, actor.y, floor);
-    actor.steps = inChair() ? null : island ? wellSteps(actor, floor) : faroSteps(walk);
+    // la escalera de una torre: varios pisos sobre el mismo punto, así que se recuerda en cuál se va
+    walk.towerZ = towerFloor(actor.x, actor.y, floor);
+    actor.steps = inChair() ? null : island ? wellSteps(actor, floor) : towerSteps(walk);
     // El resorte de la cámara suaviza la vista. El apoyo de los pies no
     // puede quedarse un cuadro por detrás de la escalera.
     walk.footHeightM = actor.steps || stair ? raised : mix(walk.footHeightM, raised, approachRate(dt, island ? 12 : 19));

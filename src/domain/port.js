@@ -21,6 +21,8 @@ export const stamps = [
 export const achievements = [
   achievement("delivery", 50), achievement("s1", 25), achievement("s2", 25),
   achievement("s3", 25), achievement("s4", 25), achievement("s5", 25),
+  // fuera de la isla: `game/secrets.js`
+  achievement("s6", 25), achievement("s7", 25), achievement("s8", 25), achievement("s9", 25), achievement("s10", 25), achievement("s11", 25),
 ];
 const catalog = [...stamps, ...achievements];
 export const levelSize = 100;
@@ -65,6 +67,28 @@ export function passport(progress) {
   progress.port = book;
   return book;
 }
+
+/** Lo ganado, { id: cuándo }, para guardarlo en la cuenta; lo que se ganó antes de anotar la fecha va en 0. */
+export const earnedOf = (book) => Object.fromEntries(catalog.filter((d) => book?.version === 2 && earned(book, d.id)).map((d) => [d.id, book.entries[d.id].completedAt || 0]));
+/** Suma a la libreta lo ganado en otro lado, con su XP. Lo que ya estaba conserva su fecha: de ella cuelga su foto. No paga monedas. */
+export function addEarned(progress, got) {
+  const fresh = got && typeof got === "object" ? catalog.filter((d) => Number.isFinite(got[d.id])) : [];
+  if (!fresh.length) return;
+  const book = passport(progress);
+  for (const def of fresh) {
+    if (earned(book, def.id)) continue;
+    book.entries[def.id] = { ...instance(book, def, null), status: "rewarded", completedAt: got[def.id] || null };
+    if (book.active === def.id) book.active = null;
+    book.xp += def.reward.xp;
+  }
+}
+
+/** Las monedas de un sello, como hallazgo: la cuenta las paga una vez aunque se gane en dos aparatos. */
+export const findOf = (item) => "port-" + item.id;
+export const portFinds = Object.fromEntries(stamps.filter((s) => s.reward.coins).map((s) => [findOf(s), s.reward.coins]));
+
+/** Pedir una pista: queda a la vista. */
+export const askHint = (book, id) => { if (!book.hints?.includes(id)) (book.hints ??= []).push(id); };
 
 export function stopVisit(book, status = "cancelled") {
   const place = target(book);

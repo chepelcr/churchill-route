@@ -35,7 +35,7 @@ export function services({ auth, api, game, gameKey, fetch: ask = (...a) => fetc
 }
 
 /** ¿Esta partida del aparato tiene algo que valga la pena llevar? */
-export const worthBringing = (p, free = []) => !!p && ((p.coins || 0) > 0 || (p.clearedStages || []).length > 0 || (p.best || 0) > 0 || (p.ownedItems || []).length > 0
+export const worthBringing = (p, free = []) => !!p && ((p.coins || 0) > 0 || (p.clearedStages || []).length > 0 || (p.best || 0) > 0 || (p.port?.xp || 0) > 0 || (p.ownedItems || []).length > 0
   || (p.owned || []).some((v) => !free.includes(v)) || Object.keys(p.paintByVehicle || {}).length > 0 || [p.boosts, p.vehicleUpgrades, p.upgrades].some((o) => Object.keys(o || {}).length > 0));
 
 /**

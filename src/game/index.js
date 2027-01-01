@@ -2,6 +2,7 @@
 // backend and exposes the public API the React UI drives. Also mirrors the
 // facade onto window.Game for the dev tweaks/deck host and debugging.
 import { checkVisit } from "./port.js";
+import { checkSecrets } from "./secrets.js";
 import { earned } from "../domain/port.js";
 import { study } from "../app/phaseZero.js";
 import { updateSurf } from "./surf.js";
@@ -73,6 +74,7 @@ function loop(t) {
     const steps = Math.max(1, Math.ceil(dt / SUBSTEP));
     for (let k = 0; k < steps; k++) update(dt / steps, t / 1000);
     checkVisit();
+    checkSecrets();
     updateSurf(t / 1000);
   } else if (state.attract) attractTick(Math.min(0.05, dt));
   if (prof) prof.update = (prof.update || 0) + performance.now() - updateStarted;

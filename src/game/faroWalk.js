@@ -3,28 +3,18 @@ import { hitsCoastRail } from "./coastRails.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { PIRI } from "../domain/port.js";
 import { SURFACE } from "../domain/vocabulary.generated.js";
-import { DOOR_ANG, FARO, FLOOR_M, STAIR_RISE, TREAD_OFFSET, faroFloorM, faroRoofM, faroStandsM, inFaro, innerR, towerR } from "../domain/faro.js";
+import { DOOR_ANG, FARO, FLOOR_M, innerR, towerR } from "../domain/faro.js";
+import { FARO_AT, fromTower, toTower, towerLevel, towerStands } from "./towerWalk.js";
 
 export const FARO_DESTINATION = "faro";
-const ppm = W.PX_PER_M, c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG), B = FARO.base, K = FARO.walk;
+const ppm = W.PX_PER_M, B = FARO.base, K = FARO.walk;
 const PAVED = new Set([SURFACE.MALECON, SURFACE.BOULEVARD, SURFACE.ACERA, SURFACE.ROAD, SURFACE.PASEO, SURFACE.BRIDGE]);
 const spot = () => W.landmarkById("faro");
-/** (x, y) del mundo en el marco de la torre, en metros. */
-export function toFaro(x, y) { const f = spot(); if (!f) return null; const dx = (x - f.x) / ppm, dy = (y - f.y) / ppm; return [dx * c + dy * s, dy * c - dx * s]; }
-const level = () => { const f = spot(); return W.groundZAt(f.x, f.y); };
-export const faroLevel = level;
-export function fromFaro(u, v) {
-  const f = spot();
-  return [f.x + (u * c - v * s) * ppm, f.y + (u * s + v * c) * ppm];
-}
+/** (x, y) del mundo en el marco de la torre, en metros, y de vuelta. */
+export const toFaro = (x, y) => toTower(FARO_AT, x, y), fromFaro = (u, v) => fromTower(FARO_AT, u, v), faroLevel = () => towerLevel(FARO_AT);
+const level = faroLevel;
 const near = (x, y) => { const f = spot(); return !!f && Math.abs(x - f.x) < 6 * ppm && Math.abs(y - f.y) < 6 * ppm; };
 
-/** El piso, en alto absoluto, de quien está adentro de la torre o en su balcón; null afuera. */
-export function faroFloor(x, y, z) {
-  if (z === undefined || !near(x, y)) return null;
-  const p = toFaro(x, y), h = z - level(); return inFaro(...p, h) ? level() + faroFloorM(...p, h) : null;
-}
-export function faroRoof(x, y, z) { if (!near(x, y)) return null; const h = faroRoofM(...toFaro(x, y), z - level()); return h === null ? null : level() + h; }
 /** ¿Cabe el ojo en (x, y, eyeZ) si la persona está en `at` con los pies a `z`? */
 export function faroCameraClear(x, y, eyeZ, z, at) {
   if (!near(x, y)) return null;
@@ -44,10 +34,7 @@ export function faroFooting(x, y, z, body, chair = false) {
   const f = spot(); if (!f || !W.tileResident(x, y) || Math.hypot(x - f.x, y - f.y) > K.reachM * ppm) return false;
   const p = toFaro(x, y), h = z - level();
   if (near(x, y)) {
-    if (inFaro(...p, h)) {
-      if (chair && (h <= 0.001 || h >= FLOOR_M - 0.001) && Math.abs(faroFloorM(...p, h) - h) > 0.001) return false;
-      return faroStandsM(...p, h, body);
-    }
+    const in_ = towerStands(FARO_AT, x, y, z, body, chair); if (in_ !== undefined) return in_;
     if (h > 3) return false;                                                      // del balcón no se baja saltando
     // la base de piedritas, abierta frente a la puerta
     if (Math.hypot(...p) < B.rM + body) return p[0] > 0 && Math.abs(p[1]) < FARO.tower.doorHalfM - body;
@@ -81,42 +68,6 @@ export function faroDoor(at, z) {
 }
 /** ¿Adentro del fuste? Para alumbrarlo de noche. */
 export function insideFaro(at, z) { const p = at && toFaro(at.x, at.y); return !!p && Math.hypot(...p) < innerR(z - level()) && z - level() < FLOOR_M; }
-
-// El eje de avance gira con la espiral. Se conserva el sentido escogido al
-// entrar para que mantener un botón no invierta la marcha en cada curva.
-export function stairFrame(walk) {
-  if (walk.place !== FARO_DESTINATION || walk.faroZ == null) return null;
-  const z = walk.faroZ - level();
-  if (z <= 0.001 || z >= FLOOR_M) return null;
-  const [u, v] = toFaro(walk.actor.x, walk.actor.y);
-  return { z, r: Math.hypot(u, v), a: Math.atan2(v, u) + DOOR_ANG };
-}
-
-export function faroSteps(walk) {
-  const step = stairFrame(walk);
-  if (!step) return null;
-  return { index: step.z / STAIR_RISE - .5, rise: STAIR_RISE, offset: TREAD_OFFSET,
-    run: step.r * 2 * Math.PI / FARO.stairs.stepsPerTurn, direction: Math.sin(walk.actor.ang - step.a) };
-}
-
-/** Desde atrás sobre la misma vuelta del caracol. La cuerda entre ojo y
- *  espalda no corta el eje y la cámara pasa por el hueco del último tramo. */
-export function stairPose(walk, top, zoom) {
-  const step = stairFrame(walk);
-  if (!step || walk.photo) return null;
-  const { a, r } = step, { actor } = walk, f = spot(), sign = walk.stairDir || 1;
-  const arm = Math.min(1.42, 2.15 / (r * zoom)), yaw = a - sign * arm;
-  const eyeR = Math.min(1.96, r + 0.32), x = f.x + eyeR * Math.cos(yaw) * ppm, y = f.y + eyeR * Math.sin(yaw) * ppm;
-  const h = level() + walk.footHeightM;
-  // Al bajar, el ojo puede seguir sobre el descansillo cuando los pies ya
-  // van varios escalones por debajo. La losa entonces es piso, no techo.
-  const roof = sign < 0 && step.z + arm * FLOOR_M / (FARO.stairs.turns * 2 * Math.PI) >= FLOOR_M
-    ? level() + FARO.lantern.topM : faroRoof(x, y, walk.faroZ);
-  const eyeZ = Math.min(roof == null ? Infinity : roof - 0.24, h + top * 0.87 - sign * 0.32);
-  const d = Math.hypot(actor.x - x, actor.y - y) / ppm;
-  const aim = Math.atan2(h + top - eyeZ, d) * 0.55 + Math.atan2(h - eyeZ, d) * 0.45;
-  return { eye: [x, y, eyeZ], aim: [actor.x, actor.y, eyeZ + d * Math.tan(aim)], up: [0, 0, 1], fovDeg: 80, free: 1 };
-}
 
 // Tanto la foto del jugador como el diálogo de Piri se sitúan fuera de la linterna.
 export const balconyPortrait = () => balconySpot(FARO.lantern.exitDeg + 11.25);

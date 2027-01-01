@@ -411,6 +411,6 @@ setNewYearStage(() => planNow() === PLANS.ano && showOnStage());
 export const beachShowS = () => (planNow() === PLANS.ano && showOnStage() ? stageTime() : null);
 /** Cerca de la fiesta de la playa del Faro, a pie: donde se ofrece ver la pólvora. */
 export function nearBeachParty(walk = state.parkWalk) {
-  const f = walk?.actor && walk.place === "faro" && walk.faroZ == null && W.landmarkById("faro");
+  const f = walk?.actor && walk.place === "faro" && walk.towerZ == null && W.landmarkById("faro");
   return !!f && Math.hypot(walk.actor.x - f.x, walk.actor.y - f.y) < 26 * ppm;
 }

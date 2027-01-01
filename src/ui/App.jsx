@@ -1,5 +1,5 @@
 import { Greeting, Passport, PortNotice } from "./Port.jsx";
-import { finishIntro, localBook } from "../game/port.js";
+import { finishIntro, portBook } from "../game/port.js";
 import { earned } from "../domain/port.js";
 import { study } from "../app/phaseZero.js";
 import VehicleGarage from "./VehicleGarage.jsx";
@@ -112,7 +112,7 @@ export default function App() {
   const entering = useRef(false);
   const driving = useRef(null);
   const configured = useRef(false);
-  const canVisit = !account.me && !!localBook();
+  const canVisit = !!portBook();
   const walk = Game.state.parkWalk;
   const greeting = walk?.greeting && canVisit;
   const stamp = canVisit && screen === UI_SCREEN.PLAYING && Game.state.portPrize?.item.type === "visit"
@@ -218,7 +218,7 @@ export default function App() {
     setProfileFirst(false);
     if (launch) setScreen(UI_SCREEN.LAUNCH);
     // LA BIENVENIDA SALE HASTA TENER EL SELLO DEL FARO, también para quien ya hizo el tutorial de antes; después, la portada
-    else if (canVisit && !earned(localBook(), "faro") && location.hash !== "#inicio") return welcome();
+    else if (canVisit && !earned(portBook(), "faro") && location.hash !== "#inicio") return welcome();
     else setScreen(UI_SCREEN.TITLE);
   }
   function openAccount(step = "start") { setAccountStep(step); setScreen(UI_SCREEN.ACCOUNT); }
@@ -598,7 +598,7 @@ export default function App() {
         <div className="screen-anim" key={screen}>
           {screen === UI_SCREEN.INTRO && <IntroScreen onDone={openProfileWelcome} />}
           {screen === UI_SCREEN.PROFILE && <ProfileScreen firstTime={profileFirst} player={player} opening={openingBook}
-            book={canVisit ? localBook() : null} onDrive={canVisit ? driveCity : null}
+            book={canVisit ? portBook() : null} onDrive={canVisit ? driveCity : null}
             onAccount={accountsEnabled ? () => openAccount() : null} account={account}
             onBack={() => setScreen(UI_SCREEN.TITLE)}
             onSettings={() => openPage(UI_SCREEN.SETTINGS, UI_SCREEN.PROFILE)}
@@ -624,7 +624,7 @@ export default function App() {
             onEntered={() => { setMailLink(null); setAccountStep("start"); pastEntry(); }}
             onBack={account.me || !entryPending() ? () => { setMailLink(null); setScreen(UI_SCREEN.PROFILE); } : null} />}
           {screen === UI_SCREEN.LIBRARY && <LibraryScreen onBack={backToBook} />}
-          {screen === UI_SCREEN.PAUSED && <PauseScreen player={player} opening={openingBook} book={canVisit ? localBook() : null} onSave={saveProfile}
+          {screen === UI_SCREEN.PAUSED && <PauseScreen player={player} opening={openingBook} book={canVisit ? portBook() : null} onSave={saveProfile}
             onDrive={walk ? driveCity : null}
             onResume={() => setScreen(UI_SCREEN.PLAYING)} onRestart={canRestart ? again : null}
             onSettings={() => openPage(UI_SCREEN.SETTINGS, UI_SCREEN.PAUSED)}

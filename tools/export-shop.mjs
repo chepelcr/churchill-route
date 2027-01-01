@@ -3,6 +3,7 @@
 // Después se copia a Tsuru, que es quien cobra: su prueba compara la huella.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { portFinds } from "../src/domain/port.js";
 import { giftCatalog, shopCatalog } from "../src/domain/shopCatalog.js";
 
 const at = (p) => new URL("../" + p, import.meta.url), read = (p) => JSON.parse(readFileSync(at(p), "utf8"));
@@ -11,7 +12,7 @@ export function build() {
   const FERIA = read("src/render/c2d/feriaAssets.json"), ECONOMY = read("src/content/economy.json"), strip = ({ _note, ...o }) => o;
   const list = read("content/world/attractions.json"), all = [].concat(list.attractions || list), rides = all.filter((a) => FERIA[a.kind]?.view3d?.ride).map((a) => a.id);
   const season = read("tests/fixtures/villa-mora-v4.json").seasons[0];
-  const body = { schema: 1, items: shopCatalog(text, season), gifts: giftCatalog(rides), finds: { "isle-relic": FERIA.iriria.view3d.isle.hollow.relic.coins }, earn: strip(ECONOMY.earn.limits) };
+  const body = { schema: 1, items: shopCatalog(text, season), gifts: giftCatalog(rides), finds: { "isle-relic": FERIA.iriria.view3d.isle.hollow.relic.coins, ...portFinds }, earn: strip(ECONOMY.earn.limits) };
   return { digest: createHash("sha256").update(JSON.stringify(body)).digest("hex").slice(0, 16), ...body };
 }
 const OUT = "src/content/shop-catalog.generated.json", VERSION = "src/content/shop-version.generated.json";

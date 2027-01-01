@@ -5,7 +5,7 @@ import { sfx } from "../../game/audio.js";
 import { HolderFields, useHolder } from "../avatar/HolderFields.jsx";
 import Icon from "../Icon.jsx";
 import { flipPage } from "../pageFlip.js";
-import { Collection, Identity, PassportIcon, Spread, useBookBack } from "../Port.jsx";
+import { Collection, Identity, PassportIcon, Secrets, Spread, useBookBack } from "../Port.jsx";
 import { economy } from "../../game/economy.js";
 import CoinIcon from "../CoinIcon.jsx";
 import RedeemCode from "../RedeemCode.jsx";
@@ -110,7 +110,7 @@ export default function ProfileScreen({ firstTime = false, player, account, onAc
             {paused && <div className="port-row pause-actions">{runActions}</div>}
             {book && <div className="port-row">
               <button className={"btn port-see " + (paused ? "secondary" : "gold")} onClick={() => turn("stamps")}><PassportIcon/> {t("port.see")}</button>
-              <button className="btn secondary port-achievements" onClick={() => turn("badges")}><Icon name="crown" size={16}/> {t("port.badges")}</button>
+              <button className="btn secondary port-achievements" onClick={() => turn("secrets")}><Icon name="crown" size={16}/> {t("port.badges")}</button>
             </div>}
             {onDrive && <div className="port-row"><button className="btn secondary port-drive" onClick={onDrive}><Icon name="car" size={17}/> {t("port.drive")}</button></div>}
             <div className="port-row profile-menu">{slot("library")}{slot("menu")}</div>
@@ -126,7 +126,8 @@ export default function ProfileScreen({ firstTime = false, player, account, onAc
             {slot("redeem")}
           </div>
         </>}
-        {!home && !form && <Collection book={book} badges={sheet === "badges"}/>}
+        {sheet === "stamps" && <Collection book={book}/>}
+        {sheet === "secrets" && <Secrets book={book}/>}
       </div>
     </Spread>
     {!home && <button className="btn secondary port-return" onClick={back}>{t("settings.back")}</button>}

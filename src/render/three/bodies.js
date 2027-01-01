@@ -80,7 +80,7 @@ function wallBox(mesh, WP, u0, u1, z0, z1, d, ink) {
 // UN VANO: sus marcos escalonados (de afuera hacia adentro, cada uno sale más), el vano mismo delante del
 // último, su reja y su cornisa. `frames`: [[tinta, crece m, sale m], …]; `grille`: {ink, everyM, rings, insetM};
 // `cornice`: {ink, growM, gapM, hM, depthM}.
-function paintOpening(mesh, WP, op, base, wallInk, edgeInk, thick = 0) {
+function paintOpening(mesh, WP, op, base, wallInk, edgeInk, thick = 0, edge = -1) {
   const color = inkOf(op.ink, wallInk);
   const frames = [...(op.frames || []), ...(op.rim ? [[op.rim[0], op.rim[1], DETAIL.rimDepthM]] : [])]
     .sort((a, b) => b[1] - a[1]);
@@ -101,7 +101,7 @@ function paintOpening(mesh, WP, op, base, wallInk, edgeInk, thick = 0) {
   const face = through ? -thick / 2 - 0.012 : off + 0.006;
   if (!through) mesh.polygon(hole.map(([u, z]) => WP.P(u, z, face)), color, true);
   const G = op.grille;
-  if (G) {
+  if (G && !op.openOn?.includes(edge)) {   // `openOn`: ahí la reja es otra, que se abre
     const gi = inkOf(G.ink), gOff = face + 0.012;
     grilleStrips(op, WP.lenM, G.barM ?? DETAIL.grilleBarM, (ua, ub, za, zb) => {
       mesh.quad(WP.P(ua, base + za, gOff), WP.P(ub, base + za, gOff),
@@ -183,7 +183,7 @@ function details(mesh, tier, base, WP, edge, wallInk) {
   // LOS VANOS: un vano sin `edge` va en TODAS las paredes, como en el lienzo (`c2d/bodies.js → paintTier`)
   for (const opening of tier.openings ?? []) {
     if (opening.edge != null && opening.edge !== edge) continue;
-    paintOpening(mesh, WP, opening, base, wallInk, inkOf(tier.cap || tier.wall), tier.hollow ? hollowOf(tier) : 0);
+    paintOpening(mesh, WP, opening, base, wallInk, inkOf(tier.cap || tier.wall), tier.hollow ? hollowOf(tier) : 0, edge);
   }
   // LAS GOTAS bajo una losa (`drops`: {ink, z, rM, at: [f…]}): las bolas colgantes del tanque, entre vano y vano
   const D = tier.drops;
@@ -364,7 +364,7 @@ function addTiers(mesh, body, municipal) {
     } else if (roof?.kind === "cone") {
       const center = top.reduce((a, p) => [a[0] + p[0] / top.length, a[1], a[2] + p[2] / top.length], [0, base + tier.z1 + roof.rise, 0]);
       top.forEach((a, i) => mesh.triangle(a, center, top[(i + 1) % top.length], inkOf(roof.ink || tier.cap)));
-    } else mesh.polygon(top, inkOf(tier.cap || tier.wall));
+    } else if (!tier.openTop) mesh.polygon(top, inkOf(tier.cap || tier.wall));   // `openTop`: por ahí sube una escalera
     if (tier.mosaic && !tier.roof) mosaic(mesh, tier, base);
     if (tier.railing) railing(mesh, top, tier.railing);
     if (tier.truss) truss(mesh, top, tier.truss);

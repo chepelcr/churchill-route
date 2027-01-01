@@ -108,18 +108,18 @@ try {
       const theta = D.angleOf(z / D.PITCH_M * 2 * Math.PI) + D.DOOR_ANG;
       a.x = f.x + Math.cos(theta) * 1.5 * ppm;
       a.y = f.y + Math.sin(theta) * 1.5 * ppm;
-      w.faroZ = base + z;
+      w.towerZ = base + z;
       w.footHeightM = z;
       w.cameraFacing = w.lookYaw = a.ang = theta + dir * Math.PI / 2;
       w.stairForward = w.stairDir = null;
       w.vx = w.vy = 0;
       P.setParkWalkStick(0, -1);
       for (let i = 0; i < 600; i++) {
-        const prev = w.faroZ;
+        const prev = w.towerZ;
         P.updateParkWalk(1 / 30);
-        const delta = (w.faroZ - prev) * dir;
+        const delta = (w.towerZ - prev) * dir;
         if (!(delta > 0 && delta <= 0.29)) throw Error("Peldaño bloqueado a " + (prev - base));
-        if (Math.abs(w.faroZ - base - (dir > 0 ? D.FLOOR_M : 0)) < 0.001) break;
+        if (Math.abs(w.towerZ - base - (dir > 0 ? D.FLOOR_M : 0)) < 0.001) break;
         if (i === 100) renderer.render(performance.now() / 1000);
         const { eye } = K.stairPose(w, P.walkerTopM(), 1);
         if ((eye[0] - a.x) * Math.cos(a.ang) + (eye[1] - a.y) * Math.sin(a.ang) >= 0) throw Error("Cámara delante");
@@ -135,7 +135,7 @@ try {
     const { liftOffer } = await load("game/stairLifts");
     for (const [u, v, z] of [lift.bottom, lift.top]) {
       [a.x, a.y] = K.fromFaro(u, v);
-      w.faroZ = base + z;
+      w.towerZ = base + z;
       if (liftOffer(w)) throw Error("Salvaescaleras del faro activado a pie");
     }
     const { parkWalkPose } = await load("render/cameras/index");
@@ -156,7 +156,7 @@ try {
     const door = [3.6, 0], e = D.FARO.lantern.exitDeg * Math.PI / 180;
     const r = D.FARO.lantern.rM + 0.5, balcony = [r * Math.cos(e), r * Math.sin(e)];
     [a.x, a.y] = K.fromFaro(...door);
-    w.faroZ = base;
+    w.towerZ = base;
     w.vx = w.vy = w.footHeightM = 0;
     w.cam = null;
     for (const up of [true, false]) {
@@ -166,16 +166,16 @@ try {
       if (!offer) throw Error("Falta el salvaescaleras en el faro");
       offer.run();
       for (let n = 0; w.lift && n <= lift.durationS * 30 + 1; n++) {
-        const z = w.faroZ;
+        const z = w.towerZ;
         P.updateParkWalk(1 / 30);
-        if (Math.abs(z - w.faroZ) > 0.12 || (w.faroZ - z) * (up ? 1 : -1) < -1e-6) throw Error("Salto en la plataforma del faro");
+        if (Math.abs(z - w.towerZ) > 0.12 || (w.towerZ - z) * (up ? 1 : -1) < -1e-6) throw Error("Salto en la plataforma del faro");
         if (n === 180) renderer.render(performance.now() / 1000);
         if (n % 6 === 0) {
           const { pose } = parkWalkPose({ x: a.x, y: a.y, zoom: 1, viewportWidth: 640, viewportHeight: 360 }, w, !up, 1 / 30);
           if (![...pose.eye, ...pose.aim].every(Number.isFinite)) throw Error("Cámara del faro inválida");
         }
       }
-      if (w.lift || Math.abs(w.faroZ - base - (up ? D.FLOOR_M : 0)) > 0.001 || !liftOffer(w)) throw Error("No llegó al descanso del faro");
+      if (w.lift || Math.abs(w.towerZ - base - (up ? D.FLOOR_M : 0)) > 0.001 || !liftOffer(w)) throw Error("No llegó al descanso del faro");
       move(up ? balcony : door);
     }
     return { rails, distance };

@@ -22,7 +22,7 @@ export function updateSurf(t) {
     const island = w?.place === "feria" ? isleCoastM(x, y) : null;
     last = { x, y, t, distance: island ?? metresToWater(x, y) };
   }
-  const indoor = w?.faroZ != null && insideFaro(p, w.faroZ);
+  const indoor = w?.towerZ != null && insideFaro(p, w.towerZ);
   const height = Math.max(0, w?.footHeightM || 0);
   const loss = indoor ? 0.18 : w?.visit?.feria ? 0.36 : 1;
   sfx.waves(loss * surfGain(Math.hypot(last.distance, height), t, stormLevel()));

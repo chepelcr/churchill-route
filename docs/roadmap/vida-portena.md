@@ -212,9 +212,9 @@ Estimaciones orientativas para un desarrollador con apoyo de agentes, no comprom
 | 1.4 | Tutorial opcional y primera visita al Faro | Hecho |
 | 1.5 | Pasaporte con 3 a 5 lugares | Hecho: Faro, Balneario, Iglesia del Carmen, Catedral y El Churchill Perdido (éste en `development`) |
 | 1.6 | Medición del recorrido completo | A medias: se mide en el aparato con `?fase0=1`; no se envía nada |
-| 1.7 | Registro de secretos y logros | A medias: los de la isla sí; falta una página de secretos con pistas y los de fuera de la isla |
+| 1.7 | Registro de secretos y logros | Hecho (en `development`): once secretos, cinco de la isla y seis de la ciudad, con su página de pistas |
 
-**Lo que cierra la fase 1:** la página «Los secretos del puerto» con pistas que no revelen el lugar, y que el pasaporte acompañe a quien entra con su cuenta (hoy es sólo de quien juega sin ella).
+**Lo que cierra la fase 1:** el recorrido completo medido en teléfonos de verdad (1.6). La página «Secretos del puerto» y el pasaporte de quien entra con su cuenta ya están en `development`; el segundo se verá cuando se enciendan las cuentas.
 
 **La que sigue es la fase 2, jugabilidad repetible.** Empieza por el trabajo de tuk-tuk: recoger a alguien del puerto, llevarlo y cobrar, sobre el mismo motor de actividades.
 

@@ -1,15 +1,15 @@
 import { WORLD2D as W } from "../world2d/index.js";
-import { acceptVisit, atVisitHeight, earned, observe, passport, redeem, stamps, stopVisit, target } from "../domain/port.js";
+import { acceptVisit, atVisitHeight, earned, findOf, observe, passport, redeem, stamps, stopVisit, target } from "../domain/port.js";
 import { FARO_DESTINATION, balconyPortrait, faroLevel, inviteToDrive } from "./faroWalk.js";
 import { study } from "../app/phaseZero.js";
 import { economy } from "./economy.js";
-import { isGuestProgress, saveProgress } from "./progress.js";
+import { saveProgress } from "./progress.js";
 import { state } from "./state.js";
 import { sfx } from "./audio.js";
 
-// La fase local no emite operaciones a una billetera de cuenta.
-export function localBook() {
-  return state.progress && isGuestProgress() && !economy.linked ? passport(state.progress) : null;
+// El pasaporte de la partida abierta: la del aparato, o la copia de la cuenta (`account/levels.js` la junta con Tsuru).
+export function portBook() {
+  return state.progress ? passport(state.progress) : null;
 }
 
 // Posar sólo para el cuadro que se guarda. La cámara mira hacia la linterna
@@ -37,8 +37,7 @@ function award(book, attempt, shot) {
   const item = redeem(book, attempt);
   if (!item) return;
   if (item.id === FARO_DESTINATION) book.intro = "drive";
-  if (item.reward.coins) economy.addCoins(item.reward.coins, "passport");
-  else saveProgress();
+  if (!item.reward.coins || !economy.claimGift(findOf(item), { coins: item.reward.coins })) saveProgress();
   if (item.type === "visit") {
     study?.port("finish");
     sfx.play("perfect");
@@ -48,14 +47,14 @@ function award(book, attempt, shot) {
 }
 
 export function finishIntro() {
-  const book = localBook();
+  const book = portBook();
   if (book?.intro !== "drive") return;
   book.intro = "done";
   saveProgress();
 }
 
 export function achievement(id) {
-  const book = localBook();
+  const book = portBook();
   if (!book) return;
   const attempt = observe(book, { type: "achievement", id });
   if (attempt) award(book, attempt);
@@ -63,7 +62,7 @@ export function achievement(id) {
 
 /** UN SELLO QUE SE ENCUENTRA, sin hito en el mapa. `shot`: cómo se toma su foto ({ actor, pose }). */
 export function findStamp(id, shot) {
-  const book = localBook();
+  const book = portBook();
   if (!book || !acceptVisit(book, id)) return;
   const attempt = observe(book, { type: "visit", id, meters: 0 });
   if (attempt) award(book, attempt, shot);
@@ -78,18 +77,18 @@ export function checkVisit() {
   const walk = state.parkWalk;
   if (walk && (walk.phase !== "walking" || walk.greeting || walk.play || walk.visit ||
       walk.photo || walk.library || walk.lift)) return;
-  const book = localBook(), at = walk?.actor || state.p;
+  const book = portBook(), at = walk?.actor || state.p;
   if (!book || !at) return;
   for (const place of stamps) {
     const tower = place.id === FARO_DESTINATION;
     const practice = tower && walk?.revisit;
     if (!practice && earned(book, place.id)) continue;
-    if (tower && (walk?.place !== FARO_DESTINATION || walk.faroZ == null)) continue;
+    if (tower && (walk?.place !== FARO_DESTINATION || walk.towerZ == null)) continue;
     const lm = W.landmarkById(place.location);
     if (!lm) continue;
     const meters = Math.hypot(lm.x - at.x, lm.y - at.y) / W.PX_PER_M;
     if (!(meters <= place.radiusM)) continue;
-    const heightM = tower ? walk.faroZ - faroLevel() : null;
+    const heightM = tower ? walk.towerZ - faroLevel() : null;
     if (practice) {
       // Repetir la conversación sin abrir un intento ni tocar la foto o el saldo.
       if (atVisitHeight(place, heightM)) inviteToDrive(walk);

@@ -1,4 +1,5 @@
 // Una receta del catálogo alimenta el mismo aparejo en Canvas y Three.js.
+import { tankOpening } from "../../domain/tank.js";
 import { STRAND_M, lightBand, strandBulb, tankBands, tankProfile, treeProfile, tunnelProfile, wreathPoint } from "../../domain/villaLights.js";
 import { lighting } from "../../game/villa.js";
 import { cribInfant } from "../../game/nativityShow.js";
@@ -318,8 +319,9 @@ function tankWreath(R, item) {
     const color = (i,t) => show && lightBand(show.time,0,t) ? show.color : colorAt(item.lights,i);
     for (const height of tankBands) {
       const band = rings(72, t => bandPoint(height, t));
-      R.line([...band,band[0]],0.046,M.villa.pine);
-      band.forEach((p,i)=>R.glow(p,0.107,color(i,i/72)));
+      const shut = band.map((p) => tankOpening(Math.atan2(p[1], p[0]), p[2], Math.hypot(p[0], p[1])));
+      for (let i = 0; i < 72; i++) if (!shut[i] && !shut[(i + 1) % 72]) R.line([band[i], band[(i + 1) % 72]], 0.046, M.villa.pine);
+      band.forEach((p,i)=>{ if (!shut[i]) R.glow(p,0.107,color(i,i/72)); });
     }
     for (const side of [-1,1]) for (const end of [-1,1]) {
       const line = Array.from({length:36},(_, i) => pillar(side, end, i));

@@ -43,7 +43,7 @@ import WATER from "../../assets/water.json" with { type: "json" };
 import { fanOutline, waveOutline } from "../../domain/faroLights.js";
 import { piece } from "./rigPiece.js";
 import { DOOR_ANG, FARO as FAROL, FLOOR_M as FARO_FLOOR } from "../../domain/faro.js";
-import { insideFaro } from "../../game/faroWalk.js";
+import { insideTower } from "../../game/towerWalk.js";
 import { showGuest } from "../../game/nativityShow.js";
 import { parkWalkFeet } from "../../game/parkWalk.js";
 import { bodyAt, bodyTopOffset, domeOutline, queueBody, queueBodyLike } from "./bodies.js";
@@ -324,8 +324,8 @@ registerLampSource((view) => {
 });
 // DE NOCHE, adentro del fuste alumbra un bombillo que acompaña a quien sube
 registerLampSource(() => {
-  const w = state.parkWalk, z = w && parkWalkFeet(), G = FAROL.light; if (!w || nightLevel() <= 0.001 || !insideFaro(w.actor, z)) return [];
-  const f = W.landmarkById("faro"); return [{ x: f.x, y: f.y, r: G.rM * W.PX_PER_M, heightM: z - W.groundZAt(f.x, f.y) + G.upM, rgb: G.rgb, intensity: G.k * nightLevel() / lightLevel(), soft: true }];
+  const w = state.parkWalk, z = w && parkWalkFeet(), G = FAROL.light; if (!w || nightLevel() <= 0.001 || w.towerZ == null) return [];
+  const f = insideTower(w.actor, z)?.spot(); return f ? [{ x: f.x, y: f.y, r: G.rM * W.PX_PER_M, heightM: z - W.groundZAt(f.x, f.y) + G.upM, rgb: G.rgb, intensity: G.k * nightLevel() / lightLevel(), soft: true }] : [];
 });
 const ROCK_BAND_M = 0.12;   // el grueso de una capa: menos que la piedra más chica, para que no se note
 // el costado de una piedra —el trazo redondo de su pie a su copa— como RELLENO: el disco del pie y el

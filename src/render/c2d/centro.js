@@ -31,6 +31,10 @@ import { aabbInView, ctx, flatPath, hash01, label, mixColor } from "./gfx.js";
 import { castShadow, coverShadow, poleShadow, sunShadow } from "./shadows.js";
 import { parallaxOffset } from "./depth.js";
 import { flushBodies, queueBody, queueBodyLike } from "./bodies.js";
+import { villa } from "../../content/seasons.js";
+import { tankTower } from "./tankTower.js";
+import { TANK_AT, tankGate } from "../../game/towerWalk.js";
+import { parkWalkFeet } from "../../game/parkWalk.js";
 import { fillRigShadow, makeRig } from "./rig3d.js";
 import { paintMaleconPattern } from "./systemShapes.js";
 import { CANO_PX } from "./streets.js";
@@ -38,7 +42,8 @@ import { roadPath } from "./cache.js";
 // el parque cuyo piso calcula por píxel la vista 3D (`three/ground.js → shadePark`): su textura va lisa
 const shaded = (place) => sink3d() && place.id === "mora";
 import { state } from "../../game/state.js";
-import { sink3d } from "../sink3d.js";
+import { sink3d, sinkAt } from "../sink3d.js";
+import PROPS from "../../assets/world-props.json" with { type: "json" };
 import { centroFencePieces, centroGateLeaves } from "../../domain/centroFence.js";
 import { paintTreeCrowns } from "./flora.js";
 import { reliefFields, reliefSun } from "../centroRelief.js";
@@ -480,7 +485,7 @@ function drawCentroStructures(view, crownsUnderRoof) {
   }
   // todo a la cola de cuerpos (`bodies.js`): ahí se ordena —lo bajo primero, después de lejos a
   // cerca— y se pinta con las sombras antes que los cuerpos, junto con la Capitanía y los quioscos
-  for (const S of list) { if (S.tiers) queueBody(S); else queueBodyLike({ x: S.x, y: S.y, paint: (p) => paintPole(S, p) }); }
+  for (const S of list) { if (S.tiers) { queueBody(S); if (S.id === "tanque") drawTankInside(S); } else queueBodyLike({ x: S.x, y: S.y, paint: (p) => paintPole(S, p) }); }
   const inView = (b, m = 20) => b.x1 > view.x0 - m && b.x0 < view.x1 + m && b.y1 > view.y0 - m && b.y0 < view.y1 + m;
   for (const place of C.places) {
     if (!aabbInView(place, view, 60)) continue;
@@ -501,3 +506,12 @@ function centroOwnsLandmark(id) {
 }
 
 export { centroOwnsLandmark, drawCentro, drawCentroStreetside, drawCentroStructures, paintCentroSidewalks };
+
+// el tanque por dentro, sólo en 3D: la verja, el caracol y el mirador (`tankTower.js`)
+function drawTankInside(S) {
+  if (!sink3d() && !sinkAt(S.x, S.y)) return;
+  queueBodyLike({ x: S.x, y: S.y, paint: () => {
+    const walk = state.parkWalk, R = makeRig(ctx, S.x, S.y, TANK_AT.ang, W.PX_PER_M, state.cam, "cam", PROPS.signs.banca.view3d.shade, 22);
+    tankTower(R, { music: !!villa(), lift: walk?.lift, open: walk ? tankGate(walk.actor, parkWalkFeet()) : 0 }); R.flush();
+  } });
+}

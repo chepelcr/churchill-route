@@ -47,6 +47,8 @@
     "test:wallet": "node tools/export-shop.mjs --check && node --test tools/test-shop.mjs tools/test-wallet.mjs tools/test-live-events.mjs",
     "export:shop": "node tools/export-shop.mjs",
     "test:port": "node --test tools/test-port.mjs",
+    "test:secrets": "node --test tools/test-secrets.mjs",
+    "test:tank": "node --test tools/test-tank.mjs tools/test-stair-camera.mjs",
     "test:missions": "node --test tools/test-missions.mjs",
     "smoke:port": "node tools/smoke-port.mjs",
     "test:phase0": "node --test tools/test-phase-zero.mjs",

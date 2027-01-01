@@ -2,18 +2,16 @@
 // el balcón con su baranda, la linterna de ocho lados con su techo, y adentro la escalera de caracol. La forma es de
 // `domain/faro.js`; lo que se pisa sale de la misma cuenta (`game/faroWalk.js`). Desde arriba en 2D sigue siendo el cuerpo
 // `world-props.json → bodies.faro`.
-import { angleOf, doorAngle, FARO, FLOOR_M, innerR, STAIR_RISE, TREAD_OFFSET, towerR, wellTurn } from "../../domain/faro.js";
+import { angleOf, doorAngle, FARO, FARO_TOWER, FLOOR_M, innerR, TREAD_OFFSET, towerR, wellTurn } from "../../domain/faro.js";
 import { LIGHTHOUSE } from "../../domain/stairLifts.js";
 import { rail, liftDeck } from "./stairLifts.js";
+import { flat, on, patch, stairLamps, treads } from "./spiralStairs.js";
 import { piece } from "./rigPiece.js";
 import { hash01 } from "./primitives.js";
 
 const T = FARO.tower, S = FARO.stairs, L = FARO.lantern, B = FARO.base, I = FARO.inks, TAU = Math.PI * 2, RAD = Math.PI / 180;
 const N = 48, HOME = { p: [0, 0, 0], f: [1, 0, 0], s: [0, 1, 0], up: [0, 0, 1] };
-const on = (r, a, z) => [Math.cos(a) * r, Math.sin(a) * r, z];
 const pick = (list, h) => list[Math.min(list.length - 1, Math.floor(h * list.length))];
-const patch = (R, r0, r1, a, b, z0, z1, ink) => R.poly([on(r0, a, z0), on(r0, b, z0), on(r1, b, z1), on(r1, a, z1)], ink);
-const flat = (R, r0, r1, a, b, z, ink) => R.poly([on(r0, a, z), on(r1, a, z), on(r1, b, z), on(r0, b, z)], ink);
 const step = TAU / N, seg = (i) => (i + 0.5) * step;   // los paños se cuentan desde el centro de la puerta
 const jamb = Math.round(doorAngle / step);
 const doorway = (i) => i < jamb || i >= N - jamb;
@@ -57,13 +55,7 @@ function insideLights(R, night) {
     R.glowPoly([c(-w, z), c(w, z), c(w, z + h), c(-w, z + h)], night ? I.moonlight : I.daylight);
     for (let i = 1; i < 6; i++) R.poly([c(-w, z + h * i / 6 - 0.03, 0.05), c(w, z + h * i / 6 - 0.03, 0.05), c(w, z + h * i / 6 + 0.03, 0.05), c(-w, z + h * i / 6 + 0.03, 0.05)], I.frame);
   }
-  const steps = S.turns * S.stepsPerTurn, rise = FLOOR_M / steps, G = S.light;
-  for (let i = Math.floor(G.everySteps / 2); i < steps; i += G.everySteps) {
-    const a = angleOf(i * TAU / S.stepsPerTurn), z = Math.min(FLOOR_M - 0.3, i * rise + G.upM), r = S.coreRM;
-    R.obox(on(r + 0.05, a, z), [Math.cos(a) * 0.07, Math.sin(a) * 0.07, 0], [-Math.sin(a) * 0.1, Math.cos(a) * 0.1, 0], [0, 0, 0.17], I.black);
-    R.glow(on(r + 0.15, a, z), 0.1, I.lens);
-    for (const [k, ink] of [[0.42, I.glowWide], [0.24, I.glow]]) for (let j = -3; j < 3; j++) { const p = a + j * 0.22, q = p + 0.22, d = r + 0.012 + (0.42 - k) * 0.03, up = (c) => k * Math.sqrt(Math.max(0, 1 - (c / 0.7) ** 2)); R.glowPoly([on(d, p, z - up(j * 0.22)), on(d, q, z - up((j + 1) * 0.22)), on(d, q, z + up((j + 1) * 0.22)), on(d, p, z + up(j * 0.22))], ink); }
-  }
+  stairLamps(R, FARO_TOWER, I, I.black);
 }
 // LA BASE DE PIEDRITAS: un poyo redondo revestido de piedra, abierto frente a la puerta. Cada piedra es un canto de cinco a siete lados
 // metido en su mezcla, de otro tamaño y otro gris que su vecina
@@ -107,16 +99,10 @@ function lantern(R, night) {
   for (let k = 0; k < 5; k++) { const w = p * (1.1 - Math.abs(k - 2) * 0.16), z = zl - 0.4 + k * 0.2; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU, pts = [on(w, a, z - 0.08), on(w, b, z - 0.08), on(w, b, z + 0.08), on(w, a, z + 0.08)]; if (night) R.glowPoly(pts, I.lens); else R.poly(pts, k % 2 ? I.lens : I.lensDay); } }
 }
 function inside(R) {
-  const steps = Math.round(S.turns * S.stepsPerTurn), da = TAU / S.stepsPerTurn, rise = STAIR_RISE, c = S.coreRM;
+  const c = S.coreRM;
   for (let i = 0; i < N; i++) flat(R, 0, innerR(0) + 0.02, segA(i), segB(i), 0.03, i % 2 ? I.tile : I.tileAlt);
   for (let k = 0; k < 24; k++) for (let i = 0; i < 12; i++) patch(R, c, c, i / 12 * TAU, (i + 1) / 12 * TAU, k / 24 * FLOOR_M, (k + 1) / 24 * FLOOR_M, I.core);
-  for (let i = 0; i < steps; i++) {
-    const a = angleOf(i * da), b = a + da, z = (i + 0.5) * rise + TREAD_OFFSET, r = innerR(z) + 0.02, m = (a + b) / 2, tread = [on(c, a, z), on(r, a, z), on(r, m, z), on(r, b, z), on(c, b, z)];
-    R.poly(tread, i % 2 ? I.step : I.stepAlt); R.poly([on(c, a, z - rise - 0.1), on(r, a, z - rise - 0.1), on(r, a, z), on(c, a, z)], I.riser);
-    R.poly([on(c, a, z - rise - 0.1), on(r, a, z - rise - 0.1), on(r, m, z - 0.13), on(r, b, z - 0.1), on(c, b, z - 0.1)], I.soffit);
-    const rail = (q, k) => on(innerR(q) - 0.09, k, q + 0.95); R.line([rail(z, a), rail(z + rise, b)], 0.055, I.black);
-    if (i % 5 === 0) R.line([rail(z, a), on(innerR(z + 0.95) + 0.02, a, z + 0.95)], 0.04, I.black);
-  }
+  treads(R, FARO_TOWER, I, { lift: TREAD_OFFSET, rail: I.black });
   // el piso de la linterna, abierto donde llega la escalera, con su barandita
   const n = 24, r = L.rM; for (let i = 0; i < n; i++) { const a = angleOf(wellTurn * i / n), b = angleOf(wellTurn * (i + 1) / n); flat(R, 0, r, a, b, FLOOR_M + 0.01, I.floorTop); flat(R, 0, innerR(FLOOR_M), a, b, FLOOR_M - 0.18, I.soffit); }
   const e = angleOf(wellTurn); R.poly([on(0, e, FLOOR_M - 0.18), on(r, e, FLOOR_M - 0.18), on(r, e, FLOOR_M), on(0, e, FLOOR_M)], I.riser);

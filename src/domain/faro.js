@@ -1,11 +1,12 @@
 // EL FARO DE PUNTARENAS, calcado de sus fotos: la plazoleta en forma de concha, la torre, la puerta y la escalera de
 // caracol que sube por dentro hasta la linterna. Geometría pura, en METROS: `u` sale por la puerta hacia la calle y `v`
 // queda a la izquierda de quien sale (en la pantalla, el sur). Medidas y tintas, `materials.json → punta.faro`.
+import { spiralTower } from "./spiralTower.js";
 import MATERIALS from "../assets/materials.json" with { type: "json" };
 
 export const FARO = MATERIALS.punta.faro;
 const T = FARO.tower, S = FARO.stairs, L = FARO.lantern, TAU = Math.PI * 2, RAD = Math.PI / 180;
-const wrap = (a) => ((a % TAU) + TAU) % TAU, mix = (a, b, k) => a + (b - a) * k;
+const mix = (a, b, k) => a + (b - a) * k;
 
 export const DOOR_ANG = FARO.doorDeg * RAD;
 /** El radio de afuera de la torre a `z`, y el de adentro. */
@@ -15,70 +16,14 @@ export const FLOOR_M = T.floorM;
 export const PITCH_M = T.floorM / S.turns;
 export const STAIR_RISE = PITCH_M / S.stepsPerTurn;
 export const TREAD_OFFSET = .04;
-const START = S.startDeg * RAD, WELL = S.wellDeg * RAD;
-/** El giro de la escalera en (u, v), 0..2π desde su primer escalón. */
-export const turnAt = (u, v) => wrap(Math.atan2(v, u) - START);
-/** El ángulo del marco para el giro `a`. */
-export const angleOf = (a) => a + START;
-export const wellTurn = WELL;
-// El pelo y los hombros son más anchos que el círculo de los pies. A la altura
-// de la cabeza el fuste se estrecha y en el último tramo ya asoma la losa.
-const headM = 3.2, shoulder = (body) => body + 0.35;
-const reach = (z, body) => Math.min(innerR(z + headM) - 0.1,
-  mix(innerR(0), L.rM * 0.9, Math.min(1, Math.max(0, z) / (FLOOR_M - headM - T.slabM)))) - shoulder(body);
+/** La torre como caracol (`spiralTower.js`): la misma cuenta que sube el tanque del parque. */
+export const FARO_TOWER = spiralTower({ floorM: T.floorM, stairs: S, innerR, door: { v: 0, halfM: T.doorHalfM, outM: T.baseRM, hM: T.doorHM },
+  top: { rM: L.rM, innerRM: L.rM * Math.cos(Math.PI / 8), topM: L.topM, slabM: T.slabM, exitDeg: L.exitDeg, exitHalfM: L.exitHalfM, coreRM: L.pedestalRM * 1.1 },
+  // el balcón le da la vuelta a la linterna
+  deck: (u, v, body) => { const r = Math.hypot(u, v); return r > (T.galleryRM - 0.09) * Math.cos(Math.PI / 32) - T.rail.postM - body - 0.12 ? false : r >= L.rM + body + 0.05 ? true : undefined; },
+  covers: (u, v, z) => Math.hypot(u, v) < (z > FLOOR_M - 1 ? T.galleryRM : T.baseRM), pathRM: 1.51, eyeRM: 1.96 });
+export const { turnAt, angleOf, wellTurn, floorAt: faroFloorM, roofAt: faroRoofM, standsAt: faroStandsM, covers: inFaro } = FARO_TOWER;
 export const doorAngle = FARO.base.gapDeg * RAD;
-const outAng = L.exitDeg * RAD;
-/** Lo que se aparta (u, v) del eje de la salida al balcón, y cuánto avanza por él. */
-const gateway = (u, v) => [u * Math.cos(outAng) + v * Math.sin(outAng), Math.abs(-u * Math.sin(outAng) + v * Math.cos(outAng))];
-
-/** Los pisos que hay en (u, v), de abajo arriba. */
-function floors(u, v) {
-  const r = Math.hypot(u, v), a = turnAt(u, v), out = [0];
-  if (r <= innerR(0)) for (let k = 0; k < S.turns; k++) out.push((k + a / TAU) * PITCH_M);
-  if (r >= L.rM * 0.9 || a <= WELL) out.push(FLOOR_M);
-  return out;
-}
-/** El piso del Faro bajo quien tiene los pies a `z`: el más alto al que alcanza de un paso. */
-export function faroFloorM(u, v, z = 0) {
-  let best = 0;
-  for (const f of floors(u, v)) if (f <= z + (f === FLOOR_M ? 0.29 : 0.5) && f > best) best = f;
-  return best;
-}
-/** El cielo raso sobre (u, v) para quien pisa a `z`, o null al aire libre. */
-export function faroRoofM(u, v, z) {
-  const r = Math.hypot(u, v);
-  if (z > FLOOR_M - 0.4) return r < L.rM ? L.topM : null;
-  if (r > innerR(z)) return null;
-  let top = turnAt(u, v) <= WELL ? FLOOR_M : L.topM;   // sobre el último tramo está abierto
-  for (const f of floors(u, v)) if (f > z + 1.4 && f < top) top = f;
-  return top - 0.15;
-}
-/** ¿Cabe un cuerpo de radio `body` en (u, v) con los pies a `z`? Sólo adentro de la torre y en el balcón. */
-export function faroStandsM(u, v, z, body) {
-  const r = Math.hypot(u, v), f = faroFloorM(u, v, z);
-  if (Math.abs(f - z) > 0.29) return false;
-  if (r < S.coreRM + 0.25 + shoulder(body)) return false;  // también los apliques del eje
-  if (f === FLOOR_M) {
-    if (r > (T.galleryRM - 0.09) * Math.cos(Math.PI / 32) - T.rail.postM - body - 0.12) return false;
-    if (r >= L.rM + body + 0.05) return true;
-    if (r < L.pedestalRM * 1.1 + shoulder(body)) return false;
-    const [ahead, aside] = gateway(u, v);
-    // El vano permite cruzar el marco exterior. Cerca del eje todavía
-    // manda la baranda radial que protege el hueco del caracol.
-    if (r >= L.rM * Math.cos(Math.PI / 8) - shoulder(body) && ahead > 0 && aside < L.exitHalfM - body - 0.1) return true;
-    const a = turnAt(u, v);
-    // La baranda del hueco es un segmento radial, no una pared circular.
-    return r <= L.rM * Math.cos(Math.PI / 8) - shoulder(body)
-      && a <= WELL && r * Math.sin(WELL - a) > body + 0.13;
-  }
-  if (f === 0 && u > 0 && Math.abs(v) <= T.doorHalfM - shoulder(body) && r > reach(0, body) - 0.35) return true;
-  if (r > reach(f, body)) return false;
-  // Debajo del primer tramo tiene que caber también la cabeza.
-  const low = turnAt(u, v) / TAU * PITCH_M;
-  return f > 0 || low < 0.001 || low >= headM + 0.25;
-}
-/** ¿Está (u, v) en lo que el Faro ocupa: la torre, o arriba su balcón? */
-export const inFaro = (u, v, z) => Math.hypot(u, v) < (z > FLOOR_M - 1 ? T.galleryRM : T.baseRM);
 
 /** EL CONTORNO DE LA PLAZOLETA: la concha de la foto. Órdenes `[tipo, ...]` en (u, v): el arco grande hacia el mar, una punta a cada
  *  lado y los dos lados hundidos que se cierran hacia la calle. */

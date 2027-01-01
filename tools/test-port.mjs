@@ -65,7 +65,7 @@ test("el pasaporte mantiene los logros separados del objetivo y del saldo anteri
     assert.equal(observe(book, event), null);
   }
   assert.equal(target(book).id, "faro");
-  assert.equal(book.xp, 175);
+  assert.equal(book.xp, 325);
   assert.equal(progress.coins, 123);
   assert.deepEqual(progress.clearedStages, ["s1"]);
   assert.deepEqual(progress.gifts, ["isle-relic"]);
@@ -132,7 +132,7 @@ test("el motor real guarda sello y saldo juntos y respeta la pausa, la recarga y
     const { faroLevel, fromFaro, inviteToDrive } = await vite.ssrLoadModule("/src/game/faroWalk.js");
     const { LIGHTHOUSE } = await vite.ssrLoadModule("/src/domain/stairLifts.js");
     const [x, y] = fromFaro(...LIGHTHOUSE.top);
-    const walk = { place: "faro", phase: "walking", actor: { x, y }, host: {}, greeting: "hello", faroZ: faroLevel() };
+    const walk = { place: "faro", phase: "walking", actor: { x, y }, host: {}, greeting: "hello", towerZ: faroLevel() };
     Object.assign(state, { progress: loadProgress(), mode: "explore", exploreRealm: "ciudad", running: true,
       paused: true, parkWalk: null, p: { x, y } });
     state.progress.coins = 5;
@@ -146,14 +146,14 @@ test("el motor real guarda sello y saldo juntos y respeta la pausa, la recarga y
     walk.greeting = null;
     checkVisit();
     assert.equal(writes.at(-1).port.entries.faro.status, "in_progress");
-    walk.faroZ = null;
+    walk.towerZ = null;
     checkVisit();
     assert.equal(writes.at(-1).port.entries.faro.status, "cancelled");
-    walk.faroZ = faroLevel() + FLOOR_M - .1;
+    walk.towerZ = faroLevel() + FLOOR_M - .1;
     checkVisit();
     assert.equal(state.progress.coins, 5);
     walk.lift = {};
-    walk.faroZ = faroLevel() + LIGHTHOUSE.top[2];
+    walk.towerZ = faroLevel() + LIGHTHOUSE.top[2];
     checkVisit();
     assert.equal(state.progress.coins, 5, "esperar a que se detenga la plataforma");
     delete walk.lift;
@@ -173,7 +173,7 @@ test("el motor real guarda sello y saldo juntos y respeta la pausa, la recarga y
     inviteToDrive(walk);
     assert.equal(walk.greeting, "drive");
     assert.equal(walk.host.id, "piri");
-    assert.equal(walk.host.z, walk.faroZ);
+    assert.equal(walk.host.z, walk.towerZ);
     assert.equal(walk.host.x, state.portPrize.photo.actor.x);
     assert.equal(walk.host.y, state.portPrize.photo.actor.y);
     assert.deepEqual(walk.actor, { x, y });
@@ -187,10 +187,10 @@ test("el motor real guarda sello y saldo juntos y respeta la pausa, la recarga y
     assert.equal(state.portPrize, null, "no hay otra animación después de recargar");
     walk.revisit = true;
     const count = writes.length;
-    walk.faroZ = faroLevel();
+    walk.towerZ = faroLevel();
     checkVisit();
     assert.equal(walk.greeting, null);
-    walk.faroZ = faroLevel() + FLOOR_M;
+    walk.towerZ = faroLevel() + FLOOR_M;
     checkVisit();
     assert.equal(walk.greeting, "drive");
     assert.equal(state.portPrize, null);

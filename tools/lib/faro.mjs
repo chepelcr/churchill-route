@@ -7,7 +7,7 @@ export function onStair(page, z) {
     const W = window.WORLD2D, f = W.landmarkById("faro"), w = Game.state.parkWalk;
     Object.assign(w.actor, { x: f.x + Math.cos(angle) * W.PX_PER_M * 1.5,
       y: f.y + Math.sin(angle) * W.PX_PER_M * 1.5, ang: angle + Math.PI / 2 });
-    w.faroZ = W.groundZAt(f.x, f.y) + height;
+    w.towerZ = W.groundZAt(f.x, f.y) + height;
     w.footHeightM = height;
     w.cameraFacing = w.lookYaw = w.actor.ang;
     w.vx = w.vy = 0;

@@ -12,7 +12,7 @@ Object.assign(process.env, { VITE_ACCOUNT_API_URL: API, VITE_ACCOUNT_CLIENT_ID: 
 const outDir = mkdtempSync(join(tmpdir(), "cuenta-"));
 await build({ build: { outDir, emptyOutDir: true }, logLevel: "error" });
 const vite = await preview({ build: { outDir }, preview: { port: 8757 }, logLevel: "error" });
-const url = vite.resolvedUrls.local[0], browser = await chromium.launch();
+const url = vite.resolvedUrls.local[0], browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM });
 const fails = [], check = (ok, what) => { console.log((ok ? "  ok    " : "  FALLA ") + what); if (!ok) fails.push(what); };
 
 const jwt = (o) => `x.${Buffer.from(JSON.stringify(o)).toString("base64url")}.x`;
@@ -47,11 +47,11 @@ function cloud(page, seed = {}) {
   }));
   return S;
 }
-async function open({ storage = {}, seed, path = "" } = {}) {
+async function open({ storage = {}, seed, path = "#inicio" } = {}) {   // `#inicio`: a la portada, que sin el sello del Faro el juego abre en la bienvenida
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, locale: "es-CR", serviceWorkers: "block", deviceScaleFactor: shots ? 2 : 1 }), page = await ctx.newPage();
   page.on("pageerror", (e) => check(false, "error en la página: " + e.message));
   await skipNativity(page);
-  await page.addInitScript((s) => { if (sessionStorage.sembrado) return; sessionStorage.sembrado = "1"; for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, { churchill_lang_v1: "es", churchill_music_v1: "0", ...storage });
+  await page.addInitScript((s) => { if (sessionStorage.sembrado) return; sessionStorage.sembrado = "1"; for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, { churchill_lang_v1: "es", churchill_music_v1: "0", churchill_tuning_v1: JSON.stringify({ resolution: "baja" }), ...storage });
   const S = cloud(page, seed);
   await page.goto(url + path, { waitUntil: "domcontentloaded" });
   return { page, S, at: (id, ms = 60000) => page.waitForFunction((want) => document.body.dataset.gameScreen === want && !document.querySelector(".boot-screen:not(.arrival)"), id, { timeout: ms }).then(() => true, () => false), done: () => ctx.close() };
@@ -72,11 +72,11 @@ try {
     await page.locator(".account-choices button").nth(2).click(); check(await at("title"), "jugar anónimamente va a la portada");
     await page.reload(); check(await at("title"), "y al volver a abrir la entrada ya no sale");
     await page.locator(".avatar-pill").first().click().catch(() => {});
-    if (await at("profile", 5000)) { await shot(page, "2-perfil"); await page.locator(".profile-nav button").first().click(); check(await at("account", 5000) && await step(page) === "start", "el perfil la vuelve a abrir"); } else check(false, "se abre el perfil");
+    if (await at("profile", 5000)) { await shot(page, "2-perfil"); await page.locator(".profile-page .title-tools button").first().click(); check(await at("account", 5000) && await step(page) === "start", "el perfil la vuelve a abrir"); } else check(false, "se abre el perfil");
     await done(); }
 
   console.log("entrar y llevar la partida");
-  { const guest = { coins: 320, unlocked: ["carmen"], clearedStages: ["s1", "s2"], best: 900, owned: ["bici", "tuktuk"], boosts: { shield: 2 } };
+  { const guest = { coins: 320, unlocked: ["carmen"], clearedStages: ["s1", "s2"], best: 900, port: { version: 2, sequence: 1, active: null, xp: 75, entries: { faro: { id: "faro", version: 1, status: "rewarded", completedAt: 500 }, s1: { id: "s1", version: 1, status: "rewarded", completedAt: 600 } } }, owned: ["bici", "tuktuk"], boosts: { shield: 2 } };
     const { page, S, at, done } = await open({ storage: { ...known, churchill_progress_v1: JSON.stringify(guest) }, seed: { coins: 50 } });
     await at("account"); await page.locator(".account-choices button").first().click(); await shot(page, "3-iniciar");
     await page.fill("[name=email]", "ana@correo.cr"); await page.locator(".account-form .btn-row button").nth(1).click(); check(await until(page, "password"), "con contraseña");
@@ -87,9 +87,12 @@ try {
     check(S.imports.length === 1 && S.imports[0].coins === 320, "las monedas se llevaron una vez"); check(await soon(() => S.player?.name === TOOL_PLAYER.name), "el nombre pasó a la cuenta"); check(await soon(() => S.avatarVersion === 1), "y el personaje también");
     const now = await page.evaluate(() => ({ coins: window.Game.state.progress.coins, levels: window.Game.state.progress.clearedStages, guest: JSON.parse(localStorage.churchill_progress_v1).coins }));
     check(now.coins === 370 && now.levels.length === 2 && now.guest === 320, "saldo sumado, niveles juntos y la partida del aparato intacta");
+    check(await soon(() => S.progress?.port?.faro === 500 && S.progress.port.s1 === 600), "el pasaporte del aparato llegó a la cuenta");
     await page.reload(); check(await at("title"), "la sesión sigue al recargar"); check(await page.evaluate(() => window.Game.state.progress.coins) === 370, "con su saldo");
     S.down = true; await page.reload(); check(await at("title"), "y sin conexión también se abre"); check(await page.evaluate(() => window.Game.state.progress.coins) === 370, "con su saldo guardado"); S.down = false;
-    await page.locator(".avatar-pill").first().click(); await at("profile", 5000); await page.locator(".profile-nav button").first().click(); check(await until(page, "mine"), "el perfil abre la cuenta"); await shot(page, "6-cuenta");
+    await page.locator(".avatar-pill").first().click(); await at("profile", 5000);
+    check(await page.locator(".port-achievements").count() === 1 && /75 XP/.test(await page.locator(".port-profile, .profile-page, body").last().innerText()), "el pasaporte sale con la cuenta"); await shot(page, "6-pasaporte");
+    await page.locator(".profile-page .title-tools button").first().click(); check(await until(page, "mine"), "el perfil abre la cuenta"); await shot(page, "6-cuenta");
     for (let i = 0; i < 2 && await step(page) === "mine"; i++) { await page.locator(".account-page .btn-row button").last().click(); await page.waitForTimeout(600); }
     check(await until(page, "start"), "cerrar sesión vuelve a la entrada"); check(await page.evaluate(() => window.Game.state.progress.coins) === 320, "y a la partida del aparato");
     await done(); }
@@ -113,8 +116,8 @@ try {
     await done(); }
 
   console.log("el enlace del correo");
-  { const { page, at, done } = await open({ storage: known, path: "auth/magic/index.html#u=ana&t=pase" });
-    check(await at("title"), "el enlace entra solo"); check(!(await page.evaluate(() => location.href)).includes("pase"), "y el pase no queda en la barra"); check(await page.evaluate(() => !!localStorage.churchill_session_v1), "con la sesión abierta");
+  { const { page, at, done } = await open({ storage: known, path: "auth/magic/index.html#u=ana&t=pase", seed: { progress: { cleared: [], unlocked: [], best: 0, crossings: {}, port: { faro: 1 } } } });
+    check(await at("title"), "el enlace entra solo, y con el sello en la cuenta no repite la bienvenida"); check(!(await page.evaluate(() => location.href)).includes("pase"), "y el pase no queda en la barra"); check(await page.evaluate(() => !!localStorage.churchill_session_v1), "con la sesión abierta");
     await done(); }
 } finally { await browser.close(); await vite.close(); rmSync(outDir, { recursive: true, force: true }); }
 console.log(fails.length ? `FALLAN ${fails.length}` : "BIEN");

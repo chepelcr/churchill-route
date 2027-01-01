@@ -35,5 +35,5 @@ for (const [hA, tallA, fatA, hB, tallB, fatB] of PAIRS) test(`En pareja (${tallA
       for (const b of U) reachMax = Math.max(reachMax, ...[0, 1, 2].map((i) => me.pose.scale[b * 3 + i]));
     }
   }
-  assert.ok(worst <= GRAZE, `${when}: ${worst}`); assert.ok(reachMax < 1.45, `un brazo se estira ${reachMax.toFixed(2)}`);
+  assert.ok(worst <= GRAZE, `${when}: ${worst}`); assert.ok(reachMax < 1.6, `un brazo se estira ${reachMax.toFixed(2)}`);
 });

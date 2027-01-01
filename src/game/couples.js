@@ -8,6 +8,8 @@ import { crownRows, cumbiaShift, statureOf } from "../avatar/index.js";
 const TAU = Math.PI * 2, COUNTS = 16;
 /** Cuánto mide alguien respecto de una persona media, y cuánta panza lleva: { s, fat }, de su perfil de Tsuru. */
 export const buildOf = (look) => ({ s: statureOf(look) * (1 + 2 * (look?.height || 0) / crownRows()), fat: Math.max(0, look?.weight || 0) / 2 });
+/** ¿Se ven bien bailando agarrados? Con mucha diferencia de estatura el bajito parecía un niño. */
+export const matched = (a, b, C) => Math.abs((a.height || 0) - (b.height || 0)) <= C.mostTaller;
 /** ¿Baila con la falda en las manos? */
 export const inSkirt = (A) => !!A.dress || A.bottom?.id === "skirt";
 const MEAN = { s: 1, fat: 0 };

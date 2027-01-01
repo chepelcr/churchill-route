@@ -16,7 +16,7 @@ import { beyond, gatesOf } from "./feriaGates.js";
 import { RIDES, floorAt, toWorld } from "./feriaTrip.js";
 import { advanceIsle, arrive, closeIsle, isleFull, seedIsle, terminalOk } from "./isleLife.js";
 import { advanceRaver, raveSpots } from "./rave.js";
-import { buildOf, coupleAt, inSkirt } from "./couples.js";
+import { buildOf, coupleAt, inSkirt, matched } from "./couples.js";
 import { newYearOpening } from "../content/newYear.js";
 import { pedestrians, state } from "./state.js";
 import { tuning } from "./tuning.js";
@@ -111,7 +111,7 @@ const PLANS = {
     if (first.length < n) return null;
     // los del grupito, uno al lado del otro
     const a = of(first), slots = first.sort((p, q) => hypot(p.x - a.x, p.y - a.y) - hypot(q.x - a.x, q.y - a.y)).slice(0, n);
-    if (n !== 2 || !newYearOpening() || g.people.some((pe) => pe._avatar.wheelchair?.enabled)) return { at: [a.x, a.y], slots, spots: slots };
+    if (n !== 2 || !newYearOpening() || g.people.some((pe) => pe._avatar.wheelchair?.enabled) || !matched(g.people[0]._avatar, g.people[1]._avatar, PAIR)) return { at: [a.x, a.y], slots, spots: slots };
     // EN PAREJA, de frente los dos; lo que queda a un paso de ellos no se ofrece, que las vueltas piden campo
     const [p, q] = slots, x = (p.x + q.x) / 2, y = (p.y + q.y) / 2, ang = atan2(q.y - p.y, q.x - p.x), h = PAIR.apartM * ppm / 2, room = (PAIR.spinApartM / 2 + 0.8) * ppm;
     const couple = { x, y, ang, k: rand(), size: g.people.map((pe) => buildOf(pe._avatar)) };

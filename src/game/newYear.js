@@ -11,7 +11,7 @@ import { lookFor } from "../avatar/people.js";
 import { newYearOn, newYearProps } from "../content/newYear.js";
 import { nightLevel } from "./daynight.js";
 import { advanceRaver, spreadSpots } from "./rave.js";
-import { buildOf, coupleAt, inSkirt } from "./couples.js";
+import { buildOf, coupleAt, inSkirt, matched } from "./couples.js";
 import { hash01 } from "../render/c2d/primitives.js";
 import { faroFooting, faroLevel, toFaro } from "./faroWalk.js";
 import { faroSolid } from "./faroPlay.js";
@@ -69,7 +69,10 @@ export function beachCrowd(view, songS = null) {
       const k = (i * 0.61803) % 1, ang = Math.atan2(at.y - s.y, at.x - s.x) + (k - 0.5) * P.turnRad, a = ang + Math.PI / 2 + (k - 0.5) * 1.2, h = C.apartM / 2 * ppm;
       if (hash01(i * 7.3 + 1.7) < C.k && [1, -1].every((q) => zoneFree[i](s.x + Math.cos(a) * h * q, s.y + Math.sin(a) * h * q))) {
         const pair = { x: s.x, y: s.y, ang: a, k, who: [] };
-        pair.who = [0, 1].map(() => dancer(id++, { ...s, ang: a }, { pair })); pair.size = pair.who.map((pe) => buildOf(pe._avatar));
+        // la pareja, el primero que venga de una estatura parecida
+        const one = dancer(id++, { ...s, ang: a }, { pair }); let two;
+        do two = dancer(id++, { ...s, ang: a }, { pair }); while (!matched(one._avatar, two._avatar, C));
+        pair.who = [one, two]; pair.size = pair.who.map((pe) => buildOf(pe._avatar));
         return pair.who;
       }
       return [dancer(id++, { ...s, ang }, { rave: { ...s, ang, k } })];

@@ -11,7 +11,7 @@ export const setNewYearClock = (fn) => { clock = fn; };
 const rehearse = (typeof __RELEASE_CHANNEL__ === "undefined" || __RELEASE_CHANNEL__ !== "main") && typeof location !== "undefined" && new URLSearchParams(location.search).has("ano");
 export const newYearOn = (now = clock()) => rehearse || (now >= FROM && now < TO);
 
-/** Los días de la fiesta: el juego abre con la función, y la portada la anuncia (`newYearShow.opensUntil`). */
+/** Los días en que se invita: la portada anuncia la función (`newYearShow.opensUntil`). La fiesta misma, con DJ Urtech en la feria, dura lo que `newYearOn`. */
 const OPENS = Date.parse(NY.opensUntil);
 export const newYearOpening = (now = clock()) => newYearOn(now) && (rehearse || now < OPENS);
 

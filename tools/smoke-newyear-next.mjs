@@ -1,20 +1,23 @@
-// DESPUÉS DE LA FUNCIÓN DE AÑO NUEVO: node tools/smoke-newyear-next.mjs [url] [feria|explanada|manejar]
+// DESPUÉS DE LA FUNCIÓN DE AÑO NUEVO: node tools/smoke-newyear-next.mjs [url] [feria|explanada|manejar|reyes|despues]
 //
 // Contra un build de ensayo (`GITHUB_REF=refs/heads/development`, `?ano`). Salta la función y toca cada camino que se ofrece: la fiesta de la
 // feria (con la gente bailando cumbia, suelta y en pareja), quedarse a pie en la explanada, o escoger vehículo y manejar.
+// `reyes` y `despues` entran a la feria por su código, sin ensayo y con la fecha puesta: el 5 de enero todavía se baila la fiesta y la portada ya no
+// invita; el 8, la pista vuelve a lo de siempre. Sirven también contra el build de producción.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
 
 const url = process.argv[2] || "http://localhost:8799/", ways = process.argv[3] ? [process.argv[3]] : ["feria", "explanada", "manejar"];
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, args: ["--enable-unsafe-swiftshader"] });
+const DAY = { reyes: "2027-01-05T20:00:00-06:00", despues: "2027-01-08T20:00:00-06:00" };
 const read = () => { const s = window.Game?.state, S = s?.nativityShow, w = s?.parkWalk; return { screen: document.body.dataset.gameScreen, phase: S?.phase, time: S?.time, place: w?.place, walking: w?.phase === "walking" && !w.intro && !!w.actor, greeting: w?.greeting, arriving: !!s?.arriving || !!document.querySelector(".arrival:not(.out)"), invite: !!document.querySelector("dialog.nativity-notice") }; };
 async function go(way) {
   const page = await browser.newPage({ viewport: { width: +(process.env.ANCHO || 320), height: +(process.env.ALTO || 180) } }), errors = [], began = Date.now();
   page.on("pageerror", (e) => errors.push(e.stack || e.message));
   await onboard(page, { nativity: true });
   await page.addInitScript(() => { window.AudioContext = window.webkitAudioContext = undefined; });
-  await page.clock.install({ time: new Date("2026-12-31T21:00:00-06:00") });
+  await page.clock.install({ time: new Date(DAY[way] || "2026-12-31T21:00:00-06:00") });
   let loading = false;
   const until = async (what, ok, dt = 150, limitS = +(process.env.LIMITE || 280)) => {
     for (const t0 = Date.now(); ;) {
@@ -26,6 +29,17 @@ async function go(way) {
       await new Promise((r) => setTimeout(r, 10));
     }
   };
+  if (DAY[way]) {
+    // el juego le cree a la fecha del servidor, no a la del aparato
+    await page.route((u) => u.searchParams.has("villa-hora"), (route) => route.fulfill({ status: 200, headers: { date: new Date(DAY[way]).toUTCString() } }));
+    await page.goto(url + "?qr=urtech", { waitUntil: "commit" });
+    await until("a pie en la feria", (s) => { assert.ok(!s.invite, "ya no invita"); return s.place === "feria" && s.walking && !s.arriving; });
+    for (let i = 0; i < 20; i++) await page.clock.fastForward(150);
+    const dances = await page.evaluate(() => [...new Set(Game.pools().pedestrians.filter((p) => p.feriaGuest && p.dance).map((p) => p.dance))]);
+    console.log("     pista:", way, dances.join(", "));
+    assert.ok(dances.length && dances.every((d) => /^(cumbia|swing|calipso|tambito)/.test(d) === (way === "reyes")), `${way}: lo que se baila`);
+    assert.deepEqual(errors, []); await page.close(); return;
+  }
   await page.goto(url + "?ano", { waitUntil: "commit" });
   await until("la invitación", (s) => s.invite, 200);
   await page.locator(".nativity-notice .btn.gold").click();

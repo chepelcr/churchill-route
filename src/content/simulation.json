@@ -472,7 +472,7 @@
     "_note": "EL AÑO NUEVO EN EL FARO (`src/game/nativityShow.js`, `PLANS.ano`; la fiesta, `src/game/newYear.js`), de `from` a `to`: hasta el Día de Reyes, junto con la Navidad. A la función se llega por el sello del Faro (`dusk`), por el aviso de la portada o al entrar al Faro, y se repite con el botón de los parlantes. El reloj es la canción: a 160 cada compás dura 1,5 s, el primero cae en 0,56 y el golpe final en 32,06 (`tools/fin-de-ano/musica.py`). A quien está jugando a la medianoche (`callAt`) se le avisa con las campanas.",
     "from": "2026-12-31T00:00:00-06:00",
     "to": "2027-01-07T00:00:00-06:00",
-    "_opensUntil": "LOS DÍAS EN QUE SE INVITA: al ganar el sello del Faro anochece y Piri lleva a la función (`dusk`), y la portada la anuncia a quien no la ha visto. Después no hay aviso: queda el botón en el Faro y su tarjeta en Recorrer.",
+    "_opensUntil": "LOS DÍAS EN QUE SE INVITA: al ganar el sello del Faro anochece y Piri lleva a la función (`dusk`), y la portada la anuncia a quien no la ha visto. Después no hay aviso: queda el botón en el Faro y su tarjeta en Recorrer, y la fiesta sigue hasta `to`, en la playa y en la feria.",
     "opensUntil": "2027-01-02T00:00:00-06:00",
     "callAt": "2027-01-01T00:00:00-06:00",
     "year": "2027",
@@ -621,7 +621,7 @@
     "sign": { "offM": [-8.9, 0], "besideM": [-9.6, -17.4], "angleDeg": 90, "heightM": 3.9, "baseM": 0.55, "digitM": 2.9, "foliage": ["#1d1830", "#2c2348", "#3b2f5e"], "trim": "#ffc24a", "lights": ["#ffe9a8", "#ffd257", "#ffffff"] },
     "_speakers": "LAS DOS TORRES DE SONIDO de la playa, como los parlantes de la villa pero de fiesta: la primera es la izquierda de quien mira al Faro desde la arena (por ella salen las trompetas) y la segunda la derecha. `toeDeg`: cuánto se cierran hacia el público.",
     "speakers": { "offM": [[-9.6, -10.4], [-9.6, 10.4]], "angleDeg": 90, "toeDeg": 14, "heightM": 4.6, "widthM": 2, "foliage": ["#20242c", "#15181d", "#3a4150"], "trim": "#ffc24a", "lights": ["#ff5fb4", "#63f5ff"] },
-    "_djParty": "CÓMO BAILA LA FERIA en los días de la fiesta (`voices.dj.party`): lo que cambia del público de siempre (`crowds.feriaAudience`). `rhythms`: los pasos de cada ritmo, que siguen a la canción que suena (`rhythm`); cada quien cambia cuando termina su frase de `counts` tiempos. `loose`, quien baila suelto; `skirt`, con falda; `you`, los que va pasando el botón de bailar; `pair`, los dos de una pareja (`party.couples`), de las manos o, con `apart`, sueltos y de frente.",
+    "_djParty": "CÓMO BAILA LA FERIA mientras dura la fiesta, de `from` a `to` (`voices.dj.party`): lo que cambia del público de siempre (`crowds.feriaAudience`). `rhythms`: los pasos de cada ritmo, que siguen a la canción que suena (`rhythm`); cada quien cambia cuando termina su frase de `counts` tiempos. `loose`, quien baila suelto; `skirt`, con falda; `you`, los que va pasando el botón de bailar; `pair`, los dos de una pareja (`party.couples`), de las manos o, con `apart`, sueltos y de frente.",
     "djParty": { "swayM": 0, "turnRad": 0.36, "offBeat": 0.3, "counts": 16, "rhythms": {
       "cumbia": { "loose": ["cumbia", "cumbia", "cumbiaVela"], "skirt": ["cumbiaFalda"], "you": ["cumbia", "cumbiaVela", "cumbiaFalda", "party"], "pair": ["cumbia", "cumbiaEspejo"] },
       "swing": { "loose": ["swing"], "skirt": ["swingFalda", "swing"], "you": ["swing", "swingFalda", "party"], "pair": ["swing", "swingEspejo"] },

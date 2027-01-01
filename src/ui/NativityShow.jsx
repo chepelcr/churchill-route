@@ -3,7 +3,6 @@ import { UI_SCREEN } from "../domain/vocabulary.generated.js";
 import { PLANS, answerCall, dismissCall, invitesNewYear, leaveNativity, nativityCall, nativityOpen, planNow, poseNativity, showOwnsFrame, skipNativity, stayAtFaro } from "../game/nativityShow.js";
 import { state } from "../game/state.js";
 import { villa } from "../content/seasons.js";
-import { newYearOpening } from "../content/newYear.js";
 import { DownloadPhoto } from "./ParkWalkControls.jsx";
 import ArrivalScreen from "./ArrivalScreen.jsx";
 import { useT } from "../i18n/index.js";
@@ -37,7 +36,7 @@ export function NativityStage({ onFeria, onDrive }) {
     {line && <p className="nativity-line" role="status">{t(line[0])}</p>}
     {ending && !photo && <h2 className="nativity-title" role="status">{t(words + ".title")}</h2>}
     {stay && <div className="nativity-stay" data-next={next || undefined}>
-      {next && <><p>{t(newYearOpening() ? "newyear.next" : "newyear.next.later")}</p>
+      {next && <><p>{t("newyear.next")}</p>
         <button type="button" className="btn gold" onClick={onFeria}>{t("newyear.feria")}</button></>}
       {photo
         ? <button type="button" className="btn gold" disabled={photo.status === "saving"} onClick={() => { photo.pending = true; photo.status = "saving"; }}>{t("holiday.take")}</button>

@@ -14,7 +14,7 @@ import {
 } from "../audio/recipe.js";
 import { createRadio } from "../audio/radio.js";
 import { createDjSet, songAt } from "../audio/djSet.js";
-import { newYearOpening } from "../content/newYear.js";
+import { newYearOn } from "../content/newYear.js";
 import { renderSong } from "../audio/carol.js";
 
 const MUTE_KEY = "churchill_muted_v1";
@@ -49,7 +49,7 @@ let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 // que el set procedural, así que acercarse se oye igual. Lejos se suelta, para no gastar datos y volver a entrar en vivo.
 const DJ = AUDIO.voices.dj;
 // en la fiesta de fin de año el set es de cumbia, swing criollo, calipso y tambito (`voices.dj.party`)
-const DJ_SET = { ...DJ, get songs() { return newYearOpening() ? DJ.party.songs : DJ.songs; } };
+const DJ_SET = { ...DJ, get songs() { return newYearOn() ? DJ.party.songs : DJ.songs; } };
 let djUrl = DJ.source === "stream" ? DJ.streamUrl : "", live = null, liveRetryAt = 0;
 function djLiveStop() {
   if (!live) return;

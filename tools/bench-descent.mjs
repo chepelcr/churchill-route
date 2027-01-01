@@ -52,10 +52,10 @@ try {
     }, quality);
     await page.route("**/v1/seasons/active*", (route) => route.fulfill({ status: 503 }));
     await page.goto(url);
-    await page.locator(".modes .mode").nth(1).waitFor();
+    await page.locator('[data-mode="explore"]').waitFor();
     await page.addLocatorHandler(page.locator(".nativity-notice"), () => page.locator(".nativity-notice .btn").last().click());
     await page.waitForTimeout(8000);
-    await page.locator(".modes .mode").nth(1).click();
+    await page.locator('[data-mode="explore"]').click();
     await page.locator(`[data-realm="${place}"]`).waitFor();
     await page.evaluate((p) => document.querySelector(`[data-realm="${p}"]`).click(), place);
     await page.waitForFunction(() => window.Game?.state.parkWalk && !window.Game.state.arriving, null, { polling: 100 });

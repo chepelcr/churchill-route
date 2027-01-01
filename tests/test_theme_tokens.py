@@ -116,6 +116,11 @@ class TokenRegistryTests(unittest.TestCase):
         # declaration is then INVALID AT COMPUTED-VALUE TIME — the property
         # falls back to its initial value, so a colour goes black with no error.
         shared = set(re.findall(r"^\s*(--[\w-]+):", read(BRAND_CSS), re.M))
+        # una medida propia de una pieza (`.port-book` en `ui/port.css`) se declara en su misma hoja, no en el registro
+        ui = os.path.join(SRC, "ui")
+        for name in os.listdir(ui):
+            if name.endswith(".css"):
+                shared |= set(re.findall(r"(--[\w-]+):", read(os.path.join(ui, name))))
         for used in var_uses() - shared:
             if used.startswith("--tw-"):      # not ours
                 continue

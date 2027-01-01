@@ -1,6 +1,9 @@
 // Game facade + main loop. Wires the simulation (physics) to the render
 // backend and exposes the public API the React UI drives. Also mirrors the
 // facade onto window.Game for the dev tweaks/deck host and debugging.
+import { checkVisit } from "./port.js";
+import { earned } from "../domain/port.js";
+import { study } from "../app/phaseZero.js";
 import { updateSurf } from "./surf.js";
 import { sfx } from "./audio.js";
 import { collideGates, gateLeaves, gateOpen, worldGates } from "./gates.js";
@@ -10,8 +13,7 @@ import { startArcade, startStage, startExplore, startTutorial, setWeather, setVe
   crossTheEstero, declinePassage } from "./modes.js";
 import { esteroMuelles } from "./ferries.js";
 import { tutorialDone, tutorialStepKey } from "./tutorial.js";
-import { FARO_DESTINATION } from "./faroWalk.js";
-import { startAutoPark } from "./faroPark.js";
+import { FARO_DESTINATION, inviteToDrive, welcomeEntrance } from "./faroWalk.js";
 import { villaEntrance, faroEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { preloadHeld, preloadParts, preloadPlaces, preloadProgress, preloadTick } from "./preload.js";
 import { rideIds } from "./feriaVisit.js";
@@ -70,6 +72,7 @@ function loop(t) {
   if (state.running) {
     const steps = Math.max(1, Math.ceil(dt / SUBSTEP));
     for (let k = 0; k < steps; k++) update(dt / steps, t / 1000);
+    checkVisit();
     updateSurf(t / 1000);
   } else if (state.attract) attractTick(Math.min(0.05, dt));
   if (prof) prof.update = (prof.update || 0) + performance.now() - updateStarted;
@@ -130,11 +133,6 @@ async function toggleParkWalk() {
   state.parkWalkLoading = true;
   const ready = await prepareParkPerspective();
   if (ready) preparePlayer(state.player, state.progress?.holiday?.gear);
-  // al Faro se camina desde su parqueo: el vehículo se va solo a un cajón y ahí se baja su chofer
-  if (ready && state.p === car && state.parkPlace === FARO_DESTINATION && startAutoPark()) {
-    while (state.autoPark && state.p === car && state.running) await new Promise(requestAnimationFrame);
-    if (state.p === car) { state.parkPlace = FARO_DESTINATION; state.parkOffer = true; }
-  }
   if (state.p !== car || !state.running) return false;
   state.parkWalkLoading = false;
   if (!ready || !beginParkWalk()) {
@@ -144,6 +142,14 @@ async function toggleParkWalk() {
   return true;
 }
 
+async function enterWelcome(stillHere, entry = "welcome") {
+  const ready = await enterOnFoot(stillHere, welcomeEntrance, { place: FARO_DESTINATION, weather: "sunny", entry });
+  if (!ready) return false;
+  study?.port("view");
+  return true;
+}
+/** HISTORIA: la ciudad abierta, a pie en la explanada del Faro y con su vehículo parqueado al lado. El día corre solo. */
+const enterStory = (stillHere) => enterOnFoot(stillHere, welcomeEntrance, { place: FARO_DESTINATION, weather: undefined, entry: "plaza", story: true });
 const enterVilla = (stillHere) => enterOnFoot(stillHere, villaEntrance, { intro: "villa" });
 const enterFeria = (stillHere) => enterOnFoot(stillHere, feriaEntrance, { place: FERIA_DESTINATION, intro: "feria" });
 /** «El Faro · Año Nuevo»: la función y después la fiesta de la playa, a pie. */
@@ -208,7 +214,21 @@ async function enterOnFoot(stillHere, entrance, opts) {
     preparePlayer(state.player, state.progress?.holiday?.gear);
     state.arriving = true;
     startExplore({ ...spot, weather: "night", onFoot: true, ...opts });
-    await settleArrival(stillHere);
+    if (spot.host) {
+      setAttract(false);
+      const walk = state.parkWalk;
+      walk.host = spot.host;
+      const book = state.progress?.port;
+      if (opts.entry === "welcome" && book?.intro === "drive") inviteToDrive(walk);
+      else if (opts.entry !== "plaza") {
+        walk.greeting = "hello";
+        walk.revisit = opts.entry === "replay" && earned(book, FARO_DESTINATION);
+      }
+      // El saludo es fijo. Basta con preparar a las dos personas y la
+      // primera vista, sin esperar las mallas de toda la ciudad.
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+    } else await settleArrival(stillHere);
     if (opts.intro === "villa" && stillHere()) await premiere(stillHere);
     if (opts.intro === "faro" && stillHere()) await premiere(stillHere, PLANS.ano);
     return stillHere();
@@ -219,7 +239,7 @@ async function enterOnFoot(stillHere, entrance, opts) {
 }
 
 export const Game = {
-  enterVilla, enterFeria, enterFaro, enterPenalties, enterLaunch,
+  enterWelcome, enterStory, enterVilla, enterFeria, enterFaro, enterPenalties, enterLaunch,
   state, VEHICLES, startArcade, startStage, startExplore, startTutorial,
   ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
   // The estero's contents, for the console and for the checks in tools/. The

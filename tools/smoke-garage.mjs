@@ -60,7 +60,7 @@ try {
     assert.ok(await page.locator("#shop-panel").evaluate(el => el.scrollTop > 0));
   }
   await click(".page-head .btn");
-  await click(".modes .mode");
+  await click('[data-mode="story"]');
   await click(".stage-carousel .hero-play");
   await check3D();
   await shot("picker");
@@ -140,7 +140,7 @@ try {
   assert.equal(await page.evaluate(() => Game.state.veh.top), VEHICLES.pickup.top * 1.035);
   await shot("story");
   await open();
-  await click(".modes .mode", 2);
+  await click('[data-mode="arcade"]');
   await click(".picker-veh .hero-play");
   await click(".mode-sky .btn", 2);
   await click("#garage-tab-boosts");
@@ -151,8 +151,8 @@ try {
   await shot("arcade");
   // el estero también está guardado (`progression.json → water.open`): se abre con `?estero`
   await open("?estero");
-  await click(".modes .mode", 1);
-  await click(".modes .mode", 1);
+  await click('[data-mode="explore"]');
+  await click('[data-realm="estero"]');
   await check3D();
   await shot("estero");
   await click(".picker-veh .hero-play");
@@ -162,7 +162,7 @@ try {
   await page.waitForFunction(() => Game.state.mode === "explore" && Game.state.vehicleKey === "panga");
   // el tren está guardado mientras se pule (`progression.json → railway.open`): se abre con `?tren`
   await open("?tren");
-  await click(".modes .mode", 3);
+  await click('[data-mode="pacific-railway"]');
   await click(".stage-hero .hero-play");
   await click(".railway-page .hero-play");
   await page.locator(".workshop .railway-buy").first().waitFor();

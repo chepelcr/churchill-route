@@ -53,11 +53,11 @@ try {
     await page.clock.setFixedTime(new Date("2026-12-15T02:30:00Z")).catch(() => {});
     await page.route("**/v1/seasons/active*", (route) => route.fulfill({ status: 503 }));
     await page.goto(url);
-    await page.locator(".modes .mode").nth(1).waitFor();
+    await page.locator('[data-mode="explore"]').waitFor();
     // en temporada, la invitación a la villa se pone encima de la portada
     await page.addLocatorHandler(page.locator(".nativity-notice"), () => page.locator(".nativity-notice .btn").last().click());
     await page.waitForTimeout(wait * 1000);
-    await page.locator(".modes .mode").nth(1).click();
+    await page.locator('[data-mode="explore"]').click();
     const button = page.locator(`[data-realm="${place}"]`);
     await button.waitFor();
     await page.evaluate((sel) => document.querySelector(sel).addEventListener("click", () => { window.__bench.click = performance.now(); }, true), `[data-realm="${place}"]`);

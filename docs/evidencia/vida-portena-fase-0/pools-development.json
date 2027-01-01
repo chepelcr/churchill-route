@@ -1,0 +1,211 @@
+{
+  "culled": true,
+  "artwork": 255,
+  "visibility": {
+    "created": 5,
+    "mixed": [
+      0,
+      0
+    ],
+    "perspective": 5
+  },
+  "discarded": {
+    "park": {
+      "ellipse": 0,
+      "clip": 0,
+      "drawImage": 0
+    },
+    "faroWater": {
+      "ellipse": 0,
+      "clip": 0,
+      "drawImage": 0
+    }
+  },
+  "inlet": false,
+  "basins": 2,
+  "zones": 2,
+  "tanks": 5,
+  "anchors": 5,
+  "rows": [
+    {
+      "texture": false,
+      "ms": 0,
+      "centers": [
+        255,
+        255,
+        255,
+        255,
+        255
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutShimmer": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "rgba": "eaaabf03d9baf6523cd907f58311a61edfd2bc6b6e2612354cd1853cca2f736e"
+    },
+    {
+      "texture": false,
+      "ms": 12000,
+      "centers": [
+        255,
+        255,
+        255,
+        255,
+        255
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutShimmer": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "rgba": "f9c1bf99f47368fed1e3b6216cbe40ed59aded269d415faede63ffab9fb6c1f2"
+    },
+    {
+      "texture": false,
+      "ms": 23333,
+      "centers": [
+        255,
+        255,
+        255,
+        255,
+        255
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutShimmer": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "rgba": "8540a190cfd458dbca3c083f1aa405a733e8a0ca269fa480fe636cc555247b6d"
+    },
+    {
+      "texture": true,
+      "ms": 0,
+      "centers": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutShimmer": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "rgba": "73f70f6f3d096b4b6316b6a5489642a2fc1bb2f8204b6b56a3938db01e3e0afd"
+    },
+    {
+      "texture": true,
+      "ms": 12000,
+      "centers": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutShimmer": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "rgba": "73f70f6f3d096b4b6316b6a5489642a2fc1bb2f8204b6b56a3938db01e3e0afd"
+    },
+    {
+      "texture": true,
+      "ms": 23333,
+      "centers": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutShimmer": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "rgba": "73f70f6f3d096b4b6316b6a5489642a2fc1bb2f8204b6b56a3938db01e3e0afd"
+    }
+  ]
+}

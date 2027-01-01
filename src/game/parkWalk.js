@@ -4,9 +4,9 @@ import { attractionContact, contactR } from "./attractionContact.js";
 import { onDanceFloor } from "./rave.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { advanceLift } from "./stairLifts.js";
-import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading } from "./isleWalk.js";
+import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading, wellSteps } from "./isleWalk.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
-import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting, stairFrame } from "./faroWalk.js";
+import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFloor, faroFooting, faroSteps, stairFrame } from "./faroWalk.js";
 import { parkObstacle } from "./parkObstacles.js";
 import { onPromenade } from "./strollers.js";
 import { roomFor } from "./isleLife.js";
@@ -15,7 +15,7 @@ import { followTrail } from "./trailWalk.js";
 import { updateBell, updateVisit, boardwalkFloor, railBlocked, parade, lighting } from "./villa.js";
 import { WORLD2D as W } from "../world2d/index.js";
 import { EXPLORE_REALM, GAME_MODE, VEHICLE_KIND } from "../domain/vocabulary.generated.js";
-import { state, pedestrians, traffic } from "./state.js";
+import { state, parked, pedestrians, traffic } from "./state.js";
 import { input, keys, pad } from "./input.js";
 import { SURFACE } from "./surfaces.js";
 import { activeNativity, seasonSolids, offset, villa } from "../content/seasons.js";
@@ -295,8 +295,7 @@ export function maintainParkOffer(p) {
   if (place !== state.parkPlace) { state.parkPlace = place; state.parkZone = false; state.parkOfferHinted = false; }
   const d = far[place], was = state.parkZone;
   state.parkZone = d <= (was ? ON_FOOT.offerLeaveM : ON_FOOT.offerEnterM);
-  // en el Faro no hace falta frenar: el vehículo se va solo a parquear (`faroPark.js`)
-  const stopped = place === FARO_DESTINATION || Math.hypot(p.vx || 0, p.vy || 0) <= stopPx;
+  const stopped = Math.hypot(p.vx || 0, p.vy || 0) <= stopPx;
   if (state.parkZone && !was && !state.parkOfferHinted && (state.carrying || !stopped)) {
     state.storyTip = t(placeCopy(state.carrying ? "park.offerBusy" : "park.offer"));
     state.parkOfferHinted = true;
@@ -376,6 +375,41 @@ export async function faroEntrance() {
   return null;
 }
 
+/**
+ * HISTORIA EMPIEZA A PIE EN LA EXPLANADA DEL FARO, y el vehículo lo espera parqueado en la calle, arrimado a su acera: se camina
+ * hasta él y se sube como siempre. Sin dónde parquearlo, se sigue a pie y se escoge vehículo desde la pausa.
+ */
+export function parkNearFaro() {
+  const walk = state.parkWalk, f = W.landmarkById("faro"), veh = state.veh, animation = exits[state.vehicleKey];
+  if (!walk?.direct || !f || !veh || !animation) return false;
+  const half = (veh.realM ? veh.realM[1] * FREE_K : veh.h / ppm) / 2, was = { ...state.p };
+  const asphalt = (x, y) => W.surfaceAt(x, y) === SURFACE.ROAD;
+  const run = (x, y, a, top) => { let d = 0; while (d < top && asphalt(x + Math.cos(a) * (d + 0.25) * ppm, y + Math.sin(a) * (d + 0.25) * ppm)) d += 0.25; return d; };
+  const spots = [];
+  for (let u = 14; u <= 44; u += 0.75) for (let v = -32; v <= 32; v += 1.5) {
+    const x = f.x + u * ppm, y = f.y + v * ppm;
+    if (asphalt(x, y)) spots.push({ x, y, d: Math.hypot(x - walk.actor.x, y - walk.actor.y) });
+  }
+  for (const { x, y } of spots.sort((a, b) => a.d - b.d)) {
+    // a lo largo de la calle: el rumbo con más asfalto libre para los dos lados
+    let a = 0, best = 0;
+    for (let i = 0; i < 24; i++) { const k = i * Math.PI / 24, free = Math.min(run(x, y, k, 9), run(x, y, k + Math.PI, 9)); if (free > best) { best = free; a = k; } }
+    if (best < 6) continue;
+    for (const ang of [a, a + Math.PI]) {
+      const kerb = run(x, y, ang + Math.PI / 2, 6);      // la acera, a la derecha de quien maneja
+      if (kerb < half + 0.2 || kerb > half + 1) continue;
+      if ([...traffic, ...parked].some((c) => !c.dead && Math.hypot(c.x - x, c.y - y) < 7 * ppm)) continue;
+      Object.assign(state.p, { x, y, a: ang, vx: 0, vy: 0, speed: 0, drift: 0 });
+      const { seat, steps } = parkingSpots(), door = steps.find((p) => p.side === 1);
+      if (!doorClear(seat, door.step)) continue;
+      Object.assign(walk, { direct: false, seat, step: door.step, side: 1, animation, facing: door.facing, driveView: { x, y } });
+      return true;
+    }
+  }
+  state.p = was;
+  return false;
+}
+
 /** Entrar directo a pie, sin vehículo: a la villa, a la feria o al Faro (`place`). */
 export function startDirectWalk({ place = PARK_DESTINATION, intro = null } = {}) {
   const { x, y, a } = state.p;
@@ -393,7 +427,11 @@ export function beginParkWalk() {
   if (!parkWalkAvailable() || state.paused || state.parkWalk || Math.hypot(state.p.vx || 0, state.p.vy || 0) > stopPx) return false;
   const car = state.p, { seat, animation, steps } = parkingSpots();
   for (const { side, step } of steps) {
-    if (!footing(step.x, step.y, true)) continue;
+    if (!doorClear(seat, step)) continue;
+    // Mirar a lo largo del carro por el lado más próximo al norte de la
+    // pantalla. Quien se baja puede girarse sin arrastrar la cámara.
+    const north = -Math.PI / 2 - (state.cam.rot || 0);
+    const yaw = car.a + (Math.cos(car.a - north) < 0 ? Math.PI : 0);
     stopVehicle();
     state.storyTip = null;
     state.parkWalk = {
@@ -401,11 +439,23 @@ export function beginParkWalk() {
       driveView: { x: state.cam.x, y: state.cam.y },
       seat, step, side, animation, facing: car.a + side * Math.PI / 2,
       footHeightM: 0, stride: 0, gait: 0, vx: 0, vy: 0, gaitState: newGait(),
-      cameraFacing: car.a, cameraPitch: 0.33, lookYaw: car.a, lookPitch: 0.33,
+      cameraFacing: yaw, cameraPitch: 0.33, lookYaw: yaw, lookPitch: 0.33,
     };
     return true;
   }
   return false;
+}
+
+// También debe estar libre el espacio entre el estribo y el último paso.
+// Dentro del radio de choque del propio carro sólo se comprueba el entorno.
+function doorClear(seat, step) {
+  if (!footing(step.x, step.y, true)) return false;
+  const length = Math.hypot(step.x - seat.x, step.y - seat.y) / ppm;
+  for (let d = .15; d < Math.min(length, inChair() ? 1.35 : 1.02); d += .15) {
+    const x = mix(step.x, seat.x, d / length), y = mix(step.y, seat.y, d / length);
+    if (!footing(x, y) || crowded(x, y, state.parkWalk?.actor)) return false;
+  }
+  return true;
 }
 
 function boardingSide() {
@@ -417,7 +467,7 @@ function boardingSide() {
   if (!candidate) return null;
   const { step } = candidate;
   const d = Math.hypot(step.x - actor.x, step.y - actor.y);
-  if (d > approach) return null;
+  if (d > approach || !doorClear(walk.seat, step)) return null;
   // No atravesar una esquina del vehículo, un poste o a una persona para alcanzar la puerta.
   const count = Math.max(1, Math.ceil(d / (0.2 * ppm)));
   for (let i = 1; i <= count; i++) {
@@ -432,8 +482,11 @@ export function returnToParkVehicle() {
   if (state.paused || !door) return false;
   Object.assign(walk, door);
   walk.phase = "boarding";
+  walk.doorTurn = null;
   walk.start = { ...walk.actor };
   walk.progress = 1;
+  const d = Math.hypot(door.step.x - walk.actor.x, door.step.y - walk.actor.y);
+  if (d > .05 * ppm) walk.approach = { elapsed: 0, duration: d / gaitPace };
   return true;
 }
 
@@ -521,7 +574,7 @@ export function orbitParkWalk(dx, dy) {
 
 export function resetParkWalk() {
   if (state.parkWalk?.photo) closePhoto(state.parkWalk);
-  dropFeriaVisit(state.parkWalk); dropFaroPlay(state.parkWalk); state.autoPark = null;
+  dropFeriaVisit(state.parkWalk); dropFaroPlay(state.parkWalk);
   state.parkWalk = null;
   state.parkWalkLoading = false;
   state.parkZone = false; state.parkOffer = false; state.parkOfferHinted = false;
@@ -588,29 +641,46 @@ function recoverPath(walk) {
 export function passDoor(walk, dt) {
   const actor = walk.actor;
   const exiting = walk.phase === "leaving";
+  // Acercarse a pie antes de sentarse. La distancia a la puerta no
+  // tiene que recorrerse en la fracción de segundo que dura el giro.
+  if (walk.approach) {
+    const a = walk.approach;
+    a.elapsed += dt;
+    const k = smooth(Math.min(1, a.elapsed / a.duration));
+    for (const axis of ["x", "y"]) actor[axis] = mix(walk.start[axis], walk.step[axis], k);
+    actor.ang = walk.start.ang + turn(walk.start.ang, walk.facing) * k;
+    if (k === 1) { walk.start = { ...actor }; delete walk.approach; }
+    return false;
+  }
   walk.progress = clamp(walk.progress + dt / walk.animation.time * (exiting ? 1 : -1), 0, 1);
-  const u = walk.progress, move = smooth(clamp((u - 0.19) / 0.49, 0, 1));
-  const step = smooth(clamp((u - 0.68) / 0.32, 0, 1));
+  const u = walk.progress, move = smooth(clamp((u - 0.2) / 0.48, 0, 1));
+  const covered = state.veh.driver?.roofM != null;
+  const stood = covered ? .88 : .68;
+  const step = smooth(clamp((u - stood) / (1 - stood), 0, 1));
   const door = walk.step, foot = exiting ? door : walk.start;
   const twoWheels = state.veh.kind === VEHICLE_KIND.BIKE;
   const swing = twoWheels && !inChair() ? Math.sin(move * Math.PI) : 0;
   for (const k of ["x", "y"]) actor[k] = mix(mix(walk.seat[k], door[k], move), foot[k], step);
-  const stepAngle = twoWheels ? smooth(move) : smooth(clamp(u / 0.46, 0, 1));
+  const stepAngle = twoWheels ? smooth(move) : smooth(clamp((u - .2) / .31, 0, 1));
   actor.ang = state.p.a + turn(state.p.a, walk.facing) * stepAngle;
   if (!exiting) actor.ang += turn(actor.ang, foot.ang) * step;
   const seatZ = (state.veh.driver?.seatM || 0) * FREE_K;
-  const seated = 1 - smooth(clamp((u - 0.2) / 0.35, 0, 1));
-  walk.transfer = !inChair() && u < 0.68 && !state.veh.driver?.standing ? {
+  // Con techo se sale de lado sentado y se apoya el pie fuera antes de
+  // enderezarse. Al volver, la misma trayectoria se recorre al revés.
+  const rise = covered ? .68 : .24;
+  const seated = 1 - smooth(clamp((u - rise) / (stood - rise), 0, 1));
+  walk.transfer = !inChair() && u < stood && !state.veh.driver?.standing ? {
     seated, swing, side: -walk.side, bench: !twoWheels,
     reach: twoWheels && move < 0.55 ? { R: [0.59, 0.8, 0.32], L: [0.59, 0.8, -0.32] } : null,
   } : null;
-  walk.footHeightM = Math.max(0, seatZ - (inChair() ? 0 : 0.41)) * (1 - move)
-    + (inChair() ? 0 : Math.sin(move * Math.PI) * walk.animation.lift);
+  walk.footHeightM = (covered ? seatZ - .41 : Math.max(0, seatZ - (inChair() ? 0 : .41))) * (1 - move)
+    + (inChair() || covered ? 0 : Math.sin(move * Math.PI) * walk.animation.lift);
+  walk.cabin = covered ? seated : 0;
   walk.stride = Math.sin(move * Math.PI) * walk.animation.swing;
   walk.gait = Math.sin(move * Math.PI * 2);
   if (exiting && u >= 1) {
     walk.phase = "walking";
-    walk.lookYaw = actor.ang;
+    walk.lookYaw = walk.cameraFacing;
   }
   return !exiting && u <= 0;
 }
@@ -636,6 +706,11 @@ function trailLook(walk, dt, steer) {
 
 export function updateParkWalk(dt) {
   const walk = state.parkWalk, actor = walk.actor;
+  if (walk.host) walk.host.ph += dt * 4;
+  if (walk.greeting) return actor;
+  if (walk.host) {
+    walk.host.ang = Math.atan2(actor.y - walk.host.y, actor.x - walk.host.x);
+  }
   if (walk.lift) {
     advanceLift(walk, dt, groundAt);
     advanceGait(walk.gaitState, 0, dt, walkerHipM());
@@ -766,9 +841,11 @@ export function updateParkWalk(dt) {
     }
     // la escalera del Faro: varios pisos sobre el mismo punto, así que se recuerda en cuál se va
     walk.faroZ = faroFloor(actor.x, actor.y, floor);
-    walk.footHeightM = mix(walk.footHeightM, raised, approachRate(dt, island ? 12 : 19));
+    actor.steps = inChair() ? null : island ? wellSteps(actor, floor) : faroSteps(walk);
+    // El resorte de la cámara suaviza la vista. El apoyo de los pies no
+    // puede quedarse un cuadro por detrás de la escalera.
+    walk.footHeightM = actor.steps || stair ? raised : mix(walk.footHeightM, raised, approachRate(dt, island ? 12 : 19));
   }
-  if (walk.phase === "leaving") walk.cameraFacing += turn(walk.cameraFacing, actor.ang) * approachRate(dt, 9);
   // EL PASO AVANZA CON LA DISTANCIA (`gait.js`): contra una pared no se camina en el lugar, y al bajarse del
   // vehículo los dos pasitos hasta la acera son pasos de verdad
   walk.gaitState ??= newGait();

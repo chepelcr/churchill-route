@@ -34,10 +34,9 @@ try {
     localStorage.setItem("churchill_lang_v1", "es");
   });
   await page.goto(url);
-  await page.getByRole("button", { name: /^Recorrer/ }).click();
-  await page.locator(".modes .mode").first().click();
-  await page.locator(".hero-play").click();
-  await page.getByRole("button", { name: /^Jugar$/ }).click();
+  // al volante de una vez: la ciudad abierta ya no sale en Recorrer (es Historia, que empieza a pie)
+  const start = await page.evaluate(() => { const f = WORLD2D.landmarkById("kios_paseo1"); return [f.x, f.y]; });
+  await page.goto(new URL(`?render=2d&editorPlay=1&x=${start[0]}&y=${start[1]}`, url).href);
   await page.waitForFunction(() => Game.state.running && Game.state.mode === "explore");
   await page.evaluate(() => {
     const { state } = Game, ppm = WORLD2D.PX_PER_M, park = WORLD2D.CENTRO.places.find((p) => p.id === "mora");

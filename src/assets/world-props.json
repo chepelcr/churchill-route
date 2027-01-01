@@ -2324,7 +2324,7 @@
       ]
     },
     "pool": {
-      "note": "A landscaped pool — the Balneario and the Parque Marino's tanks. `s` scales the whole thing; these are its unscaled proportions.",
+      "note": "Plataforma de los tanques del Parque Marino. La lámina decorativa solo se usa en la hoja de arte.",
       "palette": {
         "deck": "#e8e2d2",
         "coping": "#ccc4ae",

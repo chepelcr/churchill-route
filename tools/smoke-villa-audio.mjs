@@ -42,7 +42,7 @@ try {
   await page.waitForFunction(() => window.probe.decoded.length);
   assert.ok(await page.locator(".boot-screen").count(), "music must be ready during boot");
   assert.deepEqual(await page.evaluate(() => probe.starts), []);
-  await page.locator(".modes .mode").nth(1).tap();
+  await page.locator('[data-mode="explore"]').tap();
   await page.locator('[data-realm="villa"]').tap();
   await page.waitForFunction(() => window.probe.starts.length === 1);
   await page.waitForFunction(() => Game.state.parkWalk?.cam && !Game.state.parkWalk.intro);

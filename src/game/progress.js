@@ -9,6 +9,7 @@ import PROGRESSION from "../content/progression.json" with { type: "json" };
 const STORAGE_KEY = "churchill_progress_v1";
 // quien entró con su cuenta tiene su propia copia en el aparato; la de jugar sin cuenta queda aparte, tal como estaba
 let ownerKey = "";
+export const isGuestProgress = () => !ownerKey;
 
 // ---- MVP gate (first Play Store release) ----------------------------------
 // The wall used to stand at the playitas|cocal boundary, closing everything
@@ -130,7 +131,10 @@ export function guestProgress() {
   return p;
 }
 export function saveProgress() {
-  try { localStorage.setItem(STORAGE_KEY + ownerKey, JSON.stringify(state.progress)); } catch (e) {}
+  try {
+    localStorage.setItem(STORAGE_KEY + ownerKey, JSON.stringify(state.progress));
+    return true;
+  } catch { return false; }
 }
 
 export function unlockDistrict(id) {

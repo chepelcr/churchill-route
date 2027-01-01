@@ -1,7 +1,7 @@
 // El carrito chocón, aparte para que lo usen la pista (`feriaRides.js`) y quien quiera uno suelto.
 import { piece } from "./rigPiece.js";
-import { toReach, wheelGrips, wheelLines } from "../../domain/steering.js";
-import { frame, hinge, inside } from "../../game/feriaMotion.js";
+import { wheelLines } from "../../domain/steering.js";
+import { bumperSeat, hinge } from "../../game/feriaMotion.js";
 
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
 
@@ -38,7 +38,5 @@ export function bumperCar(R, F, color, tint, V, i, t, crew = null, guest = null,
     const w = d1 - d0, h = V.bodyHM - V.floorM - 0.02;
     R.box(w / 2, 0, 0, h, w - 0.04, 0.12, color); for (const s of [-1, 1]) R.line([[w - 0.3, s * 0.09, h - 0.16], [w - 0.12, s * 0.09, h - 0.16]], 0.05, I.pole);
   }));
-  // quien maneja, con las manos al timón; a ratos suelta y levanta los brazos
-  R.at(F.p[2] + V.headHM, () => crew?.sit(R, `car${i}`, V.person, inside(F, frame([V.driverAtM[0], 0, V.driverAtM[1] - 0.41])),
-    Math.sin(t * 0.7 + i * 2.1) > 0.55 ? { guest, arms: "raised" } : { guest, reach: V.hands ??= toReach(wheelGrips(V.wheel.at, V.wheel), [V.driverAtM[0], 0, V.driverAtM[1] - 0.41]) }));
+  R.at(F.p[2] + V.headHM, () => crew?.sit(R, `car${i}`, V.person, bumperSeat(V, F), { guest }));
 }

@@ -12,8 +12,8 @@ import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
 import { EXPLORE_REALM, UI_SCREEN } from "../../domain/vocabulary.generated.js";
 
+// La ciudad no está aquí: es el modo Historia de la portada.
 const REALMS = [
-  { id: EXPLORE_REALM.CIUDAD, icon: "pin",  swatch: "var(--mint)" },
   ...(waterOpen ? [{ id: EXPLORE_REALM.ESTERO, icon: "boat", swatch: "var(--sky)" }] : []),
 ];
 // Los penales, la feria y la villa no son una Puntarenas: se entra de una vez, sin pasar por la selección de vehículos.

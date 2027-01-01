@@ -1,6 +1,8 @@
 // CAMINAR LA ISLA de la montaña rusa — por dónde se puede, a qué alto queda el pie y dónde cabe la cámara. Los pisos los sabe
 // `domain/isle.js` (el suelo, los senderos con sus puentes y túneles, el salón de adentro del cerro): en un mismo punto puede
 // haber varios, y manda el que esté más cerca de los pies de quien pregunta. Medidas, `feriaAssets.json → iriria.view3d.isle`.
+import { achievement } from "./port.js";
+import { study } from "../app/phaseZero.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { WORLD2D as W } from "../world2d/index.js";
 import { PX_PER_M as ppm } from "../domain/units.js";
@@ -117,10 +119,28 @@ export function isletFooting(x, y, body) {
 }
 const toLine = ([u, v], a, b) => { const du = b[0] - a[0], dv = b[1] - a[1], k = max(0, min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1))); return hypot(u - a[0] - du * k, v - a[1] - dv * k); };
 /** Hacia dónde sube la ESCALERA DE CARACOL donde está parado quien pisa a `z` (rumbo del mundo), o null si no va por ella. */
-export function stairHeading(x, y, z) {
+function wellRow(x, y, z) {
   const p = onIsle(x, y); if (!p || hypot(p[0] - WELL.at[0], p[1] - WELL.at[1]) > WELL.holeM) return null;
   const h = z - isleLevel(), q = isleOf(V).along(...p, 1.4).filter(({ q }) => q.well && Math.abs(q.p[2] - h) < 1.2).sort((a, b) => a.d - b.d)[0]?.q; if (!q) return null;
+  return q;
+}
+export function stairHeading(x, y, z) {
+  const q = wellRow(x, y, z);
+  if (!q) return null;
   const f = frameOf(); return Math.atan2(q.f[0] * f.s + q.f[1] * f.c, q.f[0] * f.c - q.f[1] * f.s);
+}
+// La escalera de madera de la casa dibuja dos huellas por tramo.
+export function wellSteps(actor, z) {
+  const q = wellRow(actor.x, actor.y, z);
+  if (!q) return null;
+  const h = z - isleLevel(), rows = q.trail.rows;
+  const a = h < q.p[2] ? rows[q.i - 1] : q, b = a && rows[a.i + 1];
+  if (!b || !a.well || !b.well) return null;
+  const rise = (b.p[2] - a.p[2]) / 2;
+  if (rise < .02) return null;
+  const run = hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]) / 2;
+  return { index: 2 * a.i + (h - a.p[2]) / rise - .5, rise, run, offset: 0,
+    direction: cos(actor.ang - isleAngle() - Math.atan2(q.f[1], q.f[0])) };
 }
 /** El escalón que se sube: por el monte, el de una piedra. */
 export const isleRise = (x, y) => (onIsle(x, y) ? I.stepM : 0);
@@ -180,14 +200,17 @@ export function discover(walk) {
   const { x, y } = walk.actor, p = onIsle(x, y); if (!p) return;
   walk.discoverIn = (walk.discoverIn || 0) - 1; if (walk.discoverIn > 0) return; walk.discoverIn = 20;
   const G = isleOf(V), H = I.hollow, z = walk.isleZ - isleLevel(), seen = (walk.seen ??= new Set());
+  study?.visit();
   const hall = G.hallAt(...p, z + 1);
-  if (hall === I.woods) { if (!seen.has("woods")) { seen.add("woods"); state.storyTip = t("isle.woods"); } return; }
-  if (hall === I.grotto) { if (!seen.has("grotto")) { seen.add("grotto"); state.storyTip = t("isle.grotto"); } return; }
+  if (hall === I.woods) { if (!seen.has("woods")) { seen.add("woods"); achievement("s1"); state.storyTip = t("isle.woods"); } return; }
+  if (hall === I.grotto) { if (!seen.has("grotto")) { seen.add("grotto"); achievement("s2"); state.storyTip = t("isle.grotto"); } return; }
   if (hall) {
     if (!seen.has("relic") && Math.abs(z - H.relic.zM) < 2 && hypot(p[0] - H.relic.at[0], p[1] - H.relic.at[1]) < H.relic.findM) {
       seen.add("relic");
+      study?.discovery();
+      achievement("s4");
       state.storyTip = economy.claimGift("isle-relic", { coins: H.relic.coins }) ? t("isle.relic", { n: H.relic.coins }) : t("isle.relicAgain");
-    } else if (!seen.has("cave")) { seen.add("cave"); state.storyTip = t("isle.cave"); }
+    } else if (!seen.has("cave")) { seen.add("cave"); achievement("s3"); state.storyTip = t("isle.cave"); }
     return;
   }
   const name = G.biome(...p, z);

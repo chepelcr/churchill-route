@@ -6,11 +6,12 @@ import { products } from "../../avatar/holiday.js";
 import { listPhotos, removePhoto } from "../../game/photos.js";
 import { sfx } from "../../game/audio.js";
 import LanternWorkshop from "../LanternWorkshop.jsx";
-import { usePhotoUrl } from "../LibraryCard.jsx";
+import { usePhotoUrl } from "../usePhotoUrl.js";
+import { BookSheet } from "../Port.jsx";
 import Slots from "../Slots.jsx";
 
 const TABS = ["photos", "objects"];
-const caption = (t, photo) => `${t({ feria: "library.feria", faro: "library.faro" }[photo.place] || "holiday.place")} · ${new Date(photo.date).toLocaleString()}`;
+const caption = (t, photo) => `${t(photo.stamp ? "port." + photo.stamp : { feria: "library.feria", faro: "library.faro" }[photo.place] || "holiday.place")} · ${new Date(photo.date).toLocaleString()}`;
 
 function Tile({ photo, onOpen }) {
   const t = useT(), url = usePhotoUrl(photo);
@@ -79,18 +80,19 @@ export default function LibraryScreen({ onBack }) {
     browsing: !open,
   };
   return (
-    <div className="page-card library-page">
+    <BookSheet className="library-page">
       <div className="page-head">
         <button className="btn secondary" onClick={() => { sfx.play("menu_move"); onBack(); }}>{t("settings.back")}</button>
         <h1 className="title-main page-title">{t("holiday.library")}</h1>
         <div className="title-tools" role="group">{TABS.map((key) =>
           <button key={key} className={"btn " + (key === tab ? "gold" : "secondary")} aria-pressed={key === tab}
-            onClick={() => { sfx.play("menu_move"); setOpen(null); setTab(key); }}>{t("holiday." + key)}</button>)}</div>
+            onClick={() => { sfx.play("menu_move"); setOpen(null); setTab(key); }}>{t("holiday." + key)}</button>)}
+        </div>
       </div>
       <div className="page-body scrolly"><div className="center-stack">
         <Slots screen={UI_SCREEN.LIBRARY} region="main" ctx={ctx} slots={SLOTS} />
       </div></div>
       {crafting && <LanternWorkshop onClose={() => setCrafting(false)} />}
-    </div>
+    </BookSheet>
   );
 }

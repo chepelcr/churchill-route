@@ -11,10 +11,9 @@ page.on("pageerror", (e) => errors.push(e.message));
 await onboard(page);
 await page.addInitScript(() => localStorage.setItem("churchill_lang_v1", "es"));
 await page.goto(new URL("?render=2d", base).href);   // la portada, liviana; al bajarse entra la vista 3D
-await page.getByRole("button", { name: /^Recorrer/ }).click();
-await page.locator(".modes .mode").first().click();
-await page.locator(".hero-play").click();
-await page.getByRole("button", { name: /^Jugar$/ }).click();
+// al volante de una vez: la ciudad abierta ya no sale en Recorrer (es Historia, que empieza a pie)
+const start = await page.evaluate(() => { const f = WORLD2D.landmarkById("kios_paseo1"); return [f.x, f.y]; });
+await page.goto(new URL(`?render=2d&editorPlay=1&x=${start[0]}&y=${start[1]}`, base).href);
 await page.waitForFunction(() => Game.state.running && Game.state.mode === "explore");
 await page.evaluate(() => {
   const { state } = Game, L = WORLD2D.FERIA[0], x = L.entrance.x, y = L.entrance.y + 40;

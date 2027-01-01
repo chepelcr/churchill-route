@@ -21,7 +21,7 @@ try {
     : route.fulfill({status:503}));
   await page.addLocatorHandler(page.locator(".nativity-notice"), () => page.locator(".nativity-notice .reward-actions button").last().click());
   await page.goto(process.argv[2]);
-  await page.locator(".modes .mode").nth(1).tap();
+  await page.locator('[data-mode="explore"]').tap();
   const button = page.locator('[data-realm="villa"]');
   await button.waitFor();
   if (process.env.EVIDENCE) await page.screenshot({path:process.env.EVIDENCE+"/acceso.png"});

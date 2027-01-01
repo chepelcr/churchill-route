@@ -17,7 +17,7 @@
 //           everything the renderer fills costs per pixel. `null` = the
 //           platform default (lower in the APK), so a player who never touched
 //           it follows that default if it is ever retuned.
-// speed + zoom are offered up front during the tutorial; all four live in
+// speed + zoom are offered before the first drive; all four live in
 // Settings' GAMEPLAY section.
 import { isNative } from "../app/native.js";
 import EFFECTS from "../assets/effects.json" with { type: "json" };
@@ -29,6 +29,7 @@ const FPS = EFFECTS.frameRate;
 export const tuning = {
   speed: 1,
   touchDrive: "stick",
+  fingerHelp: null,
   zoom: 1,
   poiNames: true,
   resolution: null,
@@ -49,6 +50,7 @@ export const tuning = {
       const d = JSON.parse(localStorage.getItem(KEY) || "{}");
       if (typeof d.speed === "number" && d.speed >= 0.7 && d.speed <= 1.2) this.speed = d.speed;
       if (d.touchDrive === "point" || d.touchDrive === "stick") this.touchDrive = d.touchDrive;
+      if (d.fingerHelp === "pending" || d.fingerHelp === "seen") this.fingerHelp = d.fingerHelp;
       if (typeof d.zoom === "number" && d.zoom >= 0.6 && d.zoom <= 1.4) this.zoom = d.zoom;
       if (typeof d.poiNames === "boolean") this.poiNames = d.poiNames;
       if (typeof d.resolution === "string" && d.resolution in RES.levels) this.resolution = d.resolution;
@@ -59,16 +61,19 @@ export const tuning = {
     try {
       localStorage.setItem(KEY, JSON.stringify({
         speed: this.speed, touchDrive: this.touchDrive, zoom: this.zoom, poiNames: this.poiNames,
-        resolution: this.resolution, frameRate: this.frameRate,
+        resolution: this.resolution, frameRate: this.frameRate, fingerHelp: this.fingerHelp,
       }));
     } catch { /* private mode */ }
   },
   setPoiNames(v) { this.poiNames = !!v; this.save(); },
   setTouchDrive(mode) {
-    if (mode !== "stick" && mode !== "point") return;
+    if (mode === this.touchDrive || (mode !== "stick" && mode !== "point")) return;
+    // Puede elegirlo desde el perfil o a pie. La invitación espera al primer viaje.
+    if (mode === "point" && !this.fingerHelp) this.fingerHelp = "pending";
     this.touchDrive = mode;
     this.save();
   },
+  dismissFingerHelp() { this.fingerHelp = "seen"; this.save(); },
   setFrameRate(fps) {
     if (!FPS.levels.includes(fps)) return;
     this.frameRate = fps;

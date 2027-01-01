@@ -1,4 +1,5 @@
-import { resetParkWalk, startDirectWalk } from "./parkWalk.js";
+import { study } from "../app/phaseZero.js";
+import { resetParkWalk, parkNearFaro, startDirectWalk } from "./parkWalk.js";
 // Game-mode starts (story / arcade / explore) and world setters.
 import { WORLD2D as W } from "../world2d/index.js";
 import { px } from "../domain/units.js";
@@ -249,6 +250,8 @@ function authoredWeather(fallback = "sunny") {
 // Run-start economy state: reset the run wallet and consume any armed boosts
 // (picked in the vehicle picker; each is one use).
 function armRun() {
+  study?.restart();
+  state.portPrize = null;
   resetParkWalk();
   resetNativityShow(state.mode === GAME_MODE.EXPLORE && state.exploreRealm === EXPLORE_REALM.CIUDAD);
   state.runCoins = 0;
@@ -508,7 +511,7 @@ export function startExplore(opts = {}) {
   // camino ya existía porque el trasbordo del muelle lo usaba; lo que cambió es
   // que ahora se escoge, en vez de aparecer por parquear en el sitio equivocado.
   if (afloat) { if (esteroFerry) startCrossing(esteroFerry, { level: false }); }
-  else if (opts.onFoot) startDirectWalk({ place: opts.place, intro: opts.intro });
+  else if (opts.onFoot) { startDirectWalk({ place: opts.place, intro: opts.intro }); if (opts.story && parkNearFaro()) pickCustomer(); }
   else pickCustomer();
   analytics.track("run_start", { mode: "explore", realm, vehicle: opts.onFoot ? "onFoot" : state.vehicleKey });
 }

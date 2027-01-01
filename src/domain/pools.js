@@ -14,11 +14,18 @@ export function pools() {
   const own = W.PUNTA?.pools || [], box = (p) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < p.pts.length; i += 2) { x0 = Math.min(x0, p.pts[i]); x1 = Math.max(x1, p.pts[i]); y0 = Math.min(y0, p.pts[i + 1]); y1 = Math.max(y1, p.pts[i + 1]); } return Object.assign(p, { x0, y0, x1, y1 }); };
   const kids = own.filter((p) => p.use === "pool-shallow"), deep = own.filter((p) => p.use === "pool-deep");
   for (const p of own) if (!p.zone) { const small = p.pts.length < 60; list.push(box({ id: p.id, pts: p.pts, rawDepth: (x, y) => (small || kids.some((z) => insideRing(x, y, z.pts)) ? SHALLOW_M : deep.some((z) => insideRing(x, y, z.pts)) ? DEEP_M : (SHALLOW_M + DEEP_M) / 2) })); }
-  const w = PROPS.scenes.pool.parts.find((q) => q.verb === "pool-water");
+  // La misma transformación coloca la plataforma, la lámina y el vaso 3D.
+  const { parts } = PROPS.scenes.pool;
+  const w = parts.find(q => q.verb === "pool-water");
+  const deck = parts.find(q => q.fill === "$deck");
   for (const lm of W.LANDMARKS) for (const [i, [cx, cy]] of (lm.pools || []).entries()) {
     const s = lm.poolScale || 0.32, a = i % 2 ? 0.18 : -0.14, pts = [], C = Math.cos(a), S = Math.sin(a);
     for (let k = 0; k < 40; k++) { const t = k / 40 * Math.PI * 2, u = Math.cos(t) * w.waterRx * s, v = Math.sin(t) * w.waterRy * s; pts.push(cx + u * C - v * S, cy + u * S + v * C); }
-    list.push(box({ id: `${lm.id}_${i}`, pts, tank: true, rawDepth: () => DEEP_M }));
+    const radius = s * Math.max(deck.rx, deck.ry);
+    list.push(box({
+      id: `${lm.id}_${i}`, pts, tank: true, rawDepth: () => DEEP_M,
+      deck: { parkId: lm.id, cx, cy, rot: a, scale: s, radius },
+    }));
   }
   for (const p of list) p.isle = (W.PUNTA?.islands || []).find((g) => insideRing(g.pts[0], g.pts[1], p.pts));
   return list;

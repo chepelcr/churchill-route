@@ -2,6 +2,7 @@
 // delivery loop. A tiny step machine lives in `state.tutorial`; physics calls
 // tutorialTick(dt) each frame and the HUD renders the current instruction
 // (platform-aware: joystick wording on touch, keys on desktop).
+import { study } from "../app/phaseZero.js";
 import { state } from "./state.js";
 import { driveControl, input } from "./input.js";
 import { sfx } from "./audio.js";
@@ -63,6 +64,7 @@ const GATES = {
 };
 
 export function initTutorial() {
+  study?.tutorial();
   playedThisSession = true;
   try { localStorage.setItem(PLAYED_KEY, "1"); } catch { /* private mode */ }
   state.tutorial = {
@@ -72,13 +74,21 @@ export function initTutorial() {
   };
 }
 
+// El kiosco no debe quitarle la palabra a Piri al practicar el freno ni
+// entregar otro pedido durante la felicitación. Tras un deshielo sí se repite.
+export function tutorialAllowsPickup() {
+  if (!state.tutorial) return true;
+  const gate = STEPS[state.tutorial.step]?.gate;
+  return gate === "carrying" || gate === "delivered";
+}
+
 // i18n key of the current instruction (HUD looks it up with t())
-export function tutorialStepKey() {
+export function tutorialStepKey(control = driveControl(state.veh)) {
   const T = state.tutorial;
   if (!T) return null;
   const step = STEPS[Math.min(T.step, STEPS.length - 1)];
   if (!step) return null;
-  return step.platform ? `${step.key}.${driveControl(state.veh)}` : step.key;
+  return step.platform ? `${step.key}.${control}` : step.key;
 }
 
 function advance(T) {
@@ -101,6 +111,7 @@ export function tutorialTick(dt) {
   const gate = GATES[step.gate];
   if (!gate) return;                       // an unimplemented gate cannot pass
   if (!gate(T, state, dt, step)) return;
+  study?.step(T.step, STEPS.length);
 
   // The last step is the one that ENDS the run, and it ends it as a win so the
   // results screen says so.

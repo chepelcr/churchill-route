@@ -124,8 +124,14 @@
           "when": "isStage"
         },
         {
+          "id": "lesson",
+          "region": "head",
+          "when": "isTutorial"
+        },
+        {
           "id": "score",
-          "region": "stats"
+          "region": "stats",
+          "when": "notTutorial"
         },
         {
           "id": "crossingStats",
@@ -165,12 +171,24 @@
           "when": "hasNext"
         },
         {
+          "id": "drive",
+          "region": "actions",
+          "when": "isTutorial"
+        },
+        {
+          "id": "plaza",
+          "region": "actions",
+          "when": "canReturn"
+        },
+        {
           "id": "again",
-          "region": "actions"
+          "region": "actions",
+          "when": "notTutorial"
         },
         {
           "id": "menu",
-          "region": "actions"
+          "region": "actions",
+          "when": "notTutorial"
         },
         {
           "id": "kofi",
@@ -257,16 +275,8 @@
       "name": "Pausa",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "LA PAUSA ES UNA PÁGINA con la forma de `profile`: tu personaje a la izquierda con «Editar»; a la derecha, seguir jugando, Ajustes y el menú principal sobre la tarjeta de la biblioteca. El orden de una fila de botones es una decisión de diseño, y por eso cada botón es su propio slot.",
+      "_why": "La misma libreta del perfil con acciones de la partida. Ajustes, la biblioteca y el editor conservan la pausa.",
       "slots": [
-        {
-          "id": "avatar",
-          "region": "avatar"
-        },
-        {
-          "id": "name",
-          "region": "main"
-        },
         {
           "id": "resume",
           "region": "actions"
@@ -276,18 +286,6 @@
           "region": "actions",
           "when": "canRestart",
           "note": "Recorrer no tiene nivel que reiniciar, así que no lo ofrece"
-        },
-        {
-          "id": "settings",
-          "region": "menu"
-        },
-        {
-          "id": "quit",
-          "region": "menu"
-        },
-        {
-          "id": "library",
-          "region": "library"
         }
       ]
     },
@@ -431,10 +429,6 @@
           "note": "60 o 30 cuadros por segundo: a 30, un ritmo parejo en un teléfono que no sostiene 60 (`effects.json → frameRate`)"
         },
         {
-          "id": "zoom",
-          "region": "graphics"
-        },
-        {
           "id": "poiNames",
           "region": "graphics"
         },
@@ -447,11 +441,11 @@
           "region": "game"
         },
         {
-          "id": "touchDrive",
+          "id": "zoom",
           "region": "game"
         },
         {
-          "id": "tutorial",
+          "id": "touchDrive",
           "region": "game"
         },
         {
@@ -634,15 +628,11 @@
       ]
     },
     "tutbrief": {
-      "name": "Antes del tutorial",
+      "name": "Primera conducción",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "El ajuste de manejo va ANTES de aprender los controles, no a mitad de camino. Que sea un bloque es lo que permite quitarlo del registro si algún día se decide que el tutorial no debe abrir con dos deslizadores encima.",
+      "_why": "Se muestra una vez antes de la primera conducción en el mapa.",
       "slots": [
-        {
-          "id": "kicker",
-          "region": "main"
-        },
         {
           "id": "title",
           "region": "main"
@@ -716,7 +706,7 @@
       "name": "Tu perfil",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "LA MISMA FORMA QUE LA PAUSA: tu personaje a la izquierda con «Editar» y, a la derecha, tu nombre, Ajustes y el menú principal, la biblioteca y el canje de un código. Arriba sólo queda la sesión, cuando las cuentas están habilitadas. En la bienvenida (`firstTime`) se pide el nombre y se sigue.",
+      "_why": "La hoja inicial del pasaporte sirve de perfil y de pausa. La bienvenida pide el nombre y sigue a la creación del personaje.",
       "slots": [
         {
           "id": "session",
@@ -744,11 +734,6 @@
           "note": "el aparato no deja guardar: el nombre dura la sesión, y se dice una vez"
         },
         {
-          "id": "saveName",
-          "region": "actions",
-          "when": "editingName"
-        },
-        {
           "id": "next",
           "region": "actions",
           "when": "firstTime"
@@ -768,11 +753,11 @@
           "id": "library",
           "region": "library",
           "when": "browsing",
-          "note": "tus últimas fotos; abre la pantalla `library`"
+          "note": "abre la hoja de fotos y objetos"
         },
         {
           "id": "redeem",
-          "region": "library",
+          "region": "redeem",
           "when": "browsing",
           "note": "el código de un QR escrito a mano: `progression.json → launch.links`"
         }
@@ -782,7 +767,7 @@
       "name": "Biblioteca",
       "accent": "gold",
       "background": "editorScreenBg",
-      "_why": "Tus fotos en cuadrícula y tus objetos de la temporada. Las dos pestañas son el marco; lo que va debajo son bloques. Vuelve a donde se abrió: el perfil o la pausa.",
+      "_why": "Fotos y objetos, en una hoja completa del pasaporte. Vuelve a la página inicial del perfil o de la pausa.",
       "slots": [
         {
           "id": "failed",

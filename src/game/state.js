@@ -71,6 +71,7 @@ export const state = {
   stageTarget: 0,
   // Set at startup by game/index.js (loadProgress) and by mode starts.
   progress: null,
+  portPrize: null,
   barriers: [],
   // Free-roam district identity: the id of the band the player is currently in,
   // and a transient "you entered X" title card ({ id, name, tone, t } or null).

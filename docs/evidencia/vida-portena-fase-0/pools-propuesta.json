@@ -1,0 +1,209 @@
+{
+  "visibility": {
+    "created": 5,
+    "mixed": [
+      0,
+      0
+    ],
+    "perspective": 5
+  },
+  "discarded": {
+    "park": {
+      "ellipse": 0,
+      "clip": 0,
+      "drawImage": 0
+    },
+    "faroWater": {
+      "ellipse": 0,
+      "clip": 0,
+      "drawImage": 0
+    }
+  },
+  "inlet": false,
+  "basins": 2,
+  "zones": 2,
+  "tanks": 5,
+  "anchors": 5,
+  "rows": [
+    {
+      "texture": false,
+      "ms": 0,
+      "centers": [
+        255,
+        255,
+        255,
+        255,
+        255
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 568,
+        "maxChannel": 83,
+        "alpha": 0,
+        "maxEdgePx": 0.708
+      },
+      "withoutShimmer": {
+        "pixels": 86,
+        "maxChannel": 14,
+        "alpha": 0,
+        "maxEdgePx": 0.673
+      },
+      "rgba": "bde6f6e5041de92431a8a8c6537efad1fff124a1656a48e45e453e0e55d3c782"
+    },
+    {
+      "texture": false,
+      "ms": 12000,
+      "centers": [
+        255,
+        255,
+        255,
+        255,
+        255
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 566,
+        "maxChannel": 83,
+        "alpha": 0,
+        "maxEdgePx": 0.708
+      },
+      "withoutShimmer": {
+        "pixels": 89,
+        "maxChannel": 14,
+        "alpha": 0,
+        "maxEdgePx": 0.672
+      },
+      "rgba": "e4a9abe7c6ef363185c38589034a9994de0bf1b6cdde713e161813f19cb512f2"
+    },
+    {
+      "texture": false,
+      "ms": 23333,
+      "centers": [
+        255,
+        255,
+        255,
+        255,
+        255
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 565,
+        "maxChannel": 81,
+        "alpha": 0,
+        "maxEdgePx": 0.708
+      },
+      "withoutShimmer": {
+        "pixels": 79,
+        "maxChannel": 14,
+        "alpha": 0,
+        "maxEdgePx": 0.672
+      },
+      "rgba": "56a5c98792329cad036a74d133e54bcc5745968b008cc4d552a8dcac94249cf0"
+    },
+    {
+      "texture": true,
+      "ms": 0,
+      "centers": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 569,
+        "maxChannel": 164,
+        "alpha": 0,
+        "maxEdgePx": 0.708
+      },
+      "withoutShimmer": {
+        "pixels": 90,
+        "maxChannel": 127,
+        "alpha": 0,
+        "maxEdgePx": 0.673
+      },
+      "rgba": "b1187445ddf3f5990c24870cc06f049ef739d9505c7f2cd7036bfae70b328d77"
+    },
+    {
+      "texture": true,
+      "ms": 12000,
+      "centers": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 568,
+        "maxChannel": 164,
+        "alpha": 0,
+        "maxEdgePx": 0.708
+      },
+      "withoutShimmer": {
+        "pixels": 87,
+        "maxChannel": 127,
+        "alpha": 0,
+        "maxEdgePx": 0.665
+      },
+      "rgba": "bd82a36b34a4cc30dda9f133777bd264eb11c8d0752a28eb41be06e9ec5429bf"
+    },
+    {
+      "texture": true,
+      "ms": 23333,
+      "centers": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "control": {
+        "pixels": 0,
+        "maxChannel": 0,
+        "alpha": 0,
+        "maxEdgePx": 0
+      },
+      "withoutWater": {
+        "pixels": 568,
+        "maxChannel": 159,
+        "alpha": 0,
+        "maxEdgePx": 0.708
+      },
+      "withoutShimmer": {
+        "pixels": 81,
+        "maxChannel": 127,
+        "alpha": 0,
+        "maxEdgePx": 0.672
+      },
+      "rgba": "75be2261117ca572da4f903b3fe54109e6994b5f5c4b6fd4aaefa194b711ddd9"
+    }
+  ]
+}

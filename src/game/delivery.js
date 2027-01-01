@@ -14,6 +14,8 @@
 // `building-styles.json`, y lo que hace que cambiar un presupuesto cueste una
 // recarga y no 33 minutos. El validador sigue siendo `tests/test_content.py`,
 // que es donde el catálogo ya se comprobaba.
+import { achievement } from "./port.js";
+import { study } from "../app/phaseZero.js";
 import PRODUCTS_JSON from "../../content/world/products.json" with { type: "json" };
 import CUSTOMERS_JSON from "../../content/world/customers.json" with { type: "json" };
 import { solarHeat, stormLevel } from "./daynight.js";
@@ -262,10 +264,12 @@ export function pickUpOrder(kioskLm) {
     kioskId: kioskLm.id, product, customer: state.pendingOrder, melt: 0, total: base,
   };
   state.pendingOrder = null;
-  state.storyTip = t("tip.deliverTo", { name: state.carrying.customer.name });
+  // La barra ya muestra el nombre del cliente. No dejar un botón debajo de ella.
+  state.storyTip = null;
   pushFloat(kioskLm.x, kioskLm.y, 24,
             t("float.pickup", { product: productOf(product).short }), "#fff");
   sfx.play("pickup");
+  if (state.mode !== "tutorial") study?.pickup();
   analytics.track("pickup", { kiosk_id: kioskLm.id, product, mode: state.mode });
 }
 
@@ -289,6 +293,7 @@ export function deliverOrder() {
   if (state.mode !== "tutorial") {
     const earned = COINS_PER_DELIVERY + (meltPct < 0.25 ? COINS_PERFECT_BONUS : 0);
     economy.addCoins(earned, "delivery");
+    achievement("delivery");
     state.runCoins = (state.runCoins || 0) + earned;
     // ₡ (colón) instead of the old ⛁ glyph — U+26C1 has no glyph on many
     // Android/WebView fonts, while the colón sign ships everywhere we run
@@ -302,6 +307,7 @@ export function deliverOrder() {
   if (state.player?.name) pushFloat(c.customer.x, c.customer.y, 44, t("float.thanks", { name: state.player.name }), "#ffe06b");
   // Per-business exposure: which named customer/district got this delivery
   // (the stat sponsored spots are sold on).
+  if (state.mode !== "tutorial") study?.delivery(false);
   analytics.track("delivery", {
     customer_id: c.customer.id || "",
     customer_name: c.customer.name,
@@ -331,6 +337,7 @@ export function deliverOrder() {
 }
 
 export function dropOrder() {
+  if (state.mode !== "tutorial") study?.delivery(true);
   // LO QUE SE PERDIÓ NO SIEMPRE SE DERRITIÓ. `¡SE DERRITIÓ!` sobre una
   // mariscada es la misma mentira que la barra de hielo: la copia va por el
   // MODELO de deterioro, que es lo que el jugador acaba de vivir.

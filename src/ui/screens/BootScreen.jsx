@@ -19,7 +19,7 @@ import identity from "../../../brand/identity.json";
 //   cover   — the sea climbs over the whole screen
 //   ebb     — …and falls, with the next screen already behind it
 // The sequence plays in full once the rotate prompt is cleared. LAS OLAS SIGUEN LA CARGA (`game/preload.js`): suben en lo de
-// siempre y, si la feria o la villa todavía se están adelantando, esperan lo que falte hasta `preload.extraMaxS`.
+// siempre y, si el faro, la feria o la villa todavía se están adelantando, esperan lo que falte hasta `preload.extraMaxS`.
 const LOGO_MS = 2400;
 const LOAD_MS = 2600;
 const OUT_MS = 500;      // la salida sin olas (`boot-out`), con «reducir movimiento»
@@ -36,6 +36,8 @@ const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 export default function BootScreen({ hold, onCovered, onDone }) {
   const t = useT();
   const waterRef = useRef(null);
+  const covered = useRef(onCovered);
+  covered.current = onCovered;
   const [phase, setPhase] = useState(0); // 0 = logo, 1 = charge screen
   const [out, setOut] = useState(false); // la salida sin olas
   const [leg, setLeg] = useState("start"); // el tramo del mar (`LEGS`)
@@ -89,9 +91,17 @@ export default function BootScreen({ hold, onCovered, onDone }) {
     // un cuadro con el mar abajo, para que la subida sea una transición y no un salto
     const raf = requestAnimationFrame(() => setLeg("rise"));
     const finish = () => {
-      if (calm()) { setOut(true); tm = setTimeout(() => { onCovered(); onDone(); }, OUT_MS); return; }
+      // Con el mar arriba se monta la primera vista real. El descenso nunca
+      // revela un mapa intermedio ni otra pantalla de carga del Faro.
+      if (calm()) {
+        void Promise.resolve(covered.current()).then(() => { setOut(true); tm = setTimeout(onDone, OUT_MS); });
+        return;
+      }
       setLeg("cover");
-      tm = setTimeout(() => { onCovered(); setLeg("ebb"); }, LEGS.cover[1] + 40);
+      tm = setTimeout(async () => {
+        await covered.current();
+        setLeg("ebb");
+      }, LEGS.cover[1] + 40);
     };
     tm = setTimeout(() => {
       if (Game.preloadProgress() >= 1) return finish();

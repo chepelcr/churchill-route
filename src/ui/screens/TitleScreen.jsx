@@ -7,6 +7,7 @@ import { Game } from "../../game/index.js";
 import { economy } from "../../game/economy.js";
 import { needsIosFullscreenHint, dismissIosFullscreenHint } from "../immersive.js";
 import { useT } from "../../i18n/index.js";
+import { PassportIcon } from "../Port.jsx";
 import CoinIcon from "../CoinIcon.jsx";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
@@ -26,13 +27,16 @@ const IS_NATIVE = isNative();
 // styles in the JSX. An icon's internal fills stay in the icon, because those
 // are one drawing's own recipe; a mode's accent is the theme's.
 const MODE_IDS = [
-  { id: "story",    swatch: "var(--amber)" },
-  { id: "explore",  swatch: "var(--mint)" },
+  // HISTORIA es la ciudad abierta, a pie desde el Faro (`App.jsx → story`); MISIONES, los niveles (`GAME_MODE.STORY`, que
+  // conserva su nombre adentro para no perder el progreso de nadie); RECORRER, los lugares a los que se entra de una vez.
+  { id: "city",     swatch: "var(--amber)" },
+  { id: "story",    swatch: "var(--ember)" },
   { id: "arcade",   swatch: "var(--rose)" },
+  { id: "explore",  swatch: "var(--mint)" },
   ...(railwayOpen ? [{ id: "pacific-railway", swatch: "var(--mint)" }] : []),
 ];
 
-export default function TitleScreen({ editorConfig, player, onPickMode, onRailway, onProfile, onSupporters, onShop }) {
+export default function TitleScreen({ editorConfig, player, onPickMode, onStory, onRailway, onProfile, onSupporters, onShop }) {
   const t = useT();
   const [muted, setMuted] = useState(sfx.muted);
   const [info, setInfo] = useState(false);
@@ -41,7 +45,7 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
   const infoRef = useRef(null);
   const moreRef = useRef(null);
   const firstRun = !tutorialDone();
-  const pick = (id) => { sfx.play("menu_select"); if(id === "pacific-railway")onRailway();else onPickMode(id); };
+  const pick = (id) => { sfx.play("menu_select"); if (id === "pacific-railway") onRailway(); else if (id === "city") onStory(); else onPickMode(id); };
   const [idx, setIdx] = useMenuNav({
     count: MODE_IDS.length,
     rows: menuRows(MODE_IDS.length),
@@ -92,7 +96,7 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
     ),
     modes: () => (
       <MenuGrid items={MODE_IDS} render={(m, i, style) => (
-        <button key={m.id} style={style}
+        <button key={m.id} data-mode={m.id} style={style}
           className={"mode" + (idx === i ? " focused" : "")}
           onMouseEnter={() => setIdx(i)} onClick={() => pick(m.id)}>
           <div className="mt"><span className="sw" style={{ background: m.swatch }}></span>{t(`mode.${m.id}`)}</div>
@@ -147,7 +151,7 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
                 )}
               </div>
               <button className={"tool-pill" + (firstRun ? " pulse" : "")}
-                onClick={() => pick("tutorial")} aria-label={t("mode.tutorial")}><Icon name="cap" /></button>
+                onClick={() => pick("tutorial")} aria-label={t("mode.tutorial")} title={t("mode.tutorial")}><Icon name="cap" /></button>
               <button className="tool-pill coin-tool" onClick={() => { sfx.play("menu_move"); onShop(); }}
                 aria-label={t("shop.title")}><Icon name="cart" /> <CoinIcon size={14} /> {economy.coins.toLocaleString()}</button>
               <div className={"more-wrap" + (more ? " open" : "")} ref={moreRef}>
@@ -162,9 +166,9 @@ export default function TitleScreen({ editorConfig, player, onPickMode, onRailwa
               </div>
               {/* TU CÍRCULO, a la derecha de todo: tu cara abre tu perfil, y Ajustes vive ahí. */}
               {player?.avatar && (
-                <button className="tool-pill avatar-pill" onClick={() => { sfx.play("menu_select"); onProfile(); }}
-                  aria-label={t("profile.title")} title={t("profile.title")}>
-                  <AvatarHead profile={player.avatar} size={34} />
+                <button className="tool-pill avatar-pill port-tool" onClick={() => { sfx.play("menu_select"); onProfile(); }}
+                  aria-label={t("profile.title")} title={t("port.book")}>
+                  <AvatarHead profile={player.avatar} size={34} /><PassportIcon/>
                 </button>
               )}
         </div>

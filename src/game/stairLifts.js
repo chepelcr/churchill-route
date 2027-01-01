@@ -1,5 +1,6 @@
 // Un mismo viaje en los dos caracoles y en el pasaje secreto. Las
 // coordenadas locales se convierten al mundo sólo al mover a quien viaja.
+import { achievement } from "./port.js";
 import { BOARD_S, LIGHTHOUSE, LIFTS, liftProgress } from "../domain/stairLifts.js";
 import { DOOR_ANG, FARO } from "../domain/faro.js";
 import { isleOf } from "../domain/isle.js";
@@ -76,6 +77,7 @@ export function advanceLift(walk, dt, ground) {
     walk.discoverIn = 0;
     if (L.secret && up) {
       (walk.seen ??= new Set()).add("star");
+      achievement("s5");
       walk.seen.add(isleOf(V).biome(x, y, h));
       state.storyTip = t("isle.star");
     }

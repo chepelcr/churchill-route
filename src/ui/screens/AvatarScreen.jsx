@@ -1,3 +1,4 @@
+import { HolderFields, useHolder } from "../avatar/HolderFields.jsx";
 import CategoryBar from "../CategoryBar.jsx";
 import { economy } from "../../game/economy.js";
 import { band, dressForVilla, heldFor } from "../../avatar/holiday.js";
@@ -67,9 +68,10 @@ const groupOf = (id) => catalog.slots.accessory.find((a) => a.id === id)?.group;
 // las piezas de Urtech siguen puestas al cambiar de traje
 const keepWear = (g) => Object.fromEntries(WEAR.map((id) => [id, g[id]]));
 
-export default function AvatarScreen({ firstTime = false, profile, onSave, onBack, onDone }) {
+export default function AvatarScreen({ firstTime = false, player, profile, onSave, onBack, onDone }) {
   const t = useT();
   const initial = useRef(profile).current;
+  const holder = useHolder(player);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [value, setValue] = useState(initial);
@@ -92,17 +94,22 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     setDirection((d) => DIRECTIONS[(DIRECTIONS.indexOf(d) + step + DIRECTIONS.length) % DIRECTIONS.length]);
   };
   const shuffle = () => { sfx.play("menu_select"); setValue(freshAvatar()); setFocusAcc(null); };
-  const reset = () => { sfx.play("menu_move"); setValue(initial); setGear(economy.holiday.gear); setFocusAcc(null); };
+  const reset = () => { sfx.play("menu_move"); holder.reset(); setValue(initial); setGear(economy.holiday.gear); setFocusAcc(null); };
   async function done() {
     if (saving) return;
+    if (holder.invalid) { setCategory("holder"); return; }
     setSaving(true);
     setSaveError("");
     try {
       if (firstTime) await onSave({ avatar: value, onboarding: ONBOARDING_VERSION });
-      else if (value !== initial) await onSave({ avatar: value });
+      else {
+        const patch = { ...holder.patch };
+        if (value !== initial) patch.avatar = value;
+        if (Object.keys(patch).length) await onSave(patch);
+      }
       if (gear !== economy.holiday.gear) economy.saveGear(gear);
       sfx.play("perfect");
-      onDone();
+      await onDone();
     } catch (error) {
       setSaveError(error.message === "profile.account.conflict" ? error.message : "profile.account.unavailable");
     } finally {
@@ -314,10 +321,15 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
     ),
     // la barra de categorías y, si no caben, una flecha a cada lado (apagada del lado donde ya no hay más)
     tabs: () => <CategoryBar prefix="avatar" label={t("avatar.title")} active={category} onChange={setCategory}
-      tabs={CATEGORIES.map(id => ({ id, label: t(`avatar.tab.${id}`) }))} />,
+      tabs={CATEGORIES.flatMap(id => {
+        const tab = { id, label: t(`avatar.tab.${id}`) };
+        return player && id === "body" ? [tab, { id: "holder", label: t("port.holder") }] : [tab];
+      })} />,
     options: () => (
       <div className="avatar-panel" id="avatar-panel" role="tabpanel" aria-labelledby={`avatar-tab-${category}`} key={category}>
-        {PANELS[category]()}
+        {category === "holder"
+          ? <HolderFields holder={holder} commit={done} saving={saving}/>
+          : PANELS[category]()}
       </div>
     ),
     reset: () => (
@@ -343,7 +355,7 @@ export default function AvatarScreen({ firstTime = false, profile, onSave, onBac
           {slot("right")}
           <div className="avatar-foot">
             {saveError && <p className="profile-note warn" role="alert">{t(saveError)}</p>}
-            {saving && <p className="profile-note" role="status">{t("profile.account.wait")}</p>}
+            {saving && <p className="profile-note" role="status">{t(firstTime ? "avatar.preparing" : "account.working")}</p>}
             {slot("actions")}
           </div>
         </div>

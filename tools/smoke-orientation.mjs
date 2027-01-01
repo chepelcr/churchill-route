@@ -94,12 +94,12 @@ try {
       await instagram.page.locator(".intro-slide.leave").waitFor({ state: "hidden" });
     }
   }
-  // LA BIENVENIDA: después de los mensajes del puerto, el nombre y el personaje, y recién ahí el tutorial
+  // LA BIENVENIDA: después de los mensajes del puerto, el nombre y el personaje, y la charla en el Faro
   await instagram.page.locator("body[data-game-screen='profile'] .profile-name-input:not(.profile-age-input)").fill("Ana");
   await instagram.page.locator("body[data-game-screen='profile'] .profile-main .btn.gold").tap();
   await instagram.page.locator("body[data-game-screen='avatar'] .avatar-foot .btn.gold").tap();
-  await instagram.page.locator("body[data-game-screen='tutbrief'] .btn-row > .btn.gold").tap();
-  await instagram.page.locator("body[data-game-screen='playing'] .touch-controls .pedal").waitFor({ state: "visible" });
+  await instagram.page.locator(".port-talk .btn.gold").tap({ timeout: 95000 });
+  await instagram.page.locator("body[data-game-screen='playing'] .park-walk-controls").waitFor({ state: "visible" });
   await instagram.page.setViewportSize(portrait);
   await instagram.page.locator(".rotate-overlay").waitFor({ state: "visible" });
   await instagram.page.setViewportSize(landscape);

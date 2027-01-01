@@ -9,7 +9,7 @@ import { onboard } from "./lib/onboarded.mjs";
 
 // Un tercer argumento escoge los juegos (`iriria,barco`) y se salta la gente: así se corre por partes a la vez.
 const url = process.argv[2] || "http://localhost:8736/", only = process.argv[3]?.split(",") || null;
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e.stack || e)));
@@ -108,6 +108,14 @@ const rows = await page.evaluate(async (only) => {
         const p = V.toWorld(trip.ride, [0, 0, 0]);
         if (![walk.actor.x, walk.actor.y, walk.footHeightM].every(Number.isFinite)) { row.bad.push(`NaN en ${trip.stage}`); break; }
         if (trip.stage === "ride") {
+          const lift = trip.rider?.armLift;
+          if (trip.drive) {
+            if (!trip.reach?.hold?.R || !trip.reach?.hold?.L || lift != null) row.bad.push("soltó el volante");
+          } else {
+            if (trip.reach || !(lift >= 0 && lift <= 1)) row.bad.push("postura de pasajero incorrecta");
+            if (trip.M.docked && lift) row.bad.push("levantó los brazos en el andén");
+            row.lift = Math.max(row.lift || 0, lift);
+          }
           const g = V.toWorld(trip.ride, trip.seatFrame.p), h = [walk.actor.x, walk.actor.y, walk.footHeightM];
           if (Math.hypot(g[0] - h[0], g[1] - h[1]) > 0.5) row.bad.push("fuera del asiento");
           if (last) travel += Math.hypot((h[0] - last[0]) / ppm, (h[1] - last[1]) / ppm, h[2] - last[2]);
@@ -130,6 +138,7 @@ const rows = await page.evaluate(async (only) => {
       else if (row.to === "isla" ? walk.isleZ == null : !feriaFooting(walk.actor.x, walk.actor.y)) row.bad.push("quedó parado donde no se pisa");
       if (row.paid !== V.RIDES.price) row.bad.push(`cobró ${row.paid}`);
       if (travel < 25) row.bad.push("casi no se movió");
+      if (!trip.drive && (trip.ride.form === "cableway" ? row.lift !== 0 : !(row.lift > 0.5))) row.bad.push("gesto fuera de ritmo");
       if (trip.M.sim || trip.M.mine != null) row.bad.push("el juego no volvió a andar solo");
       row.bad = [...new Set(row.bad)];
       s.parkWalk = null; s.paused = true; out.push(row);

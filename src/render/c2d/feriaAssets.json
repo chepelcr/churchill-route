@@ -4207,24 +4207,12 @@
   },
   "$rides": {
     "_follow": "LA VISTA DESDE AFUERA SIGUE A LA PERSONA (`render/cameras/rideFollow.js`): `<juego>.view3d.ride.follow` dice desde dónde (`from`), a cuántos metros (`m`), corrida cuántos grados (`deg`) y qué tan alta (`upDeg`); pegada al asiento, en `atM`. En la montaña rusa va sobre la vía: `upM` de alto viéndole la cara y `backUpM` por detrás; `tuckRate`, qué tan rápido se recoge al riel cuando llega una cueva o una copa, y `openRate`, qué tan despacio vuelve a salir.",
-    "_": "MONTARSE (`game/feriaVisit.js`): cuánto cuesta, desde qué tan cerca de la puerta de ENTRADA se ofrece (`gateReachM`; por la de salida no se sube nadie, y al lado del juego, a `reachM` de lo que choca, sólo se dice dónde está la entrada), a qué paso se camina hasta la entrada, cuánto tarda en sentarse, dónde van las manos (adelante, arriba, a la derecha de los pies) y la cámara de quien va sentado (`eyeM` sobre los pies). Lo de cada juego va en su `view3d.ride`: la vuelta (`cycleS`), cuánto más rápido gira con vos (`spinK`), lo que tarda en frenar y desde dónde se ve de afuera. `climbK`: cuánto más despacio se va por las gradas; `innerK`: el paso de la puerta para adentro.",
+    "_": "MONTARSE (`game/feriaVisit.js`): cuánto cuesta, desde qué tan cerca de la puerta de ENTRADA se ofrece (`gateReachM`; por la de salida no se sube nadie, y al lado del juego, a `reachM` de lo que choca, sólo se dice dónde está la entrada), a qué paso se camina hasta la entrada, cuánto tarda en sentarse y la cámara de quien va sentado (`eyeM` sobre los pies). Lo de cada juego va en su `view3d.ride`: la vuelta (`cycleS`), cuánto más rápido gira con vos (`spinK`), lo que tarda en frenar y desde dónde se ve de afuera. `climbK`: cuánto más despacio se va por las gradas; `innerK`: el paso de la puerta para adentro.",
     "price": 25,
     "reachM": 2.3,
     "gateReachM": 4.5,
     "walkMS": 3.8,
     "boardS": 2,
-    "hands": {
-      "R": [
-        0.5,
-        0.92,
-        0.24
-      ],
-      "L": [
-        0.5,
-        0.92,
-        -0.24
-      ]
-    },
     "seat": {
       "eyeM": 1.5,
       "aheadM": 0.16,

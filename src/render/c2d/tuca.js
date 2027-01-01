@@ -211,8 +211,8 @@ export function flume(R, { rM, t, ph, V, crew, M = steady(V, t, ph), part = null
   if (R.shadow || !crew) return;
   for (let i = 0; i < seatCount("flume", V); i++) {
     if (i === M.mine || !occupied("flume", V, i, M)) continue;
-    const F = seatFrame("flume", V, rM, M, i), fast = (M.v || 0) > 4.5;
-    R.at(F.p[2] + 1, () => crew.sit(R, `tuca${i}`, V.person, F, { guest: M.seats?.[i], arms: fast || sin(t * 0.7 + i * 2.4) > 0.75 ? "raised" : null }));
+    const F = seatFrame("flume", V, rM, M, i);
+    R.at(F.p[2] + 1, () => crew.sit(R, `tuca${i}`, V.person, F, { guest: M.seats?.[i] }));
   }
 }
 const tooth = (G, V) => ({ p: put(G, [0, 0, V.trough.bottomM + 0.05]), f: G.f, up: G.up, s: G.s });

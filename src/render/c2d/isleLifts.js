@@ -3,6 +3,7 @@ import { STAIRS, PASSAGE, LIFTS } from "../../domain/stairLifts.js";
 import { rail, liftDeck } from "./stairLifts.js";
 import { starFlash } from "../../domain/isleVault.js";
 import { turned } from "../../game/feriaMotion.js";
+import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { piece } from "./rigPiece.js";
 import { shellOf } from "./isleCave.js";
 import { LIVE } from "./world3dLive.js";
@@ -10,7 +11,7 @@ import { LIVE } from "./world3dLive.js";
 const TAU = 2 * Math.PI, N = 32;
 const polar = (a, r, z) => [r * Math.cos(a), r * Math.sin(a), z];
 const ring = (r, z) => Array.from({ length: N + 1 }, (_, i) => polar(TAU * i / N, r, z));
-const AMBER = "#ffcb54", JADE = "#72f5cc", IVORY = "#fff1ae";
+const { amber: AMBER, jade: JADE, ivory: IVORY, walls, floor } = MATERIALS.stairLifts;
 
 export function liftRails(R, V) {
   rail(R, STAIRS);
@@ -26,7 +27,7 @@ export function liftRails(R, V) {
     return h - 0.12;
   });
   for (let i = 0; i < N; i++) {
-    R.poly([at(i, rim[i]), at(i, L.topM), at(i + 1, L.topM), at(i + 1, rim[i + 1])], i & 2 ? "#604234" : "#412c32");
+    R.poly([at(i, rim[i]), at(i, L.topM), at(i + 1, L.topM), at(i + 1, rim[i + 1])], i & 2 ? walls[0] : walls[1]);
   }
 }
 
@@ -51,7 +52,7 @@ export function liveLifts(R, V, t) {
   if (ride?.L !== PASSAGE || ride.focus === 0 || p[2] < passage.topM - 6) {
     piece(R, "isla:tapa", turned(0, [...passage.at, passage.topM + 0.01]), (Q) => {
       const edge = ring(passage.rM + 0.06, 0);
-      for (let i = 0; i < N; i++) Q.poly([[0, 0, 0], edge[i], edge[i + 1]], i & 4 ? "#58473b" : "#665346");
+      for (let i = 0; i < N; i++) Q.poly([[0, 0, 0], edge[i], edge[i + 1]], i & 4 ? floor[0] : floor[1]);
     });
   }
   for (const L of LIFTS) {

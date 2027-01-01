@@ -18,7 +18,7 @@ import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import { npcArt, npcType } from "../../game/npcs.js";
 import { identityOf, lookFor } from "../../avatar/people.js";
 import { paintPersonTop } from "./people3d.js";
-import { FREE_K, modelNow } from "../../avatar/index.js";
+import { FREE_K, TUNING, crownRows, modelNow, rigOf, statureOf } from "../../avatar/index.js";
 import { paintParts } from "./shapes.js";
 import {
   applyVehicleHeel, paintHeadlights as paintSystemHeadlights, paintHeadlightLenses,
@@ -30,7 +30,7 @@ import { ctx, lastT, mixColor } from "./gfx.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import ACTORS from "../../assets/actors.json" with { type: "json" };
 import AVATARS3D from "../../assets/avatars.json" with { type: "json" };
-import { hslHex, paintPerson3d, personShadow, paintRider, scaledDriver, seatPerson } from "./people3d.js";
+import { hslHex, paintPerson3d, personShadow, paintRider, riderScale, scaledDriver, seatPerson } from "./people3d.js";
 import { drawCart3d } from "./furniture3d.js";
 import { drawPet } from "./pets.js";
 import VEHICLE_REG from "../../assets/vehicles.json" with { type: "json" };
@@ -147,7 +147,7 @@ function drawPedNow(pe) {
     const P = pe.pose, chair = pe._avatar.wheelchair?.enabled ? pe._avatar.wheelchair : null;
     if (!pe.rider && !pe.basis) personShadow(pe.x, pe.y, Math.max(0, pe.foot || 0));
     if (!sink3d()?.avatar?.(pe, pe._avatar, { x: pe.x, y: pe.y, facing: pe.ang, baseM: pe.foot, rider: pe.rider, basis: pe.basis, reach: pe.reach || P?.reach, ph: pe.ph,
-      arms: pe.dance || P?.arms, jump: P?.jump, chair, seated: !!chair, held: pe.food ? (pe.food.held ??= { food: { ...pe.food } }) : P?.photo ? PHOTO : null, bite: pe.bite }))
+      arms: pe.dance || P?.arms, jump: P?.jump, chair, seated: !!chair, steps: !chair && pe.steps, held: pe.food ? (pe.food.held ??= { food: { ...pe.food } }) : P?.photo ? PHOTO : null, bite: pe.bite }))
       paintPerson3d(pe, { ...lookOf("walker"), noShadow: !!sink3d(), baseM: pe.foot, avatar: pe._avatar, dance: pe.dance, raised: P?.arms === "raised", wave: P?.arms === "wave", phone: P?.arms === "phone", jump: P?.jump || 0 });
     return;
   }
@@ -929,10 +929,30 @@ export function drawShowGuest() {
 }
 
 const FARO_PLAY = MATERIALS.punta.faro.play;
+// El asiento y el pelo (incluido el sombrero) se miden con el mismo modelo
+// que usa el chofer. Recupera su altura a pie una vez fuera del techo.
+export function cabinHeight(avatar, body, driver, seated) {
+  const { tall, hip, seatDrop, crown } = rigOf(body);
+  const room = (driver.roofM - driver.seatM) * FREE_K;
+  const cap = room * .95 * crown / ((tall - hip + seatDrop) * statureOf(avatar));
+  const driving = riderScale(avatar, driver, VEHICLE_REG.driver3d).cellM * crownRows();
+  const standing = TUNING.gait.scale.walkTopM;
+  return standing + (Math.min(cap, driving) - standing) * seated;
+}
+
 export function drawParkWalk(walk, p, veh) {
-  const seated = walk.progress < 0.12;
+  const snap = state.portPrize?.photo;
+  if (snap?.pending && snap.actor) walk = { ...walk, actor: snap.actor,
+    footHeightM: snap.floor ?? walk.footHeightM, eyeInside: false, gaitState: undefined };
+  if (walk.host) {
+    const host = walk.host;
+    paintPerson3d(host, { ...lookOf("walker"), avatar: avatarOf(host, "puerto"), baseM: host.floor, wave: !!walk.greeting });
+    if (walk.greeting) return;
+  }
+  const seated = walk.progress < 0.2;
   if (!walk.direct) paintPlayer3d(p.x, p.y, p.a, veh, { rider: seated, parkedHelmet: seated ? null : walk });
   const trip = walk.visit?.feria ? walk.visit : null;
+  const kart = walk.play?.kind === "kart" ? walk.play.kart : null;
   // desde tu asiento no te ves a vos: la cámara está en tus ojos
   if (seated || (walk.photo && !walk.photo.subject) || (trip?.inside > 0.8 && !trip.drive) || walk.eyeInside) return;
   // El aspecto del caminante puede cambiar al equiparse o al soltar el tambor.
@@ -941,10 +961,10 @@ export function drawParkWalk(walk, p, veh) {
   const equipment = walkEquipment(walk);
   const playing = walk.bellPull?.reach ? { ...equipment, ...walk.bellPull.reach } : equipment;
   const SK = sink3d(), avatar = dressForVilla(state.player?.avatar, gear, !carriesDrum(state.progress?.holiday, walk)), chair = avatar?.wheelchair?.enabled ? avatar.wheelchair : null;
-  if (SK?.avatar && avatar) modelNow(avatar);
+  const body = SK?.avatar && avatar && modelNow(avatar);
   // EN SILLA DE RUEDAS NO SE PONE DE PIE: mientras se baja (o se sube), la silla la espera vacía junto al vehículo y
   // la persona pasa sentada del asiento a ella; al llegar, la silla va con ella
-  const transfer = chair && (walk.phase !== "walking" || !!trip?.rider);
+  const transfer = chair && ((walk.phase !== "walking" && !walk.approach) || !!trip?.rider);
   if (transfer && SK?.avatar && avatar) {
     const spot = trip ? trip.chairAt ??= { ...walk.actor } : walk.phase === "leaving" ? walk.step : walk.start;
     SK.avatar(walk.chairSpot ??= {}, avatar, { x: spot.x, y: spot.y, facing: walk.facing ?? walk.actor.ang, seated: true, chair, chairOnly: true });
@@ -954,9 +974,13 @@ export function drawParkWalk(walk, p, veh) {
   if (SK?.avatar && avatar) personShadow(walk.actor.x, walk.actor.y, Math.max(0, walk.footHeightM || 0));
   if (SK?.avatar && avatar && SK.avatar(walk, avatar, {
     x: H ? H.x : walk.actor.x, y: H ? H.y : walk.actor.y, facing: walk.actor.ang, baseM: H ? walk.footHeightM - hop.z + H.z : walk.footHeightM, gait: walk.gaitState, basis: H ? H.basis : trip?.basis,
-    seated: !!chair, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
-    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph ?? walk.armsPh, ...(walk.play?.kind === "kart" ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM } : {}),
-    reach: walk.play?.kind === "kart" ? kartGrips(walk.play.kart) : walk.visit?.reach ? { ...playing, ...walk.visit.reach, hold: walk.visit.reach.L ? null : playing?.hold } : walk.transfer?.reach || playing,
+    seated: !!chair && !trip?.rider, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
+    heightM: walk.cabin ? cabinHeight(avatar, body, veh.driver, walk.cabin) : undefined,
+    steps: !chair && walk.phase === "walking" && !walk.lift && !walk.play && walk.actor.steps,
+    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph ?? walk.armsPh,
+    ...(kart ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM, baseAt: [kart.x, kart.y] } : {}),
+    reach: kart ? kartGrips(kart) : trip ? trip.reach
+      : walk.visit?.reach ? { ...playing, ...walk.visit.reach, hold: walk.visit.reach.L ? null : playing?.hold } : walk.transfer?.reach || playing,
   })) return;
   const driver = VEHICLE_REG.driver3d;
   paintPerson3d(walk.actor, {

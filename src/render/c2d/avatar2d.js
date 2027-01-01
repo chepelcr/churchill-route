@@ -14,6 +14,7 @@
 // Cada sprite se pone con su matriz compuesta con la de la cámara (`setTransform`) y la base se repone al
 // final: nunca `save/translate/restore` por sprite (CLAUDE.md, «NINGÚN SPRITE SE PONE CON save/translate/restore»).
 import { fanPose } from "../../game/fans.js";
+import { gesturePose, WAVE_RATE } from "../../avatar/gestures.js";
 import FOOTBALL from "../../content/football.json" with { type: "json" };
 import AVATARS from "../../assets/avatars.json" with { type: "json" };
 import {
@@ -109,6 +110,8 @@ function poseOf(carved, act, k, seated, arms, lying = false, reach = null) {
   // el crol en `SWIM_FRAMES` cuadros: el reloj de la brazada en el medio del cuadro `k` (`gait.js → armsPose`)
   if (arms === "swim") gait.t = ((k + 0.5) / SWIM_FRAMES) * TAU / 3.2;
   pose = gaitPose(gait, rig, restPose(), { seated, arms, ph: isDance(arms) ? ((k + 0.5) / S2.danceFrames) * TAU : 0 });
+  if (arms === "wave") gesturePose(pose, { arms, ph: k * TAU / S2.danceFrames / WAVE_RATE });
+  if (arms === "ride") gesturePose(pose, { rider: { seated: 1, armLift: k / 4 } });
   // EN LA GRADA (`game/fans.js`): el gesto que tenga, en su escalón o de pie
   if (isFan(arms)) pose = fanPose(rig, carved.joints, arms.slice(4), (k + 0.5) / FAN_FRAMES);
   if (reach) reachArms(pose, carved.joints, reach);
@@ -227,7 +230,7 @@ export function paintAvatarSprite(g, profile, o) {
   // en su silla de ruedas, si quien llama no dice otra cosa (`o.chair`: null, sin silla); rodando, «roll»
   const chair = o.chair !== undefined ? o.chair : profile.wheelchair?.enabled ? profile.wheelchair : null;
   const act = moving && !seated ? "walk" : moving && chair ? "roll" : "idle";
-  const turns = (o.ph || 0) / TAU;
+  const turns = (o.ph || 0) * (o.arms === "wave" ? WAVE_RATE : 1) / TAU;
   if (o.view === "top" || o.lying) return paintTop(g, profile, o, seated, act, turns);
 
   // LOS EJES DE LA PANTALLA EN EL MUNDO: la inversa de la parte lineal de la cámara (gira en El Cocal)
@@ -244,8 +247,12 @@ export function paintAvatarSprite(g, profile, o) {
   let sp = null;
   {
     const dir = ((Math.round((alpha / TAU) * S2.dirs) % S2.dirs) + S2.dirs) % S2.dirs;
-    const fan = isFan(o.arms), D = fan ? FAN_FRAMES : S2.danceFrames, k = act === "idle" && (fan || isDance(o.arms)) ? ((Math.floor(turns * D) % D) + D) % D : act !== "idle" ? ((Math.floor(turns * S2.walkFrames) % S2.walkFrames) + S2.walkFrames) % S2.walkFrames : 0;
-    sp = bakedFrame(profile, dir, act, k, seated, o.arms, o.helmet, o.force, false, false, null, benchCut(seated, (dir * TAU) / S2.dirs), o.dress, chair);
+    const fan = isFan(o.arms), D = fan ? FAN_FRAMES : S2.danceFrames;
+    const frames = act !== "idle" ? S2.walkFrames : fan || isDance(o.arms) || o.arms === "wave" ? D : 1;
+    // Cinco alturas reutilizables. El caché no crece con cada giro de la atracción.
+    const k = o.arms === "ride" ? Math.round(4 * (o.ph || 0)) : ((Math.floor(turns * frames) % frames) + frames) % frames;
+    const reach = o.reach && gripCells(o.reach, (o.heightM / crownRows()) * statureOf(profile));
+    sp = bakedFrame(profile, dir, act, k, seated, o.arms, o.helmet, o.force, false, false, reach, benchCut(seated, (dir * TAU) / S2.dirs), o.dress, chair);
     // mientras se hornea su gesto se queda en el de descanso, no en el sprite plano
     if (!sp && fan) sp = bakedFrame(profile, dir, act, 0, "bench", "fan:rest", o.helmet, true, false, false, null, benchCut("bench", (dir * TAU) / S2.dirs), o.dress, chair);
   }
@@ -281,6 +288,11 @@ export function paintAvatarSprite(g, profile, o) {
   return true;
 }
 
+function gripCells(reach, cellM) {
+  const cells = (v) => Math.round((v / cellM) * 2) / 2;
+  return { R: reach.R?.map(cells), L: reach.L?.map(cells), hold: reach.hold && holdCells(reach.hold, cellM) };
+}
+
 /**
  * DESDE ARRIBA A PLOMO: quien va sentada en un vehículo o en un bote, quien está acostada, quien nada. Se ve
  * como la ve la cámara del juego cuando está debajo de ella: la coronilla, los hombros, los brazos al manubrio.
@@ -289,8 +301,7 @@ export function paintAvatarSprite(g, profile, o) {
 function paintTop(g, profile, o, seated, act, turns) {
   const base = g.getTransform();
   const cellM = (o.cellM ?? o.heightM / crownRows()) * statureOf(profile), cellPx = cellM * o.ppm;
-  const cells = (v) => Math.round((v / cellM) * 2) / 2;
-  const reach = o.reach ? { R: o.reach.R?.map(cells), L: o.reach.L?.map(cells), hold: o.reach.hold && holdCells(o.reach.hold, cellM) } : null;
+  const reach = o.reach && gripCells(o.reach, cellM);
   const swim = o.arms === "swim";
   const k = swim ? ((Math.floor(turns * SWIM_FRAMES) % SWIM_FRAMES) + SWIM_FRAMES) % SWIM_FRAMES : 0;
   const cut = o.cutM === undefined ? -Infinity : Math.round(o.cutM / cellM);

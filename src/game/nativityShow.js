@@ -279,6 +279,7 @@ function advance(S, dt) {
 export function updateNativityShow(dt) {
   const S = state.nativityShow;
   if (!S) {
+    if (entry && state.parkWalk?.greeting) entry = null;   // primero la bienvenida de Piri: la función queda en su botón
     if (!entry || !canWatch(entry.plan ?? undefined)) return;
     entry.wait -= dt;
     if (entry.wait > 0) return;

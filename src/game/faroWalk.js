@@ -1,8 +1,9 @@
 import { hitsCoastRail } from "./coastRails.js";
 // RECORRER EL FARO A PIE: la explanada con sus malecones, y la torre por dentro hasta el balcón de la linterna.
 import { WORLD2D as W } from "../world2d/index.js";
+import { PIRI } from "../domain/port.js";
 import { SURFACE } from "../domain/vocabulary.generated.js";
-import { DOOR_ANG, FARO, FLOOR_M, faroFloorM, faroRoofM, faroStandsM, inFaro, innerR, towerR } from "../domain/faro.js";
+import { DOOR_ANG, FARO, FLOOR_M, STAIR_RISE, TREAD_OFFSET, faroFloorM, faroRoofM, faroStandsM, inFaro, innerR, towerR } from "../domain/faro.js";
 
 export const FARO_DESTINATION = "faro";
 const ppm = W.PX_PER_M, c = Math.cos(DOOR_ANG), s = Math.sin(DOOR_ANG), B = FARO.base, K = FARO.walk;
@@ -54,7 +55,24 @@ export function faroFooting(x, y, z, body, chair = false) {
   if (!paved(x, y) || !paved(x + EDGE, y) || !paved(x - EDGE, y) || !paved(x, y + EDGE) || !paved(x, y - EDGE)) return false;   // la baranda
   return !hitsCoastRail(x, y, body + 0.14) && !headAt(x, y, () => (K.benchRM + body) * ppm);
 }
-export const faroDistanceM = (x, y) => { const f = spot(); return f ? Math.max(0, Math.hypot(x - f.x, y - f.y) / ppm - K.plazaM) : Infinity; };
+// La oferta acompaña el malecón hasta el último cajón de la bahía.
+// Se mide contra la franja entre el faro y el parqueo, sin extender un
+// círculo grande sobre el resto de La Punta.
+export function faroDistanceM(x, y) {
+  const f = spot();
+  if (!f) return Infinity;
+  const dx = x - f.x, dy = y - f.y;
+  let d = Math.hypot(dx, dy);
+  const ring = W.PUNTA?.bays?.find(b => b.id === "bahia_faro")?.ring;
+  if (ring && d <= K.reachM * ppm) {
+    for (let i = 0; i < ring.length; i += 2) {
+      const u = ring[i] - f.x, v = ring[i + 1] - f.y;
+      const k = Math.max(0, Math.min(1, (dx * u + dy * v) / (u * u + v * v || 1)));
+      d = Math.min(d, Math.hypot(dx - u * k, dy - v * k));
+    }
+  }
+  return Math.max(0, d / ppm - K.plazaM);
+}
 /** Cuánto está abierta la puerta para quien camina en `at`: se abre al acercarse. */
 export function faroDoor(at, z) {
   if (!at) return 0;
@@ -74,6 +92,13 @@ export function stairFrame(walk) {
   return { z, r: Math.hypot(u, v), a: Math.atan2(v, u) + DOOR_ANG };
 }
 
+export function faroSteps(walk) {
+  const step = stairFrame(walk);
+  if (!step) return null;
+  return { index: step.z / STAIR_RISE - .5, rise: STAIR_RISE, offset: TREAD_OFFSET,
+    run: step.r * 2 * Math.PI / FARO.stairs.stepsPerTurn, direction: Math.sin(walk.actor.ang - step.a) };
+}
+
 /** Desde atrás sobre la misma vuelta del caracol. La cuerda entre ojo y
  *  espalda no corta el eje y la cámara pasa por el hueco del último tramo. */
 export function stairPose(walk, top, zoom) {
@@ -91,4 +116,41 @@ export function stairPose(walk, top, zoom) {
   const d = Math.hypot(actor.x - x, actor.y - y) / ppm;
   const aim = Math.atan2(h + top - eyeZ, d) * 0.55 + Math.atan2(h - eyeZ, d) * 0.45;
   return { eye: [x, y, eyeZ], aim: [actor.x, actor.y, eyeZ + d * Math.tan(aim)], up: [0, 0, 1], fovDeg: 80, free: 1 };
+}
+
+// Tanto la foto del jugador como el diálogo de Piri se sitúan fuera de la linterna.
+export function balconyPortrait() {
+  // A medio tramo entre dos postes de la baranda para que el retrato quede despejado.
+  const angle = FARO.lantern.exitDeg * Math.PI / 180 + Math.PI / 16;
+  const r = FARO.lantern.rM + .55;
+  const [x, y] = fromFaro(Math.cos(angle) * r, Math.sin(angle) * r);
+  const z = level() + FLOOR_M;
+  return { x, y, ang: angle + DOOR_ANG, z, floor: z - W.groundZAt(x, y) };
+}
+
+export function inviteToDrive(walk) {
+  walk.host = { ...PIRI, ...balconyPortrait(), ph: 0 };
+  walk.greeting = "drive";
+}
+
+// La explanada en el eje de la puerta. Comprobar también el camino a la
+// entrada para no colocar a nadie detrás de una banca ni sobre la baranda.
+export async function welcomeEntrance() {
+  const f = spot();
+  if (!f) return null;
+  await W.ready(f.x, f.y, 1600, 1200);
+  const clear = (u, v) => faroFooting(...fromFaro(u, v), level(), 0.58, true);
+  for (const start of [16, 14, 12, 10]) {
+    for (const side of [1, -1]) {
+      const v = side * 1.1;
+      if (!clear(start - 1, -v)) continue;
+      let pass = true;
+      for (let u = start; u >= 6; u -= 0.5) if (!clear(u, v)) { pass = false; break; }
+      if (!pass) continue;
+      const [x, y] = fromFaro(start, v), [hx, hy] = fromFaro(start - 1, -v);
+      return { x, y, angle: DOOR_ANG + Math.PI,
+        host: { ...PIRI, x: hx, y: hy, ph: 0, ang: DOOR_ANG } };
+    }
+  }
+  return null;
 }

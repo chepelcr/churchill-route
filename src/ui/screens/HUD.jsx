@@ -9,6 +9,7 @@ import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
+import TutorialOverlay from "../TutorialOverlay.jsx";
 import Scoreboard from "../Scoreboard.jsx";
 import { scoreboard } from "../../game/matches.js";
 import HUD_ART from "../../assets/hud.json";
@@ -174,7 +175,7 @@ export default function HUD({ onPause, onPenalties }) {
           <span className="pct">{Math.round((1 - meltPct) * 100)}{t(`hud.keep.${spoil}`)}</span>
         </div>
         <div className="bar"><div className="fill" style={{ width: `${meltPct * 100}%` }}></div></div>
-        <div className="quip">{quip} <span style={{ opacity: 0.5 }}>· {customerLine(s.carrying.customer, s.carrying.product)}</span></div>
+        {!s.tutorial && <div className="quip">{quip} <span style={{ opacity: 0.5 }}>· {customerLine(s.carrying.customer, s.carrying.product)}</span></div>}
       </div>
     ),
   };
@@ -186,8 +187,8 @@ export default function HUD({ onPause, onPenalties }) {
     canPause: !!onPause,
     debugOn: !!debug,
     // a pie no: el cartel del barrio es un botón en el medio de la pantalla y se comía el arrastre de la cámara
-    hasToast: !parkLeisure && !!toast && (toastOpacity > 0 || dismissing?.kind === "toast"),
-    hasTip: !!visibleTip,
+    hasToast: !s.tutorial && !parkLeisure && !!toast && (toastOpacity > 0 || dismissing?.kind === "toast"),
+    hasTip: !s.tutorial && !!visibleTip,
     carrying: !!s.carrying,
     hasMatch: !!s.match?.match, showDistrict: !parkLeisure && !s.match?.match,
     penaltyOffer: !!s.penaltyOffer && !!onPenalties,
@@ -212,10 +213,11 @@ export default function HUD({ onPause, onPenalties }) {
   }, []);
 
   return (
-    <div className="ui-layer" ref={layer}>
+    <div className="ui-layer" ref={layer} data-tutorial={!!s.tutorial}>
       <div className="hud-top">{slot("top")}</div>
       {slot("tools")}
       {slot("overlay")}
+      {s.tutorial && !s.carrying && <TutorialOverlay/>}
     </div>
   );
 }

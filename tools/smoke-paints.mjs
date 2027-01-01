@@ -93,7 +93,7 @@ try {
   assert.equal((await wallet()).coins, 1000 - PREMIUM.jeep.find(p => p.id === "volcan").price);
   assert.equal((await wallet()).colors.jeep, "volcan_jeep");
   await click(".store-page .page-head .btn");
-  await click(".modes .mode");
+  await click('[data-mode="story"]');
   await click(".stage-carousel .hero-play");
   await page.locator(".vehicle-picker .dot").nth(Object.keys(VEHICLES).indexOf("jeep")).click();
   await click(".picker-veh .hero-play");

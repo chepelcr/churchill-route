@@ -7,25 +7,26 @@ import { iap } from "../../monetize/iap.js";
 import { tuning } from "../../game/tuning.js";
 import Icon from "../Icon.jsx";
 import Slots from "../Slots.jsx";
+import { BookSheet, useBookBack } from "../Port.jsx";
+import { SpeedControl, ZoomControl } from "../DriveTuning.jsx";
 import CategoryBar from "../CategoryBar.jsx";
 
 // LAS PESTAÑAS SON LAS REGIONES DE `screens.json`, en este orden. La barra es esqueleto de la página (la misma de la
 // tienda y el garaje); qué fila va en cuál lo dice el registro.
 const TABS = ["sound", "graphics", "game", "account"];
 
-// App config — a FULL-SCREEN page (edge to edge): language, volume/mute,
+// Hoja completa del pasaporte: language, volume/mute,
 // music + effects volumes and the radio station,
-// remove-ads purchase, tutorial replay, supporters, progress reset.
-export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
+// remove-ads purchase, supporters, progress reset.
+export default function SettingsScreen({ onBack, onSupporters }) {
   const t = useT();
+  useBookBack(onBack);
   const [muted, setMuted] = useState(sfx.muted);
   const [vol, setVol] = useState(Math.round(sfx.volume * 100));
   const [musicVol, setMusicVol] = useState(Math.round(sfx.musicVolume * 100));
   const [sfxVol, setSfxVol] = useState(Math.round(sfx.sfxVolume * 100));
   const [station, setStation] = useState(sfx.station);
-  const [spd, setSpd] = useState(Math.round(tuning.speed * 100));
   const [touchDrive, setTouchDrive] = useState(tuning.touchDrive);
-  const [zoom, setZoom] = useState(Math.round(tuning.zoom * 100));
   const [poi, setPoi] = useState(tuning.poiNames);
   const [res, setRes] = useState(tuning.resolutionLevel());
   const [fps, setFps] = useState(tuning.frameRateCap());
@@ -115,17 +116,8 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
         </div>
       </div>
     ),
-    speed: () => (
-      <div className="set-row">
-        <span className="set-lbl">{t("settings.speed")}</span>
-        <div className="vol-wrap">
-          <input type="range" min="70" max="120" step="5" value={spd}
-            onChange={(e) => { const v = +e.target.value; setSpd(v); tuning.setSpeed(v / 100); }}
-            aria-label={t("settings.speed")} />
-          <span className="vol-pct">{spd}%</span>
-        </div>
-      </div>
-    ),
+    speed: () => <SpeedControl/>,
+    zoom: () => <ZoomControl/>,
     touchDrive: () => Game.driveControl() !== "keys" && (
       <div className="set-row">
         <span className="set-lbl" id="touch-drive-label">{t("settings.touchDrive")}</span>
@@ -137,17 +129,6 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
               {t(`settings.touchDrive.${mode}`)}
             </button>
           ))}
-        </div>
-      </div>
-    ),
-    zoom: () => (
-      <div className="set-row">
-        <span className="set-lbl">{t("settings.zoom")}</span>
-        <div className="vol-wrap">
-          <input type="range" min="60" max="140" step="10" value={zoom}
-            onChange={(e) => { const v = +e.target.value; setZoom(v); tuning.setZoom(v / 100); }}
-            aria-label={t("settings.zoom")} />
-          <span className="vol-pct">{zoom}%</span>
         </div>
       </div>
     ),
@@ -219,12 +200,6 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
         </div>
       </div>
     ),
-    tutorial: () => (
-      <div className="set-row">
-        <span className="set-lbl">{t("mode.tutorial")}</span>
-        <button className="btn secondary" onClick={onTutorial}>{t("settings.tutorial")}</button>
-      </div>
-    ),
     supporters: () => (
       <div className="set-row">
         <span className="set-lbl">{t("settings.supporters")}</span>
@@ -260,7 +235,7 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
   const slot = (region) => <Slots screen={UI_SCREEN.SETTINGS} region={region} ctx={ctx} slots={SLOTS} />;
 
   return (
-    <div className="page-card">
+    <BookSheet className="settings-page">
       <div className="page-head">
         <button className="btn secondary" onClick={onBack}>{t("settings.back")}</button>
         <h1 className="title-main page-title">{t("settings.title")}</h1>
@@ -269,13 +244,13 @@ export default function SettingsScreen({ onBack, onTutorial, onSupporters }) {
 
       <CategoryBar prefix="settings" label={t("settings.title")} active={tab} onChange={setTab}
         tabs={TABS.map((id) => ({ id, label: t(`settings.tab.${id}`) }))} />
-      <div className="page-body scrolly">
+      <div className="page-body scrolly" key={tab}>
         <div className="center-stack">
           <div key={tab} className="settings-rows" id="settings-panel" role="tabpanel" aria-labelledby={"settings-tab-" + tab}>
             {slot(tab)}
           </div>
         </div>
       </div>
-    </div>
+    </BookSheet>
   );
 }

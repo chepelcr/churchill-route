@@ -2,10 +2,13 @@ import React, { useState } from "react";
 import { useT } from "../../i18n/index.js";
 import { UI_SCREEN } from "../../domain/vocabulary.generated.js";
 import { sfx } from "../../game/audio.js";
+import { PIRI } from "../../domain/port.js";
+import { lookFor } from "../../avatar/people.js";
+import { AvatarHead } from "../avatar/PixelAvatar.jsx";
 import Slots from "../Slots.jsx";
 
 // First-run lore intro: three short story beats over the live attract world,
-// then straight into the tutorial. Shown once (localStorage); the last slide
+// then the profile and the lighthouse. Shown once (localStorage); the last slide
 // carries the one non-intrusive "you can support this" line.
 const SEEN_KEY = "churchill_intro_seen_v1";
 export function introSeen() {
@@ -47,8 +50,6 @@ export default function IntroScreen({ onDone }) {
         ))}
       </div>
     ),
-    // No skip: the lore is three short beats and it's the only place the game
-    // explains itself — blowing through it left players lost.
     next: () => (
       <button className="btn gold" onClick={next}>{last ? t("intro.go") : t("intro.next")}</button>
     ),
@@ -61,14 +62,20 @@ export default function IntroScreen({ onDone }) {
   return (
     <div className="page-card intro-page">
       <div className="page-head" style={{ justifyContent: "center" }}>
-        <span className="title-pill"><span className="dot"></span>{t("title.pill")}</span>
+        <span className="title-pill intro-host">
+          <AvatarHead profile={lookFor("puerto", PIRI.seed)} size={54}/>
+          {t("port.host")}
+        </span>
       </div>
       <div className="page-body">
         <div className={"intro-slide" + (leaving ? " leave" : "")} key={slide}>
           {slot("slide")}
         </div>
         {slot("main")}
-        <div className="btn-row" style={{ marginTop: 6 }}>{slot("actions")}</div>
+        <div className="btn-row" style={{ marginTop: 6 }}>
+          {!last && <button className="btn secondary" onClick={finish}>{t("intro.skip")}</button>}
+          {slot("actions")}
+        </div>
       </div>
     </div>
   );

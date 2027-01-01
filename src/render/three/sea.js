@@ -100,6 +100,10 @@ export function createSea(scene, renderer, applyLamps) {
     for (const p of pools()) { const on = p.x1 > x0 - far && p.x0 < x1 + far && p.y1 > y0 - far && p.y0 < y1 + far && W.tileResident(p.x0, p.y0), b = baths.get(p); if (on && !b) { const made = buildPool(p, applyLamps); baths.set(p, made); scene.add(made.group, made.water); } else if (!on && b) { b.group.removeFromParent(); b.water.removeFromParent(); b.free(); baths.delete(p); } }
   }
   const all = () => [...[...sheets.values()].map((s) => s.mesh), ...[...baths.values()].map((b) => b.water)];
+  function show(on) {
+    for (const o of all()) o.visible = on;
+    for (const b of baths.values()) b.group.visible = on;
+  }
   return {
     /** ¿Hay mar a menos de `m` metros de este punto? */
     near(x, y, m) { const r = m * ppm, v = { x0: x - r, y0: y - r, x1: x + r, y1: y + r }; for (const s of sheets.values()) if (s.wetIn(v)) return true; return false; },
@@ -107,12 +111,14 @@ export function createSea(scene, renderer, applyLamps) {
     levelAt: (x, y) => waterLevel(W.groundZAt(x, y)) + tideNow(),
     /** Con la cámara abajo: las láminas de lo que alcanza a verse. */
     update(x, y, rangeM, t, horizon) { tint(t, horizon); U.uFlat.value = 0; resident(x - rangeM * ppm, y - rangeM * ppm, x + rangeM * ppm, y + rangeM * ppm); },
-    show(on) { for (const o of all()) o.visible = on; for (const b of baths.values()) b.group.visible = on; },
+    show,
     /** En el mapa: dibuja el agua sola, a plomo sobre lo que encuadra `frame`, y devuelve su lienzo (vale hasta el próximo dibujo). */
     paintOnMap(frame, t, k = 1) {
       tint(t, null); const v = frame.view; resident(v.x0, v.y0, v.x1, v.y1, 2);
       const hit = (p) => p.x1 > v.x0 && p.x0 < v.x1 && p.y1 > v.y0 && p.y0 < v.y1, list = [...[...sheets.values()].filter((s) => s.wetIn(v)).map((s) => s.mesh), ...[...baths.values()].filter((b) => hit(b.p)).map((b) => b.water)];
-      for (const o of all()) o.visible = false; if (!list.length) return null;
+      // resident() también puede haber creado fondos y paredes en este cuadro.
+      show(false);
+      if (!list.length) return null;
       const w = frame.worldWidth / ppm, h = frame.worldHeight / ppm;
       Object.assign(top, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 }); top.updateProjectionMatrix();
       top.position.set(frame.x / ppm, 2000, frame.y / ppm); top.up.set(Math.sin(frame.rotation || 0), 0, -Math.cos(frame.rotation || 0)); top.lookAt(frame.x / ppm, 0, frame.y / ppm);

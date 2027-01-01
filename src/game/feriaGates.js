@@ -54,6 +54,27 @@ export function wayAround(V, rM, from, goal, clearM, ok = () => true) {
 // centro del juego hacia la puerta; `wM` el largo; `own` si el juego ya trae su piso y sólo hace falta la escalera; 
 // si son dos, una a cada lado del juego (`twin`: se sube por una punta y se baja por la otra); `ring` si le da toda la vuelta; `stepM` la grada redonda; `bridge` si se sale por un puente; `doorX` dónde queda la puerta del carro; en `gates`, `outZ` es el alto de la salida si no es el del tablado y `isle`, que sus portones son los de madera de la isla, `c2d/isleGate.js`). La escalera baja derecho hacia cada puerta.
 const S = GATE.stairs;
+const flights = new WeakMap();
+// En el andén la altura de la ruta es continua. Los pies pisan las tablas
+// horizontales de stairs() en feriaGates, también en la escalera del puente.
+export function gateSteps(V, u, v, h, yaw) {
+  if (!V?.landing || V.landing.stepM) return null;
+  if (!flights.has(V)) {
+    const all = ["in", "out"].map(key => landingOf(V, key));
+    if (V.landing.bridge) all.push(bridgeOf(V).up);
+    flights.set(V, all.filter(L => L.n > 1));
+  }
+  for (const L of flights.get(V)) {
+    const [a, b] = L.g.n, across = v * a - u * b;
+    if (Math.abs((L.twin ? Math.abs(across) - twinV(V) : across - L.x)) > S.wM / 2) continue;
+    const index = L.n - .5 + (L.top - u * a - v * b) / S.runM;
+    if (index <= 0 || index >= L.n) continue;
+    const rise = L.h / L.n, z0 = (V.standZ || 0) + (L.z0 || 0) + (L.key === "out" ? V.gates.outZ || 0 : 0);
+    return { index, rise, run: S.runM, offset: z0 + index * rise - h,
+      direction: -a * Math.cos(yaw) - b * Math.sin(yaw) };
+  }
+  return null;
+}
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 /** La de la puerta `key`: su marco y sus medidas. `at(x, r, z)`: un punto a `x` de lado y `r` hacia la puerta. */
 export function landingOf(V, key) {
@@ -89,7 +110,14 @@ export function climb(V, key, outM, side = 1) {
   const L = landingOf(V, key), r = dot(L.g.p, L.g.n);
   // dos plataformas: de la puerta, en diagonal, a la escalera de la suya (`side`: 1 hacia +v)
   if (L.twin) { const x = side * L.s[1] * twinV(V), q = Math.sign(x) * 0.42; return [L.at(q, r + outM), L.at(q, r - GATE_CLEAR), L.at(x, L.foot + 0.9), L.at(x, L.foot + 0.05), L.at(x, L.top - 0.1, L.h)]; }
-  return [L.at(L.x, r + outM), ...(!L.h || r - 0.6 > L.foot ? [L.at(L.x, r - 0.5)] : []), ...(L.h ? [L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - (L.own ? 1.1 : 0.1), L.h)] : []), ...(L.bridge && key === "out" ? bridgeOf(V).walk : [])];
+  const path = [L.at(L.x, r + outM)];
+  if (!L.h || r - 0.6 > L.foot) path.push(L.at(L.x, r - 0.5));
+  if (L.h) {
+    path.push(L.at(L.x, L.foot + 0.05), L.at(L.x, L.top - 0.1, L.h));
+    if (L.own) path.push(L.at(L.x, L.top - 1.1, L.h));
+  }
+  if (L.bridge && key === "out") path.push(...bridgeOf(V).walk);
+  return path;
 }
 /** DÓNDE ESPERA LA FILA de la puerta de entrada, de la primera persona hacia atrás: a lo largo de la cerca, y doblándose hacia
  *  afuera cada `rowN` personas. Nunca le tapa el paso a la salida. */

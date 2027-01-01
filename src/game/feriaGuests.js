@@ -140,16 +140,16 @@ function doors(f, M, also = {}) {
   for (const key of ["in", "out"]) if (also[key]) gate(also[key], key);
   for (const m of f.movers) {
     gate(m.ride, m.dir);
-    if (m.dir === "in" ? m.k < 0.6 : m.k > 0 || m.leg.step < 3) setDoor(m.ride, M, m.dir, m.seat);
+    if (m.dir === "in" || m.k > 0 || m.leg.step < 3) setDoor(m.ride, M, m.dir, m.seat);
   }
   if (!you || you.seat == null) return;
-  const { ride, stage } = you, inward = (stage === "walk" || stage === "enter" || (stage === "board" && you.k < 0.6));
+  const { ride, stage } = you, inward = stage === "walk" || stage === "enter" || (stage === "board" && you.k < 1);
   if (inward) { gate(ride, "in"); setDoor(ride, M, "in", you.seat); }
   if (stage === "leave" || (stage === "away" && you.leg.step < 3) || (ends(you) && M.docked)) setDoor(ride, M, "out", you.seat);
   if (stage === "leave" || stage === "away" || (ends(you) && M.docked)) { gate(ride, "out"); }
 }
 const closed = (M) => Object.values(M.doors || {}).every((d) => d.k <= 0) && ["in", "topin"].every((k) => gateK(M, k) <= 0);
-const wide = (M, ride, key) => gateK(M, gateKey(ride, key)) > 0.85;
+const wide = (M, ride, key) => gateK(M, gateKey(ride, key)) >= 0.99;
 function roll(f, M) { const you = f.you; release(M); if (aboard(you)) you.rolling = M.held = true; M.rest = 1e9; f.at = "run"; f.t = 0; f.rides++; }
 
 // ── UNA TANDA: todos abajo, todos arriba ──

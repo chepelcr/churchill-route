@@ -89,10 +89,6 @@ function walkAlong(path, d) {
   return { at: path.at(-1), dir: [1, 0] };
 }
 
-let lastPainted = 0;
-/** Cuánta gente se pintó la última vez (para la prueba del túnel). */
-export const interiorStaffPainted = () => lastPainted;
-
 /**
  * Pinta lo de adentro del cuerpo `bodyName` parado en `pose` (`bodyGeometry.lotBodyPose`): el mobiliario y su
  * gente, sobre el lienzo de siempre. Devuelve cuánta gente pintó.
@@ -144,7 +140,6 @@ export function paintInterior(bodyName, pose, tSeconds = lastT / 1000) {
     paintPerson3d({ x, y, ang: pose.ang + face, hue: L.hue ?? 40 * i, ph, scale: k }, look);
     n++;
   });
-  lastPainted = n;
   if (typeof window !== "undefined" && window.__veilProbe) window.__veilProbe({ interior: n });
   return n;
 }

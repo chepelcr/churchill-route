@@ -356,8 +356,9 @@ await page.locator(".modes .mode").first().waitFor({ timeout: 40000 }); await pa
 await click('[data-mode="explore"]', 0);
 await page.waitForTimeout(700);
 const realms = await count(".modes .mode");
-// los penales y la feria siempre; el Faro y la villa, en su temporada
-if (realms !== 2 + await count('[data-realm="villa"]') + await count('[data-realm="faro"]')) fail(`realmpick: tarjetas inesperadas ${realms}`);
+// los penales y la feria siempre; la villa, en su temporada
+if (await count('[data-realm="faro"]')) fail("realmpick: el Faro de Año Nuevo se ofrece en Historia");
+if (realms !== 2 + await count('[data-realm="villa"]')) fail(`realmpick: tarjetas inesperadas ${realms}`);
 report.push("realmpick");
 if (await count('[data-realm="estero"]')) fail("realmpick: el estero está guardado y sale igual");
 // el estero está guardado (`progression.json → water`): se recorre con `?estero`, para que siga dibujando

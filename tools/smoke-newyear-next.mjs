@@ -3,7 +3,7 @@
 // Contra un build de ensayo (`GITHUB_REF=refs/heads/development`, `?ano`). Salta la función y toca cada camino que se ofrece: la fiesta de la
 // feria (con la gente bailando cumbia, suelta y en pareja), quedarse a pie en la explanada, o escoger vehículo y manejar.
 // `reyes` y `despues` entran a la feria por su código, sin ensayo y con la fecha puesta: el 5 de enero todavía se baila la fiesta; el 8, la pista vuelve a
-// lo de siempre. Ningún aviso sale en la portada: a la función se entra por la tarjeta del Faro en Recorrer. Sirven también contra el build de producción.
+// lo de siempre. Ningún aviso sale en la portada: a la función se entra desde Historia en la explanada del Faro. Sirven también contra el build de producción.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
@@ -44,7 +44,14 @@ async function go(way) {
   await until("la portada, sin avisos", (s) => s.screen === "title", 200);
   for (let i = 0; i < 8; i++) assert.ok(!(await until("", () => true)).invite, "la portada no invita");
   // (la pantalla de la prueba es diminuta, para que pinte rápido: las tarjetas quedan por fuera)
-  for (const card of ['[data-mode="explore"]', '[data-realm="faro"]']) await page.locator(card).dispatchEvent("click");
+  await page.locator('[data-mode="explore"]').dispatchEvent("click");
+  await until("Recorrer", (s) => s.screen === "realmpick");
+  assert.equal(await page.locator('[data-realm="faro"]').count(), 0);
+  await page.locator(".page-head .btn").first().dispatchEvent("click");
+  await until("Inicio", (s) => s.screen === "title");
+  await page.locator('[data-mode="city"]').dispatchEvent("click");
+  await until("Historia en el Faro", (s) => s.place === "faro" && s.walking && !s.arriving);
+  await page.locator('[data-show="ano"]').dispatchEvent("click");
   await until("la función", (s) => s.phase === "show", 200);
   // con el reloj de mentira un botón que entra animado nunca se queda quieto, y `click()` lo espera para siempre: el toque va como evento
   await page.locator(".nativity-skip").dispatchEvent("click");
@@ -68,14 +75,14 @@ async function go(way) {
     if (process.env.FOTO) await page.screenshot({ path: `${process.env.FOTO}-feria.png` });
     // la pista sigue a la canción: a lo largo del set salen todos los ritmos
     const heard = new Set();
-    for (let song = 0; song < 7 && heard.size < 4; song++) {
+    for (let song = 0; song < 9 && heard.size < 3; song++) {
       await page.clock.fastForward(105_000);
       for (let i = 0; i < 12; i++) await page.clock.fastForward(150);
       const now = await page.evaluate(() => [...new Set(Game.pools().pedestrians.filter((p) => p.feriaGuest && p.dance).map((p) => p.dance.match(/^[a-z]+/)[0]))]);
       const fresh = now.filter((d) => !heard.has(d)); now.forEach((d) => heard.add(d)); console.log("     ritmos:", now.join(", "));
       if (process.env.FOTO && fresh.length) await page.screenshot({ path: `${process.env.FOTO}-${fresh[0]}.png` });
     }
-    assert.equal(heard.size, 4, `se bailan los cuatro ritmos: ${[...heard]}`);
+    assert.deepEqual(heard, new Set(["cumbia", "tambito", "punta"]), "se bailan los tres ritmos del Faro");
   }
   assert.deepEqual(errors, []);
   await page.close();

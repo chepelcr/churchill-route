@@ -161,6 +161,16 @@ const PLAY = {
   },
 };
 
+/** El mismo puesto para el músico y para los láseres, incluida la altura de la grada. */
+export function bandSpot(V, P, topM) {
+  const B = V.band, c0 = topM / crownRows(), look = lookOfPlayer(B, P), c = c0 * statureOf(look);
+  const body = bodyOf(modelFor(look), BONES), turn = Math.PI / 2 + (P.turnDeg || 0) * Math.PI / 180;
+  const [u0, v0] = P.plays === "marimba" ? [B.marimbaM[0] - P.zone * MARIMBA.zoneC * c0, B.marimbaM[1] - MARIMBA.frontC * c0] : P.atM;
+  const off = FLOOR.has(P.plays) ? max(0, body.front - MEDIUM.front) * c : 0;
+  const z = V.deckM + B.risers.reduce((h, r) => (abs(v0 - r.atM[1]) <= r.sizeM[1] / 2 && abs(u0 - r.atM[0]) <= r.sizeM[0] / 2 ? max(h, r.sizeM[2]) : h), 0);
+  return { look, body, turn, c, u0, v0, u: u0 - cos(turn) * off, v: v0 - sin(turn) * off, z, height: c * crownRows() };
+}
+
 /** LA ORQUESTA. `still`: las gradas, que no cambian; `live`: los músicos. `beat`: lo que suena (`game/bandParts.js → bandBeat`); `n`, cuántos tocan. */
 export function bandStage(R, { V, crew, beat, n, topM, part = null }) {
   const B = V.band, H = V.deckM, K = B.inks, still = part !== "live", live = part !== "still", mesh = isMesh(R), c0 = topM / crownRows();
@@ -171,7 +181,6 @@ export function bandStage(R, { V, crew, beat, n, topM, part = null }) {
     if (mesh) for (let i = 1; i < 5; i++) R.line([[u - w / 2 + 0.15, v - d / 2 + d * i / 5, H + h + 0.008], [u + w / 2 - 0.15, v - d / 2 + d * i / 5, H + h + 0.008]], 0.035, K.riserSide);
   });
   if (!live) return;
-  const zOf = (v, u) => H + B.risers.reduce((h, r) => (abs(v - r.atM[1]) <= r.sizeM[1] / 2 && abs(u - r.atM[0]) <= r.sizeM[0] / 2 ? max(h, r.sizeM[2]) : h), 0);
   const crowd = playersOf(B, n), face = Math.PI / 2; let ahead = mesh && !R.shadow && beat.next;
   // `put`: una pieza en el marco `F` (celdas) de quien está en `M`; `.line`, un trazo suelto (una correa). Desde arriba, en el lienzo, sólo su bulto
   const putIn = (M) => {
@@ -179,7 +188,6 @@ export function bandStage(R, { V, crew, beat, n, topM, part = null }) {
     fn.line = (pts, w, ink) => { if (mesh) R.at(M.p[2] + 1, () => R.line(pts.map((p) => put(M, p)), w * k, K[ink])); };
     return fn;
   };
-  const post = (P) => (P.plays === "marimba" ? [B.marimbaM[0] - P.zone * MARIMBA.zoneC * c0, B.marimbaM[1] - MARIMBA.frontC * c0] : P.atM);
   if (crowd.some((P) => P.plays === "marimba")) {
     const [u, v] = B.marimbaM, M = standing([u, v - MARIMBA.frontC * c0, H], face, c0);
     if (R.shadow) R.at(H + 1, () => R.box(u, v + 8 * c0, H, H + MARIMBA.topC * c0, KEYS.half * 2 * c0, 14 * c0, K.woodDark));
@@ -187,9 +195,7 @@ export function bandStage(R, { V, crew, beat, n, topM, part = null }) {
     else R.at(H + 1, () => I.marimbaFlat(R, K, M, MARIMBA, KEYS));
   }
   for (const P of crowd) {
-    const look = lookOfPlayer(B, P), c = c0 * statureOf(look), body = bodyOf(modelFor(look), BONES), k = c0 / c, kind = PLAY[P.plays], turn = face + (P.turnDeg || 0) * Math.PI / 180;
-    // lo que se para en el piso está donde está: quien lo toca se echa para atrás lo que mida su barriga
-    const [u0, v0] = post(P), off = FLOOR.has(P.plays) ? max(0, body.front - MEDIUM.front) * c : 0, u = u0 - cos(turn) * off, v = v0 - sin(turn) * off, z = zOf(v0, u0);
+    const { look, c, body, turn, u0, v0, u, v, z } = bandSpot(V, P, topM), k = c0 / c, kind = PLAY[P.plays];
     if (R.shadow) { R.at(z + 1, () => R.box(u, v, z, z + 38 * c, 13 * c, 8 * c, K.ebony)); continue; }
     const M = standing([u, v, z], turn, c), F0 = standing([u0, v0, z], turn, c0);
     if (!mesh) { flat(R, K, crew, P, { at: beat.at, bpm: beat.bpm, body, look, drum: modelFor(look)?.drum, c, k, zone: P.zone, who: { off: P.off || 0, sway: beat.sway ?? 1 } }, M, F0, look, turn); continue; }

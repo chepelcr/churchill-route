@@ -347,7 +347,7 @@ class RadioTests(unittest.TestCase):
 
     def test_the_stage_orchestra_has_the_papers_of_every_song(self):
         """La orquesta de la tarima toca lo que suena: cada canción suya viaja con sus notas, al tempo y del largo de su grabación, y todo
-        músico lee algo de ese papel en alguna. «El Año Viejo» es del Faro: no tiene papeles en la feria."""
+        músico lee algo de ese papel en alguna. El repertorio es el del Faro, incluida la anacrusa de «El Año Viejo»."""
         dj = self.doc["voices"]["dj"]
         songs = {s["id"]: s for s in dj["party"]["songs"] + self.doc["radio"]["songs"]}
         with open(os.path.join(ROOT, "src", "content", "simulation.json"), encoding="utf-8") as fh:
@@ -356,7 +356,8 @@ class RadioTests(unittest.TestCase):
             players = json.load(fh)["dj"]["view3d"]["band"]["players"]
         names = dj["orchestra"]["playlist"]
         self.assertEqual(len(set(names)), len(names))
-        self.assertNotIn("el_ano_viejo", names)
+        self.assertEqual(names, self.doc["villa"]["faro"]["playlist"])
+        self.assertEqual(names[0], "el_ano_viejo")
         self.assertGreater(dj["orchestra"]["restS"], 0)
         reads = {p["id"]: p.get("reads") or list(p["pieces"].values()) for p in players}
         idle = set(reads)
@@ -367,7 +368,11 @@ class RadioTests(unittest.TestCase):
                 paper = json.load(fh)
             bars = song.get("bars") or sum(p["bars"] for p in song["arrangement"])
             self.assertEqual(paper["bpm"], song.get("bpm", dj["bpm"]), name)
-            self.assertTrue(0 <= paper["beats"] - bars * 4 <= 16, f"{name}: {paper['beats']} golpes de papel, {bars * 4} de canción")
+            if name == "el_ano_viejo":
+                # La grabación deja sonar la cola. El papel empieza en la anacrusa, 12 ms antes del ataque.
+                self.assertAlmostEqual(paper["beats"], (bars - 2) * 4 + song["pickup"] + .012 * song["bpm"] / 60)
+            else:
+                self.assertEqual(paper["beats"], bars * 4, name)
             self.assertTrue(all(len(part) % 3 == 0 for part in paper["parts"].values()), name)
             busy = {p for p, rs in reads.items() if any(set(r) & set(paper["parts"]) for r in rs)}
             self.assertGreaterEqual(len(busy), 8, f"{name}: sólo tocan {sorted(busy)}")

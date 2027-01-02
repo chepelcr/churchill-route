@@ -7,11 +7,11 @@ import assert from "node:assert/strict";
 import { inHead } from "./lib/clearHead.mjs";
 import { clashes } from "./lib/bandClash.mjs";
 import { songAt, songBars } from "../src/audio/djSet.js";
-import { KEYS, KIT, MARIMBA, between, partOf } from "../src/domain/band.js";
+import { KEYS, KIT, MARIMBA, bandSway, between, partOf } from "../src/domain/band.js";
 import AUDIO from "../src/assets/audio.json" with { type: "json" };
 
 const DJ = AUDIO.voices.dj, all = [...DJ.party.songs, ...AUDIO.radio.songs], song = (id) => all.find((s) => s.id === id), far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
-const LIST = DJ.orchestra.playlist.map(song), books = new Map(LIST.map((s) => [s.id, papersOf(s.recording)]));
+const LIST = DJ.orchestra.playlist.map(song), books = new Map(all.map((s) => [s.id, papersOf(s.recording)]));
 
 test("cada canción de la tarima trae los papeles de su grabación, al mismo tempo y del mismo largo", () => {
   for (const s of LIST) {
@@ -105,18 +105,19 @@ test("nadie atraviesa su instrumento: ni los brazos, ni el tronco, ni las pierna
   }
 });
 
-test("de una canción a la otra nadie brinca: la pose con que termina una es la pose con que empieza la otra", () => {
-  const dj = { ...DJ, songs: LIST, restS: DJ.orchestra.restS }, then = new Map(), bpm = (s) => s.bpm || DJ.bpm; let worst = 0, mixes = 0;
-  for (let s = 0; then.size < LIST.length; s += 20) { const q = songAt(dj, s); then.set(q.song, q.then); }
-  for (const A of LIST) {
+for (const songs of [LIST, [song("guacharaca"), song("zancada")]]) test("sin saltos de pose entre canciones " + (songs === LIST ? "del Faro" : "mezcladas"), () => {
+  const dj = { ...DJ, songs, restS: DJ.orchestra.restS }, then = new Map(), bpm = (s) => s.bpm || DJ.bpm; let worst = 0, mixes = 0;
+  for (let s = 0; then.size < songs.length; s += 20) { const q = songAt(dj, s); then.set(q.song, q.then); }
+  for (const A of songs) {
     const N = then.get(A), B = N.song, k = bpm(A) / bpm(B), pa = books.get(A.id), pb = books.get(B.id), end = songBars(A) * 4 + N.rest; mixes += !!N.mix;
     const from = between(pa, null, { papers: pb, at: N.at, k }), to = between(pb, { papers: pa, at: -N.at / k, k: 1 / k }, null);
     for (const p of BAND.players) {
-      const a = poseOf(p, from, end), b = poseOf(p, to, (end - N.at) / k), d = Math.max(...["R", "L"].map((h) => far(a.hands[h].target, b.hands[h].target)));
+      const at = (end - N.at) / k;
+      const a = poseOf(p, from, end, bandSway(end, N.rest, bpm(A))), b = poseOf(p, to, at, bandSway(at, 0, bpm(B))), d = Math.max(...["R", "L"].map((h) => far(a.hands[h].target, b.hands[h].target)));
       worst = Math.max(worst, d); assert.ok(d < 0.6, `${p.id}: de ${A.id} a ${B.id} la mano brinca ${d.toFixed(2)} celdas`);
     }
   }
-  assert.ok(mixes > 0 && mixes < LIST.length, `${mixes} mezclas de ${LIST.length}`);
+  assert.equal(mixes, songs === LIST ? 0 : songs.length);
 });
 
 test("nadie da tirones: de un cuadro al otro ninguna mano corre más de lo que da un golpe de baqueta", () => {

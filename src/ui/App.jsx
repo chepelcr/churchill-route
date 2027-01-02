@@ -639,7 +639,7 @@ export default function App() {
           {screen === UI_SCREEN.VEHPICK && <VehiclePicker onGo={beginFromPicker} selected={selected} onSelect={setSelected} medium={runMedium} onShop={(ctx) => { setSelected(ctx.veh); setShopCtx(ctx); shopFrom.current = UI_SCREEN.VEHPICK; setScreen(UI_SCREEN.SHOP); }} onBack={() => setScreen(pendingMode === GAME_MODE.STORY ? UI_SCREEN.STAGEPICK : pendingMode === GAME_MODE.EXPLORE && pendingRealm !== EXPLORE_REALM.CIUDAD ? UI_SCREEN.REALMPICK : UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.REALMPICK && <RealmPick onDirect={async (id) => {
             enterImmersive();
-            const enter = { penalties: Game.enterPenalties, villa: Game.enterVilla, feria: Game.enterFeria, faro: Game.enterFaro }[id];
+            const enter = { penalties: Game.enterPenalties, villa: Game.enterVilla, feria: Game.enterFeria }[id];
             return arrive(id, () => enter(() => screenRef.current === UI_SCREEN.REALMPICK), id === "penalties" ? UI_SCREEN.PENALTIES : UI_SCREEN.PLAYING);
           }} onPick={pickRealm} onBack={() => setScreen(UI_SCREEN.TITLE)} />}
           {screen === UI_SCREEN.LAUNCH && launch && <LaunchScreen link={launch}

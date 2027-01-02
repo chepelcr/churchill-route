@@ -17,8 +17,8 @@ export function personOf(P) { let q = people.get(P.id); if (!q) { const look = B
  * QUÉ HACE `P` EN EL GOLPE `at`: lo de `bandStage.js → playing`, con `pose` (sus huesos) y `hands`: por mano, `bend` cuánto se quiebra la muñeca en grados, `stretch`
  * cuánto se estira el brazo para llegar, `pads` las yemas (el índice y los otros tres) y `target` lo que le tocaba agarrar. En celdas suyas, [adelante, arriba, derecha].
  */
-export function poseOf(P, papers, at) {
-  const { look, m, c } = personOf(P), k = 1 / c, O = B.playing(P, { papers, at, look, carved: m, c, k }), rig = { ...A.rigOf(m), cellM: c }, st = A.newGait(), pose = A.gaitPose(st, rig, undefined, {});
+export function poseOf(P, papers, at, sway = 1) {
+  const { look, m, c } = personOf(P), k = 1 / c, O = B.playing(P, { papers, at, sway, look, carved: m, c, k }), rig = { ...A.rigOf(m), cellM: c }, st = A.newGait(), pose = A.gaitPose(st, rig, undefined, {});
   let lift = 0;
   if (P.plays === "drumkit") { A.gaitPose(st, rig, pose, { seated: true }); lift = D.KIT.seatC * k - (rig.hip + pose.root[1] - (rig.seatDrop || 0)); }
   pose.scale = null; gesturePose(pose, { play: O.play }, rig);

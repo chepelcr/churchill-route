@@ -1,5 +1,5 @@
 // GRABA EL REEL DE UNA FUNCIÓN, en el juego de verdad, cuadro por cuadro: el nacimiento, entrando por su código QR
-// (`?qr=feliz-navidad`), o con ANO=1 el Año Nuevo en el Faro, entrando por la invitación de la portada.
+// (`?qr=feliz-navidad`), o con ANO=1 el Año Nuevo en el Faro, desde Historia con «Ver la pólvora».
 //
 //   node tools/nacimiento/grabar.mjs <carpeta> [desde s] [hasta s] [ancho] [url de vite preview]
 //   TRAMOS=0-6.56,26.06-36.6 graba sólo esos pedazos (los del reel de Año Nuevo); FPS=60, a sesenta cuadros por segundo.
@@ -44,8 +44,8 @@ let s = {}, was;
 for (;;) {
   // cargando detrás del telón sólo importa el tiempo: pasos largos, menos cuadros que pintar
   await step(s.phase === "load" || s.screen !== "playing" ? 3000 : 150); s = await look();
-  // al Año Nuevo se entra por su tarjeta en Recorrer
-  if (ANO && ["title", "realmpick"].includes(s.screen)) await page.evaluate((to) => document.querySelector(to)?.click(), s.screen === "title" ? '[data-mode="explore"]' : '[data-realm="faro"]');
+  // En Historia, a pie en el Faro, «Ver la pólvora».
+  if (ANO && !s.phase) await page.evaluate(() => document.querySelector('[data-mode="city"], [data-show="ano"]')?.click());
   const now = s.screen + " " + s.phase;
   if (now !== was) console.log(was = now, secs());
   if (s.phase === "show") break;

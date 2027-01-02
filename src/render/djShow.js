@@ -22,34 +22,40 @@ export function hangAt(V, rM, bridge, i, n) {
 /** El aparato: cuelga en `at` y mira hacia `d`; su lente —de donde sale el haz— queda en la punta de su cuerpo. */
 const lens = (at, d, body) => at.map((v, k) => v + d[k] * (body[0] + 0.02));
 
-/**
- * EL DJ ES SÓLIDO: a cuántos metros de `o` un haz hacia `d` le pega, o Infinity. Su cuerpo son cilindros parados sobre su
- * grada (`show.solid`: `[radio, desde, hasta]` en fracciones de su estatura `djM`, que no es la misma a pie que desde arriba).
- */
-export function hitDj(V, djM, o, d) {
-  const u = o[0] - V.booth.atM[0], v = o[1] - (V.booth.atM[1] - V.djBackM), base = V.deckM + V.djRiser.sizeM[2];
+/** Primera intersección con los cilindros de una persona en el marco de la tarima.
+ * La altura de los pies incluye la grada o el salto. Se reserva el radio del haz, también por arriba. */
+export function hitPerson(parts, { u, v, z, height }, o, d, pad = 0) {
+  const x = o[0] - u, y = o[1] - v, a = d[0] ** 2 + d[1] ** 2, b = x * d[0] + y * d[1];
   let best = Infinity;
-  for (const [r, lo, hi] of V.show.solid.partsK) {
-    const a = d[0] ** 2 + d[1] ** 2, b = u * d[0] + v * d[1], q = b * b - a * (u * u + v * v - (r * djM) ** 2);
-    if (q <= 0 || a < 1e-9) continue;
-    let s0 = (-b - Math.sqrt(q)) / a, s1 = (-b + Math.sqrt(q)) / a;
-    const h0 = base + lo * djM - o[2], h1 = base + hi * djM - o[2];
-    if (Math.abs(d[2]) < 1e-6) { if (h0 > 0 || h1 < 0) continue; }
-    else { s0 = Math.max(s0, Math.min(h0 / d[2], h1 / d[2])); s1 = Math.min(s1, Math.max(h0 / d[2], h1 / d[2])); }
-    if (s0 <= s1 && s0 > 0) best = Math.min(best, s0);
+  for (const [r, lo, hi] of parts) {
+    const c = x * x + y * y - (r * height + pad) ** 2, q = b * b - a * c;
+    if (q < 0 || (a < 1e-9 && c > 0)) continue;
+    const root = Math.sqrt(q);
+    let from = a < 1e-9 ? 0 : Math.max(0, (-b - root) / a);
+    let to = a < 1e-9 ? Infinity : (-b + root) / a;
+    if (to < from || from >= best) continue;
+    const h0 = z + lo * height - pad - o[2], h1 = z + hi * height + pad - o[2];
+    if (Math.abs(d[2]) < 1e-9) { if (h0 > 0 || h1 < 0) continue; }
+    else { from = Math.max(from, Math.min(h0 / d[2], h1 / d[2])); to = Math.min(to, Math.max(h0 / d[2], h1 / d[2])); }
+    if (from <= to) best = Math.min(best, from);
   }
   return best;
+}
+
+export function hitDj(V, djM, o, d) {
+  return hitPerson(V.show.solid.partsK, { u: V.booth.atM[0], v: V.booth.atM[1] - V.djBackM, z: V.deckM + V.djRiser.sizeM[2], height: djM }, o, d);
 }
 
 /**
  * Los haces de este instante: `{ kind, i, at, d, o, end, ink, lands, rM }`. `at` es donde cuelga el aparato, `d` hacia
  * dónde mira y `o` su lente: el haz va de `o` a `end` por el eje del aparato. `kind` "laser" es una raya fina que barre por
- * encima del público, y la que baja termina en el tablado (`lands`) o en el DJ si le pega (`hit`, con `djM` su estatura); "wash" es una cabeza móvil: un cono ancho que
+ * encima del público, y la que baja termina en el tablado (`lands`) o en la primera persona que encuentra (`hit`); "wash" es una cabeza móvil: un cono ancho que
  * siempre cae sobre la pista, con `rM` de pozo; "key" es el foco de quien toca, del frente hacia atrás, quieto (`ground`: dónde
  * tocaría el suelo de la feria, que es a donde apunta la luz de verdad; `of`: su receta, que pueden ser varios, colgados a `atU` del centro).
  */
-export function djBeams(V, rM, t, djM = 0) {
+export function djBeams(V, rM, t, djM = 0, people = []) {
   const S = V.show, L = S.lasers, W = S.wash, out = [];
+  const topK = Math.max(...S.solid.partsK.map((p) => p[2]));
   for (let i = 0; i < L.count; i++) {
     const at = hangAt(V, rM, "back", i, L.count), k = L.count > 1 ? i / (L.count - 1) - 0.5 : 0;
     const yaw = (-k * L.crossDeg + Math.sin(t * L.speed * TAU + i * 0.83) * L.sweepDeg) * RAD;
@@ -57,7 +63,14 @@ export function djBeams(V, rM, t, djM = 0) {
     at[1] += L.outM;
     const d = [Math.sin(yaw) * Math.cos(el), Math.cos(yaw) * Math.cos(el), Math.sin(el)];
     const o = lens(at, d, L.bodyM);
-    const floor = d[2] < 0 ? -o[2] / d[2] : Infinity, hit = djM ? hitDj(V, djM, o, d) : Infinity, len = Math.min(L.lengthM, floor, hit);
+    const floor = d[2] < 0 ? -o[2] / d[2] : Infinity;
+    let hit = djM ? hitDj(V, djM, o, d) : Infinity;
+    // Sólo acortamos el rayo. Ni la lente ni el barrido dependen de dónde esté la gente.
+    for (const person of people) {
+      if (o[2] + Math.min(0, d[2]) * Math.min(hit, L.lengthM) > person.z + person.height * topK + L.haloM) continue;
+      hit = Math.min(hit, hitPerson(S.solid.partsK, person, o, d, L.haloM));
+    }
+    const len = Math.min(L.lengthM, floor, hit);
     out.push({ kind: "laser", i, at, d, o, end: [o[0] + d[0] * len, o[1] + d[1] * len, o[2] + d[2] * len],
       ink: pick(L.inks, i), lands: Math.min(floor, hit) <= L.lengthM, hit: hit === len, rM: L.spotM });
   }

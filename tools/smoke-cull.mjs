@@ -28,8 +28,14 @@ for (const place of where ? [where] : ["feria", "isla"]) {
     P.startDirectWalk({ place: "feria" }); const w = s.parkWalk, a = w.actor; w.phase = "walking"; w.progress = 1;
     if (place === "isla") { const q = isleOf(A.iriria.view3d).trails.find((t) => t.id === "sabana").rows[8]; [a.x, a.y] = K.fromIsle(q.p[0], q.p[1]); w.isleZ = K.isleLevel() + q.p[2]; w.footHeightM = 0; w.cam = null; }
   }, place);
-  await page.waitForTimeout(12000);
+  // la isla entra por trozos y la gente se talla en otro hilo: hasta que no falte nada, dos cuadros del mismo instante no son iguales
+  const settled = () => page.evaluate(async () => {
+    const [{ stillsBusy }, { modelStats }, { groundWork }] = await Promise.all(["/src/render/three/stills.js", "/src/avatar/index.js", "/src/render/groundWork.js"].map((m) => import(m)));
+    for (let t = performance.now() + 60000, calm = 0; calm < 20 && performance.now() < t;) { await new Promise((f) => setTimeout(f, 50)); calm = stillsBusy() || modelStats().pending || groundWork.left ? 0 : calm + 1; }
+  });
+  await page.waitForTimeout(4000); await settled();
   for (const yaw of [0, 1.6, 3.1, 4.7]) {
+    await page.evaluate((yaw) => { const w = Game.state.parkWalk; w.lookYaw = w.cameraFacing = yaw; }, yaw); await page.waitForTimeout(300); await settled();
     const r = await page.evaluate(async (yaw) => {
       const H = __hold, s = Game.state, w = s.parkWalk; w.lookYaw = w.cameraFacing = yaw; s.paused = false; await new Promise((f) => setTimeout(f, 700)); s.paused = true;
       H.t = performance.now(); H.on = true; while (!H.next) await new Promise((f) => setTimeout(f, 20));

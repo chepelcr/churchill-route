@@ -1,7 +1,7 @@
 // EL CÓDIGO QR DE LA FERIA, DE PUNTA A PUNTA (`src/app/launch.js`): `node tools/smoke-launch.mjs http://localhost:8799/ [carpeta]`,
 // contra `vite preview`. Una persona nueva crea su nombre y su personaje y cae en la feria, sin mensajes ni tutorial,
 // vista desde arriba y con un pase por juego; el pase se gasta al montarse y lo que queda sigue ahí al volver; volver
-// a escanear no recarga; un código que no existe abre la portada de siempre.
+// a escanear no recarga; un código que no existe abre lo de siempre: la portada, o la bienvenida del Faro si todavía no tiene ese sello.
 import { chromium } from "playwright";
 import fs from "node:fs";
 
@@ -61,7 +61,7 @@ await at("launch", 90000); await at("playing", 100000);
 check(JSON.stringify(await passes()) === JSON.stringify(before), "volver a escanear conserva los pases y no los recarga");
 
 await page.goto(url + "?qr=no-existe", { waitUntil: "commit" });
-await at("title", 90000);
-check(true, "un código que no existe abre la portada");
+const usual = await page.waitForFunction(() => { const s = document.body.dataset.gameScreen; return s === "launch" || s === "title" ? s : window.Game?.state?.parkWalk?.place; }, null, { timeout: 120000 }).then((h) => h.jsonValue());
+check(usual === "title" || usual === "faro", `un código que no existe abre lo de siempre: ${usual}`);
 await browser.close();
 if (bad) process.exit(1);

@@ -118,7 +118,6 @@ function walkTo(pe, target, dt, blocked) {
 
 function walkRoute(pe, dt, f) {
   const blocks = (p, next, gap) => p && separation(p, next) < gap && separation(p, next) < separation(p, pe);
-  const player = state.parkWalk?.actor;
   if (pe.queueIndex != null) {
     const rank = f.queue.indexOf(pe);
     if (pe.queueIndex <= rank) {
@@ -127,7 +126,7 @@ function walkRoute(pe, dt, f) {
       return;
     }
     const leader = f.queue[rank - 1];
-    const blocked = next => blocks(player, next, 1.14) || blocks(leader, next, queueGap);
+    const blocked = next => blocks(leader, next, queueGap);
     if (walkTo(pe, f.marks[pe.queueIndex - 1], dt, blocked)) pe.queueIndex--;
     return;
   }
@@ -143,7 +142,7 @@ function walkRoute(pe, dt, f) {
   const merging = remaining < 9;
   const ahead = p => p.queueIndex != null || (p.path === pe.path && p.next > pe.next)
     || (merging && separation(p, tail) < remaining);
-  const blocked = next => blocks(player, next, 1.14) || f.guests.some(p => p !== pe && p.slot == null
+  const blocked = next => f.guests.some(p => p !== pe && p.slot == null
     && ahead(p) && blocks(p, next, merging ? queueGap + 0.3 : 1.14));
   if (walkTo(pe, target, dt, blocked)) {
     pe.next++;

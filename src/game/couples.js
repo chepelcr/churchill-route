@@ -14,7 +14,7 @@ export const matched = (a, b, C) => Math.abs((a.height || 0) - (b.height || 0)) 
 export const inSkirt = (A) => !!A.dress || A.bottom?.id === "skirt";
 const MEAN = { s: 1, fat: 0 }, CUMBIA = { pair: ["cumbia", "cumbiaEspejo"] };
 const ease = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
-const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), BASE = { move: "base", turns: 0 };
 /** Qué hace una pareja en la frase `f`: "base", "vueltas" o "juntos"; `turns`, cuántas vueltas da cada uno. */
 export function figureOf(f, k, C) {
   if (((f % 2) + 2) % 2 === 0) return { move: "base", turns: 0 };
@@ -24,10 +24,10 @@ export function figureOf(f, k, C) {
 /** Los dos en el tiempo `n` (en golpes de la canción): `[{ x, y, ang, ph, dance, reach }, …]`, en px y radianes; `reach`, sus manos en metros de su
  *  marco (adelante, arriba, a su derecha). `D` = { x, y, ang, k, size }: el centro de la pareja, hacia dónde mira el primero y el tamaño de cada
  *  uno (`buildOf`): la distancia y las manos se acomodan a los dos. `R`, el ritmo (`pair`, sus dos pasos, y `apart` si es suelto), y `was`, el que
- *  traían, en la frase en que cambian. */
+ *  traían, en la frase en que cambian. `D.since`, la frase en que se agarraron: hasta la que sigue van con el paso base, que una vuelta no se agarra a medias. */
 export function coupleAt(D, n, C, ppm, R = CUMBIA, was = R) {
   const [A, B] = D.size || [MEAN, MEAN], m = (A.s + B.s) / 2, belly = (A.fat + B.fat) * C.bellyM, low = Math.min(A.s, B.s), high = Math.max(A.s, B.s), own = [A.s, B.s];
-  const f = Math.floor(n / COUNTS), c = n - f * COUNTS, { move, turns } = figureOf(f, D.k, C);
+  const f = Math.floor(n / COUNTS), c = n - f * COUNTS, { move, turns } = f === D.since ? BASE : figureOf(f, D.k, C);
   // a quién le toca: el primero en la primera media frase, el segundo en la otra. `up`: cuánto va cada uno en la suya; `loose`: del soltarse al volver a agarrarse
   const spins = move === "vueltas", spin = [0, 4].map((at) => (spins ? ease((c - at - C.spin[0]) / C.spin[1]) : 0));
   const up = [0, 4].map((at) => (spins ? ease((c - at) / 0.6) * ease((at + C.spin[0] + C.spin[1] + 0.6 - c) / 0.6) : 0)), loose = spins ? ease(c / 0.6) * ease((8.2 - c) / 0.6) : 0;
@@ -53,4 +53,9 @@ export function coupleAt(D, n, C, ppm, R = CUMBIA, was = R) {
     reach[i].R = mix(local(me, held), R, loose); reach[1 - i].L = mix(local(you, held), L, loose);
   }
   return who.map((p, i) => ({ x: D.x + p.x * ppm, y: D.y + p.y * ppm, ang: p.ang, ph, dance: (D.skirts?.[i] && R.pairSkirt || R.pair)[i], reach: R.apart ? { strideM } : { ...reach[i], strideM } }));
+}
+/** A darse las manos se llega caminando: de donde cada quien estaba parado (`from`: [x, y, ang]) a su lugar en la pareja (`q`, de `coupleAt`), a los `s` segundos. */
+export function comeTogether(from, q, s, C) {
+  const e = ease(s / C.joinS), d = q.ang - from[2];
+  return { ...q, x: from[0] + (q.x - from[0]) * e, y: from[1] + (q.y - from[1]) * e, ang: from[2] + Math.atan2(Math.sin(d), Math.cos(d)) * e };
 }

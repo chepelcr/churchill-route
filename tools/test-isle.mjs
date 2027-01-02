@@ -87,13 +87,28 @@ test("toda voz es una receta, y todo lo que se nombra existe", () => {
 });
 
 test("los pilotes de la vía están en tierra, no le estorban a nadie y no se atraviesan", async () => {
-  const { postAt, trackPosts } = await import("../src/domain/isle.js"), G = isleOf(V), P = trackPosts(V), st = G.T.L / G.T.N, inDeck = (v) => v < V.coaster.deckV;
-  for (const { feet, top } of P) for (const [u, v, z] of feet) assert.ok(inDeck(v) || G.height(u, v) > V.isle.landM - 0.71 && z < G.height(u, v), `en el agua: ${u.toFixed(1)}, ${v.toFixed(1)}`);
+  const { BASE_M, postAt, trackPosts } = await import("../src/domain/isle.js"), G = isleOf(V), P = trackPosts(V), st = G.T.L / G.T.N, inDeck = (v) => v < V.coaster.deckV;
+  for (const { feet, top } of P) for (const [u, v, z, rail] of feet) assert.ok(rail || inDeck(v) || G.height(u, v) > V.isle.landM - 0.71 && Math.abs(z - BASE_M.upM - G.height(u, v)) < 1e-6, `en el agua: ${u.toFixed(1)}, ${v.toFixed(1)}`);
   assert.ok(P.filter((p) => p.loop).every((p) => p.feet.length === 2), "el loop en sus cuatro patas");
   // ningún tramo queda en el aire demasiado largo
   let last = null; for (const p of P.filter((q) => !q.loop)) { if (last) { let m = 0; for (let i = last.i; i < p.i; i++) if (!G.inside[i] && !G.T.rows[i].loop) m += st; assert.ok(m < 20, `${m.toFixed(0)} m sin pilote en ${G.T.rows[(last.i + p.i) >> 1].p.map((x) => x.toFixed(0))}`); } last = p; }
   const q = P.find((p) => !p.loop && p.feet.length === 2 && !inDeck(p.top[1])), f = q.feet[0], z = G.height(f[0], f[1]);
   assert.ok(postAt(V, f[0], f[1], z, 0.36)); for (const t of G.trails) for (const r of t.rows) if (r.kind !== "tunnel") assert.ok(!postAt(V, r.p[0], r.p[1], r.p[2], 0.36), `un pilote en ${t.id} ${r.p.map((x) => x.toFixed(1))}`);
+});
+// lo que se DIBUJA: cada pata arranca adentro de su dado y le sale por la tapa, nunca por un lado
+test("cada pata de la montaña rusa se para sobre su dado", async () => {
+  await import("./lib/viteish.mjs"); const off = (a, b, p) => { const e = b.map((x, j) => x - a[j]), k = e.reduce((m, x, j) => m + x * (p[j] - a[j]), 0) / e.reduce((m, x) => m + x * x, 0); return Math.hypot(...a.map((x, j) => x + e[j] * k - p[j])); };
+  const { trackWork } = await import("../src/render/c2d/iriria.js"), { trackPosts } = await import("../src/domain/isle.js"), ink = V.inks.stem, legs = [], bases = [], nil = () => {};
+  trackWork({ shadow: true, at: (h, f) => f(), glow: nil, line: (pts, w, i) => { if (i === ink && pts.length === 2) legs.push({ pts, w }); }, box: (x, y, z0, z1, w, d, i) => { if (i === ink) bases.push({ x, y, z0, z1, half: w / 2 }); } }, V, isleOf(V).T);
+  // (las que bajan en un poste de la baranda del tablado no llevan dado: `tools/test-feria-posts.mjs`)
+  const feet = trackPosts(V).flatMap(({ top, feet }) => feet.filter((f) => !f[3]).map((f) => ({ top, f }))); assert.equal(bases.length, feet.length); let n = 0;
+  for (const { top, f } of feet) {
+    const q = legs.find(({ pts: [a, b] }) => b === top && off(a, b, f) < 1e-6), B = bases.find((b) => Math.hypot(b.x - f[0], b.y - f[1]) < 1e-9 && Math.abs(b.z1 - f[2]) < 1e-9);
+    assert.ok(q && B, `sin pata o sin dado en ${f.map((x) => x.toFixed(1))}`); const [a, b] = q.pts, l = Math.hypot(...b.map((x, j) => x - a[j])), rise = (b[2] - a[2]) / l;
+    assert.ok(a[2] < B.z1 && a[2] > B.z0 && Math.hypot(a[0] - B.x, a[1] - B.y) < B.half, "la pata no nace adentro del dado");
+    assert.ok(q.w / 2 / rise < B.half, `la pata de ${f.map((x) => x.toFixed(1))} le sale por un lado al dado`); n++;
+  }
+  assert.ok(n > 200);
 });
 test("el agua y los ambientes no dan brincos cuando el tren pasa volando", async () => {
   const { trainCar } = await import("../src/game/feriaMotion.js"), T = isleOf(V).T, mem = { dj: 0 }, was = new Map(); let n = 0;
@@ -105,7 +120,7 @@ test("quien camina no queda metido en una copa ni en un pilote, y por los sender
   const { forest, garden, inTree, trackPosts } = await import("../src/domain/isle.js"), G = isleOf(V), B = V.isle.walk.body, trees = [...forest(V), ...garden(V)];
   // al pie de un cacao o de un pino la copa le da por la cara: no se puede estar ahí; al lado, sí
   for (const kind of ["cacao", "pino"]) { const q = trees.find((t) => t.kind === kind); assert.ok(inTree(V, q, q.o[0] + q.r * 0.8, q.o[1], q.o[2]), kind); assert.ok(!inTree(V, q, q.o[0] + q.r + B.headM + 0.2, q.o[1], q.o[2]), `${kind}: de lejos`); }
-  const post = trackPosts(V).find((p) => p.top[2] - p.feet[0]?.[2] > 5), f = post.feet[0]; assert.ok(postHits(V, f[0] + 0.5, f[1], f[2] + 0.6), "el pilote no se atraviesa");
+  const post = trackPosts(V).find((p) => p.top[2] - p.feet[0]?.[2] > 5), f = post.feet[0]; assert.ok(postHits(V, f[0] + 0.5, f[1], f[2]), "el pilote no se atraviesa");
   for (const t of G.trails) for (const r of t.rows) if (r.kind !== "tunnel") assert.ok(!postHits(V, ...r.p), `un pilote en ${t.id}: ${r.p.map((x) => x.toFixed(1))}`);
 });
 

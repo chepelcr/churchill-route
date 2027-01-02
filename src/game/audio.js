@@ -276,8 +276,12 @@ function unlock() {
   const djG = ctx.createGain(); djG.gain.value = 0;
   const djF = ctx.createBiquadFilter();
   djF.type = "lowpass"; djF.frequency.value = DJ.filter.farHz; djF.Q.value = 0.9;
-  djF.connect(djG); djG.connect(busOf("dj"));
-  djV = { gain: djG, filter: djF, level: 0, act: stageAct(), set: stageSet(djF) };
+  // POR QUÉ LADO LLEGA CADA CANAL (`djSound.js → stageSound`): cuatro llaves, de cada canal a cada oído
+  djF.channelCount = 2; djF.channelCountMode = "explicit";
+  const djS = ctx.createChannelSplitter(2), djM = ctx.createChannelMerger(2);
+  const ears = [[0, 0, 1], [1, 0, 0], [0, 1, 0], [1, 1, 1]].map(([from, to, k]) => { const g = ctx.createGain(); g.gain.value = k; djS.connect(g, from); g.connect(djM, 0, to); return g.gain; });
+  djF.connect(djS); djM.connect(djG); djG.connect(busOf("dj"));
+  djV = { gain: djG, filter: djF, ears, level: 0, act: stageAct(), set: stageSet(djF) };
 
   // ICE-CREAM CART — its music box plays while you drive it. Notes are scheduled into this dedicated gain so a
   // delivery, spill, pause or vehicle swap can silence an in-flight phrase
@@ -820,17 +824,19 @@ export const sfx = {
   // wall of the night, and only at the booth do the hats and the bassline
   // arrive. One bar is scheduled at a time so driving away silences the set on
   // the next beat instead of playing out whatever was queued.
-  dj(amount, room = 1) {
+  // `heard` (`djSound.js → stageSound`): qué tan claro llega (`clear`) y por qué lado (`ears`); sin él, claro como fuerte y al centro
+  dj(amount, room = 1, { clear = amount, ears = [1, 0, 0, 1] } = {}) {
     if (!djV || !ctx || ctx.state !== "running") return;
     const a = Math.max(0, Math.min(1, amount));
     djV.level = a;
     if (djV.act !== stageAct()) { djV.set.close(); djV.act = stageAct(); djV.set = stageSet(djV.filter); }      // subió otro
     const now = ctx.currentTime;
-    // Bajar el DJ ante un juego fuerte, conservando el nivel mínimo del refuerzo.
+    // Bajar la música ante un juego fuerte, sin dejarla por debajo de `duckTo`.
     // Sólo cambia la ganancia. El filtro y el reloj de la canción siguen igual.
-    const mix = Math.max(a * room, Math.min(a, DJ.relay.minLevel));
+    const mix = Math.max(a * room, Math.min(a, DJ.duckTo));
     djV.gain.gain.setTargetAtTime(mix * DJ.level, now, 0.25);
-    djV.filter.frequency.setTargetAtTime(DJ.filter.farHz + a * a * (DJ.filter.nearHz - DJ.filter.farHz), now, 0.3);
+    djV.filter.frequency.setTargetAtTime(DJ.filter.farHz + clear * clear * (DJ.filter.nearHz - DJ.filter.farHz), now, 0.3);
+    djV.ears.forEach((g, i) => g.setTargetAtTime(ears[i], now, 0.12));
     // la transmisión en vivo, si hay una y está sonando; mientras conecta o si se cae, el set de siempre
     if (djLive(a > 0.01) || a <= 0.01) { djV.set.tick(false); return; }
     djV.set.tick(true);

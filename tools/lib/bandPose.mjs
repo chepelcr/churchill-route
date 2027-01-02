@@ -32,6 +32,14 @@ export function poseOf(P, papers, at) {
   }
   return { ...O, m, c, pose, hands, lift };
 }
+/** Su brazo `side` en esa pose: el hombro, el codo y la muñeca, en celdas suyas [adelante, arriba, derecha]. */
+export function armOf({ m, pose }, side) { const { T } = boneMatrices(m.joints, pose); return ["upperArm", "lowerArm", "hand"].map((n) => [...T[ix(n + side)]]); }
+/** A cuánto pasan dos tramos rectos ([a, b] y [c, d]) uno del otro. */
+export function apart([a, b], [c, d]) {
+  const u = sub(b, a), v = sub(d, c), w = sub(a, c), uu = dot(u, u), vv = dot(v, v), uv = dot(u, v), uw = dot(u, w), vw = dot(v, w), den = uu * vv - uv * uv, cl = (x) => Math.max(0, Math.min(1, x));
+  let s = den > 1e-9 ? cl((uv * vw - uw * vv) / den) : 0, t = vv ? (uv * s + vw) / vv : 0; if (t < 0 || t > 1) { t = cl(t); s = uu ? cl((uv * t - uw) / uu) : 0; }
+  return Math.hypot(...a.map((x, i) => x + u[i] * s - c[i] - v[i] * t));
+}
 /** Sólo a dónde van sus dos manos en ese golpe, en celdas suyas: sin armar el cuerpo, que para medir el movimiento cuadro por cuadro son miles. */
 export function handsAt(P, papers, at) { const { look, m, c } = personOf(P), { reach } = B.playing(P, { papers, at, look, carved: m, c, k: 1 / c }); return ["R", "L"].map((s) => reach[s].map((v) => v / c)); }
 /** Lo que va de la última coyuntura a donde toca la yema: lo mismo que mide el segundo tramo, hasta `tipAt`. */

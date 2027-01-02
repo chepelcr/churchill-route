@@ -6,6 +6,7 @@ import { PX_PER_M as ppm } from "../domain/units.js";
 import { boarding, boardingEdge, docking, TURN, exitAngle, exitLane, mounts, isSleigh, sleighSeatU, benchM, girthM, stirrup, platform, orbit, saddle, sleighFloor, seatPose, rideAngle, rideDuration, transferPose } from "../domain/carousel.js";
 import { advanceGuests, automaticPhase, changingSeats, occupied, resumeRide } from "./villaGuests.js";
 import { paradePath } from "./strollers.js";
+import { makeWay, takeBack } from "./makeWay.js";
 import { economy } from "./economy.js";
 import { state, pedestrians } from "./state.js";
 import SIM from "../content/simulation.json" with { type: "json" };
@@ -106,7 +107,8 @@ let signature, next = 1;
 // `beat`: en qué tiempo (negra) va la canción de la villa, o null si no suena; entonces el tambor sigue el reloj
 // del juego al paso del tamborilero (`audio.json → villa.songs.tamborilero`)
 const SILENT = AUDIO.villa.songs.tamborilero, SILENT_BEAT_S = SILENT.beatS, SILENT_OFFSET_S = SILENT.offsetS;
-export function advanceParade(dt, beat) {
+/** Un paso del desfile. `free(x, y)`: lo que se pisa (`parkWalk.js → parkFooting`), para rodearte sin salirse. */
+export function advanceParade(dt, beat, free = () => true) {
   const pack = villa();
   const key = pack?.key;
   if (signature !== key) {
@@ -124,13 +126,17 @@ export function advanceParade(dt, beat) {
   }
   if (parade.path.length < 2) return;
   parade.beat = beat ?? ((state.villaClock || 0) - SILENT_OFFSET_S) / SILENT_BEAT_S;
+  // TE RODEA como los demás (`makeWay.js`), con el tambor por delante: su camino sigue y el corrido va encima
+  const me = state.parkWalk?.you || null;
+  marching(() => takeBack([marcher], me, ppm)); march(dt); marching(() => makeWay([marcher], me, dt, ppm, { free: (_, x, y) => free(x, y) }));
+}
+const marcher = { x: 0, y: 0, ang: 0, wideM: SIM.parade.drumAheadM };
+function marching(fn) { Object.assign(marcher, { x: parade.x, y: parade.y, ang: parade.angle }); fn(); Object.assign(parade, { x: marcher.x, y: marcher.y, angle: marcher.ang }); }
+function march(dt) {
   const [x, y] = parade.path[next], dx = x - parade.x, dy = y - parade.y;
   const length = Math.hypot(dx, dy), step = Math.min(length, dt * ppm * 1.32);
   const turn = Math.atan2(dy, dx) - parade.angle;
   parade.angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 9));
-  const walker = state.parkWalk?.actor;
-  if (walker && distance(walker, parade) < 1.94
-      && dx * (walker.x - parade.x) + dy * (walker.y - parade.y) > 0) return;
   // alguien adelante, a menos de `yieldM`: espera un rato (`waitS`) y después sigue; el reparto de espacio lo aparta
   if (blockedAhead(dx, dy, length)) {
     parade.waited = (parade.waited || 0) + dt;
@@ -141,6 +147,10 @@ export function advanceParade(dt, beat) {
   if (step >= length) next = (next + 1) % parade.path.length;
 }
 
+/** Los visitantes que se corrieron para darte campo, otra vez a la altura de su piso. */
+export function standGuests(floorAt) {
+  for (const pe of pedestrians) if (pe.villaGuest && pe.give && pe.slot == null) pe.baseM = floorAt(pe.x, pe.y) - terrain(pe);
+}
 function blockedAhead(dx, dy, length) {
   if (!length) return false;
   const ux = dx / length, uy = dy / length, reach = SIM.parade.yieldM * ppm;

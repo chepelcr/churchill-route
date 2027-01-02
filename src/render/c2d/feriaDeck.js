@@ -10,6 +10,7 @@ import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { PX_PER_M } from "../../domain/units.js";
 import { lowAt } from "../coast.js";
 import { DECK_RISE_M, deckLevel, insideRing } from "../../domain/feriaDeck.js";
+import { rampSides } from "../../domain/feriaPosts.js";
 import { WORLD2D as W } from "../../world2d/index.js";
 import { state } from "../../game/state.js";
 import { isMixedFrame, sink3d, sinkAt } from "../sink3d.js";
@@ -91,34 +92,6 @@ export function railRuns(L) {
   for (const pts of L.ramp || []) for (const side of rampSides(L, pts)) runs.push(side);
   return (L._runs = runs);
 }
-/** Dónde va el rótulo: a la fracción `along` de la rampa (0 en la boca), con una pata a cada costado, `outPx` por fuera. */
-export function gateOnRamp(L, along, outPx) {
-  const pts = L.ramp?.[0], s = pts && rampSides(L, pts, -outPx);
-  if (!s || s.length < 2) return null;
-  const at = (r) => { const a = r[0], b = r.at(-1); return [a[0] + (b[0] - a[0]) * along, a[1] + (b[1] - a[1]) * along]; };
-  const [p, q] = s.map(at).sort((a, b) => a[0] - b[0]);
-  return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, w: Math.hypot(q[0] - p[0], q[1] - p[1]), ang: Math.atan2(q[1] - p[1], q[0] - p[0]) };
-}
-/** Dónde se para el rótulo de un lote, una vez: una pata a cada costado de la rampa. */
-export const signGate = (L) => (L._gate ??= gateOnRamp(L, DECK.sign.rampFraction ?? 1, (DECK.sign.postM / 2 + DECK.sign.clearM) * PX_PER_M));
-/** Los dos costados de la rampa, de arriba a abajo, `insetM` adentro, con sus postes. */
-function rampSides(L, pts, inset = DECK.rail3d.insetM * PX_PER_M) {
-  const [sx, sy] = L.sea || [0, 1], gate = L.entrance, tx = -sy, ty = sx;
-  const c = [], n = pts.length / 2;
-  for (let i = 0; i < n; i++) c.push({ x: pts[i * 2], y: pts[i * 2 + 1], s: pts[i * 2] * sx + pts[i * 2 + 1] * sy, t: pts[i * 2] * tx + pts[i * 2 + 1] * ty });
-  const mid = c.reduce((a, p) => a + p.t, 0) / n, out = [];
-  for (const e of [-1, 1]) {
-    const own = c.filter((p) => (p.t - mid) * e > 0).sort((a, b) => b.s - a.s);
-    if (own.length < 2) continue;
-    const a = own[0], b = own.at(-1), k = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / (DECK.postM * PX_PER_M)));
-    out.push(Array.from({ length: k + 1 }, (_, i) => {
-      const q = i / k;
-      return [a.x + (b.x - a.x) * q - tx * e * inset, a.y + (b.y - a.y) * q - ty * e * inset, DECK_RISE_M * (1 - q)];
-    }));
-  }
-  return gate ? out : [];
-}
-
 /** Los bombillos de la baranda: `{ x, y, zM (sobre el terreno), floorM }`, uno cada `bulbEvery` postes. */
 export function railBulbs(L) {
   if (L._bulbs) return L._bulbs;

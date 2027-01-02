@@ -1,7 +1,7 @@
 // node --test tools/test-band.mjs — LA ORQUESTA DE LA TARIMA TOCA LO QUE SUENA Y AGARRA BIEN: los papeles de cada canción van con su grabación, la
 // baqueta cae en la tabla de su nota en el instante en que suena, quien sopla ya tiene la boquilla en los labios, y ninguna mano se quiebra, se suelta
 // de su instrumento ni se mete en la cabeza, y nadie atraviesa lo que toca. Las poses, `src/domain/band.js`; los puestos, `feriaAssets.json → dj.view3d.band`.
-import { BAND, handsAt, papersOf, personOf, poseOf } from "./lib/bandPose.mjs";
+import { BAND, apart, armOf, handsAt, papersOf, personOf, poseOf } from "./lib/bandPose.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { inHead } from "./lib/clearHead.mjs";
@@ -35,6 +35,25 @@ test("el bolillo de la marimba cae en la tabla de su nota en el instante en que 
     }
   }
   assert.ok(n > 100, `sólo ${n} golpes`);
+});
+
+test("los dos de la marimba no se cruzan: ni los brazos de uno con los del otro, ni los bolillos de cada quien", () => {
+  const P = BAND.players.filter((p) => p.plays === "marimba").sort((a, b) => b.zone - a.zone);
+  // el teclado de verdad: 29 tablas blancas a 1,9 celdas, y cada quien parado frente a su mitad
+  assert.ok(Math.abs(KEYS.half * 2 - 29 * 1.9) < 0.1 && MARIMBA.zoneC + MARIMBA.reachC[1] < KEYS.half, `el teclado mide ${(KEYS.half * 2).toFixed(1)} celdas`);
+  for (const s of LIST) {
+    const papers = books.get(s.id);
+    for (let t = 0.4; t < papers.beats; t += 0.45) {
+      // en celdas de una persona media, con la derecha de los dos hacia el mismo lado: el de la izquierda del otro es el segundo
+      const [A, B] = P.map((p) => {
+        const O = poseOf(p, papers, t), at = (v) => [v[0] * O.c, v[1] * O.c, v[2] * O.c + p.zone * MARIMBA.zoneC], [l, r] = O.q.mallets, y = r.tip[1] - l.tip[1];
+        assert.ok(y > -0.05, `${s.id}, ${p.id} en ${t.toFixed(1)}: sus bolillos se cruzan ${(-y).toFixed(1)} celdas`);
+        return Object.fromEntries([["L", l], ["R", r]].map(([h, m]) => { const a = armOf(O, h).map(at); return [h, [[a[0], a[1]], [a[1], a[2]], [at([m.hand[0], m.hand[2], m.hand[1]]), at([m.tip[0], m.tip[2], m.tip[1]])]]]; }));
+      });
+      const air = Math.min(...A.L.flatMap((q) => B.R.map((r) => apart(q, r))));
+      assert.ok(air > 3.6, `${s.id} en ${t.toFixed(1)}: los brazos de los dos quedan a ${air.toFixed(1)} celdas`);
+    }
+  }
 });
 
 test("el palillo de la batería llega a su parche o a su platillo cuando suena", () => {

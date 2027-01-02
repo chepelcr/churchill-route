@@ -17,6 +17,23 @@ export const gatesOf = (V) => V.gates ? { in: at(V.gates, "in"), out: at(V.gates
 /** El punto a `d` metros de la puerta: positivo afuera, negativo adentro. */
 export const beyond = (g, d) => [g.p[0] + g.n[0] * d, g.p[1] + g.n[1] * d];
 
+/** LA CERCA QUE NO ES UN RECTÁNGULO (`gates.yardM`, esquina por esquina): los tramos que se dibujan, abiertos en cada puerta. Donde la cierra
+ *  la baranda del tablado (`gates.backAt`: de qué esquina a cuál) no va ninguno. */
+export function yardRuns(V) {
+  const Y = V.gates.yardM, [from, to] = V.gates.backAt || [Y.length, Y.length], gap = GATE.wM / 2 + GATE.postM, runs = [[Y[0]]];
+  Y.forEach((a, i) => {
+    const b = Y[(i + 1) % Y.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], at = (t) => [a[0] + d[0] * t, a[1] + d[1] * t];
+    if (i >= from && i < to) { if (i === to - 1) runs.push([b]); return; }
+    for (const t of ["in", "out"].map((k) => V.gates[k]).filter(([u, v]) => Math.abs((u - a[0]) * d[1] - (v - a[1]) * d[0]) < 0.05).map(([u, v]) => (u - a[0]) * d[0] + (v - a[1]) * d[1]).filter((t) => t > 0 && t < l).sort((p, q) => p - q)) {
+      runs.at(-1).push(at(t - gap)); runs.push([at(t + gap)]);
+    }
+    runs.at(-1).push(b);
+  });
+  // el último tramo llega a la primera esquina: es el mismo que sale de ella
+  runs[0] = [...runs.pop(), ...runs[0].slice(1)];
+  return runs;
+}
+
 /** El camino por fuera del juego hasta `goal`: en arco si es redondo, doblando las esquinas si es un rectángulo.
  *  `ok(punto)`: si se puede pisar; de los dos lados se toma el que se camina, y si ambos, el más corto. */
 export function wayAround(V, rM, from, goal, clearM, ok = () => true) {

@@ -41,7 +41,9 @@ import { hexRgb } from "../lightModel.js";
 import { state } from "../../game/state.js";
 import { tuning } from "../../game/tuning.js";
 import { castShadow, localShadow, sunShadow, sweptShadow } from "./shadows.js";
-import { deckColors, signGate, railGlow } from "./feriaDeck.js";
+import { deckColors, railGlow } from "./feriaDeck.js";
+import { signGate, strandHeight, strandsOf } from "../../domain/feriaPosts.js";
+import { drawFeriaSpeakers } from "./feriaSpeakers.js";
 import { personShadow } from "./people3d.js";
 import { emitLight } from "./nightlights.js";
 import { FERIA_SHAPES } from "./feriaShapes.js";
@@ -427,76 +429,9 @@ const DECK = MATERIALS.feria.deck;
 const LIGHTING = MATERIALS.feria.lighting;
 
 
-let foodStrings = [], foodStringsKey = "";
+// las guirnaldas con sus postes: las mismas que chocan (`domain/feriaPosts.js`)
+const feriaStrings = () => strandsOf(W.FERIA?.[0], W.ATTRACTIONS);
 
-function feriaStrings() {
-  const attractions = W.ATTRACTIONS || [];
-  const stalls = attractions.filter((A) => A.kind === "chinamo")
-    .sort((a, b) => a.y - b.y || a.x - b.x);
-  const bumperCars = attractions.filter((A) => A.kind === "chocones");
-  const key = [...stalls, ...bumperCars]
-    .map((A) => `${A.id}:${A.x},${A.y},${A.r},${A.ang || 0}`).join("|");
-  if (key === foodStringsKey) return foodStrings;
-  foodStringsKey = key;
-  foodStrings = [];
-
-  // UNA GUIRNALDA CUELGA EN EL AIRE: de un poste a otro a `hangM` de alto, con su comba HACIA ABAJO
-  // (`sagM`, en metros de alto, no hacia abajo de la pantalla). Se guarda en planta; la cámara la
-  // levanta en cada cuadro (`strandAt`). El bombillo, en planta, es donde cae su pozo de luz.
-  const addString = (a, b, sagM, spacing, light, poolEvery, hangM, owner = null) => {
-    const bulbs = [];
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    const n = Math.max(2, Math.round(length / spacing));
-    for (let i = 0; i <= n; i++) {
-      const q = i / n;
-      bulbs.push({ x: a.x + (b.x - a.x) * q, y: a.y + (b.y - a.y) * q, q });
-    }
-    foodStrings.push({ a, b, sagM, hangM, bulbs, light, poolEvery, owner });
-  };
-
-  // los pasillos: donde no llega la luz de ningún juego (`feria.lighting.aisles`)
-  const F = W.FERIA?.[0];
-  if (F) for (const run of LIGHTING.aisles) for (let i = 1; i < run.length; i++) {
-    const [a, b] = [run[i - 1], run[i]].map(([x, y]) => ({ x: F.cx + x * PX_PER_M, y: F.cy + y * PX_PER_M }));
-    addString(a, b, LIGHTING.sagM, LIGHTING.bulbSpacingM * PX_PER_M, null, 0, LIGHTING.hangM);
-  }
-  // una lamparita colgada al medio de cada tramo, con su distancia; en la pista del DJ, ninguna
-  const N = LIGHTING.lantern, D = LIGHTING.floor, lit = [];
-  for (const st of foodStrings) {
-    const b = st.bulbs[st.bulbs.length >> 1];
-    if (Math.hypot(b.x - F.cx - D.at[0] * PX_PER_M, b.y - F.cy - D.at[1] * PX_PER_M) < (D.rM + N.radiusM) * PX_PER_M || lit.some((o) => Math.hypot(o.x - b.x, o.y - b.y) < N.everyM * PX_PER_M)) continue;
-    lit.push(b); st.lantern = b;
-  }
-
-  if (stalls.length) {
-    const margin = LIGHTING.strandMarginM * PX_PER_M;
-    const x0 = Math.min(...stalls.map((A) => A.x)) - margin;
-    const x1 = Math.max(...stalls.map((A) => A.x)) + margin;
-    const rows = [...new Set(stalls.map((A) => A.y))];
-    const strandYs = rows.slice(1).map((y, i) => (rows[i] + y) / 2);
-    for (const y of strandYs) addString({ x: x0, y }, { x: x1, y },
-      LIGHTING.sagM, LIGHTING.bulbSpacingM * PX_PER_M,
-      LIGHTING.food, LIGHTING.poolEvery, LIGHTING.hangM);
-  }
-
-  const body = ASSETS.chocones.parts.find((p) => p.shape === "box");
-  if (body) for (const A of bumperCars) {
-    const c = Math.cos(A.ang || 0), s = Math.sin(A.ang || 0), m = LIGHTING.choconesMarginPx;
-    const corners = [[body.x - m / A.r, body.y - m / A.r],
-      [body.x + body.w + m / A.r, body.y - m / A.r],
-      [body.x + body.w + m / A.r, body.y + body.h + m / A.r],
-      [body.x - m / A.r, body.y + body.h + m / A.r]]
-      .map(([x, y]) => ({ x: A.x + (x * c - y * s) * A.r,
-        y: A.y + (x * s + y * c) * A.r }));
-    for (let i = 0; i < corners.length; i++) addString(corners[i], corners[(i + 1) % corners.length],
-      LIGHTING.choconesSagM, LIGHTING.choconesBulbSpacingM * PX_PER_M,
-      LIGHTING.chocones, LIGHTING.choconesPoolEvery, LIGHTING.choconesHangM, A.id);
-  }
-  return foodStrings;
-}
-
-/** A cuántos metros sobre el tablado cuelga el cable a la fracción `q` de su largo. */
-const strandHeight = (st, q) => st.hangM - st.sagM * 4 * q * (1 - q);
 // un punto de la guirnalda a la fracción `q`, `dropM` por debajo del cable, ya levantado por la cámara
 function strandAt(st, q, dropM = 0) {
   const x = st.a.x + (st.b.x - st.a.x) * q, y = st.a.y + (st.b.y - st.a.y) * q;
@@ -622,7 +557,7 @@ function paintShow(A, t, toScreen, night, view, zoom) {
 }
 
 /** EL CARTEL, SOBRE LA RAMPA (`rampFraction` 0 = en la boca, 1 = en la calle), con una pata a cada costado de ella
- *  (`feriaDeck.js → signGate`: la rampa es sesgada, y centrado en la boca quedaba una pata adentro y otra afuera). El nombre
+ *  (`domain/feriaPosts.js → signGate`: la rampa es sesgada, y centrado en la boca quedaba una pata adentro y otra afuera). El nombre
  *  va en las dos caras y sobre la marquesina, que es lo que se ve desde arriba. */
 function drawFeriaSign(L, view) {
   const gate = L.entrance;
@@ -638,6 +573,7 @@ function drawFeriaSign(L, view) {
 function drawAttractions(view, t) {
   const arr = W.ATTRACTIONS;
   drawFeriaStringLights(view);
+  drawFeriaSpeakers(view);
   for (const L of W.FERIA || []) drawFeriaSign(L, view);
   if (!arr || !arr.length) return;
   warmStills();
@@ -649,4 +585,4 @@ function drawAttractions(view, t) {
   }
 }
 
-export { drawAttractions, drawFeriaNightEffects, feriaStrings, strandHeight };
+export { drawAttractions, drawFeriaNightEffects };

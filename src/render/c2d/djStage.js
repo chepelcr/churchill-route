@@ -68,7 +68,7 @@ const FLAT = [[-1 / LOGO_PX, 0, 0], [0, -1 / LOGO_PX, 0]];
 const boxOf = (w, h) => [-w / 2, -h / 2, w / 2, h / 2];
 
 // un tramo de puente: cuatro largueros y su celosía; desde arriba, los dos de encima y el zigzag de esa cara
-function truss(R, a, b, T, ink) {
+export function truss(R, a, b, T, ink) {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d), n = Math.max(2, Math.round(L / (isMesh(R) ? T.bayM : T.bayM * 2)));
   const s = T.sizeM / 2, up = Math.abs(d[2]) > Math.abs(d[0]) + Math.abs(d[1]), e1 = up ? U : Z, e2 = up ? N : Math.abs(d[0]) > Math.abs(d[1]) ? N : U;
   const at = (k, i, j) => add(add(add(a, d, k), e1, i * s), e2, j * s);
@@ -92,7 +92,7 @@ function puck(R, u, v, z0, z1, r, side, top, n = 18) {
 }
 
 /** UN PARLANTE: la caja con su reja metida, y por cada boca el aro, el cono y la tapa del centro. Late sólo el cono. */
-function cabinet(R, u, v, z, [w, d, h], mouths, I, pump, { still, live }) {
+export function cabinet(R, u, v, z, [w, d, h], mouths, I, pump, { still, live }) {
   const f = v + d / 2;
   if (still) {
     R.box(u, v, z, z + h, w, d, { top: I.speakerTop, side: I.speaker });
@@ -118,6 +118,23 @@ function cabinet(R, u, v, z, [w, d, h], mouths, I, pump, { still, live }) {
         R.poly(cap, I.dustCap);
       }));
     }
+  }
+}
+
+/** UN ARREGLO COLGADO de `p`: `n` cajas delgadas que se van inclinando hacia la gente. */
+export function lineArray(R, p, n, S, I) {
+  const [aw, ad, ah] = S.arrayM;
+  for (let k = 0; k < n; k++) {
+    const a = -(k * S.arrayStepDeg) * Math.PI / 180, dn = [0, Math.sin(a), -Math.cos(a)], fw = [0, Math.cos(a), Math.sin(a)], o = add(p, dn, ah / 2);
+    R.at(o[2] + 0.3, () => {
+      R.obox(o, [aw / 2, 0, 0], add([0, 0, 0], fw, ad / 2), add([0, 0, 0], dn, ah * 0.47), { top: I.speakerTop, side: I.speaker });
+      if (R.shadow || !isMesh(R)) return;
+      const at = (u, h) => add(add([o[0] + u, o[1], o[2]], fw, ad / 2 + 0.03), dn, h);
+      R.poly([at(-aw * 0.46, -ah * 0.38), at(aw * 0.46, -ah * 0.38), at(aw * 0.46, ah * 0.38), at(-aw * 0.46, ah * 0.38)], I.grille);
+      for (const s of [-1, 1]) R.poly(R.circle(add(at(s * aw * 0.3, 0), fw, 0.02), U, dn, ah * 0.32, 14), I.surround);
+      R.poly([at(-0.1, -ah * 0.3), at(0.1, -ah * 0.3), at(0.1, ah * 0.3), at(-0.1, ah * 0.3)].map((q) => add(q, fw, 0.02)), I.steel);
+    });
+    p = add(p, dn, ah);
   }
 }
 
@@ -272,21 +289,9 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1, band =
     R.at(H + bh * S.rows + S.midM[2], () => cabinet(R, bu, bv - 0.1, H + bh * S.rows, S.midM, S.midMouths, I, pump, on));
     if (!still) continue;
     // el arreglo lineal: cajas delgadas que se van inclinando hacia el público
-    const [aw, ad, ah] = S.arrayM, au = e * S.arrayAtM, av = y1 - V.trussInM;
+    const au = e * S.arrayAtM, av = y1 - V.trussInM;
     R.at(T - 0.2, () => R.line([[au, av, T - 0.3], [au, av + 0.2, T - 0.65]], 0.12, I.steel));
-    let p = [au, av + 0.1, T - 0.65];
-    for (let k = 0; k < S.arrayN; k++) {
-      const a = -(k * S.arrayStepDeg) * Math.PI / 180, dn = [0, Math.sin(a), -Math.cos(a)], fw = [0, Math.cos(a), Math.sin(a)], o = add(p, dn, ah / 2);
-      R.at(o[2] + 0.3, () => {
-        R.obox(o, [aw / 2, 0, 0], add([0, 0, 0], fw, ad / 2), add([0, 0, 0], dn, ah * 0.47), { top: I.speakerTop, side: I.speaker });
-        if (R.shadow || !mesh) return;
-        const at = (u, h) => add(add([o[0] + u, o[1], o[2]], fw, ad / 2 + 0.03), dn, h);
-        R.poly([at(-aw * 0.46, -ah * 0.38), at(aw * 0.46, -ah * 0.38), at(aw * 0.46, ah * 0.38), at(-aw * 0.46, ah * 0.38)], I.grille);
-        for (const s of [-1, 1]) R.poly(R.circle(add(at(s * aw * 0.3, 0), fw, 0.02), U, dn, ah * 0.32, 14), I.surround);
-        R.poly([at(-0.1, -ah * 0.3), at(0.1, -ah * 0.3), at(0.1, ah * 0.3), at(-0.1, ah * 0.3)].map((q) => add(q, fw, 0.02)), I.steel);
-      });
-      p = add(p, dn, ah);
-    }
+    lineArray(R, [au, av + 0.1, T - 0.65], S.arrayN, S, I);
   }
   if (band) bandStage(R, { V, crew, part, ...band }); else booth(R, V, t, H, I, on);
   if (!live) return;

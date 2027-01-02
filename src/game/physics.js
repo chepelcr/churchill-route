@@ -7,11 +7,12 @@ import { WORLD2D as W } from "../world2d/index.js";
 import { tunnelAt, tunnelDriveAt, tunnelFloor, tunnelGradeAlong, tunnelHalfWidth, tunnelMouthAt } from "./municipalTunnel.js";
 import { GAME_MODE, GEOMETRY_KIND, SURFACE_ROLE, VEHICLE_MEDIUM } from "../domain/vocabulary.generated.js";
 import { state, traffic, pedestrians, gulls, boats, trains, schools, gullFlocks, pushFloat, animals } from "./state.js";
-import { advanceParade, advanceVisitors, musicLevel, paradeBodies } from "./villa.js";
+import { advanceParade, advanceVisitors, standGuests, musicLevel, paradeBodies } from "./villa.js";
 import { pealHush, showCamera, showOwnsFrame, updateNativityShow } from "./nativityShow.js";
 import { attractionContact } from "./attractionContact.js";
 import { ambientBooms, beachSound } from "./newYear.js";
-import { djLevel } from "./djSound.js";
+import { stageSound } from "./djSound.js";
+import { standingNear } from "../domain/feriaPosts.js";
 import { feriaSounds, isleSounds } from "./feriaSound.js";
 import { isleLevel } from "./isleWalk.js";
 import { hitsCoastRail } from "./coastRails.js";
@@ -22,6 +23,7 @@ import { HULL, hullBankAssist, hullFriction, hullGlance, hullLean, hullPivot, hu
 import { input, readInput, pollGamepad, applyTouch } from "./input.js";
 import { advanceStroller, strollFree } from "./strollers.js";
 import { keepApart } from "./crowd.js";
+import { makeWay, takeBack } from "./makeWay.js";
 import { advanceMatches, inTribune, maintainPenaltyOffer } from "./matches.js";
 import { onIsle } from "./feriaRides.js";
 import { updateAnimals, maintainStreaming, setSpawnCamera, advanceOnSurface, advancePed, advancePromenade, advanceSignals, streetSignals, advanceFieldPed, advanceSwimmer, advanceBeachGames, advanceBeachPlayer, advanceCarOnRoad, advanceEditorRoute, advanceTrain, advanceSchool, flockSpot, petFree } from "./spawns.js";
@@ -156,7 +158,7 @@ export function update(dt, frameTime) {
   const level = state.arriving ? 0 : musicLevel(state.parkWalk?.actor || state.p, !state.parkWalk) * (1 - pealHush());
   // la villa dice en qué TIEMPO va su canción (`sfx.villaRadio`); callada, el desfile marcha a su propio reloj
   const beat = sfx.villaRadio(level);
-  advanceParade(dt, beat);
+  advanceParade(dt, beat, parkFooting);
   readInput(); pollGamepad();
   if (state.parkWalk) {
     const walk = state.parkWalk;
@@ -165,10 +167,10 @@ export function update(dt, frameTime) {
     const aboard = walk.visit?.feria && walk.visit.stage !== "walk" ? walk.visit.id : null;
     if (!state.arriving) {
       // en la isla el set se apaga y suenan sus parlantes: el mar, el bosque, la caverna
-      const set = djLevel(actor) * isleSounds({ x: actor.x, y: actor.y, isleZ: walk.isleZ }, dt, aboard);
-      const room = feriaSounds({ x: actor.x, y: actor.y, yaw: walk.visit?.shown?.yaw ?? walk.cameraFacing,
+      const yaw = walk.visit?.shown?.yaw ?? walk.cameraFacing, heard = stageSound(actor, yaw), set = heard.level * isleSounds({ x: actor.x, y: actor.y, isleZ: walk.isleZ }, dt, aboard);
+      const room = feriaSounds({ x: actor.x, y: actor.y, yaw,
         up: walk.isleZ != null ? walk.isleZ - isleLevel() : walk.footHeightM || 0 }, dt, aboard, frameTime);
-      sfx.dj(set, room);
+      sfx.dj(set, room, heard);
       const beach = beachSound(actor, walk.cameraFacing);
       sfx.beachParty(beach);
       ambientBooms(walk.place);
@@ -687,7 +689,8 @@ export function update(dt, frameTime) {
   // …y LO QUE PONE LA TEMPORADA: el árbol de Navidad de la entrada sur es un disco del ancho de su copa
   // (`seasons.js → seasonSolids`). Rebota igual que la feria, con las mismas perillas.
   const shape = !afloat && vehicleFootprint(state.vehicleKey, veh, p.a, W.PX_PER_M);
-  if (shape) for (const solid of seasonSolids(p.x, p.y, shape.radius, true)) {
+  // …y LO QUE ESTÁ PARADO EN EL TABLADO DE LA FERIA: los postes de las guirnaldas, las torres de parlantes, las patas de la montaña rusa
+  if (shape) for (const solid of [...seasonSolids(p.x, p.y, shape.radius, true), ...standingNear(W.FERIA?.[0], W.ATTRACTIONS, p.x, p.y)]) {
     const hit = diskContact(shape, solid.x - p.x, solid.y - p.y, solid.r);
     if (hit) bounceOff(p, { ...hit, x: p.x + hit.nx * hit.depth, y: p.y + hit.ny * hit.depth }, AT);
   }
@@ -914,12 +917,12 @@ export function update(dt, frameTime) {
   }
   sfx.fountain(fdist < 220 ? Math.max(0, Math.min(1, (220 - fdist) / 160)) : 0);
   sfx.pool(pdist < 340 ? Math.max(0, Math.min(1, (340 - pdist) / 240)) : 0);
-  // DJ URTECH, frente a La Takería. Audible much further out than the pool
+  // LA TARIMA, frente a La Takería, por sus columnas y por los parlantes de la feria. Audible much further out than the pool
   // is — because that is what a sound system on the Paseo does — and the level
   // opens his lowpass as well as his gain, so from down the street you get the
   // kick and only up close the whole set.
-  const dj = djLevel(p);
-  sfx.dj(dj, feriaSounds(p, dt, null, frameTime));
+  const heard = stageSound(p), dj = heard.level;
+  sfx.dj(dj, feriaSounds(p, dt, null, frameTime), heard);
   isleSounds({ onIsle: false }, dt);
   // LA RADIO, the station picked in Ajustes. It ducks under Urtech's set by his
   // own level, so the closer you get to the booth the more it is his music.
@@ -1174,6 +1177,17 @@ function crowdFree(pe, x, y) {
   if (pe.feriaGuest) return fairFree(pe, x, y);
   return (pe.cls || PED_CLS).includes(W.surfaceAt(x, y)) && !hitsCoastRail(x, y, 0.58);
 }
+// QUIÉN TE ABRE PASO (`makeWay.js`): todo el que está de pie en el suelo. No quien va montado, subiendo a un juego o por
+// un sendero de la isla (ése te pasa de lado, `isleLife.js`), ni quien nada, juega en la cancha o mira desde la gradería
+const givesWay = (pe) => !(pe.dead || pe.hidden || pe.trek || pe.rider || pe.foot || pe.swim || pe.field || pe.slot != null) && (!pe.feriaGuest || !!(pe.loose || pe.queued));
+// dónde estás a pie y hacia dónde querés ir: lo que pide la palanca aunque estés trabado, o lo que caminás solo hacia una puerta
+let strode = null;
+function youOnFoot(dt) {
+  const walk = state.parkWalk, a = walk?.actor, was = strode; strode = a ? { a, x: a.x, y: a.y } : null; if (walk) walk.you = null;
+  if (!a || walk.phase !== "walking" || walk.visit?.rider || walk.play || walk.lift || walk.isleZ != null || walk.towerZ != null || walk.footHeightM > 1.2) return null;
+  const v = was?.a === a && dt > 0 ? [(a.x - was.x) / dt, (a.y - was.y) / dt] : [0, 0], want = walk.want && Math.hypot(...walk.want) > Math.hypot(...v) ? walk.want : v;
+  return (walk.you = { x: a.x, y: a.y, vx: want[0], vy: want[1], chair: !!state.player?.avatar?.wheelchair?.enabled });
+}
 const crowdWalking = (pe) => pe.pet ? !(pe.pause > 0) : pe.stroll ? !(pe.stroll.wait > 0) : !(pe.wait > 0) && !pe.stationary;
 
 // World-entity advancement (traffic, pedestrians, animals, gulls, boats,
@@ -1239,19 +1253,16 @@ export function advanceEntities(dt, withPlayer = true) {
 
   // nadie se encima: antes de caminar, cada quien se corre lo que se metió en el espacio del otro (`crowd.js`)
   // el tamborilero entra como estorbo fijo: quien se le cruza se corre (`villa.js → paradeBodies`)
-  // …y los animales y tu avatar también: un gato se aparta de la gente y la gente de él; quien camina a pie es un
-  // estorbo fijo para los demás (su propio paso ya lo frena contra ellos, más abajo)
-  const drummer = paradeBodies(), walker = state.parkWalk?.actor;
-  const bodies = [...pedestrians, ...animals, ...drummer];
-  if (walker) bodies.push({ x: walker.x, y: walker.y, ang: walker.ang || 0, drummer: true });
-  keepApart(bodies, W.PX_PER_M, (pe) => (pe.drummer ? "fixed" : crowdRole(pe)), crowdFree, crowdWalking);
+  // …y los animales también: un gato se aparta de la gente y la gente de él. Con vos no: cada quien sigue su camino
+  // como si no estuvieras, y al final del cuadro te rodea o se hace a un lado (`makeWay.js`)
+  const me = youOnFoot(dt);
+  takeBack(pedestrians, me, W.PX_PER_M); takeBack(animals, me, W.PX_PER_M);
+  keepApart([...pedestrians, ...animals, ...paradeBodies()], W.PX_PER_M, (pe) => (pe.drummer ? "fixed" : crowdRole(pe)), crowdFree, crowdWalking);
   advanceVisitors(dt, parkWalkFloor);
   advanceFeriaLife(dt, feriaFooting, state.cam);
   // Pedestrians — RAIL-BOUND to a road, walk the aceras + cross (main model);
   for (const pe of pedestrians) {
     if (pe.villaGuest || pe.feriaGuest) continue;
-    const walker = state.parkWalk?.actor;
-    const oldX = pe.x, oldY = pe.y;
     if (pe.stroll) advanceStroller(pe, dt);                                       // paseando por el parque o la Catedral
     else if (pe.editorRoute) { advanceEditorRoute(pe, dt); pe.ph += dt * 6; }
     else if (pe.stationary) pe.ph += dt * 2;
@@ -1262,14 +1273,6 @@ export function advanceEntities(dt, withPlayer = true) {
     else if (pe.game) advanceBeachPlayer(pe, dt);                                // la mejenga on the sand
     else if (pe.cls && pe.v) advancePromenade(pe, dt, pe.cls);                  // por el malecón, la playa o el bulevar
     else { pe.ph += dt * 6; advanceOnSurface(pe, dt, pe.cls || PED_CLS, 0.03); } // free (surface) peds
-    if (walker && !pe.swim && !pe.dead) {
-      const gap = W.PX_PER_M * (state.player?.avatar?.wheelchair?.enabled ? 1.52 : 1.22);
-      const d = Math.hypot(pe.x - walker.x, pe.y - walker.y);
-      if (d < gap && d < Math.hypot(oldX - walker.x, oldY - walker.y)) {
-        pe.x = oldX; pe.y = oldY;
-        if (pe.stroll && !pe.stroll.leader) { pe.stroll.path = null; pe.stroll.wait = 0.42; }
-      }
-    }
     if (withPlayer && Math.abs(pe.x - p.x) < 14 && Math.abs(pe.y - p.y) < 12 && p.speed > 40) {
       for (let i = 0; i < 6; i++) state.particles.push({ x: pe.x, y: pe.y, vx: (Math.random()-0.5)*180, vy: (Math.random()-0.5)*180, life: 0.7, r: 3, c: "#fff" });
       if (pe.pause > 0) pe.pause = 0;   // del susto sigue andando: nadie se lanza a la calle
@@ -1277,6 +1280,10 @@ export function advanceEntities(dt, withPlayer = true) {
   }
 
   updateAnimals(dt);
+  // …y de último, el paso que te abren
+  makeWay(pedestrians, me, dt, W.PX_PER_M, { gives: givesWay, free: crowdFree });
+  makeWay(animals, me, dt, W.PX_PER_M, { free: crowdFree });
+  if (me) standGuests(parkWalkFloor);
   advanceBeachGames(dt);       // the ball each mejenga is played with
   advanceMatches(dt, state.cam, withPlayer);   // los partidos de las canchas (`matches.js`)
 

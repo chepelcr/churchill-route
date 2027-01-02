@@ -19,8 +19,8 @@ import { podsOf, crowns, isleOf, moons } from "../../domain/isle.js";
 import { hexRgb } from "../lightModel.js";
 import { registerLampSource } from "./nightlights.js";
 import { lampGrid } from "./feriaRides.js";
-import { railBulbs, signGate } from "./feriaDeck.js";
-import { feriaStrings, strandHeight } from "./attractions.js";
+import { railBulbs } from "./feriaDeck.js";
+import { signGate, strandHeight, strandsOf } from "../../domain/feriaPosts.js";
 import { wellLamps } from "./isleTrails.js";
 
 const L3 = MATERIALS.feria.lighting;
@@ -35,11 +35,11 @@ function build() {
   });
   // las lamparitas de los pasillos: focos de verdad, que tiran sombra
   const N = L3.lantern;
-  for (const st of feriaStrings()) if (st.lantern) {
+  for (const st of strandsOf(W.FERIA[0], W.ATTRACTIONS)) if (st.lantern) {
     const heightM = strandHeight(st, st.lantern.q) - N.dropM;
     out.push({ x: st.lantern.x, y: st.lantern.y, type: "warm", baseM: level, heightM, lensM: heightM - N.sizeM, r: N.radiusM * PX_PER_M, intensity: N.intensity, rgb: hexRgb(N.ink) });
   }
-  for (const st of feriaStrings()) if (st.light) for (let i = 0; i < st.bulbs.length; i += st.poolEvery) {
+  for (const st of strandsOf(W.FERIA[0], W.ATTRACTIONS)) if (st.light) for (let i = 0; i < st.bulbs.length; i += st.poolEvery) {
     const b = st.bulbs[i], F = W.FERIA[0], D = L3.floor, far = Math.hypot((b.x - F.cx) / PX_PER_M - D.at[0], (b.y - F.cy) / PX_PER_M - D.at[1]) - D.rM;
     // la pista del DJ queda a oscuras: la luz de una guirnalda llega hasta su orilla
     if (far > 3) add(b.x, b.y, strandHeight(st, b.q) - L3.bulbDropM, { ...st.light, radiusM: Math.min(st.light.radiusM, far) });

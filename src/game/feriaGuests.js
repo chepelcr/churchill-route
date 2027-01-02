@@ -16,6 +16,7 @@ import { forkOf, gatesOf, queueMarks } from "./feriaGates.js";
 import { liveMotion, rideAt, topOf } from "./feriaRides.js";
 import { RIDES, floorAt, follow, headingOf, sitDown, toRide, toWorld, wayIn } from "./feriaTrip.js";
 import { state } from "./state.js";
+import { stepAround } from "../domain/feriaPosts.js";
 
 const Q = RIDES.queue, { min, max, abs, hypot, atan2 } = Math, WALK = Q.walkMS / RIDES.walkMS;
 const lines = new Map();
@@ -306,18 +307,13 @@ function cable(f, M, dt, { leave, isle, isleFull }) {
 export function stepTo(pe, goal, look, dt, blocked, paceK = 1) {
   const dx = goal[0] - pe.x, dy = goal[1] - pe.y, d = hypot(dx, dy), go = pe.v * paceK * ppm * dt;
   if (d <= go) { pe.x = goal[0]; pe.y = goal[1]; if (look != null) pe.ang += turn(pe.ang, look) * min(1, dt * 6); return true; }
-  const x = pe.x + dx / d * go, y = pe.y + dy / d * go;
+  const [x, y] = stepAround(W.FERIA?.[0], W.ATTRACTIONS, pe.x, pe.y, dx / d * go, dy / d * go, 0.34 * ppm);   // a los postes se les da la vuelta
   if (blocked?.(x, y)) return false;
   pe.x = x; pe.y = y; pe.ang += turn(pe.ang, atan2(dy, dx)) * min(1, dt * 7); pe.ph += dt * 5;
   return false;
 }
-/** Nadie le pasa por encima a tu personaje. */
-export const inYourWay = (pe) => {
-  const me = state.parkWalk?.actor;
-  return me ? (x, y) => { const d = hypot(x - me.x, y - me.y); return d < 1.05 * ppm && d < hypot(pe.x - me.x, pe.y - me.y); } : null;
-};
 function settle(L, dt) {
-  L.queue.forEach((pe, i) => { const m = L.marks[min(i, L.marks.length - 1)], [x, y] = toWorld(L.ride, m); if (stepTo(pe, [x, y], m[2] + L.ride.rot, dt, inYourWay(pe), 1.25)) { pe.spot = i; pe.inLine = true; } else if (pe.spot !== i) pe.spot = null; if (L.ride.V.standZ) pe.foot = toWorld(L.ride, [0, 0, L.ride.V.standZ])[2] - floorAt(pe.x, pe.y); });
+  L.queue.forEach((pe, i) => { const m = L.marks[min(i, L.marks.length - 1)], [x, y] = toWorld(L.ride, m); if (stepTo(pe, [x, y], m[2] + L.ride.rot, dt, null, 1.25)) { pe.spot = i; pe.inLine = true; } else if (pe.spot !== i) pe.spot = null; if (L.ride.V.standZ) pe.foot = toWorld(L.ride, [0, 0, L.ride.V.standZ])[2] - floorAt(pe.x, pe.y); });
 }
 
 /** Un paso de todas las filas. `footing(x, y)`: si ahí se puede estar de pie; `on`: { hire, leave(persona, juego, "feria" | "isla"),

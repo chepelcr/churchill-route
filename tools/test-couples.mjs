@@ -2,7 +2,7 @@
 // nadie salta de un cuadro a otro, y cada vuelta le toca primero a uno y después al otro.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coupleAt, figureOf } from "../src/game/couples.js";
+import { comeTogether, coupleAt, figureOf } from "../src/game/couples.js";
 import { followRhythm } from "../src/game/rave.js";
 import SIM from "../src/content/simulation.json" with { type: "json" };
 
@@ -46,4 +46,17 @@ test("Al cambiar la canción se cambia de paso al terminar la frase, sin brincar
     assert.equal(!!now[0].reach.R, !R[B.now].apart); was = now;
   }
   assert.equal(seen.size, names.length * 2);
+});
+
+test("Se agarran en cualquier momento de la canción sin brincar ni pasar uno por encima del otro", () => {
+  const R = SIM.newYearShow.djParty.rhythms, dt = 1 / 40, h = C.apartM / 2;
+  for (const name of Object.keys(R)) for (let at = 0; at < 16 * 8; at += 1.7) {
+    const P = { ...D, since: Math.floor(at / 16) }, from = [-1, 1].map((s) => [h * s * Math.cos(D.ang), h * s * Math.sin(D.ang), D.ang + (s > 0 ? Math.PI : 0) + 0.3 * s]);
+    let was = from.map(([x, y, ang]) => ({ x, y, ang }));
+    for (let s = dt; s < 9; s += dt) {
+      const now = coupleAt(P, at + s * 2, C, 1, R[name]).map((q, i) => comeTogether(from[i], q, s, C));
+      for (const i of [0, 1]) assert.ok(Math.hypot(now[i].x - was[i].x, now[i].y - was[i].y) < 0.07, `${name}, desde el tiempo ${at}, a los ${s.toFixed(2)} s`);
+      assert.ok(Math.hypot(now[0].x - now[1].x, now[0].y - now[1].y) > C.apartM * 0.9, `${name}, desde el tiempo ${at}: uno encima del otro`); was = now;
+    }
+  }
 });

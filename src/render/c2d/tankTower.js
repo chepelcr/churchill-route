@@ -7,6 +7,7 @@ import { hash01 } from "./primitives.js";
 import { piece } from "./rigPiece.js";
 import { flat, on, patch, stairLamps, treads } from "./spiralStairs.js";
 import { liftDeck, rail } from "./stairLifts.js";
+import { hungSpeaker } from "./hungSpeaker.js";
 
 const { gate: G, top: L, deck: K, inks: I, halfM: HALF } = TANK, Z = TANK.floorM, UNDER = Z - L.slabM, TAU = Math.PI * 2, N = 64, step = TAU / N;
 const HOME = { p: [0, 0, 0], f: [1, 0, 0], s: [0, 1, 0], up: [0, 0, 1] }, IN = L.rM - L.wallM, BALCONY = 4.7, HOLE = TANK.innerRM + 0.02;
@@ -65,18 +66,12 @@ function leaf(R) {
   for (let v = -w + 0.03; v <= w; v += (2 * w - 0.06) / 8) R.line([[0, v, 0.05], [0, v, h]], bar * 0.8, I.iron);
   for (const z of [0.05, sill, h]) R.line([[0, -w, z], [0, w, z]], bar * 1.4, I.iron);
 }
-// un parlante de la villa: la caja colgada de su pared, echada hacia quien sube, con sus dos conos
+// los parlantes de la villa: la caja colgada de su pared, echada hacia quien sube
 function speakers(R) {
-  const Q = TANK.speakers, [w, d, h] = Q.sizeM, tilt = 0.28, c = Math.cos(tilt), s = Math.sin(tilt);
+  const Q = TANK.speakers;
   for (const { a, z } of tankSpeakers) {
-    const n = [-Math.cos(a), -Math.sin(a)], t = [-n[1], n[0]], r = HALF - 0.35 - d * 0.75, o = [-n[0] * r, -n[1] * r, z];
-    const f = [n[0] * c, n[1] * c, -s], up = [n[0] * s, n[1] * s, c], at = (x, y, k) => [0, 1, 2].map((i) => o[i] + t[i] * x + up[i] * y + f[i] * k);
-    t[2] = 0;
-    R.obox(o, f.map((q) => q * d / 2), t.map((q) => q * w / 2), up.map((q) => q * h / 2), Q.case);
-    R.line([at(0, 0, -d / 2), [-n[0] * (HALF - 0.35), -n[1] * (HALF - 0.35), z]], 0.07, Q.trim);
-    for (const [y, k] of [[-0.14, 0.19], [0.24, 0.1]]) for (const [q, lift, ink] of [[k, 0.01, Q.trim], [k * 0.86, 0.02, Q.cone], [k * 0.4, 0.03, Q.dust]])
-      R.poly(Array.from({ length: 12 }, (_, i) => at(Math.cos(i / 12 * TAU) * q, y + Math.sin(i / 12 * TAU) * q, d / 2 + lift)), ink);
-    R.glow(at(w * 0.36, -h * 0.42, d / 2 + 0.03), 0.03, Q.led);
+    const n = [-Math.cos(a), -Math.sin(a)], r = HALF - 0.35 - Q.sizeM[1] * 0.75;
+    hungSpeaker(R, Q, [-n[0] * r, -n[1] * r, z], n, 0.28, [-n[0] * (HALF - 0.35), -n[1] * (HALF - 0.35), z]);
   }
 }
 /** El interior en el marco del tanque; `open`: la verja, 0..1; `lift`: la plataforma en viaje; `music`: los parlantes de la villa. */

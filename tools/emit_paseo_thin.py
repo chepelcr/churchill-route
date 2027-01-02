@@ -3,10 +3,13 @@
 
 De este a oeste: el malecón viene derecho desde la plazoleta hasta detrás de la Concha Acústica, bordea por atrás un parqueo rectangular
 que se abre a la calle frente al Burger King, dobla por su costado y sube hasta la mitad del fondo del parqueo; de ahí sigue angosto y
-parejo hasta la explanada del Faro. Lo que deja lo toma el verde. Frente a la feria conserva el ancho: es su atrio.
+parejo hasta la explanada del Faro, también frente a la feria. Lo que deja lo toma el verde.
 
     python3 tools/emit_paseo_thin.py          # dice qué haría
     python3 tools/emit_paseo_thin.py --emit   # lo hace, una sola vez (después, `python3 tools/world_snapshot.py save`)
+
+En un mundo que ya la trae sólo empareja el frente de la feria, que hasta el 2027-01-02 conservaba el ancho de antes (`even_front`; después,
+`emit_palm_isles.py --only <x0> <x1>` y `emit_benches.py`). Eso sí se puede repetir.
 
 Medidas, `content/world/punta.json → paseo.thin`, en metros desde el eje de la calle. Corre después de `emit_explanada.py` (`package.json`).
 """
@@ -141,6 +144,83 @@ def trim(h, p):
     return [*h, p]
 
 
+def open_wall(M):
+    """EL MURO SE ABRE EN LA ENTRADA DE LA FERIA: llega a un costado de la rampa y sigue del otro (`escollera_feria`). Entero, le salía por
+    encima de las tablas."""
+    walls = M["punta"]["riprap"]
+    i = next(k for k, w in enumerate(walls) if w["id"] == "escollera")
+    L = np.array(walls[i]["pts"], float).reshape(-1, 2)
+    flat = lambda q: [round(float(v), 1) for v in np.asarray(q, float).reshape(-1)]  # noqa: E731
+    for ramp in (r for f in M.get("feria", []) for r in f.get("ramp", [])):
+        R = [tuple(p) for p in np.array(ramp, float).reshape(-1, 2).tolist()]
+        k = np.nonzero(inside(R, L))[0]
+        if not len(k):
+            continue
+
+        def side(a, b):
+            """Dónde entra a la rampa quien va de `a`, afuera, a `b`, adentro."""
+            for _ in range(12):
+                c = (a + b) / 2
+                a, b = (a, c) if inside(R, c[None])[0] else (c, b)
+            return a
+
+        walls.insert(i + 1, {**walls[i], "id": "escollera_feria", "pts": flat([side(L[k[-1] + 1], L[k[-1]]), *L[k[-1] + 1:]])})
+        walls[i]["pts"] = flat([*L[: k[0]], side(L[k[0] - 1], L[k[0]])])
+        return
+
+
+def even_front(M, T, K, at, off, thin, kerb, fx):
+    """EL FRENTE DE LA FERIA, DEL ANCHO DEL RESTO: entre `fx` la orilla de las franjas, su muro y el verde siguen derecho por la línea de los
+    lados, y las bancas que quedaron en el verde vuelven al piso. Dice cuántas celdas y cuántas bancas."""
+    pt, m, lo, hi = M["punta"], M["meta"]["pxPerMeter"], fx[0] - 8, fx[1] + 8
+
+    def even(pts, step=None):
+        """La línea `pts`, de oeste a este, con el tramo de la feria por la orilla nueva: un punto cada `step` px, o tantos como traía."""
+        P = np.asarray(pts, float).reshape(-1, 2)
+        k = np.nonzero((P[:, 0] > lo) & (P[:, 0] < hi))[0]
+        return np.concatenate([P[: k[0]], [at(x, thin) for x in (np.arange(lo, hi + 0.1, step) if step else np.linspace(lo, hi, len(k)))], P[k[-1] + 1:]])
+
+    flat = lambda q, d=1: [round(float(v), d) if d else int(round(float(v))) for v in np.asarray(q, float).reshape(-1)]  # noqa: E731
+    band = next(b for b in M["malecon"] if b["id"] == "punta_paseo")
+    P = np.array(band["polys"][0], float).reshape(-1, 2)
+    n = len(P) // 2
+    if max(off(q) for q in P[n:].tolist() if lo + 12 < q[0] < hi - 12) < thin + 4:
+        return 0, 0                                            # ya va pareja
+    edge = even(P[::-1][:n])                                   # tantos puntos como del lado de la calle: la banda se lee punto con punto
+    band["polys"] = [flat(np.concatenate([P[:n], edge[::-1]]))]
+    wall, rest = (next((w for w in pt["riprap"] if w["id"] == k), None) for k in ("escollera", "escollera_feria"))
+    wall["pts"] = flat(even(wall["pts"] + (rest["pts"] if rest else []), 3))
+    pt["riprap"] = [w for w in pt["riprap"] if w is not rest]
+    open_wall(M)
+    lawn = np.array(pt["greens"][0]["pts"], float).reshape(-1, 2)
+    turn = int(np.argmax(lawn[:, 0]))                          # de ahí para atrás el contorno vuelve por la orilla de la playa
+    pt["greens"][0]["pts"] = flat(np.concatenate([even(lawn[:turn], 4), lawn[turn:]]), 0)
+    ring, benches, cells = [tuple(p) for p in np.concatenate([P[:n], edge[::-1]]).tolist()], 0, 0
+    for o in M["signs"]:
+        if o["kind"] == "banca" and lo < o["x"] < hi and thin - 4 < off((o["x"], o["y"])) < thin + 60:
+            o["x"], o["y"] = (round(v, 1) for v in at(o["x"], thin - K["benchM"] * m))
+            benches += 1
+    for t in T.values():
+        g = np.frombuffer(bytes(decode(t["rle"])), np.uint8).copy()
+        ys, xs = np.divmod(np.arange(len(g)), t["cols"])
+        Q = np.stack([t["x"] + (xs + 0.5) * CELL, t["y"] + (ys + 0.5) * CELL], 1)
+        i = np.nonzero((g == Surface.MALECON) & (Q[:, 0] > lo) & (Q[:, 0] < hi))[0]
+        i = i[(dist_of(Q[i], off) > kerb + 14) & ~inside(ring, Q[i])] if len(i) else i
+        g[i] = Surface.LAND
+        cells += len(i)
+        if len(i):
+            t["rle"] = encode(g.tobytes())
+    return cells, benches
+
+
+def write(M, T, path, folder):
+    for name, t in T.items():
+        with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+            json.dump(t, fh, ensure_ascii=False, separators=(",", ":"))
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(M, fh, ensure_ascii=False, separators=(",", ":"))
+
+
 def main():
     with open(DOC, encoding="utf-8") as fh:
         K = json.load(fh)["paseo"]["thin"]
@@ -148,8 +228,6 @@ def main():
     with open(path, encoding="utf-8") as fh:
         M = json.load(fh)
     pt, ppm, geo = M["punta"], M["meta"]["pxPerMeter"], M["meta"]["geo"]
-    if pt.get("thin") and "--emit" in sys.argv:
-        raise SystemExit("[paseo] la acera delgada ya está puesta: hace falta el mundo de antes (git) o `world:punta`")
     band = next(b for b in M["malecon"] if b["id"] == "punta_paseo")
     P = np.array(band["polys"][0], float).reshape(-1, 2)
     n = len(P) // 2
@@ -178,6 +256,12 @@ def main():
         return (p[1] - cy(x)) / math.hypot(1, s)
 
     off.C = C
+    fx = [geo["ax"] * lon + geo["bx"] for lon in K["feria"]["lon"]]
+    if pt.get("thin"):
+        kerb = roads[0]["w"] / 2
+        cells, benches = even_front(M, T, K, at, off, kerb + K["walkM"] * ppm, kerb, fx)
+        print(f"[paseo] la acera delgada ya está puesta; el frente de la feria, de x {fx[0]:.0f} a {fx[1]:.0f}: {cells} celdas al verde, {benches} bancas")
+        return write(M, T, path, folder) if "--emit" in sys.argv else None
     shell = next(q for q in pt["monuments"] if q["id"] == K["shell"])
     lot, m = K["lot"], ppm
     kerb, deep = roads[0]["w"] / 2, lot["deepM"] * m
@@ -188,8 +272,6 @@ def main():
     side, r = xw - walk, lot["cornerM"] * m
     old = lambda x: float(np.interp(x, Z[:, 0], Z[:, 1]))  # noqa: E731
     x0, x1 = Z[0][0] + K["fromM"] * m, Z[0][0] + (K["fromM"] + K["easeM"]) * m
-    feria = K["feria"]
-    fx = [geo["ax"] * lon + geo["bx"] for lon in feria["lon"]]
     # LA ORILLA NUEVA, de oeste a este
     E = []
     spine = next(q for q in pt["riprap"] if q["id"] == "escollera")
@@ -199,18 +281,7 @@ def main():
     for x in np.arange(x0, x1, 4):
         k = float(ease((x - x0) / (x1 - x0)))
         E.append(at(x, d0 * (1 - k) + thin * k))
-    x = x1
-    while x < side - r:
-        if not fx[0] < x < fx[1]:   # el último paso antes de salir de la feria todavía va por la orilla vieja
-            E.append(at(x, thin))
-        for edge, sign in ((fx[0], 1), (fx[1], -1)):
-            if x < edge <= x + 4:
-                E += [at(edge, thin), at(edge, off((edge, old(edge))))] if sign > 0 else [at(edge, off((edge, old(edge)))), at(edge, thin)]
-        x += 4
-        if fx[0] < x < fx[1]:
-            while x < fx[1] - 4:
-                E.append((x, old(x)))
-                x += 4
+    E += [at(x, thin) for x in np.arange(x1, side - r, 4)]
     q = np.linspace(0, math.pi / 2, 9)
     E += [at(side - r + r * math.sin(a), thin + r - r * math.cos(a)) for a in q]
     E += [at(side + r - r * math.cos(a), wide - r + r * math.sin(a)) for a in q]
@@ -322,6 +393,7 @@ def main():
     west, east = (np.nonzero((L[:, 0] > x0) & s)[0] for s in (L[:, 0] < cx - hw - 3, L[:, 0] > cx + hw + 3))
     pt["riprap"].insert(1, {**spine, "id": "escollera_paseo", "pts": fine_flat([p for p in L[east[0]:] if p[0] <= side - r])})   # el muro termina donde terminan las franjas
     spine["pts"] = fine_flat(L[: west[-1] + 1])
+    open_wall(M)
     # LO QUE ESTÁ PARADO: las bancas a la acera nueva, las palmas del parqueo a su orilla, y nada adentro de él
     moved = 0
     for o in M["signs"]:
@@ -329,7 +401,7 @@ def main():
         if not (x0 < o["x"] < join and 30 < d < 130):
             continue
         to = None
-        if o["kind"] == "banca" and not fx[0] < o["x"] < fx[1]:
+        if o["kind"] == "banca":
             to = (o["x"], off((o["x"], edge(o["x"]))) - K["benchM"] * m)
         elif abs(o["x"] - cx) < hw + 8 and d < reach:
             to = (cx + hw + 24, d)
@@ -403,11 +475,7 @@ def main():
     print(f"[paseo] {len(pt['townBlocks'])} cuadras con su acera de color")
     pt["flush"] = [[int(round(side - r)), band["x1"] - 40]]    # de la vuelta del parqueo al Muelle de Cruceros la arena llega al ras de la acera
     pt["thin"] = {**{k: v for k, v in K.items() if not k.startswith("_")}, "stripes": [int(round(foot[0])), int(round(side - r))]}
-    for name, t in T.items():
-        with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
-            json.dump(t, fh, ensure_ascii=False, separators=(",", ":"))
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(M, fh, ensure_ascii=False, separators=(",", ":"))
+    write(M, T, path, folder)
     print(f"[paseo] {cells} celdas, {moved} cosas corridas, {len(lines) - 1} campos")
 
 

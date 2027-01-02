@@ -6,6 +6,8 @@ import { stageBeat } from "./stageMusic.js";
 import { advanceLift } from "./stairLifts.js";
 import { discover, isleCameraClear, isleFloor, isleFooting, isleRise, isletFooting, onIsle, stairHeading, wellSteps } from "./isleWalk.js";
 import { celebrating } from "./newYear.js";
+import { bodyRoom, pushing, squeezed } from "./makeWay.js";
+import { standsIn, stepAround } from "../domain/feriaPosts.js";
 import { dropFaroPlay, faroSolid, updateFaroPlay } from "./faroPlay.js";
 import { FARO_DESTINATION, faroCameraClear, faroDistanceM, faroFooting } from "./faroWalk.js";
 import { stairFrame, tankCameraClear, tankFooting, towerFloor, towerSteps } from "./towerWalk.js";
@@ -189,7 +191,7 @@ export function parkFooting(x, y, keepClearOfVehicle = false) {
 
 // ni encima de otra persona ni adentro del vehículo que dejaste estacionado
 function clearOfOthers(x, y) {
-  if (crowded(x, y, state.parkWalk?.actor)) return false;
+  if (crowded(x, y, state.parkWalk?.actor, bodyRoom(state.parkWalk, inChair()) * ppm)) return false;
   if (state.parkWalk?.direct) return true;
   const p = state.p, c = Math.cos(p.a), s = Math.sin(p.a), dx = x - p.x, dy = y - p.y, [hl, hw] = parkedHalfExtents();
   return Math.abs(dx * c + dy * s) >= hl || Math.abs(dy * c - dx * s) >= hw;
@@ -227,6 +229,8 @@ function nearFeriaRail(x, y) {
 export const parkWalkFeet = () => feetZ();
 const nearFeria = (x, y) => !!feria && x >= feria.x0 - margin && x <= feria.x1 + margin && y >= feria.y0 - margin - feria.entrance.len && y <= feria.y1 + margin;
 
+/** A cuánto de un poste, de una torre de parlantes o de una pata (`domain/feriaPosts.js`) queda el centro de quien camina (px). */
+const postGap = () => bodyPx + (inChair() ? 0.3 * ppm : 0);
 export function feriaFooting(x, y, keepClearOfVehicle = false) {
   const z = feetZ() ?? groundAt(x, y), isle = isleFooting(x, y, z, ON_FOOT.bodyRadiusM);
   // de un puente de la isla que pasa por encima del tablado no se salta
@@ -237,7 +241,7 @@ export function feriaFooting(x, y, keepClearOfVehicle = false) {
   if ((surface === SURFACE.WATER || surface === SURFACE.LAND) && !inIslet(feria, x, y)) return false;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
   const at = { x, y }, body = bodyPx + (inChair() ? 0.32 : 0.12) * ppm;
-  if ((W.ATTRACTIONS || []).some((A) => attractionContact(A, at, body, ppm)) || nearFeriaRail(x, y) || !isletFooting(x, y, ON_FOOT.bodyRadiusM)) return false;
+  if ((W.ATTRACTIONS || []).some((A) => attractionContact(A, at, body, ppm)) || standsIn(feria, W.ATTRACTIONS, x, y, postGap()) || nearFeriaRail(x, y) || !isletFooting(x, y, ON_FOOT.bodyRadiusM)) return false;
   return !keepClearOfVehicle || clearOfOthers(x, y);
 }
 
@@ -256,7 +260,7 @@ export function parkCameraClear(x, y, eyeZ = Infinity) {
   const tank = tankCameraClear(x, y, eyeZ, state.parkWalk); if (tank !== null) return tank;
   if (!W.tileResident(x, y)) return true;
   if (W.buildingsNear(x, y).some((building) => inPolygon(x, y, building.pts))) return false;
-  if (nearFeria(x, y) && (W.ATTRACTIONS || []).some((A) => attractionContact(A, { x, y }, 0.4 * ppm, ppm))) return false;
+  if (nearFeria(x, y) && ((W.ATTRACTIONS || []).some((A) => attractionContact(A, { x, y }, 0.4 * ppm, ppm)) || standsIn(feria, W.ATTRACTIONS, x, y, 0.3 * ppm, ppm))) return false;   // una torre de parlantes tapa; un poste no
   if (tallStructures.some((pts) => inPolygon(x, y, pts))) return false;
   const scene = activeNativity();
   if (scene) {
@@ -316,14 +320,16 @@ function stopVehicle() {
 }
 
 const space = () => (inChair() ? 1.52 : 1.22) * ppm;
-function crowded(x, y, from) {
+// ¿Hay alguien a menos de `room` px? Con `from` (el paso de quien camina) sólo estorba aquél a quien se le acerca más: de
+// los demás se está saliendo. La gente te abre paso, y si empujás su cuerpo se encoge (`makeWay.js`): nadie te encierra
+function crowded(x, y, from, room = space()) {
   const overlaps = (person, radius) => {
     const d = (person.x - x) ** 2 + (person.y - y) ** 2;
     return d < radius ** 2 && (!from || d <= (person.x - from.x) ** 2 + (person.y - from.y) ** 2);
   };
-  if (here() === FARO_DESTINATION && celebrating().some(pe => overlaps(pe, space()))) return true;   // los que celebran el Año Nuevo
-  return pedestrians.some(pe => !pe.dead && !pe.swim && overlaps(pe, pe.trek ? roomFor(pe) * ppm : space()))   // por un sendero de la isla se pasa de lado
-    || (parade.path.length > 1 && overlaps(parade, space() + 0.35 * ppm));
+  if (here() === FARO_DESTINATION && celebrating().some(pe => overlaps(pe, room))) return true;   // los que celebran el Año Nuevo
+  return pedestrians.some(pe => !pe.dead && !pe.swim && !pe.hidden && overlaps(pe, pe.trek ? (from ? squeezed(state.parkWalk, roomFor(pe)) : roomFor(pe)) * ppm : room))   // por un sendero de la isla se pasa de lado
+    || (parade.path.length > 1 && overlaps(parade, room + 0.35 * ppm));
 }
 
 // Se usa la misma escala que paintPlayer3d con la cámara a pie.
@@ -458,7 +464,7 @@ function doorClear(seat, step) {
   const length = Math.hypot(step.x - seat.x, step.y - seat.y) / ppm;
   for (let d = .15; d < Math.min(length, inChair() ? 1.35 : 1.02); d += .15) {
     const x = mix(step.x, seat.x, d / length), y = mix(step.y, seat.y, d / length);
-    if (!footing(x, y) || crowded(x, y, state.parkWalk?.actor)) return false;
+    if (!footing(x, y) || crowded(x, y, state.parkWalk?.actor, bodyRoom(null, inChair()) * ppm)) return false;
   }
   return true;
 }
@@ -618,6 +624,11 @@ function freeStep(actor, sx, sy) {
     const x = actor.x + dx, y = actor.y + dy;
     if (footing(x, y, true) && Math.abs(parkWalkFloor(x, y) - floor) <= rise && (trapped || !inCar(x, y))) return [dx, dy];
   }
+  // de frente contra un poste no se queda pegado: le da la vuelta
+  if (here() === FERIA_DESTINATION) {
+    const [x, y] = stepAround(feria, W.ATTRACTIONS, actor.x, actor.y, sx, sy, postGap());
+    if ((x !== actor.x + sx || y !== actor.y + sy) && footing(x, y, true) && Math.abs(parkWalkFloor(x, y) - floor) <= rise) return [x - actor.x, y - actor.y];
+  }
   return null;
 }
 
@@ -712,7 +723,7 @@ function trailLook(walk, dt, steer) {
 }
 
 export function updateParkWalk(dt) {
-  const walk = state.parkWalk, actor = walk.actor;
+  const walk = state.parkWalk, actor = walk.actor; walk.want = null;
   if (walk.host) walk.host.ph += dt * 4;
   if (walk.greeting) return actor;
   if (walk.host) {
@@ -808,7 +819,7 @@ export function updateParkWalk(dt) {
       }
     }
     const speed = speedMS * ppm;
-    walk.running = speedMS > F.jogMS + 0.1;
+    walk.running = speedMS > F.jogMS + 0.1; walk.want = [Math.cos(direction) * speed, Math.sin(direction) * speed];
     const response = stair ? 1 : 1 - Math.exp(-dt / (speed ? F.accelS : F.brakeS));
     walk.vx = mix(walk.vx, Math.cos(direction) * speed, response);
     walk.vy = mix(walk.vy, Math.sin(direction) * speed, response);
@@ -837,7 +848,7 @@ export function updateParkWalk(dt) {
       const v = Math.hypot(walk.vx, walk.vy), l = Math.hypot(sx, sy) || 1;
       walk.vx = sx / l * v; walk.vy = sy / l * v;
     }
-    const moved = Math.hypot(actor.x - beforeX, actor.y - beforeY);
+    const moved = Math.hypot(actor.x - beforeX, actor.y - beforeY); pushing(walk, total / ppm, moved / ppm, dt);
     if (stair) actor.ang = walk.cameraFacing;
     else if (moved) actor.ang += turn(actor.ang, Math.atan2(actor.y - beforeY, actor.x - beforeX)) * approachRate(dt, 11);
     const activity = dt > 0 ? clamp(moved / (dt * gaitPace), 0, 1.38) : 0;

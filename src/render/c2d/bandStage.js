@@ -10,7 +10,7 @@ import { dressForVilla } from "../../avatar/holiday.js";
 import { BONES, crownRows, modelFor, statureOf } from "../../avatar/index.js";
 import { inMood, lookFor } from "../../avatar/people.js";
 import { drumHead, drumReach, drumSticks } from "../../domain/drum.js";
-import { CONGAS, GUIRO, GUITAR, HORNS, IDLE_BEATS, KEYS, KIT, MARIMBA, MEDIUM, accordionPose, bodyOf, congasPose, facing, guiroPose, guitarPose, handsOf, hornPose, idlePart, keyFor, kitHands, kitPose, marimbaPose, partOf, sew, snarePose, sousaPose, strap, turnBy } from "../../domain/band.js";
+import { CONGAS, GUIRO, GUITAR, HORNS, IDLE_BEATS, KEYS, KIT, MARIMBA, MEDIUM, accordionPose, bodyOf, congasPose, facing, guiroPose, guitarPose, handsOf, hornPose, idlePart, keyFor, kitHands, kitPose, malletsOf, marimbaPose, partOf, sew, snarePose, sousaPose, strap, turnBy } from "../../domain/band.js";
 import * as I from "./bandInstruments.js";
 import { piece } from "./rigPiece.js";
 
@@ -53,8 +53,8 @@ function ownSheet(P, papers, k) {
   const read = (reads) => { if (!papers) return filler; for (const r of reads) { const part = partOf(papers, r); if (part.length) return part; } return []; };
   S = { part: P.reads ? read(P.reads) : [] };
   if (P.plays === "marimba") {
-    const K = keysFor(k), y = P.zone * MARIMBA.zoneC * k; if (!papers) S.part = S.part.map(([t, d, n]) => [t, d, [60, 64, 67][n]]);
-    S.hands = handsOf(S.part, (n) => keyFor(K, n, y, MARIMBA.reachC * k).y - y, { bpm, jump: 9 * k });
+    const K = keysFor(k), y = P.zone * MARIMBA.zoneC * k, [near, far] = MARIMBA.reachC; if (!papers) S.part = S.part.map(([t, d, n]) => [t, d, [60, 64, 67][n]]);
+    S.hands = malletsOf(S.part, (n) => keyFor(K, n, y + P.zone * (far - near) / 2 * k, (near + far) / 2 * k).y - y, { bpm, k });
   }
   if (P.plays === "congas") S.hands = handsOf(S.part, (n) => (n === 64 || n === 1 ? 1 : 0), { bpm, jump: 9 });
   if (P.plays === "snare") S.hands = handsOf(S.part, () => 0, { bpm, jump: 9, quick: 0.07 });
@@ -84,7 +84,7 @@ function handsIn(reach, G, c) {
  * mide las manos (`tools/test-band.mjs`). `c`: cuánto mide una de sus celdas; `k`, cuántas de las suyas mide una de una persona media.
  */
 export function playing(P, { papers, at, bpm = papers?.bpm || 125, sway = 1, look, carved = modelFor(look), c = 1, k = 1 }) {
-  const Q = { S: sheetOf(P, papers, k), at: papers ? at : ((at % IDLE_BEATS) + IDLE_BEATS) % IDLE_BEATS, bpm, body: bodyOf(carved, BONES), look, drum: carved?.drum, c, k, who: { off: P.off || 0, sway } }, kind = PLAY[P.plays], q = kind.make(Q);
+  const Q = { S: sheetOf(P, papers, k), at: papers ? at : ((at % IDLE_BEATS) + IDLE_BEATS) % IDLE_BEATS, bpm, body: bodyOf(carved, BONES), look, drum: carved?.drum, c, k, zone: P.zone, who: { off: P.off || 0, sway } }, kind = PLAY[P.plays], q = kind.make(Q);
   kind.hands?.(q, Q);
   return { Q, q, reach: handsIn(q.reach, q.G, c), play: { side: q.G.side, dip: q.G.dip, yaw: q.G.yaw + (q.twist || 0), lean: q.lean || 0, head: q.head, look: q.look || 0, pedals: q.pedals, beat: Q.at, tap: sway } };
 }
@@ -127,7 +127,7 @@ const PLAY = {
     },
   },
   marimba: {
-    make: (Q) => marimbaPose(Q.S.hands, Q.at, Q.bpm, Q.body, Q.who, scaled(MARIMBA, Q.k)),
+    make: (Q) => marimbaPose(Q.S.hands, Q.at, Q.bpm, Q.body, Q.who, scaled(MARIMBA, Q.k), Q.zone),
     draw(put, q, Q) { const long = MARIMBA.gripC + MARIMBA.buttC; for (const m of q.mallets) put("baqueta", gripped(q.G, m, MARIMBA.buttC, Q.k), (R, K) => I.mallet(R, K, long, MARIMBA.ballC, K.felt)); },
   },
   congas: {
@@ -192,7 +192,7 @@ export function bandStage(R, { V, crew, beat, n, topM, part = null }) {
     const [u0, v0] = post(P), off = FLOOR.has(P.plays) ? max(0, body.front - MEDIUM.front) * c : 0, u = u0 - cos(turn) * off, v = v0 - sin(turn) * off, z = zOf(v0, u0);
     if (R.shadow) { R.at(z + 1, () => R.box(u, v, z, z + 38 * c, 13 * c, 8 * c, K.ebony)); continue; }
     const M = standing([u, v, z], turn, c), F0 = standing([u0, v0, z], turn, c0);
-    if (!mesh) { flat(R, K, crew, P, { at: beat.at, bpm: beat.bpm, body, look, drum: modelFor(look)?.drum, c, k, who: { off: P.off || 0, sway: beat.sway ?? 1 } }, M, F0, look, turn); continue; }
+    if (!mesh) { flat(R, K, crew, P, { at: beat.at, bpm: beat.bpm, body, look, drum: modelFor(look)?.drum, c, k, zone: P.zone, who: { off: P.off || 0, sway: beat.sway ?? 1 } }, M, F0, look, turn); continue; }
     if (ahead && warm(P, ahead, k)) ahead = null;
     const { Q, q, reach, play } = playing(P, { papers: beat.papers, at: beat.at, bpm: beat.bpm, sway: beat.sway, look, c, k });
     crew.place(R, `orq:${P.id}`, UNIFORM, u, v, z, turn, { look, reach, play, ...(P.plays === "drumkit" ? { seated: true, seatM: z + KIT.seatC * c0, feet: FLAT } : null) });

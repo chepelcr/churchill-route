@@ -39,10 +39,24 @@ for (const [kind, rM] of Object.entries(RADII)) test(`${kind}: nadie se mete en 
   assert.deepEqual(loose.slice(0, 4).map((o) => o.map((x) => +x.toFixed(2))), [], `${loose.length} puntos de baranda fuera del choque`);
 });
 
-test("el borde de la feria detrás de Iriria lleva baranda hasta ambas esquinas", () => {
-  const V = FERIA.iriria.view3d, [left, , right, rear] = V.gates.rectM;
-  const rails = railsOf(V).filter(([a, b]) => [a, b].every((p) => Math.abs(p[1] - rear) < 0.1 && p[2] > 0.4 && p[2] <= 1.1));
-  for (let u = left; u <= right; u += 0.25) {
-    assert.ok(rails.some(([a, b]) => u >= Math.min(a[0], b[0]) - 0.1 && u <= Math.max(a[0], b[0]) + 0.1), `sin baranda en ${u}`);
-  }
+// LA MONTAÑA RUSA: del lado de la SALIDA la cerca va recta, sin mover la puerta, hasta la mitad del costado, y de ahí en diagonal hasta la baranda
+// del tablado, por fuera de la vía que va llegando; atrás no hay otra, que la cierra esa baranda.
+test("iriria: la cerca llega a la baranda del tablado por los dos lados, y atrás no va ninguna", async () => {
+  const V = FERIA.iriria.view3d, { yardM: Y, backAt: [from, to], out, rectM } = V.gates, { yardRuns } = await import("../src/game/feriaGates.js"), { coasterTrack } = await import("../src/game/coasterTrack.js");
+  const { default: WORLD } = await import("../src/world2d/manifest.json", { with: { type: "json" } }), { default: MATERIALS } = await import("../src/assets/materials.json", { with: { type: "json" } }), { default: UNITS } = await import("../src/assets/world-units.json", { with: { type: "json" } });
+  const A = WORLD.attractions.find((a) => a.kind === "iriria"), ppm = WORLD.meta?.geo?.px_per_m || UNITS.pxPerM || 3.125, ring = WORLD.feria[0].polys[0], edge = [];
+  for (let i = 0; i < ring.length; i += 2) edge.push([(ring[i] - A.x) / ppm, (ring[i + 1] - A.y) / ppm]);
+  const off = ([u, v], a, b) => { const e = [b[0] - a[0], b[1] - a[1]], k = Math.max(0, Math.min(1, ((u - a[0]) * e[0] + (v - a[1]) * e[1]) / (e[0] ** 2 + e[1] ** 2))); return Math.hypot(u - a[0] - e[0] * k, v - a[1] - e[1] * k); };
+  const toEdge = (p) => Math.min(...edge.map((a, i) => off(p, a, edge[(i + 1) % edge.length])));
+  // los dos cabos tocan la baranda de la orilla, que va `insetM` adentro del canto
+  for (const k of [from, to]) assert.ok(Math.abs(toEdge(Y[k]) - MATERIALS.feria.deck.rail3d.insetM) < 0.12, `la esquina ${k} queda a ${toEdge(Y[k]).toFixed(2)} m del canto`);
+  // atrás, entre esos dos cabos, ni un tramo dibujado
+  const runs = yardRuns(V), drawn = railsOf(V).filter(([a, b]) => Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.2 && a[2] > 0.4 && a[2] <= 1.05 && b[2] === a[2]);
+  for (const [a, b] of drawn) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; for (let i = from; i < to; i++) assert.ok(off(m, Y[i], Y[i + 1]) > 0.15, `baranda atrás, en ${m.map((x) => x.toFixed(1))}`); }
+  // la puerta de salida sigue en su sitio, en el tramo recto; la diagonal nace pasada la mitad del costado
+  const side = runs.find((r) => Math.abs(r.at(-1)[0] - out[0]) < 0.01 && r.at(-1)[1] < 0), turn = side.at(-2);
+  assert.ok(side && turn[0] === rectM[0] && turn[1] >= (rectM[1] + rectM[3]) / 2 - 0.1, "la diagonal empieza antes de la mitad del costado");
+  // el tren que llega pasa por dentro, con aire a los lados
+  const T = coasterTrack(V); let least = Infinity; for (let s = 0; s < T.L; s += 0.5) { const p = T.at(s).p; if (p[0] < -8 && p[0] > -26 && p[1] > -2 && p[1] < 9 && p[2] < 2.6) least = Math.min(least, off(p, turn, Y[to]), off(p, [rectM[0], out[1]], turn)); }
+  assert.ok(least > 1.1 && least < 20, `el tren pasa a ${least.toFixed(2)} m de la baranda`);
 });

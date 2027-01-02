@@ -7,6 +7,7 @@ separador del Paseo quedan sobre el eje de su isla, repartidas parejo de punta a
 
     python3 tools/emit_palm_isles.py          # dice qué movería
     python3 tools/emit_palm_isles.py --emit   # lo hace (después, `python3 tools/world_snapshot.py save`)
+    python3 tools/emit_palm_isles.py --only 25890 26730 --emit   # sólo los árboles de las franjas que eran de ese tramo (x, en px de mundo)
 
 Las medidas son `content/world/punta.json → palmIsles`. Se puede repetir: el mundo guarda en `punta.palmIsles` de dónde salió cada una y
 primero las devuelve. Va después de `emit_malecon_end.py` (`package.json`).
@@ -72,15 +73,21 @@ def main():
             t = json.load(fh)
         if t["x"] < x1 and t["x"] + t["cols"] * CELL > x0 and t["y"] < y1 and t["y"] + t["rows"] * CELL > y0:
             T[name] = t
+    # `only`: lo demás se queda donde está
+    only = [float(v) for v in sys.argv[sys.argv.index("--only") + 1:][:2]] if "--only" in sys.argv else None
+    strips = {json.dumps(q["pts"]): walk_line(q["pts"], 1)[0] for t in T.values() for q in t.get("medians", [])}
+    on_strip = lambda p: any(np.min(np.linalg.norm(q - p, axis=1)) < 14 for q in strips.values())  # noqa: E731
     old = P.pop("palmIsles", None)
-    back = {tuple(o["to"]): o["from"] for o in (old or {}).get("moved", [])}
+    mine = lambda p: not only or only[0] < p[0] < only[1] and not K["explanada"][0] < p[0] < K["explanada"][1] and not on_strip(p)  # noqa: E731
+    stay = [o for o in (old or {}).get("moved", []) if not mine(o["from"])]
+    back = {tuple(o["to"]): o["from"] for o in (old or {}).get("moved", []) if mine(o["from"])}
     for t in T.values():
         for key in ("palms", "trees"):
             for o in t.get(key, []):
                 if (o["x"], o["y"]) in back:
                     o["x"], o["y"] = back[(o["x"], o["y"])]
                     o.pop("own", None)
-    for name, o in (old or {}).get("dropped", []):
+    for name, o in (old or {}).get("dropped", []) if not only else ():
         T[name]["palms"].append(o)
     G = Ground(T)
     line = next(r for r in P["riprap"] if r["id"] == "escollera")["pts"]
@@ -105,7 +112,7 @@ def main():
     go = lambda o, to: (moved.append({"from": [o["x"], o["y"]], "to": [round(float(v), 1) for v in to]}), o.update(x=round(float(to[0]), 1), y=round(float(to[1]), 1)))  # noqa: E731
     lens, wide = K["lenM"] / 2 * m, K["wideM"] / 2 * m
     beach = [o for t in T.values() for o in t.get("palms", []) if K["explanada"][0] < o["x"] < K["explanada"][1] and G.at(o["x"], o["y"]) in (Surface.BEACH, Surface.WATER, *floor)
-             and np.linalg.norm(L[near((o["x"], o["y"]))] - (o["x"], o["y"])) < K["reachM"] * m]
+             and np.linalg.norm(L[near((o["x"], o["y"]))] - (o["x"], o["y"])) < K["reachM"] * m and not only]
     for o in sorted(beach, key=lambda o: o["x"]):
         k0, done = near((o["x"], o["y"])), False
         for step in sorted(range(-40, 41), key=abs):
@@ -134,7 +141,7 @@ def main():
             lost.append((o["x"], o["y"]))
     # los árboles que ya estaban en el piso, cada uno en la suya
     for x, y in trees:
-        if K["explanada"][0] < x < K["explanada"][1]:
+        if K["explanada"][0] < x < K["explanada"][1] and not only:
             k = near((x, y))
             d, n = D[k], np.array([-D[k][1], D[k][0]])
             rim = [np.array([x, y]) + d * a * lens + n * b * wide for a in (-1, 0, 1) for b in (-1, 0, 1)]
@@ -142,16 +149,16 @@ def main():
                 isles.append({"x": x, "y": y, "ang": round(math.atan2(d[1], d[0]), 3)})
     # LAS FRANJAS: lo que esté sembrado en el piso, a la zona verde
     a, b = P["thin"]["stripes"]
+    # a los lados de la entrada de la feria no se siembra: su copa taparía el rótulo
+    gates = [(min(r[::2]) - K["rampM"] * m, max(r[::2]) + K["rampM"] * m) for f in M.get("feria", []) for r in f.get("ramp", [])]
     lawn = [np.array(g["pts"], float).reshape(-1, 2) for g in P["greens"]]
     wall = np.concatenate([walk_line(r["pts"], 4)[0] for r in P["riprap"] if r["id"] in K["walls"]])
     stands = [(o["x"], o["y"], K["treeGapM"]) for t in T.values() for o in t.get("palms", []) if a - 200 < o["x"] < b + 200]
     planted = 0
-    strips = {json.dumps(q["pts"]): walk_line(q["pts"], 1)[0] for t in T.values() for q in t.get("medians", [])}
-    on_strip = lambda o: any(np.min(np.linalg.norm(q - (o["x"], o["y"]), axis=1)) < 14 for q in strips.values())  # noqa: E731
     for t in T.values():
         for key in ("trees", "palms"):
             for o in t.get(key, []):
-                if not (a - 40 < o["x"] < b + 40 and G.at(o["x"], o["y"]) in (*floor, Surface.ROAD)) or on_strip(o):
+                if not (a - 40 < o["x"] < b + 40 and G.at(o["x"], o["y"]) in (*floor, Surface.ROAD)) or on_strip((o["x"], o["y"])) or (only and not mine((o["x"], o["y"]))):
                     continue
                 gap = np.linalg.norm(wall - (o["x"], o["y"]), axis=1)
                 w = wall[int(np.argmin(gap))]
@@ -160,7 +167,7 @@ def main():
                 if gap.min() > K["stripesM"] * m or road > 11:
                     continue
                 spots = [(abs(x - o["x"]) + (0 if inset == K["greenM"][0] else 12), x, inset) for x in range(int(max(a, o["x"] - 900)), int(min(b, o["x"] + 900)), 12) for inset in K["greenM"]]
-                for _, x, inset in sorted(spots):
+                for _, x, inset in sorted(s for s in spots if not any(u < s[1] < v for u, v in gates)):
                     w = wall[int(np.argmin(np.abs(wall[:, 0] - x)))]
                     q = np.array([x, w[1] + inset * m])
                     ring = [q + np.array(r) * 2 * m for r in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]
@@ -173,7 +180,7 @@ def main():
                     lost.append((o["x"], o["y"]))
     # EL SEPARADOR: cada fila, al eje de su isla
     lined = 0
-    for q in strips.values():
+    for q in strips.values() if not only else ():
         row = [(int(np.argmin(d)), o) for t in T.values() for key in ("palms", "trees") for o in t.get(key, []) for d in [np.linalg.norm(q - (o["x"], o["y"]), axis=1)] if d.min() < 8]
         if not row:
             continue
@@ -182,7 +189,7 @@ def main():
         for k, o in row:
             go(o, q[max(0, min(len(q) - 1, k + push))])
             lined += 1
-    P["palmIsles"] = {"lenM": K["lenM"], "wideM": K["wideM"], "isles": isles, "moved": moved,
+    P["palmIsles"] = {**old, "moved": stay + moved} if only else {"lenM": K["lenM"], "wideM": K["wideM"], "isles": isles, "moved": moved,
                       "dropped": [[name, dict(o)] for name, t in T.items() for o in t.get("palms", []) if (o["x"], o["y"]) in lost]}
     print(f"[palmas] {len(isles)} islitas en la explanada (de {len(beach)} palmas), {planted} árboles a la zona verde, {lined} al centro del separador" + (f"; SIN LUGAR: {lost}" if lost else ""))
     if "--emit" not in sys.argv:

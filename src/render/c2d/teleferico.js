@@ -4,7 +4,7 @@
 // teleferico.view3d`.
 import { rail } from "./feriaGates.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
-import { GATE, gatesOf } from "../../game/feriaGates.js";
+import { GATE, gatesOf, yardRuns } from "../../game/feriaGates.js";
 import { piece } from "./rigPiece.js";
 import { LIVE } from "./world3dLive.js";
 import { isMesh, lump, mix, pick, rock } from "./isleFlora.js";
@@ -173,6 +173,5 @@ function station(R, V, q, k) {
   });
   if (k) { const G = gatesOf(V.top); for (const key of ["in", "out"]) isleGate(R, G[key], { text: GATE[key].text, z: V.top.standZ }); return; }
   // la cerca, entera de un portón al otro (`gates.yardM`): por donde salen las góndolas se abre hasta donde ya pasan por encima de la gente
-  const Y = V.gates.yardM, g = 1.64, [iu, iv] = V.gates.in, [ou, ov] = V.gates.out;
-  R.at(1, () => { for (const run of [[[iu + g, iv], ...Y.slice(1), [ou, ov + g]], [[ou, ov - g], Y[0], [iu - g, iv]]]) rail(R, run, 1, 0, I.fence); });
+  R.at(1, () => { for (const run of yardRuns(V)) rail(R, run, 1, 0, I.fence); });
 }

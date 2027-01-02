@@ -1503,6 +1503,16 @@
       "food": { "radiusM": 13, "intensity": 0.12, "ink": "#ffd08a" },
       "chocones": { "radiusM": 8.5, "intensity": 0.3, "ink": "#ffd9a0" },
       "rail": { "radiusM": 5.5, "intensity": 0.28, "ink": "#ffc878" }
+    },
+    "speakers": {
+      "_note": "LOS PARLANTES DE LA FERIA llevan la música de la tarima a todo el tablado: una TORRE en cada esquina de la plataforma, vuelta hacia adentro, y CAJAS COLGADAS de los postes de las guirnaldas y de la pista de los chocones. Cada uno es [x, y, hacia dónde suena]: METROS desde el centro del campo (+y el mar) y grados (0 el este, 90 el mar). Los dibuja `c2d/feriaSpeakers.js` con las cajas y las tintas de la tarima (`feriaAssets.json → dj.view3d.speakers`); cuánto se oye cada uno, `audio.json → voices.dj` (`corner`, `hung`). `tools/test-feria-posts.mjs` mide que cada caja colgada tenga su poste, que ninguna torre estorbe un paso y que la música llegue a todo el tablado.",
+      "corners": { "at": [[-114.2, -45.2, 45], [131, -50.1, 135], [131, 43.3, 225], [-109.5, 48, 315]], "bodyM": 1.4, "mastM": 7.6, "mastBackM": 1.2, "arrayN": 4 },
+      "_corners": "cada torre es una caja de bajos con su medio encima y, a su espalda (`mastBackM`), un mástil de `mastM` del que cuelga un arreglo de `arrayN` cajas: suena por encima de los techos de los chinamos. `bodyM`: el radio con que choca",
+      "hung": {
+        "at": [[-109.9, -10.6, 0], [-76, -21, 180], [-76, 16, 180], [-48, -43, 90], [-17, -33, 312], [13, -33, 218], [48, -43, 90], [48, 30, 30], [80, -2, 180], [76, -43, 90], [80, 15, 90], [103, -46, 90], [89.6, 2.3, 180], [128.7, 14.9, 0], [89.6, 40.2, 180], [115.6, -22.9, 270]],
+        "upM": 4.3, "sizeM": [0.74, 0.52, 1.24], "tiltDeg": 18, "armM": 0.34, "led": "#7ee0f2"
+      },
+      "_hung": "a `upM` del tablado va su centro, a `armM` del poste y echadas `tiltDeg` hacia la gente; [ancho, fondo, alto]"
     }
   },
   "estero": {

@@ -17,10 +17,10 @@ import { LIVE } from "./world3dLive.js";
 import MATERIALS from "../../assets/materials.json" with { type: "json" };
 import { piece } from "./rigPiece.js";
 import { rail, stairs } from "./feriaGates.js";
-import { GATE, bridgeOf, forkGates, landingOf } from "../../game/feriaGates.js";
+import { GATE, bridgeOf, forkGates, landingOf, yardRuns } from "../../game/feriaGates.js";
 import { gateLeaves, isleGate } from "./isleGate.js";
 import { exitGates, exitOpen } from "../../domain/isleExits.js";
-import { inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
+import { BASE_M, inTrain, podsOf, forest, isleOf, trackPosts, rnd } from "../../domain/isle.js";
 import { along, animalAt, fauna } from "../../domain/isleFauna.js";
 import { SPECIES, band, cone, creature, hollow, isMesh, leaning, lump, mix, pick, planted, rock } from "./isleFlora.js";
 import { inPorch, mouths } from "../../domain/isleMouths.js";
@@ -544,7 +544,8 @@ export function coaster(R, { rM, t, ph, V, A, crew, night = 0, M = steady(V, t, 
   }
 }
 
-function trackWork(R, V, T) {
+/** La vía y sus pilotes (lo mide `tools/test-isle.mjs`). */
+export function trackWork(R, V, T) {
   const I = V.inks, C = V.coaster, G = isleOf(V), low = V.isle.walk.hanging.clearM;
   // un travesaño no cruza por donde alguien pasa, caminando o en el tren
   const overhead = (a, b) => [0, 0.2, 0.4, 0.6, 0.8, 1].some((k) => { const p = a.map((x, i) => mix(x, b[i], k)); return inTrain(V, p) || G.along(p[0], p[1], 1.6).some((o) => p[2] > o.z && p[2] < o.z + low); });
@@ -552,8 +553,8 @@ function trackWork(R, V, T) {
   for (const { top, feet, loop, hi, mate } of trackPosts(V)) {
     const m = C.postM * (loop ? 1.5 : 1), on = (f, k) => f.map((a, j) => mix(a, top[j], k));
     R.at(mix(feet[0]?.[2] ?? top[2], top[2], 0.6), () => {
-      for (const f of feet) { R.line([f, top], m, I.stem); R.box(f[0], f[1], f[2], f[2] + 0.85, m * 2.6, m * 2.6, I.stem); }
-      if (feet[1] && top[2] - feet[0][2] > 3) for (const k of loop ? [0.35, 0.65] : [0.35, 0.65, 0.88]) if (!overhead(on(feet[0], k), on(feet[1], k))) R.line([on(feet[0], k), on(feet[1], k)], m * 0.6, I.stem);
+      for (const f of feet) { const w = m * BASE_M.wideK; R.line([on(f, -m / 2 / hypot(top[0] - f[0], top[1] - f[1], top[2] - f[2])), top], m, I.stem); if (!f[3]) R.box(f[0], f[1], f[2] - BASE_M.upM - BASE_M.downM, f[2], w, w, I.stem); }
+      if (feet[1] && top[2] - feet[0][2] > 2.4) for (const k of loop ? [0.35, 0.65] : [0.35, 0.65, 0.88]) if (!overhead(on(feet[0], k), on(feet[1], k))) R.line([on(feet[0], k), on(feet[1], k)], m * 0.6, I.stem);
     });
     if (loop && mate !== top) R.at(top[2], () => { R.line([top, mate], C.postM * 1.8, I.rail); R.line([[hi[0], hi[1], top[2]], [hi[0], hi[1], hi[2] + 0.3]], C.postM * 1.4, I.stem); if (!R.shadow) for (let i = 0; i <= 8; i++) R.glow([mix(top[0], mate[0], i / 8), mix(top[1], mate[1], i / 8), top[2] + 0.28], C.bulbM * 1.4, pick(I.bulbs, i)); });
   }
@@ -622,14 +623,8 @@ function exitWay(R, V) {
 export const stationRails = (R, V) => station(R, V);
 function station(R, V) {
   const I = V.inks, S = V.coaster.station, K = V.isle.inks, [u0, u1] = S.u, mid = (u0 + u1) / 2, len = u1 - u0, [v0, v1] = S.v, back = S.backM;
-  const [a0, , a1, a3] = V.gates.rectM, G = V.gates, g = 1.4 + 0.24;
-  R.at(1, () => {
-    const y = G.rectM[1];
-    rail(R, [[G.in[0] - g, y], [a0, y], [a0, G.out[1] - g]], 1, 0, I.trim);
-    // El retorno del lado de la salida cierra el canto del tablado junto al cerro.
-    // El puente a la isla pasa por encima. Las dos curvas del tren quedan libres.
-    rail(R, [[a0, G.out[1] + g], [a0, a3], [a1, a3], [a1, y], [G.in[0] + g, y]], 1, 0, I.trim);
-  });
+  // del lado de la salida, en diagonal hasta la orilla; atrás no hace falta: la cierra la baranda del tablado
+  R.at(1, () => { for (const run of yardRuns(V)) rail(R, run, 1, 0, I.trim); });
   R.at(S.hM, () => { R.box(mid, (v0 + v1) / 2, 0, S.hM, len, v1 - v0, { top: I.platform, side: I.platformSide }); weave(R, [u0, v1], [u1, v1], 0.15, S.hM - 0.35, [0, 1], round(len / 0.7), I.weave); weave(R, [u0, v0], [u1, v0], 0.15, S.hM - 0.35, [0, -1], round(len / 0.7), I.weave); });
   exitWay(R, V);
   // la baranda del andén de la feria: todo su borde y sus dos puntas, abierta en la escalera

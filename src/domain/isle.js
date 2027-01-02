@@ -737,8 +737,11 @@ export function podsOf(V) {
 }
 
 const works = new WeakMap();
-/** LOS PILOTES DE LA VÍA: { top, feet } — del espinazo del riel al suelo, dos patas donde es alto. Siempre en TIERRA: si a una pata le
- *  toca el agua, la vía de otro tramo, un sendero o las góndolas, se corre al lugar firme más cercano y queda inclinada; la vía no se
+/** EL DADO de cada pata: cuánto se entierra, cuánto asoma y su lado, en gruesos de la pata; `flatK`, lo más echada que puede ir la pata
+ *  (metros al lado por metro de alto), que de ahí en adelante saldría por el canto del dado. */
+export const BASE_M = { downM: 0.6, upM: 0.25, wideK: 2.6, flatK: 2 };
+/** LOS PILOTES DE LA VÍA: { top, feet } — del espinazo del riel al suelo, dos patas donde es alto; cada pie es el centro de la
+ *  TAPA de su dado (`BASE_M`), que es donde la pata se para. Siempre en TIERRA: si a una pata le toca el agua, la vía de otro tramo, un sendero o las góndolas, se corre al lugar firme más cercano y queda inclinada; la vía no se
  *  mueve. Los preguntan el pintor, quien camina (`game/isleWalk.js`) y la prueba. */
 export function trackPosts(V) {
   if (works.has(V)) return works.get(V);
@@ -759,21 +762,27 @@ export function trackPosts(V) {
     const reach = min(C.leanM, max(7.5, (top[2] - I.landM) * 0.9 + 1.5));
     for (let r = 0; r <= reach; r += 0.6) for (let k = 0, n = r ? 16 : 1; k < n; k++) {
       const a = k / n * TAU, x = u + Math.cos(a) * r, y = v + Math.sin(a) * r; if (!dry(x, y)) continue;
-      const foot = [x, y, ground(x, y) - 0.6]; if (top[2] - foot[2] > 0.9 && clear(top, foot, i)) return foot;
+      const foot = [x, y, ground(x, y) + BASE_M.upM], tall = top[2] - foot[2]; if (tall > 0.05 && hypot(x - top[0], y - top[1]) <= tall * BASE_M.flatK && clear(top, foot, i)) return foot;
     }
     return null;
+  };
+  // UNA PATA QUE SALE DEL TABLADO no se mete entre los mecates de la baranda: baja en el poste que tiene al lado (`coaster.railPosts`), sin dado: [u, v, z, 1]
+  const stand = (top, u, v, i) => {
+    const foot = plant(top, u, v, i); if (!foot || !deck(foot[1])) return foot;
+    const off = ([a, b]) => hypot(a - foot[0], b - foot[1]), q = (C.railPosts || []).filter((p) => p[1] < top[1] && off(p) < 2.5).sort((a, b) => off(a) - off(b))[0];
+    return q && clear(top, [...q, 0], i) ? [...q, 0, 1] : foot;
   };
   for (let i = 0; i < T.N; i += every) {
     const r = T.rows[i], [u, v, z] = r.p; if (G.inside[i] || r.loop && r.f[2] ** 2 + (1 - r.up[2]) > 0.25) continue;
     const top = [0, 1, 2].map((j) => r.p[j] - r.up[j] * 0.32), low = ground(u, v); if (z - low < 0.6 && !deck(v)) continue;
-    const s = [r.f[1], -r.f[0]], tall = z - max(low, I.landM), w = tall > 3 ? 0.5 + tall * 0.1 : 0, feet = (w ? [-1, 1] : [0]).map((e) => plant(top, u + s[0] * w * e, v + s[1] * w * e, i)).filter(Boolean);
+    const s = [r.f[1], -r.f[0]], tall = z - max(low, I.landM), w = tall > 3 ? 0.5 + tall * 0.1 : 0, feet = (w ? [-1, 1] : [0]).map((e) => stand(top, u + s[0] * w * e, v + s[1] * w * e, i)).filter(Boolean);
     if (feet.length) out.push({ i, top, feet });
   }
   // las torres del loop: dos, una a cada lado, de dos patas
   for (const { K } of T.loops) {
     const hi = T.rows.filter((r) => r.loop === K).reduce((a, b) => (b.p[2] > a.p[2] ? b : a)).p, side = [-K.dir[1], K.dir[0]], z = hi[2] + 1.6, half = Math.abs(K.sideM) / 2 + 2.6;
     const tops = [-1, 1].map((e) => [hi[0] + side[0] * half * e, hi[1] + side[1] * half * e, z]);
-    tops.forEach((p) => { const feet = [-1, 1].map((e) => plant(p, p[0] + K.dir[0] * K.legM * e, p[1] + K.dir[1] * K.legM * e, -999)).filter(Boolean); out.push({ loop: true, top: p, feet, hi, mate: tops[1] }); });
+    tops.forEach((p) => { const feet = [-1, 1].map((e) => stand(p, p[0] + K.dir[0] * K.legM * e, p[1] + K.dir[1] * K.legM * e, -999)).filter(Boolean); out.push({ loop: true, top: p, feet, hi, mate: tops[1] }); });
   }
   works.set(V, out); return out;
 }
@@ -819,7 +828,7 @@ export function inTree(V, q, u, v, z) {
 export function postHits(V, u, v, z) {
   const B = V.isle.walk.body, m = V.coaster.postM;
   return postAt(V, u, v, z, B.legsM, B.headFromM) || postAt(V, u, v, z + B.headFromM, B.headM, B.hatM - B.headFromM)
-    || trackPosts(V).some(({ feet, loop }) => feet.some((f) => Math.abs(f[2] + 0.5 - z) < 1.2 && hypot(f[0] - u, f[1] - v) < m * (loop ? 2.1 : 1.4) + B.legsM));
+    || trackPosts(V).some(({ feet, loop }) => feet.some((f) => Math.abs(f[2] - 0.35 - z) < 1.2 && hypot(f[0] - u, f[1] - v) < m * (loop ? 2.1 : 1.4) + B.legsM));
 }
 /** ¿Le estorba un pilote a un cuerpo en (u, v) con los pies a `z`? */
 export function postAt(V, u, v, z, body, tall = 1.9) {

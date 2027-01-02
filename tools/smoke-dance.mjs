@@ -39,8 +39,17 @@ assert.equal(await sea(), 0, "la pausa silencia el oleaje");
 await page.waitForFunction(() => window.__awake === 0, null, { timeout: 8000 });
 await page.keyboard.press("p"); await page.waitForFunction(() => !Game.state.paused); await page.waitForTimeout(800);
 assert.ok(await sea() > 0, "desde el tablado junto al mar se oye el oleaje");
-await page.evaluate(() => Game.setParkWalkStick(0, 1)); await page.waitForTimeout(700); await page.evaluate(() => Game.setParkWalkStick(0, 0));
+// RODEADO MIENTRAS BAILA: diez personas pegadas alrededor. Al caminar le abren paso (`makeWay.js`), no se queda encerrado
+const ring = await page.evaluate(() => {
+  const me = Game.state.parkWalk.actor, ppm = WORLD2D.PX_PER_M, away = (p) => Math.hypot(p.x - me.x, p.y - me.y), near = Game.pools().pedestrians.filter((p) => p.feriaGuest && p.loose && !p.hidden).sort((p, q) => away(p) - away(q)).slice(0, 10);
+  near.forEach((p, i) => { const q = i / near.length * 2 * Math.PI, r = (i % 2 ? 1 : 1.3) * ppm; Object.assign(p, { x: me.x + Math.cos(q) * r, y: me.y + Math.sin(q) * r, ang: q + Math.PI, still: true, give: null, rave: null, dance: null }); });
+  for (const g of new Set(near.map((p) => p.group))) { g.at = "do"; g.t = -60; g.plan = { does: "chat", s: 60, spots: g.people.map((o) => ({ x: o.x, y: o.y, ang: o.ang })) }; }
+  window.__from = [me.x, me.y]; Game.setParkWalkStick(0, 1); return near.length;
+});
+assert.equal(ring, 10, "hay gente en la pista");
+await page.waitForFunction(() => { const me = Game.state.parkWalk.actor; return Math.hypot(me.x - window.__from[0], me.y - window.__from[1]) > 2.5 * WORLD2D.PX_PER_M; }, null, { timeout: 20000 }).catch(() => assert.fail("quedó encerrado entre la gente"));
+await page.evaluate(() => Game.setParkWalkStick(0, 0));
 assert.equal(await pose(), null, "caminar corta el baile");
 assert.deepEqual(errors, []);
 await browser.close();
-console.log("✓ se baila en la pista, las olas se callan en pausa y la pantalla queda encendida");
+console.log("✓ se baila en la pista, rodeado de gente se sale caminando, las olas se callan en pausa y la pantalla queda encendida");

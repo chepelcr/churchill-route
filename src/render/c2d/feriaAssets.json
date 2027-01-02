@@ -2235,6 +2235,10 @@
         "tieEvery": 3,
         "postEveryM": 4.6,
         "postM": 0.24, "leanM": 14,
+        "_deckFeet": "LAS PATAS QUE CAEN EN EL TABLADO POR FUERA DE LA CERCA, que ahí chocan como cualquier poste (`domain/feriaPosts.js`): [u, v, medio dado]. Salen de la vía (`domain/isle.js → trackPosts`, un segundo de cuenta que no se hace manejando); si dejan de coincidir, `tools/test-feria-posts.mjs` avisa",
+        "deckFeet": [[17.96, 4.73, 0.31]],
+        "_railPosts": "LAS PATAS QUE SALEN DEL TABLADO bajan en un poste de su baranda ([u, v]: `c2d/feriaDeck.js → railRuns`), no en un dado: así ninguna atraviesa los mecates. `tools/test-feria-posts.mjs` mide que el poste exista y que ninguna pata cruce la baranda entre poste y poste",
+        "railPosts": [[19.68, 6.12], [23.59, 5.77], [60.52, 5.41]],
         "bulbEvery": 6,
         "bulbM": 0.09,
         "clearM": {"_": "EL PASO DEL TREN, con la gente y sus manos: medio ancho y alto, en el marco de la vía; ni un pilote, ni una luz, ni un travesaño se le meten", "halfM": 1.4, "highM": 3.1}, "deckV": 6,
@@ -3012,7 +3016,8 @@
       },
       "riderSeats": [1, 2, 3, 4, 5],
       "trainLamp": {"_": "los faroles del tren: una luz suave que baña la vía y a quien va montado (`soft`: sin foco propio, que a metro y medio quemaba el primer carro)", "radiusM": 6, "intensity": 0.9, "ink": "#fff0c4", "every": 3},
-      "gates": {"rectM": [-19.5, -5.15, 17.5, 5.6], "in": [2.4, -5.15, -90], "out": [-19.5, -2.95, 180]},
+      "_yard": "`yardM`: LA CERCA de la estación, esquina por esquina; con ella choca quien camina. Del lado de la SALIDA va recta hasta la mitad, para no mover la puerta, y de ahí en diagonal hasta la baranda del tablado, por fuera de la vía que va llegando. De la esquina `backAt[0]` a la `backAt[1]` la cierra esa baranda de la orilla: ahí no va otra.",
+      "gates": {"rectM": [-19.5, -5.15, 17.5, 5.6], "yardM": [[-19.5, -5.15], [17.5, -5.15], [17.5, 6.32], [-7.68, 8.61], [-27.2, 8.8], [-19.5, 0.2]], "backAt": [2, 4], "in": [2.4, -5.15, -90], "out": [-19.5, -2.95, 180]},
       "doorM": [-0.3, 0.62], "floorM": 0.14,
       "landing": {"_": "Se sube por la plataforma del frente y se baja por la de ATRÁS, del otro lado de la vía. `bridge` es el puente que cruza por encima del tren hasta la SALIDA, a la derecha: su alto, dónde cruza (`u`), por dónde se sube a él (`v`), en qué `u` se deja la plataforma (`fromU`) y su ancho.", "own": true, "hM": 1.5, "edgeM": 1.1, "depthM": 2.2, "laneM": 1.1, "bridge": {"hM": 5.2, "u": -11.4, "v": 4.2, "fromU": -5.5, "wM": 1.9, "_isle": "arriba se escoge: seguir a la rampa de la feria, o tomar el puente colgante a la isla (sendero `salida`), que empieza en `toV`; `atV`, su portón, y `backV`, el que da a la feria", "isle": {"atV": 6.2, "toV": 9.3, "backV": 1.6, "trail": "salida", "text": "A LA ISLA", "back": "A LA FERIA"}}}
     }

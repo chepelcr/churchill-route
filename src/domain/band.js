@@ -112,6 +112,33 @@ export function handsOf(part, aim, { jump = 7, bpm = 120, quick = 0.1 } = {}) {
 }
 
 /**
+ * QUÉ MANO DA CADA GOLPE DE LA MARIMBA PARA QUE LOS BOLILLOS NO SE CRUCEN: el reparto más cómodo de la canción entera. Dos notas a la vez, la grave a la izquierda.
+ * Sueltas, cuesta repetir mano muy seguido, cuesta correr, y cuesta pasarle por encima a la otra, más entre menos tiempo tenga ella de quitarse; a un paso (`STEP_C`)
+ * las dos caben, y se alternan. Lo que dan las manos es lo mismo de `handsOf`. `k`: cuántas celdas de quien toca mide una de una persona media.
+ */
+const STEP_C = 2.2, MEMORY = 6, SKIP = 30;
+export function malletsOf(part, aim, { bpm = 120, k = 1, quick = 0.1 } = {}) {
+  const s = 60 / bpm, E = []; for (let i = 0; i < part.length;) { let j = i; while (j < part.length && part[j][0] - part[i][0] < 1 / 24) j++; const to = part.slice(i, j).map((e) => [part[i][0], aim(e[2]), e[2]]).sort((a, b) => a[1] - b[1]); E.push([to[0], to.at(-1)]); i = j; }
+  const hit = (S, h, [t, y]) => {
+    const e = h === "R" ? 1 : -1, was = S[h], other = S[h === "R" ? "L" : "R"], dt = was ? (t - was[0]) * s : 9; if (dt < quick) return SKIP;
+    const over = other ? e * (other[1] - y) / k - STEP_C : 0;
+    return max(0, 0.2 - dt) * 30 + (was ? abs(y - was[1]) / k / max(0.1, dt) * 0.02 : 0) + max(0, -e * y / k) * 0.03 + (over > 0 ? over * 0.35 / max(0.12, (t - other[0]) * s) : 0);
+  };
+  let ways = [{ cost: 0, L: null, R: null, n: [0, 0] }];
+  for (const [lo, hi] of E) {
+    const two = hi[1] - lo[1] > 0.5 * k, next = new Map();
+    for (const S of ways) for (const [l, r] of two ? [[lo, hi]] : [[lo, null], [null, lo]]) {
+      // (una mano que acaba de pegar no alcanza: ese golpe se lo salta)
+      const a = l && hit(S, "L", l), b = r && hit(S, "R", r), L = l && a < SKIP ? l : null, R = r && b < SKIP ? r : null, n = [L ? 0 : S.n[0] + 1, R ? 0 : S.n[1] + 1], cost = S.cost + (a || 0) + (b || 0), key = `${min(n[0], MEMORY)},${min(n[1], MEMORY)}`, was = next.get(key);
+      if (!was || cost < was.cost) next.set(key, { cost, L: L || S.L, R: R || S.R, n, by: S, did: [L, R] });
+    }
+    ways = [...next.values()];
+  }
+  const out = { L: [], R: [] }; for (let S = ways.reduce((a, b) => (b.cost < a.cost ? b : a)); S.by; S = S.by) { if (S.did[0]) out.L.push(S.did[0]); if (S.did[1]) out.R.push(S.did[1]); }
+  out.L.reverse(); out.R.reverse(); return out;
+}
+
+/**
  * DÓNDE VA UNA BAQUETA en el golpe `at`: `to` el blanco (viaja al siguiente y llega antes de pegar) y `high` cuánto levanta, de 0 —EXACTO en el
  * golpe— a 1. `hit`: lo que queda del último golpe, para lo que vibra o se enciende con él. `blend(f, home)`: el mismo viaje de otra medida del
  * blanco (qué tan adelante queda la tabla, por ejemplo), con `f` sobre la fila de la lista.
@@ -309,20 +336,27 @@ export function keyFor(K, n, at, reach) {
  * así cruzan la palma por debajo de los dedos. Con el palo derecho al frente, en línea con el antebrazo, la muñeca se quebraba hasta 77° y el bolillo parecía
  * salir de la punta de la mano. `inDeg`: cuánto apuntan hacia el medio con la tabla al frente del hombro, y `outK` cuánto se abren por cada celda que queda más
  * afuera; `dropDeg`: cuánto bajan hacia la tabla; `gripC`: de la mano a la bola. Salieron de medir la muñeca en cada tabla (`tools/test-band.mjs`).
+ *
+ * SON DOS EN EL MISMO TECLADO: cada quien se para a `zoneC` del medio y toca `reachC` [hacia el vecino, hacia afuera]; lo que le quede más allá lo toca una octava
+ * más cerca. Su mano de adentro se queda a `roomC` del medio —ahí el palo apunta más al frente— y hacia el vecino el cuerpo se echa apenas (`leanK`). `aheadC`:
+ * las dos bolas de uno no caen en el mismo punto de la tabla, una va un poco más adelante.
  */
-export const MARIMBA = { frontC: 7, whiteC: 7, blackC: 5.6, hitC: [3.7, 6.7], topC: 13.4, stepUpC: 1.3, barC: 0.8, ballC: 0.72, gripC: 11, buttC: 2.4, zoneC: 13, reachC: 10.5, inDeg: 44, outK: 3, dropDeg: 24, liftDeg: 25, liftC: 1.3 };
-export const KEYS = keyboard({ lo: 48, hi: 96, stepC: 1.9, longC: [7.6, 4.6], ...MARIMBA });
-/** QUIEN TOCA LA MARIMBA, parado en `y` del centro del teclado: { G, mallets: [{ tip, hand, along, hit, on }], reach }. Las baquetas, en su propio marco. */
-export function marimbaPose(hands, at, bpm, body = MEDIUM, who = ALL_IN, M = MARIMBA) {
+export const MARIMBA = { frontC: 7, whiteC: 7, blackC: 5.6, hitC: [3.7, 6.7], topC: 13.4, stepUpC: 1.3, barC: 0.8, ballC: 0.72, gripC: 11, buttC: 2.4, zoneC: 15.5, reachC: [7, 11], roomC: 2.2, leanK: 0.35, aheadC: 0.7, inDeg: 44, outK: 3, dropDeg: 24, liftDeg: 25, liftC: 1.3 };
+export const KEYS = keyboard({ ...MARIMBA, lo: 48, hi: 96, stepC: 1.9, longC: [7.6, 4.6] });
+/** QUIEN TOCA LA MARIMBA, parado a `zone · zoneC` del centro del teclado (1 o −1; sin vecino, 0): { G, mallets: [{ tip, hand, along, hit, on }], reach }. Las baquetas, en su propio
+ *  marco. NADIE SE CRUZA: de sus dos bolillos, el que no está pegando le hace campo al otro, y su mano de adentro no pasa de `roomC` antes del medio, que de ahí es del vecino. */
+export function marimbaPose(hands, at, bpm, body = MEDIUM, who = ALL_IN, M = MARIMBA, zone = 0) {
   const G = groove(at, { k: 0.7, yaw: 0 }, who), sides = { R: 1, L: -1 }, out = [], reach = { hold: {} }, near = M.frontC + max(0, body.front - MEDIUM.front), up = (e) => (BLACK.has(e[2] % 12) ? 1 : 0);
-  const S = Object.fromEntries(Object.keys(sides).map((s) => [s, strokeAt(hands[s], at, bpm, sides[s] * 3.4)]));
-  // el cuerpo se va detrás de las manos
-  G.side = clamp((S.R.to + S.L.to) / 2 * 0.7, -5, 5) + 0.45 * G.side;
+  const S = Object.fromEntries(Object.keys(sides).map((s) => [s, strokeAt(hands[s], at, bpm, sides[s] * 3.4)])), over = S.L.to - S.R.to;
+  if (over > 0) { const idle = (q) => 1.001 - exp(-((min(q.left, q.since) / 0.07) ** 2)), l = idle(S.L), r = idle(S.R); S.L.to -= over * l / (l + r); S.R.to += over * r / (l + r); }
+  // el cuerpo se va detrás de las manos, y hacia el vecino apenas
+  const aside = clamp((S.R.to + S.L.to) / 2 * 0.7, -5, 5); G.side = (aside * zone < 0 ? aside * M.leanK : aside) + 0.45 * G.side;
   for (const s of ["L", "R"]) {
-    const q = S[s], e = sides[s], far = q.blend(up, 0), bar = [near + mix(M.hitC[0], M.hitC[1], far), q.to, M.topC + M.stepUpC * far + M.ballC];
-    // el palo termina EXACTO en su tabla; para levantarlo sube un poco la mano y el resto lo pone la muñeca
-    const turn = clamp(M.inDeg - M.outK * (e * (q.to - G.side) - body.shoulder[1]), 10, 74) * RAD, way = (deg) => [cos(turn) * cos(deg * RAD), -e * sin(turn) * cos(deg * RAD), sin(deg * RAD)];
-    const d0 = way(-M.dropDeg), hand = bar.map((v, i) => v - d0[i] * M.gripC), d = way(-M.dropDeg + M.liftDeg * q.high); hand[2] += M.liftC * q.high;
+    const q = S[s], e = sides[s], far = q.blend(up, 0), bar = [near + mix(M.hitC[0], M.hitC[1], far) - e * M.aheadC, q.to, M.topC + M.stepUpC * far + M.ballC];
+    // el palo termina EXACTO en su tabla; para levantarlo sube un poco la mano y el resto lo pone la muñeca, con la bola siempre encima de ella
+    const drop = -M.dropDeg * RAD, tilt = drop + M.liftDeg * RAD * q.high, most = e * zone < 0 ? Math.asin(clamp((M.zoneC - M.roomC - e * q.to) / (M.gripC * cos(tilt)), -0.3, 1)) : 9;
+    const turn = min(clamp(M.inDeg - M.outK * (e * (q.to - G.side) - body.shoulder[1]), 10, 74) * RAD, most), d = [cos(turn) * cos(tilt), -e * sin(turn) * cos(tilt), sin(tilt)];
+    const hand = [bar[0] - cos(turn) * cos(drop) * M.gripC, bar[1] - d[1] * M.gripC, bar[2] - sin(drop) * M.gripC + M.liftC * q.high];
     out.push({ side: s, tip: hand.map((v, i) => v + d[i] * M.gripC), hand, along: d, hit: q.hit, on: q.on });
     reach[s] = [hand[0], hand[2], hand[1]]; reach.hold[s] = { along: [d[0], d[2], d[1]], r: 0.3, slant: SLANT };
   }

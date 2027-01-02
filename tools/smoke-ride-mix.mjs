@@ -86,6 +86,10 @@ try {
         const meter = this.context.createAnalyser();
         meter.fftSize = 4096;
         connect.call(this, meter);
+        // …y cada oído por aparte
+        const split = this.context.createChannelSplitter(2);
+        meter.sides = [0, 1].map((i) => { const side = this.context.createAnalyser(); side.fftSize = 4096; connect.call(split, side, i); return side; });
+        connect.call(this, split);
         meters.push(meter);
       }
       return connect.call(this, dest, ...args);
@@ -95,7 +99,8 @@ try {
     const load = (path) => import(performance.getEntriesByType("resource").find((r) => new URL(r.name).pathname === path)?.name ?? path);
     const { WORLD2D: W } = await load("/src/world2d/index.js");
     const { sfx } = await load("/src/game/audio.js");
-    const { djSpeakers, djLevelAt, djLevel } = await import("/src/game/djSound.js");
+    const { djSpeakers, djLevelAt, djLevel, stageSound } = await import("/src/game/djSound.js");
+    const { setStageAct } = await load("/src/game/stageAct.js"), { speakersOf } = await load("/src/domain/feriaPosts.js");
     const { fromIsle, isleLevel } = await load("/src/game/isleWalk.js");
     const ride = (kind) => W.ATTRACTIONS.find((a) => a.kind === kind);
     const wheel = ride("rueda"), cars = ride("chocones"), towers = djSpeakers(ride("dj"));
@@ -126,6 +131,21 @@ try {
       x: wheel.x + (cars.x - wheel.x) * i / 30, y: wheel.y + (cars.y - wheel.y) * i / 30,
     }));
     const line = djLevel({ x: wheel.x, y: wheel.y + W.PX_PER_M * 12 });
+    // UNA TORRE DE ESQUINA toca lo que suene en la tarima, sea la orquesta o DJ Urtech, y llega por su lado: a la derecha de quien mira al oeste
+    const F = W.FERIA[0], tower = speakersOf(F).find((q) => q.corner && q.x > F.cx && q.y < F.cy), foot = { x: tower.x, y: tower.y + 5 * W.PX_PER_M }, corner = {};
+    for (const act of ["orchestra", "dj"]) {
+      setStageAct(act);
+      let left = 0, right = 0, n = 0;
+      for (let i = 0; i < 400 && n < 60; i++) {
+        const heard = stageSound(foot, Math.PI);
+        sfx.dj(heard.level, 1, heard);
+        await wait(34);
+        const [l, r] = music.sides.map(peak); if (Math.max(l, r) > 0.005) n++;
+        if (n > 20) { left = Math.max(left, l); right = Math.max(right, r); }
+      }
+      corner[act] = { left, right };
+    }
+    setStageAct(null);
     sfx.setMusicVolume(0); await wait(320);
     const onlyRides = sfx.mix.buses, muted = peak(music);
     sfx.setMusicVolume(1); sfx.setSfxVolume(0); await wait(320);
@@ -135,12 +155,13 @@ try {
     return { original: [prior(wheel), prior(cars)], newLevel: [djLevel(wheel), djLevel(cars)],
       musicPeak: [atWheel.djPeak, atCars.djPeak], totalPeak: [atWheel.mixedPeak, atCars.mixedPeak], muted,
       gain: [atWheel.dj, atCars.dj], line, between: Math.min(...path), stage: djLevel(towers[0]),
-      outside: djLevel({ x: 0, y: 0 }), cave, onlyRides, onlyDj };
+      outside: djLevel({ x: 0, y: 0 }), corner, cave, onlyRides, onlyDj };
   });
   console.log(dj);
   assert.ok(Math.min(...dj.musicPeak) > 0.005 && Math.max(...dj.totalPeak) < 1 && dj.muted < 0.001);
   assert.ok(Math.min(...dj.gain) > 0.3 && dj.line > 0.45 && dj.between > 0.45);
   assert.ok(dj.stage === 1 && dj.outside === 0 && dj.cave === 0);
+  for (const [who, q] of Object.entries(dj.corner)) assert.ok(q.left > 0.005 && q.right > 1.3 * q.left, `la torre de la esquina no suena por su lado con ${who}: ${JSON.stringify(q)}`);
   assert.ok(dj.onlyRides.music < 0.001 && dj.onlyRides.ambience > 0.99);
   assert.ok(dj.onlyDj.music > 0.99 && dj.onlyDj.ambience < 0.001);
 } finally {

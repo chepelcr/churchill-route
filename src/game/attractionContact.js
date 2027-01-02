@@ -12,20 +12,32 @@ export const FACING_OFFSET = Object.freeze({ "+x": 0, "+y": -Math.PI / 2, "-x": 
 /** El radio con el que se dibuja y choca un juego (px). */
 export const contactR = (A) => (A.r || 24) * (AT.scaleByKind?.[A.kind] ?? 1);
 
+// LA PLANTA DE UN PUESTO SIN CERCA sale de las medidas con que se dibuja (`c2d/feriaRigs.js`, `feriaRides.js`), en metros: con un
+// disco, las esquinas del galpón y de los mostradores se atravesaban
+const BOOTH = {
+  funhouse: (V, r) => [-V.widthK * r / 2, -V.depthK * r / 2, V.widthK * r / 2, Math.max(V.depthK * r / 2, V.gates.in[1])],
+  shooting: (V, r) => [-V.sizeK[0] * r / 2, -V.sizeK[1] * r / 2, V.sizeK[0] * r / 2, V.sizeK[1] * r / 2 + 0.15],
+  wheelstall: (V, r) => { const w = Math.max(V.counterK[0], V.boardK[0]) * r / 2; return [-w, -(V.counterK[1] / 2 + V.boardK[1]) * r, w, V.counterK[1] * r / 2]; },
+};
+
 /** `ppm`: píxeles por metro del mundo — quien llama lo sabe, y así este módulo no arrastra el mundo entero.
  * ¿El punto `p` (px), con `padPx` de cuerpo, está adentro del juego `A`? El borde por donde sale y su normal, o null. */
 export function attractionContact(A, p, padPx, ppm) {
   const r = contactR(A), dx = p.x - A.x, dy = p.y - A.y, art = FERIA[A.kind], V = art?.view3d;
   if (V?.gates?.yardM) return yardContact(A, art, V.gates.yardM, dx, dy, padPx, ppm);
-  // su planta en px: la cerca con sus puertas (`gates.rectM`, metros) o la del arte (`deckK`, radios)
-  const deck = V?.gates?.rectM?.map((m) => m * ppm) ?? V?.deckK?.map((k) => k * r);
+  // su planta en px: la cerca con sus puertas (`gates.rectM`, metros), la del arte (`deckK`, radios) o la de su puesto
+  const deck = V?.gates?.rectM?.map((m) => m * ppm) ?? V?.deckK?.map((k) => k * r) ?? BOOTH[V?.form]?.(V, r / ppm).map((m) => m * ppm);
   if (deck) {
     const rot = (A.ang || 0) + FACING_OFFSET[art.facing || "+x"], c = Math.cos(rot), s = Math.sin(rot);
     // en el marco del arte, desde el ORIGEN de la forma: `originK` la corre dentro de su marco
     const [ou, ov] = (art.view3d.originK || [0, 0]).map((k) => k * r);
     const u = dx * c + dy * s - ou, v = -dx * s + dy * c - ov;
-    const u0 = deck[0] - padPx, v0 = deck[1] - padPx, u1 = deck[2] + padPx, v1 = deck[3] + padPx;
-    if (u <= u0 || u >= u1 || v <= v0 || v >= v1) return null;
+    const grow = ([a, b, c, d]) => [a - padPx, b - padPx, c + padPx, d + padPx], over = ([a, b, c, d]) => u > a && u < c && v > b && v < d;
+    // la tarima lleva además sus gradas, una a cada costado (`stairsM`: [ancho, cuántas, huella])
+    const [sw, sn, sd] = V.stairsM || [], mid = (deck[1] + deck[3]) / 2;
+    const plan = [deck, ...(sw ? [[deck[0] - sn * sd * ppm, mid - sw * ppm / 2, deck[2] + sn * sd * ppm, mid + sw * ppm / 2]] : [])].map(grow).find(over);
+    if (!plan) return null;
+    const [u0, v0, u1, v1] = plan;
     // sale por el borde más cercano: de lado, por el costado; de frente, por el frente
     const pen = [[u - u0, -1, 0], [u1 - u, 1, 0], [v - v0, 0, -1], [v1 - v, 0, 1]].sort((a, b) => a[0] - b[0])[0];
     const lu = (pen[1] ? (pen[1] < 0 ? u0 : u1) : u) + ou, lv = (pen[2] ? (pen[2] < 0 ? v0 : v1) : v) + ov;

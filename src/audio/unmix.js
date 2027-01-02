@@ -86,14 +86,14 @@ export class Deck {
     for (let i = 0; i < SIZE; i++) { const w = WIN[i] / SIZE; sum[0][i] += re[i] * w; sum[1][i] += im[i] * w; }
   }
   /** Entra `input` (null: silencio) y lo que va saliendo se SUMA a `L` y `R`. `when(t)`: en qué segundo de la canción va lo que entra `t` segundos después
-   *  del principio de este bloque (o antes, en negativo), o null si ahí no suena nada. */
+   *  del principio de este bloque (o antes, en negativo), o null si ahí no suena nada. Sin `gains` nadie lo oye: el plato sólo lleva la cuenta. */
   run(input, L, R, when, gains) {
     for (let at = 0; at < L.length; at += BLOCK) {
       const from = this.n % SIZE, { ring, sum, ready } = this;
       for (let i = 0; i < BLOCK; i++) ring[from + i] = input ? input[at + i] : 0;
       this.n += BLOCK;
       if (this.n % HOP === 0) {
-        const s = this.sheet ? when((at + BLOCK - SIZE / 2) / this.rate) : null;
+        const s = this.sheet && gains ? when((at + BLOCK - SIZE / 2) / this.rate) : null;
         if (s != null) this.slice(s, gains);
         for (let e = 0; e < 2; e++) { ready[e].set(sum[e].subarray(0, HOP)); sum[e].copyWithin(0, HOP); sum[e].fill(0, SIZE - HOP); }
         this.p = 0;

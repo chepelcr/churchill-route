@@ -7,6 +7,7 @@
 import { ENGINE_VOICES } from "./vehicles.js";
 import AUDIO from "../assets/audio.json" with { type: "json" };
 import SIM from "../content/simulation.json" with { type: "json" };
+import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import {
   encodeWav, noise as noiseStep, playRecipe, recipeDuration, renderRecipe,
   seededNoise, tone as toneStep,
@@ -15,9 +16,11 @@ import {
 import { createRadio } from "../audio/radio.js";
 import { beatOf, createDjSet, songAt } from "../audio/djSet.js";
 import { createPlaylist, createShelf } from "../audio/recorded.js";
+import { createLiveDesk, openMesa } from "../audio/liveDesk.js";
 import { newYearOn } from "../content/newYear.js";
 import { STAGE_ACT } from "../domain/vocabulary.generated.js";
 import { isOrchestra, setStageAct, stageAct } from "./stageAct.js";
+import { tuning } from "./tuning.js";
 import { renderSong } from "../audio/carol.js";
 
 const MUTE_KEY = "churchill_muted_v1";
@@ -86,11 +89,13 @@ const SHOW_SONGS = [SIM.nativityShow.song, SIM.newYearShow.song];
 // LAS CANCIONES GRABADAS POR LA ORQUESTA, estén en la lista que estén (la fiesta de la feria, una emisora, los parlantes del Faro)
 const BAND = [...DJ.party.songs, ...(AUDIO.radio?.songs || [])], bandSong = (id) => BAND.find((s) => s.id === id);
 const ORCHESTRA = DJ.orchestra.playlist.map(bandSong);
-// En la fiesta la orquesta abre con «El Año Viejo». El DJ conserva su arranque al azar.
-function stageSet(dest) {
+// En la fiesta la orquesta abre con «El Año Viejo»; si no, cada visita empieza la lista en otra de sus canciones, y de ahí sigue en orden.
+function stageSet(dest, desk) {
   const first = isOrchestra() && newYearOn() ? 0 : Math.floor(Math.random() * DJ_SET.songs.length);
-  return createDjSet(ctx, dest, noiseBuf, DJ_SET, first, createShelf(openSong));
+  return createDjSet(ctx, dest, noiseBuf, DJ_SET, first, createShelf(openStageSong), desk);
 }
+// LA ORQUESTA DE CERCA (`audio/liveDesk.js`): cada músico en el orden de la tarima
+const SEATS = FERIA.dj.view3d.band.players.map((P) => P.id);
 let beachV = null;      // los parlantes de la playa del Faro: { list, ears }
 let villaGain = null, showGain = null, villaIndex = 0;
 const villaTracks = {};   // id → descarga comprimida, búfer de reproducción y posición
@@ -283,8 +288,12 @@ function unlock() {
   djF.channelCount = 2; djF.channelCountMode = "explicit";
   const djS = ctx.createChannelSplitter(2), djM = ctx.createChannelMerger(2);
   const ears = [[0, 0, 1], [1, 0, 0], [0, 1, 0], [1, 1, 1]].map(([from, to, k]) => { const g = ctx.createGain(); g.gain.value = k; djS.connect(g, from); g.connect(djM, 0, to); return g.gain; });
-  djF.connect(djS); djM.connect(djG); djG.connect(busOf("dj"));
-  djV = { gain: djG, filter: djF, ears, level: 0, act: stageAct(), set: stageSet(djF) };
+  djM.connect(djG); djG.connect(busOf("dj"));
+  // de cerca, la orquesta por su mesa; los parlantes se atrasan lo mismo que ella, para que entre los dos no haya eco
+  const nearG = ctx.createGain(), late = ctx.createDelay(0.1); nearG.gain.value = 0; nearG.connect(busOf("dj"));
+  const desk = createLiveDesk(ctx, nearG, SEATS.length, () => import("../audio/liveDesk.worklet.js?worker&url").then((m) => m.default));
+  late.delayTime.value = desk.lagS; djF.connect(late); late.connect(djS);
+  djV = { gain: djG, near: nearG, desk, filter: djF, ears, level: 0, act: stageAct(), set: stageSet(djF, desk) };
 
   // ICE-CREAM CART — its music box plays while you drive it. Notes are scheduled into this dedicated gain so a
   // delivery, spill, pause or vehicle swap can silence an in-flight phrase
@@ -333,6 +342,13 @@ function unlock() {
 async function openSong(song) {
   const Offline = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
   return new Offline(2, 1, 32000).decodeAudioData(await villaFile(song.recording));
+}
+/** La misma, para la tarima: con la ficha que dice qué es de cada músico (`<recording>.mesa.bin`), si este aparato la va a usar. */
+async function openStageSong(song) {
+  const wants = isOrchestra() && tuning.quality().liveBand;
+  const [tape, mesa] = await Promise.all([openSong(song), wants ? villaFile(song.recording.replace(/\.\w+$/, ".mesa.bin")).then((b) => openMesa(b, SEATS)).catch(() => null) : null]);
+  tape.mesa = mesa;
+  return tape;
 }
 
 if (BROWSER) {
@@ -827,17 +843,21 @@ export const sfx = {
   // wall of the night, and only at the booth do the hats and the bassline
   // arrive. One bar is scheduled at a time so driving away silences the set on
   // the next beat instead of playing out whatever was queued.
-  // `heard` (`djSound.js → stageSound`): qué tan claro llega (`clear`) y por qué lado (`ears`); sin él, claro como fuerte y al centro
-  dj(amount, room = 1, { clear = amount, ears = [1, 0, 0, 1] } = {}) {
+  // `heard` (`djSound.js → stageSound`): qué tan claro llega (`clear`) y por qué lado (`ears`); sin él, claro como fuerte y al centro. `live` y
+  // `band`: cuánto lo pone la orquesta misma, cada músico desde su puesto; los parlantes se quedan entonces con `paK`, que es la sala
+  dj(amount, room = 1, { clear = amount, ears = [1, 0, 0, 1], live: close = 0, band = null } = {}) {
     if (!djV || !ctx || ctx.state !== "running") return;
     const a = Math.max(0, Math.min(1, amount));
     djV.level = a;
-    if (djV.act !== stageAct()) { djV.set.close(); djV.act = stageAct(); djV.set = stageSet(djV.filter); }      // subió otro
+    if (djV.act !== stageAct()) { djV.set.close(); djV.act = stageAct(); djV.set = stageSet(djV.filter, djV.desk); }      // subió otro
     const now = ctx.currentTime;
     // Bajar la música ante un juego fuerte, sin dejarla por debajo de `duckTo`.
     // Sólo cambia la ganancia. El filtro y el reloj de la canción siguen igual.
     const mix = Math.max(a * room, Math.min(a, DJ.duckTo));
-    djV.gain.gain.setTargetAtTime(mix * DJ.level, now, 0.25);
+    const k = djV.desk.ready ? close : 0, { paK, curve } = DJ.live;
+    djV.gain.gain.setTargetAtTime(mix * DJ.level * (paK + (1 - paK) * (1 - k) ** curve), now, 0.25);
+    djV.near.gain.setTargetAtTime(Math.max(room, DJ.duckTo) * DJ.level * DJ.live.level * k, now, 0.25);
+    djV.desk.hear(k ? band : null);
     djV.filter.frequency.setTargetAtTime(DJ.filter.farHz + clear * clear * (DJ.filter.nearHz - DJ.filter.farHz), now, 0.3);
     djV.ears.forEach((g, i) => g.setTargetAtTime(ears[i], now, 0.12));
     // la transmisión en vivo, si hay una y está sonando; mientras conecta o si se cae, el set de siempre
@@ -1041,6 +1061,7 @@ export const sfx = {
       beachSong: this.beachBeat?.song.id ?? null,
       station: radioV ? radioV.station : null,
       dj: djV ? djV.gain.gain.value : null,
+      djNear: djV ? djV.near.gain.value : null, djNearGoal: DJ.level * DJ.live.level,
       swell: wavesV?.swell.gain.value ?? 0,
       foam: wavesV?.foam.gain.value ?? 0,
       isleBed: isleV.reduce((sum, v) => sum + v.g.gain.value + v.deep.gain.value, 0),
@@ -1079,7 +1100,7 @@ export const sfx = {
     }
     if (djV) {
       djLive(false);
-      djV.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
+      for (const g of [djV.gain, djV.near]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
       djV.set.stop();
     }
     for (const V of ridesV) {

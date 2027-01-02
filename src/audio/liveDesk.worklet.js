@@ -15,7 +15,7 @@ registerProcessor("mesa", class extends AudioWorkletProcessor {
       return D;
     });
     this.port.onmessage = ({ data: { deck, sheet, bar, gains } }) => {
-      if (gains) this.goal = gains;
+      if (gains !== undefined) this.goal = gains || new Float32Array(seats * 2);
       const D = this.decks[deck]; if (!D) return;
       if (sheet !== undefined) D.deck.use(sheet);
       if (bar) D.bars = [...D.bars.slice(-3), bar];
@@ -23,11 +23,12 @@ registerProcessor("mesa", class extends AudioWorkletProcessor {
   }
   process(inputs, [[L, R]]) {
     const { now, goal, ease, decks } = this;
-    for (let i = 0; i < now.length; i++) now[i] += (goal[i] - now[i]) * ease;
+    let on = false;      // ¿hay alguien cerca? Si no, no se reparte nada
+    for (let i = 0; i < now.length; i++) { now[i] += (goal[i] - now[i]) * ease; if (now[i] > 1e-4) on = true; }
     for (let i = 0; i < 2; i++) {
       const { deck, mono, when } = decks[i], [l, r = l] = inputs[i];
       if (l) for (let k = 0; k < BLOCK; k++) mono[k] = (l[k] + r[k]) / 2;
-      deck.run(l ? mono : null, L, R, when, now);
+      deck.run(l ? mono : null, L, R, when, on ? now : null);
     }
     return true;
   }

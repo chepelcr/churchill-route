@@ -99,7 +99,7 @@ try {
     const load = (path) => import(performance.getEntriesByType("resource").find((r) => new URL(r.name).pathname === path)?.name ?? path);
     const { WORLD2D: W } = await load("/src/world2d/index.js");
     const { sfx } = await load("/src/game/audio.js");
-    const { djSpeakers, djLevelAt, djLevel, stageSound } = await import("/src/game/djSound.js");
+    const { bandSpots, djSpeakers, djLevelAt, djLevel, stageSound } = await import("/src/game/djSound.js");
     const { setStageAct } = await load("/src/game/stageAct.js"), { speakersOf } = await load("/src/domain/feriaPosts.js");
     const { fromIsle, isleLevel } = await load("/src/game/isleWalk.js");
     const ride = (kind) => W.ATTRACTIONS.find((a) => a.kind === kind);
@@ -113,6 +113,7 @@ try {
       meter.getFloatTimeDomainData(samples);
       return samples.reduce((v, x) => Math.max(v, Math.abs(x)), 0);
     };
+    const power = (meter) => { meter.getFloatTimeDomainData(samples); return samples.reduce((n, x) => n + x * x, 0) / samples.length; };
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const run = async (a, id) => {
       let djPeak = 0, mixedPeak = 0;
@@ -145,6 +146,21 @@ try {
       }
       corner[act] = { left, right };
     }
+    // DE CERCA TOCA LA ORQUESTA, NO LOS PARLANTES: a un lado de la tarima, todos los músicos quedan de un mismo oído; al darse vuelta, del otro
+    setStageAct("orchestra");
+    const spots = bandSpots(ride("dj")), mid = { x: spots.reduce((n, p) => n + p.x, 0) / spots.length, y: spots.reduce((n, p) => n + p.y, 0) / spots.length };
+    const wing = [...spots].sort((a, b) => Math.hypot(b.x - mid.x, b.y - mid.y) - Math.hypot(a.x - mid.x, a.y - mid.y))[0], d = Math.hypot(wing.x - mid.x, wing.y - mid.y);
+    const beside = { x: wing.x + (wing.x - mid.x) / d * 5 * W.PX_PER_M, y: wing.y + (wing.y - mid.y) / d * 5 * W.PX_PER_M }, across = Math.atan2(wing.y - mid.y, wing.x - mid.x) - Math.PI / 2, near = [];
+    for (const yaw of [across, across + Math.PI]) {
+      let l = 0, r = 0, n = 0, want = null, gain = 0, pa = 0;
+      for (let i = 0; i < 400 && n < 75; i++) {
+        const heard = stageSound(beside, yaw); want = heard.band.reduce((q, v, k) => (q[k % 2] += v * v, q), [0, 0]).map(Math.sqrt);
+        sfx.dj(heard.level, 1, heard); await wait(34);
+        const m = sfx.mix; if (m.djNear > 0.9 * m.djNearGoal && Math.max(...music.sides.map(peak)) > 0.005) n++;
+        if (n > 25) { const [a, b] = music.sides.map(power); l += a; r += b; gain = m.djNear; pa = m.dj; }
+      }
+      near.push({ left: Math.sqrt(l), right: Math.sqrt(r), want, gain, pa, song: sfx.mix.djSong });
+    }
     setStageAct(null);
     sfx.setMusicVolume(0); await wait(320);
     const onlyRides = sfx.mix.buses, muted = peak(music);
@@ -155,13 +171,18 @@ try {
     return { original: [prior(wheel), prior(cars)], newLevel: [djLevel(wheel), djLevel(cars)],
       musicPeak: [atWheel.djPeak, atCars.djPeak], totalPeak: [atWheel.mixedPeak, atCars.mixedPeak], muted,
       gain: [atWheel.dj, atCars.dj], line, between: Math.min(...path), stage: djLevel(towers[0]),
-      outside: djLevel({ x: 0, y: 0 }), corner, cave, onlyRides, onlyDj };
+      outside: djLevel({ x: 0, y: 0 }), corner, near, cave, onlyRides, onlyDj };
   });
-  console.log(dj);
+  console.dir(dj, { depth: 4 });
   assert.ok(Math.min(...dj.musicPeak) > 0.005 && Math.max(...dj.totalPeak) < 1 && dj.muted < 0.001);
   assert.ok(Math.min(...dj.gain) > 0.3 && dj.line > 0.45 && dj.between > 0.45);
   assert.ok(dj.stage === 1 && dj.outside === 0 && dj.cave === 0);
   for (const [who, q] of Object.entries(dj.corner)) assert.ok(q.left > 0.005 && q.right > 1.3 * q.left, `la torre de la esquina no suena por su lado con ${who}: ${JSON.stringify(q)}`);
+  for (const q of dj.near) {
+    assert.ok(q.gain > 0.3 && q.pa < q.gain / 2, `de cerca siguen mandando los parlantes: ${JSON.stringify(q)}`);
+    const i = q.want[0] > q.want[1] ? "left" : "right", o = i === "left" ? "right" : "left"; assert.ok(q[i] > 1.5 * q[o], `los músicos no suenan por su lado: ${JSON.stringify(q)}`);
+  }
+  assert.ok((dj.near[0].left - dj.near[0].right) * (dj.near[1].left - dj.near[1].right) < 0, "al darse vuelta cambian de oído");
   assert.ok(dj.onlyRides.music < 0.001 && dj.onlyRides.ambience > 0.99);
   assert.ok(dj.onlyDj.music > 0.99 && dj.onlyDj.ambience < 0.001);
 } finally {

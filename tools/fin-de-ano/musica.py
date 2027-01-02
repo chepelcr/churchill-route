@@ -2,7 +2,10 @@
 """«El Año Viejo» (Crescencio Salcedo), en arreglo propio para la banda del Puerto: la corta de la función del Faro y la larga de
 los parlantes de la explanada.
 
-    python3 tools/fin-de-ano/musica.py public/audio [corta|larga]
+    python3 tools/fin-de-ano/musica.py public/audio [corta|larga] [--papeles] [--fichas]
+
+La larga también la toca la orquesta en la tarima de la feria: con ella salen sus papeles (`--papeles`: sólo ellos) y la ficha con que el
+juego pone a cada instrumento en el lugar de su músico (`--fichas`: sólo ella; `tools/orquesta/orquesta.py → desk`).
 
 Hacen falta fluidsynth, ffmpeg, mido, numpy y scipy, y TimGM6mb (`apt install timgm6mb-soundfont`): el mismo set de instrumentos de
 «Seguí el tambor» (`tools/villa-reel/musica.py`). POCAS TROMPETAS Y LIMPIAS: una lleva la melodía, otra la acompaña bajito y el trombón la
@@ -221,28 +224,43 @@ def room(seconds=1.5):
     return ir / np.sqrt((ir ** 2).sum(0))
 
 
-def mix(s, bars, tail, out, rms, fade):
+# DE QUIÉN ES CADA GOLPE en la tarima: las dos pistas de percusión traen de todo, y allá cada cosa la toca alguien
+HITS = {"bateria": (35, 36, 37, 38, 40, 41, 43, 45, 49, 57), "congas": (62, 63, 64), "redoblante": (56, 65, 66, 75), "guiro": (69, 70, 73, 74)}
+
+
+def mix(s, bars, tail, out, rms, fade, sheet=None):
+    """La canción en `out` (sin él, sólo su ficha), y en `sheet` la ficha de la mesa (`orquesta.desk`)."""
     cut = int(((4 - PICKUP) * BEAT - .012) * SR); seconds = bars * 4 * BEAT + tail
     with tempfile.TemporaryDirectory() as d:
         names = [k for k in BAND if s.ev[k]]
         with ThreadPoolExecutor(4) as pool: parts = dict(zip(names, pool.map(lambda k: render(k, s.ev[k], seconds, d), names)))
-        N = int(seconds * SR); dry, send = np.zeros((N, 2)), np.zeros((N, 2))
+        N = int(seconds * SR); dry, send, solos, seat = np.zeros((N, 2)), np.zeros((N, 2)), {}, orchestra().seats(s.ev) if sheet else {}
+        mine = lambda who, x: solos.__setitem__(who, solos.get(who, 0) + x[cut:])
         # LAS TROMPETAS MANDAN donde tocan la fanfarria (`front`): ellas suben y lo demás les hace campo
         lead = np.zeros(N)
         for a, b in s.front: lead[max(0, int((a * 4 - PICKUP) * BEAT * SR) - 900):int(b * 4 * BEAT * SR)] = 1
         lead = np.convolve(lead, np.ones(1800) / 1800, "same")
         for who, x in parts.items():
             sf, prog, pan, level, wet = BAND[who]
+            push = 1 + LEAD_K.get(who, REST_K) * lead
             if prog >= 0:
                 x = x.mean(1); loud = np.sqrt((x[np.abs(x) > 1e-4] ** 2).mean()); x = x / loud * .1 * level
                 if who in ("tpt1", "tpt2", "tbn", "tbn2"):
                     x = x + .6 * eq(x, "high", 2400)      # el filo del metal
                 a = (pan + 1) * np.pi / 4; y = np.stack([x * np.cos(a), x * np.sin(a)], 1) * 1.3
-            else: y = x / np.sqrt((x ** 2).mean()) * .088 * level; y = y + 1.1 * eq(y, "high", 3600)
-            y *= (1 + LEAD_K.get(who, REST_K) * lead)[:, None]
+                if sheet: mine(seat[who], x * 1.3 * push)
+            else:
+                k = .088 * level / np.sqrt((x ** 2).mean()); tap = lambda x: x * k + 1.1 * eq(x * k, "high", 3600)
+                y = tap(x)
+                for spot, hits in HITS.items() if sheet else ():
+                    ev = [e for e in s.ev[who] if e[2] in hits]
+                    if ev: mine(spot, tap(render(who, ev, seconds, d)).mean(1) * 2 ** .5 * push)
+            y *= push[:, None]
             dry += y; send += y * wet
         y = dry + fftconvolve(send, room(), axes=0)[:N] * .9
         y = y[cut:]; N = len(y); seconds = N / SR
+        if sheet: orchestra().desk(sheet, y.mean(1), solos)
+        if not out: return
         y = eq(y, "high", 34); y = y + .45 * eq(y, "low", 160) - .3 * (eq(y, "low", 2000) - eq(y, "low", 800)) + 1.1 * eq(y, "high", 4200)      # cuerpo abajo, aire arriba y menos nariz
         env = np.sqrt(np.convolve((y ** 2).mean(1), np.ones(3600) / 3600, "same")) + 1e-6
         y *= np.minimum(1, (.16 / env) ** .55)[:, None]
@@ -264,12 +282,16 @@ def short(out):
     mix(s, 23, 3, out, .2, 2.4)
 
 
-def papers(s, bars, out):
-    """Los papeles de la banda (`tools/orquesta/orquesta.py → papers`), para los músicos de la tarima: la grabación arranca en la anacrusa."""
+def orchestra():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "orquesta"))
     import orquesta
+    return orquesta
+
+
+def papers(s, bars, out):
+    """Los papeles de la banda (`tools/orquesta/orquesta.py → papers`), para los músicos de la tarima: la grabación arranca en la anacrusa."""
     first = 4 - PICKUP - .012 / BEAT
-    orquesta.papers(out, BPM, bars * 4 - first, {who: [(t - first, d, n) for t, d, n, *_ in ev] for who, ev in s.ev.items()})
+    orchestra().papers(out, BPM, bars * 4 - first, {who: [(t - first, d, n) for t, d, n, *_ in ev] for who, ev in s.ev.items()})
 
 
 def long(out):
@@ -293,12 +315,12 @@ def long(out):
     s.fanfare(b, big=True); close()
     verse(s, b, all_, out=True); b += 5
     s.fanfare(b, big=True); b += 8; s.stabs(b, last=True)
-    papers(s, b + 1, out.replace(".ogg", ".json"))
-    if "--papeles" not in sys.argv: mix(s, b + 1, 3, out, .165, 2.4)
+    if "--fichas" not in sys.argv: papers(s, b + 1, out.replace(".ogg", ".json"))
+    if "--papeles" not in sys.argv: mix(s, b + 1, 3, None if "--fichas" in sys.argv else out, .165, 2.4, out.replace(".ogg", ".mesa.bin"))
 
 
 if __name__ == "__main__":
-    folder, *which = [a for a in sys.argv[1:] if a != "--papeles"]
+    folder, *which = [a for a in sys.argv[1:] if not a.startswith("--")]
     which = which or ["corta", "larga"]
     if "corta" in which: short(f"{folder}/El_ano_viejo_faro.ogg")
     if "larga" in which: long(f"{folder}/El_ano_viejo.ogg")

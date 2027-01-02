@@ -41,6 +41,11 @@ try {
   await drive(...await page.evaluate(() => { const d = WORLD2D.ATTRACTIONS.find((a) => a.kind === "dj"); return [d.x + Math.cos(d.ang) * d.r * 1.8, d.y + Math.sin(d.ang) * d.r * 1.8]; }));
   await page.waitForFunction(() => Game.sfx.mix.djRecorded && Game.sfx.mix.dj > 0.1, null, { timeout: 30000 });
   console.log(`  la tarima: ${(await levels()).djSong}`);
+  // y pegado a ella toca la orquesta, no los parlantes: la mesa en vivo arranca en el build de verdad
+  await drive(...await page.evaluate(() => { const d = WORLD2D.ATTRACTIONS.find((a) => a.kind === "dj"); return [d.x + Math.cos(d.ang) * d.r * 1.15, d.y + Math.sin(d.ang) * d.r * 1.15]; }));
+  await page.waitForFunction(() => Game.sfx.mix.djNear > 0.3, null, { timeout: 30000 });
+  const near = await levels(); assert.ok(near.djNear > near.dj, `${near.djNear} contra ${near.dj}`);
+  console.log(`  de cerca: la orquesta a ${near.djNear.toFixed(2)}, los parlantes a ${near.dj.toFixed(2)}`);
   assert.deepEqual(errors, []);
   console.log("la orquesta suena en la radio: bien");
 } finally { await browser.close(); }

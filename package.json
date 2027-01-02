@@ -96,7 +96,7 @@
     "smoke:drive-stick": "node tools/smoke-drive-stick.mjs",
     "smoke:vehiclesounds": "node tools/smoke-vehicle-sounds.mjs",
     "audio:render": "node tools/render-audio.mjs",
-    "test:music": "node --test tools/test-recorded.mjs",
+    "test:music": "node --test tools/test-recorded.mjs tools/test-live-desk.mjs",
     "test:band": "node --test tools/test-band.mjs",
     "audio:orchestra": "python3 tools/orquesta/orquesta.py public/audio/orquesta",
     "smoke:music": "node tools/smoke-music.mjs",

@@ -6,7 +6,7 @@
 
 const SEAM = 0.012;      // lo que se pisan dos tajadas seguidas: la misma música en las dos, así que la suma es la grabación entera
 
-/** El compás `bar` de la grabación en `t0`. El último deja sonar su cola. */
+/** El compás `bar` de la grabación en `t0`, a `dest` (o a varios a la vez: los parlantes y la mesa de la orquesta). El último deja sonar su cola. */
 export function recordedBar(ctx, dest, buffer, bar, bars, barS, t0, level = 1) {
   const src = ctx.createBufferSource(), g = ctx.createGain(), from = bar * barS, last = bar >= bars - 1;
   const len = Math.min(last ? buffer.duration - from : barS + SEAM, buffer.duration - from);
@@ -15,7 +15,7 @@ export function recordedBar(ctx, dest, buffer, bar, bars, barS, t0, level = 1) {
   g.gain.setValueAtTime(bar ? 0 : level, t0);
   if (bar) g.gain.linearRampToValueAtTime(level, t0 + SEAM);
   if (!last) { g.gain.setValueAtTime(level, t0 + barS); g.gain.linearRampToValueAtTime(0, t0 + barS + SEAM); }
-  src.connect(g); g.connect(dest);
+  src.connect(g); for (const to of [dest].flat()) g.connect(to);
   src.start(t0, from, len);
   return barS;
 }

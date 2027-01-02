@@ -651,6 +651,8 @@
       "_boxes": "LOS PARLANTES DE LA FERIA (`materials.json → feria.speakers`): la torre de cada esquina (`corner`) y las cajas colgadas de los postes (`hung`) tocan lo mismo que la tarima, cada una enterita. `level` es qué tan fuerte suena al pie de una (1 = la tarima), de `nearM` a `reachM` metros baja hasta nada y `curve` dice qué tan rápido. Suman de a energía, así que entre dos no se oye un salto.",
       "panK": 0.85,
       "_panK": "POR QUÉ LADO LLEGA: cada columna de la tarima toca su canal y cada parlante suena desde donde está, según hacia dónde mira la cámara (`src/game/djSound.js → stageSound`). 0 lo deja al centro; 1 lo manda entero a un oído.",
+      "live": { "zoneM": [12, 14], "fullM": 5, "fadeM": 18, "paK": 0.16, "curve": 0.75, "level": 1, "panK": 0.95, "wideK": 1.4, "softM": 3, "refM": 6, "power": 0.9, "closer": 0.3, "marimbaM": 0.9 },
+      "_live": "DE CERCA TOCA LA ORQUESTA, NO LOS PARLANTES: cada instrumento suena desde su músico (`src/game/djSound.js → bandEars`, `src/audio/liveDesk.js`). `zoneM` es la tarima [medio ancho, hasta su borde del frente]; hasta `fullM` metros de ella suena entera así y en `fadeM` más pasa a los parlantes (`curve`), que de cerca se quedan con `paK`, la sala. Por qué lado llega cada uno: `panK`, y `wideK`, cuánto se abre de más para que con audífonos se note. Suena parejo a `refM` metros del borde; más cerca de un músico él sube (`power`) y el conjunto apenas (`closer`). `marimbaM`, cuánto se aparta del medio cada uno de los dos de la marimba. Lo enciende `effects.json → quality.<nivel>.liveBand`.",
       "duckTo": 0.46,
       "_duckTo": "junto a un juego que suena fuerte la música se agacha, pero nunca por debajo de esto",
       "level": 0.75,

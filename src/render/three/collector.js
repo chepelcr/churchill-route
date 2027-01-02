@@ -495,7 +495,7 @@ export function createCollector(materials, { renderer, dropAt = null } = {}) {
         // `heightM` exacto lo trae quien ya sabe su tamaño (el chofer, del tamaño de su vehículo)
         heightM: o.heightM ?? ACTORS.person3d.topM * statureK(sink.vehicleReal) * (o.scale || 1), gait: o.gait, seated: o.seated, rider: o.rider,
         arms: o.arms, jump: o.jump, ph: o.ph, chair: o.chair, rod: o.rod, roll: o.roll, helmet: o.helmet,
-        steps: o.steps, waving: o.waving, adjustPose: o.waving || o.steps || o.arms === "wave" || o.arms === "greet" || o.rider?.armLift != null ? gesturePose : undefined,
+        steps: o.steps, waving: o.waving, play: o.play, adjustPose: o.play || o.waving || o.steps || o.arms === "wave" || o.arms === "greet" || o.rider?.armLift != null ? gesturePose : undefined,
         reach: o.reach, held: o.held, bite: o.bite, feet: o.feet, lying: o.lying, headroomM: o.headroomM,
         seatY: o.seatM != null ? ground(...(o.baseAt || [o.x, o.y])) + o.seatM : null, dress: o.dress, chairOnly: o.chairOnly,
         towel: o.towel ? { ink: o.towel, y: ground(o.x, o.y) } : null,

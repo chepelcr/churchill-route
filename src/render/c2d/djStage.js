@@ -1,6 +1,6 @@
-// LA TARIMA DEL DJ, CON EQUIPO DE VERDAD — el tablado con su faldón y sus gradas, el puente de aluminio en celosía, el
+// LA TARIMA DE LA FERIA, CON EQUIPO DE VERDAD — el tablado con su faldón y sus gradas, el puente de aluminio en celosía, el
 // muro de LED, los bajos apilados y los arreglos colgados, las cabezas móviles y los láseres, y la mesa con una
-// controladora de dos platos. Se arma sobre el aparejo (`rig3d.js` / `three/rigMesh.js`), así que es la misma en el lienzo
+// controladora de dos platos; o, en lugar de la mesa, la ORQUESTA (`bandStage.js`; quién sube, `game/stageAct.js`). Se arma sobre el aparejo (`rig3d.js` / `three/rigMesh.js`), así que es la misma en el lienzo
 // y en 3D. Mira a +v (al público); medidas y tintas en `feriaAssets.json → dj.view3d`.
 //
 // `part`: la vista 3D pide lo quieto (`"still"`, que se guarda armado) aparte de lo que se mueve (`"live"`: los conos, los
@@ -10,6 +10,8 @@ import { frame } from "../../game/feriaMotion.js";
 import { mixColor } from "./gfx.js";
 import { deckOf, djBeams, floorTiles, ledCells, logoScene } from "../djShow.js";
 import { paintLogo, paintYear } from "./logo.js";
+import { bulbSign, paintBulbs } from "./bulbFont.js";
+import { bandStage } from "./bandStage.js";
 import { newYearOn } from "../../content/newYear.js";
 import SIM from "../../content/simulation.json" with { type: "json" };
 
@@ -32,12 +34,34 @@ const NEW_YEAR = SIM.newYearShow.year;   // en la fiesta, la pantalla turna el l
 /** Dónde va el logo en la pantalla: `{ o, ex, ey, w, h, layout }` — su centro, los ejes del dibujo en metros por píxel
  *  (`LOGO_PX` px por metro) y su caja, en px. La usan la forma y el pase nocturno del lienzo. */
 export const LOGO_PX = 40;
-export function screenLogo(V, rM, t) {
+export function screenLogo(V, rM, t, layout = logoScene(V.screen, t)) {
   const SC = V.screen, L = SC.logo;
   if (!L) return null;
-  const c = djScreenCorners(V, rM), W = c[1][0] - c[0][0], up = [0, c[3][1] - c[0][1], c[3][2] - c[0][2]], H = Math.hypot(...up), layout = logoScene(SC, t), wide = layout === "wide";
+  const c = djScreenCorners(V, rM), W = c[1][0] - c[0][0], up = [0, c[3][1] - c[0][1], c[3][2] - c[0][2]], H = Math.hypot(...up), wide = layout === "wide";
   const y = wide ? (1 + L.lowK) / 2 : 0.5, o = [(c[0][0] + c[1][0]) / 2, c[0][1] + up[1] * y + 0.09, c[0][2] + up[2] * y];
   return { o, ex: [1 / LOGO_PX, 0, 0], ey: up.map((v) => -v / H / LOGO_PX), w: W * (wide ? 0.9 : L.clearK) * LOGO_PX, h: H * (wide ? 1 - L.lowK : 1) * L.fillK * LOGO_PX, layout };
+}
+/**
+ * QUÉ SE VE EN LA PANTALLA: { G (dónde va lo escrito, `screenLogo`), cells (cómo van las columnas, `djShow.js → ledCells`), paint(g, tinta) }. Con la orquesta
+ * (`band`), sólo las columnas, que en el descanso se acuestan: los músicos taparían lo escrito. Lo leen la forma y el pase nocturno del lienzo.
+ */
+export function screenShow(V, rM, t, band = null) {
+  if (band) return { G: null, cells: { scene: "bars", k: Math.max(0.05, band.beat.sway) } };
+  const G = screenLogo(V, rM, t), year = G?.layout === "wide" && newYearOn();
+  return { G, paint: (g, ink) => (year ? paintYear(g, NEW_YEAR, G.w, G.h, ink) : paintLogo(g, V.logo, G.layout, G.w, G.h, ink)), key: year ? "ano" : G?.layout };
+}
+const TURN = 16;      // los golpes que dura cada letrero
+/** Lo que dicen los letreros de la orquesta en este golpe: el del piso, la canción (y el año, en la fiesta); el del canto del dosel turna eso con el nombre de la orquesta. */
+function saying(V, { song, at, over }) {
+  const rest = over > 0 || at < 0 || !song.name, turn = rest ? 1 : Math.floor(at / TURN) % 4, floor = rest ? "" : turn === 2 && newYearOn() ? NEW_YEAR : song.name;
+  return { floor, front: turn % 2 ? V.band.name : floor };
+}
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** UN LETRERO DE BOMBILLOS en el plano de un dibujo (`o`, `ex`, `ey`, como `R.panel`) y de `w` x `h` metros: en 3D, cada bombillo es su cuadrito. */
+function letters(R, { o, ex, ey }, text, w, h, ink) {
+  if (!isMesh(R)) { R.panel(o, ex, ey, boxOf(w * LOGO_PX, h * LOGO_PX), (g) => paintBulbs(g, bulbSign(text, w, h, { whole: true }), LOGO_PX, ink)); return; }
+  const f = ex.map((v) => v * LOGO_PX), s = ey.map((v) => -v * LOGO_PX);
+  piece(R, `letrero:${text}:${w.toFixed(1)}:${ink}`, { p: o, f, s, up: cross(f, s) }, (R) => R.at(0, () => { for (const [x0, y0, x1, y1] of bulbSign(text, w, h)) R.glowPoly([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]], ink); }));
 }
 // un dibujo acostado, derecho para quien lo ve desde arriba en el mapa (el público queda arriba en pantalla)
 const FLAT = [[-1 / LOGO_PX, 0, 0], [0, -1 / LOGO_PX, 0]];
@@ -183,8 +207,8 @@ function djReach(V, beat) {
 }
 const mixLifts = (beat, D) => (beat / Math.PI / 4 / D.cycle) % 1 > 1 - D.upK;
 
-/** EL ESCENARIO DEL DJ. */
-export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
+/** EL ESCENARIO. `band`, si toca la orquesta: { beat (lo que suena, `game/bandParts.js`), n (cuántos músicos), topM (lo que mide la gente en esta vista) }; `V`, ya con lo de ella (`djShow.js → stageView`). */
+export function stage(R, { rM, t, V, crew = null, part = null, night = 1, band = null }) {
   const I = V.inks, H = V.deckM, T = V.trussM, still = part !== "live", live = part !== "still", on = { still, live };
   const [x0, y0, x1, y1] = deckOf(V, rM), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = x1 - x0, d = y1 - y0, mesh = isMesh(R);
   if (still) {
@@ -220,16 +244,21 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
     R.at(T + 0.5, () => {
       R.box((dx0 + dx1) / 2, (dy0 + dy1) / 2, T + 0.45, T + V.doselM, dx1 - dx0, dy1 - dy0, { top: I.dosel, side: I.doselSide });
       if (!D || R.shadow) return;
-      const w = (dx1 - dx0) * 0.9 * LOGO_PX, h = (dy1 - dy0) * D.heightK * LOGO_PX;
-      R.panel([(dx0 + dx1) / 2, (dy0 + dy1) / 2, T + V.doselM + 0.03], ...FLAT, boxOf(w, h), (g) => paintLogo(g, V.logo, "wide", w, h, D.ink), "dosel:logo", true);
+      const w = (dx1 - dx0) * 0.9 * LOGO_PX, h = (dy1 - dy0) * D.heightK * LOGO_PX, o = [(dx0 + dx1) / 2, (dy0 + dy1) / 2, T + V.doselM + 0.03];
+      if (band) letters(R, { o, ex: FLAT[0], ey: FLAT[1] }, V.band.name, w / LOGO_PX, h / LOGO_PX, D.ink);
+      else R.panel(o, ...FLAT, boxOf(w, h), (g) => paintLogo(g, V.logo, "wide", w, h, D.ink), "dosel:logo", true);
     });
     // la losa del piso de LED
     if (V.floor && !R.shadow) R.at(H + 0.02, () => {
       const F = V.floor, [fu, fv] = F.atM, [fw, fd] = F.sizeM, q = (g, z) => [[fu - fw / 2 - g, fv - fd / 2 - g, z], [fu + fw / 2 + g, fv - fd / 2 - g, z], [fu + fw / 2 + g, fv + fd / 2 + g, z], [fu - fw / 2 - g, fv + fd / 2 + g, z]];
       R.poly(q(0.18, H + 0.02), F.frame); R.poly(q(0, H + 0.03), F.base);
     });
-    // los monitores de piso, mirando al DJ
-    for (const e of [-1, 1]) R.at(H + 0.7, () => {
+    // los monitores de piso, mirando al DJ; los de la orquesta, bajitos y a los lados, que no tapen a nadie
+    if (band) for (const e of [-1, 1]) R.at(H + 0.5, () => {
+      const { atM: [mu, mv], turnDeg, sizeM: [w, d, h] } = V.wedges, a = turnDeg * e * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      R.obox([e * mu, mv, H + h * 0.5], [c * w / 2, s * w / 2, 0], [-s * d / 2, c * d / 2, h * 0.26], [s * d * 0.16, -c * d * 0.16, h * 0.4], I.speaker);
+    });
+    else for (const e of [-1, 1]) R.at(H + 0.7, () => {
       const [mu, mv] = [V.booth.atM[0] + e * V.monitorM, V.booth.atM[1] - 1.5], c = Math.cos(0.6 * e), s = Math.sin(0.6 * e);
       R.obox([mu, mv, H + 0.4], [c * 0.75, s * 0.75, 0], [-s * 0.4, c * 0.4, 0.22], [s * 0.18, -c * 0.18, 0.34], I.speaker);
     });
@@ -259,13 +288,22 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
       p = add(p, dn, ah);
     }
   }
-  booth(R, V, t, H, I, on);
+  if (band) bandStage(R, { V, crew, part, ...band }); else booth(R, V, t, H, I, on);
   if (!live) return;
+  // el canto del dosel, que desde la pista se lee por encima de las cabezas
+  if (band && !R.shadow) R.at(T + 0.6, () => {
+    const [dx0, , dx1, dy1] = V.doselK.map((k) => k * rM), D = V.doselLogo;
+    if (R.faces([0, dy1, T + 1], [0, 1, 0])) letters(R, { o: [(dx0 + dx1) / 2, dy1 + 0.04, T + (0.45 + V.doselM) / 2], ex: [1 / LOGO_PX, 0, 0], ey: [0, 0, -1 / LOGO_PX] }, saying(V, band.beat).front, (dx1 - dx0) * 0.9, (V.doselM - 0.45) * D.frontK, D.ink);
+  });
   // ── el piso de LED: las baldosas que laten y el logo, encendido
   if (V.floor && !R.shadow) R.at(H + 0.03, () => {
     const F = V.floor, k = F.dayK + (1 - F.dayK) * night, z = H + 0.05, h = F.logoM * LOGO_PX, w = h * 1.24;
     for (const [a, b, c, d, ink] of floorTiles(F, t, V.pump.speed)) R.glowPoly([[a, b, z], [c, b, z], [c, d, z], [a, d, z]], ink ? mixColor(F.tileOff, ink, k * 0.8) : F.tileOff);
-    R.panel([F.atM[0], F.atM[1], z + 0.01], ...FLAT, boxOf(w, h), (g) => paintLogo(g, V.logo, "stack", w, h, F.ink), "piso:logo", true);
+    if (h) R.panel([F.atM[0], F.atM[1], z + 0.01], ...FLAT, boxOf(w, h), (g) => paintLogo(g, V.logo, "stack", w, h, F.ink), "piso:logo", true);
+    const text = band && F.title && saying(V, band.beat).floor; if (!text) return;
+    const [u, v] = F.title.atM, [tw, td] = F.title.sizeM;
+    R.poly([[u - tw / 2, v - td / 2, z + 0.01], [u + tw / 2, v - td / 2, z + 0.01], [u + tw / 2, v + td / 2, z + 0.01], [u - tw / 2, v + td / 2, z + 0.01]], F.base);
+    letters(R, { o: [u, v, z + 0.03], ex: FLAT[0], ey: FLAT[1] }, text, tw - 1, td - 0.5, mixColor(F.base, F.ink, k));
   });
   // ── la pantalla de LED: celdas (en 3D) o columnas enteras (desde arriba); de día se ve lavada
   if (V.screen && !R.shadow) R.at(H + V.curtainM + 0.05, () => {
@@ -273,15 +311,16 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
     if (!R.faces(c[0], [0, Math.cos(SC.tiltDeg * Math.PI / 180), Math.sin(SC.tiltDeg * Math.PI / 180)])) return;
     R.poly([at(-0.01, -0.03), at(1.01, -0.03), at(1.01, 1.03), at(-0.01, 1.03)], SC.frame);
     R.glowPoly([at(0, 0, 0.04), at(1, 0, 0.04), at(1, 1, 0.04), at(0, 1, 0.04)], mixColor(SC.off, SC.bg, k));
-    for (const [a, b, e, f, ink] of ledCells(SC, t, !mesh)) R.glowPoly([at(a, b, 0.07), at(e, b, 0.07), at(e, f, 0.07), at(a, f, 0.07)], mixColor(SC.off, ink, k));
-    const G = screenLogo(V, rM, t), lit = SC.logo && Math.round((SC.logo.dayK + (1 - SC.logo.dayK) * night) * 8) / 8;
-    if (G && G.layout === "wide" && newYearOn()) R.panel(G.o, G.ex, G.ey, boxOf(G.w, G.h), (g) => paintYear(g, NEW_YEAR, G.w, G.h, mixColor(SC.off, SC.logo.ink, lit)), `pantalla:ano:${lit}`, true);
-    else if (G) R.panel(G.o, G.ex, G.ey, boxOf(G.w, G.h), (g) => paintLogo(g, V.logo, G.layout, G.w, G.h, mixColor(SC.off, SC.logo.ink, lit)), `pantalla:${G.layout}:${lit}`, true);
+    const show = screenShow(V, rM, t, band), { G } = show;
+    for (const [a, b, e, f, ink] of ledCells(SC, t, !mesh, show.cells)) R.glowPoly([at(a, b, 0.07), at(e, b, 0.07), at(e, f, 0.07), at(a, f, 0.07)], mixColor(SC.off, ink, k));
+    if (!G) return;
+    const lit = Math.round((SC.logo.dayK + (1 - SC.logo.dayK) * night) * 8) / 8, ink = mixColor(SC.off, SC.logo.ink, lit);
+    R.panel(G.o, G.ex, G.ey, boxOf(G.w, G.h), (g) => show.paint(g, ink), `pantalla:${show.key}:${lit}`, true);
   });
   // ── las cabezas móviles y los láseres, cada uno mirando a donde tira su haz
   for (const b of djBeams(V, rM, t)) R.at(T + 0.1, () => {
     const { at, d: f } = b, l = Math.hypot(f[0], f[1]) || 1, s = [-f[1] / l, f[0] / l, 0], u = [s[1] * f[2], -s[0] * f[2], s[0] * f[1] - s[1] * f[0]];
-    const [bl, bw, bh] = V.show[b.kind === "laser" ? "lasers" : b.kind].bodyM, r = Math.min(bw, bh) * 0.86;
+    const [bl, bw, bh] = (b.of || V.show[b.kind === "laser" ? "lasers" : b.kind]).bodyM, r = Math.min(bw, bh) * 0.86;
     // la lira que lo cuelga, y el aparato girado hacia su haz
     piece(R, `dj:lira:${b.kind}:${(T + 0.1 - at[2]).toFixed(2)}`, frame(at, [s[1], -s[0], 0], Z), (R) => R.at(0, () => {
       R.line([[0, 0, T + 0.1 - at[2]], [0, 0, 0]], 0.1, I.steel);
@@ -290,6 +329,16 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
     piece(R, `dj:foco:${b.kind}`, frame(at, f, u), (R) => R.at(0, () => R.obox([0, 0, 0], [bl, 0, 0], [0, bw, 0], [0, 0, bh], I.fixture)));
     if (!R.shadow && R.faces(b.o, f)) { R.poly(R.circle(b.o, s, u, r, 16), I.steel); R.glowPoly(R.circle(add(b.o, f, 0.01), s, u, r * 0.78, 16), mixColor(I.lensOff, b.ink, night)); }
   });
+  // ── los bombillos del borde
+  R.at(H + 0.02, () => {
+    if (R.shadow) return;
+    for (let i = 0; i < V.bulbs; i++) {
+      const per = 2 * (w + d) * i / V.bulbs;
+      const [u, v] = per < w ? [x0 + per, y0] : per < w + d ? [x1, y0 + per - w] : per < 2 * w + d ? [x1 - (per - w - d), y1] : [x0, y1 - (per - 2 * w - d)];
+      if (0.55 + 0.45 * Math.sin(t * 3 + i * 1.7) > 0.35) R.glow([u, v, H], V.bulbM, pick(I.bulbs, i));
+    }
+  });
+  if (band) return;
   // ── EL DJ ES UNA PERSONA DE TSURU (`view3d.person`): detrás de la mesa, mirando al público, al compás
   const [px, py] = [V.booth.atM[0], V.booth.atM[1] - V.djBackM], bob = Math.sin(t * V.pump.speed * TAU) * V.djBobM, [tw, td, th] = V.djM, [rw, rd, rh] = V.djRiser.sizeM, F0 = H + rh;
   if (still) R.at(H + rh * 0.5, () => R.box(px, py, H, F0, rw, rd, { top: I.riser, side: I.riserSide }));
@@ -300,14 +349,5 @@ export function stage(R, { rM, t, V, crew = null, part = null, night = 1 }) {
     R.box(px, py, F0, F0 + th + bob, tw, td, { top: k ? k.body : I.shirt, side: k ? k.bodySide : I.shirtSide });
     R.poly(R.circle([px, py, F0 + th + bob + V.headM * 0.5], U, N, V.headM, 14), k ? k.skin : I.skin);
     if (!R.shadow) R.poly(R.circle([px, py - V.headM * 0.25, F0 + th + bob + V.headM * 0.55], U, N, V.headM * 0.62, 12), k ? k.hair : I.hair);
-  });
-  // ── los bombillos del borde
-  R.at(H + 0.02, () => {
-    if (R.shadow) return;
-    for (let i = 0; i < V.bulbs; i++) {
-      const per = 2 * (w + d) * i / V.bulbs;
-      const [u, v] = per < w ? [x0 + per, y0] : per < w + d ? [x1, y0 + per - w] : per < 2 * w + d ? [x1 - (per - w - d), y1] : [x0, y1 - (per - 2 * w - d)];
-      if (0.55 + 0.45 * Math.sin(t * 3 + i * 1.7) > 0.35) R.glow([u, v, H], V.bulbM, pick(I.bulbs, i));
-    }
   });
 }

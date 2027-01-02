@@ -18,11 +18,12 @@ function bowed([x, y, h], angle) {
   return [x * c + z * s, y, z * c - x * s + 0.9];
 }
 
-/** Los palillos en el tiempo `beat` (una negra por mano, alternadas): [{ side, hand, tip, butt }], de la izquierda (-1) a la derecha (1). */
-export function drumSticks({ at: [x, y, top], r }, beat, { hideRight = false, bow = 0, lift = 0 } = {}) {
+/** Los palillos en el tiempo `beat` (una negra por mano, alternadas): [{ side, hand, tip, butt }], de la izquierda (-1) a la derecha (1). Con
+ *  `raise` ([izquierda, derecha], de 0 en el parche a 1) los lleva quien ya sabe qué redoble toca. */
+export function drumSticks({ at: [x, y, top], r }, beat, { hideRight = false, bow = 0, lift = 0, raise: own = null } = {}) {
   const k = r / R0, put = (p) => { const q = bow ? bowed(p, bow) : p; return [q[0], q[1], q[2] + lift]; };
   return (hideRight ? [-1] : [-1, 1]).map((side) => {
-    const raise = Math.abs(Math.sin((beat + (side > 0 ? 0 : 1)) * Math.PI / 2)) ** 0.82;
+    const raise = own ? own[side > 0 ? 1 : 0] : Math.abs(Math.sin((beat + (side > 0 ? 0 : 1)) * Math.PI / 2)) ** 0.82;
     // LAS MANOS VAN A LOS LADOS DEL TAMBOR, con los antebrazos al frente, y los bolillos hacia el centro: el palo cruza la palma por debajo de los
     // dedos y sale entre el pulgar y el índice. Con las manos contra el pecho y el palo hacia adelante la muñeca se quebraba hacia afuera
     // (quien es robusto tiene el tambor más lejos: la mano llega hasta donde le da el brazo, `FAR`, y el palo apunta más al frente)

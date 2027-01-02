@@ -4,7 +4,7 @@
 // Una fila por perfil (el de omisión, los ejemplos del catálogo de Tsuru y cuatro al azar): el sprite de Tsuru
 // de frente y el mismo avatar en vóxeles de frente, a tres cuartos, de lado, de espaldas, caminando, corriendo
 // y sentado. Se compara con `tools/png-diff.mjs`: con el mismo código sale idéntica.
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { onboard } from "./lib/onboarded.mjs";
 
@@ -30,7 +30,10 @@ try {
   const drive = process.argv.find((a) => a.startsWith("--drive"))?.split("=").concat("1")[1];
   // `--drum`: el tambor de la villa, el golpe tiempo por tiempo y sus correas
   const drum = process.argv.includes("--drum") ? (await page.evaluate(async () => (await import("/tools/lib/drumSheet.js")).buildDrumSheet())) : null;
-  const data = drum || await page.evaluate(async ([people, gait, bones, body, close, heads, first, dress, seat, drive, lower, greet, dance]) => {
+  // `--band[=trompeta,…|todos]`: la orquesta de la tarima tocando una canción (`--song=<id>`, `--at=32,33.5`; `--papers=<carpeta>` si los papeles no están en `public`)
+  const flag = (name) => process.argv.find((a) => a === `--${name}` || a.startsWith(`--${name}=`))?.split("=").concat("")[1], song = flag("song") || "churchill_con_todo";
+  const band = flag("band") === undefined ? null : await page.evaluate(async (o) => (await import("/tools/lib/bandSheet.js")).buildBandSheet(o), { who: flag("band"), song, near: flag("near") === undefined ? 0 : Number(flag("near")) || 1.15, ats: flag("at")?.split(",").map(Number), papers: JSON.parse(readFileSync(`${flag("papers") || "public/audio/orquesta"}/${song}.json`, "utf8")) });
+  const data = drum || band || await page.evaluate(async ([people, gait, bones, body, close, heads, first, dress, seat, drive, lower, greet, dance]) => {
     if (dance) return (await import("/tools/lib/danceSheet.js")).buildDanceSheet(dance === "1" ? null : dance.split(","));   // `--dance`: la cumbia, tiempo por tiempo; `--dance=swing,calipso`, los que se nombren
     if (greet) return (await import("/tools/lib/greetSheet.js")).buildGreetSheet();   // `--greet`: las caras contentas y el saludo
     if (bones) return (await import("/tools/lib/xraySheet.js")).buildXray();

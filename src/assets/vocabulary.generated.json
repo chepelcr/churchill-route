@@ -284,6 +284,10 @@
       "camina",
       "telefono"
     ],
+    "STAGE_ACT": [
+      "orchestra",
+      "dj"
+    ],
     "HOST_KIND": [
       "cuadra",
       "parcel",

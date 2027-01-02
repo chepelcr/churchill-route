@@ -10,7 +10,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 try {
   const page = await browser.newPage({ viewport: { width: 740, height: 340 }, locale: "es-CR" }), errors = [], files = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("response", (r) => { if (r.url().includes("/audio/orquesta/")) files.push([r.url().split("/").pop(), r.status()]); });
+  page.on("response", (r) => { if (r.url().endsWith(".ogg")) files.push([r.url().split("/").pop(), r.status()]); });
   await onboard(page);
   const day = new Date("2027-01-02T20:00:00-06:00");      // la fiesta de la feria va hasta Reyes, y el juego le cree a la fecha del servidor
   await page.clock.setSystemTime(day);
@@ -32,14 +32,15 @@ try {
     const l = await levels();
     console.log(`  ${id}: ${l.radioSong} a ${l.radio.toFixed(2)}`);
   }
+  // la del Faro cuenta: si la cimarrona abre con «El Año Viejo», ya está abajo
   assert.ok(files.length >= 4 && files.every(([, s]) => s === 200 || s === 206), JSON.stringify(files));
   await page.evaluate(() => Game.sfx.setStation("retro"));
   await page.waitForFunction(() => { const l = Game.sfx.mix; return l.radioSong === null && l.radio > 0.1; }, null, { timeout: 15000 });      // las de sintetizador siguen ahí
-  // y la fiesta de la feria, al pie de la tarima
+  // y la orquesta en la tarima de la feria, al pie de ella
   await page.evaluate(() => Game.sfx.setStation("off"));
   await drive(...await page.evaluate(() => { const d = WORLD2D.ATTRACTIONS.find((a) => a.kind === "dj"); return [d.x + Math.cos(d.ang) * d.r * 1.8, d.y + Math.sin(d.ang) * d.r * 1.8]; }));
   await page.waitForFunction(() => Game.sfx.mix.djRecorded && Game.sfx.mix.dj > 0.1, null, { timeout: 30000 });
-  console.log(`  DJ Urtech: ${(await levels()).djSong}`);
+  console.log(`  la tarima: ${(await levels()).djSong}`);
   assert.deepEqual(errors, []);
   console.log("la orquesta suena en la radio: bien");
 } finally { await browser.close(); }

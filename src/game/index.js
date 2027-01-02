@@ -19,6 +19,7 @@ import { villaEntrance, faroEntrance, feriaEntrance, FERIA_DESTINATION, beginPar
 import { preloadHeld, preloadParts, preloadPlaces, preloadProgress, preloadTick } from "./preload.js";
 import { rideIds } from "./feriaVisit.js";
 import { economy } from "./economy.js";
+import { setStageAct } from "./stageAct.js";
 import { t } from "../i18n/index.js";
 import { attachTouch, attachThrottle, driveControl, setDriveStick, input } from "./input.js";
 import { update } from "./physics.js";
@@ -158,6 +159,7 @@ const enterFeria = (stillHere) => enterOnFoot(stillHere, feriaEntrance, { place:
 const enterFaro = (stillHere) => enterOnFoot(stillHere, faroEntrance, { place: FARO_DESTINATION, intro: "faro" });
 /** Entrar por un enlace o un código (`app/launch.js`): el regalo queda guardado antes de abrir el lugar. */
 async function enterLaunch(link, stillHere) {
+  setStageAct(link.act);      // quien llega con el enlace de DJ Urtech lo encuentra a él en la tarima
   // si el servidor de la cuenta no contesta, se entra igual: el regalo queda para la próxima
   const gift = link.gift && await economy.claimLaunch(link.id, link.gift, rideIds()).catch(() => false);
   if (!await { feria: enterFeria, villa: enterVilla, faro: enterFaro }[link.to](stillHere)) return false;
@@ -282,7 +284,7 @@ export const Game = {
   // con la oferta a la vista, Three.js se va cargando (salvo con 2D en todo el mapa): el toque no espera la descarga
   // …y tu personaje se va tallando (`avatar/index.js`), para que al bajarte ya esté
   sfx,   // para las pruebas y la consola: qué está sonando (`sfx.mix`)
-  setDjStream: (url) => sfx.setDjStream(url),
+  setDjStream: (url) => sfx.setDjStream(url), setStageAct,
   preloadPlaces, preloadProgress, preloadHeld, preloadParts,
   prefetchParkWalk: () => { prefetchParkPerspective(); preloadPlayer(state.player, state.progress?.holiday?.gear); },
   // EL JUGADOR (`profile.js`): la UI lo pone al arrancar y al editar, el sim lo lee de `state.player`

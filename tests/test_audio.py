@@ -333,16 +333,46 @@ class RadioTests(unittest.TestCase):
     def test_the_cimarrona_alternates_its_songs(self):
         """En su emisora y en los parlantes del Faro, y cada una con pasos para bailarla."""
         songs = {s["id"]: s for s in self.doc["radio"]["songs"]}
-        four = {"el_torito", "la_avispa", "sopa_de_caracol", "el_ano_viejo"}
-        self.assertEqual(set(self.doc["stations"]["cimarrona"]["playlist"]), four)
-        self.assertEqual(set(self.doc["villa"]["faro"]["playlist"]), four)
+        written = {"el_torito", "la_avispa", "la_pollera_colora", "sopa_de_caracol"}
+        every = written | {"el_ano_viejo"}
+        self.assertEqual(set(self.doc["stations"]["cimarrona"]["playlist"]), every)
+        self.assertEqual(set(self.doc["villa"]["faro"]["playlist"]), every)
         with open(os.path.join(ROOT, "src", "content", "simulation.json"), encoding="utf-8") as fh:
             rhythms = json.load(fh)["newYearShow"]["djParty"]["rhythms"]
-        self.assertLessEqual({songs[i]["rhythm"] for i in four}, set(rhythms))
+        self.assertLessEqual({songs[i]["rhythm"] for i in every}, set(rhythms))
         # escritas nota por nota: lo que dice el registro es lo que dura su papel
         score = read(os.path.join(ROOT, "tools", "orquesta", "cimarrona.py"))
-        for sid in ("el_torito", "la_avispa", "sopa_de_caracol"):
+        for sid in sorted(written):
             self.assertIn(f'Band("{sid}", {songs[sid]["bpm"]}, {songs[sid]["bars"]}, ', score)
+
+    def test_the_stage_orchestra_has_the_papers_of_every_song(self):
+        """La orquesta de la tarima toca lo que suena: cada canción suya viaja con sus notas, al tempo y del largo de su grabación, y todo
+        músico lee algo de ese papel en alguna. «El Año Viejo» es del Faro: no tiene papeles en la feria."""
+        dj = self.doc["voices"]["dj"]
+        songs = {s["id"]: s for s in dj["party"]["songs"] + self.doc["radio"]["songs"]}
+        with open(os.path.join(ROOT, "src", "content", "simulation.json"), encoding="utf-8") as fh:
+            rhythms = json.load(fh)["newYearShow"]["djParty"]["rhythms"]
+        with open(os.path.join(ROOT, "src", "render", "c2d", "feriaAssets.json"), encoding="utf-8") as fh:
+            players = json.load(fh)["dj"]["view3d"]["band"]["players"]
+        names = dj["orchestra"]["playlist"]
+        self.assertEqual(len(set(names)), len(names))
+        self.assertNotIn("el_ano_viejo", names)
+        self.assertGreater(dj["orchestra"]["restS"], 0)
+        reads = {p["id"]: p.get("reads") or list(p["pieces"].values()) for p in players}
+        idle = set(reads)
+        for name in names:
+            song = songs[name]
+            self.assertIn(song["rhythm"], rhythms, name)
+            with open(os.path.join(ROOT, "public", song["recording"].replace(".ogg", ".json")), encoding="utf-8") as fh:
+                paper = json.load(fh)
+            bars = song.get("bars") or sum(p["bars"] for p in song["arrangement"])
+            self.assertEqual(paper["bpm"], song.get("bpm", dj["bpm"]), name)
+            self.assertTrue(0 <= paper["beats"] - bars * 4 <= 16, f"{name}: {paper['beats']} golpes de papel, {bars * 4} de canción")
+            self.assertTrue(all(len(part) % 3 == 0 for part in paper["parts"].values()), name)
+            busy = {p for p, rs in reads.items() if any(set(r) & set(paper["parts"]) for r in rs)}
+            self.assertGreaterEqual(len(busy), 8, f"{name}: sólo tocan {sorted(busy)}")
+            idle -= busy
+        self.assertEqual(idle, set(), "músicos que no leen nada en ninguna canción")
 
     def test_every_station_in_the_order_exists_and_vice_versa(self):
         order = self.doc["radio"]["order"]

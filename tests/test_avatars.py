@@ -186,6 +186,10 @@ class TheWardrobes(unittest.TestCase):
                     self.assertTrue(0 <= table.get("chance", 0) <= 1, where)
                 elif key == "dressChance":
                     self.assertTrue(0 <= table <= 1, where)
+                elif key == "tint":      # un uniforme: el color de una ranura o de una pieza, en vez de la paleta de todos
+                    for slot, inks in notes_out(table).items():
+                        self.assertIn(slot, set(slots) | {e["id"] for e in self.cat["slots"]["accessory"]}, where)
+                        self.assertTrue(inks and all(re.fullmatch(r"#[0-9a-f]{6}", c) for c in inks), f"{where}.{slot}")
                 elif key != "pool":
                     self.fail(f"{where}: no es una tabla del azar")
 

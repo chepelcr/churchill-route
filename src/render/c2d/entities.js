@@ -994,7 +994,7 @@ export function drawParkWalk(walk, p, veh) {
     seated: !!chair && !trip?.rider, rider: walk.visit?.rider || walk.transfer, chair: transfer ? null : chair,
     heightM: walk.cabin ? cabinHeight(avatar, body, veh.driver, walk.cabin) : undefined,
     steps: !chair && walk.phase === "walking" && !walk.lift && !walk.play && walk.actor.steps,
-    arms: walk.dance?.arms || walk.arms, ph: walk.dance?.ph ?? walk.armsPh,
+    arms: walk.dance?.clap ? "clap" : walk.dance?.arms || walk.arms, ph: walk.dance?.ph ?? walk.armsPh,
     ...(kart ? { seated: true, chair: null, seatM: FARO_PLAY.karts.seatM, baseAt: [kart.x, kart.y] } : {}),
     reach: kart ? kartGrips(kart) : trip ? trip.reach
       : walk.visit?.reach ? { ...playing, ...walk.visit.reach, hold: walk.visit.reach.L ? null : playing?.hold } : walk.transfer?.reach || playing,

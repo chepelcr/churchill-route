@@ -33,11 +33,13 @@ import { fillRigShadow, makeRig } from "./rig3d.js";
 import { FERIA_FORMS } from "./feriaRigs.js";
 import { motionOf, phaseOf, rideAt } from "../../game/feriaRides.js";
 import { stageBeat } from "../../game/stageMusic.js";
-import { djScreenCorners, screenLogo } from "./djStage.js";
-import { paintLogo } from "./logo.js";
-import { djBeams, ledCells } from "../djShow.js";
+import { djScreenCorners, screenShow } from "./djStage.js";
+import { djBeams, ledCells, stageView } from "../djShow.js";
+import { isOrchestra, stageAct } from "../../game/stageAct.js";
+import { bandBeat } from "../../game/bandParts.js";
 import { hexRgb } from "../lightModel.js";
 import { state } from "../../game/state.js";
+import { tuning } from "../../game/tuning.js";
 import { castShadow, localShadow, sunShadow, sweptShadow } from "./shadows.js";
 import { deckColors, signGate, railGlow } from "./feriaDeck.js";
 import { personShadow } from "./people3d.js";
@@ -89,7 +91,7 @@ function crewOf(A) {
         // `beat`: un brinco por tiempo (|sen| del compás), en la fase con que brinca la gente (`person3d.jumpRate`)
         const ph = m.beat === undefined || person.dance ? m.beat ?? m.ph : m.beat / ACTORS_REG.person3d.jumpRate;
         if (!m.seated) personShadow(x, y, Math.max(0, z));
-        return !!SK.avatar(owner, look, { x, y, facing: R.rot + face, baseM: z, seated: m.seated, arms: person.dance || m.arms, jump: person.dance ? 0 : m.jump, ph, reach: m.reach });
+        return !!SK.avatar(owner, look, { x, y, facing: R.rot + face, baseM: z, seated: m.seated, seatM: m.seatM, feet: m.feet, arms: person.dance || m.arms, jump: person.dance ? 0 : m.jump, ph, reach: m.reach, play: m.play });
       }
       if (!R.g) return false;
       const base = R.P(u, v, 0), lean = (h) => { const p = R.P(u, v, h); return [p[0] - base[0], p[1] - base[1]]; };
@@ -223,8 +225,9 @@ function nearInside(it, V) {
 }
 /** Una forma en 3D, en dos aparejos: lo quieto, que el sumidero guarda armado, y lo que se mueve, que se rearma cada cuadro. */
 function runForm(form, A, x, y, rot, V, data) {
-  const SK = sinkAt(A.x, A.y), it = (A._still ??= {});
-  if (it.x !== x || it.y !== y || it.angle !== rot) A._still = { x, y, angle: rot };
+  // (y en la tarima, quién toca: si sube otro, lo quieto se arma de nuevo)
+  const SK = sinkAt(A.x, A.y), it = (A._still ??= {}), act = V.form === "stage" ? stageAct() : undefined;
+  if (it.x !== x || it.y !== y || it.angle !== rot || it.act !== act) A._still = { x, y, angle: rot, act };
   // mientras se arma en su hilo no se ve nada del juego: con sólo lo que se mueve, el agua y las góndolas flotarían sueltas
   if (SK.fixedRig && SK.fixedRig(`feria:${A.id}`, A._still, PX_PER_M, (R) => { form(R, { ...data, part: "still" }); rideGates(R, V); }, { pixel: V.pixel, still: stillOf(A, V) }) === false) return;
   // ADENTRO DE LOS CERROS, sólo de cerca: se pide cuando el ojo llega a `insideM` de un salón, y más allá no se dibuja
@@ -304,12 +307,12 @@ function lightShow(A, V, rM, t, night, ox, oy, rot) {
   if (night <= 0.001) return;
   const ppm = PX_PER_M, c = Math.cos(rot), s = Math.sin(rot), H = V.deckM, S = V.show, SK = sinkAt(A.x, A.y);
   const at = ([u, v, h]) => [ox + (u * c - v * s) * ppm, oy + (u * s + v * c) * ppm, h];
-  for (const b of djBeams(V, rM, t, sinkAt(A.x, A.y)?.personTopM?.() ?? ACTORS_REG.person3d.topM)) {
+  for (const b of djBeams(V, rM, t, isOrchestra() ? 0 : topOf(A))) {
     const o = at(b.o), e = at(b.end), wash = b.kind === "wash", C = wash ? S.wash : S.lasers, key = `dj:${A.id}:${b.kind}${b.i}`;
     if (b.kind === "key") {
-      // EL FOCO DEL DJ, del frente hacia atrás: la luz de verdad apunta por encima del tablado, así que su pozo cae más atrás; el
+      // EL FOCO DE QUIEN TOCA, del frente hacia atrás: la luz de verdad apunta por encima del tablado, así que su pozo cae más atrás; el
       // baño a su altura (`faceM`) es lo que lo alumbra en el mapa
-      const K = S.key, g = at(b.ground), f = at(b.aim);
+      const K = b.of, g = at(b.ground), f = at(b.aim);
       emitLight(key, { x: g[0], y: g[1], r: K.poolM * 1.7 * ppm, rgb: hexRgb(K.ink), heightM: o[2], intensity: K.strength * night, from: { x: o[0], y: o[1], heightM: o[2], candela: K.candela }, first: true });
       emitLight(`${key}:cara`, { x: f[0], y: f[1], r: K.faceM * ppm, rgb: hexRgb(K.ink), heightM: f[2] + 1.5, intensity: K.strength * night, soft: true });
       if (SK?.beam) SK.beam({ at: [A.x, A.y], a: o, b: e, r0: K.lensM, r1: b.rM * 0.8, ink: b.ink, k: K.haloK * night, fade: 0.25 });
@@ -336,6 +339,10 @@ let shownIn3d = -1e9;
 
 // la tarima lleva el reloj de su música: sus segundos son los golpes de la canción que suena, al pulso con que está dibujada
 const stageClock = (V) => stageBeat().beats / V.pump.speed;
+/** Lo que mide la gente en esta vista: a pie, menos que desde arriba. */
+const topOf = (A) => sinkAt(A.x, A.y)?.personTopM?.() ?? ACTORS_REG.person3d.topM;
+/** La orquesta en este cuadro, o null si en la tarima está DJ Urtech: lo que suena, cuántos músicos caben en esta calidad y lo que miden. */
+const bandOf = (A) => (isOrchestra() ? { beat: bandBeat(), n: tuning.quality().band, topM: topOf(A) } : null);
 
 function drawRide3d(A, spec, r, t, ph) {
   if (spec.view3d?.form === "stage") t = stageClock(spec.view3d);
@@ -345,7 +352,7 @@ function drawRide3d(A, spec, r, t, ph) {
   // cuánto se corre algo a `hM` metros: cada altura pasa por `parallaxOffset`, con su TOPE, igual que
   // los edificios (lineal sin tope, la rueda en la orilla de la vista se estiraba cien píxeles)
   const lift = (hM) => local(parallaxOffset(state.cam, A.x, A.y, hM, ppm));
-  const sun = sunShadow(1), V = spec.view3d || {}, rM = r / ppm;
+  const sun = sunShadow(1), rM = r / ppm, band = spec.view3d?.form === "stage" ? bandOf(A) : null, V = stageView(spec.view3d || {}, !!band);
   const signs = V3.signs === false ? [] : spec.parts.filter((p) => p.shape === "sign");
   const enter = (g) => { g.translate(A.x, A.y); if (rot) g.rotate(rot); };
   const drawSigns = () => { ctx.save(); enter(ctx); for (const p of signs) drawPart(ctx, p, r, t, ph, A, spec); ctx.restore(); };
@@ -355,7 +362,7 @@ function drawRide3d(A, spec, r, t, ph) {
   const form = V.form && FERIA_FORMS[V.form];
   if (form) {
     const [ox, oy] = standOf(A, V, r, rot);
-    const night = nightLevel(), data = { rM, t, ph, V, A, crew: crewOf(A), night, ...(rideAt(A) && { M: motionOf(A, V, t, ph) }) };
+    const night = nightLevel(), data = { rM, t, ph, V, A, crew: crewOf(A), night, band, ...(rideAt(A) && { M: motionOf(A, V, t, ph) }) };
     const run = (g, mode) => { const R = makeRig(g, ox, oy, rot, ppm, state.cam, mode, V3.shade, V.topM ?? V3.topM); form(R, data); rideGates(R, V); rideLeaves(R, V, data.M); R.flush(); return R; };
     // la sombra en UN relleno, sin lienzo aparte (`rig3d.js → fillRigShadow`)
     if (lit) fillRigShadow(ctx, (m) => run(ctx, m));
@@ -568,10 +575,10 @@ function drawFeriaNightEffects(view, t, toScreen, zoom) {
   if (night > 0.001 && !in3d) for (const A of W.ATTRACTIONS || []) if (A.kind === "dj" && ASSETS.dj.view3d?.show) paintShow(A, stageClock(ASSETS.dj.view3d), toScreen, night, view, zoom);
 }
 
-// EL SHOW DEL DJ EN EL LIENZO SOLO (el modo 2D): la pantalla prendida y los haces, proyectados desde su altura con la MISMA
+// EL SHOW DE LA TARIMA EN EL LIENZO SOLO (el modo 2D): la pantalla prendida y los haces, proyectados desde su altura con la MISMA
 // cámara que la tarima. Se pinta en este pase, después de la noche, así que brilla. En 3D lo hace la escena (`lightShow`).
 function paintShow(A, t, toScreen, night, view, zoom) {
-  const spec = ASSETS.dj, V = spec.view3d, S = V.show, r = attractionR(A), ppm = PX_PER_M, rM = r / ppm, reach = S.lasers.lengthM * ppm + r;
+  const spec = ASSETS.dj, band = bandOf(A), V = stageView(spec.view3d, !!band), S = V.show, r = attractionR(A), ppm = PX_PER_M, rM = r / ppm, reach = S.lasers.lengthM * ppm + r;
   if (A.x + reach < view.x0 || A.x - reach > view.x1 || A.y + reach < view.y0 || A.y - reach > view.y1) return;
   const rot = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"], cr = Math.cos(rot), sr = Math.sin(rot);
   const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r);
@@ -586,24 +593,24 @@ function paintShow(A, t, toScreen, night, view, zoom) {
     // el cuadrado unidad es la pantalla: x de izquierda a derecha, y de abajo hacia arriba
     ctx.transform(p10[0] - p00[0], p10[1] - p00[1], p01[0] - p00[0], p01[1] - p00[1], p00[0], p00[1]);
     ctx.globalAlpha = night; ctx.fillStyle = V.screen.bg; ctx.fillRect(0, 0, 1, 1);
-    for (const [x0, y0, x1, y1, ink] of ledCells(V.screen, t, true)) { ctx.fillStyle = ink; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
+    const show = screenShow(V, rM, t, band), { G } = show;
+    for (const [x0, y0, x1, y1, ink] of ledCells(V.screen, t, true, show.cells)) { ctx.fillStyle = ink; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); }
     ctx.restore();
-    const G = screenLogo(V, rM, t);
     if (G) {
       const add = (e) => at(G.o.map((v, i) => v + e[i])), o = at(G.o), ex = add(G.ex), ey = add(G.ey);
       ctx.save(); ctx.globalAlpha = night;
       ctx.transform(ex[0] - o[0], ex[1] - o[1], ey[0] - o[0], ey[1] - o[1], o[0], o[1]);
-      paintLogo(ctx, V.logo, G.layout, G.w, G.h, V.screen.logo.ink);
+      show.paint(ctx, V.screen.logo.ink);
       ctx.restore();
     }
   }
   ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
-  for (const b of djBeams(V, rM, t, sinkAt(A.x, A.y)?.personTopM?.() ?? ACTORS_REG.person3d.topM)) {
+  for (const b of djBeams(V, rM, t, band ? 0 : topOf(A))) {
     const [x0, y0] = at(b.o), [x1, y1] = at(b.end), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, px = zoom * ppm;
     if (b.kind !== "laser") {
       const w = b.rM * 0.72 * px, g = ctx.createLinearGradient(x0, y0, x1, y1);
       g.addColorStop(0, b.ink); g.addColorStop(1, "transparent");
-      ctx.globalAlpha = night * S[b.kind].haloK * 2; ctx.fillStyle = g;
+      ctx.globalAlpha = night * (b.of || S[b.kind]).haloK * 2; ctx.fillStyle = g;
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - dy / l * w, y1 + dx / l * w); ctx.lineTo(x1 + dy / l * w, y1 - dx / l * w); ctx.closePath(); ctx.fill();
       continue;
     }

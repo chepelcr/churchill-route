@@ -90,6 +90,7 @@ STR_ENUMS = (
     ("ESTERO_ENCOUNTER", game.EsteroEncounterKind),
     ("NPC_MOVEMENT", game.NpcMovement),
     ("INTERIOR_POSE", game.InteriorPose),
+    ("STAGE_ACT", game.StageAct),
     # what the EDITOR authors and the game reads back
     ("HOST_KIND", editing.HostKind),
     ("GEOMETRY_KIND", editing.GeometryKind),

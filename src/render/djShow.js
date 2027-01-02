@@ -5,6 +5,10 @@
 const TAU = Math.PI * 2, RAD = Math.PI / 180;
 const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
 
+const over = (a, b) => (b && typeof b === "object" && !Array.isArray(b) && a && typeof a === "object" && !Array.isArray(a) ? Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, k in b ? over(a[k], b[k]) : a[k]])) : b), views = new WeakMap();
+/** LA TARIMA SEGÚN QUIÉN SUBE: el registro la trae como la de DJ Urtech, y la orquesta le cambia lo suyo (`dj.view3d.band.stage`): la pista sin logo, los focos, la pantalla. */
+export function stageView(V, orchestra) { if (!orchestra || !V.band?.stage) return V; let q = views.get(V); if (!q) views.set(V, (q = over(V, V.band.stage))); return q; }
+
 /** El borde de la tarima en metros: [u0, v0, u1, v1]. */
 export const deckOf = (V, rM) => V.deckK.map((k) => k * rM);
 
@@ -41,8 +45,8 @@ export function hitDj(V, djM, o, d) {
  * Los haces de este instante: `{ kind, i, at, d, o, end, ink, lands, rM }`. `at` es donde cuelga el aparato, `d` hacia
  * dónde mira y `o` su lente: el haz va de `o` a `end` por el eje del aparato. `kind` "laser" es una raya fina que barre por
  * encima del público, y la que baja termina en el tablado (`lands`) o en el DJ si le pega (`hit`, con `djM` su estatura); "wash" es una cabeza móvil: un cono ancho que
- * siempre cae sobre la pista, con `rM` de pozo; "key" es el foco del DJ, del frente hacia atrás, quieto (`ground`: dónde
- * tocaría el suelo de la feria, que es a donde apunta la luz de verdad).
+ * siempre cae sobre la pista, con `rM` de pozo; "key" es el foco de quien toca, del frente hacia atrás, quieto (`ground`: dónde
+ * tocaría el suelo de la feria, que es a donde apunta la luz de verdad; `of`: su receta, que pueden ser varios, colgados a `atU` del centro).
  */
 export function djBeams(V, rM, t, djM = 0) {
   const S = V.show, L = S.lasers, W = S.wash, out = [];
@@ -65,13 +69,12 @@ export function djBeams(V, rM, t, djM = 0) {
     // cada compás cambia de color, corrido de una cabeza a la otra
     out.push({ kind: "wash", i, at, d, o, end, ink: pick(W.inks, i + Math.floor(t * V.pump.speed / 4)), lands: true, rM: W.poolM });
   }
-  const K = S.key;
-  if (K) {
-    const at = [0, v1 - V.trussInM, V.trussM - 0.35], aim = [K.aimM[0], K.aimM[1], V.deckM + K.aimM[2]];
+  [S.key || []].flat().forEach((K, i) => {
+    const at = [K.atU || 0, v1 - V.trussInM, V.trussM - 0.35], aim = [K.aimM[0], K.aimM[1], V.deckM + K.aimM[2]];
     const l = Math.hypot(...aim.map((v, k) => v - at[k])), d = aim.map((v, k) => (v - at[k]) / l), o = lens(at, d, K.bodyM);
     const down = (h) => { const q = (h - o[2]) / d[2]; return [o[0] + d[0] * q, o[1] + d[1] * q, h]; }, end = down(V.deckM + 0.02);
-    out.push({ kind: "key", i: 0, at, d, o, end, ground: down(0), aim, ink: K.ink, lands: true, rM: K.poolM * Math.hypot(...end.map((v, k) => v - o[k])) / l });
-  }
+    out.push({ kind: "key", i, of: K, at, d, o, end, ground: down(0), aim, ink: K.ink, lands: true, rM: K.poolM * Math.hypot(...end.map((v, k) => v - o[k])) / l });
+  });
   return out;
 }
 
@@ -93,13 +96,14 @@ export function floorTiles(F, t, beatHz) {
 /**
  * LA PANTALLA COMO MATRIZ DE LED: rectángulos en el cuadrado unidad (x de izquierda a derecha, y de abajo arriba), con
  * su tinta. Un ecualizador de celdas, que es el pixel art de la casa; `whole` funde cada columna en un solo rectángulo
- * (desde arriba, con la cámara del juego, las celdas no se distinguen).
+ * (desde arriba, con la cámara del juego, las celdas no se distinguen). `scene`, si no es la que le toca al logo ("bars": sólo columnas); `k`, cuánto
+ * suena: en el descanso entre una canción y la otra las columnas se acuestan.
  */
-export function ledCells(S, t, whole = false) {
+export function ledCells(S, t, whole = false, { scene = logoScene(S, t), k = 1 } = {}) {
   const out = [], n = S.bars, rows = S.rows, beat = t * S.beatHz * TAU, w = 1 / n, h = 1 / rows, g = S.gapK;
-  const L = S.logo, wide = logoScene(S, t) === "wide", low = L && wide ? L.lowK : 1;
+  const L = S.logo, wide = scene === "wide", low = (L && wide ? L.lowK : 1) * k;
   for (let i = 0; i < n; i++) {
-    if (L && !wide && Math.abs((i + 0.5) / n - 0.5) < L.clearK / 2) continue;   // el lugar del logo
+    if (L && scene === "stack" && Math.abs((i + 0.5) / n - 0.5) < L.clearK / 2) continue;   // el lugar del logo
     const level = Math.max(1, Math.round(rows * low * (0.12 + 0.8 * Math.abs(Math.sin(beat * 0.5 + i * 0.7) * Math.sin(beat * 0.13 + i * 1.9)))));
     const ink = pick(S.palette, i + Math.floor(t * S.beatHz));
     if (whole) { out.push([(i + g) * w, g * h, (i + 1 - g) * w, (level - g) * h, ink]); continue; }

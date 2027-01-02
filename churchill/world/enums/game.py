@@ -239,6 +239,17 @@ class InteriorPose(StrEnum):
     TELEFONO = "telefono"
 
 
+class StageAct(StrEnum):
+    """Who is on the feria's stage — and it decides three things at once: what is
+    drawn there, which songs play and how the dance floor moves.
+
+    `audio.json → voices.dj.act` names the usual one, a launch link may bring the
+    other (`progression.json → launch.links.<id>.act`), and `src/game/stageAct.js`
+    is the single owner of the answer."""
+    ORCHESTRA = "orchestra"
+    DJ = "dj"
+
+
 class NpcMovement(StrEnum):
     """How a person GETS ABOUT — the algorithm `physics.js` advances them with.
 

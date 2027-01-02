@@ -11,6 +11,10 @@ import { prefetchModel } from "../avatar/index.js";
 import { playerReady, preloadPlayer, preparePlayer } from "../avatar/playerModels.js";
 import { perspectiveReady, prepareParkPerspective, worldRenderMode } from "../render/Renderer.js";
 import { dropStills, keepStills, stillsLeft } from "../render/three/stills.js";
+import { lookOfPlayer, playersOf } from "../render/c2d/bandStage.js";
+import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
+import { isOrchestra } from "./stageAct.js";
+import { tuning } from "./tuning.js";
 import { isleWarm, warmIsle } from "./isleWalk.js";
 import { state } from "./state.js";
 
@@ -43,6 +47,9 @@ export function preloadPlaces(near = false) {
   // El perfil y el editor usan el mismo visor. Si falla WebGL, el visor se encarga del modo plano.
   import("../render/three/turntable.js").catch(() => {});
   keepStills(true);
+  // la orquesta entera, al final de la fila: son quince personas de una vez
+  const B = FERIA.dj.view3d.band;
+  if (isOrchestra()) for (const P of playersOf(B, tuning.quality().band)) prefetchModel(lookOfPlayer(B, P));
 }
 
 /** Cada cuadro (`index.js → loop`): la temporada llega después del arranque, y una partida lejos suelta todo. */

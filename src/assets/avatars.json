@@ -4,7 +4,7 @@
   "source": {
     "_note": "De dónde sale la persona: el paquete compartido con Tsuru Account, que viaja en `vendor/`. `tests/test_avatars.py` compara su versión y el SHA-256 de su catálogo con éstos, así que traer otro paquete es una decisión y no un accidente (ver src/avatar/ORIGEN.md). Las medidas del cuerpo, el paso, la silla y los trajes son suyas (`TUNING`); aquí queda lo que es del juego.",
     "repo": "chepelcr/tsuru-design-system",
-    "version": "0.8.2",
+    "version": "0.8.3",
     "catalogSha256": "ebfa1352a45cdcf395be84eb37edf469be6919a886d695213be6fad0903d2acf"
   },
   "random": {
@@ -316,7 +316,8 @@
     "fiesta": { "happy": 0.4, "joy": 0.6 },
     "aficion": { "happy": 0.45, "joy": 0.35 },
     "playa": { "happy": 0.65, "joy": 0.15 },
-    "vendedora": { "happy": 1 }
+    "vendedora": { "happy": 1 },
+    "orquesta": { "happy": 0.8, "joy": 0.1 }
   },
   "wardrobes": {
     "_note": "LOS GUARDARROPAS: con qué se viste la gente según lo que hace. Cada uno pisa los pesos de `random` que nombra (lo demás queda igual) y `pool` dice cuántas personas DISTINTAS tiene: una persona del puerto se elige de ese grupo por su identidad, así dos que se cruzan casi nunca se repiten y el caché de modelos 3D no se desborda tallando una por peatón. Cada tipo de `src/game/npcTypes.json` nombra el suyo (`wardrobe`).",
@@ -570,6 +571,28 @@
       "wheelchair": {
         "chance": 0
       }
+    },
+    "orquesta": {
+      "_note": "EL UNIFORME DE LA ORQUESTA DE LA TARIMA: camisa clara, pantalón oscuro y, algunos, el chonete de paja. `tint` le da su color a cada ranura o pieza, en vez de la paleta de todos (`clothes`).",
+      "pool": 28,
+      "dressChance": 0,
+      "top": { "shirt": 1 },
+      "bottom": { "trousers": 4, "skirt": 1 },
+      "shoes": { "boots": 1, "flats": 1 },
+      "bag": { "none": 1 },
+      "tint": {
+        "top": { "#f2ece0": 1 },
+        "bottom": { "#2b2f36": 1 },
+        "shoes": { "#2b2f36": 1 },
+        "hat": { "#d9b77a": 1 }
+      },
+      "accessories": {
+        "eyes": { "none": 80, "glasses": 20 },
+        "ears": { "none": 70, "earrings": 30 },
+        "neck": { "none": 1 },
+        "head": { "none": 55, "hat": 45 }
+      },
+      "wheelchair": { "chance": 0 }
     }
   },
   "crowd3d": {

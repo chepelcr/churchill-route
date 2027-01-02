@@ -91,8 +91,34 @@ export function wavingAt(spans, time) {
   return { k: ease((time - S[0]) / .7) * ease((S[1] - time) / .8), t: time - S[0] };
 }
 
-export function gesturePose(pose, { arms: action, ph = 0, rider, steps, waving }, rig) {
+/**
+ * TOCAR UN INSTRUMENTO (`domain/band.js`): el cuerpo se mece a un lado (`side`) y cede en las rodillas (`dip`), en celdas y con los pies plantados;
+ * gira (`yaw`, hacia su derecha), se inclina sobre lo que toca (`lean`), alza o baja la cara (`head`) y lleva el compás con la punta del pie. Las manos las
+ * pone después su `reach`.
+ */
+function playPose(pose, { side = 0, dip = 0, yaw = 0, lean = 0, head = 0, look = 0, beat = 0, tap: foot = 1, pedals }, rig) {
+  if (pedals) return pedalPose(pose, { yaw, lean, head, look, pedals });
+  const { rot, root } = pose, a = rig.hip - rig.knee, b = rig.knee - rig.ankle, L = a + b, tilt = Math.asin(Math.max(-.6, Math.min(.6, side / L)));
+  // la pierna ladeada mide menos de alto: lo que falta también lo pone la cadera
+  const drop = Math.max(0, dip + L * (1 - Math.cos(tilt))), bend = acos(Math.min(1, (L - drop) / (L * Math.cos(tilt))));
+  root[1] = -drop; root[2] = side; rot[0] = rot[1] = rot[2] = 0;
+  const tap = Math.max(0, Math.cos(2 * Math.PI * (beat - .5))) ** 2 * .3 * foot;
+  legs.forEach(({ thigh }, i) => {
+    turn(rot, thigh * 3, tilt, 0, bend); turn(rot, (thigh + 1) * 3, 0, 0, -2 * bend); turn(rot, (thigh + 2) * 3, -tilt, 0, bend + (i ? tap : 0));
+    legBox(pose, rig, thigh, a, b, 0);
+  });
+  turn(rot, SPINE, 0, -yaw, -lean); turn(rot, HEAD, -tilt * .35, 0, head + lean * .5);
+}
+
+/** SENTADO, como el de la batería: las piernas las puso su asiento; aquí giran el cuerpo y la cara hacia lo que toca y cada pie levanta la punta de su pedal ([derecho, izquierdo]). */
+function pedalPose({ rot }, { yaw, lean, head, look, pedals }) {
+  turn(rot, SPINE, 0, -yaw, -lean); turn(rot, HEAD, 0, -look, head + lean * .5);
+  legs.forEach(({ thigh }, i) => { rot[(thigh + 2) * 3 + 2] += pedals[i]; });
+}
+
+export function gesturePose(pose, { arms: action, ph = 0, rider, steps, waving, play }, rig) {
   const { rot } = pose;
+  if (play) return playPose(pose, play, rig);
   if (steps && !rider) stepPose(pose, rig, steps);
   if (waving) return wave(rot, waving.t * 9.2 / WAVE_RATE, waving.k);
   if (action === "wave") return wave(rot, ph);

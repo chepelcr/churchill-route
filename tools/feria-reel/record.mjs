@@ -22,8 +22,8 @@ try {
     const page = await browser.newPage({ viewport: { width: +width, height: Math.round(+width * +ratio) } });
     page.on("pageerror", (e) => { failed = true; console.error(id, e); });
     page.on("console", (m) => { if (m.type() === "error" && !/Failed to load|ERR_/.test(m.text())) console.log(id, m.text().slice(0, 800)); });
-    await page.route("**/captura.html", (r) => r.fulfill({ contentType: "text/html", body: '<body style="margin:0"><canvas style="width:100vw;height:100vh"></canvas></body>' }));
-    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/captura.html`);
+    await page.route((u) => u.pathname === "/captura.html", (r) => r.fulfill({ contentType: "text/html", body: '<body style="margin:0"><canvas style="width:100vw;height:100vh"></canvas></body>' }));
+    await page.goto(`http://127.0.0.1:${server.httpServer.address().port}/captura.html?tarima=dj`);
     const index = SHOTS.findIndex((s) => s.id === id), began = Date.now();
     const { first, count } = await page.evaluate(async (index) => {
       let seed = 15378 + index; Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);

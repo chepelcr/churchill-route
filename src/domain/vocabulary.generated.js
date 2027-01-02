@@ -323,6 +323,12 @@ export const INTERIOR_POSE = Object.freeze({
 });
 export const INTERIOR_POSE_VALUES = Object.freeze(["sentado", "de-pie", "camina", "telefono"]);
 
+export const STAGE_ACT = Object.freeze({
+  ORCHESTRA: "orchestra",
+  DJ: "dj",
+});
+export const STAGE_ACT_VALUES = Object.freeze(["orchestra", "dj"]);
+
 export const HOST_KIND = Object.freeze({
   CUADRA: "cuadra",
   PARCEL: "parcel",

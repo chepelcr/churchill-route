@@ -4181,6 +4181,76 @@
           "strength": 0.45
         }
       },
+      "band": {
+        "_": "LA ORQUESTA DE LA TARIMA (`c2d/bandStage.js`): sale ella, o DJ Urtech, según `game/stageAct.js`. Cada músico toca las notas con que se grabó la canción que suena (`tools/orquesta/orquesta.py → papers`, `game/bandParts.js`). `players`, en orden de llegada: la calidad dice cuántos (`effects.json → quality.<nivel>.band`), así que primero van los que más se notan. De cada uno, `plays` su instrumento (`bandStage.js → PLAY`), `atM` dónde se para [u, v] —los de la marimba, a un lado (`zone`) u otro de ella— y `reads` qué papeles lee: la primera lectura que trae notas en esa canción, con todas (`*`) o con las notas que dice; ninguna, descansa. `risers`: las gradas, a `atM` y de `sizeM` [ancho, fondo, alto]. La batería lee por piezas (`pieces`): de qué instrumento y de qué notas sale el golpe de cada una (`domain/band.js → KIT`).",
+        "name": "ORQUESTA DEL PUERTO",
+        "wardrobe": "orquesta",
+        "risers": [
+          { "atM": [0, 3.5], "sizeM": [12.8, 3.4, 0.75] },
+          { "atM": [0, 0.1], "sizeM": [10.4, 3.4, 1.5] }
+        ],
+        "marimbaM": [0, 8.1],
+        "stage": {
+          "_": "LO QUE CAMBIA EN LA TARIMA CUANDO SUBE LA ORQUESTA (`render/djShow.js → stageView`); lo demás es lo de arriba. El piso de LED va sin logo, con baldosas de lado a lado; en lugar del foco de DJ Urtech, tres del frente (`atU`: dónde cuelga cada uno); los letreros son de bombillos (`c2d/bulbFont.js`): sobre el dosel, el nombre de la orquesta (`name`); en su canto del frente (`frontK` de su alto), por encima de las cabezas, se turnan ése y el de la canción que suena, que desde arriba se lee en el piso (`floor.title`: `atM` [u, v], `sizeM`); la pantalla sube (`curtainM`) y lleva sólo las columnas. `wedges`: los monitores de piso, a los dos lados en `atM` [u, v], girados `turnDeg` hacia adentro y de `sizeM` [ancho, fondo, alto].",
+          "floor": { "logoM": 0, "tiles": [8, 6], "ink": "#ffe9b0", "title": { "atM": [0, -5.1], "sizeM": [27, 4] } },
+          "doselLogo": { "ink": "#ffd978", "frontK": 0.9 },
+          "curtainM": 6.1,
+          "wedges": { "atM": [8.4, 9.7], "turnDeg": 24, "sizeM": [1.3, 0.8, 0.44] },
+          "show": {
+            "key": [
+              { "ink": "#fff0d2", "atU": -6, "aimM": [-4.4, 4.4, 1.9], "poolM": 4.4, "lensM": 0.3, "haloK": 0.07, "candela": 520, "strength": 0.6, "faceM": 6, "bodyM": [0.55, 0.4, 0.4] },
+              { "ink": "#fff0d2", "atU": 0, "aimM": [0, 4.4, 2.2], "poolM": 4.4, "lensM": 0.3, "haloK": 0.07, "candela": 520, "strength": 0.6, "faceM": 6, "bodyM": [0.55, 0.4, 0.4] },
+              { "ink": "#fff0d2", "atU": 6, "aimM": [4.4, 4.4, 1.9], "poolM": 4.4, "lensM": 0.3, "haloK": 0.07, "candela": 520, "strength": 0.6, "faceM": 6, "bodyM": [0.55, 0.4, 0.4] }
+            ]
+          }
+        },
+        "players": [
+          { "id": "marimba", "plays": "marimba", "zone": 1, "seed": 10, "height": 0, "reads": [{ "marimba": "*" }, { "steel": "*" }, { "glock": "*" }] },
+          { "id": "trompeta", "plays": "trumpet", "atM": [-3.5, 3.6], "seed": 20, "reads": [{ "tpt1": "*" }] },
+          { "id": "bateria", "plays": "drumkit", "atM": [0, -0.3], "seed": 33, "mood": "joy", "pieces": {
+            "kick": { "kit": [35, 36], "bombo": "*", "drum": [35, 36] }, "snare": { "kit": [37, 38, 39, 40], "drum": [37, 38, 40] }, "hat": { "kit": [42, 44, 46], "drum": [42, 44, 46] },
+            "tom1": { "kit": [48, 50] }, "tom2": { "kit": [45, 47] }, "floor": { "kit": [41, 43], "drum": [41, 43, 45] },
+            "crash": { "kit": [49, 52, 55, 57], "cymbal": [49, 55, 57], "drum": [49, 57], "platos": "*", "latin": [57] }, "ride": { "kit": [51, 53, 59], "cymbal": [51, 53, 59] } } },
+          { "id": "susafon", "plays": "sousaphone", "atM": [3.6, 0.2], "seed": 1, "reads": [{ "tuba": "*" }, { "bass": "*" }, { "ebass": "*" }, { "timp": "*" }] },
+          { "id": "trombon", "plays": "trombone", "atM": [5.4, 3.6], "seed": 3, "reads": [{ "tbn": "*" }, { "tbn2": "*" }] },
+          { "id": "acordeon", "plays": "accordion", "atM": [3.8, 7.7], "seed": 12, "weight": 0, "mood": "joy", "reads": [{ "accordion": "*" }, { "piano": "*" }, { "strings": "*" }] },
+          { "id": "clarinete", "plays": "clarinet", "atM": [-1.65, 3.6], "seed": 45, "height": 0, "reads": [{ "clar": "*" }, { "flute": "*" }, { "picc": "*" }] },
+          { "id": "alto", "plays": "alto", "atM": [1.65, 3.6], "seed": 21, "height": 1, "reads": [{ "alto": "*" }, { "flute": "*" }, { "picc": "*" }] },
+          { "id": "marimba2", "plays": "marimba", "zone": -1, "seed": 15, "height": 0, "reads": [{ "marimba2": "*" }, { "marimba": "*" }] },
+          { "id": "congas", "plays": "congas", "atM": [-3.7, 7.7], "seed": 11, "height": 0, "mood": "joy", "reads": [{ "congas": "*", "bongo": "*", "latin": [62, 63, 64] }] },
+          { "id": "guitarra", "plays": "guitar", "atM": [-6, 7.3], "turnDeg": -14, "seed": 23, "reads": [{ "guitar": "*" }, { "lead_gtr": "*" }, { "uke": "*" }, { "banjo": "*" }, { "piano": "*" }] },
+          { "id": "redoblante", "plays": "snare", "atM": [-3.6, 0.2], "seed": 13, "reads": [{ "redob": "*", "timbal": "*", "bell": "*", "latin": [65, 66] }, { "claps": "*" }] },
+          { "id": "trompeta2", "plays": "trumpet", "atM": [-5.4, 3.6], "seed": 31, "height": 1, "reads": [{ "tpt2": "*" }, { "horn": "*" }] },
+          { "id": "tenor", "plays": "tenor", "atM": [3.5, 3.6], "seed": 2, "reads": [{ "tenor": "*" }, { "clar": "*" }] },
+          { "id": "guiro", "plays": "guiro", "atM": [6, 7.3], "turnDeg": 14, "seed": 30, "weight": 0, "mood": "joy", "reads": [{ "guiro": "*", "latin": [73, 74] }, { "shakers": "*" }] }
+        ],
+        "inks": {
+          "brass": "#e2a932",
+          "brassLite": "#ffd978",
+          "silver": "#d5dade",
+          "pearl": "#f6f1e6",
+          "ebony": "#1d1a1c",
+          "bore": "#5a3c12",
+          "wood": "#bd7b3e",
+          "woodDark": "#6b3c1e",
+          "ivory": "#f3e9d2", "ivoryLite": "#fffaf0", "pink": "#f4a3b5", "teal": "#1f8a86",
+          "red": "#b3262e",
+          "bellows": "#e9dcc0",
+          "bellowsDark": "#7b1c22",
+          "bar": "#b4552b",
+          "barDark": "#8a3b20",
+          "stick": "#e6cfa0",
+          "felt": "#d7303a",
+          "skin": "#f4ead2",
+          "gourd": "#c98b3c",
+          "strap": "#2a2226",
+          "conga": "#1f7a74",
+          "conga2": "#c0472e",
+          "riser": "#2a2440",
+          "riserSide": "#16121f",
+          "edge": "#ffd166"
+        }
+      },
       "person": {
         "performer": "urtech",
         "dance": "mix",

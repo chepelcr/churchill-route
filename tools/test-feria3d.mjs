@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { djBeams, hitDj, floorTiles, ledCells } from "../src/render/djShow.js";
+import { deckOf, djBeams, hitDj, floorTiles, ledCells, stageView } from "../src/render/djShow.js";
+import { bulbSign, spells } from "../src/render/c2d/bulbFont.js";
 import { paintLogo } from "../src/render/c2d/logo.js";
 import { performerLook, composeAvatar } from "../src/avatar/index.js";
 import { attractionContact } from "../src/game/attractionContact.js";
@@ -120,4 +121,39 @@ test("un láser que le pega al DJ se detiene en él, y ninguno lo atraviesa", ()
   }
   assert.ok(hits > 0, "alguno le pega");
   assert.equal(hitDj(V, 2, [0, back - 5, base + 1.5], [0, -1, 0]), Infinity);
+});
+
+// ---- la orquesta en la tarima -----------------------------------------------------------------------------------------------
+const B = stageView(V, true), RM = 16, songs = [...dj.party.songs, ...json("src/assets/audio.json").radio.songs], rise = ([u, v]) => Math.max(0, ...V.band.risers.filter((g) => Math.abs(u - g.atM[0]) <= g.sizeM[0] / 2 && Math.abs(v - g.atM[1]) <= g.sizeM[1] / 2).map((g) => g.sizeM[2]));
+const standsAt = (p) => p.atM || [V.band.marimbaM[0] + p.zone * 1.4, V.band.marimbaM[1]];
+
+test("la tarima de la orquesta es la misma del DJ con lo suyo cambiado, y la de él no se toca", () => {
+  assert.equal(stageView(V, false), V); assert.equal(stageView(V, true), B, "se arma una vez");
+  assert.equal(V.floor.logoM > 0 && !Array.isArray(V.show.key), true); assert.equal(B.floor.logoM, 0);
+  assert.deepEqual([B.deckM, B.trussM, B.show.lasers, B.screen], [V.deckM, V.trussM, V.show.lasers, V.screen]);
+});
+test("los letreros de bombillos saben escribir el nombre de la orquesta y el de cada canción, y caben en su caja", () => {
+  const [w, h] = B.floor.title.sizeM;
+  for (const text of [V.band.name, ...dj.orchestra.playlist.map((id) => songs.find((s) => s.id === id).name)]) {
+    assert.ok(spells(text.toUpperCase()), text);
+    for (const [bw, bh] of [[w, h], [20, 0.7], [6, 3]]) for (const [x0, y0, x1, y1] of bulbSign(text, bw, bh)) assert.ok(x0 >= -bw / 2 - 1e-6 && x1 <= bw / 2 + 1e-6 && y0 >= -bh / 2 - 1e-6 && y1 <= bh / 2 + 1e-6 && x1 > x0 && y1 > y0, `${text} se sale de ${bw} x ${bh}`);
+  }
+});
+test("los tres focos de la orquesta caen en la tarima y los láseres le pasan por encima a todos", () => {
+  const [u0, v0, u1, v1] = deckOf(B, RM);
+  const keys = djBeams(B, RM, 0).filter((b) => b.kind === "key"); assert.equal(keys.length, 3);
+  for (const k of keys) { assert.ok(k.end[0] > u0 && k.end[0] < u1 && k.end[1] > v0 && k.end[1] < v1, "el pozo cae en el tablado"); assert.ok(k.o[1] > 9, "alumbra desde el frente"); }
+  for (let t = 0; t < 400; t += 0.25) for (const b of djBeams(B, RM, t)) {
+    if (b.kind !== "laser") continue;
+    for (const p of V.band.players) {
+      const [u, v] = standsAt(p), q = (v - b.o[1]) / b.d[1]; if (q < 0 || Math.abs(b.o[0] + b.d[0] * q - u) > 1) continue;
+      const air = b.o[2] + b.d[2] * q - (B.deckM + rise([u, v]) + 2); assert.ok(air > 0.5, `${p.id}: el láser le pasa a ${air.toFixed(2)} m de la coronilla`);
+    }
+  }
+});
+test("los músicos caben en la tarima, cada uno en su campo", () => {
+  const [u0, v0, u1, v1] = deckOf(B, RM), all = V.band.players.map((p) => [p.id, ...standsAt(p)]);
+  for (const [id, u, v] of all) assert.ok(u > u0 + 1 && u < u1 - 1 && v > v0 + 1 && v < v1 - 1, id);
+  all.forEach(([a, u, v], i) => all.slice(i + 1).forEach(([b, x, y]) => assert.ok(Math.hypot(u - x, v - y) > 1.5, `${a} y ${b} se estorban`)));
+  const Q = json("src/assets/effects.json").quality; for (const k of ["alta", "media", "baja"].filter((k) => Q[k])) assert.ok(Q[k].band >= 6 && Q[k].band <= all.length, k);
 });

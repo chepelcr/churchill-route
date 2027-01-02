@@ -497,4 +497,179 @@ def sopa():
     return s
 
 
-SCORES = {"el_torito": torito, "la_avispa": avispa, "sopa_de_caracol": sopa}
+# ---- «La Pollera Colorá» ------------------------------------------------------------------------------------------------------
+# La secuencia, bajada un tono a si bemol —el de la partitura—, y de la partitura sus secciones A, B y C. Allá va en compás partido: cada negra de aquí es
+# una blanca de allá, y cada compás de aquí son dos. `a`: el clarinete de la entrada (`m`, como lo toca la secuencia, a contratiempo); `v`: la estrofa, a
+# dos voces; `g`: el piano que la acompaña, que aquí lo llevan las marimbas; `b`: el tema de los trombones; `c`: el coro y `k`, lo que le contesta el clarinete
+POLLERA = {
+    "a0": "r:2 r:16 Bb4:16 D5:16 F5:16 Bb5:16 A5:16 G5:16 F5:16", "a1": "C6:8. A5:16 Bb5:16 A5:16 G5:16 F5:16 D5:16 Bb4:16 D5:16 F5:16 Bb5:16 A5:16 G5:16 F5:16",
+    "a9": "C6:8. A5:16 Bb5:16 A5:16 G5:16 F5:16 D5:4 r:4",
+    "m1": "G5:16 F5:16 C6:8. A5:8 F5:8 Eb5:16 D5:16 Bb4:16 D5:16 F5:16 Bb5:16 A5:16", "m2": "G5:16 F5:16 C6:8. A5:8 Bb5:8 C6:16 Bb5:16 Bb4:16 D5:16 F5:16 Bb5:16 A5:16",
+    "m9": "G5:16 F5:16 C6:8. A5:8 Bb5:8 C6:16 Bb5:8 r:4",
+    "st": "r:8. A4+C5+F5:16 A4+C5+F5:16 A4+C5+F5:16 A4+C5+F5:8 r:8. Bb4+D5+F5:16 Bb4+D5+F5:16 Bb4+D5+F5:16 Bb4+D5+F5:8",
+    "v0": "r:2. Bb4+D5:16 Bb4+D5:16 D5+F5:16 D5+F5:16",
+    "v1": "D5+F5:16 D5+F5:16 Eb5+G5:8. C5+Eb5:8 A4+C5:8 Bb4+D5:8 r:16 F4+Bb4:16 F4+Bb4:16 Bb4+D5:16 Bb4+D5:16",
+    "v2": "Bb4+D5:16 Bb4+D5:16 C5+Eb5:8. F4+C5:8 F4+A4:8 F4+Bb4:8 r:16 Bb4+D5:16 Bb4+D5:16 D5+F5:16 D5+F5:16",
+    "v3": "Bb4+D5:16 D5+F5:16 Eb5+G5:8. C5+Eb5:8 A4+C5:8 Bb4+D5:8 r:16 F4+Bb4:16 F4+Bb4:16 Bb4+D5:16 Bb4+D5:16",
+    "v4": "F4+Bb4:16 Bb4+D5:16 C5+Eb5:8. F4+C5:8 F4+A4:8 F4+Bb4:8 r:16 Bb4+D5+F5:16 Bb4+D5+F5:16 Bb4+D5+F5:8",
+    "g1": "Ab5:8 A5:16 C5:16 Eb5:16 G5:8 C5+Eb5:8 Bb5:8 D5:16 F5:16 A5:8 D5:16", "g2": "F5:16 Bb5:16 A5:16 C5:16 Eb5:16 G5:8 C5+Eb5:8 G5:8 Bb4:16 D5:16 G5:16 F5:16 F#5:16",
+    "g3": "G5:16 Ab5:16 A5:16 C5:16 F5:16 G5:8 C5+F5:8 Bb5:8 D5:16 F5:16 Bb5:16 A5:16 D5:16", "g4": "F5:16 Bb5:16 A5:16 C5:16 Eb5:16 G5:8 A5:8 Bb5:16 r:8 Bb4+D5:16 Bb4+D5:16 D5+F5:8",
+    "s1": "r:2. A4+C5:8 Bb4+D5:8", "s2": "C5+Eb5:8 D5+F5:8 D5+F5:8 Eb5+G5:8 F5+A5:8 D5+F5+Bb5:8 r:4",
+    "b0": "r:2. D5:8 F5:8", "b1": "C5:4 Eb5:8 G5:8 C5:8. Eb5:16 G5:8 F5:16 D5:16", "b2": "Bb4:4 D5:8 F5:8 Bb4:4 D5:8 F5:8", "b4": "Bb4:4 F4:4 r:2",
+    "h1": "F4+A4:8 r:16 Eb4:16 F4+A4:4 F4+A4:8 r:16 Eb4:16 F4+A4:4", "h2": "D4+F4:8 r:16 D4:16 D4+F4:4 D4+F4:8 r:16 D4:16 D4+F4:4",
+    "c0": "r:4 Bb5:4_16 Bb5:8 A5:16 C6:8 F5:16 F5:16", "c1": "G5:8 C5:8 r:4_16 F5:8 F5:16 G5:8 F5:16 Eb5:16", "c2": "F5:8 Bb4:8 r:4_16 D5:8 F5:16 A5:8 G5:16 F5:16",
+    "c3": "G5:8 C5:8 r:4_16 F5:8 F5:16 G5:16 G5:16 F5:16 Eb5:16", "c9": "F5:8 Bb4:8 r:2.",
+    "k1": "r:8 C5:16 Eb5:16 G5:16 Eb5:16 C5:4. r:4", "k2": "r:8 Bb4:16 D5:16 F5:16 D5:16 Bb4:4. r:4",
+    "y1": "r:4. F5+A5:8 A4+C5:4. r:8", "y2": "r:4. D5+F5:8 F4+Bb4:4. r:8",
+}
+
+
+def pollera():
+    s = Band("la_pollera_colora", 105, 56, 4, {10, 0, 2, 3, 5, 7, 9})
+    FA = dict(bass=(36, 29), walk=(29, 36, 41), piano=(53, 60, 63, 69, 72), guitar=(69, 72, 75), low=(45, 51), mid=(57, 63))       # fa séptima
+    SI = dict(bass=(34, 29), walk=(29, 34, 41), piano=(53, 58, 62, 70, 74), guitar=(70, 74, 77), low=(46, 50), mid=(58, 62))       # si bemol
+
+    def groove(bar, ch, k=1.0, bass=1, piano=True, guitar=True, full=False, ride=False, fill=False, upto=4):
+        """La base de la cumbia, un acorde por cada dos tiempos (`ch`): el bombo a contratiempo, la guacharaca «chiqui-chá», el llamador y el bajo que se adelanta."""
+        n = lambda who, at, key, d, v, **o: at < upto and s.note(who, bar, at, key, d, v * k, **o)
+        for h, C in zip((0, 2), ch):
+            for at, p, d, v in (((0, C["bass"][0], .55, 106), (1.5, C["bass"][1], .42, 98)) if bass == 1 else ((0, C["walk"][0], .42, 104), (.5, C["walk"][1], .8, 100), (1.5, C["walk"][2], .4, 94)) if bass else ()): n("ebass", h + at, p, d, v)
+            if piano:
+                for p in C["piano"]: n("piano", h + 1, p, .24, 78, loose=.003)
+            for q in (0, 1):
+                n("kit", h + q + .5, 36, .4, 100); n("kit", h + q, 36, .3, 66)
+                for at, key, v in ((0, 73, 70), (.25, 73, 58), (.5, 74, 90)): n("guiro", h + q + at, key, .2 if key == 73 else .4, v)
+                for at, v in ((.25, 50), (.5, 74)): n("bell", h + q + at, 56, .2, v)
+                if guitar:
+                    for j, p in enumerate(C["guitar"]): n("guitar", h + q + .5 + j * .012, p, .18, 68 - 4 * j, loose=.003)
+                if full:
+                    for at, v in ((0, 40), (.25, 34), (.5, 66), (.75, 38)): n("shakers", h + q + at, 70, .15, v, loose=.003)
+                if fill and h + q >= 2: continue
+                # la batería: el plato de la estrofa marca los tiempos; en lo demás, el contratiempo cerrado y la caja con el canto
+                if ride: n("kit", h + q, 53, .3, 62); n("kit", h + q + .5, 51, .3, 46)
+                else: n("kit", h + q, 42, .2, 50); n("kit", h + q + .5, 42, .2, 72); n("kit", h + q + .75, 42, .2, 38)
+            if not (fill and h == 2):
+                n("kit", h + 1, 38 if full else 37, .2, 84 if full else 78)
+                for at, key, v in ((0, 62, 58), (.5, 63, 82), (1, 62, 54), (1.25, 64, 80), (1.5, 64, 96)): n("congas", h + at, key, .25, v)
+        if fill:                                     # el repique que avisa: de la caja a los toms
+            for i, key in enumerate((38, 38, 48, 48, 47, 45, 43, 43)): n("kit", 2 + i / 4, key, .2, 72 + 6 * i)
+            for i, key in enumerate((63, 63, 64, 63, 62, 63, 64, 64)): n("congas", 2 + i / 4, key, .2, 70 + 4 * i)
+
+    def crash(bar, v=100, at=0): s.note("cymbal", bar, at, 49, 3, v)
+    def cast(bar, key, who, gate=None, swell=None):
+        for w, k, up, vel in who:
+            if w.startswith("marimba"): s.mallets(w, bar, POLLERA[key], vel, up, n=k or 2)
+            else: s.sing(w, bar, POLLERA[key], vel, k, up, gate=gate, swell=swell)
+    def hit(bar, at, C, d, v, high=False):
+        """La banda entera en un golpe, el acorde abierto de arriba abajo."""
+        fa = C is FA
+        for who, p in (("tpt1", 77), ("tpt2", 72 if fa else 74), ("alto", 69 if fa else 70), ("clar", 81 if fa else 82), ("tenor", 63 if fa else 65), ("tbn", 57 if fa else 58), ("tbn2", 51 if fa else 50)):
+            s.note(who, bar, at, p + (12 if high and who == "clar" and p + 12 < 90 else 0), d, v - (0 if who.startswith("tpt") else 8), fall=high and d > .7 and who.startswith("tpt"))
+        for p in ((77, 81) if fa else (77, 82)): s.note("marimba", bar, at, p, max(d, .3), v - 16)
+        for p in C["piano"]: s.note("piano", bar, at, p, d, v - 24)
+        for who, key in (("kit", 36), ("kit", 38), ("congas", 64), ("timbal", 66)): s.note(who, bar, at, key, .3, v - 8)
+    HALF, EVEN, ODD = (FA, SI), (FA, FA), (SI, SI)
+    STAB = lambda v: [("tpt1", 0, 0, v), ("tpt2", 1, 0, v - 10), ("alto", 2, 0, v - 16), ("tbn", 0, -1, v - 6), ("tbn2", 1, -1, v - 14), ("tenor", 2, -1, v - 14)]
+
+    def verse(bar, lead, gua, k, full, last):
+        """La estrofa, cuatro compases: la melodía a dos voces y las marimbas con el piano de la secuencia."""
+        for i, (v, g) in enumerate((("v1", "g1"), ("v2", "g2"), ("v3", "g3"), ("v4" if last else "v2", "g4" if last else "g2"))):
+            b = bar + i; groove(b, HALF, k * (1 + .015 * i), bass=2, piano=False, guitar=True, full=full, ride=True, upto=3 if last and i == 3 else 4)
+            cast(b, v, lead, gate=.8); cast(b, g, gua)
+        if last:
+            for at, d, v in ((3, .2, 104), (3.25, .2, 104), (3.5, .42, 114)): hit(bar + 3, at, SI, d, v * k); s.note("ebass", bar + 3, at, 34, d, 108)
+
+    def rise(bar, k, high):
+        """La subida: la banda se calla, el tambor sigue y todos suben de a dos hasta el si bemol."""
+        groove(bar, (SI, SI), k * .9, bass=1, piano=False, guitar=False); crash(bar, 90 * k)
+        for p in (58, 62, 65, 70): s.note("accordion", bar, .5, p, 2.2, 74, swell=(100, 50)); s.note("piano", bar, .5, p, 2, 70)
+        who = lambda v: [("tpt1", 0, 0, v), ("tpt2", 1, 0, v - 10), ("alto", 0, 0, v - 12), ("tenor", 1, 0, v - 14), ("tbn", 0, -1, v - 4), ("tbn2", 1, -1, v - 12), ("clar", 0, 1 if high else 0, v - 16), ("marimba", 2, 0, v - 14), ("marimba2", 2, 0, v - 20), ("accordion", 0, 0, v - 20)]
+        cast(bar, "s1", who(88 * k), gate=.72); cast(bar + 1, "s2", who(104 * k), gate=.72)
+        for i, p in enumerate((36, 34, 29, 31, 33, 34)): s.note("ebass", bar + 1, i * .5, p, .36, 96 + 4 * i)
+        for i in range(6):
+            s.note("kit", bar + 1, i * .5, 36, .3, 92 + 4 * i); s.note("kit", bar + 1, i * .5, 38, .2, 70 + 7 * i); s.note("congas", bar + 1, i * .5, 63 if i % 2 else 64, .2, 84 + 5 * i); s.note("timbal", bar + 1, i * .5, 65, .2, 66 + 6 * i)
+            for at, key, v in ((0, 73, 70), (.25, 73, 58)): s.note("guiro", bar + 1, i * .5 + at, key, .2, v)
+        crash(bar + 1, 104 * k, 2.5)
+        for i, key in enumerate((48, 47, 45, 43)): s.note("kit", bar + 1, 3 + i / 4, key, .2, 88 + 7 * i)
+
+    # LA ENTRADA: la guacharaca y el tambor, la banda entera en dos golpes y el clarinete que arranca
+    for b in (0, 1): groove(b, HALF, .84 + .08 * b, bass=0, piano=False, guitar=False, upto=2 if b else 4)
+    hit(1, 2, FA, .3, 108); s.note("ebass", 1, 2, 29, .4, 104); crash(1, 92, 2)
+    for i, key in enumerate((48, 48, 47, 45, 43, 43)): s.note("kit", 1, 2.5 + i / 4, key, .2, 70 + 5 * i)
+    cast(1, "a0", [("clar", 0, 0, 108)])
+    # el clarinete con la pura base; la segunda vuelta lo dobla la marimba y los metales contestan
+    for i in range(8):
+        b, two = 2 + i, i >= 4; groove(b, HALF, .84 + .02 * i, full=two, fill=i == 3)
+        cast(b, "a9" if i == 7 else "a1", [("clar", 0, 0, 110)] + ([("marimba", 1, 0, 92), ("alto", 0, -1, 74)] if two else []))
+        if two: cast(b, "st", STAB(86 + 2 * i), gate=.62)
+        elif i % 2:                                  # el acordeón sostiene debajo
+            for p in (57, 60, 63): s.note("accordion", b, 0, p, 1.8, 60)
+            for p in (58, 62, 65): s.note("accordion", b, 2, p, 1.8, 60)
+    crash(2, 96); crash(6, 100)
+    # LA ESTROFA: primero los saxos, después las trompetas
+    G = [("marimba", 2, 0, 88), ("marimba2", 2, -1, 78)]
+    cast(9, "v0", [("alto", 0, 0, 98), ("tenor", 1, 0, 90)], gate=.8)
+    verse(10, [("alto", 0, 0, 104), ("tenor", 1, 0, 96)], G, .9, False, False)
+    verse(14, [("tpt1", 0, 0, 106), ("tpt2", 1, 0, 96), ("tenor", 1, -1, 78)], G, .96, True, True); crash(14, 98)
+    rise(18, .96, False)
+    # EL TEMA DE LOS TROMBONES, con los demás picando arriba y el clarinete metiéndose en los huecos
+    low = [("tbn", 0, -1, 110), ("tbn2", 0, -1, 92), ("tenor", 0, -1, 94)]
+    cast(19, "b0", low)
+    for i, key in enumerate(("b1", "b2", "b1", "b4")):
+        b = 20 + i; ch = EVEN if i % 2 == 0 else ODD; groove(b, ch, .94, bass=2, full=True, fill=i == 3)
+        cast(b, key, low); cast(b, "h1" if i % 2 == 0 else "h2", [("tpt1", 0, 0, 78), ("tpt2", 1, 0, 72), ("alto", 0, 0, 70), ("marimba2", 2, 0, 76)], gate=.6)
+        if i == 1: s.sing("clar", b, "r:2 D5:16 Bb4:16 D5:16 F5:16 Bb5:16 A5:16 G5:16 F5:16", 88)
+        if i == 2: s.sing("clar", b, "r:4. G5:16 A5:16 C6:4 r:4", 84)
+    crash(20, 98)
+    # EL CORO: el acordeón con el alto y el clarinete que le contesta; la segunda vuelta la gritan las trompetas
+    cast(23, "c0", [("accordion", 0, 0, 104), ("alto", 0, -1, 90)])
+    for i, key in enumerate(("c1", "c2", "c3", "c2", "c1", "c2", "c3", "c9")):
+        b, two = 24 + i, i >= 4; ch = EVEN if i % 2 == 0 else ODD; groove(b, ch, .92 + .015 * i, bass=2, full=two, fill=i in (3, 7))
+        cast(b, key, [("tpt1", 0, 0, 108), ("tpt2", 1, 0, 98), ("accordion", 0, 0, 84)] if two else [("accordion", 0, 0, 104), ("alto", 0, -1, 90)], gate=.82)
+        if i < 7: cast(b, "k1" if i % 2 == 0 else "k2", [("clar", 0, 1 if two else 0, 92), ("marimba", 2, 1, 86), ("marimba2", 2, 0, 76)] + ([("flute", 0, 1, 76), ("tenor", 0, -1, 84)] if two else []))
+        for who, p in (("tbn", ch[0]["mid"][1]), ("tbn2", ch[0]["mid"][0] if two else None)):
+            if p: s.note(who, b, 0, p, .3, 84); s.note(who, b, 1.75, p, .2, 74); s.note(who, b, 2, p, 1.1, 82)
+    crash(24, 92); crash(28, 104)
+    # A MOVER LA POLLERA: se queda el tambor solo, las palmas, y el clarinete llama
+    for i in range(4):
+        b = 32 + i; groove(b, EVEN if i % 2 == 0 else ODD, .84 + .03 * i, bass=2 if i >= 2 else 0, piano=False, guitar=i >= 2, full=True, upto=2.25 if i == 3 else 4)
+        for j, c in enumerate(("x.ox.xo.x.ox.xox", "x.xo.xo.xxo.oxo.", "xoxo.xo.x.ox.xox", "xxoxxoxx........")[i]):
+            if c != ".": s.note("congas", b, j / 4, 62 if c == "x" else 63, .2, (82 if c == "x" else 98) + (8 if j % 4 == 0 else 0))
+        for at in (1, 3):
+            if i < 3 or at < 2: s.note("claps", b, at, 39, .2, 92); s.note("claps", b, at + .02, 39, .2, 64)
+        if i in (1, 2): s.sing("clar", b, ("r:2 r:16 Bb4:16 D5:16 F5:16 Bb5:8. F5:16", "G5:8 r:4. r:16 C5:16 Eb5:16 G5:16 C6:8 A5:8")[i - 1], 96)
+    crash(32, 96); cast(35, "a0", [("clar", 0, 0, 112), ("marimba", 1, 0, 96), ("accordion", 0, 0, 84)])
+    for i, key in enumerate((48, 48, 47, 47, 45, 45, 43)): s.note("kit", 35, 2.25 + i / 4, key, .2, 76 + 6 * i)
+    # LA VUELTA GRANDE: la entrada con todos; los últimos cuatro, a contratiempo como en la secuencia
+    for i in range(8):
+        b = 36 + i; groove(b, HALF, 1.0 + .008 * i, full=True, fill=i == 3)
+        key = ("a1", "a1", "a1", "a1", "m1", "m2", "m1", "m9")[i]
+        cast(b, key, [("clar", 0, 0, 112), ("picc", 0, 0 if i < 4 else 1, 84), ("marimba", 1, 0, 98), ("accordion", 0, 0, 88), ("alto", 0, -1, 82)]); cast(b, "st", STAB(104 + i), gate=.62)
+    crash(36, 108); crash(40, 104)
+    cast(43, "v0", [("tpt1", 0, 0, 104), ("tpt2", 1, 0, 94), ("alto", 0, 0, 84)], gate=.8)
+    verse(44, [("tpt1", 0, 0, 110), ("tpt2", 1, 0, 100), ("alto", 0, 0, 86), ("tenor", 1, 0, 80), ("accordion", 0, 0, 74)], [("marimba", 2, 0, 96), ("marimba2", 2, -1, 88)], 1.02, True, True); crash(44, 106)
+    for i in range(3):                               # los trombones caminan por dentro
+        for at, p, d in ((0, 63, 1.6), (2, 62, .9), (3, 58, .9)): s.note("tbn", 44 + i, at, p, d, 88); s.note("tbn2", 44 + i, at, p - (6 if at == 0 else 4), d, 78)
+    rise(48, 1.04, True)
+    # LOS LLAMADOS: los metales arriba, el piano que pica y el clarinete que no se quiere ir
+    for i in range(4):
+        b = 50 + i; C = FA if i % 2 == 0 else SI; groove(b, (C, C), 1.0, bass=2, full=True)
+        cast(b, "y1" if C is FA else "y2", [("tpt1", 0, 0, 108), ("tpt2", 1, 0, 98), ("alto", 0, 0, 90), ("tenor", 1, 0, 86), ("tbn", 0, -1, 100), ("tbn2", 1, -1, 90)], swell=(96, 120))
+        s.sing("clar", b, ("G5:16 A5:16 C6:8 A5:16 F5:16 r:8 r:4. C6:8", "Bb5:16 F5:16 D5:16 Bb4:16 D5:16 F5:16 r:8 r:4. F5:16 G5:16", "A5:16 C6:16 Eb6:8 C6:16 A5:16 r:8 r:4. C6:8", "D6:16 Bb5:16 F5:16 D5:16 F5:16 Bb5:16 r:8 r:2")[i], 96)
+        cast(b, "y1" if C is FA else "y2", [("marimba", 2, 0, 90)])
+    crash(50, 104)
+    # EL FINAL: los cinco golpes en fa séptima, los cinco en si bemol, y ya
+    for b, C in ((54, FA), (55, SI)):
+        groove(b, (C, C), 1.02, bass=0, piano=False, guitar=False, full=True, upto=1.5)
+        s.note("ebass", b, 0, 29 if C is FA else 34, .8, 108)
+        s.sing("clar", b, "C6:16 A5:16 G5:16 F5:16 Eb5:16 C5:16 r:8 r:2" if C is FA else "D6:16 Bb5:16 A5:16 G5:16 F5:16 D5:16 r:8 r:2", 104); s.mallets("marimba", b, "C6:16 A5:16 G5:16 F5:16 Eb5:16 C5:16 r:8 r:2" if C is FA else "D6:16 Bb5:16 A5:16 G5:16 F5:16 D5:16 r:8 r:2", 90)
+        for at, d, v in ((1.5, .2, 106), (1.75, .2, 106), (2, .2, 112), (2.25, .2, 112), (2.5, .4 if b == 54 else 1.1, 122)):
+            hit(b, at, C, d, v, high=at == 2.5); s.note("ebass", b, at, (29 if C is FA else 34) if at < 2.5 or b == 54 else 34, d, v)
+        if b == 54:
+            for i, key in enumerate((48, 47, 45, 43)): s.note("kit", b, 3 + i / 4, key, .2, 90 + 6 * i)
+        crash(b, 104, 1.5)
+    crash(55, 122, 2.5); s.note("cymbal", 55, 2.5, 57, 3, 108)
+    return s
+
+
+SCORES = {"el_torito": torito, "la_avispa": avispa, "sopa_de_caracol": sopa, "la_pollera_colora": pollera}

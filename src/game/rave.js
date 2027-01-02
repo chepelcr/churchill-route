@@ -72,6 +72,12 @@ export function followRhythm(D, rhythm, phrase) {
   return D;
 }
 
+/** SE ACABÓ LA CANCIÓN: aplaude mirando a la tarima (`look`), cada quien a su paso y sin compás, hasta que arranca la otra. `t`, un reloj en segundos. */
+export function applaud(pe, look, t, dt) {
+  pe.dance = "clap"; pe.reach = null; pe.ph = (t * (1.6 + pe.k * 0.7) + pe.k * 9) * TAU;
+  pe.ang += Math.atan2(Math.sin(look - pe.ang), Math.cos(look - pe.ang)) * Math.min(1, dt * 5);
+}
+
 /** Baila: `beat` es el compás de los parlantes en radianes (una vuelta, dos tiempos). `pe.rave` = { x, y, ang, k }; `rhythm`, el de la canción. */
 export function advanceRaver(pe, beat, AU, ppm, rhythm) {
   const { x, y, ang, k } = pe.rave, w = beat * 0.11 + k * TAU, sway = AU.swayM * ppm;

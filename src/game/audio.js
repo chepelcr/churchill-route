@@ -16,6 +16,8 @@ import { createRadio } from "../audio/radio.js";
 import { beatOf, createDjSet, songAt } from "../audio/djSet.js";
 import { createPlaylist, createShelf } from "../audio/recorded.js";
 import { newYearOn } from "../content/newYear.js";
+import { STAGE_ACT } from "../domain/vocabulary.generated.js";
+import { isOrchestra, setStageAct, stageAct } from "./stageAct.js";
 import { renderSong } from "../audio/carol.js";
 
 const MUTE_KEY = "churchill_muted_v1";
@@ -49,9 +51,10 @@ let iceCreamV = null;   // { gain, nextAt } — cart melody while carrying
 // EL DJ EN VIVO (`audio.json → voices.dj.source: "stream"`): un `<audio>` que entra por el MISMO filtro y la misma ganancia
 // que el set procedural, así que acercarse se oye igual. Lejos se suelta, para no gastar datos y volver a entrar en vivo.
 const DJ = AUDIO.voices.dj;
-// en la fiesta de fin de año el set es de cumbia, swing criollo, calipso y tambito (`voices.dj.party`)
+// LO QUE SUENA EN LA TARIMA, según quién toca (`game/stageAct.js`): la lista de la orquesta, con su descanso para el aplauso; o el set de DJ Urtech,
+// que en la fiesta de fin de año es de cumbia, swing criollo, calipso y tambito (`voices.dj.party`)
 // (grabadas por la orquesta: `recording`; las de siempre, que son de sintetizador, las toca la banda del juego)
-const DJ_SET = { ...DJ, get songs() { return newYearOn() ? DJ.party.songs : DJ.songs; } };
+const DJ_SET = { ...DJ, get restS() { return isOrchestra() ? DJ.orchestra.restS : 0; }, get songs() { return isOrchestra() ? ORCHESTRA : newYearOn() ? DJ.party.songs : DJ.songs; } };
 let djUrl = DJ.source === "stream" ? DJ.streamUrl : "", live = null, liveRetryAt = 0;
 function djLiveStop() {
   if (!live) return;
@@ -75,13 +78,16 @@ function djLive(near) {
   }
   return !!live?.on;
 }
-let djV = null;         // { gain, filter, level, set } — DJ Urtech on the Paseo
+let djV = null;         // { gain, filter, level, act, set } — la tarima de la feria
 // LA VILLA NAVIDEÑA (`audio.json → villa`): sus canciones en ciclo. Una sola reproducción para todos los parlantes,
 // que se pausa al salir del parque y sigue donde iba al volver
 const VILLA = AUDIO.villa || { playlist: [], songs: {}, level: 0.75 };
 const SHOW_SONGS = [SIM.nativityShow.song, SIM.newYearShow.song];
 // LAS CANCIONES GRABADAS POR LA ORQUESTA, estén en la lista que estén (la fiesta de la feria, una emisora, los parlantes del Faro)
 const BAND = [...DJ.party.songs, ...(AUDIO.radio?.songs || [])], bandSong = (id) => BAND.find((s) => s.id === id);
+const ORCHESTRA = DJ.orchestra.playlist.map(bandSong);
+// cada visita empieza la lista en otra de sus canciones, y de ahí sigue en orden
+const stageSet = (dest) => createDjSet(ctx, dest, noiseBuf, DJ_SET, Math.floor(Math.random() * DJ_SET.songs.length), createShelf(openSong));
 let beachV = null;      // los parlantes de la playa del Faro: { list, ears }
 let villaGain = null, showGain = null, villaIndex = 0;
 const villaTracks = {};   // id → descarga comprimida, búfer de reproducción y posición
@@ -271,8 +277,7 @@ function unlock() {
   const djF = ctx.createBiquadFilter();
   djF.type = "lowpass"; djF.frequency.value = DJ.filter.farHz; djF.Q.value = 0.9;
   djF.connect(djG); djG.connect(busOf("dj"));
-  // cada visita empieza el set en otra de sus canciones (`voices.dj.songs`), y de ahí sigue en orden
-  djV = { gain: djG, filter: djF, level: 0, set: createDjSet(ctx, djF, noiseBuf, DJ_SET, Math.floor(Math.random() * DJ_SET.songs.length), createShelf(openSong)) };
+  djV = { gain: djG, filter: djF, level: 0, act: stageAct(), set: stageSet(djF) };
 
   // ICE-CREAM CART — its music box plays while you drive it. Notes are scheduled into this dedicated gain so a
   // delivery, spill, pause or vehicle swap can silence an in-flight phrase
@@ -819,6 +824,7 @@ export const sfx = {
     if (!djV || !ctx || ctx.state !== "running") return;
     const a = Math.max(0, Math.min(1, amount));
     djV.level = a;
+    if (djV.act !== stageAct()) { djV.set.close(); djV.act = stageAct(); djV.set = stageSet(djV.filter); }      // subió otro
     const now = ctx.currentTime;
     // Bajar el DJ ante un juego fuerte, conservando el nivel mínimo del refuerzo.
     // Sólo cambia la ganancia. El filtro y el reloj de la canción siguen igual.
@@ -830,9 +836,13 @@ export const sfx = {
     djV.set.tick(true);
   },
 
-  /** Qué suena en la tarima y en qué golpe va: { song, rhythm, beats, at }. Con el sonido apagado o de lejos (o con `still`, para grabar cuadro
-   *  por cuadro), lo de un set que corre con el reloj `seconds`. */
-  stageBeat(seconds, still = false) { return (!still && djV && !live && ctx?.state === "running" && djV.level > 0.01 && djV.set.playing) || songAt(DJ_SET, seconds); },
+  /** Qué suena en la tarima y en qué golpe va (`djSet.js → beatOf`). Con el sonido apagado o de lejos (o con `still`, para grabar cuadro por cuadro),
+   *  lo de un set que corre con el reloj `seconds`. `hush`: la que va a sonar todavía viene en camino, así que nadie toca. */
+  stageBeat(seconds, still = false) {
+    const run = songAt(DJ_SET, seconds);
+    if (still || !djV || live || ctx?.state !== "running" || djV.level <= 0.01) return run;
+    return djV.set.playing || { ...djV.set.cue, beats: run.beats, hush: true };
+  },
 
   /** Los parlantes de la isla que se oyen en este cuadro: [{ id, kind, level, cues }] (`game/isleSound.js`). */
   isle(list) {
@@ -889,7 +899,7 @@ export const sfx = {
   },
 
   /** Pone (o quita, con null) la transmisión en vivo del DJ sin tocar el registro. */
-  setDjStream(url) { djLiveStop(); djUrl = url || ""; liveRetryAt = 0; },
+  setDjStream(url) { djLiveStop(); djUrl = url || ""; liveRetryAt = 0; setStageAct(djUrl ? STAGE_ACT.DJ : null); },
 
   // LA RADIO: call every frame while it should be heard. `duck` is DJ Urtech's
   // level — the station steps aside as his set comes in, so arriving at the

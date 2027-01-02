@@ -15,15 +15,14 @@ import { advanceLines, closeLines, inYourWay, joinLine, openTo, shortK, stepTo, 
 import { beyond, gatesOf } from "./feriaGates.js";
 import { RIDES, floorAt, toWorld } from "./feriaTrip.js";
 import { advanceIsle, arrive, closeIsle, isleFull, seedIsle, terminalOk } from "./isleLife.js";
-import { advanceRaver, followRhythm, raveSpots } from "./rave.js";
+import { advanceRaver, applaud, followRhythm, raveSpots } from "./rave.js";
 import { buildOf, coupleAt, inSkirt, matched } from "./couples.js";
-import { newYearOn } from "../content/newYear.js";
 import { stageBeat } from "./stageMusic.js";
 import { pedestrians, state } from "./state.js";
 import { tuning } from "./tuning.js";
 import { cellAt, centre, makeGrid, nearestCell, route } from "./walkGrid.js";
 
-// en la fiesta de fin de año Urtech pone cumbia, swing criollo, calipso y tambito, y la pista baila lo que suena (`newYearShow.djParty`)
+// cuando la canción trae su ritmo —la orquesta siempre, y Urtech en la fiesta de fin de año— la pista baila ése (`newYearShow.djParty`); con el set de siempre, un rave
 const PARTY = { ...SIM.crowds.feriaAudience, ...SIM.newYearShow.djParty }, PAIR = SIM.newYearShow.party.couples;
 const L = SIM.feriaLife, AU = SIM.crowds.feriaAudience, TAU = Math.PI * 2, { min, max, hypot, atan2, cos, sin } = Math;
 const turn = (a, b) => atan2(sin(b - a), cos(b - a)), span = ([a, b], k) => a + (b - a) * k;
@@ -67,6 +66,7 @@ function open(footing) {
   for (const A of W.ATTRACTIONS || []) {
     if (A.kind === "dj") {
       // los lugares del rave; quien no va a bailar los rodea
+      life.stage = A;
       life.spots.push(...raveSpots({ x: A.x, y: A.y, ang: A.ang || 0 }, contactR(A), ppm, Math.round((A.audience || 0) * AU.crowdK), AU, (x, y) => cellAt(G, x, y) >= 0 && G.clear[cellAt(G, x, y)] > 0));
     } else if (L.stalls[A.kind]) {
       const spec = FERIA[A.kind], rot = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"], K = L.stalls[A.kind], n = [-sin(rot), cos(rot)];
@@ -112,7 +112,7 @@ const PLANS = {
     if (first.length < n) return null;
     // los del grupito, uno al lado del otro
     const a = of(first), slots = first.sort((p, q) => hypot(p.x - a.x, p.y - a.y) - hypot(q.x - a.x, q.y - a.y)).slice(0, n);
-    if (n !== 2 || !newYearOn() || g.people.some((pe) => pe._avatar.wheelchair?.enabled) || !matched(g.people[0]._avatar, g.people[1]._avatar, PAIR)) return { at: [a.x, a.y], slots, spots: slots };
+    if (n !== 2 || !stageBeat().rhythm || g.people.some((pe) => pe._avatar.wheelchair?.enabled) || !matched(g.people[0]._avatar, g.people[1]._avatar, PAIR)) return { at: [a.x, a.y], slots, spots: slots };
     // EN PAREJA, de frente los dos; lo que queda a un paso de ellos no se ofrece, que las vueltas piden campo
     const [p, q] = slots, x = (p.x + q.x) / 2, y = (p.y + q.y) / 2, ang = atan2(q.y - p.y, q.x - p.x), h = PAIR.apartM * ppm / 2, room = (PAIR.spinApartM / 2 + 0.8) * ppm;
     const couple = { x, y, ang, k: rand(), size: g.people.map((pe) => buildOf(pe._avatar)), skirts: g.people.map((pe) => inSkirt(pe._avatar)) };
@@ -271,8 +271,8 @@ function advanceGroup(g, dt) {
     finish(g);
   }
 }
-/** Lo que hace cada quien con el cuerpo donde está parado. */
-function act(pe, g, dt, beat, rhythm) {
+/** Lo que hace cada quien con el cuerpo donde está parado. `stage`: el compás de la tarima ({ beat, rhythm, rest (entre una canción y la otra) }). */
+function act(pe, g, dt, { beat, rhythm, rest }) {
   if (pe.food) {
     pe.foodS -= dt; pe.chew = (pe.chew || pe.k * 4) + dt;
     const c = pe.chew % L.biteS; pe.bite = c < 1.5 ? sin(c / 1.5 * Math.PI) ** 2 : 0;
@@ -285,12 +285,17 @@ function act(pe, g, dt, beat, rhythm) {
     pe.rave ??= { x: s.x, y: s.y, ang: s.ang, k: pe.k };
     pe.skirt = inSkirt(pe._avatar);
     // entra al baile de a poco, desde donde se paró
-    const a0 = pe.ang, k = min(1, pe.since / 1.5), D = g.plan.couple;
+    const a0 = pe.ang, k = min(1, pe.since / 1.5), D = g.plan.couple, look = atan2(life.stage.y - pe.y, life.stage.x - pe.x);
     if (D && g.people.every((o) => o.still && o.since > 1)) {
       const n = beat / Math.PI + Math.floor(D.k * 8) * 8, f = Math.floor(n / PARTY.counts), B = followRhythm(D.beat ??= {}, rhythm in PARTY.rhythms ? rhythm : "cumbia", f), R = PARTY.rhythms;
-      Object.assign(pe, coupleAt(D, n, PAIR, ppm, R[B.now], B.since === f ? R[B.was] : R[B.now])[g.people.indexOf(pe)]); return;
+      Object.assign(pe, coupleAt(D, n, PAIR, ppm, R[B.now], B.since === f ? R[B.was] : R[B.now])[g.people.indexOf(pe)]);
+      // al terminar la canción se sueltan, aplauden de frente a la tarima y se vuelven a buscar
+      const w = pe.rave.calm = max(0, min(1, (pe.rave.calm || 0) + (rest ? dt : -dt) / 0.7)), e = w * w * (3 - 2 * w), ang = pe.ang; if (!w) return;
+      pe.x += (s.x - pe.x) * e; pe.y += (s.y - pe.y) * e; if (rest || w > 0.5) applaud(pe, look, life.clock, 0);
+      pe.ang = ang + turn(ang, look) * e; return;
     }
-    advanceRaver(pe, beat, newYearOn() ? PARTY : AU, ppm, rhythm);
+    if (rest) { applaud(pe, look, life.clock, dt); return; }
+    advanceRaver(pe, beat, rhythm ? PARTY : AU, ppm, rhythm);
     pe.x = s.x + (pe.x - s.x) * k; pe.y = s.y + (pe.y - s.y) * k; pe.ang = a0 + turn(a0, pe.ang) * min(1, dt * 6);
     return;
   }
@@ -339,8 +344,8 @@ export function advanceFeriaLife(dt, footing, cam) {
   advanceLines(dt, footing, { hire, leave: backFromRide, isle: (pe) => (pe.group.isle ??= rand() < RIDES.queue.isleK) && isleFull() < 1, isleOk: terminalOk, isleFull });
   if (fresh) { settleIn(F.entrance); const from = life.groups.length; seedIsle(hire, rand, F.entrance, onWheels); for (const g of life.groups.slice(from)) { for (const pe of [...g.people]) split([pe]).at = "isle"; g.at = "isle"; } }
   advanceIsle(dt, rand, (pe) => { pe.group.at = "ride"; pe.group.t = 0; pe.loose = true; pe.meet = null; });
-  const { beats, rhythm } = stageBeat(), beat = beats * Math.PI;      // el mismo compás de la tarima
-  for (const g of life.groups) { advanceGroup(g, dt); for (const pe of g.people) if (pe.loose) act(pe, g, dt, beat, rhythm); }
+  const { beats, rhythm, over, hush } = stageBeat(), stage = { beat: beats * Math.PI, rhythm, rest: over > 0 || !!hush };      // el mismo compás de la tarima
+  for (const g of life.groups) { advanceGroup(g, dt); for (const pe of g.people) if (pe.loose) act(pe, g, dt, stage); }
 }
 /** ¿Se corre para dejar pasar? (`crowd.js`) Quien baila o está en lo suyo, no; quien va de camino, sí. */
 export function fairRole(pe) {

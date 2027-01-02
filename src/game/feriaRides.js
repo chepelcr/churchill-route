@@ -4,6 +4,8 @@ import { hash01 } from "../render/c2d/primitives.js";
 import FERIA from "../render/c2d/feriaAssets.json" with { type: "json" };
 import { FACING_OFFSET, contactR } from "./attractionContact.js";
 import { PX_PER_M } from "../domain/units.js";
+import { WORLD2D as W } from "../world2d/index.js";
+import { toWorld } from "./feriaTrip.js";
 import { SEATS, advanceMotion, steady } from "./feriaMotion.js";
 
 const { sin, max, min } = Math;
@@ -14,6 +16,12 @@ export function rideAt(A) {
   if (!V?.form || !SEATS[V.form]) return null;
   const r = contactR(A), rot = A.ang != null ? A.ang + FACING_OFFSET[spec.facing || "+x"] : 0;
   return { A, V, form: V.form, S: SEATS[V.form], rM: r / PX_PER_M, rot, ride: V.ride };
+}
+/** Un punto de un juego o de la tarima, [u, v, alto] en METROS de su dibujo, en el mundo: [x px, y px, alto m]. Para las tomas de una grabación. */
+export function spotOn(id, [u, v, h = 0]) {
+  const A = W.ATTRACTIONS?.find((a) => a.id === id); if (!A) return null;
+  const spec = FERIA[A.kind], [ou, ov] = (spec.view3d?.originK || [0, 0]).map((k) => k * contactR(A) / PX_PER_M);
+  return toWorld({ A, rot: A.ang != null ? A.ang + FACING_OFFSET[spec.facing || "+x"] : 0 }, [u + ou, v + ov, h]);
 }
 const tops = new Map();
 /** LA OTRA ESTACIÓN de un juego que lleva a otra parte (`view3d.top`): el mismo juego y el mismo movimiento, con sus propias puertas y su

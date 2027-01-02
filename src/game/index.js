@@ -18,6 +18,7 @@ import { FARO_DESTINATION, inviteToDrive, welcomeEntrance } from "./faroWalk.js"
 import { villaEntrance, faroEntrance, feriaEntrance, FERIA_DESTINATION, beginParkWalk, orbitParkWalk, parkWalkAvailable, placeCopy, parkWalkNearVehicle, resetParkWalk, returnToParkVehicle, setParkWalkStick, zoomParkWalk } from "./parkWalk.js";
 import { preloadHeld, preloadParts, preloadPlaces, preloadProgress, preloadTick } from "./preload.js";
 import { rideIds } from "./feriaVisit.js";
+import { spotOn } from "./feriaRides.js";
 import { economy } from "./economy.js";
 import { setStageAct } from "./stageAct.js";
 import { t } from "../i18n/index.js";
@@ -245,7 +246,7 @@ async function enterOnFoot(stillHere, entrance, opts) {
 export const Game = {
   enterWelcome, enterStory, enterVilla, enterFeria, enterFaro, enterPenalties, enterLaunch,
   state, VEHICLES, startArcade, startStage, startExplore,
-  ...(captureAllowed ? { setCaptureView, setCameraMode } : {}),
+  ...(captureAllowed ? { setCaptureView, setCameraMode, spotOn } : {}),
   // The estero's contents, for the console and for the checks in tools/. The
   // obstacles are a module array rather than state, so without this the only
   // way to assert anything about the tide is to infer it from the boat.

@@ -67,7 +67,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const { origin, hostname, search } = window.location;
 export const captureAllowed = new URLSearchParams(search).has("capture3d")
   && !isNative()
-  && (origin === "https://churchill.jcampos.dev" || ["localhost", "127.0.0.1", "[::1]"].includes(hostname));
+  && (["https://churchill.jcampos.dev", "https://dev.churchill.jcampos.dev"].includes(origin) || ["localhost", "127.0.0.1", "[::1]"].includes(hostname));
 
 function ensurePerspective() {
   if (canvas && !perspective && !pendingPerspective) {

@@ -473,12 +473,12 @@
       "crib": { "tiltDeg": 40, "yawDeg": 24, "scaleK": 1.2 }, "solidM": 4 }
   },
   "newYearShow": {
-    "_note": "EL AÑO NUEVO EN EL FARO (`src/game/nativityShow.js`, `PLANS.ano`; la fiesta, `src/game/newYear.js`), de `from` a `to`: hasta el Día de Reyes, junto con la Navidad. A la función se llega por el sello del Faro (`dusk`) o al entrar al Faro desde Recorrer, y se repite con el botón de los parlantes. El reloj es la canción: a 160 cada compás dura 1,5 s, el primero cae en 0,56 y el golpe final en 32,06 (`tools/fin-de-ano/musica.py`). A quien está jugando a la medianoche (`callAt`) se le avisa con las campanas.",
+    "_note": "EL AÑO NUEVO EN EL FARO (`src/game/nativityShow.js`, `PLANS.ano`; la fiesta, `src/game/newYear.js`), de `from` a `to`: hasta el Día de Reyes, junto con la Navidad. En Historia se llega por el sello del Faro (`dusk`) o por el botón de los parlantes, que permite repetirla. El reloj es la canción: a 160 cada compás dura 1,5 s, el primero cae en 0,56 y el golpe final en 32,06 (`tools/fin-de-ano/musica.py`). A quien está jugando a la medianoche (`callAt`) se le avisa con las campanas.",
     "from": "2026-12-31T00:00:00-06:00",
     "to": "2027-01-07T00:00:00-06:00",
     "invite": false,
-    "_invite": "El aviso «Ir al Faro» al abrir el juego. Apagado: Historia ya arranca en el Faro, y su tarjeta está en Recorrer.",
-    "_opensUntil": "LOS DÍAS EN QUE PIRI INVITA: al ganar el sello del Faro anochece y lleva a la función (`dusk`), a quien no la ha visto. Después queda el botón en el Faro y su tarjeta en Recorrer, y la fiesta sigue hasta `to`, en la playa y en la feria.",
+    "_invite": "El aviso «Ir al Faro» al abrir el juego. Apagado: Historia ya arranca en el Faro.",
+    "_opensUntil": "LOS DÍAS EN QUE PIRI INVITA: al ganar el sello del Faro anochece y lleva a la función (`dusk`), a quien no la ha visto. Después queda el botón en el Faro y la fiesta sigue hasta `to`, en la playa y en la feria.",
     "opensUntil": "2027-01-02T00:00:00-06:00",
     "callAt": "2027-01-01T00:00:00-06:00",
     "year": "2027",

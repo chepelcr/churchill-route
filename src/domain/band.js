@@ -9,6 +9,8 @@
 const TAU = Math.PI * 2, RAD = Math.PI / 180, { min, max, abs, sin, cos, hypot, round, floor, exp, sqrt } = Math;
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const ease = (k) => { k = clamp(k); return k * k * (3 - 2 * k); };
+// En el aplauso se quedan quietos y vuelven a mecerse al empezar la canción siguiente.
+export const bandSway = (at, over, bpm) => Math.min(1 - ease(over * 60 / bpm / 0.9), ease(at / 2));
 const unit = (v) => { const l = hypot(...v) || 1; return v.map((x) => x / l); };
 const mix = (a, b, k) => a + (b - a) * k, mix3 = (a, b, k) => a.map((v, i) => mix(v, b[i], k));
 

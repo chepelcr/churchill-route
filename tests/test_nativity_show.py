@@ -108,7 +108,7 @@ class NewYearShowTests(unittest.TestCase):
     def test_every_line_is_translated(self):
         for lang in ("es", "en"):
             words = load("src", "i18n", f"{lang}.json")
-            for key in [k for k, _, _ in self.show["captions"]] + ["newyear.watch", "realm.faro", "realm.faro.tag", "realm.faro.loading", "realm.faro.error"]:
+            for key in [k for k, _, _ in self.show["captions"]] + ["newyear.watch", "realm.faro", "realm.faro.loading", "realm.faro.error"]:
                 self.assertIn(key, words, lang)
 
 

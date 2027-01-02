@@ -151,6 +151,43 @@ test("los tres focos de la orquesta caen en la tarima y los láseres le pasan po
     }
   }
 });
+test("el láser conserva su barrido y termina en la primera persona, aunque cambie el orden del público", () => {
+  const dist = (b) => Math.hypot(...b.end.map((v, k) => v - b.o[k]));
+  let hits = 0;
+  for (let t = 0; t < 12; t += 0.25) {
+    const beams = djBeams(B, RM, t), b = beams.find((q) => q.kind === "laser" && q.d[2] < -0.16);
+    if (!b) continue;
+    const person = (h, height) => {
+      const s = (h - b.o[2]) / b.d[2];
+      return { u: b.o[0] + s * b.d[0], v: b.o[1] + s * b.d[1], z: 0, height };
+    };
+    const npc = person(1.65, 1.8), avatar = person(0.8, 1.65);
+    const withPeople = (...people) => djBeams(B, RM, t, 0, people)[b.i];
+    const first = withPeople(npc, avatar), second = withPeople(avatar);
+    assert.deepEqual(first, withPeople(avatar, npc));
+    assert.deepEqual(first, withPeople(npc));
+    assert.ok(first.hit && second.hit && dist(first) < dist(second) && dist(second) < dist(b));
+    assert.deepEqual(first.o, b.o); assert.deepEqual(first.d, b.d);
+    assert.deepEqual(withPeople({ ...npc, u: npc.u + 4 }), b);
+    assert.deepEqual(withPeople(), b);
+    hits++;
+  }
+  assert.ok(hits > 0);
+});
+
+test("un músico sobre su grada corta el haz a la altura de la cabeza", () => {
+  const [u, v] = standsAt(B.band.players.find((p) => p.atM && rise(p.atM) > 0));
+  const musician = { u, v, z: B.deckM + rise([u, v]), height: 2 };
+  const lasers = { ...B.show.lasers, count: 1, nodDeg: 0, sweepDeg: 0, tiltDeg: 0 };
+  const stage = { ...B, show: { ...B.show, lasers } }, [x, y, h] = djBeams(stage, RM, 0)[0].at;
+  // Apuntar el foco de prueba a ese puesto, sin cambiar la coreografía del juego.
+  lasers.sweepDeg = Math.atan2(u - x, v - y) * 180 / Math.PI;
+  lasers.tiltDeg = Math.atan2(musician.z + 1.7 - h, Math.hypot(u - x, v - y)) * 180 / Math.PI;
+  const ray = (p) => djBeams(stage, RM, 0.25 / lasers.speed, 0, [p])[0];
+  assert.ok(ray(musician).hit);
+  assert.ok(!ray({ ...musician, z: 0 }).hit);
+});
+
 test("los músicos caben en la tarima, cada uno en su campo", () => {
   const [u0, v0, u1, v1] = deckOf(B, RM), all = V.band.players.map((p) => [p.id, ...standsAt(p)]);
   for (const [id, u, v] of all) assert.ok(u > u0 + 1 && u < u1 - 1 && v > v0 + 1 && v < v1 - 1, id);

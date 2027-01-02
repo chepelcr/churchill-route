@@ -89,6 +89,22 @@ test("el golpe corre parejo de una canción a la otra, y las dos cuentas coincid
   assert.ok(Math.abs(p.beats - (ctx.currentTime - t0) * 126 / 60) < 0.02, p.beats);
 });
 
+test("la tarima da la vuelta completa a las cinco del Faro y vuelve a El Año Viejo", async () => {
+  const songs = DJ.orchestra.playlist.map(byId), ctx = fake();
+  const shelf = createShelf(async (s) => tape(s), () => ctx.currentTime * 1000);
+  const set = createDjSet(ctx, {}, {}, { ...DJ, songs, restS: DJ.orchestra.restS }, 0, shelf);
+  const heard = [];
+  for (; ctx.currentTime < 800 && heard.length < 6; ctx.currentTime += 0.25) {
+    set.tick(true);
+    await new Promise((r) => setImmediate(r));
+    const id = ctx.log.tapes.at(-1)?.id;
+    if (id && heard.at(-1) !== id) heard.push(id);
+  }
+  assert.deepEqual(heard, ["el_ano_viejo", "el_torito", "la_pollera_colora", "sopa_de_caracol", "la_avispa", "el_ano_viejo"]);
+  assert.equal(ctx.log.synth, 0);
+  set.close();
+});
+
 test("los parlantes del Faro alternan las suyas, y la pausa las deja donde iban", async () => {
   const songs = AUDIO.villa.faro.playlist.map(byId), ctx = fake(), srcs = [];
   const make = ctx.createBufferSource; ctx.createBufferSource = () => { const n = make(); srcs.push(n); return n; };

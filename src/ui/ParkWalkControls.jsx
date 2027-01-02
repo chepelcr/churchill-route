@@ -196,7 +196,7 @@ export default function ParkWalkControls() {
       </>}
       {walking && !trip && !station && canWatch() && nearNativity(walk) && <button type="button" className="btn primary park-action"
         onClick={() => { Game.setParkWalkStick(0, 0); startNativity(); }}>{t("nativity.watch")}</button>}
-      {walking && !trip && !play && nearBeachParty(walk) && canWatch(PLANS.ano) && <button type="button" className="btn primary park-action"
+      {walking && !trip && !play && nearBeachParty(walk) && canWatch(PLANS.ano) && <button data-show="ano" type="button" className="btn primary park-action"
         onClick={() => { Game.setParkWalkStick(0, 0); startNativity(false, PLANS.ano); }}>{t("newyear.watch")}</button>}
       {play && <button type="button" className="btn primary park-action" onClick={() => { Game.setParkWalkStick(0, 0); play.run(); }}>{t(play.key)}{!near && <kbd>E</kbd>}</button>}
       {walk?.play?.kind === "jump" && !walk.play.out && <JumpPad play={walk.play} t={t} />}

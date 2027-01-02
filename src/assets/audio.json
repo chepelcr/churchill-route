@@ -658,9 +658,9 @@
       "act": "orchestra",
       "_act": "QUIÉN TOCA EN LA TARIMA (`src/game/stageAct.js`): `orchestra`, la Orquesta del Puerto con su lista de abajo, o `dj`, DJ Urtech con su set (`songs`; en la fiesta de fin de año, `party`). Él sale también con su enlace (`/?qr=urtech`), con una transmisión en vivo y con `?tarima=dj`.",
       "orchestra": {
-        "_note": "LA LISTA DE LA ORQUESTA, en orden y en ciclo: cada visita empieza en una al azar. «El Año Viejo» no va aquí a propósito: es la del Faro (`villa.faro.playlist`). Son canciones grabadas (`party.songs` y `radio.songs`), y cada una trae sus PAPELES al lado de la grabación (`<recording>.json`, los escribe `tools/orquesta/orquesta.py --papeles`): con esas notas se mueve cada músico (`src/game/bandParts.js`, `domain/band.js`). Dos seguidas del mismo tempo que no terminan en su golpe se pisan como un popurrí; después de las demás la gente aplaude, `restS` segundos o un poco más (se cierra en media frase de baile).",
+        "_note": "LA ORQUESTA DEL PUERTO toca las cinco de la playa del Faro (`villa.faro.playlist`), independientemente de la emisora. En Año Nuevo abre con la primera, el resto del año empieza en una al azar. Entre canciones descansa `restS` segundos o algo más para cerrar la frase de baile. Cada grabación trae sus papeles para los músicos junto al audio (`tools/orquesta/orquesta.py --papeles` o `tools/fin-de-ano/musica.py public/audio larga --papeles`).",
         "restS": 2.6,
-        "playlist": ["churchill_con_todo", "guacharaca", "la_pollera_colora", "el_torito", "zancada", "amanece_en_el_paseo", "sopa_de_caracol", "la_avispa", "swing_en_el_salon", "calipso_de_cahuita", "marimba_del_paseo", "tambito_pampero"]
+        "playlist": ["el_ano_viejo", "el_torito", "la_pollera_colora", "sopa_de_caracol", "la_avispa"]
       },
       "source": "set",
       "streamUrl": "",

@@ -86,8 +86,11 @@ const SHOW_SONGS = [SIM.nativityShow.song, SIM.newYearShow.song];
 // LAS CANCIONES GRABADAS POR LA ORQUESTA, estén en la lista que estén (la fiesta de la feria, una emisora, los parlantes del Faro)
 const BAND = [...DJ.party.songs, ...(AUDIO.radio?.songs || [])], bandSong = (id) => BAND.find((s) => s.id === id);
 const ORCHESTRA = DJ.orchestra.playlist.map(bandSong);
-// cada visita empieza la lista en otra de sus canciones, y de ahí sigue en orden
-const stageSet = (dest) => createDjSet(ctx, dest, noiseBuf, DJ_SET, Math.floor(Math.random() * DJ_SET.songs.length), createShelf(openSong));
+// En la fiesta la orquesta abre con «El Año Viejo». El DJ conserva su arranque al azar.
+function stageSet(dest) {
+  const first = isOrchestra() && newYearOn() ? 0 : Math.floor(Math.random() * DJ_SET.songs.length);
+  return createDjSet(ctx, dest, noiseBuf, DJ_SET, first, createShelf(openSong));
+}
 let beachV = null;      // los parlantes de la playa del Faro: { list, ears }
 let villaGain = null, showGain = null, villaIndex = 0;
 const villaTracks = {};   // id → descarga comprimida, búfer de reproducción y posición

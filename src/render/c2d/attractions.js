@@ -38,7 +38,8 @@ import { djBeams, ledCells, stageView } from "../djShow.js";
 import { isOrchestra, stageAct } from "../../game/stageAct.js";
 import { bandBeat } from "../../game/bandParts.js";
 import { hexRgb } from "../lightModel.js";
-import { state } from "../../game/state.js";
+import { state, pedestrians } from "../../game/state.js";
+import { bandSpot, playersOf } from "./bandStage.js";
 import { tuning } from "../../game/tuning.js";
 import { castShadow, localShadow, sunShadow, sweptShadow } from "./shadows.js";
 import { deckColors, railGlow } from "./feriaDeck.js";
@@ -50,7 +51,7 @@ import { FERIA_SHAPES } from "./feriaShapes.js";
 import ASSETS from "./feriaAssets.json" with { type: "json" };
 import EFFECTS from "../../assets/effects.json" with { type: "json" };
 import ACTORS_REG from "../../assets/actors.json" with { type: "json" };
-import { avatarInks, lookFor, performerLook } from "../../avatar/index.js";
+import { avatarInks, lookFor, performerLook, statureOf } from "../../avatar/index.js";
 import { paintAvatarSprite } from "./avatar2d.js";
 import { eye3d, sink3d, sinkAt } from "../sink3d.js";
 import { setStillsLeft, stillsKept } from "../three/stills.js";
@@ -300,6 +301,28 @@ function drawPart(g, part, r, t, ph, A, spec) {
 // las formas que saben armar lo quieto aparte de lo que se mueve (`part`)
 const SPLIT = new Set(["stage", "rink", "shooting", "foodstall", "wheel", "hammer", "swingboat", "carousel", "tagada", "octopus", "swings", "teacups", "coaster", "flume", "cableway"]);
 
+// Los pies en metros desde el origen del escenario; la pista y la tarima comparten el suelo del tablado.
+// Tanto el pase 2D como el 3D recortan la luz con la gente de este cuadro, a la escala de su cámara.
+function stageBeams(A, V, rM, t, ox, oy, rot) {
+  const top = topOf(A), band = isOrchestra(), c = Math.cos(rot), s = Math.sin(rot);
+  const people = band ? playersOf(V.band, tuning.quality().band).map((p) => bandSpot(V, p, top)) : [];
+  const reach = V.show.lasers.lengthM + 2 * rM;
+  function add(p, look, z, seated) {
+    const x = (p.x - ox) / PX_PER_M, y = (p.y - oy) / PX_PER_M;
+    if (x * x + y * y > reach * reach) return;
+    const height = top * (look ? statureOf(look) : 1) * (p.scale || 1) * (seated ? 0.78 : 1);
+    people.push({ u: x * c + y * s, v: y * c - x * s, z, height });
+  }
+  for (const p of pedestrians) {
+    if (p.hidden || p.dead) continue;
+    const jump = p.pose?.jump ? Math.abs(Math.sin((p.ph || 0) * ACTORS_REG.person3d.jumpRate)) * p.pose.jump : 0;
+    add(p, p._avatar, (p.foot || p.baseM || 0) + jump, p._avatar?.wheelchair?.enabled || p.rider?.seated);
+  }
+  const w = state.parkWalk, avatar = state.player?.avatar;
+  if (w?.actor && (!w.photo || w.photo.subject)) add(w.actor, avatar, w.footHeightM || 0, avatar?.wheelchair?.enabled || w.visit?.rider?.seated);
+  return djBeams(V, rM, t, band ? 0 : top, people);
+}
+
 /**
  * LAS LUCES DE LA TARIMA ALUMBRAN DE VERDAD (`djShow.js`): cada cabeza móvil tira su foco desde el puente hasta donde cae,
  * cada láser que baja deja su punto, y la pantalla tiñe lo que tiene delante. En 3D, además, el haz se ve en el aire
@@ -309,7 +332,7 @@ function lightShow(A, V, rM, t, night, ox, oy, rot) {
   if (night <= 0.001) return;
   const ppm = PX_PER_M, c = Math.cos(rot), s = Math.sin(rot), H = V.deckM, S = V.show, SK = sinkAt(A.x, A.y);
   const at = ([u, v, h]) => [ox + (u * c - v * s) * ppm, oy + (u * s + v * c) * ppm, h];
-  for (const b of djBeams(V, rM, t, isOrchestra() ? 0 : topOf(A))) {
+  for (const b of stageBeams(A, V, rM, t, ox, oy, rot)) {
     const o = at(b.o), e = at(b.end), wash = b.kind === "wash", C = wash ? S.wash : S.lasers, key = `dj:${A.id}:${b.kind}${b.i}`;
     if (b.kind === "key") {
       // EL FOCO DE QUIEN TOCA, del frente hacia atrás: la luz de verdad apunta por encima del tablado, así que su pozo cae más atrás; el
@@ -321,7 +344,7 @@ function lightShow(A, V, rM, t, night, ox, oy, rot) {
       continue;
     }
     if (wash) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: o[2], intensity: C.strength * night, from: { x: o[0], y: o[1], heightM: o[2], candela: C.candela }, shadow: b.i === S.wash.count >> 1 });
-    else if (b.lands) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: b.hit ? e[2] + 0.4 : H + 1, intensity: C.strength * night, soft: true });
+    else if (b.lands && !b.hit) emitLight(key, { x: e[0], y: e[1], r: b.rM * ppm, rgb: hexRgb(b.ink), heightM: H + 1, intensity: C.strength * night, soft: true });
     if (!SK?.beam) continue;
     if (wash) SK.beam({ at: [A.x, A.y], a: o, b: e, r0: C.lensM, r1: b.rM * 0.72, ink: b.ink, k: C.haloK * night, fade: 0.12 });
     else {
@@ -515,9 +538,8 @@ function drawFeriaNightEffects(view, t, toScreen, zoom) {
 function paintShow(A, t, toScreen, night, view, zoom) {
   const spec = ASSETS.dj, band = bandOf(A), V = stageView(spec.view3d, !!band), S = V.show, r = attractionR(A), ppm = PX_PER_M, rM = r / ppm, reach = S.lasers.lengthM * ppm + r;
   if (A.x + reach < view.x0 || A.x - reach > view.x1 || A.y + reach < view.y0 || A.y - reach > view.y1) return;
-  const rot = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"], cr = Math.cos(rot), sr = Math.sin(rot);
-  const [ou, ov] = (V.originK || [0, 0]).map((k) => k * r);
-  const R = makeRig(null, A.x + ou * cr - ov * sr, A.y + ou * sr + ov * cr, rot, ppm, state.cam, "cam", V3.shade, V.topM ?? V3.topM);
+  const rot = (A.ang || 0) + FACING_OFFSET[spec.facing || "+x"], [ox, oy] = standOf(A, V, r, rot);
+  const R = makeRig(null, ox, oy, rot, ppm, state.cam, "cam", V3.shade, V.topM ?? V3.topM);
   const at = (p) => toScreen(...R.P(...p));
   ctx.save();
   // la cara de la pantalla: si la cámara está detrás, no se ve
@@ -540,7 +562,7 @@ function paintShow(A, t, toScreen, night, view, zoom) {
     }
   }
   ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
-  for (const b of djBeams(V, rM, t, band ? 0 : topOf(A))) {
+  for (const b of stageBeams(A, V, rM, t, ox, oy, rot)) {
     const [x0, y0] = at(b.o), [x1, y1] = at(b.end), dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, px = zoom * ppm;
     if (b.kind !== "laser") {
       const w = b.rM * 0.72 * px, g = ctx.createLinearGradient(x0, y0, x1, y1);
